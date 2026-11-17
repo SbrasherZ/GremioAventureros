@@ -33,7 +33,7 @@ namespace AdventurersGuild.Core
     public sealed class SpeciesData
     {
         public Species Species;
-        public float Health, Poise, MoveSpeed, Height, Radius, PreferredRange, AttackCooldown;
+        public float Health, Poise, Weight, MoveSpeed, Height, Radius, PreferredRange, AttackCooldown;
         public int Xp;
         public string Teaches; // the lesson it is there for (text for the author; the HUD has it in Spanish)
         public EnemyAttack[][] Combos; // each a chain of steps; the AI picks one per attack
@@ -65,6 +65,12 @@ namespace AdventurersGuild.Core
         public float CooldownFactor => Element == Element.Fire ? 0.8f : 1;     // fire is more aggressive
         public float Size => (Has(EnemyTrait.Brutish) ? 1.3f : 1) * (Has(EnemyTrait.Agile) ? 0.9f : 1) * (Small ? 0.6f : 1)
             * (Species == Species.Slime && Has(EnemyTrait.Brutish) ? 1.2f : 1);
+
+        // Weight (CombatTuning, "Weight and shoving"): the species' scaled by its size, more with armour.
+        public float Weight => Data.Weight * Size * (Has(EnemyTrait.Armoured) ? CombatTuning.ArmouredWeightFactor : 1);
+        // What its heavy blows swing, for a parry: a goblin's weapon, the chief's great mace, or a share of the body.
+        public float WeaponWeight => Species == Species.Goblin ? EnemyCatalog.GoblinWeaponWeight[(int)Weapon] * Size
+            : IsBoss ? EnemyCatalog.ChiefWeaponWeight : Weight * EnemyCatalog.BodyBlowShare;
 
         public bool CanDodge => Has(EnemyTrait.Agile) || Species == Species.Wolf;
         public bool CanBlock => (Species == Species.Goblin && Weapon != GoblinWeapon.Bow) || IsBoss;
@@ -116,20 +122,20 @@ namespace AdventurersGuild.Core
         {
             new SpeciesData
             {
-                Species = Species.Slime, Health = H(3), Poise = 14, MoveSpeed = 1.7f, Height = 0.6f, Radius = 0.45f, PreferredRange = 2.4f, AttackCooldown = 1.8f, Xp = 10,
+                Species = Species.Slime, Health = H(3), Poise = 14, Weight = 6, MoveSpeed = 1.7f, Height = 0.6f, Radius = 0.45f, PreferredRange = 2.4f, AttackCooldown = 1.8f, Xp = 10,
                 Teaches = "attack and back off; read a long telegraph",
                 // It squats, jumps on you and lands in an area: step out of the marked circle.
                 Combos = new[] { new[] { A("hop", 0.8f, 0.45f, 0.7f, 10, 2.6f, 1.0f) } },
             },
             new SpeciesData
             {
-                Species = Species.Goblin, Health = H(4), Poise = 20, MoveSpeed = 3f, Height = 1.25f, Radius = 0.4f, PreferredRange = 1.6f, AttackCooldown = 1.6f, Xp = 16,
+                Species = Species.Goblin, Health = H(4), Poise = 20, Weight = 8, MoveSpeed = 3f, Height = 1.25f, Radius = 0.4f, PreferredRange = 1.6f, AttackCooldown = 1.6f, Xp = 16,
                 Teaches = "position matters: do not let them surround you; guard and parry",
                 Combos = Array.Empty<EnemyAttack[]>(), // by weapon: GoblinCombos
             },
             new SpeciesData
             {
-                Species = Species.Wolf, Health = H(4), Poise = 18, MoveSpeed = 5.5f, Height = 0.85f, Radius = 0.5f, PreferredRange = 5f, AttackCooldown = 2.2f, Xp = 18,
+                Species = Species.Wolf, Health = H(4), Poise = 18, Weight = 10, MoveSpeed = 5.5f, Height = 0.85f, Radius = 0.5f, PreferredRange = 5f, AttackCooldown = 2.2f, Xp = 18,
                 Teaches = "dodge on time; threats come from the sides",
                 Combos = new[]
                 {
@@ -139,7 +145,7 @@ namespace AdventurersGuild.Core
             },
             new SpeciesData
             {
-                Species = Species.HobgoblinChief, Health = H(25), Poise = 70, MoveSpeed = 2.4f, Height = 1.9f, Radius = 0.6f, PreferredRange = 1.9f, AttackCooldown = 1.4f, Xp = 200,
+                Species = Species.HobgoblinChief, Health = H(25), Poise = 70, Weight = 30, MoveSpeed = 2.4f, Height = 1.9f, Radius = 0.6f, PreferredRange = 1.9f, AttackCooldown = 1.4f, Xp = 200,
                 Teaches = "break a guard with heavies or from behind; read the red, unblockable blow",
                 Combos = new[]
                 {
@@ -180,6 +186,9 @@ namespace AdventurersGuild.Core
         {
             GoblinWeapon.Club => Club, GoblinWeapon.Spear => Spear, GoblinWeapon.Daggers => Daggers, GoblinWeapon.Bow => Bow, _ => Claws,
         };
+
+        public static readonly float[] GoblinWeaponWeight = { 0.5f, 3.5f, 2.6f, 0.7f, 1f }; // GoblinWeapon order (None: claws)
+        public const float ChiefWeaponWeight = 6, BodyBlowShare = 0.25f;
 
         public static float GoblinRange(GoblinWeapon w) => w switch { GoblinWeapon.Spear => 2.3f, GoblinWeapon.Bow => 11f, _ => 1.5f };
 

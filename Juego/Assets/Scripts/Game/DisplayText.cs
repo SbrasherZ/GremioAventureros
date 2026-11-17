@@ -77,6 +77,11 @@ public static class DisplayText
         return name;
     }
 
+    static readonly string[] WeightNames = { "Ligera", "Media", "Pesada" };                        // WeightClass order
+    static readonly string[] ShoveNames = { "no se mueve", "tambalea", "retrocede", "sale despedido" }; // ShoveResult order
+
+    public static string Of(WeightClass w) => WeightNames[(int)w];
+    public static string Of(ShoveResult r) => ShoveNames[(int)r];
     public static string Carried(GoblinWeapon w) => CarriedNames[(int)w];
     public static string Of(Status s) => StatusNames[(int)s];
     public static string Lesson(Species s) => Lessons[(int)s];

@@ -122,6 +122,42 @@ public class ArenaTests : ArenaFixture
         yield return WaitUntil(() => goblin.Health < before, 1, "the punish lands");
     }
 
+    // Guard up with a shield, a left click shoves: a goblin goes back; the chief does not budge and the player goes back instead.
+    [UnityTest]
+    public IEnumerator AShieldBashPushesAGoblinButNotTheChief()
+    {
+        Assert.IsTrue(Player.Loadout.HasShield);
+        var goblin = SpawnInFront(Goblin(GoblinWeapon.Club), 1.4f);
+        yield return Ready(goblin);
+        var goblinFrom = goblin.transform.position;
+        float vigor = Player.Vigor.Current, health = goblin.Health;
+        RightButton(true);
+        yield return Wait(0.3f);
+        yield return Click();
+        yield return Wait(0.4f);
+        Assert.AreEqual(ShoveResult.Pushed, Player.LastShove, string.Join(" | ", Arena.Notes));
+        Assert.Greater(Vector3.Distance(goblin.transform.position, goblinFrom), 0.6f, "pushed back");
+        Assert.Less(goblin.Health, health, "a little damage");
+        Assert.Less(Player.Vigor.Current, vigor, "it costs vigor");
+        Assert.AreEqual(ArenaPlayer.Action.Idle, Player.Current, "no swing: it was a bash");
+        RightButton(false);
+        yield return null;
+
+        Arena.Clear();
+        var chief = SpawnInFront(EnemyGenerator.Chief(1), 1.6f);
+        yield return Ready(chief);
+        var chiefFrom = chief.transform.position;
+        var playerFrom = Player.transform.position;
+        RightButton(true);
+        yield return Wait(0.3f);
+        yield return Click();
+        yield return Wait(0.3f);
+        Assert.AreEqual(ShoveResult.Held, Player.LastShove);
+        Assert.Less(Vector3.Distance(chief.transform.position, chiefFrom), 0.1f, "the chief holds");
+        Assert.Greater(Vector3.Distance(Player.transform.position, playerFrom), 0.5f, "the player goes back");
+        RightButton(false);
+    }
+
     [UnityTest]
     public IEnumerator DodgingAvoidsATelegraphedBlowThatOtherwiseLands()
     {

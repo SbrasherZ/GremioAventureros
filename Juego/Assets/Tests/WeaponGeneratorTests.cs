@@ -199,6 +199,7 @@ namespace AdventurersGuild.Core.Tests
         public void TheNewFamiliesGoToTheirClasses()
         {
             Assert.IsTrue(ClassWeapons.CanWield(AdventurerClass.Marksman, WeaponFamily.RepeatingCrossbow));
+            Assert.IsTrue(ClassWeapons.CanWield(AdventurerClass.Warrior, WeaponFamily.Rapier), "the swordsman's rapier");
             foreach (var c in new[] { AdventurerClass.Sorcerer, AdventurerClass.Warlock })
             {
                 Assert.IsTrue(ClassWeapons.CanWield(c, WeaponFamily.Grimoire), c.ToString());

@@ -10,7 +10,7 @@ public enum EnemyState { Spawning, Engage, Windup, Strike, Recover, Flinch, Stag
 // Moved by code on the floor plane: no physics, no colliders, kept inside the arena and apart from each other.
 public sealed class ArenaEnemy : MonoBehaviour
 {
-    const float SpawnTime = 0.6f, CorpseTime = 2.5f, GlintBefore = 0.25f, BlockTime = 0.9f, ParryStanceTime = 0.45f, DodgeTime = 0.3f;
+    const float SpawnTime = 0.6f, CorpseTime = 2.5f, GlintBefore = 0.25f, BlockTime = 0.9f, ParryStanceTime = 0.45f, DodgeTime = 0.3f, KnockDecay = 25;
 
     public EnemySpec Spec { get; private set; }
     public float Health { get; private set; }
@@ -141,7 +141,7 @@ public sealed class ArenaEnemy : MonoBehaviour
 
         // Shoved back by a blow; kept apart from the others and from the player; inside the walls, on the floor.
         transform.position += knock * dt;
-        knock = Vector3.MoveTowards(knock, Vector3.zero, dt * 25);
+        knock = Vector3.MoveTowards(knock, Vector3.zero, dt * KnockDecay);
         Separate(player);
         var p = transform.position;
         p = arena.Clamp(p, Radius);
@@ -526,6 +526,27 @@ public sealed class ArenaEnemy : MonoBehaviour
             arena.Note($"{Name} toca el cuerno: llegan refuerzos");
             arena.Reinforce(this, 2);
         }
+    }
+
+    // A shove (the player's shield bash): its weak blow, then what the weight contest gave. Held: it does not budge.
+    public void Shoved(Blow b, ShoveResult result, Vector3 from)
+    {
+        if (!Alive || State == EnemyState.Spawning || State == EnemyState.Dodge) return;
+        var away = transform.position - from;
+        away.y = 0;
+        away = away.sqrMagnitude > 1e-6f ? away.normalized : -Facing;
+        var wound = CombatRules.DamageTo(Spec, b, false, State == EnemyState.Stagger, false);
+        Health -= wound.Damage;
+        arena.Struck(this, b, wound, false);
+        Flash(true);
+        arena.Fx.Impact(Center - away * Radius * 0.8f, away + Vector3.up * 0.3f, false, Spec.Species == Species.Slime, Spec.Element);
+        if (Health <= 0) { Die(); return; }
+        arena.Floating(this, DisplayText.Of(result), new Color(1f, 0.85f, 0.3f));
+        if (result == ShoveResult.Held) return;
+        float distance = result == ShoveResult.Launched ? CombatTuning.ShoveLaunchDistance : result == ShoveResult.Pushed ? CombatTuning.ShovePushDistance : 0;
+        knock = away * Mathf.Sqrt(2 * KnockDecay * distance); // starts at the speed that, slowing at KnockDecay, covers the distance
+        Interrupt();
+        Enter(EnemyState.Stagger, CombatTuning.ShoveStaggerTime);
     }
 
     // Tests and screenshots: start combo i now, token or not (a Passive enemy still carries it through).

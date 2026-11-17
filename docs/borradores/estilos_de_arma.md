@@ -76,3 +76,21 @@ Reemplazaría a la idea de una clase oculta de "hojas gemelas" solo para el Guer
 - **Derribar**: castigar mucho las piernas o romperle la guardia a un enemigo grande lo hace arrodillarse o caer, y deja la cabeza al alcance.
 - **Subirse al enemigo**: en enemigos gigantes, los hombros funcionan como un piso donde un jugador puede pararse y golpear la cabeza. El enemigo puede sacudírselo o agarrarlo y tirarlo al suelo; caer bien evita el daño. Es más barato que trepar, porque usa una plataforma y no una animación de escalada.
 - **Terreno que cambia**: zonas que frenan, creadas por habilidades: lodo o arenas movedizas de un mago, una flecha que deja hiedra que ralentiza. Entra en el sistema de recetas como forma "área en el suelo" con efecto de lentitud.
+
+## Peso, empuje y derribos como sistema general (idea del autor, 2026-11-17)
+Sin aprobar; anotado tal como lo dictó.
+- **El peso no es solo para el golpe de escudo**: es la base de todo lo que mueve al enemigo: martillazos que empujan, habilidades de gravedad, agarres, barridos.
+- **Importa quién mueve a quién**: un espadachín ligero casi no mueve a un tanque; un tanque con martillo lanza a un liviano contra la pared.
+- **Chocar contra el entorno hace daño**: pared o piso. El combate debe premiar usar el entorno y posicionarse.
+- **Agarres y derribos**: un tanque puede agarrar y estrellar contra el piso o la pared; un monje desestabiliza y barre las piernas. Al monje le cuesta mucho más tirar a un tanque que a un asesino, salvo que sea muy fuerte.
+- **Levantarse depende del build**: el asesino cae, rueda y se estabiliza rápido (pasiva o similar); el tanque con armadura pesada queda tirado y tarda en levantarse.
+- **Tono**: tiene que verse como un anime; combate movido y que se analice, no "ir, pegar y ya".
+
+Por decidir: si el peso se muestra como número o como categoría; la fórmula del forcejeo; cuánto daño hace el choque; qué pasiva da la caída con giro.
+
+### Agregados al forcejeo (autor, 2026-11-17)
+La regla de forcejeo quedó aprobada (ver DISENO.md). Esto es lo que falta diseñar encima:
+- **Desprevenido**: agarrar a alguien desprevenido da ventaja en el forcejeo; si no, quien pelea con destreza nunca podría mover a alguien muy fuerte.
+- **Hechizos que tiran**: la potencia del hechizo se calcula contra el peso del objetivo, así no te tiran siempre.
+- **Mochila**: su peso suma aplomo, pero hace más lento y baja la regeneración de vigor, para que cargarse no sea la respuesta obvia; hay que equilibrar.
+- **Soltar la mochila**: se puede soltar en combate y queda a la vista en el piso, con el riesgo de que alguien se la lleve.

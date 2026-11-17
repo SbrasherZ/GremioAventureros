@@ -16,6 +16,16 @@ namespace AdventurersGuild.Core
     // (poise broken: open for a while, and armour does not help it).
     public enum HitReaction { None, Flinch, Stagger }
 
+    // How heavy a fighter's gear is, as the player sees it (DISENO.md, "Peso y forcejeo"); the number stays inside.
+    public enum WeightClass { Light, Medium, Heavy }
+
+    // Body armour. The arena has no armour items yet: each loadout's is derived from how it holds its weapons (Loadout).
+    public enum Armour { Cloth, Leather, Plate }
+
+    // How a shove came out (CombatRules.Shove): the target held (a shove then sends its attacker back), staggered, was pushed
+    // back, or was launched (for now only a longer push; knockdowns come with the skills).
+    public enum ShoveResult { Held, Stagger, Pushed, Launched }
+
     // Every number of the real-time combat prototype, in one place. All provisional: tune them by feel.
     // Times in seconds at attack speed 1, damage in health points (the player has PlayerHealth), distances in metres.
     public static class CombatTuning
@@ -51,6 +61,38 @@ namespace AdventurersGuild.Core
         public const float DodgeTime = 0.32f, DodgeInvulnerable = 0.24f, DodgeDistance = 3.2f;
         public const float PlayerStaggerTime = 0.8f;    // guard broken or parried by an enemy
         public const float PlayerFlinchTime = 0.2f;     // a hit that lands interrupts the attack in progress
+        // The quick step by the loadout's weight class (Light, Medium, Heavy): heavier steps shorter, slower and costs more.
+        public static readonly float[] DodgeDistanceFactor = { 1.1f, 1f, 0.75f };
+        public static readonly float[] DodgeTimeFactor = { 0.9f, 1f, 1.2f };
+        public static readonly float[] DodgeVigorFactor = { 0.85f, 1f, 1.4f };
+
+        // ---- Parry: only against heavy blows ----
+        public const float OutweighedRatio = 2f;        // attacker's weapon this many times the parrying one's weight: outweighed
+        public const float OutweighedParryFactor = 0.5f; // outweighed, the parry window is this share of ParryWindow
+        public const float PartialParryReduction = 0.5f; // outweighed and late within the full window: only this share stopped, no vigor
+        public const float CounterMultiplier = 1.5f;    // the defender's next blow after a parry
+        public const float CounterWindow = 2f;          // seconds the reinforced counter waits for a blow
+
+        // ---- Weight and shoving (arbitrary points: a one-handed sword weighs 2) ----
+        // A weapon weighs its family's base over its type's speed: the slower type of a family is the heavier one.
+        public static readonly float[] FamilyWeight = // WeaponFamily order
+        {
+            2f, 2.5f, 1.5f, 1f, 3f, 3f, 2.5f, 1f, 1.5f, 1.5f, 0.5f, 1f, 1f, 4f, 1.5f, 3f, 1f, 0.5f,
+        };
+        public static readonly float[] ArmourWeight = { 2, 6, 12 }; // Armour order
+        public const float MediumFrom = 8, HeavyFrom = 14;          // a loadout's total weight from which it is Medium, Heavy
+        public const float ArmouredWeightFactor = 1.4f;             // an armoured enemy
+        // The arena has no Strength or Constitution yet: everyone counts as an average adventurer.
+        public const float PlayerStrength = 10, PlayerConstitution = 10, EnemyConstitution = 10;
+        // Push over poise from which a shove staggers, pushes back, launches.
+        public const float ShoveStaggerRatio = 0.6f, ShovePushRatio = 1f, ShoveLaunchRatio = 1.6f;
+        public const float ShovePushDistance = 1.2f, ShoveLaunchDistance = 3f; // metres
+        public const float ShoveRecoil = 0.8f;          // metres the shover goes back when the target holds
+        public const float ShoveStaggerTime = 0.6f;
+        // Shield bash: guard up with a shield, left click.
+        public const float ShieldBashPower = 4, ShieldBashVigor = 15, ShieldBashCooldown = 0.5f;
+        public const float ShieldBashDamage = 0.3f;     // share of the shield's damage
+        public const float ShieldBashReach = 1.6f, ShieldBashAngle = 60;
 
         // ---- Damage ----
         public static readonly float[] ComboMultiplier = { 1f, 1.05f, 1.3f }; // the third blow of a chain hits harder
@@ -96,7 +138,7 @@ namespace AdventurersGuild.Core
     // What a weapon brings to a fight, from its real numbers and its type's traits.
     public readonly struct WeaponProfile
     {
-        public readonly float Damage, Reach, Speed, ElementShare;
+        public readonly float Damage, Reach, Speed, ElementShare, Weight;
         public readonly float Power, Reload, Area, FocusBoost, Recovery; // the type's traits (WeaponTraits)
         public readonly int Magazine;
         public readonly DamageKind Kind;
@@ -122,6 +164,7 @@ namespace AdventurersGuild.Core
             FocusBoost = t.FocusBoost;
             Recovery = t.Recovery;
             Damage = CombatRules.Power(w.Damage);
+            Weight = CombatTuning.FamilyWeight[(int)w.Family] / t.Speed;
             float speed = t.Speed;
             Element = Element.None;
             ElementShare = 0;
@@ -147,7 +190,10 @@ namespace AdventurersGuild.Core
         public readonly WeaponProfile MainProfile;
         public readonly WeaponProfile? OffProfile;
 
-        public Loadout(Weapon main, Weapon off = null)
+        public readonly Armour Armour;
+
+        // armour null: a shield or a two-handed blade wears plate, a caster cloth, the rest leather.
+        public Loadout(Weapon main, Weapon off = null, Armour? armour = null)
         {
             if (main == null) throw new ArgumentNullException(nameof(main));
             if (!Adventurer.CanHold(main, off)) throw new ArgumentException("Those two cannot be held together");
@@ -155,7 +201,14 @@ namespace AdventurersGuild.Core
             Off = off;
             MainProfile = WeaponProfile.Of(main);
             OffProfile = off == null ? (WeaponProfile?)null : WeaponProfile.Of(off);
+            Armour = armour ?? (HasShield || IsTwoHanded ? Armour.Plate : IsMagic ? Armour.Cloth : Armour.Leather);
         }
+
+        // Armour and everything held.
+        public float Weight => CombatTuning.ArmourWeight[(int)Armour] + MainProfile.Weight + (OffProfile?.Weight ?? 0);
+        public WeightClass WeightClass => CombatRules.ClassOf(Weight);
+        // What meets a blow in a parry: the shield if there is one, else the main hand.
+        public float ParryWeight => HasShield ? OffProfile.Value.Weight : MainProfile.Weight;
 
         public bool HasShield => OffProfile?.IsShield == true;
         public bool IsDual => OffProfile is WeaponProfile o && !o.IsShield && !o.Ranged && !MainProfile.Ranged;
@@ -200,6 +253,8 @@ namespace AdventurersGuild.Core
 
         // The same blow for something caught at the edge of its burst.
         public Blow Splash => new Blow(Damage * CombatTuning.AreaShare, Kind, Element, ElementShare, Reach, Heavy, Hand);
+        // The same blow reinforced: the counter after a parry.
+        public Blow Counter => new Blow(Damage * CombatTuning.CounterMultiplier, Kind, Element, ElementShare, Reach, Heavy, Hand, Area);
 
         public float Poise => Damage * (Heavy ? CombatTuning.HeavyPoise : CombatTuning.LightPoise);
     }
@@ -273,6 +328,28 @@ namespace AdventurersGuild.Core
 
         static float Reach(WeaponProfile p) => p.Ranged ? p.Reach : p.Reach + CombatTuning.MeleeReachBonus;
 
+        public static WeightClass ClassOf(float weight) =>
+            weight >= CombatTuning.HeavyFrom ? WeightClass.Heavy : weight >= CombatTuning.MediumFrom ? WeightClass.Medium : WeightClass.Light;
+
+        // The one rule for anything that moves someone: push (Strength + what the mover swings + the move's power) against
+        // poise (the target's whole weight + Constitution).
+        public static ShoveResult Shove(float strength, float gearWeight, float power, float targetWeight, float targetConstitution)
+        {
+            float ratio = (strength + gearWeight + power) / Math.Max(1e-3f, targetWeight + targetConstitution);
+            return ratio >= CombatTuning.ShoveLaunchRatio ? ShoveResult.Launched
+                : ratio >= CombatTuning.ShovePushRatio ? ShoveResult.Pushed
+                : ratio >= CombatTuning.ShoveStaggerRatio ? ShoveResult.Stagger : ShoveResult.Held;
+        }
+
+        // A shield bash's blow: weak and blunt; the shove is what it is for.
+        public static Blow ShieldBash(Loadout l) =>
+            new Blow(l.OffProfile.Value.Damage * CombatTuning.ShieldBashDamage, DamageKind.Blunt, Element.None, 0, CombatTuning.ShieldBashReach, false, 1);
+
+        // The quick step by the loadout's weight.
+        public static float DodgeDistance(Loadout l) => CombatTuning.DodgeDistance * CombatTuning.DodgeDistanceFactor[(int)l.WeightClass];
+        public static float DodgeTime(Loadout l) => CombatTuning.DodgeTime * CombatTuning.DodgeTimeFactor[(int)l.WeightClass];
+        public static float DodgeVigor(Loadout l) => CombatTuning.DodgeVigor * CombatTuning.DodgeVigorFactor[(int)l.WeightClass];
+
         public static float KindFactor(EnemySpec target, DamageKind kind)
         {
             float f = 1;
@@ -314,16 +391,27 @@ namespace AdventurersGuild.Core
         }
 
         // An enemy's attack against a guard. blockHeld: seconds since the block went up; parryReady: that block opened a parry window.
+        // Only a heavy blow can be parried (a basic one is only blocked), never a projectile or a spell. weightRatio: the attacker's
+        // weapon over what parries (Loadout.ParryWeight); outweighed, the window narrows and its late part only lessens the blow.
         // vigor is spent here; taken is what gets through.
-        public static DefenceResult Defend(float damage, bool unblockable, bool guardCrush, bool projectile, bool blocking, bool inFront,
-            float blockHeld, bool parryReady, (float reduction, float vigorPerDamage) guard, Vigor vigor, double now, out float taken)
+        public static DefenceResult Defend(float damage, bool unblockable, bool guardCrush, bool heavy, bool projectile, bool blocking, bool inFront,
+            float blockHeld, bool parryReady, (float reduction, float vigorPerDamage) guard, Vigor vigor, double now, out float taken, float weightRatio = 1)
         {
             taken = damage;
             if (!blocking || !inFront || unblockable) return DefenceResult.Hit;
-            if (parryReady && !projectile && blockHeld <= CombatTuning.ParryWindow)
+            if (parryReady && heavy && !projectile)
             {
-                taken = 0;
-                return DefenceResult.Parried;
+                bool outweighed = weightRatio >= CombatTuning.OutweighedRatio;
+                if (blockHeld <= CombatTuning.ParryWindow * (outweighed ? CombatTuning.OutweighedParryFactor : 1))
+                {
+                    taken = 0;
+                    return DefenceResult.Parried;
+                }
+                if (outweighed && blockHeld <= CombatTuning.ParryWindow)
+                {
+                    taken = damage * (1 - CombatTuning.PartialParryReduction);
+                    return DefenceResult.Blocked;
+                }
             }
             float stopped = damage * guard.reduction;
             float cost = stopped * guard.vigorPerDamage * (guardCrush ? CombatTuning.GuardCrushVigorFactor : 1);

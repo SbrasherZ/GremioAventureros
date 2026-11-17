@@ -183,7 +183,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         Variant = variant % 3;
         Player.Equip(LoadoutFor(index, Variant));
         var l = Player.Loadout;
-        Note($"{LoadoutNames[index]}: {DisplayText.WeaponName(l.Main)} [{DisplayText.Of(l.Main.Rarity)}]" + (l.Off != null ? $" + {DisplayText.WeaponName(l.Off)} [{DisplayText.Of(l.Off.Rarity)}]" : ""));
+        Note($"{LoadoutNames[index]}: {DisplayText.WeaponName(l.Main)} [{DisplayText.Of(l.Main.Rarity)}]" + (l.Off != null ? $" + {DisplayText.WeaponName(l.Off)} [{DisplayText.Of(l.Off.Rarity)}]" : "") + $" · equipo {DisplayText.Of(l.WeightClass)}");
     }
 
     // ---------- Waves ----------

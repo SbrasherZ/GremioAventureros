@@ -5,7 +5,8 @@ using UnityEngine.InputSystem;
 // The player in the arena: first-person movement, the basic chain, charged heavies, block and parry, the dodge step,
 // health, vigor (mana with a magic focus) and statuses. Rules and numbers come from Core (CombatRules, CombatTuning); this turns input into them.
 // Left click: a basic blow (clicks in a row chain up to three); held: charges a heavy, released: strikes. Right click held:
-// guard up; its first moment parries. Shift or Space: a quick step in the direction held (back if none).
+// guard up; its first moment parries a heavy blow; with a shield, a left click then bashes. Shift or Space: a quick step in the
+// direction held (back if none), shorter and dearer the heavier the loadout.
 public sealed class ArenaPlayer : MonoBehaviour
 {
     public const float Speed = 4.4f, Sensitivity = 0.1f, Radius = 0.4f, EyeHeight = 1.62f;
@@ -53,11 +54,12 @@ public sealed class ArenaPlayer : MonoBehaviour
     public event System.Action<string> Note;                   // a line for the "show numbers" log
     public DefenceResult? LastDefence { get; private set; }
     public float LastTaken { get; private set; }
+    public ShoveResult? LastShove { get; private set; }
     public int Hits { get; private set; }
 
     Blow pendingBlow;
     bool resolved, buffered, held, parryReady;
-    float pressTime, comboUntil = -1, blockStart, lastParryOpen = -10, shake, kick, assistLeft, staggerLength, lastMove;
+    float pressTime, comboUntil = -1, blockStart, lastParryOpen = -10, shake, kick, assistLeft, staggerLength, lastMove, counterUntil = -1, bashReadyAt;
     float yaw, pitch;
     Vector3 dodgeDir;
 
@@ -204,7 +206,8 @@ public sealed class ArenaPlayer : MonoBehaviour
         {
             held = true;
             pressTime = Time.time;
-            if (Current == Action.Idle && !Blocking) StartSwing(Time.time <= comboUntil ? ComboStep : 0, now);
+            if (Blocking && Loadout.HasShield) ShieldBash(now);
+            else if (Current == Action.Idle && !Blocking) StartSwing(Time.time <= comboUntil ? ComboStep : 0, now);
             else if ((Current == Action.Swing && resolved) || (Current == Action.Heavy && resolved)) buffered = true;
         }
         if (button.wasReleasedThisFrame)
@@ -240,7 +243,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         Reset(Action.Swing);
         ComboStep = step % CombatTuning.ComboLength;
         actionLength = CombatRules.SwingTime(Loadout) / Statuses.SpeedFactor;
-        pendingBlow = CombatRules.Light(Loadout, ComboStep);
+        pendingBlow = Countered(CombatRules.Light(Loadout, ComboStep));
         LastHand = pendingBlow.Hand;
         buffered = false;
         Swung?.Invoke(pendingBlow.Hand, false);
@@ -257,7 +260,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         if (cost > 0) (magic ? Mana : Vigor).Spend(cost, now);
         Reset(Action.Heavy);
         actionLength = CombatRules.HeavyTime(Loadout) / Statuses.SpeedFactor;
-        pendingBlow = CombatRules.Heavy(Loadout, level);
+        pendingBlow = Countered(CombatRules.Heavy(Loadout, level));
         ChargeLevel = level;
         LastHand = pendingBlow.Hand;
         buffered = false;
@@ -312,7 +315,7 @@ public sealed class ArenaPlayer : MonoBehaviour
             }
             case Action.Dodge:
             {
-                Progress = Mathf.Min(1, ActionTime / CombatTuning.DodgeTime);
+                Progress = Mathf.Min(1, ActionTime / CombatRules.DodgeTime(Loadout));
                 if (Progress >= 1) Reset(Action.Idle);
                 break;
             }
@@ -368,6 +371,34 @@ public sealed class ArenaPlayer : MonoBehaviour
     // No lock-on: a shot leaves at the muzzle's depth on the line through the crosshair, so it goes exactly where the player looks.
     Vector3 ShotOrigin() => cam.position + cam.forward * Vector3.Dot(Rig.Muzzle - cam.position, cam.forward);
 
+    // After a parry, the next blow is a reinforced counter.
+    Blow Countered(Blow b)
+    {
+        if (Time.time > counterUntil) return b;
+        counterUntil = -1;
+        Note?.Invoke("contraataque reforzado");
+        return b.Counter;
+    }
+
+    // Guard up with a shield, a left click: a weak blow that shoves the enemy in front, by weight; one too heavy sends the player back.
+    void ShieldBash(double now)
+    {
+        if (Time.time < bashReadyAt || !Vigor.CanAct) return;
+        bashReadyAt = Time.time + CombatTuning.ShieldBashCooldown;
+        Vigor.Spend(CombatTuning.ShieldBashVigor, now);
+        Rig.Jolt(0.05f);
+        arena.Fx.Whoosh(0.8f);
+        var target = arena.NearestInCone(cam.position, Forward, CombatTuning.ShieldBashReach, CombatTuning.ShieldBashAngle);
+        if (!target) { Note?.Invoke("golpe de escudo al aire"); return; }
+        var result = CombatRules.Shove(CombatTuning.PlayerStrength, Loadout.OffProfile.Value.Weight, CombatTuning.ShieldBashPower,
+            target.Spec.Weight, CombatTuning.EnemyConstitution);
+        LastShove = result;
+        target.Shoved(CombatRules.ShieldBash(Loadout), result, transform.position);
+        if (result == ShoveResult.Held) Push(-Forward * CombatTuning.ShoveRecoil);
+        Hits++;
+        Note?.Invoke($"golpe de escudo: {target.Name} {DisplayText.Of(result)}" + (result == ShoveResult.Held ? " · retrocedes" : ""));
+    }
+
     // A shot or a focus's basic attack needs no vigor.
     bool CanSwing => Loadout.IsRanged || Vigor.CanAct;
 
@@ -404,13 +435,14 @@ public sealed class ArenaPlayer : MonoBehaviour
     {
         bool free = Current == Action.Idle || Current == Action.Charge || ((Current == Action.Swing || Current == Action.Heavy) && resolved);
         if (!free || !Vigor.CanAct) return;
-        Vigor.Spend(CombatTuning.DodgeVigor, now);
+        float cost = CombatRules.DodgeVigor(Loadout);
+        Vigor.Spend(cost, now);
         Blocking = false;
         var local = input.sqrMagnitude > 0 ? new Vector3(input.x, 0, input.y).normalized : Vector3.back;
         dodgeDir = Quaternion.Euler(0, yaw, 0) * local;
         Reset(Action.Dodge);
         arena.Fx.Whoosh(0.6f);
-        Note?.Invoke($"esquiva: vigor −{CombatTuning.DodgeVigor:0}");
+        Note?.Invoke($"esquiva: vigor −{cost:0}");
     }
 
     // An enemy's blow reaches the player. Null: it went through a dodge. The attacker hears back what happened.
@@ -421,8 +453,9 @@ public sealed class ArenaPlayer : MonoBehaviour
         var d = origin - transform.position;
         d.y = 0;
         bool inFront = Vector3.Angle(Forward, d) < 75;
-        var result = CombatRules.Defend(damage, a.Unblockable, a.GuardCrush, projectile, Blocking, inFront, Time.time - blockStart, parryReady,
-            Loadout.Guard, Vigor, Time.timeAsDouble, out float taken);
+        float weightRatio = from ? from.Spec.WeaponWeight / Loadout.ParryWeight : 1;
+        var result = CombatRules.Defend(damage, a.Unblockable, a.GuardCrush, a.Heavy, projectile, Blocking, inFront, Time.time - blockStart, parryReady,
+            Loadout.Guard, Vigor, Time.timeAsDouble, out float taken, weightRatio);
         LastDefence = result;
         LastTaken = taken;
         switch (result)
@@ -430,7 +463,8 @@ public sealed class ArenaPlayer : MonoBehaviour
             case DefenceResult.Parried:
                 arena.Fx.Parry(Rig.TipWorld(Loadout.HasShield ? 1 : 0));
                 arena.Fx.HitStop(CombatTuning.HitStopParry);
-                Note?.Invoke($"¡parry! {a.Id}");
+                Note?.Invoke($"¡parry! {a.Id} · contraataque listo");
+                counterUntil = Time.time + CombatTuning.CounterWindow;
                 if (from && !projectile) from.Parried();
                 return result;
             case DefenceResult.Blocked:
@@ -500,7 +534,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         if (Current == Action.Dodge)
         {
             float t = Progress;
-            float speed = CombatTuning.DodgeDistance / CombatTuning.DodgeTime * 1.6f * (1 - t * t); // fast out, easing in
+            float speed = CombatRules.DodgeDistance(Loadout) / CombatRules.DodgeTime(Loadout) * 1.6f * (1 - t * t); // fast out, easing in
             body.SimpleMove(dodgeDir * speed);
             DodgeShift = Quaternion.Inverse(Quaternion.Euler(0, yaw, 0)) * -dodgeDir * (0.05f * Mathf.Sin(t * Mathf.PI)) + Vector3.down * 0.06f * Mathf.Sin(t * Mathf.PI);
         }

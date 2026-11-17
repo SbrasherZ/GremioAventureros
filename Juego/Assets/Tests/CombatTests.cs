@@ -146,8 +146,77 @@ namespace AdventurersGuild.Core.Tests
         }
 
         static DefenceResult Defend(float damage, bool blocking, float held, bool parryReady, Loadout l, Vigor v, out float taken,
-            bool unblockable = false, bool crush = false, bool projectile = false, bool front = true) =>
-            CombatRules.Defend(damage, unblockable, crush, projectile, blocking, front, held, parryReady, l.Guard, v, 0, out taken);
+            bool unblockable = false, bool crush = false, bool projectile = false, bool front = true, bool heavy = true, float weightRatio = 1) =>
+            CombatRules.Defend(damage, unblockable, crush, heavy, projectile, blocking, front, held, parryReady, l.Guard, v, 0, out taken, weightRatio);
+
+        [Test]
+        public void OnlyHeavyBlowsAreParriedAndAnOutweighedParryIsNarrower()
+        {
+            var l = new Loadout(Sword, Shield);
+            float early = CombatTuning.ParryWindow * 0.25f, late = CombatTuning.ParryWindow * 0.75f;
+            Assert.AreEqual(DefenceResult.Blocked, Defend(10, true, early, true, l, new Vigor(100), out _, heavy: false), "a basic blow is only blocked");
+            Assert.AreEqual(DefenceResult.Parried, Defend(10, true, late, true, l, new Vigor(100), out _, weightRatio: 1));
+            // Outweighed: the late part of the window only lessens the blow, for free; the early part still parries.
+            var v = new Vigor(100);
+            Assert.AreEqual(DefenceResult.Blocked, Defend(10, true, late, true, l, v, out float taken, weightRatio: CombatTuning.OutweighedRatio));
+            Assert.AreEqual(10 * (1 - CombatTuning.PartialParryReduction), taken, 1e-4);
+            Assert.AreEqual(100, v.Current, "a partial parry costs no vigor");
+            Assert.AreEqual(DefenceResult.Parried, Defend(10, true, early, true, l, new Vigor(100), out _, weightRatio: CombatTuning.OutweighedRatio));
+            Assert.AreEqual(DefenceResult.Blocked, Defend(10, true, early, true, l, new Vigor(100), out _, projectile: true), "nothing flying is parried");
+            var b = CombatRules.Light(l, 0);
+            Assert.AreEqual(b.Damage * CombatTuning.CounterMultiplier, b.Counter.Damage, 1e-4, "the counter after a parry hits harder");
+            Assert.AreEqual(WeaponProfile.Of(l.Off).Weight, l.ParryWeight, 1e-4, "a shield takes the parry");
+        }
+
+        [Test]
+        public void LoadoutsWeighArmourAndWeaponsAndShowAClass()
+        {
+            Assert.AreEqual(WeightClass.Light, CombatRules.ClassOf(CombatTuning.MediumFrom - 0.01f));
+            Assert.AreEqual(WeightClass.Medium, CombatRules.ClassOf(CombatTuning.MediumFrom));
+            Assert.AreEqual(WeightClass.Heavy, CombatRules.ClassOf(CombatTuning.HeavyFrom));
+            var knight = new Loadout(Sword, Shield);
+            Assert.AreEqual(Armour.Plate, knight.Armour);
+            Assert.AreEqual(CombatTuning.ArmourWeight[(int)Armour.Plate] + WeaponProfile.Of(knight.Main).Weight + WeaponProfile.Of(knight.Off).Weight, knight.Weight, 1e-4);
+            Assert.AreEqual(WeightClass.Heavy, knight.WeightClass);
+            Assert.AreEqual(WeightClass.Medium, new Loadout(Sword, Dagger).WeightClass);
+            var wand = new Loadout(Find(WeaponFamily.Wand, w => true));
+            Assert.AreEqual(Armour.Cloth, wand.Armour);
+            Assert.AreEqual(WeightClass.Light, wand.WeightClass);
+            Assert.Greater(new Loadout(wand.Main, null, Armour.Plate).Weight, wand.Weight, "armour can be given instead of derived");
+            Assert.Greater(WeaponProfile.Of(Greatsword).Weight, WeaponProfile.Of(Sword).Weight, "the slower type of a family is heavier");
+            Assert.Greater(WeaponProfile.Of(Sword).Weight, WeaponProfile.Of(Dagger).Weight);
+            var tower = Find(WeaponFamily.Shield, w => w.Type == WeaponType.TowerShield);
+            var buckler = Find(WeaponFamily.Shield, w => w.Type == WeaponType.Buckler);
+            Assert.Greater(WeaponProfile.Of(tower).Weight, WeaponProfile.Of(buckler).Weight);
+        }
+
+        [Test]
+        public void TheShoveContestGoesByWeightBothWays()
+        {
+            float shield = WeaponProfile.Of(Shield).Weight;
+            ShoveResult Bash(EnemySpec e) => CombatRules.Shove(CombatTuning.PlayerStrength, shield, CombatTuning.ShieldBashPower, e.Weight, CombatTuning.EnemyConstitution);
+            Assert.AreEqual(ShoveResult.Pushed, Bash(Plain(Species.Goblin)), "a shield pushes a goblin back");
+            Assert.AreEqual(ShoveResult.Held, Bash(EnemyGenerator.Chief(1)), "the chief does not budge: the player is the one sent back");
+            Assert.Greater(Plain(Species.Goblin).Weight, new EnemySpec { Species = Species.Slime, Small = true }.Weight);
+            Assert.Greater(new EnemySpec { Species = Species.Goblin, Weapon = GoblinWeapon.Club, Trait = EnemyTrait.Armoured }.Weight, Plain(Species.Goblin).Weight);
+            // Light against heavy, and heavy against light.
+            Assert.AreEqual(ShoveResult.Held, CombatRules.Shove(5, 1, 0, 30, 10));
+            Assert.AreEqual(ShoveResult.Launched, CombatRules.Shove(20, 6, 10, 5, 5));
+            Assert.AreEqual(ShoveResult.Stagger, CombatRules.Shove(10, 0, 0, 5, 10));
+        }
+
+        [Test]
+        public void AHeavierLoadoutStepsShorterSlowerAndDearer()
+        {
+            var heavy = new Loadout(Greatsword);
+            var light = new Loadout(Dagger);
+            Assert.AreEqual(WeightClass.Heavy, heavy.WeightClass);
+            Assert.AreEqual(WeightClass.Light, light.WeightClass);
+            Assert.Less(CombatRules.DodgeDistance(heavy), CombatRules.DodgeDistance(light));
+            Assert.Greater(CombatRules.DodgeTime(heavy), CombatRules.DodgeTime(light));
+            Assert.Greater(CombatRules.DodgeVigor(heavy), CombatRules.DodgeVigor(light));
+            Assert.AreEqual(CombatTuning.DodgeDistance, CombatRules.DodgeDistance(new Loadout(Sword, Dagger)), 1e-4, "medium is the reference step");
+        }
 
         [Test]
         public void ATimelyBlockParriesALateOneBlocksAndOpenOneIsHit()

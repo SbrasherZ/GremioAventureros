@@ -3,7 +3,7 @@
 Actualizado: 2026-11-17. Es el punto de partida para retomar en una conversación nueva. El detalle de cada tanda está en [TRABAJO_NOCTURNO.md](TRABAJO_NOCTURNO.md).
 
 ## Dónde estamos
-Pre-alfa. El prototipo corre en Unity y el autor lo probó por primera vez el 2026-11-17: le gustó cómo se ve. Pruebas: 116 de reglas y 34 en modo Play, en verde. Todo está en commits.
+Pre-alfa. El prototipo corre en Unity y el autor lo probó por primera vez el 2026-11-17: le gustó cómo se ve. Pruebas: 123 de reglas y 35 en modo Play, en verde. Todo está en commits.
 
 Construido:
 - Sala del gremio y 18 tipos de mueble procedurales, con estilo por gremio; modo construcción con piezas funcionales y decorativas.
@@ -24,6 +24,7 @@ Construido:
 - Las preguntas "Para revisar" de cada tanda en la bitácora.
 
 ## Siguiente, en orden
+0. **Hecho el 2026-11-17, falta que el autor lo pruebe en Unity**: los ajustes del punto 1 (dos tandas: disparo y magia; peso, forcejeo, golpe de escudo, paso rápido, parry, estoque). Pendientes que dejó: la arena no tiene Fuerza ni Constitución (se usan constantes de 10); los empujes ya existentes (golpes del jugador, golpe rojo del jefe) no pasan por el forcejeo; los enemigos todavía hacen parry a golpes básicos; el equipo por defecto (espada y escudo) ahora es Pesada.
 1. **Ajustes del combate en la arena** tras la prueba del autor (ver "Combate: ajustes tras la primera prueba" en DISENO.md): sin autoapuntado; disparar no gasta vigor y la recarga es más larga; maná para quien usa magia, con básico mágico débil y gratis; varita, orbe y grimorio como armas distintas (básicos rápidos, lanzar rápido, menos costo de maná); golpe de escudo con empuje según peso; el peso de la armadura afecta el paso rápido; estoque también para el Guerrero.
    - **Parry: propuesta pendiente de confirmación del autor** (solo contra pesados; ventana más estrecha si el arma propia es mucho más liviana; no desvía hechizos; recompensa: enemigo desestabilizado y contraataque reforzado).
 2. **Primeras habilidades jugables en la arena**: las cinco de base de Guerrero, Tirador y Hechicero según HABILIDADES.md, como recetas de componentes; las del Tirador deben adaptarse al arma (arco, ballesta, de repetición).

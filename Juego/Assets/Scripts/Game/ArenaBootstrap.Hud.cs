@@ -123,7 +123,7 @@ public sealed partial class ArenaBootstrap
             if (l.SpellBoost > 0) GUI.Label(new Rect(540, h - 72, 420, 22), $"Orbe: hechizos +{l.SpellBoost:0.#} · maná ×{l.RecoveryFactor:0.##}", small);
         }
         GUI.Label(new Rect(20, h - 48, 700, 22), $"[{LoadoutIndex + 1}] {LoadoutNames[LoadoutIndex]}: {DisplayText.WeaponName(l.Main)} [{DisplayText.Of(l.Main.Rarity)}]"
-            + (l.Off != null ? $" + {DisplayText.WeaponName(l.Off)} [{DisplayText.Of(l.Off.Rarity)}]" : "") + $"   velocidad {l.Speed:0.00}", small);
+            + (l.Off != null ? $" + {DisplayText.WeaponName(l.Off)} [{DisplayText.Of(l.Off.Rarity)}]" : "") + $"   velocidad {l.Speed:0.00} · equipo {DisplayText.Of(l.WeightClass)}", small);
         if (ShowNumbers)
         {
             var m = l.MainProfile;
@@ -143,7 +143,7 @@ public sealed partial class ArenaBootstrap
         // Controls.
         GUILayout.BeginArea(new Rect(w - 330, 40, 320, 420), GUI.skin.box);
         GUILayout.Label("ARENA DE COMBATE (prototipo)", small);
-        GUILayout.Label("Clic izq.: golpe (clics seguidos: cadena de 3)\nMantener clic izq.: cargar pesado, soltar: golpear\n(ballesta de repetición: mantener = ráfaga hasta vaciar el cargador)\nClic der. mantenido: guardia (al alzarla: parry)\nShift o Espacio: esquiva (hacia donde camines)\nWASD y ratón: moverse y mirar", small);
+        GUILayout.Label("Clic izq.: golpe (clics seguidos: cadena de 3)\nMantener clic izq.: cargar pesado, soltar: golpear\n(ballesta de repetición: mantener = ráfaga hasta vaciar el cargador)\nClic der. mantenido: guardia (al alzarla: parry a pesados)\nCon guardia y escudo, clic izq.: golpe de escudo\nShift o Espacio: esquiva (hacia donde camines)\nWASD y ratón: moverse y mirar", small);
         GUILayout.Label("1-8: armas (repetir: otra versión)\n1 espada y escudo · 2 dos armas · 3 a dos manos · 4 arco\n5 bastón · 6 ballesta de repetición · 7 varita y orbe\n8 grimorio y orbe\nF1 un slime · F2 tres slimes · F3 goblins\nF4 lobos · F5 mixta · G mixta nueva · F6 jefe\nR: reiniciar oleada · Tab: números\nEsc: soltar el ratón · K: volver al gremio", small);
         GUILayout.EndArea();
 
