@@ -215,6 +215,12 @@ namespace AdventurersGuild.Core
                     // Turtling: round to the flank; a Veteran breaks the guard.
                     if (!inReach || band == PericiaBand.Brute || HabitOf() != Habit.Turtle) return Reaction.Nothing;
                     return ReadAnswer(Habit.Turtle, band >= PericiaBand.Veteran ? EnemyResponse.Strike : Spec.CanDodge ? EnemyResponse.Sidestep : EnemyResponse.None, now, band, delay);
+                case PlayerMove.Shot:
+                    // Whoever can dodge (duelists, wolves, agile enemies) steps out of a shot's way, more often with Pericia.
+                    if (Spec.CanDodge && Ready(EnemyResponse.Sidestep, now, false)
+                        && rng.NextDouble() < Lerp(DuelTuning.DodgeShotChanceMin, DuelTuning.DodgeShotChanceMax))
+                        return new Reaction(EnemyResponse.Sidestep, Habit.None, false, delay);
+                    return Reaction.Nothing;
                 default:
                     return Reaction.Nothing; // only remembered
             }

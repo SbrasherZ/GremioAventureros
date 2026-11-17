@@ -248,10 +248,12 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (Spec.Weapon == GoblinWeapon.Bow)
         {
             // Archers keep their distance, back off when rushed, and shoot with the token.
-            if (distance < 6) Move(-dir, speed, dt);
+            // Backed against a wall it can't retreat: it slides along the wall and shoots point-blank instead of freezing.
+            bool cornered = distance < 6 && !arena.Inside(transform.position - dir * 1.5f, Radius);
+            if (distance < 6) Move(cornered ? side : -dir, speed, dt);
             else if (distance > 14) Move(dir, speed, dt);
             else Move(side, speed * 0.4f, dt);
-            if (HasToken && distance >= 4) StartAttack(1, false);
+            if (HasToken && (distance >= 4 || cornered)) StartAttack(1, false);
             return;
         }
 
@@ -261,7 +263,9 @@ public sealed class ArenaEnemy : MonoBehaviour
             if (distance > attackRange)
             {
                 // A duelist may close the last metres with a quick step, straight in or in and around (EnemyMind.StepIn).
-                var step = Mind.StepIn(Time.timeAsDouble, distance - attackRange, Vigor.Current >= CombatTuning.EnemyDodgeVigor);
+                // Not into a blow already coming: it waits out the foe's wind-up and strike.
+                bool foeSwinging = Foe && Foe.State is EnemyState.Windup or EnemyState.Strike;
+                var step = foeSwinging ? Approach.None : Mind.StepIn(Time.timeAsDouble, distance - attackRange, Vigor.Current >= CombatTuning.EnemyDodgeVigor);
                 if (step != Approach.None) { QuickStep(step == Approach.In ? dir : (dir + side).normalized); return; }
                 Move(dir + side * 0.15f, speed, dt);
             }
@@ -386,6 +390,13 @@ public sealed class ArenaEnemy : MonoBehaviour
     // A sidestep, a step back or a duelist's step in: DodgeDistance along dir, for its vigor; its foe sees it.
     void QuickStep(Vector3 dir)
     {
+        // It knows where the wall is: a step that would end against it turns along it instead.
+        if (!arena.Inside(transform.position + dir * DodgeDistance, Radius))
+        {
+            var along = Quaternion.Euler(0, 90, 0) * dir;
+            if (!arena.Inside(transform.position + along * DodgeDistance, Radius)) along = -along;
+            if (arena.Inside(transform.position + along * DodgeDistance, Radius)) dir = along;
+        }
         Vigor.Spend(CombatTuning.EnemyDodgeVigor, Time.timeAsDouble);
         dodgeVelocity = dir * (DodgeDistance / DodgeTime);
         Enter(EnemyState.Dodge, DodgeTime);
@@ -431,7 +442,8 @@ public sealed class ArenaEnemy : MonoBehaviour
         float windup = Mathf.Max(0.15f, Attack.Windup * Spec.WindupFactor + Spec.WindupShift) * windupFactor;
         Enter(EnemyState.Windup, windup);
         // Its foe in a duel reads the wind-up as it reads the player's: a heavy is a charge, its release comes at the strike.
-        if (Foe) Foe.See(Attack.Ranged ? PlayerMove.Shot : Attack.Heavy ? PlayerMove.ChargeStart : PlayerMove.Basic, transform.position, Facing);
+        // A shot is seen as it is loosed (Strike), so a sidestep answers the arrow in flight and not the draw.
+        if (Foe && !Attack.Ranged) Foe.See(Attack.Heavy ? PlayerMove.ChargeStart : PlayerMove.Basic, transform.position, Facing);
         hitDone = false;
         bool area = Attack.Radius > 0;
         // A plain heavy gets no marker: the player learns it from the wind-up. A guard-crushing one keeps its orange ring.
@@ -489,6 +501,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (Foe && Attack.Heavy) Foe.See(PlayerMove.Heavy, transform.position, Facing);
         if (Attack.Ranged)
         {
+            if (Foe) Foe.See(PlayerMove.Shot, transform.position, Facing);
             Projectile.Fire(arena, this, Attack, damage, body.WeaponPoint.position, FoePosition + Vector3.up * (Foe ? Foe.Height * 0.5f : 0.45f));
             hitDone = true;
             arena.Fx.Whoosh(1.5f);
@@ -576,7 +589,8 @@ public sealed class ArenaEnemy : MonoBehaviour
         combo = null;
         Attack = null;
         ReleaseToken();
-        cooldownUntil = Time.time + Spec.Data.AttackCooldown * Spec.CooldownFactor * (0.8f + 0.5f * (float)rng.NextDouble());
+        cooldownUntil = Time.time + Spec.Data.AttackCooldown * Spec.CooldownFactor * (0.8f + 0.5f * (float)rng.NextDouble())
+            * (Dueling && Spec.Weapon == GoblinWeapon.Bow ? DuelTuning.ShooterCooldownFactor : 1);
         Enter(EnemyState.Engage, 0);
     }
 
@@ -615,7 +629,9 @@ public sealed class ArenaEnemy : MonoBehaviour
         toAttacker.y = 0;
         bool behind = Vector3.Angle(Facing, toAttacker) > 110;
         // A resting or spent chief lets its shield arm drop: shots then land as usual.
-        if (CombatRules.ShieldStopsShot(Spec, projectile, Vector3.Angle(Facing, toAttacker), Open || Mood != VigorMood.Fight))
+        if (CombatRules.ShieldStopsShot(Spec, projectile, Vector3.Angle(Facing, toAttacker), Open || Mood != VigorMood.Fight)
+            // A duel's knight has to get the shield there in time, by its Pericia: it is not the chief's wall.
+            && (!Dueling || rng.NextDouble() < Mathf.Lerp(DuelTuning.ShieldShotChanceMin, DuelTuning.ShieldShotChanceMax, (Spec.Duelist.Pericia - 1) / 99f)))
         {
             if (CombatRules.ShieldTakesShot(b, Vigor, Time.timeAsDouble) == DefenceResult.GuardBroken)
             {

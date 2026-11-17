@@ -391,6 +391,35 @@ public class ArenaTests : ArenaFixture
         Assert.AreEqual(Player.MaxHealth, Player.Health, "the watching player is never hurt");
         Assert.AreEqual(0, Arena.Kills, "a duel gives no kills nor experience");
     }
+
+    [UnityTest]
+    public IEnumerator AMarksmanBackedIntoACornerStillShoots()
+    {
+        ArenaEnemy archer = null, foe = null;
+        for (int seed = 0; seed < 300 && archer == null; seed++)
+        {
+            Arena.StartDuel(seed);
+            var a = Arena.Duelists[0];
+            var b = Arena.Duelists[1];
+            bool aBow = a.Spec.Weapon == GoblinWeapon.Bow, bBow = b.Spec.Weapon == GoblinWeapon.Bow;
+            if (aBow != bBow) { archer = aBow ? a : b; foe = aBow ? b : a; }
+        }
+        Assert.IsNotNull(archer, "some seed pairs a shooter with a melee fighter");
+        float corner = ArenaBootstrap.Half - 0.5f;
+        archer.transform.position = new Vector3(corner, 0, corner);
+        foe.transform.position = new Vector3(corner - 1.2f, 0, corner - 1.2f);
+        bool shotUpClose = false;
+        Time.timeScale = 3;
+        float end = Time.time + 30;
+        while (!shotUpClose && archer.Alive && foe.Alive && Time.time < end)
+        {
+            float gap = Vector3.Distance(archer.transform.position, foe.transform.position);
+            shotUpClose = gap < 4 && archer.State is EnemyState.Windup or EnemyState.Strike;
+            yield return null;
+        }
+        Time.timeScale = 1;
+        Assert.IsTrue(shotUpClose, "pressed against the wall it shoots instead of standing still");
+    }
 }
 
 // From the guild to the arena with K and back: the guild boots again from its save.

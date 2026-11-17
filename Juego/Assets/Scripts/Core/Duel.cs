@@ -12,6 +12,9 @@ namespace AdventurersGuild.Core
         // How a duelist fights (EnemyMind.ChooseCombo, StepIn, Decide). Chances run linearly from Pericia 1 to 100.
         public const double HeavyOpenerChance = 0.2;                       // a heavy combo instead of a chain of basics
         public const double GuardChanceMin = 0.2, GuardChanceMax = 0.5;    // raising its guard against a basic it sees coming
+        public const float ShieldShotChanceMin = 0.4f, ShieldShotChanceMax = 0.7f; // a knight getting its shield in front of a shot
+        public const double DodgeShotChanceMin = 0.2, DodgeShotChanceMax = 0.6; // a sidestep out of a shot's way as it is loosed
+        public const float ShooterCooldownFactor = 0.5f;                   // shooters and casters keep the shots coming
         public const double StepInChanceMin = 0.1, StepInChanceMax = 0.5;  // a quick step in when just out of reach, per check
         public const double StepInCheckSeconds = 0.5, StepInCooldown = 2.5;
         public const float StepInMinGap = 0.4f, StepInMaxGap = 2.2f;       // metres short of its reach where a step in pays

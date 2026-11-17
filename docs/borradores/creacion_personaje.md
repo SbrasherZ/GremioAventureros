@@ -17,3 +17,10 @@ Anotado el 2026-11-17 de lo que dictó el autor. Sin construir; fuera de la pre-
 - Lista de razas y la pasiva de cada una.
 - Qué rasgos son gratis al crear y cuáles se compran; con qué moneda.
 - Cómo encaja con las figuras procedurales actuales de los aventureros.
+
+## Secuencia de inicio (dicho por el autor, 2026-11-17)
+1. Se crea el personaje y se le pone nombre.
+2. Es invocado; ahí recibe la ropa inicial.
+3. Introducción: un recepcionista (jugador o NPC) lo recibe y le cuenta una mini historia. Los NPC necesitan un texto preestablecido; los jugadores que hagan ese papel tienen que estudiarse al menos el inicio. Pueden cumplirlo el maestro del gremio, el recepcionista o un tutor: roles con validez para ayudar a jugadores nuevos.
+4. Va a la sala donde descubre su clase: se abre un menú y la elige.
+5. Reparte sus puntos de estadística.
