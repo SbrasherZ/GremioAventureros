@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using AdventurersGuild.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -17,7 +18,7 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         (PrimitiveType.Cube, new Vector3(1.5f, 0.8f, 1.5f), new Color(0.55f, 0.35f, 0.2f), "+2 de cupo: se invocan más aventureros"),
         (PrimitiveType.Cube, new Vector3(2f, 2.2f, 0.2f), new Color(0.35f, 0.22f, 0.1f), "+20 % de recompensa en las misiones"),
-        (PrimitiveType.Sphere, new Vector3(0.9f, 0.9f, 0.9f), new Color(0.5f, 0.3f, 1f), "+15 % de acierto al tasar espadas y mazmorras"),
+        (PrimitiveType.Sphere, new Vector3(0.9f, 0.9f, 0.9f), new Color(0.5f, 0.3f, 1f), "+15 % de acierto al tasar armas y mazmorras"),
         (PrimitiveType.Cube, new Vector3(3f, 1.1f, 0.8f), new Color(0.5f, 0.12f, 0.12f), "+5 % de margen sobre los contratos de la Corona"),
     };
     static readonly string[] Names = { "Aldric", "Mira", "Tobias", "Sen", "Kaede", "Haruto", "Lyra", "Dorian", "Yuki", "Bram", "Elise", "Ren" };
@@ -49,17 +50,17 @@ public partial class GuildBootstrap : MonoBehaviour
     float ghostRotation;
 
     static readonly Vector3 Display = new Vector3(-6, 0, 6);
-    Sword sword; // the one selected from storage; null if it is empty
-    GameObject swordModel;
+    Weapon shown; // the one selected from storage; null if it is empty
+    GameObject shownModel;
     int selection;
 
-    void ShowSword(Sword next)
+    void Show(Weapon next)
     {
-        if (swordModel) Destroy(swordModel);
-        sword = next;
-        if (sword == null) return;
-        swordModel = SwordModel.Create(sword);
-        swordModel.transform.position = Display + Vector3.up * 1.6f;
+        if (shownModel) Destroy(shownModel);
+        shown = next;
+        if (shown == null) return;
+        shownModel = WeaponModel.Create(shown);
+        shownModel.transform.position = Display + Vector3.up * 1.6f;
     }
 
     bool AtDisplay => Vector3.Distance(player.transform.position, Display) < 4f;
@@ -77,21 +78,21 @@ public partial class GuildBootstrap : MonoBehaviour
             var s = storage[selection];
             if (keyboard.tKey.wasPressedThisFrame)
             {
-                Log(guild.Appraise(s, rng) ? $"Tasada: {DisplayText.SwordName(s)} ≈{Currency.Format(s.AppraisedValue.Value)}"
-                    : s.AppraisedValue != null ? $"{DisplayText.SwordName(s)} ya estaba tasada"
+                Log(guild.Appraise(s, rng) ? $"Tasado: {DisplayText.WeaponName(s)} ≈{Currency.Format(s.AppraisedValue.Value)}"
+                    : s.AppraisedValue != null ? $"{DisplayText.WeaponName(s)}: ya estaba tasado"
                     : $"Falta dinero para tasar ({Currency.Format(Guild.AppraisalCost)})");
                 Save();
             }
             else if (keyboard.vKey.wasPressedThisFrame)
             {
-                Log($"El mercader pagó {Currency.Format(guild.Sell(s))} por {DisplayText.SwordName(s)}");
+                Log($"El mercader pagó {Currency.Format(guild.Sell(s))} por {DisplayText.WeaponName(s)}");
                 Save();
             }
         }
         selection = Mathf.Clamp(selection, 0, Mathf.Max(0, storage.Count - 1));
         var current = storage.Count > 0 ? storage[selection] : null;
-        if (current != sword) ShowSword(current);
-        if (swordModel) swordModel.transform.Rotate(0, 40 * Time.deltaTime, 0);
+        if (current != shown) Show(current);
+        if (shownModel) shownModel.transform.Rotate(0, 40 * Time.deltaTime, 0);
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -487,7 +488,7 @@ public partial class GuildBootstrap : MonoBehaviour
             ? $" · la Corona pagó {Currency.Format(profit + m.Reward)}, quedan {Currency.Format(profit)} al gremio" + Withholding(debtBefore)
             : "";
         var found = result == MissionResult.Success ? guild.DistributeLoot(a, m, rng) : null;
-        Log($"{a.Name} · {m.Name} · {DisplayText.Of(result)}" + payment + (found != null ? $" · halló {DisplayText.SwordName(found)} [{DisplayText.Of(found.Rarity)}]" : ""));
+        Log($"{a.Name} · {m.Name} · {DisplayText.Of(result)}" + payment + (found != null ? $" · halló {DisplayText.WeaponName(found)} [{DisplayText.Of(found.Rarity)}]" : ""));
         ReportToViewer(a, m, result, levelBefore, a.Rank, found);
     }
 
@@ -505,10 +506,10 @@ public partial class GuildBootstrap : MonoBehaviour
 
         var data = members.ConvertAll(n => n.Data);
         var copperBefore = data.ConvertAll(d => d.Copper);
-        var armed = data.FindAll(d => d.Weapon != null); // before resolving: defeat removes the weapon
+        var armed = data.FindAll(d => d.MainHand != null || d.OffHand != null); // before resolving: defeat removes the weapons
         var levelBefore = data.ConvertAll(d => d.Level);
         var rankBefore = data.ConvertAll(d => d.Rank);
-        var found = new Sword[data.Count];
+        var found = new Weapon[data.Count];
         int tillBefore = guild.Copper, debtBefore = guild.Debt;
         var (result, defeated) = guild.Resolve(data, m, rng); // all passed CanAccept when joining and rank has not changed since
         string text = $"Grupo de {data.Count} · {m.Name} · {DisplayText.Of(result)}";
@@ -521,7 +522,7 @@ public partial class GuildBootstrap : MonoBehaviour
             {
                 string line = $"{data[i].Name} +{Currency.Format(data[i].Copper - copperBefore[i])}"; // measured before their loot
                 found[i] = guild.DistributeLoot(data[i], m, rng);
-                details.Add(found[i] != null ? $"{line} y halló {DisplayText.SwordName(found[i])} [{DisplayText.Of(found[i].Rarity)}]" : line);
+                details.Add(found[i] != null ? $"{line} y halló {DisplayText.WeaponName(found[i])} [{DisplayText.Of(found[i].Rarity)}]" : line);
             }
             text += " · " + string.Join(", ", details);
         }
@@ -605,21 +606,22 @@ public partial class GuildBootstrap : MonoBehaviour
         foreach (var line in log) GUILayout.Label(line);
         GUILayout.EndArea();
 
-        // Sheet of the sword selected from storage, status-window style.
+        // Sheet of the weapon selected from storage, status-window style.
         GUILayout.BeginArea(new Rect(Screen.width - 380, 10, 370, 330), GUI.skin.box);
-        if (sword == null) GUILayout.Label("Almacén vacío: aquí llegan las espadas que les sobran a los aventureros.");
+        if (shown == null) GUILayout.Label("Almacén vacío: aquí llegan las armas que les sobran a los aventureros.");
         else
         {
             GUILayout.Label($"Almacén {selection + 1}/{guild.Storage.Count}");
-            GUI.contentColor = SwordModel.RarityColor[(int)sword.Rarity];
-            GUILayout.Label($"{DisplayText.SwordName(sword)}\n[{DisplayText.Of(sword.Rarity)}]");
+            GUI.contentColor = WeaponModel.RarityColor[(int)shown.Rarity];
+            GUILayout.Label($"{DisplayText.WeaponName(shown)}\n[{DisplayText.Of(shown.Rarity)}]");
             GUI.contentColor = Color.white;
-            GUILayout.Label($"Daño {sword.Damage}");
-            foreach (var (type, value) in sword.Effects)
+            GUILayout.Label(DisplayText.Traits(shown));
+            GUILayout.Label($"Daño {shown.Damage}");
+            foreach (var (type, value) in shown.Effects)
                 GUILayout.Label($"+{value} % {DisplayText.Effect(type)}");
-            if (sword.Passive is int passive) GUILayout.Label($"Pasiva: {DisplayText.Passive(passive)}");
-            if (sword.Active is int active) GUILayout.Label($"Activa: {DisplayText.Active(active)}");
-            GUILayout.Label(sword.AppraisedValue == null ? "Valor: sin tasar" : $"Valor tasado: ≈{Currency.Format(sword.AppraisedValue.Value)}");
+            if (shown.Passive is int passive) GUILayout.Label($"Pasiva: {DisplayText.Passive(passive)}");
+            if (shown.Active is int active) GUILayout.Label($"Activa: {DisplayText.Active(active)}");
+            GUILayout.Label(shown.AppraisedValue == null ? "Valor: sin tasar" : $"Valor tasado: ≈{Currency.Format(shown.AppraisedValue.Value)}");
             if (AtDisplay) GUILayout.Label($"Z/X: elegir   T: tasar ({Currency.Format(Guild.AppraisalCost)})   V: vender");
         }
         GUILayout.EndArea();
@@ -627,13 +629,16 @@ public partial class GuildBootstrap : MonoBehaviour
         string help = building ? (AtCounter && partyClosed ? "E: aprobar grupo   Q: rechazar   " : "") + "1-4: elegir   R: girar   Clic: colocar   B: salir"
             : AtCounter ? (partyClosed ? "E: aprobar grupo   Q: rechazar   " : "")
                 + (guild.ResourceValue > 0 ? "C: vender recursos a la Corona   " : "") + "P: préstamo   B: construir"
-            : AtDisplay ? "Z/X: elegir espada   T: tasar   V: vender   B: construir"
+            : AtDisplay ? "Z/X: elegir arma   T: tasar   V: vender   B: construir"
             : "WASD y ratón. Los aventureros toman encargos solos y arman grupos para las mazmorras; en el mostrador apruebas los grupos y pides préstamos.   B: construir";
         GUI.Label(new Rect(10, Screen.height - 30, Screen.width - 430, 25), help + "   N: partida nueva   F2: chat simulado");
         DrawChatPanel();
     }
 
-    static string WeaponName(Adventurer a) => a.Weapon != null ? DisplayText.SwordName(a.Weapon) : "sin arma";
+    // Both hands when the off hand is used: "Daga de hierro + Daga de acero".
+    static string WeaponName(Adventurer a) =>
+        a.MainHand == null && a.OffHand == null ? "sin arma"
+        : string.Join(" + ", new[] { a.MainHand, a.OffHand }.Where(w => w != null).Select(DisplayText.WeaponName));
 
     // Short, for the 440 px panel: "Guerrero F·nv 7  Espada de hierro"; "S·nv 100 Héroe" at the level cap.
     static string Describe(Adventurer a) => $"{DisplayText.Of(a.Class)} {a.Rank}·nv {a.Level}{(a.IsHero ? " Héroe" : "")}  {WeaponName(a)}";

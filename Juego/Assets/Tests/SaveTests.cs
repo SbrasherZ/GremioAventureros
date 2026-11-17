@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using NUnit.Framework;
 
 namespace AdventurersGuild.Core.Tests
@@ -10,11 +11,11 @@ namespace AdventurersGuild.Core.Tests
         static Guild RoundTrip(Guild g, params Mission[] inFlight) =>
             SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g, inFlight))));
 
-        static void AssertSameSword(Sword expected, Sword actual)
+        static void AssertSameWeapon(Weapon expected, Weapon actual)
         {
             if (expected == null) { Assert.IsNull(actual); return; }
-            foreach (var field in typeof(Sword).GetFields())
-                if (field.Name == nameof(Sword.Effects)) CollectionAssert.AreEqual(expected.Effects, actual.Effects);
+            foreach (var field in typeof(Weapon).GetFields())
+                if (field.Name == nameof(Weapon.Effects)) CollectionAssert.AreEqual(expected.Effects, actual.Effects);
                 else Assert.AreEqual(field.GetValue(expected), field.GetValue(actual), field.Name);
         }
 
@@ -28,16 +29,20 @@ namespace AdventurersGuild.Core.Tests
             g.Build(Building.AppraisalCrystal);
             var veteran = new Adventurer("Mira", Rank.C) { Copper = 321, Class = AdventurerClass.Healer, Level = 52, AscensionCooldown = 2 };
             veteran.GainExperience(150);
-            veteran.Equip(SwordGenerator.Generate(1, null, Rarity.Mythic)); // forced rarity: the seed alone would roll lower
-            var rookie = new Adventurer("Bram") { Weapon = SwordGenerator.Generate(5, 9), Gear = 0, ViewerId = "41771" }; // gear not tied to the weapon; summoned from the chat
+            // Both hands, other families; forced rarity: the seed alone would roll lower.
+            veteran.Equip(WeaponGenerator.Generate(WeaponFamily.Mace, 1, null, Rarity.Mythic), WeaponGenerator.Generate(WeaponFamily.HolySymbol, 3));
+            Assert.IsNotNull(veteran.OffHand);
+            var rookie = new Adventurer("Bram") { MainHand = WeaponGenerator.Generate(WeaponFamily.Sword, 5, 9), Gear = 0, ViewerId = "41771" }; // gear not tied to the weapon; summoned from the chat
             g.Adventurers.AddRange(new[] { veteran, rookie, new Adventurer("Sen") });
-            var appraised = SwordGenerator.Generate(42, 7);
+            var appraised = WeaponGenerator.Generate(WeaponFamily.Sword, 42, 7);
             g.Storage.Add(appraised);
-            g.Storage.Add(SwordGenerator.Generate(43));
+            g.Storage.Add(WeaponGenerator.Generate(WeaponFamily.Sword, 43));
+            g.Storage.Add(WeaponGenerator.Generate(WeaponFamily.Bow, 44, 2));
+            g.Storage.Add(WeaponGenerator.Generate(WeaponFamily.Shield, 45));
             Assert.IsTrue(g.Appraise(appraised, new Random(3)));
             g.Board.Add(new Mission("Limpiar mazmorra de rango C", Rank.C, true, 1234, 0.8 + 0.5 * 0.123456789));
             g.Board.Add(new Mission("Misión de ascenso de rango C", Rank.C, true, 2000, Guild.AscensionDifficulty) { IsAscension = true });
-            Assert.AreNotEqual(Rarity.Mythic, SwordGenerator.Generate(1).Rarity, "pick a seed whose natural rarity differs");
+            Assert.AreNotEqual(Rarity.Mythic, WeaponGenerator.Generate(WeaponFamily.Sword, 1).Rarity, "pick a seed whose natural rarity differs");
 
             var r = RoundTrip(g);
 
@@ -50,12 +55,13 @@ namespace AdventurersGuild.Core.Tests
                 Assert.AreEqual((a.Name, a.Class, a.Rank, a.Level, a.Experience, a.AscensionCooldown, a.Copper, a.Gear),
                     (b.Name, b.Class, b.Rank, b.Level, b.Experience, b.AscensionCooldown, b.Copper, b.Gear));
                 Assert.AreEqual(a.ViewerId, b.ViewerId);
-                AssertSameSword(a.Weapon, b.Weapon);
+                AssertSameWeapon(a.MainHand, b.MainHand);
+                AssertSameWeapon(a.OffHand, b.OffHand);
             }
             Assert.IsNull(r.Adventurers[0].ViewerId, "the guild's own NPCs stay unbound");
             Assert.AreNotEqual(0, g.Adventurers[0].Experience, "pick experience that does not land on a level");
             Assert.AreEqual(g.Storage.Count, r.Storage.Count);
-            for (int i = 0; i < g.Storage.Count; i++) AssertSameSword(g.Storage[i], r.Storage[i]);
+            for (int i = 0; i < g.Storage.Count; i++) AssertSameWeapon(g.Storage[i], r.Storage[i]);
             Assert.IsNotNull(r.Storage[0].AppraisedValue);
             Assert.AreEqual(g.Board.Count, r.Board.Count);
             for (int i = 0; i < g.Board.Count; i++)
@@ -123,6 +129,42 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void VersionThreeWeaponsComeBackAsTheSameSwordsInTheMainHand()
+        {
+            // A version 3 save as that build wrote it: no family, a single weapon per adventurer.
+            const string v3 = "{\"Version\":3,\"Copper\":10,\"Adventurers\":[{\"Name\":\"Ana\",\"Class\":5,\"Level\":3,\"Gear\":2,"
+                + "\"Weapon\":{\"BlueprintSeed\":77,\"ValueSeed\":3,\"Rarity\":4,\"AppraisedValue\":null}}],"
+                + "\"Storage\":[{\"BlueprintSeed\":42,\"ValueSeed\":7,\"Rarity\":1,\"AppraisedValue\":400}]}";
+            var data = SaveFormat.Read(v3);
+            Assert.AreEqual(SaveFormat.Version, data.Version);
+            var g = SaveFormat.Restore(data);
+            var ana = g.Adventurers[0];
+            AssertSameWeapon(WeaponGenerator.Generate(WeaponFamily.Sword, 77, 3, Rarity.Legendary), ana.MainHand);
+            Assert.IsNull(ana.OffHand);
+            Assert.AreEqual(AdventurerClass.Sorcerer, ana.Class, "kept even though a sorcerer cannot wield it: the next loot replaces it");
+            var stored = WeaponGenerator.Generate(WeaponFamily.Sword, 42, 7);
+            stored.AppraisedValue = 400;
+            AssertSameWeapon(stored, g.Storage[0]);
+
+            // Saved again, it is a version 4 save with the family written down.
+            var again = SaveFormat.Write(SaveFormat.Capture(g, new Mission[0]));
+            StringAssert.Contains("\"Family\":0", again);
+            AssertSameWeapon(ana.MainHand, SaveFormat.Restore(SaveFormat.Read(again)).Adventurers[0].MainHand);
+        }
+
+        [Test]
+        public void AnImpossiblePairOfHandsSendsTheOffHandToStorage()
+        {
+            // Only a hand-edited save can do this: a two-handed spear with something in the off hand.
+            int seed = Enumerable.Range(0, 100).First(i => WeaponGenerator.Generate(WeaponFamily.Spear, i).Hands == Handedness.TwoHanded);
+            var g = SaveFormat.Restore(SaveFormat.Read("{\"Version\":4,\"Adventurers\":[{\"Name\":\"Ana\","
+                + $"\"Weapon\":{{\"Family\":6,\"BlueprintSeed\":{seed}}},\"OffHand\":{{\"Family\":3,\"BlueprintSeed\":5}}}}]}}"));
+            Assert.AreEqual(WeaponFamily.Spear, g.Adventurers[0].MainHand.Family);
+            Assert.IsNull(g.Adventurers[0].OffHand);
+            Assert.AreEqual(WeaponFamily.Dagger, g.Storage.Single().Family);
+        }
+
+        [Test]
         public void MissionInFlightIsCancelledBackToTheBoardWithoutMovingMoney()
         {
             var g = new Guild { Copper = 300 };
@@ -151,7 +193,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(1, g.BuiltCount(Building.Table));
             Assert.AreEqual(0, g.BuiltCount(Building.Tavern)); // shorter array: later buildings start at zero
             Assert.AreEqual(Rank.F, g.Adventurers[0].Rank);
-            Assert.IsNull(g.Adventurers[0].Weapon);
+            Assert.IsNull(g.Adventurers[0].MainHand);
             Assert.AreEqual(1, g.Board[0].Difficulty);
             Assert.IsNull(g.Storage[0].AppraisedValue);
 
@@ -164,10 +206,11 @@ namespace AdventurersGuild.Core.Tests
         public void CorruptOrNewerSaveIsSetAsideAndStartsANewGame()
         {
             var good = new Guild { Copper = 10 };
-            good.Adventurers.Add(new Adventurer("Ana") { Weapon = SwordGenerator.Generate(8) });
+            good.Adventurers.Add(new Adventurer("Ana") { MainHand = WeaponGenerator.Generate(WeaponFamily.Sword, 8) });
             string json = SaveFormat.Write(SaveFormat.Capture(good, new Mission[0]));
             var bad = new[] { json.Substring(0, json.Length / 2), "garbage", "", "null", "{}", "{\"Version\":99,\"Copper\":1}",
-                "{\"Version\":1,\"Storage\":[{\"BlueprintSeed\":1,\"Rarity\":42}]}", "{\"Version\":2,\"Adventurers\":[{\"Name\":\"Ana\",\"Class\":42}]}" };
+                "{\"Version\":1,\"Storage\":[{\"BlueprintSeed\":1,\"Rarity\":42}]}", "{\"Version\":2,\"Adventurers\":[{\"Name\":\"Ana\",\"Class\":42}]}",
+                "{\"Version\":4,\"Storage\":[{\"Family\":99,\"BlueprintSeed\":1}]}", "{\"Version\":4,\"Adventurers\":[{\"Name\":\"Ana\",\"OffHand\":{\"Family\":-1}}]}" };
             foreach (var text in bad)
             {
                 var repo = new MemorySaveRepository { Json = text };

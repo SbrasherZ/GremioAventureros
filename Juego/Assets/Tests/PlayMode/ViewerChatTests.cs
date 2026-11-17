@@ -176,5 +176,5 @@ public class ViewerChatTests : GuildSceneFixture
         Time.timeScale = 1;
     }
 
-    static string Describe(Adventurer a) => $"{a.ViewerId}|{a.Name}|{a.Class}|{a.Rank}|{a.Level}|{a.Experience}|{a.Copper}|{a.Weapon?.BlueprintSeed}";
+    static string Describe(Adventurer a) => $"{a.ViewerId}|{a.Name}|{a.Class}|{a.Rank}|{a.Level}|{a.Experience}|{a.Copper}|{a.MainHand?.BlueprintSeed}|{a.OffHand?.BlueprintSeed}";
 }

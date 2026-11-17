@@ -17,7 +17,7 @@ namespace AdventurersGuild.Core
         public int[] Built; // per Building, by enum index
         public List<AdventurerData> Adventurers;
         public List<MissionData> Board;
-        public List<SwordData> Storage;
+        public List<WeaponData> Storage;
         public List<PlacementData> Placements; // presentation only: mapped by the Game layer, ignored by the rules
     }
 
@@ -27,14 +27,16 @@ namespace AdventurersGuild.Core
         public AdventurerClass Class;
         public Rank Rank;
         public int Level, Experience, AscensionCooldown, Copper, Gear;
-        public SwordData Weapon;
+        public WeaponData Weapon;  // main hand; the name single-weapon saves used, so their weapon lands there
+        public WeaponData OffHand; // null (and missing before version 4): empty
         public string ViewerId; // null (and missing in older saves): one of the guild's own NPCs
     }
 
-    // A sword is rebuilt from its seeds. Rarity is passed back as the forced rarity: when it was not forced it equals
+    // A weapon is rebuilt from its family and seeds. Rarity is passed back as the forced rarity: when it was not forced it equals
     // the rolled one, and the roll is consumed either way, so the result is identical.
-    public class SwordData
+    public class WeaponData
     {
+        public WeaponFamily Family; // missing before version 4: 0, a sword
         public int BlueprintSeed, ValueSeed;
         public Rarity Rarity;
         public int? AppraisedValue;
@@ -97,7 +99,8 @@ namespace AdventurersGuild.Core
     public static class SaveFormat
     {
         // 2: class, level and ascension cooldown; rank no longer comes from experience. 3: 15-level tiers up to level 100.
-        public const int Version = 3;
+        // 4: weapon families and two hands; every older weapon is a sword, and an adventurer's one weapon is the main hand.
+        public const int Version = 4;
         // In netstandard and Mono: no extra package, and it handles nullables and lists. Enums are written as numbers.
         static readonly DataContractJsonSerializer Serializer = new DataContractJsonSerializer(typeof(SaveData));
 
@@ -124,6 +127,15 @@ namespace AdventurersGuild.Core
                 if (data.Version < 2) a.Class = ClassFromName(a.Name);
                 if (data.Version == 2) FromTenLevelTiers(a);
                 if (!Enum.IsDefined(typeof(AdventurerClass), a.Class)) throw new SerializationException($"Unknown class {(int)a.Class}");
+            }
+            var weapons = new List<WeaponData>(data.Storage ?? new List<WeaponData>());
+            foreach (var a in data.Adventurers ?? new List<AdventurerData>())
+                if (a != null) weapons.AddRange(new[] { a.Weapon, a.OffHand });
+            foreach (var w in weapons)
+            {
+                if (w == null) continue;
+                if (data.Version < 4) w.Family = WeaponFamily.Sword; // already 0 when missing; said here so it does not hinge on that
+                if (!Enum.IsDefined(typeof(WeaponFamily), w.Family)) throw new SerializationException($"Unknown weapon family {(int)w.Family}");
             }
             data.Version = Version;
             return data;
@@ -159,8 +171,8 @@ namespace AdventurersGuild.Core
                 Adventurers = g.Adventurers.ConvertAll(a => new AdventurerData
                 {
                     Name = a.Name, Class = a.Class, Rank = a.Rank, Level = a.Level, Experience = a.Experience,
-                    AscensionCooldown = a.AscensionCooldown, Copper = a.Copper, Gear = a.Gear, Weapon = Of(a.Weapon),
-                    ViewerId = a.ViewerId,
+                    AscensionCooldown = a.AscensionCooldown, Copper = a.Copper, Gear = a.Gear,
+                    Weapon = Of(a.MainHand), OffHand = Of(a.OffHand), ViewerId = a.ViewerId,
                 }),
                 Board = g.Board.ConvertAll(Of),
                 Storage = g.Storage.ConvertAll(Of),
@@ -180,15 +192,17 @@ namespace AdventurersGuild.Core
                 var adventurer = new Adventurer(a.Name ?? "?", a.Rank)
                 {
                     Class = a.Class, Level = Math.Clamp(a.Level, Adventurer.MinLevel(a.Rank), Adventurer.MaxLevel(a.Rank)),
-                    Experience = a.Experience, AscensionCooldown = Math.Max(0, a.AscensionCooldown), Copper = a.Copper, Gear = a.Gear, Weapon = Of(a.Weapon),
-                    ViewerId = a.ViewerId,
+                    Experience = a.Experience, AscensionCooldown = Math.Max(0, a.AscensionCooldown), Copper = a.Copper, Gear = a.Gear,
+                    MainHand = Of(a.Weapon), OffHand = Of(a.OffHand), ViewerId = a.ViewerId,
                 };
+                // A pair no hands can hold (only a hand-edited save): the off hand waits in the storage instead.
+                if (!Adventurer.CanHold(adventurer.MainHand, adventurer.OffHand)) { g.Storage.Add(adventurer.OffHand); adventurer.OffHand = null; }
                 adventurer.GainExperience(0); // levels up any banked experience (version 1) and empties it at the top level
                 g.Adventurers.Add(adventurer);
             }
             foreach (var m in d.Board ?? new List<MissionData>())
                 g.Board.Add(new Mission(m.Name ?? "?", m.Rank, m.IsDungeon, m.Reward, m.Difficulty == 0 ? 1 : m.Difficulty) { IsAscension = m.IsAscension });
-            foreach (var s in d.Storage ?? new List<SwordData>()) g.Storage.Add(Of(s));
+            foreach (var s in d.Storage ?? new List<WeaponData>()) g.Storage.Add(Of(s));
             return g;
         }
 
@@ -212,13 +226,13 @@ namespace AdventurersGuild.Core
             }
         }
 
-        static SwordData Of(Sword s) => s == null ? null
-            : new SwordData { BlueprintSeed = s.BlueprintSeed, ValueSeed = s.ValueSeed, Rarity = s.Rarity, AppraisedValue = s.AppraisedValue };
+        static WeaponData Of(Weapon s) => s == null ? null
+            : new WeaponData { Family = s.Family, BlueprintSeed = s.BlueprintSeed, ValueSeed = s.ValueSeed, Rarity = s.Rarity, AppraisedValue = s.AppraisedValue };
 
-        static Sword Of(SwordData d)
+        static Weapon Of(WeaponData d)
         {
             if (d == null) return null;
-            var s = SwordGenerator.Generate(d.BlueprintSeed, d.ValueSeed, d.Rarity);
+            var s = WeaponGenerator.Generate(d.Family, d.BlueprintSeed, d.ValueSeed, d.Rarity);
             s.AppraisedValue = d.AppraisedValue;
             return s;
         }

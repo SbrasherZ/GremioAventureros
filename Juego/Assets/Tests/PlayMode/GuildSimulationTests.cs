@@ -149,7 +149,7 @@ public class GuildSimulationTests : GuildSceneFixture
         if (turnedAway > 0) Problem($"{turnedAway} counter visits found nothing to take (board had no job for an idle adventurer)");
         // Loot buy-backs turn the till into storage; what the merchant would pay for it (unappraised: half) is still the guild's.
         int netWorth = guild.Copper + guild.Storage.Sum(s => s.EstimatedValue * 5 / 10);
-        Debug.Log($"[QA] net worth {netWorth} (till {guild.Copper}, {guild.Storage.Count} swords in storage)");
+        Debug.Log($"[QA] net worth {netWorth} (till {guild.Copper}, {guild.Storage.Count} weapons in storage)");
         if (netWorth <= startCopper) Problem($"guild net worth did not grow: {startCopper} -> {netWorth} (till {guild.Copper})");
         int ascensionsTried = Log.Count(l => Regex.IsMatch(l, @"^Grupo de \d+ · Misión de ascenso"));
         int ascensionsWon = Log.Count(l => l.Contains("ascienden a rango"));
@@ -161,7 +161,7 @@ public class GuildSimulationTests : GuildSceneFixture
         if (!Log.Any(l => l.StartsWith("Aprobado:") && l.Contains("Misión de ascenso"))) Problem("no ascension was approved");
         if (ascensionsTried < 1) Problem("no ascension was resolved");
         if (!guild.Adventurers.Any(a => a.Copper > 0)) Problem("no adventurer earned money");
-        if (guild.Storage.Count + guild.Adventurers.Count(a => a.Weapon != null) == 0) Problem("no sword appeared");
+        if (guild.Storage.Count + guild.Adventurers.Count(a => a.MainHand != null || a.OffHand != null) == 0) Problem("no weapon appeared");
 
         // The display stand with a full storage: browse back from the first (wraps to the last), appraise, sell all.
         PutBossAt(new Vector3(-6, 1.1f, 4));
@@ -169,12 +169,12 @@ public class GuildSimulationTests : GuildSceneFixture
         foreach (var key in new[] { Key.Z, Key.X, Key.Z, Key.T })
             yield return Press(key);
         for (int i = 0; i < stored; i++) yield return Press(Key.V);
-        if (guild.Storage.Count != 0) Problem($"sold {stored} times with V but {guild.Storage.Count} swords remain");
+        if (guild.Storage.Count != 0) Problem($"sold {stored} times with V but {guild.Storage.Count} weapons remain");
         if (stored > 0 && guild.Copper <= copperBefore) Problem("selling the storage did not pay");
         var display = new Vector3(-6, 1.6f, 6);
         int models = Object.FindObjectsByType<Transform>().Count(t => t.parent == null && (t.position - display).sqrMagnitude < 0.01f);
-        if (models != 0) Problem($"{models} sword models left on the empty display stand");
-        Debug.Log($"[QA] display: sold {stored} swords for {guild.Copper - copperBefore} copper");
+        if (models != 0) Problem($"{models} weapon models left on the empty display stand");
+        Debug.Log($"[QA] display: sold {stored} weapons for {guild.Copper - copperBefore} copper");
 
         CheckTerritory(problems);
         Assert.IsEmpty(problems, string.Join("\n", problems));

@@ -72,8 +72,12 @@ namespace AdventurersGuild.Core
             int reference = ReferenceLevelInTier(a.Rank);
             double levels = a.LevelInTier - reference;
             return Math.Pow(RankScale, (int)a.Rank + TopLevelShare * levels / (Adventurer.TierSize(a.Rank) - reference))
-                * (1 + (a.Weapon?.Damage ?? 0) / DamagePerUnit);
+                * (1 + WieldedDamage(a) / DamagePerUnit);
         }
+
+        // shortcut: provisional share until combat exists; a second weapon (or a shield, or a focus) helps but is not a second main hand.
+        public const double OffHandShare = 0.5;
+        public static double WieldedDamage(Adventurer a) => (a.MainHand?.Damage ?? 0) + OffHandShare * (a.OffHand?.Damage ?? 0);
 
         // Ascension: difficulty for a full party, above any normal dungeon of the tier (0.8-1.3), and scaled to the members who go:
         // they are all at the same rank and top level, so headcount is their unarmed power; weapons stay out so they tilt the odds.
@@ -161,37 +165,61 @@ namespace AdventurersGuild.Core
         {
             if (rng.NextDouble() >= DefeatPerRank * ((int)m.Rank - (int)a.Rank)) return false;
             a.Gear = 0;
-            a.Weapon = null;
+            a.MainHand = a.OffHand = null;
             return true;
         }
 
         public const int AppraisalCost = 25;
-        public readonly List<Sword> Storage = new List<Sword>();
+        public readonly List<Weapon> Storage = new List<Weapon>();
 
-        // After a successful mission: a sword may drop (better rarity at higher rank).
-        // The adventurer keeps the one with more damage and sells the other to the guild at 30 % of its value.
-        public Sword DistributeLoot(Adventurer a, Mission m, Random rng)
+        // After a successful mission: a weapon of one of their class's families may drop (better rarity at higher rank).
+        // The adventurer keeps the best pair of hands they can wield out of what they hold and the find, and sells the rest
+        // to the guild at 30 % of its value.
+        public Weapon DistributeLoot(Adventurer a, Mission m, Random rng)
         {
             if (rng.NextDouble() >= 0.5) return null;
-            Sword found = null;
+            var families = ClassWeapons.Of(a.Class);
+            Weapon found = null;
             for (int i = 0; i <= (int)m.Rank / 2; i++)
             {
-                var candidate = SwordGenerator.Generate(rng.Next());
+                var family = families[rng.Next(families.Count)];
+                var candidate = WeaponGenerator.Generate(family, rng.Next());
                 if (found == null || candidate.Rarity > found.Rarity) found = candidate;
             }
 
-            var leftover = found;
-            if (a.Weapon == null || found.Damage > a.Weapon.Damage) { leftover = a.Weapon; a.Equip(found); }
-            if (leftover != null)
+            var held = new[] { a.MainHand, a.OffHand, found };
+            var (main, off) = BestHands(a, held);
+            if (main != a.MainHand || off != a.OffHand) a.Equip(main, off);
+            foreach (var leftover in held)
             {
+                if (leftover == null || leftover == main || leftover == off) continue;
                 int payment = leftover.EstimatedValue * 3 / 10;
                 if (Copper >= payment) { Copper -= payment; a.Copper += payment; Storage.Add(leftover); }
             }
             return found;
         }
 
+        // What they hold now stays unless another valid pair is strictly better by WieldedDamage. Weapons outside their class's
+        // families count for nothing, so an old sword in a sorcerer's hand gives way to the first staff or wand.
+        static (Weapon main, Weapon off) BestHands(Adventurer a, Weapon[] pool)
+        {
+            double Score(Weapon main, Weapon off) =>
+                (main != null && a.CanWield(main) ? main.Damage : 0) + OffHandShare * (off != null && a.CanWield(off) ? off.Damage : 0);
+            var best = (a.MainHand, a.OffHand);
+            double bestScore = Score(a.MainHand, a.OffHand);
+            var options = new List<Weapon>(pool) { null }; // an empty hand is always an option
+            foreach (var main in options)
+                foreach (var off in options)
+                {
+                    var (m, o) = (main != null && a.CanWield(main) ? main : null, off != null && a.CanWield(off) ? off : null);
+                    if ((m == null && o == null) || (m != null && m == o) || !Adventurer.CanHold(m, o)) continue;
+                    if (Score(m, o) > bestScore) { best = (m, o); bestScore = Score(m, o); }
+                }
+            return best;
+        }
+
         // The appraiser charges and gives an approximate value; the maximum error goes down with the guild's precision.
-        public bool Appraise(Sword s, Random rng)
+        public bool Appraise(Weapon s, Random rng)
         {
             if (s.AppraisedValue != null || Copper < AppraisalCost) return false;
             Copper -= AppraisalCost;
@@ -201,7 +229,7 @@ namespace AdventurersGuild.Core
         }
 
         // Unappraised, the merchant pays half; appraised, 90 % of the real value.
-        public int Sell(Sword s)
+        public int Sell(Weapon s)
         {
             if (!Storage.Remove(s)) return 0;
             int payment = s.EstimatedValue * (s.AppraisedValue != null ? 9 : 5) / 10;

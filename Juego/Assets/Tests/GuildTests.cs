@@ -7,7 +7,7 @@ namespace AdventurersGuild.Core.Tests
     {
         // levelInTier 1..TierSize; by default the reference level (mid-tier), where the dungeon calibration holds exactly.
         static Adventurer Member(Rank rank, int damage = 0, int? levelInTier = null) =>
-            new Adventurer("Miembro", rank) { Level = Adventurer.MinLevel(rank) + (levelInTier ?? Guild.ReferenceLevelInTier(rank)) - 1, Weapon = damage > 0 ? new Sword { Damage = damage } : null };
+            new Adventurer("Miembro", rank) { Level = Adventurer.MinLevel(rank) + (levelInTier ?? Guild.ReferenceLevelInTier(rank)) - 1, MainHand = damage > 0 ? new Weapon { Damage = damage } : null };
 
         static Adventurer[] Party(int members, int damage, Rank rank = Rank.F, int? levelInTier = null)
         {
@@ -116,7 +116,7 @@ namespace AdventurersGuild.Core.Tests
                     Assert.AreEqual(0.87, Guild.SuccessChance(ReadyToAscend(n, 12, rank), Ascension(rank)), 0.01);
                 }
             var pair = ReadyToAscend(2);
-            pair[0].Weapon = new Sword { Damage = 12 };
+            pair[0].MainHand = new Weapon { Damage = 12 };
             Assert.AreEqual(0.76, Guild.SuccessChance(pair, Ascension()), 0.01);
         }
 
@@ -167,7 +167,7 @@ namespace AdventurersGuild.Core.Tests
                 var first = party[0];
                 Assert.AreEqual((Rank.F, 15, Guild.AscensionCooldownMissions), (first.Rank, first.Level, first.AscensionCooldown));
                 Assert.IsFalse(first.CanAscend);
-                Assert.IsNotNull(first.Weapon);
+                Assert.IsNotNull(first.MainHand);
                 // Any finished mission counts down, success or not.
                 for (int i = 0; i < Guild.AscensionCooldownMissions; i++)
                 {
@@ -304,7 +304,7 @@ namespace AdventurersGuild.Core.Tests
             total += Guild.Loan;
             Assert.AreEqual(total, Total());
 
-            var s = SwordGenerator.Generate(5, null, Rarity.Rare);
+            var s = WeaponGenerator.Generate(WeaponFamily.Sword, 5, null, Rarity.Rare);
             g.Storage.Add(s);
             Assert.IsTrue(g.Appraise(s, rng));
             total -= Guild.AppraisalCost;
@@ -406,16 +406,16 @@ namespace AdventurersGuild.Core.Tests
             for (int seed = 0; seed < 200; seed++)
             {
                 var g = new Guild { Copper = 500 };
-                var veteran = new Adventurer("Veterano", Rank.E) { Weapon = new Sword { Damage = 10 } };
-                var rookie = new Adventurer("Novato") { Weapon = new Sword { Damage = 10 } };
+                var veteran = new Adventurer("Veterano", Rank.E) { MainHand = new Weapon { Damage = 10 } };
+                var rookie = new Adventurer("Novato") { MainHand = new Weapon { Damage = 10 } };
                 var (result, defeated) = g.Resolve(new[] { veteran, rookie }, new Mission("Mazmorra", Rank.E, true, 400), new Random(seed));
                 if (result == MissionResult.Success) continue;
                 Assert.AreEqual(500, g.Copper);
                 Assert.AreEqual(0, veteran.Copper + rookie.Copper);
-                Assert.IsNotNull(veteran.Weapon); // the dungeon is their rank
-                Assert.AreEqual(defeated.Contains(rookie), rookie.Weapon == null);
+                Assert.IsNotNull(veteran.MainHand); // the dungeon is their rank
+                Assert.AreEqual(defeated.Contains(rookie), rookie.MainHand == null);
                 Assert.AreEqual(defeated.Count > 0 ? MissionResult.Defeat : MissionResult.Failure, result);
-                if (rookie.Weapon == null) rookieDefeated++;
+                if (rookie.MainHand == null) rookieDefeated++;
             }
             Assert.Greater(rookieDefeated, 0);
         }
@@ -447,22 +447,80 @@ namespace AdventurersGuild.Core.Tests
             int found = 0;
             for (int i = 0; i < 100; i++)
             {
-                int damageBefore = a.Weapon?.Damage ?? 0;
+                double before = Guild.WieldedDamage(a);
                 if (g.DistributeLoot(a, m, rng) == null) continue;
                 found++;
-                Assert.GreaterOrEqual(a.Weapon.Damage, damageBefore);
+                Assert.GreaterOrEqual(Guild.WieldedDamage(a), before);
+                Assert.IsTrue(Adventurer.CanHold(a.MainHand, a.OffHand));
             }
             Assert.Greater(found, 20);
-            Assert.AreEqual(found - 1, g.Storage.Count); // all but the one they wear
+            int held = (a.MainHand != null ? 1 : 0) + (a.OffHand != null ? 1 : 0);
+            Assert.AreEqual(found - held, g.Storage.Count); // all but the ones they wield
             Assert.Greater(a.Copper, 0);
+        }
+
+        [Test]
+        public void LootComesFromTheClassFamiliesAndFillsTheHandsItCan()
+        {
+            foreach (AdventurerClass c in Enum.GetValues(typeof(AdventurerClass)))
+            {
+                var g = new Guild { Copper = 10000000 };
+                var a = new Adventurer("Ana") { Class = c };
+                var m = new Mission("Mazmorra", Rank.B, true, 10);
+                var rng = new Random(11);
+                bool offHandUsed = false;
+                for (int i = 0; i < 300; i++)
+                {
+                    var found = g.DistributeLoot(a, m, rng);
+                    if (found == null) continue;
+                    Assert.IsTrue(ClassWeapons.CanWield(c, found.Family), $"{c} found a {found.Family}");
+                    Assert.IsTrue(Adventurer.CanHold(a.MainHand, a.OffHand));
+                    foreach (var w in new[] { a.MainHand, a.OffHand })
+                        if (w != null) Assert.IsTrue(a.CanWield(w));
+                    offHandUsed |= a.OffHand != null;
+                }
+                Assert.IsNotNull(a.MainHand, $"{c} never armed its main hand");
+                Assert.IsTrue(g.Storage.TrueForAll(w => ClassWeapons.CanWield(c, w.Family)));
+                // Dual wielding (or a shield, or a focus) needs a one-handed or off-hand family; bows, staves and fists take both hands.
+                bool canPair = c != AdventurerClass.Brawler && c != AdventurerClass.Marksman;
+                Assert.AreEqual(canPair, offHandUsed, $"{c} off hand");
+            }
+        }
+
+        [Test]
+        public void OffHandAddsLessThanTheMainHand()
+        {
+            var one = new Adventurer("Uno", Rank.E) { Level = Adventurer.MinLevel(Rank.E) + 7 };
+            one.Equip(new Weapon { Type = WeaponType.Sword, Damage = 16 });
+            var two = new Adventurer("Dos", Rank.E) { Level = one.Level };
+            two.Equip(new Weapon { Type = WeaponType.Sword, Damage = 16 }, new Weapon { Type = WeaponType.Dagger, Damage = 16 });
+            Assert.AreEqual(16 + Guild.OffHandShare * 16, Guild.WieldedDamage(two));
+            Assert.Greater(Guild.Power(two), Guild.Power(one), "two weapons are better than one");
+            Assert.Less(Guild.Power(two), 5 * (1 + 32 / Guild.DamagePerUnit), "but not double");
+            Assert.AreEqual(5 * (1 + 16 / Guild.DamagePerUnit), Guild.Power(one), 1e-9, "one weapon counts as before");
+        }
+
+        [Test]
+        public void AWeaponOutsideTheClassGivesWayAndGoesToStorage()
+        {
+            var g = new Guild { Copper = 1000000 };
+            var oldSword = new Weapon { Type = WeaponType.Greatsword, Damage = 999, EstimatedValue = 100 }; // e.g. a sorcerer's sword from an old save
+            var a = new Adventurer("Mira") { Class = AdventurerClass.Sorcerer };
+            a.Equip(oldSword);
+            var rng = new Random(2);
+            while (g.DistributeLoot(a, new Mission("Encargo", Rank.F, false, 10), rng) == null) { }
+            Assert.AreNotSame(oldSword, a.MainHand);
+            Assert.IsTrue(a.CanWield(a.MainHand ?? a.OffHand));
+            CollectionAssert.Contains(g.Storage, oldSword);
+            Assert.AreEqual(30, a.Copper, "bought at 30 % as any leftover");
         }
 
         [Test]
         public void AppraisingCostsAndImprovesTheSalePrice()
         {
             var g = new Guild { Copper = 100 };
-            var unappraised = SwordGenerator.Generate(5, null, Rarity.Rare);
-            var appraised = SwordGenerator.Generate(5, null, Rarity.Rare);
+            var unappraised = WeaponGenerator.Generate(WeaponFamily.Sword, 5, null, Rarity.Rare);
+            var appraised = WeaponGenerator.Generate(WeaponFamily.Sword, 5, null, Rarity.Rare);
             g.Storage.Add(unappraised);
             g.Storage.Add(appraised);
 

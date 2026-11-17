@@ -8,7 +8,7 @@ namespace AdventurersGuild.Core
 
     public enum Building { Table, MissionBoard, AppraisalCrystal, Tavern }
 
-    // The 8 base classes. Identity only for now: no rule reads it.
+    // The 8 base classes. The only rule that reads it: which weapon families they wield (ClassWeapons).
     public enum AdventurerClass { Warrior, Knight, Brawler, Thief, Marksman, Sorcerer, Warlock, Healer }
 
     // All money in the game is stored in copper (fields named Copper too).
@@ -34,10 +34,24 @@ namespace AdventurersGuild.Core
         public int AscensionCooldown; // missions left to finish before trying the ascension again
         public int Copper;
         public int Gear; // gear level; lost on defeat
-        public Sword Weapon;
+        public Weapon MainHand, OffHand; // a two-handed weapon goes in the main hand and leaves the off hand empty
         public string ViewerId; // the stream viewer who summoned and commands it (chat user id); null for the guild's own NPCs
 
-        public void Equip(Sword sword) { Weapon = sword; Gear = 1 + (int)sword.Rarity; }
+        public bool CanWield(Weapon w) => ClassWeapons.CanWield(Class, w.Family);
+
+        // Any one-handed weapon fits either hand; two-handed only alone in the main hand; off-hand-only items only in the off hand.
+        public static bool CanHold(Weapon main, Weapon off) =>
+            main?.Hands != Handedness.OffHandOnly && off?.Hands != Handedness.TwoHanded && !(main?.Hands == Handedness.TwoHanded && off != null);
+
+        // Gear level follows the main hand (the off hand only when the main one is empty), as it did with a single weapon.
+        public void Equip(Weapon main, Weapon off = null)
+        {
+            if (!CanHold(main, off)) throw new ArgumentException("Those two cannot be held together");
+            MainHand = main;
+            OffHand = off;
+            var lead = main ?? off;
+            if (lead != null) Gear = 1 + (int)lead.Rarity;
+        }
 
         public Adventurer(string name, Rank rank = Rank.F) { Name = name; Rank = rank; Level = MinLevel(rank); }
 

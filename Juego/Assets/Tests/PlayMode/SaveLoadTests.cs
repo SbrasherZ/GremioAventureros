@@ -28,7 +28,7 @@ public class SaveLoadTests : GuildSceneFixture
         yield return null;
 
         var guild = Game.Guild;
-        var appraised = SwordGenerator.Generate(99, 5, Rarity.Rare); // a known appraised sword, in case no loot reached storage
+        var appraised = WeaponGenerator.Generate(WeaponFamily.Sword, 99, 5, Rarity.Rare); // a known appraised sword, in case no loot reached storage
         appraised.AppraisedValue = 1234;
         guild.Storage.Add(appraised);
         int inFlight = Npcs().Where(n => n.Mission != null).Select(n => n.Mission).Distinct().Count();
@@ -66,8 +66,8 @@ public class SaveLoadTests : GuildSceneFixture
 
     static string Snapshot(Guild g) => string.Join("\n",
         new[] { $"{g.Copper} {g.Debt} {g.ResourceValue} " + string.Join(",", Enum.GetValues(typeof(Building)).Cast<Building>().Select(g.BuiltCount)) }
-            .Concat(g.Adventurers.Select(a => $"{a.Name} {a.Class} {a.Rank} {a.Level} {a.Experience} {a.AscensionCooldown} {a.Copper} {a.Gear} {Describe(a.Weapon)}"))
+            .Concat(g.Adventurers.Select(a => $"{a.Name} {a.Class} {a.Rank} {a.Level} {a.Experience} {a.AscensionCooldown} {a.Copper} {a.Gear} {Describe(a.MainHand)} {Describe(a.OffHand)}"))
             .Concat(g.Storage.Select(Describe)));
 
-    static string Describe(Sword s) => s == null ? "-" : $"{s.BlueprintSeed}/{s.ValueSeed} {s.Rarity} {s.Damage} {s.EstimatedValue} {s.AppraisedValue}";
+    static string Describe(Weapon s) => s == null ? "-" : $"{s.Family} {s.BlueprintSeed}/{s.ValueSeed} {s.Rarity} {s.Damage} {s.EstimatedValue} {s.AppraisedValue}";
 }

@@ -94,16 +94,18 @@ public partial class GuildBootstrap
         return pick;
     }
 
-    // The retiring NPC leaves its sword in the guild storage (the Boss can sell it) and takes its own copper home.
+    // The retiring NPC leaves its weapons in the guild storage (the Boss can sell them) and takes its own copper home.
     void Retire(AdventurerNpc npc, string newcomer)
     {
         var a = npc.Data;
         guild.Adventurers.Remove(a);
-        if (a.Weapon != null) guild.Storage.Add(a.Weapon);
+        var left = new List<Weapon>();
+        foreach (var w in new[] { a.MainHand, a.OffHand }) if (w != null) left.Add(w);
+        guild.Storage.AddRange(left);
         npc.gameObject.SetActive(false); // out of FindObjectsByType from now on
         Destroy(npc.gameObject);
         Log($"{a.Name} vuelve a su mundo para dejar sitio a {newcomer}"
-            + (a.Weapon != null ? $"; deja {DisplayText.SwordName(a.Weapon)} en el almacén" : "")
+            + (left.Count > 0 ? $"; deja {string.Join(" y ", left.ConvertAll(DisplayText.WeaponName))} en el almacén" : "")
             + (a.Copper > 0 ? $"; se lleva sus {Currency.Format(a.Copper)}" : ""));
     }
 
@@ -121,12 +123,12 @@ public partial class GuildBootstrap
     };
 
     // One line per return: the result and whatever changed for them.
-    void ReportToViewer(Adventurer a, Mission m, MissionResult result, int levelBefore, Rank rankBefore, Sword found)
+    void ReportToViewer(Adventurer a, Mission m, MissionResult result, int levelBefore, Rank rankBefore, Weapon found)
     {
         string text = $"«{m.Name}»: {DisplayText.Of(result)}";
         if (a.Rank > rankBefore) text += $"; asciende a rango {a.Rank}";
         else if (a.Level > levelBefore) text += $"; sube a nivel {a.Level}" + (a.IsHero ? ": ¡ahora es Héroe!" : "");
-        if (found != null) text += $"; halló {DisplayText.SwordName(found)} [{DisplayText.Of(found.Rarity)}]";
+        if (found != null) text += $"; halló {DisplayText.WeaponName(found)} [{DisplayText.Of(found.Rarity)}]";
         TellViewer(a, text);
     }
 

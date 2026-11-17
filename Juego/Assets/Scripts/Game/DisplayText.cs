@@ -11,12 +11,29 @@ public static class DisplayText
     static readonly string[] DifficultyNames = { "baja", "media", "alta" }; // indices from Guild.EstimateDifficulty
     static readonly string[] ClassNames = { "Guerrero", "Caballero", "Luchador", "Ladrón", "Tirador", "Hechicero", "Brujo", "Sanador" }; // same order as AdventurerClass
 
-    static readonly string[] BladeTypeNames = { "Espada corta", "Espadón", "Sable", "Espada" }; // same order as BladeType
+    // Same order as WeaponType, with the grammatical gender and number the suffixes agree with.
+    static readonly (string name, bool feminine, bool plural)[] TypeNames =
+    {
+        ("Espada corta", true, false), ("Espadón", false, false), ("Sable", false, false), ("Espada", true, false),
+        ("Katana", true, false), ("Estoque", false, false), ("Daga", true, false),
+        ("Hacha", true, false), ("Gran hacha", true, false), ("Maza", true, false), ("Gran maza", true, false),
+        ("Martillo", false, false), ("Gran martillo", false, false), ("Lanza", true, false), ("Alabarda", true, false),
+        ("Arco corto", false, false), ("Arco largo", false, false), ("Arco recurvo", false, false),
+        ("Ballesta", true, false), ("Ballesta pesada", true, false), ("Bastón", false, false), ("Báculo", false, false),
+        ("Varita", true, false), ("Tótem", false, false), ("Calavera", true, false), ("Cetro", false, false), ("Relicario", false, false),
+        ("Rodela", true, false), ("Escudo", false, false), ("Pavés", false, false),
+        ("Nudilleras", true, true), ("Guanteletes", false, true), ("Garras", true, true),
+    };
+    static readonly string[] FamilyNames = // same order as WeaponFamily
+        { "Espada", "Katana", "Estoque", "Daga", "Hacha", "Maza y martillo", "Lanza", "Arco", "Ballesta", "Bastón", "Varita", "Foco oscuro", "Símbolo sagrado", "Escudo", "Puños" };
+    static readonly string[] HandsNames = { "una mano", "dos manos", "mano secundaria" };
+    static readonly string[] DamageKindNames = { "corte", "perforación", "contundente", "mágico" };
+    static readonly string[] StatNames = { "Fuerza", "Destreza", "Inteligencia", "Sabiduría", "Constitución", "Carisma", "Suerte" };
     static readonly string[] MaterialNames = { "Hierro", "Acero", "Plata", "Mithril", "Oricalco", "Adamantita" };
     static readonly string[] EffectNames =
         { "Daño de fuego", "Daño de hielo", "Daño de rayo", "Robo de vida", "Golpe crítico", "Velocidad de ataque", "Penetración de armadura", "Daño a no-muertos" };
     static readonly string[] EffectSuffixes =
-        { "de las llamas", "de la escarcha", "de la tormenta", "del vampiro", "del verdugo", "del viento", "perforante", "sagrada" };
+        { "de las llamas", "de la escarcha", "de la tormenta", "del vampiro", "del verdugo", "del viento", "perforante", "sagrad*" }; // *: a or o, by gender
     static readonly string[] PassiveNames = { "Sed de sangre", "Filo eterno", "Bendición del héroe", "Segundo aliento" };
     static readonly string[] ActiveNames = { "Tajo dimensional", "Hoja llameante", "Juicio celestial", "Paso sombrío" };
 
@@ -30,11 +47,27 @@ public static class DisplayText
     public static string Passive(int index) => PassiveNames[index];
     public static string Active(int index) => ActiveNames[index];
 
-    // e.g. "Sable de acero del viento", or "«Valdris», espadón de mithril sagrada" from Legendary up.
-    public static string SwordName(Sword s)
+    public static string Of(WeaponFamily f) => FamilyNames[(int)f];
+
+    // e.g. "Arco · dos manos · perforación · alcance 32 m · velocidad 1 · Destreza"
+    public static string Traits(Weapon w)
     {
-        string name = $"{BladeTypeNames[(int)s.BladeType]} de {MaterialNames[s.Material].ToLower()}";
-        if (s.NameEffect is int effect) name += " " + EffectSuffixes[effect];
-        return s.ProperName != null ? $"«{s.ProperName}», {name.ToLower()}" : name;
+        var t = w.Traits;
+        return $"{FamilyNames[(int)w.Family]} · {HandsNames[(int)t.Hands]} · {DamageKindNames[(int)t.Damage]} · alcance {t.Reach:0.#} m · velocidad {t.Speed:0.##} · {StatNames[(int)t.Stat]}";
+    }
+
+    // e.g. "Sable de acero del viento", "Garras de mithril perforantes", or "«Valdris», espadón de mithril sagrado" from Legendary up.
+    public static string WeaponName(Weapon w)
+    {
+        var (noun, feminine, plural) = TypeNames[(int)w.Type];
+        string name = $"{noun} de {MaterialNames[w.Material].ToLower()}";
+        if (w.NameEffect is int effect)
+        {
+            string suffix = EffectSuffixes[effect];
+            if (suffix.EndsWith("*")) suffix = suffix.TrimEnd('*') + (feminine ? "a" : "o");
+            if (plural && !suffix.StartsWith("de")) suffix += "s"; // adjectives agree; "de las llamas" does not change
+            name += " " + suffix;
+        }
+        return w.ProperName != null ? $"«{w.ProperName}», {name.ToLower()}" : name;
     }
 }

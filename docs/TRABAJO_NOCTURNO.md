@@ -10,7 +10,7 @@ El autor duerme. La sesión principal coordina; todo se hace con subagentes Opus
 - Si Unity está abierto (`Juego/Temp/UnityLockfile` existe), no se puede probar: saltar a tareas de diseño y anotarlo acá.
 
 ## Cola de código (en orden)
-1. [ ] Resto de armas procedurales para las 8 clases, con modelo 3D por código y galería de capturas
+1. [x] Resto de armas procedurales para las 8 clases, con modelo 3D por código y galería de capturas
 2. [ ] Muebles y sala del gremio procedurales (variantes por semilla y material), en lugar de las cajas grises
 3. [ ] Enemigos por variación: especie más modificadores, experiencia fija (datos y reglas, sin combate)
 4. [ ] Rasgos de personalidad, parte narrado de cada misión y rango del gremio con la Corona
@@ -46,3 +46,16 @@ G. [ ] Rasgos de personalidad y plantillas de partes de misión (contenido para 
 H. [ ] Catálogo de construcciones y muebles del gremio con costos y efectos
 I. [ ] Armaduras y ranuras de equipo, con su generación procedural
 J. [ ] Interfaz: ventana de estado, placa de aventurero, paneles del Jefe
+
+### Código 1 — armas procedurales y dos manos — terminado
+Pruebas: 46 de reglas y 7 en modo Play, todas en verde, sin avisos. Galería para revisar: `docs/galeria/armas/` (15 láminas, una por familia).
+
+- 15 familias: espada, katana, estoque, daga, hacha, maza y martillo, lanza y alabarda, arco, ballesta, bastón, varita, foco oscuro (tótem, calavera), símbolo sagrado (cetro, relicario), escudo, guanteletes.
+- Cada clase solo recibe y equipa armas de sus familias. Las espadas de antes se generan idénticas con las mismas semillas.
+- Mano principal y secundaria: dos armas de una mano juntas, a dos manos ocupa ambas, escudo y algunos focos solo en la secundaria. La segunda arma aporta la mitad de su daño al poder.
+- Partidas viejas se convierten solas (formato 4).
+
+Para revisar:
+- Las familias menos logradas a la vista, según el propio subagente: hacha (los tres tipos se parecen), guanteletes (toscos), bastón (cabeza chica), lanza (punta chica).
+- Preguntas abiertas: si escudos y focos deben contar para bloquear o curar en vez de sumar daño; si la mitad para la segunda mano está bien; si el Sanador debe poder usar mazas a dos manos (lo dejan sin mano para el símbolo); si el Tirador recibe dagas y el Luchador bastón; si los nombres de habilidades de arma deben variar por familia (hoy un arco puede tener "Tajo dimensional").
+- Cambio de texto: los nombres ahora concuerdan en género ("Sable de acero sagrado").
