@@ -75,6 +75,8 @@ Una línea por decisión, con el motivo. Si algo cambia, se agrega una entrada n
 | 2026-11-17 | Barra de habilidades: 5 ranuras = 4 habilidades y 1 Definitiva, la más poderosa de la clase, que cuesta activar o exige requisitos de activación. Las habilidades se podrán crear desde cero más adelante | Respuesta del autor |
 | 2026-11-17 | Se permiten modelos hechos en Blender para lo "fijo" que no necesita ser procedural (recursos como pan, minerales, madera, y objetos fijos). Cambia la regla de CLAUDE.md "todo el arte se genera por código, sin assets importados" | El autor quiere que el juego se vea más lindo; los modelos se generan con scripts de Blender guardados en el repositorio |
 | 2026-11-17 | La arena tendrá un modo para ver pelear a dos NPC humanoides de clases al azar | El autor quiere observar cómo se ve el combate desde afuera |
+| 2026-11-17 | El forcejeo vale en los dos sentidos y sin excepciones: los jefes también pueden ser empujados y lanzados, y los enemigos empujan y lanzan al jugador con sus golpes pesados según su peso (un slime grande te tira hacia atrás, incluso contra un aliado) | Pedido del autor; anula la propuesta de que los jefes fueran inmunes |
+| 2026-11-17 | No hay estadística de Agilidad: sus efectos van dentro de Destreza | Respuesta del autor al borrador de estadísticas |
 | 2026-11-17 | Orden de trabajo confirmado: ajustes de combate, habilidades, revisión de interfaz, oficios y recolección, balance de compra de armas y recursos sobrantes (mirando la economía entera) | Pedido del autor |
 ## Riesgos a vigilar
 - El combate con parry y reacción, en primera persona y en línea, es el tipo más exigente: depende de animaciones de calidad, de enemigos con buen comportamiento y de una red con poca latencia.
