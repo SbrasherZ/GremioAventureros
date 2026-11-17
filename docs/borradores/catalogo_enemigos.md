@@ -4,7 +4,7 @@
 
 Se apoya en: `borradores/ia_enemigos.md` (pericia, memoria, catálogo de respuestas, una sola IA para enemigos, duelistas y aliados), `MUNDO.md` (mazmorras que toman la forma del lugar según el reino), `HABILIDADES.md` (el vocabulario de recetas) y `Core/Enemies.cs` (lo que existe hoy: slime, goblin con maza/lanza/dagas/arco, lobo, jefe hobgoblin; rasgos Ágil, Acorazado, Cobarde, Bruto; elementos).
 
-Contenido: 1. Cómo leer este catálogo · 2. Las familias (Humanoides, Bestias, Naturaleza, No-muertos y corruptos; combinaciones) · 3. Mazmorras sugeridas · 4. Qué es nuevo · 5. Dudas para el autor.
+Contenido: 1. Cómo leer este catálogo · 2. Las 11 familias (con escalones y combinaciones) · 3. Mazmorras sugeridas · 4. Qué es nuevo · 5. Dudas para el autor.
 
 ---
 
@@ -32,25 +32,34 @@ Las respuestas siguen siendo las de `ia_enemigos.md` §4; lo que cambia por fami
 - **Stats**: multiplicadores sobre la base de la familia: **V**ida, **A**plomo, **Vg** vigor, **P**eso, **Vel**ocidad. **Pe**ricia: rango propuesto (escala 1-100 de `ia_enemigos.md` §2).
 - **Elem./estado**: elemento de la variante y estado que aplica al golpear (los que ya existen: Quemadura, Congelación, Electrocución, Veneno, Sangrado).
 - **Débil**: la debilidad que la variante protege o que el jugador puede leer.
-- **Hab.**: 1-2 habilidades futuras. Salen del **fondo común** de habilidades y hechizos (ver `magia_lore.md`), no son exclusivas de la raza; las pocas que dependen del cuerpo (mordisco, tejer) se anotan como "de cuerpo".
+- **Hab.**: 1-2 habilidades futuras. Salen del **fondo común** de habilidades y hechizos (ver `magia_lore.md`), no son exclusivas de la raza; las pocas que dependen del cuerpo (mordisco, tejer) se anotan como "de cuerpo". Toda criatura tiene maná y pocas pueden manifestarlo (`magia_lore.md`): una variante con **Hab.** es una que sí lo manifiesta, por aptitud o por entrenamiento; las demás pelean solo con el cuerpo.
 
 ### 1.3 Bases de referencia
-Base = una criatura común de su familia, que se mide contra goblin (vida 4 golpes, 3 m/s) y lobo (5,5 m/s). Las bases de las familias existentes son las del código; las nuevas son comparativas ("como un goblin, algo más lento").
+Base = una criatura común de su especie, que se mide contra goblin (vida 4 golpes, 3 m/s) y lobo (5,5 m/s). Las bases de las familias existentes son las del código; las nuevas son comparativas ("como un goblin, algo más lento").
 
 ---
 
 ## 2. Las familias
 
-Dos niveles: **familia** (la capa más alta de identidad de pelea) → **especie** → 5 variantes. La familia pone una base común de los 8 campos; la especie la afina; la variante la mueve. Una criatura puede sumar una **etiqueta secundaria** de otra familia (§2.5).
+Dos niveles: **familia** (la capa más alta de identidad de pelea; nombre de **una palabra**, regla del autor) → **especie** → 5 variantes. La familia pone una base común de los 8 campos; la especie la afina; la variante la mueve. Cada familia tiene además **escalones** (§2.12) y una criatura puede sumar una **etiqueta secundaria** de otra familia (§2.13).
+
+**Forma completa** = identidad + perfil + 5 variantes + jefe. **Forma corta** = una línea por criatura (el autor irá llenándolas).
 
 ### Árbol y contraste
 
-| Familia | Especies | Cómo pelea en una frase |
-|---|---|---|
-| **Humanoides** | Goblins, hobgoblins, kobolds, bandidos, hombres lagarto | Herramienta y coordinación: leen, fintan, obedecen |
-| **Bestias** | Lobos, jabalíes, serpientes, arañas, murciélagos | Cuerpo e instinto: movimiento, manada, sin parry |
-| **Naturaleza** | Slimes, setas y plantas, gólems | Ocupan espacio, un solo ritmo, sin miedo |
-| **No-muertos y corruptos** | Esqueletos y zombis, sectarios, demonios | Presión constante sin miedo ni cansancio |
+| # | Familia | Especies (forma) | Cómo pelea en una frase |
+|---|---|---|---|
+| 1 | **Humanoides** | Goblins, hobgoblins, kobolds, bandidos, hombres lagarto (completa) | Herramienta y coordinación: leen, fintan, obedecen, tienen moral |
+| 2 | **Bestias** | Lobos, jabalíes, serpientes, arañas, murciélagos (completa) | Cuerpo e instinto: movimiento, manada, sin parry |
+| 3 | **Plantoides** | Plantas y setas, con treants (completa) | Enraizados: ocupan espacio, zonas de control |
+| 4 | **Constructos** | Gólems (completa); armaduras vivientes, autómatas (corta) | Cumplen una orden en rutina fija; sin mente ni lectura |
+| 5 | **Manaformes** | Slimes (completa); fuegos fatuos, mímicos (corta); escalón elemental | Maná con forma: se definen por su elemento y su reacción |
+| 6 | **No-muertos y corruptos** | Esqueletos y zombis, sectarios (completa) | Presión constante sin miedo ni cansancio |
+| 7 | **Demonios** | Imps, súcubos, íncubos y más (corta) | Hechiceros y acosadores del miasma; control y drenaje |
+| 8 | **Gigantes** | Ogros (completa); troles, cíclopes (corta) | Peso y alcance: ganan el forcejeo y lanzan por los aires |
+| 9 | **Feéricos** | Hadas, duendes, dríadas (corta) | Engaño: ilusión, finta, teletransporte corto |
+| 10 | **Dragones** (*propuesta, a confirmar*) | Dragonetes, guivernos, dracos, dragones (corta) | Aire, aliento y vida enorme; dominan el espacio |
+| 11 | **Aberraciones** (*sin contenido*) | Ideas sueltas (§2.11) | Lo deforme: no sigue las reglas de su cuerpo |
 
 | Especie | Familia | Una frase | Se distingue de... |
 |---|---|---|---|
@@ -64,20 +73,24 @@ Dos niveles: **familia** (la capa más alta de identidad de pelea) → **especie
 | Serpiente | Bestia | Un golpe y repliegue; vive de la distancia justa | araña: no controla zonas |
 | Araña | Bestia | Embosca, ralentiza y retrocede | serpiente: sube, teje, controla zonas |
 | Murciélago | Bestia | Aéreo, errante, golpea y se va | lobo: tridimensional, sin manada |
-| Slime | Naturaleza | Insistente y torpe; el aviso largo es su lección | lobo: no rodea, solo avanza y salta |
-| Plantas y setas | Naturaleza | Enraizadas; zonas de control, no persecución | slime: no se acercan, esperan |
-| Gólem | Naturaleza | Un solo ritmo lento; se estudian sus huecos | jabalí: no cargan, aplastan |
+| Plantas y setas | Plantoide | Enraizadas; zonas de control, no persecución | slime: no se acercan, esperan |
+| Gólem | Constructo | Un solo ritmo lento; se estudian sus huecos | jabalí: no cargan, aplastan |
+| Slime | Manaforme | Insistente y torpe; el aviso largo es su lección | lobo: no rodea, solo avanza y salta |
 | Esqueleto y zombi | No-muerto | No sienten dolor ni huyen; presionan parejo | goblin: sin miedo ni turnos |
 | Sectario | Humanoide + corrupto | Fanático coordinado, sin miedo, con oscuridad | humanoide común: no huye ni se rinde |
-| Demonio | Corrupto (provisional) | Hechiceros y acosadores del miasma; control y drenaje | bandido hechicero: magia de cuerpo, no estudiada |
+| Demonio | Demonio | Hechicero y acosador; control y drenaje | bandido hechicero: magia de cuerpo, no estudiada |
+| Ogro | Gigante | Pocos golpes, enormes; gana el forcejeo por peso | gólem: se mueve, empuja y lanza |
+| Hada, duende, dríada | Feérico | Engañan y huyen; poca vida, mucha pericia | bandido: no pelea, confunde |
+| Dragón | Dragón | Dominio del aire, aliento de área, vida enorme | ogro: ataca a distancia y desde el cielo |
 
 ---
 
 ### 2.1 Humanoides
 
-**Qué comparte la familia.** Llevan armas y equipo, **leen y se coordinan**: parry, guardia, órdenes, fichas de ataque, a veces fintas. Su pericia viene de la cultura o el oficio (rango amplio) y tienen moral: huyen, se rinden o se agrupan cuando cae el líder. Frente a las bestias, que pelean con el cuerpo y el instinto, el humanoide **pelea con la herramienta y con el otro**. Pueden aprender hechizos del fondo común (`magia_lore.md`). Su debilidad común es el vigor y la moral: sin líder o sin aliento se desarman.
+**Qué comparte la familia.** Llevan armas y equipo, **leen y se coordinan**: parry, guardia, órdenes, fichas de ataque, a veces fintas. Su pericia viene de la cultura o el oficio (rango amplio) y tienen moral: huyen, se rinden o se agrupan cuando cae el líder. Frente a las bestias, que pelean con el cuerpo y el instinto, el humanoide **pelea con la herramienta y con el otro**. Su debilidad común es el vigor y la moral: sin líder o sin aliento se desarman. Pueden manifestar maná por estudio, pacto o fe.
 
-*Por agregar (el autor dijo "y otras variantes"):* orcos, ogros, hombres bestia, etc., con la misma estructura.
+*Por agregar (el autor dijo "y otras variantes"):* orcos, hombres bestia, etc.
+*Nota para más adelante (no son enemigos por ahora):* el jugador podrá elegir una **raza con pasiva racial** (elfos, enanos, **dracónidos**). "Dracónidos" queda **reservado como raza humanoide** (más humanoide que dragón); por eso la familia de los dragones lleva otro nombre (§2.10).
 
 #### 2.1.1 Goblins
 **Forma de pelear.** Cobardes en el anillo: solo dos atacan a la vez, los demás esperan turno y castigan el pesado fallido. Pelean en **enjambre y por oportunismo**, no por técnica: eso los separa del bandido (que lee) y del hobgoblin (que se coordina). La variedad viene del arma (ya existe) y del rol.
@@ -155,7 +168,7 @@ Dos niveles: **familia** (la capa más alta de identidad de pelea) → **especie
 
 ### 2.2 Bestias
 
-**Qué comparte la familia.** Sin armas, **sin parry ni bloqueo** (la excepción es el cuerpo grande que aguanta). Pelean con el cuerpo: movimiento, sentidos y manada. Su inteligencia es **instinto**, no pericia: reaccionan al terreno y al miedo (el fuego los asusta, el aislamiento los debilita) y se curan o huyen en lugar de rendirse. Sus ataques son del cuerpo (mordisco, embestida, veneno), no hechizos aprendidos. Frente al humanoide, no leen hábitos con astucia: se les gana con posición y ritmo.
+**Qué comparte la familia.** Criaturas **como animales reales**. Sin armas, **sin parry ni bloqueo** (la excepción es el cuerpo grande que aguanta). Pelean con el cuerpo: movimiento, sentidos y manada. Su inteligencia es **instinto**, no pericia: reaccionan al terreno y al miedo (el fuego los asusta, el aislamiento los debilita) y se curan o huyen en lugar de rendirse. Sus ataques son del cuerpo (mordisco, embestida, veneno); casi ninguna manifiesta maná. Frente al humanoide, no leen hábitos con astucia: se les gana con posición y ritmo.
 
 #### 2.2.1 Lobos
 **Forma de pelear.** Todo es **moverse**: sin parry ni bloqueo, saltan por encima, muerden las piernas, van al cuello. En manada rodean; solos, se asustan. Se separan de la araña porque pelean **a la vista** y de la serpiente porque no esperan, presionan.
@@ -230,11 +243,9 @@ Dos niveles: **familia** (la capa más alta de identidad de pelea) → **especie
 
 ---
 
-### 2.3 Naturaleza (nombre provisional)
+### 2.3 Plantoides
 
-**Nombre.** Candidatos: *Plantoides*, *Naturaleza*, *Moldeados* (criaturas moldeadas por el miasma y el lugar). Provisional: **Naturaleza**, que es la palabra del autor y cubre setas, árboles, gólems y masas amorfas; "Plantoides" dejaría fuera a gólems y slimes. Los **elementales verdaderos** son un escalón más poderoso (parecidos pero más fuertes que las bestias elementales) y quedan **reservados para más adelante**; esta familia solo trae los menores.
-
-**Qué comparte la familia.** Sin miedo y casi sin lectura: no persiguen con astucia, **ocupan espacio** (zonas, raíces, un solo ritmo lento). Lo que aprende el jugador es el ritmo y el hueco, no la psicología. Débiles a un elemento claro (fuego, hielo, agua, golpe contundente) y con un punto que protegen (núcleo, espalda). Su magia, si la hay, la da el lugar, no se aprende.
+**Qué comparte la familia.** Plantas y hongos que pelean: **enraizados o muy lentos, sin miedo y casi sin lectura**. No persiguen: **ocupan espacio** (raíces, esporas, enredaderas) y castigan a quien entra. Lo que aprende el jugador es el terreno y el ritmo. Débiles al fuego; se curan con la luz y la humedad. Frente al constructo, que cumple una orden, el plantoide **crece y reacciona**; frente a la bestia, no se mueve a buscarte.
 
 #### 2.3.1 Plantas (setas y treants) — *propuesta*
 **Por qué.** Bosques y ciénagas de Selvarda; cambian el ritmo: no persiguen.
@@ -251,7 +262,13 @@ Dos niveles: **familia** (la capa más alta de identidad de pelea) → **especie
 
 **Jefe: Treant antiguo.** Raíces que cubren la sala; aprende a proteger el núcleo. Inteligencia media.
 
-#### 2.3.2 Gólems — *propuesta*
+---
+
+### 2.4 Constructos
+
+**Qué comparte la familia.** Hechos de piedra, metal o madera y animados por una runa o un núcleo: **cumplen una orden en rutina fija** (patrullar, guardar, aplastar), sin miedo, sin cansancio y sin lectura de hábitos. Frente al plantoide, que crece solo, un constructo **fue hecho por alguien**; frente al no-muerto, no recuerda nada. La debilidad es el material (óxido, agua, rayo, golpe contundente) y la runa o núcleo; apagarlos los detiene. Su maná está en el núcleo, no en el cuerpo.
+
+#### 2.4.1 Gólems — *propuesta*
 **Por qué.** Mazmorras de Marhold (minas, ruinas); un enemigo que se estudia, no se evita.
 **Forma de pelear.** **Un solo ritmo, lento y marcado**; no esquiva ni huye. El juego es aprender sus huecos. Se oponen al jabalí: no cargan, aplastan en el lugar.
 **Perfil.** Mov.: paso pesado · Dist.: corta · Agresividad: periódica, en secuencia · Evasividad: 0 · Pesado: único golpe aplastante, aviso larguísimo · Herido: se agrieta, expone el núcleo · Grupo: guardianes de sala · Débil: el núcleo (espalda o pecho).
@@ -266,7 +283,34 @@ Dos niveles: **familia** (la capa más alta de identidad de pelea) → **especie
 
 **Jefe: Mole del pantano / Coloso.** Se gira para proteger el núcleo; aprende guardia baja. Inteligencia baja.
 
-#### 2.3.3 Slimes
+#### 2.4.2 Armaduras vivientes — *propuesta, forma corta*
+Armaduras animadas que guardan un lugar. Pelean con el estilo del oficio que sellaron, pero sin lectura: la rutina es fija.
+
+| Criatura | Conducta | Stats (rel. gólem de barro) | Pe | Elem. | Débil | Hab. |
+|---|---|---|---|---|---|---|
+| Armadura viviente | Espada y escudo, parry al pesado, rutina de guardia | 0,7 / 0,8 / 1 / 0,6 / 1,3 | 15-25 | — | Rayo, la junta del casco | Tajo Ancho |
+| Alabardero de sala | Lanza larga, guarda un pasillo | 0,7 / 0,8 / 1 / 0,6 / 1 | 15-22 | — | Cerca | Flecha de Impacto |
+| Armadura vacía | Se desarma al ser golpeada y se reensambla | 0,5 / 0,5 / 1 / 0,4 / 1,2 | 10-20 | — | Aplastar el yelmo | Postura Férrea |
+| Espada danzante | Arma que vuela sola, evasiva | 0,3 / 0,3 / 1 / 0,1 / 1,6 | 20-30 | — | Se cae si la golpean | Paso Fugaz |
+
+#### 2.4.3 Autómatas — *propuesta, forma corta*
+Mecanismos de engranajes y runas; torretas y centinelas para ruinas y talleres.
+
+| Criatura | Conducta | Stats (rel. gólem de barro) | Pe | Elem. | Débil | Hab. |
+|---|---|---|---|---|---|---|
+| Centinela de engranajes | Patrulla y da la alarma antes de pelear | 0,6 / 0,7 / 1 / 0,6 / 1 | 10-18 | — | Rayo, agua | Desafío |
+| Torreta rúnica | Fija; dispara en línea con tiempo de apuntado | 0,5 / 0,6 / 1 / 0,5 / 0 | 15-25 | Rayo | Cuerpo a cuerpo | Disparo Tenso |
+| Cortador | Aspas giratorias; barre un área | 0,8 / 0,8 / 1 / 0,8 / 0,8 | 10-18 | — | Espalda | Remolino de Acero |
+
+**Jefe de la familia: Coloso de la fragua** (idea): un gólem con taller propio que repara a los demás constructos; hay que cortarle el suministro. Inteligencia baja.
+
+---
+
+### 2.5 Manaformes
+
+**Qué comparte la familia.** Criaturas de fantasía que **no son animales**: maná con forma. Sin miedo ni instinto de manada, casi sin lectura; se definen por **su elemento y su reacción** (qué las enciende, qué las apaga) más que por un cuerpo. Se curan o se refuerzan con su propio elemento. Frente a la bestia no tienen sentidos que engañar, y frente al constructo nadie las hizo: **surgen**. Su maná es lo que son, no algo que aprendieron a manifestar. El nombre quedó decidido por el autor (descartados "magibestias", "amorfos", "nacidos del maná").
+
+#### 2.5.1 Slimes
 **Forma de pelear.** Sin cabeza ni miedo; avanzan parejos y atacan con el cuerpo (el salto con área es su pesado, y es el aviso más largo del juego). No rodean ni fintan, a diferencia del lobo; la variedad está en **cuánto se mueven y qué dejan al ser golpeados**. Su debilidad es el hueco tras el salto: casi todas las variantes la protegen cambiando de posición, no bloqueando (un slime nunca hace parry).
 **Perfil.** Mov.: salto y reptar · Dist.: corta · Agresividad: media-alta, sin espera · Evasividad: 0-1 (hoy 0) · Pesado: el salto, siempre que está a rango · Herido: se parte o se contrae · Grupo: se acumulan · Débil: el aterrizaje.
 
@@ -280,13 +324,41 @@ Dos niveles: **familia** (la capa más alta de identidad de pelea) → **especie
 
 **Jefe: Gran Masa.** Un slime del tamaño de una sala que absorbe a los chicos que mueres cerca y crece; el grupo debe matarlos lejos de él. Inteligencia baja (aprende 1).
 
+#### 2.5.2 Fuegos fatuos — *propuesta, forma corta*
+Luces de maná que atraen y desorientan; no pelean de frente.
+
+| Criatura | Conducta | Stats (rel. slime) | Pe | Elem. | Débil | Hab. |
+|---|---|---|---|---|---|---|
+| Fuego fatuo | Flota lejos, apaga la luz del jugador y lo atrae a zanjas | 0,3 / 0,3 / 1 / 0,1 / 1,3 | 5-12 | Luz, fuego | Se disipa al ser golpeado | Dardo Ígneo |
+| Farol errante | Sigue a quien lleva luz; explota a distancia corta | 0,5 / 0,4 / 0,5 / 0,2 / 1 | 3-8 | Fuego | Hielo, agua | Dardo Ígneo |
+| Luz del pantano | Se mueve en grupos; cada una cuenta como señuelo | 0,3 / 0,3 / 1 / 0,1 / 1,4 | 8-15 | Luz | Todas a la vez | Chispa de Alba |
+
+#### 2.5.3 Mímicos — *propuesta, forma corta*
+Maná que toma la forma de un objeto; embosca al que lo toca.
+
+| Criatura | Conducta | Stats (rel. slime) | Pe | Elem. | Débil | Hab. |
+|---|---|---|---|---|---|---|
+| Cofre mímico | Muerde al abrirlo; atrae | 1,2 / 1,2 / 1 / 1,3 / 0,8 | 5-12 | — | Detectarlo antes | Golpe Quebrantador |
+| Mímico de puerta | Se cierra detrás del grupo | 1 / 1 / 1 / 1 / 0,3 | 8-15 | — | Se abre por dentro | Desafío |
+| Mímico de arma | Imita un arma caída; vuela al agarrarla | 0,5 / 0,5 / 1 / 0,3 / 1,2 | 10-20 | — | Mientras se arrastra | Puñalada Doble |
+
+#### 2.5.4 Escalón elemental — *reservado, forma corta*
+Los **elementales no son una familia aparte**: son el escalón alto de los manaformes (§2.12). Un manaforme con un elemento dominante evoluciona hasta el **elemental puro**.
+
+| Criatura | Conducta | Stats (rel. slime) | Pe | Elem. | Débil | Hab. |
+|---|---|---|---|---|---|---|
+| Manaforme elemental | Un slime o fuego fatuo con un elemento dominante (p. ej. el slime ardiente evolucionado) | 1,5 / 1,3 / 1,2 / 1 / 1,1 | 10-20 | Uno | Su elemento opuesto | La de su elemento |
+| Elemental menor | Forma estable (chispa, escarcha, tormenta, roca); controla zona | 2,5 / 2 / 1,5 / 1,5 / 1,2 | 25-40 | Uno | Opuesto, sin maná | Dos del fondo de su elemento |
+| Elemental puro | El elemento hecho criatura; reglas propias de la sala | 6 / 4 / 2 / 3 / 1,3 | 50-80 | Uno | Su opuesto en cantidad | Varias, de su elemento |
+
+
 ---
 
-### 2.4 No-muertos y corruptos
+### 2.6 No-muertos y corruptos
 
 **Qué comparte la familia.** **No sienten dolor, miedo ni cansancio**: presionan parejo, no huyen ni esperan turno. Vigor alto, esquivan poco, resisten veneno y sangrado. Débiles a la luz y al golpe contundente; los que se levantan se reconstituyen si no se los remata bien. Su pericia es la del oficio que recuerdan (el esqueleto soldado pelea como soldado). Frente al humanoide, que tiene moral, aquí el reto es la constancia. Los **corruptos** son vivos que el miasma o un culto han vuelto del todo: conservan su cuerpo y su cabeza, pero con oscuridad y sin miedo.
 
-#### 2.4.1 No-muertos (esqueletos y zombis) — *propuesta*
+#### 2.6.1 No-muertos (esqueletos y zombis) — *propuesta*
 **Por qué.** Aparecen en todas las mazmorras de miasma de Corvenna (catacumbas); sirven para enseñar que no todos tienen miedo.
 **Forma de pelear.** **Presionan parejo, sin miedo ni cansancio.** No huyen, no esperan turno; avanzan en fila lenta. Cambia el reto: la guardia y la distancia importan, el miedo no. Se oponen al goblin, que huye; el esqueleto no.
 **Perfil.** Mov.: marcha rígida, sin esquivar · Dist.: la del arma · Agresividad: constante · Evasividad: 0-1 · Pesado: lento y marcado · Herido: sigue; pierde piezas · Grupo: oleadas, se reconstituyen · Débil: luz, el golpe contundente.
@@ -301,8 +373,8 @@ Dos niveles: **familia** (la capa más alta de identidad de pelea) → **especie
 
 **Jefe: Caballero hueco.** Armadura vacía con espada; se repara si no lo derribas con contundente. Inteligencia media.
 
-#### 2.4.2 Sectarios (humanoide + corrupto) — *propuesta*
-**Por qué.** El culto que sirve a la Sima es el enemigo humano del tema; ejemplo de combinación (§2.5).
+#### 2.6.2 Sectarios (humanoide + corrupto) — *propuesta*
+**Por qué.** El culto que sirve a la Sima es el enemigo humano del tema; ejemplo de combinación (§2.13).
 **Forma de pelear.** Pelean como **humanoides** (coordinación, órdenes, parry) pero **sin miedo ni rendición**: la corrupción les quitó la moral. Se oponen al bandido, que huye con el botín.
 **Perfil.** Mov.: paso decidido, formación suelta · Dist.: la del arma · Agresividad: constante · Evasividad: 1 · Pesado: lo usan aunque falle · Herido: no huye, se enfurece (oscuridad) · Grupo: coro de cánticos que refuerza · Débil: la luz, el líder.
 
@@ -316,10 +388,12 @@ Dos niveles: **familia** (la capa más alta de identidad de pelea) → **especie
 
 **Jefe: Gran Pontífice.** Voz en trance que levanta a sus caídos; aprende a proteger a los cantores. Inteligencia alta.
 
-### 2.5 Demonios — familia propia (decidido por el autor, 2026-11-17)
+---
 
-Familia aparte de los no-muertos y corruptos: dentro hay muchas criaturas distintas y el Rey Demonio es su cabecilla. Por ahora en formato corto; falta ampliarla a especies con 5 variantes y su texto de "qué comparte la familia". El árbol y las tablas de arriba todavía la muestran dentro de 2.4.
-**Forma de pelear.** Criaturas del miasma de aspecto humano o bestial, **hechiceros y acosadores**: castigan el descuido con control y drenaje desde lejos o por sorpresa; no aguantan el cuerpo a cuerpo largo. Van en **una línea por demonio** (sin 5 variantes completas; el autor los irá creando); su magia es **de cuerpo o de pacto**, no estudiada.
+### 2.7 Demonios
+
+**Qué comparte la familia.** Criaturas del miasma de aspecto humano o bestial, **hechiceros y acosadores** que manifiestan su maná de nacimiento (no lo estudiaron): castigan el descuido con control y drenaje, desde lejos o por sorpresa, y no aguantan el cuerpo a cuerpo largo. Frente al no-muerto, **sí sienten y tienen astucia**; frente al feérico, no engañan por juego sino por hambre. Su cabecilla es el **Rey Demonio** (§2.12). Por ahora en **forma corta**; falta ampliarlos a especies con 5 variantes.
+
 **Perfil común.** Mov.: vuelo corto o paso ágil · Dist.: media-lejos · Agresividad: golpe y retirada · Evasividad: 2 · Herido: se disuelve en humo y reaparece · Débil: luz y metal bendito.
 
 | Demonio | Rol y conducta | Stats | Pe | Elem. | Débil | Hab. |
@@ -334,22 +408,140 @@ Familia aparte de los no-muertos y corruptos: dentro hay muchas criaturas distin
 
 ---
 
-### 2.6 Combinaciones: familia primaria y etiqueta secundaria
+### 2.8 Gigantes
+
+**Qué comparte la familia.** **Pelean con peso y alcance.** Son los dueños del forcejeo (el juego mide el peso en kg): empujan al jugador contra paredes, ganan el choque de escudos y sus pesados **lanzan por los aires**. Pocos golpes, enormes, con avisos largos; no esquivan, **aguantan**. Su debilidad es el **derribo** (las piernas), el aliento y la recuperación tras un pesado. Frente al gólem, se mueven, agarran y lanzan; frente al jabalí, tienen manos y empuje. Algunos manifiestan maná para potenciar el cuerpo.
+
+#### 2.8.1 Ogros
+**Por qué.** El gigante clásico de las Lindes y los pantanos; enseña a respetar el peso.
+**Forma de pelear.** **Un golpe enorme que lanza y un cuerpo que gana el forcejeo.** Avanzan con paso largo, no corren, no esquivan; el jugador gana leyendo el aviso, entrando a las piernas y manejando la pared a su espalda. Se separan del gólem porque empujan, agarran y arrojan.
+**Perfil.** Mov.: paso largo y pesado · Dist.: media (brazo largo, 2,5-3 m) · Agresividad: presiona sin esquivar · Evasividad: 0 · Pesado: lanza (`Knockback`) y gana el forcejeo · Herido: se enfurece, más daño y menos guardia · Grupo: pareja o pocos · Débil: las piernas (derribo), el vigor tras un pesado.
+
+Stats relativos al ogro base (≈ cinco veces el peso de un goblin).
+
+| Variante | Rol | Conducta | Stats | Pe | Elem. | Débil | Hab. |
+|---|---|---|---|---|---|---|---|
+| Ogro bruto | Base | Garrote; pesado de arriba que lanza | 1 / 1 / 1 / 1 / 1 | 3-10 | — | Piernas, recuperación | Golpe Quebrantador |
+| Ogro de guerra | Muro | Armadura y escudo de tablones; empuja de hombro hacia la pared | 1,2 / 1,3 / 1,1 / 1,2 / 0,9 | 20-35 | — | Espalda | Carga de Escudo, Desafío |
+| Lanzarrocas | A distancia | Arroja rocas y luego carga | 0,9 / 0,8 / 1 / 0,9 / 1 | 8-18 | — | Cerca no tiene guardia | Flecha de Impacto (de cuerpo) |
+| Ogro del pantano | Agarra | Agarra y arrastra; hay que ganar el forcejeo | 1,3 / 1,2 / 1,3 / 1,3 / 0,8 | 3-10 | Veneno | Rápidos y ligeros | Embestida de Hombro |
+| Ogro chamán | Apoyo | Manifiesta maná: pisotón sísmico y Fortaleza a los ogros | 0,9 / 0,9 / 0,8 / 1 / 1 | 25-40 | — | Maná | Aliento de Guerra, Desafío |
+
+**Jefe: Ogro Mayor.** Arrasa la sala lanzando muebles y presiona contra la pared; aprende a proteger la espalda. Inteligencia baja.
+
+#### 2.8.2 Troles — *propuesta, forma corta*
+
+| Criatura | Conducta | Stats (rel. ogro) | Pe | Elem. | Débil | Hab. |
+|---|---|---|---|---|---|---|
+| Trol de caverna | Se cura mientras no lo quemen; golpea rápido | 1,3 / 1 / 1,3 / 1 / 1 | 5-12 | — | Fuego, luz | Golpe Quebrantador |
+| Trol del puente | Exige peaje, emboscada bajo el puente | 1,2 / 1,1 / 1 / 1,2 / 0,9 | 8-15 | — | Sorprendido, luz | Emboscada |
+| Trol de hielo | Aliento helado; se ralentiza con fuego | 1,3 / 1,2 / 1,3 / 1,3 / 0,9 | 6-14 | Hielo, Congelación | Fuego | Abanico de Escarcha |
+
+#### 2.8.3 Cíclopes — *propuesta, forma corta*
+
+| Criatura | Conducta | Stats (rel. ogro) | Pe | Elem. | Débil | Hab. |
+|---|---|---|---|---|---|---|
+| Cíclope | Arroja rocas; el ojo es el punto débil | 1,1 / 1 / 1 / 1,1 / 0,9 | 10-20 | — | El ojo | Flecha de Impacto (de cuerpo) |
+| Cíclope herrero | Martillo y yunque; rompe la guardia | 1,3 / 1,3 / 1,2 / 1,4 / 0,8 | 20-30 | Fuego | Espalda | Golpe Quebrantador |
+| Cíclope vidente | Haz del ojo; ordena a los demás | 0,9 / 0,9 / 0,8 / 1 / 1 | 30-45 | Rayo | El ojo, maná | Rama de Relámpago |
+
+---
+
+### 2.9 Feéricos
+
+**Qué comparte la familia.** **Engañan en vez de pegar**: ilusiones, copias, finta, teletransporte corto, robo. Poca vida y pericia alta; castigan el descuido y huyen. Contra ellos el jugador gana **leyendo quién es el real**, no aguantando. Frente al demonio, juegan; frente al bandido, no pelean: confunden. Manifiestan maná por naturaleza (es su juego). Débiles al golpe directo y al metal frío.
+
+**Forma corta, una línea por criatura (todas propuestas):**
+
+| Criatura | Conducta | Stats (rel. goblin) | Pe | Elem. | Débil | Hab. |
+|---|---|---|---|---|---|---|
+| Hada | Vuela, ilusiones y brillo que ciega; huye cuando la tocan | 0,4 / 0,3 / 1 / 0,1 / 1,6 | 25-40 | Luz | Un golpe directo | Chispa de Alba, Velo de Humo |
+| Duende | Roba un objeto y corre; copia que finta; teletransporte corto | 0,6 / 0,5 / 1,2 / 0,5 / 1,5 | 30-45 | — | Acorralado | Paso Fugaz, Daga Arrojadiza |
+| Dríada | Ligada a un árbol: lo hace crecer, atrapa y encanta | 0,9 / 0,8 / 1 / 0,8 / 0,6 | 30-45 | Naturaleza | Lejos de su árbol | Toque de Alivio, Manto Sereno |
+| Trasgo de niebla | Crea niebla y falsas siluetas en la sala | 0,6 / 0,5 / 1 / 0,5 / 1,2 | 35-50 | Hielo (niebla) | El fuego despeja | Velo de Humo, Abanico de Escarcha |
+
+**Jefe: Reina de los claros** (idea): llena el claro de copias suyas; solo la real proyecta sombra. Inteligencia alta.
+
+---
+
+### 2.10 Dragones — *propuesta, a confirmar por el autor*
+
+Nombre provisional: "dracónidos" está reservado a la raza humanoide (§2.1).
+
+**Qué comparte la familia.** **Vida enorme, vuelo y aliento de área** (línea o cono). Dominan el espacio: desde el aire, obligan a buscar cobertura; en el suelo, barren con cola y garras. Cada escalón sube la inteligencia y la cantidad de recursos. Frente al gigante, atacan **a distancia y desde arriba**; frente al demonio, no huyen ni engañan, aplastan. Manifiestan maná de forma natural (el aliento). Débiles al frío o al agua según el color, y al ala herida.
+
+**Forma corta, una línea por criatura:**
+
+| Criatura | Escalón | Conducta | Stats (rel. ogro) | Pe | Elem. | Débil | Hab. |
+|---|---|---|---|---|---|---|---|
+| Dragonete | Común | Pequeño, sobrevuela y escupe chispas | 0,4 / 0,4 / 1 / 0,2 / 1,5 | 10-20 | Fuego | Poca vida | Dardo Ígneo |
+| Guiverno | Élite | Dos patas y alas; pica en picada y vuelve | 1 / 0,8 / 1,2 / 0,8 / 1,5 | 20-35 | Veneno | Alas | Emboscada |
+| Draco | Señor | Terrestre y blindado; aliento en cono | 2,5 / 2 / 1,5 / 3 / 0,9 | 35-55 | Variable | Vientre | Abanico de Escarcha, Dardo Ígneo |
+| Dragón | Soberano | Vuela, aliento en línea, lee el campo | 6 / 4 / 2 / 5 / 1,2 | 55-85 | Variable | Ala herida | Varias, de su elemento |
+
+**Jefe: Dragón anciano de la Linde.** Duerme sobre el tesoro; al despertar aprende a bajar al jugador del cielo. Inteligencia muy alta.
+
+---
+
+### 2.11 Aberraciones — *sin contenido; ideas propuestas*
+
+Nombre del autor, para lo deforme. Todavía sin reglas; ideas sueltas para que las acepte, cambie o descarte:
+- **Amalgama de carne**: varias criaturas fusionadas; cada parte pelea con su propio estilo.
+- **Observador**: ojo flotante con varios haces; vigila y alerta.
+- **Devorador de rostros**: copia el aspecto del último aliado caído y engaña al grupo.
+- **Cosa del pozo**: tentáculos que salen del suelo, cierra salidas; sin cuerpo central visible.
+
+---
+
+### 2.12 Escalones dentro de una familia
+
+**Regla del autor.** Toda familia tiene escalones, y **el escalón más alto se puede alcanzar desde cualquier cosa de la familia**. Ejemplo suyo: no se puede comparar un imp o un súcubo con el **Rey Demonio**, pero el Rey Demonio puede ser un imp evolucionado, un humano totalmente corrompido por energía demoníaca, o cualquier otra cosa, y sigue siendo de la familia demonio. Igual con el **elemental puro** sobre los manaformes ordinarios.
+
+**Propuesta de cuatro escalones** (nombres míos, a decidir):
+
+| Escalón | Qué es | Pericia típica | Cómo se alcanza |
+|---|---|---|---|
+| **Común** | Las variantes de las tablas | Según especie | — |
+| **Élite** | Una variante con rol y pericia alta | +10 a +20 | Veteranía, rasgo (Astuto, Acorazado...) |
+| **Señor** | Jefe de mazmorra, con libreta que aprende | +20 (plantilla de jefe) | Cualquier criatura de la familia que sobreviva y crezca |
+| **Soberano** | Cabecilla de la familia; raro, de temporada o de mundo | 80-100 | Evolución, corrupción o fusión de cualquier criatura de la familia |
+
+| Familia | Común (ejemplos) | Élite | Señor (jefes de arriba) | Soberano |
+|---|---|---|---|---|
+| Humanoides | Goblin, kobold, bandido | Chamán, rompeescudos | Caudillo goblin, Capitán hobgoblin, Jefe de banda | Un rey de su pueblo (por definir) |
+| Bestias | Lobo, jabalí, araña | Cazador, Gran lobo | Madre de la manada, Colmillo Viejo, Reina tejedora | Una bestia legendaria (por definir) |
+| Plantoides | Seta, enredadera | Árbol retorcido | Treant antiguo | Un bosque entero (por definir) |
+| Constructos | Gólem de barro | Gólem de hierro, Guardián rúnico | Coloso de la fragua | Por definir |
+| Manaformes | Slime, fuego fatuo | Manaforme elemental | Gran Masa, elemental menor | **Elemental puro** |
+| No-muertos y corruptos | Esqueleto, zombi, acólito | Espectro, Oráculo | Caballero hueco, Gran Pontífice | Por definir |
+| Demonios | Imp, súcubo, íncubo | Verdugo de ceniza | Barón del Cráter | **Rey Demonio** (imp evolucionado, humano corrompido...) |
+| Gigantes | Ogro bruto, trol | Ogro de guerra, cíclope herrero | Ogro Mayor | Un titán (por definir) |
+| Feéricos | Hada, duende | Trasgo de niebla | Reina de los claros | Por definir |
+| Dragones | Dragonete | Guiverno | Draco | **Dragón** |
+
+Los jefes de arriba ya tienen su libreta (`ia_enemigos.md` §6): el escalón sube la inteligencia (1 / 2 / 3-4 / 6+ aprendizajes) y la pericia, no la vida por sí sola.
+
+---
+
+### 2.13 Combinaciones: familia primaria y etiqueta secundaria
 
 **Regla.** Una criatura tiene **una familia primaria**, que fija su forma de pelear (los 8 campos del §1.1), y puede llevar **una etiqueta secundaria** de otra familia, que **suma rasgos y debilidades sin cambiar el estilo**. La etiqueta se tira como el elemento o el rasgo actual (`Feature`, con pares prohibidos en `Forbidden`); no copia el perfil de la otra familia.
 
 | Etiqueta | Suma | Cambia |
 |---|---|---|
 | Corrupto / no-muerto | Sin miedo, no huye, oscuridad, resiste veneno y sangrado | Débil a la luz; pierde la psicología de la primaria |
-| Naturaleza | Raíz o esporas, resiste el golpe, más vida | Débil al fuego; más lento |
+| Demonio | Fuego u oscuridad, drenaje | Débil a la luz y al metal bendito |
+| Plantoide | Raíz o esporas, resiste el golpe, más vida | Débil al fuego; más lento |
+| Constructo | Sin miedo, resiste veneno, rutina fija | Débil al óxido y al rayo |
 | Bestia | Instinto, olfato, sentido de manada | Pierde el parry de la primaria |
 | Humanoide | Lee y obedece órdenes | Gana moral (huye o se rinde) |
 
 Ejemplos:
 - **Sectario**: humanoide + corrupto (pelea en grupo con parry y órdenes, pero no huye y usa oscuridad).
 - **Lobo osario**: bestia + no-muerto (rodea y muerde piernas, pero no huye ni se cansa; débil a la luz).
-- **Goblin de las setas**: humanoide + naturaleza (enjambre goblin con esporas; débil al fuego).
-- **Treant podrido**: naturaleza + no-muerto (un solo ritmo lento, sin miedo, con veneno y oscuridad).
+- **Sabueso infernal**: bestia + demonio (arrincona con fuego; débil al hielo y a la luz).
+- **Goblin de las setas**: humanoide + plantoide (enjambre goblin con esporas; débil al fuego).
+- **Treant podrido**: plantoide + no-muerto (un solo ritmo lento, sin miedo, con veneno y oscuridad).
 
 ---
 
@@ -358,14 +550,19 @@ Ejemplos:
 | Mazmorra | Reino | Familias y especies | Idea |
 |---|---|---|---|
 | Cueva goblin | Cualquiera | Humanoides: goblins, kobolds. Bestias: murciélagos, lobos | La clásica de tier F: enjambre y cobardes |
-| Bodega encantada | Corvenna | No-muertos: esqueletos, zombis. Bestias: arañas, murciélagos | Oscura, pasillos, emboscadas |
-| Mina abandonada | Marhold | Humanoides: kobolds. Naturaleza: gólems. Bestias: murciélagos | Trampas, derrumbes y un guardián |
-| Raíz hueca | Selvarda | Naturaleza: plantas. Bestias: arañas, serpientes, lobos | Zonas de control y emboscadas |
+| Bodega encantada | Corvenna | No-muertos: esqueletos, zombis. Bestias: arañas, murciélagos. Constructos: armaduras vivientes | Oscura, pasillos, emboscadas |
+| Mina abandonada | Marhold | Humanoides: kobolds. Constructos: gólems, autómatas. Bestias: murciélagos | Trampas, derrumbes y un guardián |
+| Raíz hueca | Selvarda | Plantoides: plantas. Bestias: arañas, serpientes, lobos | Zonas de control y emboscadas |
+| Claro de las hadas | Selvarda | Feéricos: hadas, duendes, dríadas. Plantoides. Bestias: lobos | Engaño; quién es el real |
 | Gruta marina | Ondar | Humanoides: hombres lagarto. Bestias: serpientes, murciélagos | Agua que ralentiza o emboscadas |
 | Campamento bandido | Cualquiera | Humanoides: bandidos. Bestias: lobos, jabalíes | Humanos que leen; pruebas de lectura |
 | Fortín hobgoblin | Marhold | Humanoides: hobgoblins, goblins, bandidos | Formación; ejército pequeño |
-| Cenagal | Selvarda / Ondar | Naturaleza: slimes, plantas. Humanoides: hombres lagarto. Bestias: serpientes | Todo húmedo y lento |
-| Santuario del culto | Cualquiera | Corruptos: sectarios, demonios. No-muertos: esqueletos | Humanos sin miedo; la Sima tiene un rostro |
+| Cenagal | Selvarda / Ondar | Manaformes: slimes, fuegos fatuos. Humanoides: hombres lagarto. Gigantes: ogros del pantano | Todo húmedo y lento |
+| Guarida del ogro | Marhold / Selvarda | Gigantes: ogros, troles. Bestias: jabalíes | Peso, paredes y forcejeo |
+| Cumbre del nido | Linde de Marhold | Dragones: dragonetes, guivernos, dragón. Gigantes: cíclopes | Aire y aliento; busca cobertura |
+| Cripta de mímicos | Cualquiera | Manaformes: mímicos, elementales. Constructos | Nada es lo que parece |
+| Santuario del culto | Cualquiera | No-muertos y corruptos: sectarios, esqueletos. Demonios | Humanos sin miedo; la Sima tiene un rostro |
+| Pozo de la Sima | Linde | Aberraciones. Demonios | Lo deforme; tier alto |
 
 ---
 
@@ -374,37 +571,36 @@ Ejemplos:
 | Necesidad | Estado |
 |---|---|
 | Pericia, memoria, catálogo de respuestas, fichas de ataque, `PreferredRange`, `Flees`, `CanDodge`, rasgos y elementos | **Existe** |
-| **Familia como dato** (Humanoide, Bestia, Naturaleza, No-muerto) con una base común de los 8 campos | **Nuevo**: hoy solo hay `Species`; la familia sería un campo de `SpeciesData` |
-| **Etiqueta secundaria** (corrupto, naturaleza...) | **Nuevo**: se suma a `Feature` y a la tabla `Forbidden` |
-| Estilos de movimiento (círculo, zigzag, salto, vuelo, reptar, enterrarse) | **Nuevo**; vuelo y techo necesitan cuerpo propio |
+| **Familia como dato** (las 11) con una base común de los 8 campos | **Nuevo**: hoy solo hay `Species`; la familia sería un campo de `SpeciesData` |
+| **Escalón** (común / élite / señor / soberano) como dato | **Nuevo**: se sostiene sobre `BossIntellect` y la plantilla de jefe, hoy solo en el borrador |
+| **Etiqueta secundaria** (corrupto, demonio, plantoide...) | **Nuevo**: se suma a `Feature` y a la tabla `Forbidden` |
+| Estilos de movimiento (círculo, zigzag, salto, vuelo, reptar, enterrarse) | **Nuevo**; vuelo y techo necesitan cuerpo propio (murciélagos, hadas, demonios, dragones) |
 | Evasividad en grados (0-3) y esquivar en slimes y jabalíes | **Nuevo**: hoy `CanDodge` es sí/no |
 | Perfil de agresividad ("espera / presiona / embosca") | **Nuevo**, sobre `Pace` y fichas |
 | Disparadores del pesado por especie | **Nuevo**, extiende `ChooseCombo` |
-| Reacción al estar herido (enfurecer, soltar crías, huir al agua, enterrarse, disolverse) | **Nuevo**, generaliza `Flees` y `Splits` |
-| Moral por familia (humanoide huye, no-muerto no) | **Nuevo**, generaliza `Flees` |
+| Reacción al estar herido (enfurecer, soltar crías, huir al agua, enterrarse, disolverse, desarmarse) | **Nuevo**, generaliza `Flees` y `Splits` |
+| Moral por familia (humanoide huye; no-muerto, constructo y manaforme no) | **Nuevo**, generaliza `Flees` |
+| **Peso enorme, lanzar y agarrar** (gigantes) | **Existe a medias**: `Weight`, `Knockback` y la cuenta de empuje están; faltan agarre y el pesado que lanza por los aires |
+| **Regeneración** (troles) y **ilusiones, copias, robo** (feéricos) | **Nuevo** |
+| **Aliento de área** (línea y cono) y vuelo sostenido (dragones) | **Nuevo**; `Reach` y `Radius` cubren el área, no el vuelo |
+| **Disfraz** (mímicos): objeto que se activa al tocarlo | **Nuevo** |
 | Roles de grupo por variante | **Nuevo**, sobre las órdenes del líder |
 | "Debilidad que protege" como dato consultable | **Nuevo**; `Armoured` y `BleedFromBehind` son casos sueltos |
-| Estados nuevos (telarañas, agarre, grito, mirada, drenaje) | **Nuevo** |
+| Estados nuevos (telarañas, agarre, grito, mirada, drenaje, niebla) | **Nuevo** |
 | Rasgos nuevos (Enraizado, Volador, Enterrado) | **Nuevo** |
+| **Maná en todo enemigo** (todos lo tienen; pocos lo manifiestan) | **Nuevo**: el dato de "manifiesta" decide quién tiene **Hab.**; ver `magia_lore.md` |
 | Habilidades del fondo común usadas por enemigos | **Nuevo**, depende de `magia_lore.md` y del sistema de recetas |
-| Cuerpos nuevos (araña, serpiente, murciélago, planta, gólem, lagarto, demonio, sectario) | **Nuevo**: procedural por código, o Blender si no varía |
+| Cuerpos nuevos (una por especie sin cuerpo hoy; los gigantes, dragones, constructos y demonios necesitan escala) | **Nuevo**: procedural por código, o Blender si no varía |
 
 ---
 
 ## 5. Dudas para el autor
 
-1. **Los slimes.** No dijo dónde van. Provisionalmente en **Naturaleza**: amorfos sin miedo ni lectura que avanzan y ocupan espacio, como setas y gólems. Alternativa: Bestias, aunque no tienen instinto de manada ni sentidos.
-2. **Demonios.** ¿Familia propia o dentro de No-muertos y corruptos? Provisionalmente dentro (oscuridad, sin miedo); pero son magos y acosadores y quizás merezcan familia propia.
-3. **Nombre de la familia de naturaleza.** Candidatos: Plantoides, Naturaleza, Moldeados. Provisional: Naturaleza.
-4. **Sectarios.** ¿Se listan en Corruptos (como ahora) o en Humanoides con etiqueta corrupta? Cambia solo dónde se busca, no el comportamiento.
-5. **Elementales verdaderos.** Reservados para más adelante como escalón superior; falta decir desde qué tier.
-6. **Demonios en formato corto.** Una línea por demonio por ahora; ¿se amplía a 5 variantes por especie?
-
-### Respuestas del autor (2026-11-17)
-- **Demonios:** familia propia (duda 2 resuelta).
-- **Slimes:** no son bestias (las bestias son animales reconocibles: jabalí, serpiente, araña, murciélago, lobo) ni van en Naturaleza. Van en una familia nueva de criaturas de fantasía que no son animales, junto con otros enemigos que no se parecen a los slimes. Sin nombre todavía.
-- **Nombre de la familia de naturaleza:** sin decidir.
-- **Manaformes** (decidido): familia de los slimes y de las criaturas de fantasía parecidas, que no son animales. Se irá llenando después. Descartados: "magibestias" (se asocia a otra obra), "amorfos" (suena a deforme) y "nacidos del maná" (largo; las familias llevan nombres de una palabra).
-- **Aberraciones:** el autor la nombró como otra familia, para lo deforme. Sin contenido todavía.
-- **Propuesto, sin confirmar:** separar Naturaleza en **Plantoides** (setas, treants) y **Constructos** (gólems, armaduras vivientes).
-- Pendiente: rehacer el árbol y las tablas de arriba con estas familias: Humanoides, Bestias, Plantoides, Constructos, Manaformes, No-muertos y corruptos, Demonios, Aberraciones.
+1. **El Rey Demonio.** `MUNDO.md` define al Rey Demonio como el nombre que los invocados dan a **la Sima** (el Primer Núcleo, sin cuerpo); aquí se lo trata como cabecilla de la familia Demonios. ¿Es el mismo (el Heraldo de cada temporada, un demonio) o dos cosas distintas?
+2. **Dragones.** Nombre provisional y familia a confirmar; "dracónidos" queda para la raza humanoide.
+3. **Dríadas.** Las puse en Feéricos (tú las nombraste ahí); podrían ser también Plantoides con etiqueta feérica.
+4. **Armaduras vivientes.** Las puse en Constructos; el Caballero hueco (jefe de no-muertos) es una armadura también. ¿Se mantiene la frontera (constructo = hecho por alguien, no-muerto = recuerda)?
+5. **Elementales.** Quedan como escalón alto de los manaformes; falta decir desde qué tier y cuántos elementos (fuego, hielo, rayo, naturaleza como en el código, u otros).
+6. **Escalones.** ¿Los cuatro nombres (común, élite, señor, soberano) y el hecho de que todas las familias tengan soberano? Propongo que solo algunas, al principio.
+7. **Aberraciones, demonios, feéricos y dragones** están en forma corta o sin contenido; ¿cuáles se amplían primero a 5 variantes por especie?
+8. **Quién manifiesta maná.** Si toda criatura tiene maná y pocas lo manifiestan, hace falta decidir qué variantes de este catálogo lo hacen (las de columna Hab.) y por qué. Depende de lo pendiente en `magia_lore.md`.
