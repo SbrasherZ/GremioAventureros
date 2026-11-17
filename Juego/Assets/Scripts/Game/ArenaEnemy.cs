@@ -661,6 +661,8 @@ public sealed class ArenaEnemy : MonoBehaviour
             return;
         }
         bool staggered = State == EnemyState.Stagger || Downed;
+        // The player's blow (no attacker given): Oportunista on an open foe, Primer Golpe on a new one.
+        if (by == null) b = b.Times(arena.Player.Passives.TargetFactor(this, staggered || Statuses.Stunned));
         bool guarding = State == EnemyState.Block && !behind;
         var wound = CombatRules.DamageTo(Spec, b, behind, staggered, guarding, Vigor, Time.timeAsDouble);
         Health -= wound.Damage;
@@ -734,7 +736,9 @@ public sealed class ArenaEnemy : MonoBehaviour
         var away = transform.position - from;
         away.y = 0;
         away = away.sqrMagnitude > 1e-6f ? away.normalized : -Facing;
-        var wound = CombatRules.DamageTo(Spec, b, false, State == EnemyState.Stagger || Downed, false);
+        bool open = State == EnemyState.Stagger || Downed;
+        b = b.Times(arena.Player.Passives.TargetFactor(this, open || Statuses.Stunned)); // only the player shoves
+        var wound = CombatRules.DamageTo(Spec, b, false, open, false);
         Health -= wound.Damage;
         arena.Struck(this, b, wound, false);
         Flash(true);

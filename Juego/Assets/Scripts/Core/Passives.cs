@@ -1,0 +1,162 @@
+using System;
+
+namespace AdventurersGuild.Core
+{
+    // Numeric passives as data (docs/HABILIDADES.md §4.3): each has five ranks with a value per rank and the shared rank costs.
+    // Each modifier is read by the rule it touches (vigor costs, heavy damage, cooldowns, damage taken, ...) through PassiveCombat.
+    public enum PassiveId
+    {
+        // Warrior
+        AnvilArm, FeralChain, BattleRhythm, TannedHide, SecondWind,
+        // General
+        SecondStep, Breather, Opportunist, ColdBlood, BackToBack, PackMule, Adrenaline, FirstStrike,
+    }
+
+    // Values: per rank (index 0 = rank 1), a fraction (0.05 = 5 %) or, for BattleRhythm, seconds. Values2: a second number
+    // where one passive needs two (SecondWind: Values the life threshold, Values2 the heal).
+    public sealed class PassiveDef
+    {
+        public PassiveId Id;           // the Spanish name and description are in DisplayText
+        public AdventurerClass? Class; // null = general
+        public float[] Values;
+        public float[] Values2;
+    }
+
+    public static class PassiveTuning
+    {
+        public static readonly int[] RankCost = { 1, 1, 2, 2, 3 }; // cumulative 1 / 2 / 4 / 6 / 9
+        public static int Ranks => RankCost.Length;
+        public const int ArenaPoints = 30;          // HABILIDADES.md §4.3: the total at level 30
+        public const int FeralChainMaxStacks = 3;
+        public const float SecondWindVigor = 50;    // fixed, every rank
+        public const float SecondWindCooldown = 300; // seconds
+        public const float BreatherDelay = 3;       // seconds without attacking or being hit
+        public const float BackToBackRange = 4;     // metres to the nearest ally
+    }
+
+    public static class PassiveCatalog
+    {
+        static PassiveDef W(PassiveId id, float[] v, float[] v2 = null) => new PassiveDef { Id = id, Class = AdventurerClass.Warrior, Values = v, Values2 = v2 };
+        static PassiveDef G(PassiveId id, float[] v) => new PassiveDef { Id = id, Values = v };
+
+        // In enum order: All[(int)p] is p.
+        public static readonly PassiveDef[] All =
+        {
+            W(PassiveId.AnvilArm,     new[] { 0.05f, 0.10f, 0.15f, 0.20f, 0.25f }),  // + damage of charged heavies and heavy skills
+            W(PassiveId.FeralChain,   new[] { 0.04f, 0.08f, 0.12f, 0.16f, 0.20f }),  // + damage per chained heavy (up to FeralChainMaxStacks)
+            W(PassiveId.BattleRhythm, new[] { 0.2f, 0.3f, 0.4f, 0.5f, 0.6f }),       // seconds off every skill cooldown per landed basic swing
+            W(PassiveId.TannedHide,   new[] { 0.02f, 0.04f, 0.06f, 0.08f, 0.10f }),  // − damage taken while attacking
+            W(PassiveId.SecondWind,   new[] { 0.05f, 0.06f, 0.07f, 0.08f, 0.09f },   // life share that triggers it
+                                    new[] { 0.10f, 0.11f, 0.12f, 0.13f, 0.15f }),  // heal, share of max life
+            G(PassiveId.SecondStep,   new[] { 0.04f, 0.08f, 0.12f, 0.16f, 0.20f }),  // − quick step vigor
+            G(PassiveId.Breather,     new[] { 0.10f, 0.20f, 0.30f, 0.40f, 0.50f }),  // + vigor regen after BreatherDelay
+            G(PassiveId.Opportunist,  new[] { 0.05f, 0.10f, 0.15f, 0.20f, 0.25f }),  // + damage to downed or stunned enemies
+            G(PassiveId.ColdBlood,    new[] { 0.05f, 0.10f, 0.15f, 0.20f, 0.25f }),  // − duration of statuses on you
+            G(PassiveId.BackToBack,   new[] { 0.02f, 0.04f, 0.06f, 0.08f, 0.10f }),  // − damage taken with an ally near
+            G(PassiveId.PackMule,     new[] { 0.10f, 0.20f, 0.30f, 0.40f, 0.50f }),  // − share of the weight's running penalty
+            G(PassiveId.Adrenaline,   new[] { 0.03f, 0.06f, 0.09f, 0.12f, 0.15f }),  // + move speed at no life (scaled by life missing)
+            G(PassiveId.FirstStrike,  new[] { 0.05f, 0.10f, 0.15f, 0.20f, 0.25f }),  // + damage of the first hit on each enemy
+        };
+
+        public static PassiveDef Of(PassiveId p) => All[(int)p];
+    }
+
+    // The ranks one character has bought, within a point budget.
+    public sealed class PassiveBuild
+    {
+        readonly int[] ranks = new int[PassiveCatalog.All.Length];
+        public readonly int Points;
+        // Off: class passives (the Warrior's) give nothing and cannot be bought. Turning it off refunds them.
+        public bool ClassActive { get; private set; } = true;
+
+        public PassiveBuild(int points = PassiveTuning.ArenaPoints) { Points = points; }
+
+        public int Rank(PassiveId p) => ranks[(int)p];
+        public static int CostTo(int rank) { int c = 0; for (int i = 0; i < rank; i++) c += PassiveTuning.RankCost[i]; return c; }
+        public int Spent { get { int s = 0; foreach (int r in ranks) s += CostTo(r); return s; } }
+        public int Left => Points - Spent;
+        bool Usable(PassiveId p) => ClassActive || PassiveCatalog.Of(p).Class == null;
+
+        public bool CanRaise(PassiveId p) => Usable(p) && Rank(p) < PassiveTuning.Ranks && PassiveTuning.RankCost[Rank(p)] <= Left;
+        public bool CanLower(PassiveId p) => Rank(p) > 0;
+        public bool Raise(PassiveId p) { if (!CanRaise(p)) return false; ranks[(int)p]++; return true; }
+        public bool Lower(PassiveId p) { if (!CanLower(p)) return false; ranks[(int)p]--; return true; }
+        public void Clear() => Array.Clear(ranks, 0, ranks.Length);
+
+        public void SetClassActive(bool on)
+        {
+            ClassActive = on;
+            if (!on) foreach (var d in PassiveCatalog.All) if (d.Class != null) ranks[(int)d.Id] = 0;
+        }
+
+        // The value at the current rank; 0 when not bought (or a class passive that is off).
+        public float Value(PassiveId p) => Rank(p) > 0 && Usable(p) ? PassiveCatalog.Of(p).Values[Rank(p) - 1] : 0;
+        public float Value2(PassiveId p) => Rank(p) > 0 && Usable(p) ? PassiveCatalog.Of(p).Values2[Rank(p) - 1] : 0;
+    }
+
+    // The passives at work on one fighter in a fight: each modifier, plus the little state some need. Times are absolute seconds.
+    public sealed class PassiveCombat
+    {
+        public readonly PassiveBuild Build;
+        public int Chain { get; private set; } // Encadenado Feroz: heavies landed in a row with no dodge between
+        object lastTarget;
+        double secondWindReady = double.NegativeInfinity, lastCombat = double.NegativeInfinity;
+
+        public PassiveCombat(PassiveBuild build) { Build = build; }
+
+        float V(PassiveId p) => Build.Value(p);
+
+        // A new fight (a new wave): the chain, the first-strike target and Segundo Aliento's wait start over.
+        public void Reset() { Chain = 0; lastTarget = null; secondWindReady = lastCombat = double.NegativeInfinity; }
+
+        // Brazo de Yunque and Encadenado Feroz: × damage of a charged heavy, from the chain so far.
+        public float ChargedHeavyFactor => (1 + V(PassiveId.AnvilArm)) * (1 + Chain * V(PassiveId.FeralChain));
+        // Brazo de Yunque on a skill played as a heavy (Golpe Quebrantador).
+        public float HeavySkillFactor => 1 + V(PassiveId.AnvilArm);
+        // A charged heavy resolved: landed, it adds to the chain; a miss breaks it, as a quick step does.
+        public void HeavyResolved(bool landed) => Chain = landed ? Math.Min(PassiveTuning.FeralChainMaxStacks, Chain + 1) : 0;
+        public void Dodged() => Chain = 0;
+
+        // Ritmo de Batalla: a basic swing that landed takes seconds off every skill cooldown.
+        public void BasicLanded(SkillBar bar) { if (V(PassiveId.BattleRhythm) > 0) bar.Shorten(V(PassiveId.BattleRhythm)); }
+
+        // Piel Curtida (while attacking) and Espalda con Espalda (an ally within BackToBackRange): × damage taken.
+        public float DamageTakenFactor(bool attacking, float allyDistance) =>
+            (attacking ? 1 - V(PassiveId.TannedHide) : 1) * (allyDistance <= PassiveTuning.BackToBackRange ? 1 - V(PassiveId.BackToBack) : 1);
+
+        // Segundo Aliento: after a blow, at or below the threshold and off cooldown: the life to heal (0 = nothing); the vigor is SecondWindVigor.
+        public float SecondWind(float health, float maxHealth, double now)
+        {
+            if (Build.Rank(PassiveId.SecondWind) == 0 || health <= 0 || now < secondWindReady || health > maxHealth * V(PassiveId.SecondWind)) return 0;
+            secondWindReady = now + PassiveTuning.SecondWindCooldown;
+            return maxHealth * Build.Value2(PassiveId.SecondWind);
+        }
+
+        // Segundo Paso: × the quick step's vigor.
+        public float DodgeVigorFactor => 1 - V(PassiveId.SecondStep);
+
+        // Respiro: attacking or being hit marks the time; BreatherDelay later, × vigor regeneration.
+        public void Fought(double now) => lastCombat = now;
+        public float RegenFactor(double now) => now - lastCombat >= PassiveTuning.BreatherDelay ? 1 + V(PassiveId.Breather) : 1;
+
+        // Oportunista (the target is down or stunned) and Primer Golpe (the target is not the one hit last): × a blow that lands.
+        // Primer Golpe re-arms on another target; a dead enemy is never hit again, so its death needs no bookkeeping.
+        // target: anything that tells enemies apart (the enemy itself in the arena).
+        public float TargetFactor(object target, bool open)
+        {
+            float f = (open ? 1 + V(PassiveId.Opportunist) : 1) * (!Equals(target, lastTarget) ? 1 + V(PassiveId.FirstStrike) : 1);
+            lastTarget = target;
+            return f;
+        }
+
+        // Sangre Fría: × the duration of a status on you.
+        public float StatusFactor => 1 - V(PassiveId.ColdBlood);
+
+        // Mula de Carga: × the running penalty of the weight carried (CombatRules.RunFactor).
+        // It will also raise the carry capacity once there is an inventory.
+        public float RunLossFactor => 1 - V(PassiveId.PackMule);
+
+        // Adrenalina: × move speed, growing with the life missing.
+        public float SpeedFactor(float health, float maxHealth) => 1 + V(PassiveId.Adrenaline) * Math.Clamp(1 - health / maxHealth, 0, 1);
+    }
+}

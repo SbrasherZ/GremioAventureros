@@ -548,8 +548,9 @@ namespace AdventurersGuild.Core
         public static float DodgeVigor(Loadout l) => CombatTuning.DodgeVigor * CombatTuning.DodgeVigorFactor[(int)l.WeightClass];
 
         // Running speed over walking speed, by the whole weight in kg (PlayerKg) and the run's Dexterity factor (StatRules.RunDexterity).
-        public static float RunFactor(float totalKg, float agility = 1) =>
-            Math.Clamp(CombatTuning.RunFactorAtBody - CombatTuning.RunLossPerKg * (totalKg - CombatTuning.PlayerBodyKg), CombatTuning.RunFactorMin, CombatTuning.RunFactorMax) * agility;
+        // lossFactor: × the weight's effect (Mula de Carga: PassiveCombat.RunLossFactor).
+        public static float RunFactor(float totalKg, float agility = 1, float lossFactor = 1) =>
+            Math.Clamp(CombatTuning.RunFactorAtBody - CombatTuning.RunLossPerKg * (totalKg - CombatTuning.PlayerBodyKg) * lossFactor, CombatTuning.RunFactorMin, CombatTuning.RunFactorMax) * agility;
 
         public static float KindFactor(EnemySpec target, DamageKind kind)
         {
@@ -715,6 +716,7 @@ namespace AdventurersGuild.Core
             Current = Math.Min(Max, Current + Regen * recovery * (blocking ? CombatTuning.BlockingRegenFactor : 1) * dt);
         }
         public void Refill() { Current = Max; lastSpend = double.NegativeInfinity; }
+        public void Gain(float amount) => Current = Math.Min(Max, Current + amount);
     }
 
     // The bolts of a weapon with a magazine (WeaponTraits.Magazine): each shot takes one; the last one starts the reload,

@@ -33,6 +33,8 @@ public sealed class ArenaPlayer : MonoBehaviour
     public readonly BuffSet Buffs = new BuffSet();
     // Keys 1-5 (ArenaPlayer.UseSkill): the Warrior's recipes (Core/Skills.cs). Unlock levels are not enforced in the arena.
     public readonly SkillBar Skills = new SkillBar(SkillCatalog.Warrior);
+    // Passive ranks (Core/Passives.cs), bought in the build panel; each modifier is read where its rule is.
+    public readonly PassiveCombat Passives = new PassiveCombat(new PassiveBuild());
     public SkillCast Cast { get; private set; } // the skill being performed; its motion is shown as a Swing or a Heavy
     float dashLeft, dashSpeed;
     public float Health { get; private set; }
@@ -131,7 +133,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     }
 
     // A status, shortened by the stats' resistance.
-    public void Afflict(Status s) => Statuses.Apply(s, 1 - StatRules.StatusResist(Stats, s));
+    public void Afflict(Status s) => Statuses.Apply(s, (1 - StatRules.StatusResist(Stats, s)) * Passives.StatusFactor);
 
     // Attack speed from Dexterity, for physical attacks only (a spell keeps the focus's pace).
     // Celeridad speeds every attack.
@@ -156,6 +158,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         Statuses.Clear();
         Buffs.Clear();
         Skills.Reset();
+        Passives.Reset();
         Reset(Action.Idle);
         Teleport(at);
         yaw = facing;
@@ -211,7 +214,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         double now = Time.timeAsDouble;
         var keyboard = Keyboard.current;
         var mouse = Mouse.current;
-        Vigor.Tick(dt, now, Blocking);
+        Vigor.Tick(dt, now, Blocking, Passives.RegenFactor(now));
         Mana.Tick(dt, now, false, Loadout?.RecoveryFactor ?? 1);
         Buffs.Tick(dt);
         if (Magazine != null && Magazine.Tick(dt)) Note?.Invoke($"cargador lleno: {Magazine.Loaded} virotes");
@@ -304,6 +307,7 @@ public sealed class ArenaPlayer : MonoBehaviour
             if (Magazine.Reloading) Note?.Invoke($"cargador vacío: recargando ({Magazine.ReloadTime:0.0} s)");
         }
         if (!Loadout.IsRanged) Vigor.Spend(CombatRules.LightVigorCost(Loadout), now); // a spend of 0 would still hold back the regen
+        Passives.Fought(now);
         Reset(Action.Swing);
         ComboStep = step % CombatTuning.ComboLength;
         actionLength = CombatRules.SwingTime(Loadout, SpeedFactor) / Statuses.SpeedFactor;
@@ -323,11 +327,12 @@ public sealed class ArenaPlayer : MonoBehaviour
         int level = Mathf.Max(1, ChargeLevel);
         float cost = magic ? CombatRules.HeavyManaCost(Loadout, level) : CombatRules.HeavyVigorCost(Loadout, level);
         if (cost > 0) (magic ? Mana : Vigor).Spend(cost, now);
+        Passives.Fought(now);
         releasedArc = CombatRules.HeavyArcFor(Loadout, flick.Chosen);
         bool flicked = flick.Chosen != null && releasedArc == flick.Chosen;
         Reset(Action.Heavy);
         actionLength = CombatRules.HeavyTime(Loadout, SpeedFactor) / Statuses.SpeedFactor;
-        pendingBlow = Countered(WithStats(CombatRules.Heavy(Loadout, level)));
+        pendingBlow = Countered(WithStats(CombatRules.Heavy(Loadout, level)).Times(Passives.ChargedHeavyFactor));
         ChargeLevel = level;
         LastHand = pendingBlow.Hand;
         buffered = false;
@@ -350,7 +355,12 @@ public sealed class ArenaPlayer : MonoBehaviour
                 float next = Progress + dt / actionLength;
                 if (held && Magazine == null && !resolved && next > CombatTuning.LightWindup && Time.time - pressTime < CombatTuning.HoldThreshold) next = CombatTuning.LightWindup;
                 Progress = Mathf.Min(1, next);
-                if (!resolved && Progress >= CombatTuning.LightHitAt) { resolved = true; Strike(pendingBlow); }
+                if (!resolved && Progress >= CombatTuning.LightHitAt)
+                {
+                    resolved = true;
+                    // shortcut: a shot counts as landed when it leaves (Strike can't know); fine while Ritmo is the Warrior's, melee.
+                    if (Strike(pendingBlow) > 0) Passives.BasicLanded(Skills);
+                }
                 if (Progress >= 1)
                 {
                     int nextStep = (ComboStep + 1) % CombatTuning.ComboLength;
@@ -375,6 +385,7 @@ public sealed class ArenaPlayer : MonoBehaviour
                 {
                     resolved = true;
                     Whiffed = Strike(pendingBlow) == 0;
+                    Passives.HeavyResolved(!Whiffed);
                     if (Whiffed) Moved?.Invoke(PlayerMove.HeavyMissed);
                 }
                 if (Progress >= 1)
@@ -491,6 +502,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         if (Time.time < bashReadyAt || !Vigor.CanAct) return;
         bashReadyAt = Time.time + CombatTuning.ShieldBashCooldown;
         Vigor.Spend(CombatTuning.ShieldBashVigor, now);
+        Passives.Fought(now);
         Rig.Jolt(0.05f);
         arena.Fx.Whoosh(0.8f);
         Moved?.Invoke(PlayerMove.ShieldBash);
@@ -526,6 +538,7 @@ public sealed class ArenaPlayer : MonoBehaviour
             case SkillRefusal.Vigor: Note?.Invoke($"{name}: sin vigor (pide {r.Cost:0})"); return;
         }
         Note?.Invoke($"{name}: vigor −{r.Cost:0}");
+        Passives.Fought(now);
         Sprinting = false;
         if (r.Motion == SkillMotion.None) { ResolveSkill(r); return; }
 
@@ -564,7 +577,9 @@ public sealed class ArenaPlayer : MonoBehaviour
         if (r.Shape == SkillShape.Self) return;
 
         var basic = CombatRules.Light(Loadout, 0);
-        var blow = WithStats(new Blow(SkillRules.HitDamage(basic.Damage, r), basic.Kind, basic.Element, basic.ElementShare, basic.Reach, r.Motion == SkillMotion.Heavy, 0));
+        bool heavy = r.Motion == SkillMotion.Heavy;
+        var blow = WithStats(new Blow(SkillRules.HitDamage(basic.Damage, r), basic.Kind, basic.Element, basic.ElementShare, basic.Reach, heavy, 0))
+            .Times(heavy ? Passives.HeavySkillFactor : 1);
         float pushPower = r.Sum(SkillEffectKind.Push);
         var eye = cam.position;
         int hits = 0;
@@ -641,7 +656,8 @@ public sealed class ArenaPlayer : MonoBehaviour
     {
         bool free = Current == Action.Idle || Current == Action.Charge || ((Current == Action.Swing || Current == Action.Heavy) && resolved);
         if (!free || !Vigor.CanAct) return;
-        float cost = CombatRules.DodgeVigor(Loadout) * StatRules.Quickness(Stats);
+        float cost = CombatRules.DodgeVigor(Loadout) * StatRules.Quickness(Stats) * Passives.DodgeVigorFactor;
+        Passives.Dodged();
         Sprinting = false;
         Vigor.Spend(cost, now);
         Blocking = false;
@@ -664,13 +680,14 @@ public sealed class ArenaPlayer : MonoBehaviour
         if (Sprinting) Vigor.Spend(CombatTuning.SprintVigorPerSecond * dt, now);
     }
 
-    public float RunFactor => CombatRules.RunFactor(CombatRules.PlayerKg(Loadout), StatRules.RunDexterity(Stats));
+    public float RunFactor => CombatRules.RunFactor(CombatRules.PlayerKg(Loadout), StatRules.RunDexterity(Stats), Passives.RunLossFactor);
 
     // An enemy's blow reaches the player. Null: it went through a dodge. The attacker hears back what happened.
     public DefenceResult? ReceiveAttack(ArenaEnemy from, EnemyAttack a, float damage, bool projectile, Vector3 origin)
     {
         if (!Alive) return null;
         if (Invulnerable) { Note?.Invoke($"esquivado: {a.Id}"); return null; }
+        Passives.Fought(Time.timeAsDouble);
         var d = origin - transform.position;
         d.y = 0;
         bool inFront = Vector3.Angle(Forward, d) < 75;
@@ -684,6 +701,9 @@ public sealed class ArenaPlayer : MonoBehaviour
         var guard = (Loadout.Guard.reduction, Loadout.Guard.vigorPerDamage * StatRules.BlockVigorFactor(Stats));
         var result = CombatRules.Defend(damage, a.Unblockable, a.GuardCrush, a.Heavy, projectile, Blocking, inFront, Time.time - blockStart, parryReady,
             guard, Vigor, Time.timeAsDouble, out float taken, weightRatio, facesBlow);
+        // Piel Curtida while swinging (a skill plays as a Swing or a Heavy). No allies in the arena yet: Espalda con Espalda's
+        // hook is the distance to the nearest one, infinite until there are allies.
+        taken *= Passives.DamageTakenFactor(Attacking, float.PositiveInfinity);
         LastDefence = result;
         LastTaken = taken;
         switch (result)
@@ -781,6 +801,13 @@ public sealed class ArenaPlayer : MonoBehaviour
         shake = Mathf.Max(shake, Mathf.Clamp(amount / 25f, 0.15f, 0.6f));
         if (from) { Rig.Jolt(0.04f); arena.Fx.Hurt(); }
         arena.Hurt(amount);
+        float heal = Passives.SecondWind(Health, MaxHealth, Time.timeAsDouble);
+        if (heal > 0)
+        {
+            Health = Mathf.Min(MaxHealth, Health + heal);
+            Vigor.Gain(PassiveTuning.SecondWindVigor);
+            Note?.Invoke($"Segundo Aliento: +{heal:0} vida, +{PassiveTuning.SecondWindVigor:0} vigor");
+        }
         if (Health <= 0 && Current != Action.Dead)
         {
             Reset(Action.Dead);
@@ -813,7 +840,7 @@ public sealed class ArenaPlayer : MonoBehaviour
                 Action.Charge => 0.5f, Action.Swing => 0.45f, Action.Heavy => 0.25f, Action.Stagger => 0.1f, _ => 1f,
             };
             var dir = Quaternion.Euler(0, yaw, 0) * new Vector3(input.x, 0, input.y).normalized;
-            body.SimpleMove(dir * Speed * factor * (Sprinting ? RunFactor : 1) * Statuses.SpeedFactor * Buffs.SpeedFactor);
+            body.SimpleMove(dir * Speed * factor * (Sprinting ? RunFactor : 1) * Statuses.SpeedFactor * Buffs.SpeedFactor * Passives.SpeedFactor(Health, MaxHealth));
             DodgeShift = Vector3.zero;
             // A skill's self dash (Embestida): straight ahead through the wind-up, stopping once a foe is in reach.
             if (dashLeft > 0)

@@ -100,6 +100,36 @@ public static class DisplayText
         "wide_slash" => "Tajo Ancho", "shoulder_charge" => "Embestida de Hombro", "war_cry" => "Aliento de Guerra",
         "breaker" => "Golpe Quebrantador", "steel_whirl" => "Remolino de Acero", _ => r.Id,
     };
+    static readonly string[] CombatPassiveNames = // PassiveId order
+    {
+        "Brazo de Yunque", "Encadenado Feroz", "Ritmo de Batalla", "Piel Curtida", "Segundo Aliento",
+        "Segundo Paso", "Respiro", "Oportunista", "Sangre Fría", "Espalda con Espalda", "Mula de Carga", "Adrenalina", "Primer Golpe",
+    };
+    public static string Of(PassiveId p) => CombatPassiveNames[(int)p];
+    // One line with the value at the current rank (rank 1's when none is bought yet).
+    public static string Describe(PassiveId p, int rank)
+    {
+        var d = PassiveCatalog.Of(p);
+        int i = System.Math.Max(rank, 1) - 1;
+        float v = d.Values[i] * 100;
+        return p switch
+        {
+            PassiveId.AnvilArm => $"+{v:0} % daño de pesados cargados y Golpe Quebrantador",
+            PassiveId.FeralChain => $"+{v:0} % al siguiente pesado por cada pesado seguido sin esquivar (hasta {PassiveTuning.FeralChainMaxStacks})",
+            PassiveId.BattleRhythm => $"cada golpe básico que acierta quita {d.Values[i]:0.0} s a las esperas",
+            PassiveId.TannedHide => $"−{v:0} % daño recibido mientras atacas",
+            PassiveId.SecondWind => $"con vida ≤ {v:0} %: cura {d.Values2[i] * 100:0} % y +{PassiveTuning.SecondWindVigor:0} vigor (cada {PassiveTuning.SecondWindCooldown:0} s)",
+            PassiveId.SecondStep => $"−{v:0} % vigor del paso rápido",
+            PassiveId.Breather => $"+{v:0} % recuperación de vigor tras {PassiveTuning.BreatherDelay:0} s sin atacar ni recibir",
+            PassiveId.Opportunist => $"+{v:0} % daño a enemigos derribados o aturdidos",
+            PassiveId.ColdBlood => $"−{v:0} % duración de estados negativos",
+            PassiveId.BackToBack => $"−{v:0} % daño recibido con un aliado a {PassiveTuning.BackToBackRange:0} m",
+            PassiveId.PackMule => $"−{v:0} % de lo que el peso frena al correr",
+            PassiveId.Adrenaline => $"hasta +{v:0} % velocidad cuanto menos vida",
+            PassiveId.FirstStrike => $"+{v:0} % daño del primer golpe a cada enemigo",
+            _ => "",
+        };
+    }
     public static string Of(Stat s) => StatNames[(int)s];
     public static string Lesson(Species s) => Lessons[(int)s];
     public static string Of(Element e) => e == Element.None ? "sin elemento" : ElementNames[(int)e];

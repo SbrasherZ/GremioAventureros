@@ -69,15 +69,16 @@ En la columna Animación, **M** = clip del moveset básico que ya existe para el
 - **Rol en el grupo**: daño cuerpo a cuerpo sostenido contra varios enemigos; abre manadas y castiga con Sangrado.
 - **Recurso**: vigor (el mismo que usa para esquivar: cada habilidad es vigor que no tendrá para defenderse).
 - **Escala con**: FUE con armas pesadas, DES con ligeras (como dice la tabla de estadísticas).
+- **Sin Sangrado** (decidido el 2026-11-17): el Guerrero base es un guerrero simple; el Sangrado queda para evoluciones, vías (Samurái, Berserker) y el Asesino. Las recetas de abajo ya no lo llevan.
 - **Deja para las vías**: nada de furia ni de "más daño con poca vida" (Berserker), nada de técnica de parry o desenvaine (Espadachín, Samurái), nada de espectáculo de arena (Gladiador).
 
 | Nv | Habilidad | Receta | Qué hace / para qué sirve en grupo | Potencia | Animación |
 |---|---|---|---|---|---|
-| 1 | **Tajo Ancho** | Cono 3 m 120° · recta · físico · daño 90 % + Sangrado · 15 vigor · 0 s · 8 s | Barrido frontal que hace sangrar a todo lo que alcanza. Es el "tajo básico" del Guerrero: limpia goblins y lobos en grupo | FUE/DES | M: básico horizontal, acelerado |
+| 1 | **Tajo Ancho** | Cono 3 m 120° · recta · físico · daño 90 % · 15 vigor · 0 s · 8 s | Barrido frontal que golpea a todo lo que alcanza. Es el "tajo básico" del Guerrero: limpia goblins y lobos en grupo | FUE/DES | M: básico horizontal, acelerado |
 | 5 | **Embestida de Hombro** | Golpe · recta · físico · desplazamiento propio 6 m + daño 80 % + empujar · 15 vigor · 0 s · 10 s | Cierra distancia y aparta al enemigo de un compañero caído o de un lanzador | FUE | N: embestida de hombro |
 | 10 | **Aliento de Guerra** | Propio · físico · Fortaleza + Celeridad · 15 vigor · 0 s · 14 s | Ventana de presión: más daño y más velocidad durante 8 s. Solo para sí (los bonos de grupo son del Heraldo y el Bardo) | CON (duración) | N: alzar el arma |
-| 18 | **Golpe Quebrantador** | Golpe · recta · físico · daño 260 % + Sangrado · 25 vigor · 0,6 s · 12 s | Golpe vertical lento y enorme; el castigo cuando un jefe queda abierto tras un parry | FUE | M: pesado cargado |
-| 26 | **Remolino de Acero** | Área 3 m alrededor · físico · daño 2 × 70 % + Sangrado · 40 vigor · 0,3 s · 20 s | Dos giros que golpean todo alrededor; salida de un rodeo y daño de manada | FUE/DES | M: básico horizontal ×2 (la cámara **no** gira; solo el efecto) |
+| 18 | **Golpe Quebrantador** | Golpe · recta · físico · daño 260 % · 25 vigor · 0,6 s · 12 s | Golpe vertical lento y enorme; el castigo cuando un jefe queda abierto tras un parry | FUE | M: pesado cargado |
+| 26 | **Remolino de Acero** | Área 3 m alrededor · físico · daño 2 × 70 % · 40 vigor · 0,3 s · 20 s | Dos giros que golpean todo alrededor; salida de un rodeo y daño de manada | FUE/DES | M: básico horizontal ×2 (la cámara **no** gira; solo el efecto) |
 
 ### 2.2 Caballero — el muro
 

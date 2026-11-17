@@ -422,7 +422,7 @@ public class ArenaTests : ArenaFixture
     }
 
     [UnityTest]
-    public IEnumerator Key1SweepsAWideSlashThatBleedsAndThenWaitsItsCooldown()
+    public IEnumerator Key1SweepsAWideSlashAndThenWaitsItsCooldown()
     {
         var goblin = SpawnInFront(Goblin(GoblinWeapon.Club), 1.8f);
         yield return Ready(goblin);
@@ -430,7 +430,6 @@ public class ArenaTests : ArenaFixture
         float before = goblin.Health, vigor = Player.Vigor.Current;
         yield return Press(Key.Digit1);
         yield return WaitUntil(() => goblin.Health < before, 1.5f, "Tajo Ancho lands");
-        Assert.IsTrue(goblin.Statuses.Has(Status.Bleed), "it bleeds");
         Assert.AreEqual(vigor - SkillCatalog.Warrior[0].Cost, Player.Vigor.Current, 0.5f, "paid its vigor");
         yield return WaitUntil(() => Player.Current == ArenaPlayer.Action.Idle, 2, "the slash ends");
         float spent = Player.Vigor.Current;

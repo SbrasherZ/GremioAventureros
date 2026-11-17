@@ -67,15 +67,15 @@ namespace AdventurersGuild.Core
         public static readonly SkillRecipe[] Warrior =
         {
             new SkillRecipe { Id = "wide_slash", Level = 1, Shape = SkillShape.Cone, Range = 3, Angle = 120, Motion = SkillMotion.Basic,
-                Effects = new[] { SkillEffect.Damage(90), SkillEffect.Inflict(Status.Bleed) }, Cost = 15, Prep = 0, Cooldown = 8 },
+                Effects = new[] { SkillEffect.Damage(90) }, Cost = 15, Prep = 0, Cooldown = 8 },
             new SkillRecipe { Id = "shoulder_charge", Level = 5, Shape = SkillShape.Melee, Motion = SkillMotion.Basic,
                 Effects = new[] { SkillEffect.Dash(6), SkillEffect.Damage(80), SkillEffect.Push(SkillTuning.ShoulderPower) }, Cost = 15, Prep = 0, Cooldown = 10 },
             new SkillRecipe { Id = "war_cry", Level = 10, Shape = SkillShape.Self, Motion = SkillMotion.None,
                 Effects = new[] { SkillEffect.Grant(Buff.Might), SkillEffect.Grant(Buff.Haste) }, Cost = 15, Prep = 0, Cooldown = 14 },
             new SkillRecipe { Id = "breaker", Level = 18, Shape = SkillShape.Melee, Motion = SkillMotion.Heavy,
-                Effects = new[] { SkillEffect.Damage(260), SkillEffect.Inflict(Status.Bleed) }, Cost = 25, Prep = 0.6f, Cooldown = 12 },
+                Effects = new[] { SkillEffect.Damage(260) }, Cost = 25, Prep = 0.6f, Cooldown = 12 },
             new SkillRecipe { Id = "steel_whirl", Level = 26, Shape = SkillShape.Area, Range = 3, Hits = 2, Motion = SkillMotion.Basic,
-                Effects = new[] { SkillEffect.Damage(70), SkillEffect.Inflict(Status.Bleed) }, Cost = 40, Prep = 0.3f, Cooldown = 20 },
+                Effects = new[] { SkillEffect.Damage(70) }, Cost = 40, Prep = 0.3f, Cooldown = 20 },
         };
     }
 
@@ -117,6 +117,9 @@ namespace AdventurersGuild.Core
         }
 
         public void Reset() { for (int i = 0; i < readyAt.Length; i++) readyAt[i] = double.NegativeInfinity; }
+
+        // Every cooldown running ends this many seconds sooner (Ritmo de Batalla).
+        public void Shorten(float seconds) { for (int i = 0; i < readyAt.Length; i++) readyAt[i] -= seconds; }
     }
 
     // A skill being performed: the motion's wind-up stretched by the preparation, then one swing per hit.

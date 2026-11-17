@@ -7,7 +7,7 @@ using UnityEngine;
 public sealed partial class ArenaBootstrap
 {
     const int LevelStep = 10;
-    const float PanelWidth = 460;
+    const float PanelWidth = 460, PassivePanelWidth = 400;
     static readonly EnemySpec[] ShoveTargets =
     {
         new EnemySpec { Species = Species.Goblin, Weapon = GoblinWeapon.Club }, new EnemySpec { Species = Species.Wolf }, new EnemySpec { Species = Species.HobgoblinChief },
@@ -41,6 +41,7 @@ public sealed partial class ArenaBootstrap
     {
         preset = from;
         BuildName = name;
+        Player.Passives.Build.SetClassActive(SkillsAvailable); // another class: the Warrior's passives are refunded and hidden
         Player.SetStats(b);
         Note($"personaje: {name} · nivel {b.Level}");
     }
@@ -118,10 +119,34 @@ public sealed partial class ArenaBootstrap
             + $"Daño ({DisplayText.Of(main.Traits.Stat)} ×{potency:0.00}): básico {l.MainDamage * potency:0.#} · pesado a carga {CombatTuning.ChargeLevels} {CombatRules.Heavy(l, CombatTuning.ChargeLevels).Damage * potency:0.#}\n"
             + $"Crítico {StatRules.CritChance(s):P1} × {StatRules.CritMultiplier(s, l.IsMagic):0.00}\n"
             + $"Velocidad: ataque {CombatRules.AttackSpeed(l, speedFactor):0.00} (×{speedFactor:0.00}) · andar {ArenaPlayer.Speed:0.0} m/s · correr {ArenaPlayer.Speed * Player.RunFactor:0.0} m/s\n"
-            + $"Paso rápido {CombatRules.DodgeDistance(l) * StatRules.Agility(s):0.0} m · vigor {CombatRules.DodgeVigor(l) * StatRules.Quickness(s):0.#} · invulnerable {StatRules.DodgeInvulnerable(s):0.00} s\n"
+            + $"Paso rápido {CombatRules.DodgeDistance(l) * StatRules.Agility(s):0.0} m · vigor {CombatRules.DodgeVigor(l) * StatRules.Quickness(s) * Player.Passives.DodgeVigorFactor:0.#} · invulnerable {StatRules.DodgeInvulnerable(s):0.00} s\n"
             + $"Aplomo {kg + StatRules.Poise(s) * CombatTuning.PoisePerConstitution:0} (peso {kg:0} kg) · bloqueo: vigor ×{StatRules.BlockVigorFactor(s):0.00}\n"
             + $"Empuje del pesado {push:0}: {shoves}\n"
             + $"Estados más cortos: {DisplayText.Of(Status.Poison)} −{StatRules.StatusResist(s, Status.Poison):P0} · {DisplayText.Of(Status.Shock)} −{StatRules.StatusResist(s, Status.Shock):P0}", small);
+        GUILayout.EndArea();
+        PassivePanel(h);
+    }
+
+    // The passives beside the stats: rank, + and −, and the points left (Core/PassiveBuild). The Warrior's only for the Warrior.
+    void PassivePanel(float h)
+    {
+        var pb = Player.Passives.Build;
+        GUILayout.BeginArea(new Rect(30 + PanelWidth, 40, PassivePanelWidth, h - 170), GUI.skin.box);
+        GUILayout.Label($"PASIVAS · puntos sin gastar {pb.Left} de {pb.Points}", small);
+        foreach (var d in PassiveCatalog.All)
+        {
+            if (d.Class != null && !pb.ClassActive) continue;
+            int rank = pb.Rank(d.Id);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label($"{DisplayText.Of(d.Id)} {rank}/{PassiveTuning.Ranks}", small, GUILayout.Width(170));
+            GUI.enabled = pb.CanLower(d.Id);
+            if (GUILayout.Button("−", GUILayout.Width(26))) pb.Lower(d.Id);
+            GUI.enabled = pb.CanRaise(d.Id);
+            if (GUILayout.Button("+", GUILayout.Width(26))) pb.Raise(d.Id);
+            GUI.enabled = true;
+            GUILayout.EndHorizontal();
+            GUILayout.Label(DisplayText.Describe(d.Id, rank), small);
+        }
         GUILayout.EndArea();
     }
 }
