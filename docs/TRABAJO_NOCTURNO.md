@@ -41,11 +41,11 @@ Para revisar primero:
 - Sin validar: las variantes de las clases ocultas contra el presupuesto de poder, y los números de los tiers C a S.
 
 ## Cola de diseño, tanda 2
-F. [ ] Mundo y lore: continente, reinos, Corona, Rey Demonio, invocación
-G. [ ] Rasgos de personalidad y plantillas de partes de misión (contenido para el punto 4 de código)
-H. [ ] Catálogo de construcciones y muebles del gremio con costos y efectos
-I. [ ] Armaduras y ranuras de equipo, con su generación procedural
-J. [ ] Interfaz: ventana de estado, placa de aventurero, paneles del Jefe
+F. [x] Mundo y lore: continente, reinos, Corona, Rey Demonio, invocación
+G. [x] Rasgos de personalidad y plantillas de partes de misión (contenido para el punto 4 de código)
+H. [x] Catálogo de construcciones y muebles del gremio con costos y efectos
+I. [x] Armaduras y ranuras de equipo, con su generación procedural
+J. [x] Interfaz: ventana de estado, placa de aventurero, paneles del Jefe
 
 ### Código 1 — armas procedurales y dos manos — terminado
 Pruebas: 46 de reglas y 7 en modo Play, todas en verde, sin avisos. Galería para revisar: `docs/galeria/armas/` (15 láminas, una por familia).
@@ -59,3 +59,15 @@ Para revisar:
 - Las familias menos logradas a la vista, según el propio subagente: hacha (los tres tipos se parecen), guanteletes (toscos), bastón (cabeza chica), lanza (punta chica).
 - Preguntas abiertas: si escudos y focos deben contar para bloquear o curar en vez de sumar daño; si la mitad para la segunda mano está bien; si el Sanador debe poder usar mazas a dos manos (lo dejan sin mano para el símbolo); si el Tirador recibe dagas y el Luchador bastón; si los nombres de habilidades de arma deben variar por familia (hoy un arco puede tener "Tajo dimensional").
 - Cambio de texto: los nombres ahora concuerdan en género ("Sable de acero sagrado").
+
+### Diseño, tanda 2 — terminada
+Cinco borradores más en `docs/borradores/`: `mundo_y_lore.md`, `rasgos_y_partes.md`, `construcciones.md`, `armaduras_y_equipo.md`, `interfaz.md`. No se lanzan más borradores esta noche: ya hay diez para leer.
+
+Para revisar primero:
+- **Mundo**: continente Ervalia con cuatro reinos (Corvenna, Marhold, Liga de Ondar, Tael) alrededor de un erial. El Rey Demonio como "Primer Núcleo", una mazmorra que nunca se selló, con un Heraldo por temporada. Los nombres traen alternativas.
+- **Héroes**: llegar a nivel 100 lleva unas 300 h, así que las primeras temporadas no tendrían Héroes; el borrador propone que el final de temporada se juegue por frentes de tier.
+- **Rasgos y partes**: 28 rasgos y 168 plantillas de parte de misión, listas para pasar a datos. Hay que elegir la variante de español (algunas frases usan voseo).
+- **NPC de viewers**: propone que no mueran en misiones normales (quedan malheridos) y solo puedan morir en desbordes y eventos.
+- **Construcciones**: unas 45 piezas en 14 salas. Cambiaría dos efectos actuales: el tablón daría más contratos por día en vez de más paga, y la taberna dejaría de subir el margen.
+- **Dos armas y clase oculta**: propone que Hojas Gemelas sea la oculta del Guerrero y el Espadachín mágico pase al Hechicero. Contradice lo anotado hasta ahora; decide el autor.
+- **Interfaz**: propone un "modo streamer" que oculta el código privado del gremio y los apellidos, y que las solicitudes se resuelvan solas al vencer el tiempo.
