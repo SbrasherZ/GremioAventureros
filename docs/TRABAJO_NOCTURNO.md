@@ -201,3 +201,5 @@ Cola de código, actualizada:
 9b. [ ] Tipos de arma nuevos: ballesta de repetición, grimorio, orbe; con modelo, rasgos y galería; disponibles en la arena
 10. [ ] Revisión visual de la interfaz con capturas reales de pantalla
 11. [ ] Pasada del tester con informe de balance
+
+**Abierta (autor dudando):** armas de pólvora tipo arcabuz. Recomendación del asistente: no en el lanzamiento; si se agregan, como tecnología rara de Marhold o impulsada por cristal de núcleo, y como rama u oculta del Tirador, no como arma común.
