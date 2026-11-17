@@ -142,6 +142,15 @@ Es un solo juego con dos licencias: la de Jefe desbloquea la gestión.
   - Los enemigos usan las mismas herramientas, incluido el parry.
   - Recursos: vida, vigor (aguante), maná, y ki o concentración para el Luchador.
   - Velocidad de ataque (propuesta): acelera tanto la cadena de golpes básicos como el tiempo de carga del pesado, con un tope.
+- **Combate: ajustes tras la primera prueba del autor (2026-11-17)**
+  - **Sin autoapuntado**: los disparos van a donde mira el jugador.
+  - **Disparar no gasta vigor**: las armas a distancia ya están limitadas por su carga; para que no se abuse de disparar y esquivar, la recarga es más larga. Las habilidades sí gastan vigor.
+  - **Maná para quien usa magia**: con un foco mágico el recurso es maná, no vigor. El ataque básico mágico no gasta maná y pega poco: es el recurso de emergencia; el daño del mago está en sus hechizos.
+  - **Focos distintos**: la varita da ataques básicos más rápidos; el orbe hace lanzar más rápido; el grimorio reduce el costo de maná de las habilidades. Son armas diferentes, no un conjunto.
+  - **Golpe de escudo**: con la guardia en alto, clic izquierdo da un empujón de poco daño que desestabiliza. Según el peso: si el enemigo es mucho más pesado, quien retrocede es el jugador, lo que sirve para reposicionarse.
+  - **Peso de la armadura**: cuanto más pesado el equipo, el paso rápido es más corto y lento y gasta más vigor. La Constitución sube el vigor máximo, así el tanque aguanta lo que un asesino con armadura pesada no.
+  - **Tirador y armas**: las habilidades del Tirador deben funcionar con arco y con ballesta; se adaptan al arma que se lleva (arco, ballesta ligera, pesada o de repetición) en vez de dividir la clase.
+  - **Parry** (propuesta, a confirmar): solo contra ataques pesados, que se ven venir; los básicos solo se bloquean. El peso importa: un arma liviana contra una muy pesada tiene una ventana más estrecha y, si no es perfecta, solo reduce el daño. Los hechizos no se desvían con un arma; un escudo los bloquea. Recompensa: el atacante queda desestabilizado un instante y el siguiente golpe del defensor es un contraataque reforzado. Desarmar queda como habilidad, no como efecto del parry.
 - **Habilidades**:
   - **Base**: las que toda la clase aprende siempre (un Guerrero siempre tiene su tajo básico).
   - **De vía y especialización**: al elegir una se obtiene su primera habilidad, y las demás se desbloquean subiendo de nivel.

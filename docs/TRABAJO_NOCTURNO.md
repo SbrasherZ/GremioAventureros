@@ -245,3 +245,6 @@ Pruebas: 116 de reglas y 34 en modo Play, en verde, sin avisos. Láminas nuevas 
 Para revisar: se pueden llevar dos focos a una mano juntos (dos grimorios, dos varitas); un Sanador con maza y orbe es válido y el orbe ahí solo acelera la recuperación.
 
 **La cola queda en pausa por pedido del autor, que va a probar el juego en Unity.** Pendiente: 9c (oficios y recolección), 10 (revisión visual de la interfaz), 11 (tester y balance).
+
+## Primera prueba del autor en Unity (2026-11-17)
+Le gustó cómo se ve: esperaba algo más tosco. Sus ajustes de combate quedaron en DISENO.md ("Combate: ajustes tras la primera prueba"). Próxima tanda de código propuesta: aplicar esos ajustes en la arena y agregar las primeras habilidades para probarlas.
