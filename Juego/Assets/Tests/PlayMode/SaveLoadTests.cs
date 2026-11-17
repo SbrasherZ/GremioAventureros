@@ -1,0 +1,73 @@
+using System;
+using System.Collections;
+using System.Linq;
+using AdventurersGuild.Core;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.TestTools;
+using State = AdventurerNpc.State;
+
+public class SaveLoadTests : GuildSceneFixture
+{
+    [UnityTest, Timeout(300000)]
+    public IEnumerator SavedGuildComesBackAfterRebootingAndNewGameStartsOver()
+    {
+        // Build a Table (same moves as the build test), then let the guild play.
+        PutBossAt(new Vector3(-4, 1.1f, -6));
+        yield return Look(new Vector2(0, -450));
+        yield return Press(Key.B);
+        yield return Click();
+        yield return Press(Key.B);
+        Assert.AreEqual(1, Game.Guild.BuiltCount(Building.Table), "the click did not build a Table");
+        var tablePosition = GameObject.Find(DisplayText.Of(Building.Table)).transform.position;
+
+        Time.timeScale = 20;
+        yield return new WaitForSeconds(90);
+        Time.timeScale = 0; // frozen: nothing moves between saving and the reboot
+        yield return null;
+
+        var guild = Game.Guild;
+        var appraised = SwordGenerator.Generate(99, 5, Rarity.Rare); // a known appraised sword, in case no loot reached storage
+        appraised.AppraisedValue = 1234;
+        guild.Storage.Add(appraised);
+        int inFlight = Npcs().Where(n => n.Mission != null).Select(n => n.Mission).Distinct().Count();
+        int expectedBoard = guild.Board.Count + inFlight;
+        string before = Snapshot(guild);
+        Game.Save();
+        Debug.Log($"[QA] saved {Saves.Json.Length} chars, {inFlight} missions in flight go back to the board");
+
+        yield return BootScene();
+        Time.timeScale = 1;
+
+        Assert.AreEqual(before, Snapshot(Game.Guild));
+        Assert.AreEqual(expectedBoard, Game.Guild.Board.Count, "missions in flight should be back on the board");
+        var npcs = Npcs();
+        Assert.AreEqual(10, npcs.Length, "duplicate or missing adventurers");
+        Assert.AreEqual(10, npcs.Select(n => n.Data.Name).Distinct().Count());
+        Assert.IsTrue(npcs.All(n => n.Current == State.Idle && n.Mission == null), "everyone starts idle in the hall");
+        var tables = UnityEngine.Object.FindObjectsByType<Transform>().Where(t => t.name == DisplayText.Of(Building.Table)).ToList();
+        Assert.AreEqual(1, tables.Count, "the Table piece did not come back once");
+        Assert.AreEqual(tablePosition, tables[0].position);
+
+        // N then another key cancels; N twice starts over.
+        yield return Press(Key.N);
+        yield return Press(Key.X);
+        yield return Press(Key.N);
+        Assert.AreEqual(1, Game.Guild.BuiltCount(Building.Table), "a single N must not start over");
+        yield return Press(Key.N);
+        Assert.AreEqual(0, Game.Guild.BuiltCount(Building.Table));
+        Assert.AreEqual(500, Game.Guild.Copper);
+        Assert.IsEmpty(Game.Guild.Storage);
+        Assert.AreEqual(8, Npcs().Length);
+        Assert.IsNull(GameObject.Find(DisplayText.Of(Building.Table)), "the Table piece is still there");
+        Assert.AreEqual(8, SaveFormat.Read(Saves.Json).Adventurers.Count, "the new game was not saved");
+    }
+
+    static string Snapshot(Guild g) => string.Join("\n",
+        new[] { $"{g.Copper} {g.Debt} {g.ResourceValue} " + string.Join(",", Enum.GetValues(typeof(Building)).Cast<Building>().Select(g.BuiltCount)) }
+            .Concat(g.Adventurers.Select(a => $"{a.Name} {a.Rank} {a.Experience} {a.Copper} {a.Gear} {Describe(a.Weapon)}"))
+            .Concat(g.Storage.Select(Describe)));
+
+    static string Describe(Sword s) => s == null ? "-" : $"{s.BlueprintSeed}/{s.ValueSeed} {s.Rarity} {s.Damage} {s.EstimatedValue} {s.AppraisedValue}";
+}

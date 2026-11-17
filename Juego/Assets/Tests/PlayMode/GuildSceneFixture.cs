@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
+using AdventurersGuild.Core;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -38,6 +39,16 @@ public abstract class GuildSceneFixture
         Keys.MakeCurrent();
         Pointer.MakeCurrent();
 
+        Saves = new MemorySaveRepository(); // every test starts from a fresh guild and never touches the player's save
+        GuildBootstrap.Repository = Saves;
+        yield return BootScene();
+    }
+
+    protected MemorySaveRepository Saves;
+
+    // Also used to reboot mid-test, as reopening the game would.
+    protected IEnumerator BootScene()
+    {
         yield return SceneManager.LoadSceneAsync("SampleScene");
         // The [RuntimeInitializeOnLoadMethod] boots run once per Play session, in the runner's first scene,
         // which this load destroys; call the same Boot methods again.
@@ -48,6 +59,14 @@ public abstract class GuildSceneFixture
         Log.Clear(); // NUnit reuses the fixture instance for every test in the class
         Game.Logged += line => { Log.Add(line); Debug.Log("[Guild] " + line); };
         Boss = GameObject.Find("Jefe").GetComponent<CharacterController>();
+    }
+
+    // The guild booted in the runner's first scene starts before any test code runs: keep it off the player's save too.
+    // Only during a test run (the runner's object is there); a normal Play in the editor is untouched.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void KeepTheRunnerSceneOffTheRealSave()
+    {
+        if (GameObject.Find("Code-based tests runner")) GuildBootstrap.Repository = new MemorySaveRepository();
     }
 
     [UnityTearDown]

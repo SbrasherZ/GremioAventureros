@@ -1,0 +1,182 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
+using System.Text;
+
+namespace AdventurersGuild.Core
+{
+    // Save format: plain data, no Unity types, so a server can keep the same JSON in a database.
+    // Adding a field: just add it. Older saves lack it and it loads as the CLR default (0, null; field initializers do NOT run),
+    // so read new fields with a fallback. Bump Version only when old saves need converting.
+    public class SaveData
+    {
+        public int Version;
+        public int Copper, Debt, ResourceValue;
+        public int[] Built; // per Building, by enum index
+        public List<AdventurerData> Adventurers;
+        public List<MissionData> Board;
+        public List<SwordData> Storage;
+        public List<PlacementData> Placements; // presentation only: mapped by the Game layer, ignored by the rules
+    }
+
+    public class AdventurerData
+    {
+        public string Name;
+        public Rank Rank;
+        public int Experience, Copper, Gear;
+        public SwordData Weapon;
+    }
+
+    // A sword is rebuilt from its seeds. Rarity is passed back as the forced rarity: when it was not forced it equals
+    // the rolled one, and the roll is consumed either way, so the result is identical.
+    public class SwordData
+    {
+        public int BlueprintSeed, ValueSeed;
+        public Rarity Rarity;
+        public int? AppraisedValue;
+    }
+
+    public class MissionData
+    {
+        public string Name;
+        public Rank Rank;
+        public bool IsDungeon;
+        public int Reward;
+        public double Difficulty;
+    }
+
+    public class PlacementData
+    {
+        public Building Type;
+        public float X, Y, Z, Yaw; // world position and rotation around the vertical, in degrees
+    }
+
+    // Where the JSON text lives. Read returns null when there is no save.
+    public interface ISaveRepository
+    {
+        string Read();
+        void Write(string json);
+        void SetAside(); // keeps an unreadable save out of the way without deleting it
+    }
+
+    public class MemorySaveRepository : ISaveRepository
+    {
+        public string Json, SetAsideJson;
+        public string Read() => Json;
+        public void Write(string json) => Json = json;
+        public void SetAside() { SetAsideJson = Json; Json = null; }
+    }
+
+    public class FileSaveRepository : ISaveRepository
+    {
+        public readonly string Path;
+        public FileSaveRepository(string path) { Path = path; }
+
+        public string Read() => File.Exists(Path) ? File.ReadAllText(Path) : null;
+
+        // Atomic: a crash mid-write leaves the previous save intact.
+        public void Write(string json)
+        {
+            string temp = Path + ".tmp";
+            File.WriteAllText(temp, json);
+            if (File.Exists(Path)) File.Replace(temp, Path, null);
+            else File.Move(temp, Path);
+        }
+
+        public void SetAside()
+        {
+            if (File.Exists(Path)) File.Move(Path, $"{Path}.bad-{DateTime.Now:yyyyMMdd-HHmmss}");
+        }
+    }
+
+    public static class SaveFormat
+    {
+        public const int Version = 1;
+        // In netstandard and Mono: no extra package, and it handles nullables and lists. Enums are written as numbers.
+        static readonly DataContractJsonSerializer Serializer = new DataContractJsonSerializer(typeof(SaveData));
+
+        public static string Write(SaveData data)
+        {
+            using var stream = new MemoryStream();
+            Serializer.WriteObject(stream, data);
+            return Encoding.UTF8.GetString(stream.ToArray());
+        }
+
+        // Throws for corrupt or truncated text and for a version newer than this build understands.
+        public static SaveData Read(string json)
+        {
+            SaveData data;
+            using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(json)))
+                data = (SaveData)Serializer.ReadObject(stream);
+            if (data == null || data.Version < 1) throw new SerializationException("Not a guild save");
+            if (data.Version > Version) throw new SerializationException($"Save version {data.Version} is newer than {Version}");
+            return data;
+        }
+
+        // Missions in flight are not saved as such: closing the game cancels them, with no payout and no penalty
+        // (authorizing is free, so no money moved), and they go back on the board. NPC state is never saved.
+        public static SaveData Capture(Guild g, IEnumerable<Mission> inFlight)
+        {
+            var data = new SaveData
+            {
+                Version = Version, Copper = g.Copper, Debt = g.Debt, ResourceValue = g.ResourceValue,
+                Built = (int[])g.built.Clone(),
+                Adventurers = g.Adventurers.ConvertAll(a => new AdventurerData
+                    { Name = a.Name, Rank = a.Rank, Experience = a.Experience, Copper = a.Copper, Gear = a.Gear, Weapon = Of(a.Weapon) }),
+                Board = g.Board.ConvertAll(Of),
+                Storage = g.Storage.ConvertAll(Of),
+            };
+            var added = new HashSet<Mission>(g.Board); // party members share one mission object
+            foreach (var m in inFlight)
+                if (added.Add(m)) data.Board.Add(Of(m));
+            return data;
+        }
+
+        public static Guild Restore(SaveData d)
+        {
+            var g = new Guild { Copper = d.Copper, Debt = d.Debt, ResourceValue = d.ResourceValue };
+            if (d.Built != null) Array.Copy(d.Built, g.built, Math.Min(d.Built.Length, g.built.Length));
+            foreach (var a in d.Adventurers ?? new List<AdventurerData>())
+                g.Adventurers.Add(new Adventurer(a.Name ?? "?", a.Rank) { Experience = a.Experience, Copper = a.Copper, Gear = a.Gear, Weapon = Of(a.Weapon) });
+            foreach (var m in d.Board ?? new List<MissionData>())
+                g.Board.Add(new Mission(m.Name ?? "?", m.Rank, m.IsDungeon, m.Reward, m.Difficulty == 0 ? 1 : m.Difficulty));
+            foreach (var s in d.Storage ?? new List<SwordData>()) g.Storage.Add(Of(s));
+            return g;
+        }
+
+        // The saved guild, or null to start a new one. A save that cannot be read is set aside, never overwritten.
+        public static Guild Load(ISaveRepository repository, Action<string> warn, out SaveData data)
+        {
+            data = null;
+            string json = repository.Read();
+            if (json == null) return null;
+            try
+            {
+                data = Read(json);
+                return Restore(data);
+            }
+            catch (Exception e)
+            {
+                warn($"Unreadable save set aside, starting a new game: {e.Message}");
+                repository.SetAside();
+                data = null;
+                return null;
+            }
+        }
+
+        static SwordData Of(Sword s) => s == null ? null
+            : new SwordData { BlueprintSeed = s.BlueprintSeed, ValueSeed = s.ValueSeed, Rarity = s.Rarity, AppraisedValue = s.AppraisedValue };
+
+        static Sword Of(SwordData d)
+        {
+            if (d == null) return null;
+            var s = SwordGenerator.Generate(d.BlueprintSeed, d.ValueSeed, d.Rarity);
+            s.AppraisedValue = d.AppraisedValue;
+            return s;
+        }
+
+        static MissionData Of(Mission m) => new MissionData { Name = m.Name, Rank = m.Rank, IsDungeon = m.IsDungeon, Reward = m.Reward, Difficulty = m.Difficulty };
+    }
+}

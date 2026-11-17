@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using AdventurersGuild.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -20,7 +21,12 @@ public class GuildBootstrap : MonoBehaviour
     };
     static readonly string[] Names = { "Aldric", "Mira", "Tobias", "Sen", "Kaede", "Haruto", "Lyra", "Dorian", "Yuki", "Bram", "Elise", "Ren" };
 
-    readonly Guild guild = new Guild { Copper = 500 };
+    const int StartingCopper = 500;
+    Guild guild;
+    // Where the game is saved; null means the player's file. The PlayMode tests put their own before booting.
+    public static ISaveRepository Repository;
+    readonly List<(Building type, GameObject piece)> placed = new List<(Building, GameObject)>();
+    bool confirmingNewGame;
     readonly System.Random rng = new System.Random();
     readonly List<string> log = new List<string>();
     CharacterController player;
@@ -69,11 +75,17 @@ public class GuildBootstrap : MonoBehaviour
             selection %= total;
             var s = storage[selection];
             if (keyboard.tKey.wasPressedThisFrame)
+            {
                 Log(guild.Appraise(s, rng) ? $"Tasada: {DisplayText.SwordName(s)} ≈{Currency.Format(s.AppraisedValue.Value)}"
                     : s.AppraisedValue != null ? $"{DisplayText.SwordName(s)} ya estaba tasada"
                     : $"Falta dinero para tasar ({Currency.Format(Guild.AppraisalCost)})");
+                Save();
+            }
             else if (keyboard.vKey.wasPressedThisFrame)
+            {
                 Log($"El mercader pagó {Currency.Format(guild.Sell(s))} por {DisplayText.SwordName(s)}");
+                Save();
+            }
         }
         selection = Mathf.Clamp(selection, 0, Mathf.Max(0, storage.Count - 1));
         var current = storage.Count > 0 ? storage[selection] : null;
@@ -112,6 +124,14 @@ public class GuildBootstrap : MonoBehaviour
         cam.localPosition = new Vector3(0, 0.7f, 0);
         Cursor.lockState = CursorLockMode.Locked;
 
+        // Loaded before summoning, so the capacity check counts the adventurers who came back.
+        Repository ??= new FileSaveRepository(Path.Combine(Application.persistentDataPath, "save.json"));
+        guild = SaveFormat.Load(Repository, Debug.LogWarning, out var save);
+        if (guild == null) guild = new Guild { Copper = StartingCopper };
+        else Log("Partida cargada");
+        foreach (var p in save?.Placements ?? new List<PlacementData>())
+            Place(p.Type, new Vector3(p.X, p.Y, p.Z), Quaternion.Euler(0, p.Yaw, 0));
+        foreach (var a in guild.Adventurers) Spawn(a); // everyone starts idle in the hall
         SummonUpToCapacity();
 
         Box("Expositor", Display + Vector3.up * 0.5f, new Vector3(1, 1, 1));
@@ -145,15 +165,64 @@ public class GuildBootstrap : MonoBehaviour
             string name = n < Names.Length ? Names[n] : $"Invocado {n + 1}";
             var adventurer = new Adventurer(name);
             guild.Adventurers.Add(adventurer);
-            var npc = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            npc.name = name;
-            // Moved by transform, so a collider would make the Boss's CharacterController get shoved; Immediate: Update moves him this frame.
-            DestroyImmediate(npc.GetComponent<Collider>());
-            Vector2 spot = Random.insideUnitCircle * 4f;
-            npc.transform.position = Circle + new Vector3(spot.x, 1, spot.y);
-            npc.AddComponent<AdventurerNpc>().Init(this, adventurer);
+            Spawn(adventurer);
             Log($"{name} fue invocado desde otro mundo");
         }
+    }
+
+    void Spawn(Adventurer adventurer)
+    {
+        var npc = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        npc.name = adventurer.Name;
+        // Moved by transform, so a collider would make the Boss's CharacterController get shoved; Immediate: Update moves him this frame.
+        DestroyImmediate(npc.GetComponent<Collider>());
+        Vector2 spot = Random.insideUnitCircle * 4f;
+        npc.transform.position = Circle + new Vector3(spot.x, 1, spot.y);
+        npc.AddComponent<AdventurerNpc>().Init(this, adventurer);
+    }
+
+    void Place(Building type, Vector3 position, Quaternion rotation)
+    {
+        var piece = CreatePiece(type);
+        piece.transform.SetPositionAndRotation(position, rotation);
+        placed.Add((type, piece));
+    }
+
+    // Called at safe moments: after a mission resolves, building, appraising, selling, the Crown's loan or sale, and on quit.
+    public void Save()
+    {
+        if (guild == null) return; // quit before Start: nothing loaded, nothing to overwrite
+        var inFlight = new List<Mission>();
+        foreach (var npc in FindObjectsByType<AdventurerNpc>())
+            if (npc.Mission != null) inFlight.Add(npc.Mission); // cleared on return, so only missions still out
+        var data = SaveFormat.Capture(guild, inFlight);
+        data.Placements = placed.ConvertAll(p => new PlacementData { Type = p.type,
+            X = p.piece.transform.position.x, Y = p.piece.transform.position.y, Z = p.piece.transform.position.z,
+            Yaw = p.piece.transform.eulerAngles.y });
+        try { Repository.Write(SaveFormat.Write(data)); }
+        catch (System.Exception e) { Debug.LogWarning($"Could not save the game: {e.Message}"); }
+    }
+
+    void OnApplicationQuit() => Save();
+
+    // Starts over in place: the scene stays; the guild, its NPCs and its buildings go.
+    void NewGame()
+    {
+        foreach (var npc in FindObjectsByType<AdventurerNpc>())
+        {
+            npc.gameObject.SetActive(false); // no more Updates this frame
+            Destroy(npc.gameObject);
+        }
+        foreach (var p in placed) Destroy(p.piece);
+        placed.Clear();
+        party.Clear();
+        partyClosed = false;
+        log.Clear();
+        selection = 0;
+        guild = new Guild { Copper = StartingCopper };
+        Log("Partida nueva");
+        SummonUpToCapacity();
+        Save();
     }
 
     void PostMissions(Rank rank)
@@ -186,6 +255,14 @@ public class GuildBootstrap : MonoBehaviour
         float z = (keyboard.wKey.isPressed ? 1 : 0) - (keyboard.sKey.isPressed ? 1 : 0);
         player.SimpleMove(player.transform.TransformDirection(new Vector3(x, 0, z).normalized) * Speed);
 
+        // N twice starts over; any other key in between cancels.
+        if (keyboard.nKey.wasPressedThisFrame)
+        {
+            if (confirmingNewGame) NewGame();
+            confirmingNewGame = !confirmingNewGame;
+        }
+        else if (confirmingNewGame && keyboard.anyKey.wasPressedThisFrame) confirmingNewGame = false;
+
         UseDisplay(keyboard);
         if (keyboard.bKey.wasPressedThisFrame) SetBuildMode(!building);
         if (building) Build(keyboard, mouse);
@@ -200,10 +277,11 @@ public class GuildBootstrap : MonoBehaviour
             int debtBefore = guild.Debt;
             int collected = guild.SellResources();
             Log($"La Corona pagó {Currency.Format(collected)}" + Withholding(debtBefore));
+            Save();
         }
         else if (keyboard.pKey.wasPressedThisFrame)
         {
-            if (guild.TakeLoan()) Log($"La Corona prestó {Currency.Format(Guild.Loan)}; se deben {Currency.Format(guild.Debt)}");
+            if (guild.TakeLoan()) { Log($"La Corona prestó {Currency.Format(Guild.Loan)}; se deben {Currency.Format(guild.Debt)}"); Save(); }
             else Log($"La Corona no presta otra vez hasta saldar la deuda ({Currency.Format(guild.Debt)})");
         }
 
@@ -299,10 +377,10 @@ public class GuildBootstrap : MonoBehaviour
         if (!mouse.leftButton.wasPressedThisFrame) return;
         if (!guild.Build(selected)) { Log($"Falta dinero para {DisplayText.Of(selected)} ({Currency.Format(Guild.Cost(selected))})"); return; }
 
-        var piece = CreatePiece(selected);
-        piece.transform.SetPositionAndRotation(ghost.transform.position, ghost.transform.rotation);
+        Place(selected, ghost.transform.position, ghost.transform.rotation);
         Log($"Construido: {DisplayText.Of(selected)}");
         SummonUpToCapacity();
+        Save();
     }
 
     // An NPC reached the counter. Jobs they take on their own; a dungeon adds them to the party, which goes through the Boss.
@@ -326,9 +404,16 @@ public class GuildBootstrap : MonoBehaviour
 
     public void ReturnFromMission(AdventurerNpc npc)
     {
-        if (npc.Party != null) { ReturnParty(npc); return; }
+        if (npc.Party != null) ReturnParty(npc);
+        else ReturnAlone(npc);
+        Save();
+    }
+
+    void ReturnAlone(AdventurerNpc npc)
+    {
         var a = npc.Data;
         var m = npc.Mission;
+        npc.Mission = null; // no longer in flight
         // Should not happen (rank does not change while away), but Resolve would throw.
         if (m == null || !guild.CanAccept(a, m)) { Log($"{a.Name} volvió sin poder cumplir la misión"); return; }
 
@@ -350,6 +435,7 @@ public class GuildBootstrap : MonoBehaviour
         foreach (var other in members)
         {
             other.Party = null;
+            other.Mission = null; // no longer in flight
             if (other != npc) other.Return(); // npc does it in its own Update
         }
 
@@ -432,6 +518,14 @@ public class GuildBootstrap : MonoBehaviour
             GUI.contentColor = Color.white;
         }
 
+        if (confirmingNewGame)
+        {
+            GUILayout.Space(8);
+            GUI.contentColor = Color.yellow;
+            GUILayout.Label("¿Empezar una partida nueva? Se pierde la actual.\nN: confirmar   cualquier otra tecla: cancelar");
+            GUI.contentColor = Color.white;
+        }
+
         GUILayout.Space(8);
         foreach (var line in log) GUILayout.Label(line);
         GUILayout.EndArea();
@@ -460,7 +554,7 @@ public class GuildBootstrap : MonoBehaviour
                 + (guild.ResourceValue > 0 ? "C: vender recursos a la Corona   " : "") + "P: préstamo   B: construir"
             : AtDisplay ? "Z/X: elegir espada   T: tasar   V: vender   B: construir"
             : "WASD y ratón. Los aventureros toman encargos solos y arman grupos para las mazmorras; en el mostrador apruebas los grupos y pides préstamos.   B: construir";
-        GUI.Label(new Rect(10, Screen.height - 30, 700, 25), help);
+        GUI.Label(new Rect(10, Screen.height - 30, Screen.width - 430, 25), help + "   N: partida nueva");
     }
 
     static string WeaponName(Adventurer a) => a.Weapon != null ? DisplayText.SwordName(a.Weapon) : "sin arma";

@@ -13,7 +13,7 @@ namespace AdventurersGuild.Core
         public const int Loan = 500, DebtPerLoan = 600; // 20 % interest
         public readonly List<Adventurer> Adventurers = new List<Adventurer>();
         public readonly List<Mission> Board = new List<Mission>();
-        readonly int[] built = new int[4];
+        internal readonly int[] built = new int[4]; // internal: SaveFormat reads and restores it
 
         public static int Cost(Building b) => b switch
         {

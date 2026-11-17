@@ -1,0 +1,144 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using NUnit.Framework;
+
+namespace AdventurersGuild.Core.Tests
+{
+    public class SaveTests
+    {
+        static Guild RoundTrip(Guild g, params Mission[] inFlight) =>
+            SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g, inFlight))));
+
+        static void AssertSameSword(Sword expected, Sword actual)
+        {
+            if (expected == null) { Assert.IsNull(actual); return; }
+            foreach (var field in typeof(Sword).GetFields())
+                if (field.Name == nameof(Sword.Effects)) CollectionAssert.AreEqual(expected.Effects, actual.Effects);
+                else Assert.AreEqual(field.GetValue(expected), field.GetValue(actual), field.Name);
+        }
+
+        [Test]
+        public void RoundTripKeepsTheWholeGuild()
+        {
+            var g = new Guild { Copper = 5000, ResourceValue = 77 };
+            g.TakeLoan();
+            g.Build(Building.Table);
+            g.Build(Building.AppraisalCrystal);
+            g.Build(Building.AppraisalCrystal);
+            var veteran = new Adventurer("Mira", Rank.C) { Copper = 321 };
+            veteran.GainExperience(150);
+            veteran.Equip(SwordGenerator.Generate(1, null, Rarity.Mythic)); // forced rarity: the seed alone would roll lower
+            var rookie = new Adventurer("Bram") { Weapon = SwordGenerator.Generate(5, 9), Gear = 0 }; // gear not tied to the weapon
+            g.Adventurers.AddRange(new[] { veteran, rookie, new Adventurer("Sen") });
+            var appraised = SwordGenerator.Generate(42, 7);
+            g.Storage.Add(appraised);
+            g.Storage.Add(SwordGenerator.Generate(43));
+            Assert.IsTrue(g.Appraise(appraised, new Random(3)));
+            g.Board.Add(new Mission("Limpiar mazmorra de rango C", Rank.C, true, 1234, 0.8 + 0.5 * 0.123456789));
+            Assert.AreNotEqual(Rarity.Mythic, SwordGenerator.Generate(1).Rarity, "pick a seed whose natural rarity differs");
+
+            var r = RoundTrip(g);
+
+            Assert.AreEqual((g.Copper, g.Debt, g.ResourceValue), (r.Copper, r.Debt, r.ResourceValue));
+            foreach (Building b in Enum.GetValues(typeof(Building))) Assert.AreEqual(g.BuiltCount(b), r.BuiltCount(b), b.ToString());
+            Assert.AreEqual(g.Adventurers.Count, r.Adventurers.Count);
+            for (int i = 0; i < g.Adventurers.Count; i++)
+            {
+                var (a, b) = (g.Adventurers[i], r.Adventurers[i]);
+                Assert.AreEqual((a.Name, a.Rank, a.Experience, a.Copper, a.Gear), (b.Name, b.Rank, b.Experience, b.Copper, b.Gear));
+                AssertSameSword(a.Weapon, b.Weapon);
+            }
+            Assert.AreEqual(g.Storage.Count, r.Storage.Count);
+            for (int i = 0; i < g.Storage.Count; i++) AssertSameSword(g.Storage[i], r.Storage[i]);
+            Assert.IsNotNull(r.Storage[0].AppraisedValue);
+            var (m, n) = (g.Board[0], r.Board[0]);
+            Assert.AreEqual((m.Name, m.Rank, m.IsDungeon, m.Reward, m.Difficulty), (n.Name, n.Rank, n.IsDungeon, n.Reward, n.Difficulty));
+        }
+
+        [Test]
+        public void MissionInFlightIsCancelledBackToTheBoardWithoutMovingMoney()
+        {
+            var g = new Guild { Copper = 300 };
+            var party = new[] { new Adventurer("Ana"), new Adventurer("Ren") };
+            g.Adventurers.AddRange(party);
+            var dungeon = new Mission("Mazmorra", Rank.F, true, 400);
+            var job = new Mission("Encargo", Rank.F, false, 100);
+            g.Board.AddRange(new[] { dungeon, job });
+            Assert.IsTrue(g.Authorize(party[0], dungeon));
+
+            var r = RoundTrip(g, dungeon, dungeon); // both members carry the same mission
+
+            Assert.AreEqual(1, g.Board.Count, "saving must not change the live guild");
+            CollectionAssert.AreEquivalent(new[] { "Mazmorra", "Encargo" }, r.Board.ConvertAll(x => x.Name));
+            Assert.AreEqual(300, r.Copper);
+            Assert.IsTrue(r.Adventurers.TrueForAll(a => a.Copper == 0 && a.Experience == 0));
+        }
+
+        [Test]
+        public void MissingFieldsLoadAsDefaults()
+        {
+            var g = SaveFormat.Restore(SaveFormat.Read(
+                "{\"Version\":1,\"Copper\":42,\"Built\":[1],\"Adventurers\":[{\"Name\":\"Ana\"}],\"Board\":[{\"Name\":\"Encargo\"}],\"Storage\":[{\"BlueprintSeed\":3}],\"Unknown\":5}"));
+            Assert.AreEqual(42, g.Copper);
+            Assert.AreEqual(0, g.Debt);
+            Assert.AreEqual(1, g.BuiltCount(Building.Table));
+            Assert.AreEqual(0, g.BuiltCount(Building.Tavern)); // shorter array: later buildings start at zero
+            Assert.AreEqual(Rank.F, g.Adventurers[0].Rank);
+            Assert.IsNull(g.Adventurers[0].Weapon);
+            Assert.AreEqual(1, g.Board[0].Difficulty);
+            Assert.IsNull(g.Storage[0].AppraisedValue);
+
+            var empty = SaveFormat.Restore(SaveFormat.Read("{\"Version\":1}"));
+            Assert.AreEqual(0, empty.Adventurers.Count + empty.Board.Count + empty.Storage.Count);
+            Assert.AreEqual(8, empty.Capacity);
+        }
+
+        [Test]
+        public void CorruptOrNewerSaveIsSetAsideAndStartsANewGame()
+        {
+            var good = new Guild { Copper = 10 };
+            good.Adventurers.Add(new Adventurer("Ana") { Weapon = SwordGenerator.Generate(8) });
+            string json = SaveFormat.Write(SaveFormat.Capture(good, new Mission[0]));
+            var bad = new[] { json.Substring(0, json.Length / 2), "garbage", "", "null", "{}", "{\"Version\":99,\"Copper\":1}",
+                "{\"Version\":1,\"Storage\":[{\"BlueprintSeed\":1,\"Rarity\":42}]}" };
+            foreach (var text in bad)
+            {
+                var repo = new MemorySaveRepository { Json = text };
+                var warnings = new List<string>();
+                Assert.IsNull(SaveFormat.Load(repo, warnings.Add, out var data), text);
+                Assert.IsNull(data);
+                Assert.AreEqual(1, warnings.Count, text);
+                Assert.AreEqual(text, repo.SetAsideJson, "the bad save must be kept");
+                Assert.IsNull(repo.Json);
+            }
+
+            var ok = new MemorySaveRepository { Json = json };
+            Assert.AreEqual(10, SaveFormat.Load(ok, w => Assert.Fail(w), out _).Copper);
+            Assert.IsNull(SaveFormat.Load(new MemorySaveRepository(), w => Assert.Fail(w), out _), "no save: new game");
+        }
+
+        [Test]
+        public void FileRepositoryReplacesAtomicallyAndKeepsBadSavesAside()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "GuildSaveTest" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                var repo = new FileSaveRepository(Path.Combine(dir, "save.json"));
+                Assert.IsNull(repo.Read());
+                repo.Write("first");
+                repo.Write("second");
+                Assert.AreEqual("second", repo.Read());
+                CollectionAssert.AreEquivalent(new[] { "save.json" }, Array.ConvertAll(Directory.GetFiles(dir), Path.GetFileName));
+
+                repo.SetAside();
+                Assert.IsNull(repo.Read());
+                var aside = Directory.GetFiles(dir, "save.json.bad-*");
+                Assert.AreEqual(1, aside.Length);
+                Assert.AreEqual("second", File.ReadAllText(aside[0]));
+            }
+            finally { Directory.Delete(dir, true); }
+        }
+    }
+}
