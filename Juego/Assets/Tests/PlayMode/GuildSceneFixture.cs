@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using AdventurersGuild.Core;
 using NUnit.Framework;
@@ -121,6 +122,18 @@ public abstract class GuildSceneFixture
         InputSystem.QueueStateEvent(Pointer, new MouseState());
         yield return null;
     }
+
+    // One notch of the mouse wheel per call: negative is towards the user (next in the build list).
+    protected IEnumerator Scroll(float y)
+    {
+        InputSystem.QueueStateEvent(Pointer, new MouseState { scroll = new Vector2(0, y) });
+        yield return null;
+        yield return null;
+    }
+
+    // Every vertex of every part of a generated piece, to tell two variants apart.
+    protected static string Fingerprint(GameObject piece) => string.Join("|", piece.GetComponentsInChildren<MeshFilter>()
+        .Select(f => $"{f.sharedMesh.vertexCount}:{f.sharedMesh.vertices.Sum(v => (double)v.x * 1.3 + v.y * 2.1 + v.z * 3.7):F5}"));
 
     // Mouse movement in pixels; the game turns it into degrees (x0.1).
     protected IEnumerator Look(Vector2 delta)

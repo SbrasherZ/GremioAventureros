@@ -19,6 +19,7 @@ namespace AdventurersGuild.Core
         public List<MissionData> Board;
         public List<WeaponData> Storage;
         public List<PlacementData> Placements; // presentation only: mapped by the Game layer, ignored by the rules
+        public int HallSeed; // look of the hall and its furniture (presentation only); missing in older saves: 0
     }
 
     public class AdventurerData
@@ -54,7 +55,9 @@ namespace AdventurersGuild.Core
 
     public class PlacementData
     {
-        public Building Type;
+        public Building Type;   // the building, when Piece is null
+        public string Piece;    // a decorative piece (no rule effect), named by the Game layer; null for a building
+        public int Seed;        // which variant of the piece; missing before version 5, derived from the position on loading
         public float X, Y, Z, Yaw; // world position and rotation around the vertical, in degrees
     }
 
@@ -100,7 +103,8 @@ namespace AdventurersGuild.Core
     {
         // 2: class, level and ascension cooldown; rank no longer comes from experience. 3: 15-level tiers up to level 100.
         // 4: weapon families and two hands; every older weapon is a sword, and an adventurer's one weapon is the main hand.
-        public const int Version = 4;
+        // 5: placements carry a seed (older ones get one from their position), stand on the floor, and may be decorations.
+        public const int Version = 5;
         // In netstandard and Mono: no extra package, and it handles nullables and lists. Enums are written as numbers.
         static readonly DataContractJsonSerializer Serializer = new DataContractJsonSerializer(typeof(SaveData));
 
@@ -137,8 +141,25 @@ namespace AdventurersGuild.Core
                 if (data.Version < 4) w.Family = WeaponFamily.Sword; // already 0 when missing; said here so it does not hinge on that
                 if (!Enum.IsDefined(typeof(WeaponFamily), w.Family)) throw new SerializationException($"Unknown weapon family {(int)w.Family}");
             }
+            foreach (var p in data.Placements ?? new List<PlacementData>())
+            {
+                if (p == null || data.Version >= 5) continue;
+                p.Seed = SeedFromPosition(p.X, p.Z);
+                p.Y = 0; // the old gray boxes were centred on their half height; furniture stands on the floor
+            }
+            data.Placements?.RemoveAll(p => p == null);
             data.Version = Version;
             return data;
+        }
+
+        // Stable across runs and platforms: the same old placement always becomes the same variant. Positions are on a 0.5 m grid.
+        public static int SeedFromPosition(float x, float z)
+        {
+            unchecked
+            {
+                int h = (int)Math.Round(x * 2) * 73856093 ^ (int)Math.Round(z * 2) * 19349663;
+                return h & int.MaxValue;
+            }
         }
 
         // Version 2 had 10-level tiers (F 1-10 ... S 61-70). Keeps each one's place in its tier, proportionally (first stays first,

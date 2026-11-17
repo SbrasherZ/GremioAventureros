@@ -13,13 +13,17 @@ public class SaveLoadTests : GuildSceneFixture
     [UnityTest, Timeout(300000)]
     public IEnumerator SavedGuildComesBackAfterRebootingAndNewGameStartsOver()
     {
-        // Build a Table (same moves as the build test), then let the guild play.
+        // Build a Table (same moves as the build test), turn left and place a decorative barrel, then let the guild play.
         PutBossAt(new Vector3(-4, 1.1f, -6));
         yield return Look(new Vector2(0, -450));
         yield return Press(Key.B);
         yield return Click();
+        yield return Look(new Vector2(-900, 0));
+        for (int i = 0; i < 6; i++) yield return Scroll(-120);
+        yield return Click();
         yield return Press(Key.B);
         Assert.AreEqual(1, Game.Guild.BuiltCount(Building.Table), "the click did not build a Table");
+        Assert.AreEqual(500 - Guild.Cost(Building.Table) - 15, Game.Guild.Copper, "the barrel was not placed");
         var tablePosition = GameObject.Find(DisplayText.Of(Building.Table)).transform.position;
 
         Time.timeScale = 20;
@@ -35,6 +39,8 @@ public class SaveLoadTests : GuildSceneFixture
         int expectedBoard = guild.Board.Count + inFlight;
         string before = Snapshot(guild);
         Game.Save();
+        var placements = Placements(Saves.Json);
+        Assert.AreEqual(2, SaveFormat.Read(Saves.Json).Placements.Count);
         Debug.Log($"[QA] saved {Saves.Json.Length} chars, {inFlight} missions in flight go back to the board");
 
         yield return BootScene();
@@ -49,6 +55,8 @@ public class SaveLoadTests : GuildSceneFixture
         var tables = UnityEngine.Object.FindObjectsByType<Transform>().Where(t => t.name == DisplayText.Of(Building.Table)).ToList();
         Assert.AreEqual(1, tables.Count, "the Table piece did not come back once");
         Assert.AreEqual(tablePosition, tables[0].position);
+        Game.Save();
+        Assert.AreEqual(placements, Placements(Saves.Json), "pieces, seeds and the hall's seed did not come back the same");
 
         // N then another key cancels; N twice starts over.
         yield return Press(Key.N);
@@ -62,6 +70,12 @@ public class SaveLoadTests : GuildSceneFixture
         Assert.AreEqual(8, Npcs().Length);
         Assert.IsNull(GameObject.Find(DisplayText.Of(Building.Table)), "the Table piece is still there");
         Assert.AreEqual(8, SaveFormat.Read(Saves.Json).Adventurers.Count, "the new game was not saved");
+    }
+
+    static string Placements(string json)
+    {
+        var data = SaveFormat.Read(json);
+        return $"hall {data.HallSeed}: " + string.Join(", ", data.Placements.Select(p => $"{p.Type}/{p.Piece} #{p.Seed} ({p.X}, {p.Y}, {p.Z}) {p.Yaw}"));
     }
 
     static string Snapshot(Guild g) => string.Join("\n",

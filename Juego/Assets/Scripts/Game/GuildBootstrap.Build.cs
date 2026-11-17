@@ -1,0 +1,149 @@
+using System.Collections.Generic;
+using AdventurersGuild.Core;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+// Build mode: the Boss places furniture on a half-metre grid where the camera looks. The four buildings carry a rule effect;
+// the decorations do nothing but cost a little. Every placed piece keeps its own seed, so repeated pieces vary.
+public partial class GuildBootstrap
+{
+    // What build mode offers, in HUD order: keys 1-4 pick the buildings, the mouse wheel walks the whole list.
+    static readonly (FurnitureType model, Building? building, int cost, string effect)[] Catalog =
+    {
+        (FurnitureType.TableSet, Building.Table, 0, "+2 de cupo: se invocan más aventureros"),
+        (FurnitureType.MissionBoard, Building.MissionBoard, 0, "+20 % de recompensa en las misiones"),
+        (FurnitureType.Crystal, Building.AppraisalCrystal, 0, "+15 % de acierto al tasar armas y mazmorras"),
+        (FurnitureType.Bar, Building.Tavern, 0, "+5 % de margen sobre los contratos de la Corona"),
+        (FurnitureType.Chair, null, 10, null),
+        (FurnitureType.Bench, null, 15, null),
+        (FurnitureType.Barrel, null, 15, null),
+        (FurnitureType.Crate, null, 10, null),
+        (FurnitureType.Bookcase, null, 40, null),
+        (FurnitureType.WeaponRack, null, 40, null),
+        (FurnitureType.Banner, null, 30, null),
+        (FurnitureType.Rug, null, 25, null),
+        (FurnitureType.Torch, null, 20, null),
+        (FurnitureType.Chandelier, null, 60, null),
+        (FurnitureType.Hearth, null, 120, null),
+    };
+
+    static string NameOf(int entry) => Catalog[entry].building is Building b ? DisplayText.Of(b) : Furniture.Names[(int)Catalog[entry].model];
+    static int CostOf(int entry) => Catalog[entry].building is Building b ? Guild.Cost(b) : Catalog[entry].cost;
+
+    readonly List<(int entry, int seed, GameObject piece)> placed = new List<(int, int, GameObject)>();
+    readonly List<Rect> hallTaken = new List<Rect>(); // floor the hall's own furniture covers
+    GameObject hall;
+    int hallSeed;
+    FurnitureStyle style;
+
+    bool building;
+    int selected, ghostSeed;
+    GameObject ghost, marker;
+    float ghostRotation;
+
+    void BuildHall(int seed)
+    {
+        if (hall) Destroy(hall);
+        hallTaken.Clear();
+        hallSeed = seed;
+        style = FurnitureStyle.FromSeed(seed);
+        hall = GuildHall.Build(seed, hallTaken);
+    }
+
+    void Place(int entry, Vector3 position, Quaternion rotation, int seed)
+    {
+        var model = Catalog[entry].model;
+        var piece = Furniture.Create(model, seed, style);
+        piece.name = NameOf(entry);
+        if (Furniture.TakesFloor(model)) Furniture.AddCollider(piece);
+        piece.transform.SetPositionAndRotation(position, rotation);
+        placed.Add((entry, seed, piece));
+    }
+
+    void SetBuildMode(bool active)
+    {
+        building = active;
+        if (ghost) Destroy(ghost);
+        if (marker) Destroy(marker);
+        if (active) Select(selected);
+    }
+
+    void Select(int entry)
+    {
+        selected = entry;
+        if (ghost) Destroy(ghost);
+        ghost = Furniture.Create(Catalog[entry].model, ghostSeed, style);
+        ghost.name = "Vista previa"; // no collider: the Boss walks through the preview
+        if (marker) return;
+        // The footprint under the preview: green where it fits, red where it does not.
+        marker = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        marker.name = "Huella";
+        DestroyImmediate(marker.GetComponent<Collider>());
+    }
+
+    // Footprints placement must not overlap: the hall's furniture, every placed piece that takes floor, and the Boss himself.
+    bool Fits(int entry, Rect footprint)
+    {
+        if (!Furniture.TakesFloor(Catalog[entry].model)) return GuildHall.Inside(footprint); // rugs and chandeliers go under or over
+        var p = player.transform.position;
+        var taken = new List<Rect>(hallTaken) { Rect.MinMaxRect(p.x - 0.45f, p.z - 0.45f, p.x + 0.45f, p.z + 0.45f) };
+        foreach (var q in placed)
+            if (Furniture.TakesFloor(Catalog[q.entry].model)) taken.Add(Furniture.Footprint(q.piece));
+        return GuildHall.Fits(footprint, taken);
+    }
+
+    void Build(Keyboard keyboard, Mouse mouse)
+    {
+        Key[] keys = { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4 };
+        for (int i = 0; i < keys.Length; i++)
+            if (keyboard[keys[i]].wasPressedThisFrame) Select(i);
+        float wheel = mouse.scroll.ReadValue().y;
+        if (wheel != 0) Select((selected + (wheel < 0 ? 1 : Catalog.Length - 1)) % Catalog.Length);
+        if (keyboard.fKey.wasPressedThisFrame)
+        {
+            ghostSeed = rng.Next();
+            Select(selected);
+        }
+        if (keyboard.rKey.wasPressedThisFrame) ghostRotation += 90;
+
+        // Floor point the camera looks at, snapped to a half-meter grid.
+        var ray = new Ray(cam.position, cam.forward);
+        bool valid = new Plane(Vector3.up, Vector3.zero).Raycast(ray, out float distance) && distance < BuildReach;
+        ghost.SetActive(valid);
+        marker.SetActive(valid);
+        if (!valid) return;
+
+        Vector3 point = ray.GetPoint(distance);
+        ghost.transform.SetPositionAndRotation(new Vector3(Mathf.Round(point.x * 2) / 2, 0, Mathf.Round(point.z * 2) / 2), Quaternion.Euler(0, ghostRotation, 0));
+        var footprint = Furniture.Footprint(ghost);
+        bool fits = Fits(selected, footprint);
+        marker.transform.position = new Vector3(footprint.center.x, 0.03f, footprint.center.y);
+        marker.transform.localScale = new Vector3(footprint.width, 0.01f, footprint.height);
+        marker.GetComponent<Renderer>().sharedMaterial = Furniture.Glow(fits ? new Color(0.3f, 1f, 0.4f) : new Color(1f, 0.2f, 0.15f), 0.8f).Material;
+
+        if (!mouse.leftButton.wasPressedThisFrame) return;
+        var entry = Catalog[selected];
+        if (!fits) { Log($"No cabe ahí: {NameOf(selected)} pisaría otra pieza, la pared o un paso que debe quedar libre"); return; }
+        bool paid = entry.building is Building b ? guild.Build(b) : guild.Spend(entry.cost);
+        if (!paid) { Log($"Falta dinero para {NameOf(selected)} ({Currency.Format(CostOf(selected))})"); return; }
+
+        Place(selected, ghost.transform.position, ghost.transform.rotation, ghostSeed);
+        Log($"Construido: {NameOf(selected)}");
+        ghostSeed = rng.Next(); // the next one is another variant
+        Select(selected);
+        if (entry.building != null) SummonUpToCapacity();
+        Save();
+    }
+
+    void DrawCatalog()
+    {
+        GUILayout.Label("MODO CONSTRUCCIÓN");
+        for (int i = 0; i < Catalog.Length; i++)
+        {
+            string mark = i == selected ? ">" : "  ";
+            GUILayout.Label(Catalog[i].building is Building b
+                ? $"{mark} {i + 1}. {DisplayText.Of(b)} ({Currency.Format(Guild.Cost(b))}, tienes {guild.BuiltCount(b)}): {Catalog[i].effect}"
+                : $"{mark}     {NameOf(i)} ({Currency.Format(CostOf(i))}): decoración");
+        }
+    }
+}

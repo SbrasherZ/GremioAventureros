@@ -11,7 +11,7 @@ El autor duerme. La sesión principal coordina; todo se hace con subagentes Opus
 
 ## Cola de código (en orden)
 1. [x] Resto de armas procedurales para las 8 clases, con modelo 3D por código y galería de capturas
-2. [ ] Muebles y sala del gremio procedurales (variantes por semilla y material), en lugar de las cajas grises
+2. [x] Muebles y sala del gremio procedurales (variantes por semilla y material), en lugar de las cajas grises
 3. [ ] Enemigos por variación: especie más modificadores, experiencia fija (datos y reglas, sin combate)
 4. [ ] Rasgos de personalidad, parte narrado de cada misión y rango del gremio con la Corona
 5. [ ] Paso de los días, contratos diarios y recepcionistas NPC
@@ -71,3 +71,20 @@ Para revisar primero:
 - **Construcciones**: unas 45 piezas en 14 salas. Cambiaría dos efectos actuales: el tablón daría más contratos por día en vez de más paga, y la taberna dejaría de subir el margen.
 - **Dos armas y clase oculta**: propone que Hojas Gemelas sea la oculta del Guerrero y el Espadachín mágico pase al Hechicero. Contradice lo anotado hasta ahora; decide el autor.
 - **Interfaz**: propone un "modo streamer" que oculta el código privado del gremio y los apellidos, y que las solicitudes se resuelvan solas al vencer el tiempo.
+
+### Código 2 — muebles y sala del gremio procedurales — terminado
+Pruebas: 52 de reglas y 10 en modo Play, en verde, sin avisos. Galería: `docs/galeria/muebles/` (18 láminas de muebles y vistas de la sala; la más representativa es `salon_seed7_1_entrance.png`).
+
+- La sala dejó de ser cajas grises: base de piedra, entramado de madera, ventanas, techo a dos aguas con vigas, portal, círculo de invocación con runas y cristales, chimenea, lámparas.
+- 18 tipos de mueble generados por semilla; cada gremio tiene su estilo (maderas, piedra, tintes, techo).
+- Modo construcción: 1 a 4 eligen las construcciones, la rueda del ratón recorre las 15 piezas (4 con efecto y 11 decorativas), F cambia la variante, R gira. No deja superponer ni tapar caminos.
+- Ninguna posición de juego se movió. Partidas viejas se convierten (formato 5).
+
+Para revisar:
+- Las cápsulas de los NPC miden 1 m de ancho y hacen ver chicas las sillas.
+- El gremio nuevo no trae tablón de misiones, porque construirlo da +20 % de recompensa. ¿Debe venir uno de entrada?
+- ¿El estilo de la sala es al azar, lo elige el Jefe, o depende del reino?
+- ¿Las piezas de pared deben exigir una pared detrás? Hoy se pueden poner en cualquier lado.
+- Precios de la decoración: 10 a 120 de cobre, sin efecto de juego.
+
+Cambio de orden de la cola: los enemigos por variación (punto 3) se hacen junto con el prototipo de combate (punto 7), donde se ven. Se agrega un punto nuevo: figuras de aventurero en lugar de cápsulas.

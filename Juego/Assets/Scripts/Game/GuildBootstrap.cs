@@ -5,34 +5,24 @@ using AdventurersGuild.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// Gray-box test guild, built from code so it does not depend on editing the scene.
+// Test guild, built from code so it does not depend on editing the scene: the hall and its furniture come from GuildHall.
 // shortcut: everything in a single script and with OnGUI; split into scene, prefabs and real UI once the loop is validated.
-// The viewers' chat commands live in GuildBootstrap.Chat.cs.
+// The viewers' chat commands live in GuildBootstrap.Chat.cs, build mode in GuildBootstrap.Build.cs.
 public partial class GuildBootstrap : MonoBehaviour
 {
     const float Speed = 5f, Sensitivity = 0.1f, CounterReach = 3f, BuildReach = 8f;
-    static readonly Vector3 Circle = new Vector3(0, 0, -4);
-
-    // Shape, size, color and text of each building (same order as the Building enum).
-    static readonly (PrimitiveType shape, Vector3 scale, Color color, string effect)[] Pieces =
-    {
-        (PrimitiveType.Cube, new Vector3(1.5f, 0.8f, 1.5f), new Color(0.55f, 0.35f, 0.2f), "+2 de cupo: se invocan más aventureros"),
-        (PrimitiveType.Cube, new Vector3(2f, 2.2f, 0.2f), new Color(0.35f, 0.22f, 0.1f), "+20 % de recompensa en las misiones"),
-        (PrimitiveType.Sphere, new Vector3(0.9f, 0.9f, 0.9f), new Color(0.5f, 0.3f, 1f), "+15 % de acierto al tasar armas y mazmorras"),
-        (PrimitiveType.Cube, new Vector3(3f, 1.1f, 0.8f), new Color(0.5f, 0.12f, 0.12f), "+5 % de margen sobre los contratos de la Corona"),
-    };
+    static readonly Vector3 Circle = GuildHall.Circle;
     static readonly string[] Names = { "Aldric", "Mira", "Tobias", "Sen", "Kaede", "Haruto", "Lyra", "Dorian", "Yuki", "Bram", "Elise", "Ren" };
 
     const int StartingCopper = 500;
     Guild guild;
     // Where the game is saved; null means the player's file. The PlayMode tests put their own before booting.
     public static ISaveRepository Repository;
-    readonly List<(Building type, GameObject piece)> placed = new List<(Building, GameObject)>();
     bool confirmingNewGame;
     readonly System.Random rng = new System.Random();
     readonly List<string> log = new List<string>();
     CharacterController player;
-    Transform cam, counter;
+    Transform cam;
     float pitch;
 
     // Party for a dungeon, one at a time: it forms next to the counter, closes at 4 or after FormingTime,
@@ -44,12 +34,7 @@ public partial class GuildBootstrap : MonoBehaviour
     float partySince; // Time.time when the first one joined; reset on closing for the Boss's wait
     int partyEstimate; // difficulty estimated by the receptionist, only once on closing
 
-    bool building;
-    Building selected;
-    GameObject ghost;
-    float ghostRotation;
-
-    static readonly Vector3 Display = new Vector3(-6, 0, 6);
+    static readonly Vector3 Display = GuildHall.Display;
     Weapon shown; // the one selected from storage; null if it is empty
     GameObject shownModel;
     int selection;
@@ -102,22 +87,6 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         if (Camera.main) Destroy(Camera.main.gameObject);
 
-        Box("Piso", new Vector3(0, -0.5f, 0), new Vector3(20, 1, 20));
-        Box("Pared N", new Vector3(0, 2, 10), new Vector3(20, 4, 0.5f));
-        // South wall in two sections: the 3 m gap in the middle is the door to the territory.
-        Box("Pared S izq", new Vector3(-5.75f, 2, -10), new Vector3(8.5f, 4, 0.5f));
-        Box("Pared S der", new Vector3(5.75f, 2, -10), new Vector3(8.5f, 4, 0.5f));
-        Box("Pared E", new Vector3(10, 2, 0), new Vector3(0.5f, 4, 20));
-        Box("Pared O", new Vector3(-10, 2, 0), new Vector3(0.5f, 4, 20));
-        counter = Box("Mostrador", new Vector3(0, 0.6f, 7), new Vector3(6, 1.2f, 1)).transform;
-
-        var circle = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        circle.name = "Circulo de invocacion";
-        circle.transform.position = Circle;
-        circle.transform.localScale = new Vector3(3, 0.02f, 3);
-        circle.GetComponent<Renderer>().material.color = new Color(0.2f, 0.9f, 1f);
-        Destroy(circle.GetComponent<Collider>());
-
         var body = new GameObject("Jefe");
         body.transform.position = new Vector3(0, 1.1f, 0);
         player = body.AddComponent<CharacterController>();
@@ -132,31 +101,17 @@ public partial class GuildBootstrap : MonoBehaviour
         guild = SaveFormat.Load(Repository, Debug.LogWarning, out var save);
         if (guild == null) guild = new Guild { Copper = StartingCopper };
         else Log("Partida cargada");
+        BuildHall(save?.HallSeed ?? rng.Next());
+        ghostSeed = rng.Next();
         foreach (var p in save?.Placements ?? new List<PlacementData>())
-            Place(p.Type, new Vector3(p.X, p.Y, p.Z), Quaternion.Euler(0, p.Yaw, 0));
+        {
+            int entry = p.Piece == null ? System.Array.FindIndex(Catalog, c => c.building == p.Type)
+                : System.Array.FindIndex(Catalog, c => c.building == null && c.model.ToString() == p.Piece);
+            if (entry < 0) { Debug.LogWarning($"Unknown piece in the save, left out: {p.Piece}"); continue; }
+            Place(entry, new Vector3(p.X, p.Y, p.Z), Quaternion.Euler(0, p.Yaw, 0), p.Seed);
+        }
         foreach (var a in guild.Adventurers) Spawn(a); // everyone starts idle in the hall
         SummonUpToCapacity();
-
-        Box("Expositor", Display + Vector3.up * 0.5f, new Vector3(1, 1, 1));
-    }
-
-    static GameObject Box(string name, Vector3 position, Vector3 scale)
-    {
-        var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        box.name = name;
-        box.transform.position = position;
-        box.transform.localScale = scale;
-        return box;
-    }
-
-    static GameObject CreatePiece(Building type)
-    {
-        var p = Pieces[(int)type];
-        var piece = GameObject.CreatePrimitive(p.shape);
-        piece.name = DisplayText.Of(type);
-        piece.transform.localScale = p.scale;
-        piece.GetComponent<Renderer>().material.color = p.color;
-        return piece;
     }
 
     // Lore: every new adventurer arrives from another world through the summoning circle.
@@ -185,13 +140,6 @@ public partial class GuildBootstrap : MonoBehaviour
         npc.AddComponent<AdventurerNpc>().Init(this, adventurer);
     }
 
-    void Place(Building type, Vector3 position, Quaternion rotation)
-    {
-        var piece = CreatePiece(type);
-        piece.transform.SetPositionAndRotation(position, rotation);
-        placed.Add((type, piece));
-    }
-
     // Called at safe moments: after a mission resolves, building, appraising, selling, the Crown's loan or sale, and on quit.
     public void Save()
     {
@@ -200,16 +148,21 @@ public partial class GuildBootstrap : MonoBehaviour
         foreach (var npc in FindObjectsByType<AdventurerNpc>())
             if (npc.Mission != null) inFlight.Add(npc.Mission); // cleared on return, so only missions still out
         var data = SaveFormat.Capture(guild, inFlight);
-        data.Placements = placed.ConvertAll(p => new PlacementData { Type = p.type,
-            X = p.piece.transform.position.x, Y = p.piece.transform.position.y, Z = p.piece.transform.position.z,
-            Yaw = p.piece.transform.eulerAngles.y });
+        data.HallSeed = hallSeed;
+        data.Placements = placed.ConvertAll(p =>
+        {
+            var c = Catalog[p.entry];
+            var t = p.piece.transform;
+            return new PlacementData { Type = c.building ?? default, Piece = c.building == null ? c.model.ToString() : null, Seed = p.seed,
+                X = t.position.x, Y = t.position.y, Z = t.position.z, Yaw = t.eulerAngles.y };
+        });
         try { Repository.Write(SaveFormat.Write(data)); }
         catch (System.Exception e) { Debug.LogWarning($"Could not save the game: {e.Message}"); }
     }
 
     void OnApplicationQuit() => Save();
 
-    // Starts over in place: the scene stays; the guild, its NPCs and its buildings go.
+    // Starts over in place: the scene stays; the guild, its NPCs and its buildings go, and the hall is built anew in another style.
     void NewGame()
     {
         foreach (var npc in FindObjectsByType<AdventurerNpc>())
@@ -219,6 +172,8 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         foreach (var p in placed) Destroy(p.piece);
         placed.Clear();
+        BuildHall(rng.Next());
+        if (building) Select(selected); // the preview takes the new style
         party.Clear();
         partyClosed = false;
         pendingSummons.Clear();
@@ -242,7 +197,7 @@ public partial class GuildBootstrap : MonoBehaviour
         guild.Board.Add(new Mission($"Limpiar mazmorra de rango {rank}", rank, true, (int)(400 * (level + 1) * difficulty * bonus), difficulty));
     }
 
-    bool AtCounter => Vector3.Distance(player.transform.position, counter.position) < CounterReach;
+    bool AtCounter => Vector3.Distance(player.transform.position, GuildHall.Counter) < CounterReach;
 
     void Update()
     {
@@ -357,50 +312,6 @@ public partial class GuildBootstrap : MonoBehaviour
             else DisbandParty("no llegó nadie más para el ascenso");
         }
         else if (partyClosed && Time.time - partySince > ApprovalTime) DisbandParty("el Jefe no respondió");
-    }
-
-    void SetBuildMode(bool active)
-    {
-        building = active;
-        if (ghost) Destroy(ghost);
-        if (active) Select(selected);
-    }
-
-    void Select(Building type)
-    {
-        selected = type;
-        if (ghost) Destroy(ghost);
-        ghost = CreatePiece(type);
-        ghost.name = "Vista previa";
-        Destroy(ghost.GetComponent<Collider>()); // so we do not collide with the preview
-    }
-
-    void Build(Keyboard keyboard, Mouse mouse)
-    {
-        Key[] keys = { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4 };
-        for (int i = 0; i < keys.Length; i++)
-            if (keyboard[keys[i]].wasPressedThisFrame) Select((Building)i);
-        if (keyboard.rKey.wasPressedThisFrame) ghostRotation += 90;
-
-        // Floor point the camera looks at, snapped to a half-meter grid.
-        var ray = new Ray(cam.position, cam.forward);
-        bool valid = new Plane(Vector3.up, Vector3.zero).Raycast(ray, out float distance) && distance < BuildReach;
-        ghost.SetActive(valid);
-        if (!valid) return;
-
-        Vector3 point = ray.GetPoint(distance);
-        float height = Pieces[(int)selected].scale.y / 2;
-        ghost.transform.SetPositionAndRotation(
-            new Vector3(Mathf.Round(point.x * 2) / 2, height, Mathf.Round(point.z * 2) / 2),
-            Quaternion.Euler(0, ghostRotation, 0));
-
-        if (!mouse.leftButton.wasPressedThisFrame) return;
-        if (!guild.Build(selected)) { Log($"Falta dinero para {DisplayText.Of(selected)} ({Currency.Format(Guild.Cost(selected))})"); return; }
-
-        Place(selected, ghost.transform.position, ghost.transform.rotation);
-        Log($"Construido: {DisplayText.Of(selected)}");
-        SummonUpToCapacity();
-        Save();
     }
 
     // An NPC reached the counter. Jobs they take on their own; a dungeon adds them to the party, which goes through the Boss.
@@ -566,16 +477,7 @@ public partial class GuildBootstrap : MonoBehaviour
         GUILayout.Label($"Cupo {guild.Adventurers.Count}/{guild.Capacity}   Tasación {guild.Precision:P0}   Margen Corona {guild.Commission:P0}   Recompensas x{guild.RewardMultiplier:0.0}");
         GUILayout.Space(8);
 
-        if (building)
-        {
-            GUILayout.Label("MODO CONSTRUCCIÓN");
-            for (int i = 0; i < Pieces.Length; i++)
-            {
-                var type = (Building)i;
-                string mark = type == selected ? ">" : "  ";
-                GUILayout.Label($"{mark} {i + 1}. {DisplayText.Of(type)} ({Currency.Format(Guild.Cost(type))}, tienes {guild.BuiltCount(type)}): {Pieces[i].effect}");
-            }
-        }
+        if (building) DrawCatalog();
         else
             foreach (var a in guild.Adventurers)
                 GUILayout.Label($"{a.Name}  {Describe(a)}");
@@ -626,7 +528,7 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         GUILayout.EndArea();
 
-        string help = building ? (AtCounter && partyClosed ? "E: aprobar grupo   Q: rechazar   " : "") + "1-4: elegir   R: girar   Clic: colocar   B: salir"
+        string help = building ? (AtCounter && partyClosed ? "E: aprobar grupo   Q: rechazar   " : "") + "1-4 o rueda: elegir   F: otra variante   R: girar   Clic: colocar   B: salir"
             : AtCounter ? (partyClosed ? "E: aprobar grupo   Q: rechazar   " : "")
                 + (guild.ResourceValue > 0 ? "C: vender recursos a la Corona   " : "") + "P: préstamo   B: construir"
             : AtDisplay ? "Z/X: elegir arma   T: tasar   V: vender   B: construir"

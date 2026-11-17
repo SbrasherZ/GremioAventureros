@@ -33,6 +33,14 @@ namespace AdventurersGuild.Core
             return true;
         }
 
+        // Purchases with no rule effect (decoration): paid from the till, never into the red.
+        public bool Spend(int copper)
+        {
+            if (copper < 0 || Copper < copper) return false;
+            Copper -= copper;
+            return true;
+        }
+
         // What each building contributes.
         public int Capacity => 8 + 2 * BuiltCount(Building.Table);
         public double RewardMultiplier => 1 + 0.2 * BuiltCount(Building.MissionBoard);

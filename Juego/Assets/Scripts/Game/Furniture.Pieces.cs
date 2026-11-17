@@ -1,0 +1,1081 @@
+using System.Collections.Generic;
+using UnityEngine;
+using static ProceduralMesh;
+
+// One recipe per furniture type. Origin on the floor, y up, the front (where people stand or sit) towards -z.
+// Every random choice comes from the kit, in a fixed order, so a seed always gives the same piece.
+public static partial class Furniture
+{
+    static readonly Color FlameOuter = new Color(1f, 0.48f, 0.12f), FlameInner = new Color(1f, 0.85f, 0.45f);
+    public static readonly Color WarmLight = new Color(1f, 0.72f, 0.45f);
+    static readonly Color[] BookColors =
+    {
+        new Color(0.45f, 0.10f, 0.08f), new Color(0.12f, 0.22f, 0.40f), new Color(0.15f, 0.32f, 0.16f),
+        new Color(0.55f, 0.38f, 0.16f), new Color(0.30f, 0.18f, 0.10f), new Color(0.58f, 0.52f, 0.40f),
+    };
+    static readonly Color[] PaperColors = { new Color(0.98f, 0.94f, 0.82f), new Color(0.96f, 0.88f, 0.64f), new Color(1f, 0.98f, 0.93f), new Color(0.88f, 0.76f, 0.58f) };
+    static readonly Color[] GlassColors = { new Color(0.14f, 0.34f, 0.14f), new Color(0.38f, 0.20f, 0.07f), new Color(0.45f, 0.55f, 0.52f), new Color(0.26f, 0.12f, 0.32f) };
+    static readonly Color[] CrystalColors = { new Color(0.35f, 0.85f, 1f), new Color(0.72f, 0.45f, 1f), new Color(1f, 0.72f, 0.30f), new Color(0.40f, 1f, 0.60f) };
+    static readonly Color Linen = new Color(0.80f, 0.70f, 0.52f), Cork = new Color(0.66f, 0.47f, 0.30f), Wax = new Color(0.65f, 0.08f, 0.06f), Leather = new Color(0.30f, 0.18f, 0.10f);
+
+    static Vector2 V(float r, float y) => new Vector2(r, y);
+    static readonly Vector3 Up = Vector3.up;
+
+    public static Finish Tinted(Color c, Texture2D texture, float tile, float smooth) => new Finish(MaterialFor(c, 0, Color.black, false, texture, smooth), tile);
+    static Finish Book(int i) => Plain(BookColors[i], 0, 0.35f);
+    static Finish PaperOf(int i) => Tinted(PaperColors[i], Plaster, 0.5f, 0.05f);
+    static Finish Dim(Finish f, Color c) => Tinted(c * 0.6f, Weave, f.Tile, 0.05f);
+
+    // ---------- Shared parts ----------
+
+    // One leg mesh per piece so its legs match: square legs taper, turned legs chain two to four mouldings.
+    static Mesh LegMesh(FurnitureKit k, float height, float thick)
+    {
+        if (k.S.Legs != 1)
+        {
+            float taper = k.S.Legs == 0 ? 0.72f : 1f, r = thick * 0.7071f; // a 4-sided lathe: the radius is half the diagonal
+            return k.Temp(Lathe(new[] { V(r * taper, 0), V(r, height) }, 4, true));
+        }
+        float h = thick / 2;
+        var p = new List<Vector2> { V(h * 0.8f, 0), V(h, height * 0.04f) };
+        float y = height * 0.04f, top = height * 0.8f;
+        int mouldings = k.Int(2, 4);
+        float step = (top - y) / mouldings;
+        for (int i = 0; i < mouldings; i++)
+        {
+            switch (k.Int(0, 3))
+            {
+                case 0: p.Add(V(h * 1.25f, y + step * 0.5f)); p.Add(V(h * 0.75f, y + step * 0.92f)); break; // bulb
+                case 1: p.Add(V(h * 0.7f, y + step * 0.3f)); p.Add(V(h * 1.15f, y + step * 0.42f)); p.Add(V(h * 1.15f, y + step * 0.58f)); p.Add(V(h * 0.7f, y + step * 0.7f)); break; // ring
+                case 2: p.Add(V(h * 0.55f, y + step * 0.5f)); break; // neck
+                default: p.Add(V(h * 0.7f, y + step * 0.9f)); break; // taper
+            }
+            y += step;
+            p.Add(V(h * 0.85f, y));
+        }
+        p.Add(V(h, top + 0.01f));
+        p.Add(V(h, height));
+        return k.Temp(Lathe(p, 10));
+    }
+
+    // A row of small raised motifs on a surface that faces -z: diamonds, beads or flutes.
+    static void Carving(FurnitureKit k, Vector3 center, float length, float height)
+    {
+        int motif = k.Int(0, 2), n = Mathf.Max(1, Mathf.FloorToInt(length / (height * 1.6f)));
+        for (int i = 0; i < n; i++)
+        {
+            var at = center + new Vector3(-length / 2 + (i + 0.5f) * length / n, 0, 0);
+            if (motif == 0) k.Box(k.S.DarkWood, at, new Vector3(height * 0.7f, height * 0.7f, 0.01f), new Vector3(0, 0, 45));
+            else if (motif == 1) k.Ball(k.S.DarkWood, at, new Vector3(height * 0.6f, height * 0.6f, 0.02f));
+            else k.Box(k.S.DarkWood, at, new Vector3(height * 0.22f, height, 0.012f));
+        }
+    }
+
+    static void Flame(FurnitureKit k, Vector3 at, float size)
+    {
+        k.Ball(Glow(FlameOuter, 1.6f), at, new Vector3(size, size * 2.2f, size));
+        k.Ball(Glow(FlameInner, 1.8f), at - Up * size * 0.25f, new Vector3(size * 0.55f, size * 1.2f, size * 0.55f));
+    }
+
+    static void Fire(FurnitureKit k, Vector3 at, float size, int flames)
+    {
+        for (int i = 0; i < flames; i++)
+        {
+            float s = size * k.Range(0.6f, 1.1f);
+            Flame(k, at + new Vector3(k.Range(-size, size) * 0.7f, s * 0.9f, k.Range(-size, size) * 0.7f), s);
+        }
+    }
+
+    static void Candle(FurnitureKit k, Vector3 at, float height)
+    {
+        k.Rod(k.S.Candle, at, at + Up * height, 0.02f);
+        Flame(k, at + Up * (height + 0.03f), 0.022f);
+    }
+
+    static void Mug(FurnitureKit k, Vector3 at)
+    {
+        var f = k.Chance(0.6f) ? k.S.Wood : k.S.Metal;
+        k.Shape(f, k.Temp(Lathe(new[] { V(0.034f, 0), V(0.04f, 0.006f), V(0.04f, 0.1f), V(0.036f, 0.11f) }, 10)), at);
+        k.Shape(k.S.Soot, k.Temp(Lathe(new[] { V(0.033f, 0.1f), V(0.033f, 0.112f) }, 10)), at); // the drink, seen from above
+        k.Box(f, at + new Vector3(0.05f, 0.055f, 0), new Vector3(0.016f, 0.065f, 0.025f));
+    }
+
+    static void Bottle(FurnitureKit k, Vector3 at, float scale)
+    {
+        var glass = Plain(GlassColors[k.Int(0, GlassColors.Length - 1)], 0, 0.85f);
+        k.Shape(glass, k.Temp(Lathe(new[] { V(0.03f, 0), V(0.036f, 0.01f), V(0.036f, 0.16f), V(0.014f, 0.21f), V(0.012f, 0.27f), V(0.015f, 0.28f) }, 10)), at, default, scale);
+        k.Rod(Plain(Cork), at + Up * 0.27f * scale, at + Up * 0.3f * scale, 0.011f * scale);
+    }
+
+    // The guild's shield: dyed field, metal rim and a charge, facing -z.
+    static readonly Vector2[] ShieldOutline =
+        { V(-0.5f, 0.55f), V(0.5f, 0.55f), V(0.5f, 0.1f), V(0.42f, -0.2f), V(0.25f, -0.45f), V(0, -0.6f), V(-0.25f, -0.45f), V(-0.42f, -0.2f), V(-0.5f, 0.1f) };
+
+    static void Emblem(FurnitureKit k, Vector3 at, float size)
+    {
+        var outline = new Vector2[ShieldOutline.Length];
+        var rim = new Vector2[ShieldOutline.Length];
+        for (int i = 0; i < outline.Length; i++) { outline[i] = ShieldOutline[i] * size; rim[i] = ShieldOutline[i] * size * 1.1f; }
+        k.Shape(k.S.Metal, k.Temp(Extrude(rim, 0.012f)), at + new Vector3(0, 0, 0.008f));
+        k.Shape(k.S.Painted, k.Temp(Extrude(outline, 0.012f)), at + new Vector3(0, 0, -0.004f));
+        Charge(k, at + new Vector3(0, size * 0.02f, -0.02f), size * 0.55f);
+    }
+
+    internal static void HallEmblem(FurnitureKit k, float size) => Emblem(k, Vector3.zero, size);
+
+    // A heraldic charge on a surface facing -z: diamond, crossed swords, star or ring.
+    static void Charge(FurnitureKit k, Vector3 at, float size)
+    {
+        var f = k.Chance(0.5f) ? k.S.Trim : k.S.Metal;
+        switch (k.Int(0, 3))
+        {
+            case 0:
+                k.Box(f, at, new Vector3(size * 0.6f, size * 0.6f, 0.006f), new Vector3(0, 0, 45));
+                break;
+            case 1:
+                foreach (float a in new[] { -38f, 38f })
+                {
+                    var q = Quaternion.Euler(0, 0, a);
+                    k.Box(f, at + q * new Vector3(0, size * 0.1f, 0), new Vector3(size * 0.1f, size * 1.3f, 0.006f), new Vector3(0, 0, a));
+                    k.Box(f, at + q * new Vector3(0, -size * 0.35f, -0.002f), new Vector3(size * 0.38f, size * 0.07f, 0.008f), new Vector3(0, 0, a));
+                }
+                break;
+            case 2:
+                k.Box(f, at, new Vector3(size * 0.55f, size * 0.55f, 0.006f));
+                k.Box(f, at, new Vector3(size * 0.55f, size * 0.55f, 0.006f), new Vector3(0, 0, 45));
+                break;
+            default:
+                k.Shape(f, k.Temp(Ring(size * 0.4f, size * 0.06f, 20)), at);
+                k.Ball(f, at, new Vector3(size * 0.3f, size * 0.3f, 0.01f));
+                break;
+        }
+    }
+
+    // ---------- Tables, chairs and benches ----------
+
+    static void Table(FurnitureKit k) => TableAt(k, k.Range(1.2f, 1.8f), k.Range(0.78f, 1.0f), true);
+
+    // Returns the height of the top so callers can set things on it.
+    static float TableAt(FurnitureKit k, float length, float width, bool mayBeRound)
+    {
+        var s = k.S;
+        float height = k.Range(0.74f, 0.79f), top = k.Range(0.045f, 0.06f) * s.Heft, legH = height - top;
+        if (mayBeRound && k.Chance(0.2f))
+        {
+            float radius = Mathf.Min(length, width + 0.2f) / 2;
+            k.Shape(s.Wood, k.Temp(Lathe(new[] { V(radius, legH), V(radius, height) }, 24)), Vector3.zero);
+            k.Shape(s.Wood, k.Temp(Lathe(new[] { V(0.1f, 0.06f), V(0.07f, 0.25f), V(0.09f, 0.4f), V(0.055f, legH - 0.1f), V(0.12f, legH) }, 12)), Vector3.zero);
+            for (int i = 0; i < 4; i++)
+                k.Box(s.DarkWood, Quaternion.Euler(0, 45 + 90 * i, 0) * new Vector3(0.24f, 0.05f, 0), new Vector3(0.5f, 0.1f, 0.08f), new Vector3(0, 45 + 90 * i, 0));
+            return height;
+        }
+        int boards = k.Int(2, 5);
+        for (int i = 0; i < boards; i++)
+            k.Box(s.Wood, new Vector3(0, height - top / 2, -width / 2 + (i + 0.5f) * width / boards), new Vector3(length, top, width / boards - 0.004f));
+        float inset = k.Range(0.06f, 0.12f), thick = k.Range(0.065f, 0.085f) * s.Heft * (s.Legs == 2 ? 1.3f : 1);
+        float lx = length / 2 - inset - thick / 2, lz = width / 2 - inset - thick / 2;
+        if (s.Legs == 2 && k.Chance(0.6f))
+        {
+            // Trestles: a foot, a post and a cleat at each end, tied by a long stretcher.
+            foreach (float x in new[] { -lx, lx })
+            {
+                k.Box(s.DarkWood, new Vector3(x, 0.04f, 0), new Vector3(thick * 1.2f, 0.08f, width * 0.8f));
+                k.Box(s.Wood, new Vector3(x, legH / 2, 0), new Vector3(thick, legH - 0.1f, thick * 1.6f));
+                k.Box(s.DarkWood, new Vector3(x, legH - 0.03f, 0), new Vector3(thick * 1.1f, 0.06f, width * 0.85f));
+            }
+            k.Box(s.DarkWood, new Vector3(0, legH * 0.4f, 0), new Vector3(2 * lx, 0.07f, 0.05f));
+        }
+        else
+        {
+            var leg = LegMesh(k, legH, thick);
+            var xs = length > 1.6f ? new[] { -lx, 0, lx } : new[] { -lx, lx };
+            foreach (float x in xs)
+                foreach (float z in new[] { -lz, lz })
+                    k.Shape(s.Wood, leg, new Vector3(x, 0, z), new Vector3(0, 45, 0));
+            if (k.Chance(0.75f))
+            {
+                float apron = k.Range(0.07f, 0.12f), y = legH - apron / 2;
+                k.Box(s.Wood, new Vector3(0, y, -lz), new Vector3(2 * lx, apron, 0.025f));
+                k.Box(s.Wood, new Vector3(0, y, lz), new Vector3(2 * lx, apron, 0.025f));
+                k.Box(s.Wood, new Vector3(-lx, y, 0), new Vector3(0.025f, apron, 2 * lz));
+                k.Box(s.Wood, new Vector3(lx, y, 0), new Vector3(0.025f, apron, 2 * lz));
+                if (k.Chance(0.5f)) Carving(k, new Vector3(0, y, -lz - 0.014f), 2 * lx - 0.15f, apron * 0.5f);
+            }
+            if (k.Chance(0.5f))
+            {
+                float y = k.Range(0.12f, 0.2f);
+                k.Box(s.Wood, new Vector3(-lx, y, 0), new Vector3(0.035f, 0.035f, 2 * lz));
+                k.Box(s.Wood, new Vector3(lx, y, 0), new Vector3(0.035f, 0.035f, 2 * lz));
+                k.Box(s.Wood, new Vector3(0, y, 0), new Vector3(2 * lx, 0.035f, 0.035f));
+            }
+        }
+        if (s.Studded)
+            foreach (float x in new[] { -1f, 1f })
+                foreach (float z in new[] { -1f, 1f })
+                {
+                    k.Box(s.Metal, new Vector3(x * (length / 2 - 0.06f), height - top / 2, z * (width / 2 + 0.003f)), new Vector3(0.12f, top + 0.008f, 0.006f));
+                    k.Box(s.Metal, new Vector3(x * (length / 2 + 0.003f), height - top / 2, z * (width / 2 - 0.06f)), new Vector3(0.006f, top + 0.008f, 0.12f));
+                }
+        return height;
+    }
+
+    // The Table building: a table with matching chairs or benches around it and a few things on top.
+    static void TableSet(FurnitureKit k)
+    {
+        float length = k.Range(1.2f, 1.75f), width = k.Range(0.8f, 0.95f);
+        float height = TableAt(k, length, width, false);
+        bool benches = k.Chance(0.4f);
+        var chair = Design(k, false);
+        var bench = Bench(k, length, false);
+        foreach (int side in new[] { -1, 1 })
+        {
+            float yaw = side < 0 ? 180 : 0; // seats on -z face +z, and the other way round
+            if (benches)
+            {
+                k.Push(new Vector3(k.Range(-0.05f, 0.05f), 0, side * (width / 2 + bench.Depth / 2 + 0.1f)), yaw);
+                BenchAt(k, bench);
+                k.Pop();
+                continue;
+            }
+            int seats = length > 1.45f ? 2 : 1;
+            for (int i = 0; i < seats; i++)
+            {
+                float x = seats == 1 ? 0 : (i - 0.5f) * length / 2;
+                k.Push(new Vector3(x + k.Range(-0.06f, 0.06f), 0, side * (width / 2 + k.Range(0.18f, 0.3f))), yaw + k.Range(-10f, 10f));
+                ChairAt(k, chair);
+                k.Pop();
+            }
+        }
+        if (!benches)
+            foreach (int end in new[] { -1, 1 })
+                if (k.Chance(0.35f))
+                {
+                    k.Push(new Vector3(end * (length / 2 + 0.26f), 0, k.Range(-0.05f, 0.05f)), end * 90 + k.Range(-10f, 10f));
+                    ChairAt(k, chair);
+                    k.Pop();
+                }
+        Clutter(k, length / 2 - 0.15f, width / 2 - 0.12f, height);
+    }
+
+    static void Clutter(FurnitureKit k, float halfX, float halfZ, float y)
+    {
+        int mugs = k.Int(0, 3);
+        for (int i = 0; i < mugs; i++) Mug(k, new Vector3(k.Range(-halfX, halfX), y, k.Range(-halfZ, halfZ)));
+        if (k.Chance(0.5f))
+        {
+            var at = new Vector3(k.Range(-halfX, halfX) * 0.5f, y, k.Range(-halfZ, halfZ) * 0.5f);
+            k.Shape(k.S.Metal, k.Temp(Lathe(new[] { V(0.06f, 0), V(0.07f, 0.01f), V(0.02f, 0.02f), V(0.02f, 0.03f) }, 10)), at);
+            Candle(k, at + Up * 0.03f, k.Range(0.06f, 0.14f));
+        }
+        if (k.Chance(0.4f)) k.Shape(k.S.Wood, k.Temp(Lathe(new[] { V(0.1f, 0), V(0.13f, 0.02f) }, 14)), new Vector3(k.Range(-halfX, halfX), y, k.Range(-halfZ, halfZ)));
+    }
+
+    sealed class ChairShape
+    {
+        public float Seat, Height, Back, Thick, Rake;
+        public int BackType, Rails, Legs;
+        public bool Stool, Round, Cushion, Stretchers;
+        public Mesh Leg;
+    }
+
+    static void Chair(FurnitureKit k) => ChairAt(k, Design(k, false));
+
+    static ChairShape Design(FurnitureKit k, bool barStool)
+    {
+        var d = new ChairShape
+        {
+            Stool = barStool || k.Chance(0.3f),
+            Seat = k.Range(0.4f, 0.47f),
+            Height = barStool ? k.Range(0.68f, 0.76f) : k.Range(0.43f, 0.47f),
+            Back = k.Range(0.38f, 0.55f),
+            Thick = k.Range(0.035f, 0.045f) * k.S.Heft,
+            Rake = k.Range(0.03f, 0.08f),
+            BackType = k.Int(0, 2),
+            Rails = k.Int(2, 4),
+            Legs = k.Chance(0.5f) ? 3 : 4,
+            Round = k.Chance(0.6f),
+            Cushion = k.Chance(0.3f),
+            Stretchers = k.Chance(0.6f),
+        };
+        d.Leg = LegMesh(k, d.Height - 0.035f, d.Thick);
+        return d;
+    }
+
+    static void ChairAt(FurnitureKit k, ChairShape d)
+    {
+        var s = k.S;
+        float h = d.Height, t = d.Thick, half = d.Seat / 2;
+        if (d.Stool)
+        {
+            float r = half * 0.9f;
+            if (d.Round) k.Shape(s.Wood, k.Temp(Lathe(new[] { V(r, h - 0.04f), V(r, h) }, 16)), Vector3.zero);
+            else k.Box(s.Wood, new Vector3(0, h - 0.02f, 0), new Vector3(2 * r, 0.04f, 2 * r));
+            var feet = new List<Vector3>();
+            for (int i = 0; i < d.Legs; i++)
+            {
+                float a = 2 * Mathf.PI * (i + 0.5f) / d.Legs;
+                var dir = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                feet.Add(dir * r * 1.1f);
+                k.Rod(s.Wood, dir * r * 1.1f, dir * r * 0.65f + Up * (h - 0.04f), t / 2);
+            }
+            float ring = h * 0.35f, at = Mathf.Lerp(1.1f, 0.65f, ring / (h - 0.04f));
+            for (int i = 0; i < d.Legs; i++)
+                k.Rod(s.Wood, feet[i] / 1.1f * at + Up * ring, feet[(i + 1) % d.Legs] / 1.1f * at + Up * ring, t * 0.3f);
+            if (d.Cushion) k.Shape(s.Cloth, k.Temp(Lathe(new[] { V(r * 0.9f, h), V(r * 0.85f, h + 0.04f) }, 16)), Vector3.zero);
+            return;
+        }
+        k.Box(s.Wood, new Vector3(0, h - 0.0175f, 0), new Vector3(d.Seat, 0.035f, d.Seat));
+        float lx = half - t / 2 - 0.01f, back = half - t / 2;
+        foreach (float x in new[] { -lx, lx })
+        {
+            k.Shape(s.Wood, d.Leg, new Vector3(x, 0, -back), new Vector3(0, 45, 0));
+            k.Beam(s.Wood, new Vector3(x, 0, back), new Vector3(x, h + d.Back, back + d.Rake), t, t);
+        }
+        float Z(float y) => back + d.Rake * y / (h + d.Back);
+        float topY = h + d.Back - 0.05f, lowY = h + 0.08f;
+        k.Box(s.Wood, new Vector3(0, topY, Z(topY)), new Vector3(2 * lx, 0.08f, 0.025f));
+        if (d.BackType == 0)
+            for (int i = 0; i < d.Rails; i++)
+            {
+                float x = -lx + (i + 1) * 2 * lx / (d.Rails + 1);
+                k.Beam(s.Wood, new Vector3(x, lowY, Z(lowY)), new Vector3(x, topY, Z(topY)), 0.045f, 0.016f);
+            }
+        else if (d.BackType == 1)
+            for (int i = 0; i < d.Rails; i++)
+            {
+                float y = lowY + i * (topY - lowY) / d.Rails;
+                k.Box(s.Wood, new Vector3(0, y, Z(y)), new Vector3(2 * lx, 0.04f, 0.02f));
+            }
+        else
+        {
+            float y = (lowY + topY) / 2;
+            k.Box(s.Wood, new Vector3(0, y, Z(y)), new Vector3(2 * lx - 0.04f, topY - lowY - 0.06f, 0.02f));
+            k.Box(s.DarkWood, new Vector3(0, y + 0.03f, Z(y) - 0.012f), new Vector3(0.06f, 0.06f, 0.006f), new Vector3(0, 0, 45));
+        }
+        if (d.Stretchers)
+        {
+            k.Box(s.Wood, new Vector3(-lx, 0.15f, 0), new Vector3(0.025f, 0.025f, 2 * back));
+            k.Box(s.Wood, new Vector3(lx, 0.15f, 0), new Vector3(0.025f, 0.025f, 2 * back));
+            k.Box(s.Wood, new Vector3(0, 0.22f, -back), new Vector3(2 * lx, 0.025f, 0.025f));
+        }
+        if (d.Cushion) k.Box(s.Cloth, new Vector3(0, h + 0.022f, -0.01f), new Vector3(d.Seat - 0.05f, 0.045f, d.Seat - 0.06f));
+    }
+
+    sealed class BenchShape
+    {
+        public float Length, Depth, Height, Top;
+        public bool Slabs, Back;
+        public int Boards;
+    }
+
+    static void Bench(FurnitureKit k) => BenchAt(k, Bench(k, k.Range(1.2f, 2.2f), k.Chance(0.4f)));
+
+    static BenchShape Bench(FurnitureKit k, float length, bool back) => new BenchShape
+    {
+        Length = length,
+        Depth = k.Range(0.3f, 0.38f),
+        Height = k.Range(0.43f, 0.47f),
+        Top = 0.05f * k.S.Heft,
+        Slabs = k.Chance(0.5f),
+        Back = back,
+        Boards = k.Int(1, 2),
+    };
+
+    static void BenchAt(FurnitureKit k, BenchShape d)
+    {
+        var s = k.S;
+        float h = d.Height, l = d.Length, w = d.Depth;
+        for (int i = 0; i < d.Boards; i++)
+            k.Box(s.Wood, new Vector3(0, h - d.Top / 2, -w / 2 + (i + 0.5f) * w / d.Boards), new Vector3(l, d.Top, w / d.Boards - 0.004f));
+        float ex = l / 2 - 0.14f;
+        if (d.Slabs)
+        {
+            foreach (float x in new[] { -ex, ex })
+            {
+                k.Box(s.Wood, new Vector3(x, (h - d.Top) / 2, 0), new Vector3(0.05f * s.Heft, h - d.Top, w * 0.9f));
+                k.Box(s.DarkWood, new Vector3(x, 0.03f, 0), new Vector3(0.07f * s.Heft, 0.06f, w * 0.95f));
+            }
+            k.Box(s.DarkWood, new Vector3(0, 0.16f, 0), new Vector3(2 * ex, 0.07f, 0.03f));
+        }
+        else
+        {
+            var xs = l > 1.6f ? new[] { -ex, 0, ex } : new[] { -ex, ex };
+            foreach (float x in xs)
+                foreach (float z in new[] { -1f, 1f })
+                    k.Rod(s.Wood, new Vector3(x * 1.03f, 0, z * w * 0.55f), new Vector3(x, h - d.Top, z * (w / 2 - 0.06f)), 0.025f * s.Heft);
+        }
+        if (!d.Back) return;
+        foreach (float x in new[] { -ex, ex })
+            k.Beam(s.Wood, new Vector3(x, h - d.Top, w / 2 - 0.03f), new Vector3(x, h + 0.42f, w / 2 + 0.05f), 0.05f, 0.04f);
+        foreach (float y in new[] { h + 0.2f, h + 0.36f })
+            k.Box(s.Wood, new Vector3(0, y, w / 2 - 0.03f + 0.08f * (y - h + d.Top) / (0.42f + d.Top)), new Vector3(l - 0.12f, 0.08f, 0.025f));
+    }
+
+    // ---------- Reception and tavern ----------
+
+    static void Counter(FurnitureKit k)
+    {
+        var s = k.S;
+        float length = k.Range(4.8f, 6f), depth = k.Range(0.78f, 0.88f), height = k.Range(1.02f, 1.1f), top = 0.06f * s.Heft;
+        var topFinish = k.Chance(0.35f) ? s.Stone : s.DarkWood;
+        float front = -depth / 2 + 0.09f, frameZ = front - 0.015f;
+        k.Box(s.DarkWood, new Vector3(0, 0.06f, 0.01f), new Vector3(length - 0.02f, 0.12f, depth - 0.1f));
+        k.Box(s.Wood, new Vector3(0, height / 2, 0.03f), new Vector3(length - 0.06f, height - 0.02f, depth - 0.12f));
+        int panels = k.Int(3, 6), motif = k.Int(0, 3);
+        float pw = (length - 0.06f) / panels, mid = height / 2 + 0.035f;
+        k.Box(s.DarkWood, new Vector3(0, 0.17f, frameZ), new Vector3(length - 0.06f, 0.1f, 0.03f));
+        k.Box(s.DarkWood, new Vector3(0, height - 0.1f, frameZ), new Vector3(length - 0.06f, 0.1f, 0.03f));
+        for (int i = 0; i <= panels; i++)
+            k.Box(s.DarkWood, new Vector3(-length / 2 + 0.03f + i * pw, mid, frameZ), new Vector3(0.08f, height - 0.37f, 0.03f));
+        for (int i = 0; i < panels; i++)
+        {
+            float cx = -length / 2 + 0.03f + (i + 0.5f) * pw;
+            k.Box(s.Wood, new Vector3(cx, mid, front - 0.008f), new Vector3(pw - 0.14f, height - 0.5f, 0.016f));
+            var at = new Vector3(cx, mid, front - 0.02f);
+            if (motif == 0) k.Box(s.DarkWood, at, new Vector3(0.14f, 0.14f, 0.012f), new Vector3(0, 0, 45));
+            else if (motif == 1) k.Ball(s.DarkWood, at, new Vector3(0.16f, 0.16f, 0.024f));
+            else if (motif == 2)
+            {
+                k.Box(s.DarkWood, at, new Vector3(pw - 0.3f, 0.03f, 0.012f));
+                k.Box(s.DarkWood, at, new Vector3(0.03f, height - 0.65f, 0.012f));
+            }
+        }
+        k.Box(topFinish, new Vector3(0, height + top / 2, -0.025f), new Vector3(length + 0.06f, top, depth + 0.05f));
+        if (s.Studded)
+            foreach (float x in new[] { -1f, 1f })
+                k.Box(s.Metal, new Vector3(x * (length / 2 + 0.032f), height + top / 2, -0.025f), new Vector3(0.008f, top + 0.01f, depth + 0.06f));
+        for (int i = 0; i < panels; i++) // drawers on the receptionist's side
+        {
+            float cx = -length / 2 + 0.03f + (i + 0.5f) * pw;
+            k.Box(s.DarkWood, new Vector3(cx, height - 0.25f, depth / 2 - 0.02f), new Vector3(pw - 0.08f, 0.16f, 0.02f));
+            k.Ball(s.Metal, new Vector3(cx, height - 0.25f, depth / 2 - 0.002f), new Vector3(0.03f, 0.03f, 0.03f));
+        }
+        Emblem(k, new Vector3(0, height * 0.55f, frameZ - 0.04f), 0.36f);
+
+        // On top: the ledger, ink and quill, the bell and papers, in shuffled slots along the length.
+        float y = height + top;
+        var slots = new List<float>();
+        for (float x = -length / 2 + 0.4f; x < length / 2 - 0.3f; x += 0.6f) if (Mathf.Abs(x) > 0.3f) slots.Add(x);
+        for (int i = slots.Count - 1; i > 0; i--) { int j = k.Int(0, i); (slots[i], slots[j]) = (slots[j], slots[i]); }
+        int props = Mathf.Min(slots.Count, k.Int(3, 5));
+        for (int i = 0; i < props; i++)
+        {
+            var at = new Vector3(slots[i], y, k.Range(-0.15f, 0.05f));
+            switch (i % 5)
+            {
+                case 0: // open ledger
+                    k.Box(s.Cloth, at + Up * 0.006f, new Vector3(0.48f, 0.012f, 0.32f), new Vector3(0, k.Range(-8f, 8f), 0));
+                    k.Box(PaperOf(0), at + new Vector3(-0.11f, 0.018f, 0), new Vector3(0.21f, 0.014f, 0.29f), new Vector3(0, 0, 3));
+                    k.Box(PaperOf(0), at + new Vector3(0.11f, 0.018f, 0), new Vector3(0.21f, 0.014f, 0.29f), new Vector3(0, 0, -3));
+                    break;
+                case 1: // bell
+                    k.Shape(s.Metal, k.Temp(Lathe(new[] { V(0.06f, 0), V(0.05f, 0.02f), V(0.035f, 0.06f), V(0.012f, 0.085f), V(0.012f, 0.1f) }, 14)), at);
+                    k.Ball(s.Metal, at + Up * 0.105f, Vector3.one * 0.025f);
+                    break;
+                case 2: // ink and quill
+                    k.Shape(s.Soot, k.Temp(Lathe(new[] { V(0.035f, 0), V(0.035f, 0.05f), V(0.015f, 0.065f), V(0.015f, 0.07f) }, 10)), at);
+                    k.Rod(PaperOf(2), at + Up * 0.05f, at + new Vector3(0.08f, 0.28f, 0.05f), 0.006f);
+                    k.Box(PaperOf(2), at + new Vector3(0.06f, 0.22f, 0.04f), new Vector3(0.02f, 0.12f, 0.004f), new Vector3(0, -30, -16));
+                    break;
+                case 3: // stack of papers
+                    int sheets = k.Int(2, 6);
+                    for (int j = 0; j < sheets; j++)
+                        k.Box(PaperOf(k.Int(0, 3)), at + Up * (0.003f + 0.004f * j), new Vector3(0.21f, 0.004f, 0.29f), new Vector3(0, k.Range(-12f, 12f), 0));
+                    break;
+                default: // candle in its holder
+                    k.Shape(s.Metal, k.Temp(Lathe(new[] { V(0.06f, 0), V(0.07f, 0.01f), V(0.02f, 0.02f), V(0.02f, 0.04f) }, 10)), at);
+                    Candle(k, at + Up * 0.04f, k.Range(0.1f, 0.18f));
+                    break;
+            }
+        }
+    }
+
+    static void Bar(FurnitureKit k)
+    {
+        var s = k.S;
+        float length = k.Range(2.6f, 3.6f), depth = 0.7f, height = k.Range(1.05f, 1.12f), z0 = -0.25f;
+        k.Push(new Vector3(0, 0, z0), 0);
+        k.Box(s.DarkWood, new Vector3(0, 0.06f, 0.01f), new Vector3(length - 0.02f, 0.12f, depth - 0.1f));
+        k.Box(s.Wood, new Vector3(0, height / 2, 0.05f), new Vector3(length - 0.04f, height - 0.08f, depth - 0.2f));
+        int boards = Mathf.RoundToInt(length / 0.16f);
+        for (int i = 0; i < boards; i++)
+            k.Box(s.Wood, new Vector3(-length / 2 + (i + 0.5f) * length / boards, height / 2, -depth / 2 + 0.07f), new Vector3(length / boards - 0.006f, height - 0.08f, 0.04f));
+        k.Box(s.DarkWood, new Vector3(0, height - 0.03f, -depth / 2 + 0.035f), new Vector3(length, 0.06f, 0.05f));
+        k.Box(s.DarkWood, new Vector3(0, height + 0.03f, -0.03f), new Vector3(length + 0.1f, 0.06f, depth + 0.08f));
+        k.Rod(s.Metal, new Vector3(-length / 2 + 0.1f, 0.16f, -depth / 2 - 0.1f), new Vector3(length / 2 - 0.1f, 0.16f, -depth / 2 - 0.1f), 0.018f);
+        for (int i = 0; i < 3; i++)
+        {
+            float x = -length / 2 + 0.2f + i * (length - 0.4f) / 2;
+            k.Rod(s.Metal, new Vector3(x, 0.16f, -depth / 2 - 0.1f), new Vector3(x, 0.16f, -depth / 2 + 0.05f), 0.01f);
+        }
+        int mugs = k.Int(2, 5);
+        for (int i = 0; i < mugs; i++) Mug(k, new Vector3(k.Range(-length / 2 + 0.2f, length / 2 - 0.2f), height + 0.06f, k.Range(-0.2f, 0.1f)));
+        if (k.Chance(0.6f)) Bottle(k, new Vector3(k.Range(-length / 2 + 0.2f, length / 2 - 0.2f), height + 0.06f, 0.1f), 1f);
+        k.Pop();
+
+        // Behind: a rack with kegs lying on a cradle, tapped towards the bar, and shelves of bottles and mugs.
+        float rz = z0 + depth / 2 + 0.75f, post = 0.07f * s.Heft, rackH = k.Range(1.8f, 2.1f);
+        foreach (float x in new[] { -length / 2 + 0.05f, length / 2 - 0.05f })
+            foreach (float z in new[] { rz - 0.2f, rz + 0.2f })
+                k.Box(s.DarkWood, new Vector3(x, rackH / 2, z), new Vector3(post, rackH, post));
+        foreach (float z in new[] { rz - 0.14f, rz + 0.14f })
+            k.Box(s.DarkWood, new Vector3(0, 0.35f, z), new Vector3(length - 0.1f, 0.06f, 0.06f));
+        int kegs = length > 3.1f ? 3 : 2;
+        float kr = k.Range(0.2f, 0.24f), kh = 0.5f;
+        for (int i = 0; i < kegs; i++)
+            BarrelAt(k, new Vector3(-length / 2 + (i + 0.5f) * length / kegs, 0.38f + kr, rz + kh / 2), Quaternion.Euler(-90, 0, 0), kh, kr, false, true);
+        foreach (float y in new[] { 1.05f, 1.5f })
+        {
+            k.Box(s.Wood, new Vector3(0, y, rz), new Vector3(length - 0.1f, 0.04f, 0.42f));
+            float x = -length / 2 + 0.15f;
+            while (x < length / 2 - 0.15f)
+            {
+                if (k.Chance(0.6f)) Bottle(k, new Vector3(x, y + 0.02f, rz + k.Range(-0.08f, 0.08f)), k.Range(0.8f, 1.1f));
+                else Mug(k, new Vector3(x, y + 0.02f, rz + k.Range(-0.08f, 0.08f)));
+                x += k.Range(0.1f, 0.22f);
+            }
+        }
+        k.Box(s.DarkWood, new Vector3(0, rackH, rz), new Vector3(length + 0.04f, 0.05f, 0.5f));
+
+        var stool = Design(k, true);
+        int stools = Mathf.Min(k.Int(2, 4), Mathf.FloorToInt(length / 0.7f));
+        for (int i = 0; i < stools; i++)
+        {
+            k.Push(new Vector3(-length / 2 + (i + 0.5f) * length / stools + k.Range(-0.08f, 0.08f), 0, z0 - depth / 2 - 0.34f), k.Range(0, 90f));
+            ChairAt(k, stool);
+            k.Pop();
+        }
+    }
+
+    // Freestanding notice board on two posts: planks or cork, a frame, a little roof or a carved header, and the paper notices.
+    static void MissionBoard(FurnitureKit k)
+    {
+        var s = k.S;
+        float w = k.Range(1.5f, 2.1f), h = k.Range(1.0f, 1.25f), bottom = k.Range(0.8f, 0.95f), top = bottom + h, post = 0.09f * s.Heft;
+        foreach (float side in new[] { -1f, 1f })
+        {
+            float x = side * (w / 2 + 0.07f + post / 2);
+            k.Box(s.DarkWood, new Vector3(x, (top + 0.2f) / 2, 0), new Vector3(post, top + 0.2f, post));
+            k.Box(s.DarkWood, new Vector3(x, 0.05f, 0), new Vector3(post * 1.2f, 0.1f, 0.6f));
+            foreach (float z in new[] { -1f, 1f })
+                k.Beam(s.DarkWood, new Vector3(x, 0.1f, z * 0.24f), new Vector3(x, 0.45f, z * post / 2), 0.05f, 0.05f);
+        }
+        if (k.Chance(0.4f)) k.Box(Tinted(Cork, Plaster, 0.3f, 0.05f), new Vector3(0, bottom + h / 2, 0), new Vector3(w, h, 0.03f));
+        else
+        {
+            int n = Mathf.RoundToInt(w / 0.17f);
+            for (int i = 0; i < n; i++) k.Box(s.Wood, new Vector3(-w / 2 + (i + 0.5f) * w / n, bottom + h / 2, 0), new Vector3(w / n - 0.005f, h, 0.03f));
+        }
+        k.Box(s.DarkWood, new Vector3(0, top + 0.035f, -0.01f), new Vector3(w + 0.14f, 0.07f, 0.06f));
+        k.Box(s.DarkWood, new Vector3(0, bottom - 0.035f, -0.01f), new Vector3(w + 0.14f, 0.07f, 0.06f));
+        foreach (float side in new[] { -1f, 1f }) k.Box(s.DarkWood, new Vector3(side * (w / 2 + 0.035f), bottom + h / 2, -0.01f), new Vector3(0.07f, h, 0.06f));
+        if (k.Chance(0.5f))
+            foreach (float side in new[] { -1f, 1f })
+                k.Box(s.Wood, new Vector3(side * (w / 2 + 0.2f) * 0.5f, top + 0.27f, 0), new Vector3((w + 0.4f) * 0.55f, 0.03f, 0.36f), new Vector3(0, 0, -side * 18));
+        else
+        {
+            k.Box(s.DarkWood, new Vector3(0, top + 0.16f, 0), new Vector3(w * 0.6f, 0.18f, 0.05f));
+            Carving(k, new Vector3(0, top + 0.16f, -0.03f), w * 0.5f, 0.08f);
+        }
+
+        // The notices: a shuffled grid of cells, each paper a little crooked, pinned, with lines of writing and now and then a wax seal.
+        int cols = Mathf.Max(2, Mathf.RoundToInt(w / 0.3f)), rows = Mathf.Max(2, Mathf.RoundToInt(h / 0.36f));
+        var cells = new List<int>();
+        for (int i = 0; i < cols * rows; i++) cells.Add(i);
+        for (int i = cells.Count - 1; i > 0; i--) { int j = k.Int(0, i); (cells[i], cells[j]) = (cells[j], cells[i]); }
+        int papers = Mathf.Min(cells.Count, k.Int(6, 12));
+        for (int i = 0; i < papers; i++)
+        {
+            int c = cells[i] % cols, r = cells[i] / cols;
+            float pw = k.Range(0.17f, 0.24f), ph = k.Range(0.2f, 0.29f);
+            var at = new Vector3(-w / 2 + (c + 0.5f) * w / cols + k.Range(-0.03f, 0.03f), bottom + (r + 0.5f) * h / rows + k.Range(-0.03f, 0.03f), -0.017f - 0.003f * i);
+            k.Push(at, Quaternion.Euler(0, 0, k.Range(-7f, 7f)));
+            k.Box(PaperOf(k.Int(0, 3)), Vector3.zero, new Vector3(pw, ph, 0.002f));
+            k.Box(s.Ink, new Vector3(0, ph * 0.36f, -0.0015f), new Vector3(pw * 0.6f, 0.018f, 0.001f));
+            for (float y = ph * 0.22f; y > -ph / 2 + 0.035f; y -= 0.032f)
+                k.Box(s.Ink, new Vector3(k.Range(-0.01f, 0.01f), y, -0.0015f), new Vector3(pw * k.Range(0.5f, 0.8f), 0.007f, 0.001f));
+            if (k.Chance(0.25f)) k.Ball(Plain(Wax, 0, 0.6f), new Vector3(pw * 0.25f, -ph * 0.36f, -0.003f), new Vector3(0.035f, 0.035f, 0.006f));
+            k.Ball(s.Metal, new Vector3(0, ph / 2 - 0.02f, -0.003f), new Vector3(0.016f, 0.016f, 0.008f));
+            k.Pop();
+        }
+    }
+
+    // ---------- Storage ----------
+
+    static void Bookcase(FurnitureKit k)
+    {
+        var s = k.S;
+        float w = k.Range(0.9f, 1.4f), h = k.Range(1.7f, 2.2f), d = k.Range(0.3f, 0.4f), t = 0.04f * s.Heft, cz = -d / 2;
+        foreach (float x in new[] { -(w / 2 - t / 2), w / 2 - t / 2 })
+            k.Box(s.Wood, new Vector3(x, h / 2, cz), new Vector3(t, h, d));
+        k.Box(s.Wood, new Vector3(0, h - t / 2, cz), new Vector3(w, t, d));
+        if (k.Chance(0.6f)) k.Box(s.DarkWood, new Vector3(0, h + 0.03f, cz - 0.01f), new Vector3(w + 0.06f, 0.06f, d + 0.02f));
+        k.Box(s.DarkWood, new Vector3(0, 0.05f, cz - 0.005f), new Vector3(w - 2 * t, 0.1f, d - 0.01f));
+        k.Box(s.DarkWood, new Vector3(0, h / 2, -0.01f), new Vector3(w - 2 * t, h, 0.02f));
+        int shelves = k.Int(3, 5);
+        float gap = (h - t - 0.1f) / shelves;
+        for (int i = 0; i < shelves; i++)
+        {
+            float y = 0.1f + i * gap;
+            if (i > 0) k.Box(s.Wood, new Vector3(0, y - 0.0125f, cz), new Vector3(w - 2 * t, 0.025f, d - 0.02f));
+            Shelf(k, -w / 2 + t, w / 2 - t, y, gap - 0.04f, d);
+        }
+    }
+
+    // Fills one shelf from left to right: books (a few leaning), gaps, jars, now and then a pile of scrolls.
+    static void Shelf(FurnitureKit k, float x0, float x1, float y, float room, float d)
+    {
+        var s = k.S;
+        if (k.Chance(0.15f))
+        {
+            int rows = Mathf.Min(3, Mathf.FloorToInt(room / 0.06f));
+            for (int r = 0; r < rows; r++)
+                for (float x = x0 + 0.05f + r * 0.03f; x < x1 - 0.05f - r * 0.03f; x += 0.06f)
+                    k.Rod(PaperOf(k.Int(0, 3)), new Vector3(x, y + 0.03f + r * 0.052f, -d + 0.03f), new Vector3(x, y + 0.03f + r * 0.052f, -0.04f), 0.027f);
+            return;
+        }
+        float at = x0 + 0.01f;
+        while (at < x1 - 0.03f)
+        {
+            float roll = (float)k.R.NextDouble();
+            if (roll < 0.1f) { at += k.Range(0.05f, 0.15f); continue; }
+            if (roll < 0.17f && x1 - at > 0.12f)
+            {
+                float jar = k.Range(0.035f, 0.05f);
+                if (k.Chance(0.5f)) Bottle(k, new Vector3(at + jar, y, -d / 2), Mathf.Min(1f, room / 0.3f));
+                else k.Shape(Plain(GlassColors[k.Int(0, 3)], 0, 0.8f), k.Temp(Lathe(new[] { V(jar, 0), V(jar, room * 0.5f), V(jar * 0.7f, room * 0.55f), V(jar * 0.75f, room * 0.6f) }, 10)), new Vector3(at + jar, y, -d / 2));
+                at += 2 * jar + 0.02f;
+                continue;
+            }
+            float bw = k.Range(0.025f, 0.06f), bh = Mathf.Min(room, k.Range(0.16f, 0.3f)), bd = Mathf.Min(d - 0.05f, k.Range(0.15f, 0.26f));
+            if (at + bw > x1) break;
+            var center = new Vector3(at + bw / 2, y + bh / 2, -d + 0.03f + bd / 2);
+            k.Box(Book(k.Int(0, BookColors.Length - 1)), center, new Vector3(bw, bh, bd), new Vector3(0, 0, roll > 0.96f ? -8 : 0));
+            if (k.Chance(0.3f)) k.Box(s.Trim, new Vector3(center.x, y + bh * 0.85f, -d + 0.029f), new Vector3(bw + 0.002f, 0.012f, 0.003f));
+            at += bw + 0.003f;
+        }
+    }
+
+    static void Barrels(FurnitureKit k)
+    {
+        float h = k.Range(0.75f, 1.0f), r = k.Range(0.26f, 0.34f);
+        if (!k.Chance(0.45f))
+        {
+            BarrelAt(k, Vector3.zero, Quaternion.identity, h, r, k.Chance(0.3f));
+            return;
+        }
+        float h2 = h * k.Range(0.75f, 1f), r2 = r * k.Range(0.8f, 1f), shift = (r2 - r) / 2;
+        BarrelAt(k, new Vector3(-r - 0.01f - shift, 0, 0), Quaternion.Euler(0, k.Range(0, 360f), 0), h, r, k.Chance(0.3f));
+        BarrelAt(k, new Vector3(r2 + 0.01f - shift, 0, k.Range(-0.1f, 0.1f)), Quaternion.Euler(0, k.Range(0, 360f), 0), h2, r2, false);
+        if (k.Chance(0.4f)) BarrelAt(k, new Vector3(-r - 0.01f - shift, h, 0), Quaternion.Euler(0, k.Range(0, 360f), 0), h * 0.45f, r * 0.6f, false);
+    }
+
+    // Staves as the flat faces of a 16-sided bulging lathe, two to four iron hoops, an optional spigot (or a tap in the lid for kegs).
+    static void BarrelAt(FurnitureKit k, Vector3 at, Quaternion rotation, float h, float r, bool spigot, bool lidTap = false)
+    {
+        var s = k.S;
+        float bulge = k.Range(0.06f, 0.14f);
+        float Radius(float y) => r * (1 + bulge * Mathf.Sin(Mathf.PI * y / h));
+        var profile = new List<Vector2> { V(r * 0.93f, 0), V(r, 0.03f) };
+        for (int i = 1; i < 8; i++) profile.Add(V(Radius(h * i / 8), h * i / 8));
+        profile.Add(V(r, h - 0.03f));
+        profile.Add(V(r * 0.93f, h));
+        k.Add(s.Wood, k.Temp(Lathe(profile, 16, true)), at, rotation, Vector3.one);
+        k.Add(s.DarkWood, k.Temp(Lathe(new[] { V(r * 0.8f, h - 0.004f), V(r * 0.8f, h + 0.004f) }, 16)), at, rotation, Vector3.one);
+        var hoops = k.Chance(0.5f) ? new[] { 0.1f, 0.9f } : new[] { 0.08f, 0.3f, 0.7f, 0.92f };
+        foreach (float t in hoops)
+        {
+            float y = t * h, band = Radius(y) + 0.006f;
+            k.Add(s.Metal, k.Temp(Lathe(new[] { V(band, y - 0.022f), V(band, y + 0.022f) }, 16, true)), at, rotation, Vector3.one);
+        }
+        if (spigot)
+        {
+            float y = h * 0.18f, front = Radius(y);
+            k.Rod(s.Metal, at + rotation * new Vector3(0, y, -front + 0.01f), at + rotation * new Vector3(0, y, -front - 0.08f), 0.014f);
+            k.Rod(s.Metal, at + rotation * new Vector3(0, y, -front - 0.06f), at + rotation * new Vector3(0, y + 0.05f, -front - 0.06f), 0.008f);
+        }
+        if (lidTap)
+        {
+            k.Rod(s.Metal, at + rotation * new Vector3(0, h - 0.01f, 0), at + rotation * new Vector3(0, h + 0.09f, 0), 0.016f);
+            k.Rod(s.Wood, at + rotation * new Vector3(0, h + 0.07f, 0), at + rotation * new Vector3(0.0f, h + 0.07f, 0) + Up * 0.08f, 0.012f);
+        }
+    }
+
+    static void Crates(FurnitureKit k)
+    {
+        float w = k.Range(0.55f, 0.85f), h = k.Range(0.45f, 0.75f), d = k.Range(0.5f, 0.8f);
+        CrateAt(k, Vector3.zero, k.Range(-5f, 5f), w, h, d);
+        if (k.Chance(0.6f))
+        {
+            float w2 = k.Range(0.4f, 0.65f);
+            CrateAt(k, new Vector3(w / 2 + w2 / 2 + 0.06f, 0, k.Range(-0.15f, 0.15f)), k.Range(-15f, 15f), w2, k.Range(0.35f, 0.6f), k.Range(0.4f, 0.65f));
+        }
+        if (k.Chance(0.5f))
+            CrateAt(k, new Vector3(k.Range(-0.06f, 0.06f), h, k.Range(-0.05f, 0.05f)), k.Range(-20f, 20f), Mathf.Min(w, k.Range(0.35f, 0.55f)), k.Range(0.3f, 0.45f), Mathf.Min(d, k.Range(0.35f, 0.55f)));
+        if (k.Chance(0.4f))
+        {
+            var at = new Vector3(-w / 2 - 0.24f, 0, k.Range(-0.15f, 0.15f));
+            var sack = Tinted(Linen, Weave, 0.3f, 0.05f);
+            k.Ball(sack, at + Up * 0.22f, new Vector3(0.44f, 0.46f, 0.4f));
+            k.Ball(sack, at + Up * 0.47f, new Vector3(0.12f, 0.1f, 0.12f));
+        }
+    }
+
+    // Boarded box with darker battens on every edge, a diagonal brace on the long faces, iron corners on studded styles.
+    static void CrateAt(FurnitureKit k, Vector3 at, float yaw, float w, float h, float d)
+    {
+        var s = k.S;
+        const float B = 0.05f, T = 0.02f;
+        k.Push(at, yaw);
+        k.Box(s.Wood, new Vector3(0, h / 2, 0), new Vector3(w - 0.024f, h - 0.024f, d - 0.024f));
+        foreach (float x in new[] { -1f, 1f })
+            foreach (float z in new[] { -1f, 1f })
+                k.Box(s.DarkWood, new Vector3(x * (w / 2 - B / 2), h / 2, z * (d / 2 - B / 2)), new Vector3(B, h, B));
+        foreach (float y in new[] { B / 2, h - B / 2 })
+            foreach (float side in new[] { -1f, 1f })
+            {
+                k.Box(s.DarkWood, new Vector3(0, y, side * (d / 2 - T / 2)), new Vector3(w - 2 * B, B, T));
+                k.Box(s.DarkWood, new Vector3(side * (w / 2 - T / 2), y, 0), new Vector3(T, B, d - 2 * B));
+            }
+        if (k.Chance(0.6f))
+        {
+            float a = Mathf.Atan2(h - 2 * B, w - 2 * B) * Mathf.Rad2Deg, len = Mathf.Sqrt((h - 2 * B) * (h - 2 * B) + (w - 2 * B) * (w - 2 * B)) - 0.04f;
+            foreach (float side in new[] { -1f, 1f })
+                k.Box(s.DarkWood, new Vector3(0, h / 2, side * (d / 2 - T / 2)), new Vector3(len, B * 0.8f, T), new Vector3(0, 0, side * a));
+        }
+        else if (k.Chance(0.5f)) k.Box(s.Ink, new Vector3(0, h / 2, -d / 2 + 0.011f), new Vector3(0.12f, 0.12f, 0.004f), new Vector3(0, 0, 45));
+        if (s.Studded)
+            foreach (float x in new[] { -1f, 1f })
+                foreach (float z in new[] { -1f, 1f })
+                    k.Box(s.Metal, new Vector3(x * (w / 2 - 0.02f), h - 0.03f, z * (d / 2 - 0.02f)), new Vector3(0.07f, 0.07f, 0.07f));
+        k.Pop();
+    }
+
+    static void WeaponRack(FurnitureKit k)
+    {
+        var s = k.S;
+        float w = k.Range(1.2f, 1.8f), h = k.Range(1.5f, 1.8f), post = 0.07f * s.Heft;
+        foreach (float x in new[] { -w / 2, w / 2 })
+        {
+            k.Box(s.DarkWood, new Vector3(x, h / 2, 0.1f), new Vector3(post, h, post));
+            k.Box(s.DarkWood, new Vector3(x, 0.04f, 0), new Vector3(post * 1.2f, 0.08f, 0.5f));
+        }
+        k.Box(s.Wood, new Vector3(0, 0.07f, 0), new Vector3(w, 0.05f, 0.36f));
+        k.Box(s.Wood, new Vector3(0, 0.38f, -0.04f), new Vector3(w, 0.05f, 0.1f));
+        k.Box(s.Wood, new Vector3(0, h - 0.28f, 0.06f), new Vector3(w, 0.07f, 0.07f));
+        k.Box(s.DarkWood, new Vector3(0, h, 0.1f), new Vector3(w + 0.14f, 0.06f, 0.12f));
+        int n = k.Int(3, 6);
+        bool shield = k.Chance(0.6f);
+        for (int i = 0; i < (shield ? n - 1 : n); i++)
+        {
+            var foot = new Vector3(-w / 2 + (i + 0.5f) * w / n, 0.095f, -0.04f);
+            var dir = (new Vector3(foot.x, h - 0.28f, 0.02f) - foot).normalized;
+            RackWeapon(k, k.Int(0, 3), foot, dir);
+        }
+        if (shield)
+        {
+            float r = k.Range(0.26f, 0.34f);
+            var at = new Vector3(-w / 2 + (n - 0.5f) * w / n, 0.095f + r, -0.1f);
+            Shield(k, at, r, Quaternion.Euler(-80, 0, 0));
+        }
+    }
+
+    // Spear, sword (point down), axe or mace standing in the rack along dir.
+    static void RackWeapon(FurnitureKit k, int kind, Vector3 foot, Vector3 dir)
+    {
+        var s = k.S;
+        var along = Quaternion.FromToRotation(Up, dir);
+        switch (kind)
+        {
+            case 0:
+                float len = k.Range(1.7f, 2.0f);
+                k.Rod(s.Wood, foot, foot + dir * len, 0.015f);
+                k.Add(s.Metal, k.Temp(Lathe(new[] { V(0.012f, 0), V(0.035f, 0.07f), V(0, 0.24f) }, 4, true)), foot + dir * len, along, Vector3.one);
+                break;
+            case 1:
+                float blade = k.Range(0.75f, 0.95f);
+                k.Add(s.Metal, k.Temp(Lathe(new[] { V(0, 0), V(0.03f, 0.08f), V(0.032f, blade) }, 4, true)), foot, along, new Vector3(1, 1, 0.25f));
+                k.Add(s.Metal, cube, foot + dir * blade, along, new Vector3(k.Range(0.16f, 0.24f), 0.025f, 0.03f));
+                k.Rod(Plain(Leather), foot + dir * blade, foot + dir * (blade + 0.18f), 0.016f);
+                k.Ball(s.Metal, foot + dir * (blade + 0.2f), Vector3.one * 0.04f);
+                break;
+            case 2:
+                float handle = k.Range(0.8f, 1.1f);
+                k.Rod(s.Wood, foot, foot + dir * handle, 0.018f);
+                var head = new[] { V(0, 0.06f), V(0.06f, 0.06f), V(0.17f, 0.13f), V(0.2f, 0), V(0.17f, -0.12f), V(0.06f, -0.05f), V(0, -0.05f) };
+                k.Add(s.Metal, k.Temp(Extrude(head, 0.01f)), foot + dir * (handle - 0.08f), along * Quaternion.Euler(0, 90, 0), Vector3.one);
+                break;
+            default:
+                float shaft = k.Range(0.65f, 0.85f);
+                k.Rod(s.Wood, foot, foot + dir * shaft, 0.017f);
+                k.Ball(s.Metal, foot + dir * (shaft + 0.04f), Vector3.one * 0.11f);
+                for (int i = 0; i < 6; i++)
+                    k.Add(s.Metal, cube, foot + dir * (shaft + 0.04f), along * Quaternion.Euler(0, i * 30, 0), new Vector3(0.15f, 0.08f, 0.012f));
+                break;
+        }
+    }
+
+    // A round shield, its face along the rotated +y: painted field, metal rim and boss, sometimes a cross.
+    static void Shield(FurnitureKit k, Vector3 at, float r, Quaternion rotation)
+    {
+        var s = k.S;
+        k.Add(k.Chance(0.5f) ? s.Painted : s.Wood, k.Temp(Lathe(new[] { V(r, 0), V(r, 0.012f), V(r * 0.6f, 0.035f), V(0.0001f, 0.045f) }, 20)), at, rotation, Vector3.one);
+        k.Add(s.Metal, k.Temp(Lathe(new[] { V(r + 0.01f, -0.005f), V(r + 0.01f, 0.02f), V(r - 0.02f, 0.02f) }, 20)), at, rotation, Vector3.one);
+        k.Ball(s.Metal, at + rotation * (Up * 0.04f), new Vector3(0.12f, 0.12f, 0.12f));
+        if (k.Chance(0.5f))
+            foreach (float a in new[] { 0f, 90f })
+                k.Add(s.Trim, cube, at + rotation * (Up * 0.03f), rotation * Quaternion.Euler(0, a, 0), new Vector3(2 * r * 0.85f, 0.02f, 0.06f));
+    }
+
+    // ---------- Magic and display ----------
+
+    static void Crystal(FurnitureKit k)
+    {
+        var s = k.S;
+        var color = CrystalColors[k.Int(0, CrystalColors.Length - 1)];
+        Finish glow = Glow(color, 1.6f), runes = Glow(color, 1.1f);
+        k.Box(s.Stone, new Vector3(0, 0.06f, 0), new Vector3(0.72f, 0.12f, 0.72f));
+        k.Box(s.Stone, new Vector3(0, 0.16f, 0), new Vector3(0.56f, 0.08f, 0.56f));
+        float r = k.Range(0.12f, 0.17f), colH = k.Range(0.62f, 0.8f), topY = 0.2f + colH;
+        int sides = k.Chance(0.5f) ? 8 : 12, bands = k.Int(1, 3);
+        var column = new List<Vector2> { V(r * 1.5f, 0.2f), V(r * 1.2f, 0.26f), V(r, 0.32f) };
+        for (int b = 0; b < bands; b++)
+        {
+            float y = 0.32f + (b + 1) * (colH - 0.22f) / (bands + 1);
+            column.Add(V(r, y - 0.03f)); column.Add(V(r * 1.18f, y - 0.012f)); column.Add(V(r * 1.18f, y + 0.012f)); column.Add(V(r, y + 0.03f));
+        }
+        column.Add(V(r, topY - 0.1f)); column.Add(V(r * 1.6f, topY - 0.03f)); column.Add(V(r * 1.9f, topY));
+        k.Shape(s.Stone, k.Temp(Lathe(column, sides, sides == 8)), Vector3.zero);
+        int marks = k.Int(5, 8);
+        for (int i = 0; i < marks; i++)
+        {
+            float a = 2 * Mathf.PI * i / marks;
+            var at = new Vector3(Mathf.Cos(a) * (r + 0.003f), 0.2f + colH * k.Range(0.35f, 0.5f), Mathf.Sin(a) * (r + 0.003f));
+            k.Box(runes, at, new Vector3(0.012f, k.Range(0.04f, 0.07f), 0.02f), new Vector3(0, -a * Mathf.Rad2Deg, k.Range(-20f, 20f)));
+        }
+        float ch = k.Range(0.32f, 0.48f), cr = k.Range(0.1f, 0.15f), gemY = topY + 0.06f;
+        int claws = k.Int(3, 4);
+        for (int i = 0; i < claws; i++)
+        {
+            float a = 2 * Mathf.PI * i / claws;
+            var dir = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+            var path = new[] { dir * r * 1.7f + Up * topY, dir * cr * 1.4f + Up * (gemY + ch * 0.12f), dir * cr * 1.05f + Up * (gemY + ch * 0.3f), dir * cr * 0.7f + Up * (gemY + ch * 0.42f) };
+            k.Shape(s.Metal, k.Temp(Tube(path, 0.014f, 0.006f, 6)), Vector3.zero);
+        }
+        k.Shape(glow, k.Temp(Lathe(new[] { V(0, 0), V(cr, ch * 0.3f), V(cr * 0.9f, ch * 0.62f), V(0, ch) }, k.Chance(0.5f) ? 6 : 8, true)), Up * gemY, new Vector3(k.Range(-6f, 6f), k.Range(0, 60f), k.Range(-6f, 6f)));
+        k.Shape(runes, k.Temp(Ring(cr * 2.3f, 0.007f, 28)), Up * (gemY + ch * 0.45f), new Vector3(90 + k.Range(-15f, 15f), k.Range(0, 180f), 0));
+        k.Light(Up * (gemY + ch * 0.5f), color, 4f, 1.5f);
+    }
+
+    // The display stand: its top is always at 1 m, where the weapon model's grip floats 0.6 m above.
+    static void Pedestal(FurnitureKit k)
+    {
+        var s = k.S;
+        bool stone = k.Chance(0.5f);
+        var body = stone ? s.Stone : s.Wood;
+        k.Box(s.Stone, new Vector3(0, 0.05f, 0), new Vector3(0.74f, 0.1f, 0.74f));
+        k.Box(body, new Vector3(0, 0.14f, 0), new Vector3(0.6f, 0.08f, 0.6f));
+        float r = k.Range(0.13f, 0.18f);
+        int sides = k.Pick(4, 8, 12);
+        var profile = new List<Vector2> { V(r * 1.3f, 0.18f), V(r, 0.26f) };
+        if (k.Chance(0.6f)) { profile.Add(V(r, 0.5f)); profile.Add(V(r * 1.2f, 0.52f)); profile.Add(V(r * 1.2f, 0.56f)); profile.Add(V(r, 0.58f)); }
+        profile.Add(V(r, 0.84f));
+        profile.Add(V(r * 1.4f, 0.9f));
+        k.Shape(body, k.Temp(Lathe(profile, sides, sides < 12)), Vector3.zero, new Vector3(0, sides == 4 ? 45 : 0, 0));
+        k.Box(body, new Vector3(0, 0.92f, 0), new Vector3(0.5f, 0.04f, 0.5f));
+        k.Box(stone ? s.Stone : s.DarkWood, new Vector3(0, 0.97f, 0), new Vector3(0.64f, 0.06f, 0.64f));
+        if (s.Studded)
+            foreach (float x in new[] { -1f, 1f })
+                foreach (float z in new[] { -1f, 1f })
+                    k.Box(s.Metal, new Vector3(x * 0.31f, 0.97f, z * 0.31f), new Vector3(0.05f, 0.064f, 0.05f));
+        if (k.Chance(0.6f))
+        {
+            var cloth = k.Chance(0.5f) ? s.Cloth : s.Cloth2;
+            k.Box(cloth, new Vector3(0, 1.002f, 0), new Vector3(0.22f, 0.004f, 0.648f));
+            k.Box(cloth, new Vector3(0, 0.93f, -0.324f), new Vector3(0.22f, 0.14f, 0.004f));
+            k.Box(s.Trim, new Vector3(0, 0.855f, -0.325f), new Vector3(0.22f, 0.02f, 0.005f));
+        }
+    }
+
+    // ---------- Light and fire ----------
+
+    // Hangs from the roof's tie beams (underside at 3.85 m); the one real light of the piece, warm and without shadows.
+    static void Chandelier(FurnitureKit k)
+    {
+        var s = k.S;
+        float y = k.Range(2.7f, 3.05f), radius = k.Range(0.5f, 0.85f), hook = y + k.Range(0.45f, 0.65f);
+        bool wheel = k.Chance(0.55f);
+        k.Shape(wheel ? s.DarkWood : s.Metal, k.Temp(Ring(radius, wheel ? 0.045f : 0.02f, 24)), Up * y, new Vector3(90, 0, 0));
+        if (wheel)
+        {
+            for (int i = 0; i < 2; i++) k.Box(s.DarkWood, Up * y, new Vector3(2 * radius, 0.04f, 0.05f), new Vector3(0, 45 + 90 * i, 0));
+            k.Ball(s.DarkWood, Up * y, Vector3.one * 0.12f);
+        }
+        else
+        {
+            k.Shape(s.Metal, k.Temp(Ring(radius * 0.45f, 0.015f, 16)), Up * (y + 0.25f), new Vector3(90, 0, 0));
+            for (int i = 0; i < 4; i++)
+            {
+                float a = Mathf.PI / 2 * i;
+                k.Rod(s.Metal, new Vector3(Mathf.Cos(a) * radius, y, Mathf.Sin(a) * radius), new Vector3(Mathf.Cos(a) * radius * 0.45f, y + 0.25f, Mathf.Sin(a) * radius * 0.45f), 0.008f);
+            }
+        }
+        var cup = k.Temp(Lathe(new[] { V(0.012f, -0.012f), V(0.04f, 0), V(0.045f, 0.018f) }, 10));
+        int candles = k.Int(5, 9);
+        for (int i = 0; i < candles; i++)
+        {
+            float a = 2 * Mathf.PI * (i + 0.5f) / candles;
+            var at = new Vector3(Mathf.Cos(a) * radius, y + 0.03f, Mathf.Sin(a) * radius);
+            k.Shape(s.Metal, cup, at);
+            Candle(k, at + Up * 0.01f, k.Range(0.08f, 0.16f));
+        }
+        int chains = wheel ? 4 : 3;
+        for (int i = 0; i < chains; i++)
+        {
+            float a = 2 * Mathf.PI * i / chains + 0.3f;
+            k.Rod(s.Metal, new Vector3(Mathf.Cos(a) * radius * 0.95f, y, Mathf.Sin(a) * radius * 0.95f), Up * hook, 0.006f);
+        }
+        k.Rod(s.Metal, Up * hook, Up * 3.86f, 0.01f);
+        k.Ball(s.Metal, Up * hook, Vector3.one * 0.05f);
+        k.Light(Up * (y - 0.05f), WarmLight, 13f, 3.2f);
+    }
+
+    // Mounted: an iron bracket holding a torch out from the wall. Standing: an iron brazier on a tripod. Glow only, no light.
+    static void Torch(FurnitureKit k)
+    {
+        var s = k.S;
+        if (k.Mounted)
+        {
+            float y = k.Range(1.9f, 2.2f);
+            k.Box(s.Metal, new Vector3(0, y, -0.012f), new Vector3(0.09f, 0.22f, 0.024f));
+            k.Rod(s.Metal, new Vector3(0, y - 0.06f, -0.02f), new Vector3(0, y + 0.02f, -0.2f), 0.012f);
+            k.Shape(s.Metal, k.Temp(Lathe(new[] { V(0.02f, -0.03f), V(0.045f, 0.03f) }, 8)), new Vector3(0, y + 0.02f, -0.2f));
+            var tip = new Vector3(0, y + 0.32f, -0.27f);
+            k.Rod(s.DarkWood, new Vector3(0, y - 0.12f, -0.17f), tip, 0.022f);
+            k.Ball(s.Soot, tip, new Vector3(0.06f, 0.08f, 0.06f));
+            Fire(k, tip + Up * 0.02f, 0.05f, 3);
+            return;
+        }
+        float h = k.Range(1.3f, 1.6f);
+        for (int i = 0; i < 3; i++)
+        {
+            float a = 2 * Mathf.PI * i / 3 + 0.5f;
+            k.Rod(s.Metal, new Vector3(Mathf.Cos(a) * 0.3f, 0, Mathf.Sin(a) * 0.3f), Up * 0.8f, 0.014f);
+        }
+        k.Rod(s.Metal, Up * 0.6f, Up * h, 0.022f);
+        k.Shape(s.Metal, k.Temp(Lathe(new[] { V(0.03f, h - 0.1f), V(0.2f, h), V(0.24f, h + 0.07f) }, 12)), Vector3.zero);
+        k.Ball(Glow(new Color(0.7f, 0.15f, 0.04f), 1.5f), Up * (h + 0.07f), new Vector3(0.38f, 0.06f, 0.38f));
+        Fire(k, Up * (h + 0.07f), 0.09f, k.Int(4, 6));
+    }
+
+    // Stone fireplace against a wall (back at z = 0) with its chimney breast up to the beams, a log fire and a warm light.
+    static void Hearth(FurnitureKit k)
+    {
+        var s = k.S;
+        float w = k.Range(1.8f, 2.4f), d = k.Range(0.7f, 0.9f), mantel = k.Range(1.2f, 1.45f), open = w * k.Range(0.5f, 0.6f), openH = mantel - k.Range(0.22f, 0.32f);
+        float pillar = (w - open) / 2;
+        foreach (float side in new[] { -1f, 1f })
+            k.Box(s.Stone, new Vector3(side * (w / 2 - pillar / 2), mantel / 2, -d / 2), new Vector3(pillar, mantel, d));
+        k.Box(s.Stone, new Vector3(0, (openH + mantel) / 2, -d / 2), new Vector3(open, mantel - openH, d));
+        k.Box(s.Soot, new Vector3(0, openH / 2, -0.08f), new Vector3(open, openH, 0.16f));
+        k.Box(s.Stone, new Vector3(0, 0.04f, -d / 2 - 0.15f), new Vector3(w + 0.3f, 0.08f, d + 0.3f));
+        k.Box(s.Soot, new Vector3(0, 0.085f, -d / 2), new Vector3(open, 0.01f, d - 0.1f));
+        k.Box(k.Chance(0.6f) ? s.DarkWood : s.Stone, new Vector3(0, mantel + 0.06f, -d / 2 - 0.05f), new Vector3(w + 0.2f, 0.12f, d + 0.12f));
+        float breast = 3.86f - mantel - 0.12f;
+        k.Box(s.Stone, new Vector3(0, mantel + 0.12f + breast / 2, -d / 2 + 0.12f), new Vector3(w * 0.72f, breast, d - 0.24f));
+        // Logs on iron dogs, the fire and its embers.
+        foreach (float side in new[] { -1f, 1f })
+            k.Box(s.Metal, new Vector3(side * open * 0.3f, 0.14f, -d / 2), new Vector3(0.03f, 0.1f, d * 0.6f));
+        for (int i = 0; i < 3; i++)
+        {
+            float x = k.Range(-open * 0.3f, open * 0.3f);
+            k.Rod(s.DarkWood, new Vector3(x - open * 0.25f, 0.18f + 0.06f * i, -d / 2 + k.Range(-0.1f, 0.1f)), new Vector3(x + open * 0.25f, 0.18f + 0.06f * i, -d / 2 + k.Range(-0.1f, 0.1f)), 0.05f);
+        }
+        k.Ball(Glow(new Color(0.8f, 0.2f, 0.04f), 1.6f), new Vector3(0, 0.1f, -d / 2), new Vector3(open * 0.7f, 0.06f, d * 0.6f));
+        Fire(k, new Vector3(0, 0.22f, -d / 2), 0.12f, k.Int(5, 7));
+        k.Light(new Vector3(0, 0.6f, -d - 0.3f), new Color(1f, 0.55f, 0.25f), 8f, 3f);
+        // On the mantel and above it.
+        float shelf = mantel + 0.12f;
+        Candle(k, new Vector3(-w / 2 + 0.15f, shelf, -d / 2 - 0.05f), k.Range(0.12f, 0.2f));
+        Candle(k, new Vector3(w / 2 - 0.15f, shelf, -d / 2 - 0.05f), k.Range(0.12f, 0.2f));
+        if (k.Chance(0.6f)) Mug(k, new Vector3(k.Range(-0.4f, 0.4f), shelf, -d / 2 - 0.05f));
+        float face = -d + 0.23f; // just in front of the chimney breast
+        if (k.Chance(0.5f)) Emblem(k, new Vector3(0, mantel + 0.85f, face), 0.42f);
+        else Shield(k, new Vector3(0, mantel + 0.85f, face + 0.005f), 0.32f, Quaternion.Euler(-90, 0, 0));
+    }
+
+    // ---------- Cloth ----------
+
+    static void Banner(FurnitureKit k)
+    {
+        var s = k.S;
+        float w = k.Range(0.7f, 1.05f), len = k.Mounted ? k.Range(1.6f, 2.3f) : k.Range(1.3f, 1.8f);
+        float top = k.Mounted ? k.Range(3.4f, 3.7f) : len + k.Range(0.5f, 0.7f), z = k.Mounted ? -0.07f : 0;
+        var main = k.Chance(0.7f) ? s.Cloth : s.Cloth2;
+        int tail = k.Int(0, 2);
+        Vector2[] outline = tail == 0
+            ? new[] { V(-w / 2, 0), V(w / 2, 0), V(w / 2, -len), V(-w / 2, -len) }
+            : tail == 1
+                ? new[] { V(-w / 2, 0), V(w / 2, 0), V(w / 2, -len), V(0, -len + w * 0.35f), V(-w / 2, -len) }
+                : new[] { V(-w / 2, 0), V(w / 2, 0), V(w / 2, -len + w * 0.3f), V(0, -len), V(-w / 2, -len + w * 0.3f) };
+        var inset = new Vector2[outline.Length];
+        for (int i = 0; i < inset.Length; i++) inset[i] = new Vector2(outline[i].x * 0.86f, -len / 2 + (outline[i].y + len / 2) * 0.94f);
+        k.Shape(s.Trim, k.Temp(Extrude(outline, 0.004f)), new Vector3(0, top, z + 0.004f));
+        k.Shape(main, k.Temp(Extrude(inset, 0.004f)), new Vector3(0, top, z - 0.003f));
+        Charge(k, new Vector3(0, top - len * 0.38f, z - 0.009f), w * 0.55f);
+        var rod = k.Chance(0.5f) ? s.Metal : s.DarkWood;
+        k.Rod(rod, new Vector3(-w / 2 - 0.1f, top + 0.02f, z), new Vector3(w / 2 + 0.1f, top + 0.02f, z), 0.016f);
+        foreach (float x in new[] { -w / 2 - 0.12f, w / 2 + 0.12f }) k.Ball(s.Metal, new Vector3(x, top + 0.02f, z), Vector3.one * 0.05f);
+        if (k.Mounted)
+        {
+            foreach (float x in new[] { -w / 2 - 0.05f, w / 2 + 0.05f }) k.Box(s.Metal, new Vector3(x, top + 0.02f, z / 2), new Vector3(0.02f, 0.03f, -z));
+            return;
+        }
+        k.Rod(s.DarkWood, new Vector3(0, 0, 0.03f), new Vector3(0, top + 0.12f, 0.03f), 0.025f);
+        k.Shape(s.Metal, k.Temp(Lathe(new[] { V(0.03f, 0), V(0.04f, 0.04f), V(0, 0.16f) }, 8, true)), new Vector3(0, top + 0.12f, 0.03f));
+        k.Box(s.DarkWood, new Vector3(0, 0.03f, 0.03f), new Vector3(0.6f, 0.06f, 0.08f));
+        k.Box(s.DarkWood, new Vector3(0, 0.03f, 0.03f), new Vector3(0.08f, 0.06f, 0.6f));
+    }
+
+    static void Rug(FurnitureKit k)
+    {
+        var s = k.S;
+        float l = k.Range(1.8f, 3.2f), w = k.Range(1.2f, 2.0f);
+        bool first = k.Chance(0.6f);
+        var main = first ? s.Cloth : s.Cloth2;
+        var dark = Dim(main, first ? s.ClothColor : s.Cloth2Color);
+        k.Box(main, new Vector3(0, 0.006f, 0), new Vector3(l, 0.012f, w));
+        float b = k.Range(0.07f, 0.14f), inset = k.Range(0.06f, 0.12f);
+        Frame(k, s.Trim, l - 2 * inset, w - 2 * inset, b);
+        if (k.Chance(0.5f)) Frame(k, dark, l - 2 * inset - 2 * b - 0.08f, w - 2 * inset - 2 * b - 0.08f, b * 0.5f);
+        float inner = w - 2 * inset - 2 * b;
+        switch (k.Int(0, 2))
+        {
+            case 0:
+                int n = Mathf.Max(1, Mathf.FloorToInt((l - 0.7f) / 0.3f));
+                for (int i = 0; i < n; i++) k.Box(s.Trim, new Vector3(-(n - 1) * 0.15f + i * 0.3f, 0.0125f, 0), new Vector3(0.16f, 0.002f, 0.16f), new Vector3(0, 45, 0));
+                break;
+            case 1:
+                k.Box(s.Trim, new Vector3(0, 0.0125f, 0), new Vector3(inner * 0.55f, 0.002f, inner * 0.55f), new Vector3(0, 45, 0));
+                k.Box(dark, new Vector3(0, 0.0135f, 0), new Vector3(inner * 0.35f, 0.002f, inner * 0.35f), new Vector3(0, 45, 0));
+                break;
+            default:
+                int bands = k.Int(3, 6);
+                for (int i = 0; i < bands; i++) k.Box(s.Trim, new Vector3(-l * 0.3f + i * l * 0.6f / (bands - 1), 0.0125f, 0), new Vector3(0.06f, 0.002f, inner));
+                break;
+        }
+        var fringe = Tinted(PaperColors[1], Weave, 0.3f, 0.05f);
+        int threads = Mathf.FloorToInt(w / 0.06f);
+        foreach (float end in new[] { -1f, 1f })
+            for (int i = 0; i < threads; i++)
+                k.Box(fringe, new Vector3(end * (l / 2 + 0.035f), 0.003f, -w / 2 + (i + 0.5f) * w / threads), new Vector3(0.07f, 0.004f, 0.014f));
+    }
+
+    static void Frame(FurnitureKit k, Finish f, float l, float w, float b)
+    {
+        k.Box(f, new Vector3(0, 0.0125f, -w / 2 + b / 2), new Vector3(l, 0.002f, b));
+        k.Box(f, new Vector3(0, 0.0125f, w / 2 - b / 2), new Vector3(l, 0.002f, b));
+        k.Box(f, new Vector3(-l / 2 + b / 2, 0.0125f, 0), new Vector3(b, 0.002f, w - 2 * b));
+        k.Box(f, new Vector3(l / 2 - b / 2, 0.0125f, 0), new Vector3(b, 0.002f, w - 2 * b));
+    }
+}

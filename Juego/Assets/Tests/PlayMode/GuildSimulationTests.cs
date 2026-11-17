@@ -224,6 +224,41 @@ public class GuildSimulationTests : GuildSceneFixture
         Assert.Less(worst, 0.5f, $"the Boss (no input) was moved {worst:0.00} m; nearest NPC then: {culprit}");
     }
 
+    // Decorations come from the mouse wheel and cost a little; F rolls another variant of the preview; nothing can be placed
+    // on another piece or on a path that must stay free, and a refused click costs nothing.
+    [UnityTest, Timeout(300000)]
+    public IEnumerator BuildModePlacesDecorationsRerollsAndRefusesOverlaps()
+    {
+        var guild = Game.Guild;
+        PutBossAt(new Vector3(-4, 1.1f, -6));
+        yield return Look(new Vector2(0, -450));
+        yield return Press(Key.B);
+        for (int i = 0; i < 4; i++) yield return Scroll(-120); // past the four buildings to the first decoration, the chair
+        string first = Fingerprint(GameObject.Find("Vista previa"));
+        yield return Press(Key.F);
+        Assert.AreNotEqual(first, Fingerprint(GameObject.Find("Vista previa")), "F should roll another variant");
+        yield return Click();
+        Assert.IsNotNull(GameObject.Find("Silla"), "the chair was not placed");
+        Assert.AreEqual(500 - 10, guild.Copper);
+        Assert.AreEqual(8, guild.Capacity, "a decoration has no rule effect");
+
+        yield return Click(); // the same spot again
+        Assert.AreEqual(490, guild.Copper, "a refused placement must not charge");
+        Assert.IsTrue(Log.Any(l => l.StartsWith("No cabe ahí")), "the refusal is told in the log");
+        yield return Press(Key.Digit1); // a table on top of the chair
+        yield return Click();
+        Assert.AreEqual(0, guild.BuiltCount(Building.Table), "a table was built over the chair");
+
+        PutBossAt(new Vector3(0, 1.1f, -6)); // now looking at the summoning circle, which must stay free
+        yield return null;
+        yield return Click();
+        Assert.AreEqual(0, guild.BuiltCount(Building.Table), "a table was built on the summoning circle");
+        Assert.AreEqual(490, guild.Copper);
+        yield return Press(Key.B);
+        Assert.IsNull(GameObject.Find("Vista previa"), "the preview stays after leaving build mode");
+        Assert.IsNull(GameObject.Find("Huella"), "the footprint marker stays after leaving build mode");
+    }
+
     [UnityTest, Timeout(300000)]
     public IEnumerator BuildingATableSummonsTwoAndGrowsPlotsAndBoundary()
     {

@@ -1,6 +1,6 @@
 {
     "name": "AdventurersGuild.Core.Tests",
-    "references": ["AdventurersGuild.Core", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+    "references": ["AdventurersGuild.Core", "AdventurersGuild.Game", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
     "includePlatforms": ["Editor"],
     "overrideReferences": true,
     "precompiledReferences": ["nunit.framework.dll"],

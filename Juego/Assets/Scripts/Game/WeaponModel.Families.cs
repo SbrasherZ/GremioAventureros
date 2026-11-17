@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using AdventurersGuild.Core;
 using UnityEngine;
+using static ProceduralMesh;
 
 // One builder per weapon family. What each Weapon shape field means per family is listed on Weapon in Core.
 public static partial class WeaponModel

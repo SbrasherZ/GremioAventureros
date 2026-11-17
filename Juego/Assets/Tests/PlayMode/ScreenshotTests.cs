@@ -160,6 +160,131 @@ public class ScreenshotTests : GuildSceneFixture
         Assert.IsEmpty(problems, string.Join("\n", problems));
     }
 
+    // For review by eye: every furniture type, eight seeds across eight guild styles, one contact sheet per type in
+    // Logs/screenshots/furniture. Banners and torches alternate standing and wall-mounted. Each row shares one scale.
+    [UnityTest, Timeout(300000)]
+    public IEnumerator CaptureFurnitureGallery()
+    {
+        problems.Clear();
+        Time.timeScale = 0;
+        yield return null;
+        string folder = Path.Combine(Folder, "furniture");
+        if (Directory.Exists(folder)) Directory.Delete(folder, true);
+        Directory.CreateDirectory(folder);
+        var stage = new Vector3(0, 400, 0);
+        var fill = new GameObject("QA fill light").AddComponent<Light>();
+        fill.type = LightType.Directional;
+        fill.intensity = 0.7f;
+        fill.transform.rotation = Quaternion.Euler(30, 30, 0);
+        var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        floor.transform.position = stage + Vector3.down * 0.01f;
+        floor.transform.localScale = new Vector3(14, 0.02f, 14);
+        floor.GetComponent<Renderer>().material.color = new Color(0.42f, 0.4f, 0.38f);
+        const int PerType = 8, Tile = 360;
+        const float Fov = 30;
+        var background = new Color(0.2f, 0.21f, 0.24f);
+        var look = Quaternion.Euler(22, 32, 0) * Vector3.forward; // a three-quarter view of the front, which faces -z
+
+        foreach (FurnitureType type in System.Enum.GetValues(typeof(FurnitureType)))
+        {
+            var models = new List<GameObject>();
+            float size = 0;
+            var center = new Vector3[PerType];
+            for (int i = 0; i < PerType; i++)
+            {
+                bool mounted = (type == FurnitureType.Banner || type == FurnitureType.Torch) && i % 2 == 1;
+                var model = Furniture.Create(type, 1000 + 37 * i, FurnitureStyle.FromSeed(i + 1), mounted);
+                model.transform.position = stage;
+                var b = BoundsOf(model);
+                // Framed from the floor up, except what hangs (the chandelier): framed on itself.
+                float bottom = b.min.y - stage.y > 1 ? b.min.y : stage.y;
+                center[i] = new Vector3(b.center.x, (bottom + b.max.y) / 2, b.center.z) - stage;
+                size = Mathf.Max(size, Mathf.Max(b.size.x, b.max.y - bottom, b.size.z));
+                model.SetActive(false);
+                models.Add(model);
+            }
+            float distance = size * 1.05f / 2 / Mathf.Tan(Fov / 2 * Mathf.Deg2Rad) + size * 0.35f;
+            var sheet = new Texture2D(Tile * PerType, Tile, TextureFormat.RGBA32, false);
+            for (int i = 0; i < PerType; i++)
+            {
+                models[i].SetActive(true);
+                var b = BoundsOf(models[i]);
+                var at = stage + center[i];
+                string name = $"{type}_{i}";
+                var image = Render(name, at - look * distance, at, Fov, Tile, Tile, distance + 20, background);
+                sheet.SetPixels(i * Tile, 0, Tile, Tile, image.GetPixels());
+                Object.Destroy(image);
+                int triangles = models[i].GetComponentsInChildren<MeshFilter>().Sum(f => f.sharedMesh.triangles.Length / 3);
+                Debug.Log($"[QA] furniture {name}: {models[i].GetComponentsInChildren<Renderer>().Length} renderers, {triangles} triangles, {b.size.x:0.00} x {b.size.y:0.00} x {b.size.z:0.00} m");
+                models[i].SetActive(false);
+                Object.Destroy(models[i]);
+            }
+            sheet.Apply();
+            File.WriteAllBytes(Path.Combine(folder, $"{(int)type:00}_{type}.png"), sheet.EncodeToPNG());
+            Object.Destroy(sheet);
+            yield return null;
+        }
+        Object.Destroy(fill.gameObject);
+        Object.Destroy(floor);
+        Time.timeScale = 1;
+        Assert.IsEmpty(problems, string.Join("\n", problems));
+    }
+
+    // The hall furnished as a guild some hours in would be (through a save, as the game loads it), from three guild seeds,
+    // in Logs/screenshots/hall. The first seed also gets the view from above with the roof taken off.
+    public static readonly int[] HallSeeds = { 7, 21, 42 };
+
+    [UnityTest, Timeout(600000)]
+    public IEnumerator CaptureFurnishedHalls()
+    {
+        problems.Clear();
+        string folder = Path.Combine(Folder, "hall");
+        if (Directory.Exists(folder)) Directory.Delete(folder, true);
+        Directory.CreateDirectory(folder);
+        foreach (int seed in HallSeeds)
+        {
+            Saves.Json = SaveFormat.Write(FurnishedSave(seed));
+            yield return BootScene();
+            Time.timeScale = 20;
+            yield return new WaitForSeconds(25); // the NPCs spread out
+            Time.timeScale = 0;
+            yield return null;
+            string prefix = Path.Combine("hall", $"seed{seed}_");
+            Capture(prefix + "1_entrance", new Vector3(-2.2f, 2.0f, -9.3f), new Vector3(0.5f, 1.3f, 6)); // off the NPCs' door path
+            Capture(prefix + "2_counter", new Vector3(0.5f, 1.75f, 2.2f), new Vector3(0, 1.3f, 8.5f));
+            Capture(prefix + "3_tavern_corner", new Vector3(3.2f, 2.2f, -0.4f), new Vector3(8.8f, 0.9f, 1.4f));
+            Capture(prefix + "4_summoning_circle", new Vector3(-3.8f, 2.6f, -8.6f), new Vector3(0.5f, 0.4f, -3.6f));
+            Capture(prefix + "5_hearth_west", new Vector3(3.5f, 1.8f, 2.5f), new Vector3(-9, 1.2f, -4));
+            Capture(prefix + "6_display_and_board", new Vector3(-1.5f, 1.8f, 1.5f), new Vector3(-6, 1.4f, 8.5f));
+            Capture(prefix + "7_outside_front", new Vector3(13, 5.5f, -25), new Vector3(0, 3.8f, -7));
+            var roof = GameObject.Find("Tejado");
+            roof.SetActive(false);
+            Capture(prefix + "8_overview_no_roof", new Vector3(0, 21, -15), new Vector3(0, 0, 0.5f));
+            roof.SetActive(true);
+        }
+        Time.timeScale = 1;
+        Assert.IsEmpty(problems, string.Join("\n", problems));
+    }
+
+    // Every building and a few decorations, placed where a Boss might put them (all of them fit the placement rule).
+    public static SaveData FurnishedSave(int hallSeed)
+    {
+        PlacementData B(Building b, float x, float z, float yaw, int seed) => new PlacementData { Type = b, X = x, Z = z, Yaw = yaw, Seed = seed };
+        PlacementData D(FurnitureType t, float x, float z, float yaw, int seed) => new PlacementData { Piece = t.ToString(), X = x, Z = z, Yaw = yaw, Seed = seed };
+        return new SaveData
+        {
+            Version = SaveFormat.Version, Copper = 2000, HallSeed = hallSeed, Built = new[] { 3, 1, 1, 1 },
+            Placements = new List<PlacementData>
+            {
+                B(Building.Table, 5.6f, -5.5f, 0, 11), B(Building.Table, 5.6f, -2.0f, 0, 12), B(Building.Table, -4.5f, -0.5f, 90, 13),
+                B(Building.MissionBoard, -5.0f, 9.3f, 0, 21), B(Building.AppraisalCrystal, 3.2f, -4.0f, 0, 31), B(Building.Tavern, 8.55f, 1.5f, 90, 41),
+                D(FurnitureType.Barrel, 9.0f, 4.7f, 0, 51), D(FurnitureType.Bench, -5.5f, -9.2f, 180, 52), D(FurnitureType.Rug, -4.5f, -0.5f, 90, 53),
+                D(FurnitureType.Banner, 6.8f, 8.9f, 0, 54), D(FurnitureType.Torch, 3.6f, 8.9f, 0, 55), D(FurnitureType.WeaponRack, -9.45f, -7.3f, -90, 56),
+                D(FurnitureType.Bookcase, 9.75f, 7.6f, 90, 57),
+            },
+        };
+    }
+
     static Bounds BoundsOf(GameObject model)
     {
         var renderers = model.GetComponentsInChildren<Renderer>();

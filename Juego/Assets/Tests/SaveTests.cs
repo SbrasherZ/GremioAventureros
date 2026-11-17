@@ -165,6 +165,35 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void OldPlacementsGetASeedFromTheirPositionAndNewOnesKeepSeedPieceAndHall()
+        {
+            // A version 4 save as that build wrote it: gray boxes centred on their half height, no seed, no decorations.
+            const string v4 = "{\"Version\":4,\"Built\":[1,0,0,1],\"Placements\":[{\"Type\":0,\"X\":-4,\"Y\":0.4,\"Z\":-4,\"Yaw\":90},"
+                + "{\"Type\":3,\"X\":5.5,\"Y\":0.55,\"Z\":2,\"Yaw\":0},null]}";
+            var data = SaveFormat.Read(v4);
+            Assert.AreEqual(SaveFormat.Version, data.Version);
+            Assert.AreEqual(2, data.Placements.Count, "a null entry is dropped");
+            var (table, tavern) = (data.Placements[0], data.Placements[1]);
+            Assert.AreEqual((Building.Table, -4f, 0f, -4f, 90f, (string)null), (table.Type, table.X, table.Y, table.Z, table.Yaw, table.Piece));
+            Assert.AreEqual(SaveFormat.SeedFromPosition(-4, -4), table.Seed);
+            Assert.AreEqual(0f, tavern.Y, "furniture stands on the floor");
+            Assert.AreNotEqual(table.Seed, tavern.Seed, "different places, different variants");
+            Assert.AreEqual(table.Seed, SaveFormat.Read(v4).Placements[0].Seed, "the same variant on every load");
+            Assert.GreaterOrEqual(table.Seed, 0);
+            Assert.AreEqual(0, data.HallSeed, "older saves get the hall of seed 0");
+
+            // A version 5 save is not converted again: seeds, decorations and the hall's seed come back as written.
+            data.HallSeed = 77;
+            data.Placements[0].Seed = 999;
+            data.Placements.Add(new PlacementData { Piece = "Barrel", Seed = 123, X = 1.5f, Z = -7f, Yaw = 180 });
+            var again = SaveFormat.Read(SaveFormat.Write(data));
+            Assert.AreEqual(77, again.HallSeed);
+            string Describe(PlacementData p) => $"{p.Type} {p.Piece} {p.Seed} {p.X} {p.Y} {p.Z} {p.Yaw}";
+            CollectionAssert.AreEqual(data.Placements.Select(Describe), again.Placements.Select(Describe));
+            Assert.AreEqual(1, SaveFormat.Restore(again).BuiltCount(Building.Table), "decorations do not count as buildings");
+        }
+
+        [Test]
         public void MissionInFlightIsCancelledBackToTheBoardWithoutMovingMoney()
         {
             var g = new Guild { Copper = 300 };

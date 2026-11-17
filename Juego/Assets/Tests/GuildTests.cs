@@ -535,6 +535,18 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void DecorationIsPaidFromTheTillWithoutGoingIntoTheRed()
+        {
+            var g = new Guild { Copper = 30 };
+            Assert.IsTrue(g.Spend(25));
+            Assert.AreEqual(5, g.Copper);
+            Assert.IsFalse(g.Spend(10), "not enough money");
+            Assert.IsFalse(g.Spend(-10), "a negative price would pay the guild");
+            Assert.AreEqual(5, g.Copper);
+            Assert.AreEqual(8, g.Capacity, "decoration has no rule effect");
+        }
+
+        [Test]
         public void PerfectReceptionistGetsDifficultyRightAndBadOneNever()
         {
             var g = new Guild();
