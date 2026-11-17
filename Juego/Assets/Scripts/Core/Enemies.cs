@@ -27,6 +27,9 @@ namespace AdventurersGuild.Core
         public float Windup, Active, Recovery, Damage, Reach, Radius;
         public bool Heavy, Unblockable, Ranged, GuardCrush, Knockback;
         public bool Body; // the whole body is thrown into it (a hop, a lunge, a charge): its weight shoves, not a weapon's
+        // A heavy's side, from the attacker's own body: the player's guard must turn to it (CombatRules.GuardSide), and the
+        // wind-up shows it (GoblinBody). Thrust: from the front, met from any side (thrusts and every body blow).
+        public HeavyArc Arc = HeavyArc.Thrust;
         public Status? Inflicts;
         public bool BleedFromBehind; // the wolf's bite opens a bleed if it lands on the player's back
     }
@@ -166,8 +169,8 @@ namespace AdventurersGuild.Core
                     new[] { Stun(A("shield_bash", 0.5f, 0.12f, 0.6f, 9, 1.7f)) },
                     new[]
                     {
-                        Crush(A("chief_slam", 0.9f, 0.15f, 0.35f, 20, 2.2f)), Crush(A("chief_slam", 0.75f, 0.15f, 0.4f, 20, 2.2f)),
-                        Red(A("chief_quake", 1.2f, 0.2f, 1.5f, 30, 2.4f, 2.6f)),
+                        From(HeavyArc.Right, Crush(A("chief_slam", 0.9f, 0.15f, 0.35f, 20, 2.2f))), From(HeavyArc.Left, Crush(A("chief_slam", 0.75f, 0.15f, 0.4f, 20, 2.2f))),
+                        From(HeavyArc.Overhead, Red(A("chief_quake", 1.2f, 0.2f, 1.5f, 30, 2.4f, 2.6f))),
                     },
                 },
             },
@@ -179,9 +182,10 @@ namespace AdventurersGuild.Core
         static EnemyAttack Heavy(EnemyAttack a) { a.Heavy = true; return a; }
         static EnemyAttack Crush(EnemyAttack a) { a.Heavy = true; a.GuardCrush = true; return a; }
         static EnemyAttack Red(EnemyAttack a) { a.Heavy = true; a.Unblockable = true; a.Knockback = true; return a; }
+        static EnemyAttack From(HeavyArc side, EnemyAttack a) { a.Arc = side; return a; }
 
         // A goblin's combos by what it carries (enemigos.md §4.3).
-        static readonly EnemyAttack[][] Club = { new[] { Crush(A("club_slam", 0.7f, 0.15f, 0.3f, 13, 1.7f)), Crush(A("club_slam", 0.55f, 0.15f, 0.8f, 13, 1.7f)) } };
+        static readonly EnemyAttack[][] Club = { new[] { From(HeavyArc.Overhead, Crush(A("club_slam", 0.7f, 0.15f, 0.3f, 13, 1.7f))), From(HeavyArc.Right, Crush(A("club_slam", 0.55f, 0.15f, 0.8f, 13, 1.7f))) } };
         static readonly EnemyAttack[][] Spear =
         {
             new[] { A("thrust", 0.55f, 0.12f, 0.25f, 11, 2.7f), A("thrust", 0.4f, 0.12f, 0.25f, 11, 2.7f), Push(A("sweep", 0.6f, 0.15f, 0.9f, 9, 2.4f, 2.4f)) },
@@ -189,10 +193,10 @@ namespace AdventurersGuild.Core
         };
         static readonly EnemyAttack[][] Daggers =
         {
-            new[] { A("cut", 0.45f, 0.1f, 0.1f, 6, 1.3f), A("cut", 0.25f, 0.1f, 0.1f, 6, 1.3f), Heavy(Bleeds(A("heavy_cut", 0.6f, 0.1f, 0.9f, 6, 1.3f))) },
+            new[] { A("cut", 0.45f, 0.1f, 0.1f, 6, 1.3f), A("cut", 0.25f, 0.1f, 0.1f, 6, 1.3f), From(HeavyArc.Left, Heavy(Bleeds(A("heavy_cut", 0.6f, 0.1f, 0.9f, 6, 1.3f)))) },
         };
         static readonly EnemyAttack[][] Bow = { new[] { Shot(A("arrow", 0.9f, 0.05f, 0.35f, 8, 22)), Shot(A("arrow", 0.55f, 0.05f, 1.2f, 8, 22)) }, new[] { Shot(A("arrow", 0.9f, 0.05f, 1.2f, 8, 22)) } };
-        static readonly EnemyAttack[][] Claws = { new[] { Heavy(A("heavy_claw", 0.6f, 0.1f, 0.15f, 8, 1.3f)), A("claw", 0.3f, 0.1f, 0.7f, 8, 1.3f) } };
+        static readonly EnemyAttack[][] Claws = { new[] { From(HeavyArc.Right, Heavy(A("heavy_claw", 0.6f, 0.1f, 0.15f, 8, 1.3f))), A("claw", 0.3f, 0.1f, 0.7f, 8, 1.3f) } };
 
         // The chief's gap-closer, not in its combos (EnemyMind.WantsCharge picks it): shoulder down behind the shield, then a
         // straight run of up to Reach metres in Active seconds along the heading it had when the wind-up ended. A long recovery

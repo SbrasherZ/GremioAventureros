@@ -115,6 +115,15 @@ public class ArenaGalleryTests : ArenaFixture
         yield return Wait(0.8f);
         Shot("6_jefe_en_guardia", Player.View.transform.position, boss.Center + Vector3.up * 0.2f, 60);
         boss.ForceAttack(1);
+        // Its two slams wound up from its right, then its left: the side must read from the posture alone.
+        foreach (var (step, file) in new[] { (0, "6b_jefe_pesado_desde_su_derecha"), (1, "6c_jefe_pesado_desde_su_izquierda") })
+        {
+            yield return WaitUntil(() => boss.Step == step && boss.State == EnemyState.Windup && boss.TimeToStrike < 0.2f, 8, $"slam {step}'s wind-up");
+            Time.timeScale = 0;
+            yield return null;
+            Shot(file, Player.View.transform.position, boss.Center + Vector3.up * 0.4f, 70);
+            Time.timeScale = 1;
+        }
         yield return WaitUntil(() => boss.Step == 2 && boss.State == EnemyState.Windup && boss.TimeToStrike < 0.6f, 8, "the red quake's wind-up");
         Time.timeScale = 0;
         yield return null;

@@ -60,6 +60,9 @@ public sealed class ArenaPlayer : MonoBehaviour
     public Vector3 DodgeShift { get; private set; }
     public Vector3 Forward => Quaternion.Euler(0, yaw, 0) * Vector3.forward;
     public float Yaw => yaw;
+    // Where the heavy charging or swinging now comes from: the side a flick of the view picked while charging, else the
+    // weapon's own (CombatRules.HeavyArcFor). The arms and the HUD show it.
+    public HeavyArc HeavyArc => Current == Action.Charge && Loadout != null ? CombatRules.HeavyArcFor(Loadout, flick.Chosen) : releasedArc;
 
     // For the HUD, the debug numbers and the tests.
     public event System.Action<int, bool> Swung;              // hand (0 main, 1 off, 2 both), heavy
@@ -71,6 +74,8 @@ public sealed class ArenaPlayer : MonoBehaviour
     public int Hits { get; private set; }
 
     Blow pendingBlow;
+    readonly HeavyFlick flick = new HeavyFlick();
+    HeavyArc releasedArc = HeavyArc.Thrust;
     bool resolved, buffered, held, parryReady;
     float pressTime, comboUntil = -1, blockStart, lastParryOpen = -10, shake, kick, assistLeft, staggerLength, lastMove, counterUntil = -1, bashReadyAt;
     int guardSeen; // "guard" moves already shown for the guard held now
@@ -186,6 +191,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         Progress = 0;
         resolved = false;
         if (a != Action.Charge) { ChargeLevel = 0; ChargeProgress = 0; }
+        else flick.Reset();
     }
 
     void Update()
@@ -239,6 +245,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         PitchRate = turn.y / Mathf.Max(Time.unscaledDeltaTime, 1e-4f);
         yaw += turn.x;
         pitch = Mathf.Clamp(pitch - turn.y, -80, 80);
+        if (Current == Action.Charge) flick.Add(Time.unscaledTime, turn.x, turn.y); // the heavy's side, from how fast the view moved
     }
 
     // ---------- Attacks ----------
@@ -304,6 +311,8 @@ public sealed class ArenaPlayer : MonoBehaviour
         int level = Mathf.Max(1, ChargeLevel);
         float cost = magic ? CombatRules.HeavyManaCost(Loadout, level) : CombatRules.HeavyVigorCost(Loadout, level);
         if (cost > 0) (magic ? Mana : Vigor).Spend(cost, now);
+        releasedArc = CombatRules.HeavyArcFor(Loadout, flick.Chosen);
+        bool flicked = flick.Chosen != null && releasedArc == flick.Chosen;
         Reset(Action.Heavy);
         actionLength = CombatRules.HeavyTime(Loadout, SpeedFactor) / Statuses.SpeedFactor;
         pendingBlow = Countered(WithStats(CombatRules.Heavy(Loadout, level)));
@@ -314,7 +323,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         Swung?.Invoke(pendingBlow.Hand, true);
         Moved?.Invoke(PlayerMove.Heavy);
         AimAssist(pendingBlow.Reach);
-        Note?.Invoke($"pesado nivel {level}: {(magic ? "maná" : "vigor")} −{cost:0}");
+        Note?.Invoke($"pesado nivel {level}: {(magic ? "maná" : "vigor")} −{cost:0}" + (flicked ? $" · {DisplayText.Of(releasedArc)}" : ""));
         arena.Fx.Whoosh(0.7f);
     }
 
@@ -404,21 +413,25 @@ public sealed class ArenaPlayer : MonoBehaviour
     {
         if (Loadout.IsRanged)
         {
-            Projectile.Fire(arena, ShotOrigin(), cam.forward, b,Loadout.MainProfile.Family is WeaponFamily.Bow or WeaponFamily.Crossbow or WeaponFamily.RepeatingCrossbow);
+            Projectile.Fire(arena, ShotOrigin(), cam.forward, b, Loadout.MainProfile.Family is WeaponFamily.Bow or WeaponFamily.Crossbow or WeaponFamily.RepeatingCrossbow,
+                b.Heavy && CombatRules.Pierces(Loadout));
             arena.Fx.Whoosh(1.4f);
             return 1;
         }
         var eye = cam.position;
         var forward = Forward;
+        // A piercing heavy goes through the nearest in its line into the next one behind (CombatRules.Pierces).
+        bool pierce = b.Heavy && CombatRules.Pierces(Loadout);
         bool thrust = b.Kind == DamageKind.Pierce && !b.Heavy;
-        float arc = b.Heavy ? 75 : thrust ? 30 : 62;
-        // A heavy shoves what it hits by the weight contest (CombatRules.KnockOf), along its family's swing.
+        float arc = pierce || thrust ? CombatTuning.PierceAngle : b.Heavy ? 75 : 62;
+        // A heavy shoves what it hits by the weight contest (CombatRules.KnockOf), thrown the way it swings (CombatRules.ThrowDirection).
         float push = b.Heavy ? CombatRules.HeavyPush(StatRules.Push(Stats), Loadout, ChargeLevel) : 0;
-        var swing = CombatRules.ArcOf(Loadout.MainProfile.Family);
-        var sideways = (-(Quaternion.Euler(0, yaw, 0) * Vector3.right) + forward * CombatTuning.SideSwingForward).normalized; // the heavy cuts right to left
+        var swing = releasedArc;
+        var (right, ahead) = CombatRules.ThrowDirection(swing);
+        var sideways = (Quaternion.Euler(0, yaw, 0) * Vector3.right * right + forward * ahead).normalized;
         int hits = 0;
-        ArenaEnemy nearest = null;
-        float nearestDistance = float.MaxValue;
+        ArenaEnemy nearest = null, behind = null;
+        float nearestDistance = float.MaxValue, behindDistance = float.MaxValue;
         foreach (var e in arena.Enemies)
         {
             if (!e.Alive) continue;
@@ -427,11 +440,17 @@ public sealed class ArenaPlayer : MonoBehaviour
             float distance = d.magnitude - e.Radius;
             if (distance > b.Reach) continue;
             if (distance > 0.25f && Vector3.Angle(forward, d) > arc) continue;
-            if (thrust) { if (distance < nearestDistance) { nearest = e; nearestDistance = distance; } continue; }
+            if (thrust || pierce)
+            {
+                if (distance < nearestDistance) { behind = nearest; behindDistance = nearestDistance; nearest = e; nearestDistance = distance; }
+                else if (distance < behindDistance) { behind = e; behindDistance = distance; }
+                continue;
+            }
             e.TakeBlow(b, transform.position, false, push, swing, sideways);
             hits++;
         }
-        if (nearest != null) { nearest.TakeBlow(b, transform.position, false); hits++; }
+        if (nearest != null) { nearest.TakeBlow(b, transform.position, false, pierce: pierce); hits++; }
+        if (pierce && behind != null) { behind.TakeBlow(CombatRules.Pierced(b), transform.position, false, pierce: true); hits++; }
         if (hits > 0)
         {
             Hits += hits;
@@ -536,7 +555,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         if (Sprinting) Vigor.Spend(CombatTuning.SprintVigorPerSecond * dt, now);
     }
 
-    public float RunFactor => CombatRules.RunFactor(CombatRules.PlayerKg(Loadout), StatRules.Agility(Stats));
+    public float RunFactor => CombatRules.RunFactor(CombatRules.PlayerKg(Loadout), StatRules.RunDexterity(Stats));
 
     // An enemy's blow reaches the player. Null: it went through a dodge. The attacker hears back what happened.
     public DefenceResult? ReceiveAttack(ArenaEnemy from, EnemyAttack a, float damage, bool projectile, Vector3 origin)
@@ -546,10 +565,16 @@ public sealed class ArenaPlayer : MonoBehaviour
         var d = origin - transform.position;
         d.y = 0;
         bool inFront = Vector3.Angle(Forward, d) < 75;
+        // A heavy from a side is met only by a guard turned to it (CombatRules.GuardSide): the view's angle off the line to the attacker.
+        var attackerAt = from ? from.Center : origin;
+        var toCentre = attackerAt - cam.position;
+        float yawOffset = Mathf.DeltaAngle(Mathf.Atan2(toCentre.x, toCentre.z) * Mathf.Rad2Deg, yaw);
+        float pitchOffset = -pitch - Mathf.Atan2(toCentre.y, new Vector2(toCentre.x, toCentre.z).magnitude) * Mathf.Rad2Deg;
+        bool facesBlow = !a.Heavy || CombatRules.GuardMeets(a.Arc, CombatRules.GuardSide(yawOffset, pitchOffset));
         float weightRatio = from ? from.Spec.WeaponWeight / Loadout.ParryWeight : 1;
         var guard = (Loadout.Guard.reduction, Loadout.Guard.vigorPerDamage * StatRules.BlockVigorFactor(Stats));
         var result = CombatRules.Defend(damage, a.Unblockable, a.GuardCrush, a.Heavy, projectile, Blocking, inFront, Time.time - blockStart, parryReady,
-            guard, Vigor, Time.timeAsDouble, out float taken, weightRatio);
+            guard, Vigor, Time.timeAsDouble, out float taken, weightRatio, facesBlow);
         LastDefence = result;
         LastTaken = taken;
         switch (result)
@@ -565,7 +590,7 @@ public sealed class ArenaPlayer : MonoBehaviour
                 arena.Fx.Block(Rig.TipWorld(Loadout.HasShield ? 1 : 0));
                 Rig.Jolt(0.03f);
                 Push(-d.normalized * 0.15f);
-                Note?.Invoke($"bloqueo: {damage:0} → {taken:0} · vigor {Vigor.Current:0}");
+                Note?.Invoke($"bloqueo: {damage:0} → {taken:0} · vigor {Vigor.Current:0}" + (facesBlow ? "" : $" · guardia mal orientada (venía {DisplayText.Incoming(a.Arc)})"));
                 break;
             case DefenceResult.GuardBroken:
                 arena.Fx.Block(Rig.TipWorld(Loadout.HasShield ? 1 : 0));

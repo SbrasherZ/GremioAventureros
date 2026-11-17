@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using NUnit.Framework;
 
 namespace AdventurersGuild.Core.Tests
@@ -228,15 +229,16 @@ namespace AdventurersGuild.Core.Tests
             var chief = EnemyGenerator.Chief(1);
             ShoveResult On(EnemySpec e, float strength, Loadout l, int level) =>
                 CombatRules.Outcome(CombatRules.ShoveRatio(CombatRules.HeavyPush(strength, l, level), e.Weight, CombatTuning.EnemyConstitution));
-            Assert.AreEqual(ShoveResult.Stagger, On(goblin, 10, sword, 1));
-            Assert.AreEqual(ShoveResult.Pushed, On(goblin, 10, sword, 3));
+            // An ordinary sword pushes little (CombatTuning.LightPush; before the push factor these were Stagger and Pushed).
+            Assert.AreEqual(ShoveResult.Held, On(goblin, 10, sword, 1));
+            Assert.AreEqual(ShoveResult.Stagger, On(goblin, 10, sword, 3));
             Assert.AreEqual(ShoveResult.Pushed, On(goblin, 10, hammer, 3), "Strength 10 never launches a goblin");
             Assert.AreEqual(ShoveResult.Held, On(chief, 10, hammer, 3));
             Assert.AreEqual(ShoveResult.Launched, On(goblin, 40, hammer, 3));
             Assert.AreEqual(ShoveResult.Stagger, On(chief, 40, hammer, 3), "the chief barely moves");
             Assert.AreEqual(ShoveResult.Pushed, On(chief, 60, hammer, 3));
             float ratio = CombatRules.ShoveRatio(CombatRules.HeavyPush(40, hammer, 3), goblin.Weight, CombatTuning.EnemyConstitution);
-            Assert.GreaterOrEqual(CombatRules.KnockOf(ratio, HeavyArc.Side, goblin.Weight).Distance, 5f, "several metres");
+            Assert.GreaterOrEqual(CombatRules.KnockOf(ratio, HeavyArc.Right, goblin.Weight).Distance, 5f, "several metres");
             Assert.Greater(CombatRules.HeavyPush(10, sword, 3), CombatRules.HeavyPush(10, sword, 1), "the charge adds power");
         }
 
@@ -244,13 +246,13 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void TheSwingDecidesWhereTheTargetGoes()
         {
-            Assert.AreEqual(HeavyArc.Side, CombatRules.ArcOf(WeaponFamily.Sword));
-            Assert.AreEqual(HeavyArc.Side, CombatRules.ArcOf(WeaponFamily.Axe));
+            Assert.AreEqual(HeavyArc.Right, CombatRules.ArcOf(WeaponFamily.Sword));
+            Assert.AreEqual(HeavyArc.Right, CombatRules.ArcOf(WeaponFamily.Axe));
             Assert.AreEqual(HeavyArc.Overhead, CombatRules.ArcOf(WeaponFamily.Mace));
             Assert.AreEqual(HeavyArc.Thrust, CombatRules.ArcOf(WeaponFamily.Spear));
             Assert.AreEqual(HeavyArc.Thrust, CombatRules.ArcOf(WeaponFamily.Rapier));
             float launch = CombatTuning.ShoveLaunchRatio + 0.5f, push = CombatTuning.ShovePushRatio + 0.1f;
-            var side = CombatRules.KnockOf(launch, HeavyArc.Side, 45);
+            var side = CombatRules.KnockOf(launch, HeavyArc.Right, 45);
             Assert.IsTrue(side.Flies && side.Down);
             Assert.Greater(side.Distance, CombatTuning.ShovePushDistance);
             Assert.Greater(side.Height, 0);
@@ -262,8 +264,174 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(CombatTuning.SlamDamage, slam.SlamDamage);
             Assert.AreEqual(CombatTuning.ShovePushDistance, CombatRules.KnockOf(push, HeavyArc.Thrust, 45).Distance, 1e-4);
             Assert.AreEqual(0, CombatRules.KnockOf(push, HeavyArc.Overhead, 45).Distance, "pushed by an overhead blow: staggered in place");
-            Assert.IsFalse(CombatRules.KnockOf(push, HeavyArc.Side, 45).Down);
-            Assert.AreEqual(ShoveResult.Held, CombatRules.KnockOf(0.1f, HeavyArc.Side, 45).Result);
+            Assert.IsFalse(CombatRules.KnockOf(push, HeavyArc.Right, 45).Down);
+            Assert.AreEqual(ShoveResult.Held, CombatRules.KnockOf(0.1f, HeavyArc.Right, 45).Result);
+        }
+
+        // Push by weapon type: rapier, dagger and spear none; a sword little; a greatsword medium; hammers, maces and axes in full.
+        // The table at full charge goes to the test output.
+        [Test]
+        public void HeavyPushDependsOnTheWeaponType()
+        {
+            Assert.AreEqual(CombatTuning.NoPush, CombatRules.PushFactor(WeaponType.Rapier));
+            Assert.AreEqual(CombatTuning.NoPush, CombatRules.PushFactor(WeaponType.Dagger));
+            Assert.AreEqual(CombatTuning.NoPush, CombatRules.PushFactor(WeaponType.Spear));
+            Assert.AreEqual(CombatTuning.LightPush, CombatRules.PushFactor(WeaponType.Sword));
+            Assert.AreEqual(CombatTuning.MediumPush, CombatRules.PushFactor(WeaponType.Greatsword));
+            foreach (var t in new[] { WeaponType.GreatHammer, WeaponType.Mace, WeaponType.Hammer, WeaponType.GreatMace, WeaponType.Axe, WeaponType.GreatAxe })
+                Assert.AreEqual(CombatTuning.FullPush, CombatRules.PushFactor(t), $"{t}");
+            Assert.Less(CombatTuning.LightPush, CombatTuning.MediumPush);
+            Assert.Less(CombatTuning.MediumPush, CombatTuning.FullPush);
+
+            var goblin = Plain(Species.Goblin);
+            var chief = EnemyGenerator.Chief(1);
+            var types = new[] { (WeaponFamily.Rapier, WeaponType.Rapier), (WeaponFamily.Dagger, WeaponType.Dagger), (WeaponFamily.Spear, WeaponType.Spear),
+                (WeaponFamily.Sword, WeaponType.Sword), (WeaponFamily.Sword, WeaponType.Greatsword), (WeaponFamily.Katana, WeaponType.Katana),
+                (WeaponFamily.Axe, WeaponType.Axe), (WeaponFamily.Axe, WeaponType.GreatAxe), (WeaponFamily.Mace, WeaponType.Mace), (WeaponFamily.Mace, WeaponType.GreatHammer) };
+            TestContext.WriteLine("weapon | kg | factor | goblin at Strength 10, 20, 40 | chief at Strength 10, 20, 40 (full charge)");
+            foreach (var (f, t) in types)
+            {
+                var l = new Loadout(Find(f, w => w.Type == t && w.Effects.Count == 0));
+                string Row(EnemySpec e) => string.Join(", ", new[] { 10, 20, 40 }.Select(s =>
+                {
+                    float ratio = CombatRules.ShoveRatio(CombatRules.HeavyPush(s, l, CombatTuning.ChargeLevels), e.Weight, CombatTuning.EnemyConstitution);
+                    return $"{CombatRules.Outcome(ratio)} {ratio:0.00}";
+                }));
+                TestContext.WriteLine($"{t} | {l.SwungWeight:0.0} | {CombatRules.PushFactor(t):0.00} | {Row(goblin)} | {Row(chief)}");
+                if (CombatRules.PushFactor(t) == 0) Assert.AreEqual(0, CombatRules.HeavyPush(40, l, CombatTuning.ChargeLevels), $"{t} does not push");
+            }
+            var greatsword = new Loadout(Greatsword);
+            var hammer = new Loadout(Find(WeaponFamily.Mace, w => w.Type == WeaponType.GreatHammer));
+            Assert.Less(CombatRules.HeavyPush(20, new Loadout(Sword), 3), CombatRules.HeavyPush(20, greatsword, 3));
+            Assert.Less(CombatRules.HeavyPush(20, greatsword, 3), CombatRules.HeavyPush(20, hammer, 3));
+        }
+
+        // The heavy's side from a flick of the view while charging: past the threshold within the window, one axis clearly over
+        // the other; a slow turn, a small one or a diagonal pick nothing; the first flick holds.
+        [Test]
+        public void AFlickPicksTheHeavysSide()
+        {
+            const float Frame = 1 / 60f;
+            HeavyArc? Turn(float degreesX, float degreesY, float seconds, float start = 0)
+            {
+                var f = new HeavyFlick();
+                int frames = Math.Max(1, (int)Math.Round(seconds / Frame));
+                for (int i = 0; i < frames; i++) f.Add(start + i * Frame, degreesX / frames, degreesY / frames);
+                return f.Chosen;
+            }
+            float over = CombatTuning.FlickThreshold * 1.2f, under = CombatTuning.FlickThreshold * 0.8f;
+            Assert.AreEqual(HeavyArc.Left, Turn(-over, 0, 0.05f));
+            Assert.AreEqual(HeavyArc.Right, Turn(over, 0, 0.05f));
+            Assert.AreEqual(HeavyArc.Overhead, Turn(0, over, 0.05f), "up");
+            Assert.AreEqual(HeavyArc.Overhead, Turn(0, -over, 0.05f), "down");
+            Assert.IsNull(Turn(under, 0, 0.05f), "under the threshold");
+            Assert.IsNull(Turn(over, 0, CombatTuning.FlickWindow * 4), "the same turn, slowly: following a target is no flick");
+            Assert.IsNull(Turn(60, 0, 1), "a long steady turn of 60 degrees per second");
+            Assert.IsNull(Turn(over, over, 0.05f), "a diagonal picks nothing");
+
+            var flick = new HeavyFlick();
+            for (int i = 0; i < 3; i++) flick.Add(i * Frame, -over / 3, 0);
+            for (int i = 3; i < 6; i++) flick.Add(i * Frame, over / 3, 0); // back onto the target
+            Assert.AreEqual(HeavyArc.Left, flick.Chosen, "the turn back does not undo the flick");
+            flick.Reset();
+            Assert.IsNull(flick.Chosen);
+
+            var sword = new Loadout(Sword);
+            var mace = new Loadout(Find(WeaponFamily.Mace, w => w.Type == WeaponType.GreatHammer));
+            Assert.AreEqual(HeavyArc.Right, CombatRules.HeavyArcFor(sword, null), "no flick: the weapon's own arc");
+            Assert.AreEqual(HeavyArc.Left, CombatRules.HeavyArcFor(sword, HeavyArc.Left));
+            Assert.AreEqual(HeavyArc.Overhead, CombatRules.HeavyArcFor(mace, null));
+            Assert.AreEqual(HeavyArc.Right, CombatRules.HeavyArcFor(mace, HeavyArc.Right), "a hammer can swing sideways too");
+            Assert.AreEqual(HeavyArc.Thrust, CombatRules.HeavyArcFor(new Loadout(Dagger), HeavyArc.Left), "a thrust keeps thrusting");
+            Assert.AreEqual(HeavyArc.Thrust, CombatRules.HeavyArcFor(new Loadout(Find(WeaponFamily.Bow, w => true)), HeavyArc.Left), "a shot flies straight");
+        }
+
+        // A launch follows the swing: from the left it goes to the striker's right, from the right to the left, a thrust straight.
+        [Test]
+        public void TheChosenSideDecidesWhereALaunchGoes()
+        {
+            var (lr, lf) = CombatRules.ThrowDirection(HeavyArc.Left);
+            var (rr, rf) = CombatRules.ThrowDirection(HeavyArc.Right);
+            var (tr, tf) = CombatRules.ThrowDirection(HeavyArc.Thrust);
+            Assert.Greater(lr, 0, "from the left: thrown to the right");
+            Assert.Less(rr, 0, "from the right: thrown to the left");
+            Assert.AreEqual(CombatTuning.SideSwingForward, lf, 1e-4);
+            Assert.AreEqual(CombatTuning.SideSwingForward, rf, 1e-4);
+            Assert.AreEqual((0f, 1f), (tr, tf));
+            float launch = CombatTuning.ShoveLaunchRatio + 0.5f;
+            Assert.IsTrue(CombatRules.KnockOf(launch, HeavyArc.Left, 45).Flies);
+            Assert.IsFalse(CombatRules.KnockOf(launch, HeavyArc.Overhead, 45).Flies, "overhead still slams into the floor");
+        }
+
+        // What does not push pierces: dagger, rapier, spear, bow and crossbow; the one behind takes less, and a light bleed.
+        [Test]
+        public void PiercingHeaviesReachTheOneBehindAndBleedLightly()
+        {
+            foreach (var f in new[] { WeaponFamily.Dagger, WeaponFamily.Rapier, WeaponFamily.Spear, WeaponFamily.Bow, WeaponFamily.Crossbow })
+                Assert.IsTrue(CombatRules.Pierces(new Loadout(Find(f, w => true))), $"{f}");
+            Assert.IsFalse(CombatRules.Pierces(new Loadout(Sword)));
+            Assert.IsFalse(CombatRules.Pierces(new Loadout(Find(WeaponFamily.Mace, w => true))));
+            var b = CombatRules.Heavy(new Loadout(Dagger), 3);
+            var second = CombatRules.Pierced(b);
+            Assert.AreEqual(b.Damage * CombatTuning.PierceSecondFactor, second.Damage, 1e-4);
+            Assert.Less(second.Damage, b.Damage);
+            Assert.IsTrue(second.Heavy);
+
+            var s = new StatusSet();
+            s.Apply(Status.Bleed, CombatTuning.LightBleedShare);
+            Assert.AreEqual(CombatTuning.BleedTime * CombatTuning.LightBleedShare, s.Remaining(Status.Bleed), 1e-4, "a light bleed is short");
+            Assert.Less(s.Remaining(Status.Bleed), CombatTuning.BleedTime);
+            var full = new StatusSet();
+            full.Apply(Status.Bleed);
+            full.Apply(Status.Bleed, CombatTuning.LightBleedShare);
+            Assert.AreEqual(CombatTuning.BleedTime, full.Remaining(Status.Bleed), 1e-4, "a light bleed never cuts a full one short");
+        }
+
+        // A heavy from a side is met by a guard turned to it: from the wrong side it still blocks, for more vigor, and is never
+        // parried. Basic blows and thrusts ignore sides.
+        [Test]
+        public void AGuardMustTurnToAHeavysSide()
+        {
+            Assert.AreEqual(HeavyArc.Thrust, CombatRules.GuardSide(0, 0));
+            Assert.AreEqual(HeavyArc.Left, CombatRules.GuardSide(CombatTuning.GuardTurnAngle + 1, 0), "turned right: meets a blow from the attacker's left");
+            Assert.AreEqual(HeavyArc.Right, CombatRules.GuardSide(-CombatTuning.GuardTurnAngle - 1, 0));
+            Assert.AreEqual(HeavyArc.Overhead, CombatRules.GuardSide(5, CombatTuning.GuardTurnAngle + 5));
+            Assert.IsTrue(CombatRules.GuardMeets(HeavyArc.Thrust, HeavyArc.Right), "a thrust is met from any side");
+            Assert.IsFalse(CombatRules.GuardMeets(HeavyArc.Left, HeavyArc.Thrust));
+            Assert.IsTrue(CombatRules.GuardMeets(HeavyArc.Left, HeavyArc.Left));
+
+            var l = new Loadout(Sword, Shield);
+            float Spent(bool heavy, bool faces)
+            {
+                var v = new Vigor(100);
+                var r = CombatRules.Defend(10, false, false, heavy, false, true, true, 1, false, l.Guard, v, 0, out _, 1, faces);
+                Assert.AreEqual(DefenceResult.Blocked, r, "it still blocks");
+                return 100 - v.Current;
+            }
+            Assert.AreEqual(Spent(true, true) * CombatTuning.MisorientedGuardVigorFactor, Spent(true, false), 1e-3, "the wrong side costs more");
+            Assert.AreEqual(Spent(false, true), Spent(false, false), 1e-4, "a basic blow ignores sides");
+
+            float late = CombatTuning.ParryWindow * 0.5f;
+            Assert.AreEqual(DefenceResult.Parried, CombatRules.Defend(10, false, false, true, false, true, true, late, true, l.Guard, new Vigor(100), 0, out _, 1, true));
+            Assert.AreEqual(DefenceResult.Blocked, CombatRules.Defend(10, false, false, true, false, true, true, late, true, l.Guard, new Vigor(100), 0, out _, 1, false),
+                "a parry needs the right side");
+            // From the wrong side, a guard runs dry sooner and breaks as at zero vigor.
+            Assert.AreEqual(DefenceResult.GuardBroken, CombatRules.Defend(10, false, false, true, false, true, true, 1, false, l.Guard, new Vigor(12), 0, out _, 1, false));
+        }
+
+        // Every enemy heavy has a side to read: the club and the chief swing from both sides and from above; body blows come from the front.
+        [Test]
+        public void EnemyHeaviesHaveASide()
+        {
+            var club = EnemyCatalog.GoblinCombos(GoblinWeapon.Club)[0];
+            Assert.AreEqual(HeavyArc.Overhead, club[0].Arc);
+            Assert.AreEqual(HeavyArc.Right, club[1].Arc);
+            var slams = EnemyGenerator.Chief(1).Combos[1];
+            Assert.AreEqual(HeavyArc.Right, slams[0].Arc);
+            Assert.AreEqual(HeavyArc.Left, slams[1].Arc);
+            Assert.AreEqual(HeavyArc.Thrust, Plain(Species.Slime).Combos[0][0].Arc, "the hop is frontal");
+            Assert.AreEqual(HeavyArc.Thrust, Plain(Species.Wolf).Combos[0][0].Arc, "the lunge is frontal");
+            Assert.AreEqual(HeavyArc.Thrust, EnemyCatalog.GoblinCombos(GoblinWeapon.Spear)[1][0].Arc, "a thrust");
         }
 
         // A launch flies an arc; a wall met on the way hurts by the speed left, so early is worse than late.
@@ -291,7 +459,7 @@ namespace AdventurersGuild.Core.Tests
             var chief = EnemyGenerator.Chief(1);
             Assert.AreEqual(CombatTuning.GetUpBase + goblin.Weight * CombatTuning.GetUpPerKg, CombatRules.GetUpTime(goblin.Weight), 1e-4);
             Assert.Greater(CombatRules.GetUpTime(chief.Weight), CombatRules.GetUpTime(goblin.Weight) + 1);
-            Assert.AreEqual(CombatRules.GetUpTime(chief.Weight), CombatRules.KnockOf(5, HeavyArc.Side, chief.Weight).GetUp, 1e-4);
+            Assert.AreEqual(CombatRules.GetUpTime(chief.Weight), CombatRules.KnockOf(5, HeavyArc.Right, chief.Weight).GetUp, 1e-4);
         }
 
         // The contest works the other way too: an enemy's heavy or knockback blow against the player's body and gear.

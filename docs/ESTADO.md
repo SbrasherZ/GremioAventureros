@@ -1,44 +1,74 @@
 # Estado del proyecto
 
-Actualizado: 2026-11-17. Es el punto de partida para retomar en una conversación nueva. El detalle de cada tanda está en [TRABAJO_NOCTURNO.md](TRABAJO_NOCTURNO.md).
+Actualizado: 2026-11-17 (noche). Es el punto de partida para retomar en una conversación nueva: con leer esto alcanza para seguir. Las decisiones con su motivo están en [DECISIONES.md](DECISIONES.md); lo que el autor tiene que contestar o mirar, en [borradores/pendientes_del_autor.md](borradores/pendientes_del_autor.md).
+
+## Lo más importante
+- **Meta: una pre-beta jugable antes de que termine el mes pago de Claude del autor.** No puede pagar otro mes. La fecha exacta de fin no está dicha: preguntarla.
+- **Cuidar los tokens.** Una tanda de código a la vez, y el autor la prueba antes de la siguiente. Nada de varios subagentes en paralelo ni esfuerzo alto sin pedido. Conversaciones cortas. Lo mecánico, con Sonnet.
+- **Las ideas nuevas se anotan en `borradores/` y no se construyen**, salvo que sean parte de la porción de pre-beta.
+- **El autor casi no probó lo construido el 2026-11-17.** Antes de sumar combate, tiene que jugar la arena (tecla K).
 
 ## Dónde estamos
-Pre-alfa. El prototipo corre en Unity y el autor lo probó por primera vez el 2026-11-17: le gustó cómo se ve. Pruebas: 163 de reglas y 35 en modo Play, en verde. Hecho: estadísticas (siete, desde 1, 20 puntos al crear y 2 por nivel; `borradores/estadisticas.md`), panel de build en la arena (tecla C), correr con Shift y paso rápido con Espacio, prueba de balance entre las ocho clases. Hecho: golpes pesados que mandan a volar por el forcejeo en los dos sentidos, vuelo y derribo, peso en kilos, Fuerza ajustable en la arena (O/P), arcos y ballestas sin guardia; 25 modelos de Blender en `Juego/Assets/Models` (sin colocar en el juego). Tras la primera prueba del autor en la arena: un pesado por enemigo, el escudo detiene disparos de frente, carga con escudo del jefe, agarre de mazas y dagas corregido y vigor de los enemigos administrado según su pericia. Hecha la primera tanda de animación procedural (codos, rodillas y tobillos con IK en goblins y jefe, pies plantados, inclinación al recibir golpes), sin revisar a ojo por el autor. Hecho también el lote 1 de IA de enemigos (pericia, memoria corta, parry solo a pesados, finta del jugador; guía en `borradores/ia_enemigos.md`), sin probar a mano por el autor. Todo está en commits.
+Pre-alfa. Pruebas: 169 de reglas y 35 en modo Play, en verde. Todo está en commits.
 
-Construido:
-- Sala del gremio y 18 tipos de mueble procedurales, con estilo por gremio; modo construcción con piezas funcionales y decorativas.
-- Aventureros NPC como figuras generadas, con clase, nivel (tope 100), rasgos, relaciones y arma real en mano; grupos de hasta 4; misión de ascenso.
+Construido antes del 2026-11-17:
+- Sala del gremio y 18 tipos de mueble procedurales; modo construcción.
+- Aventureros NPC como figuras generadas, con clase, nivel (tope 100), rasgos, relaciones y arma en mano; grupos de hasta 4; misión de ascenso.
 - 18 familias de armas procedurales, dos manos.
-- Contratos diarios de la Corona, misiones nocturnas, rango del gremio, préstamos, recepcionista con políticas.
-- Día de 24 minutos; el gremio no cierra.
+- Contratos diarios de la Corona, misiones nocturnas, rango del gremio, préstamos, recepcionista con políticas. Día de 24 minutos.
 - Recursos con nombre que los aventureros venden al gremio; venta a la Corona o en vitrinas.
 - Poblado: carpas, venta de parcelas, casas por etapas.
 - Partes de misión narrados, muro de hazañas.
 - Viewers desde un chat simulado (F2); guardado con migración (formato 8).
-- Arena de combate en escena aparte (tecla K): básico, pesado, guardia, parry, paso rápido, ocho equipos, slime, goblin, lobo y jefe con variaciones.
+- Arena de combate en escena aparte (tecla K), con slime, goblin, lobo y jefe hobgoblin.
 
-## Lo que el autor todavía no revisó
-- La interfaz completa en pantalla: se construyó sin verla; puede haber textos cortados o encimados. Teclas: L partes, M hazañas, I poblado y recursos, H/J recepcionista, F2 chat, N partida nueva, B construcción.
-- Las 16 decisiones de [HABILIDADES.md](HABILIDADES.md).
-- Los once borradores de `borradores/`, cada uno con sus decisiones al final.
-- Las preguntas "Para revisar" de cada tanda en la bitácora.
+Construido el 2026-11-17, todo en la arena:
+- **Disparo y magia**: sin autoapuntado; disparar no gasta vigor; maná para focos mágicos; varita, orbe y grimorio distintos. Arcos y ballestas no bloquean.
+- **Peso y forcejeo**: peso en kilos (jugador 75 kg más equipo); una sola regla de empuje contra aplomo, en los dos sentidos y sin inmunidad para jefes; golpe de escudo; el peso afecta el paso rápido.
+- **Golpes pesados**: mandan a volar según Fuerza, arma y carga; vuelo real, daño al chocar contra el borde, derribo y tiempo de levantarse por peso. El jugador elige el lado del pesado con un movimiento corto de cámara al cargar. Empuje según el arma (daga, estoque y lanza no empujan). Las armas penetrantes atraviesan y causan Sangrado leve. Bloquear un pesado exige mirar hacia su lado.
+- **Parry**: solo contra pesados; cada enemigo cuerpo a cuerpo tiene un único pesado, sin indicador en pantalla.
+- **IA de enemigos** (guía: [borradores/ia_enemigos.md](borradores/ia_enemigos.md)): pericia de 1 a 100, memoria corta de lo que hace el jugador, respuestas por hábito, finta del jugador, vigor propio que administran según su pericia. El escudo del jefe detiene disparos de frente y tiene una carga para acercarse.
+- **Animación procedural**: codos, rodillas y tobillos con IK en goblins y jefe, pies plantados, inclinación al recibir golpes.
+- **Estadísticas** ([borradores/estadisticas.md](borradores/estadisticas.md)): siete, desde 1, 20 puntos al crear y 2 por nivel, tope por nivel. Panel de build en la arena (tecla C) con presets por clase. Prueba de balance entre las ocho clases (dentro de ±15 %).
+- **Movimiento**: correr con Shift (depende del peso y de la Destreza); paso rápido con Espacio más dirección.
+- **Modelos de Blender**: 25 recursos y objetos en `Juego/Assets/Models`, generados con scripts en `herramientas/blender/`. **No están colocados en el juego.** Hoja: `galeria/modelos/recursos.png`.
 
-## Siguiente, en orden
-0. **Hecho el 2026-11-17, falta que el autor lo pruebe en Unity**: los ajustes del punto 1 (dos tandas: disparo y magia; peso, forcejeo, golpe de escudo, paso rápido, parry, estoque). Pendientes que dejó: la arena no tiene Fuerza ni Constitución (se usan constantes de 10); los empujes ya existentes (golpes del jugador, golpe rojo del jefe) no pasan por el forcejeo; el equipo por defecto (espada y escudo) ahora es Pesada.
-1. **Ajustes del combate en la arena** tras la prueba del autor (ver "Combate: ajustes tras la primera prueba" en DISENO.md): sin autoapuntado; disparar no gasta vigor y la recarga es más larga; maná para quien usa magia, con básico mágico débil y gratis; varita, orbe y grimorio como armas distintas (básicos rápidos, lanzar rápido, menos costo de maná); golpe de escudo con empuje según peso; el peso de la armadura afecta el paso rápido; estoque también para el Guerrero.
-   - **Parry: propuesta pendiente de confirmación del autor** (solo contra pesados; ventana más estrecha si el arma propia es mucho más liviana; no desvía hechizos; recompensa: enemigo desestabilizado y contraataque reforzado).
-2. **Primeras habilidades jugables en la arena**: las cinco de base de Guerrero, Tirador y Hechicero según HABILIDADES.md, como recetas de componentes; las del Tirador deben adaptarse al arma (arco, ballesta, de repetición).
-3. **Revisión visual de la interfaz** y corrección de superposiciones.
-4. **Oficios y recolección**, cadena corta: leñador y minero, herrero y tallador; construir y fabricar piden madera, piedra y hierro; recolección con tiempo límite y primeras expediciones.
-5. **Balance**: la compra de armas sobrantes desangra la caja en un día largo (decidir: comprar más barato o que la recepcionista venda el almacén).
+## Camino a la pre-beta
+Una porción completa para un jugador: un día de gremio, el Jefe sale en persona a una mazmorra corta con dos NPC, pelea contra un jefe y vuelve con botín. En este orden, una tanda por vez:
 
-## Ideas anotadas, sin implementar
-En [borradores/estilos_de_arma.md](borradores/estilos_de_arma.md): triángulo de daño y penetración de armadura; cuatro formas de empuñar; Espadachín; maestría dual oculta para cualquier clase; ballesta de mano y de muñeca; hoja oculta; sigilo con indicios y por nivel de habilidad; pasivas generales (Percepción, Sistema inmune, Ignífugo); puntos débiles, crítico y rotura de armadura; derribos y gigantes; terreno que frena; enemigos con clase.
+1. **El autor juega la arena** y dice qué no le gusta. Lista de qué mirar: sección d) de `pendientes_del_autor.md`, más el movimiento de cámara del pesado, el bloqueo por lado, los vuelos, el panel C y correr.
+2. **Compañeros NPC que pelean**: la IA de los enemigos aplicada a aliados humanoides. Incluye el modo que pidió el autor para ver a dos NPC de clases al azar pelear entre sí en la arena.
+3. **Habilidades mínimas**: cuatro por clase para Guerrero, Tirador y Hechicero, con efectos simples, para el jugador y los NPC. Barra de 4 más una Definitiva (la Definitiva puede esperar).
+4. **Una mazmorra corta**: unas salas, enemigos, un jefe. Es la pieza más grande.
+5. **El ciclo completo**: desde el gremio se toma un contrato, se sale con dos NPC, se vuelve con botín y se cobra. Colocar aquí los modelos de Blender como botín y recursos.
+6. **Pasada de interfaz** y guardado.
+7. **El autor juega la porción entera** y se corrige.
 
-Animación procedural (aprobado por el autor el 2026-11-17, ver DECISIONES.md): primero una tanda chica de IK de dos huesos y reacciones al golpe guiadas por el forcejeo, **antes de las habilidades**; después locomoción procedural y FABRIK para colas, cuellos y tentáculos con los enemigos nuevos; ragdoll solo cosmético.
+## Fuera de la pre-beta (decidido o anotado, sin construir)
+- Defensa de armadura contra el efecto del pesado y desgaste sin rotura; resistencia mágica por armadura; anillos, pendientes y colgantes.
+- Hechizo cargado con efecto por elemento (explosión, escarcha, salto de rayo, empuje).
+- IA: jefes que aprenden y desaprenden engaños, órdenes del líder, ataque de manada de los lobos, slimes rápidos, resto del catálogo de respuestas.
+- Velocidad al correr calculada por la armadura puesta.
+- Resistencia al control de 5 s; estado Ralentización; habilidades con requisitos de activación; calendario de desbloqueo.
+- Locomoción procedural, FABRIK, ragdoll cosmético.
+- Oficios y recolección; economía y cadena de precios ([borradores/economia.md](borradores/economia.md)); balance de la compra de sobrantes.
+- Rol: nombres ocultos, presentarse, máscaras, robos, peso corporal, comida y gimnasios ([borradores/rol_e_identidad.md](borradores/rol_e_identidad.md)).
+- Modelo de venta, territorio para canales, modo con amigos, NPC con personalidad ([borradores/modelo_y_modos.md](borradores/modelo_y_modos.md)).
+- Todo lo que es en línea.
+- Revisión de la interfaz del gremio: se construyó sin verla (teclas L, M, I, H/J, F2, N, B).
 
-Decidido para una actualización posterior al lanzamiento: armas de cristal de núcleo y la clase Artillero.
+## Dudas abiertas de lo construido
+- El parry de los enemigos solo cubre el lado natural del arma del jugador: un pesado cambiado de lado con la cámara lo evita. Es una decisión del subagente; falta que el autor la confirme.
+- Empuje de katana (0,75) y de puños (1): valores elegidos sin consultar.
+- Derribado, el jugador no es invulnerable.
+- Todos los pesados del jugador comparten animación base; se distinguen por el lado, no por el arma.
+- Tirador en nivel 100 queda al borde del objetivo de balance (+13,8 %); el Hechicero es el más flojo en daño por aguante.
+- Una flecha penetrante detenida por el escudo del jefe igual alcanza al de atrás.
+- Los aventureros del gremio todavía no usan las estadísticas nuevas.
 
-## Notas
-- Las dos sesiones de investigación del primer día (venta y plataformas; red y servidores) ya no están a mano, pero sus resultados quedaron completos en `investigacion/`.
-- Forma de trabajo y reglas técnicas: ver `CLAUDE.md` en la raíz.
+## Notas técnicas
+- **Unity a veces se cuelga al cerrar tras una corrida en modo batch.** Si una corrida de reglas pasa de dos o tres minutos y `Juego/Logs/pruebas.xml` ya tiene resultado nuevo, las pruebas terminaron: hay que cerrar ese Unity a mano (el autor) y borrar `Juego/Temp/UnityLockfile` si quedó.
+- La regla de `CLAUDE.md` "todo el arte se genera por código, sin assets importados" quedó cambiada por decisión del autor: se permiten modelos de Blender para lo fijo. El archivo `CLAUDE.md` no se actualizó.
+- Blender está en `D:\Blender\blender.exe` (5.2.1). Regenerar modelos: ver `herramientas/blender/LEEME.md`.
+- Los resultados de investigación (venta y plataformas; red y servidores) están en `investigacion/`.
+- Forma de trabajo y reglas técnicas: `CLAUDE.md` en la raíz.

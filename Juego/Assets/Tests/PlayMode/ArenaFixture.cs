@@ -127,6 +127,23 @@ public abstract class ArenaFixture
     // ---------- The floor ----------
 
     // An enemy right in front of the player, at distance metres, already standing (not rising), facing the player.
+    // Turn the view to where an enemy's heavy comes from (CombatRules.GuardSide), as a player reading its wind-up would: up for
+    // an overhead, right for a blow from its left (it arrives on the player's right), left for one from its right.
+    protected void FaceHeavy(ArenaEnemy e, HeavyArc side)
+    {
+        const float Turn = 30, Up = 0.8f; // degrees; metres up per metre away
+        var eye = Player.View.transform.position;
+        var d = e.Center - eye;
+        var flat = new Vector3(d.x, 0, d.z).magnitude;
+        Player.LookAt(side switch
+        {
+            HeavyArc.Overhead => e.Center + Vector3.up * flat * Up,
+            HeavyArc.Left => eye + Quaternion.AngleAxis(Turn, Vector3.up) * d,
+            HeavyArc.Right => eye + Quaternion.AngleAxis(-Turn, Vector3.up) * d,
+            _ => e.Center,
+        });
+    }
+
     protected ArenaEnemy SpawnInFront(EnemySpec spec, float distance, bool passive = true)
     {
         var at = Player.transform.position + Player.Forward * distance;

@@ -249,7 +249,8 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(CombatTuning.PoisonTime * (1 - StatRules.StatusResist(strong, Status.Poison)), statuses.Remaining(Status.Poison), 1e-4);
         }
 
-        // Sprint: by the whole weight; plate runs only a little faster than walking, light gear clearly faster; Dexterity adds a little.
+        // Sprint: Dexterity decides most of it, the weight some. A cloth mage of Dexterity 1 runs slower than a level 10 thief;
+        // plate still runs clearly faster than walking but never catches a light build of the same level.
         [Test]
         public void RunningSpeedFallsWithWeightAndRisesWithDexterity()
         {
@@ -264,13 +265,30 @@ namespace AdventurersGuild.Core.Tests
             }
             var plate = new Loadout(Find(WeaponFamily.Sword, WeaponType.Sword), Find(WeaponFamily.Shield, WeaponType.Shield));
             var light = new Loadout(Find(WeaponFamily.Sword, WeaponType.Sword), Find(WeaponFamily.Dagger, WeaponType.Dagger));
-            float plateRun = CombatRules.RunFactor(CombatRules.PlayerKg(plate)), lightRun = CombatRules.RunFactor(CombatRules.PlayerKg(light));
-            TestContext.WriteLine($"run ×walk: plate {CombatRules.PlayerKg(plate):0} kg ×{plateRun:0.00}, light {CombatRules.PlayerKg(light):0} kg ×{lightRun:0.00}");
-            Assert.That(plateRun, Is.InRange(1.05f, 1.35f), "plate: a little faster than walking");
-            Assert.Greater(lightRun, 1.45f, "light: clearly faster");
-            var dex = StatBlock.Reference();
-            dex.Set(Stat.Dexterity, 40);
-            Assert.Greater(CombatRules.RunFactor(CombatRules.PlayerKg(light), StatRules.Agility(dex)), lightRun);
+            var cloth = new Loadout(Find(WeaponFamily.Staff, WeaponType.Staff));
+            var great = new Loadout(Find(WeaponFamily.Sword, WeaponType.Greatsword));
+            float Run(Loadout l, StatBlock b) => CombatRules.RunFactor(CombatRules.PlayerKg(l), StatRules.RunDexterity(b));
+            const float Walk = 4.4f; // ArenaPlayer.Speed
+            var mage = new StatBlock(1); // Dexterity 1, the rest anywhere
+            var sorcerer10 = StatRules.Suggested(AdventurerClass.Sorcerer, 10);
+            var thief10 = StatRules.Suggested(AdventurerClass.Thief, 10);
+            var thief60 = StatRules.Suggested(AdventurerClass.Thief, 60);
+            var knight10 = StatRules.Suggested(AdventurerClass.Knight, 10);
+            var warrior10 = StatRules.Suggested(AdventurerClass.Warrior, 10);
+            TestContext.WriteLine("build | DES | kg | m/s");
+            foreach (var (name, l, b) in new[] { ("mage DES 1, cloth", cloth, mage), ("Sorcerer 10, cloth", cloth, sorcerer10), ("Thief 10, leather", light, thief10),
+                ("Thief 60, leather", light, thief60), ("Knight 10, plate", plate, knight10), ("Warrior 10, plate greatsword", great, warrior10) })
+                TestContext.WriteLine($"{name} | {b[Stat.Dexterity]} | {CombatRules.PlayerKg(l):0.0} | {Walk * Run(l, b):0.00}");
+
+            Assert.Less(Run(cloth, mage), Run(light, thief10), "a scrawny mage runs slower than a level 10 thief");
+            Assert.That(Walk * Run(cloth, mage), Is.InRange(6.2f, 6.8f));
+            Assert.That(Walk * Run(light, thief10), Is.InRange(7.7f, 8.3f));
+            foreach (var lightBuild in new[] { (cloth, sorcerer10), (light, thief10) })
+                Assert.Less(Run(plate, knight10), Run(lightBuild.Item1, lightBuild.Item2), "plate never out-runs a light build of the same level");
+            Assert.GreaterOrEqual(Run(plate, knight10), 1.3f, "plate still runs well over walking");
+            Assert.Greater(Run(light, thief60), Run(light, thief10), "more Dexterity, faster still");
+            Assert.LessOrEqual(StatRules.RunDexterity(thief60), StatTuning.RunDexMax);
+            Assert.Greater(CombatRules.RunFactor(CombatRules.PlayerKg(light)), CombatRules.RunFactor(CombatRules.PlayerKg(plate)), "weight still counts");
             Assert.Less(CombatTuning.SprintVigorPerSecond, CombatTuning.DodgeVigor / 2, "a second of running is far cheaper than a step");
         }
 

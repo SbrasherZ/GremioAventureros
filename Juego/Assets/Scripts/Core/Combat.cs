@@ -26,9 +26,10 @@ namespace AdventurersGuild.Core
     // back, or was launched (thrown through the air, or slammed into the floor, and knocked down: CombatRules.KnockOf).
     public enum ShoveResult { Held, Stagger, Pushed, Launched }
 
-    // Which way a heavy melee blow throws what it hits: a sideways swing along the swing, an overhead blow down into the floor
-    // where the target stands, a thrust straight back (CombatRules.ArcOf).
-    public enum HeavyArc { Side, Overhead, Thrust }
+    // Where a heavy blow comes from, named from the striker's own body: Left, Right (a swing that starts at that side and cuts
+    // across), Overhead (down into the floor where the target stands) or Thrust (straight ahead; also every frontal body blow).
+    // It decides where the target is thrown (CombatRules.ThrowDirection, KnockOf) and which way a guard must turn (GuardSide).
+    public enum HeavyArc { Left, Right, Overhead, Thrust }
 
     // What a shove or a heavy blow does to a body: decided here, only played by the arena. Distance: metres it is moved along
     // the arc (0: in place); Airtime, Height: a launch's flight (0: none); SlamDamage: slammed into the floor; GetUp: seconds
@@ -83,9 +84,10 @@ namespace AdventurersGuild.Core
         public static readonly float[] DodgeTimeFactor = { 0.9f, 1f, 1.2f };
         public static readonly float[] DodgeVigorFactor = { 0.85f, 1f, 1.4f };
         // Sprint (Shift held): walking speed × the run factor, by the whole weight (body and gear) in kg: RunFactorAtBody with no
-        // gear, RunLossPerKg less per kg of gear, within RunFactorMin..RunFactorMax; then × Dexterity's agility (StatRules.Agility).
+        // gear, RunLossPerKg less per kg of gear, within RunFactorMin..RunFactorMax; then × the run's Dexterity factor
+        // (StatRules.RunDexterity), which decides most of it: a cloth mage of Dexterity 1 ~6.5 m/s, plate ~6, a nimble thief ~8.
         // It spends SprintVigorPerSecond while running (a quick step costs DodgeVigor at once) and vigor does not come back meanwhile.
-        public const float RunFactorAtBody = 1.8f, RunLossPerKg = 0.025f, RunFactorMin = 1.1f, RunFactorMax = 1.8f;
+        public const float RunFactorAtBody = 1.76f, RunLossPerKg = 0.006f, RunFactorMin = 1.1f, RunFactorMax = 1.8f;
         public const float SprintVigorPerSecond = 6;
 
         // ---- Parry: only against heavy blows ----
@@ -125,6 +127,22 @@ namespace AdventurersGuild.Core
         public const float SlamDamage = 6;              // an overhead launch slams it into the floor where it stands
         public const float GetUpBase = 0.8f, GetUpPerKg = 0.012f; // seconds knocked down: base + kg × per kg
         public const float SideSwingForward = 0.3f;     // a sideways throw also carries this share forward, clear of the swinger
+        // A heavy's push × the weapon type's factor (CombatRules.PushFactor): rapier, dagger and spear do not push (they pierce);
+        // ordinary swords little; greatsword and katana medium; axes, maces, hammers and fists in full.
+        public const float NoPush = 0, LightPush = 0.55f, MediumPush = 0.75f, FullPush = 1;
+
+        // ---- Heavy direction: a quick flick of the view while charging picks the side (HeavyFlick) ----
+        public const float FlickWindow = 0.1f;          // seconds of camera turn summed
+        public const float FlickThreshold = 12;         // degrees within FlickWindow on one axis to count as a flick
+        public const float FlickDominance = 1.5f;       // that axis must be this many times the other (a diagonal drift picks nothing)
+        // Meeting a heavy from a side: the guard's view turned at least this many degrees toward it (right, left, or up for an overhead).
+        public const float GuardTurnAngle = 12;
+        public const float MisorientedGuardVigorFactor = 1.8f; // a guard facing the wrong way still blocks, at this much more vigor
+
+        // ---- Piercing heavies (dagger, rapier, spear, bow, crossbow) ----
+        public const float PierceSecondFactor = 0.6f;   // the one behind the first target takes this share of the blow
+        public const float PierceAngle = 30;            // degrees off the view within which a melee thrust lines targets up
+        public const float LightBleedShare = 0.4f;      // a pierce's bleed lasts this share of BleedTime (same hurt per second)
         // Enemies shove the player by the same contest (CombatRules.EnemyPush): a heavy blow with EnemyHeavyPower, a knockback blow
         // (the chief's quake and charge, the spear's sweep) with EnemyKnockbackPower; a body blow (hop, lunge, charge) puts the
         // whole body behind it at PushPerBodyKg instead of a weapon's kg.
@@ -407,9 +425,27 @@ namespace AdventurersGuild.Core
             : ratio >= CombatTuning.ShovePushRatio ? ShoveResult.Pushed
             : ratio >= CombatTuning.ShoveStaggerRatio ? ShoveResult.Stagger : ShoveResult.Held;
 
-        // A heavy melee blow's push: Strength, what it swings, and its charge.
+        // A heavy melee blow's push: Strength, what it swings, and its charge, × the main weapon type's PushFactor.
         public static float HeavyPush(float strength, Loadout l, int level) =>
-            Push(strength, l.SwungWeight, CombatTuning.HeavyShovePower[Math.Clamp(level, 1, CombatTuning.ChargeLevels) - 1]);
+            Push(strength, l.SwungWeight, CombatTuning.HeavyShovePower[Math.Clamp(level, 1, CombatTuning.ChargeLevels) - 1]) * PushFactor(l.Main.Type);
+
+        // How much a heavy of this weapon type pushes (CombatTuning.NoPush..FullPush). Fists keep the full push until the author
+        // says otherwise; ranged weapons and foci never swing a melee heavy.
+        public static float PushFactor(WeaponType t) => t switch
+        {
+            WeaponType.ShortSword or WeaponType.Saber or WeaponType.Sword => CombatTuning.LightPush,
+            WeaponType.Greatsword or WeaponType.Katana => CombatTuning.MediumPush,
+            WeaponType.Axe or WeaponType.GreatAxe or WeaponType.Mace or WeaponType.GreatMace or WeaponType.Hammer or WeaponType.GreatHammer
+                or WeaponType.Knuckles or WeaponType.Gauntlets or WeaponType.Claws => CombatTuning.FullPush,
+            _ => CombatTuning.NoPush, // rapier, dagger, spear, halberd (they pierce), and everything that shoots
+        };
+
+        // What does not push pierces: a heavy (or charged shot) of these goes through its first target into one behind it.
+        public static bool Pierces(Loadout l) => l.MainProfile.Family is WeaponFamily.Dagger or WeaponFamily.Rapier or WeaponFamily.Spear
+            or WeaponFamily.Bow or WeaponFamily.Crossbow;
+
+        // The pierced blow on the target behind the first.
+        public static Blow Pierced(Blow b) => b.Times(CombatTuning.PierceSecondFactor);
 
         // Does this enemy blow shove the player? Its heavy and knockback blows do (a shot never does).
         public static bool Shoves(EnemyAttack a) => (a.Heavy || a.Knockback) && !a.Ranged;
@@ -422,18 +458,49 @@ namespace AdventurersGuild.Core
         // The player's whole weight in a contest: body and gear.
         public static float PlayerKg(Loadout l) => CombatTuning.PlayerBodyKg + l.Weight;
 
-        // What an enemy blow does to the player (straight back from the blow: HeavyArc.Thrust).
+        // What an enemy blow does to the player (straight back from the blow: HeavyArc.Thrust; its side only matters to the guard).
         public static Knock KnockOnPlayer(EnemySpec e, EnemyAttack a, Loadout l, float constitution = StatTuning.ReferenceStat) =>
             KnockOf(ShoveRatio(EnemyPush(e, a), PlayerKg(l), constitution), HeavyArc.Thrust, PlayerKg(l));
 
-        // How a family's heavy swings (the minimum direction data until each family has its own heavy animation): maces and
-        // hammers come down overhead; thrusting weapons and fists drive straight; blades, axes and the rest swing across.
+        // A family's own heavy, with no flick: maces and hammers come down overhead; thrusting weapons and fists drive straight;
+        // blades, axes and the rest swing across from the right (right to left).
         public static HeavyArc ArcOf(WeaponFamily f) => f switch
         {
             WeaponFamily.Mace => HeavyArc.Overhead,
             WeaponFamily.Rapier or WeaponFamily.Dagger or WeaponFamily.Spear or WeaponFamily.Gauntlets => HeavyArc.Thrust,
-            _ => HeavyArc.Side,
+            _ => HeavyArc.Right,
         };
+
+        // The heavy the player releases: the side a flick picked (HeavyFlick), else the family's own. Thrusts keep thrusting and
+        // shots fly straight, flick or not.
+        public static HeavyArc HeavyArcFor(Loadout l, HeavyArc? flicked)
+        {
+            if (l.IsRanged) return HeavyArc.Thrust;
+            var own = ArcOf(l.MainProfile.Family);
+            return own == HeavyArc.Thrust || flicked == null ? own : flicked.Value;
+        }
+
+        // Which way a heavy throws what it hits, in the striker's frame (right, forward): a swing from the left sends it to the
+        // striker's right and a little ahead, from the right to the left; a thrust or an overhead straight ahead (an overhead
+        // launch slams it down where it stands: KnockOf).
+        public static (float right, float forward) ThrowDirection(HeavyArc arc) => arc switch
+        {
+            HeavyArc.Left => (1, CombatTuning.SideSwingForward),
+            HeavyArc.Right => (-1, CombatTuning.SideSwingForward),
+            _ => (0, 1),
+        };
+
+        // The side of the attacker's body a guard meets, from where the defender looks: yawOffset degrees right of the line to the
+        // attacker, pitchOffset degrees above it. Turned right it meets a blow from the attacker's left (it arrives on the
+        // defender's right), turned left one from its right, up an overhead; within GuardTurnAngle of the line, only the front.
+        public static HeavyArc GuardSide(float yawOffset, float pitchOffset) =>
+            pitchOffset >= CombatTuning.GuardTurnAngle && pitchOffset >= Math.Abs(yawOffset) ? HeavyArc.Overhead
+            : yawOffset >= CombatTuning.GuardTurnAngle ? HeavyArc.Left
+            : yawOffset <= -CombatTuning.GuardTurnAngle ? HeavyArc.Right
+            : HeavyArc.Thrust;
+
+        // Does a guard on that side meet a heavy from this one? A thrust (or a frontal body blow) is met from any side.
+        public static bool GuardMeets(HeavyArc blow, HeavyArc guard) => blow == HeavyArc.Thrust || blow == guard;
 
         // What a contest's ratio does to a body of targetKg hit along arc. Pushed: moved back (overhead: staggered in place).
         // Launched: thrown through the air and knocked down; an overhead blow slams it into the floor where it stands instead.
@@ -480,7 +547,7 @@ namespace AdventurersGuild.Core
         public static float DodgeTime(Loadout l) => CombatTuning.DodgeTime * CombatTuning.DodgeTimeFactor[(int)l.WeightClass];
         public static float DodgeVigor(Loadout l) => CombatTuning.DodgeVigor * CombatTuning.DodgeVigorFactor[(int)l.WeightClass];
 
-        // Running speed over walking speed, by the whole weight in kg (PlayerKg) and Dexterity's agility (StatRules.Agility).
+        // Running speed over walking speed, by the whole weight in kg (PlayerKg) and the run's Dexterity factor (StatRules.RunDexterity).
         public static float RunFactor(float totalKg, float agility = 1) =>
             Math.Clamp(CombatTuning.RunFactorAtBody - CombatTuning.RunLossPerKg * (totalKg - CombatTuning.PlayerBodyKg), CombatTuning.RunFactorMin, CombatTuning.RunFactorMax) * agility;
 
@@ -553,13 +620,16 @@ namespace AdventurersGuild.Core
         // An enemy's attack against a guard. blockHeld: seconds since the block went up; parryReady: that block opened a parry window.
         // Only a heavy blow can be parried (a basic one is only blocked), never a projectile or a spell. weightRatio: the attacker's
         // weapon over what parries (Loadout.ParryWeight); outweighed, the window narrows and its late part only lessens the blow.
-        // vigor is spent here; taken is what gets through.
+        // vigor is spent here; taken is what gets through. facesBlow: the guard is turned to the heavy's side (GuardMeets); a heavy
+        // met from the wrong side cannot be parried and costs MisorientedGuardVigorFactor more to block. Basic blows ignore sides.
         public static DefenceResult Defend(float damage, bool unblockable, bool guardCrush, bool heavy, bool projectile, bool blocking, bool inFront,
-            float blockHeld, bool parryReady, (float reduction, float vigorPerDamage) guard, Vigor vigor, double now, out float taken, float weightRatio = 1)
+            float blockHeld, bool parryReady, (float reduction, float vigorPerDamage) guard, Vigor vigor, double now, out float taken, float weightRatio = 1,
+            bool facesBlow = true)
         {
             taken = damage;
             if (!blocking || !inFront || unblockable) return DefenceResult.Hit;
-            if (parryReady && heavy && !projectile)
+            bool misoriented = heavy && !facesBlow;
+            if (parryReady && heavy && !projectile && !misoriented)
             {
                 bool outweighed = weightRatio >= CombatTuning.OutweighedRatio;
                 if (blockHeld <= CombatTuning.ParryWindow * (outweighed ? CombatTuning.OutweighedParryFactor : 1))
@@ -574,7 +644,7 @@ namespace AdventurersGuild.Core
                 }
             }
             float stopped = damage * guard.reduction;
-            float cost = stopped * guard.vigorPerDamage * (guardCrush ? CombatTuning.GuardCrushVigorFactor : 1);
+            float cost = stopped * guard.vigorPerDamage * (guardCrush ? CombatTuning.GuardCrushVigorFactor : 1) * (misoriented ? CombatTuning.MisorientedGuardVigorFactor : 1);
             if (vigor.Current >= cost)
             {
                 vigor.Spend(cost, now);
@@ -586,6 +656,39 @@ namespace AdventurersGuild.Core
             vigor.Spend(vigor.Current, now);
             taken = damage - stopped * paid;
             return DefenceResult.GuardBroken;
+        }
+    }
+
+    // The side a player picks for a heavy with a quick flick of the view while charging: the turn summed over the last
+    // FlickWindow seconds; past FlickThreshold degrees on one axis (and FlickDominance times the other) it picks that side,
+    // right or left, up or down for an overhead. The first flick holds (the turn back onto the target must not undo it); none
+    // leaves the weapon's own arc (CombatRules.HeavyArcFor). Where the view ends up does not matter, only how fast it moved.
+    public sealed class HeavyFlick
+    {
+        const int Samples = 64; // frames kept: more than FlickWindow's worth at any playable frame rate
+        readonly float[] times = new float[Samples], xs = new float[Samples], ys = new float[Samples];
+        int next, count;
+        public HeavyArc? Chosen { get; private set; }
+
+        public void Reset() { count = 0; Chosen = null; }
+
+        // One frame's turn of the view at time now (seconds): dx degrees to the right, dy degrees up.
+        public void Add(float now, float dx, float dy)
+        {
+            if (Chosen != null) return;
+            times[next] = now; xs[next] = dx; ys[next] = dy;
+            next = (next + 1) % Samples;
+            count = Math.Min(Samples, count + 1);
+            float x = 0, y = 0;
+            for (int i = 0; i < count; i++)
+            {
+                int j = (next - 1 - i + Samples) % Samples;
+                if (now - times[j] > CombatTuning.FlickWindow) break;
+                x += xs[j]; y += ys[j];
+            }
+            float ax = Math.Abs(x), ay = Math.Abs(y);
+            if (ax >= CombatTuning.FlickThreshold && ax >= ay * CombatTuning.FlickDominance) Chosen = x > 0 ? HeavyArc.Right : HeavyArc.Left;
+            else if (ay >= CombatTuning.FlickThreshold && ay >= ax * CombatTuning.FlickDominance) Chosen = HeavyArc.Overhead;
         }
     }
 
@@ -682,11 +785,12 @@ namespace AdventurersGuild.Core
         public void Apply(Status s, float durationFactor = 1)
         {
             int i = (int)s;
-            left[i] = durationFactor * s switch
+            // A shorter one (a pierce's light bleed: CombatTuning.LightBleedShare) never cuts a longer one short.
+            left[i] = Math.Max(left[i], durationFactor * s switch
             {
                 Status.Burn => CombatTuning.BurnTime, Status.Poison => CombatTuning.PoisonTime, Status.Bleed => CombatTuning.BleedTime,
                 Status.Chill => CombatTuning.ChillTime, _ => CombatTuning.ShockTime,
-            };
+            });
             stacks[i] = s == Status.Poison ? Math.Min(CombatTuning.PoisonMaxStacks, stacks[i] + 1) : 1;
         }
 

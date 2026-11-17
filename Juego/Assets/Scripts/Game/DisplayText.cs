@@ -87,6 +87,11 @@ public static class DisplayText
 
     public static string Of(WeightClass w) => WeightNames[(int)w];
     public static string Of(ShoveResult r) => ShoveNames[(int)r];
+    // A heavy's side: the player's own (from the striker), and an enemy's as it reaches the player (its left comes on your right).
+    static readonly string[] ArcNames = { "desde la izquierda", "desde la derecha", "desde arriba", "de frente" }; // HeavyArc order
+    static readonly string[] IncomingNames = { "por tu derecha", "por tu izquierda", "desde arriba", "de frente" };
+    public static string Of(HeavyArc a) => ArcNames[(int)a];
+    public static string Incoming(HeavyArc a) => IncomingNames[(int)a];
     public static string Carried(GoblinWeapon w) => CarriedNames[(int)w];
     public static string Of(Status s) => StatusNames[(int)s];
     public static string Of(Stat s) => StatNames[(int)s];

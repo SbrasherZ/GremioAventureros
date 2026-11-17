@@ -564,6 +564,10 @@ public sealed class GoblinBody : EnemyBody
     // the shield (y turns the arm in across the body). The chief's charge: the mace held back low, the torso pitched forward.
     static readonly Vector3 ShieldGuard = new Vector3(-57, 21, 0), ChargeMace = new Vector3(-15, 0, 25);
     const float ChargeLean = 24;
+    // A heavy's wind-up by its side (right arm): above the head; raised and out to its right; raised across the body to its
+    // left (the chief's shield then drops out of the way).
+    static readonly Vector3 HeavyOverheadArm = new Vector3(-200, 0, 10), HeavyRightArm = new Vector3(-100, 0, 85), HeavyLeftArm = new Vector3(-100, 40, -70);
+    static readonly Vector3 HeavyLeftShield = new Vector3(-30, 0, -35);
 
     // Arm rotations (degrees; x negative raises the arm forward, z positive takes the right arm out to the side) and how far
     // the torso leans, for each moment of each attack.
@@ -585,6 +589,26 @@ public sealed class GoblinBody : EnemyBody
             {
                 // phase: 0..1 wind-up, 1..2 strike, 2..3 recover
                 float p = s == EnemyState.Windup ? k : s == EnemyState.Strike ? 1 + Mathf.Clamp01(t * 1.5f) : 2 + k;
+                // A heavy shows its side in the wind-up (EnemyAttack.Arc), with no marker: the weapon high above the head, cocked
+                // out to its right, or across to its left (two daggers: the left hand, out to that side). The quake keeps its own.
+                if (e != null && e.Attack is { Heavy: true } heavy && heavy.Arc != HeavyArc.Thrust && id != "chief_quake")
+                {
+                    float sway = Three1(0, -4, 14, p);
+                    switch (heavy.Arc)
+                    {
+                        case HeavyArc.Overhead:
+                            return (Three(rest, HeavyOverheadArm, new Vector3(-30, 0, 8), p), offReady, Three1(0, -10, 20, p));
+                        case HeavyArc.Right:
+                            return (Three(rest, HeavyRightArm, new Vector3(-50, 0, -40), p), offReady, sway);
+                        default: // Left
+                            if (w == GoblinWeapon.Daggers)
+                            {
+                                var cut = Three(new Vector3(-35, 0, 14), HeavyRightArm, new Vector3(-50, 0, -40), p);
+                                return (ready, new Vector3(cut.x, 0, -cut.z), sway);
+                            }
+                            return (Three(rest, HeavyLeftArm, new Vector3(-50, 0, 55), p), boss ? HeavyLeftShield : offReady, sway);
+                    }
+                }
                 switch (id)
                 {
                     case "club_slam":

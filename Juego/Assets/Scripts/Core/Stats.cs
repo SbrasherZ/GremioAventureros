@@ -31,8 +31,11 @@ namespace AdventurersGuild.Core
         public const float DodgeVigorBase = 1.03f, DodgeVigorPerDex = 0.003f;   // also the get-up time's factor (Quickness)
         public const float DodgeInvulnBase = 0.23f, DodgeInvulnPerDex = 0.001f, DodgeInvulnMax = 0.30f;
         public const float BlockVigorBase = 1.05f, BlockVigorPerStr = 0.005f;
-        // Dexterity's agility (not in the draft): the quick step's distance and the run's speed, × (base + per × E(DES)), capped.
+        // Dexterity's agility (not in the draft): the quick step's distance, × (base + per × E(DES)), capped.
         public const float AgilityBase = 0.97f, AgilityPerDex = 0.003f, AgilityMax = 1.15f;
+        // The run's own Dexterity factor (StatRules.RunDexterity): RunDexMin at Dexterity 1, rising about 1.7 % a point at first
+        // and ever less after (half the way by ~14 points, 95 % by ~60), toward RunDexMax.
+        public const float RunDexMin = 0.85f, RunDexMax = 1.2f, RunDexScale = 20;
         public const float CarryBase = 30, CarryPerStr = 1.5f; // kg
         public const float StatusResistK = 150;                // duration cut = E / (E + K)
 
@@ -154,6 +157,10 @@ namespace AdventurersGuild.Core
         // The quick step's distance and the run's speed: × this.
         public static float Agility(StatBlock b) =>
             Math.Min(StatTuning.AgilityMax, StatTuning.AgilityBase + StatTuning.AgilityPerDex * b.E(Stat.Dexterity));
+        // Running speed's Dexterity factor: weighs far more than the step's Agility, with diminishing returns (CombatRules.RunFactor).
+        public static float RunDexterity(StatBlock b) =>
+            StatTuning.RunDexMin + (StatTuning.RunDexMax - StatTuning.RunDexMin)
+            * (1 - (float)Math.Exp(-(b.E(Stat.Dexterity) - StatTuning.StatStart) / StatTuning.RunDexScale));
         public static float BlockVigorFactor(StatBlock b) => StatTuning.BlockVigorBase - StatTuning.BlockVigorPerStr * b.E(Stat.Strength);
         public static float CarryCapacity(StatBlock b) => StatTuning.CarryBase + StatTuning.CarryPerStr * b.E(Stat.Strength);
 

@@ -13,13 +13,16 @@ public sealed class Projectile : MonoBehaviour
     EnemyAttack attack;
     float damage, age, gravity;
     Vector3 velocity;
-    bool fromPlayer;
+    bool fromPlayer, pierce;
+    ArenaEnemy pierced; // the first one a piercing shot went through
 
-    public static void Fire(ArenaBootstrap arena, Vector3 from, Vector3 dir, Blow blow, bool arrow)
+    // pierce: a charged arrow or bolt (CombatRules.Pierces) goes through its first target and hits one more behind, for less.
+    public static void Fire(ArenaBootstrap arena, Vector3 from, Vector3 dir, Blow blow, bool arrow, bool pierce = false)
     {
         var p = Make(arena, from, dir * (arrow ? ArrowSpeed * (blow.Heavy ? 1.3f : 1) : BoltSpeed), arrow, arrow ? Color.white : CombatFx.ElementColor(blow.Element == Element.None ? Element.Lightning : blow.Element));
         p.fromPlayer = true;
         p.blow = blow;
+        p.pierce = pierce;
         p.gravity = arrow ? Gravity : 0;
         if (!arrow && blow.Heavy) p.transform.localScale *= 1.8f;
         if (blow.Area > 0) p.transform.localScale *= 1.5f; // a spell that bursts reads bigger in flight
@@ -69,11 +72,12 @@ public sealed class Projectile : MonoBehaviour
         {
             foreach (var e in arena.Enemies)
             {
-                if (!e.Alive) continue;
+                if (!e.Alive || e == pierced) continue;
                 if (Distance(e.Center, from, to) > e.Radius + HitRadius && Distance(e.transform.position + Vector3.up * 0.25f, from, to) > e.Radius + HitRadius) continue;
-                e.TakeBlow(blow, from - velocity.normalized * 2, true);
+                e.TakeBlow(pierced ? CombatRules.Pierced(blow) : blow, from - velocity.normalized * 2, true, pierce: pierce);
                 if (blow.Area > 0) Burst(e, to, from - velocity.normalized * 2);
                 arena.Fx.HitStop(CombatTuning.HitStopLight);
+                if (pierce && !pierced) { pierced = e; return; } // on through it, for one more
                 Destroy(gameObject);
                 return;
             }

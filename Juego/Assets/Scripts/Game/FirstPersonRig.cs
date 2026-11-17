@@ -31,6 +31,7 @@ public sealed class FirstPersonRig : MonoBehaviour
     {
         public Pose Wind, Hit, Follow;
         public Swing(Pose wind, Pose hit, Pose follow) { Wind = wind; Hit = hit; Follow = follow; }
+        public Swing Mirrored => new Swing(Wind.Mirrored, Hit.Mirrored, Follow.Mirrored);
     }
 
     static Pose P(float x, float y, float z, Vector3 blade, Vector3 edge) => new Pose(new Vector3(x, y, z), blade, edge);
@@ -55,6 +56,11 @@ public sealed class FirstPersonRig : MonoBehaviour
     static readonly Swing Heavy = new Swing(P(0.24f, -0.06f, 0.4f, V(0.2f, 0.93f, -0.3f), V(-0.5f, 0.2f, 0.8f)),
                   P(0.02f, -0.14f, 0.6f, V(-0.55f, 0.1f, 0.83f), V(-0.55f, -0.8f, -0.1f)),
                   P(-0.3f, -0.38f, 0.4f, V(-0.65f, -0.6f, -0.1f), V(-0.2f, -1f, 0.3f)));
+    // The heavy by the side it comes from (ArenaPlayer.HeavyArc): from the left, the same blow mirrored (the weapon held over
+    // the left shoulder); overhead, raised high above the head and brought straight down; a thrust keeps the plain heavy.
+    static readonly Swing HeavyLeft = Heavy.Mirrored;
+    static readonly Swing HeavyOverhead = new Swing(P(0.14f, 0.2f, 0.24f, V(0.05f, 0.6f, -0.8f), V(0, 0.8f, 0.6f)), Light[2].Hit, Light[2].Follow);
+    static Swing HeavyFrom(HeavyArc a) => a == HeavyArc.Left ? HeavyLeft : a == HeavyArc.Overhead ? HeavyOverhead : Heavy;
 
     static readonly Pose RestMain = P(0.3f, -0.34f, 0.5f, V(0.15f, 0.55f, 0.82f), V(-0.2f, -0.8f, 0.5f));
     static readonly Pose RestShield = P(-0.48f, -0.48f, 0.55f, V(0.05f, 1, 0.05f), V(0.4f, 0, 0.92f));
@@ -203,10 +209,14 @@ public sealed class FirstPersonRig : MonoBehaviour
         forearms[i].localScale = new Vector3(1, 1, d.magnitude);
     }
 
+    const float SideShiftTime = 0.08f; // seconds for the held heavy to move over to the side a flick picked
+    Pose? heldSide;
+
     (Pose right, Pose left) Compute(ArenaPlayer p)
     {
         var l = loadout;
         float t = p.Progress;
+        if (p.Current != ArenaPlayer.Action.Charge) heldSide = null;
         if (l.MainProfile.Family == WeaponFamily.Bow) return BowPoses(p, t);
         if (l.MainProfile.Family is WeaponFamily.Crossbow or WeaponFamily.RepeatingCrossbow) return CrossbowPoses(p, t);
         if (l.IsRanged) return StaffPoses(p, t);
@@ -229,13 +239,19 @@ public sealed class FirstPersonRig : MonoBehaviour
             {
                 float c = p.ChargeProgress;
                 var tremble = new Vector3(Mathf.PerlinNoise(Time.time * 20, 0) - 0.5f, Mathf.PerlinNoise(0, Time.time * 20) - 0.5f, 0) * 0.01f * p.ChargeLevel;
-                main = Pose.Lerp(RestMain, Heavy.Wind, Ease(p.ActionTime / 0.18f)).Shifted(tremble + new Vector3(0.02f, 0.02f, -0.05f) * c);
+                // A flick moves the held weapon over to its side, quickly but not at once.
+                var side = HeavyFrom(p.HeavyArc);
+                heldSide = heldSide is Pose held && Time.deltaTime > 0 ? Pose.Lerp(held, side.Wind, Mathf.Clamp01(Time.deltaTime / SideShiftTime)) : side.Wind;
+                main = Pose.Lerp(RestMain, heldSide.Value, Ease(p.ActionTime / 0.18f)).Shifted(tremble + new Vector3(0.02f, 0.02f, -0.05f) * c);
                 if (l.IsDual) off = main.Mirrored;
                 break;
             }
             case ArenaPlayer.Action.Heavy:
-                main = SwingPose(Heavy, t, 0.22f, CombatTuning.HeavyHitAt, RestMain);
-                if (l.IsDual) off = SwingPose(Heavy, Mathf.Clamp01(t + 0.04f), 0.22f, CombatTuning.HeavyHitAt, RestMain).Mirrored; // the off hand leads
+            {
+                var heavy = HeavyFrom(p.HeavyArc);
+                main = SwingPose(heavy, t, 0.22f, CombatTuning.HeavyHitAt, RestMain);
+                if (l.IsDual) off = SwingPose(heavy, Mathf.Clamp01(t + 0.04f), 0.22f, CombatTuning.HeavyHitAt, RestMain).Mirrored; // the off hand leads
+            }
                 break;
         }        if (p.BlockWeight > 0)
         {

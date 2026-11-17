@@ -48,6 +48,9 @@ public sealed class ArenaEnemy : MonoBehaviour
     // 0..1, how out of breath it looks (EnemyBody poses) and how much it slows down.
     public float Tiredness => Mood == VigorMood.Spent ? 1 : Mathf.Clamp01(1 - Vigor.Current / Vigor.Max / TiredPoseFrom);
 
+    public readonly StatusSet Statuses = new StatusSet(); // only a pierce's bleed reaches enemies for now
+    float bleedOwed; // a bleed's damage, shown in whole points
+
     ArenaBootstrap arena;
     EnemyBody body;
     Poise poise;
@@ -122,6 +125,9 @@ public sealed class ArenaEnemy : MonoBehaviour
         float distance = toPlayer.magnitude;
         if (Spec.Species == Species.Wolf) Mind.SetPackmates(Packmates());
         Vigor.Tick(dt, Time.timeAsDouble, State == EnemyState.Block);
+        // A bleed hurts while it moves or attacks.
+        bleedOwed += Statuses.Tick(dt, State is EnemyState.Engage or EnemyState.Windup or EnemyState.Strike or EnemyState.Recover or EnemyState.Dodge or EnemyState.Flee);
+        if (bleedOwed >= 1 || (bleedOwed > 0 && !Statuses.Any)) { float owed = bleedOwed; bleedOwed = 0; Hurt(owed, "sangrado"); if (!Alive) return; }
         Mind.Pace(Vigor.Current, Vigor.Max, Spec.OpenerVigor);
         if (pending != EnemyResponse.None && Time.time >= pendingAt)
         {
@@ -561,8 +567,9 @@ public sealed class ArenaEnemy : MonoBehaviour
     // ---------- Taking blows ----------
 
     // A blow of the player reaches it. from: where the attacker stood (or where an arrow came from). push > 0: a heavy melee
-    // blow's shove (CombatRules.HeavyPush), thrown along arc; sideways: the swing's direction for HeavyArc.Side.
-    public void TakeBlow(Blow b, Vector3 from, bool projectile, float push = 0, HeavyArc arc = HeavyArc.Thrust, Vector3 sideways = default)
+    // blow's shove (CombatRules.HeavyPush), thrown along arc; sideways: the swing's direction for a Left or Right arc.
+    // pierce: a piercing heavy or charged shot (CombatRules.Pierces): no shove at all, a light bleed.
+    public void TakeBlow(Blow b, Vector3 from, bool projectile, float push = 0, HeavyArc arc = HeavyArc.Thrust, Vector3 sideways = default, bool pierce = false)
     {
         if (!Alive || State == EnemyState.Spawning) return;
         if (State == EnemyState.Dodge) { arena.Floating(this, "esquiva", Color.white); return; }
@@ -587,7 +594,9 @@ public sealed class ArenaEnemy : MonoBehaviour
             body.Recoil(-toAttacker, RecoilLight * RecoilDeflected);
             return;
         }
-        if (State == EnemyState.ParryStance && b.Heavy && !projectile && !behind) // only heavies are parried, by anyone
+        // Only heavies are parried, by anyone, and only from the side it expects: the player's weapon's own arc, so a heavy
+        // flicked to another side gets through (no reading of the flick: CombatRules.GuardMeets).
+        if (State == EnemyState.ParryStance && b.Heavy && !projectile && !behind && CombatRules.GuardMeets(arc, CombatRules.HeavyArcFor(arena.Player.Loadout, null)))
         {
             glint.gameObject.SetActive(false);
             arena.Player.GetParried();
@@ -608,6 +617,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         else arena.Fx.Impact(hitPoint, -toAttacker.normalized + Vector3.up * 0.3f, b.Heavy, Spec.Species == Species.Slime, Spec.Element);
 
         if (Health <= 0) { Die(); return; }
+        if (pierce) Statuses.Apply(Status.Bleed, CombatTuning.LightBleedShare);
         body.Recoil(-toAttacker, (b.Heavy ? RecoilHeavy : RecoilLight) * (wound.Deflected ? RecoilDeflected : 1));
 
         // In the air or on the floor it is open but nothing more moves it: the fall is its reaction.
@@ -621,12 +631,12 @@ public sealed class ArenaEnemy : MonoBehaviour
                 var k = CombatRules.KnockOf(ratio, arc, Spec.Weight);
                 arena.Note($"{Name} {DisplayText.Of(k.Result)} · empuje/aplomo {ratio:0.00}");
                 knock = Vector3.zero;
-                thrown = Play(k, arc == HeavyArc.Side && sideways.sqrMagnitude > 1e-6f ? sideways : -toAttacker.normalized);
+                thrown = Play(k, arc is HeavyArc.Left or HeavyArc.Right && sideways.sqrMagnitude > 1e-6f ? sideways : -toAttacker.normalized);
                 if (!Alive) return;
             }
             else
             {
-                float shove = (b.Heavy ? CombatTuning.KnockbackHeavy : CombatTuning.KnockbackLight) / Spec.Size * (Spec.IsBoss ? 0.3f : 1) * (wound.Deflected ? 0.4f : 1);
+                float shove = pierce ? 0 : (b.Heavy ? CombatTuning.KnockbackHeavy : CombatTuning.KnockbackLight) / Spec.Size * (Spec.IsBoss ? 0.3f : 1) * (wound.Deflected ? 0.4f : 1);
                 knock = -toAttacker.normalized * shove * 8;
             }
 

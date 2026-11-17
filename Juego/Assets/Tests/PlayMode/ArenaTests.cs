@@ -82,6 +82,7 @@ public class ArenaTests : ArenaFixture
             RightButton(true);
             yield return Wait(0.4f); // past the parry window
             Assert.IsTrue(Player.Blocking);
+            FaceHeavy(goblin, goblin.Spec.Combos[0][0].Arc); // the slam comes from above: the guard turns to it
             goblin.ForceAttack(0);
             yield return WaitUntil(() => goblin.State == EnemyState.Recover, 3, "the first blow lands");
             Assert.AreEqual(DefenceResult.Blocked, Player.LastDefence);
@@ -106,6 +107,7 @@ public class ArenaTests : ArenaFixture
         yield return Ready(goblin);
         goblin.ForceAttack(0);
         yield return WaitUntil(() => goblin.State == EnemyState.Windup && goblin.TimeToStrike < 0.09f, 3, "the last moment of the wind-up");
+        FaceHeavy(goblin, goblin.Attack.Arc); // a parry needs the blow's side: the slam comes from above
         RightButton(true);
         yield return WaitUntil(() => goblin.State != EnemyState.Windup, 1, "the blow");
         yield return null;
@@ -336,8 +338,10 @@ public class ArenaTests : ArenaFixture
             if (target == null) { yield return null; continue; }
             Player.LookAt(target.Center);
             float distance = Vector3.Distance(target.transform.position, Player.transform.position) - target.Radius;
-            bool threat = Arena.Enemies.Any(e => e && e.Alive && e.State == EnemyState.Windup && e.TimeToStrike < 0.3f
+            var threatening = Arena.Enemies.FirstOrDefault(e => e && e.Alive && e.State == EnemyState.Windup && e.TimeToStrike < 0.3f
                 && Vector3.Distance(e.transform.position, Player.transform.position) < 3.5f);
+            bool threat = threatening != null;
+            if (threat && threatening.Attack is { Heavy: true } heavy) FaceHeavy(threatening, heavy.Arc); // guard turned to the heavy's side
             if (threat != blocking) { blocking = threat; RightButton(blocking); }
             bool far = distance > 1.6f;
             if (far != walking) { walking = far; if (far) KeyDown(Key.W); else KeyUp(Key.W); }
