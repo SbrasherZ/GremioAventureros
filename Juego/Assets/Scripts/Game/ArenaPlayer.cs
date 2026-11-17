@@ -1,0 +1,529 @@
+using AdventurersGuild.Core;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+// The player in the arena: first-person movement, the basic chain, charged heavies, block and parry, the dodge step,
+// health, vigor and statuses. Rules and numbers come from Core (CombatRules, CombatTuning); this turns input into them.
+// Left click: a basic blow (clicks in a row chain up to three); held: charges a heavy, released: strikes. Right click held:
+// guard up; its first moment parries. Shift or Space: a quick step in the direction held (back if none).
+public sealed class ArenaPlayer : MonoBehaviour
+{
+    public const float Speed = 4.4f, Sensitivity = 0.1f, Radius = 0.4f, EyeHeight = 1.62f;
+    public enum Action { Idle, Swing, Charge, Heavy, Dodge, Stagger, Dead }
+
+    ArenaBootstrap arena;
+    CharacterController body;
+    Transform cam;
+    public Camera View { get; private set; }
+    public FirstPersonRig Rig { get; private set; }
+    public Loadout Loadout { get; private set; }
+    public readonly Vigor Vigor = new Vigor(CombatTuning.PlayerVigor);
+    public readonly StatusSet Statuses = new StatusSet();
+    public float Health { get; private set; } = CombatTuning.PlayerHealth;
+    public bool GodMode;       // hits land and are shown but take no health (the scripted bot)
+    public bool InputEnabled = true;
+
+    public Action Current { get; private set; }
+    public float ActionTime { get; private set; } // seconds in the current action
+    float actionLength;
+    public float Progress { get; private set; }   // 0..1 through a swing, a heavy or a dodge
+    public int ComboStep { get; private set; }
+    public int ChargeLevel { get; private set; }
+    public float ChargeProgress { get; private set; }
+    public int LastHand { get; private set; } = -1;
+    public bool Blocking { get; private set; }
+    public float BlockWeight { get; private set; } // 0..1, eased, for the arms
+    public float ParryFlick => parryReady && Blocking ? Mathf.Clamp01(1 - (Time.time - blockStart) / CombatTuning.ParryWindow) : 0;
+    public bool Whiffed { get; private set; }      // the heavy in recovery missed: goblins punish it
+    public bool InHeavyRecovery => Current == Action.Heavy && Progress > CombatTuning.HeavyHitAt;
+    public bool Attacking => Current is Action.Swing or Action.Heavy;
+    public bool Invulnerable => Current == Action.Dodge && ActionTime < CombatTuning.DodgeInvulnerable;
+    public bool Alive => Current != Action.Dead;
+    public float HorizontalSpeed { get; private set; }
+    public float TurnRate { get; private set; }
+    public float PitchRate { get; private set; }
+    public Vector3 DodgeShift { get; private set; }
+    public Vector3 Forward => Quaternion.Euler(0, yaw, 0) * Vector3.forward;
+    public float Yaw => yaw;
+
+    // For the HUD, the debug numbers and the tests.
+    public event System.Action<int, bool> Swung;              // hand (0 main, 1 off, 2 both), heavy
+    public event System.Action<string> Note;                   // a line for the "show numbers" log
+    public DefenceResult? LastDefence { get; private set; }
+    public float LastTaken { get; private set; }
+    public int Hits { get; private set; }
+
+    Blow pendingBlow;
+    bool resolved, buffered, held, parryReady;
+    float pressTime, comboUntil = -1, blockStart, lastParryOpen = -10, shake, kick, assistLeft, staggerLength, lastMove;
+    float yaw, pitch;
+    Vector3 dodgeDir;
+
+    public static ArenaPlayer Create(ArenaBootstrap arena, Vector3 at, float yaw)
+    {
+        var go = new GameObject("Jugador");
+        go.transform.position = at + Vector3.up * 0.9f;
+        var p = go.AddComponent<ArenaPlayer>();
+        p.arena = arena;
+        p.yaw = yaw;
+        p.body = go.AddComponent<CharacterController>();
+        p.body.height = 1.8f;
+        p.body.radius = Radius;
+        var cam = new GameObject("Camara", typeof(Camera), typeof(AudioListener));
+        p.cam = cam.transform;
+        p.cam.SetParent(go.transform, false);
+        p.cam.localPosition = new Vector3(0, EyeHeight - 0.9f, 0);
+        p.View = cam.GetComponent<Camera>();
+        p.View.nearClipPlane = 0.03f;
+        p.View.fieldOfView = 70;
+        p.Rig = FirstPersonRig.Create(p.cam, p);
+        return p;
+    }
+
+    public void Equip(Loadout l)
+    {
+        Loadout = l;
+        Rig.Equip(l);
+        Reset(Action.Idle);
+        ComboStep = 0;
+    }
+
+    // Back to full, at a spot, for a new wave.
+    public void Restore(Vector3 at, float facing)
+    {
+        Health = CombatTuning.PlayerHealth;
+        Vigor.Refill();
+        Statuses.Clear();
+        Reset(Action.Idle);
+        Teleport(at);
+        yaw = facing;
+        pitch = 0;
+    }
+
+    public void Teleport(Vector3 at)
+    {
+        body.enabled = false; // a CharacterController overwrites a plain transform move
+        transform.position = at + Vector3.up * 0.9f;
+        body.enabled = true;
+    }
+
+    // Aim helper for the bot and the tests: turn at once to look at a point.
+    public void LookAt(Vector3 point)
+    {
+        var d = point - cam.position;
+        yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+        pitch = Mathf.Clamp(-Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg, -80, 80);
+        Apply();
+    }
+
+    // Screenshots: hold a moment of an action still (time frozen) so the arms can be seen mid-swing, charging or guarding.
+    public void PoseForShot(Action a, float progress, int step, int chargeLevel, bool blocking)
+    {
+        Reset(a);
+        Progress = progress;
+        ComboStep = step;
+        ChargeLevel = chargeLevel;
+        ChargeProgress = chargeLevel / (float)CombatTuning.ChargeLevels;
+        ActionTime = 1;
+        Blocking = blocking;
+        BlockWeight = blocking ? 1 : 0;
+        blockStart = Time.time - 1;
+        Rig.Animate(0);
+    }
+
+    void Reset(Action a)
+    {
+        Current = a;
+        ActionTime = 0;
+        Progress = 0;
+        resolved = false;
+        if (a != Action.Charge) { ChargeLevel = 0; ChargeProgress = 0; }
+    }
+
+    void Update()
+    {
+        float dt = Time.deltaTime;
+        double now = Time.timeAsDouble;
+        var keyboard = Keyboard.current;
+        var mouse = Mouse.current;
+        Vigor.Tick(dt, now, Blocking);
+
+        // Statuses: burns and poison hurt; a shock stuns for an instant.
+        float dot = Statuses.Tick(dt, HorizontalSpeed > 0.5f || Attacking);
+        if (dot > 0) Damage(dot, null);
+        if (Current == Action.Dead) { Settle(dt); return; }
+
+        ActionTime += dt;
+        bool stunned = Statuses.Stunned || Current == Action.Stagger;
+        if (Current == Action.Stagger && ActionTime >= staggerLength) Reset(Action.Idle);
+
+        bool canRead = InputEnabled && keyboard != null && mouse != null && !stunned;
+        Vector2 move = Vector2.zero;
+        if (canRead)
+        {
+            Look(mouse);
+            move = new Vector2((keyboard.dKey.isPressed ? 1 : 0) - (keyboard.aKey.isPressed ? 1 : 0), (keyboard.wKey.isPressed ? 1 : 0) - (keyboard.sKey.isPressed ? 1 : 0));
+            Attack(mouse, now);
+            Guard(mouse);
+            if (keyboard.leftShiftKey.wasPressedThisFrame || keyboard.spaceKey.wasPressedThisFrame) Dodge(move, now);
+        }
+        else
+        {
+            TurnRate = PitchRate = 0;
+            if (Blocking) { Blocking = false; }
+            held = false;
+        }
+        Advance(dt, now, mouse);
+        Walk(move, dt);
+        Apply();
+        BlockWeight = Mathf.MoveTowards(BlockWeight, Blocking ? 1 : 0, dt / 0.09f);
+    }
+
+    void Look(Mouse mouse)
+    {
+        Vector2 turn = mouse.delta.ReadValue() * Sensitivity;
+        TurnRate = turn.x / Mathf.Max(Time.unscaledDeltaTime, 1e-4f);
+        PitchRate = turn.y / Mathf.Max(Time.unscaledDeltaTime, 1e-4f);
+        yaw += turn.x;
+        pitch = Mathf.Clamp(pitch - turn.y, -80, 80);
+    }
+
+    // ---------- Attacks ----------
+
+    void Attack(Mouse mouse, double now)
+    {
+        var button = mouse.leftButton;
+        if (button.wasPressedThisFrame)
+        {
+            held = true;
+            pressTime = Time.time;
+            if (Current == Action.Idle && !Blocking) StartSwing(Time.time <= comboUntil ? ComboStep : 0, now);
+            else if ((Current == Action.Swing && resolved) || (Current == Action.Heavy && resolved)) buffered = true;
+        }
+        if (button.wasReleasedThisFrame)
+        {
+            held = false;
+            if (Current == Action.Charge) Release(now);
+        }
+        // Held past the threshold before the blow lands: it becomes a charge.
+        if (held && button.isPressed && Current == Action.Swing && !resolved && Time.time - pressTime >= CombatTuning.HoldThreshold)
+        {
+            Reset(Action.Charge);
+            ActionTime = Time.time - pressTime - CombatTuning.HoldThreshold;
+        }
+    }
+
+    void StartSwing(int step, double now)
+    {
+        if (!Vigor.CanAct) { Note?.Invoke("sin vigor"); return; }
+        Vigor.Spend(CombatRules.LightVigorCost(Loadout), now);
+        Reset(Action.Swing);
+        ComboStep = step % CombatTuning.ComboLength;
+        actionLength = CombatRules.SwingTime(Loadout) / Statuses.SpeedFactor;
+        pendingBlow = CombatRules.Light(Loadout, ComboStep);
+        LastHand = pendingBlow.Hand;
+        buffered = false;
+        Swung?.Invoke(pendingBlow.Hand, false);
+        AimAssist(pendingBlow.Reach);
+        arena.Fx.Whoosh(0.9f + 0.1f * ComboStep);
+    }
+
+    void Release(double now)
+    {
+        if (!Vigor.CanAct) { Reset(Action.Idle); Note?.Invoke("sin vigor para el pesado"); return; }
+        int level = Mathf.Max(1, ChargeLevel);
+        float cost = CombatRules.HeavyVigorCost(Loadout, level);
+        Vigor.Spend(cost, now);
+        Reset(Action.Heavy);
+        actionLength = CombatRules.HeavyTime(Loadout) / Statuses.SpeedFactor;
+        pendingBlow = CombatRules.Heavy(Loadout, level);
+        ChargeLevel = level;
+        LastHand = pendingBlow.Hand;
+        buffered = false;
+        Whiffed = false;
+        Swung?.Invoke(pendingBlow.Hand, true);
+        AimAssist(pendingBlow.Reach);
+        Note?.Invoke($"pesado nivel {level}: vigor −{cost:0}");
+        arena.Fx.Whoosh(0.7f);
+    }
+
+    void Advance(float dt, double now, Mouse mouse)
+    {
+        switch (Current)
+        {
+            case Action.Swing:
+            {
+                // A held click waits at the end of the wind-up for the threshold.
+                float next = Progress + dt / actionLength;
+                if (held && !resolved && next > CombatTuning.LightWindup && Time.time - pressTime < CombatTuning.HoldThreshold) next = CombatTuning.LightWindup;
+                Progress = Mathf.Min(1, next);
+                if (!resolved && Progress >= CombatTuning.LightHitAt) { resolved = true; Strike(pendingBlow); }
+                if (Progress >= 1)
+                {
+                    int nextStep = (ComboStep + 1) % CombatTuning.ComboLength;
+                    if (buffered && Vigor.CanAct) StartSwing(nextStep, now);
+                    else { ComboStep = nextStep; comboUntil = Time.time + CombatTuning.ComboWindow; Reset(Action.Idle); }
+                }
+                break;
+            }
+            case Action.Charge:
+            {
+                float speed = Loadout.Speed * Statuses.SpeedFactor;
+                float heldFor = ActionTime + CombatTuning.HoldThreshold;
+                ChargeLevel = CombatRules.ChargeLevel(heldFor, speed);
+                ChargeProgress = CombatRules.ChargeProgress(heldFor, speed);
+                if (mouse != null && !mouse.leftButton.isPressed && InputEnabled) Release(now); // a release missed between frames
+                break;
+            }
+            case Action.Heavy:
+            {
+                Progress = Mathf.Min(1, Progress + dt / actionLength);
+                if (!resolved && Progress >= CombatTuning.HeavyHitAt) { resolved = true; Whiffed = Strike(pendingBlow) == 0; }
+                if (Progress >= 1)
+                {
+                    Whiffed = false;
+                    // Held again during the recovery: the next heavy charges at once (heavies chain, slow and strong).
+                    if (buffered && held && mouse != null && mouse.leftButton.isPressed) { Reset(Action.Charge); ActionTime = 0; }
+                    else Reset(Action.Idle);
+                    ComboStep = 0;
+                }
+                break;
+            }
+            case Action.Dodge:
+            {
+                Progress = Mathf.Min(1, ActionTime / CombatTuning.DodgeTime);
+                if (Progress >= 1) Reset(Action.Idle);
+                break;
+            }
+        }
+        if (assistLeft != 0)
+        {
+            float step = Mathf.Sign(assistLeft) * Mathf.Min(Mathf.Abs(assistLeft), 200 * dt);
+            yaw += step;
+            assistLeft -= step;
+        }
+        shake = Mathf.MoveTowards(shake, 0, dt * 2.5f);
+        kick = Mathf.MoveTowards(kick, 0, dt * 25);
+    }
+
+    // The blow lands now: every enemy in reach and in the arc takes it (a thrust only the nearest). Returns how many were hit.
+    int Strike(Blow b)
+    {
+        if (Loadout.IsRanged)
+        {
+            Projectile.Fire(arena, Rig.Muzzle, AimDirection(b.Reach), b, Loadout.MainProfile.Family == WeaponFamily.Bow);
+            arena.Fx.Whoosh(1.4f);
+            return 1;
+        }
+        var eye = cam.position;
+        var forward = Forward;
+        bool thrust = b.Kind == DamageKind.Pierce && !b.Heavy;
+        float arc = b.Heavy ? 75 : thrust ? 30 : 62;
+        int hits = 0;
+        ArenaEnemy nearest = null;
+        float nearestDistance = float.MaxValue;
+        foreach (var e in arena.Enemies)
+        {
+            if (!e.Alive) continue;
+            var d = e.transform.position - eye;
+            d.y = 0;
+            float distance = d.magnitude - e.Radius;
+            if (distance > b.Reach) continue;
+            if (distance > 0.25f && Vector3.Angle(forward, d) > arc) continue;
+            if (thrust) { if (distance < nearestDistance) { nearest = e; nearestDistance = distance; } continue; }
+            e.TakeBlow(b, transform.position, false);
+            hits++;
+        }
+        if (nearest != null) { nearest.TakeBlow(b, transform.position, false); hits++; }
+        if (hits > 0)
+        {
+            Hits += hits;
+            kick = b.Heavy ? 2.5f : 1.2f;
+            arena.Fx.HitStop(b.Heavy ? CombatTuning.HitStopHeavy : CombatTuning.HitStopLight);
+        }
+        return hits;
+    }
+
+    // Straight ahead, or at the body of an enemy close to the crosshair.
+    Vector3 AimDirection(float range)
+    {
+        var dir = cam.forward;
+        var target = arena.NearestInCone(cam.position, dir, range, 8);
+        return target ? (target.Center - cam.position).normalized : dir;
+    }
+
+    // A slight turn towards the nearest enemy in front when a blow starts.
+    void AimAssist(float reach)
+    {
+        var target = arena.NearestInCone(cam.position, Forward, reach + 2, CombatTuning.AimAssistAngle);
+        if (!target) return;
+        var d = target.transform.position - transform.position;
+        float want = Mathf.DeltaAngle(yaw, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg);
+        assistLeft = Mathf.Clamp(want, -CombatTuning.AimAssistMaxTurn, CombatTuning.AimAssistMaxTurn);
+    }
+
+    // ---------- Defence ----------
+
+    void Guard(Mouse mouse)
+    {
+        bool want = mouse.rightButton.isPressed;
+        bool free = Current == Action.Idle || (Current == Action.Swing && resolved) || Current == Action.Charge;
+        if (want && !Blocking && free)
+        {
+            if (Current != Action.Idle) Reset(Action.Idle);
+            Blocking = true;
+            blockStart = Time.time;
+            parryReady = Time.time - lastParryOpen >= CombatTuning.ParryRecovery;
+            if (parryReady) lastParryOpen = Time.time;
+        }
+        else if (!want && Blocking) Blocking = false;
+        if (Blocking && Current != Action.Idle) Blocking = false;
+    }
+
+    void Dodge(Vector2 input, double now)
+    {
+        bool free = Current == Action.Idle || Current == Action.Charge || ((Current == Action.Swing || Current == Action.Heavy) && resolved);
+        if (!free || !Vigor.CanAct) return;
+        Vigor.Spend(CombatTuning.DodgeVigor, now);
+        Blocking = false;
+        var local = input.sqrMagnitude > 0 ? new Vector3(input.x, 0, input.y).normalized : Vector3.back;
+        dodgeDir = Quaternion.Euler(0, yaw, 0) * local;
+        Reset(Action.Dodge);
+        arena.Fx.Whoosh(0.6f);
+        Note?.Invoke($"esquiva: vigor −{CombatTuning.DodgeVigor:0}");
+    }
+
+    // An enemy's blow reaches the player. Null: it went through a dodge. The attacker hears back what happened.
+    public DefenceResult? ReceiveAttack(ArenaEnemy from, EnemyAttack a, float damage, bool projectile, Vector3 origin)
+    {
+        if (!Alive) return null;
+        if (Invulnerable) { Note?.Invoke($"esquivado: {a.Id}"); return null; }
+        var d = origin - transform.position;
+        d.y = 0;
+        bool inFront = Vector3.Angle(Forward, d) < 75;
+        var result = CombatRules.Defend(damage, a.Unblockable, a.GuardCrush, projectile, Blocking, inFront, Time.time - blockStart, parryReady,
+            Loadout.Guard, Vigor, Time.timeAsDouble, out float taken);
+        LastDefence = result;
+        LastTaken = taken;
+        switch (result)
+        {
+            case DefenceResult.Parried:
+                arena.Fx.Parry(Rig.TipWorld(Loadout.HasShield ? 1 : 0));
+                arena.Fx.HitStop(CombatTuning.HitStopParry);
+                Note?.Invoke($"¡parry! {a.Id}");
+                if (from && !projectile) from.Parried();
+                return result;
+            case DefenceResult.Blocked:
+                arena.Fx.Block(Rig.TipWorld(Loadout.HasShield ? 1 : 0));
+                Rig.Jolt(0.03f);
+                Push(-d.normalized * 0.15f);
+                Note?.Invoke($"bloqueo: {damage:0} → {taken:0} · vigor {Vigor.Current:0}");
+                break;
+            case DefenceResult.GuardBroken:
+                arena.Fx.Block(Rig.TipWorld(Loadout.HasShield ? 1 : 0));
+                Stagger(CombatTuning.PlayerStaggerTime);
+                Note?.Invoke($"¡guardia rota! {damage:0} → {taken:0}");
+                break;
+            default:
+                if (a.Inflicts is Status s) Statuses.Apply(s);
+                if (from && from.Spec.OnHit is Status e) Statuses.Apply(e);
+                if (a.BleedFromBehind && !inFront) Statuses.Apply(Status.Bleed);
+                // A hit interrupts a basic swing or a charge; a released heavy goes through.
+                if (Current is Action.Swing or Action.Charge) Stagger(CombatTuning.PlayerFlinchTime);
+                Note?.Invoke($"golpe {a.Id}: −{taken:0}");
+                break;
+        }
+        if (a.Knockback && result != DefenceResult.Blocked) Push(-d.normalized * 1.2f);
+        if (taken > 0) Damage(taken, from);
+        return result;
+    }
+
+    // An enemy's parry caught a basic blow: open for a moment.
+    public void GetParried()
+    {
+        Stagger(CombatTuning.PlayerStaggerTime);
+        arena.Fx.Parry(Rig.TipWorld(0));
+        Note?.Invoke("¡te hicieron parry!");
+    }
+
+    void Stagger(float seconds)
+    {
+        Reset(Action.Stagger);
+        staggerLength = seconds;
+        Blocking = false;
+    }
+
+    void Damage(float amount, ArenaEnemy from)
+    {
+        if (!GodMode) Health = Mathf.Max(0, Health - amount);
+        shake = Mathf.Max(shake, Mathf.Clamp(amount / 25f, 0.15f, 0.6f));
+        if (from) { Rig.Jolt(0.04f); arena.Fx.Hurt(); }
+        arena.Hurt(amount);
+        if (Health <= 0 && Current != Action.Dead)
+        {
+            Reset(Action.Dead);
+            Blocking = false;
+            arena.PlayerDied();
+        }
+    }
+
+    void Push(Vector3 by)
+    {
+        if (body.enabled) body.Move(by);
+    }
+
+    // ---------- Body ----------
+
+    void Walk(Vector2 input, float dt)
+    {
+        var before = transform.position;
+        if (Current == Action.Dodge)
+        {
+            float t = Progress;
+            float speed = CombatTuning.DodgeDistance / CombatTuning.DodgeTime * 1.6f * (1 - t * t); // fast out, easing in
+            body.SimpleMove(dodgeDir * speed);
+            DodgeShift = Quaternion.Inverse(Quaternion.Euler(0, yaw, 0)) * -dodgeDir * (0.05f * Mathf.Sin(t * Mathf.PI)) + Vector3.down * 0.06f * Mathf.Sin(t * Mathf.PI);
+        }
+        else
+        {
+            float factor = Blocking ? 0.5f : Current switch
+            {
+                Action.Charge => 0.5f, Action.Swing => 0.45f, Action.Heavy => 0.25f, Action.Stagger => 0.1f, _ => 1f,
+            };
+            var dir = Quaternion.Euler(0, yaw, 0) * new Vector3(input.x, 0, input.y).normalized;
+            body.SimpleMove(dir * Speed * factor * Statuses.SpeedFactor);
+            DodgeShift = Vector3.zero;
+        }
+        // Nobody walks through an enemy: pushed back out of their bodies.
+        foreach (var e in arena.Enemies)
+        {
+            if (!e.Alive) continue;
+            var d = transform.position - e.transform.position;
+            d.y = 0;
+            float min = Radius + e.Radius;
+            if (d.sqrMagnitude < min * min && d.sqrMagnitude > 1e-6f) body.Move(d.normalized * (min - d.magnitude));
+        }
+        var step = transform.position - before;
+        step.y = 0;
+        HorizontalSpeed = dt > 0 ? step.magnitude / dt : 0;
+    }
+
+    void Settle(float dt)
+    {
+        // Fallen: the view sinks to the floor.
+        pitch = Mathf.MoveTowards(pitch, -20, dt * 60);
+        cam.localPosition = Vector3.MoveTowards(cam.localPosition, new Vector3(0, -0.6f, 0), dt * 1.5f);
+        cam.localRotation = Quaternion.Euler(pitch, 0, 25);
+        body.SimpleMove(Vector3.zero);
+    }
+
+    void Apply()
+    {
+        if (Current == Action.Dead) return;
+        transform.rotation = Quaternion.Euler(0, yaw, 0);
+        cam.localPosition = new Vector3(0, EyeHeight - 0.9f, 0) + DodgeShift * 0.5f;
+        float roll = Current == Action.Dodge ? -Vector3.Dot(dodgeDir, Quaternion.Euler(0, yaw, 0) * Vector3.right) * 7 * Mathf.Sin(Progress * Mathf.PI) : 0;
+        var jitter = shake > 0 ? new Vector3(Random.Range(-1f, 1f), Random.Range(-1f, 1f), 0) * shake * 2.5f : Vector3.zero;
+        cam.localRotation = Quaternion.Euler(pitch - kick + jitter.y, jitter.x, roll);
+    }
+}

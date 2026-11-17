@@ -16,6 +16,8 @@ public partial class AdventurerFigure
         public Color Skin, Hair, Dye, Dye2;
         public int HairStyle;
         public bool Beard;
+        public int Gear;    // goblins: what they wear on top (AdventurerFigure.CreateGoblin)
+        public Color? Eye;  // goblins: a glowing eye colour (their element)
         public System.Random R; // later choices (variants) keep drawing from it, in a fixed order
 
         static readonly Color[] Skins =
@@ -65,6 +67,18 @@ public partial class AdventurerFigure
             l.Hair = r.NextDouble() < 0.3 ? BrightHair[r.Next(BrightHair.Length)] : NaturalHair[r.Next(NaturalHair.Length)];
             l.HairStyle = r.Next(HairStyles);
             l.Beard = r.NextDouble() < 0.22;
+            if (attire == Attire.Goblin)
+            {
+                // Short and broad; the skin is given by the caller. Bald, a crest or spikes of dark hair.
+                l.Height = 1.38f + 0.12f * (float)r.NextDouble();
+                l.Width = new[] { 1.05f, 1.12f }[r.Next(2)];
+                l.Hair = NaturalHair[r.Next(3)];
+                l.HairStyle = new[] { 5, 5, 6, 4 }[r.Next(4)];
+                l.Beard = false;
+                l.Dye = Dyes[(int)Attire.Warrior][r.Next(5)];
+                l.Dye2 = Accents[r.Next(Accents.Length)];
+                return l;
+            }
             var dyes = Dyes[(int)attire];
             l.Dye = dyes[r.Next(dyes.Length)];
             l.Dye2 = Accents[r.Next(Accents.Length)];
@@ -138,9 +152,11 @@ public partial class AdventurerFigure
 
         public void Dress(Attire a)
         {
-            Face();
+            if (a == Attire.Goblin) GoblinFace();
+            else Face();
             switch (a)
             {
+                case Attire.Goblin: Goblin(); break;
                 case Attire.Warrior: Warrior(); break;
                 case Attire.Knight: Knight(); break;
                 case Attire.Brawler: Brawler(); break;
@@ -456,6 +472,107 @@ public partial class AdventurerFigure
             Belt(Cloth(L.Dye2), 1.02f, 0.035f, null);
             Torso.Box(Cloth(L.Dye2), new Vector3(0, 1.48f, 0.075f), new Vector3(0.07f, 0.03f, 0.02f)); // neck ribbon
             Head.Ball(Cloth(L.Dye2), new Vector3(0, 1.74f, -0.115f), new Vector3(0.09f, 0.04f, 0.03f)); // hair ribbon
+        }
+
+        // A goblin of the arena: bare green skin, bare feet, a ragged loincloth front and back, a strip of hide across the chest and
+        // wrapped forearms. Its gear reads its modifiers at a glance: 1 armoured (dented helm, pauldrons, a breastplate),
+        // 2 agile (a red headband with long tails), 4 cowardly (a horn at the belt), 8 brutish (a fur mantle and a bone necklace),
+        // 16 chief (horned helm, cape, plates and gold).
+        void Goblin()
+        {
+            int g = L.Gear;
+            bool armoured = (g & 1) != 0, agile = (g & 2) != 0, coward = (g & 4) != 0, brute = (g & 8) != 0, chief = (g & 16) != 0;
+            var rag = Cloth(Pick(new Color(0.42f, 0.33f, 0.22f), new Color(0.33f, 0.3f, 0.24f), new Color(0.5f, 0.38f, 0.26f), new Color(0.36f, 0.26f, 0.2f)));
+            var hide = Leather(Pick(Leathers));
+            Body(skin, brute || chief ? 1.12f : 1);
+            Pelvis(rag);
+            Legs(skin, skin, 0);
+            Arms(skin, 0, null, brute || chief ? 1.18f : 1.02f, 0, hide);
+            ArmSpread = brute || chief ? 10 : 8;
+            Belt(Leather(Leathers[3]), 1.0f, 0.045f, null);
+            Strap(hide, 1);
+            float wf = WaistFront() + 0.014f;
+            var front = FrontFlap(wf);
+            front.Beam(rag, new Vector3(0, 0.99f, wf), new Vector3(0.01f, 0.7f, wf + 0.03f), 0.15f * W, 0.01f);
+            front.Box(rag, new Vector3(0.035f * W, 0.69f, wf + 0.03f), new Vector3(0.05f * W, 0.05f, 0.01f), new Vector3(0, 0, 25)); // torn corner
+            var back = BackFlap(-wf);
+            back.Beam(rag, new Vector3(0, 0.99f, -wf), new Vector3(-0.01f, 0.68f, -wf - 0.04f), 0.17f * W, 0.01f);
+            if (armoured || chief)
+            {
+                var plate = Metal(chief ? Steels[0] : Pick(Steels[1], Steels[2]));
+                var rivet = Metal(chief ? Gold : Steels[0]);
+                Pauldron(0, plate, 1.35f, 2);
+                Pauldron(1, plate, 1.35f, 2);
+                // A breastplate over the chest, and a dented helm with a brow guard down to the eyes.
+                var p = new Vector2[5];
+                for (int i = 0; i < 5; i++) { float y = 1.06f + 0.09f * i; p[i] = V(TorsoRadius(y) + 0.012f, y); }
+                Turn(Torso, plate, 0, 0, p, Depth * 1.06f);
+                for (int s = -1; s <= 1; s += 2) Torso.Ball(rivet, new Vector3(s * 0.07f * W, 1.36f, ChestFront + 0.012f), Vector3.one * 0.018f);
+                ChestFront += 0.014f;
+                BadgeZ += 0.014f;
+                Turn(Head, plate, 0, -0.01f, new[] { V(0.118f, 1.72f), V(0.12f, 1.75f), V(0.104f, 1.8f), V(0.06f, 1.835f), V(0, 1.845f) }, 1.08f);
+                Head.Box(plate, new Vector3(0, 1.727f, 0.112f), new Vector3(0.2f, 0.022f, 0.02f));
+                hairCovered = true;
+                Top = 1.85f;
+                if (chief)
+                {
+                    var horn = Furniture.Plain(Bone, 0, 0.5f);
+                    for (int s = -1; s <= 1; s += 2)
+                        Head.Shape(horn, Head.Temp(Lathe(new[] { V(0.028f, 0), V(0.022f, 0.07f), V(0.012f, 0.13f), V(0, 0.18f) }, 8)),
+                            new Vector3(s * 0.1f, 1.79f, -0.01f), new Vector3(-15, 0, -s * 50));
+                    Torso.Shape(Cloth(new Color(0.45f, 0.08f, 0.08f)), Torso.Temp(Extrude(new[] { V(-0.18f * W, 0), V(0.18f * W, 0), V(0.24f * W, -0.62f), V(-0.24f * W, -0.62f) }, 0.006f)),
+                        new Vector3(0, 1.47f, -ChestFront - 0.04f), new Vector3(8, 0, 0));
+                    Belt(Metal(Gold), 1.0f, 0.06f, Metal(Gold));
+                    BackZ += 0.04f;
+                    Top = 1.98f;
+                }
+            }
+            if (agile)
+            {
+                var red = Cloth(new Color(0.78f, 0.1f, 0.08f));
+                Band(red, 1.745f, 0.03f, 0.012f);
+                for (int s = -1; s <= 1; s += 2)
+                    Head.Beam(red, new Vector3(s * 0.015f, 1.745f, -0.13f), new Vector3(s * 0.07f, 1.56f, -0.22f), 0.035f, 0.006f);
+            }
+            if (coward)
+            {
+                // The horn it blows to call for help, hanging at the hip.
+                var bone = Furniture.Plain(Bone, 0, 0.45f);
+                Torso.Shape(bone, Torso.Temp(Lathe(new[] { V(0.035f, 0), V(0.028f, 0.06f), V(0.016f, 0.13f), V(0.008f, 0.19f) }, 8)),
+                    new Vector3(0.15f * W, 0.93f, 0.05f), new Vector3(0, 0, 110));
+                Torso.Ball(Leather(Leathers[1]), new Vector3(0.15f * W, 0.93f, 0.05f), new Vector3(0.075f, 0.075f, 0.075f));
+            }
+            if (brute)
+            {
+                var fur = Furniture.Tinted(new Color(0.3f, 0.24f, 0.18f), Furniture.Weave, 0.15f, 0.02f);
+                Turn(Torso, fur, 0, -0.01f, new[] { V(0.15f * W, 1.38f), V(0.24f * W, 1.44f), V(0.2f * W, 1.5f), V(0.08f, 1.55f) }, 0.85f);
+                var bone = Furniture.Plain(Bone, 0, 0.45f);
+                for (int i = -2; i <= 2; i++)
+                    Torso.Shape(bone, Torso.Temp(Lathe(new[] { V(0.012f, 0), V(0, 0.05f) }, 6)),
+                        new Vector3(i * 0.035f, 1.4f - 0.006f * i * i, ChestFront + 0.02f), new Vector3(180, 0, 0));
+            }
+        }
+
+        // Big skull and wide jaw, a long hooked nose, slanted yellow eyes (or glowing in its element), heavy brows, long ears
+        // sticking out to the sides, and two fangs over the upper lip.
+        void GoblinFace()
+        {
+            var k = Head;
+            k.Ball(skin, new Vector3(0, 1.69f, 0.0f), new Vector3(0.2f, 0.215f, 0.215f));
+            k.Ball(skin, new Vector3(0, 1.625f, 0.03f), new Vector3(0.175f, 0.105f, 0.17f));
+            k.Shape(skin, k.Temp(Lathe(new[] { V(0.026f, 0), V(0.018f, 0.05f), V(0, 0.09f) }, 8)), new Vector3(0, 1.682f, 0.098f), new Vector3(108, 0, 0));
+            var white = L.Eye is Color glow ? Furniture.Glow(glow, 2.2f) : Furniture.Plain(new Color(0.95f, 0.82f, 0.2f), 0, 0.8f);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                k.Ball(white, new Vector3(s * 0.046f, 1.708f, 0.09f), new Vector3(0.04f, 0.024f, 0.022f));
+                k.Ball(eye, new Vector3(s * 0.046f, 1.708f, 0.1f), new Vector3(0.009f, 0.022f, 0.008f));
+                k.Box(skin, new Vector3(s * 0.047f, 1.728f, 0.096f), new Vector3(0.056f, 0.016f, 0.03f), new Vector3(0, 0, -s * 16));
+                k.Shape(skin, k.Temp(Lathe(new[] { V(0.04f, 0), V(0.034f, 0.07f), V(0.016f, 0.15f), V(0, 0.2f) }, 8)),
+                    new Vector3(s * 0.09f, 1.7f, -0.015f), new Vector3(-12, 0, -s * 78), 1);
+                k.Shape(Furniture.Plain(Bone, 0, 0.6f), k.Temp(Lathe(new[] { V(0.008f, 0), V(0, 0.024f) }, 5)), new Vector3(s * 0.028f, 1.612f, 0.105f));
+            }
+            k.Box(lip, new Vector3(0, 1.618f, 0.104f), new Vector3(0.07f, 0.01f, 0.012f));
+            browsCovered = true;
         }
 
         // ---------- Body ----------

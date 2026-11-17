@@ -3,8 +3,8 @@ using AdventurersGuild.Core;
 using UnityEngine;
 using static ProceduralMesh;
 
-// What a figure wears: the 8 base classes (same order as AdventurerClass) and the guild's own staff.
-public enum Attire { Warrior, Knight, Brawler, Thief, Marksman, Sorcerer, Warlock, Healer, Receptionist }
+// What a figure wears: the 8 base classes (same order as AdventurerClass), the guild's own staff, and the arena's goblins.
+public enum Attire { Warrior, Knight, Brawler, Thief, Marksman, Sorcerer, Warlock, Healer, Receptionist, Goblin }
 
 // A stylised person built from code, no rig: head, torso, arms and legs on pivots that turn to walk, breathe and gesture,
 // dressed by class (AdventurerFigure.Outfits.cs) and holding the adventurer's real weapons. Same seed, same person.
@@ -31,6 +31,16 @@ public partial class AdventurerFigure : MonoBehaviour
     float scale = 1, legSwing = 1, yaw, yawSpeed, targetYaw, phase, walk, idleSeed, gestureClock, gesturePeriod, gesture = -1, lookYaw;
     Vector3 lastPosition;
 
+    // Combat poses (the arena's goblins): an arm's rotation set from outside replaces its walking swing; the torso leans by
+    // TorsoPitch degrees; FaceWhileWalking keeps the body turned to the face target while it steps sideways or back.
+    public readonly Vector3?[] ArmOverride = new Vector3?[2];
+    public float TorsoPitch;
+    public bool FaceWhileWalking;
+    public float Fall; // 0 standing .. 1 lying on its back (a goblin's death)
+    public Transform Hand(int i) => hands[i];
+    float legLength = 1; // goblins: short legs (the body is lowered to keep the feet on the floor)
+    bool combatCarry;    // a bow in hand, ready to shoot, instead of slung on the back
+
     public bool Visible => body.gameObject.activeSelf;
     public float Height { get; private set; }  // of the person, in metres
     public float Top { get; private set; }     // of the figure with its headwear, above the floor
@@ -53,6 +63,22 @@ public partial class AdventurerFigure : MonoBehaviour
         var f = root.gameObject.AddComponent<AdventurerFigure>();
         f.Build(attire, seed);
         f.nameTag = NameTag.Create(f.tagRoot, label, null, NameTag.StaffColor);
+        return f;
+    }
+
+    // A goblin of the arena: green-skinned (or tinted by its element), short-legged and big-headed, holding its real weapons ready.
+    // gear: 1 armoured, 2 agile, 4 cowardly, 8 brutish, 16 chief (what each adds is in Tailor.Goblin). eye: glowing eye colour, or yellow.
+    public static AdventurerFigure CreateGoblin(Transform root, int seed, Color skin, int gear, Color? eye, Weapon main, Weapon off)
+    {
+        var f = root.gameObject.AddComponent<AdventurerFigure>();
+        f.combatCarry = true;
+        f.Build(Attire.Goblin, seed, skin, gear, eye);
+        f.head.localScale = Vector3.one * 1.3f;
+        f.legLength = 0.78f;
+        for (int i = 0; i < 2; i++) f.legs[i].localScale = new Vector3(1.1f, f.legLength, 1.1f);
+        f.TorsoPitch = 10; // hunched
+        f.Equip(main, off);
+        f.Tick(0, null, false);
         return f;
     }
 
@@ -96,14 +122,14 @@ public partial class AdventurerFigure : MonoBehaviour
         step.y = 0;
         float speed = dt > 0 ? step.magnitude / dt : 0;
         bool walking = speed > 0.2f;
-        if (walking) targetYaw = Mathf.Atan2(step.x, step.z) * Mathf.Rad2Deg;
+        if (walking && !(FaceWhileWalking && face != null)) targetYaw = Mathf.Atan2(step.x, step.z) * Mathf.Rad2Deg;
         else if (face is Vector3 f)
         {
             var d = f - p;
             if (d.x * d.x + d.z * d.z > 0.01f) targetYaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
         }
         if (dt > 0) yaw = Mathf.SmoothDampAngle(yaw, targetYaw, ref yawSpeed, 0.12f, 900, dt); // frozen (time scale 0): keeps the pose
-        body.rotation = Quaternion.Euler(0, yaw, 0); // world yaw: the root's own rotation plays no part
+        body.rotation = Fall > 0 ? Quaternion.Euler(0, yaw, 0) * Quaternion.Euler(-86 * Fall, 0, 0) : Quaternion.Euler(0, yaw, 0); // world yaw: the root's own rotation plays no part
 
         walk = Mathf.MoveTowards(walk, walking ? 1 : 0, dt * 5);
         if (walking) phase += step.magnitude / (StepLength * scale) * Mathf.PI;
@@ -113,7 +139,7 @@ public partial class AdventurerFigure : MonoBehaviour
         legs[1].localRotation = Quaternion.Euler(-left, 0, 0);
         legs[0].localRotation = Quaternion.Euler(-right, 0, 0);
         // The hips dip as the legs open, so both feet stay on the floor (straight legs, no knees).
-        body.localPosition = new Vector3(0, -RootHeight - HipY * scale * (1 - Mathf.Cos(Mathf.Abs(left) * Mathf.Deg2Rad)), 0);
+        body.localPosition = new Vector3(0, -RootHeight - HipY * scale * (1 - legLength) - HipY * scale * legLength * (1 - Mathf.Cos(Mathf.Abs(left) * Mathf.Deg2Rad)), 0);
         if (flapFront) flapFront.localRotation = Quaternion.Euler(-0.9f * Mathf.Max(0, Mathf.Max(left, right)), 0, 0);
         if (flapBack) flapBack.localRotation = Quaternion.Euler(0.9f * Mathf.Max(0, -Mathf.Min(left, right)), 0, 0);
 
@@ -133,10 +159,11 @@ public partial class AdventurerFigure : MonoBehaviour
             if (gesture >= 1) gesture = -1;
         }
         lookYaw = Mathf.Lerp(lookYaw, still * 14 * Mathf.Sin(t * 0.31f) * Mathf.Sin(t * 0.13f + 1), dt * 2);
-        torso.localRotation = Quaternion.Euler(still * 1.2f * Mathf.Sin(t * 1.7f), -swing * 0.12f, still * 1.3f * Mathf.Sin(t * 0.6f));
-        head.localRotation = Quaternion.Euler(-g * 10 + still * 1.5f * Mathf.Sin(t * 1.7f + 0.5f), lookYaw, 0);
+        torso.localRotation = Quaternion.Euler(TorsoPitch + still * 1.2f * Mathf.Sin(t * 1.7f), -swing * 0.12f, still * 1.3f * Mathf.Sin(t * 0.6f));
+        head.localRotation = Quaternion.Euler(-g * 10 - TorsoPitch * 0.6f + still * 1.5f * Mathf.Sin(t * 1.7f + 0.5f), lookYaw, 0);
         for (int i = 0; i < 2; i++)
         {
+            if (ArmOverride[i] is Vector3 pose) { arms[i].localRotation = Quaternion.Euler(pose); continue; }
             float forward = armPose[i] + (i == 0 ? swing : -swing) * 0.7f * armSwing[i] + (i == 0 ? g * 62 : 0);
             float breath = still * 1.5f * Mathf.Sin(t * 1.7f);
             arms[i].localRotation = Quaternion.Euler(-forward, 0, armRoll[i] + (i == 0 ? breath : -breath));
@@ -145,10 +172,13 @@ public partial class AdventurerFigure : MonoBehaviour
 
     // ---------- Skeleton ----------
 
-    void Build(Attire attire, int seed)
+    void Build(Attire attire, int seed, Color? skin = null, int gear = 0, Color? eye = null)
     {
         Init();
         var look = Look.Of(attire, seed);
+        if (skin is Color s) look.Skin = s;
+        look.Gear = gear;
+        look.Eye = eye;
         Height = look.Height;
         scale = look.Height / BaseHeight;
         idleSeed = (seed % 1000) * 0.37f;
@@ -192,7 +222,7 @@ public partial class AdventurerFigure : MonoBehaviour
         badge.transform.localRotation = Quaternion.Euler(90, 0, 0);
         badge.GetComponent<MeshFilter>().sharedMesh = BadgeMesh;
         badge.sharedMaterial = RankFinish(Rank.F).Material;
-        badge.gameObject.SetActive(attire != Attire.Receptionist);
+        badge.gameObject.SetActive(attire != Attire.Receptionist && attire != Attire.Goblin);
 
         Top = t.Top * scale;
         tagRoot = Node("Nombre", transform, new Vector3(0, Top - RootHeight + 0.12f, 0));
@@ -300,7 +330,8 @@ public partial class AdventurerFigure : MonoBehaviour
 
     void Hold(Weapon w, int hand)
     {
-        var carry = CarryOf(w);
+        // Ready to fight: a bow in hand instead of slung, a spear levelled at the hip.
+        var carry = combatCarry && w.Family == WeaponFamily.Bow ? Carry.Upright : combatCarry && w.Family == WeaponFamily.Spear ? Carry.Forward : CarryOf(w);
         var model = WeaponModel.Create(w);
         if (carry == Carry.Fists)
         {
@@ -374,7 +405,7 @@ public partial class AdventurerFigure : MonoBehaviour
                     // front and back, tilted at least MinTilt and enough for the tip to clear the floor.
                     grip = new Vector3(0, -Mathf.Max(0.04f, w.GripLength * 0.5f), 0);
                     float reach = Mathf.Max(0.05f, bounds.max.y - grip.y);
-                    float handHeight = scale * (ShoulderY - ArmReach * Mathf.Cos(armPose[hand] * Mathf.Deg2Rad));
+                    float handHeight = scale * (ShoulderY - ArmReach * Mathf.Cos(armPose[hand] * Mathf.Deg2Rad)) - HipY * scale * (1 - legLength);
                     float tilt = Mathf.Clamp(Mathf.Acos(Mathf.Clamp01((handHeight - 0.12f) / reach)) * Mathf.Rad2Deg, MinTilt, 80);
                     want = Quaternion.AngleAxis(180 + tilt, Vector3.right) * Quaternion.AngleAxis(hand == 0 ? 90 : -90, Vector3.up);
                 }

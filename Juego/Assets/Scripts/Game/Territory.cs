@@ -38,7 +38,13 @@ public class Territory : MonoBehaviour
     int free;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void AutoBoot()
+    {
+        if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != ArenaBootstrap.SceneName) Boot();
+    }
+
     static void Boot() => new GameObject("Territorio").AddComponent<Territory>();
+    internal static void BootTerritory() => Boot();
 
     void Start()
     {

@@ -1,0 +1,350 @@
+using AdventurersGuild.Core;
+using UnityEngine;
+
+// The player's arms in first person, holding the loadout's real generated weapon models, posed by code every frame.
+// A pose is a hand position in camera space (x right, y up, z forward, metres) plus two directions: Blade (where the held
+// weapon points, its y; kept exact) and Edge (where its cutting edge and the knuckles face). A swing is three keys: wound up,
+// the moment of the blow, the follow-through; the blow lands exactly at the middle key.
+// The forearm is drawn from a fixed point below the screen corner to the hand, so the arms always come from the bottom.
+public sealed class FirstPersonRig : MonoBehaviour
+{
+    struct Pose
+    {
+        public Vector3 Pos, Blade, Edge;
+        public Pose(Vector3 pos, Vector3 blade, Vector3 edge) { Pos = pos; Blade = blade.normalized; Edge = edge.normalized; }
+        public Quaternion Rotation
+        {
+            get
+            {
+                var e = Vector3.ProjectOnPlane(Edge, Blade);
+                if (e.sqrMagnitude < 1e-6f) e = Vector3.ProjectOnPlane(Vector3.forward, Blade);
+                return Quaternion.LookRotation(e, Blade);
+            }
+        }
+        public Pose Mirrored => new Pose(new Vector3(-Pos.x, Pos.y, Pos.z), new Vector3(-Blade.x, Blade.y, Blade.z), new Vector3(-Edge.x, Edge.y, Edge.z));
+        public static Pose Lerp(Pose a, Pose b, float t) =>
+            new Pose(Vector3.Lerp(a.Pos, b.Pos, t), Vector3.Slerp(a.Blade, b.Blade, t), Vector3.Slerp(a.Edge, b.Edge, t));
+        public Pose Shifted(Vector3 by) => new Pose(Pos + by, Blade, Edge);
+    }
+
+    struct Swing
+    {
+        public Pose Wind, Hit, Follow;
+        public Swing(Pose wind, Pose hit, Pose follow) { Wind = wind; Hit = hit; Follow = follow; }
+    }
+
+    static Pose P(float x, float y, float z, Vector3 blade, Vector3 edge) => new Pose(new Vector3(x, y, z), blade, edge);
+    static Vector3 V(float x, float y, float z) => new Vector3(x, y, z);
+
+    static readonly Swing[] Light =
+    {
+        // 0: a forehand cut from over the right shoulder, down and across to the left.
+        new Swing(P(0.3f, 0.06f, 0.34f, V(0.5f, 0.8f, -0.3f), V(-0.6f, 0.3f, 0.7f)),
+                  P(0.04f, -0.13f, 0.55f, V(-0.62f, 0.3f, 0.72f), V(-0.6f, -0.5f, -0.3f)),
+                  P(-0.3f, -0.32f, 0.4f, V(-0.8f, -0.35f, -0.2f), V(-0.2f, -1f, 0.2f))),
+        // 1: a backhand from the left hip, rising to the right.
+        new Swing(P(-0.2f, -0.3f, 0.4f, V(-0.85f, 0.15f, -0.2f), V(0.6f, 0.4f, 0.6f)),
+                  P(0.06f, -0.1f, 0.56f, V(0.6f, 0.4f, 0.7f), V(0.7f, 0.5f, -0.4f)),
+                  P(0.32f, 0.06f, 0.38f, V(0.6f, 0.75f, -0.3f), V(0.2f, 1f, 0.2f))),
+        // 2: the finisher, from high overhead straight down a little right of the centre.
+        new Swing(P(0.16f, 0.1f, 0.3f, V(0.05f, 0.75f, -0.65f), V(0, 0.65f, 0.75f)),
+                  P(0.12f, -0.06f, 0.6f, V(-0.12f, 0.15f, 1f), V(0, -1f, 0.1f)),
+                  P(0.08f, -0.38f, 0.45f, V(-0.1f, -0.8f, 0.55f), V(0, -0.55f, -0.8f))),
+    };
+    // The heavy: raised high over the right shoulder (where the charge holds it), then a long diagonal blow down to the left.
+    static readonly Swing Heavy = new Swing(P(0.24f, -0.06f, 0.4f, V(0.2f, 0.93f, -0.3f), V(-0.5f, 0.2f, 0.8f)),
+                  P(0.02f, -0.14f, 0.6f, V(-0.55f, 0.1f, 0.83f), V(-0.55f, -0.8f, -0.1f)),
+                  P(-0.3f, -0.38f, 0.4f, V(-0.65f, -0.6f, -0.1f), V(-0.2f, -1f, 0.3f)));
+
+    static readonly Pose RestMain = P(0.3f, -0.34f, 0.5f, V(0.15f, 0.55f, 0.82f), V(-0.2f, -0.8f, 0.5f));
+    static readonly Pose RestShield = P(-0.48f, -0.48f, 0.55f, V(0.05f, 1, 0.05f), V(0.4f, 0, 0.92f));
+    static readonly Pose BlockShield = P(-0.15f, -0.32f, 0.56f, V(0, 1, 0.05f), V(1, 0, 0.15f));
+    static readonly Pose BlockWeapon = P(0.22f, -0.12f, 0.44f, V(-1, 0.25f, 0.1f), V(0, 0.7f, 0.7f));
+    static readonly Pose RestBow = P(-0.26f, -0.32f, 0.55f, V(0.45f, 0.85f, 0.2f), V(0.1f, 0, 1));
+    static readonly Pose DrawBow = P(-0.07f, -0.08f, 0.6f, V(0.12f, 1, 0.05f), V(0, 0, 1));
+    static readonly Pose DrawHand = P(0.04f, -0.08f, 0.2f, V(0, 1, 0), V(-0.3f, 0, 1));
+    static readonly Pose RestStaff = P(0.26f, -0.38f, 0.5f, V(0.05f, 1, 0.3f), V(0, -0.3f, 1));
+    static readonly Pose ThrustStaff = P(0.12f, -0.22f, 0.7f, V(-0.1f, 0.55f, 1), V(0, -1, 0.5f));
+    static readonly Pose RaiseStaff = P(0.2f, -0.02f, 0.38f, V(-0.15f, 1, -0.2f), V(0, 0.3f, 1));
+    static readonly Vector3[] Elbow = { new Vector3(0.42f, -0.72f, 0.05f), new Vector3(-0.42f, -0.72f, 0.05f) };
+
+    ArenaPlayer player;
+    Loadout loadout;
+    readonly Transform[] hands = new Transform[2], forearms = new Transform[2], held = new Transform[2];
+    readonly Vector3[] tipLocal = new Vector3[2];
+    Transform glint, arrow;
+    Vector3 lag, bob;
+    float bobPhase, jolt;
+
+    public static FirstPersonRig Create(Transform camera, ArenaPlayer player)
+    {
+        var go = new GameObject("Brazos");
+        go.transform.SetParent(camera, false);
+        var rig = go.AddComponent<FirstPersonRig>();
+        rig.player = player;
+        for (int i = 0; i < 2; i++)
+        {
+            rig.forearms[i] = Forearm(go.transform, i).transform;
+            rig.hands[i] = Fist(go.transform, i).transform;
+        }
+        rig.glint = Ball(go.transform, "Carga", Furniture.Glow(new Color(1f, 0.85f, 0.5f), 3f));
+        rig.glint.gameObject.SetActive(false);
+        rig.arrow = Arrow(go.transform);
+        rig.arrow.gameObject.SetActive(false);
+        return rig;
+    }
+
+    // Where a projectile leaves from: the arrow on the string, or the staff's head.
+    public Vector3 Muzzle => loadout != null && loadout.MainProfile.Family == WeaponFamily.Bow ? hands[1].position + transform.forward * 0.05f : TipWorld(0);
+
+    public Vector3 TipWorld(int hand) => held[hand] ? held[hand].TransformPoint(tipLocal[hand]) : hands[hand].position;
+
+    public void Equip(Loadout l)
+    {
+        loadout = l;
+        for (int i = 0; i < 2; i++)
+        {
+            if (held[i]) { held[i].gameObject.SetActive(false); Destroy(held[i].gameObject); } // gone this frame, not at its end
+            held[i] = null;
+        }
+        bool bow = l.MainProfile.Family == WeaponFamily.Bow;
+        Hold(l.Main, bow ? 1 : 0); // the bow sits in the left hand; the right one draws
+        if (l.Off != null) Hold(l.Off, 1);
+    }
+
+    void Hold(Weapon w, int hand)
+    {
+        var model = WeaponModel.Create(w);
+        var t = model.transform;
+        var b = Bounds(model);
+        t.SetParent(hands[hand], false);
+        var rotation = Quaternion.LookRotation(Vector3.right, Vector3.up); // the weapon's y along Blade, its flat side across the fist
+        var grip = w.Family == WeaponFamily.Shield ? new Vector3(0, Mathf.Max(0, w.Length / 2 - 0.55f), 0.03f) : Vector3.zero;
+        t.localRotation = rotation;
+        t.localPosition = -(rotation * grip);
+        foreach (var r in model.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        held[hand] = t;
+        tipLocal[hand] = new Vector3(0, b.max.y, 0);
+    }
+
+    static Bounds Bounds(GameObject model)
+    {
+        var rs = model.GetComponentsInChildren<Renderer>();
+        var b = rs[0].bounds;
+        foreach (var r in rs) b.Encapsulate(r.bounds);
+        b.center -= model.transform.position;
+        return b;
+    }
+
+    // ---------- Posing ----------
+
+    void LateUpdate() => Animate(Time.deltaTime);
+
+    // Also called once by the screenshot tests with the time frozen.
+    public void Animate(float dt)
+    {
+        if (loadout == null || player == null) return;
+        var p = player;
+        var (right, left) = Compute(p);
+
+        // Walking bob, a lag against the turn, a jolt when hit.
+        float speed = p.HorizontalSpeed;
+        bobPhase += dt * speed * 1.9f;
+        var bobTarget = new Vector3(Mathf.Sin(bobPhase) * 0.012f, -Mathf.Abs(Mathf.Cos(bobPhase)) * 0.014f, 0) * Mathf.Clamp01(speed / 4);
+        bob = Vector3.Lerp(bob, bobTarget, 1 - Mathf.Exp(-12 * dt));
+        lag = Vector3.Lerp(lag, new Vector3(-p.TurnRate * 0.0006f, -p.PitchRate * 0.0005f, 0), 1 - Mathf.Exp(-10 * dt));
+        lag = Vector3.ClampMagnitude(lag, 0.05f);
+        jolt = Mathf.MoveTowards(jolt, 0, dt * 0.6f);
+        var shift = bob + lag + new Vector3(0, -jolt, -jolt * 0.6f) + p.DodgeShift;
+        Place(0, right.Shifted(shift));
+        Place(1, left.Shifted(shift));
+
+        // The charge shows as a growing glow at the weapon's tip.
+        bool charging = p.Current == ArenaPlayer.Action.Charge;
+        glint.gameObject.SetActive(charging && p.ChargeLevel > 0);
+        if (charging)
+        {
+            glint.position = loadout.IsRanged ? Muzzle : TipWorld(0);
+            glint.localScale = Vector3.one * (0.03f + 0.025f * p.ChargeLevel + 0.01f * Mathf.Sin(Time.unscaledTime * 30));
+        }
+        // An arrow on the string while a bow is drawn.
+        bool drawing = loadout.MainProfile.Family == WeaponFamily.Bow && (charging || (p.Current == ArenaPlayer.Action.Swing && p.Progress < CombatTuning.LightHitAt));
+        arrow.gameObject.SetActive(drawing);
+        if (drawing)
+        {
+            var from = hands[0].position;
+            var to = hands[1].position + transform.forward * 0.25f;
+            arrow.position = from;
+            arrow.rotation = Quaternion.LookRotation(to - from);
+            arrow.localScale = new Vector3(1, 1, (to - from).magnitude);
+        }
+    }
+
+    public void Jolt(float amount) => jolt = Mathf.Max(jolt, amount);
+
+    void Place(int i, Pose pose)
+    {
+        hands[i].localPosition = pose.Pos;
+        hands[i].localRotation = pose.Rotation;
+        var e = Elbow[i];
+        var d = pose.Pos - e;
+        forearms[i].localPosition = e;
+        forearms[i].localRotation = Quaternion.LookRotation(d, Vector3.up);
+        forearms[i].localScale = new Vector3(1, 1, d.magnitude);
+    }
+
+    (Pose right, Pose left) Compute(ArenaPlayer p)
+    {
+        var l = loadout;
+        float t = p.Progress;
+        if (l.MainProfile.Family == WeaponFamily.Bow) return BowPoses(p, t);
+        if (l.IsRanged) return StaffPoses(p, t);
+
+        // The main hand's pose; the off hand follows on the grip (two-handed), holds the shield, or mirrors the swings (dual).
+        Pose main = RestMain, off = l.HasShield ? RestShield : RestMain.Mirrored;
+        switch (p.Current)
+        {
+            case ArenaPlayer.Action.Swing:
+            {
+                // Dual wield: the off hand cuts with the mirror of the forehand.
+                int hand = l.HandFor(p.ComboStep);
+                var keys = hand == 1 ? Light[0] : Light[p.ComboStep % Light.Length];
+                var swing = SwingPose(keys, t, CombatTuning.LightWindup, CombatTuning.LightHitAt, RestMain);
+                if (hand == 1) off = swing.Mirrored;
+                else main = swing;
+                break;
+            }
+            case ArenaPlayer.Action.Charge:
+            {
+                float c = p.ChargeProgress;
+                var tremble = new Vector3(Mathf.PerlinNoise(Time.time * 20, 0) - 0.5f, Mathf.PerlinNoise(0, Time.time * 20) - 0.5f, 0) * 0.01f * p.ChargeLevel;
+                main = Pose.Lerp(RestMain, Heavy.Wind, Ease(p.ActionTime / 0.18f)).Shifted(tremble + new Vector3(0.02f, 0.02f, -0.05f) * c);
+                if (l.IsDual) off = main.Mirrored;
+                break;
+            }
+            case ArenaPlayer.Action.Heavy:
+                main = SwingPose(Heavy, t, 0.22f, CombatTuning.HeavyHitAt, RestMain);
+                if (l.IsDual) off = SwingPose(Heavy, Mathf.Clamp01(t + 0.04f), 0.22f, CombatTuning.HeavyHitAt, RestMain).Mirrored; // the off hand leads
+                break;
+        }        if (p.BlockWeight > 0)
+        {
+            float w = p.BlockWeight;
+            var flick = p.ParryFlick;
+            if (l.HasShield)
+            {
+                var guard = BlockShield.Shifted(new Vector3(0.04f, 0.03f, 0.12f) * flick); // the parry: a quick push out
+                guard = new Pose(guard.Pos, Quaternion.AngleAxis(-25 * flick, Vector3.up) * guard.Blade, Quaternion.AngleAxis(-25 * flick, Vector3.up) * guard.Edge);
+                off = Pose.Lerp(off, guard, w);
+                main = Pose.Lerp(main, RestMain.Shifted(new Vector3(0.04f, -0.04f, -0.06f)), w);
+            }
+            else
+            {
+                var guard = BlockWeapon.Shifted(new Vector3(0, 0.03f, 0.1f) * flick);
+                main = Pose.Lerp(main, guard, w);
+                if (l.IsDual) off = Pose.Lerp(off, P(-0.2f, -0.2f, 0.42f, V(1, 0.45f, 0.15f), V(0, 0.7f, 0.7f)), w);
+            }
+        }
+        if (l.IsTwoHanded)
+        {
+            // The off hand lower on the same grip.
+            off = new Pose(main.Pos - main.Blade * 0.13f - main.Rotation * Vector3.right * 0.01f, main.Blade, main.Edge);
+        }
+        return (main, off);
+    }
+
+    // Rest → wound up → the blow (exactly at hitAt) → follow-through → back to rest. The sweep speeds into the blow and slows after.
+    static Pose SwingPose(Swing s, float t, float windup, float hitAt, Pose rest)
+    {
+        float sweepEnd = Mathf.Min(0.9f, 2 * hitAt - windup);
+        if (t < windup) return Pose.Lerp(rest, s.Wind, Ease(t / windup));
+        if (t < hitAt) { float u = (t - windup) / (hitAt - windup); return Pose.Lerp(s.Wind, s.Hit, u * u); }
+        if (t < sweepEnd) { float u = (t - hitAt) / (sweepEnd - hitAt); return Pose.Lerp(s.Hit, s.Follow, 1 - (1 - u) * (1 - u)); }
+        return Pose.Lerp(s.Follow, rest, Ease((t - sweepEnd) / (1 - sweepEnd)));
+    }
+    static float Ease(float t) => Mathf.SmoothStep(0, 1, Mathf.Clamp01(t));
+
+    (Pose, Pose) BowPoses(ArenaPlayer p, float t)
+    {
+        Pose bow = RestBow, hand = P(0.3f, -0.36f, 0.45f, V(-0.2f, 1, 0.2f), V(-0.5f, -0.2f, 1));
+        float draw = 0;
+        if (p.Current == ArenaPlayer.Action.Charge) draw = 1;
+        else if (p.Current == ArenaPlayer.Action.Swing || p.Current == ArenaPlayer.Action.Heavy)
+            draw = t < CombatTuning.LightHitAt ? Ease(t / CombatTuning.LightHitAt) : 1 - Ease((t - CombatTuning.LightHitAt) / (1 - CombatTuning.LightHitAt));
+        bow = Pose.Lerp(bow, DrawBow, Mathf.Max(draw, p.BlockWeight));
+        hand = Pose.Lerp(hand, DrawHand, draw);
+        if (p.Current == ArenaPlayer.Action.Charge) hand = hand.Shifted(new Vector3(0.01f, 0, -0.03f * p.ChargeProgress));
+        return (hand, bow);
+    }
+
+    (Pose, Pose) StaffPoses(ArenaPlayer p, float t)
+    {
+        Pose staff = RestStaff;
+        if (p.Current == ArenaPlayer.Action.Swing)
+            staff = t < CombatTuning.LightHitAt ? Pose.Lerp(RestStaff, ThrustStaff, Ease(t / CombatTuning.LightHitAt)) : Pose.Lerp(ThrustStaff, RestStaff, Ease((t - CombatTuning.LightHitAt) / (1 - CombatTuning.LightHitAt)));
+        else if (p.Current == ArenaPlayer.Action.Charge) staff = Pose.Lerp(RestStaff, RaiseStaff, Ease(p.ActionTime / 0.2f));
+        else if (p.Current == ArenaPlayer.Action.Heavy)
+            staff = t < 0.4f ? Pose.Lerp(RaiseStaff, ThrustStaff, Ease(t / 0.4f)) : Pose.Lerp(ThrustStaff, RestStaff, Ease((t - 0.4f) / 0.6f));
+        staff = Pose.Lerp(staff, BlockWeapon, p.BlockWeight);
+        var free = new Pose(staff.Pos - staff.Blade * 0.18f + new Vector3(-0.06f, 0, 0), staff.Blade, staff.Edge);
+        return (staff, free);
+    }
+
+    // ---------- Pieces ----------
+
+    static readonly Color Sleeve = new Color(0.22f, 0.26f, 0.38f), Glove = new Color(0.3f, 0.2f, 0.12f), Bracer = new Color(0.26f, 0.17f, 0.1f);
+
+    // Unit length along +z: the sleeve, a leather bracer and the gloved wrist; scaled in z to reach the hand.
+    static GameObject Forearm(Transform parent, int side)
+    {
+        var k = new FurnitureKit(side, null);
+        k.Rod(Furniture.Tinted(Sleeve, Furniture.Weave, 0.2f, 0.08f), new Vector3(0, 0, 0), new Vector3(0, 0, 0.72f), 0.046f);
+        k.Rod(Furniture.Plain(Bracer, 0, 0.35f), new Vector3(0, 0, 0.7f), new Vector3(0, 0, 0.9f), 0.04f);
+        k.Rod(Furniture.Plain(Glove, 0, 0.35f), new Vector3(0, 0, 0.88f), new Vector3(0, 0, 1f), 0.032f);
+        var go = k.Build(side == 0 ? "Antebrazo D" : "Antebrazo I");
+        go.transform.SetParent(parent, false);
+        NoShadows(go);
+        return go;
+    }
+
+    // A gloved fist closed round a grip that runs along its y.
+    static GameObject Fist(Transform parent, int side)
+    {
+        var k = new FurnitureKit(side, null);
+        var glove = Furniture.Plain(Glove, 0, 0.35f);
+        float s = side == 0 ? 1 : -1;
+        k.Ball(glove, new Vector3(-0.018f * s, -0.005f, -0.035f), new Vector3(0.07f, 0.1f, 0.1f));   // back of the hand
+        k.Ball(glove, new Vector3(0.012f * s, 0, 0.012f), new Vector3(0.06f, 0.095f, 0.055f));      // curled fingers round the grip
+        k.Ball(glove, new Vector3(-0.02f * s, 0.04f, -0.005f), new Vector3(0.035f, 0.035f, 0.045f)); // thumb over the top
+        k.Rod(Furniture.Plain(Bracer, 0, 0.35f), new Vector3(0, -0.01f, -0.06f), new Vector3(0, -0.01f, -0.1f), 0.042f); // cuff
+        var go = k.Build(side == 0 ? "Mano D" : "Mano I");
+        go.transform.SetParent(parent, false);
+        NoShadows(go);
+        return go;
+    }
+
+    static Transform Ball(Transform parent, string name, Finish f)
+    {
+        var k = new FurnitureKit(0, null);
+        k.Ball(f, Vector3.zero, Vector3.one);
+        var go = k.Build(name);
+        go.transform.SetParent(parent, false);
+        NoShadows(go);
+        return go.transform;
+    }
+
+    // Unit length along +z, from the nock (in the drawing hand) to the head.
+    static Transform Arrow(Transform parent)
+    {
+        var k = new FurnitureKit(0, null);
+        k.Rod(Furniture.Plain(new Color(0.55f, 0.4f, 0.24f)), Vector3.zero, new Vector3(0, 0, 1), 0.004f);
+        var go = k.Build("Flecha");
+        go.transform.SetParent(parent, false);
+        NoShadows(go);
+        return go.transform;
+    }
+
+    static void NoShadows(GameObject go)
+    {
+        foreach (var r in go.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+    }
+}

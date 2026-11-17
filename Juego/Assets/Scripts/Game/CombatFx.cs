@@ -1,0 +1,320 @@
+using AdventurersGuild.Core;
+using UnityEngine;
+using UnityEngine.Rendering;
+using static ProceduralMesh;
+
+// What makes a hit feel like one, done cheaply by code: hit-stop, sparks, element auras, ground markers for telegraphs,
+// and a handful of tiny sounds synthesized at start (no imported audio). One per arena.
+public sealed class CombatFx : MonoBehaviour
+{
+    public bool HitStopEnabled = true;
+    float stopUntil, savedScale = 1;
+    bool stopping;
+    ParticleSystem sparks, dust, flash, gel;
+    AudioSource source;
+    AudioClip whoosh, thud, clank, ring, hurt, slosh, horn;
+
+    public static CombatFx Create(Transform parent)
+    {
+        var fx = new GameObject("Efectos").AddComponent<CombatFx>();
+        fx.transform.SetParent(parent, false);
+        fx.sparks = Burst("Chispas", fx.transform, new Color(1f, 0.78f, 0.45f), 3f, 0.6f);
+        fx.flash = Burst("Destello", fx.transform, new Color(0.7f, 0.9f, 1f), 4f, 0f);
+        fx.dust = Burst("Polvo", fx.transform, new Color(0.55f, 0.48f, 0.4f), 0f, 0.15f);
+        fx.gel = Burst("Gel", fx.transform, new Color(0.45f, 0.9f, 0.5f), 0.6f, 1f);
+        fx.source = fx.gameObject.AddComponent<AudioSource>();
+        fx.source.playOnAwake = false;
+        fx.source.spatialBlend = 0;
+        fx.Synthesize();
+        return fx;
+    }
+
+    // ---------- Hit-stop ----------
+
+    // The world nearly freezes for an instant (real time), then goes on at the speed it had.
+    public void HitStop(float seconds)
+    {
+        if (!HitStopEnabled || seconds <= 0) return;
+        if (!stopping) { savedScale = Time.timeScale; stopping = true; }
+        Time.timeScale = savedScale * 0.05f;
+        stopUntil = Mathf.Max(stopUntil, Time.unscaledTime + seconds);
+    }
+
+    void Update()
+    {
+        if (stopping && Time.unscaledTime >= stopUntil) { Time.timeScale = savedScale; stopping = false; }
+    }
+
+    void OnDestroy()
+    {
+        if (stopping) Time.timeScale = savedScale;
+    }
+
+    // ---------- Particles ----------
+
+    // A burst emitter of small glowing (or dull) cubes that shrink as they die. Lit material: no extra shader needed.
+    static ParticleSystem Burst(string name, Transform parent, Color color, float glow, float gravity)
+    {
+        var ps = Particles(name, parent, color, glow, cube, true);
+        var main = ps.main;
+        main.gravityModifier = gravity;
+        var emission = ps.emission;
+        emission.enabled = false;
+        ps.Play();
+        return ps;
+    }
+
+    public static ParticleSystem Particles(string name, Transform parent, Color color, float glow, Mesh mesh, bool world)
+    {
+        Init();
+        var go = new GameObject(name);
+        go.SetActive(false);
+        go.transform.SetParent(parent, false);
+        var ps = go.AddComponent<ParticleSystem>();
+        var main = ps.main;
+        main.loop = true;
+        main.playOnAwake = true;
+        main.startLifetime = 0.5f;
+        main.startSpeed = 0;
+        main.startSize = 0.05f;
+        main.maxParticles = 300;
+        main.simulationSpace = world ? ParticleSystemSimulationSpace.World : ParticleSystemSimulationSpace.Local;
+        main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+        var shape = ps.shape;
+        shape.enabled = false;
+        var size = ps.sizeOverLifetime;
+        size.enabled = true;
+        size.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 1, 1, 0));
+        var r = go.GetComponent<ParticleSystemRenderer>();
+        r.renderMode = ParticleSystemRenderMode.Mesh;
+        r.mesh = mesh;
+        r.sharedMaterial = MaterialFor(color, 0, glow > 0 ? color * glow : Color.black, false);
+        r.shadowCastingMode = ShadowCastingMode.Off;
+        r.receiveShadows = false;
+        go.SetActive(true);
+        return ps;
+    }
+
+    static void Emit(ParticleSystem ps, Vector3 at, Vector3 dir, int count, float speed, float size, float life, float spread)
+    {
+        var p = new ParticleSystem.EmitParams();
+        for (int i = 0; i < count; i++)
+        {
+            var v = (dir + Random.insideUnitSphere * spread).normalized * speed * Random.Range(0.5f, 1.2f);
+            p.position = at;
+            p.velocity = v;
+            p.startSize = size * Random.Range(0.6f, 1.3f);
+            p.startLifetime = life * Random.Range(0.6f, 1.2f);
+            p.rotation3D = Random.insideUnitSphere * 180;
+            ps.Emit(p, 1);
+        }
+    }
+
+    // A blow landing on flesh (or gel), with more of everything for a heavy.
+    public void Impact(Vector3 at, Vector3 dir, bool heavy, bool slime, Element element)
+    {
+        if (slime) Emit(gel, at, dir + Vector3.up * 0.5f, heavy ? 16 : 9, 3.5f, 0.07f, 0.6f, 0.6f);
+        else Emit(sparks, at, dir, heavy ? 18 : 10, heavy ? 6 : 4.5f, 0.035f, 0.3f, 0.5f);
+        Emit(dust, at - Vector3.up * 0.3f, Vector3.up, heavy ? 6 : 3, 1.2f, 0.08f, 0.5f, 0.8f);
+        Play(slime ? slosh : thud, heavy ? 1f : 0.75f, heavy ? 0.8f : Random.Range(0.95f, 1.1f));
+    }
+
+    // Metal on metal: armour, a raised guard, a blocked blow.
+    public void Block(Vector3 at)
+    {
+        Emit(sparks, at, Vector3.up, 12, 5, 0.03f, 0.25f, 1f);
+        Play(clank, 0.8f, Random.Range(0.95f, 1.05f));
+    }
+
+    public void Deflect(Vector3 at, Vector3 dir)
+    {
+        Emit(sparks, at, dir, 8, 4, 0.03f, 0.2f, 0.9f);
+        Play(clank, 0.6f, 1.25f);
+    }
+
+    public void Parry(Vector3 at)
+    {
+        Emit(flash, at, Vector3.up, 24, 6, 0.04f, 0.35f, 1f);
+        Play(ring, 1f, 1f);
+    }
+
+    public void Dust(Vector3 at, int count) => Emit(dust, at + Vector3.up * 0.05f, Vector3.up, count, 1.5f, 0.1f, 0.6f, 1f);
+    public void Hurt() => Play(hurt, 0.9f, Random.Range(0.9f, 1.05f));
+    public void Whoosh(float pitch) => Play(whoosh, 0.45f, pitch * Random.Range(0.95f, 1.05f));
+    public void Horn() => Play(horn, 0.9f, 1f);
+
+    void Play(AudioClip clip, float volume, float pitch)
+    {
+        if (!clip || !source) return;
+        source.pitch = pitch;
+        source.PlayOneShot(clip, volume);
+    }
+
+    // ---------- Element auras ----------
+
+    public static Color ElementColor(Element e) => e switch
+    {
+        Element.Fire => new Color(1f, 0.42f, 0.1f),
+        Element.Ice => new Color(0.55f, 0.85f, 1f),
+        Element.Lightning => new Color(1f, 0.92f, 0.3f),
+        Element.Nature => new Color(0.45f, 0.95f, 0.25f),
+        _ => Color.white,
+    };
+
+    // Embers rise from fire, flakes drift down from ice, sparks jitter round lightning, spores float up from nature.
+    public static ParticleSystem Aura(Transform parent, Element e, float radius, float height)
+    {
+        if (e == Element.None) return null;
+        var c = ElementColor(e);
+        var ps = Particles("Aura", parent, c, e == Element.Nature ? 1.2f : 2.5f, cube, true);
+        ps.transform.localPosition = Vector3.up * height * 0.5f;
+        var main = ps.main;
+        main.startLifetime = e == Element.Lightning ? 0.25f : 1.2f;
+        main.startSize = e == Element.Lightning ? 0.022f : 0.03f;
+        main.startSpeed = e == Element.Lightning ? 2.5f : 0.4f;
+        main.gravityModifier = e == Element.Ice ? 0.08f : e == Element.Fire ? -0.12f : e == Element.Nature ? -0.03f : 0;
+        main.startRotation3D = true;
+        var emission = ps.emission;
+        emission.rateOverTime = e == Element.Lightning ? 22 : 14;
+        var shape = ps.shape;
+        shape.enabled = true;
+        shape.shapeType = ParticleSystemShapeType.Sphere;
+        shape.radius = radius;
+        if (e == Element.Fire || e == Element.Nature)
+        {
+            var vel = ps.velocityOverLifetime;
+            vel.enabled = true;
+            vel.y = new ParticleSystem.MinMaxCurve(e == Element.Fire ? 0.8f : 0.3f);
+        }
+        return ps;
+    }
+
+    // ---------- Telegraph pieces and see-through materials ----------
+
+    public static readonly Color Warn = new Color(1f, 0.85f, 0.35f), HeavyWarn = new Color(1f, 0.45f, 0.05f), RedWarn = new Color(1f, 0.08f, 0.05f);
+    static Mesh ringMesh;
+
+    // A flat glowing ring with a faint filled disc, lying on the floor: where a blow will land. Scaled to the area's radius.
+    public static Transform Marker(Transform parent)
+    {
+        Init();
+        if (!ringMesh) ringMesh = Ring(1, 0.035f, 40);
+        var root = new GameObject("Marca").transform;
+        root.SetParent(parent, false);
+        var ring = Piece(root, "Anillo", ringMesh, MaterialFor(HeavyWarn, 0, HeavyWarn * 2, false));
+        ring.transform.localRotation = Quaternion.Euler(90, 0, 0);
+        var disc = Piece(root, "Area", cylinder, Transparent(new Color(1f, 0.5f, 0.1f, 0.22f), Color.black));
+        disc.transform.localScale = new Vector3(2, 0.001f, 2); // Unity's cylinder: 1 wide, 2 tall
+        root.gameObject.SetActive(false);
+        return root;
+    }
+
+    public static void Tint(Transform marker, Color c)
+    {
+        var rs = marker.GetComponentsInChildren<MeshRenderer>(true);
+        rs[0].sharedMaterial = MaterialFor(c, 0, c * 2, false);
+        rs[1].sharedMaterial = Transparent(new Color(c.r, c.g, c.b, 0.22f), Color.black);
+    }
+
+    static GameObject Piece(Transform parent, string name, Mesh mesh, Material m)
+    {
+        var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+        go.transform.SetParent(parent, false);
+        go.GetComponent<MeshFilter>().sharedMesh = mesh;
+        var r = go.GetComponent<MeshRenderer>();
+        r.sharedMaterial = m;
+        r.shadowCastingMode = ShadowCastingMode.Off;
+        return go;
+    }
+
+    // A small glowing ball (the glint on a weapon just before it strikes).
+    public static Transform Glint(Transform parent, Color c)
+    {
+        Init();
+        var go = Piece(parent, "Destello", sphere, MaterialFor(c, 0, c * 4, false));
+        go.SetActive(false);
+        return go.transform;
+    }
+
+    static readonly System.Collections.Generic.Dictionary<(Color, Color), Material> Clear = new System.Collections.Generic.Dictionary<(Color, Color), Material>();
+
+    // URP Lit set to alpha-blended transparency (slimes' gel, the markers' fill). Shared by colour.
+    // shortcut: in a player build the transparent Lit variant may be stripped if no saved material uses it; then add one to the project.
+    public static Material Transparent(Color c, Color glow)
+    {
+        if (Clear.TryGetValue((c, glow), out var m) && m) return m;
+        m = new Material(MaterialFor(Color.white, 0, Color.black, false)) { color = c };
+        m.SetFloat("_Surface", 1);
+        m.SetFloat("_Blend", 0);
+        m.SetOverrideTag("RenderType", "Transparent");
+        m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+        m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+        m.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+        m.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+        m.SetFloat("_ZWrite", 0);
+        m.SetFloat("_Smoothness", 0.85f);
+        m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        m.renderQueue = (int)RenderQueue.Transparent;
+        if (glow != Color.black)
+        {
+            m.EnableKeyword("_EMISSION");
+            m.SetColor("_EmissionColor", glow);
+        }
+        return Clear[(c, glow)] = m;
+    }
+
+    // ---------- Sounds ----------
+
+    const int Rate = 44100;
+
+    // Tiny clips from noise and decaying sines: a swing's whoosh, a body thud, a metal clank, the parry's ring, the player's grunt,
+    // a slime's slosh and a goblin horn.
+    void Synthesize()
+    {
+        var rng = new System.Random(7);
+        float Noise() => (float)rng.NextDouble() * 2 - 1;
+        whoosh = Make("whoosh", 0.22f, (t, i, s) =>
+        {
+            float env = Mathf.Sin(Mathf.PI * t / 0.22f);
+            s[0] += (Noise() - s[0]) * (0.05f + 0.25f * env); // a low-pass whose cutoff rises and falls
+            return s[0] * env * 1.6f;
+        });
+        thud = Make("thud", 0.18f, (t, i, s) =>
+            Mathf.Sin(2 * Mathf.PI * (90 - 120 * t) * t) * Mathf.Exp(-t * 22) + Noise() * 0.5f * Mathf.Exp(-t * 90));
+        clank = Make("clank", 0.3f, (t, i, s) =>
+            (Mathf.Sin(2 * Mathf.PI * 820 * t) + 0.7f * Mathf.Sin(2 * Mathf.PI * 1310 * t) + 0.5f * Mathf.Sin(2 * Mathf.PI * 2150 * t)) * 0.35f * Mathf.Exp(-t * 16)
+            + Noise() * 0.6f * Mathf.Exp(-t * 120));
+        ring = Make("ring", 0.55f, (t, i, s) =>
+            (Mathf.Sin(2 * Mathf.PI * 1480 * t) + 0.6f * Mathf.Sin(2 * Mathf.PI * 2220 * t) + 0.3f * Mathf.Sin(2 * Mathf.PI * 2960 * t)) * 0.4f * Mathf.Exp(-t * 7)
+            + Noise() * 0.5f * Mathf.Exp(-t * 150));
+        hurt = Make("hurt", 0.2f, (t, i, s) =>
+        {
+            s[0] += (Noise() - s[0]) * 0.08f;
+            return Mathf.Sin(2 * Mathf.PI * 70 * t) * Mathf.Exp(-t * 14) * 0.9f + s[0] * 2 * Mathf.Exp(-t * 25);
+        });
+        slosh = Make("slosh", 0.25f, (t, i, s) =>
+        {
+            s[0] += (Noise() - s[0]) * (0.03f + 0.03f * Mathf.Sin(t * 120));
+            return s[0] * 3 * Mathf.Exp(-t * 12) + Mathf.Sin(2 * Mathf.PI * (160 + 200 * t) * t) * 0.3f * Mathf.Exp(-t * 18);
+        });
+        horn = Make("horn", 0.9f, (t, i, s) =>
+        {
+            float env = Mathf.Min(1, t * 12) * Mathf.Min(1, (0.9f - t) * 6);
+            float f = 196 + 6 * Mathf.Sin(t * 30);
+            return (Mathf.Sin(2 * Mathf.PI * f * t) + 0.5f * Mathf.Sin(4 * Mathf.PI * f * t) + 0.25f * Mathf.Sin(6 * Mathf.PI * f * t)) * 0.35f * env;
+        });
+    }
+
+    delegate float Wave(float t, int i, float[] state);
+
+    static AudioClip Make(string name, float seconds, Wave wave)
+    {
+        int n = (int)(Rate * seconds);
+        var data = new float[n];
+        var state = new float[2];
+        for (int i = 0; i < n; i++) data[i] = Mathf.Clamp(wave(i / (float)Rate, i, state), -1, 1);
+        var clip = AudioClip.Create(name, n, 1, Rate, false);
+        clip.SetData(data, 0);
+        return clip;
+    }
+}

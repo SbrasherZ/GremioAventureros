@@ -49,6 +49,35 @@ public static class DisplayText
 
     public static string Of(WeaponFamily f) => FamilyNames[(int)f];
 
+    // ---------- Combat arena ----------
+
+    static readonly string[] SpeciesNames = { "Slime", "Goblin", "Lobo", "Caudillo hobgoblin" }; // Species order, all masculine
+    static readonly string[] TraitAdjectives = { "", "ágil", "acorazado", "cobarde", "bruto" };    // EnemyTrait order
+    static readonly string[] ElementNames = { "", "de fuego", "de hielo", "de rayo", "venenoso" };  // Element order
+    static readonly string[] CarriedNames = { "", "con garrote", "con lanza", "con dagas", "con arco" }; // GoblinWeapon order
+    static readonly string[] StatusNames = { "Quemadura", "Veneno", "Sangrado", "Congelación", "Electrocución" }; // Status order
+    static readonly string[] Lessons =
+    {
+        "atacar y retirarse; leer un aviso largo", "la posición importa: que no te rodeen; guardia y parry",
+        "esquivar a tiempo; la amenaza viene de los costados", "romper la guardia con pesados o por la espalda; leer el golpe rojo",
+    };
+
+    // e.g. "Goblin ágil de fuego", "Slime chico venenoso", "Caudillo hobgoblin".
+    public static string EnemyName(EnemySpec e)
+    {
+        string name = SpeciesNames[(int)e.Species];
+        if (e.Small) name += " chico";
+        if (e.Trait != EnemyTrait.None) name += " " + TraitAdjectives[(int)e.Trait];
+        if (e.Trait2 != EnemyTrait.None) name += " y " + TraitAdjectives[(int)e.Trait2];
+        if (e.Element != Element.None) name += " " + ElementNames[(int)e.Element];
+        return name;
+    }
+
+    public static string Carried(GoblinWeapon w) => CarriedNames[(int)w];
+    public static string Of(Status s) => StatusNames[(int)s];
+    public static string Lesson(Species s) => Lessons[(int)s];
+    public static string Of(Element e) => e == Element.None ? "sin elemento" : ElementNames[(int)e];
+
     static readonly string[] StageNames = { "la parcela", "los cimientos", "la estructura", "la cabaña", "la casa", "la mansión" }; // HomeStage order
     public static string Of(HomeStage s) => StageNames[(int)s];
 

@@ -1,0 +1,579 @@
+using AdventurersGuild.Core;
+using UnityEngine;
+
+public enum EnemyState { Spawning, Engage, Windup, Strike, Recover, Flinch, Stagger, Block, ParryStance, Dodge, Flee, Dead }
+
+// One enemy in the arena: its numbers come from its EnemySpec (Core), its looks from an EnemyBody, and this decides what it does.
+// Approach, circle while another attacks (two attack tokens for the whole arena), wind up with a clear telegraph, strike, recover.
+// Goblins raise their guard now and then and punish a heavy that missed; dagger goblins and the chief parry; wolves flank and
+// lunge; agile ones sidestep; cowards flee and call another; the chief blows his horn at half health.
+// Moved by code on the floor plane: no physics, no colliders, kept inside the arena and apart from each other.
+public sealed class ArenaEnemy : MonoBehaviour
+{
+    const float SpawnTime = 0.6f, CorpseTime = 2.5f, GlintBefore = 0.25f, BlockTime = 0.9f, ParryStanceTime = 0.45f, DodgeTime = 0.3f;
+
+    public EnemySpec Spec { get; private set; }
+    public float Health { get; private set; }
+    public float MaxHealth { get; private set; }
+    public EnemyState State { get; private set; }
+    public float StateTime { get; private set; }
+    public EnemyAttack Attack { get; private set; }
+    public int Step { get; private set; }
+    public bool Passive; // never attacks, guards, parries or dodges (tests, screenshots)
+    public bool Alive => State != EnemyState.Dead;
+    public float Radius { get; private set; }
+    public float Height { get; private set; }
+    public Vector3 Center => transform.position + Vector3.up * Height * 0.5f;
+    public Vector3 Facing => Quaternion.Euler(0, yaw, 0) * Vector3.forward;
+    public float TimeToStrike => State == EnemyState.Windup ? stateLength - StateTime : -1;
+    public bool HasToken { get; private set; }
+    public string Name { get; private set; }
+    public EnemyBody Body => body;
+
+    ArenaBootstrap arena;
+    EnemyBody body;
+    Poise poise;
+    EnemyAttack[] combo;
+    Transform marker, glint;
+    MeshRenderer[] renderers;
+    Material[] originals;
+    Material flashMaterial;
+    float stateLength, yaw, cooldownUntil, strafe = 1, strafeSwitchAt, guardCooldownUntil, parryCooldownUntil, dodgeCooldownUntil, flashUntil, lastLightHitAt;
+    int lightHitsInRow, seenSwing;
+    bool hitDone, fled, called, riposte;
+    Vector3 knock, lungeFrom, lungeTo, dodgeVelocity, landing;
+    System.Random rng;
+
+    public static ArenaEnemy Spawn(ArenaBootstrap arena, EnemySpec spec, Vector3 at, float yaw)
+    {
+        var go = new GameObject(DisplayText.EnemyName(spec));
+        go.transform.position = new Vector3(at.x, 0, at.z);
+        var e = go.AddComponent<ArenaEnemy>();
+        e.arena = arena;
+        e.Spec = spec;
+        e.Name = go.name;
+        e.yaw = yaw;
+        e.rng = new System.Random(spec.Seed);
+        e.MaxHealth = e.Health = spec.MaxHealth;
+        e.poise = new Poise(spec.PoiseMax);
+        e.body = EnemyBody.Create(go.transform, spec);
+        e.Radius = e.body.Radius;
+        e.Height = e.body.Height;
+        e.marker = CombatFx.Marker(go.transform);
+        e.glint = CombatFx.Glint(go.transform, CombatFx.Warn);
+        e.renderers = e.body.GetComponentsInChildren<MeshRenderer>();
+        e.originals = new Material[e.renderers.Length];
+        for (int i = 0; i < e.renderers.Length; i++) e.originals[i] = e.renderers[i].sharedMaterial;
+        e.flashMaterial = ProceduralMesh.MaterialFor(Color.white, 0, new Color(2.2f, 2.2f, 2.2f), false);
+        e.seenSwing = arena.PlayerSwings;
+        e.cooldownUntil = Time.time + 0.6f + (float)e.rng.NextDouble() * 1.2f; // staggered first attacks
+        e.strafe = e.rng.Next(2) == 0 ? -1 : 1;
+        e.Enter(EnemyState.Spawning, SpawnTime);
+        e.Pose(0);
+        return e;
+    }
+
+    void Enter(EnemyState s, float length)
+    {
+        if ((State is EnemyState.Windup or EnemyState.Strike) && !(s is EnemyState.Strike or EnemyState.Recover)) HideTelegraph();
+        State = s;
+        StateTime = 0;
+        stateLength = length;
+    }
+
+    void Update()
+    {
+        float dt = Time.deltaTime;
+        StateTime += dt;
+        if (flashUntil > 0 && Time.time >= flashUntil) Flash(false);
+        if (State == EnemyState.Dead)
+        {
+            Pose(dt);
+            if (StateTime > CorpseTime) Destroy(gameObject);
+            return;
+        }
+
+        var player = arena.Player;
+        var pos = transform.position;
+        var toPlayer = player.transform.position - pos;
+        toPlayer.y = 0;
+        float distance = toPlayer.magnitude;
+        ReactToSwings(player, distance);
+
+        switch (State)
+        {
+            case EnemyState.Spawning:
+                transform.localScale = Vector3.one * Mathf.SmoothStep(0.2f, 1, StateTime / SpawnTime);
+                if (StateTime >= stateLength) { transform.localScale = Vector3.one; Enter(EnemyState.Engage, 0); }
+                break;
+            case EnemyState.Engage: Engage(player, toPlayer, distance, dt); break;
+            case EnemyState.Windup: Windup(player, toPlayer, dt); break;
+            case EnemyState.Strike: Strike(player, toPlayer, distance, dt); break;
+            case EnemyState.Recover:
+                if (StateTime >= stateLength) NextStep();
+                break;
+            case EnemyState.Block:
+            case EnemyState.ParryStance:
+                Turn(toPlayer, 400, dt);
+                if (StateTime >= stateLength)
+                {
+                    if (riposte) { riposte = false; StartAttack(0.5f, true); }
+                    else Enter(EnemyState.Engage, 0);
+                }
+                break;
+            case EnemyState.Dodge:
+                transform.position += dodgeVelocity * dt;
+                if (StateTime >= stateLength) Enter(EnemyState.Engage, 0);
+                break;
+            case EnemyState.Flee:
+            {
+                var away = -toPlayer.normalized;
+                if (!arena.Inside(pos + away * 2, Radius)) away = Quaternion.Euler(0, 90 * strafe, 0) * away;
+                Move(away, Spec.MoveSpeed * 1.2f, dt);
+                Turn(away, 500, dt);
+                if (StateTime >= stateLength) Enter(EnemyState.Engage, 0);
+                break;
+            }
+            default: // Flinch, Stagger
+                if (StateTime >= stateLength) Enter(EnemyState.Engage, 0);
+                break;
+        }
+
+        // Shoved back by a blow; kept apart from the others and from the player; inside the walls, on the floor.
+        transform.position += knock * dt;
+        knock = Vector3.MoveTowards(knock, Vector3.zero, dt * 25);
+        Separate(player);
+        var p = transform.position;
+        p = arena.Clamp(p, Radius);
+        p.y = 0;
+        transform.position = p;
+        Pose(dt);
+    }
+
+    void Pose(float dt) => body.Pose(this, State, StateTime / Mathf.Max(stateLength, 1e-4f), dt, transform.position + Facing * 4);
+
+    // ---------- Moving and choosing ----------
+
+    void Engage(ArenaPlayer player, Vector3 toPlayer, float distance, float dt)
+    {
+        Turn(toPlayer, 360, dt);
+        if (!player.Alive || Passive) return;
+        bool ready = Time.time >= cooldownUntil;
+        if (ready && !HasToken) HasToken = arena.TakeToken(this);
+        var dir = distance > 0.01f ? toPlayer / distance : Facing;
+        if (Time.time >= strafeSwitchAt) { strafe = rng.Next(3) == 0 ? -strafe : strafe; strafeSwitchAt = Time.time + 1.5f + (float)rng.NextDouble() * 2; }
+        var side = Quaternion.Euler(0, 90 * strafe, 0) * dir;
+        float speed = Spec.MoveSpeed;
+
+        // A heavy that missed leaves the player open: a goblin close by strikes at once, token or not.
+        if (Spec.Species == Species.Goblin && Spec.Weapon != GoblinWeapon.Bow && player.Whiffed && player.InHeavyRecovery && distance < Spec.PreferredRange + 1.2f)
+        {
+            StartAttack(0.6f, true);
+            arena.Note($"{Name} castiga el pesado fallido");
+            return;
+        }
+
+        if (Spec.Species == Species.Wolf)
+        {
+            // Wolves keep to the flanks and behind; with the token they lunge from there, or snap when already close.
+            var flank = player.transform.position + Quaternion.Euler(0, 115 * strafe, 0) * player.Forward * 4.2f;
+            var toFlank = flank - transform.position;
+            toFlank.y = 0;
+            if (HasToken && distance < 1.8f) { StartCombo(1, 1, false); return; }
+            if (HasToken && distance > 2.4f && distance < 4.8f && Vector3.Angle(player.Forward, -toPlayer) > 50) { StartCombo(0, 1, false); return; }
+            if (HasToken && distance >= 4.8f) Move(dir, speed, dt);
+            else if (toFlank.magnitude > 0.5f) Move(toFlank.normalized, speed * (HasToken ? 1 : 0.7f), dt);
+            return;
+        }
+
+        if (Spec.Weapon == GoblinWeapon.Bow)
+        {
+            // Archers keep their distance, back off when rushed, and shoot with the token.
+            if (distance < 6) Move(-dir, speed, dt);
+            else if (distance > 14) Move(dir, speed, dt);
+            else Move(side, speed * 0.4f, dt);
+            if (HasToken && distance >= 4) StartAttack(1, false);
+            return;
+        }
+
+        float attackRange = Mathf.Min(Spec.PreferredRange, FirstReach()) + Radius * 0.5f;
+        if (HasToken)
+        {
+            if (distance > attackRange) Move(dir + side * 0.15f, speed, dt);
+            else StartAttack(1, false);
+        }
+        else
+        {
+            // Waiting its turn: a ring a couple of metres out, circling.
+            float ring = Spec.PreferredRange + 2.2f;
+            var radial = distance > ring + 0.4f ? dir : distance < ring - 0.4f ? -dir : Vector3.zero;
+            Move((radial + side * 0.8f).normalized, speed * 0.55f, dt);
+        }
+    }
+
+    float FirstReach()
+    {
+        var combos = Spec.Combos;
+        float r = float.MaxValue;
+        foreach (var c in combos) r = Mathf.Min(r, c[0].Reach);
+        return r == float.MaxValue ? 1.5f : r * 0.85f;
+    }
+
+    void Move(Vector3 dir, float speed, float dt)
+    {
+        if (dir.sqrMagnitude < 1e-6f) return;
+        transform.position += dir.normalized * speed * dt;
+    }
+
+    void Turn(Vector3 toward, float degreesPerSecond, float dt)
+    {
+        if (toward.sqrMagnitude < 1e-6f) return;
+        float want = Mathf.Atan2(toward.x, toward.z) * Mathf.Rad2Deg;
+        yaw = Mathf.MoveTowardsAngle(yaw, want, degreesPerSecond * dt);
+    }
+
+    void Separate(ArenaPlayer player)
+    {
+        foreach (var o in arena.Enemies)
+        {
+            if (o == this || !o.Alive) continue;
+            var d = transform.position - o.transform.position;
+            d.y = 0;
+            float min = Radius + o.Radius;
+            if (d.sqrMagnitude < min * min)
+                transform.position += (d.sqrMagnitude > 1e-6f ? d.normalized : Vector3.right) * (min - d.magnitude) * 0.5f;
+        }
+        if (State == EnemyState.Strike && Attack != null && Attack.Id == "hop") return; // a slime lands on you
+        var p = transform.position - player.transform.position;
+        p.y = 0;
+        float keep = Radius + ArenaPlayer.Radius;
+        if (p.sqrMagnitude < keep * keep && p.sqrMagnitude > 1e-6f) transform.position += p.normalized * (keep - p.magnitude);
+    }
+
+    // The player started a blow: a goblin may raise its guard, a dagger goblin or the chief may try a parry, an agile one sidesteps.
+    void ReactToSwings(ArenaPlayer player, float distance)
+    {
+        if (arena.PlayerSwings == seenSwing) return;
+        seenSwing = arena.PlayerSwings;
+        if (Passive || State != EnemyState.Engage || distance > 3.2f) return;
+        var toPlayer = player.transform.position - transform.position;
+        toPlayer.y = 0;
+        if (Vector3.Angle(Facing, toPlayer) > 60 || Vector3.Angle(player.Forward, -toPlayer) > 45) return; // only what comes at its face
+        double roll = rng.NextDouble();
+        bool heavy = arena.PlayerSwingHeavy;
+        if (Spec.CanParry && !heavy && Time.time >= parryCooldownUntil && (Spec.IsBoss ? lightHitsInRow >= 2 : roll < 0.3))
+        {
+            parryCooldownUntil = Time.time + 4; // never two parries within 4 s (enemigos.md §1.2)
+            Enter(EnemyState.ParryStance, ParryStanceTime);
+            ShowGlint(new Color(0.6f, 0.85f, 1f));
+            return;
+        }
+        if (Spec.CanDodge && Time.time >= dodgeCooldownUntil && roll < (Spec.Has(EnemyTrait.Agile) ? 0.45 : 0.22))
+        {
+            dodgeCooldownUntil = Time.time + 3;
+            var side = Quaternion.Euler(0, rng.Next(2) == 0 ? 90 : -90, 0) * toPlayer.normalized;
+            dodgeVelocity = side * (1.7f / DodgeTime);
+            Enter(EnemyState.Dodge, DodgeTime);
+            return;
+        }
+        if (Spec.CanBlock && !Spec.IsBoss && Time.time >= guardCooldownUntil && roll < 0.35)
+        {
+            guardCooldownUntil = Time.time + 2.5f;
+            Enter(EnemyState.Block, BlockTime);
+        }
+    }
+
+    // ---------- Attacking ----------
+
+    void StartAttack(float windupFactor, bool free) => StartCombo(rng.Next(Spec.Combos.Length), windupFactor, free);
+
+    void StartCombo(int index, float windupFactor, bool free)
+    {
+        var combos = Spec.Combos;
+        if (combos.Length == 0) return;
+        combo = combos[Mathf.Clamp(index, 0, combos.Length - 1)];
+        Step = 0;
+        if (free && !HasToken) HasToken = arena.TakeToken(this, true);
+        BeginStep(windupFactor);
+    }
+
+    void BeginStep(float windupFactor)
+    {
+        Attack = combo[Step];
+        float windup = Mathf.Max(0.15f, Attack.Windup * Spec.WindupFactor + Spec.WindupShift) * windupFactor;
+        Enter(EnemyState.Windup, windup);
+        hitDone = false;
+        bool area = Attack.Radius > 0;
+        if (area || Attack.Heavy || Attack.Unblockable)
+        {
+            var c = Attack.Unblockable ? CombatFx.RedWarn : Attack.Heavy ? CombatFx.HeavyWarn : CombatFx.Warn;
+            CombatFx.Tint(marker, c);
+            marker.gameObject.SetActive(true);
+            marker.localScale = Vector3.one * (area ? Attack.Radius : 1.1f) / transform.localScale.x;
+        }
+        if (Attack.Unblockable) body.Glow(CombatFx.RedWarn);
+    }
+
+    void Windup(ArenaPlayer player, Vector3 toPlayer, float dt)
+    {
+        float left = stateLength - StateTime;
+        // Turning slows down while winding up: a step to the side can beat a slow blow.
+        Turn(toPlayer, Spec.IsBoss ? 120 : Spec.Species == Species.Wolf ? 250 : 220, dt);
+        if (Attack.Id == "hop")
+        {
+            // The slime's landing spot follows the player until the last moment, then locks.
+            if (left > GlintBefore)
+            {
+                float d = Mathf.Min(toPlayer.magnitude, Attack.Reach);
+                landing = transform.position + (toPlayer.sqrMagnitude > 1e-4f ? toPlayer.normalized : Facing) * d;
+            }
+            PlaceMarker(landing);
+        }
+        else if (marker.gameObject.activeSelf) PlaceMarker(AreaCentre());
+        if (left <= GlintBefore && !glint.gameObject.activeSelf) ShowGlint(Attack.Unblockable ? CombatFx.RedWarn : Attack.Heavy ? CombatFx.HeavyWarn : CombatFx.Warn);
+        if (glint.gameObject.activeSelf)
+        {
+            glint.position = body.WeaponPoint.position;
+            glint.localScale = Vector3.one * (0.08f + 0.18f * Mathf.Sin(Mathf.Clamp01(1 - left / GlintBefore) * Mathf.PI)) / transform.localScale.x;
+        }
+        if (StateTime >= stateLength) BeginStrike(player);
+    }
+
+    void BeginStrike(ArenaPlayer player)
+    {
+        glint.gameObject.SetActive(false);
+        Enter(EnemyState.Strike, Attack.Active);
+        lungeFrom = transform.position;
+        lungeTo = Attack.Id == "hop" ? landing : Attack.Id == "lunge" ? transform.position + Facing * Attack.Reach : transform.position;
+        float damage = Attack.Damage * Spec.DamageFactor;
+        if (Attack.Ranged)
+        {
+            Projectile.Fire(arena, this, Attack, damage, body.WeaponPoint.position, player.transform.position + Vector3.up * 0.45f);
+            hitDone = true;
+            arena.Fx.Whoosh(1.5f);
+        }
+        else if (Attack.Id != "hop" && Attack.Id != "lunge")
+        {
+            hitDone = true;
+            arena.Fx.Whoosh(Attack.Heavy ? 0.7f : 1f);
+            Land(player, damage); // last: a parry may interrupt it
+        }
+    }
+
+    void Strike(ArenaPlayer player, Vector3 toPlayer, float distance, float dt)
+    {
+        float t = Mathf.Clamp01(StateTime / stateLength);
+        if (Attack.Id == "hop" || Attack.Id == "lunge")
+        {
+            var p = Vector3.Lerp(lungeFrom, lungeTo, Attack.Id == "lunge" ? 1 - (1 - t) * (1 - t) : t);
+            transform.position = new Vector3(p.x, 0, p.z);
+            if (Attack.Id == "lunge" && !hitDone && distance < Radius + ArenaPlayer.Radius + 0.45f)
+            {
+                hitDone = true;
+                Land(player, Attack.Damage * Spec.DamageFactor);
+                if (State != EnemyState.Strike) return; // parried
+            }
+        }
+        if (StateTime < stateLength) return;
+        if (Attack.Id == "hop")
+        {
+            arena.Fx.Dust(transform.position, 8);
+            Land(player, Attack.Damage * Spec.DamageFactor);
+            if (State != EnemyState.Strike) return;
+        }
+        HideTelegraph();
+        body.Glow(null);
+        Enter(EnemyState.Recover, Attack.Recovery);
+    }
+
+    Vector3 AreaCentre() => Attack.Radius > 0 && Attack.Id != "hop"
+        ? transform.position + Facing * Mathf.Max(0, Attack.Reach - Attack.Radius)
+        : transform.position + Facing * Mathf.Min(Attack.Reach, 1.2f);
+
+    void PlaceMarker(Vector3 at) => marker.position = new Vector3(at.x, 0.03f, at.z);
+
+    // Whether the blow reaches the player: an area around its centre, or a cone ahead within reach.
+    void Land(ArenaPlayer player, float damage)
+    {
+        var target = player.transform.position;
+        target.y = 0;
+        bool hits;
+        if (Attack.Radius > 0)
+        {
+            var centre = Attack.Id == "hop" ? transform.position : AreaCentre();
+            centre.y = 0;
+            hits = Vector3.Distance(centre, target) <= Attack.Radius + ArenaPlayer.Radius;
+        }
+        else
+        {
+            var d = target - transform.position;
+            hits = d.magnitude <= Attack.Reach + ArenaPlayer.Radius && (d.magnitude < Radius + 0.6f || Vector3.Angle(Facing, d) < 50);
+        }
+        if (!hits) return;
+        var result = player.ReceiveAttack(this, Attack, damage, false, transform.position);
+        if (result == DefenceResult.Hit) arena.Fx.Impact(player.transform.position + Vector3.up * 0.5f, -Facing, Attack.Heavy, false, Spec.Element);
+    }
+
+    void NextStep()
+    {
+        if (combo != null && Step + 1 < combo.Length && State != EnemyState.Dead)
+        {
+            Step++;
+            BeginStep(1);
+            return;
+        }
+        Finish();
+    }
+
+    void Finish()
+    {
+        combo = null;
+        Attack = null;
+        ReleaseToken();
+        cooldownUntil = Time.time + Spec.Data.AttackCooldown * Spec.CooldownFactor * (0.8f + 0.5f * (float)rng.NextDouble());
+        Enter(EnemyState.Engage, 0);
+    }
+
+    void ReleaseToken()
+    {
+        if (HasToken) arena.ReleaseToken(this);
+        HasToken = false;
+    }
+
+    void HideTelegraph()
+    {
+        marker.gameObject.SetActive(false);
+        glint.gameObject.SetActive(false);
+        body.Glow(null);
+    }
+
+    void ShowGlint(Color c)
+    {
+        glint.GetComponent<MeshRenderer>().sharedMaterial = ProceduralMesh.MaterialFor(c, 0, c * 4, false);
+        glint.position = body.WeaponPoint.position;
+        glint.localScale = Vector3.one * 0.12f;
+        glint.gameObject.SetActive(true);
+    }
+
+    // ---------- Taking blows ----------
+
+    // A blow of the player reaches it. from: where the attacker stood (or where an arrow came from).
+    public void TakeBlow(Blow b, Vector3 from, bool projectile)
+    {
+        if (!Alive || State == EnemyState.Spawning) return;
+        if (State == EnemyState.Dodge) { arena.Floating(this, "esquiva", Color.white); return; }
+        var toAttacker = from - transform.position;
+        toAttacker.y = 0;
+        bool behind = Vector3.Angle(Facing, toAttacker) > 110;
+        if (State == EnemyState.ParryStance && !b.Heavy && !projectile && !behind)
+        {
+            glint.gameObject.SetActive(false);
+            arena.Player.GetParried();
+            arena.Floating(this, "¡parry!", new Color(0.6f, 0.85f, 1f));
+            arena.Note($"{Name} hizo parry a tu golpe");
+            riposte = true;
+            stateLength = StateTime + 0.15f;
+            return;
+        }
+        bool staggered = State == EnemyState.Stagger;
+        bool guarding = State == EnemyState.Block && !behind;
+        var wound = CombatRules.DamageTo(Spec, b, behind, staggered, guarding);
+        Health -= wound.Damage;
+        arena.Struck(this, b, wound, behind);
+        Flash(true);
+        var hitPoint = Center + toAttacker.normalized * Radius * 0.8f;
+        if (wound.Deflected) arena.Fx.Deflect(hitPoint, toAttacker.normalized);
+        else arena.Fx.Impact(hitPoint, -toAttacker.normalized + Vector3.up * 0.3f, b.Heavy, Spec.Species == Species.Slime, Spec.Element);
+
+        if (!b.Heavy)
+        {
+            lightHitsInRow = Time.time - lastLightHitAt < 2 ? lightHitsInRow + 1 : 1;
+            lastLightHitAt = Time.time;
+        }
+        else lightHitsInRow = 0;
+
+        if (Health <= 0) { Die(); return; }
+
+        float shove = (b.Heavy ? CombatTuning.KnockbackHeavy : CombatTuning.KnockbackLight) / Spec.Size * (Spec.IsBoss ? 0.3f : 1) * (wound.Deflected ? 0.4f : 1);
+        knock = -toAttacker.normalized * shove * 8;
+
+        bool interruptible = !(State is EnemyState.Windup or EnemyState.Strike) || !(Spec.Armoured || Spec.Has(EnemyTrait.Brutish));
+        if (wound.GuardBroken || poise.Hit(b.Poise * (wound.Deflected ? 0.5f : 1), Time.timeAsDouble))
+        {
+            Interrupt();
+            Enter(EnemyState.Stagger, CombatTuning.StaggerTime);
+            arena.Floating(this, wound.GuardBroken ? "¡guardia rota!" : "¡aturdido!", new Color(1f, 0.85f, 0.3f));
+        }
+        else if (!wound.Deflected && interruptible && State != EnemyState.Stagger)
+        {
+            Interrupt();
+            Enter(EnemyState.Flinch, CombatTuning.FlinchTime);
+        }
+
+        if (Spec.Flees && !fled && Health < MaxHealth * 0.4f)
+        {
+            fled = true;
+            Interrupt();
+            Enter(EnemyState.Flee, 3.5f);
+            arena.Fx.Horn();
+            arena.Note($"{Name} huye y pide ayuda");
+            arena.Reinforce(this, 1);
+        }
+        if (Spec.IsBoss && !called && Health < MaxHealth * 0.5f)
+        {
+            called = true;
+            arena.Fx.Horn();
+            arena.Note($"{Name} toca el cuerno: llegan refuerzos");
+            arena.Reinforce(this, 2);
+        }
+    }
+
+    // Tests and screenshots: start combo i now, token or not (a Passive enemy still carries it through).
+    public void ForceAttack(int combo = 0)
+    {
+        if (!Alive) return;
+        if (State == EnemyState.Spawning) transform.localScale = Vector3.one;
+        StartCombo(combo, 1, true);
+    }
+
+    // The player's parry: open for longer than a plain stagger.
+    public void Parried()
+    {
+        Interrupt();
+        Enter(EnemyState.Stagger, CombatTuning.ParriedStaggerTime);
+        arena.Floating(this, "¡parry!", new Color(0.6f, 0.85f, 1f));
+    }
+
+    void Interrupt()
+    {
+        HideTelegraph();
+        if (combo != null)
+        {
+            combo = null;
+            Attack = null;
+            ReleaseToken();
+            cooldownUntil = Time.time + 0.8f;
+        }
+    }
+
+    void Die()
+    {
+        Health = 0;
+        Interrupt();
+        ReleaseToken();
+        Enter(EnemyState.Dead, CorpseTime);
+        arena.Killed(this);
+    }
+
+    void Flash(bool on)
+    {
+        for (int i = 0; i < renderers.Length; i++)
+            if (renderers[i]) renderers[i].sharedMaterial = on ? flashMaterial : originals[i];
+        flashUntil = on ? Time.time + 0.07f : 0;
+    }
+
+    void OnDestroy()
+    {
+        if (arena && HasToken) arena.ReleaseToken(this);
+    }
+}

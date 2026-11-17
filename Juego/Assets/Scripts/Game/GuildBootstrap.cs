@@ -91,8 +91,21 @@ public partial class GuildBootstrap : MonoBehaviour
         if (shownModel) shownModel.transform.Rotate(0, 40 * Time.deltaTime, 0);
     }
 
+    // Not in the combat arena's scene, which has its own bootstrap (ArenaBootstrap).
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void AutoBoot()
+    {
+        if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != ArenaBootstrap.SceneName) Boot();
+    }
+
     static void Boot() => new GameObject("Gremio").AddComponent<GuildBootstrap>();
+
+    // The guild and its territory, as the game opens: used when coming back from the arena.
+    public static void BootAll()
+    {
+        Boot();
+        Territory.BootTerritory();
+    }
 
     void Start()
     {
@@ -243,6 +256,12 @@ public partial class GuildBootstrap : MonoBehaviour
         if (keyboard == null || mouse == null) return;
         if (ChatPanelOpen(keyboard)) return; // typing in the simulated chat: no walking, looking or game keys
         ReceptionKeys(keyboard);
+        if (keyboard.kKey.wasPressedThisFrame) // to the combat arena; the guild is saved and boots again from it on the way back
+        {
+            Save();
+            SceneSwitch.Load(ArenaBootstrap.SceneName, ArenaBootstrap.Boot);
+            return;
+        }
 
         Vector2 turn = mouse.delta.ReadValue() * Sensitivity;
         pitch = Mathf.Clamp(pitch - turn.y, -80, 80);
@@ -706,7 +725,7 @@ public partial class GuildBootstrap : MonoBehaviour
             : AtDisplay ? "Z/X: elegir arma   T: tasar   V: vender   B: construir"
             : "WASD y ratón. Los aventureros toman encargos y arman grupos; en el mostrador apruebas grupos y pides préstamos.   B: construir";
         if (showTown) help = "Y/U: bajar/subir el precio de la parcela   " + help;
-        GUI.Label(new Rect(10, Screen.height - 30, Screen.width - 430, 25), help + "   H/J: recepción   L: partes   M: muro   I: poblado   N: partida nueva   F2: chat simulado");
+        GUI.Label(new Rect(10, Screen.height - 30, Screen.width - 430, 25), help + "   H/J: recepción   L: partes   M: muro   I: poblado   N: partida nueva   F2: chat simulado   K: arena de combate");
         DrawChatPanel();
     }
 

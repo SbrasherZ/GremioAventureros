@@ -12,11 +12,11 @@ El autor duerme. La sesión principal coordina; todo se hace con subagentes Opus
 ## Cola de código (en orden)
 1. [x] Resto de armas procedurales para las 8 clases, con modelo 3D por código y galería de capturas
 2. [x] Muebles y sala del gremio procedurales (variantes por semilla y material), en lugar de las cajas grises
-3. [ ] Enemigos por variación: especie más modificadores, experiencia fija (datos y reglas, sin combate)
-4. [ ] Rasgos de personalidad, parte narrado de cada misión y rango del gremio con la Corona
-5. [ ] Paso de los días, contratos diarios y recepcionistas NPC
-6. [ ] Recursos con nombre vendidos a la Corona; venta de parcelas y carpas de los aventureros
-7. [ ] Prototipo de combate en primera persona en una escena aparte (básico, pesado, esquive, bloqueo; slime y goblin)
+3. [x] Enemigos por variación: especie más modificadores, experiencia fija (datos y reglas, sin combate)
+4. [x] Rasgos de personalidad, parte narrado de cada misión y rango del gremio con la Corona
+5. [x] Paso de los días, contratos diarios y recepcionistas NPC
+6. [x] Recursos con nombre vendidos a la Corona; venta de parcelas y carpas de los aventureros
+7. [x] Prototipo de combate en primera persona en una escena aparte (básico, pesado, esquive, bloqueo; slime y goblin)
 8. [ ] Pasada del tester automático con informe de balance
 
 ## Cola de diseño (borradores en `docs/borradores/`)
@@ -166,3 +166,26 @@ K. [x] `docs/MUNDO.md` definitivo a partir del borrador de mundo y lore
 - En los borradores se reemplazó "Tael" por "Selvarda" (el nombre viejo coincidía con un personaje de un juego conocido).
 
 Para revisar: el documento del mundo agrega una excepción a la regla de recursos: el cristal de núcleo solo puede revenderse a la Corona. Si no gusta, se quita sin afectar lo demás.
+
+### Código 6 — prototipo de combate y enemigos por variación — terminado
+Pruebas: 103 de reglas y 30 en modo Play, en verde, sin avisos. Galería: `docs/galeria/combate/` (con `indice.txt`).
+
+**Cómo probarlo en dos minutos**
+- Desde el gremio: tecla **K** va a la arena y **K** vuelve. O en el editor: menú **Gremio → Jugar la arena de combate**.
+- Clic izquierdo: golpe básico; clics seguidos encadenan hasta tres. Mantener: carga un pesado de tres niveles; al soltar pega, y otro clic en la recuperación encadena otro pesado.
+- Clic derecho mantenido: guardia; los primeros 0,18 s son parry.
+- Shift o Espacio: paso rápido en la dirección en que caminas.
+- 1 a 5: equipos (espada y escudo, dos armas, a dos manos, arco, bastón). Repetir el número da otra versión de más rareza.
+- F1 un slime, F2 tres slimes, F3 goblins, F4 lobos, F5 mixto, G otra semilla, F6 jefe. R reinicia, Tab muestra números, Esc libera el ratón.
+
+**Enemigos**: slime, goblin (garrote, lanza, dagas o arco, cada uno con su combo), lobo y un jefe hobgoblin. Modificadores que cambian cómo pelean: elemento (fuego, hielo, rayo, veneno) y rasgo (ágil, acorazado, cobarde, bruto). Experiencia fija por especie más modificadores.
+
+**Todos los números** están en `CombatTuning` (`Juego/Assets/Scripts/Core/Combat.cs`) y `EnemyCatalog` (`Enemies.cs`).
+
+Para revisar, y esto es lo que más necesita al autor:
+- **Nadie lo jugó.** Las pruebas comprueban que funciona, no que se sienta bien. Primeros números a tocar: ventana de parry 0,18 s; invulnerabilidad del esquive 0,24 s; golpe básico 0,5 s; carga del pesado 0,9 s; pausa al impactar 0,05 y 0,1 s; regeneración de vigor.
+- La mayoría de los goblins se encoge con cada golpe liviano, lo que puede permitir encerrarlos a golpes.
+- Las oleadas nunca se balancearon contra un jugador real.
+- A la vista, lo más flojo: las manos en primera persona, el reverso del escudo y la animación de ataque de los goblins.
+- La interfaz de la arena no la vio nadie.
+- Dos pruebas fallaron una vez y después pasaron (una de la sala, una del esquive); la causa probable es el azar sin semilla del gremio.

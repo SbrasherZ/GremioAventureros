@@ -1,0 +1,99 @@
+using AdventurersGuild.Core;
+using UnityEngine;
+
+// An arrow or a magic bolt in flight: the player's (hits enemies) or a goblin archer's (hits the player). Moved by code,
+// no physics; gone on a hit, on the floor, past the walls or after a few seconds.
+public sealed class Projectile : MonoBehaviour
+{
+    const float Life = 4, ArrowSpeed = 32, BoltSpeed = 20, EnemyArrowSpeed = 17, Gravity = 2.5f, HitRadius = 0.3f;
+
+    ArenaBootstrap arena;
+    Blow blow;
+    ArenaEnemy owner;
+    EnemyAttack attack;
+    float damage, age, gravity;
+    Vector3 velocity;
+    bool fromPlayer;
+
+    public static void Fire(ArenaBootstrap arena, Vector3 from, Vector3 dir, Blow blow, bool arrow)
+    {
+        var p = Make(arena, from, dir * (arrow ? ArrowSpeed * (blow.Heavy ? 1.3f : 1) : BoltSpeed), arrow, arrow ? Color.white : CombatFx.ElementColor(blow.Element == Element.None ? Element.Lightning : blow.Element));
+        p.fromPlayer = true;
+        p.blow = blow;
+        p.gravity = arrow ? Gravity : 0;
+        if (!arrow && blow.Heavy) p.transform.localScale *= 1.8f;
+    }
+
+    public static void Fire(ArenaBootstrap arena, ArenaEnemy owner, EnemyAttack a, float damage, Vector3 from, Vector3 target)
+    {
+        // Aimed with the drop in mind, so it arrives where the player stood.
+        var d = target - from;
+        float time = d.magnitude / EnemyArrowSpeed;
+        var v = d / time + Vector3.up * (0.5f * Gravity * time);
+        var p = Make(arena, from, v, true, Color.white);
+        p.owner = owner;
+        p.attack = a;
+        p.damage = damage;
+        p.gravity = Gravity;
+    }
+
+    static Projectile Make(ArenaBootstrap arena, Vector3 from, Vector3 velocity, bool arrow, Color color)
+    {
+        var k = new FurnitureKit(0, null);
+        if (arrow)
+        {
+            k.Rod(Furniture.Plain(new Color(0.55f, 0.4f, 0.24f)), new Vector3(0, 0, -0.35f), new Vector3(0, 0, 0.35f), 0.006f);
+            k.Box(Furniture.Plain(new Color(0.5f, 0.5f, 0.52f), 0.8f, 0.6f), new Vector3(0, 0, 0.37f), new Vector3(0.018f, 0.004f, 0.05f));
+            for (int i = 0; i < 2; i++) k.Box(Furniture.Plain(new Color(0.85f, 0.85f, 0.8f)), new Vector3(0, 0, -0.3f), i == 0 ? new Vector3(0.002f, 0.035f, 0.08f) : new Vector3(0.035f, 0.002f, 0.08f));
+        }
+        else k.Ball(Furniture.Glow(color, 4), Vector3.zero, Vector3.one * 0.14f);
+        var go = k.Build(arrow ? "Flecha" : "Proyectil");
+        var p = go.AddComponent<Projectile>();
+        p.arena = arena;
+        p.velocity = velocity;
+        go.transform.SetPositionAndRotation(from, Quaternion.LookRotation(velocity));
+        if (!arrow) CombatFx.Aura(go.transform, Element.Lightning, 0.05f, 0);
+        return p;
+    }
+
+    void Update()
+    {
+        float dt = Time.deltaTime;
+        age += dt;
+        var from = transform.position;
+        velocity += Vector3.down * gravity * dt;
+        var to = from + velocity * dt;
+        transform.SetPositionAndRotation(to, Quaternion.LookRotation(velocity));
+        if (fromPlayer)
+        {
+            foreach (var e in arena.Enemies)
+            {
+                if (!e.Alive) continue;
+                if (Distance(e.Center, from, to) > e.Radius + HitRadius && Distance(e.transform.position + Vector3.up * 0.25f, from, to) > e.Radius + HitRadius) continue;
+                e.TakeBlow(blow, from - velocity.normalized * 2, true);
+                arena.Fx.HitStop(CombatTuning.HitStopLight);
+                Destroy(gameObject);
+                return;
+            }
+        }
+        else if (arena.Player && arena.Player.Alive)
+        {
+            var body = arena.Player.transform.position;
+            // The player as a vertical segment from the knees to the head.
+            if (Mathf.Min(Distance(body + Vector3.up * 0.6f, from, to), Distance(body - Vector3.up * 0.4f, from, to), Distance(body, from, to)) < ArenaPlayer.Radius + 0.1f)
+            {
+                arena.Player.ReceiveAttack(owner, attack, damage, true, from);
+                Destroy(gameObject);
+                return;
+            }
+        }
+        if (age > Life || to.y < 0 || !arena.Inside(to, -0.5f)) Destroy(gameObject);
+    }
+
+    static float Distance(Vector3 p, Vector3 a, Vector3 b)
+    {
+        var ab = b - a;
+        float t = ab.sqrMagnitude > 1e-8f ? Mathf.Clamp01(Vector3.Dot(p - a, ab) / ab.sqrMagnitude) : 0;
+        return Vector3.Distance(p, a + ab * t);
+    }
+}

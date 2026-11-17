@@ -1,0 +1,273 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using AdventurersGuild.Core;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+// The combat arena played through the real Input System: the chain, the heavy, block, parry, dodge, dual wield, enemies that
+// kill an idle player, and a scripted bot through a whole mixed wave.
+public class ArenaTests : ArenaFixture
+{
+    [UnityTest]
+    public IEnumerator TheArenaBootsAloneWithAFloorAndAPlayer()
+    {
+        Assert.AreEqual(ArenaBootstrap.SceneName, SceneManager.GetActiveScene().name);
+        Assert.IsNull(Object.FindAnyObjectByType<GuildBootstrap>(), "the guild does not run in the arena");
+        Assert.IsNull(Object.FindAnyObjectByType<Territory>());
+        Assert.IsNotNull(Player.View);
+        yield return Wait(0.5f);
+        Assert.That(Player.transform.position.y, Is.InRange(0.85f, 1.0f), "standing on the floor");
+        Assert.AreEqual(1, Object.FindObjectsByType<Camera>().Length, "only the player's camera");
+    }
+
+    [UnityTest]
+    public IEnumerator ABasicComboDamagesAndKillsASlime()
+    {
+        var slime = SpawnInFront(new EnemySpec { Species = Species.Slime, Seed = 3 }, 1.5f);
+        yield return Ready(slime);
+        var healths = new List<float> { slime.Health };
+        for (int i = 0; i < 8 && slime.Alive; i++)
+        {
+            Player.LookAt(slime.Center);
+            yield return Click();
+            yield return WaitUntil(() => Player.Current == ArenaPlayer.Action.Idle, 2, "the swing ends");
+            healths.Add(slime.Health);
+        }
+        Assert.IsFalse(slime.Alive, $"health by blow: {string.Join(", ", healths.Select(h => h.ToString("0.#")))}");
+        for (int i = 1; i < healths.Count; i++) Assert.Less(healths[i], healths[i - 1], "every blow landed");
+        Assert.LessOrEqual(healths.Count - 1, 4, "a slime takes about three basic blows");
+        Assert.AreEqual(10, Arena.WaveXp, "a plain slime gives 10 experience");
+        Assert.AreEqual(CombatTuning.PlayerHealth, Player.Health, "a passive slime never hit back");
+    }
+
+    [UnityTest]
+    public IEnumerator AChargedHeavyHitsHarderAndCostsMoreVigor()
+    {
+        var goblin = SpawnInFront(Goblin(GoblinWeapon.Club), 1.6f);
+        yield return Ready(goblin);
+        float before = goblin.Health, vigor = Player.Vigor.Current;
+        yield return Click();
+        yield return WaitUntil(() => goblin.Health < before, 1, "the light blow lands");
+        float light = before - goblin.Health, lightCost = vigor - Player.Vigor.Current;
+        yield return WaitUntil(() => Player.Current == ArenaPlayer.Action.Idle, 2, "idle");
+        yield return Wait(2.5f); // vigor back, chain over
+        Assert.AreEqual(Player.Vigor.Max, Player.Vigor.Current, 0.01f);
+        Player.LookAt(goblin.Center);
+        before = goblin.Health;
+        vigor = Player.Vigor.Current;
+        yield return Hold(CombatTuning.HoldThreshold + CombatTuning.ChargeTime / Player.Loadout.Speed + 0.15f);
+        Assert.AreEqual(ArenaPlayer.Action.Heavy, Player.Current);
+        Assert.AreEqual(CombatTuning.ChargeLevels, Player.ChargeLevel, "held to full charge");
+        yield return WaitUntil(() => goblin.Health < before, 2, "the heavy lands");
+        float heavy = before - goblin.Health, heavyCost = vigor - Player.Vigor.Current;
+        Assert.Greater(heavy, light * 2, $"heavy {heavy:0.#} vs light {light:0.#}");
+        Assert.Greater(heavyCost, lightCost, $"heavy cost {heavyCost:0.#} vs light {lightCost:0.#}");
+        Assert.AreEqual(CombatRules.HeavyVigorCost(Player.Loadout, CombatTuning.ChargeLevels), heavyCost, 0.5f);
+    }
+
+    [UnityTest]
+    public IEnumerator BlockingReducesDamageAndSpendsVigor()
+    {
+        // With a shield the guard stops the blow; with a two-handed weapon some gets through. Both spend vigor.
+        foreach (var (loadout, full) in new[] { (0, true), (2, false) })
+        {
+            Arena.Clear();
+            Arena.SelectLoadout(loadout, 0);
+            var goblin = SpawnInFront(Goblin(GoblinWeapon.Club), 1.4f);
+            yield return Ready(goblin);
+            RightButton(true);
+            yield return Wait(0.4f); // past the parry window
+            Assert.IsTrue(Player.Blocking);
+            goblin.ForceAttack(0);
+            yield return WaitUntil(() => goblin.State == EnemyState.Recover, 3, "the first blow lands");
+            Assert.AreEqual(DefenceResult.Blocked, Player.LastDefence);
+            var raw = goblin.Spec.Combos[0][0].Damage;
+            float lost = CombatTuning.PlayerHealth - Player.Health;
+            if (full) Assert.AreEqual(0, lost, 0.01f, "a shield stops it all");
+            else
+            {
+                Assert.Greater(lost, 0);
+                Assert.Less(lost, raw * 0.5f, "the guard took most of it");
+            }
+            Assert.Less(Player.Vigor.Current, Player.Vigor.Max - 5, "blocking spent vigor");
+            RightButton(false);
+            yield return null;
+        }
+    }
+
+    [UnityTest]
+    public IEnumerator ATimelyParryStaggersAGoblin()
+    {
+        var goblin = SpawnInFront(Goblin(GoblinWeapon.Club), 1.4f);
+        yield return Ready(goblin);
+        goblin.ForceAttack(0);
+        yield return WaitUntil(() => goblin.State == EnemyState.Windup && goblin.TimeToStrike < 0.09f, 3, "the last moment of the wind-up");
+        RightButton(true);
+        yield return WaitUntil(() => goblin.State != EnemyState.Windup, 1, "the blow");
+        yield return null;
+        Assert.AreEqual(DefenceResult.Parried, Player.LastDefence);
+        Assert.AreEqual(EnemyState.Stagger, goblin.State, "the parry opens it");
+        Assert.AreEqual(CombatTuning.PlayerHealth, Player.Health);
+        Assert.AreEqual(Player.Vigor.Max, Player.Vigor.Current, 1, "a parry costs no vigor");
+        RightButton(false);
+        // A light blow on the staggered goblin lands in full.
+        yield return null;
+        float before = goblin.Health;
+        Player.LookAt(goblin.Center);
+        yield return Click();
+        yield return WaitUntil(() => goblin.Health < before, 1, "the punish lands");
+    }
+
+    [UnityTest]
+    public IEnumerator DodgingAvoidsATelegraphedBlowThatOtherwiseLands()
+    {
+        // Without dodging, the slam lands.
+        var goblin = SpawnInFront(Goblin(GoblinWeapon.Club), 1.4f);
+        yield return Ready(goblin);
+        goblin.ForceAttack(0);
+        yield return WaitUntil(() => goblin.State == EnemyState.Recover, 3, "the slam");
+        Assert.Less(Player.Health, CombatTuning.PlayerHealth, "the slam lands on a player who stays");
+        yield return WaitUntil(() => goblin.State == EnemyState.Engage, 4, "the combo ends");
+
+        Player.Restore(Player.transform.position - Vector3.up * 0.9f, Player.Yaw);
+        yield return Wait(0.3f);
+        Player.LookAt(goblin.Center);
+        goblin.ForceAttack(0);
+        yield return WaitUntil(() => goblin.State == EnemyState.Windup && goblin.TimeToStrike < 0.18f, 3, "the wind-up's end");
+        KeyDown(Key.S);
+        KeyDown(Key.LeftShift);
+        yield return null;
+        KeyUp(Key.LeftShift);
+        var trace = new List<string>();
+        float end = Time.time + 4;
+        while (goblin.State != EnemyState.Engage && Time.time < end)
+        {
+            trace.Add($"{goblin.State}/{Player.Current} d={Vector3.Distance(goblin.transform.position, Player.transform.position - Vector3.up * 0.9f):0.00} hp={Player.Health:0}");
+            yield return null;
+        }
+        KeyUp(Key.S);
+        Assert.AreEqual(CombatTuning.PlayerHealth, Player.Health, "the dodge went through both slams: " + string.Join(" | ", Arena.Notes) + "\n" + string.Join("\n", trace.Distinct()));
+        Assert.IsTrue(Arena.Notes.Any(n => n.StartsWith("esquiva:")), "a dodge was made (and spent vigor)");
+    }
+
+    [UnityTest]
+    public IEnumerator DualWieldAlternatesHandsInTheChain()
+    {
+        Arena.SelectLoadout(1, 0);
+        Assert.IsTrue(Player.Loadout.IsDual);
+        var hands = new List<int>();
+        Player.Swung += (hand, heavy) => { if (!heavy) hands.Add(hand); };
+        for (int i = 0; i < 3; i++)
+        {
+            yield return Click();
+            yield return WaitUntil(() => Player.Current == ArenaPlayer.Action.Idle, 2, "the swing ends");
+        }
+        CollectionAssert.AreEqual(new[] { 0, 1, 0 }, hands, "main, off, main");
+        // The heavy strikes with both blades.
+        yield return Wait(1);
+        int heavyHand = -1;
+        Player.Swung += (hand, heavy) => { if (heavy) heavyHand = hand; };
+        yield return Hold(1.2f);
+        Assert.AreEqual(2, heavyHand);
+    }
+
+    [UnityTest]
+    public IEnumerator EnemiesAttackAndKillAnIdlePlayerAndTheWaveStartsOver()
+    {
+        Arena.StartWave(WaveKind.GoblinPack, 5);
+        Time.timeScale = 3;
+        yield return WaitUntil(() => Arena.Deaths > 0, 90, "the pack kills the player");
+        Assert.LessOrEqual(Arena.TokensTaken, 2);
+        Time.timeScale = 1;
+        yield return WaitUntil(() => Player.Alive && Player.Health == CombatTuning.PlayerHealth, 5, "the wave starts over");
+        Assert.AreEqual(4, Arena.Enemies.Count(e => e && e.Alive));
+    }
+
+    [UnityTest]
+    public IEnumerator AScriptedBotClearsAMixedWaveWithoutErrors()
+    {
+        Arena.SelectLoadout(0, 1);
+        Arena.Fx.HitStopEnabled = true;
+        Arena.StartWave(WaveKind.Mixed, 77);
+        Player.GodMode = true;
+        int spawned = Arena.Enemies.Count, xp = 0;
+        Arena.EnemyKilled += e => xp += e.Spec.Xp;
+        float end = Time.time + 240;
+        bool blocking = false, walking = false;
+        int frame = 0;
+        while (!Arena.WaveCleared && Time.time < end)
+        {
+            frame++;
+            var target = Arena.Enemies.Where(e => e && e.Alive).OrderBy(e => (e.transform.position - Player.transform.position).sqrMagnitude).FirstOrDefault();
+            foreach (var e in Arena.Enemies.Where(e => e))
+            {
+                Assert.That(Mathf.Abs(e.transform.position.x), Is.LessThanOrEqualTo(ArenaBootstrap.Half + 0.01f), e.Name);
+                Assert.That(Mathf.Abs(e.transform.position.z), Is.LessThanOrEqualTo(ArenaBootstrap.Half + 0.01f), e.Name);
+                Assert.AreEqual(0, e.transform.position.y, 1e-4, e.Name);
+            }
+            Assert.Greater(Player.transform.position.y, 0.5f, "the player stays on the floor");
+            if (target == null) { yield return null; continue; }
+            Player.LookAt(target.Center);
+            float distance = Vector3.Distance(target.transform.position, Player.transform.position) - target.Radius;
+            bool threat = Arena.Enemies.Any(e => e && e.Alive && e.State == EnemyState.Windup && e.TimeToStrike < 0.3f
+                && Vector3.Distance(e.transform.position, Player.transform.position) < 3.5f);
+            if (threat != blocking) { blocking = threat; RightButton(blocking); }
+            bool far = distance > 1.6f;
+            if (far != walking) { walking = far; if (far) KeyDown(Key.W); else KeyUp(Key.W); }
+            if (!blocking && !far && Player.Current == ArenaPlayer.Action.Idle)
+            {
+                if (frame % 7 == 0) yield return Hold(0.6f); // now and then a heavy
+                else yield return Click();
+                continue;
+            }
+            if (frame % 240 == 0) yield return Press(Key.Space);
+            yield return null;
+        }
+        LeftButton(false);
+        RightButton(false);
+        KeyUp(Key.W);
+        Assert.IsTrue(Arena.WaveCleared, $"the bot cleared the wave ({Arena.Enemies.Count(e => e && e.Alive)} left)");
+        Assert.AreEqual(xp, Arena.WaveXp, "experience is what the killed enemies give");
+        Assert.GreaterOrEqual(Arena.Kills, spawned);
+        Assert.Greater(Player.Hits, 0);
+        Debug.Log($"[QA] bot cleared mixed wave 77: {Arena.Kills} kills, {Arena.WaveXp} xp, {Player.Hits} hits landed");
+    }
+}
+
+// From the guild to the arena with K and back: the guild boots again from its save.
+public class ArenaRoundTripTests : GuildSceneFixture
+{
+    [UnityTest]
+    public IEnumerator KTakesTheBossToTheArenaAndBackToTheGuild()
+    {
+        var names = Game.Guild.Adventurers.Select(a => a.Name).ToList();
+        yield return Press(Key.K);
+        float until = Time.realtimeSinceStartup + 20;
+        while (!Object.FindAnyObjectByType<ArenaBootstrap>() && Time.realtimeSinceStartup < until) yield return null;
+        yield return null;
+        yield return null;
+        Assert.AreEqual(ArenaBootstrap.SceneName, SceneManager.GetActiveScene().name);
+        Assert.IsNotNull(Object.FindAnyObjectByType<ArenaBootstrap>(), "the arena booted");
+        Assert.IsNull(Object.FindAnyObjectByType<GuildBootstrap>(), "the guild is gone");
+        Assert.IsNull(Object.FindAnyObjectByType<Territory>());
+        Assert.IsNotNull(Object.FindAnyObjectByType<ArenaBootstrap>().Player);
+
+        yield return Press(Key.K);
+        until = Time.realtimeSinceStartup + 20;
+        while (!Object.FindAnyObjectByType<GuildBootstrap>() && Time.realtimeSinceStartup < until) yield return null;
+        yield return null;
+        yield return null;
+        Assert.AreEqual("SampleScene", SceneManager.GetActiveScene().name);
+        Assert.IsNull(Object.FindAnyObjectByType<ArenaBootstrap>());
+        var guild = Object.FindAnyObjectByType<GuildBootstrap>();
+        Assert.IsNotNull(guild, "the guild booted again");
+        Assert.IsNotNull(Object.FindAnyObjectByType<Territory>(), "and its territory");
+        Assert.IsNotNull(guild.Guild);
+        CollectionAssert.AreEqual(names, guild.Guild.Adventurers.Select(a => a.Name).ToList(), "the same adventurers, loaded from the save");
+        Assert.Greater(Object.FindObjectsByType<AdventurerNpc>().Length, 0);
+    }
+}

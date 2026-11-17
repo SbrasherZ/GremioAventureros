@@ -1,0 +1,194 @@
+using System.Collections.Generic;
+using AdventurersGuild.Core;
+using UnityEngine;
+
+// The arena's combat HUD, with OnGUI: health, vigor and statuses bottom left, the wave and experience at the top, a bar over
+// each enemy with its name and modifiers in Spanish, the boss's bar, the controls on the right, and with Tab the numbers.
+public sealed partial class ArenaBootstrap
+{
+    readonly List<string> notes = new List<string>();
+    readonly List<(Vector3 at, string text, Color color, float born)> floaters = new List<(Vector3, string, Color, float)>();
+    string banner;
+    float bannerUntil, hurtUntil, hurtStrength;
+    GUIStyle small, centred, big, tagStyle, floating;
+
+    public IReadOnlyList<string> Notes => notes;
+
+    public void Note(string line)
+    {
+        notes.Add(line);
+        if (notes.Count > 12) notes.RemoveAt(0);
+    }
+
+    void Banner(string text, float seconds)
+    {
+        banner = text;
+        bannerUntil = Time.unscaledTime + seconds;
+    }
+
+    public void Hurt(float amount)
+    {
+        hurtUntil = Time.unscaledTime + 0.35f;
+        hurtStrength = Mathf.Clamp(amount / 20f, 0.25f, 0.6f);
+        if (ShowNumbers) floaters.Add((Player.transform.position + Player.Forward * 1.2f + Vector3.up * 0.4f, $"-{amount:0.#}", new Color(1f, 0.35f, 0.3f), Time.unscaledTime));
+    }
+
+    public void Floating(ArenaEnemy e, string text, Color c) => floaters.Add((e.Center + Vector3.up * (e.Height * 0.6f), text, c, Time.unscaledTime));
+
+    // A blow of the player landed: floating number and a line in the log when the numbers are shown; "desviado" always.
+    public void Struck(ArenaEnemy e, Blow b, Wound w, bool behind)
+    {
+        string hand = b.Hand == 1 ? "mano izq." : b.Hand == 2 ? "dos armas" : "mano der.";
+        if (ShowNumbers)
+        {
+            floaters.Add((e.Center + Vector3.up * (e.Height * 0.5f), $"{w.Damage:0.#}", w.Deflected ? new Color(0.7f, 0.7f, 0.75f) : b.Heavy ? new Color(1f, 0.6f, 0.2f) : Color.white, Time.unscaledTime));
+            Note($"{(b.Heavy ? "Pesado" : "Golpe")} ({hand}, {KindName(b.Kind)}) {b.Damage:0.#} → {w.Damage:0.#}" + (behind ? " · por la espalda" : "")
+                + (w.Deflected ? " · desviado" : "") + (w.GuardBroken ? " · rompe la guardia" : "") + $" · {e.Name} {e.Health:0}/{e.MaxHealth:0}");
+        }
+        else if (w.Deflected) Floating(e, "desviado", new Color(0.75f, 0.75f, 0.8f));
+    }
+
+    static string KindName(DamageKind k) => k switch { DamageKind.Slash => "corte", DamageKind.Pierce => "perforación", DamageKind.Blunt => "contundente", _ => "mágico" };
+
+    void Floaters() => floaters.RemoveAll(f => Time.unscaledTime - f.born > 1.1f);
+
+    void Styles()
+    {
+        if (small != null) return;
+        small = new GUIStyle(GUI.skin.label) { fontSize = 13, wordWrap = true };
+        centred = new GUIStyle(GUI.skin.label) { fontSize = 14, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+        big = new GUIStyle(GUI.skin.box) { fontSize = 22, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, wordWrap = true };
+        tagStyle = new GUIStyle(GUI.skin.label) { fontSize = 12, alignment = TextAnchor.LowerCenter, fontStyle = FontStyle.Bold };
+        floating = new GUIStyle(GUI.skin.label) { fontSize = 18, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+    }
+
+    void OnGUI()
+    {
+        if (Player == null) return;
+        Styles();
+        float w = Screen.width, h = Screen.height;
+
+        if (Time.unscaledTime < hurtUntil)
+        {
+            GUI.color = new Color(0.8f, 0, 0, hurtStrength * (hurtUntil - Time.unscaledTime) / 0.35f);
+            GUI.DrawTexture(new Rect(0, 0, w, h), Texture2D.whiteTexture);
+        }
+        GUI.color = Color.white;
+
+        EnemyBars();
+        foreach (var (at, text, color, born) in floaters)
+        {
+            var p = Player.View.WorldToScreenPoint(at + Vector3.up * (Time.unscaledTime - born) * 0.8f);
+            if (p.z <= 0) continue;
+            GUI.color = new Color(0, 0, 0, 0.8f);
+            GUI.Label(new Rect(p.x - 79, h - p.y - 14, 160, 30), text, floating);
+            GUI.color = color;
+            GUI.Label(new Rect(p.x - 80, h - p.y - 15, 160, 30), text, floating);
+        }
+        GUI.color = Color.white;
+
+        // Crosshair, and the charge level beside it.
+        GUI.Label(new Rect(w / 2 - 10, h / 2 - 12, 20, 24), "+", centred);
+        if (Player.Current == ArenaPlayer.Action.Charge)
+        {
+            string dots = "";
+            for (int i = 1; i <= CombatTuning.ChargeLevels; i++) dots += i <= Player.ChargeLevel ? "●" : "○";
+            GUI.color = new Color(1f, 0.8f, 0.4f);
+            GUI.Label(new Rect(w / 2 - 60, h / 2 + 14, 120, 22), dots, centred);
+            GUI.color = Color.white;
+        }
+
+        // Health, vigor, statuses.
+        float x = 20, y = h - 110;
+        foreach (Status s in System.Enum.GetValues(typeof(Status)))
+            if (Player.Statuses.Has(s))
+            {
+                string text = $"[{DisplayText.Of(s)} {Player.Statuses.Remaining(s):0.0}s" + (s == Status.Poison ? $" ×{Player.Statuses.Stacks(s)}]" : "]");
+                GUI.color = StatusColor(s);
+                GUI.Label(new Rect(x, y - 24, 220, 22), text, small);
+                x += 160;
+            }
+        GUI.color = Color.white;
+        Bar(new Rect(20, h - 100, 320, 22), Player.Health / CombatTuning.PlayerHealth, new Color(0.75f, 0.12f, 0.1f), $"VIDA  {Player.Health:0}/{CombatTuning.PlayerHealth:0}" + (Player.GodMode ? "  (invulnerable)" : ""));
+        Bar(new Rect(20, h - 72, 320, 18), Player.Vigor.Current / Player.Vigor.Max, new Color(0.25f, 0.65f, 0.25f), $"VIGOR  {Player.Vigor.Current:0}/{Player.Vigor.Max:0}");
+        var l = Player.Loadout;
+        GUI.Label(new Rect(20, h - 48, 700, 22), $"[{LoadoutIndex + 1}] {LoadoutNames[LoadoutIndex]}: {DisplayText.WeaponName(l.Main)} [{DisplayText.Of(l.Main.Rarity)}]"
+            + (l.Off != null ? $" + {DisplayText.WeaponName(l.Off)} [{DisplayText.Of(l.Off.Rarity)}]" : "") + $"   velocidad {l.Speed:0.00}", small);
+        if (ShowNumbers)
+        {
+            var m = l.MainProfile;
+            GUI.Label(new Rect(20, h - 28, 900, 22), $"daño {m.Damage:0.#} {KindName(m.Kind)} · alcance {m.Reach:0.#} m · golpe {CombatRules.LightVigorCost(l):0} vigor · pesado {CombatRules.HeavyVigorCost(l, 1):0}-{CombatRules.HeavyVigorCost(l, CombatTuning.ChargeLevels):0} · guardia {l.Guard.reduction:P0}"
+                + (l.OffProfile is WeaponProfile o ? $" · secundaria {o.Damage * CombatTuning.OffHandShare:0.#}" : ""), small);
+        }
+
+        // The wave, the experience, the deaths.
+        int alive = 0;
+        foreach (var e in Enemies) if (e && e.Alive) alive++;
+        GUI.Label(new Rect(w / 2 - 300, 8, 600, 24), $"{WaveNames[(int)Wave]}" + (Wave == WaveKind.Mixed ? $" (semilla {WaveSeed})" : "")
+            + $" · quedan {alive} · exp de la oleada +{WaveXp} · total {TotalXp} · caídas {Deaths}", centred);
+        if (banner != null && Time.unscaledTime < bannerUntil) GUI.Label(new Rect(w / 2 - 300, h * 0.22f, 600, 56), banner, big);
+
+        // Controls.
+        GUILayout.BeginArea(new Rect(w - 330, 40, 320, 360), GUI.skin.box);
+        GUILayout.Label("ARENA DE COMBATE (prototipo)", small);
+        GUILayout.Label("Clic izq.: golpe (clics seguidos: cadena de 3)\nMantener clic izq.: cargar pesado, soltar: golpear\nClic der. mantenido: guardia (al alzarla: parry)\nShift o Espacio: esquiva (hacia donde camines)\nWASD y ratón: moverse y mirar", small);
+        GUILayout.Label("1-5: armas (repetir: otra versión)\nF1 un slime · F2 tres slimes · F3 goblins\nF4 lobos · F5 mixta · G mixta nueva · F6 jefe\nR: reiniciar oleada · Tab: números\nEsc: soltar el ratón · K: volver al gremio", small);
+        GUILayout.EndArea();
+
+        // The log: the last lines (all of them with the numbers on).
+        int count = ShowNumbers ? notes.Count : Mathf.Min(3, notes.Count);
+        float ly = h - 30 - 18 * count;
+        GUI.color = new Color(1, 1, 1, 0.85f);
+        for (int i = notes.Count - count; i < notes.Count; i++, ly += 18) GUI.Label(new Rect(w - 620, ly, 610, 20), notes[i], small);
+        GUI.color = Color.white;
+    }
+
+    void EnemyBars()
+    {
+        ArenaEnemy boss = null;
+        foreach (var e in Enemies)
+        {
+            if (!e || !e.Alive) continue;
+            if (e.Spec.IsBoss) { boss = e; continue; }
+            var p = Player.View.WorldToScreenPoint(e.transform.position + Vector3.up * (e.Height + 0.25f));
+            if (p.z <= 0 || p.z > 30) continue;
+            float sx = p.x, sy = Screen.height - p.y;
+            Bar(new Rect(sx - 50, sy - 6, 100, 8), e.Health / e.MaxHealth, new Color(0.8f, 0.15f, 0.12f), null);
+            string state = StateTag(e);
+            string extra = e.Spec.Species == Species.Goblin ? " " + DisplayText.Carried(e.Spec.Weapon) : "";
+            GUI.Label(new Rect(sx - 150, sy - 40, 300, 34), e.Name + extra + (state != null ? $"\n{state}" : "") + (ShowNumbers ? $"  {e.Health:0}/{e.MaxHealth:0}" : ""), tagStyle);
+        }
+        if (boss)
+        {
+            float w = Screen.width;
+            GUI.Label(new Rect(w / 2 - 250, 34, 500, 22), boss.Name + (StateTag(boss) is string s ? $" · {s}" : "") + (ShowNumbers ? $"  {boss.Health:0}/{boss.MaxHealth:0}" : ""), centred);
+            Bar(new Rect(w / 2 - 250, 58, 500, 14), boss.Health / boss.MaxHealth, new Color(0.8f, 0.15f, 0.12f), null);
+        }
+    }
+
+    static string StateTag(ArenaEnemy e) => e.State switch
+    {
+        EnemyState.Block => "GUARDIA",
+        EnemyState.ParryStance => "¡PARRY!",
+        EnemyState.Stagger => "ATURDIDO",
+        EnemyState.Flee => "HUYE",
+        EnemyState.Dodge => "ESQUIVA",
+        _ => null,
+    };
+
+    static Color StatusColor(Status s) => s switch
+    {
+        Status.Burn => new Color(1f, 0.55f, 0.2f), Status.Poison => new Color(0.5f, 1f, 0.3f), Status.Bleed => new Color(1f, 0.25f, 0.25f),
+        Status.Chill => new Color(0.6f, 0.85f, 1f), _ => new Color(1f, 0.95f, 0.4f),
+    };
+
+    void Bar(Rect r, float fraction, Color c, string label)
+    {
+        GUI.color = new Color(0, 0, 0, 0.6f);
+        GUI.DrawTexture(r, Texture2D.whiteTexture);
+        GUI.color = c;
+        GUI.DrawTexture(new Rect(r.x + 1, r.y + 1, (r.width - 2) * Mathf.Clamp01(fraction), r.height - 2), Texture2D.whiteTexture);
+        GUI.color = Color.white;
+        if (label != null) GUI.Label(new Rect(r.x + 6, r.y, r.width, r.height), label, small);
+    }
+}
