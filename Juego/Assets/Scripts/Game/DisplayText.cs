@@ -102,7 +102,7 @@ public static class DisplayText
     };
     static readonly string[] CombatPassiveNames = // PassiveId order
     {
-        "Brazo de Yunque", "Encadenado Feroz", "Ritmo de Batalla", "Piel Curtida", "Segundo Aliento", "Impulso", "Sin Retroceso",
+        "Brazo de Yunque", "Encadenado Feroz", "Ritmo de Batalla", "Piel Curtida", "Segundo Aliento", "Impulso", "Sin Retroceso", "Rompeguardias",
         "Segundo Paso", "Respiro", "Oportunista", "Sangre Fría", "Espalda con Espalda", "Mula de Carga", "Adrenalina", "Primer Golpe",
     };
     public static string Of(PassiveId p) => CombatPassiveNames[(int)p];
@@ -121,6 +121,7 @@ public static class DisplayText
             PassiveId.SecondWind => $"con vida ≤ {v:0} %: cura {d.Values2[i] * 100:0} % y +{PassiveTuning.SecondWindVigor:0} vigor (cada {PassiveTuning.SecondWindCooldown:0} s)",
             PassiveId.Momentum => $"+{v:0} % velocidad corriendo hacia la espalda de un enemigo a {PassiveTuning.MomentumRange:0} m",
             PassiveId.Steadfast => $"cargando un pesado, los golpes ligeros no te interrumpen pero hacen +{v:0} % daño",
+            PassiveId.GuardBreaker => $"+{v:0} % vigor que le cuesta a un enemigo bloquear tus pesados",
             PassiveId.SecondStep =>$"−{v:0} % vigor del paso rápido",
             PassiveId.Breather => $"+{v:0} % recuperación de vigor tras {PassiveTuning.BreatherDelay:0} s sin atacar ni recibir",
             PassiveId.Opportunist => $"+{v:0} % daño a enemigos derribados o aturdidos",

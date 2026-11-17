@@ -157,6 +157,21 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(1.10f, With((PassiveId.Steadfast, 5)).SteadfastFactor, 1e-5);
         }
 
+        // Rompeguardias: the vigor an enemy pays to block your heavy, × 1.1 .. 1.5, on top of HeavyGuardVigorFactor.
+        [Test]
+        public void GuardBreakerRaisesWhatBlockingYourHeavyCosts()
+        {
+            Assert.AreEqual(1f, With().GuardBreakFactor, 1e-5);
+            Assert.AreEqual(1.5f, With((PassiveId.GuardBreaker, 5)).GuardBreakFactor, 1e-5);
+            var goblin = new EnemySpec { Species = Species.Goblin };
+            var heavy = new Blow(10, DamageKind.Slash, Element.None, 0, 1, true, 0);
+            var plain = new Vigor(goblin.MaxVigor);
+            var broken = new Vigor(goblin.MaxVigor);
+            CombatRules.DamageTo(goblin, heavy, false, false, true, plain, 0);
+            CombatRules.DamageTo(goblin, heavy, false, false, true, broken, 0, With((PassiveId.GuardBreaker, 1)).GuardBreakFactor);
+            Assert.AreEqual((goblin.MaxVigor - plain.Current) * 1.1f, goblin.MaxVigor - broken.Current, 1e-3);
+        }
+
         [Test]
         public void OpportunistAndFirstStrikeReadTheTarget()
         {

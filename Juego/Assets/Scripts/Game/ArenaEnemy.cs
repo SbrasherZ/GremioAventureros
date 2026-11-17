@@ -664,7 +664,8 @@ public sealed class ArenaEnemy : MonoBehaviour
         // The player's blow (no attacker given): Oportunista on an open foe, Primer Golpe on a new one.
         if (by == null) b = b.Times(arena.Player.Passives.TargetFactor(this, staggered || Statuses.Stunned));
         bool guarding = State == EnemyState.Block && !behind;
-        var wound = CombatRules.DamageTo(Spec, b, behind, staggered, guarding, Vigor, Time.timeAsDouble);
+        var wound = CombatRules.DamageTo(Spec, b, behind, staggered, guarding, Vigor, Time.timeAsDouble,
+            by == null ? arena.Player.Passives.GuardBreakFactor : 1);
         Health -= wound.Damage;
         arena.Struck(this, b, wound, behind);
         Flash(true);

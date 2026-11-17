@@ -868,10 +868,24 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsFalse(last.Deflected);
             Assert.Greater(last.Damage, 10 * CombatTuning.EnemyGuardFactor, "what the vigor could not pay for gets through");
 
-            // A heavy still breaks it outright, without spending; the chief's shield is the cheaper guard.
+            // A heavy is blocked too, at HeavyGuardVigorFactor the cost; one the vigor cannot pay breaks it. The chief's shield is the cheaper guard.
+            var heavy = new Blow(10, DamageKind.Slash, Element.None, 0, 1, true, 0);
             var fresh = new Vigor(goblin.MaxVigor);
-            Assert.IsTrue(CombatRules.DamageTo(goblin, new Blow(10, DamageKind.Slash, Element.None, 0, 1, true, 0), false, false, true, fresh, 0).GuardBroken);
-            Assert.AreEqual(goblin.MaxVigor, fresh.Current);
+            var blocked = CombatRules.DamageTo(goblin, heavy, false, false, true, fresh, 0);
+            Assert.IsFalse(blocked.GuardBroken);
+            Assert.IsTrue(blocked.Deflected);
+            Assert.AreEqual(10 * CombatTuning.EnemyGuardFactor, blocked.Damage, 1e-4);
+            Assert.AreEqual(goblin.MaxVigor - perHit * CombatTuning.HeavyGuardVigorFactor, fresh.Current, 1e-3);
+            var tired = new Vigor(goblin.MaxVigor);
+            tired.Spend(goblin.MaxVigor - perHit * CombatTuning.HeavyGuardVigorFactor * 0.5f, 0);
+            Assert.IsTrue(CombatRules.DamageTo(goblin, heavy, false, false, true, tired, 0).GuardBroken, "a heavy it cannot pay for breaks it");
+            Assert.IsTrue(CombatRules.DamageTo(goblin, heavy, false, false, true).GuardBroken, "an endless guard: only a heavy opens it");
+            // With a real loadout's blows, a blocked level-1 heavy costs about three blocked lights.
+            var l = new Loadout(Sword, Shield);
+            var lightPaid = new Vigor(1000); var heavyPaid = new Vigor(1000); // ample: only the cost is measured
+            CombatRules.DamageTo(goblin, CombatRules.Light(l, 0), false, false, true, lightPaid, 0);
+            CombatRules.DamageTo(goblin, CombatRules.Heavy(l, 1), false, false, true, heavyPaid, 0);
+            Assert.AreEqual(3, (1000 - heavyPaid.Current) / (1000 - lightPaid.Current), 0.1);
             Assert.AreEqual(CombatTuning.ShieldVigorPerDamage, CombatRules.EnemyGuard(new EnemySpec { Species = Species.HobgoblinChief }).vigorPerDamage);
             Assert.AreEqual(CombatTuning.WeaponVigorPerDamage, CombatRules.EnemyGuard(goblin).vigorPerDamage);
         }

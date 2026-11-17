@@ -8,6 +8,8 @@ Simulador en primera persona de un gremio de aventureros estilo isekai, para str
 3. `docs/DECISIONES.md` — decisiones tomadas con su motivo, y las abiertas.
 4. Según el tema: `docs/HOJA_DE_RUTA.md`, `docs/MUNDO.md`, `docs/HABILIDADES.md`, `docs/borradores/` (propuestas sin aprobar), `docs/investigacion/`, `docs/galeria/` (capturas).
 
+**Leer completo, no por arriba** (pedido del autor el 2026-11-17): al empezar un chat, leer enteros los documentos del tema que se va a tocar (por ejemplo todo `HABILIDADES.md` antes de hablar de habilidades o pasivas). Antes de opinar o proponer un cambio sobre una regla ya construida, leer el código de esa regla en vez de apoyarse en el informe de un subagente. Ya pasó que por no leer se propusieron cosas que chocaban con lo hecho.
+
 ## Cómo trabajar con el autor
 - **Diseño**: antes de producir contenido de diseño (clases, habilidades, enemigos, sistemas), muestra el enfoque con un ejemplo corto y espera su sí. Tiene opiniones fuertes y cambia lo propuesto.
 - **Gusto**: isekai clásico, libertad para armar el personaje, contenido procedural, identidad fuerte del personaje, juego que premie leer el entorno y la estrategia, no solo pegar.

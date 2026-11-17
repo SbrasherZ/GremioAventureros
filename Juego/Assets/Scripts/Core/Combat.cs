@@ -163,7 +163,8 @@ namespace AdventurersGuild.Core
         public const float BackstabMultiplier = 1.3f;
         public const float BehindAngle = 110;           // degrees off an enemy's facing past which the attacker is behind it
         public const float ArmourFrontFactor = 0.2f;    // armoured, from the front, not staggered, not a heavy: 80 % absorbed
-        public const float EnemyGuardFactor = 0.25f;    // a goblin's raised guard lets this much through (a heavy breaks it)
+        public const float EnemyGuardFactor = 0.25f;    // a goblin's raised guard lets this much through
+        public const float HeavyGuardVigorFactor = 1.75f; // × the vigor an enemy pays to block a heavy (with its 1.7× damage: ~3× a light's)
         public const float ShieldCoverAngle = 60;       // degrees off its front within which an enemy's shield stops a shot
         public const float ElementResist = 0.5f, ElementWeak = 1.5f;
         public const float SlimePierce = 0.5f, SlimeBlunt = 1.5f; // gel: a thrust goes through, a blow splatters it
@@ -338,7 +339,7 @@ namespace AdventurersGuild.Core
     {
         public readonly float Damage;
         public readonly bool Deflected;   // armour or a raised guard took most of it
-        public readonly bool GuardBroken; // a heavy went through a goblin's guard
+        public readonly bool GuardBroken; // a blow emptied a goblin's guard (or a heavy went through an endless one)
         public Wound(float damage, bool deflected, bool guardBroken) { Damage = damage; Deflected = deflected; GuardBroken = guardBroken; }
     }
 
@@ -573,8 +574,10 @@ namespace AdventurersGuild.Core
         };
 
         // What a blow does to an enemy. guarding: the enemy's guard is up and the blow comes from the front. vigor: the enemy's,
-        // paid for a blocked light blow by the player's block maths (Defend); run dry, the guard breaks. null: an endless guard.
-        public static Wound DamageTo(EnemySpec target, Blow b, bool fromBehind, bool staggered, bool guarding, Vigor vigor = null, double now = 0)
+        // paid for a blocked blow by the player's block maths (Defend), a heavy × HeavyGuardVigorFactor × heavyGuardFactor
+        // (Rompeguardias); run dry, the guard breaks. null: an endless guard, which only a heavy breaks.
+        public static Wound DamageTo(EnemySpec target, Blow b, bool fromBehind, bool staggered, bool guarding, Vigor vigor = null, double now = 0,
+            float heavyGuardFactor = 1)
         {
             float physical = b.Damage * KindFactor(target, b.Kind);
             float elemental = b.Damage * b.ElementShare * ElementFactor(target.Element, b.Element);
@@ -583,11 +586,13 @@ namespace AdventurersGuild.Core
             if (fromBehind) total *= CombatTuning.BackstabMultiplier;
             else if (guarding && !staggered)
             {
-                if (b.Heavy) broken = true;
+                if (vigor == null && b.Heavy) broken = true;
                 else if (vigor == null) { total *= CombatTuning.EnemyGuardFactor; deflected = true; }
                 else
                 {
-                    broken = Defend(total, false, false, false, false, true, true, 0, false, EnemyGuard(target), vigor, now, out float taken) == DefenceResult.GuardBroken;
+                    float costFactor = b.Heavy ? CombatTuning.HeavyGuardVigorFactor * heavyGuardFactor : 1;
+                    broken = Defend(total, false, false, false, false, true, true, 0, false, EnemyGuard(target), vigor, now, out float taken,
+                        costFactor: costFactor) == DefenceResult.GuardBroken;
                     total = taken;
                     deflected = !broken;
                 }
@@ -626,7 +631,7 @@ namespace AdventurersGuild.Core
         // met from the wrong side cannot be parried and costs MisorientedGuardVigorFactor more to block. Basic blows ignore sides.
         public static DefenceResult Defend(float damage, bool unblockable, bool guardCrush, bool heavy, bool projectile, bool blocking, bool inFront,
             float blockHeld, bool parryReady, (float reduction, float vigorPerDamage) guard, Vigor vigor, double now, out float taken, float weightRatio = 1,
-            bool facesBlow = true)
+            bool facesBlow = true, float costFactor = 1)
         {
             taken = damage;
             if (!blocking || !inFront || unblockable) return DefenceResult.Hit;
@@ -646,7 +651,7 @@ namespace AdventurersGuild.Core
                 }
             }
             float stopped = damage * guard.reduction;
-            float cost = stopped * guard.vigorPerDamage * (guardCrush ? CombatTuning.GuardCrushVigorFactor : 1) * (misoriented ? CombatTuning.MisorientedGuardVigorFactor : 1);
+            float cost = stopped * guard.vigorPerDamage * (guardCrush ? CombatTuning.GuardCrushVigorFactor : 1) * (misoriented ? CombatTuning.MisorientedGuardVigorFactor : 1) * costFactor;
             if (vigor.Current >= cost)
             {
                 vigor.Spend(cost, now);
