@@ -261,7 +261,7 @@ Ocho generadores de malla. Todo mueble es una lista de primitivas con posición,
 | **Extrusión** | perfil 2D (rectángulo, moldura, gota, ola) a lo largo de un camino (recta, arco, rectángulo cerrado) | Molduras, marcos, aros de barril, tapa curva de arcón, campana de la fragua, perfil del yunque |
 | **Lona** | rectángulo subdividido (4-12) con puntos fijos y caída por gravedad simple (catenaria) | Manteles, estandartes, colchones, mantas, sacos |
 | **Facetado** | prisma de n lados con punta, o poliedro con ruido en los vértices | Cristal de tasación, gemas, cristal del círculo |
-| **Rama** | curva Bézier con radio que se afina y nudos | Patas y respaldos del estilo de Tael |
+| **Rama** | curva Bézier con radio que se afina y nudos | Patas y respaldos del estilo de Selvarda |
 
 Más un **repetidor** (no es primitiva): coloca N copias de una pieza a lo largo de un borde, en grilla o al azar sobre una superficie. Para remaches, tallas, libros, frascos, velas, papeles.
 
@@ -285,7 +285,7 @@ Las instancias de material se cachean por (material, tinte); el resto va por blo
 ### 7.4 Estilos por reino
 Los cuatro reinos de `mundo_y_lore.md` §3. El estilo cambia **parámetros**, no recetas: la misma receta de mesa da cuatro mesas que se reconocen de lejos.
 
-| Parámetro | Corvenna | Marhold | Liga de Ondar | Tael |
+| Parámetro | Corvenna | Marhold | Liga de Ondar | Selvarda |
 |---|---|---|---|---|
 | Grosor (× sobre la receta) | 1,0 | 1,4 | 0,9 | 0,8 |
 | Proporción | Esbelta, simétrica | Baja, maciza | Baja y ancha (estable en barco) | Alta, irregular |
@@ -334,16 +334,16 @@ Orden por prioridad: primero lo que ya existe en el prototipo y lo que todo grem
 
 | # | Pieza | Primitivas | Parámetros (rango) | Variación por estilo |
 |---|---|---|---|---|
-| 1 | **Mesa de taberna** | Tabla (tablero) + 4 o 6 patas (Torno, Caja o Rama) + 0-4 travesaños (Caja) + faldón opcional (Tabla) + esquineros (repetidor de Caja metálica) | Tablero 1,2-2,0 × 0,8-1,1 × 0,04-0,08; alto 0,74-0,80; tablones del tablero 1-5 (separación 2 mm); patas 4 (6 si largo > 1,7); forma: rectangular, redonda (Torno muy bajo) o de caballete (2 Cajas en A) | Corvenna: patas torneadas + faldón moldurado. Marhold: caballete grueso + bandas de hierro. Ondar: patas cortas curvas + cuerda. Tael: tablero de borde natural + patas Rama |
-| 2 | **Silla** | Asiento (Tabla) + 4 patas + respaldo (2 montantes + 1-4 travesaños o tablas) + cojín opcional (Lona) | Asiento 0,40-0,50 al cuadrado, alto 0,43-0,47; respaldo 0,35-0,55 sobre el asiento, inclinación 5-15°; tipo de respaldo: barrotes, tabla calada, escalera | Marhold sin cojín y respaldo bajo; Corvenna barrotes torneados; Ondar respaldo curvo (Extrusión en arco); Tael Rama entrelazada |
+| 1 | **Mesa de taberna** | Tabla (tablero) + 4 o 6 patas (Torno, Caja o Rama) + 0-4 travesaños (Caja) + faldón opcional (Tabla) + esquineros (repetidor de Caja metálica) | Tablero 1,2-2,0 × 0,8-1,1 × 0,04-0,08; alto 0,74-0,80; tablones del tablero 1-5 (separación 2 mm); patas 4 (6 si largo > 1,7); forma: rectangular, redonda (Torno muy bajo) o de caballete (2 Cajas en A) | Corvenna: patas torneadas + faldón moldurado. Marhold: caballete grueso + bandas de hierro. Ondar: patas cortas curvas + cuerda. Selvarda: tablero de borde natural + patas Rama |
+| 2 | **Silla** | Asiento (Tabla) + 4 patas + respaldo (2 montantes + 1-4 travesaños o tablas) + cojín opcional (Lona) | Asiento 0,40-0,50 al cuadrado, alto 0,43-0,47; respaldo 0,35-0,55 sobre el asiento, inclinación 5-15°; tipo de respaldo: barrotes, tabla calada, escalera | Marhold sin cojín y respaldo bajo; Corvenna barrotes torneados; Ondar respaldo curvo (Extrusión en arco); Selvarda Rama entrelazada |
 | 3 | **Taburete** | Asiento (Tabla redonda: Torno muy bajo) + 3 o 4 patas inclinadas + 1 anillo (Extrusión circular) | Alto 0,45-0,75 (de barra); inclinación de patas 5-12° | Ídem |
 | 4 | **Banco** | Tabla larga + 2 caballetes o 4-6 patas + respaldo opcional | Largo 1,2-2,4 | — |
 | 5 | **Mostrador de recepción** | Cuerpo (Caja) + tapa (Tabla con canto) + paneles frontales (repetidor de Tabla con moldura Extrusión) + zócalo + adorno del gremio (escudo: Extrusión del perfil del estandarte) + campanilla (Torno) | Largo 2,5-4, alto 1,0-1,1, fondo 0,6-0,8; paneles 2-5; forma recta o en L | Material de tapa: madera o piedra (Marhold) |
-| 6 | **Barra de taberna** | Receta del mostrador + estante trasero (Tablas) + repetidor de botellas y jarras (Torno) + 2-4 barriles | Largo 3-5 | Ondar con faroles de latón; Tael con ámbar |
+| 6 | **Barra de taberna** | Receta del mostrador + estante trasero (Tablas) + repetidor de botellas y jarras (Torno) + 2-4 barriles | Largo 3-5 | Ondar con faroles de latón; Selvarda con ámbar |
 | 7 | **Tablón de misiones** | Marco (Extrusión rectangular) + fondo de corcho o tablas + techo pequeño opcional (2 Tablas en V) + **papeles** (Tabla de 1 mm, uno por contrato real, color por tier, leve rotación al azar, chinche Cilindro) | 1,5-2,2 × 1,0-1,4; 6 papeles | El tablón muestra los contratos de verdad: un papel rojo es un contrato de urgencia |
-| 8 | **Cristal de tasación** | Pedestal (Torno) + engarce (2-4 garras: Extrusión curva) + **cristal** (Facetado, 6-8 lados, emisivo con el color de la última lectura) + anillo de metal | Alto total 1,1-1,3; cristal 0,25-0,4 | Corvenna pedestal de mármol; Marhold de piedra con bandas; Ondar de latón; Tael de raíz (Rama) |
-| 9 | **Barril** | Torno (perfil abombado) + 2-4 aros (Extrusión circular) + tapa (Tabla redonda) + grifo opcional (Cilindro) | Alto 0,6-1,1; abombado 5-15 %; duelas marcadas por color de vértice (rayas) | Aros de hierro, latón o mimbre (Tael) |
-| 10 | **Arcón** | Cuerpo (Caja) + tapa plana (Tabla) o curva (Extrusión en arco) + herrajes (bandas Caja, esquineros, cerradura Caja + anilla Torno) | 0,8-1,2 × 0,45-0,6 × 0,45-0,6 | Marhold con muchas bandas; Tael sin metal (cuero) |
+| 8 | **Cristal de tasación** | Pedestal (Torno) + engarce (2-4 garras: Extrusión curva) + **cristal** (Facetado, 6-8 lados, emisivo con el color de la última lectura) + anillo de metal | Alto total 1,1-1,3; cristal 0,25-0,4 | Corvenna pedestal de mármol; Marhold de piedra con bandas; Ondar de latón; Selvarda de raíz (Rama) |
+| 9 | **Barril** | Torno (perfil abombado) + 2-4 aros (Extrusión circular) + tapa (Tabla redonda) + grifo opcional (Cilindro) | Alto 0,6-1,1; abombado 5-15 %; duelas marcadas por color de vértice (rayas) | Aros de hierro, latón o mimbre (Selvarda) |
+| 10 | **Arcón** | Cuerpo (Caja) + tapa plana (Tabla) o curva (Extrusión en arco) + herrajes (bandas Caja, esquineros, cerradura Caja + anilla Torno) | 0,8-1,2 × 0,45-0,6 × 0,45-0,6 | Marhold con muchas bandas; Selvarda sin metal (cuero) |
 | 11 | **Estantería** | 2 laterales (Tabla) + 3-6 estantes + fondo opcional + **repetidor de contenido**: libros (Cajas de alto y color al azar, inclinados al final), frascos (Torno), rollos (Cilindro) | Alto 1,6-2,2; ancho 0,8-1,6 | Contenido según sala: libros en biblioteca, frascos en enfermería, cajas en almacén |
 | 12 | **Litera / cama** | Marco (Cajas) + patas + colchón (Caja redondeada) + manta (Lona con caída por los bordes) + almohada (Caja redondeada) + escalera (litera: 2 Cilindros + repetidor de peldaños) | 0,9-1,1 × 1,9-2,1; litera 1,6-1,8 de alto | Manta con colores del gremio |
 | 13 | **Fragua y yunque** | Fragua: base de piedra (repetidor de Cajas con bisel y ruido) + hogar (Caja hueca) + campana (Extrusión cónica) + fuelle (Lona sobre 2 Tablas). Yunque: **Extrusión del perfil clásico** (cuerno, cuerpo, cola) sobre un tocón (Torno) | Fragua 1,5-2 × 1,2-1,5; yunque 0,6-0,9 de largo | Marhold más grande y con chimenea de piedra |

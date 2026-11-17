@@ -17,17 +17,23 @@ Hecho:
 - [x] Territorio procedural, parcelas y límite que crece con la población
 - [x] Moneda en oro, plata y cobre
 - [x] Pruebas en modo Play con capturas
-
-En curso o siguiente:
 - [x] Guardado de la partida
 - [x] Niveles (tope 100), clase base y misión de ascenso para los NPC
 - [x] Comandos de viewers con chat simulado (la conexión real a Twitch va en alfa)
-- [ ] Rasgos de personalidad y parte narrado de cada misión
-- [ ] Rango del gremio según su historial con la Corona
-- [ ] Recepcionistas NPC, paso de los días, contratos diarios
-- [ ] Venta de parcelas y carpas de los aventureros
-- [ ] Recursos con nombre que se venden a la Corona
-- [ ] Balance: velocidad de progreso, tasación por porcentaje, precio de compra del botín
+- [x] Armas procedurales de las 15 familias, con mano principal y secundaria
+- [x] Sala y muebles del gremio procedurales, con estilo por gremio
+- [x] Rasgos de personalidad, relaciones y parte narrado de cada misión
+- [x] Rango del gremio según su historial con la Corona
+- [x] Figuras de aventurero generadas por código en lugar de cápsulas
+- [x] Paso de los días, contratos diarios y recepcionista NPC
+- [x] Recursos con nombre que se venden a la Corona
+- [x] Carpas, venta de parcelas y casas por etapas
+
+En curso o siguiente:
+- [ ] Prototipo de combate en primera persona en una escena aparte (básico, pesado, esquive, bloqueo; slime y goblin), con enemigos por variación
+- [ ] Día de 24 minutos, gremio abierto de noche y misiones nocturnas; el gremio compra los recursos a los aventureros y los vende en vitrinas o a la Corona
+- [ ] Revisión visual de la interfaz con capturas reales de pantalla y corrección de superposiciones
+- [ ] Balance con el tester automático: velocidad de progreso, tasación por porcentaje, precio de compra del botín
 
 Para salir de la pre-alfa: una hora de juego sin errores, con decisiones del Jefe que importen, y partida que se guarda.
 
@@ -39,7 +45,8 @@ Meta: entrar uno mismo a una mazmorra, con clases jugables y arte propio.
 - [ ] Las 8 clases base jugables y las 16 vías
 - [ ] Estadísticas repartidas a mano, niveles y ascenso para el jugador
 - [ ] Estados alterados, bonos y elementos funcionando en combate
-- [ ] Generador de items extendido a todas las familias de armas y a armaduras
+- [x] Generador de items extendido a todas las familias de armas
+- [ ] Generador de armaduras
 - [ ] Oficios básicos: herrero con planos, tasador, cocinero
 - [ ] Hambre, sed, fatiga y descanso
 - [ ] Arte del gremio y del poblado (reemplazo de las cajas grises), interfaz real y sonido
@@ -73,20 +80,29 @@ Diseño que todavía no existe o está solo esbozado. Conviene cerrarlo antes de
 
 | Tema | Estado | Se necesita para |
 |---|---|---|
-| Habilidades de cada clase base y de cada vía | sin empezar | alfa |
-| Las ocho clases ocultas | dos en borrador | alfa de prueba |
+| Mundo: continente, reinos, Corona, Rey Demonio, invocación | hecho en [MUNDO.md](MUNDO.md) | alfa |
+| Habilidades base de las ocho clases | borrador en [HABILIDADES.md](HABILIDADES.md), lo revisa el autor | alfa |
+| Habilidades de cada vía | sin empezar | alfa |
+| Las ocho clases ocultas | borrador en [borradores/clases_ocultas.md](borradores/clases_ocultas.md) | alfa de prueba |
 | Si la vía se puede cambiar una vez elegida | abierto | alfa |
 | Estados alterados, bonos y elementos | borrador en DISENO.md | alfa |
 | Combinaciones entre estados | sin empezar | alfa |
-| Enemigos: tipos, comportamiento, jefes | sin empezar | alfa |
-| Tipos de mazmorra y de misión (escolta, infiltración, económicas) | esbozado | alfa |
-| Familias de armas y armaduras por clase; números de armaduras | esbozado | alfa |
-| Oficios: lista final, recetas, materiales, planos | esbozado | alfa |
-| Comidas, bebidas y sus bonos | esbozado | alfa |
-| Curva de niveles y tiempo esperado por tier | sin empezar | pre-alfa |
-| Economía: precios de referencia, impuestos, costo de parcelas y licencias | esbozado | pre-alfa y alfa de prueba |
+| Enemigos: tipos, comportamiento, jefes | borrador de los tiers F y E en [borradores/enemigos.md](borradores/enemigos.md); C a S sin empezar | alfa |
+| Tipos de mazmorra y de misión; salas para la generación | borrador en [borradores/mazmorras_y_misiones.md](borradores/mazmorras_y_misiones.md) | alfa |
+| Familias de armas por clase | hecho en el prototipo (15 familias) | alfa |
+| Armaduras, ranuras de equipo y sus números | borrador en [borradores/armaduras_y_equipo.md](borradores/armaduras_y_equipo.md) | alfa |
+| Oficios: lista final, recetas, materiales, planos | borrador en [borradores/oficios.md](borradores/oficios.md) | alfa |
+| Comidas, bebidas y sus bonos | borrador en [borradores/oficios.md](borradores/oficios.md) | alfa |
+| Rasgos de personalidad y partes de misión | hecho en el prototipo; catálogo ampliado en [borradores/rasgos_y_partes.md](borradores/rasgos_y_partes.md) | pre-alfa |
+| Construcciones y muebles del gremio: costos y efectos | borrador en [borradores/construcciones.md](borradores/construcciones.md) | pre-alfa |
+| Interfaz: ventana de estado, placa, paneles del Jefe | borrador en [borradores/interfaz.md](borradores/interfaz.md) | alfa |
+| Curva de niveles y tiempo esperado por tier | decidida en DISENO.md (horas por tier); experiencia por enemigo en [borradores/enemigos.md](borradores/enemigos.md) | pre-alfa |
+| Economía: precios de referencia, impuestos, costo de parcelas y licencias | borrador en [borradores/economia.md](borradores/economia.md); el precio de la parcela lo fija el Jefe | pre-alfa y alfa de prueba |
+| Precio al que el gremio compra recursos a los aventureros; vitrinas | sin empezar | pre-alfa |
+| Misiones nocturnas: cuáles hay y qué cambia de noche | sin empezar | pre-alfa |
+| Temporadas y final sin Héroes | esbozado en [MUNDO.md](MUNDO.md) y en el borrador de mundo | después |
 | Castigo por muerte del jugador | propuesta | alfa |
-| Qué comparte exactamente el linaje | esbozado | alfa de prueba |
+| Qué comparte exactamente el linaje | esbozado; razón de mundo en [MUNDO.md](MUNDO.md) | alfa de prueba |
 | Cupo para visitantes de otros gremios | abierto | alfa de prueba |
 | Si el NPC de un viewer persiste y pasa a ser suyo al comprar | abierto | alfa |
 | Arte: comprar, contratar o generar por código | abierto | alfa |

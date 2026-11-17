@@ -158,4 +158,11 @@ Cola de código (en orden, tras el combate):
 11. [ ] Pasada del tester con informe de balance
 
 Cola de diseño:
-K. [ ] `docs/MUNDO.md` definitivo a partir del borrador de mundo y lore
+K. [x] `docs/MUNDO.md` definitivo a partir del borrador de mundo y lore
+
+### Diseño — mundo definitivo y documentos al día — terminado
+- `docs/MUNDO.md`: continente **Ervalia**, con cuatro reinos alrededor de un erial, la Cicatriz: **Corvenna** (capital Arcaluz), **Marhold** (Durnhal), **Liga de Ondar** (Albamar) y **Selvarda** (Velacor). El Rey Demonio es **la Sima**, el primer núcleo, con un Heraldo por temporada. En la calle la moneda se llama soles, lunas y cobres.
+- `DISENO.md`, `DECISIONES.md` y `HOJA_DE_RUTA.md` quedaron al día con lo de anoche y las respuestas de la mañana. En DISENO, lo ya construido lleva la marca "En el prototipo:".
+- En los borradores se reemplazó "Tael" por "Selvarda" (el nombre viejo coincidía con un personaje de un juego conocido).
+
+Para revisar: el documento del mundo agrega una excepción a la regla de recursos: el cristal de núcleo solo puede revenderse a la Corona. Si no gusta, se quita sin afectar lo demás.

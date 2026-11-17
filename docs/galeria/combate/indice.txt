@@ -1,0 +1,30 @@
+Galería del prototipo de combate (arena). Generada por ArenaGalleryTests (PlayMode); el original queda en Juego/Logs/screenshots/combat.
+
+1_slimes.png (de izquierda a derecha)
+  1 slime común · 2 de fuego · 3 de hielo · 4 de rayo · 5 venenoso (naturaleza) · 6 ágil · 7 acorazado · 8 bruto (se divide al morir)
+  9 acorazado de hielo · 10 slime chico de fuego (lo que queda al dividirse uno bruto)
+
+2_goblins.png
+  1 con garrote · 2 con lanza · 3 con dagas · 4 con arco · 5 ágil de fuego con lanza · 6 acorazado de hielo con garrote
+  7 cobarde de rayo con dagas (lleva el cuerno al cinto) · 8 bruto venenoso con garrote · 9 acorazado con lanza · 10 ágil de fuego con arco
+
+3_lobos.png
+  1-3 lobos comunes de tres semillas (pelaje distinto) · 4 de fuego · 5 de hielo · 6 de rayo · 7 venenoso · 8 ágil · 9 bruto (melena) · 10 cobarde (cola y orejas gachas)
+
+4_patio_desde_la_entrada.jpg   el patio de entrenamiento desde donde empieza el jugador
+5_patio_desde_arriba.jpg       vista general
+6_jefe_en_guardia.jpg          el caudillo hobgoblin (jefe) con escudo y maza, y un goblin de apoyo
+7_jefe_golpe_rojo.jpg          el jefe cargando su golpe imbloqueable: marca roja en el suelo y brillo rojo
+8_jefe_golpe_rojo_primera_persona.jpg   lo mismo visto por el jugador
+9_oleada_goblins_*.jpg         banda de goblins en curso (semilla 5), en primera persona y desde arriba
+10_oleada_mixta_*.jpg          oleada mixta en curso (semilla 77)
+
+11_armas_N_*.jpg (una por cada juego de armas; seis cuadros, de izquierda a derecha y de arriba abajo)
+  1 golpe básico (primer paso de la cadena, en el instante del impacto)
+  2 segundo paso (con dos armas: la mano izquierda)
+  3 cargando un pesado al máximo (el brillo en la punta es la carga)
+  4 guardia alzada
+  5 otra versión del mismo juego (rareza mayor), en reposo
+  6 esa versión, en el remate de la cadena
+
+Las capturas no incluyen el HUD (OnGUI no se dibuja en las cámaras de prueba).

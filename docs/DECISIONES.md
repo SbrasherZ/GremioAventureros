@@ -51,6 +51,11 @@ Una línea por decisión, con el motivo. Si algo cambia, se agrega una entrada n
 | 2026-11-17 | Combate de ritmo medio y reacción (referencia Elden Ring): básico, pesado cargado y encadenable, esquive, parry, bloqueo; los enemigos también. Recursos: vida, vigor, maná y ki | Pedido del autor |
 | 2026-11-17 | Habilidades base, de vía y de especialización desbloqueadas por nivel; todas definidas como datos por componentes | Permite más adelante habilidades creadas por jugadores con presupuesto de poder, y Maestros que las enseñan |
 | 2026-11-17 | Enemigos generados por variación (especie más modificadores que cambian el comportamiento); no todas las mazmorras tienen jefe | Variedad sin fabricar cada enemigo a mano |
+| 2026-11-17 | Día de 24 minutos reales (un minuto real es una hora del juego) con ciclo de día y noche; el gremio no cierra de noche y hay misiones nocturnas. Reemplaza al día de 10 minutos del prototipo, con el gremio quieto de noche | Con el gremio quieto dos de cada diez minutos el stream se quedaba sin nada que mostrar; el autor quiere un gremio siempre vivo |
+| 2026-11-17 | Los recursos son del aventurero, que puede venderlos al gremio o a otro jugador; son materiales para los oficios. El gremio decide si lo que compró lo vende a la Corona o a los jugadores, en vitrinas o puestos de venta propios. Reemplaza a "los recursos y objetos de misión se entregan obligatoriamente al gremio" (entrada de economía cerrada) | Los artesanos necesitan materiales; con recursos obligatorios del gremio los oficios no tenían de dónde abastecerse |
+| 2026-11-17 | El precio de la parcela lo fija el Jefe; el valor por defecto del prototipo (10 de plata) se mantiene | La simulación mide NPC que encadenan misiones; un jugador real compra más lento porque gasta tiempo en la mazmorra, en lo social, en armarse y en comer y beber |
+| 2026-11-17 | El mundo (continente, reinos, capitales, instituciones, nombres) lo define el asistente; queda escrito en `MUNDO.md` | Delegado por el autor: "los nombres de cada reino y lo necesario de info para que lean, eso lo creas vos" |
+| 2026-11-17 | Las decisiones pendientes sobre habilidades quedan para después | Pedido del autor |
 
 ## Riesgos a vigilar
 - El combate con parry y reacción, en primera persona y en línea, es el tipo más exigente: depende de animaciones de calidad, de enemigos con buen comportamiento y de una red con poca latencia.
@@ -62,7 +67,28 @@ Una línea por decisión, con el motivo. Si algo cambia, se agrega una entrada n
 ## Abiertas
 | Tema | Opciones | Estado |
 |---|---|---|
-| Sistema de clases (el autor lo está pensando) | Dirección del autor: el cristal ofrece clases base y el jugador **elige** (sin estadísticas fijas que limiten). **Ocho bases confirmadas, sin más clases iniciales**: Guerrero, Caballero, Luchador, Ladrón, Tirador, Hechicero, Brujo, Sanador (el Bardo va dentro de Hechicero). Estructura en borrador: cada base se divide en 2 vías y cada vía en 2 especializaciones (16 vías, 32 especializaciones), más una clase oculta híbrida por base. Propuesta de referencia en `investigacion/clases.md` | Árbol provisional aceptado el 2026-11-17 (ver DISENO.md); se revisa hasta la beta. Faltan: las ocho ocultas, si la vía se puede cambiar, y los números de armaduras |
+| Sistema de clases (el autor lo está pensando) | Dirección del autor: el cristal ofrece clases base y el jugador **elige** (sin estadísticas fijas que limiten). **Ocho bases confirmadas, sin más clases iniciales**: Guerrero, Caballero, Luchador, Ladrón, Tirador, Hechicero, Brujo, Sanador (el Bardo va dentro de Hechicero). Estructura en borrador: cada base se divide en 2 vías y cada vía en 2 especializaciones (16 vías, 32 especializaciones), más una clase oculta híbrida por base. Propuesta de referencia en `investigacion/clases.md` | Árbol provisional aceptado el 2026-11-17 (ver DISENO.md); se revisa hasta la beta. Faltan: si la vía se puede cambiar y los números de armaduras. Las ocho ocultas están en borrador (ver abajo) |
+| Clases: ocultas | Borrador `borradores/clases_ocultas.md`: la oculta como tercera vía al ascender a D, no de un solo portador; seis nuevas (Abanderado, Danzante, Centinela, Rompehechizos, Usurero, Velador) | Para revisar; sin validar contra el presupuesto de poder |
+| Clases: dos armas | Hojas Gemelas como oculta del Guerrero y el Espadachín mágico pasa al Hechicero (propuesta de `armaduras_y_equipo.md`), o lo anotado hasta ahora | Contradice lo anotado; decide el autor |
+| Clases: género | Rasgos y clases están en masculino. ¿Género por aventurero? | Abierta |
+| Habilidades | Las decisiones del autor sobre `HABILIDADES.md` | Postergadas por el autor (2026-11-17) |
+| Armas: escudos y focos | ¿Cuentan para bloquear o curar en vez de sumar daño? | Abierta; hoy suman daño |
+| Armas: segunda mano | ¿Está bien que la segunda arma aporte la mitad de su daño? | Abierta; así en el prototipo |
+| Armas: familias por clase | ¿El Sanador puede usar mazas a dos manos (lo deja sin mano para el símbolo)? ¿El Tirador recibe dagas y el Luchador bastón? | Abierta |
+| Armas: habilidades de arma | ¿Los nombres varían por familia? (hoy un arco puede tener "Tajo dimensional") | Abierta |
+| Gremio: tablón de entrada | ¿El gremio nuevo trae un tablón? Construirlo da +20 % de recompensa; el borrador `construcciones.md` propone que dé más contratos por día y que la taberna deje de subir el margen | Abierta |
+| Gremio: estilo de la sala | ¿Al azar, lo elige el Jefe o depende del reino? (`MUNDO.md` da un estilo por reino) | Abierta |
+| Gremio: piezas de pared | ¿Exigen una pared detrás? Hoy se ponen en cualquier lado | Abierta |
+| Rango del gremio: umbrales | El gremio llega a rango D en 15 minutos y el límite casi no aprieta. ¿Subir los umbrales? | Abierta |
+| Rango del gremio: tier | ¿El tier máximo de mazmorra es igual al rango del gremio o rango más uno? | Abierta |
+| Economía: precio del contrato | Borrador `economia.md`: la Corona lo fija con la dificultad que estimó su vigía (con error), para no delatar la real | Para revisar |
+| Economía: números | Borrador `economia.md`: sumideros contra la inflación, tasación al 8 % del valor, capital inicial de 80 de plata | Para revisar; curva de experiencia, fatiga y economía están encadenadas |
+| Poblado: noche de los viewers | ¿Los aventureros de los viewers se van a dormir o se quedan a la vista en la sala? | Abierta |
+| Poblado: casa de quien se va | Hoy, si alguien deja el gremio, su casa se quita y la parcela queda libre. ¿Mejor que la casa quede? | Abierta |
+| Viewers: muerte | Borrador `rasgos_y_partes.md`: los NPC de viewers no mueren en misiones normales (quedan malheridos), solo en desbordes y eventos | Propuesta |
+| Textos: variante del español | Los partes del prototipo usan español neutro con "tú"; algunos borradores usan voseo | Abierta |
+| Interfaz: modo streamer | Borrador `interfaz.md`: ocultar el código privado del gremio y los apellidos; solicitudes que se resuelven solas al vencer el tiempo | Propuesta |
+| Temporadas sin Héroes | Llegar a 100 lleva unas 300 h. Borrador `mundo_y_lore.md`: el final de temporada se juega por frentes de tier y los Héroes solo entran al Corazón; sin Héroes, los frentes contienen al Heraldo | Propuesta |
 | Qué recibe quien entra con el código del gremio | Título, estandarte, cosmético, objeto inicial | Sin definir; no debe dar ventaja de poder |
 | Castigo por muerte | Perder lo que se llevaba a la misión; seguros del gremio | Propuesta, sin confirmar |
 | Nombre del juego | — | Sin definir |

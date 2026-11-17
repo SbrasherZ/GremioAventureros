@@ -53,7 +53,7 @@ Forma: un continente con un hueco en el medio. Los cuatro reinos lo rodean como 
 ```
 
 - El mapa es un tablero de datos (decidido): cada gremio es un punto dentro de un reino; la Cicatriz es una zona del tablero que crece o se achica por temporada (§11).
-- Los biomas del territorio de cada gremio salen de su reino (tabla en §3): así un gremio de Marhold tiene montaña y minas, y uno de Tael, bosque y ciénaga.
+- Los biomas del territorio de cada gremio salen de su reino (tabla en §3): así un gremio de Marhold tiene montaña y minas, y uno de Selvarda, bosque y ciénaga.
 
 ---
 
@@ -61,7 +61,7 @@ Forma: un continente con un hueco en el medio. Los cuatro reinos lo rodean como 
 
 Cada gremio pertenece a uno. Dan identidad al gremio (estilo de muebles, ver `construcciones.md` §7; biomas; recursos baratos) y motivos para las guerras de temporada.
 
-| | **Corvenna** | **Marhold** | **Liga de Ondar** | **Tael** |
+| | **Corvenna** | **Marhold** | **Liga de Ondar** | **Selvarda** |
 |---|---|---|---|---|
 | Alternativas de nombre | Valcorona, Aldemar | Ferrania, Durnhal | Costas Libres, Mareterra | Selvarda, Hojaverde |
 | Paisaje | Llanuras, ríos, colinas suaves | Montañas, valles fríos, minas | Costa, islas, acantilados | Bosque antiguo, ciénagas, niebla |
@@ -82,8 +82,8 @@ Las guerras son eventos de temporada (decidido). Cada par de reinos tiene un mot
 |---|---|---|
 | Corvenna × Marhold | **El trigo por el hierro.** Marhold come de Corvenna y Corvenna se arma con Marhold; los dos suben precios a la vez cada pocos años | Escoltar o asaltar caravanas de grano y de lingotes por el Paso de Hierro |
 | Corvenna × Ondar | **El peaje del río.** Corvenna cobra por bajar el río hasta el mar; Ondar dice que el agua no es de nadie | Escolta de barcazas, sabotaje de esclusas |
-| Marhold × Tael | **La tala y las minas.** Marhold abre minas en las faldas del bosque sagrado; Tael quema los andamios | Proteger o destruir campamentos mineros; infiltración |
-| Ondar × Tael | **El ámbar y los venenos.** Ondar compra barato y vende caro lo que Tael cosecha; Tael acusa contrabando | Misiones de contrabando y de aduana |
+| Marhold × Selvarda | **La tala y las minas.** Marhold abre minas en las faldas del bosque sagrado; Selvarda quema los andamios | Proteger o destruir campamentos mineros; infiltración |
+| Ondar × Selvarda | **El ámbar y los venenos.** Ondar compra barato y vende caro lo que Selvarda cosecha; Selvarda acusa contrabando | Misiones de contrabando y de aduana |
 | Todos × todos | **La tierra limpia.** Cuando un desborde grande se defiende o el Rey Demonio retrocede, la Cicatriz se achica y queda **tierra limpia** junto a dos Lindes. La reclaman los dos reinos vecinos | El evento final de cada temporada abre una guerra por la franja liberada (§11) |
 
 **Las alianzas cambian**, pero la Concordia (§4) prohíbe dos cosas en todas las guerras: atacar un círculo de invocación y matar a un invocado fuera de un enfrentamiento acordado. Es la justificación de mundo para "PvP acordado, nunca libre" (decidido).
@@ -185,7 +185,7 @@ Un núcleo sellado **se apaga y se vuelve cristal claro**. Ese cristal es lo má
 - Gancho: un cristal que **no se apagó del todo** (late débil) aparece a veces; abre una misión (§12).
 
 ### 7.4 Por qué las mazmorras son distintas en cada gremio
-El miasma toma la forma del lugar: en Marhold, minas abandonadas y cañones; en Tael, raíces huecas y ciénagas; en Ondar, grutas marinas y barcos hundidos; en Corvenna, bodegas, molinos y catacumbas. Es la razón de mundo para los biomas por territorio (`mazmorras_y_misiones.md` §5).
+El miasma toma la forma del lugar: en Marhold, minas abandonadas y cañones; en Selvarda, raíces huecas y ciénagas; en Ondar, grutas marinas y barcos hundidos; en Corvenna, bodegas, molinos y catacumbas. Es la razón de mundo para los biomas por territorio (`mazmorras_y_misiones.md` §5).
 
 ---
 
@@ -241,7 +241,7 @@ Decidido: cobre, plata, oro (100 c = 1 p; 100 p = 1 o).
 ### 10.1 La fe
 - El mundo lo sostienen **siete lámparas** encendidas por una diosa que nadie nombra ("la que encendió"). Cada lámpara es una virtud del cuerpo y del alma, y **coinciden con las siete estadísticas** (decidido): Fuerza, Destreza, Inteligencia, Sabiduría, Constitución, Carisma y Suerte. El templo las llama Brazo, Pie, Ojo, Oído, Raíz, Voz y Estrella (nombres de rito; la interfaz usa los de juego).
 - El miasma es "la oscuridad que se come la llama". Por eso el templo apoya a los gremios y bendice los círculos.
-- La luz del Sanador y del Paladín es, para los fieles, una chispa de las lámparas. La oscuridad del Brujo es "llama vuelta hacia adentro": el templo la tolera, Tael la mira mal (§3).
+- La luz del Sanador y del Paladín es, para los fieles, una chispa de las lámparas. La oscuridad del Brujo es "llama vuelta hacia adentro": el templo la tolera, Selvarda la mira mal (§3).
 - Clero: los **custodios** (de la llama). Un custodio tiene un altar en cada poblado; los templos grandes están en las capitales.
 
 ### 10.2 Servicios que el juego ya necesita
@@ -295,7 +295,7 @@ Ideas concretas, listas para convertirse en plantillas de misión o eventos del 
 | 9 | **El arma con dos historias**: un arma encontrada tiene en su historia el nombre de un aventurero que está vivo y la reclama | Evento de comercio |
 | 10 | **Proclama del Heraldo**: el Heraldo desafía por nombre al gremio con más núcleos sellados de la semana | Evento de stream |
 | 11 | **Peaje del río** (Corvenna × Ondar): una barcaza retenida en una esclusa; los dos reinos pagan, a bandos opuestos | Misiones opuestas |
-| 12 | **Diezmo de cera** (Tael): el templo pide velas para el muro de caídos de todos los gremios tras un desborde grande | Económica (suministro) |
+| 12 | **Diezmo de cera** (Selvarda): el templo pide velas para el muro de caídos de todos los gremios tras un desborde grande | Económica (suministro) |
 | 13 | **El invocado que no quiere pelear**: un NPC invocado se niega a tomar misiones y quiere abrir una panadería. ¿El Jefe le vende una licencia? | Evento del modo Jefe (rasgo Perezoso o Nostálgico) |
 | 14 | **Feria de la tierra limpia**: en la Tregua, parcelas nuevas en la franja liberada; el gremio que más aportó tiene prioridad | Evento de temporada |
 | 15 | **Torneo de las cuatro placas**: la Corona organiza un torneo por rango entre gremios del reino | Torneo en la arena |
@@ -309,7 +309,7 @@ Ideas concretas, listas para convertirse en plantillas de misión o eventos del 
 | **Ervalia** | El continente (nombre propuesto) |
 | **Cicatriz** | El erial del centro, donde está el Primer Núcleo |
 | **Linde** | La franja de cada reino que toca la Cicatriz. Se llama así para no confundirla con la **Marca** de bestia (§10.2) |
-| **Corvenna, Marhold, Liga de Ondar, Tael** | Los cuatro reinos |
+| **Corvenna, Marhold, Liga de Ondar, Selvarda** | Los cuatro reinos |
 | **Corona** | El gobierno de un reino frente a los gremios |
 | **Concordia de los Cuatro Sellos** | El tratado que regula invocación, rangos, moneda y PvP |
 | **Cuerpo de Vigías** | Exploradores de la Corona que tasan mazmorras |
@@ -342,7 +342,7 @@ Ideas concretas, listas para convertirse en plantillas de misión o eventos del 
 | # | Decisión | Recomendación |
 |---|---|---|
 | 1 | ¿Cuatro reinos alrededor de una Cicatriz central? | **Sí.** Cuatro da pares de rivalidad suficientes sin dividir demasiado a pocos jugadores; la Cicatriz central da un motivo común y un lugar para el final de temporada. Tres reinos es la alternativa si se teme poca gente por reino (ver observaciones). |
-| 2 | Nombres de reinos y capitales | **Corvenna (Arcaluz), Marhold (Yunquehondo), Liga de Ondar (Puertoalba), Tael (Velacoro)**, con las alternativas de §3. Es gusto: elegir antes de escribir textos. |
+| 2 | Nombres de reinos y capitales | **Corvenna (Arcaluz), Marhold (Yunquehondo), Liga de Ondar (Puertoalba), Selvarda (Velacoro)**, con las alternativas de §3. Es gusto: elegir antes de escribir textos. |
 | 3 | ¿El Rey Demonio es el Primer Núcleo, que se manifiesta con un Heraldo por temporada? | **Sí.** Une mazmorras, desbordes y temporadas en una sola idea, y da un villano nuevo cada temporada sin cambiar el lore. |
 | 4 | ¿Por qué Héroes de nivel 100? El miasma no se pega a los invocados; el ancla del hilo crece con el nivel | **Aceptar.** Explica además por qué los aventureros son invocados y el personal nativo. |
 | 5 | Asedio final por frentes de tier, con un desenlace aunque no haya Héroes | **Sí.** Sin esto, las primeras temporadas (sin nadie en 100) no tienen final. |
@@ -353,7 +353,7 @@ Ideas concretas, listas para convertirse en plantillas de misión o eventos del 
 | 10 | Nombre de la frontera con la Cicatriz | **Linde** ("la Linde de Marhold"). "Marca" queda reservada a la marca de bestia, que ya usan otros documentos. Alternativa: *Borde*. |
 
 ### Observaciones
-- **Pocos jugadores por reino**: con cuatro reinos, un juego con pocos streamers puede tener un reino vacío. Las misiones opuestas ya se cubren con NPC (decidido), pero el tablero de guerra se verá vacío. Mitigación: al principio, asignar gremios nuevos al reino con menos gremios, o lanzar con tres (eliminar Tael o Ondar) y sumar el cuarto como evento de temporada.
+- **Pocos jugadores por reino**: con cuatro reinos, un juego con pocos streamers puede tener un reino vacío. Las misiones opuestas ya se cubren con NPC (decidido), pero el tablero de guerra se verá vacío. Mitigación: al principio, asignar gremios nuevos al reino con menos gremios, o lanzar con tres (eliminar Selvarda o Ondar) y sumar el cuarto como evento de temporada.
 - **El techo de los nativos** limita a los NPC nativos, no a los NPC de viewers ni a los aventureros NPC del gremio, que son invocados. Si el código genera NPC "nativos" que suben a S, contradice el lore; basta con decir que todo aventurero es invocado.
 - **El Pulso global** mezcla todos los gremios del servidor. En la fase 1 (Jefe en solitario, sin red) no existe; se puede simular por gremio.
 - **Cristales de núcleo que solo compra la Corona**: suma un recurso de misión obligatorio. Es coherente con DISENO.md (los recursos van al gremio y a la Corona), pero el precio debe estar en la tabla de recursos de `enemigos.md` §8 (propuesta: 1 p en F, ×2,5 por tier).
