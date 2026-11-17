@@ -48,3 +48,11 @@ Reemplazaría a la idea de una clase oculta de "hojas gemelas" solo para el Guer
 ## Observaciones
 - Cada estilo nuevo pide animaciones propias en primera persona; conviene sumarlos de a uno.
 - Varias de estas ideas encajan como "maestrías" (pasivas ocultas que se desbloquean jugando) más que como clases enteras: son más baratas y sirven a todas las clases.
+
+## Sigilo, detección y contras entre clases (ideas del autor, 2026-11-17)
+- **El sigilo no es invisibilidad total**: deja indicios que un jugador atento puede leer (polvo que se levanta al caminar, huellas, un sonido leve).
+- **Detección como pulso**: quien mira fijo unos segundos hacia donde está el oculto hace un chequeo de su percepción contra el sigilo del otro. Propuesta del asistente: sin estadística nueva, usar Sabiduría para percibir y Destreza para ocultarse.
+- **Habilidades de percepción**, activas o pasivas, para magos, samuráis y otros: concentrarse para revelar a los ocultos cercanos; un "sexto sentido" que avisa fuera de combate si hay un enemigo oculto en rango; un aviso cuando alguien está por atacar o está preparando un hechizo. Son ayudas visuales para leer el campo de batalla.
+- **Cada clase debe tener con qué responderle a otra**: que nadie quede sin recurso frente a un estilo. Se juega con estrategia, no clicando sin pensar.
+- **Enemigos con clase**: los enemigos usan habilidades parecidas a las de los jugadores, más algunas propias. Goblin arquero como tirador, goblin que se oculta, chamán goblin que usa magia, sectarios que invocan, manadas de lobos con roles (unos aguantan, otros flanquean). Propuesta del asistente: armar al enemigo como especie más modificadores más un juego de habilidades tomado del mismo sistema de recetas de los jugadores.
+- **Más de cinco habilidades**: las cinco de base son el punto de partida. Se aprenden más con grimorios o con maestros (por ahora NPC, hasta que los jugadores puedan crear habilidades). Sigue valiendo el tope de habilidades equipadas a la vez.
