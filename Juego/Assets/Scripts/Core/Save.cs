@@ -20,6 +20,19 @@ namespace AdventurersGuild.Core
         public List<WeaponData> Storage;
         public List<PlacementData> Placements; // presentation only: mapped by the Game layer, ignored by the rules
         public int HallSeed; // look of the hall and its furniture (presentation only); missing in older saves: 0
+        public int Reputation;            // with the Crown; missing before version 6: 0
+        public Rank GuildRank;            // the guild's own rank; missing before version 6: F
+        public List<RelationData> Relations; // affinity between two adventurers, by their index in Adventurers
+        public List<DeedData> Deeds;      // the wall of deeds
+    }
+
+    public class RelationData { public int A, B, Affinity; }
+
+    public class DeedData
+    {
+        public DeedKind Kind;
+        public Rank Rank;
+        public string Text;
     }
 
     public class AdventurerData
@@ -31,6 +44,7 @@ namespace AdventurersGuild.Core
         public WeaponData Weapon;  // main hand; the name single-weapon saves used, so their weapon lands there
         public WeaponData OffHand; // null (and missing before version 4): empty
         public string ViewerId; // null (and missing in older saves): one of the guild's own NPCs
+        public List<string> Traits; // trait ids; missing before version 6: given from the user id or name (Guild.EnsureTraits)
     }
 
     // A weapon is rebuilt from its family and seeds. Rarity is passed back as the forced rarity: when it was not forced it equals
@@ -104,7 +118,9 @@ namespace AdventurersGuild.Core
         // 2: class, level and ascension cooldown; rank no longer comes from experience. 3: 15-level tiers up to level 100.
         // 4: weapon families and two hands; every older weapon is a sword, and an adventurer's one weapon is the main hand.
         // 5: placements carry a seed (older ones get one from their position), stand on the floor, and may be decorations.
-        public const int Version = 5;
+        // 6: personality traits, relationships, the guild's rank and reputation, the wall of deeds. Older adventurers get their
+        //    traits from their user id or name once the narrative data is loaded (Guild.EnsureTraits); the guild starts at F.
+        public const int Version = 6;
         // In netstandard and Mono: no extra package, and it handles nullables and lists. Enums are written as numbers.
         static readonly DataContractJsonSerializer Serializer = new DataContractJsonSerializer(typeof(SaveData));
 
@@ -130,6 +146,7 @@ namespace AdventurersGuild.Core
                 // clamps it to the first level of the rank; its experience (progress toward the next rank) is kept as level experience.
                 if (data.Version < 2) a.Class = ClassFromName(a.Name);
                 if (data.Version == 2) FromTenLevelTiers(a);
+                if (data.Version < 6) a.Traits = null; // already missing; said here so it does not hinge on that
                 if (!Enum.IsDefined(typeof(AdventurerClass), a.Class)) throw new SerializationException($"Unknown class {(int)a.Class}");
             }
             var weapons = new List<WeaponData>(data.Storage ?? new List<WeaponData>());
@@ -173,12 +190,15 @@ namespace AdventurersGuild.Core
             a.Experience = (int)((long)Math.Clamp(a.Experience, 0, oldNeed - 1) * Adventurer.ExperienceToLevelUp(a.Level) / oldNeed);
         }
 
-        // Stable across runs and platforms, unlike string.GetHashCode.
-        static AdventurerClass ClassFromName(string name)
+        static AdventurerClass ClassFromName(string name) =>
+            (AdventurerClass)(StableHash(name) % Enum.GetValues(typeof(AdventurerClass)).Length);
+
+        // Stable across runs and platforms, unlike string.GetHashCode. Never negative.
+        public static int StableHash(string text)
         {
             int hash = 0;
-            foreach (char c in name ?? "") hash = hash * 31 + c;
-            return (AdventurerClass)((hash & int.MaxValue) % Enum.GetValues(typeof(AdventurerClass)).Length);
+            unchecked { foreach (char c in text ?? "") hash = hash * 31 + c; }
+            return hash & int.MaxValue;
         }
 
         // Missions in flight are not saved as such: closing the game cancels them, with no payout and no penalty
@@ -194,10 +214,16 @@ namespace AdventurersGuild.Core
                     Name = a.Name, Class = a.Class, Rank = a.Rank, Level = a.Level, Experience = a.Experience,
                     AscensionCooldown = a.AscensionCooldown, Copper = a.Copper, Gear = a.Gear,
                     Weapon = Of(a.MainHand), OffHand = Of(a.OffHand), ViewerId = a.ViewerId,
+                    Traits = a.Traits == null ? null : new List<string>(a.Traits),
                 }),
                 Board = g.Board.ConvertAll(Of),
                 Storage = g.Storage.ConvertAll(Of),
+                Reputation = g.Reputation, GuildRank = g.Rank,
+                Relations = new List<RelationData>(),
+                Deeds = g.Deeds.ConvertAll(d => new DeedData { Kind = d.Kind, Rank = d.Rank, Text = d.Text }),
             };
+            foreach (var (a, b, affinity) in g.Relations())
+                if (affinity != 0) data.Relations.Add(new RelationData { A = g.Adventurers.IndexOf(a), B = g.Adventurers.IndexOf(b), Affinity = affinity });
             var added = new HashSet<Mission>(g.Board); // party members share one mission object
             foreach (var m in inFlight)
                 if (added.Add(m)) data.Board.Add(Of(m));
@@ -215,6 +241,7 @@ namespace AdventurersGuild.Core
                     Class = a.Class, Level = Math.Clamp(a.Level, Adventurer.MinLevel(a.Rank), Adventurer.MaxLevel(a.Rank)),
                     Experience = a.Experience, AscensionCooldown = Math.Max(0, a.AscensionCooldown), Copper = a.Copper, Gear = a.Gear,
                     MainHand = Of(a.Weapon), OffHand = Of(a.OffHand), ViewerId = a.ViewerId,
+                    Traits = a.Traits?.FindAll(id => !string.IsNullOrEmpty(id)),
                 };
                 // A pair no hands can hold (only a hand-edited save): the off hand waits in the storage instead.
                 if (!Adventurer.CanHold(adventurer.MainHand, adventurer.OffHand)) { g.Storage.Add(adventurer.OffHand); adventurer.OffHand = null; }
@@ -224,6 +251,15 @@ namespace AdventurersGuild.Core
             foreach (var m in d.Board ?? new List<MissionData>())
                 g.Board.Add(new Mission(m.Name ?? "?", m.Rank, m.IsDungeon, m.Reward, m.Difficulty == 0 ? 1 : m.Difficulty) { IsAscension = m.IsAscension });
             foreach (var s in d.Storage ?? new List<WeaponData>()) g.Storage.Add(Of(s));
+            // Relations pointing at no one (only a hand-edited save) are dropped; a rank the save cannot back is clamped.
+            foreach (var r in d.Relations ?? new List<RelationData>())
+                if (r != null && r.A >= 0 && r.B >= 0 && r.A < g.Adventurers.Count && r.B < g.Adventurers.Count)
+                    g.SetAffinity(g.Adventurers[r.A], g.Adventurers[r.B], r.Affinity);
+            g.Rank = (Rank)Math.Clamp((int)d.GuildRank, (int)Rank.F, (int)Rank.S);
+            g.Earn(Math.Max(0, d.Reputation)); // also catches up a rank the reputation already earned
+            foreach (var deed in d.Deeds ?? new List<DeedData>())
+                if (deed != null && deed.Text != null && Enum.IsDefined(typeof(DeedKind), deed.Kind))
+                    g.Deeds.Add(new Deed { Kind = deed.Kind, Rank = (Rank)Math.Clamp((int)deed.Rank, 0, (int)Rank.S), Text = deed.Text });
             return g;
         }
 

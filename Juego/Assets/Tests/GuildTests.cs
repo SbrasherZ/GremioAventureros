@@ -286,7 +286,7 @@ namespace AdventurersGuild.Core.Tests
             for (int i = 0; i < 50; i++)
             {
                 var m = new Mission("Mazmorra", party[0].Rank, true, 100); // experience no longer changes rank, but keep it in step anyway
-                if (g.Resolve(party, m, rng).result == MissionResult.Success)
+                if (g.Resolve(party, m, rng).Result == MissionResult.Success)
                 {
                     successes++;
                     total += 120; // contract 100 × 1.2; the split and the loot only move copper between guild and adventurers
@@ -301,7 +301,7 @@ namespace AdventurersGuild.Core.Tests
             total += g.SellResources();
             Assert.AreEqual(total, Total());
             Assert.IsTrue(g.TakeLoan());
-            total += Guild.Loan;
+            total += g.Loan;
             Assert.AreEqual(total, Total());
 
             var s = WeaponGenerator.Generate(WeaponFamily.Sword, 5, null, Rarity.Rare);

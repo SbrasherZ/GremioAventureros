@@ -161,6 +161,20 @@ public class GuildSimulationTests : GuildSceneFixture
         if (!Log.Any(l => l.StartsWith("Aprobado:") && l.Contains("Misión de ascenso"))) Problem("no ascension was approved");
         if (ascensionsTried < 1) Problem("no ascension was resolved");
         if (!guild.Adventurers.Any(a => a.Copper > 0)) Problem("no adventurer earned money");
+
+        // Traits, reports and the guild's rank: every mission is narrated from the data, and the record with the Crown grows.
+        var story = Game.Narrator;
+        Debug.Log($"[QA] story: guild rank {guild.Rank}, reputation {guild.Reputation}; reports {story.Reports}, fallbacks {story.Fallbacks}, "
+            + $"trait lines {story.TraitLines}, relation lines {story.RelationLines}, flavour {story.FlavorLines}; deeds {guild.Deeds.Count}; "
+            + "promotions: " + string.Join(" | ", Log.Where(l => l.StartsWith("¡La Corona eleva"))) + "; traits: "
+            + string.Join(", ", guild.Adventurers.Select(a => $"{a.Name}={string.Join("+", a.Traits ?? new List<string>())}")) + "; relations: "
+            + string.Join(", ", guild.Relations().Where(r => r.affinity != 0).Select(r => $"{r.a.Name}-{r.b.Name} {r.affinity}")));
+        foreach (var line in Log.Where(l => l.StartsWith("   "))) Debug.Log("[QA] report:" + line);
+        foreach (var deed in guild.Deeds) Debug.Log("[QA] deed: " + deed.Text);
+        if (story.Reports == 0) Problem("no mission was narrated");
+        if (story.Fallbacks > 0) Problem($"{story.Fallbacks} missions fell back to the plain line with the real data");
+        if (guild.Adventurers.Any(a => a.Traits == null || a.Traits.Count != Guild.TraitsPerAdventurer)) Problem("an adventurer has no traits");
+        if (guild.Reputation == 0) Problem("the guild earned no reputation with the Crown");
         if (guild.Storage.Count + guild.Adventurers.Count(a => a.MainHand != null || a.OffHand != null) == 0) Problem("no weapon appeared");
 
         // The display stand with a full storage: browse back from the first (wraps to the last), appraise, sell all.
@@ -175,6 +189,14 @@ public class GuildSimulationTests : GuildSceneFixture
         int models = Object.FindObjectsByType<Transform>().Count(t => t.parent == null && (t.position - display).sqrMagnitude < 0.01f);
         if (models != 0) Problem($"{models} weapon models left on the empty display stand");
         Debug.Log($"[QA] display: sold {stored} weapons for {guild.Copper - copperBefore} copper");
+
+        // The reports (L) and the wall of deeds (M) panels open and close; an error drawing them fails the test.
+        foreach (var key in new[] { Key.L, Key.M, Key.M })
+        {
+            yield return Press(key);
+            yield return null;
+        }
+        if (Game.Reports.Count == 0) Problem("the reports panel has nothing to show");
 
         CheckTerritory(problems);
         Assert.IsEmpty(problems, string.Join("\n", problems));

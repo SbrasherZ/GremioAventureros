@@ -75,11 +75,12 @@ public partial class GuildBootstrap
                 Retire(leaving, name);
             }
             pendingSummons.RemoveAt(0);
-            var adventurer = new Adventurer(name) { Class = type, ViewerId = userId };
+            // Traits from the user id: the same viewer always gets the same personality.
+            var adventurer = new Adventurer(name) { Class = type, ViewerId = userId, Traits = guild.RollTraits(SaveFormat.StableHash(userId)) };
             guild.Adventurers.Add(adventurer);
-            Spawn(adventurer);
-            Log($"{name} fue invocado desde el chat");
-            Reply(name, $"llegaste al gremio: {DisplayText.Of(type)} de rango F, nivel 1. Usa !mision o !grupo{note}");
+            Say(Spawn(adventurer), "arrival");
+            Log($"{name} fue invocado desde el chat{TraitList(adventurer, " ({0})")}");
+            Reply(name, $"llegaste al gremio: {DisplayText.Of(type)} de rango F, nivel 1{TraitList(adventurer, " ({0})")}. Usa !mision o !grupo{note}");
             Save();
         }
     }
@@ -99,6 +100,7 @@ public partial class GuildBootstrap
     {
         var a = npc.Data;
         guild.Adventurers.Remove(a);
+        guild.Forget(a);
         var left = new List<Weapon>();
         foreach (var w in new[] { a.MainHand, a.OffHand }) if (w != null) left.Add(w);
         guild.Storage.AddRange(left);
@@ -109,8 +111,9 @@ public partial class GuildBootstrap
             + (a.Copper > 0 ? $"; se lleva sus {Currency.Format(a.Copper)}" : ""));
     }
 
-    static string Status(AdventurerNpc n) =>
-        $"ya tienes a {n.Data.Name}: {DisplayText.Of(n.Data.Class)} de rango {n.Data.Rank}, nivel {n.Data.Level}{(n.Data.IsHero ? ", Héroe" : "")}; {Doing(n)}";
+    string Status(AdventurerNpc n) =>
+        $"ya tienes a {n.Data.Name}: {DisplayText.Of(n.Data.Class)} de rango {n.Data.Rank}, nivel {n.Data.Level}{(n.Data.IsHero ? ", Héroe" : "")}"
+        + $"{TraitList(n.Data, " ({0})")}; {Doing(n)}";
 
     static string Doing(AdventurerNpc n) => n.Current switch
     {
@@ -122,13 +125,14 @@ public partial class GuildBootstrap
         _ => "vuelve al salón",
     };
 
-    // One line per return: the result and whatever changed for them.
-    void ReportToViewer(Adventurer a, Mission m, MissionResult result, int levelBefore, Rank rankBefore, Weapon found)
+    // One message per return: the result, whatever changed for them, and the narrated report when there is one.
+    void ReportToViewer(Adventurer a, Mission m, MissionResult result, int levelBefore, Rank rankBefore, Weapon found, string story)
     {
         string text = $"«{m.Name}»: {DisplayText.Of(result)}";
         if (a.Rank > rankBefore) text += $"; asciende a rango {a.Rank}";
         else if (a.Level > levelBefore) text += $"; sube a nivel {a.Level}" + (a.IsHero ? ": ¡ahora es Héroe!" : "");
         if (found != null) text += $"; halló {DisplayText.WeaponName(found)} [{DisplayText.Of(found.Rarity)}]";
+        if (story != null) text += $". {story}";
         TellViewer(a, text);
     }
 

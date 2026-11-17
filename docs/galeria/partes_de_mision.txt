@@ -1,0 +1,105 @@
+﻿[Lyra · Encargo de rango F · Exito] Lyra volvió del camino del molino con el contrato firmado y una historia que nadie pidió. Lyra prefiere trabajar sin compañía, y en el camino del molino se notó: nadie le estorbó.
+[Dorian · Encargo de rango F · Exito] Dorian volvió del camino del molino con el encargo cumplido y sin rastro de los slimes.
+[Tobias · Encargo de rango F · Exito] Escolta cumplida: la carga llegó entera y Tobias jura que el carro tenía mala voluntad. Nivel 4: Tobias siente que ya puede con los goblins. No es cierto todavía.
+[Haruto · Encargo de rango F · Fracaso] La granja de los Ortiz ganó esta vez. Haruto ya está planeando la revancha. Haruto llevó pociones de más «por si acaso». Hicieron falta.
+[Lyra · Encargo de rango F · Exito] Lyra espantó a las setas escupidoras del camino del molino y trajo el papel firmado por el capataz. Nivel 6 para Lyra. La ventana de estado no deja de brillar.
+[Haruto · Encargo de rango F · Exito] Haruto cumplió el encargo en la granja de los Ortiz y volvió antes de que se enfriara la sopa. Haruto anunció que todo saldría mal. No salió mal. Haruto no parece feliz.
+[Dorian · Encargo de rango F · Fracaso] Dorian volvió del camino del molino sin el encargo cumplido y con barro hasta las rodillas.
+[Tobias · Encargo de rango F · Exito] Encargo resuelto en el puente de Vado Gris. Tobias cobra 1p y pide que la próxima vez avisen del barro.
+[Haruto · Encargo de rango F · Exito] Escolta cumplida: la carga llegó entera y Haruto jura que el carro tenía mala voluntad.
+[Lyra · Encargo de rango F · Exito] Lyra volvió del camino del molino con el contrato firmado y una historia que nadie pidió.
+[Tobias · Encargo de rango F · Exito] Encargo resuelto en el puente de Vado Gris. Tobias cobra 1p y pide que la próxima vez avisen del barro. Tobias abrió un cofre al azar en la oscuridad. Tenía Bastón de acero del verdugo. Claro que sí.
+[Dorian · Encargo de rango F · Exito] Dorian espantó a los goblins de la granja de los Ortiz y trajo el papel firmado por el capataz.
+[Kaede · Encargo de rango F · Exito] Kaede volvió del camino del molino con el contrato firmado y una historia que nadie pidió.
+[Tobias · Encargo de rango F · Exito] Tobias volvió de la granja de los Ortiz con el encargo cumplido y sin rastro de los lobos.
+[Mira · Encargo de rango F · Fracaso] Fracaso en la granja de los Ortiz. Quien salió ganando fue el slime, que se quedó con la merienda de Mira.
+[Dorian · Encargo de rango F · Exito] Encargo resuelto en la granja de los Ortiz. Dorian cobra 1p y pide que la próxima vez avisen del barro.
+[Kaede · Encargo de rango F · Exito] Kaede cumplió el encargo en el camino del molino y volvió antes de que se enfriara la sopa.
+[Tobias · Encargo de rango F · Fracaso] Escolta fallida: el carro llegó, pero vacío. Tobias no quiere hablar del tema.
+[Mira · Encargo de rango F · Exito] Mira cumplió el encargo en el puente de Vado Gris y volvió antes de que se enfriara la sopa.
+[Sen · Encargo de rango F · Exito] Escolta cumplida: la carga llegó entera y Sen jura que el carro tenía mala voluntad.
+[Tobias · Encargo de rango F · Fracaso] Escolta fallida: el carro llegó, pero vacío. Tobias no quiere hablar del tema. Tobias se negó a usar una poción «de ese nivel». Después la usó.
+[Grupo de 4 · Limpiar mazmorra de rango F · Fracaso] La Mina Vieja de Sauce ganó esta vez. Mira ya está planeando la revancha. Mira no dejó que nadie del grupo se desanimara. Con cuatro, eso es mucho trabajo.
+[Dorian · Encargo de rango F · Exito] Dorian espantó a los jabalíes espinosos de la granja de los Ortiz y trajo el papel firmado por el capataz.
+[Tobias · Encargo de rango F · Exito] Tobias volvió del camino del molino con el encargo cumplido y sin rastro de los lobos. Nivel 4: Tobias siente que ya puede con los lobos. No es cierto todavía.
+[Kaede · Encargo de rango F · Exito] Encargo resuelto en el camino del molino. Kaede cobra 1p y pide que la próxima vez avisen del barro. Kaede quería llevarse la carne del lobo «para probarla». El almacén dice que no.
+[Mira · Encargo de rango F · Fracaso] Mira volvió de la granja de los Ortiz sin el encargo cumplido y con barro hasta las rodillas.
+[Tobias · Encargo de rango F · Exito] Tobias cumplió el encargo en el camino del molino y volvió antes de que se enfriara la sopa.
+[Dorian · Encargo de rango F · Exito] Dorian volvió de la granja de los Ortiz con el contrato firmado y una historia que nadie pidió. Dorian prefiere trabajar sin compañía, y en la granja de los Ortiz se notó: nadie le estorbó.
+[Kaede · Encargo de rango F · Fracaso] Fracaso en la granja de los Ortiz. Quien salió ganando fue el lobo, que se quedó con la merienda de Kaede.
+[Grupo de 4 · Limpiar mazmorra de rango F · Fracaso] Mira, Sen, Lyra y Aldric se perdieron en la Bodega de los Tres Barriles. Literalmente. Encontraron la salida a la hora de la cena.
+[Grupo de 3 · Limpiar mazmorra de rango F · Exito] Haruto, Tobias y Dorian cumplieron en la Madriguera del Arroyo. El tablón tiene un papel menos y la taberna, unos clientes más. Haruto levantó el ánimo del grupo cuando las setas escupidoras los rodearon. Ayudó más que la poción.
+[Lyra · Encargo de rango F · Exito] Escolta cumplida: la carga llegó entera y Lyra jura que el carro tenía mala voluntad. Lyra le arrebató Báculo de acero de la tormenta al lobo. Ahora el arma tiene historia.
+[Grupo de 3 · Limpiar mazmorra de rango F · Fracaso] La puerta del núcleo de la Mina Vieja de Sauce no se abrió para Kaede, Sen y Mira. Mañana será otro día.
+[Dorian · Encargo de rango F · Exito] Dorian espantó a las setas escupidoras de la granja de los Ortiz y trajo el papel firmado por el capataz.
+[Grupo de 1 · Limpiar mazmorra de rango F · Fracaso] Aldric volvió de la Madriguera del Arroyo con la placa y nada más. A veces alcanza.
+[Grupo de 2 · Limpiar mazmorra de rango F · Exito] Haruto y Tobias volvieron de la Madriguera del Arroyo sin un rasguño y con el contrato cumplido. «¡Ya casi!», dijo Tobias en la primera sala. Lo repitió en las siete siguientes.
+[Lyra · Encargo de rango F · Exito] Encargo resuelto en el puente de Vado Gris. Lyra cobra 1p y pide que la próxima vez avisen del barro.
+[Sen · Encargo de rango F · Exito] Escolta cumplida: la carga llegó entera y Sen jura que el carro tenía mala voluntad.
+[Grupo de 4 · Limpiar mazmorra de rango F · Exito] Otro núcleo menos para el Rey Demonio, cortesía de Mira, Dorian, Kaede y Aldric. Mira y Kaede empiezan a buscarse en el tablón. Salir juntos ya no es casualidad.
+[Lyra · Encargo de rango F · Exito] Lyra volvió del puente de Vado Gris con el encargo cumplido y sin rastro de los slimes. Nivel 8 para Lyra. La ventana de estado no deja de brillar.
+[Grupo de 3 · Limpiar mazmorra de rango F · Exito] Contrato cumplido. Sen dice que fue fácil; Tobias dice que no. Sen sacó Daga de mithril de las llamas de lo más hondo de la Cueva de Goteo. Hay fila en el gremio para ver el arma de cerca.
+[Mira · Encargo de rango F · Exito] Mira volvió de la granja de los Ortiz con el encargo cumplido y sin rastro de los slimes.
+[Grupo de 4 · Limpiar mazmorra de rango F · Exito] Las setas escupidoras de la Mina Vieja de Sauce ya no van a molestar a nadie. Dorian, Kaede, Aldric y Lyra vuelven a cobrar. Aldric se adelantó a explorar sin nadie. Volvió con el mapa y sin decir una palabra.
+[Haruto · Encargo de rango F · Exito] Haruto volvió de la granja de los Ortiz con el encargo cumplido y sin rastro de los goblins.
+[Grupo de 2 · Limpiar mazmorra de rango F · Exito] Sen selló el núcleo de la Cueva de Goteo mientras Tobias cubría la puerta. Trabajo limpio. Sen lleva la cuenta: con esta, le debe una menos a la Cueva de Goteo.
+[Aldric · Encargo de rango F · Fracaso] El puente de Vado Gris ganó esta vez. Aldric ya está planeando la revancha.
+[Grupo de 4 · Limpiar mazmorra de rango F · Exito] Lyra, Mira, Dorian y Kaede limpiaron la Bodega de los Tres Barriles en tiempo récord. El vigía no lo va a creer. Kaede quería llevarse la carne del goblin «para probarla». El almacén dice que no.
+[Grupo de 3 · Limpiar mazmorra de rango F · Exito] Misión cumplida en la Bodega de los Tres Barriles. Cobran 1p 21c cada uno y nadie pregunta por las abolladuras. Sen se escondió detrás de un barril en la primera sala. El barril aguantó bien.
+[Tobias · Encargo de rango F · Exito] Tobias cumplió el encargo en el puente de Vado Gris y volvió antes de que se enfriara la sopa.
+[Grupo de 4 · Limpiar mazmorra de rango F · Exito] La Bodega de los Tres Barriles: sellada. Bajas: ninguna. Orgullo: excesivo. Mira no dejó que nadie del grupo se desanimara. Con cuatro, eso es mucho trabajo.
+[Sen · Encargo de rango F · Exito] Sen volvió del camino del molino con el contrato firmado y una historia que nadie pidió.
+[Tobias · Encargo de rango F · Exito] Tobias espantó a los lobos de la granja de los Ortiz y trajo el papel firmado por el capataz. Hallazgo Epico para Tobias: Bastón de mithril del viento. Esta noche invita la casa.
+[Grupo de 4 · Limpiar mazmorra de rango F · Exito] Aldric, Haruto, Lyra y Mira sacaron a las setas escupidoras de la Mina Vieja de Sauce a fuerza de paciencia y pociones. Haruto se durmió en la sala de descanso. El grupo siguió adelante y después volvió por Haruto.
+[Dorian · Encargo de rango F · Exito] Encargo resuelto en el puente de Vado Gris. Dorian cobra 1p y pide que la próxima vez avisen del barro. Dorian prefiere trabajar sin compañía, y en el puente de Vado Gris se notó: nadie le estorbó.
+[Grupo de 1 · Limpiar mazmorra de rango F · Fracaso] Kaede volvió de la Mina Vieja de Sauce con la placa y nada más. A veces alcanza.
+[Grupo de 4 · Limpiar mazmorra de rango F · Exito] Sen, Tobias, Aldric y Lyra volvieron de la Mina Vieja de Sauce sin un rasguño y con el contrato cumplido. «¡Ya casi!», dijo Tobias en la primera sala. Lo repitió en las siete siguientes.
+[Dorian · Encargo de rango F · Exito] Escolta cumplida: la carga llegó entera y Dorian jura que el carro tenía mala voluntad. Dorian trajo Ballesta de hierro del verdugo. Dice que fue un regalo del slime. Nadie le cree.
+[Kaede · Encargo de rango F · Exito] Kaede volvió del puente de Vado Gris con el encargo cumplido y sin rastro de los goblins. Kaede encontró Ballesta de acero de la escarcha en un cofre del puente de Vado Gris. Rareza sin tasar; ánimo por las nubes.
+[Grupo de 2 · Limpiar mazmorra de rango F · Exito] Mira y Haruto cumplieron en la Bodega de los Tres Barriles. El tablón tiene un papel menos y la taberna, unos clientes más. Mira y Haruto empiezan a buscarse en el tablón. Salir juntos ya no es casualidad.
+[Aldric · Encargo de rango F · Exito] Aldric volvió del puente de Vado Gris con el encargo cumplido y sin rastro de los jabalíes espinosos. Aldric huyó del jabalí espinoso, tropezó y ganó la pelea sin querer.
+[Grupo de 4 · Misión de ascenso de rango F · Exito] Sen sube a rango E. Las bromas de la taberna tendrán que cambiar. Tobias levantó el ánimo del grupo cuando los slimes los rodearon. Ayudó más que la poción.
+[Grupo de 4 · Limpiar mazmorra de rango F · Exito] Contrato cumplido. Kaede dice que fue fácil; Haruto dice que no. Aldric prefería ir sin compañía, y se nota: el grupo ni vio pelear a Aldric.
+[Dorian · Encargo de rango E · Exito] Dorian volvió de la ruta de las caravanas con el contrato firmado y una historia que nadie pidió. Cofre trampa en la ruta de las caravanas: mordió a Dorian. El cofre de al lado sí tenía Ballesta de hierro de la escarcha.
+[Grupo de 3 · Limpiar mazmorra de rango E · Exito] Las arañas tejedoras de la Torre Hundida ya no van a molestar a nadie. Tobias, Sen y Lyra vuelven a cobrar. Lyra se comió el pan de viaje de todo el grupo antes de la segunda sala.
+[Grupo de 4 · Misión de ascenso de rango F · Exito] ¡Mira superó el examen del Registro! Placa nueva: rango E. Después de la Madriguera del Arroyo, Haruto y Mira ya se cuentan como amigos.
+[Lyra · Encargo de rango E · Exito] Lyra cumplió el encargo en el aserradero del norte y volvió antes de que se enfriara la sopa. Lyra quería llevarse la carne de la araña tejedora «para probarla». El almacén dice que no.
+[Grupo de 3 · Limpiar mazmorra de rango E · Exito] Otro núcleo menos para el Rey Demonio, cortesía de Dorian, Tobias y Sen. Sen lleva la cuenta: con esta, le debe una menos a la Ciénaga Gris.
+[Mira · Encargo de rango E · Fracaso] El aserradero del norte ganó esta vez. Mira ya está planeando la revancha.
+[Dorian · Encargo de rango E · Exito] Dorian espantó a los esqueletos del aserradero del norte y trajo el papel firmado por el capataz.
+[Grupo de 4 · Limpiar mazmorra de rango E · Fracaso] Retirada ordenada de la Cripta de los Faroles. Lyra insiste en que fue «estratégica». Haruto no dejó que nadie del grupo se desanimara. Con cuatro, eso es mucho trabajo.
+[Grupo de 2 · Limpiar mazmorra de rango E · Exito] La Torre Hundida quedó sellada. Tobias trae el informe; los demás traen hambre. Sen sacó Estoque de oricalco de la escarcha de lo más hondo de la Torre Hundida. Hay fila en el gremio para ver el arma de cerca.
+[Dorian · Encargo de rango E · Exito] Encargo resuelto en la ruta de las caravanas. Dorian cobra 2p y pide que la próxima vez avisen del barro.
+[Grupo de 4 · Limpiar mazmorra de rango E · Exito] Mira, Lyra, Aldric y Haruto entraron a la Torre Hundida a toda prisa y salieron con la misma prisa, pero con el núcleo sellado.
+[Kaede · Encargo de rango E · Exito] Kaede espantó a los esqueletos del aserradero del norte y trajo el papel firmado por el capataz. Kaede sube a nivel 18 y ya está mirando el siguiente.
+[Grupo de 2 · Limpiar mazmorra de rango E · Fracaso] La puerta del núcleo de la Ciénaga Gris no se abrió para Sen y Tobias. Mañana será otro día. Tobias se negó a usar una poción «de ese nivel». Después la usó.
+[Lyra · Encargo de rango E · Fracaso] Fracaso en el aserradero del norte. Quien salió ganando fue el hobgoblin, que se quedó con la merienda de Lyra.
+[Grupo de 2 · Limpiar mazmorra de rango E · Fracaso] Las arañas tejedoras eran más de lo que decía el informe. Dorian y Aldric hicieron bien en volver. Con solo Dorian al lado, Aldric rindió el doble. Más gente le estorba.
+[Mira · Encargo de rango E · Exito] Mira volvió de la ruta de las caravanas con el encargo cumplido y sin rastro de los bandidos. Nivel 20: Mira siente que ya puede con los bandidos. No es cierto todavía.
+[Tobias · Encargo de rango E · Exito] Escolta cumplida: la carga llegó entera y Tobias jura que el carro tenía mala voluntad. Tobias corrigió al vigía, al recepcionista y al esqueleto, en ese orden.
+[Grupo de 3 · Limpiar mazmorra de rango E · Exito] La Cripta de los Faroles: sellada. Bajas: ninguna. Orgullo: excesivo.
+[Grupo de 3 · Limpiar mazmorra de rango E · Exito] Aldric selló el núcleo de la Torre Hundida mientras Dorian cubría la puerta. Trabajo limpio. Después de la Torre Hundida, Aldric le guarda a Dorian el mejor sitio de la mesa.
+[Mira · Encargo de rango E · Exito] Mira volvió del aserradero del norte con el contrato firmado y una historia que nadie pidió. Mira trajo Calavera de acero del verdugo. Dice que fue un regalo del bandido. Nadie le cree.
+[Grupo de 4 · Limpiar mazmorra de rango E · Exito] Sen, Tobias, Haruto y Kaede sacaron a los bandidos de la Cripta de los Faroles a fuerza de paciencia y pociones.
+[Lyra · Encargo de rango E · Exito] Escolta cumplida: la carga llegó entera y Lyra jura que el carro tenía mala voluntad.
+[Grupo de 4 · Limpiar mazmorra de rango E · Exito] Misión cumplida en la Torre Hundida. Cobran 2p 40c cada uno y nadie pregunta por las abolladuras. Mira levantó el ánimo del grupo cuando las arañas tejedoras los rodearon. Ayudó más que la poción.
+[Tobias · Encargo de rango E · Exito] Tobias cumplió el encargo en la ruta de las caravanas y volvió antes de que se enfriara la sopa.
+[Grupo de 2 · Limpiar mazmorra de rango E · Exito] Los bandidos de la Ciénaga Gris ya no van a molestar a nadie. Kaede y Haruto vuelven a cobrar. Kaede y Haruto brindaron en la taberna por la misión. Después por la anterior. Después por todas.
+[Lyra · Encargo de rango E · Exito] Lyra volvió del aserradero del norte con el contrato firmado y una historia que nadie pidió. Lyra quería llevarse la carne del hombre lagarto «para probarla». El almacén dice que no.
+[Grupo de 4 · Limpiar mazmorra de rango E · Exito] Sen, Aldric, Dorian y Mira limpiaron la Cripta de los Faroles en tiempo récord. El vigía no lo va a creer.
+[Tobias · Encargo de rango E · Exito] Tobias cumplió el encargo en el aserradero del norte y volvió antes de que se enfriara la sopa. Cofre trampa en el aserradero del norte: mordió a Tobias. El cofre de al lado sí tenía Bastón de plata del verdugo.
+[Grupo de 3 · Limpiar mazmorra de rango E · Exito] Contrato cumplido. Haruto dice que fue fácil; Kaede dice que no. Haruto y Lyra pelearon espalda con espalda. Algo cambió entre los dos.
+[Grupo de 4 · Limpiar mazmorra de rango E · Exito] Otro núcleo menos para el Rey Demonio, cortesía de Sen, Dorian, Tobias y Aldric. «¡Ya casi!», dijo Tobias en la primera sala. Lo repitió en las siete siguientes.
+[Mira · Encargo de rango E · Exito] Encargo resuelto en la ruta de las caravanas. Mira cobra 2p y pide que la próxima vez avisen del barro.
+[Kaede · Encargo de rango E · Exito] Kaede espantó a las arañas tejedoras del aserradero del norte y trajo el papel firmado por el capataz. Kaede sube a nivel 26 y ya está mirando el siguiente.
+[Mira · Encargo de rango E · Exito] Encargo resuelto en la ruta de las caravanas. Mira cobra 2p y pide que la próxima vez avisen del barro.
+[Grupo de 4 · Limpiar mazmorra de rango E · Exito] Lyra, Haruto, Aldric y Sen volvieron de la Ciénaga Gris sin un rasguño y con el contrato cumplido.
+[Grupo de 2 · Limpiar mazmorra de rango E · Exito] Dorian y Tobias entraron a la Torre Hundida a toda prisa y salieron con la misma prisa, pero con el núcleo sellado. Tobias se negó a usar una poción «de ese nivel». Después la usó.
+[Kaede · Encargo de rango E · Exito] Kaede volvió de la ruta de las caravanas con el encargo cumplido y sin rastro de los hobgoblins. Nivel 27 para Kaede. La ventana de estado no deja de brillar.
+[Grupo de 4 · Limpiar mazmorra de rango E · Exito] La Cripta de los Faroles quedó sellada. Haruto trae el informe; los demás traen hambre.
+[Grupo de 3 · Limpiar mazmorra de rango E · Exito] La Torre Hundida: sellada. Bajas: ninguna. Orgullo: excesivo. Dorian y Tobias ya se entienden sin hablar: en la Torre Hundida se notó en cada sala.
+[Kaede · Encargo de rango E · Exito] Kaede volvió del aserradero del norte con el encargo cumplido y sin rastro de los hombres lagarto. Kaede llegó al nivel 28.
+[Aldric · Encargo de rango E · Fracaso] La ruta de las caravanas ganó esta vez. Aldric ya está planeando la revancha. Aldric prefiere trabajar sin compañía, y en la ruta de las caravanas se notó: nadie le estorbó.
+[Grupo de 3 · Limpiar mazmorra de rango E · Exito] Sen, Haruto y Mira cumplieron en la Ciénaga Gris. El tablón tiene un papel menos y la taberna, unos clientes más. Haruto y Mira ya son inseparables. El tablón tendrá que acostumbrarse a ver sus nombres en el mismo papel.
+[Lyra · Encargo de rango E · Exito] Escolta cumplida: la carga llegó entera y Lyra jura que el carro tenía mala voluntad. Nivel 30: Lyra siente que ya puede con las arañas tejedoras. No es cierto todavía.
+[Grupo de 2 · Misión de ascenso de rango E · Exito] Tobias y Dorian aprobaron la misión de ascenso. La taberna invita (el Jefe paga). Tobias y Dorian brindaron en la taberna por la misión. Después por la anterior. Después por todas.

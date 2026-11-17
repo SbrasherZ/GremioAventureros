@@ -19,6 +19,7 @@ public class AdventurerNpc : MonoBehaviour
     public List<AdventurerNpc> Party; // companions on the current dungeon, including this one; null if going solo
     public Order Pending; // what its viewer asked for, until it reaches the counter
     public bool IsViewer => Data.ViewerId != null; // commanded from the chat: never goes to the counter on its own
+    public float RestBoost = 1; // one-off factor on the next rest: some traits sulk after the Boss rejects their party
     GuildBootstrap guild;
     State state;
     Vector3 target;
@@ -100,7 +101,8 @@ public class AdventurerNpc : MonoBehaviour
             case State.Returning:
                 if (target == Door) { Rest(); break; } // back inside: now to a resting spot
                 state = State.Idle;
-                wait = Random.Range(3f, 9f);
+                wait = Random.Range(3f, 9f) * (float)guild.Guild.RestFactor(Data) * RestBoost; // traits: the lazy rest longer
+                RestBoost = 1;
                 break;
         }
     }

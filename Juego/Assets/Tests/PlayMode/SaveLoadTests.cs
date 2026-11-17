@@ -79,8 +79,9 @@ public class SaveLoadTests : GuildSceneFixture
     }
 
     static string Snapshot(Guild g) => string.Join("\n",
-        new[] { $"{g.Copper} {g.Debt} {g.ResourceValue} " + string.Join(",", Enum.GetValues(typeof(Building)).Cast<Building>().Select(g.BuiltCount)) }
-            .Concat(g.Adventurers.Select(a => $"{a.Name} {a.Class} {a.Rank} {a.Level} {a.Experience} {a.AscensionCooldown} {a.Copper} {a.Gear} {Describe(a.MainHand)} {Describe(a.OffHand)}"))
+        new[] { $"{g.Copper} {g.Debt} {g.ResourceValue} {g.Rank} {g.Reputation} {g.Deeds.Count} " + string.Join(",", Enum.GetValues(typeof(Building)).Cast<Building>().Select(g.BuiltCount)) }
+            .Concat(g.Adventurers.Select(a => $"{a.Name} {a.Class} {a.Rank} {a.Level} {a.Experience} {a.AscensionCooldown} {a.Copper} {a.Gear} {Describe(a.MainHand)} {Describe(a.OffHand)} "
+                + string.Join("+", a.Traits ?? Enumerable.Empty<string>()) + " " + string.Join(",", g.Adventurers.Select(b => g.Affinity(a, b)))))
             .Concat(g.Storage.Select(Describe)));
 
     static string Describe(Weapon s) => s == null ? "-" : $"{s.Family} {s.BlueprintSeed}/{s.ValueSeed} {s.Rarity} {s.Damage} {s.EstimatedValue} {s.AppraisedValue}";

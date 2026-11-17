@@ -88,3 +88,21 @@ Para revisar:
 - Precios de la decoración: 10 a 120 de cobre, sin efecto de juego.
 
 Cambio de orden de la cola: los enemigos por variación (punto 3) se hacen junto con el prototipo de combate (punto 7), donde se ven. Se agrega un punto nuevo: figuras de aventurero en lugar de cápsulas.
+
+### Código 3 — rasgos, partes de misión y rango del gremio — terminado
+Pruebas: 67 de reglas y 10 en modo Play, en verde, sin avisos. Muestra de 105 partes reales de una simulación: `docs/galeria/partes_de_mision.txt`.
+
+- **Rasgos**: cada aventurero tiene 2 de 16 (Cobarde, Temerario, Codicioso, Leal, Glotón, Perezoso, Fanfarrón, Orgulloso, Rencoroso, Optimista, Agorero, Suertudo, Protector, Solitario, Nostálgico, Entendido), cada uno con un efecto chico. Los de un viewer salen de su usuario, así siempre son los mismos. Tope de ±8 puntos sobre la probabilidad.
+- **Relaciones**: afinidad entre cada par, que cambia al compartir misiones; amigos y rivales dan un bono o una penalización chicos.
+- **Partes narrados**: 200 plantillas en `Juego/Assets/Resources/Narrativa.json`, editable sin tocar código. Cerca del 44 % de los partes trae un momento de rasgo o de relación. Español neutro con "tú".
+- **Rango del gremio**: F a S por reputación con la Corona. Limita el tier más alto de mazmorras que ofrece la Corona y mejora los préstamos.
+- **Teclas nuevas**: L abre los últimos partes, M el muro de hazañas.
+- Partidas viejas se convierten (formato 6).
+
+Para revisar:
+- No se vio en pantalla: paneles, cartel de ascenso de rango y globos de texto sobre los NPC. Las pruebas solo comprueban que se dibujan sin error.
+- El gremio llega a rango D en 15 minutos, al ritmo de sus aventureros, así que el límite casi no aprieta. ¿Subir los umbrales?
+- ¿El tier de mazmorras debe ser igual al rango del gremio, o rango más uno?
+- Las rarezas salen sin acento en los partes ("Epico").
+- Rasgos y clases están en masculino. ¿Hace falta género por aventurero?
+- Quedaron fuera: deudas, estrés, mentores y muerte.

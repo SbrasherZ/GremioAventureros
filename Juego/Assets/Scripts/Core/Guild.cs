@@ -5,12 +5,12 @@ namespace AdventurersGuild.Core
 {
     // Guild rules. No Unity: must be able to run on a headless server.
     // All randomness comes in through the Random passed in, so the server controls it.
-    public class Guild
+    // Traits, relationships, the guild's own rank and its wall of deeds live in Guild.Story.cs.
+    public partial class Guild
     {
         public int Copper;
         public int ResourceValue; // loose resources handed in by adventurers, not yet sold to the Crown
         public int Debt;
-        public const int Loan = 500, DebtPerLoan = 600; // 20 % interest
         public readonly List<Adventurer> Adventurers = new List<Adventurer>();
         public readonly List<Mission> Board = new List<Mission>();
         internal readonly int[] built = new int[4]; // internal: SaveFormat reads and restores it
@@ -118,44 +118,59 @@ namespace AdventurersGuild.Core
         }
 
         // Only for missions already authorized with Authorize. A dungeon is resolved as a party of one.
-        public MissionResult Resolve(Adventurer a, Mission m, Random rng)
+        public MissionResult Resolve(Adventurer a, Mission m, Random rng) => ResolveAlone(a, m, rng).Result;
+
+        // The same, with everything the mission report needs (see Outcome).
+        public Outcome ResolveAlone(Adventurer a, Mission m, Random rng)
         {
-            if (m.IsDungeon) return Resolve(new[] { a }, m, rng).result;
+            if (m.IsDungeon) return Resolve(new[] { a }, m, rng);
             if (!CanAccept(a, m)) throw new InvalidOperationException("Rank not allowed for this mission");
-            Finished(a);
-            if (rng.NextDouble() < SuccessChance(a, m)) { Pay(new[] { a }, m); return MissionResult.Success; }
-            return Defeat(a, m, rng) ? MissionResult.Defeat : MissionResult.Failure;
+            return Run(new[] { a }, m, SuccessChance(a, m), rng);
         }
 
         // Party dungeon. On failure, each member rolls their defeat separately; Defeat if any of them suffered it.
         // An ascension raises every member one rank on success; on failure nobody ascends and each waits the cooldown.
-        public (MissionResult result, List<Adventurer> defeated) Resolve(IReadOnlyList<Adventurer> party, Mission m, Random rng)
+        public Outcome Resolve(IReadOnlyList<Adventurer> party, Mission m, Random rng)
         {
             if (!m.IsDungeon || party.Count < m.MinParty || party.Count > Mission.MaxParty) throw new InvalidOperationException("Invalid party for this mission");
             foreach (var a in party)
                 if (!CanAccept(a, m)) throw new InvalidOperationException("Rank not allowed for this mission");
+            return Run(party, m, SuccessChance(party, m), rng);
+        }
 
-            var defeated = new List<Adventurer>();
-            bool success = rng.NextDouble() < SuccessChance(party, m);
+        // Traits and relationships nudge the chance by at most TraitSuccessCap; the random draws are the same as without them.
+        Outcome Run(IReadOnlyList<Adventurer> party, Mission m, double baseChance, Random rng)
+        {
+            var o = new Outcome();
+            o.Modifier = SuccessModifier(party, m, o.Moments);
+            o.Chance = Math.Clamp(baseChance + o.Modifier, 0.05, 0.95);
+            double roll = rng.NextDouble();
+            bool success = roll < o.Chance;
+            o.Decisive = success != roll < baseChance;
             foreach (var a in party) Finished(a);
             if (success)
             {
-                Pay(party, m);
+                Pay(party, m, o);
                 if (m.IsAscension) foreach (var a in party) a.Ascend();
             }
             else
                 foreach (var a in party)
                 {
                     if (m.IsAscension) a.AscensionCooldown = AscensionCooldownMissions;
-                    if (Defeat(a, m, rng)) defeated.Add(a);
+                    if (Defeat(a, party, m, rng, o)) o.Defeated.Add(a);
                 }
-            return (success ? MissionResult.Success : defeated.Count > 0 ? MissionResult.Defeat : MissionResult.Failure, defeated);
+            o.Result = success ? MissionResult.Success : o.Defeated.Count > 0 ? MissionResult.Defeat : MissionResult.Failure;
+            NotePreferences(party, m, o);
+            Relate(party, m, o);
+            o.Reputation = ReputationFor(m, o.Result);
+            Earn(o.Reputation);
+            return o;
         }
 
         static void Finished(Adventurer a) { if (a.AscensionCooldown > 0) a.AscensionCooldown--; }
 
         // The Crown pays the contract (reward + Commission); the reward is split evenly and the guild keeps the rest.
-        void Pay(IReadOnlyList<Adventurer> party, Mission m)
+        void Pay(IReadOnlyList<Adventurer> party, Mission m, Outcome o)
         {
             int contract = (int)Math.Round(m.Reward * (1 + Commission));
             // The debt withholding is at most half the guild's share: adventurers are paid in full and the till does not go down.
@@ -163,15 +178,25 @@ namespace AdventurersGuild.Core
             Copper -= m.Reward;
             for (int i = 0; i < party.Count; i++)
             {
-                party[i].Copper += m.Reward / party.Count + (i < m.Reward % party.Count ? 1 : 0);
+                int share = m.Reward / party.Count + (i < m.Reward % party.Count ? 1 : 0);
+                party[i].Copper += share;
                 party[i].GainExperience(ExperienceFor(party[i], m));
+                SpendAtTavern(party[i], share, o);
             }
         }
 
-        // Only a mission above their rank can cost them their gear, and more so the higher it is.
-        static bool Defeat(Adventurer a, Mission m, Random rng)
+        // Only a mission above their rank can cost them their gear, and more so the higher it is. Traits and a friend in the party
+        // scale that chance; when the scaling is what kept their gear, the outcome says who saved them.
+        bool Defeat(Adventurer a, IReadOnlyList<Adventurer> party, Mission m, Random rng, Outcome o)
         {
-            if (rng.NextDouble() >= DefeatPerRank * ((int)m.Rank - (int)a.Rank)) return false;
+            double chance = DefeatPerRank * ((int)m.Rank - (int)a.Rank);
+            double roll = rng.NextDouble();
+            var (factor, saver) = DefeatFactor(a, party);
+            if (roll >= chance * factor)
+            {
+                if (roll < chance && saver != null) { saver.Decisive = true; o.Moments.Add(saver); }
+                return false;
+            }
             a.Gear = 0;
             a.MainHand = a.OffHand = null;
             return true;
@@ -183,17 +208,25 @@ namespace AdventurersGuild.Core
         // After a successful mission: a weapon of one of their class's families may drop (better rarity at higher rank).
         // The adventurer keeps the best pair of hands they can wield out of what they hold and the find, and sells the rest
         // to the guild at 30 % of its value.
-        public Weapon DistributeLoot(Adventurer a, Mission m, Random rng)
+        // Loot traits: more chance of a drop, or extra rarity rolls; outcome, when given, hears when they came into play.
+        public Weapon DistributeLoot(Adventurer a, Mission m, Random rng, Outcome o = null)
         {
-            if (rng.NextDouble() >= 0.5) return null;
+            double extraChance = 0;
+            int baseRolls = (int)m.Rank / 2 + 1, extraRolls = 0;
+            foreach (var t in TraitsOf(a)) { extraChance += t.Loot / 100; extraRolls += Math.Max(0, t.LootRolls); }
+            if (rng.NextDouble() >= Math.Clamp(0.5 + extraChance, 0, 1)) return null;
             var families = ClassWeapons.Of(a.Class);
             Weapon found = null;
-            for (int i = 0; i <= (int)m.Rank / 2; i++)
+            int bestRoll = 0;
+            for (int i = 0; i < baseRolls + extraRolls; i++)
             {
                 var family = families[rng.Next(families.Count)];
                 var candidate = WeaponGenerator.Generate(family, rng.Next());
-                if (found == null || candidate.Rarity > found.Rarity) found = candidate;
+                if (found == null || candidate.Rarity > found.Rarity) { found = candidate; bestRoll = i; }
             }
+            if (o != null)
+                foreach (var t in TraitsOf(a))
+                    if (t.Loot > 0 || (t.LootRolls > 0 && bestRoll >= baseRolls)) o.Moments.Add(new Moment(t.Id, a));
 
             var held = new[] { a.MainHand, a.OffHand, found };
             var (main, off) = BestHands(a, held);
@@ -262,6 +295,7 @@ namespace AdventurersGuild.Core
             return amount - withheld;
         }
 
+        // One loan at a time; its size and interest come with the guild's rank (LoanByRank in Guild.Story.cs).
         public bool TakeLoan()
         {
             if (Debt > 0) return false;
