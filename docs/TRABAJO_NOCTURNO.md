@@ -189,3 +189,15 @@ Para revisar, y esto es lo que más necesita al autor:
 - A la vista, lo más flojo: las manos en primera persona, el reverso del escudo y la animación de ataque de los goblins.
 - La interfaz de la arena no la vio nadie.
 - Dos pruebas fallaron una vez y después pasaron (una de la sala, una del esquive); la causa probable es el azar sin semilla del gremio.
+
+## Pedido del autor (2026-11-17, mediodía)
+Más variedad de armas según el estilo de juego:
+- **A distancia**: además de arcos y ballestas, la **ballesta de repetición** (menos daño por disparo, mucha más cadencia).
+- **Para quien usa maná**: además de bastón, báculo y varita, **libros o grimorios** y un **orbe o bola de cristal**, y objetos de ese estilo.
+Cada tipo con su daño y su velocidad de ataque.
+
+Cola de código, actualizada:
+9. [ ] (en curso) Día de 24 minutos, gremio abierto de noche, misiones nocturnas, compra de recursos y vitrinas
+9b. [ ] Tipos de arma nuevos: ballesta de repetición, grimorio, orbe; con modelo, rasgos y galería; disponibles en la arena
+10. [ ] Revisión visual de la interfaz con capturas reales de pantalla
+11. [ ] Pasada del tester con informe de balance
