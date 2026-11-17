@@ -9,6 +9,7 @@ public static class DisplayText
     static readonly string[] ResultNames = { "Exito", "Fracaso", "Derrota" };
     static readonly string[] BuildingNames = { "Mesa", "TablonMisiones", "CristalTasacion", "Taberna" };
     static readonly string[] DifficultyNames = { "baja", "media", "alta" }; // indices from Guild.EstimateDifficulty
+    static readonly string[] ClassNames = { "Guerrero", "Caballero", "Luchador", "Ladrón", "Tirador", "Hechicero", "Brujo", "Sanador" }; // same order as AdventurerClass
 
     static readonly string[] BladeTypeNames = { "Espada corta", "Espadón", "Sable", "Espada" }; // same order as BladeType
     static readonly string[] MaterialNames = { "Hierro", "Acero", "Plata", "Mithril", "Oricalco", "Adamantita" };
@@ -22,6 +23,7 @@ public static class DisplayText
     public static string Of(Rarity r) => RarityNames[(int)r];
     public static string Of(MissionResult r) => ResultNames[(int)r];
     public static string Of(Building b) => BuildingNames[(int)b];
+    public static string Of(AdventurerClass c) => ClassNames[(int)c];
     public static string Difficulty(int estimate) => DifficultyNames[estimate];
     public static string Effect(int type) => EffectNames[type];
     public static string Passive(int index) => PassiveNames[index];

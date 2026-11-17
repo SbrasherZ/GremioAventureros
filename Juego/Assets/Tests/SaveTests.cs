@@ -26,7 +26,7 @@ namespace AdventurersGuild.Core.Tests
             g.Build(Building.Table);
             g.Build(Building.AppraisalCrystal);
             g.Build(Building.AppraisalCrystal);
-            var veteran = new Adventurer("Mira", Rank.C) { Copper = 321 };
+            var veteran = new Adventurer("Mira", Rank.C) { Copper = 321, Class = AdventurerClass.Healer, Level = 35, AscensionCooldown = 2 };
             veteran.GainExperience(150);
             veteran.Equip(SwordGenerator.Generate(1, null, Rarity.Mythic)); // forced rarity: the seed alone would roll lower
             var rookie = new Adventurer("Bram") { Weapon = SwordGenerator.Generate(5, 9), Gear = 0 }; // gear not tied to the weapon
@@ -36,6 +36,7 @@ namespace AdventurersGuild.Core.Tests
             g.Storage.Add(SwordGenerator.Generate(43));
             Assert.IsTrue(g.Appraise(appraised, new Random(3)));
             g.Board.Add(new Mission("Limpiar mazmorra de rango C", Rank.C, true, 1234, 0.8 + 0.5 * 0.123456789));
+            g.Board.Add(new Mission("Misión de ascenso de rango C", Rank.C, true, 2000, Guild.AscensionDifficulty) { IsAscension = true });
             Assert.AreNotEqual(Rarity.Mythic, SwordGenerator.Generate(1).Rarity, "pick a seed whose natural rarity differs");
 
             var r = RoundTrip(g);
@@ -46,14 +47,50 @@ namespace AdventurersGuild.Core.Tests
             for (int i = 0; i < g.Adventurers.Count; i++)
             {
                 var (a, b) = (g.Adventurers[i], r.Adventurers[i]);
-                Assert.AreEqual((a.Name, a.Rank, a.Experience, a.Copper, a.Gear), (b.Name, b.Rank, b.Experience, b.Copper, b.Gear));
+                Assert.AreEqual((a.Name, a.Class, a.Rank, a.Level, a.Experience, a.AscensionCooldown, a.Copper, a.Gear),
+                    (b.Name, b.Class, b.Rank, b.Level, b.Experience, b.AscensionCooldown, b.Copper, b.Gear));
                 AssertSameSword(a.Weapon, b.Weapon);
             }
+            Assert.AreNotEqual(0, g.Adventurers[0].Experience, "pick experience that does not land on a level");
             Assert.AreEqual(g.Storage.Count, r.Storage.Count);
             for (int i = 0; i < g.Storage.Count; i++) AssertSameSword(g.Storage[i], r.Storage[i]);
             Assert.IsNotNull(r.Storage[0].AppraisedValue);
-            var (m, n) = (g.Board[0], r.Board[0]);
-            Assert.AreEqual((m.Name, m.Rank, m.IsDungeon, m.Reward, m.Difficulty), (n.Name, n.Rank, n.IsDungeon, n.Reward, n.Difficulty));
+            Assert.AreEqual(g.Board.Count, r.Board.Count);
+            for (int i = 0; i < g.Board.Count; i++)
+            {
+                var (m, n) = (g.Board[i], r.Board[i]);
+                Assert.AreEqual((m.Name, m.Rank, m.IsDungeon, m.Reward, m.Difficulty, m.IsAscension), (n.Name, n.Rank, n.IsDungeon, n.Reward, n.Difficulty, n.IsAscension));
+            }
+        }
+
+        [Test]
+        public void VersionOneSaveMigratesToLevelsAndClasses()
+        {
+            const string v1 = "{\"Version\":1,\"Adventurers\":[{\"Name\":\"Aldric\",\"Rank\":0,\"Experience\":60},"
+                + "{\"Name\":\"Mira\",\"Rank\":3,\"Experience\":150},{\"Name\":\"Ren\",\"Rank\":6}]}";
+            var data = SaveFormat.Read(v1);
+            Assert.AreEqual(SaveFormat.Version, data.Version);
+            var g = SaveFormat.Restore(data);
+            var (aldric, mira, ren) = (g.Adventurers[0], g.Adventurers[1], g.Adventurers[2]);
+
+            // Level from the rank (its first level); the old experience is kept and spent on levels: 60 = 25 + 27 + 8.
+            Assert.AreEqual((Rank.F, 3, 8), (aldric.Rank, aldric.Level, aldric.Experience));
+            Assert.AreEqual((Rank.C, 31, 150), (mira.Rank, mira.Level, mira.Experience));
+            Assert.AreEqual((Rank.S, 61), (ren.Rank, ren.Level));
+            Assert.IsTrue(g.Adventurers.TrueForAll(a => a.AscensionCooldown == 0));
+
+            // Class from the name: the same on every load, and not everyone gets the same one.
+            var again = SaveFormat.Restore(SaveFormat.Read(v1));
+            for (int i = 0; i < 3; i++) Assert.AreEqual(g.Adventurers[i].Class, again.Adventurers[i].Class);
+            var names = new[] { "Aldric", "Mira", "Tobias", "Sen", "Kaede", "Haruto", "Lyra", "Dorian" };
+            var classes = new HashSet<AdventurerClass>();
+            foreach (var name in names)
+                classes.Add(SaveFormat.Restore(SaveFormat.Read($"{{\"Version\":1,\"Adventurers\":[{{\"Name\":\"{name}\"}}]}}")).Adventurers[0].Class);
+            Assert.Greater(classes.Count, 2);
+
+            // Version 2 keeps the class it saved, and a level outside the rank is pulled back into it.
+            var v2 = SaveFormat.Restore(SaveFormat.Read("{\"Version\":2,\"Adventurers\":[{\"Name\":\"Aldric\",\"Class\":7,\"Rank\":1,\"Level\":99}]}"));
+            Assert.AreEqual((AdventurerClass.Healer, Rank.E, 20), (v2.Adventurers[0].Class, v2.Adventurers[0].Rank, v2.Adventurers[0].Level));
         }
 
         [Test]
@@ -101,7 +138,7 @@ namespace AdventurersGuild.Core.Tests
             good.Adventurers.Add(new Adventurer("Ana") { Weapon = SwordGenerator.Generate(8) });
             string json = SaveFormat.Write(SaveFormat.Capture(good, new Mission[0]));
             var bad = new[] { json.Substring(0, json.Length / 2), "garbage", "", "null", "{}", "{\"Version\":99,\"Copper\":1}",
-                "{\"Version\":1,\"Storage\":[{\"BlueprintSeed\":1,\"Rarity\":42}]}" };
+                "{\"Version\":1,\"Storage\":[{\"BlueprintSeed\":1,\"Rarity\":42}]}", "{\"Version\":2,\"Adventurers\":[{\"Name\":\"Ana\",\"Class\":42}]}" };
             foreach (var text in bad)
             {
                 var repo = new MemorySaveRepository { Json = text };

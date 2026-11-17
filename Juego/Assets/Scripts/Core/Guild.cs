@@ -39,8 +39,9 @@ namespace AdventurersGuild.Core
         public double Precision => Math.Min(1, 0.5 + 0.15 * BuiltCount(Building.AppraisalCrystal));
         public double Commission => Math.Min(0.4, 0.2 + 0.05 * BuiltCount(Building.Tavern));
 
-        // Any mission accepts its own rank, one below and one above.
-        public bool CanAccept(Adventurer a, Mission m) => Math.Abs((int)a.Rank - (int)m.Rank) <= 1;
+        // Any mission accepts its own rank, one below and one above. An ascension, only those ready to ascend from its rank.
+        public bool CanAccept(Adventurer a, Mission m) =>
+            m.IsAscension ? a.CanAscend && a.Rank == m.Rank : Math.Abs((int)a.Rank - (int)m.Rank) <= 1;
 
         // What the receptionist says about the difficulty within the tier: 0 low, 1 average, 2 high.
         // precision 0..1: chance of being right; if wrong, says one of the other two.
@@ -53,23 +54,45 @@ namespace AdventurersGuild.Core
         public static double SuccessChance(Adventurer a, Mission m) =>
             Math.Clamp(0.7 + 0.2 * ((int)a.Rank - (int)m.Rank) + 0.05 * a.Gear, 0.05, 0.95);
 
-        // Dungeon calibration (same rank, difficulty 1): 1 unarmed ≈ 20 %, 4 unarmed ≈ 59 %, 4 with a 12-damage sword ≈ 89 %.
+        // Dungeon calibration (same rank, difficulty 1, members at the reference level): 1 unarmed ≈ 20 %, 4 unarmed ≈ 59 %,
+        // 4 with a 12-damage sword ≈ 89 %.
         public const double RankScale = 5;        // each rank is worth five of the previous one: two ranks up is nearly impossible
         public const double DamagePerUnit = 8;    // every 8 weapon damage adds what the unarmed member is worth
         public const double SuccessPerUnit = 0.2; // chance of an unarmed member against a dungeon of their rank
         public const double DefeatPerRank = 0.5;  // on failure, chance of losing gear per rank the mission is above them
+        // Level inside the rank moves power by up to half a rank: fresh (1st level) ×0.70, reference (5th) ×1, top (10th) ×1.56,
+        // so the top of a rank is clearly stronger than a fresh one and still weaker than a fresh one of the next rank (×3.50).
+        public const int ReferenceLevelInTier = 5;
+        public const double LevelShare = 0.5;
 
-        public static double Power(Adventurer a) =>
-            Math.Pow(RankScale, (int)a.Rank) * (1 + (a.Weapon?.Damage ?? 0) / DamagePerUnit);
+        public static double Power(Adventurer a)
+        {
+            double levels = a.Level - Adventurer.MinLevel(a.Rank) + 1 - ReferenceLevelInTier;
+            return Math.Pow(RankScale, (int)a.Rank + LevelShare * levels / (Adventurer.LevelsPerTier - 1))
+                * (1 + (a.Weapon?.Damage ?? 0) / DamagePerUnit);
+        }
+
+        // Ascension: difficulty for a full party, above any normal dungeon of the tier (0.8-1.3), and scaled to the members who go:
+        // they are all at the same rank and top level, so headcount is their unarmed power; weapons stay out so they tilt the odds.
+        // Unarmed, any size: ≈ 56 %; everyone with a 12-damage sword ≈ 87 %.
+        public const double AscensionDifficulty = 1.7;
+        public const int AscensionCooldownMissions = 3; // after failing, missions each member must finish before retrying
 
         // Each unit of power equal to the difficulty has SuccessPerUnit to clear it, as independent rolls.
         public static double SuccessChance(IReadOnlyList<Adventurer> party, Mission m)
         {
             double power = 0;
             foreach (var a in party) power += Power(a);
-            double difficulty = Math.Pow(RankScale, (int)m.Rank) * m.Difficulty;
+            double difficulty = Math.Pow(RankScale, (int)m.Rank) * m.Difficulty * (m.IsAscension ? (double)party.Count / Mission.MaxParty : 1);
             return Math.Clamp(1 - Math.Pow(1 - SuccessPerUnit, power / difficulty), 0.05, 0.95);
         }
+
+        // Per member, not split: full for a mission of their rank, half one below, one and a half one above.
+        public const int ExperiencePerRank = 50;
+        static readonly double[] ExperienceByRelativeTier = { 0.5, 1, 1.5 };
+
+        public static int ExperienceFor(Adventurer a, Mission m) =>
+            (int)(ExperiencePerRank * ((int)a.Rank + 1) * ExperienceByRelativeTier[Math.Clamp((int)m.Rank - (int)a.Rank + 1, 0, 2)]);
 
         // Authorizing is free: it only validates the rank and takes the mission off the board.
         public bool Authorize(Adventurer a, Mission m)
@@ -84,25 +107,37 @@ namespace AdventurersGuild.Core
         {
             if (m.IsDungeon) return Resolve(new[] { a }, m, rng).result;
             if (!CanAccept(a, m)) throw new InvalidOperationException("Rank not allowed for this mission");
+            Finished(a);
             if (rng.NextDouble() < SuccessChance(a, m)) { Pay(new[] { a }, m); return MissionResult.Success; }
             return Defeat(a, m, rng) ? MissionResult.Defeat : MissionResult.Failure;
         }
 
         // Party dungeon. On failure, each member rolls their defeat separately; Defeat if any of them suffered it.
+        // An ascension raises every member one rank on success; on failure nobody ascends and each waits the cooldown.
         public (MissionResult result, List<Adventurer> defeated) Resolve(IReadOnlyList<Adventurer> party, Mission m, Random rng)
         {
-            if (!m.IsDungeon || party.Count < 1 || party.Count > Mission.MaxParty) throw new InvalidOperationException("Invalid party for this mission");
+            if (!m.IsDungeon || party.Count < m.MinParty || party.Count > Mission.MaxParty) throw new InvalidOperationException("Invalid party for this mission");
             foreach (var a in party)
                 if (!CanAccept(a, m)) throw new InvalidOperationException("Rank not allowed for this mission");
 
             var defeated = new List<Adventurer>();
             bool success = rng.NextDouble() < SuccessChance(party, m);
-            if (success) Pay(party, m);
+            foreach (var a in party) Finished(a);
+            if (success)
+            {
+                Pay(party, m);
+                if (m.IsAscension) foreach (var a in party) a.Ascend();
+            }
             else
                 foreach (var a in party)
+                {
+                    if (m.IsAscension) a.AscensionCooldown = AscensionCooldownMissions;
                     if (Defeat(a, m, rng)) defeated.Add(a);
+                }
             return (success ? MissionResult.Success : defeated.Count > 0 ? MissionResult.Defeat : MissionResult.Failure, defeated);
         }
+
+        static void Finished(Adventurer a) { if (a.AscensionCooldown > 0) a.AscensionCooldown--; }
 
         // The Crown pays the contract (reward + Commission); the reward is split evenly and the guild keeps the rest.
         void Pay(IReadOnlyList<Adventurer> party, Mission m)
@@ -114,7 +149,7 @@ namespace AdventurersGuild.Core
             for (int i = 0; i < party.Count; i++)
             {
                 party[i].Copper += m.Reward / party.Count + (i < m.Reward % party.Count ? 1 : 0);
-                party[i].GainExperience(50 * ((int)m.Rank + 1));
+                party[i].GainExperience(ExperienceFor(party[i], m));
             }
         }
 

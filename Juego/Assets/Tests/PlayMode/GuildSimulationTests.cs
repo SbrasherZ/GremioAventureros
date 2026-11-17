@@ -28,13 +28,40 @@ public class GuildSimulationTests : GuildSceneFixture
         int turnedAway = 0, requests = 0, approvedByUs = 0;
         bool answered = false, eHeld = false;
         float nextSample = Time.time;
+        // Rank may only change through an ascension logged in the same frame; level stays inside the rank.
+        var rankSeen = guild.Adventurers.ToDictionary(a => a, a => a.Rank);
+        var promoted = new Dictionary<string, Rank>();
+        int logRead = 0;
+        float firstCap = -1, firstAscensionRequest = -1, firstAscensionResolved = -1;
 
         PutBossAt(AtCounter);
         Time.timeScale = TimeScale;
-        float end = Time.time + SimulatedSeconds;
+        float start = Time.time, end = Time.time + SimulatedSeconds;
         while (Time.time < end)
         {
             yield return null;
+
+            for (; logRead < Log.Count; logRead++)
+            {
+                string line = Log[logRead];
+                if (firstAscensionRequest < 0 && Regex.IsMatch(line, @"^Grupo de \d+ pide permiso para Misión de ascenso")) firstAscensionRequest = Time.time - start;
+                if (firstAscensionResolved < 0 && Regex.IsMatch(line, @"^Grupo de \d+ · Misión de ascenso")) firstAscensionResolved = Time.time - start;
+                var ascended = Regex.Match(line, @"ascienden a rango (\w): (.+)$");
+                if (ascended.Success)
+                    foreach (var name in ascended.Groups[2].Value.Split(new[] { ", " }, System.StringSplitOptions.None))
+                        promoted[name] = (Rank)System.Enum.Parse(typeof(Rank), ascended.Groups[1].Value);
+            }
+            foreach (var a in guild.Adventurers)
+            {
+                if (a.Level < Adventurer.MinLevel(a.Rank) || a.Level > Adventurer.MaxLevel(a.Rank)) Problem($"{a.Name} at level {a.Level} with rank {a.Rank}");
+                if (firstCap < 0 && a.Level == Adventurer.MaxLevel(Rank.F)) firstCap = Time.time - start;
+                if (!rankSeen.TryGetValue(a, out var before)) { rankSeen[a] = a.Rank; continue; }
+                if (a.Rank == before) continue;
+                if (!promoted.TryGetValue(a.Name, out var to) || to != a.Rank || a.Rank != before + 1)
+                    Problem($"{a.Name} went from rank {before} to {a.Rank} without an ascension");
+                promoted.Remove(a.Name);
+                rankSeen[a] = a.Rank;
+            }
 
             // The Boss: approves every party request at the counter, except the 2nd (rejected) and the 3rd (left to time out).
             if (eHeld)
@@ -95,7 +122,7 @@ public class GuildSimulationTests : GuildSceneFixture
             {
                 nextSample += 60;
                 Debug.Log($"[QA] t={Time.time:0}s copper={guild.Copper} board={guild.Board.Count} storage={guild.Storage.Count} "
-                    + "ranks=" + string.Join(",", guild.Adventurers.Select(a => a.Rank))
+                    + "ranks=" + string.Join(",", guild.Adventurers.Select(a => $"{a.Rank}{a.Level}{(a.AscensionCooldown > 0 ? "w" : "")}"))
                     + " adventurerCopper=" + string.Join(",", guild.Adventurers.Select(a => a.Copper)));
             }
         }
@@ -124,7 +151,15 @@ public class GuildSimulationTests : GuildSceneFixture
         int netWorth = guild.Copper + guild.Storage.Sum(s => s.EstimatedValue * 5 / 10);
         Debug.Log($"[QA] net worth {netWorth} (till {guild.Copper}, {guild.Storage.Count} swords in storage)");
         if (netWorth <= startCopper) Problem($"guild net worth did not grow: {startCopper} -> {netWorth} (till {guild.Copper})");
-        if (!guild.Adventurers.Any(a => a.Rank > Rank.F)) Problem("nobody ranked up");
+        int ascensionsTried = Log.Count(l => Regex.IsMatch(l, @"^Grupo de \d+ · Misión de ascenso"));
+        int ascensionsWon = Log.Count(l => l.Contains("ascienden a rango"));
+        Debug.Log($"[QA] levels: first F cap at {firstCap:0}s, first ascension request at {firstAscensionRequest:0}s, resolved at {firstAscensionResolved:0}s; "
+            + $"ascensions {ascensionsWon}/{ascensionsTried}; highest rank {guild.Adventurers.Max(a => a.Rank)}; "
+            + "requests: " + string.Join(" | ", Log.Where(l => l.Contains("pide permiso"))));
+        if (!guild.Adventurers.Any(a => a.Level > 1)) Problem("nobody leveled up");
+        if (firstAscensionRequest < 0) Problem("no ascension reached the Boss");
+        if (!Log.Any(l => l.StartsWith("Aprobado:") && l.Contains("Misión de ascenso"))) Problem("no ascension was approved");
+        if (ascensionsTried < 1) Problem("no ascension was resolved");
         if (!guild.Adventurers.Any(a => a.Copper > 0)) Problem("no adventurer earned money");
         if (guild.Storage.Count + guild.Adventurers.Count(a => a.Weapon != null) == 0) Problem("no sword appeared");
 

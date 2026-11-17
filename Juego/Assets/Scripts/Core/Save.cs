@@ -24,8 +24,9 @@ namespace AdventurersGuild.Core
     public class AdventurerData
     {
         public string Name;
+        public AdventurerClass Class;
         public Rank Rank;
-        public int Experience, Copper, Gear;
+        public int Level, Experience, AscensionCooldown, Copper, Gear;
         public SwordData Weapon;
     }
 
@@ -45,6 +46,7 @@ namespace AdventurersGuild.Core
         public bool IsDungeon;
         public int Reward;
         public double Difficulty;
+        public bool IsAscension;
     }
 
     public class PlacementData
@@ -93,7 +95,7 @@ namespace AdventurersGuild.Core
 
     public static class SaveFormat
     {
-        public const int Version = 1;
+        public const int Version = 2; // 2: class, level and ascension cooldown; rank no longer comes from experience
         // In netstandard and Mono: no extra package, and it handles nullables and lists. Enums are written as numbers.
         static readonly DataContractJsonSerializer Serializer = new DataContractJsonSerializer(typeof(SaveData));
 
@@ -112,7 +114,24 @@ namespace AdventurersGuild.Core
                 data = (SaveData)Serializer.ReadObject(stream);
             if (data == null || data.Version < 1) throw new SerializationException("Not a guild save");
             if (data.Version > Version) throw new SerializationException($"Save version {data.Version} is newer than {Version}");
+            foreach (var a in data.Adventurers ?? new List<AdventurerData>())
+            {
+                if (a == null) continue; // Restore rejects it
+                // Version 1 had no class: give a fixed one from the name. Its missing level loads as 0 and Restore
+                // clamps it to the first level of the rank; its experience (progress toward the next rank) is kept as level experience.
+                if (data.Version < 2) a.Class = ClassFromName(a.Name);
+                if (!Enum.IsDefined(typeof(AdventurerClass), a.Class)) throw new SerializationException($"Unknown class {(int)a.Class}");
+            }
+            data.Version = Version;
             return data;
+        }
+
+        // Stable across runs and platforms, unlike string.GetHashCode.
+        static AdventurerClass ClassFromName(string name)
+        {
+            int hash = 0;
+            foreach (char c in name ?? "") hash = hash * 31 + c;
+            return (AdventurerClass)((hash & int.MaxValue) % Enum.GetValues(typeof(AdventurerClass)).Length);
         }
 
         // Missions in flight are not saved as such: closing the game cancels them, with no payout and no penalty
@@ -124,7 +143,10 @@ namespace AdventurersGuild.Core
                 Version = Version, Copper = g.Copper, Debt = g.Debt, ResourceValue = g.ResourceValue,
                 Built = (int[])g.built.Clone(),
                 Adventurers = g.Adventurers.ConvertAll(a => new AdventurerData
-                    { Name = a.Name, Rank = a.Rank, Experience = a.Experience, Copper = a.Copper, Gear = a.Gear, Weapon = Of(a.Weapon) }),
+                {
+                    Name = a.Name, Class = a.Class, Rank = a.Rank, Level = a.Level, Experience = a.Experience,
+                    AscensionCooldown = a.AscensionCooldown, Copper = a.Copper, Gear = a.Gear, Weapon = Of(a.Weapon),
+                }),
                 Board = g.Board.ConvertAll(Of),
                 Storage = g.Storage.ConvertAll(Of),
             };
@@ -139,9 +161,17 @@ namespace AdventurersGuild.Core
             var g = new Guild { Copper = d.Copper, Debt = d.Debt, ResourceValue = d.ResourceValue };
             if (d.Built != null) Array.Copy(d.Built, g.built, Math.Min(d.Built.Length, g.built.Length));
             foreach (var a in d.Adventurers ?? new List<AdventurerData>())
-                g.Adventurers.Add(new Adventurer(a.Name ?? "?", a.Rank) { Experience = a.Experience, Copper = a.Copper, Gear = a.Gear, Weapon = Of(a.Weapon) });
+            {
+                var adventurer = new Adventurer(a.Name ?? "?", a.Rank)
+                {
+                    Class = a.Class, Level = Math.Clamp(a.Level, Adventurer.MinLevel(a.Rank), Adventurer.MaxLevel(a.Rank)),
+                    Experience = a.Experience, AscensionCooldown = Math.Max(0, a.AscensionCooldown), Copper = a.Copper, Gear = a.Gear, Weapon = Of(a.Weapon),
+                };
+                adventurer.GainExperience(0); // levels up any banked experience (version 1) and empties it at the top level
+                g.Adventurers.Add(adventurer);
+            }
             foreach (var m in d.Board ?? new List<MissionData>())
-                g.Board.Add(new Mission(m.Name ?? "?", m.Rank, m.IsDungeon, m.Reward, m.Difficulty == 0 ? 1 : m.Difficulty));
+                g.Board.Add(new Mission(m.Name ?? "?", m.Rank, m.IsDungeon, m.Reward, m.Difficulty == 0 ? 1 : m.Difficulty) { IsAscension = m.IsAscension });
             foreach (var s in d.Storage ?? new List<SwordData>()) g.Storage.Add(Of(s));
             return g;
         }
@@ -177,6 +207,7 @@ namespace AdventurersGuild.Core
             return s;
         }
 
-        static MissionData Of(Mission m) => new MissionData { Name = m.Name, Rank = m.Rank, IsDungeon = m.IsDungeon, Reward = m.Reward, Difficulty = m.Difficulty };
+        static MissionData Of(Mission m) =>
+            new MissionData { Name = m.Name, Rank = m.Rank, IsDungeon = m.IsDungeon, Reward = m.Reward, Difficulty = m.Difficulty, IsAscension = m.IsAscension };
     }
 }

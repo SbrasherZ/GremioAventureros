@@ -163,7 +163,7 @@ public class GuildBootstrap : MonoBehaviour
         {
             int n = guild.Adventurers.Count;
             string name = n < Names.Length ? Names[n] : $"Invocado {n + 1}";
-            var adventurer = new Adventurer(name);
+            var adventurer = new Adventurer(name) { Class = (AdventurerClass)rng.Next(System.Enum.GetValues(typeof(AdventurerClass)).Length) };
             guild.Adventurers.Add(adventurer);
             Spawn(adventurer);
             Log($"{name} fue invocado desde otro mundo");
@@ -335,7 +335,11 @@ public class GuildBootstrap : MonoBehaviour
     {
         if (party.Count == 0) return;
         if (!guild.Board.Contains(partyMission)) DisbandParty("la mazmorra ya no está en el tablón");
-        else if (!partyClosed && Time.time - partySince > FormingTime) CloseParty();
+        else if (!partyClosed && Time.time - partySince > FormingTime)
+        {
+            if (party.Count >= partyMission.MinParty) CloseParty();
+            else DisbandParty("no llegó nadie más para el ascenso");
+        }
         else if (partyClosed && Time.time - partySince > ApprovalTime) DisbandParty("el Jefe no respondió");
     }
 
@@ -387,8 +391,9 @@ public class GuildBootstrap : MonoBehaviour
     public void RequestMission(AdventurerNpc npc)
     {
         var a = npc.Data;
-        // Takeable right now: a dungeon only if it starts a party or joins the one still forming for it.
-        bool Takeable(Mission m) => guild.CanAccept(a, m) && (!m.IsDungeon || party.Count == 0 || (!partyClosed && m == partyMission));
+        if (a.CanAscend && TryAscension(npc)) return;
+        // Takeable right now: a dungeon only if it starts a party or joins the one still forming for it. Ascensions only via TryAscension.
+        bool Takeable(Mission m) => !m.IsAscension && guild.CanAccept(a, m) && (!m.IsDungeon || party.Count == 0 || (!partyClosed && m == partyMission));
         if (!guild.Board.Exists(Takeable))
         {
             guild.Board.RemoveAll(m => party.Count == 0 || m != partyMission); // does not delete the dungeon of the current party
@@ -400,6 +405,35 @@ public class GuildBootstrap : MonoBehaviour
         if (mission.IsDungeon) { JoinParty(npc, mission); return; }
         guild.Authorize(a, mission); // options already filtered by CanAccept
         npc.Depart(mission, Random.Range(6f, 14f));
+    }
+
+    // Someone ready to ascend joins the ascension forming for their rank, or the guild opens one if a partner is free
+    // (resting or already heading to the counter) and calls the resting ones over. Otherwise they keep doing normal missions.
+    bool TryAscension(AdventurerNpc npc)
+    {
+        var a = npc.Data;
+        if (party.Count > 0)
+        {
+            if (partyClosed || !partyMission.IsAscension || partyMission.Rank != a.Rank) return false;
+            JoinParty(npc, partyMission);
+            return true;
+        }
+        var partners = System.Array.FindAll(FindObjectsByType<AdventurerNpc>(), n => n != npc && n.Data.CanAscend && n.Data.Rank == a.Rank
+            && n.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.ToCounter);
+        if (partners.Length == 0) return false;
+
+        var mission = guild.Board.Find(m => m.IsAscension && m.Rank == a.Rank); // one left over from a disbanded party or a save
+        if (mission == null)
+        {
+            // Priced like a dungeon of its difficulty; not posted by the Crown, the guild asks for the contract.
+            mission = new Mission($"Misión de ascenso de rango {a.Rank}", a.Rank, true,
+                (int)(400 * ((int)a.Rank + 1) * Guild.AscensionDifficulty * guild.RewardMultiplier), Guild.AscensionDifficulty) { IsAscension = true };
+            guild.Board.Add(mission);
+        }
+        JoinParty(npc, mission);
+        foreach (var partner in partners)
+            if (partner.Current == AdventurerNpc.State.Idle) partner.GoToCounter();
+        return true;
     }
 
     public void ReturnFromMission(AdventurerNpc npc)
@@ -463,6 +497,10 @@ public class GuildBootstrap : MonoBehaviour
             var lost = defeated.FindAll(armed.Contains);
             if (lost.Count > 0) text += " · pierden su arma: " + string.Join(", ", lost.ConvertAll(d => d.Name));
         }
+        if (m.IsAscension)
+            text += result == MissionResult.Success
+                ? $" · ascienden a rango {data[0].Rank}: {string.Join(", ", data.ConvertAll(d => d.Name))}"
+                : $" · nadie asciende; deben esperar {Guild.AscensionCooldownMissions} misiones para reintentar";
         Log(text);
     }
 
@@ -505,15 +543,18 @@ public class GuildBootstrap : MonoBehaviour
         }
         else
             foreach (var a in guild.Adventurers)
-                GUILayout.Label($"{a.Name}  rango {a.Rank}  {Currency.Format(a.Copper)}  {WeaponName(a)}");
+                GUILayout.Label($"{a.Name}  {Describe(a)}");
 
         if (party.Count > 0)
         {
             GUILayout.Space(8);
             GUI.contentColor = Color.yellow;
-            string members = string.Join("\n", party.ConvertAll(n => $"   {n.Data.Name}  rango {n.Data.Rank}  {WeaponName(n.Data)}"));
+            string members = string.Join("\n", party.ConvertAll(n => $"   {n.Data.Name}  {Describe(n.Data)}"));
+            string what = partyMission.IsAscension
+                ? $"«{partyMission.Name}» para subir a rango {partyMission.Rank + 1} (recompensa {Currency.Format(partyMission.Reward)} a repartir)"
+                : $"«{partyMission.Name}» (dificultad ~{DisplayText.Difficulty(partyEstimate)}, recompensa {Currency.Format(partyMission.Reward)} a repartir)";
             GUILayout.Label(partyClosed
-                ? $"SOLICITUD: grupo de {party.Count} para «{partyMission.Name}» (dificultad ~{DisplayText.Difficulty(partyEstimate)}, recompensa {Currency.Format(partyMission.Reward)} a repartir)\n{members}\nE aprobar / Q rechazar en el mostrador ({ApprovalTime - (Time.time - partySince):0} s)"
+                ? $"SOLICITUD: grupo de {party.Count} para {what}\n{members}\nE aprobar / Q rechazar en el mostrador ({ApprovalTime - (Time.time - partySince):0} s)"
                 : $"Grupo en formación para «{partyMission.Name}» ({party.Count}/{Mission.MaxParty})\n{members}");
             GUI.contentColor = Color.white;
         }
@@ -558,4 +599,7 @@ public class GuildBootstrap : MonoBehaviour
     }
 
     static string WeaponName(Adventurer a) => a.Weapon != null ? DisplayText.SwordName(a.Weapon) : "sin arma";
+
+    // Short, for the 440 px panel: "Guerrero F·nv 7  Espada de hierro".
+    static string Describe(Adventurer a) => $"{DisplayText.Of(a.Class)} {a.Rank}·nv {a.Level}  {WeaponName(a)}";
 }

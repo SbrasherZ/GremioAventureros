@@ -40,6 +40,8 @@ public class AdventurerNpc : MonoBehaviour
     // Walks to its spot next to the counter and waits there for the party to depart or disband.
     public void Wait(Vector3 spot) => GoTo(State.Waiting, spot);
 
+    public void GoToCounter() => GoTo(State.ToCounter, new Vector3(Random.Range(-2f, 2f), 1, 5.5f));
+
     public void Rest()
     {
         Vector2 spot = Random.insideUnitCircle * 4f;
@@ -61,7 +63,7 @@ public class AdventurerNpc : MonoBehaviour
         {
             wait -= Time.deltaTime;
             if (wait > 0) return;
-            if (state == State.Idle) GoTo(State.ToCounter, new Vector3(Random.Range(-2f, 2f), 1, 5.5f));
+            if (state == State.Idle) GoToCounter();
             else
             {
                 guild.ReturnFromMission(this); // with a party, it also brings the others back

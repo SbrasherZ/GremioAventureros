@@ -8,6 +8,9 @@ namespace AdventurersGuild.Core
 
     public enum Building { Table, MissionBoard, AppraisalCrystal, Tavern }
 
+    // The 8 base classes. Identity only for now: no rule reads it.
+    public enum AdventurerClass { Warrior, Knight, Brawler, Thief, Marksman, Sorcerer, Warlock, Healer }
+
     // All money in the game is stored in copper (fields named Copper too).
     // 100 copper = 1 silver; 100 silver = 1 gold.
     public static class Currency
@@ -24,27 +27,50 @@ namespace AdventurersGuild.Core
     public class Adventurer
     {
         public string Name;
-        public Rank Rank;
-        public int Experience;
+        public AdventurerClass Class;
+        public Rank Rank;      // rises only through the ascension mission
+        public int Level;      // rises with experience, within the levels of the current rank
+        public int Experience; // toward the next level
+        public int AscensionCooldown; // missions left to finish before trying the ascension again
         public int Copper;
         public int Gear; // gear level; lost on defeat
         public Sword Weapon;
 
         public void Equip(Sword sword) { Weapon = sword; Gear = 1 + (int)sword.Rarity; }
 
-        public Adventurer(string name, Rank rank = Rank.F) { Name = name; Rank = rank; }
+        public Adventurer(string name, Rank rank = Rank.F) { Name = name; Rank = rank; Level = MinLevel(rank); }
 
+        // Each rank spans LevelsPerTier levels: F 1-10, E 11-20 ... S 61-70.
+        public const int LevelsPerTier = 10;
+        public static int MinLevel(Rank rank) => LevelsPerTier * (int)rank + 1;
+        public static int MaxLevel(Rank rank) => LevelsPerTier * ((int)rank + 1);
+
+        // shortcut: placeholder curve until the real one is designed; tuned so the first NPCs cap F after ~5 simulated minutes.
+        // F needs 336 experience in all (~7 successes), E ~880 (~9), D ~2300 (~15): later tiers are visibly slower.
+        public const int FirstLevelExperience = 25;
+        public const double ExperienceGrowth = 1.1; // each level costs 10 % more than the previous one
+        public static int ExperienceToLevelUp(int level) => (int)(FirstLevelExperience * Math.Pow(ExperienceGrowth, level - 1));
+
+        public bool CanAscend => Rank < Rank.S && Level == MaxLevel(Rank) && AscensionCooldown == 0;
+
+        // At the top level of the rank, experience is not banked: they must ascend to grow again.
         public void GainExperience(int amount)
         {
             Experience += amount;
-            while (Rank < Rank.S && Experience >= ExperienceToRankUp(Rank))
+            while (Level < MaxLevel(Rank) && Experience >= ExperienceToLevelUp(Level))
             {
-                Experience -= ExperienceToRankUp(Rank);
-                Rank++;
+                Experience -= ExperienceToLevelUp(Level);
+                Level++;
             }
+            if (Level >= MaxLevel(Rank)) Experience = 0;
         }
 
-        public static int ExperienceToRankUp(Rank rank) => 100 * ((int)rank + 1);
+        internal void Ascend()
+        {
+            Rank++;
+            Level = MinLevel(Rank);
+            Experience = 0;
+        }
     }
 
     public class Mission
@@ -56,6 +82,9 @@ namespace AdventurersGuild.Core
         public bool IsDungeon;     // true: party of 1 to MaxParty. false: solo job
         public int Reward;         // in a dungeon it is split among the party
         public double Difficulty;  // multiplier within the tier (1 = average); the Boss only sees an estimate
+        public bool IsAscension;   // dungeon that raises the party one rank; its Difficulty is for a full party (see Guild.SuccessChance)
+
+        public int MinParty => IsAscension ? 2 : 1;
 
         public Mission(string name, Rank rank, bool isDungeon, int reward, double difficulty = 1)
         {
