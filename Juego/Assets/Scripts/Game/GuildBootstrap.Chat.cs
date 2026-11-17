@@ -7,7 +7,8 @@ using State = AdventurerNpc.State;
 
 // Viewers play from the stream chat: each one summons a single adventurer carrying their name and commands it with
 // !invocar [clase], !mision and !grupo, and buy a plot and build on it with !parcela. Their adventurers are not autonomous:
-// they wait idle in the hall for the next command (and sleep at home at night, where a command wakes them).
+// they wait idle in the hall for the next command, at any hour (they never go home on their own; their rest is not shown).
+// No command to buy at the display cases: supplies do nothing for a viewer until crafting and needs exist.
 public partial class GuildBootstrap
 {
     // Where the chat comes from; Start puts the simulated one if nobody set another. The real stream chat plugs in here.

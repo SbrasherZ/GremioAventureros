@@ -11,11 +11,13 @@ using State = AdventurerNpc.State;
 
 public class GuildSimulationTests : GuildSceneFixture
 {
-    const float TimeScale = 20f, SimulatedSeconds = 15 * 60f;
-    const float MaxSecondsInOneState = 90f; // longest legit: Waiting = 12 s forming + 40 s for the Boss + walking
+    // A whole day and night (24 real minutes) and a quarter of the next morning.
+    const float TimeScale = 20f, SimulatedSeconds = 30 * 60f;
+    const float MaxSecondsInOneState = 90f; // longest legit: Waiting = 12 s forming + 40 s for the Boss + walking; asleep at home is apart
+    const float MaxEmptyHall = 30f;         // the longest the hall may go without one of the guild's adventurers in it
 
-    [UnityTest, Timeout(600000)]
-    public IEnumerator GuildRunsFifteenMinutesAndTheLoopKeepsMoving()
+    [UnityTest, Timeout(900000)]
+    public IEnumerator GuildRunsADayAndANightAndTheLoopKeepsMoving()
     {
         var problems = new List<string>();
         void Problem(string text) { if (problems.Count < 40) problems.Add($"t={Time.time:0}s {text}"); }
@@ -37,7 +39,8 @@ public class GuildSimulationTests : GuildSceneFixture
         // Days and the Crown's contracts: day 1 dawned on booting, with the whole morning batch on the board.
         if (guild.Day != 1) Problem($"a new guild starts on day {guild.Day}, not day 1");
         int batch = guild.Board.Count(m => m.PostedDay == 1);
-        if (batch != guild.DailyJobCount + guild.DailyDungeonCount) Problem($"day 1 posted {batch} contracts, the rule says {guild.DailyJobCount + guild.DailyDungeonCount}");
+        int rule = guild.DailyJobCount + guild.DailyDungeonCount + Guild.NightJobs + Guild.NightDungeons;
+        if (batch != rule) Problem($"day 1 posted {batch} contracts, the rule says {rule}");
         int dawns = 0, wagesPaid = 0;
         var rankAtLastFrame = guild.Rank;
 
@@ -49,12 +52,21 @@ public class GuildSimulationTests : GuildSceneFixture
         bool keyHeld = false, bossBack = false;
         var away = new Vector3(-6, 1.1f, -6);
 
-        // The town: resources handed in and sold (the Boss presses C at the counter once a minute), the till's curve, plots
-        // bought and houses built, everyone home at night and back in the morning.
+        // The town: resources bought from the adventurers and sold (the Boss presses C at the counter once a minute), the till's
+        // curve, plots bought and houses built, everyone home at their own hours and back after.
         var till = new List<(float t, int copper)>();
         int stockSeen = 0, gathered = 0;
+        bool sellWeapons = false;
+        var weaponSales = new List<(int weapons, int copper)>();
         var wentHome = new HashSet<AdventurerNpc>();
-        bool nightSeen = false, morningChecked = false;
+        bool nightSeen = false, wasNight = false;
+        // The guild never closes: who is in the hall and who is asleep, by the hour; night contracts taken only at night.
+        var inHallByHour = new float[24];
+        var asleepByHour = new float[24];
+        var secondsByHour = new float[24];
+        float lastInHall = Time.time, longestEmpty = 0;
+        var nightTaken = new HashSet<Mission>();
+        var nightReports = new List<string>();
 
         PutBossAt(AtCounter);
         Time.timeScale = TimeScale;
@@ -66,12 +78,13 @@ public class GuildSimulationTests : GuildSceneFixture
             for (; logRead < Log.Count; logRead++)
             {
                 string line = Log[logRead];
+                if (line.StartsWith("   ") && logRead > 0 && Log[logRead - 1].Contains("nocturna") && nightReports.Count < 8) nightReports.Add(Log[logRead - 1] + "\n" + line);
                 var dawn = Regex.Match(line, @"^Amanece el día (\d+): la Corona trae (\d+) contratos");
                 if (dawn.Success)
                 {
                     dawns++;
                     int day = int.Parse(dawn.Groups[1].Value), posted = int.Parse(dawn.Groups[2].Value);
-                    int expected(Rank r) => Guild.DailyJobs + Guild.DailyDungeons + 2 * (int)r + guild.BuiltCount(Building.MissionBoard);
+                    int expected(Rank r) => Guild.DailyJobs + Guild.DailyDungeons + Guild.NightJobs + Guild.NightDungeons + 2 * (int)r + guild.BuiltCount(Building.MissionBoard);
                     if (day != guild.Day) Problem($"dawn of day {day} logged on day {guild.Day}");
                     if (posted != expected(rankAtLastFrame) && posted != expected(guild.Rank)) Problem($"day {day} posted {posted} contracts for a guild of rank {guild.Rank}");
                     if (guild.Board.Count(m => m.PostedDay == day) == 0) Problem($"day {day}'s contracts are not on the board");
@@ -128,6 +141,20 @@ public class GuildSimulationTests : GuildSceneFixture
             }
             else if (keyHeld) { KeysUp(); keyHeld = false; }
             else if (keys.Count > 0) { KeyDown(keys.Dequeue()); keyHeld = true; }
+            else if (sellWeapons && (phase == 0 || phase == 3) && Game.PartySize == 0)
+            {
+                // Every few minutes the Boss steps over to the display stand and sells the weapons the guild bought back (V), as a
+                // Boss would over a whole day; time stands still meanwhile, and no party is waiting for him.
+                sellWeapons = false;
+                var standing = Boss.transform.position;
+                Time.timeScale = 0;
+                PutBossAt(new Vector3(-6, 1.1f, 4));
+                int count = guild.Storage.Count, before = guild.Copper;
+                for (int i = 0; i < count; i++) yield return Press(Key.V);
+                weaponSales.Add((guild.Storage.Count == 0 ? count : count - guild.Storage.Count, guild.Copper - before));
+                PutBossAt(standing);
+                Time.timeScale = TimeScale;
+            }
             else if (phase == 0 && Log.Any(l => l.Contains("el Jefe no respondió")))
             {
                 phase = 1;
@@ -199,21 +226,27 @@ public class GuildSimulationTests : GuildSceneFixture
                     trips[npc] = (trips.TryGetValue(npc, out var t) ? t : 0) + 1;
                 last[npc] = (npc.Current, Time.time);
             }
-            // At night the adventurers sleep at home on purpose (idle in the hall for a moment on the way): that is not stuck.
-            if (Game.Night)
+            // Each sleeps at home at its own hours on purpose: that is not stuck. Out of them, it is up within moments.
+            foreach (var npc in npcs)
             {
-                nightSeen = true;
-                foreach (var npc in npcs)
-                    if (npc.Current is State.Idle or State.Home) last[npc] = (npc.Current, Time.time);
+                bool sleepTime = Game.SleepTime(npc);
+                if (npc.Current is State.Home or State.ToHome && sleepTime) last[npc] = (npc.Current, Time.time);
+                else if (npc.Current == State.Home && Time.time - last[npc].since > 15) Problem($"{npc.name} still at home {Time.time - last[npc].since:0}s after its sleep");
             }
-            // Once the morning is over, everyone who slept at home is back up.
-            if (nightSeen && !morningChecked && guild.Phase == DayPhase.Day)
-            {
-                morningChecked = true;
-                foreach (var npc in npcs.Where(n => n.Current is State.Home or State.ToHome)) Problem($"{npc.name} still {npc.Current} after the morning");
-                if (wentHome.Count < npcs.Length / 2) Problem($"only {wentHome.Count} of {npcs.Length} adventurers slept at home");
-                Debug.Log($"[QA] night: {wentHome.Count} of {npcs.Length} slept at home and came back");
-            }
+            // Never empty of the guild's adventurers for long, at any hour; some asleep meanwhile.
+            int present = npcs.Count(n => !n.IsViewer && n.Visible && !n.InTown && Mathf.Abs(n.transform.position.x) <= 10 && Mathf.Abs(n.transform.position.z) <= 10);
+            if (present > 0) lastInHall = Time.time;
+            longestEmpty = Mathf.Max(longestEmpty, Time.time - lastInHall);
+            int hour = (int)guild.Hour;
+            inHallByHour[hour] += present * Time.deltaTime;
+            asleepByHour[hour] += npcs.Count(n => n.Current == State.Home) * Time.deltaTime;
+            secondsByHour[hour] += Time.deltaTime;
+            // Night contracts: taken only at night (this frame or the last, should dawn have come in between).
+            foreach (var npc in npcs)
+                if (npc.Mission is Mission nm && nm.Night && nightTaken.Add(nm) && !guild.IsNight && !wasNight)
+                    Problem($"night contract {nm.Name} taken by day, at {guild.Hour:0.00}h");
+            nightSeen |= guild.IsNight;
+            wasNight = guild.IsNight;
             foreach (var pair in last)
                 if (Time.time - pair.Value.since > MaxSecondsInOneState)
                     Problem($"{pair.Key.name} stuck in {pair.Value.state} for {Time.time - pair.Value.since:0}s");
@@ -221,6 +254,7 @@ public class GuildSimulationTests : GuildSceneFixture
             if (Time.time >= nextSample)
             {
                 nextSample += 60;
+                sellWeapons |= till.Count % 5 == 4; // every 5 minutes
                 till.Add((Time.time - start, guild.Copper));
                 if (Vector3.Distance(Boss.transform.position, CounterCenter) < 3 && guild.StockValue > 0) keys.Enqueue(Key.C); // the Boss sells to the Crown
                 Debug.Log($"[QA] t={Time.time:0}s copper={guild.Copper} board={guild.Board.Count} storage={guild.Storage.Count} "
@@ -282,6 +316,7 @@ public class GuildSimulationTests : GuildSceneFixture
             + $"min {minCopper}; resources gathered {gathered}, {sales} sales: " + string.Join(" | ", Log.Where(l => l.StartsWith("La Corona compró"))));
         if (gathered == 0) Problem("no resources were handed in");
         if (sales == 0) Problem("the Boss never sold resources to the Crown");
+        Debug.Log($"[QA] weapons sold from the storage every 5 minutes: {string.Join(" ", weaponSales.Select(w => $"{w.weapons}:{w.copper}c"))}");
         if (slope <= 0 || guild.Copper <= startCopper) Problem($"the till did not trend up: {startCopper} -> {guild.Copper}, {slope:0} copper/min");
         if (Log.Any(l => l.Contains("la recepcionista se fue"))) Problem("the till could not pay the receptionist's wage");
 
@@ -289,7 +324,23 @@ public class GuildSimulationTests : GuildSceneFixture
         Debug.Log("[QA] town: " + string.Join(" | ", Log.Where(l => l.Contains("compró la parcela") || l.Contains(" paga ") || l.StartsWith("Obra terminada"))));
         if (!Log.Any(l => l.Contains("compró la parcela"))) Problem("nobody bought a plot");
         if (!guild.Homes.Any(h => h.Stage >= HomeStage.Foundation)) Problem("no house got past its plot: " + string.Join(", ", guild.Homes.Select(h => $"{h.Owner.Name} {h.Stage}")));
-        if (!morningChecked) Problem("no night and morning were seen");
+        if (!nightSeen) Problem("no night was seen");
+        Debug.Log($"[QA] sleep: {wentHome.Count} of {Npcs().Length} slept at home and came back; longest the hall went without a guild adventurer {longestEmpty:0.0}s; "
+            + "in the hall / asleep by hour: " + string.Join(" ", Enumerable.Range(0, 24).Where(h => secondsByHour[h] > 0)
+                .Select(h => $"{h:00}h {inHallByHour[h] / secondsByHour[h]:0.0}/{asleepByHour[h] / secondsByHour[h]:0.0}")));
+        if (wentHome.Count < Npcs().Length / 2) Problem($"only {wentHome.Count} of {Npcs().Length} adventurers slept at home");
+        if (longestEmpty > MaxEmptyHall) Problem($"the hall went {longestEmpty:0}s without one of the guild's adventurers");
+        for (int h = 0; h < 24; h++)
+            if (secondsByHour[h] == 0 || inHallByHour[h] / secondsByHour[h] < 1) Problem($"at {h:00}h the hall had {(secondsByHour[h] == 0 ? 0 : inHallByHour[h] / secondsByHour[h]):0.0} guild adventurers on average");
+        if (asleepByHour.Count(x => x > 0) < 12) Problem($"someone was asleep in only {asleepByHour.Count(x => x > 0)} of the 24 hours");
+        Debug.Log($"[QA] night contracts taken: {nightTaken.Count} ({string.Join(", ", nightTaken.Select(m => m.Name))}); "
+            + string.Join(" | ", Log.Where(l => l.Contains("nocturna") && !l.StartsWith("   "))));
+        foreach (var r in nightReports) Debug.Log("[QA] night report: " + r);
+        if (nightTaken.Count == 0) Problem("no night contract was taken");
+
+        // Resources: bought from the adventurers who brought them.
+        Debug.Log("[QA] resources: " + string.Join(" | ", Log.Where(l => l.Contains("el gremio les compra") || l.Contains("se quedan con") || l.Contains("mercader")).Take(12)));
+        if (!Log.Any(l => l.Contains("el gremio les compra"))) Problem("the guild never bought resources from the adventurers");
 
         // Traits, reports and the guild's rank: every mission is narrated from the data, and the record with the Crown grows.
         var story = Game.Narrator;
@@ -342,7 +393,9 @@ public class GuildSimulationTests : GuildSceneFixture
         static string Contracts(IEnumerable<Mission> missions) => string.Join(",", missions.Select(m => $"{m.Name}@{m.PostedDay}").OrderBy(s => s)); // contracts, jobs on demand, ascensions
         var inFlight = Npcs().Where(n => n.Mission != null).Select(n => n.Mission).Distinct().ToList();
         // The town too: the stock, the plot price, homes, and each one's tent pitch.
-        static string Town(Guild g) => $"price {g.PlotPrice}; stock " + string.Join(",", g.Stock.OrderBy(p => p.Key).Select(p => $"{p.Key}={p.Value}"))
+        static string Units(Dictionary<string, int> units) => string.Join(",", units.OrderBy(p => p.Key).Select(p => $"{p.Key}={p.Value}"));
+        static string Town(Guild g) => $"price {g.PlotPrice}; buy {g.BuyShare}% markup {g.ShopMarkup}%; stock " + Units(g.Stock) + "; shop " + Units(g.Shop)
+            + "; uses " + string.Join(",", g.Uses.OrderBy(p => p.Key).Select(p => $"{p.Key}={p.Value}")) + "; packs " + string.Join(",", g.Adventurers.Select(a => Units(a.Pack)))
             + "; homes " + string.Join(",", g.Homes.Select(h => $"{h.Owner.Name}@{h.Plot}:{h.Stage}{(h.Building ? "+" : "")}#{h.Seed}"))
             + "; tents " + string.Join(",", g.Adventurers.Select(a => $"{a.Name}:{a.Tent}"));
         var saved = (guild.Day, System.Math.Round(guild.DayTime, 2), guild.Policy, guild.ReceptionistHired, Contracts(guild.Board.Concat(inFlight)), guild.Copper, Town(guild));

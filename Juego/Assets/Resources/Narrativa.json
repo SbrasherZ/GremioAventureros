@@ -13,11 +13,12 @@
     "  Moment: para trait, el Id del rasgo; para relation: friends, rivals, cover, close, friction, new_friends, new_rivals, inseparable.",
     "  Filtros opcionales: Results (success,failure,defeat), Party (solo/group), Kind (dungeon/job). Rule: true = solo cuando el efecto del rasgo actuo de verdad.",
     "  Disabled: motivo por el que todavia no se usa (falta el sistema). Una linea con un hueco que la mision no tiene (J, V) espera sola.",
-    "  Huecos: {A} protagonista, {B} otro del grupo, {G} todo el grupo, {M} lugar, {un_E} {el_E} {Es} {los_Es} enemigo ({El_E} {Los_Es} con mayuscula), {W} arma, {R} rareza, {N} nivel, {K} rango nuevo, {P} paga por cabeza, {X} recursos entregados al gremio ('3 pieles de lobo y 1 trozo de mineral de hierro').",
+    "  Huecos: {A} protagonista, {B} otro del grupo, {G} todo el grupo, {M} lugar, {un_E} {el_E} {Es} {los_Es} enemigo ({El_E} {Los_Es} con mayuscula), {W} arma, {R} rareza, {N} nivel, {K} rango nuevo, {P} paga por cabeza, {X} recursos que trajeron ('3 pieles de lobo y 1 trozo de mineral de hierro').",
     "  Evitar adjetivos con genero sobre {A} y sobre el arma {W}: decir 'el arma' en lugar de 'la'. Los lugares de mazmorra van en femenino ('la Cueva...') porque hay lineas como '{M} quedo sellada'.",
     "FRASES (Chatter): Moment board (al elegir mision), good / bad (al volver), rejected (el Jefe rechaza el grupo), arrival (invocado), ascension. Sin Trait: las dice cualquiera. Maximo unos 60 caracteres.",
     "RECURSOS (Resources): lo que las misiones entregan al gremio y la Corona compra. Id (no cambiarlo: las partidas lo guardan), Unit / Units en pantalla, Price en cobre por unidad (el precio del dia varia hasta un 15 %).",
     "  Cada enemigo (Enemies) y algunos lugares (Places) llevan Drop: el Id del recurso que dejan. Si el lugar y el enemigo tienen uno, se reparten la carga.",
+    "NOCHE: Night: true en una parte, un lugar o un enemigo lo reserva para los contratos nocturnos (solo se toman de noche). Un contrato nocturno usa primero las partes nocturnas que encajen, y los lugares y enemigos nocturnos de su rango si los hay. Lore: de noche los nucleos respiran mas fuerte.",
     "Espanol neutro latinoamericano con tu (sin voseo)."
   ],
   "Traits": [
@@ -59,7 +60,15 @@
     { "Kind": "job", "Ranks": "E", "Name": "la ruta de las caravanas" },
     { "Kind": "job", "Ranks": "E", "Name": "el aserradero del norte", "Drop": "madera_roble" },
     { "Kind": "job", "Ranks": "DC", "Name": "el paso de montaña" },
-    { "Kind": "job", "Ranks": "BAS", "Name": "la frontera de Marhold" }
+    { "Kind": "job", "Ranks": "BAS", "Name": "la frontera de Marhold" },
+    { "Kind": "dungeon", "Ranks": "F", "Name": "la Gruta de Medianoche", "Night": true },
+    { "Kind": "dungeon", "Ranks": "F", "Name": "la Bodega de las Velas Apagadas", "Night": true },
+    { "Kind": "job", "Ranks": "F", "Name": "el cementerio del molino", "Night": true },
+    { "Kind": "dungeon", "Ranks": "E", "Name": "la Capilla que Respira", "Night": true },
+    { "Kind": "job", "Ranks": "E", "Name": "el bosque de los faroles apagados", "Drop": "flor_lunar", "Night": true },
+    { "Kind": "dungeon", "Ranks": "DC", "Name": "la Mina del Pulso Nocturno", "Night": true },
+    { "Kind": "job", "Ranks": "DCBAS", "Name": "las murallas de Marhold", "Night": true },
+    { "Kind": "dungeon", "Ranks": "BAS", "Name": "la Torre del Eclipse", "Night": true }
   ],
   "Enemies": [
     { "Ranks": "F", "One": "un slime", "The": "el slime", "Many": "slimes", "TheMany": "los slimes", "Drop": "gel_slime" },
@@ -77,7 +86,12 @@
     { "Ranks": "CB", "One": "un troll de piedra", "The": "el troll de piedra", "Many": "trolls de piedra", "TheMany": "los trolls de piedra", "Drop": "corazon_piedra" },
     { "Ranks": "BA", "One": "un guiverno", "The": "el guiverno", "Many": "guivernos", "TheMany": "los guivernos", "Drop": "escama_guiverno" },
     { "Ranks": "AS", "One": "un caballero caído", "The": "el caballero caído", "Many": "caballeros caídos", "TheMany": "los caballeros caídos", "Drop": "acero_maldito" },
-    { "Ranks": "S", "One": "un demonio menor", "The": "el demonio menor", "Many": "demonios menores", "TheMany": "los demonios menores", "Drop": "cuerno_demonio" }
+    { "Ranks": "S", "One": "un demonio menor", "The": "el demonio menor", "Many": "demonios menores", "TheMany": "los demonios menores", "Drop": "cuerno_demonio" },
+    { "Ranks": "F", "One": "un murciélago gigante", "The": "el murciélago gigante", "Many": "murciélagos gigantes", "TheMany": "los murciélagos gigantes", "Drop": "ala_murcielago", "Night": true },
+    { "Ranks": "F", "One": "un fuego fatuo", "The": "el fuego fatuo", "Many": "fuegos fatuos", "TheMany": "los fuegos fatuos", "Drop": "chispa_fatua", "Night": true },
+    { "Ranks": "E", "One": "un espectro", "The": "el espectro", "Many": "espectros", "TheMany": "los espectros", "Drop": "velo_espectral", "Night": true },
+    { "Ranks": "DC", "One": "un necrófago", "The": "el necrófago", "Many": "necrófagos", "TheMany": "los necrófagos", "Drop": "garra_necrofago", "Night": true },
+    { "Ranks": "BAS", "One": "una sombra hambrienta", "The": "la sombra hambrienta", "Many": "sombras hambrientas", "TheMany": "las sombras hambrientas", "Drop": "esencia_sombra", "Night": true }
   ],
   "Resources": [
     { "Id": "gel_slime", "Unit": "frasco de gel de slime", "Units": "frascos de gel de slime", "Price": 9 },
@@ -100,7 +114,13 @@
     { "Id": "lingote_viejo", "Unit": "lingote de hierro viejo", "Units": "lingotes de hierro viejo", "Price": 58 },
     { "Id": "escama_guiverno", "Unit": "escama de guiverno", "Units": "escamas de guiverno", "Price": 90 },
     { "Id": "acero_maldito", "Unit": "lingote de acero maldito", "Units": "lingotes de acero maldito", "Price": 115 },
-    { "Id": "cuerno_demonio", "Unit": "cuerno de demonio", "Units": "cuernos de demonio", "Price": 140 }
+    { "Id": "cuerno_demonio", "Unit": "cuerno de demonio", "Units": "cuernos de demonio", "Price": 140 },
+    { "Id": "ala_murcielago", "Unit": "ala de murciélago", "Units": "alas de murciélago", "Price": 12 },
+    { "Id": "chispa_fatua", "Unit": "frasco de chispa fatua", "Units": "frascos de chispa fatua", "Price": 16 },
+    { "Id": "flor_lunar", "Unit": "flor de luna", "Units": "flores de luna", "Price": 25 },
+    { "Id": "velo_espectral", "Unit": "jirón de velo espectral", "Units": "jirones de velo espectral", "Price": 32 },
+    { "Id": "garra_necrofago", "Unit": "garra de necrófago", "Units": "garras de necrófago", "Price": 54 },
+    { "Id": "esencia_sombra", "Unit": "frasco de esencia de sombra", "Units": "frascos de esencia de sombra", "Price": 110 }
   ],
   "Reports": [    { "Id": "EX01", "Situation": "success", "Text": "{G} volvieron de {M} sin un rasguño y con el contrato cumplido." },
     { "Id": "EX02", "Situation": "success", "Kind": "dungeon", "Party": "group", "Text": "{M} quedó sellada. {A} trae el informe; los demás traen hambre." },
@@ -125,6 +145,17 @@
     { "Id": "EX21", "Situation": "success", "Kind": "job", "Text": "{A} espantó a {los_Es} de {M} y trajo el papel firmado por el capataz." },
     { "Id": "EX22", "Situation": "success", "Kind": "job", "Text": "{A} volvió de {M} con el encargo cumplido y sin rastro de {los_Es}." },
     { "Id": "EX23", "Situation": "success_close", "Text": "Por un pelo: {A} cumplió en {M}, aunque {el_E} estuvo a punto de arruinarlo todo." },
+
+    { "Id": "NO01", "Situation": "success", "Kind": "dungeon", "Night": true, "Text": "{G} entraron a {M} cuando el núcleo respiraba más fuerte y lo sellaron antes del alba." },
+    { "Id": "NO02", "Situation": "success", "Night": true, "Text": "Trabajo nocturno cumplido en {M}. {A} jura que de noche {los_Es} son el doble de grandes." },
+    { "Id": "NO03", "Situation": "success", "Kind": "job", "Night": true, "Text": "{A} volvió de {M} con la luna todavía alta y el encargo firmado. La recepcionista de guardia ni levantó la vista." },
+    { "Id": "NO04", "Situation": "success", "Kind": "dungeon", "Party": "group", "Night": true, "Text": "A la luz de un solo farol, {G} sellaron {M}. Cobran {P} cada uno, con recargo nocturno." },
+    { "Id": "NO05", "Situation": "success_close", "Night": true, "Text": "Por poco: en {M}, {el_E} casi apaga el último farol. {G} vuelven con el cielo aclarando." },
+    { "Id": "NO06", "Situation": "failure", "Night": true, "Text": "{M} no se deja de noche. {G} vuelven a oscuras y sin contrato." },
+    { "Id": "NO07", "Situation": "failure", "Kind": "dungeon", "Night": true, "Text": "El núcleo de {M} latía tan fuerte que {G} tuvieron que retirarse. Habrá que volver con más luz o más valor." },
+    { "Id": "NO08", "Situation": "failure", "Kind": "job", "Night": true, "Text": "{A} no encontró a {los_Es} en la oscuridad de {M}. Ellos sí encontraron a {A}." },
+    { "Id": "NO09", "Situation": "defeat", "Night": true, "Text": "En la oscuridad de {M}, {A} soltó {W} y no hubo farol que diera con el arma." },
+    { "Id": "NO10", "Situation": "loot", "Night": true, "Text": "Botín nocturno de {M}: {X}. Huele a humo de farol y a miasma." },
 
     { "Id": "FR01", "Situation": "failure", "Text": "{G} no pudieron con {M}. Vuelven sin paga, pero vuelven." },
     { "Id": "FR02", "Situation": "failure", "Text": "{M} ganó esta vez. {A} ya está planeando la revancha." },

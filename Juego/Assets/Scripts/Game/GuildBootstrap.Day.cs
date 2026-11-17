@@ -10,8 +10,6 @@ using UnityEngine.Rendering;
 // rehires her.
 public partial class GuildBootstrap
 {
-    public bool Night => guild != null && guild.Phase == DayPhase.Night;
-
     static readonly string[] PhaseNames = { "mañana", "día", "tarde", "noche" }; // DayPhase order
     static readonly string[] PolicyNames = { "prudente", "confiada", "solo el Jefe" }; // ReceptionPolicy order
     static readonly string[] PolicyRules =
@@ -22,17 +20,20 @@ public partial class GuildBootstrap
     };
 
     // Display names of the contracts (saved with them). The old endless board used the same ones.
-    static string ContractName(Rank tier, bool dungeon) => dungeon ? $"Limpiar mazmorra de rango {tier}" : $"Encargo de rango {tier}";
+    static string ContractName(Rank tier, bool dungeon, bool night = false) => night
+        ? (dungeon ? $"Mazmorra nocturna de rango {tier}" : $"Cacería nocturna de rango {tier}")
+        : dungeon ? $"Limpiar mazmorra de rango {tier}" : $"Encargo de rango {tier}";
 
     void AdvanceDay(float seconds)
     {
         var dawn = guild.Advance(seconds, rng, ContractName, party.Count > 0 ? partyMission : null);
         if (dawn == null) return;
-        int dungeons = dawn.Posted.Count(m => m.IsDungeon);
-        string line = $"Amanece el día {dawn.Day}: la Corona trae {dawn.Posted.Count} contratos ({dawn.Posted.Count - dungeons} encargos, {dungeons} mazmorras)";
+        int dungeons = dawn.Posted.Count(m => m.IsDungeon), night = dawn.Posted.Count(m => m.Night);
+        string line = $"Amanece el día {dawn.Day}: la Corona trae {dawn.Posted.Count} contratos ({dawn.Posted.Count - dungeons} encargos, {dungeons} mazmorras; {night} nocturnos)";
         if (dawn.Expired > 0) line += $" · vencieron {dawn.Expired} sin cumplir ({dawn.Reputation} de reputación)";
         if (dawn.Wage > 0) line += $" · jornal de la recepcionista: {Currency.Format(dawn.Wage)}";
         if (dawn.ReceptionistQuit) line += " · la recepcionista se fue: la caja no alcanzaba para su jornal";
+        if (dawn.MerchantUnits > 0) line += $" · el mercader ambulante les compró a los aventureros {dawn.MerchantUnits} recursos por {Currency.Format(dawn.MerchantPaid)}";
         Log(line);
         LogBuilt(dawn);
         if (dawn.ReceptionistQuit) ForgetReview();
@@ -40,11 +41,7 @@ public partial class GuildBootstrap
         Save();
     }
 
-    static string Clock(double seconds)
-    {
-        int s = Mathf.Max(0, Mathf.CeilToInt((float)seconds));
-        return $"{s / 60}:{s % 60:00}";
-    }
+    static string Clock(double hour) => $"{(int)hour:00}:{(int)(hour * 60) % 60:00}"; // "14:05"
 
     // ---------- The receptionist ----------
 
@@ -128,20 +125,21 @@ public partial class GuildBootstrap
 
     // ---------- Light ----------
 
-    // Over the day (fraction): sun elevation in degrees, sun intensity (the scene's own is 2), sun colour, ambient tint,
-    // and how bright the hall's lamps are against their own setting. Below the horizon the procedural sky goes dark.
+    // Over the day (by the clock, from dawn at 06:00 to the next): sun elevation in degrees, sun intensity (the scene's own is 2),
+    // sun colour, ambient tint, and how bright the hall's lamps are against their own setting. Below the horizon the sky goes dark.
+    static float At(float hour) => (hour - Guild.DawnHour + 24) % 24 / 24; // share of the day since dawn
     static readonly (float at, float elevation, float intensity, Color sun, Color ambient, float lamps)[] Sky =
     {
-        (0.00f, 8, 0.8f, new Color(1f, 0.72f, 0.52f), new Color(0.75f, 0.66f, 0.62f), 1.3f),
-        (0.08f, 24, 1.4f, new Color(1f, 0.9f, 0.78f), new Color(0.92f, 0.88f, 0.85f), 1.1f),
-        (0.20f, 45, 2f, Color.white, Color.white, 1f),
-        (0.45f, 50, 2f, Color.white, Color.white, 1f),
-        (0.60f, 32, 1.6f, new Color(1f, 0.86f, 0.7f), new Color(0.9f, 0.82f, 0.76f), 1.15f),
-        (0.72f, 10, 0.9f, new Color(1f, 0.56f, 0.32f), new Color(0.7f, 0.56f, 0.5f), 1.4f),
-        (0.80f, -4, 0.25f, new Color(0.8f, 0.45f, 0.4f), new Color(0.4f, 0.37f, 0.48f), 1.7f),
-        (0.88f, -18, 0.08f, new Color(0.5f, 0.6f, 1f), new Color(0.24f, 0.27f, 0.42f), 1.85f),
-        (0.96f, -10, 0.12f, new Color(0.6f, 0.6f, 0.9f), new Color(0.3f, 0.3f, 0.45f), 1.75f),
-        (1.00f, 8, 0.8f, new Color(1f, 0.72f, 0.52f), new Color(0.75f, 0.66f, 0.62f), 1.3f),
+        (0, 8, 0.8f, new Color(1f, 0.72f, 0.52f), new Color(0.75f, 0.66f, 0.62f), 1.3f),
+        (At(7.5f), 24, 1.4f, new Color(1f, 0.9f, 0.78f), new Color(0.92f, 0.88f, 0.85f), 1.1f),
+        (At(10), 45, 2f, Color.white, Color.white, 1f),
+        (At(15), 50, 2f, Color.white, Color.white, 1f),
+        (At(17.5f), 32, 1.6f, new Color(1f, 0.86f, 0.7f), new Color(0.9f, 0.82f, 0.76f), 1.15f),
+        (At(19.5f), 10, 0.9f, new Color(1f, 0.56f, 0.32f), new Color(0.7f, 0.56f, 0.5f), 1.4f),
+        (At(20.5f), -4, 0.25f, new Color(0.8f, 0.45f, 0.4f), new Color(0.4f, 0.37f, 0.48f), 1.7f),
+        (At(23), -18, 0.08f, new Color(0.5f, 0.6f, 1f), new Color(0.24f, 0.27f, 0.42f), 1.85f),
+        (At(4), -10, 0.12f, new Color(0.6f, 0.6f, 0.9f), new Color(0.3f, 0.3f, 0.45f), 1.75f),
+        (1, 8, 0.8f, new Color(1f, 0.72f, 0.52f), new Color(0.75f, 0.66f, 0.62f), 1.3f),
     };
     // The scene's untouched ambient and fog, taken once per play session: the scene's settings may outlive a reload.
     static bool skyTaken;

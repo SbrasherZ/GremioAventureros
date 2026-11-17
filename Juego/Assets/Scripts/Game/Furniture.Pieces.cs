@@ -898,6 +898,67 @@ public static partial class Furniture
         }
     }
 
+    // The guild's shop: a plank counter with a stepped display on top and a striped awning on two back posts. It shows one item
+    // (jar, small crate, sack or bundled pelts) per unit on sale, up to CaseSlots; goods -1: as many as its seed says.
+    public const int CaseSlots = 20;
+
+    static void DisplayCase(FurnitureKit k, int goods)
+    {
+        var s = k.S;
+        float w = k.Range(1.5f, 1.8f), d = k.Range(0.6f, 0.7f), h = 0.9f, post = 0.08f * s.Heft, top = 2.2f;
+        k.Box(s.DarkWood, new Vector3(0, 0.05f, 0), new Vector3(w, 0.1f, d));
+        k.Box(s.Planks, new Vector3(0, h / 2 + 0.05f, 0), new Vector3(w - 0.06f, h - 0.1f, d - 0.06f));
+        k.Box(s.Wood, new Vector3(0, h - 0.025f, 0), new Vector3(w + 0.06f, 0.05f, d + 0.06f));
+        k.Box(s.Wood, new Vector3(0, h + 0.06f, d * 0.12f), new Vector3(w - 0.1f, 0.12f, d * 0.55f));
+        k.Box(s.Wood, new Vector3(0, h + 0.18f, d * 0.3f), new Vector3(w - 0.1f, 0.12f, d * 0.3f));
+        if (s.Studded)
+            foreach (float x in new[] { -1f, 1f })
+                k.Box(s.Metal, new Vector3(x * (w / 2 + 0.01f), h - 0.025f, -d / 2), new Vector3(0.06f, 0.06f, 0.06f));
+        foreach (float side in new[] { -1f, 1f })
+        {
+            float x = side * (w / 2 - post / 2);
+            k.Box(s.DarkWood, new Vector3(x, top / 2, d / 2 - post / 2), new Vector3(post, top, post));
+            k.Beam(s.DarkWood, new Vector3(x, top - 0.5f, d / 2 - post), new Vector3(x, top - 0.12f, -d * 0.4f), 0.04f, 0.04f);
+        }
+        int stripes = k.Int(5, 8);
+        bool striped = k.Chance(0.6f);
+        float aw = w + 0.2f, depth = d + 0.45f;
+        for (int i = 0; i < stripes; i++)
+            k.Box(striped && i % 2 == 1 ? s.Cloth2 : s.Cloth, new Vector3(-aw / 2 + (i + 0.5f) * aw / stripes, top - 0.06f, -0.12f), new Vector3(aw / stripes, 0.02f, depth), new Vector3(-14, 0, 0));
+        k.Box(s.Trim, new Vector3(0, top - 0.24f, -0.12f - depth / 2 * 0.97f), new Vector3(aw, 0.1f, 0.012f));
+
+        // The goods: every slot's look is rolled whatever the count, so the rest of the piece stays the same as it sells out.
+        int count = k.Int(4, 14);
+        if (goods >= 0) count = Mathf.Min(goods, CaseSlots);
+        var rows = new[] { new Vector2(h, -0.33f * d), new Vector2(h + 0.12f, 0), new Vector2(h + 0.24f, 0.3f * d) };
+        float span = w - 0.25f;
+        for (int i = 0; i < CaseSlots; i++)
+        {
+            int kind = k.Int(0, 3);
+            float size = k.Range(0.08f, 0.12f);
+            var glass = Plain(GlassColors[k.Int(0, GlassColors.Length - 1)], 0, 0.8f);
+            if (i >= count) continue;
+            var row = rows[i / 7];
+            var at = new Vector3(-span / 2 + (i % 7 + 0.5f) * span / 7, row.x, row.y);
+            switch (kind)
+            {
+                case 0:
+                    k.Shape(glass, k.Temp(Lathe(new[] { V(size * 0.4f, 0), V(size * 0.45f, size * 0.7f), V(size * 0.25f, size * 0.8f), V(size * 0.28f, size) }, 8, true)), at);
+                    break;
+                case 1:
+                    k.Box(s.Wood, at + Up * size * 0.4f, Vector3.one * size * 0.8f, new Vector3(0, k.Range(-15f, 15f), 0));
+                    break;
+                case 2:
+                    k.Ball(Tinted(Linen, Weave, 0.3f, 0.05f), at + Up * size * 0.5f, new Vector3(size, size * 1.1f, size));
+                    break;
+                default:
+                    k.Box(Plain(Leather), at + Up * size * 0.25f, new Vector3(size * 1.2f, size * 0.5f, size * 0.9f));
+                    k.Box(Plain(Linen), at + Up * size * 0.25f, new Vector3(0.012f, size * 0.52f, size * 0.92f));
+                    break;
+            }
+        }
+    }
+
     // ---------- Light and fire ----------
 
     // Hangs from the roof's tie beams (underside at 3.85 m); the one real light of the piece, warm and without shadows.

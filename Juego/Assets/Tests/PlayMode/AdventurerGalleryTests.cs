@@ -25,7 +25,7 @@ public class AdventurerGalleryTests : GuildSceneFixture
     {
         problems.Clear();
         Time.timeScale = 0;
-        Game.Guild.DayTime = Guild.DaySeconds * 0.35; // the sun at noon, not the new game's dawn
+        Game.Guild.DayTime = Guild.TimeAt(12); // the sun at noon, not the new game's dawn
         yield return null;
         Directory.CreateDirectory(Folder); // overwritten, not emptied: the other tests of this class write here too
         var set = StageSet();
@@ -69,7 +69,7 @@ public class AdventurerGalleryTests : GuildSceneFixture
     {
         problems.Clear();
         Time.timeScale = 0;
-        Game.Guild.DayTime = Guild.DaySeconds * 0.35;
+        Game.Guild.DayTime = Guild.TimeAt(12);
         yield return null;
         Directory.CreateDirectory(Folder);
         var set = StageSet();
@@ -106,15 +106,17 @@ public class AdventurerGalleryTests : GuildSceneFixture
         Directory.CreateDirectory(Folder);
         var save = ScreenshotTests.FurnishedSave(7);
         save.Day = 1;
-        save.DayTime = 150; // mid-morning light
+        save.DayTime = Guild.TimeAt(10); // mid-morning light
         save.Adventurers = new List<AdventurerData>();
         string[] names = { "Aldric", "Mira", "Tobias", "Sen", "Kaede", "Haruto", "Lyra", "Dorian", "Yuki", "Bram", "Elise", "Ren", "Ana", "Bruno" };
+        const int FirstViewer = 10; // the last four are viewers' adventurers, all of rank F: the party the test arranges
         for (int i = 0; i < names.Length; i++)
         {
             var a = Armed((AdventurerClass)(i % 8), i % 6);
+            var rank = i >= FirstViewer ? Rank.F : (Rank)(i % 2);
             save.Adventurers.Add(new AdventurerData
             {
-                Name = names[i], Class = a.Class, Rank = (Rank)(i % 2), Level = Adventurer.MinLevel((Rank)(i % 2)) + 3, ViewerId = i >= 12 ? names[i].ToLowerInvariant() : null,
+                Name = names[i], Class = a.Class, Rank = rank, Level = Adventurer.MinLevel(rank) + 3, ViewerId = i >= FirstViewer ? names[i].ToLowerInvariant() : null,
                 Weapon = Data(a.MainHand), OffHand = Data(a.OffHand),
             });
         }
@@ -127,13 +129,26 @@ public class AdventurerGalleryTests : GuildSceneFixture
         Save(Shot("hall_walking", new Vector3(-2.2f, 2.0f, -9.3f), new Vector3(0.5f, 1.2f, 4), 55, 1600, 900), "hall_1_walking");
         Save(Shot("hall_low", new Vector3(5.5f, 1.6f, -8.2f), new Vector3(-1.5f, 1.0f, 0.5f), 55, 1600, 900), "hall_2_among_them");
 
-        // The Boss turns small parties down (Q keeps their dungeon on the board) until one of three or more asks.
+        // The party is arranged, not hoped for: four viewers send their adventurers with !grupo to a rank F dungeon kept on the board
+        // (asking again whenever they are back idle); the Boss turns down any party smaller than three (Q keeps its dungeon).
+        var chat = new SimulatedChat();
+        GuildBootstrap.ChatSource = chat;
+        var viewers = names.Skip(FirstViewer).ToList();
+        var asked = viewers.ToDictionary(v => v, _ => float.MinValue);
+        var guild = Game.Guild;
         PutBossAt(AtCounter);
         Time.timeScale = 20;
         float end = Time.time + 400;
         bool held = false;
         while (!(Game.PartyClosed && Game.PartySize >= 3) && Time.time < end)
         {
+            if (!guild.Board.Exists(m => m.IsDungeon && !m.IsAscension && !m.Night && m.Rank == Rank.F)) guild.Board.Add(guild.Dungeon(Rank.F, 1, "Limpiar mazmorra de rango F"));
+            foreach (var v in viewers)
+                if (Npcs().First(n => n.Data.Name == v).Current == AdventurerNpc.State.Idle && Time.time - asked[v] > 4)
+                {
+                    chat.Send(v, "!grupo");
+                    asked[v] = Time.time;
+                }
             yield return null;
             if (held) { KeysUp(); held = false; }
             else if (Game.PartyClosed && Game.PartySize < 3) { KeyDown(UnityEngine.InputSystem.Key.Q); held = true; }
@@ -147,9 +162,9 @@ public class AdventurerGalleryTests : GuildSceneFixture
         Save(Shot("party_receptionist", new Vector3(2.4f, 1.85f, 9.2f), new Vector3(4.8f, 1.0f, 5.0f), 58, 1600, 900), "hall_4_party_from_the_desk");
         Save(Shot("receptionist", new Vector3(-0.6f, 1.6f, 4.6f), new Vector3(-1.1f, 1.35f, 7.9f), 45, 1200, 900), "hall_5_receptionist");
         // The same hall in the evening and at night: the sun and the ambient light change with the day, the lamps grow stronger.
-        foreach (var (at, name) in new[] { (0.68, "hall_6_evening"), (0.9, "hall_7_night") })
+        foreach (var (at, name) in new[] { (19.5, "hall_6_evening"), (0.0, "hall_7_night") })
         {
-            Game.Guild.DayTime = Guild.DaySeconds * at;
+            Game.Guild.DayTime = Guild.TimeAt(at);
             yield return null;
             Save(Shot(name, new Vector3(-2.2f, 2.0f, -9.3f), new Vector3(0.5f, 1.2f, 4), 55, 1600, 900), name);
         }

@@ -26,8 +26,10 @@ public abstract class GuildSceneFixture
     [UnitySetUp]
     public IEnumerator LoadGuild()
     {
-        // The game has no seed for its System.Random; this fixes walks and mission durations at least.
+        // Seeds the guild's System.Random (GuildBootstrap.Seed, read when each boot creates the guild) and Unity's, for walks and
+        // mission durations. Frame times still vary from run to run, so long runs drift, but no longer from the seeds.
         Random.InitState(20261117);
+        GuildBootstrap.Seed = 20261117;
 
         // In batch mode there is no focused Game view: let device input reach the player loop anyway.
         savedSettings = InputSystem.settings;
@@ -74,6 +76,7 @@ public abstract class GuildSceneFixture
     public IEnumerator Restore()
     {
         Time.timeScale = 1;
+        GuildBootstrap.Seed = null;
         InputSystem.RemoveDevice(Keys);
         InputSystem.RemoveDevice(Pointer);
         InputSystem.settings = savedSettings;

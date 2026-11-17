@@ -2,9 +2,9 @@ using System.Collections.Generic;
 using AdventurersGuild.Core;
 using UnityEngine;
 
-// Routine of an adventurer NPC: rests, goes to the counter, leaves on the mission, comes back; at night walks out to its tent
-// or house and comes back in the morning. Its body is an AdventurerFigure on the same object, which animates from how the
-// NPC moves.
+// Routine of an adventurer NPC: rests, goes to the counter, leaves on the mission, comes back; at its own bedtime (the guild
+// never closes: each sleeps at its own hours) walks out to its tent or house and comes back when it wakes. Its body is an
+// AdventurerFigure on the same object, which animates from how the NPC moves.
 // shortcut: walks in straight lines between waypoints and passes through furniture; use NavMesh once the guild has real art
 // and obstacles. Outdoors it keeps to the square and the streets between plots (GuildBootstrap.HomeRoute).
 public class AdventurerNpc : MonoBehaviour
@@ -112,17 +112,17 @@ public class AdventurerNpc : MonoBehaviour
     {
         if (state == State.Home)
         {
-            // Up in the morning, each at their own moment, and back to the hall.
-            if (guild.Night) return;
+            // Up when its sleep is over, a moment later, and back to the hall.
+            if (guild.SleepTime(this)) return;
             wait -= Time.deltaTime;
             if (wait <= 0) Walk(State.Returning, Door);
             return;
         }
-        if (state == State.ToHome && !guild.Night) { Walk(State.Returning, Door); return; } // the night ended on the way
+        if (state == State.ToHome && !guild.SleepTime(this)) { Walk(State.Returning, Door); return; } // its sleep ended on the way
         if (state == State.Idle || state == State.OnMission)
         {
-            // At night everyone idle in the hall goes home to sleep (a viewer's adventurer too: a command wakes it up).
-            if (state == State.Idle && guild.Night) { GoHome(); return; }
+            // Bedtime: idle in the hall, it goes home to sleep (never a viewer's adventurer).
+            if (state == State.Idle && guild.GoesToBed(this)) { GoHome(); return; }
             if (state == State.Idle && IsViewer) return; // waits in the hall for its viewer's next command
             wait -= Time.deltaTime;
             if (wait > 0) return;

@@ -82,19 +82,128 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(1000 - sale / 4, g.Debt);
         }
 
+        // The resources belong to whoever brought them: the guild buys them at BuyShare of today's Crown price, the money going
+        // from the till to them (the total does not change). What the Boss does not buy, what the till cannot pay for and what does
+        // not fit stays in their pack, and the travelling merchant buys it cheaply at dawn.
         [Test]
-        public void WhatDoesNotFitInTheStockIsSoldAtOnceAtADiscount()
+        public void AdventurersSellTheirResourcesToTheGuildAtTheBuyingPriceTheBossSets()
         {
-            var g = new Guild { Story = RealData(), Seed = 1, Day = 1 };
-            g.Stock["piel_lobo"] = Guild.StockCapacity - 1;
-            Haul h = null;
-            for (int seed = 0; h == null || h.Units < 3; seed++) { g.Stock["piel_lobo"] = Guild.StockCapacity - 1; g.Copper = 0; h = g.Gather(new Mission("Mazmorra", Rank.F, true, 400), 4, MissionResult.Success, new Random(seed)); }
-            Assert.AreEqual(Guild.StockCapacity, g.StockUnits, "the stock fills up to its capacity");
-            Assert.AreEqual(h.Units - 1, h.Overflow);
-            Assert.Greater(h.OverflowPaid, 0);
-            Assert.AreEqual(h.OverflowPaid, g.Copper);
-            int full = h.Items.Sum(i => i.units * g.PriceToday(i.resource));
-            Assert.Less(h.OverflowPaid, full, "sold at a discount");
+            var g = new Guild { Story = RealData(), Seed = 1, Day = 1, Copper = 1000 };
+            var ana = new Adventurer("Ana");
+            var iris = new Adventurer("Iris");
+            g.Adventurers.AddRange(new[] { ana, iris });
+            var pelt = g.Story.FindResource("piel_lobo");
+            var gel = g.Story.FindResource("gel_slime");
+            Assert.AreEqual(Guild.DefaultBuyShare, g.BuyShare);
+            Assert.AreEqual(Math.Max(1, g.PriceToday(pelt) * Guild.DefaultBuyShare / 100), g.BuyPrice(pelt));
+
+            var h = new Haul { Items = { (pelt, 5), (gel, 2) } };
+            int total = g.Copper + ana.Copper + iris.Copper, paid = 5 * g.BuyPrice(pelt) + 2 * g.BuyPrice(gel);
+            g.HandIn(h, new[] { ana, iris });
+            Assert.AreEqual((7, paid, 0), (h.Bought, h.Paid, h.Kept));
+            Assert.AreEqual(total, g.Copper + ana.Copper + iris.Copper, "a transfer: no money made or lost");
+            Assert.AreEqual((1000 - paid, paid), (g.Copper, g.PaidForResourcesToday));
+            Assert.AreEqual(3 * g.BuyPrice(pelt) + g.BuyPrice(gel), ana.Copper, "dealt round the party: each is paid for what they carried");
+            Assert.AreEqual((5, 2), (g.Stock["piel_lobo"], g.Stock["gel_slime"]));
+            Assert.IsEmpty(ana.Pack);
+
+            // The Boss's price, within its bounds.
+            g.SetBuyShare(5);
+            Assert.AreEqual(Guild.MinBuyShare, g.BuyShare);
+            g.SetBuyShare(500);
+            Assert.AreEqual((Guild.MaxBuyShare, g.PriceToday(pelt)), (g.BuyShare, g.BuyPrice(pelt)), "at the top the guild pays what the Crown pays");
+            g.SetBuyShare(Guild.DefaultBuyShare);
+
+            // Not bought: they keep it.
+            g.SetUse("gel_slime", ResourceUse.NotBought);
+            h = new Haul { Items = { (gel, 3) } };
+            g.HandIn(h, new[] { ana });
+            Assert.AreEqual((0, 3, true, 3), (h.Bought, h.Kept, h.NotBought, ana.Pack["gel_slime"]));
+
+            // The till cannot pay for all of it: it buys what it can, never going below zero, and they keep the rest.
+            g.Copper = g.BuyPrice(pelt) * 2 + 1;
+            total = g.Copper + iris.Copper;
+            h = new Haul { Items = { (pelt, 4) } };
+            g.HandIn(h, new[] { iris });
+            Assert.AreEqual((2, 2, true, 1), (h.Bought, h.Kept, h.NoMoney, g.Copper));
+            Assert.AreEqual(total, g.Copper + iris.Copper);
+            Assert.AreEqual(2, iris.Pack["piel_lobo"]);
+
+            // The stock is full: what does not fit stays with them.
+            g.Copper = 100000;
+            g.Stock["hueso_antiguo"] = Guild.StockCapacity - g.StockUnits - 1;
+            h = new Haul();
+            g.SellPack(iris, h);
+            Assert.AreEqual((1, 1, true, Guild.StockCapacity), (h.Bought, h.Kept, h.Full, g.StockUnits));
+
+            // At dawn the merchant buys whatever they still carry, at MerchantPrice of the new day's price, with money from outside.
+            int before = ana.Copper + iris.Copper, till = g.Copper;
+            var dawn = g.Advance(Guild.DaySeconds, new Random(1), (r, d, n) => "Contrato");
+            int expected = (int)(3 * g.PriceToday(gel) * Guild.MerchantPrice) + (int)(1 * g.PriceToday(pelt) * Guild.MerchantPrice);
+            Assert.AreEqual((4, expected), (dawn.MerchantUnits, dawn.MerchantPaid));
+            Assert.AreEqual(before + expected, ana.Copper + iris.Copper);
+            Assert.AreEqual(till - dawn.Wage, g.Copper, "the till pays nothing for it");
+            Assert.IsTrue(ana.Pack.Count == 0 && iris.Pack.Count == 0, "nothing piles up");
+        }
+
+        // A display case holds CaseCapacity units of what the Boss marks for the shop, refilled at dawn; the guild's adventurers buy
+        // a unit at a time as supplies, at most SuppliesPerDay a day each and only at a markup they accept. C sells the rest.
+        [Test]
+        public void TheDisplayCasesSellOverTimeWithinTheirCapacityAndTheLocalDemand()
+        {
+            var g = new Guild { Story = RealData(), Seed = 1, Day = 1, Copper = 1000 };
+            var pelt = g.Story.FindResource("piel_lobo");
+            var gel = g.Story.FindResource("gel_slime");
+            g.Stock["piel_lobo"] = 80;
+            g.Stock["gel_slime"] = 10;
+            g.SetUse("piel_lobo", ResourceUse.Shop);
+            Assert.AreEqual(0, g.ShopUnits, "no case built: nothing on display");
+            Assert.IsTrue(g.Build(Building.DisplayCase));
+            g.RestockShop();
+            Assert.AreEqual((Guild.CaseCapacity, 80 - Guild.CaseCapacity), (g.Shop["piel_lobo"], g.Stock["piel_lobo"]), "a case holds CaseCapacity");
+            Assert.IsFalse(g.Shop.ContainsKey("gel_slime"), "only what the Boss marks for the shop");
+
+            // The Crown still buys the stock, except what is kept for the cases.
+            int sale = 10 * g.PriceToday(gel);
+            Assert.AreEqual((sale, sale), (g.SaleValue, g.SellResources()));
+            Assert.AreEqual(60, g.Stock["piel_lobo"]);
+            Assert.IsFalse(g.Stock.ContainsKey("gel_slime"));
+
+            var crowd = Enumerable.Range(0, 12).Select(i => new Adventurer($"Cliente {i}") { Copper = 1000, Traits = new List<string>() }).ToList();
+            g.Adventurers.AddRange(crowd);
+            g.SetShopMarkup(0); // everyone accepts it
+            int till = g.Copper, total = till + crowd.Sum(a => a.Copper);
+            void Trips() { for (int trip = 0; trip < 5; trip++) foreach (var a in crowd) g.BuySupplies(a); }
+            Trips();
+            Assert.IsTrue(crowd.TrueForAll(a => a.SuppliesToday <= Guild.SuppliesPerDay), "at most SuppliesPerDay each a day");
+            Assert.AreEqual(0, g.ShopUnits, $"{crowd.Count * Guild.SuppliesPerDay} wanted, one case held {Guild.CaseCapacity}: the capacity is the limit");
+            Assert.AreEqual((Guild.CaseCapacity * g.ShopPrice(pelt), Guild.CaseCapacity * g.ShopPrice(pelt)), (g.Copper - till, g.ShopIncomeToday));
+            Assert.AreEqual(total, g.Copper + crowd.Sum(a => a.Copper), "a transfer: no money made or lost");
+            Assert.AreEqual(60, g.Stock["piel_lobo"], "the case is not refilled until dawn");
+
+            // Two cases from the next dawn: 40 on display, 36 wanted: the local demand is the limit.
+            Assert.IsTrue(g.Build(Building.DisplayCase));
+            g.Advance(Guild.DaySeconds, new Random(1), (r, d, n) => "Contrato");
+            Assert.AreEqual((2 * Guild.CaseCapacity, 20, 0), (g.ShopUnits, g.Stock["piel_lobo"], g.ShopIncomeToday));
+            Trips();
+            Assert.AreEqual(2 * Guild.CaseCapacity - crowd.Count * Guild.SuppliesPerDay, g.ShopUnits);
+            Assert.LessOrEqual(g.ShopUnits, g.ShopCapacity);
+
+            // The markup: at the top nobody here accepts it. Thrift lowers what they accept (the greedy one waits for a bargain).
+            g.SetShopMarkup(1000);
+            Assert.AreEqual(Guild.MaxShopMarkup, g.ShopMarkup);
+            g.Advance(Guild.DaySeconds, new Random(1), (r, d, n) => "Contrato");
+            int shown = g.ShopUnits;
+            Trips();
+            Assert.AreEqual(shown, g.ShopUnits, "too dear for everyone");
+            var plain = new Adventurer("Gus") { Traits = new List<string>() };
+            var greedy = new Adventurer("Gus") { Traits = new List<string> { "greedy" } };
+            Assert.That(g.AcceptedMarkup(plain), Is.InRange(Guild.AcceptedMarkupMin, Guild.AcceptedMarkupMin + Guild.AcceptedMarkupSpread));
+            Assert.Less(g.AcceptedMarkup(greedy), g.AcceptedMarkup(plain));
+            g.SetShopMarkup(0);
+            var broke = new Adventurer("Sin blanca") { Traits = new List<string>() };
+            Assert.IsNull(g.BuySupplies(broke), "no money, no sale");
+            Assert.AreEqual(pelt, g.BuySupplies(crowd[0]));
         }
 
         [Test]
@@ -121,7 +230,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(copper - Guild.CostOf(HomeStage.Foundation), ana.Copper);
             Assert.AreEqual(till + (int)(Guild.CostOf(HomeStage.Foundation) * Guild.ConstructionFee), g.Copper, "the guild keeps its works fee");
             Assert.IsFalse(g.StartBuilding(ana), "one stage at a time");
-            var dawn = g.Advance(0, new Random(1), (r, d) => "Contrato"); // day 1
+            var dawn = g.Advance(0, new Random(1), (r, d, n) => "Contrato"); // day 1
             CollectionAssert.AreEqual(new[] { home }, dawn.Built);
             Assert.AreEqual((HomeStage.Foundation, false), (home.Stage, home.Building));
             Assert.AreEqual(0, g.TownIncomeToday, "today's income starts again at dawn");
@@ -131,7 +240,7 @@ namespace AdventurersGuild.Core.Tests
             {
                 Assert.AreEqual(stage, g.NextStage(home));
                 Assert.IsTrue(g.StartBuilding(ana));
-                g.Advance(Guild.DaySeconds, new Random(1), (r, d) => "Contrato");
+                g.Advance(Guild.DaySeconds, new Random(1), (r, d, n) => "Contrato");
                 Assert.AreEqual(stage, home.Stage);
             }
             Assert.IsNull(g.NextStage(home), "a manor is the last stage");
@@ -180,9 +289,21 @@ namespace AdventurersGuild.Core.Tests
             g.SetPlotPrice(1700);
             Assert.IsTrue(g.BuyPlot(a, 4, 777));
             Assert.IsTrue(g.StartBuilding(a));
+            // Version 8: the buying price, the markup, what each resource is for, the cases' goods and what adventurers carry.
+            g.SetBuyShare(70);
+            g.SetShopMarkup(40);
+            g.SetUse("gel_slime", ResourceUse.NotBought);
+            g.SetUse("hueso_antiguo", ResourceUse.Shop);
+            g.Shop["hueso_antiguo"] = 4;
+            b.Pack["esporas"] = 2;
             var r = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g, new Mission[0]))));
             CollectionAssert.AreEquivalent(g.Stock, r.Stock);
             Assert.AreEqual((1234, 1700), (r.Seed, r.PlotPrice));
+            Assert.AreEqual((70, 40), (r.BuyShare, r.ShopMarkup));
+            CollectionAssert.AreEquivalent(g.Uses, r.Uses);
+            CollectionAssert.AreEquivalent(g.Shop, r.Shop);
+            CollectionAssert.AreEquivalent(b.Pack, r.Adventurers[1].Pack);
+            Assert.IsEmpty(r.Adventurers[0].Pack);
             var h = r.Homes.Single();
             Assert.AreEqual((r.Adventurers[0], 4, HomeStage.Plot, true, 777), (h.Owner, h.Plot, h.Stage, h.Building, h.Seed));
             Assert.AreEqual((3, 0), (r.Adventurers[0].Tent.Value, r.Adventurers[1].Tent.Value));
@@ -192,6 +313,13 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual((Guild.DefaultPlotPrice, 40, 0, 0), (old.PlotPrice, old.ResourceValue, old.Homes.Count, old.Stock.Count));
             Assert.IsNull(old.Adventurers[0].Tent, "pitched on loading");
             Assert.AreEqual(40, old.SellResources());
+
+            // Version 7: the guild's stock stays the guild's, marked for the Crown; the default price and markup; nothing on display.
+            var v7 = SaveFormat.Restore(SaveFormat.Read("{\"Version\":7,\"Stock\":[{\"Id\":\"piel_lobo\",\"Units\":12}],\"Adventurers\":[{\"Name\":\"Ana\"}]}"));
+            v7.Story = RealData();
+            Assert.AreEqual((12, ResourceUse.Crown, Guild.DefaultBuyShare, Guild.DefaultShopMarkup, 0), (v7.Stock["piel_lobo"], v7.UseOf("piel_lobo"), v7.BuyShare, v7.ShopMarkup, v7.ShopUnits));
+            Assert.AreEqual(12 * v7.PriceToday(v7.Story.FindResource("piel_lobo")), v7.SellResources());
+            Assert.IsEmpty(v7.Adventurers[0].Pack);
 
             // Hand-edited nonsense: homes without an owner or on a plot twice are dropped; a price out of bounds is clamped.
             var odd = SaveFormat.Restore(SaveFormat.Read("{\"Version\":7,\"PlotPrice\":999999,\"Adventurers\":[{\"Name\":\"A\"},{\"Name\":\"B\"}],"

@@ -39,14 +39,16 @@ namespace AdventurersGuild.Core
         public string Party;    // "solo" or "group"; null: any
         public string Kind;     // "dungeon" or "job"; null: any
         public bool Rule;       // tells what the trait's rule did: only when it really applied, never as idle flavour
+        public bool Night;      // only for night contracts, which tell these first when one fits
         public string Disabled; // why it is not used yet; null: in use
         public string Text;
     }
 
     public class ChatterLine { public string Trait, Moment, Text; } // Trait null: anyone
     // Ranks: letters of the tiers it appears in; null: all. Drop: the resource id a mission there yields (null: none).
-    public class Place { public string Kind, Ranks, Name, Drop; }
-    public class Enemy { public string Ranks, One, The, Many, TheMany, Drop; } // "un lobo", "el lobo", "lobos", "los lobos"
+    // Night: only for night contracts, which use these when their tier has any (and the others when it has none).
+    public class Place { public string Kind, Ranks, Name, Drop; public bool Night; }
+    public class Enemy { public string Ranks, One, The, Many, TheMany, Drop; public bool Night; } // "un lobo", "el lobo", "lobos", "los lobos"
     // A named resource the guild sells to the Crown: "piel de lobo" / "pieles de lobo", and what the Crown pays per unit.
     public class Resource { public string Id, Unit, Units; public int Price; }
 
@@ -92,9 +94,16 @@ namespace AdventurersGuild.Core
         public Resource FindResource(string id) => id == null ? null : Resources.Find(r => r.Id == id);
 
         // The places and enemies a mission of this tier and kind can be about (the narrator and the resources use the same ones).
-        public List<Place> PlacesFor(Mission m) => Places.FindAll(p => p.Kind == (m.IsDungeon ? "dungeon" : "job") && InRank(p.Ranks, m.Rank));
-        public List<Enemy> EnemiesFor(Mission m) => Enemies.FindAll(e => InRank(e.Ranks, m.Rank));
+        public List<Place> PlacesFor(Mission m) => ForTime(Places.FindAll(p => p.Kind == (m.IsDungeon ? "dungeon" : "job") && InRank(p.Ranks, m.Rank)), p => p.Night, m.Night);
+        public List<Enemy> EnemiesFor(Mission m) => ForTime(Enemies.FindAll(e => InRank(e.Ranks, m.Rank)), e => e.Night, m.Night);
         static bool InRank(string ranks, Rank rank) => string.IsNullOrEmpty(ranks) || ranks.Contains(rank.ToString());
+
+        // Night entries for a night mission when there are any; never for a day one.
+        static List<T> ForTime<T>(List<T> all, Predicate<T> night, bool atNight)
+        {
+            var nightOnes = all.FindAll(night);
+            return atNight && nightOnes.Count > 0 ? nightOnes : all.FindAll(x => !night(x));
+        }
 
         public static bool Excludes(Trait a, Trait b) => Lists(a.Excludes, b.Id) || Lists(b.Excludes, a.Id);
         public static bool Likes(Trait a, Trait b) => Lists(a.Likes, b.Id) || Lists(b.Likes, a.Id);
@@ -280,10 +289,11 @@ namespace AdventurersGuild.Core
         {
             string result = Key(r.Outcome.Result), kind = r.Mission.IsDungeon ? "dungeon" : "job", size = r.Party.Count > 1 ? "group" : "solo";
             var usable = data.Reports.FindAll(t => t.Situation == situation && t.Disabled == null && (moment == null || t.Moment == moment)
-                && (!t.Rule || applied)
+                && (!t.Rule || applied) && (!t.Night || r.Mission.Night)
                 && (string.IsNullOrEmpty(t.Results) || t.Results.Split(',').Any(x => x.Trim() == result))
                 && (string.IsNullOrEmpty(t.Kind) || t.Kind == kind) && (string.IsNullOrEmpty(t.Party) || t.Party == size)
                 && Fill(t.Text, slots) != null);
+            if (usable.Exists(t => t.Night)) usable = usable.FindAll(t => t.Night); // a night contract sounds like one
             if (usable.Count == 0) return null;
             var fresh = usable.FindAll(t => !recent.Contains(t.Id ?? t.Text));
             if (freshOnly && fresh.Count == 0) return null;

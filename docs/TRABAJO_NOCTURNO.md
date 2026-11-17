@@ -197,9 +197,29 @@ Más variedad de armas según el estilo de juego:
 Cada tipo con su daño y su velocidad de ataque.
 
 Cola de código, actualizada:
-9. [ ] (en curso) Día de 24 minutos, gremio abierto de noche, misiones nocturnas, compra de recursos y vitrinas
+9. [x] Día de 24 minutos, gremio abierto de noche, misiones nocturnas, compra de recursos y vitrinas
 9b. [ ] Tipos de arma nuevos: ballesta de repetición, grimorio, orbe; con modelo, rasgos y galería; disponibles en la arena
 10. [ ] Revisión visual de la interfaz con capturas reales de pantalla
 11. [ ] Pasada del tester con informe de balance
 
 **Abierta (autor dudando):** armas de pólvora tipo arcabuz. Recomendación del asistente: no en el lanzamiento; si se agregan, como tecnología rara de Marhold o impulsada por cristal de núcleo, y como rama u oculta del Tirador, no como arma común.
+
+### Código 7 — día de 24 minutos, noche abierta, misiones nocturnas, compra de recursos y vitrinas — terminado
+Pruebas: 107 de reglas y 31 en modo Play, en verde en dos corridas completas seguidas, sin avisos.
+
+- **Reloj**: un minuto real es una hora del juego. El panel muestra "Día 2 · 14:05". Amanece a las 06:00 y la noche va de 21:00 a 06:00.
+- **El gremio no cierra**: cada aventurero NPC duerme 7 horas en su propio horario, y nadie se acuesta si quedarían menos de 3 despiertos. Los aventureros de los viewers nunca se van solos.
+- **Misiones nocturnas**: cada día llegan 1 cacería y 2 mazmorras nocturnas, que solo se toman de 21:00 a 06:00, pagan 50 % más y son más difíciles. Con 10 plantillas de parte, 8 lugares y 5 enemigos nocturnos nuevos.
+- **Recursos**: el aventurero se los vende al gremio al 50 % del precio de la Corona (el Jefe lo ajusta entre 20 y 100 %). Lo que el gremio no compra, lo vende el aventurero a un mercader ambulante al amanecer.
+- **Vitrina**: pieza nueva de construcción (2 de plata). Vende a los aventureros con un recargo que fija el Jefe (25 % por defecto). Cada una expone 20 unidades.
+- **Panel I**: flechas arriba y abajo eligen fila, izquierda y derecha cambian el valor (porcentaje de compra, recargo, y el destino de cada recurso: Corona, vitrina o no comprar).
+- El lote diario pasó a 10 encargos y 7 mazmorras, para mantener el ritmo por minuto real con el día más largo.
+- El azar del gremio ahora admite semilla en las pruebas; las dos pruebas inestables pasaron en ambas corridas.
+- Partidas viejas se convierten (formato 8).
+
+Para revisar:
+- **La compra de armas sobrantes desangra la caja** en un día largo: el gremio llegó a hundir unos 26.000 de cobre en 114 armas que nadie vendía. Para que la simulación no quebrara, el Jefe simulado ahora vende el almacén cada 5 minutos. ¿Comprar más barato, o que la recepcionista venda el almacén?
+- ¿Está bien el 50 % como precio de compra por defecto?
+- ¿Misiones solo de día, para contrastar con las nocturnas? No se hicieron.
+- La demanda de la vitrina es un sustituto: los aventureros compran "provisiones". La demanda real llegará con los oficios.
+- Sigue sin verse en pantalla nada de lo nuevo.

@@ -19,7 +19,9 @@ public partial class GuildBootstrap : MonoBehaviour
     // Where the game is saved; null means the player's file. The PlayMode tests put their own before booting.
     public static ISaveRepository Repository;
     bool confirmingNewGame;
-    readonly System.Random rng = new System.Random();
+    // The guild's random source. Null (players): unseeded, as always. The PlayMode tests set a seed before booting so runs repeat.
+    public static int? Seed;
+    readonly System.Random rng = Seed is int seed ? new System.Random(seed) : new System.Random();
     readonly List<string> log = new List<string>();
     const int LogLines = 12;
 
@@ -291,12 +293,12 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void Serve(Keyboard keyboard)
     {
-        // The whole stock, at today's prices (the I panel shows them).
-        if (keyboard.cKey.wasPressedThisFrame && guild.StockValue > 0)
+        // The stock, at today's prices (the I panel shows them), except what is kept for the display cases.
+        if (keyboard.cKey.wasPressedThisFrame && guild.SaleValue > 0)
         {
             int debtBefore = guild.Debt, units = guild.StockUnits;
             int collected = guild.SellResources();
-            Log($"La Corona compró {units} recursos y pagó {Currency.Format(collected)}" + Withholding(debtBefore));
+            Log($"La Corona compró {units - guild.StockUnits} recursos y pagó {Currency.Format(collected)}" + Withholding(debtBefore));
             Save();
         }
         else if (keyboard.pKey.wasPressedThisFrame)
@@ -379,6 +381,7 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         if (party.Count == 0) return;
         if (!guild.Board.Contains(partyMission)) DisbandParty("la mazmorra ya no está en el tablón");
+        else if (!guild.Available(partyMission)) DisbandParty("la mazmorra nocturna cerró al amanecer");
         else if (!partyClosed && Time.time - partySince > FormingTime)
         {
             if (party.Count >= partyMission.MinParty) CloseParty();
@@ -403,8 +406,9 @@ public partial class GuildBootstrap : MonoBehaviour
         var order = npc.Pending;
         npc.Pending = AdventurerNpc.Order.None;
         if (order != AdventurerNpc.Order.Mission && a.CanAscend && TryAscension(npc)) return;
-        // Takeable right now: a dungeon only if it starts a party or joins the one still forming for it. Ascensions only via TryAscension.
-        bool Takeable(Mission m) => !m.IsAscension && guild.CanAccept(a, m) && (!m.IsDungeon || party.Count == 0 || (!partyClosed && m == partyMission))
+        // Takeable right now: a dungeon only if it starts a party or joins the one still forming for it; a night contract only at
+        // night (by day it waits on the board, and never leaves anyone without work). Ascensions only via TryAscension.
+        bool Takeable(Mission m) => !m.IsAscension && guild.CanAccept(a, m) && guild.Available(m) && (!m.IsDungeon || party.Count == 0 || (!partyClosed && m == partyMission))
             && order switch { AdventurerNpc.Order.Mission => !m.IsDungeon && m.Rank == a.Rank, AdventurerNpc.Order.Party => m.IsDungeon, _ => true };
         // Dungeons come only from the Crown's daily contracts; jobs never run out: with nothing they can take, the guild finds
         // them a job of their own rank (not a contract: it never expires).
@@ -415,6 +419,7 @@ public partial class GuildBootstrap : MonoBehaviour
         if (options.Count == 0)
         {
             TellViewer(a, party.Count > 0 ? (partyClosed ? "hay un grupo esperando al Jefe; prueba !grupo en un rato" : $"el grupo que se forma es para «{partyMission.Name}», fuera de tu alcance")
+                : guild.Board.Exists(m => m.IsDungeon && !m.IsAscension && !guild.Available(m) && guild.CanAccept(a, m)) ? $"las mazmorras nocturnas del tablón abren a las {Guild.PhaseHours[(int)DayPhase.Night]}:00; prueba !mision"
                 : guild.Board.Exists(m => m.IsDungeon && !m.IsAscension) ? $"ninguna mazmorra del tablón es para tu rango (la Corona le da hasta rango {guild.MaxDungeonRank} a este gremio)"
                 : "hoy no quedan mazmorras de la Corona en el tablón; mañana llegan más (prueba !mision)");
             npc.Rest();
@@ -486,7 +491,9 @@ public partial class GuildBootstrap : MonoBehaviour
             : "";
         var found = result == MissionResult.Success ? guild.DistributeLoot(a, m, rng, outcome) : null;
         var haul = guild.Gather(m, 1, result, rng);
-        Log($"{a.Name} · {m.Name} · {DisplayText.Of(result)}" + payment + (found != null ? $" · halló {DisplayText.WeaponName(found)} [{DisplayText.Of(found.Rarity)}]" : "") + HaulNote(haul));
+        guild.HandIn(haul, new[] { a });
+        Log($"{a.Name} · {m.Name} · {DisplayText.Of(result)}" + payment + (found != null ? $" · halló {DisplayText.WeaponName(found)} [{DisplayText.Of(found.Rarity)}]" : "")
+            + HaulNote(haul) + Supplies(new[] { a }));
         var report = new MissionReport { Mission = m, Party = new[] { a }, Outcome = outcome, Haul = haul };
         if (found != null) report.Found.Add((a, DisplayText.WeaponName(found), found.Rarity, DisplayText.Of(found.Rarity)));
         if (outcome.Defeated.Contains(a) && held != null) report.Lost.Add((a, DisplayText.WeaponName(held)));
@@ -538,9 +545,10 @@ public partial class GuildBootstrap : MonoBehaviour
             foreach (var d in lost) report.Lost.Add((d, DisplayText.WeaponName(held[data.IndexOf(d)])));
             if (lost.Count > 0) text += " · pierden su arma: " + string.Join(", ", lost.ConvertAll(d => d.Name));
         }
-        var haul = guild.Gather(m, data.Count, result, rng); // after the payment line: an overflow sale also moves the till
+        var haul = guild.Gather(m, data.Count, result, rng); // after the payment line: buying their resources also moves the till
+        guild.HandIn(haul, data);
         report.Haul = haul;
-        text += HaulNote(haul);
+        text += HaulNote(haul) + Supplies(data);
         if (m.IsAscension) // last: the names close the line
             text += result == MissionResult.Success
                 ? $" · ascienden a rango {data[0].Rank}: {string.Join(", ", data.ConvertAll(d => d.Name))}"
@@ -558,9 +566,19 @@ public partial class GuildBootstrap : MonoBehaviour
 
     static string TavernNote(Outcome o) => o.Tavern > 0 ? $" · la taberna del gremio cobró {Currency.Format(o.Tavern)}" : "";
 
-    // The resources handed in, and what did not fit in the stock.
+    // The resources they brought, what the guild paid for them, and what they kept and why.
     static string HaulNote(Haul h) => h.Units == 0 ? ""
-        : $" · entregan {h.Describe()}" + (h.Overflow > 0 ? $" (el almacén está lleno: la Corona compró {h.Overflow} al instante por {Currency.Format(h.OverflowPaid)})" : "");
+        : $" · traen {h.Describe()}" + (h.Bought > 0 ? $"; el gremio les compra {h.Bought} por {Currency.Format(h.Paid)}" : "")
+            + (h.Kept > 0 ? $"; se quedan con {h.Kept} ({(h.NoMoney ? "la caja no alcanza" : h.Full ? "el almacén está lleno" : "el Jefe no los compra")})" : "");
+
+    // The guild's own NPCs buy a unit as supplies at the display cases after a mission (viewers' adventurers do not).
+    string Supplies(IEnumerable<Adventurer> party)
+    {
+        var bought = new List<string>();
+        foreach (var a in party)
+            if (a.ViewerId == null && guild.BuySupplies(a) is Resource r) bought.Add($"{a.Name} ({r.Unit}, {Currency.Format(guild.ShopPrice(r))})");
+        return bought.Count == 0 ? "" : " · compran en la vitrina: " + string.Join(", ", bought);
+    }
 
     // The narrated report (null if the data had nothing that fits: the plain line above is then all there is), the wall of
     // deeds, a line someone says on the way back in, and the guild's promotion if this mission earned it.
@@ -652,7 +670,9 @@ public partial class GuildBootstrap : MonoBehaviour
         GUILayout.Label($"Cupo {guild.Adventurers.Count}/{guild.Capacity}   Tasación {guild.Precision:P0}   Margen Corona {guild.Commission:P0}   Recompensas x{guild.RewardMultiplier:0.0}");
         GUILayout.Label($"Gremio de rango {guild.Rank} · reputación {guild.Reputation}"
             + (guild.Rank < Rank.S ? $"/{guild.NextRankReputation} para {guild.Rank + 1}" : "") + $" · mazmorras hasta {guild.MaxDungeonRank}", wrap, GUILayout.Width(TextWidth));
-        GUILayout.Label($"Día {guild.Day} · {PhaseNames[(int)guild.Phase]} ({Clock(guild.PhaseSecondsLeft)}) · contratos abiertos: {guild.OpenContracts}", wrap, GUILayout.Width(TextWidth));
+        int night = guild.OpenNightContracts; // shown as closed by day: nobody can take them until night
+        GUILayout.Label($"Día {guild.Day} · {Clock(guild.Hour)} ({PhaseNames[(int)guild.Phase]}) · contratos abiertos: {guild.OpenContracts}"
+            + (night == 0 ? "" : $", {night} nocturnos" + (guild.IsNight ? "" : $" (desde las {Guild.PhaseHours[(int)DayPhase.Night]}:00)")), wrap, GUILayout.Width(TextWidth));
         GUILayout.Label(guild.ReceptionistHired
             ? $"Recepcionista: {PolicyNames[(int)guild.Policy]} ({Currency.Format(Guild.ReceptionistWage)}/día) · H política · J despedir"
             : $"Sin recepcionista · J contratar ({Currency.Format(Guild.ReceptionistWage)}/día)", wrap, GUILayout.Width(TextWidth));
@@ -721,10 +741,10 @@ public partial class GuildBootstrap : MonoBehaviour
 
         string help = building ? (AtCounter && partyClosed ? "E: aprobar grupo   Q: rechazar   " : "") + "1-4 o rueda: elegir   F: otra variante   R: girar   Clic: colocar   B: salir"
             : AtCounter ? (partyClosed ? "E: aprobar grupo   Q: rechazar   " : "")
-                + (guild.StockValue > 0 ? "C: vender recursos a la Corona   " : "") + "P: préstamo   B: construir"
+                + (guild.SaleValue > 0 ? "C: vender recursos a la Corona   " : "") + "P: préstamo   B: construir"
             : AtDisplay ? "Z/X: elegir arma   T: tasar   V: vender   B: construir"
             : "WASD y ratón. Los aventureros toman encargos y arman grupos; en el mostrador apruebas grupos y pides préstamos.   B: construir";
-        if (showTown) help = "Y/U: bajar/subir el precio de la parcela   " + help;
+        if (showTown) help = "Y/U: precio de la parcela   ↑↓←→: recursos   " + help;
         GUI.Label(new Rect(10, Screen.height - 30, Screen.width - 430, 25), help + "   H/J: recepción   L: partes   M: muro   I: poblado   N: partida nueva   F2: chat simulado   K: arena de combate");
         DrawChatPanel();
     }

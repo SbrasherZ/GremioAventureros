@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using AdventurersGuild.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -25,6 +26,8 @@ public partial class GuildBootstrap
         (FurnitureType.Torch, null, 20, null),
         (FurnitureType.Chandelier, null, 60, null),
         (FurnitureType.Hearth, null, 120, null),
+        // Last, so the keys and the order of the four buildings above stay as they were.
+        (FurnitureType.DisplayCase, Building.DisplayCase, 0, $"vende recursos a los aventureros ({Guild.CaseCapacity} unidades; I: qué exponer y a qué precio)"),
     };
 
     static string NameOf(int entry) => Catalog[entry].building is Building b ? DisplayText.Of(b) : Furniture.Names[(int)Catalog[entry].model];
@@ -53,11 +56,11 @@ public partial class GuildBootstrap
 
     void Place(int entry, Vector3 position, Quaternion rotation, int seed) => placed.Add((entry, seed, Make(entry, position, rotation, seed)));
 
-    // Mission boards carry one paper notice per contract of the Crown still open.
-    GameObject Make(int entry, Vector3 position, Quaternion rotation, int seed)
+    // Mission boards carry one paper notice per contract of the Crown still open; display cases show the goods on sale.
+    GameObject Make(int entry, Vector3 position, Quaternion rotation, int seed, int goods = 0)
     {
         var model = Catalog[entry].model;
-        var piece = Furniture.Create(model, seed, style, notices: model == FurnitureType.MissionBoard ? guild.OpenContracts : -1);
+        var piece = Furniture.Create(model, seed, style, notices: model == FurnitureType.MissionBoard ? guild.OpenContracts : model == FurnitureType.DisplayCase ? goods : -1);
         piece.name = NameOf(entry);
         if (Furniture.TakesFloor(model)) Furniture.AddCollider(piece);
         piece.transform.SetPositionAndRotation(position, rotation);
@@ -65,18 +68,37 @@ public partial class GuildBootstrap
     }
 
     int shownNotices = -1;
+    (int units, int cases) shownGoods = (-1, -1);
 
-    // Rebuilt only when the number of open contracts changes (one taken, or the morning's batch).
+    // Rebuilt only when what they show changes: the open contracts (one taken, or the morning's batch), the units on sale or the
+    // number of cases (each shows up to CaseCapacity, the first ones full).
     void RefreshBoards()
     {
         int open = guild.OpenContracts;
-        if (open == shownNotices) return;
-        shownNotices = open;
+        if (open != shownNotices)
+        {
+            shownNotices = open;
+            Rebuild(FurnitureType.MissionBoard, () => 0);
+        }
+        var goods = (guild.ShopUnits, placed.Count(p => Catalog[p.entry].model == FurnitureType.DisplayCase));
+        if (goods == shownGoods) return;
+        shownGoods = goods;
+        int left = guild.ShopUnits;
+        Rebuild(FurnitureType.DisplayCase, () =>
+        {
+            int shown = Mathf.Min(left, Guild.CaseCapacity);
+            left -= shown;
+            return Mathf.Min(shown, Furniture.CaseSlots);
+        });
+    }
+
+    void Rebuild(FurnitureType model, System.Func<int> goods)
+    {
         for (int i = 0; i < placed.Count; i++)
         {
             var (entry, seed, piece) = placed[i];
-            if (Catalog[entry].model != FurnitureType.MissionBoard) continue;
-            placed[i] = (entry, seed, Make(entry, piece.transform.position, piece.transform.rotation, seed));
+            if (Catalog[entry].model != model) continue;
+            placed[i] = (entry, seed, Make(entry, piece.transform.position, piece.transform.rotation, seed, goods()));
             Destroy(piece);
         }
     }
@@ -153,6 +175,7 @@ public partial class GuildBootstrap
         ghostSeed = rng.Next(); // the next one is another variant
         Select(selected);
         if (entry.building != null) SummonUpToCapacity();
+        if (entry.building == Building.DisplayCase) guild.RestockShop(); // filled at once from what is marked for the shop
         Save();
     }
 
@@ -163,7 +186,7 @@ public partial class GuildBootstrap
         {
             string mark = i == selected ? ">" : "  ";
             GUILayout.Label(Catalog[i].building is Building b
-                ? $"{mark} {i + 1}. {DisplayText.Of(b)} ({Currency.Format(Guild.Cost(b))}, tienes {guild.BuiltCount(b)}): {Catalog[i].effect}"
+                ? $"{mark} {(i < 4 ? $"{i + 1}." : "  ")} {DisplayText.Of(b)} ({Currency.Format(Guild.Cost(b))}, tienes {guild.BuiltCount(b)}): {Catalog[i].effect}"
                 : $"{mark}     {NameOf(i)} ({Currency.Format(CostOf(i))}): decoración");
         }
     }

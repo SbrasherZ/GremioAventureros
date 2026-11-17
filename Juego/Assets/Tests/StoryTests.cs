@@ -305,7 +305,7 @@ namespace AdventurersGuild.Core.Tests
         public void TheNarrativeFileLoadsAndEveryLineIsWellFormed()
         {
             var data = RealData();
-            Assert.AreEqual(200, data.Reports.Count, "168 from the draft plus the additions");
+            Assert.AreEqual(210, data.Reports.Count, "168 from the draft plus the additions, and 10 for the night contracts");
             Assert.AreEqual(data.Reports.Count, data.Reports.Select(t => t.Id).Distinct().Count(), "ids are unique");
             int usable = data.Reports.Count(Narrator.Usable);
             UnityEngine.Debug.Log($"[QA] narrative: {data.Reports.Count} templates, {usable} usable now, {data.Traits.Count} traits, {data.Chatter.Count} chatter lines");
@@ -414,6 +414,35 @@ namespace AdventurersGuild.Core.Tests
             Assert.Greater(narrator.TraitLines + narrator.RelationLines, reports / 10, "moments are told");
             Assert.Greater(ruleLines, 0);
             UnityEngine.Debug.Log($"[QA] {reports} reports: trait lines {narrator.TraitLines}, relation lines {narrator.RelationLines}, flavour {narrator.FlavorLines}, rule lines {ruleLines}");
+        }
+
+        // A night contract happens in the night's places, against the night's creatures, and its report says so; a day one never does.
+        [Test]
+        public void NightContractsAreToldWithTheNightsLinesPlacesAndEnemies()
+        {
+            var data = RealData();
+            var g = new Guild { Story = data };
+            var narrator = new Narrator(data);
+            var party = new[] { Member("Ana"), Member("Iris") };
+            var samples = new List<string>();
+            foreach (bool night in new[] { true, false })
+                foreach (var m in new[] { g.Dungeon(Rank.F, 1, "Mazmorra", night), g.Dungeon(Rank.E, 1, "Mazmorra", night), g.Job(Rank.F, "Encargo", night) })
+                    for (int seed = 0; seed < 40; seed++)
+                    {
+                        var result = (MissionResult)(seed % 3);
+                        var haul = g.Gather(m, m.IsDungeon ? 2 : 1, result, new Random(seed));
+                        Assert.AreEqual(night, haul.Place.Night, $"{haul.Place.Name} for a {(night ? "night" : "day")} contract");
+                        Assert.AreEqual(night, haul.Enemy.Night, $"{haul.Enemy.One} for a {(night ? "night" : "day")} contract");
+                        var who = m.IsDungeon ? party : new[] { party[0] };
+                        var r = new MissionReport { Mission = m, Party = who, Outcome = new Outcome { Result = result, Chance = 0.8 }, Haul = haul };
+                        if (result == MissionResult.Defeat) r.Lost.Add((who[0], "Espada vieja"));
+                        string text = narrator.Report(r, new Random(seed), "plano");
+                        Assert.AreNotEqual("plano", text);
+                        Assert.AreEqual(night, narrator.LastUsed[0].Night, $"main line of a {(night ? "night" : "day")} contract: {text}");
+                        Assert.IsTrue(night || narrator.LastUsed.TrueForAll(t => !t.Night), text);
+                        if (night && samples.Count < 6 && seed % 7 == 0) samples.Add(text);
+                    }
+            foreach (var s in samples) UnityEngine.Debug.Log("[QA] night report: " + s);
         }
 
         [Test]

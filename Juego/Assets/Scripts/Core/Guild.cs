@@ -13,13 +13,14 @@ namespace AdventurersGuild.Core
         public int Debt;
         public readonly List<Adventurer> Adventurers = new List<Adventurer>();
         public readonly List<Mission> Board = new List<Mission>();
-        internal readonly int[] built = new int[4]; // internal: SaveFormat reads and restores it
+        internal readonly int[] built = new int[5]; // per Building; internal: SaveFormat reads and restores it
 
         public static int Cost(Building b) => b switch
         {
             Building.Table => 50,
             Building.MissionBoard => 150,
             Building.AppraisalCrystal => 300,
+            Building.DisplayCase => 200, // shortcut: placeholder price
             _ => 400, // Tavern
         };
 
@@ -60,7 +61,7 @@ namespace AdventurersGuild.Core
         }
 
         public static double SuccessChance(Adventurer a, Mission m) =>
-            Math.Clamp(0.7 + 0.2 * ((int)a.Rank - (int)m.Rank) + 0.05 * a.Gear, 0.05, 0.95);
+            Math.Clamp(0.7 + 0.2 * ((int)a.Rank - (int)m.Rank) + 0.05 * a.Gear - (m.Night ? NightJobPenalty : 0), 0.05, 0.95);
 
         // Dungeon calibration (same rank, difficulty 1, members at the reference level): 1 unarmed ≈ 20 %, 4 unarmed ≈ 59 %,
         // 4 with a 12-damage sword ≈ 89 %.
@@ -98,7 +99,8 @@ namespace AdventurersGuild.Core
         {
             double power = 0;
             foreach (var a in party) power += Power(a);
-            double difficulty = Math.Pow(RankScale, (int)m.Rank) * m.Difficulty * (m.IsAscension ? (double)party.Count / Mission.MaxParty : 1);
+            double difficulty = Math.Pow(RankScale, (int)m.Rank) * m.Difficulty * (m.IsAscension ? (double)party.Count / Mission.MaxParty : 1)
+                * (m.Night ? NightDifficulty : 1);
             return Math.Clamp(1 - Math.Pow(1 - SuccessPerUnit, power / difficulty), 0.05, 0.95);
         }
 

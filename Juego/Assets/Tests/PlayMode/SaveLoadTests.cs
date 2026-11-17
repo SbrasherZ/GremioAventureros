@@ -51,7 +51,9 @@ public class SaveLoadTests : GuildSceneFixture
         var npcs = Npcs();
         Assert.AreEqual(10, npcs.Length, "duplicate or missing adventurers");
         Assert.AreEqual(10, npcs.Select(n => n.Data.Name).Distinct().Count());
-        Assert.IsTrue(npcs.All(n => n.Current == State.Idle && n.Mission == null), "everyone starts idle in the hall");
+        // Idle in the hall; one whose sleep hours they are heads straight home (the guild never closes, so someone always may).
+        Assert.IsTrue(npcs.All(n => (n.Current == State.Idle || n.Current == State.ToHome && Game.SleepTime(n)) && n.Mission == null),
+            "everyone starts idle in the hall: " + string.Join(", ", npcs.Select(n => $"{n.name} {n.Current}")));
         var tables = UnityEngine.Object.FindObjectsByType<Transform>().Where(t => t.name == DisplayText.Of(Building.Table)).ToList();
         Assert.AreEqual(1, tables.Count, "the Table piece did not come back once");
         Assert.AreEqual(tablePosition, tables[0].position);

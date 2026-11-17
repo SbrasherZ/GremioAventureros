@@ -7,7 +7,7 @@ namespace AdventurersGuild.Core
 
     public enum MissionResult { Success, Failure, Defeat }
 
-    public enum Building { Table, MissionBoard, AppraisalCrystal, Tavern }
+    public enum Building { Table, MissionBoard, AppraisalCrystal, Tavern, DisplayCase }
 
     // The 8 base classes. The only rule that reads it: which weapon families they wield (ClassWeapons).
     public enum AdventurerClass { Warrior, Knight, Brawler, Thief, Marksman, Sorcerer, Warlock, Healer }
@@ -39,6 +39,10 @@ namespace AdventurersGuild.Core
         public string ViewerId; // the stream viewer who summoned and commands it (chat user id); null for the guild's own NPCs
         public List<string> Traits; // personality trait ids from the narrative data (Guild.TraitsOf); null until given one
         public int? Tent; // presentation only: their pitch in the camp (the Game layer gives it); here so it saves with them
+        // Resources they brought back and the guild did not buy (resource id -> units); the merchant takes them at dawn.
+        public readonly Dictionary<string, int> Pack = new Dictionary<string, int>();
+        // shortcut: units bought at the guild's display cases since dawn; not saved, so a reload mid-day resets the daily limit.
+        public int SuppliesToday;
 
         public bool CanWield(Weapon w) => ClassWeapons.CanWield(Class, w.Family);
 
@@ -106,6 +110,7 @@ namespace AdventurersGuild.Core
         public double Difficulty;  // multiplier within the tier (1 = average); the Boss only sees an estimate
         public bool IsAscension;   // dungeon that raises the party one rank; its Difficulty is for a full party (see Guild.SuccessChance)
         public int PostedDay;      // the day the Crown posted it as a daily contract; 0: not a contract (a job on demand, an ascension), never expires
+        public bool Night;         // a night contract: only taken at night, harder and better paid (Guild.Day.cs)
 
         public int MinParty => IsAscension ? 2 : 1;
 

@@ -7,7 +7,7 @@ public static class DisplayText
     // Enum labels: kept exactly as the old Spanish enum names were printed.
     static readonly string[] RarityNames = { "Comun", "PocoComun", "Raro", "Epico", "Legendario", "Mitico" };
     static readonly string[] ResultNames = { "Exito", "Fracaso", "Derrota" };
-    static readonly string[] BuildingNames = { "Mesa", "TablonMisiones", "CristalTasacion", "Taberna" };
+    static readonly string[] BuildingNames = { "Mesa", "TablonMisiones", "CristalTasacion", "Taberna", "Vitrina" };
     static readonly string[] DifficultyNames = { "baja", "media", "alta" }; // indices from Guild.EstimateDifficulty
     static readonly string[] ClassNames = { "Guerrero", "Caballero", "Luchador", "Ladrón", "Tirador", "Hechicero", "Brujo", "Sanador" }; // same order as AdventurerClass
 

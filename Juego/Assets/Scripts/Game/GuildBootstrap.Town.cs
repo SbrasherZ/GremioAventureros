@@ -46,7 +46,7 @@ public partial class GuildBootstrap
             RefreshTown();
         }
         // Windows light up in the evening and stay lit through the night.
-        bool lit = guild.DayFraction >= 0.7 || guild.DayFraction < 0.03;
+        bool lit = guild.Hour >= 19 || guild.Hour < 6.5;
         if (lit == windowsLit) return;
         windowsLit = lit;
         foreach (var r in windows) if (r) r.sharedMaterial = (lit ? Furniture.WindowLit : Furniture.WindowDark).Material;
@@ -94,6 +94,12 @@ public partial class GuildBootstrap
     }
 
     static bool NeedsTent(Guild g, Adventurer a) => g.HomeOf(a)?.Finished != true;
+
+    // Sleep (Guild.SleepTime): each of the guild's own NPCs at its own hours. Bedtime comes only while more than MinAwake
+    // adventurers stay up, so the hall is never left empty; a viewer's adventurer is never sent to bed.
+    public bool SleepTime(AdventurerNpc npc) => guild.SleepTime(npc.Data);
+    public bool GoesToBed(AdventurerNpc npc) =>
+        guild.SleepTime(npc.Data) && HomeOnTheMap(npc.Data) && FindObjectsByType<AdventurerNpc>().Count(n => n.Current is not (AdventurerNpc.State.Home or AdventurerNpc.State.ToHome)) > Guild.MinAwake;
 
     // Tents for everyone without a finished house (each keeps its pitch), the houses at their current stage, the plots'
     // markers. Rebuilt only what changed.
@@ -175,6 +181,9 @@ public partial class GuildBootstrap
     // A house faces the street between it and the guild: along x for plots more east or west than north or south.
     static Vector3 Facing(Vector3 plot) =>
         Mathf.Abs(plot.x) > Mathf.Abs(plot.z) ? new Vector3(-Mathf.Sign(plot.x), 0, 0) : new Vector3(0, 0, -Mathf.Sign(plot.z));
+
+    // A house's plot is on the map a moment after loading (Territory lays them out): until then its owner stays up.
+    bool HomeOnTheMap(Adventurer a) => !(guild.HomeOf(a) is Home h && h.Finished) || HasTerritory() && h.Plot < territory.Plots.Count;
 
     // From the hall's door to where they go in: the tent's entrance, or the house's door once it has a roof. Out through
     // the square, then along the streets (every 14 m between the plots), never across a plot or the hall.
@@ -261,12 +270,42 @@ public partial class GuildBootstrap
             + (h.Building ? $", obra de {StageName(h.Stage + 1)} en curso" : "") + (h.Finished ? "" : "; duerme en su carpa");
     }
 
-    // ---------- The I panel and the plot price ----------
+    // ---------- The I panel: the plot price and what the guild does with resources ----------
+
+    static readonly string[] UseNames = { "Corona", "vitrina", "no compra" }; // ResourceUse order
+    int townRow; // what ←→ change in the I panel: 0 the buying price, 1 the shop's markup, then each resource listed
+
+    // The resources the guild deals with: in stock, on display or with a setting of their own, in the data's order.
+    List<Resource> ResourceRows() => narrative.Resources.FindAll(r => guild.Stock.ContainsKey(r.Id) || guild.Shop.ContainsKey(r.Id) || guild.Uses.ContainsKey(r.Id));
 
     void TownKeys(Keyboard keyboard)
     {
         if (keyboard.iKey.wasPressedThisFrame) { showTown = !showTown; showReports = showWall = false; }
         if (!showTown) return;
+        var rows = ResourceRows();
+        townRow = Mathf.Clamp(townRow + (keyboard.downArrowKey.wasPressedThisFrame ? 1 : keyboard.upArrowKey.wasPressedThisFrame ? -1 : 0), 0, rows.Count + 1);
+        int change = keyboard.rightArrowKey.wasPressedThisFrame ? 1 : keyboard.leftArrowKey.wasPressedThisFrame ? -1 : 0;
+        if (change != 0)
+        {
+            if (townRow == 0)
+            {
+                guild.SetBuyShare(guild.BuyShare + change * Guild.BuyShareStep);
+                Log($"El gremio compra recursos al {guild.BuyShare} % del precio de la Corona");
+            }
+            else if (townRow == 1)
+            {
+                guild.SetShopMarkup(guild.ShopMarkup + change * Guild.ShopMarkupStep);
+                Log($"La vitrina vende a la Corona +{guild.ShopMarkup} %");
+            }
+            else
+            {
+                var r = rows[townRow - 2];
+                var use = (ResourceUse)(((int)guild.UseOf(r.Id) + change + 3) % 3);
+                guild.SetUse(r.Id, use);
+                Log($"{Capital(r.Units)}: {UseNames[(int)use]}");
+            }
+            Save();
+        }
         int step = keyboard.uKey.wasPressedThisFrame ? 1 : keyboard.yKey.wasPressedThisFrame ? -1 : 0;
         if (step == 0) return;
         int before = guild.PlotPrice;
@@ -276,29 +315,33 @@ public partial class GuildBootstrap
         Save();
     }
 
+    static string Capital(string s) => char.ToUpperInvariant(s[0]) + s.Substring(1);
+
     void DrawTown()
     {
         int sold = guild.Homes.Count, plots = territory ? territory.Plots.Count : 0;
         GUILayout.Label("POBLADO (I: cerrar · Y/U: bajar/subir el precio de la parcela)");
         GUILayout.Label($"Parcelas: {sold} vendidas, {Mathf.Max(0, plots - sold)} libres · precio {Currency.Format(guild.PlotPrice)} "
             + $"({Currency.Format(Guild.MinPlotPrice)}-{Currency.Format(Guild.MaxPlotPrice)}) · {tents.Count} carpas", wrap, GUILayout.Width(TextWidth));
-        GUILayout.Label($"Ingresos de hoy: recursos {Currency.Format(guild.ResourceIncomeToday)} · parcelas y obras {Currency.Format(guild.TownIncomeToday)}", wrap, GUILayout.Width(TextWidth));
+        GUILayout.Label($"Hoy: Corona {Currency.Format(guild.ResourceIncomeToday)} · vitrina {Currency.Format(guild.ShopIncomeToday)} · parcelas y obras "
+            + $"{Currency.Format(guild.TownIncomeToday)} · pagado por recursos {Currency.Format(guild.PaidForResourcesToday)}", wrap, GUILayout.Width(TextWidth));
         foreach (var h in guild.Homes)
             GUILayout.Label($"   {h.Owner.Name}: {HomeStatus(h.Owner)}", wrap, GUILayout.Width(TextWidth));
         GUILayout.Space(6);
-        GUILayout.Label($"ALMACÉN DE RECURSOS {guild.StockUnits}/{Guild.StockCapacity} · hoy valen {Currency.Format(guild.StockValue)}"
-            + " · C en el mostrador: venderlos a la Corona; lo que no cabe se vende solo a mitad de precio", wrap, GUILayout.Width(TextWidth));
-        foreach (var (r, units) in StockList())
+        string Mark(int row) => row == townRow ? ">" : "  ";
+        GUILayout.Label($"RECURSOS (↑↓ elegir · ←→ cambiar) · almacén {guild.StockUnits}/{Guild.StockCapacity}, hoy valen {Currency.Format(guild.StockValue)}"
+            + " · C en el mostrador: vender a la Corona todo menos lo de la vitrina", wrap, GUILayout.Width(TextWidth));
+        GUILayout.Label($"{Mark(0)} Compra a los aventureros al {guild.BuyShare} % del precio de la Corona ({Guild.MinBuyShare}-{Guild.MaxBuyShare} %)", wrap, GUILayout.Width(TextWidth));
+        GUILayout.Label($"{Mark(1)} Vitrinas: {guild.BuiltCount(Building.DisplayCase)}, {guild.ShopUnits}/{guild.ShopCapacity} a la venta · precio: Corona +{guild.ShopMarkup} %", wrap, GUILayout.Width(TextWidth));
+        var rows = ResourceRows();
+        for (int i = 0; i < rows.Count; i++)
         {
-            if (r == null) continue;
+            var r = rows[i];
+            int units = guild.Stock.TryGetValue(r.Id, out int n) ? n : 0, shown = guild.Shop.TryGetValue(r.Id, out int s) ? s : 0;
             int today = guild.PriceToday(r), yesterday = guild.PriceOn(r, guild.Day - 1);
             string trend = today > yesterday ? "▲" : today < yesterday ? "▼" : "=";
-            GUILayout.Label($"   {units} {(units == 1 ? r.Unit : r.Units)}: {Currency.Format(today)} c/u {trend}", wrap, GUILayout.Width(TextWidth));
+            GUILayout.Label($"{Mark(i + 2)} {units} {(units == 1 ? r.Unit : r.Units)}{(shown > 0 ? $" (+{shown} en vitrina)" : "")}: {Currency.Format(today)} {trend}"
+                + $" · paga {Currency.Format(guild.BuyPrice(r))} · vitrina {Currency.Format(guild.ShopPrice(r))} · {UseNames[(int)guild.UseOf(r.Id)]}", wrap, GUILayout.Width(TextWidth));
         }
     }
-
-    // The stock in the data's order (unknown ids, kept from older data, with no resource).
-    IEnumerable<(Resource r, int units)> StockList() =>
-        guild.Stock.Select(p => (r: narrative.FindResource(p.Key), units: p.Value))
-            .OrderBy(x => x.r == null ? int.MaxValue : narrative.Resources.IndexOf(x.r));
 }

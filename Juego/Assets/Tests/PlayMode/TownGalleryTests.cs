@@ -24,7 +24,7 @@ public class TownGalleryTests : GuildSceneFixture
     {
         problems.Clear();
         Time.timeScale = 0;
-        Game.Guild.DayTime = Guild.DaySeconds * 0.35;
+        Game.Guild.DayTime = Guild.TimeAt(12);
         yield return null;
         Directory.CreateDirectory(Folder);
         var set = StageSet(24);
@@ -92,7 +92,7 @@ public class TownGalleryTests : GuildSceneFixture
         Directory.CreateDirectory(Folder);
         var save = ScreenshotTests.FurnishedSave(7);
         save.Day = 3;
-        save.DayTime = Guild.DaySeconds * 0.3;
+        save.DayTime = Guild.TimeAt(13);
         string[] names = { "Aldric", "Mira", "Tobias", "Sen", "Kaede", "Haruto", "Lyra", "Dorian", "Yuki", "Bram", "Elise", "Ren", "Ana", "Bruno" };
         save.Adventurers = names.Select((n, i) => new AdventurerData { Name = n, Class = (AdventurerClass)(i % 8), Rank = (Rank)(i % 3), Level = Adventurer.MinLevel((Rank)(i % 3)) + 2, ViewerId = i >= 12 ? n.ToLowerInvariant() : null }).ToList();
         HomeStage[] stages = { HomeStage.House, HomeStage.Cottage, HomeStage.Manor, HomeStage.Cottage, HomeStage.House, HomeStage.Frame, HomeStage.Cottage, HomeStage.House, HomeStage.Foundation, HomeStage.Cottage, HomeStage.Plot, HomeStage.House };
@@ -114,13 +114,13 @@ public class TownGalleryTests : GuildSceneFixture
         Scene("aerial_top", new Vector3(0, 125, -40), new Vector3(0, 0, -6), 55);
 
         // At night: lit windows and lanterns.
-        Game.Guild.DayTime = Guild.DaySeconds * 0.9;
+        Game.Guild.DayTime = Guild.TimeAt(0);
         yield return null;
         yield return null;
         Scene("street_east_night", new Vector3(14, 1.9f, -18), new Vector3(17, 2.2f, 8), 60);
         Scene("street_north_night", new Vector3(30, 2.0f, 14), new Vector3(-6, 2.0f, 21), 60);
         Scene("camp_night", new Vector3(0, 3.2f, -21.5f), new Vector3(0, 0.6f, -36), 55);
-        Game.Guild.DayTime = Guild.DaySeconds * 0.3;
+        Game.Guild.DayTime = Guild.TimeAt(13);
         yield return null;
         yield return null;
 

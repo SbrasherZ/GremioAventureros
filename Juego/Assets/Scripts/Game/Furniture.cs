@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 using static ProceduralMesh;
 
 // Every piece of furniture the guild can hold. Built from code from a seed and the guild's style, like the weapons.
-public enum FurnitureType { Table, TableSet, Chair, Bench, Counter, MissionBoard, Bookcase, Barrel, Crate, Bar, WeaponRack, Crystal, Pedestal, Chandelier, Torch, Hearth, Banner, Rug }
+public enum FurnitureType { Table, TableSet, Chair, Bench, Counter, MissionBoard, Bookcase, Barrel, Crate, Bar, WeaponRack, Crystal, Pedestal, Chandelier, Torch, Hearth, Banner, Rug, DisplayCase }
 
 // A surface: one shared material and the metres one repeat of its texture covers.
 public readonly struct Finish
@@ -81,7 +81,7 @@ public static partial class Furniture
     public static readonly string[] Names =
     {
         "Mesa de taberna", "Mesa con asientos", "Silla", "Banco", "Mostrador", "Tablón de misiones", "Estantería", "Barril", "Cajas",
-        "Barra de taberna", "Armero", "Cristal de tasación", "Expositor", "Candelabro", "Antorcha", "Chimenea", "Estandarte", "Alfombra",
+        "Barra de taberna", "Armero", "Cristal de tasación", "Expositor", "Candelabro", "Antorcha", "Chimenea", "Estandarte", "Alfombra", "Vitrina",
     };
 
     // Pieces that do not take floor: they can sit under or over others and need no collider.
@@ -89,7 +89,8 @@ public static partial class Furniture
 
     // mounted: hung on a wall (banner, torch) instead of standing on the floor; the back is then at z = 0, the front towards -z.
     // Pieces meant for walls (bookcase, hearth) always have their back at z = 0; the rest are centred on the origin.
-    // notices: how many paper notices a mission board carries (the open contracts); -1: as many as its seed says.
+    // notices: how many paper notices a mission board carries (the open contracts), or goods a display case shows (the units on
+    // sale); -1: as many as its seed says.
     public static GameObject Create(FurnitureType type, int seed, FurnitureStyle style, bool mounted = false, int notices = -1)
     {
         var k = new FurnitureKit(seed, style, mounted);
@@ -113,6 +114,7 @@ public static partial class Furniture
             case FurnitureType.Hearth: Hearth(k); break;
             case FurnitureType.Banner: Banner(k); break;
             case FurnitureType.Rug: Rug(k); break;
+            case FurnitureType.DisplayCase: DisplayCase(k, notices); break;
         }
         return k.Build(Names[(int)type]);
     }

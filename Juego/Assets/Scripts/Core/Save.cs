@@ -36,11 +36,18 @@ namespace AdventurersGuild.Core
         public int MarketSeed;
         public int PlotPrice;           // missing before version 7: the default price
         public List<HomeData> Homes;
+        // Version 8: the guild buys resources from the adventurers and sells them to the Crown or in its display cases.
+        // Missing: the default buying price and markup, everything marked for the Crown, empty cases.
+        public int? BuyShare, ShopMarkup;
+        public List<StockData> Shop;
+        public List<UseData> Uses;
     }
 
     public class RelationData { public int A, B, Affinity; }
 
     public class StockData { public string Id; public int Units; }
+
+    public class UseData { public string Id; public ResourceUse Use; }
 
     public class HomeData
     {
@@ -69,6 +76,7 @@ namespace AdventurersGuild.Core
         public string ViewerId; // null (and missing in older saves): one of the guild's own NPCs
         public List<string> Traits; // trait ids; missing before version 6: given from the user id or name (Guild.EnsureTraits)
         public int? Tent;           // their pitch in the camp; missing before version 7: given one on loading
+        public List<StockData> Pack; // resources they carry; missing before version 8: none
     }
 
     // A weapon is rebuilt from its family and seeds. Rarity is passed back as the forced rarity: when it was not forced it equals
@@ -90,6 +98,7 @@ namespace AdventurersGuild.Core
         public double Difficulty;
         public bool IsAscension;
         public int PostedDay; // missing in older saves: 0, not a daily contract, never expires
+        public bool Night;    // a night contract; missing before version 8: false
     }
 
     public class PlacementData
@@ -148,7 +157,10 @@ namespace AdventurersGuild.Core
         // Days, daily contracts and the receptionist were added within version 6: their missing fields need no converting.
         // 7: named resources, plots and houses. Older saves get the default plot price; their loose ResourceValue stays and is
         //    sold with the stock; everyone has a tent and no plot; tents are pitched on loading.
-        public const int Version = 7;
+        // 8: the 24-minute day (an older DayTime keeps its share of the 10-minute day), night contracts, resources the guild buys
+        //    from the adventurers and its display cases. The guild's older stock stays its stock, marked for the Crown.
+        public const int Version = 8;
+        const double OldDaySeconds = 600;
         // In netstandard and Mono: no extra package, and it handles nullables and lists. Enums are written as numbers.
         static readonly DataContractJsonSerializer Serializer = new DataContractJsonSerializer(typeof(SaveData));
 
@@ -194,6 +206,7 @@ namespace AdventurersGuild.Core
             }
             data.Placements?.RemoveAll(p => p == null);
             if (data.Version < 7) data.PlotPrice = Guild.DefaultPlotPrice;
+            if (data.Version < 8) data.DayTime = data.DayTime * Guild.DaySeconds / OldDaySeconds;
             data.Version = Version;
             return data;
         }
@@ -243,7 +256,7 @@ namespace AdventurersGuild.Core
                     Name = a.Name, Class = a.Class, Rank = a.Rank, Level = a.Level, Experience = a.Experience,
                     AscensionCooldown = a.AscensionCooldown, Copper = a.Copper, Gear = a.Gear,
                     Weapon = Of(a.MainHand), OffHand = Of(a.OffHand), ViewerId = a.ViewerId,
-                    Traits = a.Traits == null ? null : new List<string>(a.Traits), Tent = a.Tent,
+                    Traits = a.Traits == null ? null : new List<string>(a.Traits), Tent = a.Tent, Pack = Of(a.Pack),
                 }),
                 Board = g.Board.ConvertAll(Of),
                 Storage = g.Storage.ConvertAll(Of),
@@ -251,9 +264,11 @@ namespace AdventurersGuild.Core
                 Relations = new List<RelationData>(),
                 Deeds = g.Deeds.ConvertAll(d => new DeedData { Kind = d.Kind, Rank = d.Rank, Text = d.Text }),
                 Day = g.Day, DayTime = g.DayTime, ReceptionistDismissed = g.ReceptionistDismissed, Policy = g.Policy,
-                Stock = g.Stock.Select(p => new StockData { Id = p.Key, Units = p.Value }).OrderBy(s => s.Id, StringComparer.Ordinal).ToList(),
+                Stock = Of(g.Stock),
                 MarketSeed = g.Seed, PlotPrice = g.PlotPrice,
                 Homes = g.Homes.ConvertAll(h => new HomeData { Owner = g.Adventurers.IndexOf(h.Owner), Plot = h.Plot, Stage = h.Stage, Building = h.Building, Seed = h.Seed }),
+                BuyShare = g.BuyShare, ShopMarkup = g.ShopMarkup, Shop = Of(g.Shop),
+                Uses = g.Uses.Select(p => new UseData { Id = p.Key, Use = p.Value }).OrderBy(u => u.Id, StringComparer.Ordinal).ToList(),
             };
             foreach (var (a, b, affinity) in g.Relations())
                 if (affinity != 0) data.Relations.Add(new RelationData { A = g.Adventurers.IndexOf(a), B = g.Adventurers.IndexOf(b), Affinity = affinity });
@@ -276,6 +291,7 @@ namespace AdventurersGuild.Core
                     MainHand = Of(a.Weapon), OffHand = Of(a.OffHand), ViewerId = a.ViewerId,
                     Traits = a.Traits?.FindAll(id => !string.IsNullOrEmpty(id)), Tent = a.Tent >= 0 ? a.Tent : null,
                 };
+                Units(a.Pack, adventurer.Pack);
                 // A pair no hands can hold (only a hand-edited save): the off hand waits in the storage instead.
                 if (!Adventurer.CanHold(adventurer.MainHand, adventurer.OffHand)) { g.Storage.Add(adventurer.OffHand); adventurer.OffHand = null; }
                 adventurer.GainExperience(0); // levels up any banked experience (version 1) and empties it at the top level
@@ -283,7 +299,7 @@ namespace AdventurersGuild.Core
             }
             foreach (var m in d.Board ?? new List<MissionData>())
                 g.Board.Add(new Mission(m.Name ?? "?", m.Rank, m.IsDungeon, m.Reward, m.Difficulty == 0 ? 1 : m.Difficulty)
-                    { IsAscension = m.IsAscension, PostedDay = Math.Max(0, m.PostedDay) });
+                    { IsAscension = m.IsAscension, PostedDay = Math.Max(0, m.PostedDay), Night = m.Night });
             // A clock the save cannot back (only a hand-edited one) is pulled into the day; an unknown policy is the cautious one.
             g.Day = Math.Max(0, d.Day);
             g.DayTime = double.IsNaN(d.DayTime) ? 0 : Math.Clamp(d.DayTime, 0, Guild.DaySeconds * 0.99);
@@ -300,8 +316,12 @@ namespace AdventurersGuild.Core
                 if (deed != null && deed.Text != null && Enum.IsDefined(typeof(DeedKind), deed.Kind))
                     g.Deeds.Add(new Deed { Kind = deed.Kind, Rank = (Rank)Math.Clamp((int)deed.Rank, 0, (int)Rank.S), Text = deed.Text });
             // Resources and homes: entries a hand-edited save cannot back (no owner, a plot or owner twice) are dropped.
-            foreach (var s in d.Stock ?? new List<StockData>())
-                if (s != null && !string.IsNullOrEmpty(s.Id) && s.Units > 0) g.Stock[s.Id] = (g.Stock.TryGetValue(s.Id, out int had) ? had : 0) + s.Units;
+            Units(d.Stock, g.Stock);
+            Units(d.Shop, g.Shop);
+            foreach (var u in d.Uses ?? new List<UseData>())
+                if (u != null && !string.IsNullOrEmpty(u.Id) && Enum.IsDefined(typeof(ResourceUse), u.Use) && u.Use != ResourceUse.Crown) g.Uses[u.Id] = u.Use;
+            g.SetBuyShare(d.BuyShare ?? Guild.DefaultBuyShare);
+            g.SetShopMarkup(d.ShopMarkup ?? Guild.DefaultShopMarkup);
             g.Seed = d.MarketSeed;
             g.SetPlotPrice(d.PlotPrice > 0 ? d.PlotPrice : Guild.DefaultPlotPrice); // 0: a save written from code without it
             foreach (var h in d.Homes ?? new List<HomeData>())
@@ -331,6 +351,16 @@ namespace AdventurersGuild.Core
             }
         }
 
+        static List<StockData> Of(Dictionary<string, int> units) =>
+            units.Select(p => new StockData { Id = p.Key, Units = p.Value }).OrderBy(s => s.Id, StringComparer.Ordinal).ToList();
+
+        // Entries a hand-edited save cannot back (no id, no units) are dropped; an id twice adds up.
+        static void Units(List<StockData> from, Dictionary<string, int> to)
+        {
+            foreach (var s in from ?? new List<StockData>())
+                if (s != null && !string.IsNullOrEmpty(s.Id) && s.Units > 0) to[s.Id] = (to.TryGetValue(s.Id, out int had) ? had : 0) + s.Units;
+        }
+
         static WeaponData Of(Weapon s) => s == null ? null
             : new WeaponData { Family = s.Family, BlueprintSeed = s.BlueprintSeed, ValueSeed = s.ValueSeed, Rarity = s.Rarity, AppraisedValue = s.AppraisedValue };
 
@@ -343,6 +373,6 @@ namespace AdventurersGuild.Core
         }
 
         static MissionData Of(Mission m) =>
-            new MissionData { Name = m.Name, Rank = m.Rank, IsDungeon = m.IsDungeon, Reward = m.Reward, Difficulty = m.Difficulty, IsAscension = m.IsAscension, PostedDay = m.PostedDay };
+            new MissionData { Name = m.Name, Rank = m.Rank, IsDungeon = m.IsDungeon, Reward = m.Reward, Difficulty = m.Difficulty, IsAscension = m.IsAscension, PostedDay = m.PostedDay, Night = m.Night };
     }
 }
