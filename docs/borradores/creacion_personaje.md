@@ -24,3 +24,9 @@ Anotado el 2026-11-17 de lo que dictó el autor. Sin construir; fuera de la pre-
 3. Introducción: un recepcionista (jugador o NPC) lo recibe y le cuenta una mini historia. Los NPC necesitan un texto preestablecido; los jugadores que hagan ese papel tienen que estudiarse al menos el inicio. Pueden cumplirlo el maestro del gremio, el recepcionista o un tutor: roles con validez para ayudar a jugadores nuevos.
 4. Va a la sala donde descubre su clase: se abre un menú y la elige.
 5. Reparte sus puntos de estadística.
+- Detalle del paso 3 al 4: mientras hablan, caminan juntos a una sala aparte. El jugador nuevo aprieta E sobre el objeto de la sala y ahí empieza la elección de clase. Quien lo acompaña lo espera, o vuelve a la recepción a seguir trabajando.
+
+## Voz y chat de proximidad (dicho por el autor, 2026-11-17; es en línea, fuera de la pre-beta)
+- Habrá voz de proximidad y chat de proximidad, los dos con tres volúmenes: susurrar, hablar normal y gritar.
+- El volumen cambia el alcance tanto al escribir como al hablar: un susurro, escrito o por voz, no llega a alguien a 10 metros.
+- La voz es importantísima: es lo que le da rol a todo.
