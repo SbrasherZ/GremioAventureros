@@ -68,7 +68,7 @@ Una porción completa para un jugador: un día de gremio, el Jefe sale en person
 
 ## Notas técnicas
 - **Unity a veces se cuelga al cerrar tras una corrida en modo batch.** Si una corrida de reglas pasa de dos o tres minutos y `Juego/Logs/pruebas.xml` ya tiene resultado nuevo, las pruebas terminaron: hay que cerrar ese Unity a mano (el autor) y borrar `Juego/Temp/UnityLockfile` si quedó.
-- La regla de `CLAUDE.md` "todo el arte se genera por código, sin assets importados" quedó cambiada por decisión del autor: se permiten modelos de Blender para lo fijo. El archivo `CLAUDE.md` no se actualizó.
+- Arte: lo que varía se genera por código; lo fijo se modela en Blender con scripts (regla ya actualizada en `CLAUDE.md`).
 - Blender está en `D:\Blender\blender.exe` (5.2.1). Regenerar modelos: ver `herramientas/blender/LEEME.md`.
 - Los resultados de investigación (venta y plataformas; red y servidores) están en `investigacion/`.
 - Forma de trabajo y reglas técnicas: `CLAUDE.md` en la raíz.

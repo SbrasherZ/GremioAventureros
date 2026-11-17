@@ -26,7 +26,7 @@ La sesión principal coordina, decide y revisa; no escribe código largo.
 
 ## Reglas técnicas
 - Código, comentarios y mensajes de commit en **inglés**. Texto en pantalla en **español** (literales en `Juego/Assets/Scripts/Game/`, `DisplayText.cs` y `Juego/Assets/Resources/Narrativa.json`). Documentos de diseño en español.
-- `Juego/Assets/Scripts/Core/` son reglas puras sin Unity, con el azar inyectado; deben poder correr en un servidor. `Juego/Assets/Scripts/Game/` es presentación. Todo el arte se genera por código: sin assets importados ni paquetes nuevos.
+- `Juego/Assets/Scripts/Core/` son reglas puras sin Unity, con el azar inyectado; deben poder correr en un servidor. `Juego/Assets/Scripts/Game/` es presentación. Arte: lo que necesita variar (figuras, armas, muebles, enemigos) se genera por código en Unity; lo fijo que no necesita ser procedural (recursos, objetos) se modela en Blender con scripts guardados en `herramientas/blender/` (ver su `LEEME.md`) y se exporta a `Juego/Assets/Models/`. Sin assets descargados ni paquetes nuevos.
 - **Un solo subagente de código a la vez**: Unity en modo batch no admite dos instancias. Los de documentos pueden ir en paralelo.
 - **Las pruebas solo corren con el editor cerrado.** Antes de cada corrida, comprobar que no existe `Juego/Temp/UnityLockfile`. Si el autor tiene Unity abierto, no se puede probar: pedirle que lo cierre.
   ```
