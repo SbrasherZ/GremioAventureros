@@ -19,6 +19,7 @@ namespace AdventurersGuild.Core
         public int Expired, Reputation;  // contracts left unfinished past their last day, and the reputation they cost
         public int Wage;                 // paid to the receptionist for the day that ended (0: none)
         public bool ReceptionistQuit;    // the till could not pay her and she left
+        public readonly List<Home> Built = new List<Home>(); // houses whose paid stage was finished overnight
     }
 
     // The receptionist's reading of a closed party request: whether she approves it and why.
@@ -80,7 +81,9 @@ namespace AdventurersGuild.Core
         Dawn StartDay(Random rng, Func<Rank, bool, string> name, Mission keep)
         {
             var dawn = new Dawn { Day = ++Day };
+            ResourceIncomeToday = TownIncomeToday = 0;
             if (Day > 1) PayReceptionist(dawn);
+            FinishBuilding(dawn);
             ExpireContracts(dawn, keep);
             PostContracts(dawn, rng, name);
             return dawn;

@@ -112,7 +112,7 @@ public partial class GuildBootstrap : MonoBehaviour
         narrative = LoadNarrative();
         narrator = new Narrator(narrative);
         guild = SaveFormat.Load(Repository, Debug.LogWarning, out var save);
-        if (guild == null) guild = new Guild { Copper = StartingCopper };
+        if (guild == null) guild = new Guild { Copper = StartingCopper, Seed = rng.Next() };
         else Log("Partida cargada");
         guild.Story = narrative;
         guild.EnsureTraits(); // older saves: from each one's user id or name
@@ -129,6 +129,7 @@ public partial class GuildBootstrap : MonoBehaviour
         SummonUpToCapacity();
         CreateReceptionist();
         AdvanceDay(0); // a new guild (or a save from before days) starts its first day now: the Crown posts the morning's contracts
+        RefreshTown();
     }
 
     static NarrativeData LoadNarrative()
@@ -205,6 +206,7 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         foreach (var p in placed) Destroy(p.piece);
         placed.Clear();
+        ClearTown();
         BuildHall(rng.Next());
         if (building) Select(selected); // the preview takes the new style
         party.Clear();
@@ -216,11 +218,12 @@ public partial class GuildBootstrap : MonoBehaviour
         bubbles.Clear();
         banner = null;
         selection = 0;
-        guild = new Guild { Copper = StartingCopper, Story = narrative };
+        guild = new Guild { Copper = StartingCopper, Story = narrative, Seed = rng.Next() };
         Log("Partida nueva");
         SummonUpToCapacity();
         receptionist.Show(guild.ReceptionistHired);
         AdvanceDay(0);
+        RefreshTown();
         Save();
     }
 
@@ -234,6 +237,7 @@ public partial class GuildBootstrap : MonoBehaviour
         TickReceptionist();
         UpdateLight();
         RefreshBoards();
+        UpdateTown();
         var keyboard = Keyboard.current;
         var mouse = Mouse.current;
         if (keyboard == null || mouse == null) return;
@@ -258,8 +262,9 @@ public partial class GuildBootstrap : MonoBehaviour
         else if (confirmingNewGame && keyboard.anyKey.wasPressedThisFrame) confirmingNewGame = false;
 
         UseDisplay(keyboard);
-        if (keyboard.lKey.wasPressedThisFrame) { showReports = !showReports; showWall = false; }
-        if (keyboard.mKey.wasPressedThisFrame) { showWall = !showWall; showReports = false; }
+        if (keyboard.lKey.wasPressedThisFrame) { showReports = !showReports; showWall = showTown = false; }
+        if (keyboard.mKey.wasPressedThisFrame) { showWall = !showWall; showReports = showTown = false; }
+        TownKeys(keyboard);
         if (keyboard.bKey.wasPressedThisFrame) SetBuildMode(!building);
         if (building) Build(keyboard, mouse);
         if (AtCounter) Serve(keyboard); // also in build mode: its keys (1-4, R, click, B) do not overlap E/Q/P/C
@@ -267,12 +272,12 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void Serve(Keyboard keyboard)
     {
-        // Nothing feeds ResourceValue yet (reserved for a later feature), so C cannot fire for now.
-        if (keyboard.cKey.wasPressedThisFrame && guild.ResourceValue > 0)
+        // The whole stock, at today's prices (the I panel shows them).
+        if (keyboard.cKey.wasPressedThisFrame && guild.StockValue > 0)
         {
-            int debtBefore = guild.Debt;
+            int debtBefore = guild.Debt, units = guild.StockUnits;
             int collected = guild.SellResources();
-            Log($"La Corona pagó {Currency.Format(collected)}" + Withholding(debtBefore));
+            Log($"La Corona compró {units} recursos y pagó {Currency.Format(collected)}" + Withholding(debtBefore));
             Save();
         }
         else if (keyboard.pKey.wasPressedThisFrame)
@@ -461,8 +466,9 @@ public partial class GuildBootstrap : MonoBehaviour
             ? $" · la Corona pagó {Currency.Format(profit + m.Reward)}, quedan {Currency.Format(profit)} al gremio" + Withholding(debtBefore) + TavernNote(outcome)
             : "";
         var found = result == MissionResult.Success ? guild.DistributeLoot(a, m, rng, outcome) : null;
-        Log($"{a.Name} · {m.Name} · {DisplayText.Of(result)}" + payment + (found != null ? $" · halló {DisplayText.WeaponName(found)} [{DisplayText.Of(found.Rarity)}]" : ""));
-        var report = new MissionReport { Mission = m, Party = new[] { a }, Outcome = outcome };
+        var haul = guild.Gather(m, 1, result, rng);
+        Log($"{a.Name} · {m.Name} · {DisplayText.Of(result)}" + payment + (found != null ? $" · halló {DisplayText.WeaponName(found)} [{DisplayText.Of(found.Rarity)}]" : "") + HaulNote(haul));
+        var report = new MissionReport { Mission = m, Party = new[] { a }, Outcome = outcome, Haul = haul };
         if (found != null) report.Found.Add((a, DisplayText.WeaponName(found), found.Rarity, DisplayText.Of(found.Rarity)));
         if (outcome.Defeated.Contains(a) && held != null) report.Lost.Add((a, DisplayText.WeaponName(held)));
         string story = Narrate(report, new[] { npc }, new[] { levelBefore }, new[] { a.Rank }, guildRankBefore);
@@ -513,7 +519,10 @@ public partial class GuildBootstrap : MonoBehaviour
             foreach (var d in lost) report.Lost.Add((d, DisplayText.WeaponName(held[data.IndexOf(d)])));
             if (lost.Count > 0) text += " · pierden su arma: " + string.Join(", ", lost.ConvertAll(d => d.Name));
         }
-        if (m.IsAscension)
+        var haul = guild.Gather(m, data.Count, result, rng); // after the payment line: an overflow sale also moves the till
+        report.Haul = haul;
+        text += HaulNote(haul);
+        if (m.IsAscension) // last: the names close the line
             text += result == MissionResult.Success
                 ? $" · ascienden a rango {data[0].Rank}: {string.Join(", ", data.ConvertAll(d => d.Name))}"
                 : $" · nadie asciende; deben esperar {Guild.AscensionCooldownMissions} misiones para reintentar";
@@ -529,6 +538,10 @@ public partial class GuildBootstrap : MonoBehaviour
     }
 
     static string TavernNote(Outcome o) => o.Tavern > 0 ? $" · la taberna del gremio cobró {Currency.Format(o.Tavern)}" : "";
+
+    // The resources handed in, and what did not fit in the stock.
+    static string HaulNote(Haul h) => h.Units == 0 ? ""
+        : $" · entregan {h.Describe()}" + (h.Overflow > 0 ? $" (el almacén está lleno: la Corona compró {h.Overflow} al instante por {Currency.Format(h.OverflowPaid)})" : "");
 
     // The narrated report (null if the data had nothing that fits: the plain line above is then all there is), the wall of
     // deeds, a line someone says on the way back in, and the guild's promotion if this mission earned it.
@@ -616,7 +629,7 @@ public partial class GuildBootstrap : MonoBehaviour
         DrawBubbles();
         GUILayout.BeginArea(new Rect(10, 10, PanelWidth, Mathf.Max(300, Screen.height - 50)), GUI.skin.box);
         GUILayout.Label($"Caja: {Currency.Format(guild.Copper)}   Deuda: {Currency.Format(guild.Debt)}"
-            + (guild.ResourceValue > 0 ? $"   Depósito: {Currency.Format(guild.ResourceValue)}" : ""));
+            + (guild.StockValue > 0 ? $"   Recursos: {guild.StockUnits} (≈{Currency.Format(guild.StockValue)} hoy)" : ""));
         GUILayout.Label($"Cupo {guild.Adventurers.Count}/{guild.Capacity}   Tasación {guild.Precision:P0}   Margen Corona {guild.Commission:P0}   Recompensas x{guild.RewardMultiplier:0.0}");
         GUILayout.Label($"Gremio de rango {guild.Rank} · reputación {guild.Reputation}"
             + (guild.Rank < Rank.S ? $"/{guild.NextRankReputation} para {guild.Rank + 1}" : "") + $" · mazmorras hasta {guild.MaxDungeonRank}", wrap, GUILayout.Width(TextWidth));
@@ -629,6 +642,7 @@ public partial class GuildBootstrap : MonoBehaviour
         if (building) DrawCatalog();
         else if (showReports) DrawReports();
         else if (showWall) DrawWall();
+        else if (showTown) DrawTown();
         else
             foreach (var a in guild.Adventurers)
                 GUILayout.Label($"{a.Name}  {Describe(a)}{TraitList(a, " · {0}")}", wrap, GUILayout.Width(TextWidth));
@@ -688,10 +702,11 @@ public partial class GuildBootstrap : MonoBehaviour
 
         string help = building ? (AtCounter && partyClosed ? "E: aprobar grupo   Q: rechazar   " : "") + "1-4 o rueda: elegir   F: otra variante   R: girar   Clic: colocar   B: salir"
             : AtCounter ? (partyClosed ? "E: aprobar grupo   Q: rechazar   " : "")
-                + (guild.ResourceValue > 0 ? "C: vender recursos a la Corona   " : "") + "P: préstamo   B: construir"
+                + (guild.StockValue > 0 ? "C: vender recursos a la Corona   " : "") + "P: préstamo   B: construir"
             : AtDisplay ? "Z/X: elegir arma   T: tasar   V: vender   B: construir"
             : "WASD y ratón. Los aventureros toman encargos y arman grupos; en el mostrador apruebas grupos y pides préstamos.   B: construir";
-        GUI.Label(new Rect(10, Screen.height - 30, Screen.width - 430, 25), help + "   H/J: recepción   L: partes   M: muro   N: partida nueva   F2: chat simulado");
+        if (showTown) help = "Y/U: bajar/subir el precio de la parcela   " + help;
+        GUI.Label(new Rect(10, Screen.height - 30, Screen.width - 430, 25), help + "   H/J: recepción   L: partes   M: muro   I: poblado   N: partida nueva   F2: chat simulado");
         DrawChatPanel();
     }
 

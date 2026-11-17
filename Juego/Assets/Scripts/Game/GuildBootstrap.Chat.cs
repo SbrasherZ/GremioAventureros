@@ -6,7 +6,8 @@ using Order = AdventurerNpc.Order;
 using State = AdventurerNpc.State;
 
 // Viewers play from the stream chat: each one summons a single adventurer carrying their name and commands it with
-// !invocar [clase], !mision and !grupo. Their adventurers are not autonomous: they wait idle in the hall for the next command.
+// !invocar [clase], !mision and !grupo, and buy a plot and build on it with !parcela. Their adventurers are not autonomous:
+// they wait idle in the hall for the next command (and sleep at home at night, where a command wakes them).
 public partial class GuildBootstrap
 {
     // Where the chat comes from; Start puts the simulated one if nobody set another. The real stream chat plugs in here.
@@ -36,7 +37,8 @@ public partial class GuildBootstrap
         if (command == ChatCommand.Summon) Summon(userId, name, argument, npc);
         else if (npc == null)
             Reply(name, pendingSummons.Exists(p => p.userId == userId) ? "sigues en la cola de invocación" : "primero invoca a tu aventurero con !invocar [clase]");
-        else if (npc.Current != State.Idle) Reply(name, $"{npc.Data.Name} {Doing(npc)}: espera a que termine");
+        else if (command == ChatCommand.Plot) Reply(name, PlotCommand(npc.Data)); // paperwork at any time: nobody has to walk
+        else if (npc.Current is not (State.Idle or State.Home or State.ToHome)) Reply(name, $"{npc.Data.Name} {Doing(npc)}: espera a que termine");
         else
         {
             npc.Command(command == ChatCommand.Mission ? Order.Mission : Order.Party);
@@ -90,7 +92,7 @@ public partial class GuildBootstrap
     {
         AdventurerNpc pick = null;
         foreach (var n in FindObjectsByType<AdventurerNpc>())
-            if (!n.IsViewer && (n.Current is State.Idle or State.ToCounter or State.Returning) && (pick == null || n.Current == State.Idle))
+            if (!n.IsViewer && (n.Current is State.Idle or State.ToCounter or State.Returning or State.ToHome or State.Home) && (pick == null || n.Current == State.Idle))
                 pick = n;
         return pick;
     }
@@ -101,6 +103,7 @@ public partial class GuildBootstrap
         var a = npc.Data;
         guild.Adventurers.Remove(a);
         guild.Forget(a);
+        guild.ReleaseHome(a); // the plot goes back to the guild; the town drops the tent and the house on its next check
         var left = new List<Weapon>();
         foreach (var w in new[] { a.MainHand, a.OffHand }) if (w != null) left.Add(w);
         guild.Storage.AddRange(left);
@@ -113,7 +116,7 @@ public partial class GuildBootstrap
 
     string Status(AdventurerNpc n) =>
         $"ya tienes a {n.Data.Name}: {DisplayText.Of(n.Data.Class)} de rango {n.Data.Rank}, nivel {n.Data.Level}{(n.Data.IsHero ? ", Héroe" : "")}"
-        + $"{TraitList(n.Data, " ({0})")}; {Doing(n)}";
+        + $"{TraitList(n.Data, " ({0})")}; {Doing(n)}; tiene {Currency.Format(n.Data.Copper)}; {HomeStatus(n.Data)}";
 
     static string Doing(AdventurerNpc n) => n.Current switch
     {
@@ -122,6 +125,8 @@ public partial class GuildBootstrap
         State.Waiting => "espera en un grupo",
         State.ToDoor => "sale a una misión",
         State.OnMission => "está de misión",
+        State.ToHome => "se va a dormir",
+        State.Home => "duerme",
         _ => "vuelve al salón",
     };
 
@@ -163,7 +168,7 @@ public partial class GuildBootstrap
     {
         if (!chatOpen || !(ChatSource is SimulatedChat chat)) return;
         GUILayout.BeginArea(new Rect(Screen.width - 380, 350, 370, 320), GUI.skin.box);
-        GUILayout.Label("CHAT SIMULADO (F2: cerrar)\nEscribe «usuario: !comando», p. ej. «pepe: !invocar guerrero».\nComandos: !invocar [clase], !mision, !grupo");
+        GUILayout.Label("CHAT SIMULADO (F2: cerrar)\nEscribe «usuario: !comando», p. ej. «pepe: !invocar guerrero».\nComandos: !invocar [clase], !mision, !grupo, !parcela");
         for (int i = Mathf.Max(0, chat.Lines.Count - 8); i < chat.Lines.Count; i++) GUILayout.Label(chat.Lines[i]);
         GUILayout.FlexibleSpace();
         var e = Event.current;

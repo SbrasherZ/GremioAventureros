@@ -9,7 +9,7 @@ namespace AdventurersGuild.Core
     public partial class Guild
     {
         public int Copper;
-        public int ResourceValue; // loose resources handed in by adventurers, not yet sold to the Crown
+        public int ResourceValue; // loose value of resources from before they had names (older saves); sold with the stock (Guild.Town.cs)
         public int Debt;
         public readonly List<Adventurer> Adventurers = new List<Adventurer>();
         public readonly List<Mission> Board = new List<Mission>();
@@ -276,14 +276,6 @@ namespace AdventurersGuild.Core
             int payment = s.EstimatedValue * (s.AppraisedValue != null ? 9 : 5) / 10;
             Copper += payment;
             return payment;
-        }
-
-        // The Crown buys the whole stockpile; with debt it withholds 25 % of the sale until it is paid off.
-        public int SellResources()
-        {
-            int collected = CollectFromCrown(ResourceValue, ResourceValue);
-            ResourceValue = 0;
-            return collected;
         }
 
         // The Crown pays amount; with debt it withholds 25 % (no more than withholdingCap) until it is paid off.

@@ -38,6 +38,7 @@ namespace AdventurersGuild.Core
         public Weapon MainHand, OffHand; // a two-handed weapon goes in the main hand and leaves the off hand empty
         public string ViewerId; // the stream viewer who summoned and commands it (chat user id); null for the guild's own NPCs
         public List<string> Traits; // personality trait ids from the narrative data (Guild.TraitsOf); null until given one
+        public int? Tent; // presentation only: their pitch in the camp (the Game layer gives it); here so it saves with them
 
         public bool CanWield(Weapon w) => ClassWeapons.CanWield(Class, w.Family);
 

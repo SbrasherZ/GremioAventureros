@@ -122,3 +122,22 @@ Para revisar:
 - No se vio en pantalla: los textos nuevos del panel, los globos sobre las figuras y la animación en movimiento (solo imágenes fijas). Tampoco se midió el rendimiento con más de 20 aventureros.
 - Las armas a dos manos van a la espalda o apoyadas en vertical; no hay agarre a dos manos.
 - Las clases menos logradas: Luchador (ropa algo simple) y la capucha del Ladrón.
+
+### Código 5 — recursos, carpas, parcelas y casas — terminado
+Pruebas: 82 de reglas y 17 en modo Play, en verde, sin avisos. Galería: `docs/galeria/poblado/`.
+
+- **Recursos con nombre**: 21, de gel de slime (9 de cobre) a cuerno de demonio (140). Cada misión los trae según su lugar y su enemigo. El Jefe vende todo a la Corona con C en el mostrador; los precios varían hasta ±15 % por día. Tope de 150 unidades; lo que sobra se vende solo a mitad de precio.
+- **La caja ya no queda justa**: en 15 minutos sube de 5 de plata a cerca de 1 de oro, y el mínimo fue 133 de cobre. La recepcionista cobra siempre.
+- **Carpas**: cada aventurero tiene la suya en un campamento al sur de la plaza, con su nombre.
+- **Parcelas**: el gremio las vende a 10 de plata (el Jefe fija el precio entre 2 y 50 con Y/U en el panel I). Los NPC compran cuando les sobra; los viewers con `!parcela`.
+- **Casas** generadas por código con el estilo del gremio, por etapas pagadas (cimientos, estructura, cabaña, casa, mansión). El gremio cobra el 20 % de cada obra.
+- **Descanso**: cabaña, casa y mansión acortan la espera entre misiones (0,85, 0,75 y 0,65).
+- **De noche** los aventureros se van a su carpa o casa y vuelven a la mañana. Plaza con pozo, tablón, bancos y faroles; ventanas iluminadas.
+- Tecla nueva: I abre el panel del poblado y los precios del día. Partidas viejas se convierten (formato 7).
+
+Para revisar:
+- A 10 de plata, siete de ocho aventureros compran parcela en 15 minutos estando en rango F. ¿Más cara, o que dependa del rango del gremio?
+- ¿Los aventureros de los viewers deben irse a dormir, o quedarse a la vista en la sala?
+- Si alguien deja el gremio, hoy su casa se quita y la parcela queda libre. ¿Mejor que la casa quede?
+- No se vieron en pantalla el panel I ni los textos nuevos. No se midió el rendimiento con muchas casas.
+- Detalles de aspecto: todas las casas miran al gremio, así que algunas calles muestran fondos; una de las carpas parece más un cobertizo.

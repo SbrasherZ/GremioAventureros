@@ -49,6 +49,13 @@ public class GuildSimulationTests : GuildSceneFixture
         bool keyHeld = false, bossBack = false;
         var away = new Vector3(-6, 1.1f, -6);
 
+        // The town: resources handed in and sold (the Boss presses C at the counter once a minute), the till's curve, plots
+        // bought and houses built, everyone home at night and back in the morning.
+        var till = new List<(float t, int copper)>();
+        int stockSeen = 0, gathered = 0;
+        var wentHome = new HashSet<AdventurerNpc>();
+        bool nightSeen = false, morningChecked = false;
+
         PutBossAt(AtCounter);
         Time.timeScale = TimeScale;
         float start = Time.time, end = Time.time + SimulatedSeconds;
@@ -159,6 +166,9 @@ public class GuildSimulationTests : GuildSceneFixture
 
             if (guild.Copper < 0 || guild.Debt < 0) Problem($"money went negative: copper {guild.Copper}, debt {guild.Debt}");
             minCopper = Mathf.Min(minCopper, guild.Copper);
+            foreach (var a in guild.Adventurers) if (a.Copper < 0) Problem($"{a.Name} has {a.Copper} copper");
+            gathered += Mathf.Max(0, guild.StockUnits - stockSeen);
+            stockSeen = guild.StockUnits;
 
             var npcs = Npcs();
             int waiting = npcs.Count(n => n.Current == State.Waiting);
@@ -167,10 +177,13 @@ public class GuildSimulationTests : GuildSceneFixture
             foreach (var npc in npcs)
             {
                 var p = npc.transform.position;
-                // Visible NPCs stay in the hall or on the path out of the south door (gap |x| <= 1.5) to the square, up to z = -16.
+                // Visible NPCs stay in the hall or on the path out of the south door (gap |x| <= 1.5) to the square, up to z = -16;
+                // on the way home and back, inside the town's boundary and outside the hall's walls.
                 bool inHall = Mathf.Abs(p.x) <= 10 && Mathf.Abs(p.z) <= 10, onDoorPath = Mathf.Abs(p.x) <= 1.5f && p.z >= -16.01f && p.z <= -10;
-                if (npc.Visible && (!(inHall || onDoorPath) || Mathf.Abs(p.y - 1) > 0.01f))
-                    Problem($"{npc.name} out of the hall and the door path at {p}");
+                bool inTown = npc.InTown && new Vector2(p.x, p.z).magnitude <= Territory.BoundaryRadius && !(Mathf.Abs(p.x) < 10.5f && Mathf.Abs(p.z) < 10.5f);
+                if (npc.Visible && (!(inHall || onDoorPath || inTown) || Mathf.Abs(p.y - 1) > 0.01f))
+                    Problem($"{npc.name} ({npc.Current}) out of the hall, the door path and the town at {p}");
+                if (npc.Current == State.Home) wentHome.Add(npc);
                 if (!last.TryGetValue(npc, out var prev)) { last[npc] = (npc.Current, Time.time); continue; }
                 if (prev.state == npc.Current) continue;
 
@@ -186,10 +199,21 @@ public class GuildSimulationTests : GuildSceneFixture
                     trips[npc] = (trips.TryGetValue(npc, out var t) ? t : 0) + 1;
                 last[npc] = (npc.Current, Time.time);
             }
-            // At night the guild's own adventurers rest in the hall on purpose: idle then is not stuck.
+            // At night the adventurers sleep at home on purpose (idle in the hall for a moment on the way): that is not stuck.
             if (Game.Night)
+            {
+                nightSeen = true;
                 foreach (var npc in npcs)
-                    if (npc.Current == State.Idle) last[npc] = (State.Idle, Time.time);
+                    if (npc.Current is State.Idle or State.Home) last[npc] = (npc.Current, Time.time);
+            }
+            // Once the morning is over, everyone who slept at home is back up.
+            if (nightSeen && !morningChecked && guild.Phase == DayPhase.Day)
+            {
+                morningChecked = true;
+                foreach (var npc in npcs.Where(n => n.Current is State.Home or State.ToHome)) Problem($"{npc.name} still {npc.Current} after the morning");
+                if (wentHome.Count < npcs.Length / 2) Problem($"only {wentHome.Count} of {npcs.Length} adventurers slept at home");
+                Debug.Log($"[QA] night: {wentHome.Count} of {npcs.Length} slept at home and came back");
+            }
             foreach (var pair in last)
                 if (Time.time - pair.Value.since > MaxSecondsInOneState)
                     Problem($"{pair.Key.name} stuck in {pair.Value.state} for {Time.time - pair.Value.since:0}s");
@@ -197,7 +221,10 @@ public class GuildSimulationTests : GuildSceneFixture
             if (Time.time >= nextSample)
             {
                 nextSample += 60;
+                till.Add((Time.time - start, guild.Copper));
+                if (Vector3.Distance(Boss.transform.position, CounterCenter) < 3 && guild.StockValue > 0) keys.Enqueue(Key.C); // the Boss sells to the Crown
                 Debug.Log($"[QA] t={Time.time:0}s copper={guild.Copper} board={guild.Board.Count} storage={guild.Storage.Count} "
+                    + $"stock={guild.StockUnits} (~{guild.StockValue}c) homes={string.Join(",", guild.Homes.Select(h => $"{h.Owner.Name}:{h.Stage}{(h.Building ? "+" : "")}"))} "
                     + "ranks=" + string.Join(",", guild.Adventurers.Select(a => $"{a.Rank}{a.Level}{(a.AscensionCooldown > 0 ? "w" : "")}"))
                     + " adventurerCopper=" + string.Join(",", guild.Adventurers.Select(a => a.Copper)));
             }
@@ -246,6 +273,24 @@ public class GuildSimulationTests : GuildSceneFixture
         if (ascensionsTried < 1) Problem("no ascension was resolved");
         if (!guild.Adventurers.Any(a => a.Copper > 0)) Problem("no adventurer earned money");
 
+        // Resources and the till: handed in, sold to the Crown, and enough for the guild to pay its receptionist every dawn.
+        till.Add((Time.time - start, guild.Copper));
+        float meanT = till.Average(p => p.t), meanC = (float)till.Average(p => p.copper);
+        float slope = till.Sum(p => (p.t - meanT) * (p.copper - meanC)) / Mathf.Max(1, till.Sum(p => (p.t - meanT) * (p.t - meanT))) * 60;
+        int sales = Log.Count(l => l.StartsWith("La Corona compró"));
+        Debug.Log($"[QA] till curve (s:copper): {string.Join(" ", till.Select(p => $"{p.t:0}:{p.copper}"))}; trend {slope:+0;-0} copper/min; "
+            + $"min {minCopper}; resources gathered {gathered}, {sales} sales: " + string.Join(" | ", Log.Where(l => l.StartsWith("La Corona compró"))));
+        if (gathered == 0) Problem("no resources were handed in");
+        if (sales == 0) Problem("the Boss never sold resources to the Crown");
+        if (slope <= 0 || guild.Copper <= startCopper) Problem($"the till did not trend up: {startCopper} -> {guild.Copper}, {slope:0} copper/min");
+        if (Log.Any(l => l.Contains("la recepcionista se fue"))) Problem("the till could not pay the receptionist's wage");
+
+        // Plots and houses: bought with the adventurers' money, and built overnight.
+        Debug.Log("[QA] town: " + string.Join(" | ", Log.Where(l => l.Contains("compró la parcela") || l.Contains(" paga ") || l.StartsWith("Obra terminada"))));
+        if (!Log.Any(l => l.Contains("compró la parcela"))) Problem("nobody bought a plot");
+        if (!guild.Homes.Any(h => h.Stage >= HomeStage.Foundation)) Problem("no house got past its plot: " + string.Join(", ", guild.Homes.Select(h => $"{h.Owner.Name} {h.Stage}")));
+        if (!morningChecked) Problem("no night and morning were seen");
+
         // Traits, reports and the guild's rank: every mission is narrated from the data, and the record with the Crown grows.
         var story = Game.Narrator;
         Debug.Log($"[QA] story: guild rank {guild.Rank}, reputation {guild.Reputation}; reports {story.Reports}, fallbacks {story.Fallbacks}, "
@@ -262,6 +307,8 @@ public class GuildSimulationTests : GuildSceneFixture
         if (guild.Storage.Count + guild.Adventurers.Count(a => a.MainHand != null || a.OffHand != null) == 0) Problem("no weapon appeared");
 
         // The display stand with a full storage: browse back from the first (wraps to the last), appraise, sell all.
+        // Frozen: with a till that can pay for loot, a mission coming back mid-sale would add weapons to the storage.
+        Time.timeScale = 0;
         PutBossAt(new Vector3(-6, 1.1f, 4));
         int stored = guild.Storage.Count, copperBefore = guild.Copper;
         foreach (var key in new[] { Key.Z, Key.X, Key.Z, Key.T })
@@ -294,16 +341,25 @@ public class GuildSimulationTests : GuildSceneFixture
         yield return null;
         static string Contracts(IEnumerable<Mission> missions) => string.Join(",", missions.Select(m => $"{m.Name}@{m.PostedDay}").OrderBy(s => s)); // contracts, jobs on demand, ascensions
         var inFlight = Npcs().Where(n => n.Mission != null).Select(n => n.Mission).Distinct().ToList();
-        var saved = (guild.Day, System.Math.Round(guild.DayTime, 2), guild.Policy, guild.ReceptionistHired, Contracts(guild.Board.Concat(inFlight)), guild.Copper);
+        // The town too: the stock, the plot price, homes, and each one's tent pitch.
+        static string Town(Guild g) => $"price {g.PlotPrice}; stock " + string.Join(",", g.Stock.OrderBy(p => p.Key).Select(p => $"{p.Key}={p.Value}"))
+            + "; homes " + string.Join(",", g.Homes.Select(h => $"{h.Owner.Name}@{h.Plot}:{h.Stage}{(h.Building ? "+" : "")}#{h.Seed}"))
+            + "; tents " + string.Join(",", g.Adventurers.Select(a => $"{a.Name}:{a.Tent}"));
+        var saved = (guild.Day, System.Math.Round(guild.DayTime, 2), guild.Policy, guild.ReceptionistHired, Contracts(guild.Board.Concat(inFlight)), guild.Copper, Town(guild));
         Game.Save();
         yield return BootScene();
         var back = Game.Guild;
-        var loaded = (back.Day, System.Math.Round(back.DayTime, 2), back.Policy, back.ReceptionistHired, Contracts(back.Board), back.Copper);
+        var loaded = (back.Day, System.Math.Round(back.DayTime, 2), back.Policy, back.ReceptionistHired, Contracts(back.Board), back.Copper, Town(back));
         if (loaded != saved) Problem($"saved {saved} but loaded {loaded}");
         if (saved.Policy != ReceptionPolicy.Trusting) Problem($"H after 'prudente' gave {saved.Policy}");
         if (AtTheCounter()) Problem("the dismissed receptionist is back at the counter after loading");
         yield return Press(Key.J);
         if (!back.ReceptionistHired || !AtTheCounter()) Problem("J did not hire the receptionist again");
+        Time.timeScale = 1;
+        yield return new WaitForSeconds(3.5f); // the town's check places the houses once the plots are back
+        if (Game.Houses.Count != back.Homes.Count) Problem($"{back.Homes.Count} homes but {Game.Houses.Count} houses in the scene after loading");
+        foreach (var a in back.Adventurers)
+            if ((back.HomeOf(a)?.Finished != true) != (Game.TentOf(a) != null)) Problem($"{a.Name}: a tent {(Game.TentOf(a) ? "with" : "without")} a finished house");
         Debug.Log($"[QA] save and reload: {saved}");
         Assert.IsEmpty(problems, string.Join("\n", problems));
     }
@@ -321,8 +377,10 @@ public class GuildSimulationTests : GuildSceneFixture
             var c = plot.Center;
             if (Mathf.Abs(c.x) < 15 && Mathf.Abs(c.z) < 15) problems.Add($"plot {plot.Index} overlaps the guild hall at {c}");
             if (c.magnitude + 10f * 0.7072f > Territory.BoundaryRadius) problems.Add($"plot {plot.Index} sticks out of the boundary");
-            // Ground under the plot must be flat at y = 0 (the marker floats 3 cm above it, without collider).
-            if (!Physics.Raycast(c + Vector3.up * 100, Vector3.down, out var hit, 200) || Mathf.Abs(hit.point.y) > 0.05f)
+            // Ground under the plot must be flat at y = 0 (the marker floats 3 cm above it, without collider). The terrain's,
+            // not a house's: a built plot has the house's collider on top.
+            var hit = Physics.RaycastAll(c + Vector3.up * 100, Vector3.down, 200).FirstOrDefault(h => h.collider.name == "Terreno");
+            if (!hit.collider || Mathf.Abs(hit.point.y) > 0.05f)
                 problems.Add($"plot {plot.Index} ground at {(hit.collider ? hit.point.y.ToString("0.00") : "none")}");
         }
     }

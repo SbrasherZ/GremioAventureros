@@ -2,12 +2,14 @@ using System.Collections.Generic;
 using AdventurersGuild.Core;
 using UnityEngine;
 
-// Routine of an adventurer NPC: rests, goes to the counter, leaves on the mission, comes back. Its body is an
-// AdventurerFigure on the same object, which animates from how the NPC moves.
-// shortcut: walks in a straight line and passes through furniture; use NavMesh once the guild has real art and obstacles.
+// Routine of an adventurer NPC: rests, goes to the counter, leaves on the mission, comes back; at night walks out to its tent
+// or house and comes back in the morning. Its body is an AdventurerFigure on the same object, which animates from how the
+// NPC moves.
+// shortcut: walks in straight lines between waypoints and passes through furniture; use NavMesh once the guild has real art
+// and obstacles. Outdoors it keeps to the square and the streets between plots (GuildBootstrap.HomeRoute).
 public class AdventurerNpc : MonoBehaviour
 {
-    public enum State { Idle, ToCounter, Waiting, ToDoor, OnMission, Returning }
+    public enum State { Idle, ToCounter, Waiting, ToDoor, OnMission, Returning, ToHome, Home }
     public State Current => state; // read-only, for the PlayMode tests
     public enum Order { None, Mission, Party }
 
@@ -22,13 +24,16 @@ public class AdventurerNpc : MonoBehaviour
     public Order Pending; // what its viewer asked for, until it reaches the counter
     public bool IsViewer => Data.ViewerId != null; // commanded from the chat: never goes to the counter on its own
     public float RestBoost = 1; // one-off factor on the next rest: some traits sulk after the Boss rejects their party
-    public bool Visible => figure.Visible; // false while away on a mission
+    public bool Visible => figure.Visible; // false while away on a mission or asleep at home
+    public bool InTown { get; private set; } // out of the hall on the way to, at, or back from its home
     public Vector3 BubbleAnchor => figure.TagTop; // where its speech bubble sits
     GuildBootstrap guild;
     AdventurerFigure figure;
     State state;
     Vector3 target;
     float wait;
+    readonly Queue<Vector3> route = new Queue<Vector3>();   // waypoints still to walk after target
+    readonly Stack<Vector3> trail = new Stack<Vector3>();   // waypoints passed on the way home, walked back in reverse
 
     public void Init(GuildBootstrap guild, Adventurer data)
     {
@@ -51,7 +56,8 @@ public class AdventurerNpc : MonoBehaviour
     // Walks to its spot next to the counter and waits there for the party to depart or disband.
     public void Wait(Vector3 spot) => GoTo(State.Waiting, spot);
 
-    public void GoToCounter() => GoTo(State.ToCounter, new Vector3(Random.Range(-2f, 2f), 1, 5.5f));
+    // From wherever it is: from home it first walks back the way it came.
+    public void GoToCounter() => Walk(State.ToCounter, new Vector3(Random.Range(-2f, 2f), 1, 5.5f));
 
     public void Command(Order order)
     {
@@ -72,7 +78,27 @@ public class AdventurerNpc : MonoBehaviour
         GoTo(State.Returning, Door); // then Rest, once inside
     }
 
-    void GoTo(State next, Vector3 to) { state = next; target = to; }
+    void GoTo(State next, Vector3 to) { state = next; target = to; route.Clear(); }
+
+    // Through the waypoints passed on the way home (none if it never left the hall), then to the destination.
+    void Walk(State next, Vector3 to)
+    {
+        if (state == State.Home) figure.Show(true);
+        route.Clear();
+        while (trail.Count > 0) route.Enqueue(trail.Pop());
+        route.Enqueue(to);
+        state = next;
+        target = route.Dequeue();
+    }
+
+    void GoHome()
+    {
+        route.Clear();
+        trail.Clear();
+        foreach (var p in guild.HomeRoute(Data)) route.Enqueue(p);
+        state = State.ToHome;
+        target = route.Dequeue();
+    }
 
     void Update()
     {
@@ -84,17 +110,23 @@ public class AdventurerNpc : MonoBehaviour
 
     void Step()
     {
+        if (state == State.Home)
+        {
+            // Up in the morning, each at their own moment, and back to the hall.
+            if (guild.Night) return;
+            wait -= Time.deltaTime;
+            if (wait <= 0) Walk(State.Returning, Door);
+            return;
+        }
+        if (state == State.ToHome && !guild.Night) { Walk(State.Returning, Door); return; } // the night ended on the way
         if (state == State.Idle || state == State.OnMission)
         {
+            // At night everyone idle in the hall goes home to sleep (a viewer's adventurer too: a command wakes it up).
+            if (state == State.Idle && guild.Night) { GoHome(); return; }
             if (state == State.Idle && IsViewer) return; // waits in the hall for its viewer's next command
             wait -= Time.deltaTime;
             if (wait > 0) return;
-            if (state == State.Idle)
-            {
-                // At night the guild's own adventurers rest in the hall instead of going to the counter.
-                if (guild.Night) { wait = Random.Range(2f, 5f); return; }
-                GoToCounter();
-            }
+            if (state == State.Idle) GoToCounter();
             else
             {
                 guild.ReturnFromMission(this); // with a party, it also brings the others back
@@ -106,6 +138,13 @@ public class AdventurerNpc : MonoBehaviour
         // Waiting also walks: goes to its spot next to the counter and stays there.
         transform.position = Vector3.MoveTowards(transform.position, target, Speed * Time.deltaTime);
         if (transform.position != target) return;
+        if (target == Door) InTown = state == State.ToHome; // out of the hall on the way home; back in otherwise
+        if (route.Count > 0)
+        {
+            if (state == State.ToHome) trail.Push(target);
+            target = route.Dequeue();
+            return;
+        }
 
         switch (state)
         {
@@ -121,8 +160,14 @@ public class AdventurerNpc : MonoBehaviour
             case State.Returning:
                 if (target == Door) { Rest(); break; } // back inside: now to a resting spot
                 state = State.Idle;
-                wait = Random.Range(3f, 9f) * (float)guild.Guild.RestFactor(Data) * RestBoost; // traits: the lazy rest longer
+                // Traits: the lazy rest longer; a better home: shorter.
+                wait = Random.Range(3f, 9f) * (float)(guild.Guild.RestFactor(Data) * guild.Guild.HomeRestFactor(Data)) * RestBoost;
                 RestBoost = 1;
+                break;
+            case State.ToHome:
+                state = State.Home; // inside the tent or the house: asleep until morning
+                figure.Show(false);
+                wait = Random.Range(0f, 6f);
                 break;
         }
     }

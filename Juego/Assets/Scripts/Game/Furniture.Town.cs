@@ -1,0 +1,878 @@
+using System.Collections.Generic;
+using AdventurersGuild.Core;
+using UnityEngine;
+using static ProceduralMesh;
+
+// The town around the guild, built from code like the furniture and in the guild's style: adventurers' tents, the houses on
+// their plots (every construction stage), and the square in front of the door. Same seed, same piece.
+// Houses: origin at the plot's centre on the ground, the plot spans ±5 m, the street (front) towards -z.
+// Tents: origin at the pitch's centre, the entrance towards -z, everything within ±1.5 m.
+public static partial class Furniture
+{
+    public const float PlotHalf = 5f;
+    public static Finish WindowDark => Plain(new Color(0.08f, 0.09f, 0.11f), 0, 0.85f);
+    public static Finish WindowLit => Glow(new Color(1f, 0.70f, 0.36f), 1.7f);
+
+    static readonly Color[] HouseTints = { new Color(0.98f, 0.93f, 0.82f), new Color(0.95f, 0.86f, 0.66f), new Color(0.93f, 0.80f, 0.74f), new Color(0.86f, 0.86f, 0.82f), new Color(0.99f, 0.97f, 0.92f) };
+    static readonly Color[] Paints =
+    {
+        new Color(0.20f, 0.36f, 0.24f), new Color(0.18f, 0.28f, 0.48f), new Color(0.56f, 0.16f, 0.12f), new Color(0.48f, 0.38f, 0.16f),
+        new Color(0.26f, 0.42f, 0.46f), new Color(0.40f, 0.22f, 0.30f),
+    };
+    static readonly Color Thatch = new Color(0.72f, 0.60f, 0.36f), Hedge = new Color(0.20f, 0.38f, 0.16f), Soil = new Color(0.36f, 0.25f, 0.16f);
+    static readonly Color[] Blooms = { new Color(0.85f, 0.20f, 0.25f), new Color(0.95f, 0.80f, 0.25f), new Color(0.65f, 0.35f, 0.80f), new Color(0.95f, 0.95f, 0.92f) };
+
+    // What a seed decides about a house, the same at every stage so it keeps its looks as it grows. The tier (0 cottage,
+    // 1 house, 2 manor) sets its size and storeys; the foundation and the frame are a cottage's.
+    public sealed class HouseLayout
+    {
+        public int Tier, Storeys, Walls, Roof, Chimney, Fence, Yard, Tint, Paint, RoofKind;
+        public float W, D, X, Z, Pitch, DoorX, Plinth, Storey;
+        public bool Jetty, Porch, Shutters, FlowerBoxes;
+        public float WingW, WingD; public int WingSide; // a manor's lower side wing (WingW 0: none)
+        public float Front => Z - D / 2;
+        public float WallTop => Plinth + Storeys * Storey;
+        public Vector3 DoorStep => new Vector3(X + DoorX, 0, Front - 0.75f); // where someone stands to go in
+    }
+
+    public static int TierOf(HomeStage stage) => Mathf.Clamp((int)stage - (int)HomeStage.Cottage, 0, 2);
+
+    public static HouseLayout Layout(int seed, HomeStage stage)
+    {
+        var r = new System.Random(seed);
+        float U() => (float)r.NextDouble();
+        var L = new HouseLayout { Tier = TierOf(stage), Storey = 2.7f };
+        // Character first, size after: every draw is made whatever the tier, so a house keeps its family looks as it grows.
+        L.Walls = r.Next(3);            // 0 timber frame and plaster, 1 boards, 2 stone
+        L.Roof = r.Next(3);             // 0 ridge along the front, 1 gable to the front, 2 hipped
+        L.RoofKind = r.Next(4);         // 0-1 the guild's roof, 2 darker, 3 thatch (cottages and houses only)
+        L.Tint = r.Next(HouseTints.Length);
+        L.Paint = r.Next(Paints.Length);
+        L.Chimney = r.Next(3) - 1;      // -1 left end, 0 none, 1 right end
+        L.Fence = r.Next(4);            // 0 none, 1 pickets, 2 low stone wall, 3 hedge
+        L.Yard = r.Next(4);             // 0 vegetable patch, 1 woodpile, 2 flowers and a bench, 3 a tree and a clothesline
+        L.Jetty = U() < 0.5f;
+        L.Porch = U() < 0.45f;
+        L.Shutters = U() < 0.6f;
+        L.FlowerBoxes = U() < 0.45f;
+        float w = U(), d = U(), side = U() * 2 - 1, door = U(), storeys = U(), pitch = U(), wing = U(), wingSide = U();
+        L.Plinth = 0.3f + 0.15f * U();
+        switch (L.Tier)
+        {
+            case 0: L.W = 4.6f + 1.2f * w; L.D = 3.8f + 0.8f * d; L.Storeys = 1; break;
+            case 1: L.W = 5.8f + 1.4f * w; L.D = 4.6f + 1.0f * d; L.Storeys = storeys < 0.55f ? 2 : 1; break;
+            default:
+                L.W = 5.8f + 0.5f * w; L.D = 5.4f + 1.0f * d; L.Storeys = 2; // with the wing: up to 9 m, so the eaves stay on the plot
+                L.WingW = 2.2f + 0.5f * wing; L.WingD = 3.4f + 0.8f * wing; L.WingSide = wingSide < 0.5f ? -1 : 1;
+                break;
+        }
+        if (L.Tier == 2 && L.RoofKind == 3) L.RoofKind = 2;
+        if (L.Roof == 1 && L.W > L.D * 1.45f) L.Roof = 0; // a front gable only on a narrow house
+        L.Pitch = (L.RoofKind == 3 ? 44 : L.Roof == 2 ? 30 : 34) + 10 * pitch;
+        L.Z = PlotHalf - 0.9f - L.D / 2;
+        float total = L.W + L.WingW, room = PlotHalf - 0.4f - total / 2;
+        L.X = room * side * 0.7f + (L.WingW > 0 ? -L.WingSide * L.WingW / 2 : 0);
+        L.DoorX = door < 0.45f ? 0 : (door - 0.725f) / 0.275f * (L.W / 2 - 1.0f);
+        if (L.Chimney != 0 && Mathf.Abs(L.DoorX) < 0.01f && L.Roof == 1) L.Chimney = 0;
+        return L;
+    }
+
+    // ---------- Houses ----------
+
+    // One house on its plot at a construction stage: stakes and string (Plot), the stone foundation, the timber frame, then the
+    // cottage, house or manor. building: the next stage is paid and under way (scaffolding and materials on the plot).
+    public static GameObject House(int seed, FurnitureStyle style, HomeStage stage, bool building, string owner)
+    {
+        var L = Layout(seed, stage);
+        var k = new FurnitureKit(seed * 31 + (int)stage, style);
+        var f = new HouseFinishes(style, L);
+        if (stage == HomeStage.Plot) Stakes(k, L);
+        else if (stage == HomeStage.Foundation) Foundation(k, f, L, true);
+        else if (stage == HomeStage.Frame) { Foundation(k, f, L, true); Frame(k, f, L); }
+        else Finished(k, f, L);
+        if (building)
+        {
+            if (stage >= HomeStage.Cottage) Scaffolding(k, L);
+            Materials(k, f, L, stage);
+        }
+        if (stage >= HomeStage.Cottage || building) Fence(k, f, L);
+        if (stage >= HomeStage.Cottage) Yard(k, f, L);
+        var signAt = new Vector3(Mathf.Clamp(L.X + L.DoorX - 1.3f, -PlotHalf + 0.6f, PlotHalf - 0.6f), 0, -PlotHalf + 0.45f);
+        SignPost(k, signAt);
+        var go = k.Build("Casa");
+        Label(go.transform, owner, signAt + new Vector3(0, 0.92f, -0.045f), 0, 0.62f, 0.12f);
+        return go;
+    }
+
+    // Shared materials for one house: the guild's woods, stone and roof, with this house's plaster tint and paint.
+    sealed class HouseFinishes
+    {
+        public readonly Finish Wall, Upper, Roof, Paint, Window, Frame, Stone, Quoin, Wood, Planks, Metal;
+        public HouseFinishes(FurnitureStyle s, HouseLayout L)
+        {
+            var plaster = Tinted(Color.Lerp(s.Plaster.Material.color, HouseTints[L.Tint], 0.6f), Plaster, 2f, 0.05f);
+            Stone = s.Stone;
+            Quoin = Tinted(Color.Lerp(s.Stone.Material.color, Color.white, 0.3f), Masonry, 1f, 0.1f);
+            Wood = s.Wood;
+            Planks = s.Planks;
+            Metal = s.Metal;
+            Frame = s.DarkWood;
+            Wall = L.Walls == 1 ? Tinted(Color.Lerp(s.Wood.Material.color, Color.black, 0.12f), Boards, 2f, 0.2f) : L.Walls == 2 ? s.Stone : plaster;
+            Upper = L.Walls == 1 ? Wall : plaster;
+            Roof = L.RoofKind == 2 ? Tinted(Color.Lerp(s.Roof.Material.color, Color.black, 0.3f), Shingles, 2f, 0.15f)
+                : L.RoofKind == 3 ? Tinted(Thatch, Grain, 0.7f, 0.05f) : s.Roof;
+            Paint = Tinted(Paints[L.Paint], Grain, 1f, 0.3f);
+            Window = WindowDark;
+        }
+    }
+
+    // Corner stakes and string marking where the house will stand.
+    static void Stakes(FurnitureKit k, HouseLayout L)
+    {
+        var string_ = Plain(Linen);
+        var corners = new[] { new Vector3(-1, 0, -1), new Vector3(1, 0, -1), new Vector3(1, 0, 1), new Vector3(-1, 0, 1) };
+        for (int i = 0; i < 4; i++)
+        {
+            var a = Corner(L, corners[i]);
+            var b = Corner(L, corners[(i + 1) % 4]);
+            k.Rod(k.S.Wood, a, a + Up * 0.7f, 0.03f);
+            k.Beam(string_, a + Up * 0.55f, b + Up * 0.55f, 0.008f, 0.008f);
+        }
+    }
+
+    static Vector3 Corner(HouseLayout L, Vector3 sign) => new Vector3(L.X + sign.x * L.W / 2, 0, L.Z + sign.z * L.D / 2);
+
+    // The stone plinth (with steps up to the door) and, while it is all there is, the floorboards on top.
+    static void Foundation(FurnitureKit k, HouseFinishes f, HouseLayout L, bool floor)
+    {
+        k.Box(f.Stone, new Vector3(L.X, L.Plinth / 2, L.Z), new Vector3(L.W + 0.16f, L.Plinth, L.D + 0.16f));
+        if (floor) k.Box(f.Planks, new Vector3(L.X, L.Plinth + 0.02f, L.Z), new Vector3(L.W, 0.04f, L.D));
+        if (L.WingW > 0)
+        {
+            var c = WingCenter(L);
+            k.Box(f.Stone, new Vector3(c.x, L.Plinth / 2, c.z), new Vector3(L.WingW + 0.16f, L.Plinth, L.WingD + 0.16f));
+        }
+        int steps = L.Plinth > 0.36f ? 2 : 1;
+        for (int i = 0; i < steps; i++)
+        {
+            float h = L.Plinth * (steps - i) / steps;
+            k.Box(f.Stone, new Vector3(L.X + L.DoorX, h / 2, L.Front - 0.08f - 0.3f * (i + 1)), new Vector3(1.4f - 0.15f * i, h, 0.32f));
+        }
+    }
+
+    static Vector3 WingCenter(HouseLayout L) =>
+        new Vector3(L.X + L.WingSide * (L.W / 2 + L.WingW / 2), 0, L.Z + L.D / 2 - L.WingD / 2);
+
+    // Posts, plates and rafters of a cottage on its foundation: the shape of the house without walls or roof.
+    static void Frame(FurnitureKit k, HouseFinishes f, HouseLayout L)
+    {
+        float y0 = L.Plinth, top = L.WallTop;
+        int bays = Mathf.Max(2, Mathf.RoundToInt(L.W / 1.5f)), sides = Mathf.Max(2, Mathf.RoundToInt(L.D / 1.5f));
+        for (int i = 0; i <= bays; i++)
+            foreach (float s in new[] { -1f, 1f })
+            {
+                float x = L.X - L.W / 2 + 0.08f + (L.W - 0.16f) * i / bays;
+                k.Box(f.Wood, new Vector3(x, (y0 + top) / 2, L.Z + s * (L.D / 2 - 0.08f)), new Vector3(0.14f, top - y0, 0.14f));
+            }
+        for (int i = 1; i < sides; i++)
+            foreach (float s in new[] { -1f, 1f })
+                k.Box(f.Wood, new Vector3(L.X + s * (L.W / 2 - 0.08f), (y0 + top) / 2, L.Z - L.D / 2 + L.D * i / sides), new Vector3(0.14f, top - y0, 0.14f));
+        foreach (float s in new[] { -1f, 1f })
+        {
+            k.Box(f.Frame, new Vector3(L.X, top + 0.08f, L.Z + s * (L.D / 2 - 0.08f)), new Vector3(L.W, 0.16f, 0.18f));
+            k.Box(f.Frame, new Vector3(L.X + s * (L.W / 2 - 0.08f), top + 0.08f, L.Z), new Vector3(0.18f, 0.16f, L.D));
+        }
+        // Rafters in pairs along the ridge (always along the front for the frame) and the ridge beam.
+        float rise = (L.D / 2) * Mathf.Tan(L.Pitch * Mathf.Deg2Rad);
+        int pairs = Mathf.Max(3, Mathf.RoundToInt(L.W / 1.2f));
+        for (int i = 0; i <= pairs; i++)
+        {
+            float x = L.X - L.W / 2 + 0.1f + (L.W - 0.2f) * i / pairs;
+            var ridge = new Vector3(x, top + 0.16f + rise, L.Z);
+            foreach (float s in new[] { -1f, 1f }) k.Beam(f.Wood, new Vector3(x, top + 0.16f, L.Z + s * (L.D / 2 + 0.2f)), ridge, 0.1f, 0.14f);
+        }
+        k.Box(f.Frame, new Vector3(L.X, top + 0.2f + rise, L.Z), new Vector3(L.W + 0.2f, 0.16f, 0.16f));
+        // Braces at the corners, so it reads as a frame and not a fence.
+        foreach (float s in new[] { -1f, 1f })
+            k.Beam(f.Wood, new Vector3(L.X - L.W / 2 + 0.1f, y0 + 0.3f, L.Z + s * (L.D / 2 - 0.08f)), new Vector3(L.X - L.W / 2 + 1.0f, top - 0.1f, L.Z + s * (L.D / 2 - 0.08f)), 0.08f, 0.1f);
+    }
+
+    static void Finished(FurnitureKit k, HouseFinishes f, HouseLayout L)
+    {
+        Foundation(k, f, L, false);
+        float y = L.Plinth;
+        for (int s = 0; s < L.Storeys; s++)
+        {
+            bool upper = s > 0;
+            float jetty = upper && L.Jetty && L.Walls == 0 ? 0.35f : 0;
+            var wall = upper ? f.Upper : f.Wall;
+            var center = new Vector3(L.X, y + L.Storey / 2, L.Z - jetty / 2);
+            var size = new Vector3(L.W, L.Storey, L.D + jetty);
+            k.Box(wall, center, size);
+            if (jetty > 0) for (float x = -L.W / 2 + 0.3f; x < L.W / 2; x += 0.6f) k.Box(f.Frame, new Vector3(L.X + x, y - 0.06f, L.Front - jetty / 2), new Vector3(0.12f, 0.12f, jetty + 0.1f));
+            Trim(k, f, L, center, size, upper ? L.Walls != 1 : L.Walls == 0, L.Walls == 2 && !upper);
+            Openings(k, f, L, y, s, center.z - size.z / 2, center.z + size.z / 2);
+            y += L.Storey;
+        }
+        float spanZ = L.D / 2 + (L.Storeys > 1 && L.Jetty && L.Walls == 0 ? 0.175f : 0);
+        float roofZ = L.Z - (spanZ - L.D / 2);
+        float ridgeY = Roof(k, f, L, new Vector3(L.X, L.WallTop, roofZ), L.W / 2, spanZ, L.Roof, L.Pitch, L.Walls == 1 ? f.Wall : f.Upper);
+        if (L.WingW > 0)
+        {
+            var c = WingCenter(L);
+            float h = L.Plinth + L.Storey;
+            var center = new Vector3(c.x, (L.Plinth + h) / 2, c.z);
+            var size = new Vector3(L.WingW, L.Storey, L.WingD);
+            k.Box(f.Wall, center, size);
+            Trim(k, f, L, center, size, L.Walls == 0, L.Walls == 2);
+            WingWindows(k, f, L, c);
+            Roof(k, f, L, new Vector3(c.x, h, c.z), L.WingW / 2, L.WingD / 2, 1, L.Pitch, f.Wall);
+        }
+        if (L.Chimney != 0)
+        {
+            float x = L.X + L.Chimney * (L.W / 2 - 0.5f), z = L.Z + L.D * 0.12f;
+            k.Box(f.Stone, new Vector3(x, (L.WallTop - 0.4f + ridgeY + 0.7f) / 2, z), new Vector3(0.6f, ridgeY + 1.1f - L.WallTop, 0.6f));
+            k.Box(f.Stone, new Vector3(x, ridgeY + 0.76f, z), new Vector3(0.74f, 0.12f, 0.74f));
+            k.Box(k.S.Soot, new Vector3(x, ridgeY + 0.83f, z), new Vector3(0.36f, 0.03f, 0.36f));
+        }
+        Door(k, f, L);
+    }
+
+    // Corner posts and plates on every body; on timber-frame plaster, studs and braces; on stone, corner quoins.
+    static void Trim(FurnitureKit k, HouseFinishes f, HouseLayout L, Vector3 c, Vector3 size, bool timber, bool quoins)
+    {
+        float hx = size.x / 2, hz = size.z / 2, y0 = c.y - size.y / 2, y1 = c.y + size.y / 2;
+        foreach (float sx in new[] { -1f, 1f })
+            foreach (float sz in new[] { -1f, 1f })
+            {
+                if (quoins)
+                    for (float y = y0; y < y1 - 0.1f; y += 0.36f)
+                    {
+                        bool wide = Mathf.RoundToInt((y - y0) / 0.36f) % 2 == 0;
+                        k.Box(f.Quoin, new Vector3(c.x + sx * (hx - (wide ? 0.2f : 0.14f)), y + 0.17f, c.z + sz * (hz - (wide ? 0.14f : 0.2f))),
+                            new Vector3(wide ? 0.44f : 0.32f, 0.32f, wide ? 0.32f : 0.44f) + new Vector3(0.04f, 0, 0.04f));
+                    }
+                else k.Box(f.Frame, new Vector3(c.x + sx * (hx - 0.07f), c.y, c.z + sz * (hz - 0.07f)), new Vector3(0.18f, size.y, 0.18f));
+            }
+        if (quoins) return;
+        k.Box(f.Frame, new Vector3(c.x, y0 + 0.08f, c.z), new Vector3(size.x + 0.04f, 0.16f, size.z + 0.04f));
+        k.Box(f.Frame, new Vector3(c.x, y1 - 0.08f, c.z), new Vector3(size.x + 0.04f, 0.16f, size.z + 0.04f));
+        if (!timber) return;
+        // Studs and a few braces on the front and back faces, between the openings' bays.
+        foreach (float sz in new[] { -1f, 1f })
+        {
+            int bays = Mathf.Max(2, Mathf.RoundToInt(size.x / 1.3f));
+            for (int i = 1; i < bays; i++)
+            {
+                float x = c.x - hx + size.x * i / bays;
+                k.Box(f.Frame, new Vector3(x, c.y, c.z + sz * (hz + 0.015f)), new Vector3(0.14f, size.y - 0.2f, 0.04f));
+                if (k.Chance(0.35f))
+                {
+                    float nx = c.x - hx + size.x * (i + (k.Chance(0.5f) ? 1 : -1)) / bays;
+                    k.Beam(f.Frame, new Vector3(x, y0 + 0.16f, c.z + sz * (hz + 0.02f)), new Vector3(nx, y1 - 0.16f, c.z + sz * (hz + 0.02f)), 0.03f, 0.12f);
+                }
+            }
+        }
+    }
+
+    // Windows on all four walls of one storey (the door's bay left free on the ground floor's front).
+    static void Openings(FurnitureKit k, HouseFinishes f, HouseLayout L, float y, int storey, float front, float back)
+    {
+        float sill = y + 0.95f, ww = 0.78f, wh = 1.0f;
+        int n = Mathf.Max(1, Mathf.FloorToInt((L.W - 0.8f) / 1.5f));
+        for (int i = 0; i < n; i++)
+        {
+            float x = L.X - L.W / 2 + L.W * (i + 0.5f) / n;
+            foreach (float face in new[] { -1f, 1f })
+            {
+                if (face < 0 && storey == 0 && Mathf.Abs(x - (L.X + L.DoorX)) < 1.05f) continue;
+                if (face > 0 && i % 2 == 1) continue; // fewer at the back
+                Window(k, f, L, new Vector3(x, sill, face < 0 ? front : back), face < 0 ? 0 : 180, ww, wh, storey == 0 && face < 0 && L.FlowerBoxes);
+            }
+        }
+        float sz = (front + back) / 2;
+        foreach (float side in new[] { -1f, 1f })
+        {
+            if (L.WingW > 0 && side == L.WingSide && storey == 0) continue;
+            if (L.Chimney == side && storey > 0) continue;
+            Window(k, f, L, new Vector3(L.X + side * L.W / 2, sill, sz), side < 0 ? 90 : -90, ww, wh, false);
+        }
+    }
+
+    static void WingWindows(FurnitureKit k, HouseFinishes f, HouseLayout L, Vector3 c)
+    {
+        Window(k, f, L, new Vector3(c.x, L.Plinth + 0.95f, c.z - L.WingD / 2), 0, 0.7f, 0.95f, L.FlowerBoxes);
+        Window(k, f, L, new Vector3(c.x + L.WingSide * L.WingW / 2, L.Plinth + 0.95f, c.z), L.WingSide < 0 ? 90 : -90, 0.7f, 0.95f, false);
+    }
+
+    // A window on a wall whose outside faces -z in the frame (at, yaw): pane, frame and mullions, sill, shutters, flowers.
+    static void Window(FurnitureKit k, HouseFinishes f, HouseLayout L, Vector3 at, float yaw, float w, float h, bool flowers)
+    {
+        k.Push(at, yaw);
+        k.Box(f.Window, new Vector3(0, h / 2, -0.02f), new Vector3(w, h, 0.06f));
+        k.Box(f.Frame, new Vector3(0, h + 0.05f, -0.04f), new Vector3(w + 0.2f, 0.1f, 0.08f));
+        k.Box(f.Frame, new Vector3(0, -0.04f, -0.07f), new Vector3(w + 0.24f, 0.08f, 0.16f));
+        foreach (float s in new[] { -1f, 1f }) k.Box(f.Frame, new Vector3(s * (w / 2 + 0.05f), h / 2, -0.04f), new Vector3(0.1f, h, 0.08f));
+        k.Box(f.Frame, new Vector3(0, h / 2, -0.05f), new Vector3(0.05f, h, 0.03f));
+        k.Box(f.Frame, new Vector3(0, h * 0.55f, -0.05f), new Vector3(w, 0.05f, 0.03f));
+        if (L.Shutters)
+            foreach (float s in new[] { -1f, 1f })
+            {
+                k.Box(f.Paint, new Vector3(s * (w / 2 + 0.1f + w / 4), h / 2, -0.05f), new Vector3(w / 2 - 0.02f, h, 0.04f));
+                k.Box(f.Frame, new Vector3(s * (w / 2 + 0.1f + w / 4), h * 0.25f, -0.075f), new Vector3(w / 2 - 0.08f, 0.04f, 0.015f));
+                k.Box(f.Frame, new Vector3(s * (w / 2 + 0.1f + w / 4), h * 0.75f, -0.075f), new Vector3(w / 2 - 0.08f, 0.04f, 0.015f));
+            }
+        if (flowers)
+        {
+            k.Box(f.Wood, new Vector3(0, -0.17f, -0.2f), new Vector3(w + 0.1f, 0.2f, 0.22f));
+            for (int i = 0; i < 5; i++)
+                k.Ball(Plain(Blooms[k.Int(0, Blooms.Length - 1)], 0, 0.3f), new Vector3(-w / 2 + (i + 0.5f) * (w + 0.1f) / 5, -0.03f, -0.2f + k.Range(-0.04f, 0.04f)), Vector3.one * k.Range(0.12f, 0.18f));
+        }
+        k.Pop();
+    }
+
+    // The front door: frame, painted planks, iron studs and ring, a lintel; a porch roof on brackets for some.
+    static void Door(FurnitureKit k, HouseFinishes f, HouseLayout L)
+    {
+        const float W = 1.0f, H = 2.05f;
+        k.Push(new Vector3(L.X + L.DoorX, L.Plinth, L.Front), 0);
+        k.Box(f.Paint, new Vector3(0, H / 2, -0.04f), new Vector3(W, H, 0.08f));
+        for (int i = 1; i < 4; i++) k.Box(f.Frame, new Vector3(-W / 2 + W * i / 4, H / 2, -0.085f), new Vector3(0.025f, H - 0.1f, 0.01f));
+        foreach (float y in new[] { 0.4f, 1.6f }) k.Box(f.Metal, new Vector3(0, y, -0.09f), new Vector3(W - 0.1f, 0.05f, 0.015f));
+        k.Shape(f.Metal, k.Temp(Ring(0.06f, 0.008f)), new Vector3(W * 0.3f, 1.0f, -0.1f));
+        foreach (float s in new[] { -1f, 1f }) k.Box(f.Frame, new Vector3(s * (W / 2 + 0.07f), H / 2, -0.05f), new Vector3(0.14f, H, 0.12f));
+        k.Box(f.Frame, new Vector3(0, H + 0.08f, -0.05f), new Vector3(W + 0.4f, 0.16f, 0.14f));
+        if (L.Porch)
+        {
+            const float Depth = 0.9f, Half = 0.85f;
+            float a = 28 * Mathf.Deg2Rad;
+            foreach (float s in new[] { -1f, 1f })
+            {
+                k.Box(f.Roof, new Vector3(s * Half / 2 * Mathf.Cos(a), H + 0.42f - Half / 2 * Mathf.Sin(a) + 0.04f, -Depth / 2),
+                    new Vector3(Half / Mathf.Cos(a) + 0.05f, 0.06f, Depth + 0.1f), new Vector3(0, 0, -s * a * Mathf.Rad2Deg));
+                k.Beam(f.Frame, new Vector3(s * (W / 2 + 0.07f), H - 0.4f, -0.08f), new Vector3(s * (W / 2 + 0.07f), H + 0.12f, -Depth + 0.05f), 0.08f, 0.08f);
+            }
+            k.Box(f.Frame, new Vector3(0, H + 0.42f + 0.06f, -Depth / 2), new Vector3(0.1f, 0.1f, Depth + 0.12f));
+            var gable = new[] { new Vector2(-Half, H + 0.06f), new Vector2(Half, H + 0.06f), new Vector2(0, H + 0.06f + Half * Mathf.Tan(a)) };
+            k.Shape(f.Frame, k.Temp(Extrude(gable, 0.03f)), new Vector3(0, 0, -Depth + 0.03f));
+        }
+        k.Pop();
+    }
+
+    // A roof over a body of half sizes hx (along x) and hz (along z) whose walls end at top: a gable with its ridge along x
+    // (kind 0), along z (1, the gable faces the street) or a hipped roof (2). Returns the ridge's height.
+    static float Roof(FurnitureKit k, HouseFinishes f, HouseLayout L, Vector3 top, float hx, float hz, int kind, float pitch, Finish gableWall)
+    {
+        const float Over = 0.4f, Thick = 0.14f;
+        float a = pitch * Mathf.Deg2Rad, tan = Mathf.Tan(a);
+        if (kind == 2)
+        {
+            float run = Mathf.Min(hx, hz), rise = run * tan;
+            k.Shape(f.Roof, k.Temp(Hip(hx + Over, hz + Over, run + Over, (run + Over) * tan)), top + Vector3.down * Over * tan);
+            k.Box(f.Frame, top + new Vector3(0, rise + 0.02f, 0), hx >= hz ? new Vector3(2 * (hx - run) + 0.2f, 0.1f, 0.1f) : new Vector3(0.1f, 0.1f, 2 * (hz - run) + 0.2f));
+            return top.y + rise;
+        }
+        // Built along local x; turned a quarter for a ridge along z.
+        float along = kind == 0 ? hx : hz, across = kind == 0 ? hz : hx;
+        k.Push(top, kind == 0 ? 0 : 90);
+        float riseAcross = across * tan, len = (across + Over) / Mathf.Cos(a);
+        foreach (float s in new[] { -1f, 1f })
+        {
+            var normal = new Vector3(0, Mathf.Cos(a), s * Mathf.Sin(a));
+            var mid = new Vector3(0, (riseAcross - Over * tan) / 2, s * (across + Over) / 2);
+            k.Box(f.Roof, mid + normal * Thick / 2, new Vector3(2 * (along + Over), Thick, len), new Vector3(s * pitch, 0, 0));
+            k.Box(f.Frame, mid + normal * Thick / 2 + new Vector3(0, 0, 0) + Vector3.right * (along + Over), new Vector3(0.06f, Thick + 0.12f, len), new Vector3(s * pitch, 0, 0));
+            k.Box(f.Frame, mid + normal * Thick / 2 - Vector3.right * (along + Over), new Vector3(0.06f, Thick + 0.12f, len), new Vector3(s * pitch, 0, 0));
+        }
+        k.Box(f.Roof, new Vector3(0, riseAcross + Thick / Mathf.Cos(a) + 0.02f, 0), new Vector3(2 * (along + Over) + 0.06f, 0.12f, 0.32f));
+        var triangle = new[] { new Vector2(-across, 0), new Vector2(across, 0), new Vector2(0, riseAcross) };
+        foreach (float s in new[] { -1f, 1f })
+        {
+            k.Shape(gableWall, k.Temp(Extrude(triangle, 0.1f)), new Vector3(s * (along - 0.1f), 0, 0), new Vector3(0, 90, 0));
+            k.Box(f.Frame, new Vector3(s * (along + 0.01f), riseAcross * 0.42f, 0), new Vector3(0.05f, 0.12f, across * 1.1f));
+            k.Box(f.Frame, new Vector3(s * (along + 0.01f), riseAcross * 0.5f, 0), new Vector3(0.05f, riseAcross - 0.1f, 0.14f));
+            // A small vent window high in the gable.
+            if (riseAcross > 1.4f) k.Box(f.Window, new Vector3(s * (along + 0.02f), riseAcross * 0.62f, 0), new Vector3(0.04f, 0.42f, 0.36f));
+        }
+        k.Pop();
+        return top.y + riseAcross;
+    }
+
+    // A closed hipped roof: rectangle ±ax, ±az at y 0, ridge at height h, each end sloping in by run.
+    static Mesh Hip(float ax, float az, float run, float h)
+    {
+        var m = new MeshBuilder();
+        bool alongX = ax >= az;
+        float rx = alongX ? ax - run : 0, rz = alongX ? 0 : az - run;
+        Vector3 b0 = new Vector3(-ax, 0, -az), b1 = new Vector3(ax, 0, -az), b2 = new Vector3(ax, 0, az), b3 = new Vector3(-ax, 0, az);
+        Vector3 r0 = new Vector3(-rx, h, -rz), r1 = new Vector3(rx, h, rz);
+        void Face(Vector3 outward, params Vector3[] p)
+        {
+            var idx = new int[p.Length];
+            for (int i = 0; i < p.Length; i++) idx[i] = m.Add(p[i]);
+            bool flip = Vector3.Dot(Vector3.Cross(p[1] - p[0], p[2] - p[0]), outward) < 0;
+            for (int i = 1; i + 1 < p.Length; i++)
+                if (flip) m.Tri(idx[0], idx[i + 1], idx[i]); else m.Tri(idx[0], idx[i], idx[i + 1]);
+        }
+        if (alongX)
+        {
+            Face(new Vector3(0, 1, -1), b0, b1, r1, r0);
+            Face(new Vector3(0, 1, 1), b2, b3, r0, r1);
+            Face(new Vector3(-1, 1, 0), b3, b0, r0);
+            Face(new Vector3(1, 1, 0), b1, b2, r1);
+        }
+        else
+        {
+            Face(new Vector3(-1, 1, 0), b3, b0, r0, r1);
+            Face(new Vector3(1, 1, 0), b1, b2, r1, r0);
+            Face(new Vector3(0, 1, -1), b0, b1, r0);
+            Face(new Vector3(0, 1, 1), b2, b3, r1);
+        }
+        Face(Vector3.down, b0, b1, b2, b3);
+        return m.Build("Tejado a cuatro aguas", true);
+    }
+
+    // Poles and boards round a house being enlarged.
+    static void Scaffolding(FurnitureKit k, HouseLayout L)
+    {
+        var s = k.S;
+        float h = L.WallTop + 1.2f, x0 = L.X - L.W / 2 - 0.6f, x1 = L.X + L.W / 2 + 0.6f, z = L.Front - 0.6f;
+        int n = Mathf.Max(2, Mathf.CeilToInt((x1 - x0) / 2f));
+        for (int i = 0; i <= n; i++)
+        {
+            float x = x0 + (x1 - x0) * i / n;
+            k.Rod(s.Wood, new Vector3(x, 0, z), new Vector3(x, h, z), 0.05f);
+            k.Rod(s.Wood, new Vector3(x, 0, z + 0.9f), new Vector3(x, h, z + 0.9f), 0.05f);
+        }
+        for (float y = 1.4f; y < h - 0.3f; y += 1.6f)
+        {
+            k.Rod(s.Wood, new Vector3(x0, y, z), new Vector3(x1, y, z), 0.04f);
+            k.Box(s.Planks, new Vector3((x0 + x1) / 2, y + 0.05f, z + 0.45f), new Vector3(x1 - x0, 0.05f, 0.8f));
+        }
+        k.Beam(s.Wood, new Vector3(x0, 0.3f, z), new Vector3(x0 + 2f, h - 0.5f, z), 0.05f, 0.05f);
+    }
+
+    // Piles in the yard: lumber, cut stone, sacks; what the next stage needs.
+    static void Materials(FurnitureKit k, HouseFinishes f, HouseLayout L, HomeStage stage)
+    {
+        float x = L.X + L.DoorX >= 0 ? PlotHalf - 1.3f : -PlotHalf + 1.3f, z = -PlotHalf + 1.6f; // the door's side: the yard has the other
+        k.Push(new Vector3(x, 0, z), k.Range(-10f, 10f));
+        for (int row = 0; row < 3; row++)
+            for (int i = 0; i < 4 - row; i++)
+                k.Box(i % 2 == 0 ? f.Wood : k.S.Wood, new Vector3(-0.42f + 0.28f * i + 0.14f * row, 0.07f + 0.14f * row, 0), new Vector3(0.24f, 0.13f, 2.2f));
+        if (stage < HomeStage.Frame || k.Chance(0.5f))
+            for (int i = 0; i < 5; i++)
+                k.Box(f.Stone, new Vector3(0.75f + 0.2f * (i % 2), 0.15f + 0.3f * (i / 2), -0.6f + 0.42f * (i % 3)), new Vector3(0.38f, 0.28f, 0.38f), new Vector3(0, k.Range(-8f, 8f), 0));
+        var sack = Tinted(Linen, Weave, 0.3f, 0.05f);
+        k.Ball(sack, new Vector3(-0.8f, 0.24f, 0.7f), new Vector3(0.44f, 0.48f, 0.4f));
+        k.Pop();
+    }
+
+    // Round the plot: pickets, a low stone wall or a hedge, open at the gate in front of the door; nothing for some.
+    static void Fence(FurnitureKit k, HouseFinishes f, HouseLayout L)
+    {
+        if (L.Fence == 0) return;
+        const float E = PlotHalf - 0.3f;
+        float gate = Mathf.Clamp(L.X + L.DoorX, -E + 0.8f, E - 0.8f);
+        var runs = new List<(Vector3 a, Vector3 b)>
+        {
+            (new Vector3(-E, 0, -E), new Vector3(gate - 0.65f, 0, -E)), (new Vector3(gate + 0.65f, 0, -E), new Vector3(E, 0, -E)),
+            (new Vector3(-E, 0, -E), new Vector3(-E, 0, E)), (new Vector3(E, 0, -E), new Vector3(E, 0, E)),
+        };
+        if (L.Fence != 3) runs.Add((new Vector3(-E, 0, E), new Vector3(E, 0, E)));
+        var hedge = Tinted(Hedge, Weave, 0.5f, 0.05f);
+        foreach (var (a, b) in runs)
+        {
+            float len = Vector3.Distance(a, b);
+            if (len < 0.2f) continue;
+            var mid = (a + b) / 2;
+            bool alongX = Mathf.Abs(b.x - a.x) > Mathf.Abs(b.z - a.z);
+            switch (L.Fence)
+            {
+                case 1:
+                    foreach (float y in new[] { 0.3f, 0.7f })
+                        k.Box(f.Wood, mid + Up * y, alongX ? new Vector3(len, 0.06f, 0.04f) : new Vector3(0.04f, 0.06f, len));
+                    int n = Mathf.Max(1, Mathf.RoundToInt(len / 0.22f));
+                    for (int i = 0; i <= n; i++)
+                    {
+                        var p = Vector3.Lerp(a, b, i / (float)n);
+                        bool post = i % 8 == 0 || i == n;
+                        k.Box(post ? f.Frame : f.Wood, p + Up * (post ? 0.5f : 0.43f), post ? new Vector3(0.1f, 1.0f, 0.1f) : new Vector3(0.08f, 0.86f, 0.03f));
+                    }
+                    break;
+                case 2:
+                    k.Box(f.Stone, mid + Up * 0.3f, alongX ? new Vector3(len + 0.35f, 0.6f, 0.35f) : new Vector3(0.35f, 0.6f, len + 0.35f));
+                    k.Box(f.Stone, mid + Up * 0.63f, alongX ? new Vector3(len + 0.4f, 0.07f, 0.42f) : new Vector3(0.42f, 0.07f, len + 0.4f));
+                    break;
+                default:
+                    k.Box(hedge, mid + Up * 0.5f, alongX ? new Vector3(len, 1.0f, 0.5f) : new Vector3(0.5f, 1.0f, len));
+                    for (float t = 0.5f; t < len; t += 1.1f)
+                        k.Ball(hedge, Vector3.Lerp(a, b, t / len) + Up * 1.0f, new Vector3(0.55f, 0.4f, 0.55f));
+                    break;
+            }
+        }
+        if (L.Fence != 3)
+            foreach (float s in new[] { -1f, 1f })
+                k.Box(L.Fence == 2 ? f.Stone : f.Frame, new Vector3(gate + s * 0.7f, 0.55f, -E), new Vector3(0.2f, 1.1f, 0.2f));
+        // Stepping stones from the gate to the door.
+        var door = L.DoorStep;
+        int stones = Mathf.Max(2, Mathf.RoundToInt((door.z + E) / 0.75f));
+        for (int i = 0; i < stones; i++)
+        {
+            var p = Vector3.Lerp(new Vector3(gate, 0, -E + 0.3f), door, (i + 0.5f) / stones);
+            k.Box(f.Stone, new Vector3(p.x + k.Range(-0.06f, 0.06f), 0.04f, p.z), new Vector3(0.6f, 0.08f, 0.46f), new Vector3(0, k.Range(-12f, 12f), 0));
+        }
+    }
+
+    // One thing in the yard, by the side of the house away from the door: vegetables, a woodpile, flowers and a bench, or
+    // a small tree and a clothesline.
+    static void Yard(FurnitureKit k, HouseFinishes f, HouseLayout L)
+    {
+        float sideX = L.X + L.DoorX >= 0 ? -1 : 1;
+        var spot = new Vector3(sideX * (PlotHalf - 1.4f), 0, -PlotHalf + 1.5f); // the front corner of the yard
+        float strip = PlotHalf - 0.2f - sideX * (L.X + sideX * L.W / 2);        // free width beside the house on that side
+        switch (L.Yard)
+        {
+            case 0:
+                k.Push(spot, 0);
+                k.Box(Tinted(Soil, Plaster, 0.6f, 0.05f), new Vector3(0, 0.07f, 0), new Vector3(1.8f, 0.14f, 1.6f));
+                for (int row = 0; row < 3; row++)
+                    for (int i = 0; i < 4; i++)
+                        k.Ball(Tinted(Color.Lerp(Hedge, new Color(0.45f, 0.62f, 0.22f), k.Range(0f, 1f)), Weave, 0.3f, 0.05f), new Vector3(-0.6f + 0.4f * i, 0.22f, -0.5f + 0.5f * row), Vector3.one * k.Range(0.22f, 0.32f));
+                k.Pop();
+                break;
+            case 1:
+                // Logs stacked under a little lean-to roof, and a barrel.
+                k.Push(spot + new Vector3(0, 0, -0.3f), 0);
+                for (int row = 0; row < 4; row++)
+                    for (int i = 0; i < 7 - row; i++)
+                    {
+                        var c = new Vector3(-0.78f + 0.26f * i + 0.13f * row, 0.13f + 0.22f * row, 0);
+                        k.Rod(i % 3 == 0 ? k.S.DarkWood : f.Wood, c + Vector3.forward * 0.25f, c - Vector3.forward * 0.25f, 0.12f);
+                    }
+                foreach (float x in new[] { -1f, 1f }) k.Box(k.S.DarkWood, new Vector3(x, 0.6f, 0.3f), new Vector3(0.08f, 1.2f, 0.08f));
+                k.Box(f.Roof, new Vector3(0, 1.15f, 0), new Vector3(2.2f, 0.06f, 0.8f), new Vector3(-12, 0, 0));
+                k.Pop();
+                BarrelAt(k, spot + new Vector3(-sideX * 1.4f, 0, 0.1f), Quaternion.Euler(0, k.Range(0, 360f), 0), 0.85f, 0.3f, false);
+                break;
+            case 2:
+                k.Push(spot, 0);
+                for (int i = 0; i < 9; i++)
+                    k.Ball(Plain(Blooms[k.Int(0, Blooms.Length - 1)], 0, 0.3f), new Vector3(k.Range(-0.8f, 0.8f), 0.12f, k.Range(-0.5f, 0.5f)), Vector3.one * k.Range(0.2f, 0.32f));
+                k.Pop();
+                k.Push(spot + new Vector3(0, 0, -1.0f), 180); // against the front fence, looking at the house
+                BenchAt(k, Bench(k, 1.3f, true));
+                k.Pop();
+                break;
+            default:
+                k.Rod(k.S.DarkWood, spot, spot + Up * 1.6f, 0.11f);
+                k.Ball(Tinted(Hedge, Weave, 0.5f, 0.05f), spot + Up * 2.2f, new Vector3(1.8f, 1.6f, 1.8f));
+                k.Ball(Tinted(Color.Lerp(Hedge, Color.white, 0.12f), Weave, 0.5f, 0.05f), spot + new Vector3(0.4f, 2.6f, -0.2f), new Vector3(1.1f, 1.0f, 1.1f));
+                if (strip < 1.0f) break; // no room beside the house for a clothesline
+                var line0 = new Vector3(sideX * (PlotHalf - 0.2f - strip / 2), 0, L.Z + L.D / 2 - 0.2f);
+                var line1 = new Vector3(line0.x, 0, L.Z - L.D / 2 + 0.4f);
+                foreach (var p in new[] { line0, line1 }) k.Rod(f.Wood, p, p + Up * 1.7f, 0.04f);
+                k.Beam(Plain(Linen), line0 + Up * 1.62f, line1 + Up * 1.62f, 0.01f, 0.01f);
+                for (int i = 0; i < 3; i++)
+                    k.Box(Tinted(i == 1 ? Paints[L.Paint] : Linen, Weave, 0.3f, 0.05f), Vector3.Lerp(line0, line1, 0.25f + 0.25f * i) + Up * 1.3f, new Vector3(0.02f, 0.62f, 0.5f));
+                break;
+        }
+    }
+
+    // ---------- Tents ----------
+
+    static readonly Color[] Canvas =
+    {
+        new Color(0.86f, 0.82f, 0.70f), new Color(0.76f, 0.68f, 0.50f), new Color(0.62f, 0.52f, 0.38f), new Color(0.56f, 0.58f, 0.52f),
+        new Color(0.44f, 0.50f, 0.36f), new Color(0.42f, 0.50f, 0.62f), new Color(0.68f, 0.38f, 0.28f), new Color(0.52f, 0.26f, 0.28f),
+    };
+    static readonly Color[] Stripes =
+    {
+        new Color(0.82f, 0.62f, 0.22f), new Color(0.20f, 0.30f, 0.55f), new Color(0.62f, 0.14f, 0.12f), new Color(0.16f, 0.38f, 0.22f),
+        new Color(0.92f, 0.90f, 0.84f), new Color(0.32f, 0.20f, 0.42f),
+    };
+
+    // An adventurer's tent: a ridge tent, a bell tent, a pyramid or a wedge with an awning, dyed in the owner's colours (from
+    // their seed), with poles, guy ropes and pegs, a bedroll or a pack, sometimes a campfire or a lantern, and the name sign.
+    public static GameObject Tent(int seed, FurnitureStyle style, string owner)
+    {
+        var k = new FurnitureKit(seed, style);
+        var cloth = Tinted(Canvas[k.Int(0, Canvas.Length - 1)], Weave, 0.4f, 0.05f);
+        var stripe = Tinted(Stripes[k.Int(0, Stripes.Length - 1)], Weave, 0.4f, 0.05f);
+        var rope = Plain(Linen);
+        var dark = Plain(new Color(0.05f, 0.045f, 0.04f));
+        var s = style;
+        float top;
+        int shape = (seed & int.MaxValue) % 4; // from the seed itself: the four shapes come up evenly among owners
+        switch (shape)
+        {
+            case 0: // ridge tent, the ridge running front to back
+            {
+                float w = k.Range(2.0f, 2.6f), d = k.Range(2.0f, 2.3f), h = k.Range(1.6f, 1.95f), a = Mathf.Atan2(h, w / 2);
+                float len = Mathf.Sqrt(h * h + w * w / 4);
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    var mid = new Vector3(side * w / 4, h / 2, 0);
+                    k.Box(cloth, mid, new Vector3(len, 0.03f, d), new Vector3(0, 0, -side * a * Mathf.Rad2Deg));
+                    k.Box(stripe, new Vector3(side * (w / 2 - 0.12f), 0.16f, 0), new Vector3(0.06f, 0.18f, d + 0.01f), new Vector3(0, 0, -side * a * Mathf.Rad2Deg));
+                }
+                var tri = new[] { new Vector2(-w / 2, 0), new Vector2(w / 2, 0), new Vector2(0, h) };
+                k.Shape(cloth, k.Temp(Extrude(tri, 0.015f)), new Vector3(0, 0, d / 2 - 0.02f));
+                k.Shape(cloth, k.Temp(Extrude(tri, 0.015f)), new Vector3(0, 0, -d / 2 + 0.03f));
+                var door = new[] { new Vector2(-w * 0.26f, 0), new Vector2(w * 0.26f, 0), new Vector2(0, h * 0.82f) };
+                k.Shape(dark, k.Temp(Extrude(door, 0.01f)), new Vector3(0, 0, -d / 2));
+                foreach (float side in new[] { -1f, 1f }) // the door flaps, tied back
+                {
+                    var flap = new[] { new Vector2(0, 0), new Vector2(side * w * 0.14f, 0), new Vector2(0, h * 0.78f) };
+                    k.Shape(cloth, k.Temp(Extrude(flap, 0.01f)), new Vector3(side * w * 0.2f, 0, -d / 2 - 0.03f), new Vector3(0, side * 8, 0));
+                }
+                foreach (float z in new[] { -d / 2 - 0.05f, d / 2 + 0.05f })
+                {
+                    k.Rod(s.Wood, new Vector3(0, 0, z), new Vector3(0, h + 0.18f, z), 0.025f);
+                    k.Beam(rope, new Vector3(0, h + 0.1f, z), new Vector3(0, 0.02f, z + Mathf.Sign(z) * 0.3f), 0.012f, 0.012f);
+                    Peg(k, new Vector3(0, 0, z + Mathf.Sign(z) * 0.3f));
+                }
+                foreach (float side in new[] { -1f, 1f })
+                    foreach (float z in new[] { -d / 3, d / 3 })
+                        Peg(k, new Vector3(side * (w / 2 + 0.05f), 0, z));
+                top = h + 0.18f;
+                break;
+            }
+            case 1: // bell tent: a low round wall and a cone on a centre pole
+            {
+                float r = k.Range(1.25f, 1.38f), wall = k.Range(0.55f, 0.75f), h = k.Range(2.3f, 2.7f);
+                k.Shape(cloth, k.Temp(Lathe(new[] { V(r, 0), V(r, wall), V(0.1f, h), V(0.02f, h + 0.02f) }, 18)), Vector3.zero);
+                k.Shape(stripe, k.Temp(Lathe(new[] { V(r + 0.012f, wall - 0.1f), V(r + 0.012f, wall) }, 18)), Vector3.zero);
+                k.Box(dark, new Vector3(0, 0.62f, -r - 0.01f), new Vector3(0.68f, 1.24f, 0.04f));
+                foreach (float side in new[] { -1f, 1f })
+                    k.Box(cloth, new Vector3(side * 0.44f, 0.62f, -r - 0.04f), new Vector3(0.2f, 1.24f, 0.04f), new Vector3(0, side * 30, 0));
+                k.Rod(s.Wood, new Vector3(0, h - 0.1f, 0), new Vector3(0, h + 0.4f, 0), 0.03f);
+                for (int i = 0; i < 8; i++)
+                {
+                    float an = (i + 0.5f) * Mathf.PI / 4;
+                    var dir = new Vector3(Mathf.Cos(an), 0, Mathf.Sin(an));
+                    if (Vector3.Dot(dir, Vector3.back) > 0.85f) continue; // keep the door clear
+                    var peg = dir * Mathf.Min(r + 0.3f, 1.45f);
+                    k.Beam(rope, dir * r + Up * wall, peg + Up * 0.02f, 0.012f, 0.012f);
+                    Peg(k, peg);
+                }
+                top = h + 0.4f;
+                break;
+            }
+            case 2: // pyramid on a centre pole
+            {
+                float r = k.Range(1.35f, 1.6f), h = k.Range(2.0f, 2.5f);
+                k.Shape(cloth, k.Temp(Lathe(new[] { V(r, 0), V(0.04f, h) }, 4, true)), Vector3.zero, new Vector3(0, 45, 0));
+                float inset = r * 0.7071f;
+                var door = new[] { new Vector2(-0.4f, 0), new Vector2(0.4f, 0), new Vector2(0, 1.25f) };
+                float tilt = Mathf.Atan2(inset, h) * Mathf.Rad2Deg;
+                k.Shape(dark, k.Temp(Extrude(door, 0.01f)), new Vector3(0, 0.02f, -inset - 0.02f), new Vector3(tilt, 0, 0));
+                k.Box(stripe, new Vector3(0, 0.12f, -inset + 0.12f * Mathf.Tan(tilt * Mathf.Deg2Rad) - 0.02f), new Vector3(2 * inset - 0.25f, 0.1f, 0.03f), new Vector3(tilt, 0, 0));
+                k.Rod(s.Wood, new Vector3(0, h - 0.1f, 0), new Vector3(0, h + 0.3f, 0), 0.03f);
+                foreach (float sx in new[] { -1f, 1f })
+                    foreach (float sz in new[] { -1f, 1f })
+                        Peg(k, new Vector3(sx * (inset + 0.05f), 0, sz * (inset + 0.05f)));
+                top = h + 0.3f;
+                break;
+            }
+            default: // wedge with an awning on two poles over the entrance
+            {
+                float w = k.Range(2.0f, 2.5f), d = k.Range(1.6f, 1.8f), hb = k.Range(1.15f, 1.35f), hf = k.Range(1.75f, 1.95f), aw = 0.55f;
+                float back = d / 2, front = -d / 2;
+                k.Box(cloth, new Vector3(0, hb / 2, back - 0.02f), new Vector3(w, hb, 0.04f));
+                var sideOutline = new[] { new Vector2(front, 0), new Vector2(back, 0), new Vector2(back, hb), new Vector2(front, hf) };
+                foreach (float sx in new[] { -1f, 1f })
+                    k.Shape(cloth, k.Temp(Extrude(sideOutline, 0.02f)), new Vector3(sx * w / 2, 0, 0), new Vector3(0, -90, 0));
+                float run = back - (front - aw), drop = hf + 0.12f - hb, len = Mathf.Sqrt(run * run + drop * drop), pitch = Mathf.Atan2(drop, run) * Mathf.Rad2Deg;
+                k.Box(cloth, new Vector3(0, (hb + hf + 0.12f) / 2 + 0.02f, (back + front - aw) / 2), new Vector3(w + 0.1f, 0.03f, len), new Vector3(pitch, 0, 0));
+                k.Box(stripe, new Vector3(0, hf + 0.04f, front - aw + 0.06f), new Vector3(w + 0.12f, 0.12f, 0.04f));
+                // The front closed but for a doorway, its two flaps rolled up over it.
+                k.Box(dark, new Vector3(0, hf * 0.4f, front - 0.01f), new Vector3(w * 0.34f, hf * 0.8f, 0.02f));
+                foreach (float sx in new[] { -1f, 1f }) k.Box(cloth, new Vector3(sx * (w * 0.17f + (w * 0.33f) / 2), hf / 2, front + 0.01f), new Vector3(w * 0.33f, hf, 0.02f));
+                k.Box(cloth, new Vector3(0, hf * 0.9f, front + 0.01f), new Vector3(w * 0.36f, hf * 0.2f, 0.02f));
+                k.Rod(stripe, new Vector3(-w * 0.18f, hf * 0.8f + 0.06f, front - 0.05f), new Vector3(w * 0.18f, hf * 0.8f + 0.06f, front - 0.05f), 0.06f);
+                foreach (float sx in new[] { -1f, 1f })
+                {
+                    var foot = new Vector3(sx * (w / 2 - 0.05f), 0, front - aw + 0.05f);
+                    k.Rod(s.Wood, foot, foot + Up * (hf + 0.2f), 0.025f);
+                    k.Beam(rope, foot + Up * (hf + 0.12f), foot + new Vector3(sx * 0.3f, 0.02f, 0), 0.012f, 0.012f);
+                    Peg(k, foot + new Vector3(sx * 0.3f, 0, 0));
+                }
+                top = hf + 0.2f;
+                break;
+            }
+        }
+        // A pennant on top, a bedroll or a pack, and now and then a campfire or a lantern.
+        if (shape != 3)
+        {
+            var pennant = new[] { new Vector2(0, 0), new Vector2(0, 0.22f), new Vector2(0.42f, 0.11f) };
+            k.Shape(stripe, k.Temp(Extrude(pennant, 0.008f)), new Vector3(0.02f, top - 0.24f, 0), new Vector3(0, k.Range(-60f, 60f), 0));
+        }
+        var roll = Tinted(Color.Lerp(Linen, Canvas[k.Int(0, Canvas.Length - 1)], 0.4f), Weave, 0.3f, 0.05f);
+        if (k.Chance(0.5f)) k.Rod(roll, new Vector3(-0.9f, 0.12f, -1.2f), new Vector3(-0.35f, 0.12f, -1.3f), 0.12f);
+        else
+        {
+            k.Ball(Tinted(Leather, Grain, 0.3f, 0.2f), new Vector3(-0.85f, 0.25f, -1.15f), new Vector3(0.38f, 0.5f, 0.3f));
+            k.Box(s.Metal, new Vector3(-0.85f, 0.32f, -1.31f), new Vector3(0.2f, 0.04f, 0.02f));
+        }
+        if (k.Chance(0.3f))
+        {
+            var at = new Vector3(0.75f, 0, -1.15f);
+            for (int i = 0; i < 7; i++)
+            {
+                float an = i * Mathf.PI * 2 / 7;
+                k.Ball(s.Stone, at + new Vector3(Mathf.Cos(an) * 0.24f, 0.05f, Mathf.Sin(an) * 0.24f), new Vector3(0.14f, 0.1f, 0.12f));
+            }
+            k.Beam(s.DarkWood, at + new Vector3(-0.16f, 0.06f, -0.05f), at + new Vector3(0.16f, 0.06f, 0.05f), 0.07f, 0.07f);
+            k.Beam(s.DarkWood, at + new Vector3(-0.05f, 0.1f, 0.16f), at + new Vector3(0.05f, 0.1f, -0.16f), 0.07f, 0.07f);
+            Fire(k, at + Up * 0.08f, 0.07f, 3);
+        }
+        else if (k.Chance(0.4f))
+        {
+            var at = new Vector3(0.8f, 0, -1.25f);
+            k.Rod(s.Wood, at, at + Up * 1.1f, 0.025f);
+            k.Box(s.Metal, at + new Vector3(0, 1.0f, -0.08f), new Vector3(0.12f, 0.03f, 0.12f));
+            k.Box(Glow(WarmLight, 1.4f), at + new Vector3(0, 0.91f, -0.08f), new Vector3(0.09f, 0.14f, 0.09f));
+        }
+        var signAt = new Vector3(-1.15f, 0, -1.35f);
+        SignPost(k, signAt, 0.55f);
+        var go = k.Build("Carpa");
+        Label(go.transform, owner, signAt + new Vector3(0, 0.55f, -0.045f), 0, 0.62f, 0.12f);
+        return go;
+    }
+
+    static void Peg(FurnitureKit k, Vector3 at) => k.Box(k.S.DarkWood, at + Up * 0.04f, new Vector3(0.03f, 0.1f, 0.03f));
+
+    // A stake with a small board facing -z; height is where the board's centre sits.
+    static void SignPost(FurnitureKit k, Vector3 at, float height = 0.92f)
+    {
+        k.Box(k.S.DarkWood, at + Up * ((height + 0.14f) / 2), new Vector3(0.07f, height + 0.14f, 0.07f));
+        k.Box(k.S.Wood, at + new Vector3(0, height, -0.02f), new Vector3(0.72f, 0.24f, 0.04f));
+        k.Box(k.S.DarkWood, at + new Vector3(0, height + 0.13f, -0.02f), new Vector3(0.76f, 0.03f, 0.05f));
+    }
+
+    // Painted letters on a board: a TextMesh child, sized down to fit the width. Not lit: dark ink reads by day and by night.
+    public static void Label(Transform parent, string text, Vector3 at, float yaw, float maxWidth, float lineHeight)
+    {
+        var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        var go = new GameObject("Letrero");
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = at;
+        go.transform.localRotation = Quaternion.Euler(0, yaw, 0);
+        var t = go.AddComponent<TextMesh>();
+        t.font = font;
+        t.fontSize = 48;
+        float height = Mathf.Min(lineHeight, maxWidth / Mathf.Max(1, (text ?? "").Length * 0.5f));
+        t.characterSize = height * 10f / t.fontSize;
+        t.anchor = TextAnchor.MiddleCenter;
+        t.alignment = TextAlignment.Center;
+        t.color = new Color(0.16f, 0.1f, 0.05f);
+        t.text = text ?? "";
+        var r = go.GetComponent<MeshRenderer>();
+        r.sharedMaterial = LabelMaterial(font);
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+    }
+
+    // The font's own material draws over everything in the world (its depth test follows the GUI's global): this copy is
+    // hidden by walls and by the board behind it.
+    static Material labelMaterial;
+    static Material LabelMaterial(Font font)
+    {
+        if (labelMaterial) return labelMaterial;
+        labelMaterial = new Material(font.material) { name = "Letras pintadas" };
+        labelMaterial.SetFloat("unity_GUIZTestMode", (float)UnityEngine.Rendering.CompareFunction.LessEqual);
+        return labelMaterial;
+    }
+
+    // ---------- The square ----------
+
+    // Cobbles from the guild's door through the square, a dirt path down to the camp, a well, a notice post, benches,
+    // lantern posts and the signpost at the camp. One object, one mesh per material.
+    public static GameObject Square(FurnitureStyle style)
+    {
+        var k = new FurnitureKit(4242, style);
+        var s = style;
+        var cobbles = Tinted(Color.Lerp(s.Stone.Material.color, new Color(0.55f, 0.55f, 0.55f), 0.5f), Masonry, 0.9f, 0.1f);
+        var kerb = Tinted(Color.Lerp(s.Stone.Material.color, Color.black, 0.25f), Masonry, 1.5f, 0.1f);
+        var dirt = Tinted(new Color(0.52f, 0.42f, 0.30f), Plaster, 1.5f, 0.05f);
+        k.Box(cobbles, new Vector3(0, -0.04f, -12.3f), new Vector3(3.4f, 0.14f, 3.8f));
+        k.Box(cobbles, new Vector3(0, -0.04f, -19.2f), new Vector3(18f, 0.14f, 10f));
+        foreach (float x in new[] { -9.05f, 9.05f }) k.Box(kerb, new Vector3(x, -0.02f, -19.2f), new Vector3(0.2f, 0.14f, 10.1f));
+        foreach (float z in new[] { -14.25f, -24.15f })
+            foreach (float side in new[] { -1f, 1f })
+            {
+                float inner = z > -20 ? 1.7f : 1.25f;
+                k.Box(kerb, new Vector3(side * (9.1f + inner) / 2, -0.02f, z), new Vector3(9.1f - inner, 0.14f, 0.2f));
+            }
+        k.Box(dirt, new Vector3(0, -0.05f, -33.4f), new Vector3(2.4f, 0.13f, 18.6f));
+
+        // The well, off the path to the left.
+        k.Push(new Vector3(-5.5f, 0, -19.5f), 15);
+        k.Shape(s.Stone, k.Temp(Lathe(new[] { V(0.95f, 0), V(0.95f, 0.75f), V(1.02f, 0.8f), V(1.02f, 0.9f), V(0.78f, 0.9f), V(0.78f, 0.2f) }, 16)), Vector3.zero);
+        k.Shape(k.S.Soot, k.Temp(Lathe(new[] { V(0.78f, 0.55f), V(0.78f, 0.56f) }, 16)), Vector3.zero);
+        foreach (float x in new[] { -0.95f, 0.95f }) k.Box(s.DarkWood, new Vector3(x, 1.05f, 0), new Vector3(0.14f, 2.1f, 0.14f));
+        k.Rod(s.Wood, new Vector3(-1.05f, 1.55f, 0), new Vector3(1.05f, 1.55f, 0), 0.06f);
+        k.Box(s.Wood, new Vector3(1.12f, 1.42f, 0), new Vector3(0.04f, 0.3f, 0.04f));
+        foreach (float side in new[] { -1f, 1f })
+            k.Box(s.Roof, new Vector3(0, 2.25f, side * 0.38f), new Vector3(2.4f, 0.06f, 0.95f), new Vector3(side * 34, 0, 0));
+        k.Beam(Plain(Linen), new Vector3(0.2f, 1.55f, 0), new Vector3(0.2f, 1.05f, 0), 0.015f, 0.015f);
+        k.Shape(s.Wood, k.Temp(Lathe(new[] { V(0.13f, 0), V(0.16f, 0.24f) }, 10)), new Vector3(0.2f, 0.82f, 0));
+        k.Shape(s.Metal, k.Temp(Lathe(new[] { V(0.165f, 0.18f), V(0.165f, 0.21f) }, 10)), new Vector3(0.2f, 0.82f, 0));
+        k.Pop();
+
+        // The notice post: two posts, a board with the town's notices under a little roof.
+        k.Push(new Vector3(5.6f, 0, -19.6f), 160); // the notices face the guild's door
+        foreach (float x in new[] { -0.8f, 0.8f }) k.Box(s.DarkWood, new Vector3(x, 1.1f, 0), new Vector3(0.14f, 2.2f, 0.14f));
+        k.Box(s.Wood, new Vector3(0, 1.45f, 0), new Vector3(1.5f, 1.0f, 0.06f));
+        foreach (float side in new[] { -1f, 1f })
+            k.Box(s.Roof, new Vector3(0, 2.28f, side * 0.18f), new Vector3(1.9f, 0.05f, 0.42f), new Vector3(side * 30, 0, 0));
+        for (int i = 0; i < 7; i++)
+            k.Box(PaperOf(k.Int(0, PaperColors.Length - 1)), new Vector3(k.Range(-0.55f, 0.55f), k.Range(1.1f, 1.8f), -0.04f - 0.002f * i), new Vector3(k.Range(0.2f, 0.32f), k.Range(0.25f, 0.36f), 0.004f), new Vector3(0, 0, k.Range(-8f, 8f)));
+        k.Pop();
+        CrateAt(k, new Vector3(7.3f, 0, -18.4f), 12, 0.7f, 0.6f, 0.65f);
+        BarrelAt(k, new Vector3(7.6f, 0, -19.6f), Quaternion.identity, 0.9f, 0.3f, false);
+
+        foreach (var (at, yaw) in new[] { (new Vector3(-5.5f, 0, -16.9f), 180f), (new Vector3(-3.2f, 0, -21.6f), -60f) })
+        {
+            k.Push(at, yaw);
+            BenchAt(k, Bench(k, 1.6f, false));
+            k.Pop();
+        }
+
+        // Lantern posts round the square: lit glass, no real light.
+        foreach (var at in new[] { new Vector3(-9.2f, 0, -19f), new Vector3(9.2f, 0, -19f), new Vector3(-8.6f, 0, -23.6f), new Vector3(8.6f, 0, -23.6f), new Vector3(-1.9f, 0, -24.6f) })
+        {
+            k.Box(s.DarkWood, at + Up * 1.25f, new Vector3(0.12f, 2.5f, 0.12f));
+            k.Box(s.DarkWood, at + new Vector3(0, 2.45f, -0.2f), new Vector3(0.06f, 0.06f, 0.46f));
+            k.Box(s.Metal, at + new Vector3(0, 2.36f, -0.4f), new Vector3(0.2f, 0.04f, 0.2f));
+            k.Box(Glow(WarmLight, 1.5f), at + new Vector3(0, 2.22f, -0.4f), new Vector3(0.15f, 0.24f, 0.15f));
+            k.Box(s.Metal, at + new Vector3(0, 2.08f, -0.4f), new Vector3(0.18f, 0.03f, 0.18f));
+        }
+
+        // The signpost at the camp: arrows to the camp, the guild and the plots.
+        var post = new Vector3(2.0f, 0, -25.4f);
+        k.Box(s.DarkWood, post + Up * 1.2f, new Vector3(0.12f, 2.4f, 0.12f));
+        foreach (var (y, yaw) in SignArms)
+        {
+            k.Push(post + Up * y, yaw);
+            k.Box(s.Wood, new Vector3(0.55f, 0, 0), new Vector3(1.0f, 0.22f, 0.05f));
+            var tip = new[] { new Vector2(0, -0.11f), new Vector2(0, 0.11f), new Vector2(0.16f, 0) };
+            k.Shape(s.Wood, k.Temp(Extrude(tip, 0.025f)), new Vector3(1.05f, 0, 0));
+            k.Pop();
+        }
+        var go = k.Build("Plaza");
+        // One side painted per arm: the one read coming from the square and the camp's lane (north-west of the post).
+        var reader = new Vector3(-1, 0, 1);
+        foreach (var ((y, yaw), text) in System.Linq.Enumerable.Zip(SignArms, SignTexts, (a, b) => (a, b)))
+        {
+            var rotation = Quaternion.Euler(0, yaw, 0);
+            bool front = Vector3.Dot(rotation * Vector3.back, reader) > 0; // a label reads from its -z side
+            Label(go.transform, text, post + Up * y + rotation * new Vector3(0.55f, 0, front ? -0.03f : 0.03f), front ? yaw : yaw + 180, 0.85f, 0.13f);
+        }
+        return go;
+    }
+
+    // Arms of the camp's signpost (height, yaw: the arm points along its local +x) and their words.
+    static readonly (float y, float yaw)[] SignArms = { (2.15f, 90f), (1.75f, -90f), (1.3f, 0f) };
+    static readonly string[] SignTexts = { "Campamento", "Gremio", "Parcelas" };
+}

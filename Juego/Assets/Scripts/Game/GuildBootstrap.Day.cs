@@ -34,6 +34,7 @@ public partial class GuildBootstrap
         if (dawn.Wage > 0) line += $" · jornal de la recepcionista: {Currency.Format(dawn.Wage)}";
         if (dawn.ReceptionistQuit) line += " · la recepcionista se fue: la caja no alcanzaba para su jornal";
         Log(line);
+        LogBuilt(dawn);
         if (dawn.ReceptionistQuit) ForgetReview();
         if (receptionist) receptionist.Show(guild.ReceptionistHired);
         Save();

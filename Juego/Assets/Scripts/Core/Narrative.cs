@@ -25,6 +25,7 @@ namespace AdventurersGuild.Core
         public double RejectRest;  // relative change of their next rest after the Boss rejects their party
         public double Affinity;    // relative speed of their relationships
         public double Tavern;      // share of their pay they spend at the guild's tavern, if it has one
+        public double Thrift;      // relative change of the savings they want before buying a plot or paying for building work
         public string[] Likes, Clashes, Excludes; // other trait ids; either side listing the other counts
     }
 
@@ -43,10 +44,14 @@ namespace AdventurersGuild.Core
     }
 
     public class ChatterLine { public string Trait, Moment, Text; } // Trait null: anyone
-    public class Place { public string Kind, Ranks, Name; }         // Ranks: letters of the tiers it appears in; null: all
-    public class Enemy { public string Ranks, One, The, Many, TheMany; } // "un lobo", "el lobo", "lobos", "los lobos"
+    // Ranks: letters of the tiers it appears in; null: all. Drop: the resource id a mission there yields (null: none).
+    public class Place { public string Kind, Ranks, Name, Drop; }
+    public class Enemy { public string Ranks, One, The, Many, TheMany, Drop; } // "un lobo", "el lobo", "lobos", "los lobos"
+    // A named resource the guild sells to the Crown: "piel de lobo" / "pieles de lobo", and what the Crown pays per unit.
+    public class Resource { public string Id, Unit, Units; public int Price; }
 
-    // Everything the writers edit: traits, report templates, hall chatter, places and enemies. Plain data, read from JSON.
+    // Everything the writers edit: traits, report templates, hall chatter, places, enemies and the resources they leave.
+    // Plain data, read from JSON.
     public class NarrativeData
     {
         public List<Trait> Traits;
@@ -54,6 +59,7 @@ namespace AdventurersGuild.Core
         public List<ChatterLine> Chatter;
         public List<Place> Places;
         public List<Enemy> Enemies;
+        public List<Resource> Resources;
 
         public static readonly NarrativeData Empty = Normalize(new NarrativeData());
         static readonly DataContractJsonSerializer Serializer = new DataContractJsonSerializer(typeof(NarrativeData));
@@ -77,10 +83,18 @@ namespace AdventurersGuild.Core
             d.Chatter = (d.Chatter ?? new List<ChatterLine>()).FindAll(c => c != null && !string.IsNullOrWhiteSpace(c.Text) && !string.IsNullOrEmpty(c.Moment));
             d.Places = (d.Places ?? new List<Place>()).FindAll(p => p != null && !string.IsNullOrWhiteSpace(p.Name));
             d.Enemies = (d.Enemies ?? new List<Enemy>()).FindAll(e => e != null && new[] { e.One, e.The, e.Many, e.TheMany }.All(f => !string.IsNullOrWhiteSpace(f)));
+            d.Resources = (d.Resources ?? new List<Resource>()).FindAll(r => r != null && !string.IsNullOrEmpty(r.Id) && !string.IsNullOrWhiteSpace(r.Unit) && r.Price > 0);
+            foreach (var r in d.Resources) r.Units = string.IsNullOrWhiteSpace(r.Units) ? r.Unit : r.Units;
             return d;
         }
 
         public Trait Find(string id) => id == null ? null : Traits.Find(t => t.Id == id);
+        public Resource FindResource(string id) => id == null ? null : Resources.Find(r => r.Id == id);
+
+        // The places and enemies a mission of this tier and kind can be about (the narrator and the resources use the same ones).
+        public List<Place> PlacesFor(Mission m) => Places.FindAll(p => p.Kind == (m.IsDungeon ? "dungeon" : "job") && InRank(p.Ranks, m.Rank));
+        public List<Enemy> EnemiesFor(Mission m) => Enemies.FindAll(e => InRank(e.Ranks, m.Rank));
+        static bool InRank(string ranks, Rank rank) => string.IsNullOrEmpty(ranks) || ranks.Contains(rank.ToString());
 
         public static bool Excludes(Trait a, Trait b) => Lists(a.Excludes, b.Id) || Lists(b.Excludes, a.Id);
         public static bool Likes(Trait a, Trait b) => Lists(a.Likes, b.Id) || Lists(b.Likes, a.Id);
@@ -98,6 +112,7 @@ namespace AdventurersGuild.Core
         public readonly List<(Adventurer who, string weapon)> Lost = new List<(Adventurer, string)>();
         public readonly List<Adventurer> LeveledUp = new List<Adventurer>();
         public readonly List<Adventurer> FirstVictory = new List<Adventurer>(); // viewers who just won for the first time
+        public Haul Haul; // the resources handed to the guild, and the place and enemy they came from (null: none gathered)
     }
 
     // Builds the narrated report: a main line for the result and, often, a second one for what traits, relationships, loot or
@@ -189,6 +204,9 @@ namespace AdventurersGuild.Core
                     return Pick("level", null, s, r, rng, freshOnly: true);
                 });
             foreach (var f in r.Found) options.Add(() => Pick("loot", null, WithFind(With(baseSlots, f.who, null, r, rng), f.who, r), r, rng, freshOnly: true));
+            // The resources handed in, told by the loot lines that need no weapon ({X} without {W}).
+            if (baseSlots.ContainsKey("X") && r.Outcome.Result == MissionResult.Success)
+                options.Add(() => Pick("loot", null, With(baseSlots, r.Party[rng.Next(r.Party.Count)], null, r, rng), r, rng, freshOnly: true));
             foreach (var a in r.Party)
                 if (a.ViewerId != null) options.Add(() => Pick("viewer", null, WithFind(With(baseSlots, a, null, r, rng), a, r), r, rng, freshOnly: true));
             foreach (var a in r.Party)
@@ -211,15 +229,14 @@ namespace AdventurersGuild.Core
         {
             var s = new Dictionary<string, string>();
             var m = r.Mission;
-            string rank = m.Rank.ToString(), kind = m.IsDungeon ? "dungeon" : "job";
-            var places = data.Places.FindAll(p => p.Kind == kind && InRank(p.Ranks, rank));
-            if (places.Count > 0) s["M"] = places[rng.Next(places.Count)].Name;
-            var enemies = data.Enemies.FindAll(e => InRank(e.Ranks, rank));
-            if (enemies.Count > 0)
-            {
-                var e = enemies[rng.Next(enemies.Count)];
-                (s["un_E"], s["el_E"], s["Es"], s["los_Es"]) = (e.One, e.The, e.Many, e.TheMany);
-            }
+            // Where the resources came from, when they did; otherwise any place and enemy of the tier.
+            var places = data.PlacesFor(m);
+            var place = r.Haul?.Place ?? (places.Count > 0 ? places[rng.Next(places.Count)] : null);
+            if (place != null) s["M"] = place.Name;
+            var enemies = data.EnemiesFor(m);
+            var e = r.Haul?.Enemy ?? (enemies.Count > 0 ? enemies[rng.Next(enemies.Count)] : null);
+            if (e != null) (s["un_E"], s["el_E"], s["Es"], s["los_Es"]) = (e.One, e.The, e.Many, e.TheMany);
+            if (r.Haul != null && r.Haul.Units > 0) s["X"] = r.Haul.Describe();
             if (r.Party.Count > 1) s["G"] = Names(r.Party);
             if (r.Outcome.Result == MissionResult.Success)
             {
@@ -228,8 +245,6 @@ namespace AdventurersGuild.Core
             }
             return s;
         }
-
-        static bool InRank(string ranks, string rank) => string.IsNullOrEmpty(ranks) || ranks.Contains(rank);
 
         // A is who the line is about; B someone else in the party (given, or any).
         static Dictionary<string, string> With(Dictionary<string, string> baseSlots, Adventurer a, Adventurer b, MissionReport r, Random rng)
@@ -331,7 +346,7 @@ namespace AdventurersGuild.Core
         }
 
         // Lines of the data that can be told today: in use and with slots this build can fill.
-        public static readonly string[] KnownSlots = { "A", "B", "G", "M", "P", "W", "R", "N", "K", "un_E", "el_E", "Es", "los_Es", "El_E", "Los_Es", "Un_E" };
+        public static readonly string[] KnownSlots = { "A", "B", "G", "M", "P", "W", "R", "N", "K", "X", "un_E", "el_E", "Es", "los_Es", "El_E", "Los_Es", "Un_E" };
         public static bool Usable(ReportTemplate t) =>
             t.Disabled == null && Slot.Matches(t.Text).Cast<Match>().All(m => KnownSlots.Contains(m.Groups[1].Value));
     }

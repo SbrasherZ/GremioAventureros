@@ -49,6 +49,9 @@ public static class DisplayText
 
     public static string Of(WeaponFamily f) => FamilyNames[(int)f];
 
+    static readonly string[] StageNames = { "la parcela", "los cimientos", "la estructura", "la cabaña", "la casa", "la mansión" }; // HomeStage order
+    public static string Of(HomeStage s) => StageNames[(int)s];
+
     // e.g. "Arco · dos manos · perforación · alcance 32 m · velocidad 1 · Destreza"
     public static string Traits(Weapon w)
     {
