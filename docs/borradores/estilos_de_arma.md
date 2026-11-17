@@ -60,3 +60,14 @@ Reemplazaría a la idea de una clase oculta de "hojas gemelas" solo para el Guer
 - **Cada clase debe tener con qué responderle a otra**: que nadie quede sin recurso frente a un estilo. Se juega con estrategia, no clicando sin pensar.
 - **Enemigos con clase**: los enemigos usan habilidades parecidas a las de los jugadores, más algunas propias. Goblin arquero como tirador, goblin que se oculta, chamán goblin que usa magia, sectarios que invocan, manadas de lobos con roles (unos aguantan, otros flanquean). Propuesta del asistente: armar al enemigo como especie más modificadores más un juego de habilidades tomado del mismo sistema de recetas de los jugadores.
 - **Más de cinco habilidades**: las cinco de base son el punto de partida. Se aprenden más con grimorios o con maestros (por ahora NPC, hasta que los jugadores puedan crear habilidades). Sigue valiendo el tope de habilidades equipadas a la vez.
+
+## Progreso de habilidades y pasivas generales (autor, 2026-11-17)
+- **Las habilidades mejoran por uso**: cuanto más se usa una, mejor.
+- **Los puntos de habilidad se gastan en pasivas**, y además de las pasivas de cada clase hay **pasivas generales**, iguales para todos: Percepción (ver a los ocultos), Sistema inmune (los venenos duran menos), Ignífugo (el fuego dura menos), y otras por el estilo. Cada jugador reparte según a qué quiere estar preparado.
+
+## Puntos débiles, crítico y rotura de armadura (autor, 2026-11-17)
+- Tres capas de daño: **daño base**; **daño aumentado** por golpear un punto débil (la cabeza es el caso típico); y **crítico**, que es una probabilidad de golpe potenciado. Un crítico en un punto débil hace mucho más.
+- El punto débil se alcanza **apuntando**, también cuerpo a cuerpo: quien dirige el golpe a la cabeza lo aprovecha.
+- **Los cascos y protecciones cubren el punto débil** y mitigan ese daño, en jugadores y en enemigos.
+- **Las armaduras pueden romperse en medio del combate**, las del enemigo y las del jugador, dejando el punto débil expuesto.
+- **Enemigos gigantes**: para llegar a su punto débil hay que saltar o treparlos. Propuesta del asistente, más barata como primer paso: romperles las piernas o derribarlos para que la cabeza quede al alcance; trepar queda para más adelante.
