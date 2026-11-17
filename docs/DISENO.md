@@ -115,6 +115,31 @@ Es un solo juego con dos licencias: la de Jefe desbloquea la gestión.
   Los puntos se pueden reasignar pagando en el templo, y hay un reparto sugerido opcional por clase.
 
   Los viewers del chat no reparten puntos: eligen clase y reciben un personaje con reparto por defecto. La personalización completa es parte de lo que desbloquea la licencia de Aventurero.
+- **Estados, bonos y elementos** (borrador; simple al inicio). Cada uno es un ícono, un número y una duración, y cada estado negativo tiene una cura conocida (poción, habilidad de Sanador o tiempo).
+
+  | Estado negativo | Efecto | Lo aplican |
+  |---|---|---|
+  | Quemadura | daño por segundo | Elemental, espadas de fuego |
+  | Congelación | movimiento y ataque más lentos | Elemental, espadas de hielo |
+  | Electrocución | interrumpe y salta a enemigos cercanos | Elemental, espadas de rayo |
+  | Veneno | daño por segundo que se acumula | Envenenador, Tirador mágico, trampas |
+  | Sangrado | daño al moverse o atacar | Guerrero, Asesino |
+  | Aturdimiento | sin acción por un instante | Caballero, Luchador |
+  | Maldición | menos daño y menos curación recibida | Brujo, Maldecidor |
+  | Miedo | huye o falla ataques | Nigromante, Ilusionista |
+  | Silencio | no puede usar magia | Inquisidor, Infiltrador |
+
+  | Bono | Efecto | Lo dan |
+  |---|---|---|
+  | Fortaleza | más daño | Heraldo, Bardo, comida |
+  | Guardia | menos daño recibido | Caballero, Templario |
+  | Celeridad | más velocidad de ataque y movimiento | Bardo, bebidas |
+  | Regeneración | cura por segundo | Clérigo, comida |
+  | Escudo | absorbe una cantidad de daño | Mártir, Arcano |
+  | Bendición | resiste estados negativos | Sanador |
+  | Bien alimentado | recupera fatiga más rápido | tabernas y restaurantes |
+
+  Elementos: fuego, hielo, rayo y naturaleza (Hechicero, Tirador mágico); luz (Sanador, Paladín); oscuridad (Brujo, Caballero oscuro). Pocas combinaciones al principio (mojado más rayo, congelado más golpe fuerte).
 - **Armaduras**: la ligera no penaliza; la media reduce la velocidad de ataque; la pesada reduce la velocidad de ataque y de movimiento, compensable con habilidades. La vía no prohíbe equipo, da bonos: las dos vías del Guerrero pueden usar armadura media.
 - **Economía**: cerrada, sin dinero real. Comercio entre jugadores y tiendas del gremio.
 - **Continente y reinos**: mapa compartido como tablero (datos, no un mundo 3D común). Cada gremio pertenece a un reino. Guerras y disputas son eventos de servidor por temporadas; un mensajero del rey pide aventureros para misiones especiales.
