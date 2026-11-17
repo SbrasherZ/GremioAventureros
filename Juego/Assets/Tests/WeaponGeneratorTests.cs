@@ -122,6 +122,138 @@ namespace AdventurersGuild.Core.Tests
             CollectionAssert.AreEqual(new[] { 554, 667, 203, 576 }, types);
         }
 
+        // A hash of everything the generator decides for 300 natural seeds and 20 forged ones of a family (floats to 4 decimals).
+        static int FamilyPrint(WeaponFamily f)
+        {
+            string Print(Weapon w) => FormattableString.Invariant($"{w.Family} {w.Type} {w.Rarity} {w.Material} {w.Length:F4} {w.Width:F4} {w.Curve:F4} {w.Tip:F4} {w.HeadSize:F4} {w.GripLength:F4} {w.PommelSize:F4} ")
+                + FormattableString.Invariant($"{w.HeadShape} {w.PommelShape} {w.Detail} {w.Damage} {w.EstimatedValue} [{string.Join(",", w.Effects)}] {w.Passive} {w.Active} {w.ProperName}");
+            var all = string.Join("|", Enumerable.Range(0, 300).Select(s => Print(WeaponGenerator.Generate(f, s)))
+                .Concat(Enumerable.Range(0, 20).Select(s => Print(WeaponGenerator.Generate(f, s * 7919, s + 1, (Rarity)(s % 6))))));
+            return SaveFormat.StableHash(all);
+        }
+
+        // Pins every family that existed before the repeating crossbow, grimoire and orb were added as families of their own, so
+        // older weapons (saved by family and seeds) keep coming out exactly the same. Recorded in Unity when they were added; the
+        // generator of commit b44602e and this one were checked to print the same for these families outside Unity first.
+        [Test]
+        public void OlderFamiliesGenerateExactlyAsBeforeTheNewFamilies()
+        {
+            var expected = new[]
+            {
+                1733467073, 843060937, 1137640431, 892341323, 191158949, 1206057099, 1787612876, 1281958264,
+                602673656, 379553714, 756477565, 795247284, 1208959485, 2025263020, 1042498693,
+            };
+            var actual = Enumerable.Range(0, expected.Length).Select(f => FamilyPrint((WeaponFamily)f)).ToArray();
+            CollectionAssert.AreEqual(expected, actual, string.Join(", ", actual));
+            Assert.AreEqual(15, (int)WeaponFamily.RepeatingCrossbow, "new families are appended");
+            Assert.AreEqual((int)WeaponType.Claws + 1, (int)WeaponType.RepeatingCrossbow, "new types are appended");
+        }
+
+        [Test]
+        public void TheNewTypesAreDeterministicAndCarryTheirTraits()
+        {
+            foreach (var (family, type) in new[] { (WeaponFamily.RepeatingCrossbow, WeaponType.RepeatingCrossbow), (WeaponFamily.Grimoire, WeaponType.Grimoire), (WeaponFamily.Orb, WeaponType.Orb) })
+            {
+                Assert.AreEqual(FamilyPrint(family), FamilyPrint(family), family.ToString());
+                var shapes = new System.Collections.Generic.HashSet<(int, int, int)>();
+                for (int seed = 0; seed < 100; seed++)
+                {
+                    var w = WeaponGenerator.Generate(family, seed);
+                    Assert.AreEqual(type, w.Type);
+                    shapes.Add((w.HeadShape, w.PommelShape, w.Detail));
+                }
+                Assert.GreaterOrEqual(shapes.Count, 6, $"{family}: its shape variants all come up");
+            }
+            var bow = WeaponTraits.Of(WeaponType.ShortBow);
+            var crossbow = WeaponTraits.Of(WeaponType.Crossbow);
+            var repeater = WeaponTraits.Of(WeaponType.RepeatingCrossbow);
+            Assert.AreEqual(Handedness.TwoHanded, repeater.Hands);
+            Assert.Less(repeater.Power, 1, "a light bolt");
+            Assert.Greater(repeater.Speed, Math.Max(bow.Speed, crossbow.Speed), "the fastest to shoot");
+            Assert.Less(repeater.Reach, crossbow.Reach, "shorter range than the crossbow");
+            Assert.Greater(repeater.Magazine, 1);
+            Assert.Greater(repeater.Reload, 0);
+
+            var wand = WeaponTraits.Of(WeaponType.Wand);
+            var grimoire = WeaponTraits.Of(WeaponType.Grimoire);
+            Assert.AreEqual((Handedness.OneHanded, DamageKind.Magic, Stat.Intelligence), (grimoire.Hands, grimoire.Damage, grimoire.Stat));
+            Assert.Less(grimoire.Speed, wand.Speed, "slow");
+            Assert.Greater(grimoire.Power, 1, "strong");
+            Assert.Greater(grimoire.Area, 0, "it bursts");
+
+            var orb = WeaponTraits.Of(WeaponType.Orb);
+            Assert.AreEqual(Handedness.OffHandOnly, orb.Hands);
+            Assert.AreEqual(0, orb.Power, "it does not attack");
+            Assert.Greater(orb.FocusBoost, 0);
+            Assert.Greater(orb.Recovery, 0);
+
+            // Every older type keeps plain traits: full power, no magazine, no area, no focus.
+            for (int t = 0; t <= (int)WeaponType.Claws; t++)
+            {
+                var o = WeaponTraits.Of((WeaponType)t);
+                Assert.AreEqual((1f, 0, 0f, 0f, 0f), (o.Power, o.Magazine, o.Area, o.FocusBoost, o.Recovery), ((WeaponType)t).ToString());
+            }
+        }
+
+        [Test]
+        public void TheNewFamiliesGoToTheirClasses()
+        {
+            Assert.IsTrue(ClassWeapons.CanWield(AdventurerClass.Marksman, WeaponFamily.RepeatingCrossbow));
+            foreach (var c in new[] { AdventurerClass.Sorcerer, AdventurerClass.Warlock })
+            {
+                Assert.IsTrue(ClassWeapons.CanWield(c, WeaponFamily.Grimoire), c.ToString());
+                Assert.IsTrue(ClassWeapons.CanWield(c, WeaponFamily.Orb), c.ToString());
+            }
+            Assert.IsTrue(ClassWeapons.CanWield(AdventurerClass.Healer, WeaponFamily.Orb));
+            Assert.IsFalse(ClassWeapons.CanWield(AdventurerClass.Healer, WeaponFamily.Grimoire));
+            foreach (var c in new[] { AdventurerClass.Warrior, AdventurerClass.Knight, AdventurerClass.Brawler, AdventurerClass.Thief })
+                foreach (var f in new[] { WeaponFamily.RepeatingCrossbow, WeaponFamily.Grimoire, WeaponFamily.Orb })
+                    Assert.IsFalse(ClassWeapons.CanWield(c, f), $"{c} {f}");
+            foreach (var c in new[] { AdventurerClass.Sorcerer, AdventurerClass.Warlock, AdventurerClass.Healer })
+                Assert.IsFalse(ClassWeapons.CanWield(c, WeaponFamily.RepeatingCrossbow), c.ToString());
+            Assert.IsFalse(ClassWeapons.CanWield(AdventurerClass.Marksman, WeaponFamily.Orb));
+        }
+
+        [Test]
+        public void CasterHandsPairSensibly()
+        {
+            Weapon Of(WeaponType t) => new Weapon { Type = t };
+            var (wand, grimoire, orb, staff, totem, sceptre, skull, dagger, mace, repeater) = (Of(WeaponType.Wand), Of(WeaponType.Grimoire), Of(WeaponType.Orb),
+                Of(WeaponType.Staff), Of(WeaponType.Totem), Of(WeaponType.Sceptre), Of(WeaponType.Skull), Of(WeaponType.Dagger), Of(WeaponType.Mace), Of(WeaponType.RepeatingCrossbow));
+            foreach (var (main, off) in new (Weapon, Weapon)[] { (wand, orb), (wand, grimoire), (grimoire, orb), (grimoire, wand), (grimoire, skull), (totem, orb), (sceptre, orb), (dagger, orb), (mace, orb), (null, orb), (repeater, null) })
+                Assert.IsTrue(Adventurer.CanHold(main, off), $"{main?.Type} + {off?.Type}");
+            foreach (var (main, off) in new (Weapon, Weapon)[] { (orb, null), (orb, wand), (staff, orb), (repeater, orb), (repeater, wand), (wand, repeater) })
+                Assert.IsFalse(Adventurer.CanHold(main, off), $"{main?.Type} + {off?.Type}");
+        }
+
+        // NPCs that find the new weapons keep only pairs their hands can hold, of their own class's families; casters do end up
+        // holding an orb in the off hand, and marksmen a repeating crossbow.
+        [Test]
+        public void LootGivesCastersAndMarksmenValidPairsWithTheNewWeapons()
+        {
+            var rng = new Random(5);
+            var seen = new System.Collections.Generic.HashSet<(AdventurerClass, WeaponType?, WeaponType?)>();
+            foreach (var c in new[] { AdventurerClass.Sorcerer, AdventurerClass.Warlock, AdventurerClass.Healer, AdventurerClass.Marksman })
+                for (int run = 0; run < 40; run++)
+                {
+                    var g = new Guild { Copper = 10_000_000 };
+                    var a = new Adventurer("Ana", Rank.C) { Class = c };
+                    var m = new Mission("Mazmorra", Rank.C, true, 100);
+                    for (int i = 0; i < 12; i++)
+                    {
+                        g.DistributeLoot(a, m, rng);
+                        Assert.IsTrue(Adventurer.CanHold(a.MainHand, a.OffHand), $"{c}: {a.MainHand?.Type} + {a.OffHand?.Type}");
+                        Assert.IsTrue(a.MainHand == null || a.CanWield(a.MainHand), $"{c} holds {a.MainHand?.Type}");
+                        Assert.IsTrue(a.OffHand == null || a.CanWield(a.OffHand), $"{c} holds {a.OffHand?.Type}");
+                    }
+                    seen.Add((c, a.MainHand?.Type, a.OffHand?.Type));
+                }
+            TestContext.WriteLine(string.Join("\n", seen));
+            foreach (var c in new[] { AdventurerClass.Sorcerer, AdventurerClass.Warlock, AdventurerClass.Healer })
+                Assert.IsTrue(seen.Any(s => s.Item1 == c && s.Item3 == WeaponType.Orb), $"no {c} kept an orb");
+            Assert.IsTrue(seen.Any(s => s.Item1 == AdventurerClass.Marksman && s.Item2 == WeaponType.RepeatingCrossbow), "no marksman kept a repeating crossbow");
+        }
+
         [Test]
         public void HighRaritiesAreRare()
         {

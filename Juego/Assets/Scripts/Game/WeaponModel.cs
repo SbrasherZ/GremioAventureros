@@ -49,6 +49,9 @@ public static partial class WeaponModel
             case WeaponFamily.HolySymbol: HolySymbol(k); break;
             case WeaponFamily.Shield: Shield(k); break;
             case WeaponFamily.Gauntlets: Gauntlets(k); break;
+            case WeaponFamily.RepeatingCrossbow: RepeatingCrossbow(k); break;
+            case WeaponFamily.Grimoire: Grimoire(k); break;
+            case WeaponFamily.Orb: Orb(k); break;
         }
         return root;
     }

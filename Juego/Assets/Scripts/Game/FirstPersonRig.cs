@@ -66,6 +66,16 @@ public sealed class FirstPersonRig : MonoBehaviour
     static readonly Pose RestStaff = P(0.26f, -0.38f, 0.5f, V(0.05f, 1, 0.3f), V(0, -0.3f, 1));
     static readonly Pose ThrustStaff = P(0.12f, -0.22f, 0.7f, V(-0.1f, 0.55f, 1), V(0, -1, 0.5f));
     static readonly Pose RaiseStaff = P(0.2f, -0.02f, 0.38f, V(-0.15f, 1, -0.2f), V(0, 0.3f, 1));
+    // A one-handed focus (wand, grimoire) is held higher than a staff; the other hand holds an orb up, palm under it.
+    static readonly Vector3 OneHandLift = new Vector3(-0.02f, 0.1f, 0);
+    static readonly Pose RestFocus = P(-0.22f, -0.3f, 0.5f, V(0.12f, 1, 0.1f), V(0.2f, 0, 1));
+    static readonly Pose RaiseFocus = P(-0.16f, -0.2f, 0.52f, V(0.05f, 1, 0.15f), V(0.2f, 0, 1));
+    // Crossbows levelled from the hip: the bolt forward, the rail (and a magazine) up. Hold() turns a model's z to the fist's x,
+    // so an Edge to the left puts the model's -z (its rail) up.
+    static readonly Pose RestCrossbow = P(0.17f, -0.25f, 0.34f, V(-0.1f, 0.06f, 1), V(-1, 0, 0));
+    static readonly Pose AimCrossbow = P(0.08f, -0.19f, 0.3f, V(-0.03f, 0.03f, 1), V(-1, 0, 0));
+    static readonly Pose ReloadCrossbow = P(0.19f, -0.36f, 0.4f, V(-0.35f, -0.25f, 1), V(-1, -0.4f, -0.3f));
+    static readonly Vector3 FocusEdge = V(-1, 0, 0.25f); // a grimoire's cover (its -z) toward the eye
     static readonly Vector3[] Elbow = { new Vector3(0.42f, -0.72f, 0.05f), new Vector3(-0.42f, -0.72f, 0.05f) };
 
     ArenaPlayer player;
@@ -198,6 +208,7 @@ public sealed class FirstPersonRig : MonoBehaviour
         var l = loadout;
         float t = p.Progress;
         if (l.MainProfile.Family == WeaponFamily.Bow) return BowPoses(p, t);
+        if (l.MainProfile.Family is WeaponFamily.Crossbow or WeaponFamily.RepeatingCrossbow) return CrossbowPoses(p, t);
         if (l.IsRanged) return StaffPoses(p, t);
 
         // The main hand's pose; the off hand follows on the grip (two-handed), holds the shield, or mirrors the swings (dual).
@@ -285,8 +296,34 @@ public sealed class FirstPersonRig : MonoBehaviour
         else if (p.Current == ArenaPlayer.Action.Heavy)
             staff = t < 0.4f ? Pose.Lerp(RaiseStaff, ThrustStaff, Ease(t / 0.4f)) : Pose.Lerp(ThrustStaff, RestStaff, Ease((t - 0.4f) / 0.6f));
         staff = Pose.Lerp(staff, BlockWeapon, p.BlockWeight);
-        var free = new Pose(staff.Pos - staff.Blade * 0.18f + new Vector3(-0.06f, 0, 0), staff.Blade, staff.Edge);
-        return (staff, free);
+        if (loadout.MainProfile.Hands == Handedness.TwoHanded)
+            return (staff, new Pose(staff.Pos - staff.Blade * 0.18f + new Vector3(-0.06f, 0, 0), staff.Blade, staff.Edge));
+        // One hand casts (a short focus moves less than a staff, from a little higher); the other holds its focus up, higher while
+        // a spell charges or flies.
+        float raise = p.Current == ArenaPlayer.Action.Charge ? 1 : p.Current is ArenaPlayer.Action.Swing or ArenaPlayer.Action.Heavy ? Mathf.Sin(t * Mathf.PI) : 0;
+        var cast = Pose.Lerp(RestStaff, staff, 0.45f).Shifted(OneHandLift * (1 - p.BlockWeight));
+        return (new Pose(cast.Pos, cast.Blade, FocusEdge), Pose.Lerp(RestFocus, RaiseFocus, raise));
+    }
+
+    (Pose, Pose) CrossbowPoses(ArenaPlayer p, float t)
+    {
+        Pose bow = RestCrossbow;
+        if (p.Current == ArenaPlayer.Action.Charge) bow = AimCrossbow;
+        else if (p.Current is ArenaPlayer.Action.Swing or ArenaPlayer.Action.Heavy)
+        {
+            // Up to the eye, a kick back at the shot, and down again.
+            bow = t < CombatTuning.LightHitAt ? Pose.Lerp(RestCrossbow, AimCrossbow, Ease(t / CombatTuning.LightHitAt))
+                : Pose.Lerp(AimCrossbow, RestCrossbow, Ease((t - CombatTuning.LightHitAt) / (1 - CombatTuning.LightHitAt)));
+            float kick = t > CombatTuning.LightHitAt ? Mathf.Exp(-(t - CombatTuning.LightHitAt) * 18) : 0;
+            bow = new Pose(bow.Pos + new Vector3(0, 0.01f, -0.04f) * kick, Quaternion.AngleAxis(-8 * kick, Vector3.right) * bow.Blade, bow.Edge);
+        }
+        // Reloading: tilted down while the free hand works the lever back and forth.
+        float reload = p.Magazine != null && p.Magazine.Reloading ? Mathf.Clamp01(Mathf.Min(p.Magazine.ReloadTime - p.Magazine.ReloadLeft, p.Magazine.ReloadLeft) / 0.2f) : 0;
+        bow = Pose.Lerp(bow, ReloadCrossbow, reload);
+        bow = Pose.Lerp(bow, BlockWeapon, p.BlockWeight);
+        float pump = reload * Mathf.Abs(Mathf.Sin(Time.time * 9));
+        var support = new Pose(bow.Pos + bow.Blade * (0.2f - 0.14f * pump) + bow.Rotation * new Vector3(0.05f, 0, 0) - new Vector3(0.03f, 0, 0), bow.Blade, bow.Edge);
+        return (bow, support);
     }
 
     // ---------- Pieces ----------

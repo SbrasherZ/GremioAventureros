@@ -6,14 +6,15 @@ namespace AdventurersGuild.Core
     public enum Rarity { Common, Uncommon, Rare, Epic, Legendary, Mythic }
 
     // Saved by number: only append. Sword must stay 0, which is what saves from before families load as.
-    public enum WeaponFamily { Sword, Katana, Rapier, Dagger, Axe, Mace, Spear, Bow, Crossbow, Staff, Wand, DarkFocus, HolySymbol, Shield, Gauntlets }
+    // New kinds are families of their own (not new types in an old family) so every old family keeps its rolls for the same seeds.
+    public enum WeaponFamily { Sword, Katana, Rapier, Dagger, Axe, Mace, Spear, Bow, Crossbow, Staff, Wand, DarkFocus, HolySymbol, Shield, Gauntlets, RepeatingCrossbow, Grimoire, Orb }
 
     // The noun of the name, chosen by the shape. The first four are the old BladeType, in the same order.
     public enum WeaponType
     {
         ShortSword, Greatsword, Saber, Sword, Katana, Rapier, Dagger, Axe, GreatAxe, Mace, GreatMace, Hammer, GreatHammer,
         Spear, Halberd, ShortBow, LongBow, RecurveBow, Crossbow, HeavyCrossbow, Staff, Crook, Wand, Totem, Skull, Sceptre, Reliquary,
-        Buckler, Shield, TowerShield, Knuckles, Gauntlets, Claws,
+        Buckler, Shield, TowerShield, Knuckles, Gauntlets, Claws, RepeatingCrossbow, Grimoire, Orb,
     }
 
     // Two-handed takes both hands (gauntlets are worn on both); off-hand-only goes only in the off hand.
@@ -21,8 +22,15 @@ namespace AdventurersGuild.Core
     public enum DamageKind { Slash, Pierce, Blunt, Magic }
     public enum Stat { Strength, Dexterity, Intelligence, Wisdom, Constitution, Charisma, Luck }
 
-    // Base traits for the future combat; no rule reads them yet except Hands. Provisional numbers.
+    // Base traits of each type, read by the combat rules (Combat.cs) and the hands rule. Provisional numbers.
     // Reach: metres of melee reach, or useful range for bows, crossbows and foci. Speed: attacks relative to a one-handed sword (1).
+    // The rest only some types have; the weapon's Damage number stays on the shared scale (economy, party power), and these say
+    // how combat spends it:
+    //   Power: each blow or shot hits for this share of the weapon's damage (a repeating crossbow's bolt is light, a grimoire's spell heavy; 0: it never attacks).
+    //   Magazine, Reload: shots before it must reload, and the seconds the reload takes.
+    //   Area: radius in metres over which a spell bursts where it lands (0: only what it hits).
+    //   FocusBoost, Recovery: an off-hand focus adds FocusBoost of its own power to every spell of the main hand, and vigor (the
+    //   arena's mana) comes back Recovery faster (0.35: 35 %).
     public readonly struct WeaponTraits
     {
         public readonly WeaponFamily Family;
@@ -30,10 +38,14 @@ namespace AdventurersGuild.Core
         public readonly float Reach, Speed;
         public readonly DamageKind Damage;
         public readonly Stat Stat; // what its power scales with
+        public readonly float Power, Reload, Area, FocusBoost, Recovery;
+        public readonly int Magazine;
 
-        WeaponTraits(WeaponFamily family, Handedness hands, float reach, float speed, DamageKind damage, Stat stat)
+        WeaponTraits(WeaponFamily family, Handedness hands, float reach, float speed, DamageKind damage, Stat stat,
+            float power = 1, int magazine = 0, float reload = 0, float area = 0, float focusBoost = 0, float recovery = 0)
         {
             Family = family; Hands = hands; Reach = reach; Speed = speed; Damage = damage; Stat = stat;
+            Power = power; Magazine = magazine; Reload = reload; Area = area; FocusBoost = focusBoost; Recovery = recovery;
         }
 
         const Handedness One = Handedness.OneHanded, Two = Handedness.TwoHanded, Off = Handedness.OffHandOnly;
@@ -75,6 +87,12 @@ namespace AdventurersGuild.Core
             new WeaponTraits(WeaponFamily.Gauntlets, Two, 0.7f, 1.4f, Blunt, Dex),    // Knuckles
             new WeaponTraits(WeaponFamily.Gauntlets, Two, 0.7f, 1.2f, Blunt, Str),    // Gauntlets
             new WeaponTraits(WeaponFamily.Gauntlets, Two, 0.8f, 1.4f, Slash, Dex),    // Claws
+            // Light bolts in a fast stream, shorter range than a crossbow; the lever reloads a magazine.
+            new WeaponTraits(WeaponFamily.RepeatingCrossbow, Two, 22f, 1.35f, Pierce, Dex, power: 0.5f, magazine: 8, reload: 1.6f), // RepeatingCrossbow
+            // A slow, heavy spell that bursts over a small area.
+            new WeaponTraits(WeaponFamily.Grimoire, One, 24f, 0.7f, Magic, Int, power: 1.6f, area: 1.6f),                           // Grimoire
+            // Does not attack: it strengthens the main hand's spells and quickens recovery.
+            new WeaponTraits(WeaponFamily.Orb, Off, 0f, 1f, Magic, Wis, power: 0f, focusBoost: 0.3f, recovery: 0.35f),               // Orb
         };
 
         public static WeaponTraits Of(WeaponType type) => ByType[(int)type];
@@ -94,14 +112,14 @@ namespace AdventurersGuild.Core
             new[] { WeaponFamily.Gauntlets },
             // Thief. Edge (Assassin, Duelist) and Deceit (Poisoner, Infiltrator): daggers, and the duelist's rapier.
             new[] { WeaponFamily.Dagger, WeaponFamily.Rapier },
-            // Marksman. Precision (Sniper, Trapper) and Nature (Tamer, Nature Shooter): bows and crossbows.
-            new[] { WeaponFamily.Bow, WeaponFamily.Crossbow },
-            // Sorcerer. Lore (Elementalist, Arcanist) and Art (Illusionist, Bard): staff or wand.
-            new[] { WeaponFamily.Staff, WeaponFamily.Wand },
-            // Warlock. Death (Necromancer, Curser) and Pact (Summoner, Possessed): dark focus or staff, and a ritual dagger.
-            new[] { WeaponFamily.DarkFocus, WeaponFamily.Staff, WeaponFamily.Dagger },
-            // Healer. Grace (Cleric, Herald) and Judgement (Inquisitor, Martyr): mace with a holy symbol, or a staff.
-            new[] { WeaponFamily.Mace, WeaponFamily.HolySymbol, WeaponFamily.Staff },
+            // Marksman. Precision (Sniper, Trapper) and Nature (Tamer, Nature Shooter): bows, crossbows and the repeating crossbow.
+            new[] { WeaponFamily.Bow, WeaponFamily.Crossbow, WeaponFamily.RepeatingCrossbow },
+            // Sorcerer. Lore (Elementalist, Arcanist) and Art (Illusionist, Bard): staff, wand or grimoire, and an orb in the off hand.
+            new[] { WeaponFamily.Staff, WeaponFamily.Wand, WeaponFamily.Grimoire, WeaponFamily.Orb },
+            // Warlock. Death (Necromancer, Curser) and Pact (Summoner, Possessed): dark focus, staff or grimoire, a ritual dagger, an orb.
+            new[] { WeaponFamily.DarkFocus, WeaponFamily.Staff, WeaponFamily.Dagger, WeaponFamily.Grimoire, WeaponFamily.Orb },
+            // Healer. Grace (Cleric, Herald) and Judgement (Inquisitor, Martyr): mace with a holy symbol, or a staff; an orb in the off hand.
+            new[] { WeaponFamily.Mace, WeaponFamily.HolySymbol, WeaponFamily.Staff, WeaponFamily.Orb },
         };
 
         public static IReadOnlyList<WeaponFamily> Of(AdventurerClass c) => ByClass[(int)c];
@@ -131,6 +149,11 @@ namespace AdventurersGuild.Core
         //   Staff, Wand, DarkFocus, HolySymbol: Length shaft; Width shaft radius; HeadSize head size, HeadShape its kind; Curve how gnarled; Detail ornament
         //   Shield: Length height; Width width; Curve dome; Tip paint colour (0..1); HeadSize boss; HeadShape outline; PommelShape rim; Detail emblem
         //   Gauntlets: Length cuff; Width fist; Tip spike or claw length; HeadShape kind; PommelShape knuckle ornament; Detail cuff plates
+        //   RepeatingCrossbow: Length stock; Width stock; HeadSize prod span; Curve prod bend; Tip magazine height; GripLength magazine length;
+        //     HeadShape prod kind; PommelShape lever; Detail magazine fittings
+        //   Grimoire: Length height; Width width; HeadSize thickness; Tip cover colour (0..1); HeadShape cover emblem; PommelShape corner fittings; Detail ribbons
+        //   Orb: HeadSize sphere radius; Length holder height; Width holder thickness; Curve, Tip swirl turns and start; HeadShape holder;
+        //     PommelShape core; Detail claws, legs or rings
         public float Length, Width, Curve, Tip, HeadSize, GripLength, PommelSize;
         public int HeadShape, PommelShape, Detail;
 
@@ -161,7 +184,7 @@ namespace AdventurersGuild.Core
         static readonly Shaper[] Shapers =
         {
             SwordShape, KatanaShape, RapierShape, DaggerShape, AxeShape, MaceShape, SpearShape, BowShape, CrossbowShape,
-            StaffShape, WandShape, DarkFocusShape, HolySymbolShape, ShieldShape, GauntletsShape,
+            StaffShape, WandShape, DarkFocusShape, HolySymbolShape, ShieldShape, GauntletsShape, RepeatingCrossbowShape, GrimoireShape, OrbShape,
         };
 
         public static Weapon Generate(WeaponFamily family, int blueprintSeed, int? valueSeed = null, Rarity? forcedRarity = null)
@@ -429,6 +452,51 @@ namespace AdventurersGuild.Core
             w.PommelShape = shape.Next(3); // knuckle plate, spikes, studs
             w.Detail = shape.Next(3);      // cuff plates
             w.Type = w.HeadShape == 0 ? WeaponType.Knuckles : w.HeadShape == 1 ? WeaponType.Gauntlets : WeaponType.Claws;
+            return SizeFactor(size);
+        }
+
+        static double RepeatingCrossbowShape(Weapon w, Random shape)
+        {
+            float size = (float)shape.NextDouble();
+            w.Length = 0.55f + 0.25f * size;
+            w.Width = Between(shape, 0.034f, 0.044f);
+            w.HeadSize = Between(shape, 0.38f, 0.56f);   // prod span
+            w.Curve = Between(shape, 0.05f, 0.11f);
+            w.Tip = Between(shape, 0.09f, 0.15f);        // magazine height over the rail
+            w.GripLength = Between(shape, 0.24f, 0.34f); // magazine length
+            w.HeadShape = shape.Next(2);   // straight or recurved prod
+            w.PommelShape = shape.Next(2); // lever: straight, or bent with a hand grip
+            w.Detail = shape.Next(3);      // magazine: plain, iron bands, iron-shod with rivets
+            w.Type = WeaponType.RepeatingCrossbow;
+            return SizeFactor(size);
+        }
+
+        static double GrimoireShape(Weapon w, Random shape)
+        {
+            float size = (float)shape.NextDouble();
+            w.Length = 0.22f + 0.12f * size;                  // height of the book
+            w.Width = w.Length * Between(shape, 0.68f, 0.8f);
+            w.HeadSize = Between(shape, 0.045f, 0.075f) * (0.85f + 0.4f * size); // thickness
+            w.Tip = (float)shape.NextDouble();                // cover leather colour
+            w.HeadShape = shape.Next(3);   // cover emblem: a gem in a ring, an eye, a star
+            w.PommelShape = shape.Next(3); // corner fittings: plates, round bosses, angle bars
+            w.Detail = 1 + shape.Next(3);  // bookmark ribbons
+            w.Type = WeaponType.Grimoire;
+            return SizeFactor(size);
+        }
+
+        static double OrbShape(Weapon w, Random shape)
+        {
+            float size = (float)shape.NextDouble();
+            w.HeadSize = 0.045f + 0.03f * size;       // sphere radius
+            w.Length = Between(shape, 0.05f, 0.09f);  // holder under it
+            w.Width = Between(shape, 0.006f, 0.01f);
+            w.Curve = Between(shape, 0.6f, 1.5f);     // turns of the swirl in its core
+            w.Tip = (float)shape.NextDouble();
+            w.HeadShape = shape.Next(3);   // holder: a claw, a little stand, rings round it
+            w.PommelShape = shape.Next(2); // core: a glowing heart, or a swirl
+            w.Detail = 3 + shape.Next(3);  // claws, stand legs or rings
+            w.Type = WeaponType.Orb;
             return SizeFactor(size);
         }
     }

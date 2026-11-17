@@ -59,6 +59,8 @@ namespace AdventurersGuild.Core
         public const float ElementResist = 0.5f, ElementWeak = 1.5f;
         public const float SlimePierce = 0.5f, SlimeBlunt = 1.5f; // gel: a thrust goes through, a blow splatters it
         public const float ArmouredSlash = 0.8f, ArmouredBlunt = 1.25f;
+        public const float AreaShare = 0.5f;            // a spell's burst (Area trait): what it hits takes it all, the rest nearby this share
+        public const float MagazineVigorFactor = 0.5f;  // a bolt from a magazine costs half a shot's vigor: the lever does the work
 
         // ---- Blocking, by what holds the guard: share of the damage stopped, vigor per point of damage stopped ----
         public const float ShieldReduction = 1f, ShieldVigorPerDamage = 1.1f;
@@ -89,13 +91,15 @@ namespace AdventurersGuild.Core
     public readonly struct WeaponProfile
     {
         public readonly float Damage, Reach, Speed, ElementShare;
+        public readonly float Power, Reload, Area, FocusBoost, Recovery; // the type's traits (WeaponTraits)
+        public readonly int Magazine;
         public readonly DamageKind Kind;
         public readonly Handedness Hands;
         public readonly WeaponFamily Family;
         public readonly Element Element;
 
         public bool Ranged => Family is WeaponFamily.Bow or WeaponFamily.Crossbow or WeaponFamily.Staff or WeaponFamily.Wand
-            or WeaponFamily.DarkFocus or WeaponFamily.HolySymbol;
+            or WeaponFamily.DarkFocus or WeaponFamily.HolySymbol or WeaponFamily.RepeatingCrossbow or WeaponFamily.Grimoire or WeaponFamily.Orb;
         public bool IsShield => Family == WeaponFamily.Shield;
 
         WeaponProfile(Weapon w)
@@ -105,6 +109,12 @@ namespace AdventurersGuild.Core
             Hands = t.Hands;
             Kind = t.Damage;
             Reach = t.Reach;
+            Power = t.Power;
+            Magazine = t.Magazine;
+            Reload = t.Reload;
+            Area = t.Area;
+            FocusBoost = t.FocusBoost;
+            Recovery = t.Recovery;
             Damage = CombatRules.Power(w.Damage);
             float speed = t.Speed;
             Element = Element.None;
@@ -148,7 +158,15 @@ namespace AdventurersGuild.Core
 
         // Two blades swing at their average pace.
         public float Speed => IsDual ? (MainProfile.Speed + OffProfile.Value.Speed) / 2 : MainProfile.Speed;
-        public float VigorFactor => MainProfile.Hands == Handedness.TwoHanded && !IsRanged ? CombatTuning.TwoHandedVigorFactor : 1;
+        public float VigorFactor => MainProfile.Hands == Handedness.TwoHanded && !IsRanged ? CombatTuning.TwoHandedVigorFactor
+            : MainProfile.Magazine > 0 ? CombatTuning.MagazineVigorFactor : 1;
+
+        // A focus in the off hand (an orb) adds a share of its own power to every spell the main hand casts, and quickens recovery.
+        public float SpellBoost => OffProfile is WeaponProfile o && o.FocusBoost > 0 && MainProfile.Ranged && MainProfile.Kind == DamageKind.Magic
+            ? o.Damage * o.FocusBoost : 0;
+        public float RecoveryFactor => 1 + (OffProfile?.Recovery ?? 0);
+        // What one blow or shot of the main hand is worth before the chain or charge multiplies it.
+        public float MainDamage => MainProfile.Damage * MainProfile.Power + SpellBoost;
 
         public (float reduction, float vigorPerDamage) Guard =>
             HasShield ? (CombatTuning.ShieldReduction, CombatTuning.ShieldVigorPerDamage)
@@ -164,15 +182,19 @@ namespace AdventurersGuild.Core
     public readonly struct Blow
     {
         public readonly float Damage, ElementShare, Reach;
+        public readonly float Area; // a spell's burst radius where it lands (0: only what it hits)
         public readonly DamageKind Kind;
         public readonly Element Element;
         public readonly bool Heavy;
         public readonly int Hand; // 0 main, 1 off, 2 both
 
-        public Blow(float damage, DamageKind kind, Element element, float elementShare, float reach, bool heavy, int hand)
+        public Blow(float damage, DamageKind kind, Element element, float elementShare, float reach, bool heavy, int hand, float area = 0)
         {
-            Damage = damage; Kind = kind; Element = element; ElementShare = elementShare; Reach = reach; Heavy = heavy; Hand = hand;
+            Damage = damage; Kind = kind; Element = element; ElementShare = elementShare; Reach = reach; Heavy = heavy; Hand = hand; Area = area;
         }
+
+        // The same blow for something caught at the edge of its burst.
+        public Blow Splash => new Blow(Damage * CombatTuning.AreaShare, Kind, Element, ElementShare, Reach, Heavy, Hand);
 
         public float Poise => Damage * (Heavy ? CombatTuning.HeavyPoise : CombatTuning.LightPoise);
     }
@@ -215,8 +237,8 @@ namespace AdventurersGuild.Core
         {
             int hand = l.HandFor(step);
             var p = hand == 1 ? l.OffProfile.Value : l.MainProfile;
-            float damage = p.Damage * CombatTuning.ComboMultiplier[step % CombatTuning.ComboLength] * (hand == 1 ? CombatTuning.OffHandShare : 1);
-            return new Blow(damage, p.Kind, p.Element, p.ElementShare, Reach(p), false, hand);
+            float damage = (hand == 1 ? p.Damage * p.Power : l.MainDamage) * CombatTuning.ComboMultiplier[step % CombatTuning.ComboLength] * (hand == 1 ? CombatTuning.OffHandShare : 1);
+            return new Blow(damage, p.Kind, p.Element, p.ElementShare, Reach(p), false, hand, p.Area);
         }
 
         // A released charge; dual wield strikes with both blades, the off hand leading.
@@ -227,10 +249,10 @@ namespace AdventurersGuild.Core
             if (l.IsDual)
             {
                 var o = l.OffProfile.Value;
-                return new Blow((m.Damage + o.Damage * CombatTuning.OffHandShare) * CombatTuning.DualHeavyFactor * mult, m.Kind, m.Element, m.ElementShare,
+                return new Blow((l.MainDamage + o.Damage * o.Power * CombatTuning.OffHandShare) * CombatTuning.DualHeavyFactor * mult, m.Kind, m.Element, m.ElementShare,
                     Math.Max(Reach(m), Reach(o)), true, 2);
             }
-            return new Blow(m.Damage * mult, m.Kind, m.Element, m.ElementShare, Reach(m), true, 0);
+            return new Blow(l.MainDamage * mult, m.Kind, m.Element, m.ElementShare, Reach(m), true, 0, m.Area);
         }
 
         static float Reach(WeaponProfile p) => p.Ranged ? p.Reach : p.Reach + CombatTuning.MeleeReachBonus;
@@ -318,12 +340,49 @@ namespace AdventurersGuild.Core
             Current = Math.Max(0, Current - amount);
             lastSpend = now;
         }
-        public void Tick(float dt, double now, bool blocking)
+        // recovery: Loadout.RecoveryFactor (an orb in the off hand quickens it).
+        public void Tick(float dt, double now, bool blocking, float recovery = 1)
         {
             if (now - lastSpend < CombatTuning.VigorRegenDelay) return;
-            Current = Math.Min(Max, Current + CombatTuning.VigorRegen * (blocking ? CombatTuning.BlockingRegenFactor : 1) * dt);
+            Current = Math.Min(Max, Current + CombatTuning.VigorRegen * recovery * (blocking ? CombatTuning.BlockingRegenFactor : 1) * dt);
         }
         public void Refill() { Current = Max; lastSpend = double.NegativeInfinity; }
+    }
+
+    // The bolts of a weapon with a magazine (WeaponTraits.Magazine): each shot takes one; the last one starts the reload,
+    // and nothing fires until it is over.
+    public sealed class Magazine
+    {
+        public readonly int Size;
+        public readonly float ReloadTime;
+        public int Loaded { get; private set; }
+        public float ReloadLeft { get; private set; }
+        public bool Reloading => ReloadLeft > 0;
+        public bool Ready => Loaded > 0 && !Reloading;
+
+        public Magazine(int size, float reloadTime) { Size = size; ReloadTime = reloadTime; Loaded = size; }
+
+        // True if a bolt went; emptying it starts the reload.
+        public bool Fire()
+        {
+            if (!Ready) return false;
+            Loaded--;
+            if (Loaded == 0) ReloadLeft = ReloadTime;
+            return true;
+        }
+
+        // True on the tick the reload finishes.
+        public bool Tick(float dt)
+        {
+            if (ReloadLeft <= 0) return false;
+            ReloadLeft -= dt;
+            if (ReloadLeft > 0) return false;
+            ReloadLeft = 0;
+            Loaded = Size;
+            return true;
+        }
+
+        public void Refill() { Loaded = Size; ReloadLeft = 0; }
     }
 
     // Poise: damage soaked before a stagger; whole again after a while without being hit.

@@ -770,4 +770,253 @@ public static partial class WeaponModel
             for (int f = 0; f < 4; f++)
                 k.Ball("Tachón", c + new Vector3((f - 1.5f) * s * 0.245f, knuckle - 0.005f, -s * 0.3f), Vector3.one * s * 0.16f, k.Metal, 0.85f);
     }
+
+    // ---------- Repeating crossbow, grimoire and orb ----------
+
+    // Stood on its butt like the crossbow: a short stock, a tall magazine box over the rail (the rail side faces -z) holding the
+    // bolts, a lever yoke on both sides from the magazine's front down past the grip, and a short prod across the front.
+    static void RepeatingCrossbow(Kit k)
+    {
+        var w = k.W;
+        const float rail = 0.022f;
+        float bottom = -0.42f, front = w.Length + bottom, span = w.HeadSize / 2, prodY = front - 0.03f;
+        float magTop = front - 0.035f, magBottom = magTop - w.GripLength, side = w.Width * 0.85f;
+        // Outline x is depth: rotated about y it points to -z, like the crossbow's stock.
+        Vector3 At(float depth, float y, float x = 0) => new Vector3(x, y, -depth);
+        float Depth(float y) => rail + w.Tip * Mathf.Lerp(0.7f, 1, Mathf.Clamp01((y - magBottom) / (magTop - 0.04f - magBottom)));
+        var turn = new Vector3(0, 90, 0);
+
+        var stock = new List<Vector2> { new Vector2(rail, bottom + 0.04f), new Vector2(rail, front), new Vector2(-0.024f, front), new Vector2(-0.024f, -0.02f),
+            new Vector2(-0.058f, -0.16f), new Vector2(-0.07f, bottom) };
+        k.Mesh("Caja", Extrude(stock, w.Width / 2), Vector3.zero, k.Wood, 0f, turn);
+
+        var box = Color.Lerp(k.Wood, DarkColor, 0.35f);
+        if (w.Detail == 2) box = Dim(k.Metal, 0.7f);
+        var magazine = new List<Vector2> { new Vector2(rail - 0.002f, magBottom), new Vector2(rail + w.Tip * 0.7f, magBottom), new Vector2(rail + w.Tip, magTop - 0.04f),
+            new Vector2(rail + w.Tip, magTop), new Vector2(rail - 0.002f, magTop) };
+        k.Mesh("Cargador", Extrude(magazine, side), Vector3.zero, box, w.Detail == 2 ? 0.7f : 0f, turn);
+        if (w.Detail >= 1)
+            foreach (float u in new[] { 0.18f, 0.82f })
+            {
+                float y = Mathf.Lerp(magBottom, magTop, u), d = Depth(y);
+                k.Box("Fleje", At((rail + d) / 2, y), new Vector3(side * 2 + 0.006f, 0.014f, d - rail + 0.008f), k.Trim, 0.8f);
+                if (w.Detail == 2)
+                    for (int s = -1; s <= 1; s += 2)
+                        for (int r = 0; r < 3; r++)
+                            k.Ball("Remache", At(rail + (d - rail) * (0.2f + 0.3f * r), y + 0.02f, s * (side + 0.002f)), Vector3.one * 0.008f, k.Trim, 0.8f);
+            }
+        k.Box("Tapa", At(rail + w.Tip + 0.002f, magTop - 0.02f), new Vector3(side * 2 + 0.006f, 0.044f, 0.006f), k.Trim, 0.8f);
+        // The fletchings of the stacked bolts stick out of the top, at the back; the next bolt's head shows at the front.
+        for (int i = -1; i <= 1; i++)
+            k.Box("Pluma", At(Depth(magBottom + 0.04f) + 0.012f, magBottom + 0.04f, i * 0.009f), new Vector3(0.003f, 0.035f, 0.026f), i == 0 ? StringColor : new Color(0.7f, 0.15f, 0.12f), 0f);
+        k.Mesh("Punta", Lathe(new[] { new Vector2(0.007f, 0), new Vector2(0, 0.03f) }, 6), At(rail + 0.012f, magTop), k.Trim, 0.8f);
+
+        // The lever: a yoke whose arms run from the magazine's front down past the stock to a handle under the grip.
+        var leverColor = w.PommelShape == 0 ? k.Trim : Color.Lerp(k.Wood, DarkColor, 0.15f);
+        var handle = new Vector3(0, bottom + 0.12f, 0.085f);
+        for (int s = -1; s <= 1; s += 2)
+        {
+            float x = s * (side + 0.008f);
+            var from = At(rail + w.Tip - 0.012f, magTop - 0.012f, x);
+            var to = new Vector3(x, handle.y, handle.z);
+            if (w.PommelShape == 0) k.Rod("Palanca", from, to, 0.006f, leverColor, 0.8f);
+            else
+            {
+                var bend = Vector3.Lerp(from, to, 0.45f) + new Vector3(0, 0.03f, 0.05f);
+                k.Mesh("Palanca", Tube(new List<Vector3> { from, Vector3.Lerp(from, bend, 0.6f), bend, Vector3.Lerp(bend, to, 0.5f), to }, 0.008f, 0.006f, 6), Vector3.zero, leverColor, 0f);
+            }
+            k.Disc("Pasador", from, Vector3.right, 0.009f, 0.006f, k.Trim, 0.8f);
+            k.Disc("Pasador", new Vector3(x, front - 0.12f, 0.004f), Vector3.right, 0.008f, 0.006f, k.Trim, 0.8f); // where it pivots on the stock
+            k.Rod("Biela", new Vector3(x, front - 0.12f, 0.004f), Vector3.Lerp(from, to, 0.2f), 0.004f, k.Trim, 0.8f);
+        }
+        k.Rod("Asidero", new Vector3(-side - 0.012f, handle.y, handle.z), new Vector3(side + 0.012f, handle.y, handle.z), 0.008f, k.Trim, 0.8f);
+        k.Rod("Asidero", new Vector3(-side * 0.8f, handle.y, handle.z), new Vector3(side * 0.8f, handle.y, handle.z), 0.012f, LeatherColor, 0f);
+        if (w.PommelShape == 1)
+            for (int s = -1; s <= 1; s += 2) k.Ball("Remate", new Vector3(s * (side + 0.016f), handle.y, handle.z), Vector3.one * 0.02f, k.Trim, 0.8f);
+
+        // A short prod under the magazine's nose, its string running back into the magazine.
+        var prod = new List<Vector3>();
+        var radius = new List<float>();
+        for (int i = 0; i <= 12; i++)
+        {
+            float u = i / 6f - 1, a = Mathf.Abs(u), recurve = w.HeadShape == 1 ? Mathf.Pow(Mathf.Max(0, (a - 0.75f) / 0.25f), 2) * w.Curve * 0.9f : 0;
+            prod.Add(new Vector3(u * span, prodY - w.Curve * u * u + recurve, 0.006f));
+            radius.Add(Mathf.Lerp(0.015f, 0.007f, a));
+        }
+        k.Mesh("Arco", Tube(prod, radius, 7), Vector3.zero, k.Metal, 0.8f);
+        k.Box("Abrazadera", new Vector3(0, prodY, 0.006f), new Vector3(w.Width * 1.3f, 0.045f, 0.045f), k.Trim, 0.8f);
+        var nut = At(rail + 0.004f, magTop - 0.05f);
+        k.Rod("Cuerda", prod[0], nut, 0.003f, StringColor, 0f);
+        k.Rod("Cuerda", prod[prod.Count - 1], nut, 0.003f, StringColor, 0f);
+
+        for (int i = 0; i < k.Runes; i++)
+        {
+            float y = Mathf.Lerp(magBottom, magTop, (i + 1f) / (k.Runes + 1)), size = Mathf.Min(0.026f, w.Tip * 0.3f);
+            for (int s = -1; s <= 1; s += 2) k.Rune(i, At(rail + (Depth(y) - rail) * 0.5f, y, s * side), size, turn);
+        }
+    }
+
+    static readonly Color[] CoverColor =
+    {
+        new Color(0.36f, 0.2f, 0.1f), new Color(0.42f, 0.07f, 0.08f), new Color(0.1f, 0.09f, 0.1f),
+        new Color(0.1f, 0.13f, 0.3f), new Color(0.13f, 0.25f, 0.14f), new Color(0.28f, 0.12f, 0.36f),
+    };
+    static readonly Color[] RibbonColor = { new Color(0.7f, 0.08f, 0.1f), new Color(0.85f, 0.65f, 0.2f), new Color(0.15f, 0.3f, 0.7f) };
+
+    // A thick book standing up, held by its spine (at x = 0, the origin a third up it), the front cover facing -z: leather boards,
+    // corner fittings, a strap and clasp across the fore-edge, an emblem with a gem, runes round it, and ribbons hanging below.
+    static void Grimoire(Kit k)
+    {
+        var w = k.W;
+        float H = w.Length, W = w.Width, T = w.HeadSize, bottom = -H * 0.3f, top = bottom + H, mid = (bottom + top) / 2;
+        const float board = 0.008f;
+        var cover = CoverColor[(int)(w.Tip * CoverColor.Length) % CoverColor.Length];
+        k.Box("Páginas", new Vector3(W / 2 + 0.003f, mid, 0), new Vector3(W - 0.012f, H - 0.016f, T - 2 * board), new Color(0.86f, 0.8f, 0.64f), 0f);
+        foreach (float face in new[] { -1f, 1f }) k.Box(face < 0 ? "Tapa" : "Contratapa", new Vector3(W / 2, mid, face * (T / 2 - board / 2)), new Vector3(W, H, board), cover, 0f);
+        k.Piece("Lomo", cylinder, new Vector3(0, mid, 0), Quaternion.identity, new Vector3(T * 0.6f, H / 2, T), cover, 0f);
+        var rib = Dim(cover, 0.6f);
+        for (int i = 1; i <= 4; i++) k.Box("Nervio", new Vector3(-T * 0.27f, bottom + H * i / 5, 0), new Vector3(0.01f, 0.01f, T * 0.85f), rib, 0f);
+
+        // Corner fittings on both covers.
+        float c = Mathf.Min(W, H) * 0.2f;
+        var plate = Extrude(new[] { Vector2.zero, new Vector2(-c, 0), new Vector2(0, -c) }, 0.0025f);
+        var corners = new[] { (new Vector2(W, top), 0f), (new Vector2(0.004f, top), 90f), (new Vector2(0.004f, bottom), 180f), (new Vector2(W, bottom), 270f) };
+        foreach (float face in new[] { -1f, 1f })
+        {
+            float z = face * (T / 2 + 0.001f);
+            foreach (var (at, angle) in corners)
+            {
+                var p = new Vector3(at.x, at.y, z);
+                var inward = Quaternion.Euler(0, 0, angle) * new Vector3(-1, -1, 0);
+                if (w.PommelShape == 0) k.Mesh("Cantonera", plate, p, k.Metal, 0.85f, new Vector3(0, 0, angle));
+                else if (w.PommelShape == 1) k.Ball("Bollón", p + inward * c * 0.35f, new Vector3(0.02f, 0.02f, 0.012f), k.Metal, 0.85f);
+                else
+                {
+                    var along = Quaternion.Euler(0, 0, angle) * Vector3.left;
+                    var down = Quaternion.Euler(0, 0, angle) * Vector3.down;
+                    k.Box("Escuadra", p + along * c * 0.5f + down * 0.006f, Abs(along * c + down * 0.012f) + Vector3.forward * 0.004f, k.Metal, 0.85f);
+                    k.Box("Escuadra", p + down * c * 0.5f + along * 0.006f, Abs(down * c + along * 0.012f) + Vector3.forward * 0.004f, k.Metal, 0.85f);
+                }
+            }
+        }
+
+        // Strap round the fore-edge and its clasp on the front cover.
+        k.Box("Correa", new Vector3(W + 0.003f, mid, 0), new Vector3(0.006f, 0.032f, T + 0.006f), LeatherColor, 0f);
+        k.Box("Correa", new Vector3(W - 0.02f, mid, -T / 2 - 0.002f), new Vector3(0.046f, 0.032f, 0.004f), LeatherColor, 0f);
+        k.Box("Broche", new Vector3(W - 0.042f, mid, -T / 2 - 0.004f), new Vector3(0.02f, 0.04f, 0.007f), k.Metal, 0.85f);
+
+        // The emblem in the middle of the front cover, with the runes round it.
+        float r = Mathf.Min(W, H) * 0.14f, face0 = -T / 2 - 0.002f;
+        var e = new Vector3(W * 0.48f, mid + H * 0.05f, face0);
+        if (w.HeadShape == 0)
+        {
+            k.Box("Engaste", e, new Vector3(r * 1.9f, r * 1.9f, 0.004f), k.Trim, 0.85f, new Vector3(0, 0, 45));
+            k.Mesh("Aro", Ring(r * 0.95f, 0.006f), e + Vector3.back * 0.003f, k.Metal, 0.85f);
+            k.Ball("Gema", e + Vector3.back * 0.004f, new Vector3(r * 1.25f, r * 1.25f, r * 0.7f), k.GemColor, 0.3f, k.GemGlow);
+        }
+        else if (w.HeadShape == 1)
+        {
+            k.Ball("Ojo", e, new Vector3(r * 2.6f, r * 1.25f, 0.012f), BoneColor, 0f);
+            k.Ball("Iris", e + Vector3.back * 0.004f, new Vector3(r * 1.1f, r * 1.1f, 0.012f), k.GemColor, 0.3f, k.GemGlow);
+            k.Ball("Pupila", e + Vector3.back * 0.008f, new Vector3(r * 0.3f, r * 0.7f, 0.006f), DarkColor, 0f);
+            foreach (float s in new[] { -1f, 1f })
+                k.Box("Párpado", e + new Vector3(0, s * r * 0.55f, -0.002f), new Vector3(r * 2.4f, 0.005f, 0.006f), k.Metal, 0.85f);
+        }
+        else
+        {
+            var star = new List<Vector2>();
+            for (int i = 0; i < 10; i++)
+            {
+                float a = Mathf.PI / 2 + i * Mathf.PI / 5, rr = i % 2 == 0 ? r * 1.6f : r * 0.65f;
+                star.Add(new Vector2(Mathf.Cos(a) * rr, Mathf.Sin(a) * rr));
+            }
+            k.Mesh("Estrella", Extrude(star, 0.003f), e, k.Metal, 0.85f);
+            k.Mesh("Aro", Ring(r * 1.7f, 0.004f), e, k.Trim, 0.85f);
+            k.Ball("Gema", e + Vector3.back * 0.004f, new Vector3(r * 0.7f, r * 0.7f, r * 0.45f), k.GemColor, 0.3f, k.GemGlow);
+        }
+        for (int i = 0; i < k.Runes; i++)
+        {
+            float a = Mathf.PI / 2 + Mathf.PI * 2 * (i + 0.5f) / Mathf.Max(5, k.Runes);
+            k.Rune(i, new Vector3(e.x + Mathf.Cos(a) * r * 2.3f, e.y + Mathf.Sin(a) * r * 2.3f, face0), 0.014f);
+        }
+
+        // Ribbons hanging out below the pages.
+        for (int i = 0; i < w.Detail; i++)
+        {
+            float len = H * (0.22f + 0.07f * i);
+            k.Box("Cinta", new Vector3(W * (0.3f + 0.2f * i), bottom - len / 2 + 0.006f, 0), new Vector3(0.012f, len, 0.002f), RibbonColor[i], 0f, new Vector3(0, 0, 6 - 6 * i));
+        }
+    }
+
+    static Vector3 Abs(Vector3 v) => new Vector3(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
+
+    // A crystal ball over a knob held in the palm (the origin): in a claw, on a little stand, or ringed like an armillary.
+    // The glass is clear and tinted, its core glows with the effects (a heart, or a swirl of one strand per effect).
+    static void Orb(Kit k)
+    {
+        var w = k.W;
+        float r = w.HeadSize, h = w.Length;
+        var center = new Vector3(0, h + r * 0.8f, 0);
+        var holder = w.HeadShape == 0 ? Color.Lerp(DarkColor, k.Metal, 0.45f) : k.Trim;
+        k.Mesh("Pomo", Lathe(new[] { new Vector2(0, -0.035f), new Vector2(0.016f, -0.03f), new Vector2(0.012f, -0.005f), new Vector2(0.02f, 0.004f), new Vector2(0.012f, 0.014f), new Vector2(0, 0.016f) }, 10),
+            Vector3.zero, holder, 0.8f);
+        k.Rod("Vástago", new Vector3(0, 0.01f, 0), center + Vector3.down * r * 0.85f, w.Width * 1.1f, holder, 0.8f);
+        k.Disc("Collar", center + Vector3.down * r * 0.86f, Vector3.up, r * 0.42f, 0.01f, k.Trim, 0.85f);
+        if (w.HeadShape == 0)
+            for (int i = 0; i < w.Detail; i++)
+            {
+                var turn = Quaternion.Euler(0, 360f * i / w.Detail + 20, 0);
+                var claw = new List<Vector3>();
+                foreach (var q in new[] { new Vector3(r * 0.35f, -r * 0.86f, 0), new Vector3(r * 0.85f, -r * 0.55f, 0), new Vector3(r * 1.05f, 0, 0), new Vector3(r * 0.9f, r * 0.45f, 0), new Vector3(r * 0.6f, r * 0.68f, 0) })
+                    claw.Add(center + turn * q);
+                k.Mesh("Garra", Tube(claw, w.Width * 1.2f, w.Width * 0.35f, 6), Vector3.zero, holder, 0.6f);
+            }
+        else if (w.HeadShape == 1)
+        {
+            k.Mesh("Cuna", Lathe(new[] { new Vector2(r * 0.42f, -r * 0.88f), new Vector2(r * 0.7f, -r * 0.7f), new Vector2(r * 0.84f, -r * 0.45f), new Vector2(r * 0.8f, -r * 0.4f) }, 16),
+                center, k.Metal, 0.85f, twoSided: true);
+            for (int i = 0; i < w.Detail; i++)
+            {
+                float a = Mathf.PI * 2 * i / w.Detail;
+                k.Ball("Perla", center + new Vector3(Mathf.Cos(a) * r * 0.84f, -r * 0.4f, Mathf.Sin(a) * r * 0.84f), Vector3.one * r * 0.18f, k.Trim, 0.85f);
+                k.Mesh("Pata", Tube(new List<Vector3> { new Vector3(Mathf.Cos(a) * 0.012f, 0.012f, Mathf.Sin(a) * 0.012f), new Vector3(Mathf.Cos(a) * r * 0.5f, h * 0.55f, Mathf.Sin(a) * r * 0.5f),
+                    center + new Vector3(Mathf.Cos(a) * r * 0.6f, -r * 0.75f, Mathf.Sin(a) * r * 0.6f) }, w.Width * 0.8f, w.Width * 0.6f, 6), Vector3.zero, k.Trim, 0.85f);
+            }
+        }
+        else
+            for (int i = 0; i < w.Detail - 2; i++)
+                k.Mesh("Anillo", Ring(r * (1.16f + 0.08f * i), w.Width * 0.6f, 28), center, i == 1 ? k.Metal : k.Trim, 0.85f, new Vector3(i == 1 ? 90 : 0, 35 + 55 * i, i == 2 ? 50 : 0));
+
+        // The glass: clear, tinted by the first effect; a pale smoky ball with no effect.
+        var tint = k.Runes > 0 ? k.GemColor : new Color(0.75f, 0.8f, 0.9f);
+        var glass = k.Ball("Cristal", center, Vector3.one * r * 2, tint, 0.2f);
+        glass.GetComponent<MeshRenderer>().sharedMaterial = CombatFx.Transparent(new Color(tint.r, tint.g, tint.b, 0.3f), Dim(tint, 0.15f));
+        if (w.PommelShape == 0 || k.Runes == 0)
+        {
+            // A heart: soft, so pale effect colours keep their hue.
+            k.Ball("Núcleo", center, Vector3.one * r * 0.75f, tint, 0f, k.Runes > 0 ? tint * 1.1f : (Color?)null);
+            for (int i = 1; i < k.Runes; i++)
+            {
+                float a = w.Tip * 6.3f + Mathf.PI * 2 * i / k.Runes;
+                k.Ball("Chispa", center + new Vector3(Mathf.Cos(a) * r * 0.55f, (i % 2 == 0 ? 0.2f : -0.25f) * r, Mathf.Sin(a) * r * 0.55f), Vector3.one * r * 0.22f, k.EffectColorOf(i), 0f, k.EffectColorOf(i) * 1.1f);
+            }
+        }
+        else
+            for (int i = 0; i < k.Runes; i++)
+            {
+                var strand = new List<Vector3>();
+                for (int j = 0; j <= 20; j++)
+                {
+                    float t = j / 20f, a = (w.Tip + t * w.Curve) * Mathf.PI * 2 + Mathf.PI * 2 * i / k.Runes, rr = r * (0.12f + 0.55f * Mathf.Sin(t * Mathf.PI));
+                    strand.Add(center + new Vector3(Mathf.Cos(a) * rr, (t - 0.5f) * r * 1.3f, Mathf.Sin(a) * rr));
+                }
+                k.Mesh("Remolino", Tube(strand, r * 0.09f, r * 0.04f, 6), Vector3.zero, k.EffectColorOf(i), 0f, glow: k.EffectColorOf(i) * 1.1f);
+            }
+        // Every effect is also a rune round the collar.
+        for (int i = 0; i < k.Runes; i++)
+        {
+            float a = Mathf.PI * 2 * i / k.Runes - Mathf.PI / 2;
+            k.Rune(i, center + new Vector3(Mathf.Cos(a) * r * 0.42f, -r * 0.86f, Mathf.Sin(a) * r * 0.42f), 0.012f, new Vector3(0, -a * Mathf.Rad2Deg - 90, 0));
+        }
+    }
 }

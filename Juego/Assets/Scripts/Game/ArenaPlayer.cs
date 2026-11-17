@@ -17,6 +17,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     public Camera View { get; private set; }
     public FirstPersonRig Rig { get; private set; }
     public Loadout Loadout { get; private set; }
+    public Magazine Magazine { get; private set; } // the bolts of a repeating crossbow; null for everything else
     public readonly Vigor Vigor = new Vigor(CombatTuning.PlayerVigor);
     public readonly StatusSet Statuses = new StatusSet();
     public float Health { get; private set; } = CombatTuning.PlayerHealth;
@@ -83,6 +84,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     public void Equip(Loadout l)
     {
         Loadout = l;
+        Magazine = l.MainProfile.Magazine > 0 ? new Magazine(l.MainProfile.Magazine, l.MainProfile.Reload) : null;
         Rig.Equip(l);
         Reset(Action.Idle);
         ComboStep = 0;
@@ -93,6 +95,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     {
         Health = CombatTuning.PlayerHealth;
         Vigor.Refill();
+        Magazine?.Refill();
         Statuses.Clear();
         Reset(Action.Idle);
         Teleport(at);
@@ -146,7 +149,8 @@ public sealed class ArenaPlayer : MonoBehaviour
         double now = Time.timeAsDouble;
         var keyboard = Keyboard.current;
         var mouse = Mouse.current;
-        Vigor.Tick(dt, now, Blocking);
+        Vigor.Tick(dt, now, Blocking, Loadout?.RecoveryFactor ?? 1);
+        if (Magazine != null && Magazine.Tick(dt)) Note?.Invoke($"cargador lleno: {Magazine.Loaded} virotes");
 
         // Statuses: burns and poison hurt; a shock stuns for an instant.
         float dot = Statuses.Tick(dt, HorizontalSpeed > 0.5f || Attacking);
@@ -205,6 +209,14 @@ public sealed class ArenaPlayer : MonoBehaviour
             held = false;
             if (Current == Action.Charge) Release(now);
         }
+        // A magazine fires as long as the button is held, and never charges.
+        if (Magazine != null)
+        {
+            bool firing = held && button.isPressed;
+            if (firing && Current == Action.Idle && !Blocking && Magazine.Ready) StartSwing(Time.time <= comboUntil ? ComboStep : 0, now);
+            else if (Current == Action.Swing) buffered = firing;
+            return;
+        }
         // Held past the threshold before the blow lands: it becomes a charge.
         if (held && button.isPressed && Current == Action.Swing && !resolved && Time.time - pressTime >= CombatTuning.HoldThreshold)
         {
@@ -216,6 +228,11 @@ public sealed class ArenaPlayer : MonoBehaviour
     void StartSwing(int step, double now)
     {
         if (!Vigor.CanAct) { Note?.Invoke("sin vigor"); return; }
+        if (Magazine != null)
+        {
+            if (!Magazine.Fire()) return; // reloading: the click is lost
+            if (Magazine.Reloading) Note?.Invoke($"cargador vacío: recargando ({Magazine.ReloadTime:0.0} s)");
+        }
         Vigor.Spend(CombatRules.LightVigorCost(Loadout), now);
         Reset(Action.Swing);
         ComboStep = step % CombatTuning.ComboLength;
@@ -255,13 +272,13 @@ public sealed class ArenaPlayer : MonoBehaviour
             {
                 // A held click waits at the end of the wind-up for the threshold.
                 float next = Progress + dt / actionLength;
-                if (held && !resolved && next > CombatTuning.LightWindup && Time.time - pressTime < CombatTuning.HoldThreshold) next = CombatTuning.LightWindup;
+                if (held && Magazine == null && !resolved && next > CombatTuning.LightWindup && Time.time - pressTime < CombatTuning.HoldThreshold) next = CombatTuning.LightWindup;
                 Progress = Mathf.Min(1, next);
                 if (!resolved && Progress >= CombatTuning.LightHitAt) { resolved = true; Strike(pendingBlow); }
                 if (Progress >= 1)
                 {
                     int nextStep = (ComboStep + 1) % CombatTuning.ComboLength;
-                    if (buffered && Vigor.CanAct) StartSwing(nextStep, now);
+                    if (buffered && Vigor.CanAct && (Magazine == null || Magazine.Ready)) StartSwing(nextStep, now);
                     else { ComboStep = nextStep; comboUntil = Time.time + CombatTuning.ComboWindow; Reset(Action.Idle); }
                 }
                 break;
@@ -311,7 +328,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     {
         if (Loadout.IsRanged)
         {
-            Projectile.Fire(arena, Rig.Muzzle, AimDirection(b.Reach), b, Loadout.MainProfile.Family == WeaponFamily.Bow);
+            Projectile.Fire(arena, Rig.Muzzle, AimDirection(b.Reach), b, Loadout.MainProfile.Family is WeaponFamily.Bow or WeaponFamily.Crossbow or WeaponFamily.RepeatingCrossbow);
             arena.Fx.Whoosh(1.4f);
             return 1;
         }

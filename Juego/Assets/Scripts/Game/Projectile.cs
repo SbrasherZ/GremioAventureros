@@ -22,6 +22,7 @@ public sealed class Projectile : MonoBehaviour
         p.blow = blow;
         p.gravity = arrow ? Gravity : 0;
         if (!arrow && blow.Heavy) p.transform.localScale *= 1.8f;
+        if (blow.Area > 0) p.transform.localScale *= 1.5f; // a spell that bursts reads bigger in flight
     }
 
     public static void Fire(ArenaBootstrap arena, ArenaEnemy owner, EnemyAttack a, float damage, Vector3 from, Vector3 target)
@@ -71,6 +72,7 @@ public sealed class Projectile : MonoBehaviour
                 if (!e.Alive) continue;
                 if (Distance(e.Center, from, to) > e.Radius + HitRadius && Distance(e.transform.position + Vector3.up * 0.25f, from, to) > e.Radius + HitRadius) continue;
                 e.TakeBlow(blow, from - velocity.normalized * 2, true);
+                if (blow.Area > 0) Burst(e, to, from - velocity.normalized * 2);
                 arena.Fx.HitStop(CombatTuning.HitStopLight);
                 Destroy(gameObject);
                 return;
@@ -88,6 +90,19 @@ public sealed class Projectile : MonoBehaviour
             }
         }
         if (age > Life || to.y < 0 || !arena.Inside(to, -0.5f)) Destroy(gameObject);
+    }
+
+    // A grimoire's spell bursts where it lands: everyone else within its area takes a share (a copy of the list: a kill may spawn more).
+    void Burst(ArenaEnemy hit, Vector3 at, Vector3 origin)
+    {
+        arena.Fx.AreaBurst(at, blow.Area);
+        foreach (var e in new System.Collections.Generic.List<ArenaEnemy>(arena.Enemies))
+        {
+            if (!e || e == hit || !e.Alive) continue;
+            var d = e.transform.position - at;
+            d.y = 0;
+            if (d.magnitude - e.Radius <= blow.Area) e.TakeBlow(blow.Splash, origin, true);
+        }
     }
 
     static float Distance(Vector3 p, Vector3 a, Vector3 b)

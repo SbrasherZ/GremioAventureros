@@ -275,5 +275,98 @@ namespace AdventurersGuild.Core.Tests
             Assert.Throws<ArgumentException>(() => new Loadout(Shield));
             Assert.IsTrue(new Loadout(Find(WeaponFamily.Bow, w => true)).IsRanged);
         }
+
+        // ---------- Repeating crossbow, grimoire, orb ----------
+
+        static Weapon Plain(WeaponFamily f) => Find(f, w => w.Effects.Count == 0);
+
+        [Test]
+        public void ARepeatingCrossbowShootsLightBoltsFastFromAMagazine()
+        {
+            var repeater = new Loadout(Plain(WeaponFamily.RepeatingCrossbow));
+            var crossbow = new Loadout(Find(WeaponFamily.Crossbow, w => w.Type == WeaponType.Crossbow && w.Effects.Count == 0));
+            Assert.IsTrue(repeater.IsRanged);
+            Assert.IsFalse(repeater.IsTwoHanded, "two hands, but it shoots: a ranged guard");
+            Assert.Less(CombatRules.SwingTime(repeater), CombatRules.SwingTime(crossbow) / 2, "more than twice the rate of fire");
+            var bolt = CombatRules.Light(repeater, 0);
+            Assert.AreEqual(repeater.MainProfile.Damage * repeater.Main.Traits.Power, bolt.Damage, 1e-4);
+            Assert.Less(bolt.Damage, repeater.MainProfile.Damage * 0.6f, "a light bolt");
+            Assert.Less(bolt.Reach, CombatRules.Light(crossbow, 0).Reach);
+            Assert.AreEqual(CombatTuning.LightVigor * CombatTuning.MagazineVigorFactor, CombatRules.LightVigorCost(repeater), 1e-4);
+            Assert.AreEqual(CombatTuning.LightVigor, CombatRules.LightVigorCost(crossbow), 1e-4, "the old crossbow costs as before");
+
+            var m = new Magazine(repeater.MainProfile.Magazine, repeater.MainProfile.Reload);
+            for (int i = 0; i < m.Size; i++) Assert.IsTrue(m.Fire(), $"bolt {i + 1}");
+            Assert.AreEqual(0, m.Loaded);
+            Assert.IsTrue(m.Reloading, "the last bolt starts the reload");
+            Assert.IsFalse(m.Fire(), "nothing while it reloads");
+            Assert.IsFalse(m.Tick(m.ReloadTime * 0.5f));
+            Assert.IsFalse(m.Ready);
+            Assert.IsTrue(m.Tick(m.ReloadTime * 0.5f + 0.01f), "reload over");
+            Assert.AreEqual((m.Size, false), (m.Loaded, m.Reloading));
+            m.Fire();
+            m.Refill();
+            Assert.AreEqual(m.Size, m.Loaded);
+        }
+
+        [Test]
+        public void AnOrbStrengthensTheMainHandsSpellsAndRecoveryButNeverAttacks()
+        {
+            var wand = Plain(WeaponFamily.Wand);
+            var orb = Plain(WeaponFamily.Orb);
+            var alone = new Loadout(wand);
+            var focused = new Loadout(wand, orb);
+            Assert.IsFalse(focused.IsDual, "an orb does not swing");
+            Assert.AreEqual(new[] { 0, 0, 0 }, new[] { focused.HandFor(0), focused.HandFor(1), focused.HandFor(2) });
+            float boost = WeaponProfile.Of(orb).Damage * orb.Traits.FocusBoost;
+            Assert.AreEqual(boost, focused.SpellBoost, 1e-4);
+            Assert.Greater(boost, 0);
+            for (int step = 0; step < 3; step++)
+                Assert.AreEqual((alone.MainDamage + boost) * CombatTuning.ComboMultiplier[step], CombatRules.Light(focused, step).Damage, 1e-4);
+            Assert.AreEqual((alone.MainDamage + boost) * CombatTuning.ChargeMultiplier[2], CombatRules.Heavy(focused, 3).Damage, 1e-4);
+            Assert.AreEqual(alone.Speed, focused.Speed);
+            Assert.AreEqual(1, alone.RecoveryFactor);
+            Assert.AreEqual(1 + orb.Traits.Recovery, focused.RecoveryFactor, 1e-5);
+
+            // Recovery comes back faster with it.
+            var slow = new Vigor(100);
+            var fast = new Vigor(100);
+            slow.Spend(60, 0);
+            fast.Spend(60, 0);
+            slow.Tick(0.5f, 5, false, alone.RecoveryFactor);
+            fast.Tick(0.5f, 5, false, focused.RecoveryFactor);
+            Assert.AreEqual(CombatTuning.VigorRegen * 0.5f * focused.RecoveryFactor, fast.Current - 40, 1e-3);
+            Assert.Greater(fast.Current, slow.Current);
+
+            // A blade in the main hand casts nothing: the orb only quickens recovery.
+            var dagger = new Loadout(Dagger, orb);
+            Assert.AreEqual(0, dagger.SpellBoost);
+            Assert.AreEqual(WeaponProfile.Of(dagger.Main).Damage, CombatRules.Light(dagger, 0).Damage, 1e-4);
+            Assert.Greater(dagger.RecoveryFactor, 1);
+            // A shield or a skull in the off hand changes nothing of the main hand's blows, as before.
+            Assert.AreEqual(0, new Loadout(Sword, Shield).SpellBoost);
+            Assert.AreEqual(1, new Loadout(Sword, Shield).RecoveryFactor);
+        }
+
+        [Test]
+        public void AGrimoireCastsSlowHeavySpellsThatBurst()
+        {
+            var wand = new Loadout(Plain(WeaponFamily.Wand));
+            var grimoire = new Loadout(Plain(WeaponFamily.Grimoire));
+            Assert.IsTrue(grimoire.IsRanged);
+            Assert.Greater(CombatRules.SwingTime(grimoire), CombatRules.SwingTime(wand), "slower");
+            var spell = CombatRules.Light(grimoire, 0);
+            Assert.AreEqual(grimoire.MainProfile.Damage * grimoire.Main.Traits.Power, spell.Damage, 1e-4);
+            Assert.Greater(spell.Damage, grimoire.MainProfile.Damage, "each spell is stronger than the weapon's number");
+            Assert.AreEqual(grimoire.Main.Traits.Area, spell.Area);
+            Assert.AreEqual(grimoire.Main.Traits.Area, CombatRules.Heavy(grimoire, 2).Area);
+            Assert.AreEqual(0, CombatRules.Light(wand, 0).Area);
+            Assert.AreEqual(spell.Damage * CombatTuning.AreaShare, spell.Splash.Damage, 1e-4);
+            Assert.AreEqual(0, spell.Splash.Area, "a splash does not burst again");
+            // Two hands' worth of focus: a wand with a grimoire in the off hand casts as the wand (the book is not swung).
+            var both = new Loadout(wand.Main, grimoire.Main);
+            Assert.IsFalse(both.IsDual);
+            Assert.AreEqual(wand.MainDamage, CombatRules.Light(both, 0).Damage, 1e-4);
+        }
     }
 }

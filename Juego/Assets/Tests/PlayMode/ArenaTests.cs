@@ -175,6 +175,92 @@ public class ArenaTests : ArenaFixture
         Assert.AreEqual(2, heavyHand);
     }
 
+    // Held down, the repeating crossbow shoots its magazine dry, fast; nothing fires while it reloads; then it goes on.
+    [UnityTest]
+    public IEnumerator TheRepeatingCrossbowEmptiesItsMagazineAndReloads()
+    {
+        Arena.SelectLoadout(5, 0);
+        var mag = Player.Magazine;
+        Assert.IsNotNull(mag, "a magazine with the repeating crossbow");
+        Assert.AreEqual(Player.Loadout.Main.Traits.Magazine, mag.Size);
+        int shots = 0;
+        Player.Swung += (hand, heavy) => { shots++; Assert.IsFalse(heavy, "it never charges"); };
+        float start = Time.time;
+        LeftButton(true);
+        yield return WaitUntil(() => mag.Reloading, 8, "the magazine runs dry");
+        float emptied = Time.time - start;
+        Assert.AreEqual(mag.Size, shots, "one shot per bolt");
+        Assert.AreEqual(0, mag.Loaded);
+        float crossbowShot = CombatTuning.LightSwingTime / WeaponTraits.Of(WeaponType.Crossbow).Speed;
+        Assert.Less(emptied, (mag.Size - 1) * crossbowShot * 0.6f, $"{mag.Size} bolts in {emptied:0.00} s");
+        Assert.IsTrue(Arena.Notes.Any(n => n.StartsWith("cargador vacío")), string.Join(" | ", Arena.Notes));
+        yield return Wait(mag.ReloadTime * 0.6f);
+        Assert.AreEqual(mag.Size, shots, "nothing fires while it reloads, even held");
+        Assert.IsTrue(mag.Reloading);
+        yield return WaitUntil(() => shots > mag.Size, mag.ReloadTime, "firing again once reloaded");
+        Assert.IsFalse(mag.Reloading);
+        Assert.Greater(mag.Loaded, mag.Size - 3);
+        LeftButton(false);
+        yield return WaitUntil(() => Player.Current == ArenaPlayer.Action.Idle, 1, "it stops when let go");
+        int after = shots;
+        yield return Wait(0.6f);
+        Assert.AreEqual(after, shots, "let go, it stops");
+    }
+
+    // The same wand with and without an orb: the orb's spell hits harder by its boost and vigor comes back faster.
+    [UnityTest]
+    public IEnumerator AnOrbMakesTheWandHitHarderAndVigorComeBackFaster()
+    {
+        var damage = new float[2];
+        var regained = new float[2];
+        for (int i = 0; i < 2; i++)
+        {
+            Arena.Clear();
+            Arena.SelectLoadout(6, i == 0 ? 1 : 2); // version 2: the wand and an orb; version 3: the same wand alone
+            Assert.AreEqual(i == 0, Player.Loadout.Off != null);
+            // Armoured: most of a bolt from the front is deflected, so even a strong one leaves it alive to measure the next.
+            var slime = SpawnInFront(new EnemySpec { Species = Species.Slime, Trait = EnemyTrait.Armoured, Seed = 3 }, 3.5f);
+            yield return Ready(slime);
+            float before = slime.Health;
+            yield return Click();
+            yield return WaitUntil(() => slime.Health < before, 2, "the bolt lands");
+            damage[i] = before - slime.Health;
+            yield return WaitUntil(() => Player.Current == ArenaPlayer.Action.Idle, 2, "idle");
+            yield return Wait(1.5f);
+            Player.Vigor.Spend(60, Time.timeAsDouble);
+            float low = Player.Vigor.Current;
+            yield return Wait(CombatTuning.VigorRegenDelay + 0.6f);
+            regained[i] = Player.Vigor.Current - low;
+        }
+        var focused = ArenaBootstrap.LoadoutFor(6, 1);
+        Assert.Greater(focused.SpellBoost, 0);
+        Assert.AreEqual(damage[1] + focused.SpellBoost * damage[1] / ArenaBootstrap.LoadoutFor(6, 2).MainDamage, damage[0], 0.05f, $"with the orb {damage[0]:0.##}, without {damage[1]:0.##}");
+        Assert.AreEqual(focused.RecoveryFactor, regained[0] / regained[1], 0.12f, $"vigor back: {regained[0]:0.#} with the orb, {regained[1]:0.#} without");
+    }
+
+    // A grimoire's spell bursts where it lands: a slime beside the one it hits is hurt too, for a share.
+    [UnityTest]
+    public IEnumerator AGrimoireSpellBurstsOverItsArea()
+    {
+        Arena.SelectLoadout(7, 0);
+        var target = SpawnInFront(new EnemySpec { Species = Species.Slime, Seed = 3 }, 4f);
+        var beside = SpawnInFront(new EnemySpec { Species = Species.Slime, Seed = 4 }, 4f);
+        beside.transform.position += Player.transform.right * 1.1f;
+        var far = SpawnInFront(new EnemySpec { Species = Species.Slime, Seed = 5 }, 4f);
+        far.transform.position -= Player.transform.right * 4f;
+        yield return Ready(target);
+        yield return Ready(beside);
+        Player.LookAt(target.Center);
+        float t0 = target.Health, b0 = beside.Health, f0 = far.Health;
+        yield return Click();
+        yield return WaitUntil(() => target.Health < t0, 3, "the spell lands");
+        yield return null;
+        float hit = t0 - target.Health, splash = b0 - beside.Health;
+        Assert.Greater(splash, 0, "the burst reached the slime beside it");
+        Assert.AreEqual(hit * CombatTuning.AreaShare, splash, hit * 0.05f, $"hit {hit:0.#}, splash {splash:0.#}");
+        Assert.AreEqual(f0, far.Health, "out of the area");
+    }
+
     [UnityTest]
     public IEnumerator EnemiesAttackAndKillAnIdlePlayerAndTheWaveStartsOver()
     {

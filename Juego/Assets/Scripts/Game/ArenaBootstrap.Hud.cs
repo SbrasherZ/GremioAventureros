@@ -112,13 +112,20 @@ public sealed partial class ArenaBootstrap
         Bar(new Rect(20, h - 100, 320, 22), Player.Health / CombatTuning.PlayerHealth, new Color(0.75f, 0.12f, 0.1f), $"VIDA  {Player.Health:0}/{CombatTuning.PlayerHealth:0}" + (Player.GodMode ? "  (invulnerable)" : ""));
         Bar(new Rect(20, h - 72, 320, 18), Player.Vigor.Current / Player.Vigor.Max, new Color(0.25f, 0.65f, 0.25f), $"VIGOR  {Player.Vigor.Current:0}/{Player.Vigor.Max:0}");
         var l = Player.Loadout;
+        if (Player.Magazine is Magazine mag)
+        {
+            string bolts = mag.Reloading ? $"RECARGANDO  {mag.ReloadLeft:0.0} s" : $"VIROTES  {mag.Loaded}/{mag.Size}";
+            Bar(new Rect(350, h - 72, 180, 18), mag.Reloading ? 1 - mag.ReloadLeft / mag.ReloadTime : mag.Loaded / (float)mag.Size, new Color(0.75f, 0.55f, 0.2f), bolts);
+        }
+        else if (l.SpellBoost > 0)
+            GUI.Label(new Rect(350, h - 72, 420, 22), $"Orbe: hechizos +{l.SpellBoost:0.#} · vigor ×{l.RecoveryFactor:0.##}", small);
         GUI.Label(new Rect(20, h - 48, 700, 22), $"[{LoadoutIndex + 1}] {LoadoutNames[LoadoutIndex]}: {DisplayText.WeaponName(l.Main)} [{DisplayText.Of(l.Main.Rarity)}]"
             + (l.Off != null ? $" + {DisplayText.WeaponName(l.Off)} [{DisplayText.Of(l.Off.Rarity)}]" : "") + $"   velocidad {l.Speed:0.00}", small);
         if (ShowNumbers)
         {
             var m = l.MainProfile;
-            GUI.Label(new Rect(20, h - 28, 900, 22), $"daño {m.Damage:0.#} {KindName(m.Kind)} · alcance {m.Reach:0.#} m · golpe {CombatRules.LightVigorCost(l):0} vigor · pesado {CombatRules.HeavyVigorCost(l, 1):0}-{CombatRules.HeavyVigorCost(l, CombatTuning.ChargeLevels):0} · guardia {l.Guard.reduction:P0}"
-                + (l.OffProfile is WeaponProfile o ? $" · secundaria {o.Damage * CombatTuning.OffHandShare:0.#}" : ""), small);
+            GUI.Label(new Rect(20, h - 28, 900, 22), $"daño {l.MainDamage:0.#} {KindName(m.Kind)}" + (m.Area > 0 ? $" (área {m.Area:0.#} m)" : "") + $" · alcance {m.Reach:0.#} m · golpe {CombatRules.LightVigorCost(l):0} vigor · pesado {CombatRules.HeavyVigorCost(l, 1):0}-{CombatRules.HeavyVigorCost(l, CombatTuning.ChargeLevels):0} · guardia {l.Guard.reduction:P0}"
+                + (l.OffProfile is WeaponProfile o && o.Power > 0 ? $" · secundaria {o.Damage * CombatTuning.OffHandShare:0.#}" : ""), small);
         }
 
         // The wave, the experience, the deaths.
@@ -129,10 +136,10 @@ public sealed partial class ArenaBootstrap
         if (banner != null && Time.unscaledTime < bannerUntil) GUI.Label(new Rect(w / 2 - 300, h * 0.22f, 600, 56), banner, big);
 
         // Controls.
-        GUILayout.BeginArea(new Rect(w - 330, 40, 320, 360), GUI.skin.box);
+        GUILayout.BeginArea(new Rect(w - 330, 40, 320, 420), GUI.skin.box);
         GUILayout.Label("ARENA DE COMBATE (prototipo)", small);
-        GUILayout.Label("Clic izq.: golpe (clics seguidos: cadena de 3)\nMantener clic izq.: cargar pesado, soltar: golpear\nClic der. mantenido: guardia (al alzarla: parry)\nShift o Espacio: esquiva (hacia donde camines)\nWASD y ratón: moverse y mirar", small);
-        GUILayout.Label("1-5: armas (repetir: otra versión)\nF1 un slime · F2 tres slimes · F3 goblins\nF4 lobos · F5 mixta · G mixta nueva · F6 jefe\nR: reiniciar oleada · Tab: números\nEsc: soltar el ratón · K: volver al gremio", small);
+        GUILayout.Label("Clic izq.: golpe (clics seguidos: cadena de 3)\nMantener clic izq.: cargar pesado, soltar: golpear\n(ballesta de repetición: mantener = ráfaga hasta vaciar el cargador)\nClic der. mantenido: guardia (al alzarla: parry)\nShift o Espacio: esquiva (hacia donde camines)\nWASD y ratón: moverse y mirar", small);
+        GUILayout.Label("1-8: armas (repetir: otra versión)\n1 espada y escudo · 2 dos armas · 3 a dos manos · 4 arco\n5 bastón · 6 ballesta de repetición · 7 varita y orbe\n8 grimorio y orbe\nF1 un slime · F2 tres slimes · F3 goblins\nF4 lobos · F5 mixta · G mixta nueva · F6 jefe\nR: reiniciar oleada · Tab: números\nEsc: soltar el ratón · K: volver al gremio", small);
         GUILayout.EndArea();
 
         // The log: the last lines (all of them with the numbers on).

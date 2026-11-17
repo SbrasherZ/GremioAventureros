@@ -278,15 +278,18 @@ public partial class AdventurerFigure : MonoBehaviour
     // ---------- Weapons ----------
 
     // How a weapon is carried: Low in the hand pointing down and forward; Upright like a walking staff; Forward (a crossbow
-    // levelled at the hip); slung on the Back; a Shield on the forearm; Fists worn on both hands.
-    enum Carry { None, Low, Upright, Forward, Back, Shield, Fists }
+    // levelled at the hip); slung on the Back; a Shield on the forearm; Fists worn on both hands; a Book hanging by its spine
+    // with the cover out; a focus on the Palm, held up in front.
+    enum Carry { None, Low, Upright, Forward, Back, Shield, Fists, Book, Palm }
 
     static Carry CarryOf(Weapon w) => w.Family switch
     {
         WeaponFamily.Shield => Carry.Shield,
         WeaponFamily.Gauntlets => Carry.Fists,
         WeaponFamily.Bow => Carry.Back,
-        WeaponFamily.Crossbow => Carry.Forward,
+        WeaponFamily.Crossbow or WeaponFamily.RepeatingCrossbow => Carry.Forward,
+        WeaponFamily.Grimoire => Carry.Book,
+        WeaponFamily.Orb => Carry.Palm,
         WeaponFamily.Staff or WeaponFamily.Spear or WeaponFamily.DarkFocus or WeaponFamily.HolySymbol => Carry.Upright,
         _ => w.Type == WeaponType.Greatsword ? Carry.Back
             : w.Type is WeaponType.GreatAxe or WeaponType.GreatMace or WeaponType.GreatHammer ? Carry.Upright : Carry.Low,
@@ -322,6 +325,8 @@ public partial class AdventurerFigure : MonoBehaviour
             Carry.Forward => (28f, 0.35f),
             Carry.Shield => (12f, 0.45f),
             Carry.Fists => (8f, 0.9f),
+            Carry.Book => (10f, 0.6f),
+            Carry.Palm => (34f, 0.25f),
             _ => (4f, 1f),
         };
     }
@@ -397,6 +402,17 @@ public partial class AdventurerFigure : MonoBehaviour
                 else if (carry == Carry.Forward)
                 {
                     want = Quaternion.AngleAxis(95, Vector3.right);
+                    grip = Vector3.zero;
+                }
+                else if (carry == Carry.Book)
+                {
+                    // Upright, the spine in the hand, the fore-edge forward and the cover facing out to the side.
+                    want = Quaternion.AngleAxis(hand == 0 ? -90 : 90, Vector3.up);
+                    grip = Vector3.zero;
+                }
+                else if (carry == Carry.Palm)
+                {
+                    want = Quaternion.identity; // upright on the palm, held out in front
                     grip = Vector3.zero;
                 }
                 else

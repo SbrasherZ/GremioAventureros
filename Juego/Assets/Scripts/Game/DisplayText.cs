@@ -23,9 +23,13 @@ public static class DisplayText
         ("Varita", true, false), ("Tótem", false, false), ("Calavera", true, false), ("Cetro", false, false), ("Relicario", false, false),
         ("Rodela", true, false), ("Escudo", false, false), ("Pavés", false, false),
         ("Nudilleras", true, true), ("Guanteletes", false, true), ("Garras", true, true),
+        ("Ballesta de repetición", true, false), ("Grimorio", false, false), ("Orbe", false, false),
     };
     static readonly string[] FamilyNames = // same order as WeaponFamily
-        { "Espada", "Katana", "Estoque", "Daga", "Hacha", "Maza y martillo", "Lanza", "Arco", "Ballesta", "Bastón", "Varita", "Foco oscuro", "Símbolo sagrado", "Escudo", "Puños" };
+    {
+        "Espada", "Katana", "Estoque", "Daga", "Hacha", "Maza y martillo", "Lanza", "Arco", "Ballesta", "Bastón", "Varita", "Foco oscuro", "Símbolo sagrado", "Escudo", "Puños",
+        "Ballesta de repetición", "Grimorio", "Orbe",
+    };
     static readonly string[] HandsNames = { "una mano", "dos manos", "mano secundaria" };
     static readonly string[] DamageKindNames = { "corte", "perforación", "contundente", "mágico" };
     static readonly string[] StatNames = { "Fuerza", "Destreza", "Inteligencia", "Sabiduría", "Constitución", "Carisma", "Suerte" };
@@ -81,11 +85,19 @@ public static class DisplayText
     static readonly string[] StageNames = { "la parcela", "los cimientos", "la estructura", "la cabaña", "la casa", "la mansión" }; // HomeStage order
     public static string Of(HomeStage s) => StageNames[(int)s];
 
-    // e.g. "Arco · dos manos · perforación · alcance 32 m · velocidad 1 · Destreza"
+    // e.g. "Arco · dos manos · perforación · alcance 32 m · velocidad 1 · Destreza", plus what only some types have
+    // ("cargador de 8, recarga 1,6 s", "potencia ×1,6 · área 1,6 m", "no ataca · hechizos +30 % de su poder · recuperación +35 %").
     public static string Traits(Weapon w)
     {
         var t = w.Traits;
-        return $"{FamilyNames[(int)w.Family]} · {HandsNames[(int)t.Hands]} · {DamageKindNames[(int)t.Damage]} · alcance {t.Reach:0.#} m · velocidad {t.Speed:0.##} · {StatNames[(int)t.Stat]}";
+        string text = $"{FamilyNames[(int)w.Family]} · {HandsNames[(int)t.Hands]} · {DamageKindNames[(int)t.Damage]} · alcance {t.Reach:0.#} m · velocidad {t.Speed:0.##} · {StatNames[(int)t.Stat]}";
+        if (t.Power == 0) text += " · no ataca";
+        else if (t.Power != 1) text += $" · potencia ×{t.Power:0.##}";
+        if (t.Magazine > 0) text += $" · cargador de {t.Magazine}, recarga {t.Reload:0.#} s";
+        if (t.Area > 0) text += $" · área {t.Area:0.#} m";
+        if (t.FocusBoost > 0) text += $" · hechizos +{t.FocusBoost:P0} de su poder";
+        if (t.Recovery > 0) text += $" · recuperación +{t.Recovery:P0}";
+        return text;
     }
 
     // e.g. "Sable de acero del viento", "Garras de mithril perforantes", or "«Valdris», espadón de mithril sagrado" from Legendary up.

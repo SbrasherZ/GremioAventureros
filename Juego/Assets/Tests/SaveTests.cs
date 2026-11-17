@@ -71,6 +71,34 @@ namespace AdventurersGuild.Core.Tests
             }
         }
 
+        // The repeating crossbow, grimoire and orb are saved like any weapon, by family number and seeds: no new fields, same version.
+        [Test]
+        public void TheNewWeaponFamiliesRoundTrip()
+        {
+            var g = new Guild();
+            var sorcerer = new Adventurer("Lyra", Rank.D) { Class = AdventurerClass.Sorcerer };
+            sorcerer.Equip(WeaponGenerator.Generate(WeaponFamily.Grimoire, 11, 4, Rarity.Epic), WeaponGenerator.Generate(WeaponFamily.Orb, 12));
+            var marksman = new Adventurer("Tilda") { Class = AdventurerClass.Marksman };
+            marksman.Equip(WeaponGenerator.Generate(WeaponFamily.RepeatingCrossbow, 13, null, Rarity.Legendary));
+            g.Adventurers.AddRange(new[] { sorcerer, marksman });
+            g.Storage.Add(WeaponGenerator.Generate(WeaponFamily.Orb, 14, 2, Rarity.Mythic));
+            g.Storage.Add(WeaponGenerator.Generate(WeaponFamily.Wand, 15));
+
+            string json = SaveFormat.Write(SaveFormat.Capture(g, new Mission[0]));
+            StringAssert.Contains("\"Family\":16", json);
+            StringAssert.Contains("\"Family\":17", json);
+            StringAssert.Contains("\"Family\":15", json);
+            Assert.AreEqual(8, SaveFormat.Version, "the format did not change");
+            var r = SaveFormat.Restore(SaveFormat.Read(json));
+            for (int i = 0; i < g.Adventurers.Count; i++)
+            {
+                AssertSameWeapon(g.Adventurers[i].MainHand, r.Adventurers[i].MainHand);
+                AssertSameWeapon(g.Adventurers[i].OffHand, r.Adventurers[i].OffHand);
+            }
+            Assert.AreEqual(WeaponType.Orb, r.Adventurers[0].OffHand.Type, "the orb stays in the off hand");
+            for (int i = 0; i < g.Storage.Count; i++) AssertSameWeapon(g.Storage[i], r.Storage[i]);
+        }
+
         [Test]
         public void VersionOneSaveMigratesToLevelsAndClasses()
         {

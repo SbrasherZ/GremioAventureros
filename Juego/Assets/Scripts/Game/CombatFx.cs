@@ -138,6 +138,13 @@ public sealed class CombatFx : MonoBehaviour
         Play(ring, 1f, 1f);
     }
 
+    // A spell bursting over an area: a ring of light thrown out to about its radius.
+    public void AreaBurst(Vector3 at, float radius)
+    {
+        Emit(flash, at, Vector3.up * 0.2f, 36, radius * 3.2f, 0.05f, 0.35f, 1.6f);
+        Play(ring, 0.6f, 0.7f);
+    }
+
     public void Dust(Vector3 at, int count) => Emit(dust, at + Vector3.up * 0.05f, Vector3.up, count, 1.5f, 0.1f, 0.6f, 1f);
     public void Hurt() => Play(hurt, 0.9f, Random.Range(0.9f, 1.05f));
     public void Whoosh(float pitch) => Play(whoosh, 0.45f, pitch * Random.Range(0.95f, 1.05f));

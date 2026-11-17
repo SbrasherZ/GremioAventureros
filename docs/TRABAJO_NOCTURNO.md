@@ -228,7 +228,20 @@ Para revisar:
 Decidido y anotado en DISENO.md y DECISIONES.md: dos ranuras de oficio, especialista si se repite, pasiva chica por oficio, todo consume materiales, recolección con tiempo límite, acampada con peso, expediciones y exploración.
 
 Cola de código, actualizada:
-9b. [ ] (en curso) Ballesta de repetición, grimorio y orbe
+9b. [x] Ballesta de repetición, grimorio y orbe
 9c. [ ] Cadena corta de oficios en el prototipo: leñador y minero, herrero y tallador, con NPC que recolectan y fabrican; casas, muebles y construcciones piden madera, piedra y hierro; misiones de recolección con tiempo límite y expediciones de varios días con provisiones y carga
 10. [ ] Revisión visual de la interfaz con capturas reales de pantalla
 11. [ ] Pasada del tester con informe de balance
+
+### Código 8 — ballesta de repetición, grimorio y orbe — terminado
+Pruebas: 116 de reglas y 34 en modo Play, en verde, sin avisos. Láminas nuevas en `docs/galeria/armas/` (15, 16 y 17).
+
+- **Ballesta de repetición** (Tirador): mitad de daño por virote, cadencia máxima, cargador de 8 y recarga de 1,6 s.
+- **Grimorio** (Hechicero, Brujo): a una mano, lento, 60 % más de poder y estallido de 1,6 m.
+- **Orbe** (Hechicero, Brujo, Sanador): solo en la mano secundaria; no ataca, suma a los hechizos de la otra mano y acelera la recuperación.
+- En la arena: tecla 6 ballesta de repetición, 7 varita y orbe, 8 grimorio y orbe.
+- Las armas anteriores se generan igual que antes; el formato de guardado no cambió.
+
+Para revisar: se pueden llevar dos focos a una mano juntos (dos grimorios, dos varitas); un Sanador con maza y orbe es válido y el orbe ahí solo acelera la recuperación.
+
+**La cola queda en pausa por pedido del autor, que va a probar el juego en Unity.** Pendiente: 9c (oficios y recolección), 10 (revisión visual de la interfaz), 11 (tester y balance).

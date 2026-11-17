@@ -92,6 +92,23 @@ public class AdventurerGalleryTests : GuildSceneFixture
         yield return null;
         Save(Shot("closeup_2", Stage + new Vector3(0.25f, 1.4f, -3.1f), Stage + new Vector3(0, 1.08f, 0), 42, 1200, 900), "zz_closeup_marksman_brawler");
         foreach (var f in figures) { CheckFloor(f, Stage.y); Object.Destroy(f); }
+
+        // The repeating crossbow levelled, a grimoire in the hand and orbs on the palm.
+        var sorcerer = new Adventurer("Lyra", Rank.C) { Class = AdventurerClass.Sorcerer };
+        sorcerer.Equip(Find(WeaponFamily.Grimoire, Rarity.Epic, w => true), Find(WeaponFamily.Orb, Rarity.Rare, w => w.HeadShape == 0));
+        var repeater = new Adventurer("Bram", Rank.D) { Class = AdventurerClass.Marksman };
+        repeater.Equip(Find(WeaponFamily.RepeatingCrossbow, Rarity.Rare, w => true));
+        var healer = new Adventurer("Elise", Rank.B) { Class = AdventurerClass.Healer };
+        healer.Equip(Find(WeaponFamily.HolySymbol, Rarity.Rare, w => w.Type == WeaponType.Sceptre), Find(WeaponFamily.Orb, Rarity.Legendary, w => w.HeadShape == 1));
+        var warlock2 = new Adventurer("Ren", Rank.E) { Class = AdventurerClass.Warlock };
+        warlock2.Equip(Find(WeaponFamily.Grimoire, Rarity.Uncommon, w => true), Find(WeaponFamily.Orb, Rarity.Epic, w => w.HeadShape == 2));
+        foreach (var (left, right, file) in new[] { (sorcerer, repeater, "zz_closeup_sorcerer_marksman_repeater"), (healer, warlock2, "zz_closeup_healer_warlock_orbs") })
+        {
+            figures = new List<GameObject> { Stand(left, Stage + new Vector3(-0.55f, 0, 0), 160), Stand(right, Stage + new Vector3(0.55f, 0, 0), 200) };
+            yield return null;
+            Save(Shot(file, Stage + new Vector3(0.25f, 1.4f, -3.1f), Stage + new Vector3(0, 1.08f, 0), 42, 1200, 900), file);
+            foreach (var f in figures) { CheckFloor(f, Stage.y); Object.Destroy(f); }
+        }
         foreach (var o in set) Object.Destroy(o);
         Time.timeScale = 1;
         Assert.IsEmpty(problems, string.Join("\n", problems));

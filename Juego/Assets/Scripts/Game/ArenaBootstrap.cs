@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 // The combat prototype: a training yard of its own scene (Arena), built from code like the guild, isolated from the guild's
-// simulation and save. Waves are chosen with F1-F6, loadouts with 1-5, and K goes back to the guild.
+// simulation and save. Waves are chosen with F1-F6, loadouts with 1-8, and K goes back to the guild.
 // The yard is in ArenaBootstrap.Build.cs, the HUD in ArenaBootstrap.Hud.cs.
 public sealed partial class ArenaBootstrap : MonoBehaviour
 {
@@ -75,7 +75,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     }
 
     static readonly Key[] WaveKeys = { Key.F1, Key.F2, Key.F3, Key.F4, Key.F5, Key.F6 };
-    static readonly Key[] LoadoutKeys = { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5 };
+    static readonly Key[] LoadoutKeys = { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8 };
 
     void Keys(Keyboard k)
     {
@@ -100,8 +100,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
 
     // ---------- Loadouts ----------
 
-    // Five ways to hold weapons, each in three versions (fixed seeds across rarities) to see the generator's variety.
-    public static readonly string[] LoadoutNames = { "Espada y escudo", "Dos armas", "A dos manos", "Arco", "Bastón" };
+    // Eight ways to hold weapons, each in three versions (fixed seeds across rarities) to see the generator's variety.
+    public static readonly string[] LoadoutNames = { "Espada y escudo", "Dos armas", "A dos manos", "Arco", "Bastón", "Ballesta de repetición", "Varita y orbe", "Grimorio y orbe" };
     static Loadout[][] loadouts;
 
     public static Loadout LoadoutFor(int index, int variant)
@@ -154,6 +154,25 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
                 new Loadout(Find(WeaponFamily.Staff, Rarity.Common, w => w.Type == WeaponType.Staff, 19)),
                 new Loadout(Find(WeaponFamily.Staff, Rarity.Rare, w => w.Type == WeaponType.Staff && w.Effects.Exists(e => e.type <= 2), 20)),
                 new Loadout(Find(WeaponFamily.Staff, Rarity.Epic, w => w.Type == WeaponType.Crook, 21)),
+            },
+            new[]
+            {
+                new Loadout(Find(WeaponFamily.RepeatingCrossbow, Rarity.Common, w => true, 22)),
+                new Loadout(Find(WeaponFamily.RepeatingCrossbow, Rarity.Rare, w => true, 23)),
+                new Loadout(Find(WeaponFamily.RepeatingCrossbow, Rarity.Epic, w => true, 24)),
+            },
+            // The third version is the second's wand alone, to feel what the orb adds.
+            new[]
+            {
+                new Loadout(Find(WeaponFamily.Wand, Rarity.Common, w => true, 25), Find(WeaponFamily.Orb, Rarity.Common, w => true, 26)),
+                new Loadout(Find(WeaponFamily.Wand, Rarity.Rare, w => true, 27), Find(WeaponFamily.Orb, Rarity.Uncommon, w => true, 28)),
+                new Loadout(Find(WeaponFamily.Wand, Rarity.Rare, w => true, 27)),
+            },
+            new[]
+            {
+                new Loadout(Find(WeaponFamily.Grimoire, Rarity.Common, w => true, 29), Find(WeaponFamily.Orb, Rarity.Common, w => true, 30)),
+                new Loadout(Find(WeaponFamily.Grimoire, Rarity.Rare, w => w.Effects.Exists(e => e.type <= 2), 31), Find(WeaponFamily.Orb, Rarity.Rare, w => true, 32)),
+                new Loadout(Find(WeaponFamily.Grimoire, Rarity.Epic, w => true, 33), Find(WeaponFamily.Orb, Rarity.Epic, w => true, 34)),
             },
         };
     }
