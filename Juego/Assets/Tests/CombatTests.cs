@@ -292,8 +292,8 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(repeater.MainProfile.Damage * repeater.Main.Traits.Power, bolt.Damage, 1e-4);
             Assert.Less(bolt.Damage, repeater.MainProfile.Damage * 0.6f, "a light bolt");
             Assert.Less(bolt.Reach, CombatRules.Light(crossbow, 0).Reach);
-            Assert.AreEqual(CombatTuning.LightVigor * CombatTuning.MagazineVigorFactor, CombatRules.LightVigorCost(repeater), 1e-4);
-            Assert.AreEqual(CombatTuning.LightVigor, CombatRules.LightVigorCost(crossbow), 1e-4, "the old crossbow costs as before");
+            Assert.AreEqual(0, CombatRules.LightVigorCost(repeater), "shooting costs no vigor");
+            Assert.AreEqual(0, CombatRules.LightVigorCost(crossbow));
 
             var m = new Magazine(repeater.MainProfile.Magazine, repeater.MainProfile.Reload);
             for (int i = 0; i < m.Size; i++) Assert.IsTrue(m.Fire(), $"bolt {i + 1}");
@@ -321,9 +321,10 @@ namespace AdventurersGuild.Core.Tests
             float boost = WeaponProfile.Of(orb).Damage * orb.Traits.FocusBoost;
             Assert.AreEqual(boost, focused.SpellBoost, 1e-4);
             Assert.Greater(boost, 0);
+            Assert.AreEqual(alone.MainDamage + boost * CombatTuning.MagicBasicFactor, focused.MainDamage, 1e-4, "the boost is weakened like the rest of a focus's own attack");
             for (int step = 0; step < 3; step++)
-                Assert.AreEqual((alone.MainDamage + boost) * CombatTuning.ComboMultiplier[step], CombatRules.Light(focused, step).Damage, 1e-4);
-            Assert.AreEqual((alone.MainDamage + boost) * CombatTuning.ChargeMultiplier[2], CombatRules.Heavy(focused, 3).Damage, 1e-4);
+                Assert.AreEqual(focused.MainDamage * CombatTuning.ComboMultiplier[step], CombatRules.Light(focused, step).Damage, 1e-4);
+            Assert.AreEqual(focused.MainDamage * CombatTuning.ChargeMultiplier[2], CombatRules.Heavy(focused, 3).Damage, 1e-4);
             Assert.AreEqual(alone.Speed, focused.Speed);
             Assert.AreEqual(1, alone.RecoveryFactor);
             Assert.AreEqual(1 + orb.Traits.Recovery, focused.RecoveryFactor, 1e-5);
@@ -356,8 +357,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsTrue(grimoire.IsRanged);
             Assert.Greater(CombatRules.SwingTime(grimoire), CombatRules.SwingTime(wand), "slower");
             var spell = CombatRules.Light(grimoire, 0);
-            Assert.AreEqual(grimoire.MainProfile.Damage * grimoire.Main.Traits.Power, spell.Damage, 1e-4);
-            Assert.Greater(spell.Damage, grimoire.MainProfile.Damage, "each spell is stronger than the weapon's number");
+            Assert.AreEqual(grimoire.MainProfile.Damage * grimoire.Main.Traits.Power * CombatTuning.MagicBasicFactor, spell.Damage, 1e-4, "a focus's own attack is weak");
             Assert.AreEqual(grimoire.Main.Traits.Area, spell.Area);
             Assert.AreEqual(grimoire.Main.Traits.Area, CombatRules.Heavy(grimoire, 2).Area);
             Assert.AreEqual(0, CombatRules.Light(wand, 0).Area);
@@ -367,6 +367,57 @@ namespace AdventurersGuild.Core.Tests
             var both = new Loadout(wand.Main, grimoire.Main);
             Assert.IsFalse(both.IsDual);
             Assert.AreEqual(wand.MainDamage, CombatRules.Light(both, 0).Damage, 1e-4);
+        }
+
+        // ---------- Ranged and magic resources ----------
+
+        [Test]
+        public void ShootingIsFreeButASingleShotReloadsLonger()
+        {
+            var bow = new Loadout(Find(WeaponFamily.Bow, w => w.Effects.Count == 0));
+            Assert.AreEqual(0, CombatRules.LightVigorCost(bow));
+            Assert.AreEqual(0, CombatRules.HeavyVigorCost(bow, 3));
+            Assert.AreEqual(0, CombatRules.HeavyManaCost(bow, 3), "a bow has no mana to spend");
+            Assert.AreEqual(CombatTuning.LightSwingTime / bow.Speed * CombatTuning.RangedShotTimeFactor, CombatRules.SwingTime(bow), 1e-5);
+            Assert.AreEqual(CombatTuning.HeavySwingTime / bow.Speed * CombatTuning.RangedShotTimeFactor, CombatRules.HeavyTime(bow), 1e-5);
+            var repeater = new Loadout(Plain(WeaponFamily.RepeatingCrossbow));
+            Assert.AreEqual(CombatTuning.LightSwingTime / repeater.Speed, CombatRules.SwingTime(repeater), 1e-5, "a magazine pays with its own reload");
+            // Melee still pays vigor.
+            Assert.AreEqual(CombatTuning.LightVigor, CombatRules.LightVigorCost(new Loadout(Sword, Shield)), 1e-4);
+        }
+
+        [Test]
+        public void AFocusSpendsManaOnlyOnItsChargedSpellAndItsBasicAttackIsWeak()
+        {
+            var wand = new Loadout(Plain(WeaponFamily.Wand));
+            Assert.IsTrue(wand.IsMagic);
+            Assert.IsFalse(new Loadout(Find(WeaponFamily.Bow, w => true)).IsMagic);
+            Assert.IsFalse(new Loadout(Dagger, Plain(WeaponFamily.Orb)).IsMagic, "an orb with a blade casts nothing");
+            Assert.AreEqual(0, CombatRules.LightVigorCost(wand));
+            Assert.AreEqual(0, CombatRules.HeavyVigorCost(wand, 3));
+            Assert.AreEqual(CombatTuning.HeavyVigor, CombatRules.HeavyManaCost(wand, 1), 1e-4);
+            Assert.Greater(CombatRules.HeavyManaCost(wand, 3), CombatRules.HeavyManaCost(wand, 1));
+            Assert.AreEqual(CombatTuning.LightSwingTime / wand.Speed, CombatRules.SwingTime(wand), 1e-5, "a focus is not slowed like a bow");
+            Assert.AreEqual(wand.MainProfile.Damage * CombatTuning.MagicBasicFactor, CombatRules.Light(wand, 0).Damage, 1e-4);
+        }
+
+        [Test]
+        public void WandOrbAndGrimoireEachBringTheirOwnEdge()
+        {
+            // Wand: the fastest basic attack of any focus.
+            float wandSpeed = WeaponTraits.Of(WeaponType.Wand).Speed;
+            foreach (var t in new[] { WeaponType.Staff, WeaponType.Crook, WeaponType.Totem, WeaponType.Sceptre, WeaponType.Grimoire })
+                Assert.Greater(wandSpeed, WeaponTraits.Of(t).Speed, t.ToString());
+            // Orb: skills cast faster.
+            var wand = Plain(WeaponFamily.Wand);
+            var orb = Plain(WeaponFamily.Orb);
+            Assert.AreEqual(2 * CombatTuning.OrbCastFactor, CombatRules.CastTime(new Loadout(wand, orb), 2), 1e-5);
+            Assert.AreEqual(2, CombatRules.CastTime(new Loadout(wand), 2), 1e-5);
+            // Grimoire: skills cost less mana, the charged spell too.
+            var grimoire = new Loadout(Plain(WeaponFamily.Grimoire), orb);
+            Assert.AreEqual(30 * CombatTuning.GrimoireManaFactor, CombatRules.SkillManaCost(grimoire, 30), 1e-4);
+            Assert.AreEqual(30, CombatRules.SkillManaCost(new Loadout(wand, orb), 30), 1e-4);
+            Assert.AreEqual(CombatRules.HeavyManaCost(new Loadout(wand), 2) * CombatTuning.GrimoireManaFactor, CombatRules.HeavyManaCost(grimoire, 2), 1e-4);
         }
     }
 }

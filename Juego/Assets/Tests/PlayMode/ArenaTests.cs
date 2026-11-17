@@ -207,9 +207,9 @@ public class ArenaTests : ArenaFixture
         Assert.AreEqual(after, shots, "let go, it stops");
     }
 
-    // The same wand with and without an orb: the orb's spell hits harder by its boost and vigor comes back faster.
+    // The same wand with and without an orb: the orb's spell hits harder by its boost and mana comes back faster.
     [UnityTest]
-    public IEnumerator AnOrbMakesTheWandHitHarderAndVigorComeBackFaster()
+    public IEnumerator AnOrbMakesTheWandHitHarderAndManaComeBackFaster()
     {
         var damage = new float[2];
         var regained = new float[2];
@@ -227,15 +227,16 @@ public class ArenaTests : ArenaFixture
             damage[i] = before - slime.Health;
             yield return WaitUntil(() => Player.Current == ArenaPlayer.Action.Idle, 2, "idle");
             yield return Wait(1.5f);
-            Player.Vigor.Spend(60, Time.timeAsDouble);
-            float low = Player.Vigor.Current;
+            Assert.AreEqual(Player.Vigor.Max, Player.Vigor.Current, 0.01f, "the shot cost no vigor");
+            Player.Mana.Spend(60, Time.timeAsDouble);
+            float low = Player.Mana.Current;
             yield return Wait(CombatTuning.VigorRegenDelay + 0.6f);
-            regained[i] = Player.Vigor.Current - low;
+            regained[i] = Player.Mana.Current - low;
         }
         var focused = ArenaBootstrap.LoadoutFor(6, 1);
         Assert.Greater(focused.SpellBoost, 0);
-        Assert.AreEqual(damage[1] + focused.SpellBoost * damage[1] / ArenaBootstrap.LoadoutFor(6, 2).MainDamage, damage[0], 0.05f, $"with the orb {damage[0]:0.##}, without {damage[1]:0.##}");
-        Assert.AreEqual(focused.RecoveryFactor, regained[0] / regained[1], 0.12f, $"vigor back: {regained[0]:0.#} with the orb, {regained[1]:0.#} without");
+        Assert.AreEqual(damage[1] * focused.MainDamage / ArenaBootstrap.LoadoutFor(6, 2).MainDamage, damage[0], 0.05f, $"with the orb {damage[0]:0.##}, without {damage[1]:0.##}");
+        Assert.AreEqual(focused.RecoveryFactor, regained[0] / regained[1], 0.12f, $"mana back: {regained[0]:0.#} with the orb, {regained[1]:0.#} without");
     }
 
     // A grimoire's spell bursts where it lands: a slime beside the one it hits is hurt too, for a share.

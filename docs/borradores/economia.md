@@ -353,3 +353,13 @@ Sin leer el código; según lo que DISENO.md, DECISIONES.md y HOJA_DE_RUTA.md di
 - **Muerte**: perder el equipo llevado es el mayor sumidero de items. Si el castigo se suaviza (está "sin confirmar" en DECISIONES.md), hace falta otro sumidero de items: la durabilidad máxima que baja (§4.4) cubre parte.
 - **Visitas entre gremios**: el impuesto al visitante y la comisión del anfitrión pueden sumarse en una misma venta; definir cuál manda.
 - **Los números de tiers altos** (C a S) solo son proporciones. No hay contenido diseñado todavía que los valide.
+
+## Cadena de precios de lo fabricado (idea del autor, 2026-11-17)
+Sin aprobar; anotado tal como lo dictó.
+- **El precio de un producto sale de sus insumos**: si un pan vale 10 de cobre, la harina para hacerlo vale alrededor de 4. Los números de la economía deben cerrar hacia atrás por toda la cadena.
+- **Agua**: sale de pozos que el Jefe del gremio puede construir; en la práctica es gratis.
+- **Recetas con un segundo insumo**: pan = harina + levadura, o harina + sal.
+- **Insumos menores** (levadura, sal y similares): se importan de la Corona o aparecen en las bolsas de botín de las misiones. Son recursos chicos, que ocupan poco espacio para poder llevar varios.
+- El balance de la compra de sobrantes abarca **armas y recursos**, y se decide mirando la economía entera, no como un parche.
+
+Por decidir: margen del artesano sobre los insumos; precio de importación de la Corona frente al de botín; cuánto ocupa un insumo menor en la mochila.

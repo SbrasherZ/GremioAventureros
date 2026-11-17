@@ -29,8 +29,8 @@ namespace AdventurersGuild.Core
     //   Power: each blow or shot hits for this share of the weapon's damage (a repeating crossbow's bolt is light, a grimoire's spell heavy; 0: it never attacks).
     //   Magazine, Reload: shots before it must reload, and the seconds the reload takes.
     //   Area: radius in metres over which a spell bursts where it lands (0: only what it hits).
-    //   FocusBoost, Recovery: an off-hand focus adds FocusBoost of its own power to every spell of the main hand, and vigor (the
-    //   arena's mana) comes back Recovery faster (0.35: 35 %).
+    //   FocusBoost, Recovery: an off-hand focus adds FocusBoost of its own power to every spell of the main hand, and mana comes
+    //   back Recovery faster (0.35: 35 %).
     public readonly struct WeaponTraits
     {
         public readonly WeaponFamily Family;
@@ -88,7 +88,7 @@ namespace AdventurersGuild.Core
             new WeaponTraits(WeaponFamily.Gauntlets, Two, 0.7f, 1.2f, Blunt, Str),    // Gauntlets
             new WeaponTraits(WeaponFamily.Gauntlets, Two, 0.8f, 1.4f, Slash, Dex),    // Claws
             // Light bolts in a fast stream, shorter range than a crossbow; the lever reloads a magazine.
-            new WeaponTraits(WeaponFamily.RepeatingCrossbow, Two, 22f, 1.35f, Pierce, Dex, power: 0.5f, magazine: 8, reload: 1.6f), // RepeatingCrossbow
+            new WeaponTraits(WeaponFamily.RepeatingCrossbow, Two, 22f, 1.35f, Pierce, Dex, power: 0.5f, magazine: 8, reload: 2.2f), // RepeatingCrossbow
             // A slow, heavy spell that bursts over a small area.
             new WeaponTraits(WeaponFamily.Grimoire, One, 24f, 0.7f, Magic, Int, power: 1.6f, area: 1.6f),                           // Grimoire
             // Does not attack: it strengthens the main hand's spells and quickens recovery.

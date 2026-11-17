@@ -60,6 +60,8 @@ Una línea por decisión, con el motivo. Si algo cambia, se agrega una entrada n
 | 2026-11-17 | Dos ranuras de oficio por personaje; repetir el mismo da bono de especialista. Rangos de oficio, título único por reino y pasiva chica con tope por oficio | Libertad para abastecerse solo, cubrir dos productos o especializarse; que mejorar el oficio se sienta sin dar poder de más |
 | 2026-11-17 | Todo consume materiales; oficios de recolección y un oficio propio para lo de madera | Da demanda real a los recolectores y sostiene la economía entre jugadores |
 | 2026-11-17 | Recolección con tiempo límite de alrededor de un día del juego; pasar la noche exige acampada, provisiones y mochilas con peso; expediciones de varios días y misiones de exploración | Decisiones de riesgo y carga, muy propias del isekai y del rol de mesa |
+| 2026-11-17 | Parry confirmado como estaba propuesto: solo contra ataques pesados; ventana más estrecha si el arma propia es mucho más liviana (si no es perfecto, solo reduce daño); no desvía hechizos; recompensa: atacante desestabilizado y contraataque reforzado | El autor lo quiere más "realista" |
+| 2026-11-17 | Orden de trabajo confirmado: ajustes de combate, habilidades, revisión de interfaz, oficios y recolección, balance de compra de armas y recursos sobrantes (mirando la economía entera) | Pedido del autor |
 ## Riesgos a vigilar
 - El combate con parry y reacción, en primera persona y en línea, es el tipo más exigente: depende de animaciones de calidad, de enemigos con buen comportamiento y de una red con poca latencia.
 - Se agregan sistemas más rápido de lo que se juegan: probar cada tanda antes de sumar otra.

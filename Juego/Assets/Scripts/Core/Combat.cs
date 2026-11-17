@@ -27,6 +27,13 @@ namespace AdventurersGuild.Core
         public const float BlockingRegenFactor = 0.3f;  // while the guard is up, vigor comes back this much slower
         public const float LightVigor = 11, HeavyVigor = 20, HeavyVigorPerLevel = 6, DodgeVigor = 18;
         public const float TwoHandedVigorFactor = 1.35f; // a two-handed weapon costs more to swing
+        // Shooting costs no vigor (bows and crossbows are limited by their reload instead); a magic focus spends mana, not vigor.
+        public const float PlayerMana = 100;
+        public const float ManaRegenFactor = 0.3f;      // mana comes back at this share of vigor's pace
+        public const float RangedShotTimeFactor = 1.4f; // a single-shot bow or crossbow takes this much longer per shot: the free shot's price
+        public const float MagicBasicFactor = 0.5f;     // a focus's own attacks are free and weak: a mage's damage is in the skills
+        public const float OrbCastFactor = 0.75f;       // an orb in the off hand: skills cast in this share of the time
+        public const float GrimoireManaFactor = 0.7f;   // a grimoire in the main hand: skills cost this share of their mana
 
         // ---- Timing ----
         public const float LightSwingTime = 0.5f;       // one basic swing from wind-up to recovery
@@ -60,7 +67,6 @@ namespace AdventurersGuild.Core
         public const float SlimePierce = 0.5f, SlimeBlunt = 1.5f; // gel: a thrust goes through, a blow splatters it
         public const float ArmouredSlash = 0.8f, ArmouredBlunt = 1.25f;
         public const float AreaShare = 0.5f;            // a spell's burst (Area trait): what it hits takes it all, the rest nearby this share
-        public const float MagazineVigorFactor = 0.5f;  // a bolt from a magazine costs half a shot's vigor: the lever does the work
 
         // ---- Blocking, by what holds the guard: share of the damage stopped, vigor per point of damage stopped ----
         public const float ShieldReduction = 1f, ShieldVigorPerDamage = 1.1f;
@@ -84,7 +90,7 @@ namespace AdventurersGuild.Core
 
         // ---- Hit feel (read by the presentation) ----
         public const float HitStopLight = 0.05f, HitStopHeavy = 0.1f, HitStopParry = 0.18f;
-        public const float AimAssistAngle = 30, AimAssistMaxTurn = 15; // degrees
+        public const float AimAssistAngle = 30, AimAssistMaxTurn = 15; // degrees; melee only: shots go where the player looks
     }
 
     // What a weapon brings to a fight, from its real numbers and its type's traits.
@@ -155,18 +161,17 @@ namespace AdventurersGuild.Core
         public bool IsDual => OffProfile is WeaponProfile o && !o.IsShield && !o.Ranged && !MainProfile.Ranged;
         public bool IsTwoHanded => MainProfile.Hands == Handedness.TwoHanded && !MainProfile.Ranged;
         public bool IsRanged => MainProfile.Ranged;
+        public bool IsMagic => IsRanged && MainProfile.Kind == DamageKind.Magic; // a focus in the main hand: mana instead of vigor
 
         // Two blades swing at their average pace.
         public float Speed => IsDual ? (MainProfile.Speed + OffProfile.Value.Speed) / 2 : MainProfile.Speed;
-        public float VigorFactor => MainProfile.Hands == Handedness.TwoHanded && !IsRanged ? CombatTuning.TwoHandedVigorFactor
-            : MainProfile.Magazine > 0 ? CombatTuning.MagazineVigorFactor : 1;
+        public float VigorFactor => IsTwoHanded ? CombatTuning.TwoHandedVigorFactor : 1;
 
-        // A focus in the off hand (an orb) adds a share of its own power to every spell the main hand casts, and quickens recovery.
-        public float SpellBoost => OffProfile is WeaponProfile o && o.FocusBoost > 0 && MainProfile.Ranged && MainProfile.Kind == DamageKind.Magic
-            ? o.Damage * o.FocusBoost : 0;
+        // A focus in the off hand (an orb) adds a share of its own power to every spell the main hand casts, and quickens mana's recovery.
+        public float SpellBoost => OffProfile is WeaponProfile o && o.FocusBoost > 0 && IsMagic ? o.Damage * o.FocusBoost : 0;
         public float RecoveryFactor => 1 + (OffProfile?.Recovery ?? 0);
-        // What one blow or shot of the main hand is worth before the chain or charge multiplies it.
-        public float MainDamage => MainProfile.Damage * MainProfile.Power + SpellBoost;
+        // What one blow or shot of the main hand is worth before the chain or charge multiplies it (a focus's own attacks are weak).
+        public float MainDamage => (MainProfile.Damage * MainProfile.Power + SpellBoost) * (IsMagic ? CombatTuning.MagicBasicFactor : 1);
 
         public (float reduction, float vigorPerDamage) Guard =>
             HasShield ? (CombatTuning.ShieldReduction, CombatTuning.ShieldVigorPerDamage)
@@ -215,8 +220,11 @@ namespace AdventurersGuild.Core
             weaponDamage <= CombatTuning.ReferenceDamage ? weaponDamage
             : CombatTuning.ReferenceDamage * (float)Math.Pow(weaponDamage / CombatTuning.ReferenceDamage, CombatTuning.PowerCurve);
 
-        public static float SwingTime(Loadout l) => CombatTuning.LightSwingTime / l.Speed;
-        public static float HeavyTime(Loadout l) => CombatTuning.HeavySwingTime / l.Speed;
+        public static float SwingTime(Loadout l) => CombatTuning.LightSwingTime / l.Speed * ShotTimeFactor(l);
+        public static float HeavyTime(Loadout l) => CombatTuning.HeavySwingTime / l.Speed * ShotTimeFactor(l);
+
+        // A bow or crossbow shoots for free, so each shot reloads longer (a magazine's price is its own reload, Weapon.cs).
+        static float ShotTimeFactor(Loadout l) => l.IsRanged && !l.IsMagic && l.MainProfile.Magazine == 0 ? CombatTuning.RangedShotTimeFactor : 1;
 
         // Seconds held → charge level: 0 still a basic attack, 1..ChargeLevels a heavy. Attack speed shortens the charge too.
         public static int ChargeLevel(float held, float speed)
@@ -229,8 +237,16 @@ namespace AdventurersGuild.Core
         public static float ChargeProgress(float held, float speed) =>
             Math.Clamp((held - CombatTuning.HoldThreshold) * speed / CombatTuning.ChargeTime, 0, 1);
 
-        public static float LightVigorCost(Loadout l) => CombatTuning.LightVigor * l.VigorFactor;
-        public static float HeavyVigorCost(Loadout l, int level) => (CombatTuning.HeavyVigor + CombatTuning.HeavyVigorPerLevel * (level - 1)) * l.VigorFactor;
+        // Shooting and casting a focus's own attack cost no vigor; skills will.
+        public static float LightVigorCost(Loadout l) => l.IsRanged ? 0 : CombatTuning.LightVigor * l.VigorFactor;
+        public static float HeavyVigorCost(Loadout l, int level) => l.IsRanged ? 0 : HeavyBase(level) * l.VigorFactor;
+        // A focus's basic attack is free; its charged spell spends mana, priced like a heavy blow's vigor.
+        public static float HeavyManaCost(Loadout l, int level) => l.IsMagic ? SkillManaCost(l, HeavyBase(level)) : 0;
+        static float HeavyBase(int level) => CombatTuning.HeavyVigor + CombatTuning.HeavyVigorPerLevel * (level - 1);
+
+        // The three foci differ: a wand attacks fastest (its Speed trait), an orb casts faster, a grimoire spends less mana.
+        public static float SkillManaCost(Loadout l, float cost) => l.MainProfile.Family == WeaponFamily.Grimoire ? cost * CombatTuning.GrimoireManaFactor : cost;
+        public static float CastTime(Loadout l, float time) => l.OffProfile?.Family == WeaponFamily.Orb ? time * CombatTuning.OrbCastFactor : time;
 
         // Step i (0-based) of the basic chain.
         public static Blow Light(Loadout l, int step)
@@ -325,7 +341,7 @@ namespace AdventurersGuild.Core
         }
     }
 
-    // Stamina: spent by attacks, dodges and blocked hits; comes back after a short pause.
+    // Stamina: spent by attacks, dodges and blocked hits; comes back after a short pause. The same pool, slower, is a mage's mana.
     public sealed class Vigor
     {
         public readonly float Max;
@@ -340,7 +356,7 @@ namespace AdventurersGuild.Core
             Current = Math.Max(0, Current - amount);
             lastSpend = now;
         }
-        // recovery: Loadout.RecoveryFactor (an orb in the off hand quickens it).
+        // recovery: a pace multiplier (mana: ManaRegenFactor × Loadout.RecoveryFactor, which an orb in the off hand raises).
         public void Tick(float dt, double now, bool blocking, float recovery = 1)
         {
             if (now - lastSpend < CombatTuning.VigorRegenDelay) return;

@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 // The player in the arena: first-person movement, the basic chain, charged heavies, block and parry, the dodge step,
-// health, vigor and statuses. Rules and numbers come from Core (CombatRules, CombatTuning); this turns input into them.
+// health, vigor (mana with a magic focus) and statuses. Rules and numbers come from Core (CombatRules, CombatTuning); this turns input into them.
 // Left click: a basic blow (clicks in a row chain up to three); held: charges a heavy, released: strikes. Right click held:
 // guard up; its first moment parries. Shift or Space: a quick step in the direction held (back if none).
 public sealed class ArenaPlayer : MonoBehaviour
@@ -19,6 +19,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     public Loadout Loadout { get; private set; }
     public Magazine Magazine { get; private set; } // the bolts of a repeating crossbow; null for everything else
     public readonly Vigor Vigor = new Vigor(CombatTuning.PlayerVigor);
+    public readonly Vigor Mana = new Vigor(CombatTuning.PlayerMana); // spent only with a magic focus in the main hand
     public readonly StatusSet Statuses = new StatusSet();
     public float Health { get; private set; } = CombatTuning.PlayerHealth;
     public bool GodMode;       // hits land and are shown but take no health (the scripted bot)
@@ -95,6 +96,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     {
         Health = CombatTuning.PlayerHealth;
         Vigor.Refill();
+        Mana.Refill();
         Magazine?.Refill();
         Statuses.Clear();
         Reset(Action.Idle);
@@ -149,7 +151,8 @@ public sealed class ArenaPlayer : MonoBehaviour
         double now = Time.timeAsDouble;
         var keyboard = Keyboard.current;
         var mouse = Mouse.current;
-        Vigor.Tick(dt, now, Blocking, Loadout?.RecoveryFactor ?? 1);
+        Vigor.Tick(dt, now, Blocking);
+        Mana.Tick(dt, now, false, CombatTuning.ManaRegenFactor * (Loadout?.RecoveryFactor ?? 1));
         if (Magazine != null && Magazine.Tick(dt)) Note?.Invoke($"cargador lleno: {Magazine.Loaded} virotes");
 
         // Statuses: burns and poison hurt; a shock stuns for an instant.
@@ -227,13 +230,13 @@ public sealed class ArenaPlayer : MonoBehaviour
 
     void StartSwing(int step, double now)
     {
-        if (!Vigor.CanAct) { Note?.Invoke("sin vigor"); return; }
+        if (!CanSwing) { Note?.Invoke("sin vigor"); return; }
         if (Magazine != null)
         {
             if (!Magazine.Fire()) return; // reloading: the click is lost
             if (Magazine.Reloading) Note?.Invoke($"cargador vacío: recargando ({Magazine.ReloadTime:0.0} s)");
         }
-        Vigor.Spend(CombatRules.LightVigorCost(Loadout), now);
+        if (!Loadout.IsRanged) Vigor.Spend(CombatRules.LightVigorCost(Loadout), now); // a spend of 0 would still hold back the regen
         Reset(Action.Swing);
         ComboStep = step % CombatTuning.ComboLength;
         actionLength = CombatRules.SwingTime(Loadout) / Statuses.SpeedFactor;
@@ -247,10 +250,11 @@ public sealed class ArenaPlayer : MonoBehaviour
 
     void Release(double now)
     {
-        if (!Vigor.CanAct) { Reset(Action.Idle); Note?.Invoke("sin vigor para el pesado"); return; }
+        bool magic = Loadout.IsMagic;
+        if (magic ? !Mana.CanAct : !CanSwing) { Reset(Action.Idle); Note?.Invoke(magic ? "sin maná para el hechizo cargado" : "sin vigor para el pesado"); return; }
         int level = Mathf.Max(1, ChargeLevel);
-        float cost = CombatRules.HeavyVigorCost(Loadout, level);
-        Vigor.Spend(cost, now);
+        float cost = magic ? CombatRules.HeavyManaCost(Loadout, level) : CombatRules.HeavyVigorCost(Loadout, level);
+        if (cost > 0) (magic ? Mana : Vigor).Spend(cost, now);
         Reset(Action.Heavy);
         actionLength = CombatRules.HeavyTime(Loadout) / Statuses.SpeedFactor;
         pendingBlow = CombatRules.Heavy(Loadout, level);
@@ -260,7 +264,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         Whiffed = false;
         Swung?.Invoke(pendingBlow.Hand, true);
         AimAssist(pendingBlow.Reach);
-        Note?.Invoke($"pesado nivel {level}: vigor −{cost:0}");
+        Note?.Invoke($"pesado nivel {level}: {(magic ? "maná" : "vigor")} −{cost:0}");
         arena.Fx.Whoosh(0.7f);
     }
 
@@ -278,7 +282,7 @@ public sealed class ArenaPlayer : MonoBehaviour
                 if (Progress >= 1)
                 {
                     int nextStep = (ComboStep + 1) % CombatTuning.ComboLength;
-                    if (buffered && Vigor.CanAct && (Magazine == null || Magazine.Ready)) StartSwing(nextStep, now);
+                    if (buffered && CanSwing && (Magazine == null || Magazine.Ready)) StartSwing(nextStep, now);
                     else { ComboStep = nextStep; comboUntil = Time.time + CombatTuning.ComboWindow; Reset(Action.Idle); }
                 }
                 break;
@@ -328,7 +332,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     {
         if (Loadout.IsRanged)
         {
-            Projectile.Fire(arena, Rig.Muzzle, AimDirection(b.Reach), b, Loadout.MainProfile.Family is WeaponFamily.Bow or WeaponFamily.Crossbow or WeaponFamily.RepeatingCrossbow);
+            Projectile.Fire(arena, ShotOrigin(), cam.forward, b,Loadout.MainProfile.Family is WeaponFamily.Bow or WeaponFamily.Crossbow or WeaponFamily.RepeatingCrossbow);
             arena.Fx.Whoosh(1.4f);
             return 1;
         }
@@ -361,17 +365,16 @@ public sealed class ArenaPlayer : MonoBehaviour
         return hits;
     }
 
-    // Straight ahead, or at the body of an enemy close to the crosshair.
-    Vector3 AimDirection(float range)
-    {
-        var dir = cam.forward;
-        var target = arena.NearestInCone(cam.position, dir, range, 8);
-        return target ? (target.Center - cam.position).normalized : dir;
-    }
+    // No lock-on: a shot leaves at the muzzle's depth on the line through the crosshair, so it goes exactly where the player looks.
+    Vector3 ShotOrigin() => cam.position + cam.forward * Vector3.Dot(Rig.Muzzle - cam.position, cam.forward);
 
-    // A slight turn towards the nearest enemy in front when a blow starts.
+    // A shot or a focus's basic attack needs no vigor.
+    bool CanSwing => Loadout.IsRanged || Vigor.CanAct;
+
+    // Melee only: a slight turn towards the nearest enemy in front when a blow starts.
     void AimAssist(float reach)
     {
+        if (Loadout.IsRanged) return;
         var target = arena.NearestInCone(cam.position, Forward, reach + 2, CombatTuning.AimAssistAngle);
         if (!target) return;
         var d = target.transform.position - transform.position;

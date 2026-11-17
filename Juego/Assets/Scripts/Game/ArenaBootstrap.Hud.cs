@@ -117,14 +117,19 @@ public sealed partial class ArenaBootstrap
             string bolts = mag.Reloading ? $"RECARGANDO  {mag.ReloadLeft:0.0} s" : $"VIROTES  {mag.Loaded}/{mag.Size}";
             Bar(new Rect(350, h - 72, 180, 18), mag.Reloading ? 1 - mag.ReloadLeft / mag.ReloadTime : mag.Loaded / (float)mag.Size, new Color(0.75f, 0.55f, 0.2f), bolts);
         }
-        else if (l.SpellBoost > 0)
-            GUI.Label(new Rect(350, h - 72, 420, 22), $"Orbe: hechizos +{l.SpellBoost:0.#} · vigor ×{l.RecoveryFactor:0.##}", small);
+        else if (l.IsMagic)
+        {
+            Bar(new Rect(350, h - 72, 180, 18), Player.Mana.Current / Player.Mana.Max, new Color(0.25f, 0.45f, 0.9f), $"MANÁ  {Player.Mana.Current:0}/{Player.Mana.Max:0}");
+            if (l.SpellBoost > 0) GUI.Label(new Rect(540, h - 72, 420, 22), $"Orbe: hechizos +{l.SpellBoost:0.#} · maná ×{l.RecoveryFactor:0.##}", small);
+        }
         GUI.Label(new Rect(20, h - 48, 700, 22), $"[{LoadoutIndex + 1}] {LoadoutNames[LoadoutIndex]}: {DisplayText.WeaponName(l.Main)} [{DisplayText.Of(l.Main.Rarity)}]"
             + (l.Off != null ? $" + {DisplayText.WeaponName(l.Off)} [{DisplayText.Of(l.Off.Rarity)}]" : "") + $"   velocidad {l.Speed:0.00}", small);
         if (ShowNumbers)
         {
             var m = l.MainProfile;
-            GUI.Label(new Rect(20, h - 28, 900, 22), $"daño {l.MainDamage:0.#} {KindName(m.Kind)}" + (m.Area > 0 ? $" (área {m.Area:0.#} m)" : "") + $" · alcance {m.Reach:0.#} m · golpe {CombatRules.LightVigorCost(l):0} vigor · pesado {CombatRules.HeavyVigorCost(l, 1):0}-{CombatRules.HeavyVigorCost(l, CombatTuning.ChargeLevels):0} · guardia {l.Guard.reduction:P0}"
+            GUI.Label(new Rect(20, h - 28, 900, 22), $"daño {l.MainDamage:0.#} {KindName(m.Kind)}" + (m.Area > 0 ? $" (área {m.Area:0.#} m)" : "") + $" · alcance {m.Reach:0.#} m"
+                + (l.IsMagic ? $" · básico gratis · cargado {CombatRules.HeavyManaCost(l, 1):0}-{CombatRules.HeavyManaCost(l, CombatTuning.ChargeLevels):0} maná"
+                    : $" · golpe {CombatRules.LightVigorCost(l):0} vigor · pesado {CombatRules.HeavyVigorCost(l, 1):0}-{CombatRules.HeavyVigorCost(l, CombatTuning.ChargeLevels):0}") + $" · guardia {l.Guard.reduction:P0}"
                 + (l.OffProfile is WeaponProfile o && o.Power > 0 ? $" · secundaria {o.Damage * CombatTuning.OffHandShare:0.#}" : ""), small);
         }
 
