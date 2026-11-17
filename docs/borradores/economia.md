@@ -363,3 +363,11 @@ Sin aprobar; anotado tal como lo dictó.
 - El balance de la compra de sobrantes abarca **armas y recursos**, y se decide mirando la economía entera, no como un parche.
 
 Por decidir: margen del artesano sobre los insumos; precio de importación de la Corona frente al de botín; cuánto ocupa un insumo menor en la mochila.
+
+## Oficios de servicio y negocios de jugadores (anotado el 2026-11-17, sin aprobar)
+Dictado por el autor. Principio: **todo tiene que ser comercio**. El jugador es el aventurero que se busca la vida: más poder, más riqueza, más influencia o más fama.
+- **Peluquero / barbero** (un solo oficio): un jugador le corta el pelo y la barba a otro por un pago. Es la vía dentro del juego para cambiar peinado y barba (ver `creacion_personaje.md`).
+- **Hasta dos oficios por jugador** (por ejemplo, herrero y peluquero).
+- **NPC de la Corona para cubrir faltantes**: si en un pueblo no hay quien haga un oficio, o hay muy pocos y se conectan poco, el líder del gremio o el gobernador del lugar puede pedirle a la Corona un NPC que lo cubra. El NPC no tiene local propio: atiende dentro del gremio, hasta que se quede definitivamente o hasta que jugadores ocupen ese lugar.
+- **Negocios con dueño**: un jugador puede ser dueño de un restaurante, una tienda o una cafetería. Contrata jugadores (meseros, con pago por trabajo diario) o NPC, para que el negocio funcione medio automatizado mientras él es el dueño.
+- Falta definir: quién detecta el faltante y con qué umbral; costo de pedir el NPC; qué gana un jugador empleado; cómo se evita que los NPC desplacen a los jugadores.
