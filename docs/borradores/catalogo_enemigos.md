@@ -316,7 +316,9 @@ Dos niveles: **familia** (la capa más alta de identidad de pelea) → **especie
 
 **Jefe: Gran Pontífice.** Voz en trance que levanta a sus caídos; aprende a proteger a los cantores. Inteligencia alta.
 
-#### 2.4.3 Demonios — *propuesta, formato corto*
+### 2.5 Demonios — familia propia (decidido por el autor, 2026-11-17)
+
+Familia aparte de los no-muertos y corruptos: dentro hay muchas criaturas distintas y el Rey Demonio es su cabecilla. Por ahora en formato corto; falta ampliarla a especies con 5 variantes y su texto de "qué comparte la familia". El árbol y las tablas de arriba todavía la muestran dentro de 2.4.
 **Forma de pelear.** Criaturas del miasma de aspecto humano o bestial, **hechiceros y acosadores**: castigan el descuido con control y drenaje desde lejos o por sorpresa; no aguantan el cuerpo a cuerpo largo. Van en **una línea por demonio** (sin 5 variantes completas; el autor los irá creando); su magia es **de cuerpo o de pacto**, no estudiada.
 **Perfil común.** Mov.: vuelo corto o paso ágil · Dist.: media-lejos · Agresividad: golpe y retirada · Evasividad: 2 · Herido: se disuelve en humo y reaparece · Débil: luz y metal bendito.
 
@@ -332,7 +334,7 @@ Dos niveles: **familia** (la capa más alta de identidad de pelea) → **especie
 
 ---
 
-### 2.5 Combinaciones: familia primaria y etiqueta secundaria
+### 2.6 Combinaciones: familia primaria y etiqueta secundaria
 
 **Regla.** Una criatura tiene **una familia primaria**, que fija su forma de pelear (los 8 campos del §1.1), y puede llevar **una etiqueta secundaria** de otra familia, que **suma rasgos y debilidades sin cambiar el estilo**. La etiqueta se tira como el elemento o el rasgo actual (`Feature`, con pares prohibidos en `Forbidden`); no copia el perfil de la otra familia.
 
@@ -397,3 +399,8 @@ Ejemplos:
 4. **Sectarios.** ¿Se listan en Corruptos (como ahora) o en Humanoides con etiqueta corrupta? Cambia solo dónde se busca, no el comportamiento.
 5. **Elementales verdaderos.** Reservados para más adelante como escalón superior; falta decir desde qué tier.
 6. **Demonios en formato corto.** Una línea por demonio por ahora; ¿se amplía a 5 variantes por especie?
+
+### Respuestas del autor (2026-11-17)
+- **Demonios:** familia propia (duda 2 resuelta).
+- **Slimes:** no son bestias (las bestias son animales reconocibles: jabalí, serpiente, araña, murciélago, lobo) ni van en Naturaleza. Van en una familia nueva de criaturas de fantasía que no son animales, junto con otros enemigos que no se parecen a los slimes. Sin nombre todavía.
+- **Nombre de la familia de naturaleza:** sin decidir.
