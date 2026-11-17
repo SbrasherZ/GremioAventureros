@@ -72,6 +72,7 @@ Meta: un streamer con su comunidad, en línea.
 - PvP: duelos, torneos en la arena y misiones opuestas de guerra (escolta contra asalto)
 - Gobierno: leyes locales, Gobernante suplente
 - Desbordes de mazmorras, historia de los items, placa compartible
+- Armas de cristal de núcleo y la clase Artillero (Tirador)
 - Kick y YouTube
 - Lanzamiento en Steam
 

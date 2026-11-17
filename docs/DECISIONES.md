@@ -56,6 +56,7 @@ Una línea por decisión, con el motivo. Si algo cambia, se agrega una entrada n
 | 2026-11-17 | El precio de la parcela lo fija el Jefe; el valor por defecto del prototipo (10 de plata) se mantiene | La simulación mide NPC que encadenan misiones; un jugador real compra más lento porque gasta tiempo en la mazmorra, en lo social, en armarse y en comer y beber |
 | 2026-11-17 | El mundo (continente, reinos, capitales, instituciones, nombres) lo define el asistente; queda escrito en `MUNDO.md` | Delegado por el autor: "los nombres de cada reino y lo necesario de info para que lean, eso lo creas vos" |
 | 2026-11-17 | Las decisiones pendientes sobre habilidades quedan para después | Pedido del autor |
+| 2026-11-17 | Armas de fuego: no en el lanzamiento. Llegan en una actualización, impulsadas por cristal de núcleo (no pólvora), como tecnología de Marhold y ligadas a una clase de Artillero del Tirador | Evita pisarse con las ballestas y cambiar el tono; el cristal de núcleo las hace propias de este mundo y da contenido para volver |
 
 ## Riesgos a vigilar
 - El combate con parry y reacción, en primera persona y en línea, es el tipo más exigente: depende de animaciones de calidad, de enemigos con buen comportamiento y de una red con poca latencia.
