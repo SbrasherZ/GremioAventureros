@@ -73,7 +73,29 @@ Es un solo juego con dos licencias: la de Jefe desbloquea la gestión.
   - **Estrés** (propuesto, sin confirmar): solo para aventureros NPC, ligado a sus rasgos.
 - **Negocios y licencias**: el gremio tiene una taberna propia, simple. Los jugadores pueden abrir su negocio comprando al gremio una licencia por rubro (taberna, restaurante, herrería…). Sin licencia pueden vender en la calle, uno a uno o con un puesto pequeño. El local con licencia tiene ventajas: más visibilidad, vitrinas y almacén.
 - **Gobierno**: el Jefe del gremio es la autoridad que el rey designó sobre ese poblado y puede dictar leyes locales (impuestos, normas de comercio). Puede nombrar un **Gobernante** que lo reemplace cuando se ausenta, con casi los mismos poderes sobre el poblado pero sin manejar el gremio; la última palabra es siempre del Jefe. Todos responden a un rey NPC por reino, cuyas decisiones (guerras, pedidos, eventos) las controla el desarrollador.
-- **Clases**: 3 o 4 al inicio (guerrero, mago, arquero, sanador); más en actualizaciones.
+- **Clases** (provisional; se ajusta hasta la beta). El cristal del gremio muestra las clases base y el jugador elige; no hay estadísticas fijas que lo limiten. Ocho bases y no habrá más clases iniciales. Cada base se divide en 2 vías (la forma de combatir: atributo, armas y estilo) y cada vía en 2 especializaciones. Se juega la base en F y E, se elige vía al ascender a D, especialización al ascender a B, y la maestría llega en S. Además hay una clase oculta híbrida por base, que se abre por cómo se juega.
+
+  | Base | Vía | Especializaciones |
+  |---|---|---|
+  | Guerrero | Fuerza | Berserker · Gladiador |
+  | | Técnica | Espadachín · Samurái |
+  | Caballero | Escudo | Templario · Guardia real |
+  | | Juramento | Paladín · Caballero oscuro |
+  | Luchador | Disciplina | Monje · Puño espiritual |
+  | | Instinto | Pugilista · Luchador bestial |
+  | Ladrón | Filo | Asesino · Duelista |
+  | | Engaño | Envenenador · Infiltrador |
+  | Tirador | Precisión | Francotirador · Trampero (trampas y movilidad: saltos largos) |
+  | | Naturaleza | Domador · Tirador mágico (magia natural: hiedras, plantas venenosas) |
+  | Hechicero | Saber | Elemental · Arcano |
+  | | Arte | Ilusionista · Bardo |
+  | Brujo | Muerte | Nigromante · Maldecidor |
+  | | Pacto | Invocador (criaturas que pelean por él) · Poseído (el ente entra en él) |
+  | Sanador | Gracia | Clérigo (cura) · Heraldo (bonos) |
+  | | Juicio | Inquisidor (cura haciendo daño) · Mártir (recibe el daño ajeno) |
+
+  Ocultas en borrador: Espadachín mágico (Guerrero), Sombra (Ladrón). Regla: dos especializaciones de una misma vía deben poder describirse con frases distintas.
+- **Armaduras**: la ligera no penaliza; la media reduce la velocidad de ataque; la pesada reduce la velocidad de ataque y de movimiento, compensable con habilidades. La vía no prohíbe equipo, da bonos: las dos vías del Guerrero pueden usar armadura media.
 - **Economía**: cerrada, sin dinero real. Comercio entre jugadores y tiendas del gremio.
 - **Continente y reinos**: mapa compartido como tablero (datos, no un mundo 3D común). Cada gremio pertenece a un reino. Guerras y disputas son eventos de servidor por temporadas; un mensajero del rey pide aventureros para misiones especiales.
 - **Visitar otros gremios**: se puede tomar misiones en cualquier gremio del reino; el anfitrión cobra comisión.

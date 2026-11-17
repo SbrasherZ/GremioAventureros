@@ -52,6 +52,7 @@ Una línea por decisión, con el motivo. Si algo cambia, se agrega una entrada n
 ## Abiertas
 | Tema | Opciones | Estado |
 |---|---|---|
+| Sistema de clases (el autor lo está pensando) | Dirección del autor: el cristal ofrece clases base y el jugador **elige** (sin estadísticas fijas que limiten). **Ocho bases confirmadas, sin más clases iniciales**: Guerrero, Caballero, Luchador, Ladrón, Tirador, Hechicero, Brujo, Sanador (el Bardo va dentro de Hechicero). Estructura en borrador: cada base se divide en 2 vías y cada vía en 2 especializaciones (16 vías, 32 especializaciones), más una clase oculta híbrida por base. Propuesta de referencia en `investigacion/clases.md` | Árbol provisional aceptado el 2026-11-17 (ver DISENO.md); se revisa hasta la beta. Faltan: las ocho ocultas, si la vía se puede cambiar, y los números de armaduras |
 | Qué recibe quien entra con el código del gremio | Título, estandarte, cosmético, objeto inicial | Sin definir; no debe dar ventaja de poder |
 | Castigo por muerte | Perder lo que se llevaba a la misión; seguros del gremio | Propuesta, sin confirmar |
 | Nombre del juego | — | Sin definir |
