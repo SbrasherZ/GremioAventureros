@@ -95,10 +95,23 @@ Es un solo juego con dos licencias: la de Jefe desbloquea la gestión.
   | | Juicio | Inquisidor (cura haciendo daño) · Mártir (recibe el daño ajeno) |
 
   Ocultas en borrador: Espadachín mágico (Guerrero), Sombra (Ladrón). Regla: dos especializaciones de una misma vía deben poder describirse con frases distintas.
+- **Estadísticas**: siete, repartidas **a mano** por el jugador, con libertad total para armar su personaje.
+
+  | Estadística | Efecto |
+  |---|---|
+  | Fuerza | daño con armas pesadas, bloqueo, peso que se puede cargar |
+  | Destreza | velocidad de ataque, precisión, esquiva, daño con armas ligeras y arcos |
+  | Inteligencia | poder de la magia ofensiva, maná máximo |
+  | Sabiduría | poder de curación, regeneración de maná, resistencia a magia y maldiciones |
+  | Constitución | vida, aguante, resistencia a veneno y a la fatiga |
+  | Carisma | cantidad y fuerza de invocaciones y mascotas, alcance de bonos al grupo, precios con mercaderes NPC que llegan de otros reinos. No afecta el comercio entre jugadores, que se negocia entre personas |
+  | Suerte | golpes críticos (poco), calidad del botín y grado al forjar (más) |
+
+  Los viewers del chat no reparten puntos: eligen clase y reciben un personaje con reparto por defecto. La personalización completa es parte de lo que desbloquea la licencia de Aventurero.
 - **Armaduras**: la ligera no penaliza; la media reduce la velocidad de ataque; la pesada reduce la velocidad de ataque y de movimiento, compensable con habilidades. La vía no prohíbe equipo, da bonos: las dos vías del Guerrero pueden usar armadura media.
 - **Economía**: cerrada, sin dinero real. Comercio entre jugadores y tiendas del gremio.
 - **Continente y reinos**: mapa compartido como tablero (datos, no un mundo 3D común). Cada gremio pertenece a un reino. Guerras y disputas son eventos de servidor por temporadas; un mensajero del rey pide aventureros para misiones especiales.
-- **Visitar otros gremios**: se puede tomar misiones en cualquier gremio del reino; el anfitrión cobra comisión.
+- **Visitar otros gremios**: se puede tomar misiones en cualquier gremio del reino; el anfitrión cobra comisión. Un jugador también puede viajar al poblado de otro gremio para visitarlo, comerciar o ver sus misiones (turismo entre poblados).
 - **Código de gremio**: cada gremio tiene un código para entrar y es público o privado (solo con código). Quien entra con el código queda como miembro y recibe un distintivo de ese gremio.
 - **Cola de entrada**: el cupo del gremio crece con sus mejoras; la cola avanza cuando los grupos parten.
 

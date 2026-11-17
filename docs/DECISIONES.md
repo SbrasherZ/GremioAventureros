@@ -42,6 +42,9 @@ Una línea por decisión, con el motivo. Si algo cambia, se agrega una entrada n
 | 2026-11-17 | Sistema de clases: fusión de Shangri-La Frontier, Overgeared y Konosuba | Pedido del autor; ver `investigacion/clases.md` |
 | 2026-11-17 | Linaje: varios personajes por jugador, cada uno con una sola identidad de clase, que comparten casa, banco y reputación | Conserva la identidad del personaje sin obligar a empezar de cero para probar otra clase |
 | 2026-11-17 | Nombre de aventurero público y nombre de origen (con apellido del linaje) privado, revelable a voluntad | Identidad de aventurero al estilo isekai; el apellido oculto permite personajes secundarios anónimos |
+| 2026-11-17 | Siete estadísticas (Fuerza, Destreza, Inteligencia, Sabiduría, Constitución, Carisma, Suerte) repartidas a mano | Libertad total para armar el personaje |
+| 2026-11-17 | Los viewers del chat solo eligen clase y juegan con reparto por defecto | La personalización completa es un motivo para comprar la licencia |
+| 2026-11-17 | Carisma no afecta el comercio entre jugadores; sí a mercaderes NPC de otros reinos, invocaciones y bonos de grupo | Los precios entre jugadores se negocian entre personas |
 
 ## Riesgos a vigilar
 - Se agregan sistemas más rápido de lo que se juegan: probar cada tanda antes de sumar otra.
