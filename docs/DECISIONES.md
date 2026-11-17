@@ -37,6 +37,7 @@ Una línea por decisión, con el motivo. Si algo cambia, se agrega una entrada n
 | 2026-11-17 | Mazmorras en grupo de hasta 4; acceso a misiones de ±1 rango; cada mazmorra con dificultad y precio propios, tasados por la Corona | Pedido del autor; la probabilidad depende del poder del grupo y sus armas |
 | 2026-11-17 | Hambre y sed solo para jugadores activos, no para viewers del chat | Sostienen el rol y el comercio (tabernas) sin cargar al viewer gratuito |
 | 2026-11-17 | Licencias de negocio por rubro vendidas por el gremio; sin licencia solo venta callejera o puesto pequeño | Ingreso para el gremio y motivo para invertir en un local |
+| 2026-11-17 | Descanso acumulado y fatiga para el jugador; la fatiga baja bien alimentado y con poca actividad, y con objetos o servicios | Evita encadenar mazmorras sin dejar al jugador sin nada que hacer en el pueblo |
 
 ## Riesgos a vigilar
 - Se agregan sistemas más rápido de lo que se juegan: probar cada tanda antes de sumar otra.

@@ -65,8 +65,8 @@ Es un solo juego con dos licencias: la de Jefe desbloquea la gestión.
 - **Placa de aventurero compartible**: imagen con nombre, rango, gremio y mejor arma, para publicar fuera del juego.
 - **Necesidades del personaje**: solo para jugadores activos (licencia de Aventurero), no para los viewers del chat.
   - **Hambre y sed**: existen para dar vida al rol y mover el comercio; son la razón de ser de tabernas y restaurantes. Las comidas y bebidas dan bonos.
-  - **Descanso** (propuesto, sin confirmar): bono acumulado mientras el personaje está desconectado en su carpa o casa, mayor cuanto mejor es la vivienda. Reemplaza al sueño.
-  - **Fatiga** (propuesta, sin confirmar): sube con cada mazmorra y baja comiendo y descansando; marca el ritmo entre salidas.
+  - **Descanso**: bono acumulado mientras el personaje está desconectado en su carpa o casa, mayor cuanto mejor es la vivienda. Reemplaza al sueño.
+  - **Fatiga**: sube con cada mazmorra y marca el ritmo entre salidas, para que nadie encadene mazmorras sin parar. Se recupera estando bien alimentado y con poca actividad (pasear por el pueblo, comerciar, trabajar en un oficio liviano), sin obligar a quedarse quieto. También hay objetos y servicios que la reducen (comidas especiales, baños, posada).
   - **Estrés** (propuesto, sin confirmar): solo para aventureros NPC, ligado a sus rasgos.
 - **Negocios y licencias**: el gremio tiene una taberna propia, simple. Los jugadores pueden abrir su negocio comprando al gremio una licencia por rubro (taberna, restaurante, herrería…). Sin licencia pueden vender en la calle, uno a uno o con un puesto pequeño. El local con licencia tiene ventajas: más visibilidad, vitrinas y almacén.
 - **Gobierno**: el Jefe del gremio es la autoridad que el rey designó sobre ese poblado y puede dictar leyes locales (impuestos, normas de comercio). Puede nombrar un **Gobernante** que lo reemplace cuando se ausenta, con casi los mismos poderes sobre el poblado pero sin manejar el gremio; la última palabra es siempre del Jefe. Todos responden a un rey NPC por reino, cuyas decisiones (guerras, pedidos, eventos) las controla el desarrollador.
