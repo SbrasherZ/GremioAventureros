@@ -11,7 +11,7 @@ public partial class GuildBootstrap
     static readonly (FurnitureType model, Building? building, int cost, string effect)[] Catalog =
     {
         (FurnitureType.TableSet, Building.Table, 0, "+2 de cupo: se invocan más aventureros"),
-        (FurnitureType.MissionBoard, Building.MissionBoard, 0, "+20 % de recompensa en las misiones"),
+        (FurnitureType.MissionBoard, Building.MissionBoard, 0, "+20 % de recompensa y +1 mazmorra al día"),
         (FurnitureType.Crystal, Building.AppraisalCrystal, 0, "+15 % de acierto al tasar armas y mazmorras"),
         (FurnitureType.Bar, Building.Tavern, 0, "+5 % de margen sobre los contratos de la Corona"),
         (FurnitureType.Chair, null, 10, null),
@@ -50,14 +50,34 @@ public partial class GuildBootstrap
         hall = GuildHall.Build(seed, hallTaken);
     }
 
-    void Place(int entry, Vector3 position, Quaternion rotation, int seed)
+    void Place(int entry, Vector3 position, Quaternion rotation, int seed) => placed.Add((entry, seed, Make(entry, position, rotation, seed)));
+
+    // Mission boards carry one paper notice per contract of the Crown still open.
+    GameObject Make(int entry, Vector3 position, Quaternion rotation, int seed)
     {
         var model = Catalog[entry].model;
-        var piece = Furniture.Create(model, seed, style);
+        var piece = Furniture.Create(model, seed, style, notices: model == FurnitureType.MissionBoard ? guild.OpenContracts : -1);
         piece.name = NameOf(entry);
         if (Furniture.TakesFloor(model)) Furniture.AddCollider(piece);
         piece.transform.SetPositionAndRotation(position, rotation);
-        placed.Add((entry, seed, piece));
+        return piece;
+    }
+
+    int shownNotices = -1;
+
+    // Rebuilt only when the number of open contracts changes (one taken, or the morning's batch).
+    void RefreshBoards()
+    {
+        int open = guild.OpenContracts;
+        if (open == shownNotices) return;
+        shownNotices = open;
+        for (int i = 0; i < placed.Count; i++)
+        {
+            var (entry, seed, piece) = placed[i];
+            if (Catalog[entry].model != FurnitureType.MissionBoard) continue;
+            placed[i] = (entry, seed, Make(entry, piece.transform.position, piece.transform.rotation, seed));
+            Destroy(piece);
+        }
     }
 
     void SetBuildMode(bool active)

@@ -89,7 +89,8 @@ public static partial class Furniture
 
     // mounted: hung on a wall (banner, torch) instead of standing on the floor; the back is then at z = 0, the front towards -z.
     // Pieces meant for walls (bookcase, hearth) always have their back at z = 0; the rest are centred on the origin.
-    public static GameObject Create(FurnitureType type, int seed, FurnitureStyle style, bool mounted = false)
+    // notices: how many paper notices a mission board carries (the open contracts); -1: as many as its seed says.
+    public static GameObject Create(FurnitureType type, int seed, FurnitureStyle style, bool mounted = false, int notices = -1)
     {
         var k = new FurnitureKit(seed, style, mounted);
         switch (type)
@@ -99,7 +100,7 @@ public static partial class Furniture
             case FurnitureType.Chair: Chair(k); break;
             case FurnitureType.Bench: Bench(k); break;
             case FurnitureType.Counter: Counter(k); break;
-            case FurnitureType.MissionBoard: MissionBoard(k); break;
+            case FurnitureType.MissionBoard: MissionBoard(k, notices); break;
             case FurnitureType.Bookcase: Bookcase(k); break;
             case FurnitureType.Barrel: Barrels(k); break;
             case FurnitureType.Crate: Crates(k); break;

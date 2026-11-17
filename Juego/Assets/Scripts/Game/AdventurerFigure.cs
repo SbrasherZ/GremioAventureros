@@ -1,0 +1,458 @@
+using System.Collections.Generic;
+using AdventurersGuild.Core;
+using UnityEngine;
+using static ProceduralMesh;
+
+// What a figure wears: the 8 base classes (same order as AdventurerClass) and the guild's own staff.
+public enum Attire { Warrior, Knight, Brawler, Thief, Marksman, Sorcerer, Warlock, Healer, Receptionist }
+
+// A stylised person built from code, no rig: head, torso, arms and legs on pivots that turn to walk, breathe and gesture,
+// dressed by class (AdventurerFigure.Outfits.cs) and holding the adventurer's real weapons. Same seed, same person.
+// Lives on the NPC's root, which stays 1 m above the floor as the old capsule's centre did; the body hangs 1 m below it.
+// Every part is merged into one mesh per material per body part, with shared materials; nothing has a collider.
+public partial class AdventurerFigure : MonoBehaviour
+{
+    // Joints of the base 1.8 m figure, in metres above the floor; the whole body scales to the person's height.
+    public const float BaseHeight = 1.8f;
+    const float HipY = 0.92f, SpineY = 0.95f, WaistY = 1.0f, ShoulderY = 1.445f, NeckY = 1.56f, ArmReach = 0.6f;
+    const float MaxSwing = 26, StepLength = 0.72f, RootHeight = 1;
+    const float MinTilt = 32, ShieldTurn = 20; // degrees: blades carried low lean back at least this much; shields turn this far forward
+
+    Transform body, hips, torso, head, flapFront, flapBack, tagRoot;
+    readonly Transform[] arms = new Transform[2], legs = new Transform[2], hands = new Transform[2], handMeshes = new Transform[2]; // 0 right (main), 1 left
+    readonly float[] armPose = new float[2], armSwing = new float[2], armRoll = new float[2];
+    readonly List<GameObject> held = new List<GameObject>();
+    Weapon heldMain, heldOff;
+    MeshRenderer badge;
+    Rank? badgeRank;
+    NameTag nameTag;
+    string tagName;
+    bool tagViewer;
+    float scale = 1, legSwing = 1, yaw, yawSpeed, targetYaw, phase, walk, idleSeed, gestureClock, gesturePeriod, gesture = -1, lookYaw;
+    Vector3 lastPosition;
+
+    public bool Visible => body.gameObject.activeSelf;
+    public float Height { get; private set; }  // of the person, in metres
+    public float Top { get; private set; }     // of the figure with its headwear, above the floor
+    public Vector3 TagTop => tagRoot.position + Vector3.up * 0.22f; // where a speech bubble sits: just over the name
+
+    // An adventurer, looking the same every time from their user id (a viewer) or their name.
+    public static AdventurerFigure Create(Transform root, Adventurer a)
+    {
+        var f = root.gameObject.AddComponent<AdventurerFigure>();
+        f.Build((Attire)(int)a.Class, SaveFormat.StableHash(a.ViewerId ?? a.Name));
+        f.tagName = a.Name;
+        f.tagViewer = a.ViewerId != null;
+        f.Sync(a);
+        return f;
+    }
+
+    // A member of the guild's staff (no rank, no weapons): a name tag of their own colour.
+    public static AdventurerFigure CreateStaff(Transform root, Attire attire, int seed, string label)
+    {
+        var f = root.gameObject.AddComponent<AdventurerFigure>();
+        f.Build(attire, seed);
+        f.nameTag = NameTag.Create(f.tagRoot, label, null, NameTag.StaffColor);
+        return f;
+    }
+
+    // Follows the adventurer: rank badge, name tag and the weapons in hand, rebuilt only when they change (loot, defeat).
+    public void Sync(Adventurer a)
+    {
+        if (badgeRank != a.Rank)
+        {
+            badgeRank = a.Rank;
+            badge.sharedMaterial = RankFinish(a.Rank).Material;
+            if (nameTag) Destroy(nameTag.gameObject);
+            nameTag = NameTag.Create(tagRoot, tagName, a.Rank.ToString(), tagViewer ? NameTag.ViewerColor : NameTag.GuildColor);
+        }
+        if (a.MainHand != heldMain || a.OffHand != heldOff) Equip(a.MainHand, a.OffHand);
+    }
+
+    public void Show(bool visible)
+    {
+        body.gameObject.SetActive(visible);
+        tagRoot.gameObject.SetActive(visible);
+    }
+
+    // A small gesture now (a raised hand), e.g. when the receptionist decides.
+    public void Gesture() => gesture = 0;
+
+    // Turns at once to a world heading in degrees (0: +z), e.g. to stand someone for a picture.
+    public void FaceNow(float worldYaw)
+    {
+        yaw = targetYaw = worldYaw;
+        yawSpeed = 0;
+        Tick(0, null, false);
+    }
+
+    // Once per frame after moving. face: what to turn to when standing still (null: keep facing); waiting: in a queue
+    // or a party line, where they gesture now and then.
+    public void Tick(float dt, Vector3? face, bool waiting)
+    {
+        var p = transform.position;
+        var step = p - lastPosition;
+        lastPosition = p;
+        step.y = 0;
+        float speed = dt > 0 ? step.magnitude / dt : 0;
+        bool walking = speed > 0.2f;
+        if (walking) targetYaw = Mathf.Atan2(step.x, step.z) * Mathf.Rad2Deg;
+        else if (face is Vector3 f)
+        {
+            var d = f - p;
+            if (d.x * d.x + d.z * d.z > 0.01f) targetYaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+        }
+        if (dt > 0) yaw = Mathf.SmoothDampAngle(yaw, targetYaw, ref yawSpeed, 0.12f, 900, dt); // frozen (time scale 0): keeps the pose
+        body.rotation = Quaternion.Euler(0, yaw, 0); // world yaw: the root's own rotation plays no part
+
+        walk = Mathf.MoveTowards(walk, walking ? 1 : 0, dt * 5);
+        if (walking) phase += step.magnitude / (StepLength * scale) * Mathf.PI;
+        else if (walk == 0) phase = 0;
+        float swing = Mathf.Sin(phase) * MaxSwing * walk; // > 0: the left leg forward, the right arm forward
+        float left = swing * legSwing, right = -swing * legSwing;
+        legs[1].localRotation = Quaternion.Euler(-left, 0, 0);
+        legs[0].localRotation = Quaternion.Euler(-right, 0, 0);
+        // The hips dip as the legs open, so both feet stay on the floor (straight legs, no knees).
+        body.localPosition = new Vector3(0, -RootHeight - HipY * scale * (1 - Mathf.Cos(Mathf.Abs(left) * Mathf.Deg2Rad)), 0);
+        if (flapFront) flapFront.localRotation = Quaternion.Euler(-0.9f * Mathf.Max(0, Mathf.Max(left, right)), 0, 0);
+        if (flapBack) flapBack.localRotation = Quaternion.Euler(0.9f * Mathf.Max(0, -Mathf.Min(left, right)), 0, 0);
+
+        // Idle: breathing, a slow sway and a look around; in a line, a raised hand now and then.
+        float t = Time.time + idleSeed;
+        float still = 1 - walk;
+        if (waiting && !walking)
+        {
+            gestureClock += dt;
+            if (gestureClock > gesturePeriod) { gestureClock = 0; gesture = 0; }
+        }
+        float g = 0;
+        if (gesture >= 0)
+        {
+            gesture += dt / 1.4f;
+            g = gesture >= 1 ? 0 : Mathf.Sin(gesture * Mathf.PI);
+            if (gesture >= 1) gesture = -1;
+        }
+        lookYaw = Mathf.Lerp(lookYaw, still * 14 * Mathf.Sin(t * 0.31f) * Mathf.Sin(t * 0.13f + 1), dt * 2);
+        torso.localRotation = Quaternion.Euler(still * 1.2f * Mathf.Sin(t * 1.7f), -swing * 0.12f, still * 1.3f * Mathf.Sin(t * 0.6f));
+        head.localRotation = Quaternion.Euler(-g * 10 + still * 1.5f * Mathf.Sin(t * 1.7f + 0.5f), lookYaw, 0);
+        for (int i = 0; i < 2; i++)
+        {
+            float forward = armPose[i] + (i == 0 ? swing : -swing) * 0.7f * armSwing[i] + (i == 0 ? g * 62 : 0);
+            float breath = still * 1.5f * Mathf.Sin(t * 1.7f);
+            arms[i].localRotation = Quaternion.Euler(-forward, 0, armRoll[i] + (i == 0 ? breath : -breath));
+        }
+    }
+
+    // ---------- Skeleton ----------
+
+    void Build(Attire attire, int seed)
+    {
+        Init();
+        var look = Look.Of(attire, seed);
+        Height = look.Height;
+        scale = look.Height / BaseHeight;
+        idleSeed = (seed % 1000) * 0.37f;
+        gesturePeriod = 4 + (seed % 7) * 0.5f;
+        gestureClock = (seed % 5) * 0.8f;
+        float w = look.Width;
+
+        body = Node("Cuerpo", transform, new Vector3(0, -RootHeight, 0));
+        body.localScale = Vector3.one * scale;
+        hips = Node("Cadera", body, new Vector3(0, HipY, 0));
+        torso = Node("Torso", hips, new Vector3(0, SpineY - HipY, 0));
+        head = Node("Cabeza", torso, new Vector3(0, NeckY - SpineY, 0));
+        for (int i = 0; i < 2; i++)
+        {
+            float side = i == 0 ? 1 : -1;
+            legs[i] = Node(i == 0 ? "Pierna D" : "Pierna I", hips, new Vector3(side * LegX(w), 0, 0));
+            arms[i] = Node(i == 0 ? "Brazo D" : "Brazo I", torso, new Vector3(side * ShoulderX(w), ShoulderY - SpineY, 0));
+            hands[i] = Node("Mano", arms[i], new Vector3(0, -ArmReach, 0));
+            armRoll[i] = side * 6;
+        }
+
+        var t = new Tailor(look);
+        t.Dress(attire);
+        Attach(t.Hips, hips);
+        Attach(t.Torso, torso);
+        Attach(t.Head, head);
+        for (int i = 0; i < 2; i++)
+        {
+            Attach(t.Leg[i], legs[i]);
+            Attach(t.Arm[i], arms[i]);
+            handMeshes[i] = Attach(t.Hand[i], hands[i]);
+        }
+        if (t.FrontUsed) flapFront = FlapPivot(t.Front, "Faldon", t.FrontPivot);
+        if (t.BackUsed) flapBack = FlapPivot(t.Back, "Faldon trasero", t.BackPivot);
+        legSwing = t.LegSwing;
+        BackZ = t.BackZ;
+
+        badge = new GameObject("Placa de rango", typeof(MeshFilter), typeof(MeshRenderer)).GetComponent<MeshRenderer>();
+        badge.transform.SetParent(torso, false);
+        badge.transform.localPosition = new Vector3(BadgeX * w, BadgeY - SpineY, t.BadgeZ - 0.003f);
+        badge.transform.localRotation = Quaternion.Euler(90, 0, 0);
+        badge.GetComponent<MeshFilter>().sharedMesh = BadgeMesh;
+        badge.sharedMaterial = RankFinish(Rank.F).Material;
+        badge.gameObject.SetActive(attire != Attire.Receptionist);
+
+        Top = t.Top * scale;
+        tagRoot = Node("Nombre", transform, new Vector3(0, Top - RootHeight + 0.12f, 0));
+        yaw = targetYaw = transform.eulerAngles.y;
+        lastPosition = transform.position;
+        for (int i = 0; i < 2; i++) armRoll[i] = (i == 0 ? 1 : -1) * t.ArmSpread;
+        Pose(0, null);
+        Pose(1, null);
+        Tick(0, null, false);
+    }
+
+    float BackZ;
+    static float LegX(float w) => 0.092f * w;
+    static float ShoulderX(float w) => 0.185f * w;
+
+    static Transform Node(string name, Transform parent, Vector3 at)
+    {
+        var t = new GameObject(name).transform;
+        t.SetParent(parent, false);
+        t.localPosition = at;
+        return t;
+    }
+
+    // A kit built in absolute body coordinates (it was pushed by minus its joint) goes under the pivot at that joint.
+    static Transform Attach(FurnitureKit k, Transform pivot)
+    {
+        var part = k.Build(pivot.name).transform;
+        part.SetParent(pivot, false);
+        return part;
+    }
+
+    Transform FlapPivot(FurnitureKit k, string name, Vector3 at)
+    {
+        var pivot = Node(name, hips, at - new Vector3(0, HipY, 0));
+        Attach(k, pivot);
+        return pivot;
+    }
+
+    static Mesh badgeMesh, lowBall;
+    static Mesh LowBall => lowBall ? lowBall : lowBall = Lathe(new[] { new Vector2(0, -0.5f), new Vector2(0.25f, -0.433f), new Vector2(0.433f, -0.25f), new Vector2(0.5f, 0),
+        new Vector2(0.433f, 0.25f), new Vector2(0.25f, 0.433f), new Vector2(0, 0.5f) }, 10); // the size of Unity's sphere
+    static Mesh BadgeMesh => badgeMesh ? badgeMesh : badgeMesh = Lathe(new[] { new Vector2(0.03f, 0), new Vector2(0.032f, 0.006f), new Vector2(0.026f, 0.012f) }, 6, true);
+
+    // The rank plate on the chest: wood, iron, bronze, silver, gold, mithril, and a glowing violet for S.
+    static readonly Color[] RankColors =
+    {
+        new Color(0.62f, 0.42f, 0.22f), new Color(0.56f, 0.57f, 0.6f), new Color(0.78f, 0.47f, 0.2f), new Color(0.88f, 0.9f, 0.93f),
+        new Color(1f, 0.8f, 0.25f), new Color(0.45f, 0.88f, 0.95f), new Color(0.78f, 0.4f, 1f),
+    };
+    static Finish RankFinish(Rank r) => r == Rank.S ? Furniture.Glow(RankColors[6], 1.5f)
+        : r == Rank.F ? Furniture.Plain(RankColors[0], 0, 0.3f) : Furniture.Plain(RankColors[(int)r], 0.8f, 0.6f);
+
+    // ---------- Weapons ----------
+
+    // How a weapon is carried: Low in the hand pointing down and forward; Upright like a walking staff; Forward (a crossbow
+    // levelled at the hip); slung on the Back; a Shield on the forearm; Fists worn on both hands.
+    enum Carry { None, Low, Upright, Forward, Back, Shield, Fists }
+
+    static Carry CarryOf(Weapon w) => w.Family switch
+    {
+        WeaponFamily.Shield => Carry.Shield,
+        WeaponFamily.Gauntlets => Carry.Fists,
+        WeaponFamily.Bow => Carry.Back,
+        WeaponFamily.Crossbow => Carry.Forward,
+        WeaponFamily.Staff or WeaponFamily.Spear or WeaponFamily.DarkFocus or WeaponFamily.HolySymbol => Carry.Upright,
+        _ => w.Type == WeaponType.Greatsword ? Carry.Back
+            : w.Type is WeaponType.GreatAxe or WeaponType.GreatMace or WeaponType.GreatHammer ? Carry.Upright : Carry.Low,
+    };
+
+    void Equip(Weapon main, Weapon off)
+    {
+        foreach (var go in held) if (go) Destroy(go);
+        held.Clear();
+        heldMain = main;
+        heldOff = off;
+        for (int i = 0; i < 2; i++)
+        {
+            handMeshes[i].gameObject.SetActive(true);
+            Pose(i, null);
+        }
+        weaponTop = 0;
+        if (main != null) Hold(main, 0);
+        if (off != null) Hold(off, 1);
+        // The name goes over the head, or over a staff or a spear held upright beside it.
+        tagRoot.localPosition = new Vector3(0, Mathf.Max(Top, weaponTop) - RootHeight + 0.12f, 0);
+    }
+
+    float weaponTop;
+
+    // Arm pose for what the hand carries: how far forward it is held and how much it swings when walking.
+    void Pose(int hand, Carry? carry)
+    {
+        (armPose[hand], armSwing[hand]) = carry switch
+        {
+            Carry.Low => (8f, 1f),
+            Carry.Upright => (18f, 0.3f),
+            Carry.Forward => (28f, 0.35f),
+            Carry.Shield => (12f, 0.45f),
+            Carry.Fists => (8f, 0.9f),
+            _ => (4f, 1f),
+        };
+    }
+
+    Quaternion ArmRest(int hand) => Quaternion.Euler(-armPose[hand], 0, armRoll[hand]);
+
+    void Hold(Weapon w, int hand)
+    {
+        var carry = CarryOf(w);
+        var model = WeaponModel.Create(w);
+        if (carry == Carry.Fists)
+        {
+            Pose(0, carry);
+            Pose(1, carry);
+            foreach (int side in new[] { 1, -1 })
+            {
+                var half = new GameObject(model.name).transform;
+                half.SetParent(model.transform, false);
+                half.localPosition = new Vector3(side * 0.11f, -0.04f, 0);
+                var pieces = new List<Transform>();
+                foreach (Transform piece in model.transform) if (piece != half && Mathf.Sign(piece.localPosition.x) == side) pieces.Add(piece);
+                foreach (var piece in pieces) piece.SetParent(half, true);
+                Flatten(half.gameObject);
+                int i = side > 0 ? 0 : 1;
+                // The fist hangs knuckles down with its cuff up the forearm, in place of the bare hand.
+                half.SetParent(hands[i], false);
+                half.localScale = Vector3.one / scale;
+                half.localRotation = Quaternion.AngleAxis(180, Vector3.right);
+                half.localPosition = new Vector3(0, 0.035f, 0.005f);
+                handMeshes[i].gameObject.SetActive(false);
+                held.Add(half.gameObject);
+            }
+            Destroy(model);
+            return;
+        }
+
+        Flatten(model);
+        var bounds = LocalBounds(model);
+        held.Add(model);
+        var t = model.transform;
+        Transform anchor;
+        Quaternion want;   // in body space
+        Vector3 at, grip;  // where the grip goes (anchor space, figure units) and the grip in the weapon (metres)
+        switch (carry)
+        {
+            case Carry.Back:
+                anchor = torso;
+                want = Quaternion.AngleAxis(w.Family == WeaponFamily.Bow ? 32 : 145, Vector3.forward);
+                at = new Vector3(0, 1.2f - SpineY, -BackZ - 0.035f - 0.5f * Mathf.Max(0.02f, bounds.size.z));
+                grip = bounds.center;
+                t.SetParent(anchor, false);
+                t.localRotation = want;
+                break;
+            case Carry.Shield:
+                Pose(hand, carry);
+                anchor = arms[hand];
+                float outward = hand == 0 ? 1 : -1;
+                want = Quaternion.AngleAxis(-outward * (90 + ShieldTurn), Vector3.up); // its face out to the side and a little forward
+                at = new Vector3(outward * 0.07f, -0.42f, 0.03f);
+                grip = new Vector3(0, Mathf.Max(0, w.Length / 2 - 0.55f), 0);
+                t.SetParent(anchor, false);
+                t.localRotation = Quaternion.Inverse(ArmRest(hand)) * want;
+                break;
+            default:
+                Pose(hand, carry);
+                anchor = hands[hand];
+                if (carry == Carry.Upright)
+                {
+                    want = Quaternion.AngleAxis(w.Family is WeaponFamily.DarkFocus or WeaponFamily.HolySymbol ? 180 : -90, Vector3.up);
+                    grip = Vector3.zero;
+                }
+                else if (carry == Carry.Forward)
+                {
+                    want = Quaternion.AngleAxis(95, Vector3.right);
+                    grip = Vector3.zero;
+                }
+                else
+                {
+                    // Carried at rest: pointing down and back (forward, a long blade reads as a walking stick), the edge
+                    // front and back, tilted at least MinTilt and enough for the tip to clear the floor.
+                    grip = new Vector3(0, -Mathf.Max(0.04f, w.GripLength * 0.5f), 0);
+                    float reach = Mathf.Max(0.05f, bounds.max.y - grip.y);
+                    float handHeight = scale * (ShoulderY - ArmReach * Mathf.Cos(armPose[hand] * Mathf.Deg2Rad));
+                    float tilt = Mathf.Clamp(Mathf.Acos(Mathf.Clamp01((handHeight - 0.12f) / reach)) * Mathf.Rad2Deg, MinTilt, 80);
+                    want = Quaternion.AngleAxis(180 + tilt, Vector3.right) * Quaternion.AngleAxis(hand == 0 ? 90 : -90, Vector3.up);
+                }
+                at = new Vector3(0, -0.01f, 0.012f);
+                t.SetParent(anchor, false);
+                t.localRotation = Quaternion.Inverse(ArmRest(hand)) * want;
+                break;
+        }
+        t.localScale = Vector3.one / scale;
+        t.localPosition = at - t.localRotation * grip / scale;
+        if (carry == Carry.Upright)
+            foreach (var r in model.GetComponentsInChildren<Renderer>())
+                weaponTop = Mathf.Max(weaponTop, r.bounds.max.y - (transform.position.y - RootHeight));
+    }
+
+    static Bounds LocalBounds(GameObject model)
+    {
+        var renderers = model.GetComponentsInChildren<Renderer>();
+        if (renderers.Length == 0) return new Bounds();
+        var b = renderers[0].bounds;
+        foreach (var r in renderers) b.Encapsulate(r.bounds);
+        b.center -= model.transform.position; // built at the origin, unrotated
+        return b;
+    }
+
+    // One mesh per material for a weapon model built from many pieces: fewer renderers, and the pieces' generated meshes
+    // are freed with the figure (OwnedMeshes) instead of left behind when equipment changes.
+    static void Flatten(GameObject root)
+    {
+        var groups = new Dictionary<Material, List<CombineInstance>>();
+        var generated = new HashSet<Mesh>();
+        var toRoot = root.transform.worldToLocalMatrix;
+        var filters = root.GetComponentsInChildren<MeshFilter>();
+        foreach (var f in filters)
+        {
+            var material = f.GetComponent<MeshRenderer>().sharedMaterial;
+            if (!groups.TryGetValue(material, out var list)) groups[material] = list = new List<CombineInstance>();
+            var m = toRoot * f.transform.localToWorldMatrix;
+            var mesh = f.sharedMesh;
+            if (mesh != cube && mesh != sphere && mesh != cylinder) generated.Add(mesh);
+            if (mesh == sphere) mesh = LowBall; // studs, runes and pommels in a hand: 120 triangles each instead of Unity's 768
+            if (m.determinant < 0) generated.Add(mesh = Flipped(mesh)); // a mirrored piece (the bow's lower limb) keeps its faces outward
+            list.Add(new CombineInstance { mesh = mesh, transform = m });
+        }
+        foreach (var f in filters)
+        {
+            f.gameObject.SetActive(false); // out of any bounds or renderer lookup before Destroy takes it at the end of the frame
+            DestroyNow(f.gameObject);
+        }
+        var owned = root.AddComponent<OwnedMeshes>();
+        foreach (var pair in groups)
+        {
+            int vertices = 0;
+            foreach (var c in pair.Value) vertices += c.mesh.vertexCount;
+            var mesh = new Mesh { name = root.name, indexFormat = vertices > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16 };
+            mesh.CombineMeshes(pair.Value.ToArray(), true, true);
+            owned.Meshes.Add(mesh);
+            var go = new GameObject("Pieza", typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(root.transform, false);
+            go.GetComponent<MeshFilter>().sharedMesh = mesh;
+            go.GetComponent<MeshRenderer>().sharedMaterial = pair.Key;
+        }
+        foreach (var mesh in generated) DestroyNow(mesh);
+    }
+
+    static Mesh Flipped(Mesh source)
+    {
+        // Only the winding: the mirroring matrix already turns the normals the right way.
+        var mesh = Object.Instantiate(source);
+        var t = mesh.triangles;
+        for (int i = 0; i < t.Length; i += 3) (t[i + 1], t[i + 2]) = (t[i + 2], t[i + 1]);
+        mesh.triangles = t;
+        return mesh;
+    }
+
+    static void DestroyNow(Object o)
+    {
+        if (Application.isPlaying) Destroy(o);
+        else DestroyImmediate(o);
+    }
+}

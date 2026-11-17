@@ -125,6 +125,9 @@ public class ViewerChatTests : GuildSceneFixture
         bool Resolved(string name) => RepliesTo(name).Any(r => Regex.IsMatch(r, "«(Limpiar mazmorra|Misión de ascenso)[^»]*»: (Exito|Fracaso|Derrota)"));
         yield return Until(() => members.All(Resolved), 300, "the viewers' parties to be approved and resolved", approve: true, everyFrame: () =>
         {
+            // The Crown's dungeons for the day may all be taken by now: keep one of their rank posted, as the board used to.
+            if (!guild.Board.Exists(m => m.IsDungeon && !m.IsAscension && m.Rank == Rank.F))
+                guild.Board.Add(guild.Dungeon(Rank.F, 1, "Limpiar mazmorra de rango F"));
             foreach (var name in members)
                 if (!Resolved(name) && Viewer(name.ToLowerInvariant()).Current == State.Idle && Time.time - lastSent[name] > Cooldown)
                 {

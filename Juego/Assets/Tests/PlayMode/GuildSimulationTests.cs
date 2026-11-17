@@ -34,6 +34,21 @@ public class GuildSimulationTests : GuildSceneFixture
         int logRead = 0;
         float firstCap = -1, firstAscensionRequest = -1, firstAscensionResolved = -1;
 
+        // Days and the Crown's contracts: day 1 dawned on booting, with the whole morning batch on the board.
+        if (guild.Day != 1) Problem($"a new guild starts on day {guild.Day}, not day 1");
+        int batch = guild.Board.Count(m => m.PostedDay == 1);
+        if (batch != guild.DailyJobCount + guild.DailyDungeonCount) Problem($"day 1 posted {batch} contracts, the rule says {guild.DailyJobCount + guild.DailyDungeonCount}");
+        int dawns = 0, wagesPaid = 0;
+        var rankAtLastFrame = guild.Rank;
+
+        // The receptionist, while the Boss is away from the counter. Phases of the Boss: 0, at the counter for requests 1-3
+        // (approve, reject, leave to time out); 1, away with her policy "only the Boss" until she rejects one; 2, away with the
+        // trusting policy until she approves one; 3, back at the counter with the cautious policy, approving everything.
+        int phase = 0, herApprovals = 0, herRejections = 0;
+        var keys = new Queue<Key>();
+        bool keyHeld = false, bossBack = false;
+        var away = new Vector3(-6, 1.1f, -6);
+
         PutBossAt(AtCounter);
         Time.timeScale = TimeScale;
         float start = Time.time, end = Time.time + SimulatedSeconds;
@@ -44,6 +59,38 @@ public class GuildSimulationTests : GuildSceneFixture
             for (; logRead < Log.Count; logRead++)
             {
                 string line = Log[logRead];
+                var dawn = Regex.Match(line, @"^Amanece el día (\d+): la Corona trae (\d+) contratos");
+                if (dawn.Success)
+                {
+                    dawns++;
+                    int day = int.Parse(dawn.Groups[1].Value), posted = int.Parse(dawn.Groups[2].Value);
+                    int expected(Rank r) => Guild.DailyJobs + Guild.DailyDungeons + 2 * (int)r + guild.BuiltCount(Building.MissionBoard);
+                    if (day != guild.Day) Problem($"dawn of day {day} logged on day {guild.Day}");
+                    if (posted != expected(rankAtLastFrame) && posted != expected(guild.Rank)) Problem($"day {day} posted {posted} contracts for a guild of rank {guild.Rank}");
+                    if (guild.Board.Count(m => m.PostedDay == day) == 0) Problem($"day {day}'s contracts are not on the board");
+                    // Paid from the till; if the till could not pay (loot buy-backs can drain it) she leaves instead.
+                    if (line.Contains($"jornal de la recepcionista: {Currency.Format(Guild.ReceptionistWage)}")) wagesPaid++;
+                    else if (line.Contains("la recepcionista se fue"))
+                    {
+                        wagesPaid++;
+                        if (guild.ReceptionistHired) Problem($"she left but is still hired: {line}");
+                    }
+                    else if (guild.ReceptionistHired) Problem($"the receptionist was not paid on day {day}: {line}");
+                }
+                var decision = Regex.Match(line, @"^Recepcionista \((prudente|confiada|solo el Jefe)\): (aprueba|rechaza|guarda)");
+                if (decision.Success)
+                {
+                    string policy = decision.Groups[1].Value, verb = decision.Groups[2].Value;
+                    if (Vector3.Distance(Boss.transform.position, CounterCenter) < 3 && verb != "rechaza") Problem($"she decided with the Boss at the counter: {line}");
+                    bool high = line.Contains("dificultad alta"), below = line.Contains("por debajo del rango");
+                    if (verb == "aprueba")
+                    {
+                        herApprovals++;
+                        if (policy == "solo el Jefe" || (policy == "prudente" && (high || below)) || (policy == "confiada" && high && below)) Problem($"approved against her policy: {line}");
+                    }
+                    else if (policy == "prudente" && !high && !below || policy == "confiada" && !(high && below)) Problem($"held or rejected against her policy: {line}");
+                    if (verb == "rechaza") herRejections++;
+                }
                 if (firstAscensionRequest < 0 && Regex.IsMatch(line, @"^Grupo de \d+ pide permiso para Misión de ascenso")) firstAscensionRequest = Time.time - start;
                 if (firstAscensionResolved < 0 && Regex.IsMatch(line, @"^Grupo de \d+ · Misión de ascenso")) firstAscensionResolved = Time.time - start;
                 var ascended = Regex.Match(line, @"ascienden a rango (\w): (.+)$");
@@ -63,7 +110,8 @@ public class GuildSimulationTests : GuildSceneFixture
                 rankSeen[a] = a.Rank;
             }
 
-            // The Boss: approves every party request at the counter, except the 2nd (rejected) and the 3rd (left to time out).
+            // The Boss: at the counter approves every party request, except the 2nd (rejected) and the 3rd (left to time out);
+            // then leaves the counter to the receptionist for a while (see phase above), and comes back.
             if (eHeld)
             {
                 KeysUp();
@@ -71,7 +119,29 @@ public class GuildSimulationTests : GuildSceneFixture
                 var at = Boss.transform.position;
                 if (Game.PartyClosed) Problem($"key ignored: Boss at {at}, {Vector3.Distance(at, CounterCenter):0.00} m from the counter (reach 3)");
             }
-            else if (Game.PartyClosed && !answered)
+            else if (keyHeld) { KeysUp(); keyHeld = false; }
+            else if (keys.Count > 0) { KeyDown(keys.Dequeue()); keyHeld = true; }
+            else if (phase == 0 && Log.Any(l => l.Contains("el Jefe no respondió")))
+            {
+                phase = 1;
+                PutBossAt(away);
+                keys.Enqueue(Key.H); // prudente -> confiada
+                keys.Enqueue(Key.H); // -> solo el Jefe
+            }
+            else if (phase == 1 && herRejections > 0)
+            {
+                phase = 2;
+                keys.Enqueue(Key.H); // -> prudente
+                keys.Enqueue(Key.H); // -> confiada
+            }
+            else if (phase == 2 && herApprovals > 0)
+            {
+                phase = 3;
+                keys.Enqueue(Key.H); // -> solo el Jefe
+                keys.Enqueue(Key.H); // -> prudente
+            }
+            else if (phase == 3 && !bossBack && guild.Policy == ReceptionPolicy.Cautious) { PutBossAt(AtCounter); bossBack = true; }
+            else if ((phase == 0 || phase == 3) && Game.PartyClosed && !answered && Vector3.Distance(Boss.transform.position, CounterCenter) < 3)
             {
                 answered = true;
                 requests++;
@@ -84,6 +154,8 @@ public class GuildSimulationTests : GuildSceneFixture
                 }
             }
             if (!Game.PartyClosed) answered = false;
+            if (phase == 1 && Game.Guild.Policy != ReceptionPolicy.BossOnly && keys.Count == 0 && !keyHeld) Problem($"H did not reach 'solo el Jefe': {Game.Guild.Policy}");
+            rankAtLastFrame = guild.Rank;
 
             if (guild.Copper < 0 || guild.Debt < 0) Problem($"money went negative: copper {guild.Copper}, debt {guild.Debt}");
             minCopper = Mathf.Min(minCopper, guild.Copper);
@@ -97,7 +169,7 @@ public class GuildSimulationTests : GuildSceneFixture
                 var p = npc.transform.position;
                 // Visible NPCs stay in the hall or on the path out of the south door (gap |x| <= 1.5) to the square, up to z = -16.
                 bool inHall = Mathf.Abs(p.x) <= 10 && Mathf.Abs(p.z) <= 10, onDoorPath = Mathf.Abs(p.x) <= 1.5f && p.z >= -16.01f && p.z <= -10;
-                if (npc.GetComponent<Renderer>().enabled && (!(inHall || onDoorPath) || Mathf.Abs(p.y - 1) > 0.01f))
+                if (npc.Visible && (!(inHall || onDoorPath) || Mathf.Abs(p.y - 1) > 0.01f))
                     Problem($"{npc.name} out of the hall and the door path at {p}");
                 if (!last.TryGetValue(npc, out var prev)) { last[npc] = (npc.Current, Time.time); continue; }
                 if (prev.state == npc.Current) continue;
@@ -114,6 +186,10 @@ public class GuildSimulationTests : GuildSceneFixture
                     trips[npc] = (trips.TryGetValue(npc, out var t) ? t : 0) + 1;
                 last[npc] = (npc.Current, Time.time);
             }
+            // At night the guild's own adventurers rest in the hall on purpose: idle then is not stuck.
+            if (Game.Night)
+                foreach (var npc in npcs)
+                    if (npc.Current == State.Idle) last[npc] = (State.Idle, Time.time);
             foreach (var pair in last)
                 if (Time.time - pair.Value.since > MaxSecondsInOneState)
                     Problem($"{pair.Key.name} stuck in {pair.Value.state} for {Time.time - pair.Value.since:0}s");
@@ -140,7 +216,14 @@ public class GuildSimulationTests : GuildSceneFixture
         if (requests < 3) Problem($"only {requests} party requests reached the Boss");
         if (approved != approvedByUs) Problem($"the Boss pressed E {approvedByUs} times but {approved} parties were approved");
         int stillOut = Npcs().Where(n => n.Party != null).Select(n => n.Party).Distinct().Count();
-        if (approved != partyResolved + stillOut) Problem($"{approved} parties approved but {partyResolved} resolved and {stillOut} still out");
+        if (approved + herApprovals != partyResolved + stillOut)
+            Problem($"{approved} parties approved by the Boss and {herApprovals} by the receptionist, but {partyResolved} resolved and {stillOut} still out");
+        Debug.Log($"[QA] days: day {guild.Day} at {guild.DayTime:0}s ({guild.Phase}), {dawns} dawns seen, wages paid {wagesPaid}; "
+            + $"receptionist: {herApprovals} approved, {herRejections} rejected; phase {phase}; open contracts {guild.OpenContracts}; "
+            + string.Join(" | ", Log.Where(l => l.StartsWith("Amanece") || l.StartsWith("Recepcionista") || l.StartsWith("Política"))));
+        if (guild.Day < 2 || dawns < 1) Problem($"the days did not advance: day {guild.Day}, {dawns} dawns seen");
+        if (wagesPaid < 1) Problem("no dawn dealt with the receptionist's wage");
+        if (phase < 3) Problem($"the receptionist part stopped at phase {phase} (1: no rejection under 'solo el Jefe', 2: no approval under 'confiada')");
         if (partyResolved < 1) Problem("no party dungeon was resolved");
         if (!Log.Any(l => l.Contains("rechazado por el Jefe"))) Problem("Q did not reject the 2nd party");
         if (!Log.Any(l => l.Contains("el Jefe no respondió"))) Problem("the unanswered 3rd party did not time out");
@@ -158,7 +241,8 @@ public class GuildSimulationTests : GuildSceneFixture
             + "requests: " + string.Join(" | ", Log.Where(l => l.Contains("pide permiso"))));
         if (!guild.Adventurers.Any(a => a.Level > 1)) Problem("nobody leveled up");
         if (firstAscensionRequest < 0) Problem("no ascension reached the Boss");
-        if (!Log.Any(l => l.StartsWith("Aprobado:") && l.Contains("Misión de ascenso"))) Problem("no ascension was approved");
+        // By the Boss or, while he was away, by the receptionist.
+        if (!Log.Any(l => (l.StartsWith("Aprobado:") || Regex.IsMatch(l, @"^Recepcionista \([^)]*\): aprueba")) && l.Contains("Misión de ascenso"))) Problem("no ascension was approved");
         if (ascensionsTried < 1) Problem("no ascension was resolved");
         if (!guild.Adventurers.Any(a => a.Copper > 0)) Problem("no adventurer earned money");
 
@@ -199,6 +283,28 @@ public class GuildSimulationTests : GuildSceneFixture
         if (Game.Reports.Count == 0) Problem("the reports panel has nothing to show");
 
         CheckTerritory(problems);
+
+        // J dismisses the receptionist and H turns her policy; that, the day and the Crown's contracts survive saving and rebooting.
+        if (!guild.ReceptionistHired) yield return Press(Key.J); // she left at a dawn the till could not pay: hire her back first
+        yield return Press(Key.J);
+        static bool AtTheCounter() => GameObject.Find("Recepcionista").GetComponent<AdventurerFigure>().Visible;
+        if (guild.ReceptionistHired || AtTheCounter()) Problem("J did not dismiss the receptionist");
+        yield return Press(Key.H); // prudente -> confiada
+        Time.timeScale = 0; // nothing moves between saving and the reboot
+        yield return null;
+        static string Contracts(IEnumerable<Mission> missions) => string.Join(",", missions.Select(m => $"{m.Name}@{m.PostedDay}").OrderBy(s => s)); // contracts, jobs on demand, ascensions
+        var inFlight = Npcs().Where(n => n.Mission != null).Select(n => n.Mission).Distinct().ToList();
+        var saved = (guild.Day, System.Math.Round(guild.DayTime, 2), guild.Policy, guild.ReceptionistHired, Contracts(guild.Board.Concat(inFlight)), guild.Copper);
+        Game.Save();
+        yield return BootScene();
+        var back = Game.Guild;
+        var loaded = (back.Day, System.Math.Round(back.DayTime, 2), back.Policy, back.ReceptionistHired, Contracts(back.Board), back.Copper);
+        if (loaded != saved) Problem($"saved {saved} but loaded {loaded}");
+        if (saved.Policy != ReceptionPolicy.Trusting) Problem($"H after 'prudente' gave {saved.Policy}");
+        if (AtTheCounter()) Problem("the dismissed receptionist is back at the counter after loading");
+        yield return Press(Key.J);
+        if (!back.ReceptionistHired || !AtTheCounter()) Problem("J did not hire the receptionist again");
+        Debug.Log($"[QA] save and reload: {saved}");
         Assert.IsEmpty(problems, string.Join("\n", problems));
     }
 

@@ -1,0 +1,286 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using AdventurersGuild.Core;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
+
+// For review by eye, in Logs/screenshots/adventurers: every class in a line-up of six seeds armed across the rarities
+// (front and back), adventurers walking in a furnished hall, a party lined up at the counter, and a close-up of held weapons.
+// Fails on blank or magenta shots, and on a held weapon that sinks into the floor.
+public class AdventurerGalleryTests : GuildSceneFixture
+{
+    static readonly string Folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "screenshots", "adventurers"));
+    static readonly Vector3 Stage = new Vector3(0, 400, 0); // high above the guild: nothing else in the frame
+    static readonly Color Background = new Color(0.2f, 0.21f, 0.24f);
+    readonly List<string> problems = new List<string>();
+
+    [UnityTest, Timeout(300000)]
+    public IEnumerator CaptureClassLineups()
+    {
+        problems.Clear();
+        Time.timeScale = 0;
+        Game.Guild.DayTime = Guild.DaySeconds * 0.35; // the sun at noon, not the new game's dawn
+        yield return null;
+        Directory.CreateDirectory(Folder); // overwritten, not emptied: the other tests of this class write here too
+        var set = StageSet();
+        const int Width = 1500, Height = 640;
+        foreach (AdventurerClass c in Enum.GetValues(typeof(AdventurerClass)))
+        {
+            var figures = new List<GameObject>();
+            for (int i = 0; i < 6; i++)
+            {
+                var a = Armed(c, i);
+                figures.Add(Stand(a, Stage + new Vector3((i - 2.5f) * 1.05f, 0, 0), 162));
+            }
+            yield return null;
+            var front = Shot($"{c}_front", Stage + new Vector3(0, 1.45f, -6.2f), Stage + new Vector3(0, 1.0f, 0), 26, Width, Height);
+            foreach (var f in figures) f.GetComponent<AdventurerFigure>().FaceNow(-22);
+            var back = Shot($"{c}_back", Stage + new Vector3(0, 1.45f, -6.2f), Stage + new Vector3(0, 1.0f, 0), 26, Width, Height);
+            var sheet = new Texture2D(Width, Height * 2, TextureFormat.RGBA32, false);
+            sheet.SetPixels(0, Height, Width, Height, front.GetPixels());
+            sheet.SetPixels(0, 0, Width, Height, back.GetPixels());
+            sheet.Apply();
+            File.WriteAllBytes(Path.Combine(Folder, $"{(int)c:00}_{c}.png"), sheet.EncodeToPNG());
+            foreach (var t in new[] { front, back, sheet }) Object.Destroy(t);
+            foreach (var f in figures)
+            {
+                CheckFloor(f, Stage.y);
+                var fig = f.GetComponent<AdventurerFigure>();
+                Debug.Log($"[QA] figure {f.name}: height {fig.Height:0.00} m, top {fig.Top:0.00} m, {f.GetComponentsInChildren<Renderer>().Length} renderers, "
+                    + $"{f.GetComponentsInChildren<MeshFilter>().Sum(m => m.sharedMesh.triangles.Length / 3)} triangles");
+                Object.Destroy(f);
+            }
+            yield return null;
+        }
+        foreach (var o in set) Object.Destroy(o);
+        Time.timeScale = 1;
+        Assert.IsEmpty(problems, string.Join("\n", problems));
+    }
+
+    // Two adventurers side by side, close, to see how weapons sit in the hands; then the same pair turned.
+    [UnityTest, Timeout(300000)]
+    public IEnumerator CaptureHeldWeaponsCloseUp()
+    {
+        problems.Clear();
+        Time.timeScale = 0;
+        Game.Guild.DayTime = Guild.DaySeconds * 0.35;
+        yield return null;
+        Directory.CreateDirectory(Folder);
+        var set = StageSet();
+        var knight = new Adventurer("Rodrigo", Rank.C) { Class = AdventurerClass.Knight };
+        knight.Equip(Find(WeaponFamily.Sword, Rarity.Epic, w => w.Hands == Handedness.OneHanded && w.Type == WeaponType.Sword), Find(WeaponFamily.Shield, Rarity.Rare, w => w.Type == WeaponType.Shield));
+        var warlock = new Adventurer("Nyx", Rank.B) { Class = AdventurerClass.Warlock, ViewerId = "nyx" };
+        warlock.Equip(Find(WeaponFamily.Dagger, Rarity.Legendary, w => true), Find(WeaponFamily.DarkFocus, Rarity.Epic, w => w.Type == WeaponType.Skull));
+        var marksman = new Adventurer("Tilda", Rank.D) { Class = AdventurerClass.Marksman };
+        marksman.Equip(Find(WeaponFamily.Crossbow, Rarity.Rare, w => true));
+        var brawler = new Adventurer("Kenji", Rank.E) { Class = AdventurerClass.Brawler };
+        brawler.Equip(Find(WeaponFamily.Gauntlets, Rarity.Mythic, w => w.Type == WeaponType.Gauntlets));
+        var figures = new List<GameObject>
+        {
+            Stand(knight, Stage + new Vector3(-0.55f, 0, 0), 170), Stand(warlock, Stage + new Vector3(0.55f, 0, 0), 190),
+        };
+        yield return null;
+        Save(Shot("closeup_1", Stage + new Vector3(0.25f, 1.4f, -3.1f), Stage + new Vector3(0, 1.08f, 0), 42, 1200, 900), "zz_closeup_knight_warlock");
+        foreach (var f in figures) Object.Destroy(f);
+        figures = new List<GameObject> { Stand(marksman, Stage + new Vector3(-0.55f, 0, 0), 150), Stand(brawler, Stage + new Vector3(0.55f, 0, 0), 205) };
+        yield return null;
+        Save(Shot("closeup_2", Stage + new Vector3(0.25f, 1.4f, -3.1f), Stage + new Vector3(0, 1.08f, 0), 42, 1200, 900), "zz_closeup_marksman_brawler");
+        foreach (var f in figures) { CheckFloor(f, Stage.y); Object.Destroy(f); }
+        foreach (var o in set) Object.Destroy(o);
+        Time.timeScale = 1;
+        Assert.IsEmpty(problems, string.Join("\n", problems));
+    }
+
+    // A furnished hall (through a save, as the game loads it) with a dozen adventurers of every class, by day: walking about,
+    // then a party lined up at the counter waiting for the Boss (he stands behind it, so the receptionist leaves it to him).
+    [UnityTest, Timeout(600000)]
+    public IEnumerator CaptureAdventurersInTheHall()
+    {
+        problems.Clear();
+        Directory.CreateDirectory(Folder);
+        var save = ScreenshotTests.FurnishedSave(7);
+        save.Day = 1;
+        save.DayTime = 150; // mid-morning light
+        save.Adventurers = new List<AdventurerData>();
+        string[] names = { "Aldric", "Mira", "Tobias", "Sen", "Kaede", "Haruto", "Lyra", "Dorian", "Yuki", "Bram", "Elise", "Ren", "Ana", "Bruno" };
+        for (int i = 0; i < names.Length; i++)
+        {
+            var a = Armed((AdventurerClass)(i % 8), i % 6);
+            save.Adventurers.Add(new AdventurerData
+            {
+                Name = names[i], Class = a.Class, Rank = (Rank)(i % 2), Level = Adventurer.MinLevel((Rank)(i % 2)) + 3, ViewerId = i >= 12 ? names[i].ToLowerInvariant() : null,
+                Weapon = Data(a.MainHand), OffHand = Data(a.OffHand),
+            });
+        }
+        Saves.Json = SaveFormat.Write(save);
+        yield return BootScene();
+        Time.timeScale = 20;
+        yield return new WaitForSeconds(14);
+        Time.timeScale = 0;
+        yield return null;
+        Save(Shot("hall_walking", new Vector3(-2.2f, 2.0f, -9.3f), new Vector3(0.5f, 1.2f, 4), 55, 1600, 900), "hall_1_walking");
+        Save(Shot("hall_low", new Vector3(5.5f, 1.6f, -8.2f), new Vector3(-1.5f, 1.0f, 0.5f), 55, 1600, 900), "hall_2_among_them");
+
+        // The Boss turns small parties down (Q keeps their dungeon on the board) until one of three or more asks.
+        PutBossAt(AtCounter);
+        Time.timeScale = 20;
+        float end = Time.time + 400;
+        bool held = false;
+        while (!(Game.PartyClosed && Game.PartySize >= 3) && Time.time < end)
+        {
+            yield return null;
+            if (held) { KeysUp(); held = false; }
+            else if (Game.PartyClosed && Game.PartySize < 3) { KeyDown(UnityEngine.InputSystem.Key.Q); held = true; }
+        }
+        if (held) KeysUp();
+        if (!Game.PartyClosed) problems.Add("no party of 3 or more asked at the counter");
+        yield return new WaitForSeconds(4); // they reach their places in the line
+        Time.timeScale = 0;
+        yield return null;
+        Save(Shot("party_counter", new Vector3(0.6f, 1.75f, 2.4f), new Vector3(5.2f, 1.1f, 6.2f), 50, 1600, 900), "hall_3_party_at_counter");
+        Save(Shot("party_receptionist", new Vector3(2.4f, 1.85f, 9.2f), new Vector3(4.8f, 1.0f, 5.0f), 58, 1600, 900), "hall_4_party_from_the_desk");
+        Save(Shot("receptionist", new Vector3(-0.6f, 1.6f, 4.6f), new Vector3(-1.1f, 1.35f, 7.9f), 45, 1200, 900), "hall_5_receptionist");
+        // The same hall in the evening and at night: the sun and the ambient light change with the day, the lamps grow stronger.
+        foreach (var (at, name) in new[] { (0.68, "hall_6_evening"), (0.9, "hall_7_night") })
+        {
+            Game.Guild.DayTime = Guild.DaySeconds * at;
+            yield return null;
+            Save(Shot(name, new Vector3(-2.2f, 2.0f, -9.3f), new Vector3(0.5f, 1.2f, 4), 55, 1600, 900), name);
+        }
+        Time.timeScale = 1;
+        Assert.IsEmpty(problems, string.Join("\n", problems));
+    }
+
+    // ---------- Helpers ----------
+
+    // The weapons a class typically carries, one set per slot i (rarity i: Common to Mythic), and rank i for the plate.
+    static Adventurer Armed(AdventurerClass c, int i)
+    {
+        var a = new Adventurer($"{DisplayText.Of(c)} {i + 1}", (Rank)i) { Class = c };
+        var r = (Rarity)i;
+        bool One(Weapon w) => w.Hands == Handedness.OneHanded;
+        (Weapon, Weapon) Pair(WeaponFamily main, Func<Weapon, bool> mainOk, WeaponFamily? off = null, Func<Weapon, bool> offOk = null) =>
+            (Find(main, r, mainOk), off is WeaponFamily f ? Find(f, (Rarity)Math.Max(0, i - 1), offOk ?? (w => true)) : null);
+        var (m, o) = c switch
+        {
+            AdventurerClass.Warrior => i switch
+            {
+                0 => Pair(WeaponFamily.Sword, One), 1 => Pair(WeaponFamily.Axe, w => w.Type == WeaponType.GreatAxe), 2 => Pair(WeaponFamily.Katana, w => true),
+                3 => Pair(WeaponFamily.Mace, w => w.Type == WeaponType.GreatHammer), 4 => Pair(WeaponFamily.Sword, w => w.Type == WeaponType.Greatsword),
+                _ => Pair(WeaponFamily.Sword, One, WeaponFamily.Axe, One),
+            },
+            AdventurerClass.Knight => i switch
+            {
+                2 => Pair(WeaponFamily.Spear, w => true), 4 => Pair(WeaponFamily.Mace, One, WeaponFamily.Shield, w => w.Type == WeaponType.TowerShield),
+                1 => Pair(WeaponFamily.Mace, One, WeaponFamily.Shield, w => w.Type == WeaponType.Buckler),
+                _ => Pair(WeaponFamily.Sword, One, WeaponFamily.Shield, w => w.Type == WeaponType.Shield),
+            },
+            AdventurerClass.Brawler => i == 0 ? (null, null) : Pair(WeaponFamily.Gauntlets, w => w.HeadShape == i % 3),
+            AdventurerClass.Thief => i switch
+            {
+                0 => Pair(WeaponFamily.Dagger, w => true), 1 => Pair(WeaponFamily.Dagger, w => true, WeaponFamily.Dagger), 2 => Pair(WeaponFamily.Rapier, w => true),
+                3 => Pair(WeaponFamily.Rapier, w => true, WeaponFamily.Dagger), 4 => Pair(WeaponFamily.Dagger, w => true), _ => Pair(WeaponFamily.Rapier, w => true),
+            },
+            AdventurerClass.Marksman => Pair(i % 2 == 1 ? WeaponFamily.Crossbow : WeaponFamily.Bow, w => true),
+            AdventurerClass.Sorcerer => Pair(i % 2 == 1 ? WeaponFamily.Wand : WeaponFamily.Staff, w => true),
+            AdventurerClass.Warlock => i switch
+            {
+                0 => Pair(WeaponFamily.DarkFocus, w => w.Type == WeaponType.Totem), 1 => Pair(WeaponFamily.Staff, w => true),
+                2 => Pair(WeaponFamily.Dagger, w => true, WeaponFamily.DarkFocus, w => w.Type == WeaponType.Skull), 3 => Pair(WeaponFamily.DarkFocus, w => w.Type == WeaponType.Totem),
+                4 => Pair(WeaponFamily.Staff, w => true), _ => Pair(WeaponFamily.Dagger, w => true, WeaponFamily.DarkFocus, w => w.Type == WeaponType.Skull),
+            },
+            _ => i switch
+            {
+                0 => Pair(WeaponFamily.Mace, One, WeaponFamily.HolySymbol, w => w.Type == WeaponType.Reliquary), 1 => Pair(WeaponFamily.Staff, w => true),
+                2 => Pair(WeaponFamily.HolySymbol, w => w.Type == WeaponType.Sceptre), 3 => Pair(WeaponFamily.Mace, One, WeaponFamily.HolySymbol, w => w.Type == WeaponType.Reliquary),
+                4 => Pair(WeaponFamily.Staff, w => true), _ => Pair(WeaponFamily.HolySymbol, w => w.Type == WeaponType.Sceptre, WeaponFamily.HolySymbol, w => w.Type == WeaponType.Reliquary),
+            },
+        };
+        if (m != null || o != null) a.Equip(m, o);
+        return a;
+    }
+
+    static Weapon Find(WeaponFamily family, Rarity rarity, Func<Weapon, bool> ok)
+    {
+        for (int seed = 1; seed < 5000; seed++)
+        {
+            var w = WeaponGenerator.Generate(family, seed * 7919, null, rarity);
+            if (ok(w)) return w;
+        }
+        throw new InvalidOperationException($"no {family} found");
+    }
+
+    static WeaponData Data(Weapon w) => w == null ? null : new WeaponData { Family = w.Family, BlueprintSeed = w.BlueprintSeed, ValueSeed = w.ValueSeed, Rarity = w.Rarity };
+
+    static GameObject Stand(Adventurer a, Vector3 feet, float yaw)
+    {
+        var go = new GameObject(a.Name);
+        go.transform.position = feet + Vector3.up; // the NPC's root is 1 m over the floor
+        AdventurerFigure.Create(go.transform, a).FaceNow(yaw);
+        return go;
+    }
+
+    // A floor, a key light and a fill light on the stage.
+    static List<Object> StageSet()
+    {
+        var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        Object.DestroyImmediate(floor.GetComponent<Collider>());
+        floor.transform.position = Stage + Vector3.down * 0.01f;
+        floor.transform.localScale = new Vector3(14, 0.02f, 8);
+        floor.GetComponent<Renderer>().material.color = new Color(0.42f, 0.4f, 0.38f);
+        var fill = new GameObject("QA fill light").AddComponent<Light>();
+        fill.type = LightType.Directional;
+        fill.intensity = 0.55f;
+        fill.transform.rotation = Quaternion.Euler(25, 160, 0);
+        var key = new GameObject("QA key light").AddComponent<Light>();
+        key.type = LightType.Directional;
+        key.intensity = 0.9f;
+        key.transform.rotation = Quaternion.Euler(40, 25, 0);
+        return new List<Object> { floor, fill.gameObject, key.gameObject };
+    }
+
+    void CheckFloor(GameObject figure, float floor)
+    {
+        foreach (var r in figure.GetComponentsInChildren<Renderer>())
+            if (r.bounds.min.y < floor - 0.03f) problems.Add($"{figure.name}: {r.name} ({r.transform.parent?.name}) sinks {floor - r.bounds.min.y:0.00} m into the floor");
+    }
+
+    void Save(Texture2D image, string name)
+    {
+        File.WriteAllBytes(Path.Combine(Folder, name + ".png"), image.EncodeToPNG());
+        Object.Destroy(image);
+    }
+
+    Texture2D Shot(string name, Vector3 from, Vector3 lookAt, float fov, int width, int height)
+    {
+        var cam = new GameObject("QA camera").AddComponent<Camera>();
+        cam.enabled = false;
+        cam.fieldOfView = fov;
+        cam.farClipPlane = 600;
+        if (from.y > 300) { cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Background; }
+        cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(lookAt - from));
+        var rt = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 };
+        var request = new RenderPipeline.StandardRequest { destination = rt };
+        if (RenderPipeline.SupportsRenderRequest(cam, request)) RenderPipeline.SubmitRenderRequest(cam, request);
+        else { cam.targetTexture = rt; cam.Render(); }
+        var image = new Texture2D(width, height, TextureFormat.RGBA32, false);
+        RenderTexture.active = rt;
+        image.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+        image.Apply();
+        RenderTexture.active = null;
+        var pixels = image.GetPixels32();
+        if (pixels.All(p => p.Equals(pixels[0]))) problems.Add($"{name}: blank image");
+        int magenta = pixels.Count(p => p.r > 230 && p.g < 30 && p.b > 230);
+        if (magenta > pixels.Length / 200) problems.Add($"{name}: {magenta} magenta pixels (missing shader?)");
+        rt.Release();
+        Object.Destroy(rt);
+        Object.Destroy(cam.gameObject);
+        return image;
+    }
+}

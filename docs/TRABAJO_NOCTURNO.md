@@ -106,3 +106,19 @@ Para revisar:
 - Las rarezas salen sin acento en los partes ("Epico").
 - Rasgos y clases están en masculino. ¿Hace falta género por aventurero?
 - Quedaron fuera: deudas, estrés, mentores y muerte.
+
+### Código 4 — figuras de aventurero, días, contratos y recepcionista — terminado
+Pruebas: 73 de reglas y 13 en modo Play, en verde, sin avisos. Galería: `docs/galeria/aventureros/` (una lámina por clase y vistas de la sala; ver `hall_3_party_at_counter.jpg`).
+
+- **Figuras** generadas por código en lugar de las cápsulas: altura, contextura, piel y pelo por semilla; ropa distinta por clase; placa de rango en el pecho; llevan su arma real en la mano o a la espalda. Caminan moviendo brazos y piernas. Cartel con el nombre (dorado para viewers).
+- **Día** de 10 minutos con mañana, día, tarde y noche; cambia la luz. De noche los NPC del gremio descansan.
+- **Contratos diarios**: cada mañana llegan 4 encargos y 3 mazmorras en rango F, más uno de cada tipo por rango del gremio. Lo que no se cumple dura un día más y vence con −1 de reputación.
+- **Recepcionista** detrás del mostrador: atiende las solicitudes cuando el Jefe no está, según una política (Prudente, Confiada, Solo el Jefe). Cobra 80 de cobre por día. Teclas: H cambia la política, J la despide o recontrata.
+
+Para revisar:
+- **La caja queda muy justa**: bajó a 13–51 de cobre en la simulación (antes 378). Con contratos limitados hay menos mazmorras y más encargos sueltos, que le dejan menos al gremio. Si no alcanza para el sueldo, la recepcionista se va.
+- Los grupos son ahora una cuarta parte de frecuentes (11–16 solicitudes en 15 minutos, antes 45).
+- Dos de cada diez minutos son de noche, con el gremio quieto. ¿Sirve para un stream?
+- No se vio en pantalla: los textos nuevos del panel, los globos sobre las figuras y la animación en movimiento (solo imágenes fijas). Tampoco se midió el rendimiento con más de 20 aventureros.
+- Las armas a dos manos van a la espalda o apoyadas en vertical; no hay agarre a dos manos.
+- Las clases menos logradas: Luchador (ropa algo simple) y la capucha del Ladrón.

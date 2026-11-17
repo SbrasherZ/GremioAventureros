@@ -127,6 +127,8 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         foreach (var a in guild.Adventurers) Spawn(a); // everyone starts idle in the hall
         SummonUpToCapacity();
+        CreateReceptionist();
+        AdvanceDay(0); // a new guild (or a save from before days) starts its first day now: the Crown posts the morning's contracts
     }
 
     static NarrativeData LoadNarrative()
@@ -159,12 +161,11 @@ public partial class GuildBootstrap : MonoBehaviour
         return names == "" ? "" : string.Format(format, names);
     }
 
+    // The NPC's root stays 1 m over the floor, where the old capsule's centre was; its figure hangs from it (AdventurerFigure).
+    // Moved by transform and with no collider anywhere: a collider would make the Boss's CharacterController get shoved.
     AdventurerNpc Spawn(Adventurer adventurer)
     {
-        var npc = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-        npc.name = adventurer.Name;
-        // Moved by transform, so a collider would make the Boss's CharacterController get shoved; Immediate: Update moves him this frame.
-        DestroyImmediate(npc.GetComponent<Collider>());
+        var npc = new GameObject(adventurer.Name);
         Vector2 spot = Random.insideUnitCircle * 4f;
         npc.transform.position = Circle + new Vector3(spot.x, 1, spot.y);
         var routine = npc.AddComponent<AdventurerNpc>();
@@ -208,6 +209,7 @@ public partial class GuildBootstrap : MonoBehaviour
         if (building) Select(selected); // the preview takes the new style
         party.Clear();
         partyClosed = false;
+        ForgetReview();
         pendingSummons.Clear();
         log.Clear();
         reports.Clear();
@@ -217,32 +219,26 @@ public partial class GuildBootstrap : MonoBehaviour
         guild = new Guild { Copper = StartingCopper, Story = narrative };
         Log("Partida nueva");
         SummonUpToCapacity();
+        receptionist.Show(guild.ReceptionistHired);
+        AdvanceDay(0);
         Save();
-    }
-
-    // Jobs always come at the adventurer's rank; the Crown entrusts dungeons only up to the guild's own rank.
-    void PostMissions(Rank rank)
-    {
-        float bonus = (float)guild.RewardMultiplier;
-        guild.Board.Add(new Mission($"Encargo de rango {rank}", rank, false, (int)(100 * ((int)rank + 1) * bonus)));
-        // The Crown's scout sets tier and difficulty, and the price follows both.
-        // Design: F contract of 5p with 4p to the party and 1p to the guild (25 % margin). With the base Commission (20 %), the average
-        // reward of 400 gives a 480 contract: the party earns the same and the guild 80c; with one Tavern (25 %) it matches the example.
-        var tier = rank < guild.MaxDungeonRank ? rank : guild.MaxDungeonRank;
-        double difficulty = Mission.MinDifficulty + (Mission.MaxDifficulty - Mission.MinDifficulty) * rng.NextDouble();
-        guild.Board.Add(new Mission($"Limpiar mazmorra de rango {tier}", tier, true, (int)(400 * ((int)tier + 1) * difficulty * bonus), difficulty));
     }
 
     bool AtCounter => Vector3.Distance(player.transform.position, GuildHall.Counter) < CounterReach;
 
     void Update()
     {
+        AdvanceDay(Time.deltaTime);
         UpdateParty();
         UpdateChat();
+        TickReceptionist();
+        UpdateLight();
+        RefreshBoards();
         var keyboard = Keyboard.current;
         var mouse = Mouse.current;
         if (keyboard == null || mouse == null) return;
         if (ChatPanelOpen(keyboard)) return; // typing in the simulated chat: no walking, looking or game keys
+        ReceptionKeys(keyboard);
 
         Vector2 turn = mouse.delta.ReadValue() * Sensitivity;
         pitch = Mathf.Clamp(pitch - turn.y, -80, 80);
@@ -286,21 +282,25 @@ public partial class GuildBootstrap : MonoBehaviour
         }
 
         if (!partyClosed) return;
-        if (keyboard.eKey.wasPressedThisFrame)
-        {
-            guild.Authorize(party[0].Data, partyMission); // all passed CanAccept when joining; this takes it off the board
-            var departing = new List<AdventurerNpc>(party);
-            float duration = Random.Range(6f, 14f);
-            foreach (var npc in departing)
-            {
-                npc.Depart(partyMission, duration, departing);
-                TellViewer(npc.Data, $"el Jefe aprobó el grupo: salen a «{partyMission.Name}»");
-            }
-            Log($"Aprobado: grupo de {departing.Count} a {partyMission.Name}");
-            party.Clear();
-            partyClosed = false;
-        }
+        if (keyboard.eKey.wasPressedThisFrame) Approve(true);
         else if (keyboard.qKey.wasPressedThisFrame) DisbandParty("rechazado por el Jefe", refused: true, rejected: true);
+    }
+
+    // By the Boss (E at the counter) or by the receptionist (her line is logged before).
+    void Approve(bool byBoss)
+    {
+        guild.Authorize(party[0].Data, partyMission); // all passed CanAccept when joining; this takes it off the board
+        var departing = new List<AdventurerNpc>(party);
+        float duration = Random.Range(6f, 14f);
+        foreach (var npc in departing)
+        {
+            npc.Depart(partyMission, duration, departing);
+            TellViewer(npc.Data, $"{(byBoss ? "el Jefe" : "la recepcionista")} aprobó el grupo: salen a «{partyMission.Name}»");
+        }
+        if (byBoss) Log($"Aprobado: grupo de {departing.Count} a {partyMission.Name}");
+        party.Clear();
+        partyClosed = false;
+        ForgetReview();
     }
 
     static Vector3 WaitingSpot(int i) => new Vector3(4f + 1.3f * i, 1, 5.5f); // beside the counter, in a row
@@ -325,6 +325,7 @@ public partial class GuildBootstrap : MonoBehaviour
         partyClosed = true;
         partySince = Time.time;
         partyEstimate = guild.EstimateDifficulty(partyMission, guild.Precision, rng);
+        ForgetReview();
         Log($"Grupo de {party.Count} pide permiso para {partyMission.Name}");
     }
 
@@ -345,6 +346,7 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         party.Clear();
         partyClosed = false;
+        ForgetReview();
         if (refused) guild.PartyRefused();
         Log($"Grupo disuelto: {reason}" + (refused ? $" (la Corona lo anota: {Guild.RefusedPartyReputation} de reputación)" : ""));
     }
@@ -358,7 +360,15 @@ public partial class GuildBootstrap : MonoBehaviour
             if (party.Count >= partyMission.MinParty) CloseParty();
             else DisbandParty("no llegó nadie más para el ascenso");
         }
-        else if (partyClosed && Time.time - partySince > ApprovalTime) DisbandParty("el Jefe no respondió", refused: true);
+        else if (partyClosed)
+        {
+            // With the Boss away from the counter, the receptionist looks at it once (and again if her policy changes).
+            if (!reviewed && guild.ReceptionistHired && !AtCounter) Review();
+            if (!partyClosed) return; // she approved it
+            if (Time.time - partySince <= ApprovalTime) return;
+            if (heldReason != null) ReceptionistRejects();
+            else DisbandParty("el Jefe no respondió", refused: true);
+        }
     }
 
     // An NPC reached the counter. Jobs they take on their own; a dungeon adds them to the party, which goes through the Boss.
@@ -372,18 +382,17 @@ public partial class GuildBootstrap : MonoBehaviour
         // Takeable right now: a dungeon only if it starts a party or joins the one still forming for it. Ascensions only via TryAscension.
         bool Takeable(Mission m) => !m.IsAscension && guild.CanAccept(a, m) && (!m.IsDungeon || party.Count == 0 || (!partyClosed && m == partyMission))
             && order switch { AdventurerNpc.Order.Mission => !m.IsDungeon && m.Rank == a.Rank, AdventurerNpc.Order.Party => m.IsDungeon, _ => true };
-        if (!guild.Board.Exists(Takeable))
-        {
-            guild.Board.RemoveAll(m => party.Count == 0 || m != partyMission); // does not delete the dungeon of the current party
-            PostMissions(a.Rank);
-        }
+        // Dungeons come only from the Crown's daily contracts; jobs never run out: with nothing they can take, the guild finds
+        // them a job of their own rank (not a contract: it never expires).
+        if (!guild.Board.Exists(Takeable) && order != AdventurerNpc.Order.Party) guild.Board.Add(guild.Job(a.Rank, ContractName(a.Rank, false)));
 
-        // Never empty (PostMissions adds a job of their rank), except a viewer's party order while another party is under way.
+        // Never empty, except a viewer's party order when no dungeon fits or another party is under way.
         var options = guild.Board.FindAll(Takeable);
         if (options.Count == 0)
         {
-            TellViewer(a, party.Count == 0 ? $"la Corona todavía no le confía mazmorras de tu rango a un gremio de rango {guild.Rank}"
-                : partyClosed ? "hay un grupo esperando al Jefe; prueba !grupo en un rato" : $"el grupo que se forma es para «{partyMission.Name}», fuera de tu alcance");
+            TellViewer(a, party.Count > 0 ? (partyClosed ? "hay un grupo esperando al Jefe; prueba !grupo en un rato" : $"el grupo que se forma es para «{partyMission.Name}», fuera de tu alcance")
+                : guild.Board.Exists(m => m.IsDungeon && !m.IsAscension) ? $"ninguna mazmorra del tablón es para tu rango (la Corona le da hasta rango {guild.MaxDungeonRank} a este gremio)"
+                : "hoy no quedan mazmorras de la Corona en el tablón; mañana llegan más (prueba !mision)");
             npc.Rest();
             return;
         }
@@ -611,6 +620,10 @@ public partial class GuildBootstrap : MonoBehaviour
         GUILayout.Label($"Cupo {guild.Adventurers.Count}/{guild.Capacity}   Tasación {guild.Precision:P0}   Margen Corona {guild.Commission:P0}   Recompensas x{guild.RewardMultiplier:0.0}");
         GUILayout.Label($"Gremio de rango {guild.Rank} · reputación {guild.Reputation}"
             + (guild.Rank < Rank.S ? $"/{guild.NextRankReputation} para {guild.Rank + 1}" : "") + $" · mazmorras hasta {guild.MaxDungeonRank}", wrap, GUILayout.Width(TextWidth));
+        GUILayout.Label($"Día {guild.Day} · {PhaseNames[(int)guild.Phase]} ({Clock(guild.PhaseSecondsLeft)}) · contratos abiertos: {guild.OpenContracts}", wrap, GUILayout.Width(TextWidth));
+        GUILayout.Label(guild.ReceptionistHired
+            ? $"Recepcionista: {PolicyNames[(int)guild.Policy]} ({Currency.Format(Guild.ReceptionistWage)}/día) · H política · J despedir"
+            : $"Sin recepcionista · J contratar ({Currency.Format(Guild.ReceptionistWage)}/día)", wrap, GUILayout.Width(TextWidth));
         GUILayout.Space(8);
 
         if (building) DrawCatalog();
@@ -630,6 +643,7 @@ public partial class GuildBootstrap : MonoBehaviour
                 : $"«{partyMission.Name}» (dificultad ~{DisplayText.Difficulty(partyEstimate)}, recompensa {Currency.Format(partyMission.Reward)} a repartir)";
             GUILayout.Label(partyClosed
                 ? $"SOLICITUD: grupo de {party.Count} para {what}\n{members}\nE aprobar / Q rechazar en el mostrador ({ApprovalTime - (Time.time - partySince):0} s)"
+                    + (heldReason != null ? $"\nLa recepcionista la guarda para ti: {heldReason}" : "")
                 : $"Grupo en formación para «{partyMission.Name}» ({party.Count}/{Mission.MaxParty})\n{members}", wrap, GUILayout.Width(TextWidth));
             GUI.contentColor = Color.white;
         }
@@ -676,8 +690,8 @@ public partial class GuildBootstrap : MonoBehaviour
             : AtCounter ? (partyClosed ? "E: aprobar grupo   Q: rechazar   " : "")
                 + (guild.ResourceValue > 0 ? "C: vender recursos a la Corona   " : "") + "P: préstamo   B: construir"
             : AtDisplay ? "Z/X: elegir arma   T: tasar   V: vender   B: construir"
-            : "WASD y ratón. Los aventureros toman encargos solos y arman grupos para las mazmorras; en el mostrador apruebas los grupos y pides préstamos.   B: construir";
-        GUI.Label(new Rect(10, Screen.height - 30, Screen.width - 430, 25), help + "   L: partes   M: muro   N: partida nueva   F2: chat simulado");
+            : "WASD y ratón. Los aventureros toman encargos y arman grupos; en el mostrador apruebas grupos y pides préstamos.   B: construir";
+        GUI.Label(new Rect(10, Screen.height - 30, Screen.width - 430, 25), help + "   H/J: recepción   L: partes   M: muro   N: partida nueva   F2: chat simulado");
         DrawChatPanel();
     }
 
@@ -702,8 +716,8 @@ public partial class GuildBootstrap : MonoBehaviour
         if (view == null) return;
         foreach (var (npc, text, _) in bubbles)
         {
-            if (!npc.GetComponent<Renderer>().enabled) continue;
-            Vector3 p = view.WorldToScreenPoint(npc.transform.position + Vector3.up * 1.5f);
+            if (!npc.Visible) continue;
+            Vector3 p = view.WorldToScreenPoint(npc.BubbleAnchor); // just over the name tag
             if (p.z <= 0 || p.z > 25) continue;
             const float width = 220;
             float height = bubble.CalcHeight(new GUIContent(text), width);

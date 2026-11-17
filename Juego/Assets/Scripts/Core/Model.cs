@@ -104,6 +104,7 @@ namespace AdventurersGuild.Core
         public int Reward;         // in a dungeon it is split among the party
         public double Difficulty;  // multiplier within the tier (1 = average); the Boss only sees an estimate
         public bool IsAscension;   // dungeon that raises the party one rank; its Difficulty is for a full party (see Guild.SuccessChance)
+        public int PostedDay;      // the day the Crown posted it as a daily contract; 0: not a contract (a job on demand, an ascension), never expires
 
         public int MinParty => IsAscension ? 2 : 1;
 

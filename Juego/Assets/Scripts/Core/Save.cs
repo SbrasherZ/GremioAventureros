@@ -24,6 +24,12 @@ namespace AdventurersGuild.Core
         public Rank GuildRank;            // the guild's own rank; missing before version 6: F
         public List<RelationData> Relations; // affinity between two adventurers, by their index in Adventurers
         public List<DeedData> Deeds;      // the wall of deeds
+        // Days, the Crown's daily contracts and the receptionist. Missing in older saves: day 0, so the first day dawns on
+        // loading and the Crown posts its batch; the receptionist at the counter with the cautious policy.
+        public int Day;
+        public double DayTime;
+        public bool ReceptionistDismissed;
+        public ReceptionPolicy Policy;
     }
 
     public class RelationData { public int A, B, Affinity; }
@@ -65,6 +71,7 @@ namespace AdventurersGuild.Core
         public int Reward;
         public double Difficulty;
         public bool IsAscension;
+        public int PostedDay; // missing in older saves: 0, not a daily contract, never expires
     }
 
     public class PlacementData
@@ -120,6 +127,7 @@ namespace AdventurersGuild.Core
         // 5: placements carry a seed (older ones get one from their position), stand on the floor, and may be decorations.
         // 6: personality traits, relationships, the guild's rank and reputation, the wall of deeds. Older adventurers get their
         //    traits from their user id or name once the narrative data is loaded (Guild.EnsureTraits); the guild starts at F.
+        // Days, daily contracts and the receptionist were added within version 6: their missing fields need no converting.
         public const int Version = 6;
         // In netstandard and Mono: no extra package, and it handles nullables and lists. Enums are written as numbers.
         static readonly DataContractJsonSerializer Serializer = new DataContractJsonSerializer(typeof(SaveData));
@@ -221,6 +229,7 @@ namespace AdventurersGuild.Core
                 Reputation = g.Reputation, GuildRank = g.Rank,
                 Relations = new List<RelationData>(),
                 Deeds = g.Deeds.ConvertAll(d => new DeedData { Kind = d.Kind, Rank = d.Rank, Text = d.Text }),
+                Day = g.Day, DayTime = g.DayTime, ReceptionistDismissed = g.ReceptionistDismissed, Policy = g.Policy,
             };
             foreach (var (a, b, affinity) in g.Relations())
                 if (affinity != 0) data.Relations.Add(new RelationData { A = g.Adventurers.IndexOf(a), B = g.Adventurers.IndexOf(b), Affinity = affinity });
@@ -249,7 +258,13 @@ namespace AdventurersGuild.Core
                 g.Adventurers.Add(adventurer);
             }
             foreach (var m in d.Board ?? new List<MissionData>())
-                g.Board.Add(new Mission(m.Name ?? "?", m.Rank, m.IsDungeon, m.Reward, m.Difficulty == 0 ? 1 : m.Difficulty) { IsAscension = m.IsAscension });
+                g.Board.Add(new Mission(m.Name ?? "?", m.Rank, m.IsDungeon, m.Reward, m.Difficulty == 0 ? 1 : m.Difficulty)
+                    { IsAscension = m.IsAscension, PostedDay = Math.Max(0, m.PostedDay) });
+            // A clock the save cannot back (only a hand-edited one) is pulled into the day; an unknown policy is the cautious one.
+            g.Day = Math.Max(0, d.Day);
+            g.DayTime = double.IsNaN(d.DayTime) ? 0 : Math.Clamp(d.DayTime, 0, Guild.DaySeconds * 0.99);
+            g.ReceptionistDismissed = d.ReceptionistDismissed;
+            g.Policy = Enum.IsDefined(typeof(ReceptionPolicy), d.Policy) ? d.Policy : ReceptionPolicy.Cautious;
             foreach (var s in d.Storage ?? new List<WeaponData>()) g.Storage.Add(Of(s));
             // Relations pointing at no one (only a hand-edited save) are dropped; a rank the save cannot back is clamped.
             foreach (var r in d.Relations ?? new List<RelationData>())
@@ -295,6 +310,6 @@ namespace AdventurersGuild.Core
         }
 
         static MissionData Of(Mission m) =>
-            new MissionData { Name = m.Name, Rank = m.Rank, IsDungeon = m.IsDungeon, Reward = m.Reward, Difficulty = m.Difficulty, IsAscension = m.IsAscension };
+            new MissionData { Name = m.Name, Rank = m.Rank, IsDungeon = m.IsDungeon, Reward = m.Reward, Difficulty = m.Difficulty, IsAscension = m.IsAscension, PostedDay = m.PostedDay };
     }
 }

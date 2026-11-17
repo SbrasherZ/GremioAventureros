@@ -548,7 +548,7 @@ public static partial class Furniture
     }
 
     // Freestanding notice board on two posts: planks or cork, a frame, a little roof or a carved header, and the paper notices.
-    static void MissionBoard(FurnitureKit k)
+    static void MissionBoard(FurnitureKit k, int notices = -1)
     {
         var s = k.S;
         float w = k.Range(1.5f, 2.1f), h = k.Range(1.0f, 1.25f), bottom = k.Range(0.8f, 0.95f), top = bottom + h, post = 0.09f * s.Heft;
@@ -583,7 +583,8 @@ public static partial class Furniture
         var cells = new List<int>();
         for (int i = 0; i < cols * rows; i++) cells.Add(i);
         for (int i = cells.Count - 1; i > 0; i--) { int j = k.Int(0, i); (cells[i], cells[j]) = (cells[j], cells[i]); }
-        int papers = Mathf.Min(cells.Count, k.Int(6, 12));
+        int papers = Mathf.Min(cells.Count, k.Int(6, 12)); // rolled either way, so the rest of the piece stays the same
+        if (notices >= 0) papers = Mathf.Min(cells.Count, notices);
         for (int i = 0; i < papers; i++)
         {
             int c = cells[i] % cols, r = cells[i] / cols;
