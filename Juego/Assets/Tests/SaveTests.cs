@@ -26,10 +26,10 @@ namespace AdventurersGuild.Core.Tests
             g.Build(Building.Table);
             g.Build(Building.AppraisalCrystal);
             g.Build(Building.AppraisalCrystal);
-            var veteran = new Adventurer("Mira", Rank.C) { Copper = 321, Class = AdventurerClass.Healer, Level = 35, AscensionCooldown = 2 };
+            var veteran = new Adventurer("Mira", Rank.C) { Copper = 321, Class = AdventurerClass.Healer, Level = 52, AscensionCooldown = 2 };
             veteran.GainExperience(150);
             veteran.Equip(SwordGenerator.Generate(1, null, Rarity.Mythic)); // forced rarity: the seed alone would roll lower
-            var rookie = new Adventurer("Bram") { Weapon = SwordGenerator.Generate(5, 9), Gear = 0 }; // gear not tied to the weapon
+            var rookie = new Adventurer("Bram") { Weapon = SwordGenerator.Generate(5, 9), Gear = 0, ViewerId = "41771" }; // gear not tied to the weapon; summoned from the chat
             g.Adventurers.AddRange(new[] { veteran, rookie, new Adventurer("Sen") });
             var appraised = SwordGenerator.Generate(42, 7);
             g.Storage.Add(appraised);
@@ -49,8 +49,10 @@ namespace AdventurersGuild.Core.Tests
                 var (a, b) = (g.Adventurers[i], r.Adventurers[i]);
                 Assert.AreEqual((a.Name, a.Class, a.Rank, a.Level, a.Experience, a.AscensionCooldown, a.Copper, a.Gear),
                     (b.Name, b.Class, b.Rank, b.Level, b.Experience, b.AscensionCooldown, b.Copper, b.Gear));
+                Assert.AreEqual(a.ViewerId, b.ViewerId);
                 AssertSameSword(a.Weapon, b.Weapon);
             }
+            Assert.IsNull(r.Adventurers[0].ViewerId, "the guild's own NPCs stay unbound");
             Assert.AreNotEqual(0, g.Adventurers[0].Experience, "pick experience that does not land on a level");
             Assert.AreEqual(g.Storage.Count, r.Storage.Count);
             for (int i = 0; i < g.Storage.Count; i++) AssertSameSword(g.Storage[i], r.Storage[i]);
@@ -73,10 +75,10 @@ namespace AdventurersGuild.Core.Tests
             var g = SaveFormat.Restore(data);
             var (aldric, mira, ren) = (g.Adventurers[0], g.Adventurers[1], g.Adventurers[2]);
 
-            // Level from the rank (its first level); the old experience is kept and spent on levels: 60 = 25 + 27 + 8.
-            Assert.AreEqual((Rank.F, 3, 8), (aldric.Rank, aldric.Level, aldric.Experience));
-            Assert.AreEqual((Rank.C, 31, 150), (mira.Rank, mira.Level, mira.Experience));
-            Assert.AreEqual((Rank.S, 61), (ren.Rank, ren.Level));
+            // Level from the rank (its first level); the old experience is kept and spent on levels: 60 = 15 + 16 + 17 + 12.
+            Assert.AreEqual((Rank.F, 4, 12), (aldric.Rank, aldric.Level, aldric.Experience));
+            Assert.AreEqual((Rank.C, 46, 150), (mira.Rank, mira.Level, mira.Experience));
+            Assert.AreEqual((Rank.S, 91), (ren.Rank, ren.Level));
             Assert.IsTrue(g.Adventurers.TrueForAll(a => a.AscensionCooldown == 0));
 
             // Class from the name: the same on every load, and not everyone gets the same one.
@@ -88,9 +90,36 @@ namespace AdventurersGuild.Core.Tests
                 classes.Add(SaveFormat.Restore(SaveFormat.Read($"{{\"Version\":1,\"Adventurers\":[{{\"Name\":\"{name}\"}}]}}")).Adventurers[0].Class);
             Assert.Greater(classes.Count, 2);
 
-            // Version 2 keeps the class it saved, and a level outside the rank is pulled back into it.
+            // Version 2 keeps the class it saved, and a level outside the rank is pulled back into it (its top, now 30).
             var v2 = SaveFormat.Restore(SaveFormat.Read("{\"Version\":2,\"Adventurers\":[{\"Name\":\"Aldric\",\"Class\":7,\"Rank\":1,\"Level\":99}]}"));
-            Assert.AreEqual((AdventurerClass.Healer, Rank.E, 20), (v2.Adventurers[0].Class, v2.Adventurers[0].Rank, v2.Adventurers[0].Level));
+            Assert.AreEqual((AdventurerClass.Healer, Rank.E, 30), (v2.Adventurers[0].Class, v2.Adventurers[0].Rank, v2.Adventurers[0].Level));
+        }
+
+        [Test]
+        public void VersionTwoSaveKeepsEachOnesPlaceInTheTier()
+        {
+            // Version 2 tiers had 10 levels (F 1-10, E 11-20 ... S 61-70); the place in the tier is mapped proportionally.
+            string Entry(int rank, int level, int experience = 0) => $"{{\"Name\":\"A{rank}-{level}\",\"Rank\":{rank},\"Level\":{level},\"Experience\":{experience}}}";
+            var entries = new[] { Entry(0, 1), Entry(0, 5), Entry(0, 6), Entry(0, 10), Entry(1, 11), Entry(1, 15, 30), Entry(3, 40),
+                Entry(5, 60), Entry(6, 61), Entry(6, 65), Entry(6, 70) };
+            var g = SaveFormat.Restore(SaveFormat.Read("{\"Version\":2,\"Adventurers\":[" + string.Join(",", entries) + "]}"));
+            var levels = g.Adventurers.ConvertAll(a => (a.Rank, a.Level));
+            CollectionAssert.AreEqual(new[] {
+                (Rank.F, 1), (Rank.F, 7), (Rank.F, 9), (Rank.F, 15), // first stays first, top stays top: 4th of 9 steps → 6th of 14
+                (Rank.E, 16), (Rank.E, 22), (Rank.C, 60), (Rank.A, 90),
+                (Rank.S, 91), (Rank.S, 95), (Rank.S, 100) }, levels); // S keeps its 10 levels: same place
+            Assert.IsTrue(g.Adventurers[3].CanAscend, "the top of F can still ascend");
+            Assert.IsTrue(g.Adventurers[10].IsHero);
+
+            // Progress toward the next level keeps its fraction: 30 of the old 25 × 1.1^14 = 94 at old level 15 → 30/94 of the new need at 22.
+            var e = g.Adventurers[5];
+            Assert.AreEqual(30 * Adventurer.ExperienceToLevelUp(22) / 94, e.Experience);
+            Assert.Less(e.Experience, Adventurer.ExperienceToLevelUp(e.Level));
+            Assert.AreEqual(0, g.Adventurers[3].Experience, "nothing banked at the top");
+
+            // A version 3 save is not converted again.
+            var again = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g, new Mission[0]))));
+            CollectionAssert.AreEqual(levels, again.Adventurers.ConvertAll(a => (a.Rank, a.Level)));
         }
 
         [Test]

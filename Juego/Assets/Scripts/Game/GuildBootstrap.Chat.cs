@@ -1,0 +1,176 @@
+using System.Collections.Generic;
+using AdventurersGuild.Core;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using Order = AdventurerNpc.Order;
+using State = AdventurerNpc.State;
+
+// Viewers play from the stream chat: each one summons a single adventurer carrying their name and commands it with
+// !invocar [clase], !mision and !grupo. Their adventurers are not autonomous: they wait idle in the hall for the next command.
+public partial class GuildBootstrap
+{
+    // Where the chat comes from; Start puts the simulated one if nobody set another. The real stream chat plugs in here.
+    public static IChatSource ChatSource;
+    const float CommandCooldown = 3f; // seconds between one viewer's commands; faster ones are ignored silently
+    const int MaxPendingSummons = 5;
+    const string GuildFull = "el gremio está lleno de aventureros del chat: el Jefe necesita construir más mesas";
+    readonly Dictionary<string, float> lastCommand = new Dictionary<string, float>();
+    readonly List<(string userId, string name, AdventurerClass type, string note)> pendingSummons = new List<(string, string, AdventurerClass, string)>();
+
+    void UpdateChat()
+    {
+        while (ChatSource.TryRead(out var message)) OnChat(message.userId, message.userName, message.text);
+        SummonPending();
+    }
+
+    void OnChat(string userId, string userName, string text)
+    {
+        var command = ChatCommands.Parse(text, out string argument);
+        if (command == ChatCommand.None || string.IsNullOrEmpty(userId)) return; // ordinary chat and unknown commands: silence
+        if (lastCommand.TryGetValue(userId, out float last) && Time.time - last < CommandCooldown) return;
+        lastCommand[userId] = Time.time;
+
+        string name = ChatCommands.SanitizeName(userName);
+        if (name == "") name = "Anónimo";
+        var npc = System.Array.Find(FindObjectsByType<AdventurerNpc>(), n => n.Data.ViewerId == userId);
+        if (command == ChatCommand.Summon) Summon(userId, name, argument, npc);
+        else if (npc == null)
+            Reply(name, pendingSummons.Exists(p => p.userId == userId) ? "sigues en la cola de invocación" : "primero invoca a tu aventurero con !invocar [clase]");
+        else if (npc.Current != State.Idle) Reply(name, $"{npc.Data.Name} {Doing(npc)}: espera a que termine");
+        else
+        {
+            npc.Command(command == ChatCommand.Mission ? Order.Mission : Order.Party);
+            Reply(name, command == ChatCommand.Mission ? "va al mostrador a tomar un encargo" : "va al mostrador a buscar grupo");
+        }
+    }
+
+    void Summon(string userId, string name, string argument, AdventurerNpc existing)
+    {
+        if (existing != null) { Reply(name, Status(existing)); return; }
+        if (pendingSummons.Exists(p => p.userId == userId)) { Reply(name, "ya estás en la cola de invocación"); return; }
+        if (FullOfViewers) { Reply(name, GuildFull); return; }
+        if (pendingSummons.Count >= MaxPendingSummons) { Reply(name, "la cola de invocación está llena; prueba más tarde"); return; }
+
+        var type = ChatCommands.ParseClass(argument);
+        string note = type == null ? $" (clase al azar; las válidas son: {DisplayText.ClassList})" : "";
+        pendingSummons.Add((userId, name, type ?? (AdventurerClass)rng.Next(System.Enum.GetValues(typeof(AdventurerClass)).Length), note));
+        SummonPending();
+        int place = pendingSummons.FindIndex(p => p.userId == userId);
+        if (place >= 0) Reply(name, $"el gremio está lleno: estás en la cola (puesto {place + 1}) y entrarás cuando un aventurero quede libre");
+    }
+
+    bool FullOfViewers => guild.Adventurers.Count >= guild.Capacity && guild.Adventurers.TrueForAll(a => a.ViewerId != null);
+
+    // In order: into a free place, or one of the guild's own NPCs retires to make room. Never above the capacity.
+    void SummonPending()
+    {
+        while (pendingSummons.Count > 0)
+        {
+            var (userId, name, type, note) = pendingSummons[0];
+            if (guild.Adventurers.Count >= guild.Capacity)
+            {
+                if (FullOfViewers) { Reply(name, GuildFull); pendingSummons.RemoveAt(0); continue; }
+                var leaving = Replaceable();
+                if (leaving == null) return; // all of them busy: try again next frame
+                Retire(leaving, name);
+            }
+            pendingSummons.RemoveAt(0);
+            var adventurer = new Adventurer(name) { Class = type, ViewerId = userId };
+            guild.Adventurers.Add(adventurer);
+            Spawn(adventurer);
+            Log($"{name} fue invocado desde el chat");
+            Reply(name, $"llegaste al gremio: {DisplayText.Of(type)} de rango F, nivel 1. Usa !mision o !grupo{note}");
+            Save();
+        }
+    }
+
+    // One of the guild's own NPCs that is neither in a party nor on a mission, preferably idle in the hall.
+    AdventurerNpc Replaceable()
+    {
+        AdventurerNpc pick = null;
+        foreach (var n in FindObjectsByType<AdventurerNpc>())
+            if (!n.IsViewer && (n.Current is State.Idle or State.ToCounter or State.Returning) && (pick == null || n.Current == State.Idle))
+                pick = n;
+        return pick;
+    }
+
+    // The retiring NPC leaves its sword in the guild storage (the Boss can sell it) and takes its own copper home.
+    void Retire(AdventurerNpc npc, string newcomer)
+    {
+        var a = npc.Data;
+        guild.Adventurers.Remove(a);
+        if (a.Weapon != null) guild.Storage.Add(a.Weapon);
+        npc.gameObject.SetActive(false); // out of FindObjectsByType from now on
+        Destroy(npc.gameObject);
+        Log($"{a.Name} vuelve a su mundo para dejar sitio a {newcomer}"
+            + (a.Weapon != null ? $"; deja {DisplayText.SwordName(a.Weapon)} en el almacén" : "")
+            + (a.Copper > 0 ? $"; se lleva sus {Currency.Format(a.Copper)}" : ""));
+    }
+
+    static string Status(AdventurerNpc n) =>
+        $"ya tienes a {n.Data.Name}: {DisplayText.Of(n.Data.Class)} de rango {n.Data.Rank}, nivel {n.Data.Level}{(n.Data.IsHero ? ", Héroe" : "")}; {Doing(n)}";
+
+    static string Doing(AdventurerNpc n) => n.Current switch
+    {
+        State.Idle => "espera órdenes en el salón",
+        State.ToCounter => "va al mostrador",
+        State.Waiting => "espera en un grupo",
+        State.ToDoor => "sale a una misión",
+        State.OnMission => "está de misión",
+        _ => "vuelve al salón",
+    };
+
+    // One line per return: the result and whatever changed for them.
+    void ReportToViewer(Adventurer a, Mission m, MissionResult result, int levelBefore, Rank rankBefore, Sword found)
+    {
+        string text = $"«{m.Name}»: {DisplayText.Of(result)}";
+        if (a.Rank > rankBefore) text += $"; asciende a rango {a.Rank}";
+        else if (a.Level > levelBefore) text += $"; sube a nivel {a.Level}" + (a.IsHero ? ": ¡ahora es Héroe!" : "");
+        if (found != null) text += $"; halló {DisplayText.SwordName(found)} [{DisplayText.Of(found.Rarity)}]";
+        TellViewer(a, text);
+    }
+
+    void TellViewer(Adventurer a, string text)
+    {
+        if (a.ViewerId != null) Reply(a.Name, text);
+    }
+
+    void Reply(string name, string text) => ChatSource.Reply($"@{name} {text}");
+
+    // F2: the simulated chat for manual testing. While open the cursor is free for the text field and the game ignores keys and mouse.
+    bool chatOpen, focusChat;
+    string chatInput = "";
+
+    bool ChatPanelOpen(Keyboard keyboard)
+    {
+        if (keyboard.f2Key.wasPressedThisFrame && ChatSource is SimulatedChat)
+        {
+            chatOpen = !chatOpen;
+            focusChat = chatOpen;
+            confirmingNewGame = false;
+            Cursor.lockState = chatOpen ? CursorLockMode.None : CursorLockMode.Locked;
+        }
+        return chatOpen;
+    }
+
+    void DrawChatPanel()
+    {
+        if (!chatOpen || !(ChatSource is SimulatedChat chat)) return;
+        GUILayout.BeginArea(new Rect(Screen.width - 380, 350, 370, 320), GUI.skin.box);
+        GUILayout.Label("CHAT SIMULADO (F2: cerrar)\nEscribe «usuario: !comando», p. ej. «pepe: !invocar guerrero».\nComandos: !invocar [clase], !mision, !grupo");
+        for (int i = Mathf.Max(0, chat.Lines.Count - 8); i < chat.Lines.Count; i++) GUILayout.Label(chat.Lines[i]);
+        GUILayout.FlexibleSpace();
+        var e = Event.current;
+        bool enter = e.type == EventType.KeyDown && (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) && GUI.GetNameOfFocusedControl() == "chat";
+        GUILayout.BeginHorizontal();
+        GUI.SetNextControlName("chat");
+        chatInput = GUILayout.TextField(chatInput, 200);
+        bool send = GUILayout.Button("Enviar", GUILayout.Width(70));
+        GUILayout.EndHorizontal();
+        GUILayout.EndArea();
+        if (focusChat) { GUI.FocusControl("chat"); focusChat = false; }
+        if ((enter || send) && chatInput.Trim() != "") chat.SendLine(chatInput);
+        if (enter || send) chatInput = "";
+        if (enter) e.Use();
+    }
+}

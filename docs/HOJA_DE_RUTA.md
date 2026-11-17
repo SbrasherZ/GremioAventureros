@@ -19,9 +19,9 @@ Hecho:
 - [x] Pruebas en modo Play con capturas
 
 En curso o siguiente:
-- [ ] Guardado de la partida
-- [ ] Niveles, clase base y misión de ascenso para los NPC
-- [ ] Comandos de viewers con chat simulado (la conexión real a Twitch va en alfa)
+- [x] Guardado de la partida
+- [x] Niveles (tope 100), clase base y misión de ascenso para los NPC
+- [x] Comandos de viewers con chat simulado (la conexión real a Twitch va en alfa)
 - [ ] Rasgos de personalidad y parte narrado de cada misión
 - [ ] Rango del gremio según su historial con la Corona
 - [ ] Recepcionistas NPC, paso de los días, contratos diarios

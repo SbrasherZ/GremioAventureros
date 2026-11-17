@@ -5,11 +5,11 @@ namespace AdventurersGuild.Core.Tests
 {
     public class GuildTests
     {
-        // levelInTier 1..10; by default the reference level, where the dungeon calibration holds exactly.
-        static Adventurer Member(Rank rank, int damage = 0, int levelInTier = Guild.ReferenceLevelInTier) =>
-            new Adventurer("Miembro", rank) { Level = Adventurer.MinLevel(rank) + levelInTier - 1, Weapon = damage > 0 ? new Sword { Damage = damage } : null };
+        // levelInTier 1..TierSize; by default the reference level (mid-tier), where the dungeon calibration holds exactly.
+        static Adventurer Member(Rank rank, int damage = 0, int? levelInTier = null) =>
+            new Adventurer("Miembro", rank) { Level = Adventurer.MinLevel(rank) + (levelInTier ?? Guild.ReferenceLevelInTier(rank)) - 1, Weapon = damage > 0 ? new Sword { Damage = damage } : null };
 
-        static Adventurer[] Party(int members, int damage, Rank rank = Rank.F, int levelInTier = Guild.ReferenceLevelInTier)
+        static Adventurer[] Party(int members, int damage, Rank rank = Rank.F, int? levelInTier = null)
         {
             var party = new Adventurer[members];
             for (int i = 0; i < members; i++)
@@ -20,7 +20,7 @@ namespace AdventurersGuild.Core.Tests
             return party;
         }
 
-        static Adventurer[] ReadyToAscend(int members, int damage = 0, Rank rank = Rank.F) => Party(members, damage, rank, Adventurer.LevelsPerTier);
+        static Adventurer[] ReadyToAscend(int members, int damage = 0, Rank rank = Rank.F) => Party(members, damage, rank, Adventurer.TierSize(rank));
 
         static Mission Ascension(Rank rank = Rank.F) => new Mission("Ascenso", rank, true, 400, Guild.AscensionDifficulty) { IsAscension = true };
 
@@ -55,14 +55,18 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsFalse(a.CanAscend);
 
             a.GainExperience(1000000);
-            Assert.AreEqual((Rank.F, 10, 0), (a.Rank, a.Level, a.Experience)); // capped, nothing banked
+            Assert.AreEqual((Rank.F, 15, 0), (a.Rank, a.Level, a.Experience)); // capped, nothing banked
             Assert.IsTrue(a.CanAscend);
+            Assert.IsFalse(a.IsHero);
 
-            Assert.AreEqual(11, new Adventurer("Veterano", Rank.E).Level);
-            Assert.AreEqual((61, 70), (Adventurer.MinLevel(Rank.S), Adventurer.MaxLevel(Rank.S)));
-            var top = new Adventurer("Leyenda", Rank.S) { Level = 70 };
+            Assert.AreEqual(16, new Adventurer("Veterano", Rank.E).Level);
+            Assert.AreEqual((76, 90), (Adventurer.MinLevel(Rank.A), Adventurer.MaxLevel(Rank.A)));
+            Assert.AreEqual((91, 100), (Adventurer.MinLevel(Rank.S), Adventurer.MaxLevel(Rank.S)));
+            var top = new Adventurer("Leyenda", Rank.S) { Level = 99 };
+            Assert.IsFalse(top.IsHero);
             top.GainExperience(1000000);
-            Assert.AreEqual((Rank.S, 70), (top.Rank, top.Level));
+            Assert.AreEqual((Rank.S, 100), (top.Rank, top.Level));
+            Assert.IsTrue(top.IsHero, "level 100 is the Hero");
             Assert.IsFalse(top.CanAscend, "there is no rank above S");
         }
 
@@ -81,16 +85,22 @@ namespace AdventurersGuild.Core.Tests
         {
             double fresh = Guild.Power(Member(Rank.E, levelInTier: 1));
             double reference = Guild.Power(Member(Rank.E));
-            double top = Guild.Power(Member(Rank.E, levelInTier: 10));
+            double top = Guild.Power(Member(Rank.E, levelInTier: 15));
             double nextFresh = Guild.Power(Member(Rank.D, levelInTier: 1));
+            Assert.AreEqual(8, Guild.ReferenceLevelInTier(Rank.E), "mid-tier");
             Assert.AreEqual(5, reference, 1e-9); // the reference level is exactly the old rank power
-            Assert.AreEqual(0.70 * 5, fresh, 0.01 * 5);
+            Assert.AreEqual(0.64 * 5, fresh, 0.01 * 5);
             Assert.AreEqual(1.56 * 5, top, 0.01 * 5);
-            Assert.AreEqual(3.50 * 5, nextFresh, 0.01 * 5);
+            Assert.AreEqual(3.20 * 5, nextFresh, 0.01 * 5);
             Assert.Greater(top, 2 * fresh, "top of the rank clearly stronger than a fresh one");
             Assert.Less(top, nextFresh);
-            for (int level = 1; level < 10; level++)
+            for (int level = 1; level < 15; level++)
                 Assert.Less(Guild.Power(Member(Rank.E, levelInTier: level)), Guild.Power(Member(Rank.E, levelInTier: level + 1)));
+
+            // S has 10 levels: same reference power and top, as the old 10-level tiers.
+            Assert.AreEqual(Math.Pow(5, 6), Guild.Power(Member(Rank.S)), 1e-6);
+            Assert.AreEqual(0.70 * Math.Pow(5, 6), Guild.Power(Member(Rank.S, levelInTier: 1)), 0.01 * Math.Pow(5, 6));
+            Assert.AreEqual(1.56 * Math.Pow(5, 6), Guild.Power(Member(Rank.S, levelInTier: 10)), 0.01 * Math.Pow(5, 6));
         }
 
         [Test]
@@ -116,16 +126,16 @@ namespace AdventurersGuild.Core.Tests
             var g = new Guild();
             var m = Ascension();
             Assert.IsTrue(g.CanAccept(ReadyToAscend(1)[0], m));
-            Assert.IsFalse(g.CanAccept(Member(Rank.F, levelInTier: 9), m), "below the top level");
+            Assert.IsFalse(g.CanAccept(Member(Rank.F, levelInTier: 14), m), "below the top level");
             Assert.IsFalse(g.CanAccept(ReadyToAscend(1, 0, Rank.E)[0], m), "another rank");
-            Assert.IsFalse(g.CanAccept(new Adventurer("Espera") { Level = 10, AscensionCooldown = 1 }, m), "waiting after a failure");
+            Assert.IsFalse(g.CanAccept(new Adventurer("Espera") { Level = 15, AscensionCooldown = 1 }, m), "waiting after a failure");
             Assert.IsTrue(g.CanAccept(ReadyToAscend(1)[0], new Mission("Slimes", Rank.E, false, 100)), "normal missions stay ±1");
 
             Assert.Throws<InvalidOperationException>(() => g.Resolve(ReadyToAscend(1), m, new Random(1)));
             Assert.Throws<InvalidOperationException>(() => g.Resolve(ReadyToAscend(1)[0], m, new Random(1)));
             Assert.Throws<InvalidOperationException>(() => g.Resolve(ReadyToAscend(5), m, new Random(1)));
             var mixed = ReadyToAscend(2);
-            mixed[1].Level = 9;
+            mixed[1].Level = 14;
             Assert.Throws<InvalidOperationException>(() => g.Resolve(mixed, m, new Random(1)));
         }
 
@@ -145,9 +155,9 @@ namespace AdventurersGuild.Core.Tests
                     Assert.AreEqual(500 + 80, g.Copper); // the Crown pays the contract as for any dungeon: 400 × 1.2
                     foreach (var a in party)
                     {
-                        Assert.AreEqual((Rank.E, 11, 0, 0), (a.Rank, a.Level, a.Experience, a.AscensionCooldown));
-                        a.GainExperience(Adventurer.ExperienceToLevelUp(11));
-                        Assert.AreEqual(12, a.Level, "levels again in the new rank");
+                        Assert.AreEqual((Rank.E, 16, 0, 0), (a.Rank, a.Level, a.Experience, a.AscensionCooldown));
+                        a.GainExperience(Adventurer.ExperienceToLevelUp(16));
+                        Assert.AreEqual(17, a.Level, "levels again in the new rank");
                     }
                     continue;
                 }
@@ -155,7 +165,7 @@ namespace AdventurersGuild.Core.Tests
                 Assert.AreEqual(MissionResult.Failure, result);
                 Assert.AreEqual(500, g.Copper);
                 var first = party[0];
-                Assert.AreEqual((Rank.F, 10, Guild.AscensionCooldownMissions), (first.Rank, first.Level, first.AscensionCooldown));
+                Assert.AreEqual((Rank.F, 15, Guild.AscensionCooldownMissions), (first.Rank, first.Level, first.AscensionCooldown));
                 Assert.IsFalse(first.CanAscend);
                 Assert.IsNotNull(first.Weapon);
                 // Any finished mission counts down, success or not.
@@ -383,8 +393,8 @@ namespace AdventurersGuild.Core.Tests
                 Assert.AreEqual(10, g.Copper);
                 Assert.AreEqual(590, g.Debt);
                 Assert.IsEmpty(defeated);
-                // Each gets the full 50, not a third: from the reference level (5), 36 to level up and 14 left.
-                foreach (var a in party) Assert.AreEqual((6, 50 - Adventurer.ExperienceToLevelUp(5)), (a.Level, a.Experience));
+                // Each gets the full 50, not a third: from the reference level (8), 24 + 25 to level up twice and 1 left.
+                foreach (var a in party) Assert.AreEqual((10, 50 - Adventurer.ExperienceToLevelUp(8) - Adventurer.ExperienceToLevelUp(9)), (a.Level, a.Experience));
                 return;
             }
         }

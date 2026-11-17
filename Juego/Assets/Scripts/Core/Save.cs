@@ -28,6 +28,7 @@ namespace AdventurersGuild.Core
         public Rank Rank;
         public int Level, Experience, AscensionCooldown, Copper, Gear;
         public SwordData Weapon;
+        public string ViewerId; // null (and missing in older saves): one of the guild's own NPCs
     }
 
     // A sword is rebuilt from its seeds. Rarity is passed back as the forced rarity: when it was not forced it equals
@@ -95,7 +96,8 @@ namespace AdventurersGuild.Core
 
     public static class SaveFormat
     {
-        public const int Version = 2; // 2: class, level and ascension cooldown; rank no longer comes from experience
+        // 2: class, level and ascension cooldown; rank no longer comes from experience. 3: 15-level tiers up to level 100.
+        public const int Version = 3;
         // In netstandard and Mono: no extra package, and it handles nullables and lists. Enums are written as numbers.
         static readonly DataContractJsonSerializer Serializer = new DataContractJsonSerializer(typeof(SaveData));
 
@@ -120,10 +122,22 @@ namespace AdventurersGuild.Core
                 // Version 1 had no class: give a fixed one from the name. Its missing level loads as 0 and Restore
                 // clamps it to the first level of the rank; its experience (progress toward the next rank) is kept as level experience.
                 if (data.Version < 2) a.Class = ClassFromName(a.Name);
+                if (data.Version == 2) FromTenLevelTiers(a);
                 if (!Enum.IsDefined(typeof(AdventurerClass), a.Class)) throw new SerializationException($"Unknown class {(int)a.Class}");
             }
             data.Version = Version;
             return data;
+        }
+
+        // Version 2 had 10-level tiers (F 1-10 ... S 61-70). Keeps each one's place in its tier, proportionally (first stays first,
+        // top stays top and can still ascend), and the fraction of the way to the next level, measured on the old curve (25 × 1.1^n).
+        static void FromTenLevelTiers(AdventurerData a)
+        {
+            const int oldSize = 10;
+            int oldPlace = Math.Clamp(a.Level - (oldSize * (int)a.Rank + 1), 0, oldSize - 1);
+            int oldNeed = (int)(25 * Math.Pow(1.1, oldSize * (int)a.Rank + oldPlace));
+            a.Level = Adventurer.MinLevel(a.Rank) + (int)Math.Round(oldPlace * (Adventurer.TierSize(a.Rank) - 1) / (double)(oldSize - 1));
+            a.Experience = (int)((long)Math.Clamp(a.Experience, 0, oldNeed - 1) * Adventurer.ExperienceToLevelUp(a.Level) / oldNeed);
         }
 
         // Stable across runs and platforms, unlike string.GetHashCode.
@@ -146,6 +160,7 @@ namespace AdventurersGuild.Core
                 {
                     Name = a.Name, Class = a.Class, Rank = a.Rank, Level = a.Level, Experience = a.Experience,
                     AscensionCooldown = a.AscensionCooldown, Copper = a.Copper, Gear = a.Gear, Weapon = Of(a.Weapon),
+                    ViewerId = a.ViewerId,
                 }),
                 Board = g.Board.ConvertAll(Of),
                 Storage = g.Storage.ConvertAll(Of),
@@ -166,6 +181,7 @@ namespace AdventurersGuild.Core
                 {
                     Class = a.Class, Level = Math.Clamp(a.Level, Adventurer.MinLevel(a.Rank), Adventurer.MaxLevel(a.Rank)),
                     Experience = a.Experience, AscensionCooldown = Math.Max(0, a.AscensionCooldown), Copper = a.Copper, Gear = a.Gear, Weapon = Of(a.Weapon),
+                    ViewerId = a.ViewerId,
                 };
                 adventurer.GainExperience(0); // levels up any banked experience (version 1) and empties it at the top level
                 g.Adventurers.Add(adventurer);

@@ -60,15 +60,18 @@ namespace AdventurersGuild.Core
         public const double DamagePerUnit = 8;    // every 8 weapon damage adds what the unarmed member is worth
         public const double SuccessPerUnit = 0.2; // chance of an unarmed member against a dungeon of their rank
         public const double DefeatPerRank = 0.5;  // on failure, chance of losing gear per rank the mission is above them
-        // Level inside the rank moves power by up to half a rank: fresh (1st level) ×0.70, reference (5th) ×1, top (10th) ×1.56,
-        // so the top of a rank is clearly stronger than a fresh one and still weaker than a fresh one of the next rank (×3.50).
-        public const int ReferenceLevelInTier = 5;
-        public const double LevelShare = 0.5;
+        // Level inside the rank moves power: the middle level of the tier (8th of 15, 5th of S's 10) is the rank's power, ×1;
+        // the top level ×1.56 in every tier (as with the old 10-level tiers, so the ascension calibration holds); a fresh one
+        // ×0.64 in a 15-level tier (×0.70 in S). The top of a rank is clearly stronger than a fresh one and still weaker than
+        // a fresh one of the next rank (×3.2).
+        public static int ReferenceLevelInTier(Rank rank) => (Adventurer.TierSize(rank) + 1) / 2;
+        public const double TopLevelShare = 0.5 * 5 / 9; // share of a rank the top level adds over the reference one
 
         public static double Power(Adventurer a)
         {
-            double levels = a.Level - Adventurer.MinLevel(a.Rank) + 1 - ReferenceLevelInTier;
-            return Math.Pow(RankScale, (int)a.Rank + LevelShare * levels / (Adventurer.LevelsPerTier - 1))
+            int reference = ReferenceLevelInTier(a.Rank);
+            double levels = a.LevelInTier - reference;
+            return Math.Pow(RankScale, (int)a.Rank + TopLevelShare * levels / (Adventurer.TierSize(a.Rank) - reference))
                 * (1 + (a.Weapon?.Damage ?? 0) / DamagePerUnit);
         }
 

@@ -35,20 +35,25 @@ namespace AdventurersGuild.Core
         public int Copper;
         public int Gear; // gear level; lost on defeat
         public Sword Weapon;
+        public string ViewerId; // the stream viewer who summoned and commands it (chat user id); null for the guild's own NPCs
 
         public void Equip(Sword sword) { Weapon = sword; Gear = 1 + (int)sword.Rarity; }
 
         public Adventurer(string name, Rank rank = Rank.F) { Name = name; Rank = rank; Level = MinLevel(rank); }
 
-        // Each rank spans LevelsPerTier levels: F 1-10, E 11-20 ... S 61-70.
-        public const int LevelsPerTier = 10;
+        // Ranks F to A span LevelsPerTier levels each (F 1-15, E 16-30 ... A 76-90) and S the rest up to HeroLevel (91-100).
+        public const int LevelsPerTier = 15, HeroLevel = 100;
+        public static int TierSize(Rank rank) => rank == Rank.S ? HeroLevel - LevelsPerTier * (int)Rank.S : LevelsPerTier;
         public static int MinLevel(Rank rank) => LevelsPerTier * (int)rank + 1;
-        public static int MaxLevel(Rank rank) => LevelsPerTier * ((int)rank + 1);
+        public static int MaxLevel(Rank rank) => MinLevel(rank) + TierSize(rank) - 1;
+        public int LevelInTier => Level - MinLevel(Rank) + 1; // 1 = fresh in the rank
+        public bool IsHero => Level >= HeroLevel; // title only: no rule reads it
 
-        // shortcut: placeholder curve until the real one is designed; tuned so the first NPCs cap F after ~5 simulated minutes.
-        // F needs 336 experience in all (~7 successes), E ~880 (~9), D ~2300 (~15): later tiers are visibly slower.
-        public const int FirstLevelExperience = 25;
-        public const double ExperienceGrowth = 1.1; // each level costs 10 % more than the previous one
+        // shortcut: placeholder curve until the real one is designed; tuned so the first NPCs cap F after ~5 simulated minutes
+        // (~4.6 in the 15-minute PlayMode simulation). F needs 333 experience in all (~7 successes), E ~930 (~9), D ~2570 (~17).
+        // Design intent for the real curve: hours of play per tier, each tier costing about double the previous one.
+        public const int FirstLevelExperience = 15;
+        public const double ExperienceGrowth = 1.07; // each level costs 7 % more than the previous one
         public static int ExperienceToLevelUp(int level) => (int)(FirstLevelExperience * Math.Pow(ExperienceGrowth, level - 1));
 
         public bool CanAscend => Rank < Rank.S && Level == MaxLevel(Rank) && AscensionCooldown == 0;

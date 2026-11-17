@@ -8,6 +8,7 @@ public class AdventurerNpc : MonoBehaviour
 {
     public enum State { Idle, ToCounter, Waiting, ToDoor, OnMission, Returning }
     public State Current => state; // read-only, for the PlayMode tests
+    public enum Order { None, Mission, Party }
 
     const float Speed = 2.5f;
     // In front of the south door (gap at z=-10) and a few metres into the square: they leave and come back through it.
@@ -16,6 +17,8 @@ public class AdventurerNpc : MonoBehaviour
     public Adventurer Data;
     public Mission Mission;
     public List<AdventurerNpc> Party; // companions on the current dungeon, including this one; null if going solo
+    public Order Pending; // what its viewer asked for, until it reaches the counter
+    public bool IsViewer => Data.ViewerId != null; // commanded from the chat: never goes to the counter on its own
     GuildBootstrap guild;
     State state;
     Vector3 target;
@@ -42,6 +45,12 @@ public class AdventurerNpc : MonoBehaviour
 
     public void GoToCounter() => GoTo(State.ToCounter, new Vector3(Random.Range(-2f, 2f), 1, 5.5f));
 
+    public void Command(Order order)
+    {
+        Pending = order;
+        GoToCounter();
+    }
+
     public void Rest()
     {
         Vector2 spot = Random.insideUnitCircle * 4f;
@@ -61,6 +70,7 @@ public class AdventurerNpc : MonoBehaviour
     {
         if (state == State.Idle || state == State.OnMission)
         {
+            if (state == State.Idle && IsViewer) return; // waits in the hall for its viewer's next command
             wait -= Time.deltaTime;
             if (wait > 0) return;
             if (state == State.Idle) GoToCounter();

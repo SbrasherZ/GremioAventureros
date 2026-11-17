@@ -24,6 +24,7 @@ public static class DisplayText
     public static string Of(MissionResult r) => ResultNames[(int)r];
     public static string Of(Building b) => BuildingNames[(int)b];
     public static string Of(AdventurerClass c) => ClassNames[(int)c];
+    public static string ClassList => string.Join(", ", ClassNames);
     public static string Difficulty(int estimate) => DifficultyNames[estimate];
     public static string Effect(int type) => EffectNames[type];
     public static string Passive(int index) => PassiveNames[index];

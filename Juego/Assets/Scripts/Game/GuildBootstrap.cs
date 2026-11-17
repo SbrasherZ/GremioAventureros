@@ -6,7 +6,8 @@ using UnityEngine.InputSystem;
 
 // Gray-box test guild, built from code so it does not depend on editing the scene.
 // shortcut: everything in a single script and with OnGUI; split into scene, prefabs and real UI once the loop is validated.
-public class GuildBootstrap : MonoBehaviour
+// The viewers' chat commands live in GuildBootstrap.Chat.cs.
+public partial class GuildBootstrap : MonoBehaviour
 {
     const float Speed = 5f, Sensitivity = 0.1f, CounterReach = 3f, BuildReach = 8f;
     static readonly Vector3 Circle = new Vector3(0, 0, -4);
@@ -126,6 +127,7 @@ public class GuildBootstrap : MonoBehaviour
 
         // Loaded before summoning, so the capacity check counts the adventurers who came back.
         Repository ??= new FileSaveRepository(Path.Combine(Application.persistentDataPath, "save.json"));
+        ChatSource ??= new SimulatedChat();
         guild = SaveFormat.Load(Repository, Debug.LogWarning, out var save);
         if (guild == null) guild = new Guild { Copper = StartingCopper };
         else Log("Partida cargada");
@@ -159,6 +161,7 @@ public class GuildBootstrap : MonoBehaviour
     // Lore: every new adventurer arrives from another world through the summoning circle.
     void SummonUpToCapacity()
     {
+        SummonPending(); // viewers waiting in the queue get the new places first
         while (guild.Adventurers.Count < guild.Capacity)
         {
             int n = guild.Adventurers.Count;
@@ -217,6 +220,7 @@ public class GuildBootstrap : MonoBehaviour
         placed.Clear();
         party.Clear();
         partyClosed = false;
+        pendingSummons.Clear();
         log.Clear();
         selection = 0;
         guild = new Guild { Copper = StartingCopper };
@@ -242,9 +246,11 @@ public class GuildBootstrap : MonoBehaviour
     void Update()
     {
         UpdateParty();
+        UpdateChat();
         var keyboard = Keyboard.current;
         var mouse = Mouse.current;
         if (keyboard == null || mouse == null) return;
+        if (ChatPanelOpen(keyboard)) return; // typing in the simulated chat: no walking, looking or game keys
 
         Vector2 turn = mouse.delta.ReadValue() * Sensitivity;
         pitch = Mathf.Clamp(pitch - turn.y, -80, 80);
@@ -291,7 +297,11 @@ public class GuildBootstrap : MonoBehaviour
             guild.Authorize(party[0].Data, partyMission); // all passed CanAccept when joining; this takes it off the board
             var departing = new List<AdventurerNpc>(party);
             float duration = Random.Range(6f, 14f);
-            foreach (var npc in departing) npc.Depart(partyMission, duration, departing);
+            foreach (var npc in departing)
+            {
+                npc.Depart(partyMission, duration, departing);
+                TellViewer(npc.Data, $"el Jefe aprobó el grupo: salen a «{partyMission.Name}»");
+            }
             Log($"Aprobado: grupo de {departing.Count} a {partyMission.Name}");
             party.Clear();
             partyClosed = false;
@@ -312,6 +322,7 @@ public class GuildBootstrap : MonoBehaviour
         }
         party.Add(npc);
         npc.Wait(WaitingSpot(party.Count - 1));
+        TellViewer(npc.Data, $"se une al grupo para «{mission.Name}» ({party.Count}/{Mission.MaxParty}); al cerrarse, el Jefe decide");
         if (party.Count == Mission.MaxParty) CloseParty();
     }
 
@@ -325,7 +336,11 @@ public class GuildBootstrap : MonoBehaviour
 
     void DisbandParty(string reason)
     {
-        foreach (var npc in party) npc.Rest();
+        foreach (var npc in party)
+        {
+            npc.Rest();
+            TellViewer(npc.Data, $"el grupo se disolvió: {reason}");
+        }
         party.Clear();
         partyClosed = false;
         Log($"Grupo disuelto: {reason}");
@@ -388,23 +403,35 @@ public class GuildBootstrap : MonoBehaviour
     }
 
     // An NPC reached the counter. Jobs they take on their own; a dungeon adds them to the party, which goes through the Boss.
+    // A viewer's adventurer does what its viewer asked: a job of its own rank (!mision) or a party (!grupo).
     public void RequestMission(AdventurerNpc npc)
     {
         var a = npc.Data;
-        if (a.CanAscend && TryAscension(npc)) return;
+        var order = npc.Pending;
+        npc.Pending = AdventurerNpc.Order.None;
+        if (order != AdventurerNpc.Order.Mission && a.CanAscend && TryAscension(npc)) return;
         // Takeable right now: a dungeon only if it starts a party or joins the one still forming for it. Ascensions only via TryAscension.
-        bool Takeable(Mission m) => !m.IsAscension && guild.CanAccept(a, m) && (!m.IsDungeon || party.Count == 0 || (!partyClosed && m == partyMission));
+        bool Takeable(Mission m) => !m.IsAscension && guild.CanAccept(a, m) && (!m.IsDungeon || party.Count == 0 || (!partyClosed && m == partyMission))
+            && order switch { AdventurerNpc.Order.Mission => !m.IsDungeon && m.Rank == a.Rank, AdventurerNpc.Order.Party => m.IsDungeon, _ => true };
         if (!guild.Board.Exists(Takeable))
         {
             guild.Board.RemoveAll(m => party.Count == 0 || m != partyMission); // does not delete the dungeon of the current party
             PostMissions(a.Rank);
         }
 
-        var options = guild.Board.FindAll(Takeable); // never empty: PostMissions always adds a job of their rank
+        // Never empty (PostMissions adds a job of their rank), except a viewer's party order while another party is under way.
+        var options = guild.Board.FindAll(Takeable);
+        if (options.Count == 0)
+        {
+            TellViewer(a, partyClosed ? "hay un grupo esperando al Jefe; prueba !grupo en un rato" : $"el grupo que se forma es para «{partyMission.Name}», fuera de tu alcance");
+            npc.Rest();
+            return;
+        }
         var mission = options[rng.Next(options.Count)];
         if (mission.IsDungeon) { JoinParty(npc, mission); return; }
         guild.Authorize(a, mission); // options already filtered by CanAccept
         npc.Depart(mission, Random.Range(6f, 14f));
+        TellViewer(a, $"sale a «{mission.Name}»");
     }
 
     // Someone ready to ascend joins the ascension forming for their rank, or the guild opens one if a partner is free
@@ -418,8 +445,10 @@ public class GuildBootstrap : MonoBehaviour
             JoinParty(npc, partyMission);
             return true;
         }
+        // A viewer's adventurer is never called over: it counts only if its viewer already sent it to the counter for a party.
         var partners = System.Array.FindAll(FindObjectsByType<AdventurerNpc>(), n => n != npc && n.Data.CanAscend && n.Data.Rank == a.Rank
-            && n.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.ToCounter);
+            && (n.IsViewer ? n.Current == AdventurerNpc.State.ToCounter && n.Pending == AdventurerNpc.Order.Party
+                : n.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.ToCounter));
         if (partners.Length == 0) return false;
 
         var mission = guild.Board.Find(m => m.IsAscension && m.Rank == a.Rank); // one left over from a disbanded party or a save
@@ -451,7 +480,7 @@ public class GuildBootstrap : MonoBehaviour
         // Should not happen (rank does not change while away), but Resolve would throw.
         if (m == null || !guild.CanAccept(a, m)) { Log($"{a.Name} volvió sin poder cumplir la misión"); return; }
 
-        int copperBefore = guild.Copper, debtBefore = guild.Debt;
+        int copperBefore = guild.Copper, debtBefore = guild.Debt, levelBefore = a.Level;
         var result = guild.Resolve(a, m, rng);
         int profit = guild.Copper - copperBefore; // before the loot, which also moves the till
         string payment = result == MissionResult.Success
@@ -459,6 +488,7 @@ public class GuildBootstrap : MonoBehaviour
             : "";
         var found = result == MissionResult.Success ? guild.DistributeLoot(a, m, rng) : null;
         Log($"{a.Name} · {m.Name} · {DisplayText.Of(result)}" + payment + (found != null ? $" · halló {DisplayText.SwordName(found)} [{DisplayText.Of(found.Rarity)}]" : ""));
+        ReportToViewer(a, m, result, levelBefore, a.Rank, found);
     }
 
     // The first member of the party to finish brings everyone back: resolved only once and in a single log line.
@@ -476,6 +506,9 @@ public class GuildBootstrap : MonoBehaviour
         var data = members.ConvertAll(n => n.Data);
         var copperBefore = data.ConvertAll(d => d.Copper);
         var armed = data.FindAll(d => d.Weapon != null); // before resolving: defeat removes the weapon
+        var levelBefore = data.ConvertAll(d => d.Level);
+        var rankBefore = data.ConvertAll(d => d.Rank);
+        var found = new Sword[data.Count];
         int tillBefore = guild.Copper, debtBefore = guild.Debt;
         var (result, defeated) = guild.Resolve(data, m, rng); // all passed CanAccept when joining and rank has not changed since
         string text = $"Grupo de {data.Count} · {m.Name} · {DisplayText.Of(result)}";
@@ -487,8 +520,8 @@ public class GuildBootstrap : MonoBehaviour
             for (int i = 0; i < data.Count; i++)
             {
                 string line = $"{data[i].Name} +{Currency.Format(data[i].Copper - copperBefore[i])}"; // measured before their loot
-                var found = guild.DistributeLoot(data[i], m, rng);
-                details.Add(found != null ? $"{line} y halló {DisplayText.SwordName(found)} [{DisplayText.Of(found.Rarity)}]" : line);
+                found[i] = guild.DistributeLoot(data[i], m, rng);
+                details.Add(found[i] != null ? $"{line} y halló {DisplayText.SwordName(found[i])} [{DisplayText.Of(found[i].Rarity)}]" : line);
             }
             text += " · " + string.Join(", ", details);
         }
@@ -502,6 +535,7 @@ public class GuildBootstrap : MonoBehaviour
                 ? $" · ascienden a rango {data[0].Rank}: {string.Join(", ", data.ConvertAll(d => d.Name))}"
                 : $" · nadie asciende; deben esperar {Guild.AscensionCooldownMissions} misiones para reintentar";
         Log(text);
+        for (int i = 0; i < data.Count; i++) ReportToViewer(data[i], m, result, levelBefore[i], rankBefore[i], found[i]);
     }
 
     string Withholding(int debtBefore)
@@ -595,11 +629,12 @@ public class GuildBootstrap : MonoBehaviour
                 + (guild.ResourceValue > 0 ? "C: vender recursos a la Corona   " : "") + "P: préstamo   B: construir"
             : AtDisplay ? "Z/X: elegir espada   T: tasar   V: vender   B: construir"
             : "WASD y ratón. Los aventureros toman encargos solos y arman grupos para las mazmorras; en el mostrador apruebas los grupos y pides préstamos.   B: construir";
-        GUI.Label(new Rect(10, Screen.height - 30, Screen.width - 430, 25), help + "   N: partida nueva");
+        GUI.Label(new Rect(10, Screen.height - 30, Screen.width - 430, 25), help + "   N: partida nueva   F2: chat simulado");
+        DrawChatPanel();
     }
 
     static string WeaponName(Adventurer a) => a.Weapon != null ? DisplayText.SwordName(a.Weapon) : "sin arma";
 
-    // Short, for the 440 px panel: "Guerrero F·nv 7  Espada de hierro".
-    static string Describe(Adventurer a) => $"{DisplayText.Of(a.Class)} {a.Rank}·nv {a.Level}  {WeaponName(a)}";
+    // Short, for the 440 px panel: "Guerrero F·nv 7  Espada de hierro"; "S·nv 100 Héroe" at the level cap.
+    static string Describe(Adventurer a) => $"{DisplayText.Of(a.Class)} {a.Rank}·nv {a.Level}{(a.IsHero ? " Héroe" : "")}  {WeaponName(a)}";
 }

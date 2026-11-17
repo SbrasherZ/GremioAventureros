@@ -1,0 +1,180 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+using AdventurersGuild.Core;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.TestTools;
+using State = AdventurerNpc.State;
+
+// Viewers from the stream chat, fed straight into the simulated chat source (not through the F2 text field).
+public class ViewerChatTests : GuildSceneFixture
+{
+    const float TimeScale = 20f, Cooldown = 3.5f; // a little over the game's per-viewer cooldown
+    SimulatedChat chat;
+    bool eHeld;
+
+    static AdventurerNpc Viewer(string userId) => Npcs().FirstOrDefault(n => n.Data.ViewerId == userId);
+    List<string> RepliesTo(string name) => chat.Replies.Where(r => r.StartsWith($"@{name} ")).ToList();
+    string LastReplyTo(string name) => RepliesTo(name).LastOrDefault() ?? "";
+
+    // Runs the game until done(), failing after timeout game seconds. Every frame: never above the capacity;
+    // with approve, the Boss approves every party that asks.
+    IEnumerator Until(Func<bool> done, float timeout, string what, bool approve = false, Action everyFrame = null)
+    {
+        float end = Time.time + timeout;
+        while (!done())
+        {
+            Assert.Less(Time.time, end, $"timed out waiting for {what}");
+            yield return null;
+            var guild = Game.Guild;
+            Assert.LessOrEqual(guild.Adventurers.Count, guild.Capacity, "adventurers above the capacity");
+            Assert.LessOrEqual(Npcs().Length, guild.Capacity, "NPCs above the capacity");
+            everyFrame?.Invoke();
+            if (eHeld) { KeysUp(); eHeld = false; }
+            else if (approve && Game.PartyClosed) { PutBossAt(AtCounter); KeyDown(Key.E); eHeld = true; }
+        }
+    }
+
+    IEnumerator Wait(float seconds, Action everyFrame = null)
+    {
+        float end = Time.time + seconds;
+        yield return Until(() => Time.time >= end, seconds + 1, "time to pass", false, everyFrame);
+    }
+
+    [UnityTest, Timeout(300000)]
+    public IEnumerator ViewersSummonCommandTheirAdventurersAndFindThemAfterAReboot()
+    {
+        chat = new SimulatedChat();
+        GuildBootstrap.ChatSource = chat; // read every frame, so it takes over from the one the boot made
+        var guild = Game.Guild;
+        Assert.AreEqual((8, 8), (guild.Capacity, guild.Adventurers.Count));
+        Assert.IsTrue(guild.Adventurers.TrueForAll(a => a.ViewerId == null));
+        Time.timeScale = TimeScale;
+
+        // Three viewers summon with different classes while the guild is full: three of the guild's own NPCs make room.
+        chat.Send("Ana", "!invocar guerrero");
+        chat.Send("Bruno", "!INVOCAR Sanador");
+        chat.Send("Ceci", "!invoca ladrón");
+        chat.Send("Dani", "!bailar"); // unknown commands and plain chat: ignored silently
+        chat.Send("Dani", "hola a todos");
+        yield return Wait(0.5f);
+        var expected = new[] { ("ana", "Ana", AdventurerClass.Warrior), ("bruno", "Bruno", AdventurerClass.Healer), ("ceci", "Ceci", AdventurerClass.Thief) };
+        foreach (var (id, name, type) in expected)
+        {
+            var npc = Viewer(id);
+            Assert.IsNotNull(npc, $"{name} was not summoned");
+            Assert.AreEqual((name, type, Rank.F, 1), (npc.Data.Name, npc.Data.Class, npc.Data.Rank, npc.Data.Level));
+            StringAssert.StartsWith($"@{name} llegaste al gremio: {DisplayText.Of(type)}", RepliesTo(name).Single());
+        }
+        Assert.AreEqual(8, guild.Adventurers.Count);
+        Assert.AreEqual(5, guild.Adventurers.Count(a => a.ViewerId == null));
+        Assert.AreEqual(3, Log.Count(l => l.Contains("vuelve a su mundo para dejar sitio a")));
+        Assert.IsEmpty(RepliesTo("Dani"));
+
+        // A hostile name is cleaned before it reaches the HUD, the log or the chat; an unknown class gets a random one and the list.
+        chat.Send("<color=red>Ev\nil</color>‮" + new string('x', 40), "!invocar mago");
+        yield return Wait(0.5f);
+        var evil = Npcs().Single(n => n.IsViewer && n.Data.ViewerId.StartsWith("<color"));
+        string evilName = evil.Data.Name;
+        Assert.LessOrEqual(evilName.Length, ChatCommands.MaxNameLength);
+        Assert.IsFalse(evilName.Any(c => c == '<' || c == '>' || char.IsControl(c) || c == '‮'), evilName);
+        StringAssert.StartsWith("color=redEvil/color", evilName);
+        StringAssert.Contains("clase al azar", RepliesTo(evilName).Single());
+        Assert.AreEqual(8, guild.Adventurers.Count);
+
+        // Viewers' adventurers do nothing on their own, while the guild's NPCs go about their business.
+        var ids = new[] { "ana", "bruno", "ceci", evil.Data.ViewerId };
+        bool othersWorked = false;
+        yield return Wait(40, () =>
+        {
+            foreach (var id in ids) Assert.AreEqual(State.Idle, Viewer(id).Current, $"{id} moved without a command");
+            othersWorked |= Npcs().Any(n => !n.IsViewer && n.Current != State.Idle);
+        });
+        Assert.IsTrue(othersWorked, "the guild's own NPCs should keep working");
+
+        // A second summon reports the adventurer instead of making another.
+        chat.Send("Ana", "!invocar caballero");
+        yield return Wait(Cooldown);
+        StringAssert.StartsWith("@Ana ya tienes a Ana: Guerrero de rango F, nivel 1", LastReplyTo("Ana"));
+        Assert.AreEqual(1, guild.Adventurers.Count(a => a.ViewerId == "ana"));
+
+        // !mision: Ana takes a job of her rank, turns down commands while busy, comes back with a reply and waits again.
+        var ana = Viewer("ana");
+        chat.Send("Ana", "!misión");
+        yield return Wait(Cooldown);
+        Assert.AreNotEqual(State.Idle, ana.Current, "Ana did not leave for the job");
+        chat.Send("Ana", "!grupo");
+        yield return Wait(0.5f);
+        StringAssert.EndsWith("espera a que termine", LastReplyTo("Ana"));
+        string Result(string name) => RepliesTo(name).FirstOrDefault(r => Regex.IsMatch(r, "«Encargo de rango F»: (Exito|Fracaso|Derrota)"));
+        yield return Until(() => Result("Ana") != null, 60, "Ana's job result");
+        if (Result("Ana").Contains("Exito")) StringAssert.Contains("sube a nivel 4", Result("Ana")); // 50 experience: 15 + 16 + 17 to level 4
+        yield return Until(() => ana.Current == State.Idle, 30, "Ana back in the hall");
+        yield return Wait(15, () => Assert.AreEqual(State.Idle, ana.Current, "Ana left again on her own"));
+
+        // !grupo: the three go to the counter and into a party; the Boss approves every request; each hears how it went.
+        // A viewer turned away (another party waiting for the Boss, or a disbanded one) asks again once back in the hall.
+        PutBossAt(AtCounter);
+        var members = new[] { "Ana", "Bruno", "Ceci" };
+        var lastSent = members.ToDictionary(m => m, m => Time.time);
+        foreach (var name in members) chat.Send(name, "!grupo");
+        bool Resolved(string name) => RepliesTo(name).Any(r => Regex.IsMatch(r, "«(Limpiar mazmorra|Misión de ascenso)[^»]*»: (Exito|Fracaso|Derrota)"));
+        yield return Until(() => members.All(Resolved), 300, "the viewers' parties to be approved and resolved", approve: true, everyFrame: () =>
+        {
+            foreach (var name in members)
+                if (!Resolved(name) && Viewer(name.ToLowerInvariant()).Current == State.Idle && Time.time - lastSent[name] > Cooldown)
+                {
+                    chat.Send(name, "!grupo");
+                    lastSent[name] = Time.time;
+                }
+        });
+        foreach (var name in members)
+        {
+            Assert.IsTrue(RepliesTo(name).Any(r => r.Contains("se une al grupo para")), $"{name} never joined a party");
+            Assert.IsTrue(RepliesTo(name).Any(r => r.Contains("el Jefe aprobó el grupo")), $"{name} never heard of the approval");
+        }
+        Debug.Log("[QA] chat: " + string.Join(" | ", chat.Replies));
+
+        // Saved and rebooted: the viewers' adventurers come back idle, unchanged and bound to their user ids.
+        Time.timeScale = 0;
+        yield return null;
+        var before = guild.Adventurers.Where(a => a.ViewerId != null).Select(Describe).OrderBy(s => s).ToList();
+        Assert.AreEqual(4, before.Count);
+        Game.Save();
+        yield return BootScene();
+        Time.timeScale = TimeScale;
+        guild = Game.Guild;
+        CollectionAssert.AreEqual(before, guild.Adventurers.Where(a => a.ViewerId != null).Select(Describe).OrderBy(s => s).ToList());
+        Assert.AreEqual(8, Npcs().Length);
+        var viewers = Npcs().Where(n => n.IsViewer).ToList();
+        Assert.AreEqual(4, viewers.Count);
+        Assert.IsTrue(viewers.All(n => n.Current == State.Idle && n.Mission == null), "loaded viewers start idle");
+        yield return Wait(10, () => Assert.IsTrue(viewers.All(n => n.Current == State.Idle), "a loaded viewer's adventurer moved on its own"));
+        chat.Send("Bruno", "!invocar");
+        yield return Wait(0.5f);
+        StringAssert.StartsWith("@Bruno ya tienes a Bruno: Sanador", LastReplyTo("Bruno"));
+        Assert.AreEqual(4, guild.Adventurers.Count(a => a.ViewerId != null));
+
+        // Four more viewers take the last four places of the guild's NPCs (queued while those are busy); the next is told to wait for tables.
+        foreach (var name in new[] { "Eva", "Fede", "Gus", "Hugo" }) chat.Send(name, "!invocar");
+        yield return Until(() => guild.Adventurers.TrueForAll(a => a.ViewerId != null), 120, "four more viewers to replace the guild's NPCs", approve: true);
+        chat.Send("Iris", "!invocar tirador");
+        yield return Wait(0.5f);
+        StringAssert.Contains("el Jefe necesita construir más mesas", LastReplyTo("Iris"));
+        Assert.AreEqual(8, guild.Adventurers.Count);
+        Debug.Log("[QA] chat after reboot: " + string.Join(" | ", chat.Replies.Skip(chat.Replies.Count - 10)));
+
+        // The F2 panel's line format: "user: text", or the test user without one.
+        int sent = chat.Lines.Count;
+        chat.SendLine("pepe: !grupo");
+        chat.SendLine("!mision");
+        CollectionAssert.AreEqual(new[] { "pepe: !grupo", $"{SimulatedChat.DefaultUser}: !mision" }, chat.Lines.Skip(sent).Take(2));
+        Time.timeScale = 1;
+    }
+
+    static string Describe(Adventurer a) => $"{a.ViewerId}|{a.Name}|{a.Class}|{a.Rank}|{a.Level}|{a.Experience}|{a.Copper}|{a.Weapon?.BlueprintSeed}";
+}
