@@ -147,6 +147,8 @@ public class GuildBootstrap : MonoBehaviour
             guild.Adventurers.Add(adventurer);
             var npc = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             npc.name = name;
+            // Moved by transform, so a collider would make the Boss's CharacterController get shoved; Immediate: Update moves him this frame.
+            DestroyImmediate(npc.GetComponent<Collider>());
             Vector2 spot = Random.insideUnitCircle * 4f;
             npc.transform.position = Circle + new Vector3(spot.x, 1, spot.y);
             npc.AddComponent<AdventurerNpc>().Init(this, adventurer);
@@ -187,11 +189,12 @@ public class GuildBootstrap : MonoBehaviour
         UseDisplay(keyboard);
         if (keyboard.bKey.wasPressedThisFrame) SetBuildMode(!building);
         if (building) Build(keyboard, mouse);
-        else if (AtCounter) Serve(keyboard);
+        if (AtCounter) Serve(keyboard); // also in build mode: its keys (1-4, R, click, B) do not overlap E/Q/P/C
     }
 
     void Serve(Keyboard keyboard)
     {
+        // Nothing feeds ResourceValue yet (reserved for a later feature), so C cannot fire for now.
         if (keyboard.cKey.wasPressedThisFrame && guild.ResourceValue > 0)
         {
             int debtBefore = guild.Debt;
@@ -306,20 +309,17 @@ public class GuildBootstrap : MonoBehaviour
     public void RequestMission(AdventurerNpc npc)
     {
         var a = npc.Data;
-        if (!guild.Board.Exists(m => guild.CanAccept(a, m)))
+        // Takeable right now: a dungeon only if it starts a party or joins the one still forming for it.
+        bool Takeable(Mission m) => guild.CanAccept(a, m) && (!m.IsDungeon || party.Count == 0 || (!partyClosed && m == partyMission));
+        if (!guild.Board.Exists(Takeable))
         {
-            guild.Board.RemoveAll(m => party.Count == 0 || m != partyMission); // does not delete the dungeon of the party being formed
+            guild.Board.RemoveAll(m => party.Count == 0 || m != partyMission); // does not delete the dungeon of the current party
             PostMissions(a.Rank);
         }
 
-        var options = guild.Board.FindAll(m => guild.CanAccept(a, m));
+        var options = guild.Board.FindAll(Takeable); // never empty: PostMissions always adds a job of their rank
         var mission = options[rng.Next(options.Count)];
-        if (mission.IsDungeon)
-        {
-            if (party.Count == 0 || (!partyClosed && mission == partyMission)) { JoinParty(npc, mission); return; }
-            mission = options.Find(m => !m.IsDungeon);
-            if (mission == null) { npc.Rest(); return; }
-        }
+        if (mission.IsDungeon) { JoinParty(npc, mission); return; }
         guild.Authorize(a, mission); // options already filtered by CanAccept
         npc.Depart(mission, Random.Range(6f, 14f));
     }
@@ -386,8 +386,15 @@ public class GuildBootstrap : MonoBehaviour
         return withheld > 0 ? $" (retuvo {Currency.Format(withheld)} por la deuda)" : "";
     }
 
+    // Read-only view for the PlayMode tests.
+    public Guild Guild => guild;
+    public int PartySize => party.Count;
+    public bool PartyClosed => partyClosed;
+    public event System.Action<string> Logged;
+
     void Log(string line)
     {
+        Logged?.Invoke(line);
         log.Add(line);
         if (log.Count > 8) log.RemoveAt(0);
     }
@@ -448,7 +455,7 @@ public class GuildBootstrap : MonoBehaviour
         }
         GUILayout.EndArea();
 
-        string help = building ? "1-4: elegir   R: girar   Clic: colocar   B: salir"
+        string help = building ? (AtCounter && partyClosed ? "E: aprobar grupo   Q: rechazar   " : "") + "1-4: elegir   R: girar   Clic: colocar   B: salir"
             : AtCounter ? (partyClosed ? "E: aprobar grupo   Q: rechazar   " : "")
                 + (guild.ResourceValue > 0 ? "C: vender recursos a la Corona   " : "") + "P: préstamo   B: construir"
             : AtDisplay ? "Z/X: elegir espada   T: tasar   V: vender   B: construir"

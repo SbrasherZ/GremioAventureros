@@ -8,7 +8,9 @@ public class Territory : MonoBehaviour
 {
     public int seed = 1234;
 
-    const float Size = 700f, Step = 2.5f;          // 281x281 vertex mesh
+    const float Size = 1800f, Step = 6f;           // 301x301 vertex mesh; vertices on multiples of 6 m from the origin
+    const float MountainStart = 600f;              // distant range: peaks ~8-10 degrees above the horizon seen from the guild
+    const float FogStart = 180f, FogEnd = 1100f;   // the town (flat radius ~150 m) stays clear; the far range fades into the sky
     const float Lot = 10f, Street = 4f;            // 14 m grid: plot + street
     const int MaxInhabitants = 100;                // the flat area is sized for this population
     const float Margin = 8f, MinRadius = 50f, BoundaryHeight = 30f;
@@ -65,6 +67,13 @@ public class Territory : MonoBehaviour
         CreateTerrain();
         CreateForests(rng);
 
+        // Aerial perspective: linear fog in the horizon's color (URP's Lit honours RenderSettings.fog).
+        RenderSettings.fog = true;
+        RenderSettings.fogMode = FogMode.Linear;
+        RenderSettings.fogStartDistance = FogStart;
+        RenderSettings.fogEndDistance = FogEnd;
+        RenderSettings.fogColor = new Color(0.60f, 0.73f, 0.90f); // the skybox just above the horizon
+
         for (int i = 0; i < BoundarySegments; i++)
         {
             var segment = new GameObject("Limite", typeof(BoxCollider));
@@ -89,10 +98,11 @@ public class Territory : MonoBehaviour
     {
         float d = Mathf.Sqrt(x * x + z * z);
         float hills = Mathf.SmoothStep(0, 1, (d - flatRadius) / 60f);
-        float mountains = Mathf.SmoothStep(0, 1, (d - flatRadius - 70f) / 110f);
+        float mountains = Mathf.SmoothStep(0, 1, (d - MountainStart) / 150f);
         float waves = Noise(x, z, 0.012f) * 0.7f + Noise(x, z, 0.04f) * 0.3f;
-        float ridge = 1 - Mathf.Abs(Noise(x, z, 0.007f) * 2 - 1); // "ridged" noise: sharp crests instead of rounded hills
-        return hills * waves * 28f + mountains * (40f + ridge * ridge * 160f + Noise(x, z, 0.03f) * 15f);
+        float v = Mathf.Abs(Noise(x, z, 0.007f) * 2 - 1);
+        float ridge = 1 - v * Mathf.Sqrt(v); // "ridged" noise, crest rounded just enough not to zigzag on the 6 m grid
+        return hills * waves * 28f + mountains * (20f + ridge * ridge * 90f + Noise(x, z, 0.03f) * 10f);
     }
 
     // URP's Lit ignores vertex colors, so the color goes in a texture with one texel per vertex.
@@ -106,7 +116,7 @@ public class Territory : MonoBehaviour
             {
                 float px = -Size / 2 + x * Step, pz = -Size / 2 + z * Step;
                 float h = Height(px, pz);
-                if (Mathf.Abs(px) < 11 && Mathf.Abs(pz) < 11) h -= 0.05f; // under the guild floor (face at y=0): no z-fighting
+                if (Mathf.Abs(px) < 13 && Mathf.Abs(pz) < 13) h -= 0.05f; // under the guild floor (face at y=0, walls at 10): no z-fighting
                 vertices[z * n + x] = new Vector3(px, h, pz);
                 uv[z * n + x] = new Vector2((x + 0.5f) / n, (z + 0.5f) / n);
             }
@@ -135,7 +145,7 @@ public class Territory : MonoBehaviour
         texture.SetPixels32(colors);
         texture.Apply();
 
-        var mesh = new Mesh { name = "Terreno", indexFormat = IndexFormat.UInt32 }; // 79k vertices: does not fit in 16 bits
+        var mesh = new Mesh { name = "Terreno", indexFormat = IndexFormat.UInt32 }; // 90k vertices: does not fit in 16 bits
         mesh.vertices = vertices;
         mesh.uv = uv;
         mesh.triangles = triangles;
@@ -154,8 +164,8 @@ public class Territory : MonoBehaviour
     {
         Color grass = Color.Lerp(new Color(0.30f, 0.50f, 0.20f), new Color(0.42f, 0.58f, 0.25f), Noise(p.x, p.z, 0.08f));
         Color rock = Color.Lerp(new Color(0.40f, 0.38f, 0.36f), new Color(0.55f, 0.52f, 0.48f), Noise(p.x, p.z, 0.05f));
-        float toRock = Mathf.Max(Mathf.InverseLerp(0.5f, 0.9f, slope), Mathf.InverseLerp(60f, 90f, p.y));
-        float toSnow = Mathf.InverseLerp(145f, 160f, p.y + Noise(p.x, p.z, 0.04f) * 20f) * (1 - Mathf.InverseLerp(1.2f, 1.8f, slope));
+        float toRock = Mathf.Max(Mathf.InverseLerp(0.5f, 0.9f, slope), Mathf.InverseLerp(40f, 65f, p.y));
+        float toSnow = Mathf.InverseLerp(100f, 112f, p.y + Noise(p.x, p.z, 0.04f) * 20f) * (1 - Mathf.InverseLerp(1.2f, 1.8f, slope));
         return Color.Lerp(Color.Lerp(grass, rock, toRock), new Color(0.95f, 0.96f, 0.98f), toSnow);
     }
 
@@ -165,13 +175,13 @@ public class Territory : MonoBehaviour
         var trunks = new List<CombineInstance>();
         var crowns = new[] { new List<CombineInstance>(), new List<CombineInstance>() }; // 0: open grove, 1: dense forest
         const float Spacing = 7f;
-        float outsideTown = (flatRadius + 15f) * (flatRadius + 15f);
-        for (float z = -Size / 2; z < Size / 2; z += Spacing)
-            for (float x = -Size / 2; x < Size / 2; x += Spacing)
+        float outsideTown = (flatRadius + 15f) * (flatRadius + 15f), forest = flatRadius + 110f; // a ring of hills, sized to stay under MaxTrees
+        for (float z = -forest; z < forest; z += Spacing)
+            for (float x = -forest; x < forest; x += Spacing)
             {
                 float px = x + (float)rng.NextDouble() * Spacing, pz = z + (float)rng.NextDouble() * Spacing;
-                float biome = Noise(px + 3000f, pz + 3000f, 0.01f);
-                if (rng.NextDouble() >= Mathf.InverseLerp(0.55f, 0.8f, biome) || px * px + pz * pz < outsideTown) continue;
+                float biome = Noise(px + 3000f, pz + 3000f, 0.01f), d2 = px * px + pz * pz;
+                if (rng.NextDouble() >= Mathf.InverseLerp(0.55f, 0.8f, biome) || d2 < outsideTown || d2 > forest * forest) continue;
                 float y = Height(px, pz);
                 float slope = Mathf.Abs(Height(px + 1, pz) - y) + Mathf.Abs(Height(px, pz + 1) - y);
                 if (y > 70f || slope > 0.7f) continue;

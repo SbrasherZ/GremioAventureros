@@ -1,0 +1,8 @@
+{
+    "name": "AdventurersGuild.PlayModeTests",
+    "references": ["AdventurersGuild.Core", "AdventurersGuild.Game", "Unity.InputSystem", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+    "overrideReferences": true,
+    "precompiledReferences": ["nunit.framework.dll"],
+    "defineConstraints": ["UNITY_INCLUDE_TESTS"],
+    "autoReferenced": false
+}

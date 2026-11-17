@@ -1,0 +1,119 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+// Loads the sample scene with both bootstraps, gives the test a keyboard and mouse of its own,
+// and offers the Boss's moves through the real Input System.
+// Unhandled errors/exceptions fail the test (LogAssert default; never set ignoreFailingMessages here).
+public abstract class GuildSceneFixture
+{
+    protected GuildBootstrap Game;
+    protected Territory Territory;
+    protected CharacterController Boss;
+    protected readonly List<string> Log = new List<string>();
+    protected Keyboard Keys;
+    protected Mouse Pointer;
+    InputSettings savedSettings, testSettings;
+
+    [UnitySetUp]
+    public IEnumerator LoadGuild()
+    {
+        // The game has no seed for its System.Random; this fixes walks and mission durations at least.
+        Random.InitState(20261117);
+
+        // In batch mode there is no focused Game view: let device input reach the player loop anyway.
+        savedSettings = InputSystem.settings;
+        testSettings = Object.Instantiate(savedSettings);
+        testSettings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+        testSettings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+        InputSystem.settings = testSettings;
+        Keys = InputSystem.AddDevice<Keyboard>();
+        Pointer = InputSystem.AddDevice<Mouse>();
+        Keys.MakeCurrent();
+        Pointer.MakeCurrent();
+
+        yield return SceneManager.LoadSceneAsync("SampleScene");
+        // The [RuntimeInitializeOnLoadMethod] boots run once per Play session, in the runner's first scene,
+        // which this load destroys; call the same Boot methods again.
+        Game = Boot<GuildBootstrap>();
+        Territory = Boot<Territory>();
+        yield return null; // Start
+        yield return null; // first Territory.Check
+        Log.Clear(); // NUnit reuses the fixture instance for every test in the class
+        Game.Logged += line => { Log.Add(line); Debug.Log("[Guild] " + line); };
+        Boss = GameObject.Find("Jefe").GetComponent<CharacterController>();
+    }
+
+    [UnityTearDown]
+    public IEnumerator Restore()
+    {
+        Time.timeScale = 1;
+        InputSystem.RemoveDevice(Keys);
+        InputSystem.RemoveDevice(Pointer);
+        InputSystem.settings = savedSettings;
+        Object.Destroy(testSettings);
+        yield return null;
+    }
+
+    static T Boot<T>() where T : MonoBehaviour
+    {
+        var existing = Object.FindAnyObjectByType<T>();
+        if (existing) return existing;
+        typeof(T).GetMethod("Boot", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, null);
+        return Object.FindAnyObjectByType<T>();
+    }
+
+    protected static AdventurerNpc[] Npcs() => Object.FindObjectsByType<AdventurerNpc>();
+
+    protected void PutBossAt(Vector3 position)
+    {
+        Boss.enabled = false; // a CharacterController overwrites a plain transform move
+        Boss.transform.position = position;
+        Boss.enabled = true;
+    }
+
+    // Both inside the counter's 3 m reach. Behind it is out of the NPCs' way; in front is where they walk.
+    protected static readonly Vector3 AtCounter = new Vector3(0, 1.1f, 8.6f);
+    protected static readonly Vector3 InFrontOfCounter = new Vector3(0, 1.1f, 4.4f);
+    protected static readonly Vector3 CounterCenter = new Vector3(0, 0.6f, 7);
+
+    protected void KeyDown(Key key) => InputSystem.QueueStateEvent(Keys, new KeyboardState(key));
+    protected void KeysUp() => InputSystem.QueueStateEvent(Keys, new KeyboardState());
+
+    // Pressed during the next frame's Update, released the frame after.
+    protected IEnumerator Press(Key key)
+    {
+        KeyDown(key);
+        yield return null;
+        KeysUp();
+        yield return null;
+    }
+
+    protected IEnumerator Click()
+    {
+        InputSystem.QueueStateEvent(Pointer, new MouseState().WithButton(MouseButton.Left));
+        yield return null;
+        InputSystem.QueueStateEvent(Pointer, new MouseState());
+        yield return null;
+    }
+
+    // Mouse movement in pixels; the game turns it into degrees (x0.1).
+    protected IEnumerator Look(Vector2 delta)
+    {
+        InputSystem.QueueStateEvent(Pointer, new MouseState { delta = delta });
+        yield return null;
+        yield return null;
+    }
+
+    protected static float ExpectedBoundary(Territory t)
+    {
+        if (t.Plots.Count == 0) return 50f;
+        return Mathf.Max(50f, t.Plots[t.Plots.Count - 1].Center.magnitude + 10f * 0.7072f + 8f); // Territory.Radius
+    }
+}

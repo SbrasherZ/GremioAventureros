@@ -6,10 +6,12 @@ using UnityEngine;
 // shortcut: walks in a straight line and passes through furniture; use NavMesh once the guild has real art and obstacles.
 public class AdventurerNpc : MonoBehaviour
 {
-    enum State { Idle, ToCounter, Waiting, ToDoor, OnMission, Returning }
+    public enum State { Idle, ToCounter, Waiting, ToDoor, OnMission, Returning }
+    public State Current => state; // read-only, for the PlayMode tests
 
     const float Speed = 2.5f;
-    static readonly Vector3 Door = new Vector3(0, 1, -9);
+    // In front of the south door (gap at z=-10) and a few metres into the square: they leave and come back through it.
+    static readonly Vector3 Door = new Vector3(0, 1, -9), Outside = new Vector3(0, 1, -16);
 
     public Adventurer Data;
     public Mission Mission;
@@ -47,7 +49,8 @@ public class AdventurerNpc : MonoBehaviour
     public void Return()
     {
         GetComponent<Renderer>().enabled = true;
-        Rest();
+        transform.position = Outside;
+        GoTo(State.Returning, Door); // then Rest, once inside
     }
 
     void GoTo(State next, Vector3 to) { state = next; target = to; }
@@ -78,10 +81,12 @@ public class AdventurerNpc : MonoBehaviour
                 guild.RequestMission(this); // decides: Depart, Rest or Wait with the party
                 break;
             case State.ToDoor:
+                if (target == Door) { target = Outside; break; } // through the door, then out into the square
                 GetComponent<Renderer>().enabled = false;
                 state = State.OnMission; // the wait was already set by Depart
                 break;
             case State.Returning:
+                if (target == Door) { Rest(); break; } // back inside: now to a resting spot
                 state = State.Idle;
                 wait = Random.Range(3f, 9f);
                 break;

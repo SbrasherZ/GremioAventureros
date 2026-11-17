@@ -51,7 +51,7 @@ public static class SwordModel
         {
             float t = (i + 1f) / (s.Effects.Count + 1) * (1 - s.Tip);
             var rune = Piece(PrimitiveType.Sphere, root, "Runa", new Vector3(Offset(s, t), t * s.BladeLength, 0),
-                new Vector3(s.BladeWidth * 0.35f, s.BladeWidth * 0.35f, Thickness * 2.2f), EffectColor[s.Effects[i].type], 0f);
+                new Vector3(s.BladeWidth * 0.8f, s.BladeWidth * 0.8f, Thickness * 3f), EffectColor[s.Effects[i].type], 0f);
             var material = rune.GetComponent<Renderer>().material;
             material.EnableKeyword("_EMISSION");
             material.SetColor("_EmissionColor", EffectColor[s.Effects[i].type] * 3f);

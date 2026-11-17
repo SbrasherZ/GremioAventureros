@@ -1,0 +1,4 @@
+{
+    "name": "AdventurersGuild.Game",
+    "references": ["AdventurersGuild.Core", "Unity.InputSystem"]
+}
