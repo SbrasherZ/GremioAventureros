@@ -321,3 +321,10 @@ Para más adelante, sin implementar:
 - **Slimes rápidos**: mucha más agilidad y saltos, difíciles de alcanzar. Básico: se acerca y da un cabezazo rápido, sin tiempo de reacción. Pesado: se acerca, carga y sale derecho como una flecha al pecho, rápido, en vez del salto en curva.
 - **Habilidades con etiqueta ligero o pesado**: una habilidad marcada como pesada se puede desviar con parry; más difícil que un golpe, pero posible. Habrá también habilidades defensivas.
 - **Ballestas del jugador**: con clic derecho se apunta mejor, como con una mira. Es lo propio de las ballestas.
+
+## Una sola IA para enemigos y aliados (anotado el 2026-11-17)
+Dicho por el autor tras probar el duelo de la arena: lo que se mejora en la IA vale para todos. Enemigos, duelistas y los futuros NPC de party comparten la misma mente; cambian la pericia, el instinto y lo que su cuerpo puede hacer.
+- Cada criatura entiende sus debilidades y pelea según ellas: un slime o un lobo intentan esquivar más, no solo ir y pegar.
+- Las mejoras hechas para el duelo no deben quedar solo para duelistas. Ya son generales: no dar pasos contra la pared, disparar acorralado, esquivar disparos (quien puede esquivar, según su pericia).
+- Siguen solo en duelos, a revisar: paso rápido ofensivo, elección entre básicos y pesado, guardia contra básicos por pericia, escudo que frena disparos por probabilidad.
+- Falta: que los slimes puedan esquivar (hoy su cuerpo no tiene esa respuesta) y un perfil de "qué tan evasiva es" por especie.
