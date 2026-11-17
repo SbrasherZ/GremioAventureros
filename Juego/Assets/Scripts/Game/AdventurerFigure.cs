@@ -83,6 +83,18 @@ public partial class AdventurerFigure : MonoBehaviour
         return f;
     }
 
+    // An adventurer fighting in the arena's duel: dressed by class, rigged and holding its weapons ready, as a goblin is.
+    public static AdventurerFigure CreateFighter(Transform root, Attire attire, int seed, Weapon main, Weapon off)
+    {
+        var f = root.gameObject.AddComponent<AdventurerFigure>();
+        f.combatCarry = true;
+        f.Build(attire, seed);
+        f.Rig();
+        f.Equip(main, off);
+        f.Tick(0, null, false);
+        return f;
+    }
+
     // Follows the adventurer: rank badge, name tag and the weapons in hand, rebuilt only when they change (loot, defeat).
     public void Sync(Adventurer a)
     {

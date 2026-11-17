@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 // The combat prototype: a training yard of its own scene (Arena), built from code like the guild, isolated from the guild's
-// simulation and save. Waves are chosen with F1-F6, loadouts with 1-8, the character's build with C, and K goes back to the guild.
+// simulation and save. V starts a duel to watch (ArenaBootstrap.Duel.cs). Waves are chosen with F1-F6, loadouts with 1-8, the character's build with C, and K goes back to the guild.
 // The yard is in ArenaBootstrap.Build.cs, the HUD in ArenaBootstrap.Hud.cs, the build panel in ArenaBootstrap.Stats.cs.
 public sealed partial class ArenaBootstrap : MonoBehaviour
 {
@@ -82,6 +82,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             if (k[WaveKeys[i]].wasPressedThisFrame) StartWave((WaveKind)i, (WaveKind)i == WaveKind.Mixed && Wave == WaveKind.Mixed ? WaveSeed : (int?)null);
         if (k.gKey.wasPressedThisFrame) StartWave(WaveKind.Mixed, rng.Next(1, 100000));
         if (k.rKey.wasPressedThisFrame) StartWave(Wave, WaveSeed);
+        if (k.vKey.wasPressedThisFrame) StartDuel();
         for (int i = 0; i < LoadoutKeys.Length; i++)
             if (k[LoadoutKeys[i]].wasPressedThisFrame) SelectLoadout(i, i == LoadoutIndex ? Variant + 1 : 0);
         if (k.tabKey.wasPressedThisFrame) ShowNumbers = !ShowNumbers;
@@ -196,6 +197,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         Enemies.Clear();
         tokens.Clear();
         ClearPuddles();
+        Duelists = null;
+        DuelWinner = null;
         Wave = kind;
         WaveSeed = seed ?? rng.Next(1, 100000);
         WaveCleared = false;
@@ -221,6 +224,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         Enemies.Clear();
         tokens.Clear();
         ClearPuddles();
+        Duelists = null;
+        DuelWinner = null;
         WaveCleared = false;
         WaveXp = 0;
         restartAt = -1;
@@ -237,6 +242,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
 
     public void Killed(ArenaEnemy e)
     {
+        if (e.Dueling) { DuelOver(e); return; }
         Kills++;
         WaveXp += e.Spec.Xp;
         TotalXp += e.Spec.Xp;

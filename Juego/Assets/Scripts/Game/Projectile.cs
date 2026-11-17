@@ -15,6 +15,8 @@ public sealed class Projectile : MonoBehaviour
     Vector3 velocity;
     bool fromPlayer, pierce;
     ArenaEnemy pierced; // the first one a piercing shot went through
+    ArenaEnemy foe;     // a duelist's shot: hits only the other duelist, never the watching player
+    bool duel;
 
     // pierce: a charged arrow or bolt (CombatRules.Pierces) goes through its first target and hits one more behind, for less.
     public static void Fire(ArenaBootstrap arena, Vector3 from, Vector3 dir, Blow blow, bool arrow, bool pierce = false)
@@ -34,8 +36,11 @@ public sealed class Projectile : MonoBehaviour
         var d = target - from;
         float time = d.magnitude / EnemyArrowSpeed;
         var v = d / time + Vector3.up * (0.5f * Gravity * time);
-        var p = Make(arena, from, v, true, Color.white);
+        bool bolt = owner.Spec.Duelist is { Caster: true };
+        var p = Make(arena, from, v, !bolt, bolt ? CombatFx.ElementColor(Element.Lightning) : Color.white);
         p.owner = owner;
+        p.foe = owner.Foe;
+        p.duel = owner.Dueling;
         p.attack = a;
         p.damage = damage;
         p.gravity = Gravity;
@@ -78,6 +83,15 @@ public sealed class Projectile : MonoBehaviour
                 if (blow.Area > 0) Burst(e, to, from - velocity.normalized * 2);
                 arena.Fx.HitStop(CombatTuning.HitStopLight);
                 if (pierce && !pierced) { pierced = e; return; } // on through it, for one more
+                Destroy(gameObject);
+                return;
+            }
+        }
+        else if (duel)
+        {
+            if (foe && foe.Alive && Mathf.Min(Distance(foe.Center, from, to), Distance(foe.transform.position + Vector3.up * 0.25f, from, to)) < foe.Radius + HitRadius)
+            {
+                foe.TakeBlow(ArenaEnemy.BlowOf(attack, damage), from - velocity.normalized * 2, true, by: owner);
                 Destroy(gameObject);
                 return;
             }

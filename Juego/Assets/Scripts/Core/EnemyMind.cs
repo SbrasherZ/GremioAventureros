@@ -63,6 +63,7 @@ namespace AdventurersGuild.Core
         // From the enemy's seed, in its own stream so the other rolls of that seed do not shift.
         public static int Roll(EnemySpec e)
         {
+            if (e.Duelist != null) return Clamp(e.Duelist.Pericia);
             var r = new Random(unchecked(e.Seed * 7919 + 17));
             int s = (int)e.Species;
             int p = EnemyAiTuning.SpeciesPericiaMin[s] + r.Next(EnemyAiTuning.SpeciesPericiaMax[s] - EnemyAiTuning.SpeciesPericiaMin[s] + 1);

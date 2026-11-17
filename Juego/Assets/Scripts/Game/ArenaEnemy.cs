@@ -39,7 +39,13 @@ public sealed class ArenaEnemy : MonoBehaviour
     public Vector3 Facing => Quaternion.Euler(0, yaw, 0) * Vector3.forward;
     public float TimeToStrike => State == EnemyState.Windup ? stateLength - StateTime : -1;
     public bool HasToken { get; private set; }
-    public string Name { get; private set; }
+    public string Name { get; set; }
+    // The arena's duel: the other fighter, its only target, in place of the player (who then only watches).
+    public ArenaEnemy Foe;
+    public bool Dueling => !ReferenceEquals(Foe, null); // still true once the fallen foe's body is gone: never back to the player
+    bool FoeAlive => Dueling ? Foe && Foe.Alive : arena.Player.Alive;
+    Vector3 FoePosition => Foe ? Foe.transform.position : Dueling ? transform.position + Facing : arena.Player.transform.position;
+    float FoeRadius => Foe ? Foe.Radius : ArenaPlayer.Radius;
     public EnemyBody Body => body;
     public EnemyMind Mind { get; private set; }
     public Vigor Vigor { get; private set; }
@@ -120,7 +126,7 @@ public sealed class ArenaEnemy : MonoBehaviour
 
         var player = arena.Player;
         var pos = transform.position;
-        var toPlayer = player.transform.position - pos;
+        var toPlayer = FoePosition - pos;
         toPlayer.y = 0;
         float distance = toPlayer.magnitude;
         if (Spec.Species == Species.Wolf) Mind.SetPackmates(Packmates());
@@ -136,7 +142,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             if (State == EnemyState.Engage && !Passive && Mood != VigorMood.Spent) Respond(r, player, toPlayer, distance);
         }
         // Kept at range (the chief): a shield charge. Core times it; the clock runs whatever it is doing.
-        if (Mind.WantsCharge(Time.timeAsDouble, distance, State == EnemyState.Engage && !Passive && player.Alive && Mood == VigorMood.Fight && Afford(EnemyCatalog.ShieldCharge)))
+        if (Mind.WantsCharge(Time.timeAsDouble, distance, State == EnemyState.Engage && !Passive && FoeAlive && Mood == VigorMood.Fight && Afford(EnemyCatalog.ShieldCharge)))
             StartCharge();
 
         switch (State)
@@ -198,7 +204,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     void Engage(ArenaPlayer player, Vector3 toPlayer, float distance, float dt)
     {
         Turn(toPlayer, 360, dt);
-        if (!player.Alive || Passive) return;
+        if (!FoeAlive || Passive) return;
         var dir = distance > 0.01f ? toPlayer / distance : Facing;
         if (Time.time >= strafeSwitchAt) { strafe = rng.Next(3) == 0 ? -strafe : strafe; strafeSwitchAt = Time.time + 1.5f + (float)rng.NextDouble() * 2; }
         var side = Quaternion.Euler(0, 90 * strafe, 0) * dir;
@@ -219,7 +225,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (ready && !HasToken) HasToken = arena.TakeToken(this);
 
         // A heavy that missed leaves the player open: a goblin close by strikes at once, token or not.
-        if (Spec.Species == Species.Goblin && Spec.Weapon != GoblinWeapon.Bow && player.Whiffed && player.InHeavyRecovery && distance < Spec.PreferredRange + 1.2f
+        if (Spec.Species == Species.Goblin && !Dueling && Spec.Weapon != GoblinWeapon.Bow && player.Whiffed && player.InHeavyRecovery && distance < Spec.PreferredRange + 1.2f
             && StartAttack(0.6f, true))
         {
             arena.Note($"{Name} castiga el pesado fallido");
@@ -315,12 +321,17 @@ public sealed class ArenaEnemy : MonoBehaviour
     // The arena tells every enemy what the player visibly did; Core decides the answer, this carries it out after its reaction delay.
     public void See(PlayerMove move)
     {
+        if (!Dueling) See(move, arena.Player.transform.position, arena.Player.Forward); // a duelist watches only its foe
+    }
+
+    // What a mover at from, facing forward, visibly did (the player, or a duelist's foe).
+    public void See(PlayerMove move, Vector3 from, Vector3 forward)
+    {
         if (!Alive || Passive || State == EnemyState.Spawning) return;
-        var player = arena.Player;
-        var toPlayer = player.transform.position - transform.position;
+        var toPlayer = from - transform.position;
         toPlayer.y = 0;
         if (Vector3.Angle(Facing, toPlayer) > EnemyAiTuning.SightAngle) return; // only what it sees
-        bool inReach = toPlayer.magnitude <= EnemyAiTuning.ReactRange && Vector3.Angle(player.Forward, -toPlayer) <= 45; // coming at its face
+        bool inReach = toPlayer.magnitude <= EnemyAiTuning.ReactRange && Vector3.Angle(forward, -toPlayer) <= 45; // coming at its face
         var r = Mind.See(move, Time.timeAsDouble, inReach);
 
         // A parry readied against the charge: the release starts the real window. A bitten feint leaves it standing there,
@@ -347,7 +358,7 @@ public sealed class ArenaEnemy : MonoBehaviour
                 Enter(EnemyState.Dodge, DodgeTime);
                 break;
             case EnemyResponse.Parry:
-                Enter(EnemyState.ParryStance, player.Current == ArenaPlayer.Action.Charge ? ChargeParryHold : ParryStanceTime);
+                Enter(EnemyState.ParryStance, (Dueling || player.Current == ArenaPlayer.Action.Charge) ? ChargeParryHold : ParryStanceTime);
                 ShowGlint(new Color(0.6f, 0.85f, 1f));
                 break;
             case EnemyResponse.Strike:
@@ -400,6 +411,8 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (cost > 0) Vigor.Spend(cost, Time.timeAsDouble); // a free shot does not hold back the regeneration
         float windup = Mathf.Max(0.15f, Attack.Windup * Spec.WindupFactor + Spec.WindupShift) * windupFactor;
         Enter(EnemyState.Windup, windup);
+        // Its foe in a duel reads the wind-up as it reads the player's: a heavy is a charge, its release comes at the strike.
+        if (Foe) Foe.See(Attack.Ranged ? PlayerMove.Shot : Attack.Heavy ? PlayerMove.ChargeStart : PlayerMove.Basic, transform.position, Facing);
         hitDone = false;
         bool area = Attack.Radius > 0;
         // A plain heavy gets no marker: the player learns it from the wind-up. A guard-crushing one keeps its orange ring.
@@ -454,9 +467,10 @@ public sealed class ArenaEnemy : MonoBehaviour
         }
         lungeTo = Attack.Id == "hop" ? landing : Rushes ? transform.position + Facing * rush : transform.position;
         float damage = Attack.Damage * Spec.DamageFactor;
+        if (Foe && Attack.Heavy) Foe.See(PlayerMove.Heavy, transform.position, Facing);
         if (Attack.Ranged)
         {
-            Projectile.Fire(arena, this, Attack, damage, body.WeaponPoint.position, player.transform.position + Vector3.up * 0.45f);
+            Projectile.Fire(arena, this, Attack, damage, body.WeaponPoint.position, FoePosition + Vector3.up * (Foe ? Foe.Height * 0.5f : 0.45f));
             hitDone = true;
             arena.Fx.Whoosh(1.5f);
         }
@@ -503,24 +517,28 @@ public sealed class ArenaEnemy : MonoBehaviour
     // Whether the blow reaches the player: an area around its centre, or a cone ahead within reach.
     void Land(ArenaPlayer player, float damage)
     {
-        var target = player.transform.position;
+        var target = FoePosition;
         target.y = 0;
         bool hits;
         if (Attack.Radius > 0)
         {
             var centre = Attack.Id == "hop" ? transform.position : AreaCentre();
             centre.y = 0;
-            hits = Vector3.Distance(centre, target) <= Attack.Radius + ArenaPlayer.Radius;
+            hits = Vector3.Distance(centre, target) <= Attack.Radius + FoeRadius;
         }
         else
         {
             var d = target - transform.position;
-            hits = d.magnitude <= Attack.Reach + ArenaPlayer.Radius && (d.magnitude < Radius + 0.6f || Vector3.Angle(Facing, d) < 50);
+            hits = d.magnitude <= Attack.Reach + FoeRadius && (d.magnitude < Radius + 0.6f || Vector3.Angle(Facing, d) < 50);
         }
         if (!hits) return;
+        if (Dueling) { if (Foe) Foe.TakeBlow(BlowOf(Attack, damage), transform.position, false, by: this); return; }
         var result = player.ReceiveAttack(this, Attack, damage, false, transform.position);
         if (result == DefenceResult.Hit) arena.Fx.Impact(player.transform.position + Vector3.up * 0.5f, -Facing, Attack.Heavy, false, Spec.Element);
     }
+
+    // A duelist's blow as its foe takes it (no element: duelists carry none).
+    public static Blow BlowOf(EnemyAttack a, float damage) => new Blow(damage, DamageKind.Slash, Element.None, 0, a.Reach, a.Heavy, 0);
 
     void NextStep()
     {
@@ -569,9 +587,10 @@ public sealed class ArenaEnemy : MonoBehaviour
     // A blow of the player reaches it. from: where the attacker stood (or where an arrow came from). push > 0: a heavy melee
     // blow's shove (CombatRules.HeavyPush), thrown along arc; sideways: the swing's direction for a Left or Right arc.
     // pierce: a piercing heavy or charged shot (CombatRules.Pierces): no shove at all, a light bleed.
-    public void TakeBlow(Blow b, Vector3 from, bool projectile, float push = 0, HeavyArc arc = HeavyArc.Thrust, Vector3 sideways = default, bool pierce = false)
+    public void TakeBlow(Blow b, Vector3 from, bool projectile, float push = 0, HeavyArc arc = HeavyArc.Thrust, Vector3 sideways = default, bool pierce = false, ArenaEnemy by = null)
     {
         if (!Alive || State == EnemyState.Spawning) return;
+        if (Dueling && by == null) return; // a duelist is touched only by its foe: the player watches
         if (State == EnemyState.Dodge) { arena.Floating(this, "esquiva", Color.white); return; }
         var toAttacker = from - transform.position;
         toAttacker.y = 0;
@@ -596,12 +615,12 @@ public sealed class ArenaEnemy : MonoBehaviour
         }
         // Only heavies are parried, by anyone, and only from the side it expects: the player's weapon's own arc, so a heavy
         // flicked to another side gets through (no reading of the flick: CombatRules.GuardMeets).
-        if (State == EnemyState.ParryStance && b.Heavy && !projectile && !behind && CombatRules.GuardMeets(arc, CombatRules.HeavyArcFor(arena.Player.Loadout, null)))
+        if (State == EnemyState.ParryStance && b.Heavy && !projectile && !behind && (by || CombatRules.GuardMeets(arc, CombatRules.HeavyArcFor(arena.Player.Loadout, null))))
         {
             glint.gameObject.SetActive(false);
-            arena.Player.GetParried();
+            if (by) by.Parried(); else arena.Player.GetParried();
             arena.Floating(this, "¡parry!", new Color(0.6f, 0.85f, 1f));
-            arena.Note($"{Name} hizo parry a tu pesado");
+            arena.Note(by ? $"{Name} hizo parry a {by.Name}" : $"{Name} hizo parry a tu pesado");
             riposte = true;
             stateLength = StateTime + 0.15f;
             return;
@@ -676,7 +695,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     // A shove (the player's shield bash): its weak blow, then what the weight contest gave (CombatRules.KnockOf). Held: it does not budge.
     public void Shoved(Blow b, Knock k, Vector3 from)
     {
-        if (!Alive || State == EnemyState.Spawning || State == EnemyState.Dodge) return;
+        if (Dueling || !Alive || State == EnemyState.Spawning || State == EnemyState.Dodge) return;
         var away = transform.position - from;
         away.y = 0;
         away = away.sqrMagnitude > 1e-6f ? away.normalized : -Facing;

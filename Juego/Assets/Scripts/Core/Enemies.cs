@@ -52,16 +52,18 @@ namespace AdventurersGuild.Core
         public GoblinWeapon Weapon;
         public int Seed;
         public bool Small; // a slime split from a big one
+        public Duelist Duelist; // an adventurer in the arena's duel: a goblin's moves with its own stats and Pericia
 
         public SpeciesData Data => EnemyCatalog.Of(Species);
         public bool Has(EnemyTrait t) => t != EnemyTrait.None && (Trait == t || Trait2 == t);
         public bool Armoured => Has(EnemyTrait.Armoured) || Species == Species.HobgoblinChief;
         public bool IsBoss => Species == Species.HobgoblinChief;
 
-        public float MaxHealth => Data.Health * (Has(EnemyTrait.Agile) ? 0.8f : 1) * (Has(EnemyTrait.Armoured) ? 1.4f : 1)
+        public float MaxHealth => Duelist != null ? StatRules.MaxHealth(Duelist.Stats) : Data.Health * (Has(EnemyTrait.Agile) ? 0.8f : 1) * (Has(EnemyTrait.Armoured) ? 1.4f : 1)
             * (Has(EnemyTrait.Brutish) ? 1.4f : 1) * (Small ? 0.35f : 1);
-        public float PoiseMax => Data.Poise * (Has(EnemyTrait.Armoured) ? 1.5f : 1) * (Has(EnemyTrait.Brutish) ? 1.5f : 1) * (Small ? 0.5f : 1);
-        public float MaxVigor => Data.Vigor * Size; // a bigger body has more breath
+        // A duelist's poise grows with its potency, as its foe's blows do (both are of one level).
+        public float PoiseMax => Duelist != null ? Data.Poise * DamageFactor : Data.Poise * (Has(EnemyTrait.Armoured) ? 1.5f : 1) * (Has(EnemyTrait.Brutish) ? 1.5f : 1) * (Small ? 0.5f : 1);
+        public float MaxVigor => Duelist != null ? StatRules.MaxVigor(Duelist.Stats) : Data.Vigor * Size; // a bigger body has more breath
         // The cheapest first step of its combos: with less vigor than this it can start no attack (EnemyMind.Pace).
         public float OpenerVigor
         {
@@ -74,7 +76,7 @@ namespace AdventurersGuild.Core
         }
         public float MoveSpeed => Data.MoveSpeed * (Has(EnemyTrait.Agile) ? 1.25f : 1) * (Has(EnemyTrait.Armoured) ? 0.8f : 1)
             * (Has(EnemyTrait.Brutish) ? 0.9f : 1) * (Element == Element.Ice ? 0.85f : 1) * (Small ? 1.2f : 1);
-        public float DamageFactor => (Has(EnemyTrait.Brutish) ? 1.4f : 1) * (Small ? 0.5f : 1);
+        public float DamageFactor => Duelist != null ? StatRules.Potency(Duelist.Stats.E(Duelist.MainStat)) : (Has(EnemyTrait.Brutish) ? 1.4f : 1) * (Small ? 0.5f : 1);
         public float WindupFactor => Has(EnemyTrait.Brutish) ? 1.25f : 1;     // brutes are slower to swing
         public float WindupShift => Element == Element.Lightning ? -0.1f : 0;  // lightning strikes sooner
         public float CooldownFactor => Element == Element.Fire ? 0.8f : 1;     // fire is more aggressive
@@ -87,9 +89,9 @@ namespace AdventurersGuild.Core
         public float WeaponWeight => Species == Species.Goblin ? EnemyCatalog.GoblinWeaponWeight[(int)Weapon] * Size
             : IsBoss ? EnemyCatalog.ChiefWeaponWeight : Weight * EnemyCatalog.BodyBlowShare;
 
-        public bool CanDodge => Has(EnemyTrait.Agile) || Species == Species.Wolf;
+        public bool CanDodge => Has(EnemyTrait.Agile) || Species == Species.Wolf || Duelist != null;
         public bool CanBlock => (Species == Species.Goblin && Weapon != GoblinWeapon.Bow) || IsBoss;
-        public bool CanParry => (Species == Species.Goblin && Weapon == GoblinWeapon.Daggers) || IsBoss;
+        public bool CanParry => (Species == Species.Goblin && Weapon == GoblinWeapon.Daggers) || IsBoss || (Duelist != null && Weapon != GoblinWeapon.Bow);
         public bool HasShield => IsBoss;  // only the chief carries one (GoblinBody.Weapons)
         public bool CanCharge => IsBoss;  // the shield charge against a player who keeps at range (EnemyMind.WantsCharge)
         public bool Flees => Has(EnemyTrait.Cowardly);

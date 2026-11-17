@@ -506,7 +506,8 @@ public sealed class GoblinBody : EnemyBody
         var (main, off) = Weapons(Spec, r.Next());
         var holder = Node("Figura", transform, new Vector3(0, scale, 0));
         holder.localScale = Vector3.one * scale;
-        figure = AdventurerFigure.CreateGoblin(holder, r.Next(), skin, gear, eye, main, off);
+        figure = Spec.Duelist != null ? AdventurerFigure.CreateFighter(holder, (Attire)(int)Spec.Duelist.Class, r.Next(), main, off)
+            : AdventurerFigure.CreateGoblin(holder, r.Next(), skin, gear, eye, main, off);
         figure.FaceWhileWalking = true;
         Radius = 0.38f * scale;
         Height = figure.Top * 0.85f * scale;
@@ -526,6 +527,18 @@ public sealed class GoblinBody : EnemyBody
             }
             return WeaponGenerator.Generate(f, seed, null, rarity);
         }
+        if (spec.Duelist != null)
+            return spec.Duelist.Class switch
+            {
+                AdventurerClass.Warrior => (Find(WeaponFamily.Sword, Rarity.Rare, w => w.Hands == Handedness.OneHanded, 1), null),
+                AdventurerClass.Knight => (Find(WeaponFamily.Mace, Rarity.Rare, w => w.Hands == Handedness.OneHanded, 1), Find(WeaponFamily.Shield, Rarity.Rare, w => w.Type == WeaponType.Shield, 2)),
+                AdventurerClass.Brawler => (Find(WeaponFamily.Gauntlets, Rarity.Rare, w => true, 1), null),
+                AdventurerClass.Thief => (Find(WeaponFamily.Dagger, Rarity.Rare, w => true, 1), Find(WeaponFamily.Dagger, Rarity.Rare, w => true, 2)),
+                AdventurerClass.Marksman => (Find(WeaponFamily.Bow, Rarity.Rare, w => w.Type != WeaponType.LongBow, 1), null),
+                AdventurerClass.Sorcerer => (Find(WeaponFamily.Staff, Rarity.Rare, w => true, 1), null),
+                AdventurerClass.Warlock => (Find(WeaponFamily.DarkFocus, Rarity.Rare, w => true, 1), null),
+                _ => (Find(WeaponFamily.HolySymbol, Rarity.Rare, w => true, 1), null),
+            };
         if (spec.IsBoss)
             return (Find(WeaponFamily.Mace, Rarity.Rare, w => w.Hands == Handedness.OneHanded, 1), Find(WeaponFamily.Shield, Rarity.Uncommon, w => w.Type == WeaponType.Shield, 2));
         return spec.Weapon switch

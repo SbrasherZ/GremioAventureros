@@ -33,6 +33,9 @@ Construido el 2026-11-17, todo en la arena:
 - **Movimiento**: correr con Shift (depende del peso y de la Destreza); paso rápido con Espacio más dirección.
 - **Modelos de Blender**: 25 recursos y objetos en `Juego/Assets/Models`, generados con scripts en `herramientas/blender/`. **No están colocados en el juego.** Hoja: `galeria/modelos/recursos.png`.
 
+Construido el 2026-11-17 (tarde), sin probar a mano ni mirar en pantalla:
+- **Duelo de aventureros en la arena (tecla V)**: dos NPC de clase al azar pelean entre sí con la IA de los enemigos; el jugador mira. Mismo nivel al azar para los dos (10 a 100), pericia propia de 70 a 100, estadísticas según el preset de la clase. Usan los combos de los goblins; los lanzadores disparan un proyectil simple, sin hechizos ni maná; el arma es solo visual. Pruebas: 172 de reglas y 36 en modo Play.
+
 ## Camino a la pre-beta
 Una porción completa para un jugador: un día de gremio, el Jefe sale en persona a una mazmorra corta con dos NPC, pelea contra un jefe y vuelve con botín. En este orden, una tanda por vez:
 
