@@ -456,7 +456,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         int hits = 0;
         ArenaEnemy nearest = null, behind = null;
         float nearestDistance = float.MaxValue, behindDistance = float.MaxValue;
-        foreach (var e in arena.Enemies)
+        foreach (var e in arena.Enemies.ToArray()) // a kill may spawn more (a slime splits)
         {
             if (!e.Alive) continue;
             var d = e.transform.position - eye;
