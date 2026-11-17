@@ -60,7 +60,12 @@ Es un solo juego con dos licencias: la de Jefe desbloquea la gestión.
   - La Corona otorga préstamos con interés, que cobra reteniendo parte de lo que paga.
   - Lore: una mazmorra que no se limpia a tiempo se fortalece; base para minieventos futuros.
   - El equipo (espadas, armaduras) es del aventurero; solo los recursos y objetos de misión son del gremio.
-- **Viewers desde el chat (gratis, sin red)**: el juego lee el chat del stream. Un viewer escribe `!invocar` y aparece un aventurero NPC con su nombre en el círculo de invocación; con `!mision` se anota a una mazmorra. No controla nada en 3D, pero ve a su personaje subir de rango y hallar botín en el stream. Comprar la licencia de Aventurero es pasar a controlar de verdad ese personaje. Permite probar con streamers reales antes de tener multijugador.
+- **Viewers desde el chat (gratis, sin red)**: el juego lee el chat del stream. El viewer genera en el gremio de su streamer un aventurero NPC con su nombre de usuario, y nada más. Es una prueba gratuita muy limitada a propósito, con tres comandos:
+  - invocar: aparece su NPC en el círculo, eligiendo solo la clase;
+  - empezar misión: el NPC toma automáticamente una acorde a su tier, se va y vuelve más tarde con éxito o fracaso;
+  - hacer grupo: se suma a un grupo para una mazmorra.
+
+  No controla nada en 3D ni personaliza. Comprar la licencia de Aventurero desbloquea el juego completo. Permite probar con streamers reales antes de tener multijugador.
 - **Personalidad e historias**: cada aventurero tiene rasgos (cobarde, codicioso, temerario, leal) que cambian lo que ocurre en las misiones. Al volver hay un parte narrado de lo que pasó. Entre aventureros surgen amistades y rivalidades. El gremio tiene un muro de caídos.
 - **Rango del gremio**: el gremio mismo va de F a S según su historial con la Corona. Desbloquea mejores contratos, más territorio y préstamos mayores, y pesa más en las guerras entre reinos.
 - **Desbordes**: una mazmorra que nadie limpia se fortalece y, pasado un tiempo, sus monstruos salen y atacan el poblado; todos los presentes deben defenderlo.
@@ -106,6 +111,8 @@ Es un solo juego con dos licencias: la de Jefe desbloquea la gestión.
   | Constitución | vida, aguante, resistencia a veneno y a la fatiga |
   | Carisma | cantidad y fuerza de invocaciones y mascotas, alcance de bonos al grupo, precios con mercaderes NPC que llegan de otros reinos. No afecta el comercio entre jugadores, que se negocia entre personas |
   | Suerte | golpes críticos (poco), calidad del botín y grado al forjar (más) |
+
+  Los puntos se pueden reasignar pagando en el templo, y hay un reparto sugerido opcional por clase.
 
   Los viewers del chat no reparten puntos: eligen clase y reciben un personaje con reparto por defecto. La personalización completa es parte de lo que desbloquea la licencia de Aventurero.
 - **Armaduras**: la ligera no penaliza; la media reduce la velocidad de ataque; la pesada reduce la velocidad de ataque y de movimiento, compensable con habilidades. La vía no prohíbe equipo, da bonos: las dos vías del Guerrero pueden usar armadura media.
