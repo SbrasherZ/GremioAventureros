@@ -41,7 +41,7 @@ Una porción completa para un jugador: un día de gremio, el Jefe sale en person
 
 1. **El autor juega la arena** y dice qué no le gusta. Lista de qué mirar: sección d) de `pendientes_del_autor.md`, más el movimiento de cámara del pesado, el bloqueo por lado, los vuelos, el panel C y correr.
 2. **Compañeros NPC que pelean**: la IA de los enemigos aplicada a aliados humanoides. Incluye el modo que pidió el autor para ver a dos NPC de clases al azar pelear entre sí en la arena.
-3. **Habilidades mínimas**: cuatro por clase para Guerrero, Tirador y Hechicero, con efectos simples, para el jugador y los NPC. Barra de 4 más una Definitiva (la Definitiva puede esperar).
+3. **Habilidades mínimas**: cuatro por clase para Guerrero, Tirador y Hechicero, con efectos simples, para el jugador y los NPC. Barra de 4 más una Definitiva (la Definitiva puede esperar). Decidir aquí si los NPC pasan a usar el mismo personaje que el jugador en vez del de los enemigos: [borradores/npc_companeros.md](borradores/npc_companeros.md).
 4. **Una mazmorra corta**: unas salas, enemigos, un jefe. Es la pieza más grande.
 5. **El ciclo completo**: desde el gremio se toma un contrato, se sale con dos NPC, se vuelve con botín y se cobra. Colocar aquí los modelos de Blender como botín y recursos.
 6. **Pasada de interfaz** y guardado.
