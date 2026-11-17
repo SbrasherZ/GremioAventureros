@@ -6,14 +6,13 @@ using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 // The combat prototype: a training yard of its own scene (Arena), built from code like the guild, isolated from the guild's
-// simulation and save. Waves are chosen with F1-F6, loadouts with 1-8, and K goes back to the guild.
-// The yard is in ArenaBootstrap.Build.cs, the HUD in ArenaBootstrap.Hud.cs.
+// simulation and save. Waves are chosen with F1-F6, loadouts with 1-8, the character's build with C, and K goes back to the guild.
+// The yard is in ArenaBootstrap.Build.cs, the HUD in ArenaBootstrap.Hud.cs, the build panel in ArenaBootstrap.Stats.cs.
 public sealed partial class ArenaBootstrap : MonoBehaviour
 {
     public const string SceneName = "Arena", GuildScene = "SampleScene";
     public const float Half = 10.5f; // half size of the fighting floor; props stand between it and the walls
     const int Tokens = 2;            // enemies that may be attacking at once
-    const float StrengthStep = 5, StrengthMin = 5, StrengthMax = 60; // O/P: the player's Strength, a debug aid until real stats exist
     static readonly Vector3 PlayerStart = new Vector3(0, 0, -6.5f);
 
     public ArenaPlayer Player { get; private set; }
@@ -86,13 +85,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         for (int i = 0; i < LoadoutKeys.Length; i++)
             if (k[LoadoutKeys[i]].wasPressedThisFrame) SelectLoadout(i, i == LoadoutIndex ? Variant + 1 : 0);
         if (k.tabKey.wasPressedThisFrame) ShowNumbers = !ShowNumbers;
-        int strength = (k.pKey.wasPressedThisFrame ? 1 : 0) - (k.oKey.wasPressedThisFrame ? 1 : 0);
-        if (strength != 0)
-        {
-            Player.Strength = Mathf.Clamp(Player.Strength + strength * StrengthStep, StrengthMin, StrengthMax);
-            Note($"fuerza {Player.Strength:0}");
-        }
-        if (k.escapeKey.wasPressedThisFrame) Cursor.lockState = Cursor.lockState == CursorLockMode.Locked ? CursorLockMode.None : CursorLockMode.Locked;
+        if (k.cKey.wasPressedThisFrame) ToggleBuildPanel();
+        if (k.escapeKey.wasPressedThisFrame && !BuildPanelOpen) Cursor.lockState = Cursor.lockState == CursorLockMode.Locked ? CursorLockMode.None : CursorLockMode.Locked;
         if (k.kKey.wasPressedThisFrame) ToGuild();
     }
 
@@ -346,7 +340,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             d.y = 0;
             if (d.magnitude > p.Radius || Time.time < p.NextTick || !Player.Alive) continue;
             p.NextTick = Time.time + (p.Element == Element.Lightning ? 1.2f : 0.5f);
-            Player.Statuses.Apply(p.Element switch { Element.Fire => Status.Burn, Element.Ice => Status.Chill, Element.Lightning => Status.Shock, _ => Status.Poison });
+            Player.Afflict(p.Element switch { Element.Fire => Status.Burn, Element.Ice => Status.Chill, Element.Lightning => Status.Shock, _ => Status.Poison });
             puddles[i] = p;
         }
     }

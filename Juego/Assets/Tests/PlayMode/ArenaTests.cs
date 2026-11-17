@@ -41,7 +41,7 @@ public class ArenaTests : ArenaFixture
         for (int i = 1; i < healths.Count; i++) Assert.Less(healths[i], healths[i - 1], "every blow landed");
         Assert.LessOrEqual(healths.Count - 1, 4, "a slime takes about three basic blows");
         Assert.AreEqual(10, Arena.WaveXp, "a plain slime gives 10 experience");
-        Assert.AreEqual(CombatTuning.PlayerHealth, Player.Health, "a passive slime never hit back");
+        Assert.AreEqual(Player.MaxHealth, Player.Health, "a passive slime never hit back");
     }
 
     [UnityTest]
@@ -86,7 +86,7 @@ public class ArenaTests : ArenaFixture
             yield return WaitUntil(() => goblin.State == EnemyState.Recover, 3, "the first blow lands");
             Assert.AreEqual(DefenceResult.Blocked, Player.LastDefence);
             var raw = goblin.Spec.Combos[0][0].Damage;
-            float lost = CombatTuning.PlayerHealth - Player.Health;
+            float lost = Player.MaxHealth - Player.Health;
             if (full) Assert.AreEqual(0, lost, 0.01f, "a shield stops it all");
             else
             {
@@ -111,7 +111,7 @@ public class ArenaTests : ArenaFixture
         yield return null;
         Assert.AreEqual(DefenceResult.Parried, Player.LastDefence);
         Assert.AreEqual(EnemyState.Stagger, goblin.State, "the parry opens it");
-        Assert.AreEqual(CombatTuning.PlayerHealth, Player.Health);
+        Assert.AreEqual(Player.MaxHealth, Player.Health);
         Assert.AreEqual(Player.Vigor.Max, Player.Vigor.Current, 1, "a parry costs no vigor");
         RightButton(false);
         // A light blow on the staggered goblin lands in full.
@@ -166,7 +166,7 @@ public class ArenaTests : ArenaFixture
         yield return Ready(goblin);
         goblin.ForceAttack(0);
         yield return WaitUntil(() => goblin.State == EnemyState.Recover, 3, "the slam");
-        Assert.Less(Player.Health, CombatTuning.PlayerHealth, "the slam lands on a player who stays");
+        Assert.Less(Player.Health, Player.MaxHealth, "the slam lands on a player who stays");
         yield return WaitUntil(() => goblin.State == EnemyState.Engage, 4, "the combo ends");
 
         Player.Restore(Player.transform.position - Vector3.up * 0.9f, Player.Yaw);
@@ -175,9 +175,9 @@ public class ArenaTests : ArenaFixture
         goblin.ForceAttack(0);
         yield return WaitUntil(() => goblin.State == EnemyState.Windup && goblin.TimeToStrike < 0.18f, 3, "the wind-up's end");
         KeyDown(Key.S);
-        KeyDown(Key.LeftShift);
+        KeyDown(Key.Space);
         yield return null;
-        KeyUp(Key.LeftShift);
+        KeyUp(Key.Space);
         var trace = new List<string>();
         float end = Time.time + 4;
         while (goblin.State != EnemyState.Engage && Time.time < end)
@@ -186,7 +186,7 @@ public class ArenaTests : ArenaFixture
             yield return null;
         }
         KeyUp(Key.S);
-        Assert.AreEqual(CombatTuning.PlayerHealth, Player.Health, "the dodge went through both slams: " + string.Join(" | ", Arena.Notes) + "\n" + string.Join("\n", trace.Distinct()));
+        Assert.AreEqual(Player.MaxHealth, Player.Health, "the dodge went through both slams: " + string.Join(" | ", Arena.Notes) + "\n" + string.Join("\n", trace.Distinct()));
         Assert.IsTrue(Arena.Notes.Any(n => n.StartsWith("esquiva:")), "a dodge was made (and spent vigor)");
     }
 
@@ -306,7 +306,7 @@ public class ArenaTests : ArenaFixture
         yield return WaitUntil(() => Arena.Deaths > 0, 90, "the pack kills the player");
         Assert.LessOrEqual(Arena.TokensTaken, 2);
         Time.timeScale = 1;
-        yield return WaitUntil(() => Player.Alive && Player.Health == CombatTuning.PlayerHealth, 5, "the wave starts over");
+        yield return WaitUntil(() => Player.Alive && Player.Health == Player.MaxHealth, 5, "the wave starts over");
         Assert.AreEqual(4, Arena.Enemies.Count(e => e && e.Alive));
     }
 

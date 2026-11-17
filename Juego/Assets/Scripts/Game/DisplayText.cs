@@ -89,6 +89,7 @@ public static class DisplayText
     public static string Of(ShoveResult r) => ShoveNames[(int)r];
     public static string Carried(GoblinWeapon w) => CarriedNames[(int)w];
     public static string Of(Status s) => StatusNames[(int)s];
+    public static string Of(Stat s) => StatNames[(int)s];
     public static string Lesson(Species s) => Lessons[(int)s];
     public static string Of(Element e) => e == Element.None ? "sin elemento" : ElementNames[(int)e];
 

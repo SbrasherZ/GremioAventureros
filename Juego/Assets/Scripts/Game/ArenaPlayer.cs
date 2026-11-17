@@ -6,8 +6,9 @@ using UnityEngine.InputSystem;
 // health, vigor (mana with a magic focus) and statuses. Rules and numbers come from Core (CombatRules, CombatTuning); this turns input into them.
 // Left click: a basic blow (clicks in a row chain up to three); held: charges a heavy, released: strikes (a heavy shoves what
 // it hits by the weight contest). Right click held: guard up (not with a bow or crossbow); its first moment parries a heavy
-// blow; with a shield, a left click then bashes. Shift or Space: a quick step in the direction held (back if none), shorter and dearer the heavier the loadout. Guard or a step while charging cancels the heavy:
-// a feint. What enemies can see is announced through Moved.
+// blow; with a shield, a left click then bashes. Space: a quick step in the direction held (back if none), shorter and dearer the heavier the loadout.
+// Shift held: run, for a little vigor per second. Guard or a step while charging cancels the heavy: a feint. What enemies can see is announced through Moved.
+// Health, vigor, mana, damage, critical hits, shoves and resistances come from the character's stats (Stats, StatRules).
 public sealed class ArenaPlayer : MonoBehaviour
 {
     public const float Speed = 4.4f, Sensitivity = 0.1f, Radius = 0.4f, EyeHeight = 1.62f;
@@ -24,13 +25,18 @@ public sealed class ArenaPlayer : MonoBehaviour
     public FirstPersonRig Rig { get; private set; }
     public Loadout Loadout { get; private set; }
     public Magazine Magazine { get; private set; } // the bolts of a repeating crossbow; null for everything else
-    public readonly Vigor Vigor = new Vigor(CombatTuning.PlayerVigor);
-    public readonly Vigor Mana = new Vigor(CombatTuning.PlayerMana); // spent only with a magic focus in the main hand
+    public StatBlock Stats { get; private set; } = StatBlock.Reference();
+    public Vigor Vigor { get; private set; }
+    public Vigor Mana { get; private set; } // spent only with a magic focus in the main hand
     public readonly StatusSet Statuses = new StatusSet();
-    public float Health { get; private set; } = CombatTuning.PlayerHealth;
+    public float Health { get; private set; }
+    public float MaxHealth => StatRules.MaxHealth(Stats);
     public bool GodMode;       // hits land and are shown but take no health (the scripted bot)
     public bool InputEnabled = true;
-    public float Strength = CombatTuning.PlayerStrength; // debug aid until real stats exist: the arena's O/P change it
+    public bool Sprinting { get; private set; }
+    // Critical hits: Core's rule with the randomness injected; a fixed seed so a test run repeats.
+    public System.Random Rng = new System.Random(CritSeed);
+    const int CritSeed = 20261117;
 
     public Action Current { get; private set; }
     public float ActionTime { get; private set; } // seconds in the current action
@@ -46,7 +52,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     public bool Whiffed { get; private set; }      // the heavy in recovery missed: goblins punish it
     public bool InHeavyRecovery => Current == Action.Heavy && Progress > CombatTuning.HeavyHitAt;
     public bool Attacking => Current is Action.Swing or Action.Heavy;
-    public bool Invulnerable => Current == Action.Dodge && ActionTime < CombatTuning.DodgeInvulnerable;
+    public bool Invulnerable => Current == Action.Dodge && ActionTime < StatRules.DodgeInvulnerable(Stats);
     public bool Alive => Current != Action.Dead;
     public float HorizontalSpeed { get; private set; }
     public float TurnRate { get; private set; }
@@ -91,6 +97,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         p.View.nearClipPlane = 0.03f;
         p.View.fieldOfView = 70;
         p.Rig = FirstPersonRig.Create(p.cam, p);
+        p.SetStats(p.Stats);
         return p;
     }
 
@@ -103,10 +110,34 @@ public sealed class ArenaPlayer : MonoBehaviour
         ComboStep = 0;
     }
 
+    // A new build: health, vigor and mana from it, all full.
+    public void SetStats(StatBlock stats)
+    {
+        Stats = stats;
+        Vigor = new Vigor(StatRules.MaxVigor(stats)) { Regen = StatRules.VigorRegen(stats) };
+        Mana = new Vigor(StatRules.MaxMana(stats)) { Regen = StatRules.ManaRegen(stats) };
+        Health = MaxHealth;
+    }
+
+    // A status, shortened by the stats' resistance.
+    public void Afflict(Status s) => Statuses.Apply(s, 1 - StatRules.StatusResist(Stats, s));
+
+    // Attack speed from Dexterity, for physical attacks only (a spell keeps the focus's pace).
+    float SpeedFactor => Loadout.IsMagic ? 1 : StatRules.AttackSpeedFactor(Stats);
+
+    // The blow with this build's potency and, if it crits, the critical multiplier.
+    Blow WithStats(Blow b)
+    {
+        bool crit = StatRules.RollCrit(Stats, Rng);
+        var weapon = b.Hand == 1 ? Loadout.Off : Loadout.Main;
+        if (crit) Note?.Invoke("¡crítico!");
+        return b.Times(StatRules.DamageFactor(Stats, weapon, crit));
+    }
+
     // Back to full, at a spot, for a new wave.
     public void Restore(Vector3 at, float facing)
     {
-        Health = CombatTuning.PlayerHealth;
+        Health = MaxHealth;
         Vigor.Refill();
         Mana.Refill();
         Magazine?.Refill();
@@ -164,7 +195,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         var keyboard = Keyboard.current;
         var mouse = Mouse.current;
         Vigor.Tick(dt, now, Blocking);
-        Mana.Tick(dt, now, false, CombatTuning.ManaRegenFactor * (Loadout?.RecoveryFactor ?? 1));
+        Mana.Tick(dt, now, false, Loadout?.RecoveryFactor ?? 1);
         if (Magazine != null && Magazine.Tick(dt)) Note?.Invoke($"cargador lleno: {Magazine.Loaded} virotes");
 
         // Statuses: burns and poison hurt; a shock stuns for an instant.
@@ -184,13 +215,15 @@ public sealed class ArenaPlayer : MonoBehaviour
             move = new Vector2((keyboard.dKey.isPressed ? 1 : 0) - (keyboard.aKey.isPressed ? 1 : 0), (keyboard.wKey.isPressed ? 1 : 0) - (keyboard.sKey.isPressed ? 1 : 0));
             Attack(mouse, now);
             Guard(mouse);
-            if (keyboard.leftShiftKey.wasPressedThisFrame || keyboard.spaceKey.wasPressedThisFrame) Dodge(move, now);
+            if (keyboard.spaceKey.wasPressedThisFrame) Dodge(move, now);
+            Sprint(keyboard.shiftKey.isPressed && move.sqrMagnitude > 0, dt, now);
         }
         else
         {
             TurnRate = PitchRate = 0;
             if (Blocking) { Blocking = false; }
             held = false;
+            Sprinting = false;
         }
         Advance(dt, now, mouse);
         if (Blocking && Time.time - blockStart >= (guardSeen + 1) * EnemyAiTuning.SustainedGuardSeconds) { guardSeen++; Moved?.Invoke(PlayerMove.Guard); }
@@ -254,8 +287,8 @@ public sealed class ArenaPlayer : MonoBehaviour
         if (!Loadout.IsRanged) Vigor.Spend(CombatRules.LightVigorCost(Loadout), now); // a spend of 0 would still hold back the regen
         Reset(Action.Swing);
         ComboStep = step % CombatTuning.ComboLength;
-        actionLength = CombatRules.SwingTime(Loadout) / Statuses.SpeedFactor;
-        pendingBlow = Countered(CombatRules.Light(Loadout, ComboStep));
+        actionLength = CombatRules.SwingTime(Loadout, SpeedFactor) / Statuses.SpeedFactor;
+        pendingBlow = Countered(WithStats(CombatRules.Light(Loadout, ComboStep)));
         LastHand = pendingBlow.Hand;
         buffered = false;
         Swung?.Invoke(pendingBlow.Hand, false);
@@ -272,8 +305,8 @@ public sealed class ArenaPlayer : MonoBehaviour
         float cost = magic ? CombatRules.HeavyManaCost(Loadout, level) : CombatRules.HeavyVigorCost(Loadout, level);
         if (cost > 0) (magic ? Mana : Vigor).Spend(cost, now);
         Reset(Action.Heavy);
-        actionLength = CombatRules.HeavyTime(Loadout) / Statuses.SpeedFactor;
-        pendingBlow = Countered(CombatRules.Heavy(Loadout, level));
+        actionLength = CombatRules.HeavyTime(Loadout, SpeedFactor) / Statuses.SpeedFactor;
+        pendingBlow = Countered(WithStats(CombatRules.Heavy(Loadout, level)));
         ChargeLevel = level;
         LastHand = pendingBlow.Hand;
         buffered = false;
@@ -306,7 +339,7 @@ public sealed class ArenaPlayer : MonoBehaviour
             }
             case Action.Charge:
             {
-                float speed = Loadout.Speed * Statuses.SpeedFactor;
+                float speed = CombatRules.AttackSpeed(Loadout, SpeedFactor) * Statuses.SpeedFactor;
                 float heldFor = ActionTime + CombatTuning.HoldThreshold;
                 ChargeLevel = CombatRules.ChargeLevel(heldFor, speed);
                 ChargeProgress = CombatRules.ChargeProgress(heldFor, speed);
@@ -380,7 +413,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         bool thrust = b.Kind == DamageKind.Pierce && !b.Heavy;
         float arc = b.Heavy ? 75 : thrust ? 30 : 62;
         // A heavy shoves what it hits by the weight contest (CombatRules.KnockOf), along its family's swing.
-        float push = b.Heavy ? CombatRules.HeavyPush(Strength, Loadout, ChargeLevel) : 0;
+        float push = b.Heavy ? CombatRules.HeavyPush(StatRules.Push(Stats), Loadout, ChargeLevel) : 0;
         var swing = CombatRules.ArcOf(Loadout.MainProfile.Family);
         var sideways = (-(Quaternion.Euler(0, yaw, 0) * Vector3.right) + forward * CombatTuning.SideSwingForward).normalized; // the heavy cuts right to left
         int hits = 0;
@@ -431,12 +464,12 @@ public sealed class ArenaPlayer : MonoBehaviour
         Moved?.Invoke(PlayerMove.ShieldBash);
         var target = arena.NearestInCone(cam.position, Forward, CombatTuning.ShieldBashReach, CombatTuning.ShieldBashAngle);
         if (!target) { Note?.Invoke("golpe de escudo al aire"); return; }
-        float ratio = CombatRules.ShoveRatio(CombatRules.Push(Strength, Loadout.OffProfile.Value.Weight, CombatTuning.ShieldBashPower),
+        float ratio = CombatRules.ShoveRatio(CombatRules.Push(StatRules.Push(Stats), Loadout.OffProfile.Value.Weight, CombatTuning.ShieldBashPower),
             target.Spec.Weight, CombatTuning.EnemyConstitution, target.Exhausted);
         var knock = CombatRules.KnockOf(ratio, HeavyArc.Thrust, target.Spec.Weight);
         var result = knock.Result;
         LastShove = result;
-        target.Shoved(CombatRules.ShieldBash(Loadout), knock, transform.position);
+        target.Shoved(WithStats(CombatRules.ShieldBash(Loadout)), knock, transform.position);
         if (result == ShoveResult.Held) Push(-Forward * CombatTuning.ShoveRecoil);
         Hits++;
         Note?.Invoke($"golpe de escudo: {target.Name} {DisplayText.Of(result)}" + (result == ShoveResult.Held ? " · retrocedes" : ""));
@@ -480,7 +513,8 @@ public sealed class ArenaPlayer : MonoBehaviour
     {
         bool free = Current == Action.Idle || Current == Action.Charge || ((Current == Action.Swing || Current == Action.Heavy) && resolved);
         if (!free || !Vigor.CanAct) return;
-        float cost = CombatRules.DodgeVigor(Loadout);
+        float cost = CombatRules.DodgeVigor(Loadout) * StatRules.Quickness(Stats);
+        Sprinting = false;
         Vigor.Spend(cost, now);
         Blocking = false;
         var local = input.sqrMagnitude > 0 ? new Vector3(input.x, 0, input.y).normalized : Vector3.back;
@@ -492,6 +526,18 @@ public sealed class ArenaPlayer : MonoBehaviour
         Note?.Invoke($"esquiva: vigor −{cost:0}");
     }
 
+    // Shift held while moving: run, if there is vigor to start and nothing else is going on. It drains vigor as it goes, so none
+    // comes back meanwhile (each Vigor.Spend holds the regeneration back), and stops when vigor runs out.
+    void Sprint(bool want, float dt, double now)
+    {
+        bool can = want && Current == Action.Idle && !Blocking && Vigor.CanAct;
+        if (want && !can && !Sprinting && !Vigor.CanAct && Current == Action.Idle) Note?.Invoke("sin vigor para correr");
+        Sprinting = can;
+        if (Sprinting) Vigor.Spend(CombatTuning.SprintVigorPerSecond * dt, now);
+    }
+
+    public float RunFactor => CombatRules.RunFactor(CombatRules.PlayerKg(Loadout), StatRules.Agility(Stats));
+
     // An enemy's blow reaches the player. Null: it went through a dodge. The attacker hears back what happened.
     public DefenceResult? ReceiveAttack(ArenaEnemy from, EnemyAttack a, float damage, bool projectile, Vector3 origin)
     {
@@ -501,8 +547,9 @@ public sealed class ArenaPlayer : MonoBehaviour
         d.y = 0;
         bool inFront = Vector3.Angle(Forward, d) < 75;
         float weightRatio = from ? from.Spec.WeaponWeight / Loadout.ParryWeight : 1;
+        var guard = (Loadout.Guard.reduction, Loadout.Guard.vigorPerDamage * StatRules.BlockVigorFactor(Stats));
         var result = CombatRules.Defend(damage, a.Unblockable, a.GuardCrush, a.Heavy, projectile, Blocking, inFront, Time.time - blockStart, parryReady,
-            Loadout.Guard, Vigor, Time.timeAsDouble, out float taken, weightRatio);
+            guard, Vigor, Time.timeAsDouble, out float taken, weightRatio);
         LastDefence = result;
         LastTaken = taken;
         switch (result)
@@ -526,9 +573,9 @@ public sealed class ArenaPlayer : MonoBehaviour
                 Note?.Invoke($"¡guardia rota! {damage:0} → {taken:0}");
                 break;
             default:
-                if (a.Inflicts is Status s) Statuses.Apply(s);
-                if (from && from.Spec.OnHit is Status e) Statuses.Apply(e);
-                if (a.BleedFromBehind && !inFront) Statuses.Apply(Status.Bleed);
+                if (a.Inflicts is Status s) Afflict(s);
+                if (from && from.Spec.OnHit is Status e) Afflict(e);
+                if (a.BleedFromBehind && !inFront) Afflict(Status.Bleed);
                 // A hit interrupts a basic swing or a charge; a released heavy goes through.
                 if (Current is Action.Swing or Action.Charge) Stagger(CombatTuning.PlayerFlinchTime);
                 Note?.Invoke($"golpe {a.Id}: −{taken:0}");
@@ -543,7 +590,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     // (CombatRules.KnockOnPlayer). Held, a flinch, sent back, or thrown through the air and knocked down.
     void KnockedBy(ArenaEnemy from, EnemyAttack a, Vector3 toAttacker)
     {
-        var k = CombatRules.KnockOnPlayer(from.Spec, a, Loadout);
+        var k = CombatRules.KnockOnPlayer(from.Spec, a, Loadout, StatRules.Poise(Stats));
         var away = -toAttacker;
         away.y = 0;
         away = away.sqrMagnitude > 1e-6f ? away.normalized : -Forward;
@@ -563,7 +610,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     void KnockedDown()
     {
         Reset(Action.Down);
-        staggerLength = flight.GetUp;
+        staggerLength = flight.GetUp * StatRules.Quickness(Stats);
         shake = Mathf.Max(shake, 0.3f);
         arena.Fx.Dust(transform.position + Vector3.down * 0.9f, 8);
     }
@@ -621,7 +668,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         if (Current == Action.Dodge)
         {
             float t = Progress;
-            float speed = CombatRules.DodgeDistance(Loadout) / CombatRules.DodgeTime(Loadout) * 1.6f * (1 - t * t); // fast out, easing in
+            float speed = CombatRules.DodgeDistance(Loadout) * StatRules.Agility(Stats) / CombatRules.DodgeTime(Loadout) * 1.6f * (1 - t * t); // fast out, easing in
             body.SimpleMove(dodgeDir * speed);
             DodgeShift = Quaternion.Inverse(Quaternion.Euler(0, yaw, 0)) * -dodgeDir * (0.05f * Mathf.Sin(t * Mathf.PI)) + Vector3.down * 0.06f * Mathf.Sin(t * Mathf.PI);
         }
@@ -632,7 +679,7 @@ public sealed class ArenaPlayer : MonoBehaviour
                 Action.Charge => 0.5f, Action.Swing => 0.45f, Action.Heavy => 0.25f, Action.Stagger => 0.1f, _ => 1f,
             };
             var dir = Quaternion.Euler(0, yaw, 0) * new Vector3(input.x, 0, input.y).normalized;
-            body.SimpleMove(dir * Speed * factor * Statuses.SpeedFactor);
+            body.SimpleMove(dir * Speed * factor * (Sprinting ? RunFactor : 1) * Statuses.SpeedFactor);
             DodgeShift = Vector3.zero;
         }
         // Nobody walks through an enemy: pushed back out of their bodies.

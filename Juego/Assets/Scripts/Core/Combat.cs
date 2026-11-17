@@ -46,19 +46,17 @@ namespace AdventurersGuild.Core
     }
 
     // Every number of the real-time combat prototype, in one place. All provisional: tune them by feel.
-    // Times in seconds at attack speed 1, damage in health points (the player has PlayerHealth), distances in metres.
+    // Times in seconds at attack speed 1, damage in health points, distances in metres. The player's health, vigor, mana and
+    // their regeneration come from the character's stats (StatRules: 100, 100, 100 with every stat at 10).
     public static class CombatTuning
     {
-        // ---- Player resources ----
-        public const float PlayerHealth = 100, PlayerVigor = 100;
-        public const float VigorRegen = 42;             // per second, once VigorRegenDelay has passed since the last spend
+        // ---- Resources ----
+        public const float VigorRegen = 42;             // enemies' pace (the player's: StatRules.VigorRegen), per second once VigorRegenDelay has passed since the last spend
         public const float VigorRegenDelay = 0.8f;
         public const float BlockingRegenFactor = 0.3f;  // while the guard is up, vigor comes back this much slower
         public const float LightVigor = 11, HeavyVigor = 20, HeavyVigorPerLevel = 6, DodgeVigor = 18;
         public const float TwoHandedVigorFactor = 1.35f; // a two-handed weapon costs more to swing
         // Shooting costs no vigor (bows and crossbows are limited by their reload instead); a magic focus spends mana, not vigor.
-        public const float PlayerMana = 100;
-        public const float ManaRegenFactor = 0.3f;      // mana comes back at this share of vigor's pace
         public const float RangedShotTimeFactor = 1.4f; // a single-shot bow or crossbow takes this much longer per shot: the free shot's price
         public const float MagicBasicFactor = 0.5f;     // a focus's own attacks are free and weak: a mage's damage is in the skills
         public const float OrbCastFactor = 0.75f;       // an orb in the off hand: skills cast in this share of the time
@@ -77,13 +75,18 @@ namespace AdventurersGuild.Core
         public const float MinAttackSpeed = 0.6f, MaxAttackSpeed = 1.35f; // the cap on what weapons and effects give
         public const float ParryWindow = 0.18f;         // the first moment of a block that parries instead
         public const float ParryRecovery = 0.4f;        // a new parry window only this long after the last one opened
-        public const float DodgeTime = 0.32f, DodgeInvulnerable = 0.24f, DodgeDistance = 3.2f;
+        public const float DodgeTime = 0.32f, DodgeDistance = 3.2f; // invulnerable for StatRules.DodgeInvulnerable of it
         public const float PlayerStaggerTime = 0.8f;    // guard broken or parried by an enemy
         public const float PlayerFlinchTime = 0.2f;     // a hit that lands interrupts the attack in progress
         // The quick step by the loadout's weight class (Light, Medium, Heavy): heavier steps shorter, slower and costs more.
         public static readonly float[] DodgeDistanceFactor = { 1.1f, 1f, 0.75f };
         public static readonly float[] DodgeTimeFactor = { 0.9f, 1f, 1.2f };
         public static readonly float[] DodgeVigorFactor = { 0.85f, 1f, 1.4f };
+        // Sprint (Shift held): walking speed × the run factor, by the whole weight (body and gear) in kg: RunFactorAtBody with no
+        // gear, RunLossPerKg less per kg of gear, within RunFactorMin..RunFactorMax; then × Dexterity's agility (StatRules.Agility).
+        // It spends SprintVigorPerSecond while running (a quick step costs DodgeVigor at once) and vigor does not come back meanwhile.
+        public const float RunFactorAtBody = 1.8f, RunLossPerKg = 0.025f, RunFactorMin = 1.1f, RunFactorMax = 1.8f;
+        public const float SprintVigorPerSecond = 6;
 
         // ---- Parry: only against heavy blows ----
         public const float OutweighedRatio = 2f;        // attacker's weapon this many times the parrying one's weight: outweighed
@@ -103,8 +106,8 @@ namespace AdventurersGuild.Core
         public const float MediumFrom = 8, HeavyFrom = 22;          // kg of gear (armour and all held) from which a loadout is Medium, Heavy
         public const float ArmouredWeightFactor = 1.4f;             // an armoured enemy
         public const float PlayerBodyKg = 75;                       // the player's body, without gear
-        // The arena has no Strength or Constitution yet: everyone counts as an average adventurer (the arena's O/P change the player's).
-        public const float PlayerStrength = 10, PlayerConstitution = 10, EnemyStrength = 10, EnemyConstitution = 10;
+        // Enemies count as an average adventurer; the player's Strength and Constitution come from the stats (StatRules.Push, Poise).
+        public const float EnemyStrength = 10, EnemyConstitution = 10;
         // The contest in kilograms: push = Strength × PushPerStrength + kg swung × PushPerGearKg + the move's power; poise = the
         // target's whole kg + Constitution × PoisePerConstitution. Push over poise from which a shove staggers, pushes back, launches.
         public const float PushPerStrength = 3, PushPerGearKg = 5, PoisePerConstitution = 3;
@@ -306,6 +309,9 @@ namespace AdventurersGuild.Core
         public Blow Counter => new Blow(Damage * CombatTuning.CounterMultiplier, Kind, Element, ElementShare, Reach, Heavy, Hand, Area);
 
         public float Poise => Damage * (Heavy ? CombatTuning.HeavyPoise : CombatTuning.LightPoise);
+
+        // The same blow with its damage × factor (the attacker's stats and a critical hit: StatRules.DamageFactor).
+        public Blow Times(float factor) => new Blow(Damage * factor, Kind, Element, ElementShare, Reach, Heavy, Hand, Area);
     }
 
     // What a blow did to its target.
@@ -324,8 +330,10 @@ namespace AdventurersGuild.Core
             weaponDamage <= CombatTuning.ReferenceDamage ? weaponDamage
             : CombatTuning.ReferenceDamage * (float)Math.Pow(weaponDamage / CombatTuning.ReferenceDamage, CombatTuning.PowerCurve);
 
-        public static float SwingTime(Loadout l) => CombatTuning.LightSwingTime / l.Speed * ShotTimeFactor(l);
-        public static float HeavyTime(Loadout l) => CombatTuning.HeavySwingTime / l.Speed * ShotTimeFactor(l);
+        // speedFactor: the attacker's own (StatRules.AttackSpeedFactor); the total stays within MaxAttackSpeed.
+        public static float AttackSpeed(Loadout l, float speedFactor = 1) => Math.Min(CombatTuning.MaxAttackSpeed, l.Speed * speedFactor);
+        public static float SwingTime(Loadout l, float speedFactor = 1) => CombatTuning.LightSwingTime / AttackSpeed(l, speedFactor) * ShotTimeFactor(l);
+        public static float HeavyTime(Loadout l, float speedFactor = 1) => CombatTuning.HeavySwingTime / AttackSpeed(l, speedFactor) * ShotTimeFactor(l);
 
         // A bow or crossbow shoots for free, so each shot reloads longer (a magazine's price is its own reload, Weapon.cs).
         static float ShotTimeFactor(Loadout l) => l.IsRanged && !l.IsMagic && l.MainProfile.Magazine == 0 ? CombatTuning.RangedShotTimeFactor : 1;
@@ -415,8 +423,8 @@ namespace AdventurersGuild.Core
         public static float PlayerKg(Loadout l) => CombatTuning.PlayerBodyKg + l.Weight;
 
         // What an enemy blow does to the player (straight back from the blow: HeavyArc.Thrust).
-        public static Knock KnockOnPlayer(EnemySpec e, EnemyAttack a, Loadout l) =>
-            KnockOf(ShoveRatio(EnemyPush(e, a), PlayerKg(l), CombatTuning.PlayerConstitution), HeavyArc.Thrust, PlayerKg(l));
+        public static Knock KnockOnPlayer(EnemySpec e, EnemyAttack a, Loadout l, float constitution = StatTuning.ReferenceStat) =>
+            KnockOf(ShoveRatio(EnemyPush(e, a), PlayerKg(l), constitution), HeavyArc.Thrust, PlayerKg(l));
 
         // How a family's heavy swings (the minimum direction data until each family has its own heavy animation): maces and
         // hammers come down overhead; thrusting weapons and fists drive straight; blades, axes and the rest swing across.
@@ -471,6 +479,10 @@ namespace AdventurersGuild.Core
         public static float DodgeDistance(Loadout l) => CombatTuning.DodgeDistance * CombatTuning.DodgeDistanceFactor[(int)l.WeightClass];
         public static float DodgeTime(Loadout l) => CombatTuning.DodgeTime * CombatTuning.DodgeTimeFactor[(int)l.WeightClass];
         public static float DodgeVigor(Loadout l) => CombatTuning.DodgeVigor * CombatTuning.DodgeVigorFactor[(int)l.WeightClass];
+
+        // Running speed over walking speed, by the whole weight in kg (PlayerKg) and Dexterity's agility (StatRules.Agility).
+        public static float RunFactor(float totalKg, float agility = 1) =>
+            Math.Clamp(CombatTuning.RunFactorAtBody - CombatTuning.RunLossPerKg * (totalKg - CombatTuning.PlayerBodyKg), CombatTuning.RunFactorMin, CombatTuning.RunFactorMax) * agility;
 
         public static float KindFactor(EnemySpec target, DamageKind kind)
         {
@@ -581,6 +593,7 @@ namespace AdventurersGuild.Core
     public sealed class Vigor
     {
         public readonly float Max;
+        public float Regen = CombatTuning.VigorRegen; // per second at recovery 1 (the player's: StatRules.VigorRegen, ManaRegen)
         public float Current { get; private set; }
         double lastSpend = double.NegativeInfinity;
 
@@ -592,11 +605,11 @@ namespace AdventurersGuild.Core
             Current = Math.Max(0, Current - amount);
             lastSpend = now;
         }
-        // recovery: a pace multiplier (mana: ManaRegenFactor × Loadout.RecoveryFactor, which an orb in the off hand raises).
+        // recovery: a pace multiplier (mana: Loadout.RecoveryFactor, which an orb in the off hand raises).
         public void Tick(float dt, double now, bool blocking, float recovery = 1)
         {
             if (now - lastSpend < CombatTuning.VigorRegenDelay) return;
-            Current = Math.Min(Max, Current + CombatTuning.VigorRegen * recovery * (blocking ? CombatTuning.BlockingRegenFactor : 1) * dt);
+            Current = Math.Min(Max, Current + Regen * recovery * (blocking ? CombatTuning.BlockingRegenFactor : 1) * dt);
         }
         public void Refill() { Current = Max; lastSpend = double.NegativeInfinity; }
     }
@@ -665,10 +678,11 @@ namespace AdventurersGuild.Core
         readonly float[] left = new float[Count];
         readonly int[] stacks = new int[Count];
 
-        public void Apply(Status s)
+        // durationFactor: what the victim's resistance leaves of it (1 − StatRules.StatusResist).
+        public void Apply(Status s, float durationFactor = 1)
         {
             int i = (int)s;
-            left[i] = s switch
+            left[i] = durationFactor * s switch
             {
                 Status.Burn => CombatTuning.BurnTime, Status.Poison => CombatTuning.PoisonTime, Status.Bleed => CombatTuning.BleedTime,
                 Status.Chill => CombatTuning.ChillTime, _ => CombatTuning.ShockTime,

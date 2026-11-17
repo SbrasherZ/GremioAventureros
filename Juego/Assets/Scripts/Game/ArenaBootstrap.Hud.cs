@@ -109,8 +109,8 @@ public sealed partial class ArenaBootstrap
                 x += 160;
             }
         GUI.color = Color.white;
-        Bar(new Rect(20, h - 100, 320, 22), Player.Health / CombatTuning.PlayerHealth, new Color(0.75f, 0.12f, 0.1f), $"VIDA  {Player.Health:0}/{CombatTuning.PlayerHealth:0}" + (Player.GodMode ? "  (invulnerable)" : ""));
-        Bar(new Rect(20, h - 72, 320, 18), Player.Vigor.Current / Player.Vigor.Max, new Color(0.25f, 0.65f, 0.25f), $"VIGOR  {Player.Vigor.Current:0}/{Player.Vigor.Max:0}");
+        Bar(new Rect(20, h - 100, 320, 22), Player.Health / Player.MaxHealth, new Color(0.75f, 0.12f, 0.1f), $"VIDA  {Player.Health:0}/{Player.MaxHealth:0}" + (Player.GodMode ? "  (invulnerable)" : ""));
+        Bar(new Rect(20, h - 72, 320, 18), Player.Vigor.Current / Player.Vigor.Max, new Color(0.25f, 0.65f, 0.25f), $"VIGOR  {Player.Vigor.Current:0}/{Player.Vigor.Max:0}" + (Player.Sprinting ? "  (corriendo)" : ""));
         var l = Player.Loadout;
         if (Player.Magazine is Magazine mag)
         {
@@ -123,7 +123,7 @@ public sealed partial class ArenaBootstrap
             if (l.SpellBoost > 0) GUI.Label(new Rect(540, h - 72, 420, 22), $"Orbe: hechizos +{l.SpellBoost:0.#} · maná ×{l.RecoveryFactor:0.##}", small);
         }
         GUI.Label(new Rect(20, h - 48, 700, 22), $"[{LoadoutIndex + 1}] {LoadoutNames[LoadoutIndex]}: {DisplayText.WeaponName(l.Main)} [{DisplayText.Of(l.Main.Rarity)}]"
-            + (l.Off != null ? $" + {DisplayText.WeaponName(l.Off)} [{DisplayText.Of(l.Off.Rarity)}]" : "") + $"   velocidad {l.Speed:0.00} · equipo {CombatTuning.PlayerBodyKg + l.Weight:0} kg · {DisplayText.Of(l.WeightClass)} · fuerza {Player.Strength:0}", small);
+            + (l.Off != null ? $" + {DisplayText.WeaponName(l.Off)} [{DisplayText.Of(l.Off.Rarity)}]" : "") + $"   velocidad {l.Speed:0.00} · equipo {CombatTuning.PlayerBodyKg + l.Weight:0} kg · {DisplayText.Of(l.WeightClass)} · {BuildName}", small);
         if (ShowNumbers)
         {
             var m = l.MainProfile;
@@ -144,9 +144,10 @@ public sealed partial class ArenaBootstrap
         // Controls.
         GUILayout.BeginArea(new Rect(w - 330, 40, 320, 440), GUI.skin.box);
         GUILayout.Label("ARENA DE COMBATE (prototipo)", small);
-        GUILayout.Label("Clic izq.: golpe (clics seguidos: cadena de 3)\nMantener clic izq.: cargar pesado, soltar: golpear\n(ballesta de repetición: mantener = ráfaga hasta vaciar el cargador)\nClic der. mantenido: guardia (al alzarla: parry a pesados;\nno con arco ni ballesta)\nCon guardia y escudo, clic izq.: golpe de escudo\nShift o Espacio: esquiva (hacia donde camines)\nWASD y ratón: moverse y mirar", small);
-        GUILayout.Label("1-8: armas (repetir: otra versión)\n1 espada y escudo · 2 dos armas · 3 a dos manos · 4 arco\n5 bastón · 6 ballesta de repetición · 7 varita y orbe\n8 grimorio y orbe\nF1 un slime · F2 tres slimes · F3 goblins\nF4 lobos · F5 mixta · G mixta nueva · F6 jefe\nR: reiniciar oleada · Tab: números\nO / P: fuerza −/+ (prueba)\nEsc: soltar el ratón · K: volver al gremio", small);
+        GUILayout.Label("Clic izq.: golpe (clics seguidos: cadena de 3)\nMantener clic izq.: cargar pesado, soltar: golpear\n(ballesta de repetición: mantener = ráfaga hasta vaciar el cargador)\nClic der. mantenido: guardia (al alzarla: parry a pesados;\nno con arco ni ballesta)\nCon guardia y escudo, clic izq.: golpe de escudo\nEspacio + dirección: paso rápido (solo Espacio: atrás)\nShift mantenido: correr (gasta un poco de vigor)\nWASD y ratón: moverse y mirar", small);
+        GUILayout.Label("1-8: armas (repetir: otra versión)\n1 espada y escudo · 2 dos armas · 3 a dos manos · 4 arco\n5 bastón · 6 ballesta de repetición · 7 varita y orbe\n8 grimorio y orbe\nF1 un slime · F2 tres slimes · F3 goblins\nF4 lobos · F5 mixta · G mixta nueva · F6 jefe\nR: reiniciar oleada · Tab: números\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio", small);
         GUILayout.EndArea();
+        if (BuildPanelOpen) BuildPanel(w, h);
 
         // The log: the last lines (all of them with the numbers on).
         int count = ShowNumbers ? notes.Count : Mathf.Min(3, notes.Count);

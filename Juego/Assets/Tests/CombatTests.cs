@@ -194,7 +194,7 @@ namespace AdventurersGuild.Core.Tests
         public void TheShoveContestGoesByWeightBothWays()
         {
             float shield = WeaponProfile.Of(Shield).Weight;
-            ShoveResult Bash(EnemySpec e) => CombatRules.Shove(CombatTuning.PlayerStrength, shield, CombatTuning.ShieldBashPower, e.Weight, CombatTuning.EnemyConstitution);
+            ShoveResult Bash(EnemySpec e) => CombatRules.Shove(StatTuning.ReferenceStat, shield, CombatTuning.ShieldBashPower, e.Weight, CombatTuning.EnemyConstitution);
             Assert.AreEqual(ShoveResult.Pushed, Bash(Plain(Species.Goblin)), "a shield pushes a goblin back");
             Assert.AreEqual(ShoveResult.Held, Bash(EnemyGenerator.Chief(1)), "the chief does not budge: the player is the one sent back");
             Assert.Greater(Plain(Species.Goblin).Weight, new EnemySpec { Species = Species.Slime, Small = true }.Weight);
