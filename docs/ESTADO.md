@@ -3,7 +3,7 @@
 Actualizado: 2026-11-17. Es el punto de partida para retomar en una conversación nueva. El detalle de cada tanda está en [TRABAJO_NOCTURNO.md](TRABAJO_NOCTURNO.md).
 
 ## Dónde estamos
-Pre-alfa. El prototipo corre en Unity y el autor lo probó por primera vez el 2026-11-17: le gustó cómo se ve. Pruebas: 133 de reglas y 35 en modo Play, en verde. Hecho también el lote 1 de IA de enemigos (pericia, memoria corta, parry solo a pesados, finta del jugador; guía en `borradores/ia_enemigos.md`), sin probar a mano por el autor. Todo está en commits.
+Pre-alfa. El prototipo corre en Unity y el autor lo probó por primera vez el 2026-11-17: le gustó cómo se ve. Pruebas: 136 de reglas y 35 en modo Play, en verde. Hecha la primera tanda de animación procedural (codos, rodillas y tobillos con IK en goblins y jefe, pies plantados, inclinación al recibir golpes), sin revisar a ojo por el autor. Hecho también el lote 1 de IA de enemigos (pericia, memoria corta, parry solo a pesados, finta del jugador; guía en `borradores/ia_enemigos.md`), sin probar a mano por el autor. Todo está en commits.
 
 Construido:
 - Sala del gremio y 18 tipos de mueble procedurales, con estilo por gremio; modo construcción con piezas funcionales y decorativas.

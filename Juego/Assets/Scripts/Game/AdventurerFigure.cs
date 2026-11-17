@@ -34,7 +34,7 @@ public partial class AdventurerFigure : MonoBehaviour
     // Combat poses (the arena's goblins): an arm's rotation set from outside replaces its walking swing; the torso leans by
     // TorsoPitch degrees; FaceWhileWalking keeps the body turned to the face target while it steps sideways or back.
     public readonly Vector3?[] ArmOverride = new Vector3?[2];
-    public float TorsoPitch;
+    public float TorsoPitch, TorsoRoll; // TorsoRoll: degrees, positive tips the shoulders to the figure's left
     public bool FaceWhileWalking;
     public float Fall; // 0 standing .. 1 lying on its back (a goblin's death)
     public Transform Hand(int i) => hands[i];
@@ -75,7 +75,7 @@ public partial class AdventurerFigure : MonoBehaviour
         f.Build(Attire.Goblin, seed, skin, gear, eye);
         f.head.localScale = Vector3.one * 1.3f;
         f.legLength = 0.78f;
-        for (int i = 0; i < 2; i++) f.legs[i].localScale = new Vector3(1.1f, f.legLength, 1.1f);
+        f.Rig();
         f.TorsoPitch = 10; // hunched
         f.Equip(main, off);
         f.Tick(0, null, false);
@@ -132,14 +132,19 @@ public partial class AdventurerFigure : MonoBehaviour
         body.rotation = Fall > 0 ? Quaternion.Euler(0, yaw, 0) * Quaternion.Euler(-86 * Fall, 0, 0) : Quaternion.Euler(0, yaw, 0); // world yaw: the root's own rotation plays no part
 
         walk = Mathf.MoveTowards(walk, walking ? 1 : 0, dt * 5);
-        if (walking) phase += step.magnitude / (StepLength * scale) * Mathf.PI;
+        if (walking) moveDir = step / step.magnitude;
+        if (walking) phase += step.magnitude / (Rigged ? GaitStride * body.lossyScale.x : StepLength * scale) * Mathf.PI;
         else if (walk == 0) phase = 0;
         float swing = Mathf.Sin(phase) * MaxSwing * walk; // > 0: the left leg forward, the right arm forward
         float left = swing * legSwing, right = -swing * legSwing;
-        legs[1].localRotation = Quaternion.Euler(-left, 0, 0);
-        legs[0].localRotation = Quaternion.Euler(-right, 0, 0);
-        // The hips dip as the legs open, so both feet stay on the floor (straight legs, no knees).
-        body.localPosition = new Vector3(0, -RootHeight - HipY * scale * (1 - legLength) - HipY * scale * legLength * (1 - Mathf.Cos(Mathf.Abs(left) * Mathf.Deg2Rad)), 0);
+        if (Rigged) (left, right) = PlaceLegs();
+        else
+        {
+            legs[1].localRotation = Quaternion.Euler(-left, 0, 0);
+            legs[0].localRotation = Quaternion.Euler(-right, 0, 0);
+            // The hips dip as the legs open, so both feet stay on the floor (straight legs, no knees).
+            body.localPosition = new Vector3(0, -RootHeight - HipY * scale * (1 - legLength) - HipY * scale * legLength * (1 - Mathf.Cos(Mathf.Abs(left) * Mathf.Deg2Rad)), 0);
+        }
         if (flapFront) flapFront.localRotation = Quaternion.Euler(-0.9f * Mathf.Max(0, Mathf.Max(left, right)), 0, 0);
         if (flapBack) flapBack.localRotation = Quaternion.Euler(0.9f * Mathf.Max(0, -Mathf.Min(left, right)), 0, 0);
 
@@ -159,14 +164,20 @@ public partial class AdventurerFigure : MonoBehaviour
             if (gesture >= 1) gesture = -1;
         }
         lookYaw = Mathf.Lerp(lookYaw, still * 14 * Mathf.Sin(t * 0.31f) * Mathf.Sin(t * 0.13f + 1), dt * 2);
-        torso.localRotation = Quaternion.Euler(TorsoPitch + still * 1.2f * Mathf.Sin(t * 1.7f), -swing * 0.12f, still * 1.3f * Mathf.Sin(t * 0.6f));
+        torso.localRotation = Quaternion.Euler(TorsoPitch + still * 1.2f * Mathf.Sin(t * 1.7f), -swing * 0.12f, TorsoRoll + still * 1.3f * Mathf.Sin(t * 0.6f));
         head.localRotation = Quaternion.Euler(-g * 10 - TorsoPitch * 0.6f + still * 1.5f * Mathf.Sin(t * 1.7f + 0.5f), lookYaw, 0);
         for (int i = 0; i < 2; i++)
         {
-            if (ArmOverride[i] is Vector3 pose) { arms[i].localRotation = Quaternion.Euler(pose); continue; }
-            float forward = armPose[i] + (i == 0 ? swing : -swing) * 0.7f * armSwing[i] + (i == 0 ? g * 62 : 0);
-            float breath = still * 1.5f * Mathf.Sin(t * 1.7f);
-            arms[i].localRotation = Quaternion.Euler(-forward, 0, armRoll[i] + (i == 0 ? breath : -breath));
+            Quaternion pose;
+            if (ArmOverride[i] is Vector3 o) pose = Quaternion.Euler(o);
+            else
+            {
+                float forward = armPose[i] + (i == 0 ? swing : -swing) * 0.7f * armSwing[i] + (i == 0 ? g * 62 : 0);
+                float breath = still * 1.5f * Mathf.Sin(t * 1.7f);
+                pose = Quaternion.Euler(-forward, 0, armRoll[i] + (i == 0 ? breath : -breath));
+            }
+            if (Rigged) SolveArm(i, pose, dt);
+            else arms[i].localRotation = pose;
         }
     }
 
@@ -383,10 +394,10 @@ public partial class AdventurerFigure : MonoBehaviour
                 break;
             case Carry.Shield:
                 Pose(hand, carry);
-                anchor = arms[hand];
+                anchor = Rigged ? hands[hand] : arms[hand]; // with an elbow: strapped to the hand, which keeps the straight arm's turn
                 float outward = hand == 0 ? 1 : -1;
                 want = Quaternion.AngleAxis(-outward * (90 + ShieldTurn), Vector3.up); // its face out to the side and a little forward
-                at = new Vector3(outward * 0.07f, -0.42f, 0.03f);
+                at = new Vector3(outward * 0.07f, Rigged ? ArmReach - 0.42f : -0.42f, 0.03f);
                 grip = new Vector3(0, Mathf.Max(0, w.Length / 2 - 0.55f), 0);
                 t.SetParent(anchor, false);
                 t.localRotation = Quaternion.Inverse(ArmRest(hand)) * want;

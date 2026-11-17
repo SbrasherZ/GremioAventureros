@@ -61,6 +61,36 @@ public abstract class EnemyBody : MonoBehaviour
         if (dt == 0) transform.rotation = Quaternion.LookRotation(d);
     }
 
+    // A blow's recoil, purely visual: the body leans away along the push and springs back, over the knockback the enemy
+    // already gets. Kept in world space (a heading change does not swing it round); read in the body's frame.
+    const float RecoilOmega = 14;     // rad/s: the spring's stiffness, back upright in about 0.4 s
+    const float RecoilDamping = 0.45f; // of critical: one small overshoot
+    const float RecoilPeak = 0.57f;   // the peak lean a kick of velocity v gives at these settings, as a fraction of v / RecoilOmega
+    const float MaxRecoil = 40;        // degrees
+    Vector3 recoil, recoilVelocity;
+
+    // away: the direction it is pushed; degrees: about how far it leans at the peak.
+    public void Recoil(Vector3 away, float degrees)
+    {
+        away.y = 0;
+        if (away.sqrMagnitude < 1e-6f) return;
+        recoilVelocity += away.normalized * degrees * RecoilOmega / RecoilPeak;
+    }
+
+    // The lean now, as (pitch: positive tips forward, roll: positive tips to its left) in degrees, for a body facing face.
+    protected Vector2 RecoilLean(float dt, Vector3 face)
+    {
+        if (dt > 0)
+        {
+            recoilVelocity += (-RecoilOmega * RecoilOmega * recoil - 2 * RecoilDamping * RecoilOmega * recoilVelocity) * dt;
+            recoil = Vector3.ClampMagnitude(recoil + recoilVelocity * dt, MaxRecoil);
+        }
+        var forward = face - transform.position;
+        forward.y = 0;
+        forward = forward.sqrMagnitude > 1e-6f ? forward.normalized : transform.forward;
+        return new Vector2(Vector3.Dot(recoil, forward), -Vector3.Dot(recoil, Vector3.Cross(Vector3.up, forward)));
+    }
+
     protected static float Ease(float t) => Mathf.SmoothStep(0, 1, Mathf.Clamp01(t));
 
     protected static Transform Node(string name, Transform parent, Vector3 at)
@@ -226,7 +256,9 @@ public sealed class SlimeBody : EnemyBody
                 sxz = 1 + 0.7f * Ease(t * 3);
                 break;
         }
+        var lean = RecoilLean(dt, face);
         blob.localPosition = Vector3.up * lift;
+        blob.localRotation = Quaternion.Euler(lean.x, 0, lean.y);
         blob.localScale = Vector3.Scale(new Vector3(sxz, sy, sxz), shape) * size;
         core.localPosition = new Vector3(0, 0.17f + 0.02f * Mathf.Sin(time * 0.7f), -0.1f + 0.02f * Mathf.Cos(time * 0.5f));
     }
@@ -390,7 +422,8 @@ public sealed class WolfBody : EnemyBody
                 break;
         }
         torso.localPosition = new Vector3(0, 0.62f + lift / size - crouch, 0);
-        torso.localRotation = Quaternion.Euler(pitch + Mathf.Sin(phase * 2) * 2, 0, roll);
+        var lean = RecoilLean(dt, face);
+        torso.localRotation = Quaternion.Euler(pitch + lean.x + Mathf.Sin(phase * 2) * 2, 0, roll + lean.y);
         head.localRotation = Quaternion.Euler(headPitch + Mathf.Sin(phase * 2) * 3, 0, 0);
         jaw.localRotation = Quaternion.Euler(open, 0, 0);
         tail.localRotation = Quaternion.Euler(coward ? 35 : -10 + Mathf.Sin(phase) * 8, tailWag, 0);
@@ -473,7 +506,12 @@ public sealed class GoblinBody : EnemyBody
         var (right, left, lean) = Arms(e, s, t);
         figure.ArmOverride[0] = right;
         figure.ArmOverride[1] = left;
-        figure.TorsoPitch = 10 + lean;
+        var recoil = RecoilLean(dt, face);
+        figure.TorsoPitch = 10 + lean + recoil.x;
+        figure.TorsoRoll = recoil.y;
+        // The hands reach out straight at the blow and for the bow; elbows bent otherwise (see AdventurerFigure.Limbs).
+        bool straight = s == EnemyState.Strike || (s == EnemyState.Windup && e != null && e.Attack != null && e.Attack.Id == "arrow");
+        figure.ArmExtend[0] = figure.ArmExtend[1] = straight ? 1 : AdventurerFigure.RestArmExtend;
         figure.Fall = s == EnemyState.Dead ? Ease(t * 3) : 0;
         var d = face - transform.position;
         if (dt == 0) figure.FaceNow(Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg); // posed with the time frozen (screenshots)

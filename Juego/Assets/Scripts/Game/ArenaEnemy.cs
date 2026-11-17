@@ -14,6 +14,9 @@ public sealed class ArenaEnemy : MonoBehaviour
     const float SpawnTime = 0.6f, CorpseTime = 2.5f, GlintBefore = 0.25f, BlockTime = 0.9f, ParryStanceTime = 0.45f, DodgeTime = 0.3f, KnockDecay = 25;
     const float DodgeDistance = 1.7f;   // a sidestep or a step back
     const float ChargeParryHold = 1.6f; // a parry readied against a charge waits this long at most for the release
+    // How far the body leans back from a blow, in degrees at the peak (visual only; EnemyBody.Recoil).
+    const float RecoilLight = 8, RecoilHeavy = 16, RecoilDeflected = 0.5f, RecoilParried = 14;
+    const float RecoilHeld = 6, RecoilPushed = 20, RecoilLaunched = 32; // a shove, by the weight contest's result
 
     public EnemySpec Spec { get; private set; }
     public float Health { get; private set; }
@@ -517,8 +520,9 @@ public sealed class ArenaEnemy : MonoBehaviour
         else arena.Fx.Impact(hitPoint, -toAttacker.normalized + Vector3.up * 0.3f, b.Heavy, Spec.Species == Species.Slime, Spec.Element);
 
         if (Health <= 0) { Die(); return; }
+        body.Recoil(-toAttacker, (b.Heavy ? RecoilHeavy : RecoilLight) * (wound.Deflected ? RecoilDeflected : 1));
 
-        float shove = (b.Heavy ? CombatTuning.KnockbackHeavy : CombatTuning.KnockbackLight) / Spec.Size * (Spec.IsBoss ? 0.3f : 1) * (wound.Deflected ? 0.4f : 1);
+        float shove =(b.Heavy ? CombatTuning.KnockbackHeavy : CombatTuning.KnockbackLight) / Spec.Size * (Spec.IsBoss ? 0.3f : 1) * (wound.Deflected ? 0.4f : 1);
         knock = -toAttacker.normalized * shove * 8;
 
         bool interruptible = !(State is EnemyState.Windup or EnemyState.Strike) || !(Spec.Armoured || Spec.Has(EnemyTrait.Brutish));
@@ -566,6 +570,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         arena.Fx.Impact(Center - away * Radius * 0.8f, away + Vector3.up * 0.3f, false, Spec.Species == Species.Slime, Spec.Element);
         if (Health <= 0) { Die(); return; }
         arena.Floating(this, DisplayText.Of(result), new Color(1f, 0.85f, 0.3f));
+        body.Recoil(away, result == ShoveResult.Launched ? RecoilLaunched : result == ShoveResult.Pushed ? RecoilPushed : RecoilHeld);
         if (result == ShoveResult.Held) return;
         float distance = result == ShoveResult.Launched ? CombatTuning.ShoveLaunchDistance : result == ShoveResult.Pushed ? CombatTuning.ShovePushDistance : 0;
         knock = away * Mathf.Sqrt(2 * KnockDecay * distance); // starts at the speed that, slowing at KnockDecay, covers the distance
@@ -585,6 +590,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     public void Parried()
     {
         Interrupt();
+        body.Recoil(-Facing, RecoilParried);
         Enter(EnemyState.Stagger, CombatTuning.ParriedStaggerTime);
         arena.Floating(this, "¡parry!", new Color(0.6f, 0.85f, 1f));
     }
