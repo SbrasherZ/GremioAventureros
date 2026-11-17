@@ -1,0 +1,5 @@
+{
+    "name": "Gremio.Nucleo",
+    "rootNamespace": "Gremio.Nucleo",
+    "noEngineReferences": true
+}

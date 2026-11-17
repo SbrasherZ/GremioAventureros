@@ -1,0 +1,52 @@
+# Registro de decisiones
+
+Una línea por decisión, con el motivo. Si algo cambia, se agrega una entrada nueva; no se borra la anterior.
+
+## Tomadas
+| Fecha | Decisión | Motivo |
+|---|---|---|
+| 2026-11-17 | No es un MMO: misiones por instancia, estilo Monster Hunter | Un mundo compartido es inabordable para un equipo chico |
+| 2026-11-17 | Compra única con dos licencias (Jefe / Aventurero), sin dinero real dentro del juego | Evita riesgo legal de RMT y loot boxes |
+| 2026-11-17 | Código de streamer que abarata la licencia de Aventurero | Convierte a cada streamer en vendedor |
+| 2026-11-17 | Primera persona 3D, estilizado (ni realista ni low poly) | Gremio explorable y social; gusto del autor |
+| 2026-11-17 | Unity 6 (6000.5.2f1) | Ya instalado; C# editable por texto; ecosistema de simuladores tycoon |
+| 2026-11-17 | Continente como tablero de datos, no mundo 3D compartido | Da rivalidad entre gremios sin costo de MMO |
+| 2026-11-17 | Orden: Jefe en solitario con NPC, luego online, luego reinos | Validar lo divertido antes de invertir en red |
+| 2026-11-17 | Trabajo con una sesión cabeza y sesiones especializadas; cada una escribe solo en su carpeta | Evitar que dos sesiones pisen los mismos archivos |
+| 2026-11-17 | Licencia de Jefe a ~15 USD (14,99) | 5 USD no cubre servidores; obliga a que el modo Jefe sea un juego completo por sí solo |
+| 2026-11-17 | Venta en Steam; Aventurero = juego base, Jefe = mejora (DLC) | Gestiona impuestos y reembolsos; ver `investigacion/venta-y-plataformas.md` |
+| 2026-11-17 | Sin código de descuento por streamer | Steam no tiene afiliados y exige paridad de precio |
+| 2026-11-17 | Código de gremio para entrar; gremios públicos o privados; quien entra con el código recibe un distintivo de ese gremio | Reemplaza al código de descuento como vínculo streamer-viewer |
+| 2026-11-17 | Red: FishNet. Servidores bajo demanda (Edgegap) y Supabase, detrás de interfaces propias | Gratis, sin cobro por jugador, Unity 6 confirmado; ver `investigacion/red-y-servidores.md` |
+| 2026-11-17 | El gremio nunca se aloja en la PC del Jefe | Se cerraría sin él y permite trampas con el botín |
+| 2026-11-17 | Precios: Aventurero 2,99 USD; Jefe 14,99 USD (deja ~10 USD netos tras la comisión de Steam) | El autor quiere ~10 USD netos por Jefe y ~3 USD por Aventurero |
+| 2026-11-17 | Lore isekai: los jugadores son invocados desde nuestro mundo; el gremio imita al de un anime isekai | Pedido del autor; define el arte, la interfaz y el punto de aparición |
+| 2026-11-17 | Mazmorras, misiones e items procedurales; items armados por partes, 6 rarezas, planos para la forja | Rejugabilidad y variedad de botín sin fabricar cada item a mano |
+| 2026-11-17 | El item no muestra su precio; lo revela un Tasador (oficio con habilidad Tasación) que cobra por hacerlo | Convierte la tasación en un negocio entre jugadores |
+| 2026-11-17 | Oficios además de aventurero (tasador, herrero, recepcionista, tendero, cocinero) | Base de la economía entre jugadores |
+| 2026-11-17 | Poblado de jugadores (carpa, parcela, casa, tienda) como parte de la instancia de cada gremio; fase 4 | Da vida social y metas largas sin convertirlo en un mundo compartido |
+| 2026-11-17 | Territorio procedural con límite invisible que crece con la población; dos parcelas por habitante; el gremio vende las parcelas | Pueblo proporcional a la comunidad de cada streamer |
+| 2026-11-17 | Economía cerrada: el gremio paga a los aventureros de su caja, recibe recursos y los vende a la Corona; préstamos del reino | El oro no puede crearse de la nada; el Jefe debe ganar más de lo que gasta |
+| 2026-11-17 | Rey NPC por reino controlado por el desarrollador; Jefe como autoridad local con leyes; Gobernante suplente sin poder sobre el gremio | Jerarquía clara y última palabra del Jefe |
+| 2026-11-17 | Moneda en tres denominaciones: 100 cobre = 1 plata, 100 plata = 1 oro. Internamente un solo número en cobre | Permite precios chicos (un pan) y grandes (una espada mítica) sin decimales |
+| 2026-11-17 | La Corona paga el contrato al gremio al cumplirse la misión; el gremio reparte y se queda con su parte. Sin adelanto ni reserva. Reemplaza al adelanto del 25 % y a la venta manual de recursos por misión | Con adelanto y venta manual el gremio se quedaba sin caja y los aventureros no partían; el autor quiere que sea difícil quedar en negativo salvo por malgastar |
+| 2026-11-17 | Código (identificadores, comentarios, mensajes de commit) en inglés; documentos de diseño en español | Coincide con Unity y librerías, y facilita sumar colaboradores; renombrar ahora es barato |
+| 2026-11-17 | El juego saldrá en varios idiomas: textos del jugador en tablas de traducción, y los nombres generados de items guardados como piezas que cada idioma arma | Evita rehacer textos y el generador de nombres más adelante |
+| 2026-11-17 | Viewers participan gratis desde el chat (`!invocar`, `!mision`) como aventureros NPC con su nombre, antes de la fase online | Hace útil el modo Jefe para streamers sin red y crea el paso natural hacia la licencia de Aventurero |
+| 2026-11-17 | Se suman al diseño: rasgos y partes de misión, rango del gremio, desbordes de mazmorras, historia de items, placa compartible | Más decisiones y metas para el Jefe; material para compartir |
+| 2026-11-17 | Mazmorras en grupo de hasta 4; acceso a misiones de ±1 rango; cada mazmorra con dificultad y precio propios, tasados por la Corona | Pedido del autor; la probabilidad depende del poder del grupo y sus armas |
+| 2026-11-17 | Hambre y sed solo para jugadores activos, no para viewers del chat | Sostienen el rol y el comercio (tabernas) sin cargar al viewer gratuito |
+| 2026-11-17 | Licencias de negocio por rubro vendidas por el gremio; sin licencia solo venta callejera o puesto pequeño | Ingreso para el gremio y motivo para invertir en un local |
+
+## Riesgos a vigilar
+- Se agregan sistemas más rápido de lo que se juegan: probar cada tanda antes de sumar otra.
+- El Jefe tiene pocas decisiones; cada sistema nuevo debería darle un dilema, no solo números.
+- La experiencia minuto a minuto del viewer no está diseñada.
+- Arte, animaciones y sonido: falta decidir si se compran, se contratan o se generan por código.
+
+## Abiertas
+| Tema | Opciones | Estado |
+|---|---|---|
+| Qué recibe quien entra con el código del gremio | Título, estandarte, cosmético, objeto inicial | Sin definir; no debe dar ventaja de poder |
+| Castigo por muerte | Perder lo que se llevaba a la misión; seguros del gremio | Propuesta, sin confirmar |
+| Nombre del juego | — | Sin definir |

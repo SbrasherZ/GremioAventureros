@@ -1,0 +1,104 @@
+# Gremio de Aventureros — Documento de diseño
+
+Nombre provisional. Este documento es la fuente de verdad: toda sesión de trabajo lo lee antes de empezar.
+Las decisiones y sus motivos están en [DECISIONES.md](DECISIONES.md).
+
+## Idea en una frase
+Simulador en primera persona de un gremio de aventureros estilo isekai: un jugador (el **Jefe**, pensado para streamers) construye y gestiona el gremio; otros jugadores (los **Aventureros**, pensados para sus viewers) entran a ese gremio, toman misiones, suben de rango, consiguen equipo y comercian.
+
+## Ambientación
+Isekai clásico. Los jugadores son personas de nuestro mundo **invocadas** a este continente; cada personaje nuevo aparece en el círculo de invocación de un gremio. El gremio debe verse y funcionar como el de un anime isekai:
+- mostrador de recepción con recepcionistas, y tablón de misiones con encargos en papel;
+- cristal de tasación que mide al recién llegado y le asigna rango; placa de aventurero por rango;
+- taberna dentro del gremio donde los grupos se reúnen antes de partir;
+- ventana de estado del personaje (nivel, clase, habilidades) como interfaz dentro del mundo.
+
+## Roles
+| Rol | Qué hace |
+|---|---|
+| **Jefe** | Construye y mejora el gremio (tipo tycoon), publica misiones, contrata personal, también puede salir de aventura. |
+| **Personal** (secretarios, recepcionistas, tenderos) | Aventureros contratados por el Jefe. Atienden mostrador y tiendas, estiman el rango de misiones. También pueden salir de aventura. |
+| **Aventurero** | Un personaje. Entra a gremios, socializa/rolea, toma misiones, entra a mazmorras, comercia y craftea. |
+| **NPC** | Aventureros y recepcionistas automáticos que llenan el gremio cuando no hay jugadores. |
+
+Es un solo juego con dos licencias: la de Jefe desbloquea la gestión.
+
+## Bucle principal
+1. El aventurero entra a un gremio (cola si está lleno).
+2. Toma una misión en el mostrador, solo o en grupo.
+3. El grupo parte a una mazmorra/misión (instancia aparte, libera lugar en el gremio).
+4. Vuelve con botín: vende, craftea, comercia, sube de rango.
+5. El gremio cobra comisión; el Jefe la invierte en mejorar el edificio (más cupo, tiendas, servicios).
+
+## Sistemas
+- **Rangos**: F a S.
+- **Estimación del gremio**: el tier de cada mazmorra es público (lo asigna la Corona). Lo que el personal del gremio estima, con posibilidad de error, es su dificultad dentro del tier: baja, media o alta. Acierta más cuanto mejor es el recepcionista y con cristales de tasación.
+- **Dificultad y precio de cada mazmorra**: antes de publicar un contrato, la Corona envía un explorador que tasa la mazmorra: le asigna el tier y el precio. Dos mazmorras del mismo tier no son iguales; cada una tiene su propia dificultad dentro del tier, y las más peligrosas pagan más.
+- **Acceso por rango**: un aventurero puede participar en misiones de su rango, un rango por debajo o un rango por encima. Por debajo es más seguro y paga menos; por encima es más arriesgado y paga más.
+- **Grupos**: las mazmorras se hacen en grupo de hasta 4. La probabilidad de éxito depende del poder sumado del grupo (rango y arma de cada miembro) frente a la dificultad de la mazmorra, que está pensada para un grupo: ir solo o sin armas es muy arriesgado. La parte de los aventureros del contrato se reparte en partes iguales, así que un grupo chico cobra más por cabeza pero arriesga más.
+- **Muerte**: se pierde parte del equipo (propuesta: lo que se llevaba en esa misión). El gremio puede vender seguros.
+- **Tipos de misión**: caza/limpieza de mazmorra y escolta primero; después infiltración y económicas.
+- **Contenido procedural**: mazmorras, misiones e items se generan a partir de una semilla.
+  - **Items por partes**: cada tipo se arma con piezas (espada = pomo, mango, filo y adorno: runas o joyas) y un material (hierro, acero…). La combinación de piezas, material y efectos hace muy improbable que dos armas encontradas sean iguales.
+  - **Rareza**: Común, Poco común, Raro, Épico, Legendario, Mítico. A mayor rareza, más efectos y mejores probabilidades: bonos pasivos, habilidad pasiva y habilidad activa.
+  - **Forja y planos**: los herreros fabrican a partir de planos que se encuentran en mazmorras. Un plano fija las piezas y el tipo de efectos, así que lo forjado con el mismo plano se parece y solo varían los valores.
+  - **Modelo 3D generado en el juego**: la forma del arma se construye por código a partir de la semilla (largo, ancho y curva del filo, forma de la guarda, pomo, color del material, runas luminosas). No hay un modelo prefabricado por item. Las armaduras, que deben ajustarse al cuerpo animado, usan piezas base modeladas a mano con variación de proporción, color y material.
+  - **Valor y tasación**: el item no muestra su precio. El valor real se calcula por rareza, material y efectos, pero solo lo revela un **Tasador** con la habilidad Tasación, que da un valor aproximado (más preciso a mayor nivel) y cobra por el servicio. El comercio es por trueque, venta directa o subasta.
+  - **Guardado**: un item es su semilla más unos pocos números; el servidor lo regenera, lo que ocupa poco y dificulta falsificarlo.
+  - **Mazmorras**: salas prefabricadas unidas al azar según la semilla, con enemigos y botín acordes al rango.
+  - **Misiones**: plantillas (caza, escolta, limpieza…) con lugar, enemigo, rango y recompensa generados.
+- **Trabajos**: además de aventurero, un personaje puede tener un oficio con habilidades propias que sube con el uso y se cobra a otros jugadores: tasador, herrero, recepcionista, tendero, cocinero. Los oficios son la base de la economía entre jugadores.
+- **Poblado** (fase 4): alrededor de cada gremio hay un terreno vacío. Todo personaje empieza con una carpa; después puede comprar una parcela, construir su casa o su tienda y obtener bonos por dormir o cocinar ahí. El poblado es parte de la instancia del gremio, no un mundo compartido, y con el tiempo crece hasta ser una ciudad ligada a su reino.
+- **Territorio**: el gremio está en un terreno abierto generado por semilla, con bosques y montañas a lo lejos según el bioma. Un límite invisible rodea la zona habitable y crece con la población: dos parcelas por habitante (una para su casa y otra para un negocio; las que nadie usa quedan como parque). El gremio administra la venta de parcelas.
+- **Economía del gremio**: el oro no sale de la nada.
+  - **Contratos de la Corona**: el reino paga al gremio por gestionar encargos (por ejemplo, limpiar una mazmorra antes de que sus monstruos se fortalezcan y salgan). Al cumplirse la misión, la Corona paga el contrato al gremio; el gremio reparte la recompensa entre el grupo y se queda con su parte. Ejemplo de rango F: contrato de 5 de plata, 1 de plata para cada uno de los 4 del grupo, 1 de plata para el gremio. Una misión fallida no paga ni cuesta.
+  - El gremio empieza con un capital inicial. Lo gasta en construir, tasar y comprar botín; ahí es donde puede quedarse sin caja.
+  - Los recursos y objetos de misión se entregan obligatoriamente al gremio, que los vende a la Corona como ingreso adicional.
+  - La Corona otorga préstamos con interés, que cobra reteniendo parte de lo que paga.
+  - Lore: una mazmorra que no se limpia a tiempo se fortalece; base para minieventos futuros.
+  - El equipo (espadas, armaduras) es del aventurero; solo los recursos y objetos de misión son del gremio.
+- **Viewers desde el chat (gratis, sin red)**: el juego lee el chat del stream. Un viewer escribe `!invocar` y aparece un aventurero NPC con su nombre en el círculo de invocación; con `!mision` se anota a una mazmorra. No controla nada en 3D, pero ve a su personaje subir de rango y hallar botín en el stream. Comprar la licencia de Aventurero es pasar a controlar de verdad ese personaje. Permite probar con streamers reales antes de tener multijugador.
+- **Personalidad e historias**: cada aventurero tiene rasgos (cobarde, codicioso, temerario, leal) que cambian lo que ocurre en las misiones. Al volver hay un parte narrado de lo que pasó. Entre aventureros surgen amistades y rivalidades. El gremio tiene un muro de caídos.
+- **Rango del gremio**: el gremio mismo va de F a S según su historial con la Corona. Desbloquea mejores contratos, más territorio y préstamos mayores, y pesa más en las guerras entre reinos.
+- **Desbordes**: una mazmorra que nadie limpia se fortalece y, pasado un tiempo, sus monstruos salen y atacan el poblado; todos los presentes deben defenderlo.
+- **Historia de los items**: cada item recuerda quién lo encontró, en qué mazmorra y qué derrotó. La historia aumenta su valor y es parte de lo que evalúa el tasador.
+- **Placa de aventurero compartible**: imagen con nombre, rango, gremio y mejor arma, para publicar fuera del juego.
+- **Necesidades del personaje**: solo para jugadores activos (licencia de Aventurero), no para los viewers del chat.
+  - **Hambre y sed**: existen para dar vida al rol y mover el comercio; son la razón de ser de tabernas y restaurantes. Las comidas y bebidas dan bonos.
+  - **Descanso** (propuesto, sin confirmar): bono acumulado mientras el personaje está desconectado en su carpa o casa, mayor cuanto mejor es la vivienda. Reemplaza al sueño.
+  - **Fatiga** (propuesta, sin confirmar): sube con cada mazmorra y baja comiendo y descansando; marca el ritmo entre salidas.
+  - **Estrés** (propuesto, sin confirmar): solo para aventureros NPC, ligado a sus rasgos.
+- **Negocios y licencias**: el gremio tiene una taberna propia, simple. Los jugadores pueden abrir su negocio comprando al gremio una licencia por rubro (taberna, restaurante, herrería…). Sin licencia pueden vender en la calle, uno a uno o con un puesto pequeño. El local con licencia tiene ventajas: más visibilidad, vitrinas y almacén.
+- **Gobierno**: el Jefe del gremio es la autoridad que el rey designó sobre ese poblado y puede dictar leyes locales (impuestos, normas de comercio). Puede nombrar un **Gobernante** que lo reemplace cuando se ausenta, con casi los mismos poderes sobre el poblado pero sin manejar el gremio; la última palabra es siempre del Jefe. Todos responden a un rey NPC por reino, cuyas decisiones (guerras, pedidos, eventos) las controla el desarrollador.
+- **Clases**: 3 o 4 al inicio (guerrero, mago, arquero, sanador); más en actualizaciones.
+- **Economía**: cerrada, sin dinero real. Comercio entre jugadores y tiendas del gremio.
+- **Continente y reinos**: mapa compartido como tablero (datos, no un mundo 3D común). Cada gremio pertenece a un reino. Guerras y disputas son eventos de servidor por temporadas; un mensajero del rey pide aventureros para misiones especiales.
+- **Visitar otros gremios**: se puede tomar misiones en cualquier gremio del reino; el anfitrión cobra comisión.
+- **Código de gremio**: cada gremio tiene un código para entrar y es público o privado (solo con código). Quien entra con el código queda como miembro y recibe un distintivo de ese gremio.
+- **Cola de entrada**: el cupo del gremio crece con sus mejoras; la cola avanza cuando los grupos parten.
+
+## Presentación
+- Primera persona 3D.
+- Estilo estilizado: ni realista ni low poly. Prioridad en animaciones y efectos agradables.
+- Combate ágil y simple (referencia: Valheim), no pesado ni espectacular.
+
+## Técnica
+- **Motor**: Unity 6 (6000.5.2f1), URP.
+- **Red**: FishNet, servidor autoritativo. Gremio = instancia con cupo; mazmorra = instancia chica por grupo. Las instancias se encienden al entrar alguien y se apagan al vaciarse.
+- **Persistencia**: cuentas, personajes e inventario en servidor propio (nunca en la máquina del Jefe).
+- **Streaming**: integración con Twitch primero; Kick y YouTube después.
+
+## Fases
+1. **Jefe en solitario**: gremio, construcción, rangos, una mazmorra, items, aventureros NPC. Sin red. Meta: que divierta una hora seguida. Orden interno:
+   1. guardado de la partida y pruebas automáticas en modo Play;
+   2. viewers desde el chat;
+   3. personalidad, partes de misión y rango del gremio;
+   4. vida del gremio: recepcionistas NPC, venta de parcelas, recursos con nombre, paso de los días;
+   5. combate y mazmorra en primera persona;
+   6. arte.
+2. **Aventureros online**: entrar a un gremio, cola, grupos, comercio.
+4. **Poblado**: carpas, parcelas, casas y tiendas de jugadores alrededor del gremio.
+3. **Continente, reinos y guerras**; integración con plataformas de stream; más clases y tipos de misión.
+
+## Sin decidir
+Ver la sección "Abiertas" de [DECISIONES.md](DECISIONES.md).
