@@ -38,6 +38,10 @@ Una línea por decisión, con el motivo. Si algo cambia, se agrega una entrada n
 | 2026-11-17 | Hambre y sed solo para jugadores activos, no para viewers del chat | Sostienen el rol y el comercio (tabernas) sin cargar al viewer gratuito |
 | 2026-11-17 | Licencias de negocio por rubro vendidas por el gremio; sin licencia solo venta callejera o puesto pequeño | Ingreso para el gremio y motivo para invertir en un local |
 | 2026-11-17 | Descanso acumulado y fatiga para el jugador; la fatiga baja bien alimentado y con poca actividad, y con objetos o servicios | Evita encadenar mazmorras sin dejar al jugador sin nada que hacer en el pueblo |
+| 2026-11-17 | El rango se gana con niveles más una misión de ascenso en grupo de al menos 2, que se ajusta a los participantes. El poder de combate no habilita el ascenso | El poder de combate se puede comprar con equipo; el nivel solo se gana jugando |
+| 2026-11-17 | Sistema de clases: fusión de Shangri-La Frontier, Overgeared y Konosuba | Pedido del autor; ver `investigacion/clases.md` |
+| 2026-11-17 | Linaje: varios personajes por jugador, cada uno con una sola identidad de clase, que comparten casa, banco y reputación | Conserva la identidad del personaje sin obligar a empezar de cero para probar otra clase |
+| 2026-11-17 | Nombre de aventurero público y nombre de origen (con apellido del linaje) privado, revelable a voluntad | Identidad de aventurero al estilo isekai; el apellido oculto permite personajes secundarios anónimos |
 
 ## Riesgos a vigilar
 - Se agregan sistemas más rápido de lo que se juegan: probar cada tanda antes de sumar otra.
