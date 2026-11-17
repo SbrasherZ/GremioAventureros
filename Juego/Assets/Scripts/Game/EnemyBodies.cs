@@ -93,6 +93,11 @@ public abstract class EnemyBody : MonoBehaviour
 
     protected static float Ease(float t) => Mathf.SmoothStep(0, 1, Mathf.Clamp01(t));
 
+    // Knocked down (EnemyState.Down, t through the get-up time): 0 standing .. 1 lying. It drops at once and rises over the end.
+    const float DownDropShare = 0.1f, GetUpShare = 0.35f;
+    protected static float Downed(EnemyState s, float t) =>
+        s != EnemyState.Down ? 0 : Mathf.Min(Ease(t / DownDropShare), 1 - Ease((t - (1 - GetUpShare)) / GetUpShare));
+
     // Out of breath, how an enemy shows its vigor without a bar: 0..1 (ArenaEnemy.Tiredness) while it moves about, and a quick
     // heave of breath, -1..1, to scale the panting by.
     protected const float PantRate = 9; // rad/s, about a breath and a half a second
@@ -251,8 +256,13 @@ public sealed class SlimeBody : EnemyBody
                 sxz = 1 + 0.12f * Mathf.Sin(t * Mathf.PI * 3) * (1 - t);
                 break;
             case EnemyState.Stagger:
+            case EnemyState.Airborne:
                 sy = 0.72f + 0.12f * Mathf.Sin(t * 30) * (1 - t);
                 sxz = 1.18f;
+                break;
+            case EnemyState.Down: // splattered flat, then gathers itself
+                sy = Mathf.Lerp(1, 0.45f, Downed(s, t));
+                sxz = Mathf.Lerp(1, 1.35f, Downed(s, t));
                 break;
             case EnemyState.Dodge:
                 lift = Mathf.Sin(Mathf.PI * t) * 0.35f * size;
@@ -422,6 +432,16 @@ public sealed class WolfBody : EnemyBody
                 headPitch = 15;
                 crouch = 0.06f;
                 break;
+            case EnemyState.Airborne: // legs splayed, rolling over
+                roll = 50 * t;
+                front = -40;
+                hind = 40;
+                break;
+            case EnemyState.Down: // on its side, as when it dies, then up
+                roll = 90 * Downed(s, t);
+                crouch = 0.3f * Downed(s, t);
+                front = hind = 30 * Downed(s, t);
+                break;
             case EnemyState.Dodge:
                 lift = Mathf.Sin(Mathf.PI * t) * 0.22f;
                 roll = 15 * Mathf.Sin(Mathf.PI * t);
@@ -534,7 +554,7 @@ public sealed class GoblinBody : EnemyBody
         figure.ArmExtend[0] = figure.ArmExtend[1] = straight ? 1 : AdventurerFigure.RestArmExtend;
         // The chief's guard and its charge: the shield squared in front of the chest, where the player can see it is up.
         figure.ShieldFront[1] = Spec.HasShield && (s == EnemyState.Block || ((s is EnemyState.Windup or EnemyState.Strike) && e != null && e.Attack == EnemyCatalog.ShieldCharge));
-        figure.Fall = s == EnemyState.Dead ? Ease(t * 3) : 0;
+        figure.Fall = s == EnemyState.Dead ? Ease(t * 3) : Downed(s, t);
         var d = face - transform.position;
         if (dt == 0) figure.FaceNow(Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg); // posed with the time frozen (screenshots)
         else figure.Tick(dt, face, false);
@@ -612,7 +632,10 @@ public sealed class GoblinBody : EnemyBody
             case EnemyState.Flinch:
                 return (ready, offReady, -16 * Mathf.Sin(Mathf.PI * t));
             case EnemyState.Stagger:
+            case EnemyState.Airborne: // arms flung out, flailing
                 return (new Vector3(-40, 0, 55), new Vector3(-40, 0, -55), -22 + 6 * Mathf.Sin(t * 22) * (1 - t));
+            case EnemyState.Down: // flat on its back as in death, the arms coming back as it rises
+                return (Vector3.Lerp(rest, new Vector3(-150, 0, 40), Downed(s, t)), Vector3.Lerp(offReady ?? new Vector3(-10, 0, -8), new Vector3(-150, 0, -40), Downed(s, t)), 0);
             case EnemyState.Flee:
             case EnemyState.Spawning:
                 return (null, null, 18);

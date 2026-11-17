@@ -26,6 +26,7 @@ namespace AdventurersGuild.Core
         public string Id;
         public float Windup, Active, Recovery, Damage, Reach, Radius;
         public bool Heavy, Unblockable, Ranged, GuardCrush, Knockback;
+        public bool Body; // the whole body is thrown into it (a hop, a lunge, a charge): its weight shoves, not a weapon's
         public Status? Inflicts;
         public bool BleedFromBehind; // the wolf's bite opens a bleed if it lands on the player's back
     }
@@ -77,7 +78,7 @@ namespace AdventurersGuild.Core
         public float Size => (Has(EnemyTrait.Brutish) ? 1.3f : 1) * (Has(EnemyTrait.Agile) ? 0.9f : 1) * (Small ? 0.6f : 1)
             * (Species == Species.Slime && Has(EnemyTrait.Brutish) ? 1.2f : 1);
 
-        // Weight (CombatTuning, "Weight and shoving"): the species' scaled by its size, more with armour.
+        // Weight in kg (CombatTuning, "Weight and shoving"): the species' (body and gear) scaled by its size, more with armour.
         public float Weight => Data.Weight * Size * (Has(EnemyTrait.Armoured) ? CombatTuning.ArmouredWeightFactor : 1);
         // What its heavy blows swing, for a parry: a goblin's weapon, the chief's great mace, or a share of the body.
         public float WeaponWeight => Species == Species.Goblin ? EnemyCatalog.GoblinWeaponWeight[(int)Weapon] * Size
@@ -135,30 +136,30 @@ namespace AdventurersGuild.Core
         {
             new SpeciesData
             {
-                Species = Species.Slime, Health = H(3), Poise = 14, Vigor = 40, Weight = 6, MoveSpeed = 1.7f, Height = 0.6f, Radius = 0.45f, PreferredRange = 2.4f, AttackCooldown = 1.8f, Xp = 10,
+                Species = Species.Slime, Health = H(3), Poise = 14, Vigor = 40, Weight = 34, MoveSpeed = 1.7f, Height = 0.6f, Radius = 0.45f, PreferredRange = 2.4f, AttackCooldown = 1.8f, Xp = 10,
                 Teaches = "attack and back off; read a long telegraph",
                 // It squats, jumps on you and lands in an area: step out of the marked circle.
-                Combos = new[] { new[] { Heavy(A("hop", 0.8f, 0.45f, 0.7f, 10, 2.6f, 1.0f)) } },
+                Combos = new[] { new[] { Heavy(BodyBlow(A("hop", 0.8f, 0.45f, 0.7f, 10, 2.6f, 1.0f))) } },
             },
             new SpeciesData
             {
-                Species = Species.Goblin, Health = H(4), Poise = 20, Vigor = 60, Weight = 8, MoveSpeed = 3f, Height = 1.25f, Radius = 0.4f, PreferredRange = 1.6f, AttackCooldown = 1.6f, Xp = 16,
+                Species = Species.Goblin, Health = H(4), Poise = 20, Vigor = 60, Weight = 45, MoveSpeed = 3f, Height = 1.25f, Radius = 0.4f, PreferredRange = 1.6f, AttackCooldown = 1.6f, Xp = 16,
                 Teaches = "position matters: do not let them surround you; guard and parry",
                 Combos = Array.Empty<EnemyAttack[]>(), // by weapon: GoblinCombos
             },
             new SpeciesData
             {
-                Species = Species.Wolf, Health = H(4), Poise = 18, Vigor = 80, Weight = 10, MoveSpeed = 5.5f, Height = 0.85f, Radius = 0.5f, PreferredRange = 5f, AttackCooldown = 2.2f, Xp = 18,
+                Species = Species.Wolf, Health = H(4), Poise = 18, Vigor = 80, Weight = 56, MoveSpeed = 5.5f, Height = 0.85f, Radius = 0.5f, PreferredRange = 5f, AttackCooldown = 2.2f, Xp = 18,
                 Teaches = "dodge on time; threats come from the sides",
                 Combos = new[]
                 {
-                    new[] { Heavy(Bite(A("lunge", 0.6f, 0.35f, 0.8f, 12, 4.5f))) },
+                    new[] { Heavy(BodyBlow(Bite(A("lunge", 0.6f, 0.35f, 0.8f, 12, 4.5f)))) },
                     new[] { Bite(A("snap", 0.35f, 0.1f, 0.5f, 7, 1.4f)) },
                 },
             },
             new SpeciesData
             {
-                Species = Species.HobgoblinChief, Health = H(25), Poise = 70, Vigor = 160, Weight = 30, MoveSpeed = 2.4f, Height = 1.9f, Radius = 0.6f, PreferredRange = 1.9f, AttackCooldown = 1.4f, Xp = 200,
+                Species = Species.HobgoblinChief, Health = H(25), Poise = 70, Vigor = 160, Weight = 170, MoveSpeed = 2.4f, Height = 1.9f, Radius = 0.6f, PreferredRange = 1.9f, AttackCooldown = 1.4f, Xp = 200,
                 Teaches = "break a guard with heavies or from behind; read the red, unblockable blow",
                 Combos = new[]
                 {
@@ -196,9 +197,10 @@ namespace AdventurersGuild.Core
         // The chief's gap-closer, not in its combos (EnemyMind.WantsCharge picks it): shoulder down behind the shield, then a
         // straight run of up to Reach metres in Active seconds along the heading it had when the wind-up ended. A long recovery
         // if it misses. ia_enemigos.md §6.3, "Carga de cierre".
-        public static readonly EnemyAttack ShieldCharge = Push(A("shield_charge", 0.8f, 0.8f, 1.2f, 12, 8));
+        public static readonly EnemyAttack ShieldCharge = BodyBlow(Push(A("shield_charge", 0.8f, 0.8f, 1.2f, 12, 8)));
 
         static EnemyAttack Push(EnemyAttack a) { a.Knockback = true; return a; }
+        static EnemyAttack BodyBlow(EnemyAttack a) { a.Body = true; return a; }
         static EnemyAttack Bleeds(EnemyAttack a) { a.Inflicts = Status.Bleed; return a; }
         static EnemyAttack Shot(EnemyAttack a) { a.Ranged = true; return a; }
 
@@ -207,8 +209,8 @@ namespace AdventurersGuild.Core
             GoblinWeapon.Club => Club, GoblinWeapon.Spear => Spear, GoblinWeapon.Daggers => Daggers, GoblinWeapon.Bow => Bow, _ => Claws,
         };
 
-        public static readonly float[] GoblinWeaponWeight = { 0.5f, 3.5f, 2.6f, 0.7f, 1f }; // GoblinWeapon order (None: claws)
-        public const float ChiefWeaponWeight = 6, BodyBlowShare = 0.25f;
+        public static readonly float[] GoblinWeaponWeight = { 0.5f, 3.5f, 2.6f, 0.7f, 1f }; // kg, GoblinWeapon order (None: claws)
+        public const float ChiefWeaponWeight = 6, BodyBlowShare = 0.045f; // kg; a body blow swings this share of the body (a wolf ~2.5 kg)
 
         public static float GoblinRange(GoblinWeapon w) => w switch { GoblinWeapon.Spear => 2.3f, GoblinWeapon.Bow => 11f, _ => 1.5f };
 

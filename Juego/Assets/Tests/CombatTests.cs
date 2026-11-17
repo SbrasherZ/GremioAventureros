@@ -199,10 +199,144 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(ShoveResult.Held, Bash(EnemyGenerator.Chief(1)), "the chief does not budge: the player is the one sent back");
             Assert.Greater(Plain(Species.Goblin).Weight, new EnemySpec { Species = Species.Slime, Small = true }.Weight);
             Assert.Greater(new EnemySpec { Species = Species.Goblin, Weapon = GoblinWeapon.Club, Trait = EnemyTrait.Armoured }.Weight, Plain(Species.Goblin).Weight);
-            // Light against heavy, and heavy against light.
-            Assert.AreEqual(ShoveResult.Held, CombatRules.Shove(5, 1, 0, 30, 10));
-            Assert.AreEqual(ShoveResult.Launched, CombatRules.Shove(20, 6, 10, 5, 5));
-            Assert.AreEqual(ShoveResult.Stagger, CombatRules.Shove(10, 0, 0, 5, 10));
+            // Light against heavy, and heavy against light (kilograms).
+            Assert.AreEqual(ShoveResult.Held, CombatRules.Shove(5, 1, 0, 170, 10));
+            Assert.AreEqual(ShoveResult.Launched, CombatRules.Shove(40, 5, 50, 45, 10));
+            Assert.AreEqual(ShoveResult.Stagger, CombatRules.Shove(10, 0, 20, 45, 10));
+        }
+
+        // Bodies and gear in real kilograms: a goblin 40-50 kg, the chief far heavier; the HUD's total adds the player's body.
+        [Test]
+        public void WeightsAreInKilograms()
+        {
+            Assert.That(Plain(Species.Goblin).Weight, Is.InRange(40f, 50f));
+            Assert.Greater(Plain(Species.Wolf).Weight, Plain(Species.Goblin).Weight);
+            Assert.Greater(EnemyGenerator.Chief(1).Weight, 3 * Plain(Species.Goblin).Weight);
+            Assert.That(WeaponProfile.Of(Sword).Weight, Is.InRange(1f, 2.5f));
+            float knight = CombatTuning.PlayerBodyKg + new Loadout(Sword, Shield).Weight;
+            Assert.That(knight, Is.InRange(90f, 110f), "a person in plate with sword and shield");
+        }
+
+        // The contest at several Strengths: Strength 10 with a normal weapon only staggers or pushes a goblin; 40 with a heavy
+        // weapon at full charge launches it and barely moves the chief.
+        [Test]
+        public void HeavyBlowsShoveByStrengthWeaponAndCharge()
+        {
+            var sword = new Loadout(Sword, Shield);
+            var hammer = new Loadout(Find(WeaponFamily.Mace, w => w.Type == WeaponType.GreatHammer));
+            var goblin = Plain(Species.Goblin);
+            var chief = EnemyGenerator.Chief(1);
+            ShoveResult On(EnemySpec e, float strength, Loadout l, int level) =>
+                CombatRules.Outcome(CombatRules.ShoveRatio(CombatRules.HeavyPush(strength, l, level), e.Weight, CombatTuning.EnemyConstitution));
+            Assert.AreEqual(ShoveResult.Stagger, On(goblin, 10, sword, 1));
+            Assert.AreEqual(ShoveResult.Pushed, On(goblin, 10, sword, 3));
+            Assert.AreEqual(ShoveResult.Pushed, On(goblin, 10, hammer, 3), "Strength 10 never launches a goblin");
+            Assert.AreEqual(ShoveResult.Held, On(chief, 10, hammer, 3));
+            Assert.AreEqual(ShoveResult.Launched, On(goblin, 40, hammer, 3));
+            Assert.AreEqual(ShoveResult.Stagger, On(chief, 40, hammer, 3), "the chief barely moves");
+            Assert.AreEqual(ShoveResult.Pushed, On(chief, 60, hammer, 3));
+            float ratio = CombatRules.ShoveRatio(CombatRules.HeavyPush(40, hammer, 3), goblin.Weight, CombatTuning.EnemyConstitution);
+            Assert.GreaterOrEqual(CombatRules.KnockOf(ratio, HeavyArc.Side, goblin.Weight).Distance, 5f, "several metres");
+            Assert.Greater(CombatRules.HeavyPush(10, sword, 3), CombatRules.HeavyPush(10, sword, 1), "the charge adds power");
+        }
+
+        // Which way a heavy throws: by family, and what each arc does with a launch or a push.
+        [Test]
+        public void TheSwingDecidesWhereTheTargetGoes()
+        {
+            Assert.AreEqual(HeavyArc.Side, CombatRules.ArcOf(WeaponFamily.Sword));
+            Assert.AreEqual(HeavyArc.Side, CombatRules.ArcOf(WeaponFamily.Axe));
+            Assert.AreEqual(HeavyArc.Overhead, CombatRules.ArcOf(WeaponFamily.Mace));
+            Assert.AreEqual(HeavyArc.Thrust, CombatRules.ArcOf(WeaponFamily.Spear));
+            Assert.AreEqual(HeavyArc.Thrust, CombatRules.ArcOf(WeaponFamily.Rapier));
+            float launch = CombatTuning.ShoveLaunchRatio + 0.5f, push = CombatTuning.ShovePushRatio + 0.1f;
+            var side = CombatRules.KnockOf(launch, HeavyArc.Side, 45);
+            Assert.IsTrue(side.Flies && side.Down);
+            Assert.Greater(side.Distance, CombatTuning.ShovePushDistance);
+            Assert.Greater(side.Height, 0);
+            Assert.AreEqual(side.Distance, CombatRules.KnockOf(launch, HeavyArc.Thrust, 45).Distance, 1e-4, "a thrust throws as far, straight back");
+            var slam = CombatRules.KnockOf(launch, HeavyArc.Overhead, 45);
+            Assert.IsFalse(slam.Flies, "an overhead blow slams it into the floor where it stands");
+            Assert.IsTrue(slam.Down);
+            Assert.AreEqual(0, slam.Distance);
+            Assert.AreEqual(CombatTuning.SlamDamage, slam.SlamDamage);
+            Assert.AreEqual(CombatTuning.ShovePushDistance, CombatRules.KnockOf(push, HeavyArc.Thrust, 45).Distance, 1e-4);
+            Assert.AreEqual(0, CombatRules.KnockOf(push, HeavyArc.Overhead, 45).Distance, "pushed by an overhead blow: staggered in place");
+            Assert.IsFalse(CombatRules.KnockOf(push, HeavyArc.Side, 45).Down);
+            Assert.AreEqual(ShoveResult.Held, CombatRules.KnockOf(0.1f, HeavyArc.Side, 45).Result);
+        }
+
+        // A launch flies an arc; a wall met on the way hurts by the speed left, so early is worse than late.
+        [Test]
+        public void AFlightArcsAndAWallHurtsByTheSpeedLeft()
+        {
+            var k = CombatRules.KnockOf(2.5f, HeavyArc.Thrust, 45);
+            Assert.AreEqual((0f, 0f), CombatRules.FlightAt(k, 0));
+            var (end, endUp) = CombatRules.FlightAt(k, k.Airtime);
+            Assert.AreEqual(k.Distance, end, 1e-4);
+            Assert.AreEqual(0, endUp, 1e-4);
+            Assert.AreEqual(k.Height, CombatRules.FlightAt(k, k.Airtime / 2).up, 1e-4);
+            float early = CombatRules.FlightSpeed(k, k.Airtime * 0.1f), late = CombatRules.FlightSpeed(k, k.Airtime * 0.9f);
+            Assert.Greater(early, late);
+            Assert.Greater(CombatRules.ImpactDamage(early), CombatRules.ImpactDamage(late));
+            Assert.AreEqual(early * CombatTuning.WallImpactDamagePerMps, CombatRules.ImpactDamage(early), 1e-4);
+            Assert.AreEqual(0, CombatRules.FlightSpeed(k, k.Airtime), 1e-4);
+        }
+
+        // Heavy bodies are slow to get up.
+        [Test]
+        public void GettingUpTakesLongerTheHeavierTheBody()
+        {
+            var goblin = Plain(Species.Goblin);
+            var chief = EnemyGenerator.Chief(1);
+            Assert.AreEqual(CombatTuning.GetUpBase + goblin.Weight * CombatTuning.GetUpPerKg, CombatRules.GetUpTime(goblin.Weight), 1e-4);
+            Assert.Greater(CombatRules.GetUpTime(chief.Weight), CombatRules.GetUpTime(goblin.Weight) + 1);
+            Assert.AreEqual(CombatRules.GetUpTime(chief.Weight), CombatRules.KnockOf(5, HeavyArc.Side, chief.Weight).GetUp, 1e-4);
+        }
+
+        // The contest works the other way too: an enemy's heavy or knockback blow against the player's body and gear.
+        [Test]
+        public void EnemyBlowsShoveThePlayerByWeight()
+        {
+            var knight = new Loadout(Sword, Shield);
+            var light = new Loadout(Sword, Dagger);
+            var slime = Plain(Species.Slime);
+            var bigSlime = new EnemySpec { Species = Species.Slime, Trait = EnemyTrait.Brutish };
+            var hop = slime.Combos[0][0];
+            Assert.IsTrue(hop.Body && CombatRules.Shoves(hop));
+            Assert.Greater(CombatRules.EnemyPush(bigSlime, hop), CombatRules.EnemyPush(slime, hop), "a heavier body shoves harder");
+            Assert.AreEqual(ShoveResult.Stagger, CombatRules.KnockOnPlayer(slime, hop, light).Result);
+            Assert.AreEqual(ShoveResult.Pushed, CombatRules.KnockOnPlayer(bigSlime, hop, light).Result, "a big slime throws you back");
+            Assert.Less(CombatRules.KnockOnPlayer(bigSlime, hop, knight).Result, ShoveResult.Pushed, "not a knight in plate");
+            // No light enemy launches a heavy player; the chief's charge launches anyone.
+            foreach (var s in new[] { Species.Slime, Species.Goblin, Species.Wolf })
+                foreach (var w in new[] { GoblinWeapon.Club, GoblinWeapon.Spear, GoblinWeapon.Daggers })
+                    foreach (var t in new[] { EnemyTrait.None, EnemyTrait.Brutish })
+                    {
+                        var e = new EnemySpec { Species = s, Trait = t, Weapon = s == Species.Goblin ? w : GoblinWeapon.None };
+                        foreach (var c in e.Combos) foreach (var a in c)
+                            if (CombatRules.Shoves(a)) Assert.Less(CombatRules.KnockOnPlayer(e, a, knight).Result, ShoveResult.Launched, $"{s} {t} {a.Id}");
+                    }
+            var chief = EnemyGenerator.Chief(1);
+            var charge = CombatRules.KnockOnPlayer(chief, EnemyCatalog.ShieldCharge, knight);
+            Assert.AreEqual(ShoveResult.Launched, charge.Result);
+            Assert.IsTrue(charge.Flies && charge.Down);
+            Assert.AreEqual(CombatRules.GetUpTime(CombatRules.PlayerKg(knight)), charge.GetUp, 1e-4, "getting up by the player's weight");
+            Assert.Greater(CombatRules.KnockOnPlayer(chief, EnemyCatalog.ShieldCharge, light).Distance, charge.Distance, "lighter flies further");
+            Assert.IsFalse(CombatRules.Shoves(new EnemySpec { Species = Species.Goblin, Weapon = GoblinWeapon.Bow }.Combos[0][0]), "a shot never shoves");
+        }
+
+        // A bow or crossbow takes both hands: no guard, so no parry. A magic focus and every melee loadout still guard.
+        [Test]
+        public void RangedWeaponsCannotGuard()
+        {
+            Assert.IsFalse(new Loadout(Find(WeaponFamily.Bow, w => true)).CanGuard);
+            Assert.IsFalse(new Loadout(Find(WeaponFamily.Crossbow, w => true)).CanGuard);
+            Assert.IsFalse(new Loadout(Find(WeaponFamily.RepeatingCrossbow, w => true)).CanGuard);
+            Assert.IsTrue(new Loadout(Find(WeaponFamily.Staff, w => true)).CanGuard);
+            Assert.IsTrue(new Loadout(Find(WeaponFamily.Wand, w => true)).CanGuard);
+            Assert.IsTrue(new Loadout(Sword, Shield).CanGuard);
+            Assert.IsTrue(new Loadout(Greatsword).CanGuard);
         }
 
         [Test]
@@ -605,8 +739,8 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void AnExhaustedTargetHasLessPoiseInAShove()
         {
-            Assert.AreEqual(ShoveResult.Held, CombatRules.Shove(10, 0, 0, 8, 10));
-            Assert.AreEqual(ShoveResult.Stagger, CombatRules.Shove(10, 0, 0, 8, 10, true));
+            Assert.AreEqual(ShoveResult.Held, CombatRules.Shove(10, 2, 0, 45, 10));
+            Assert.AreEqual(ShoveResult.Stagger, CombatRules.Shove(10, 2, 0, 45, 10, true));
         }
     }
 }

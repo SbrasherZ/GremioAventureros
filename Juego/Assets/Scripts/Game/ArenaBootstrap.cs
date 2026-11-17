@@ -13,6 +13,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     public const string SceneName = "Arena", GuildScene = "SampleScene";
     public const float Half = 10.5f; // half size of the fighting floor; props stand between it and the walls
     const int Tokens = 2;            // enemies that may be attacking at once
+    const float StrengthStep = 5, StrengthMin = 5, StrengthMax = 60; // O/P: the player's Strength, a debug aid until real stats exist
     static readonly Vector3 PlayerStart = new Vector3(0, 0, -6.5f);
 
     public ArenaPlayer Player { get; private set; }
@@ -85,6 +86,12 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         for (int i = 0; i < LoadoutKeys.Length; i++)
             if (k[LoadoutKeys[i]].wasPressedThisFrame) SelectLoadout(i, i == LoadoutIndex ? Variant + 1 : 0);
         if (k.tabKey.wasPressedThisFrame) ShowNumbers = !ShowNumbers;
+        int strength = (k.pKey.wasPressedThisFrame ? 1 : 0) - (k.oKey.wasPressedThisFrame ? 1 : 0);
+        if (strength != 0)
+        {
+            Player.Strength = Mathf.Clamp(Player.Strength + strength * StrengthStep, StrengthMin, StrengthMax);
+            Note($"fuerza {Player.Strength:0}");
+        }
         if (k.escapeKey.wasPressedThisFrame) Cursor.lockState = Cursor.lockState == CursorLockMode.Locked ? CursorLockMode.None : CursorLockMode.Locked;
         if (k.kKey.wasPressedThisFrame) ToGuild();
     }

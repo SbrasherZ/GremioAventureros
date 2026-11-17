@@ -23,8 +23,27 @@ namespace AdventurersGuild.Core
     public enum Armour { Cloth, Leather, Plate }
 
     // How a shove came out (CombatRules.Shove): the target held (a shove then sends its attacker back), staggered, was pushed
-    // back, or was launched (for now only a longer push; knockdowns come with the skills).
+    // back, or was launched (thrown through the air, or slammed into the floor, and knocked down: CombatRules.KnockOf).
     public enum ShoveResult { Held, Stagger, Pushed, Launched }
+
+    // Which way a heavy melee blow throws what it hits: a sideways swing along the swing, an overhead blow down into the floor
+    // where the target stands, a thrust straight back (CombatRules.ArcOf).
+    public enum HeavyArc { Side, Overhead, Thrust }
+
+    // What a shove or a heavy blow does to a body: decided here, only played by the arena. Distance: metres it is moved along
+    // the arc (0: in place); Airtime, Height: a launch's flight (0: none); SlamDamage: slammed into the floor; GetUp: seconds
+    // knocked down before it stands again (0: it stays on its feet).
+    public readonly struct Knock
+    {
+        public readonly ShoveResult Result;
+        public readonly float Distance, Airtime, Height, SlamDamage, GetUp;
+        public Knock(ShoveResult result, float distance = 0, float airtime = 0, float height = 0, float slamDamage = 0, float getUp = 0)
+        {
+            Result = result; Distance = distance; Airtime = airtime; Height = height; SlamDamage = slamDamage; GetUp = getUp;
+        }
+        public bool Flies => Airtime > 0;
+        public bool Down => GetUp > 0;
+    }
 
     // Every number of the real-time combat prototype, in one place. All provisional: tune them by feel.
     // Times in seconds at attack speed 1, damage in health points (the player has PlayerHealth), distances in metres.
@@ -73,24 +92,42 @@ namespace AdventurersGuild.Core
         public const float CounterMultiplier = 1.5f;    // the defender's next blow after a parry
         public const float CounterWindow = 2f;          // seconds the reinforced counter waits for a blow
 
-        // ---- Weight and shoving (arbitrary points: a one-handed sword weighs 2) ----
-        // A weapon weighs its family's base over its type's speed: the slower type of a family is the heavier one.
+        // ---- Weight and shoving, in kilograms ----
+        // A weapon weighs its family's base (kg for a type of speed 1: a one-handed sword 2 kg) over its type's speed: the slower
+        // type of a family is the heavier one.
         public static readonly float[] FamilyWeight = // WeaponFamily order
         {
             2f, 2.5f, 1.5f, 1f, 3f, 3f, 2.5f, 1f, 1.5f, 1.5f, 0.5f, 1f, 1f, 4f, 1.5f, 3f, 1f, 0.5f,
         };
-        public static readonly float[] ArmourWeight = { 2, 6, 12 }; // Armour order
-        public const float MediumFrom = 8, HeavyFrom = 14;          // a loadout's total weight from which it is Medium, Heavy
+        public static readonly float[] ArmourWeight = { 2, 6, 20 }; // kg, Armour order
+        public const float MediumFrom = 8, HeavyFrom = 22;          // kg of gear (armour and all held) from which a loadout is Medium, Heavy
         public const float ArmouredWeightFactor = 1.4f;             // an armoured enemy
-        // The arena has no Strength or Constitution yet: everyone counts as an average adventurer.
-        public const float PlayerStrength = 10, PlayerConstitution = 10, EnemyConstitution = 10;
-        // Push over poise from which a shove staggers, pushes back, launches.
+        public const float PlayerBodyKg = 75;                       // the player's body, without gear
+        // The arena has no Strength or Constitution yet: everyone counts as an average adventurer (the arena's O/P change the player's).
+        public const float PlayerStrength = 10, PlayerConstitution = 10, EnemyStrength = 10, EnemyConstitution = 10;
+        // The contest in kilograms: push = Strength × PushPerStrength + kg swung × PushPerGearKg + the move's power; poise = the
+        // target's whole kg + Constitution × PoisePerConstitution. Push over poise from which a shove staggers, pushes back, launches.
+        public const float PushPerStrength = 3, PushPerGearKg = 5, PoisePerConstitution = 3;
         public const float ShoveStaggerRatio = 0.6f, ShovePushRatio = 1f, ShoveLaunchRatio = 1.6f;
-        public const float ShovePushDistance = 1.2f, ShoveLaunchDistance = 3f; // metres
+        public const float ShovePushDistance = 1.2f;    // metres
         public const float ShoveRecoil = 0.8f;          // metres the shover goes back when the target holds
         public const float ShoveStaggerTime = 0.6f;
+        // A heavy melee blow's power in the contest, by charge level 1..3 (basic blows never shove: KnockbackLight).
+        public static readonly float[] HeavyShovePower = { 20, 35, 50 };
+        // A launch: metres thrown = LaunchMinDistance + (ratio − ShoveLaunchRatio) × LaunchDistancePerRatio, at most LaunchMaxDistance;
+        // seconds in the air = LaunchAirtimeBase + metres × LaunchAirtimePerMetre; peak height = metres × LaunchHeightPerMetre, capped.
+        public const float LaunchMinDistance = 2.5f, LaunchDistancePerRatio = 4, LaunchMaxDistance = 8;
+        public const float LaunchAirtimeBase = 0.35f, LaunchAirtimePerMetre = 0.07f, LaunchHeightPerMetre = 0.18f, LaunchMaxHeight = 1.4f;
+        public const float WallImpactDamagePerMps = 1.2f; // hitting a wall mid-flight: damage per m/s of speed left
+        public const float SlamDamage = 6;              // an overhead launch slams it into the floor where it stands
+        public const float GetUpBase = 0.8f, GetUpPerKg = 0.012f; // seconds knocked down: base + kg × per kg
+        public const float SideSwingForward = 0.3f;     // a sideways throw also carries this share forward, clear of the swinger
+        // Enemies shove the player by the same contest (CombatRules.EnemyPush): a heavy blow with EnemyHeavyPower, a knockback blow
+        // (the chief's quake and charge, the spear's sweep) with EnemyKnockbackPower; a body blow (hop, lunge, charge) puts the
+        // whole body behind it at PushPerBodyKg instead of a weapon's kg.
+        public const float EnemyHeavyPower = 40, EnemyKnockbackPower = 80, PushPerBodyKg = 1;
         // Shield bash: guard up with a shield, left click.
-        public const float ShieldBashPower = 4, ShieldBashVigor = 15, ShieldBashCooldown = 0.5f;
+        public const float ShieldBashPower = 28, ShieldBashVigor = 15, ShieldBashCooldown = 0.5f;
         public const float ShieldBashDamage = 0.3f;     // share of the shield's damage
         public const float ShieldBashReach = 1.6f, ShieldBashAngle = 60;
 
@@ -223,6 +260,10 @@ namespace AdventurersGuild.Core
         public bool IsTwoHanded => MainProfile.Hands == Handedness.TwoHanded && !MainProfile.Ranged;
         public bool IsRanged => MainProfile.Ranged;
         public bool IsMagic => IsRanged && MainProfile.Kind == DamageKind.Magic; // a focus in the main hand: mana instead of vigor
+        // A bow or crossbow takes both hands to hold: no guard, so no parry. A magic focus guards (Guard: RangedReduction).
+        public bool CanGuard => !IsRanged || IsMagic;
+        // What a heavy blow swings, for the shove contest: the main hand, or both blades when dual wielding.
+        public float SwungWeight => MainProfile.Weight + (IsDual ? OffProfile.Value.Weight : 0);
 
         // Two blades swing at their average pace.
         public float Speed => IsDual ? (MainProfile.Speed + OffProfile.Value.Speed) / 2 : MainProfile.Speed;
@@ -339,16 +380,88 @@ namespace AdventurersGuild.Core
         public static WeightClass ClassOf(float weight) =>
             weight >= CombatTuning.HeavyFrom ? WeightClass.Heavy : weight >= CombatTuning.MediumFrom ? WeightClass.Medium : WeightClass.Light;
 
-        // The one rule for anything that moves someone: push (Strength + what the mover swings + the move's power) against
-        // poise (the target's whole weight + Constitution). An exhausted target stands less firm.
-        public static ShoveResult Shove(float strength, float gearWeight, float power, float targetWeight, float targetConstitution, bool exhausted = false)
+        // The one rule for anything that moves someone: push (Strength + the kg the mover swings + the move's power) against
+        // poise (the target's whole kg + Constitution). An exhausted target stands less firm.
+        public static ShoveResult Shove(float strength, float gearKg, float power, float targetKg, float targetConstitution, bool exhausted = false) =>
+            Outcome(ShoveRatio(Push(strength, gearKg, power), targetKg, targetConstitution, exhausted));
+
+        public static float Push(float strength, float gearKg, float power) =>
+            strength * CombatTuning.PushPerStrength + gearKg * CombatTuning.PushPerGearKg + power;
+
+        public static float ShoveRatio(float push, float targetKg, float targetConstitution, bool exhausted = false)
         {
-            float poise = (targetWeight + targetConstitution) * (exhausted ? CombatTuning.ExhaustedPoiseFactor : 1);
-            float ratio = (strength + gearWeight + power) / Math.Max(1e-3f, poise);
-            return ratio >= CombatTuning.ShoveLaunchRatio ? ShoveResult.Launched
-                : ratio >= CombatTuning.ShovePushRatio ? ShoveResult.Pushed
-                : ratio >= CombatTuning.ShoveStaggerRatio ? ShoveResult.Stagger : ShoveResult.Held;
+            float poise = (targetKg + targetConstitution * CombatTuning.PoisePerConstitution) * (exhausted ? CombatTuning.ExhaustedPoiseFactor : 1);
+            return push / Math.Max(1e-3f, poise);
         }
+
+        public static ShoveResult Outcome(float ratio) =>
+            ratio >= CombatTuning.ShoveLaunchRatio ? ShoveResult.Launched
+            : ratio >= CombatTuning.ShovePushRatio ? ShoveResult.Pushed
+            : ratio >= CombatTuning.ShoveStaggerRatio ? ShoveResult.Stagger : ShoveResult.Held;
+
+        // A heavy melee blow's push: Strength, what it swings, and its charge.
+        public static float HeavyPush(float strength, Loadout l, int level) =>
+            Push(strength, l.SwungWeight, CombatTuning.HeavyShovePower[Math.Clamp(level, 1, CombatTuning.ChargeLevels) - 1]);
+
+        // Does this enemy blow shove the player? Its heavy and knockback blows do (a shot never does).
+        public static bool Shoves(EnemyAttack a) => (a.Heavy || a.Knockback) && !a.Ranged;
+
+        // An enemy blow's push: its Strength, the weapon's kg (or its whole body in a body blow), the blow's power.
+        public static float EnemyPush(EnemySpec e, EnemyAttack a) =>
+            Push(CombatTuning.EnemyStrength, a.Body ? 0 : e.WeaponWeight, a.Knockback ? CombatTuning.EnemyKnockbackPower : CombatTuning.EnemyHeavyPower)
+            + (a.Body ? e.Weight * CombatTuning.PushPerBodyKg : 0);
+
+        // The player's whole weight in a contest: body and gear.
+        public static float PlayerKg(Loadout l) => CombatTuning.PlayerBodyKg + l.Weight;
+
+        // What an enemy blow does to the player (straight back from the blow: HeavyArc.Thrust).
+        public static Knock KnockOnPlayer(EnemySpec e, EnemyAttack a, Loadout l) =>
+            KnockOf(ShoveRatio(EnemyPush(e, a), PlayerKg(l), CombatTuning.PlayerConstitution), HeavyArc.Thrust, PlayerKg(l));
+
+        // How a family's heavy swings (the minimum direction data until each family has its own heavy animation): maces and
+        // hammers come down overhead; thrusting weapons and fists drive straight; blades, axes and the rest swing across.
+        public static HeavyArc ArcOf(WeaponFamily f) => f switch
+        {
+            WeaponFamily.Mace => HeavyArc.Overhead,
+            WeaponFamily.Rapier or WeaponFamily.Dagger or WeaponFamily.Spear or WeaponFamily.Gauntlets => HeavyArc.Thrust,
+            _ => HeavyArc.Side,
+        };
+
+        // What a contest's ratio does to a body of targetKg hit along arc. Pushed: moved back (overhead: staggered in place).
+        // Launched: thrown through the air and knocked down; an overhead blow slams it into the floor where it stands instead.
+        public static Knock KnockOf(float ratio, HeavyArc arc, float targetKg)
+        {
+            var result = Outcome(ratio);
+            bool overhead = arc == HeavyArc.Overhead;
+            switch (result)
+            {
+                case ShoveResult.Pushed: return new Knock(result, overhead ? 0 : CombatTuning.ShovePushDistance);
+                case ShoveResult.Launched:
+                    if (overhead) return new Knock(result, slamDamage: CombatTuning.SlamDamage, getUp: GetUpTime(targetKg));
+                    float d = Math.Min(CombatTuning.LaunchMaxDistance, CombatTuning.LaunchMinDistance + (ratio - CombatTuning.ShoveLaunchRatio) * CombatTuning.LaunchDistancePerRatio);
+                    return new Knock(result, d, CombatTuning.LaunchAirtimeBase + d * CombatTuning.LaunchAirtimePerMetre,
+                        Math.Min(CombatTuning.LaunchMaxHeight, d * CombatTuning.LaunchHeightPerMetre), 0, GetUpTime(targetKg));
+                default: return new Knock(result);
+            }
+        }
+
+        // A launched body t seconds into its flight: metres along the throw and above the floor. It leaves fast and slows
+        // (ease-out along the ground) on a parabola that peaks at Height halfway.
+        public static (float along, float up) FlightAt(Knock k, float t)
+        {
+            float u = k.Airtime > 0 ? Math.Clamp(t / k.Airtime, 0, 1) : 1;
+            return (k.Distance * (1 - (1 - u) * (1 - u)), 4 * k.Height * u * (1 - u));
+        }
+
+        // Its speed along the ground then, in m/s.
+        public static float FlightSpeed(Knock k, float t) =>
+            k.Airtime > 0 ? 2 * k.Distance / k.Airtime * (1 - Math.Clamp(t / k.Airtime, 0, 1)) : 0;
+
+        // Hitting a wall or obstacle mid-flight, at that speed.
+        public static float ImpactDamage(float speed) => Math.Max(0, speed) * CombatTuning.WallImpactDamagePerMps;
+
+        // Seconds knocked down before standing again: heavy bodies are slow to get up.
+        public static float GetUpTime(float kg) => CombatTuning.GetUpBase + kg * CombatTuning.GetUpPerKg;
 
         // A shield bash's blow: weak and blunt; the shove is what it is for.
         public static Blow ShieldBash(Loadout l) =>

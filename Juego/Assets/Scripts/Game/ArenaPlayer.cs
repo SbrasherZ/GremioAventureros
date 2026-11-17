@@ -4,14 +4,18 @@ using UnityEngine.InputSystem;
 
 // The player in the arena: first-person movement, the basic chain, charged heavies, block and parry, the dodge step,
 // health, vigor (mana with a magic focus) and statuses. Rules and numbers come from Core (CombatRules, CombatTuning); this turns input into them.
-// Left click: a basic blow (clicks in a row chain up to three); held: charges a heavy, released: strikes. Right click held:
-// guard up; its first moment parries a heavy blow; with a shield, a left click then bashes. Shift or Space: a quick step in the
-// direction held (back if none), shorter and dearer the heavier the loadout. Guard or a step while charging cancels the heavy:
+// Left click: a basic blow (clicks in a row chain up to three); held: charges a heavy, released: strikes (a heavy shoves what
+// it hits by the weight contest). Right click held: guard up (not with a bow or crossbow); its first moment parries a heavy
+// blow; with a shield, a left click then bashes. Shift or Space: a quick step in the direction held (back if none), shorter and dearer the heavier the loadout. Guard or a step while charging cancels the heavy:
 // a feint. What enemies can see is announced through Moved.
 public sealed class ArenaPlayer : MonoBehaviour
 {
     public const float Speed = 4.4f, Sensitivity = 0.1f, Radius = 0.4f, EyeHeight = 1.62f;
-    public enum Action { Idle, Swing, Charge, Heavy, Dodge, Stagger, Dead }
+    // Airborne: thrown by an enemy's blow (CombatRules.KnockOnPlayer); Down: knocked down, getting up. No input in either.
+    public enum Action { Idle, Swing, Charge, Heavy, Dodge, Stagger, Dead, Airborne, Down }
+    // The view when thrown or knocked down: kept gentle (the body moves, the camera only tilts a little, never spins).
+    const float AirPitch = 6, DownEyeDrop = 0.9f, DownPitch = 10, DownRoll = 8; // metres, degrees
+    const float DownDropShare = 0.1f, GetUpShare = 0.35f; // of the get-up time: falling to the floor, rising again
 
     ArenaBootstrap arena;
     CharacterController body;
@@ -26,6 +30,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     public float Health { get; private set; } = CombatTuning.PlayerHealth;
     public bool GodMode;       // hits land and are shown but take no health (the scripted bot)
     public bool InputEnabled = true;
+    public float Strength = CombatTuning.PlayerStrength; // debug aid until real stats exist: the arena's O/P change it
 
     public Action Current { get; private set; }
     public float ActionTime { get; private set; } // seconds in the current action
@@ -64,7 +69,9 @@ public sealed class ArenaPlayer : MonoBehaviour
     float pressTime, comboUntil = -1, blockStart, lastParryOpen = -10, shake, kick, assistLeft, staggerLength, lastMove, counterUntil = -1, bashReadyAt;
     int guardSeen; // "guard" moves already shown for the guard held now
     float yaw, pitch;
-    Vector3 dodgeDir;
+    Vector3 dodgeDir, flightDir;
+    Knock flight;
+    float flightAlong;
 
     public static ArenaPlayer Create(ArenaBootstrap arena, Vector3 at, float yaw)
     {
@@ -166,8 +173,8 @@ public sealed class ArenaPlayer : MonoBehaviour
         if (Current == Action.Dead) { Settle(dt); return; }
 
         ActionTime += dt;
-        bool stunned = Statuses.Stunned || Current == Action.Stagger;
-        if (Current == Action.Stagger && ActionTime >= staggerLength) Reset(Action.Idle);
+        bool stunned = Statuses.Stunned || Current is Action.Stagger or Action.Airborne or Action.Down;
+        if ((Current is Action.Stagger or Action.Down) && ActionTime >= staggerLength) Reset(Action.Idle);
 
         bool canRead = InputEnabled && keyboard != null && mouse != null && !stunned;
         Vector2 move = Vector2.zero;
@@ -331,6 +338,23 @@ public sealed class ArenaPlayer : MonoBehaviour
                 if (Progress >= 1) Reset(Action.Idle);
                 break;
             }
+            case Action.Airborne:
+            {
+                // Along the throw Core gave; a wall stops it and hurts by the speed left. Either way it lands knocked down.
+                float along = CombatRules.FlightAt(flight, ActionTime).along;
+                var flags = body.enabled ? body.Move(flightDir * (along - flightAlong)) : CollisionFlags.None;
+                flightAlong = along;
+                if ((flags & CollisionFlags.Sides) != 0)
+                {
+                    float hurt = CombatRules.ImpactDamage(CombatRules.FlightSpeed(flight, ActionTime));
+                    Note?.Invoke($"contra el muro: −{hurt:0}");
+                    shake = Mathf.Max(shake, 0.4f);
+                    Damage(hurt, null);
+                    if (Alive) KnockedDown();
+                }
+                else if (ActionTime >= flight.Airtime) KnockedDown();
+                break;
+            }
         }
         if (assistLeft != 0)
         {
@@ -355,6 +379,10 @@ public sealed class ArenaPlayer : MonoBehaviour
         var forward = Forward;
         bool thrust = b.Kind == DamageKind.Pierce && !b.Heavy;
         float arc = b.Heavy ? 75 : thrust ? 30 : 62;
+        // A heavy shoves what it hits by the weight contest (CombatRules.KnockOf), along its family's swing.
+        float push = b.Heavy ? CombatRules.HeavyPush(Strength, Loadout, ChargeLevel) : 0;
+        var swing = CombatRules.ArcOf(Loadout.MainProfile.Family);
+        var sideways = (-(Quaternion.Euler(0, yaw, 0) * Vector3.right) + forward * CombatTuning.SideSwingForward).normalized; // the heavy cuts right to left
         int hits = 0;
         ArenaEnemy nearest = null;
         float nearestDistance = float.MaxValue;
@@ -367,7 +395,7 @@ public sealed class ArenaPlayer : MonoBehaviour
             if (distance > b.Reach) continue;
             if (distance > 0.25f && Vector3.Angle(forward, d) > arc) continue;
             if (thrust) { if (distance < nearestDistance) { nearest = e; nearestDistance = distance; } continue; }
-            e.TakeBlow(b, transform.position, false);
+            e.TakeBlow(b, transform.position, false, push, swing, sideways);
             hits++;
         }
         if (nearest != null) { nearest.TakeBlow(b, transform.position, false); hits++; }
@@ -403,10 +431,12 @@ public sealed class ArenaPlayer : MonoBehaviour
         Moved?.Invoke(PlayerMove.ShieldBash);
         var target = arena.NearestInCone(cam.position, Forward, CombatTuning.ShieldBashReach, CombatTuning.ShieldBashAngle);
         if (!target) { Note?.Invoke("golpe de escudo al aire"); return; }
-        var result = CombatRules.Shove(CombatTuning.PlayerStrength, Loadout.OffProfile.Value.Weight, CombatTuning.ShieldBashPower,
+        float ratio = CombatRules.ShoveRatio(CombatRules.Push(Strength, Loadout.OffProfile.Value.Weight, CombatTuning.ShieldBashPower),
             target.Spec.Weight, CombatTuning.EnemyConstitution, target.Exhausted);
+        var knock = CombatRules.KnockOf(ratio, HeavyArc.Thrust, target.Spec.Weight);
+        var result = knock.Result;
         LastShove = result;
-        target.Shoved(CombatRules.ShieldBash(Loadout), result, transform.position);
+        target.Shoved(CombatRules.ShieldBash(Loadout), knock, transform.position);
         if (result == ShoveResult.Held) Push(-Forward * CombatTuning.ShoveRecoil);
         Hits++;
         Note?.Invoke($"golpe de escudo: {target.Name} {DisplayText.Of(result)}" + (result == ShoveResult.Held ? " · retrocedes" : ""));
@@ -430,7 +460,7 @@ public sealed class ArenaPlayer : MonoBehaviour
 
     void Guard(Mouse mouse)
     {
-        bool want = mouse.rightButton.isPressed;
+        bool want = mouse.rightButton.isPressed && Loadout.CanGuard; // a bow or crossbow raises no guard
         bool free = Current == Action.Idle || (Current == Action.Swing && resolved) || Current == Action.Charge;
         if (want && !Blocking && free)
         {
@@ -504,9 +534,49 @@ public sealed class ArenaPlayer : MonoBehaviour
                 Note?.Invoke($"golpe {a.Id}: −{taken:0}");
                 break;
         }
-        if (a.Knockback && result != DefenceResult.Blocked) Push(-d.normalized * 1.2f);
+        if (CombatRules.Shoves(a) && result != DefenceResult.Blocked && from && !(Current is Action.Airborne or Action.Down)) KnockedBy(from, a, d);
         if (taken > 0) Damage(taken, from);
         return result;
+    }
+
+    // An enemy's heavy or knockback blow that was not blocked: the weight contest against the player's body and gear
+    // (CombatRules.KnockOnPlayer). Held, a flinch, sent back, or thrown through the air and knocked down.
+    void KnockedBy(ArenaEnemy from, EnemyAttack a, Vector3 toAttacker)
+    {
+        var k = CombatRules.KnockOnPlayer(from.Spec, a, Loadout);
+        var away = -toAttacker;
+        away.y = 0;
+        away = away.sqrMagnitude > 1e-6f ? away.normalized : -Forward;
+        if (k.Flies)
+        {
+            Reset(Action.Airborne);
+            Blocking = false;
+            flight = k;
+            flightDir = away;
+            flightAlong = 0;
+        }
+        else if (k.Distance > 0) Push(away * k.Distance);
+        else if (k.Result == ShoveResult.Stagger && Current != Action.Stagger && Current != Action.Dead) Stagger(CombatTuning.PlayerFlinchTime);
+        if (k.Result != ShoveResult.Held) Note?.Invoke($"{a.Id} de {from.Name}: {DisplayText.Of(k.Result)}");
+    }
+
+    void KnockedDown()
+    {
+        Reset(Action.Down);
+        staggerLength = flight.GetUp;
+        shake = Mathf.Max(shake, 0.3f);
+        arena.Fx.Dust(transform.position + Vector3.down * 0.9f, 8);
+    }
+
+    // 0 standing .. 1 lying, through the get-up time: down at once, up again over its end.
+    float DownAmount
+    {
+        get
+        {
+            if (Current != Action.Down) return 0;
+            float t = ActionTime / Mathf.Max(staggerLength, 1e-4f);
+            return Mathf.Min(Mathf.SmoothStep(0, 1, t / DownDropShare), 1 - Mathf.SmoothStep(0, 1, (t - (1 - GetUpShare)) / GetUpShare));
+        }
     }
 
     // An enemy's parry caught a heavy blow: open for a moment.
@@ -592,9 +662,13 @@ public sealed class ArenaPlayer : MonoBehaviour
     {
         if (Current == Action.Dead) return;
         transform.rotation = Quaternion.Euler(0, yaw, 0);
-        cam.localPosition = new Vector3(0, EyeHeight - 0.9f, 0) + DodgeShift * 0.5f;
-        float roll = Current == Action.Dodge ? -Vector3.Dot(dodgeDir, Quaternion.Euler(0, yaw, 0) * Vector3.right) * 7 * Mathf.Sin(Progress * Mathf.PI) : 0;
+        // Thrown: the eyes ride the arc and tip up a little; knocked down: low, looking slightly up, a slight roll.
+        float lift = Current == Action.Airborne ? CombatRules.FlightAt(flight, ActionTime).up : 0;
+        float air = Current == Action.Airborne && flight.Airtime > 0 ? Mathf.Sin(Mathf.Clamp01(ActionTime / flight.Airtime) * Mathf.PI) : 0;
+        float down = DownAmount;
+        cam.localPosition = new Vector3(0, EyeHeight - 0.9f + lift - DownEyeDrop * down, 0) + DodgeShift * 0.5f;
+        float roll = Current == Action.Dodge ? -Vector3.Dot(dodgeDir, Quaternion.Euler(0, yaw, 0) * Vector3.right) * 7 * Mathf.Sin(Progress * Mathf.PI) : DownRoll * down;
         var jitter = shake > 0 ? new Vector3(Random.Range(-1f, 1f), Random.Range(-1f, 1f), 0) * shake * 2.5f : Vector3.zero;
-        cam.localRotation = Quaternion.Euler(pitch - kick + jitter.y, jitter.x, roll);
+        cam.localRotation = Quaternion.Euler(pitch - kick + jitter.y - AirPitch * air - DownPitch * down, jitter.x, roll);
     }
 }

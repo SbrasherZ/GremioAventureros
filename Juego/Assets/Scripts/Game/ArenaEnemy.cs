@@ -1,7 +1,8 @@
 using AdventurersGuild.Core;
 using UnityEngine;
 
-public enum EnemyState { Spawning, Engage, Windup, Strike, Recover, Flinch, Stagger, Block, ParryStance, Dodge, Flee, Dead }
+// Airborne: thrown by a launch (CombatRules.KnockOf); Down: knocked down, getting up.
+public enum EnemyState { Spawning, Engage, Windup, Strike, Recover, Flinch, Stagger, Block, ParryStance, Dodge, Flee, Dead, Airborne, Down }
 
 // One enemy in the arena: its numbers come from its EnemySpec (Core), its looks from an EnemyBody, and this decides what it does.
 // Approach, circle while another attacks (two attack tokens for the whole arena), wind up with a clear telegraph, strike, recover.
@@ -31,6 +32,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     public int Step { get; private set; }
     public bool Passive; // never attacks, guards, parries or dodges (tests, screenshots)
     public bool Alive => State != EnemyState.Dead;
+    public bool Downed => State is EnemyState.Airborne or EnemyState.Down; // open, and no other blow moves it
     public float Radius { get; private set; }
     public float Height { get; private set; }
     public Vector3 Center => transform.position + Vector3.up * Height * 0.5f;
@@ -58,7 +60,8 @@ public sealed class ArenaEnemy : MonoBehaviour
     EnemyResponse pending;
     Habit pendingRead;
     bool hitDone, fled, called, riposte;
-    Vector3 knock, lungeFrom, lungeTo, dodgeVelocity, landing;
+    Vector3 knock, lungeFrom, lungeTo, dodgeVelocity, landing, flightFrom, flightDir;
+    Knock flight;
     System.Random rng;
 
     public static ArenaEnemy Spawn(ArenaBootstrap arena, EnemySpec spec, Vector3 at, float yaw)
@@ -94,6 +97,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     void Enter(EnemyState s, float length)
     {
         if ((State is EnemyState.Windup or EnemyState.Strike) && !(s is EnemyState.Strike or EnemyState.Recover)) HideTelegraph();
+        if (State == EnemyState.Airborne && s != EnemyState.Airborne) body.transform.localPosition = Vector3.zero; // back on the floor
         State = s;
         StateTime = 0;
         stateLength = length;
@@ -164,7 +168,8 @@ public sealed class ArenaEnemy : MonoBehaviour
                 if (StateTime >= stateLength) Enter(EnemyState.Engage, 0);
                 break;
             }
-            default: // Flinch, Stagger
+            case EnemyState.Airborne: Fly(); break;
+            default: // Flinch, Stagger, Down
                 if (StateTime >= stateLength) Enter(EnemyState.Engage, 0);
                 break;
         }
@@ -365,7 +370,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     bool Rushes => Attack.Id == "lunge" || Attack == EnemyCatalog.ShieldCharge; // a strike that carries the body forward
 
     // Its shield is down: winding up, striking or recovering (the charge keeps it up until the run ends), flinching or staggered.
-    bool Open => State is EnemyState.Flinch or EnemyState.Stagger or EnemyState.Recover
+    bool Open => State is EnemyState.Flinch or EnemyState.Stagger or EnemyState.Recover || Downed
         || ((State is EnemyState.Windup or EnemyState.Strike) && Attack != EnemyCatalog.ShieldCharge);
 
     // False when it has no combo or not the vigor for its first step.
@@ -555,8 +560,9 @@ public sealed class ArenaEnemy : MonoBehaviour
 
     // ---------- Taking blows ----------
 
-    // A blow of the player reaches it. from: where the attacker stood (or where an arrow came from).
-    public void TakeBlow(Blow b, Vector3 from, bool projectile)
+    // A blow of the player reaches it. from: where the attacker stood (or where an arrow came from). push > 0: a heavy melee
+    // blow's shove (CombatRules.HeavyPush), thrown along arc; sideways: the swing's direction for HeavyArc.Side.
+    public void TakeBlow(Blow b, Vector3 from, bool projectile, float push = 0, HeavyArc arc = HeavyArc.Thrust, Vector3 sideways = default)
     {
         if (!Alive || State == EnemyState.Spawning) return;
         if (State == EnemyState.Dodge) { arena.Floating(this, "esquiva", Color.white); return; }
@@ -591,7 +597,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             stateLength = StateTime + 0.15f;
             return;
         }
-        bool staggered = State == EnemyState.Stagger;
+        bool staggered = State == EnemyState.Stagger || Downed;
         bool guarding = State == EnemyState.Block && !behind;
         var wound = CombatRules.DamageTo(Spec, b, behind, staggered, guarding, Vigor, Time.timeAsDouble);
         Health -= wound.Damage;
@@ -604,23 +610,42 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (Health <= 0) { Die(); return; }
         body.Recoil(-toAttacker, (b.Heavy ? RecoilHeavy : RecoilLight) * (wound.Deflected ? RecoilDeflected : 1));
 
-        float shove =(b.Heavy ? CombatTuning.KnockbackHeavy : CombatTuning.KnockbackLight) / Spec.Size * (Spec.IsBoss ? 0.3f : 1) * (wound.Deflected ? 0.4f : 1);
-        knock = -toAttacker.normalized * shove * 8;
-
-        bool interruptible = !(State is EnemyState.Windup or EnemyState.Strike) || !(Spec.Armoured || Spec.Has(EnemyTrait.Brutish));
-        if (wound.GuardBroken || poise.Hit(b.Poise * (wound.Deflected ? 0.5f : 1), Time.timeAsDouble))
+        // In the air or on the floor it is open but nothing more moves it: the fall is its reaction.
+        if (!Downed)
         {
-            Interrupt();
-            Enter(EnemyState.Stagger, CombatTuning.StaggerTime);
-            arena.Floating(this, wound.GuardBroken ? "¡guardia rota!" : "¡aturdido!", new Color(1f, 0.85f, 0.3f));
-        }
-        else if (!wound.Deflected && interruptible && State != EnemyState.Stagger)
-        {
-            Interrupt();
-            Enter(EnemyState.Flinch, CombatTuning.FlinchTime);
+            bool thrown = false;
+            if (push > 0)
+            {
+                // A heavy melee blow: the weight contest decides how far it goes (Held: it does not budge).
+                float ratio = CombatRules.ShoveRatio(push, Spec.Weight, CombatTuning.EnemyConstitution, Exhausted);
+                var k = CombatRules.KnockOf(ratio, arc, Spec.Weight);
+                arena.Note($"{Name} {DisplayText.Of(k.Result)} · empuje/aplomo {ratio:0.00}");
+                knock = Vector3.zero;
+                thrown = Play(k, arc == HeavyArc.Side && sideways.sqrMagnitude > 1e-6f ? sideways : -toAttacker.normalized);
+                if (!Alive) return;
+            }
+            else
+            {
+                float shove = (b.Heavy ? CombatTuning.KnockbackHeavy : CombatTuning.KnockbackLight) / Spec.Size * (Spec.IsBoss ? 0.3f : 1) * (wound.Deflected ? 0.4f : 1);
+                knock = -toAttacker.normalized * shove * 8;
+            }
+
+            bool interruptible = !(State is EnemyState.Windup or EnemyState.Strike) || !(Spec.Armoured || Spec.Has(EnemyTrait.Brutish));
+            if (thrown) { } // already off its feet
+            else if (wound.GuardBroken || poise.Hit(b.Poise * (wound.Deflected ? 0.5f : 1), Time.timeAsDouble))
+            {
+                Interrupt();
+                Enter(EnemyState.Stagger, CombatTuning.StaggerTime);
+                arena.Floating(this, wound.GuardBroken ? "¡guardia rota!" : "¡aturdido!", new Color(1f, 0.85f, 0.3f));
+            }
+            else if (!wound.Deflected && interruptible && State != EnemyState.Stagger)
+            {
+                Interrupt();
+                Enter(EnemyState.Flinch, CombatTuning.FlinchTime);
+            }
         }
 
-        if (Spec.Flees && !fled && Health < MaxHealth * 0.4f)
+        if (Spec.Flees && !fled && !Downed && Health < MaxHealth * 0.4f)
         {
             fled = true;
             Interrupt();
@@ -638,26 +663,84 @@ public sealed class ArenaEnemy : MonoBehaviour
         }
     }
 
-    // A shove (the player's shield bash): its weak blow, then what the weight contest gave. Held: it does not budge.
-    public void Shoved(Blow b, ShoveResult result, Vector3 from)
+    // A shove (the player's shield bash): its weak blow, then what the weight contest gave (CombatRules.KnockOf). Held: it does not budge.
+    public void Shoved(Blow b, Knock k, Vector3 from)
     {
         if (!Alive || State == EnemyState.Spawning || State == EnemyState.Dodge) return;
         var away = transform.position - from;
         away.y = 0;
         away = away.sqrMagnitude > 1e-6f ? away.normalized : -Facing;
-        var wound = CombatRules.DamageTo(Spec, b, false, State == EnemyState.Stagger, false);
+        var wound = CombatRules.DamageTo(Spec, b, false, State == EnemyState.Stagger || Downed, false);
         Health -= wound.Damage;
         arena.Struck(this, b, wound, false);
         Flash(true);
         arena.Fx.Impact(Center - away * Radius * 0.8f, away + Vector3.up * 0.3f, false, Spec.Species == Species.Slime, Spec.Element);
         if (Health <= 0) { Die(); return; }
-        arena.Floating(this, DisplayText.Of(result), new Color(1f, 0.85f, 0.3f));
-        body.Recoil(away, result == ShoveResult.Launched ? RecoilLaunched : result == ShoveResult.Pushed ? RecoilPushed : RecoilHeld);
-        if (result == ShoveResult.Held) return;
-        float distance = result == ShoveResult.Launched ? CombatTuning.ShoveLaunchDistance : result == ShoveResult.Pushed ? CombatTuning.ShovePushDistance : 0;
-        knock = away * Mathf.Sqrt(2 * KnockDecay * distance); // starts at the speed that, slowing at KnockDecay, covers the distance
+        if (!Downed) Play(k, away);
+    }
+
+    // Plays what Core decided (CombatRules.KnockOf) along dir. True when it took the body off its feet (thrown or slammed down).
+    bool Play(Knock k, Vector3 dir)
+    {
+        arena.Floating(this, k.Down && !k.Flies ? "¡al suelo!" : DisplayText.Of(k.Result), new Color(1f, 0.85f, 0.3f));
+        body.Recoil(dir, k.Result == ShoveResult.Launched ? RecoilLaunched : k.Result == ShoveResult.Pushed ? RecoilPushed : RecoilHeld);
+        if (k.Result == ShoveResult.Held) return false;
         Interrupt();
+        knock = Vector3.zero;
+        if (k.Flies)
+        {
+            flight = k;
+            flightFrom = transform.position;
+            flightDir = dir;
+            Enter(EnemyState.Airborne, k.Airtime);
+            return true;
+        }
+        if (k.Down)
+        {
+            // Slammed into the floor where it stands.
+            arena.Fx.Dust(transform.position, 10);
+            Hurt(k.SlamDamage, "contra el suelo");
+            if (Alive) Enter(EnemyState.Down, k.GetUp);
+            return true;
+        }
+        knock = dir * Mathf.Sqrt(2 * KnockDecay * k.Distance); // starts at the speed that, slowing at KnockDecay, covers the distance
         Enter(EnemyState.Stagger, CombatTuning.ShoveStaggerTime);
+        return false;
+    }
+
+    // A launch in flight: along the arc Core gave, lifted off the floor (the body only: the root stays on the floor plane).
+    // A wall on the way stops it and hurts by the speed it had left; either way it lands knocked down.
+    void Fly()
+    {
+        var (along, up) = CombatRules.FlightAt(flight, StateTime);
+        var p = flightFrom + flightDir * along;
+        if (!arena.Inside(p, Radius))
+        {
+            transform.position = arena.Clamp(p, Radius);
+            body.Recoil(-flightDir, RecoilLaunched);
+            arena.Fx.Dust(transform.position, 10);
+            Hurt(CombatRules.ImpactDamage(CombatRules.FlightSpeed(flight, StateTime)), "contra el muro");
+            if (Alive) Enter(EnemyState.Down, flight.GetUp);
+            return;
+        }
+        transform.position = p;
+        body.transform.localPosition = Vector3.up * up;
+        if (StateTime >= stateLength)
+        {
+            arena.Fx.Dust(transform.position, 8);
+            Enter(EnemyState.Down, flight.GetUp);
+        }
+    }
+
+    // Damage that is no blow of the player's (a wall, the floor).
+    void Hurt(float damage, string what)
+    {
+        if (damage <= 0) return;
+        Health -= damage;
+        Flash(true);
+        arena.Floating(this, $"-{damage:0.#} {what}", new Color(1f, 0.6f, 0.2f));
+        arena.Note($"{Name}: {what} −{damage:0.#} · {Mathf.Max(0, Health):0}/{MaxHealth:0}");
+        if (Health <= 0) Die();
     }
 
     // Tests and screenshots: start combo i now, token or not (a Passive enemy still carries it through).
