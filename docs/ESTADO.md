@@ -36,12 +36,15 @@ Construido el 2026-11-17, todo en la arena:
 Construido el 2026-11-17 (tarde), sin probar a mano ni mirar en pantalla:
 - **Duelo de aventureros en la arena (tecla V)**: dos NPC de clase al azar pelean entre sí con la IA de los enemigos; el jugador mira. Mismo nivel al azar para los dos (10 a 100), pericia propia de 70 a 100, estadísticas según el preset de la clase. Usan los combos de los goblins; los lanzadores disparan un proyectil simple, sin hechizos ni maná; el arma es solo visual. Pruebas: 172 de reglas y 36 en modo Play.
 
+- **Ajustes al duelo** (commit 554ce21, probados a mano por el autor, sin correr las pruebas automáticas): los duelistas usan básicos, entran con paso rápido, bloquean, esquivan disparos y no se traban contra la pared. La prueba nueva `AMarksmanBackedIntoACornerStillShoots` nunca corrió.
+- **Diseño anotado el 2026-11-17, sin construir**: catálogo de enemigos en 11 familias con escalones y mezclas ([borradores/catalogo_enemigos.md](borradores/catalogo_enemigos.md)), lore de la magia ([borradores/magia_lore.md](borradores/magia_lore.md)), creación de personaje, razas, inicio y voz de proximidad ([borradores/creacion_personaje.md](borradores/creacion_personaje.md)), oficios y negocios (`borradores/economia.md`), mapa de reinos (`borradores/modelo_y_modos.md`). El autor no leyó `MUNDO.md`: lo escribió una sesión anterior.
+
 ## Camino a la pre-beta
 Una porción completa para un jugador: un día de gremio, el Jefe sale en persona a una mazmorra corta con dos NPC, pelea contra un jefe y vuelve con botín. En este orden, una tanda por vez:
 
 1. **El autor juega la arena** y dice qué no le gusta. Lista de qué mirar: sección d) de `pendientes_del_autor.md`, más el movimiento de cámara del pesado, el bloqueo por lado, los vuelos, el panel C y correr.
 2. **Compañeros NPC que pelean**: la IA de los enemigos aplicada a aliados humanoides. Incluye el modo que pidió el autor para ver a dos NPC de clases al azar pelear entre sí en la arena.
-3. **Habilidades mínimas**: cuatro por clase para Guerrero, Tirador y Hechicero, con efectos simples, para el jugador y los NPC. Barra de 4 más una Definitiva (la Definitiva puede esperar). Decidir aquí si los NPC pasan a usar el mismo personaje que el jugador en vez del de los enemigos: [borradores/npc_companeros.md](borradores/npc_companeros.md).
+3. **Habilidades** (el autor pidió el 2026-11-17 hacer esto ahora, antes de volver a gremio y ciudad): 5 habilidades y 5 pasivas por clase, más 10 pasivas generales, con sus efectos y físicas, para el jugador y los NPC. **Falta que el autor diga** si son las ocho clases de una o primero tres (Guerrero, Tirador, Hechicero). Antes de escribir código: mostrarle el enfoque con un ejemplo corto, según `HABILIDADES.md`. Decidir aquí si los NPC pasan a usar el mismo personaje que el jugador en vez del de los enemigos: [borradores/npc_companeros.md](borradores/npc_companeros.md).
 4. **Una mazmorra corta**: unas salas, enemigos, un jefe. Es la pieza más grande.
 5. **El ciclo completo**: desde el gremio se toma un contrato, se sale con dos NPC, se vuelve con botín y se cobra. Colocar aquí los modelos de Blender como botín y recursos.
 6. **Pasada de interfaz** y guardado.
