@@ -48,8 +48,12 @@ Una línea por decisión, con el motivo. Si algo cambia, se agrega una entrada n
 | 2026-11-17 | Tope en nivel 100 (título de Héroe); 15 niveles por tier de F a A y 10 en S; curva diseñada por horas por tier, cada tier cerca del doble que el anterior | Duplicar la experiencia nivel a nivel es inalcanzable pasado el nivel 20; unas 300 h al máximo evita tanto años como días |
 | 2026-11-17 | El Rey Demonio es un objetivo del mundo, no una facción jugable (queda como posible expansión) | Da sentido al lore y a las temporadas sin el costo de dos facciones |
 | 2026-11-17 | PvP esencial pero acordado o con contexto: duelos, torneos y misiones opuestas de guerra entre reinos; sin ataque libre | Contenido competitivo y de stream sin exponer a los jugadores a que les arruinen la partida |
+| 2026-11-17 | Combate de ritmo medio y reacción (referencia Elden Ring): básico, pesado cargado y encadenable, esquive, parry, bloqueo; los enemigos también. Recursos: vida, vigor, maná y ki | Pedido del autor |
+| 2026-11-17 | Habilidades base, de vía y de especialización desbloqueadas por nivel; todas definidas como datos por componentes | Permite más adelante habilidades creadas por jugadores con presupuesto de poder, y Maestros que las enseñan |
+| 2026-11-17 | Enemigos generados por variación (especie más modificadores que cambian el comportamiento); no todas las mazmorras tienen jefe | Variedad sin fabricar cada enemigo a mano |
 
 ## Riesgos a vigilar
+- El combate con parry y reacción, en primera persona y en línea, es el tipo más exigente: depende de animaciones de calidad, de enemigos con buen comportamiento y de una red con poca latencia.
 - Se agregan sistemas más rápido de lo que se juegan: probar cada tanda antes de sumar otra.
 - El Jefe tiene pocas decisiones; cada sistema nuevo debería darle un dilema, no solo números.
 - La experiencia minuto a minuto del viewer no está diseñada.

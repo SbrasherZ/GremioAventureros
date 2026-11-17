@@ -121,6 +121,18 @@ Es un solo juego con dos licencias: la de Jefe desbloquea la gestión.
   Los puntos se pueden reasignar pagando en el templo, y hay un reparto sugerido opcional por clase.
 
   Los viewers del chat no reparten puntos: eligen clase y reciben un personaje con reparto por defecto. La personalización completa es parte de lo que desbloquea la licencia de Aventurero.
+- **Combate** (dirección decidida; números por definir). Ritmo medio, de reacción, en la línea de Elden Ring: ni frenético ni lento.
+  - Clic izquierdo: ataque básico. Mantenerlo carga un ataque pesado; los pesados se pueden encadenar soltando y volviendo a cargar (lentos y fuertes).
+  - Defensa: desplazamiento rápido para esquivar, parry, y bloqueo sostenido con escudo.
+  - Los enemigos usan las mismas herramientas, incluido el parry.
+  - Recursos: vida, vigor (aguante), maná, y ki o concentración para el Luchador.
+  - Velocidad de ataque (propuesta): acelera tanto la cadena de golpes básicos como el tiempo de carga del pesado, con un tope.
+- **Habilidades**:
+  - **Base**: las que toda la clase aprende siempre (un Guerrero siempre tiene su tajo básico).
+  - **De vía y especialización**: al elegir una se obtiene su primera habilidad, y las demás se desbloquean subiendo de nivel.
+  - Pocas por clase al principio, para las pruebas.
+  - **Habilidades creadas por jugadores** (más adelante): un jugador solicita crear una habilidad describiéndola ("tres bolas de fuego que persiguen al enemigo marcado"); se construye a partir de componentes (forma, cantidad, elemento, puntería, daño, estado, costo, tiempo de preparación, enfriamiento) y se equilibra con un presupuesto de poder: más daño exige más maná o más preparación. De ahí surgen los **Maestros**, jugadores que enseñan habilidades por dinero. Para que sea posible, todas las habilidades del juego, también las base, se definen como datos con esos mismos componentes.
+- **Enemigos**: generados por variación, como las armas. Una especie base (goblin) más modificadores que cambian cómo pelea y no solo el color: elemento y resistencias (goblin rojo resistente al fuego), rasgos (más rápido y ágil, acorazado), arma que porta y combos. Cada enemigo da una experiencia fija según su especie y sus modificadores. Tier F: slimes, goblins y lobos. No todas las mazmorras tienen jefe.
 - **Estados, bonos y elementos** (borrador; simple al inicio). Cada uno es un ícono, un número y una duración, y cada estado negativo tiene una cura conocida (poción, habilidad de Sanador o tiempo).
 
   | Estado negativo | Efecto | Lo aplican |
