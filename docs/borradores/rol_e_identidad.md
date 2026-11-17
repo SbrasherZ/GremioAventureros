@@ -17,3 +17,15 @@ Ideas del autor dictadas el 2026-11-17. Sin aprobar; son para más adelante en e
 - Cómo se detecta y se castiga un robo; qué se pierde y qué no.
 - Si los viewers y los NPC también tienen nombre oculto.
 - Cómo convive con el modo streamer de `interfaz.md` (ocultar apellidos).
+
+## Peso corporal, comida y entrenamiento (idea del autor, 2026-11-17)
+Sin aprobar; solo anotado, no implementar.
+- **El peso del personaje cambia** con lo que come y con el ejercicio.
+- **Comer mucho** sube el peso y vuelve más lento.
+- **Comer bien y entrenar**, además de ir a mazmorras, tonifica.
+- **Entrenar da un bono chico**: quien hace mucho trabajo de pesas gana un bono a la Fuerza. Correr daría otro efecto, por definir.
+- **El bono se pierde si deja de entrenar**, aunque siga combatiendo: combatir y entrenar son cosas distintas.
+- Abre la puerta a **gimnasios medievales** y construcciones parecidas.
+- Se cruza con el peso en kilos y el forcejeo (`estilos_de_arma.md`): más peso da más aplomo pero menos velocidad.
+
+Por decidir: qué da correr; cuánto tarda en perderse el bono; si el gimnasio es una construcción del gremio o del poblado; tope del bono para que no sea obligatorio.

@@ -94,3 +94,9 @@ La regla de forcejeo quedó aprobada (ver DISENO.md). Esto es lo que falta dise�
 - **Hechizos que tiran**: la potencia del hechizo se calcula contra el peso del objetivo, así no te tiran siempre.
 - **Mochila**: su peso suma aplomo, pero hace más lento y baja la regeneración de vigor, para que cargarse no sea la respuesta obvia; hay que equilibrar.
 - **Soltar la mochila**: se puede soltar en combate y queda a la vista en el piso, con el riesgo de que alguien se la lleve.
+
+### Golpes que mandan a volar y peso en kilos (autor, 2026-11-17)
+Sin aprobar.
+- **Un pesado con mucha fuerza contra alguien liviano no solo hace daño: lo manda a volar** hacia donde va el golpe, "como un batazo". De costado sale despedido de costado; de arriba hacia abajo "come piso".
+- No es para nivel 1: hace falta mucha fuerza, un arma pesada (martillo grande) o un bufo de fuerza. Tiene que verse bien, a lo anime; piensa en invasiones.
+- **Peso en kilos**: el personaje tiene un peso propio visible (70, 80 kg) más todo lo que lleva encima. Los enemigos igual (un goblin, 40 o 50 kg). Un golpe tiene que superar ese peso para lanzarlo. Revisa la decisión anterior de mostrar solo la categoría.
