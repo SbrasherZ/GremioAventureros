@@ -141,3 +141,21 @@ Para revisar:
 - Si alguien deja el gremio, hoy su casa se quita y la parcela queda libre. ¿Mejor que la casa quede?
 - No se vieron en pantalla el panel I ni los textos nuevos. No se midió el rendimiento con muchas casas.
 - Detalles de aspecto: todas las casas miran al gremio, así que algunas calles muestran fondos; una de las carpas parece más un cobertizo.
+
+## Respuestas del autor (mañana del 2026-11-17) y cola nueva
+El autor volvió un momento, respondió y siguió durmiendo. Pidió no parar.
+
+Decidido:
+- **Precio de la parcela**: se queda como está. La simulación mide NPC que van y vuelven sin parar; un jugador real gasta tiempo en la mazmorra, en lo social, en armarse, y en comer y beber.
+- **Día de 24 minutos**: un minuto real es una hora del juego, con ciclo de día y noche. **El gremio no cierra** y hay **misiones nocturnas**.
+- **Recursos**: no son obligatoriamente del gremio. El aventurero los vende al gremio o a otro jugador. El gremio decide si los vende a la Corona o a los jugadores, con vitrinas o puestos de venta propios.
+- **Mundo**: los nombres de reinos y la información de lectura los define el asistente.
+- Las decisiones de habilidades quedan para después.
+
+Cola de código (en orden, tras el combate):
+9. [ ] Día de 24 minutos, gremio abierto de noche, misiones nocturnas; el gremio compra los recursos a los aventureros y puede venderlos en vitrinas o a la Corona
+10. [ ] Revisión visual de la interfaz con capturas reales de pantalla (abriendo el editor con ventana) y corrección de superposiciones
+11. [ ] Pasada del tester con informe de balance
+
+Cola de diseño:
+K. [ ] `docs/MUNDO.md` definitivo a partir del borrador de mundo y lore
