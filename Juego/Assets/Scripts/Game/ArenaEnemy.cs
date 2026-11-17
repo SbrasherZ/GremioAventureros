@@ -258,7 +258,13 @@ public sealed class ArenaEnemy : MonoBehaviour
         float attackRange = Mathf.Min(Spec.PreferredRange, FirstReach()) + Radius * 0.5f;
         if (HasToken)
         {
-            if (distance > attackRange) Move(dir + side * 0.15f, speed, dt);
+            if (distance > attackRange)
+            {
+                // A duelist may close the last metres with a quick step, straight in or in and around (EnemyMind.StepIn).
+                var step = Mind.StepIn(Time.timeAsDouble, distance - attackRange, Vigor.Current >= CombatTuning.EnemyDodgeVigor);
+                if (step != Approach.None) { QuickStep(step == Approach.In ? dir : (dir + side).normalized); return; }
+                Move(dir + side * 0.15f, speed, dt);
+            }
             else StartAttack(1, false);
         }
         else
@@ -349,13 +355,14 @@ public sealed class ArenaEnemy : MonoBehaviour
         var away = toPlayer.sqrMagnitude > 1e-6f ? toPlayer.normalized : Facing;
         switch (r)
         {
-            case EnemyResponse.Guard: Enter(EnemyState.Block, BlockTime); break;
+            case EnemyResponse.Guard:
+                Enter(EnemyState.Block, BlockTime);
+                if (Foe) Foe.See(PlayerMove.Guard, transform.position, Facing); // its foe reads a turtle as the player's
+                break;
             case EnemyResponse.Sidestep:
             case EnemyResponse.StepBack:
                 if (Vigor.Current < CombatTuning.EnemyDodgeVigor) return;
-                Vigor.Spend(CombatTuning.EnemyDodgeVigor, Time.timeAsDouble);
-                dodgeVelocity = (r == EnemyResponse.StepBack ? -away : Quaternion.Euler(0, rng.Next(2) == 0 ? 90 : -90, 0) * away) * (DodgeDistance / DodgeTime);
-                Enter(EnemyState.Dodge, DodgeTime);
+                QuickStep(r == EnemyResponse.StepBack ? -away : Quaternion.Euler(0, rng.Next(2) == 0 ? 90 : -90, 0) * away);
                 break;
             case EnemyResponse.Parry:
                 Enter(EnemyState.ParryStance, (Dueling || player.Current == ArenaPlayer.Action.Charge) ? ChargeParryHold : ParryStanceTime);
@@ -364,14 +371,26 @@ public sealed class ArenaEnemy : MonoBehaviour
             case EnemyResponse.Strike:
                 if (distance > Spec.PreferredRange + 1.2f || Spec.Weapon == GoblinWeapon.Bow || Mood != VigorMood.Fight) return;
                 int crush = pendingRead == Habit.Turtle ? System.Array.FindIndex(Spec.Combos, c => c[0].GuardCrush) : -1;
-                StartCombo(crush >= 0 ? crush : rng.Next(Spec.Combos.Length), 0.6f, true);
+                StartCombo(crush >= 0 ? crush : NextCombo(), 0.6f, true);
                 break;
         }
     }
 
     // ---------- Attacking ----------
 
-    bool StartAttack(float windupFactor, bool free) => StartCombo(rng.Next(Spec.Combos.Length), windupFactor, free);
+    bool StartAttack(float windupFactor, bool free) => StartCombo(NextCombo(), windupFactor, free);
+
+    // A duelist chooses (mostly basics, EnemyMind.ChooseCombo); an enemy of the arena draws one at random.
+    int NextCombo() => Dueling ? Mind.ChooseCombo(Spec.Combos) : rng.Next(Spec.Combos.Length);
+
+    // A sidestep, a step back or a duelist's step in: DodgeDistance along dir, for its vigor; its foe sees it.
+    void QuickStep(Vector3 dir)
+    {
+        Vigor.Spend(CombatTuning.EnemyDodgeVigor, Time.timeAsDouble);
+        dodgeVelocity = dir * (DodgeDistance / DodgeTime);
+        Enter(EnemyState.Dodge, DodgeTime);
+        if (Foe) Foe.See(PlayerMove.Dash, transform.position, Facing);
+    }
 
     bool Afford(EnemyAttack a) => Vigor.Current >= CombatRules.EnemyVigorCost(a);
 

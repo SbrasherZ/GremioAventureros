@@ -373,19 +373,21 @@ public class ArenaTests : ArenaFixture
         var b = Arena.Duelists[1];
         Assert.AreEqual(2, Arena.Enemies.Count, "only the two fighters on the floor");
         Assert.AreEqual(a.Spec.Duelist.Stats.Level, b.Spec.Duelist.Stats.Level);
-        bool aAttacked = false, bAttacked = false;
+        bool aAttacked = false, bAttacked = false, basic = false;
         Time.timeScale = 3;
         float end = Time.time + 150;
         while (Arena.DuelWinner == null && Time.time < end)
         {
             aAttacked |= a.State is EnemyState.Windup or EnemyState.Strike;
             bAttacked |= b.State is EnemyState.Windup or EnemyState.Strike;
+            basic |= a.Attack is { Heavy: false } || b.Attack is { Heavy: false }; // a basic or a shot
             yield return null;
         }
         Time.timeScale = 1;
         Debug.Log($"[QA] duel: {a.Name} {a.Health:0}/{a.MaxHealth:0} vs {b.Name} {b.Health:0}/{b.MaxHealth:0}, level {a.Spec.Duelist.Stats.Level}, winner {(Arena.DuelWinner ? Arena.DuelWinner.Name : "none")}");
         Assert.IsTrue(aAttacked && bAttacked, $"both attacked ({aAttacked}, {bAttacked})");
         Assert.IsTrue(a.Health < a.MaxHealth || b.Health < b.MaxHealth, "blows landed");
+        Assert.IsTrue(basic, "not only heavies: basics (or shots) come out");
         Assert.AreEqual(Player.MaxHealth, Player.Health, "the watching player is never hurt");
         Assert.AreEqual(0, Arena.Kills, "a duel gives no kills nor experience");
     }

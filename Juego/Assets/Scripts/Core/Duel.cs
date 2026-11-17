@@ -8,6 +8,14 @@ namespace AdventurersGuild.Core
     {
         public const int MinLevel = 10, MaxLevel = 100;
         public const int MinPericia = 70, MaxPericia = 100;
+
+        // How a duelist fights (EnemyMind.ChooseCombo, StepIn, Decide). Chances run linearly from Pericia 1 to 100.
+        public const double HeavyOpenerChance = 0.2;                       // a heavy combo instead of a chain of basics
+        public const double GuardChanceMin = 0.2, GuardChanceMax = 0.5;    // raising its guard against a basic it sees coming
+        public const double StepInChanceMin = 0.1, StepInChanceMax = 0.5;  // a quick step in when just out of reach, per check
+        public const double StepInCheckSeconds = 0.5, StepInCooldown = 2.5;
+        public const float StepInMinGap = 0.4f, StepInMaxGap = 2.2f;       // metres short of its reach where a step in pays
+        public const double StepAroundShare = 0.5;                         // Veteran and up: share of steps taken in and around, to the side
     }
 
     public sealed class Duelist

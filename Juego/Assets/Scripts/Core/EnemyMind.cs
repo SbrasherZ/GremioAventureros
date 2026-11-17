@@ -18,6 +18,9 @@ namespace AdventurersGuild.Core
     // spent (a Brute that ran dry: stands gasping, an opening).
     public enum VigorMood { Fight, Rest, Spent }
 
+    // A duelist's quick step on the attack (EnemyMind.StepIn): straight in, or in and around to the side.
+    public enum Approach { None, In, Around }
+
     // Numbers of the enemy combat AI (docs/borradores/ia_enemigos.md §2, §3, §4, §7). Provisional.
     public static class EnemyAiTuning
     {
@@ -190,6 +193,10 @@ namespace AdventurersGuild.Core
                 case PlayerMove.Basic:
                 {
                     if (!inReach) return Reaction.Nothing;
+                    // A duelist meets a basic with its guard up often, more so with Pericia (its own roll: goblins' draws stay as they were).
+                    if (Spec.Duelist != null && Spec.CanBlock && Ready(EnemyResponse.Guard, now, false)
+                        && rng.NextDouble() < Lerp(DuelTuning.GuardChanceMin, DuelTuning.GuardChanceMax))
+                        return new Reaction(EnemyResponse.Guard, Habit.None, false, delay);
                     if (band >= PericiaBand.Instinctive && HabitOf() == Habit.BasicSpam)
                     {
                         var best = band >= PericiaBand.Veteran
@@ -296,6 +303,34 @@ namespace AdventurersGuild.Core
             if (share < (veteran ? EnemyAiTuning.VeteranRestFrom : EnemyAiTuning.TiredRestFrom)) resting = true;
             else if (share >= (veteran ? EnemyAiTuning.VeteranResumeAt : EnemyAiTuning.TiredResumeAt)) resting = false;
             return Mood = resting ? VigorMood.Rest : VigorMood.Fight;
+        }
+
+        // ---------- Duelists (DuelTuning) ----------
+
+        double Lerp(double min, double max) => min + (max - min) * (Math.Max(1, Math.Min(100, Pericia)) - 1) / 99.0;
+
+        // Which combo a duelist opens: a chain of basics, or now and then a heavy, always a heavy against a guard it has read.
+        public int ChooseCombo(EnemyAttack[][] combos)
+        {
+            var heavy = new List<int>();
+            var basic = new List<int>();
+            for (int i = 0; i < combos.Length; i++) (combos[i][0].Heavy ? heavy : basic).Add(i);
+            bool wantHeavy = heavy.Count > 0 && (basic.Count == 0 || HabitOf() == Habit.Turtle || rng.NextDouble() < DuelTuning.HeavyOpenerChance);
+            var pool = wantHeavy ? heavy : basic;
+            return pool.Count == 0 ? 0 : pool[rng.Next(pool.Count)];
+        }
+
+        double stepCheckAt = double.NegativeInfinity;
+
+        // Called every frame while it closes in. gap: metres still short of its reach. Some way out of reach, now and then (more
+        // with Pericia), it takes a quick step in; a Veteran or better steps in and around, to the side. canPay: it has the vigor.
+        public Approach StepIn(double now, float gap, bool canPay)
+        {
+            if (!Spec.CanStepIn || !canPay || gap < DuelTuning.StepInMinGap || gap > DuelTuning.StepInMaxGap || now < stepCheckAt) return Approach.None;
+            stepCheckAt = now + DuelTuning.StepInCheckSeconds;
+            if (rng.NextDouble() >= Lerp(DuelTuning.StepInChanceMin, DuelTuning.StepInChanceMax)) return Approach.None;
+            stepCheckAt = now + DuelTuning.StepInCooldown;
+            return Band >= PericiaBand.Veteran && rng.NextDouble() < DuelTuning.StepAroundShare ? Approach.Around : Approach.In;
         }
 
         // ---------- Memory ----------

@@ -589,7 +589,7 @@ public sealed class GoblinBody : EnemyBody
         var w = Spec.Weapon;
         bool boss = Spec.IsBoss;
         Vector3? ready = w == GoblinWeapon.Spear ? (Vector3?)null : w == GoblinWeapon.Bow ? new Vector3(-50, 0, 6) : new Vector3(-35, 0, 14);
-        Vector3? shield = boss ? new Vector3(-55, 0, -14) : (Vector3?)null;
+        Vector3? shield = Spec.HasShield ? new Vector3(-55, 0, -14) : (Vector3?)null; // the chief's, or a duel's knight
         Vector3? offReady = w == GoblinWeapon.Daggers ? new Vector3(-35, 0, -14) : shield;
         string id = e != null && e.Attack != null ? e.Attack.Id : null;
         Vector3 rest = ready ?? new Vector3(-10, 0, 8);
@@ -619,7 +619,7 @@ public sealed class GoblinBody : EnemyBody
                                 var cut = Three(new Vector3(-35, 0, 14), HeavyRightArm, new Vector3(-50, 0, -40), p);
                                 return (ready, new Vector3(cut.x, 0, -cut.z), sway);
                             }
-                            return (Three(rest, HeavyLeftArm, new Vector3(-50, 0, 55), p), boss ? HeavyLeftShield : offReady, sway);
+                            return (Three(rest, HeavyLeftArm, new Vector3(-50, 0, 55), p), Spec.HasShield ? HeavyLeftShield : offReady, sway);
                     }
                 }
                 switch (id)
@@ -637,6 +637,8 @@ public sealed class GoblinBody : EnemyBody
                         return (Three(new Vector3(-5, 0, 8), new Vector3(30, 0, 10), new Vector3(-55, 0, 4), p), null, Three1(0, -5, 18, p));
                     case "sweep":
                         return (Three(new Vector3(-5, 0, 8), new Vector3(-55, 0, 75), new Vector3(-55, 0, -45), p), null, Three1(0, 5, 12, p));
+                    case "slash": // a duelist's blade: always the right hand
+                        return (Three(new Vector3(-35, 0, 14), new Vector3(-115, 0, 60), new Vector3(-45, 0, -35), p), offReady, Three1(0, -4, 12, p));
                     case "cut":
                     case "claw":
                     case "heavy_cut":
@@ -663,7 +665,7 @@ public sealed class GoblinBody : EnemyBody
                 break;
             }
             case EnemyState.Block:
-                return (new Vector3(-85, 0, -40), boss ? ShieldGuard : offReady, -4);
+                return (new Vector3(-85, 0, -40), Spec.HasShield ? ShieldGuard : offReady, -4);
             case EnemyState.ParryStance:
                 return (new Vector3(-80, 0, -32), w == GoblinWeapon.Daggers ? new Vector3(-80, 0, 32) : new Vector3(-70, 0, -4), -6);
             case EnemyState.Flinch:

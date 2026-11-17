@@ -47,6 +47,84 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(DuelRules.Classes.Length, classes.Count, "every class turns up");
         }
 
+        static EnemyMind Mind(AdventurerClass c, int pericia, int seed)
+        {
+            var d = new Duelist { Class = c, Pericia = pericia, Stats = StatRules.Suggested(c, 50) };
+            return new EnemyMind(new EnemySpec { Species = Species.Goblin, Weapon = DuelRules.Style(c), Duelist = d, Seed = seed }, new Random(seed));
+        }
+
+        [Test]
+        public void ADuelistOpensMostlyWithBasicsAndAHeavyNowAndThen()
+        {
+            foreach (var c in new[] { AdventurerClass.Warrior, AdventurerClass.Knight, AdventurerClass.Brawler, AdventurerClass.Thief })
+            {
+                var mind = Mind(c, 85, 3);
+                var combos = mind.Spec.Combos;
+                int heavies = 0, n = 1000;
+                for (int i = 0; i < n; i++) if (combos[mind.ChooseCombo(combos)][0].Heavy) heavies++;
+                Assert.Less(heavies, n / 2, $"{c}: basics are the bread");
+                if (Array.Exists(combos, k => k[0].Heavy))
+                    Assert.That(heavies, Is.InRange(n * DuelTuning.HeavyOpenerChance * 0.6, n * DuelTuning.HeavyOpenerChance * 1.4), $"{c}: a heavy now and then");
+            }
+        }
+
+        [Test]
+        public void ADuelistOpensWithAHeavyAgainstAGuardItHasRead()
+        {
+            var mind = Mind(AdventurerClass.Warrior, 90, 5);
+            for (int i = 0; i < 4; i++) mind.See(PlayerMove.Guard, i * 0.5, false);
+            Assert.AreEqual(Habit.Turtle, mind.HabitOf());
+            for (int i = 0; i < 50; i++) Assert.IsTrue(mind.Spec.Combos[mind.ChooseCombo(mind.Spec.Combos)][0].Heavy);
+        }
+
+        [Test]
+        public void ADuelistStepsInSometimesAndMoreWithPericia()
+        {
+            int Steps(int pericia, out int around)
+            {
+                var mind = Mind(AdventurerClass.Warrior, pericia, 9);
+                int n = 0;
+                around = 0;
+                for (int i = 0; i < 2000; i++)
+                {
+                    var a = mind.StepIn(i * DuelTuning.StepInCheckSeconds, 1, true);
+                    if (a != Approach.None) n++;
+                    if (a == Approach.Around) around++;
+                }
+                return n;
+            }
+            int low = Steps(1, out int lowAround), high = Steps(100, out int highAround);
+            Assert.Greater(low, 0);
+            Assert.Greater(high, low, "more with Pericia");
+            Assert.AreEqual(0, lowAround, "only a Veteran steps around");
+            Assert.Greater(highAround, 0);
+
+            var m = Mind(AdventurerClass.Warrior, 100, 2);
+            for (int i = 0; i < 200; i++)
+            {
+                double t = i * DuelTuning.StepInCooldown;
+                Assert.AreEqual(Approach.None, m.StepIn(t, DuelTuning.StepInMaxGap + 0.5f, true), "too far for a step");
+                Assert.AreEqual(Approach.None, m.StepIn(t, DuelTuning.StepInMinGap - 0.2f, true), "close enough to strike");
+                Assert.AreEqual(Approach.None, m.StepIn(t, 1, false), "no vigor");
+            }
+            Assert.AreEqual(Approach.None, Mind(AdventurerClass.Marksman, 100, 1).StepIn(0, 1, true), "an archer keeps its distance");
+            Assert.AreEqual(Approach.None, new EnemyMind(new EnemySpec { Species = Species.Goblin, Weapon = GoblinWeapon.Club, Seed = 1 }, new Random(1)).StepIn(0, 1, true), "the arena's goblins do not");
+        }
+
+        [Test]
+        public void AMeleeDuelistGuardsSomeBasicsAndParriesNone()
+        {
+            int guards = 0, parries = 0, n = 400;
+            for (int i = 0; i < n; i++)
+            {
+                var r = Mind(AdventurerClass.Knight, 85, i).See(PlayerMove.Basic, 0, true).Response;
+                if (r == EnemyResponse.Guard) guards++;
+                if (r == EnemyResponse.Parry) parries++;
+            }
+            Assert.That(guards, Is.InRange(n / 5, n * 4 / 5), "a guard against basics some of the time");
+            Assert.AreEqual(0, parries, "parries are for heavies");
+        }
+
         [Test]
         public void ADuelistsNumbersComeFromItsStats()
         {
@@ -56,6 +134,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(StatRules.MaxVigor(a.Stats), spec.MaxVigor);
             Assert.AreEqual(StatRules.Potency(a.Stats.E(a.MainStat)), spec.DamageFactor);
             Assert.IsTrue(spec.CanDodge);
+            Assert.AreEqual(a.Class == AdventurerClass.Knight, spec.HasShield);
         }
     }
 }

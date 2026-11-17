@@ -92,7 +92,8 @@ namespace AdventurersGuild.Core
         public bool CanDodge => Has(EnemyTrait.Agile) || Species == Species.Wolf || Duelist != null;
         public bool CanBlock => (Species == Species.Goblin && Weapon != GoblinWeapon.Bow) || IsBoss;
         public bool CanParry => (Species == Species.Goblin && Weapon == GoblinWeapon.Daggers) || IsBoss || (Duelist != null && Weapon != GoblinWeapon.Bow);
-        public bool HasShield => IsBoss;  // only the chief carries one (GoblinBody.Weapons)
+        public bool HasShield => IsBoss || Duelist?.Class == AdventurerClass.Knight; // the chief and a duel's knight (GoblinBody.Weapons)
+        public bool CanStepIn => Duelist != null && Weapon != GoblinWeapon.Bow; // a quick step to close in (EnemyMind.StepIn)
         public bool CanCharge => IsBoss;  // the shield charge against a player who keeps at range (EnemyMind.WantsCharge)
         public bool Flees => Has(EnemyTrait.Cowardly);
         public bool Splits => Species == Species.Slime && Has(EnemyTrait.Brutish) && !Small;
@@ -101,7 +102,7 @@ namespace AdventurersGuild.Core
             Element.Fire => Status.Burn, Element.Ice => Status.Chill, Element.Lightning => Status.Shock, Element.Nature => Status.Poison, _ => (Status?)null,
         };
 
-        public EnemyAttack[][] Combos => Species == Species.Goblin ? EnemyCatalog.GoblinCombos(Weapon) : Data.Combos;
+        public EnemyAttack[][] Combos => Duelist != null ? EnemyCatalog.DuelistCombos(Weapon) : Species == Species.Goblin ? EnemyCatalog.GoblinCombos(Weapon) : Data.Combos;
         public float PreferredRange => Species == Species.Goblin ? EnemyCatalog.GoblinRange(Weapon) : Data.PreferredRange;
 
         // Fixed experience: the species' base × (1 + the sum of its modifiers' bonuses), rounded (enemigos.md §6.2).
@@ -209,6 +210,26 @@ namespace AdventurersGuild.Core
         static EnemyAttack BodyBlow(EnemyAttack a) { a.Body = true; return a; }
         static EnemyAttack Bleeds(EnemyAttack a) { a.Inflicts = Status.Bleed; return a; }
         static EnemyAttack Shot(EnemyAttack a) { a.Ranged = true; return a; }
+
+        // A duelist's melee (ia_enemigos.md: basics are the bread, the heavy a choice): chains of basics, and the heavy as a combo of
+        // its own (EnemyMind.ChooseCombo picks it now and then, or against a guard it has read). A blade swings "slash" (right hand
+        // only); fists "claw" (hands in turn). Daggers and the bow keep the goblins' combos, which already open with basics.
+        static readonly EnemyAttack[][] DuelBlade =
+        {
+            new[] { A("slash", 0.45f, 0.1f, 0.15f, 9, 1.7f), A("slash", 0.3f, 0.1f, 0.15f, 9, 1.7f), A("slash", 0.35f, 0.1f, 0.6f, 10, 1.7f) },
+            new[] { A("slash", 0.4f, 0.1f, 0.15f, 9, 1.7f), A("slash", 0.3f, 0.1f, 0.6f, 9, 1.7f) },
+            new[] { From(HeavyArc.Overhead, Crush(A("club_slam", 0.7f, 0.15f, 0.7f, 16, 1.8f))) },
+        };
+        static readonly EnemyAttack[][] DuelFists =
+        {
+            new[] { A("claw", 0.3f, 0.1f, 0.1f, 7, 1.3f), A("claw", 0.25f, 0.1f, 0.1f, 7, 1.3f), A("claw", 0.3f, 0.1f, 0.6f, 8, 1.3f) },
+            new[] { From(HeavyArc.Right, Heavy(A("heavy_claw", 0.55f, 0.1f, 0.6f, 13, 1.4f))) },
+        };
+
+        public static EnemyAttack[][] DuelistCombos(GoblinWeapon w) => w switch
+        {
+            GoblinWeapon.Club => DuelBlade, GoblinWeapon.None => DuelFists, _ => GoblinCombos(w),
+        };
 
         public static EnemyAttack[][] GoblinCombos(GoblinWeapon w) => w switch
         {
