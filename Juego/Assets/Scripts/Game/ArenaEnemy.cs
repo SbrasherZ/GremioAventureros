@@ -627,7 +627,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (State == EnemyState.Dodge) { arena.Floating(this, "esquiva", Color.white); return; }
         var toAttacker = from - transform.position;
         toAttacker.y = 0;
-        bool behind = Vector3.Angle(Facing, toAttacker) > 110;
+        bool behind = Vector3.Angle(Facing, toAttacker) > CombatTuning.BehindAngle;
         // A resting or spent chief lets its shield arm drop: shots then land as usual.
         if (CombatRules.ShieldStopsShot(Spec, projectile, Vector3.Angle(Facing, toAttacker), Open || Mood != VigorMood.Fight)
             // A duel's knight has to get the shield there in time, by its Pericia: it is not the chief's wall.

@@ -704,6 +704,9 @@ public sealed class ArenaPlayer : MonoBehaviour
         // Piel Curtida while swinging (a skill plays as a Swing or a Heavy). No allies in the arena yet: Espalda con Espalda's
         // hook is the distance to the nearest one, infinite until there are allies.
         taken *= Passives.DamageTakenFactor(Attacking, float.PositiveInfinity);
+        // Sin Retroceso: a light hit that lands mid-charge leaves the charge going, and hurts more.
+        bool heldCharge = result == DefenceResult.Hit && Current == Action.Charge && Passives.HoldsCharge(a.Heavy);
+        if (heldCharge) taken *= Passives.SteadfastFactor;
         LastDefence = result;
         LastTaken = taken;
         switch (result)
@@ -731,7 +734,7 @@ public sealed class ArenaPlayer : MonoBehaviour
                 if (from && from.Spec.OnHit is Status e) Afflict(e);
                 if (a.BleedFromBehind && !inFront) Afflict(Status.Bleed);
                 // A hit interrupts a basic swing or a charge; a released heavy goes through.
-                if (Current is Action.Swing or Action.Charge) Stagger(CombatTuning.PlayerFlinchTime);
+                if (Current == Action.Swing || (Current == Action.Charge && !heldCharge)) Stagger(CombatTuning.PlayerFlinchTime);
                 Note?.Invoke($"golpe {a.Id}: −{taken:0}");
                 break;
         }
@@ -840,7 +843,17 @@ public sealed class ArenaPlayer : MonoBehaviour
                 Action.Charge => 0.5f, Action.Swing => 0.45f, Action.Heavy => 0.25f, Action.Stagger => 0.1f, _ => 1f,
             };
             var dir = Quaternion.Euler(0, yaw, 0) * new Vector3(input.x, 0, input.y).normalized;
-            body.SimpleMove(dir * Speed * factor * (Sprinting ? RunFactor : 1) * Statuses.SpeedFactor * Buffs.SpeedFactor * Passives.SpeedFactor(Health, MaxHealth));
+            // Impulso: the best of the enemies whose back the run points at.
+            float momentum = 1;
+            if (Sprinting)
+                foreach (var e in arena.Enemies)
+                {
+                    if (!e.Alive) continue;
+                    var to = e.transform.position - transform.position;
+                    to.y = 0;
+                    momentum = Mathf.Max(momentum, Passives.MomentumFactor(true, to.magnitude, Vector3.Angle(dir, to), Vector3.Angle(e.Facing, -to)));
+                }
+            body.SimpleMove(dir * Speed * factor * (Sprinting ? RunFactor * momentum : 1) * Statuses.SpeedFactor * Buffs.SpeedFactor * Passives.SpeedFactor(Health, MaxHealth));
             DodgeShift = Vector3.zero;
             // A skill's self dash (Embestida): straight ahead through the wind-up, stopping once a foe is in reach.
             if (dashLeft > 0)

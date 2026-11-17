@@ -161,6 +161,7 @@ namespace AdventurersGuild.Core
         public const float PowerCurve = 0.5f;           // weapon damage over the reference is compressed: ref × (damage/ref)^curve
         public const float MeleeReachBonus = 0.75f;     // arm and body: melee reach is measured from the eyes
         public const float BackstabMultiplier = 1.3f;
+        public const float BehindAngle = 110;           // degrees off an enemy's facing past which the attacker is behind it
         public const float ArmourFrontFactor = 0.2f;    // armoured, from the front, not staggered, not a heavy: 80 % absorbed
         public const float EnemyGuardFactor = 0.25f;    // a goblin's raised guard lets this much through (a heavy breaks it)
         public const float ShieldCoverAngle = 60;       // degrees off its front within which an enemy's shield stops a shot

@@ -7,7 +7,7 @@ namespace AdventurersGuild.Core
     public enum PassiveId
     {
         // Warrior
-        AnvilArm, FeralChain, BattleRhythm, TannedHide, SecondWind,
+        AnvilArm, FeralChain, BattleRhythm, TannedHide, SecondWind, Momentum, Steadfast,
         // General
         SecondStep, Breather, Opportunist, ColdBlood, BackToBack, PackMule, Adrenaline, FirstStrike,
     }
@@ -32,6 +32,8 @@ namespace AdventurersGuild.Core
         public const float SecondWindCooldown = 300; // seconds
         public const float BreatherDelay = 3;       // seconds without attacking or being hit
         public const float BackToBackRange = 4;     // metres to the nearest ally
+        public const float MomentumRange = 12;      // Impulso: metres to the enemy whose back you run at
+        public const float MomentumAimAngle = 30;   // Impulso: degrees off the line to that enemy the run may point
     }
 
     public static class PassiveCatalog
@@ -48,6 +50,8 @@ namespace AdventurersGuild.Core
             W(PassiveId.TannedHide,   new[] { 0.02f, 0.04f, 0.06f, 0.08f, 0.10f }),  // − damage taken while attacking
             W(PassiveId.SecondWind,   new[] { 0.05f, 0.06f, 0.07f, 0.08f, 0.09f },   // life share that triggers it
                                     new[] { 0.10f, 0.11f, 0.12f, 0.13f, 0.15f }),  // heal, share of max life
+            W(PassiveId.Momentum,     new[] { 0.04f, 0.08f, 0.12f, 0.16f, 0.20f }),  // + run speed toward an enemy's back
+            W(PassiveId.Steadfast,    new[] { 0.30f, 0.25f, 0.20f, 0.15f, 0.10f }),  // + damage of the light hits a charge now holds through
             G(PassiveId.SecondStep,   new[] { 0.04f, 0.08f, 0.12f, 0.16f, 0.20f }),  // − quick step vigor
             G(PassiveId.Breather,     new[] { 0.10f, 0.20f, 0.30f, 0.40f, 0.50f }),  // + vigor regen after BreatherDelay
             G(PassiveId.Opportunist,  new[] { 0.05f, 0.10f, 0.15f, 0.20f, 0.25f }),  // + damage to downed or stunned enemies
@@ -131,6 +135,17 @@ namespace AdventurersGuild.Core
             secondWindReady = now + PassiveTuning.SecondWindCooldown;
             return maxHealth * Build.Value2(PassiveId.SecondWind);
         }
+
+        // Impulso: × move speed while running (not walking, not the quick step) within MomentumRange of an enemy, pointed at it
+        // (moveOffTarget: degrees between the move and the line to it) and behind it (offFacing: degrees between its facing
+        // and the line from it to you, past CombatTuning.BehindAngle).
+        public float MomentumFactor(bool running, float distance, float moveOffTarget, float offFacing) =>
+            running && distance <= PassiveTuning.MomentumRange && moveOffTarget <= PassiveTuning.MomentumAimAngle && offFacing > CombatTuning.BehindAngle
+                ? 1 + V(PassiveId.Momentum) : 1;
+
+        // Sin Retroceso: charging a heavy, a light enemy hit no longer interrupts it but does × SteadfastFactor; heavies still do.
+        public bool HoldsCharge(bool heavyHit) => !heavyHit && V(PassiveId.Steadfast) > 0;
+        public float SteadfastFactor => 1 + V(PassiveId.Steadfast);
 
         // Segundo Paso: × the quick step's vigor.
         public float DodgeVigorFactor => 1 - V(PassiveId.SecondStep);

@@ -132,6 +132,32 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void MomentumSpeedsARunAtAnEnemysBackWithinTwelveMetres()
+        {
+            var c = With((PassiveId.Momentum, 1));
+            Assert.AreEqual(1.04f, c.MomentumFactor(true, 5, 0, 180), 1e-5, "behind and toward");
+            Assert.AreEqual(1.20f, With((PassiveId.Momentum, 5)).MomentumFactor(true, PassiveTuning.MomentumRange, PassiveTuning.MomentumAimAngle, 120), 1e-5);
+            Assert.AreEqual(1f, c.MomentumFactor(true, 5, 0, 0), "it faces you");
+            Assert.AreEqual(1f, c.MomentumFactor(true, 5, 180, 180), "running away");
+            Assert.AreEqual(1f, c.MomentumFactor(true, 5, PassiveTuning.MomentumAimAngle + 1, 180), "off the cone");
+            Assert.AreEqual(1f, c.MomentumFactor(true, PassiveTuning.MomentumRange + 0.1f, 0, 180), "past 12 m");
+            Assert.AreEqual(1f, c.MomentumFactor(false, 5, 0, 180), "walking");
+            Assert.AreEqual(1f, With().MomentumFactor(true, 5, 0, 180), "not bought");
+        }
+
+        [Test]
+        public void SteadfastHoldsAChargeThroughLightHitsAtAShrinkingCost()
+        {
+            Assert.IsFalse(With().HoldsCharge(false), "rank 0: interrupted as before");
+            Assert.AreEqual(1f, With().SteadfastFactor, 1e-5);
+            var c = With((PassiveId.Steadfast, 1));
+            Assert.IsTrue(c.HoldsCharge(false));
+            Assert.IsFalse(c.HoldsCharge(true), "heavies still interrupt");
+            Assert.AreEqual(1.30f, c.SteadfastFactor, 1e-5);
+            Assert.AreEqual(1.10f, With((PassiveId.Steadfast, 5)).SteadfastFactor, 1e-5);
+        }
+
+        [Test]
         public void OpportunistAndFirstStrikeReadTheTarget()
         {
             var c = With((PassiveId.Opportunist, 1), (PassiveId.FirstStrike, 1));
