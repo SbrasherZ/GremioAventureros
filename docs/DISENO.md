@@ -160,6 +160,7 @@ Es un solo juego con dos licencias: la de Jefe desbloquea la gestión.
   | Bien alimentado | recupera fatiga más rápido | tabernas y restaurantes |
 
   Elementos: fuego, hielo, rayo y naturaleza (Hechicero, Tirador mágico); luz (Sanador, Paladín); oscuridad (Brujo, Caballero oscuro). Pocas combinaciones al principio (mojado más rayo, congelado más golpe fuerte).
+- **Dos manos**: el personaje tiene mano principal y mano secundaria. Puede llevar un arma en cada mano mientras ambas sean de una mano (dos cortas, una larga y una corta, etc.); un arma a dos manos ocupa las dos; el escudo va en la secundaria. El combate con dos armas es un estilo importante para el autor (Asesino, Guerrero). Falta decidir si además tiene una clase o rama propia; candidatas: una clase oculta del Guerrero de hojas gemelas y pasivas de ambidiestro en Guerrero y Ladrón.
 - **Armaduras**: la ligera no penaliza; la media reduce la velocidad de ataque; la pesada reduce la velocidad de ataque y de movimiento, compensable con habilidades. La vía no prohíbe equipo, da bonos: las dos vías del Guerrero pueden usar armadura media.
 - **Economía**: cerrada, sin dinero real. Comercio entre jugadores y tiendas del gremio.
 - **Continente y reinos**: mapa compartido como tablero (datos, no un mundo 3D común). Cada gremio pertenece a un reino. Guerras y disputas son eventos de servidor por temporadas; un mensajero del rey pide aventureros para misiones especiales.
