@@ -1,0 +1,45 @@
+# Pendientes del autor
+
+Lista corta para responder rápido (a voz está bien). Armada el 2026-11-17 desde `HABILIDADES.md`, `ia_enemigos.md`, `estilos_de_arma.md`, `rol_e_identidad.md` y `ESTADO.md`. Lo que ya está decidido no aparece; cuando respondas, se anota en `DECISIONES.md`.
+
+## a) Bloquean las cinco habilidades base de Guerrero, Tirador y Hechicero
+Del resto de las 17 decisiones de `HABILIDADES.md` ninguna frena a estas tres clases: las tres piezas nuevas (1), las pasivas (2, 3, 5), las variantes de vía (13, 15, 16) y el dominio (11, 12, 17) pueden esperar; Postura Férrea es del Caballero.
+1. **(4) Puntos de estadística.** ¿Base 5 en cada una y 3 por nivel (87 a repartir en el nivel 30)? Recomienda: sí, provisional. Las habilidades escalan con estas estadísticas y la arena hoy usa constantes de 10.
+2. **(8) Resistencia al control.** ¿Tras un aturdimiento o interrupción, el mismo enemigo resiste el siguiente 6 s? Recomienda: sí, desde el primer prototipo. Afecta a Rama de Relámpago y a empujes del Guerrero y del Tirador.
+3. **(9) Lentitud física.** ¿Hace falta un estado nuevo para Tirador y Ladrón? Recomienda: no, se cubre con empujes; revisar jugando.
+4. **(10) Calendario de desbloqueo.** ¿Niveles 1, 5, 10, 18 y 26 para todas las clases? Recomienda: sí.
+5. **(14) Ranuras.** ¿5 en F-E y 6 desde D, más 1 de maestría en S, con la barra cambiable solo fuera de la mazmorra? Recomienda: sí.
+
+## b) Abiertas de `ia_enemigos.md` (§10 y §11)
+- **Bandas y rangos de pericia por especie (§10-3).** Construido con la recomendación (aceptar y ajustar tras probar). ¿Lo confirmas?
+- **Tope de lectura 80 % y de parry 60 % (§10-4).** También construido con la recomendación (sí). ¿Confirmas?
+- **Topes de aprendizaje por inteligencia (§10-6).** Recomienda 1 / 2 / 3-4 / 6+, con el jefe hobgoblin en 2.
+- **Lo aprendido (§10-8).** Recomienda: lecturas por jugador, habilidades contra todos.
+- **"Debe usarlo" (§10-9).** Recomienda: con la condición y, como mínimo, una vez cada 20 s.
+- **Libreta del jefe (§10-10).** Recomienda: se borra entre peleas; el némesis queda para después.
+- **Dificultad de la mazmorra y pericia (§10-11).** Recomienda: de −5 a +8.
+- **Desaprender un engaño (§11).** ¿Cuánto tarda un jefe en darse cuenta, y depende solo de su inteligencia?
+- **Señal de aprendizaje (§11).** ¿Signo de exclamación o gesto del jefe, sin decir qué aprendió?
+- **Guardia con dirección solo para el pesado (§11).** ¿Cuándo entra la tanda: antes o después de las habilidades?
+- **Ataque de manada y cansancio (§11).** ¿Entran al forcejeo junto con los lobos de salto largo, o más tarde?
+- **Pendientes de §12.** Slimes rápidos, habilidades con etiqueta ligero o pesado y apuntar mejor con la ballesta (clic derecho): ¿alguno antes de las habilidades?
+
+## c) Por decidir de `estilos_de_arma.md` y `rol_e_identidad.md` (2026-11-17)
+- **Peso en kilos.** ¿Se muestra el número (70 kg, goblin de 40) o solo la categoría? Revisa lo aprobado antes.
+- **Golpe que manda a volar.** ¿Desde qué fuerza o peso de arma ocurre, y cuánto daño hace chocar contra la pared o el piso?
+- **Caída con giro.** ¿Qué pasiva la da (¿una de Ladrón o general?) y cuánto acorta el tiempo de levantarse?
+- **Puntos de habilidad contra mejora por uso.** ¿Conviven los dos, o las habilidades suben solo por uso y los puntos van a pasivas?
+- **Mochila.** ¿Cuánto aplomo suma y cuánto resta de velocidad y vigor? ¿Se puede soltar en combate y que otro se la lleve?
+- **Agarrar desprevenido.** ¿Cuánta ventaja da en el forcejeo?
+- **Entrenamiento.** ¿Qué da correr, cuánto tarda en perderse el bono, el gimnasio es del gremio o del poblado y cuál es el tope del bono?
+- **Robo e identidad (`rol_e_identidad.md`).** ¿Cómo se detecta y se castiga un robo? ¿Los viewers y NPC tienen nombre oculto?
+
+## d) Para mirar en Unity (cierra Unity para las pruebas automáticas)
+- **Interfaz completa**: textos cortados o encimados (L, M, I, H/J, F2, N, B).
+- **Animación procedural de goblins y jefe**: codos, rodillas y tobillos, pies plantados, inclinación al recibir golpes. Nunca la vio el autor.
+- **Un pesado por enemigo**: ¿se lee por la postura, sin indicador? Incluye garras, dagas y el slime.
+- **Escudo contra disparos**: ¿detiene flechas de frente? ¿La carga con escudo del jefe y su pose de guardia se ven bien?
+- **Vigor de los enemigos**: brutos que se agotan, entrenados que descansan, veteranos que se retiran. ¿Se siente justo?
+- **Finta del jugador y pericia**: cancelar un pesado con paso rápido o guardia; ¿los enemigos hábiles se distinguen de los torpes?
+- **Mazas y dagas**: agarre con la cabeza hacia arriba.
+- **Tanda de ajustes anterior**: disparo sin autoapuntado y con recarga larga, maná del mago, golpe de escudo y forcejeo, paso rápido con peso, parry y estoque. El equipo por defecto (espada y escudo) ahora es Pesada.

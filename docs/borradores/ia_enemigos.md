@@ -284,7 +284,7 @@ Cada jefe empieza con su juego básico y tiene una lista de la que elige según 
 | 4 | Tope de lectura 80 % y de parry 60 % | **Sí.** Nunca perfecto es la regla que lo hace justo |
 | 5 | ¿Astuto pasa a ser "+15 pericia y fintas"? | **Sí.** Un solo eje de inteligencia en vez de dos |
 | 6 | Topes de aprendizaje por inteligencia (§6.2) | **1 / 2 / 3-4 / 6+**, con el jefe hobgoblin en 2 |
-| 7 | Vida del jefe (×12 en enemigos.md §7.1) con aprendizaje | **Bajar a ×8-10 cuando haya aprendizaje** y medir: la pelea se alarga por estrategia, no por vida |
+| 7 | Vida del jefe (×12 en enemigos.md §7.1) con aprendizaje | **Anulada por el autor (2026-11-17)**: la vida del jefe queda como esté, ver §11 |
 | 8 | ¿Lo aprendido es contra todos o solo contra quien lo enseñó? | **Lecturas por jugador; habilidades contra todos.** Sacar el arco es para el grupo entero |
 | 9 | "Debe usarlo": ¿siempre que se dé la condición o también sin ella? | **Ambas**: con la condición, y una vez cada 20 s como mínimo. Hace posible el engaño |
 | 10 | ¿La libreta del jefe se borra entre peleas? | **Sí.** Un jefe recurrente que recuerde al grupo (némesis) queda como idea para después |

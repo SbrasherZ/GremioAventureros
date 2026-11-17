@@ -42,7 +42,7 @@ Enemigo = especie (cuerpo, esqueleto de animación, comportamiento base, ataques
 ### 1.2 Herramientas defensivas de los enemigos
 Los enemigos usan las mismas que el jugador (decidido). Reglas para que se lea:
 - **Bloqueo**: solo con escudo o con el rasgo Acorazado (frontal). Se rompe con pesado cargado o por la espalda.
-- **Parry**: solo humanoides con arma, y solo si la especie o un rasgo lo permite. Antes de un parry enemigo hay un destello en el arma de 0,3 s; si el jugador ataca dentro de esa ventana, queda abierto 0,8 s. Un parry enemigo nunca encadena otro durante 4 s.
+- **Parry**: solo contra ataques **pesados** (a los básicos repetidos se bloquea o se aparta); solo humanoides con arma, y solo si la especie o un rasgo lo permite. Antes de un parry enemigo hay un destello en el arma de 0,3 s; si el jugador ataca dentro de esa ventana, queda abierto 0,8 s. Un parry enemigo nunca encadena otro durante 4 s.
 - **Esquive**: lobos y rasgo Ágil. Un salto lateral con un enfriamiento de 3 s mínimo.
 
 ---
@@ -74,7 +74,7 @@ Seis especies. E introduce los humanoides que **usan parry y bloqueo de verdad**
 
 | Especie | Comportamiento | Ataques | Vida | Enseña | Animación |
 |---|---|---|---|---|---|
-| **Hobgoblin** | Soldado. Avanza con escudo levantado; bloquea de frente y hace parry a los básicos repetidos (si el jugador pega 3 básicos seguidos sin variar, el tercero recibe parry). Ordena a los goblins | Según arma; siempre lleva escudo o arma a dos manos. Golpe de escudo (Aturdimiento 0,6 s) | 8 | **Parry y romper guardia**: variar entre básico y pesado, flanquear | **Humanoide medio**: reusa el moveset del jugador (espada y escudo, dos manos) tal cual |
+| **Hobgoblin** | Soldado. Avanza con escudo levantado; bloquea de frente y se aparta de los básicos repetidos (si el jugador pega 3 básicos seguidos sin variar, bloquea o se aparta); hace parry solo a los pesados. Ordena a los goblins | Según arma; siempre lleva escudo o arma a dos manos. Golpe de escudo (Aturdimiento 0,6 s) | 8 | **Parry y romper guardia**: variar entre básico y pesado, flanquear | **Humanoide medio**: reusa el moveset del jugador (espada y escudo, dos manos) tal cual |
 | **Esqueleto** | Se levanta de montones de huesos (emboscada). Lento pero no siente dolor: no se interrumpe con golpes básicos. Se rearma una vez si no se rompe el cráneo (golpe pesado o arma contundente al morir) | Según arma (espada, lanza, arco). Inmune a Veneno y Sangrado; débil a luz y a golpes contundentes | 6 | Que los estados no sirven contra todo; elegir el tipo de golpe; luz del Sanador | **Humanoide**: reusa el moveset del jugador + levantarse y desarmarse (2 clips propios) |
 | **Araña tejedora** | Desde el techo o paredes. Teje redes en el suelo (inmovilizan 1,5 s) y ataca a quien queda atrapado. Huye al techo con poca vida | Mordisco (12 %, Veneno 2 acumulaciones); escupe red a 10 m | 5 | Fijarse en el suelo y el techo; curar Veneno; el control enemigo | **Cuadrúpedo de 8 patas**: patas por cinemática inversa (código) + 4 clips (morder, escupir, bajar del hilo, subir) |
 | **Hombre lagarto** | Anfibio. Se sumerge en agua o barro y reaparece al costado. Usa lanza; buen alcance. Hace parry al pesado (no al básico): castiga al que carga sin pensar | Lanzazo largo (aviso 0,5 s, 15 %); barrido de cola (empuja, imbloqueable) | 7 | Que el pesado no siempre es la respuesta; pelear en terreno con agua | **Humanoide**: reusa el moveset de lanza + coletazo, sumergirse, emerger (3 clips propios) |
@@ -117,7 +117,7 @@ Cada rasgo cambia **reglas del comportamiento**. Los números se suman sobre la 
 | **Gigante** | Tamaño ×1,4, +80 % vida, +40 % daño, golpes con área 2 m; −20 % velocidad de ataque. No esquiva | Tamaño | F (solo slime y jabalí), E | +70 % |
 | **Emboscador** | Empieza oculto (bajo tierra, techo, montón de huesos). Primer ataque desde sigilo +50 % | Se ve una pista en el suelo si se mira con atención | F | +20 % |
 | **Explosivo** | Al morir estalla a 3 m (15 %, empuja) tras 1 s de aviso | Hinchado, brilla al morir | F (slime), E | +15 % |
-| **Astuto** | Hace finta: amaga un ataque y lo retrasa 0,4 s (castiga el parry anticipado). Los humanoides astutos hacen parry al primer básico de cada cadena | Mirada fija, se mueve de costado | E | +35 % |
+| **Astuto** | Hace finta: amaga un ataque y lo retrasa 0,4 s (castiga el parry anticipado). Suma **+15 de pericia** y fintas propias (ver `ia_enemigos.md`); no cambia la regla de parry (solo a pesados) | Mirada fija, se mueve de costado | E | +35 % |
 | **Venenoso** | Sus golpes aplican Veneno (1 acumulación) | Color verdoso, goteo | F | +15 % |
 | **Regenerativo** | Recupera 3 %/s si no recibe daño en 3 s. Fuego y Sangrado lo cortan | Heridas que se cierran | E | +30 % |
 | **Veterano** (solo especies F en E) | +50 % vida, −0,1 s de aviso, gana un rasgo extra | Cicatrices | E | +50 % |
@@ -244,7 +244,7 @@ No todas las mazmorras tienen (decidido). Probabilidad según la dificultad prop
 | **Caudillo goblin** | Goblin con armadura (Acorazado) | Toca un cuerno: llegan 3 goblins cada 30 s hasta romper el cuerno (objetivo a 2 m de él, en el suelo) | 60 %: deja el escudo y pasa a Furioso |
 | **Madre de la manada** | Lobo Alfa | Aúlla y la manada ataca a la vez | 25 %: huye a otra sala y vuelve con 2 lobos |
 | **Colmillo Viejo** | Jabalí gigante | Embestidas encadenadas (3), rompe columnas de la sala | 25 %: embiste sin parar hasta chocar |
-| **Capitán hobgoblin** (E) | Hobgoblin Astuto | Duelo: parry a todo lo repetido; ordena formaciones | 60 %: dos guardias con escudo |
+| **Capitán hobgoblin** (E) | Hobgoblin Astuto | Duelo: bloquea o se aparta de lo repetido y hace parry a los pesados; ordena formaciones | 60 %: dos guardias con escudo |
 | **Reina tejedora** (E) | Araña gigante | Llena la sala de redes; cría arañitas | 25 %: sube al techo y escupe veneno en área |
 | **Mole del pantano** (E) | Gólem gigante | Núcleo que cambia de lugar (espalda → pecho) | 60 %: se cubre de agua (rayo ×2) |
 | **Jefe de banda** (E) | Bandido | Pociones, bombas de humo, se rinde al 10 % (opción de perdonarlo: menos botín, más información para otra misión) | 50 %: llama a su lugarteniente |
