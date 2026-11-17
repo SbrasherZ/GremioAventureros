@@ -138,6 +138,7 @@ public sealed partial class ArenaBootstrap
         foreach (var e in Enemies) if (e && e.Alive) alive++;
         GUI.Label(new Rect(w / 2 - 300, 8, 600, 24), $"{WaveNames[(int)Wave]}" + (Wave == WaveKind.Mixed ? $" (semilla {WaveSeed})" : "")
             + $" · quedan {alive} · exp de la oleada +{WaveXp} · total {TotalXp} · caídas {Deaths}", centred);
+        if (ShowNumbers && MindLine() is string mind) GUI.Label(new Rect(20, 40, 700, 22), mind, small);
         if (banner != null && Time.unscaledTime < bannerUntil) GUI.Label(new Rect(w / 2 - 300, h * 0.22f, 600, 56), banner, big);
 
         // Controls.
@@ -176,6 +177,26 @@ public sealed partial class ArenaBootstrap
             GUI.Label(new Rect(w / 2 - 250, 34, 500, 22), boss.Name + (StateTag(boss) is string s ? $" · {s}" : "") + (ShowNumbers ? $"  {boss.Health:0}/{boss.MaxHealth:0}" : ""), centred);
             Bar(new Rect(w / 2 - 250, 58, 500, 14), boss.Health / boss.MaxHealth, new Color(0.8f, 0.15f, 0.12f), null);
         }
+    }
+
+    // Debug (with Tab): what the nearest enemy last read and its Pericia, to watch the AI think.
+    // e.g. "Goblin con dagas · lee: básicos sin parar → guardia · pericia 8".
+    string MindLine()
+    {
+        ArenaEnemy nearest = null;
+        float best = float.MaxValue;
+        foreach (var e in Enemies)
+        {
+            if (!e || !e.Alive || e.Mind == null) continue;
+            float d = (e.transform.position - Player.transform.position).sqrMagnitude;
+            if (d < best) { best = d; nearest = e; }
+        }
+        if (!nearest) return null;
+        var m = nearest.Mind;
+        string read = m.LastRead == Habit.Feint && !m.LastCorrect ? "mordió la finta"
+            : $"lee: {DisplayText.Of(m.LastRead)}" + (m.LastRead != Habit.None && !m.LastCorrect ? " (falla)" : "");
+        return $"{nearest.Name} · {read}"
+            + (m.LastResponse != EnemyResponse.None ? $" → {DisplayText.Of(m.LastResponse)}" : "") + $" · pericia {m.Pericia}";
     }
 
     static string StateTag(ArenaEnemy e) => e.State switch

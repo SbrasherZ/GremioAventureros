@@ -6,7 +6,8 @@ using UnityEngine.InputSystem;
 // health, vigor (mana with a magic focus) and statuses. Rules and numbers come from Core (CombatRules, CombatTuning); this turns input into them.
 // Left click: a basic blow (clicks in a row chain up to three); held: charges a heavy, released: strikes. Right click held:
 // guard up; its first moment parries a heavy blow; with a shield, a left click then bashes. Shift or Space: a quick step in the
-// direction held (back if none), shorter and dearer the heavier the loadout.
+// direction held (back if none), shorter and dearer the heavier the loadout. Guard or a step while charging cancels the heavy:
+// a feint. What enemies can see is announced through Moved.
 public sealed class ArenaPlayer : MonoBehaviour
 {
     public const float Speed = 4.4f, Sensitivity = 0.1f, Radius = 0.4f, EyeHeight = 1.62f;
@@ -52,6 +53,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     // For the HUD, the debug numbers and the tests.
     public event System.Action<int, bool> Swung;              // hand (0 main, 1 off, 2 both), heavy
     public event System.Action<string> Note;                   // a line for the "show numbers" log
+    public event System.Action<PlayerMove> Moved;              // what enemies can see: the move's animation has started
     public DefenceResult? LastDefence { get; private set; }
     public float LastTaken { get; private set; }
     public ShoveResult? LastShove { get; private set; }
@@ -60,6 +62,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     Blow pendingBlow;
     bool resolved, buffered, held, parryReady;
     float pressTime, comboUntil = -1, blockStart, lastParryOpen = -10, shake, kick, assistLeft, staggerLength, lastMove, counterUntil = -1, bashReadyAt;
+    int guardSeen; // "guard" moves already shown for the guard held now
     float yaw, pitch;
     Vector3 dodgeDir;
 
@@ -183,6 +186,7 @@ public sealed class ArenaPlayer : MonoBehaviour
             held = false;
         }
         Advance(dt, now, mouse);
+        if (Blocking && Time.time - blockStart >= (guardSeen + 1) * EnemyAiTuning.SustainedGuardSeconds) { guardSeen++; Moved?.Invoke(PlayerMove.Guard); }
         Walk(move, dt);
         Apply();
         BlockWeight = Mathf.MoveTowards(BlockWeight, Blocking ? 1 : 0, dt / 0.09f);
@@ -228,6 +232,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         {
             Reset(Action.Charge);
             ActionTime = Time.time - pressTime - CombatTuning.HoldThreshold;
+            Moved?.Invoke(PlayerMove.ChargeStart);
         }
     }
 
@@ -247,6 +252,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         LastHand = pendingBlow.Hand;
         buffered = false;
         Swung?.Invoke(pendingBlow.Hand, false);
+        Moved?.Invoke(Loadout.IsRanged ? PlayerMove.Shot : PlayerMove.Basic);
         AimAssist(pendingBlow.Reach);
         arena.Fx.Whoosh(0.9f + 0.1f * ComboStep);
     }
@@ -266,6 +272,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         buffered = false;
         Whiffed = false;
         Swung?.Invoke(pendingBlow.Hand, true);
+        Moved?.Invoke(PlayerMove.Heavy);
         AimAssist(pendingBlow.Reach);
         Note?.Invoke($"pesado nivel {level}: {(magic ? "maná" : "vigor")} −{cost:0}");
         arena.Fx.Whoosh(0.7f);
@@ -302,12 +309,17 @@ public sealed class ArenaPlayer : MonoBehaviour
             case Action.Heavy:
             {
                 Progress = Mathf.Min(1, Progress + dt / actionLength);
-                if (!resolved && Progress >= CombatTuning.HeavyHitAt) { resolved = true; Whiffed = Strike(pendingBlow) == 0; }
+                if (!resolved && Progress >= CombatTuning.HeavyHitAt)
+                {
+                    resolved = true;
+                    Whiffed = Strike(pendingBlow) == 0;
+                    if (Whiffed) Moved?.Invoke(PlayerMove.HeavyMissed);
+                }
                 if (Progress >= 1)
                 {
                     Whiffed = false;
                     // Held again during the recovery: the next heavy charges at once (heavies chain, slow and strong).
-                    if (buffered && held && mouse != null && mouse.leftButton.isPressed) { Reset(Action.Charge); ActionTime = 0; }
+                    if (buffered && held && mouse != null && mouse.leftButton.isPressed) { Reset(Action.Charge); ActionTime = 0; Moved?.Invoke(PlayerMove.ChargeStart); }
                     else Reset(Action.Idle);
                     ComboStep = 0;
                 }
@@ -388,6 +400,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         Vigor.Spend(CombatTuning.ShieldBashVigor, now);
         Rig.Jolt(0.05f);
         arena.Fx.Whoosh(0.8f);
+        Moved?.Invoke(PlayerMove.ShieldBash);
         var target = arena.NearestInCone(cam.position, Forward, CombatTuning.ShieldBashReach, CombatTuning.ShieldBashAngle);
         if (!target) { Note?.Invoke("golpe de escudo al aire"); return; }
         var result = CombatRules.Shove(CombatTuning.PlayerStrength, Loadout.OffProfile.Value.Weight, CombatTuning.ShieldBashPower,
@@ -421,9 +434,11 @@ public sealed class ArenaPlayer : MonoBehaviour
         bool free = Current == Action.Idle || (Current == Action.Swing && resolved) || Current == Action.Charge;
         if (want && !Blocking && free)
         {
+            if (Current == Action.Charge) Moved?.Invoke(PlayerMove.Feint); // the charge cancelled by the guard: a feint
             if (Current != Action.Idle) Reset(Action.Idle);
             Blocking = true;
             blockStart = Time.time;
+            guardSeen = 0;
             parryReady = Time.time - lastParryOpen >= CombatTuning.ParryRecovery;
             if (parryReady) lastParryOpen = Time.time;
         }
@@ -440,7 +455,9 @@ public sealed class ArenaPlayer : MonoBehaviour
         Blocking = false;
         var local = input.sqrMagnitude > 0 ? new Vector3(input.x, 0, input.y).normalized : Vector3.back;
         dodgeDir = Quaternion.Euler(0, yaw, 0) * local;
+        if (Current == Action.Charge) Moved?.Invoke(PlayerMove.Feint); // the charge cancelled by the step: a feint
         Reset(Action.Dodge);
+        Moved?.Invoke(PlayerMove.Dash);
         arena.Fx.Whoosh(0.6f);
         Note?.Invoke($"esquiva: vigor −{cost:0}");
     }
@@ -492,7 +509,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         return result;
     }
 
-    // An enemy's parry caught a basic blow: open for a moment.
+    // An enemy's parry caught a heavy blow: open for a moment.
     public void GetParried()
     {
         Stagger(CombatTuning.PlayerStaggerTime);

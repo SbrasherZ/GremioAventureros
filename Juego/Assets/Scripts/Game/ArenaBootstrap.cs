@@ -19,8 +19,6 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     public CombatFx Fx { get; private set; }
     public readonly List<ArenaEnemy> Enemies = new List<ArenaEnemy>();
     readonly List<ArenaEnemy> tokens = new List<ArenaEnemy>();
-    public int PlayerSwings { get; private set; }
-    public bool PlayerSwingHeavy { get; private set; }
 
     public WaveKind Wave { get; private set; }
     public int WaveSeed { get; private set; } = 1;
@@ -52,7 +50,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         BuildYard();
         Fx = CombatFx.Create(transform);
         Player = ArenaPlayer.Create(this, PlayerStart, 0);
-        Player.Swung += (hand, heavy) => { PlayerSwings++; PlayerSwingHeavy = heavy; };
+        Player.Moved += m => { for (int i = 0; i < Enemies.Count; i++) if (Enemies[i]) Enemies[i].See(m); };
         Player.Note += Note;
         SelectLoadout(0, 0);
         Cursor.lockState = CursorLockMode.Locked;

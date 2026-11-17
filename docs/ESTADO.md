@@ -3,7 +3,7 @@
 Actualizado: 2026-11-17. Es el punto de partida para retomar en una conversación nueva. El detalle de cada tanda está en [TRABAJO_NOCTURNO.md](TRABAJO_NOCTURNO.md).
 
 ## Dónde estamos
-Pre-alfa. El prototipo corre en Unity y el autor lo probó por primera vez el 2026-11-17: le gustó cómo se ve. Pruebas: 123 de reglas y 35 en modo Play, en verde. Todo está en commits.
+Pre-alfa. El prototipo corre en Unity y el autor lo probó por primera vez el 2026-11-17: le gustó cómo se ve. Pruebas: 133 de reglas y 35 en modo Play, en verde. Hecho también el lote 1 de IA de enemigos (pericia, memoria corta, parry solo a pesados, finta del jugador; guía en `borradores/ia_enemigos.md`), sin probar a mano por el autor. Todo está en commits.
 
 Construido:
 - Sala del gremio y 18 tipos de mueble procedurales, con estilo por gremio; modo construcción con piezas funcionales y decorativas.
@@ -34,6 +34,8 @@ Construido:
 
 ## Ideas anotadas, sin implementar
 En [borradores/estilos_de_arma.md](borradores/estilos_de_arma.md): triángulo de daño y penetración de armadura; cuatro formas de empuñar; Espadachín; maestría dual oculta para cualquier clase; ballesta de mano y de muñeca; hoja oculta; sigilo con indicios y por nivel de habilidad; pasivas generales (Percepción, Sistema inmune, Ignífugo); puntos débiles, crítico y rotura de armadura; derribos y gigantes; terreno que frena; enemigos con clase.
+
+Animación procedural (aprobado por el autor el 2026-11-17, ver DECISIONES.md): primero una tanda chica de IK de dos huesos y reacciones al golpe guiadas por el forcejeo, **antes de las habilidades**; después locomoción procedural y FABRIK para colas, cuellos y tentáculos con los enemigos nuevos; ragdoll solo cosmético.
 
 Decidido para una actualización posterior al lanzamiento: armas de cristal de núcleo y la clase Artillero.
 

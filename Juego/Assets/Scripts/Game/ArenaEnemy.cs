@@ -5,12 +5,15 @@ public enum EnemyState { Spawning, Engage, Windup, Strike, Recover, Flinch, Stag
 
 // One enemy in the arena: its numbers come from its EnemySpec (Core), its looks from an EnemyBody, and this decides what it does.
 // Approach, circle while another attacks (two attack tokens for the whole arena), wind up with a clear telegraph, strike, recover.
-// Goblins raise their guard now and then and punish a heavy that missed; dagger goblins and the chief parry; wolves flank and
-// lunge; agile ones sidestep; cowards flee and call another; the chief blows his horn at half health.
+// How it answers what the player does is decided in Core (EnemyMind: Pericia, memory, reads) and executed here: a raised guard,
+// a sidestep or a step back, a parry against heavies, a strike. Goblins punish a heavy that missed; wolves flank and lunge;
+// cowards flee and call another; the chief blows his horn at half health.
 // Moved by code on the floor plane: no physics, no colliders, kept inside the arena and apart from each other.
 public sealed class ArenaEnemy : MonoBehaviour
 {
     const float SpawnTime = 0.6f, CorpseTime = 2.5f, GlintBefore = 0.25f, BlockTime = 0.9f, ParryStanceTime = 0.45f, DodgeTime = 0.3f, KnockDecay = 25;
+    const float DodgeDistance = 1.7f;   // a sidestep or a step back
+    const float ChargeParryHold = 1.6f; // a parry readied against a charge waits this long at most for the release
 
     public EnemySpec Spec { get; private set; }
     public float Health { get; private set; }
@@ -29,6 +32,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     public bool HasToken { get; private set; }
     public string Name { get; private set; }
     public EnemyBody Body => body;
+    public EnemyMind Mind { get; private set; }
 
     ArenaBootstrap arena;
     EnemyBody body;
@@ -38,8 +42,9 @@ public sealed class ArenaEnemy : MonoBehaviour
     MeshRenderer[] renderers;
     Material[] originals;
     Material flashMaterial;
-    float stateLength, yaw, cooldownUntil, strafe = 1, strafeSwitchAt, guardCooldownUntil, parryCooldownUntil, dodgeCooldownUntil, flashUntil, lastLightHitAt;
-    int lightHitsInRow, seenSwing;
+    float stateLength, yaw, cooldownUntil, strafe = 1, strafeSwitchAt, flashUntil, pendingAt;
+    EnemyResponse pending;
+    Habit pendingRead;
     bool hitDone, fled, called, riposte;
     Vector3 knock, lungeFrom, lungeTo, dodgeVelocity, landing;
     System.Random rng;
@@ -65,7 +70,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         e.originals = new Material[e.renderers.Length];
         for (int i = 0; i < e.renderers.Length; i++) e.originals[i] = e.renderers[i].sharedMaterial;
         e.flashMaterial = ProceduralMesh.MaterialFor(Color.white, 0, new Color(2.2f, 2.2f, 2.2f), false);
-        e.seenSwing = arena.PlayerSwings;
+        e.Mind = new EnemyMind(spec, e.rng);
         e.cooldownUntil = Time.time + 0.6f + (float)e.rng.NextDouble() * 1.2f; // staggered first attacks
         e.strafe = e.rng.Next(2) == 0 ? -1 : 1;
         e.Enter(EnemyState.Spawning, SpawnTime);
@@ -98,7 +103,13 @@ public sealed class ArenaEnemy : MonoBehaviour
         var toPlayer = player.transform.position - pos;
         toPlayer.y = 0;
         float distance = toPlayer.magnitude;
-        ReactToSwings(player, distance);
+        if (Spec.Species == Species.Wolf) Mind.SetPackmates(Packmates());
+        if (pending != EnemyResponse.None && Time.time >= pendingAt)
+        {
+            var r = pending;
+            pending = EnemyResponse.None;
+            if (State == EnemyState.Engage && !Passive) Respond(r, player, toPlayer, distance);
+        }
 
         switch (State)
         {
@@ -250,36 +261,56 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (p.sqrMagnitude < keep * keep && p.sqrMagnitude > 1e-6f) transform.position += p.normalized * (keep - p.magnitude);
     }
 
-    // The player started a blow: a goblin may raise its guard, a dagger goblin or the chief may try a parry, an agile one sidesteps.
-    void ReactToSwings(ArenaPlayer player, float distance)
+    // Wolves of its kind close by, for the live pack Pericia.
+    int Packmates()
     {
-        if (arena.PlayerSwings == seenSwing) return;
-        seenSwing = arena.PlayerSwings;
-        if (Passive || State != EnemyState.Engage || distance > 3.2f) return;
+        int n = 0;
+        foreach (var o in arena.Enemies)
+            if (o && o != this && o.Alive && o.Spec.Species == Species.Wolf && (o.transform.position - transform.position).sqrMagnitude <= EnemyAiTuning.PackRadius * EnemyAiTuning.PackRadius) n++;
+        return n;
+    }
+
+    // The arena tells every enemy what the player visibly did; Core decides the answer, this carries it out after its reaction delay.
+    public void See(PlayerMove move)
+    {
+        if (!Alive || Passive || State == EnemyState.Spawning) return;
+        var player = arena.Player;
         var toPlayer = player.transform.position - transform.position;
         toPlayer.y = 0;
-        if (Vector3.Angle(Facing, toPlayer) > 60 || Vector3.Angle(player.Forward, -toPlayer) > 45) return; // only what comes at its face
-        double roll = rng.NextDouble();
-        bool heavy = arena.PlayerSwingHeavy;
-        if (Spec.CanParry && !heavy && Time.time >= parryCooldownUntil && (Spec.IsBoss ? lightHitsInRow >= 2 : roll < 0.3))
+        if (Vector3.Angle(Facing, toPlayer) > EnemyAiTuning.SightAngle) return; // only what it sees
+        bool inReach = toPlayer.magnitude <= EnemyAiTuning.ReactRange && Vector3.Angle(player.Forward, -toPlayer) <= 45; // coming at its face
+        var r = Mind.See(move, Time.timeAsDouble, inReach);
+
+        // A parry readied against the charge: the release starts the real window. A bitten feint leaves it standing there,
+        // its answer spent (cooldown included) on a blow that never comes: open to a basic.
+        if (State == EnemyState.ParryStance && move is PlayerMove.Heavy or PlayerMove.Feint) stateLength = Mathf.Min(stateLength, StateTime + ParryStanceTime);
+        if (r.Read == Habit.Feint && !r.Correct) arena.Note($"{Name} mordió la finta");
+        if (r.Response == EnemyResponse.None) return;
+        pending = r.Response;
+        pendingRead = r.Read;
+        pendingAt = Time.time + r.Delay;
+    }
+
+    void Respond(EnemyResponse r, ArenaPlayer player, Vector3 toPlayer, float distance)
+    {
+        var away = toPlayer.sqrMagnitude > 1e-6f ? toPlayer.normalized : Facing;
+        switch (r)
         {
-            parryCooldownUntil = Time.time + 4; // never two parries within 4 s (enemigos.md §1.2)
-            Enter(EnemyState.ParryStance, ParryStanceTime);
-            ShowGlint(new Color(0.6f, 0.85f, 1f));
-            return;
-        }
-        if (Spec.CanDodge && Time.time >= dodgeCooldownUntil && roll < (Spec.Has(EnemyTrait.Agile) ? 0.45 : 0.22))
-        {
-            dodgeCooldownUntil = Time.time + 3;
-            var side = Quaternion.Euler(0, rng.Next(2) == 0 ? 90 : -90, 0) * toPlayer.normalized;
-            dodgeVelocity = side * (1.7f / DodgeTime);
-            Enter(EnemyState.Dodge, DodgeTime);
-            return;
-        }
-        if (Spec.CanBlock && !Spec.IsBoss && Time.time >= guardCooldownUntil && roll < 0.35)
-        {
-            guardCooldownUntil = Time.time + 2.5f;
-            Enter(EnemyState.Block, BlockTime);
+            case EnemyResponse.Guard: Enter(EnemyState.Block, BlockTime); break;
+            case EnemyResponse.Sidestep:
+            case EnemyResponse.StepBack:
+                dodgeVelocity = (r == EnemyResponse.StepBack ? -away : Quaternion.Euler(0, rng.Next(2) == 0 ? 90 : -90, 0) * away) * (DodgeDistance / DodgeTime);
+                Enter(EnemyState.Dodge, DodgeTime);
+                break;
+            case EnemyResponse.Parry:
+                Enter(EnemyState.ParryStance, player.Current == ArenaPlayer.Action.Charge ? ChargeParryHold : ParryStanceTime);
+                ShowGlint(new Color(0.6f, 0.85f, 1f));
+                break;
+            case EnemyResponse.Strike:
+                if (distance > Spec.PreferredRange + 1.2f || Spec.Weapon == GoblinWeapon.Bow) return;
+                int crush = pendingRead == Habit.Turtle ? System.Array.FindIndex(Spec.Combos, c => c[0].GuardCrush) : -1;
+                StartCombo(crush >= 0 ? crush : rng.Next(Spec.Combos.Length), 0.6f, true);
+                break;
         }
     }
 
@@ -465,12 +496,12 @@ public sealed class ArenaEnemy : MonoBehaviour
         var toAttacker = from - transform.position;
         toAttacker.y = 0;
         bool behind = Vector3.Angle(Facing, toAttacker) > 110;
-        if (State == EnemyState.ParryStance && !b.Heavy && !projectile && !behind)
+        if (State == EnemyState.ParryStance && b.Heavy && !projectile && !behind) // only heavies are parried, by anyone
         {
             glint.gameObject.SetActive(false);
             arena.Player.GetParried();
             arena.Floating(this, "¡parry!", new Color(0.6f, 0.85f, 1f));
-            arena.Note($"{Name} hizo parry a tu golpe");
+            arena.Note($"{Name} hizo parry a tu pesado");
             riposte = true;
             stateLength = StateTime + 0.15f;
             return;
@@ -484,13 +515,6 @@ public sealed class ArenaEnemy : MonoBehaviour
         var hitPoint = Center + toAttacker.normalized * Radius * 0.8f;
         if (wound.Deflected) arena.Fx.Deflect(hitPoint, toAttacker.normalized);
         else arena.Fx.Impact(hitPoint, -toAttacker.normalized + Vector3.up * 0.3f, b.Heavy, Spec.Species == Species.Slime, Spec.Element);
-
-        if (!b.Heavy)
-        {
-            lightHitsInRow = Time.time - lastLightHitAt < 2 ? lightHitsInRow + 1 : 1;
-            lastLightHitAt = Time.time;
-        }
-        else lightHitsInRow = 0;
 
         if (Health <= 0) { Die(); return; }
 

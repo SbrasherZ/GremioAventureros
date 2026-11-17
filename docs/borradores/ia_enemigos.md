@@ -291,3 +291,21 @@ Cada jefe empieza con su juego básico y tiene una lista de la que elige según 
 | 11 | ¿La dificultad propia de la mazmorra mueve la pericia? | **Sí, de −5 a +8.** Las mazmorras más caras tienen enemigos más listos, no solo más fuertes |
 | 12 | Cómo hace finta el jugador | **Cancelar la carga del pesado con paso rápido o guardia.** Sin botón nuevo |
 | 13 | Reescribir en enemigos.md el parry a básicos del Hobgoblin, Astuto y Capitán hobgoblin (§3, §4.2, §7.2) | **Sí**: pasan a "bloquea o se aparta de los básicos repetidos; parry a los pesados" |
+
+---
+
+## 11. Correcciones e ideas del autor tras leer la guía (2026-11-17)
+
+Decidido (ver DECISIONES.md): nombre Pericia; el número no se ve; parry enemigo solo a pesados; finta = cancelar la carga; la vida del jefe **no** se baja (anula la recomendación 7); Astuto = +15 de pericia y fintas; el instinto de la especie no depende de la pericia.
+
+Cambios a esta guía, pendientes de detallar:
+- **Desaprender un engaño** (cambia §6.4): si el jefe deja de ver durante un tiempo el hábito que aprendió, entiende que fue un engaño y lo descarta. Sin esto, el grupo abusaría enseñándole cosas falsas antes o al inicio del combate. Qué tan rápido se da cuenta depende de qué tan listo sea.
+- **Órdenes del líder** (§5.1): las da con un gesto de la mano y **apartándose primero** de la zona de golpes; no ordena mientras le están pegando.
+- **Señal de aprendizaje** (cambia §6.5): un signo de exclamación o gesto que indique que aprendió algo, **sin decir qué**.
+- **Instinto aparte de la pericia**: habrá slimes rápidos que den pasos rápidos aunque sean brutos.
+- **Lobos**: sin parry y sin bloqueo. Se centran en moverse: saltos largos, saltar por encima del jugador para atacar por detrás, morder las piernas, ir al cuello, además de los ataques comunes.
+- **Ataque de manada**: si un lobo te muerde una pierna y otro la otra, te tiran o al menos te desestabilizan. Entra en el forcejeo.
+- **Cansancio**: cuanta menos vida tenga el jugador, más fácil es tirarlo. Entra en el forcejeo.
+- **Guardia y parry con dirección**: el bloqueo debe mirar hacia donde viene el arma (de arriba, de un costado), no solo hacia el enemigo. Una guardia mal orientada gasta más vigor; llegar a cero de vigor defendiendo rompe la guardia y deja desestabilizado. El parry apunta al arma del contrincante.
+- **Enemigos ocultos**: como la pericia no se ve, puede haber enemigos que parecen comunes y no lo son.
+- **Límite de la guardia con dirección (autor, 2026-11-17)**: no debe volverse un juego de elegir dirección en cada golpe. Los básicos son básicos, sin dirección. Solo el **pesado** puede variar (de arriba a la cabeza, que es punto débil; de un costado) y debe leerse por cómo se prepara el arma, para que el jugador entienda hacia dónde hacer guardia. Tanda propia, después del lote 1.
