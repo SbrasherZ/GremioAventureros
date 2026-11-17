@@ -710,3 +710,9 @@ Un grupo típico de 4: Caballero + Sanador + dos de daño (uno cuerpo a cuerpo, 
 | 15 | ¿Puede la variante de vía anticipar a sus especializaciones? | **Sí, levemente**, solo en lo que tienen en común sus dos especializaciones (Engaño insinúa veneno, Pacto insinúa al ente). La base no anticipa nada. |
 | 16 | ¿La vía Juramento del Caballero usa maná? | **Sí**, en las variantes de juramento: libera el vigor para bloquear y prepara la luz y la oscuridad de Paladín y Caballero oscuro. |
 | 17 | ¿El dominio se limita en PvP y con mentor? | **Sí**: en duelos, torneos y misiones de ascenso con mentor, el dominio efectivo no supera el que corresponde al tier. |
+
+## Idea sin aprobar: requisitos como componente (autor, 2026-11-17)
+- Una habilidad puede llevar **requisitos de activación**: hacer 3 pasos rápidos; 2 pasos rápidos y un golpe por la espalda; 3 pasos rápidos y 2 básicos para que el tercer básico salga muy potenciado o empuje.
+- El requisito puede ser un **estado**: que el arma esté encendida en fuego, lo que obliga a usar antes la habilidad que la enciende.
+- **Se eligen al crear o entrenar la habilidad**: cuantos más requisitos, más fuerte el ataque. El costo se paga con destreza del jugador al manejar su personaje.
+- Encaja como un componente más de la receta, junto a los que ya existen.

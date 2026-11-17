@@ -338,3 +338,24 @@ Los modificadores cuestan **0 clips**: cambian números, reglas y combos sobre c
 - **Área ×2 de HABILIDADES.md**: F tiene manadas de 3-6 (goblins, lobos) y slimes en grupo. Coincide con el riesgo 3 de ese documento: vigilar Remolino, Orbe y Aguacero.
 - **Sin estado nuevo**: las redes de araña y el suelo pegajoso del slime se describen como "inmovilizar" y "−30 % movimiento"; no son estados de la tabla. Se proponen como efectos de terreno (no se curan, se salen), para no agregar estados.
 - **Esqueletos y la luz**: el Sanador base solo tiene Chispa de Alba como daño de luz. Si las catacumbas abundan en E, el Sanador será casi obligatorio allí. Bien como identidad de bioma, mal si es el único bioma de E.
+
+## IA de combate con medidor de pericia (idea del autor, 2026-11-17)
+Sin aprobar; anotado tal como lo dictó. El autor lo llamó "presteza"; nombre por decidir.
+- **Cada enemigo tiene un medidor** que dice qué tan bueno es peleando. Un goblin básico con 1 pega y a veces se defiende; un bandido esquiva, hace fintas, confunde, hace parry y sabe cuándo aguantar con el escudo.
+- **Lee al jugador**: si le llueven básicos, bloquea más o se mueve a los costados y hace pasos rápidos. Si el jugador abusa de los pesados o está cargando uno, puede hacerle parry, con probabilidad según su destreza.
+- **No siempre acierta**, y se lo puede engañar con fintas.
+- **Por inteligencia de la especie**: goblins básicos no piensan; hobgoblins, bandidos y razas inteligentes sí.
+- Los enemigos hacen parry a los pesados, igual que el jugador; a los básicos responden bloqueando o esquivando.
+
+### Agregados a la pericia (autor, 2026-11-17)
+- **Escala de 1 a 100**, para tener más grano en las probabilidades. Referencias del autor: goblin 5 a 10; lobo 15 a 20, menos si va solo y más en manada; un jefe lobo bastante más arriba.
+- **La pericia es del individuo, no de la especie**: hay bandidos tan torpes como un goblin, bandidos especializados y bandidos líderes.
+- **Objetivo**: que el jugador tenga que estudiar cómo pelea cada enemigo y qué tan listo es, y decidir cuándo revelar sus movimientos fuertes.
+
+## Jefes que aprenden (idea del autor, 2026-11-17)
+Sin aprobar. Referencia: un juego tipo cacería donde seis jugadores enfrentan a un jefe que los estudia.
+- El jefe **observa a cada jugador**: cómo se mueve y qué habilidades usa. Cada habilidad que ve, la estudia y se adapta.
+- **Cada pelea es distinta**, y es más difícil cuanto más tarda el grupo: cuantas más cartas muestran, más peligroso se vuelve.
+- Se hace más fuerte **en estrategia, no en poder**.
+- Vale para todo tipo de jefe: humanoide simple, jefe grande, bestia.
+- Consecuencia buscada: los movimientos potentes (los que se cargan o piden movilidad) conviene guardarlos; no deben poder usarse como sorpresa gratuita todo el tiempo.
