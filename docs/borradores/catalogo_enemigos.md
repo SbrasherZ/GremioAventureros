@@ -604,3 +604,12 @@ Ejemplos:
 6. **Escalones.** ¿Los cuatro nombres (común, élite, señor, soberano) y el hecho de que todas las familias tengan soberano? Propongo que solo algunas, al principio.
 7. **Aberraciones, demonios, feéricos y dragones** están en forma corta o sin contenido; ¿cuáles se amplían primero a 5 variantes por especie?
 8. **Quién manifiesta maná.** Si toda criatura tiene maná y pocas lo manifiestan, hace falta decidir qué variantes de este catálogo lo hacen (las de columna Hab.) y por qué. Depende de lo pendiente en `magia_lore.md`.
+
+## 6. Respuestas del autor (2026-11-17, segunda tanda) — pendiente de integrar arriba
+- **Estructura aceptada** ("sí, está bien así"), incluidos los escalones.
+- **Rey Demonio:** cada temporada es un demonio cualquiera de la familia Demonios, de cualquier especie, pero totalmente poderoso: un enemigo que evolucionó. Lo es hasta que lo derrotan. Choca con `MUNDO.md`, que lo define como el nombre de la Sima, sin cuerpo: hay que ponerlos de acuerdo.
+- **Reyes de cada familia:** rey bestia, rey feérico, rey elemental, rey no-muerto... Su poder e influencia no se comparan con los del Rey Demonio. Los reyes humanoides son los típicos: influyentes y ricos, con castillos, no necesariamente fuertes; algunos sí (un rey elfo bueno con la magia, algún rey humano que pelea o hace magia). Es lore, no sistema.
+- **Evolución por tier, sin recolores:** un lobo de tier F es un lobo común; en tier B será un lobo elemental, un lobo feérico, un hombre lobo. Las variantes fuertes son criaturas distintas, no el mismo modelo con otro color.
+- **Mezcla de familias, como los tipos de Pokémon:** una criatura puede tener dos familias y recibe las pasivas de las dos, así que tiene más pasivas que una de una sola familia. Ejemplos del autor: goblin zombi (humanoide + no-muerto), demonio no-muerto, dragón no-muerto, dragón demonio, lobo feérico (bestia + feérico, un lobo con poderes de la naturaleza). Implica que **cada familia da pasivas propias**: falta escribirlas.
+- **Dríadas:** feérico + plantoide.
+- **Armaduras vivientes:** constructos.
