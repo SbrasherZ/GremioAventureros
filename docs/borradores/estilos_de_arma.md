@@ -71,3 +71,8 @@ Reemplazaría a la idea de una clase oculta de "hojas gemelas" solo para el Guer
 - **Los cascos y protecciones cubren el punto débil** y mitigan ese daño, en jugadores y en enemigos.
 - **Las armaduras pueden romperse en medio del combate**, las del enemigo y las del jugador, dejando el punto débil expuesto.
 - **Enemigos gigantes**: para llegar a su punto débil hay que saltar o treparlos. Propuesta del asistente, más barata como primer paso: romperles las piernas o derribarlos para que la cabeza quede al alcance; trepar queda para más adelante.
+
+## Derribos, gigantes y terreno (autor, 2026-11-17)
+- **Derribar**: castigar mucho las piernas o romperle la guardia a un enemigo grande lo hace arrodillarse o caer, y deja la cabeza al alcance.
+- **Subirse al enemigo**: en enemigos gigantes, los hombros funcionan como un piso donde un jugador puede pararse y golpear la cabeza. El enemigo puede sacudírselo o agarrarlo y tirarlo al suelo; caer bien evita el daño. Es más barato que trepar, porque usa una plataforma y no una animación de escalada.
+- **Terreno que cambia**: zonas que frenan, creadas por habilidades: lodo o arenas movedizas de un mago, una flecha que deja hiedra que ralentiza. Entra en el sistema de recetas como forma "área en el suelo" con efecto de lentitud.
