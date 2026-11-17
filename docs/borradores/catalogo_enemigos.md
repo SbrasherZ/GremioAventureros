@@ -404,3 +404,7 @@ Ejemplos:
 - **Demonios:** familia propia (duda 2 resuelta).
 - **Slimes:** no son bestias (las bestias son animales reconocibles: jabalí, serpiente, araña, murciélago, lobo) ni van en Naturaleza. Van en una familia nueva de criaturas de fantasía que no son animales, junto con otros enemigos que no se parecen a los slimes. Sin nombre todavía.
 - **Nombre de la familia de naturaleza:** sin decidir.
+- **Manaformes** (decidido): familia de los slimes y de las criaturas de fantasía parecidas, que no son animales. Se irá llenando después. Descartados: "magibestias" (se asocia a otra obra), "amorfos" (suena a deforme) y "nacidos del maná" (largo; las familias llevan nombres de una palabra).
+- **Aberraciones:** el autor la nombró como otra familia, para lo deforme. Sin contenido todavía.
+- **Propuesto, sin confirmar:** separar Naturaleza en **Plantoides** (setas, treants) y **Constructos** (gólems, armaduras vivientes).
+- Pendiente: rehacer el árbol y las tablas de arriba con estas familias: Humanoides, Bestias, Plantoides, Constructos, Manaformes, No-muertos y corruptos, Demonios, Aberraciones.
