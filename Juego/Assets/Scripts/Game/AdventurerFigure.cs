@@ -17,6 +17,7 @@ public partial class AdventurerFigure : MonoBehaviour
     const float HipY = 0.92f, SpineY = 0.95f, WaistY = 1.0f, ShoulderY = 1.445f, NeckY = 1.56f, ArmReach = 0.6f;
     const float MaxSwing = 26, StepLength = 0.72f, RootHeight = 1;
     const float MinTilt = 32, ShieldTurn = 20; // degrees: blades carried low lean back at least this much; shields turn this far forward
+    const float CombatGripAngle = 80;          // degrees a fighting goblin's mace or dagger points forward from back up the arm (90: square to it)
 
     Transform body, hips, torso, head, flapFront, flapBack, tagRoot;
     readonly Transform[] arms = new Transform[2], legs = new Transform[2], hands = new Transform[2], handMeshes = new Transform[2]; // 0 right (main), 1 left
@@ -344,6 +345,9 @@ public partial class AdventurerFigure : MonoBehaviour
 
     Quaternion ArmRest(int hand) => Quaternion.Euler(-armPose[hand], 0, armRoll[hand]);
 
+    // A shield's turn in body space with the arm at rest: its face out to the side and a little forward.
+    static Quaternion ShieldWant(int hand) => Quaternion.AngleAxis(-(hand == 0 ? 1 : -1) * (90 + ShieldTurn), Vector3.up);
+
     void Hold(Weapon w, int hand)
     {
         // Ready to fight: a bow in hand instead of slung, a spear levelled at the hip.
@@ -396,8 +400,8 @@ public partial class AdventurerFigure : MonoBehaviour
                 Pose(hand, carry);
                 anchor = Rigged ? hands[hand] : arms[hand]; // with an elbow: strapped to the hand, which keeps the straight arm's turn
                 float outward = hand == 0 ? 1 : -1;
-                want = Quaternion.AngleAxis(-outward * (90 + ShieldTurn), Vector3.up); // its face out to the side and a little forward
-                at = new Vector3(outward * 0.07f, Rigged ? ArmReach - 0.42f : -0.42f, 0.03f);
+                want = ShieldWant(hand);
+                at =new Vector3(outward * 0.07f, Rigged ? ArmReach - 0.42f : -0.42f, 0.03f);
                 grip = new Vector3(0, Mathf.Max(0, w.Length / 2 - 0.55f), 0);
                 t.SetParent(anchor, false);
                 t.localRotation = Quaternion.Inverse(ArmRest(hand)) * want;
@@ -425,6 +429,13 @@ public partial class AdventurerFigure : MonoBehaviour
                 {
                     want = Quaternion.identity; // upright on the palm, held out in front
                     grip = Vector3.zero;
+                }
+                else if (combatCarry)
+                {
+                    // Ready to fight (the arena's goblins): gripped in the fist, the head or blade out of the thumb side, forward and a
+                    // little up from the arm. Raising the arm then lifts the head over the shoulder and the swing brings it down first.
+                    grip = new Vector3(0, -Mathf.Max(0.04f, w.GripLength * 0.5f), 0);
+                    want = Quaternion.AngleAxis(CombatGripAngle, Vector3.right) * Quaternion.AngleAxis(hand == 0 ? 90 : -90, Vector3.up);
                 }
                 else
                 {

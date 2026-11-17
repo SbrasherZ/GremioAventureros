@@ -309,3 +309,15 @@ Cambios a esta guía, pendientes de detallar:
 - **Guardia y parry con dirección**: el bloqueo debe mirar hacia donde viene el arma (de arriba, de un costado), no solo hacia el enemigo. Una guardia mal orientada gasta más vigor; llegar a cero de vigor defendiendo rompe la guardia y deja desestabilizado. El parry apunta al arma del contrincante.
 - **Enemigos ocultos**: como la pericia no se ve, puede haber enemigos que parecen comunes y no lo son.
 - **Límite de la guardia con dirección (autor, 2026-11-17)**: no debe volverse un juego de elegir dirección en cada golpe. Los básicos son básicos, sin dirección. Solo el **pesado** puede variar (de arriba a la cabeza, que es punto débil; de un costado) y debe leerse por cómo se prepara el arma, para que el jugador entienda hacia dónde hacer guardia. Tanda propia, después del lote 1.
+
+## 12. Un pesado por enemigo (autor, 2026-11-17, tras probar la arena)
+Decidido:
+- **Cada enemigo cuerpo a cuerpo tiene un único ataque pesado**, que es el que se puede desviar con parry. También los de garras y dagas.
+- **Sin indicador de "esto es un pesado"**: se reconoce por la postura y la preparación del golpe. Estudiar a los enemigos es parte del juego; habrá jugadores que sepan más y hagan de maestros o tutores.
+- **Slime**: su ataque de cargar y saltar es el pesado.
+- **A distancia**: el arquero puede cargar el arco; la ballesta, la ballesta pesada y la de repetición no tienen pesado. Los magos tampoco por ahora.
+
+Para más adelante, sin implementar:
+- **Slimes rápidos**: mucha más agilidad y saltos, difíciles de alcanzar. Básico: se acerca y da un cabezazo rápido, sin tiempo de reacción. Pesado: se acerca, carga y sale derecho como una flecha al pecho, rápido, en vez del salto en curva.
+- **Habilidades con etiqueta ligero o pesado**: una habilidad marcada como pesada se puede desviar con parry; más difícil que un golpe, pero posible. Habrá también habilidades defensivas.
+- **Ballestas del jugador**: con clic derecho se apunta mejor, como con una mira. Es lo propio de las ballestas.

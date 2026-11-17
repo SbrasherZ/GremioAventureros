@@ -292,6 +292,22 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(Element.Nature, CombatRules.Opposite(Element.Lightning));
         }
 
+        // Only the chief carries a shield: a shot from its front stops there unless it is open; flank, back, melee or open, it lands.
+        [Test]
+        public void AShieldFacingAShotStopsItUnlessOpen()
+        {
+            var chief = new EnemySpec { Species = Species.HobgoblinChief };
+            Assert.IsTrue(CombatRules.ShieldStopsShot(chief, true, 0, false));
+            Assert.IsTrue(CombatRules.ShieldStopsShot(chief, true, CombatTuning.ShieldCoverAngle, false));
+            Assert.IsFalse(CombatRules.ShieldStopsShot(chief, true, CombatTuning.ShieldCoverAngle + 1, false), "from the flank");
+            Assert.IsFalse(CombatRules.ShieldStopsShot(chief, true, 170, false), "from behind");
+            Assert.IsFalse(CombatRules.ShieldStopsShot(chief, true, 0, true), "mid-attack or staggered");
+            Assert.IsFalse(CombatRules.ShieldStopsShot(chief, false, 0, false), "melee goes through DamageTo");
+            foreach (var w in new[] { GoblinWeapon.Club, GoblinWeapon.Spear, GoblinWeapon.Daggers, GoblinWeapon.Bow })
+                Assert.IsFalse(CombatRules.ShieldStopsShot(new EnemySpec { Species = Species.Goblin, Weapon = w, Trait = EnemyTrait.Armoured }, true, 0, false), $"{w}: no shield");
+            Assert.IsFalse(CombatRules.ShieldStopsShot(Plain(Species.Wolf), true, 0, false));
+        }
+
         [Test]
         public void PoiseBreaksIntoAStaggerAndRecoversAfterAPause()
         {
@@ -487,6 +503,110 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(30 * CombatTuning.GrimoireManaFactor, CombatRules.SkillManaCost(grimoire, 30), 1e-4);
             Assert.AreEqual(30, CombatRules.SkillManaCost(new Loadout(wand, orb), 30), 1e-4);
             Assert.AreEqual(CombatRules.HeavyManaCost(new Loadout(wand), 2) * CombatTuning.GrimoireManaFactor, CombatRules.HeavyManaCost(grimoire, 2), 1e-4);
+        }
+
+        // ---------- Enemy vigor ----------
+
+        // Pools by species and size; heavies cost more than basics, shots nothing, the chief's charge most; and any combo can be
+        // done from full with breath to spare, so exhaustion comes from pressure, not from one combo.
+        [Test]
+        public void EnemiesHaveVigorByKindAndSizeAndPayForTheirBlows()
+        {
+            var chief = new EnemySpec { Species = Species.HobgoblinChief };
+            Assert.Less(Plain(Species.Slime).MaxVigor, Plain(Species.Goblin).MaxVigor);
+            Assert.Less(Plain(Species.Goblin).MaxVigor, Plain(Species.Wolf).MaxVigor);
+            Assert.Greater(chief.MaxVigor, Plain(Species.Wolf).MaxVigor * 1.5f);
+            Assert.Greater(new EnemySpec { Species = Species.Goblin, Weapon = GoblinWeapon.Club, Trait = EnemyTrait.Brutish }.MaxVigor, Plain(Species.Goblin).MaxVigor, "a bigger body");
+            Assert.Less(new EnemySpec { Species = Species.Slime, Small = true }.MaxVigor, Plain(Species.Slime).MaxVigor);
+
+            var spear = EnemyCatalog.GoblinCombos(GoblinWeapon.Spear);
+            Assert.Greater(CombatRules.EnemyVigorCost(spear[1][0]), CombatRules.EnemyVigorCost(spear[0][0]), "the charged thrust costs more than a thrust");
+            Assert.AreEqual(0, CombatRules.EnemyVigorCost(EnemyCatalog.GoblinCombos(GoblinWeapon.Bow)[0][0]), "shots are free, as the player's");
+            Assert.AreEqual(CombatTuning.ShieldChargeVigor, CombatRules.EnemyVigorCost(EnemyCatalog.ShieldCharge));
+
+            var everyone = new[]
+            {
+                Plain(Species.Slime), new EnemySpec { Species = Species.Slime, Small = true }, new EnemySpec { Species = Species.Slime, Trait = EnemyTrait.Agile },
+                Plain(Species.Wolf), new EnemySpec { Species = Species.Wolf, Trait = EnemyTrait.Agile }, chief,
+                Plain(Species.Goblin), new EnemySpec { Species = Species.Goblin, Weapon = GoblinWeapon.Spear }, new EnemySpec { Species = Species.Goblin, Weapon = GoblinWeapon.Bow },
+                new EnemySpec { Species = Species.Goblin, Weapon = GoblinWeapon.Daggers, Trait = EnemyTrait.Agile },
+            };
+            foreach (var e in everyone)
+                foreach (var combo in e.Combos)
+                {
+                    float total = 0;
+                    foreach (var a in combo) total += CombatRules.EnemyVigorCost(a);
+                    Assert.LessOrEqual(total, e.MaxVigor * 0.75f, $"{e.Species} {e.Weapon} {e.Trait}: a whole combo from full vigor");
+                }
+        }
+
+        // An enemy's raised guard pays for every light blow it stops with the player's block maths; run dry, it breaks.
+        [Test]
+        public void AnEnemyGuardSpendsVigorPerBlockedHitAndBreaksWhenEmpty()
+        {
+            var goblin = Plain(Species.Goblin);
+            var v = new Vigor(goblin.MaxVigor);
+            var slash = new Blow(10, DamageKind.Slash, Element.None, 0, 1, false, 0);
+            var first = CombatRules.DamageTo(goblin, slash, false, false, true, v, 0);
+            Assert.AreEqual(10 * CombatTuning.EnemyGuardFactor, first.Damage, 1e-4, "a full guard lets through what it always did");
+            Assert.IsTrue(first.Deflected);
+            Assert.IsFalse(first.GuardBroken);
+            float perHit = 10 * (1 - CombatTuning.EnemyGuardFactor) * CombatTuning.WeaponVigorPerDamage;
+            Assert.AreEqual(goblin.MaxVigor - perHit, v.Current, 1e-3);
+
+            int held = 1;
+            Wound last;
+            while (!(last = CombatRules.DamageTo(goblin, slash, false, false, true, v, held * 0.1)).GuardBroken)
+            {
+                held++;
+                Assert.Less(held, 20, "the guard never broke");
+            }
+            Assert.AreEqual((int)(goblin.MaxVigor / perHit), held, "blocked hits before it gives way");
+            Assert.AreEqual(0, v.Current, 1e-4);
+            Assert.IsFalse(last.Deflected);
+            Assert.Greater(last.Damage, 10 * CombatTuning.EnemyGuardFactor, "what the vigor could not pay for gets through");
+
+            // A heavy still breaks it outright, without spending; the chief's shield is the cheaper guard.
+            var fresh = new Vigor(goblin.MaxVigor);
+            Assert.IsTrue(CombatRules.DamageTo(goblin, new Blow(10, DamageKind.Slash, Element.None, 0, 1, true, 0), false, false, true, fresh, 0).GuardBroken);
+            Assert.AreEqual(goblin.MaxVigor, fresh.Current);
+            Assert.AreEqual(CombatTuning.ShieldVigorPerDamage, CombatRules.EnemyGuard(new EnemySpec { Species = Species.HobgoblinChief }).vigorPerDamage);
+            Assert.AreEqual(CombatTuning.WeaponVigorPerDamage, CombatRules.EnemyGuard(goblin).vigorPerDamage);
+        }
+
+        // A shot on the chief's shield does no damage but wears it down; the one that empties it breaks the guard.
+        [Test]
+        public void AShotStoppedByTheShieldDrainsItsVigor()
+        {
+            var chief = new EnemySpec { Species = Species.HobgoblinChief };
+            var v = new Vigor(chief.MaxVigor);
+            var arrow = new Blow(10, DamageKind.Pierce, Element.None, 0, 20, false, 0);
+            Assert.AreEqual(DefenceResult.Blocked, CombatRules.ShieldTakesShot(arrow, v, 0));
+            Assert.AreEqual(chief.MaxVigor - 10 * CombatTuning.ShieldVigorPerDamage, v.Current, 1e-3);
+            v.Spend(v.Current - 5, 1);
+            Assert.AreEqual(DefenceResult.GuardBroken, CombatRules.ShieldTakesShot(arrow, v, 1));
+            Assert.AreEqual(0, v.Current, 1e-4);
+        }
+
+        // Enemies get their vigor back as the player does: only after a pause without spending.
+        [Test]
+        public void EnemyVigorComesBackAfterAPause()
+        {
+            float max = Plain(Species.Goblin).MaxVigor;
+            var v = new Vigor(max);
+            v.Spend(30, 0);
+            v.Tick(0.5f, CombatTuning.VigorRegenDelay - 0.1, false);
+            Assert.AreEqual(max - 30, v.Current, 1e-4, "nothing before the pause");
+            v.Tick(0.5f, CombatTuning.VigorRegenDelay + 0.1, false);
+            Assert.AreEqual(max - 30 + CombatTuning.VigorRegen * 0.5f, v.Current, 1e-3);
+        }
+
+        // An exhausted target stands less firm: the same shove that it held staggers it.
+        [Test]
+        public void AnExhaustedTargetHasLessPoiseInAShove()
+        {
+            Assert.AreEqual(ShoveResult.Held, CombatRules.Shove(10, 0, 0, 8, 10));
+            Assert.AreEqual(ShoveResult.Stagger, CombatRules.Shove(10, 0, 0, 8, 10, true));
         }
     }
 }

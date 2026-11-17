@@ -7,12 +7,16 @@ namespace AdventurersGuild.Core
     public enum PlayerMove { Basic, ChargeStart, Heavy, Feint, HeavyMissed, Dash, Guard, ShieldBash, Shot }
 
     // What an enemy reads in its memory. Feint is not a habit: it is shown when the enemy bit one.
-    public enum Habit { None, BasicSpam, Heavy, DashSpam, Turtle, Feint }
+    public enum Habit { None, BasicSpam, Heavy, DashSpam, Turtle, Feint, Kiting }
 
     // What the arena executes. Each has a visible tell there: the guard rising, the sidestep, the blue flash before a parry.
     public enum EnemyResponse { None, Guard, Sidestep, StepBack, Parry, Strike }
 
     public enum PericiaBand { Brute, Instinctive, Trained, Veteran, Master }
+
+    // How it manages its vigor (EnemyMind.Pace): fight; rest (no attacks, keeps out of reach until it has its breath back);
+    // spent (a Brute that ran dry: stands gasping, an opening).
+    public enum VigorMood { Fight, Rest, Spent }
 
     // Numbers of the enemy combat AI (docs/borradores/ia_enemigos.md §2, §3, §4, §7). Provisional.
     public static class EnemyAiTuning
@@ -40,6 +44,18 @@ namespace AdventurersGuild.Core
         public const int BossPericiaBonus = 20;
         public const int PackPericiaPerMate = 2, PackPericiaMax = 6, AlonePericiaMalus = 3;
         public const float PackRadius = 8;               // packmates within this many metres count
+
+        // Kiting (§4 "Distancia", §6.3 "Carga de cierre"): the player kept at least KitingRange away for KitingSeconds, or for
+        // KitingSecondsShooting when it saw a shot or a quick step in that time, and the chief charges; not again for ChargeCooldown.
+        public const float KitingRange = 5;
+        public const double KitingSeconds = 3, KitingSecondsShooting = 1.5, ChargeCooldown = 8;
+
+        // Vigor, as shares of its pool (EnemyMind.Pace). A Brute fights until it cannot pay for its cheapest blow, then is spent
+        // until BruteRecoverShare; Instinctive and Trained rest under TiredRestFrom until TiredResumeAt; Veteran and up back off
+        // sooner, before running dry, and come back nearly full.
+        public const float BruteRecoverShare = 0.6f;
+        public const float TiredRestFrom = 0.3f, TiredResumeAt = 0.6f;
+        public const float VeteranRestFrom = 0.45f, VeteranResumeAt = 0.85f;
     }
 
     public static class EnemyPericia
@@ -91,12 +107,15 @@ namespace AdventurersGuild.Core
         public Habit LastRead { get; private set; }
         public bool LastCorrect { get; private set; }
         public EnemyResponse LastResponse { get; private set; }
+        public VigorMood Mood { get; private set; }
 
         readonly Random rng;
         readonly List<(PlayerMove move, double at)> memory = new List<(PlayerMove, double)>();
         readonly double[] readyAt = new double[6], counterReadyAt = new double[6]; // EnemyResponse order
         bool chargeCommitted;
         double feintNotedAt = double.NegativeInfinity;
+        double farSince = double.NaN, shieldChargeReadyAt = double.NegativeInfinity;
+        bool resting;
 
         public EnemyMind(EnemySpec spec, Random rng)
         {
@@ -243,6 +262,40 @@ namespace AdventurersGuild.Core
             EnemyResponse.Sidestep or EnemyResponse.StepBack => EnemyAiTuning.DodgeCooldown,
             _ => 0,
         };
+
+        // Called every frame with the distance to the player. True when it should start its shield charge now: it can charge, it is
+        // free to (ready: not already attacking or reeling), the player has kept at range long enough and the charge is off cooldown.
+        public bool WantsCharge(double now, float distance, bool ready)
+        {
+            if (!Spec.CanCharge) return false;
+            if (distance < EnemyAiTuning.KitingRange) { farSince = double.NaN; return false; }
+            if (double.IsNaN(farSince)) farSince = now;
+            bool shooting = memory.Exists(m => (m.move == PlayerMove.Shot || m.move == PlayerMove.Dash) && m.at >= farSince);
+            if (!ready || now < shieldChargeReadyAt || now - farSince < (shooting ? EnemyAiTuning.KitingSecondsShooting : EnemyAiTuning.KitingSeconds))
+                return false;
+            shieldChargeReadyAt = now + EnemyAiTuning.ChargeCooldown;
+            farSince = double.NaN;
+            LastRead = Habit.Kiting;
+            LastCorrect = true;
+            return true;
+        }
+
+        // Called every frame with its vigor: whether it may attack now, by its band (see EnemyAiTuning, "Vigor"). cheapest: what its
+        // cheapest opener costs (EnemySpec.OpenerVigor). Each threshold has a way back higher up, so it does not flicker.
+        public VigorMood Pace(float current, float max, float cheapest)
+        {
+            float share = max > 0 ? current / max : 1;
+            if (Band == PericiaBand.Brute)
+            {
+                if (current < cheapest) resting = true;
+                else if (share >= EnemyAiTuning.BruteRecoverShare) resting = false;
+                return Mood = resting ? VigorMood.Spent : VigorMood.Fight;
+            }
+            bool veteran = Band >= PericiaBand.Veteran;
+            if (share < (veteran ? EnemyAiTuning.VeteranRestFrom : EnemyAiTuning.TiredRestFrom)) resting = true;
+            else if (share >= (veteran ? EnemyAiTuning.VeteranResumeAt : EnemyAiTuning.TiredResumeAt)) resting = false;
+            return Mood = resting ? VigorMood.Rest : VigorMood.Fight;
+        }
 
         // ---------- Memory ----------
 

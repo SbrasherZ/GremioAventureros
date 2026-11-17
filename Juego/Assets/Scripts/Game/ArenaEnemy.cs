@@ -14,9 +14,13 @@ public sealed class ArenaEnemy : MonoBehaviour
     const float SpawnTime = 0.6f, CorpseTime = 2.5f, GlintBefore = 0.25f, BlockTime = 0.9f, ParryStanceTime = 0.45f, DodgeTime = 0.3f, KnockDecay = 25;
     const float DodgeDistance = 1.7f;   // a sidestep or a step back
     const float ChargeParryHold = 1.6f; // a parry readied against a charge waits this long at most for the release
+    const float ChargeOvershoot = 1;    // metres the chief's shield charge runs past where the player stood
     // How far the body leans back from a blow, in degrees at the peak (visual only; EnemyBody.Recoil).
     const float RecoilLight = 8, RecoilHeavy = 16, RecoilDeflected = 0.5f, RecoilParried = 14;
     const float RecoilHeld = 6, RecoilPushed = 20, RecoilLaunched = 32; // a shove, by the weight contest's result
+    // Out of breath (Tiredness): shown under this share of its vigor, full at zero or spent; it then moves at this share of its pace.
+    const float TiredPoseFrom = 0.4f, TiredMoveFactor = 0.6f;
+    const float RestRing = 3.5f, VeteranRestRing = 5.5f; // metres past its preferred range it keeps while resting
 
     public EnemySpec Spec { get; private set; }
     public float Health { get; private set; }
@@ -36,6 +40,11 @@ public sealed class ArenaEnemy : MonoBehaviour
     public string Name { get; private set; }
     public EnemyBody Body => body;
     public EnemyMind Mind { get; private set; }
+    public Vigor Vigor { get; private set; }
+    public VigorMood Mood => Mind.Mood;
+    public bool Exhausted => Vigor.Current < Vigor.Max * CombatTuning.ExhaustedShare; // stands less firm against a shove
+    // 0..1, how out of breath it looks (EnemyBody poses) and how much it slows down.
+    public float Tiredness => Mood == VigorMood.Spent ? 1 : Mathf.Clamp01(1 - Vigor.Current / Vigor.Max / TiredPoseFrom);
 
     ArenaBootstrap arena;
     EnemyBody body;
@@ -64,6 +73,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         e.rng = new System.Random(spec.Seed);
         e.MaxHealth = e.Health = spec.MaxHealth;
         e.poise = new Poise(spec.PoiseMax);
+        e.Vigor = new Vigor(spec.MaxVigor);
         e.body = EnemyBody.Create(go.transform, spec);
         e.Radius = e.body.Radius;
         e.Height = e.body.Height;
@@ -107,12 +117,17 @@ public sealed class ArenaEnemy : MonoBehaviour
         toPlayer.y = 0;
         float distance = toPlayer.magnitude;
         if (Spec.Species == Species.Wolf) Mind.SetPackmates(Packmates());
+        Vigor.Tick(dt, Time.timeAsDouble, State == EnemyState.Block);
+        Mind.Pace(Vigor.Current, Vigor.Max, Spec.OpenerVigor);
         if (pending != EnemyResponse.None && Time.time >= pendingAt)
         {
             var r = pending;
             pending = EnemyResponse.None;
-            if (State == EnemyState.Engage && !Passive) Respond(r, player, toPlayer, distance);
+            if (State == EnemyState.Engage && !Passive && Mood != VigorMood.Spent) Respond(r, player, toPlayer, distance);
         }
+        // Kept at range (the chief): a shield charge. Core times it; the clock runs whatever it is doing.
+        if (Mind.WantsCharge(Time.timeAsDouble, distance, State == EnemyState.Engage && !Passive && player.Alive && Mood == VigorMood.Fight && Afford(EnemyCatalog.ShieldCharge)))
+            StartCharge();
 
         switch (State)
         {
@@ -131,8 +146,9 @@ public sealed class ArenaEnemy : MonoBehaviour
                 Turn(toPlayer, 400, dt);
                 if (StateTime >= stateLength)
                 {
-                    if (riposte) { riposte = false; StartAttack(0.5f, true); }
-                    else Enter(EnemyState.Engage, 0);
+                    bool countered = riposte && StartAttack(0.5f, true);
+                    riposte = false;
+                    if (!countered) Enter(EnemyState.Engage, 0);
                 }
                 break;
             case EnemyState.Dodge:
@@ -172,17 +188,29 @@ public sealed class ArenaEnemy : MonoBehaviour
     {
         Turn(toPlayer, 360, dt);
         if (!player.Alive || Passive) return;
-        bool ready = Time.time >= cooldownUntil;
-        if (ready && !HasToken) HasToken = arena.TakeToken(this);
         var dir = distance > 0.01f ? toPlayer / distance : Facing;
         if (Time.time >= strafeSwitchAt) { strafe = rng.Next(3) == 0 ? -strafe : strafe; strafeSwitchAt = Time.time + 1.5f + (float)rng.NextDouble() * 2; }
         var side = Quaternion.Euler(0, 90 * strafe, 0) * dir;
-        float speed = Spec.MoveSpeed;
+        float speed = Spec.MoveSpeed * Mathf.Lerp(1, TiredMoveFactor, Tiredness);
+
+        // Out of breath (EnemyMind.Pace): spent, it stands gasping; resting, it keeps out of reach, circling, until it recovers.
+        if (Mood != VigorMood.Fight)
+        {
+            ReleaseToken();
+            if (Mood == VigorMood.Rest)
+            {
+                float keep = Spec.PreferredRange + (Mind.Band >= PericiaBand.Veteran ? VeteranRestRing : RestRing);
+                Move((distance < keep ? -dir : Vector3.zero) + side * 0.5f, speed * 0.7f, dt);
+            }
+            return;
+        }
+        bool ready = Time.time >= cooldownUntil;
+        if (ready && !HasToken) HasToken = arena.TakeToken(this);
 
         // A heavy that missed leaves the player open: a goblin close by strikes at once, token or not.
-        if (Spec.Species == Species.Goblin && Spec.Weapon != GoblinWeapon.Bow && player.Whiffed && player.InHeavyRecovery && distance < Spec.PreferredRange + 1.2f)
+        if (Spec.Species == Species.Goblin && Spec.Weapon != GoblinWeapon.Bow && player.Whiffed && player.InHeavyRecovery && distance < Spec.PreferredRange + 1.2f
+            && StartAttack(0.6f, true))
         {
-            StartAttack(0.6f, true);
             arena.Note($"{Name} castiga el pesado fallido");
             return;
         }
@@ -302,6 +330,8 @@ public sealed class ArenaEnemy : MonoBehaviour
             case EnemyResponse.Guard: Enter(EnemyState.Block, BlockTime); break;
             case EnemyResponse.Sidestep:
             case EnemyResponse.StepBack:
+                if (Vigor.Current < CombatTuning.EnemyDodgeVigor) return;
+                Vigor.Spend(CombatTuning.EnemyDodgeVigor, Time.timeAsDouble);
                 dodgeVelocity = (r == EnemyResponse.StepBack ? -away : Quaternion.Euler(0, rng.Next(2) == 0 ? 90 : -90, 0) * away) * (DodgeDistance / DodgeTime);
                 Enter(EnemyState.Dodge, DodgeTime);
                 break;
@@ -310,7 +340,7 @@ public sealed class ArenaEnemy : MonoBehaviour
                 ShowGlint(new Color(0.6f, 0.85f, 1f));
                 break;
             case EnemyResponse.Strike:
-                if (distance > Spec.PreferredRange + 1.2f || Spec.Weapon == GoblinWeapon.Bow) return;
+                if (distance > Spec.PreferredRange + 1.2f || Spec.Weapon == GoblinWeapon.Bow || Mood != VigorMood.Fight) return;
                 int crush = pendingRead == Habit.Turtle ? System.Array.FindIndex(Spec.Combos, c => c[0].GuardCrush) : -1;
                 StartCombo(crush >= 0 ? crush : rng.Next(Spec.Combos.Length), 0.6f, true);
                 break;
@@ -319,28 +349,52 @@ public sealed class ArenaEnemy : MonoBehaviour
 
     // ---------- Attacking ----------
 
-    void StartAttack(float windupFactor, bool free) => StartCombo(rng.Next(Spec.Combos.Length), windupFactor, free);
+    bool StartAttack(float windupFactor, bool free) => StartCombo(rng.Next(Spec.Combos.Length), windupFactor, free);
 
-    void StartCombo(int index, float windupFactor, bool free)
+    bool Afford(EnemyAttack a) => Vigor.Current >= CombatRules.EnemyVigorCost(a);
+
+    void StartCharge()
+    {
+        combo = new[] { EnemyCatalog.ShieldCharge };
+        Step = 0;
+        if (!HasToken) HasToken = arena.TakeToken(this, true);
+        arena.Note($"{Name} carga con el escudo");
+        BeginStep(1);
+    }
+
+    bool Rushes => Attack.Id == "lunge" || Attack == EnemyCatalog.ShieldCharge; // a strike that carries the body forward
+
+    // Its shield is down: winding up, striking or recovering (the charge keeps it up until the run ends), flinching or staggered.
+    bool Open => State is EnemyState.Flinch or EnemyState.Stagger or EnemyState.Recover
+        || ((State is EnemyState.Windup or EnemyState.Strike) && Attack != EnemyCatalog.ShieldCharge);
+
+    // False when it has no combo or not the vigor for its first step.
+    bool StartCombo(int index, float windupFactor, bool free)
     {
         var combos = Spec.Combos;
-        if (combos.Length == 0) return;
-        combo = combos[Mathf.Clamp(index, 0, combos.Length - 1)];
+        if (combos.Length == 0) return false;
+        var chosen = combos[Mathf.Clamp(index, 0, combos.Length - 1)];
+        if (!Afford(chosen[0])) return false;
+        combo = chosen;
         Step = 0;
         if (free && !HasToken) HasToken = arena.TakeToken(this, true);
         BeginStep(windupFactor);
+        return true;
     }
 
     void BeginStep(float windupFactor)
     {
         Attack = combo[Step];
+        float cost = CombatRules.EnemyVigorCost(Attack);
+        if (cost > 0) Vigor.Spend(cost, Time.timeAsDouble); // a free shot does not hold back the regeneration
         float windup = Mathf.Max(0.15f, Attack.Windup * Spec.WindupFactor + Spec.WindupShift) * windupFactor;
         Enter(EnemyState.Windup, windup);
         hitDone = false;
         bool area = Attack.Radius > 0;
-        if (area || Attack.Heavy || Attack.Unblockable)
+        // A plain heavy gets no marker: the player learns it from the wind-up. A guard-crushing one keeps its orange ring.
+        if (area || Attack.GuardCrush || Attack.Unblockable)
         {
-            var c = Attack.Unblockable ? CombatFx.RedWarn : Attack.Heavy ? CombatFx.HeavyWarn : CombatFx.Warn;
+            var c = Attack.Unblockable ? CombatFx.RedWarn : Attack.GuardCrush ? CombatFx.HeavyWarn : CombatFx.Warn;
             CombatFx.Tint(marker, c);
             marker.gameObject.SetActive(true);
             marker.localScale = Vector3.one * (area ? Attack.Radius : 1.1f) / transform.localScale.x;
@@ -364,7 +418,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             PlaceMarker(landing);
         }
         else if (marker.gameObject.activeSelf) PlaceMarker(AreaCentre());
-        if (left <= GlintBefore && !glint.gameObject.activeSelf) ShowGlint(Attack.Unblockable ? CombatFx.RedWarn : Attack.Heavy ? CombatFx.HeavyWarn : CombatFx.Warn);
+        if (left <= GlintBefore && !glint.gameObject.activeSelf) ShowGlint(Attack.Unblockable ? CombatFx.RedWarn : Attack.GuardCrush ? CombatFx.HeavyWarn : CombatFx.Warn);
         if (glint.gameObject.activeSelf)
         {
             glint.position = body.WeaponPoint.position;
@@ -378,7 +432,16 @@ public sealed class ArenaEnemy : MonoBehaviour
         glint.gameObject.SetActive(false);
         Enter(EnemyState.Strike, Attack.Active);
         lungeFrom = transform.position;
-        lungeTo = Attack.Id == "hop" ? landing : Attack.Id == "lunge" ? transform.position + Facing * Attack.Reach : transform.position;
+        float rush = Attack.Reach;
+        if (Attack == EnemyCatalog.ShieldCharge)
+        {
+            // To where the player stands now and a little past, at a steady pace: a shorter run ends sooner.
+            var d = player.transform.position - transform.position;
+            d.y = 0;
+            rush = Mathf.Min(Attack.Reach, d.magnitude + ChargeOvershoot);
+            stateLength = Attack.Active * rush / Attack.Reach;
+        }
+        lungeTo = Attack.Id == "hop" ? landing : Rushes ? transform.position + Facing * rush : transform.position;
         float damage = Attack.Damage * Spec.DamageFactor;
         if (Attack.Ranged)
         {
@@ -386,7 +449,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             hitDone = true;
             arena.Fx.Whoosh(1.5f);
         }
-        else if (Attack.Id != "hop" && Attack.Id != "lunge")
+        else if (Attack.Id != "hop" && !Rushes)
         {
             hitDone = true;
             arena.Fx.Whoosh(Attack.Heavy ? 0.7f : 1f);
@@ -397,11 +460,11 @@ public sealed class ArenaEnemy : MonoBehaviour
     void Strike(ArenaPlayer player, Vector3 toPlayer, float distance, float dt)
     {
         float t = Mathf.Clamp01(StateTime / stateLength);
-        if (Attack.Id == "hop" || Attack.Id == "lunge")
+        if (Attack.Id == "hop" || Rushes)
         {
             var p = Vector3.Lerp(lungeFrom, lungeTo, Attack.Id == "lunge" ? 1 - (1 - t) * (1 - t) : t);
             transform.position = new Vector3(p.x, 0, p.z);
-            if (Attack.Id == "lunge" && !hitDone && distance < Radius + ArenaPlayer.Radius + 0.45f)
+            if (Rushes && !hitDone && distance < Radius + ArenaPlayer.Radius + 0.45f)
             {
                 hitDone = true;
                 Land(player, Attack.Damage * Spec.DamageFactor);
@@ -450,7 +513,8 @@ public sealed class ArenaEnemy : MonoBehaviour
 
     void NextStep()
     {
-        if (combo != null && Step + 1 < combo.Length && State != EnemyState.Dead)
+        // The chain goes on while it has the breath for the next step and no reason to stop (a resting mind ends it early).
+        if (combo != null && Step + 1 < combo.Length && State != EnemyState.Dead && Mood == VigorMood.Fight && Afford(combo[Step + 1]))
         {
             Step++;
             BeginStep(1);
@@ -499,6 +563,24 @@ public sealed class ArenaEnemy : MonoBehaviour
         var toAttacker = from - transform.position;
         toAttacker.y = 0;
         bool behind = Vector3.Angle(Facing, toAttacker) > 110;
+        // A resting or spent chief lets its shield arm drop: shots then land as usual.
+        if (CombatRules.ShieldStopsShot(Spec, projectile, Vector3.Angle(Facing, toAttacker), Open || Mood != VigorMood.Fight))
+        {
+            if (CombatRules.ShieldTakesShot(b, Vigor, Time.timeAsDouble) == DefenceResult.GuardBroken)
+            {
+                // The shot that empties it: the shield arm gives way, as the player's guard does at zero vigor.
+                Interrupt();
+                body.Recoil(-toAttacker, RecoilHeavy);
+                Enter(EnemyState.Stagger, CombatTuning.StaggerTime);
+                arena.Floating(this, "¡guardia rota!", new Color(1f, 0.85f, 0.3f));
+                return;
+            }
+            // Stopped by the shield: nothing gets through, the guard holds, no stagger.
+            arena.Fx.Deflect(Center + toAttacker.normalized * Radius * 0.8f, toAttacker.normalized);
+            arena.Floating(this, "bloqueado", new Color(0.75f, 0.75f, 0.8f));
+            body.Recoil(-toAttacker, RecoilLight * RecoilDeflected);
+            return;
+        }
         if (State == EnemyState.ParryStance && b.Heavy && !projectile && !behind) // only heavies are parried, by anyone
         {
             glint.gameObject.SetActive(false);
@@ -511,7 +593,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         }
         bool staggered = State == EnemyState.Stagger;
         bool guarding = State == EnemyState.Block && !behind;
-        var wound = CombatRules.DamageTo(Spec, b, behind, staggered, guarding);
+        var wound = CombatRules.DamageTo(Spec, b, behind, staggered, guarding, Vigor, Time.timeAsDouble);
         Health -= wound.Damage;
         arena.Struck(this, b, wound, behind);
         Flash(true);

@@ -33,7 +33,7 @@ namespace AdventurersGuild.Core
     public sealed class SpeciesData
     {
         public Species Species;
-        public float Health, Poise, Weight, MoveSpeed, Height, Radius, PreferredRange, AttackCooldown;
+        public float Health, Poise, Vigor, Weight, MoveSpeed, Height, Radius, PreferredRange, AttackCooldown;
         public int Xp;
         public string Teaches; // the lesson it is there for (text for the author; the HUD has it in Spanish)
         public EnemyAttack[][] Combos; // each a chain of steps; the AI picks one per attack
@@ -57,6 +57,17 @@ namespace AdventurersGuild.Core
         public float MaxHealth => Data.Health * (Has(EnemyTrait.Agile) ? 0.8f : 1) * (Has(EnemyTrait.Armoured) ? 1.4f : 1)
             * (Has(EnemyTrait.Brutish) ? 1.4f : 1) * (Small ? 0.35f : 1);
         public float PoiseMax => Data.Poise * (Has(EnemyTrait.Armoured) ? 1.5f : 1) * (Has(EnemyTrait.Brutish) ? 1.5f : 1) * (Small ? 0.5f : 1);
+        public float MaxVigor => Data.Vigor * Size; // a bigger body has more breath
+        // The cheapest first step of its combos: with less vigor than this it can start no attack (EnemyMind.Pace).
+        public float OpenerVigor
+        {
+            get
+            {
+                float min = float.MaxValue;
+                foreach (var c in Combos) min = Math.Min(min, CombatRules.EnemyVigorCost(c[0]));
+                return min == float.MaxValue ? 0 : min;
+            }
+        }
         public float MoveSpeed => Data.MoveSpeed * (Has(EnemyTrait.Agile) ? 1.25f : 1) * (Has(EnemyTrait.Armoured) ? 0.8f : 1)
             * (Has(EnemyTrait.Brutish) ? 0.9f : 1) * (Element == Element.Ice ? 0.85f : 1) * (Small ? 1.2f : 1);
         public float DamageFactor => (Has(EnemyTrait.Brutish) ? 1.4f : 1) * (Small ? 0.5f : 1);
@@ -75,6 +86,8 @@ namespace AdventurersGuild.Core
         public bool CanDodge => Has(EnemyTrait.Agile) || Species == Species.Wolf;
         public bool CanBlock => (Species == Species.Goblin && Weapon != GoblinWeapon.Bow) || IsBoss;
         public bool CanParry => (Species == Species.Goblin && Weapon == GoblinWeapon.Daggers) || IsBoss;
+        public bool HasShield => IsBoss;  // only the chief carries one (GoblinBody.Weapons)
+        public bool CanCharge => IsBoss;  // the shield charge against a player who keeps at range (EnemyMind.WantsCharge)
         public bool Flees => Has(EnemyTrait.Cowardly);
         public bool Splits => Species == Species.Slime && Has(EnemyTrait.Brutish) && !Small;
         public Status? OnHit => Element switch
@@ -122,30 +135,30 @@ namespace AdventurersGuild.Core
         {
             new SpeciesData
             {
-                Species = Species.Slime, Health = H(3), Poise = 14, Weight = 6, MoveSpeed = 1.7f, Height = 0.6f, Radius = 0.45f, PreferredRange = 2.4f, AttackCooldown = 1.8f, Xp = 10,
+                Species = Species.Slime, Health = H(3), Poise = 14, Vigor = 40, Weight = 6, MoveSpeed = 1.7f, Height = 0.6f, Radius = 0.45f, PreferredRange = 2.4f, AttackCooldown = 1.8f, Xp = 10,
                 Teaches = "attack and back off; read a long telegraph",
                 // It squats, jumps on you and lands in an area: step out of the marked circle.
-                Combos = new[] { new[] { A("hop", 0.8f, 0.45f, 0.7f, 10, 2.6f, 1.0f) } },
+                Combos = new[] { new[] { Heavy(A("hop", 0.8f, 0.45f, 0.7f, 10, 2.6f, 1.0f)) } },
             },
             new SpeciesData
             {
-                Species = Species.Goblin, Health = H(4), Poise = 20, Weight = 8, MoveSpeed = 3f, Height = 1.25f, Radius = 0.4f, PreferredRange = 1.6f, AttackCooldown = 1.6f, Xp = 16,
+                Species = Species.Goblin, Health = H(4), Poise = 20, Vigor = 60, Weight = 8, MoveSpeed = 3f, Height = 1.25f, Radius = 0.4f, PreferredRange = 1.6f, AttackCooldown = 1.6f, Xp = 16,
                 Teaches = "position matters: do not let them surround you; guard and parry",
                 Combos = Array.Empty<EnemyAttack[]>(), // by weapon: GoblinCombos
             },
             new SpeciesData
             {
-                Species = Species.Wolf, Health = H(4), Poise = 18, Weight = 10, MoveSpeed = 5.5f, Height = 0.85f, Radius = 0.5f, PreferredRange = 5f, AttackCooldown = 2.2f, Xp = 18,
+                Species = Species.Wolf, Health = H(4), Poise = 18, Vigor = 80, Weight = 10, MoveSpeed = 5.5f, Height = 0.85f, Radius = 0.5f, PreferredRange = 5f, AttackCooldown = 2.2f, Xp = 18,
                 Teaches = "dodge on time; threats come from the sides",
                 Combos = new[]
                 {
-                    new[] { Bite(A("lunge", 0.5f, 0.35f, 0.8f, 12, 4.5f)) },
+                    new[] { Heavy(Bite(A("lunge", 0.6f, 0.35f, 0.8f, 12, 4.5f))) },
                     new[] { Bite(A("snap", 0.35f, 0.1f, 0.5f, 7, 1.4f)) },
                 },
             },
             new SpeciesData
             {
-                Species = Species.HobgoblinChief, Health = H(25), Poise = 70, Weight = 30, MoveSpeed = 2.4f, Height = 1.9f, Radius = 0.6f, PreferredRange = 1.9f, AttackCooldown = 1.4f, Xp = 200,
+                Species = Species.HobgoblinChief, Health = H(25), Poise = 70, Vigor = 160, Weight = 30, MoveSpeed = 2.4f, Height = 1.9f, Radius = 0.6f, PreferredRange = 1.9f, AttackCooldown = 1.4f, Xp = 200,
                 Teaches = "break a guard with heavies or from behind; read the red, unblockable blow",
                 Combos = new[]
                 {
@@ -161,6 +174,8 @@ namespace AdventurersGuild.Core
 
         static EnemyAttack Bite(EnemyAttack a) { a.BleedFromBehind = true; return a; }
         static EnemyAttack Stun(EnemyAttack a) { a.Inflicts = Status.Shock; return a; }
+        // Every melee enemy has one heavy blow, the only one a parry answers; it is read by its slow wind-up, with no marker of its own.
+        static EnemyAttack Heavy(EnemyAttack a) { a.Heavy = true; return a; }
         static EnemyAttack Crush(EnemyAttack a) { a.Heavy = true; a.GuardCrush = true; return a; }
         static EnemyAttack Red(EnemyAttack a) { a.Heavy = true; a.Unblockable = true; a.Knockback = true; return a; }
 
@@ -169,14 +184,19 @@ namespace AdventurersGuild.Core
         static readonly EnemyAttack[][] Spear =
         {
             new[] { A("thrust", 0.55f, 0.12f, 0.25f, 11, 2.7f), A("thrust", 0.4f, 0.12f, 0.25f, 11, 2.7f), Push(A("sweep", 0.6f, 0.15f, 0.9f, 9, 2.4f, 2.4f)) },
-            new[] { A("thrust", 0.55f, 0.12f, 0.7f, 11, 2.7f) },
+            new[] { Heavy(A("charged_thrust", 0.75f, 0.12f, 0.7f, 11, 2.7f)) },
         };
         static readonly EnemyAttack[][] Daggers =
         {
-            new[] { A("cut", 0.45f, 0.1f, 0.1f, 6, 1.3f), A("cut", 0.25f, 0.1f, 0.1f, 6, 1.3f), Bleeds(A("cut", 0.25f, 0.1f, 0.9f, 6, 1.3f)) },
+            new[] { A("cut", 0.45f, 0.1f, 0.1f, 6, 1.3f), A("cut", 0.25f, 0.1f, 0.1f, 6, 1.3f), Heavy(Bleeds(A("heavy_cut", 0.6f, 0.1f, 0.9f, 6, 1.3f))) },
         };
         static readonly EnemyAttack[][] Bow = { new[] { Shot(A("arrow", 0.9f, 0.05f, 0.35f, 8, 22)), Shot(A("arrow", 0.55f, 0.05f, 1.2f, 8, 22)) }, new[] { Shot(A("arrow", 0.9f, 0.05f, 1.2f, 8, 22)) } };
-        static readonly EnemyAttack[][] Claws = { new[] { A("claw", 0.5f, 0.1f, 0.15f, 8, 1.3f), A("claw", 0.3f, 0.1f, 0.7f, 8, 1.3f) } };
+        static readonly EnemyAttack[][] Claws = { new[] { Heavy(A("heavy_claw", 0.6f, 0.1f, 0.15f, 8, 1.3f)), A("claw", 0.3f, 0.1f, 0.7f, 8, 1.3f) } };
+
+        // The chief's gap-closer, not in its combos (EnemyMind.WantsCharge picks it): shoulder down behind the shield, then a
+        // straight run of up to Reach metres in Active seconds along the heading it had when the wind-up ended. A long recovery
+        // if it misses. ia_enemigos.md §6.3, "Carga de cierre".
+        public static readonly EnemyAttack ShieldCharge = Push(A("shield_charge", 0.8f, 0.8f, 1.2f, 12, 8));
 
         static EnemyAttack Push(EnemyAttack a) { a.Knockback = true; return a; }
         static EnemyAttack Bleeds(EnemyAttack a) { a.Inflicts = Status.Bleed; return a; }

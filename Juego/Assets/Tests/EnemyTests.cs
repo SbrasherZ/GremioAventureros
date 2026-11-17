@@ -133,6 +133,29 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsTrue(new EnemySpec { Species = Species.HobgoblinChief }.Combos.Any(c => c.Any(a => a.Unblockable)), "the boss has a red blow");
         }
 
+        // Every melee enemy has exactly one heavy (parryable) blow, told apart by its own id and a readable wind-up. Not the chief
+        // (slam and quake) nor the bow.
+        [Test]
+        public void EveryMeleeEnemyHasOneHeavyBlowWithAReadableWindup()
+        {
+            var specs = new List<EnemySpec> { new EnemySpec { Species = Species.Slime }, new EnemySpec { Species = Species.Wolf } };
+            foreach (var w in new[] { GoblinWeapon.None, GoblinWeapon.Club, GoblinWeapon.Spear, GoblinWeapon.Daggers })
+                specs.Add(new EnemySpec { Species = Species.Goblin, Weapon = w }); // None: the claws table
+            foreach (var e in specs)
+            {
+                var all = e.Combos.SelectMany(c => c).ToList();
+                var heavyIds = all.Where(a => a.Heavy).Select(a => a.Id).Distinct().ToList();
+                Assert.AreEqual(1, heavyIds.Count, $"{Key(e)}: heavy ids {string.Join(",", heavyIds)}");
+                Assert.IsFalse(all.Any(a => a.Id == heavyIds[0] && !a.Heavy), $"{Key(e)}: {heavyIds[0]} is always heavy");
+                foreach (var a in all.Where(a => a.Heavy))
+                {
+                    Assert.GreaterOrEqual(a.Windup, 0.55f, $"{a.Id}: a heavy winds up long enough to read");
+                    Assert.IsFalse(a.Unblockable || a.Ranged, a.Id);
+                }
+            }
+            Assert.IsFalse(new EnemySpec { Species = Species.Goblin, Weapon = GoblinWeapon.Bow }.Combos.Any(c => c.Any(a => a.Heavy)), "arrows are not parried");
+        }
+
         [Test]
         public void WavesHaveTheirSizesAndPacksShareModifiersButNotWeapons()
         {

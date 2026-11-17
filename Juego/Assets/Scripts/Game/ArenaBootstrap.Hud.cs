@@ -179,8 +179,8 @@ public sealed partial class ArenaBootstrap
         }
     }
 
-    // Debug (with Tab): what the nearest enemy last read and its Pericia, to watch the AI think.
-    // e.g. "Goblin con dagas · lee: básicos sin parar → guardia · pericia 8".
+    // Debug (with Tab): what the nearest enemy last read, its Pericia and its vigor, to watch the AI think.
+    // e.g. "Goblin con dagas · lee: básicos sin parar → guardia · pericia 8 · vigor 12/60 agotado".
     string MindLine()
     {
         ArenaEnemy nearest = null;
@@ -196,7 +196,8 @@ public sealed partial class ArenaBootstrap
         string read = m.LastRead == Habit.Feint && !m.LastCorrect ? "mordió la finta"
             : $"lee: {DisplayText.Of(m.LastRead)}" + (m.LastRead != Habit.None && !m.LastCorrect ? " (falla)" : "");
         return $"{nearest.Name} · {read}"
-            + (m.LastResponse != EnemyResponse.None ? $" → {DisplayText.Of(m.LastResponse)}" : "") + $" · pericia {m.Pericia}";
+            + (m.LastResponse != EnemyResponse.None ? $" → {DisplayText.Of(m.LastResponse)}" : "") + $" · pericia {m.Pericia}"
+            + $" · vigor {nearest.Vigor.Current:0}/{nearest.Vigor.Max:0}" + (m.Mood == VigorMood.Spent ? " agotado" : m.Mood == VigorMood.Rest ? " recupera" : "");
     }
 
     static string StateTag(ArenaEnemy e) => e.State switch

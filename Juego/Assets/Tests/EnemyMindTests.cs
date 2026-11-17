@@ -221,5 +221,88 @@ namespace AdventurersGuild.Core.Tests
             }
             Assert.Greater(guards, 200 * EnemyAiTuning.ReadChanceAtMax * 0.85);
         }
+
+        // Kiting: the chief charges once the player has kept at range long enough (sooner if it saw shots), only when free, then
+        // not again for the cooldown; coming close resets the clock; nobody else charges.
+        [Test]
+        public void TheChiefChargesAPlayerWhoKeepsAtRange()
+        {
+            float far = EnemyAiTuning.KitingRange + 1, near = EnemyAiTuning.KitingRange - 1;
+            double wait = EnemyAiTuning.KitingSeconds;
+
+            var m = Mind(Chief, 1);
+            Assert.IsFalse(m.WantsCharge(0, far, true));
+            Assert.IsFalse(m.WantsCharge(wait - 0.1, far, true), "not yet");
+            Assert.IsFalse(m.WantsCharge(wait, far, false), "busy: waits");
+            Assert.IsTrue(m.WantsCharge(wait + 0.1, far, true));
+            Assert.AreEqual(Habit.Kiting, m.LastRead);
+            Assert.IsFalse(m.WantsCharge(wait + 0.2, far, true), "the clock starts again");
+            Assert.IsFalse(m.WantsCharge(wait + 0.1 + EnemyAiTuning.ChargeCooldown - 0.1, far, true), "cooldown");
+            Assert.IsTrue(m.WantsCharge(wait + 0.1 + EnemyAiTuning.ChargeCooldown, far, true), "far all along since the last charge, cooldown over");
+
+            var close = Mind(Chief, 2);
+            Assert.IsFalse(close.WantsCharge(0, far, true));
+            Assert.IsFalse(close.WantsCharge(wait * 0.5, near, true), "came close: the clock resets");
+            Assert.IsFalse(close.WantsCharge(wait * 0.6, far, true));
+            Assert.IsFalse(close.WantsCharge(wait + 0.1, far, true), "not long enough at range since it came close");
+            Assert.IsTrue(close.WantsCharge(wait * 0.6 + wait + 0.1, far, true));
+
+            var shot = Mind(Chief, 3);
+            Assert.IsFalse(shot.WantsCharge(0, far, true));
+            shot.See(PlayerMove.Shot, 0.2, false);
+            Assert.IsFalse(shot.WantsCharge(EnemyAiTuning.KitingSecondsShooting - 0.1, far, true));
+            Assert.IsTrue(shot.WantsCharge(EnemyAiTuning.KitingSecondsShooting, far, true), "shooting at range: sooner");
+
+            foreach (var s in Everyone().Where(s => !s.IsBoss))
+            {
+                var o = Mind(s, 4);
+                for (int i = 0; i <= 100; i++) Assert.IsFalse(o.WantsCharge(i * 0.5, far, true), $"{s.Species} {s.Weapon} does not charge");
+            }
+        }
+
+        // ---------- Vigor ----------
+
+        // A Brute fights on low vigor until it cannot pay for a blow, then stands spent until it has its breath back;
+        // a Veteran backs off well before that and comes back nearly full.
+        [Test]
+        public void ABruteRunsDryWhileAVeteranBacksOffEarly()
+        {
+            var spec = Goblin(GoblinWeapon.Club);
+            float max = spec.MaxVigor, cheapest = spec.OpenerVigor;
+            var brute = Mind(spec, 1, 5);
+            var veteran = Mind(spec, 1, 70);
+            Assert.AreEqual(PericiaBand.Brute, brute.Band);
+            Assert.AreEqual(PericiaBand.Veteran, veteran.Band);
+
+            Assert.AreEqual(VigorMood.Fight, brute.Pace(max * 0.4f, max, cheapest));
+            Assert.AreEqual(VigorMood.Rest, veteran.Pace(max * 0.4f, max, cheapest), "the veteran backs off before running dry");
+            Assert.AreEqual(VigorMood.Fight, brute.Pace(cheapest, max, cheapest), "the brute fights while it can pay for a blow");
+            Assert.AreEqual(VigorMood.Spent, brute.Pace(cheapest - 1, max, cheapest));
+            Assert.AreEqual(VigorMood.Spent, brute.Mood);
+            Assert.AreEqual(VigorMood.Spent, brute.Pace(max * (EnemyAiTuning.BruteRecoverShare - 0.05f), max, cheapest), "spent until it has its breath back");
+            Assert.AreEqual(VigorMood.Fight, brute.Pace(max * (EnemyAiTuning.BruteRecoverShare + 0.01f), max, cheapest));
+
+            Assert.AreEqual(VigorMood.Rest, veteran.Pace(max * (EnemyAiTuning.VeteranResumeAt - 0.05f), max, cheapest), "rests until nearly full");
+            Assert.AreEqual(VigorMood.Fight, veteran.Pace(max * (EnemyAiTuning.VeteranResumeAt + 0.01f), max, cheapest));
+            Assert.AreEqual(VigorMood.Fight, veteran.Pace(max * (EnemyAiTuning.VeteranRestFrom + 0.01f), max, cheapest));
+            Assert.AreEqual(VigorMood.Rest, veteran.Pace(max * (EnemyAiTuning.VeteranRestFrom - 0.01f), max, cheapest));
+        }
+
+        // Instinctive and Trained stop attacking when low and keep away until partly recovered; never "spent".
+        [Test]
+        public void InstinctiveAndTrainedRestWhenLowUntilPartlyRecovered()
+        {
+            float max = Wolf.MaxVigor, cheapest = Wolf.OpenerVigor;
+            foreach (int pericia in new[] { 20, 40 })
+            {
+                var m = Mind(Wolf, 1, pericia);
+                Assert.That(m.Band, Is.EqualTo(PericiaBand.Instinctive).Or.EqualTo(PericiaBand.Trained));
+                Assert.AreEqual(VigorMood.Fight, m.Pace(max * (EnemyAiTuning.TiredRestFrom + 0.05f), max, cheapest));
+                Assert.AreEqual(VigorMood.Rest, m.Pace(max * (EnemyAiTuning.TiredRestFrom - 0.05f), max, cheapest));
+                Assert.AreEqual(VigorMood.Rest, m.Pace(0, max, cheapest), "empty, it still rests: only a brute stands spent");
+                Assert.AreEqual(VigorMood.Rest, m.Pace(max * (EnemyAiTuning.TiredResumeAt - 0.05f), max, cheapest));
+                Assert.AreEqual(VigorMood.Fight, m.Pace(max * (EnemyAiTuning.TiredResumeAt + 0.01f), max, cheapest));
+            }
+        }
     }
 }

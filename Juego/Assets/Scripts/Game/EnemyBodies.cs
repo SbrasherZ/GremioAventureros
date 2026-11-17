@@ -93,6 +93,12 @@ public abstract class EnemyBody : MonoBehaviour
 
     protected static float Ease(float t) => Mathf.SmoothStep(0, 1, Mathf.Clamp01(t));
 
+    // Out of breath, how an enemy shows its vigor without a bar: 0..1 (ArenaEnemy.Tiredness) while it moves about, and a quick
+    // heave of breath, -1..1, to scale the panting by.
+    protected const float PantRate = 9; // rad/s, about a breath and a half a second
+    protected static float Tired(ArenaEnemy e, EnemyState s) => e != null && s == EnemyState.Engage ? e.Tiredness : 0;
+    protected float Pant => Mathf.Sin(Time.time * PantRate + Spec.Seed % 7);
+
     protected static Transform Node(string name, Transform parent, Vector3 at)
     {
         var t = new GameObject(name).transform;
@@ -256,6 +262,11 @@ public sealed class SlimeBody : EnemyBody
                 sxz = 1 + 0.7f * Ease(t * 3);
                 break;
         }
+        // Tired: it sags flat, hops lower and heaves.
+        float tired = Tired(e, s);
+        sy *= 1 - tired * (0.2f - 0.05f * Pant);
+        sxz *= 1 + 0.12f * tired;
+        lift *= 1 - 0.6f * tired;
         var lean = RecoilLean(dt, face);
         blob.localPosition = Vector3.up * lift;
         blob.localRotation = Quaternion.Euler(lean.x, 0, lean.y);
@@ -421,12 +432,17 @@ public sealed class WolfBody : EnemyBody
                 front = hind = 30;
                 break;
         }
+        // Tired: head and tail down, a low stance, the jaw hanging open and panting.
+        float tired = Tired(e, s);
+        headPitch += 22 * tired;
+        open += tired * (16 + 8 * Pant);
+        crouch += 0.05f * tired;
         torso.localPosition = new Vector3(0, 0.62f + lift / size - crouch, 0);
         var lean = RecoilLean(dt, face);
         torso.localRotation = Quaternion.Euler(pitch + lean.x + Mathf.Sin(phase * 2) * 2, 0, roll + lean.y);
         head.localRotation = Quaternion.Euler(headPitch + Mathf.Sin(phase * 2) * 3, 0, 0);
         jaw.localRotation = Quaternion.Euler(open, 0, 0);
-        tail.localRotation = Quaternion.Euler(coward ? 35 : -10 + Mathf.Sin(phase) * 8, tailWag, 0);
+        tail.localRotation = Quaternion.Euler((coward ? 35 : -10 + Mathf.Sin(phase) * 8) + 30 * tired, tailWag, 0);
         // A trot: the diagonal pairs move together.
         legs[0].localRotation = Quaternion.Euler(-front, 0, 0);
         legs[1].localRotation = Quaternion.Euler(s == EnemyState.Engage || s == EnemyState.Flee ? front : -front, 0, 0);
@@ -504,19 +520,30 @@ public sealed class GoblinBody : EnemyBody
     public override void Pose(ArenaEnemy e, EnemyState s, float t, float dt, Vector3 face)
     {
         var (right, left, lean) = Arms(e, s, t);
+        // Tired: the arms sag towards hanging, the back hunches and heaves.
+        float tired = Tired(e, s);
+        if (right is Vector3 r) right = Vector3.Lerp(r, new Vector3(-5, r.y, r.z), tired);
+        if (left is Vector3 l) left = Vector3.Lerp(l, new Vector3(-5, l.y, l.z), tired);
         figure.ArmOverride[0] = right;
         figure.ArmOverride[1] = left;
         var recoil = RecoilLean(dt, face);
-        figure.TorsoPitch = 10 + lean + recoil.x;
+        figure.TorsoPitch = 10 + lean + recoil.x + tired * (14 + 3 * Pant);
         figure.TorsoRoll = recoil.y;
         // The hands reach out straight at the blow and for the bow; elbows bent otherwise (see AdventurerFigure.Limbs).
         bool straight = s == EnemyState.Strike || (s == EnemyState.Windup && e != null && e.Attack != null && e.Attack.Id == "arrow");
         figure.ArmExtend[0] = figure.ArmExtend[1] = straight ? 1 : AdventurerFigure.RestArmExtend;
+        // The chief's guard and its charge: the shield squared in front of the chest, where the player can see it is up.
+        figure.ShieldFront[1] = Spec.HasShield && (s == EnemyState.Block || ((s is EnemyState.Windup or EnemyState.Strike) && e != null && e.Attack == EnemyCatalog.ShieldCharge));
         figure.Fall = s == EnemyState.Dead ? Ease(t * 3) : 0;
         var d = face - transform.position;
         if (dt == 0) figure.FaceNow(Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg); // posed with the time frozen (screenshots)
         else figure.Tick(dt, face, false);
     }
+
+    // The shield arm's guard: the hand before the chest, a little left of centre, with AdventurerFigure.ShieldFront squaring
+    // the shield (y turns the arm in across the body). The chief's charge: the mace held back low, the torso pitched forward.
+    static readonly Vector3 ShieldGuard = new Vector3(-57, 21, 0), ChargeMace = new Vector3(-15, 0, 25);
+    const float ChargeLean = 24;
 
     // Arm rotations (degrees; x negative raises the arm forward, z positive takes the right arm out to the side) and how far
     // the torso leans, for each moment of each attack.
@@ -549,11 +576,14 @@ public sealed class GoblinBody : EnemyBody
                         return (r, new Vector3(-60, 0, -12), Three1(0, -14, 32, p)); // the shield stays in front
                     }
                     case "thrust":
+                    case "charged_thrust":
                         return (Three(new Vector3(-5, 0, 8), new Vector3(30, 0, 10), new Vector3(-55, 0, 4), p), null, Three1(0, -5, 18, p));
                     case "sweep":
                         return (Three(new Vector3(-5, 0, 8), new Vector3(-55, 0, 75), new Vector3(-55, 0, -45), p), null, Three1(0, 5, 12, p));
                     case "cut":
                     case "claw":
+                    case "heavy_cut":
+                    case "heavy_claw":
                     {
                         bool leftHand = e != null && e.Step % 2 == 1;
                         var swing = Three(new Vector3(-35, 0, 14), new Vector3(-115, 0, 60), new Vector3(-45, 0, -35), p);
@@ -569,11 +599,14 @@ public sealed class GoblinBody : EnemyBody
                     }
                     case "shield_bash":
                         return (rest, Three(shield ?? Vector3.zero, new Vector3(-20, 0, -25), new Vector3(-88, 0, -6), p), Three1(0, -6, 22, p));
+                    case "shield_charge":
+                        // Shoulder down behind the shield, mace held back; kept through the run, eased out in the recovery.
+                        return (Three(rest, ChargeMace, ChargeMace, p), Three(shield ?? Vector3.zero, ShieldGuard, ShieldGuard, p), Three1(0, ChargeLean, ChargeLean, p));
                 }
                 break;
             }
             case EnemyState.Block:
-                return (new Vector3(-85, 0, -40), offReady, -4);
+                return (new Vector3(-85, 0, -40), boss ? ShieldGuard : offReady, -4);
             case EnemyState.ParryStance:
                 return (new Vector3(-80, 0, -32), w == GoblinWeapon.Daggers ? new Vector3(-80, 0, 32) : new Vector3(-70, 0, -4), -6);
             case EnemyState.Flinch:

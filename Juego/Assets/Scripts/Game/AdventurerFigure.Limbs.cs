@@ -15,12 +15,15 @@ public partial class AdventurerFigure
     const float KneeRestBend = 0.015f;  // figure units the hips sit below straight legs when standing
 
     readonly Transform[] forearms = new Transform[2], knees = new Transform[2], feet = new Transform[2];
-    readonly Quaternion[] armSmooth = new Quaternion[2];
+    readonly Quaternion[] armSmooth = new Quaternion[2], handSmooth = new Quaternion[2];
     readonly float[] extendSmooth = new float[2];
     Vector3 moveDir = Vector3.forward;
 
     // How far the hand reaches, as a fraction of the straight arm (1: straight, as at the blow).
     public readonly float[] ArmExtend = { RestArmExtend, RestArmExtend };
+    // The shield on that hand held square in front, upright and facing forward, wherever the arm puts the hand (a guard). Otherwise
+    // the hand keeps the straight arm's turn, and a shield strapped to it faces out to the side as it hangs or swings.
+    public readonly bool[] ShieldFront = new bool[2];
 
     bool Rigged => forearms[0] != null;
 
@@ -34,7 +37,7 @@ public partial class AdventurerFigure
             forearms[i] = Split(arm, -ElbowDrop, "Antebrazo");
             hands[i].SetParent(forearms[i], false);
             hands[i].localPosition = new Vector3(0, ElbowDrop - ArmReach, 0);
-            armSmooth[i] = arms[i].localRotation;
+            armSmooth[i] = handSmooth[i] = arms[i].localRotation;
             extendSmooth[i] = RestArmExtend;
 
             legs[i].localScale = Vector3.one;
@@ -121,6 +124,9 @@ public partial class AdventurerFigure
     {
         float k = dt > 0 ? 1 - Mathf.Exp(-ArmBlendRate * dt) : 1; // frozen time (screenshots): straight to the pose
         var q = armSmooth[i] = Quaternion.Slerp(armSmooth[i], pose, k);
+        // The hand's own turn: the pose's (then it equals q), or the one that squares a strapped shield to the front.
+        var turn = ShieldFront[i] ? Quaternion.AngleAxis(180, Vector3.up) * Quaternion.Inverse(ShieldWant(i)) * ArmRest(i) : pose;
+        var h = handSmooth[i] = Quaternion.Slerp(handSmooth[i], turn, k);
         float extend = extendSmooth[i] = Mathf.Lerp(extendSmooth[i], ArmExtend[i], k);
         var shoulder = arms[i].localPosition;
         float side = i == 0 ? 1 : -1;
@@ -131,7 +137,7 @@ public partial class AdventurerFigure
         var lower = Quaternion.FromToRotation(along, hand - elbow) * q;
         arms[i].localRotation = upper;
         forearms[i].localRotation = Quaternion.Inverse(upper) * lower;
-        hands[i].localRotation = Quaternion.Inverse(lower) * q;
+        hands[i].localRotation = Quaternion.Inverse(lower) * h;
     }
 
     // Feet from the gait phase in the body's own frame; returns how far forward each thigh points (degrees), and sets the body's

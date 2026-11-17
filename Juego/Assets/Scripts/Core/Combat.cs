@@ -105,6 +105,7 @@ namespace AdventurersGuild.Core
         public const float BackstabMultiplier = 1.3f;
         public const float ArmourFrontFactor = 0.2f;    // armoured, from the front, not staggered, not a heavy: 80 % absorbed
         public const float EnemyGuardFactor = 0.25f;    // a goblin's raised guard lets this much through (a heavy breaks it)
+        public const float ShieldCoverAngle = 60;       // degrees off its front within which an enemy's shield stops a shot
         public const float ElementResist = 0.5f, ElementWeak = 1.5f;
         public const float SlimePierce = 0.5f, SlimeBlunt = 1.5f; // gel: a thrust goes through, a blow splatters it
         public const float ArmouredSlash = 0.8f, ArmouredBlunt = 1.25f;
@@ -116,6 +117,13 @@ namespace AdventurersGuild.Core
         public const float TwoHandedReduction = 0.85f, TwoHandedVigorPerDamage = 1.5f;
         public const float RangedReduction = 0.5f, RangedVigorPerDamage = 2f;
         public const float GuardCrushVigorFactor = 2f;  // heavy enemy blows (club, chief) cost double to block
+
+        // ---- Enemy vigor: the player's rules (Vigor, its regeneration, Defend's block maths) with smaller pools ----
+        // The pool is SpeciesData.Vigor × size. Shots are free, as the player's are; raising a guard or a parry costs nothing,
+        // each blocked hit does (EnemyGuard, ShieldTakesShot).
+        public const float EnemyLightVigor = 8, EnemyHeavyVigor = 14, EnemyDodgeVigor = 12, ShieldChargeVigor = 30;
+        public const float ExhaustedShare = 0.25f;      // under this share of its vigor an enemy is exhausted
+        public const float ExhaustedPoiseFactor = 0.75f; // an exhausted enemy's poise in a shove (CombatRules.Shove)
 
         // ---- Poise and reactions ----
         public const float LightPoise = 1, HeavyPoise = 2.2f; // poise damage per point of damage
@@ -332,10 +340,11 @@ namespace AdventurersGuild.Core
             weight >= CombatTuning.HeavyFrom ? WeightClass.Heavy : weight >= CombatTuning.MediumFrom ? WeightClass.Medium : WeightClass.Light;
 
         // The one rule for anything that moves someone: push (Strength + what the mover swings + the move's power) against
-        // poise (the target's whole weight + Constitution).
-        public static ShoveResult Shove(float strength, float gearWeight, float power, float targetWeight, float targetConstitution)
+        // poise (the target's whole weight + Constitution). An exhausted target stands less firm.
+        public static ShoveResult Shove(float strength, float gearWeight, float power, float targetWeight, float targetConstitution, bool exhausted = false)
         {
-            float ratio = (strength + gearWeight + power) / Math.Max(1e-3f, targetWeight + targetConstitution);
+            float poise = (targetWeight + targetConstitution) * (exhausted ? CombatTuning.ExhaustedPoiseFactor : 1);
+            float ratio = (strength + gearWeight + power) / Math.Max(1e-3f, poise);
             return ratio >= CombatTuning.ShoveLaunchRatio ? ShoveResult.Launched
                 : ratio >= CombatTuning.ShovePushRatio ? ShoveResult.Pushed
                 : ratio >= CombatTuning.ShoveStaggerRatio ? ShoveResult.Stagger : ShoveResult.Held;
@@ -369,8 +378,9 @@ namespace AdventurersGuild.Core
             Element.Lightning => Element.Nature, Element.Nature => Element.Lightning, _ => Element.None,
         };
 
-        // What a blow does to an enemy. guarding: the enemy's guard is up and the blow comes from the front.
-        public static Wound DamageTo(EnemySpec target, Blow b, bool fromBehind, bool staggered, bool guarding)
+        // What a blow does to an enemy. guarding: the enemy's guard is up and the blow comes from the front. vigor: the enemy's,
+        // paid for a blocked light blow by the player's block maths (Defend); run dry, the guard breaks. null: an endless guard.
+        public static Wound DamageTo(EnemySpec target, Blow b, bool fromBehind, bool staggered, bool guarding, Vigor vigor = null, double now = 0)
         {
             float physical = b.Damage * KindFactor(target, b.Kind);
             float elemental = b.Damage * b.ElementShare * ElementFactor(target.Element, b.Element);
@@ -380,7 +390,13 @@ namespace AdventurersGuild.Core
             else if (guarding && !staggered)
             {
                 if (b.Heavy) broken = true;
-                else { total *= CombatTuning.EnemyGuardFactor; deflected = true; }
+                else if (vigor == null) { total *= CombatTuning.EnemyGuardFactor; deflected = true; }
+                else
+                {
+                    broken = Defend(total, false, false, false, false, true, true, 0, false, EnemyGuard(target), vigor, now, out float taken) == DefenceResult.GuardBroken;
+                    total = taken;
+                    deflected = !broken;
+                }
             }
             else if (target.Armoured && !staggered && !b.Heavy)
             {
@@ -389,6 +405,25 @@ namespace AdventurersGuild.Core
             }
             return new Wound(total, deflected, broken);
         }
+
+        // An enemy with a shield stops a projectile (arrow, bolt or spell) outright when the shot comes from within ShieldCoverAngle
+        // of its front and it is not open (mid-attack, recovering, flinching or staggered): no damage, no poise, its guard holds.
+        // From the flank or the back, or while it is committed, the shot lands as usual (DamageTo).
+        public static bool ShieldStopsShot(EnemySpec target, bool projectile, float degreesOffFront, bool open) =>
+            projectile && target.HasShield && !open && degreesOffFront <= CombatTuning.ShieldCoverAngle;
+
+        // A shot the shield stops is a blocked hit all the same: it costs the blocker a shield's vigor for all it stops.
+        // Blocked, or GuardBroken when that empties it.
+        public static DefenceResult ShieldTakesShot(Blow b, Vigor vigor, double now) =>
+            Defend(b.Damage, false, false, false, true, true, true, 0, false, (CombatTuning.ShieldReduction, CombatTuning.ShieldVigorPerDamage), vigor, now, out _);
+
+        // An enemy's raised guard as Defend reads it: all but EnemyGuardFactor stopped, paid like the player's shield or weapon guard.
+        public static (float reduction, float vigorPerDamage) EnemyGuard(EnemySpec e) =>
+            (1 - CombatTuning.EnemyGuardFactor, e.HasShield ? CombatTuning.ShieldVigorPerDamage : CombatTuning.WeaponVigorPerDamage);
+
+        // What one step of an enemy's combo costs to start. Shots are free, as the player's are.
+        public static float EnemyVigorCost(EnemyAttack a) =>
+            a == EnemyCatalog.ShieldCharge ? CombatTuning.ShieldChargeVigor : a.Ranged ? 0 : a.Heavy ? CombatTuning.EnemyHeavyVigor : CombatTuning.EnemyLightVigor;
 
         // An enemy's attack against a guard. blockHeld: seconds since the block went up; parryReady: that block opened a parry window.
         // Only a heavy blow can be parried (a basic one is only blocked), never a projectile or a spell. weightRatio: the attacker's

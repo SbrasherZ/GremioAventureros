@@ -404,7 +404,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         var target = arena.NearestInCone(cam.position, Forward, CombatTuning.ShieldBashReach, CombatTuning.ShieldBashAngle);
         if (!target) { Note?.Invoke("golpe de escudo al aire"); return; }
         var result = CombatRules.Shove(CombatTuning.PlayerStrength, Loadout.OffProfile.Value.Weight, CombatTuning.ShieldBashPower,
-            target.Spec.Weight, CombatTuning.EnemyConstitution);
+            target.Spec.Weight, CombatTuning.EnemyConstitution, target.Exhausted);
         LastShove = result;
         target.Shoved(CombatRules.ShieldBash(Loadout), result, transform.position);
         if (result == ShoveResult.Held) Push(-Forward * CombatTuning.ShoveRecoil);

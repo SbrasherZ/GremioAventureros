@@ -80,7 +80,7 @@ public static class DisplayText
     static readonly string[] WeightNames = { "Ligera", "Media", "Pesada" };                        // WeightClass order
     static readonly string[] ShoveNames = { "no se mueve", "tambalea", "retrocede", "sale despedido" }; // ShoveResult order
 
-    static readonly string[] HabitNames = { "nada", "básicos sin parar", "pesado o carga", "pasos rápidos sin parar", "tortuga con guardia", "finta" }; // Habit order
+    static readonly string[] HabitNames = { "nada", "básicos sin parar", "pesado o carga", "pasos rápidos sin parar", "tortuga con guardia", "finta", "distancia" }; // Habit order
     static readonly string[] ResponseNames = { "nada", "guardia", "paso lateral", "paso atrás", "parry", "ataca" };                            // EnemyResponse order
     public static string Of(Habit h) => HabitNames[(int)h];
     public static string Of(EnemyResponse r) => ResponseNames[(int)r];
