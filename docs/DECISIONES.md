@@ -45,6 +45,9 @@ Una línea por decisión, con el motivo. Si algo cambia, se agrega una entrada n
 | 2026-11-17 | Siete estadísticas (Fuerza, Destreza, Inteligencia, Sabiduría, Constitución, Carisma, Suerte) repartidas a mano | Libertad total para armar el personaje |
 | 2026-11-17 | Los viewers del chat solo eligen clase y juegan con reparto por defecto | La personalización completa es un motivo para comprar la licencia |
 | 2026-11-17 | Carisma no afecta el comercio entre jugadores; sí a mercaderes NPC de otros reinos, invocaciones y bonos de grupo | Los precios entre jugadores se negocian entre personas |
+| 2026-11-17 | Tope en nivel 100 (título de Héroe); 15 niveles por tier de F a A y 10 en S; curva diseñada por horas por tier, cada tier cerca del doble que el anterior | Duplicar la experiencia nivel a nivel es inalcanzable pasado el nivel 20; unas 300 h al máximo evita tanto años como días |
+| 2026-11-17 | El Rey Demonio es un objetivo del mundo, no una facción jugable (queda como posible expansión) | Da sentido al lore y a las temporadas sin el costo de dos facciones |
+| 2026-11-17 | PvP esencial pero acordado o con contexto: duelos, torneos y misiones opuestas de guerra entre reinos; sin ataque libre | Contenido competitivo y de stream sin exponer a los jugadores a que les arruinen la partida |
 
 ## Riesgos a vigilar
 - Se agregan sistemas más rápido de lo que se juegan: probar cada tanda antes de sumar otra.

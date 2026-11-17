@@ -61,6 +61,8 @@ Meta: un streamer con su comunidad, en línea.
 
 ## Después
 - Continente, reinos, guerras por temporadas, turismo entre poblados
+- Rey Demonio como amenaza por temporadas
+- PvP: duelos, torneos en la arena y misiones opuestas de guerra (escolta contra asalto)
 - Gobierno: leyes locales, Gobernante suplente
 - Desbordes de mazmorras, historia de los items, placa compartible
 - Kick y YouTube
