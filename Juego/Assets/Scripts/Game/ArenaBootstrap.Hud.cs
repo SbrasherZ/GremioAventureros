@@ -111,7 +111,15 @@ public sealed partial class ArenaBootstrap
                 GUI.Label(new Rect(x, y - 24, 220, 22), text, small);
                 x += 160;
             }
+        foreach (Buff b in System.Enum.GetValues(typeof(Buff)))
+            if (Player.Buffs.Has(b))
+            {
+                GUI.color = new Color(0.55f, 0.85f, 1f);
+                GUI.Label(new Rect(x, y - 24, 220, 22), $"[{DisplayText.Of(b)} {Player.Buffs.Remaining(b):0.0}s]", small);
+                x += 160;
+            }
         GUI.color = Color.white;
+        SkillSlots(w, h);
         Bar(new Rect(20, h - 100, 320, 22), Player.Health / Player.MaxHealth, new Color(0.75f, 0.12f, 0.1f), $"VIDA  {Player.Health:0}/{Player.MaxHealth:0}" + (Player.GodMode ? "  (invulnerable)" : ""));
         Bar(new Rect(20, h - 72, 320, 18), Player.Vigor.Current / Player.Vigor.Max, new Color(0.25f, 0.65f, 0.25f), $"VIGOR  {Player.Vigor.Current:0}/{Player.Vigor.Max:0}" + (Player.Sprinting ? "  (corriendo)" : ""));
         var l = Player.Loadout;
@@ -149,7 +157,7 @@ public sealed partial class ArenaBootstrap
         GUILayout.BeginArea(new Rect(w - 330, 40, 320, 460), GUI.skin.box);
         GUILayout.Label("ARENA DE COMBATE (prototipo)", small);
         GUILayout.Label("Clic izq.: golpe (clics seguidos: cadena de 3)\nMantener clic izq.: cargar pesado, soltar: golpear\n(cargando, un giro rápido del ratón a un lado o arriba:\nel pesado sale desde ese lado)\n(ballesta de repetición: mantener = ráfaga hasta vaciar el cargador)\nClic der. mantenido: guardia (al alzarla: parry a pesados;\nno con arco ni ballesta)\nCon guardia y escudo, clic izq.: golpe de escudo\nEspacio + dirección: paso rápido (solo Espacio: atrás)\nShift mantenido: correr (gasta un poco de vigor)\nWASD y ratón: moverse y mirar", small);
-        GUILayout.Label("1-8: armas (repetir: otra versión)\n1 espada y escudo · 2 dos armas · 3 a dos manos · 4 arco\n5 bastón · 6 ballesta de repetición · 7 varita y orbe\n8 grimorio y orbe\nF1 un slime · F2 tres slimes · F3 goblins\nF4 lobos · F5 mixta · G mixta nueva · F6 jefe\nR: reiniciar oleada · Tab: números\nV: duelo de aventureros (repetir: otro)\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio", small);
+        GUILayout.Label((SkillsAvailable ? "1-5: habilidades de Guerrero\n" : "") + "Alt + 1-8: armas (repetir: otra versión)\n1 espada y escudo · 2 dos armas · 3 a dos manos · 4 arco\n5 bastón · 6 ballesta de repetición · 7 varita y orbe\n8 grimorio y orbe\nF1 un slime · F2 tres slimes · F3 goblins\nF4 lobos · F5 mixta · G mixta nueva · F6 jefe\nR: reiniciar oleada · Tab: números\nV: duelo de aventureros (repetir: otro)\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio", small);
         GUILayout.EndArea();
         if (BuildPanelOpen) BuildPanel(w, h);
 
@@ -158,6 +166,26 @@ public sealed partial class ArenaBootstrap
         float ly = h - 30 - 18 * count;
         GUI.color = new Color(1, 1, 1, 0.85f);
         for (int i = notes.Count - count; i < notes.Count; i++, ly += 18) GUI.Label(new Rect(w - 620, ly, 610, 20), notes[i], small);
+        GUI.color = Color.white;
+    }
+
+    // The skill bar, bottom centre: key, name, and the cooldown left (dimmed while it runs or without the vigor it asks).
+    void SkillSlots(float w, float h)
+    {
+        if (!SkillsAvailable) return;
+        const float SlotW = 130, SlotH = 40, Gap = 6;
+        var bar = Player.Skills;
+        double now = Time.timeAsDouble;
+        float x0 = w / 2 - (bar.Slots.Length * (SlotW + Gap) - Gap) / 2;
+        for (int i = 0; i < bar.Slots.Length; i++)
+        {
+            var r = bar.Slots[i];
+            float left = bar.CooldownLeft(i, now);
+            bool ready = left <= 0 && Player.Vigor.Current >= r.Cost;
+            GUI.color = ready ? Color.white : new Color(1, 1, 1, 0.5f);
+            GUI.Box(new Rect(x0 + i * (SlotW + Gap), h - 180, SlotW, SlotH),
+                $"{i + 1} · {DisplayText.Skill(r)}\n" + (left > 0 ? $"{left:0.0} s" : $"{r.Cost:0} vigor"), small);
+        }
         GUI.color = Color.white;
     }
 

@@ -17,6 +17,8 @@ public sealed partial class ArenaBootstrap
     public bool BuildPanelOpen { get; private set; }
     public string BuildName { get; private set; } = "arena de hoy (todo 10)";
     AdventurerClass? preset; // the class whose typical build is loaded, kept when the level changes
+    // The Warrior's skills: with the Warrior's typical build, or with no class known (today's arena, a build by hand).
+    public bool SkillsAvailable => preset is null or AdventurerClass.Warrior;
     bool inputBefore;
 
     void ToggleBuildPanel()

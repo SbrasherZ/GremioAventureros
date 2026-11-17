@@ -420,6 +420,25 @@ public class ArenaTests : ArenaFixture
         Time.timeScale = 1;
         Assert.IsTrue(shotUpClose, "pressed against the wall it shoots instead of standing still");
     }
+
+    [UnityTest]
+    public IEnumerator Key1SweepsAWideSlashThatBleedsAndThenWaitsItsCooldown()
+    {
+        var goblin = SpawnInFront(Goblin(GoblinWeapon.Club), 1.8f);
+        yield return Ready(goblin);
+        Assert.IsTrue(Arena.SkillsAvailable, "no class chosen: the Warrior's skills are there");
+        float before = goblin.Health, vigor = Player.Vigor.Current;
+        yield return Press(Key.Digit1);
+        yield return WaitUntil(() => goblin.Health < before, 1.5f, "Tajo Ancho lands");
+        Assert.IsTrue(goblin.Statuses.Has(Status.Bleed), "it bleeds");
+        Assert.AreEqual(vigor - SkillCatalog.Warrior[0].Cost, Player.Vigor.Current, 0.5f, "paid its vigor");
+        yield return WaitUntil(() => Player.Current == ArenaPlayer.Action.Idle, 2, "the slash ends");
+        float spent = Player.Vigor.Current;
+        yield return Press(Key.Digit1);
+        Assert.Greater(Player.Skills.CooldownLeft(0, Time.timeAsDouble), 0, "on cooldown");
+        Assert.GreaterOrEqual(Player.Vigor.Current, spent - 0.01f, "refused: nothing paid");
+        Assert.AreEqual(ArenaPlayer.Action.Idle, Player.Current);
+    }
 }
 
 // From the guild to the arena with K and back: the guild boots again from its save.

@@ -94,6 +94,12 @@ public static class DisplayText
     public static string Incoming(HeavyArc a) => IncomingNames[(int)a];
     public static string Carried(GoblinWeapon w) => CarriedNames[(int)w];
     public static string Of(Status s) => StatusNames[(int)s];
+    public static string Of(Buff b) => b == Buff.Might ? "Fortaleza" : "Celeridad";
+    public static string Skill(SkillRecipe r) => r.Id switch
+    {
+        "wide_slash" => "Tajo Ancho", "shoulder_charge" => "Embestida de Hombro", "war_cry" => "Aliento de Guerra",
+        "breaker" => "Golpe Quebrantador", "steel_whirl" => "Remolino de Acero", _ => r.Id,
+    };
     public static string Of(Stat s) => StatNames[(int)s];
     public static string Lesson(Species s) => Lessons[(int)s];
     public static string Of(Element e) => e == Element.None ? "sin elemento" : ElementNames[(int)e];

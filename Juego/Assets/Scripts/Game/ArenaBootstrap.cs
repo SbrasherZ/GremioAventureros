@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 // The combat prototype: a training yard of its own scene (Arena), built from code like the guild, isolated from the guild's
-// simulation and save. V starts a duel to watch (ArenaBootstrap.Duel.cs). Waves are chosen with F1-F6, loadouts with 1-8, the character's build with C, and K goes back to the guild.
+// simulation and save. V starts a duel to watch (ArenaBootstrap.Duel.cs). Waves are chosen with F1-F6, loadouts with Alt+1-8, the Warrior's skills with 1-5, the character's build with C, and K goes back to the guild.
 // The yard is in ArenaBootstrap.Build.cs, the HUD in ArenaBootstrap.Hud.cs, the build panel in ArenaBootstrap.Stats.cs.
 public sealed partial class ArenaBootstrap : MonoBehaviour
 {
@@ -83,8 +83,14 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         if (k.gKey.wasPressedThisFrame) StartWave(WaveKind.Mixed, rng.Next(1, 100000));
         if (k.rKey.wasPressedThisFrame) StartWave(Wave, WaveSeed);
         if (k.vKey.wasPressedThisFrame) StartDuel();
+        // Alt + 1-8: loadouts; 1-5 alone: the skills.
+        bool alt = k.altKey.isPressed;
         for (int i = 0; i < LoadoutKeys.Length; i++)
-            if (k[LoadoutKeys[i]].wasPressedThisFrame) SelectLoadout(i, i == LoadoutIndex ? Variant + 1 : 0);
+        {
+            if (!k[LoadoutKeys[i]].wasPressedThisFrame) continue;
+            if (alt) SelectLoadout(i, i == LoadoutIndex ? Variant + 1 : 0);
+            else if (i < Player.Skills.Slots.Length && SkillsAvailable && Player.InputEnabled) Player.UseSkill(i);
+        }
         if (k.tabKey.wasPressedThisFrame) ShowNumbers = !ShowNumbers;
         if (k.cKey.wasPressedThisFrame) ToggleBuildPanel();
         if (k.escapeKey.wasPressedThisFrame && !BuildPanelOpen) Cursor.lockState = Cursor.lockState == CursorLockMode.Locked ? CursorLockMode.None : CursorLockMode.Locked;
