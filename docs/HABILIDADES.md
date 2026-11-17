@@ -45,7 +45,7 @@ Cambios respecto del punto de partida, cada uno por necesidad clara:
 - **Ki** (solo Luchador): empieza cada combate en 0, máximo 100. Se gana +5 por golpe básico que acierta, +12 por pesado, +20 por parry exitoso. Pasados 5 s sin combatir se pierde a 4 por segundo.
 - **Estados** (duración estándar): Sangrado 6 s, Quemadura 5 s, Veneno 8 s, Congelación 4 s, Electrocución instantánea (interrumpe y salta a 1 enemigo a 5 m), Maldición 8 s, Aturdimiento según la receta.
 - **Bonos** (duración estándar 8 s): Fortaleza +15 % daño; Guardia −20 % daño recibido; Celeridad +15 % velocidad de ataque y de movimiento; Bendición −50 % duración de estados negativos.
-- **Control sobre jefes**: tras un aturdimiento o interrupción, el mismo enemigo resiste el siguiente durante 6 s. Sin esta regla, tres clases con interrupción dejan a un jefe sin actuar.
+- **Control sobre jefes**: tras un aturdimiento o interrupción, el mismo enemigo resiste el siguiente durante 5 s (decidido el 2026-11-17). Sin esta regla, tres clases con interrupción dejan a un jefe sin actuar.
 
 ### 1.3 Cómo se escribe una receta
 
