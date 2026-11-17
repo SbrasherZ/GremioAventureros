@@ -176,6 +176,18 @@ Es un solo juego con dos licencias: la de Jefe desbloquea la gestión.
 
   Elementos: fuego, hielo, rayo y naturaleza (Hechicero, Tirador mágico); luz (Sanador, Paladín); oscuridad (Brujo, Caballero oscuro). Pocas combinaciones al principio (mojado más rayo, congelado más golpe fuerte).
 - **Dos manos**: el personaje tiene mano principal y mano secundaria. Puede llevar un arma en cada mano mientras ambas sean de una mano (dos cortas, una larga y una corta, etc.); un arma a dos manos ocupa las dos; el escudo va en la secundaria. El combate con dos armas es un estilo importante para el autor (Asesino, Guerrero). *En el prototipo:* la segunda arma suma la mitad de su daño al poder; escudos y algunos focos solo van en la secundaria. Falta decidir si además tiene una clase o rama propia; candidatas: una clase oculta del Guerrero de hojas gemelas y pasivas de ambidiestro en Guerrero y Ladrón.
+- **Oficios** (decidido el 2026-11-17; reemplaza la idea de un oficio principal):
+  - Cada personaje tiene **dos ranuras de oficio**. Dos oficios distintos permiten abastecerse solo (minero y herrero) o cubrir dos productos; elegir **el mismo dos veces** lo vuelve especialista: fabrica más rápido y con más probabilidad de mejor calidad.
+  - Tres grupos. Recolección: leñador, minero, herborista, cazador. Producción: herrero (armas y armaduras de metal), tallador (lo de madera: arcos, ballestas, bastones, muebles; nombre provisional), alquimista, curtidor-sastre, joyero-encantador (orbes, grimorios, runas). Servicio: tasador, tabernero y cocinero, tendero, recepcionista.
+  - Rangos por oficio: aprendiz, oficial, maestro, gran maestro. Un título único por reino para el mejor de cada oficio (por ejemplo "rey herrero"), que da prestigio y no poder. La fama se gana por tipo de objeto: quien hace muchos arcos se vuelve conocido por sus arcos.
+  - Cada oficio da una **pasiva chica y con tope** (el cazador algo de daño crítico, el minero algo de aguante), para que mejorar el oficio se sienta, sin volverse obligatoria.
+  - **Todo consume materiales**: muebles, construcciones, casas, armas y pociones piden madera, piedra, hierro, hierbas o cuero.
+- **Recolección y expediciones**:
+  - Cerca del poblado hay pocos árboles y hierbas comunes, seguros y de reaparición lenta. Lo demás está en **zonas de recolección** (bosque, mina, pantano): instancias generadas, al aire libre, con bestias, y con mejores materiales según el tier.
+  - Las misiones de recolección tienen **tiempo límite**, del orden de un día del juego (24 a 30 minutos reales).
+  - Quien quiere quedarse más se arriesga a **pasar la noche**: necesita tienda de acampar, provisiones y mochilas para cargar. Todo eso **pesa**, así que la carga es una decisión (la Fuerza define cuánto se puede llevar).
+  - Las **expediciones** de varios días (cinco o seis del juego) sirven para juntar mucho o buscar un recurso raro.
+  - **Misiones de exploración**: recorrer zonas sin cartografiar y hallar cosas, en la tradición del isekai y de los juegos de rol de mesa.
 - **Armaduras**: la ligera no penaliza; la media reduce la velocidad de ataque; la pesada reduce la velocidad de ataque y de movimiento, compensable con habilidades. La vía no prohíbe equipo, da bonos: las dos vías del Guerrero pueden usar armadura media.
 - **Economía**: cerrada, sin dinero real. Comercio entre jugadores y tiendas del gremio.
 - **Continente y reinos**: mapa compartido como tablero (datos, no un mundo 3D común). Cada gremio pertenece a uno de los cuatro reinos de [MUNDO.md](MUNDO.md). Guerras y disputas son eventos de servidor por temporadas; un mensajero del rey pide aventureros para misiones especiales.

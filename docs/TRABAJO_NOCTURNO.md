@@ -223,3 +223,12 @@ Para revisar:
 - ¿Misiones solo de día, para contrastar con las nocturnas? No se hicieron.
 - La demanda de la vitrina es un sustituto: los aventureros compran "provisiones". La demanda real llegará con los oficios.
 - Sigue sin verse en pantalla nada de lo nuevo.
+
+## Pedido del autor (2026-11-17, tarde): oficios, recolección y expediciones
+Decidido y anotado en DISENO.md y DECISIONES.md: dos ranuras de oficio, especialista si se repite, pasiva chica por oficio, todo consume materiales, recolección con tiempo límite, acampada con peso, expediciones y exploración.
+
+Cola de código, actualizada:
+9b. [ ] (en curso) Ballesta de repetición, grimorio y orbe
+9c. [ ] Cadena corta de oficios en el prototipo: leñador y minero, herrero y tallador, con NPC que recolectan y fabrican; casas, muebles y construcciones piden madera, piedra y hierro; misiones de recolección con tiempo límite y expediciones de varios días con provisiones y carga
+10. [ ] Revisión visual de la interfaz con capturas reales de pantalla
+11. [ ] Pasada del tester con informe de balance

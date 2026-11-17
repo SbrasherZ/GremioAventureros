@@ -57,7 +57,9 @@ Una línea por decisión, con el motivo. Si algo cambia, se agrega una entrada n
 | 2026-11-17 | El mundo (continente, reinos, capitales, instituciones, nombres) lo define el asistente; queda escrito en `MUNDO.md` | Delegado por el autor: "los nombres de cada reino y lo necesario de info para que lean, eso lo creas vos" |
 | 2026-11-17 | Las decisiones pendientes sobre habilidades quedan para después | Pedido del autor |
 | 2026-11-17 | Armas de fuego: no en el lanzamiento. Llegan en una actualización, impulsadas por cristal de núcleo (no pólvora), como tecnología de Marhold y ligadas a una clase de Artillero del Tirador | Evita pisarse con las ballestas y cambiar el tono; el cristal de núcleo las hace propias de este mundo y da contenido para volver |
-
+| 2026-11-17 | Dos ranuras de oficio por personaje; repetir el mismo da bono de especialista. Rangos de oficio, título único por reino y pasiva chica con tope por oficio | Libertad para abastecerse solo, cubrir dos productos o especializarse; que mejorar el oficio se sienta sin dar poder de más |
+| 2026-11-17 | Todo consume materiales; oficios de recolección y un oficio propio para lo de madera | Da demanda real a los recolectores y sostiene la economía entre jugadores |
+| 2026-11-17 | Recolección con tiempo límite de alrededor de un día del juego; pasar la noche exige acampada, provisiones y mochilas con peso; expediciones de varios días y misiones de exploración | Decisiones de riesgo y carga, muy propias del isekai y del rol de mesa |
 ## Riesgos a vigilar
 - El combate con parry y reacción, en primera persona y en línea, es el tipo más exigente: depende de animaciones de calidad, de enemigos con buen comportamiento y de una red con poca latencia.
 - Se agregan sistemas más rápido de lo que se juegan: probar cada tanda antes de sumar otra.
