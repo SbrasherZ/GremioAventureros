@@ -1,0 +1,90 @@
+using System.Collections.Generic;
+using AdventurersGuild.Core;
+using UnityEngine;
+
+// Routine of an adventurer NPC: rests, goes to the counter, leaves on the mission, comes back.
+// shortcut: walks in a straight line and passes through furniture; use NavMesh once the guild has real art and obstacles.
+public class AdventurerNpc : MonoBehaviour
+{
+    enum State { Idle, ToCounter, Waiting, ToDoor, OnMission, Returning }
+
+    const float Speed = 2.5f;
+    static readonly Vector3 Door = new Vector3(0, 1, -9);
+
+    public Adventurer Data;
+    public Mission Mission;
+    public List<AdventurerNpc> Party; // companions on the current dungeon, including this one; null if going solo
+    GuildBootstrap guild;
+    State state;
+    Vector3 target;
+    float wait;
+
+    public void Init(GuildBootstrap guild, Adventurer data)
+    {
+        this.guild = guild;
+        Data = data;
+        wait = Random.Range(2f, 8f);
+    }
+
+    // duration counts from crossing the door; a party shares the same one to come back together.
+    public void Depart(Mission mission, float duration, List<AdventurerNpc> party = null)
+    {
+        Mission = mission;
+        Party = party;
+        wait = duration;
+        GoTo(State.ToDoor, Door);
+    }
+
+    // Walks to its spot next to the counter and waits there for the party to depart or disband.
+    public void Wait(Vector3 spot) => GoTo(State.Waiting, spot);
+
+    public void Rest()
+    {
+        Vector2 spot = Random.insideUnitCircle * 4f;
+        GoTo(State.Returning, new Vector3(spot.x, 1, spot.y - 4));
+    }
+
+    public void Return()
+    {
+        GetComponent<Renderer>().enabled = true;
+        Rest();
+    }
+
+    void GoTo(State next, Vector3 to) { state = next; target = to; }
+
+    void Update()
+    {
+        if (state == State.Idle || state == State.OnMission)
+        {
+            wait -= Time.deltaTime;
+            if (wait > 0) return;
+            if (state == State.Idle) GoTo(State.ToCounter, new Vector3(Random.Range(-2f, 2f), 1, 5.5f));
+            else
+            {
+                guild.ReturnFromMission(this); // with a party, it also brings the others back
+                Return();
+            }
+            return;
+        }
+
+        // Waiting also walks: goes to its spot next to the counter and stays there.
+        transform.position = Vector3.MoveTowards(transform.position, target, Speed * Time.deltaTime);
+        if (transform.position != target) return;
+
+        switch (state)
+        {
+            case State.ToCounter:
+                state = State.Waiting;
+                guild.RequestMission(this); // decides: Depart, Rest or Wait with the party
+                break;
+            case State.ToDoor:
+                GetComponent<Renderer>().enabled = false;
+                state = State.OnMission; // the wait was already set by Depart
+                break;
+            case State.Returning:
+                state = State.Idle;
+                wait = Random.Range(3f, 9f);
+                break;
+        }
+    }
+}

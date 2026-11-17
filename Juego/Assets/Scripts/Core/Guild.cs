@@ -1,0 +1,199 @@
+using System;
+using System.Collections.Generic;
+
+namespace AdventurersGuild.Core
+{
+    // Guild rules. No Unity: must be able to run on a headless server.
+    // All randomness comes in through the Random passed in, so the server controls it.
+    public class Guild
+    {
+        public int Copper;
+        public int ResourceValue; // loose resources handed in by adventurers, not yet sold to the Crown
+        public int Debt;
+        public const int Loan = 500, DebtPerLoan = 600; // 20 % interest
+        public readonly List<Adventurer> Adventurers = new List<Adventurer>();
+        public readonly List<Mission> Board = new List<Mission>();
+        readonly int[] built = new int[4];
+
+        public static int Cost(Building b) => b switch
+        {
+            Building.Table => 50,
+            Building.MissionBoard => 150,
+            Building.AppraisalCrystal => 300,
+            _ => 400, // Tavern
+        };
+
+        public int BuiltCount(Building b) => built[(int)b];
+
+        public bool Build(Building b)
+        {
+            if (Copper < Cost(b)) return false;
+            Copper -= Cost(b);
+            built[(int)b]++;
+            return true;
+        }
+
+        // What each building contributes.
+        public int Capacity => 8 + 2 * BuiltCount(Building.Table);
+        public double RewardMultiplier => 1 + 0.2 * BuiltCount(Building.MissionBoard);
+        public double Precision => Math.Min(1, 0.5 + 0.15 * BuiltCount(Building.AppraisalCrystal));
+        public double Commission => Math.Min(0.4, 0.2 + 0.05 * BuiltCount(Building.Tavern));
+
+        // Any mission accepts its own rank, one below and one above.
+        public bool CanAccept(Adventurer a, Mission m) => Math.Abs((int)a.Rank - (int)m.Rank) <= 1;
+
+        // What the receptionist says about the difficulty within the tier: 0 low, 1 average, 2 high.
+        // precision 0..1: chance of being right; if wrong, says one of the other two.
+        public int EstimateDifficulty(Mission m, double precision, Random rng)
+        {
+            int actual = Math.Clamp((int)((m.Difficulty - Mission.MinDifficulty) / (Mission.MaxDifficulty - Mission.MinDifficulty) * 3), 0, 2);
+            return rng.NextDouble() < precision ? actual : (actual + 1 + rng.Next(2)) % 3;
+        }
+
+        public static double SuccessChance(Adventurer a, Mission m) =>
+            Math.Clamp(0.7 + 0.2 * ((int)a.Rank - (int)m.Rank) + 0.05 * a.Gear, 0.05, 0.95);
+
+        // Dungeon calibration (same rank, difficulty 1): 1 unarmed ≈ 20 %, 4 unarmed ≈ 59 %, 4 with a 12-damage sword ≈ 89 %.
+        public const double RankScale = 5;        // each rank is worth five of the previous one: two ranks up is nearly impossible
+        public const double DamagePerUnit = 8;    // every 8 weapon damage adds what the unarmed member is worth
+        public const double SuccessPerUnit = 0.2; // chance of an unarmed member against a dungeon of their rank
+        public const double DefeatPerRank = 0.5;  // on failure, chance of losing gear per rank the mission is above them
+
+        public static double Power(Adventurer a) =>
+            Math.Pow(RankScale, (int)a.Rank) * (1 + (a.Weapon?.Damage ?? 0) / DamagePerUnit);
+
+        // Each unit of power equal to the difficulty has SuccessPerUnit to clear it, as independent rolls.
+        public static double SuccessChance(IReadOnlyList<Adventurer> party, Mission m)
+        {
+            double power = 0;
+            foreach (var a in party) power += Power(a);
+            double difficulty = Math.Pow(RankScale, (int)m.Rank) * m.Difficulty;
+            return Math.Clamp(1 - Math.Pow(1 - SuccessPerUnit, power / difficulty), 0.05, 0.95);
+        }
+
+        // Authorizing is free: it only validates the rank and takes the mission off the board.
+        public bool Authorize(Adventurer a, Mission m)
+        {
+            if (!CanAccept(a, m)) return false;
+            Board.Remove(m);
+            return true;
+        }
+
+        // Only for missions already authorized with Authorize. A dungeon is resolved as a party of one.
+        public MissionResult Resolve(Adventurer a, Mission m, Random rng)
+        {
+            if (m.IsDungeon) return Resolve(new[] { a }, m, rng).result;
+            if (!CanAccept(a, m)) throw new InvalidOperationException("Rank not allowed for this mission");
+            if (rng.NextDouble() < SuccessChance(a, m)) { Pay(new[] { a }, m); return MissionResult.Success; }
+            return Defeat(a, m, rng) ? MissionResult.Defeat : MissionResult.Failure;
+        }
+
+        // Party dungeon. On failure, each member rolls their defeat separately; Defeat if any of them suffered it.
+        public (MissionResult result, List<Adventurer> defeated) Resolve(IReadOnlyList<Adventurer> party, Mission m, Random rng)
+        {
+            if (!m.IsDungeon || party.Count < 1 || party.Count > Mission.MaxParty) throw new InvalidOperationException("Invalid party for this mission");
+            foreach (var a in party)
+                if (!CanAccept(a, m)) throw new InvalidOperationException("Rank not allowed for this mission");
+
+            var defeated = new List<Adventurer>();
+            bool success = rng.NextDouble() < SuccessChance(party, m);
+            if (success) Pay(party, m);
+            else
+                foreach (var a in party)
+                    if (Defeat(a, m, rng)) defeated.Add(a);
+            return (success ? MissionResult.Success : defeated.Count > 0 ? MissionResult.Defeat : MissionResult.Failure, defeated);
+        }
+
+        // The Crown pays the contract (reward + Commission); the reward is split evenly and the guild keeps the rest.
+        void Pay(IReadOnlyList<Adventurer> party, Mission m)
+        {
+            int contract = (int)Math.Round(m.Reward * (1 + Commission));
+            // The debt withholding is at most half the guild's share: adventurers are paid in full and the till does not go down.
+            CollectFromCrown(contract, (contract - m.Reward) / 2);
+            Copper -= m.Reward;
+            for (int i = 0; i < party.Count; i++)
+            {
+                party[i].Copper += m.Reward / party.Count + (i < m.Reward % party.Count ? 1 : 0);
+                party[i].GainExperience(50 * ((int)m.Rank + 1));
+            }
+        }
+
+        // Only a mission above their rank can cost them their gear, and more so the higher it is.
+        static bool Defeat(Adventurer a, Mission m, Random rng)
+        {
+            if (rng.NextDouble() >= DefeatPerRank * ((int)m.Rank - (int)a.Rank)) return false;
+            a.Gear = 0;
+            a.Weapon = null;
+            return true;
+        }
+
+        public const int AppraisalCost = 25;
+        public readonly List<Sword> Storage = new List<Sword>();
+
+        // After a successful mission: a sword may drop (better rarity at higher rank).
+        // The adventurer keeps the one with more damage and sells the other to the guild at 30 % of its value.
+        public Sword DistributeLoot(Adventurer a, Mission m, Random rng)
+        {
+            if (rng.NextDouble() >= 0.5) return null;
+            Sword found = null;
+            for (int i = 0; i <= (int)m.Rank / 2; i++)
+            {
+                var candidate = SwordGenerator.Generate(rng.Next());
+                if (found == null || candidate.Rarity > found.Rarity) found = candidate;
+            }
+
+            var leftover = found;
+            if (a.Weapon == null || found.Damage > a.Weapon.Damage) { leftover = a.Weapon; a.Equip(found); }
+            if (leftover != null)
+            {
+                int payment = leftover.EstimatedValue * 3 / 10;
+                if (Copper >= payment) { Copper -= payment; a.Copper += payment; Storage.Add(leftover); }
+            }
+            return found;
+        }
+
+        // The appraiser charges and gives an approximate value; the maximum error goes down with the guild's precision.
+        public bool Appraise(Sword s, Random rng)
+        {
+            if (s.AppraisedValue != null || Copper < AppraisalCost) return false;
+            Copper -= AppraisalCost;
+            double error = (1 - Precision) * 0.5 * (rng.NextDouble() * 2 - 1);
+            s.AppraisedValue = (int)(s.EstimatedValue * (1 + error));
+            return true;
+        }
+
+        // Unappraised, the merchant pays half; appraised, 90 % of the real value.
+        public int Sell(Sword s)
+        {
+            if (!Storage.Remove(s)) return 0;
+            int payment = s.EstimatedValue * (s.AppraisedValue != null ? 9 : 5) / 10;
+            Copper += payment;
+            return payment;
+        }
+
+        // The Crown buys the whole stockpile; with debt it withholds 25 % of the sale until it is paid off.
+        public int SellResources()
+        {
+            int collected = CollectFromCrown(ResourceValue, ResourceValue);
+            ResourceValue = 0;
+            return collected;
+        }
+
+        // The Crown pays amount; with debt it withholds 25 % (no more than withholdingCap) until it is paid off.
+        int CollectFromCrown(int amount, int withholdingCap)
+        {
+            int withheld = Math.Min(Debt, Math.Min(amount / 4, withholdingCap));
+            Debt -= withheld;
+            Copper += amount - withheld;
+            return amount - withheld;
+        }
+
+        public bool TakeLoan()
+        {
+            if (Debt > 0) return false;
+            Copper += Loan;
+            Debt = DebtPerLoan;
+            return true;
+        }
+    }
+}

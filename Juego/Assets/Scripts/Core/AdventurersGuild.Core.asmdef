@@ -1,0 +1,5 @@
+{
+    "name": "AdventurersGuild.Core",
+    "rootNamespace": "AdventurersGuild.Core",
+    "noEngineReferences": true
+}
