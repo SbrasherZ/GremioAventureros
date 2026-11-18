@@ -30,3 +30,10 @@ Anotado el 2026-11-17 de lo que dictó el autor. Sin construir; fuera de la pre-
 - Habrá voz de proximidad y chat de proximidad, los dos con tres volúmenes: susurrar, hablar normal y gritar.
 - El volumen cambia el alcance tanto al escribir como al hablar: un susurro, escrito o por voz, no llega a alguien a 10 metros.
 - La voz es importantísima: es lo que le da rol a todo.
+
+## Arte: un solo estilo y un solo cuerpo base (dicho por el autor, 2026-11-18; sin construir)
+- Todo el arte tiene que parecer del mismo juego. Si cada figura se pide por separado sin una guía muy específica, salen estilos distintos: hace falta una guía de estilo única que se use en todos los encargos de arte.
+- El humanoide de los jugadores es un solo cuerpo base, igual para todas las razas. Lo que distingue a cada raza va separado del cuerpo (rasgos que se suman o cambian), para poder modificarlo.
+- El personaje empieza desnudo en ropa interior; al terminar la creación aparece con la ropa inicial del gremio.
+- Problema visto en otro juego del autor: lo que se modela por script en Blender queda hecho de cubos, cilindros y esferas, poco humanoide y poco estilizado. Técnicas a probar: esqueleto con piel, metaesferas, subdivisión y siluetas por perfil. Prueba propuesta y pendiente: rehacer el lobo con esqueleto con piel y compararlo con el actual.
+- Referencia mirada: el paquete pago de Create with Mark (kits de personaje, animación y arte para Claude). Está pensado para juegos de navegador; puede servir como receta, no entra directo en Unity.

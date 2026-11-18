@@ -448,6 +448,7 @@ public class ArenaTests : ArenaFixture
         var warriorSpec = new EnemySpec { Species = Species.Goblin, Weapon = DuelRules.Style(d), Duelist = d, Seed = 1 };
         var foe = SpawnInFront(Goblin(GoblinWeapon.Club), 2f);
         var warrior = SpawnInFront(warriorSpec, 4.5f);
+        warrior.Dueling = true;
         warrior.Foe = foe;
         yield return Ready(foe);
         yield return Ready(warrior);
@@ -463,6 +464,7 @@ public class ArenaTests : ArenaFixture
         Arena.Clear();
         var goblinFoe = SpawnInFront(Goblin(GoblinWeapon.Club), 2f);
         var goblin = SpawnInFront(Goblin(GoblinWeapon.Club), 4.5f);
+        goblin.Dueling = true;
         goblin.Foe = goblinFoe;
         yield return Ready(goblinFoe);
         yield return Ready(goblin);
@@ -770,6 +772,63 @@ public class ArenaTests : ArenaFixture
         Assert.AreEqual(EnemyState.Windup, shaman.State, "ColdMind resists the silence and keeps the cast going");
         Assert.AreSame(casting, shaman.Attack);
         Assert.IsFalse(Arena.Notes.Any(n => n.Contains(": silenciado")), string.Join(" | ", Arena.Notes));
+    }
+
+    [UnityTest]
+    public IEnumerator APartyKillsAPassiveGoblinWithoutThePlayerDoingAnything()
+    {
+        yield return Press(Key.P);
+        Assert.AreEqual(2, Arena.Party.Length, "P spawns two companions");
+        Assert.IsTrue(Arena.Party.All(c => c && c.Alive && c.Ally));
+        var goblin = SpawnInFront(Goblin(GoblinWeapon.Club), 5f);
+        Time.timeScale = 3;
+        yield return WaitUntil(() => !goblin.Alive, 20, "the party kills the passive goblin");
+        Time.timeScale = 1;
+        Assert.IsFalse(goblin.Alive);
+        Assert.AreEqual(Player.MaxHealth, Player.Health, "the idle player's health never drops");
+        Assert.AreEqual(0, Arena.TokensTaken, "companions take no player attack tokens");
+    }
+
+    [UnityTest]
+    public IEnumerator APlayerBasicSwingDoesNotHurtACompanionInFront()
+    {
+        Arena.SpawnParty(new[]
+        {
+            new Duelist { Class = AdventurerClass.Warrior, Pericia = AllyTuning.DefaultPericia, Stats = StatRules.Suggested(AdventurerClass.Warrior, AllyTuning.DefaultLevel), Skilled = true },
+        });
+        var companion = Arena.Party[0];
+        var at = Player.transform.position + Player.Forward * 1.3f;
+        companion.transform.position = new Vector3(at.x, 0, at.z);
+        yield return Ready(companion);
+        float before = companion.Health;
+        yield return Click();
+        yield return WaitUntil(() => Player.Current == ArenaPlayer.Action.Idle, 2, "the swing ends");
+        Assert.AreEqual(before, companion.Health, "a player swing never reduces a companion's health");
+        Assert.AreEqual(0, Player.Hits, "the swing lands no hit on a companion");
+    }
+
+    [UnityTest]
+    public IEnumerator AHostileGoblinWithOnlyACompanionInReachDamagesTheCompanionNotThePlayer()
+    {
+        Player.Teleport(new Vector3(-9f, 0, -9f));
+        Arena.SpawnParty(new[]
+        {
+            new Duelist { Class = AdventurerClass.Warrior, Pericia = AllyTuning.DefaultPericia, Stats = StatRules.Suggested(AdventurerClass.Warrior, AllyTuning.DefaultLevel), Skilled = true },
+        });
+        var companion = Arena.Party[0];
+        companion.Passive = true;
+        companion.transform.position = new Vector3(5f, 0, 5f);
+        var goblin = Arena.Spawn(Goblin(GoblinWeapon.Club), new Vector3(5f, 0, 6.4f));
+        yield return Ready(companion);
+        yield return Ready(goblin);
+        float before = companion.Health;
+        Time.timeScale = 3;
+        yield return WaitUntil(() => companion.Health < before, 15, "the hostile goblin damages the companion");
+        Time.timeScale = 1;
+        Assert.AreSame(companion, goblin.Foe);
+        Assert.Less(companion.Health, before);
+        Assert.AreEqual(Player.MaxHealth, Player.Health, "the faraway player takes no damage");
+        Assert.AreEqual(0, Arena.TokensTaken, "a hostile targeting a companion holds no player attack token");
     }
 }
 

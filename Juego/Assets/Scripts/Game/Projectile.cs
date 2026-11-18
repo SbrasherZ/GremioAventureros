@@ -20,8 +20,8 @@ public sealed class Projectile : MonoBehaviour
     bool fromPlayer, pierce, shot; // shot: the player's arrow or bolt (not a spell), for Distancia Justa
     Vector3 start;
     ArenaEnemy pierced; // the first one a piercing shot went through
-    ArenaEnemy foe;     // a duelist's shot: hits only the other duelist, never the watching player
-    bool duel;
+    ArenaEnemy foe;     // a duelist's, companion's or companion-aimed shot: hits only foe, never the player
+    bool duel, ally;
 
     // pierce: a charged arrow or bolt (CombatRules.Pierces) goes through its first target and hits one more behind, for less.
     public static void Fire(ArenaBootstrap arena, Vector3 from, Vector3 dir, Blow blow, bool arrow, bool pierce = false)
@@ -63,6 +63,7 @@ public sealed class Projectile : MonoBehaviour
         p.owner = owner;
         p.foe = owner.Foe;
         p.duel = owner.Dueling;
+        p.ally = owner.Ally;
         p.attack = a;
         p.damage = damage;
         p.gravity = Gravity;
@@ -100,7 +101,7 @@ public sealed class Projectile : MonoBehaviour
         {
             foreach (var e in arena.Enemies.ToArray()) // a copy: a kill may spawn more (a slime splits)
             {
-                if (!e || !e.Alive || e == pierced) continue;
+                if (!e || !e.Alive || e.Ally || e == pierced) continue;
                 if (Distance(e.Center, from, to) > e.Radius + HitRadius && Distance(e.transform.position + Vector3.up * 0.25f, from, to) > e.Radius + HitRadius) continue;
                 if (onHit != null)
                 {
@@ -119,7 +120,7 @@ public sealed class Projectile : MonoBehaviour
                 return;
             }
         }
-        else if (duel)
+        else if (duel || ally || foe)
         {
             if (foe && foe.Alive && Mathf.Min(Distance(foe.Center, from, to), Distance(foe.transform.position + Vector3.up * 0.25f, from, to)) < foe.Radius + HitRadius)
             {
@@ -148,7 +149,7 @@ public sealed class Projectile : MonoBehaviour
         arena.Fx.AreaBurst(at, blow.Area);
         foreach (var e in new System.Collections.Generic.List<ArenaEnemy>(arena.Enemies))
         {
-            if (!e || e == hit || !e.Alive) continue;
+            if (!e || e == hit || !e.Alive || e.Ally) continue;
             var d = e.transform.position - at;
             d.y = 0;
             if (d.magnitude - e.Radius <= blow.Area) e.TakeBlow(blow.Splash, origin, true);

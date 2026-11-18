@@ -18,6 +18,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     public ArenaPlayer Player { get; private set; }
     public CombatFx Fx { get; private set; }
     public readonly List<ArenaEnemy> Enemies = new List<ArenaEnemy>();
+    public ArenaEnemy[] Party { get; private set; } = Array.Empty<ArenaEnemy>();
     readonly List<ArenaEnemy> tokens = new List<ArenaEnemy>();
 
     public WaveKind Wave { get; private set; }
@@ -59,11 +60,12 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
 
     void Update()
     {
-        tokens.RemoveAll(e => !e || !e.Alive);
+        tokens.RemoveAll(e => !e || !e.Alive || e.Ally || (!e.Dueling && e.Foe != null));
         Enemies.RemoveAll(e => !e);
+        if (Party.Length > 0 && Array.TrueForAll(Party, p => !p)) Party = Array.Empty<ArenaEnemy>();
         UpdatePuddles();
         if (restartAt > 0 && Time.unscaledTime >= restartAt) { restartAt = -1; StartWave(Wave, WaveSeed); }
-        if (!WaveCleared && restartAt < 0 && Enemies.Count > 0 && !Enemies.Exists(e => e.Alive))
+        if (!WaveCleared && restartAt < 0 && Enemies.Exists(e => !e.Ally) && !Enemies.Exists(e => !e.Ally && e.Alive))
         {
             WaveCleared = true;
             Banner($"¡Oleada superada!  +{WaveXp} de experiencia", 4);
@@ -84,6 +86,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         if (k.rKey.wasPressedThisFrame) StartWave(Wave, WaveSeed);
         if (k.vKey.wasPressedThisFrame) StartDuel();
         if (k.bKey.wasPressedThisFrame) StartSkilledDuel();
+        if (k.pKey.wasPressedThisFrame) ToggleParty();
         // Alt + 1-8: loadouts; 1-5 alone: the skills.
         bool alt = k.altKey.isPressed;
         for (int i = 0; i < LoadoutKeys.Length; i++)
@@ -197,22 +200,13 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
 
     public static readonly string[] WaveNames = { "Un slime", "Tres slimes", "Banda de goblins", "Manada de lobos", "Mixta", "Jefe: caudillo hobgoblin", "Aprendiz de chamán" };
 
-    // Clears the floor, puts the player back at full and spawns the wave in front of them. seed null: a new one.
+    // Clears the floor (keeping living companions), puts the player back at full and spawns the wave in front of them. seed null: a new one.
     public void StartWave(WaveKind kind, int? seed = null)
     {
-        foreach (var e in Enemies) if (e) Destroy(e.gameObject);
-        Enemies.Clear();
-        tokens.Clear();
-        ClearPuddles();
-        Duelists = null;
-        DuelWinner = null;
+        ResetFloorKeepParty();
         Wave = kind;
         WaveSeed = seed ?? rng.Next(1, 100000);
-        WaveCleared = false;
-        WaveXp = 0;
-        restartAt = -1;
         Time.timeScale = 1;
-        Player.Restore(PlayerStart, 0);
         var specs = EnemyGenerator.Wave(kind, WaveSeed);
         for (int i = 0; i < specs.Count; i++)
         {
@@ -224,11 +218,20 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         Note($"Oleada: {WaveNames[(int)kind]} · {specs.Count} enemigos");
     }
 
-    // An empty floor, the player at full and where a wave starts (tests and screenshots spawn their own).
-    public void Clear()
+    // An empty floor (keeping living companions), the player at full and where a wave starts (tests and screenshots spawn their own).
+    public void Clear() => ResetFloorKeepParty();
+
+    void ResetFloorKeepParty()
     {
-        foreach (var e in Enemies) if (e) Destroy(e.gameObject);
+        var kept = new List<ArenaEnemy>();
+        foreach (var e in Enemies)
+        {
+            if (e && e.Ally && e.Alive) kept.Add(e);
+            else if (e) Destroy(e.gameObject);
+        }
         Enemies.Clear();
+        Enemies.AddRange(kept);
+        Party = kept.ToArray();
         tokens.Clear();
         ClearPuddles();
         Duelists = null;
@@ -237,12 +240,66 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         WaveXp = 0;
         restartAt = -1;
         Player.Restore(PlayerStart, 0);
+        for (int i = 0; i < Party.Length; i++)
+            Party[i].Restore(Clamp(CompanionSpot(PlayerStart, Vector3.right, Vector3.forward, i, Party.Length), 0.6f), 0);
     }
 
-    public ArenaEnemy Spawn(EnemySpec spec, Vector3 at)
+    void ToggleParty()
+    {
+        if (Array.Exists(Party, p => p && p.Alive)) DismissParty();
+        else SpawnParty(DuelRules.RollParty(new System.Random(rng.Next())));
+    }
+
+    public void SpawnParty(Duelist[] members)
+    {
+        DismissParty();
+        if (Duelists != null) Clear();
+        if (members == null || members.Length == 0) return;
+        var counts = new int[DuelRules.Classes.Length];
+        foreach (var m in members) counts[(int)m.Class]++;
+        var seen = new int[DuelRules.Classes.Length];
+        var spawned = new ArenaEnemy[members.Length];
+        var playerFlat = new Vector3(Player.transform.position.x, 0, Player.transform.position.z);
+        var side = Player.transform.right;
+        var forward = Player.Forward;
+        for (int i = 0; i < members.Length; i++)
+        {
+            var d = members[i];
+            var spec = new EnemySpec { Species = Species.Goblin, Weapon = DuelRules.Style(d), Duelist = d, Seed = rng.Next(1, int.MaxValue) };
+            var c = Spawn(spec, CompanionSpot(playerFlat, side, forward, i, members.Length), ally: true);
+            int ci = (int)d.Class;
+            seen[ci]++;
+            c.Name = counts[ci] > 1 ? $"{DisplayText.Of(d.Class)} aliado {seen[ci]}" : $"{DisplayText.Of(d.Class)} aliado";
+            spawned[i] = c;
+        }
+        Party = spawned;
+        Note($"Aliados: {string.Join(", ", Array.ConvertAll(Party, p => p.Name))}");
+    }
+
+    public void DismissParty()
+    {
+        if (Party.Length == 0) return;
+        foreach (var e in Party)
+        {
+            if (!e) continue;
+            tokens.Remove(e);
+            Enemies.Remove(e);
+            Destroy(e.gameObject);
+        }
+        Party = Array.Empty<ArenaEnemy>();
+    }
+
+    static Vector3 CompanionSpot(Vector3 origin, Vector3 side, Vector3 forward, int index, int count)
+    {
+        float x = (index - (count - 1) / 2f) * 2.2f;
+        return origin + side * x + forward * 1.2f;
+    }
+
+    public ArenaEnemy Spawn(EnemySpec spec, Vector3 at, bool ally = false)
     {
         var d = Player.transform.position - at;
-        var e = ArenaEnemy.Spawn(this, spec, Clamp(at, 0.6f), Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg);
+        float yaw = ally ? Player.Yaw : Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+        var e = ArenaEnemy.Spawn(this, spec, Clamp(at, 0.6f), yaw, ally);
         Enemies.Add(e);
         return e;
     }
@@ -250,6 +307,11 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     public void Killed(ArenaEnemy e)
     {
         if (e.Dueling) { DuelOver(e); return; }
+        if (e.Ally)
+        {
+            Note($"{e.Name} cae");
+            return;
+        }
         Kills++;
         WaveXp += e.Spec.Xp;
         TotalXp += e.Spec.Xp;
@@ -269,6 +331,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     // A coward's call or the chief's horn: more come through the gate furthest from the player.
     public void Reinforce(ArenaEnemy caller, int count)
     {
+        if (caller.Ally) return;
         var gates = new[] { new Vector3(0, 0, Half - 0.6f), new Vector3(Half - 0.6f, 0, 0), new Vector3(-Half + 0.6f, 0, 0) };
         var from = gates[0];
         foreach (var g in gates) if ((g - Player.transform.position).sqrMagnitude > (from - Player.transform.position).sqrMagnitude) from = g;
@@ -287,6 +350,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
 
     public bool TakeToken(ArenaEnemy e, bool force = false)
     {
+        if (e.Ally || (!e.Dueling && e.Foe != null)) return false;
         if (tokens.Contains(e)) return true;
         if (tokens.Count >= Tokens && !force) return false;
         tokens.Add(e);
@@ -312,7 +376,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         dir.y = 0;
         foreach (var e in Enemies)
         {
-            if (!e || !e.Alive) continue;
+            if (!e || !e.Alive || e.Ally) continue;
             var d = e.transform.position - origin;
             d.y = 0;
             float distance = d.magnitude - e.Radius;

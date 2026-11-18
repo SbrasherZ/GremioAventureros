@@ -16,6 +16,7 @@ public sealed partial class ArenaBootstrap
 
     void StartDuel(int? seed, bool skilled)
     {
+        DismissParty();
         Clear();
         var r = new System.Random(seed ?? rng.Next());
         var (a, b) = skilled ? DuelRules.RollSkilled(r) : DuelRules.Roll(r);
@@ -26,6 +27,7 @@ public sealed partial class ArenaBootstrap
             var spec = new EnemySpec { Species = Species.Goblin, Weapon = DuelRules.Style(pair[i]), Duelist = pair[i], Seed = r.Next(1, int.MaxValue) };
             Duelists[i] = Spawn(spec, DuelStarts[i]);
             Duelists[i].Name = $"{DisplayText.Of(pair[i].Class)} {DuelSides[i]}";
+            Duelists[i].Dueling = true;
         }
         Duelists[0].Foe = Duelists[1];
         Duelists[1].Foe = Duelists[0];

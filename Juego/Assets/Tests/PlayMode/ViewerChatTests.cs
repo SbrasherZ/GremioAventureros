@@ -57,12 +57,12 @@ public class ViewerChatTests : GuildSceneFixture
 
         // Three viewers summon with different classes while the guild is full: three of the guild's own NPCs make room.
         chat.Send("Ana", "!invocar guerrero");
-        chat.Send("Bruno", "!INVOCAR Sanador");
-        chat.Send("Ceci", "!invoca ladrón");
+        chat.Send("Bruno", "!INVOCAR Hechicero");
+        chat.Send("Ceci", "!invoca tirador");
         chat.Send("Dani", "!bailar"); // unknown commands and plain chat: ignored silently
         chat.Send("Dani", "hola a todos");
         yield return Wait(0.5f);
-        var expected = new[] { ("ana", "Ana", AdventurerClass.Warrior), ("bruno", "Bruno", AdventurerClass.Healer), ("ceci", "Ceci", AdventurerClass.Thief) };
+        var expected = new[] { ("ana", "Ana", AdventurerClass.Warrior), ("bruno", "Bruno", AdventurerClass.Sorcerer), ("ceci", "Ceci", AdventurerClass.Marksman) };
         foreach (var (id, name, type) in expected)
         {
             var npc = Viewer(id);
@@ -159,7 +159,7 @@ public class ViewerChatTests : GuildSceneFixture
         yield return Wait(10, () => Assert.IsTrue(viewers.All(n => n.Current == State.Idle), "a loaded viewer's adventurer moved on its own"));
         chat.Send("Bruno", "!invocar");
         yield return Wait(0.5f);
-        StringAssert.StartsWith("@Bruno ya tienes a Bruno: Sanador", LastReplyTo("Bruno"));
+        StringAssert.StartsWith("@Bruno ya tienes a Bruno: Hechicero", LastReplyTo("Bruno"));
         Assert.AreEqual(4, guild.Adventurers.Count(a => a.ViewerId != null));
 
         // Four more viewers take the last four places of the guild's NPCs (queued while those are busy); the next is told to wait for tables.

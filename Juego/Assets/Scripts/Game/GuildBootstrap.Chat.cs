@@ -54,9 +54,11 @@ public partial class GuildBootstrap
         if (FullOfViewers) { Reply(name, GuildFull); return; }
         if (pendingSummons.Count >= MaxPendingSummons) { Reply(name, "la cola de invocación está llena; prueba más tarde"); return; }
 
+        // Until every base class has its skills, the guild only takes the ones that do (DuelRules.SkilledClasses).
         var type = ChatCommands.ParseClass(argument);
-        string note = type == null ? $" (clase al azar; las válidas son: {DisplayText.ClassList})" : "";
-        pendingSummons.Add((userId, name, type ?? (AdventurerClass)rng.Next(System.Enum.GetValues(typeof(AdventurerClass)).Length), note));
+        if (type is AdventurerClass asked && System.Array.IndexOf(DuelRules.SkilledClasses, asked) < 0) type = null;
+        string note = type == null ? $" (clase al azar; las válidas son: {string.Join(", ", System.Array.ConvertAll(DuelRules.SkilledClasses, c => DisplayText.Of(c)))})" : "";
+        pendingSummons.Add((userId, name, type ?? DuelRules.SkilledClasses[rng.Next(DuelRules.SkilledClasses.Length)], note));
         SummonPending();
         int place = pendingSummons.FindIndex(p => p.userId == userId);
         if (place >= 0) Reply(name, $"el gremio está lleno: estás en la cola (puesto {place + 1}) y entrarás cuando un aventurero quede libre");

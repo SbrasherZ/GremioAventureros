@@ -163,7 +163,7 @@ public partial class GuildBootstrap : MonoBehaviour
         {
             int n = guild.Adventurers.Count;
             string name = n < Names.Length ? Names[n] : $"Invocado {n + 1}";
-            var adventurer = new Adventurer(name) { Class = (AdventurerClass)rng.Next(System.Enum.GetValues(typeof(AdventurerClass)).Length), Traits = guild.RollTraits(rng.Next()) };
+            var adventurer = new Adventurer(name) { Class = DuelRules.SkilledClasses[rng.Next(DuelRules.SkilledClasses.Length)], Traits = guild.RollTraits(rng.Next()) };
             guild.Adventurers.Add(adventurer);
             Say(Spawn(adventurer), "arrival", 0.5);
             Log($"{name} fue invocado desde otro mundo{TraitList(adventurer, " ({0})")}");

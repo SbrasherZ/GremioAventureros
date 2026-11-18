@@ -532,7 +532,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         float nearestDistance = float.MaxValue, behindDistance = float.MaxValue;
         foreach (var e in arena.Enemies.ToArray()) // a kill may spawn more (a slime splits)
         {
-            if (!e.Alive) continue;
+            if (!e || !e.Alive || e.Ally) continue;
             var d = e.transform.position - eye;
             d.y = 0;
             float distance = d.magnitude - e.Radius;
@@ -724,7 +724,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     // The living enemy a homing skill marks: the one closest to the crosshair within its range (SkillRules.Mark).
     ArenaEnemy MarkFor(SkillRecipe r)
     {
-        var alive = arena.Enemies.FindAll(e => e && e.Alive);
+        var alive = arena.Enemies.FindAll(e => e && e.Alive && !e.Ally);
         var candidates = alive.ConvertAll(e =>
         {
             var d = e.transform.position - cam.position;
@@ -773,7 +773,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         float nearestDistance = float.MaxValue;
         foreach (var e in arena.Enemies.ToArray()) // a kill may spawn more (a slime splits)
         {
-            if (!e || !e.Alive) continue;
+            if (!e || !e.Alive || e.Ally) continue;
             var d = e.transform.position - origin;
             d.y = 0;
             if (r.Shape == SkillShape.Line)
@@ -1079,7 +1079,7 @@ public sealed class ArenaPlayer : MonoBehaviour
             if (Sprinting)
                 foreach (var e in arena.Enemies)
                 {
-                    if (!e.Alive) continue;
+                    if (!e || !e.Alive || e.Ally) continue;
                     var to = e.transform.position - transform.position;
                     to.y = 0;
                     momentum = Mathf.Max(momentum, Passives.MomentumFactor(true, to.magnitude, Vector3.Angle(dir, to), Vector3.Angle(e.Facing, -to)));
@@ -1098,7 +1098,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         // Nobody walks through an enemy: pushed back out of their bodies.
         foreach (var e in arena.Enemies)
         {
-            if (!e.Alive) continue;
+            if (!e || !e.Alive) continue;
             var d = transform.position - e.transform.position;
             d.y = 0;
             float min = Radius + e.Radius;

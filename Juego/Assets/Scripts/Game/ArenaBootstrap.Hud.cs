@@ -150,18 +150,19 @@ public sealed partial class ArenaBootstrap
 
         // The wave, the experience, the deaths.
         int alive = 0;
-        foreach (var e in Enemies) if (e && e.Alive) alive++;
+        foreach (var e in Enemies) if (e && e.Alive && !e.Ally) alive++;
         if (Duelists != null) DuelHud(w);
         else GUI.Label(new Rect(w / 2 - 300, 8, 600, 24), $"{WaveNames[(int)Wave]}" + (Wave == WaveKind.Mixed ? $" (semilla {WaveSeed})" : "")
             + $" · quedan {alive} · exp de la oleada +{WaveXp} · total {TotalXp} · caídas {Deaths}", centred);
         if (ShowNumbers && MindLine() is string mind) GUI.Label(new Rect(20, 40, 700, 22), mind, small);
+        if (Party.Length > 0 && !BuildPanelOpen) PartyHud();
         if (banner != null && Time.unscaledTime < bannerUntil) GUI.Label(new Rect(w / 2 - 300, h * 0.22f, 600, 56), banner, big);
 
         // Controls.
-        GUILayout.BeginArea(new Rect(w - 330, 40, 320, 490), GUI.skin.box);
+        GUILayout.BeginArea(new Rect(w - 330, 40, 320, 510), GUI.skin.box);
         GUILayout.Label("ARENA DE COMBATE (prototipo)", small);
         GUILayout.Label("Clic izq.: golpe (clics seguidos: cadena de 3)\nMantener clic izq.: cargar pesado, soltar: golpear\n(cargando, un giro rápido del ratón a un lado o arriba:\nel pesado sale desde ese lado)\n(ballesta de repetición: mantener = ráfaga hasta vaciar el cargador)\nArco y ballesta: clic der. mantenido tensa; tensado, clic izq.\ndispara (mantener: tiro cargado); una flecha por tensada\nClic der. mantenido: guardia (al alzarla: parry a pesados;\nno con arco ni ballesta)\nCon guardia y escudo, clic izq.: golpe de escudo\nEspacio + dirección: paso rápido (solo Espacio: atrás)\nShift mantenido: correr (gasta un poco de vigor)\nWASD y ratón: moverse y mirar", small);
-        GUILayout.Label((SkillsAvailable ? $"1-5: habilidades de {DisplayText.Of(preset ?? AdventurerClass.Warrior)}\n" : "") + "Alt + 1-8: armas (repetir: otra versión)\n1 espada y escudo · 2 dos armas · 3 a dos manos · 4 arco\n5 bastón · 6 ballesta de repetición · 7 varita y orbe\n8 grimorio y orbe\nF1 un slime · F2 tres slimes · F3 goblins\nF4 lobos · F5 mixta · G mixta nueva · F6 jefe · F7 chamán\nR: reiniciar oleada · Tab: números\nV: duelo de aventureros (repetir: otro)\nB: Duelo con habilidades (repetir: otro)\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio", small);
+        GUILayout.Label((SkillsAvailable ? $"1-5: habilidades de {DisplayText.Of(preset ?? AdventurerClass.Warrior)}\n" : "") + "Alt + 1-8: armas (repetir: otra versión)\n1 espada y escudo · 2 dos armas · 3 a dos manos · 4 arco\n5 bastón · 6 ballesta de repetición · 7 varita y orbe\n8 grimorio y orbe\nF1 un slime · F2 tres slimes · F3 goblins\nF4 lobos · F5 mixta · G mixta nueva · F6 jefe · F7 chamán\nR: reiniciar oleada · Tab: números\nV: duelo de aventureros (repetir: otro)\nB: Duelo con habilidades (repetir: otro)\nP: aliados\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio", small);
         GUILayout.EndArea();
         if (BuildPanelOpen) BuildPanel(w, h);
 
@@ -205,7 +206,7 @@ public sealed partial class ArenaBootstrap
             var p = Player.View.WorldToScreenPoint(e.transform.position + Vector3.up * (e.Height + 0.25f));
             if (p.z <= 0 || p.z > 30) continue;
             float sx = p.x, sy = Screen.height - p.y;
-            Bar(new Rect(sx - 50, sy - 6, 100, 8), e.Health / e.MaxHealth, new Color(0.8f, 0.15f, 0.12f), null);
+            Bar(new Rect(sx - 50, sy - 6, 100, 8), e.Health / e.MaxHealth, e.Ally ? new Color(0.22f, 0.5f, 0.9f) : new Color(0.8f, 0.15f, 0.12f), null);
             string state = StateTag(e);
             string carried = e.Spec.Species == Species.Goblin && e.Spec.Duelist == null ? DisplayText.Carried(e.Spec.Weapon) : "";
             string extra = string.IsNullOrEmpty(carried) ? "" : " " + carried;
@@ -227,7 +228,7 @@ public sealed partial class ArenaBootstrap
         float best = float.MaxValue;
         foreach (var e in Enemies)
         {
-            if (!e || !e.Alive || e.Mind == null) continue;
+            if (!e || !e.Alive || e.Ally || e.Mind == null) continue;
             float d = (e.transform.position - Player.transform.position).sqrMagnitude;
             if (d < best) { best = d; nearest = e; }
         }
@@ -258,6 +259,19 @@ public sealed partial class ArenaBootstrap
         Status.Burn => new Color(1f, 0.55f, 0.2f), Status.Poison => new Color(0.5f, 1f, 0.3f), Status.Bleed => new Color(1f, 0.25f, 0.25f),
         Status.Chill => new Color(0.6f, 0.85f, 1f), _ => new Color(1f, 0.95f, 0.4f),
     };
+
+    void PartyHud()
+    {
+        float y = 66;
+        foreach (var e in Party)
+        {
+            if (!e) continue;
+            string label = e.Name + (!e.Alive ? " (caído)" : "");
+            GUI.Label(new Rect(20, y, 160, 20), label, small);
+            Bar(new Rect(184, y + 2, 120, 16), e.Health / e.MaxHealth, new Color(0.22f, 0.5f, 0.9f), $"{Mathf.Max(0, e.Health):0}/{e.MaxHealth:0}");
+            y += 24;
+        }
+    }
 
     void Bar(Rect r, float fraction, Color c, string label)
     {

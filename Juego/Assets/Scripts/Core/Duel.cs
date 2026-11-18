@@ -28,6 +28,16 @@ namespace AdventurersGuild.Core
         public const float BuffWithin = 5;                                 // metres within which a self-buff is worth casting
     }
 
+    // Companion party behavior and default arena roll (Core/Duel.cs).
+    public static class AllyTuning
+    {
+        public const float RetargetSeconds = 1f;
+        public const float RetargetMargin = 2f;
+        public const float FollowDistance = 4f;
+        public const int DefaultLevel = 30;
+        public const int DefaultPericia = 80;
+    }
+
     public sealed class Duelist
     {
         public AdventurerClass Class;
@@ -49,6 +59,23 @@ namespace AdventurersGuild.Core
         public static (Duelist a, Duelist b) Roll(Random r) => RollFrom(r, Classes, false);
 
         public static (Duelist a, Duelist b) RollSkilled(Random r) => RollFrom(r, SkilledClasses, true);
+
+        public static Duelist[] RollParty(Random r, int count = 2)
+        {
+            var members = new Duelist[count];
+            for (int i = 0; i < count; i++)
+            {
+                var c = SkilledClasses[r.Next(SkilledClasses.Length)];
+                members[i] = new Duelist
+                {
+                    Class = c,
+                    Pericia = AllyTuning.DefaultPericia,
+                    Stats = StatRules.Suggested(c, AllyTuning.DefaultLevel),
+                    Skilled = true,
+                };
+            }
+            return members;
+        }
 
         static (Duelist a, Duelist b) RollFrom(Random r, AdventurerClass[] pool, bool skilled)
         {
