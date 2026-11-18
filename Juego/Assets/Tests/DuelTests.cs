@@ -177,5 +177,21 @@ namespace AdventurersGuild.Core.Tests
                 Assert.AreSame(SkillCatalog.Warrior[i], spec.Combos[basicCount + i][0].Recipe);
             Assert.AreSame(spec.Combos, spec.Combos, "cached");
         }
+
+        [Test]
+        public void SelfBuffIsEligibleOnlyWithinRangeWhenMissingAndHasShortTimings()
+        {
+            var warCry = Array.Find(SkillCatalog.Warrior, r => r.Id == "war_cry");
+            var step = EnemyCatalog.FromRecipe(warCry, DuelTuning.WarriorSkillPower)[0];
+            Assert.AreEqual(DuelTuning.BuffWindup, step.Windup, 1e-4f);
+            Assert.AreEqual(DuelTuning.BuffRecovery, step.Recovery, 1e-4f);
+
+            var buffs = new BuffSet();
+            Assert.IsFalse(DuelRules.SkillEligible(step, 8f, buffs), "too far at 8 m");
+            Assert.IsTrue(DuelRules.SkillEligible(step, 4f, buffs), "eligible at 4 m when buff is missing");
+            buffs.Apply(Buff.Might);
+            buffs.Apply(Buff.Haste);
+            Assert.IsFalse(DuelRules.SkillEligible(step, 4f, buffs), "not eligible once buffs are active");
+        }
     }
 }

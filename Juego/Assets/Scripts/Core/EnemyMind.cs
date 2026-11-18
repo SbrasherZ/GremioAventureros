@@ -296,7 +296,8 @@ namespace AdventurersGuild.Core
 
         // Called every frame with its vigor: whether it may attack now, by its band (see EnemyAiTuning, "Vigor"). cheapest: what its
         // cheapest opener costs (EnemySpec.OpenerVigor). Each threshold has a way back higher up, so it does not flicker.
-        public VigorMood Pace(float current, float max, float cheapest)
+        // pressing: when true (e.g. buffed with Might), never enters Rest and leaves it at once, stopping only when current < cheapest.
+        public VigorMood Pace(float current, float max, float cheapest, bool pressing = false)
         {
             float share = max > 0 ? current / max : 1;
             if (Band == PericiaBand.Brute)
@@ -304,6 +305,11 @@ namespace AdventurersGuild.Core
                 if (current < cheapest) resting = true;
                 else if (share >= EnemyAiTuning.BruteRecoverShare) resting = false;
                 return Mood = resting ? VigorMood.Spent : VigorMood.Fight;
+            }
+            if (pressing)
+            {
+                resting = current < cheapest;
+                return Mood = resting ? VigorMood.Rest : VigorMood.Fight;
             }
             bool veteran = Band >= PericiaBand.Veteran;
             if (share < (veteran ? EnemyAiTuning.VeteranRestFrom : EnemyAiTuning.TiredRestFrom)) resting = true;

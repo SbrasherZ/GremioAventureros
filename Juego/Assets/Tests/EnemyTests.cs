@@ -280,7 +280,8 @@ namespace AdventurersGuild.Core.Tests
             var cry = EnemyCatalog.FromRecipe(Find(SkillCatalog.Warrior, "war_cry"), DuelTuning.WarriorSkillPower);
             Assert.AreEqual(1, cry.Length);
             Assert.AreEqual(0f, cry[0].Damage, 1e-4f);
-            Assert.AreEqual(ShamanTuning.CastBase, cry[0].Windup, 1e-4f);
+            Assert.AreEqual(DuelTuning.BuffWindup, cry[0].Windup, 1e-4f);
+            Assert.AreEqual(DuelTuning.BuffRecovery, cry[0].Recovery, 1e-4f);
             CollectionAssert.AreEquivalent(new[] { Buff.Might, Buff.Haste }, cry[0].Grants);
 
             var whirl = EnemyCatalog.FromRecipe(Find(SkillCatalog.Warrior, "steel_whirl"), DuelTuning.WarriorSkillPower);

@@ -442,6 +442,40 @@ public class ArenaTests : ArenaFixture
     }
 
     [UnityTest]
+    public IEnumerator ADuelistWarriorAndAClubGoblinWalkCloserDuringAWindup()
+    {
+        var d = new Duelist { Class = AdventurerClass.Warrior, Pericia = 85, Stats = StatRules.Suggested(AdventurerClass.Warrior, 30) };
+        var warriorSpec = new EnemySpec { Species = Species.Goblin, Weapon = DuelRules.Style(d), Duelist = d, Seed = 1 };
+        var foe = SpawnInFront(Goblin(GoblinWeapon.Club), 2f);
+        var warrior = SpawnInFront(warriorSpec, 4.5f);
+        warrior.Foe = foe;
+        yield return Ready(foe);
+        yield return Ready(warrior);
+
+        float warriorBefore = Vector3.Distance(warrior.transform.position, foe.transform.position);
+        warrior.ForceAttack(0);
+        Assert.AreEqual(EnemyState.Windup, warrior.State);
+        yield return WaitUntil(() => warrior.State != EnemyState.Windup, 2, "the warrior finishes winding up");
+        float warriorAfter = Vector3.Distance(warrior.transform.position, foe.transform.position);
+        Assert.Less(warriorAfter, warriorBefore, "the duelist ends the wind-up closer to its foe");
+        Assert.GreaterOrEqual(warriorAfter, warrior.Radius + foe.Radius - 1e-3f, "never closer than the two bodies' radii");
+
+        Arena.Clear();
+        var goblinFoe = SpawnInFront(Goblin(GoblinWeapon.Club), 2f);
+        var goblin = SpawnInFront(Goblin(GoblinWeapon.Club), 4.5f);
+        goblin.Foe = goblinFoe;
+        yield return Ready(goblinFoe);
+        yield return Ready(goblin);
+
+        float goblinBefore = Vector3.Distance(goblin.transform.position, goblinFoe.transform.position);
+        goblin.ForceAttack(0);
+        Assert.AreEqual(EnemyState.Windup, goblin.State);
+        yield return WaitUntil(() => goblin.State != EnemyState.Windup, 2, "the goblin finishes winding up");
+        float goblinAfter = Vector3.Distance(goblin.transform.position, goblinFoe.transform.position);
+        Assert.Less(goblinAfter, goblinBefore, "an ordinary goblin closes in during its wind-up too");
+    }
+
+    [UnityTest]
     public IEnumerator Key1SweepsAWideSlashAndThenWaitsItsCooldown()
     {
         var goblin = SpawnInFront(Goblin(GoblinWeapon.Club), 1.8f);

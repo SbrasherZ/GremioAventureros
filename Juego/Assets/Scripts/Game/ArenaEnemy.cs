@@ -22,6 +22,8 @@ public sealed class ArenaEnemy : MonoBehaviour
     // Out of breath (Tiredness): shown under this share of its vigor, full at zero or spent; it then moves at this share of its pace.
     const float TiredPoseFrom = 0.4f, TiredMoveFactor = 0.6f;
     const float RestRing = 3.5f, VeteranRestRing = 5.5f; // metres past its preferred range it keeps while resting
+    const float WindupMargin = 0.2f;                     // metres short of StepReach where a moving wind-up stops
+    const float WindupMoveFactor = 0.6f;                 // share of its pace an ordinary enemy keeps while winding up (a duelist keeps all)
 
     public EnemySpec Spec { get; private set; }
     public float Health { get; private set; }
@@ -156,7 +158,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         // A bleed hurts while it moves or attacks.
         bleedOwed += Statuses.Tick(dt, State is EnemyState.Engage or EnemyState.Windup or EnemyState.Strike or EnemyState.Recover or EnemyState.Dodge or EnemyState.Flee);
         if (bleedOwed >= 1 || (bleedOwed > 0 && !Statuses.Any)) { float owed = bleedOwed; bleedOwed = 0; Hurt(owed, "sangrado"); if (!Alive) return; }
-        Mind.Pace(Vigor.Current, Vigor.Max, Spec.OpenerVigor);
+        Mind.Pace(Vigor.Current, Vigor.Max, Spec.OpenerVigor, Buffs.Has(Buff.Might));
         if (Statuses.Stunned && State == EnemyState.Windup)
         {
             RefundCast();
@@ -308,7 +310,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         {
             if (distance > attackRange)
             {
-                if (Spec.Duelist is { Skilled: true } && TryApproachSkill(distance, backDashOnly: false)) return;
+                if (Spec.Duelist is { Skilled: true } && (TryForwardDashSkill(distance) || TryApproachSkill(distance, backDashOnly: false))) return;
                 // A duelist may close the last metres with a quick step, straight in or in and around (EnemyMind.StepIn).
                 // Not into a blow already coming: it waits out the foe's wind-up and strike.
                 bool foeSwinging = Foe && Foe.State is EnemyState.Windup or EnemyState.Strike;
@@ -479,6 +481,16 @@ public sealed class ArenaEnemy : MonoBehaviour
         return eligible[rng.Next(eligible.Count)];
     }
 
+    bool TryForwardDashSkill(float distance)
+    {
+        for (int i = 0; i < Spec.Combos.Length; i++)
+        {
+            var step = Spec.Combos[i][0];
+            if (step.Recipe != null && step.Dash > 0 && ComboReady(i, distance) && StartCombo(i, 1, false)) return true;
+        }
+        return false;
+    }
+
     bool TryApproachSkill(float distance, bool backDashOnly, bool allowClose = false)
     {
         if (Time.time < skillCheckAt) return false;
@@ -536,6 +548,11 @@ public sealed class ArenaEnemy : MonoBehaviour
     bool Rushes => Attack.Id == "lunge" || Attack == EnemyCatalog.ShieldCharge; // a strike that carries the body forward
     bool IsGroundCast => Attack != null && Attack.Recipe is { Shape: SkillShape.Ground };
     bool TracksFoe => Attack != null && (Attack.Id == "hop" || IsGroundCast);
+    // Nobody stops to strike: a melee wind-up keeps closing on its target. Casts, shots, rushes, the slime's hop and marked
+    // ground slams stay rooted.
+    bool MovesInWindup => Attack != null && Attack.Id != "hop" && !Rushes && !(Attack.Radius > 0 && Attack.Recipe == null) && !Attack.Ranged && Attack.Dash == 0 && Attack.Mana <= 0
+        && !(Attack.Grants != null && Attack.Damage <= 0)
+        && Attack.Recipe is not { Shape: SkillShape.Shot or SkillShape.Ground or SkillShape.Line or SkillShape.Self };
 
     // Its shield is down: winding up, striking or recovering (the charge keeps it up until the run ends), flinching or staggered.
     bool Open => State is EnemyState.Flinch or EnemyState.Stagger or EnemyState.Recover || Downed
@@ -661,6 +678,12 @@ public sealed class ArenaEnemy : MonoBehaviour
         {
             if (Attack.Dash > 0 && toPlayer.magnitude <= StepReach(Attack)) dashDone = true;
             else MoveAlong(lungeTo, Mathf.Clamp01(StateTime / stateLength));
+        }
+        if (MovesInWindup && FoeAlive && dt > 0)
+        {
+            float distance = toPlayer.magnitude;
+            float stop = Mathf.Max(Radius + FoeRadius, StepReach(Attack) - WindupMargin);
+            if (distance > stop) Move(toPlayer, Mathf.Min(MoveSpeed * (Spec.Duelist != null ? 1 : WindupMoveFactor), (distance - stop) / dt), dt);
         }
         if (TracksFoe)
         {

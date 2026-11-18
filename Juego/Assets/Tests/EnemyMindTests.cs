@@ -304,5 +304,18 @@ namespace AdventurersGuild.Core.Tests
                 Assert.AreEqual(VigorMood.Fight, m.Pace(max * (EnemyAiTuning.TiredResumeAt + 0.01f), max, cheapest));
             }
         }
+
+        [Test]
+        public void VeteranPressesWhileBuffedUnlessOutOfVigor()
+        {
+            var spec = Goblin(GoblinWeapon.Club);
+            float max = spec.MaxVigor, cheapest = spec.OpenerVigor;
+            var veteran = Mind(spec, 1, 70);
+            Assert.AreEqual(PericiaBand.Veteran, veteran.Band);
+
+            Assert.AreEqual(VigorMood.Rest, veteran.Pace(max * 0.3f, max, cheapest, pressing: false));
+            Assert.AreEqual(VigorMood.Fight, veteran.Pace(max * 0.3f, max, cheapest, pressing: true), "leaves Rest at once while pressing");
+            Assert.AreNotEqual(VigorMood.Fight, veteran.Pace(cheapest - 1, max, cheapest, pressing: true), "does not fight below cheapest");
+        }
     }
 }

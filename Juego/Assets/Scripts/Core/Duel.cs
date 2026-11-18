@@ -24,6 +24,8 @@ namespace AdventurersGuild.Core
         public const float WarriorSkillPower = 9, MarksmanSkillPower = 8, SorcererSkillPower = 8;
         public const double SkillChance = 0.5;
         public const float FallBackWithin = 4;                             // metres within which a backward dash is sensible
+        public const float BuffWindup = 0.15f, BuffRecovery = 0.15f;       // self-buff skills with no damage (war_cry)
+        public const float BuffWithin = 5;                                 // metres within which a self-buff is worth casting
     }
 
     public sealed class Duelist
@@ -103,7 +105,7 @@ namespace AdventurersGuild.Core
             if (step.Dash < 0) return distance <= DuelTuning.FallBackWithin;
             if (r.Shape == SkillShape.Self)
             {
-                if (step.Grants == null) return false;
+                if (step.Grants == null || distance > DuelTuning.BuffWithin) return false;
                 foreach (var b in step.Grants) if (!buffs.Has(b)) return true;
                 return false;
             }

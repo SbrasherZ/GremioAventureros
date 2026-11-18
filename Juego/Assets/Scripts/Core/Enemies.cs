@@ -329,6 +329,7 @@ namespace AdventurersGuild.Core
             }
             float stepReach = r.Shape == SkillShape.Melee && r.Range <= 0 ? reach : r.Range;
             float radius = r.Shape == SkillShape.Area ? r.Range : r.Shape == SkillShape.Ground ? r.Radius : 0;
+            bool selfBuff = r.Shape == SkillShape.Self && grants != null && damage <= 0;
             // shortcut: enemy shots ignore Homing, they are aimed at the foe; upgrade when enemy projectiles can curve.
             var combo = new EnemyAttack[steps];
             for (int i = 0; i < steps; i++)
@@ -339,9 +340,9 @@ namespace AdventurersGuild.Core
                     Recipe = r,
                     Damage = damage,
                     Reach = stepReach,
-                    Windup = i == 0 ? r.Prep + ShamanTuning.CastBase : r.Interval,
+                    Windup = selfBuff ? DuelTuning.BuffWindup : i == 0 ? r.Prep + ShamanTuning.CastBase : r.Interval,
                     Active = ShamanTuning.CastActive,
-                    Recovery = i == steps - 1 ? ShamanTuning.CastRecovery : ShamanTuning.StepRecovery,
+                    Recovery = selfBuff ? DuelTuning.BuffRecovery : i == steps - 1 ? ShamanTuning.CastRecovery : ShamanTuning.StepRecovery,
                     Mana = i == 0 && mana ? r.Cost : 0,
                     VigorCost = i == 0 && !mana ? r.Cost : 0,
                     Cooldown = i == 0 ? r.Cooldown : 0,
