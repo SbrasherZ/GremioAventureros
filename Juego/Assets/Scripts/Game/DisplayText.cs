@@ -99,7 +99,7 @@ public static class DisplayText
     {
         "wide_slash" => "Tajo Ancho", "shoulder_charge" => "Embestida de Hombro", "war_cry" => "Aliento de Guerra",
         "breaker" => "Golpe Quebrantador", "steel_whirl" => "Remolino de Acero",
-        "taut_shot" => "Disparo Tenso", "impact_arrow" => "Flecha de Impacto", "twin_bolts" => "Par de Saetas",
+        "volley_burst" => "Ráfaga", "arrow_fan" => "Abanico de Flechas", "twin_bolts" => "Par de Saetas",
         "fall_back" => "Repliegue", "feather_downpour" => "Aguacero de Plumas", _ => r.Id,
     };
     static readonly string[] CombatPassiveNames = // PassiveId order
@@ -126,7 +126,7 @@ public static class DisplayText
             PassiveId.Steadfast => $"cargando un pesado, los golpes ligeros no te interrumpen pero hacen +{v:0} % daño",
             PassiveId.GuardBreaker => $"+{v:0} % vigor que le cuesta a un enemigo bloquear tus pesados",
             PassiveId.RightDistance => $"+{v:0} % daño de flechas y virotes que aciertan a más de {PassiveTuning.RightDistanceFrom:0} m",
-            PassiveId.QuickHand => $"sobretensar y preparar Disparo Tenso va {v:0} % más rápido",
+            PassiveId.QuickHand => $"sobretensar va {v:0} % más rápido",
             PassiveId.LightQuiver => $"+{v:0} % velocidad de ataque con arco o ballesta",
             PassiveId.SureStep => $"+{v:0} % velocidad al moverte tensando el arco",
             PassiveId.AlertFoot => $"tras un paso rápido o Repliegue, la siguiente flecha en {PassiveTuning.AlertFootWindow:0} s hace +{v:0} % daño",

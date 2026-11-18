@@ -339,6 +339,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     void Loose(double now)
     {
         arrowSpent = true;
+        Buffs.Loosed(); // spends a Ráfaga draw, over-drawn or not
         bool charged = ChargeLevel > 0;
         if (charged) Release(now);
         else StartSwing(0, now);
@@ -419,8 +420,9 @@ public sealed class ArenaPlayer : MonoBehaviour
             }
             case Action.Charge when Loadout.Draws:
             {
-                // The draw fills at the attack speed; the left button held on a full draw goes through the charge levels.
-                DrawProgress = Mathf.Min(1, DrawProgress + dt / CombatRules.DrawTime(DrawSpeed));
+                // The draw fills at the attack speed (Ráfaga: a fixed short time); the left button held on a full draw goes
+                // through the charge levels.
+                DrawProgress = Mathf.Min(1, DrawProgress + dt / Buffs.DrawTime(CombatRules.DrawTime(DrawSpeed)));
                 // The over-draw at the attack speed, Mano Rápida on top.
                 float speed = CombatRules.AttackSpeed(Loadout, SpeedFactor) * Statuses.SpeedFactor * Passives.QuickHandFactor;
                 float heldFor = overdraw ? Time.time - pressTime : 0;
@@ -595,7 +597,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         var r = Skills.Slots[slot];
         string name = DisplayText.Skill(r);
         bool shooter = Loadout.IsRanged && !Loadout.IsMagic;
-        if (r.Shape != SkillShape.Self && SkillRules.Shoots(r) != shooter)
+        if (SkillRules.Shoots(r) ? !shooter : r.Shape != SkillShape.Self && shooter)
         {
             Note?.Invoke(SkillRules.Shoots(r) ? $"{name}: hace falta un arco o una ballesta" : $"{name}: hace falta un arma cuerpo a cuerpo");
             return;
@@ -618,8 +620,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         ComboStep = 0;
         if (heavy) releasedArc = HeavyArc.Overhead;
         float swing = (heavy ? CombatRules.HeavyTime(Loadout, SpeedFactor) : CombatRules.SwingTime(Loadout, SpeedFactor)) / Statuses.SpeedFactor;
-        Cast = new SkillCast(r, swing, heavy ? CombatTuning.HeavyHitAt : CombatTuning.LightHitAt,
-            r.Id == PassiveTuning.QuickHandSkill ? Passives.QuickHandFactor : 1);
+        Cast = new SkillCast(r, swing, heavy ? CombatTuning.HeavyHitAt : CombatTuning.LightHitAt);
         mark = target;
         float dash = r.Sum(SkillEffectKind.SelfDash);
         dashLeft = Mathf.Abs(dash);
@@ -643,14 +644,17 @@ public sealed class ArenaPlayer : MonoBehaviour
         if (c.Done) { Reset(Action.Idle); ComboStep = 0; }
     }
 
-    // One hit of a recipe: buffs on self; a shot (Shot, Line) or an area on the floor (Ground) for a bow; otherwise the blow
-    // on what the shape reaches.
+    // One hit of a recipe: buffs and quick draws on self; a shot (Shot) or an area on the floor (Ground) for a bow; otherwise
+    // the blow on what the shape reaches.
     void ResolveSkill(SkillRecipe r)
     {
         foreach (var e in r.Effects)
+        {
             if (e.Kind == SkillEffectKind.Grant) { Buffs.Apply(e.Buff); Note?.Invoke($"{DisplayText.Of(e.Buff)} {SkillTuning.BuffTime:0} s"); }
+            if (e.Kind == SkillEffectKind.QuickDraws) { Buffs.StartQuickDraws(e); Note?.Invoke($"{DisplayText.Skill(r)}: {e.Count} tensados rápidos en {e.Window:0} s"); }
+        }
         if (r.Shape == SkillShape.Self) return;
-        if (r.Shape is SkillShape.Shot or SkillShape.Line)
+        if (r.Shape == SkillShape.Shot)
         {
             FireSkillShot(r);
             if (r.Sum(SkillEffectKind.SelfDash) < 0) Passives.Repositioned(Time.timeAsDouble); // Repliegue arms Pie Atento after its own arrow
@@ -675,20 +679,22 @@ public sealed class ArenaPlayer : MonoBehaviour
             .Times(heavy ? Passives.HeavySkillFactor : 1);
     }
 
-    // A skill's arrow from the crosshair: each enemy it meets takes the recipe's hit; a Line's goes on through all of them.
+    // A skill's arrows from the crosshair, fanned (SkillRules.FanAngles): each stops at the first enemy it meets, which takes
+    // the recipe's hit; an enemy one arrow of the volley struck lets the others by.
     void FireSkillShot(SkillRecipe r)
     {
         var blow = SkillBlow(r).Times(Passives.AlertShot(Time.timeAsDouble));
         float pushPower = r.Sum(SkillEffectKind.Push);
-        bool through = SkillRules.PassesThrough(r);
         var origin = ShotOrigin();
-        Projectile.FireSkill(arena, origin, cam.forward, blow, r.Range,
-            (e, from) =>
-            {
-                var b = blow.Times(Passives.RangeFactor(Vector3.Distance(origin, e.Center))); // Distancia Justa
-                int h = SkillHit(e, r, b, pushPower, from, true); Hits += h; return through;
-            },
-            r.Has(SkillEffectKind.Homing) ? mark : null);
+        var struck = new System.Collections.Generic.HashSet<ArenaEnemy>(); // shared by the volley's arrows
+        foreach (float angle in SkillRules.FanAngles(r))
+            Projectile.FireSkill(arena, origin, Quaternion.AngleAxis(angle, Vector3.up) * cam.forward, blow, r.Range,
+                (e, from) =>
+                {
+                    var b = blow.Times(Passives.RangeFactor(Vector3.Distance(origin, e.Center))); // Distancia Justa
+                    Hits += SkillHit(e, r, b, pushPower, from, true);
+                },
+                r.Has(SkillEffectKind.Homing) ? mark : null, struck);
         arena.Fx.Whoosh(1.4f);
     }
 

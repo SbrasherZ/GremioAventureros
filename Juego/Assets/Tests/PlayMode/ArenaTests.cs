@@ -439,20 +439,23 @@ public class ArenaTests : ArenaFixture
         Assert.AreEqual(ArenaPlayer.Action.Idle, Player.Current);
     }
 
-    // The Marksman's build puts its skills on the bar; key 2 with a bow: Flecha de Impacto hurts and shoves.
+    // The Marksman's build puts its skills on the bar; key 2 with a bow: Abanico de Flechas hurts the goblin in front, and
+    // up close, where several of its arrows meet it, only one of them lands.
     [UnityTest]
-    public IEnumerator Key2WithABowShootsAnImpactArrowThatShoves()
+    public IEnumerator Key2WithABowLoosesAFanThatHitsAnEnemyOnce()
     {
         Arena.UseBuild(StatRules.Suggested(AdventurerClass.Marksman, Player.Stats.Level), "tirador", AdventurerClass.Marksman);
         Arena.SelectLoadout(3, 0);
         Assert.AreSame(SkillCatalog.Marksman, Player.Skills.Slots);
-        var goblin = SpawnInFront(Goblin(GoblinWeapon.Club), 6);
+        var goblin = SpawnInFront(Goblin(GoblinWeapon.Club), 1.8f);
         yield return Ready(goblin);
         float before = goblin.Health, vigor = Player.Vigor.Current;
+        int hits = Player.Hits;
         yield return Press(Key.Digit2);
-        yield return WaitUntil(() => goblin.Health < before, 2, "the impact arrow lands: " + string.Join(" | ", Arena.Notes));
+        yield return WaitUntil(() => goblin.Health < before, 2, "the fan lands: " + string.Join(" | ", Arena.Notes));
         Assert.AreEqual(vigor - SkillCatalog.Marksman[1].Cost, Player.Vigor.Current, 0.5f, "paid its vigor");
-        Assert.IsNotNull(Player.LastShove, "the weight contest was played");
+        yield return Wait(1);
+        Assert.AreEqual(hits + 1, Player.Hits, "one arrow of the fan per enemy");
     }
 
     // A bow is drawn with the right button held: a left click alone looses nothing; drawn, a click looses one arrow, and the

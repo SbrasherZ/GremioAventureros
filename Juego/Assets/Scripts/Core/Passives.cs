@@ -37,7 +37,6 @@ namespace AdventurersGuild.Core
         public const float MomentumRange = 12;      // Impulso: metres to the enemy whose back you run at
         public const float MomentumAimAngle = 30;   // Impulso: degrees off the line to that enemy the run may point
         public const float RightDistanceFrom = 15;  // Distancia Justa: metres past which an arrow's hit counts
-        public const string QuickHandSkill = "taut_shot"; // Mano Rápida: the skill whose preparation it shortens
         public const float AlertFootWindow = 3;     // Pie Atento: seconds after a quick step or Repliegue to loose the arrow
     }
 
@@ -60,7 +59,7 @@ namespace AdventurersGuild.Core
             W(PassiveId.Steadfast,    new[] { 0.30f, 0.25f, 0.20f, 0.15f, 0.10f }),  // + damage of the light hits a charge now holds through
             W(PassiveId.GuardBreaker, new[] { 0.10f, 0.20f, 0.30f, 0.40f, 0.50f }),  // + vigor an enemy pays to block your heavy
             M(PassiveId.RightDistance, new[] { 0.03f, 0.06f, 0.09f, 0.12f, 0.15f }), // + damage of an arrow hitting past RightDistanceFrom
-            M(PassiveId.QuickHand,    new[] { 0.08f, 0.16f, 0.24f, 0.32f, 0.40f }),  // + speed of the over-draw and of Disparo Tenso's preparation
+            M(PassiveId.QuickHand,    new[] { 0.08f, 0.16f, 0.24f, 0.32f, 0.40f }),  // + speed of the over-draw
             M(PassiveId.LightQuiver,  new[] { 0.03f, 0.06f, 0.09f, 0.12f, 0.15f }),  // + attack speed with a bow or crossbow (draw and cadence)
             M(PassiveId.SureStep,     new[] { 0.10f, 0.20f, 0.30f, 0.40f, 0.50f }),  // + move speed while drawing or holding a draw
             M(PassiveId.AlertFoot,    new[] { 0.10f, 0.20f, 0.30f, 0.40f, 0.50f }),  // + damage of the next arrow after a quick step or Repliegue
@@ -165,7 +164,7 @@ namespace AdventurersGuild.Core
         // Distancia Justa: × an arrow's or bolt's damage when it hits past RightDistanceFrom metres from where it was loosed.
         public float RangeFactor(float distance) => distance > PassiveTuning.RightDistanceFrom ? 1 + V(PassiveId.RightDistance) : 1;
 
-        // Mano Rápida: × the over-draw's speed; ÷ Disparo Tenso's preparation.
+        // Mano Rápida: × the over-draw's speed.
         public float QuickHandFactor => 1 + V(PassiveId.QuickHand);
 
         // Carcaj Ligero: × attack speed with a bow or crossbow (the draw and a magazine's cadence).

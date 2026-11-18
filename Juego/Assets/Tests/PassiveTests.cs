@@ -90,17 +90,14 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
-        public void QuickHandSpeedsTheOverDrawAndTautShotsPreparation()
+        public void QuickHandSpeedsTheOverDraw()
         {
             Assert.AreEqual(1f, Marksman().QuickHandFactor, 1e-5);
             Assert.AreEqual(1.08f, Marksman((PassiveId.QuickHand, 1)).QuickHandFactor, 1e-5);
             var c = Marksman((PassiveId.QuickHand, 5));
             Assert.AreEqual(1.40f, c.QuickHandFactor, 1e-5);
-            var taut = System.Array.Find(SkillCatalog.Marksman, r => r.Id == PassiveTuning.QuickHandSkill);
-            var plain = new SkillCast(taut, 0.5f, 0.4f);
-            var quick = new SkillCast(taut, 0.5f, 0.4f, c.QuickHandFactor);
-            Assert.AreEqual(0.2f + taut.Prep, plain.FirstHit, 1e-5);
-            Assert.AreEqual(0.2f + taut.Prep / 1.4f, quick.FirstHit, 1e-5);
+            float held = CombatTuning.HoldThreshold + 0.1f; // the over-draw's speed is × QuickHandFactor (ArenaPlayer)
+            Assert.AreEqual(1.4f * CombatRules.ChargeProgress(held, 1), CombatRules.ChargeProgress(held, c.QuickHandFactor), 1e-5);
         }
 
         [Test]

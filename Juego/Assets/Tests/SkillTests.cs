@@ -101,22 +101,58 @@ namespace AdventurersGuild.Core.Tests
         {
             var m = SkillCatalog.Marksman;
             CollectionAssert.AreEqual(new[] { 1, 5, 10, 18, 26 }, System.Array.ConvertAll(m, r => r.Level));
-            CollectionAssert.AreEqual(new[] { 10f, 10, 15, 15, 30 }, System.Array.ConvertAll(m, r => r.Cost));
-            CollectionAssert.AreEqual(new[] { 6f, 8, 8, 12, 20 }, System.Array.ConvertAll(m, r => r.Cooldown));
-            CollectionAssert.AreEqual(new[] { 1f, 0, 0.3f, 0, 0.8f }, System.Array.ConvertAll(m, r => r.Prep));
+            CollectionAssert.AreEqual(new[] { 30f, 20, 15, 15, 30 }, System.Array.ConvertAll(m, r => r.Cost));
+            CollectionAssert.AreEqual(new[] { 18f, 10, 8, 12, 20 }, System.Array.ConvertAll(m, r => r.Cooldown));
+            CollectionAssert.AreEqual(new[] { 0f, 0.3f, 0.3f, 0, 0.8f }, System.Array.ConvertAll(m, r => r.Prep));
             foreach (var r in m) Assert.IsTrue(SkillRules.Shoots(r), $"{r.Id} needs a bow or crossbow");
             foreach (var r in SkillCatalog.Warrior) Assert.IsFalse(SkillRules.Shoots(r), $"{r.Id} is melee or self");
-            Assert.AreEqual(13, SkillRules.HitDamage(10, Shot("taut_shot")), 1e-4);
-            Assert.AreEqual(SkillTuning.ImpactPower, Shot("impact_arrow").Sum(SkillEffectKind.Push));
+            Assert.AreEqual(6, SkillRules.HitDamage(10, Shot("arrow_fan")), 1e-4, "60 % of the basic shot, per arrow");
+            Assert.AreEqual(0, SkillRules.HitDamage(10, Shot("volley_burst")), "Ráfaga shoots nothing by itself");
         }
 
         [Test]
-        public void TheTautShotGoesThroughEveryoneAndTheOthersStopAtTheFirst()
+        public void TheFanLoosesFiveArrowsEvenlyOverFortyDegrees()
         {
-            Assert.IsTrue(SkillRules.PassesThrough(Shot("taut_shot")));
-            Assert.IsFalse(SkillRules.PassesThrough(Shot("impact_arrow")));
-            Assert.IsFalse(SkillRules.PassesThrough(Shot("twin_bolts")));
-            Assert.IsFalse(SkillRules.Reaches(Shot("taut_shot"), 30, 1, 0), "a shot reaches what its arrow meets, not by the shape");
+            var fan = Shot("arrow_fan");
+            Assert.AreEqual(SkillShape.Shot, fan.Shape);
+            Assert.AreEqual(20, fan.Range);
+            CollectionAssert.AreEqual(new[] { -20f, -10, 0, 10, 20 }, SkillRules.FanAngles(fan));
+            CollectionAssert.AreEqual(new[] { 0f }, SkillRules.FanAngles(Shot("twin_bolts")), "a single arrow goes at the crosshair");
+            Assert.IsFalse(SkillRules.Reaches(fan, 30, 1, 0), "a shot reaches what its arrows meet, not by the shape");
+        }
+
+        [Test]
+        public void RafagaGivesThreeShortDrawsThatCountDown()
+        {
+            var buffs = new BuffSet();
+            Assert.AreEqual(2f, buffs.DrawTime(2), "no Ráfaga: the normal draw");
+            buffs.Loosed();
+            Assert.AreEqual(0, buffs.QuickDraws, "loosing without Ráfaga spends nothing");
+            buffs.StartQuickDraws(System.Array.Find(Shot("volley_burst").Effects, e => e.Kind == SkillEffectKind.QuickDraws));
+            Assert.AreEqual(SkillTuning.RafagaDraws, buffs.QuickDraws);
+            Assert.AreEqual(SkillTuning.RafagaDrawTime, buffs.DrawTime(2), 1e-5);
+            buffs.Loosed();
+            buffs.Loosed();
+            Assert.AreEqual(1, buffs.QuickDraws);
+            Assert.AreEqual(SkillTuning.RafagaDrawTime, buffs.DrawTime(2), 1e-5, "the third still quick");
+            buffs.Loosed();
+            Assert.AreEqual(0, buffs.QuickDraws);
+            Assert.AreEqual(2f, buffs.DrawTime(2), "spent: back to normal");
+        }
+
+        [Test]
+        public void RafagasUnusedDrawsAreLostWhenItsWindowEnds()
+        {
+            var buffs = new BuffSet();
+            buffs.StartQuickDraws(System.Array.Find(Shot("volley_burst").Effects, e => e.Kind == SkillEffectKind.QuickDraws));
+            buffs.Tick(SkillTuning.RafagaWindow - 0.1f);
+            Assert.AreEqual(SkillTuning.RafagaDraws, buffs.QuickDraws);
+            buffs.Tick(0.2f);
+            Assert.AreEqual(0, buffs.QuickDraws);
+            Assert.AreEqual(2f, buffs.DrawTime(2));
+            buffs.StartQuickDraws(System.Array.Find(Shot("volley_burst").Effects, e => e.Kind == SkillEffectKind.QuickDraws));
+            buffs.Clear();
+            Assert.AreEqual(0, buffs.QuickDraws, "a new wave clears them");
         }
 
         [Test]
