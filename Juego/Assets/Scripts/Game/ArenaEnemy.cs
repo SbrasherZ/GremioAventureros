@@ -62,6 +62,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     EnemyBody body;
     Poise poise;
     EnemyAttack[] combo;
+    int comboIndex = -1;
     double[] comboReadyAt;
     Transform marker, glint;
     MeshRenderer[] renderers;
@@ -141,6 +142,12 @@ public sealed class ArenaEnemy : MonoBehaviour
         bleedOwed += Statuses.Tick(dt, State is EnemyState.Engage or EnemyState.Windup or EnemyState.Strike or EnemyState.Recover or EnemyState.Dodge or EnemyState.Flee);
         if (bleedOwed >= 1 || (bleedOwed > 0 && !Statuses.Any)) { float owed = bleedOwed; bleedOwed = 0; Hurt(owed, "sangrado"); if (!Alive) return; }
         Mind.Pace(Vigor.Current, Vigor.Max, Spec.OpenerVigor);
+        if (Statuses.Stunned && State == EnemyState.Windup)
+        {
+            RefundCast();
+            Interrupt();
+            Enter(EnemyState.Flinch, CombatTuning.FlinchTime);
+        }
         if (pending != EnemyResponse.None && Time.time >= pendingAt)
         {
             var r = pending;
@@ -210,7 +217,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     void Engage(ArenaPlayer player, Vector3 toPlayer, float distance, float dt)
     {
         Turn(toPlayer, 360, dt);
-        if (!FoeAlive || Passive) return;
+        if (!FoeAlive || Passive || Statuses.Stunned) return;
         var dir = distance > 0.01f ? toPlayer / distance : Facing;
         if (Time.time >= strafeSwitchAt) { strafe = rng.Next(3) == 0 ? -strafe : strafe; strafeSwitchAt = Time.time + 1.5f + (float)rng.NextDouble() * 2; }
         var side = Quaternion.Euler(0, 90 * strafe, 0) * dir;
@@ -438,6 +445,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     void StartCharge()
     {
         combo = new[] { EnemyCatalog.ShieldCharge };
+        comboIndex = -1;
         Step = 0;
         if (!HasToken) HasToken = arena.TakeToken(this, true);
         arena.Note($"{Name} carga con el escudo");
@@ -463,6 +471,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (comboReadyAt != null && Time.timeAsDouble < comboReadyAt[index]) return false;
         if (!free && Spec.Weapon == GoblinWeapon.Focus && FoeDistance() > chosen[0].Reach) return false;
         combo = chosen;
+        comboIndex = index;
         Step = 0;
         if (comboReadyAt != null && chosen[0].Cooldown > 0) comboReadyAt[index] = Time.timeAsDouble + chosen[0].Cooldown;
         if (free && !HasToken) HasToken = arena.TakeToken(this, true);
@@ -630,6 +639,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     void Finish()
     {
         combo = null;
+        comboIndex = -1;
         Attack = null;
         ReleaseToken();
         cooldownUntil = Time.time + Spec.Data.AttackCooldown * Spec.CooldownFactor * (0.8f + 0.5f * (float)rng.NextDouble())
@@ -663,11 +673,11 @@ public sealed class ArenaEnemy : MonoBehaviour
     // A blow of the player reaches it. from: where the attacker stood (or where an arrow came from). push > 0: a heavy melee
     // blow's shove (CombatRules.HeavyPush), thrown along arc; sideways: the swing's direction for a Left or Right arc.
     // pierce: a piercing heavy or charged shot (CombatRules.Pierces): no shove at all, a light bleed.
-    public void TakeBlow(Blow b, Vector3 from, bool projectile, float push = 0, HeavyArc arc = HeavyArc.Thrust, Vector3 sideways = default, bool pierce = false, ArenaEnemy by = null)
+    public bool TakeBlow(Blow b, Vector3 from, bool projectile, float push = 0, HeavyArc arc = HeavyArc.Thrust, Vector3 sideways = default, bool pierce = false, ArenaEnemy by = null)
     {
-        if (!Alive || State == EnemyState.Spawning) return;
-        if (Dueling && by == null) return; // a duelist is touched only by its foe: the player watches
-        if (State == EnemyState.Dodge) { arena.Floating(this, "esquiva", Color.white); return; }
+        if (!Alive || State == EnemyState.Spawning) return false;
+        if (Dueling && by == null) return false; // a duelist is touched only by its foe: the player watches
+        if (State == EnemyState.Dodge) { arena.Floating(this, "esquiva", Color.white); return false; }
         var toAttacker = from - transform.position;
         toAttacker.y = 0;
         bool behind = Vector3.Angle(Facing, toAttacker) > CombatTuning.BehindAngle;
@@ -679,17 +689,18 @@ public sealed class ArenaEnemy : MonoBehaviour
             if (CombatRules.ShieldTakesShot(b, Vigor, Time.timeAsDouble) == DefenceResult.GuardBroken)
             {
                 // The shot that empties it: the shield arm gives way, as the player's guard does at zero vigor.
+                RefundCast();
                 Interrupt();
                 body.Recoil(-toAttacker, RecoilHeavy);
                 Enter(EnemyState.Stagger, CombatTuning.StaggerTime);
                 arena.Floating(this, "¡guardia rota!", new Color(1f, 0.85f, 0.3f));
-                return;
+                return false;
             }
             // Stopped by the shield: nothing gets through, the guard holds, no stagger.
             arena.Fx.Deflect(Center + toAttacker.normalized * Radius * 0.8f, toAttacker.normalized);
             arena.Floating(this, "bloqueado", new Color(0.75f, 0.75f, 0.8f));
             body.Recoil(-toAttacker, RecoilLight * RecoilDeflected);
-            return;
+            return false;
         }
         // Only heavies are parried, by anyone, and only from the side it expects: the player's weapon's own arc, so a heavy
         // flicked to another side gets through (no reading of the flick: CombatRules.GuardMeets).
@@ -701,7 +712,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             arena.Note(by ? $"{Name} hizo parry a {by.Name}" : $"{Name} hizo parry a tu pesado");
             riposte = true;
             stateLength = StateTime + 0.15f;
-            return;
+            return false;
         }
         bool staggered = State == EnemyState.Stagger || Downed;
         // The player's blow (no attacker given): Oportunista on an open foe, Primer Golpe on a new one.
@@ -716,7 +727,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (wound.Deflected) arena.Fx.Deflect(hitPoint, toAttacker.normalized);
         else arena.Fx.Impact(hitPoint, -toAttacker.normalized + Vector3.up * 0.3f, b.Heavy, Spec.Species == Species.Slime, Spec.Element);
 
-        if (Health <= 0) { Die(); return; }
+        if (Health <= 0) { Die(); return true; }
         if (pierce) Statuses.Apply(Status.Bleed, CombatTuning.LightBleedShare);
         body.Recoil(-toAttacker, (b.Heavy ? RecoilHeavy : RecoilLight) * (wound.Deflected ? RecoilDeflected : 1));
 
@@ -732,7 +743,7 @@ public sealed class ArenaEnemy : MonoBehaviour
                 arena.Note($"{Name} {DisplayText.Of(k.Result)} · empuje/aplomo {ratio:0.00}");
                 knock = Vector3.zero;
                 thrown = Play(k, arc is HeavyArc.Left or HeavyArc.Right && sideways.sqrMagnitude > 1e-6f ? sideways : -toAttacker.normalized);
-                if (!Alive) return;
+                if (!Alive) return true;
             }
             else
             {
@@ -745,6 +756,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             if (thrown) { } // already off its feet
             else if (wound.GuardBroken || poise.Hit(b.Poise * (wound.Deflected ? 0.5f : 1), Time.timeAsDouble))
             {
+                RefundCast();
                 Interrupt();
                 Enter(EnemyState.Stagger, CombatTuning.StaggerTime);
                 arena.Floating(this, wound.GuardBroken ? "¡guardia rota!" : "¡aturdido!", new Color(1f, 0.85f, 0.3f));
@@ -759,6 +771,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (Spec.Flees && !fled && !Downed && Health < MaxHealth * 0.4f)
         {
             fled = true;
+            RefundCast();
             Interrupt();
             Enter(EnemyState.Flee, 3.5f);
             arena.Fx.Horn();
@@ -772,12 +785,13 @@ public sealed class ArenaEnemy : MonoBehaviour
             arena.Note($"{Name} toca el cuerno: llegan refuerzos");
             arena.Reinforce(this, 2);
         }
+        return true;
     }
 
     // A shove (the player's shield bash): its weak blow, then what the weight contest gave (CombatRules.KnockOf). Held: it does not budge.
-    public void Shoved(Blow b, Knock k, Vector3 from)
+    public bool Shoved(Blow b, Knock k, Vector3 from)
     {
-        if (Dueling || !Alive || State == EnemyState.Spawning || State == EnemyState.Dodge) return;
+        if (Dueling || !Alive || State == EnemyState.Spawning || State == EnemyState.Dodge) return false;
         var away = transform.position - from;
         away.y = 0;
         away = away.sqrMagnitude > 1e-6f ? away.normalized : -Facing;
@@ -788,8 +802,9 @@ public sealed class ArenaEnemy : MonoBehaviour
         arena.Struck(this, b, wound, false);
         Flash(true);
         arena.Fx.Impact(Center - away * Radius * 0.8f, away + Vector3.up * 0.3f, false, Spec.Species == Species.Slime, Spec.Element);
-        if (Health <= 0) { Die(); return; }
+        if (Health <= 0) { Die(); return true; }
         if (!Downed) Play(k, away);
+        return true;
     }
 
     // Plays what Core decided (CombatRules.KnockOf) along dir. True when it took the body off its feet (thrown or slammed down).
@@ -798,6 +813,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         arena.Floating(this, k.Down && !k.Flies ? "¡al suelo!" : DisplayText.Of(k.Result), new Color(1f, 0.85f, 0.3f));
         body.Recoil(dir, k.Result == ShoveResult.Launched ? RecoilLaunched : k.Result == ShoveResult.Pushed ? RecoilPushed : RecoilHeld);
         if (k.Result == ShoveResult.Held) return false;
+        RefundCast();
         Interrupt();
         knock = Vector3.zero;
         if (k.Flies)
@@ -867,10 +883,29 @@ public sealed class ArenaEnemy : MonoBehaviour
     // The player's parry: open for longer than a plain stagger.
     public void Parried()
     {
+        RefundCast();
         Interrupt();
         body.Recoil(-Facing, RecoilParried);
         Enter(EnemyState.Stagger, CombatTuning.ParriedStaggerTime);
         arena.Floating(this, "¡parry!", new Color(0.6f, 0.85f, 1f));
+    }
+
+    // Refunds mana and combo cooldown when a cast wind-up is abandoned (stagger, shove, parry or shock; never on death or silence).
+    void RefundCast()
+    {
+        if (State != EnemyState.Windup || Step != 0 || Attack is not { Cast: true }) return;
+        if (Attack.Mana > 0) Mana.Gain(Attack.Mana);
+        if (comboReadyAt != null && comboIndex >= 0 && comboIndex < comboReadyAt.Length)
+            comboReadyAt[comboIndex] = double.NegativeInfinity;
+    }
+
+    // Silences a cast in progress: cancels the wind-up with loss (mana stays spent, combo cooldown stays).
+    public bool Silence()
+    {
+        if (!Alive || State != EnemyState.Windup || Attack is not { Cast: true }) return false;
+        Interrupt();
+        Enter(EnemyState.Flinch, CombatTuning.FlinchTime);
+        return true;
     }
 
     void Interrupt()
@@ -879,6 +914,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (combo != null)
         {
             combo = null;
+            comboIndex = -1;
             Attack = null;
             ReleaseToken();
             cooldownUntil = Time.time + 0.8f;

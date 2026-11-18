@@ -11,8 +11,8 @@ namespace AdventurersGuild.Core
     // the floor, at most Range away), Line (all within Radius half-width of a Range-metre line straight ahead).
     public enum SkillShape { Melee, Cone, Area, Self, Shot, Ground, Line }
     // Homing: the shots curve onto a mark taken at cast (SkillRules.Mark); Value > 0 requires a mark, 0 flies straight if none.
-    // InflictElement: inflicts the status of the blow's element (SkillRules.StatusOf).
-    public enum SkillEffectKind { Damage, Inflict, SelfDash, Push, Grant, Homing, InflictElement }
+    // InflictElement: inflicts the status of the blow's element (SkillRules.StatusOf). Silence: cuts a cast in progress with loss.
+    public enum SkillEffectKind { Damage, Inflict, SelfDash, Push, Grant, Homing, InflictElement, Silence }
     // Self buffs (DISENO.md, "Estados"): Might is Fortaleza (+damage), Haste is Celeridad (+attack and move speed).
     public enum Buff { Might, Haste }
     // Which existing clip plays it: None (no swing, e.g. a buff), Basic (the basic swing), Heavy (the released heavy, overhead).
@@ -38,6 +38,7 @@ namespace AdventurersGuild.Core
         public static SkillEffect Grant(Buff b) => new SkillEffect(SkillEffectKind.Grant, 0, buff: b);
         public static SkillEffect Homing(bool required = true) => new SkillEffect(SkillEffectKind.Homing, required ? 1 : 0);
         public static SkillEffect InflictElement() => new SkillEffect(SkillEffectKind.InflictElement, 0);
+        public static SkillEffect Silence() => new SkillEffect(SkillEffectKind.Silence, 0);
     }
 
     // A skill: shape and measures, element, effects, cost (vigor or mana), preparation and cooldown in seconds.
@@ -151,6 +152,7 @@ namespace AdventurersGuild.Core
         public static bool IsDisplacement(SkillRecipe r) => r.Has(SkillEffectKind.SelfDash);
         public static bool IsProjectile(SkillRecipe r) => r.Shape == SkillShape.Shot;
         public static bool IsMagic(SkillRecipe r) => r.Resource == SkillResource.Mana;
+        public static bool Silences(SkillRecipe r) => r.Has(SkillEffectKind.Silence);
 
         // One hit's blow before stats and passives: BasePower × the recipe's %, with no element when Pure (else the recipe's
         // Element, or the weapon's own when Element is None).
@@ -279,6 +281,16 @@ namespace AdventurersGuild.Core
             pool.Spend(r.Cost, now + SkillTuning.VigorHold); // stamped ahead: the regen pause after a skill is that much longer
             readyAt[i] = now + r.Cooldown;
             return SkillRefusal.None;
+        }
+
+        // Gives the slot's cost back to the pool it was paid from and makes the slot ready at once.
+        public void Refund(int i, Vigor vigor, Vigor mana = null)
+        {
+            if (i < 0 || i >= Slots.Length) return;
+            var r = Slots[i];
+            var pool = SkillRules.IsMagic(r) ? mana : vigor;
+            pool?.Gain(r.Cost);
+            readyAt[i] = double.NegativeInfinity;
         }
 
         public void Reset() { for (int i = 0; i < readyAt.Length; i++) readyAt[i] = double.NegativeInfinity; }

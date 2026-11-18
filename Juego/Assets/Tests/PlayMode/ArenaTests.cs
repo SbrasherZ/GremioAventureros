@@ -566,6 +566,101 @@ public class ArenaTests : ArenaFixture
         Assert.AreEqual(EnemyState.Windup, shaman.State, "a light flinching hit does not cut the cast");
         Assert.AreSame(casting, shaman.Attack, "still winding up the same attack");
     }
+
+    [UnityTest]
+    public IEnumerator ASilencingHitCutsArcaneOrbCastWithLoss()
+    {
+        Arena.UseBuild(StatRules.Suggested(AdventurerClass.Sorcerer, Player.Stats.Level), "hechicero", AdventurerClass.Sorcerer);
+        Arena.SelectLoadout(4, 0);
+        float manaBefore = Player.Mana.Current;
+        yield return Press(Key.Digit4);
+        Assert.IsNotNull(Player.Cast, "arcane_orb started");
+        Assert.AreEqual("arcane_orb", Player.Cast.Recipe.Id);
+        float manaSpent = manaBefore - SkillCatalog.Sorcerer[3].Cost;
+        Assert.AreEqual(manaSpent, Player.Mana.Current, 0.5f);
+
+        var silence = new EnemyAttack { Id = "test_silence", Damage = 5, Interrupts = true };
+        Player.ReceiveAttack(null, silence, silence.Damage, false, Player.transform.position + Player.Forward);
+
+        Assert.IsNull(Player.Cast, "silence cancels the cast");
+        Assert.AreEqual(ArenaPlayer.Action.Stagger, Player.Current);
+        Assert.AreEqual(manaSpent, Player.Mana.Current, 0.5f, "mana stays spent");
+        Assert.Greater(Player.Skills.CooldownLeft(3, Time.timeAsDouble), 0, "slot stays on cooldown");
+        Assert.IsTrue(Arena.Notes.Any(n => n.EndsWith(": silenciado")), string.Join(" | ", Arena.Notes));
+    }
+
+    [UnityTest]
+    public IEnumerator AShoveCutsArcaneOrbCastAndRefundsManaAndCooldown()
+    {
+        Arena.UseBuild(StatRules.Suggested(AdventurerClass.Sorcerer, Player.Stats.Level), "hechicero", AdventurerClass.Sorcerer);
+        Arena.SelectLoadout(4, 0);
+        var goblin = SpawnInFront(Goblin(GoblinWeapon.Club), 1.5f);
+        yield return Ready(goblin);
+        float manaBefore = Player.Mana.Current;
+        yield return Press(Key.Digit4);
+        Assert.IsNotNull(Player.Cast, "arcane_orb started");
+        Assert.AreEqual("arcane_orb", Player.Cast.Recipe.Id);
+        Assert.Less(Player.Mana.Current, manaBefore);
+
+        var push = new EnemyAttack { Id = "test_shove", Damage = 5, Knockback = true, Power = 100 };
+        Player.ReceiveAttack(goblin, push, push.Damage, false, goblin.transform.position);
+
+        Assert.IsNull(Player.Cast, "shove cuts the cast");
+        Assert.AreEqual(ArenaPlayer.Action.Idle, Player.Current);
+        Assert.AreEqual(manaBefore, Player.Mana.Current, 0.5f, "mana refunded");
+        Assert.AreEqual(0, Player.Skills.CooldownLeft(3, Time.timeAsDouble), 1e-4f, "slot ready again");
+        Assert.IsTrue(Arena.Notes.Any(n => n.Contains("casteo cortado")), string.Join(" | ", Arena.Notes));
+    }
+
+    [UnityTest]
+    public IEnumerator ABrokenPoiseDuringAShamansCastWindupRefundsManaAndCooldown()
+    {
+        var spec = EnemyGenerator.Shaman(1);
+        var shaman = SpawnInFront(spec, 1.4f);
+        yield return Ready(shaman);
+        var skill = spec.Skills[0];
+        float manaBefore = shaman.Mana.Current;
+        shaman.ForceAttack(2);
+        Assert.AreEqual(EnemyState.Windup, shaman.State);
+        Assert.AreEqual(manaBefore - skill.Cost, shaman.Mana.Current, 0.5f);
+
+        shaman.TakeBlow(new Blow(15, DamageKind.Blunt, Element.None, 0, 2, true, 0), Player.transform.position, false);
+
+        Assert.IsTrue(shaman.Alive);
+        Assert.AreEqual(EnemyState.Stagger, shaman.State, "broken poise staggers the shaman");
+        Assert.AreEqual(manaBefore, shaman.Mana.Current, 0.5f, "mana refunded");
+        yield return WaitUntil(() => shaman.State == EnemyState.Engage, 2, "stagger ends");
+        shaman.ForceAttack(2);
+        Assert.AreEqual(EnemyState.Windup, shaman.State, "combo cooldown cleared: can cast the same combo again");
+        Assert.AreEqual(skill.Id, shaman.Attack.Id);
+    }
+
+    [UnityTest]
+    public IEnumerator ASilencingSkillHitDuringAShamansCastWindupKeepsManaSpent()
+    {
+        var spec = EnemyGenerator.Shaman(1);
+        var shaman = SpawnInFront(spec, 1.4f);
+        yield return Ready(shaman);
+        Player.UseSkillSet(new[]
+        {
+            new SkillRecipe { Id = "test_silence", Shape = SkillShape.Melee, Motion = SkillMotion.Basic, Effects = new[] { SkillEffect.Damage(30), SkillEffect.Silence() }, Cost = 10, Prep = 0, Cooldown = 4 },
+        });
+        var skill = spec.Skills[0];
+        float manaBefore = shaman.Mana.Current;
+        shaman.ForceAttack(2);
+        Assert.AreEqual(EnemyState.Windup, shaman.State);
+        Assert.AreEqual(manaBefore - skill.Cost, shaman.Mana.Current, 0.5f);
+
+        yield return Press(Key.Digit1);
+        yield return WaitUntil(() => shaman.State == EnemyState.Flinch, 1.5f, "silenced into Flinch");
+
+        Assert.IsNull(shaman.Attack);
+        Assert.LessOrEqual(shaman.Mana.Current, manaBefore - skill.Cost + 2f, "mana stays spent");
+        Assert.IsTrue(Arena.Notes.Any(n => n.Contains(": silenciado")), string.Join(" | ", Arena.Notes));
+        yield return WaitUntil(() => shaman.State == EnemyState.Engage, 1.5f, "flinch ends");
+        shaman.ForceAttack(2);
+        Assert.AreNotEqual(EnemyState.Windup, shaman.State, "combo stays on cooldown");
+    }
 }
 
 // From the guild to the arena with K and back: the guild boots again from its save.

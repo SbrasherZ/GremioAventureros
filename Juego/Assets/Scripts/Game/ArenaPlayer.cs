@@ -41,6 +41,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     // Passive ranks (Core/Passives.cs), bought in the build panel; each modifier is read where its rule is.
     public readonly PassiveCombat Passives = new PassiveCombat(new PassiveBuild());
     public SkillCast Cast { get; private set; } // the skill being performed; its motion is shown as a Swing or a Heavy
+    int castSlot = -1;
     SkillUse castUse; // per-use passive state for Cast (Sobrecarga, Proyectil Extra, Economía Arcana)
     float dashLeft, dashSpeed, dashSign = 1; // a skill's self dash: metres left, speed, +1 ahead or -1 back
     ArenaEnemy mark; // a homing skill's target, taken at cast
@@ -176,7 +177,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         Skills.Reset();
         pulses.Clear();
         Passives.Reset();
-        Reset(Action.Idle);
+        Reset(Action.Idle, false);
         Teleport(at);
         yaw = facing;
         pitch = 0;
@@ -201,7 +202,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     // Screenshots: hold a moment of an action still (time frozen) so the arms can be seen mid-swing, charging or guarding.
     public void PoseForShot(Action a, float progress, int step, int chargeLevel, bool blocking)
     {
-        Reset(a);
+        Reset(a, false);
         Progress = progress;
         ComboStep = step;
         ChargeLevel = chargeLevel;
@@ -213,13 +214,19 @@ public sealed class ArenaPlayer : MonoBehaviour
         Rig.Animate(0);
     }
 
-    void Reset(Action a)
+    void Reset(Action a, bool refund = true)
     {
+        if (refund && a != Action.Dead && Cast != null && Cast.Landed == 0 && castSlot >= 0)
+        {
+            Skills.Refund(castSlot, Vigor, Mana);
+            Note?.Invoke($"{DisplayText.Skill(Cast.Recipe)}: casteo cortado, se puede volver a lanzar");
+        }
         Current = a;
         ActionTime = 0;
         Progress = 0;
         resolved = false;
         Cast = null; // anything that changes the action (a stagger, a throw) cuts a skill short
+        castSlot = -1;
         castUse = null;
         dashLeft = 0;
         DrawProgress = 0;
@@ -246,6 +253,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         if (Current == Action.Dead) { Settle(dt); return; }
 
         ActionTime += dt;
+        if (Statuses.Stunned && ((Cast != null && Cast.Landed == 0) || Current == Action.Charge)) Reset(Action.Idle);
         bool stunned = Statuses.Stunned || Current is Action.Stagger or Action.Airborne or Action.Down;
         if ((Current is Action.Stagger or Action.Down) && ActionTime >= staggerLength) Reset(Action.Idle);
 
@@ -635,6 +643,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         if (heavy) releasedArc = HeavyArc.Overhead;
         float swing = (heavy ? CombatRules.HeavyTime(Loadout, SpeedFactor) : CombatRules.SwingTime(Loadout, SpeedFactor)) / Statuses.SpeedFactor;
         Cast = new SkillCast(r, swing, heavy ? CombatTuning.HeavyHitAt : CombatTuning.LightHitAt, Passives.SkillPrepFactor);
+        castSlot = slot;
         castUse = use;
         mark = target;
         float dash = r.Sum(SkillEffectKind.SelfDash);
@@ -798,20 +807,23 @@ public sealed class ArenaPlayer : MonoBehaviour
     // from: where the blow comes from (the player, or behind a skill's arrow); projectile: a shot (a chief's shield stops it).
     int SkillHit(ArenaEnemy e, SkillRecipe r, Blow blow, float pushPower, Vector3 from, bool projectile)
     {
-        float before = e.Health;
+        bool hit;
         if (pushPower > 0)
         {
             float ratio = CombatRules.ShoveRatio(CombatRules.Push(StatRules.Push(Stats), Loadout.SwungWeight, pushPower), e.Spec.Weight, CombatTuning.EnemyConstitution, e.Exhausted);
             var knock = CombatRules.KnockOf(ratio, HeavyArc.Thrust, e.Spec.Weight);
             LastShove = knock.Result;
-            e.Shoved(blow, knock, from);
+            hit = e.Shoved(blow, knock, from);
         }
-        else e.TakeBlow(blow, from, projectile, arc: releasedArc);
-        if (e.Health >= before) return 0; // dodged, parried, or not its fight
+        else hit = e.TakeBlow(blow, from, projectile, arc: releasedArc);
+        if (!hit) return 0; // dodged, parried, shield-blocked or not its fight
         if (e.Alive)
+        {
+            if (SkillRules.Silences(r) && e.Silence()) Note?.Invoke($"{e.Name}: silenciado");
             foreach (var x in r.Effects)
                 if (x.Kind == SkillEffectKind.Inflict) e.Statuses.Apply(x.Status);
                 else if (x.Kind == SkillEffectKind.InflictElement && SkillRules.StatusOf(blow.Element) is Status st) e.Statuses.Apply(st);
+        }
         return 1;
     }
 
@@ -931,12 +943,16 @@ public sealed class ArenaPlayer : MonoBehaviour
                 if (a.Inflicts is Status s) Afflict(s);
                 if (from && from.Spec.OnHit is Status e) Afflict(e);
                 if (a.BleedFromBehind && !inFront) Afflict(Status.Bleed);
-                // While casting a spell or magic skill, only an interrupting attack cuts it (unless Mente Fría holds).
+                // While casting a skill or charging a focus spell, only a silencing attack cuts it (unless Mente Fría holds).
                 // Otherwise a hit cuts a basic swing or an unheld charge; a released heavy goes through.
-                bool casting = (Cast != null && SkillRules.IsMagic(Cast.Recipe) && Cast.Landed == 0) || (Current == Action.Charge && Loadout.IsMagic);
+                bool casting = (Cast != null && Cast.Landed == 0) || (Current == Action.Charge && Loadout.IsMagic);
                 if (casting)
                 {
-                    if (a.Interrupts && !Passives.HoldsCast(Rng)) Stagger(CombatTuning.PlayerFlinchTime);
+                    if (a.Interrupts && !Passives.HoldsCast(Rng))
+                    {
+                        if (Cast != null) Note?.Invoke($"{DisplayText.Skill(Cast.Recipe)}: silenciado");
+                        Stagger(CombatTuning.PlayerFlinchTime, refund: false);
+                    }
                 }
                 else if (Current == Action.Swing || (Current == Action.Charge && !heldCharge))
                 {
@@ -955,7 +971,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     // (CombatRules.KnockOnPlayer). Held, a flinch, sent back, or thrown through the air and knocked down.
     void KnockedBy(ArenaEnemy from, EnemyAttack a, Vector3 toAttacker)
     {
-        bool casting = (Cast != null && SkillRules.IsMagic(Cast.Recipe) && Cast.Landed == 0) || (Current == Action.Charge && Loadout.IsMagic);
+        bool casting = (Cast != null && Cast.Landed == 0) || (Current == Action.Charge && Loadout.IsMagic);
         var k = CombatRules.KnockOnPlayer(from.Spec, a, Loadout, StatRules.Poise(Stats));
         var away = -toAttacker;
         away.y = 0;
@@ -968,7 +984,11 @@ public sealed class ArenaPlayer : MonoBehaviour
             flightDir = away;
             flightAlong = 0;
         }
-        else if (k.Distance > 0) Push(away * k.Distance);
+        else if (k.Distance > 0)
+        {
+            Push(away * k.Distance);
+            if (casting && Current != Action.Stagger && Current != Action.Dead) Reset(Action.Idle); // moved against its will: the cast is cut, refunded
+        }
         else if (k.Result == ShoveResult.Stagger && !casting && Current != Action.Stagger && Current != Action.Dead) Stagger(CombatTuning.PlayerFlinchTime);
         if (k.Result != ShoveResult.Held) Note?.Invoke($"{a.Id} de {from.Name}: {DisplayText.Of(k.Result)}");
     }
@@ -1000,9 +1020,9 @@ public sealed class ArenaPlayer : MonoBehaviour
         Note?.Invoke("¡te hicieron parry!");
     }
 
-    void Stagger(float seconds)
+    void Stagger(float seconds, bool refund = true)
     {
-        Reset(Action.Stagger);
+        Reset(Action.Stagger, refund);
         staggerLength = seconds;
         Blocking = false;
     }

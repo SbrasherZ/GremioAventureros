@@ -369,5 +369,41 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsTrue(pulse.Done);
             Assert.AreEqual(SkillTuning.MagicDartsCount, pulse.Landed);
         }
+
+        [Test]
+        public void RefundRestoresCostAndClearsCooldownForVigorAndMana()
+        {
+            var vigor = new Vigor(100);
+            var mana = new Vigor(100);
+
+            var warrior = new SkillBar(SkillCatalog.Warrior);
+            Assert.AreEqual(SkillRefusal.None, warrior.Use(0, vigor, 10, mana));
+            Assert.Less(vigor.Current, 100);
+            Assert.AreEqual(SkillRefusal.Cooldown, warrior.Use(0, vigor, 10.1, mana));
+            warrior.Refund(0, vigor, mana);
+            Assert.AreEqual(100, vigor.Current, 1e-4);
+            Assert.AreEqual(0, warrior.CooldownLeft(0, 10.1), 1e-4);
+            Assert.AreEqual(SkillRefusal.None, warrior.Use(0, vigor, 10.1, mana));
+
+            var sorcerer = new SkillBar(SkillCatalog.Sorcerer);
+            Assert.AreEqual(SkillRefusal.None, sorcerer.Use(3, vigor, 20, mana));
+            Assert.Less(mana.Current, 100);
+            Assert.AreEqual(SkillRefusal.Cooldown, sorcerer.Use(3, vigor, 20.1, mana));
+            sorcerer.Refund(3, vigor, mana);
+            Assert.AreEqual(100, mana.Current, 1e-4);
+            Assert.AreEqual(0, sorcerer.CooldownLeft(3, 20.1), 1e-4);
+            Assert.AreEqual(SkillRefusal.None, sorcerer.Use(3, vigor, 20.1, mana));
+        }
+
+        [Test]
+        public void SilencesIsTrueOnlyWhenARecipeHasTheSilenceEffect()
+        {
+            foreach (var r in SkillCatalog.Warrior) Assert.IsFalse(SkillRules.Silences(r), r.Id);
+            foreach (var r in SkillCatalog.Marksman) Assert.IsFalse(SkillRules.Silences(r), r.Id);
+            foreach (var r in SkillCatalog.Sorcerer) Assert.IsFalse(SkillRules.Silences(r), r.Id);
+            Assert.IsFalse(SkillRules.Silences(new SkillRecipe { Id = "plain", Effects = new[] { SkillEffect.Damage(50) } }));
+            Assert.IsTrue(SkillRules.Silences(new SkillRecipe { Id = "silence", Effects = new[] { SkillEffect.Silence() } }));
+            Assert.IsTrue(SkillRules.Silences(new SkillRecipe { Id = "cut", Effects = new[] { SkillEffect.Damage(50), SkillEffect.Silence() } }));
+        }
     }
 }
