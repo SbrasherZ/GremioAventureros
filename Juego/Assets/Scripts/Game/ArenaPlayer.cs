@@ -375,7 +375,11 @@ public sealed class ArenaPlayer : MonoBehaviour
                 float heldFor = ActionTime + CombatTuning.HoldThreshold;
                 ChargeLevel = CombatRules.ChargeLevel(heldFor, speed);
                 ChargeProgress = CombatRules.ChargeProgress(heldFor, speed);
-                if (mouse != null && !mouse.leftButton.isPressed && InputEnabled) Release(now); // a release missed between frames
+                if (mouse != null && !mouse.leftButton.isPressed && InputEnabled)
+                {
+                    Debug.Log($"[heavy] released without a release event, level {ChargeLevel}, vigor {Vigor.Current:0}"); // temporary: hunting the early heavy
+                    Release(now); // a release missed between frames
+                }
                 break;
             }
             case Action.Heavy:

@@ -52,7 +52,8 @@ namespace AdventurersGuild.Core
 
     public static class SkillTuning
     {
-        public const float BuffTime = 8;           // seconds, every buff (HABILIDADES.md §1.2)
+        public const float VigorHold = 1.5f;       // extra seconds without vigor regen after a skill, on top of VigorRegenDelay
+        public const float BuffTime = 8;          // seconds, every buff (HABILIDADES.md §1.2)
         public const float MightDamage = 1.15f;    // Fortaleza: × damage
         public const float HasteSpeed = 1.15f;     // Celeridad: × attack and move speed
         public const float MeleeHalfAngle = 62;    // degrees off the view a single-target blow reaches (the basic swing's arc)
@@ -111,7 +112,7 @@ namespace AdventurersGuild.Core
             var r = Slots[i];
             if (now < readyAt[i]) return SkillRefusal.Cooldown;
             if (vigor.Current < r.Cost) return SkillRefusal.Vigor;
-            vigor.Spend(r.Cost, now);
+            vigor.Spend(r.Cost, now + SkillTuning.VigorHold); // stamped ahead: the regen pause after a skill is that much longer
             readyAt[i] = now + r.Cooldown;
             return SkillRefusal.None;
         }

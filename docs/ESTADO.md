@@ -73,6 +73,8 @@ Una porción completa para un jugador: un día de gremio, el Jefe sale en person
 - Una flecha penetrante detenida por el escudo del jefe igual alcanza al de atrás.
 - Los aventureros del gremio todavía no usan las estadísticas nuevas.
 
+- Prueba a mano del autor (2026-11-17, noche): la dificultad de la arena está bien (murió 2 o 3 veces en 6 rondas); las habilidades comparten animación pero se entienden. Pendiente: la flechita del lado del pesado solo muestra izquierda y derecha, falta la de arriba hacia abajo (dijo "por ahora está bien"). Sin resolver: a veces el pesado sale antes de soltar; hay un `Debug.Log` temporal `[heavy]` en `ArenaPlayer` para cazarlo, quitarlo al resolver.
+
 ## Notas técnicas
 - **Unity a veces se cuelga al cerrar tras una corrida en modo batch.** Si una corrida de reglas pasa de dos o tres minutos y `Juego/Logs/pruebas.xml` ya tiene resultado nuevo, las pruebas terminaron: hay que cerrar ese Unity a mano (el autor) y borrar `Juego/Temp/UnityLockfile` si quedó.
 - Arte: lo que varía se genera por código; lo fijo se modela en Blender con scripts (regla ya actualizada en `CLAUDE.md`).
