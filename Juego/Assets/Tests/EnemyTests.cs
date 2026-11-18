@@ -9,7 +9,7 @@ namespace AdventurersGuild.Core.Tests
     {
         static readonly Species[] Common = { Species.Slime, Species.Goblin, Species.Wolf };
 
-        static string Key(EnemySpec e) => $"{e.Species}/{e.Element}/{e.Trait}/{e.Trait2}/{e.Weapon}/{e.Seed}/{e.Small}/{(e.Skills == null ? "" : string.Join(",", e.Skills.Select(s => s.Id)))}";
+        static string Key(EnemySpec e) => $"{e.Species}/{e.Element}/{e.Trait}/{e.Trait2}/{e.Weapon}/{e.Seed}/{e.Small}/{(e.Skills == null ? "" : string.Join(",", e.Skills.Select(s => s.Id)))}/{(e.Passives == null ? "" : string.Join(",", e.Passives))}";
 
         [Test]
         public void TheSameSeedGivesTheSameEnemyAndWave()
@@ -264,6 +264,56 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void FromRecipeBuildsSkilledDuelistRecipesWithExactNumbers()
+        {
+            SkillRecipe Find(SkillRecipe[] list, string id) => System.Array.Find(list, r => r.Id == id);
+
+            var charge = EnemyCatalog.FromRecipe(Find(SkillCatalog.Warrior, "shoulder_charge"), DuelTuning.WarriorSkillPower);
+            Assert.AreEqual(1, charge.Length);
+            Assert.AreEqual(6f, charge[0].Dash, 1e-4f);
+            Assert.IsTrue(charge[0].Knockback);
+            Assert.AreEqual(35f, charge[0].Power, 1e-4f);
+            Assert.AreEqual(15f, charge[0].VigorCost, 1e-4f);
+            Assert.AreEqual(15f, CombatRules.EnemyVigorCost(charge[0]), 1e-4f);
+            Assert.AreEqual(0f, charge[0].Mana, 1e-4f);
+
+            var cry = EnemyCatalog.FromRecipe(Find(SkillCatalog.Warrior, "war_cry"), DuelTuning.WarriorSkillPower);
+            Assert.AreEqual(1, cry.Length);
+            Assert.AreEqual(0f, cry[0].Damage, 1e-4f);
+            Assert.AreEqual(ShamanTuning.CastBase, cry[0].Windup, 1e-4f);
+            CollectionAssert.AreEquivalent(new[] { Buff.Might, Buff.Haste }, cry[0].Grants);
+
+            var whirl = EnemyCatalog.FromRecipe(Find(SkillCatalog.Warrior, "steel_whirl"), DuelTuning.WarriorSkillPower);
+            Assert.AreEqual(2, whirl.Length);
+            Assert.AreEqual(3f, whirl[0].Radius, 1e-4f);
+            Assert.AreEqual(3f, whirl[1].Radius, 1e-4f);
+            Assert.AreEqual(40f, whirl[0].VigorCost, 1e-4f);
+            Assert.AreEqual(0f, whirl[1].VigorCost, 1e-4f);
+
+            var breaker = EnemyCatalog.FromRecipe(Find(SkillCatalog.Warrior, "breaker"), DuelTuning.WarriorSkillPower);
+            Assert.AreEqual(1, breaker.Length);
+            Assert.IsTrue(breaker[0].Heavy);
+            Assert.AreEqual(9f * 2.6f, breaker[0].Damage, 1e-4f);
+
+            var fan = EnemyCatalog.FromRecipe(Find(SkillCatalog.Marksman, "arrow_fan"), DuelTuning.MarksmanSkillPower);
+            Assert.AreEqual(1, fan.Length);
+            Assert.IsTrue(fan[0].Ranged);
+            Assert.AreEqual(3, fan[0].Arrows);
+            Assert.AreEqual(40f, fan[0].Angle, 1e-4f);
+
+            var downpour = EnemyCatalog.FromRecipe(Find(SkillCatalog.Marksman, "feather_downpour"), DuelTuning.MarksmanSkillPower);
+            Assert.AreEqual(3, downpour.Length);
+            Assert.AreEqual(30f, downpour[0].VigorCost, 1e-4f);
+            for (int i = 1; i < downpour.Length; i++)
+            {
+                Assert.AreEqual(1f, downpour[i].Windup, 1e-4f);
+                Assert.AreEqual(0f, downpour[i].VigorCost, 1e-4f);
+                Assert.AreEqual(0f, downpour[i].Mana, 1e-4f);
+                Assert.AreEqual(0f, CombatRules.EnemyVigorCost(downpour[i]), 1e-4f);
+            }
+        }
+
+        [Test]
         public void GoblinPacksNeverContainAFocusGoblinAndShamanWaveHasOne()
         {
             for (int seed = 1; seed <= 200; seed++)
@@ -275,6 +325,60 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(GoblinWeapon.Spear, wave[2].Weapon);
             Assert.AreEqual(EnemyTrait.None, wave[1].Trait);
             Assert.AreEqual(Element.None, wave[1].Element);
+        }
+
+        [Test]
+        public void ShamanHasOneOrTwoDistinctPassivesFromPoolAndSameSkillsForExistingSeeds()
+        {
+            for (int seed = 1; seed <= 500; seed++)
+            {
+                var s = EnemyGenerator.Shaman(seed);
+                Assert.IsNotNull(s.Passives, $"seed {seed}");
+                Assert.That(s.Passives.Length, Is.InRange(ShamanTuning.PassivesMin, ShamanTuning.PassivesMax), $"seed {seed}");
+                Assert.AreEqual(s.Passives.Length, s.Passives.Distinct().Count(), $"seed {seed}: distinct passives");
+                foreach (var p in s.Passives)
+                {
+                    CollectionAssert.Contains(ShamanTuning.PassivePool, p, $"seed {seed}");
+                    Assert.AreNotEqual(PassiveId.ArcaneEconomy, p, $"seed {seed}");
+                }
+                CollectionAssert.AreEqual(s.Passives, EnemyGenerator.Shaman(seed).Passives, $"same seed {seed}");
+
+                var build = s.PassiveBuild;
+                Assert.IsNotNull(build, $"seed {seed}");
+                Assert.AreEqual(AdventurerClass.Sorcerer, build.Class);
+                foreach (var p in s.Passives) Assert.AreEqual(ShamanTuning.PassiveRank, build.Rank(p));
+            }
+
+            // Old draw order (element + skills only): passives are drawn after, so skills for seeds 1..50 are unchanged.
+            for (int seed = 1; seed <= 50; seed++)
+            {
+                var r = new System.Random(seed);
+                _ = r.NextDouble() < EnemyGenerator.ElementChance ? r.Next(4) : 0;
+                var catalog = SkillCatalog.Sorcerer;
+                var w = ShamanTuning.SkillWeights;
+                var picked = new bool[catalog.Length];
+                for (int pick = 0; pick < ShamanTuning.SkillCount; pick++)
+                {
+                    double total = 0;
+                    int last = -1;
+                    for (int i = 0; i < catalog.Length; i++)
+                        if (!picked[i]) { total += w[i]; last = i; }
+                    double roll = r.NextDouble() * total;
+                    double acc = 0;
+                    int chosen = last;
+                    for (int i = 0; i < catalog.Length; i++)
+                    {
+                        if (picked[i]) continue;
+                        acc += w[i];
+                        if (roll < acc) { chosen = i; break; }
+                    }
+                    picked[chosen] = true;
+                }
+                var expected = new List<SkillRecipe>();
+                for (int i = 0; i < catalog.Length; i++) if (picked[i]) expected.Add(catalog[i]);
+                var actual = EnemyGenerator.Shaman(seed);
+                CollectionAssert.AreEqual(expected, actual.Skills, $"seed {seed}: skills independent of passives draw");
+            }
         }
     }
 }

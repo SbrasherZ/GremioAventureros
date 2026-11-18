@@ -19,6 +19,11 @@ namespace AdventurersGuild.Core
         public const double StepInCheckSeconds = 0.5, StepInCooldown = 2.5;
         public const float StepInMinGap = 0.4f, StepInMaxGap = 2.2f;       // metres short of its reach where a step in pays
         public const double StepAroundShare = 0.5;                         // Veteran and up: share of steps taken in and around, to the side
+
+        // Skilled duelists (key B): recipe damage for 100 % before DamageFactor, chance to pick an eligible skill, fallback range.
+        public const float WarriorSkillPower = 9, MarksmanSkillPower = 8, SorcererSkillPower = 8;
+        public const double SkillChance = 0.5;
+        public const float FallBackWithin = 4;                             // metres within which a backward dash is sensible
     }
 
     public sealed class Duelist
@@ -26,6 +31,7 @@ namespace AdventurersGuild.Core
         public AdventurerClass Class;
         public int Pericia;
         public StatBlock Stats;
+        public bool Skilled;
 
         // The stat its blows scale with: the class's largest share, but a Knight's largest is Constitution and it hits with Strength.
         public Stat MainStat => Class == AdventurerClass.Knight ? Stat.Strength : StatTuning.ClassShares[(int)Class][0].stat;
@@ -35,28 +41,74 @@ namespace AdventurersGuild.Core
     public static class DuelRules
     {
         public static readonly AdventurerClass[] Classes = (AdventurerClass[])Enum.GetValues(typeof(AdventurerClass));
+        public static readonly AdventurerClass[] SkilledClasses = { AdventurerClass.Warrior, AdventurerClass.Marksman, AdventurerClass.Sorcerer };
 
         // Both at the same level; class and Pericia rolled for each.
-        public static (Duelist a, Duelist b) Roll(Random r)
+        public static (Duelist a, Duelist b) Roll(Random r) => RollFrom(r, Classes, false);
+
+        public static (Duelist a, Duelist b) RollSkilled(Random r) => RollFrom(r, SkilledClasses, true);
+
+        static (Duelist a, Duelist b) RollFrom(Random r, AdventurerClass[] pool, bool skilled)
         {
             int level = r.Next(DuelTuning.MinLevel, DuelTuning.MaxLevel + 1);
             Duelist One()
             {
-                var c = Classes[r.Next(Classes.Length)];
-                return new Duelist { Class = c, Pericia = r.Next(DuelTuning.MinPericia, DuelTuning.MaxPericia + 1), Stats = StatRules.Suggested(c, level) };
+                var c = pool[r.Next(pool.Length)];
+                return new Duelist { Class = c, Pericia = r.Next(DuelTuning.MinPericia, DuelTuning.MaxPericia + 1), Stats = StatRules.Suggested(c, level), Skilled = skilled };
             }
             var a = One();
             return (a, One());
         }
 
-        // How it fights, borrowing a goblin's combos (EnemyCatalog.GoblinCombos): heavy swings, two daggers, bare fists, a shot.
-        // shortcut: casters use the archer's shot as a bolt (no spells, no mana); give them their own once enemies cast.
-        public static GoblinWeapon Style(AdventurerClass c) => c switch
+        // How it fights, borrowing a goblin's combos (EnemyCatalog.GoblinCombos): heavy swings, two daggers, bare fists, a shot,
+        // or a magic focus for a Skilled Sorcerer.
+        // shortcut: unskilled casters use the archer's shot as a bolt (no spells, no mana); Skilled Sorcerers cast with Focus.
+        public static GoblinWeapon Style(Duelist d) => Style(d.Class, d.Skilled);
+
+        public static GoblinWeapon Style(AdventurerClass c, bool skilled = false)
         {
-            AdventurerClass.Warrior or AdventurerClass.Knight => GoblinWeapon.Club,
-            AdventurerClass.Thief => GoblinWeapon.Daggers,
-            AdventurerClass.Brawler => GoblinWeapon.None,
-            _ => GoblinWeapon.Bow,
+            if (skilled && c == AdventurerClass.Sorcerer) return GoblinWeapon.Focus;
+            return c switch
+            {
+                AdventurerClass.Warrior or AdventurerClass.Knight => GoblinWeapon.Club,
+                AdventurerClass.Thief => GoblinWeapon.Daggers,
+                AdventurerClass.Brawler => GoblinWeapon.None,
+                _ => GoblinWeapon.Bow,
+            };
+        }
+
+        public static SkillRecipe[] Skills(AdventurerClass c) => c switch
+        {
+            AdventurerClass.Warrior => SkillCatalog.Warrior,
+            AdventurerClass.Marksman => SkillCatalog.Marksman,
+            AdventurerClass.Sorcerer => SkillCatalog.Sorcerer,
+            _ => Array.Empty<SkillRecipe>(),
         };
+
+        public static float SkillPower(AdventurerClass c) => c switch
+        {
+            AdventurerClass.Warrior => DuelTuning.WarriorSkillPower,
+            AdventurerClass.Marksman => DuelTuning.MarksmanSkillPower,
+            AdventurerClass.Sorcerer => DuelTuning.SorcererSkillPower,
+            _ => 0,
+        };
+
+        // Whether a skill step's shape/dash/buff makes sense at this distance to the foe.
+        public static bool SkillEligible(EnemyAttack step, float distance, BuffSet buffs, float rangeFactor = 1)
+        {
+            var r = step.Recipe;
+            if (r == null) return false;
+            float reach = step.Reach * rangeFactor;
+            if (step.Dash > 0) return distance > reach && distance <= step.Dash + reach;
+            if (step.Dash < 0) return distance <= DuelTuning.FallBackWithin;
+            if (r.Shape == SkillShape.Self)
+            {
+                if (step.Grants == null) return false;
+                foreach (var b in step.Grants) if (!buffs.Has(b)) return true;
+                return false;
+            }
+            if (r.Shape == SkillShape.Area) return distance <= step.Radius;
+            return distance <= reach;
+        }
     }
 }

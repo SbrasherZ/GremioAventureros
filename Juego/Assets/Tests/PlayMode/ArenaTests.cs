@@ -393,6 +393,26 @@ public class ArenaTests : ArenaFixture
     }
 
     [UnityTest]
+    public IEnumerator BStartsASkilledDuelAndFightersUseSkillsWithinThirtySeconds()
+    {
+        yield return Press(Key.B);
+        Assert.IsNotNull(Arena.Duelists, "B starts a skilled duel");
+        Assert.IsTrue(Arena.Duelists[0].Spec.Duelist.Skilled && Arena.Duelists[1].Spec.Duelist.Skilled);
+
+        Arena.StartSkilledDuel(7);
+        var a = Arena.Duelists[0];
+        var b = Arena.Duelists[1];
+        Assert.AreEqual(2, Arena.Enemies.Count);
+        Assert.IsTrue(a.Spec.Duelist.Skilled && b.Spec.Duelist.Skilled);
+        Time.timeScale = 3;
+        float end = Time.time + 30;
+        while (a.SkillsUsed == 0 && b.SkillsUsed == 0 && Arena.DuelWinner == null && Time.time < end) yield return null;
+        Time.timeScale = 1;
+        Assert.Greater(a.SkillsUsed + b.SkillsUsed, 0, $"at least one duelist used a skill (notes: {string.Join(" | ", Arena.Notes)})");
+        Assert.IsTrue(Arena.Notes.Any(n => n.Contains(" usa ")), "skill use logged in Spanish");
+    }
+
+    [UnityTest]
     public IEnumerator AMarksmanBackedIntoACornerStillShoots()
     {
         ArenaEnemy archer = null, foe = null;
@@ -660,6 +680,62 @@ public class ArenaTests : ArenaFixture
         yield return WaitUntil(() => shaman.State == EnemyState.Engage, 1.5f, "flinch ends");
         shaman.ForceAttack(2);
         Assert.AreNotEqual(EnemyState.Windup, shaman.State, "combo stays on cooldown");
+    }
+
+    sealed class ZeroRandom : System.Random
+    {
+        protected override double Sample() => 0;
+    }
+
+    [UnityTest]
+    public IEnumerator AShamanWithAgileTongueWindsUpACastFaster()
+    {
+        var skill = SkillCatalog.Sorcerer[0]; // magic_darts
+        var plainSpec = new EnemySpec { Species = Species.Goblin, Weapon = GoblinWeapon.Focus, Seed = 1, Skills = new[] { skill } };
+        var agileSpec = new EnemySpec { Species = Species.Goblin, Weapon = GoblinWeapon.Focus, Seed = 1, Skills = new[] { skill }, Passives = new[] { PassiveId.AgileTongue } };
+
+        var plain = SpawnInFront(plainSpec, 4f);
+        yield return Ready(plain);
+        plain.ForceAttack(2);
+        Assert.AreEqual(EnemyState.Windup, plain.State);
+        float plainWindup = plain.TimeToStrike;
+
+        Arena.Clear();
+        var agile = SpawnInFront(agileSpec, 4f);
+        yield return Ready(agile);
+        agile.ForceAttack(2);
+        Assert.AreEqual(EnemyState.Windup, agile.State);
+        float agileWindup = agile.TimeToStrike;
+
+        float expectedFactor = new PassiveCombat(agileSpec.PassiveBuild).SkillPrepFactor;
+        Assert.Less(agileWindup, plainWindup, "AgileTongue shortens the cast wind-up");
+        Assert.AreEqual(plainWindup * expectedFactor, agileWindup, 1e-3f);
+        Assert.IsTrue(Arena.Notes.Any(n => n.Contains(DisplayText.Of(PassiveId.AgileTongue))), "spawn log names the passive");
+    }
+
+    [UnityTest]
+    public IEnumerator AShamanWithColdMindWhoseRngPassesIsNotSilenced()
+    {
+        var skill = SkillCatalog.Sorcerer[3]; // arcane_orb
+        var spec = new EnemySpec { Species = Species.Goblin, Weapon = GoblinWeapon.Focus, Seed = 1, Skills = new[] { skill }, Passives = new[] { PassiveId.ColdMind } };
+        var shaman = SpawnInFront(spec, 1.4f);
+        yield return Ready(shaman);
+        shaman.Rng = new ZeroRandom();
+        Player.UseSkillSet(new[]
+        {
+            new SkillRecipe { Id = "test_silence", Shape = SkillShape.Melee, Motion = SkillMotion.Basic, Effects = new[] { SkillEffect.Damage(30), SkillEffect.Silence() }, Cost = 10, Prep = 0, Cooldown = 4 },
+        });
+        shaman.ForceAttack(2);
+        Assert.AreEqual(EnemyState.Windup, shaman.State);
+        var casting = shaman.Attack;
+        float hpBefore = shaman.Health;
+
+        yield return Press(Key.Digit1);
+        yield return WaitUntil(() => shaman.Health < hpBefore, 1.5f, "the silence skill hit lands");
+
+        Assert.AreEqual(EnemyState.Windup, shaman.State, "ColdMind resists the silence and keeps the cast going");
+        Assert.AreSame(casting, shaman.Attack);
+        Assert.IsFalse(Arena.Notes.Any(n => n.Contains(": silenciado")), string.Join(" | ", Arena.Notes));
     }
 }
 

@@ -629,9 +629,12 @@ namespace AdventurersGuild.Core
         public static (float reduction, float vigorPerDamage) EnemyGuard(EnemySpec e) =>
             (1 - CombatTuning.EnemyGuardFactor, e.HasShield ? CombatTuning.ShieldVigorPerDamage : CombatTuning.WeaponVigorPerDamage);
 
-        // What one step of an enemy's combo costs to start. Shots and casts spend no vigor, as the player's do not.
-        public static float EnemyVigorCost(EnemyAttack a) =>
-            a == EnemyCatalog.ShieldCharge ? CombatTuning.ShieldChargeVigor : a.Ranged || a.Cast ? 0 : a.Heavy ? CombatTuning.EnemyHeavyVigor : CombatTuning.EnemyLightVigor;
+        // What one step of an enemy's combo costs to start. Shots and non-vigor casts spend no vigor; a vigor skill spends VigorCost on step 0.
+        public static float EnemyVigorCost(EnemyAttack a)
+        {
+            if (a.Recipe != null) return a.Recipe.Resource == SkillResource.Vigor ? a.VigorCost : 0;
+            return a == EnemyCatalog.ShieldCharge ? CombatTuning.ShieldChargeVigor : a.Ranged || a.Cast ? 0 : a.Heavy ? CombatTuning.EnemyHeavyVigor : CombatTuning.EnemyLightVigor;
+        }
 
         // An enemy's attack against a guard. blockHeld: seconds since the block went up; parryReady: that block opened a parry window.
         // Only a heavy blow can be parried (a basic one is only blocked), never a projectile or a spell. weightRatio: the attacker's

@@ -316,11 +316,13 @@ namespace AdventurersGuild.Core
         double Lerp(double min, double max) => min + (max - min) * (Math.Max(1, Math.Min(100, Pericia)) - 1) / 99.0;
 
         // Which combo a duelist opens: a chain of basics, or now and then a heavy, always a heavy against a guard it has read.
-        public int ChooseCombo(EnemyAttack[][] combos)
+        // count: how many leading combos to consider (negative = all).
+        public int ChooseCombo(EnemyAttack[][] combos, int count = -1)
         {
+            int n = count < 0 ? combos.Length : Math.Min(count, combos.Length);
             var heavy = new List<int>();
             var basic = new List<int>();
-            for (int i = 0; i < combos.Length; i++) (combos[i][0].Heavy ? heavy : basic).Add(i);
+            for (int i = 0; i < n; i++) (combos[i][0].Heavy ? heavy : basic).Add(i);
             bool wantHeavy = heavy.Count > 0 && (basic.Count == 0 || HabitOf() == Habit.Turtle || rng.NextDouble() < DuelTuning.HeavyOpenerChance);
             var pool = wantHeavy ? heavy : basic;
             return pool.Count == 0 ? 0 : pool[rng.Next(pool.Count)];

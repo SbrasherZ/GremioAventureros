@@ -56,7 +56,7 @@ public sealed class Projectile : MonoBehaviour
     {
         // Aimed with the drop in mind, so it arrives where the player stood.
         var d = target - from;
-        float time = d.magnitude / EnemyArrowSpeed;
+        float time = Mathf.Max(0.01f, d.magnitude / EnemyArrowSpeed);
         var v = d / time + Vector3.up * (0.5f * Gravity * time);
         bool bolt = owner.Spec.Duelist is { Caster: true } || owner.Spec.Weapon == GoblinWeapon.Focus;
         var p = Make(arena, from, v, !bolt, bolt ? CombatFx.ElementColor(Element.Lightning) : Color.white);

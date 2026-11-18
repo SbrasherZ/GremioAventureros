@@ -83,6 +83,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         if (k.gKey.wasPressedThisFrame) StartWave(WaveKind.Mixed, rng.Next(1, 100000));
         if (k.rKey.wasPressedThisFrame) StartWave(Wave, WaveSeed);
         if (k.vKey.wasPressedThisFrame) StartDuel();
+        if (k.bKey.wasPressedThisFrame) StartSkilledDuel();
         // Alt + 1-8: loadouts; 1-5 alone: the skills.
         bool alt = k.altKey.isPressed;
         for (int i = 0; i < LoadoutKeys.Length; i++)

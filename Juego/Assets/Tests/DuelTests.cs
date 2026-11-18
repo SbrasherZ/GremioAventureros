@@ -136,5 +136,46 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsTrue(spec.CanDodge);
             Assert.AreEqual(a.Class == AdventurerClass.Knight, spec.HasShield);
         }
+
+        [Test]
+        public void RollSkilledOver500SeedsOnlyYieldsTheThreeClassesWithSkilledTrue()
+        {
+            var seen = new HashSet<AdventurerClass>();
+            for (int seed = 0; seed < 500; seed++)
+            {
+                var (a, b) = DuelRules.RollSkilled(new Random(seed));
+                Assert.AreEqual(a.Stats.Level, b.Stats.Level, $"seed {seed}");
+                foreach (var d in new[] { a, b })
+                {
+                    Assert.IsTrue(d.Skilled, $"seed {seed}");
+                    CollectionAssert.Contains(DuelRules.SkilledClasses, d.Class, $"seed {seed}");
+                    seen.Add(d.Class);
+                    var spec = new EnemySpec { Species = Species.Goblin, Weapon = DuelRules.Style(d), Duelist = d, Seed = seed };
+                    if (d.Class == AdventurerClass.Sorcerer)
+                    {
+                        Assert.AreEqual(GoblinWeapon.Focus, spec.Weapon);
+                        Assert.AreEqual(StatRules.MaxMana(d.Stats), spec.MaxMana);
+                        Assert.AreEqual(StatRules.ManaRegen(d.Stats), spec.ManaRegen);
+                    }
+                    else
+                    {
+                        Assert.AreEqual(0f, spec.MaxMana);
+                    }
+                }
+            }
+            Assert.AreEqual(3, seen.Count, "Warrior, Marksman and Sorcerer all turn up");
+        }
+
+        [Test]
+        public void ASkilledWarriorsCombosEndWithFiveRecipeCombosInCatalogOrder()
+        {
+            var d = new Duelist { Class = AdventurerClass.Warrior, Pericia = 85, Stats = StatRules.Suggested(AdventurerClass.Warrior, 40), Skilled = true };
+            var spec = new EnemySpec { Species = Species.Goblin, Weapon = DuelRules.Style(d), Duelist = d, Seed = 1 };
+            var basicCount = EnemyCatalog.DuelistCombos(GoblinWeapon.Club).Length;
+            Assert.AreEqual(basicCount + SkillCatalog.Warrior.Length, spec.Combos.Length);
+            for (int i = 0; i < SkillCatalog.Warrior.Length; i++)
+                Assert.AreSame(SkillCatalog.Warrior[i], spec.Combos[basicCount + i][0].Recipe);
+            Assert.AreSame(spec.Combos, spec.Combos, "cached");
+        }
     }
 }

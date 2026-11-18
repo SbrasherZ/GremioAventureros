@@ -213,10 +213,13 @@ namespace AdventurersGuild.Core
         public static bool NeedsFocus(SkillRecipe r) => IsMagic(r);
 
         // A Shot's arrows as degrees off the crosshair (positive: right): Arrows (+ extra) of them evenly over Angle, centred.
-        public static float[] FanAngles(SkillRecipe r, int extra = 0)
+        public static float[] FanAngles(SkillRecipe r, int extra = 0) =>
+            FanAngles(Math.Max(1, r.Arrows) + Math.Max(0, extra), r.Angle);
+
+        public static float[] FanAngles(int arrows, float angle)
         {
-            var a = new float[Math.Max(1, r.Arrows) + Math.Max(0, extra)];
-            for (int i = 0; i < a.Length && a.Length > 1; i++) a[i] = -r.Angle / 2 + r.Angle * i / (a.Length - 1);
+            var a = new float[Math.Max(1, arrows)];
+            for (int i = 0; i < a.Length && a.Length > 1; i++) a[i] = -angle / 2 + angle * i / (a.Length - 1);
             return a;
         }
 

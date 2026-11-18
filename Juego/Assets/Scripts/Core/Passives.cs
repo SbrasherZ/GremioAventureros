@@ -173,7 +173,7 @@ namespace AdventurersGuild.Core
 
         public PassiveCombat(PassiveBuild build) { Build = build; }
 
-        float V(PassiveId p) => Build.Value(p);
+        float V(PassiveId p) => Build?.Value(p) ?? 0;
 
         // A new fight (a new wave): the chain, the first-strike target, Segundo Aliento's wait, Pie Atento and Concentración start over.
         public void Reset() { Chain = 0; lastTarget = null; secondWindReady = lastCombat = alertUntil = lastHit = double.NegativeInfinity; }
@@ -196,7 +196,7 @@ namespace AdventurersGuild.Core
         // Segundo Aliento: after a blow, at or below the threshold and off cooldown: the life to heal (0 = nothing); the vigor is SecondWindVigor.
         public float SecondWind(float health, float maxHealth, double now)
         {
-            if (Build.Rank(PassiveId.SecondWind) == 0 || health <= 0 || now < secondWindReady || health > maxHealth * V(PassiveId.SecondWind)) return 0;
+            if (Build == null || Build.Rank(PassiveId.SecondWind) == 0 || health <= 0 || now < secondWindReady || health > maxHealth * V(PassiveId.SecondWind)) return 0;
             secondWindReady = now + PassiveTuning.SecondWindCooldown;
             return maxHealth * Build.Value2(PassiveId.SecondWind);
         }

@@ -1,8 +1,8 @@
 using AdventurersGuild.Core;
 using UnityEngine;
 
-// The duel (V): two adventurers of random classes fight each other with the enemies' AI (ArenaEnemy.Foe) while the player
-// watches; nothing of theirs can touch the player, nor the player them. V again: a new duel with new fighters.
+// The duel (V, and B with class skills): two adventurers fight each other with the enemies' AI (ArenaEnemy.Foe) while the
+// player watches; nothing of theirs can touch the player, nor the player them. Repeating V or B starts another duel.
 public sealed partial class ArenaBootstrap
 {
     static readonly Vector3[] DuelStarts = { new Vector3(-2.5f, 0, 2.5f), new Vector3(2.5f, 0, 2.5f) };
@@ -11,30 +11,35 @@ public sealed partial class ArenaBootstrap
     public ArenaEnemy[] Duelists { get; private set; } // null outside a duel
     public ArenaEnemy DuelWinner { get; private set; }
 
-    public void StartDuel(int? seed = null)
+    public void StartDuel(int? seed = null) => StartDuel(seed, skilled: false);
+    public void StartSkilledDuel(int? seed = null) => StartDuel(seed, skilled: true);
+
+    void StartDuel(int? seed, bool skilled)
     {
         Clear();
         var r = new System.Random(seed ?? rng.Next());
-        var (a, b) = DuelRules.Roll(r);
+        var (a, b) = skilled ? DuelRules.RollSkilled(r) : DuelRules.Roll(r);
         var pair = new[] { a, b };
         Duelists = new ArenaEnemy[2];
         for (int i = 0; i < 2; i++)
         {
-            var spec = new EnemySpec { Species = Species.Goblin, Weapon = DuelRules.Style(pair[i].Class), Duelist = pair[i], Seed = r.Next(1, int.MaxValue) };
+            var spec = new EnemySpec { Species = Species.Goblin, Weapon = DuelRules.Style(pair[i]), Duelist = pair[i], Seed = r.Next(1, int.MaxValue) };
             Duelists[i] = Spawn(spec, DuelStarts[i]);
             Duelists[i].Name = $"{DisplayText.Of(pair[i].Class)} {DuelSides[i]}";
         }
         Duelists[0].Foe = Duelists[1];
         Duelists[1].Foe = Duelists[0];
-        Banner($"Duelo · nivel {a.Stats.Level}: {Duelists[0].Name} contra {Duelists[1].Name}", 3);
-        Note($"Duelo: {Duelists[0].Name} (pericia {a.Pericia}) contra {Duelists[1].Name} (pericia {b.Pericia}), nivel {a.Stats.Level}");
+        string kind = skilled ? "Duelo con habilidades" : "Duelo";
+        Banner($"{kind} · nivel {a.Stats.Level}: {Duelists[0].Name} contra {Duelists[1].Name}", 3);
+        Note($"{kind}: {Duelists[0].Name} (pericia {a.Pericia}) contra {Duelists[1].Name} (pericia {b.Pericia}), nivel {a.Stats.Level}");
     }
 
     void DuelOver(ArenaEnemy loser)
     {
         if (DuelWinner || !loser.Foe) return; // both fell together: the first to fall lost
         DuelWinner = loser.Foe;
-        Banner($"¡Gana {DuelWinner.Name}!  (V: otro duelo)", 5);
+        string key = DuelWinner.Spec.Duelist is { Skilled: true } ? "B" : "V";
+        Banner($"¡Gana {DuelWinner.Name}!  ({key}: otro duelo)", 5);
         Note($"{loser.Name} cae: gana {DuelWinner.Name} con {DuelWinner.Health:0}/{DuelWinner.MaxHealth:0} de vida");
     }
 

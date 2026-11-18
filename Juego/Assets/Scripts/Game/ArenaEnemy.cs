@@ -56,6 +56,8 @@ public sealed class ArenaEnemy : MonoBehaviour
     public float Tiredness => Mood == VigorMood.Spent ? 1 : Mathf.Clamp01(1 - Vigor.Current / Vigor.Max / TiredPoseFrom);
 
     public readonly StatusSet Statuses = new StatusSet(); // only a pierce's bleed reaches enemies for now
+    public readonly BuffSet Buffs = new BuffSet();
+    public int SkillsUsed { get; private set; }
     float bleedOwed; // a bleed's damage, shown in whole points
 
     ArenaBootstrap arena;
@@ -68,13 +70,16 @@ public sealed class ArenaEnemy : MonoBehaviour
     MeshRenderer[] renderers;
     Material[] originals;
     Material flashMaterial;
-    float stateLength, yaw, cooldownUntil, strafe = 1, strafeSwitchAt, flashUntil, pendingAt;
+    float stateLength, yaw, cooldownUntil, strafe = 1, strafeSwitchAt, flashUntil, pendingAt, skillCheckAt;
     EnemyResponse pending;
     Habit pendingRead;
-    bool hitDone, fled, called, riposte;
+    bool hitDone, fled, called, riposte, dashDone;
     Vector3 knock, lungeFrom, lungeTo, dodgeVelocity, landing, flightFrom, flightDir;
     Knock flight;
     System.Random rng;
+    public System.Random Rng { get => rng; set => rng = value; } // test hook for seeded passive rolls
+    PassiveCombat passives;
+    SkillUse skillUse;
 
     public static ArenaEnemy Spawn(ArenaBootstrap arena, EnemySpec spec, Vector3 at, float yaw)
     {
@@ -86,10 +91,11 @@ public sealed class ArenaEnemy : MonoBehaviour
         e.Name = go.name;
         e.yaw = yaw;
         e.rng = new System.Random(spec.Seed);
+        if (spec.PassiveBuild is { } build) e.passives = new PassiveCombat(build);
         e.MaxHealth = e.Health = spec.MaxHealth;
         e.poise = new Poise(spec.PoiseMax);
         e.Vigor = new Vigor(spec.MaxVigor);
-        e.Mana = new Vigor(spec.MaxMana) { Regen = ShamanTuning.ManaRegen };
+        e.Mana = new Vigor(spec.MaxMana) { Regen = spec.ManaRegen };
         e.comboReadyAt = new double[spec.Combos.Length];
         for (int i = 0; i < e.comboReadyAt.Length; i++) e.comboReadyAt[i] = double.NegativeInfinity;
         e.body = EnemyBody.Create(go.transform, spec);
@@ -106,6 +112,14 @@ public sealed class ArenaEnemy : MonoBehaviour
         e.strafe = e.rng.Next(2) == 0 ? -1 : 1;
         e.Enter(EnemyState.Spawning, SpawnTime);
         e.Pose(0);
+        if (spec.Weapon == GoblinWeapon.Focus && spec.Skills is { Length: > 0 })
+        {
+            string skills = string.Join(", ", System.Array.ConvertAll(spec.Skills, DisplayText.Skill));
+            string line = spec.Passives is { Length: > 0 }
+                ? $"{e.Name}: {skills} · pasivas: {string.Join(", ", System.Array.ConvertAll(spec.Passives, DisplayText.Of))}"
+                : $"{e.Name}: {skills}";
+            arena.Note(line);
+        }
         return e;
     }
 
@@ -138,6 +152,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (Spec.Species == Species.Wolf) Mind.SetPackmates(Packmates());
         Vigor.Tick(dt, Time.timeAsDouble, State == EnemyState.Block);
         Mana.Tick(dt, Time.timeAsDouble, false);
+        Buffs.Tick(dt);
         // A bleed hurts while it moves or attacks.
         bleedOwed += Statuses.Tick(dt, State is EnemyState.Engage or EnemyState.Windup or EnemyState.Strike or EnemyState.Recover or EnemyState.Dodge or EnemyState.Flee);
         if (bleedOwed >= 1 || (bleedOwed > 0 && !Statuses.Any)) { float owed = bleedOwed; bleedOwed = 0; Hurt(owed, "sangrado"); if (!Alive) return; }
@@ -175,7 +190,7 @@ public sealed class ArenaEnemy : MonoBehaviour
                 Turn(toPlayer, 400, dt);
                 if (StateTime >= stateLength)
                 {
-                    bool countered = riposte && StartAttack(0.5f, true);
+                    bool countered = riposte && StartAttack(0.5f, true, damageOnly: true);
                     riposte = false;
                     if (!countered) Enter(EnemyState.Engage, 0);
                 }
@@ -188,7 +203,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             {
                 var away = -toPlayer.normalized;
                 if (!arena.Inside(pos + away * 2, Radius)) away = Quaternion.Euler(0, 90 * strafe, 0) * away;
-                Move(away, Spec.MoveSpeed * 1.2f, dt);
+                Move(away, Spec.MoveSpeed * Buffs.SpeedFactor * 1.2f, dt);
                 Turn(away, 500, dt);
                 if (StateTime >= stateLength) Enter(EnemyState.Engage, 0);
                 break;
@@ -214,14 +229,31 @@ public sealed class ArenaEnemy : MonoBehaviour
 
     // ---------- Moving and choosing ----------
 
+    float MoveSpeed => Spec.MoveSpeed * Buffs.SpeedFactor * Mathf.Lerp(1, TiredMoveFactor, Tiredness);
+
+    (Vector3 dir, Vector3 side) MovementBasis(Vector3 toPlayer, float distance)
+    {
+        var dir = distance > 0.01f ? toPlayer / distance : Facing;
+        if (Time.time >= strafeSwitchAt) { strafe = rng.Next(3) == 0 ? -strafe : strafe; strafeSwitchAt = Time.time + 1.5f + (float)rng.NextDouble() * 2; }
+        return (dir, Quaternion.Euler(0, 90 * strafe, 0) * dir);
+    }
+
+    void MoveShooter(Vector3 dir, Vector3 side, float distance, float speed, float dt)
+    {
+        // Archers keep their distance, back off when rushed, and shoot with the token.
+        // Backed against a wall it can't retreat: it slides along the wall and shoots point-blank instead of freezing.
+        bool cornered = distance < 6 && !arena.Inside(transform.position - dir * 1.5f, Radius);
+        if (distance < 6) Move(cornered ? side : -dir, speed, dt);
+        else if (distance > 14) Move(dir, speed, dt);
+        else Move(side, speed * 0.4f, dt);
+    }
+
     void Engage(ArenaPlayer player, Vector3 toPlayer, float distance, float dt)
     {
         Turn(toPlayer, 360, dt);
         if (!FoeAlive || Passive || Statuses.Stunned) return;
-        var dir = distance > 0.01f ? toPlayer / distance : Facing;
-        if (Time.time >= strafeSwitchAt) { strafe = rng.Next(3) == 0 ? -strafe : strafe; strafeSwitchAt = Time.time + 1.5f + (float)rng.NextDouble() * 2; }
-        var side = Quaternion.Euler(0, 90 * strafe, 0) * dir;
-        float speed = Spec.MoveSpeed * Mathf.Lerp(1, TiredMoveFactor, Tiredness);
+        var (dir, side) = MovementBasis(toPlayer, distance);
+        float speed = MoveSpeed;
 
         // Out of breath (EnemyMind.Pace): spent, it stands gasping; resting, it keeps out of reach, circling, until it recovers.
         if (Mood != VigorMood.Fight)
@@ -260,13 +292,14 @@ public sealed class ArenaEnemy : MonoBehaviour
 
         if (Spec.Shoots)
         {
-            // Archers keep their distance, back off when rushed, and shoot with the token.
-            // Backed against a wall it can't retreat: it slides along the wall and shoots point-blank instead of freezing.
+            MoveShooter(dir, side, distance, speed, dt);
             bool cornered = distance < 6 && !arena.Inside(transform.position - dir * 1.5f, Radius);
-            if (distance < 6) Move(cornered ? side : -dir, speed, dt);
-            else if (distance > 14) Move(dir, speed, dt);
-            else Move(side, speed * 0.4f, dt);
-            if (HasToken && (distance >= 4 || cornered)) StartAttack(1, false);
+            if (HasToken)
+            {
+                if (distance >= 4 || cornered) StartAttack(1, false);
+                else if (Spec.Duelist is { Skilled: true } && distance <= DuelTuning.FallBackWithin
+                    && TryApproachSkill(distance, backDashOnly: true, allowClose: Spec.Weapon == GoblinWeapon.Focus)) return;
+            }
             return;
         }
 
@@ -275,6 +308,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         {
             if (distance > attackRange)
             {
+                if (Spec.Duelist is { Skilled: true } && TryApproachSkill(distance, backDashOnly: false)) return;
                 // A duelist may close the last metres with a quick step, straight in or in and around (EnemyMind.StepIn).
                 // Not into a blow already coming: it waits out the foe's wind-up and strike.
                 bool foeSwinging = Foe && Foe.State is EnemyState.Windup or EnemyState.Strike;
@@ -297,7 +331,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     {
         var combos = Spec.Combos;
         float r = float.MaxValue;
-        foreach (var c in combos) r = Mathf.Min(r, c[0].Reach);
+        foreach (var c in combos) if (c[0].Reach > 0) r = Mathf.Min(r, c[0].Reach);
         return r == float.MaxValue ? 1.5f : r * 0.85f;
     }
 
@@ -387,28 +421,70 @@ public sealed class ArenaEnemy : MonoBehaviour
                 break;
             case EnemyResponse.Strike:
                 if (distance > Spec.PreferredRange + 1.2f || Spec.Shoots || Mood != VigorMood.Fight) return;
-                int crush = pendingRead == Habit.Turtle ? System.Array.FindIndex(Spec.Combos, c => c[0].GuardCrush) : -1;
-                StartCombo(crush >= 0 ? crush : NextCombo(), 0.6f, true);
+                int crush = pendingRead == Habit.Turtle ? System.Array.FindIndex(Spec.Combos, c => c[0].GuardCrush && c[0].Damage > 0) : -1;
+                StartCombo(crush >= 0 ? crush : NextCombo(damageOnly: true), 0.6f, true);
                 break;
         }
     }
 
     // ---------- Attacking ----------
 
-    bool StartAttack(float windupFactor, bool free) => StartCombo(NextCombo(), windupFactor, free);
+    bool StartAttack(float windupFactor, bool free, bool damageOnly = false) => StartCombo(NextCombo(damageOnly), windupFactor, free);
 
-    // A duelist chooses (mostly basics, EnemyMind.ChooseCombo); a shaman prefers its skills and charged bolt over the free bolt;
-    // any other enemy of the arena draws one at random.
-    int NextCombo()
+    // A skilled duelist picks an eligible skill with SkillChance, else falls back to its basic choices;
+    // an unskilled duelist chooses basics/heavy (EnemyMind.ChooseCombo); a shaman prefers skills and charged bolt.
+    int NextCombo(bool damageOnly = false)
     {
+        if (Spec.Duelist is { Skilled: true })
+        {
+            float distance = FoeDistance();
+            int skill = ChooseSkilledCombo(distance, backDashOnly: false, damageOnly: damageOnly);
+            if (skill >= 0) return skill;
+            if (Spec.Weapon == GoblinWeapon.Focus) return FocusFallback(distance, BasicComboCount());
+            return Mind.ChooseCombo(Spec.Combos, BasicComboCount());
+        }
         if (Dueling) return Mind.ChooseCombo(Spec.Combos);
         if (Spec.Weapon != GoblinWeapon.Focus) return rng.Next(Spec.Combos.Length);
-        float distance = FoeDistance();
-        var preferred = new System.Collections.Generic.List<int>(Spec.Combos.Length);
-        for (int i = 1; i < Spec.Combos.Length; i++)
+        return FocusFallback(FoeDistance(), Spec.Combos.Length);
+    }
+
+    int BasicComboCount()
+    {
+        int n = 0;
+        foreach (var c in Spec.Combos) { if (c[0].Recipe != null) break; n++; }
+        return n;
+    }
+
+    int FocusFallback(float distance, int limit)
+    {
+        var preferred = new System.Collections.Generic.List<int>(limit);
+        for (int i = 1; i < limit; i++)
             if (ComboReady(i, distance)) preferred.Add(i);
         if (preferred.Count > 0) return preferred[rng.Next(preferred.Count)];
         return ComboReady(0, distance) ? 0 : -1;
+    }
+
+    int ChooseSkilledCombo(float distance, bool backDashOnly, bool allowClose = false, bool damageOnly = false)
+    {
+        var eligible = new System.Collections.Generic.List<int>();
+        for (int i = 0; i < Spec.Combos.Length; i++)
+        {
+            var step = Spec.Combos[i][0];
+            if (step.Recipe == null) continue;
+            if (damageOnly && step.Damage <= 0) continue;
+            if (backDashOnly && step.Dash >= 0 && !(allowClose && step.Recipe.Shape is SkillShape.Melee or SkillShape.Cone or SkillShape.Area)) continue;
+            if (ComboReady(i, distance)) eligible.Add(i);
+        }
+        if (eligible.Count == 0 || rng.NextDouble() >= DuelTuning.SkillChance) return -1;
+        return eligible[rng.Next(eligible.Count)];
+    }
+
+    bool TryApproachSkill(float distance, bool backDashOnly, bool allowClose = false)
+    {
+        if (Time.time < skillCheckAt) return false;
+        skillCheckAt = Time.time + (float)DuelTuning.StepInCheckSeconds;
+        int skill = ChooseSkilledCombo(distance, backDashOnly, allowClose);
+        return skill >= 0 && StartCombo(skill, 1, false);
     }
 
     float FoeDistance()
@@ -418,10 +494,15 @@ public sealed class ArenaEnemy : MonoBehaviour
         return d.magnitude;
     }
 
+    float RangeFactorFor(EnemyAttack a) => a != null && a.Recipe != null && passives != null ? passives.SkillRangeFactor : 1;
+    float StepReach(EnemyAttack a) => a == null ? 0 : a.Reach * RangeFactorFor(a);
+    float PrepFactorFor(EnemyAttack a) => a != null && a.Recipe != null && passives != null ? passives.SkillPrepFactor : 1;
+
     bool ComboReady(int i, float distance)
     {
         var step = Spec.Combos[i][0];
-        return Afford(step) && (comboReadyAt == null || Time.timeAsDouble >= comboReadyAt[i]) && distance <= step.Reach;
+        if (!Afford(step) || (comboReadyAt != null && Time.timeAsDouble < comboReadyAt[i])) return false;
+        return step.Recipe != null ? DuelRules.SkillEligible(step, distance, Buffs, RangeFactorFor(step)) : distance <= step.Reach;
     }
 
     // A sidestep, a step back or a duelist's step in: DodgeDistance along dir, for its vigor; its foe sees it.
@@ -469,15 +550,51 @@ public sealed class ArenaEnemy : MonoBehaviour
         var chosen = combos[index];
         if (!Afford(chosen[0])) return false;
         if (comboReadyAt != null && Time.timeAsDouble < comboReadyAt[index]) return false;
-        if (!free && Spec.Weapon == GoblinWeapon.Focus && FoeDistance() > chosen[0].Reach) return false;
+        if (!free && Spec.Weapon == GoblinWeapon.Focus && FoeDistance() > StepReach(chosen[0])) return false;
         combo = chosen;
         comboIndex = index;
         Step = 0;
+        skillUse = null;
+        if (chosen[0].Recipe is SkillRecipe recipe)
+        {
+            if (passives != null)
+            {
+                skillUse = passives.BeginSkill(recipe, rng);
+                if (skillUse.Overcharged) arena.Floating(this, "¡sobrecarga!", new Color(1f, 0.85f, 0.3f));
+                if (skillUse.ExtraProjectiles > 0) combo = ExtendShots(chosen, recipe, skillUse.TakeExtraProjectile());
+            }
+            arena.Note($"{Name} usa {DisplayText.Skill(recipe)}");
+        }
         if (comboReadyAt != null && chosen[0].Cooldown > 0) comboReadyAt[index] = Time.timeAsDouble + chosen[0].Cooldown;
         if (free && !HasToken) HasToken = arena.TakeToken(this, true);
         BeginStep(windupFactor);
         return true;
     }
+
+    static EnemyAttack[] ExtendShots(EnemyAttack[] chosen, SkillRecipe recipe, int extra)
+    {
+        var extended = new EnemyAttack[chosen.Length + extra];
+        System.Array.Copy(chosen, extended, chosen.Length);
+        var last = chosen[chosen.Length - 1];
+        extended[chosen.Length - 1] = CloneStep(last, recovery: ShamanTuning.StepRecovery);
+        for (int i = 0; i < extra; i++)
+            extended[chosen.Length + i] = CloneStep(last, windup: recipe.Interval,
+                recovery: i == extra - 1 ? ShamanTuning.CastRecovery : ShamanTuning.StepRecovery,
+                mana: 0, vigorCost: 0, cooldown: 0, dash: 0);
+        return extended;
+    }
+
+    static EnemyAttack CloneStep(EnemyAttack s, float? windup = null, float? recovery = null, float? mana = null, float? vigorCost = null, float? cooldown = null, float? dash = null) =>
+        new EnemyAttack
+        {
+            Id = s.Id, Recipe = s.Recipe,
+            Windup = windup ?? s.Windup, Active = s.Active, Recovery = recovery ?? s.Recovery,
+            Damage = s.Damage, Reach = s.Reach, Radius = s.Radius,
+            Heavy = s.Heavy, Unblockable = s.Unblockable, Ranged = s.Ranged, GuardCrush = s.GuardCrush, Knockback = s.Knockback,
+            Body = s.Body, Arc = s.Arc, Inflicts = s.Inflicts, BleedFromBehind = s.BleedFromBehind, Interrupts = s.Interrupts,
+            Mana = mana ?? s.Mana, VigorCost = vigorCost ?? s.VigorCost, Cooldown = cooldown ?? s.Cooldown,
+            Power = s.Power, Dash = dash ?? s.Dash, Grants = s.Grants, Arrows = s.Arrows, Angle = s.Angle,
+        };
 
     void BeginStep(float windupFactor)
     {
@@ -485,12 +602,27 @@ public sealed class ArenaEnemy : MonoBehaviour
         float cost = CombatRules.EnemyVigorCost(Attack);
         if (cost > 0) Vigor.Spend(cost, Time.timeAsDouble); // a free shot does not hold back the regeneration
         if (Attack.Mana > 0) Mana.Spend(Attack.Mana, Time.timeAsDouble);
-        float windup = Mathf.Max(0.15f, Attack.Windup * Spec.WindupFactor + Spec.WindupShift) * windupFactor;
+        float windup = Mathf.Max(0.15f, (Attack.Windup * Spec.WindupFactor + Spec.WindupShift) * PrepFactorFor(Attack) / Buffs.SpeedFactor) * windupFactor;
         Enter(EnemyState.Windup, windup);
-        // Its foe in a duel reads the wind-up as it reads the player's: a heavy is a charge, its release comes at the strike.
-        // A shot is seen as it is loosed (Strike), so a sidestep answers the arrow in flight and not the draw.
-        if (Foe && !Attack.Ranged) Foe.See(Attack.Heavy ? PlayerMove.ChargeStart : PlayerMove.Basic, transform.position, Facing);
+        // Self-buffs are not strikes at the foe; a shot is seen as it leaves (Strike), not on the draw.
+        bool selfOnly = Attack.Grants != null && Attack.Damage <= 0;
+        if (Foe && !Attack.Ranged && !selfOnly) Foe.See(Attack.Heavy ? PlayerMove.ChargeStart : PlayerMove.Basic, transform.position, Facing);
         hitDone = false;
+        dashDone = false;
+        var toFoe = FoePosition - transform.position;
+        toFoe.y = 0;
+        var toFoeDir = toFoe.sqrMagnitude > 1e-4f ? toFoe.normalized : Facing;
+        if (Attack.Dash != 0)
+        {
+            lungeFrom = transform.position;
+            float dist = Attack.Dash > 0 ? Mathf.Min(Attack.Dash, Mathf.Max(0, toFoe.magnitude - StepReach(Attack))) : -Attack.Dash;
+            lungeTo = arena.Clamp(transform.position + (Attack.Dash > 0 ? toFoeDir : -toFoeDir) * dist, Radius);
+        }
+        if (TracksFoe && Step == 0)
+        {
+            float d = Mathf.Min(toFoe.magnitude, StepReach(Attack));
+            landing = transform.position + toFoeDir * d;
+        }
         bool area = Attack.Radius > 0;
         // A plain heavy gets no marker: the player learns it from the wind-up. A guard-crushing one keeps its orange ring.
         if (area || Attack.GuardCrush || Attack.Unblockable)
@@ -499,8 +631,15 @@ public sealed class ArenaEnemy : MonoBehaviour
             CombatFx.Tint(marker, c);
             marker.gameObject.SetActive(true);
             marker.localScale = Vector3.one * (area ? Attack.Radius : 1.1f) / transform.localScale.x;
+            PlaceMarker(TracksFoe ? landing : AreaCentre());
         }
         if (Attack.Unblockable) body.Glow(CombatFx.RedWarn);
+    }
+
+    void MoveAlong(Vector3 to, float t, bool easeOut = false)
+    {
+        var p = Vector3.Lerp(lungeFrom, to, easeOut ? 1 - (1 - t) * (1 - t) : t);
+        transform.position = new Vector3(p.x, 0, p.z);
     }
 
     void Windup(ArenaPlayer player, Vector3 toPlayer, float dt)
@@ -508,12 +647,27 @@ public sealed class ArenaEnemy : MonoBehaviour
         float left = stateLength - StateTime;
         // Turning slows down while winding up: a step to the side can beat a slow blow.
         Turn(toPlayer, Spec.IsBoss ? 120 : Spec.Species == Species.Wolf ? 250 : 220, dt);
+        if (Attack is { Cast: true } && Attack.Dash == 0 && !Passive && !Statuses.Stunned && FoeAlive && passives != null)
+        {
+            float open = passives.OpenChannelFactor;
+            if (open > 0)
+            {
+                float distance = toPlayer.magnitude;
+                var (dir, side) = MovementBasis(toPlayer, distance);
+                if (Spec.Shoots) MoveShooter(dir, side, distance, MoveSpeed * open, dt);
+            }
+        }
+        if (Attack.Dash != 0 && !dashDone)
+        {
+            if (Attack.Dash > 0 && toPlayer.magnitude <= StepReach(Attack)) dashDone = true;
+            else MoveAlong(lungeTo, Mathf.Clamp01(StateTime / stateLength));
+        }
         if (TracksFoe)
         {
-            // The slime's landing spot or a ground cast's target follows the foe until the last moment, then locks.
-            if (left > GlintBefore)
+            // Step 0 tracks the foe until the last moment, then locks; later steps (feather_downpour) keep that locked spot.
+            if (Step == 0 && left > GlintBefore)
             {
-                float d = Mathf.Min(toPlayer.magnitude, Attack.Reach);
+                float d = Mathf.Min(toPlayer.magnitude, StepReach(Attack));
                 landing = transform.position + (toPlayer.sqrMagnitude > 1e-4f ? toPlayer.normalized : Facing) * d;
             }
             PlaceMarker(landing);
@@ -528,10 +682,19 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (StateTime >= stateLength) BeginStrike(player);
     }
 
+    float BlowDamage()
+    {
+        float d = Attack.Damage * Spec.DamageFactor * Buffs.DamageFactor;
+        if (passives != null && Attack.Cast) d *= passives.ConcentrationFactor(Time.timeAsDouble);
+        if (skillUse != null && Attack.Recipe != null) d *= skillUse.OverchargeFactor;
+        return d;
+    }
+
     void BeginStrike(ArenaPlayer player)
     {
         glint.gameObject.SetActive(false);
         Enter(EnemyState.Strike, Attack.Active);
+        if (Step == 0 && Attack.Recipe != null) SkillsUsed++;
         lungeFrom = transform.position;
         float rush = Attack.Reach;
         if (Attack == EnemyCatalog.ShieldCharge)
@@ -543,12 +706,27 @@ public sealed class ArenaEnemy : MonoBehaviour
             stateLength = Attack.Active * rush / Attack.Reach;
         }
         lungeTo = Attack.Id == "hop" ? landing : Rushes ? transform.position + Facing * rush : transform.position;
-        float damage = Attack.Damage * Spec.DamageFactor;
+        float damage = BlowDamage();
+        if (Attack.Grants != null)
+        {
+            foreach (var b in Attack.Grants)
+            {
+                Buffs.Apply(b);
+                arena.Floating(this, DisplayText.Of(b), new Color(0.55f, 0.85f, 1f));
+            }
+        }
         if (Foe && Attack.Heavy) Foe.See(PlayerMove.Heavy, transform.position, Facing);
         if (Attack.Ranged)
         {
             if (Foe) Foe.See(PlayerMove.Shot, transform.position, Facing);
-            Projectile.Fire(arena, this, Attack, damage, body.WeaponPoint.position, FoePosition + Vector3.up * (Foe ? Foe.Height * 0.5f : 0.45f));
+            var from = body.WeaponPoint.position;
+            var target = FoePosition + Vector3.up * (Foe ? Foe.Height * 0.5f : 0.45f);
+            if (Attack.Arrows > 1)
+            {
+                foreach (float angle in SkillRules.FanAngles(Attack.Arrows, Attack.Angle))
+                    Projectile.Fire(arena, this, Attack, damage, from, from + Quaternion.AngleAxis(angle, Vector3.up) * (target - from));
+            }
+            else Projectile.Fire(arena, this, Attack, damage, from, target);
             hitDone = true;
             arena.Fx.Whoosh(1.5f);
         }
@@ -557,7 +735,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             hitDone = true;
             if (IsGroundCast) arena.Fx.AreaBurst(landing + Vector3.up * 0.05f, Attack.Radius);
             arena.Fx.Whoosh(Attack.Heavy ? 0.7f : 1f);
-            Land(player, damage); // last: a parry may interrupt it
+            if (Attack.Grants == null || Attack.Damage > 0) Land(player, damage); // last: a parry may interrupt it
         }
     }
 
@@ -566,12 +744,11 @@ public sealed class ArenaEnemy : MonoBehaviour
         float t = Mathf.Clamp01(StateTime / stateLength);
         if (Attack.Id == "hop" || Rushes)
         {
-            var p = Vector3.Lerp(lungeFrom, lungeTo, Attack.Id == "lunge" ? 1 - (1 - t) * (1 - t) : t);
-            transform.position = new Vector3(p.x, 0, p.z);
+            MoveAlong(lungeTo, t, Attack.Id == "lunge");
             if (Rushes && !hitDone && distance < Radius + ArenaPlayer.Radius + 0.45f)
             {
                 hitDone = true;
-                Land(player, Attack.Damage * Spec.DamageFactor);
+                Land(player, BlowDamage());
                 if (State != EnemyState.Strike) return; // parried
             }
         }
@@ -579,7 +756,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (Attack.Id == "hop")
         {
             arena.Fx.Dust(transform.position, 8);
-            Land(player, Attack.Damage * Spec.DamageFactor);
+            Land(player, BlowDamage());
             if (State != EnemyState.Strike) return;
         }
         HideTelegraph();
@@ -587,9 +764,10 @@ public sealed class ArenaEnemy : MonoBehaviour
         Enter(EnemyState.Recover, Attack.Recovery);
     }
 
-    Vector3 AreaCentre() => Attack.Radius > 0 && Attack.Id != "hop"
-        ? transform.position + Facing * Mathf.Max(0, Attack.Reach - Attack.Radius)
-        : transform.position + Facing * Mathf.Min(Attack.Reach, 1.2f);
+    Vector3 AreaCentre() => Attack.Recipe is { Shape: SkillShape.Area } ? transform.position
+        : Attack.Radius > 0 && Attack.Id != "hop"
+        ? transform.position + Facing * Mathf.Max(0, StepReach(Attack) - Attack.Radius)
+        : transform.position + Facing * Mathf.Min(StepReach(Attack), 1.2f);
 
     void PlaceMarker(Vector3 at) => marker.position = new Vector3(at.x, 0.03f, at.z);
 
@@ -602,21 +780,26 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (Attack.Recipe is { Shape: SkillShape.Line } line)
         {
             var d = target - transform.position;
-            hits = SkillRules.ReachesLine(line, d.x, d.z, Facing.x, Facing.z, FoeRadius);
+            hits = SkillRules.ReachesLine(line, d.x, d.z, Facing.x, Facing.z, FoeRadius, RangeFactorFor(Attack));
         }
         else if (Attack.Radius > 0)
         {
-            var centre = Attack.Id == "hop" ? transform.position : IsGroundCast ? landing : AreaCentre();
+            var centre = Attack.Id == "hop" || Attack.Recipe is { Shape: SkillShape.Area } ? transform.position : IsGroundCast ? landing : AreaCentre();
             centre.y = 0;
             hits = Vector3.Distance(centre, target) <= Attack.Radius + FoeRadius;
         }
         else
         {
             var d = target - transform.position;
-            hits = d.magnitude <= Attack.Reach + FoeRadius && (d.magnitude < Radius + 0.6f || Vector3.Angle(Facing, d) < 50);
+            float halfAngle = Attack.Recipe is { Shape: SkillShape.Cone } cone ? cone.Angle * 0.5f : 50;
+            hits = d.magnitude <= StepReach(Attack) + FoeRadius && (d.magnitude < Radius + 0.6f || Vector3.Angle(Facing, d) < halfAngle);
         }
         if (!hits) return;
-        if (Dueling) { if (Foe) Foe.TakeBlow(BlowOf(Attack, damage), transform.position, false, by: this); return; }
+        if (Dueling)
+        {
+            if (Foe) Foe.TakeBlow(BlowOf(Attack, damage), transform.position, false, push: Attack.Knockback ? CombatRules.EnemyPush(Spec, Attack) : 0, by: this);
+            return;
+        }
         var result = player.ReceiveAttack(this, Attack, damage, false, transform.position);
         if (result == DefenceResult.Hit) arena.Fx.Impact(player.transform.position + Vector3.up * 0.5f, -Facing, Attack.Heavy, false, Spec.Element);
     }
@@ -626,8 +809,10 @@ public sealed class ArenaEnemy : MonoBehaviour
 
     void NextStep()
     {
-        // The chain goes on while it has the breath for the next step and no reason to stop (a resting mind ends it early).
-        if (combo != null && Step + 1 < combo.Length && State != EnemyState.Dead && Mood == VigorMood.Fight && Afford(combo[Step + 1]))
+        // The chain goes on while it has the breath for the next step and no reason to stop (a resting mind ends it early,
+        // unless the next step belongs to a recipe already paid in full on step 0).
+        if (combo != null && Step + 1 < combo.Length && State != EnemyState.Dead
+            && (combo[Step + 1].Recipe != null || Mood == VigorMood.Fight) && Afford(combo[Step + 1]))
         {
             Step++;
             BeginStep(1);
@@ -641,6 +826,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         combo = null;
         comboIndex = -1;
         Attack = null;
+        skillUse = null;
         ReleaseToken();
         cooldownUntil = Time.time + Spec.Data.AttackCooldown * Spec.CooldownFactor * (0.8f + 0.5f * (float)rng.NextDouble())
             * (Dueling && Spec.Shoots ? DuelTuning.ShooterCooldownFactor : 1);
@@ -676,7 +862,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     public bool TakeBlow(Blow b, Vector3 from, bool projectile, float push = 0, HeavyArc arc = HeavyArc.Thrust, Vector3 sideways = default, bool pierce = false, ArenaEnemy by = null)
     {
         if (!Alive || State == EnemyState.Spawning) return false;
-        if (Dueling && by == null) return false; // a duelist is touched only by its foe: the player watches
+        if (Dueling && (by == null || by != Foe)) return false; // a duelist is touched only by its foe: the player watches
         if (State == EnemyState.Dodge) { arena.Floating(this, "esquiva", Color.white); return false; }
         var toAttacker = from - transform.position;
         toAttacker.y = 0;
@@ -721,6 +907,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         var wound = CombatRules.DamageTo(Spec, b, behind, staggered, guarding, Vigor, Time.timeAsDouble,
             by == null ? arena.Player.Passives.GuardBreakFactor : 1);
         Health -= wound.Damage;
+        if (wound.Damage > 0) passives?.TookHit(Time.timeAsDouble);
         arena.Struck(this, b, wound, behind);
         Flash(true);
         var hitPoint = Center + toAttacker.normalized * Radius * 0.8f;
@@ -799,6 +986,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         b = b.Times(arena.Player.Passives.TargetFactor(this, open || Statuses.Stunned)); // only the player shoves
         var wound = CombatRules.DamageTo(Spec, b, false, open, false);
         Health -= wound.Damage;
+        if (wound.Damage > 0) passives?.TookHit(Time.timeAsDouble);
         arena.Struck(this, b, wound, false);
         Flash(true);
         arena.Fx.Impact(Center - away * Radius * 0.8f, away + Vector3.up * 0.3f, false, Spec.Species == Species.Slime, Spec.Element);
@@ -866,6 +1054,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     {
         if (damage <= 0) return;
         Health -= damage;
+        passives?.TookHit(Time.timeAsDouble);
         Flash(true);
         arena.Floating(this, $"-{damage:0.#} {what}", new Color(1f, 0.6f, 0.2f));
         arena.Note($"{Name}: {what} −{damage:0.#} · {Mathf.Max(0, Health):0}/{MaxHealth:0}");
@@ -890,11 +1079,12 @@ public sealed class ArenaEnemy : MonoBehaviour
         arena.Floating(this, "¡parry!", new Color(0.6f, 0.85f, 1f));
     }
 
-    // Refunds mana and combo cooldown when a cast wind-up is abandoned (stagger, shove, parry or shock; never on death or silence).
+    // Refunds mana/vigor and combo cooldown when a cast wind-up is abandoned (stagger, shove, parry or shock; never on death or silence).
     void RefundCast()
     {
         if (State != EnemyState.Windup || Step != 0 || Attack is not { Cast: true }) return;
         if (Attack.Mana > 0) Mana.Gain(Attack.Mana);
+        if (Attack.VigorCost > 0) Vigor.Gain(Attack.VigorCost);
         if (comboReadyAt != null && comboIndex >= 0 && comboIndex < comboReadyAt.Length)
             comboReadyAt[comboIndex] = double.NegativeInfinity;
     }
@@ -903,6 +1093,11 @@ public sealed class ArenaEnemy : MonoBehaviour
     public bool Silence()
     {
         if (!Alive || State != EnemyState.Windup || Attack is not { Cast: true }) return false;
+        if (passives != null && passives.HoldsCast(rng))
+        {
+            arena.Floating(this, "resiste", new Color(0.55f, 0.85f, 1f));
+            return false;
+        }
         Interrupt();
         Enter(EnemyState.Flinch, CombatTuning.FlinchTime);
         return true;
@@ -911,6 +1106,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     void Interrupt()
     {
         HideTelegraph();
+        skillUse = null;
         if (combo != null)
         {
             combo = null;

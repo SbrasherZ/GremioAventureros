@@ -35,8 +35,13 @@ namespace AdventurersGuild.Core
         public bool Interrupts; // silences: cuts a cast in progress with loss
         public SkillRecipe Recipe; // non-null: this step is a cast of that recipe
         public float Mana;         // mana the step costs
+        public float VigorCost;    // vigor a skill step costs (step 0 of a Vigor recipe)
         public float Cooldown;     // seconds before this combo can start again
         public float Power;        // push power in the weight contest; 0 = the default EnemyHeavyPower / EnemyKnockbackPower
+        public float Dash;         // metres the body moves during the step: positive ahead, negative back
+        public Buff[] Grants;      // buffs it gives itself; a step with Grants and no damage hits nothing
+        public int Arrows;         // fanned Shot: projectiles per step (<= 1: single shot)
+        public float Angle;        // fanned Shot: full fan width in degrees
         public bool Cast => Recipe != null || Mana > 0;
     }
 
@@ -53,6 +58,13 @@ namespace AdventurersGuild.Core
         public const float Range = 10;               // preferred range
         public const int SkillCount = 2;
         public static readonly float[] SkillWeights = { 1f, 1f, 1f, 1f, 0.15f }; // SkillCatalog.Sorcerer order
+        public const int PassivesMin = 1, PassivesMax = 2, PassiveRank = 2;
+        // Sorcerer passives a lone caster can use; ArcaneEconomy is left out because it needs two or more targets.
+        public static readonly PassiveId[] PassivePool =
+        {
+            PassiveId.Concentration, PassiveId.AgileTongue, PassiveId.LongWave,
+            PassiveId.ColdMind, PassiveId.Overcharge, PassiveId.ExtraProjectile, PassiveId.OpenChannel,
+        };
     }
 
     public sealed class SpeciesData
@@ -75,9 +87,31 @@ namespace AdventurersGuild.Core
         public bool Small; // a slime split from a big one
         public Duelist Duelist; // an adventurer in the arena's duel: a goblin's moves with its own stats and Pericia
         public SkillRecipe[] Skills; // the shaman's known spells (null for everything else)
+        public PassiveId[] Passives; // the shaman's passives (null for everything else)
 
         SkillRecipe[] cachedSkills;
+        PassiveId[] cachedPassives;
+        PassiveBuild cachedPassiveBuild;
+        Duelist cachedDuelist;
         EnemyAttack[][] cachedCombos;
+
+        public PassiveBuild PassiveBuild
+        {
+            get
+            {
+                if (Passives == null || Passives.Length == 0) return null;
+                if (cachedPassiveBuild == null || !ReferenceEquals(cachedPassives, Passives))
+                {
+                    cachedPassives = Passives;
+                    var b = new PassiveBuild(Passives.Length * PassiveBuild.CostTo(ShamanTuning.PassiveRank));
+                    b.SetClass(AdventurerClass.Sorcerer);
+                    foreach (var p in Passives)
+                        while (b.Rank(p) < ShamanTuning.PassiveRank && b.Raise(p)) { }
+                    cachedPassiveBuild = b;
+                }
+                return cachedPassiveBuild;
+            }
+        }
 
         public SpeciesData Data => EnemyCatalog.Of(Species);
         public bool Has(EnemyTrait t) => t != EnemyTrait.None && (Trait == t || Trait2 == t);
@@ -115,7 +149,10 @@ namespace AdventurersGuild.Core
             : IsBoss ? EnemyCatalog.ChiefWeaponWeight : Weight * EnemyCatalog.BodyBlowShare;
 
         public bool Shoots => Weapon is GoblinWeapon.Bow or GoblinWeapon.Focus;
-        public float MaxMana => Weapon == GoblinWeapon.Focus ? ShamanTuning.Mana : 0;
+        public float MaxMana => Duelist is { Skilled: true, Class: AdventurerClass.Sorcerer } ? StatRules.MaxMana(Duelist.Stats)
+            : Weapon == GoblinWeapon.Focus ? ShamanTuning.Mana : 0;
+        public float ManaRegen => Duelist is { Skilled: true, Class: AdventurerClass.Sorcerer } ? StatRules.ManaRegen(Duelist.Stats)
+            : Weapon == GoblinWeapon.Focus ? ShamanTuning.ManaRegen : 0;
         public bool CanDodge => Has(EnemyTrait.Agile) || Species == Species.Wolf || Duelist != null;
         public bool CanBlock => (Species == Species.Goblin && !Shoots) || IsBoss;
         public bool CanParry => (Species == Species.Goblin && Weapon == GoblinWeapon.Daggers) || IsBoss || (Duelist != null && !Shoots);
@@ -133,7 +170,16 @@ namespace AdventurersGuild.Core
         {
             get
             {
-                if (Duelist != null) return EnemyCatalog.DuelistCombos(Weapon);
+                if (Duelist != null)
+                {
+                    if (!Duelist.Skilled) return EnemyCatalog.DuelistCombos(Weapon);
+                    if (cachedCombos == null || !ReferenceEquals(cachedDuelist, Duelist))
+                    {
+                        cachedDuelist = Duelist;
+                        cachedCombos = EnemyCatalog.AppendRecipes(EnemyCatalog.DuelistCombos(Weapon), DuelRules.Skills(Duelist.Class), DuelRules.SkillPower(Duelist.Class));
+                    }
+                    return cachedCombos;
+                }
                 if (Species != Species.Goblin) return Data.Combos;
                 if (Weapon != GoblinWeapon.Focus || Skills == null || Skills.Length == 0) return EnemyCatalog.GoblinCombos(Weapon);
                 if (cachedCombos == null || !ReferenceEquals(cachedSkills, Skills))
@@ -258,13 +304,32 @@ namespace AdventurersGuild.Core
         static EnemyAttack Shot(EnemyAttack a) { a.Ranged = true; return a; }
         static EnemyAttack ManaCost(EnemyAttack a, float mana) { a.Mana = mana; return a; }
 
+        public const float DuelBladeReach = 1.7f;
+
         // Builds an enemy combo from a player SkillRecipe, scaled to power (damage for 100 %).
-        public static EnemyAttack[] FromRecipe(SkillRecipe r, float power)
+        public static EnemyAttack[] FromRecipe(SkillRecipe r, float power, float reach = DuelBladeReach)
         {
             float damage = power * r.Sum(SkillEffectKind.Damage) / 100f;
-            int steps = r.Shape == SkillShape.Shot ? Math.Max(1, r.Hits) : 1;
-            bool push = r.Shape == SkillShape.Cone && r.Has(SkillEffectKind.Push);
+            int steps = r.Shape is SkillShape.Shot or SkillShape.Melee or SkillShape.Area ? Math.Max(1, r.Hits)
+                : r.Shape == SkillShape.Ground && r.Hits > 1 && r.Interval > 0 ? r.Hits
+                : 1;
+            bool push = r.Has(SkillEffectKind.Push);
             float pushPower = push ? r.Sum(SkillEffectKind.Push) : 0;
+            float dash = r.Sum(SkillEffectKind.SelfDash);
+            bool heavy = r.Shape == SkillShape.Melee && r.Motion == SkillMotion.Heavy;
+            bool mana = r.Resource == SkillResource.Mana;
+            Buff[] grants = null;
+            int grantCount = 0;
+            foreach (var e in r.Effects) if (e.Kind == SkillEffectKind.Grant) grantCount++;
+            if (grantCount > 0)
+            {
+                grants = new Buff[grantCount];
+                for (int j = 0, g = 0; j < r.Effects.Length; j++)
+                    if (r.Effects[j].Kind == SkillEffectKind.Grant) grants[g++] = r.Effects[j].Buff;
+            }
+            float stepReach = r.Shape == SkillShape.Melee && r.Range <= 0 ? reach : r.Range;
+            float radius = r.Shape == SkillShape.Area ? r.Range : r.Shape == SkillShape.Ground ? r.Radius : 0;
+            // shortcut: enemy shots ignore Homing, they are aimed at the foe; upgrade when enemy projectiles can curve.
             var combo = new EnemyAttack[steps];
             for (int i = 0; i < steps; i++)
             {
@@ -273,28 +338,37 @@ namespace AdventurersGuild.Core
                     Id = r.Id,
                     Recipe = r,
                     Damage = damage,
-                    Reach = r.Range,
+                    Reach = stepReach,
                     Windup = i == 0 ? r.Prep + ShamanTuning.CastBase : r.Interval,
                     Active = ShamanTuning.CastActive,
                     Recovery = i == steps - 1 ? ShamanTuning.CastRecovery : ShamanTuning.StepRecovery,
-                    Mana = i == 0 ? r.Cost : 0,
+                    Mana = i == 0 && mana ? r.Cost : 0,
+                    VigorCost = i == 0 && !mana ? r.Cost : 0,
                     Cooldown = i == 0 ? r.Cooldown : 0,
+                    Heavy = heavy,
+                    Arc = heavy ? HeavyArc.Overhead : HeavyArc.Thrust,
                     Ranged = r.Shape == SkillShape.Shot,
                     Knockback = push,
                     Power = pushPower,
-                    Radius = r.Shape == SkillShape.Ground ? r.Radius : 0,
+                    Dash = i == 0 ? dash : 0,
+                    Grants = grants,
+                    Arrows = r.Shape == SkillShape.Shot ? r.Arrows : 0,
+                    Angle = r.Shape == SkillShape.Shot ? r.Angle : 0,
+                    Radius = radius,
                 };
             }
             return combo;
         }
 
-        public static EnemyAttack[][] FocusCombos(SkillRecipe[] skills, float power)
+        public static EnemyAttack[][] AppendRecipes(EnemyAttack[][] baseCombos, SkillRecipe[] skills, float power, float reach = DuelBladeReach)
         {
-            var combos = new EnemyAttack[Focus.Length + skills.Length][];
-            Array.Copy(Focus, combos, Focus.Length);
-            for (int i = 0; i < skills.Length; i++) combos[Focus.Length + i] = FromRecipe(skills[i], power);
+            var combos = new EnemyAttack[baseCombos.Length + skills.Length][];
+            Array.Copy(baseCombos, combos, baseCombos.Length);
+            for (int i = 0; i < skills.Length; i++) combos[baseCombos.Length + i] = FromRecipe(skills[i], power, reach);
             return combos;
         }
+
+        public static EnemyAttack[][] FocusCombos(SkillRecipe[] skills, float power) => AppendRecipes(Focus, skills, power);
 
         // A duelist's melee (ia_enemigos.md: basics are the bread, the heavy a choice): chains of basics, and the heavy as a combo of
         // its own (EnemyMind.ChooseCombo picks it now and then, or against a guard it has read). A blade swings "slash" (right hand
@@ -396,7 +470,8 @@ namespace AdventurersGuild.Core
             return new EnemySpec { Species = Species.HobgoblinChief, Seed = seed, Element = r.NextDouble() < 0.5 ? (Element)(1 + r.Next(4)) : Element.None };
         }
 
-        // Apprentice goblin shaman: carries a magic focus, knows SkillCount distinct Sorcerer recipes in catalog order.
+        // Apprentice goblin shaman: carries a magic focus, knows SkillCount distinct Sorcerer recipes in catalog order
+        // and PassivesMin..PassivesMax distinct Sorcerer passives from ShamanTuning.PassivePool.
         public static EnemySpec Shaman(int seed, float[] weights = null)
         {
             var r = new Random(seed);
@@ -425,7 +500,22 @@ namespace AdventurersGuild.Core
             var skills = new SkillRecipe[count];
             for (int i = 0, s = 0; i < catalog.Length; i++)
                 if (picked[i]) skills[s++] = catalog[i];
-            return new EnemySpec { Species = Species.Goblin, Element = element, Weapon = GoblinWeapon.Focus, Seed = seed, Skills = skills };
+
+            // Drawn after element and skills so existing seeds keep the same skills.
+            var pool = ShamanTuning.PassivePool;
+            int pCount = Math.Min(r.Next(ShamanTuning.PassivesMin, ShamanTuning.PassivesMax + 1), pool.Length);
+            var pPicked = new bool[pool.Length];
+            for (int pick = 0; pick < pCount; pick++)
+            {
+                int target = r.Next(pool.Length - pick);
+                for (int i = 0; i < pool.Length; i++)
+                    if (!pPicked[i] && target-- == 0) { pPicked[i] = true; break; }
+            }
+            var passives = new PassiveId[pCount];
+            for (int i = 0, p = 0; i < pool.Length; i++)
+                if (pPicked[i]) passives[p++] = pool[i];
+
+            return new EnemySpec { Species = Species.Goblin, Element = element, Weapon = GoblinWeapon.Focus, Seed = seed, Skills = skills, Passives = passives };
         }
 
         // A wave for the arena. In a group, every enemy of a species shares the same modifiers (enemigos.md §5.2): learnt on the
