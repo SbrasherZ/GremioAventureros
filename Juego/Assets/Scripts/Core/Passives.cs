@@ -10,6 +10,8 @@ namespace AdventurersGuild.Core
         AnvilArm, FeralChain, BattleRhythm, TannedHide, SecondWind, Momentum, Steadfast, GuardBreaker,
         // Marksman
         RightDistance, QuickHand, LightQuiver, SureStep, AlertFoot,
+        // Sorcerer
+        Concentration, AgileTongue, ArcaneEconomy, LongWave, ColdMind, Overcharge, ExtraProjectile, OpenChannel,
         // General
         SecondStep, Breather, Opportunist, ColdBlood, BackToBack, PackMule, Adrenaline, FirstStrike,
     }
@@ -37,13 +39,17 @@ namespace AdventurersGuild.Core
         public const float MomentumRange = 12;      // Impulso: metres to the enemy whose back you run at
         public const float MomentumAimAngle = 30;   // Impulso: degrees off the line to that enemy the run may point
         public const float RightDistanceFrom = 15;  // Distancia Justa: metres past which an arrow's hit counts
-        public const float AlertFootWindow = 3;     // Pie Atento: seconds after a quick step or Repliegue to loose the arrow
+        public const float AlertFootWindow = 3;     // Pie Atento: seconds after a quick step or displacement skill to loose the arrow
+        public const float ConcentrationDelay = 2;  // Concentración: seconds since the player last took a hit
+        public const int ArcaneEconomyMinHits = 2;  // Economía Arcana: hits in one skill use needed to gain mana
+        public const float OverchargeDamage = 1.30f; // Sobrecarga: damage multiplier on an overcharged skill use
     }
 
     public static class PassiveCatalog
     {
         static PassiveDef W(PassiveId id, float[] v, float[] v2 = null) => new PassiveDef { Id = id, Class = AdventurerClass.Warrior, Values = v, Values2 = v2 };
         static PassiveDef M(PassiveId id, float[] v) => new PassiveDef { Id = id, Class = AdventurerClass.Marksman, Values = v };
+        static PassiveDef S(PassiveId id, float[] v) => new PassiveDef { Id = id, Class = AdventurerClass.Sorcerer, Values = v };
         static PassiveDef G(PassiveId id, float[] v) => new PassiveDef { Id = id, Values = v };
 
         // In enum order: All[(int)p] is p.
@@ -62,7 +68,15 @@ namespace AdventurersGuild.Core
             M(PassiveId.QuickHand,    new[] { 0.08f, 0.16f, 0.24f, 0.32f, 0.40f }),  // + speed of the over-draw
             M(PassiveId.LightQuiver,  new[] { 0.03f, 0.06f, 0.09f, 0.12f, 0.15f }),  // + attack speed with a bow or crossbow (draw and cadence)
             M(PassiveId.SureStep,     new[] { 0.10f, 0.20f, 0.30f, 0.40f, 0.50f }),  // + move speed while drawing or holding a draw
-            M(PassiveId.AlertFoot,    new[] { 0.10f, 0.20f, 0.30f, 0.40f, 0.50f }),  // + damage of the next arrow after a quick step or Repliegue
+            M(PassiveId.AlertFoot,       new[] { 0.10f, 0.20f, 0.30f, 0.40f, 0.50f }), // + damage of the next arrow after a quick step or displacement skill
+            S(PassiveId.Concentration,   new[] { 0.03f, 0.06f, 0.09f, 0.12f, 0.15f }), // + damage while ConcentrationDelay has passed since last hit
+            S(PassiveId.AgileTongue,     new[] { 0.04f, 0.08f, 0.12f, 0.16f, 0.20f }), // − skill prep time and + focus charge speed
+            S(PassiveId.ArcaneEconomy,   new[] { 2f, 4f, 6f, 8f, 10f }),               // mana gained once per use at ArcaneEconomyMinHits hits
+            S(PassiveId.LongWave,        new[] { 0.05f, 0.10f, 0.15f, 0.20f, 0.25f }), // + maximum skill range (Radius stays)
+            S(PassiveId.ColdMind,        new[] { 0.10f, 0.20f, 0.30f, 0.40f, 0.50f }), // chance to resist an attack that interrupts a cast
+            S(PassiveId.Overcharge,      new[] { 0.06f, 0.12f, 0.18f, 0.24f, 0.30f }), // chance a skill use deals × OverchargeDamage
+            S(PassiveId.ExtraProjectile, new[] { 0.10f, 0.20f, 0.30f, 0.40f, 0.50f }), // chance a projectile skill launches one extra projectile
+            S(PassiveId.OpenChannel,     new[] { 0.50f, 0.55f, 0.60f, 0.65f, 0.70f }), // walk speed share while preparing a mana skill with Prep > 0
             G(PassiveId.SecondStep,   new[] { 0.04f, 0.08f, 0.12f, 0.16f, 0.20f }),  // − quick step vigor
             G(PassiveId.Breather,     new[] { 0.10f, 0.20f, 0.30f, 0.40f, 0.50f }),  // + vigor regen after BreatherDelay
             G(PassiveId.Opportunist,  new[] { 0.05f, 0.10f, 0.15f, 0.20f, 0.25f }),  // + damage to downed or stunned enemies
@@ -109,24 +123,64 @@ namespace AdventurersGuild.Core
         public float Value2(PassiveId p) => Rank(p) > 0 && Usable(p) ? PassiveCatalog.Of(p).Values2[Rank(p) - 1] : 0;
     }
 
+    // Per-use passive state for one skill cast (Sobrecarga, Proyectil Extra, Economía Arcana): outlives the swing while pulses and projectiles land.
+    public sealed class SkillUse
+    {
+        readonly PassiveCombat passives;
+        int hits, extraLeft;
+        bool manaGranted;
+        public readonly bool Overcharged;
+        public readonly int ExtraProjectiles;
+
+        internal SkillUse(PassiveCombat passives, bool overcharged, int extraProjectiles)
+        {
+            this.passives = passives;
+            Overcharged = overcharged;
+            ExtraProjectiles = extraProjectiles;
+            extraLeft = extraProjectiles;
+        }
+
+        public float OverchargeFactor => Overcharged ? PassiveTuning.OverchargeDamage : 1;
+
+        // Consumes the extra projectile once for this use (added to SkillPulse for Interval > 0, or the final shot/fan).
+        public int TakeExtraProjectile()
+        {
+            int n = extraLeft;
+            extraLeft = 0;
+            return n;
+        }
+
+        // Economía Arcana: records hits from one blow, pulse or projectile; returns mana gained once per use at ArcaneEconomyMinHits.
+        public float RecordHits(int count)
+        {
+            if (count <= 0) return 0;
+            hits += count;
+            if (manaGranted || hits < PassiveTuning.ArcaneEconomyMinHits) return 0;
+            float gain = passives.ArcaneEconomyMana;
+            if (gain <= 0) return 0;
+            manaGranted = true;
+            return gain;
+        }
+    }
+
     // The passives at work on one fighter in a fight: each modifier, plus the little state some need. Times are absolute seconds.
     public sealed class PassiveCombat
     {
         public readonly PassiveBuild Build;
         public int Chain { get; private set; } // Encadenado Feroz: heavies landed in a row with no dodge between
         object lastTarget;
-        double secondWindReady = double.NegativeInfinity, lastCombat = double.NegativeInfinity, alertUntil = double.NegativeInfinity;
+        double secondWindReady = double.NegativeInfinity, lastCombat = double.NegativeInfinity, alertUntil = double.NegativeInfinity, lastHit = double.NegativeInfinity;
 
         public PassiveCombat(PassiveBuild build) { Build = build; }
 
         float V(PassiveId p) => Build.Value(p);
 
-        // A new fight (a new wave): the chain, the first-strike target, Segundo Aliento's wait and Pie Atento start over.
-        public void Reset() { Chain = 0; lastTarget = null; secondWindReady = lastCombat = alertUntil = double.NegativeInfinity; }
+        // A new fight (a new wave): the chain, the first-strike target, Segundo Aliento's wait, Pie Atento and Concentración start over.
+        public void Reset() { Chain = 0; lastTarget = null; secondWindReady = lastCombat = alertUntil = lastHit = double.NegativeInfinity; }
 
         // Brazo de Yunque and Encadenado Feroz: × damage of a charged heavy, from the chain so far.
         public float ChargedHeavyFactor => (1 + V(PassiveId.AnvilArm)) * (1 + Chain * V(PassiveId.FeralChain));
-        // Brazo de Yunque on a skill played as a heavy (Golpe Quebrantador).
+        // Brazo de Yunque on a heavy skill (SkillRules.IsHeavy).
         public float HeavySkillFactor => 1 + V(PassiveId.AnvilArm);
         // A charged heavy resolved: landed, it adds to the chain; a miss breaks it, as a quick step does.
         public void HeavyResolved(bool landed) => Chain = landed ? Math.Min(PassiveTuning.FeralChainMaxStacks, Chain + 1) : 0;
@@ -173,7 +227,7 @@ namespace AdventurersGuild.Core
         // Paso Firme: × the move factor while drawing or holding a draw.
         public float SureStepFactor => 1 + V(PassiveId.SureStep);
 
-        // Pie Atento: a quick step or Repliegue arms it for AlertFootWindow seconds; the next arrow loosed takes it (armed or not).
+        // Pie Atento: a quick step or any displacement skill arms it for AlertFootWindow seconds; the next arrow loosed takes it (armed or not).
         public void Repositioned(double now) => alertUntil = now + PassiveTuning.AlertFootWindow;
         public float AlertShot(double now)
         {
@@ -208,5 +262,32 @@ namespace AdventurersGuild.Core
 
         // Adrenalina: × move speed, growing with the life missing.
         public float SpeedFactor(float health, float maxHealth) => 1 + V(PassiveId.Adrenaline) * Math.Clamp(1 - health / maxHealth, 0, 1);
+
+        // Concentración: × damage on every blow while at least ConcentrationDelay seconds have passed since the last hit taken.
+        public void TookHit(double now) => lastHit = now;
+        public float ConcentrationFactor(double now) => now - lastHit >= PassiveTuning.ConcentrationDelay ? 1 + V(PassiveId.Concentration) : 1;
+
+        // Lengua Ágil: × skill preparation time, and × focus charged-spell charge speed.
+        public float SkillPrepFactor => 1 - V(PassiveId.AgileTongue);
+        public float SpellChargeFactor => 1 + V(PassiveId.AgileTongue);
+
+        // Economía Arcana: mana gained once per skill use at ArcaneEconomyMinHits hits.
+        public float ArcaneEconomyMana => V(PassiveId.ArcaneEconomy);
+
+        // Onda Larga: × maximum skill range (Radius stays).
+        public float SkillRangeFactor => 1 + V(PassiveId.LongWave);
+
+        // Mente Fría: chance to resist an attack that interrupts skill preparation or spell charging.
+        public bool HoldsCast(Random rng) => V(PassiveId.ColdMind) > 0 && rng.NextDouble() < V(PassiveId.ColdMind);
+
+        // Sobrecarga & Proyectil Extra: rolled per skill use with injected randomness.
+        public bool RollOvercharge(Random rng) => V(PassiveId.Overcharge) > 0 && rng.NextDouble() < V(PassiveId.Overcharge);
+        public int RollExtraProjectile(SkillRecipe r, Random rng) =>
+            SkillRules.IsProjectile(r) && V(PassiveId.ExtraProjectile) > 0 && rng.NextDouble() < V(PassiveId.ExtraProjectile) ? 1 : 0;
+
+        public SkillUse BeginSkill(SkillRecipe r, Random rng) => new SkillUse(this, RollOvercharge(rng), RollExtraProjectile(r, rng));
+
+        // Canal Abierto: walking speed share while preparing a mana skill with Prep > 0 (0 = rooted at rank 0).
+        public float OpenChannelFactor => V(PassiveId.OpenChannel);
     }
 }

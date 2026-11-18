@@ -40,14 +40,16 @@ public sealed class Projectile : MonoBehaviour
     // A skill's shot (ArenaPlayer.FireSkillShot): straight, no drop, gone past range metres or at its first hit;
     // onHit(enemy, origin) lands the skill's hit; homing: the mark it curves onto while that lives.
     public static void FireSkill(ArenaBootstrap arena, Vector3 from, Vector3 dir, Blow blow, float range, System.Action<ArenaEnemy, Vector3> onHit,
-        ArenaEnemy homing)
+        ArenaEnemy homing, bool arrow = true)
     {
-        var p = Make(arena, from, dir * ArrowSpeed, true, Color.white);
+        float speed = arrow ? ArrowSpeed : BoltSpeed;
+        var color = arrow ? Color.white : CombatFx.ElementColor(blow.Element == Element.None ? Element.Lightning : blow.Element);
+        var p = Make(arena, from, dir * speed, arrow, color);
         p.fromPlayer = true;
         p.blow = blow;
         p.onHit = onHit;
         p.homing = homing;
-        p.life = range / ArrowSpeed;
+        p.life = range / speed;
     }
 
     public static void Fire(ArenaBootstrap arena, ArenaEnemy owner, EnemyAttack a, float damage, Vector3 from, Vector3 target)

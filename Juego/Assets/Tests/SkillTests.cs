@@ -219,5 +219,155 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsFalse(buffs.Has(Buff.Might));
             Assert.AreEqual(1, buffs.SpeedFactor);
         }
+
+        static SkillRecipe Sorcerer(string id) => System.Array.Find(SkillCatalog.Sorcerer, r => r.Id == id);
+
+        static Loadout ElementalFocus(Element element)
+        {
+            for (int seed = 1; seed < 10000; seed++)
+            {
+                var w = WeaponGenerator.Generate(WeaponFamily.Staff, seed * 7919, null, Rarity.Rare);
+                var l = new Loadout(w);
+                if (l.MainProfile.Element == element) return l;
+            }
+            throw new System.InvalidOperationException($"no elemental staff {element}");
+        }
+
+        [Test]
+        public void TheSorcererHasFiveSkillsWithTheirCostsAndCooldowns()
+        {
+            var s = SkillCatalog.Sorcerer;
+            CollectionAssert.AreEqual(new[] { 1, 5, 10, 18, 26 }, System.Array.ConvertAll(s, r => r.Level));
+            CollectionAssert.AreEqual(new[] { 10f, 20, 20, 35, 45 }, System.Array.ConvertAll(s, r => r.Cost));
+            CollectionAssert.AreEqual(new[] { 3f, 10, 8, 16, 20 }, System.Array.ConvertAll(s, r => r.Cooldown));
+            CollectionAssert.AreEqual(new[] { 0.3f, 0.3f, 0.5f, 1.5f, 1.8f }, System.Array.ConvertAll(s, r => r.Prep));
+            foreach (var r in s)
+            {
+                Assert.AreEqual(SkillResource.Mana, r.Resource, r.Id);
+                Assert.IsTrue(SkillRules.NeedsFocus(r), $"{r.Id} needs a magic focus");
+                Assert.IsFalse(SkillRules.Shoots(r), $"{r.Id} does not use a bow or crossbow");
+            }
+            Assert.AreEqual(4.5f, SkillRules.HitDamage(10, Sorcerer("magic_darts")), 1e-4);
+            Assert.AreEqual(8f, SkillRules.HitDamage(10, Sorcerer("mana_wave")), 1e-4);
+            Assert.AreEqual(12f, SkillRules.HitDamage(10, Sorcerer("focus_spark")), 1e-4);
+            Assert.AreEqual(15f, SkillRules.HitDamage(10, Sorcerer("arcane_orb")), 1e-4);
+            Assert.AreEqual(24f, SkillRules.HitDamage(10, Sorcerer("mana_beam")), 1e-4);
+            var orb = Sorcerer("arcane_orb");
+            Assert.AreEqual(SkillShape.Ground, orb.Shape);
+            Assert.AreEqual(25, orb.Range);
+            Assert.AreEqual(4, orb.Radius);
+            Assert.AreEqual(1, orb.Hits);
+            Assert.AreEqual(0, orb.Interval);
+            Assert.IsTrue(SkillRules.Reaches(orb, 25, 3.9f, 180));
+            Assert.IsFalse(SkillRules.Reaches(orb, 25, 4.1f, 0));
+            var wave = Sorcerer("mana_wave");
+            Assert.AreEqual(SkillShape.Cone, wave.Shape);
+            Assert.IsTrue(wave.Has(SkillEffectKind.Push));
+            Assert.IsTrue(SkillRules.Reaches(wave, 25, 5.9f, 44));
+            Assert.IsFalse(SkillRules.Reaches(wave, 25, 5.9f, 46));
+            Assert.IsFalse(SkillRules.Reaches(wave, 25, 6.1f, 0));
+        }
+
+        [Test]
+        public void SorcererSkillsSpendManaAndLeaveVigorUntouched()
+        {
+            var bar = new SkillBar(SkillCatalog.Sorcerer);
+            var vigor = new Vigor(100);
+            var mana = new Vigor(100);
+            Assert.AreEqual(SkillRefusal.None, bar.Use(0, vigor, 10, mana));
+            Assert.AreEqual(100, vigor.Current, 1e-4, "vigor untouched");
+            Assert.AreEqual(100 - SkillCatalog.Sorcerer[0].Cost, mana.Current, 1e-4, "mana spent");
+            Assert.AreEqual(SkillCatalog.Sorcerer[0].Cooldown, bar.CooldownLeft(0, 10), 1e-4);
+            // The regen hold applies to mana too: no regen before VigorHold + VigorRegenDelay, then it resumes.
+            mana.Tick(1, 10 + CombatTuning.VigorRegenDelay + 0.1, false);
+            Assert.AreEqual(100 - SkillCatalog.Sorcerer[0].Cost, mana.Current, 1e-4, "still held after a skill");
+            mana.Tick(1, 10 + SkillTuning.VigorHold + CombatTuning.VigorRegenDelay + 0.1, false);
+            Assert.Greater(mana.Current, 100 - SkillCatalog.Sorcerer[0].Cost, "regen resumes after VigorHold");
+
+            var beam = Sorcerer("mana_beam");
+            int slot = System.Array.IndexOf(SkillCatalog.Sorcerer, beam);
+            mana.Spend(mana.Current - (beam.Cost - 1), 0);
+            Assert.AreEqual(SkillRefusal.Mana, bar.Use(slot, vigor, 20, mana));
+            Assert.AreEqual(beam.Cost - 1, mana.Current, 1e-4, "refused: mana unchanged");
+            Assert.AreEqual(0, bar.CooldownLeft(slot, 20), "refused: skill stays ready");
+        }
+
+        [Test]
+        public void PureBlowsCarryNoElementEvenWithAnElementalFocus()
+        {
+            var fireStaff = ElementalFocus(Element.Fire);
+            Assert.AreEqual(Element.Fire, fireStaff.MainProfile.Element);
+            Assert.Greater(fireStaff.MainProfile.ElementShare, 0);
+            foreach (var id in new[] { "magic_darts", "mana_wave", "arcane_orb", "mana_beam" })
+            {
+                var r = Sorcerer(id);
+                var blow = SkillRules.Blow(fireStaff, r);
+                Assert.AreEqual(Element.None, blow.Element, id);
+                Assert.AreEqual(0, blow.ElementShare, 1e-4, id);
+                Assert.AreEqual(DamageKind.Magic, blow.Kind, id);
+                Assert.AreEqual(SkillRules.HitDamage(SkillRules.BasePower(fireStaff), r), blow.Damage, 1e-4, id);
+            }
+            var spark = Sorcerer("focus_spark");
+            var sparkBlow = SkillRules.Blow(fireStaff, spark);
+            Assert.AreEqual(fireStaff.MainProfile.Element, sparkBlow.Element);
+            Assert.AreEqual(fireStaff.MainProfile.ElementShare, sparkBlow.ElementShare, 1e-4);
+            var plainStaff = Plain(WeaponFamily.Staff);
+            var plainSpark = SkillRules.Blow(plainStaff, spark);
+            Assert.AreEqual(Element.None, plainSpark.Element);
+            Assert.AreEqual(0, plainSpark.ElementShare, 1e-4);
+        }
+
+        [Test]
+        public void ElementalBlowsMapEachElementToItsStatus()
+        {
+            Assert.AreEqual(Status.Burn, SkillRules.StatusOf(Element.Fire));
+            Assert.AreEqual(Status.Chill, SkillRules.StatusOf(Element.Ice));
+            Assert.AreEqual(Status.Shock, SkillRules.StatusOf(Element.Lightning));
+            Assert.AreEqual(Status.Poison, SkillRules.StatusOf(Element.Nature));
+            Assert.IsNull(SkillRules.StatusOf(Element.None));
+        }
+
+        [Test]
+        public void TheLineShapePicksEnemiesWithinItsHalfWidthAndNotBeyondRange()
+        {
+            Assert.AreEqual(0, SkillRules.SegmentDistance(5, 0, 0, 0, 10, 0), 1e-5);
+            Assert.AreEqual(3, SkillRules.SegmentDistance(5, 3, 0, 0, 10, 0), 1e-5);
+            Assert.AreEqual(5, SkillRules.SegmentDistance(13, 4, 0, 0, 10, 0), 1e-5);
+
+            var beam = Sorcerer("mana_beam");
+            Assert.AreEqual(SkillShape.Line, beam.Shape);
+            Assert.AreEqual(30, beam.Range);
+            Assert.AreEqual(SkillTuning.BeamHalfWidth, beam.Radius);
+            Assert.IsFalse(SkillRules.Reaches(beam, 25, 5, 0), "Line uses ReachesLine");
+            Assert.IsTrue(SkillRules.ReachesLine(beam, 0, 15, 0, 1), "dead ahead");
+            Assert.IsTrue(SkillRules.ReachesLine(beam, 0.5f, 15, 0, 1), "within half-width");
+            Assert.IsFalse(SkillRules.ReachesLine(beam, 0.7f, 15, 0, 1), "outside half-width");
+            Assert.IsTrue(SkillRules.ReachesLine(beam, 0.9f, 15, 0, 1, 0.4f), "target radius overlaps the half-width");
+            Assert.IsTrue(SkillRules.ReachesLine(beam, 0, 30, 0, 1), "at the 30 m tip");
+            Assert.IsFalse(SkillRules.ReachesLine(beam, 0, 30.1f, 0, 1), "beyond 30 m");
+            Assert.IsFalse(SkillRules.ReachesLine(beam, 0, -0.1f, 0, 1), "behind the caster");
+            Assert.IsTrue(SkillRules.ReachesLine(beam, 10, 10, 1, 1), "diagonal line");
+            Assert.IsFalse(SkillRules.ReachesLine(beam, 10, 11.5f, 1, 1), "off diagonal line");
+        }
+
+        [Test]
+        public void DardosMagicosLoosesThreeHomingHitsAtTheFixedGap()
+        {
+            var darts = Sorcerer("magic_darts");
+            Assert.AreEqual(SkillShape.Shot, darts.Shape);
+            Assert.AreEqual(25, darts.Range);
+            Assert.AreEqual(3, darts.Hits);
+            Assert.AreEqual(0.12f, darts.Interval, 1e-5f);
+            Assert.IsTrue(darts.Has(SkillEffectKind.Homing));
+            Assert.AreEqual(0, darts.Sum(SkillEffectKind.Homing), "mark optional: flies straight if no target");
+            Assert.AreEqual(1, SkillRules.CastHits(darts));
+            var pulse = new SkillPulse(darts);
+            Assert.AreEqual(1, pulse.Advance(0), "the first at once");
+            Assert.AreEqual(0, pulse.Advance(SkillTuning.MagicDartsGap - 0.02f));
+            Assert.AreEqual(1, pulse.Advance(0.02f));
+            Assert.AreEqual(1, pulse.Advance(SkillTuning.MagicDartsGap));
+            Assert.IsTrue(pulse.Done);
+            Assert.AreEqual(SkillTuning.MagicDartsCount, pulse.Landed);
+        }
     }
 }

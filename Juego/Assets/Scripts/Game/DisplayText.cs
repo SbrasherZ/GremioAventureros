@@ -100,12 +100,15 @@ public static class DisplayText
         "wide_slash" => "Tajo Ancho", "shoulder_charge" => "Embestida de Hombro", "war_cry" => "Aliento de Guerra",
         "breaker" => "Golpe Quebrantador", "steel_whirl" => "Remolino de Acero",
         "volley_burst" => "Ráfaga", "arrow_fan" => "Abanico de Flechas", "twin_bolts" => "Par de Saetas",
-        "fall_back" => "Repliegue", "feather_downpour" => "Aguacero de Plumas", _ => r.Id,
+        "fall_back" => "Repliegue", "feather_downpour" => "Aguacero de Plumas",
+        "magic_darts" => "Dardos Mágicos", "mana_wave" => "Onda de Maná", "focus_spark" => "Chispa del Foco",
+        "arcane_orb" => "Orbe Arcano", "mana_beam" => "Rayo de Maná", _ => r.Id,
     };
     static readonly string[] CombatPassiveNames = // PassiveId order
     {
         "Brazo de Yunque", "Encadenado Feroz", "Ritmo de Batalla", "Piel Curtida", "Segundo Aliento", "Impulso", "Sin Retroceso", "Rompeguardias",
         "Distancia Justa", "Mano Rápida", "Carcaj Ligero", "Paso Firme", "Pie Atento",
+        "Concentración", "Lengua Ágil", "Economía Arcana", "Onda Larga", "Mente Fría", "Sobrecarga", "Proyectil Extra", "Canal Abierto",
         "Segundo Paso", "Respiro", "Oportunista", "Sangre Fría", "Espalda con Espalda", "Mula de Carga", "Adrenalina", "Primer Golpe",
     };
     public static string Of(PassiveId p) => CombatPassiveNames[(int)p];
@@ -117,7 +120,7 @@ public static class DisplayText
         float v = d.Values[i] * 100;
         return p switch
         {
-            PassiveId.AnvilArm => $"+{v:0} % daño de pesados cargados y Golpe Quebrantador",
+            PassiveId.AnvilArm => $"+{v:0} % daño de pesados cargados y habilidades pesadas",
             PassiveId.FeralChain => $"+{v:0} % al siguiente pesado por cada pesado seguido sin esquivar (hasta {PassiveTuning.FeralChainMaxStacks})",
             PassiveId.BattleRhythm => $"cada golpe básico que acierta quita {d.Values[i]:0.0} s a las esperas",
             PassiveId.TannedHide => $"−{v:0} % daño recibido mientras atacas",
@@ -129,7 +132,15 @@ public static class DisplayText
             PassiveId.QuickHand => $"sobretensar va {v:0} % más rápido",
             PassiveId.LightQuiver => $"+{v:0} % velocidad de ataque con arco o ballesta",
             PassiveId.SureStep => $"+{v:0} % velocidad al moverte tensando el arco",
-            PassiveId.AlertFoot => $"tras un paso rápido o Repliegue, la siguiente flecha en {PassiveTuning.AlertFootWindow:0} s hace +{v:0} % daño",
+            PassiveId.AlertFoot => $"tras un paso rápido o un desplazamiento, la siguiente flecha en {PassiveTuning.AlertFootWindow:0} s hace +{v:0} % daño",
+            PassiveId.Concentration => $"+{v:0} % daño tras {PassiveTuning.ConcentrationDelay:0} s sin recibir un golpe",
+            PassiveId.AgileTongue => $"−{v:0} % casteo de habilidades y +{v:0} % carga de hechizos",
+            PassiveId.ArcaneEconomy => $"si una habilidad acierta {PassiveTuning.ArcaneEconomyMinHits} o más veces, +{d.Values[i]:0} maná (una vez por uso)",
+            PassiveId.LongWave => $"+{v:0} % alcance máximo de habilidades (el radio no cambia)",
+            PassiveId.ColdMind => $"{v:0} % de resistir un ataque que interrumpe el casteo",
+            PassiveId.Overcharge => $"{v:0} % prob. al usar una habilidad de sobrecargarla (+{(PassiveTuning.OverchargeDamage - 1) * 100:0} % daño)",
+            PassiveId.ExtraProjectile => $"{v:0} % prob. de lanzar un proyectil extra en habilidades de proyectil",
+            PassiveId.OpenChannel => $"permite moverse al {v:0} % de velocidad durante el casteo de maná",
             PassiveId.SecondStep =>$"−{v:0} % vigor del paso rápido",
             PassiveId.Breather => $"+{v:0} % recuperación de vigor tras {PassiveTuning.BreatherDelay:0} s sin atacar ni recibir",
             PassiveId.Opportunist => $"+{v:0} % daño a enemigos derribados o aturdidos",

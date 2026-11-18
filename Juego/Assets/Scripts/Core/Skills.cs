@@ -6,17 +6,19 @@ namespace AdventurersGuild.Core
     // Only the pieces the Warrior's and the Marksman's five need exist so far; another class adds its shapes and effects to these enums.
 
     // Shape: Melee (one target in front, at the weapon's reach), Cone (all in front within Range and Angle), Area (all within
-    // Range around the caster), Self (no target). Shooting ones need a bow or crossbow: Shot (Arrows projectiles out to Range,
-    // fanned over Angle, each stopping at the first it hits), Ground (all within Radius of where the crosshair meets the floor,
-    // at most Range away).
-    public enum SkillShape { Melee, Cone, Area, Self, Shot, Ground }
-    // Homing: the shots curve onto a mark taken at cast (SkillRules.Mark); no mark, no cast.
-    public enum SkillEffectKind { Damage, Inflict, SelfDash, Push, Grant, Homing }
+    // Range around the caster), Self (no target). Shooting ones need a bow, crossbow or focus: Shot (Arrows projectiles out to
+    // Range, fanned over Angle, each stopping at the first it hits), Ground (all within Radius of where the crosshair meets
+    // the floor, at most Range away), Line (all within Radius half-width of a Range-metre line straight ahead).
+    public enum SkillShape { Melee, Cone, Area, Self, Shot, Ground, Line }
+    // Homing: the shots curve onto a mark taken at cast (SkillRules.Mark); Value > 0 requires a mark, 0 flies straight if none.
+    // InflictElement: inflicts the status of the blow's element (SkillRules.StatusOf).
+    public enum SkillEffectKind { Damage, Inflict, SelfDash, Push, Grant, Homing, InflictElement }
     // Self buffs (DISENO.md, "Estados"): Might is Fortaleza (+damage), Haste is Celeridad (+attack and move speed).
     public enum Buff { Might, Haste }
     // Which existing clip plays it: None (no swing, e.g. a buff), Basic (the basic swing), Heavy (the released heavy, overhead).
     public enum SkillMotion { None, Basic, Heavy }
-    public enum SkillRefusal { None, Cooldown, Vigor }
+    public enum SkillResource { Vigor, Mana }
+    public enum SkillRefusal { None, Cooldown, Vigor, Mana }
 
     // One effect of a recipe. Value: damage in % of potency, dash metres (negative: backward) or push power (CombatRules.Push), by Kind.
     public readonly struct SkillEffect
@@ -34,10 +36,11 @@ namespace AdventurersGuild.Core
         public static SkillEffect Dash(float metres) => new SkillEffect(SkillEffectKind.SelfDash, metres);
         public static SkillEffect Push(float power) => new SkillEffect(SkillEffectKind.Push, power);
         public static SkillEffect Grant(Buff b) => new SkillEffect(SkillEffectKind.Grant, 0, buff: b);
-        public static SkillEffect Homing() => new SkillEffect(SkillEffectKind.Homing, 0);
+        public static SkillEffect Homing(bool required = true) => new SkillEffect(SkillEffectKind.Homing, required ? 1 : 0);
+        public static SkillEffect InflictElement() => new SkillEffect(SkillEffectKind.InflictElement, 0);
     }
 
-    // A skill: shape and measures, element, effects, cost (vigor for now), preparation and cooldown in seconds.
+    // A skill: shape and measures, element, effects, cost (vigor or mana), preparation and cooldown in seconds.
     public sealed class SkillRecipe
     {
         public string Id;          // English key; the Spanish name is in DisplayText
@@ -45,11 +48,13 @@ namespace AdventurersGuild.Core
         public SkillShape Shape;
         public float Range;        // metres; 0 = the weapon's reach
         public float Angle;        // a cone's or a Shot's fan's full width in degrees
-        public float Radius;       // a Ground area's radius in metres
+        public float Radius;       // a Ground area's radius or a Line's half-width in metres
         public int Arrows = 1;     // a Shot's arrows per hit, fanned over Angle; an enemy can take several of them
         public int Hits = 1;       // how many times its damage lands (one swing each, or one every Interval)
         public float Interval;     // > 0: the hits land on their own clock after the one motion, this many seconds apart (SkillPulse)
-        public Element Element;    // None = physical: the weapon's own kind and element
+        public Element Element;    // None = the weapon's own kind and element unless Pure is set
+        public bool Pure;          // true: carries Element.None regardless of the weapon in hand
+        public SkillResource Resource;
         public SkillEffect[] Effects = Array.Empty<SkillEffect>();
         public float Cost, Prep, Cooldown;
         public SkillMotion Motion;
@@ -60,8 +65,8 @@ namespace AdventurersGuild.Core
 
     public static class SkillTuning
     {
-        public const float VigorHold = 1.5f;       // extra seconds without vigor regen after a skill, on top of VigorRegenDelay
-        public const float BuffTime = 8;          // seconds, every buff (HABILIDADES.md §1.2)
+        public const float VigorHold = 1.5f;       // extra seconds without regen after a skill, on top of VigorRegenDelay
+        public const float BuffTime = 8;           // seconds, every buff (HABILIDADES.md §1.2)
         public const float MightDamage = 1.15f;    // Fortaleza: × damage
         public const float HasteSpeed = 1.15f;     // Celeridad: × attack and move speed
         public const float MeleeHalfAngle = 62;    // degrees off the view a single-target blow reaches (the basic swing's arc)
@@ -75,6 +80,10 @@ namespace AdventurersGuild.Core
         // Abanico de Flechas by skill level: arrows and damage % per arrow. Only step 0 is used until skill levels exist.
         public static readonly int[] FanArrows = { 3, 4, 5, 6, 7 };
         public static readonly float[] FanDamage = { 50, 55, 60, 65, 70 };
+        public const int MagicDartsCount = 3;      // Dardos Mágicos: projectiles loosed one after another
+        public const float MagicDartsGap = 0.12f;  // Dardos Mágicos: seconds between them
+        public const float ManaWavePower = 40;     // Onda de Maná: push power in the weight contest (near Embestida's 35)
+        public const float BeamHalfWidth = 0.6f;   // Rayo de Maná: half-width of the line in metres
     }
 
     // The five base skills per class, in unlock order. HABILIDADES.md §2.1.
@@ -107,6 +116,25 @@ namespace AdventurersGuild.Core
             new SkillRecipe { Id = "feather_downpour", Level = 26, Shape = SkillShape.Ground, Range = 30, Radius = 5, Hits = 3, Interval = 1,
                 Motion = SkillMotion.Basic, Effects = new[] { SkillEffect.Damage(50) }, Cost = 30, Prep = 0.8f, Cooldown = 20 },
         };
+
+        public static readonly SkillRecipe[] Sorcerer =
+        {
+            new SkillRecipe { Id = "magic_darts", Level = 1, Shape = SkillShape.Shot, Range = 25, Hits = SkillTuning.MagicDartsCount, Interval = SkillTuning.MagicDartsGap,
+                Motion = SkillMotion.Basic, Resource = SkillResource.Mana, Pure = true,
+                Effects = new[] { SkillEffect.Damage(45), SkillEffect.Homing(false) }, Cost = 10, Prep = 0.3f, Cooldown = 3 },
+            new SkillRecipe { Id = "mana_wave", Level = 5, Shape = SkillShape.Cone, Range = 6, Angle = 90,
+                Motion = SkillMotion.Basic, Resource = SkillResource.Mana, Pure = true,
+                Effects = new[] { SkillEffect.Damage(80), SkillEffect.Push(SkillTuning.ManaWavePower) }, Cost = 20, Prep = 0.3f, Cooldown = 10 },
+            new SkillRecipe { Id = "focus_spark", Level = 10, Shape = SkillShape.Shot, Range = 20,
+                Motion = SkillMotion.Basic, Resource = SkillResource.Mana,
+                Effects = new[] { SkillEffect.Damage(120), SkillEffect.InflictElement() }, Cost = 20, Prep = 0.5f, Cooldown = 8 },
+            new SkillRecipe { Id = "arcane_orb", Level = 18, Shape = SkillShape.Ground, Range = 25, Radius = 4,
+                Motion = SkillMotion.Basic, Resource = SkillResource.Mana, Pure = true,
+                Effects = new[] { SkillEffect.Damage(150) }, Cost = 35, Prep = 1.5f, Cooldown = 16 },
+            new SkillRecipe { Id = "mana_beam", Level = 26, Shape = SkillShape.Line, Range = 30, Radius = SkillTuning.BeamHalfWidth,
+                Motion = SkillMotion.Heavy, Resource = SkillResource.Mana, Pure = true,
+                Effects = new[] { SkillEffect.Damage(240) }, Cost = 45, Prep = 1.8f, Cooldown = 20 },
+        };
     }
 
     public static class SkillRules
@@ -118,24 +146,74 @@ namespace AdventurersGuild.Core
         // normal drawn arrow (CombatTuning.DrawnShotDamage).
         public static float BasePower(Loadout l) => CombatRules.Light(l, 0).Damage * (l.Draws ? CombatTuning.DrawnShotDamage : 1);
 
+        // Kinds of skill derived from recipe data (passives act on kinds, never on skill ids).
+        public static bool IsHeavy(SkillRecipe r) => r.Motion == SkillMotion.Heavy;
+        public static bool IsDisplacement(SkillRecipe r) => r.Has(SkillEffectKind.SelfDash);
+        public static bool IsProjectile(SkillRecipe r) => r.Shape == SkillShape.Shot;
+        public static bool IsMagic(SkillRecipe r) => r.Resource == SkillResource.Mana;
+
+        // One hit's blow before stats and passives: BasePower × the recipe's %, with no element when Pure (else the recipe's
+        // Element, or the weapon's own when Element is None).
+        public static Blow Blow(Loadout l, SkillRecipe r)
+        {
+            var basic = CombatRules.Light(l, 0);
+            var element = r.Pure ? Element.None : r.Element != Element.None ? r.Element : basic.Element;
+            float share = r.Pure ? 0 : r.Element != Element.None ? 1 : basic.ElementShare;
+            return new Blow(HitDamage(BasePower(l), r), basic.Kind, element, share, basic.Reach, IsHeavy(r), 0);
+        }
+
+        // The status an elemental blow inflicts, or null for Element.None.
+        public static Status? StatusOf(Element e) => e switch
+        {
+            Element.Fire => Status.Burn,
+            Element.Ice => Status.Chill,
+            Element.Lightning => Status.Shock,
+            Element.Nature => Status.Poison,
+            _ => null,
+        };
+
         // Does a target at distance (metres from the caster, minus its radius) and angle (degrees off the view) fall in the shape?
         // Melee picks only the nearest such target; that choice is the caller's.
-        // For Ground, distance is from the area's centre. A Shot reaches what its projectiles meet, not this.
-        public static bool Reaches(SkillRecipe r, float weaponReach, float distance, float angle)
+        // For Ground, distance is from the area's centre. Shot and Line use their own tests (arrows, ReachesLine).
+        public static bool Reaches(SkillRecipe r, float weaponReach, float distance, float angle, float rangeFactor = 1)
         {
-            float range = r.Shape == SkillShape.Ground ? r.Radius : r.Range > 0 ? r.Range : weaponReach;
-            if (r.Shape is SkillShape.Self or SkillShape.Shot || distance > range) return false;
+            float range = r.Shape == SkillShape.Ground ? r.Radius : r.Range > 0 ? r.Range * rangeFactor : weaponReach;
+            if (r.Shape is SkillShape.Self or SkillShape.Shot or SkillShape.Line || distance > range) return false;
             if (r.Shape is SkillShape.Area or SkillShape.Ground || distance <= SkillTuning.Touching) return true;
             return angle <= (r.Shape == SkillShape.Cone ? r.Angle / 2 : SkillTuning.MeleeHalfAngle);
         }
 
-        // Shooting shapes need a bow or crossbow in hand; the others a melee weapon (Self needs neither).
-        public static bool Shoots(SkillRecipe r) => r.Shape is SkillShape.Shot or SkillShape.Ground;
-
-        // A Shot's arrows as degrees off the crosshair (positive: right): Arrows of them evenly over Angle, centred.
-        public static float[] FanAngles(SkillRecipe r)
+        // Shortest distance in 2D from point (px, pz) to the segment from (ax, az) to (bx, bz).
+        public static float SegmentDistance(float px, float pz, float ax, float az, float bx, float bz)
         {
-            var a = new float[Math.Max(1, r.Arrows)];
+            float abx = bx - ax, abz = bz - az;
+            float len2 = abx * abx + abz * abz;
+            float t = len2 > 1e-8f ? Math.Clamp(((px - ax) * abx + (pz - az) * abz) / len2, 0f, 1f) : 0f;
+            float dx = px - (ax + abx * t), dz = pz - (az + abz * t);
+            return (float)Math.Sqrt(dx * dx + dz * dz);
+        }
+
+        // Does a target of radius targetRadius at (px, pz) from the caster fall within a Line recipe along (dirX, dirZ)?
+        public static bool ReachesLine(SkillRecipe r, float px, float pz, float dirX, float dirZ, float targetRadius = 0, float rangeFactor = 1)
+        {
+            if (r.Shape != SkillShape.Line) return false;
+            float len = (float)Math.Sqrt(dirX * dirX + dirZ * dirZ);
+            if (len <= 1e-6f) return false;
+            float ux = dirX / len, uz = dirZ / len;
+            float range = r.Range * rangeFactor;
+            float along = px * ux + pz * uz;
+            if (along + targetRadius < 0 || along - targetRadius > range) return false;
+            return SegmentDistance(px, pz, 0, 0, ux * range, uz * range) - targetRadius <= r.Radius;
+        }
+
+        // Shooting shapes need a bow or crossbow in hand; mana skills need a magic focus; the others a melee weapon (Self needs neither).
+        public static bool Shoots(SkillRecipe r) => r.Resource == SkillResource.Vigor && r.Shape is SkillShape.Shot or SkillShape.Ground;
+        public static bool NeedsFocus(SkillRecipe r) => IsMagic(r);
+
+        // A Shot's arrows as degrees off the crosshair (positive: right): Arrows (+ extra) of them evenly over Angle, centred.
+        public static float[] FanAngles(SkillRecipe r, int extra = 0)
+        {
+            var a = new float[Math.Max(1, r.Arrows) + Math.Max(0, extra)];
             for (int i = 0; i < a.Length && a.Length > 1; i++) a[i] = -r.Angle / 2 + r.Angle * i / (a.Length - 1);
             return a;
         }
@@ -145,13 +223,14 @@ namespace AdventurersGuild.Core
 
         // A homing skill's mark: of the candidates (distance in metres, angle off the crosshair in degrees), the one closest to
         // the crosshair within the recipe's Range and MarkHalfAngle; -1 if none.
-        public static int Mark(SkillRecipe r, (float distance, float angle)[] candidates)
+        public static int Mark(SkillRecipe r, (float distance, float angle)[] candidates, float rangeFactor = 1)
         {
             int best = -1;
+            float range = r.Range * rangeFactor;
             for (int i = 0; i < candidates.Length; i++)
             {
                 var (d, a) = candidates[i];
-                if (d > r.Range || a > SkillTuning.MarkHalfAngle) continue;
+                if (d > range || a > SkillTuning.MarkHalfAngle) continue;
                 if (best < 0 || a < candidates[best].angle) best = i;
             }
             return best;
@@ -167,7 +246,7 @@ namespace AdventurersGuild.Core
         public int Landed { get; private set; }
         public bool Done => Landed >= hits;
 
-        public SkillPulse(SkillRecipe r) { hits = r.Hits; interval = r.Interval; }
+        public SkillPulse(SkillRecipe r, int extraHits = 0) { hits = r.Hits + Math.Max(0, extraHits); interval = r.Interval; }
 
         // Advances the clock; returns how many hits are due now.
         public int Advance(float dt)
@@ -189,13 +268,15 @@ namespace AdventurersGuild.Core
 
         public float CooldownLeft(int i, double now) => (float)Math.Max(0, readyAt[i] - now);
 
-        // Pays the cost and starts the cooldown, or says why not. Unlike a basic blow, a skill needs its whole cost in vigor.
-        public SkillRefusal Use(int i, Vigor vigor, double now)
+        // Pays the cost and starts the cooldown, or says why not. Unlike a basic blow, a skill needs its whole cost in vigor or mana.
+        public SkillRefusal Use(int i, Vigor vigor, double now, Vigor mana = null)
         {
             var r = Slots[i];
             if (now < readyAt[i]) return SkillRefusal.Cooldown;
-            if (vigor.Current < r.Cost) return SkillRefusal.Vigor;
-            vigor.Spend(r.Cost, now + SkillTuning.VigorHold); // stamped ahead: the regen pause after a skill is that much longer
+            bool usesMana = SkillRules.IsMagic(r);
+            var pool = usesMana ? mana : vigor;
+            if (pool == null || pool.Current < r.Cost) return usesMana ? SkillRefusal.Mana : SkillRefusal.Vigor;
+            pool.Spend(r.Cost, now + SkillTuning.VigorHold); // stamped ahead: the regen pause after a skill is that much longer
             readyAt[i] = now + r.Cooldown;
             return SkillRefusal.None;
         }
@@ -216,15 +297,16 @@ namespace AdventurersGuild.Core
         public int Landed { get; private set; }
 
         // swing: seconds of one swing of the motion; hitAt: the fraction of it where the blow lands;
-        public SkillCast(SkillRecipe r, float swing, float hitAt)
+        public SkillCast(SkillRecipe r, float swing, float hitAt, float prepFactor = 1)
         {
-            Recipe = r; this.swing = Math.Max(1e-3f, swing); this.hitAt = hitAt; prep = r.Prep;
+            Recipe = r; this.swing = Math.Max(1e-3f, swing); this.hitAt = hitAt; prep = r.Prep * prepFactor;
         }
 
         public int Hits => SkillRules.CastHits(Recipe);
         public float FirstHit => hitAt * swing + prep;
         public float Length => prep + Hits * swing;
         public bool Done => Landed >= Hits && Time >= Length;
+        public bool Preparing => Recipe.Prep > 0 && Landed == 0;
 
         // Advances the clock; returns how many hits are due now.
         public int Advance(float dt)

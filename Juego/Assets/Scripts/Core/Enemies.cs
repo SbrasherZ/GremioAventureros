@@ -32,6 +32,7 @@ namespace AdventurersGuild.Core
         public HeavyArc Arc = HeavyArc.Thrust;
         public Status? Inflicts;
         public bool BleedFromBehind; // the wolf's bite opens a bleed if it lands on the player's back
+        public bool Interrupts; // cuts a cast in progress (silences, interrupts)
     }
 
     public sealed class SpeciesData

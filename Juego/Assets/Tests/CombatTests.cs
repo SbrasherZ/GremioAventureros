@@ -346,6 +346,21 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(HeavyArc.Thrust, CombatRules.HeavyArcFor(new Loadout(Find(WeaponFamily.Bow, w => true)), HeavyArc.Left), "a shot flies straight");
         }
 
+        [Test]
+        public void VerticalFlickHasALowerThresholdThanHorizontal()
+        {
+            const float Frame = 1 / 60f;
+            HeavyArc? Turn(float degreesX, float degreesY, float seconds)
+            {
+                var f = new HeavyFlick();
+                int frames = Math.Max(1, (int)Math.Round(seconds / Frame));
+                for (int i = 0; i < frames; i++) f.Add(i * Frame, degreesX / frames, degreesY / frames);
+                return f.Chosen;
+            }
+            Assert.AreEqual(HeavyArc.Overhead, Turn(1f, 9f, 0.05f), "9 degrees vertically picks overhead");
+            Assert.IsNull(Turn(9f, 0f, 0.05f), "9 degrees horizontally picks nothing");
+        }
+
         // A launch follows the swing: from the left it goes to the striker's right, from the right to the left, a thrust straight.
         [Test]
         public void TheChosenSideDecidesWhereALaunchGoes()

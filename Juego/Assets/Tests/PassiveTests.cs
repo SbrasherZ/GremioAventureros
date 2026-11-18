@@ -278,5 +278,308 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(1.05f * 1.05f, c.TargetFactor(2, true), 1e-5, "a new target, down");
             Assert.AreEqual(1.05f, c.TargetFactor(1, false), 1e-5, "back to 1: re-armed");
         }
+
+        static PassiveCombat Sorcerer(params (PassiveId p, int rank)[] ranks)
+        {
+            var b = new PassiveBuild();
+            b.SetClass(AdventurerClass.Sorcerer);
+            foreach (var (p, rank) in ranks) for (int i = 0; i < rank; i++) Assert.IsTrue(b.Raise(p), $"{p} rank {i + 1}");
+            return new PassiveCombat(b);
+        }
+
+        sealed class FixedRandom : System.Random
+        {
+            readonly double value;
+            public FixedRandom(double value) { this.value = value; }
+            protected override double Sample() => value;
+            public override double NextDouble() => value;
+        }
+
+        static SkillRecipe Recipe(SkillRecipe[] set, string id) => System.Array.Find(set, r => r.Id == id);
+
+        [Test]
+        public void CatalogAndDisplayNamesMatchPassiveIdOrder()
+        {
+            var all = (PassiveId[])System.Enum.GetValues(typeof(PassiveId));
+            Assert.AreEqual(all.Length, PassiveCatalog.All.Length);
+            foreach (var id in all)
+            {
+                Assert.AreEqual(id, PassiveCatalog.Of(id).Id);
+                Assert.IsFalse(string.IsNullOrEmpty(DisplayText.Of(id)), id.ToString());
+                Assert.IsFalse(string.IsNullOrEmpty(DisplayText.Describe(id, 1)), id.ToString());
+            }
+            Assert.AreEqual("Concentración", DisplayText.Of(PassiveId.Concentration));
+            Assert.AreEqual("Lengua Ágil", DisplayText.Of(PassiveId.AgileTongue));
+            Assert.AreEqual("Economía Arcana", DisplayText.Of(PassiveId.ArcaneEconomy));
+            Assert.AreEqual("Onda Larga", DisplayText.Of(PassiveId.LongWave));
+            Assert.AreEqual("Mente Fría", DisplayText.Of(PassiveId.ColdMind));
+            Assert.AreEqual("Sobrecarga", DisplayText.Of(PassiveId.Overcharge));
+            Assert.AreEqual("Proyectil Extra", DisplayText.Of(PassiveId.ExtraProjectile));
+            Assert.AreEqual("Canal Abierto", DisplayText.Of(PassiveId.OpenChannel));
+        }
+
+        [Test]
+        public void SkillKindsClassifyExistingRecipes()
+        {
+            var charge = Recipe(SkillCatalog.Warrior, "shoulder_charge");
+            Assert.IsTrue(SkillRules.IsDisplacement(charge));
+            Assert.IsFalse(SkillRules.IsHeavy(charge));
+            Assert.IsFalse(SkillRules.IsProjectile(charge));
+            Assert.IsFalse(SkillRules.IsMagic(charge));
+
+            Assert.IsTrue(SkillRules.IsHeavy(Recipe(SkillCatalog.Warrior, "breaker")));
+
+            var beam = Recipe(SkillCatalog.Sorcerer, "mana_beam");
+            Assert.IsTrue(SkillRules.IsHeavy(beam));
+            Assert.IsTrue(SkillRules.IsMagic(beam));
+            Assert.IsFalse(SkillRules.IsDisplacement(beam));
+            Assert.IsFalse(SkillRules.IsProjectile(beam));
+
+            var rafaga = Recipe(SkillCatalog.Marksman, "volley_burst");
+            Assert.IsTrue(SkillRules.IsProjectile(rafaga));
+            Assert.IsFalse(SkillRules.IsMagic(rafaga));
+            Assert.IsFalse(SkillRules.IsHeavy(rafaga));
+            Assert.IsFalse(SkillRules.IsDisplacement(rafaga));
+
+            var darts = Recipe(SkillCatalog.Sorcerer, "magic_darts");
+            Assert.IsTrue(SkillRules.IsProjectile(darts));
+            Assert.IsTrue(SkillRules.IsMagic(darts));
+
+            var cry = Recipe(SkillCatalog.Warrior, "war_cry");
+            Assert.IsFalse(SkillRules.IsHeavy(cry));
+            Assert.IsFalse(SkillRules.IsDisplacement(cry));
+            Assert.IsFalse(SkillRules.IsProjectile(cry));
+            Assert.IsFalse(SkillRules.IsMagic(cry));
+        }
+
+        [Test]
+        public void AlertFootRecognizesForwardAndBackwardDisplacementSkills()
+        {
+            Assert.IsTrue(SkillRules.IsDisplacement(Recipe(SkillCatalog.Warrior, "shoulder_charge")), "forward dash");
+            Assert.IsTrue(SkillRules.IsDisplacement(Recipe(SkillCatalog.Marksman, "fall_back")), "backward dash");
+            var c = Marksman((PassiveId.AlertFoot, 2));
+            // Any displacement skill calls Repositioned after its own shot/action; the next arrow takes +20 % within window.
+            if (SkillRules.IsDisplacement(Recipe(SkillCatalog.Warrior, "shoulder_charge"))) c.Repositioned(5);
+            Assert.AreEqual(1.20f, c.AlertShot(5 + PassiveTuning.AlertFootWindow), 1e-5);
+            Assert.AreEqual(1f, c.AlertShot(5.1), 1e-5);
+        }
+
+        [Test]
+        public void SorcererPassivesGiveNothingUnderWarriorOrMarksman()
+        {
+            var sorcPassives = new[]
+            {
+                PassiveId.Concentration, PassiveId.AgileTongue, PassiveId.ArcaneEconomy, PassiveId.LongWave,
+                PassiveId.ColdMind, PassiveId.Overcharge, PassiveId.ExtraProjectile, PassiveId.OpenChannel,
+            };
+            var darts = Recipe(SkillCatalog.Sorcerer, "magic_darts");
+            foreach (var other in new[] { AdventurerClass.Warrior, AdventurerClass.Marksman })
+            {
+                var b = new PassiveBuild();
+                b.SetClass(AdventurerClass.Sorcerer);
+                foreach (var p in sorcPassives) Assert.IsTrue(b.Raise(p), p.ToString());
+                var c = new PassiveCombat(b);
+                Assert.AreEqual(1.03f, c.ConcentrationFactor(10), 1e-5);
+
+                b.SetClass(other);
+                foreach (var p in sorcPassives)
+                {
+                    Assert.AreEqual(0, b.Rank(p), $"{p} refunded under {other}");
+                    Assert.IsFalse(b.Usable(p), $"{p} blocked under {other}");
+                    Assert.IsFalse(b.CanRaise(p), $"{p} cannot raise under {other}");
+                }
+                Assert.AreEqual(1f, c.ConcentrationFactor(10), 1e-5);
+                Assert.AreEqual(1f, c.SkillPrepFactor, 1e-5);
+                Assert.AreEqual(1f, c.SpellChargeFactor, 1e-5);
+                Assert.AreEqual(0f, c.ArcaneEconomyMana, 1e-5);
+                Assert.AreEqual(1f, c.SkillRangeFactor, 1e-5);
+                Assert.IsFalse(c.HoldsCast(new FixedRandom(0)));
+                Assert.IsFalse(c.RollOvercharge(new FixedRandom(0)));
+                Assert.AreEqual(0, c.RollExtraProjectile(darts, new FixedRandom(0)));
+                Assert.AreEqual(0f, c.OpenChannelFactor, 1e-5);
+            }
+        }
+
+        [Test]
+        public void ConcentrationRaisesEveryBlowDamageAfterDelaySinceLastHit()
+        {
+            Assert.AreEqual(1f, Sorcerer().ConcentrationFactor(0), 1e-5);
+            float[] expected = { 1.03f, 1.06f, 1.09f, 1.12f, 1.15f };
+            for (int r = 1; r <= 5; r++)
+                Assert.AreEqual(expected[r - 1], Sorcerer((PassiveId.Concentration, r)).ConcentrationFactor(0), 1e-5, $"rank {r}");
+
+            var c = Sorcerer((PassiveId.Concentration, 5));
+            c.TookHit(10);
+            Assert.AreEqual(1f, c.ConcentrationFactor(10), 1e-5);
+            Assert.AreEqual(1f, c.ConcentrationFactor(10 + PassiveTuning.ConcentrationDelay - 0.01), 1e-5);
+            Assert.AreEqual(1.15f, c.ConcentrationFactor(10 + PassiveTuning.ConcentrationDelay), 1e-5);
+            c.TookHit(20);
+            Assert.AreEqual(1f, c.ConcentrationFactor(20.5), 1e-5);
+            c.Reset();
+            Assert.AreEqual(1.15f, c.ConcentrationFactor(20.5), 1e-5, "new wave clears hit timer");
+        }
+
+        [Test]
+        public void AgileTongueShortensSkillPrepAndSpeedsFocusCharge()
+        {
+            Assert.AreEqual(1f, Sorcerer().SkillPrepFactor, 1e-5);
+            Assert.AreEqual(1f, Sorcerer().SpellChargeFactor, 1e-5);
+            float[] prep = { 0.96f, 0.92f, 0.88f, 0.84f, 0.80f };
+            float[] charge = { 1.04f, 1.08f, 1.12f, 1.16f, 1.20f };
+            for (int r = 1; r <= 5; r++)
+            {
+                var c = Sorcerer((PassiveId.AgileTongue, r));
+                Assert.AreEqual(prep[r - 1], c.SkillPrepFactor, 1e-5, $"prep rank {r}");
+                Assert.AreEqual(charge[r - 1], c.SpellChargeFactor, 1e-5, $"charge rank {r}");
+            }
+            var beam = Recipe(SkillCatalog.Sorcerer, "mana_beam");
+            var top = Sorcerer((PassiveId.AgileTongue, 5));
+            var cast = new SkillCast(beam, 1f, 0.4f, top.SkillPrepFactor);
+            Assert.AreEqual(0.4f + beam.Prep * 0.80f, cast.FirstHit, 1e-5);
+            float held = CombatTuning.HoldThreshold + 0.1f;
+            Assert.AreEqual(1.20f * CombatRules.ChargeProgress(held, 1), CombatRules.ChargeProgress(held, top.SpellChargeFactor), 1e-5);
+        }
+
+        [Test]
+        public void ArcaneEconomyGrantsManaOncePerUseAtTwoOrMoreHits()
+        {
+            var darts = Recipe(SkillCatalog.Sorcerer, "magic_darts");
+            var none = Sorcerer();
+            Assert.AreEqual(0f, none.BeginSkill(darts, new FixedRandom(0.99)).RecordHits(3), 1e-5);
+
+            float[] mana = { 2f, 4f, 6f, 8f, 10f };
+            for (int r = 1; r <= 5; r++)
+            {
+                var c = Sorcerer((PassiveId.ArcaneEconomy, r));
+                Assert.AreEqual(mana[r - 1], c.ArcaneEconomyMana, 1e-5, $"rank {r}");
+                var use = c.BeginSkill(darts, new FixedRandom(0.99));
+                Assert.AreEqual(0f, use.RecordHits(1), 1e-5, "one hit is not enough");
+                Assert.AreEqual(mana[r - 1], use.RecordHits(1), 1e-5, "second hit across pulses/projectiles grants mana");
+                Assert.AreEqual(0f, use.RecordHits(2), 1e-5, "once per use");
+            }
+
+            var top = Sorcerer((PassiveId.ArcaneEconomy, 5));
+            var waveUse = top.BeginSkill(Recipe(SkillCatalog.Sorcerer, "mana_wave"), new FixedRandom(0.99));
+            Assert.AreEqual(10f, waveUse.RecordHits(3), 1e-5, "three hits at once grants once");
+            Assert.AreEqual(0f, waveUse.RecordHits(1), 1e-5);
+        }
+
+        [Test]
+        public void LongWaveExtendsSkillRangeWithoutChangingRadius()
+        {
+            Assert.AreEqual(1f, Sorcerer().SkillRangeFactor, 1e-5);
+            float[] factor = { 1.05f, 1.10f, 1.15f, 1.20f, 1.25f };
+            for (int r = 1; r <= 5; r++)
+                Assert.AreEqual(factor[r - 1], Sorcerer((PassiveId.LongWave, r)).SkillRangeFactor, 1e-5, $"rank {r}");
+
+            var top = Sorcerer((PassiveId.LongWave, 5));
+            var wave = Recipe(SkillCatalog.Sorcerer, "mana_wave"); // Range 6
+            Assert.IsFalse(SkillRules.Reaches(wave, 25, 6.2f, 0, 1f));
+            Assert.IsTrue(SkillRules.Reaches(wave, 25, 7.4f, 0, top.SkillRangeFactor));
+            Assert.IsFalse(SkillRules.Reaches(wave, 25, 7.6f, 0, top.SkillRangeFactor));
+
+            var orb = Recipe(SkillCatalog.Sorcerer, "arcane_orb"); // Ground: Range 25, Radius 4 stays
+            Assert.IsTrue(SkillRules.Reaches(orb, 25, 3.9f, 0, top.SkillRangeFactor));
+            Assert.IsFalse(SkillRules.Reaches(orb, 25, 4.1f, 0, top.SkillRangeFactor));
+
+            var beam = Recipe(SkillCatalog.Sorcerer, "mana_beam"); // Line: Range 30 -> 37.5, half-width 0.6 stays
+            Assert.IsFalse(SkillRules.ReachesLine(beam, 0, 31f, 0, 1, 0, 1f));
+            Assert.IsTrue(SkillRules.ReachesLine(beam, 0, 37.4f, 0, 1, 0, top.SkillRangeFactor));
+            Assert.IsFalse(SkillRules.ReachesLine(beam, 0, 37.6f, 0, 1, 0, top.SkillRangeFactor));
+            Assert.IsFalse(SkillRules.ReachesLine(beam, 0.7f, 15f, 0, 1, 0, top.SkillRangeFactor));
+
+            var darts = Recipe(SkillCatalog.Sorcerer, "magic_darts"); // Range 25 -> 31.25
+            Assert.AreEqual(-1, SkillRules.Mark(darts, new[] { (30f, 0f) }, 1f));
+            Assert.AreEqual(0, SkillRules.Mark(darts, new[] { (30f, 0f) }, top.SkillRangeFactor));
+        }
+
+        [Test]
+        public void ColdMindResistsInterruptingHitsWithInjectedRandomness()
+        {
+            Assert.IsFalse(Sorcerer().HoldsCast(new FixedRandom(0.0)), "rank 0 never");
+            float[] chances = { 0.10f, 0.20f, 0.30f, 0.40f, 0.50f };
+            for (int r = 1; r <= 5; r++)
+            {
+                var c = Sorcerer((PassiveId.ColdMind, r));
+                Assert.IsTrue(c.HoldsCast(new FixedRandom(0.0)), $"rank {r}: chance 1-equivalent always");
+                Assert.IsTrue(c.HoldsCast(new FixedRandom(chances[r - 1] - 0.01)), $"rank {r} inside");
+                Assert.IsFalse(c.HoldsCast(new FixedRandom(chances[r - 1])), $"rank {r} at boundary");
+                Assert.IsFalse(c.HoldsCast(new FixedRandom(0.99)), $"rank {r} miss");
+            }
+        }
+
+        [Test]
+        public void OverchargeMultipliesSkillDamageWithInjectedRandomness()
+        {
+            var wave = Recipe(SkillCatalog.Sorcerer, "mana_wave");
+            var none = Sorcerer();
+            Assert.IsFalse(none.RollOvercharge(new FixedRandom(0.0)), "chance 0 never");
+            Assert.AreEqual(1f, none.BeginSkill(wave, new FixedRandom(0.0)).OverchargeFactor, 1e-5);
+
+            float[] chances = { 0.06f, 0.12f, 0.18f, 0.24f, 0.30f };
+            for (int r = 1; r <= 5; r++)
+            {
+                var c = Sorcerer((PassiveId.Overcharge, r));
+                Assert.IsTrue(c.RollOvercharge(new FixedRandom(0.0)), $"rank {r}: chance 1-equivalent always");
+                Assert.IsTrue(c.RollOvercharge(new FixedRandom(chances[r - 1] - 0.005)), $"rank {r} inside");
+                Assert.IsFalse(c.RollOvercharge(new FixedRandom(chances[r - 1])), $"rank {r} at boundary");
+                Assert.AreEqual(PassiveTuning.OverchargeDamage, c.BeginSkill(wave, new FixedRandom(0.0)).OverchargeFactor, 1e-5);
+                Assert.AreEqual(1f, c.BeginSkill(wave, new FixedRandom(0.99)).OverchargeFactor, 1e-5);
+            }
+        }
+
+        [Test]
+        public void ExtraProjectileAddsOneToProjectileSkillsWithInjectedRandomness()
+        {
+            var darts = Recipe(SkillCatalog.Sorcerer, "magic_darts");
+            var spark = Recipe(SkillCatalog.Sorcerer, "focus_spark");
+            var wave = Recipe(SkillCatalog.Sorcerer, "mana_wave");
+            var beam = Recipe(SkillCatalog.Sorcerer, "mana_beam");
+            var fan = Recipe(SkillCatalog.Marksman, "arrow_fan");
+
+            Assert.AreEqual(0, Sorcerer().RollExtraProjectile(darts, new FixedRandom(0.0)), "chance 0 never");
+
+            float[] chances = { 0.10f, 0.20f, 0.30f, 0.40f, 0.50f };
+            for (int r = 1; r <= 5; r++)
+            {
+                var c = Sorcerer((PassiveId.ExtraProjectile, r));
+                Assert.AreEqual(1, c.RollExtraProjectile(darts, new FixedRandom(0.0)), $"rank {r}: chance 1-equivalent always");
+                Assert.AreEqual(1, c.RollExtraProjectile(spark, new FixedRandom(chances[r - 1] - 0.01)), $"rank {r} inside");
+                Assert.AreEqual(0, c.RollExtraProjectile(spark, new FixedRandom(chances[r - 1])), $"rank {r} at boundary");
+                Assert.AreEqual(0, c.RollExtraProjectile(wave, new FixedRandom(0.0)), $"rank {r}: non-projectile wave");
+                Assert.AreEqual(0, c.RollExtraProjectile(beam, new FixedRandom(0.0)), $"rank {r}: non-projectile beam");
+            }
+
+            var use = Sorcerer((PassiveId.ExtraProjectile, 5)).BeginSkill(darts, new FixedRandom(0.0));
+            Assert.AreEqual(1, use.TakeExtraProjectile());
+            Assert.AreEqual(0, use.TakeExtraProjectile(), "one extra projectile in total per use");
+
+            var pulse = new SkillPulse(darts, 1);
+            Assert.AreEqual(1, pulse.Advance(0));
+            Assert.AreEqual(1, pulse.Advance(SkillTuning.MagicDartsGap));
+            Assert.AreEqual(1, pulse.Advance(SkillTuning.MagicDartsGap));
+            Assert.AreEqual(1, pulse.Advance(SkillTuning.MagicDartsGap), "extra dart loosed after the last at the recipe's gap");
+            Assert.IsTrue(pulse.Done);
+
+            CollectionAssert.AreEqual(new[] { -20f, -20f / 3f, 20f / 3f, 20f }, SkillRules.FanAngles(fan, 1), "extra arrow added to the fan");
+        }
+
+        [Test]
+        public void OpenChannelRootsManaPrepAtZeroAndScalesWalkSpeedWithRanks()
+        {
+            Assert.AreEqual(0f, Sorcerer().OpenChannelFactor, 1e-5, "rank 0: cannot move during mana skill prep");
+            float[] speed = { 0.50f, 0.55f, 0.60f, 0.65f, 0.70f };
+            for (int r = 1; r <= 5; r++)
+                Assert.AreEqual(speed[r - 1], Sorcerer((PassiveId.OpenChannel, r)).OpenChannelFactor, 1e-5, $"rank {r}");
+
+            var beam = Recipe(SkillCatalog.Sorcerer, "mana_beam");
+            var cast = new SkillCast(beam, 1f, 0.4f);
+            Assert.IsTrue(cast.Preparing);
+            cast.Advance(0.4f + beam.Prep);
+            Assert.IsFalse(cast.Preparing, "prep ended once the first hit landed");
+
+            var slash = Recipe(SkillCatalog.Warrior, "wide_slash");
+            Assert.IsFalse(new SkillCast(slash, 1f, 0.4f).Preparing, "Prep == 0 is never rooted");
+        }
     }
 }

@@ -458,6 +458,42 @@ public class ArenaTests : ArenaFixture
         Assert.GreaterOrEqual(Player.Hits, hits + 1, "at least one arrow of the fan landed");
     }
 
+    // The Sorcerer's build puts its skills on the bar; key 2 with a focus: Onda de Maná damages the goblin in front and spends 20 mana.
+    [UnityTest]
+    public IEnumerator Key2WithAFocusCastsManaWaveThatDamagesTheEnemyInFront()
+    {
+        Arena.UseBuild(StatRules.Suggested(AdventurerClass.Sorcerer, Player.Stats.Level), "hechicero", AdventurerClass.Sorcerer);
+        Arena.SelectLoadout(4, 0);
+        Assert.AreSame(SkillCatalog.Sorcerer, Player.Skills.Slots);
+        var goblin = SpawnInFront(Goblin(GoblinWeapon.Club), 2.5f);
+        yield return Ready(goblin);
+        float before = goblin.Health, mana = Player.Mana.Current, vigor = Player.Vigor.Current;
+        yield return Press(Key.Digit2);
+        yield return WaitUntil(() => goblin.Health < before, 2, "Onda de Maná lands: " + string.Join(" | ", Arena.Notes));
+        Assert.AreEqual(mana - SkillCatalog.Sorcerer[1].Cost, Player.Mana.Current, 0.5f, "paid its mana");
+        Assert.AreEqual(vigor, Player.Vigor.Current, 0.01f, "vigor untouched");
+    }
+
+    // A non-interrupting hit during a cast hurts the player without cutting the cast: arcane_orb still lands.
+    [UnityTest]
+    public IEnumerator ANonInterruptingHitDoesNotCutArcaneOrbCast()
+    {
+        Arena.UseBuild(StatRules.Suggested(AdventurerClass.Sorcerer, Player.Stats.Level), "hechicero", AdventurerClass.Sorcerer);
+        Arena.SelectLoadout(4, 0);
+        Assert.AreSame(SkillCatalog.Sorcerer, Player.Skills.Slots);
+        var goblin = SpawnInFront(Goblin(GoblinWeapon.Daggers), 1.2f);
+        yield return Ready(goblin);
+        float beforeGoblin = goblin.Health, beforePlayer = Player.Health;
+        yield return Press(Key.Digit4);
+        Assert.IsNotNull(Player.Cast, "arcane_orb started");
+        Assert.AreEqual("arcane_orb", Player.Cast.Recipe.Id);
+        goblin.ForceAttack(0);
+        yield return WaitUntil(() => Player.Health < beforePlayer, 2, "the goblin's hit lands during the cast");
+        Assert.AreEqual(DefenceResult.Hit, Player.LastDefence);
+        Assert.IsNotNull(Player.Cast, "a non-interrupting hit keeps the cast going");
+        yield return WaitUntil(() => goblin.Health < beforeGoblin, 3, "arcane_orb still lands: " + string.Join(" | ", Arena.Notes));
+    }
+
     // A bow is drawn with the right button held: a left click alone looses nothing; drawn, a click looses one arrow, and the
     // next needs the right button let go and held again.
     [UnityTest]

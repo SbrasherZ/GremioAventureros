@@ -18,9 +18,14 @@ public sealed partial class ArenaBootstrap
     public string BuildName { get; private set; } = "arena de hoy (todo 10)";
     AdventurerClass? preset; // the class whose typical build is loaded, kept when the level changes
     // The skills on keys 1-5: the Warrior's with its typical build or with no class known (today's arena, a build by hand),
-    // the Marksman's with its; none yet for the other classes.
-    bool WarriorBuild => preset is null or AdventurerClass.Warrior;
-    SkillRecipe[] SkillSet => WarriorBuild ? SkillCatalog.Warrior : preset == AdventurerClass.Marksman ? SkillCatalog.Marksman : null;
+    // the Marksman's and Sorcerer's with theirs; none yet for the other classes.
+    SkillRecipe[] SkillSet => preset switch
+    {
+        null or AdventurerClass.Warrior => SkillCatalog.Warrior,
+        AdventurerClass.Marksman => SkillCatalog.Marksman,
+        AdventurerClass.Sorcerer => SkillCatalog.Sorcerer,
+        _ => null,
+    };
     public bool SkillsAvailable => SkillSet != null;
     bool inputBefore;
 

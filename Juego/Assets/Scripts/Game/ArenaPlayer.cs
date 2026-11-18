@@ -41,10 +41,11 @@ public sealed class ArenaPlayer : MonoBehaviour
     // Passive ranks (Core/Passives.cs), bought in the build panel; each modifier is read where its rule is.
     public readonly PassiveCombat Passives = new PassiveCombat(new PassiveBuild());
     public SkillCast Cast { get; private set; } // the skill being performed; its motion is shown as a Swing or a Heavy
+    SkillUse castUse; // per-use passive state for Cast (Sobrecarga, Proyectil Extra, Economía Arcana)
     float dashLeft, dashSpeed, dashSign = 1; // a skill's self dash: metres left, speed, +1 ahead or -1 back
     ArenaEnemy mark; // a homing skill's target, taken at cast
-    // Areas still landing their hits on their own clock (a recipe with an Interval): where, and which recipe.
-    readonly System.Collections.Generic.List<(SkillPulse pulse, SkillRecipe recipe, Vector3 at)> pulses = new();
+    // Areas still landing their hits on their own clock (a recipe with an Interval): where, which recipe, any mark and the cast's passive state.
+    readonly System.Collections.Generic.List<(SkillPulse pulse, SkillRecipe recipe, Vector3 at, ArenaEnemy mark, SkillUse use)> pulses = new();
     public float Health { get; private set; }
     public float MaxHealth => StatRules.MaxHealth(Stats);
     public bool GodMode;       // hits land and are shown but take no health (the scripted bot)
@@ -154,13 +155,13 @@ public sealed class ArenaPlayer : MonoBehaviour
     // The draw has its own Dexterity weight and no MaxAttackSpeed cap: only DrawFloor stops it.
     public float DrawSpeed => Loadout.Speed * StatRules.DrawSpeedFactor(Stats) * Buffs.SpeedFactor * Statuses.SpeedFactor * QuiverFactor;
 
-    // The blow with this build's potency, Fortaleza and, if it crits, the critical multiplier.
+    // The blow with this build's potency, Fortaleza, Concentración and, if it crits, the critical multiplier.
     Blow WithStats(Blow b)
     {
         bool crit = StatRules.RollCrit(Stats, Rng);
         var weapon = b.Hand == 1 ? Loadout.Off : Loadout.Main;
         if (crit) Note?.Invoke("¡crítico!");
-        return b.Times(StatRules.DamageFactor(Stats, weapon, crit) * Buffs.DamageFactor);
+        return b.Times(StatRules.DamageFactor(Stats, weapon, crit) * Buffs.DamageFactor * Passives.ConcentrationFactor(Time.timeAsDouble));
     }
 
     // Back to full, at a spot, for a new wave.
@@ -219,6 +220,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         Progress = 0;
         resolved = false;
         Cast = null; // anything that changes the action (a stagger, a throw) cuts a skill short
+        castUse = null;
         dashLeft = 0;
         DrawProgress = 0;
         overdraw = false;
@@ -430,7 +432,7 @@ public sealed class ArenaPlayer : MonoBehaviour
             }
             case Action.Charge:
             {
-                float speed = CombatRules.AttackSpeed(Loadout, SpeedFactor) * Statuses.SpeedFactor;
+                float speed = CombatRules.AttackSpeed(Loadout, SpeedFactor) * Statuses.SpeedFactor * (Loadout.IsMagic ? Passives.SpellChargeFactor : 1);
                 float heldFor = ActionTime + CombatTuning.HoldThreshold;
                 ChargeLevel = CombatRules.ChargeLevel(heldFor, speed);
                 ChargeProgress = CombatRules.ChargeProgress(heldFor, speed);
@@ -585,7 +587,7 @@ public sealed class ArenaPlayer : MonoBehaviour
 
     // ---------- Skills (recipes: Core/Skills.cs) ----------
 
-    // Slot i of the bar: Core checks cooldown and vigor and pays; a recipe with a motion then plays it as a basic swing or a
+    // Slot i of the bar: Core checks cooldown and resource and pays; a recipe with a motion then plays it as a basic swing or a
     // heavy, landing its hits on time (SkillCast); one without (a buff) resolves at once.
     public void UseSkill(int slot)
     {
@@ -594,31 +596,46 @@ public sealed class ArenaPlayer : MonoBehaviour
         if (!free || Statuses.Stunned) return;
         var r = Skills.Slots[slot];
         string name = DisplayText.Skill(r);
-        bool shooter = Loadout.IsRanged && !Loadout.IsMagic;
-        if (SkillRules.Shoots(r) ? !shooter : r.Shape != SkillShape.Self && shooter)
+        if (SkillRules.NeedsFocus(r))
         {
-            Note?.Invoke(SkillRules.Shoots(r) ? $"{name}: hace falta un arco o una ballesta" : $"{name}: hace falta un arma cuerpo a cuerpo");
+            if (!Loadout.IsMagic) { Note?.Invoke($"{name}: hace falta un foco mágico"); return; }
+        }
+        else if (SkillRules.Shoots(r))
+        {
+            if (!Loadout.IsRanged || Loadout.IsMagic) { Note?.Invoke($"{name}: hace falta un arco o una ballesta"); return; }
+        }
+        else if (r.Shape != SkillShape.Self && Loadout.IsRanged)
+        {
+            Note?.Invoke($"{name}: hace falta un arma cuerpo a cuerpo");
             return;
         }
         ArenaEnemy target = r.Has(SkillEffectKind.Homing) ? MarkFor(r) : null;
-        if (r.Has(SkillEffectKind.Homing) && !target) { Note?.Invoke($"{name}: sin objetivo a la vista"); return; }
+        if (r.Sum(SkillEffectKind.Homing) > 0 && !target) { Note?.Invoke($"{name}: sin objetivo a la vista"); return; }
         double now = Time.timeAsDouble;
-        switch (Skills.Use(slot, Vigor, now))
+        switch (Skills.Use(slot, Vigor, now, Mana))
         {
             case SkillRefusal.Cooldown: Note?.Invoke($"{name}: lista en {Skills.CooldownLeft(slot, now):0.0} s"); return;
             case SkillRefusal.Vigor: Note?.Invoke($"{name}: sin vigor (pide {r.Cost:0})"); return;
+            case SkillRefusal.Mana: Note?.Invoke($"{name}: sin maná (pide {r.Cost:0})"); return;
         }
-        Note?.Invoke($"{name}: vigor −{r.Cost:0}");
+        Note?.Invoke($"{name}: {(SkillRules.IsMagic(r) ? "maná" : "vigor")} −{r.Cost:0}");
         Passives.Fought(now);
         Sprinting = false;
-        if (r.Motion == SkillMotion.None) { ResolveSkill(r); return; }
+        var use = Passives.BeginSkill(r, Rng);
+        if (use.Overcharged)
+        {
+            Note?.Invoke("¡sobrecarga!");
+            arena.Fx.Parry(Rig.TipWorld(0));
+        }
+        if (r.Motion == SkillMotion.None) { ResolveSkill(r, use); return; }
 
-        bool heavy = r.Motion == SkillMotion.Heavy;
+        bool heavy = SkillRules.IsHeavy(r);
         Reset(heavy ? Action.Heavy : Action.Swing);
         ComboStep = 0;
         if (heavy) releasedArc = HeavyArc.Overhead;
         float swing = (heavy ? CombatRules.HeavyTime(Loadout, SpeedFactor) : CombatRules.SwingTime(Loadout, SpeedFactor)) / Statuses.SpeedFactor;
-        Cast = new SkillCast(r, swing, heavy ? CombatTuning.HeavyHitAt : CombatTuning.LightHitAt);
+        Cast = new SkillCast(r, swing, heavy ? CombatTuning.HeavyHitAt : CombatTuning.LightHitAt, Passives.SkillPrepFactor);
+        castUse = use;
         mark = target;
         float dash = r.Sum(SkillEffectKind.SelfDash);
         dashLeft = Mathf.Abs(dash);
@@ -634,62 +651,64 @@ public sealed class ArenaPlayer : MonoBehaviour
     void AdvanceSkill(float dt)
     {
         var c = Cast;
+        var use = castUse;
         int due = c.Advance(dt);
         Progress = c.Progress;
-        for (int i = 0; i < due && Cast == c; i++) ResolveSkill(c.Recipe);
+        for (int i = 0; i < due && Cast == c; i++) ResolveSkill(c.Recipe, use);
         if (Cast != c) return; // a hit's reaction ended it
         resolved = c.Landed >= c.Hits;
         if (c.Done) { Reset(Action.Idle); ComboStep = 0; }
     }
 
-    // One hit of a recipe: buffs on self; a shot (Shot) or an area on the floor (Ground) for a bow, its hits on their own
-    // clock if it has an Interval (Ráfaga's arrows, the downpour's pulses); otherwise the blow on what the shape reaches.
-    void ResolveSkill(SkillRecipe r)
+    // One hit of a recipe: buffs on self; a shot (Shot) or an area on the floor (Ground), its hits on their own clock if it
+    // has an Interval (Ráfaga's arrows, Dardos Mágicos, the downpour's pulses); otherwise the blow on what the shape reaches.
+    void ResolveSkill(SkillRecipe r, SkillUse use)
     {
         foreach (var e in r.Effects)
             if (e.Kind == SkillEffectKind.Grant) { Buffs.Apply(e.Buff); Note?.Invoke($"{DisplayText.Of(e.Buff)} {SkillTuning.BuffTime:0} s"); }
-        if (r.Shape == SkillShape.Self) return;
+        if (r.Shape == SkillShape.Self) { if (SkillRules.IsDisplacement(r)) Passives.Repositioned(Time.timeAsDouble); return; }
         if (r.Shape == SkillShape.Shot)
         {
-            if (r.Interval > 0) { pulses.Add((new SkillPulse(r), r, default)); return; } // each arrow aimed as it leaves
-            FireSkillShot(r);
-            if (r.Sum(SkillEffectKind.SelfDash) < 0) Passives.Repositioned(Time.timeAsDouble); // Repliegue arms Pie Atento after its own arrow
+            if (r.Interval > 0) { pulses.Add((new SkillPulse(r, use.TakeExtraProjectile()), r, default, mark, use)); return; } // each projectile aimed as it leaves
+            int extra = Cast == null || Cast.Landed >= Cast.Hits ? use.TakeExtraProjectile() : 0;
+            FireSkillShot(r, mark, use, extra);
+            if (SkillRules.IsDisplacement(r)) Passives.Repositioned(Time.timeAsDouble); // any displacement skill arms Pie Atento after its own projectile
             return;
         }
         if (r.Shape == SkillShape.Ground)
         {
-            var at = GroundPoint(r.Range);
-            if (r.Interval > 0) pulses.Add((new SkillPulse(r), r, at));
-            else HitShape(r, at);
-            return;
+            var at = GroundPoint(r.Range * Passives.SkillRangeFactor);
+            if (r.Interval > 0) pulses.Add((new SkillPulse(r), r, at, mark, use));
+            else { arena.Fx.AreaBurst(at + Vector3.up * 0.05f, r.Radius); HitShape(r, at, use); }
         }
-        HitShape(r, r.Shape == SkillShape.Area ? transform.position : cam.position);
+        else HitShape(r, r.Shape is SkillShape.Area or SkillShape.Line ? transform.position : cam.position, use);
+        if (SkillRules.IsDisplacement(r)) Passives.Repositioned(Time.timeAsDouble);
     }
 
-    // One hit's blow: the basic attack (a drawn one for a bow: SkillRules.BasePower) × the recipe's %, then stats as any blow.
-    Blow SkillBlow(SkillRecipe r)
-    {
-        var basic = CombatRules.Light(Loadout, 0);
-        bool heavy = r.Motion == SkillMotion.Heavy;
-        return WithStats(new Blow(SkillRules.HitDamage(SkillRules.BasePower(Loadout), r), basic.Kind, basic.Element, basic.ElementShare, basic.Reach, heavy, 0))
-            .Times(heavy ? Passives.HeavySkillFactor : 1);
-    }
+    // One hit's blow: Core builds it from BasePower × the recipe's % (with Pure or weapon element), then stats and passives.
+    Blow SkillBlow(SkillRecipe r, SkillUse use = null) => WithStats(SkillRules.Blow(Loadout, r))
+        .Times((SkillRules.IsHeavy(r) ? Passives.HeavySkillFactor : 1) * (use?.OverchargeFactor ?? 1));
 
-    // A skill's arrows from the crosshair, fanned (SkillRules.FanAngles): each stops at the first enemy it meets, which takes
-    // the recipe's hit; an enemy in front of several arrows takes each of them.
-    void FireSkillShot(SkillRecipe r)
+    // A skill's projectiles from the crosshair, fanned (SkillRules.FanAngles): each stops at the first enemy it meets, which
+    // takes the recipe's hit; an enemy in front of several arrows takes each of them.
+    void FireSkillShot(SkillRecipe r, ArenaEnemy target, SkillUse use, int extra = 0)
     {
-        var blow = SkillBlow(r).Times(Passives.AlertShot(Time.timeAsDouble));
+        var blow = SkillBlow(r, use);
+        if (!Loadout.IsMagic) blow = blow.Times(Passives.AlertShot(Time.timeAsDouble));
         float pushPower = r.Sum(SkillEffectKind.Push);
         var origin = ShotOrigin();
-        foreach (float angle in SkillRules.FanAngles(r))
-            Projectile.FireSkill(arena, origin, Quaternion.AngleAxis(angle, Vector3.up) * cam.forward, blow, r.Range,
+        bool arrow = !Loadout.IsMagic;
+        float range = r.Range * Passives.SkillRangeFactor;
+        foreach (float angle in SkillRules.FanAngles(r, extra))
+            Projectile.FireSkill(arena, origin, Quaternion.AngleAxis(angle, Vector3.up) * cam.forward, blow, range,
                 (e, from) =>
                 {
-                    var b = blow.Times(Passives.RangeFactor(Vector3.Distance(origin, e.Center))); // Distancia Justa
-                    Hits += SkillHit(e, r, b, pushPower, from, true);
+                    var b = arrow ? blow.Times(Passives.RangeFactor(Vector3.Distance(origin, e.Center))) : blow; // Distancia Justa
+                    int landed = SkillHit(e, r, b, pushPower, from, true);
+                    Hits += landed;
+                    GainSkillMana(use, landed);
                 },
-                r.Has(SkillEffectKind.Homing) ? mark : null);
+                r.Has(SkillEffectKind.Homing) ? target : null, arrow);
         arena.Fx.Whoosh(1.4f);
     }
 
@@ -703,7 +722,7 @@ public sealed class ArenaPlayer : MonoBehaviour
             d.y = 0;
             return (d.magnitude - e.Radius, Vector3.Angle(cam.forward, e.Center - cam.position));
         }).ToArray();
-        int i = SkillRules.Mark(r, candidates);
+        int i = SkillRules.Mark(r, candidates, Passives.SkillRangeFactor);
         return i < 0 ? null : alive[i];
     }
 
@@ -722,23 +741,23 @@ public sealed class ArenaPlayer : MonoBehaviour
     {
         for (int i = pulses.Count - 1; i >= 0; i--)
         {
-            var (pulse, r, at) = pulses[i];
+            var (pulse, r, at, target, use) = pulses[i];
             for (int due = pulse.Advance(dt); due > 0 && Loadout != null; due--)
             {
-                if (r.Shape == SkillShape.Shot) { FireSkillShot(r); continue; }
+                if (r.Shape == SkillShape.Shot) { FireSkillShot(r, target, use); continue; }
                 arena.Fx.AreaBurst(at + Vector3.up * 0.05f, r.Radius);
-                HitShape(r, at);
+                HitShape(r, at, use);
             }
             if (pulse.Done) pulses.RemoveAt(i);
         }
     }
 
-    // The blow on what the shape reaches from origin (an Area's or a Ground's centre, else the eye), with its bleed and its
-    // shove (the shield bash's weight contest).
-    void HitShape(SkillRecipe r, Vector3 origin)
+    // The blow on what the shape reaches from origin (an Area's, Line's or Ground's centre, else the eye), with its shove
+    // (the shield bash's weight contest).
+    void HitShape(SkillRecipe r, Vector3 origin, SkillUse use)
     {
         var basic = CombatRules.Light(Loadout, 0);
-        var blow = SkillBlow(r);
+        var blow = SkillBlow(r, use);
         float pushPower = r.Sum(SkillEffectKind.Push);
         int hits = 0;
         ArenaEnemy nearest = null;
@@ -748,16 +767,32 @@ public sealed class ArenaPlayer : MonoBehaviour
             if (!e || !e.Alive) continue;
             var d = e.transform.position - origin;
             d.y = 0;
+            if (r.Shape == SkillShape.Line)
+            {
+                if (!SkillRules.ReachesLine(r, d.x, d.z, Forward.x, Forward.z, e.Radius, Passives.SkillRangeFactor)) continue;
+                hits += SkillHit(e, r, blow, pushPower, transform.position, false);
+                continue;
+            }
             float distance = d.magnitude - e.Radius;
-            if (!SkillRules.Reaches(r, basic.Reach, distance, Vector3.Angle(Forward, d))) continue;
+            if (!SkillRules.Reaches(r, basic.Reach, distance, Vector3.Angle(Forward, d), Passives.SkillRangeFactor)) continue;
             if (r.Shape != SkillShape.Melee) { hits += SkillHit(e, r, blow, pushPower, transform.position, false); continue; }
             if (distance < nearestDistance) { nearest = e; nearestDistance = distance; }
         }
         if (nearest) hits += SkillHit(nearest, r, blow, pushPower, transform.position, false);
         if (hits == 0) return;
         Hits += hits;
+        GainSkillMana(use, hits);
         kick = blow.Heavy ? 2.5f : 1.2f;
         arena.Fx.HitStop(blow.Heavy ? CombatTuning.HitStopHeavy : CombatTuning.HitStopLight);
+    }
+
+    void GainSkillMana(SkillUse use, int hits)
+    {
+        if (use == null || hits <= 0) return;
+        float mana = use.RecordHits(hits);
+        if (mana <= 0) return;
+        Mana.Gain(mana);
+        Note?.Invoke($"Economía Arcana: +{mana:0} maná");
     }
 
     // from: where the blow comes from (the player, or behind a skill's arrow); projectile: a shot (a chief's shield stops it).
@@ -773,7 +808,10 @@ public sealed class ArenaPlayer : MonoBehaviour
         }
         else e.TakeBlow(blow, from, projectile, arc: releasedArc);
         if (e.Health >= before) return 0; // dodged, parried, or not its fight
-        if (e.Alive) foreach (var x in r.Effects) if (x.Kind == SkillEffectKind.Inflict) e.Statuses.Apply(x.Status);
+        if (e.Alive)
+            foreach (var x in r.Effects)
+                if (x.Kind == SkillEffectKind.Inflict) e.Statuses.Apply(x.Status);
+                else if (x.Kind == SkillEffectKind.InflictElement && SkillRules.StatusOf(blow.Element) is Status st) e.Statuses.Apply(st);
         return 1;
     }
 
@@ -893,11 +931,21 @@ public sealed class ArenaPlayer : MonoBehaviour
                 if (a.Inflicts is Status s) Afflict(s);
                 if (from && from.Spec.OnHit is Status e) Afflict(e);
                 if (a.BleedFromBehind && !inFront) Afflict(Status.Bleed);
-                // A hit interrupts a basic swing or a charge; a released heavy goes through.
-                if (Current == Action.Swing || (Current == Action.Charge && !heldCharge)) Stagger(CombatTuning.PlayerFlinchTime);
+                // While casting a spell or magic skill, only an interrupting attack cuts it (unless Mente Fría holds).
+                // Otherwise a hit cuts a basic swing or an unheld charge; a released heavy goes through.
+                bool casting = (Cast != null && SkillRules.IsMagic(Cast.Recipe) && Cast.Landed == 0) || (Current == Action.Charge && Loadout.IsMagic);
+                if (casting)
+                {
+                    if (a.Interrupts && !Passives.HoldsCast(Rng)) Stagger(CombatTuning.PlayerFlinchTime);
+                }
+                else if (Current == Action.Swing || (Current == Action.Charge && !heldCharge))
+                {
+                    Stagger(CombatTuning.PlayerFlinchTime);
+                }
                 Note?.Invoke($"golpe {a.Id}: −{taken:0}");
                 break;
         }
+        if (result != DefenceResult.Blocked || taken > 0) Passives.TookHit(Time.timeAsDouble);
         if (CombatRules.Shoves(a) && result != DefenceResult.Blocked && from && !(Current is Action.Airborne or Action.Down)) KnockedBy(from, a, d);
         if (taken > 0) Damage(taken, from);
         return result;
@@ -907,6 +955,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     // (CombatRules.KnockOnPlayer). Held, a flinch, sent back, or thrown through the air and knocked down.
     void KnockedBy(ArenaEnemy from, EnemyAttack a, Vector3 toAttacker)
     {
+        bool casting = (Cast != null && SkillRules.IsMagic(Cast.Recipe) && Cast.Landed == 0) || (Current == Action.Charge && Loadout.IsMagic);
         var k = CombatRules.KnockOnPlayer(from.Spec, a, Loadout, StatRules.Poise(Stats));
         var away = -toAttacker;
         away.y = 0;
@@ -920,7 +969,7 @@ public sealed class ArenaPlayer : MonoBehaviour
             flightAlong = 0;
         }
         else if (k.Distance > 0) Push(away * k.Distance);
-        else if (k.Result == ShoveResult.Stagger && Current != Action.Stagger && Current != Action.Dead) Stagger(CombatTuning.PlayerFlinchTime);
+        else if (k.Result == ShoveResult.Stagger && !casting && Current != Action.Stagger && Current != Action.Dead) Stagger(CombatTuning.PlayerFlinchTime);
         if (k.Result != ShoveResult.Held) Note?.Invoke($"{a.Id} de {from.Name}: {DisplayText.Of(k.Result)}");
     }
 
@@ -998,10 +1047,12 @@ public sealed class ArenaPlayer : MonoBehaviour
         }
         else
         {
-            float factor = Blocking ? 0.5f : Current switch
-            {
-                Action.Charge => 0.5f * (Loadout.Draws ? Passives.SureStepFactor : 1), Action.Swing => 0.45f, Action.Heavy => 0.25f, Action.Stagger => 0.1f, _ => 1f,
-            };
+            float factor = Blocking ? 0.5f
+                : Cast is { Preparing: true } && SkillRules.IsMagic(Cast.Recipe) ? Passives.OpenChannelFactor
+                : Current switch
+                {
+                    Action.Charge => 0.5f * (Loadout.Draws ? Passives.SureStepFactor : 1), Action.Swing => 0.45f, Action.Heavy => 0.25f, Action.Stagger => 0.1f, _ => 1f,
+                };
             var dir = Quaternion.Euler(0, yaw, 0) * new Vector3(input.x, 0, input.y).normalized;
             // Impulso: the best of the enemies whose back the run points at.
             float momentum = 1;

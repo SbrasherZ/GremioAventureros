@@ -99,7 +99,7 @@ public sealed partial class ArenaBootstrap
             if (draw && Player.DrawProgress >= 1) dots = "listo";
             // The heavy's side beside the dots (ArenaPlayer.HeavyArc): a flick of the view while charging changes it.
             if (!Player.Loadout.IsRanged)
-                dots = Player.HeavyArc switch { HeavyArc.Left => "◀ " + dots, HeavyArc.Right => dots + " ▶", HeavyArc.Overhead => "▲ " + dots + " ▲", _ => dots };
+                dots = Player.HeavyArc switch { HeavyArc.Left => "◀ " + dots, HeavyArc.Right => dots + " ▶", HeavyArc.Overhead => "▼ " + dots + " ▼", _ => dots };
             GUI.color = new Color(1f, 0.8f, 0.4f);
             GUI.Label(new Rect(w / 2 - 80, h / 2 + 14, 160, 22), dots, centred);
             GUI.color = Color.white;
@@ -132,10 +132,10 @@ public sealed partial class ArenaBootstrap
             string bolts = mag.Reloading ? $"RECARGANDO  {mag.ReloadLeft:0.0} s" : $"VIROTES  {mag.Loaded}/{mag.Size}";
             Bar(new Rect(350, h - 72, 180, 18), mag.Reloading ? 1 - mag.ReloadLeft / mag.ReloadTime : mag.Loaded / (float)mag.Size, new Color(0.75f, 0.55f, 0.2f), bolts);
         }
-        else if (l.IsMagic)
+        else if (l.IsMagic || (SkillsAvailable && Player.Skills.Slots.Length > 0 && Player.Skills.Slots[0].Resource == SkillResource.Mana))
         {
             Bar(new Rect(350, h - 72, 180, 18), Player.Mana.Current / Player.Mana.Max, new Color(0.25f, 0.45f, 0.9f), $"MANÁ  {Player.Mana.Current:0}/{Player.Mana.Max:0}");
-            if (l.SpellBoost > 0) GUI.Label(new Rect(540, h - 72, 420, 22), $"Orbe: hechizos +{l.SpellBoost:0.#} · maná ×{l.RecoveryFactor:0.##}", small);
+            if (l.IsMagic && l.SpellBoost > 0) GUI.Label(new Rect(540, h - 72, 420, 22), $"Orbe: hechizos +{l.SpellBoost:0.#} · maná ×{l.RecoveryFactor:0.##}", small);
         }
         GUI.Label(new Rect(20, h - 48, 700, 22), $"[{LoadoutIndex + 1}] {LoadoutNames[LoadoutIndex]}: {DisplayText.WeaponName(l.Main)} [{DisplayText.Of(l.Main.Rarity)}]"
             + (l.Off != null ? $" + {DisplayText.WeaponName(l.Off)} [{DisplayText.Of(l.Off.Rarity)}]" : "") + $"   velocidad {l.Speed:0.00} · equipo {CombatTuning.PlayerBodyKg + l.Weight:0} kg · {DisplayText.Of(l.WeightClass)} · {BuildName}", small);
@@ -173,7 +173,7 @@ public sealed partial class ArenaBootstrap
         GUI.color = Color.white;
     }
 
-    // The skill bar, bottom centre: key, name, and the cooldown left (dimmed while it runs or without the vigor it asks).
+    // The skill bar, bottom centre: key, name, and the cooldown left (dimmed while it runs or without the resource it asks).
     void SkillSlots(float w, float h)
     {
         if (!SkillsAvailable) return;
@@ -185,10 +185,12 @@ public sealed partial class ArenaBootstrap
         {
             var r = bar.Slots[i];
             float left = bar.CooldownLeft(i, now);
-            bool ready = left <= 0 && Player.Vigor.Current >= r.Cost;
+            bool mana = r.Resource == SkillResource.Mana;
+            var pool = mana ? Player.Mana : Player.Vigor;
+            bool ready = left <= 0 && pool.Current >= r.Cost;
             GUI.color = ready ? Color.white : new Color(1, 1, 1, 0.5f);
             GUI.Box(new Rect(x0 + i * (SlotW + Gap), h - 180, SlotW, SlotH),
-                $"{i + 1} · {DisplayText.Skill(r)}\n" + (left > 0 ? $"{left:0.0} s" : $"{r.Cost:0} vigor"), small);
+                $"{i + 1} · {DisplayText.Skill(r)}\n" + (left > 0 ? $"{left:0.0} s" : $"{r.Cost:0} {(mana ? "maná" : "vigor")}"), small);
         }
         GUI.color = Color.white;
     }

@@ -2,6 +2,33 @@
 
 Actualizado: 2026-11-17 (noche). Es el punto de partida para retomar en una conversación nueva: con leer esto alcanza para seguir. Las decisiones con su motivo están en [DECISIONES.md](DECISIONES.md); lo que el autor tiene que contestar o mirar, en [borradores/pendientes_del_autor.md](borradores/pendientes_del_autor.md).
 
+## Para retomar (escrito el 2026-11-18 al cerrar un chat largo)
+**Cómo se trabaja ahora**: el código lo escribe `agy` (Antigravity CLI, Gemini 4 Hydrogen) con encargos en un archivo; la sesión principal revisa el diff y corre las pruebas directo, sin subagentes. Ver la sección de `agy` en `CLAUDE.md`. Subagentes Opus solo si `agy` no puede.
+
+**Sin commit al cerrar** (el autor pidió que lo de `agy` se suba solo cuando él lo diga; preguntarle):
+- Pesado desde arriba más fácil de elegir (`FlickThresholdVertical` 8°) y flecha ▼. Pruebas en verde.
+- `herramientas/agy-permisos.json` y la sección de `agy` en `CLAUDE.md`.
+- **Hechicero, 5 activas de maná puro** (Dardos Mágicos, Onda de Maná, Chispa del Foco, Orbe Arcano, Rayo de Maná), teclas 1-5 con el preset de Hechicero y un foco. 219 pruebas de reglas y 41 en modo Play, en verde. Sin probar a mano.
+- **Hechicero, 8 pasivas** (Concentración, Lengua Ágil, Economía Arcana, Onda Larga, Mente Fría, Sobrecarga, Proyectil Extra, Canal Abierto), **tipos de habilidad** (pesada, desplazamiento, proyectil, mágica) y Brazo de Yunque y Pie Atento generalizados. Escrito por `agy`; 231 pruebas de reglas y 41 en modo Play, en verde. Sin probar a mano. A revisar con el autor: Economía Arcana cuenta impactos y no enemigos distintos (tres dardos al mismo enemigo devuelven maná); el proyectil extra de Chispa del Foco sale encima del original; **cambio no pedido**: un golpe ahora corta el casteo de cualquier habilidad con preparación, también Golpe Quebrantador del Guerrero (antes no); sin puntos en Canal Abierto el Hechicero no se mueve mientras castea.
+- **Casteo** (2026-11-18): Canal Abierto a 50-70 %; un golpe común ya no corta el casteo, solo un ataque con `EnemyAttack.Interrupts` (ningún enemigo lo tiene) o salir volando; Mente Fría resiste esos ataques. 231 pruebas de reglas y 42 en modo Play, en verde. Sin probar a mano. Números de pasivas elegidos por `agy`, a confirmar: Concentración 3-15 %, Lengua Ágil 4-20 %, Onda Larga 5-25 %, Mente Fría 10-50 %.
+- **En curso**: aprendiz de chamán goblin (primer enemigo casteador); decisiones en las filas del 2026-11-18 de `DECISIONES.md`. Mapa de conocimiento en `graphify-out/` (sin commit, sin las capturas de `galeria`).
+
+**Siguiente tanda, ya decidida por el autor**: decir "casteo" en vez de "preparación" en pantalla; conectar grimorio (costo) y orbe (tiempo de casteo) a las habilidades; aspecto del maná puro (translúcido tipo neblina con borde celeste, dardos con forma de dardo), una sola revisión visual.
+
+**Decisiones que el autor todavía no contestó**:
+- Puntos de pasiva = nivel − 1 y tope de rango por nivel (2 hasta el 9, 3 desde el 10, 4 desde el 20, 5 desde el 30), con un botón de "puntos de prueba" en la arena.
+- Mano Rápida del Tirador se pisa con Carcaj Ligero: ¿cambiarla por Pulso Firme (más daño si mantienes el arco tensado 1 s)? ¿La sobrecarga usa la cuenta del tensado?
+- Pasivas de regla (un solo rango): Tirador Móvil rehecha y Tiro Clavado; las del Guerrero.
+- Guerrero: ¿Embestida de Hombro sube de 80 a 120 %? ¿Ojo para la Grieta se va?
+- Dos pasivas generales que faltan (propuestas: Ojo Atento, Manos Firmes).
+- Rayo de Maná: ¿haz que aparece un instante o proyectil que viaja?
+- Arco: los enemigos toman postura de parry al ver tensar; no se pueden lanzar habilidades mientras se tensa.
+- De la tanda de habilidades del Guerrero: costo completo de vigor, cancelación sin devolución, Sangrado de 4 o 6 s, Rompeguardias con arco.
+
+**Sin probar a mano por el autor**: todo el Tirador (arco nuevo, 5 habilidades, pasivas), todo el Hechicero, Impulso, Sin Retroceso, el pesado contra guardia en duelos de NPC. Queda un `Debug.Log("[heavy]")` temporal en `ArenaPlayer` para cazar el pesado que sale antes.
+
+**Faltan por hacer del paso de habilidades**: las otras cinco clases (Caballero, Luchador, Ladrón, Brujo, Sanador); que los NPC usen habilidades; zonas débiles en enemigos; munición.
+
 ## Lo más importante
 - **Meta: una pre-beta jugable antes de que termine el mes pago de Claude del autor.** No puede pagar otro mes. El plan termina el **10 de diciembre de 2026**.
 - **Cuidar los tokens.** Una tanda de código a la vez, y el autor la prueba antes de la siguiente. Nada de varios subagentes en paralelo ni esfuerzo alto sin pedido. Conversaciones cortas. Lo mecánico, con Sonnet.

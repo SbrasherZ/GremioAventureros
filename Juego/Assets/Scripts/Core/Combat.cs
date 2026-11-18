@@ -136,7 +136,8 @@ namespace AdventurersGuild.Core
 
         // ---- Heavy direction: a quick flick of the view while charging picks the side (HeavyFlick) ----
         public const float FlickWindow = 0.1f;          // seconds of camera turn summed
-        public const float FlickThreshold = 12;         // degrees within FlickWindow on one axis to count as a flick
+        public const float FlickThreshold = 12;         // degrees within FlickWindow horizontally to count as a flick
+        public const float FlickThresholdVertical = 8;  // degrees within FlickWindow vertically (vertical flicks are shorter than horizontal)
         public const float FlickDominance = 1.5f;       // that axis must be this many times the other (a diagonal drift picks nothing)
         // Meeting a heavy from a side: the guard's view turned at least this many degrees toward it (right, left, or up for an overhead).
         public const float GuardTurnAngle = 12;
@@ -703,7 +704,7 @@ namespace AdventurersGuild.Core
             }
             float ax = Math.Abs(x), ay = Math.Abs(y);
             if (ax >= CombatTuning.FlickThreshold && ax >= ay * CombatTuning.FlickDominance) Chosen = x > 0 ? HeavyArc.Right : HeavyArc.Left;
-            else if (ay >= CombatTuning.FlickThreshold && ay >= ax * CombatTuning.FlickDominance) Chosen = HeavyArc.Overhead;
+            else if (ay >= CombatTuning.FlickThresholdVertical && ay >= ax * CombatTuning.FlickDominance) Chosen = HeavyArc.Overhead;
         }
     }
 
