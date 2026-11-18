@@ -454,6 +454,46 @@ public class ArenaTests : ArenaFixture
         Assert.AreEqual(vigor - SkillCatalog.Marksman[1].Cost, Player.Vigor.Current, 0.5f, "paid its vigor");
         Assert.IsNotNull(Player.LastShove, "the weight contest was played");
     }
+
+    // A bow is drawn with the right button held: a left click alone looses nothing; drawn, a click looses one arrow, and the
+    // next needs the right button let go and held again.
+    [UnityTest]
+    public IEnumerator ABowLoosesOnlyWhenDrawnAndOneArrowPerDraw()
+    {
+        Arena.SelectLoadout(3, 0);
+        Assert.IsTrue(Player.Loadout.Draws);
+        int shots = 0;
+        Player.Swung += (hand, heavy) => shots++;
+        float draw = CombatRules.DrawTime(CombatRules.AttackSpeed(Player.Loadout, StatRules.AttackSpeedFactor(Player.Stats)));
+        yield return Click();
+        yield return Wait(0.3f);
+        Assert.AreEqual(0, shots, "a click without a draw looses nothing");
+        Assert.IsTrue(Arena.Notes.Any(n => n.StartsWith("tensa primero")), string.Join(" | ", Arena.Notes));
+
+        RightButton(true);
+        yield return Wait(draw * 0.4f);
+        yield return Click();
+        yield return Wait(0.1f);
+        Assert.AreEqual(0, shots, "a click before the draw is full looses nothing");
+        yield return WaitUntil(() => Player.Drawn, draw, "drawn");
+        int arrows = Object.FindObjectsByType<Projectile>().Length;
+        yield return Click();
+        yield return WaitUntil(() => shots == 1, 0.5f, "drawn, a click looses an arrow");
+        Assert.Greater(Object.FindObjectsByType<Projectile>().Length, arrows, "an arrow flies");
+        yield return Wait(draw + 0.3f);
+        yield return Click();
+        yield return Wait(0.3f);
+        Assert.AreEqual(1, shots, "one arrow per draw: the right button still held, nothing more");
+
+        RightButton(false);
+        yield return null;
+        RightButton(true);
+        yield return WaitUntil(() => Player.Drawn, draw + 1, "drawn again");
+        yield return Click();
+        yield return WaitUntil(() => shots == 2, 0.5f, "the second draw looses its arrow");
+        RightButton(false);
+        yield return null;
+    }
 }
 
 // From the guild to the arena with K and back: the guild boots again from its save.

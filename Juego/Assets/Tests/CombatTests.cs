@@ -773,6 +773,21 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(CombatTuning.LightVigor, CombatRules.LightVigorCost(new Loadout(Sword, Shield)), 1e-4);
         }
 
+        // The player draws a bow or single-shot crossbow before each arrow: 2 s at speed 1, quicker the faster, never under 0.75 s.
+        [Test]
+        public void ABowIsDrawnFasterWithSpeedDownToAFloor()
+        {
+            Assert.AreEqual(2f, CombatRules.DrawTime(1), 1e-5);
+            Assert.AreEqual(2f / 1.25f, CombatRules.DrawTime(1.25f), 1e-5);
+            Assert.Greater(CombatRules.DrawTime(0.8f), CombatRules.DrawTime(1), "a slow weapon draws slower");
+            Assert.AreEqual(CombatTuning.DrawFloor, CombatRules.DrawTime(10), 1e-5);
+            Assert.AreEqual(0.75f, CombatTuning.DrawFloor, 1e-5);
+            Assert.IsTrue(new Loadout(Find(WeaponFamily.Bow, w => true)).Draws);
+            Assert.IsTrue(new Loadout(Find(WeaponFamily.Crossbow, w => true)).Draws);
+            Assert.IsFalse(new Loadout(Plain(WeaponFamily.RepeatingCrossbow)).Draws, "a magazine is not drawn");
+            Assert.IsFalse(new Loadout(Sword, Shield).Draws);
+        }
+
         [Test]
         public void AFocusSpendsManaOnlyOnItsChargedSpellAndItsBasicAttackIsWeak()
         {

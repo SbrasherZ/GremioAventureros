@@ -59,6 +59,9 @@ namespace AdventurersGuild.Core
         public const float TwoHandedVigorFactor = 1.35f; // a two-handed weapon costs more to swing
         // Shooting costs no vigor (bows and crossbows are limited by their reload instead); a magic focus spends mana, not vigor.
         public const float RangedShotTimeFactor = 1.4f; // a single-shot bow or crossbow takes this much longer per shot: the free shot's price
+        // The player draws a bow or single-shot crossbow before each arrow (CombatRules.DrawTime): DrawBase seconds at attack
+        // speed 1, never under DrawFloor. What a draw looses (plain or over-drawn) hits DrawnShotDamage times harder for the slow pace.
+        public const float DrawBase = 2.0f, DrawFloor = 0.75f, DrawnShotDamage = 3f;
         public const float MagicBasicFactor = 0.5f;     // a focus's own attacks are free and weak: a mage's damage is in the skills
         public const float OrbCastFactor = 0.75f;       // an orb in the off hand: skills cast in this share of the time
         public const float GrimoireManaFactor = 0.7f;   // a grimoire in the main hand: skills cost this share of their mana
@@ -285,6 +288,8 @@ namespace AdventurersGuild.Core
         public bool IsMagic => IsRanged && MainProfile.Kind == DamageKind.Magic; // a focus in the main hand: mana instead of vigor
         // A bow or crossbow takes both hands to hold: no guard, so no parry. A magic focus guards (Guard: RangedReduction).
         public bool CanGuard => !IsRanged || IsMagic;
+        // A bow or single-shot crossbow is drawn before each arrow (the right button, free of a guard); a magazine is not.
+        public bool Draws => MainProfile.Family is WeaponFamily.Bow or WeaponFamily.Crossbow;
         // What a heavy blow swings, for the shove contest: the main hand, or both blades when dual wielding.
         public float SwungWeight => MainProfile.Weight + (IsDual ? OffProfile.Value.Weight : 0);
 
@@ -354,6 +359,9 @@ namespace AdventurersGuild.Core
         public static float AttackSpeed(Loadout l, float speedFactor = 1) => Math.Min(CombatTuning.MaxAttackSpeed, l.Speed * speedFactor);
         public static float SwingTime(Loadout l, float speedFactor = 1) => CombatTuning.LightSwingTime / AttackSpeed(l, speedFactor) * ShotTimeFactor(l);
         public static float HeavyTime(Loadout l, float speedFactor = 1) => CombatTuning.HeavySwingTime / AttackSpeed(l, speedFactor) * ShotTimeFactor(l);
+
+        // Seconds to draw a bow or single-shot crossbow at this attack speed (AttackSpeed × the statuses' pace).
+        public static float DrawTime(float attackSpeed) => Math.Max(CombatTuning.DrawFloor, CombatTuning.DrawBase / attackSpeed);
 
         // A bow or crossbow shoots for free, so each shot reloads longer (a magazine's price is its own reload, Weapon.cs).
         static float ShotTimeFactor(Loadout l) => l.IsRanged && !l.IsMagic && l.MainProfile.Magazine == 0 ? CombatTuning.RangedShotTimeFactor : 1;

@@ -7,6 +7,8 @@ using UnityEngine.InputSystem;
 // Left click: a basic blow (clicks in a row chain up to three); held: charges a heavy, released: strikes (a heavy shoves what
 // it hits by the weight contest). Right click held: guard up (not with a bow or crossbow); its first moment parries a heavy
 // blow; with a shield, a left click then bashes. Space: a quick step in the direction held (back if none), shorter and dearer the heavier the loadout.
+// A bow or single-shot crossbow (Loadout.Draws) instead: right held draws (shown as a Charge); drawn, a left click looses an
+// arrow, held it over-draws through the charge levels and its release looses the charged shot; one arrow per draw.
 // Shift held: run, for a little vigor per second. Guard or a step while charging cancels the heavy: a feint. What enemies can see is announced through Moved.
 // Health, vigor, mana, damage, critical hits, shoves and resistances come from the character's stats (Stats, StatRules).
 // 1-5 (through the arena): skills, run from their recipes (Core/Skills.cs) by UseSkill.
@@ -18,6 +20,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     // The view when thrown or knocked down: kept gentle (the body moves, the camera only tilts a little, never spins).
     const float AirPitch = 6, DownEyeDrop = 0.9f, DownPitch = 10, DownRoll = 8; // metres, degrees
     const float DownDropShare = 0.1f, GetUpShare = 0.35f; // of the get-up time: falling to the floor, rising again
+    const float Fov = 70, DrawFov = 62, FovEase = 40; // degrees; drawing a bow narrows the view, eased at FovEase degrees a second
 
     ArenaBootstrap arena;
     CharacterController body;
@@ -58,6 +61,9 @@ public sealed class ArenaPlayer : MonoBehaviour
     public int ComboStep { get; private set; }
     public int ChargeLevel { get; private set; }
     public float ChargeProgress { get; private set; }
+    // A bow's draw (Loadout.Draws, a Charge): 0..1 through CombatRules.DrawTime; at 1 it is drawn and a left click looses.
+    public float DrawProgress { get; private set; }
+    public bool Drawn => Current == Action.Charge && Loadout.Draws && DrawProgress >= 1;
     public int LastHand { get; private set; } = -1;
     public bool Blocking { get; private set; }
     public float BlockWeight { get; private set; } // 0..1, eased, for the arms
@@ -90,6 +96,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     readonly HeavyFlick flick = new HeavyFlick();
     HeavyArc releasedArc = HeavyArc.Thrust;
     bool resolved, buffered, held, parryReady;
+    bool arrowSpent, overdraw; // a draw's arrow loosed (let the right button go to nock the next); the left held on a full draw
     float pressTime, comboUntil = -1, blockStart, lastParryOpen = -10, shake, kick, assistLeft, staggerLength, lastMove, counterUntil = -1, bashReadyAt;
     int guardSeen; // "guard" moves already shown for the guard held now
     float yaw, pitch;
@@ -113,7 +120,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         p.cam.localPosition = new Vector3(0, EyeHeight - 0.9f, 0);
         p.View = cam.GetComponent<Camera>();
         p.View.nearClipPlane = 0.03f;
-        p.View.fieldOfView = 70;
+        p.View.fieldOfView = Fov;
         p.Rig = FirstPersonRig.Create(p.cam, p);
         p.SetStats(p.Stats);
         return p;
@@ -210,6 +217,8 @@ public sealed class ArenaPlayer : MonoBehaviour
         resolved = false;
         Cast = null; // anything that changes the action (a stagger, a throw) cuts a skill short
         dashLeft = 0;
+        DrawProgress = 0;
+        overdraw = false;
         if (a != Action.Charge) { ChargeLevel = 0; ChargeProgress = 0; }
         else flick.Reset();
     }
@@ -254,6 +263,7 @@ public sealed class ArenaPlayer : MonoBehaviour
             Sprinting = false;
         }
         Advance(dt, now, mouse);
+        View.fieldOfView = Mathf.MoveTowards(View.fieldOfView, Current == Action.Charge && Loadout.Draws ? DrawFov : Fov, FovEase * dt);
         if (Blocking && Time.time - blockStart >= (guardSeen + 1) * EnemyAiTuning.SustainedGuardSeconds) { guardSeen++; Moved?.Invoke(PlayerMove.Guard); }
         Walk(move, dt);
         Apply();
@@ -274,6 +284,7 @@ public sealed class ArenaPlayer : MonoBehaviour
 
     void Attack(Mouse mouse, double now)
     {
+        if (Loadout.Draws) { Draw(mouse, now); return; }
         var button = mouse.leftButton;
         if (button.wasPressedThisFrame)
         {
@@ -303,6 +314,33 @@ public sealed class ArenaPlayer : MonoBehaviour
             ActionTime = Time.time - pressTime - CombatTuning.HoldThreshold;
             Moved?.Invoke(PlayerMove.ChargeStart);
         }
+    }
+
+    // A bow or single-shot crossbow: the right button held draws (a Charge, DrawProgress filling); drawn, the left button's
+    // release looses: a plain arrow if held under the charge threshold, else the charged shot of the level it over-drew to.
+    // Let go of the right button without loosing: the draw is dropped (a feint). One arrow per draw.
+    void Draw(Mouse mouse, double now)
+    {
+        bool aim = mouse.rightButton.isPressed;
+        var left = mouse.leftButton;
+        if (!aim) arrowSpent = false;
+        if (left.wasPressedThisFrame && !aim) Note?.Invoke("tensa primero (clic derecho)");
+        if (Current == Action.Charge && !aim) { Moved?.Invoke(PlayerMove.Feint); Reset(Action.Idle); return; }
+        if (Current == Action.Idle && aim && !arrowSpent) { Reset(Action.Charge); Moved?.Invoke(PlayerMove.ChargeStart); }
+        if (Current != Action.Charge) return;
+        if (left.wasPressedThisFrame && DrawProgress >= 1) { overdraw = true; pressTime = Time.time; }
+        if (overdraw && !left.isPressed) Loose(now);
+    }
+
+    // The draw was the wind-up: the arrow leaves at once, harder for the slow pace (CombatTuning.DrawnShotDamage).
+    void Loose(double now)
+    {
+        arrowSpent = true;
+        bool charged = ChargeLevel > 0;
+        if (charged) Release(now);
+        else StartSwing(0, now);
+        Progress = charged ? CombatTuning.HeavyHitAt : CombatTuning.LightHitAt;
+        pendingBlow = pendingBlow.Times(CombatTuning.DrawnShotDamage);
     }
 
     void StartSwing(int step, double now)
@@ -374,6 +412,16 @@ public sealed class ArenaPlayer : MonoBehaviour
                     if (buffered && CanSwing && (Magazine == null || Magazine.Ready)) StartSwing(nextStep, now);
                     else { ComboStep = nextStep; comboUntil = Time.time + CombatTuning.ComboWindow; Reset(Action.Idle); }
                 }
+                break;
+            }
+            case Action.Charge when Loadout.Draws:
+            {
+                // The draw fills at the attack speed; the left button held on a full draw goes through the charge levels.
+                float speed = CombatRules.AttackSpeed(Loadout, SpeedFactor) * Statuses.SpeedFactor;
+                DrawProgress = Mathf.Min(1, DrawProgress + dt / CombatRules.DrawTime(speed));
+                float heldFor = overdraw ? Time.time - pressTime : 0;
+                ChargeLevel = CombatRules.ChargeLevel(heldFor, speed);
+                ChargeProgress = CombatRules.ChargeProgress(heldFor, speed);
                 break;
             }
             case Action.Charge:
