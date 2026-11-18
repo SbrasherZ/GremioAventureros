@@ -1,3 +1,4 @@
+using AdventurersGuild.Core;
 using UnityEngine;
 using static ProceduralMesh;
 
@@ -175,5 +176,160 @@ public sealed partial class ArenaBootstrap
         sun.transform.rotation = Quaternion.Euler(52, -38, 0);
         sun.intensity = 1.6f;
         sun.shadows = LightShadows.Soft;
+    }
+
+    // ---------- Outing room props and north gate ----------
+
+    static readonly Vector3 GatePosition = new Vector3(0, 0, Wall - WallThick / 2 - 0.2f);
+    GameObject gateRoot;
+    MeshRenderer gatePortalRenderer, gatePadRenderer;
+    Material gateClosedMat, gateOpenMat;
+    GameObject roomProp;
+    Transform chestLid, coreOrb;
+    Light campfireLight;
+
+    void EnsureOutingGate()
+    {
+        if (gateRoot) return;
+        var style = FurnitureStyle.FromSeed(YardSeed);
+        var k = new FurnitureKit(YardSeed, style);
+        // Stone doorway frame on the north wall.
+        k.Box(style.Stone, new Vector3(-1.35f, 1.5f, 0), new Vector3(0.35f, 3.0f, 0.4f));
+        k.Box(style.Stone, new Vector3(1.35f, 1.5f, 0), new Vector3(0.35f, 3.0f, 0.4f));
+        k.Box(style.DarkWood, new Vector3(0, 3.05f, 0), new Vector3(3.1f, 0.3f, 0.45f));
+        gateRoot = k.Build("PuertaNorte");
+        gateRoot.transform.position = GatePosition;
+
+        gateClosedMat = CombatFx.Transparent(new Color(0.9f, 0.12f, 0.1f, 0.45f), new Color(1.4f, 0.12f, 0.1f));
+        gateOpenMat = CombatFx.Transparent(new Color(0.15f, 0.9f, 0.25f, 0.45f), new Color(0.15f, 1.4f, 0.25f));
+
+        var portal = new GameObject("Velo", typeof(MeshFilter), typeof(MeshRenderer));
+        portal.transform.SetParent(gateRoot.transform, false);
+        portal.transform.localPosition = new Vector3(0, 1.45f, 0);
+        portal.transform.localScale = new Vector3(2.3f, 2.8f, 0.12f);
+        portal.GetComponent<MeshFilter>().sharedMesh = cube;
+        gatePortalRenderer = portal.GetComponent<MeshRenderer>();
+        gatePortalRenderer.sharedMaterial = gateClosedMat;
+
+        var pad = new GameObject("Umbral", typeof(MeshFilter), typeof(MeshRenderer));
+        pad.transform.SetParent(gateRoot.transform, false);
+        pad.transform.localPosition = new Vector3(0, 0.025f, -0.45f);
+        pad.transform.localScale = new Vector3(2.4f, 0.04f, 0.9f);
+        pad.GetComponent<MeshFilter>().sharedMesh = cube;
+        gatePadRenderer = pad.GetComponent<MeshRenderer>();
+        gatePadRenderer.sharedMaterial = gateClosedMat;
+
+        gateRoot.SetActive(false);
+    }
+
+    void SetOutingGate(bool visible, bool open)
+    {
+        if (!gateRoot) return;
+        gateRoot.SetActive(visible);
+        if (!visible) return;
+        var mat = open ? gateOpenMat : gateClosedMat;
+        if (gatePortalRenderer) gatePortalRenderer.sharedMaterial = mat;
+        if (gatePadRenderer) gatePadRenderer.sharedMaterial = mat;
+    }
+
+    void ClearRoomProp()
+    {
+        if (roomProp) Destroy(roomProp);
+        roomProp = null;
+        chestLid = null;
+        coreOrb = null;
+        campfireLight = null;
+    }
+
+    void SpawnCampfireProp()
+    {
+        ClearRoomProp();
+        (roomProp, campfireLight) = BuildCampfireProp(Vector3.zero);
+    }
+
+    static (GameObject root, Light light) BuildCampfireProp(Vector3 at)
+    {
+        var style = FurnitureStyle.FromSeed(YardSeed);
+        var k = new FurnitureKit(YardSeed + 101, style);
+        for (int i = 0; i < 8; i++)
+        {
+            float a = i * Mathf.PI * 2f / 8f;
+            k.Box(style.Stone, new Vector3(Mathf.Cos(a) * 0.55f, 0.09f, Mathf.Sin(a) * 0.55f), new Vector3(0.24f, 0.18f, 0.24f), new Vector3(0, a * Mathf.Rad2Deg, 0));
+        }
+        k.Rod(style.DarkWood, new Vector3(-0.35f, 0.06f, -0.15f), new Vector3(0.35f, 0.18f, 0.15f), 0.07f);
+        k.Rod(style.DarkWood, new Vector3(-0.35f, 0.06f, 0.15f), new Vector3(0.35f, 0.18f, -0.15f), 0.07f);
+        var embers = Furniture.Glow(new Color(1f, 0.45f, 0.1f), 2.2f);
+        k.Ball(embers, new Vector3(0, 0.22f, 0), new Vector3(0.38f, 0.42f, 0.38f));
+        k.Light(new Vector3(0, 0.6f, 0), new Color(1f, 0.55f, 0.2f), 8f, 3.5f);
+        var root = k.Build("Hoguera");
+        root.transform.position = at;
+        var light = root.GetComponentInChildren<Light>();
+        CombatFx.Aura(root.transform, Element.Fire, 0.35f, 0.5f);
+        return (root, light);
+    }
+
+    void DimCampfireProp()
+    {
+        if (campfireLight) campfireLight.intensity = 0.8f;
+    }
+
+    void SpawnChestProp(Rarity rarity)
+    {
+        ClearRoomProp();
+        (roomProp, chestLid) = BuildChestProp(Vector3.zero, rarity);
+    }
+
+    static (GameObject root, Transform lid) BuildChestProp(Vector3 at, Rarity rarity)
+    {
+        var style = FurnitureStyle.FromSeed(YardSeed);
+        var k = new FurnitureKit(YardSeed + 202, style);
+        k.Box(style.Wood, new Vector3(0, 0.24f, 0), new Vector3(0.95f, 0.48f, 0.62f));
+        k.Box(style.Metal, new Vector3(-0.32f, 0.24f, 0), new Vector3(0.06f, 0.5f, 0.64f));
+        k.Box(style.Metal, new Vector3(0.32f, 0.24f, 0), new Vector3(0.06f, 0.5f, 0.64f));
+        var accent = Furniture.Glow(WeaponModel.RarityColor[(int)rarity], 1.4f);
+        k.Box(accent, new Vector3(0, 0.36f, -0.32f), new Vector3(0.14f, 0.14f, 0.04f));
+        var root = k.Build("Cofre");
+        root.transform.position = at;
+
+        // Separate hinged lid so opening the chest tilts it open.
+        var lidKit = new FurnitureKit(YardSeed + 203, style);
+        lidKit.Box(style.DarkWood, new Vector3(0, 0.08f, -0.31f), new Vector3(0.98f, 0.16f, 0.64f));
+        lidKit.Box(style.Metal, new Vector3(-0.32f, 0.08f, -0.31f), new Vector3(0.07f, 0.18f, 0.66f));
+        lidKit.Box(style.Metal, new Vector3(0.32f, 0.08f, -0.31f), new Vector3(0.07f, 0.18f, 0.66f));
+        var lid = lidKit.Build("Tapa");
+        lid.transform.SetParent(root.transform, false);
+        lid.transform.localPosition = new Vector3(0, 0.48f, 0.31f);
+        return (root, lid.transform);
+    }
+
+    void OpenChestProp()
+    {
+        if (chestLid) chestLid.localRotation = Quaternion.Euler(-75f, 0, 0);
+    }
+
+    void SpawnCoreProp()
+    {
+        ClearRoomProp();
+        (roomProp, coreOrb) = BuildCoreProp(Vector3.zero);
+    }
+
+    static (GameObject root, Transform orb) BuildCoreProp(Vector3 at)
+    {
+        var style = FurnitureStyle.FromSeed(YardSeed);
+        var k = new FurnitureKit(YardSeed + 303, style);
+        k.Box(style.Stone, new Vector3(0, 0.12f, 0), new Vector3(1.1f, 0.24f, 1.1f));
+        k.Box(style.Stone, new Vector3(0, 0.66f, 0), new Vector3(0.55f, 0.85f, 0.55f));
+        k.Box(style.DarkWood, new Vector3(0, 1.14f, 0), new Vector3(0.85f, 0.12f, 0.85f));
+        k.Light(new Vector3(0, 1.65f, 0), new Color(0.35f, 0.85f, 1f), 7f, 3.0f);
+        var root = k.Build("Pedestal");
+        root.transform.position = at;
+
+        var orb = new GameObject("Nucleo", typeof(MeshFilter), typeof(MeshRenderer));
+        orb.transform.SetParent(root.transform, false);
+        orb.transform.localPosition = new Vector3(0, 1.58f, 0);
+        orb.transform.localScale = Vector3.one * 0.38f;
+        orb.GetComponent<MeshFilter>().sharedMesh = sphere;
+        orb.GetComponent<MeshRenderer>().sharedMaterial = MaterialFor(new Color(0.4f, 0.88f, 1f), 0.2f, new Color(0.6f, 1.5f, 2.2f), false);
+        return (root, orb.transform);
     }
 }

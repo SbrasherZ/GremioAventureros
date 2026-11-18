@@ -1,6 +1,10 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Reflection;
+using System.Text;
 using AdventurersGuild.Core;
 using NUnit.Framework;
 using UnityEngine;
@@ -8,6 +12,8 @@ using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
+using Random = UnityEngine.Random;
 
 public class OutingArenaTests
 {
@@ -20,6 +26,7 @@ public class OutingArenaTests
     [UnitySetUp]
     public IEnumerator SetUp()
     {
+        ArenaBootstrap.OutingUsesCave = false;
         Random.InitState(20261118);
         Outing.Current = null;
         Outing.PendingReturn = null;
@@ -38,6 +45,7 @@ public class OutingArenaTests
     [UnityTearDown]
     public IEnumerator TearDown()
     {
+        ArenaBootstrap.OutingUsesCave = true;
         Outing.Current = null;
         Outing.PendingReturn = null;
         Time.timeScale = 1;
@@ -63,6 +71,7 @@ public class OutingArenaTests
         yield return null;
         Player = Arena.Player;
         Arena.Fx.HitStopEnabled = false;
+        Arena.StayInArenaOnReturnForTest = true;
     }
 
     IEnumerator Press(Key k)
@@ -73,7 +82,7 @@ public class OutingArenaTests
         yield return null;
     }
 
-    IEnumerator WaitUntilUnscaled(System.Func<bool> condition, float seconds, string what)
+    IEnumerator WaitUntilUnscaled(Func<bool> condition, float seconds, string what)
     {
         float until = Time.unscaledTime + seconds;
         while (!condition())
@@ -83,23 +92,46 @@ public class OutingArenaTests
         }
     }
 
-    static Outing SampleOuting()
+    static NarrativeData LoadNarrative()
+    {
+        var asset = Resources.Load<TextAsset>("Narrativa");
+        return asset != null ? NarrativeData.Parse(asset.text) : NarrativeData.Empty;
+    }
+
+    static Outing SampleOuting(int seed = 42, double difficulty = 1.0)
     {
         var aldric = new Adventurer("Aldric", Rank.F) { Class = AdventurerClass.Warrior, Level = 5 };
         var kaede = new Adventurer("Kaede", Rank.F) { Class = AdventurerClass.Sorcerer, Level = 5 };
-        var mission = new Mission("Limpiar mazmorra de rango F", Rank.F, true, 400);
-        return new Outing(mission, new[] { aldric, kaede }, 42);
+        var mission = new Mission("Limpiar mazmorra de rango F", Rank.F, true, 400, difficulty);
+        return new Outing(mission, new[] { aldric, kaede }, seed);
+    }
+
+    static int FindSeedWith(Predicate<DungeonPlan> match)
+    {
+        var story = LoadNarrative();
+        for (int seed = 1; seed <= 300; seed++)
+        {
+            var probe = SampleOuting(seed);
+            var plan = OutingRules.PlanFor(probe, story);
+            if (match(plan)) return seed;
+        }
+        Assert.Fail("no seed matched dungeon plan predicate");
+        return 1;
     }
 
     [UnityTest]
-    public IEnumerator OutingRunsThreeWavesWithTwoCompanionsAndEndsWonAfterBossWave()
+    public IEnumerator OutingWalkedFromEntranceToCoreEndsWonVisitsEveryRoomAndCollectsHaul()
     {
-        var outing = SampleOuting();
+        int seed = FindSeedWith(p =>
+            p.Rooms.Exists(r => r.Kind == DungeonRoomKind.Chest) &&
+            p.Rooms.Exists(r => r.Kind == DungeonRoomKind.Safe));
+        var outing = SampleOuting(seed);
         yield return BootWithOuting(outing);
 
         Assert.AreSame(outing, Arena.ActiveOuting);
-        Assert.AreEqual(3, Arena.OutingWaveCount);
-        Assert.AreEqual(0, Arena.OutingWaveIndex);
+        Assert.IsNotNull(Arena.OutingPlan);
+        Assert.AreEqual(Arena.OutingPlan.Rooms.Count, Arena.OutingRoomCount);
+        Assert.AreEqual(0, Arena.OutingRoomIndex);
         Assert.AreEqual(2, Arena.Party.Length);
         Assert.AreEqual("Aldric", Arena.Party[0].Name);
         Assert.AreEqual("Kaede", Arena.Party[1].Name);
@@ -110,48 +142,301 @@ public class OutingArenaTests
         yield return Press(Key.P);
         Assert.IsNull(Arena.Duelists);
         Assert.AreEqual(2, Arena.Party.Length);
-        Assert.AreEqual(0, Arena.OutingWaveIndex);
+        Assert.AreEqual(0, Arena.OutingRoomIndex);
 
-        Player.GodMode = true;
-        for (int w = 0; w < 3; w++)
+        var plan = Arena.OutingPlan;
+        var visited = new List<DungeonRoom>();
+        int expectedCopper = 0;
+        var expectedResources = new Dictionary<string, int>();
+        var expectedWeapons = new List<Weapon>();
+
+        for (int i = 0; i < plan.Rooms.Count; i++)
         {
-            int waveIndex = w;
-            yield return WaitUntilUnscaled(() => Arena.OutingWaveIndex == waveIndex && Arena.Enemies.Exists(e => e && !e.Ally && e.Alive), 10, $"wave {w + 1} hostiles appear");
-            if (w == 2) Assert.AreEqual(WaveKind.Boss, Arena.Wave);
+            var room = Arena.CurrentRoom;
+            Assert.IsNotNull(room);
+            Assert.AreEqual(i, Arena.OutingRoomIndex);
+            visited.Add(room);
 
-            float waveTimeout = Time.unscaledTime + 15;
-            while (Arena.Enemies.Exists(e => e && !e.Ally && e.Alive))
+            switch (room.Kind)
             {
-                if (Time.unscaledTime > waveTimeout) Assert.Fail($"timed out clearing wave {w + 1}");
-                foreach (var e in Arena.Enemies.ToArray())
-                {
-                    if (!e || e.Ally || !e.Alive || e.State is EnemyState.Spawning or EnemyState.Dodge) continue;
-                    e.TakeBlow(new Blow(99999, DamageKind.Blunt, Element.None, 0, 2, false, 0), e.transform.position - e.Facing, false);
-                }
-                yield return null;
+                case DungeonRoomKind.Entrance:
+                    Assert.IsTrue(Arena.OutingGateOpen);
+                    break;
+                case DungeonRoomKind.Combat:
+                case DungeonRoomKind.Boss:
+                    Assert.IsFalse(Arena.OutingGateOpen);
+                    Arena.ClearRoomForTest();
+                    Assert.IsTrue(Arena.OutingGateOpen);
+                    break;
+                case DungeonRoomKind.Safe:
+                    Assert.IsTrue(Arena.OutingGateOpen);
+                    Arena.InteractForTest();
+                    break;
+                case DungeonRoomKind.Chest:
+                    Assert.IsTrue(Arena.OutingGateOpen);
+                    Arena.InteractForTest();
+                    Assert.IsTrue(Arena.Notes.Any(n => n.Contains(DisplayText.Of(room.Loot.Rarity))),
+                        $"expected chest note with rarity {DisplayText.Of(room.Loot.Rarity)}");
+                    expectedCopper += room.Loot.Copper;
+                    foreach (var (id, units) in room.Loot.Resources)
+                        expectedResources[id] = (expectedResources.TryGetValue(id, out int had) ? had : 0) + units;
+                    if (room.Loot.Weapon != null) expectedWeapons.Add(room.Loot.Weapon);
+                    break;
+                case DungeonRoomKind.Core:
+                    Arena.InteractForTest();
+                    break;
             }
-            if (w < 2)
-                yield return WaitUntilUnscaled(() => Arena.WaveCleared, 5, $"wave {w + 1} cleared");
+
+            if (room.Kind != DungeonRoomKind.Core)
+                Arena.EnterNextRoomForTest();
         }
 
-        yield return WaitUntilUnscaled(() => Arena.OutingWon, 5, "outing ends won after the boss wave");
+        yield return WaitUntilUnscaled(() => Arena.OutingWon, 2f, "outing ends won after taking core");
         Assert.IsTrue(Arena.OutingWon);
         Assert.IsFalse(Arena.OutingLost);
-        Assert.AreEqual(2, Arena.OutingWaveIndex);
-        Assert.AreEqual(3, Arena.OutingWaveCount);
+        CollectionAssert.AreEqual(plan.Rooms, visited);
+
+        Assert.AreEqual(expectedCopper, Arena.OutingHaul.Copper);
+        foreach (var pair in expectedResources)
+        {
+            Assert.IsTrue(Arena.OutingHaul.Resources.ContainsKey(pair.Key));
+            Assert.GreaterOrEqual(Arena.OutingHaul.Resources[pair.Key], pair.Value);
+        }
+        CollectionAssert.AreEqual(expectedWeapons, Arena.OutingHaul.Weapons);
+
+        yield return WaitUntilUnscaled(() => Outing.PendingReturn != null, OutingTuning.ReturnDelaySeconds + 2f, "pending return populated");
+        Assert.IsTrue(Outing.PendingReturn.Won);
+        Assert.AreSame(Arena.OutingHaul, Outing.PendingReturn.Haul);
     }
 
     [UnityTest]
-    public IEnumerator OutingEndsLostWhenPlayerDies()
+    public IEnumerator SafeRoomRestHealsPlayerAndCompanionOnceAndSecondCallDoesNothing()
+    {
+        int seed = FindSeedWith(p => p.Rooms.Exists(r => r.Kind == DungeonRoomKind.Safe));
+        yield return BootWithOuting(SampleOuting(seed));
+
+        var plan = Arena.OutingPlan;
+        int safeIndex = plan.Rooms.FindIndex(r => r.Kind == DungeonRoomKind.Safe);
+        Assert.Greater(safeIndex, 1, "safe room follows at least one combat room");
+
+        bool companionDamaged = false;
+        for (int i = 0; i < safeIndex; i++)
+        {
+            var room = Arena.CurrentRoom;
+            if (room.Kind is DungeonRoomKind.Combat or DungeonRoomKind.Boss)
+            {
+                if (!companionDamaged)
+                {
+                    var hostile = Arena.Enemies.Find(e => e && !e.Ally && e.Alive);
+                    Assert.IsNotNull(hostile);
+                    Arena.Party[0].TakeBlow(new Blow(25, DamageKind.Blunt, Element.None, 0, 2, false, 0),
+                        Arena.Party[0].transform.position - Arena.Party[0].Facing, false, by: hostile);
+                    Assert.Less(Arena.Party[0].Health, Arena.Party[0].MaxHealth);
+                    companionDamaged = true;
+                }
+                Arena.ClearRoomForTest();
+            }
+            Arena.EnterNextRoomForTest();
+        }
+
+        Assert.AreEqual(DungeonRoomKind.Safe, Arena.CurrentRoom.Kind);
+        Assert.Less(Arena.Party[0].Health, Arena.Party[0].MaxHealth, "companion kept damage into safe room");
+
+        var hit = new EnemyAttack { Id = "test_dmg", Damage = 30, Unblockable = true };
+        Player.ReceiveAttack(null, hit, hit.Damage, false, Player.transform.position + Player.Forward);
+        Assert.Less(Player.Health, Player.MaxHealth);
+
+        Arena.InteractForTest();
+        Assert.AreEqual(Player.MaxHealth, Player.Health, 1e-3f);
+        Assert.AreEqual(Arena.Party[0].MaxHealth, Arena.Party[0].Health, 1e-3f);
+
+        // Second interaction at the same campfire changes nothing.
+        var hitAgain = new EnemyAttack { Id = "test_dmg_2", Damage = 15, Unblockable = true };
+        Player.ReceiveAttack(null, hitAgain, hitAgain.Damage, false, Player.transform.position + Player.Forward);
+        float damagedHealth = Player.Health;
+        Assert.Less(damagedHealth, Player.MaxHealth);
+
+        Arena.InteractForTest();
+        Assert.AreEqual(damagedHealth, Player.Health, 1e-3f);
+    }
+
+    [UnityTest]
+    public IEnumerator CombatRoomGateIsClosedWhileHostileLivesAndOpenAfterClearRoomForTest()
     {
         yield return BootWithOuting(SampleOuting());
+
+        Assert.AreEqual(DungeonRoomKind.Entrance, Arena.CurrentRoom.Kind);
+        Assert.IsTrue(Arena.OutingGateOpen);
+        Arena.EnterNextRoomForTest();
+
+        Assert.AreEqual(DungeonRoomKind.Combat, Arena.CurrentRoom.Kind);
+        Assert.IsTrue(Arena.Enemies.Exists(e => e && !e.Ally && e.Alive));
+        Assert.IsFalse(Arena.OutingGateOpen);
+
+        Arena.ClearRoomForTest();
+
+        Assert.IsFalse(Arena.Enemies.Exists(e => e && !e.Ally && e.Alive));
+        Assert.IsTrue(Arena.OutingGateOpen);
+    }
+
+    [UnityTest]
+    public IEnumerator PlayerDyingInCombatRoomEndsOutingLostWithEmptyHaulInReturn()
+    {
+        yield return BootWithOuting(SampleOuting());
+
+        Arena.EnterNextRoomForTest();
+        Assert.AreEqual(DungeonRoomKind.Combat, Arena.CurrentRoom.Kind);
+
+        // Put something in the haul first to verify defeat discards it.
+        Arena.OutingHaul.Copper += 40;
+        Arena.OutingHaul.AddResource("gel_slime", 2);
 
         var lethal = new EnemyAttack { Id = "test_lethal", Damage = 99999, Unblockable = true };
         Player.ReceiveAttack(null, lethal, lethal.Damage, false, Player.transform.position + Player.Forward);
 
-        yield return WaitUntilUnscaled(() => Arena.OutingLost, 5, "outing ends lost when player dies");
+        yield return WaitUntilUnscaled(() => Arena.OutingLost, 2f, "outing ends lost when player dies");
         Assert.IsTrue(Arena.OutingLost);
         Assert.IsFalse(Arena.OutingWon);
         Assert.AreEqual(1, Arena.Deaths);
+
+        yield return WaitUntilUnscaled(() => Outing.PendingReturn != null, OutingTuning.ReturnDelaySeconds + 2f, "pending return populated after defeat");
+        Assert.IsFalse(Outing.PendingReturn.Won);
+        Assert.IsFalse(Outing.PendingReturn.Abandoned);
+        Assert.IsTrue(Outing.PendingReturn.Haul.IsEmpty);
+    }
+
+    [UnityTest]
+    public IEnumerator CompanionsKeepDamageFromOneRoomToNext()
+    {
+        yield return BootWithOuting(SampleOuting());
+
+        Arena.EnterNextRoomForTest();
+        Assert.AreEqual(DungeonRoomKind.Combat, Arena.CurrentRoom.Kind);
+
+        var hostile = Arena.Enemies.Find(e => e && !e.Ally && e.Alive);
+        Assert.IsNotNull(hostile);
+        var companion = Arena.Party[0];
+        companion.TakeBlow(new Blow(25, DamageKind.Blunt, Element.None, 0, 2, false, 0),
+            companion.transform.position - companion.Facing, false, by: hostile);
+        float damagedHealth = companion.Health;
+        Assert.Less(damagedHealth, companion.MaxHealth);
+
+        Arena.ClearRoomForTest();
+        Arena.EnterNextRoomForTest();
+
+        Assert.AreEqual(damagedHealth, Arena.Party[0].Health, 1e-4f);
+    }
+
+    [UnityTest]
+    public IEnumerator NpcPartyPlaysDungeonsForTheAuthor()
+    {
+        const float RoomGameTimeCap = 180f;
+        const float TimeScale = 3f;
+        // The party's level can be raised for a second measurement without editing the test.
+        int partyLevel = int.TryParse(System.Environment.GetEnvironmentVariable("GREMIO_PARTY_LEVEL"), out int envLevel) ? envLevel : 8;
+        double[] difficulties = { 0.8, 1.0, 1.3 };
+        int[] seeds = { 11, 12 };
+
+        string logPath = Path.Combine(Directory.GetCurrentDirectory(), "Logs", "mazmorra_prueba.txt");
+        Directory.CreateDirectory(Path.GetDirectoryName(logPath));
+
+        int reportsWritten = 0;
+        int runIndex = 0;
+
+        try
+        {
+            foreach (double difficulty in difficulties)
+            {
+                foreach (int seed in seeds)
+                {
+                    runIndex++;
+                    Time.timeScale = 1;
+                    var party = new[]
+                    {
+                        new Adventurer("Guerrero", Rank.F) { Class = AdventurerClass.Warrior, Level = partyLevel },
+                        new Adventurer("Tirador", Rank.F) { Class = AdventurerClass.Marksman, Level = partyLevel },
+                        new Adventurer("Hechicero", Rank.F) { Class = AdventurerClass.Sorcerer, Level = partyLevel },
+                    };
+                    var mission = new Mission($"Prueba {difficulty:0.0} #{seed}", Rank.F, true, 400, difficulty);
+                    var outing = new Outing(mission, party, seed);
+
+                    yield return BootWithOuting(outing);
+                    Arena.Spectate = true;
+
+                    var sb = new StringBuilder();
+                    sb.AppendLine($"=== Salida {runIndex}/6 | nivel del grupo {partyLevel} | dificultad {difficulty:0.0} | semilla {seed} ===");
+                    sb.AppendLine(Arena.OutingPlan.Describe());
+
+                    bool wiped = false;
+                    float totalStartGameTime = Time.time;
+                    Time.timeScale = TimeScale;
+
+                    for (int i = 0; i < Arena.OutingRoomCount && !wiped; i++)
+                    {
+                        var room = Arena.CurrentRoom;
+                        float roomStartGameTime = Time.time;
+                        var fallenBefore = new HashSet<Adventurer>(Arena.OutingFallen);
+
+                        if (room.Kind is DungeonRoomKind.Combat or DungeonRoomKind.Boss)
+                        {
+                            while (!Arena.OutingGateOpen)
+                            {
+                                bool anyAlive = Array.Exists(Arena.Party, c => c && c.Alive);
+                                if (!anyAlive || Time.time - roomStartGameTime >= RoomGameTimeCap)
+                                {
+                                    wiped = true;
+                                    break;
+                                }
+                                yield return null;
+                            }
+                        }
+                        else if (room.Kind is DungeonRoomKind.Safe or DungeonRoomKind.Chest or DungeonRoomKind.Core)
+                        {
+                            Arena.InteractForTest();
+                        }
+
+                        float roomDuration = Time.time - roomStartGameTime;
+                        var shares = new string[Arena.Party.Length];
+                        for (int p = 0; p < Arena.Party.Length; p++)
+                        {
+                            var c = Arena.Party[p];
+                            float share = c && c.MaxHealth > 0 ? Mathf.Max(0f, c.Health) / c.MaxHealth : 0f;
+                            shares[p] = $"{(c ? c.Name : party[p].Name)}={share:P0}";
+                        }
+
+                        var fellHere = new List<string>();
+                        foreach (var adv in Arena.OutingFallen)
+                            if (!fallenBefore.Contains(adv)) fellHere.Add(adv.Name);
+
+                        sb.AppendLine($"  Sala {room.Index} ({room.Kind}): {roomDuration:0.00} s | salud: {string.Join(", ", shares)} | caídos: {(fellHere.Count > 0 ? string.Join(", ", fellHere) : "ninguno")}");
+
+                        if (!wiped && room.Kind != DungeonRoomKind.Core)
+                            Arena.EnterNextRoomForTest();
+                    }
+
+                    float totalGameTime = Time.time - totalStartGameTime;
+                    Time.timeScale = 1;
+
+                    var haulParts = new List<string> { $"cobre={Arena.OutingHaul.Copper}" };
+                    foreach (var pair in Arena.OutingHaul.Resources)
+                        haulParts.Add($"{pair.Value}x {pair.Key}");
+                    foreach (var w in Arena.OutingHaul.Weapons)
+                        haulParts.Add($"{DisplayText.WeaponName(w)} [{DisplayText.Of(w.Rarity)}]");
+
+                    sb.AppendLine($"Resultado: {(wiped ? "DERROTA (wipe)" : "GANADA")} | tiempo total: {totalGameTime:0.00} s | botín: {string.Join(", ", haulParts)}");
+                    sb.AppendLine();
+
+                    File.AppendAllText(logPath, sb.ToString(), Encoding.UTF8);
+                    reportsWritten++;
+                }
+            }
+        }
+        finally
+        {
+            Time.timeScale = 1;
+        }
+
+        Assert.AreEqual(6, reportsWritten);
+        Assert.IsTrue(File.Exists(logPath));
     }
 }

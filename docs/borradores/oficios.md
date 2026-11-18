@@ -272,3 +272,12 @@ Solo para jugadores con licencia de Aventurero (decidido).
 - **Animaciones**: forjar, cocinar, curtir, minar y talar necesitan clips de primera persona (brazos y herramienta). Propuesta barata: un clip genérico de "trabajar en un banco" y uno de "golpear con herramienta" (martillo, pico, hacha), cambiando la herramienta. Total ~3 clips para todos los oficios.
 - **El recepcionista como oficio**: DISENO.md lo pone como personal contratado. Aquí gana sueldo del Jefe; no necesita licencia. Si un jugador puede ser recepcionista de un gremio ajeno, hace falta definir permisos (fase online).
 - **Fatiga**: los números de §8.2 son los que sostienen la curva de `enemigos.md`. Si se cambian unos, hay que cambiar los otros.
+
+---
+
+## 10. Cambio de modelo: recolección general y trabajos principales (dictado del autor, 2026-11-19)
+Reemplaza la regla del punto 1 ('un oficio principal a velocidad completa; los demás a ×0,25 y con tope en Oficial').
+- **Recolección**: talar, minar, pescar y parecidos son un solo trabajo general que cualquiera puede hacer. No se 'aprende': subir de nivel solo aumenta la velocidad. Hace falta la herramienta (el minero lleva un pico en la mochila). Minero deja de ser un oficio de la tabla del punto 2.
+- **Trabajos principales**: los que producen algo (dagas, arcos, comida, pociones...). Cualquier personaje puede hacer cualquiera desde nivel 1: un pan en una fogata, una daga común. Se sube de nivel practicando ese trabajo, así que cada uno se especializa en uno y el resto queda en nivel 1. Piden aprender y tener los materiales.
+- A revisar con este cambio: los exámenes de grado, el tope de materiales por grado y el multiplicador por vender a otros jugadores siguen teniendo sentido; el límite a un solo oficio ya no.
+- En la cueva: vetas de cobre, hierro y carbón. Recursos agregados a `Narrativa.json` con su rareza: mineral de cobre (común), carbón (común); el mineral de hierro ya existía (poco común).

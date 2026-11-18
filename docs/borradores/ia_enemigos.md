@@ -328,3 +328,41 @@ Dicho por el autor tras probar el duelo de la arena: lo que se mejora en la IA v
 - Las mejoras hechas para el duelo no deben quedar solo para duelistas. Ya son generales: no dar pasos contra la pared, disparar acorralado, esquivar disparos (quien puede esquivar, según su pericia).
 - Siguen solo en duelos, a revisar: paso rápido ofensivo, elección entre básicos y pesado, guardia contra básicos por pericia, escudo que frena disparos por probabilidad.
 - Falta: que los slimes puedan esquivar (hoy su cuerpo no tiene esa respuesta) y un perfil de "qué tan evasiva es" por especie.
+
+## Conciencia de la pelea: percepción, puntaje y tácticas (acordado con el autor el 2026-11-18; muy necesario, para más adelante; sin construir)
+Motivo: en la salida del Jefe, atraer al jefe mientras dos compañeros le pegan por la espalda lo vuelve trivial. Hoy todo enemigo elige al más cercano y la pericia no interviene en a quién atacar.
+
+Tres piezas, todas en las reglas puras y válidas para enemigos, compañeros y duelistas:
+1. **Percepción**: cada NPC guarda una ficha corta de cada combatiente que ve: distancia, si le da la espalda, vida que le queda, daño que me hizo, cuánto de mis golpes le entra, si castea, si está ocupado o solo. La pericia decide qué tan completa y fresca es la ficha.
+2. **Decisión por puntaje con compromiso**: blancos y tácticas reciben puntos según la ficha, con pesos por banda. Una vez elegido un blanco, lo mantiene unos segundos; solo cambia antes por un golpe muy fuerte. Sin compromiso, un Instintivo golpeado por cuatro a la vez no sabría a quién pegarle (objeción del autor).
+3. **Tácticas como respuesta a lo que lee**: "mis golpes no le entran" → cambia de blanco, usa rompeguardias, un pesado, algo penetrante, o lo rodea; "me rodean" → se pone contra una pared; "está casteando" → va a cortarlo; "está por caer" → lo remata. Pericia alta: sostiene una intención unos segundos (por ejemplo matar a la Hechicera) en vez de decidir de cero cada instante.
+
+Elección de blanco por banda:
+- Bruto: el más cercano.
+- Instintivo: el que le dio el golpe más fuerte, y se queda con él unos 4 s.
+- Entrenado: el que más daño le hizo; ignora al que no logra lastimar o busca cómo penetrar su defensa (pedido del autor).
+- Veterano: además prefiere al más débil a su alcance (poca vida, lanzador o tirador sin defensa de cerca) y evita dar la espalda a dos.
+- Maestro: remata, corta casteos y se reposiciona si lo rodean.
+
+Orden propuesto: primero percepción y elección de blanco; después las tácticas; al final las intenciones sostenidas. El foco del autor está en las pericias altas.
+
+## Detección y vida pasiva de los enemigos (dictado del autor, 2026-11-19; sin construir)
+Hoy, en la cueva: un enemigo dormido despierta si el jugador o un compañero está a menos de 13 m sin roca en el medio, sin importar hacia dónde mira; o si lo lastiman; o si despierta otro de su cámara.
+
+### Lo que pidió
+- **Vida pasiva**: sin nada que hacer, los monstruos no se quedan clavados ni dan vueltas en círculo. Más adelante, actitudes: acostados, haciendo guardia, comiendo, sentados, entretenidos con algo.
+- **Vista con dirección**: ven hacia donde miran. Se puede empezar un combate por la espalda, o evitarlo del todo con sigilo. La zona de visión no tiene que ser ilógicamente corta: si el goblin puede mirar de un lado a otro, lo hace.
+- **Distracciones**, más adelante: tirar piedras, botellas y parecidos para hacer ruido, que vayan a mirar y pasar por otro lado.
+- **Sentidos según la especie**: el lobo oye y huele mejor de lo que ve.
+- **Olfato**: depende de la comida que lleve el grupo en la mochila. La carne y la comida bien cocinada atraen mucho a los lobos; un pedazo de queso o de pan, casi nada.
+- **Oído**: caminar rápido hace ruido. Las armaduras ligeras no suenan, las medianas poco o nada, las pesadas hacen el ruido de la cota chocando con todo.
+- No es detección segura: sube la **probabilidad** de que te detecten.
+- En una cueva, angosta, es normal que te detecten; en mazmorras más abiertas o en exteriores va a hacer falta sigilo para evitar peleas innecesarias.
+
+### Respuestas del autor a las dudas de detección (2026-11-19)
+- **Golpe por la espalda a quien no te vio**: crítico asegurado. Si además cae en su punto débil (espalda o cabeza, según el enemigo), el daño es masivo. Puede matar de un golpe y está bien: es uno entre todos los enemigos del lugar, y hace que jugar con sigilo sea otra estrategia válida, no solo entrar y matar. La bifurcación Asesino se especializa justo en eso.
+- **Compañeros NPC**: por ahora, para probar, imitan al jugador (se agachan y siguen su ritmo). Todavía no tienen personalidad propia. Más adelante: aunque tengan personalidades distintas, nadie empieza un combate si todos dicen que no, salvo que haya uno con ganas de pelear.
+- **Quién se entera**: depende de la especie. Un lobo aúlla y los demás lobos se acercan y vigilan hacia donde él mira, hasta detectarte. Goblins y bandidos se avisan. Un slime probablemente no tiene cómo avisar.
+- **Cuánto dura la búsqueda**: por ahora, mientras se prueba, una vez alerta no paran nunca. Meta: si lográs esconderte, revisan los lugares donde podrías estar (detrás de rocas, de árboles); si no te encuentran, al rato se aburren y se van, pero no vuelven a estar pasivos: quedan en una postura más alerta, con más chance de descubrirte, y no solo el que te persiguió sino todos, porque avisó.
+- **Qué se construye ahora**: vista con cono, oído por movimiento y los tres estados. Olfato y ruido de armadura quedan anotados para cuando existan comida en la mochila y armaduras.
+- Lectura de la sesión, a confirmar: existe una postura agachada de sigilo (el autor dijo que los compañeros 'te siguen agachados'), no solo caminar despacio.

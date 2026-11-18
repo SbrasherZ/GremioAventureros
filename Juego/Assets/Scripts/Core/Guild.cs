@@ -208,6 +208,19 @@ namespace AdventurersGuild.Core
             return o;
         }
 
+        // Applies the haul brought back from a won Boss-led outing: copper to the till, resources to stock, and weapons to storage.
+        // A lost or abandoned outing applies nothing.
+        public void ApplyOutingHaul(OutingHaul haul, bool won)
+        {
+            if (!won || haul == null) return;
+            if (haul.Copper > 0) Copper += haul.Copper;
+            foreach (var pair in haul.Resources)
+                if (!string.IsNullOrEmpty(pair.Key) && pair.Value > 0)
+                    Add(Stock, pair.Key, pair.Value);
+            foreach (var w in haul.Weapons)
+                if (w != null) Storage.Add(w);
+        }
+
         void RecordOutcome(IReadOnlyList<Adventurer> party, Mission m, Outcome o)
         {
             NotePreferences(party, m, o);

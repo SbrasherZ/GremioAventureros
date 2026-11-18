@@ -9,7 +9,7 @@ namespace AdventurersGuild.Core.Tests
     {
         static readonly Species[] Common = { Species.Slime, Species.Goblin, Species.Wolf };
 
-        static string Key(EnemySpec e) => $"{e.Species}/{e.Element}/{e.Trait}/{e.Trait2}/{e.Weapon}/{e.Seed}/{e.Small}/{(e.Skills == null ? "" : string.Join(",", e.Skills.Select(s => s.Id)))}/{(e.Passives == null ? "" : string.Join(",", e.Passives))}";
+        static string Key(EnemySpec e) => $"{e.Species}/{e.Element}/{e.Trait}/{e.Trait2}/{e.Elite}/{e.Weapon}/{e.Seed}/{e.Small}/{(e.Skills == null ? "" : string.Join(",", e.Skills.Select(s => s.Id)))}/{(e.Passives == null ? "" : string.Join(",", e.Passives))}";
 
         [Test]
         public void TheSameSeedGivesTheSameEnemyAndWave()
@@ -379,6 +379,88 @@ namespace AdventurersGuild.Core.Tests
                 for (int i = 0; i < catalog.Length; i++) if (picked[i]) expected.Add(catalog[i]);
                 var actual = EnemyGenerator.Shaman(seed);
                 CollectionAssert.AreEqual(expected, actual.Skills, $"seed {seed}: skills independent of passives draw");
+            }
+        }
+
+        [Test]
+        public void ElitesMatchSpecStatsTraitsXpPericiaAndNames()
+        {
+            for (int seed = 0; seed < 50; seed++)
+            {
+                var arm = EnemyGenerator.Elite(Species.Goblin, EliteKind.Armoured, seed);
+                Assert.IsTrue(arm.Allowed, $"armoured goblin seed {seed}");
+                Assert.AreEqual(EliteKind.Armoured, arm.Elite);
+                Assert.IsTrue(arm.Has(EnemyTrait.Armoured));
+                Assert.IsFalse(arm.Has(EnemyTrait.Agile));
+                Assert.AreNotEqual(GoblinWeapon.Bow, arm.Weapon);
+                var armBase = new EnemySpec { Species = arm.Species, Weapon = arm.Weapon, Element = arm.Element, Trait = arm.Trait, Seed = arm.Seed };
+                Assert.Greater(arm.MaxHealth, armBase.MaxHealth * 2f, $"seed {seed}: armoured elite health > 2x non-elite");
+                Assert.AreEqual(armBase.Xp * EliteTuning.XpFactor, arm.Xp, $"seed {seed}: elite xp is 3x base");
+                Assert.Greater(arm.DamageFactor, armBase.DamageFactor);
+                Assert.Greater(arm.PoiseMax, armBase.PoiseMax);
+                Assert.Less(arm.MoveSpeed, armBase.MoveSpeed);
+                Assert.Greater(arm.Size, armBase.Size);
+                Assert.AreEqual(System.Math.Min(100, EnemyPericia.Roll(armBase) + EliteTuning.PericiaBonus), EnemyPericia.Roll(arm));
+                Assert.IsTrue(DisplayText.EnemyName(arm).EndsWith("acorazado de élite"), $"seed {seed}: {DisplayText.EnemyName(arm)}");
+
+                var swiftGob = EnemyGenerator.Elite(Species.Goblin, EliteKind.Swift, seed);
+                Assert.IsTrue(swiftGob.Allowed, $"swift goblin seed {seed}");
+                Assert.AreEqual(EliteKind.Swift, swiftGob.Elite);
+                Assert.IsTrue(swiftGob.Has(EnemyTrait.Agile));
+                Assert.IsFalse(swiftGob.Has(EnemyTrait.Armoured));
+                var swiftGobBase = new EnemySpec { Species = swiftGob.Species, Weapon = swiftGob.Weapon, Element = swiftGob.Element, Trait = swiftGob.Trait, Seed = swiftGob.Seed };
+                Assert.Greater(swiftGob.MoveSpeed, swiftGobBase.MoveSpeed);
+                Assert.Less(swiftGob.CooldownFactor, swiftGobBase.CooldownFactor);
+                Assert.AreEqual(swiftGobBase.Xp * EliteTuning.XpFactor, swiftGob.Xp);
+                Assert.IsTrue(DisplayText.EnemyName(swiftGob).EndsWith("veloz de élite"), $"seed {seed}: {DisplayText.EnemyName(swiftGob)}");
+
+                var swiftWolf = EnemyGenerator.Elite(Species.Wolf, EliteKind.Swift, seed);
+                Assert.IsTrue(swiftWolf.Allowed, $"swift wolf seed {seed}");
+                Assert.AreEqual(EliteKind.Swift, swiftWolf.Elite);
+                Assert.IsTrue(swiftWolf.Has(EnemyTrait.Agile));
+                Assert.IsFalse(swiftWolf.Has(EnemyTrait.Armoured));
+                var swiftWolfBase = new EnemySpec { Species = swiftWolf.Species, Element = swiftWolf.Element, Trait = swiftWolf.Trait, Seed = swiftWolf.Seed };
+                Assert.Greater(swiftWolf.MoveSpeed, swiftWolfBase.MoveSpeed);
+                Assert.Less(swiftWolf.CooldownFactor, swiftWolfBase.CooldownFactor);
+                Assert.AreEqual(swiftWolfBase.Xp * EliteTuning.XpFactor, swiftWolf.Xp);
+                Assert.IsTrue(DisplayText.EnemyName(swiftWolf).EndsWith("veloz de élite"), $"seed {seed}: {DisplayText.EnemyName(swiftWolf)}");
+            }
+
+            Assert.Throws<System.ArgumentException>(() => EnemyGenerator.Elite(Species.Wolf, EliteKind.Armoured, 1));
+            Assert.Throws<System.ArgumentException>(() => EnemyGenerator.Elite(Species.Slime, EliteKind.Swift, 1));
+        }
+
+        [Test]
+        public void EliteNoneLeavesFiftySeededGoblinsUntouched()
+        {
+            for (int seed = 0; seed < 50; seed++)
+            {
+                var generated = EnemyGenerator.Generate(Species.Goblin, seed);
+                var withoutField = new EnemySpec
+                {
+                    Species = generated.Species,
+                    Weapon = generated.Weapon,
+                    Element = generated.Element,
+                    Trait = generated.Trait,
+                    Seed = generated.Seed,
+                };
+                var explicitNone = new EnemySpec
+                {
+                    Species = generated.Species,
+                    Weapon = generated.Weapon,
+                    Element = generated.Element,
+                    Trait = generated.Trait,
+                    Seed = generated.Seed,
+                    Elite = EliteKind.None,
+                };
+
+                Assert.AreEqual(EliteKind.None, generated.Elite);
+                Assert.AreEqual(withoutField.MaxHealth, generated.MaxHealth, 1e-6f);
+                Assert.AreEqual(withoutField.Xp, generated.Xp);
+                Assert.AreEqual(EnemyPericia.Roll(withoutField), EnemyPericia.Roll(generated));
+                Assert.AreEqual(withoutField.MaxHealth, explicitNone.MaxHealth, 1e-6f);
+                Assert.AreEqual(withoutField.Xp, explicitNone.Xp);
+                Assert.AreEqual(EnemyPericia.Roll(withoutField), EnemyPericia.Roll(explicitNone));
             }
         }
     }

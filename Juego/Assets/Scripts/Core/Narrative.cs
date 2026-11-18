@@ -50,7 +50,7 @@ namespace AdventurersGuild.Core
     public class Place { public string Kind, Ranks, Name, Drop; public bool Night; }
     public class Enemy { public string Ranks, One, The, Many, TheMany, Drop; public bool Night; } // "un lobo", "el lobo", "lobos", "los lobos"
     // A named resource the guild sells to the Crown: "piel de lobo" / "pieles de lobo", and what the Crown pays per unit.
-    public class Resource { public string Id, Unit, Units; public int Price; }
+    public class Resource { public string Id, Unit, Units; public int Price; public Rarity Rarity; public bool Trivial; }
 
     // Everything the writers edit: traits, report templates, hall chatter, places, enemies and the resources they leave.
     // Plain data, read from JSON.

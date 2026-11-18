@@ -11,6 +11,9 @@ namespace AdventurersGuild.Core
     // Cowardly flees when hurt and calls another; Brutish is bigger, slower and hits harder.
     public enum EnemyTrait { None, Agile, Armoured, Cowardly, Brutish }
 
+    // A step between a common minion and a boss: Armoured (slow, hard to stagger) or Swift (fast, aggressive).
+    public enum EliteKind { None, Armoured, Swift }
+
     // What a goblin carries: each has its own short combo. The chief always carries a mace and a shield.
     public enum GoblinWeapon { None, Club, Spear, Daggers, Bow, Focus }
 
@@ -67,6 +70,20 @@ namespace AdventurersGuild.Core
         };
     }
 
+    // Balance numbers for elite enemies: a step between a common minion and a boss.
+    public static class EliteTuning
+    {
+        public const float HealthFactor = 2.2f;
+        public const float DamageFactor = 1.25f;
+        public const float PoiseFactor = 1.5f;
+        public const float SwiftMoveSpeedFactor = 1.35f;
+        public const float SwiftCooldownFactor = 0.75f;
+        public const float ArmouredMoveSpeedFactor = 0.9f;
+        public const int XpFactor = 3;
+        public const float SizeFactor = 1.15f;
+        public const int PericiaBonus = 15;
+    }
+
     public sealed class SpeciesData
     {
         public Species Species;
@@ -82,12 +99,14 @@ namespace AdventurersGuild.Core
         public Species Species;
         public Element Element;
         public EnemyTrait Trait, Trait2; // Trait2 only on a boss
+        public EliteKind Elite;
         public GoblinWeapon Weapon;
         public int Seed;
         public bool Small; // a slime split from a big one
         public Duelist Duelist; // an adventurer in the arena's duel: a goblin's moves with its own stats and Pericia
         public SkillRecipe[] Skills; // the shaman's known spells (null for everything else)
         public PassiveId[] Passives; // the shaman's passives (null for everything else)
+        public int? Pericia; // optional override (1..100, e.g. set by DungeonDirector on the boss); null keeps EnemyPericia.Roll's default roll
 
         SkillRecipe[] cachedSkills;
         PassiveId[] cachedPassives;
@@ -119,9 +138,10 @@ namespace AdventurersGuild.Core
         public bool IsBoss => Species == Species.HobgoblinChief;
 
         public float MaxHealth => Duelist != null ? StatRules.MaxHealth(Duelist.Stats) : Data.Health * (Has(EnemyTrait.Agile) ? 0.8f : 1) * (Has(EnemyTrait.Armoured) ? 1.4f : 1)
-            * (Has(EnemyTrait.Brutish) ? 1.4f : 1) * (Small ? 0.35f : 1);
+            * (Has(EnemyTrait.Brutish) ? 1.4f : 1) * (Small ? 0.35f : 1) * (Elite != EliteKind.None ? EliteTuning.HealthFactor : 1);
         // A duelist's poise grows with its potency, as its foe's blows do (both are of one level).
-        public float PoiseMax => Duelist != null ? Data.Poise * DamageFactor : Data.Poise * (Has(EnemyTrait.Armoured) ? 1.5f : 1) * (Has(EnemyTrait.Brutish) ? 1.5f : 1) * (Small ? 0.5f : 1);
+        public float PoiseMax => Duelist != null ? Data.Poise * DamageFactor : Data.Poise * (Has(EnemyTrait.Armoured) ? 1.5f : 1) * (Has(EnemyTrait.Brutish) ? 1.5f : 1) * (Small ? 0.5f : 1)
+            * (Elite != EliteKind.None ? EliteTuning.PoiseFactor : 1);
         public float MaxVigor => Duelist != null ? StatRules.MaxVigor(Duelist.Stats) : Data.Vigor * Size; // a bigger body has more breath
         // The cheapest first step of its combos: with less vigor than this it can start no attack (EnemyMind.Pace).
         public float OpenerVigor
@@ -134,13 +154,17 @@ namespace AdventurersGuild.Core
             }
         }
         public float MoveSpeed => Data.MoveSpeed * (Has(EnemyTrait.Agile) ? 1.25f : 1) * (Has(EnemyTrait.Armoured) ? 0.8f : 1)
-            * (Has(EnemyTrait.Brutish) ? 0.9f : 1) * (Element == Element.Ice ? 0.85f : 1) * (Small ? 1.2f : 1);
-        public float DamageFactor => Duelist != null ? StatRules.Potency(Duelist.Stats.E(Duelist.MainStat)) : (Has(EnemyTrait.Brutish) ? 1.4f : 1) * (Small ? 0.5f : 1);
+            * (Has(EnemyTrait.Brutish) ? 0.9f : 1) * (Element == Element.Ice ? 0.85f : 1) * (Small ? 1.2f : 1)
+            * (Elite == EliteKind.Swift ? EliteTuning.SwiftMoveSpeedFactor : Elite == EliteKind.Armoured ? EliteTuning.ArmouredMoveSpeedFactor : 1);
+        public float DamageFactor => Duelist != null ? StatRules.Potency(Duelist.Stats.E(Duelist.MainStat)) : (Has(EnemyTrait.Brutish) ? 1.4f : 1) * (Small ? 0.5f : 1)
+            * (Elite != EliteKind.None ? EliteTuning.DamageFactor : 1);
         public float WindupFactor => Has(EnemyTrait.Brutish) ? 1.25f : 1;     // brutes are slower to swing
         public float WindupShift => Element == Element.Lightning ? -0.1f : 0;  // lightning strikes sooner
-        public float CooldownFactor => Element == Element.Fire ? 0.8f : 1;     // fire is more aggressive
+        public float CooldownFactor => (Element == Element.Fire ? 0.8f : 1)     // fire is more aggressive
+            * (Elite == EliteKind.Swift ? EliteTuning.SwiftCooldownFactor : 1);
         public float Size => (Has(EnemyTrait.Brutish) ? 1.3f : 1) * (Has(EnemyTrait.Agile) ? 0.9f : 1) * (Small ? 0.6f : 1)
-            * (Species == Species.Slime && Has(EnemyTrait.Brutish) ? 1.2f : 1);
+            * (Species == Species.Slime && Has(EnemyTrait.Brutish) ? 1.2f : 1)
+            * (Elite != EliteKind.None ? EliteTuning.SizeFactor : 1);
 
         // Weight in kg (CombatTuning, "Weight and shoving"): the species' (body and gear) scaled by its size, more with armour.
         public float Weight => Data.Weight * Size * (Has(EnemyTrait.Armoured) ? CombatTuning.ArmouredWeightFactor : 1);
@@ -200,7 +224,8 @@ namespace AdventurersGuild.Core
                 if (Small) return EnemyCatalog.SmallSlimeXp;
                 double bonus = 0;
                 foreach (var f in Features()) bonus += EnemyCatalog.XpBonus(f);
-                return (int)Math.Round(Data.Xp * (1 + bonus), MidpointRounding.AwayFromZero);
+                int baseXp = (int)Math.Round(Data.Xp * (1 + bonus), MidpointRounding.AwayFromZero);
+                return Elite != EliteKind.None ? baseXp * EliteTuning.XpFactor : baseXp;
             }
         }
 
@@ -436,6 +461,12 @@ namespace AdventurersGuild.Core
             if (e.Trait2 != EnemyTrait.None && !e.IsBoss) return false;            // two traits only on a boss
             if (e.Species == Species.Goblin && e.Weapon == GoblinWeapon.None) return false; // goblins always carry something
             if (e.Small && e.Species != Species.Slime) return false;
+            if (e.Elite != EliteKind.None)
+            {
+                if (e.Species != Species.Goblin && e.Species != Species.Wolf) return false;
+                if (e.Elite == EliteKind.Armoured && e.Trait != EnemyTrait.Armoured) return false;
+                if (e.Elite == EliteKind.Swift && e.Trait != EnemyTrait.Agile) return false;
+            }
             var features = new List<Feature>(e.Features());
             foreach (var (a, b, _) in Forbidden)
                 if (features.Contains(a) && features.Contains(b)) return false;
@@ -462,6 +493,40 @@ namespace AdventurersGuild.Core
                 if (e.Allowed) return e;
             }
             return new EnemySpec { Species = species, Seed = seed, Weapon = species == Species.Goblin ? GoblinWeapon.Club : GoblinWeapon.None };
+        }
+
+        // An elite enemy: Goblin (Armoured or Swift) or Wolf (Swift only), always carrying its kind's trait and optionally an element.
+        public static EnemySpec Elite(Species species, EliteKind kind, int seed)
+        {
+            if (kind == EliteKind.None) return Generate(species, seed);
+            if (species != Species.Goblin && species != Species.Wolf)
+                throw new ArgumentException($"Elites only exist for Goblin and Wolf, got {species}.", nameof(species));
+            if (species == Species.Wolf && kind != EliteKind.Swift)
+                throw new ArgumentException("Wolf elites can only be Swift.", nameof(kind));
+
+            EnemyTrait forcedTrait = kind == EliteKind.Armoured ? EnemyTrait.Armoured : EnemyTrait.Agile;
+            var r = new Random(seed);
+            for (int attempt = 0; attempt < 32; attempt++)
+            {
+                var e = new EnemySpec
+                {
+                    Species = species,
+                    Elite = kind,
+                    Trait = forcedTrait,
+                    Seed = seed,
+                };
+                if (r.NextDouble() < ElementChance) e.Element = (Element)(1 + r.Next(4));
+                if (species == Species.Goblin) e.Weapon = PackWeapons[r.Next(PackWeapons.Length)];
+                if (e.Allowed) return e;
+            }
+            return new EnemySpec
+            {
+                Species = species,
+                Elite = kind,
+                Trait = forcedTrait,
+                Seed = seed,
+                Weapon = species == Species.Goblin ? GoblinWeapon.Club : GoblinWeapon.None,
+            };
         }
 
         // The boss: armoured by nature, sometimes with an element.

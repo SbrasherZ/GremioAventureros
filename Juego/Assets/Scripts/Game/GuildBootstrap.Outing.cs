@@ -281,7 +281,7 @@ public partial class GuildBootstrap
         if (ret.Abandoned)
         {
             AdvanceDay((float)ret.ElapsedSeconds, keep: mission);
-            Log($"Salida en persona · {mission.Name} · abandonada (el contrato vuelve al tablón)");
+            Log($"Salida en persona · {mission.Name} · abandonada (el contrato vuelve al tablón; se pierde el botín recogido)");
             banner = $"SALIDA ABANDONADA\n{mission.Name} vuelve al tablón";
             bannerUntil = Time.unscaledTime + 5f;
             Save();
@@ -322,12 +322,37 @@ public partial class GuildBootstrap
                 }
                 Log(line);
             }
+            Log("   El núcleo se entrega a la Corona");
+            guild.ApplyOutingHaul(ret.Haul, true);
+            if (ret.Haul != null)
+            {
+                if (ret.Haul.Copper > 0)
+                    Log($"   Botín en cobre: +{Currency.Format(ret.Haul.Copper)} a la caja del gremio");
+                if (ret.Haul.Resources.Count > 0)
+                {
+                    var resParts = new List<string>(ret.Haul.Resources.Count);
+                    foreach (var pair in ret.Haul.Resources)
+                    {
+                        var res = narrative?.FindResource(pair.Key);
+                        string label = res != null ? (pair.Value == 1 ? res.Unit : res.Units) : pair.Key;
+                        resParts.Add($"{pair.Value} {label}");
+                    }
+                    Log($"   Recursos al almacén: {string.Join(", ", resParts)}");
+                }
+                if (ret.Haul.Weapons.Count > 0)
+                {
+                    var weaponParts = new List<string>(ret.Haul.Weapons.Count);
+                    foreach (var w in ret.Haul.Weapons)
+                        weaponParts.Add($"{DisplayText.WeaponName(w)} [{DisplayText.Of(w.Rarity)}]");
+                    Log($"   Armas al almacén: {string.Join(", ", weaponParts)}");
+                }
+            }
             banner = $"¡CONTRATO CUMPLIDO!\n{mission.Name} · +{Currency.Format(outcome.Profit)} al gremio";
             bannerUntil = Time.unscaledTime + 6f;
         }
         else
         {
-            Log($"Salida en persona · {mission.Name} · {DisplayText.Of(outcome.Result)} · sin paga ni botín (reputación {outcome.Reputation})");
+            Log($"Salida en persona · {mission.Name} · {DisplayText.Of(outcome.Result)} · sin paga ni botín (reputación {outcome.Reputation}); se pierde el botín recogido");
             foreach (var a in partyOut)
                 Log(fallen.Contains(a) ? $"   {a.Name}: cayó en combate y vuelve sin experiencia" : $"   {a.Name}: vuelve sin experiencia");
             banner = $"DERROTA\n{mission.Name} · sin paga ni botín";

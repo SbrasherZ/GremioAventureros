@@ -12,6 +12,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
 {
     public const string SceneName = "Arena", GuildScene = "SampleScene";
     public const float Half = 10.5f; // half size of the fighting floor; props stand between it and the walls
+    public static bool OutingUsesCave = true;
+    public static bool CaveFullyLitForTest;
     const int Tokens = 2;            // enemies that may be attacking at once
     static readonly Vector3 PlayerStart = new Vector3(0, 0, -6.5f);
 
@@ -31,21 +33,55 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     public bool ShowNumbers;
     public int LoadoutIndex { get; private set; }
     public int Variant { get; private set; }
-    enum OutingState { None, Fighting, WaveBreak, Won, Lost, Abandoned }
+    enum OutingState { None, RoomActive, RoomTransition, Won, Lost, Abandoned }
 
     public Outing ActiveOuting { get; private set; }
-    public int OutingWaveIndex { get; private set; }
-    public int OutingWaveCount => outingWaves?.Length ?? 0;
+    public DungeonPlan OutingPlan { get; private set; }
+    public int OutingRoomIndex { get; private set; }
+    public int OutingRoomCount => OutingPlan?.Rooms.Count ?? 0;
+    public DungeonRoom CurrentRoom => OutingPlan != null && OutingRoomIndex >= 0 && OutingRoomIndex < OutingPlan.Rooms.Count ? OutingPlan.Rooms[OutingRoomIndex] : null;
+    public bool OutingGateOpen { get; private set; }
+    public OutingHaul OutingHaul { get; private set; } = new OutingHaul();
+    public bool Spectate;
+    public bool StayInArenaOnReturnForTest;
+    public bool PlayerSneakingForTest;
+    public bool ControlsHelpOpen { get; private set; } = true;
     public bool OutingWon => outingState == OutingState.Won;
     public bool OutingLost => outingState == OutingState.Lost;
     public bool OutingEnded => outingState is OutingState.Won or OutingState.Lost or OutingState.Abandoned;
     public IReadOnlyList<Adventurer> OutingFallen => outingFallen;
+    public Awareness HighestPlayerPerception
+    {
+        get
+        {
+            var highest = Awareness.Calm;
+            for (int i = 0; i < Enemies.Count; i++)
+            {
+                var e = Enemies[i];
+                if (!e || !e.Alive || e.Ally || e.Dueling) continue;
+                var p = e.PerceptionOfPlayer;
+                if (p == Awareness.Alert) return Awareness.Alert;
+                if (p == Awareness.Suspicious) highest = Awareness.Suspicious;
+            }
+            return highest;
+        }
+    }
+    public bool AllHostilesDormantForTest
+    {
+        get
+        {
+            foreach (var e in Enemies)
+                if (e && e.Alive && !e.Ally && !e.Dueling && !e.Dormant) return false;
+            return true;
+        }
+    }
 
     public event Action<ArenaEnemy> EnemyKilled;
     float restartAt = -1;
     OutingState outingState;
-    WaveKind[] outingWaves;
-    float outingStartUnscaled, nextOutingStepAt;
+    NarrativeData narrative = NarrativeData.Empty;
+    float outingStartUnscaled, nextOutingStepAt, coreHoldTime, secretHoldTime;
+    bool roomCleared, propUsed;
     readonly List<Adventurer> outingFallen = new List<Adventurer>();
     readonly Dictionary<ArenaEnemy, Adventurer> outingCompanions = new Dictionary<ArenaEnemy, Adventurer>();
     readonly System.Random rng = new System.Random();
@@ -63,7 +99,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     void Start()
     {
         if (Camera.main) Destroy(Camera.main.gameObject);
-        BuildYard();
+        bool caveOuting = Outing.Current != null && OutingUsesCave;
+        if (!caveOuting) BuildYard();
         Fx = CombatFx.Create(transform);
         Player = ArenaPlayer.Create(this, PlayerStart, 0);
         Player.Moved += m => { for (int i = 0; i < Enemies.Count; i++) if (Enemies[i]) Enemies[i].See(m); };
@@ -79,6 +116,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         }
         else
         {
+            ControlsHelpOpen = true;
             StartWave(WaveKind.OneSlime);
         }
     }
@@ -91,27 +129,53 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         UpdatePuddles();
         if (ActiveOuting != null)
         {
-            if (outingState == OutingState.Fighting && !WaveCleared && !Enemies.Exists(e => !e.Ally && e.Alive))
+            if (outingState == OutingState.RoomActive)
             {
-                WaveCleared = true;
-                if (OutingWaveIndex + 1 < outingWaves.Length)
+                if (Cave != null)
                 {
-                    outingState = OutingState.WaveBreak;
-                    nextOutingStepAt = Time.unscaledTime + OutingTuning.WaveBreakSeconds;
-                    Banner($"¡Oleada {OutingWaveIndex + 1} de {outingWaves.Length} superada!  +{WaveXp} de experiencia", OutingTuning.WaveBreakSeconds);
+                    UpdateCaveOuting();
                 }
                 else
                 {
-                    outingState = OutingState.Won;
-                    nextOutingStepAt = Time.unscaledTime + OutingTuning.ReturnDelaySeconds;
-                    Banner("Contrato cumplido", OutingTuning.ReturnDelaySeconds);
-                    Note("Contrato cumplido");
+                    if (CurrentRoom?.Kind == DungeonRoomKind.Core && coreOrb && coreOrb.gameObject.activeSelf)
+                    {
+                        float pulse = 0.38f * (1f + 0.15f * Mathf.Sin(Time.time * 4f));
+                        coreOrb.localScale = Vector3.one * pulse;
+                        coreOrb.localPosition = new Vector3(0, 1.58f + 0.06f * Mathf.Sin(Time.time * 2.5f), 0);
+                    }
+
+                    CheckOutingRoomCleared();
+
+                    var k = Keyboard.current;
+                    if (k != null && Player.Alive && Player.InputEnabled && CurrentRoom != null && !propUsed)
+                    {
+                        if (CurrentRoom.Kind == DungeonRoomKind.Safe && k.eKey.wasPressedThisFrame && PlayerNearProp())
+                            RestAtCampfire();
+                        else if (CurrentRoom.Kind == DungeonRoomKind.Chest && k.eKey.wasPressedThisFrame && PlayerNearProp())
+                            OpenChest();
+                        else if (CurrentRoom.Kind == DungeonRoomKind.Core)
+                        {
+                            if (k.eKey.isPressed && PlayerNearProp())
+                            {
+                                coreHoldTime += Time.deltaTime;
+                                if (coreHoldTime >= OutingTuning.CoreTakeSeconds) TakeCore();
+                            }
+                            else coreHoldTime = 0f;
+                        }
+                    }
+
+                    if (OutingGateOpen && CurrentRoom != null && CurrentRoom.Kind != DungeonRoomKind.Core
+                        && OutingRoomIndex + 1 < OutingRoomCount && Player.Alive
+                        && FlatDistance(Player.transform.position, GatePosition) <= OutingTuning.GateEnterRange)
+                    {
+                        outingState = OutingState.RoomTransition;
+                        nextOutingStepAt = Time.unscaledTime + OutingTuning.RoomTransitionSeconds;
+                    }
                 }
             }
-            else if (outingState == OutingState.WaveBreak && Time.unscaledTime >= nextOutingStepAt)
+            else if (outingState == OutingState.RoomTransition && Time.unscaledTime >= nextOutingStepAt)
             {
-                outingState = OutingState.Fighting;
-                StartOutingWave(OutingWaveIndex + 1);
+                EnterOutingRoom(OutingRoomIndex + 1);
             }
             else if ((outingState == OutingState.Won || outingState == OutingState.Lost) && Time.unscaledTime >= nextOutingStepAt)
             {
@@ -159,6 +223,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         }
         if (k.tabKey.wasPressedThisFrame) ShowNumbers = !ShowNumbers;
         if (k.cKey.wasPressedThisFrame) ToggleBuildPanel();
+        if (k.hKey.wasPressedThisFrame) ControlsHelpOpen = !ControlsHelpOpen;
+        if (Cave != null && k.tKey.wasPressedThisFrame) TogglePlayerTorch();
         if (k.escapeKey.wasPressedThisFrame && !BuildPanelOpen) Cursor.lockState = Cursor.lockState == CursorLockMode.Locked ? CursorLockMode.None : CursorLockMode.Locked;
         if (k.kKey.wasPressedThisFrame)
         {
@@ -300,6 +366,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         Party = kept.ToArray();
         tokens.Clear();
         ClearPuddles();
+        ClearRoomProp();
+        SetOutingGate(false, false);
         Duelists = null;
         DuelWinner = null;
         WaveCleared = false;
@@ -347,36 +415,343 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         Note($"Aliados: {string.Join(", ", Array.ConvertAll(Party, p => p.Name))}");
     }
 
+    static NarrativeData LoadNarrative()
+    {
+        var asset = Resources.Load<TextAsset>("Narrativa");
+        if (asset == null) { Debug.LogWarning("Narrative data missing (Resources/Narrativa.json): plain dungeon loot"); return NarrativeData.Empty; }
+        try { return NarrativeData.Parse(asset.text); }
+        catch (Exception e) { Debug.LogWarning($"Narrative data unreadable: {e.Message}"); return NarrativeData.Empty; }
+    }
+
     void BeginOuting(Outing outing)
     {
         ActiveOuting = outing;
-        outingWaves = OutingRules.Waves(outing.Mission, new System.Random(outing.Seed));
-        OutingWaveIndex = 0;
-        outingState = OutingState.Fighting;
+        narrative = LoadNarrative();
+        OutingPlan = outing.Plan ?? OutingRules.PlanFor(outing, narrative);
+        Debug.Log(OutingPlan.Describe());
+        OutingHaul = new OutingHaul();
+        OutingRoomIndex = 0;
+        outingState = OutingState.RoomActive;
         outingFallen.Clear();
         outingCompanions.Clear();
-
-        var duelists = new Duelist[outing.Party.Length];
-        var names = new string[outing.Party.Length];
-        for (int i = 0; i < outing.Party.Length; i++)
+        if (!OutingUsesCave)
         {
-            duelists[i] = OutingRules.Companion(outing.Party[i]);
-            names[i] = outing.Party[i].Name;
+            Cave = null;
+            ClearCaveVisualsAndState();
+            ControlsHelpOpen = true;
+            EnsureOutingGate();
         }
-        SpawnParty(duelists, names);
-        for (int i = 0; i < Party.Length && i < outing.Party.Length; i++)
-            outingCompanions[Party[i]] = outing.Party[i];
 
-        StartOutingWave(0);
+        var members = outing.Party ?? Array.Empty<Adventurer>();
+        if (members.Length > 0)
+        {
+            var duelists = new Duelist[members.Length];
+            var names = new string[members.Length];
+            for (int i = 0; i < members.Length; i++)
+            {
+                duelists[i] = OutingRules.Companion(members[i]);
+                names[i] = members[i].Name;
+            }
+            SpawnParty(duelists, names);
+            for (int i = 0; i < Party.Length && i < members.Length; i++)
+                outingCompanions[Party[i]] = members[i];
+        }
+        else
+        {
+            DismissParty();
+        }
+
+        if (OutingUsesCave) BeginCaveOuting(outing);
+        else EnterOutingRoom(0);
     }
 
-    void StartOutingWave(int index)
+    void EnterOutingRoom(int index)
     {
-        OutingWaveIndex = index;
-        var kind = outingWaves[index];
-        int waveSeed = 1 + Math.Abs((ActiveOuting.Seed * 397) ^ (index * 7919)) % 99999;
-        StartWave(kind, waveSeed);
-        Banner($"Oleada {index + 1} de {outingWaves.Length}: {WaveNames[(int)kind]}", 2.5f);
+        // shortcut: every room uses the arena floor; room.HalfSize is not used yet, upgrade when rooms get their own shape.
+        var kept = new List<ArenaEnemy>();
+        foreach (var e in Enemies)
+        {
+            if (e && e.Ally) kept.Add(e);
+            else if (e) Destroy(e.gameObject);
+        }
+        Enemies.Clear();
+        Enemies.AddRange(kept);
+        Party = kept.ToArray();
+        tokens.Clear();
+        ClearPuddles();
+        ClearRoomProp();
+        Duelists = null;
+        DuelWinner = null;
+        WaveCleared = false;
+        WaveXp = 0;
+        restartAt = -1;
+
+        OutingRoomIndex = index;
+        outingState = OutingState.RoomActive;
+        roomCleared = false;
+        propUsed = false;
+        coreHoldTime = 0f;
+
+        Player.PlaceAt(PlayerStart, 0);
+        int livingCount = 0;
+        for (int i = 0; i < Party.Length; i++)
+            if (Party[i] && Party[i].Alive) livingCount++;
+        int livingIndex = 0;
+        for (int i = 0; i < Party.Length; i++)
+        {
+            var c = Party[i];
+            if (!c) continue;
+            if (c.Alive)
+            {
+                var spot = Clamp(CompanionSpot(PlayerStart, Vector3.right, Vector3.forward, livingIndex++, livingCount), 0.6f);
+                c.PlaceAt(spot, 0);
+            }
+            else
+            {
+                c.gameObject.SetActive(false);
+            }
+        }
+
+        var room = CurrentRoom;
+        if (room == null) return;
+
+        switch (room.Kind)
+        {
+            case DungeonRoomKind.Entrance:
+                OutingGateOpen = true;
+                Banner(ActiveOuting.Mission.Name, 3f);
+                Note(ActiveOuting.Mission.Name);
+                break;
+            case DungeonRoomKind.Combat:
+            case DungeonRoomKind.Boss:
+                OutingGateOpen = false;
+                SpawnRoomEnemies(room);
+                CheckOutingRoomCleared();
+                break;
+            case DungeonRoomKind.Safe:
+                OutingGateOpen = true;
+                SpawnCampfireProp();
+                break;
+            case DungeonRoomKind.Chest:
+                OutingGateOpen = true;
+                SpawnChestProp(room.Loot?.Rarity ?? Rarity.Common);
+                break;
+            case DungeonRoomKind.Core:
+                OutingGateOpen = false;
+                SpawnCoreProp();
+                break;
+        }
+        SetOutingGate(room.Kind != DungeonRoomKind.Core, OutingGateOpen);
+    }
+
+    void SpawnRoomEnemies(DungeonRoom room)
+    {
+        const float MinSpread = 1.8f, XMax = 7.5f, ZMin = 2.5f, ZMax = 8.5f;
+        var roomRng = new System.Random(unchecked(ActiveOuting.Seed * 397 ^ (room.Index * 7919 + 13)));
+        var spots = new List<Vector3>(room.Enemies.Count);
+        for (int i = 0; i < room.Enemies.Count; i++)
+        {
+            var spec = room.Enemies[i];
+            Vector3 spot;
+            if (room.Kind == DungeonRoomKind.Boss && spec.IsBoss)
+            {
+                spot = new Vector3(0, 0, 6f);
+            }
+            else
+            {
+                spot = Vector3.zero;
+                for (int attempt = 0; attempt < 16; attempt++)
+                {
+                    float x = -XMax + (float)roomRng.NextDouble() * (2f * XMax);
+                    float z = ZMin + (float)roomRng.NextDouble() * (ZMax - ZMin);
+                    spot = new Vector3(x, 0, z);
+                    bool clear = true;
+                    for (int j = 0; j < spots.Count; j++)
+                        if ((spots[j] - spot).sqrMagnitude < MinSpread * MinSpread) { clear = false; break; }
+                    if (clear) break;
+                }
+            }
+            spots.Add(spot);
+            Spawn(spec, spot);
+        }
+    }
+
+    void CheckOutingRoomCleared()
+    {
+        if (roomCleared || CurrentRoom == null) return;
+        if (CurrentRoom.Kind is not (DungeonRoomKind.Combat or DungeonRoomKind.Boss)) return;
+        if (Enemies.Exists(e => e && !e.Ally && e.Alive)) return;
+        roomCleared = true;
+        WaveCleared = true;
+        OutingGateOpen = true;
+        SetOutingGate(true, true);
+        Banner("Sala despejada", 3f);
+    }
+
+    static float FlatDistance(Vector3 a, Vector3 b)
+    {
+        float dx = a.x - b.x, dz = a.z - b.z;
+        return Mathf.Sqrt(dx * dx + dz * dz);
+    }
+
+    bool PlayerNearProp() => roomProp != null && FlatDistance(Player.transform.position, roomProp.transform.position) <= OutingTuning.InteractRange;
+
+    void RestAtCampfire()
+    {
+        if (propUsed || CurrentRoom?.Kind != DungeonRoomKind.Safe) return;
+        propUsed = true;
+        ApplyCampfireRest();
+        DimCampfireProp();
+    }
+
+    void ApplyCampfireRest()
+    {
+        Player.Rest();
+        for (int i = 0; i < Party.Length; i++)
+        {
+            var c = Party[i];
+            if (!c) continue;
+            if (c.Alive)
+            {
+                c.RestHeal();
+            }
+            else
+            {
+                var spot = Clamp(CompanionSpot(Player.transform.position, Player.transform.right, Player.Forward, i, Party.Length), 0.6f);
+                c.Revive(OutingTuning.SafeReviveHealthShare, spot, Player.Yaw);
+            }
+        }
+        Banner("El grupo descansa", 3f);
+        Note("El grupo descansa en la hoguera");
+    }
+
+    void OpenChest()
+    {
+        if (propUsed || CurrentRoom?.Kind != DungeonRoomKind.Chest) return;
+        propUsed = true;
+        OpenChestProp();
+        ApplyOpenChest(CurrentRoom);
+    }
+
+    void ApplyOpenChest(DungeonRoom room)
+    {
+        var loot = room?.Loot;
+        if (loot != null)
+        {
+            OutingHaul.AddChest(loot);
+            string rarity = DisplayText.Of(loot.Rarity);
+            var parts = new List<string>();
+            if (loot.Copper > 0) parts.Add(Currency.Format(loot.Copper));
+            for (int i = 0; i < loot.Resources.Count; i++)
+            {
+                var (id, units) = loot.Resources[i];
+                var res = narrative?.FindResource(id);
+                string resName = res != null ? (units == 1 ? res.Unit : res.Units) : id;
+                parts.Add($"{units} {resName}");
+            }
+            if (loot.Weapon != null)
+                parts.Add($"{DisplayText.WeaponName(loot.Weapon)} [{DisplayText.Of(loot.Weapon.Rarity)}]");
+            string summary = parts.Count > 0 ? string.Join(", ", parts) : "vacío";
+            Note($"Cofre [{rarity}]: {summary}");
+        }
+        else
+        {
+            Note("Cofre: vacío");
+        }
+    }
+
+    void TakeCore()
+    {
+        if (propUsed || OutingEnded || CurrentRoom?.Kind != DungeonRoomKind.Core) return;
+        propUsed = true;
+        if (coreOrb) coreOrb.gameObject.SetActive(false);
+        ApplyTakeCore();
+    }
+
+    void ApplyTakeCore()
+    {
+        outingState = OutingState.Won;
+        nextOutingStepAt = Time.unscaledTime + OutingTuning.ReturnDelaySeconds;
+        Banner("Núcleo recuperado", OutingTuning.ReturnDelaySeconds);
+        Note("Núcleo recuperado");
+    }
+
+    public void TeleportPartyToChamberForTest(int chamberId)
+    {
+        if (Cave == null || chamberId < 0 || chamberId >= Cave.Chambers.Count) return;
+        var ch = Cave.Chambers[chamberId];
+        var (wx, wz) = Cave.CellToWorld(ch.X, ch.Z);
+        var centre = Clamp(new Vector3(wx, 0, wz), ArenaPlayer.Radius);
+        var forward = Player.Forward;
+        var side = Quaternion.Euler(0, Player.Yaw, 0) * Vector3.right;
+        Player.PlaceAt(centre, Player.Yaw);
+
+        int livingCount = 0;
+        for (int i = 0; i < Party.Length; i++)
+            if (Party[i] && Party[i].Alive) livingCount++;
+        int livingIndex = 0;
+        for (int i = 0; i < Party.Length; i++)
+        {
+            var c = Party[i];
+            if (!c || !c.Alive) continue;
+            var spot = Clamp(CompanionSpot(centre, side, forward, livingIndex++, livingCount), 0.6f);
+            c.PlaceAt(spot, Player.Yaw);
+        }
+    }
+
+    public void ClearRoomForTest()
+    {
+        if (ActiveOuting == null) return;
+        if (Cave != null)
+        {
+            int cid = CurrentCaveChamberId();
+            if (cid < 0) return;
+            for (int pass = 0; pass < 16 && Enemies.Exists(e => e && !e.Ally && e.Alive && e.ChamberId == cid); pass++)
+            {
+                foreach (var e in Enemies.ToArray())
+                    if (e && !e.Ally && e.Alive && e.ChamberId == cid) e.KillForTest();
+            }
+            return;
+        }
+        for (int pass = 0; pass < 16 && Enemies.Exists(e => e && !e.Ally && e.Alive); pass++)
+        {
+            foreach (var e in Enemies.ToArray())
+                if (e && !e.Ally && e.Alive) e.KillForTest();
+        }
+        CheckOutingRoomCleared();
+    }
+
+    public void EnterNextRoomForTest()
+    {
+        if (ActiveOuting == null || OutingPlan == null || !OutingGateOpen) return;
+        if (OutingRoomIndex + 1 >= OutingRoomCount) return;
+        EnterOutingRoom(OutingRoomIndex + 1);
+    }
+
+    public void InteractForTest()
+    {
+        if (ActiveOuting == null) return;
+        if (Cave != null)
+        {
+            int cid = CurrentCaveChamberId();
+            if (cid < 0) return;
+            var prop = caveProps.Find(p => p.ChamberId == cid);
+            if (prop == null) return;
+            switch (prop.Room.Kind)
+            {
+                case DungeonRoomKind.Safe: RestAtCaveCampfire(prop); break;
+                case DungeonRoomKind.Chest: OpenCaveChest(prop); break;
+                case DungeonRoomKind.Core: TakeCaveCore(prop); break;
+            }
+            return;
+        }
+        if (CurrentRoom == null) return;
+        switch (CurrentRoom.Kind)
+        {
+            case DungeonRoomKind.Safe: RestAtCampfire(); break;
+            case DungeonRoomKind.Chest: OpenChest(); break;
+            case DungeonRoomKind.Core: TakeCore(); break;
+        }
     }
 
     void AbandonOuting()
@@ -395,13 +770,15 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
 
     void FinishOutingAndReturn()
     {
+        var haul = outingState == OutingState.Won ? OutingHaul : new OutingHaul();
         Outing.PendingReturn = new OutingReturn(
             ActiveOuting,
             outingState == OutingState.Won,
             outingState == OutingState.Abandoned,
             outingFallen.ToArray(),
-            Math.Max(0, Time.unscaledTime - outingStartUnscaled));
-        ToGuild();
+            Math.Max(0, Time.unscaledTime - outingStartUnscaled),
+            haul);
+        if (!StayInArenaOnReturnForTest) ToGuild();
     }
 
     public void DismissParty()
@@ -447,26 +824,50 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         TotalXp += e.Spec.Xp;
         Floating(e, $"+{e.Spec.Xp} exp", new Color(0.6f, 1f, 0.6f));
         Note($"{e.Name} derrotado: +{e.Spec.Xp} de experiencia");
+        if (ActiveOuting != null)
+        {
+            var dropRng = new System.Random(unchecked(ActiveOuting.Seed * 7919 + Kills));
+            if (DungeonLoot.Drop(e.Spec, OutingPlan, narrative, dropRng) is { } drop)
+            {
+                OutingHaul.AddResource(drop.resourceId, drop.units);
+                var res = narrative?.FindResource(drop.resourceId);
+                string resName = res != null ? (drop.units == 1 ? res.Unit : res.Units) : drop.resourceId;
+                Floating(e, $"+{drop.units} {resName}", new Color(1f, 0.85f, 0.35f));
+                Note($"Botín: +{drop.units} {resName}");
+            }
+        }
         // A big slime splits in two small ones; an elemental slime leaves a puddle of its element.
         if (e.Spec.Splits)
             for (int i = 0; i < 2; i++)
             {
                 var small = new EnemySpec { Species = Species.Slime, Element = e.Spec.Element, Small = true, Seed = e.Spec.Seed + i + 1 };
-                Spawn(small, e.transform.position + new Vector3(i == 0 ? -0.6f : 0.6f, 0, 0));
+                var child = Spawn(small, e.transform.position + new Vector3(i == 0 ? -0.6f : 0.6f, 0, 0));
+                child.ChamberId = e.ChamberId;
             }
         if (e.Spec.Species == Species.Slime && e.Spec.Element != Element.None) Puddle(e.transform.position, e.Spec.Element, e.Spec.Small ? 0.8f : 1.3f);
         EnemyKilled?.Invoke(e);
     }
 
-    // A coward's call or the chief's horn: more come through the gate furthest from the player.
+    // A coward's call or the chief's horn: more come through the gate furthest from the player (or a chamber edge in cave mode).
     public void Reinforce(ArenaEnemy caller, int count)
     {
         if (caller.Ally) return;
-        var gates = new[] { new Vector3(0, 0, Half - 0.6f), new Vector3(Half - 0.6f, 0, 0), new Vector3(-Half + 0.6f, 0, 0) };
-        var from = gates[0];
-        foreach (var g in gates) if ((g - Player.transform.position).sqrMagnitude > (from - Player.transform.position).sqrMagnitude) from = g;
+        Vector3 from;
+        if (Cave != null)
+        {
+            from = FindCaveReinforceSpot(caller);
+        }
+        else
+        {
+            var gates = new[] { new Vector3(0, 0, Half - 0.6f), new Vector3(Half - 0.6f, 0, 0), new Vector3(-Half + 0.6f, 0, 0) };
+            from = gates[0];
+            foreach (var g in gates) if ((g - Player.transform.position).sqrMagnitude > (from - Player.transform.position).sqrMagnitude) from = g;
+        }
         for (int i = 0; i < count; i++)
-            Spawn(EnemyGenerator.Reinforcement(caller.Spec, rng.Next()), from + new Vector3(i * 1.2f, 0, 0));
+        {
+            var r = Spawn(EnemyGenerator.Reinforcement(caller.Spec, rng.Next()), from + new Vector3(i * 1.2f, 0, 0));
+            r.ChamberId = caller.ChamberId;
+        }
     }
 
     public void PlayerDied()
@@ -499,13 +900,20 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     public void ReleaseToken(ArenaEnemy e) => tokens.Remove(e);
     public int TokensTaken => tokens.Count;
 
-    public Vector3 Clamp(Vector3 p, float radius)
+    public Vector3 Clamp(Vector3 p, float radius) =>
+        Cave != null ? ClampCave(p, radius, false, Vector3.zero) : ClampSquare(p, radius);
+
+    public Vector3 Clamp(Vector3 p, float radius, Vector3 previous) =>
+        Cave != null ? ClampCave(p, radius, true, previous) : ClampSquare(p, radius);
+
+    static Vector3 ClampSquare(Vector3 p, float radius)
     {
         float m = Half - radius;
         return new Vector3(Mathf.Clamp(p.x, -m, m), p.y, Mathf.Clamp(p.z, -m, m));
     }
 
-    public bool Inside(Vector3 p, float margin) => Mathf.Abs(p.x) <= Half - margin && Mathf.Abs(p.z) <= Half - margin;
+    public bool Inside(Vector3 p, float margin) =>
+        Cave != null ? InsideCave(Cave, p.x, p.z, margin) : Mathf.Abs(p.x) <= Half - margin && Mathf.Abs(p.z) <= Half - margin;
 
     // The living enemy nearest to origin within range and within angle degrees of dir (flat).
     public ArenaEnemy NearestInCone(Vector3 origin, Vector3 dir, float range, float angle)
@@ -554,7 +962,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             if (Time.time > p.Until) { Destroy(p.Visual); puddles.RemoveAt(i); continue; }
             var d = Player.transform.position - p.At;
             d.y = 0;
-            if (d.magnitude > p.Radius || Time.time < p.NextTick || !Player.Alive) continue;
+            if (d.magnitude > p.Radius || Time.time < p.NextTick || !Player.Alive || (Spectate && ActiveOuting != null)) continue;
             p.NextTick = Time.time + (p.Element == Element.Lightning ? 1.2f : 0.5f);
             Player.Afflict(p.Element switch { Element.Fire => Status.Burn, Element.Ice => Status.Chill, Element.Lightning => Status.Shock, _ => Status.Poison });
             puddles[i] = p;

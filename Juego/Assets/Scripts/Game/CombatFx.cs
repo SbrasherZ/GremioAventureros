@@ -11,8 +11,11 @@ public sealed class CombatFx : MonoBehaviour
     float stopUntil, savedScale = 1;
     bool stopping;
     ParticleSystem sparks, dust, flash, gel;
-    AudioSource source;
-    AudioClip whoosh, thud, clank, ring, hurt, slosh, horn;
+    AudioSource source, ambienceSource;
+    AudioClip whoosh, thud, clank, ring, hurt, slosh, horn, drip, caveAmbience;
+
+    public AudioClip DripClip => drip;
+    public bool CaveAmbiencePlaying => ambienceSource && ambienceSource.isPlaying;
 
     public static CombatFx Create(Transform parent)
     {
@@ -149,6 +152,26 @@ public sealed class CombatFx : MonoBehaviour
     public void Hurt() => Play(hurt, 0.9f, Random.Range(0.9f, 1.05f));
     public void Whoosh(float pitch) => Play(whoosh, 0.45f, pitch * Random.Range(0.95f, 1.05f));
     public void Horn() => Play(horn, 0.9f, 1f);
+
+    public void StartCaveAmbience(float volume)
+    {
+        if (!caveAmbience) return;
+        if (!ambienceSource)
+        {
+            ambienceSource = gameObject.AddComponent<AudioSource>();
+            ambienceSource.playOnAwake = false;
+            ambienceSource.spatialBlend = 0f;
+            ambienceSource.loop = true;
+        }
+        ambienceSource.clip = caveAmbience;
+        ambienceSource.volume = volume;
+        if (!ambienceSource.isPlaying) ambienceSource.Play();
+    }
+
+    public void StopCaveAmbience()
+    {
+        if (ambienceSource && ambienceSource.isPlaying) ambienceSource.Stop();
+    }
 
     void Play(AudioClip clip, float volume, float pitch)
     {
@@ -310,6 +333,33 @@ public sealed class CombatFx : MonoBehaviour
             float f = 196 + 6 * Mathf.Sin(t * 30);
             return (Mathf.Sin(2 * Mathf.PI * f * t) + 0.5f * Mathf.Sin(4 * Mathf.PI * f * t) + 0.25f * Mathf.Sin(6 * Mathf.PI * f * t)) * 0.35f * env;
         });
+        drip = Make("drip", 0.09f, (t, i, s) =>
+        {
+            float env = Mathf.Min(1f, t * 400f) * Mathf.Exp(-t * 48f);
+            float f = 900f + 1400f * (t / 0.09f);
+            return Mathf.Sin(2f * Mathf.PI * f * t) * env * 0.7f;
+        });
+        const float AmbienceDuration = 4f;
+        int ambSamples = (int)(Rate * AmbienceDuration);
+        var rawAmb = new float[ambSamples];
+        float lp = 0f;
+        for (int i = 0; i < ambSamples; i++)
+        {
+            float t = i / (float)Rate;
+            lp += (Noise() - lp) * 0.008f; // very low subterranean air rumble
+            float hum = 0.14f * Mathf.Sin(2f * Mathf.PI * 48f * t) + 0.08f * Mathf.Sin(2f * Mathf.PI * 72f * t);
+            rawAmb[i] = Mathf.Clamp(lp * 2.2f + hum, -1f, 1f);
+        }
+        // Crossfade the final 0.2s with the start so the 4s clip loops seamlessly.
+        int fadeSamples = (int)(Rate * 0.2f);
+        for (int i = 0; i < fadeSamples; i++)
+        {
+            float w = i / (float)fadeSamples;
+            int tailIdx = ambSamples - fadeSamples + i;
+            rawAmb[tailIdx] = Mathf.Lerp(rawAmb[tailIdx], rawAmb[i], w);
+        }
+        caveAmbience = AudioClip.Create("cave_ambience", ambSamples, 1, Rate, false);
+        caveAmbience.SetData(rawAmb, 0);
     }
 
     delegate float Wave(float t, int i, float[] state);

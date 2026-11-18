@@ -52,6 +52,22 @@ public sealed class ArenaPlayer : MonoBehaviour
     public bool GodMode;       // hits land and are shown but take no health (the scripted bot)
     public bool InputEnabled = true;
     public bool Sprinting { get; private set; }
+    public bool Sneaking { get; private set; }
+    float lastCombatNoiseAt = float.NegativeInfinity;
+    public MoveNoise Noise
+    {
+        get
+        {
+            if (!Alive) return MoveNoise.Still;
+            if (Attacking || Cast != null || Time.time - lastCombatNoiseAt <= SenseTuning.FightingNoiseWindow) return MoveNoise.Fighting;
+            if (Current == Action.Dodge) return MoveNoise.Running;
+            if (HorizontalSpeed <= 0.05f) return MoveNoise.Still;
+            if (Sprinting) return MoveNoise.Running;
+            if (Sneaking) return MoveNoise.Sneaking;
+            return MoveNoise.Walking;
+        }
+    }
+    void MarkCombatNoise() => lastCombatNoiseAt = Time.time;
     // Critical hits: Core's rule with the randomness injected; a fixed seed so a test run repeats.
     public System.Random Rng = new System.Random(CritSeed);
     const int CritSeed = 20261117;
@@ -157,12 +173,14 @@ public sealed class ArenaPlayer : MonoBehaviour
     public float DrawSpeed => Loadout.Speed * StatRules.DrawSpeedFactor(Stats) * Buffs.SpeedFactor * Statuses.SpeedFactor * QuiverFactor;
 
     // The blow with this build's potency, Fortaleza, Concentración and, if it crits, the critical multiplier.
-    Blow WithStats(Blow b)
+    Blow WithStats(Blow b, bool forceCrit = false)
     {
-        bool crit = StatRules.RollCrit(Stats, Rng);
+        bool crit = StatRules.RollCrit(Stats, Rng, forceCrit);
         var weapon = b.Hand == 1 ? Loadout.Off : Loadout.Main;
+        float critMult = StatRules.CritMultiplier(Stats, weapon.Traits.Damage == DamageKind.Magic);
         if (crit) Note?.Invoke("¡crítico!");
-        return b.Times(StatRules.DamageFactor(Stats, weapon, crit) * Buffs.DamageFactor * Passives.ConcentrationFactor(Time.timeAsDouble));
+        return b.Times(StatRules.DamageFactor(Stats, weapon, crit) * Buffs.DamageFactor * Passives.ConcentrationFactor(Time.timeAsDouble))
+            .WithCrit(crit, critMult);
     }
 
     // Back to full, at a spot, for a new wave.
@@ -177,6 +195,8 @@ public sealed class ArenaPlayer : MonoBehaviour
         Skills.Reset();
         pulses.Clear();
         Passives.Reset();
+        Sneaking = false;
+        lastCombatNoiseAt = float.NegativeInfinity;
         Reset(Action.Idle, false);
         Teleport(at);
         yaw = facing;
@@ -188,6 +208,30 @@ public sealed class ArenaPlayer : MonoBehaviour
         body.enabled = false; // a CharacterController overwrites a plain transform move
         transform.position = at + Vector3.up * 0.9f;
         body.enabled = true;
+    }
+
+    // Moves to a new room's start without touching health, vigor, mana, statuses, buffs or cooldowns.
+    public void PlaceAt(Vector3 at, float facing)
+    {
+        Blocking = false;
+        held = false;
+        Sprinting = false;
+        Sneaking = false;
+        Reset(Action.Idle, false);
+        Teleport(at);
+        yaw = facing;
+        pitch = 0;
+        Apply();
+    }
+
+    // Rests at a Safe room's campfire: full health, vigor and mana.
+    public void Rest()
+    {
+        Health = MaxHealth;
+        Vigor.Refill();
+        Mana.Refill();
+        Magazine?.Refill();
+        Statuses.Clear();
     }
 
     // Aim helper for the bot and the tests: turn at once to look at a point.
@@ -258,6 +302,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         if ((Current is Action.Stagger or Action.Down) && ActionTime >= staggerLength) Reset(Action.Idle);
 
         bool canRead = InputEnabled && keyboard != null && mouse != null && !stunned;
+        bool wantSneak = !stunned && (arena.PlayerSneakingForTest || (canRead && keyboard.leftCtrlKey.isPressed));
         Vector2 move = Vector2.zero;
         if (canRead)
         {
@@ -266,7 +311,9 @@ public sealed class ArenaPlayer : MonoBehaviour
             Attack(mouse, now);
             Guard(mouse);
             if (keyboard.spaceKey.wasPressedThisFrame) Dodge(move, now);
-            Sprint(keyboard.shiftKey.isPressed && move.sqrMagnitude > 0, dt, now);
+            Sneaking = wantSneak && Current != Action.Dodge;
+            if (Sneaking) Sprinting = false;
+            Sprint(!Sneaking && keyboard.shiftKey.isPressed && move.sqrMagnitude > 0, dt, now);
         }
         else
         {
@@ -274,6 +321,7 @@ public sealed class ArenaPlayer : MonoBehaviour
             if (Blocking) { Blocking = false; }
             held = false;
             Sprinting = false;
+            Sneaking = wantSneak && Current != Action.Dodge;
         }
         Advance(dt, now, mouse);
         View.fieldOfView = Mathf.MoveTowards(View.fieldOfView, Current == Action.Charge && Loadout.Draws ? DrawFov : Fov, FovEase * dt);
@@ -366,6 +414,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         }
         if (!Loadout.IsRanged) Vigor.Spend(CombatRules.LightVigorCost(Loadout), now); // a spend of 0 would still hold back the regen
         Passives.Fought(now);
+        MarkCombatNoise();
         Reset(Action.Swing);
         ComboStep = step % CombatTuning.ComboLength;
         actionLength = CombatRules.SwingTime(Loadout, SpeedFactor) / Statuses.SpeedFactor;
@@ -386,6 +435,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         float cost = magic ? CombatRules.HeavyManaCost(Loadout, level) : CombatRules.HeavyVigorCost(Loadout, level);
         if (cost > 0) (magic ? Mana : Vigor).Spend(cost, now);
         Passives.Fought(now);
+        MarkCombatNoise();
         releasedArc = CombatRules.HeavyArcFor(Loadout, flick.Chosen);
         bool flicked = flick.Chosen != null && releasedArc == flick.Chosen;
         Reset(Action.Heavy);
@@ -411,7 +461,8 @@ public sealed class ArenaPlayer : MonoBehaviour
             {
                 // A held click waits at the end of the wind-up for the threshold.
                 float next = Progress + dt / actionLength;
-                if (held && Magazine == null && !resolved && next > CombatTuning.LightWindup && Time.time - pressTime < CombatTuning.HoldThreshold) next = CombatTuning.LightWindup;
+                // Only while still winding up: a new click after the wind-up must not pull the blow back (clicking fast never hit).
+                if (held && Magazine == null && !resolved && Progress <= CombatTuning.LightWindup && next > CombatTuning.LightWindup && Time.time - pressTime < CombatTuning.HoldThreshold) next = CombatTuning.LightWindup;
                 Progress = Mathf.Min(1, next);
                 if (!resolved && Progress >= CombatTuning.LightHitAt)
                 {
@@ -481,9 +532,18 @@ public sealed class ArenaPlayer : MonoBehaviour
             {
                 // Along the throw Core gave; a wall stops it and hurts by the speed left. Either way it lands knocked down.
                 float along = CombatRules.FlightAt(flight, ActionTime).along;
+                var beforeAir = transform.position;
                 var flags = body.enabled ? body.Move(flightDir * (along - flightAlong)) : CollisionFlags.None;
                 flightAlong = along;
-                if ((flags & CollisionFlags.Sides) != 0)
+                bool hitWall = (flags & CollisionFlags.Sides) != 0;
+                if (arena.Cave != null && !arena.Inside(transform.position, Radius))
+                {
+                    hitWall = true;
+                    var clamped = arena.Clamp(transform.position, Radius, beforeAir);
+                    clamped.y = 0.9f;
+                    TeleportFlat(clamped);
+                }
+                if (hitWall)
                 {
                     float hurt = CombatRules.ImpactDamage(CombatRules.FlightSpeed(flight, ActionTime));
                     Note?.Invoke($"contra el muro: −{hurt:0}");
@@ -577,6 +637,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         bashReadyAt = Time.time + CombatTuning.ShieldBashCooldown;
         Vigor.Spend(CombatTuning.ShieldBashVigor, now);
         Passives.Fought(now);
+        MarkCombatNoise();
         Rig.Jolt(0.05f);
         arena.Fx.Whoosh(0.8f);
         Moved?.Invoke(PlayerMove.ShieldBash);
@@ -628,6 +689,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         }
         Note?.Invoke($"{name}: {(SkillRules.IsMagic(r) ? "maná" : "vigor")} −{r.Cost:0}");
         Passives.Fought(now);
+        MarkCombatNoise();
         Sprinting = false;
         var use = Passives.BeginSkill(r, Rng);
         if (use.Overcharged)
@@ -895,9 +957,10 @@ public sealed class ArenaPlayer : MonoBehaviour
     // An enemy's blow reaches the player. Null: it went through a dodge. The attacker hears back what happened.
     public DefenceResult? ReceiveAttack(ArenaEnemy from, EnemyAttack a, float damage, bool projectile, Vector3 origin)
     {
-        if (!Alive) return null;
+        if (!Alive || (arena.Spectate && arena.ActiveOuting != null)) return null;
         if (Invulnerable) { Note?.Invoke($"esquivado: {a.Id}"); return null; }
         Passives.Fought(Time.timeAsDouble);
+        MarkCombatNoise();
         var d = origin - transform.position;
         d.y = 0;
         bool inFront = Vector3.Angle(Forward, d) < 75;
@@ -1029,6 +1092,7 @@ public sealed class ArenaPlayer : MonoBehaviour
 
     void Damage(float amount, ArenaEnemy from)
     {
+        if (arena.Spectate && arena.ActiveOuting != null) return;
         if (!GodMode) Health = Mathf.Max(0, Health - amount);
         shake = Mathf.Max(shake, Mathf.Clamp(amount / 25f, 0.15f, 0.6f));
         if (from) { Rig.Jolt(0.04f); arena.Fx.Hurt(); }
@@ -1050,7 +1114,22 @@ public sealed class ArenaPlayer : MonoBehaviour
 
     void Push(Vector3 by)
     {
-        if (body.enabled) body.Move(by);
+        if (!body.enabled) return;
+        var before = transform.position;
+        body.Move(by);
+        if (arena.Cave != null)
+        {
+            var clamped = arena.Clamp(transform.position, Radius, before);
+            clamped.y = 0.9f;
+            if ((clamped - transform.position).sqrMagnitude > 1e-8f) TeleportFlat(clamped);
+        }
+    }
+
+    void TeleportFlat(Vector3 p)
+    {
+        body.enabled = false;
+        transform.position = p;
+        body.enabled = true;
     }
 
     // ---------- Body ----------
@@ -1058,11 +1137,14 @@ public sealed class ArenaPlayer : MonoBehaviour
     void Walk(Vector2 input, float dt)
     {
         var before = transform.position;
+        float water = arena.WaterFactorAt(transform.position);
+        bool cave = arena.Cave != null;
         if (Current == Action.Dodge)
         {
             float t = Progress;
-            float speed = CombatRules.DodgeDistance(Loadout) * StatRules.Agility(Stats) / CombatRules.DodgeTime(Loadout) * 1.6f * (1 - t * t); // fast out, easing in
-            body.SimpleMove(dodgeDir * speed);
+            float speed = CombatRules.DodgeDistance(Loadout) * StatRules.Agility(Stats) / CombatRules.DodgeTime(Loadout) * 1.6f * (1 - t * t) * water; // fast out, easing in
+            if (cave) body.Move(dodgeDir * speed * dt);
+            else body.SimpleMove(dodgeDir * speed);
             DodgeShift = Quaternion.Inverse(Quaternion.Euler(0, yaw, 0)) * -dodgeDir * (0.05f * Mathf.Sin(t * Mathf.PI)) + Vector3.down * 0.06f * Mathf.Sin(t * Mathf.PI);
         }
         else
@@ -1084,7 +1166,9 @@ public sealed class ArenaPlayer : MonoBehaviour
                     to.y = 0;
                     momentum = Mathf.Max(momentum, Passives.MomentumFactor(true, to.magnitude, Vector3.Angle(dir, to), Vector3.Angle(e.Facing, -to)));
                 }
-            body.SimpleMove(dir * Speed * factor * (Sprinting ? RunFactor * momentum : 1) * Statuses.SpeedFactor * Buffs.SpeedFactor * Passives.SpeedFactor(Health, MaxHealth));
+            var velocity = dir * Speed * factor * (Sprinting ? RunFactor * momentum : 1) * (Sneaking ? SenseTuning.SneakSpeedFactor : 1f) * Statuses.SpeedFactor * Buffs.SpeedFactor * Passives.SpeedFactor(Health, MaxHealth) * water;
+            if (cave) body.Move(velocity * dt);
+            else body.SimpleMove(velocity);
             DodgeShift = Vector3.zero;
             // A skill's self dash through the wind-up: ahead (Embestida), stopping once a foe is in reach, or back (Repliegue).
             if (dashLeft > 0)
@@ -1095,14 +1179,22 @@ public sealed class ArenaPlayer : MonoBehaviour
                 if (dash > 0) body.Move(Forward * (dash * dashSign));
             }
         }
-        // Nobody walks through an enemy: pushed back out of their bodies.
+        // Nobody walks through an enemy: pushed back out of their bodies. Companions do not block: they step out of
+        // the way themselves (ArenaEnemy.Separate), and where they cannot, the player must not be trapped.
         foreach (var e in arena.Enemies)
         {
-            if (!e || !e.Alive) continue;
+            if (!e || !e.Alive || e.Ally) continue;
             var d = transform.position - e.transform.position;
             d.y = 0;
             float min = Radius + e.Radius;
             if (d.sqrMagnitude < min * min && d.sqrMagnitude > 1e-6f) body.Move(d.normalized * (min - d.magnitude));
+        }
+        if (cave)
+        {
+            // shortcut: the cave is walked flat at y = 0; upgrade when slopes are built.
+            var clamped = arena.Clamp(transform.position, Radius, before);
+            clamped.y = 0.9f;
+            if ((clamped - transform.position).sqrMagnitude > 1e-8f) TeleportFlat(clamped);
         }
         var step = transform.position - before;
         step.y = 0;
@@ -1115,7 +1207,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         pitch = Mathf.MoveTowards(pitch, -20, dt * 60);
         cam.localPosition = Vector3.MoveTowards(cam.localPosition, new Vector3(0, -0.6f, 0), dt * 1.5f);
         cam.localRotation = Quaternion.Euler(pitch, 0, 25);
-        body.SimpleMove(Vector3.zero);
+        if (arena.Cave == null) body.SimpleMove(Vector3.zero);
     }
 
     void Apply()
@@ -1126,7 +1218,8 @@ public sealed class ArenaPlayer : MonoBehaviour
         float lift = Current == Action.Airborne ? CombatRules.FlightAt(flight, ActionTime).up : 0;
         float air = Current == Action.Airborne && flight.Airtime > 0 ? Mathf.Sin(Mathf.Clamp01(ActionTime / flight.Airtime) * Mathf.PI) : 0;
         float down = DownAmount;
-        cam.localPosition = new Vector3(0, EyeHeight - 0.9f + lift - DownEyeDrop * down, 0) + DodgeShift * 0.5f;
+        float sneakDrop = Sneaking ? CaveTuningGame.SneakCameraDrop : 0f;
+        cam.localPosition = new Vector3(0, EyeHeight - 0.9f + lift - DownEyeDrop * down - sneakDrop, 0) + DodgeShift * 0.5f;
         float roll = Current == Action.Dodge ? -Vector3.Dot(dodgeDir, Quaternion.Euler(0, yaw, 0) * Vector3.right) * 7 * Mathf.Sin(Progress * Mathf.PI) : DownRoll * down;
         var jitter = shake > 0 ? new Vector3(Random.Range(-1f, 1f), Random.Range(-1f, 1f), 0) * shake * 2.5f : Vector3.zero;
         cam.localRotation = Quaternion.Euler(pitch - kick + jitter.y - AirPitch * air - DownPitch * down, jitter.x, roll);

@@ -2,6 +2,37 @@
 
 Actualizado: 2026-11-17 (noche). Es el punto de partida para retomar en una conversación nueva: con leer esto alcanza para seguir. Las decisiones con su motivo están en [DECISIONES.md](DECISIONES.md); lo que el autor tiene que contestar o mirar, en [borradores/pendientes_del_autor.md](borradores/pendientes_del_autor.md).
 
+> **Si retomás sin Fable (Opus o agy): empezá por [PLAN_SIGUIENTE.md](PLAN_SIGUIENTE.md).** Tiene los próximos pasos en orden, con el encargo de cada uno listo para lanzar, lo que quedó sin verificar y las decisiones que faltan del autor.
+
+## Para retomar: noche del 2026-11-18 (el autor se fue a dormir y pidió terminar la mazmorra y apagar la computadora)
+**En commits** (todo probado a mano por el autor): duelo con habilidades (B), ataque en movimiento para todos, aliados en la arena (P), el gremio solo sortea Guerrero, Tirador y Hechicero, y la **salida del Jefe** (tecla O en el gremio: contrato + dos aventureros, pelea, vuelta y cobro). Último commit: dd1a79f.
+
+**SIN COMMIT, hecho de noche sin el autor** (preguntarle antes de subirlo). Suites en verde: 267 de reglas y 61 en modo Play. Nada probado a mano.
+- **Director de mazmorra** (`Core/Dungeon.cs`, `Core/DungeonLoot.cs`): arma la mazmorra según el grupo, el contrato y la semilla. Humor sorteado (benévolo, justo, duro, despiadado; más duro con el rango y con lo preparado que venga el grupo), forma de tensión (creciente, emboscada, oleadas, sin respiro, calma engañosa), presupuesto de enemigos, lugares seguros según el humor, refuerzos, jefe con pericia según rango y dificultad. Más castigo = más recompensa. Muestra de 24 mazmorras: `Juego/Logs/director_muestra.txt`.
+- **Cofres**: 15 % tras una sala de combate (por el factor de recompensa del humor), rareza según el rango de la misión (tabla en `borradores/mazmorras_y_misiones.md`), contenido por tabla de datos: monedas, recursos no triviales o un arma. La madera de roble está marcada como trivial y no sale.
+- **Rareza en los recursos**: los 27 de `Narrativa.json` llevan `Rarity` (asignada por la sesión según el precio; a revisar por el autor). Regla nueva: todo item o recurso nace con su rareza.
+- **Botín por especie**: slime gel, goblin oreja, lobo piel, chamán chispa fatua, jefe insignia de clan.
+- **Salas jugables**: la salida del Jefe ya no son tres oleadas sino las salas del director, en el mismo piso de la arena. Puerta al norte (roja cerrada, verde abierta), fogata (E: cura al grupo y levanta a los caídos a media vida, una vez), cofre (E), núcleo (mantener E 3 s: contrato cumplido). El botín vuelve al gremio solo si se gana; al morir o abandonar con K se pierde. Atajo: todas las salas usan el mismo piso, sin tamaño propio.
+- **Prueba con NPC** (`NpcPartyPlaysDungeonsForTheAuthor`, informe en `Juego/Logs/mazmorra_prueba.txt` y `mazmorra_prueba_nivel8.txt`): tres aventureros solos (Guerrero, Tirador, Hechicero), sin el jugador, **pierden las seis mazmorras de rango F, a nivel 8 y a nivel 15**. El Guerrero recibe todo y cae primero; lo más lejos que llegan es al jefe. No se tocó el balance: lo decide el autor (ver abajo).
+
+**Sumado el 2026-11-19, también SIN COMMIT** (276 pruebas de reglas y 61 en modo Play, en verde; nada de esto se juega todavía):
+- **Cueva procedural, solo el mapa** (`Core/Cave.cs`): a partir del plan del director arma una cueva continua sobre una grilla de 1 m. Seis formas (columna, serpenteante, ramificada, anillo, espiral, caverna), tres anchuras, cuatro pendientes con altura por celda, tres espaciados (la extendida, de pasillos larguísimos, es rara a propósito), cuevas mineras con vetas de cobre, hierro y carbón, arroyo y pozas, biomas en manchas, rasgos a lo largo de los pasillos (ensanches, estalagmitas, rocas caídas, huesos, telarañas, charcos, puentes angostos) y lugares reservados para trampas y acertijos (marcas vacías). La conexión es una garantía: pasada final de reparación y, si no alcanza, se vuelve a sortear con otras posiciones; probado sobre 1.008 cuevas.
+- **Vista previa fuera de Unity**: `dotnet run --project herramientas/cueva` dibuja las cuevas a PNG en `herramientas/cueva/salida/` (leyenda en su `LEEME.md`). Sirve con el editor abierto.
+- **Salas secretas**: 20 % por mazmorra (más con director duro), selladas por una roca que se abre apretando, empujando o golpeando, con una pista cerca; adentro un cofre con ventaja o uno custodiado por un élite.
+- **Élites** (`EliteKind` en `EnemySpec`): acorazado y veloz, entre esbirro y jefe; raros, máximo 2 por mazmorra.
+- **Recursos nuevos con rareza**: mineral de cobre y carbón (comunes).
+- **Sigue**: hacer la cueva caminable (geometría, límites, enemigos por cámara que persiguen); después oscuridad, antorcha, río, goteo y sonidos. Hasta entonces la salida del Jefe sigue usando las salas en el piso de la arena.
+- Decisiones del 2026-11-19 en `DECISIONES.md`: la fogata la lleva el grupo, descansar sentado y emboscadas, la mazmorra como lugar continuo, bifurcaciones, no descartar variantes sino sumar, salas secretas y élites, trabajos de recolección y trabajos principales.
+
+**Para decidir con el autor**:
+- Dificultad: ¿está bien que un grupo de rango F sin el Jefe no pueda con una mazmorra F? Palancas: presupuesto base de rango F (hoy 60), algo de recuperación entre salas, un lugar seguro a mitad de camino, vida del jefe.
+- Que el director tenga en cuenta el nivel real del grupo al fijar el presupuesto (hoy solo cuenta cuántos son y de qué clase).
+- Qué significa 'la mitad de los sueldos' en el pago de la Corona por el núcleo (hoy el contrato paga como antes).
+- Un compañero caído cobra su parte pero no gana experiencia ni botín.
+- Abandonar pierde todo el botín juntado.
+- Rarezas asignadas a los recursos y cuáles son triviales.
+- Pendiente anotado y no construido: IA con conciencia de la pelea (`borradores/ia_enemigos.md`), trampas, agujeros, minijuegos, ajuste del director en vivo, guía de estilo de arte y cuerpo base único (`borradores/creacion_personaje.md`).
+
 ## Para retomar (escrito el 2026-11-18 al cerrar un chat largo)
 **Cómo se trabaja ahora**: el código lo escribe `agy` (Antigravity CLI, Gemini 4 Hydrogen) con encargos en un archivo; la sesión principal revisa el diff y corre las pruebas directo, sin subagentes. Ver la sección de `agy` en `CLAUDE.md`. Subagentes Opus solo si `agy` no puede.
 

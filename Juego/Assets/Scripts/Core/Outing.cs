@@ -8,14 +8,56 @@ namespace AdventurersGuild.Core
         public const int PartySize = 2;
         public const int PericiaBase = 60;
         public const int PericiaPerRank = 5;
-        public const int Waves = 3; // 2 ordinary waves and then the boss wave
         public const float WaveBreakSeconds = 4f;
         public const float ReturnDelaySeconds = 3f;
+        public const float SafeReviveHealthShare = 0.5f; // share of max health restored when reviving a fallen companion at a Safe room
+        public const float CoreTakeSeconds = 3f;         // seconds holding E to take the dungeon core
+        public const float InteractRange = 2.5f;         // metres within which E interacts with a room prop
+        public const float GateEnterRange = 1.5f;        // metres within which walking into an open gate enters the next room
+        public const float RoomTransitionSeconds = 0.3f; // brief pause when stepping through an open gate
     }
 
     public enum OutingBlock { None, Viewer, UnskilledClass, Rank }
 
-    // An outing led by the Boss into a dungeon contract with two guild adventurers.
+    // Loot collected on the floor during a Boss-led outing (enemy drops and opened chests).
+    public sealed class OutingHaul
+    {
+        public int Copper;
+        public readonly Dictionary<string, int> Resources = new Dictionary<string, int>();
+        public readonly List<Weapon> Weapons = new List<Weapon>();
+
+        public int TotalResourceUnits
+        {
+            get
+            {
+                int total = 0;
+                foreach (var pair in Resources) total += pair.Value;
+                return total;
+            }
+        }
+
+        public bool IsEmpty => Copper <= 0 && TotalResourceUnits == 0 && Weapons.Count == 0;
+
+        public void AddResource(string id, int units)
+        {
+            if (string.IsNullOrEmpty(id) || units <= 0) return;
+            Resources[id] = (Resources.TryGetValue(id, out int had) ? had : 0) + units;
+        }
+
+        public void AddChest(ChestLoot loot)
+        {
+            if (loot == null) return;
+            if (loot.Copper > 0) Copper += loot.Copper;
+            for (int i = 0; i < loot.Resources.Count; i++)
+            {
+                var (id, units) = loot.Resources[i];
+                AddResource(id, units);
+            }
+            if (loot.Weapon != null) Weapons.Add(loot.Weapon);
+        }
+    }
+
+    // An outing led by the Boss into a dungeon contract with guild adventurers.
     public sealed class Outing
     {
         public static Outing Current;
@@ -24,6 +66,7 @@ namespace AdventurersGuild.Core
         public Mission Mission;
         public Adventurer[] Party;
         public int Seed;
+        public DungeonPlan Plan;
 
         public Outing() { }
 
@@ -43,24 +86,21 @@ namespace AdventurersGuild.Core
         public readonly bool Abandoned;
         public readonly Adventurer[] Fallen;
         public readonly double ElapsedSeconds;
+        public readonly OutingHaul Haul;
 
-        public OutingReturn(Outing outing, bool won, bool abandoned, Adventurer[] fallen, double elapsedSeconds)
+        public OutingReturn(Outing outing, bool won, bool abandoned, Adventurer[] fallen, double elapsedSeconds, OutingHaul haul = null)
         {
             Outing = outing;
             Won = won;
             Abandoned = abandoned;
             Fallen = fallen ?? Array.Empty<Adventurer>();
             ElapsedSeconds = elapsedSeconds;
+            Haul = haul ?? new OutingHaul();
         }
     }
 
     public static class OutingRules
     {
-        static readonly WaveKind[] OrdinaryWaves =
-        {
-            WaveKind.OneSlime, WaveKind.ThreeSlimes, WaveKind.GoblinPack, WaveKind.WolfPack, WaveKind.Mixed, WaveKind.Shaman,
-        };
-
         public static OutingBlock BlockReason(Adventurer a, Mission m, Guild g)
         {
             if (a == null || m == null || g == null) throw new ArgumentNullException();
@@ -85,15 +125,12 @@ namespace AdventurersGuild.Core
             };
         }
 
-        // EnemyGenerator.Wave currently has no strength or level input, so waves run unscaled as in free practice.
-        public static WaveKind[] Waves(Mission m, Random rng)
+        public static DungeonPlan PlanFor(Outing o, NarrativeData story = null)
         {
-            if (rng == null) throw new ArgumentNullException(nameof(rng));
-            var waves = new WaveKind[OutingTuning.Waves];
-            for (int i = 0; i < OutingTuning.Waves - 1; i++)
-                waves[i] = OrdinaryWaves[rng.Next(OrdinaryWaves.Length)];
-            waves[OutingTuning.Waves - 1] = WaveKind.Boss;
-            return waves;
+            if (o == null) throw new ArgumentNullException(nameof(o));
+            if (o.Mission == null) throw new ArgumentNullException(nameof(o.Mission));
+            var profile = PartyProfile.Of(o.Party);
+            return o.Plan = DungeonDirector.Plan(o.Mission, profile, o.Seed, story);
         }
     }
 }

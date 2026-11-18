@@ -323,21 +323,35 @@ namespace AdventurersGuild.Core
         public readonly Element Element;
         public readonly bool Heavy;
         public readonly int Hand; // 0 main, 1 off, 2 both
+        public readonly bool Crit;
+        public readonly float CritMultiplier;
 
-        public Blow(float damage, DamageKind kind, Element element, float elementShare, float reach, bool heavy, int hand, float area = 0)
+        public Blow(float damage, DamageKind kind, Element element, float elementShare, float reach, bool heavy, int hand, float area = 0,
+            bool crit = false, float critMultiplier = StatTuning.CritMultBase)
         {
             Damage = damage; Kind = kind; Element = element; ElementShare = elementShare; Reach = reach; Heavy = heavy; Hand = hand; Area = area;
+            Crit = crit; CritMultiplier = critMultiplier > 0 ? critMultiplier : StatTuning.CritMultBase;
         }
 
         // The same blow for something caught at the edge of its burst.
-        public Blow Splash => new Blow(Damage * CombatTuning.AreaShare, Kind, Element, ElementShare, Reach, Heavy, Hand);
+        public Blow Splash => new Blow(Damage * CombatTuning.AreaShare, Kind, Element, ElementShare, Reach, Heavy, Hand, 0, Crit, CritMultiplier);
         // The same blow reinforced: the counter after a parry.
-        public Blow Counter => new Blow(Damage * CombatTuning.CounterMultiplier, Kind, Element, ElementShare, Reach, Heavy, Hand, Area);
+        public Blow Counter => new Blow(Damage * CombatTuning.CounterMultiplier, Kind, Element, ElementShare, Reach, Heavy, Hand, Area, Crit, CritMultiplier);
 
         public float Poise => Damage * (Heavy ? CombatTuning.HeavyPoise : CombatTuning.LightPoise);
 
         // The same blow with its damage × factor (the attacker's stats and a critical hit: StatRules.DamageFactor).
-        public Blow Times(float factor) => new Blow(Damage * factor, Kind, Element, ElementShare, Reach, Heavy, Hand, Area);
+        public Blow Times(float factor) => new Blow(Damage * factor, Kind, Element, ElementShare, Reach, Heavy, Hand, Area, Crit, CritMultiplier);
+
+        public Blow WithCrit(bool crit, float critMultiplier) => new Blow(Damage, Kind, Element, ElementShare, Reach, Heavy, Hand, Area, crit, critMultiplier);
+
+        // Applies the attacker's critical multiplier when not already critical.
+        public Blow ForceCrit()
+        {
+            if (Crit) return this;
+            float mult = CritMultiplier > 0 ? CritMultiplier : StatTuning.CritMultBase;
+            return new Blow(Damage * mult, Kind, Element, ElementShare, Reach, Heavy, Hand, Area, true, mult);
+        }
     }
 
     // What a blow did to its target.

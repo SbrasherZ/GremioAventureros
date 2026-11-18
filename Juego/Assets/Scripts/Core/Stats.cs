@@ -142,7 +142,7 @@ namespace AdventurersGuild.Core
             StatTuning.CritMultBase + StatTuning.CritMultPerPoint * b.E(magic ? Stat.Intelligence : Stat.Dexterity);
         // The average gain per blow from critical hits.
         public static float CritFactor(StatBlock b, bool magic) => 1 + CritChance(b) * (CritMultiplier(b, magic) - 1);
-        public static bool RollCrit(StatBlock b, Random rng) => rng.NextDouble() < CritChance(b);
+        public static bool RollCrit(StatBlock b, Random rng, bool force = false) => force || rng.NextDouble() < CritChance(b);
 
         // What a blow of weapon w is multiplied by: its stat's potency, and the critical multiplier if it crits.
         public static float DamageFactor(StatBlock b, Weapon w, bool crit) =>

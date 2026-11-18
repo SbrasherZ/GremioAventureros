@@ -124,12 +124,12 @@ public sealed class Projectile : MonoBehaviour
         {
             if (foe && foe.Alive && Mathf.Min(Distance(foe.Center, from, to), Distance(foe.transform.position + Vector3.up * 0.25f, from, to)) < foe.Radius + HitRadius)
             {
-                foe.TakeBlow(ArenaEnemy.BlowOf(attack, damage), from - velocity.normalized * 2, true, by: owner);
+                foe.TakeBlow(ArenaEnemy.BlowOf(attack, damage, owner ? owner.CritMultiplier : StatTuning.CritMultBase), from - velocity.normalized * 2, true, by: owner);
                 Destroy(gameObject);
                 return;
             }
         }
-        else if (arena.Player && arena.Player.Alive)
+        else if (arena.Player && arena.Player.Alive && !(arena.Spectate && arena.ActiveOuting != null))
         {
             var body = arena.Player.transform.position;
             // The player as a vertical segment from the knees to the head.
@@ -140,7 +140,8 @@ public sealed class Projectile : MonoBehaviour
                 return;
             }
         }
-        if (age > life || to.y < 0 || !arena.Inside(to, -0.5f)) Destroy(gameObject);
+        if (age > life || to.y < 0 || !arena.Inside(to, -0.5f)
+            || (arena.Cave != null && !arena.Inside((from + to) * 0.5f, -0.5f))) Destroy(gameObject);
     }
 
     // A grimoire's spell bursts where it lands: everyone else within its area takes a share (a copy of the list: a kill may spawn more).

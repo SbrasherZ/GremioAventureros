@@ -60,18 +60,50 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
-        public void WavesHasTwoOrdinaryWavesFollowedByBoss()
+        public void ApplyOutingHaulAddsCopperStockAndStorageWhenWon()
         {
-            var m = new Mission("Mazmorra", Rank.F, true, 400);
-            var a = OutingRules.Waves(m, new Random(123));
-            var b = OutingRules.Waves(m, new Random(123));
+            var g = new Guild { Copper = 500 };
+            g.Stock["gel_slime"] = 2;
+            var existingSword = WeaponGenerator.Generate(WeaponFamily.Sword, 1, null, Rarity.Common);
+            g.Storage.Add(existingSword);
 
-            Assert.AreEqual(OutingTuning.Waves, a.Length);
-            Assert.AreEqual(3, a.Length);
-            Assert.AreNotEqual(WaveKind.Boss, a[0]);
-            Assert.AreNotEqual(WaveKind.Boss, a[1]);
-            Assert.AreEqual(WaveKind.Boss, a[2]);
-            CollectionAssert.AreEqual(a, b);
+            var chestWeapon = WeaponGenerator.Generate(WeaponFamily.Bow, 9, null, Rarity.Rare);
+            var haul = new OutingHaul { Copper = 125 };
+            haul.AddResource("gel_slime", 3);
+            haul.AddResource("piel_lobo", 4);
+            haul.Weapons.Add(chestWeapon);
+
+            g.ApplyOutingHaul(haul, won: true);
+
+            Assert.AreEqual(625, g.Copper);
+            Assert.AreEqual(5, g.Stock["gel_slime"]);
+            Assert.AreEqual(4, g.Stock["piel_lobo"]);
+            Assert.AreEqual(2, g.Storage.Count);
+            Assert.AreSame(existingSword, g.Storage[0]);
+            Assert.AreSame(chestWeapon, g.Storage[1]);
+        }
+
+        [Test]
+        public void ApplyOutingHaulDoesNothingWhenLost()
+        {
+            var g = new Guild { Copper = 500 };
+            g.Stock["gel_slime"] = 2;
+            var existingSword = WeaponGenerator.Generate(WeaponFamily.Sword, 1, null, Rarity.Common);
+            g.Storage.Add(existingSword);
+
+            var chestWeapon = WeaponGenerator.Generate(WeaponFamily.Bow, 9, null, Rarity.Rare);
+            var haul = new OutingHaul { Copper = 125 };
+            haul.AddResource("gel_slime", 3);
+            haul.AddResource("piel_lobo", 4);
+            haul.Weapons.Add(chestWeapon);
+
+            g.ApplyOutingHaul(haul, won: false);
+
+            Assert.AreEqual(500, g.Copper);
+            Assert.AreEqual(2, g.Stock["gel_slime"]);
+            Assert.IsFalse(g.Stock.ContainsKey("piel_lobo"));
+            Assert.AreEqual(1, g.Storage.Count);
+            Assert.AreSame(existingSword, g.Storage[0]);
         }
 
         [Test]

@@ -669,7 +669,7 @@ public class ArenaTests : ArenaFixture
     }
 
     [UnityTest]
-    public IEnumerator ABrokenPoiseDuringAShamansCastWindupRefundsManaAndCooldown()
+    public IEnumerator ABrokenPoiseDoesNotCutAShamansCast() // expectation changed: broken poise is a short flinch now, not a stun
     {
         var spec = EnemyGenerator.Shaman(1);
         var shaman = SpawnInFront(spec, 1.4f);
@@ -683,12 +683,9 @@ public class ArenaTests : ArenaFixture
         shaman.TakeBlow(new Blow(15, DamageKind.Blunt, Element.None, 0, 2, true, 0), Player.transform.position, false);
 
         Assert.IsTrue(shaman.Alive);
-        Assert.AreEqual(EnemyState.Stagger, shaman.State, "broken poise staggers the shaman");
-        Assert.AreEqual(manaBefore, shaman.Mana.Current, 0.5f, "mana refunded");
-        yield return WaitUntil(() => shaman.State == EnemyState.Engage, 2, "stagger ends");
-        shaman.ForceAttack(2);
-        Assert.AreEqual(EnemyState.Windup, shaman.State, "combo cooldown cleared: can cast the same combo again");
+        Assert.AreEqual(EnemyState.Windup, shaman.State, "an ordinary blow, even one that breaks poise, never cuts a cast");
         Assert.AreEqual(skill.Id, shaman.Attack.Id);
+        Assert.AreEqual(manaBefore - skill.Cost, shaman.Mana.Current, 0.5f, "mana stays spent");
     }
 
     [UnityTest]

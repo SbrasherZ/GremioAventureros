@@ -11,6 +11,7 @@ public sealed partial class ArenaBootstrap
     string banner;
     float bannerUntil, hurtUntil, hurtStrength;
     GUIStyle small, centred, big, tagStyle, floating;
+    Texture2D eyeHalfTex, eyeOpenTex;
 
     public IReadOnlyList<string> Notes => notes;
 
@@ -34,6 +35,8 @@ public sealed partial class ArenaBootstrap
     }
 
     public void Floating(ArenaEnemy e, string text, Color c) => floaters.Add((e.Center + Vector3.up * (e.Height * 0.6f), text, c, Time.unscaledTime));
+
+    public void Floating(Vector3 at, string text, Color c) => floaters.Add((at, text, c, Time.unscaledTime));
 
     // A blow of the player landed: floating number and a line in the log when the numbers are shown; "desviado" always.
     public void Struck(ArenaEnemy e, Blow b, Wound w, bool behind)
@@ -73,6 +76,12 @@ public sealed partial class ArenaBootstrap
             GUI.color = new Color(0.8f, 0, 0, hurtStrength * (hurtUntil - Time.unscaledTime) / 0.35f);
             GUI.DrawTexture(new Rect(0, 0, w, h), Texture2D.whiteTexture);
         }
+        if (outingState == OutingState.RoomTransition)
+        {
+            float t = 1f - Mathf.Clamp01((nextOutingStepAt - Time.unscaledTime) / OutingTuning.RoomTransitionSeconds);
+            GUI.color = new Color(0, 0, 0, t * 0.85f);
+            GUI.DrawTexture(new Rect(0, 0, w, h), Texture2D.whiteTexture);
+        }
         GUI.color = Color.white;
 
         EnemyBars();
@@ -87,8 +96,9 @@ public sealed partial class ArenaBootstrap
         }
         GUI.color = Color.white;
 
-        // Crosshair, and the charge level beside it.
+        // Crosshair, awareness indicator, and the charge level beside it.
         GUI.Label(new Rect(w / 2 - 10, h / 2 - 12, 20, 24), "+", centred);
+        AwarenessIndicator(w, h);
         if (Player.Current == ArenaPlayer.Action.Charge)
         {
             string dots = "";
@@ -125,6 +135,12 @@ public sealed partial class ArenaBootstrap
         GUI.color = Color.white;
         SkillSlots(w, h);
         Bar(new Rect(20, h - 100, 320, 22), Player.Health / Player.MaxHealth, new Color(0.75f, 0.12f, 0.1f), $"VIDA  {Player.Health:0}/{Player.MaxHealth:0}" + (Player.GodMode ? "  (invulnerable)" : ""));
+        if (Player.Sneaking)
+        {
+            GUI.color = new Color(0.65f, 0.9f, 1f);
+            GUI.Label(new Rect(350, h - 100, 120, 22), "Sigilo", small);
+            GUI.color = Color.white;
+        }
         Bar(new Rect(20, h - 72, 320, 18), Player.Vigor.Current / Player.Vigor.Max, new Color(0.25f, 0.65f, 0.25f), $"VIGOR  {Player.Vigor.Current:0}/{Player.Vigor.Max:0}" + (Player.Sprinting ? "  (corriendo)" : ""));
         var l = Player.Loadout;
         if (Player.Magazine is Magazine mag)
@@ -148,12 +164,88 @@ public sealed partial class ArenaBootstrap
                 + (l.OffProfile is WeaponProfile o && o.Power > 0 ? $" · secundaria {o.Damage * CombatTuning.OffHandShare:0.#}" : ""), small);
         }
 
-        // The wave, the experience, the deaths.
+        // The room or wave, the haul, the experience, the deaths.
         int alive = 0;
-        foreach (var e in Enemies) if (e && e.Alive && !e.Ally) alive++;
+        bool bossAlive = false;
+        foreach (var e in Enemies)
+            if (e && e.Alive && !e.Ally)
+            {
+                alive++;
+                if (e.Spec.IsBoss) bossAlive = true;
+            }
         if (Duelists != null) DuelHud(w);
-        else if (ActiveOuting != null)
-            GUI.Label(new Rect(w / 2 - 340, 8, 680, 24), $"{ActiveOuting.Mission.Name} · Oleada {OutingWaveIndex + 1} de {OutingWaveCount} ({WaveNames[(int)Wave]}) · quedan {alive}", centred);
+        else if (ActiveOuting != null && Cave != null)
+        {
+            var ch = CurrentCaveChamber();
+            string place = ch == null ? "Pasaje" : ch.Secret ? "Cámara secreta" : ch.PlanRoom >= 0 ? DisplayText.Of(ch.Kind) : "Caverna";
+            GUI.Label(new Rect(w / 2 - 360, 8, 720, 24),
+                $"{ActiveOuting.Mission.Name} · {place} · quedan {alive}", centred);
+            string weaponsText = OutingHaul.Weapons.Count > 0
+                ? $" · {OutingHaul.Weapons.Count} {(OutingHaul.Weapons.Count == 1 ? "arma" : "armas")}"
+                : "";
+            GUI.Label(new Rect(w / 2 - 260, bossAlive ? 76 : 32, 520, 22),
+                $"Botín: {Currency.Format(OutingHaul.Copper)} · {OutingHaul.TotalResourceUnits} recursos{weaponsText}", centred);
+
+            var near = outingState == OutingState.RoomActive ? NearestCaveProp() : null;
+            if (near != null)
+            {
+                string prompt = near.Room.Kind switch
+                {
+                    DungeonRoomKind.Safe => "Pulsa E para descansar",
+                    DungeonRoomKind.Chest => "Pulsa E para abrir el cofre",
+                    DungeonRoomKind.Core => coreHoldTime > 0
+                        ? $"Mantén E para tomar el núcleo ({coreHoldTime:0.0}/{OutingTuning.CoreTakeSeconds:0} s)"
+                        : "Mantén E para tomar el núcleo",
+                    _ => null,
+                };
+                if (prompt != null)
+                {
+                    GUI.color = new Color(1f, 0.92f, 0.55f);
+                    GUI.Label(new Rect(w / 2 - 220, h / 2 + 40, 440, 26), prompt, centred);
+                    GUI.color = Color.white;
+                }
+            }
+            else if (outingState == OutingState.RoomActive && NearestClosedSecretDoor() >= 0)
+            {
+                string prompt = secretHoldTime > 0
+                    ? $"Mantén E para abrir el pasaje ({secretHoldTime:0.0}/{CaveTuningGame.SecretOpenSeconds:0.0} s)"
+                    : "Mantén E para examinar la roca";
+                GUI.color = new Color(1f, 0.92f, 0.55f);
+                GUI.Label(new Rect(w / 2 - 220, h / 2 + 40, 440, 26), prompt, centred);
+                GUI.color = Color.white;
+            }
+        }
+        else if (ActiveOuting != null && CurrentRoom != null)
+        {
+            string roomKind = DisplayText.Of(CurrentRoom.Kind);
+            string leftText = CurrentRoom.Kind is DungeonRoomKind.Combat or DungeonRoomKind.Boss ? $" · quedan {alive}" : "";
+            GUI.Label(new Rect(w / 2 - 360, 8, 720, 24),
+                $"{ActiveOuting.Mission.Name} · Sala {OutingRoomIndex + 1} de {OutingRoomCount} ({roomKind}){leftText}", centred);
+            string weaponsText = OutingHaul.Weapons.Count > 0
+                ? $" · {OutingHaul.Weapons.Count} {(OutingHaul.Weapons.Count == 1 ? "arma" : "armas")}"
+                : "";
+            GUI.Label(new Rect(w / 2 - 260, bossAlive ? 76 : 32, 520, 22),
+                $"Botín: {Currency.Format(OutingHaul.Copper)} · {OutingHaul.TotalResourceUnits} recursos{weaponsText}", centred);
+
+            if (outingState == OutingState.RoomActive && !propUsed && PlayerNearProp())
+            {
+                string prompt = CurrentRoom.Kind switch
+                {
+                    DungeonRoomKind.Safe => "Pulsa E para descansar",
+                    DungeonRoomKind.Chest => "Pulsa E para abrir el cofre",
+                    DungeonRoomKind.Core => coreHoldTime > 0
+                        ? $"Mantén E para tomar el núcleo ({coreHoldTime:0.0}/{OutingTuning.CoreTakeSeconds:0} s)"
+                        : "Mantén E para tomar el núcleo",
+                    _ => null,
+                };
+                if (prompt != null)
+                {
+                    GUI.color = new Color(1f, 0.92f, 0.55f);
+                    GUI.Label(new Rect(w / 2 - 220, h / 2 + 40, 440, 26), prompt, centred);
+                    GUI.color = Color.white;
+                }
+            }
+        }
         else GUI.Label(new Rect(w / 2 - 300, 8, 600, 24), $"{WaveNames[(int)Wave]}" + (Wave == WaveKind.Mixed ? $" (semilla {WaveSeed})" : "")
             + $" · quedan {alive} · exp de la oleada +{WaveXp} · total {TotalXp} · caídas {Deaths}", centred);
         if (ShowNumbers && MindLine() is string mind) GUI.Label(new Rect(20, 40, 700, 22), mind, small);
@@ -161,14 +253,24 @@ public sealed partial class ArenaBootstrap
         if (banner != null && Time.unscaledTime < bannerUntil) GUI.Label(new Rect(w / 2 - 300, h * 0.22f, 600, 56), banner, big);
 
         // Controls.
-        GUILayout.BeginArea(new Rect(w - 330, 40, 320, 510), GUI.skin.box);
-        GUILayout.Label("ARENA DE COMBATE (prototipo)", small);
-        GUILayout.Label("Clic izq.: golpe (clics seguidos: cadena de 3)\nMantener clic izq.: cargar pesado, soltar: golpear\n(cargando, un giro rápido del ratón a un lado o arriba:\nel pesado sale desde ese lado)\n(ballesta de repetición: mantener = ráfaga hasta vaciar el cargador)\nArco y ballesta: clic der. mantenido tensa; tensado, clic izq.\ndispara (mantener: tiro cargado); una flecha por tensada\nClic der. mantenido: guardia (al alzarla: parry a pesados;\nno con arco ni ballesta)\nCon guardia y escudo, clic izq.: golpe de escudo\nEspacio + dirección: paso rápido (solo Espacio: atrás)\nShift mantenido: correr (gasta un poco de vigor)\nWASD y ratón: moverse y mirar", small);
-        GUILayout.Label((SkillsAvailable ? $"1-5: habilidades de {DisplayText.Of(preset ?? AdventurerClass.Warrior)}\n" : "") + "Alt + 1-8: armas (repetir: otra versión)\n1 espada y escudo · 2 dos armas · 3 a dos manos · 4 arco\n5 bastón · 6 ballesta de repetición · 7 varita y orbe\n8 grimorio y orbe\n"
-            + (ActiveOuting != null
-                ? "Tab: números\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: abandonar salida (vuelve al tablón)"
-                : "F1 un slime · F2 tres slimes · F3 goblins\nF4 lobos · F5 mixta · G mixta nueva · F6 jefe · F7 chamán\nR: reiniciar oleada · Tab: números\nV: duelo de aventureros (repetir: otro)\nB: Duelo con habilidades (repetir: otro)\nP: aliados\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio"), small);
-        GUILayout.EndArea();
+        if (Cave != null)
+        {
+            GUILayout.BeginArea(new Rect(w - 500, 40, 490, 28), GUI.skin.box);
+            GUILayout.Label("T: antorcha · E: interactuar · Ctrl: sigilo · H: controles · K: abandonar", small);
+            GUILayout.EndArea();
+        }
+        if (ControlsHelpOpen)
+        {
+            float panelY = Cave != null ? 74f : 40f;
+            GUILayout.BeginArea(new Rect(w - 330, panelY, 320, 525), GUI.skin.box);
+            GUILayout.Label("ARENA DE COMBATE (prototipo)", small);
+            GUILayout.Label("Clic izq.: golpe (clics seguidos: cadena de 3)\nMantener clic izq.: cargar pesado, soltar: golpear\n(cargando, un giro rápido del ratón a un lado o arriba:\nel pesado sale desde ese lado)\n(ballesta de repetición: mantener = ráfaga hasta vaciar el cargador)\nArco y ballesta: clic der. mantenido tensa; tensado, clic izq.\ndispara (mantener: tiro cargado); una flecha por tensada\nClic der. mantenido: guardia (al alzarla: parry a pesados;\nno con arco ni ballesta)\nCon guardia y escudo, clic izq.: golpe de escudo\nEspacio + dirección: paso rápido (solo Espacio: atrás)\nShift mantenido: correr (gasta un poco de vigor)\nCtrl izq. mantenido: sigilo\nWASD y ratón: moverse y mirar", small);
+            GUILayout.Label((SkillsAvailable ? $"1-5: habilidades de {DisplayText.Of(preset ?? AdventurerClass.Warrior)}\n" : "") + "Alt + 1-8: armas (repetir: otra versión)\n1 espada y escudo · 2 dos armas · 3 a dos manos · 4 arco\n5 bastón · 6 ballesta de repetición · 7 varita y orbe\n8 grimorio y orbe\n"
+                + (ActiveOuting != null
+                    ? "E: hoguera / cofre / núcleo / pasaje\nT: antorcha · H: controles\nTab: números\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: abandonar salida (vuelve al tablón)"
+                    : "F1 un slime · F2 tres slimes · F3 goblins\nF4 lobos · F5 mixta · G mixta nueva · F6 jefe · F7 chamán\nR: reiniciar oleada · Tab: números · H: controles\nV: duelo de aventureros (repetir: otro)\nB: Duelo con habilidades (repetir: otro)\nP: aliados\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio"), small);
+            GUILayout.EndArea();
+        }
         if (BuildPanelOpen) BuildPanel(w, h);
 
         // The log: the last lines (all of them with the numbers on).
@@ -207,9 +309,11 @@ public sealed partial class ArenaBootstrap
         foreach (var e in Enemies)
         {
             if (!e || !e.Alive) continue;
-            if (e.Spec.IsBoss) { boss = e; continue; }
+            if (e.Spec.IsBoss) { if (!e.Dormant) boss = e; continue; }
             var p = Player.View.WorldToScreenPoint(e.transform.position + Vector3.up * (e.Height + 0.25f));
             if (p.z <= 0 || p.z > 30) continue;
+            // A hostile behind rock or unlit in the dark cave shows no name or bar: it would give its position away.
+            if (!ShouldShowEnemyBar(e)) continue;
             float sx = p.x, sy = Screen.height - p.y;
             Bar(new Rect(sx - 50, sy - 6, 100, 8), e.Health / e.MaxHealth, e.Ally ? new Color(0.22f, 0.5f, 0.9f) : new Color(0.8f, 0.15f, 0.12f), null);
             string state = StateTag(e);
@@ -223,6 +327,15 @@ public sealed partial class ArenaBootstrap
             GUI.Label(new Rect(w / 2 - 250, 34, 500, 22), boss.Name + (StateTag(boss) is string s ? $" · {s}" : "") + (ShowNumbers ? $"  {boss.Health:0}/{boss.MaxHealth:0}" : ""), centred);
             Bar(new Rect(w / 2 - 250, 58, 500, 14), boss.Health / boss.MaxHealth, new Color(0.8f, 0.15f, 0.12f), null);
         }
+    }
+
+    public bool ShouldShowEnemyBar(ArenaEnemy e)
+    {
+        if (!e || !e.Alive) return false;
+        if (Cave == null || e.Ally) return true;
+        if (!HasClearLine(Player.transform.position, e.transform.position)) return false;
+        if (CaveFullyLitForTest) return true;
+        return IsLitByTorchOrCampfire(e.transform.position);
     }
 
     // Debug (with Tab): what the nearest enemy last read, its Pericia and its vigor, to watch the AI think.
@@ -286,5 +399,67 @@ public sealed partial class ArenaBootstrap
         GUI.DrawTexture(new Rect(r.x + 1, r.y + 1, (r.width - 2) * Mathf.Clamp01(fraction), r.height - 2), Texture2D.whiteTexture);
         GUI.color = Color.white;
         if (label != null) GUI.Label(new Rect(r.x + 6, r.y, r.width, r.height), label, small);
+    }
+
+    void AwarenessIndicator(float w, float h)
+    {
+        var awareness = HighestPlayerPerception;
+        if (awareness == Awareness.Calm) return;
+        EnsureEyeTextures();
+        bool alert = awareness == Awareness.Alert;
+        var tex = alert ? eyeOpenTex : eyeHalfTex;
+        string text = alert ? "Te vieron" : "Sospechan";
+        GUI.color = alert ? new Color(1f, 0.35f, 0.3f) : new Color(1f, 0.85f, 0.35f);
+        float cy = h / 2 - 64;
+        GUI.DrawTexture(new Rect(w / 2 - 16, cy, 32, 18), tex);
+        GUI.Label(new Rect(w / 2 - 70, cy + 18, 140, 22), text, centred);
+        GUI.color = Color.white;
+    }
+
+    void EnsureEyeTextures()
+    {
+        if (eyeHalfTex && eyeOpenTex) return;
+        eyeHalfTex = BuildEyeTexture(halfOpen: true);
+        eyeOpenTex = BuildEyeTexture(halfOpen: false);
+    }
+
+    static Texture2D BuildEyeTexture(bool halfOpen)
+    {
+        const int W = 32, H = 18;
+        var tex = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
+        var clear = new Color(0, 0, 0, 0);
+        float cx = (W - 1) * 0.5f, cy = (H - 1) * 0.5f;
+        for (int y = 0; y < H; y++)
+        {
+            for (int x = 0; x < W; x++)
+            {
+                float nx = (x - cx) / (W * 0.48f);
+                float ny = (y - cy) / (H * 0.45f);
+                // Almond eye boundary: |ny| <= 1 - nx^2.
+                float lid = Mathf.Max(0f, 1f - nx * nx);
+                Color c = clear;
+                if (Mathf.Abs(ny) <= lid)
+                {
+                    if (halfOpen && ny > lid * 0.1f)
+                    {
+                        c = new Color(1f, 1f, 1f, 0.35f); // half-lowered upper lid
+                    }
+                    else
+                    {
+                        float pupilDist = Mathf.Sqrt(nx * nx * 2.2f + ny * ny);
+                        c = pupilDist < 0.32f ? new Color(0.1f, 0.1f, 0.1f, 0.95f) : Color.white;
+                    }
+                }
+                tex.SetPixel(x, y, c);
+            }
+        }
+        tex.Apply();
+        return tex;
+    }
+
+    void OnDestroy()
+    {
+        if (eyeHalfTex) Destroy(eyeHalfTex);
+        if (eyeOpenTex) Destroy(eyeOpenTex);
     }
 }
