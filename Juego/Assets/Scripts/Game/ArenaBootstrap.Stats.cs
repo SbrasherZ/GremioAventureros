@@ -44,7 +44,7 @@ public sealed partial class ArenaBootstrap
     {
         preset = from;
         BuildName = name;
-        Player.Passives.Build.SetClassActive(WarriorBuild); // another class: the Warrior's passives are refunded and hidden
+        Player.Passives.Build.SetClass(preset ?? AdventurerClass.Warrior); // another class's passives are refunded and hidden
         if (SkillSet != null) Player.UseSkillSet(SkillSet);
         Player.SetStats(b);
         Note($"personaje: {name} · nivel {b.Level}");
@@ -131,7 +131,7 @@ public sealed partial class ArenaBootstrap
         PassivePanel(h);
     }
 
-    // The passives beside the stats: rank, + and −, and the points left (Core/PassiveBuild). The Warrior's only for the Warrior.
+    // The passives beside the stats: rank, + and −, and the points left (Core/PassiveBuild). Class passives only for their class.
     void PassivePanel(float h)
     {
         var pb = Player.Passives.Build;
@@ -139,7 +139,7 @@ public sealed partial class ArenaBootstrap
         GUILayout.Label($"PASIVAS · puntos sin gastar {pb.Left} de {pb.Points}", small);
         foreach (var d in PassiveCatalog.All)
         {
-            if (d.Class != null && !pb.ClassActive) continue;
+            if (!pb.Usable(d.Id)) continue;
             int rank = pb.Rank(d.Id);
             GUILayout.BeginHorizontal();
             GUILayout.Label($"{DisplayText.Of(d.Id)} {rank}/{PassiveTuning.Ranks}", small, GUILayout.Width(170));

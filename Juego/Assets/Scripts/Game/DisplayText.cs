@@ -105,6 +105,7 @@ public static class DisplayText
     static readonly string[] CombatPassiveNames = // PassiveId order
     {
         "Brazo de Yunque", "Encadenado Feroz", "Ritmo de Batalla", "Piel Curtida", "Segundo Aliento", "Impulso", "Sin Retroceso", "Rompeguardias",
+        "Distancia Justa", "Mano Rápida", "Carcaj Ligero", "Paso Firme", "Pie Atento",
         "Segundo Paso", "Respiro", "Oportunista", "Sangre Fría", "Espalda con Espalda", "Mula de Carga", "Adrenalina", "Primer Golpe",
     };
     public static string Of(PassiveId p) => CombatPassiveNames[(int)p];
@@ -124,6 +125,11 @@ public static class DisplayText
             PassiveId.Momentum => $"+{v:0} % velocidad corriendo hacia la espalda de un enemigo a {PassiveTuning.MomentumRange:0} m",
             PassiveId.Steadfast => $"cargando un pesado, los golpes ligeros no te interrumpen pero hacen +{v:0} % daño",
             PassiveId.GuardBreaker => $"+{v:0} % vigor que le cuesta a un enemigo bloquear tus pesados",
+            PassiveId.RightDistance => $"+{v:0} % daño de flechas y virotes que aciertan a más de {PassiveTuning.RightDistanceFrom:0} m",
+            PassiveId.QuickHand => $"sobretensar y preparar Disparo Tenso va {v:0} % más rápido",
+            PassiveId.LightQuiver => $"+{v:0} % velocidad de ataque con arco o ballesta",
+            PassiveId.SureStep => $"+{v:0} % velocidad al moverte tensando el arco",
+            PassiveId.AlertFoot => $"tras un paso rápido o Repliegue, la siguiente flecha en {PassiveTuning.AlertFootWindow:0} s hace +{v:0} % daño",
             PassiveId.SecondStep =>$"−{v:0} % vigor del paso rápido",
             PassiveId.Breather => $"+{v:0} % recuperación de vigor tras {PassiveTuning.BreatherDelay:0} s sin atacar ni recibir",
             PassiveId.Opportunist => $"+{v:0} % daño a enemigos derribados o aturdidos",

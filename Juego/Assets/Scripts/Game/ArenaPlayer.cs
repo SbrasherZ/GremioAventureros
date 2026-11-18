@@ -148,8 +148,11 @@ public sealed class ArenaPlayer : MonoBehaviour
     public void Afflict(Status s) => Statuses.Apply(s, (1 - StatRules.StatusResist(Stats, s)) * Passives.StatusFactor);
 
     // Attack speed from Dexterity, for physical attacks only (a spell keeps the focus's pace).
-    // Celeridad speeds every attack.
-    float SpeedFactor => (Loadout.IsMagic ? 1 : StatRules.AttackSpeedFactor(Stats)) * Buffs.SpeedFactor;
+    // Celeridad speeds every attack; Carcaj Ligero a bow's or crossbow's.
+    float SpeedFactor => (Loadout.IsMagic ? 1 : StatRules.AttackSpeedFactor(Stats)) * Buffs.SpeedFactor * QuiverFactor;
+    float QuiverFactor => Loadout.IsRanged && !Loadout.IsMagic ? Passives.QuiverFactor : 1;
+    // The draw has its own Dexterity weight and no MaxAttackSpeed cap: only DrawFloor stops it.
+    public float DrawSpeed => Loadout.Speed * StatRules.DrawSpeedFactor(Stats) * Buffs.SpeedFactor * Statuses.SpeedFactor * QuiverFactor;
 
     // The blow with this build's potency, Fortaleza and, if it crits, the critical multiplier.
     Blow WithStats(Blow b)
@@ -417,8 +420,9 @@ public sealed class ArenaPlayer : MonoBehaviour
             case Action.Charge when Loadout.Draws:
             {
                 // The draw fills at the attack speed; the left button held on a full draw goes through the charge levels.
-                float speed = CombatRules.AttackSpeed(Loadout, SpeedFactor) * Statuses.SpeedFactor;
-                DrawProgress = Mathf.Min(1, DrawProgress + dt / CombatRules.DrawTime(speed));
+                DrawProgress = Mathf.Min(1, DrawProgress + dt / CombatRules.DrawTime(DrawSpeed));
+                // The over-draw at the attack speed, Mano Rápida on top.
+                float speed = CombatRules.AttackSpeed(Loadout, SpeedFactor) * Statuses.SpeedFactor * Passives.QuickHandFactor;
                 float heldFor = overdraw ? Time.time - pressTime : 0;
                 ChargeLevel = CombatRules.ChargeLevel(heldFor, speed);
                 ChargeProgress = CombatRules.ChargeProgress(heldFor, speed);
@@ -496,6 +500,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     {
         if (Loadout.IsRanged)
         {
+            if (!Loadout.IsMagic) b = b.Times(Passives.AlertShot(Time.timeAsDouble)); // Pie Atento: an arrow or bolt takes it
             Projectile.Fire(arena, ShotOrigin(), cam.forward, b, Loadout.MainProfile.Family is WeaponFamily.Bow or WeaponFamily.Crossbow or WeaponFamily.RepeatingCrossbow,
                 b.Heavy && CombatRules.Pierces(Loadout));
             arena.Fx.Whoosh(1.4f);
@@ -613,7 +618,8 @@ public sealed class ArenaPlayer : MonoBehaviour
         ComboStep = 0;
         if (heavy) releasedArc = HeavyArc.Overhead;
         float swing = (heavy ? CombatRules.HeavyTime(Loadout, SpeedFactor) : CombatRules.SwingTime(Loadout, SpeedFactor)) / Statuses.SpeedFactor;
-        Cast = new SkillCast(r, swing, heavy ? CombatTuning.HeavyHitAt : CombatTuning.LightHitAt);
+        Cast = new SkillCast(r, swing, heavy ? CombatTuning.HeavyHitAt : CombatTuning.LightHitAt,
+            r.Id == PassiveTuning.QuickHandSkill ? Passives.QuickHandFactor : 1);
         mark = target;
         float dash = r.Sum(SkillEffectKind.SelfDash);
         dashLeft = Mathf.Abs(dash);
@@ -644,7 +650,12 @@ public sealed class ArenaPlayer : MonoBehaviour
         foreach (var e in r.Effects)
             if (e.Kind == SkillEffectKind.Grant) { Buffs.Apply(e.Buff); Note?.Invoke($"{DisplayText.Of(e.Buff)} {SkillTuning.BuffTime:0} s"); }
         if (r.Shape == SkillShape.Self) return;
-        if (r.Shape is SkillShape.Shot or SkillShape.Line) { FireSkillShot(r); return; }
+        if (r.Shape is SkillShape.Shot or SkillShape.Line)
+        {
+            FireSkillShot(r);
+            if (r.Sum(SkillEffectKind.SelfDash) < 0) Passives.Repositioned(Time.timeAsDouble); // Repliegue arms Pie Atento after its own arrow
+            return;
+        }
         if (r.Shape == SkillShape.Ground)
         {
             var at = GroundPoint(r.Range);
@@ -667,11 +678,16 @@ public sealed class ArenaPlayer : MonoBehaviour
     // A skill's arrow from the crosshair: each enemy it meets takes the recipe's hit; a Line's goes on through all of them.
     void FireSkillShot(SkillRecipe r)
     {
-        var blow = SkillBlow(r);
+        var blow = SkillBlow(r).Times(Passives.AlertShot(Time.timeAsDouble));
         float pushPower = r.Sum(SkillEffectKind.Push);
         bool through = SkillRules.PassesThrough(r);
-        Projectile.FireSkill(arena, ShotOrigin(), cam.forward, blow, r.Range,
-            (e, from) => { int h = SkillHit(e, r, blow, pushPower, from, true); Hits += h; return through; },
+        var origin = ShotOrigin();
+        Projectile.FireSkill(arena, origin, cam.forward, blow, r.Range,
+            (e, from) =>
+            {
+                var b = blow.Times(Passives.RangeFactor(Vector3.Distance(origin, e.Center))); // Distancia Justa
+                int h = SkillHit(e, r, b, pushPower, from, true); Hits += h; return through;
+            },
             r.Has(SkillEffectKind.Homing) ? mark : null);
         arena.Fx.Whoosh(1.4f);
     }
@@ -799,6 +815,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         if (!free || !Vigor.CanAct) return;
         float cost = CombatRules.DodgeVigor(Loadout) * StatRules.Quickness(Stats) * Passives.DodgeVigorFactor;
         Passives.Dodged();
+        Passives.Repositioned(now);
         Sprinting = false;
         Vigor.Spend(cost, now);
         Blocking = false;
@@ -981,7 +998,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         {
             float factor = Blocking ? 0.5f : Current switch
             {
-                Action.Charge => 0.5f, Action.Swing => 0.45f, Action.Heavy => 0.25f, Action.Stagger => 0.1f, _ => 1f,
+                Action.Charge => 0.5f * (Loadout.Draws ? Passives.SureStepFactor : 1), Action.Swing => 0.45f, Action.Heavy => 0.25f, Action.Stagger => 0.1f, _ => 1f,
             };
             var dir = Quaternion.Euler(0, yaw, 0) * new Vector3(input.x, 0, input.y).normalized;
             // Impulso: the best of the enemies whose back the run points at.

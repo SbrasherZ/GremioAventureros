@@ -18,7 +18,8 @@ public sealed class Projectile : MonoBehaviour
     System.Collections.Generic.HashSet<ArenaEnemy> struck;
     ArenaEnemy homing;
     Vector3 velocity;
-    bool fromPlayer, pierce;
+    bool fromPlayer, pierce, shot; // shot: the player's arrow or bolt (not a spell), for Distancia Justa
+    Vector3 start;
     ArenaEnemy pierced; // the first one a piercing shot went through
     ArenaEnemy foe;     // a duelist's shot: hits only the other duelist, never the watching player
     bool duel;
@@ -30,6 +31,8 @@ public sealed class Projectile : MonoBehaviour
         p.fromPlayer = true;
         p.blow = blow;
         p.pierce = pierce;
+        p.shot = arrow;
+        p.start = from;
         p.gravity = arrow ? Gravity : 0;
         if (!arrow && blow.Heavy) p.transform.localScale *= 1.8f;
         if (blow.Area > 0) p.transform.localScale *= 1.5f; // a spell that bursts reads bigger in flight
@@ -106,7 +109,9 @@ public sealed class Projectile : MonoBehaviour
                     Destroy(gameObject);
                     return;
                 }
-                e.TakeBlow(pierced ? CombatRules.Pierced(blow) : blow, from - velocity.normalized * 2, true, pierce: pierce);
+                var b = pierced ? CombatRules.Pierced(blow) : blow;
+                if (shot) b = b.Times(arena.Player.Passives.RangeFactor(Vector3.Distance(start, e.Center))); // Distancia Justa
+                e.TakeBlow(b, from - velocity.normalized * 2, true, pierce: pierce);
                 if (blow.Area > 0) Burst(e, to, from - velocity.normalized * 2);
                 arena.Fx.HitStop(CombatTuning.HitStopLight);
                 if (pierce && !pierced) { pierced = e; return; } // on through it, for one more

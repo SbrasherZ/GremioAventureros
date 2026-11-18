@@ -195,16 +195,20 @@ namespace AdventurersGuild.Core
     public sealed class SkillCast
     {
         public readonly SkillRecipe Recipe;
-        readonly float swing, hitAt;
+        readonly float swing, hitAt, prep;
         public float Time { get; private set; }
         public int Landed { get; private set; }
 
-        // swing: seconds of one swing of the motion; hitAt: the fraction of it where the blow lands.
-        public SkillCast(SkillRecipe r, float swing, float hitAt) { Recipe = r; this.swing = Math.Max(1e-3f, swing); this.hitAt = hitAt; }
+        // swing: seconds of one swing of the motion; hitAt: the fraction of it where the blow lands;
+        // prepSpeed: × how fast the preparation goes (Mano Rápida on Disparo Tenso).
+        public SkillCast(SkillRecipe r, float swing, float hitAt, float prepSpeed = 1)
+        {
+            Recipe = r; this.swing = Math.Max(1e-3f, swing); this.hitAt = hitAt; prep = r.Prep / prepSpeed;
+        }
 
         public int Hits => SkillRules.CastHits(Recipe);
-        public float FirstHit => hitAt * swing + Recipe.Prep;
-        public float Length => Recipe.Prep + Hits * swing;
+        public float FirstHit => hitAt * swing + prep;
+        public float Length => prep + Hits * swing;
         public bool Done => Landed >= Hits && Time >= Length;
 
         // Advances the clock; returns how many hits are due now.
@@ -222,7 +226,7 @@ namespace AdventurersGuild.Core
             get
             {
                 if (Time < FirstHit) return hitAt * Time / FirstHit;
-                float u = (Time - Recipe.Prep) / swing;
+                float u = (Time - prep) / swing;
                 return u >= Hits - 1 ? Math.Min(1, u - (Hits - 1)) : u - (float)Math.Floor(u);
             }
         }

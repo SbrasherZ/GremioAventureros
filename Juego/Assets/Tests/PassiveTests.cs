@@ -40,11 +40,110 @@ namespace AdventurersGuild.Core.Tests
         {
             var b = new PassiveBuild();
             b.Raise(PassiveId.AnvilArm); b.Raise(PassiveId.SecondStep);
-            b.SetClassActive(false);
+            b.SetClass(AdventurerClass.Sorcerer);
             Assert.AreEqual(0, b.Rank(PassiveId.AnvilArm));
             Assert.AreEqual(1, b.Rank(PassiveId.SecondStep));
             Assert.IsFalse(b.CanRaise(PassiveId.TannedHide));
             Assert.AreEqual(0, b.Value(PassiveId.AnvilArm));
+        }
+
+        [Test]
+        public void EachClassGetsOnlyItsOwnPassivesAndSwitchingRefundsTheOthers()
+        {
+            var b = new PassiveBuild();
+            Assert.AreEqual(AdventurerClass.Warrior, b.Class, "no class known: the Warrior's, as today");
+            Assert.IsFalse(b.CanRaise(PassiveId.RightDistance), "a Marksman passive under the Warrior");
+            Assert.IsFalse(b.Usable(PassiveId.QuickHand));
+            b.Raise(PassiveId.AnvilArm); b.Raise(PassiveId.SecondStep);
+            int left = b.Left;
+
+            b.SetClass(AdventurerClass.Marksman);
+            Assert.AreEqual(0, b.Rank(PassiveId.AnvilArm), "the Warrior's refunded");
+            Assert.AreEqual(1, b.Rank(PassiveId.SecondStep), "a general one kept");
+            Assert.AreEqual(left + 1, b.Left);
+            Assert.IsFalse(b.CanRaise(PassiveId.AnvilArm));
+            Assert.IsTrue(b.Raise(PassiveId.RightDistance));
+            Assert.AreEqual(0.03f, b.Value(PassiveId.RightDistance), 1e-5);
+
+            b.SetClass(AdventurerClass.Warrior);
+            Assert.AreEqual(0, b.Rank(PassiveId.RightDistance), "the Marksman's refunded");
+            Assert.AreEqual(0, b.Value(PassiveId.RightDistance));
+            Assert.AreEqual(1, b.Rank(PassiveId.SecondStep));
+        }
+
+        static PassiveCombat Marksman(params (PassiveId p, int rank)[] ranks)
+        {
+            var b = new PassiveBuild();
+            b.SetClass(AdventurerClass.Marksman);
+            foreach (var (p, rank) in ranks) for (int i = 0; i < rank; i++) Assert.IsTrue(b.Raise(p), $"{p} rank {i + 1}");
+            return new PassiveCombat(b);
+        }
+
+        [Test]
+        public void RightDistanceRaisesArrowsThatHitPastFifteenMetres()
+        {
+            Assert.AreEqual(1f, Marksman().RangeFactor(30), 1e-5, "not bought");
+            var c = Marksman((PassiveId.RightDistance, 1));
+            Assert.AreEqual(1f, c.RangeFactor(PassiveTuning.RightDistanceFrom), 1e-5, "at 15 m: not more than");
+            Assert.AreEqual(1.03f, c.RangeFactor(PassiveTuning.RightDistanceFrom + 0.1f), 1e-5);
+            Assert.AreEqual(1.15f, Marksman((PassiveId.RightDistance, 5)).RangeFactor(30), 1e-5);
+        }
+
+        [Test]
+        public void QuickHandSpeedsTheOverDrawAndTautShotsPreparation()
+        {
+            Assert.AreEqual(1f, Marksman().QuickHandFactor, 1e-5);
+            Assert.AreEqual(1.08f, Marksman((PassiveId.QuickHand, 1)).QuickHandFactor, 1e-5);
+            var c = Marksman((PassiveId.QuickHand, 5));
+            Assert.AreEqual(1.40f, c.QuickHandFactor, 1e-5);
+            var taut = System.Array.Find(SkillCatalog.Marksman, r => r.Id == PassiveTuning.QuickHandSkill);
+            var plain = new SkillCast(taut, 0.5f, 0.4f);
+            var quick = new SkillCast(taut, 0.5f, 0.4f, c.QuickHandFactor);
+            Assert.AreEqual(0.2f + taut.Prep, plain.FirstHit, 1e-5);
+            Assert.AreEqual(0.2f + taut.Prep / 1.4f, quick.FirstHit, 1e-5);
+        }
+
+        [Test]
+        public void LightQuiverAndSureStepGiveTheirNumbers()
+        {
+            Assert.AreEqual(1f, Marksman().QuiverFactor, 1e-5);
+            Assert.AreEqual(1.03f, Marksman((PassiveId.LightQuiver, 1)).QuiverFactor, 1e-5);
+            Assert.AreEqual(1.15f, Marksman((PassiveId.LightQuiver, 5)).QuiverFactor, 1e-5);
+            Assert.AreEqual(1f, Marksman().SureStepFactor, 1e-5);
+            Assert.AreEqual(0.55f, 0.5f * Marksman((PassiveId.SureStep, 1)).SureStepFactor, 1e-5, "the drawing move factor 0.5 → 0.55");
+            Assert.AreEqual(0.75f, 0.5f * Marksman((PassiveId.SureStep, 5)).SureStepFactor, 1e-5);
+        }
+
+        [Test]
+        public void AlertFootRaisesTheNextArrowWithinItsWindowOnce()
+        {
+            var c = Marksman((PassiveId.AlertFoot, 1));
+            Assert.AreEqual(1f, c.AlertShot(0), 1e-5, "not armed");
+            c.Repositioned(10);
+            Assert.AreEqual(1.10f, c.AlertShot(10 + PassiveTuning.AlertFootWindow), 1e-5);
+            Assert.AreEqual(1f, c.AlertShot(10.5), 1e-5, "taken by that shot");
+            c.Repositioned(20);
+            Assert.AreEqual(1f, c.AlertShot(20 + PassiveTuning.AlertFootWindow + 0.1), 1e-5, "too late");
+            var top = Marksman((PassiveId.AlertFoot, 5));
+            top.Repositioned(0);
+            top.Reset();
+            Assert.AreEqual(1f, top.AlertShot(0), 1e-5, "a new wave clears it");
+            top.Repositioned(0);
+            Assert.AreEqual(1.50f, top.AlertShot(1), 1e-5);
+        }
+
+        [Test]
+        public void MarksmanPassivesGiveNothingUnderTheWarrior()
+        {
+            var b = new PassiveBuild();
+            b.SetClass(AdventurerClass.Marksman);
+            b.Raise(PassiveId.LightQuiver); b.Raise(PassiveId.AlertFoot);
+            var c = new PassiveCombat(b);
+            Assert.AreEqual(1.03f, c.QuiverFactor, 1e-5);
+            b.SetClass(AdventurerClass.Warrior);
+            Assert.AreEqual(1f, c.QuiverFactor, 1e-5);
+            c.Repositioned(0);
+            Assert.AreEqual(1f, c.AlertShot(1), 1e-5);
         }
 
         [Test]

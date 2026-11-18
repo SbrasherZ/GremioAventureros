@@ -464,7 +464,7 @@ public class ArenaTests : ArenaFixture
         Assert.IsTrue(Player.Loadout.Draws);
         int shots = 0;
         Player.Swung += (hand, heavy) => shots++;
-        float draw = CombatRules.DrawTime(CombatRules.AttackSpeed(Player.Loadout, StatRules.AttackSpeedFactor(Player.Stats)));
+        float draw = CombatRules.DrawTime(Player.DrawSpeed);
         yield return Click();
         yield return Wait(0.3f);
         Assert.AreEqual(0, shots, "a click without a draw looses nothing");

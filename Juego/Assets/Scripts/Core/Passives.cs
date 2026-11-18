@@ -8,6 +8,8 @@ namespace AdventurersGuild.Core
     {
         // Warrior
         AnvilArm, FeralChain, BattleRhythm, TannedHide, SecondWind, Momentum, Steadfast, GuardBreaker,
+        // Marksman
+        RightDistance, QuickHand, LightQuiver, SureStep, AlertFoot,
         // General
         SecondStep, Breather, Opportunist, ColdBlood, BackToBack, PackMule, Adrenaline, FirstStrike,
     }
@@ -34,11 +36,15 @@ namespace AdventurersGuild.Core
         public const float BackToBackRange = 4;     // metres to the nearest ally
         public const float MomentumRange = 12;      // Impulso: metres to the enemy whose back you run at
         public const float MomentumAimAngle = 30;   // Impulso: degrees off the line to that enemy the run may point
+        public const float RightDistanceFrom = 15;  // Distancia Justa: metres past which an arrow's hit counts
+        public const string QuickHandSkill = "taut_shot"; // Mano Rápida: the skill whose preparation it shortens
+        public const float AlertFootWindow = 3;     // Pie Atento: seconds after a quick step or Repliegue to loose the arrow
     }
 
     public static class PassiveCatalog
     {
         static PassiveDef W(PassiveId id, float[] v, float[] v2 = null) => new PassiveDef { Id = id, Class = AdventurerClass.Warrior, Values = v, Values2 = v2 };
+        static PassiveDef M(PassiveId id, float[] v) => new PassiveDef { Id = id, Class = AdventurerClass.Marksman, Values = v };
         static PassiveDef G(PassiveId id, float[] v) => new PassiveDef { Id = id, Values = v };
 
         // In enum order: All[(int)p] is p.
@@ -53,6 +59,11 @@ namespace AdventurersGuild.Core
             W(PassiveId.Momentum,     new[] { 0.04f, 0.08f, 0.12f, 0.16f, 0.20f }),  // + run speed toward an enemy's back
             W(PassiveId.Steadfast,    new[] { 0.30f, 0.25f, 0.20f, 0.15f, 0.10f }),  // + damage of the light hits a charge now holds through
             W(PassiveId.GuardBreaker, new[] { 0.10f, 0.20f, 0.30f, 0.40f, 0.50f }),  // + vigor an enemy pays to block your heavy
+            M(PassiveId.RightDistance, new[] { 0.03f, 0.06f, 0.09f, 0.12f, 0.15f }), // + damage of an arrow hitting past RightDistanceFrom
+            M(PassiveId.QuickHand,    new[] { 0.08f, 0.16f, 0.24f, 0.32f, 0.40f }),  // + speed of the over-draw and of Disparo Tenso's preparation
+            M(PassiveId.LightQuiver,  new[] { 0.03f, 0.06f, 0.09f, 0.12f, 0.15f }),  // + attack speed with a bow or crossbow (draw and cadence)
+            M(PassiveId.SureStep,     new[] { 0.10f, 0.20f, 0.30f, 0.40f, 0.50f }),  // + move speed while drawing or holding a draw
+            M(PassiveId.AlertFoot,    new[] { 0.10f, 0.20f, 0.30f, 0.40f, 0.50f }),  // + damage of the next arrow after a quick step or Repliegue
             G(PassiveId.SecondStep,   new[] { 0.04f, 0.08f, 0.12f, 0.16f, 0.20f }),  // − quick step vigor
             G(PassiveId.Breather,     new[] { 0.10f, 0.20f, 0.30f, 0.40f, 0.50f }),  // + vigor regen after BreatherDelay
             G(PassiveId.Opportunist,  new[] { 0.05f, 0.10f, 0.15f, 0.20f, 0.25f }),  // + damage to downed or stunned enemies
@@ -71,8 +82,8 @@ namespace AdventurersGuild.Core
     {
         readonly int[] ranks = new int[PassiveCatalog.All.Length];
         public readonly int Points;
-        // Off: class passives (the Warrior's) give nothing and cannot be bought. Turning it off refunds them.
-        public bool ClassActive { get; private set; } = true;
+        // The build's class: only its class passives (and the general ones) give anything or can be bought. Changing it refunds the others.
+        public AdventurerClass Class { get; private set; } = AdventurerClass.Warrior;
 
         public PassiveBuild(int points = PassiveTuning.ArenaPoints) { Points = points; }
 
@@ -80,7 +91,7 @@ namespace AdventurersGuild.Core
         public static int CostTo(int rank) { int c = 0; for (int i = 0; i < rank; i++) c += PassiveTuning.RankCost[i]; return c; }
         public int Spent { get { int s = 0; foreach (int r in ranks) s += CostTo(r); return s; } }
         public int Left => Points - Spent;
-        bool Usable(PassiveId p) => ClassActive || PassiveCatalog.Of(p).Class == null;
+        public bool Usable(PassiveId p) { var c = PassiveCatalog.Of(p).Class; return c == null || c == Class; }
 
         public bool CanRaise(PassiveId p) => Usable(p) && Rank(p) < PassiveTuning.Ranks && PassiveTuning.RankCost[Rank(p)] <= Left;
         public bool CanLower(PassiveId p) => Rank(p) > 0;
@@ -88,13 +99,13 @@ namespace AdventurersGuild.Core
         public bool Lower(PassiveId p) { if (!CanLower(p)) return false; ranks[(int)p]--; return true; }
         public void Clear() => Array.Clear(ranks, 0, ranks.Length);
 
-        public void SetClassActive(bool on)
+        public void SetClass(AdventurerClass c)
         {
-            ClassActive = on;
-            if (!on) foreach (var d in PassiveCatalog.All) if (d.Class != null) ranks[(int)d.Id] = 0;
+            Class = c;
+            foreach (var d in PassiveCatalog.All) if (!Usable(d.Id)) ranks[(int)d.Id] = 0;
         }
 
-        // The value at the current rank; 0 when not bought (or a class passive that is off).
+        // The value at the current rank; 0 when not bought (or another class's passive).
         public float Value(PassiveId p) => Rank(p) > 0 && Usable(p) ? PassiveCatalog.Of(p).Values[Rank(p) - 1] : 0;
         public float Value2(PassiveId p) => Rank(p) > 0 && Usable(p) ? PassiveCatalog.Of(p).Values2[Rank(p) - 1] : 0;
     }
@@ -105,14 +116,14 @@ namespace AdventurersGuild.Core
         public readonly PassiveBuild Build;
         public int Chain { get; private set; } // Encadenado Feroz: heavies landed in a row with no dodge between
         object lastTarget;
-        double secondWindReady = double.NegativeInfinity, lastCombat = double.NegativeInfinity;
+        double secondWindReady = double.NegativeInfinity, lastCombat = double.NegativeInfinity, alertUntil = double.NegativeInfinity;
 
         public PassiveCombat(PassiveBuild build) { Build = build; }
 
         float V(PassiveId p) => Build.Value(p);
 
-        // A new fight (a new wave): the chain, the first-strike target and Segundo Aliento's wait start over.
-        public void Reset() { Chain = 0; lastTarget = null; secondWindReady = lastCombat = double.NegativeInfinity; }
+        // A new fight (a new wave): the chain, the first-strike target, Segundo Aliento's wait and Pie Atento start over.
+        public void Reset() { Chain = 0; lastTarget = null; secondWindReady = lastCombat = alertUntil = double.NegativeInfinity; }
 
         // Brazo de Yunque and Encadenado Feroz: × damage of a charged heavy, from the chain so far.
         public float ChargedHeavyFactor => (1 + V(PassiveId.AnvilArm)) * (1 + Chain * V(PassiveId.FeralChain));
@@ -150,6 +161,27 @@ namespace AdventurersGuild.Core
 
         // Rompeguardias: × the vigor an enemy pays to block your heavy (CombatRules.DamageTo's heavyGuardFactor).
         public float GuardBreakFactor => 1 + V(PassiveId.GuardBreaker);
+
+        // Distancia Justa: × an arrow's or bolt's damage when it hits past RightDistanceFrom metres from where it was loosed.
+        public float RangeFactor(float distance) => distance > PassiveTuning.RightDistanceFrom ? 1 + V(PassiveId.RightDistance) : 1;
+
+        // Mano Rápida: × the over-draw's speed; ÷ Disparo Tenso's preparation.
+        public float QuickHandFactor => 1 + V(PassiveId.QuickHand);
+
+        // Carcaj Ligero: × attack speed with a bow or crossbow (the draw and a magazine's cadence).
+        public float QuiverFactor => 1 + V(PassiveId.LightQuiver);
+
+        // Paso Firme: × the move factor while drawing or holding a draw.
+        public float SureStepFactor => 1 + V(PassiveId.SureStep);
+
+        // Pie Atento: a quick step or Repliegue arms it for AlertFootWindow seconds; the next arrow loosed takes it (armed or not).
+        public void Repositioned(double now) => alertUntil = now + PassiveTuning.AlertFootWindow;
+        public float AlertShot(double now)
+        {
+            float f = now <= alertUntil ? 1 + V(PassiveId.AlertFoot) : 1;
+            alertUntil = double.NegativeInfinity;
+            return f;
+        }
 
         // Segundo Paso: × the quick step's vigor.
         public float DodgeVigorFactor => 1 - V(PassiveId.SecondStep);

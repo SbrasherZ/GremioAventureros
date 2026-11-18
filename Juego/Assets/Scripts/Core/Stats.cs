@@ -28,6 +28,7 @@ namespace AdventurersGuild.Core
 
         // ---- Movement and defence ----
         public const float AttackSpeedBase = 0.97f, AttackSpeedPerDex = 0.003f; // the total keeps CombatTuning.MaxAttackSpeed
+        public const float DrawSpeedPerDex = 0.005f; // author's trial value; 0.004 is the other candidate
         public const float DodgeVigorBase = 1.03f, DodgeVigorPerDex = 0.003f;   // also the get-up time's factor (Quickness)
         public const float DodgeInvulnBase = 0.23f, DodgeInvulnPerDex = 0.001f, DodgeInvulnMax = 0.30f;
         public const float BlockVigorBase = 1.05f, BlockVigorPerStr = 0.005f;
@@ -150,6 +151,8 @@ namespace AdventurersGuild.Core
         // ---- Movement and defence ----
         // Physical attacks only: a spell's pace is the focus's.
         public static float AttackSpeedFactor(StatBlock b) => StatTuning.AttackSpeedBase + StatTuning.AttackSpeedPerDex * b.E(Stat.Dexterity);
+        // How fast a bow or crossbow is drawn (CombatRules.DrawTime): Dexterity weighs more here than on a swing.
+        public static float DrawSpeedFactor(StatBlock b) => StatTuning.AttackSpeedBase + StatTuning.DrawSpeedPerDex * b.E(Stat.Dexterity);
         // The quick step's vigor and the time to get up after a knockdown: × this.
         public static float Quickness(StatBlock b) => StatTuning.DodgeVigorBase - StatTuning.DodgeVigorPerDex * b.E(Stat.Dexterity);
         public static float DodgeInvulnerable(StatBlock b) =>
