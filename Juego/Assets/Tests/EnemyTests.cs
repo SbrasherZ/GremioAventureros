@@ -9,7 +9,7 @@ namespace AdventurersGuild.Core.Tests
     {
         static readonly Species[] Common = { Species.Slime, Species.Goblin, Species.Wolf };
 
-        static string Key(EnemySpec e) => $"{e.Species}/{e.Element}/{e.Trait}/{e.Trait2}/{e.Weapon}/{e.Seed}/{e.Small}";
+        static string Key(EnemySpec e) => $"{e.Species}/{e.Element}/{e.Trait}/{e.Trait2}/{e.Weapon}/{e.Seed}/{e.Small}/{(e.Skills == null ? "" : string.Join(",", e.Skills.Select(s => s.Id)))}";
 
         [Test]
         public void TheSameSeedGivesTheSameEnemyAndWave()
@@ -51,11 +51,16 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsFalse(new EnemySpec { Species = Species.HobgoblinChief, Trait = EnemyTrait.Agile }.Allowed, "the chief is armoured");
             Assert.IsFalse(new EnemySpec { Species = Species.Wolf, Weapon = GoblinWeapon.Spear }.Allowed, "no weapons without hands");
             Assert.IsFalse(new EnemySpec { Species = Species.Slime, Weapon = GoblinWeapon.Bow }.Allowed);
+            Assert.IsFalse(new EnemySpec { Species = Species.Slime, Weapon = GoblinWeapon.Focus }.Allowed);
+            Assert.IsFalse(new EnemySpec { Species = Species.Wolf, Weapon = GoblinWeapon.Focus }.Allowed);
             Assert.IsFalse(new EnemySpec { Species = Species.Goblin }.Allowed, "goblins always carry something");
             Assert.IsFalse(new EnemySpec { Species = Species.Slime, Trait = EnemyTrait.Cowardly }.Allowed);
             Assert.IsFalse(new EnemySpec { Species = Species.Wolf, Trait = EnemyTrait.Armoured }.Allowed);
             Assert.IsFalse(new EnemySpec { Species = Species.Goblin, Weapon = GoblinWeapon.Bow, Trait = EnemyTrait.Brutish }.Allowed);
             Assert.IsFalse(new EnemySpec { Species = Species.Goblin, Weapon = GoblinWeapon.Bow, Trait = EnemyTrait.Armoured }.Allowed);
+            Assert.IsFalse(new EnemySpec { Species = Species.Goblin, Weapon = GoblinWeapon.Focus, Trait = EnemyTrait.Brutish }.Allowed);
+            Assert.IsFalse(new EnemySpec { Species = Species.Goblin, Weapon = GoblinWeapon.Focus, Trait = EnemyTrait.Armoured }.Allowed);
+            Assert.IsTrue(new EnemySpec { Species = Species.Goblin, Weapon = GoblinWeapon.Focus }.Allowed);
             Assert.IsFalse(new EnemySpec { Species = Species.Goblin, Weapon = GoblinWeapon.Club, Small = true }.Allowed, "only slimes split");
             Assert.IsTrue(new EnemySpec { Species = Species.Goblin, Weapon = GoblinWeapon.Spear, Trait = EnemyTrait.Agile, Element = Element.Fire }.Allowed);
             Assert.IsTrue(new EnemySpec { Species = Species.Slime, Trait = EnemyTrait.Armoured, Element = Element.Ice }.Allowed);
@@ -154,6 +159,7 @@ namespace AdventurersGuild.Core.Tests
                 }
             }
             Assert.IsFalse(new EnemySpec { Species = Species.Goblin, Weapon = GoblinWeapon.Bow }.Combos.Any(c => c.Any(a => a.Heavy)), "arrows are not parried");
+            Assert.IsFalse(EnemyGenerator.Shaman(1).Combos.Any(c => c.Any(a => a.Heavy)), "spells are not parried");
         }
 
         [Test]
@@ -180,6 +186,95 @@ namespace AdventurersGuild.Core.Tests
                 Assert.AreNotEqual(GoblinWeapon.Bow, help.Weapon);
                 Assert.IsTrue(EnemyGenerator.Reinforcement(new EnemySpec { Species = Species.Wolf, Element = Element.Ice, Trait = EnemyTrait.Cowardly }, seed).Allowed);
             }
+        }
+
+        [Test]
+        public void ShamanHasTwoDistinctSkillsFromCatalogAndRarelyManaBeam()
+        {
+            int beamCount = 0;
+            for (int seed = 1; seed <= 1000; seed++)
+            {
+                var s = EnemyGenerator.Shaman(seed);
+                Assert.IsTrue(s.Allowed);
+                Assert.AreEqual(Species.Goblin, s.Species);
+                Assert.AreEqual(GoblinWeapon.Focus, s.Weapon);
+                Assert.AreEqual(EnemyTrait.None, s.Trait);
+                Assert.IsTrue(s.Shoots);
+                Assert.IsFalse(s.CanBlock);
+                Assert.AreEqual(ShamanTuning.Mana, s.MaxMana);
+                Assert.AreEqual(ShamanTuning.Range, s.PreferredRange);
+                Assert.AreEqual(Key(s), Key(EnemyGenerator.Shaman(seed)));
+                Assert.IsNotNull(s.Skills);
+                Assert.AreEqual(ShamanTuning.SkillCount, s.Skills.Length);
+                Assert.AreEqual(ShamanTuning.SkillCount, s.Skills.Distinct().Count());
+                int i0 = System.Array.IndexOf(SkillCatalog.Sorcerer, s.Skills[0]);
+                int i1 = System.Array.IndexOf(SkillCatalog.Sorcerer, s.Skills[1]);
+                Assert.GreaterOrEqual(i0, 0);
+                Assert.Greater(i1, i0, "skills are kept in catalog order");
+                Assert.AreEqual(4, s.Combos.Length, "basic, charged, plus two skill combos");
+                if (s.Skills.Any(r => r.Id == "mana_beam")) beamCount++;
+            }
+            Assert.Greater(beamCount, 0, "at least one shaman has mana_beam");
+            Assert.Less(beamCount, 150, "mana_beam is rare for the apprentice");
+        }
+
+        [Test]
+        public void FromRecipeBuildsEnemyCombosWithRecipeNumbers()
+        {
+            var dartsRecipe = System.Array.Find(SkillCatalog.Sorcerer, r => r.Id == "magic_darts");
+            var darts = EnemyCatalog.FromRecipe(dartsRecipe, ShamanTuning.Power);
+            Assert.AreEqual(3, darts.Length);
+            for (int i = 0; i < darts.Length; i++)
+            {
+                Assert.IsTrue(darts[i].Ranged);
+                Assert.IsTrue(darts[i].Cast);
+                Assert.IsFalse(darts[i].Heavy || darts[i].Unblockable);
+                Assert.AreSame(dartsRecipe, darts[i].Recipe);
+                Assert.AreEqual("magic_darts", darts[i].Id);
+                Assert.AreEqual(8f * 0.45f, darts[i].Damage, 1e-4f);
+                Assert.AreEqual(dartsRecipe.Range, darts[i].Reach, 1e-4f);
+                Assert.AreEqual(0.1f, darts[i].Active, 1e-4f);
+                Assert.AreEqual(i == 0 ? 10f : 0f, darts[i].Mana, 1e-4f);
+                Assert.AreEqual(i == 0 ? 0.3f + 0.35f : dartsRecipe.Interval, darts[i].Windup, 1e-4f);
+                Assert.AreEqual(i == 0 ? dartsRecipe.Cooldown : 0f, darts[i].Cooldown, 1e-4f);
+                Assert.AreEqual(i == darts.Length - 1 ? ShamanTuning.CastRecovery : 0.05f, darts[i].Recovery, 1e-4f);
+            }
+
+            var orbRecipe = System.Array.Find(SkillCatalog.Sorcerer, r => r.Id == "arcane_orb");
+            var orb = EnemyCatalog.FromRecipe(orbRecipe, ShamanTuning.Power);
+            Assert.AreEqual(1, orb.Length);
+            Assert.AreEqual(4f, orb[0].Radius, 1e-4f);
+            Assert.AreEqual(12f, orb[0].Damage, 1e-4f);
+            Assert.IsFalse(orb[0].Ranged || orb[0].Heavy || orb[0].Unblockable);
+
+            var waveRecipe = System.Array.Find(SkillCatalog.Sorcerer, r => r.Id == "mana_wave");
+            var wave = EnemyCatalog.FromRecipe(waveRecipe, ShamanTuning.Power);
+            Assert.AreEqual(1, wave.Length);
+            Assert.IsFalse(wave[0].Ranged);
+            Assert.IsTrue(wave[0].Knockback);
+            Assert.AreEqual(SkillTuning.ManaWavePower, wave[0].Power, 1e-4f);
+            var shaman = EnemyGenerator.Shaman(1);
+            Assert.AreEqual(CombatRules.Push(CombatTuning.EnemyStrength, shaman.WeaponWeight, SkillTuning.ManaWavePower), CombatRules.EnemyPush(shaman, wave[0]), 1e-4f);
+
+            var beamRecipe = System.Array.Find(SkillCatalog.Sorcerer, r => r.Id == "mana_beam");
+            var beam = EnemyCatalog.FromRecipe(beamRecipe, ShamanTuning.Power);
+            Assert.AreEqual(1, beam.Length);
+            Assert.AreEqual(0f, beam[0].Radius, 1e-4f);
+            Assert.IsFalse(beam[0].Ranged);
+        }
+
+        [Test]
+        public void GoblinPacksNeverContainAFocusGoblinAndShamanWaveHasOne()
+        {
+            for (int seed = 1; seed <= 200; seed++)
+                Assert.IsFalse(EnemyGenerator.Wave(WaveKind.GoblinPack, seed).Any(e => e.Weapon == GoblinWeapon.Focus), $"seed {seed}");
+            var wave = EnemyGenerator.Wave(WaveKind.Shaman, 7);
+            Assert.AreEqual(3, wave.Count);
+            Assert.AreEqual(GoblinWeapon.Focus, wave[0].Weapon);
+            Assert.AreEqual(GoblinWeapon.Club, wave[1].Weapon);
+            Assert.AreEqual(GoblinWeapon.Spear, wave[2].Weapon);
+            Assert.AreEqual(EnemyTrait.None, wave[1].Trait);
+            Assert.AreEqual(Element.None, wave[1].Element);
         }
     }
 }

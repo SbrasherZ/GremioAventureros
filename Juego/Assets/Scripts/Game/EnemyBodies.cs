@@ -546,6 +546,7 @@ public sealed class GoblinBody : EnemyBody
             GoblinWeapon.Spear => (Find(WeaponFamily.Spear, Rarity.Common, w => w.Type == WeaponType.Spear && w.Length < 2.1f, 1), null),
             GoblinWeapon.Daggers => (Find(WeaponFamily.Dagger, Rarity.Common, w => true, 1), Find(WeaponFamily.Dagger, Rarity.Common, w => true, 2)),
             GoblinWeapon.Bow => (Find(WeaponFamily.Bow, Rarity.Common, w => w.Type != WeaponType.LongBow, 1), null),
+            GoblinWeapon.Focus => (Find(WeaponFamily.Staff, Rarity.Common, w => true, 1), null),
             _ => (Find(WeaponFamily.Mace, Rarity.Common, w => w.Type == WeaponType.Mace, 1), null),
         };
     }
@@ -588,7 +589,7 @@ public sealed class GoblinBody : EnemyBody
     {
         var w = Spec.Weapon;
         bool boss = Spec.IsBoss;
-        Vector3? ready = w == GoblinWeapon.Spear ? (Vector3?)null : w == GoblinWeapon.Bow ? new Vector3(-50, 0, 6) : new Vector3(-35, 0, 14);
+        Vector3? ready = w == GoblinWeapon.Spear ? (Vector3?)null : Spec.Shoots ? new Vector3(-50, 0, 6) : new Vector3(-35, 0, 14);
         Vector3? shield = Spec.HasShield ? new Vector3(-55, 0, -14) : (Vector3?)null; // the chief's, or a duel's knight
         Vector3? offReady = w == GoblinWeapon.Daggers ? new Vector3(-35, 0, -14) : shield;
         string id = e != null && e.Attack != null ? e.Attack.Id : null;
@@ -662,6 +663,8 @@ public sealed class GoblinBody : EnemyBody
                         // Shoulder down behind the shield, mace held back; kept through the run, eased out in the recovery.
                         return (Three(rest, ChargeMace, ChargeMace, p), Three(shield ?? Vector3.zero, ShieldGuard, ShieldGuard, p), Three1(0, ChargeLean, ChargeLean, p));
                 }
+                if (e != null && e.Attack != null && (e.Attack.Cast || e.Attack.Id == "mana_bolt"))
+                    return (Three(rest, new Vector3(-110, 0, 10), new Vector3(-82, 0, 2), p), Three(offReady ?? new Vector3(-10, 0, -8), new Vector3(-65, 0, -14), new Vector3(-40, 0, -8), p), Three1(0, -6, 8, p));
                 break;
             }
             case EnemyState.Block:

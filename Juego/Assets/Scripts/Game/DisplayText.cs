@@ -58,7 +58,7 @@ public static class DisplayText
     static readonly string[] SpeciesNames = { "Slime", "Goblin", "Lobo", "Caudillo hobgoblin" }; // Species order, all masculine
     static readonly string[] TraitAdjectives = { "", "ágil", "acorazado", "cobarde", "bruto" };    // EnemyTrait order
     static readonly string[] ElementNames = { "", "de fuego", "de hielo", "de rayo", "venenoso" };  // Element order
-    static readonly string[] CarriedNames = { "", "con garrote", "con lanza", "con dagas", "con arco" }; // GoblinWeapon order
+    static readonly string[] CarriedNames = { "", "con garrote", "con lanza", "con dagas", "con arco", "" }; // GoblinWeapon order
     static readonly string[] StatusNames = { "Quemadura", "Veneno", "Sangrado", "Congelación", "Electrocución" }; // Status order
     static readonly string[] Lessons =
     {
@@ -69,7 +69,7 @@ public static class DisplayText
     // e.g. "Goblin ágil de fuego", "Slime chico venenoso", "Caudillo hobgoblin".
     public static string EnemyName(EnemySpec e)
     {
-        string name = SpeciesNames[(int)e.Species];
+        string name = e.Species == Species.Goblin && e.Weapon == GoblinWeapon.Focus ? "Aprendiz de chamán goblin" : SpeciesNames[(int)e.Species];
         if (e.Small) name += " chico";
         if (e.Trait != EnemyTrait.None) name += " " + TraitAdjectives[(int)e.Trait];
         if (e.Trait2 != EnemyTrait.None) name += " y " + TraitAdjectives[(int)e.Trait2];

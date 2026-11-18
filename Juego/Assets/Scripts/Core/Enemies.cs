@@ -12,12 +12,12 @@ namespace AdventurersGuild.Core
     public enum EnemyTrait { None, Agile, Armoured, Cowardly, Brutish }
 
     // What a goblin carries: each has its own short combo. The chief always carries a mace and a shield.
-    public enum GoblinWeapon { None, Club, Spear, Daggers, Bow }
+    public enum GoblinWeapon { None, Club, Spear, Daggers, Bow, Focus }
 
     // Everything that can be on an enemy, for the table of forbidden pairs.
-    public enum Feature { Slime, Goblin, Wolf, Chief, Fire, Ice, Lightning, Nature, Agile, Armoured, Cowardly, Brutish, Club, Spear, Daggers, Bow }
+    public enum Feature { Slime, Goblin, Wolf, Chief, Fire, Ice, Lightning, Nature, Agile, Armoured, Cowardly, Brutish, Club, Spear, Daggers, Bow, Focus }
 
-    public enum WaveKind { OneSlime, ThreeSlimes, GoblinPack, WolfPack, Mixed, Boss }
+    public enum WaveKind { OneSlime, ThreeSlimes, GoblinPack, WolfPack, Mixed, Boss, Shaman }
 
     // One blow of an enemy. Times in seconds, damage in player health points, distances in metres.
     // Reach: how far ahead it hits (for a lunge or a hop, how far it travels); Radius: the area where it lands (0: a line ahead).
@@ -33,6 +33,26 @@ namespace AdventurersGuild.Core
         public Status? Inflicts;
         public bool BleedFromBehind; // the wolf's bite opens a bleed if it lands on the player's back
         public bool Interrupts; // cuts a cast in progress (silences, interrupts)
+        public SkillRecipe Recipe; // non-null: this step is a cast of that recipe
+        public float Mana;         // mana the step costs
+        public float Cooldown;     // seconds before this combo can start again
+        public float Power;        // push power in the weight contest; 0 = the default EnemyHeavyPower / EnemyKnockbackPower
+        public bool Cast => Recipe != null || Mana > 0;
+    }
+
+    // Balance numbers for the goblin apprentice shaman (and recipe-built enemy casts).
+    public static class ShamanTuning
+    {
+        public const float Mana = 60, ManaRegen = 3; // pool and regeneration per second
+        public const float Power = 8;                // damage that 100 % of a recipe is worth for the apprentice
+        public const float BasicDamage = 5, BasicWindup = 0.7f;
+        public const float ChargedDamage = 11, ChargedWindup = 1.4f, ChargedMana = 15;
+        public const float BoltReach = 22f, BoltActive = 0.05f;
+        public const float CastBase = 0.35f;         // seconds added to a recipe's Prep as the wind-up
+        public const float CastActive = 0.1f, CastRecovery = 0.6f, StepRecovery = 0.05f;
+        public const float Range = 10;               // preferred range
+        public const int SkillCount = 2;
+        public static readonly float[] SkillWeights = { 1f, 1f, 1f, 1f, 0.15f }; // SkillCatalog.Sorcerer order
     }
 
     public sealed class SpeciesData
@@ -54,6 +74,10 @@ namespace AdventurersGuild.Core
         public int Seed;
         public bool Small; // a slime split from a big one
         public Duelist Duelist; // an adventurer in the arena's duel: a goblin's moves with its own stats and Pericia
+        public SkillRecipe[] Skills; // the shaman's known spells (null for everything else)
+
+        SkillRecipe[] cachedSkills;
+        EnemyAttack[][] cachedCombos;
 
         public SpeciesData Data => EnemyCatalog.Of(Species);
         public bool Has(EnemyTrait t) => t != EnemyTrait.None && (Trait == t || Trait2 == t);
@@ -90,11 +114,13 @@ namespace AdventurersGuild.Core
         public float WeaponWeight => Species == Species.Goblin ? EnemyCatalog.GoblinWeaponWeight[(int)Weapon] * Size
             : IsBoss ? EnemyCatalog.ChiefWeaponWeight : Weight * EnemyCatalog.BodyBlowShare;
 
+        public bool Shoots => Weapon is GoblinWeapon.Bow or GoblinWeapon.Focus;
+        public float MaxMana => Weapon == GoblinWeapon.Focus ? ShamanTuning.Mana : 0;
         public bool CanDodge => Has(EnemyTrait.Agile) || Species == Species.Wolf || Duelist != null;
-        public bool CanBlock => (Species == Species.Goblin && Weapon != GoblinWeapon.Bow) || IsBoss;
-        public bool CanParry => (Species == Species.Goblin && Weapon == GoblinWeapon.Daggers) || IsBoss || (Duelist != null && Weapon != GoblinWeapon.Bow);
+        public bool CanBlock => (Species == Species.Goblin && !Shoots) || IsBoss;
+        public bool CanParry => (Species == Species.Goblin && Weapon == GoblinWeapon.Daggers) || IsBoss || (Duelist != null && !Shoots);
         public bool HasShield => IsBoss || Duelist?.Class == AdventurerClass.Knight; // the chief and a duel's knight (GoblinBody.Weapons)
-        public bool CanStepIn => Duelist != null && Weapon != GoblinWeapon.Bow; // a quick step to close in (EnemyMind.StepIn)
+        public bool CanStepIn => Duelist != null && !Shoots; // a quick step to close in (EnemyMind.StepIn)
         public bool CanCharge => IsBoss;  // the shield charge against a player who keeps at range (EnemyMind.WantsCharge)
         public bool Flees => Has(EnemyTrait.Cowardly);
         public bool Splits => Species == Species.Slime && Has(EnemyTrait.Brutish) && !Small;
@@ -103,7 +129,21 @@ namespace AdventurersGuild.Core
             Element.Fire => Status.Burn, Element.Ice => Status.Chill, Element.Lightning => Status.Shock, Element.Nature => Status.Poison, _ => (Status?)null,
         };
 
-        public EnemyAttack[][] Combos => Duelist != null ? EnemyCatalog.DuelistCombos(Weapon) : Species == Species.Goblin ? EnemyCatalog.GoblinCombos(Weapon) : Data.Combos;
+        public EnemyAttack[][] Combos
+        {
+            get
+            {
+                if (Duelist != null) return EnemyCatalog.DuelistCombos(Weapon);
+                if (Species != Species.Goblin) return Data.Combos;
+                if (Weapon != GoblinWeapon.Focus || Skills == null || Skills.Length == 0) return EnemyCatalog.GoblinCombos(Weapon);
+                if (cachedCombos == null || !ReferenceEquals(cachedSkills, Skills))
+                {
+                    cachedSkills = Skills;
+                    cachedCombos = EnemyCatalog.FocusCombos(Skills, ShamanTuning.Power);
+                }
+                return cachedCombos;
+            }
+        }
         public float PreferredRange => Species == Species.Goblin ? EnemyCatalog.GoblinRange(Weapon) : Data.PreferredRange;
 
         // Fixed experience: the species' base × (1 + the sum of its modifiers' bonuses), rounded (enemigos.md §6.2).
@@ -200,6 +240,11 @@ namespace AdventurersGuild.Core
             new[] { A("cut", 0.45f, 0.1f, 0.1f, 6, 1.3f), A("cut", 0.25f, 0.1f, 0.1f, 6, 1.3f), From(HeavyArc.Left, Heavy(Bleeds(A("heavy_cut", 0.6f, 0.1f, 0.9f, 6, 1.3f)))) },
         };
         static readonly EnemyAttack[][] Bow = { new[] { Shot(A("arrow", 0.9f, 0.05f, 0.35f, 8, 22)), Shot(A("arrow", 0.55f, 0.05f, 1.2f, 8, 22)) }, new[] { Shot(A("arrow", 0.9f, 0.05f, 1.2f, 8, 22)) } };
+        static readonly EnemyAttack[][] Focus =
+        {
+            new[] { Shot(A("mana_bolt", ShamanTuning.BasicWindup, ShamanTuning.BoltActive, ShamanTuning.CastRecovery, ShamanTuning.BasicDamage, ShamanTuning.BoltReach)) },
+            new[] { ManaCost(Shot(A("charged_bolt", ShamanTuning.ChargedWindup, ShamanTuning.BoltActive, ShamanTuning.CastRecovery, ShamanTuning.ChargedDamage, ShamanTuning.BoltReach)), ShamanTuning.ChargedMana) },
+        };
         static readonly EnemyAttack[][] Claws = { new[] { From(HeavyArc.Right, Heavy(A("heavy_claw", 0.6f, 0.1f, 0.15f, 8, 1.3f))), A("claw", 0.3f, 0.1f, 0.7f, 8, 1.3f) } };
 
         // The chief's gap-closer, not in its combos (EnemyMind.WantsCharge picks it): shoulder down behind the shield, then a
@@ -211,6 +256,45 @@ namespace AdventurersGuild.Core
         static EnemyAttack BodyBlow(EnemyAttack a) { a.Body = true; return a; }
         static EnemyAttack Bleeds(EnemyAttack a) { a.Inflicts = Status.Bleed; return a; }
         static EnemyAttack Shot(EnemyAttack a) { a.Ranged = true; return a; }
+        static EnemyAttack ManaCost(EnemyAttack a, float mana) { a.Mana = mana; return a; }
+
+        // Builds an enemy combo from a player SkillRecipe, scaled to power (damage for 100 %).
+        public static EnemyAttack[] FromRecipe(SkillRecipe r, float power)
+        {
+            float damage = power * r.Sum(SkillEffectKind.Damage) / 100f;
+            int steps = r.Shape == SkillShape.Shot ? Math.Max(1, r.Hits) : 1;
+            bool push = r.Shape == SkillShape.Cone && r.Has(SkillEffectKind.Push);
+            float pushPower = push ? r.Sum(SkillEffectKind.Push) : 0;
+            var combo = new EnemyAttack[steps];
+            for (int i = 0; i < steps; i++)
+            {
+                combo[i] = new EnemyAttack
+                {
+                    Id = r.Id,
+                    Recipe = r,
+                    Damage = damage,
+                    Reach = r.Range,
+                    Windup = i == 0 ? r.Prep + ShamanTuning.CastBase : r.Interval,
+                    Active = ShamanTuning.CastActive,
+                    Recovery = i == steps - 1 ? ShamanTuning.CastRecovery : ShamanTuning.StepRecovery,
+                    Mana = i == 0 ? r.Cost : 0,
+                    Cooldown = i == 0 ? r.Cooldown : 0,
+                    Ranged = r.Shape == SkillShape.Shot,
+                    Knockback = push,
+                    Power = pushPower,
+                    Radius = r.Shape == SkillShape.Ground ? r.Radius : 0,
+                };
+            }
+            return combo;
+        }
+
+        public static EnemyAttack[][] FocusCombos(SkillRecipe[] skills, float power)
+        {
+            var combos = new EnemyAttack[Focus.Length + skills.Length][];
+            Array.Copy(Focus, combos, Focus.Length);
+            for (int i = 0; i < skills.Length; i++) combos[Focus.Length + i] = FromRecipe(skills[i], power);
+            return combos;
+        }
 
         // A duelist's melee (ia_enemigos.md: basics are the bread, the heavy a choice): chains of basics, and the heavy as a combo of
         // its own (EnemyMind.ChooseCombo picks it now and then, or against a guard it has read). A blade swings "slash" (right hand
@@ -234,13 +318,13 @@ namespace AdventurersGuild.Core
 
         public static EnemyAttack[][] GoblinCombos(GoblinWeapon w) => w switch
         {
-            GoblinWeapon.Club => Club, GoblinWeapon.Spear => Spear, GoblinWeapon.Daggers => Daggers, GoblinWeapon.Bow => Bow, _ => Claws,
+            GoblinWeapon.Club => Club, GoblinWeapon.Spear => Spear, GoblinWeapon.Daggers => Daggers, GoblinWeapon.Bow => Bow, GoblinWeapon.Focus => Focus, _ => Claws,
         };
 
-        public static readonly float[] GoblinWeaponWeight = { 0.5f, 3.5f, 2.6f, 0.7f, 1f }; // kg, GoblinWeapon order (None: claws)
+        public static readonly float[] GoblinWeaponWeight = { 0.5f, 3.5f, 2.6f, 0.7f, 1f, 1f }; // kg, GoblinWeapon order (None: claws)
         public const float ChiefWeaponWeight = 6, BodyBlowShare = 0.045f; // kg; a body blow swings this share of the body (a wolf ~2.5 kg)
 
-        public static float GoblinRange(GoblinWeapon w) => w switch { GoblinWeapon.Spear => 2.3f, GoblinWeapon.Bow => 11f, _ => 1.5f };
+        public static float GoblinRange(GoblinWeapon w) => w switch { GoblinWeapon.Spear => 2.3f, GoblinWeapon.Bow => 11f, GoblinWeapon.Focus => ShamanTuning.Range, _ => 1.5f };
 
         public static SpeciesData Of(Species s) => Table[(int)s];
 
@@ -249,7 +333,7 @@ namespace AdventurersGuild.Core
         {
             Feature.Fire => 0.2, Feature.Ice => 0.2, Feature.Lightning => 0.25, Feature.Nature => 0.2,
             Feature.Agile => 0.25, Feature.Armoured => 0.4, Feature.Cowardly => 0.1, Feature.Brutish => 0.3,
-            Feature.Club => 0, Feature.Spear => 0.15, Feature.Daggers => 0.1, Feature.Bow => 0.15,
+            Feature.Club => 0, Feature.Spear => 0.15, Feature.Daggers => 0.1, Feature.Bow => 0.15, Feature.Focus => 0.5,
             _ => 0,
         };
 
@@ -262,10 +346,12 @@ namespace AdventurersGuild.Core
             (Feature.Wolf, Feature.Armoured, "a wolf is a flanker, not a wall"),
             (Feature.Bow, Feature.Brutish, "a brute fights up close"),
             (Feature.Bow, Feature.Armoured, "armour is for the front line"),
+            (Feature.Focus, Feature.Brutish, "a brute fights up close"),
+            (Feature.Focus, Feature.Armoured, "armour is for the front line"),
             (Feature.Chief, Feature.Cowardly, "the chief holds the band's nerve"),
             (Feature.Chief, Feature.Agile, "the chief is armoured"),
-            (Feature.Slime, Feature.Club, NoHands), (Feature.Slime, Feature.Spear, NoHands), (Feature.Slime, Feature.Daggers, NoHands), (Feature.Slime, Feature.Bow, NoHands),
-            (Feature.Wolf, Feature.Club, NoHands), (Feature.Wolf, Feature.Spear, NoHands), (Feature.Wolf, Feature.Daggers, NoHands), (Feature.Wolf, Feature.Bow, NoHands),
+            (Feature.Slime, Feature.Club, NoHands), (Feature.Slime, Feature.Spear, NoHands), (Feature.Slime, Feature.Daggers, NoHands), (Feature.Slime, Feature.Bow, NoHands), (Feature.Slime, Feature.Focus, NoHands),
+            (Feature.Wolf, Feature.Club, NoHands), (Feature.Wolf, Feature.Spear, NoHands), (Feature.Wolf, Feature.Daggers, NoHands), (Feature.Wolf, Feature.Bow, NoHands), (Feature.Wolf, Feature.Focus, NoHands),
         };
         const string NoHands = "only humanoids carry weapons";
 
@@ -310,6 +396,38 @@ namespace AdventurersGuild.Core
             return new EnemySpec { Species = Species.HobgoblinChief, Seed = seed, Element = r.NextDouble() < 0.5 ? (Element)(1 + r.Next(4)) : Element.None };
         }
 
+        // Apprentice goblin shaman: carries a magic focus, knows SkillCount distinct Sorcerer recipes in catalog order.
+        public static EnemySpec Shaman(int seed, float[] weights = null)
+        {
+            var r = new Random(seed);
+            var element = r.NextDouble() < ElementChance ? (Element)(1 + r.Next(4)) : Element.None;
+            var catalog = SkillCatalog.Sorcerer;
+            var w = weights ?? ShamanTuning.SkillWeights;
+            var picked = new bool[catalog.Length];
+            int count = Math.Min(ShamanTuning.SkillCount, catalog.Length);
+            for (int pick = 0; pick < count; pick++)
+            {
+                double total = 0;
+                int last = -1;
+                for (int i = 0; i < catalog.Length; i++)
+                    if (!picked[i]) { total += Math.Max(0, w[i]); last = i; }
+                double roll = r.NextDouble() * total;
+                double acc = 0;
+                int chosen = last;
+                for (int i = 0; i < catalog.Length; i++)
+                {
+                    if (picked[i]) continue;
+                    acc += Math.Max(0, w[i]);
+                    if (roll < acc) { chosen = i; break; }
+                }
+                picked[chosen] = true;
+            }
+            var skills = new SkillRecipe[count];
+            for (int i = 0, s = 0; i < catalog.Length; i++)
+                if (picked[i]) skills[s++] = catalog[i];
+            return new EnemySpec { Species = Species.Goblin, Element = element, Weapon = GoblinWeapon.Focus, Seed = seed, Skills = skills };
+        }
+
         // A wave for the arena. In a group, every enemy of a species shares the same modifiers (enemigos.md §5.2): learnt on the
         // first, applied to the rest. Goblins of a pack carry different weapons.
         public static List<EnemySpec> Wave(WaveKind kind, int seed)
@@ -342,6 +460,11 @@ namespace AdventurersGuild.Core
                 case WaveKind.GoblinPack: Group(Species.Goblin, 4, false); break;
                 case WaveKind.WolfPack: Group(Species.Wolf, 3, false); break;
                 case WaveKind.Boss: list.Add(Chief(r.Next())); break;
+                case WaveKind.Shaman:
+                    list.Add(Shaman(r.Next()));
+                    list.Add(new EnemySpec { Species = Species.Goblin, Weapon = GoblinWeapon.Club, Seed = r.Next() });
+                    list.Add(new EnemySpec { Species = Species.Goblin, Weapon = GoblinWeapon.Spear, Seed = r.Next() });
+                    break;
                 default:
                     // Two or three groups of different species, with modifiers more often than usual.
                     var species = new List<Species> { Species.Slime, Species.Goblin, Species.Wolf };

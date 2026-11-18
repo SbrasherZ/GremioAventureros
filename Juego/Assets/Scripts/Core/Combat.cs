@@ -463,7 +463,7 @@ namespace AdventurersGuild.Core
 
         // An enemy blow's push: its Strength, the weapon's kg (or its whole body in a body blow), the blow's power.
         public static float EnemyPush(EnemySpec e, EnemyAttack a) =>
-            Push(CombatTuning.EnemyStrength, a.Body ? 0 : e.WeaponWeight, a.Knockback ? CombatTuning.EnemyKnockbackPower : CombatTuning.EnemyHeavyPower)
+            Push(CombatTuning.EnemyStrength, a.Body ? 0 : e.WeaponWeight, a.Power > 0 ? a.Power : a.Knockback ? CombatTuning.EnemyKnockbackPower : CombatTuning.EnemyHeavyPower)
             + (a.Body ? e.Weight * CombatTuning.PushPerBodyKg : 0);
 
         // The player's whole weight in a contest: body and gear.
@@ -629,9 +629,9 @@ namespace AdventurersGuild.Core
         public static (float reduction, float vigorPerDamage) EnemyGuard(EnemySpec e) =>
             (1 - CombatTuning.EnemyGuardFactor, e.HasShield ? CombatTuning.ShieldVigorPerDamage : CombatTuning.WeaponVigorPerDamage);
 
-        // What one step of an enemy's combo costs to start. Shots are free, as the player's are.
+        // What one step of an enemy's combo costs to start. Shots and casts spend no vigor, as the player's do not.
         public static float EnemyVigorCost(EnemyAttack a) =>
-            a == EnemyCatalog.ShieldCharge ? CombatTuning.ShieldChargeVigor : a.Ranged ? 0 : a.Heavy ? CombatTuning.EnemyHeavyVigor : CombatTuning.EnemyLightVigor;
+            a == EnemyCatalog.ShieldCharge ? CombatTuning.ShieldChargeVigor : a.Ranged || a.Cast ? 0 : a.Heavy ? CombatTuning.EnemyHeavyVigor : CombatTuning.EnemyLightVigor;
 
         // An enemy's attack against a guard. blockHeld: seconds since the block went up; parryReady: that block opened a parry window.
         // Only a heavy blow can be parried (a basic one is only blocked), never a projectile or a spell. weightRatio: the attacker's

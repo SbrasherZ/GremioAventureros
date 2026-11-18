@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 // The combat prototype: a training yard of its own scene (Arena), built from code like the guild, isolated from the guild's
-// simulation and save. V starts a duel to watch (ArenaBootstrap.Duel.cs). Waves are chosen with F1-F6, loadouts with Alt+1-8, the Warrior's skills with 1-5, the character's build with C, and K goes back to the guild.
+// simulation and save. V starts a duel to watch (ArenaBootstrap.Duel.cs). Waves are chosen with F1-F7, loadouts with Alt+1-8, the Warrior's skills with 1-5, the character's build with C, and K goes back to the guild.
 // The yard is in ArenaBootstrap.Build.cs, the HUD in ArenaBootstrap.Hud.cs, the build panel in ArenaBootstrap.Stats.cs.
 public sealed partial class ArenaBootstrap : MonoBehaviour
 {
@@ -72,7 +72,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         Floaters();
     }
 
-    static readonly Key[] WaveKeys = { Key.F1, Key.F2, Key.F3, Key.F4, Key.F5, Key.F6 };
+    static readonly Key[] WaveKeys = { Key.F1, Key.F2, Key.F3, Key.F4, Key.F5, Key.F6, Key.F7 };
     static readonly Key[] LoadoutKeys = { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8 };
 
     void Keys(Keyboard k)
@@ -194,7 +194,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
 
     // ---------- Waves ----------
 
-    public static readonly string[] WaveNames = { "Un slime", "Tres slimes", "Banda de goblins", "Manada de lobos", "Mixta", "Jefe: caudillo hobgoblin" };
+    public static readonly string[] WaveNames = { "Un slime", "Tres slimes", "Banda de goblins", "Manada de lobos", "Mixta", "Jefe: caudillo hobgoblin", "Aprendiz de chamán" };
 
     // Clears the floor, puts the player back at full and spawns the wave in front of them. seed null: a new one.
     public void StartWave(WaveKind kind, int? seed = null)

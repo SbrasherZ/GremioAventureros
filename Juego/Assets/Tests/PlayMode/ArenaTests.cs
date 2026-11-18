@@ -533,6 +533,39 @@ public class ArenaTests : ArenaFixture
         RightButton(false);
         yield return null;
     }
+
+    [UnityTest]
+    public IEnumerator AShamanForcedToCastASkillSpendsItsMana()
+    {
+        var spec = EnemyGenerator.Shaman(1);
+        var shaman = SpawnInFront(spec, 4f);
+        yield return Ready(shaman);
+        var skill = spec.Skills[0];
+        float manaBefore = shaman.Mana.Current;
+        Assert.AreEqual(ShamanTuning.Mana, manaBefore, 1e-4f);
+        shaman.ForceAttack(2);
+        Assert.AreEqual(EnemyState.Windup, shaman.State);
+        Assert.AreEqual(skill.Id, shaman.Attack.Id);
+        Assert.AreEqual(manaBefore - skill.Cost, shaman.Mana.Current, 0.1f);
+        yield return WaitUntil(() => shaman.State == EnemyState.Engage, 5, "the cast finishes");
+    }
+
+    [UnityTest]
+    public IEnumerator ALightHitDuringAShamansCastWindupDoesNotInterruptIt()
+    {
+        var shaman = SpawnInFront(EnemyGenerator.Shaman(1), 1.5f);
+        yield return Ready(shaman);
+        shaman.ForceAttack(2);
+        Assert.AreEqual(EnemyState.Windup, shaman.State);
+        var casting = shaman.Attack;
+        Assert.IsTrue(casting.Cast);
+        float hpBefore = shaman.Health;
+        Player.LookAt(shaman.Center);
+        yield return Click();
+        yield return WaitUntil(() => shaman.Health < hpBefore, 1, "the light hit lands");
+        Assert.AreEqual(EnemyState.Windup, shaman.State, "a light flinching hit does not cut the cast");
+        Assert.AreSame(casting, shaman.Attack, "still winding up the same attack");
+    }
 }
 
 // From the guild to the arena with K and back: the guild boots again from its save.
