@@ -152,6 +152,8 @@ public sealed partial class ArenaBootstrap
         int alive = 0;
         foreach (var e in Enemies) if (e && e.Alive && !e.Ally) alive++;
         if (Duelists != null) DuelHud(w);
+        else if (ActiveOuting != null)
+            GUI.Label(new Rect(w / 2 - 340, 8, 680, 24), $"{ActiveOuting.Mission.Name} · Oleada {OutingWaveIndex + 1} de {OutingWaveCount} ({WaveNames[(int)Wave]}) · quedan {alive}", centred);
         else GUI.Label(new Rect(w / 2 - 300, 8, 600, 24), $"{WaveNames[(int)Wave]}" + (Wave == WaveKind.Mixed ? $" (semilla {WaveSeed})" : "")
             + $" · quedan {alive} · exp de la oleada +{WaveXp} · total {TotalXp} · caídas {Deaths}", centred);
         if (ShowNumbers && MindLine() is string mind) GUI.Label(new Rect(20, 40, 700, 22), mind, small);
@@ -162,7 +164,10 @@ public sealed partial class ArenaBootstrap
         GUILayout.BeginArea(new Rect(w - 330, 40, 320, 510), GUI.skin.box);
         GUILayout.Label("ARENA DE COMBATE (prototipo)", small);
         GUILayout.Label("Clic izq.: golpe (clics seguidos: cadena de 3)\nMantener clic izq.: cargar pesado, soltar: golpear\n(cargando, un giro rápido del ratón a un lado o arriba:\nel pesado sale desde ese lado)\n(ballesta de repetición: mantener = ráfaga hasta vaciar el cargador)\nArco y ballesta: clic der. mantenido tensa; tensado, clic izq.\ndispara (mantener: tiro cargado); una flecha por tensada\nClic der. mantenido: guardia (al alzarla: parry a pesados;\nno con arco ni ballesta)\nCon guardia y escudo, clic izq.: golpe de escudo\nEspacio + dirección: paso rápido (solo Espacio: atrás)\nShift mantenido: correr (gasta un poco de vigor)\nWASD y ratón: moverse y mirar", small);
-        GUILayout.Label((SkillsAvailable ? $"1-5: habilidades de {DisplayText.Of(preset ?? AdventurerClass.Warrior)}\n" : "") + "Alt + 1-8: armas (repetir: otra versión)\n1 espada y escudo · 2 dos armas · 3 a dos manos · 4 arco\n5 bastón · 6 ballesta de repetición · 7 varita y orbe\n8 grimorio y orbe\nF1 un slime · F2 tres slimes · F3 goblins\nF4 lobos · F5 mixta · G mixta nueva · F6 jefe · F7 chamán\nR: reiniciar oleada · Tab: números\nV: duelo de aventureros (repetir: otro)\nB: Duelo con habilidades (repetir: otro)\nP: aliados\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio", small);
+        GUILayout.Label((SkillsAvailable ? $"1-5: habilidades de {DisplayText.Of(preset ?? AdventurerClass.Warrior)}\n" : "") + "Alt + 1-8: armas (repetir: otra versión)\n1 espada y escudo · 2 dos armas · 3 a dos manos · 4 arco\n5 bastón · 6 ballesta de repetición · 7 varita y orbe\n8 grimorio y orbe\n"
+            + (ActiveOuting != null
+                ? "Tab: números\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: abandonar salida (vuelve al tablón)"
+                : "F1 un slime · F2 tres slimes · F3 goblins\nF4 lobos · F5 mixta · G mixta nueva · F6 jefe · F7 chamán\nR: reiniciar oleada · Tab: números\nV: duelo de aventureros (repetir: otro)\nB: Duelo con habilidades (repetir: otro)\nP: aliados\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio"), small);
         GUILayout.EndArea();
         if (BuildPanelOpen) BuildPanel(w, h);
 

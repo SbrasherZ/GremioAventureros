@@ -162,27 +162,76 @@ namespace AdventurersGuild.Core
                     if (Defeat(a, party, m, rng, o)) o.Defeated.Add(a);
                 }
             o.Result = success ? MissionResult.Success : o.Defeated.Count > 0 ? MissionResult.Defeat : MissionResult.Failure;
+            RecordOutcome(party, m, o);
+            return o;
+        }
+
+        // Settles a Boss-led outing: reuses Pay, DistributeLoot, relationship, preference and reputation rules.
+        // Fallen companions still receive their reward share on victory, but get no experience or loot roll; loss loses no gear.
+        public Outcome SettleOuting(Outing outing, bool won, IReadOnlyList<Adventurer> fallen, Random rng)
+        {
+            if (outing == null) throw new ArgumentNullException(nameof(outing));
+            if (outing.Mission == null || outing.Party == null || outing.Party.Length != OutingTuning.PartySize)
+                throw new InvalidOperationException("Invalid outing");
+            if (rng == null) throw new ArgumentNullException(nameof(rng));
+
+            var party = outing.Party;
+            var m = outing.Mission;
+            var o = new Outcome();
+            foreach (var a in party) Finished(a);
+
+            bool IsFallen(Adventurer a)
+            {
+                if (fallen == null) return false;
+                for (int i = 0; i < fallen.Count; i++)
+                    if (ReferenceEquals(fallen[i], a)) return true;
+                return false;
+            }
+
+            if (won)
+            {
+                o.Result = MissionResult.Success;
+                Pay(party, m, o, a => !IsFallen(a));
+                foreach (var a in party)
+                {
+                    if (IsFallen(a)) continue;
+                    var weapon = DistributeLoot(a, m, rng, o);
+                    if (weapon != null) o.Found[a] = weapon;
+                }
+            }
+            else
+            {
+                o.Result = MissionResult.Failure;
+            }
+
+            RecordOutcome(party, m, o);
+            return o;
+        }
+
+        void RecordOutcome(IReadOnlyList<Adventurer> party, Mission m, Outcome o)
+        {
             NotePreferences(party, m, o);
             Relate(party, m, o);
             o.Reputation = ReputationFor(m, o.Result);
             Earn(o.Reputation);
-            return o;
         }
 
         static void Finished(Adventurer a) { if (a.AscensionCooldown > 0) a.AscensionCooldown--; }
 
         // The Crown pays the contract (reward + Commission); the reward is split evenly and the guild keeps the rest.
-        void Pay(IReadOnlyList<Adventurer> party, Mission m, Outcome o)
+        void Pay(IReadOnlyList<Adventurer> party, Mission m, Outcome o, Func<Adventurer, bool> getsExperience = null)
         {
             int contract = (int)Math.Round(m.Reward * (1 + Commission));
             // The debt withholding is at most half the guild's share: adventurers are paid in full and the till does not go down.
-            CollectFromCrown(contract, (contract - m.Reward) / 2);
+            int collected = CollectFromCrown(contract, (contract - m.Reward) / 2);
             Copper -= m.Reward;
+            o.Profit = collected - m.Reward;
             for (int i = 0; i < party.Count; i++)
             {
                 int share = m.Reward / party.Count + (i < m.Reward % party.Count ? 1 : 0);
                 party[i].Copper += share;
-                party[i].GainExperience(ExperienceFor(party[i], m));
+                if (getsExperience == null || getsExperience(party[i]))
+                    party[i].GainExperience(ExperienceFor(party[i], m));
                 SpendAtTavern(party[i], share, o);
             }
         }

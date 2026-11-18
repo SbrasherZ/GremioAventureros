@@ -23,8 +23,10 @@ namespace AdventurersGuild.Core
         public double Modifier;  // what traits and relationships added (capped)
         public bool Decisive;    // without the modifier the roll would have gone the other way
         public int Reputation;   // what the guild earned or lost with the Crown
+        public int Profit;       // what the guild kept from the contract before tavern spending and loot buy-backs
         public int Tavern;       // what the party spent at the guild's tavern (already in the till)
         public readonly List<Moment> Moments = new List<Moment>();
+        public readonly Dictionary<Adventurer, Weapon> Found = new Dictionary<Adventurer, Weapon>();
 
         public void Deconstruct(out MissionResult result, out List<Adventurer> defeated) { result = Result; defeated = Defeated; }
     }

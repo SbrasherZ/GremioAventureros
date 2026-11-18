@@ -143,7 +143,8 @@ public partial class GuildBootstrap : MonoBehaviour
         foreach (var a in guild.Adventurers) Spawn(a); // everyone starts idle in the hall
         SummonUpToCapacity();
         CreateReceptionist();
-        AdvanceDay(0); // a new guild (or a save from before days) starts its first day now: the Crown posts the morning's contracts
+        if (Outing.PendingReturn != null) ApplyOutingReturn();
+        else AdvanceDay(0); // a new guild (or a save from before days) starts its first day now: the Crown posts the morning's contracts
         RefreshTown();
     }
 
@@ -227,6 +228,12 @@ public partial class GuildBootstrap : MonoBehaviour
         party.Clear();
         partyClosed = false;
         ForgetReview();
+        showOuting = false;
+        outingMission = null;
+        outingPicked.Clear();
+        Outing.Current = null;
+        Outing.PendingReturn = null;
+        outingPartyIndices = null;
         pendingSummons.Clear();
         log.Clear();
         reports.Clear();
@@ -257,6 +264,7 @@ public partial class GuildBootstrap : MonoBehaviour
         var mouse = Mouse.current;
         if (keyboard == null || mouse == null) return;
         if (ChatPanelOpen(keyboard)) return; // typing in the simulated chat: no walking, looking or game keys
+        if (OutingPanelOpen(keyboard)) return;
         ReceptionKeys(keyboard);
         if (keyboard.kKey.wasPressedThisFrame) // to the combat arena; the guild is saved and boots again from it on the way back
         {
@@ -679,6 +687,7 @@ public partial class GuildBootstrap : MonoBehaviour
         GUILayout.Space(8);
 
         if (building) DrawCatalog();
+        else if (showOuting) DrawOuting();
         else if (showReports) DrawReports();
         else if (showWall) DrawWall();
         else if (showTown) DrawTown();
@@ -745,7 +754,7 @@ public partial class GuildBootstrap : MonoBehaviour
             : AtDisplay ? "Z/X: elegir arma   T: tasar   V: vender   B: construir"
             : "WASD y ratón. Los aventureros toman encargos y arman grupos; en el mostrador apruebas grupos y pides préstamos.   B: construir";
         if (showTown) help = "Y/U: precio de la parcela   ↑↓←→: recursos   " + help;
-        GUI.Label(new Rect(10, Screen.height - 30, Screen.width - 430, 25), help + "   H/J: recepción   L: partes   M: muro   I: poblado   N: partida nueva   F2: chat simulado   K: arena de combate");
+        GUI.Label(new Rect(10, Screen.height - 30, Screen.width - 430, 25), help + "   H/J: recepción   L: partes   M: muro   I: poblado   O: salir en persona   N: partida nueva   F2: chat simulado   K: arena de combate");
         DrawChatPanel();
     }
 

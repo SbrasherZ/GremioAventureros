@@ -31,8 +31,23 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     public bool ShowNumbers;
     public int LoadoutIndex { get; private set; }
     public int Variant { get; private set; }
+    enum OutingState { None, Fighting, WaveBreak, Won, Lost, Abandoned }
+
+    public Outing ActiveOuting { get; private set; }
+    public int OutingWaveIndex { get; private set; }
+    public int OutingWaveCount => outingWaves?.Length ?? 0;
+    public bool OutingWon => outingState == OutingState.Won;
+    public bool OutingLost => outingState == OutingState.Lost;
+    public bool OutingEnded => outingState is OutingState.Won or OutingState.Lost or OutingState.Abandoned;
+    public IReadOnlyList<Adventurer> OutingFallen => outingFallen;
+
     public event Action<ArenaEnemy> EnemyKilled;
     float restartAt = -1;
+    OutingState outingState;
+    WaveKind[] outingWaves;
+    float outingStartUnscaled, nextOutingStepAt;
+    readonly List<Adventurer> outingFallen = new List<Adventurer>();
+    readonly Dictionary<ArenaEnemy, Adventurer> outingCompanions = new Dictionary<ArenaEnemy, Adventurer>();
     readonly System.Random rng = new System.Random();
 
     // Booted only when this is the scene being played (opened in the editor and Play pressed). From the guild, K loads it
@@ -55,7 +70,17 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         Player.Note += Note;
         SelectLoadout(0, 0);
         Cursor.lockState = CursorLockMode.Locked;
-        StartWave(WaveKind.OneSlime);
+        outingStartUnscaled = Time.unscaledTime;
+        if (Outing.Current != null)
+        {
+            var outing = Outing.Current;
+            Outing.Current = null;
+            BeginOuting(outing);
+        }
+        else
+        {
+            StartWave(WaveKind.OneSlime);
+        }
     }
 
     void Update()
@@ -64,11 +89,44 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         Enemies.RemoveAll(e => !e);
         if (Party.Length > 0 && Array.TrueForAll(Party, p => !p)) Party = Array.Empty<ArenaEnemy>();
         UpdatePuddles();
-        if (restartAt > 0 && Time.unscaledTime >= restartAt) { restartAt = -1; StartWave(Wave, WaveSeed); }
-        if (!WaveCleared && restartAt < 0 && Enemies.Exists(e => !e.Ally) && !Enemies.Exists(e => !e.Ally && e.Alive))
+        if (ActiveOuting != null)
         {
-            WaveCleared = true;
-            Banner($"¡Oleada superada!  +{WaveXp} de experiencia", 4);
+            if (outingState == OutingState.Fighting && !WaveCleared && !Enemies.Exists(e => !e.Ally && e.Alive))
+            {
+                WaveCleared = true;
+                if (OutingWaveIndex + 1 < outingWaves.Length)
+                {
+                    outingState = OutingState.WaveBreak;
+                    nextOutingStepAt = Time.unscaledTime + OutingTuning.WaveBreakSeconds;
+                    Banner($"¡Oleada {OutingWaveIndex + 1} de {outingWaves.Length} superada!  +{WaveXp} de experiencia", OutingTuning.WaveBreakSeconds);
+                }
+                else
+                {
+                    outingState = OutingState.Won;
+                    nextOutingStepAt = Time.unscaledTime + OutingTuning.ReturnDelaySeconds;
+                    Banner("Contrato cumplido", OutingTuning.ReturnDelaySeconds);
+                    Note("Contrato cumplido");
+                }
+            }
+            else if (outingState == OutingState.WaveBreak && Time.unscaledTime >= nextOutingStepAt)
+            {
+                outingState = OutingState.Fighting;
+                StartOutingWave(OutingWaveIndex + 1);
+            }
+            else if ((outingState == OutingState.Won || outingState == OutingState.Lost) && Time.unscaledTime >= nextOutingStepAt)
+            {
+                FinishOutingAndReturn();
+                return;
+            }
+        }
+        else
+        {
+            if (restartAt > 0 && Time.unscaledTime >= restartAt) { restartAt = -1; StartWave(Wave, WaveSeed); }
+            if (!WaveCleared && restartAt < 0 && Enemies.Exists(e => !e.Ally) && !Enemies.Exists(e => !e.Ally && e.Alive))
+            {
+                WaveCleared = true;
+                Banner($"¡Oleada superada!  +{WaveXp} de experiencia", 4);
+            }
         }
         Keys(Keyboard.current);
         Floaters();
@@ -80,13 +138,17 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     void Keys(Keyboard k)
     {
         if (k == null) return;
-        for (int i = 0; i < WaveKeys.Length; i++)
-            if (k[WaveKeys[i]].wasPressedThisFrame) StartWave((WaveKind)i, (WaveKind)i == WaveKind.Mixed && Wave == WaveKind.Mixed ? WaveSeed : (int?)null);
-        if (k.gKey.wasPressedThisFrame) StartWave(WaveKind.Mixed, rng.Next(1, 100000));
-        if (k.rKey.wasPressedThisFrame) StartWave(Wave, WaveSeed);
-        if (k.vKey.wasPressedThisFrame) StartDuel();
-        if (k.bKey.wasPressedThisFrame) StartSkilledDuel();
-        if (k.pKey.wasPressedThisFrame) ToggleParty();
+        bool inOuting = ActiveOuting != null;
+        if (!inOuting)
+        {
+            for (int i = 0; i < WaveKeys.Length; i++)
+                if (k[WaveKeys[i]].wasPressedThisFrame) StartWave((WaveKind)i, (WaveKind)i == WaveKind.Mixed && Wave == WaveKind.Mixed ? WaveSeed : (int?)null);
+            if (k.gKey.wasPressedThisFrame) StartWave(WaveKind.Mixed, rng.Next(1, 100000));
+            if (k.rKey.wasPressedThisFrame) StartWave(Wave, WaveSeed);
+            if (k.vKey.wasPressedThisFrame) StartDuel();
+            if (k.bKey.wasPressedThisFrame) StartSkilledDuel();
+            if (k.pKey.wasPressedThisFrame) ToggleParty();
+        }
         // Alt + 1-8: loadouts; 1-5 alone: the skills.
         bool alt = k.altKey.isPressed;
         for (int i = 0; i < LoadoutKeys.Length; i++)
@@ -98,7 +160,11 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         if (k.tabKey.wasPressedThisFrame) ShowNumbers = !ShowNumbers;
         if (k.cKey.wasPressedThisFrame) ToggleBuildPanel();
         if (k.escapeKey.wasPressedThisFrame && !BuildPanelOpen) Cursor.lockState = Cursor.lockState == CursorLockMode.Locked ? CursorLockMode.None : CursorLockMode.Locked;
-        if (k.kKey.wasPressedThisFrame) ToGuild();
+        if (k.kKey.wasPressedThisFrame)
+        {
+            if (inOuting) AbandonOuting();
+            else ToGuild();
+        }
     }
 
     // Back to the guild: the guild boots again from its save, as when the game opens.
@@ -250,7 +316,9 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         else SpawnParty(DuelRules.RollParty(new System.Random(rng.Next())));
     }
 
-    public void SpawnParty(Duelist[] members)
+    public void SpawnParty(Duelist[] members) => SpawnParty(members, null);
+
+    public void SpawnParty(Duelist[] members, string[] names)
     {
         DismissParty();
         if (Duelists != null) Clear();
@@ -269,11 +337,71 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             var c = Spawn(spec, CompanionSpot(playerFlat, side, forward, i, members.Length), ally: true);
             int ci = (int)d.Class;
             seen[ci]++;
-            c.Name = counts[ci] > 1 ? $"{DisplayText.Of(d.Class)} aliado {seen[ci]}" : $"{DisplayText.Of(d.Class)} aliado";
+            c.Name = names != null && i < names.Length && !string.IsNullOrEmpty(names[i])
+                ? names[i]
+                : counts[ci] > 1 ? $"{DisplayText.Of(d.Class)} aliado {seen[ci]}" : $"{DisplayText.Of(d.Class)} aliado";
+            c.gameObject.name = c.Name;
             spawned[i] = c;
         }
         Party = spawned;
         Note($"Aliados: {string.Join(", ", Array.ConvertAll(Party, p => p.Name))}");
+    }
+
+    void BeginOuting(Outing outing)
+    {
+        ActiveOuting = outing;
+        outingWaves = OutingRules.Waves(outing.Mission, new System.Random(outing.Seed));
+        OutingWaveIndex = 0;
+        outingState = OutingState.Fighting;
+        outingFallen.Clear();
+        outingCompanions.Clear();
+
+        var duelists = new Duelist[outing.Party.Length];
+        var names = new string[outing.Party.Length];
+        for (int i = 0; i < outing.Party.Length; i++)
+        {
+            duelists[i] = OutingRules.Companion(outing.Party[i]);
+            names[i] = outing.Party[i].Name;
+        }
+        SpawnParty(duelists, names);
+        for (int i = 0; i < Party.Length && i < outing.Party.Length; i++)
+            outingCompanions[Party[i]] = outing.Party[i];
+
+        StartOutingWave(0);
+    }
+
+    void StartOutingWave(int index)
+    {
+        OutingWaveIndex = index;
+        var kind = outingWaves[index];
+        int waveSeed = 1 + Math.Abs((ActiveOuting.Seed * 397) ^ (index * 7919)) % 99999;
+        StartWave(kind, waveSeed);
+        Banner($"Oleada {index + 1} de {outingWaves.Length}: {WaveNames[(int)kind]}", 2.5f);
+    }
+
+    void AbandonOuting()
+    {
+        if (outingState == OutingState.Won || outingState == OutingState.Lost)
+        {
+            FinishOutingAndReturn();
+            return;
+        }
+        if (outingState == OutingState.Abandoned) return;
+        outingState = OutingState.Abandoned;
+        Banner("Salida abandonada: el contrato vuelve al tablón", 2);
+        Note("Salida abandonada: el contrato vuelve al tablón");
+        FinishOutingAndReturn();
+    }
+
+    void FinishOutingAndReturn()
+    {
+        Outing.PendingReturn = new OutingReturn(
+            ActiveOuting,
+            outingState == OutingState.Won,
+            outingState == OutingState.Abandoned,
+            outingFallen.ToArray(),
+            Math.Max(0, Time.unscaledTime - outingStartUnscaled));
+        ToGuild();
     }
 
     public void DismissParty()
@@ -309,6 +437,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         if (e.Dueling) { DuelOver(e); return; }
         if (e.Ally)
         {
+            if (ActiveOuting != null && outingCompanions.TryGetValue(e, out var adv) && !outingFallen.Contains(adv))
+                outingFallen.Add(adv);
             Note($"{e.Name} cae");
             return;
         }
@@ -342,6 +472,15 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     public void PlayerDied()
     {
         Deaths++;
+        if (ActiveOuting != null)
+        {
+            if (outingState is OutingState.Won or OutingState.Lost or OutingState.Abandoned) return;
+            outingState = OutingState.Lost;
+            nextOutingStepAt = Time.unscaledTime + OutingTuning.ReturnDelaySeconds;
+            Banner("Derrota", OutingTuning.ReturnDelaySeconds);
+            Note("Derrota");
+            return;
+        }
         Banner("Has caído. La oleada empieza de nuevo…", 2.5f);
         restartAt = Time.unscaledTime + 2.5f;
     }

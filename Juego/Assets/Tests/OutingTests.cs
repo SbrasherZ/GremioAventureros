@@ -1,0 +1,210 @@
+using System;
+using NUnit.Framework;
+
+namespace AdventurersGuild.Core.Tests
+{
+    public class OutingTests
+    {
+        [Test]
+        public void CanJoinRequiresSkilledClassGuildNpcAndMatchingRank()
+        {
+            var g = new Guild();
+            var m = new Mission("Mazmorra", Rank.F, true, 400);
+
+            var warrior = new Adventurer("Aldric", Rank.F) { Class = AdventurerClass.Warrior };
+            var marksman = new Adventurer("Mira", Rank.E) { Class = AdventurerClass.Marksman };
+            var sorcerer = new Adventurer("Kaede", Rank.F) { Class = AdventurerClass.Sorcerer };
+            var knight = new Adventurer("Bram", Rank.F) { Class = AdventurerClass.Knight };
+            var viewer = new Adventurer("Pepe", Rank.F) { Class = AdventurerClass.Warrior, ViewerId = "u1" };
+            var tooHigh = new Adventurer("Dorian", Rank.D) { Class = AdventurerClass.Warrior };
+            var tooLow = new Adventurer("Novato", Rank.F) { Class = AdventurerClass.Warrior };
+            var higherMission = new Mission("Mazmorra D", Rank.D, true, 1200);
+
+            Assert.IsTrue(OutingRules.CanJoin(warrior, m, g));
+            Assert.IsTrue(OutingRules.CanJoin(marksman, m, g));
+            Assert.IsTrue(OutingRules.CanJoin(sorcerer, m, g));
+
+            Assert.IsFalse(OutingRules.CanJoin(knight, m, g));
+            Assert.AreEqual(OutingBlock.UnskilledClass, OutingRules.BlockReason(knight, m, g));
+
+            Assert.IsFalse(OutingRules.CanJoin(viewer, m, g));
+            Assert.AreEqual(OutingBlock.Viewer, OutingRules.BlockReason(viewer, m, g));
+
+            Assert.IsFalse(OutingRules.CanJoin(tooHigh, m, g));
+            Assert.AreEqual(OutingBlock.Rank, OutingRules.BlockReason(tooHigh, m, g));
+
+            Assert.IsFalse(OutingRules.CanJoin(tooLow, higherMission, g));
+            Assert.AreEqual(OutingBlock.Rank, OutingRules.BlockReason(tooLow, higherMission, g));
+        }
+
+        [Test]
+        public void CompanionCopiesClassAndLevelAndScalesPericiaByRank()
+        {
+            var rankF = new Adventurer("Aldric", Rank.F) { Class = AdventurerClass.Warrior, Level = 7 };
+            var compF = OutingRules.Companion(rankF);
+            var expectedF = StatRules.Suggested(AdventurerClass.Warrior, 7);
+
+            Assert.AreEqual(AdventurerClass.Warrior, compF.Class);
+            Assert.AreEqual(7, compF.Stats.Level);
+            Assert.IsTrue(compF.Skilled);
+            Assert.AreEqual(60, compF.Pericia);
+            foreach (Stat s in Enum.GetValues(typeof(Stat)))
+                Assert.AreEqual(expectedF[s], compF.Stats[s]);
+
+            var rankD = new Adventurer("Mira", Rank.D) { Class = AdventurerClass.Marksman, Level = 35 };
+            var compD = OutingRules.Companion(rankD);
+            Assert.AreEqual(AdventurerClass.Marksman, compD.Class);
+            Assert.AreEqual(35, compD.Stats.Level);
+            Assert.IsTrue(compD.Skilled);
+            Assert.AreEqual(70, compD.Pericia);
+        }
+
+        [Test]
+        public void WavesHasTwoOrdinaryWavesFollowedByBoss()
+        {
+            var m = new Mission("Mazmorra", Rank.F, true, 400);
+            var a = OutingRules.Waves(m, new Random(123));
+            var b = OutingRules.Waves(m, new Random(123));
+
+            Assert.AreEqual(OutingTuning.Waves, a.Length);
+            Assert.AreEqual(3, a.Length);
+            Assert.AreNotEqual(WaveKind.Boss, a[0]);
+            Assert.AreNotEqual(WaveKind.Boss, a[1]);
+            Assert.AreEqual(WaveKind.Boss, a[2]);
+            CollectionAssert.AreEqual(a, b);
+        }
+
+        [Test]
+        public void SettleOutingWonMatchesResolvedSuccessfulDungeonWithTwinGuild()
+        {
+            static Guild MakeGuild()
+            {
+                var g = new Guild { Copper = 500 + Guild.Cost(Building.Tavern), Debt = 100 };
+                Assert.IsTrue(g.Build(Building.Tavern));
+                return g;
+            }
+            static Adventurer[] MakeParty() => new[]
+            {
+                new Adventurer("Aldric", Rank.F) { Class = AdventurerClass.Warrior, MainHand = new Weapon { Type = WeaponType.Sword, Damage = 10 } },
+                new Adventurer("Kaede", Rank.F) { Class = AdventurerClass.Sorcerer, MainHand = new Weapon { Type = WeaponType.Staff, Damage = 10 } },
+            };
+
+            var twin = MakeGuild();
+            var twinParty = MakeParty();
+            var twinMission = new Mission("Mazmorra", Rank.F, true, 401);
+
+            int successSeed = -1;
+            for (int seed = 0; seed < 200; seed++)
+            {
+                var probe = MakeGuild();
+                var probeParty = MakeParty();
+                if (probe.Resolve(probeParty, twinMission, new Random(seed)).Result == MissionResult.Success)
+                {
+                    successSeed = seed;
+                    break;
+                }
+            }
+            Assert.GreaterOrEqual(successSeed, 0, "found a seed that succeeds via Resolve");
+
+            var twinOutcome = twin.Resolve(twinParty, twinMission, new Random(successSeed));
+            var twinLootRng = new Random(77);
+            foreach (var a in twinParty) twin.DistributeLoot(a, twinMission, twinLootRng);
+
+            var g = MakeGuild();
+            var party = MakeParty();
+            var mission = new Mission("Mazmorra", Rank.F, true, 401);
+            var outingOutcome = g.SettleOuting(new Outing(mission, party, 1), true, Array.Empty<Adventurer>(), new Random(77));
+
+            Assert.AreEqual(MissionResult.Success, outingOutcome.Result);
+            Assert.AreEqual(twin.Copper, g.Copper);
+            Assert.AreEqual(twin.Debt, g.Debt);
+            Assert.AreEqual(twin.Reputation, g.Reputation);
+            Assert.AreEqual(twin.Rank, g.Rank);
+            Assert.AreEqual(twin.Storage.Count, g.Storage.Count);
+            Assert.AreEqual(twinOutcome.Reputation, outingOutcome.Reputation);
+            Assert.AreEqual(twin.Affinity(twinParty[0], twinParty[1]), g.Affinity(party[0], party[1]));
+            for (int i = 0; i < 2; i++)
+            {
+                Assert.AreEqual(twinParty[i].Copper, party[i].Copper);
+                Assert.AreEqual(twinParty[i].Level, party[i].Level);
+                Assert.AreEqual(twinParty[i].Experience, party[i].Experience);
+                Assert.AreEqual(twinParty[i].Gear, party[i].Gear);
+            }
+        }
+
+        [Test]
+        public void SettleOutingWonGivesNoExperienceOrLootToFallenCompanion()
+        {
+            var g = new Guild { Copper = 1000 };
+            var survivor = new Adventurer("Aldric", Rank.F) { Class = AdventurerClass.Warrior };
+            var fallen = new Adventurer("Mira", Rank.F) { Class = AdventurerClass.Marksman };
+            var m = new Mission("Mazmorra", Rank.F, true, 400);
+
+            var outcome = g.SettleOuting(new Outing(m, new[] { survivor, fallen }, 1), true, new[] { fallen }, new Random(5));
+
+            Assert.AreEqual(MissionResult.Success, outcome.Result);
+            Assert.Greater(survivor.Level + survivor.Experience, 1);
+            Assert.AreEqual(1, fallen.Level);
+            Assert.AreEqual(0, fallen.Experience);
+            Assert.IsNull(fallen.MainHand);
+            Assert.IsNull(fallen.OffHand);
+            Assert.IsFalse(outcome.Found.ContainsKey(fallen));
+            Assert.AreEqual(200, fallen.Copper);
+            Assert.GreaterOrEqual(survivor.Copper, 200);
+        }
+
+        [Test]
+        public void SettleOutingLostPaysNobodyCountsAsFailureAndLeavesGearAlone()
+        {
+            var g = new Guild { Copper = 500, Reputation = 10 };
+            var weaponA = WeaponGenerator.Generate(WeaponFamily.Sword, 3, null, Rarity.Rare);
+            var weaponB = WeaponGenerator.Generate(WeaponFamily.Bow, 4, null, Rarity.Uncommon);
+            var a = new Adventurer("Aldric", Rank.F) { Class = AdventurerClass.Warrior };
+            var b = new Adventurer("Mira", Rank.F) { Class = AdventurerClass.Marksman };
+            a.Equip(weaponA);
+            b.Equip(weaponB);
+            int gearA = a.Gear, gearB = b.Gear;
+            var m = new Mission("Mazmorra E", Rank.E, true, 600);
+
+            var outcome = g.SettleOuting(new Outing(m, new[] { a, b }, 1), false, new[] { a }, new Random(1));
+
+            Assert.AreEqual(MissionResult.Failure, outcome.Result);
+            Assert.AreEqual(500, g.Copper);
+            Assert.AreEqual(0, a.Copper);
+            Assert.AreEqual(0, b.Copper);
+            Assert.AreEqual(1, a.Level);
+            Assert.AreEqual(0, a.Experience);
+            Assert.AreEqual(1, b.Level);
+            Assert.AreEqual(0, b.Experience);
+            Assert.AreSame(weaponA, a.MainHand);
+            Assert.AreSame(weaponB, b.MainHand);
+            Assert.AreEqual(gearA, a.Gear);
+            Assert.AreEqual(gearB, b.Gear);
+            Assert.AreEqual(10 + Guild.FailureReputation, g.Reputation);
+        }
+
+        [Test]
+        public void AbandoningLeavesBoardAndCopperUnchanged()
+        {
+            var g = new Guild { Copper = 500 };
+            var a = new Adventurer("Aldric", Rank.F) { Class = AdventurerClass.Warrior };
+            var b = new Adventurer("Mira", Rank.F) { Class = AdventurerClass.Marksman };
+            g.Adventurers.Add(a);
+            g.Adventurers.Add(b);
+            var m = new Mission("Mazmorra", Rank.F, true, 400) { PostedDay = 1 };
+            g.Board.Add(m);
+
+            // Simulates authorizing for an outing while saving with the mission in flight (same as GuildBootstrap.ConfirmOuting).
+            Assert.IsTrue(g.Authorize(a, m));
+            Assert.IsFalse(g.Board.Contains(m));
+            var json = SaveFormat.Write(SaveFormat.Capture(g, new[] { m }));
+            var loaded = SaveFormat.Restore(SaveFormat.Read(json));
+
+            Assert.AreEqual(500, loaded.Copper);
+            Assert.AreEqual(1, loaded.Board.Count);
+            Assert.AreEqual(m.Name, loaded.Board[0].Name);
+            Assert.AreEqual(m.Reward, loaded.Board[0].Reward);
+            Assert.AreEqual(0, loaded.Reputation);
+        }
+    }
+}

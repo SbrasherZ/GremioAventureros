@@ -24,9 +24,9 @@ public partial class GuildBootstrap
         ? (dungeon ? $"Mazmorra nocturna de rango {tier}" : $"Cacería nocturna de rango {tier}")
         : dungeon ? $"Limpiar mazmorra de rango {tier}" : $"Encargo de rango {tier}";
 
-    void AdvanceDay(float seconds)
+    void AdvanceDay(float seconds, Mission keep = null)
     {
-        var dawn = guild.Advance(seconds, rng, ContractName, party.Count > 0 ? partyMission : null);
+        var dawn = guild.Advance(seconds, rng, ContractName, keep ?? (party.Count > 0 ? partyMission : null));
         if (dawn == null) return;
         int dungeons = dawn.Posted.Count(m => m.IsDungeon), night = dawn.Posted.Count(m => m.Night);
         string line = $"Amanece el día {dawn.Day}: la Corona trae {dawn.Posted.Count} contratos ({dawn.Posted.Count - dungeons} encargos, {dungeons} mazmorras; {night} nocturnos)";
