@@ -94,6 +94,69 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(2, whirl.Landed);
         }
 
+        static SkillRecipe Shot(string id) => System.Array.Find(SkillCatalog.Marksman, r => r.Id == id);
+
+        [Test]
+        public void TheMarksmanHasFiveSkillsWithTheirCostsAndCooldowns()
+        {
+            var m = SkillCatalog.Marksman;
+            CollectionAssert.AreEqual(new[] { 1, 5, 10, 18, 26 }, System.Array.ConvertAll(m, r => r.Level));
+            CollectionAssert.AreEqual(new[] { 10f, 10, 15, 15, 30 }, System.Array.ConvertAll(m, r => r.Cost));
+            CollectionAssert.AreEqual(new[] { 6f, 8, 8, 12, 20 }, System.Array.ConvertAll(m, r => r.Cooldown));
+            CollectionAssert.AreEqual(new[] { 1f, 0, 0.3f, 0, 0.8f }, System.Array.ConvertAll(m, r => r.Prep));
+            foreach (var r in m) Assert.IsTrue(SkillRules.Shoots(r), $"{r.Id} needs a bow or crossbow");
+            foreach (var r in SkillCatalog.Warrior) Assert.IsFalse(SkillRules.Shoots(r), $"{r.Id} is melee or self");
+            Assert.AreEqual(13, SkillRules.HitDamage(10, Shot("taut_shot")), 1e-4);
+            Assert.AreEqual(SkillTuning.ImpactPower, Shot("impact_arrow").Sum(SkillEffectKind.Push));
+        }
+
+        [Test]
+        public void TheTautShotGoesThroughEveryoneAndTheOthersStopAtTheFirst()
+        {
+            Assert.IsTrue(SkillRules.PassesThrough(Shot("taut_shot")));
+            Assert.IsFalse(SkillRules.PassesThrough(Shot("impact_arrow")));
+            Assert.IsFalse(SkillRules.PassesThrough(Shot("twin_bolts")));
+            Assert.IsFalse(SkillRules.Reaches(Shot("taut_shot"), 30, 1, 0), "a shot reaches what its arrow meets, not by the shape");
+        }
+
+        [Test]
+        public void ThePairOfBoltsMarksTheEnemyClosestToTheCrosshair()
+        {
+            var bolts = Shot("twin_bolts");
+            Assert.IsTrue(bolts.Has(SkillEffectKind.Homing));
+            Assert.AreEqual(2, bolts.Hits);
+            Assert.AreEqual(1, SkillRules.Mark(bolts, new[] { (5f, 15f), (20f, 3f), (2f, 40f) }), "the nearest to the crosshair, not to the player");
+            Assert.AreEqual(-1, SkillRules.Mark(bolts, new[] { (26f, 0f), (5f, SkillTuning.MarkHalfAngle + 1) }), "out of range or off the crosshair");
+            Assert.AreEqual(-1, SkillRules.Mark(bolts, new (float, float)[0]));
+        }
+
+        [Test]
+        public void FallBackDashesBackwardAndShoots()
+        {
+            var back = Shot("fall_back");
+            Assert.AreEqual(-6, back.Sum(SkillEffectKind.SelfDash), "negative: backward");
+            Assert.AreEqual(6, Get("shoulder_charge").Sum(SkillEffectKind.SelfDash), "Embestida still goes ahead");
+            Assert.AreEqual(SkillShape.Shot, back.Shape);
+        }
+
+        [Test]
+        public void TheDownpourHitsEveryoneInsideThreeTimesOverTwoSeconds()
+        {
+            var rain = Shot("feather_downpour");
+            Assert.IsTrue(SkillRules.Reaches(rain, 30, 4.9f, 180), "within 5 m of the centre, any side");
+            Assert.IsFalse(SkillRules.Reaches(rain, 30, 5.1f, 0));
+            Assert.AreEqual(1, SkillRules.CastHits(rain), "one shot");
+            Assert.AreEqual(1, new SkillCast(rain, 0.7f, 0.42f).Hits);
+            var pulse = new SkillPulse(rain);
+            Assert.AreEqual(1, pulse.Advance(0), "the first at once");
+            Assert.AreEqual(0, pulse.Advance(0.9f));
+            Assert.AreEqual(1, pulse.Advance(0.1f));
+            Assert.AreEqual(1, pulse.Advance(1));
+            Assert.IsTrue(pulse.Done);
+            Assert.AreEqual(0, pulse.Advance(5), "three in all");
+            Assert.AreEqual(3, pulse.Landed);
+        }
+
         [Test]
         public void BuffsLastEightSecondsAndScaleDamageAndSpeed()
         {

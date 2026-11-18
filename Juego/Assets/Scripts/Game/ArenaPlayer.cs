@@ -31,12 +31,17 @@ public sealed class ArenaPlayer : MonoBehaviour
     public Vigor Mana { get; private set; } // spent only with a magic focus in the main hand
     public readonly StatusSet Statuses = new StatusSet();
     public readonly BuffSet Buffs = new BuffSet();
-    // Keys 1-5 (ArenaPlayer.UseSkill): the Warrior's recipes (Core/Skills.cs). Unlock levels are not enforced in the arena.
-    public readonly SkillBar Skills = new SkillBar(SkillCatalog.Warrior);
+    // Keys 1-5 (ArenaPlayer.UseSkill): a class's recipes (Core/Skills.cs), the Warrior's until the arena sets another
+    // (UseSkillSet). Unlock levels are not enforced in the arena.
+    public SkillBar Skills { get; private set; } = new SkillBar(SkillCatalog.Warrior);
+    public void UseSkillSet(SkillRecipe[] set) { if (Skills.Slots != set) Skills = new SkillBar(set); }
     // Passive ranks (Core/Passives.cs), bought in the build panel; each modifier is read where its rule is.
     public readonly PassiveCombat Passives = new PassiveCombat(new PassiveBuild());
     public SkillCast Cast { get; private set; } // the skill being performed; its motion is shown as a Swing or a Heavy
-    float dashLeft, dashSpeed;
+    float dashLeft, dashSpeed, dashSign = 1; // a skill's self dash: metres left, speed, +1 ahead or -1 back
+    ArenaEnemy mark; // a homing skill's target, taken at cast
+    // Areas still landing their hits on their own clock (a recipe with an Interval): where, and which recipe.
+    readonly System.Collections.Generic.List<(SkillPulse pulse, SkillRecipe recipe, Vector3 at)> pulses = new();
     public float Health { get; private set; }
     public float MaxHealth => StatRules.MaxHealth(Stats);
     public bool GodMode;       // hits land and are shown but take no health (the scripted bot)
@@ -158,6 +163,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         Statuses.Clear();
         Buffs.Clear();
         Skills.Reset();
+        pulses.Clear();
         Passives.Reset();
         Reset(Action.Idle);
         Teleport(at);
@@ -217,6 +223,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         Vigor.Tick(dt, now, Blocking, Passives.RegenFactor(now));
         Mana.Tick(dt, now, false, Loadout?.RecoveryFactor ?? 1);
         Buffs.Tick(dt);
+        TickPulses(dt);
         if (Magazine != null && Magazine.Tick(dt)) Note?.Invoke($"cargador lleno: {Magazine.Loaded} virotes");
 
         // Statuses: burns and poison hurt; a shock stuns for an instant.
@@ -534,7 +541,14 @@ public sealed class ArenaPlayer : MonoBehaviour
         if (!free || Statuses.Stunned) return;
         var r = Skills.Slots[slot];
         string name = DisplayText.Skill(r);
-        if (r.Shape != SkillShape.Self && Loadout.IsRanged) { Note?.Invoke($"{name}: hace falta un arma cuerpo a cuerpo"); return; }
+        bool shooter = Loadout.IsRanged && !Loadout.IsMagic;
+        if (r.Shape != SkillShape.Self && SkillRules.Shoots(r) != shooter)
+        {
+            Note?.Invoke(SkillRules.Shoots(r) ? $"{name}: hace falta un arco o una ballesta" : $"{name}: hace falta un arma cuerpo a cuerpo");
+            return;
+        }
+        ArenaEnemy target = r.Has(SkillEffectKind.Homing) ? MarkFor(r) : null;
+        if (r.Has(SkillEffectKind.Homing) && !target) { Note?.Invoke($"{name}: sin objetivo a la vista"); return; }
         double now = Time.timeAsDouble;
         switch (Skills.Use(slot, Vigor, now))
         {
@@ -552,11 +566,14 @@ public sealed class ArenaPlayer : MonoBehaviour
         if (heavy) releasedArc = HeavyArc.Overhead;
         float swing = (heavy ? CombatRules.HeavyTime(Loadout, SpeedFactor) : CombatRules.SwingTime(Loadout, SpeedFactor)) / Statuses.SpeedFactor;
         Cast = new SkillCast(r, swing, heavy ? CombatTuning.HeavyHitAt : CombatTuning.LightHitAt);
-        dashLeft = r.Sum(SkillEffectKind.SelfDash);
+        mark = target;
+        float dash = r.Sum(SkillEffectKind.SelfDash);
+        dashLeft = Mathf.Abs(dash);
+        dashSign = dash < 0 ? -1 : 1;
         dashSpeed = dashLeft / Cast.FirstHit; // the dash covers the wind-up and ends as the blow lands
         LastHand = 0;
         Swung?.Invoke(0, heavy);
-        Moved?.Invoke(heavy ? PlayerMove.Heavy : PlayerMove.Basic);
+        Moved?.Invoke(heavy ? PlayerMove.Heavy : Loadout.IsRanged ? PlayerMove.Shot : PlayerMove.Basic);
         if (r.Shape == SkillShape.Melee) AimAssist(CombatRules.Light(Loadout, 0).Reach);
         arena.Fx.Whoosh(heavy ? 0.7f : 0.9f);
     }
@@ -568,45 +585,117 @@ public sealed class ArenaPlayer : MonoBehaviour
         Progress = c.Progress;
         for (int i = 0; i < due && Cast == c; i++) ResolveSkill(c.Recipe);
         if (Cast != c) return; // a hit's reaction ended it
-        resolved = c.Landed >= c.Recipe.Hits;
+        resolved = c.Landed >= c.Hits;
         if (c.Done) { Reset(Action.Idle); ComboStep = 0; }
     }
 
-    // One hit of a recipe: buffs on self; otherwise the blow (the basic attack × the recipe's %, then stats as any blow) on
-    // what the shape reaches, with its bleed and its shove (the shield bash's weight contest).
+    // One hit of a recipe: buffs on self; a shot (Shot, Line) or an area on the floor (Ground) for a bow; otherwise the blow
+    // on what the shape reaches.
     void ResolveSkill(SkillRecipe r)
     {
         foreach (var e in r.Effects)
             if (e.Kind == SkillEffectKind.Grant) { Buffs.Apply(e.Buff); Note?.Invoke($"{DisplayText.Of(e.Buff)} {SkillTuning.BuffTime:0} s"); }
         if (r.Shape == SkillShape.Self) return;
+        if (r.Shape is SkillShape.Shot or SkillShape.Line) { FireSkillShot(r); return; }
+        if (r.Shape == SkillShape.Ground)
+        {
+            var at = GroundPoint(r.Range);
+            if (r.Interval > 0) pulses.Add((new SkillPulse(r), r, at));
+            else HitShape(r, at);
+            return;
+        }
+        HitShape(r, r.Shape == SkillShape.Area ? transform.position : cam.position);
+    }
 
+    // One hit's blow: the basic attack × the recipe's %, then stats as any blow.
+    Blow SkillBlow(SkillRecipe r)
+    {
         var basic = CombatRules.Light(Loadout, 0);
         bool heavy = r.Motion == SkillMotion.Heavy;
-        var blow = WithStats(new Blow(SkillRules.HitDamage(basic.Damage, r), basic.Kind, basic.Element, basic.ElementShare, basic.Reach, heavy, 0))
+        return WithStats(new Blow(SkillRules.HitDamage(basic.Damage, r), basic.Kind, basic.Element, basic.ElementShare, basic.Reach, heavy, 0))
             .Times(heavy ? Passives.HeavySkillFactor : 1);
+    }
+
+    // A skill's arrow from the crosshair: each enemy it meets takes the recipe's hit; a Line's goes on through all of them.
+    void FireSkillShot(SkillRecipe r)
+    {
+        var blow = SkillBlow(r);
         float pushPower = r.Sum(SkillEffectKind.Push);
-        var eye = cam.position;
+        bool through = SkillRules.PassesThrough(r);
+        Projectile.FireSkill(arena, ShotOrigin(), cam.forward, blow, r.Range,
+            (e, from) => { int h = SkillHit(e, r, blow, pushPower, from, true); Hits += h; return through; },
+            r.Has(SkillEffectKind.Homing) ? mark : null);
+        arena.Fx.Whoosh(1.4f);
+    }
+
+    // The living enemy a homing skill marks: the one closest to the crosshair within its range (SkillRules.Mark).
+    ArenaEnemy MarkFor(SkillRecipe r)
+    {
+        var alive = arena.Enemies.FindAll(e => e && e.Alive);
+        var candidates = alive.ConvertAll(e =>
+        {
+            var d = e.transform.position - cam.position;
+            d.y = 0;
+            return (d.magnitude - e.Radius, Vector3.Angle(cam.forward, e.Center - cam.position));
+        }).ToArray();
+        int i = SkillRules.Mark(r, candidates);
+        return i < 0 ? null : alive[i];
+    }
+
+    // Where the crosshair's ray meets the floor (y = 0), at most max metres away on the flat; looking level or up: max ahead.
+    Vector3 GroundPoint(float max)
+    {
+        var f = cam.forward;
+        float flat = new Vector2(f.x, f.z).magnitude;
+        float along = f.y < -1e-3f ? cam.position.y / -f.y * flat : max;
+        var p = cam.position + Forward * Mathf.Min(max, along);
+        p.y = 0;
+        return p;
+    }
+
+    void TickPulses(float dt)
+    {
+        for (int i = pulses.Count - 1; i >= 0; i--)
+        {
+            var (pulse, r, at) = pulses[i];
+            for (int due = pulse.Advance(dt); due > 0 && Loadout != null; due--)
+            {
+                arena.Fx.AreaBurst(at + Vector3.up * 0.05f, r.Radius);
+                HitShape(r, at);
+            }
+            if (pulse.Done) pulses.RemoveAt(i);
+        }
+    }
+
+    // The blow on what the shape reaches from origin (an Area's or a Ground's centre, else the eye), with its bleed and its
+    // shove (the shield bash's weight contest).
+    void HitShape(SkillRecipe r, Vector3 origin)
+    {
+        var basic = CombatRules.Light(Loadout, 0);
+        var blow = SkillBlow(r);
+        float pushPower = r.Sum(SkillEffectKind.Push);
         int hits = 0;
         ArenaEnemy nearest = null;
         float nearestDistance = float.MaxValue;
         foreach (var e in arena.Enemies.ToArray()) // a kill may spawn more (a slime splits)
         {
             if (!e || !e.Alive) continue;
-            var d = e.transform.position - (r.Shape == SkillShape.Area ? transform.position : eye);
+            var d = e.transform.position - origin;
             d.y = 0;
             float distance = d.magnitude - e.Radius;
             if (!SkillRules.Reaches(r, basic.Reach, distance, Vector3.Angle(Forward, d))) continue;
-            if (r.Shape != SkillShape.Melee) { hits += SkillHit(e, r, blow, pushPower); continue; }
+            if (r.Shape != SkillShape.Melee) { hits += SkillHit(e, r, blow, pushPower, transform.position, false); continue; }
             if (distance < nearestDistance) { nearest = e; nearestDistance = distance; }
         }
-        if (nearest) hits += SkillHit(nearest, r, blow, pushPower);
+        if (nearest) hits += SkillHit(nearest, r, blow, pushPower, transform.position, false);
         if (hits == 0) return;
         Hits += hits;
         kick = blow.Heavy ? 2.5f : 1.2f;
         arena.Fx.HitStop(blow.Heavy ? CombatTuning.HitStopHeavy : CombatTuning.HitStopLight);
     }
 
-    int SkillHit(ArenaEnemy e, SkillRecipe r, Blow blow, float pushPower)
+    // from: where the blow comes from (the player, or behind a skill's arrow); projectile: a shot (a chief's shield stops it).
+    int SkillHit(ArenaEnemy e, SkillRecipe r, Blow blow, float pushPower, Vector3 from, bool projectile)
     {
         float before = e.Health;
         if (pushPower > 0)
@@ -614,9 +703,9 @@ public sealed class ArenaPlayer : MonoBehaviour
             float ratio = CombatRules.ShoveRatio(CombatRules.Push(StatRules.Push(Stats), Loadout.SwungWeight, pushPower), e.Spec.Weight, CombatTuning.EnemyConstitution, e.Exhausted);
             var knock = CombatRules.KnockOf(ratio, HeavyArc.Thrust, e.Spec.Weight);
             LastShove = knock.Result;
-            e.Shoved(blow, knock, transform.position);
+            e.Shoved(blow, knock, from);
         }
-        else e.TakeBlow(blow, transform.position, false, arc: releasedArc);
+        else e.TakeBlow(blow, from, projectile, arc: releasedArc);
         if (e.Health >= before) return 0; // dodged, parried, or not its fight
         if (e.Alive) foreach (var x in r.Effects) if (x.Kind == SkillEffectKind.Inflict) e.Statuses.Apply(x.Status);
         return 1;
@@ -859,13 +948,13 @@ public sealed class ArenaPlayer : MonoBehaviour
                 }
             body.SimpleMove(dir * Speed * factor * (Sprinting ? RunFactor * momentum : 1) * Statuses.SpeedFactor * Buffs.SpeedFactor * Passives.SpeedFactor(Health, MaxHealth));
             DodgeShift = Vector3.zero;
-            // A skill's self dash (Embestida): straight ahead through the wind-up, stopping once a foe is in reach.
+            // A skill's self dash through the wind-up: ahead (Embestida), stopping once a foe is in reach, or back (Repliegue).
             if (dashLeft > 0)
             {
-                if (arena.NearestInCone(cam.position, Forward, CombatRules.Light(Loadout, 0).Reach * SkillTuning.DashStopShare, SkillTuning.MeleeHalfAngle)) dashLeft = 0;
+                if (dashSign > 0 && arena.NearestInCone(cam.position, Forward, CombatRules.Light(Loadout, 0).Reach * SkillTuning.DashStopShare, SkillTuning.MeleeHalfAngle)) dashLeft = 0;
                 float dash = Mathf.Min(dashLeft, dashSpeed * dt);
                 dashLeft -= dash;
-                if (dash > 0) body.Move(Forward * dash);
+                if (dash > 0) body.Move(Forward * (dash * dashSign));
             }
         }
         // Nobody walks through an enemy: pushed back out of their bodies.

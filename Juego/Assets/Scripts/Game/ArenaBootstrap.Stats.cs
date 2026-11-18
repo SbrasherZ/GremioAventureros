@@ -17,8 +17,11 @@ public sealed partial class ArenaBootstrap
     public bool BuildPanelOpen { get; private set; }
     public string BuildName { get; private set; } = "arena de hoy (todo 10)";
     AdventurerClass? preset; // the class whose typical build is loaded, kept when the level changes
-    // The Warrior's skills: with the Warrior's typical build, or with no class known (today's arena, a build by hand).
-    public bool SkillsAvailable => preset is null or AdventurerClass.Warrior;
+    // The skills on keys 1-5: the Warrior's with its typical build or with no class known (today's arena, a build by hand),
+    // the Marksman's with its; none yet for the other classes.
+    bool WarriorBuild => preset is null or AdventurerClass.Warrior;
+    SkillRecipe[] SkillSet => WarriorBuild ? SkillCatalog.Warrior : preset == AdventurerClass.Marksman ? SkillCatalog.Marksman : null;
+    public bool SkillsAvailable => SkillSet != null;
     bool inputBefore;
 
     void ToggleBuildPanel()
@@ -41,7 +44,8 @@ public sealed partial class ArenaBootstrap
     {
         preset = from;
         BuildName = name;
-        Player.Passives.Build.SetClassActive(SkillsAvailable); // another class: the Warrior's passives are refunded and hidden
+        Player.Passives.Build.SetClassActive(WarriorBuild); // another class: the Warrior's passives are refunded and hidden
+        if (SkillSet != null) Player.UseSkillSet(SkillSet);
         Player.SetStats(b);
         Note($"personaje: {name} · nivel {b.Level}");
     }

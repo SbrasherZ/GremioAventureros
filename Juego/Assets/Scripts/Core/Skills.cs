@@ -3,19 +3,22 @@ using System;
 namespace AdventurersGuild.Core
 {
     // Active skills as recipes (docs/HABILIDADES.md §1): pure data the engine runs piece by piece, with no per-skill code.
-    // Only the pieces the Warrior's five need exist so far; another class adds its shapes and effects to these enums.
+    // Only the pieces the Warrior's and the Marksman's five need exist so far; another class adds its shapes and effects to these enums.
 
     // Shape: Melee (one target in front, at the weapon's reach), Cone (all in front within Range and Angle), Area (all within
-    // Range around the caster), Self (no target).
-    public enum SkillShape { Melee, Cone, Area, Self }
-    public enum SkillEffectKind { Damage, Inflict, SelfDash, Push, Grant }
+    // Range around the caster), Self (no target). Shooting ones need a bow or crossbow: Shot (a projectile out to Range that
+    // stops at the first it hits), Line (one that goes through every enemy out to Range), Ground (all within Radius of where
+    // the crosshair meets the floor, at most Range away).
+    public enum SkillShape { Melee, Cone, Area, Self, Shot, Line, Ground }
+    // Homing: the shots curve onto a mark taken at cast (SkillRules.Mark); no mark, no cast.
+    public enum SkillEffectKind { Damage, Inflict, SelfDash, Push, Grant, Homing }
     // Self buffs (DISENO.md, "Estados"): Might is Fortaleza (+damage), Haste is Celeridad (+attack and move speed).
     public enum Buff { Might, Haste }
     // Which existing clip plays it: None (no swing, e.g. a buff), Basic (the basic swing), Heavy (the released heavy, overhead).
     public enum SkillMotion { None, Basic, Heavy }
     public enum SkillRefusal { None, Cooldown, Vigor }
 
-    // One effect of a recipe. Value: damage in % of potency, dash metres, or push power (CombatRules.Push), by Kind.
+    // One effect of a recipe. Value: damage in % of potency, dash metres (negative: backward), or push power (CombatRules.Push), by Kind.
     public readonly struct SkillEffect
     {
         public readonly SkillEffectKind Kind;
@@ -30,6 +33,7 @@ namespace AdventurersGuild.Core
         public static SkillEffect Dash(float metres) => new SkillEffect(SkillEffectKind.SelfDash, metres);
         public static SkillEffect Push(float power) => new SkillEffect(SkillEffectKind.Push, power);
         public static SkillEffect Grant(Buff b) => new SkillEffect(SkillEffectKind.Grant, 0, buff: b);
+        public static SkillEffect Homing() => new SkillEffect(SkillEffectKind.Homing, 0);
     }
 
     // A skill: shape and measures, element, effects, cost (vigor for now), preparation and cooldown in seconds.
@@ -40,7 +44,9 @@ namespace AdventurersGuild.Core
         public SkillShape Shape;
         public float Range;        // metres; 0 = the weapon's reach
         public float Angle;        // a cone's full width in degrees
-        public int Hits = 1;       // how many times its damage lands (one swing each)
+        public float Radius;       // a Ground area's radius in metres
+        public int Hits = 1;       // how many times its damage lands (one swing each, or one every Interval)
+        public float Interval;     // > 0: the hits land on their own clock after the one motion, this many seconds apart (SkillPulse)
         public Element Element;    // None = physical: the weapon's own kind and element
         public SkillEffect[] Effects = Array.Empty<SkillEffect>();
         public float Cost, Prep, Cooldown;
@@ -59,7 +65,9 @@ namespace AdventurersGuild.Core
         public const float MeleeHalfAngle = 62;    // degrees off the view a single-target blow reaches (the basic swing's arc)
         public const float Touching = 0.25f;       // metres: this close, any angle counts (as in the basic swing)
         public const float ShoulderPower = 35;     // Embestida's push power in the weight contest (a level-2 heavy's)
-        public const float DashStopShare = 0.8f;   // a self dash stops once a foe is within this share of the weapon's reach
+        public const float DashStopShare = 0.8f;   // a forward self dash stops once a foe is within this share of the weapon's reach
+        public const float ImpactPower = 30;       // Flecha de Impacto's push power (between the shield bash's 28 and Embestida's 35)
+        public const float MarkHalfAngle = 20;     // degrees off the crosshair a homing skill can take its mark
     }
 
     // The five base skills per class, in unlock order. HABILIDADES.md §2.1.
@@ -78,6 +86,20 @@ namespace AdventurersGuild.Core
             new SkillRecipe { Id = "steel_whirl", Level = 26, Shape = SkillShape.Area, Range = 3, Hits = 2, Motion = SkillMotion.Basic,
                 Effects = new[] { SkillEffect.Damage(70) }, Cost = 40, Prep = 0.3f, Cooldown = 20 },
         };
+
+        public static readonly SkillRecipe[] Marksman =
+        {
+            new SkillRecipe { Id = "taut_shot", Level = 1, Shape = SkillShape.Line, Range = 35, Motion = SkillMotion.Basic,
+                Effects = new[] { SkillEffect.Damage(130) }, Cost = 10, Prep = 1, Cooldown = 6 },
+            new SkillRecipe { Id = "impact_arrow", Level = 5, Shape = SkillShape.Shot, Range = 25, Motion = SkillMotion.Basic,
+                Effects = new[] { SkillEffect.Damage(120), SkillEffect.Push(SkillTuning.ImpactPower) }, Cost = 10, Prep = 0, Cooldown = 8 },
+            new SkillRecipe { Id = "twin_bolts", Level = 10, Shape = SkillShape.Shot, Range = 25, Hits = 2, Motion = SkillMotion.Basic,
+                Effects = new[] { SkillEffect.Damage(80), SkillEffect.Homing() }, Cost = 15, Prep = 0.3f, Cooldown = 8 },
+            new SkillRecipe { Id = "fall_back", Level = 18, Shape = SkillShape.Shot, Range = 25, Motion = SkillMotion.Basic,
+                Effects = new[] { SkillEffect.Dash(-6), SkillEffect.Damage(120) }, Cost = 15, Prep = 0, Cooldown = 12 },
+            new SkillRecipe { Id = "feather_downpour", Level = 26, Shape = SkillShape.Ground, Range = 30, Radius = 5, Hits = 3, Interval = 1,
+                Motion = SkillMotion.Basic, Effects = new[] { SkillEffect.Damage(50) }, Cost = 30, Prep = 0.8f, Cooldown = 20 },
+        };
     }
 
     public static class SkillRules
@@ -87,12 +109,57 @@ namespace AdventurersGuild.Core
 
         // Does a target at distance (metres from the caster, minus its radius) and angle (degrees off the view) fall in the shape?
         // Melee picks only the nearest such target; that choice is the caller's.
+        // For Ground, distance is from the area's centre. Shot and Line reach what their projectile meets, not this.
         public static bool Reaches(SkillRecipe r, float weaponReach, float distance, float angle)
         {
-            float range = r.Range > 0 ? r.Range : weaponReach;
-            if (r.Shape == SkillShape.Self || distance > range) return false;
-            if (r.Shape == SkillShape.Area || distance <= SkillTuning.Touching) return true;
+            float range = r.Shape == SkillShape.Ground ? r.Radius : r.Range > 0 ? r.Range : weaponReach;
+            if (r.Shape is SkillShape.Self or SkillShape.Shot or SkillShape.Line || distance > range) return false;
+            if (r.Shape is SkillShape.Area or SkillShape.Ground || distance <= SkillTuning.Touching) return true;
             return angle <= (r.Shape == SkillShape.Cone ? r.Angle / 2 : SkillTuning.MeleeHalfAngle);
+        }
+
+        // Shooting shapes need a bow or crossbow in hand; the others a melee weapon (Self needs neither).
+        public static bool Shoots(SkillRecipe r) => r.Shape is SkillShape.Shot or SkillShape.Line or SkillShape.Ground;
+
+        // Does the projectile go on after hitting someone? A Line's goes through all of them; a Shot's stops.
+        public static bool PassesThrough(SkillRecipe r) => r.Shape == SkillShape.Line;
+
+        // Swings the motion plays: one per hit, or a single one when the hits come on their own clock (Interval).
+        public static int CastHits(SkillRecipe r) => r.Interval > 0 ? 1 : r.Hits;
+
+        // A homing skill's mark: of the candidates (distance in metres, angle off the crosshair in degrees), the one closest to
+        // the crosshair within the recipe's Range and MarkHalfAngle; -1 if none.
+        public static int Mark(SkillRecipe r, (float distance, float angle)[] candidates)
+        {
+            int best = -1;
+            for (int i = 0; i < candidates.Length; i++)
+            {
+                var (d, a) = candidates[i];
+                if (d > r.Range || a > SkillTuning.MarkHalfAngle) continue;
+                if (best < 0 || a < candidates[best].angle) best = i;
+            }
+            return best;
+        }
+    }
+
+    // A recipe's hits on their own clock (Interval > 0): the first at once, then one every Interval until Hits have landed.
+    public sealed class SkillPulse
+    {
+        readonly int hits;
+        readonly float interval;
+        float time;
+        public int Landed { get; private set; }
+        public bool Done => Landed >= hits;
+
+        public SkillPulse(SkillRecipe r) { hits = r.Hits; interval = r.Interval; }
+
+        // Advances the clock; returns how many hits are due now.
+        public int Advance(float dt)
+        {
+            time += dt;
+            int due = 0;
+            while (Landed < hits && time >= Landed * interval - 1e-5f) { Landed++; due++; }
+            return due;
         }
     }
 
@@ -135,16 +202,17 @@ namespace AdventurersGuild.Core
         // swing: seconds of one swing of the motion; hitAt: the fraction of it where the blow lands.
         public SkillCast(SkillRecipe r, float swing, float hitAt) { Recipe = r; this.swing = Math.Max(1e-3f, swing); this.hitAt = hitAt; }
 
+        public int Hits => SkillRules.CastHits(Recipe);
         public float FirstHit => hitAt * swing + Recipe.Prep;
-        public float Length => Recipe.Prep + Recipe.Hits * swing;
-        public bool Done => Landed >= Recipe.Hits && Time >= Length;
+        public float Length => Recipe.Prep + Hits * swing;
+        public bool Done => Landed >= Hits && Time >= Length;
 
         // Advances the clock; returns how many hits are due now.
         public int Advance(float dt)
         {
             Time += dt;
             int due = 0;
-            while (Landed < Recipe.Hits && Time >= FirstHit + Landed * swing) { Landed++; due++; }
+            while (Landed < Hits && Time >= FirstHit + Landed * swing) { Landed++; due++; }
             return due;
         }
 
@@ -155,7 +223,7 @@ namespace AdventurersGuild.Core
             {
                 if (Time < FirstHit) return hitAt * Time / FirstHit;
                 float u = (Time - Recipe.Prep) / swing;
-                return u >= Recipe.Hits - 1 ? Math.Min(1, u - (Recipe.Hits - 1)) : u - (float)Math.Floor(u);
+                return u >= Hits - 1 ? Math.Min(1, u - (Hits - 1)) : u - (float)Math.Floor(u);
             }
         }
     }

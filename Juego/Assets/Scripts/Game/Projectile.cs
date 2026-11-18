@@ -6,12 +6,17 @@ using UnityEngine;
 public sealed class Projectile : MonoBehaviour
 {
     const float Life = 4, ArrowSpeed = 32, BoltSpeed = 20, EnemyArrowSpeed = 17, Gravity = 2.5f, HitRadius = 0.3f;
+    const float HomingTurn = 360; // degrees per second a homing skill shot turns towards its mark
 
     ArenaBootstrap arena;
     Blow blow;
     ArenaEnemy owner;
     EnemyAttack attack;
-    float damage, age, gravity;
+    float damage, age, gravity, life = Life;
+    // A skill's shot: its hit is the skill's (returns whether the shot goes on), each enemy at most once; it may curve onto a mark.
+    System.Func<ArenaEnemy, Vector3, bool> onHit;
+    System.Collections.Generic.HashSet<ArenaEnemy> struck;
+    ArenaEnemy homing;
     Vector3 velocity;
     bool fromPlayer, pierce;
     ArenaEnemy pierced; // the first one a piercing shot went through
@@ -28,6 +33,19 @@ public sealed class Projectile : MonoBehaviour
         p.gravity = arrow ? Gravity : 0;
         if (!arrow && blow.Heavy) p.transform.localScale *= 1.8f;
         if (blow.Area > 0) p.transform.localScale *= 1.5f; // a spell that bursts reads bigger in flight
+    }
+
+    // A skill's shot (ArenaPlayer.FireSkillShot): straight, no drop, gone past range metres; onHit(enemy, origin) lands the
+    // skill's hit and says whether the shot goes on through; homing: the mark it curves onto while that lives.
+    public static void FireSkill(ArenaBootstrap arena, Vector3 from, Vector3 dir, Blow blow, float range, System.Func<ArenaEnemy, Vector3, bool> onHit, ArenaEnemy homing)
+    {
+        var p = Make(arena, from, dir * ArrowSpeed, true, Color.white);
+        p.fromPlayer = true;
+        p.blow = blow;
+        p.onHit = onHit;
+        p.struck = new System.Collections.Generic.HashSet<ArenaEnemy>();
+        p.homing = homing;
+        p.life = range / ArrowSpeed;
     }
 
     public static void Fire(ArenaBootstrap arena, ArenaEnemy owner, EnemyAttack a, float damage, Vector3 from, Vector3 target)
@@ -71,14 +89,23 @@ public sealed class Projectile : MonoBehaviour
         age += dt;
         var from = transform.position;
         velocity += Vector3.down * gravity * dt;
+        if (homing && homing.Alive) velocity = Vector3.RotateTowards(velocity, homing.Center - from, HomingTurn * Mathf.Deg2Rad * dt, 0);
         var to = from + velocity * dt;
         transform.SetPositionAndRotation(to, Quaternion.LookRotation(velocity));
         if (fromPlayer)
         {
-            foreach (var e in arena.Enemies)
+            foreach (var e in arena.Enemies.ToArray()) // a kill may spawn more (a slime splits) while a skill's shot goes on
             {
-                if (!e.Alive || e == pierced) continue;
+                if (!e || !e.Alive || e == pierced || (struck != null && struck.Contains(e))) continue;
                 if (Distance(e.Center, from, to) > e.Radius + HitRadius && Distance(e.transform.position + Vector3.up * 0.25f, from, to) > e.Radius + HitRadius) continue;
+                if (onHit != null)
+                {
+                    struck.Add(e);
+                    arena.Fx.HitStop(CombatTuning.HitStopLight);
+                    if (onHit(e, from - velocity.normalized * 2)) continue;
+                    Destroy(gameObject);
+                    return;
+                }
                 e.TakeBlow(pierced ? CombatRules.Pierced(blow) : blow, from - velocity.normalized * 2, true, pierce: pierce);
                 if (blow.Area > 0) Burst(e, to, from - velocity.normalized * 2);
                 arena.Fx.HitStop(CombatTuning.HitStopLight);
@@ -107,7 +134,7 @@ public sealed class Projectile : MonoBehaviour
                 return;
             }
         }
-        if (age > Life || to.y < 0 || !arena.Inside(to, -0.5f)) Destroy(gameObject);
+        if (age > life || to.y < 0 || !arena.Inside(to, -0.5f)) Destroy(gameObject);
     }
 
     // A grimoire's spell bursts where it lands: everyone else within its area takes a share (a copy of the list: a kill may spawn more).

@@ -438,6 +438,22 @@ public class ArenaTests : ArenaFixture
         Assert.GreaterOrEqual(Player.Vigor.Current, spent - 0.01f, "refused: nothing paid");
         Assert.AreEqual(ArenaPlayer.Action.Idle, Player.Current);
     }
+
+    // The Marksman's build puts its skills on the bar; key 2 with a bow: Flecha de Impacto hurts and shoves.
+    [UnityTest]
+    public IEnumerator Key2WithABowShootsAnImpactArrowThatShoves()
+    {
+        Arena.UseBuild(StatRules.Suggested(AdventurerClass.Marksman, Player.Stats.Level), "tirador", AdventurerClass.Marksman);
+        Arena.SelectLoadout(3, 0);
+        Assert.AreSame(SkillCatalog.Marksman, Player.Skills.Slots);
+        var goblin = SpawnInFront(Goblin(GoblinWeapon.Club), 6);
+        yield return Ready(goblin);
+        float before = goblin.Health, vigor = Player.Vigor.Current;
+        yield return Press(Key.Digit2);
+        yield return WaitUntil(() => goblin.Health < before, 2, "the impact arrow lands: " + string.Join(" | ", Arena.Notes));
+        Assert.AreEqual(vigor - SkillCatalog.Marksman[1].Cost, Player.Vigor.Current, 0.5f, "paid its vigor");
+        Assert.IsNotNull(Player.LastShove, "the weight contest was played");
+    }
 }
 
 // From the guild to the arena with K and back: the guild boots again from its save.

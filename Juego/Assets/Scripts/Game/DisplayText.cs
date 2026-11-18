@@ -98,7 +98,9 @@ public static class DisplayText
     public static string Skill(SkillRecipe r) => r.Id switch
     {
         "wide_slash" => "Tajo Ancho", "shoulder_charge" => "Embestida de Hombro", "war_cry" => "Aliento de Guerra",
-        "breaker" => "Golpe Quebrantador", "steel_whirl" => "Remolino de Acero", _ => r.Id,
+        "breaker" => "Golpe Quebrantador", "steel_whirl" => "Remolino de Acero",
+        "taut_shot" => "Disparo Tenso", "impact_arrow" => "Flecha de Impacto", "twin_bolts" => "Par de Saetas",
+        "fall_back" => "Repliegue", "feather_downpour" => "Aguacero de Plumas", _ => r.Id,
     };
     static readonly string[] CombatPassiveNames = // PassiveId order
     {
