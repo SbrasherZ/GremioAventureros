@@ -130,6 +130,7 @@ En la columna Animación, **M** = clip del moveset básico que ya existe para el
 - **Rol en el grupo**: daño sostenido a distancia y control de posición con empujes. Mantiene a raya lo que se acerca a la retaguardia.
 - **Recurso**: vigor.
 - **Escala con**: DES.
+- **Cambios del 2026-11-17 (la tabla de abajo es la propuesta vieja)**: Disparo Tenso y Flecha de Impacto salieron, porque atravesar y empujar lo hará la munición. En su lugar: **Ráfaga** (nv 1: dispara sola 3 flechas de 60 %, una cada 0,25 s; 20 vigor; 12 s) y **Abanico de Flechas** (nv 5: 3 flechas de 50 % en 40°, como escopeta, varias pueden dar al mismo enemigo; 20 vigor; 0,3 s; 10 s; crecerá a 4-7 flechas y 55-70 % con el nivel de la habilidad). Repliegue pasa a 120 %. El 100 % es una flecha tensada normal. El arco se tensa con clic derecho y suelta con el izquierdo. Pasivas construidas: Distancia Justa, Mano Rápida (solo sobrecarga), Carcaj Ligero (velocidad de ataque), Paso Firme, Pie Atento; Disparo Disuasorio salió. Detalle y motivos en `DECISIONES.md`.
 - **Deja para las vías**: trampas y saltos largos (Trampero), disparo extremo cargado e inmóvil (Francotirador), mascota (Domador), magia natural (Tirador mágico). Todo el Tirador base es físico.
 
 | Nv | Habilidad | Receta | Qué hace / para qué sirve en grupo | Potencia | Animación |

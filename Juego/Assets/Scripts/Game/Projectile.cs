@@ -13,9 +13,8 @@ public sealed class Projectile : MonoBehaviour
     ArenaEnemy owner;
     EnemyAttack attack;
     float damage, age, gravity, life = Life;
-    // A skill's shot: its hit is the skill's, each enemy at most once per volley; it may curve onto a mark.
+    // A skill's shot: its hit is the skill's, gone at its first enemy; it may curve onto a mark.
     System.Action<ArenaEnemy, Vector3> onHit;
-    System.Collections.Generic.HashSet<ArenaEnemy> struck;
     ArenaEnemy homing;
     Vector3 velocity;
     bool fromPlayer, pierce, shot; // shot: the player's arrow or bolt (not a spell), for Distancia Justa
@@ -39,16 +38,14 @@ public sealed class Projectile : MonoBehaviour
     }
 
     // A skill's shot (ArenaPlayer.FireSkillShot): straight, no drop, gone past range metres or at its first hit;
-    // onHit(enemy, origin) lands the skill's hit; homing: the mark it curves onto while that lives; struck: the enemies
-    // already hit, shared by a volley's arrows so each enemy takes one, which the others fly past.
+    // onHit(enemy, origin) lands the skill's hit; homing: the mark it curves onto while that lives.
     public static void FireSkill(ArenaBootstrap arena, Vector3 from, Vector3 dir, Blow blow, float range, System.Action<ArenaEnemy, Vector3> onHit,
-        ArenaEnemy homing, System.Collections.Generic.HashSet<ArenaEnemy> struck)
+        ArenaEnemy homing)
     {
         var p = Make(arena, from, dir * ArrowSpeed, true, Color.white);
         p.fromPlayer = true;
         p.blow = blow;
         p.onHit = onHit;
-        p.struck = struck;
         p.homing = homing;
         p.life = range / ArrowSpeed;
     }
@@ -101,11 +98,10 @@ public sealed class Projectile : MonoBehaviour
         {
             foreach (var e in arena.Enemies.ToArray()) // a copy: a kill may spawn more (a slime splits)
             {
-                if (!e || !e.Alive || e == pierced || (struck != null && struck.Contains(e))) continue;
+                if (!e || !e.Alive || e == pierced) continue;
                 if (Distance(e.Center, from, to) > e.Radius + HitRadius && Distance(e.transform.position + Vector3.up * 0.25f, from, to) > e.Radius + HitRadius) continue;
                 if (onHit != null)
                 {
-                    struck.Add(e);
                     arena.Fx.HitStop(CombatTuning.HitStopLight);
                     onHit(e, from - velocity.normalized * 2);
                     Destroy(gameObject);

@@ -122,11 +122,6 @@ public sealed partial class ArenaBootstrap
                 GUI.Label(new Rect(x, y - 24, 220, 22), $"[{DisplayText.Of(b)} {Player.Buffs.Remaining(b):0.0}s]", small);
                 x += 160;
             }
-        if (Player.Buffs.QuickDraws > 0)
-        {
-            GUI.color = new Color(0.55f, 0.85f, 1f);
-            GUI.Label(new Rect(x, y - 24, 220, 22), $"[Ráfaga ×{Player.Buffs.QuickDraws} {Player.Buffs.QuickWindow:0.0}s]", small);
-        }
         GUI.color = Color.white;
         SkillSlots(w, h);
         Bar(new Rect(20, h - 100, 320, 22), Player.Health / Player.MaxHealth, new Color(0.75f, 0.12f, 0.1f), $"VIDA  {Player.Health:0}/{Player.MaxHealth:0}" + (Player.GodMode ? "  (invulnerable)" : ""));

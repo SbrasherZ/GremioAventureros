@@ -101,58 +101,69 @@ namespace AdventurersGuild.Core.Tests
         {
             var m = SkillCatalog.Marksman;
             CollectionAssert.AreEqual(new[] { 1, 5, 10, 18, 26 }, System.Array.ConvertAll(m, r => r.Level));
-            CollectionAssert.AreEqual(new[] { 30f, 20, 15, 15, 30 }, System.Array.ConvertAll(m, r => r.Cost));
-            CollectionAssert.AreEqual(new[] { 18f, 10, 8, 12, 20 }, System.Array.ConvertAll(m, r => r.Cooldown));
+            CollectionAssert.AreEqual(new[] { 20f, 20, 15, 15, 30 }, System.Array.ConvertAll(m, r => r.Cost));
+            CollectionAssert.AreEqual(new[] { 12f, 10, 8, 12, 20 }, System.Array.ConvertAll(m, r => r.Cooldown));
             CollectionAssert.AreEqual(new[] { 0f, 0.3f, 0.3f, 0, 0.8f }, System.Array.ConvertAll(m, r => r.Prep));
             foreach (var r in m) Assert.IsTrue(SkillRules.Shoots(r), $"{r.Id} needs a bow or crossbow");
             foreach (var r in SkillCatalog.Warrior) Assert.IsFalse(SkillRules.Shoots(r), $"{r.Id} is melee or self");
-            Assert.AreEqual(6, SkillRules.HitDamage(10, Shot("arrow_fan")), 1e-4, "60 % of the basic shot, per arrow");
-            Assert.AreEqual(0, SkillRules.HitDamage(10, Shot("volley_burst")), "Ráfaga shoots nothing by itself");
+            Assert.AreEqual(5, SkillRules.HitDamage(10, Shot("arrow_fan")), 1e-4, "50 % of the basic shot, per arrow");
+            Assert.AreEqual(6, SkillRules.HitDamage(10, Shot("volley_burst")), 1e-4, "60 % per arrow");
+            Assert.AreEqual(3, Shot("volley_burst").Hits, "three arrows");
         }
 
         [Test]
-        public void TheFanLoosesFiveArrowsEvenlyOverFortyDegrees()
+        public void TheFanLoosesThreeArrowsEvenlyOverFortyDegrees()
         {
             var fan = Shot("arrow_fan");
             Assert.AreEqual(SkillShape.Shot, fan.Shape);
             Assert.AreEqual(20, fan.Range);
-            CollectionAssert.AreEqual(new[] { -20f, -10, 0, 10, 20 }, SkillRules.FanAngles(fan));
+            CollectionAssert.AreEqual(new[] { -20f, 0, 20 }, SkillRules.FanAngles(fan));
             CollectionAssert.AreEqual(new[] { 0f }, SkillRules.FanAngles(Shot("twin_bolts")), "a single arrow goes at the crosshair");
             Assert.IsFalse(SkillRules.Reaches(fan, 30, 1, 0), "a shot reaches what its arrows meet, not by the shape");
         }
 
         [Test]
-        public void RafagaGivesThreeShortDrawsThatCountDown()
+        public void RafagaLoosesThreeArrowsAFixedGapApartAtSixtyPercent()
         {
-            var buffs = new BuffSet();
-            Assert.AreEqual(2f, buffs.DrawTime(2), "no Ráfaga: the normal draw");
-            buffs.Loosed();
-            Assert.AreEqual(0, buffs.QuickDraws, "loosing without Ráfaga spends nothing");
-            buffs.StartQuickDraws(System.Array.Find(Shot("volley_burst").Effects, e => e.Kind == SkillEffectKind.QuickDraws));
-            Assert.AreEqual(SkillTuning.RafagaDraws, buffs.QuickDraws);
-            Assert.AreEqual(SkillTuning.RafagaDrawTime, buffs.DrawTime(2), 1e-5);
-            buffs.Loosed();
-            buffs.Loosed();
-            Assert.AreEqual(1, buffs.QuickDraws);
-            Assert.AreEqual(SkillTuning.RafagaDrawTime, buffs.DrawTime(2), 1e-5, "the third still quick");
-            buffs.Loosed();
-            Assert.AreEqual(0, buffs.QuickDraws);
-            Assert.AreEqual(2f, buffs.DrawTime(2), "spent: back to normal");
+            var burst = Shot("volley_burst");
+            Assert.AreEqual(SkillShape.Shot, burst.Shape);
+            Assert.AreEqual(25, burst.Range);
+            CollectionAssert.AreEqual(new[] { 0f }, SkillRules.FanAngles(burst), "one arrow at a time, at the crosshair");
+            Assert.AreEqual(1, new SkillCast(burst, 2, 0.42f).Hits, "one motion, however slow the weapon's swing");
+            Assert.AreEqual(6, SkillRules.HitDamage(10, burst), 1e-4);
+            var pulse = new SkillPulse(burst);
+            Assert.AreEqual(1, pulse.Advance(0), "the first at once");
+            Assert.AreEqual(0, pulse.Advance(SkillTuning.RafagaGap - 0.05f));
+            Assert.AreEqual(1, pulse.Advance(0.05f));
+            Assert.AreEqual(1, pulse.Advance(SkillTuning.RafagaGap));
+            Assert.IsTrue(pulse.Done);
+            Assert.AreEqual(0, pulse.Advance(5), "three in all");
+            Assert.AreEqual(SkillTuning.RafagaArrows, pulse.Landed);
+        }
+
+        static Loadout Plain(WeaponFamily f)
+        {
+            for (int seed = 1; seed < 5000; seed++)
+            {
+                var w = WeaponGenerator.Generate(f, seed * 7919, null, Rarity.Common);
+                if (w.Effects.Count == 0) return new Loadout(w);
+            }
+            throw new System.InvalidOperationException($"no {f}");
         }
 
         [Test]
-        public void RafagasUnusedDrawsAreLostWhenItsWindowEnds()
+        public void ADrawnWeaponsSkillPowerCountsTheDraw()
         {
-            var buffs = new BuffSet();
-            buffs.StartQuickDraws(System.Array.Find(Shot("volley_burst").Effects, e => e.Kind == SkillEffectKind.QuickDraws));
-            buffs.Tick(SkillTuning.RafagaWindow - 0.1f);
-            Assert.AreEqual(SkillTuning.RafagaDraws, buffs.QuickDraws);
-            buffs.Tick(0.2f);
-            Assert.AreEqual(0, buffs.QuickDraws);
-            Assert.AreEqual(2f, buffs.DrawTime(2));
-            buffs.StartQuickDraws(System.Array.Find(Shot("volley_burst").Effects, e => e.Kind == SkillEffectKind.QuickDraws));
-            buffs.Clear();
-            Assert.AreEqual(0, buffs.QuickDraws, "a new wave clears them");
+            foreach (var f in new[] { WeaponFamily.Bow, WeaponFamily.Crossbow })
+            {
+                var l = Plain(f);
+                Assert.AreEqual(CombatRules.Light(l, 0).Damage * CombatTuning.DrawnShotDamage, SkillRules.BasePower(l), 1e-4, $"{f}: 100 % is one drawn arrow");
+            }
+            foreach (var f in new[] { WeaponFamily.RepeatingCrossbow, WeaponFamily.Sword })
+            {
+                var l = Plain(f);
+                Assert.AreEqual(CombatRules.Light(l, 0).Damage, SkillRules.BasePower(l), 1e-4, $"{f}: not drawn, the plain basic");
+            }
         }
 
         [Test]

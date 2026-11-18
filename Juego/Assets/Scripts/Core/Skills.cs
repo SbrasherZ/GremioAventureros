@@ -11,27 +11,23 @@ namespace AdventurersGuild.Core
     // at most Range away).
     public enum SkillShape { Melee, Cone, Area, Self, Shot, Ground }
     // Homing: the shots curve onto a mark taken at cast (SkillRules.Mark); no mark, no cast.
-    // QuickDraws: the next Count bow draws take Value seconds each, for at most Window seconds (BuffSet); needs a bow.
-    public enum SkillEffectKind { Damage, Inflict, SelfDash, Push, Grant, Homing, QuickDraws }
+    public enum SkillEffectKind { Damage, Inflict, SelfDash, Push, Grant, Homing }
     // Self buffs (DISENO.md, "Estados"): Might is Fortaleza (+damage), Haste is Celeridad (+attack and move speed).
     public enum Buff { Might, Haste }
     // Which existing clip plays it: None (no swing, e.g. a buff), Basic (the basic swing), Heavy (the released heavy, overhead).
     public enum SkillMotion { None, Basic, Heavy }
     public enum SkillRefusal { None, Cooldown, Vigor }
 
-    // One effect of a recipe. Value: damage in % of potency, dash metres (negative: backward), push power (CombatRules.Push),
-    // or a quick draw's seconds, by Kind.
+    // One effect of a recipe. Value: damage in % of potency, dash metres (negative: backward) or push power (CombatRules.Push), by Kind.
     public readonly struct SkillEffect
     {
         public readonly SkillEffectKind Kind;
         public readonly float Value;
         public readonly Status Status;
         public readonly Buff Buff;
-        public readonly int Count;     // QuickDraws: how many draws
-        public readonly float Window;  // QuickDraws: seconds before the unused ones are lost
 
-        SkillEffect(SkillEffectKind kind, float value, Status status = default, Buff buff = default, int count = 0, float window = 0)
-        { Kind = kind; Value = value; Status = status; Buff = buff; Count = count; Window = window; }
+        SkillEffect(SkillEffectKind kind, float value, Status status = default, Buff buff = default)
+        { Kind = kind; Value = value; Status = status; Buff = buff; }
 
         public static SkillEffect Damage(float percent) => new SkillEffect(SkillEffectKind.Damage, percent);
         public static SkillEffect Inflict(Status s) => new SkillEffect(SkillEffectKind.Inflict, 0, s);
@@ -39,7 +35,6 @@ namespace AdventurersGuild.Core
         public static SkillEffect Push(float power) => new SkillEffect(SkillEffectKind.Push, power);
         public static SkillEffect Grant(Buff b) => new SkillEffect(SkillEffectKind.Grant, 0, buff: b);
         public static SkillEffect Homing() => new SkillEffect(SkillEffectKind.Homing, 0);
-        public static SkillEffect QuickDraws(int count, float drawTime, float window) => new SkillEffect(SkillEffectKind.QuickDraws, drawTime, count: count, window: window);
     }
 
     // A skill: shape and measures, element, effects, cost (vigor for now), preparation and cooldown in seconds.
@@ -51,7 +46,7 @@ namespace AdventurersGuild.Core
         public float Range;        // metres; 0 = the weapon's reach
         public float Angle;        // a cone's or a Shot's fan's full width in degrees
         public float Radius;       // a Ground area's radius in metres
-        public int Arrows = 1;     // a Shot's arrows per hit, fanned over Angle; an enemy takes at most one of them
+        public int Arrows = 1;     // a Shot's arrows per hit, fanned over Angle; an enemy can take several of them
         public int Hits = 1;       // how many times its damage lands (one swing each, or one every Interval)
         public float Interval;     // > 0: the hits land on their own clock after the one motion, this many seconds apart (SkillPulse)
         public Element Element;    // None = physical: the weapon's own kind and element
@@ -74,11 +69,12 @@ namespace AdventurersGuild.Core
         public const float ShoulderPower = 35;     // Embestida's push power in the weight contest (a level-2 heavy's)
         public const float DashStopShare = 0.8f;   // a forward self dash stops once a foe is within this share of the weapon's reach
         public const float MarkHalfAngle = 20;     // degrees off the crosshair a homing skill can take its mark
-        public const int RafagaDraws = 3;          // Ráfaga: quick draws per cast
-        public const float RafagaDrawTime = 0.3f;  // Ráfaga: seconds each of those draws takes
-        public const float RafagaWindow = 8;       // Ráfaga: seconds before the unused draws are lost
-        public const int FanArrows = 5;            // Abanico de Flechas: arrows at once
+        public const int RafagaArrows = 3;         // Ráfaga: arrows it looses by itself, one after another
+        public const float RafagaGap = 0.25f;      // Ráfaga: seconds between them
         public const float FanAngle = 40;          // Abanico de Flechas: the fan's full width in degrees
+        // Abanico de Flechas by skill level: arrows and damage % per arrow. Only step 0 is used until skill levels exist.
+        public static readonly int[] FanArrows = { 3, 4, 5, 6, 7 };
+        public static readonly float[] FanDamage = { 50, 55, 60, 65, 70 };
     }
 
     // The five base skills per class, in unlock order. HABILIDADES.md §2.1.
@@ -100,11 +96,10 @@ namespace AdventurersGuild.Core
 
         public static readonly SkillRecipe[] Marksman =
         {
-            new SkillRecipe { Id = "volley_burst", Level = 1, Shape = SkillShape.Self, Motion = SkillMotion.None,
-                Effects = new[] { SkillEffect.QuickDraws(SkillTuning.RafagaDraws, SkillTuning.RafagaDrawTime, SkillTuning.RafagaWindow) },
-                Cost = 30, Prep = 0, Cooldown = 18 },
-            new SkillRecipe { Id = "arrow_fan", Level = 5, Shape = SkillShape.Shot, Range = 20, Arrows = SkillTuning.FanArrows, Angle = SkillTuning.FanAngle,
-                Motion = SkillMotion.Basic, Effects = new[] { SkillEffect.Damage(60) }, Cost = 20, Prep = 0.3f, Cooldown = 10 },
+            new SkillRecipe { Id = "volley_burst", Level = 1, Shape = SkillShape.Shot, Range = 25, Hits = SkillTuning.RafagaArrows, Interval = SkillTuning.RafagaGap,
+                Motion = SkillMotion.Basic, Effects = new[] { SkillEffect.Damage(60) }, Cost = 20, Prep = 0, Cooldown = 12 },
+            new SkillRecipe { Id = "arrow_fan", Level = 5, Shape = SkillShape.Shot, Range = 20, Arrows = SkillTuning.FanArrows[0], Angle = SkillTuning.FanAngle,
+                Motion = SkillMotion.Basic, Effects = new[] { SkillEffect.Damage(SkillTuning.FanDamage[0]) }, Cost = 20, Prep = 0.3f, Cooldown = 10 },
             new SkillRecipe { Id = "twin_bolts", Level = 10, Shape = SkillShape.Shot, Range = 25, Hits = 2, Motion = SkillMotion.Basic,
                 Effects = new[] { SkillEffect.Damage(80), SkillEffect.Homing() }, Cost = 15, Prep = 0.3f, Cooldown = 8 },
             new SkillRecipe { Id = "fall_back", Level = 18, Shape = SkillShape.Shot, Range = 25, Motion = SkillMotion.Basic,
@@ -119,6 +114,10 @@ namespace AdventurersGuild.Core
         // One hit's damage: the basic attack's (potency) × the recipe's damage %. Stats, crits and buffs are applied after, as on any blow.
         public static float HitDamage(float basic, SkillRecipe r) => basic * r.Sum(SkillEffectKind.Damage) / 100f;
 
+        // The basic attack a skill's % is of: a drawn weapon's (bow, single-shot crossbow) counts its draw, so 100 % is one
+        // normal drawn arrow (CombatTuning.DrawnShotDamage).
+        public static float BasePower(Loadout l) => CombatRules.Light(l, 0).Damage * (l.Draws ? CombatTuning.DrawnShotDamage : 1);
+
         // Does a target at distance (metres from the caster, minus its radius) and angle (degrees off the view) fall in the shape?
         // Melee picks only the nearest such target; that choice is the caller's.
         // For Ground, distance is from the area's centre. A Shot reaches what its projectiles meet, not this.
@@ -130,8 +129,8 @@ namespace AdventurersGuild.Core
             return angle <= (r.Shape == SkillShape.Cone ? r.Angle / 2 : SkillTuning.MeleeHalfAngle);
         }
 
-        // Shooting shapes and quick draws need a bow or crossbow in hand; the others a melee weapon (any other Self needs neither).
-        public static bool Shoots(SkillRecipe r) => r.Shape is SkillShape.Shot or SkillShape.Ground || r.Has(SkillEffectKind.QuickDraws);
+        // Shooting shapes need a bow or crossbow in hand; the others a melee weapon (Self needs neither).
+        public static bool Shoots(SkillRecipe r) => r.Shape is SkillShape.Shot or SkillShape.Ground;
 
         // A Shot's arrows as degrees off the crosshair (positive: right): Arrows of them evenly over Angle, centred.
         public static float[] FanAngles(SkillRecipe r)
@@ -248,12 +247,11 @@ namespace AdventurersGuild.Core
         }
     }
 
-    // Timed buffs on one fighter, like StatusSet, and the quick draws (Ráfaga) still to use.
+    // Timed buffs on one fighter, like StatusSet.
     public sealed class BuffSet
     {
         static readonly int Count = Enum.GetValues(typeof(Buff)).Length;
         readonly float[] left = new float[Count];
-        float quickTime;
 
         public void Apply(Buff b, float seconds = SkillTuning.BuffTime) => left[(int)b] = Math.Max(left[(int)b], seconds);
         public bool Has(Buff b) => left[(int)b] > 0;
@@ -261,17 +259,8 @@ namespace AdventurersGuild.Core
         public void Tick(float dt)
         {
             for (int i = 0; i < Count; i++) left[i] = Math.Max(0, left[i] - dt);
-            QuickWindow = Math.Max(0, QuickWindow - dt);
-            if (QuickWindow <= 0) QuickDraws = 0;
         }
-        public void Clear() { Array.Clear(left, 0, Count); QuickDraws = 0; QuickWindow = 0; }
-
-        // Quick draws: the next QuickDraws draws take a fixed short time; each arrow loosed spends one; the window's end, all.
-        public int QuickDraws { get; private set; }
-        public float QuickWindow { get; private set; }
-        public void StartQuickDraws(SkillEffect e) { QuickDraws = e.Count; quickTime = e.Value; QuickWindow = e.Window; }
-        public float DrawTime(float normal) => QuickDraws > 0 ? quickTime : normal;
-        public void Loosed() { if (QuickDraws > 0) QuickDraws--; }
+        public void Clear() => Array.Clear(left, 0, Count);
 
         public float DamageFactor => Has(Buff.Might) ? SkillTuning.MightDamage : 1;
         public float SpeedFactor => Has(Buff.Haste) ? SkillTuning.HasteSpeed : 1;
