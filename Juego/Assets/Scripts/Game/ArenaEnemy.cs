@@ -165,6 +165,7 @@ public sealed class ArenaEnemy : MonoBehaviour
 
     void Update()
     {
+        if (!arena) return;
         float dt = Time.deltaTime;
         StateTime += dt;
         if (flashUntil > 0 && Time.time >= flashUntil) Flash(false);

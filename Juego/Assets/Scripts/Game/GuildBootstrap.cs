@@ -10,7 +10,7 @@ using UnityEngine.InputSystem;
 // The viewers' chat commands live in GuildBootstrap.Chat.cs, build mode in GuildBootstrap.Build.cs.
 public partial class GuildBootstrap : MonoBehaviour
 {
-    const float Speed = 5f, Sensitivity = 0.1f, CounterReach = 3f, BuildReach = 8f;
+    const float Speed = 5f, Sensitivity = 0.1f, CounterReach = 3f, BuildReach = 8f, CameraFarClip = 2500f;
     static readonly Vector3 Circle = GuildHall.Circle;
     static readonly string[] Names = { "Aldric", "Mira", "Tobias", "Sen", "Kaede", "Haruto", "Lyra", "Dorian", "Yuki", "Bram", "Elise", "Ren" };
 
@@ -119,6 +119,7 @@ public partial class GuildBootstrap : MonoBehaviour
         cam = new GameObject("Camara", typeof(Camera), typeof(AudioListener)).transform;
         cam.SetParent(body.transform, false);
         cam.localPosition = new Vector3(0, 0.7f, 0);
+        cam.GetComponent<Camera>().farClipPlane = CameraFarClip;
         Cursor.lockState = CursorLockMode.Locked;
 
         // Loaded before summoning, so the capacity check counts the adventurers who came back.
@@ -143,9 +144,18 @@ public partial class GuildBootstrap : MonoBehaviour
         foreach (var a in guild.Adventurers) Spawn(a); // everyone starts idle in the hall
         SummonUpToCapacity();
         CreateReceptionist();
-        if (Outing.PendingReturn != null) ApplyOutingReturn();
+        bool returningFromOuting = Outing.PendingReturn != null;
+        if (returningFromOuting)
+        {
+            // Spawn just inside the gate on the guild side, facing north (+z) toward the guild.
+            player.enabled = false;
+            player.transform.SetPositionAndRotation(new Vector3(0f, 1.1f, GateDoorwayCentre.z + GateReturnOffsetZ), Quaternion.identity);
+            player.enabled = true;
+            ApplyOutingReturn();
+        }
         else AdvanceDay(0); // a new guild (or a save from before days) starts its first day now: the Crown posts the morning's contracts
         RefreshTown();
+        prevPlayerPos = player.transform.position;
     }
 
     static NarrativeData LoadNarrative()
@@ -231,6 +241,10 @@ public partial class GuildBootstrap : MonoBehaviour
         showOuting = false;
         outingMission = null;
         outingPicked.Clear();
+        PreparedOuting = null;
+        RequestedSceneForTest = null;
+        ResetGateState();
+        ResetReturnSummaryState();
         Outing.Current = null;
         Outing.PendingReturn = null;
         outingPartyIndices = null;
@@ -263,8 +277,10 @@ public partial class GuildBootstrap : MonoBehaviour
         var keyboard = Keyboard.current;
         var mouse = Mouse.current;
         if (keyboard == null || mouse == null) return;
-        if (ChatPanelOpen(keyboard)) return; // typing in the simulated chat: no walking, looking or game keys
-        if (OutingPanelOpen(keyboard)) return;
+        if (ChatPanelOpen(keyboard)) { prevPlayerPos = player.transform.position; return; } // typing in the simulated chat: no walking, looking or game keys
+        if (ReturnSummaryPanelOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
+        if (MapPanelOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
+        if (OutingPanelOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
         ReceptionKeys(keyboard);
         if (keyboard.kKey.wasPressedThisFrame) // to the combat arena; the guild is saved and boots again from it on the way back
         {
@@ -281,6 +297,8 @@ public partial class GuildBootstrap : MonoBehaviour
         float x = (keyboard.dKey.isPressed ? 1 : 0) - (keyboard.aKey.isPressed ? 1 : 0);
         float z = (keyboard.wKey.isPressed ? 1 : 0) - (keyboard.sKey.isPressed ? 1 : 0);
         player.SimpleMove(player.transform.TransformDirection(new Vector3(x, 0, z).normalized) * Speed);
+        UpdateGate(keyboard);
+        prevPlayerPos = player.transform.position;
 
         // N twice starts over; any other key in between cancels.
         if (keyboard.nKey.wasPressedThisFrame)
@@ -416,7 +434,7 @@ public partial class GuildBootstrap : MonoBehaviour
         if (order != AdventurerNpc.Order.Mission && a.CanAscend && TryAscension(npc)) return;
         // Takeable right now: a dungeon only if it starts a party or joins the one still forming for it; a night contract only at
         // night (by day it waits on the board, and never leaves anyone without work). Ascensions only via TryAscension.
-        bool Takeable(Mission m) => !m.IsAscension && guild.CanAccept(a, m) && guild.Available(m) && (!m.IsDungeon || party.Count == 0 || (!partyClosed && m == partyMission))
+        bool Takeable(Mission m) => !m.IsAscension && m != PreparedOuting?.Mission && guild.CanAccept(a, m) && guild.Available(m) && (!m.IsDungeon || party.Count == 0 || (!partyClosed && m == partyMission))
             && order switch { AdventurerNpc.Order.Mission => !m.IsDungeon && m.Rank == a.Rank, AdventurerNpc.Order.Party => m.IsDungeon, _ => true };
         // Dungeons come only from the Crown's daily contracts; jobs never run out: with nothing they can take, the guild finds
         // them a job of their own rank (not a contract: it never expires).
@@ -651,6 +669,8 @@ public partial class GuildBootstrap : MonoBehaviour
     public bool PartyClosed => partyClosed;
     public Narrator Narrator => narrator;
     public IReadOnlyList<string> Reports => reports;
+    public Vector3 BossPosition => player ? player.transform.position : Vector3.zero;
+    public Vector3 BossForward => player ? player.transform.forward : Vector3.forward;
     public event System.Action<string> Logged;
 
     void Log(string line)
@@ -684,6 +704,12 @@ public partial class GuildBootstrap : MonoBehaviour
         GUILayout.Label(guild.ReceptionistHired
             ? $"Recepcionista: {PolicyNames[(int)guild.Policy]} ({Currency.Format(Guild.ReceptionistWage)}/día) · H política · J despedir"
             : $"Sin recepcionista · J contratar ({Currency.Format(Guild.ReceptionistWage)}/día)", wrap, GUILayout.Width(TextWidth));
+        if (PreparedOuting != null)
+        {
+            GUI.contentColor = Color.yellow;
+            GUILayout.Label($"Misión lista: {PreparedOuting.Mission.Name} · salí por el portón", wrap, GUILayout.Width(TextWidth));
+            GUI.contentColor = Color.white;
+        }
         GUILayout.Space(8);
 
         if (building) DrawCatalog();
@@ -727,6 +753,8 @@ public partial class GuildBootstrap : MonoBehaviour
 
         if (banner != null && Time.unscaledTime < bannerUntil)
             GUI.Label(new Rect(Screen.width / 2f - 260, 40, 520, 80), banner, bannerStyle);
+        if (FloatingNote != null)
+            GUI.Label(new Rect(Screen.width / 2f - 240, Screen.height * 0.22f, 480, 56), FloatingNote, bubble);
 
         // Sheet of the weapon selected from storage, status-window style.
         GUILayout.BeginArea(new Rect(Screen.width - 380, 10, 370, 330), GUI.skin.box);
@@ -749,6 +777,7 @@ public partial class GuildBootstrap : MonoBehaviour
         GUILayout.EndArea();
 
         string help = building ? (AtCounter && partyClosed ? "E: aprobar grupo   Q: rechazar   " : "") + "1-4 o rueda: elegir   F: otra variante   R: girar   Clic: colocar   B: salir"
+            : NearGate() ? (GateOpen ? "E: cerrar portón   " : "E: abrir portón   ") + "WASD y ratón"
             : AtCounter ? (partyClosed ? "E: aprobar grupo   Q: rechazar   " : "")
                 + (guild.SaleValue > 0 ? "C: vender recursos a la Corona   " : "") + "P: préstamo   B: construir"
             : AtDisplay ? "Z/X: elegir arma   T: tasar   V: vender   B: construir"
@@ -756,6 +785,8 @@ public partial class GuildBootstrap : MonoBehaviour
         if (showTown) help = "Y/U: precio de la parcela   ↑↓←→: recursos   " + help;
         GUI.Label(new Rect(10, Screen.height - 30, Screen.width - 430, 25), help + "   H/J: recepción   L: partes   M: muro   I: poblado   O: salir en persona   N: partida nueva   F2: chat simulado   K: arena de combate");
         DrawChatPanel();
+        DrawReturnSummary();
+        DrawDestinationMap();
     }
 
     void DrawReports()

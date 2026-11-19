@@ -221,6 +221,19 @@ namespace AdventurersGuild.Core
                 if (w != null) Storage.Add(w);
         }
 
+        public const double CoreRewardShare = 0.5; // the Crown pays this share of the mission's wages for a delivered core
+
+        public static int CorePayment(Mission m) => (int)(m.Reward * CoreRewardShare);
+
+        // The Crown's own payment for the dungeon core brought back from a won outing; goes straight to the till.
+        public int PayForCore(OutingHaul haul, Mission m, bool won)
+        {
+            if (!won || haul == null || !haul.HasCore || m == null) return 0;
+            int paid = CorePayment(m);
+            Copper += paid;
+            return paid;
+        }
+
         void RecordOutcome(IReadOnlyList<Adventurer> party, Mission m, Outcome o)
         {
             NotePreferences(party, m, o);

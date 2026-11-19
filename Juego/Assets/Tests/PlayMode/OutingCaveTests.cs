@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using Stopwatch = System.Diagnostics.Stopwatch;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -28,6 +29,7 @@ public class OutingCaveTests
     [UnitySetUp]
     public IEnumerator SetUp()
     {
+        Time.timeScale = 1f;
         ArenaBootstrap.OutingUsesCave = true;
         Random.InitState(20261119);
         Outing.Current = null;
@@ -915,5 +917,530 @@ public class OutingCaveTests
 
         ArenaBootstrap.CaveFullyLitForTest = true;
         Assert.IsTrue(Arena.ShouldShowEnemyBar(goblin), "CaveFullyLitForTest shows clear-line hostile bar even with torch off");
+    }
+
+    [UnityTest]
+    public IEnumerator CaveWallFloorAndCeilingMaterialsHaveBaseTextureAndNormalMap()
+    {
+        yield return BootWithOuting(SampleOuting(11));
+
+        var caveRoot = Arena.CaveRootForTest;
+        Assert.IsNotNull(caveRoot);
+        var renderers = caveRoot.GetComponentsInChildren<MeshRenderer>(true);
+
+        int wallCount = 0, floorCount = 0, ceilCount = 0;
+        foreach (var mr in renderers)
+        {
+            string n = mr.gameObject.name;
+            bool isWall = n.StartsWith("Roca_");
+            bool isWetWall = n.StartsWith("RocaMusgo_");
+            bool isFloor = n.StartsWith("Suelo_") || n.StartsWith("Hongos_") || n.StartsWith("Cristal_") ||
+                           n.StartsWith("Musgo_") || n.StartsWith("Escombros_") || n.StartsWith("SueloParche_");
+            bool isCeil = n.StartsWith("Techo_");
+            if (!isWall && !isWetWall && !isFloor && !isCeil) continue;
+
+            if (isWall || isWetWall) wallCount++;
+            else if (isFloor) floorCount++;
+            else ceilCount++;
+
+            var mat = mr.sharedMaterial;
+            Assert.IsNotNull(mat, $"{n} has a material");
+            Assert.IsNotNull(mat.GetTexture("_BaseMap"), $"{n} material {mat.name} has _BaseMap");
+            Assert.IsNotNull(mat.GetTexture("_BumpMap"), $"{n} material {mat.name} has _BumpMap normal map");
+            Assert.IsTrue(mat.IsKeywordEnabled("_NORMALMAP"), $"{n} material {mat.name} enables _NORMALMAP");
+        }
+
+        Assert.Greater(wallCount, 0, "cave has wall renderers");
+        Assert.Greater(floorCount, 0, "cave has floor renderers");
+        Assert.Greater(ceilCount, 0, "cave has ceiling renderers");
+    }
+
+    [UnityTest]
+    public IEnumerator EveryWallVertexRespectsIntrusionAndRecessConstraintsAgainstCaveMap()
+    {
+        yield return BootWithOuting(SampleOuting(11));
+
+        var cave = Arena.Cave;
+        float half = cave.CellSize * 0.5f;
+        var filters = Arena.CaveRootForTest.GetComponentsInChildren<MeshFilter>(true);
+
+        int wallMeshCount = 0;
+        int checkedVertices = 0;
+        foreach (var mf in filters)
+        {
+            string n = mf.gameObject.name;
+            if (!n.StartsWith("Roca_") && !n.StartsWith("RocaMusgo_")) continue;
+            var mesh = mf.sharedMesh;
+            Assert.IsNotNull(mesh, $"{n} has mesh");
+            wallMeshCount++;
+
+            var verts = mesh.vertices;
+            var l2w = mf.transform.localToWorldMatrix;
+            for (int i = 0; i < verts.Length; i++)
+            {
+                Vector3 w = l2w.MultiplyPoint3x4(verts[i]);
+                var (cx, cz) = cave.WorldToCell(w.x, w.z);
+                bool inWalkable = cave.Walkable(cx, cz);
+
+                float minDistSq = float.MaxValue;
+                Vector2 bestClosest = new Vector2(w.x, w.z);
+                for (int dz = -3; dz <= 3; dz++)
+                for (int dx = -3; dx <= 3; dx++)
+                {
+                    int nx = cx + dx, nz = cz + dz;
+                    if (cave.Walkable(nx, nz) == inWalkable) continue;
+                    var (rx, rz) = cave.CellToWorld(nx, nz);
+                    float qx = Mathf.Clamp(w.x, rx - half, rx + half);
+                    float qz = Mathf.Clamp(w.z, rz - half, rz + half);
+                    float dSq = (w.x - qx) * (w.x - qx) + (w.z - qz) * (w.z - qz);
+                    if (dSq < minDistSq)
+                    {
+                        minDistSq = dSq;
+                        bestClosest = new Vector2(qx, qz);
+                    }
+                }
+
+                float dist = Mathf.Sqrt(minDistSq);
+                if (inWalkable)
+                {
+                    float maxIntrusion = w.y < CaveTuningGame.HeadClearHeight
+                        ? CaveTuningGame.WallIntrusionLow
+                        : CaveTuningGame.WallOverhangMax;
+                    Assert.LessOrEqual(dist, maxIntrusion + 1e-3f,
+                        $"{n} vertex {w} (y={w.y:0.00}m) intrudes {dist:0.000}m > {maxIntrusion:0.00}m into walkable cell ({cx},{cz})");
+                }
+                else
+                {
+                    float maxRecess = CaveTuningGame.WallRecessMax;
+                    if (dist > 1e-5f)
+                    {
+                        Vector2 intoRock = (new Vector2(w.x, w.z) - bestClosest) / dist;
+                        var (wcx, wcz) = cave.WorldToCell(bestClosest.x, bestClosest.y);
+                        float minThickness = float.MaxValue;
+                        float maxCheckSq = (CaveTuningGame.WallRecessMax * 2f) * (CaveTuningGame.WallRecessMax * 2f);
+                        for (int dz = -4; dz <= 4; dz++)
+                        for (int dx = -4; dx <= 4; dx++)
+                        {
+                            int bx = wcx + dx, bz = wcz + dz;
+                            if (!cave.Walkable(bx, bz)) continue;
+                            var (rx, rz) = cave.CellToWorld(bx, bz);
+                            float qx = Mathf.Clamp(bestClosest.x, rx - half, rx + half);
+                            float qz = Mathf.Clamp(bestClosest.y, rz - half, rz + half);
+                            Vector2 delta = new Vector2(qx - bestClosest.x, qz - bestClosest.y);
+                            float dSq = delta.sqrMagnitude;
+                            if (dSq < 0.01f || dSq >= maxCheckSq || dSq >= minThickness * minThickness) continue;
+                            float d = Mathf.Sqrt(dSq);
+                            if (Vector2.Dot(delta / d, intoRock) <= 0.35f) continue;
+                            Vector2 mid = bestClosest + delta * 0.5f;
+                            var (mx, mz) = cave.WorldToCell(mid.x, mid.y);
+                            if (cave.Walkable(mx, mz)) continue;
+                            minThickness = d;
+                        }
+                        if (minThickness < CaveTuningGame.WallRecessMax * 2f)
+                            maxRecess = Mathf.Max(0.02f, minThickness * CaveTuningGame.ThinRockRecessShare);
+                    }
+                    Assert.LessOrEqual(dist, maxRecess + 1e-3f,
+                        $"{n} vertex {w} recedes {dist:0.000}m > {maxRecess:0.000}m into rock cell ({cx},{cz})");
+                }
+                checkedVertices++;
+            }
+        }
+
+        Assert.Greater(wallMeshCount, 0, "sampled at least one wall chunk");
+        Assert.Greater(checkedVertices, 0, "sampled wall vertices");
+    }
+
+    [UnityTest]
+    public IEnumerator CaveCeilingIsNeverBelowMinimumOverWalkableCellsAndChambersAreHigherThanPassages()
+    {
+        yield return BootWithOuting(SampleOuting(11));
+
+        var cave = Arena.Cave;
+        float half = cave.CellSize * 0.5f;
+        float minStandSq = CaveTuningGame.MinCeilingWallClearance * CaveTuningGame.MinCeilingWallClearance - 1e-5f;
+        var filters = Arena.CaveRootForTest.GetComponentsInChildren<MeshFilter>(true);
+
+        double chamberSum = 0;
+        int chamberCount = 0;
+        double passageSum = 0;
+        int passageCount = 0;
+
+        foreach (var mf in filters)
+        {
+            if (!mf.gameObject.name.StartsWith("Techo_")) continue;
+            var mesh = mf.sharedMesh;
+            Assert.IsNotNull(mesh);
+            var verts = mesh.vertices;
+            var l2w = mf.transform.localToWorldMatrix;
+
+            for (int i = 0; i < verts.Length; i++)
+            {
+                Vector3 w = l2w.MultiplyPoint3x4(verts[i]);
+                var (cx, cz) = cave.WorldToCell(w.x, w.z);
+                if (!cave.Walkable(cx, cz)) continue;
+
+                float minDistSqToRock = float.MaxValue;
+                for (int dz = -1; dz <= 1; dz++)
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    int nx = cx + dx, nz = cz + dz;
+                    if (cave.Walkable(nx, nz)) continue;
+                    var (rx, rz) = cave.CellToWorld(nx, nz);
+                    float qx = Mathf.Clamp(w.x, rx - half, rx + half);
+                    float qz = Mathf.Clamp(w.z, rz - half, rz + half);
+                    float dSq = (w.x - qx) * (w.x - qx) + (w.z - qz) * (w.z - qz);
+                    if (dSq < minDistSqToRock) minDistSqToRock = dSq;
+                }
+
+                if (minDistSqToRock >= minStandSq)
+                    Assert.GreaterOrEqual(w.y, CaveTuningGame.MinCeilingHeight - 1e-4f,
+                        $"ceiling vertex at ({w.x:0.0},{w.z:0.0}) is below {CaveTuningGame.MinCeilingHeight}m");
+
+                if (cave.ChamberAt(cx, cz) >= 0)
+                {
+                    chamberSum += w.y;
+                    chamberCount++;
+                }
+                else
+                {
+                    passageSum += w.y;
+                    passageCount++;
+                }
+            }
+        }
+
+        Assert.Greater(chamberCount, 0, "sampled ceiling vertices over chambers");
+        Assert.Greater(passageCount, 0, "sampled ceiling vertices over passages");
+        double chamberAvg = chamberSum / chamberCount;
+        double passageAvg = passageSum / passageCount;
+        Assert.Greater(chamberAvg, passageAvg, $"chamber ceiling avg ({chamberAvg:0.00}m) is higher than passage avg ({passageAvg:0.00}m)");
+    }
+
+    [UnityTest]
+    public IEnumerator CaveRockPropsRespectCapsAndNeverSitOnWalkableCellCentre()
+    {
+        int seed = FindSeedWith(p => CaveGenerator.Generate(p, p.Seed).Features.Exists(f => f.Kind == CaveFeatureKind.FallenRocks));
+        yield return BootWithOuting(SampleOuting(seed));
+
+        var cave = Arena.Cave;
+        var props = Arena.CaveRockPropsForTest;
+        Assert.LessOrEqual(props.Count, CaveTuningGame.RockPropsPerCaveMax, "rock props never exceed RockPropsPerCaveMax");
+
+        int boulders = 0;
+        foreach (var go in props)
+        {
+            Assert.IsNotNull(go);
+            if (go.name.Contains("boulder_01")) boulders++;
+
+            Vector3 p = go.transform.position;
+            var (cx, cz) = cave.WorldToCell(p.x, p.z);
+            if (cave.Walkable(cx, cz))
+            {
+                var (wx, wz) = cave.CellToWorld(cx, cz);
+                float distToCentre = Vector2.Distance(new Vector2(p.x, p.z), new Vector2(wx, wz));
+                Assert.GreaterOrEqual(distToCentre, CaveTuningGame.RockPropMinCentreClearance - 1e-3f,
+                    $"rock prop {go.name} at {p} sits too close ({distToCentre:0.000}m) to walkable cell ({cx},{cz}) centre");
+            }
+        }
+
+        Assert.LessOrEqual(boulders, CaveTuningGame.BouldersPerCaveMax, "boulders never exceed BouldersPerCaveMax");
+    }
+
+    [UnityTest]
+    public IEnumerator PassageRoofFormsAnArchWithIntermediateHeightsAndSpan()
+    {
+        yield return BootWithOuting(SampleOuting(11));
+
+        var cave = Arena.Cave;
+        (int X, int Z)? chosenCell = null;
+        float bestChamberMargin = -1f;
+
+        for (int p = 0; p < cave.Passages.Count; p++)
+        {
+            var cl = cave.Passages[p].CentreLine;
+            for (int i = 0; i < cl.Count; i++)
+            {
+                var (px, pz) = cl[i];
+                if (!cave.Walkable(px, pz) || cave.ChamberAt(px, pz) >= 0) continue;
+                var (wx, wz) = cave.CellToWorld(px, pz);
+                float minMargin = float.MaxValue;
+                for (int c = 0; c < cave.Chambers.Count; c++)
+                {
+                    var ch = cave.Chambers[c];
+                    var (cx, cz) = cave.CellToWorld(ch.X, ch.Z);
+                    float margin = Vector2.Distance(new Vector2(wx, wz), new Vector2(cx, cz)) - ch.Radius * cave.CellSize;
+                    if (margin < minMargin) minMargin = margin;
+                }
+                if (minMargin > bestChamberMargin)
+                {
+                    bestChamberMargin = minMargin;
+                    chosenCell = (px, pz);
+                }
+            }
+        }
+
+        Assert.IsTrue(chosenCell.HasValue, "found a passage cell");
+        var (tx, tz) = cave.CellToWorld(chosenCell.Value.X, chosenCell.Value.Z);
+        Vector2 sliceCentre = new Vector2(tx, tz);
+        const float SliceRadius = 2.2f;
+
+        var roofYs = new List<float>();
+        float topWallMaxY = float.MinValue;
+        var filters = Arena.CaveRootForTest.GetComponentsInChildren<MeshFilter>(true);
+
+        foreach (var mf in filters)
+        {
+            string n = mf.gameObject.name;
+            bool isRoof = n.StartsWith("Techo_");
+            bool isWall = n.StartsWith("Roca_") || n.StartsWith("RocaMusgo_");
+            if (!isRoof && !isWall) continue;
+            var mesh = mf.sharedMesh;
+            if (!mesh) continue;
+            var verts = mesh.vertices;
+            var l2w = mf.transform.localToWorldMatrix;
+
+            for (int i = 0; i < verts.Length; i++)
+            {
+                Vector3 w = l2w.MultiplyPoint3x4(verts[i]);
+                if (Vector2.Distance(new Vector2(w.x, w.z), sliceCentre) > SliceRadius) continue;
+                if (isRoof) roofYs.Add(w.y);
+                else if (w.y > topWallMaxY) topWallMaxY = w.y;
+            }
+        }
+
+        Assert.Greater(roofYs.Count, 8, "passage cross-section has multiple roof vertices");
+        Assert.Greater(topWallMaxY, 0f, "passage cross-section has wall vertices");
+
+        float minY = roofYs.Min();
+        float maxY = roofYs.Max();
+        float span = maxY - minY;
+        Assert.GreaterOrEqual(span, 0.4f, $"passage roof cross-section spans {span:0.00}m (expected >= 0.40m)");
+        Assert.LessOrEqual(minY, topWallMaxY + 0.15f, $"lowest roof height ({minY:0.00}m) meets top wall ring ({topWallMaxY:0.00}m)");
+        Assert.Greater(maxY, topWallMaxY + 0.20f, $"passage apex ({maxY:0.00}m) rises clearly above top wall ring ({topWallMaxY:0.00}m)");
+
+        bool hasLow = false, hasMid = false, hasHigh = false;
+        float t1 = minY + span / 3f;
+        float t2 = minY + 2f * span / 3f;
+        for (int i = 0; i < roofYs.Count; i++)
+        {
+            float y = roofYs[i];
+            if (y <= t1) hasLow = true;
+            else if (y < t2) hasMid = true;
+            else hasHigh = true;
+        }
+        Assert.IsTrue(hasLow && hasMid && hasHigh, $"passage arch has vertices across all height bands [{minY:0.00}..{maxY:0.00}]");
+    }
+
+    [UnityTest]
+    public IEnumerator CaveWallHasNoStraightRunLongerThanTwoMetres()
+    {
+        yield return BootWithOuting(SampleOuting(11));
+
+        var adj = new Dictionary<(int, int), List<(int, int)>>();
+        var posByKey = new Dictionary<(int, int), Vector2>();
+        var filters = Arena.CaveRootForTest.GetComponentsInChildren<MeshFilter>(true);
+
+        (int, int) KeyOf(Vector2 p) => (Mathf.RoundToInt(p.x * 1000f), Mathf.RoundToInt(p.y * 1000f));
+
+        foreach (var mf in filters)
+        {
+            string n = mf.gameObject.name;
+            if (!n.StartsWith("Roca_") && !n.StartsWith("RocaMusgo_")) continue;
+            var mesh = mf.sharedMesh;
+            if (!mesh) continue;
+            var verts = mesh.vertices;
+            var tris = mesh.triangles;
+            var l2w = mf.transform.localToWorldMatrix;
+
+            void AddEdge(int ia, int ib)
+            {
+                Vector3 wa = l2w.MultiplyPoint3x4(verts[ia]);
+                Vector3 wb = l2w.MultiplyPoint3x4(verts[ib]);
+                if (wa.y >= -0.02f || wb.y >= -0.02f) return;
+                Vector2 pa = new Vector2(wa.x, wa.z);
+                Vector2 pb = new Vector2(wb.x, wb.z);
+                if ((pa - pb).sqrMagnitude < 1e-6f) return;
+                var ka = KeyOf(pa);
+                var kb = KeyOf(pb);
+                if (ka == kb) return;
+                posByKey[ka] = pa;
+                posByKey[kb] = pb;
+                if (!adj.TryGetValue(ka, out var la)) adj[ka] = la = new List<(int, int)>(2);
+                if (!la.Contains(kb)) la.Add(kb);
+                if (!adj.TryGetValue(kb, out var lb)) adj[kb] = lb = new List<(int, int)>(2);
+                if (!lb.Contains(ka)) lb.Add(ka);
+            }
+
+            for (int t = 0; t + 2 < tris.Length; t += 3)
+            {
+                AddEdge(tris[t], tris[t + 1]);
+                AddEdge(tris[t + 1], tris[t + 2]);
+                AddEdge(tris[t + 2], tris[t]);
+            }
+        }
+
+        Assert.Greater(adj.Count, 20, "extracted bottom-ring wall outline points from meshes");
+
+        var visitedEdges = new HashSet<((int, int), (int, int))>();
+        int checkedRuns = 0;
+
+        foreach (var startKey in adj.Keys)
+        {
+            var neighbors = adj[startKey];
+            for (int s = 0; s < neighbors.Count; s++)
+            {
+                var firstNext = neighbors[s];
+                var edgeKey = startKey.CompareTo(firstNext) < 0 ? (startKey, firstNext) : (firstNext, startKey);
+                if (!visitedEdges.Add(edgeKey)) continue;
+
+                var chain = new List<Vector2> { posByKey[startKey], posByKey[firstNext] };
+                var prev = startKey;
+                var cur = firstNext;
+
+                while (true)
+                {
+                    if (!adj.TryGetValue(cur, out var nextList)) break;
+                    (int, int)? pick = null;
+                    for (int k = 0; k < nextList.Count; k++)
+                    {
+                        var cand = nextList[k];
+                        if (cand == prev) continue;
+                        var ek = cur.CompareTo(cand) < 0 ? (cur, cand) : (cand, cur);
+                        if (visitedEdges.Contains(ek)) continue;
+                        pick = cand;
+                        visitedEdges.Add(ek);
+                        break;
+                    }
+                    if (!pick.HasValue) break;
+                    chain.Add(posByKey[pick.Value]);
+                    prev = cur;
+                    cur = pick.Value;
+                }
+
+                for (int i = 0; i + 2 < chain.Count; i++)
+                {
+                    float arcLen = 0f;
+                    int j = i;
+                    while (j + 1 < chain.Count && arcLen < 2.0f)
+                    {
+                        arcLen += Vector2.Distance(chain[j], chain[j + 1]);
+                        j++;
+                    }
+                    if (arcLen < 2.0f) break;
+
+                    float totalTurnDeg = 0f;
+                    for (int k = i; k + 2 <= j; k++)
+                    {
+                        Vector2 d0 = chain[k + 1] - chain[k];
+                        Vector2 d1 = chain[k + 2] - chain[k + 1];
+                        if (d0.sqrMagnitude > 1e-8f && d1.sqrMagnitude > 1e-8f)
+                            totalTurnDeg += Vector2.Angle(d0, d1);
+                    }
+                    Assert.Greater(totalTurnDeg, 2.0f, $"wall outline run starting at {chain[i]} of length {arcLen:0.00}m only turned {totalTurnDeg:0.00} deg");
+                    checkedRuns++;
+                }
+            }
+        }
+
+        Assert.Greater(checkedRuns, 20, "verified wall outline direction changes over >= 20 two-metre runs");
+    }
+
+    [UnityTest]
+    public IEnumerator CaveWaterHasSingleSurfaceHeightAndNoVerticalStepFaces()
+    {
+        int seed = FindSeedWith(p =>
+        {
+            var c = CaveGenerator.Generate(p, p.Seed);
+            for (int i = 0; i < c.Cells.Length; i++)
+                if (c.Cells[i] == CaveCell.Water) return true;
+            return false;
+        });
+        yield return BootWithOuting(SampleOuting(seed));
+
+        var cave = Arena.Cave;
+        var filters = Arena.CaveRootForTest.GetComponentsInChildren<MeshFilter>(true);
+
+        int waterMeshCount = 0;
+        int waterVerts = 0;
+        float expectedY = -CaveTuningGame.WaterSurfaceDrop;
+        int checkedBedTris = 0;
+
+        foreach (var mf in filters)
+        {
+            string n = mf.gameObject.name;
+            bool isWater = n.StartsWith("Agua_");
+            bool isFloor = n.StartsWith("Suelo_") || n.StartsWith("Hongos_") || n.StartsWith("Cristal_") ||
+                           n.StartsWith("Musgo_") || n.StartsWith("Escombros_") || n.StartsWith("SueloParche_");
+            if (!isWater && !isFloor) continue;
+
+            var mesh = mf.sharedMesh;
+            if (!mesh) continue;
+            var verts = mesh.vertices;
+            var tris = mesh.triangles;
+            var l2w = mf.transform.localToWorldMatrix;
+
+            if (isWater)
+            {
+                waterMeshCount++;
+                for (int i = 0; i < verts.Length; i++)
+                {
+                    Vector3 w = l2w.MultiplyPoint3x4(verts[i]);
+                    Assert.AreEqual(expectedY, w.y, 1e-4f, $"{n} water surface vertex at {w} deviates from {expectedY:0.000}m");
+                    waterVerts++;
+                }
+                for (int t = 0; t + 2 < tris.Length; t += 3)
+                {
+                    Vector3 a = l2w.MultiplyPoint3x4(verts[tris[t]]);
+                    Vector3 b = l2w.MultiplyPoint3x4(verts[tris[t + 1]]);
+                    Vector3 c = l2w.MultiplyPoint3x4(verts[tris[t + 2]]);
+                    Vector3 norm = Vector3.Cross(b - a, c - a);
+                    if (norm.sqrMagnitude > 1e-10f)
+                        Assert.Greater(norm.normalized.y, 0.99f, $"{n} water surface triangle is not flat horizontal");
+                }
+                continue;
+            }
+
+            for (int t = 0; t + 2 < tris.Length; t += 3)
+            {
+                Vector3 a = l2w.MultiplyPoint3x4(verts[tris[t]]);
+                Vector3 b = l2w.MultiplyPoint3x4(verts[tris[t + 1]]);
+                Vector3 c = l2w.MultiplyPoint3x4(verts[tris[t + 2]]);
+                Vector3 mid = (a + b + c) / 3f;
+                var (cx, cz) = cave.WorldToCell(mid.x, mid.z);
+
+                bool nearWater = false;
+                for (int dz = -2; dz <= 2 && !nearWater; dz++)
+                for (int dx = -2; dx <= 2; dx++)
+                    if (cave.Cell(cx + dx, cz + dz) == CaveCell.Water) { nearWater = true; break; }
+                if (!nearWater) continue;
+
+                Vector3 norm = Vector3.Cross(b - a, c - a);
+                if (norm.sqrMagnitude > 1e-10f)
+                {
+                    Assert.Greater(Mathf.Abs(norm.normalized.y), 0.35f,
+                        $"{n} floor/bed triangle near water at {mid} has vertical step normal {norm.normalized}");
+                    checkedBedTris++;
+                }
+            }
+        }
+
+        Assert.Greater(waterMeshCount, 0, "cave has water surface meshes");
+        Assert.Greater(waterVerts, 0, "water surface has vertices");
+        Assert.Greater(checkedBedTris, 0, "verified water bed and shore triangles have no vertical steps");
+    }
+
+    [UnityTest]
+    public IEnumerator CaveBuildForSampleOutingCompletesUnderSixSeconds()
+    {
+        var sw = Stopwatch.StartNew();
+        yield return BootWithOuting(SampleOuting(11));
+        sw.Stop();
+
+        Assert.IsNotNull(Arena.Cave);
+        Assert.Greater(Arena.LastCaveBuildSeconds, 0f, "LastCaveBuildSeconds is recorded by BuildCave");
+        Assert.Less(Arena.LastCaveBuildSeconds, 6f,
+            $"BuildCave took {Arena.LastCaveBuildSeconds:0.00}s (budget {CaveTuningGame.CaveBuildBudgetSeconds:0.00}s, test cap 6.00s)");
+        Assert.Less((float)sw.Elapsed.TotalSeconds, 10f,
+            $"full sample outing boot took {sw.Elapsed.TotalSeconds:0.00}s");
     }
 }

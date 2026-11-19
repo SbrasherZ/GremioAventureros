@@ -281,6 +281,7 @@ public sealed class ArenaPlayer : MonoBehaviour
 
     void Update()
     {
+        if (!arena) return;
         float dt = Time.deltaTime;
         double now = Time.timeAsDouble;
         var keyboard = Keyboard.current;

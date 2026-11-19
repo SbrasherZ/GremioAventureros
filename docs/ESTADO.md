@@ -4,7 +4,29 @@ Actualizado: 2026-11-17 (noche). Es el punto de partida para retomar en una conv
 
 > **Si retomás sin Fable (Opus o agy): empezá por [PLAN_SIGUIENTE.md](PLAN_SIGUIENTE.md).** Tiene los próximos pasos en orden, con el encargo de cada uno listo para lanzar, lo que quedó sin verificar y las decisiones que faltan del autor.
 
-## Para retomar: noche del 2026-11-18 (el autor se fue a dormir y pidió terminar la mazmorra y apagar la computadora)
+## Para retomar: 2026-11-18 a la noche (lo más nuevo; lo de abajo es historia)
+
+**Último commit: `9733436`** — director de mazmorra, cuevas generadas y caminables, detección y sigilo, cueva oscura con antorcha, y arreglos chicos (293 EditMode / 77 PlayMode en ese momento).
+
+**SIN COMMIT (todo posterior a `9733436`), en este orden:**
+1. **Roca de verdad en la cueva**: assets CC0 de Poly Haven en `Juego/Assets/Resources/Terceros/Cueva/` (106 MB; el autor no decidió aún si van al repo), forma curva de paredes, techo en herradura, faldón de cascotes, agua en lámina. Código en `Game/ArenaBootstrap.CaveMesh.cs` y `Editor/CaveAssetImport.cs`. En verde (293 / 85). **El autor todavía no miró el relieve nuevo**; la primera versión le pareció plana y artificial.
+2. **Bioma del gremio y portón**: montañas lejanas en vez del anillo, camino principal de 140 m, portón medieval que se abre con E; la tecla O prepara la misión y se sale cruzando el portón. `Game/GuildBootstrap.Gate.cs`, `Territory.cs`, `PlayMode/GuildGateTests.cs`. En verde (293 / 90). Sin mirar por el autor.
+3. **Salida completa** (encargo `docs/encargos/07_salida_completa.txt`, hecho por agy): los dos aventureros escoltan al Jefe, mapa «Destinos» al cruzar el portón (solo la mazmorra elegida; otro pueblo y bosque en gris), resumen de vuelta con bloque «Núcleo entregado a la Corona». **Suites: 294 EditMode en verde; PlayMode 94 de 95.** La única falla es `OutingArenaTests.NpcPartyPlaysDungeonsForTheAuthor` (la corrida larga de NPC en modo salas), que se pasó de su tope de 180 s. En las dos corridas anteriores de ese día pasó, y ya había fallado igual una vez cuando el armado de la cueva estaba lento: no se sabe si es que anda justo al límite o si algo del encargo 07 la enlenteció. Mirar cuánto tarda (atributo `duration` en `playmode.xml`) antes de tocar nada; no subir el tope sin entender la causa.
+
+4. **Regla del núcleo, construida** (a mano, misma noche): al ganar una salida con `HasCore`, la Corona paga `Mission.Reward × Guild.CoreRewardShare` (0,5) a la caja (`Guild.PayForCore`); línea «Pago de la Corona por el núcleo» en el resumen. Atajo: ese pago va entero a la caja, sin retención por deuda. **Suites: 295 EditMode / 95 PlayMode en verde.**
+5. **Causa de la falla de `NpcPartyPlaysDungeonsForTheAuthor`**: no era el encargo 07 (la prueba no usa gremio ni portón). Juega seis mazmorras a velocidad 3; según cuánto sobreviva el grupo suman de 400 a 560 s de juego, o sea 135 a 190 s reales, y el tope por defecto era 180 s (pasó con 154 s y con 151 s, falló con más de 180 s). Se le puso un tope propio de 360 s.
+
+**Lo primero que hay que hacer al retomar** (los dos primeros puntos ya están hechos, ver 4 y 5):
+- Confirmar las suites del punto 3 (o volver a correrlas).
+- **Regla del núcleo (decidida por el autor, sin construir)**: la Corona paga por el núcleo entregado **la mitad del total de sueldos de la misión** (`Mission.Reward / 2`), al ganar una salida cuyo botín tiene `HasCore`. Hoy `GuildBootstrap.Outing.cs` muestra «Pago propio del núcleo: sin regla adicional todavía (+0)». Agregar la regla en `Core/Guild.cs` con una constante con nombre (mitad = 0,5), sumarla a la caja, mostrarla en el bloque de la Corona y ajustar la prueba `ReturningWonOutingWithCoreShowsCrownBlockAndAppliesExactRules`. Prestigio = Reputación (un solo valor; en pantalla «Prestigio»).
+- Pedirle al autor el commit de todo, y la decisión sobre los 106 MB de assets.
+- **Punto 2: el gremio como lugar, con lujo de detalle** (arte del edificio y muebles, muralla y pueblo, vegetación, sonido ambiente). El autor pidió que se le **escriba antes de empezar**: es el corazón del simulador. Mostrar enfoque con un ejemplo corto y esperar su sí.
+
+**Reglas nuevas de trabajo de este día** (también en `CLAUDE.md` y en la memoria): assets descargados permitidos si son gratuitos y de uso comercial libre; arreglos de pocas líneas los hace la sesión a mano, lo grande va a agy; buscar y descargar lo hace un subagente Sonnet; `BatchMute.cs` silencia las corridas de prueba. agy a veces se corta con «a tool required the read_file permission» sin tocar nada: relanzar.
+
+Plan detallado con todos los encargos: [PLAN_SIGUIENTE.md](PLAN_SIGUIENTE.md).
+
+## (historia) Noche del 2026-11-18 (el autor se fue a dormir y pidió terminar la mazmorra y apagar la computadora)
 **En commits** (todo probado a mano por el autor): duelo con habilidades (B), ataque en movimiento para todos, aliados en la arena (P), el gremio solo sortea Guerrero, Tirador y Hechicero, y la **salida del Jefe** (tecla O en el gremio: contrato + dos aventureros, pelea, vuelta y cobro). Último commit: dd1a79f.
 
 **SIN COMMIT, hecho de noche sin el autor** (preguntarle antes de subirlo). Suites en verde: 267 de reglas y 61 en modo Play. Nada probado a mano.

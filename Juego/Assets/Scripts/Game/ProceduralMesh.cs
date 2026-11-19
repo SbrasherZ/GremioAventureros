@@ -12,7 +12,7 @@ public static class ProceduralMesh
 
     internal static void Init()
     {
-        if (lit) return;
+        if (lit && cube && sphere && cylinder) return;
         Mesh Take(PrimitiveType type)
         {
             var go = GameObject.CreatePrimitive(type);
@@ -24,6 +24,15 @@ public static class ProceduralMesh
         cube = Take(PrimitiveType.Cube);
         sphere = Take(PrimitiveType.Sphere);
         cylinder = Take(PrimitiveType.Cylinder);
+    }
+
+    internal static void PruneDead()
+    {
+        if (Materials.Count == 0) return;
+        var dead = new List<(Color, float, Color, bool, Texture, float)>();
+        foreach (var kv in Materials)
+            if (!kv.Value || (kv.Key.Item5 != null && !kv.Key.Item5)) dead.Add(kv.Key);
+        for (int i = 0; i < dead.Count; i++) Materials.Remove(dead[i]);
     }
 
     // Shared by colour (and texture), so a model costs no new materials once its colours have been seen.
@@ -50,30 +59,118 @@ public static class ProceduralMesh
     internal sealed class MeshBuilder
     {
         readonly List<Vector3> vertices = new List<Vector3>();
+        readonly List<Vector3> normals = new List<Vector3>();
+        readonly List<Vector2> uvs = new List<Vector2>();
+        readonly List<Color> colors = new List<Color>();
         readonly List<int> triangles = new List<int>();
 
-        public int Add(Vector3 p) { vertices.Add(p); return vertices.Count - 1; }
+        public int VertexCount => vertices.Count;
+
+        public void Clear()
+        {
+            vertices.Clear();
+            normals.Clear();
+            uvs.Clear();
+            colors.Clear();
+            triangles.Clear();
+        }
+
+        public int Add(Vector3 p)
+        {
+            vertices.Add(p);
+            if (normals.Count > 0) normals.Add(Vector3.up);
+            if (uvs.Count > 0) uvs.Add(Vector2.zero);
+            if (colors.Count > 0) colors.Add(Color.white);
+            return vertices.Count - 1;
+        }
+
+        public int Add(Vector3 p, Vector2 uv)
+        {
+            while (uvs.Count < vertices.Count) uvs.Add(Vector2.zero);
+            vertices.Add(p);
+            if (normals.Count > 0) normals.Add(Vector3.up);
+            uvs.Add(uv);
+            if (colors.Count > 0) colors.Add(Color.white);
+            return vertices.Count - 1;
+        }
+
+        public int Add(Vector3 p, Vector2 uv, Vector3 normal)
+        {
+            while (normals.Count < vertices.Count) normals.Add(Vector3.up);
+            while (uvs.Count < vertices.Count) uvs.Add(Vector2.zero);
+            vertices.Add(p);
+            normals.Add(normal);
+            uvs.Add(uv);
+            if (colors.Count > 0) colors.Add(Color.white);
+            return vertices.Count - 1;
+        }
+
+        public int Add(Vector3 p, Vector2 uv, Color color)
+        {
+            while (uvs.Count < vertices.Count) uvs.Add(Vector2.zero);
+            while (colors.Count < vertices.Count) colors.Add(Color.white);
+            vertices.Add(p);
+            if (normals.Count > 0) normals.Add(Vector3.up);
+            uvs.Add(uv);
+            colors.Add(color);
+            return vertices.Count - 1;
+        }
+
+        public int Add(Vector3 p, Vector2 uv, Vector3 normal, Color color)
+        {
+            while (normals.Count < vertices.Count) normals.Add(Vector3.up);
+            while (uvs.Count < vertices.Count) uvs.Add(Vector2.zero);
+            while (colors.Count < vertices.Count) colors.Add(Color.white);
+            vertices.Add(p);
+            normals.Add(normal);
+            uvs.Add(uv);
+            colors.Add(color);
+            return vertices.Count - 1;
+        }
+
         public void Tri(int a, int b, int c) { triangles.Add(a); triangles.Add(b); triangles.Add(c); }
         public void Quad(int a, int b, int c, int d) { Tri(a, b, c); Tri(a, c, d); }
 
         // flat: every triangle gets its own vertices, for crisp edges (blades, crystals, plates).
-        public Mesh Build(string name, bool flat)
+        public Mesh Build(string name, bool flat, bool tangents = false)
         {
+            bool hasNormals = normals.Count == vertices.Count && vertices.Count > 0;
+            bool hasUvs = uvs.Count == vertices.Count && vertices.Count > 0;
+            bool hasColors = colors.Count == vertices.Count && vertices.Count > 0;
             var mesh = new Mesh { name = name };
             if (flat)
             {
+                if (triangles.Count > 65000) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
                 var v = new List<Vector3>(triangles.Count);
+                var n = hasNormals ? new List<Vector3>(triangles.Count) : null;
+                var uv = hasUvs ? new List<Vector2>(triangles.Count) : null;
+                var c = hasColors ? new List<Color>(triangles.Count) : null;
                 var t = new List<int>(triangles.Count);
-                foreach (int i in triangles) { t.Add(v.Count); v.Add(vertices[i]); }
+                foreach (int i in triangles)
+                {
+                    t.Add(v.Count);
+                    v.Add(vertices[i]);
+                    if (hasNormals) n.Add(normals[i]);
+                    if (hasUvs) uv.Add(uvs[i]);
+                    if (hasColors) c.Add(colors[i]);
+                }
                 mesh.SetVertices(v);
+                if (hasNormals) mesh.SetNormals(n);
+                if (hasUvs) mesh.SetUVs(0, uv);
+                if (hasColors) mesh.SetColors(c);
                 mesh.SetTriangles(t, 0);
             }
             else
             {
+                if (vertices.Count > 65000) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
                 mesh.SetVertices(vertices);
+                if (hasNormals) mesh.SetNormals(normals);
+                if (hasUvs) mesh.SetUVs(0, uvs);
+                if (hasColors) mesh.SetColors(colors);
                 mesh.SetTriangles(triangles, 0);
             }
-            mesh.RecalculateNormals();
+            if (!hasNormals) mesh.RecalculateNormals();
+            if (tangents && hasUvs && triangles.Count > 0) mesh.RecalculateTangents();
             mesh.RecalculateBounds();
             return mesh;
         }

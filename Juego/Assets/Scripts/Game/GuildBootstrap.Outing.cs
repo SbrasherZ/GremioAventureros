@@ -6,18 +6,43 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using State = AdventurerNpc.State;
 
-// Boss-led outings ("Salir en persona", key O): pick an available dungeon contract and two idle adventurers, authorize and
-// send them out, save before leaving so quitting mid-fight restores the contract on the board, switch to the arena, and settle
-// the outcome and elapsed real seconds on return.
+// Boss-led outings ("Salir en persona", key O): pick an available dungeon contract and two idle adventurers to prepare the
+// outing, then walk out through the open guild gate to authorize, save, and load the arena; settle the outcome and elapsed
+// real seconds on return.
 public partial class GuildBootstrap
 {
     static int[] outingPartyIndices;
+
+    public Outing PreparedOuting { get; private set; }
+    public string RequestedSceneForTest { get; private set; }
+    public bool ReturnSummaryOpen { get; private set; }
+    public bool ReturnSummaryHasCrownBlock { get; private set; }
+    public string ReturnSummaryText { get; private set; }
 
     bool showOuting;
     Mission outingMission;
     readonly List<AdventurerNpc> outingPicked = new List<AdventurerNpc>();
     int outingCursor;
     Vector2 outingScroll;
+
+    string returnTitle;
+    readonly List<string> returnCompanionLines = new List<string>();
+    readonly List<string> returnHaulLines = new List<string>();
+    readonly List<string> returnCrownLines = new List<string>();
+
+    public void DismissReturnSummaryForTest() => CloseReturnSummary();
+
+    public bool IsPreparedForOuting(Adventurer a) =>
+        a != null && PreparedOuting?.Party != null && Array.IndexOf(PreparedOuting.Party, a) >= 0;
+
+    public void PrepareOutingForTest(Mission mission, AdventurerNpc first, AdventurerNpc second)
+    {
+        outingMission = mission;
+        outingPicked.Clear();
+        if (first) outingPicked.Add(first);
+        if (second) outingPicked.Add(second);
+        ConfirmOuting();
+    }
 
     bool OutingPanelOpen(Keyboard keyboard)
     {
@@ -46,7 +71,21 @@ public partial class GuildBootstrap
         outingCursor = 0;
         outingPicked.Clear();
         var missions = AvailableOutingMissions();
-        outingMission = missions.Count > 0 ? missions[0] : null;
+        if (PreparedOuting != null && missions.Contains(PreparedOuting.Mission))
+        {
+            outingMission = PreparedOuting.Mission;
+            var idle = IdleNpcsInHall();
+            if (PreparedOuting.Party != null)
+                foreach (var member in PreparedOuting.Party)
+                {
+                    var npc = idle.Find(n => n.Data == member);
+                    if (npc && OutingRules.CanJoin(npc.Data, outingMission, guild)) outingPicked.Add(npc);
+                }
+        }
+        else
+        {
+            outingMission = missions.Count > 0 ? missions[0] : null;
+        }
         Cursor.lockState = CursorLockMode.None;
     }
 
@@ -87,6 +126,12 @@ public partial class GuildBootstrap
 
     void OutingKeys(Keyboard keyboard)
     {
+        if (PreparedOuting != null && (keyboard.deleteKey.wasPressedThisFrame || keyboard.backspaceKey.wasPressedThisFrame))
+        {
+            CancelPreparedOuting();
+            return;
+        }
+
         var missions = AvailableOutingMissions();
         if (outingMission == null || !missions.Contains(outingMission))
             SelectOutingMission(missions.Count > 0 ? missions[0] : null);
@@ -97,7 +142,9 @@ public partial class GuildBootstrap
             : idle.FindAll(n => OutingRules.CanJoin(n.Data, outingMission, guild));
 
         bool canConfirm = outingMission != null && outingPicked.Count == OutingTuning.PartySize;
-        int totalRows = missions.Count + eligible.Count + (canConfirm ? 1 : 0);
+        int confirmRow = missions.Count + eligible.Count;
+        int cancelRow = confirmRow + (canConfirm ? 1 : 0);
+        int totalRows = cancelRow + (PreparedOuting != null ? 1 : 0);
         if (totalRows == 0) { outingCursor = 0; return; }
 
         int step = keyboard.downArrowKey.wasPressedThisFrame ? 1 : keyboard.upArrowKey.wasPressedThisFrame ? -1 : 0;
@@ -108,6 +155,11 @@ public partial class GuildBootstrap
         bool enter = keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame;
         if (!space && !enter) return;
 
+        if (PreparedOuting != null && outingCursor == cancelRow)
+        {
+            CancelPreparedOuting();
+            return;
+        }
         if (enter && canConfirm && outingCursor >= missions.Count)
         {
             ConfirmOuting();
@@ -130,6 +182,12 @@ public partial class GuildBootstrap
     void DrawOuting()
     {
         GUILayout.Label("SALIR EN PERSONA (O / Esc: cerrar)");
+        if (PreparedOuting != null)
+        {
+            GUI.contentColor = Color.yellow;
+            GUILayout.Label($"Grupo actual en escolta: {PreparedOuting.Party[0].Name} y {PreparedOuting.Party[1].Name} → {PreparedOuting.Mission.Name}", wrap, GUILayout.Width(TextWidth - 20));
+            GUI.contentColor = Color.white;
+        }
         var missions = AvailableOutingMissions();
         if (outingMission == null || !missions.Contains(outingMission))
             SelectOutingMission(missions.Count > 0 ? missions[0] : null);
@@ -141,7 +199,9 @@ public partial class GuildBootstrap
             : idle.FindAll(n => OutingRules.CanJoin(n.Data, outingMission, guild));
 
         bool canConfirm = outingMission != null && outingPicked.Count == OutingTuning.PartySize;
-        int totalRows = missions.Count + eligible.Count + (canConfirm ? 1 : 0);
+        int confirmRow = missions.Count + eligible.Count;
+        int cancelRow = confirmRow + (canConfirm ? 1 : 0);
+        int totalRows = cancelRow + (PreparedOuting != null ? 1 : 0);
         outingCursor = totalRows > 0 ? Mathf.Clamp(outingCursor, 0, totalRows - 1) : 0;
 
         outingScroll = GUILayout.BeginScrollView(outingScroll, GUILayout.Height(Mathf.Max(220, Screen.height - 320)));
@@ -208,24 +268,87 @@ public partial class GuildBootstrap
 
         GUILayout.Space(6);
         GUI.enabled = canConfirm;
-        bool confirmFocused = canConfirm && outingCursor == missions.Count + eligible.Count;
-        if (GUILayout.Button($"{(confirmFocused ? "> " : "")}Confirmar salida (Enter)", GUILayout.Width(TextWidth - 16)))
+        bool confirmFocused = canConfirm && outingCursor == confirmRow;
+        if (GUILayout.Button($"{(confirmFocused ? "> " : "")}Preparar salida (Enter)", GUILayout.Width(TextWidth - 16)))
             ConfirmOuting();
         GUI.enabled = true;
+        if (PreparedOuting != null)
+        {
+            bool cancelFocused = outingCursor == cancelRow;
+            if (GUILayout.Button($"{(cancelFocused ? "> " : "")}Cancelar misión preparada (Supr)", GUILayout.Width(TextWidth - 16)))
+                CancelPreparedOuting();
+        }
+    }
+
+    void ReleasePreparedEscorts()
+    {
+        if (PreparedOuting?.Party == null) return;
+        var allNpcs = FindObjectsByType<AdventurerNpc>();
+        foreach (var member in PreparedOuting.Party)
+        {
+            var npc = Array.Find(allNpcs, n => n && n.Data == member);
+            if (npc && npc.Current == State.Escorting) npc.StopEscort();
+        }
+    }
+
+    void CancelPreparedOuting()
+    {
+        if (PreparedOuting == null) return;
+        ReleasePreparedEscorts();
+        PreparedOuting = null;
+        outingPicked.Clear();
+        CloseOutingPanel();
+        Log("Misión preparada cancelada");
     }
 
     void ConfirmOuting()
     {
         if (outingMission == null || !guild.Board.Contains(outingMission) || !guild.Available(outingMission)) return;
         if (outingPicked.Count != OutingTuning.PartySize) return;
+        if (outingPicked[0] == outingPicked[1]) return;
         foreach (var npc in outingPicked)
             if (!npc || npc.Current != State.Idle || !OutingRules.CanJoin(npc.Data, outingMission, guild)) return;
 
-        var mission = outingMission;
+        ReleasePreparedEscorts();
+        PreparedOuting = new Outing(outingMission, new[] { outingPicked[0].Data, outingPicked[1].Data }, rng.Next());
+        for (int i = 0; i < outingPicked.Count; i++)
+            outingPicked[i].StartEscort(i);
+        CloseOutingPanel();
+        Log($"Misión lista: {outingMission.Name} · salí por el portón");
+    }
+
+    void StartPreparedOuting()
+    {
+        var outing = PreparedOuting;
+        if (outing == null) return;
+        var mission = outing.Mission;
+        if (mission == null || !guild.Board.Contains(mission) || !guild.Available(mission))
+        {
+            ReleasePreparedEscorts();
+            PreparedOuting = null;
+            ShowFloatingNote("La misión preparada ya no está disponible; elegí otra (tecla O)");
+            return;
+        }
+
+        var allNpcs = FindObjectsByType<AdventurerNpc>();
+        var departing = new List<AdventurerNpc>(outing.Party.Length);
+        foreach (var member in outing.Party)
+        {
+            var npc = Array.Find(allNpcs, n => n && n.Data == member);
+            if (!npc || npc.Current is not (State.Escorting or State.Idle) || !OutingRules.CanJoin(npc.Data, mission, guild))
+            {
+                ReleasePreparedEscorts();
+                PreparedOuting = null;
+                ShowFloatingNote("Los aventureros elegidos ya no están listos; elegí otra vez (tecla O)");
+                return;
+            }
+            departing.Add(npc);
+        }
+
         if (party.Count > 0 && partyMission == mission) DisbandParty("el Jefe tomó la mazmorra");
 
-        var departing = new List<AdventurerNpc>(outingPicked);
         guild.Authorize(departing[0].Data, mission);
+        // Escorts are assumed to follow through the gate with the Boss; no waiting for stragglers.
         // Depart sets npc.Mission so Save() writes mission back into data.Board as in-flight: quitting mid-fight equals abandoning.
         foreach (var npc in departing)
             npc.Depart(mission, 60f, departing);
@@ -235,9 +358,10 @@ public partial class GuildBootstrap
             guild.Adventurers.IndexOf(departing[0].Data),
             guild.Adventurers.IndexOf(departing[1].Data),
         };
-        Outing.Current = new Outing(mission, new[] { departing[0].Data, departing[1].Data }, rng.Next());
-        CloseOutingPanel();
+        Outing.Current = outing;
+        PreparedOuting = null;
         Save();
+        RequestedSceneForTest = ArenaBootstrap.SceneName;
         SceneSwitch.Load(ArenaBootstrap.SceneName, ArenaBootstrap.Boot);
     }
 
@@ -278,12 +402,21 @@ public partial class GuildBootstrap
             else if (ReferenceEquals(f, ret.Outing.Party[1])) fallen.Add(second);
         }
 
+        PlaceReturnSurvivors(partyOut, fallen);
+        returnCompanionLines.Clear();
+        returnHaulLines.Clear();
+        returnCrownLines.Clear();
+        ReturnSummaryHasCrownBlock = false;
+
         if (ret.Abandoned)
         {
             AdvanceDay((float)ret.ElapsedSeconds, keep: mission);
             Log($"Salida en persona · {mission.Name} · abandonada (el contrato vuelve al tablón; se pierde el botín recogido)");
-            banner = $"SALIDA ABANDONADA\n{mission.Name} vuelve al tablón";
-            bannerUntil = Time.unscaledTime + 5f;
+            returnTitle = $"SALIDA ABANDONADA · [{mission.Rank}] {mission.Name}";
+            foreach (var a in partyOut)
+                returnCompanionLines.Add(fallen.Contains(a) ? $"{a.Name}: cayó en combate y vuelve sin paga" : $"{a.Name}: volvió al gremio · sin paga");
+            returnHaulLines.Add("El contrato vuelve al tablón; se pierde el botín recogido.");
+            OpenReturnSummary();
             Save();
             return;
         }
@@ -294,72 +427,219 @@ public partial class GuildBootstrap
         var copperBefore = new[] { first.Copper, second.Copper };
         var levelBefore = new[] { first.Level, second.Level };
         int debtBefore = guild.Debt;
+        int guildRepBefore = guild.Reputation;
         var guildRankBefore = guild.Rank;
 
         var outcome = guild.SettleOuting(new Outing(mission, partyOut, ret.Outing.Seed), ret.Won, fallen, rng);
         if (ret.Won)
         {
+            returnTitle = $"¡CONTRATO CUMPLIDO! · [{mission.Rank}] {mission.Name}";
             Log($"Salida en persona · {mission.Name} · {DisplayText.Of(outcome.Result)} · la Corona pagó {Currency.Format(outcome.Profit + mission.Reward)}, quedan {Currency.Format(outcome.Profit)} al gremio"
                 + Withholding(debtBefore) + TavernNote(outcome));
             for (int i = 0; i < partyOut.Length; i++)
             {
                 var a = partyOut[i];
+                int paid = a.Copper - copperBefore[i];
                 if (fallen.Contains(a))
                 {
-                    Log($"   {a.Name}: cayó en combate y vuelve sin experiencia (+{Currency.Format(a.Copper - copperBefore[i])})");
+                    Log($"   {a.Name}: cayó en combate y vuelve sin experiencia (+{Currency.Format(paid)})");
+                    returnCompanionLines.Add($"{a.Name}: cayó en combate (sin experiencia) · +{Currency.Format(paid)}");
                     continue;
                 }
                 int xp = Guild.ExperienceFor(a, mission);
-                string line = $"   {a.Name}: +{Currency.Format(a.Copper - copperBefore[i])} · +{xp} de experiencia";
-                if (a.Level > levelBefore[i]) line += $" · ¡sube a nivel {a.Level}!" + (a.IsHero ? " (¡Héroe!)" : "");
+                string line = $"   {a.Name}: +{Currency.Format(paid)} · +{xp} de experiencia";
+                string summaryLine = $"{a.Name}: volvió · +{Currency.Format(paid)} · +{xp} exp";
+                if (a.Level > levelBefore[i])
+                {
+                    string lvlNote = $" · ¡sube a nivel {a.Level}!" + (a.IsHero ? " (¡Héroe!)" : "");
+                    line += lvlNote;
+                    summaryLine += lvlNote;
+                }
                 if (outcome.Found.TryGetValue(a, out var found))
                 {
                     string rarityName = DisplayText.Of(found.Rarity);
                     string weaponName = DisplayText.WeaponName(found);
                     line += $" · halló {weaponName} [{rarityName}]";
+                    summaryLine += $" · halló {weaponName} [{rarityName}]";
                     if (found.Rarity >= Rarity.Legendary)
                         guild.Record(DeedKind.Find, mission.Rank, $"{a.Name} halló {weaponName} [{rarityName}] en «{mission.Name}»");
                 }
                 Log(line);
+                returnCompanionLines.Add(summaryLine);
             }
-            Log("   El núcleo se entrega a la Corona");
+
             guild.ApplyOutingHaul(ret.Haul, true);
-            if (ret.Haul != null)
+            int haulCopper = ret.Haul?.Copper ?? 0;
+            returnHaulLines.Add($"Monedas recogidas: +{Currency.Format(haulCopper)}");
+            if (haulCopper > 0)
+                Log($"   Botín en cobre: +{Currency.Format(haulCopper)} a la caja del gremio");
+
+            if (ret.Haul != null && ret.Haul.Resources.Count > 0)
             {
-                if (ret.Haul.Copper > 0)
-                    Log($"   Botín en cobre: +{Currency.Format(ret.Haul.Copper)} a la caja del gremio");
-                if (ret.Haul.Resources.Count > 0)
+                var resParts = new List<string>(ret.Haul.Resources.Count);
+                foreach (var pair in ret.Haul.Resources)
                 {
-                    var resParts = new List<string>(ret.Haul.Resources.Count);
-                    foreach (var pair in ret.Haul.Resources)
-                    {
-                        var res = narrative?.FindResource(pair.Key);
-                        string label = res != null ? (pair.Value == 1 ? res.Unit : res.Units) : pair.Key;
-                        resParts.Add($"{pair.Value} {label}");
-                    }
-                    Log($"   Recursos al almacén: {string.Join(", ", resParts)}");
+                    var res = narrative?.FindResource(pair.Key);
+                    string label = res != null ? (pair.Value == 1 ? res.Unit : res.Units) : pair.Key;
+                    resParts.Add($"{pair.Value} {label}");
                 }
-                if (ret.Haul.Weapons.Count > 0)
-                {
-                    var weaponParts = new List<string>(ret.Haul.Weapons.Count);
-                    foreach (var w in ret.Haul.Weapons)
-                        weaponParts.Add($"{DisplayText.WeaponName(w)} [{DisplayText.Of(w.Rarity)}]");
-                    Log($"   Armas al almacén: {string.Join(", ", weaponParts)}");
-                }
+                string joined = string.Join(", ", resParts);
+                Log($"   Recursos al almacén: {joined}");
+                returnHaulLines.Add($"Recursos: {joined}");
             }
-            banner = $"¡CONTRATO CUMPLIDO!\n{mission.Name} · +{Currency.Format(outcome.Profit)} al gremio";
-            bannerUntil = Time.unscaledTime + 6f;
+            else
+            {
+                returnHaulLines.Add("Recursos: ninguno");
+            }
+
+            if (ret.Haul != null && ret.Haul.Weapons.Count > 0)
+            {
+                var weaponParts = new List<string>(ret.Haul.Weapons.Count);
+                foreach (var w in ret.Haul.Weapons)
+                    weaponParts.Add($"{DisplayText.WeaponName(w)} [{DisplayText.Of(w.Rarity)}]");
+                string joined = string.Join(", ", weaponParts);
+                Log($"   Armas al almacén: {joined}");
+                returnHaulLines.Add($"Armas: {joined}");
+            }
+
+            if (ret.Haul != null && ret.Haul.HasCore)
+            {
+                Log("   Núcleo entregado a la Corona");
+                ReturnSummaryHasCrownBlock = true;
+                int repDelta = guild.Reputation - guildRepBefore;
+                int crownPaid = outcome.Profit + mission.Reward;
+                returnCrownLines.Add($"Prestigio con la Corona: +{repDelta} (total {guild.Reputation})");
+                returnCrownLines.Add($"Pago de la Corona por el contrato: {Currency.Format(crownPaid)} ({Currency.Format(outcome.Profit)} al gremio{Withholding(debtBefore)})");
+                int corePaid = guild.PayForCore(ret.Haul, mission, true);
+                Log($"   La Corona pagó {Currency.Format(corePaid)} por el núcleo");
+                returnCrownLines.Add($"Pago de la Corona por el núcleo: +{Currency.Format(corePaid)} (la mitad de los sueldos de la misión)");
+            }
         }
         else
         {
+            returnTitle = $"DERROTA · [{mission.Rank}] {mission.Name}";
             Log($"Salida en persona · {mission.Name} · {DisplayText.Of(outcome.Result)} · sin paga ni botín (reputación {outcome.Reputation}); se pierde el botín recogido");
             foreach (var a in partyOut)
-                Log(fallen.Contains(a) ? $"   {a.Name}: cayó en combate y vuelve sin experiencia" : $"   {a.Name}: vuelve sin experiencia");
-            banner = $"DERROTA\n{mission.Name} · sin paga ni botín";
-            bannerUntil = Time.unscaledTime + 6f;
+            {
+                bool isFallen = fallen.Contains(a);
+                Log(isFallen ? $"   {a.Name}: cayó en combate y vuelve sin experiencia" : $"   {a.Name}: vuelve sin experiencia");
+                returnCompanionLines.Add(isFallen ? $"{a.Name}: cayó en combate (sin experiencia) · sin paga" : $"{a.Name}: volvió sin experiencia · sin paga");
+            }
+            returnHaulLines.Add("Sin paga ni botín; se pierde el botín recogido.");
         }
 
         if (guild.Rank > guildRankBefore) Promote();
+        OpenReturnSummary();
         Save();
+    }
+
+    void PlaceReturnSurvivors(Adventurer[] partyOut, List<Adventurer> fallen)
+    {
+        var allNpcs = FindObjectsByType<AdventurerNpc>();
+        int slot = 0;
+        foreach (var member in partyOut)
+        {
+            if (fallen.Contains(member)) continue;
+            var npc = Array.Find(allNpcs, n => n && n.Data == member);
+            if (!npc) continue;
+            float side = slot == 0 ? -1.2f : 1.2f;
+            Vector3 spot = new Vector3(side, 1f, GateDoorwayCentre.z + GateReturnOffsetZ - 0.4f);
+            npc.ReturnToGuildFromGate(spot);
+            slot++;
+        }
+    }
+
+    void OpenReturnSummary()
+    {
+        var parts = new List<string> { returnTitle };
+        parts.AddRange(returnCompanionLines);
+        parts.AddRange(returnHaulLines);
+        if (ReturnSummaryHasCrownBlock)
+        {
+            parts.Add("Núcleo entregado a la Corona");
+            parts.AddRange(returnCrownLines);
+        }
+        ReturnSummaryText = string.Join("\n", parts);
+        ReturnSummaryOpen = true;
+        Cursor.lockState = CursorLockMode.None;
+    }
+
+    void CloseReturnSummary()
+    {
+        if (!ReturnSummaryOpen) return;
+        ReturnSummaryOpen = false;
+        Cursor.lockState = chatOpen ? CursorLockMode.None : CursorLockMode.Locked;
+    }
+
+    void ResetReturnSummaryState()
+    {
+        ReturnSummaryOpen = false;
+        ReturnSummaryHasCrownBlock = false;
+        ReturnSummaryText = null;
+        returnTitle = null;
+        returnCompanionLines.Clear();
+        returnHaulLines.Clear();
+        returnCrownLines.Clear();
+    }
+
+    bool ReturnSummaryPanelOpen(Keyboard keyboard)
+    {
+        if (!ReturnSummaryOpen) return false;
+        if (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame || keyboard.eKey.wasPressedThisFrame)
+        {
+            CloseReturnSummary();
+            return true;
+        }
+        return true;
+    }
+
+    GUIStyle summaryTitleStyle, summarySectionStyle, crownBlockStyle, crownTitleStyle;
+
+    void EnsureSummaryStyles()
+    {
+        if (summaryTitleStyle != null) return;
+        summaryTitleStyle = new GUIStyle(GUI.skin.label) { fontSize = 19, fontStyle = FontStyle.Bold, wordWrap = true };
+        summarySectionStyle = new GUIStyle(GUI.skin.label) { fontSize = 14, fontStyle = FontStyle.Bold, wordWrap = true };
+        crownBlockStyle = new GUIStyle(GUI.skin.box);
+        crownTitleStyle = new GUIStyle(GUI.skin.label) { fontSize = 15, fontStyle = FontStyle.Bold, wordWrap = true };
+        crownTitleStyle.normal.textColor = new Color(1f, 0.86f, 0.35f);
+    }
+
+    void DrawReturnSummary()
+    {
+        if (!ReturnSummaryOpen) return;
+        EnsureSummaryStyles();
+
+        float w = Mathf.Min(560f, Screen.width - 40f);
+        float h = Mathf.Min(520f, Screen.height - 60f);
+        Rect area = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
+        GUILayout.BeginArea(area, GUI.skin.box);
+        GUILayout.Space(6f);
+        GUILayout.Label(returnTitle ?? "", summaryTitleStyle);
+        GUILayout.Space(8f);
+
+        GUILayout.Label("Grupo", summarySectionStyle);
+        foreach (var line in returnCompanionLines)
+            GUILayout.Label("  " + line, wrap);
+
+        GUILayout.Space(8f);
+        GUILayout.Label("Botín traído", summarySectionStyle);
+        foreach (var line in returnHaulLines)
+            GUILayout.Label("  " + line, wrap);
+
+        if (ReturnSummaryHasCrownBlock)
+        {
+            GUILayout.Space(10f);
+            GUILayout.BeginVertical(crownBlockStyle);
+            GUILayout.Label("Núcleo entregado a la Corona", crownTitleStyle);
+            foreach (var line in returnCrownLines)
+                GUILayout.Label("  " + line, wrap);
+            GUILayout.EndVertical();
+        }
+
+        GUILayout.FlexibleSpace();
+        if (GUILayout.Button("Continuar (Enter / E)", GUILayout.Height(34f)))
+            CloseReturnSummary();
+        GUILayout.EndArea();
     }
 }

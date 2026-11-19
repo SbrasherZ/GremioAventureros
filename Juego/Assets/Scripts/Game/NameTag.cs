@@ -8,9 +8,9 @@ using UnityEngine.Rendering;
 public class NameTag : MonoBehaviour
 {
     public static readonly Color GuildColor = new Color(0.95f, 0.93f, 0.88f), ViewerColor = new Color(1f, 0.78f, 0.28f), StaffColor = new Color(0.55f, 0.92f, 0.86f);
-    const string RankColor = "#c9b892";
+    const string RankColor = "#c9b892", SubtitleColor = "#f2cf66";
     const float Near = 11, Far = 17, LineHeight = 0.115f; // metres; the tag is this tall at 7 m and closer, up to 1.6 times further away
-    const int FontSize = 64;
+    const int FontSize = 64, SubtitleFontSize = 44;
 
     static readonly List<NameTag> Tags = new List<NameTag>();
     static Font font;
@@ -21,8 +21,9 @@ public class NameTag : MonoBehaviour
     Color color;
     float shownAlpha = -1;
 
-    // name in color; rank (may be null) after it, in a muted gold. Names are already free of markup (ChatCommands.SanitizeName).
-    public static NameTag Create(Transform parent, string name, string rank, Color color)
+    // name in color; rank (may be null) after it, in a muted gold; optional subtitle on a second line.
+    // Names are already free of markup (ChatCommands.SanitizeName).
+    public static NameTag Create(Transform parent, string name, string rank, Color color, string subtitle = null)
     {
         if (!font)
         {
@@ -33,8 +34,15 @@ public class NameTag : MonoBehaviour
         go.transform.SetParent(parent, false);
         var tag = go.AddComponent<NameTag>();
         tag.color = color;
-        (tag.shadow, tag.shadowRenderer) = Text(go.transform, new Vector3(0.007f, -0.007f, 0.01f), rank == null ? name : $"{name} {rank}");
-        (tag.text, tag.textRenderer) = Text(go.transform, Vector3.zero, rank == null ? name : $"{name} <color={RankColor}>{rank}</color>");
+        string plain = rank == null ? name : $"{name} {rank}";
+        string rich = rank == null ? name : $"{name} <color={RankColor}>{rank}</color>";
+        if (!string.IsNullOrEmpty(subtitle))
+        {
+            plain += $"\n<size={SubtitleFontSize}>{subtitle}</size>";
+            rich += $"\n<size={SubtitleFontSize}><color={SubtitleColor}>{subtitle}</color></size>";
+        }
+        (tag.shadow, tag.shadowRenderer) = Text(go.transform, new Vector3(0.007f, -0.007f, 0.01f), plain);
+        (tag.text, tag.textRenderer) = Text(go.transform, Vector3.zero, rich);
         tag.Fade(1);
         return tag;
     }

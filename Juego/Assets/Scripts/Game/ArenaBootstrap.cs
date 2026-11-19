@@ -98,6 +98,9 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
 
     void Start()
     {
+        PruneCaveStaticCaches();
+        ProceduralMesh.PruneDead();
+        CombatFx.PruneDead();
         if (Camera.main) Destroy(Camera.main.gameObject);
         bool caveOuting = Outing.Current != null && OutingUsesCave;
         if (!caveOuting) BuildYard();
@@ -131,7 +134,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         {
             if (outingState == OutingState.RoomActive)
             {
-                if (Cave != null)
+                if (Cave != null && OutingUsesCave)
                 {
                     UpdateCaveOuting();
                 }
@@ -670,6 +673,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
 
     void ApplyTakeCore()
     {
+        OutingHaul.HasCore = true;
         outingState = OutingState.Won;
         nextOutingStepAt = Time.unscaledTime + OutingTuning.ReturnDelaySeconds;
         Banner("Núcleo recuperado", OutingTuning.ReturnDelaySeconds);

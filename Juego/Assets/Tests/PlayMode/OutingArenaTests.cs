@@ -26,6 +26,7 @@ public class OutingArenaTests
     [UnitySetUp]
     public IEnumerator SetUp()
     {
+        Time.timeScale = 1f;
         ArenaBootstrap.OutingUsesCave = false;
         Random.InitState(20261118);
         Outing.Current = null;
@@ -327,7 +328,9 @@ public class OutingArenaTests
         Assert.AreEqual(damagedHealth, Arena.Party[0].Health, 1e-4f);
     }
 
-    [UnityTest]
+    // Six whole dungeons at 3x: 400 to 560 game seconds depending on how long the party survives,
+    // so 135 to 190 real seconds plus six boots. The default 180 s cap sat inside that range.
+    [UnityTest, Timeout(360000)]
     public IEnumerator NpcPartyPlaysDungeonsForTheAuthor()
     {
         const float RoomGameTimeCap = 180f;

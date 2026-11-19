@@ -12,10 +12,19 @@ public sealed class CombatFx : MonoBehaviour
     bool stopping;
     ParticleSystem sparks, dust, flash, gel;
     AudioSource source, ambienceSource;
-    AudioClip whoosh, thud, clank, ring, hurt, slosh, horn, drip, caveAmbience;
+    static AudioClip sWhoosh, sThud, sClank, sRing, sHurt, sSlosh, sHorn, sDrip, sCaveAmbience;
 
-    public AudioClip DripClip => drip;
-    public bool CaveAmbiencePlaying => ambienceSource && ambienceSource.isPlaying;
+    public AudioClip DripClip => sDrip ? sDrip : (sDrip = SynthesizeDrip());
+    public bool CaveAmbiencePlaying => this && ambienceSource && ambienceSource.isPlaying;
+
+    public static void PruneDead()
+    {
+        if (Clear.Count == 0) return;
+        var dead = new System.Collections.Generic.List<(Color, Color)>();
+        foreach (var kv in Clear)
+            if (!kv.Value) dead.Add(kv.Key);
+        for (int i = 0; i < dead.Count; i++) Clear.Remove(dead[i]);
+    }
 
     public static CombatFx Create(Transform parent)
     {
@@ -37,7 +46,7 @@ public sealed class CombatFx : MonoBehaviour
     // The world nearly freezes for an instant (real time), then goes on at the speed it had.
     public void HitStop(float seconds)
     {
-        if (!HitStopEnabled || seconds <= 0) return;
+        if (!this || !HitStopEnabled || seconds <= 0) return;
         if (!stopping) { savedScale = Time.timeScale; stopping = true; }
         Time.timeScale = savedScale * 0.05f;
         stopUntil = Mathf.Max(stopUntil, Time.unscaledTime + seconds);
@@ -51,6 +60,8 @@ public sealed class CombatFx : MonoBehaviour
     void OnDestroy()
     {
         if (stopping) Time.timeScale = savedScale;
+        sparks = dust = flash = gel = null;
+        source = ambienceSource = null;
     }
 
     // ---------- Particles ----------
@@ -100,6 +111,7 @@ public sealed class CombatFx : MonoBehaviour
 
     static void Emit(ParticleSystem ps, Vector3 at, Vector3 dir, int count, float speed, float size, float life, float spread)
     {
+        if (!ps) return;
         var p = new ParticleSystem.EmitParams();
         for (int i = 0; i < count; i++)
         {
@@ -116,46 +128,53 @@ public sealed class CombatFx : MonoBehaviour
     // A blow landing on flesh (or gel), with more of everything for a heavy.
     public void Impact(Vector3 at, Vector3 dir, bool heavy, bool slime, Element element)
     {
+        if (!this) return;
         if (slime) Emit(gel, at, dir + Vector3.up * 0.5f, heavy ? 16 : 9, 3.5f, 0.07f, 0.6f, 0.6f);
         else Emit(sparks, at, dir, heavy ? 18 : 10, heavy ? 6 : 4.5f, 0.035f, 0.3f, 0.5f);
         Emit(dust, at - Vector3.up * 0.3f, Vector3.up, heavy ? 6 : 3, 1.2f, 0.08f, 0.5f, 0.8f);
-        Play(slime ? slosh : thud, heavy ? 1f : 0.75f, heavy ? 0.8f : Random.Range(0.95f, 1.1f));
+        Play(slime ? sSlosh : sThud, heavy ? 1f : 0.75f, heavy ? 0.8f : Random.Range(0.95f, 1.1f));
     }
 
     // Metal on metal: armour, a raised guard, a blocked blow.
     public void Block(Vector3 at)
     {
+        if (!this) return;
         Emit(sparks, at, Vector3.up, 12, 5, 0.03f, 0.25f, 1f);
-        Play(clank, 0.8f, Random.Range(0.95f, 1.05f));
+        Play(sClank, 0.8f, Random.Range(0.95f, 1.05f));
     }
 
     public void Deflect(Vector3 at, Vector3 dir)
     {
+        if (!this) return;
         Emit(sparks, at, dir, 8, 4, 0.03f, 0.2f, 0.9f);
-        Play(clank, 0.6f, 1.25f);
+        Play(sClank, 0.6f, 1.25f);
     }
 
     public void Parry(Vector3 at)
     {
+        if (!this) return;
         Emit(flash, at, Vector3.up, 24, 6, 0.04f, 0.35f, 1f);
-        Play(ring, 1f, 1f);
+        Play(sRing, 1f, 1f);
     }
 
     // A spell bursting over an area: a ring of light thrown out to about its radius.
     public void AreaBurst(Vector3 at, float radius)
     {
+        if (!this) return;
         Emit(flash, at, Vector3.up * 0.2f, 36, radius * 3.2f, 0.05f, 0.35f, 1.6f);
-        Play(ring, 0.6f, 0.7f);
+        Play(sRing, 0.6f, 0.7f);
     }
 
-    public void Dust(Vector3 at, int count) => Emit(dust, at + Vector3.up * 0.05f, Vector3.up, count, 1.5f, 0.1f, 0.6f, 1f);
-    public void Hurt() => Play(hurt, 0.9f, Random.Range(0.9f, 1.05f));
-    public void Whoosh(float pitch) => Play(whoosh, 0.45f, pitch * Random.Range(0.95f, 1.05f));
-    public void Horn() => Play(horn, 0.9f, 1f);
+    public void Dust(Vector3 at, int count) { if (this) Emit(dust, at + Vector3.up * 0.05f, Vector3.up, count, 1.5f, 0.1f, 0.6f, 1f); }
+    public void Hurt() { if (this) Play(sHurt, 0.9f, Random.Range(0.9f, 1.05f)); }
+    public void Whoosh(float pitch) { if (this) Play(sWhoosh, 0.45f, pitch * Random.Range(0.95f, 1.05f)); }
+    public void Horn() { if (this) Play(sHorn, 0.9f, 1f); }
 
     public void StartCaveAmbience(float volume)
     {
-        if (!caveAmbience) return;
+        if (!this) return;
+        if (!sCaveAmbience) sCaveAmbience = SynthesizeCaveAmbience();
+        if (!sCaveAmbience) return;
         if (!ambienceSource)
         {
             ambienceSource = gameObject.AddComponent<AudioSource>();
@@ -163,19 +182,19 @@ public sealed class CombatFx : MonoBehaviour
             ambienceSource.spatialBlend = 0f;
             ambienceSource.loop = true;
         }
-        ambienceSource.clip = caveAmbience;
+        ambienceSource.clip = sCaveAmbience;
         ambienceSource.volume = volume;
         if (!ambienceSource.isPlaying) ambienceSource.Play();
     }
 
     public void StopCaveAmbience()
     {
-        if (ambienceSource && ambienceSource.isPlaying) ambienceSource.Stop();
+        if (this && ambienceSource && ambienceSource.isPlaying) ambienceSource.Stop();
     }
 
     void Play(AudioClip clip, float volume, float pitch)
     {
-        if (!clip || !source) return;
+        if (!this || !clip || !source) return;
         source.pitch = pitch;
         source.PlayOneShot(clip, volume);
     }
@@ -301,44 +320,55 @@ public sealed class CombatFx : MonoBehaviour
     // a slime's slosh and a goblin horn.
     void Synthesize()
     {
+        if (sWhoosh && sThud && sClank && sRing && sHurt && sSlosh && sHorn) return;
         var rng = new System.Random(7);
         float Noise() => (float)rng.NextDouble() * 2 - 1;
-        whoosh = Make("whoosh", 0.22f, (t, i, s) =>
+        if (!sWhoosh) sWhoosh = Make("whoosh", 0.22f, (t, i, s) =>
         {
             float env = Mathf.Sin(Mathf.PI * t / 0.22f);
             s[0] += (Noise() - s[0]) * (0.05f + 0.25f * env); // a low-pass whose cutoff rises and falls
             return s[0] * env * 1.6f;
         });
-        thud = Make("thud", 0.18f, (t, i, s) =>
+        if (!sThud) sThud = Make("thud", 0.18f, (t, i, s) =>
             Mathf.Sin(2 * Mathf.PI * (90 - 120 * t) * t) * Mathf.Exp(-t * 22) + Noise() * 0.5f * Mathf.Exp(-t * 90));
-        clank = Make("clank", 0.3f, (t, i, s) =>
+        if (!sClank) sClank = Make("clank", 0.3f, (t, i, s) =>
             (Mathf.Sin(2 * Mathf.PI * 820 * t) + 0.7f * Mathf.Sin(2 * Mathf.PI * 1310 * t) + 0.5f * Mathf.Sin(2 * Mathf.PI * 2150 * t)) * 0.35f * Mathf.Exp(-t * 16)
             + Noise() * 0.6f * Mathf.Exp(-t * 120));
-        ring = Make("ring", 0.55f, (t, i, s) =>
+        if (!sRing) sRing = Make("ring", 0.55f, (t, i, s) =>
             (Mathf.Sin(2 * Mathf.PI * 1480 * t) + 0.6f * Mathf.Sin(2 * Mathf.PI * 2220 * t) + 0.3f * Mathf.Sin(2 * Mathf.PI * 2960 * t)) * 0.4f * Mathf.Exp(-t * 7)
             + Noise() * 0.5f * Mathf.Exp(-t * 150));
-        hurt = Make("hurt", 0.2f, (t, i, s) =>
+        if (!sHurt) sHurt = Make("hurt", 0.2f, (t, i, s) =>
         {
             s[0] += (Noise() - s[0]) * 0.08f;
             return Mathf.Sin(2 * Mathf.PI * 70 * t) * Mathf.Exp(-t * 14) * 0.9f + s[0] * 2 * Mathf.Exp(-t * 25);
         });
-        slosh = Make("slosh", 0.25f, (t, i, s) =>
+        if (!sSlosh) sSlosh = Make("slosh", 0.25f, (t, i, s) =>
         {
             s[0] += (Noise() - s[0]) * (0.03f + 0.03f * Mathf.Sin(t * 120));
             return s[0] * 3 * Mathf.Exp(-t * 12) + Mathf.Sin(2 * Mathf.PI * (160 + 200 * t) * t) * 0.3f * Mathf.Exp(-t * 18);
         });
-        horn = Make("horn", 0.9f, (t, i, s) =>
+        if (!sHorn) sHorn = Make("horn", 0.9f, (t, i, s) =>
         {
             float env = Mathf.Min(1, t * 12) * Mathf.Min(1, (0.9f - t) * 6);
             float f = 196 + 6 * Mathf.Sin(t * 30);
             return (Mathf.Sin(2 * Mathf.PI * f * t) + 0.5f * Mathf.Sin(4 * Mathf.PI * f * t) + 0.25f * Mathf.Sin(6 * Mathf.PI * f * t)) * 0.35f * env;
         });
-        drip = Make("drip", 0.09f, (t, i, s) =>
+    }
+
+    static AudioClip SynthesizeDrip()
+    {
+        return Make("drip", 0.09f, (t, i, s) =>
         {
             float env = Mathf.Min(1f, t * 400f) * Mathf.Exp(-t * 48f);
             float f = 900f + 1400f * (t / 0.09f);
             return Mathf.Sin(2f * Mathf.PI * f * t) * env * 0.7f;
         });
+    }
+
+    static AudioClip SynthesizeCaveAmbience()
+    {
+        var rng = new System.Random(19);
+        float Noise() => (float)rng.NextDouble() * 2 - 1;
         const float AmbienceDuration = 4f;
         int ambSamples = (int)(Rate * AmbienceDuration);
         var rawAmb = new float[ambSamples];
@@ -358,8 +388,9 @@ public sealed class CombatFx : MonoBehaviour
             int tailIdx = ambSamples - fadeSamples + i;
             rawAmb[tailIdx] = Mathf.Lerp(rawAmb[tailIdx], rawAmb[i], w);
         }
-        caveAmbience = AudioClip.Create("cave_ambience", ambSamples, 1, Rate, false);
-        caveAmbience.SetData(rawAmb, 0);
+        var clip = AudioClip.Create("cave_ambience", ambSamples, 1, Rate, false);
+        clip.SetData(rawAmb, 0);
+        return clip;
     }
 
     delegate float Wave(float t, int i, float[] state);

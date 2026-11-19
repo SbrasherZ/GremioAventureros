@@ -90,6 +90,7 @@ public sealed class Projectile : MonoBehaviour
 
     void Update()
     {
+        if (!arena) { Destroy(gameObject); return; }
         float dt = Time.deltaTime;
         age += dt;
         var from = transform.position;

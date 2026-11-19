@@ -52,6 +52,7 @@ public partial class GuildBootstrap
         style = FurnitureStyle.FromSeed(seed);
         hall = GuildHall.Build(seed, hallTaken);
         BuildSquare(); // the square outside the door, in the same style
+        BuildRoadAndGate();
     }
 
     void Place(int entry, Vector3 position, Quaternion rotation, int seed) => placed.Add((entry, seed, Make(entry, position, rotation, seed)));

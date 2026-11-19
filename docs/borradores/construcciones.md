@@ -397,3 +397,19 @@ Mesa(spec):
 - **Personal**: la fase 1 necesita NPC de personal (recepcionista, tabernero) con sueldo y nivel. Está en la hoja de ruta (recepcionistas NPC), pero las demás profesiones de §6.1 suman trabajo.
 - **Luces**: velas y candelabros con luz real son caros en URP si hay muchos. Regla: luz real solo en 1-2 piezas por sala; el resto, emisivo.
 - **Costo del sistema procedural**: el generador de primitivas, el shader y la escena de prueba son unas semanas de programación; después cada pieza nueva es una receta de 30-80 líneas. Es la misma inversión que ya se hizo para las espadas, y parte del código (Torno, Extrusión, Facetado) se comparte con armas, armaduras (`armaduras_y_equipo.md` §5) y placas.
+
+---
+
+## 10. Ideas del autor del 2026-11-18 (dictadas; lo firme está en DECISIONES.md)
+
+Referencia: simuladores tipo Tavern Simulator: se empieza con un local mínimo y se agranda con la plata ganada. El gremio tiene que verse cada vez más grande e imponente gracias al dinero y la reputación.
+
+- **Parcela del gremio**: una sola, grande (4 parcelas del poblado o más), reservada. Nadie compra ni construye ahí; los caminos la rodean.
+- **Gremio inicial**: recepción con el tablón de misiones; una sala chica aparte donde el recién llegado ve su clase (la escena típica); la habitación del Jefe. Nada más.
+- **Habitación del Jefe**: despacho con escritorio, mesa y silla para reuniones privadas, y aparte su parte privada (cama, almacén personal, inventario): es su casa.
+- **Después, pagando**: comedor con cocina; hostal con habitaciones en un segundo piso; almacén general en el sótano (madera, piedra, recursos); herrería chica y tienda chica del gremio; decoración.
+- **Tienda del gremio**: tiene tope; no vende cosas muy caras. Vende lo que los aventureros traen de las mazmorras y lo que importa de la Corona; también exporta. Las tiendas de jugadores van afuera, con sus precios.
+- **Cómo se construye**: vista desde arriba, estilo Los Sims (paredes, puertas, ventanas), o pagar y que la sala se construya sola. El Jefe elige dónde va cada sala y la puerta aparece sola.
+- **Problema que marcó el autor**: si las salas son fijas, no se puede agrandar la recepción porque está rodeada.
+- **Propuesta de la sesión (sin aprobar)**: salas rectangulares sobre grilla (§2), vista desde arriba; se agranda arrastrando un borde hacia celdas libres; una sala vecina se puede mudar entera con sus muebles pagando una parte de su costo; fachada y techo se regeneran solos con el tamaño y el rango.
+- **Aprobado el 2026-11-18**: la propuesta de salas por rectángulo con mudanza. **Almacén desde el inicio.** Los núcleos se guardan ahí. **Establo** (más adelante): carreta de comerciante que se carga con lo que se exporta a la Corona (a futuro, a un gremio aliado) y se ve partir.

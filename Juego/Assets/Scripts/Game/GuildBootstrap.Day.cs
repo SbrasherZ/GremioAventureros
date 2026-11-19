@@ -26,8 +26,14 @@ public partial class GuildBootstrap
 
     void AdvanceDay(float seconds, Mission keep = null)
     {
-        var dawn = guild.Advance(seconds, rng, ContractName, keep ?? (party.Count > 0 ? partyMission : null));
+        var dawn = guild.Advance(seconds, rng, ContractName, keep ?? (party.Count > 0 ? partyMission : PreparedOuting?.Mission));
         if (dawn == null) return;
+        if (PreparedOuting != null && (!guild.Board.Contains(PreparedOuting.Mission) || !guild.Available(PreparedOuting.Mission)))
+        {
+            ReleasePreparedEscorts();
+            PreparedOuting = null;
+            Log("La misión preparada cerró al amanecer");
+        }
         int dungeons = dawn.Posted.Count(m => m.IsDungeon), night = dawn.Posted.Count(m => m.Night);
         string line = $"Amanece el día {dawn.Day}: la Corona trae {dawn.Posted.Count} contratos ({dawn.Posted.Count - dungeons} encargos, {dungeons} mazmorras; {night} nocturnos)";
         if (dawn.Expired > 0) line += $" · vencieron {dawn.Expired} sin cumplir ({dawn.Reputation} de reputación)";

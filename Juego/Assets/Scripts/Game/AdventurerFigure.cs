@@ -28,7 +28,7 @@ public partial class AdventurerFigure : MonoBehaviour
     Rank? badgeRank;
     NameTag nameTag;
     string tagName;
-    bool tagViewer;
+    bool tagViewer, inParty, tagInParty;
     float scale = 1, legSwing = 1, yaw, yawSpeed, targetYaw, phase, walk, idleSeed, gestureClock, gesturePeriod, gesture = -1, lookYaw;
     Vector3 lastPosition;
 
@@ -43,9 +43,12 @@ public partial class AdventurerFigure : MonoBehaviour
     bool combatCarry;    // a bow in hand, ready to shoot, instead of slung on the back
 
     public bool Visible => body.gameObject.activeSelf;
+    public bool InParty => inParty;
     public float Height { get; private set; }  // of the person, in metres
     public float Top { get; private set; }     // of the figure with its headwear, above the floor
     public Vector3 TagTop => tagRoot.position + Vector3.up * 0.22f; // where a speech bubble sits: just over the name
+
+    public void SetInParty(bool value) => inParty = value;
 
     // An adventurer, looking the same every time from their user id (a viewer) or their name.
     public static AdventurerFigure Create(Transform root, Adventurer a)
@@ -95,15 +98,20 @@ public partial class AdventurerFigure : MonoBehaviour
         return f;
     }
 
-    // Follows the adventurer: rank badge, name tag and the weapons in hand, rebuilt only when they change (loot, defeat).
+    // Follows the adventurer: rank badge, name tag and the weapons in hand, rebuilt only when they change (loot, defeat, party).
     public void Sync(Adventurer a)
     {
+        bool rebuildTag = badgeRank != a.Rank || tagInParty != inParty;
         if (badgeRank != a.Rank)
         {
             badgeRank = a.Rank;
             badge.sharedMaterial = RankFinish(a.Rank).Material;
+        }
+        if (rebuildTag)
+        {
+            tagInParty = inParty;
             if (nameTag) Destroy(nameTag.gameObject);
-            nameTag = NameTag.Create(tagRoot, tagName, a.Rank.ToString(), tagViewer ? NameTag.ViewerColor : NameTag.GuildColor);
+            nameTag = NameTag.Create(tagRoot, tagName, a.Rank.ToString(), tagViewer ? NameTag.ViewerColor : NameTag.GuildColor, inParty ? "en tu grupo" : null);
         }
         if (a.MainHand != heldMain || a.OffHand != heldOff) Equip(a.MainHand, a.OffHand);
     }

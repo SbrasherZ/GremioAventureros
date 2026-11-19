@@ -130,6 +130,7 @@ public partial class GuildBootstrap
         State.OnMission => "está de misión",
         State.ToHome => "se va a dormir",
         State.Home => "duerme",
+        State.Escorting => "te acompaña en tu grupo",
         _ => "vuelve al salón",
     };
 

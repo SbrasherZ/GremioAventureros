@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Stopwatch = System.Diagnostics.Stopwatch;
 using AdventurersGuild.Core;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -34,12 +35,17 @@ public sealed partial class ArenaBootstrap
     }
 
     public CaveMap Cave { get; private set; }
+    public float LastCaveBuildSeconds { get; private set; }
     public bool PlayerTorchLit { get; private set; }
     public Light PlayerTorchLight => playerTorchLight;
     public IReadOnlyList<GameObject> CaveFeatureVisualsForTest => caveFeatureVisuals;
+    public GameObject CaveRootForTest => caveRoot;
+    public IReadOnlyList<GameObject> CaveRockPropsForTest => caveRockPropRoots;
 
     readonly List<CavePropEntry> caveProps = new List<CavePropEntry>();
     readonly List<GameObject> caveFeatureVisuals = new List<GameObject>();
+    readonly List<GameObject> caveRockPropRoots = new List<GameObject>();
+    readonly List<(Vector3 pos, Renderer[] renderers, bool visible)> caveRockCullEntries = new List<(Vector3, Renderer[], bool)>();
     readonly List<GameObject> secretDoorVisuals = new List<GameObject>();
     readonly List<(ArenaEnemy ally, Light light, float phase)> companionTorches = new List<(ArenaEnemy, Light, float)>();
     readonly List<DripEmitter> dripEmitters = new List<DripEmitter>();
@@ -55,6 +61,7 @@ public sealed partial class ArenaBootstrap
 
     void BeginCaveOuting(Outing outing)
     {
+        if (!OutingUsesCave) return;
         ClearCaveVisualsAndState();
         ControlsHelpOpen = false;
         Cave = CaveGenerator.Generate(OutingPlan, outing.Seed);
@@ -88,6 +95,7 @@ public sealed partial class ArenaBootstrap
         }
 
         SetupCaveTorches(outing.Seed);
+        UpdateCaveRockPropCulling();
         if (Fx) Fx.StartCaveAmbience(CaveTuningGame.CaveAmbienceVolume);
         SpawnCaveContents();
         OutingGateOpen = false;
@@ -102,7 +110,7 @@ public sealed partial class ArenaBootstrap
         if (playerTorchRoot) Destroy(playerTorchRoot);
         for (int i = 0; i < companionTorches.Count; i++)
             if (companionTorches[i].light) Destroy(companionTorches[i].light.gameObject);
-        if (Fx) Fx.StopCaveAmbience();
+        if (Fx && Fx.CaveAmbiencePlaying) Fx.StopCaveAmbience();
         caveRoot = null;
         playerTorchRoot = null;
         playerTorchLight = null;
@@ -110,6 +118,9 @@ public sealed partial class ArenaBootstrap
         secretHoldTime = 0f;
         caveProps.Clear();
         caveFeatureVisuals.Clear();
+        caveRockPropRoots.Clear();
+        caveRockCullEntries.Clear();
+        caveWallLayout = null;
         secretDoorVisuals.Clear();
         companionTorches.Clear();
         dripEmitters.Clear();
@@ -222,7 +233,7 @@ public sealed partial class ArenaBootstrap
             if (room == null) continue;
 
             var (wx, wz) = Cave.CellToWorld(ch.X, ch.Z);
-            var centre = new Vector3(wx, 0, wz);
+            var centre = new Vector3(wx, FloorSurfaceHeight(Cave, wx, wz), wz);
 
             if (room.Enemies.Count > 0 && (room.Kind is DungeonRoomKind.Combat or DungeonRoomKind.Boss || ch.Secret))
                 SpawnCaveChamberEnemies(ch, room);
@@ -328,27 +339,21 @@ public sealed partial class ArenaBootstrap
         }
     }
 
-    // Builds the walkable cave geometry in chunks of at most 32x32 cells: floor (tinted by biome), water, jittered rock walls, ceiling, features, veins, and secret doors.
+    // Builds the walkable cave geometry in chunks of at most 32x32 cells: textured undulating floor/rubble skirt, sloped water bed and smooth surface, 9-ring organic walls, arched/domed roofs, features, rock props, veins, and secret doors.
     // shortcut: the cave is walked flat at y = 0; upgrade when slopes are built.
     void BuildCave(CaveMap map)
     {
+        if (!OutingUsesCave || map == null) return;
+        var sw = Stopwatch.StartNew();
+
         caveRoot = new GameObject("Cueva");
 
         ApplyCaveLighting();
         foreach (var l in FindObjectsByType<Light>())
             if (l.type == LightType.Directional) l.enabled = false;
 
-        caveFloorMats = new[]
-        {
-            MaterialFor(CaveTuningGame.FloorColor, 0f, Color.black, false, Furniture.Plaster, 0.15f),
-            MaterialFor(CaveTuningGame.FungusFloorColor, 0f, Color.black, false, Furniture.Plaster, 0.18f),
-            MaterialFor(CaveTuningGame.CrystalFloorColor, 0.1f, CaveTuningGame.CrystalFloorColor * 0.12f, false, Furniture.Plaster, 0.45f),
-            MaterialFor(CaveTuningGame.MossFloorColor, 0f, Color.black, false, Furniture.Plaster, 0.12f),
-            MaterialFor(CaveTuningGame.RubbleFloorColor, 0f, Color.black, false, Furniture.Plaster, 0.10f),
-        };
-        caveWaterMat = MaterialFor(CaveTuningGame.WaterColor, 0f, Color.black, false, null, 0.75f);
-        caveWallMat = MaterialFor(CaveTuningGame.RockColor, 0f, Color.black, false, Furniture.Plaster, 0.1f);
-        caveCeilMat = MaterialFor(CaveTuningGame.CeilingColor, 0f, Color.black, false, Furniture.Plaster, 0.08f);
+        InitCaveMaterials();
+        caveWallLayout = BuildCaveWallLayout(map);
 
         int chunkSize = CaveTuningGame.CaveMeshChunkSize;
         for (int cz0 = 0; cz0 < map.Height; cz0 += chunkSize)
@@ -364,6 +369,9 @@ public sealed partial class ArenaBootstrap
         BuildCaveFeatures(map);
         BuildCaveVeins(map);
         BuildCaveSecretDoors(map);
+
+        sw.Stop();
+        LastCaveBuildSeconds = (float)sw.Elapsed.TotalSeconds;
     }
 
     static void ApplyCaveLighting()
@@ -382,114 +390,12 @@ public sealed partial class ArenaBootstrap
         RenderSettings.ambientLight = CaveTuningGame.CaveDarkAmbient;
     }
 
-    static readonly string[] BiomeMeshPrefixes = { "Suelo", "Hongos", "Cristal", "Musgo", "Escombros" };
-
-    void BuildCaveChunk(CaveMap map, int cx0, int cz0, int cx1, int cz1)
-    {
-        var chunkGo = new GameObject($"Bloque_{cx0}_{cz0}");
-        chunkGo.transform.SetParent(caveRoot.transform, false);
-        var owned = chunkGo.AddComponent<OwnedMeshes>();
-        caveChunks[(cx0, cz0)] = chunkGo;
-
-        var floorBuilders = new MeshBuilder[caveFloorMats.Length];
-        var hasFloor = new bool[caveFloorMats.Length];
-        for (int b = 0; b < floorBuilders.Length; b++) floorBuilders[b] = new MeshBuilder();
-        var waterB = new MeshBuilder();
-        var wallB = new MeshBuilder();
-        var ceilB = new MeshBuilder();
-        bool hasWater = false, hasWall = false, hasCeil = false;
-
-        float cellSize = map.CellSize;
-        float half = cellSize * 0.5f;
-        float wallH = CaveTuningGame.CaveWallHeight;
-        float waterDrop = CaveTuningGame.WaterFloorDrop;
-
-        for (int cz = cz0; cz < cz1; cz++)
-        {
-            for (int cx = cx0; cx < cx1; cx++)
-            {
-                var cell = map.Cell(cx, cz);
-                if (cell == CaveCell.Rock) continue;
-
-                var (wx, wz) = map.CellToWorld(cx, cz);
-                float x0 = wx - half, x1 = wx + half;
-                float z0 = wz - half, z1 = wz + half;
-                bool isWater = cell == CaveCell.Water;
-                float yBot = isWater ? -waterDrop : 0f;
-
-                int biomeIdx = isWater ? 0 : Math.Clamp((int)map.Biome(cx, cz), 0, floorBuilders.Length - 1);
-                var fb = isWater ? waterB : floorBuilders[biomeIdx];
-                int fa = fb.Add(new Vector3(x0, yBot, z0));
-                int fbv = fb.Add(new Vector3(x0, yBot, z1));
-                int fc = fb.Add(new Vector3(x1, yBot, z1));
-                int fd = fb.Add(new Vector3(x1, yBot, z0));
-                fb.Quad(fa, fbv, fc, fd);
-                if (isWater) hasWater = true;
-                else hasFloor[biomeIdx] = true;
-
-                // Small vertical step skirt where dry floor borders recessed water.
-                if (isWater)
-                {
-                    AddWaterSkirtIfFloor(map, cx, cz, 0, 1, x0, z1, x1, z1, -waterDrop, 0f, floorBuilders, hasFloor);
-                    AddWaterSkirtIfFloor(map, cx, cz, 0, -1, x1, z0, x0, z0, -waterDrop, 0f, floorBuilders, hasFloor);
-                    AddWaterSkirtIfFloor(map, cx, cz, 1, 0, x1, z1, x1, z0, -waterDrop, 0f, floorBuilders, hasFloor);
-                    AddWaterSkirtIfFloor(map, cx, cz, -1, 0, x0, z0, x0, z1, -waterDrop, 0f, floorBuilders, hasFloor);
-                }
-
-                // Ceiling quad shares top corner positions with walls so there are no gaps.
-                Vector3 c00 = CaveTopCorner(map, cx, cz, wallH);
-                Vector3 c01 = CaveTopCorner(map, cx, cz + 1, wallH);
-                Vector3 c11 = CaveTopCorner(map, cx + 1, cz + 1, wallH);
-                Vector3 c10 = CaveTopCorner(map, cx + 1, cz, wallH);
-                int ca = ceilB.Add(c00);
-                int cb = ceilB.Add(c10);
-                int cc = ceilB.Add(c11);
-                int cd = ceilB.Add(c01);
-                ceilB.Quad(ca, cb, cc, cd);
-                hasCeil = true;
-
-                // Rock walls wherever a walkable cell borders rock; floor edge stays unjittered.
-                if (map.Cell(cx, cz + 1) == CaveCell.Rock)
-                {
-                    AddWallQuad(wallB, new Vector3(x0, yBot, z1), new Vector3(x1, yBot, z1), c01, c11);
-                    hasWall = true;
-                }
-                if (map.Cell(cx, cz - 1) == CaveCell.Rock)
-                {
-                    AddWallQuad(wallB, new Vector3(x1, yBot, z0), new Vector3(x0, yBot, z0), c10, c00);
-                    hasWall = true;
-                }
-                if (map.Cell(cx + 1, cz) == CaveCell.Rock)
-                {
-                    AddWallQuad(wallB, new Vector3(x1, yBot, z1), new Vector3(x1, yBot, z0), c11, c10);
-                    hasWall = true;
-                }
-                if (map.Cell(cx - 1, cz) == CaveCell.Rock)
-                {
-                    AddWallQuad(wallB, new Vector3(x0, yBot, z0), new Vector3(x0, yBot, z1), c00, c01);
-                    hasWall = true;
-                }
-            }
-        }
-
-        for (int b = 0; b < floorBuilders.Length; b++)
-            if (hasFloor[b]) AttachCaveMesh($"{BiomeMeshPrefixes[b]}_{cx0}_{cz0}", floorBuilders[b].Build(BiomeMeshPrefixes[b], true), caveFloorMats[b], owned, chunkGo.transform);
-        if (hasWater) AttachCaveMesh($"Agua_{cx0}_{cz0}", waterB.Build("AguaCueva", true), caveWaterMat, owned, chunkGo.transform);
-        if (hasWall) AttachCaveMesh($"Roca_{cx0}_{cz0}", wallB.Build("RocaCueva", true), caveWallMat, owned, chunkGo.transform);
-        if (hasCeil) AttachCaveMesh($"Techo_{cx0}_{cz0}", ceilB.Build("TechoCueva", true), caveCeilMat, owned, chunkGo.transform);
-    }
-
-    static void AddWaterSkirtIfFloor(CaveMap map, int cx, int cz, int dx, int dz, float ax, float az, float bx, float bz, float yLow, float yHigh, MeshBuilder[] floorBuilders, bool[] hasFloor)
-    {
-        if (map.Cell(cx + dx, cz + dz) != CaveCell.Floor) return;
-        int biomeIdx = Math.Clamp((int)map.Biome(cx + dx, cz + dz), 0, floorBuilders.Length - 1);
-        AddWallQuad(floorBuilders[biomeIdx], new Vector3(ax, yLow, az), new Vector3(bx, yLow, bz), new Vector3(ax, yHigh, az), new Vector3(bx, yHigh, bz));
-        hasFloor[biomeIdx] = true;
-    }
+    static readonly string[] BiomeMeshPrefixes = { "Suelo", "Hongos", "Cristal", "Musgo", "Escombros", "SueloParche" };
 
     void RebuildCaveChunksForCells(IReadOnlyList<(int X, int Z)> cells)
     {
         if (Cave == null || !caveRoot || cells == null || cells.Count == 0) return;
+        caveWallLayout = BuildCaveWallLayout(Cave);
         int cs = CaveTuningGame.CaveMeshChunkSize;
         var dirty = new HashSet<(int cx0, int cz0)>();
         void Mark(int gx, int gz)
@@ -500,11 +406,9 @@ public sealed partial class ArenaBootstrap
         for (int i = 0; i < cells.Count; i++)
         {
             var (x, z) = cells[i];
-            Mark(x, z);
-            Mark(x + 1, z);
-            Mark(x - 1, z);
-            Mark(x, z + 1);
-            Mark(x, z - 1);
+            for (int dz = -2; dz <= 2; dz++)
+            for (int dx = -2; dx <= 2; dx++)
+                Mark(x + dx, z + dz);
         }
         foreach (var (cx0, cz0) in dirty)
         {
@@ -513,34 +417,6 @@ public sealed partial class ArenaBootstrap
             int cx1 = Math.Min(Cave.Width, cx0 + cs);
             int cz1 = Math.Min(Cave.Height, cz0 + cs);
             BuildCaveChunk(Cave, cx0, cz0, cx1, cz1);
-        }
-    }
-
-    static void AddWallQuad(MeshBuilder b, Vector3 botLeft, Vector3 botRight, Vector3 topLeft, Vector3 topRight)
-    {
-        int p0 = b.Add(botLeft);
-        int t0 = b.Add(topLeft);
-        int t1 = b.Add(topRight);
-        int p1 = b.Add(botRight);
-        b.Quad(p0, t0, t1, p1);
-    }
-
-    static Vector3 CaveTopCorner(CaveMap map, int vx, int vz, float wallH)
-    {
-        float ux = (vx - map.Entrance.X - 0.5f) * map.CellSize;
-        float uz = (vz - map.Entrance.Z - 0.5f) * map.CellSize;
-        float jx = (CaveCornerHash(map.Seed, vx, vz, 17) * 2f - 1f) * CaveTuningGame.WallVertexJitter;
-        float jz = (CaveCornerHash(map.Seed, vx, vz, 53) * 2f - 1f) * CaveTuningGame.WallVertexJitter;
-        return new Vector3(ux + jx, wallH, uz + jz);
-    }
-
-    static float CaveCornerHash(int seed, int vx, int vz, int salt)
-    {
-        unchecked
-        {
-            uint h = (uint)seed * 374761393u + (uint)vx * 668265263u + (uint)vz * 2147483647u + (uint)salt * 1274126177u;
-            h = (h ^ (h >> 13)) * 1274126177u;
-            return ((h ^ (h >> 16)) & 0xffffu) / 65535f;
         }
     }
 
@@ -559,20 +435,29 @@ public sealed partial class ArenaBootstrap
 
     void BuildCaveFeatures(CaveMap map)
     {
+        if (!OutingUsesCave || map == null || !caveRoot) return;
         var featuresRoot = new GameObject("Rasgos");
         featuresRoot.transform.SetParent(caveRoot.transform, false);
         var featuresOwned = featuresRoot.AddComponent<OwnedMeshes>();
 
-        var rockFinish = Furniture.Plain(CaveTuningGame.RockColor, 0f, 0.15f);
-        var darkRockFinish = Furniture.Plain(CaveTuningGame.RockColor * 0.8f, 0f, 0.12f);
+        var rockFinish = new Finish(caveWallMat, CaveTuningGame.RockTextureMetres);
+        var wetRockFinish = new Finish(caveWetWallMat, CaveTuningGame.RockTextureMetres);
+        var darkRockFinish = new Finish(caveCeilMat, CaveTuningGame.RockTextureMetres);
         var boneFinish = Furniture.Plain(new Color(0.84f, 0.80f, 0.70f), 0f, 0.35f);
         var wetDiscFinish = Furniture.Plain(new Color(0.11f, 0.24f, 0.35f), 0f, 0.94f);
         var rippleFinish = Furniture.Plain(new Color(0.24f, 0.42f, 0.56f), 0f, 0.90f);
         var bridgeFinish = Furniture.Plain(new Color(0.32f, 0.27f, 0.22f), 0f, 0.22f);
-        var trapMarkFinish = Furniture.Plain(new Color(0.36f, 0.18f, 0.14f), 0f, 0.20f);
+        var trapMarkFinish = new Finish(caveCeilMat, CaveTuningGame.RockTextureMetres);
         var puzzleMarkFinish = Furniture.Plain(new Color(0.24f, 0.34f, 0.44f), 0f, 0.30f);
-        var secretHintFinish = Furniture.Plain(Color.Lerp(CaveTuningGame.FloorColor, CaveTuningGame.RockColor, 0.55f), 0f, 0.20f);
+        var secretHintFinish = new Finish(caveFloorMats[(int)CaveFloorSlot.Rubble], CaveTuningGame.FloorTextureMetres);
         var webMat = MaterialFor(new Color(0.82f, 0.82f, 0.80f), 0f, Color.black, true, null, 0.1f);
+
+        int remainingFallenFeatures = 0;
+        for (int i = 0; i < map.Features.Count; i++)
+            if (map.Features[i].Kind == CaveFeatureKind.FallenRocks) remainingFallenFeatures++;
+
+        string[] dryRockModels = { "rock_07", "rock_09" };
+        string[] wetRockModels = { "rock_07", "rock_09", "rock_moss_set_01", "rock_moss_set_02" };
 
         for (int i = 0; i < map.Features.Count; i++)
         {
@@ -597,47 +482,120 @@ public sealed partial class ArenaBootstrap
                 continue;
             }
 
-            var kit = new FurnitureKit(unchecked(map.Seed + i * 131), null);
             var cells = f.Cells.Count > 0 ? f.Cells : new List<(int X, int Z)> { (f.X, f.Z) };
 
-            switch (f.Kind)
+            if (f.Kind == CaveFeatureKind.FallenRocks)
             {
-                case CaveFeatureKind.Stalagmites:
+                remainingFallenFeatures--;
+                var rockGroup = new GameObject($"Rasgo_{i}_FallenRocks");
+                rockGroup.transform.SetParent(featuresRoot.transform, false);
+                rockGroup.transform.position = new Vector3(fx, 0f, fz);
+
+                int spawned = 0;
+                int softLimit = CaveTuningGame.RockPropsPerCaveMax - CaveTuningGame.BouldersPerCaveMax - remainingFallenFeatures;
+                for (int c = 0; c < cells.Count; c++)
+                {
+                    var (cx, cz) = cells[c];
+                    var (wx, wz) = map.CellToWorld(cx, cz);
+                    bool isWetOrMoss = (caveWallLayout != null && map.InBounds(cx, cz) && caveWallLayout.WetCells[cz * map.Width + cx]) ||
+                                       map.Biome(cx, cz) == CaveBiome.Moss;
+                    string[] pool = isWetOrMoss ? wetRockModels : dryRockModels;
+
+                    int countForCell = spawned == 0 ? 2 : 1;
+                    for (int r = 0; r < countForCell; r++)
+                    {
+                        if (spawned > 0 && caveRockPropRoots.Count >= softLimit - 8) break;
+                        if (caveRockPropRoots.Count >= softLimit) break;
+
+                        Vector2? chosenXZ = null;
+                        float baseAng = (float)(cellRng.NextDouble() * Math.PI * 2.0);
+                        for (int attempt = 0; attempt < 6; attempt++)
+                        {
+                            float ang = baseAng + attempt * 1.05f;
+                            float dist = CaveTuningGame.RockPropMinCentreClearance + 0.04f + (float)cellRng.NextDouble() * 0.16f;
+                            Vector2 cand = new Vector2(wx + Mathf.Cos(ang) * dist, wz + Mathf.Sin(ang) * dist);
+                            if (IsSafeFromWalkableCellCentres(map, cand, CaveTuningGame.RockPropMinCentreClearance))
+                            {
+                                chosenXZ = cand;
+                                break;
+                            }
+                        }
+                        if (!chosenXZ.HasValue) continue;
+
+                        float yBase = FloorSurfaceHeight(map, chosenXZ.Value.x, chosenXZ.Value.y);
+                        string modelId = pool[cellRng.Next(pool.Length)];
+                        float size = Mathf.Lerp(CaveTuningGame.FallenRockMinScale, CaveTuningGame.FallenRockMaxScale, (float)cellRng.NextDouble());
+                        float yaw = (float)cellRng.NextDouble() * 360f;
+                        float tx = ((float)cellRng.NextDouble() - 0.5f) * 18f;
+                        float tz = ((float)cellRng.NextDouble() - 0.5f) * 18f;
+                        if (TrySpawnScannedRockProp(modelId, new Vector3(chosenXZ.Value.x, 0f, chosenXZ.Value.y), yBase, size, yaw, tx, tz, false, rockGroup.transform))
+                            spawned++;
+                    }
+                }
+
+                if (spawned == 0)
+                {
+                    var fallbackKit = new FurnitureKit(unchecked(map.Seed + i * 131), null);
                     for (int c = 0; c < cells.Count; c++)
                     {
                         var (cx, cz) = cells[c];
                         var (wx, wz) = map.CellToWorld(cx, cz);
+                        for (int r = 0; r < 3; r++)
+                        {
+                            float ang = r * 2.1f + (float)cellRng.NextDouble() * 0.8f;
+                            float dist = 0.28f + (float)cellRng.NextDouble() * 0.14f;
+                            float sx = 0.18f + (float)cellRng.NextDouble() * 0.20f;
+                            float sy = 0.09f + (float)cellRng.NextDouble() * 0.12f;
+                            float sz = 0.18f + (float)cellRng.NextDouble() * 0.20f;
+                            float rx = wx + Mathf.Cos(ang) * dist;
+                            float rz = wz + Mathf.Sin(ang) * dist;
+                            float ry = FloorSurfaceHeight(map, rx, rz);
+                            fallbackKit.Ball(r % 2 == 0 ? rockFinish : darkRockFinish,
+                                new Vector3(rx - fx, ry + sy * 0.35f, rz - fz),
+                                new Vector3(sx, sy, sz));
+                        }
+                    }
+                    var fallbackGo = fallbackKit.Build("EscombroRespaldo");
+                    fallbackGo.transform.SetParent(rockGroup.transform, false);
+                    foreach (var r in fallbackGo.GetComponentsInChildren<MeshRenderer>())
+                        r.shadowCastingMode = ShadowCastingMode.Off;
+                    ApplyWorldRockUVs(fallbackGo, CaveTuningGame.RockTextureMetres);
+                }
+
+                caveFeatureVisuals.Add(rockGroup);
+                continue;
+            }
+
+            var kit = new FurnitureKit(unchecked(map.Seed + i * 131), null);
+            bool usesRockUVs = false;
+
+            switch (f.Kind)
+            {
+                case CaveFeatureKind.Stalagmites:
+                    usesRockUVs = true;
+                    for (int c = 0; c < cells.Count; c++)
+                    {
+                        var (cx, cz) = cells[c];
+                        var (wx, wz) = map.CellToWorld(cx, cz);
+                        bool wet = caveWallLayout != null && map.InBounds(cx, cz) && caveWallLayout.WetCells[cz * map.Width + cx];
+                        var colFinish = wet ? wetRockFinish : rockFinish;
+                        float yFloor = FloorSurfaceHeight(map, wx, wz) - 0.05f;
+                        float roofH = RoofSurfaceHeight(map, caveWallLayout, wx, wz);
                         // Broad central cone + flanking perimeter cones so tapered tips read around the 1m rock column.
-                        float mainH = 2.6f + (float)cellRng.NextDouble() * 0.9f;
-                        kit.Shape(rockFinish, kit.Temp(Lathe(new[] { new Vector2(0.72f, 0f), new Vector2(0.40f, mainH * 0.45f), new Vector2(0.06f, mainH) }, 7, true)),
-                            new Vector3(wx - fx, 0f, wz - fz));
+                        float mainH = Mathf.Min(2.6f + (float)cellRng.NextDouble() * 0.9f, roofH - yFloor + 0.15f);
+                        kit.Shape(colFinish, kit.Temp(Lathe(new[] { new Vector2(0.72f, 0f), new Vector2(0.40f, mainH * 0.45f), new Vector2(0.06f, mainH) }, 7, true)),
+                            new Vector3(wx - fx, yFloor, wz - fz));
                         for (int s = 0; s < 3; s++)
                         {
                             float ang = s * (Mathf.PI * 2f / 3f) + (float)cellRng.NextDouble() * 0.6f;
                             float dist = 0.40f + (float)cellRng.NextDouble() * 0.14f;
                             float r = 0.22f + (float)cellRng.NextDouble() * 0.12f;
                             float h = 0.85f + (float)cellRng.NextDouble() * 0.85f;
+                            float sx = wx + Mathf.Cos(ang) * dist;
+                            float sz = wz + Mathf.Sin(ang) * dist;
+                            float syFloor = FloorSurfaceHeight(map, sx, sz) - 0.04f;
                             kit.Shape(darkRockFinish, kit.Temp(Lathe(new[] { new Vector2(r, 0f), new Vector2(r * 0.48f, h * 0.55f), new Vector2(0f, h) }, 6, true)),
-                                new Vector3(wx - fx + Mathf.Cos(ang) * dist, 0f, wz - fz + Mathf.Sin(ang) * dist));
-                        }
-                    }
-                    break;
-
-                case CaveFeatureKind.FallenRocks:
-                    for (int c = 0; c < cells.Count; c++)
-                    {
-                        var (cx, cz) = cells[c];
-                        var (wx, wz) = map.CellToWorld(cx, cz);
-                        for (int r = 0; r < 4; r++)
-                        {
-                            float ox = ((float)cellRng.NextDouble() - 0.5f) * 0.65f;
-                            float oz = ((float)cellRng.NextDouble() - 0.5f) * 0.65f;
-                            float sx = 0.18f + (float)cellRng.NextDouble() * 0.20f;
-                            float sy = 0.09f + (float)cellRng.NextDouble() * 0.12f;
-                            float sz = 0.18f + (float)cellRng.NextDouble() * 0.20f;
-                            kit.Ball(r % 2 == 0 ? rockFinish : darkRockFinish,
-                                new Vector3(wx - fx + ox, sy * 0.35f, wz - fz + oz),
-                                new Vector3(sx, sy, sz));
+                                new Vector3(sx - fx, syFloor, sz - fz));
                         }
                     }
                     break;
@@ -649,13 +607,15 @@ public sealed partial class ArenaBootstrap
                         float len = 0.28f + (float)cellRng.NextDouble() * 0.22f;
                         float ox = ((float)cellRng.NextDouble() - 0.5f) * 0.45f;
                         float oz = ((float)cellRng.NextDouble() - 0.5f) * 0.45f;
-                        var a = new Vector3(ox - Mathf.Cos(ang) * len * 0.5f, 0.025f, oz - Mathf.Sin(ang) * len * 0.5f);
-                        var e = new Vector3(ox + Mathf.Cos(ang) * len * 0.5f, 0.025f, oz + Mathf.Sin(ang) * len * 0.5f);
+                        float ax = ox - Mathf.Cos(ang) * len * 0.5f, az = oz - Mathf.Sin(ang) * len * 0.5f;
+                        float ex = ox + Mathf.Cos(ang) * len * 0.5f, ez = oz + Mathf.Sin(ang) * len * 0.5f;
+                        var a = new Vector3(ax, FloorSurfaceHeight(map, fx + ax, fz + az) + 0.025f, az);
+                        var e = new Vector3(ex, FloorSurfaceHeight(map, fx + ex, fz + ez) + 0.025f, ez);
                         kit.Rod(boneFinish, a, e, 0.022f);
                         kit.Ball(boneFinish, a, new Vector3(0.06f, 0.045f, 0.06f));
                         kit.Ball(boneFinish, e, new Vector3(0.06f, 0.045f, 0.06f));
                     }
-                    kit.Ball(boneFinish, new Vector3(0.08f, 0.06f, -0.06f), new Vector3(0.14f, 0.11f, 0.16f));
+                    kit.Ball(boneFinish, new Vector3(0.08f, FloorSurfaceHeight(map, fx + 0.08f, fz - 0.06f) + 0.06f, -0.06f), new Vector3(0.14f, 0.11f, 0.16f));
                     break;
 
                 case CaveFeatureKind.DripPool:
@@ -663,7 +623,9 @@ public sealed partial class ArenaBootstrap
                     {
                         var (cx, cz) = cells[c];
                         var (wx, wz) = map.CellToWorld(cx, cz);
-                        float yBase = map.Cell(cx, cz) == CaveCell.Water ? -CaveTuningGame.WaterFloorDrop + 0.012f : 0.012f;
+                        float yBase = map.Cell(cx, cz) == CaveCell.Water
+                            ? -CaveTuningGame.WaterSurfaceDrop + 0.008f
+                            : FloorSurfaceHeight(map, wx, wz) + 0.012f;
                         kit.Shape(wetDiscFinish, kit.Temp(Lathe(new[] { new Vector2(0.38f, 0f), new Vector2(0.34f, 0.015f), new Vector2(0f, 0.018f) }, 16)),
                             new Vector3(wx - fx, yBase, wz - fz));
                         kit.Shape(rippleFinish, kit.Temp(Ring(0.24f, 0.01f, 16)),
@@ -673,12 +635,14 @@ public sealed partial class ArenaBootstrap
 
                 case CaveFeatureKind.Ledge:
                 {
+                    usesRockUVs = true;
                     float hx = map.Walkable(f.X + 1, f.Z) ? map.HeightAt(f.X + 1, f.Z) - map.HeightAt(f.X, f.Z)
                         : map.Walkable(f.X - 1, f.Z) ? map.HeightAt(f.X, f.Z) - map.HeightAt(f.X - 1, f.Z) : 0f;
                     float hz = map.Walkable(f.X, f.Z + 1) ? map.HeightAt(f.X, f.Z + 1) - map.HeightAt(f.X, f.Z)
                         : map.Walkable(f.X, f.Z - 1) ? map.HeightAt(f.X, f.Z) - map.HeightAt(f.X, f.Z - 1) : 0f;
                     float stepYaw = (Mathf.Abs(hx) + Mathf.Abs(hz)) > 1e-4f ? Mathf.Atan2(hx, hz) * Mathf.Rad2Deg : 0f;
-                    kit.Push(Vector3.zero, stepYaw);
+                    float yFloor = FloorSurfaceHeight(map, fx, fz);
+                    kit.Push(new Vector3(0f, yFloor, 0f), stepYaw);
                     kit.Box(darkRockFinish, new Vector3(0f, 0.04f, -0.18f), new Vector3(0.92f, 0.08f, 0.42f));
                     kit.Box(rockFinish, new Vector3(0f, 0.08f, 0.20f), new Vector3(0.92f, 0.16f, 0.40f));
                     kit.Pop();
@@ -686,6 +650,7 @@ public sealed partial class ArenaBootstrap
                 }
 
                 case CaveFeatureKind.NarrowBridge:
+                    usesRockUVs = true;
                     for (int c = 0; c < cells.Count; c++)
                     {
                         var (cx, cz) = cells[c];
@@ -700,19 +665,30 @@ public sealed partial class ArenaBootstrap
                     break;
 
                 case CaveFeatureKind.TrapSpot:
-                    kit.Box(trapMarkFinish, new Vector3(0f, 0.01f, 0f), new Vector3(0.62f, 0.016f, 0.62f));
-                    kit.Box(darkRockFinish, new Vector3(0f, 0.016f, 0f), new Vector3(0.46f, 0.016f, 0.46f));
+                    usesRockUVs = true;
+                    {
+                        float yFloor = FloorSurfaceHeight(map, fx, fz);
+                        kit.Box(trapMarkFinish, new Vector3(0f, yFloor + 0.01f, 0f), new Vector3(0.62f, 0.016f, 0.62f));
+                        kit.Box(darkRockFinish, new Vector3(0f, yFloor + 0.016f, 0f), new Vector3(0.46f, 0.016f, 0.46f));
+                    }
                     break;
 
                 case CaveFeatureKind.PuzzleSpot:
-                    kit.Shape(puzzleMarkFinish, kit.Temp(Ring(0.34f, 0.02f, 16)), new Vector3(0f, 0.012f, 0f), new Vector3(90f, 0f, 0f));
-                    kit.Box(puzzleMarkFinish, new Vector3(0f, 0.012f, 0f), new Vector3(0.32f, 0.014f, 0.05f), new Vector3(0f, 45f, 0f));
-                    kit.Box(puzzleMarkFinish, new Vector3(0f, 0.012f, 0f), new Vector3(0.32f, 0.014f, 0.05f), new Vector3(0f, -45f, 0f));
+                    {
+                        float yFloor = FloorSurfaceHeight(map, fx, fz);
+                        kit.Shape(puzzleMarkFinish, kit.Temp(Ring(0.34f, 0.02f, 16)), new Vector3(0f, yFloor + 0.012f, 0f), new Vector3(90f, 0f, 0f));
+                        kit.Box(puzzleMarkFinish, new Vector3(0f, yFloor + 0.012f, 0f), new Vector3(0.32f, 0.014f, 0.05f), new Vector3(0f, 45f, 0f));
+                        kit.Box(puzzleMarkFinish, new Vector3(0f, yFloor + 0.012f, 0f), new Vector3(0.32f, 0.014f, 0.05f), new Vector3(0f, -45f, 0f));
+                    }
                     break;
 
                 case CaveFeatureKind.SecretHint:
-                    kit.Box(secretHintFinish, new Vector3(0f, 0.012f, 0f), new Vector3(0.76f, 0.024f, 0.68f), new Vector3(0f, (float)cellRng.NextDouble() * 40f - 20f, 0f));
-                    kit.Ball(darkRockFinish, new Vector3(0.18f, 0.03f, -0.14f), new Vector3(0.16f, 0.06f, 0.14f));
+                    usesRockUVs = true;
+                    {
+                        float yFloor = FloorSurfaceHeight(map, fx, fz);
+                        kit.Box(secretHintFinish, new Vector3(0f, yFloor + 0.012f, 0f), new Vector3(0.76f, 0.024f, 0.68f), new Vector3(0f, (float)cellRng.NextDouble() * 40f - 20f, 0f));
+                        kit.Ball(darkRockFinish, new Vector3(0.18f, yFloor + 0.03f, -0.14f), new Vector3(0.16f, 0.06f, 0.14f));
+                    }
                     break;
             }
 
@@ -721,6 +697,8 @@ public sealed partial class ArenaBootstrap
             go.transform.position = new Vector3(fx, 0f, fz);
             foreach (var r in go.GetComponentsInChildren<MeshRenderer>())
                 r.shadowCastingMode = ShadowCastingMode.Off;
+            if (usesRockUVs)
+                ApplyWorldRockUVs(go, CaveTuningGame.RockTextureMetres);
 
             if (f.Kind == CaveFeatureKind.DripPool && Fx && Fx.DripClip)
             {
@@ -738,9 +716,11 @@ public sealed partial class ArenaBootstrap
 
             caveFeatureVisuals.Add(go);
         }
+
+        BuildCaveBreakdownRubbleAndBoulders(map, featuresRoot.transform);
     }
 
-    static GameObject BuildWebFeature(CaveMap map, CaveFeature f, int index, Material webMat, OwnedMeshes owned)
+    GameObject BuildWebFeature(CaveMap map, CaveFeature f, int index, Material webMat, OwnedMeshes owned)
     {
         var (fx, fz) = map.CellToWorld(f.X, f.Z);
         float half = map.CellSize * 0.5f;
@@ -750,11 +730,22 @@ public sealed partial class ArenaBootstrap
         if (map.Cell(f.X, f.Z + 1) == CaveCell.Rock) rockDz = 1;
         else if (map.Cell(f.X, f.Z - 1) == CaveCell.Rock) rockDz = -1;
 
+        Vector2 faceN = new Vector2(-rockDx, -rockDz).normalized;
+        float wallTopY = WallTopHeightAt(map, fx + rockDx * half, fz + rockDz * half);
+        float lowY = Mathf.Min(1.38f, wallTopY - 0.25f);
+        Vector3 refWall = new Vector3(fx + rockDx * half, lowY, fz + rockDz * half);
+        ProjectOntoDisplacedWall(refWall, faceN, lowY, out var hitLow, out _);
+        float roofY = RoofSurfaceHeight(map, caveWallLayout, hitLow.x, hitLow.z);
+        float topY = Mathf.Max(lowY + 0.25f, Mathf.Min(wallTopY, roofY) - 0.08f);
+        ProjectOntoDisplacedWall(refWall, faceN, topY, out var hitTop, out _);
+
         var mb = new MeshBuilder();
-        var anchor = new Vector3(rockDx * half, CaveTuningGame.CaveWallHeight - 0.15f, rockDz * half);
-        var edgeA = new Vector3(-rockDx * half * 0.6f, CaveTuningGame.CaveWallHeight - 0.25f, rockDz * half);
-        var edgeB = new Vector3(rockDx * half, CaveTuningGame.CaveWallHeight - 0.25f, -rockDz * half * 0.6f);
-        var edgeDown = new Vector3(rockDx * half, 1.85f, rockDz * half);
+        var anchor = new Vector3(hitTop.x - fx, topY, hitTop.z - fz);
+        float edgeAX = fx - rockDx * half * 0.55f;
+        float edgeBZ = fz - rockDz * half * 0.55f;
+        var edgeA = new Vector3(edgeAX - fx, RoofSurfaceHeight(map, caveWallLayout, edgeAX, hitTop.z) - 0.16f, hitTop.z - fz);
+        var edgeB = new Vector3(hitTop.x - fx, RoofSurfaceHeight(map, caveWallLayout, hitTop.x, edgeBZ) - 0.16f, edgeBZ - fz);
+        var edgeDown = new Vector3(hitLow.x - fx, lowY - 0.04f, hitLow.z - fz);
 
         void Strand(Vector3 p, Vector3 q, float w)
         {
@@ -797,7 +788,7 @@ public sealed partial class ArenaBootstrap
 
     void BuildCaveVeins(CaveMap map)
     {
-        if (map.Veins.Count == 0) return;
+        if (!OutingUsesCave || map == null || !caveRoot || map.Veins.Count == 0) return;
         var veinsRoot = new GameObject("Vetas");
         veinsRoot.transform.SetParent(caveRoot.transform, false);
 
@@ -831,20 +822,28 @@ public sealed partial class ArenaBootstrap
                     int nz = vz + card[d].dz;
                     if (!map.Walkable(nx, nz)) continue;
                     anyPatch = true;
-                    float faceX = wx + card[d].dx * (half - 0.015f);
-                    float faceZ = wz + card[d].dz * (half - 0.015f);
-                    float yawFace = Mathf.Atan2(card[d].dx, card[d].dz) * Mathf.Rad2Deg;
-                    kit.Push(new Vector3(faceX, 0f, faceZ), yawFace);
+
+                    Vector2 faceN = new Vector2(card[d].dx, card[d].dz);
+                    Vector2 tangentXZ = new Vector2(faceN.y, -faceN.x);
+                    float baseFaceX = wx + card[d].dx * half;
+                    float baseFaceZ = wz + card[d].dz * half;
+                    float maxY = Mathf.Max(1.15f, WallTopHeightAt(map, baseFaceX, baseFaceZ) - 0.22f);
+
                     for (int n = 0; n < 3; n++)
                     {
                         float lx = ((float)vr.NextDouble() - 0.5f) * 0.52f;
-                        float ly = 0.70f + (float)vr.NextDouble() * 1.15f;
+                        float ly = Mathf.Lerp(0.55f, maxY, (float)vr.NextDouble());
                         float bw = 0.18f + (float)vr.NextDouble() * 0.18f;
                         float bh = 0.14f + (float)vr.NextDouble() * 0.16f;
-                        kit.Box(finish, new Vector3(lx, ly, 0.025f), new Vector3(bw, bh, 0.07f),
+                        Vector3 refPos = new Vector3(baseFaceX + tangentXZ.x * lx, ly, baseFaceZ + tangentXZ.y * lx);
+
+                        ProjectOntoDisplacedWall(refPos, faceN, ly, out var hitPos, out var hitN);
+                        float yawFace = Mathf.Atan2(hitN.x, hitN.y) * Mathf.Rad2Deg;
+                        kit.Push(hitPos + new Vector3(hitN.x, 0f, hitN.y) * 0.025f, yawFace);
+                        kit.Box(finish, Vector3.zero, new Vector3(bw, bh, 0.07f),
                             new Vector3((float)vr.NextDouble() * 25f - 12f, (float)vr.NextDouble() * 25f - 12f, (float)vr.NextDouble() * 40f - 20f));
+                        kit.Pop();
                     }
-                    kit.Pop();
                 }
             }
 
@@ -858,10 +857,10 @@ public sealed partial class ArenaBootstrap
 
     void BuildCaveSecretDoors(CaveMap map)
     {
-        if (map.SecretDoors.Count == 0) return;
+        if (!OutingUsesCave || map == null || !caveRoot || map.SecretDoors.Count == 0) return;
         var secretsRoot = new GameObject("Secretos");
         secretsRoot.transform.SetParent(caveRoot.transform, false);
-        var stoneFinish = Furniture.Plain(CaveTuningGame.RockColor * 0.96f, 0f, 0.12f);
+        var stoneFinish = new Finish(caveWallMat, CaveTuningGame.RockTextureMetres);
         float half = map.CellSize * 0.5f;
         (int dx, int dz)[] card = { (1, 0), (-1, 0), (0, 1), (0, -1) };
 
@@ -888,15 +887,18 @@ public sealed partial class ArenaBootstrap
                 }
                 if (faceDx != 0 || faceDz != 0)
                 {
+                    Vector3 refPos = new Vector3(wx + faceDx * half, 1.15f, wz + faceDz * half);
+                    ProjectOntoDisplacedWall(refPos, new Vector2(faceDx, faceDz), 1.15f, out var hitPos, out var hitN);
                     var kit = new FurnitureKit(unchecked(map.Seed + i * 71), null);
-                    float yawFace = Mathf.Atan2(faceDx, faceDz) * Mathf.Rad2Deg;
-                    kit.Push(new Vector3(wx + faceDx * half, 0f, wz + faceDz * half), yawFace);
-                    kit.Box(stoneFinish, new Vector3(0f, 1.15f, 0.06f), new Vector3(0.46f, 0.34f, 0.16f), new Vector3(4f, -3f, 2f));
+                    float yawFace = Mathf.Atan2(hitN.x, hitN.y) * Mathf.Rad2Deg;
+                    kit.Push(new Vector3(hitPos.x, 0f, hitPos.z), yawFace);
+                    kit.Box(stoneFinish, new Vector3(0f, 1.15f, 0.05f), new Vector3(0.46f, 0.34f, 0.16f), new Vector3(4f, -3f, 2f));
                     kit.Pop();
                     go = kit.Build($"PiedraSecreta_{i}");
                     go.transform.SetParent(secretsRoot.transform, false);
                     foreach (var r in go.GetComponentsInChildren<MeshRenderer>())
                         r.shadowCastingMode = ShadowCastingMode.Off;
+                    ApplyWorldRockUVs(go, CaveTuningGame.RockTextureMetres);
                 }
             }
             secretDoorVisuals.Add(go);
@@ -1171,7 +1173,9 @@ public sealed partial class ArenaBootstrap
 
     void UpdateCaveOuting()
     {
+        if (!OutingUsesCave || Cave == null) return;
         ApplyCaveLighting();
+        UpdateCaveRockPropCulling();
 
         if (playerTorchLight)
         {

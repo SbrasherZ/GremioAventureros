@@ -84,6 +84,20 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void CrownPaysHalfTheWagesForACoreOnlyWhenWonWithCore()
+        {
+            var m = new Mission("Core", Rank.F, true, 401, 1.0);
+            var g = new Guild { Copper = 500 };
+
+            Assert.AreEqual(0, g.PayForCore(new OutingHaul { HasCore = true }, m, won: false));
+            Assert.AreEqual(0, g.PayForCore(new OutingHaul(), m, won: true));
+            Assert.AreEqual(500, g.Copper);
+
+            Assert.AreEqual(200, g.PayForCore(new OutingHaul { HasCore = true }, m, won: true));
+            Assert.AreEqual(700, g.Copper);
+        }
+
+        [Test]
         public void ApplyOutingHaulDoesNothingWhenLost()
         {
             var g = new Guild { Copper = 500 };
@@ -237,6 +251,18 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(m.Name, loaded.Board[0].Name);
             Assert.AreEqual(m.Reward, loaded.Board[0].Reward);
             Assert.AreEqual(0, loaded.Reputation);
+        }
+
+        [Test]
+        public void OutingHaulHasCoreMarksHaulNonEmpty()
+        {
+            var empty = new OutingHaul();
+            Assert.IsFalse(empty.HasCore);
+            Assert.IsTrue(empty.IsEmpty);
+
+            var withCore = new OutingHaul { HasCore = true };
+            Assert.IsTrue(withCore.HasCore);
+            Assert.IsFalse(withCore.IsEmpty);
         }
     }
 }
