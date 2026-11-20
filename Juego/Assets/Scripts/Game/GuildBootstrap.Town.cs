@@ -34,7 +34,7 @@ public partial class GuildBootstrap
     Territory territory;
     GameObject square;
     readonly Dictionary<Adventurer, (GameObject tent, int pitch)> tents = new Dictionary<Adventurer, (GameObject, int)>();
-    readonly Dictionary<Home, (GameObject house, HomeStage stage, bool building)> houses = new Dictionary<Home, (GameObject, HomeStage, bool)>();
+    readonly Dictionary<Home, (GameObject house, HomeStage stage, bool building, int seed)> houses = new Dictionary<Home, (GameObject, HomeStage, bool, int)>();
     readonly Dictionary<Home, Adventurer> houseOwners = new Dictionary<Home, Adventurer>();
     readonly List<Renderer> windows = new List<Renderer>();
     readonly HashSet<Adventurer> waitingMaterials = new HashSet<Adventurer>();
@@ -51,7 +51,7 @@ public partial class GuildBootstrap
     readonly Dictionary<Adventurer, double> plotAskCooldownUntil = new Dictionary<Adventurer, double>();
 
     // Read-only view for the PlayMode tests.
-    public IReadOnlyDictionary<Home, (GameObject house, HomeStage stage, bool building)> Houses => houses;
+    public IReadOnlyDictionary<Home, (GameObject house, HomeStage stage, bool building, int seed)> Houses => houses;
     public GameObject TentOf(Adventurer a) => tents.TryGetValue(a, out var t) ? t.tent : null;
 
     void BuildSquare()
@@ -473,9 +473,9 @@ public partial class GuildBootstrap
         bool changed = false;
         foreach (var h in houses.Keys.ToList())
         {
-            var (house, stage, building) = houses[h];
+            var (house, stage, building, seed) = houses[h];
             houseOwners.TryGetValue(h, out var owner);
-            if (guild.Homes.Contains(h) && h.Stage == stage && h.Building == building && h.Owner == owner) continue;
+            if (guild.Homes.Contains(h) && h.Stage == stage && h.Building == building && h.Seed == seed && h.Owner == owner) continue;
             Destroy(house);
             houses.Remove(h);
             houseOwners.Remove(h);
@@ -486,7 +486,7 @@ public partial class GuildBootstrap
             foreach (var h in guild.Homes)
                 if (!houses.ContainsKey(h) && territory.PlotByPlanId(h.Plot) != null)
                 {
-                    houses[h] = (PlaceHouse(h), h.Stage, h.Building);
+                    houses[h] = (PlaceHouse(h), h.Stage, h.Building, h.Seed);
                     houseOwners[h] = h.Owner;
                     changed = true;
                 }
@@ -505,7 +505,7 @@ public partial class GuildBootstrap
         if (!changed) return;
         windows.Clear();
         var dark = Furniture.WindowDark.Material;
-        foreach (var (house, _, _) in houses.Values)
+        foreach (var (house, _, _, _) in houses.Values)
             foreach (var r in house.GetComponentsInChildren<MeshRenderer>())
                 if (r.sharedMaterial == dark) windows.Add(r);
         windowsLit = !windowsLit; // the next UpdateTown sets every window, the new ones included
@@ -835,7 +835,7 @@ public partial class GuildBootstrap
     void ClearTown()
     {
         foreach (var (tent, _) in tents.Values) Destroy(tent);
-        foreach (var (house, _, _) in houses.Values) Destroy(house);
+        foreach (var (house, _, _, _) in houses.Values) Destroy(house);
         tents.Clear();
         houses.Clear();
         houseOwners.Clear();
@@ -922,6 +922,23 @@ public partial class GuildBootstrap
             : $"pagaste {Currency.Format(fee)} a los obreros por {StageName(next)} en la parcela {h.Plot + 1}{DistrictSuffix(h.Plot)}: estará lista en 8 horas";
     }
 
+    int NextHomeSeed(int current)
+    {
+        int next = rng.Next();
+        return next != current ? next : rng.Next();
+    }
+
+    string StyleCommand(Adventurer a)
+    {
+        var h = guild.HomeOf(a);
+        if (h == null) return "primero compra una parcela con !parcela";
+        h.Seed = NextHomeSeed(h.Seed);
+        Log($"{a.Name} cambió el estilo de su casa en la parcela {h.Plot + 1}", LogTab.Town, a);
+        RefreshTown();
+        Save();
+        return $"cambiaste el estilo de tu casa en la parcela {h.Plot + 1}";
+    }
+
     string HomeStatus(Adventurer a)
     {
         var h = guild.HomeOf(a);
@@ -948,14 +965,31 @@ public partial class GuildBootstrap
             : guild.PriceFor(guild.IsBusiness(plot.PlanId) ? TownTuning.PriceFactor(plot.District, true) : plot.PriceFactor);
     }
 
-    Territory.Plot LookedAtFreePlot()
+    Territory.Plot LookedAtPlot()
     {
         if (!cam || !HasTerritory()) return null;
         var ray = new Ray(cam.position, cam.forward);
         if (!new Plane(Vector3.up, Vector3.zero).Raycast(ray, out float distance) || distance > PlotPaintReach)
             return null;
-        var plot = territory.PlotAt(ray.GetPoint(distance));
+        return territory.PlotAt(ray.GetPoint(distance));
+    }
+
+    Territory.Plot LookedAtFreePlot()
+    {
+        var plot = LookedAtPlot();
         return plot != null && !plot.Occupied && !guild.PlotTaken(plot.PlanId) ? plot : null;
+    }
+
+    Home LookedAtHome()
+    {
+        if (!cam || !HasTerritory()) return null;
+        var ray = new Ray(cam.position, cam.forward);
+        if (Physics.Raycast(ray, out var hit, PlotPaintReach))
+            foreach (var pair in houses)
+                if (pair.Value.house == hit.collider.gameObject)
+                    return pair.Key.IsShop ? null : pair.Key;
+        var plot = LookedAtPlot();
+        return plot != null ? guild.Homes.Find(h => h.Plot == plot.PlanId && !h.IsShop) : null;
     }
 
     void TownKeys(Keyboard keyboard)

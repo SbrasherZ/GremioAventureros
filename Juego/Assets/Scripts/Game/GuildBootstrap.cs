@@ -1503,7 +1503,8 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         if (showPartyNote || showPlotNote || showBossMenu || showStorageMenu || openShop != null) return;
         string counterPrompt = partyClosed ? "E: ver solicitud   Q: rechazar" : plotAsker != null ? "E: ver solicitud   Q: cancelar" : null;
-        string hint = building ? (AtCounter && counterPrompt != null ? counterPrompt + "   " : "") + "1-4 o rueda: elegir   F: otra variante   R: girar   Clic: colocar   B: salir"
+        string fHint = LookedAtHome() != null ? "F: otro estilo de casa" : "F: otra variante";
+        string hint = building ? (AtCounter && counterPrompt != null ? counterPrompt + "   " : "") + $"1-4 o rueda: elegir   {fHint}   R: girar   Clic: colocar   B: salir"
             : showTown ? "Y/U: precio de la parcela   T: casa/negocio   ↑↓←→: recursos"
             : NearGate() ? (GateOpen ? "E: cerrar portón" : "E: abrir portón")
             : AtCounter ? (counterPrompt ?? (guild.SaleValue > 0 ? "C: vender recursos   " : "") + "P: préstamo")

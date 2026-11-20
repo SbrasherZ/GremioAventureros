@@ -155,8 +155,20 @@ public partial class GuildBootstrap
         if (wheel != 0) Select((selected + (wheel < 0 ? 1 : Catalog.Length - 1)) % Catalog.Length);
         if (keyboard.fKey.wasPressedThisFrame)
         {
-            ghostSeed = rng.Next();
-            Select(selected);
+            if (LookedAtHome() is Home aimedHome)
+            {
+                aimedHome.Seed = NextHomeSeed(aimedHome.Seed);
+                Log(aimedHome.Owner != null
+                    ? $"El Jefe cambió el estilo de la casa de {aimedHome.Owner.Name}"
+                    : $"El Jefe cambió el estilo de la casa en la parcela {aimedHome.Plot + 1}", LogTab.Town, aimedHome.Owner);
+                RefreshTown();
+                Save();
+            }
+            else
+            {
+                ghostSeed = rng.Next();
+                Select(selected);
+            }
         }
         if (keyboard.rKey.wasPressedThisFrame) ghostRotation += 90;
 

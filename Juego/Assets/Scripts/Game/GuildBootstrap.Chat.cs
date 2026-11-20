@@ -6,7 +6,7 @@ using Order = AdventurerNpc.Order;
 using State = AdventurerNpc.State;
 
 // Viewers play from the stream chat: each one summons a single adventurer carrying their name and commands it with
-// !invocar [clase], !mision and !grupo, and buy a plot and build on it with !parcela. Their adventurers are not autonomous:
+// !invocar [clase], !mision and !grupo, and buy a plot, build on it and restyle it with !parcela and !estilo. Their adventurers are not autonomous:
 // they wait idle in the hall for the next command, at any hour (they never go home on their own; their rest is not shown).
 // No command to buy at the display cases: supplies do nothing for a viewer until crafting and needs exist.
 public partial class GuildBootstrap
@@ -39,6 +39,7 @@ public partial class GuildBootstrap
         else if (npc == null)
             Reply(name, pendingSummons.Exists(p => p.userId == userId) ? "sigues en la cola de invocación" : "primero invoca a tu aventurero con !invocar [clase]");
         else if (command == ChatCommand.Plot) Reply(name, PlotCommand(npc.Data)); // paperwork at any time: nobody has to walk
+        else if (command == ChatCommand.Style) Reply(name, StyleCommand(npc.Data));
         else if (npc.Current is not (State.Idle or State.Home or State.ToHome)) Reply(name, $"{npc.Data.Name} {Doing(npc)}: espera a que termine");
         else
         {
@@ -176,7 +177,7 @@ public partial class GuildBootstrap
     {
         if (!chatOpen || !(ChatSource is SimulatedChat chat)) return;
         GUILayout.BeginArea(new Rect(Screen.width - 380, 350, 370, 320), GUI.skin.box);
-        GUILayout.Label("CHAT SIMULADO (F2: cerrar)\nEscribe «usuario: !comando», p. ej. «pepe: !invocar guerrero».\nComandos: !invocar [clase], !mision, !grupo, !parcela");
+        GUILayout.Label("CHAT SIMULADO (F2: cerrar)\nEscribe «usuario: !comando», p. ej. «pepe: !invocar guerrero».\nComandos: !invocar [clase], !mision, !grupo, !parcela, !estilo");
         for (int i = Mathf.Max(0, chat.Lines.Count - 8); i < chat.Lines.Count; i++) GUILayout.Label(chat.Lines[i]);
         GUILayout.FlexibleSpace();
         var e = Event.current;

@@ -24,7 +24,7 @@ public static partial class Furniture
     static readonly Color[] Blooms = { new Color(0.85f, 0.20f, 0.25f), new Color(0.95f, 0.80f, 0.25f), new Color(0.65f, 0.35f, 0.80f), new Color(0.95f, 0.95f, 0.92f) };
 
     // What a seed decides about a house, the same at every stage so it keeps its looks as it grows. The tier (0 cottage,
-    // 1 house, 2 manor) sets its size and storeys; the foundation and the frame are a cottage's.
+    // 1 house, 2 manor) sets its size and storeys (1 for cottage, 2 for house and manor); the foundation and the frame are a cottage's.
     public sealed class HouseLayout
     {
         public District District;
@@ -158,64 +158,46 @@ public static partial class Furniture
         {
             L.W = cotW;
             L.D = cotD;
-            L.Storeys = district == District.Noble ? 2 : district == District.Middle ? (storeys < 0.5f ? 2 : 1) : 1;
-        }
-        else if (L.Tier == 1)
-        {
-            if (district == District.Noble)
-            {
-                L.W = Mathf.Min(cotW * NobleHouseWScale, MaxMainBodyW);
-                L.D = Mathf.Min(cotD * NobleHouseDScale, MaxMainBodyD);
-                L.Storeys = 2;
-            }
-            else if (district == District.Middle)
-            {
-                bool wasTwo = storeys < 0.5f;
-                L.W = cotW * (wasTwo ? MiddleTwoStoreyHouseWScale : MiddleOneStoreyHouseWScale);
-                L.D = cotD * (wasTwo ? MiddleTwoStoreyHouseDScale : MiddleOneStoreyHouseDScale);
-                L.Storeys = 2;
-            }
-            else
-            {
-                L.W = cotW * OuterHouseWScale;
-                L.D = cotD * OuterHouseDScale;
-                L.Storeys = 1;
-            }
+            L.Storeys = 1;
         }
         else
         {
+            L.Storeys = 2;
             if (district == District.Noble)
             {
                 L.W = Mathf.Min(cotW * NobleHouseWScale, MaxMainBodyW);
                 L.D = Mathf.Min(cotD * NobleHouseDScale, MaxMainBodyD);
-                L.Storeys = 2;
-                float fwW = NobleFrontWingBaseW + NobleFrontWingSpanW * wing;
-                float fwD = NobleFrontWingBaseD + NobleFrontWingSpanD * wing;
-                L.FrontWingW = fwW;
-                L.FrontWingD = fwD;
-                bool twoFit = L.W - 2f * fwW >= MinCourtyardGap;
-                L.FrontWings = twoFit && wingSide < 0.75f ? 2 : (wingSide < 0.875f ? -1 : 1);
-            }
-            else if (district == District.Middle)
-            {
-                bool wasTwo = storeys < 0.5f;
-                L.W = cotW * (wasTwo ? MiddleTwoStoreyHouseWScale : MiddleOneStoreyHouseWScale);
-                L.D = cotD * (wasTwo ? MiddleTwoStoreyHouseDScale : MiddleOneStoreyHouseDScale);
-                L.Storeys = 2;
-                float maxWing = Mathf.Max(0f, 2f * PlotHalfWidth - SideWingPlotMargin - L.W);
-                L.WingW = Mathf.Min(MiddleWingBaseW + MiddleWingSpanW * wing, maxWing);
-                L.WingD = Mathf.Min(MiddleWingBaseD + MiddleWingSpanD * wing, L.D - 0.5f);
-                L.WingSide = wingSide < 0.5f ? -1 : 1;
+                if (L.Tier == 2)
+                {
+                    float fwW = NobleFrontWingBaseW + NobleFrontWingSpanW * wing;
+                    float fwD = NobleFrontWingBaseD + NobleFrontWingSpanD * wing;
+                    L.FrontWingW = fwW;
+                    L.FrontWingD = fwD;
+                    bool twoFit = L.W - 2f * fwW >= MinCourtyardGap;
+                    L.FrontWings = twoFit && wingSide < 0.75f ? 2 : (wingSide < 0.875f ? -1 : 1);
+                }
             }
             else
             {
-                L.W = cotW * OuterHouseWScale;
-                L.D = cotD * OuterHouseDScale;
-                L.Storeys = 1;
-                float maxWing = Mathf.Max(0f, 2f * PlotHalfWidth - SideWingPlotMargin - L.W);
-                L.WingW = Mathf.Min(OuterWingBaseW + OuterWingSpanW * wing, maxWing);
-                L.WingD = Mathf.Min(OuterWingBaseD + OuterWingSpanD * wing, L.D - 0.5f);
-                L.WingSide = wingSide < 0.5f ? -1 : 1;
+                bool middle = district == District.Middle;
+                if (middle)
+                {
+                    bool wide = storeys < 0.5f; // preserves the task-69 middle house footprint split
+                    L.W = cotW * (wide ? MiddleTwoStoreyHouseWScale : MiddleOneStoreyHouseWScale);
+                    L.D = cotD * (wide ? MiddleTwoStoreyHouseDScale : MiddleOneStoreyHouseDScale);
+                }
+                else
+                {
+                    L.W = cotW * OuterHouseWScale;
+                    L.D = cotD * OuterHouseDScale;
+                }
+                if (L.Tier == 2)
+                {
+                    float maxWing = Mathf.Max(0f, 2f * PlotHalfWidth - SideWingPlotMargin - L.W);
+                    L.WingW = Mathf.Min((middle ? MiddleWingBaseW : OuterWingBaseW) + (middle ? MiddleWingSpanW : OuterWingSpanW) * wing, maxWing);
+                    L.WingD = Mathf.Min((middle ? MiddleWingBaseD : OuterWingBaseD) + (middle ? MiddleWingSpanD : OuterWingSpanD) * wing, L.D - 0.5f);
+                    L.WingSide = wingSide < 0.5f ? -1 : 1;
+                }
             }
         }
 

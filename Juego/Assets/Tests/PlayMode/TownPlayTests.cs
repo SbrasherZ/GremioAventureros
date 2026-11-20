@@ -124,6 +124,57 @@ public class TownPlayTests : GuildSceneFixture
         Time.timeScale = 1;
     }
 
+    [UnityTest, Timeout(120000)]
+    public IEnumerator BossInBuildModeAndViewerWithEstiloChangeAHouseStyle()
+    {
+        chat = new SimulatedChat();
+        GuildBootstrap.ChatSource = chat;
+        var guild = Game.Guild;
+        Time.timeScale = TimeScale;
+        yield return Say("Ana", "!invocar guerrero");
+        var ana = Npcs().Single(n => n.Data.ViewerId == "ana");
+
+        yield return Say("Ana", "!estilo");
+        StringAssert.Contains("primero compra una parcela con !parcela", LastReplyTo("Ana"));
+
+        ana.Data.Copper = 60000;
+        yield return Say("Ana", "!parcela");
+        var home = guild.HomeOf(ana.Data);
+        Assert.IsNotNull(home);
+        home.Stage = HomeStage.Cottage;
+        home.Building = false;
+        Game.RefreshTown();
+        yield return null;
+
+        int seedAfterBuild = home.Seed;
+        var houseBeforeStyle = Game.Houses[home].house;
+        yield return Say("Ana", "!estilo");
+        StringAssert.Contains($"cambiaste el estilo de tu casa en la parcela {home.Plot + 1}", LastReplyTo("Ana"));
+        Assert.AreNotEqual(seedAfterBuild, home.Seed, "!estilo must give the home a new seed");
+        var houseAfterStyle = Game.Houses[home].house;
+        Assert.IsNotNull(houseAfterStyle);
+        Assert.AreNotSame(houseBeforeStyle, houseAfterStyle, "RefreshTown must rebuild the house when its seed changes");
+        Assert.AreEqual(home.Seed, Game.Houses[home].seed);
+
+        Time.timeScale = 1;
+        var plot = Territory.PlotByPlanId(home.Plot);
+        PutBossAt(plot.Center + plot.FacingDirection * 12f + Vector3.up * 1.1f);
+        Boss.transform.rotation = Quaternion.LookRotation(-plot.FacingDirection);
+        yield return null;
+        yield return Press(Key.B);
+
+        int seedBeforeBoss = home.Seed;
+        var houseBeforeBoss = Game.Houses[home].house;
+        yield return Press(Key.F);
+        Assert.AreNotEqual(seedBeforeBoss, home.Seed, "F in build mode looking at a home must give a new seed");
+        var houseAfterBoss = Game.Houses[home].house;
+        Assert.IsNotNull(houseAfterBoss);
+        Assert.AreNotSame(houseBeforeBoss, houseAfterBoss, "F in build mode must rebuild the house object");
+        Assert.AreEqual(home.Seed, Game.Houses[home].seed);
+        Assert.IsTrue(Log.Any(l => l.Contains("El Jefe cambió el estilo de la casa de Ana")), "the log records the restyle");
+        yield return Press(Key.B);
+    }
+
     // An NPC with a finished cottage walks the streets to its door at its bedtime, and its tent is gone.
     [UnityTest, Timeout(300000)]
     public IEnumerator AnNpcWithACottageSleepsInItAndHasNoTent()

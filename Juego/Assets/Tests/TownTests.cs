@@ -772,6 +772,15 @@ namespace AdventurersGuild.Core.Tests
                     Assert.AreEqual((cottage.Walls, cottage.Tint, cottage.Paint, cottage.Fence), (manor.Walls, manor.Tint, manor.Paint, manor.Fence));
                     Assert.Greater(house.FootprintArea * house.Storeys, cottage.FootprintArea * cottage.Storeys, $"{district}: house adds floor space");
                     Assert.Greater(manor.FootprintArea, house.FootprintArea, $"{district}: manor adds wing(s)");
+
+                    for (int seed = 1; seed <= 6; seed++)
+                    {
+                        Assert.AreEqual(1, Furniture.Layout(seed, HomeStage.Foundation, district).Storeys, $"{district} #{seed}: foundation has 1 storey");
+                        Assert.AreEqual(1, Furniture.Layout(seed, HomeStage.Frame, district).Storeys, $"{district} #{seed}: frame has 1 storey");
+                        Assert.AreEqual(1, Furniture.Layout(seed, HomeStage.Cottage, district).Storeys, $"{district} #{seed}: cottage has 1 storey");
+                        Assert.AreEqual(2, Furniture.Layout(seed, HomeStage.House, district).Storeys, $"{district} #{seed}: house has 2 storeys");
+                        Assert.AreEqual(2, Furniture.Layout(seed, HomeStage.Manor, district).Storeys, $"{district} #{seed}: manor has 2 storeys");
+                    }
                 }
 
                 // The three districts give clearly different footprints (outer cottage < middle < noble).

@@ -1,0 +1,20 @@
+Task 70: change a house's look with a key (like the furniture variants), and every cottage starts with one storey.
+
+Read CLAUDE.md first. Read only these parts:
+- Juego/Assets/Scripts/Game/Furniture.Town.cs: Layout (about lines 90-260), only to change the storeys.
+- Juego/Assets/Scripts/Game/GuildBootstrap.Build.cs: Build() (about 149-165), how F picks another furniture variant.
+- Juego/Assets/Scripts/Game/GuildBootstrap.Town.cs: LookedAtFreePlot (about 951-959) and RefreshTown where houses are rebuilt when a home changes (about 470-495); PlotCommand and HomeStatus.
+- Juego/Assets/Scripts/Core/Chat.cs (ChatCommand, Words) and how GuildBootstrap.Chat.cs dispatches ChatCommand.Plot.
+- Tests: TownTests.cs (Layout tests), ChatTests.cs, PlayMode TownPlayTests.cs (the viewer plot test).
+
+Changes:
+1. Storeys: the cottage (stage Cottage, and the foundation and frame before it) has ONE storey in every district. The House upgrade has two storeys. The Manor keeps two storeys and adds its wings. Keep the district footprints from task 69. Update the comments.
+2. The Boss in build mode (B): when the camera looks at a plot that has a home (any stage, not a shop) within PlotPaintReach (new helper LookedAtHome, like LookedAtFreePlot), F changes that house's look instead of the furniture variant: the home gets a new Seed (rng.Next()), log El Jefe cambió el estilo de la casa de {owner} (LogTab.Town), save. When no home is looked at, F keeps changing the furniture variant as today. Bottom hint while looking at a home in build mode: F: otro estilo de casa.
+3. The owner: a viewer types !estilo (new ChatCommand.Style, words estilo and fachada) to change the look of their own house the same way; reply cambiaste el estilo de tu casa en la parcela {n}; without a house: primero compra una parcela con !parcela. Guild NPC owners do not change it on their own.
+4. RefreshTown rebuilds a house when its Seed changed (track the seed with the stage and building state it already tracks).
+5. The seed is already saved with the home: no save change.
+
+Tests: EditMode: the cottage, foundation and frame layouts have 1 storey in all three districts and the House has 2; ChatCommands.Parse reads !estilo and !fachada. PlayMode (TownPlayTests): the Boss in build mode looking at a house presses F and the home gets a new seed and a rebuilt house object; a viewer with a house sends !estilo and the seed changes.
+
+Do NOT open Unity, run tests, run any program (dotnet, python, scripts are not allowed and stop you), or use git add / commit. After changing any signature, grep all its uses. Code and comments in English, on-screen text in Spanish.
+Final report, short: files changed, tests changed, anything unsure.

@@ -67,7 +67,7 @@ public partial class GuildBootstrap
                 "B: entrar o salir del modo construir",
                 "1–4: elegir edificio",
                 "Rueda del ratón: recorrer el catálogo",
-                "F: otra variante de la pieza",
+                "F: otra variante de la pieza (o estilo de la casa apuntada)",
                 "R: girar 90°",
                 "Clic izq.: colocar pieza",
             },
