@@ -34,14 +34,17 @@ public partial class GuildBootstrap
     bool IsPlotSignInReach(Territory.Plot plot) =>
         PlotSignSqDistance(plot) is float sq && sq <= PlotSignReach * PlotSignReach;
 
-    Territory.Plot NearbyFreePlotSign()
+    Territory.Plot NearbyFreePlotSign() => NearbyFreePlotSign(out _);
+
+    Territory.Plot NearbyFreePlotSign(out float bestSq)
     {
+        bestSq = float.MaxValue;
         if (!player || !HasTerritory() || guild == null) return null;
         Territory.Plot best = null;
-        float bestSq = PlotSignReach * PlotSignReach;
+        float maxSq = PlotSignReach * PlotSignReach;
         foreach (var plot in territory.Plots)
         {
-            if (PlotSignSqDistance(plot) is float sq && sq <= bestSq)
+            if (PlotSignSqDistance(plot) is float sq && sq <= maxSq && sq < bestSq)
             {
                 bestSq = sq;
                 best = plot;
@@ -70,8 +73,9 @@ public partial class GuildBootstrap
         }
 
         if (!building && !NearGate() && !(AtCounter && (partyClosed || plotAsker != null)) && !AtBossChair
-            && !AtDisplay && !AtShopCounter && NearbyShop() == null
-            && NearbyFreePlotSign() is Territory.Plot plot && keyboard.eKey.wasPressedThisFrame)
+            && !AtDisplay && !AtShopCounter
+            && NearestTownInteractable(out _, out var plot, out _) == TownInteractableKind.PlotSign
+            && keyboard.eKey.wasPressedThisFrame)
         {
             OpenPlotSignMenu(plot);
             return true;

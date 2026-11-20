@@ -707,6 +707,49 @@ public class TownPlayTests : GuildSceneFixture
         }
     }
 
+    [UnityTest, Timeout(60000)]
+    public IEnumerator NearCottageRebuildsHollowOpensDoorWithEAndReturnsToSolidWhenFar()
+    {
+        var save = new SaveData
+        {
+            Version = SaveFormat.Version,
+            Copper = 500,
+            Day = 1,
+            Adventurers = Enumerable.Range(0, 8).Select(i => new AdventurerData { Name = $"Vecino {i}", Class = (AdventurerClass)i, Level = 1 }).ToList(),
+            Homes = new List<HomeData> { new HomeData { Owner = 0, Plot = 0, Stage = HomeStage.Cottage, Seed = 5 } },
+        };
+        Saves.Json = SaveFormat.Write(save);
+        yield return BootScene();
+        Time.timeScale = 1f;
+
+        var home = Game.Guild.Homes.Single();
+        var plot = Territory.PlotByPlanId(home.Plot);
+        Assert.IsNotNull(plot);
+
+        PutBossAt(plot.Center + plot.FacingDirection * 10f + Vector3.up * 1.1f);
+        yield return Until(() => Game.IsHouseOpen(home), 5f, "cottage to open when Boss is 10 m in front");
+
+        var house = Game.Houses[home].house;
+        var L = Furniture.Layout(home.Seed, home.Stage, plot.District);
+        Vector3 insideMid = house.transform.TransformPoint(new Vector3(L.X, L.Plinth + L.Storey * 0.5f, L.Z));
+        Assert.IsFalse(Physics.CheckSphere(insideMid, 0.3f, ~0, QueryTriggerInteraction.Ignore),
+            "ground storey of open cottage must be hollow inside");
+
+        Vector3 frontWall = house.transform.TransformPoint(new Vector3(L.X - L.W * 0.5f + 0.15f, L.Plinth + 0.45f, L.Front + Furniture.WallThickness * 0.5f));
+        Assert.IsTrue(Physics.CheckSphere(frontWall, 0.3f, ~0, QueryTriggerInteraction.Ignore),
+            "front wall away from the door must have a collider");
+
+        PutBossAt(house.transform.TransformPoint(L.DoorStep) + Vector3.up * 1.1f);
+        yield return null;
+        yield return Press(Key.E);
+        yield return new WaitForSeconds(0.5f);
+        Assert.IsTrue(Game.IsDoorOpen(home), "pressing E at DoorStep must open the door");
+
+        PutBossAt(plot.Center + plot.FacingDirection * 60f + Vector3.up * 1.1f);
+        yield return Until(() => !Game.IsHouseOpen(home), 5f, "cottage to return to solid at 60 m");
+        Assert.IsFalse(Game.IsDoorOpen(home), "door must close when house stops being open");
+    }
+
     static bool PointInQuad(Vector2 p, Vector3[] corners)
     {
         bool pos = false, neg = false;

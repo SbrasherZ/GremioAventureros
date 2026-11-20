@@ -16,12 +16,15 @@ public partial class GuildBootstrap
     Home openShop;
     Vector2 shopMenuScroll;
 
-    Home NearbyShop()
+    Home NearbyShop() => NearbyShop(out _);
+
+    Home NearbyShop(out float bestSq)
     {
+        bestSq = float.MaxValue;
         if (!player) return null;
         Vector3 p = player.transform.position;
         Home best = null;
-        float bestSq = ShopReach * ShopReach;
+        float maxSq = ShopReach * ShopReach;
         foreach (var pair in houses)
         {
             var h = pair.Key;
@@ -31,7 +34,7 @@ public partial class GuildBootstrap
             Vector3 door = house.transform.TransformPoint(new Vector3(Furniture.ShopDoorX, 0f, -Furniture.ShopDepth * 0.5f));
             float dx = p.x - door.x, dz = p.z - door.z;
             float sq = dx * dx + dz * dz;
-            if (sq <= bestSq)
+            if (sq <= maxSq && sq < bestSq)
             {
                 bestSq = sq;
                 best = h;
@@ -51,7 +54,8 @@ public partial class GuildBootstrap
         }
 
         if (!building && !NearGate() && !(AtCounter && (partyClosed || plotAsker != null)) && !AtBossChair
-            && NearbyShop() is Home shop && keyboard.eKey.wasPressedThisFrame)
+            && NearestTownInteractable(out var shop, out _, out _) == TownInteractableKind.Shop
+            && keyboard.eKey.wasPressedThisFrame)
         {
             OpenShopMenu(shop);
             return true;

@@ -11,6 +11,7 @@ using UnityEngine.InputSystem;
 public partial class GuildBootstrap : MonoBehaviour
 {
     const float Speed = 5f, Sensitivity = 0.1f, CounterReach = 3f, ShopCounterReach = 3f, BuildReach = 8f, CameraFarClip = 3000f;
+    const float BossStepOffset = 0.4f; // CharacterController step: a house door step is up to 0.36 m
     const float SheetReach = 3f, SheetAngle = 25f, SheetCloseExtra = 2f, SheetWidth = 340f, SheetMargin = 14f;
     static Vector3 Circle => GuildHall.Circle;
     static readonly string[] Names = { "Aldric", "Mira", "Tobias", "Sen", "Kaede", "Haruto", "Lyra", "Dorian", "Yuki", "Bram", "Elise", "Ren" };
@@ -112,6 +113,7 @@ public partial class GuildBootstrap : MonoBehaviour
         var body = new GameObject("Jefe");
         body.transform.position = new Vector3(0, 1.1f, 0);
         player = body.AddComponent<CharacterController>();
+        player.stepOffset = BossStepOffset;
         cam = new GameObject("Camara", typeof(Camera), typeof(AudioListener)).transform;
         cam.SetParent(body.transform, false);
         cam.localPosition = new Vector3(0, 0.7f, 0);
@@ -443,6 +445,7 @@ public partial class GuildBootstrap : MonoBehaviour
         float speed = Speed * (keyboard.leftShiftKey.isPressed ? CombatRules.RunFactor(CombatTuning.PlayerBodyKg) : 1f);
         player.SimpleMove(player.transform.TransformDirection(new Vector3(x, 0, z).normalized) * speed);
         UpdateGate(keyboard);
+        UpdateHouseDoors(keyboard);
         prevPlayerPos = player.transform.position;
 
         // N twice starts over; any other key in between cancels.
@@ -497,7 +500,7 @@ public partial class GuildBootstrap : MonoBehaviour
     void UpdateNpcSheet(Keyboard keyboard)
     {
         if (!keyboard.eKey.wasPressedThisFrame) return;
-        if (NearGate() || (AtCounter && (partyClosed || plotAsker != null)) || AtBossChair || AtDisplay || AtShopCounter || NearbyShop() != null || NearbyFreePlotSign() != null) return;
+        if (NearGate() || (AtCounter && (partyClosed || plotAsker != null)) || AtBossChair || AtDisplay || AtShopCounter || NearbyShop() != null || NearbyFreePlotSign() != null || NearbyOpenHouseDoor(out _) != null) return;
         if (inspectedNpc != null) { inspectedNpc = null; return; }
         if (!building) inspectedNpc = LookedAtNpc();
     }
@@ -1531,10 +1534,13 @@ public partial class GuildBootstrap : MonoBehaviour
             : AtCounter ? (counterPrompt ?? (guild.SaleValue > 0 ? "C: vender recursos   " : "") + "P: préstamo")
             : AtDisplay || AtShopCounter ? "E: almacén"
             : AtBossChair ? "E: sentarse en el sillón"
-            : NearbyShop() is Home shop ? $"E: entrar a la tienda de {shop.Owner.Name}"
-            : NearbyFreePlotSign() is Territory.Plot signPlot ? $"E: cartel de la parcela {signPlot.PlanId + 1}"
-            : inspectedNpc == null && LookedAtNpc() is AdventurerNpc target ? $"E: hablar con {target.Data.Name}"
-            : null;
+            : NearestTownInteractable(out var shop, out var signPlot, out var doorHome) switch
+            {
+                TownInteractableKind.Shop => $"E: entrar a la tienda de {shop.Owner.Name}",
+                TownInteractableKind.PlotSign => $"E: cartel de la parcela {signPlot.PlanId + 1}",
+                TownInteractableKind.HouseDoor => houseDoors[doorHome].TargetOpen ? "E: cerrar la puerta" : "E: abrir la puerta",
+                _ => inspectedNpc == null && LookedAtNpc() is AdventurerNpc target ? $"E: hablar con {target.Data.Name}" : null
+            };
         if (hint == null) return;
         var content = new GUIContent(hint);
         // Measured without word wrap: with it, CalcSize gives a width the text then wraps in, and the second line is cut.

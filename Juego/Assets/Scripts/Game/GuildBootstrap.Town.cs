@@ -29,6 +29,9 @@ public partial class GuildBootstrap
     }
 
     const float TownCheckSeconds = 3, PlotPaintReach = 30f;
+    const float OpenHouseReach = 30f, OpenHouseHysteresis = 5f;
+    const int OpenHouseRebuildsPerFrame = 1;
+    const float DoorReach = 1.8f, DoorSwingSeconds = 0.4f, DoorOpenAngle = -95f;
     const int WorkersPerBuild = 2;
     const float WorkerAnimReach = 80f, HammerPeriod = 0.9f, HammerUpAngle = -100f, HammerDownAngle = -40f;
     const float WorkerTorsoPitch = 8f, WorkerWallOffset = 0.6f, WorkerDoorSideOffset = 1.15f;
@@ -39,6 +42,17 @@ public partial class GuildBootstrap
     readonly Dictionary<Adventurer, (GameObject tent, int pitch)> tents = new Dictionary<Adventurer, (GameObject, int)>();
     readonly Dictionary<Home, (GameObject house, HomeStage stage, bool building, int seed)> houses = new Dictionary<Home, (GameObject, HomeStage, bool, int)>();
     readonly Dictionary<Home, Adventurer> houseOwners = new Dictionary<Home, Adventurer>();
+    readonly HashSet<Home> openHouses = new HashSet<Home>();
+    sealed class HouseDoorState
+    {
+        public Transform Pivot;
+        public BoxCollider Collider;
+        public Vector3 LocalDoorStep;
+        public bool TargetOpen;
+        public float Fraction;
+    }
+    readonly Dictionary<Home, HouseDoorState> houseDoors = new Dictionary<Home, HouseDoorState>();
+    enum TownInteractableKind { None, Shop, PlotSign, HouseDoor }
     struct BuildWorker
     {
         public GameObject House;
@@ -65,6 +79,8 @@ public partial class GuildBootstrap
     public IReadOnlyDictionary<Home, (GameObject house, HomeStage stage, bool building, int seed)> Houses => houses;
     public int VisibleWorkers => workers.Count(w => w.Figure && w.Figure.Visible);
     public GameObject TentOf(Adventurer a) => tents.TryGetValue(a, out var t) ? t.tent : null;
+    public bool IsHouseOpen(Home h) => h != null && openHouses.Contains(h);
+    public bool IsDoorOpen(Home h) => h != null && openHouses.Contains(h) && houseDoors.TryGetValue(h, out var d) && d.TargetOpen && d.Fraction >= 0.85f;
 
     void BuildSquare()
     {
@@ -80,12 +96,130 @@ public partial class GuildBootstrap
             ShopForHomes();
             RefreshTown();
         }
+        TickOpenHouses();
+        TickHouseDoors();
         TickWorkers();
         // Windows light up in the evening and stay lit through the night.
         bool lit = guild.Hour >= 19 || guild.Hour < 6.5;
         if (lit == windowsLit) return;
         windowsLit = lit;
         foreach (var r in windows) if (r) r.sharedMaterial = (lit ? Furniture.WindowLit : Furniture.WindowDark).Material;
+    }
+
+    void TickOpenHouses()
+    {
+        if (!player || !HasTerritory() || houses.Count == 0) return;
+        Vector3 p = player.transform.position;
+        float openSq = OpenHouseReach * OpenHouseReach;
+        float closeSq = (OpenHouseReach + OpenHouseHysteresis) * (OpenHouseReach + OpenHouseHysteresis);
+        for (int step = 0; step < OpenHouseRebuildsPerFrame; step++)
+        {
+            Home target = null;
+            bool nextOpen = false;
+            float bestOpenSq = float.MaxValue;
+            foreach (var pair in houses)
+            {
+                var h = pair.Key;
+                bool isOpen = openHouses.Contains(h);
+                if (!h.Finished || h.IsShop)
+                {
+                    if (isOpen) { target = h; nextOpen = false; break; }
+                    continue;
+                }
+                var plot = territory.PlotByPlanId(h.Plot);
+                if (plot == null) continue;
+                float dx = p.x - plot.Center.x, dz = p.z - plot.Center.z;
+                float distSq = dx * dx + dz * dz;
+                if (!isOpen && distSq <= openSq)
+                {
+                    if (distSq < bestOpenSq)
+                    {
+                        bestOpenSq = distSq;
+                        target = h;
+                        nextOpen = true;
+                    }
+                }
+                else if (isOpen && distSq > closeSq && target == null)
+                {
+                    target = h;
+                    nextOpen = false;
+                }
+            }
+            if (target == null) break;
+            if (nextOpen) openHouses.Add(target);
+            else
+            {
+                openHouses.Remove(target);
+                houseDoors.Remove(target);
+            }
+            RebuildHouse(target, nextOpen);
+        }
+    }
+
+    void TickHouseDoors()
+    {
+        if (houseDoors.Count == 0) return;
+        float dt = Time.deltaTime;
+        foreach (var d in houseDoors.Values)
+        {
+            float target = d.TargetOpen ? 1f : 0f;
+            if (Mathf.Approximately(d.Fraction, target)) continue;
+            d.Fraction = Mathf.MoveTowards(d.Fraction, target, dt / DoorSwingSeconds);
+            ApplyHouseDoorState(d);
+        }
+    }
+
+    static void ApplyHouseDoorState(HouseDoorState state)
+    {
+        if (state.Pivot)
+            state.Pivot.localRotation = Quaternion.Euler(0f, DoorOpenAngle * state.Fraction, 0f);
+        if (state.Collider)
+            state.Collider.enabled = !state.TargetOpen && state.Fraction < 0.5f;
+    }
+
+    Home NearbyOpenHouseDoor(out float bestSq)
+    {
+        bestSq = float.MaxValue;
+        if (!player || openHouses.Count == 0) return null;
+        Vector3 p = player.transform.position;
+        Home best = null;
+        float maxSq = DoorReach * DoorReach;
+        foreach (var h in openHouses)
+        {
+            if (!houses.TryGetValue(h, out var entry) || !entry.house || !houseDoors.TryGetValue(h, out var door)) continue;
+            Vector3 doorWorld = entry.house.transform.TransformPoint(door.LocalDoorStep);
+            float dx = p.x - doorWorld.x, dz = p.z - doorWorld.z;
+            float sq = dx * dx + dz * dz;
+            if (sq <= maxSq && sq < bestSq)
+            {
+                bestSq = sq;
+                best = h;
+            }
+        }
+        return best;
+    }
+
+    TownInteractableKind NearestTownInteractable(out Home shop, out Territory.Plot signPlot, out Home doorHome)
+    {
+        shop = NearbyShop(out float shopSq);
+        signPlot = NearbyFreePlotSign(out float signSq);
+        doorHome = NearbyOpenHouseDoor(out float doorSq);
+        // Shop door and plot sign win ties against a house door; only a strictly nearer house door wins over them.
+        if (shop != null && (doorHome == null || shopSq <= doorSq)) return TownInteractableKind.Shop;
+        if (signPlot != null && (doorHome == null || signSq <= doorSq)) return TownInteractableKind.PlotSign;
+        if (doorHome != null) return TownInteractableKind.HouseDoor;
+        return TownInteractableKind.None;
+    }
+
+    void UpdateHouseDoors(Keyboard keyboard)
+    {
+        if (keyboard == null || !keyboard.eKey.wasPressedThisFrame) return;
+        if (building || NearGate() || (AtCounter && (partyClosed || plotAsker != null)) || AtBossChair || AtDisplay || AtShopCounter) return;
+        // shortcut: any door opens; knocking and the owner's permission come in step 3.
+        if (NearestTownInteractable(out _, out _, out var doorHome) != TownInteractableKind.HouseDoor) return;
+        if (!houseDoors.TryGetValue(doorHome, out var state)) return;
+        state.TargetOpen = !state.TargetOpen;
+        ApplyHouseDoorState(state);
     }
 
     // The guild's own NPCs buy a plot, then pay for each stage, when they can comfortably afford it (Guild.CanComfortablyPay).
@@ -492,6 +626,11 @@ public partial class GuildBootstrap
             Destroy(house);
             houses.Remove(h);
             houseOwners.Remove(h);
+            if (!guild.Homes.Contains(h) || !h.Finished || h.IsShop)
+            {
+                openHouses.Remove(h);
+                houseDoors.Remove(h);
+            }
             workers.RemoveAll(w => w.House == house || !w.Figure);
             changed = true;
         }
@@ -500,7 +639,8 @@ public partial class GuildBootstrap
             foreach (var h in guild.Homes)
                 if (!houses.ContainsKey(h) && territory.PlotByPlanId(h.Plot) != null)
                 {
-                    houses[h] = (PlaceHouse(h), h.Stage, h.Building, h.Seed);
+                    bool open = h.Finished && !h.IsShop && openHouses.Contains(h);
+                    houses[h] = (PlaceHouse(h, open), h.Stage, h.Building, h.Seed);
                     houseOwners[h] = h.Owner;
                     changed = true;
                 }
@@ -542,7 +682,52 @@ public partial class GuildBootstrap
         return guild.ResalePrice(h, plot?.PriceFactor ?? 1.0);
     }
 
-    GameObject PlaceHouse(Home h)
+    void RebuildHouse(Home h, bool open)
+    {
+        if (!houses.TryGetValue(h, out var old)) return;
+        var oldHouse = old.house;
+        if (oldHouse)
+        {
+            workers.RemoveAll(w => w.House == oldHouse || !w.Figure);
+            windows.RemoveAll(r => !r || r.transform.IsChildOf(oldHouse.transform));
+            Destroy(oldHouse);
+        }
+        else
+        {
+            workers.RemoveAll(w => !w.Figure);
+            windows.RemoveAll(r => !r);
+        }
+        var newHouse = PlaceHouse(h, open);
+        houses[h] = (newHouse, h.Stage, h.Building, h.Seed);
+        RegisterHouseWindows(newHouse);
+    }
+
+    void RegisterHouseWindows(GameObject house)
+    {
+        if (!house) return;
+        var dark = Furniture.WindowDark.Material;
+        var targetMat = (windowsLit ? Furniture.WindowLit : Furniture.WindowDark).Material;
+        foreach (var r in house.GetComponentsInChildren<MeshRenderer>())
+            if (r.sharedMaterial == dark)
+            {
+                windows.Add(r);
+                r.sharedMaterial = targetMat;
+            }
+    }
+
+    static void AddHouseBoxCollider(GameObject go, Vector3 center, Vector3 size)
+    {
+        var box = go.AddComponent<BoxCollider>();
+        box.center = center;
+        box.size = size;
+    }
+
+    static void AddFootprintCollider(GameObject go, (float minX, float maxX, float minZ, float maxZ, float height) rect) =>
+        AddHouseBoxCollider(go,
+            new Vector3((rect.minX + rect.maxX) * 0.5f, rect.height * 0.5f, (rect.minZ + rect.maxZ) * 0.5f),
+            new Vector3(rect.maxX - rect.minX, rect.height, rect.maxZ - rect.minZ));
+
+    GameObject PlaceHouse(Home h, bool open = false)
     {
         var plot = territory.PlotByPlanId(h.Plot);
         if (h.IsShop)
@@ -555,21 +740,43 @@ public partial class GuildBootstrap
             collider.size = new Vector3(Furniture.ShopWidth, Furniture.ShopHeight, Furniture.ShopDepth);
             return shopGo;
         }
+        bool hollow = open && h.Finished;
         string sign = h.Owner != null ? h.Owner.Name : h.ForSale ? $"EN VENTA {Currency.Format(ResalePriceFor(h))}" : null;
-        var go = Furniture.House(h.Seed, style, h.Stage, h.Building, sign, plot.District);
+        var go = Furniture.House(h.Seed, style, h.Stage, h.Building, sign, plot.District, hollow);
         go.name = h.Owner != null ? $"Casa de {h.Owner.Name}" : h.ForSale ? $"Casa en venta (parcela {h.Plot + 1})" : $"Casa (parcela {h.Plot + 1})";
         go.transform.SetPositionAndRotation(plot.Center, Quaternion.LookRotation(-plot.FacingDirection));
         if (h.Stage >= HomeStage.Frame)
         {
             // The Boss walks round houses, not through them (the yard stays open).
             var L = Furniture.Layout(h.Seed, h.Stage, plot.District);
-            foreach (var rect in L.FootprintRects())
+            var rects = L.FootprintRects();
+            if (hollow)
             {
-                var box = go.AddComponent<BoxCollider>();
-                box.center = new Vector3((rect.minX + rect.maxX) * 0.5f, rect.height * 0.5f, (rect.minZ + rect.maxZ) * 0.5f);
-                box.size = new Vector3(rect.maxX - rect.minX, rect.height, rect.maxZ - rect.minZ);
+                foreach (var box in Furniture.GroundWallBoxes(L))
+                    AddHouseBoxCollider(go, box.center, box.size);
+                // The floor stands on the plinth: the Boss walks up the door steps (each under the controller's 0.3 m step) onto it.
+                AddHouseBoxCollider(go, new Vector3(L.X, L.Plinth / 2, L.Z), new Vector3(L.W, L.Plinth, L.D));
+                foreach (var step in Furniture.DoorStepBoxes(L))
+                    AddHouseBoxCollider(go, step.center, step.size);
+                for (int i = 1; i < rects.Count; i++)
+                    AddFootprintCollider(go, rects[i]);
+
+                var doorTf = go.transform.Find("Puerta");
+                if (!houseDoors.TryGetValue(h, out var doorState))
+                    doorState = houseDoors[h] = new HouseDoorState();
+                doorState.Pivot = doorTf;
+                doorState.Collider = doorTf ? doorTf.GetComponent<BoxCollider>() : null;
+                doorState.LocalDoorStep = L.DoorStep;
+                ApplyHouseDoorState(doorState);
+            }
+            else
+            {
+                foreach (var rect in rects)
+                    AddFootprintCollider(go, rect);
+                houseDoors.Remove(h);
             }
         }
+        else houseDoors.Remove(h);
         if (h.Building) SpawnBuildWorkers(go, h, Furniture.Layout(h.Seed, h.Stage, plot.District));
         return go;
     }
@@ -915,6 +1122,8 @@ public partial class GuildBootstrap
         tents.Clear();
         houses.Clear();
         houseOwners.Clear();
+        openHouses.Clear();
+        houseDoors.Clear();
         workers.Clear();
         windows.Clear();
     }

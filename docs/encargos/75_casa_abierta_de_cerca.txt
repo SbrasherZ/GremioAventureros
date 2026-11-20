@@ -1,0 +1,24 @@
+Task 75: open houses, step 1. Near the Boss, a finished house is rebuilt hollow: real wall openings, a door that opens with E, open windows to look inside, a floor and a ceiling. Far away it stays the solid block it is now (cheap with 250 houses).
+
+Read CLAUDE.md first. Do NOT run any program: no Unity, no tests, no dotnet, no python, no scripts, no git add / commit. Only read, search and edit files.
+
+Read only:
+- Juego/Assets/Scripts/Game/Furniture.Town.cs: HouseLayout (about 28-70), House (about 234-258), Finished (462-…), Openings (567-610), WindowCore and Window (628-665), Door (666-…), FootprintRects. DoorWidth and DoorHeight near line 67.
+- Juego/Assets/Scripts/Game/GuildBootstrap.Town.cs: UpdateTown (about 75-90), the houses refresh loop in RefreshTown (about 470-510), PlaceHouse (about 515-575) with its BoxColliders and the windows list (line 524), SpawnBuildWorkers.
+- Juego/Assets/Scripts/Game/GuildBootstrap.ShopMenu.cs NearbyShop and ShopMenuOpen, for how E near a door is checked and how the bottom hint is shown (DrawBottomHint in GuildBootstrap.cs).
+
+Behaviour:
+1. Furniture.House gets a parameter bool open = false. Only for stage Cottage and above; other stages ignore it.
+   - The ground storey of the main body becomes hollow: four wall slabs WallThickness = 0.2 m thick, same outer size and finishes as the solid box, with real holes where the door and the ground-floor windows are (the door hole DoorWidth x DoorHeight; each window hole the window size at its sill). Build each wall as boxes around its holes (a band under the sills, a band over the lintels, piers between). Keep the frames, sills, shutters and flower boxes; leave out the window pane on the ground floor so one sees inside (upper floors keep their panes).
+   - A plank floor at the plinth top and a ceiling slab at the top of the ground storey. Upper storeys, wings and front wings stay solid as now (comment: shortcut: only the ground storey of the main body is hollow; stairs and upper rooms come in step 2).
+   - The door leaf becomes its own child object Puerta with its pivot on the hinge side, so it can swing 95 degrees inward. Its own BoxCollider while closed; disabled while open.
+2. PlaceHouse gets the open flag and, when open, replaces the footprint BoxCollider of the main body with one BoxCollider per wall piece (so the Boss can walk in through the door); wings and front wings keep their footprint colliders. The ceiling needs no collider.
+3. Swap by distance, in UpdateTown: a finished house (Cottage or above, not a shop) whose plot centre is within OpenHouseReach = 30 m of the Boss is shown open; beyond OpenHouseReach + OpenHouseHysteresis (5 m) it goes back to solid. At most OpenHouseRebuildsPerFrame = 1 rebuild per frame. Keep the open state in the houses dictionary entry (extend the tuple or keep a HashSet<Home>), and make the RefreshTown comparison rebuild a house with the same open state it had. Rebuild through PlaceHouse so the windows list, the workers and the sign stay right; remove destroyed window renderers from the windows list.
+4. E within DoorReach = 1.8 m of an open house's door (its world DoorStep) toggles the door open or closed (animate the swing over 0.4 s). Any house for now (comment: shortcut: any door opens; knocking and the owner's permission come in step 3). Bottom hint E: abrir la puerta or E: cerrar la puerta. Same guards as the shop door so E at the gate, the counter, a shop, a plot sign or an NPC keeps working as now; a shop door or plot sign nearer wins.
+5. A house that stops being open closes its door. A house rebuilt while open keeps the door state (store it per Home).
+6. Add for the tests: public bool IsHouseOpen(Home h) and public bool IsDoorOpen(Home h).
+
+Test (Juego/Assets/Tests/PlayMode/TownPlayTests.cs; grep how existing tests build a save with a finished home and put the Boss next to a house): a save with one Cottage home on plot 0; put the Boss 10 m in front of it, wait until IsHouseOpen; Physics.CheckSphere at the middle of the ground storey (radius 0.3) is false (hollow inside) and true just inside the front wall away from the door; put the Boss at the DoorStep, Press(Key.E), wait 0.5 s, IsDoorOpen true; put the Boss 60 m away, wait until IsHouseOpen is false.
+
+After changing any signature, grep all its uses. Code and comments in English, on-screen text in Spanish.
+Final report, short: files changed, new constants with values, anything you were unsure about.

@@ -5,6 +5,7 @@ using System.Linq;
 using AdventurersGuild.Core;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
@@ -154,6 +155,42 @@ public class TownGalleryTests : GuildSceneFixture
         }
         real.SetActive(true);
         Write(strip, "stages_on_one_plot", true);
+        Time.timeScale = 1;
+        Assert.IsEmpty(problems, string.Join("\n", problems));
+    }
+
+    // An open cottage near the Boss, door open: from the street, through the door, and from inside.
+    [UnityTest, Timeout(600000)]
+    public IEnumerator CaptureAnOpenHouse()
+    {
+        problems.Clear();
+        Directory.CreateDirectory(Folder);
+        var save = ScreenshotTests.FurnishedSave(7);
+        save.DayTime = Guild.TimeAt(13);
+        save.Adventurers = Enumerable.Range(0, 3).Select(i => new AdventurerData { Name = $"Vecino {i}", Class = (AdventurerClass)i, Level = 1 }).ToList();
+        save.Homes = new List<HomeData> { new HomeData { Owner = 0, Plot = 0, Stage = HomeStage.Cottage, Seed = 5 } };
+        Saves.Json = SaveFormat.Write(save);
+        yield return BootScene();
+        var home = Game.Guild.Homes.Single();
+        var plot = Territory.PlotByPlanId(home.Plot);
+        PutBossAt(plot.Center + plot.FacingDirection * 10f + Vector3.up * 1.1f);
+        for (float t = 0; t < 5f && !Game.IsHouseOpen(home); t += Time.unscaledDeltaTime) yield return null;
+        Assert.IsTrue(Game.IsHouseOpen(home), "the cottage opens near the Boss");
+        var house = Game.Houses[home].house.transform;
+        var L = Furniture.Layout(home.Seed, home.Stage, plot.District);
+        PutBossAt(house.TransformPoint(L.DoorStep) + Vector3.up * 1.1f);
+        yield return null;
+        yield return Press(Key.E);
+        yield return new WaitForSeconds(0.6f);
+        PutBossAt(plot.Center + plot.FacingDirection * 25f + Vector3.up * 1.1f); // out of the shots, still within reach
+        yield return null;
+        Time.timeScale = 0;
+        var door = house.TransformPoint(new Vector3(L.X + L.DoorX, L.Plinth + 1.2f, L.Front));
+        var inside = house.TransformPoint(new Vector3(L.X, L.Plinth + 1.3f, L.Z));
+        var outward = (door - inside).normalized;
+        Scene("open_house_street", door + outward * 9f + Vector3.up * 1.5f + Vector3.Cross(Vector3.up, outward) * 4f, inside, 55);
+        Scene("open_house_door", door + outward * 3f, inside, 60);
+        Scene("open_house_inside", inside - outward * (L.D * 0.35f), door, 75);
         Time.timeScale = 1;
         Assert.IsEmpty(problems, string.Join("\n", problems));
     }
