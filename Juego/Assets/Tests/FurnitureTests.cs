@@ -67,15 +67,15 @@ namespace AdventurersGuild.Core.Tests
             GuildHall.ApplyPlan(GuildPlan.Starting());
             var freeReception = Rect.MinMaxRect(1.8f, -3.0f, 3.8f, -1.0f);
             Assert.IsTrue(GuildHall.Fits(freeReception, new Rect[0]), "free floor inside Reception");
-            Assert.IsTrue(GuildHall.Fits(Rect.MinMaxRect(9.5f, -3.5f, 10.5f, -2.5f), new Rect[0]), "free corner inside BossOffice");
-            Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(5.2f, -3.5f, 6.8f, -2.5f), new Rect[0]), "across the wall between Reception and BossOffice");
+            Assert.IsTrue(GuildHall.Fits(Rect.MinMaxRect(12.5f, -3.5f, 13.5f, -2.5f), new Rect[0]), "free corner inside BossOffice");
+            Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(8.2f, -3.5f, 9.8f, -2.5f), new Rect[0]), "across the wall between Reception and BossOffice");
             Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(0f, -8f, 2f, -6f), new Rect[0]), "outside the building");
-            Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(-6.5f, -1.0f, -5.5f, 0.0f), new Rect[0]), "in the ClassRoom doorway");
+            Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(-9.5f, -1.0f, -8.5f, 0.0f), new Rect[0]), "in the ClassRoom doorway");
             Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(-1.0f, -3.7f, 0.0f, -2.7f), new Rect[0]), "in the main entrance");
-            Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(-9.5f, 0.5f, -8.5f, 1.5f), new Rect[0]), "on the summoning circle");
-            Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(-1.5f, 0.0f, -0.5f, 1.0f), new Rect[0]), "where the queue forms at the counter");
-            Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(4.8f, 0.5f, 5.6f, 1.5f), new Rect[0]), "in front of the mission board");
-            Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(-4.5f, -2.5f, -3.5f, -1.5f), new Rect[0]), "in front of the display stand");
+            Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(-12.5f, 0.5f, -11.5f, 1.5f), new Rect[0]), "on the summoning circle");
+            Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(-1.5f, 4.0f, -0.5f, 5.0f), new Rect[0]), "where the queue forms at the counter");
+            Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(7.8f, 2.5f, 8.6f, 3.5f), new Rect[0]), "in front of the mission board");
+            Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(-6.0f, -2.5f, -5.0f, -1.5f), new Rect[0]), "in front of the display stand");
             Assert.IsFalse(GuildHall.Fits(freeReception, new[] { Rect.MinMaxRect(3.2f, -2.5f, 4.2f, -1.5f) }), "overlapping another piece");
             Assert.IsTrue(GuildHall.Fits(freeReception, new[] { Rect.MinMaxRect(3.8f, -3.0f, 4.4f, -1.0f) }), "side by side is fine");
         }
@@ -208,7 +208,7 @@ namespace AdventurersGuild.Core.Tests
         public void EveryDoorsMeshOpeningAndColliderGapAreCentredOnTheSamePointOnAllFourDirections()
         {
             var fourWayPlan = GuildPlan.Starting();
-            fourWayPlan.Add(RoomKind.DiningHall, new CellRect(2, 4, 6, 8)); // North door off-center at x = 3.5
+            fourWayPlan.Add(RoomKind.DiningHall, new CellRect(2, 8, 6, 12)); // North door off-center at x = 3.5
 
             foreach (var plan in new[] { GuildPlan.Starting(), fourWayPlan })
             {

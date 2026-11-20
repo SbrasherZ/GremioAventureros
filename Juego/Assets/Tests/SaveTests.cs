@@ -88,7 +88,7 @@ namespace AdventurersGuild.Core.Tests
             StringAssert.Contains("\"Family\":16", json);
             StringAssert.Contains("\"Family\":17", json);
             StringAssert.Contains("\"Family\":15", json);
-            Assert.AreEqual(30, SaveFormat.Version);
+            Assert.AreEqual(31, SaveFormat.Version);
             var r = SaveFormat.Restore(SaveFormat.Read(json));
             for (int i = 0; i < g.Adventurers.Count; i++)
             {
@@ -411,6 +411,21 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsEmpty(old.Away);
             Assert.AreEqual(1, old.Board.Count);
             Assert.AreEqual("Vieja", old.Board[0].Name);
+        }
+
+        [Test]
+        public void Version30PlacementsMoveWithTheirOldRoom()
+        {
+            const string v30 = "{\"Version\":30,\"Placements\":["
+                + "{\"Type\":2,\"X\":-10,\"Y\":0,\"Z\":0,\"Yaw\":0,\"Seed\":1},"
+                + "{\"Piece\":\"Barrel\",\"X\":0,\"Y\":0,\"Z\":6,\"Yaw\":0,\"Seed\":2},"
+                + "{\"Type\":0,\"X\":0,\"Y\":0,\"Z\":0,\"Yaw\":0,\"Seed\":3}]}";
+            var data = SaveFormat.Read(v30);
+            Assert.AreEqual(SaveFormat.Version, data.Version);
+            Assert.AreEqual(3, data.Placements.Count);
+            Assert.AreEqual((-13f, 0f), (data.Placements[0].X, data.Placements[0].Z));
+            Assert.AreEqual((0f, 10f), (data.Placements[1].X, data.Placements[1].Z));
+            Assert.AreEqual((0f, 0f), (data.Placements[2].X, data.Placements[2].Z));
         }
     }
 }

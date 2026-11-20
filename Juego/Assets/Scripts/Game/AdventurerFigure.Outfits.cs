@@ -57,6 +57,8 @@ public partial class AdventurerFigure
             new[] { new Color(0.09f, 0.08f, 0.11f), new Color(0.24f, 0.08f, 0.3f), new Color(0.36f, 0.05f, 0.08f), new Color(0.05f, 0.2f, 0.2f), new Color(0.16f, 0.16f, 0.17f) },
             new[] { new Color(0.96f, 0.94f, 0.89f), new Color(0.93f, 0.92f, 0.97f), new Color(0.98f, 0.95f, 0.84f) },
             new[] { new Color(0.14f, 0.24f, 0.5f), new Color(0.42f, 0.12f, 0.16f), new Color(0.15f, 0.34f, 0.27f) },
+            new[] { new Color(0.42f, 0.33f, 0.22f) },
+            new[] { new Color(0.84f, 0.78f, 0.65f), new Color(0.78f, 0.72f, 0.60f), new Color(0.72f, 0.65f, 0.54f) },
         };
         static readonly Color[] Accents =
         {
@@ -74,7 +76,7 @@ public partial class AdventurerFigure
             l.Width = new[] { 0.92f, 1f, 1.1f }[r.Next(3)];
             l.Skin = Skins[r.Next(Skins.Length)];
             l.Hair = r.NextDouble() < 0.3 ? BrightHair[r.Next(BrightHair.Length)] : NaturalHair[r.Next(NaturalHair.Length)];
-            bool gendered = gender.HasValue && attire != Attire.Goblin && attire != Attire.Receptionist;
+            bool gendered = gender.HasValue && attire != Attire.Goblin && attire != Attire.Receptionist && attire != Attire.Worker;
             l.HairStyle = gendered
                 ? PickHairStyle(r.NextDouble(), gender.Value == Gender.Female ? FemaleLongHairChance : MaleLongHairChance)
                 : r.Next(HairStyles);
@@ -107,6 +109,10 @@ public partial class AdventurerFigure
                 l.Beard = false;
                 l.Width = 0.92f;
                 l.Height = Mathf.Min(l.Height, 1.76f);
+            }
+            else if (attire == Attire.Worker)
+            {
+                l.Hair = NaturalHair[r.Next(NaturalHair.Length)];
             }
             return l;
         }
@@ -192,6 +198,7 @@ public partial class AdventurerFigure
                 case Attire.Sorcerer: Sorcerer(); break;
                 case Attire.Warlock: Warlock(); break;
                 case Attire.Healer: Healer(); break;
+                case Attire.Worker: Worker(); break;
                 default: Receptionist(); break;
             }
             if (!hairCovered) HairDo();
@@ -499,6 +506,25 @@ public partial class AdventurerFigure
             Belt(Cloth(L.Dye2), 1.02f, 0.035f, null);
             Torso.Box(Cloth(L.Dye2), new Vector3(0, 1.48f, 0.075f), new Vector3(0.07f, 0.03f, 0.02f)); // neck ribbon
             Head.Ball(Cloth(L.Dye2), new Vector3(0, 1.74f, -0.115f), new Vector3(0.09f, 0.04f, 0.03f)); // hair ribbon
+        }
+
+        // The guild's builders: undyed linen shirt with rolled sleeves, brown trousers, short work boots and a leather apron.
+        void Worker()
+        {
+            var shirt = Cloth(Linen);
+            var pants = Cloth(Pick(new Color(0.32f, 0.23f, 0.15f), new Color(0.26f, 0.19f, 0.13f), new Color(0.38f, 0.28f, 0.18f)));
+            var boots = Leather(Pick(Leathers[0], Leathers[1], Leathers[3]));
+            var apron = Leather(Pick(Leathers[0], Leathers[2], Leathers[1]));
+            Body(shirt);
+            Pelvis(pants);
+            Legs(pants, boots, 0.28f);
+            Arms(shirt, 0.55f, null, 1f, 0, null);
+            Belt(apron, 1.0f, 0.045f, null);
+            Torso.Beam(apron, new Vector3(0, 1.37f, ChestFront + 0.005f), new Vector3(0, 1.01f, WaistFront() + 0.01f), 0.21f * W, 0.012f);
+            for (int s = -1; s <= 1; s += 2)
+                Torso.Beam(apron, new Vector3(s * 0.075f * W, 1.49f, ChestFront * 0.68f), new Vector3(s * 0.075f * W, 1.36f, ChestFront + 0.005f), 0.025f, 0.008f);
+            var flap = FrontFlap(WaistFront() + 0.014f);
+            flap.Beam(apron, new Vector3(0, 0.99f, FrontPivot.z), new Vector3(0, 0.58f, FrontPivot.z + 0.03f), 0.25f * W, 0.012f);
         }
 
         // A goblin of the arena: bare green skin, bare feet, a ragged loincloth front and back, a strip of hide across the chest and

@@ -1,0 +1,22 @@
+Task 72: the guild's workers are seen on a plot while its build is under way, hammering.
+
+Read CLAUDE.md first. Do NOT run any program: no Unity, no tests, no dotnet, no python, no scripts, no git add / commit. Only read, search and edit files.
+
+Read only:
+- Juego/Assets/Scripts/Game/AdventurerFigure.cs lines 1-120 (fields, ArmOverride, TorsoPitch, Create, CreateStaff at line 68) and Tick (about 178-260).
+- Juego/Assets/Scripts/Game/AdventurerFigure.Outfits.cs: the Dyes table (about line 48), Look.Of (69), Dress (180). grep every array and switch indexed by Attire.
+- Juego/Assets/Scripts/Game/GuildBootstrap.Day.cs CreateReceptionist and TickReceptionist (about 116-135): how a staff figure is made and ticked.
+- Juego/Assets/Scripts/Game/GuildBootstrap.Town.cs: the houses refresh loop (about 470-500) and PlaceHouse (about 520-560).
+- Juego/Assets/Scripts/Game/Furniture.Town.cs: House (about 234-258), Scaffolding (785) and HouseLayout fields (about 30-40) to place the workers.
+
+Behaviour:
+1. Append Worker at the END of the Attire enum (after Goblin; the first 8 values are cast from AdventurerClass, keep them). Give it a plain work outfit in Dress / Look.Of: undyed linen shirt, brown trousers, leather apron, no class gear, no weapons. Fix every array or switch indexed by Attire so Worker does not go out of range.
+2. While a home has Building true, PlaceHouse also makes WorkersPerBuild = 2 figures with AdventurerFigure.CreateStaff(…, Attire.Worker, seed from the home seed and the worker index, label Obrero del gremio), children of the house object, so they disappear when the house is rebuilt at the next stage. Place them by the HouseLayout: one in front of the footprint near the door side, one at a side, each about 0.6 m outside the wall (or outside the foundation for the Foundation stage), facing the wall. No collider. Shops are not built by stages: no workers there.
+3. A small hammer in the right hand: handle and head boxes built with the ProceduralMesh / FurnitureKit helpers already used for held items (grep how a weapon is attached to Hand(0)); shared material, no collider.
+4. Hammering: each frame for workers within WorkerAnimReach = 80 m of the camera, set ArmOverride[0] to a swing on the x axis between about -100 and -40 degrees (up over the shoulder to down at chest height) with a period of HammerPeriod = 0.9 s and a per-worker phase offset, TorsoPitch about 8, then Tick(dt, wall point, false). Farther away, call SetLod(true) and do not animate. Keep the workers in a list on GuildBootstrap, cleaned when their house is destroyed.
+5. Add public int VisibleWorkers (count of live worker figures) for the tests.
+
+Test (Juego/Assets/Tests/PlayMode/TownPlayTests.cs; grep that file and SaveLoadTests for how a save with a home is built, e.g. Building = true): a save with one home at Foundation and Building true loads with VisibleWorkers == 2; after setting Building false and refreshing the town (the same call the existing tests use), VisibleWorkers == 0.
+
+After changing any signature, grep all its uses. Code and comments in English, on-screen text in Spanish. New balance-free constants with names.
+Final report, short: files changed, new constants with values, anything you were unsure about.

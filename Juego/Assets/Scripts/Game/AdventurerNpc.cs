@@ -9,13 +9,21 @@ using UnityEngine;
 // use NavMesh once the guild has real art and obstacles.
 public class AdventurerNpc : MonoBehaviour
 {
-    public enum State { Idle, ToCounter, Waiting, ToDoor, OnMission, Returning, ToHome, Home, Escorting, Chatting, Strolling, AskingPlot }
+    public enum State { Idle, ToCounter, Waiting, ToDoor, OnMission, Returning, ToHome, Home, Escorting, Chatting, Strolling, AskingPlot, Gathering }
     public State Current => state; // read-only, for the PlayMode tests
     public bool AtPlotSpot => state == State.AskingPlot && route.Count == 0 && transform.position == target;
+    public Vector3? GatherCenter => state == State.Gathering && gatherGroup != null ? gatherGroup.Center : (Vector3?)null; // read-only, for the PlayMode tests
     public enum Order { None, Mission, Party }
 
     public const float EscortDistance = 2.5f;
     public const float EscortCatchUpDistance = 8f;
+    public const float GatherChance = 0.15f;
+    public const int GatherFromHour = 7, GatherToHour = 20;
+    public const int GatherMaxSize = 5, GatherMaxGroups = 4;
+    public const float GatherSpotSpacing = 4f, GatherRingRadius = 1.1f;
+    public const float GatherLineMin = 4f, GatherLineMax = 8f;
+    public const float GatherStayMin = 30f, GatherStayMax = 90f;
+    public static float? GatherChanceOverride; // test hook
 
     const float Speed = 2.5f;
     const float RunSpeed = 7f;
@@ -72,7 +80,20 @@ public class AdventurerNpc : MonoBehaviour
     int strollPauseStop = -1;
     float strollPause;
     Vector3? strollFaceTarget;
-    bool strollBought, justStrolled, headingToEntrance;
+    bool strollBought, justStrolled, justGathered, headingToEntrance;
+    sealed class GatherGroup
+    {
+        public Vector3 Center;
+        public float BaseAngle;
+        public readonly List<AdventurerNpc> Members = new List<AdventurerNpc>();
+        public float LineTimer;
+        public AdventurerNpc LastSpeaker;
+    }
+    static readonly List<GatherGroup> gatherGroups = new List<GatherGroup>();
+    GatherGroup gatherGroup;
+    readonly Queue<Vector3> gatherRoute = new Queue<Vector3>();
+    float gatherStayLeft;
+    bool gatherWalkingOut, gatherArrived;
     AdventurerNpc chatPartner;
     bool chatLeader;
     ChatTone chatTone;
@@ -121,6 +142,23 @@ public class AdventurerNpc : MonoBehaviour
         strollBought = false;
     }
 
+    public static void ClearGatherings() => gatherGroups.Clear();
+
+    void LeaveGathering()
+    {
+        if (gatherGroup != null)
+        {
+            gatherGroup.Members.Remove(this);
+            if (gatherGroup.LastSpeaker == this) gatherGroup.LastSpeaker = null;
+            if (gatherGroup.Members.Count == 0) gatherGroups.Remove(gatherGroup);
+            gatherGroup = null;
+        }
+        gatherRoute.Clear();
+        gatherWalkingOut = false;
+        gatherArrived = false;
+        gatherStayLeft = 0f;
+    }
+
     // duration counts from reaching the gate (or the door when there is no gate); a party shares the same one to come back together.
     public string LastMissionName { get; private set; }
     public float RemainingMissionSeconds => !leaving && (state == State.ToDoor || state == State.OnMission) ? Mathf.Max(0f, wait) : 0f;
@@ -131,7 +169,9 @@ public class AdventurerNpc : MonoBehaviour
         CancelChat();
         ClearIdleWalk();
         ClearStroll();
+        LeaveGathering();
         justStrolled = false;
+        justGathered = false;
         Mission = mission;
         Party = party;
         leaving = false;
@@ -147,7 +187,9 @@ public class AdventurerNpc : MonoBehaviour
         CancelChat();
         ClearIdleWalk();
         ClearStroll();
+        LeaveGathering();
         justStrolled = false;
+        justGathered = false;
         Mission = mission;
         Party = party;
         leaving = false;
@@ -166,7 +208,9 @@ public class AdventurerNpc : MonoBehaviour
         CancelChat();
         ClearIdleWalk();
         ClearStroll();
+        LeaveGathering();
         justStrolled = false;
+        justGathered = false;
         Mission = null;
         Party = null;
         leaving = true;
@@ -180,6 +224,8 @@ public class AdventurerNpc : MonoBehaviour
         CancelChat();
         ClearIdleWalk();
         ClearStroll();
+        LeaveGathering();
+        justGathered = false;
         WalkThroughDoors(State.Waiting, spot);
     }
 
@@ -189,6 +235,8 @@ public class AdventurerNpc : MonoBehaviour
         CancelChat();
         ClearIdleWalk();
         ClearStroll();
+        LeaveGathering();
+        justGathered = false;
         WalkThroughDoors(State.AskingPlot, spot);
     }
 
@@ -200,11 +248,13 @@ public class AdventurerNpc : MonoBehaviour
         CancelChat();
         ClearIdleWalk();
         justStrolled = false;
+        justGathered = false;
         Vector3 dest = GuildHall.QueueSpot(Random.Range(-1.8f, 1.8f));
-        if (state == State.Strolling && InTown && guild != null)
+        if ((state == State.Strolling || state == State.Gathering) && InTown && guild != null)
         {
-            int plotId = strollActivePlotId;
+            int plotId = state == State.Strolling ? strollActivePlotId : -1;
             ClearStroll();
+            LeaveGathering();
             var suffix = GuildHall.Route(GuildHall.EntranceOutside, dest);
             suffix.Add(dest);
             QueueReturnFromStreet(plotId, suffix);
@@ -213,6 +263,7 @@ public class AdventurerNpc : MonoBehaviour
             return;
         }
         ClearStroll();
+        LeaveGathering();
         Walk(State.ToCounter, dest);
     }
 
@@ -227,6 +278,7 @@ public class AdventurerNpc : MonoBehaviour
         CancelChat();
         ClearIdleWalk();
         ClearStroll();
+        LeaveGathering();
         WalkThroughDoors(State.Returning, GuildHall.RandomReceptionSpot());
     }
 
@@ -235,7 +287,9 @@ public class AdventurerNpc : MonoBehaviour
         guild?.SayBack(this);
         CancelChat();
         ClearStroll();
+        LeaveGathering();
         justStrolled = false;
+        justGathered = false;
         if (guild != null && guild.HasGate)
         {
             ReturnToGuildFromGate(GateExitPoint());
@@ -252,7 +306,9 @@ public class AdventurerNpc : MonoBehaviour
         CancelChat();
         ClearIdleWalk();
         ClearStroll();
+        LeaveGathering();
         justStrolled = false;
+        justGathered = false;
         escortSlot = slot;
         turnBias = 0;
         route.Clear();
@@ -267,6 +323,7 @@ public class AdventurerNpc : MonoBehaviour
         if (state != State.Escorting) return;
         ClearIdleWalk();
         ClearStroll();
+        LeaveGathering();
         turnBias = 0;
         if (GuildHall.IsInBuilding(transform.position))
         {
@@ -291,7 +348,9 @@ public class AdventurerNpc : MonoBehaviour
         CancelChat();
         ClearIdleWalk();
         ClearStroll();
+        LeaveGathering();
         justStrolled = false;
+        justGathered = false;
         InTown = true;
         transform.position = startPos;
         SetShown(true);
@@ -380,7 +439,9 @@ public class AdventurerNpc : MonoBehaviour
     {
         CancelChat();
         ClearIdleWalk();
+        LeaveGathering();
         justStrolled = false;
+        justGathered = false;
         int plotId = state == State.Strolling ? strollActivePlotId : -1;
         ClearStroll();
         if (InTown && guild != null)
@@ -449,11 +510,16 @@ public class AdventurerNpc : MonoBehaviour
             : state == State.Escorting ? EscortFacingTarget()
             : state == State.Chatting && chatPartner != null ? chatPartner.transform.position
             : state == State.Strolling && strollPause > 0f ? strollFaceTarget
+            : state == State.Gathering && gatherGroup != null && !gatherWalkingOut && transform.position == target ? gatherGroup.Center
             : (Vector3?)null;
         figure.Tick(Time.deltaTime, face, inLine);
     }
 
-    void OnDestroy() => CancelChat();
+    void OnDestroy()
+    {
+        CancelChat();
+        LeaveGathering();
+    }
 
     void Step()
     {
@@ -471,6 +537,11 @@ public class AdventurerNpc : MonoBehaviour
         if (state == State.Strolling)
         {
             StepStrolling();
+            return;
+        }
+        if (state == State.Gathering)
+        {
+            StepGathering();
             return;
         }
         if (state == State.Home)
@@ -531,10 +602,16 @@ public class AdventurerNpc : MonoBehaviour
             if (wait > 0) return;
             if (state == State.Idle)
             {
-                if (!justStrolled && guild != null && !IsViewer && !guild.IsPreparedForOuting(Data) && !guild.GoesToBed(this)
-                    && Random.value < StrollChance && TryStartStroll())
+                bool canOutingIdle = !justStrolled && !justGathered && guild != null && !IsViewer
+                    && !guild.IsPreparedForOuting(Data) && !guild.GoesToBed(this);
+                float gatherChance = GatherChanceOverride ?? GatherChance;
+                if (canOutingIdle && CanGatherNow()
+                    && (gatherChance >= 1f || Random.value < gatherChance) && TryStartGathering())
+                    return;
+                if (canOutingIdle && Random.value < StrollChance && TryStartStroll())
                     return;
                 justStrolled = false;
+                justGathered = false;
                 GoToCounter();
             }
             else
@@ -778,6 +855,280 @@ public class AdventurerNpc : MonoBehaviour
             return;
         }
         if (!AdvanceStrollTarget()) FinishStroll();
+    }
+
+    bool IsRainOrStorm()
+    {
+        var g = guild?.Guild;
+        if (g == null) return false;
+        return g.Weather == Weather.Rain || g.Weather == Weather.Storm;
+    }
+
+    bool CanGatherNow()
+    {
+        var g = guild?.Guild;
+        if (g == null) return false;
+        double hour = g.Hour;
+        return hour >= GatherFromHour && hour < GatherToHour && !IsRainOrStorm();
+    }
+
+    static void PruneGatherGroups()
+    {
+        for (int i = gatherGroups.Count - 1; i >= 0; i--)
+        {
+            var group = gatherGroups[i];
+            group.Members.RemoveAll(m => !m || m.state != State.Gathering);
+            if (group.Members.Count == 0) gatherGroups.RemoveAt(i);
+        }
+    }
+
+    bool TryStartGathering()
+    {
+        var g = guild?.Guild;
+        if (g == null) return false;
+        PruneGatherGroups();
+
+        Adventurer partner = g.PartnerOf(Data);
+        GatherGroup partnerGroup = null, friendGroup = null, openGroup = null;
+        foreach (var group in gatherGroups)
+        {
+            if (group.Members.Count >= GatherMaxSize) continue;
+            bool hasRival = false, hasPartner = false, hasFriend = false;
+            foreach (var member in group.Members)
+            {
+                if (g.Affinity(Data, member.Data) <= Guild.RivalAffinity)
+                {
+                    hasRival = true;
+                    break;
+                }
+                if (partner != null && member.Data == partner) hasPartner = true;
+                else if (g.Affinity(Data, member.Data) >= Guild.FriendAffinity) hasFriend = true;
+            }
+            if (hasRival) continue;
+            if (hasPartner && partnerGroup == null) partnerGroup = group;
+            else if (hasFriend && friendGroup == null) friendGroup = group;
+            else if (openGroup == null) openGroup = group;
+        }
+
+        GatherGroup chosen = partnerGroup ?? friendGroup ?? openGroup;
+        if (chosen == null)
+        {
+            if (gatherGroups.Count >= GatherMaxGroups) return false;
+            if (!TryPickSquareSpot(out Vector3 center)) return false;
+            chosen = new GatherGroup
+            {
+                Center = center,
+                BaseAngle = Random.Range(0f, Mathf.PI * 2f),
+                LineTimer = Random.Range(GatherLineMin, GatherLineMax),
+            };
+            gatherGroups.Add(chosen);
+        }
+
+        BeginGathering(chosen);
+        return true;
+    }
+
+    void BeginGathering(GatherGroup group)
+    {
+        CancelChat();
+        ClearIdleWalk();
+        ClearStroll();
+        LeaveGathering();
+        route.Clear();
+        trail.Clear();
+
+        gatherGroup = group;
+        group.Members.Add(this);
+        gatherStayLeft = Random.Range(GatherStayMin, GatherStayMax);
+        gatherWalkingOut = true;
+        gatherArrived = false;
+        gatherRoute.Clear();
+        foreach (var p in GuildHall.Route(transform.position, GuildHall.EntranceOutside))
+            gatherRoute.Enqueue(p);
+        gatherRoute.Enqueue(GuildHall.EntranceOutside);
+
+        state = State.Gathering;
+        target = gatherRoute.Dequeue();
+    }
+
+    void FinishGathering()
+    {
+        LeaveGathering();
+        justGathered = true;
+        if (InTown)
+        {
+            GoTo(State.Returning, GuildHall.EntranceOutside);
+            route.Enqueue(GuildHall.EntranceCenter);
+        }
+        else
+        {
+            // Still inside the hall when interrupted: route back to Reception through interior doors.
+            Rest();
+        }
+    }
+
+    void StepGathering()
+    {
+        if (gatherGroup == null) { FinishGathering(); return; }
+        if (guild != null && guild.GoesToBed(this)) { GoHome(); return; }
+        if (IsRainOrStorm()) { FinishGathering(); return; }
+
+        if (gatherWalkingOut)
+        {
+            float speed = RemainingDistance(target, gatherRoute) > RunBeyondMetres ? RunSpeed : Speed;
+            transform.position = Vector3.MoveTowards(transform.position, target, speed * Time.deltaTime);
+            if (transform.position != target) return;
+            if (FlatDistance(target, GuildHall.EntranceCenter) < 0.05f) InTown = true;
+            if (gatherRoute.Count > 0)
+            {
+                target = gatherRoute.Dequeue();
+                return;
+            }
+            gatherWalkingOut = false;
+            target = GatherSlotFor(gatherGroup, this);
+            return;
+        }
+
+        target = GatherSlotFor(gatherGroup, this);
+        if (transform.position != target)
+            transform.position = Vector3.MoveTowards(transform.position, target, Speed * Time.deltaTime);
+        if (!gatherArrived && transform.position == target)
+            gatherArrived = true;
+        if (!gatherArrived) return;
+
+        // First arrived member advances the group's speech timer so it ticks once per group per frame.
+        AdventurerNpc driver = null;
+        int arrivedCount = 0;
+        for (int i = 0; i < gatherGroup.Members.Count; i++)
+        {
+            var m = gatherGroup.Members[i];
+            if (m != null && m.state == State.Gathering && m.gatherArrived)
+            {
+                if (driver == null) driver = m;
+                arrivedCount++;
+            }
+        }
+        if (driver == this && arrivedCount >= 2)
+        {
+            gatherGroup.LineTimer -= Time.deltaTime;
+            if (gatherGroup.LineTimer <= 0f)
+            {
+                gatherGroup.LineTimer = Random.Range(GatherLineMin, GatherLineMax);
+                SpeakInGathering(gatherGroup);
+            }
+        }
+
+        gatherStayLeft -= Time.deltaTime;
+        if (gatherStayLeft <= 0f) FinishGathering();
+    }
+
+    static Vector3 GatherSlotFor(GatherGroup group, AdventurerNpc member)
+    {
+        int count = Mathf.Max(1, group.Members.Count);
+        int index = Mathf.Max(0, group.Members.IndexOf(member));
+        float angle = group.BaseAngle + (Mathf.PI * 2f * index) / count;
+        return new Vector3(
+            group.Center.x + Mathf.Cos(angle) * GatherRingRadius,
+            1f,
+            group.Center.z + Mathf.Sin(angle) * GatherRingRadius);
+    }
+
+    void SpeakInGathering(GatherGroup group)
+    {
+        if (guild == null || group == null) return;
+        var arrived = new List<AdventurerNpc>(group.Members.Count);
+        for (int i = 0; i < group.Members.Count; i++)
+        {
+            var m = group.Members[i];
+            if (m != null && m.state == State.Gathering && m.gatherArrived) arrived.Add(m);
+        }
+        if (arrived.Count < 2) return;
+
+        int speakerIdx = Random.Range(0, arrived.Count);
+        if (arrived[speakerIdx] == group.LastSpeaker)
+            speakerIdx = (speakerIdx + Random.Range(1, arrived.Count)) % arrived.Count;
+        var speaker = arrived[speakerIdx];
+        int listenerIdx = (speakerIdx + Random.Range(1, arrived.Count)) % arrived.Count;
+        var listener = arrived[listenerIdx];
+        group.LastSpeaker = speaker;
+
+        ChatTone tone = guild.RollChatTone(speaker.Data, listener.Data);
+        guild.RecordGatheringChat(speaker, listener, tone);
+        guild.SaySmallTalk(speaker, tone, listener.Data.Name);
+    }
+
+    // shortcut: the square's size and its well, benches and lamps are copied from Furniture.Square by hand; if that layout changes,
+    // update these numbers (or have Furniture.Square expose its obstacles).
+    static bool TryPickSquareSpot(out Vector3 center)
+    {
+        Vector3 door = GuildHall.EntranceCenter;
+        float doorX = door.x, doorZ = door.z;
+        float shiftZ = doorZ + 10f;
+        float plazaCenterZ = -19.2f + shiftZ;
+        float plazaNorthZ = plazaCenterZ + 5.0f;
+        float plazaSouthZ = plazaCenterZ - 5.0f;
+        float roadHalf = GuildBootstrap.MainRoadWidth * 0.5f;
+
+        const float EdgeMargin = GatherRingRadius + 0.3f;
+        float minX = -9.0f + EdgeMargin;
+        float maxX = 9.0f - EdgeMargin;
+        float minZ = plazaSouthZ + EdgeMargin;
+        float maxZ = plazaNorthZ - EdgeMargin;
+
+        var candidates = new List<Vector3>();
+        for (float x = minX; x <= maxX + 0.01f; x += 0.5f)
+        {
+            for (float z = minZ; z <= maxZ + 0.01f; z += 0.5f)
+            {
+                var p = new Vector3(x, 1f, z);
+                if (!IsSquareSpotFree(p, plazaCenterZ, plazaNorthZ, plazaSouthZ, doorX, roadHalf)) continue;
+                bool farEnough = true;
+                for (int i = 0; i < gatherGroups.Count; i++)
+                {
+                    if (FlatDistance(p, gatherGroups[i].Center) < GatherSpotSpacing)
+                    {
+                        farEnough = false;
+                        break;
+                    }
+                }
+                if (farEnough) candidates.Add(p);
+            }
+        }
+        if (candidates.Count == 0)
+        {
+            center = Vector3.zero;
+            return false;
+        }
+        center = candidates[Random.Range(0, candidates.Count)];
+        return true;
+    }
+
+    static bool IsSquareSpotFree(Vector3 p, float plazaCenterZ, float plazaNorthZ, float plazaSouthZ, float doorX, float roadHalf)
+    {
+        Vector2 pt = new Vector2(p.x, p.z);
+        if (DistancePointToSegment2D(pt, new Vector2(doorX, plazaNorthZ), new Vector2(0f, plazaSouthZ)) < 1.7f + GatherRingRadius + 0.1f)
+            return false;
+        if (Vector2.Distance(pt, new Vector2(-5.5f, plazaCenterZ + 1.8f)) < 2.6f) return false;
+        if (Vector2.Distance(pt, new Vector2(-5.5f, plazaCenterZ + 2.9f)) < 2.2f) return false;
+        if (Vector2.Distance(pt, new Vector2(-3.2f, plazaCenterZ - 2.4f)) < 2.2f) return false;
+        if (Vector2.Distance(pt, new Vector2(5.6f, plazaCenterZ - 0.4f)) < 2.2f) return false;
+        if (Vector2.Distance(pt, new Vector2(7.3f, plazaCenterZ + 0.8f)) < 1.8f) return false;
+        if (Vector2.Distance(pt, new Vector2(7.6f, plazaCenterZ - 0.4f)) < 1.8f) return false;
+        if (Vector2.Distance(pt, new Vector2(-9.2f, plazaCenterZ + 0.2f)) < 1.8f) return false;
+        if (Vector2.Distance(pt, new Vector2(9.2f, plazaCenterZ + 0.2f)) < 1.8f) return false;
+        if (Vector2.Distance(pt, new Vector2(-8.6f, plazaCenterZ - 4.4f)) < 1.8f) return false;
+        if (Vector2.Distance(pt, new Vector2(8.6f, plazaCenterZ - 4.4f)) < 1.8f) return false;
+        if (Vector2.Distance(pt, new Vector2(-(roadHalf + 0.45f), plazaCenterZ - 5.4f)) < 1.8f) return false;
+        return true;
+    }
+
+    static float DistancePointToSegment2D(Vector2 p, Vector2 a, Vector2 b)
+    {
+        Vector2 ab = b - a;
+        float lenSq = ab.sqrMagnitude;
+        if (lenSq < 1e-6f) return Vector2.Distance(p, a);
+        float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / lenSq);
+        return Vector2.Distance(p, a + ab * t);
     }
 
     bool IsWalkOrIdleState() => shown && (state == State.Idle || state == State.ToCounter || state == State.ToDoor

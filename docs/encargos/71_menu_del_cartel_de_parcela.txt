@@ -1,0 +1,22 @@
+Task 71: E at a free plot's sale sign opens a small menu to switch the plot between house and shop.
+
+Read CLAUDE.md first. Do NOT run any program: no Unity, no tests, no dotnet, no python, no scripts, no git add / commit. Only read, search and edit files.
+
+Today the switch is hidden: town panel open (I), look at a free plot, press T (GuildBootstrap.Town.cs TownKeys, about line 995). The author could not find it. Keep that T path as it is.
+
+Read only:
+- Juego/Assets/Scripts/Game/GuildBootstrap.ShopMenu.cs whole (163 lines): copy its pattern (reach check, open/close, E or Esc closes, cursor unlock, drawn with GUI without pausing). grep where ShopMenuOpen and its draw method are called in GuildBootstrap.cs and hook the new menu the same way, right after it.
+- Juego/Assets/Scripts/Game/Territory.cs: SaleSignFor (line 103), RefreshSign, the sign texts near line 36.
+- GuildBootstrap.Town.cs: TownKeys T branch (about 995-1010) and PlotPrice(Territory.Plot) (about 958).
+
+Behaviour:
+1. New partial file Juego/Assets/Scripts/Game/GuildBootstrap.PlotSign.cs. The Boss within PlotSignReach = 2.5 m (horizontal) of a free plot's sale sign (SaleSignFor root position; the plot not taken) presses E: a small window opens. Same guard as the shop menu so E at the gate, the counter with a note, the boss chair or in build mode keeps doing what it does now.
+2. Window text, Spanish: title Parcela {n} ({district}); line Para casa · {price} or Para tienda · {price} (price from PlotPrice(plot)). One button with its key: Cambiar a parcela de tienda (E) when it is for a house, Cambiar a parcela de casa (E) when it is for a shop. Below: Cerrar (Esc).
+3. The button (or E while the window is open) does exactly what the T branch does: SetPlotUse, territory.RefreshSign, the same log line, Save. The window stays open and shows the new use and price, so pressing E again switches back. Esc closes. Walking out of reach or the plot getting taken closes it.
+4. While the Boss stands in reach and no window is open, show a short hint like the other E prompts in the HUD if there is a shared prompt helper (grep how the shop door or the gate shows its E hint); if there is none, skip the hint.
+5. Add public bool PlotSignMenuShown for the tests.
+
+Test (Juego/Assets/Tests/PlayMode/TownPlayTests.cs, follow the existing helpers there): put the Boss next to a free plot's sign, Press(Key.E), assert PlotSignMenuShown; Press(Key.E), assert guild.IsBusiness(plan id) is true; Press(Key.E) again, assert false; Press(Key.Escape), assert the menu is closed.
+
+After changing any signature, grep all its uses. Code and comments in English, on-screen text in Spanish.
+Final report, short: files changed, new constants, anything you were unsure about.

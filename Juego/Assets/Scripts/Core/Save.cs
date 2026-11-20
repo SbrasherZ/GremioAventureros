@@ -253,7 +253,13 @@ namespace AdventurersGuild.Core
         // 28: couples (Guild.Couples); older saves load none.
         // 29: missions in flight (SaveData.Away); older saves load none (their in-flight missions were put back on Board).
         // 30: HomeData.BuildStartDay; older saves start any in-progress build at load time.
-        public const int Version = 30;
+        // 31: starting guild hall grew from 12 x 8 m to 18 x 12 m; placements in the old rooms move with their room.
+        public const int Version = 31;
+        static readonly CellRect OldReception = new CellRect(-6, -4, 6, 4);
+        static readonly CellRect OldClassRoom = new CellRect(-14, -4, -6, 4);
+        static readonly CellRect OldBossOffice = new CellRect(6, -4, 13, 2);
+        static readonly CellRect OldBossQuarters = new CellRect(6, 2, 13, 7);
+        static readonly CellRect OldStorage = new CellRect(-3, 4, 2, 8);
         const double OldDaySeconds = 600;
         // In netstandard and Mono: no extra package, and it handles nullables and lists. Enums are written as numbers.
         static readonly DataContractJsonSerializer Serializer = new DataContractJsonSerializer(typeof(SaveData));
@@ -364,9 +370,20 @@ namespace AdventurersGuild.Core
                 foreach (var h in data.Homes ?? new List<HomeData>())
                     if (h != null) h.BuildStartDay = h.Building && !h.IsShop && h.Stage < HomeStage.Manor ? loadDay : 0;
             }
+            if (data.Version < 31)
+                foreach (var p in data.Placements ?? new List<PlacementData>())
+                {
+                    if (InOldRoom(OldReception, p.X, p.Z)) continue;
+                    if (InOldRoom(OldClassRoom, p.X, p.Z)) p.X -= 3f;
+                    else if (InOldRoom(OldBossOffice, p.X, p.Z) || InOldRoom(OldBossQuarters, p.X, p.Z)) p.X += 3f;
+                    else if (InOldRoom(OldStorage, p.X, p.Z)) p.Z += 4f;
+                }
             data.Version = Version;
             return data;
         }
+
+        static bool InOldRoom(CellRect r, float x, float z) =>
+            x >= r.XMin && x <= r.XMax && z >= r.ZMin && z <= r.ZMax;
 
         // Stable across runs and platforms: the same old placement always becomes the same variant. Positions are on a 0.5 m grid.
         public static int SeedFromPosition(float x, float z)

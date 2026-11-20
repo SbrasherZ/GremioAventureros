@@ -1,0 +1,23 @@
+Task 73: the guild reception grows from 12 x 8 m to 18 x 12 m.
+
+Read CLAUDE.md first. Do NOT run any program: no Unity, no tests, no dotnet, no python, no scripts, no git add / commit. Only read, search and edit files.
+
+Read only:
+- Juego/Assets/Scripts/Core/GuildPlan.cs: Starting() (about line 622) and how doors between rooms are made (grep Door and Add).
+- Juego/Assets/Scripts/Core/Save.cs: Version (line 256), the migration block (about 300-368), PlacementData (178).
+- Juego/Assets/Scripts/Game/GuildHall.cs: ApplyPlan (about 236-345), to see which spots come from the plan.
+
+Change:
+1. GuildPlan.Starting(), in metres (CellRect xMin, zMin, xMax, zMax). The entrance wall z = -4 does not move, so the square, the road and the gate stay where they are:
+   - Reception (-6,-4,6,4) becomes (-9,-4,9,8).
+   - ClassRoom (-14,-4,-6,4) becomes (-17,-4,-9,4).
+   - BossOffice (6,-4,13,2) becomes (9,-4,16,2).
+   - BossQuarters (6,2,13,7) becomes (9,2,16,7).
+   - Storage (-3,4,2,8) becomes (-3,8,2,12).
+   Keep the same doors between the same rooms (the counter stands in front of the Storage door, as now).
+2. Hard-coded coordinates: grep Juego/Assets/Scripts/Game (GuildHall.cs, Furniture*.cs, GuildBootstrap*.cs, AdventurerNpc.cs) for literal positions that assumed the old rooms (values like 6, -6, 4, 7, 8, 13, -14 used as hall x or z, a Boss spawn, waiting spots, a camera spot). Derive them from the plan or move them by the same offset as their room. Report each one you changed.
+3. Save version 30 -> 31. Migration, in the Core, for data.Version < 31: each PlacementData whose (X, Z) lies inside an OLD room rect moves with that room: old ClassRoom X -= 3; old BossOffice or BossQuarters X += 3; old Storage Z += 4; old Reception unchanged. Keep the old rects as named constants next to the migration.
+4. Tests: grep Juego/Assets/Tests (GuildPlanTests.cs, FurnitureTests.cs, PlayMode/GuildHallTests.cs, GuildGateTests.cs, any test that puts the Boss at fixed hall coordinates) and update expectations that encode the old sizes. Only change an expectation when it encodes the old layout; list each one. Add one save test in Juego/Assets/Tests/SaveTests.cs: a version 30 save with one placement in the old ClassRoom (x -10, z 0), one in the old Storage (x 0, z 6) and one in the Reception (x 0, z 0) loads at (-13, 0), (0, 10) and (0, 0).
+
+After changing any signature, grep all its uses. Code and comments in English, on-screen text in Spanish.
+Final report, short: files changed, every hard-coded coordinate and test expectation changed, anything you were unsure about.

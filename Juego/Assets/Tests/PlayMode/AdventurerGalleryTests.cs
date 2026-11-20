@@ -143,7 +143,7 @@ public class AdventurerGalleryTests : GuildSceneFixture
         yield return new WaitForSeconds(14);
         Time.timeScale = 0;
         yield return null;
-        Save(Shot("hall_walking", new Vector3(-4.2f, 1.9f, -2.6f), new Vector3(1.5f, 1.2f, 1.5f), 55, 1600, 900), "hall_1_walking");
+        Save(Shot("hall_walking", new Vector3(-4.2f, 1.9f, -2.6f), new Vector3(1.5f, 1.2f, 3.5f), 55, 1600, 900), "hall_1_walking");
         Save(Shot("hall_low", new Vector3(4.5f, 1.6f, -3.1f), new Vector3(-2.0f, 1.1f, 0.5f), 55, 1600, 900), "hall_2_among_them");
 
         // The party is arranged, not hoped for: four viewers send their adventurers with !grupo to a rank F dungeon kept on the board
@@ -175,15 +175,15 @@ public class AdventurerGalleryTests : GuildSceneFixture
         yield return new WaitForSeconds(4); // they reach their places in the line
         Time.timeScale = 0;
         yield return null;
-        Save(Shot("party_counter", new Vector3(1.2f, 1.75f, -2.2f), new Vector3(-1.0f, 1.1f, 1.5f), 50, 1600, 900), "hall_3_party_at_counter");
-        Save(Shot("party_receptionist", new Vector3(1.8f, 1.85f, 3.1f), new Vector3(-1.2f, 1.0f, 0.2f), 58, 1600, 900), "hall_4_party_from_the_desk");
-        Save(Shot("receptionist", new Vector3(-0.4f, 1.6f, -0.5f), new Vector3(GuildHall.ReceptionistSpot.x, 1.35f, GuildHall.ReceptionistSpot.z), 45, 1200, 900), "hall_5_receptionist");
+        Save(Shot("party_counter", new Vector3(1.2f, 1.75f, 1.8f), new Vector3(-1.0f, 1.1f, 5.5f), 50, 1600, 900), "hall_3_party_at_counter");
+        Save(Shot("party_receptionist", new Vector3(1.8f, 1.85f, 7.1f), new Vector3(-1.2f, 1.0f, 4.2f), 58, 1600, 900), "hall_4_party_from_the_desk");
+        Save(Shot("receptionist", new Vector3(-0.4f, 1.6f, 3.5f), new Vector3(GuildHall.ReceptionistSpot.x, 1.35f, GuildHall.ReceptionistSpot.z), 45, 1200, 900), "hall_5_receptionist");
         // The same hall in the evening and at night: the sun and the ambient light change with the day, the lamps grow stronger.
         foreach (var (at, name) in new[] { (19.5, "hall_6_evening"), (0.0, "hall_7_night") })
         {
             Game.Guild.DayTime = Guild.TimeAt(at);
             yield return null;
-            Save(Shot(name, new Vector3(-4.2f, 1.9f, -2.6f), new Vector3(1.5f, 1.2f, 1.5f), 55, 1600, 900), name);
+            Save(Shot(name, new Vector3(-4.2f, 1.9f, -2.6f), new Vector3(1.5f, 1.2f, 3.5f), 55, 1600, 900), name);
         }
         Time.timeScale = 1;
         Assert.IsEmpty(problems, string.Join("\n", problems));

@@ -29,6 +29,9 @@ public partial class GuildBootstrap
     }
 
     const float TownCheckSeconds = 3, PlotPaintReach = 30f;
+    const int WorkersPerBuild = 2;
+    const float WorkerAnimReach = 80f, HammerPeriod = 0.9f, HammerUpAngle = -100f, HammerDownAngle = -40f;
+    const float WorkerTorsoPitch = 8f, WorkerWallOffset = 0.6f, WorkerDoorSideOffset = 1.15f;
     const float PlotAskPatience = 180f;
     const double PlotAskCooldownDays = 2.0, PlotTimeoutCooldownDays = 1.0;
     Territory territory;
@@ -36,6 +39,14 @@ public partial class GuildBootstrap
     readonly Dictionary<Adventurer, (GameObject tent, int pitch)> tents = new Dictionary<Adventurer, (GameObject, int)>();
     readonly Dictionary<Home, (GameObject house, HomeStage stage, bool building, int seed)> houses = new Dictionary<Home, (GameObject, HomeStage, bool, int)>();
     readonly Dictionary<Home, Adventurer> houseOwners = new Dictionary<Home, Adventurer>();
+    struct BuildWorker
+    {
+        public GameObject House;
+        public AdventurerFigure Figure;
+        public Vector3 WallPoint;
+        public float PhaseOffset;
+    }
+    readonly List<BuildWorker> workers = new List<BuildWorker>();
     readonly List<Renderer> windows = new List<Renderer>();
     readonly HashSet<Adventurer> waitingMaterials = new HashSet<Adventurer>();
     int waitingMaterialsDay = -1;
@@ -52,6 +63,7 @@ public partial class GuildBootstrap
 
     // Read-only view for the PlayMode tests.
     public IReadOnlyDictionary<Home, (GameObject house, HomeStage stage, bool building, int seed)> Houses => houses;
+    public int VisibleWorkers => workers.Count(w => w.Figure && w.Figure.Visible);
     public GameObject TentOf(Adventurer a) => tents.TryGetValue(a, out var t) ? t.tent : null;
 
     void BuildSquare()
@@ -68,6 +80,7 @@ public partial class GuildBootstrap
             ShopForHomes();
             RefreshTown();
         }
+        TickWorkers();
         // Windows light up in the evening and stay lit through the night.
         bool lit = guild.Hour >= 19 || guild.Hour < 6.5;
         if (lit == windowsLit) return;
@@ -479,6 +492,7 @@ public partial class GuildBootstrap
             Destroy(house);
             houses.Remove(h);
             houseOwners.Remove(h);
+            workers.RemoveAll(w => w.House == house || !w.Figure);
             changed = true;
         }
         if (ready)
@@ -556,7 +570,69 @@ public partial class GuildBootstrap
                 box.size = new Vector3(rect.maxX - rect.minX, rect.height, rect.maxZ - rect.minZ);
             }
         }
+        if (h.Building) SpawnBuildWorkers(go, h, Furniture.Layout(h.Seed, h.Stage, plot.District));
         return go;
+    }
+
+    void SpawnBuildWorkers(GameObject house, Home h, Furniture.HouseLayout L)
+    {
+        float wallPad = h.Stage == HomeStage.Foundation ? 0.08f : 0f;
+        float frontEdge = L.Front - wallPad;
+        float doorSide = L.DoorX >= 0f ? -1f : 1f;
+        float minFrontX = L.X - L.W * 0.5f + 0.5f + (L.FrontWingW > 0f && (L.FrontWings == -1 || L.FrontWings == 2) ? L.FrontWingW + 0.4f : 0f);
+        float maxFrontX = L.X + L.W * 0.5f - 0.5f - (L.FrontWingW > 0f && (L.FrontWings == 1 || L.FrontWings == 2) ? L.FrontWingW + 0.4f : 0f);
+        if (minFrontX > maxFrontX) minFrontX = maxFrontX = L.X + L.DoorX;
+        float frontX = Mathf.Clamp(L.X + L.DoorX + doorSide * WorkerDoorSideOffset, minFrontX, maxFrontX);
+        float side = L.WingW > 0f ? -L.WingSide : (L.X >= 0f ? -1f : 1f);
+        float sideWallX = L.X + side * (L.W * 0.5f + wallPad);
+
+        var spots = new (Vector3 pos, Vector3 wall)[]
+        {
+            (new Vector3(frontX, 1f, frontEdge - WorkerWallOffset), new Vector3(frontX, 1f, frontEdge)),
+            (new Vector3(sideWallX + side * WorkerWallOffset, 1f, L.Z), new Vector3(sideWallX, 1f, L.Z)),
+        };
+        for (int i = 0; i < WorkersPerBuild; i++)
+        {
+            int workerSeed = unchecked(h.Seed * 31 + i);
+            var root = new GameObject("Obrero del gremio").transform;
+            root.SetParent(house.transform, false);
+            root.localPosition = spots[i].pos;
+            var fig = AdventurerFigure.CreateStaff(root, Attire.Worker, workerSeed, "Obrero del gremio");
+            fig.HoldHammer();
+            fig.TorsoPitch = WorkerTorsoPitch;
+            fig.ArmOverride[0] = new Vector3(HammerDownAngle, 0f, 0f);
+            Vector3 wallWorld = house.transform.TransformPoint(spots[i].wall);
+            Vector3 dir = wallWorld - root.position;
+            fig.FaceNow(Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg);
+            float phaseOffset = ((workerSeed & 0x7fffffff) % 1000) * 0.001f * HammerPeriod;
+            workers.Add(new BuildWorker { House = house, Figure = fig, WallPoint = wallWorld, PhaseOffset = phaseOffset });
+        }
+    }
+
+    void TickWorkers()
+    {
+        if (workers.Count == 0) return;
+        var view = cam ? cam : Camera.main ? Camera.main.transform : null;
+        Vector3 camPos = view ? view.position : Vector3.zero;
+        float reachSqr = WorkerAnimReach * WorkerAnimReach;
+        float dt = Time.deltaTime;
+        float now = Time.time;
+        for (int i = workers.Count - 1; i >= 0; i--)
+        {
+            var w = workers[i];
+            if (!w.Figure) { workers.RemoveAt(i); continue; }
+            if (view && (w.Figure.transform.position - camPos).sqrMagnitude > reachSqr)
+            {
+                w.Figure.SetLod(true);
+                continue;
+            }
+            w.Figure.SetLod(false);
+            float cycle = Mathf.Repeat((now + w.PhaseOffset) / HammerPeriod, 1f);
+            float swing = 0.5f - 0.5f * Mathf.Cos(cycle * Mathf.PI * 2f);
+            w.Figure.ArmOverride[0] = new Vector3(Mathf.Lerp(HammerUpAngle, HammerDownAngle, swing), 0f, 0f);
+            w.Figure.TorsoPitch = WorkerTorsoPitch;
+            w.Figure.Tick(dt, w.WallPoint, false);
+        }
     }
 
     // A house's plot is on the map a moment after loading (Territory lays them out): until then its owner stays up.
@@ -839,6 +915,7 @@ public partial class GuildBootstrap
         tents.Clear();
         houses.Clear();
         houseOwners.Clear();
+        workers.Clear();
         windows.Clear();
     }
 
@@ -992,20 +1069,22 @@ public partial class GuildBootstrap
         return plot != null ? guild.Homes.Find(h => h.Plot == plot.PlanId && !h.IsShop) : null;
     }
 
+    void TogglePlotUse(Territory.Plot target)
+    {
+        if (target == null || guild == null || !HasTerritory()) return;
+        bool nextUse = !guild.IsBusiness(target.PlanId);
+        if (!guild.SetPlotUse(target.PlanId, nextUse)) return;
+        territory.RefreshSign(target.PlanId);
+        Log($"Parcela {target.PlanId + 1} ({DisplayText.Of(target.District)}): para {(nextUse ? "negocio" : "casa")} ({Currency.Format(PlotPrice(target))})", LogTab.Town);
+        Save();
+    }
+
     void TownKeys(Keyboard keyboard)
     {
         if (keyboard.iKey.wasPressedThisFrame) { showTown = !showTown; showReports = showWall = false; }
         if (!showTown) return;
         if (keyboard.tKey.wasPressedThisFrame && LookedAtFreePlot() is Territory.Plot target)
-        {
-            bool nextUse = !guild.IsBusiness(target.PlanId);
-            if (guild.SetPlotUse(target.PlanId, nextUse))
-            {
-                territory.RefreshSign(target.PlanId);
-                Log($"Parcela {target.PlanId + 1} ({DisplayText.Of(target.District)}): para {(nextUse ? "negocio" : "casa")} ({Currency.Format(PlotPrice(target))})", LogTab.Town);
-                Save();
-            }
-        }
+            TogglePlotUse(target);
         var rows = ResourceRows();
         townRow = Mathf.Clamp(townRow + (keyboard.downArrowKey.wasPressedThisFrame ? 1 : keyboard.upArrowKey.wasPressedThisFrame ? -1 : 0), 0, rows.Count + 1);
         int change = keyboard.rightArrowKey.wasPressedThisFrame ? 1 : keyboard.leftArrowKey.wasPressedThisFrame ? -1 : 0;

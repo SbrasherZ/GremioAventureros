@@ -597,6 +597,116 @@ public class TownPlayTests : GuildSceneFixture
             "boundary must still stop the Boss outside the open bands");
     }
 
+    [UnityTest, Timeout(60000)]
+    public IEnumerator BossCanSwitchAFreePlotBetweenHouseAndShopAtItsSaleSign()
+    {
+        yield return null;
+        var guild = Game.Guild;
+        var plot = Territory.Plots[0];
+        var sign = Territory.SaleSignFor(plot.PlanId);
+        Assert.IsNotNull(sign, "free plot must have a sale sign");
+        Assert.IsFalse(guild.IsBusiness(plot.PlanId), "free plot starts as a house plot");
+
+        PutBossAt(sign.transform.position + new Vector3(0f, 1.1f, 0f) + plot.FacingDirection * 1.5f);
+        yield return null;
+
+        yield return Press(Key.E);
+        Assert.IsTrue(Game.PlotSignMenuShown, "E near a free plot's sale sign must open the plot sign menu");
+
+        yield return Press(Key.E);
+        Assert.IsTrue(guild.IsBusiness(plot.PlanId), "pressing E in the plot sign menu must switch the plot to shop");
+        Assert.IsTrue(Game.PlotSignMenuShown, "switching use keeps the plot sign menu open");
+
+        yield return Press(Key.E);
+        Assert.IsFalse(guild.IsBusiness(plot.PlanId), "pressing E again must switch the plot back to house");
+        Assert.IsTrue(Game.PlotSignMenuShown, "switching back keeps the plot sign menu open");
+
+        yield return Press(Key.Escape);
+        Assert.IsFalse(Game.PlotSignMenuShown, "Escape must close the plot sign menu");
+    }
+
+    [UnityTest, Timeout(60000)]
+    public IEnumerator HomeUnderConstructionShowsTwoWorkersUntilBuildEnds()
+    {
+        var save = new SaveData
+        {
+            Version = SaveFormat.Version,
+            Copper = 500,
+            Day = 1,
+            Adventurers = Enumerable.Range(0, 8).Select(i => new AdventurerData { Name = $"Vecino {i}", Class = (AdventurerClass)i, Level = 1 }).ToList(),
+            Homes = new List<HomeData> { new HomeData { Owner = 0, Plot = 0, Stage = HomeStage.Foundation, Building = true, BuildStartDay = 1, Seed = 5 } },
+        };
+        Saves.Json = SaveFormat.Write(save);
+        yield return BootScene();
+
+        yield return Until(() => Game.VisibleWorkers > 0, 10, "the workers on the plot"); // the plots are laid out a moment after loading
+        Assert.AreEqual(2, Game.VisibleWorkers, "a home at Foundation with Building true must load with 2 workers");
+        var home = Game.Guild.Homes.Single();
+        home.Building = false;
+        Game.RefreshTown();
+        yield return null;
+        Assert.AreEqual(0, Game.VisibleWorkers, "workers must be removed after Building becomes false and RefreshTown runs");
+    }
+
+    [UnityTest, Timeout(120000)]
+    public IEnumerator GuildNpcsGatherOnTheSquareInClearAfternoonWeatherAndLeaveOnTime()
+    {
+        var guild = Game.Guild;
+        guild.Day = 1;
+        guild.DayTime = Guild.TimeAt(15);
+        guild.WeatherToday = new WeatherDay { Cover = 0, Front = false };
+        Assert.AreEqual(Weather.Clear, guild.Weather);
+
+        float plazaCenterZ = -19.2f + (GuildHall.EntranceCenter.z + 10f);
+        float plazaNorthZ = plazaCenterZ + 5.0f;
+        float plazaSouthZ = plazaCenterZ - 5.0f;
+
+        AdventurerNpc[] gatherers = null;
+        try
+        {
+            AdventurerNpc.GatherChanceOverride = 1f;
+            Time.timeScale = TimeScale;
+
+            yield return Until(() =>
+            {
+                if (Game.GatheringCount < 2) return false;
+                var current = Npcs().Where(n => n.Current == State.Gathering).ToArray();
+                return current.All(n => n.GatherCenter is Vector3 c
+                    && Vector2.Distance(new Vector2(n.transform.position.x, n.transform.position.z), new Vector2(c.x, c.z)) <= 3f);
+            }, 60f, "at least 2 NPCs gathering within 3 m of their group centre");
+
+            gatherers = Npcs().Where(n => n.Current == State.Gathering).ToArray();
+            Assert.GreaterOrEqual(gatherers.Length, 2, "expected at least 2 gathering NPCs");
+            Assert.AreEqual(gatherers.Length, Game.GatheringCount);
+
+            var groupCounts = new Dictionary<Vector3, int>();
+            foreach (var npc in gatherers)
+            {
+                Assert.IsTrue(npc.GatherCenter.HasValue, $"{npc.name} missing GatherCenter");
+                Vector3 c = npc.GatherCenter.Value;
+                Assert.GreaterOrEqual(c.x, -9f, $"group centre {c} west of square");
+                Assert.LessOrEqual(c.x, 9f, $"group centre {c} east of square");
+                Assert.GreaterOrEqual(c.z, plazaSouthZ, $"group centre {c} south of square");
+                Assert.LessOrEqual(c.z, plazaNorthZ, $"group centre {c} north of square");
+                float dist = Vector2.Distance(new Vector2(npc.transform.position.x, npc.transform.position.z), new Vector2(c.x, c.z));
+                Assert.LessOrEqual(dist, 3f, $"{npc.name} too far from group centre {c} ({dist:F2} m)");
+                groupCounts[c] = (groupCounts.TryGetValue(c, out int n) ? n : 0) + 1;
+            }
+            Assert.LessOrEqual(groupCounts.Count, AdventurerNpc.GatherMaxGroups, "too many gathering groups");
+            foreach (var kv in groupCounts)
+                Assert.LessOrEqual(kv.Value, AdventurerNpc.GatherMaxSize, $"group at {kv.Key} exceeded max size");
+
+            AdventurerNpc.GatherChanceOverride = null;
+            yield return Until(() => gatherers.All(n => !n || n.Current != State.Gathering),
+                AdventurerNpc.GatherStayMax + 30f, "gathering NPCs to leave within GatherStayMax plus walk");
+        }
+        finally
+        {
+            AdventurerNpc.GatherChanceOverride = null;
+            Time.timeScale = 1;
+        }
+    }
+
     static bool PointInQuad(Vector2 p, Vector3[] corners)
     {
         bool pos = false, neg = false;

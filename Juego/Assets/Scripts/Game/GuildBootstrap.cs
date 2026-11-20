@@ -105,6 +105,7 @@ public partial class GuildBootstrap : MonoBehaviour
     void Start()
     {
         Paused = false;
+        AdventurerNpc.ClearGatherings();
         GameSettings.Apply();
         if (Camera.main) Destroy(Camera.main.gameObject);
 
@@ -199,6 +200,7 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         foreach (var a in guild.Adventurers)
         {
+            // shortcut: gatherings are not saved, a reload sends them back to the hall
             var npc = Spawn(a); // loaded adventurers start idle in Reception unless resumed away below
             if (awayByAdventurer.TryGetValue(a, out var npcs))
                 npcs.Add(npc);
@@ -322,6 +324,7 @@ public partial class GuildBootstrap : MonoBehaviour
     // Starts over in place: the scene stays; the guild, its NPCs and its buildings go, and the hall is built anew in another style.
     void NewGame()
     {
+        AdventurerNpc.ClearGatherings();
         foreach (var npc in FindObjectsByType<AdventurerNpc>())
         {
             npc.gameObject.SetActive(false); // no more Updates this frame
@@ -338,6 +341,7 @@ public partial class GuildBootstrap : MonoBehaviour
         CloseBossMenu();
         CloseStorageMenu();
         CloseShopMenu();
+        ClosePlotSignMenu();
         selectedBossAdventurer = null;
         party.Clear();
         partyClosed = false;
@@ -417,6 +421,7 @@ public partial class GuildBootstrap : MonoBehaviour
             if (BossMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (StorageMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (ShopMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
+            if (PlotSignMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
         }
         CloseStaleNpcSheet();
         if (PauseMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
@@ -492,7 +497,7 @@ public partial class GuildBootstrap : MonoBehaviour
     void UpdateNpcSheet(Keyboard keyboard)
     {
         if (!keyboard.eKey.wasPressedThisFrame) return;
-        if (NearGate() || (AtCounter && (partyClosed || plotAsker != null)) || AtBossChair || AtDisplay || AtShopCounter || NearbyShop() != null) return;
+        if (NearGate() || (AtCounter && (partyClosed || plotAsker != null)) || AtBossChair || AtDisplay || AtShopCounter || NearbyShop() != null || NearbyFreePlotSign() != null) return;
         if (inspectedNpc != null) { inspectedNpc = null; return; }
         if (!building) inspectedNpc = LookedAtNpc();
     }
@@ -799,7 +804,7 @@ public partial class GuildBootstrap : MonoBehaviour
         // A viewer's adventurer is never called over: it counts only if its viewer already sent it to the counter for a party.
         var partners = System.Array.FindAll(FindObjectsByType<AdventurerNpc>(), n => n != npc && n.Data.CanAscend && n.Data.Rank == a.Rank
             && (n.IsViewer ? n.Current == AdventurerNpc.State.ToCounter && n.Pending == AdventurerNpc.Order.Party
-                : n.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting or AdventurerNpc.State.ToCounter));
+                : n.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting or AdventurerNpc.State.ToCounter or AdventurerNpc.State.Gathering));
         if (partners.Length == 0) return false;
 
         var mission = guild.Board.Find(m => m.IsAscension && m.Rank == a.Rank); // one left over from a disbanded party or a save
@@ -812,7 +817,7 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         JoinParty(npc, mission);
         foreach (var partner in partners)
-            if (partner.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting) partner.GoToCounter();
+            if (partner.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting or AdventurerNpc.State.Gathering) partner.GoToCounter();
         return true;
     }
 
@@ -1151,17 +1156,31 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         if (a == null || b == null) return;
         LogSocialChatEnd(a.Data, b.Data, together);
-        string moment = guild?.ApplyChat(a.Data, b.Data, tone);
-        string milestone = SocialMomentText(moment);
-        if (milestone != null)
-        {
-            Log($"{a.Data.Name} y {b.Data.Name} {milestone}", LogTab.Social, a.Data);
-            Log($"{b.Data.Name} y {a.Data.Name} {milestone}", LogTab.Social, b.Data);
-        }
+        ApplyChatAndLogMilestone(a.Data, b.Data, tone, out string moment);
         if (moment == Guild.Couple)
         {
             ShowBubble(a, "¿Querés salir a pasear conmigo?");
             ShowBubble(b, "¡Sí!");
+        }
+    }
+
+    public void RecordGatheringChat(AdventurerNpc speaker, AdventurerNpc listener, ChatTone tone)
+    {
+        if (speaker == null || listener == null) return;
+        LogSocialChatStart(speaker.Data, listener.Data);
+        speaker.Data.Social = System.Math.Min(NeedsTuning.Full, speaker.Data.Social + NeedsTuning.ChatRestores * 0.25);
+        listener.Data.Social = System.Math.Min(NeedsTuning.Full, listener.Data.Social + NeedsTuning.ChatRestores * 0.25);
+        ApplyChatAndLogMilestone(speaker.Data, listener.Data, tone, out _);
+    }
+
+    void ApplyChatAndLogMilestone(Adventurer a, Adventurer b, ChatTone tone, out string moment)
+    {
+        moment = guild?.ApplyChat(a, b, tone);
+        string milestone = SocialMomentText(moment);
+        if (milestone != null)
+        {
+            Log($"{a.Name} y {b.Name} {milestone}", LogTab.Social, a);
+            Log($"{b.Name} y {a.Name} {milestone}", LogTab.Social, b);
         }
     }
 
@@ -1176,6 +1195,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     // Read-only view for the PlayMode tests.
     public Guild Guild => guild;
+    public int GatheringCount => FindObjectsByType<AdventurerNpc>().Count(n => n.Current == AdventurerNpc.State.Gathering);
     public int PartySize => party.Count;
     public bool PartyClosed => partyClosed;
     public bool PartyNoteShown => showPartyNote;
@@ -1284,6 +1304,7 @@ public partial class GuildBootstrap : MonoBehaviour
         DrawBossMenu();
         DrawStorageMenu();
         DrawShopMenu();
+        DrawPlotSignMenu();
         DrawPauseMenu();
     }
 
@@ -1374,7 +1395,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void DrawNpcSheet()
     {
-        if (inspectedNpc == null || showPause || showPartyNote || showPlotNote || showBossMenu || showStorageMenu || openShop != null) return;
+        if (inspectedNpc == null || showPause || showPartyNote || showPlotNote || showBossMenu || showStorageMenu || openShop != null || openPlotSign != null) return;
         float width = Mathf.Min(SheetWidth, Screen.width - 28f);
         GUILayout.BeginArea(new Rect(Screen.width - width - SheetMargin, 0f, width, Screen.height - 32f));
         GUILayout.BeginVertical();
@@ -1501,7 +1522,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void DrawBottomHint()
     {
-        if (showPartyNote || showPlotNote || showBossMenu || showStorageMenu || openShop != null) return;
+        if (showPartyNote || showPlotNote || showBossMenu || showStorageMenu || openShop != null || openPlotSign != null) return;
         string counterPrompt = partyClosed ? "E: ver solicitud   Q: rechazar" : plotAsker != null ? "E: ver solicitud   Q: cancelar" : null;
         string fHint = LookedAtHome() != null ? "F: otro estilo de casa" : "F: otra variante";
         string hint = building ? (AtCounter && counterPrompt != null ? counterPrompt + "   " : "") + $"1-4 o rueda: elegir   {fHint}   R: girar   Clic: colocar   B: salir"
@@ -1511,6 +1532,7 @@ public partial class GuildBootstrap : MonoBehaviour
             : AtDisplay || AtShopCounter ? "E: almacén"
             : AtBossChair ? "E: sentarse en el sillón"
             : NearbyShop() is Home shop ? $"E: entrar a la tienda de {shop.Owner.Name}"
+            : NearbyFreePlotSign() is Territory.Plot signPlot ? $"E: cartel de la parcela {signPlot.PlanId + 1}"
             : inspectedNpc == null && LookedAtNpc() is AdventurerNpc target ? $"E: hablar con {target.Data.Name}"
             : null;
         if (hint == null) return;

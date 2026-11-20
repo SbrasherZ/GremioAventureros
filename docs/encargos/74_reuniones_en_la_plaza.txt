@@ -1,0 +1,25 @@
+Task 74: a new leisure activity: guild NPCs gather in small groups on the stone square in front of the guild and talk.
+
+Read CLAUDE.md first. Do NOT run any program: no Unity, no tests, no dotnet, no python, no scripts, no git add / commit. Only read, search and edit files.
+
+Read only:
+- Juego/Assets/Scripts/Game/AdventurerNpc.cs: State enum (line 12), constants near 23, the Idle branch that starts a stroll (about 525-545), TryStartStroll and the stroll walk (about 600-700), TryStartChat, StartChatPair, BeginChatMember and how a chat ends and shows its line (from about 810; grep BeginChatMember and ApplyChat).
+- Juego/Assets/Scripts/Core/Social.cs: RollTone, ApplyChat, PartnerOf, FriendsOf, RivalsOf, Affinity.
+- Juego/Assets/Scripts/Game/GuildBootstrap.Town.cs BuildSquare (line 69) and Furniture.Square in Furniture.Town.cs (grep it) to know where the square is and where its well, benches and lamps stand.
+- Juego/Assets/Scripts/Core/Weather.cs (enum Weather) and how the guild gives the weather now (Guild.Weather).
+- grep how Strolling was added to DisplayText NpcStateNames and GuildBootstrap.Chat.cs Doing(), and do the same for the new state.
+
+Behaviour (numbers as named constants):
+1. New state Gathering appended at the END of AdventurerNpc.State (after AskingPlot). Spanish name en la plaza; Doing() text charla en la plaza.
+2. In the Idle branch, before the stroll roll: a guild NPC (not a viewer), with the same checks as the stroll (not prepared for an outing, not going to bed, not just back from one), with GatherChance = 0.15, only while the game hour is between GatherFromHour = 7 and GatherToHour = 20 and the weather is not Rain or Storm, tries to join a gathering. The stroll keeps its own 0.25 roll when this one does not happen.
+3. Groups: a static list of open groups on the square. Each has a centre spot on the stone square (free of the well, benches, lamps and the path from the door to the road), up to GatherMaxSize = 5 members. The NPC picks, in order: a group with room where its partner or a friend is; else any group with room; else a new group at a free spot (at least GatherSpotSpacing = 4 m from other groups). Never a group with a rival of its own. At most GatherMaxGroups = 4 groups at once.
+4. Members walk there (the way strollers leave the hall), stand on a ring of radius GatherRingRadius = 1.1 m around the centre, evenly spaced, facing the centre. Every GatherLineMin = 4 to GatherLineMax = 8 seconds one member speaks to another member of the group: roll the tone and apply the chat with the existing Social rules (same affinity changes, same log line style as a pair chat), and show the speaker's bubble with the line, as pair chats do.
+5. Each member stays GatherStayMin = 30 to GatherStayMax = 90 seconds, then walks back to the hall and goes on with its routine (counter). A group with no members is removed. A member leaves at once (and walks back) when its sleep time comes, a party or mission picks it, or the weather turns to Rain or Storm.
+6. While Gathering it is not Waiting (GuildSimulationTests counts Waiting NPCs as the party) and is never picked for a pair chat or a stroll.
+7. Nothing is saved: on loading, gatherers start in the hall (comment: shortcut: gatherings are not saved, a reload sends them back to the hall).
+8. Add public int GatheringCount (NPCs in state Gathering) on GuildBootstrap or a static on AdventurerNpc, for the tests.
+
+Test (Juego/Assets/Tests/PlayMode/TownPlayTests.cs or PopulationTests.cs, follow the helpers used for the stroll tests; grep Strolling in the tests): with clear weather at 15 h and GatherChance forced to 1 through an internal or public static test hook, within 60 s at the tests' TimeScale at least 2 NPCs are Gathering, all within 3 m of their group centre on the square, and no group has more than 5. Then with the hook back to normal, they all leave within GatherStayMax plus the walk.
+
+After changing any signature, grep all its uses. Code and comments in English, on-screen text in Spanish.
+Final report, short: files changed, new constants with values, anything you were unsure about.

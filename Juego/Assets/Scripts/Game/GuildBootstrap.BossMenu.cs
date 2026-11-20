@@ -221,6 +221,7 @@ public partial class GuildBootstrap
             State.ToDoor or State.OnMission or State.Returning or State.Escorting => "de misión",
             State.ToHome or State.Home => "en casa",
             State.Strolling => "en el pueblo",
+            State.Gathering => "en la plaza",
             _ => "en el gremio",
         };
     }

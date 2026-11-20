@@ -622,11 +622,11 @@ namespace AdventurersGuild.Core
         public static GuildPlan Starting()
         {
             var plan = new GuildPlan();
-            plan.Add(RoomKind.Reception, new CellRect(-6, -4, 6, 4));
-            plan.Add(RoomKind.ClassRoom, new CellRect(-14, -4, -6, 4));
-            plan.Add(RoomKind.BossOffice, new CellRect(6, -4, 13, 2));
-            plan.Add(RoomKind.BossQuarters, new CellRect(6, 2, 13, 7));
-            plan.Add(RoomKind.Storage, new CellRect(-3, 4, 2, 8));
+            plan.Add(RoomKind.Reception, new CellRect(-9, -4, 9, 8));
+            plan.Add(RoomKind.ClassRoom, new CellRect(-17, -4, -9, 4));
+            plan.Add(RoomKind.BossOffice, new CellRect(9, -4, 16, 2));
+            plan.Add(RoomKind.BossQuarters, new CellRect(9, 2, 16, 7));
+            plan.Add(RoomKind.Storage, new CellRect(-3, 8, 2, 12));
             return plan;
         }
 

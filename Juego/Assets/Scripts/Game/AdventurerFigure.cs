@@ -3,8 +3,8 @@ using AdventurersGuild.Core;
 using UnityEngine;
 using static ProceduralMesh;
 
-// What a figure wears: the 8 base classes (same order as AdventurerClass), the guild's own staff, and the arena's goblins.
-public enum Attire { Warrior, Knight, Brawler, Thief, Marksman, Sorcerer, Warlock, Healer, Receptionist, Goblin }
+// What a figure wears: the 8 base classes (same order as AdventurerClass), the guild's own staff (receptionist, workers), and the arena's goblins.
+public enum Attire { Warrior, Knight, Brawler, Thief, Marksman, Sorcerer, Warlock, Healer, Receptionist, Goblin, Worker }
 
 // A stylised person built from code, no rig: head, torso, arms and legs on pivots that turn to walk, breathe and gesture,
 // dressed by class (AdventurerFigure.Outfits.cs) and holding the adventurer's real weapons. Same seed, same person.
@@ -300,7 +300,7 @@ public partial class AdventurerFigure : MonoBehaviour
         badge.transform.localRotation = Quaternion.Euler(90, 0, 0);
         badge.GetComponent<MeshFilter>().sharedMesh = BadgeMesh;
         badge.sharedMaterial = RankFinish(Rank.F).Material;
-        badge.gameObject.SetActive(attire != Attire.Receptionist && attire != Attire.Goblin);
+        badge.gameObject.SetActive(attire != Attire.Receptionist && attire != Attire.Goblin && attire != Attire.Worker);
 
         Top = t.Top * scale;
         tagRoot = Node("Nombre", transform, new Vector3(0, Top - RootHeight + 0.12f, 0));
@@ -408,6 +408,22 @@ public partial class AdventurerFigure : MonoBehaviour
         if (off != null) Hold(off, 1);
         // The name goes over the head, or over a staff or a spear held upright beside it.
         tagRoot.localPosition = new Vector3(0, Mathf.Max(Top, weaponTop) - RootHeight + 0.12f, 0);
+    }
+
+    // A small hammer gripped in the right hand for the guild's builders: handle and head boxes, shared material, no collider.
+    public void HoldHammer()
+    {
+        const float HandleWidth = 0.028f, HandleLength = 0.34f, HeadWidth = 0.13f, HeadThickness = 0.055f, GripOffset = 0.04f;
+        var k = new FurnitureKit(0, null);
+        k.Box(Furniture.Plain(new Color(0.45f, 0.29f, 0.16f)), new Vector3(0f, HandleLength * 0.5f - 0.06f, 0f), new Vector3(HandleWidth, HandleLength, HandleWidth));
+        k.Box(Furniture.Plain(new Color(0.45f, 0.46f, 0.49f), 0.8f, 0.6f), new Vector3(0f, HandleLength - 0.07f, 0f), new Vector3(HeadWidth, HeadThickness, HeadThickness));
+        var model = k.Build("Martillo");
+        held.Add(model);
+        var t = model.transform;
+        t.SetParent(hands[0], false);
+        t.localRotation = Quaternion.AngleAxis(CombatGripAngle, Vector3.right) * Quaternion.AngleAxis(90f, Vector3.up);
+        t.localScale = Vector3.one / scale;
+        t.localPosition = new Vector3(0f, -0.01f, 0.012f) - t.localRotation * new Vector3(0f, -GripOffset, 0f) / scale;
     }
 
     float weaponTop;
