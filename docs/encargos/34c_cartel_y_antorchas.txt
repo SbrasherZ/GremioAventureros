@@ -1,0 +1,14 @@
+TASK 34c: move the signpost to the middle of the road with Gremio / Portón arms, and move the entrance torches off the open door leaves
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small. After changing any signature, search every use.
+
+Read only:
+- Juego/Assets/Scripts/Game/Furniture.Town.cs: the Plaza builder from the comment The signpost at the camp (about line 961) to the end of the file (SignArms, SignTexts).
+- Where Furniture.Plaza is called and placed (search it) and where the gate doorway centre comes from (search GateDoorwayCentre).
+- Juego/Assets/Scripts/Game/GuildHall.cs: lines 1176-1180 (Outside torches flanking the main entrance) and the code that builds the main entrance door leaves and how far they open (search the entrance door, open, rotation near the grand door constants at the top).
+
+What to build:
+1. Signpost: remove it from the Plaza mesh. Build it as its own small object (same look: dark post, wooden arms with arrow tips, labels) placed beside the main road (on its edge, not in the lane where people walk), halfway between GuildHall.EntranceOutside and the gate doorway centre. Arms point along the road: one toward the guild with the label Gremio, one toward the gate with the label Portón, and under it a second arm toward the gate with Campamento (the camp is by the gate). No Parcelas arm. Each label readable by someone walking the road toward it (the label faces the walker coming from the other end, as the Plaza code does with reader). If the town has no gate yet, place it 25 m from the entrance along the road.
+2. Torches: the two outside torches at entPos.x ± 2.4 end up on the door leaves when the doors are open. Move them along the wall outside the reach of the open leaves (leaf width plus 0.4 m from the opening edge), and if that lands on a window, put them on the jamb faces instead. Say in the report where they ended up.
+
+Report at the end, briefly: files changed, the new positions, anything left out.

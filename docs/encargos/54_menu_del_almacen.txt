@@ -1,0 +1,19 @@
+TASK 54: storage menu with E at the display case (weapons and resources), replacing Z/X/T/V
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small. Do not touch AdventurerNpc.cs. No rule changes in Core unless a method listed below is missing.
+
+Read only:
+- Juego/Assets/Scripts/Game/GuildBootstrap.ShopMenu.cs (whole file): the pattern to copy (open/close, IMGUI window, styles, scroll, buttons).
+- Juego/Assets/Scripts/Game/GuildBootstrap.cs: AtDisplay, UseDisplay and its call, the lines that call BossMenuOpen and ShopMenuOpen, the storage sheet in OnGUI (search Sheet of the weapon selected from storage), DrawBottomHint, and every use of selection.
+- Juego/Assets/Scripts/Game/GuildBootstrap.Town.cs: the resource rows of the town panel (search ResourceRows and SetUse) to reuse the same resource use names.
+- Juego/Assets/Scripts/Core/Guild.cs: Appraise, AppraisalCostOf, MarketValue, CrownBuys, Sell, SaleList, SaleListCapacity, PutOnSale, TakeOffSale, SuggestedPrice, CrownAppraisedShare, CrownUnappraisedShare, PriceIndex.
+- Juego/Assets/Scripts/Core/Guild.Town.cs: Stock, UseOf, SetUse, PriceToday, SellResources, SaleValue.
+
+What to build (Game, a new file Juego/Assets/Scripts/Game/GuildBootstrap.StorageMenu.cs, same style as the shop window):
+1. E at the display case (AtDisplay) opens the storage menu; E or Esc closes it. Hook it next to BossMenuOpen / ShopMenuOpen with the same priority rules (not while building, not at the gate, the counter with a party or the Boss chair). Opening closes the other panels like OpenShopMenu does.
+2. Two tabs, Armas and Recursos (buttons at the top).
+3. Armas tab: header Almacén N/40 · a la venta M/10 · caja X. A button Tasar todo (N armas, total cost) that appraises every unappraised weapon in storage while the till can pay (log each one, then save). A scroll list: first the weapons on sale, then storage. Each row: name in its rarity colour (WeaponModel.RarityColor), rarity, damage, Tasado ≈X or Sin tasar. Storage row buttons: Tasar (cost) if unappraised; Corona: X (what Sell would pay: Value * PriceIndex * share) only if CrownBuys; A la venta (puts it on sale at SuggestedPrice). Sale row: price with − and + (10 % steps, at least 1 copper; edit SaleOffer.Price directly) and Quitar. Every action logs in LogTab.Sales and saves, like UseDisplay does today. Selling to the Crown keeps today's messages (El mercader pagó… becomes La Corona pagó…).
+4. Recursos tab: header Recursos N/150 · valen ≈X hoy. A list of Stock: resource name (plural), units, today's price, its use (the three names the town panel uses) with a button that cycles it through SetUse. A button Vender a la Corona (SellResources, only when SaleValue > 0) with the same log line the Boss menu uses (search SellResourcesToCrown and call it).
+5. Remove the old controls: UseDisplay (Z, X, T, V), the selection field and the old storage sheet in OnGUI; the hint at the display becomes E: almacén. Search every use of selection and of UseDisplay so nothing is left behind (the save/new game code resets selection: drop that line).
+
+Report at the end, briefly: files changed, what was removed, anything you could not wire.

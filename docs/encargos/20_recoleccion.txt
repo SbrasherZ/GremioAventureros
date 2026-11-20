@@ -1,0 +1,26 @@
+TASK 20: gathering missions for wood and stone; a house needs 10 of each
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small. After changing any signature, search every use.
+
+Read only:
+- Juego/Assets/Scripts/Core/Model.cs class Mission (near line 100-120).
+- Juego/Assets/Scripts/Core/Guild.Day.cs: PostContracts, Job(...), DailyJobs (lines 95-160).
+- Juego/Assets/Scripts/Core/Guild.Town.cs lines 100-185 (Gather, HandIn, SellPack, MerchantBuysPacks) and 340-370 (NextStage, StartBuilding).
+- Juego/Assets/Resources/Narrativa.json lines 96-130 (Resources; madera_roble exists) and Juego/Assets/Scripts/Core/Narrative.cs line 53 (class Resource).
+- Juego/Assets/Scripts/Core/Save.cs: how a Mission is saved (search PostedDay) and the version checks.
+- Juego/Assets/Scripts/Game/GuildBootstrap.cs RequestMission (near line 483-560): how an NPC picks among options.
+- Juego/Assets/Scripts/Game/GuildBootstrap.Town.cs: where guild NPCs call StartBuilding (search StartBuilding).
+
+What to build:
+1. Data: add to Narrativa.json Resources: { Id: piedra, Unit: bloque de piedra, Units: bloques de piedra, Price: 15, Rarity: 0, Trivial: true }. madera_roble is the wood.
+2. Core constants (named, in Guild): WoodId = madera_roble, StoneId = piedra, HouseWood = 10, HouseStone = 10, DailyGatherJobs = 3, GatherHaulMin = 4, GatherHaulMax = 8.
+3. Mission gains string Gathers (resource id or null). Guild.Gathering(Rank tier, string resourceId, string name) builds a job (not a dungeon) that gathers it. PostContracts posts DailyGatherJobs of them each dawn, alternating wood and stone, rank F tier so anyone can take them. The Game names them Recolectar madera / Recolectar piedra (pass names the same way ContractName does; add a small helper).
+4. Gather(): for a gathering mission the haul is only its resource, rng between GatherHaulMin and GatherHaulMax units on Success, half on Failure. Draw these numbers only for gathering missions so other missions keep their rng sequence.
+5. Keeping materials: Guild.MaterialsNeeded(Adventurer a) returns how much wood and stone they still need: HouseWood and HouseStone if they own a plot whose house has not started (Stage Plot and not Building), else 0. SellPack and MerchantBuysPacks leave in the pack the units the owner still needs; the surplus is sold to the guild as now (it goes to the storage).
+6. StartBuilding for the first stage (Foundation) also needs HouseWood and HouseStone in their pack and consumes them; without them it returns false. Keep the copper cost too.
+7. Buying materials: Guild.BuyMaterials(Adventurer a) when MaterialsNeeded > what they carry: first from other adventurers who carry that resource and do not need it (price = the resource Price, money to the seller), then from the guild Stock at ShopPrice (money to the till). Only what their Copper pays. Returns a short Spanish description or null. Call it in the Game where guild NPCs try StartBuilding, before trying; Log in LogTab.Sales with the actor when they buy, and in LogTab.Town when the house waits for materials (once per day per NPC, not every frame).
+8. Choosing missions: in RequestMission, a guild NPC that still needs materials prefers a gathering mission of the material it lacks if one is takeable; otherwise unchanged.
+9. Save: bump Version by one; save Mission.Gathers; older saves load null. Add the migration check.
+10. Tests (EditMode, new file Juego/Assets/Tests/GatheringTests.cs): dawn posts the gathering jobs; a gathering success brings only that resource within the range; the owner of a plot keeps up to 10 and sells the rest; the dawn merchant does not take them; Foundation needs and consumes 10 and 10; BuyMaterials buys from another adventurer first, then from the stock, only what money pays; the piedra resource exists with a rarity; save round trip. Fix existing tests that build a Foundation without materials by giving the owner the materials in the test, and say which.
+
+Final report, short: files touched, constants, which old tests changed and why, anything not finished.

@@ -1,0 +1,23 @@
+TASK 13: house plots and business plots, painted by the Boss
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small: no refactors, no new files except tests if needed.
+
+Read only these parts (search, do not read whole files):
+- Juego/Assets/Scripts/Core/Guild.Town.cs: lines 245-330 (PlotPrice, PriceFor, PickPlotFor, BuyPlot).
+- Juego/Assets/Scripts/Core/TownPlan.cs: class TownTuning (lines 70-125).
+- Juego/Assets/Scripts/Core/Save.cs: SaveData fields, Read (migrations near line 208), the two places that copy PlotPrice (near lines 268 and 326).
+- Juego/Assets/Scripts/Game/Territory.cs: RefreshSignPrices, RebuildFreePlotGrassAndSigns, UpdateSaleSignTexts and the sign building code around lines 960-1140.
+- Juego/Assets/Scripts/Game/GuildBootstrap.Town.cs: the town panel (key I), the plot price keys, and the !parcela reply.
+
+What to build:
+1. Core. Guild gets a set of plan plot ids marked for business: public HashSet<int> BusinessPlots, bool IsBusiness(int planId), and bool SetPlotUse(int planId, bool business) that refuses (returns false) when the plot already has an owner. Every plot is a house plot by default.
+2. Prices. Add to TownTuning: BusinessNoblePriceFactor = 8.0, BusinessMiddlePriceFactor = 5.0, BusinessOuterPriceFactor = 3.0. Guild.PriceFor(TownPlot) returns the business price when the plot is marked for business (with DefaultPlotPrice 10000 that is 8, 5 and 3 gold), the current price otherwise. Keep PriceFor(double).
+3. Buying. PickPlotFor(Adventurer, TownPlan, bool) skips business plots: adventurers and viewers only buy house plots for now. Buying a business plot is a later task; do not add it.
+4. Save. Version 9 -> 10, new field int[] BusinessPlots (null or missing in old saves means none). Update the assert on the version number in Juego/Assets/Tests/SaveTests.cs.
+5. Signs (Territory.cs). A free house plot sign has a light green board and reads EN VENTA / parcela para casa / price. A free business plot sign has a blue board and reads EN VENTA / parcela para negocio / price. Named colour constants. Signs are combined meshes sharing materials: add the second board material and keep the number of draw calls low. Refresh a sign when its plot changes use.
+6. Painting (provisional tool). With the town panel open (key I), the Boss looks at a free plot within 30 m (ray from the camera to the ground, then Territory plot lookup) and presses T to switch it between house and business. Show the plot under the crosshair in the panel: its number, district, use and price. Add the T key to the panel help text. Save after a change.
+7. Tests (EditMode, in Juego/Assets/Tests/TownTests.cs): business prices for the three districts; SetPlotUse refuses an owned plot; PickPlotFor never returns a business plot; BusinessPlots survives a save round trip and a version 9 save loads with none.
+
+After changing a signature, search for every use and fix it, tests included.
+
+Final report, short: files touched, constants added, anything not finished.

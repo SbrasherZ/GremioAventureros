@@ -380,5 +380,69 @@ namespace AdventurersGuild.Core.Tests
             a.Equip(sword, dagger);
             Assert.AreEqual((sword, dagger), (a.MainHand, a.OffHand));
         }
+
+        [Test]
+        public void RankRarityTablesSumToRollScale()
+        {
+            foreach (Rank rank in Enum.GetValues(typeof(Rank)))
+            {
+                var chances = WeaponGenerator.RarityChancesFor(rank);
+                Assert.AreEqual(Enum.GetValues(typeof(Rarity)).Length, chances.Count, rank.ToString());
+                Assert.AreEqual(WeaponGenerator.RarityRollScale, chances.Sum(), rank.ToString());
+            }
+        }
+
+        [Test]
+        public void RollRarityRespectsRankCapsAndYieldsLegendariesAtRankS()
+        {
+            var rng = new Random(42);
+            for (int i = 0; i < 20000; i++)
+                Assert.Less(WeaponGenerator.RollRarity(Rank.F, rng), Rarity.Epic);
+
+            int legendaryS = 0;
+            for (int i = 0; i < 20000; i++)
+                if (WeaponGenerator.RollRarity(Rank.S, rng) == Rarity.Legendary) legendaryS++;
+            Assert.Greater(legendaryS, 0);
+        }
+
+        [Test]
+        public void DistributeLootDropsLessOftenOnJobsThanDungeons()
+        {
+            const int runs = 2000;
+            int CountDrops(bool isDungeon)
+            {
+                var g = new Guild { Copper = 10_000_000 };
+                var a = new Adventurer("Ana");
+                var m = new Mission(isDungeon ? "Mazmorra" : "Encargo", Rank.F, isDungeon, 10);
+                var rng = new Random(100);
+                int drops = 0;
+                for (int i = 0; i < runs; i++)
+                    if (g.DistributeLoot(a, m, rng) != null) drops++;
+                return drops;
+            }
+
+            int jobDrops = CountDrops(false);
+            int dungeonDrops = CountDrops(true);
+            Assert.Greater(jobDrops, 0);
+            Assert.Less(jobDrops, dungeonDrops);
+        }
+
+        [Test]
+        public void WeaponValueMedianTracksRarityPowerAndDropRarity()
+        {
+            const int sample = 2000;
+            foreach (Rarity rarity in Enum.GetValues(typeof(Rarity)))
+            {
+                var values = Enumerable.Range(0, sample)
+                    .Select(seed => WeaponGenerator.Generate(WeaponFamily.Sword, seed, null, rarity).Value)
+                    .OrderBy(v => v)
+                    .ToArray();
+                double median = (values[sample / 2 - 1] + values[sample / 2]) / 2.0;
+                double expected = WeaponValue.BaseCopper * WeaponValue.Power[(int)rarity] * WeaponValue.DropRarity[(int)rarity];
+                Assert.AreEqual(expected, median, expected * 0.15, rarity.ToString());
+                if (rarity == Rarity.Legendary) Assert.Greater(median, 150000);
+                if (rarity == Rarity.Mythic) Assert.Greater(median, 2500000);
+            }
+        }
     }
 }

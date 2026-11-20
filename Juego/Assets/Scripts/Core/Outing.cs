@@ -68,6 +68,8 @@ namespace AdventurersGuild.Core
         public Adventurer[] Party;
         public int Seed;
         public DungeonPlan Plan;
+        public float Rain;
+        public bool Storm;
 
         public Outing() { }
 

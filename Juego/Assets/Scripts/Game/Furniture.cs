@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 using static ProceduralMesh;
 
 // Every piece of furniture the guild can hold. Built from code from a seed and the guild's style, like the weapons.
-public enum FurnitureType { Table, TableSet, Chair, Bench, Counter, MissionBoard, Bookcase, Barrel, Crate, Bar, WeaponRack, Crystal, Pedestal, Chandelier, Torch, Hearth, Banner, Rug, DisplayCase }
+public enum FurnitureType { Table, TableSet, Chair, Bench, Counter, MissionBoard, Bookcase, Barrel, Crate, Bar, WeaponRack, Crystal, Pedestal, Chandelier, Torch, Hearth, Banner, Rug, DisplayCase, Bed, BossChair }
 
 // A surface: one shared material and the metres one repeat of its texture covers.
 public readonly struct Finish
@@ -81,7 +81,7 @@ public static partial class Furniture
     public static readonly string[] Names =
     {
         "Mesa de taberna", "Mesa con asientos", "Silla", "Banco", "Mostrador", "Tablón de misiones", "Estantería", "Barril", "Cajas",
-        "Barra de taberna", "Armero", "Cristal de tasación", "Expositor", "Candelabro", "Antorcha", "Chimenea", "Estandarte", "Alfombra", "Vitrina",
+        "Barra de taberna", "Armero", "Cristal de tasación", "Expositor", "Candelabro", "Antorcha", "Chimenea", "Estandarte", "Alfombra", "Vitrina", "Cama", "Sillón del Jefe",
     };
 
     // Pieces that do not take floor: they can sit under or over others and need no collider.
@@ -90,8 +90,8 @@ public static partial class Furniture
     // mounted: hung on a wall (banner, torch) instead of standing on the floor; the back is then at z = 0, the front towards -z.
     // Pieces meant for walls (bookcase, hearth) always have their back at z = 0; the rest are centred on the origin.
     // notices: how many paper notices a mission board carries (the open contracts), or goods a display case shows (the units on
-    // sale); -1: as many as its seed says.
-    public static GameObject Create(FurnitureType type, int seed, FurnitureStyle style, bool mounted = false, int notices = -1)
+    // sale); -1: as many as its seed says. width > 0 overrides MissionBoard width for the wide wall-mounted guild board.
+    public static GameObject Create(FurnitureType type, int seed, FurnitureStyle style, bool mounted = false, int notices = -1, float width = 0)
     {
         var k = new FurnitureKit(seed, style, mounted);
         switch (type)
@@ -101,7 +101,7 @@ public static partial class Furniture
             case FurnitureType.Chair: Chair(k); break;
             case FurnitureType.Bench: Bench(k); break;
             case FurnitureType.Counter: Counter(k); break;
-            case FurnitureType.MissionBoard: MissionBoard(k, notices); break;
+            case FurnitureType.MissionBoard: MissionBoard(k, notices, width); break;
             case FurnitureType.Bookcase: Bookcase(k); break;
             case FurnitureType.Barrel: Barrels(k); break;
             case FurnitureType.Crate: Crates(k); break;
@@ -115,6 +115,8 @@ public static partial class Furniture
             case FurnitureType.Banner: Banner(k); break;
             case FurnitureType.Rug: Rug(k); break;
             case FurnitureType.DisplayCase: DisplayCase(k, notices); break;
+            case FurnitureType.Bed: Bed(k); break;
+            case FurnitureType.BossChair: BossChair(k); break;
         }
         return k.Build(Names[(int)type]);
     }

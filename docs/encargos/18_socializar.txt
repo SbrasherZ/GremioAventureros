@@ -1,0 +1,20 @@
+TASK 18: a social need and short silly chats between two NPCs
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small, no new animations. After changing any signature, search every use.
+
+Read only:
+- Juego/Assets/Scripts/Core/Needs.cs (task 16: NeedsTuning, how hunger and thirst drop in Guild.Advance) and Model.cs class Adventurer (Hunger, Thirst).
+- Juego/Assets/Scripts/Game/AdventurerNpc.cs: enum State, Step (lines 245-325), the idle walk (hasIdleWalk, idleTarget), Walk, figure.Tick facing (Update).
+- Juego/Assets/Scripts/Game/GuildBootstrap.cs: Say and DrawBubbles (search Say( and bubbles), Log with LogTab.
+- Juego/Assets/Scripts/Core/Save.cs: how task 16 saved Hunger and Thirst (copy it).
+
+What to build:
+1. Core: Adventurer gains double Social = Full. NeedsTuning gains SocialPerHour = 5, ChatBelow = 60, ChatRestores = 50, ChatMinSeconds = 10, ChatMaxSeconds = 15, ChatLeaveTogetherChance = 0.3, ChatRadius = 8 (metres), ChatLineSeconds = 3. Social drops in Guild.Advance like hunger (clamp 0).
+2. Core: a static class SmallTalk with about 40 silly Spanish lines (short, light isekai humour: the weather, a slime that looked at them funny, the price of bread, a goblin who owed them money, dreams about a dragon, the receptionist's handwriting) and Line(Random rng). Keep them family friendly.
+3. Game, AdventurerNpc: new State.Chatting. In the hall, an NPC that is Idle (not walking, not prepared for an outing, not a viewer's adventurer) with Social below ChatBelow looks for another such NPC within ChatRadius that is also Idle and not chatting. Both stop, the second walks to about 1.2 m in front of the first, and both face each other (use the face parameter of figure.Tick). For a random time between ChatMinSeconds and ChatMaxSeconds they take turns saying a SmallTalk line in a speech bubble every ChatLineSeconds (reuse the existing bubble code, Say or its helper). At the end both gain ChatRestores social (clamp Full); with ChatLeaveTogetherChance they walk together to the same reception spot (the second one slightly beside), otherwise each goes back to Idle on its own. Cancel cleanly if either one is sent on a mission, called by the Boss, goes to bed, or is destroyed. Check for partners at most every 1 s per NPC.
+4. Log in LogTab.Social with each actor: X charla con Y, and at the end se separan or se van juntos.
+5. Left panel line per adventurer adds social N%.
+6. Save: bump Version by one, save Social per adventurer, older saves load it Full. Add the migration check.
+7. Tests: EditMode in Juego/Assets/Tests/NeedsTests.cs: social drops with time, save round trip, older save loads full; SmallTalk lines are non empty and distinct. PlayMode: in Juego/Assets/Tests/PlayMode/ a small test using GuildSceneFixture: set two idle guild NPCs close together with Social 0, wait up to 30 s and assert both entered State.Chatting and later left it with Social above ChatBelow.
+
+Final report, short: files touched, constants, how the pair is cancelled, anything not finished.

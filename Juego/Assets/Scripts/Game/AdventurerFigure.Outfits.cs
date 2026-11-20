@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using AdventurersGuild.Core;
 using UnityEngine;
 using static ProceduralMesh;
 
@@ -12,7 +13,15 @@ public partial class AdventurerFigure
 
     sealed class Look
     {
-        public float Height, Width;
+        const float FemaleHeightDrop = 0.07f;
+        const float FemaleShoulderScale = 0.92f; // 8 % narrower
+        const float FemaleHipScale = 1.06f;      // 6 % wider
+        const double FemaleLongHairChance = 0.70, MaleLongHairChance = 0.20;
+        const double MaleBeardChance = 0.30, DefaultBeardChance = 0.22;
+        static readonly int[] LongHairStyles = { 1, 2, 7 }; // long, ponytail, braids
+        static readonly int[] ShortHairStyles = { 0, 3, 4, 5, 6, 8 }; // short, bun, spiky, bald, mohawk, fringe
+
+        public float Height, Width, ShoulderScale = 1, HipScale = 1;
         public Color Skin, Hair, Dye, Dye2;
         public int HairStyle;
         public bool Beard;
@@ -57,7 +66,7 @@ public partial class AdventurerFigure
 
         public const int HairStyles = 9; // short, long, ponytail, bun, spiky, bald, mohawk, braids, fringe
 
-        public static Look Of(Attire attire, int seed)
+        public static Look Of(Attire attire, int seed, Gender? gender = null)
         {
             var r = new System.Random(seed);
             var l = new Look { R = r };
@@ -65,8 +74,18 @@ public partial class AdventurerFigure
             l.Width = new[] { 0.92f, 1f, 1.1f }[r.Next(3)];
             l.Skin = Skins[r.Next(Skins.Length)];
             l.Hair = r.NextDouble() < 0.3 ? BrightHair[r.Next(BrightHair.Length)] : NaturalHair[r.Next(NaturalHair.Length)];
-            l.HairStyle = r.Next(HairStyles);
-            l.Beard = r.NextDouble() < 0.22;
+            bool gendered = gender.HasValue && attire != Attire.Goblin && attire != Attire.Receptionist;
+            l.HairStyle = gendered
+                ? PickHairStyle(r.NextDouble(), gender.Value == Gender.Female ? FemaleLongHairChance : MaleLongHairChance)
+                : r.Next(HairStyles);
+            double beardRoll = r.NextDouble();
+            l.Beard = gendered ? (gender.Value == Gender.Male && beardRoll < MaleBeardChance) : beardRoll < DefaultBeardChance;
+            if (gendered && gender.Value == Gender.Female)
+            {
+                l.Height -= FemaleHeightDrop;
+                l.ShoulderScale = FemaleShoulderScale;
+                l.HipScale = FemaleHipScale;
+            }
             if (attire == Attire.Goblin)
             {
                 // Short and broad; the skin is given by the caller. Bald, a crest or spikes of dark hair.
@@ -90,6 +109,14 @@ public partial class AdventurerFigure
                 l.Height = Mathf.Min(l.Height, 1.76f);
             }
             return l;
+        }
+
+        static int PickHairStyle(double roll, double longChance)
+        {
+            if (roll < longChance)
+                return LongHairStyles[Mathf.Min((int)(roll / longChance * LongHairStyles.Length), LongHairStyles.Length - 1)];
+            double rest = (roll - longChance) / (1.0 - longChance);
+            return ShortHairStyles[Mathf.Min((int)(rest * ShortHairStyles.Length), ShortHairStyles.Length - 1)];
         }
     }
 
@@ -129,9 +156,9 @@ public partial class AdventurerFigure
             for (int i = 0; i < 2; i++)
             {
                 float side = i == 0 ? 1 : -1;
-                Leg[i] = Kit(new Vector3(side * LegX(W), HipY, 0));
-                Arm[i] = Kit(new Vector3(side * ShoulderX(W), ShoulderY, 0));
-                Hand[i] = Kit(new Vector3(side * ShoulderX(W), ShoulderY - ArmReach, 0));
+                Leg[i] = Kit(new Vector3(side * LegX(W, L.HipScale), HipY, 0));
+                Arm[i] = Kit(new Vector3(side * ShoulderX(W, L.ShoulderScale), ShoulderY, 0));
+                Hand[i] = Kit(new Vector3(side * ShoulderX(W, L.ShoulderScale), ShoulderY - ArmReach, 0));
             }
             skin = Furniture.Plain(look.Skin, 0, 0.32f);
             hair = Furniture.Plain(look.Hair, 0, 0.45f);
@@ -214,11 +241,11 @@ public partial class AdventurerFigure
             Pelvis(mail);
             Legs(mail, steel, 0.5f);
             for (int i = 0; i < 2; i++)
-                Leg[i].Ball(steel, new Vector3((i == 0 ? 1 : -1) * LegX(W), 0.49f, 0.035f), new Vector3(0.1f * W, 0.09f, 0.08f)); // knee cops
+                Leg[i].Ball(steel, new Vector3((i == 0 ? 1 : -1) * LegX(W, L.HipScale), 0.49f, 0.035f), new Vector3(0.1f * W, 0.09f, 0.08f)); // knee cops
             Arms(steel, 1f, steel, 1.12f, 0, null);
             for (int i = 0; i < 2; i++)
             {
-                float side = i == 0 ? 1 : -1, x = side * ShoulderX(W);
+                float side = i == 0 ? 1 : -1, x = side * ShoulderX(W, L.ShoulderScale);
                 Turn(Arm[i], steel, x, 0.004f, new[] { V(0.05f * W, ShoulderY - 0.565f), V(0.062f * W, ShoulderY - 0.5f) }); // gauntlet cuffs
                 Arm[i].Ball(dark, new Vector3(x, ShoulderY - 0.3f, -0.03f), new Vector3(0.07f, 0.07f, 0.05f)); // couters
             }
@@ -303,7 +330,7 @@ public partial class AdventurerFigure
             Torso.Beam(dark, new Vector3(0, 1.42f, ChestFront + 0.003f), new Vector3(0, 1.02f, WaistFront() + 0.003f), 0.012f, 0.01f); // lacing
             Pelvis(dark);
             Legs(dark, leather, 0.44f);
-            for (int i = 0; i < 2; i++) Turn(Leg[i], leather, (i == 0 ? 1 : -1) * LegX(W), 0.004f, new[] { V(0.07f * W, 0.41f), V(0.072f * W, 0.47f) }); // folded tops
+            for (int i = 0; i < 2; i++) Turn(Leg[i], leather, (i == 0 ? 1 : -1) * LegX(W, L.HipScale), 0.004f, new[] { V(0.07f * W, 0.41f), V(0.072f * W, 0.47f) }); // folded tops
             Arms(dark, 1f, leather, 1f, 0, leather);
             Belt(leather, 1.0f, 0.05f, Metal(Steels[1]));
             for (int s = -1; s <= 1; s += 2)
@@ -327,7 +354,7 @@ public partial class AdventurerFigure
             Pelvis(pants);
             Legs(pants, leather, 0.4f);
             Arms(shirt, 1f, leather, 1f, 0, null);
-            float lx = -ShoulderX(W);
+            float lx = -ShoulderX(W, L.ShoulderScale);
             Turn(Arm[1], leather, lx, 0.003f, new[] { V(0.045f * W, ShoulderY - 0.55f), V(0.053f * W, ShoulderY - 0.36f) }); // bracer
             Belt(leather, 1.0f, 0.05f, Metal(Gold));
             Strap(leather, 1);
@@ -428,7 +455,7 @@ public partial class AdventurerFigure
             Robe(robe, 0.29f, stole);
             Arms(robe, 1f, null, 1f, 0.03f, null);
             for (int i = 0; i < 2; i++)
-                Turn(Arm[i], stole, (i == 0 ? 1 : -1) * ShoulderX(W), 0, new[] { V(0.083f, ShoulderY - 0.575f), V(0.08f, ShoulderY - 0.535f) });
+                Turn(Arm[i], stole, (i == 0 ? 1 : -1) * ShoulderX(W, L.ShoulderScale), 0, new[] { V(0.083f, ShoulderY - 0.575f), V(0.08f, ShoulderY - 0.535f) });
             for (int s = -1; s <= 1; s += 2)
             {
                 Torso.Beam(stole, new Vector3(s * 0.065f * W, 1.47f, ChestFront * 0.8f), new Vector3(s * 0.055f * W, 1.02f, WaistFront() + 0.007f), 0.05f, 0.008f);
@@ -589,10 +616,17 @@ public partial class AdventurerFigure
         static readonly float[] TorsoY = { 0.93f, 1.04f, 1.16f, 1.30f, 1.39f, 1.45f, 1.50f, 1.535f };
         static readonly float[] TorsoR = { 0.145f, 0.137f, 0.15f, 0.172f, 0.178f, 0.165f, 0.12f, 0.05f };
 
+        float TorsoScale(float y)
+        {
+            if (y <= 1.04f) return Mathf.Lerp(L.HipScale, 1f, Mathf.InverseLerp(0.93f, 1.04f, y));
+            if (y >= 1.30f) return Mathf.Lerp(1f, L.ShoulderScale, Mathf.InverseLerp(1.30f, 1.45f, y));
+            return 1f;
+        }
+
         float TorsoRadius(float y)
         {
             for (int i = 1; i < TorsoY.Length; i++)
-                if (y <= TorsoY[i]) return Mathf.Lerp(TorsoR[i - 1], TorsoR[i], Mathf.InverseLerp(TorsoY[i - 1], TorsoY[i], y)) * W * bulk;
+                if (y <= TorsoY[i]) return Mathf.Lerp(TorsoR[i - 1], TorsoR[i], Mathf.InverseLerp(TorsoY[i - 1], TorsoY[i], y)) * W * bulk * TorsoScale(y);
             return TorsoR[TorsoR.Length - 1];
         }
 
@@ -602,15 +636,19 @@ public partial class AdventurerFigure
         {
             bulk = thick;
             var p = new Vector2[TorsoY.Length];
-            for (int i = 0; i < p.Length; i++) p[i] = V(TorsoR[i] * (i < p.Length - 1 ? W * thick : 1), TorsoY[i]);
+            for (int i = 0; i < p.Length; i++) p[i] = V(TorsoR[i] * (i < p.Length - 1 ? W * thick * TorsoScale(TorsoY[i]) : 1), TorsoY[i]);
             Turn(Torso, shirt, 0, 0, p, Depth);
-            ChestFront = BackZ = TorsoR[4] * W * thick * Depth;
+            ChestFront = BackZ = TorsoR[4] * W * thick * TorsoScale(TorsoY[4]) * Depth;
             float r = TorsoRadius(BadgeY), x = BadgeX * W;
             BadgeZ = Depth * Mathf.Sqrt(r * r - x * x); // the chest's surface where the rank plate goes
             Torso.Rod(skin, new Vector3(0, 1.47f, 0), new Vector3(0, 1.6f, 0.005f), 0.043f);
         }
 
-        void Pelvis(Finish f) => Turn(Hips, f, 0, 0, new[] { V(0.09f * W, 0.79f), V(0.14f * W, 0.86f), V(0.146f * W, 0.97f) }, 0.72f);
+        void Pelvis(Finish f)
+        {
+            float w = W * L.HipScale;
+            Turn(Hips, f, 0, 0, new[] { V(0.09f * w, 0.79f), V(0.14f * w, 0.86f), V(0.146f * w, 0.97f) }, 0.72f);
+        }
 
         // Thighs, knees and shins in pants, then boots up to bootTop (0: low shoes). wide: baggy trousers.
         void Legs(Finish pants, Finish boots, float bootTop, float wide = 1)
@@ -618,7 +656,7 @@ public partial class AdventurerFigure
             for (int i = 0; i < 2; i++)
             {
                 var k = Leg[i];
-                float x = (i == 0 ? 1 : -1) * LegX(W);
+                float x = (i == 0 ? 1 : -1) * LegX(W, L.HipScale);
                 Turn(k, pants, x, 0, new[] { V(0.05f * W * wide, 0.47f), V(0.064f * W * wide, 0.62f), V(0.075f * W * wide, 0.82f), V(0.079f * W * Mathf.Min(wide, 1.15f), 0.96f) });
                 k.Ball(pants, new Vector3(x, 0.48f, 0.006f), Vector3.one * 0.1f * W * Mathf.Sqrt(wide));
                 Turn(k, pants, x, 0.003f, wide > 1
@@ -638,7 +676,7 @@ public partial class AdventurerFigure
             for (int i = 0; i < 2; i++)
             {
                 var k = Arm[i];
-                float side = i == 0 ? 1 : -1, x = side * ShoulderX(W), th = thick * W, y = ShoulderY;
+                float side = i == 0 ? 1 : -1, x = side * ShoulderX(W, L.ShoulderScale), th = thick * W, y = ShoulderY;
                 float split = y - 0.565f * sleeveTo;
                 k.Ball(sleeveTo > 0 ? sleeve : skin, new Vector3(x, y, 0), Vector3.one * 0.105f * th);
                 Limb(k, x, new[] { V(0.04f * th, y - 0.3f), V(0.046f * th, y - 0.17f), V(0.05f * th, y - 0.02f) }, split, sleeve);
@@ -685,7 +723,7 @@ public partial class AdventurerFigure
         }
 
         float robeHem;
-        Vector2[] RobeProfile(float hem, float grow) => new[] { V(hem * W + grow, 0.1f), V(hem * 0.88f * W + grow, 0.3f), V(0.2f * W + grow, 0.62f), V(0.158f * W + grow, 0.9f), V(0.15f * W + grow, 1.04f) };
+        Vector2[] RobeProfile(float hem, float grow) => new[] { V(hem * W + grow, 0.1f), V(hem * 0.88f * W + grow, 0.3f), V(0.2f * W * L.HipScale + grow, 0.62f), V(0.158f * W * L.HipScale + grow, 0.9f), V(0.15f * W + grow, 1.04f) };
 
         float RobeFront(float y)
         {
@@ -709,7 +747,7 @@ public partial class AdventurerFigure
         // A dome over the shoulder (moves with the arm), with extra lames below for plate.
         void Pauldron(int arm, Finish f, float size, int layers)
         {
-            float side = arm == 0 ? 1 : -1, x = side * ShoulderX(W);
+            float side = arm == 0 ? 1 : -1, x = side * ShoulderX(W, L.ShoulderScale);
             for (int i = 0; i < layers; i++)
             {
                 float s = size * W * (1 - 0.12f * i);
@@ -721,10 +759,11 @@ public partial class AdventurerFigure
         // A short cape over the shoulders, wide enough for the arms to swing under it.
         void Capelet(Finish f, float bottom)
         {
-            Turn(Torso, f, 0, -0.005f, new[] { V(0.275f * W, bottom), V(0.255f * W, bottom + 0.06f), V(0.2f * W, 1.45f), V(0.13f * W, 1.505f), V(0.072f, 1.545f) }, 0.74f);
-            BackZ = Mathf.Max(BackZ, 0.275f * W * 0.74f);
-            ChestFront = 0.24f * W * 0.74f; // its front at chest height: what lies on the chest from here on lies on it
-            BadgeZ = Mathf.Max(BadgeZ, 0.74f * Mathf.Sqrt(Mathf.Pow(0.24f * W, 2) - Mathf.Pow(BadgeX * W, 2)));
+            float sw = W * L.ShoulderScale;
+            Turn(Torso, f, 0, -0.005f, new[] { V(0.275f * sw, bottom), V(0.255f * sw, bottom + 0.06f), V(0.2f * sw, 1.45f), V(0.13f * sw, 1.505f), V(0.072f, 1.545f) }, 0.74f);
+            BackZ = Mathf.Max(BackZ, 0.275f * sw * 0.74f);
+            ChestFront = 0.24f * sw * 0.74f; // its front at chest height: what lies on the chest from here on lies on it
+            BadgeZ = Mathf.Max(BadgeZ, 0.74f * Mathf.Sqrt(Mathf.Pow(0.24f * sw, 2) - Mathf.Pow(BadgeX * W, 2)));
         }
 
         // A hood up: a shell over the top, back and sides of the head whose front stops behind the face, so it frames it,

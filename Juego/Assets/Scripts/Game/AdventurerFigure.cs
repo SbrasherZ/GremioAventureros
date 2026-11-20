@@ -19,7 +19,7 @@ public partial class AdventurerFigure : MonoBehaviour
     const float MinTilt = 32, ShieldTurn = 20; // degrees: blades carried low lean back at least this much; shields turn this far forward
     const float CombatGripAngle = 80;          // degrees a fighting goblin's mace or dagger points forward from back up the arm (90: square to it)
 
-    Transform body, hips, torso, head, flapFront, flapBack, tagRoot;
+    Transform body, hips, torso, head, flapFront, flapBack, tagRoot, standIn;
     readonly Transform[] arms = new Transform[2], legs = new Transform[2], hands = new Transform[2], handMeshes = new Transform[2]; // 0 right (main), 1 left
     readonly float[] armPose = new float[2], armSwing = new float[2], armRoll = new float[2];
     readonly List<GameObject> held = new List<GameObject>();
@@ -28,7 +28,8 @@ public partial class AdventurerFigure : MonoBehaviour
     Rank? badgeRank;
     NameTag nameTag;
     string tagName;
-    bool tagViewer, inParty, tagInParty;
+    Color outfitColor;
+    bool tagViewer, inParty, tagInParty, shown = true, simpleLod;
     float scale = 1, legSwing = 1, yaw, yawSpeed, targetYaw, phase, walk, idleSeed, gestureClock, gesturePeriod, gesture = -1, lookYaw;
     Vector3 lastPosition;
 
@@ -42,8 +43,10 @@ public partial class AdventurerFigure : MonoBehaviour
     float legLength = 1; // goblins: short legs (the body is lowered to keep the feet on the floor)
     bool combatCarry;    // a bow in hand, ready to shoot, instead of slung on the back
 
-    public bool Visible => body.gameObject.activeSelf;
+    public bool Visible => shown;
+    public bool SimpleLod => simpleLod;
     public bool InParty => inParty;
+    public Vector3 Facing => Quaternion.Euler(0, yaw, 0) * Vector3.forward;
     public float Height { get; private set; }  // of the person, in metres
     public float Top { get; private set; }     // of the figure with its headwear, above the floor
     public Vector3 TagTop => tagRoot.position + Vector3.up * 0.22f; // where a speech bubble sits: just over the name
@@ -54,7 +57,7 @@ public partial class AdventurerFigure : MonoBehaviour
     public static AdventurerFigure Create(Transform root, Adventurer a)
     {
         var f = root.gameObject.AddComponent<AdventurerFigure>();
-        f.Build((Attire)(int)a.Class, SaveFormat.StableHash(a.ViewerId ?? a.Name));
+        f.Build((Attire)(int)a.Class, SaveFormat.StableHash(a.ViewerId ?? a.Name), gender: a.Gender);
         f.tagName = a.Name;
         f.tagViewer = a.ViewerId != null;
         f.Sync(a);
@@ -118,8 +121,45 @@ public partial class AdventurerFigure : MonoBehaviour
 
     public void Show(bool visible)
     {
-        body.gameObject.SetActive(visible);
-        tagRoot.gameObject.SetActive(visible);
+        if (shown == visible) return;
+        shown = visible;
+        ApplyVisibility();
+    }
+
+    // Switches between the full figure and a single-mesh stand-in for mid-distance NPCs.
+    public void SetLod(bool simple)
+    {
+        if (simpleLod == simple) return;
+        simpleLod = simple;
+        if (simple)
+        {
+            EnsureStandIn();
+            standIn.rotation = Quaternion.Euler(0, yaw, 0);
+        }
+        else
+        {
+            body.rotation = Fall > 0 ? Quaternion.Euler(0, yaw, 0) * Quaternion.Euler(-86 * Fall, 0, 0) : Quaternion.Euler(0, yaw, 0);
+        }
+        ApplyVisibility();
+    }
+
+    void ApplyVisibility()
+    {
+        body.gameObject.SetActive(shown && !simpleLod);
+        tagRoot.gameObject.SetActive(shown && !simpleLod);
+        if (standIn) standIn.gameObject.SetActive(shown && simpleLod);
+    }
+
+    void EnsureStandIn()
+    {
+        if (standIn) return;
+        var go = new GameObject("Silueta", typeof(MeshFilter), typeof(MeshRenderer));
+        standIn = go.transform;
+        standIn.SetParent(transform, false);
+        standIn.localPosition = new Vector3(0, -RootHeight, 0);
+        standIn.localScale = Vector3.one * scale;
+        go.GetComponent<MeshFilter>().sharedMesh = StandInMesh;
+        go.GetComponent<MeshRenderer>().sharedMaterial = StandInMaterial(outfitColor);
     }
 
     // A small gesture now (a raised hand), e.g. when the receptionist decides.
@@ -150,6 +190,11 @@ public partial class AdventurerFigure : MonoBehaviour
             if (d.x * d.x + d.z * d.z > 0.01f) targetYaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
         }
         if (dt > 0) yaw = Mathf.SmoothDampAngle(yaw, targetYaw, ref yawSpeed, 0.12f, 900, dt); // frozen (time scale 0): keeps the pose
+        if (simpleLod)
+        {
+            if (standIn) standIn.rotation = Quaternion.Euler(0, yaw, 0);
+            return;
+        }
         body.rotation = Fall > 0 ? Quaternion.Euler(0, yaw, 0) * Quaternion.Euler(-86 * Fall, 0, 0) : Quaternion.Euler(0, yaw, 0); // world yaw: the root's own rotation plays no part
 
         walk = Mathf.MoveTowards(walk, walking ? 1 : 0, dt * 5);
@@ -204,15 +249,16 @@ public partial class AdventurerFigure : MonoBehaviour
 
     // ---------- Skeleton ----------
 
-    void Build(Attire attire, int seed, Color? skin = null, int gear = 0, Color? eye = null)
+    void Build(Attire attire, int seed, Color? skin = null, int gear = 0, Color? eye = null, Gender? gender = null)
     {
         Init();
-        var look = Look.Of(attire, seed);
+        var look = Look.Of(attire, seed, gender);
         if (skin is Color s) look.Skin = s;
         look.Gear = gear;
         look.Eye = eye;
         Height = look.Height;
         scale = look.Height / BaseHeight;
+        outfitColor = look.Dye;
         idleSeed = (seed % 1000) * 0.37f;
         gesturePeriod = 4 + (seed % 7) * 0.5f;
         gestureClock = (seed % 5) * 0.8f;
@@ -226,8 +272,8 @@ public partial class AdventurerFigure : MonoBehaviour
         for (int i = 0; i < 2; i++)
         {
             float side = i == 0 ? 1 : -1;
-            legs[i] = Node(i == 0 ? "Pierna D" : "Pierna I", hips, new Vector3(side * LegX(w), 0, 0));
-            arms[i] = Node(i == 0 ? "Brazo D" : "Brazo I", torso, new Vector3(side * ShoulderX(w), ShoulderY - SpineY, 0));
+            legs[i] = Node(i == 0 ? "Pierna D" : "Pierna I", hips, new Vector3(side * LegX(w, look.HipScale), 0, 0));
+            arms[i] = Node(i == 0 ? "Brazo D" : "Brazo I", torso, new Vector3(side * ShoulderX(w, look.ShoulderScale), ShoulderY - SpineY, 0));
             hands[i] = Node("Mano", arms[i], new Vector3(0, -ArmReach, 0));
             armRoll[i] = side * 6;
         }
@@ -267,8 +313,8 @@ public partial class AdventurerFigure : MonoBehaviour
     }
 
     float BackZ;
-    static float LegX(float w) => 0.092f * w;
-    static float ShoulderX(float w) => 0.185f * w;
+    static float LegX(float w, float hipScale = 1) => 0.092f * w * hipScale;
+    static float ShoulderX(float w, float shoulderScale = 1) => 0.185f * w * shoulderScale;
 
     static Transform Node(string name, Transform parent, Vector3 at)
     {
@@ -293,10 +339,29 @@ public partial class AdventurerFigure : MonoBehaviour
         return pivot;
     }
 
-    static Mesh badgeMesh, lowBall;
+    static Mesh badgeMesh, lowBall, standInMesh;
+    static readonly Dictionary<Color, Material> StandInMaterials = new Dictionary<Color, Material>();
     static Mesh LowBall => lowBall ? lowBall : lowBall = Lathe(new[] { new Vector2(0, -0.5f), new Vector2(0.25f, -0.433f), new Vector2(0.433f, -0.25f), new Vector2(0.5f, 0),
         new Vector2(0.433f, 0.25f), new Vector2(0.25f, 0.433f), new Vector2(0, 0.5f) }, 10); // the size of Unity's sphere
     static Mesh BadgeMesh => badgeMesh ? badgeMesh : badgeMesh = Lathe(new[] { new Vector2(0.03f, 0), new Vector2(0.032f, 0.006f), new Vector2(0.026f, 0.012f) }, 6, true);
+    // 7 rings x 10 sides x 2 tris = 140 triangles, matching BaseHeight (1.8 m) from floor (0) to crown.
+    static Mesh StandInMesh => standInMesh ? standInMesh : standInMesh = Lathe(new[]
+    {
+        new Vector2(0, 0),
+        new Vector2(0.15f, 0.08f),
+        new Vector2(0.18f, 0.92f),
+        new Vector2(0.22f, 1.42f),
+        new Vector2(0.11f, 1.54f),
+        new Vector2(0.12f, 1.70f),
+        new Vector2(0.07f, 1.77f),
+        new Vector2(0, BaseHeight),
+    }, 10);
+
+    static Material StandInMaterial(Color color)
+    {
+        if (StandInMaterials.TryGetValue(color, out var m) && m) return m;
+        return StandInMaterials[color] = MaterialFor(color, 0f, Color.black, false, null, 0.12f);
+    }
 
     // The rank plate on the chest: wood, iron, bronze, silver, gold, mithril, and a glowing violet for S.
     static readonly Color[] RankColors =

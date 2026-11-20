@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using AdventurersGuild.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
@@ -9,14 +10,16 @@ using static ProceduralMesh;
 // and return placement just inside the gate facing the guild.
 public partial class GuildBootstrap
 {
-    public const float MainRoadWidth = 7f;
-    public const float MainRoadLength = 140f;
-    public const float MainRoadStartZ = -42.7f; // south end of the existing camp dirt path in Furniture.Town.cs
+    public static float MainRoadWidth { get; private set; } = 15f;
+    public static float MainRoadLength { get; private set; } = 164.5f;
+    public const float MainRoadStartZ = -18.2f; // south edge of the cobbled guild square in Furniture.Town.cs
     public const float GateWidth = 7f;
     public const float GateHeight = 6.5f;
     public const float GateInteractRange = 4f;
     public const float GateSwingSeconds = 2.5f;
 
+    const float RoadTransitionLength = 3.5f;
+    const float RoadStartOverlap = 0.3f;
     const float MainRoadContinuePastGate = 14f;
     const float TowerSize = 4f, TowerHeight = 11f;
     const float WallStubLength = 6f, WallStubHeight = 6.2f, WallStubThickness = 1.6f;
@@ -26,6 +29,8 @@ public partial class GuildBootstrap
     const float GateStepInsideZ = 1.5f;
     const float FloatingNoteSeconds = 4f;
     const float MaxStepCrossDistanceSq = 9f; // ignore teleport jumps > 3 m when detecting doorway walking
+    const float RoadSignpostEdgeOffset = 0.45f;
+    const float RoadSignpostNoGateDistance = 25f;
 
     public const string DungeonDestinationId = "dungeon";
     public const string OtherTownDestinationId = "other_town";
@@ -47,14 +52,16 @@ public partial class GuildBootstrap
         }
     }
 
+    float gateDistance = 182.7f;
     public static readonly Vector3 MainRoadStart = new Vector3(0f, 0f, MainRoadStartZ);
-    public Vector3 GateDoorwayCentre => new Vector3(0f, 0f, MainRoadStartZ - MainRoadLength);
+    public Vector3 GateDoorwayCentre => new Vector3(0f, 0f, -gateDistance);
+    public bool HasGate => HasTerritory() && gateRoot;
     public bool GateOpen { get; private set; } = true;
     public bool MapOpen { get; private set; }
     public IReadOnlyList<DestinationEntry> DestinationsForTest => BuildDestinations();
     public string FloatingNote => Time.unscaledTime < gateNoteUntil ? floatingNote : null;
 
-    GameObject mainRoad, gateRoot;
+    GameObject mainRoad, gateRoot, roadSignpost;
     Transform leftDoorPivot, rightDoorPivot;
     BoxCollider doorwayBlocker;
     AudioSource gateAudio;
@@ -85,16 +92,38 @@ public partial class GuildBootstrap
 
     public void CloseMapForTest() => CloseMap();
 
-    void BuildRoadAndGate()
+    internal void ApplyRoadAndGatePlan(TownPlan plan)
     {
+        if (plan == null) return;
+        MainRoadWidth = (float)plan.MainAvenue.Width;
+        gateDistance = (float)plan.WallRadius(TownTuning.MainAvenueAngle);
+        MainRoadLength = MainRoadStartZ - (-gateDistance);
+    }
+
+    void BuildRoadAndGate(TownPlan plan = null)
+    {
+        if (plan != null) ApplyRoadAndGatePlan(plan);
         if (mainRoad) Destroy(mainRoad);
         if (gateRoot) Destroy(gateRoot);
-        mainRoad = BuildMainRoad(style);
+        if (roadSignpost) Destroy(roadSignpost);
+        mainRoad = BuildMainRoad(style, plan);
         gateRoot = BuildGate(style);
+        roadSignpost = BuildRoadSignpost(style);
         gateTargetOpen = true;
         gateOpenFraction = 1f;
         GateOpen = true;
         ApplyGateDoorState();
+    }
+
+    GameObject BuildRoadSignpost(FurnitureStyle s)
+    {
+        var go = Furniture.RoadSignpost(s);
+        float x = MainRoadWidth * 0.5f + RoadSignpostEdgeOffset;
+        float z = HasGate
+            ? (GuildHall.EntranceOutside.z + GateDoorwayCentre.z) * 0.5f
+            : GuildHall.EntranceOutside.z - RoadSignpostNoGateDistance;
+        go.transform.position = new Vector3(x, 0f, z);
+        return go;
     }
 
     void ResetGateState()
@@ -182,7 +211,7 @@ public partial class GuildBootstrap
     void OpenDestinationMap()
     {
         MapOpen = true;
-        showOuting = showReports = showWall = showTown = false;
+        showOuting = showReports = showWall = showTown = showLog = false;
         if (building) SetBuildMode(false);
         confirmingNewGame = false;
         Cursor.lockState = CursorLockMode.None;
@@ -238,8 +267,8 @@ public partial class GuildBootstrap
         return true;
     }
 
-    static Texture2D mapBackdropTex, mapParchmentTex, mapBorderTex, mapCardTex, mapDisabledCardTex, mapTownTex, mapRoadTex;
-    GUIStyle mapTitleStyle, mapLargeTitleStyle, mapLargeDescStyle, mapCardTitleStyle, mapMutedStyle, mapTownStyle, mapMarkerStyle;
+    static Texture2D mapBackdropTex, mapParchmentTex, mapBorderTex, mapCardTex, mapDisabledCardTex, mapTownTex, mapRoadTex, mapActiveTex, mapActiveHoverTex;
+    GUIStyle mapTitleStyle, mapLargeTitleStyle, mapLargeDescStyle, mapCardTitleStyle, mapMutedStyle, mapTownStyle, mapMarkerStyle, mapActiveMarkerStyle;
 
     static Texture2D SolidTex(ref Texture2D slot, Color color)
     {
@@ -270,6 +299,10 @@ public partial class GuildBootstrap
         mapTownStyle.normal.textColor = ink;
         mapMarkerStyle = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleCenter, fontSize = 12, wordWrap = true };
         mapMarkerStyle.normal.textColor = ink;
+        mapActiveMarkerStyle = new GUIStyle(GUI.skin.button) { alignment = TextAnchor.MiddleCenter, fontSize = 13, fontStyle = FontStyle.Bold, wordWrap = true };
+        mapActiveMarkerStyle.normal.background = SolidTex(ref mapActiveTex, new Color(0.96f, 0.78f, 0.30f, 1f));
+        mapActiveMarkerStyle.hover.background = mapActiveMarkerStyle.active.background = SolidTex(ref mapActiveHoverTex, new Color(1f, 0.88f, 0.48f, 1f));
+        mapActiveMarkerStyle.normal.textColor = mapActiveMarkerStyle.hover.textColor = mapActiveMarkerStyle.active.textColor = ink;
     }
 
     static void DrawMapLine(Vector2 a, Vector2 b, Texture2D tex, float thickness)
@@ -333,9 +366,18 @@ public partial class GuildBootstrap
         Color prevBg = GUI.backgroundColor;
         Color prevContent = GUI.contentColor;
 
-        GUI.backgroundColor = dungeon.Available ? new Color(0.95f, 0.82f, 0.45f) : new Color(0.75f, 0.70f, 0.62f);
-        GUI.Box(new Rect(dungeonPos.x - 115f, dungeonPos.y - 30f, 230f, 60f),
-            dungeon.Available ? $"{dungeon.Title}\n(Rango {PreparedOuting.Mission.Rank})" : "Mazmorra\n(sin misión)", mapMarkerStyle);
+        // The prepared dungeon is a bright button you can click to leave; tinting the dark box skin made it look as grey as the locked places.
+        var dungeonMarker = new Rect(dungeonPos.x - 115f, dungeonPos.y - 30f, 230f, 60f);
+        if (dungeon.Available)
+        {
+            if (GUI.Button(dungeonMarker, $"{dungeon.Title}\n(Rango {PreparedOuting.Mission.Rank}) · clic para partir", mapActiveMarkerStyle))
+                ChooseDestination(dungeon.Id);
+        }
+        else
+        {
+            GUI.backgroundColor = new Color(0.75f, 0.70f, 0.62f);
+            GUI.Box(dungeonMarker, "Mazmorra\n(sin misión)", mapMarkerStyle);
+        }
 
         GUI.backgroundColor = new Color(0.72f, 0.69f, 0.63f);
         GUI.contentColor = new Color(0.35f, 0.32f, 0.28f);
@@ -351,17 +393,15 @@ public partial class GuildBootstrap
         GUI.DrawTexture(dungeonCardRect, border);
         GUI.DrawTexture(new Rect(dungeonCardRect.x + 2f, dungeonCardRect.y + 2f, dungeonCardRect.width - 4f, dungeonCardRect.height - 4f),
             dungeon.Available ? card : cardDisabled);
-        GUILayout.BeginArea(new Rect(dungeonCardRect.x + 16f, dungeonCardRect.y + 12f, dungeonCardRect.width - 32f, dungeonCardRect.height - 24f));
-        GUILayout.Label(dungeon.Title, mapLargeTitleStyle);
-        GUILayout.Space(4f);
-        GUILayout.Label(dungeon.Description, mapLargeDescStyle);
-        GUILayout.FlexibleSpace();
+        // Plain GUI calls on the card's rect: a GUILayout area inside a GetRect rect lost its contents (no Partir button).
+        float cx = dungeonCardRect.x + 16f, cw = dungeonCardRect.width - 32f;
+        GUI.Label(new Rect(cx, dungeonCardRect.y + 10f, cw, 28f), dungeon.Title, mapLargeTitleStyle);
+        GUI.Label(new Rect(cx, dungeonCardRect.y + 40f, cw, 36f), dungeon.Description, mapLargeDescStyle);
         bool prevEnabled = GUI.enabled;
         GUI.enabled = dungeon.Available;
-        if (GUILayout.Button("Partir (Enter)", GUILayout.Width(200f), GUILayout.Height(36f)))
+        if (GUI.Button(new Rect(cx, dungeonCardRect.yMax - 48f, 200f, 36f), "Partir (Enter)"))
             ChooseDestination(dungeon.Id);
         GUI.enabled = prevEnabled;
-        GUILayout.EndArea();
 
         GUILayout.Space(10f);
 
@@ -371,15 +411,10 @@ public partial class GuildBootstrap
             Rect rowRect = GUILayoutUtility.GetRect(inner.width - 48f, 56f, GUILayout.ExpandWidth(true), GUILayout.Height(56f));
             GUI.DrawTexture(rowRect, border);
             GUI.DrawTexture(new Rect(rowRect.x + 1f, rowRect.y + 1f, rowRect.width - 2f, rowRect.height - 2f), cardDisabled);
-            GUILayout.BeginArea(new Rect(rowRect.x + 14f, rowRect.y + 8f, rowRect.width - 28f, rowRect.height - 16f));
             GUI.enabled = false;
-            GUILayout.BeginHorizontal();
-            GUILayout.Label(entry.Title, mapCardTitleStyle, GUILayout.Width(rowRect.width * 0.62f));
-            GUILayout.FlexibleSpace();
-            GUILayout.Label(entry.Description, mapMutedStyle);
-            GUILayout.EndHorizontal();
+            GUI.Label(new Rect(rowRect.x + 14f, rowRect.y + 8f, rowRect.width * 0.62f, rowRect.height - 16f), entry.Title, mapCardTitleStyle);
+            GUI.Label(new Rect(rowRect.x + rowRect.width * 0.66f, rowRect.y + 8f, rowRect.width * 0.32f, rowRect.height - 16f), entry.Description, mapMutedStyle);
             GUI.enabled = prevEnabled;
-            GUILayout.EndArea();
             GUILayout.Space(6f);
         }
 
@@ -444,24 +479,26 @@ public partial class GuildBootstrap
 
     // ---------- Main road ----------
 
-    static GameObject BuildMainRoad(FurnitureStyle s)
+    static GameObject BuildMainRoad(FurnitureStyle s, TownPlan plan)
     {
         var root = new GameObject("Camino principal");
 
         const float LengthStep = 2f;
         const int WidthDivs = 8;
+        float startZ = MainRoadStartZ + RoadStartOverlap;
         float endZ = MainRoadStartZ - MainRoadLength - MainRoadContinuePastGate;
-        int rows = Mathf.CeilToInt((MainRoadStartZ - endZ) / LengthStep) + 1;
+        int rows = Mathf.CeilToInt((startZ - endZ) / LengthStep) + 1;
         int cols = WidthDivs + 1;
 
         var mb = new MeshBuilder();
+        float halfW = MainRoadWidth * 0.5f;
         for (int r = 0; r < rows; r++)
         {
-            float z = Mathf.Max(endZ, MainRoadStartZ - r * LengthStep);
-            float flare = Mathf.SmoothStep(0f, 1f, (MainRoadStartZ - z) / 4f);
-            float halfW = Mathf.Lerp(1.2f, MainRoadWidth * 0.5f, flare);
-            float leftEdge = (Mathf.PerlinNoise(z * 0.23f + 7.1f, 2.3f) - 0.5f) * 0.65f * flare;
-            float rightEdge = (Mathf.PerlinNoise(z * 0.23f + 31.7f, 9.4f) - 0.5f) * 0.65f * flare;
+            float z = Mathf.Max(endZ, startZ - r * LengthStep);
+            // Smooth transition from the south edge of the cobbled square (height, ruts and natural edge jitter).
+            float blend = Mathf.SmoothStep(0f, 1f, (MainRoadStartZ - z) / RoadTransitionLength);
+            float leftEdge = (Mathf.PerlinNoise(z * 0.23f + 7.1f, 2.3f) - 0.5f) * 0.65f * blend;
+            float rightEdge = (Mathf.PerlinNoise(z * 0.23f + 31.7f, 9.4f) - 0.5f) * 0.65f * blend;
 
             for (int c = 0; c < cols; c++)
             {
@@ -474,7 +511,8 @@ public partial class GuildBootstrap
                 float rutDist = Mathf.Min(Mathf.Abs(u - 0.33f), Mathf.Abs(u - 0.67f));
                 float rutDip = Mathf.Exp(-(rutDist * rutDist) / (0.045f * 0.045f)) * 0.008f;
                 float crown = (1f - sPos * sPos) * 0.014f;
-                float y = 0.005f + crown - rutDip;
+                float roadY = 0.022f + (crown - rutDip) * blend;
+                float y = Mathf.Lerp(0.028f, roadY, blend);
                 mb.Add(new Vector3(x, y, z), new Vector2(u, (MainRoadStartZ - z) * 0.15f), Vector3.up);
             }
         }
@@ -491,7 +529,7 @@ public partial class GuildBootstrap
         var roadMat = MaterialFor(Color.white, 0f, Color.black, false, RoadTexture(), 0.04f);
         roadSurf.GetComponent<MeshRenderer>().sharedMaterial = roadMat;
 
-        // Border stones and grass tufts scattered along the road edges.
+        // Border stones and grass tufts scattered along the road edges (clear of ring-street intersections and the plaza).
         var k = new FurnitureKit(6102, s);
         var stoneA = Furniture.Plain(Color.Lerp(s.Stone.Material.color, new Color(0.42f, 0.41f, 0.39f), 0.5f), 0f, 0.1f);
         var stoneB = Furniture.Plain(Color.Lerp(s.Stone.Material.color, new Color(0.55f, 0.52f, 0.46f), 0.4f), 0f, 0.12f);
@@ -499,9 +537,22 @@ public partial class GuildBootstrap
         var grassB = Furniture.Plain(new Color(0.34f, 0.48f, 0.18f), 0f, 0.08f);
         float gateZ = MainRoadStartZ - MainRoadLength;
 
-        for (float z = MainRoadStartZ - 3f; z > endZ + 1f; z -= 3.2f)
+        bool CrossesRingStreet(float dist)
         {
-            if (Mathf.Abs(z - gateZ) < 3.5f) continue; // keep the gate threshold and wall stubs clear
+            if (plan == null) return false;
+            if (dist < TownTuning.PlazaRadius + 1.5f) return true;
+            for (int b = 0; b < TownTuning.MaxBands; b++)
+            {
+                double r0 = plan.Radius(TownPlan.BandStartRadius(b) + TownTuning.BandDepth, TownTuning.MainAvenueAngle) - 1.2;
+                double r1 = plan.Radius(TownPlan.BandStartRadius(b) + TownTuning.BandDepth + TownTuning.RingStreetWidth, TownTuning.MainAvenueAngle) + 1.2;
+                if (dist >= r0 && dist <= r1) return true;
+            }
+            return false;
+        }
+
+        for (float z = MainRoadStartZ - 1.5f; z > endZ + 1f; z -= 3.2f)
+        {
+            if (Mathf.Abs(z - gateZ) < 3.5f || CrossesRingStreet(-z)) continue; // keep the gate threshold, plaza and ring crossings clear
             for (int side = -1; side <= 1; side += 2)
             {
                 float bx = side * (MainRoadWidth * 0.5f + k.Range(0.2f, 1.05f));
@@ -532,6 +583,7 @@ public partial class GuildBootstrap
         return root;
     }
 
+    internal static Texture2D SharedRoadTexture => RoadTexture();
     static Texture2D roadTexture;
     static Texture2D RoadTexture()
     {
@@ -634,6 +686,9 @@ public partial class GuildBootstrap
 
         return root;
     }
+
+    // Hook for the perimeter wall along TownPlan.WallRadius(angle); intentionally left uncalled until the town is full.
+    void BuildTownWall() { }
 
     static void BuildGateTower(FurnitureKit k, Finish darkStone, Finish soot, Finish fireGlow, float cx, int side)
     {

@@ -65,7 +65,7 @@ public partial class GuildBootstrap
     void OpenOutingPanel()
     {
         showOuting = true;
-        showReports = showWall = showTown = false;
+        showReports = showWall = showTown = showLog = false;
         if (building) SetBuildMode(false);
         confirmingNewGame = false;
         outingCursor = 0;
@@ -100,7 +100,7 @@ public partial class GuildBootstrap
 
     List<AdventurerNpc> IdleNpcsInHall() =>
         FindObjectsByType<AdventurerNpc>()
-            .Where(n => n && n.Current == State.Idle)
+            .Where(n => n && n.Current is State.Idle or State.Chatting)
             .OrderBy(n => guild.Adventurers.IndexOf(n.Data))
             .ToList();
 
@@ -115,7 +115,7 @@ public partial class GuildBootstrap
     void SelectOutingMission(Mission m)
     {
         outingMission = m;
-        outingPicked.RemoveAll(n => !n || n.Current != State.Idle || !OutingRules.CanJoin(n.Data, m, guild));
+        outingPicked.RemoveAll(n => !n || n.Current is not (State.Idle or State.Chatting) || !OutingRules.CanJoin(n.Data, m, guild));
     }
 
     void ToggleOutingPick(AdventurerNpc npc)
@@ -193,7 +193,7 @@ public partial class GuildBootstrap
             SelectOutingMission(missions.Count > 0 ? missions[0] : null);
 
         var idle = IdleNpcsInHall();
-        outingPicked.RemoveAll(n => !n || n.Current != State.Idle || outingMission == null || !OutingRules.CanJoin(n.Data, outingMission, guild));
+        outingPicked.RemoveAll(n => !n || n.Current is not (State.Idle or State.Chatting) || outingMission == null || !OutingRules.CanJoin(n.Data, outingMission, guild));
         var eligible = outingMission == null
             ? new List<AdventurerNpc>()
             : idle.FindAll(n => OutingRules.CanJoin(n.Data, outingMission, guild));
@@ -307,10 +307,15 @@ public partial class GuildBootstrap
         if (outingPicked.Count != OutingTuning.PartySize) return;
         if (outingPicked[0] == outingPicked[1]) return;
         foreach (var npc in outingPicked)
-            if (!npc || npc.Current != State.Idle || !OutingRules.CanJoin(npc.Data, outingMission, guild)) return;
+            if (!npc || npc.Current is not (State.Idle or State.Chatting) || !OutingRules.CanJoin(npc.Data, outingMission, guild)) return;
 
+        if (guild.IsBloodMoon) guild.EmpowerForBloodMoon(outingMission);
         ReleasePreparedEscorts();
-        PreparedOuting = new Outing(outingMission, new[] { outingPicked[0].Data, outingPicked[1].Data }, rng.Next());
+        PreparedOuting = new Outing(outingMission, new[] { outingPicked[0].Data, outingPicked[1].Data }, rng.Next())
+        {
+            Rain = Mathf.Clamp01((float)guild.RainStrength),
+            Storm = guild.Weather == Weather.Storm,
+        };
         for (int i = 0; i < outingPicked.Count; i++)
             outingPicked[i].StartEscort(i);
         CloseOutingPanel();
@@ -335,7 +340,7 @@ public partial class GuildBootstrap
         foreach (var member in outing.Party)
         {
             var npc = Array.Find(allNpcs, n => n && n.Data == member);
-            if (!npc || npc.Current is not (State.Escorting or State.Idle) || !OutingRules.CanJoin(npc.Data, mission, guild))
+            if (!npc || npc.Current is not (State.Escorting or State.Idle or State.Chatting) || !OutingRules.CanJoin(npc.Data, mission, guild))
             {
                 ReleasePreparedEscorts();
                 PreparedOuting = null;
@@ -362,7 +367,8 @@ public partial class GuildBootstrap
         PreparedOuting = null;
         Save();
         RequestedSceneForTest = ArenaBootstrap.SceneName;
-        SceneSwitch.Load(ArenaBootstrap.SceneName, ArenaBootstrap.Boot);
+        string title = string.IsNullOrWhiteSpace(outing.Mission?.Name) ? "Mazmorra" : outing.Mission.Name;
+        SceneSwitch.Load(ArenaBootstrap.SceneName, ArenaBootstrap.Boot, title, "Preparando la mazmorra…");
     }
 
     void ApplyOutingReturn()
@@ -375,7 +381,7 @@ public partial class GuildBootstrap
         var mission = guild.Board.FindLast(x =>
             x.Name == oldM.Name && x.Rank == oldM.Rank && x.IsDungeon == oldM.IsDungeon
             && x.Reward == oldM.Reward && Math.Abs(x.Difficulty - oldM.Difficulty) < 1e-6
-            && x.PostedDay == oldM.PostedDay && x.Night == oldM.Night && x.IsAscension == oldM.IsAscension) ?? oldM;
+            && x.PostedDay == oldM.PostedDay && x.Night == oldM.Night && x.BloodMoon == oldM.BloodMoon && x.IsAscension == oldM.IsAscension) ?? oldM;
 
         Adventurer Rebind(int slot, Adventurer fallback, Adventurer exclude = null)
         {
@@ -442,7 +448,7 @@ public partial class GuildBootstrap
                 int paid = a.Copper - copperBefore[i];
                 if (fallen.Contains(a))
                 {
-                    Log($"   {a.Name}: cayó en combate y vuelve sin experiencia (+{Currency.Format(paid)})");
+                    Log($"   {a.Name}: cayó en combate y vuelve sin experiencia (+{Currency.Format(paid)})", actor: a);
                     returnCompanionLines.Add($"{a.Name}: cayó en combate (sin experiencia) · +{Currency.Format(paid)}");
                     continue;
                 }
@@ -464,7 +470,7 @@ public partial class GuildBootstrap
                     if (found.Rarity >= Rarity.Legendary)
                         guild.Record(DeedKind.Find, mission.Rank, $"{a.Name} halló {weaponName} [{rarityName}] en «{mission.Name}»");
                 }
-                Log(line);
+                Log(line, actor: a);
                 returnCompanionLines.Add(summaryLine);
             }
 
@@ -522,7 +528,7 @@ public partial class GuildBootstrap
             foreach (var a in partyOut)
             {
                 bool isFallen = fallen.Contains(a);
-                Log(isFallen ? $"   {a.Name}: cayó en combate y vuelve sin experiencia" : $"   {a.Name}: vuelve sin experiencia");
+                Log(isFallen ? $"   {a.Name}: cayó en combate y vuelve sin experiencia" : $"   {a.Name}: vuelve sin experiencia", actor: a);
                 returnCompanionLines.Add(isFallen ? $"{a.Name}: cayó en combate (sin experiencia) · sin paga" : $"{a.Name}: volvió sin experiencia · sin paga");
             }
             returnHaulLines.Add("Sin paga ni botín; se pierde el botín recogido.");

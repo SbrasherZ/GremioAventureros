@@ -1,0 +1,163 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using AdventurersGuild.Core;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+// Price list window for an NPC shop, opened with E at the shop door without pausing the simulation.
+public partial class GuildBootstrap
+{
+    const float ShopReach = 2.5f;
+    const float ShopMenuWidth = 480f;
+    const float ShopMenuHeight = 460f;
+    const float ShopBuyButtonWidth = 82f;
+
+    Home openShop;
+    Vector2 shopMenuScroll;
+
+    Home NearbyShop()
+    {
+        if (!player) return null;
+        Vector3 p = player.transform.position;
+        Home best = null;
+        float bestSq = ShopReach * ShopReach;
+        foreach (var pair in houses)
+        {
+            var h = pair.Key;
+            var house = pair.Value.house;
+            if (!h.IsShop || h.Owner == null || !house) continue;
+            // The shop mesh faces -z in local space (rotated toward the street when placed).
+            Vector3 door = house.transform.TransformPoint(new Vector3(Furniture.ShopDoorX, 0f, -Furniture.ShopDepth * 0.5f));
+            float dx = p.x - door.x, dz = p.z - door.z;
+            float sq = dx * dx + dz * dz;
+            if (sq <= bestSq)
+            {
+                bestSq = sq;
+                best = h;
+            }
+        }
+        return best;
+    }
+
+    bool ShopMenuOpen(Keyboard keyboard)
+    {
+        if (openShop != null)
+        {
+            if (openShop.Owner == null || !guild.Homes.Contains(openShop)
+                || keyboard.eKey.wasPressedThisFrame || keyboard.escapeKey.wasPressedThisFrame)
+                CloseShopMenu();
+            return true;
+        }
+
+        if (!building && !NearGate() && !(AtCounter && partyClosed) && !AtBossChair
+            && NearbyShop() is Home shop && keyboard.eKey.wasPressedThisFrame)
+        {
+            OpenShopMenu(shop);
+            return true;
+        }
+        return false;
+    }
+
+    void OpenShopMenu(Home shop)
+    {
+        if (shop == null || !shop.IsShop || shop.Owner == null) return;
+        openShop = shop;
+        shopMenuScroll = Vector2.zero;
+        showReports = showWall = showTown = showLog = false;
+        inspectedNpc = null;
+        confirmingNewGame = false;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+    }
+
+    void CloseShopMenu()
+    {
+        if (openShop == null) return;
+        openShop = null;
+        Cursor.lockState = chatOpen ? CursorLockMode.None : CursorLockMode.Locked;
+    }
+
+    void DrawShopMenu()
+    {
+        if (openShop == null) return;
+        if (openShop.Owner == null || !guild.Homes.Contains(openShop))
+        {
+            CloseShopMenu();
+            return;
+        }
+        EnsureBossMenuStyles();
+
+        float width = Mathf.Min(ShopMenuWidth, Screen.width - 40f);
+        float height = Mathf.Min(ShopMenuHeight, Screen.height - 40f);
+        var area = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
+
+        GUILayout.BeginArea(area, pauseBoxStyle);
+        GUILayout.Label($"Tienda de {openShop.Owner.Name}", pauseTitleStyle);
+        GUILayout.Space(6f);
+        // The shop's own storage is private: only what it puts on sale shows. The line is the guild's, where purchases go.
+        GUILayout.Label($"Caja del gremio: {Currency.Format(guild.Copper)} · almacén del gremio: {guild.StockUnits}/{Guild.StockCapacity}", pauseHeadingStyle);
+        if (guild.StockUnits >= Guild.StockCapacity)
+            GUILayout.Label("El almacén del gremio está lleno: vendé a la Corona (C en el mostrador) para poder comprar.", pauseBodyStyle);
+        GUILayout.Space(8f);
+
+        var items = new List<(Resource res, int units)>();
+        if (guild.Story != null)
+        {
+            foreach (var pair in openShop.ShopForSale.OrderBy(p => p.Key, StringComparer.Ordinal))
+                if (pair.Value > 0 && guild.Story.FindResource(pair.Key) is Resource r)
+                    items.Add((r, pair.Value));
+        }
+
+        if (items.Count == 0)
+        {
+            GUILayout.Label("La tienda no tiene nada a la venta.", pauseBodyStyle);
+            GUILayout.FlexibleSpace();
+        }
+        else
+        {
+            shopMenuScroll = GUILayout.BeginScrollView(shopMenuScroll, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
+            foreach (var (r, units) in items)
+            {
+                int unitPrice = Guild.ShopSellPrice(r);
+                GUILayout.BeginHorizontal();
+                GUILayout.Label($"{Capital(r.Unit)} [{DisplayText.Of(r.Rarity)}] · ×{units} · {Currency.Format(unitPrice)} c/u", pauseBodyStyle, GUILayout.ExpandWidth(true));
+                DrawShopBuyButton(openShop, r, 1, units, unitPrice);
+                DrawShopBuyButton(openShop, r, 5, units, unitPrice);
+                GUILayout.EndHorizontal();
+                GUILayout.Space(4f);
+            }
+            GUILayout.EndScrollView();
+        }
+
+        GUILayout.Space(6f);
+        GUILayout.BeginHorizontal();
+        GUILayout.Label("E o Esc: cerrar", pauseBodyStyle);
+        GUILayout.FlexibleSpace();
+        if (GUILayout.Button("Cerrar", GUILayout.Width(BossCloseButtonWidth), GUILayout.Height(BossButtonHeight)))
+            CloseShopMenu();
+        GUILayout.EndHorizontal();
+        GUILayout.EndArea();
+    }
+
+    void DrawShopBuyButton(Home shop, Resource r, int n, int unitsInStock, int unitPrice)
+    {
+        bool prevEnabled = GUI.enabled;
+        GUI.enabled = unitsInStock >= n
+            && (long)unitPrice * n <= guild.Copper
+            && guild.StockUnits + n <= Guild.StockCapacity;
+        if (GUILayout.Button($"Comprar {n}", GUILayout.Width(ShopBuyButtonWidth), GUILayout.Height(BossButtonHeight)))
+            BuyFromShop(shop, r, n);
+        GUI.enabled = prevEnabled;
+    }
+
+    void BuyFromShop(Home shop, Resource r, int n)
+    {
+        if (shop == null || shop.Owner == null || r == null) return;
+        string ownerName = shop.Owner.Name;
+        int totalPrice = Guild.ShopSellPrice(r) * n;
+        if (!guild.BossBuysAtShop(shop, r, n)) return;
+        Log($"La caja compró {n} {(n == 1 ? r.Unit : r.Units)} a {ownerName} por {Currency.Format(totalPrice)}", LogTab.Sales);
+        Save();
+    }
+}

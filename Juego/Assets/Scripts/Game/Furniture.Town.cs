@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using AdventurersGuild.Core;
 using UnityEngine;
 using static ProceduralMesh;
@@ -98,9 +98,98 @@ public static partial class Furniture
         if (stage >= HomeStage.Cottage || building) Fence(k, f, L);
         if (stage >= HomeStage.Cottage) Yard(k, f, L);
         var signAt = new Vector3(Mathf.Clamp(L.X + L.DoorX - 1.3f, -PlotHalf + 0.6f, PlotHalf - 0.6f), 0, -PlotHalf + 0.45f);
-        SignPost(k, signAt);
+        float signHeight = stage >= HomeStage.Cottage ? YardSignHeight : 0.92f; // the yard hedge hid the board: up over it
+        if (!string.IsNullOrEmpty(owner)) SignPost(k, signAt, signHeight);
         var go = k.Build("Casa");
-        Label(go.transform, owner, signAt + new Vector3(0, 0.92f, -0.045f), 0, 0.62f, 0.12f);
+        if (!string.IsNullOrEmpty(owner)) Label(go.transform, owner, signAt + new Vector3(0, signHeight, -0.045f), 0, 0.62f, 0.12f);
+        return go;
+    }
+
+    public const float ShopWidth = 4.6f, ShopDepth = 4.6f, ShopHeight = 3.0f;
+    public const float ShopDoorX = -0.85f;
+
+    // A small cottage-style timber-and-plaster shop facing the street (-z): plinth, corner posts, eave beam, pitched roof,
+    // a wide framed doorway with a hanging sign on a bracket, and a shop window with a striped cloth awning.
+    public static GameObject Shop(int seed, FurnitureStyle style, string owner)
+    {
+        var k = new FurnitureKit(seed, style);
+        int s = seed & int.MaxValue;
+        var wall = Tinted(Color.Lerp(style.Plaster.Material.color, HouseTints[s % HouseTints.Length], 0.6f), Plaster, 2f, 0.05f);
+        var frame = style.DarkWood;
+        var doorway = Plain(new Color(0.06f, 0.05f, 0.05f));
+        var cloth = Tinted(Canvas[s % Canvas.Length], Weave, 0.4f, 0.05f);
+        var stripe = Tinted(Stripes[(s / Canvas.Length) % Stripes.Length], Weave, 0.4f, 0.05f);
+
+        const float plinthH = 0.22f, wallH = ShopHeight - plinthH;
+        const float halfW = ShopWidth / 2f, halfD = ShopDepth / 2f, frontZ = -halfD;
+        const float doorX = ShopDoorX, doorW = 1.35f, doorH = 1.95f;
+        const float winX = 0.95f, winSillY = 1.0f, winW = 1.2f, winH = 1.05f;
+
+        // Stone plinth, step and plaster body with corner posts and plates.
+        k.Box(style.Stone, new Vector3(0, plinthH / 2f, 0), new Vector3(ShopWidth + 0.12f, plinthH, ShopDepth + 0.12f));
+        k.Box(style.Stone, new Vector3(doorX, 0.08f, frontZ - 0.18f), new Vector3(doorW + 0.36f, 0.16f, 0.36f));
+        k.Box(wall, new Vector3(0, plinthH + wallH / 2f, 0), new Vector3(ShopWidth, wallH, ShopDepth));
+        foreach (float sx in new[] { -1f, 1f })
+            foreach (float sz in new[] { -1f, 1f })
+                k.Box(frame, new Vector3(sx * (halfW - 0.07f), plinthH + wallH / 2f, sz * (halfD - 0.07f)), new Vector3(0.18f, wallH, 0.18f));
+        k.Box(frame, new Vector3(0, plinthH + 0.07f, 0), new Vector3(ShopWidth + 0.04f, 0.14f, ShopDepth + 0.04f));
+        k.Box(frame, new Vector3(0, ShopHeight - 0.08f, 0), new Vector3(ShopWidth + 0.04f, 0.16f, ShopDepth + 0.04f));
+
+        // Pitched roof overhanging the eaves and gables, matching the house cottage roof.
+        const float over = 0.35f, thick = 0.14f, pitch = 35f;
+        float a = pitch * Mathf.Deg2Rad, tan = Mathf.Tan(a), rise = halfD * tan, slopeLen = (halfD + over) / Mathf.Cos(a);
+        k.Push(new Vector3(0, ShopHeight, 0), 0);
+        foreach (float side in new[] { -1f, 1f })
+        {
+            var normal = new Vector3(0, Mathf.Cos(a), side * Mathf.Sin(a));
+            var mid = new Vector3(0, (rise - over * tan) / 2f, side * (halfD + over) / 2f);
+            k.Box(style.Roof, mid + normal * thick / 2f, new Vector3(2f * (halfW + over), thick, slopeLen), new Vector3(side * pitch, 0, 0));
+            k.Box(frame, mid + normal * thick / 2f + Vector3.right * (halfW + over), new Vector3(0.06f, thick + 0.12f, slopeLen), new Vector3(side * pitch, 0, 0));
+            k.Box(frame, mid + normal * thick / 2f - Vector3.right * (halfW + over), new Vector3(0.06f, thick + 0.12f, slopeLen), new Vector3(side * pitch, 0, 0));
+        }
+        k.Box(style.Roof, new Vector3(0, rise + thick / Mathf.Cos(a) + 0.02f, 0), new Vector3(2f * (halfW + over) + 0.06f, 0.12f, 0.32f));
+        var gable = new[] { new Vector2(-halfD, 0), new Vector2(halfD, 0), new Vector2(0, rise) };
+        foreach (float side in new[] { -1f, 1f })
+        {
+            k.Shape(wall, k.Temp(Extrude(gable, 0.1f)), new Vector3(side * (halfW - 0.1f), 0, 0), new Vector3(0, 90, 0));
+            k.Box(frame, new Vector3(side * (halfW + 0.01f), rise * 0.42f, 0), new Vector3(0.05f, 0.12f, halfD * 1.1f));
+        }
+        k.Pop();
+
+        // Wide framed doorway on the left half.
+        k.Box(doorway, new Vector3(doorX, plinthH + doorH / 2f, frontZ - 0.02f), new Vector3(doorW, doorH, 0.04f));
+        foreach (float side in new[] { -1f, 1f })
+            k.Box(frame, new Vector3(doorX + side * (doorW / 2f + 0.07f), plinthH + doorH / 2f, frontZ - 0.05f), new Vector3(0.14f, doorH, 0.12f));
+        k.Box(frame, new Vector3(doorX, plinthH + doorH + 0.07f, frontZ - 0.05f), new Vector3(doorW + 0.36f, 0.14f, 0.14f));
+
+        // Hanging sign board over the door on a small bracket.
+        foreach (float side in new[] { -1f, 1f })
+        {
+            k.Box(frame, new Vector3(doorX + side * 0.52f, 2.8f, frontZ - 0.14f), new Vector3(0.07f, 0.07f, 0.28f));
+            k.Box(style.Metal, new Vector3(doorX + side * 0.52f, 2.74f, frontZ - 0.2f), new Vector3(0.03f, 0.1f, 0.02f));
+        }
+        k.Box(style.Wood, new Vector3(doorX, 2.53f, frontZ - 0.2f), new Vector3(1.54f, 0.38f, 0.05f));
+
+        // Shop window with sill on the right half and a two-piece striped cloth awning above it.
+        WindowCore(k, WindowDark, frame, new Vector3(winX, winSillY, frontZ), 0, winW, winH);
+        const float awningAngle = 24f, awningLen = 0.65f, awningTopY = 2.38f;
+        float awRad = awningAngle * Mathf.Deg2Rad;
+        k.Box(cloth, new Vector3(winX, awningTopY - awningLen * 0.5f * Mathf.Sin(awRad), frontZ - awningLen * 0.5f * Mathf.Cos(awRad)),
+            new Vector3(winW + 0.38f, 0.04f, awningLen), new Vector3(-awningAngle, 0, 0));
+        k.Box(stripe, new Vector3(winX, awningTopY - awningLen * Mathf.Sin(awRad) - 0.055f, frontZ - awningLen * Mathf.Cos(awRad) + 0.01f),
+            new Vector3(winW + 0.38f, 0.13f, 0.03f));
+
+        var go = k.Build("Tienda");
+        float signZ = frontZ - 0.23f;
+        if (!string.IsNullOrEmpty(owner))
+        {
+            Label(go.transform, owner, new Vector3(doorX, 2.6f, signZ), 0, 1.42f, 0.11f);
+            Label(go.transform, "Tienda", new Vector3(doorX, 2.45f, signZ), 0, 1.42f, 0.1f);
+        }
+        else
+        {
+            Label(go.transform, "Tienda", new Vector3(doorX, 2.53f, signZ), 0, 1.42f, 0.12f);
+        }
         return go;
     }
 
@@ -306,15 +395,23 @@ public static partial class Furniture
     }
 
     // A window on a wall whose outside faces -z in the frame (at, yaw): pane, frame and mullions, sill, shutters, flowers.
-    static void Window(FurnitureKit k, HouseFinishes f, HouseLayout L, Vector3 at, float yaw, float w, float h, bool flowers)
+    static void WindowCore(FurnitureKit k, Finish window, Finish frame, Vector3 at, float yaw, float w, float h)
     {
         k.Push(at, yaw);
-        k.Box(f.Window, new Vector3(0, h / 2, -0.02f), new Vector3(w, h, 0.06f));
-        k.Box(f.Frame, new Vector3(0, h + 0.05f, -0.04f), new Vector3(w + 0.2f, 0.1f, 0.08f));
-        k.Box(f.Frame, new Vector3(0, -0.04f, -0.07f), new Vector3(w + 0.24f, 0.08f, 0.16f));
-        foreach (float s in new[] { -1f, 1f }) k.Box(f.Frame, new Vector3(s * (w / 2 + 0.05f), h / 2, -0.04f), new Vector3(0.1f, h, 0.08f));
-        k.Box(f.Frame, new Vector3(0, h / 2, -0.05f), new Vector3(0.05f, h, 0.03f));
-        k.Box(f.Frame, new Vector3(0, h * 0.55f, -0.05f), new Vector3(w, 0.05f, 0.03f));
+        k.Box(window, new Vector3(0, h / 2, -0.02f), new Vector3(w, h, 0.06f));
+        k.Box(frame, new Vector3(0, h + 0.05f, -0.04f), new Vector3(w + 0.2f, 0.1f, 0.08f));
+        k.Box(frame, new Vector3(0, -0.04f, -0.07f), new Vector3(w + 0.24f, 0.08f, 0.16f));
+        foreach (float s in new[] { -1f, 1f }) k.Box(frame, new Vector3(s * (w / 2 + 0.05f), h / 2, -0.04f), new Vector3(0.1f, h, 0.08f));
+        k.Box(frame, new Vector3(0, h / 2, -0.05f), new Vector3(0.05f, h, 0.03f));
+        k.Box(frame, new Vector3(0, h * 0.55f, -0.05f), new Vector3(w, 0.05f, 0.03f));
+        k.Pop();
+    }
+
+    static void Window(FurnitureKit k, HouseFinishes f, HouseLayout L, Vector3 at, float yaw, float w, float h, bool flowers)
+    {
+        WindowCore(k, f.Window, f.Frame, at, yaw, w, h);
+        if (!L.Shutters && !flowers) return;
+        k.Push(at, yaw);
         if (L.Shutters)
             foreach (float s in new[] { -1f, 1f })
             {
@@ -743,6 +840,8 @@ public static partial class Furniture
 
     static void Peg(FurnitureKit k, Vector3 at) => k.Box(k.S.DarkWood, at + Up * 0.04f, new Vector3(0.03f, 0.1f, 0.03f));
 
+    const float YardSignHeight = 1.75f; // over the hedge of a house with a yard (Cottage and up)
+
     // A stake with a small board facing -z; height is where the board's centre sits.
     static void SignPost(FurnitureKit k, Vector3 at, float height = 0.92f)
     {
@@ -776,6 +875,7 @@ public static partial class Furniture
     // The font's own material draws over everything in the world (its depth test follows the GUI's global): this copy is
     // hidden by walls and by the board behind it.
     static Material labelMaterial;
+    internal static Material PaintedLabelMaterial(Font font) => LabelMaterial(font);
     static Material LabelMaterial(Font font)
     {
         if (labelMaterial) return labelMaterial;
@@ -786,28 +886,37 @@ public static partial class Furniture
 
     // ---------- The square ----------
 
-    // Cobbles from the guild's door through the square, a dirt path down to the camp, a well, a notice post, benches,
-    // lantern posts and the signpost at the camp. One object, one mesh per material.
-    public static GameObject Square(FurnitureStyle style)
+    // Cobbles from the guild's door through the square, a well, a notice post, benches and lantern posts;
+    // the main road begins at the square's south kerb. One object, one mesh per material.
+    public static GameObject Square(FurnitureStyle style) => Square(style, new Vector3(-0.5f, 0f, -4f));
+
+    public static GameObject Square(FurnitureStyle style, Vector3 entranceCenter)
     {
         var k = new FurnitureKit(4242, style);
         var s = style;
         var cobbles = Tinted(Color.Lerp(s.Stone.Material.color, new Color(0.55f, 0.55f, 0.55f), 0.5f), Masonry, 0.9f, 0.1f);
         var kerb = Tinted(Color.Lerp(s.Stone.Material.color, Color.black, 0.25f), Masonry, 1.5f, 0.1f);
-        var dirt = Tinted(new Color(0.52f, 0.42f, 0.30f), Plaster, 1.5f, 0.05f);
-        k.Box(cobbles, new Vector3(0, -0.04f, -12.3f), new Vector3(3.4f, 0.14f, 3.8f));
-        k.Box(cobbles, new Vector3(0, -0.04f, -19.2f), new Vector3(18f, 0.14f, 10f));
-        foreach (float x in new[] { -9.05f, 9.05f }) k.Box(kerb, new Vector3(x, -0.02f, -19.2f), new Vector3(0.2f, 0.14f, 10.1f));
-        foreach (float z in new[] { -14.25f, -24.15f })
-            foreach (float side in new[] { -1f, 1f })
-            {
-                float inner = z > -20 ? 1.7f : 1.25f;
-                k.Box(kerb, new Vector3(side * (9.1f + inner) / 2, -0.02f, z), new Vector3(9.1f - inner, 0.14f, 0.2f));
-            }
-        k.Box(dirt, new Vector3(0, -0.05f, -33.4f), new Vector3(2.4f, 0.13f, 18.6f));
+        float doorX = entranceCenter.x, doorZ = entranceCenter.z;
+        float shiftZ = doorZ + 10f; // old doorway sat at z = -10
+        float plazaCenterZ = -19.2f + shiftZ;
+        float plazaNorthZ = plazaCenterZ + 5.0f;
+        float plazaSouthZ = plazaCenterZ - 5.0f;
+        float walkStartZ = doorZ - 0.35f;
+        float walkLen = Mathf.Max(1.0f, walkStartZ - plazaNorthZ + 0.2f);
+        k.Box(cobbles, new Vector3(doorX, -0.04f, (walkStartZ + plazaNorthZ) * 0.5f), new Vector3(3.4f, 0.14f, walkLen));
+        k.Box(cobbles, new Vector3(0, -0.04f, plazaCenterZ), new Vector3(18f, 0.14f, 10f));
+        foreach (float x in new[] { -9.05f, 9.05f }) k.Box(kerb, new Vector3(x, -0.02f, plazaCenterZ), new Vector3(0.2f, 0.14f, 10.1f));
+        // North kerb leaves a gap aligned with the doorway walkway; south kerb opens cleanly to the full width of the main road.
+        if (doorX - 1.7f > -9.1f)
+            k.Box(kerb, new Vector3((-9.1f + (doorX - 1.7f)) * 0.5f, -0.02f, plazaNorthZ - 0.05f), new Vector3((doorX - 1.7f) - (-9.1f), 0.14f, 0.2f));
+        if (9.1f > doorX + 1.7f)
+            k.Box(kerb, new Vector3((9.1f + (doorX + 1.7f)) * 0.5f, -0.02f, plazaNorthZ - 0.05f), new Vector3(9.1f - (doorX + 1.7f), 0.14f, 0.2f));
+        float roadHalf = GuildBootstrap.MainRoadWidth * 0.5f;
+        foreach (float side in new[] { -1f, 1f })
+            k.Box(kerb, new Vector3(side * (9.1f + roadHalf) / 2, -0.02f, plazaSouthZ + 0.05f), new Vector3(9.1f - roadHalf, 0.14f, 0.2f));
 
-        // The well, off the path to the left.
-        k.Push(new Vector3(-5.5f, 0, -19.5f), 15);
+        // The well, off the path to the left (clear of StreetRow = -14).
+        k.Push(new Vector3(-5.5f, 0, plazaCenterZ + 1.8f), 15);
         k.Shape(s.Stone, k.Temp(Lathe(new[] { V(0.95f, 0), V(0.95f, 0.75f), V(1.02f, 0.8f), V(1.02f, 0.9f), V(0.78f, 0.9f), V(0.78f, 0.2f) }, 16)), Vector3.zero);
         k.Shape(k.S.Soot, k.Temp(Lathe(new[] { V(0.78f, 0.55f), V(0.78f, 0.56f) }, 16)), Vector3.zero);
         foreach (float x in new[] { -0.95f, 0.95f }) k.Box(s.DarkWood, new Vector3(x, 1.05f, 0), new Vector3(0.14f, 2.1f, 0.14f));
@@ -821,7 +930,7 @@ public static partial class Furniture
         k.Pop();
 
         // The notice post: two posts, a board with the town's notices under a little roof.
-        k.Push(new Vector3(5.6f, 0, -19.6f), 160); // the notices face the guild's door
+        k.Push(new Vector3(5.6f, 0, plazaCenterZ - 0.4f), 160); // the notices face the guild's door
         foreach (float x in new[] { -0.8f, 0.8f }) k.Box(s.DarkWood, new Vector3(x, 1.1f, 0), new Vector3(0.14f, 2.2f, 0.14f));
         k.Box(s.Wood, new Vector3(0, 1.45f, 0), new Vector3(1.5f, 1.0f, 0.06f));
         foreach (float side in new[] { -1f, 1f })
@@ -829,10 +938,10 @@ public static partial class Furniture
         for (int i = 0; i < 7; i++)
             k.Box(PaperOf(k.Int(0, PaperColors.Length - 1)), new Vector3(k.Range(-0.55f, 0.55f), k.Range(1.1f, 1.8f), -0.04f - 0.002f * i), new Vector3(k.Range(0.2f, 0.32f), k.Range(0.25f, 0.36f), 0.004f), new Vector3(0, 0, k.Range(-8f, 8f)));
         k.Pop();
-        CrateAt(k, new Vector3(7.3f, 0, -18.4f), 12, 0.7f, 0.6f, 0.65f);
-        BarrelAt(k, new Vector3(7.6f, 0, -19.6f), Quaternion.identity, 0.9f, 0.3f, false);
+        CrateAt(k, new Vector3(7.3f, 0, plazaCenterZ + 0.8f), 12, 0.7f, 0.6f, 0.65f);
+        BarrelAt(k, new Vector3(7.6f, 0, plazaCenterZ - 0.4f), Quaternion.identity, 0.9f, 0.3f, false);
 
-        foreach (var (at, yaw) in new[] { (new Vector3(-5.5f, 0, -16.9f), 180f), (new Vector3(-3.2f, 0, -21.6f), -60f) })
+        foreach (var (at, yaw) in new[] { (new Vector3(-5.5f, 0, plazaCenterZ + 2.9f), 180f), (new Vector3(-3.2f, 0, plazaCenterZ - 2.4f), -60f) })
         {
             k.Push(at, yaw);
             BenchAt(k, Bench(k, 1.6f, false));
@@ -840,7 +949,7 @@ public static partial class Furniture
         }
 
         // Lantern posts round the square: lit glass, no real light.
-        foreach (var at in new[] { new Vector3(-9.2f, 0, -19f), new Vector3(9.2f, 0, -19f), new Vector3(-8.6f, 0, -23.6f), new Vector3(8.6f, 0, -23.6f), new Vector3(-1.9f, 0, -24.6f) })
+        foreach (var at in new[] { new Vector3(-9.2f, 0, plazaCenterZ + 0.2f), new Vector3(9.2f, 0, plazaCenterZ + 0.2f), new Vector3(-8.6f, 0, plazaCenterZ - 4.4f), new Vector3(8.6f, 0, plazaCenterZ - 4.4f), new Vector3(-(roadHalf + 0.45f), 0, plazaCenterZ - 5.4f) })
         {
             k.Box(s.DarkWood, at + Up * 1.25f, new Vector3(0.12f, 2.5f, 0.12f));
             k.Box(s.DarkWood, at + new Vector3(0, 2.45f, -0.2f), new Vector3(0.06f, 0.06f, 0.46f));
@@ -849,30 +958,40 @@ public static partial class Furniture
             k.Box(s.Metal, at + new Vector3(0, 2.08f, -0.4f), new Vector3(0.18f, 0.03f, 0.18f));
         }
 
-        // The signpost at the camp: arrows to the camp, the guild and the plots.
-        var post = new Vector3(2.0f, 0, -25.4f);
-        k.Box(s.DarkWood, post + Up * 1.2f, new Vector3(0.12f, 2.4f, 0.12f));
-        foreach (var (y, yaw) in SignArms)
+        return k.Build("Plaza");
+    }
+
+    // Main road signpost: a dark post with wooden arrow arms along the road toward the guild, the gate and the camp.
+    public static GameObject RoadSignpost(FurnitureStyle style)
+    {
+        var k = new FurnitureKit(4243, style);
+        var s = style;
+        k.Box(s.DarkWood, Up * 1.2f, new Vector3(0.12f, 2.4f, 0.12f));
+        foreach (var (y, yaw, _) in RoadSignArms)
         {
-            k.Push(post + Up * y, yaw);
+            k.Push(Up * y, yaw);
             k.Box(s.Wood, new Vector3(0.55f, 0, 0), new Vector3(1.0f, 0.22f, 0.05f));
             var tip = new[] { new Vector2(0, -0.11f), new Vector2(0, 0.11f), new Vector2(0.16f, 0) };
             k.Shape(s.Wood, k.Temp(Extrude(tip, 0.025f)), new Vector3(1.05f, 0, 0));
             k.Pop();
         }
-        var go = k.Build("Plaza");
-        // One side painted per arm: the one read coming from the square and the camp's lane (north-west of the post).
-        var reader = new Vector3(-1, 0, 1);
-        foreach (var ((y, yaw), text) in System.Linq.Enumerable.Zip(SignArms, SignTexts, (a, b) => (a, b)))
+        var go = k.Build("Poste indicador");
+        // One side painted per arm: facing -x (the road lane), readable to walkers coming from either end.
+        var reader = Vector3.left;
+        foreach (var (y, yaw, text) in RoadSignArms)
         {
             var rotation = Quaternion.Euler(0, yaw, 0);
             bool front = Vector3.Dot(rotation * Vector3.back, reader) > 0; // a label reads from its -z side
-            Label(go.transform, text, post + Up * y + rotation * new Vector3(0.55f, 0, front ? -0.03f : 0.03f), front ? yaw : yaw + 180, 0.85f, 0.13f);
+            Label(go.transform, text, Up * y + rotation * new Vector3(0.55f, 0, front ? -0.03f : 0.03f), front ? yaw : yaw + 180, 0.85f, 0.13f);
         }
         return go;
     }
 
-    // Arms of the camp's signpost (height, yaw: the arm points along its local +x) and their words.
-    static readonly (float y, float yaw)[] SignArms = { (2.15f, 90f), (1.75f, -90f), (1.3f, 0f) };
-    static readonly string[] SignTexts = { "Campamento", "Gremio", "Parcelas" };
+    // Arms of the main road signpost (height, yaw: the arm points along its local +x) and their words.
+    static readonly (float y, float yaw, string text)[] RoadSignArms =
+    {
+        (2.15f, -90f, "Gremio"),
+        (1.75f, 90f, "Portón"),
+        (1.3f, 90f, "Campamento"),
+    };
 }

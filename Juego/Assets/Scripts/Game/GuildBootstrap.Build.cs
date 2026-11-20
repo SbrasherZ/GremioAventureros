@@ -27,7 +27,8 @@ public partial class GuildBootstrap
         (FurnitureType.Chandelier, null, 60, null),
         (FurnitureType.Hearth, null, 120, null),
         // Last, so the keys and the order of the four buildings above stay as they were.
-        (FurnitureType.DisplayCase, Building.DisplayCase, 0, $"vende recursos a los aventureros ({Guild.CaseCapacity} unidades; I: qué exponer y a qué precio)"),
+        (FurnitureType.DisplayCase, Building.DisplayCase, 0, $"vende recursos a los aventureros ({Guild.CaseCapacity} unidades) y +{Guild.CaseSaleSlots} armas en la tienda (I: qué exponer y a qué precio)"),
+        (FurnitureType.Counter, Building.ShopCounter, 0, $"abre la tienda del gremio: {Guild.CounterSaleSlots} armas a la venta, +{Guild.CaseSaleSlots} por vitrina"),
     };
 
     static string NameOf(int entry) => Catalog[entry].building is Building b ? DisplayText.Of(b) : Furniture.Names[(int)Catalog[entry].model];
@@ -39,6 +40,9 @@ public partial class GuildBootstrap
     int hallSeed;
     FurnitureStyle style;
 
+    public int HallSeed => hallSeed;
+    public bool HasHallSeed { get; private set; }
+
     bool building;
     int selected, ghostSeed;
     GameObject ghost, marker;
@@ -49,10 +53,15 @@ public partial class GuildBootstrap
         if (hall) Destroy(hall);
         hallTaken.Clear();
         hallSeed = seed;
+        HasHallSeed = true;
         style = FurnitureStyle.FromSeed(seed);
-        hall = GuildHall.Build(seed, hallTaken);
+        var townPlan = TownPlan.Generate(seed);
+        ApplyRoadAndGatePlan(townPlan);
+        hall = GuildHall.Build(GuildPlan.Starting(), seed, hallTaken, guild?.OpenContracts ?? -1);
+        shownNotices = guild?.OpenContracts ?? -1;
         BuildSquare(); // the square outside the door, in the same style
-        BuildRoadAndGate();
+        BuildRoadAndGate(townPlan);
+        if (HasTerritory()) territory.BindGuild(seed, guild);
     }
 
     void Place(int entry, Vector3 position, Quaternion rotation, int seed) => placed.Add((entry, seed, Make(entry, position, rotation, seed)));
@@ -79,6 +88,7 @@ public partial class GuildBootstrap
         if (open != shownNotices)
         {
             shownNotices = open;
+            GuildHall.RefreshHallBoard(hall, style, open);
             Rebuild(FurnitureType.MissionBoard, () => 0);
         }
         var goods = (guild.ShopUnits, placed.Count(p => Catalog[p.entry].model == FurnitureType.DisplayCase));

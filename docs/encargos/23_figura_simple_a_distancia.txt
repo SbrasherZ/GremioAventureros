@@ -1,0 +1,19 @@
+TASK 23: a cheap stand-in figure at mid distance, so 100 NPCs do not draw ~3900 renderers
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English. Keep the diff small; the figure seen up close must look exactly as now.
+
+Read only:
+- Juego/Assets/Scripts/Game/AdventurerFigure.cs lines 13-170 (fields, Create, Show, Visible, Tick) and search Build( in the AdventurerFigure*.cs files only to learn which material or colour is the outfit main colour (do not read whole files).
+- Juego/Assets/Scripts/Game/AdventurerNpc.cs: FarHideMetres, SetShown, UpdateDistance (task 17) and Update.
+- Search ProceduralMesh or a capsule/cylinder helper in Juego/Assets/Scripts/Game to reuse for the stand-in mesh.
+
+Today each figure has 30-45 renderers; NPCs farther than 60 m are hidden whole. Between those, everyone is drawn in full.
+
+What to build:
+1. AdventurerFigure gains SetLod(bool simple). In simple mode the detailed body and the name tag are hidden and a stand-in is shown instead: ONE child GameObject with ONE MeshRenderer and one shared material per outfit colour (cache materials in a static dictionary by colour so 100 NPCs share a handful): a rounded body of the person height (a capsule or a lathe of a few rings, about 100-200 triangles, built once and shared as a static Mesh scaled per figure), tinted with the outfit main colour. It follows the figure yaw. In simple mode Tick skips the limb animation work (only position and yaw) to save CPU. Switching back restores the detailed body exactly as before (no rebuild).
+2. Show(false) must hide the stand-in too; Visible keeps meaning the figure is shown at all.
+3. AdventurerNpc.UpdateDistance: named constant MidLodMetres = 25. Closer than MidLodMetres: full figure; between MidLodMetres and FarHideMetres: SetLod(true); beyond FarHideMetres: hidden as now. Use a small hysteresis (named constant, 2 m) so it does not flicker at the edge. Keep the staggered 0.5 s check.
+4. The receptionist and arena figures never use the stand-in (only AdventurerNpc calls SetLod).
+5. PlayMode: in Juego/Assets/Tests/PlayMode/PopulationTests.cs extend the existing 100-NPC test to also count enabled renderers of AdventurerNpc figures with the Boss camera where it is, and Debug.Log [QA] population 100 renderers enabled: N (full F, simple S, hidden H). Assert the count of enabled figure renderers is below 1500.
+
+Final report, short: files touched, constants, triangle count of the stand-in, anything not finished.

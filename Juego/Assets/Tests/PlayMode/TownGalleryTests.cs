@@ -105,8 +105,9 @@ public class TownGalleryTests : GuildSceneFixture
         yield return null;
         if (Game.Houses.Count != stages.Length) problems.Add($"{Game.Houses.Count} houses in the scene for {stages.Length} homes");
 
-        Scene("camp", new Vector3(0, 3.2f, -21.5f), new Vector3(0, 0.6f, -36), 55);
-        Scene("camp_side", new Vector3(15.5f, 2.6f, -26), new Vector3(3, 0.6f, -36), 55);
+        var campSpot = GuildBootstrap.Pitch(0);
+        Scene("camp", new Vector3(0f, 3.2f, campSpot.z + 12f), campSpot + Vector3.up * 0.6f, 55);
+        Scene("camp_side", campSpot + new Vector3(12f, 2.6f, 8f), campSpot + Vector3.up * 0.6f, 55);
         Scene("square_from_door", new Vector3(0, 2.2f, -11.5f), new Vector3(0, 1.2f, -30), 60);
         Scene("street_east_day", new Vector3(14, 1.9f, -18), new Vector3(17, 2.2f, 8), 60);
         Scene("street_north_day", new Vector3(30, 2.0f, 14), new Vector3(-6, 2.0f, 21), 60);
@@ -119,7 +120,7 @@ public class TownGalleryTests : GuildSceneFixture
         yield return null;
         Scene("street_east_night", new Vector3(14, 1.9f, -18), new Vector3(17, 2.2f, 8), 60);
         Scene("street_north_night", new Vector3(30, 2.0f, 14), new Vector3(-6, 2.0f, 21), 60);
-        Scene("camp_night", new Vector3(0, 3.2f, -21.5f), new Vector3(0, 0.6f, -36), 55);
+        Scene("camp_night", new Vector3(0f, 3.2f, campSpot.z + 12f), campSpot + Vector3.up * 0.6f, 55);
         Game.Guild.DayTime = Guild.TimeAt(13);
         yield return null;
         yield return null;

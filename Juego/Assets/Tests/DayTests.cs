@@ -52,7 +52,7 @@ namespace AdventurersGuild.Core.Tests
             var g = new Guild { Copper = 1000 };
             var rng = new Random(2);
             var dawn = g.Advance(0, rng, Name);
-            Assert.AreEqual(Guild.DailyJobs + Guild.DailyDungeons + Guild.NightJobs + Guild.NightDungeons, dawn.Posted.Count);
+            Assert.AreEqual(Guild.DailyJobs + Guild.DailyGatherJobs + Guild.DailyDungeons + Guild.NightJobs + Guild.NightDungeons, dawn.Posted.Count);
             Assert.AreEqual(Guild.DailyDungeons + Guild.NightDungeons, dawn.Posted.Count(m => m.IsDungeon));
             Assert.AreEqual((Guild.NightJobs, Guild.NightDungeons), (dawn.Posted.Count(m => m.Night && !m.IsDungeon), dawn.Posted.Count(m => m.Night && m.IsDungeon)));
             CollectionAssert.AreEquivalent(dawn.Posted, g.Board);
@@ -67,12 +67,12 @@ namespace AdventurersGuild.Core.Tests
             g.Build(Building.MissionBoard);
             g.Board.Clear();
             dawn = g.Advance(Guild.DaySeconds, rng, Name);
-            Assert.AreEqual(Guild.DailyJobs + 3, dawn.Posted.Count(m => !m.IsDungeon && !m.Night));
+            Assert.AreEqual(Guild.DailyJobs + Guild.DailyGatherJobs + 3, dawn.Posted.Count(m => !m.IsDungeon && !m.Night));
             Assert.AreEqual(Guild.DailyDungeons + 3 + 2, dawn.Posted.Count(m => m.IsDungeon && !m.Night));
             foreach (var m in dawn.Posted)
             {
-                Assert.That(m.Rank, Is.InRange(Rank.E, Rank.C));
-                Assert.AreEqual(Name(m.Rank, m.IsDungeon, m.Night), m.Name);
+                Assert.That(m.Rank, m.Gathers != null ? Is.EqualTo(Rank.F) : Is.InRange(Rank.E, Rank.C));
+                if (m.Gathers == null) Assert.AreEqual(Name(m.Rank, m.IsDungeon, m.Night), m.Name);
                 double night = m.Night ? Guild.NightReward : 1;
                 if (!m.IsDungeon) Assert.AreEqual((int)(100 * ((int)m.Rank + 1) * 1.4 * night), m.Reward);
                 else
@@ -232,7 +232,7 @@ namespace AdventurersGuild.Core.Tests
             var g = new Guild { Copper = 500, Policy = ReceptionPolicy.BossOnly, ReceptionistDismissed = true };
             g.Advance(0, new Random(5), Name);
             g.Advance(Guild.DaySeconds * 1.37, new Random(5), Name);
-            var r = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g, new Mission[0]))));
+            var r = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g))));
             Assert.AreEqual((g.Day, g.DayTime, g.Policy, g.ReceptionistHired), (r.Day, r.DayTime, r.Policy, r.ReceptionistHired));
             CollectionAssert.AreEqual(g.Board.Select(m => (m.Name, m.PostedDay, m.Night)), r.Board.Select(m => (m.Name, m.PostedDay, m.Night)));
             Assert.IsTrue(r.Board.Exists(m => m.Night), "night contracts stay night contracts");

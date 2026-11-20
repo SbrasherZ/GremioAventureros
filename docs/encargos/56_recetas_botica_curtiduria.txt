@@ -1,0 +1,33 @@
+TASK 56: crafting in NPC shops: each shop has a trade (Botica, Curtiduria, Herreria); at dawn it buys what it lacks and makes products; NPCs buy what they need and it changes the odds
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small. After changing any signature, search every use. Balance numbers in named constants. Do not touch AdventurerNpc.cs. Use only your file read, search and edit tools: do not run any shell command other than the read-only ones (search, list, git status/diff). Do NOT build or compile (no dotnet, msbuild, python or node): the main session compiles. Read Narrativa.json with your file viewer, not a script.
+
+Read only:
+- Juego/Assets/Scripts/Core/Narrative.cs: class Resource and how Resources are parsed.
+- Juego/Assets/Resources/Narrativa.json: the Resources array (ids and prices only).
+- Juego/Assets/Scripts/Core/Model.cs: class Adventurer fields (Copper, Pack, Bread, Water).
+- Juego/Assets/Scripts/Core/Guild.cs: Run, Resolve and the death roll right after RecordOutcome (search DeathChance).
+- Juego/Assets/Scripts/Core/Guild.Town.cs: class Home, PackCapacity and every use of it, SellPack (top), RefillSaleList, BuyAtShop, BuyShopPlot, ShopPrice, Stock, CanComfortablyPay, Thrift.
+- Juego/Assets/Scripts/Core/Guild.Day.cs: StartDay.
+- Juego/Assets/Scripts/Core/Save.cs: Version, AdventurerData, HomeData and their write/read lines.
+- Juego/Assets/Scripts/Game/GuildBootstrap.cs: BuyAtShops and the NPC card (search Lleva:); Game/GuildBootstrap.Day.cs: the dawn log line.
+
+What to build (data):
+1. Narrativa.json: three crafted resources (add a bool Crafted to Resource; crafted ones never drop from places or enemies and the guild and the merchants never buy them from packs): pocion_menor (frasco de poción menor / frascos de poción menor, Price 45, Rarity 0), antidoto (antídoto / antídotos, Price 75, Rarity 1), mochila_grande (mochila grande / mochilas grandes, Price 110, Rarity 1). Keep the file encoding.
+
+What to build (Core, a new file Core/Crafting.cs plus small hooks):
+2. enum Trade { Apothecary, Tanner, Smith }. Home.Trade, set when a shop is bought: StableHash(owner name) % 3 (fixed per merchant). Smith recipes come in another task: for now a Smith shop crafts nothing.
+3. Recipes (static, named): Apothecary: pocion_menor = 2 hierbas + 1 gel_slime; antidoto = 1 hierba_cienaga + 1 flor_lunar. Tanner: mochila_grande = 2 piel_lobo + 1 seda_arana. Each recipe's price check: product Price is about CraftMarkup (1.5) times the inputs' Price (assert it in a test, within 10 %).
+4. At dawn, for each shop (after the merchant, before RefillSaleList): up to CraftsPerDay (3) crafts, cheapest recipe of its trade first, round robin over its recipes. Inputs come from the shop deposit (ShopStock); what is missing it buys from the guild Stock at ShopPrice if the owner CanComfortablyPay (copper to the guild till, count it in ShopIncomeToday); the product goes into the deposit (respect ShopStockCap). Dawn gets Crafted (units) for the log.
+5. Adventurer gets int Potions, Antidotes (carried apart from the pack, like Bread and Water) and bool BigPack. PackCapacityOf(a) = PackCapacity + (BigPack ? BigPackBonus (6) : 0); every rule that used PackCapacity for an adventurer uses it.
+6. NPC needs instead of a random unit: public string BuyNeeds(Adventurer buyer): from other adventurers' shop sale lists (ForSale), at ShopSellPrice, buys a potion if they have fewer than CarryPotions (2), an antidote if they have none and their rank is above F, a big pack if they have none; only if CanComfortablyPay; money to the owner; returns a short Spanish note or null. The old random BuyAtShop stays for the other resources (it must never pick a crafted one).
+7. Effects in Run (the random draws must stay the same; only the numbers change): in a dungeon, every member who carries a potion drinks one and the chance rises by PotionSuccessBonus (0.03) each (cap stays 0.95); a defeated member who carries an antidote uses it and their death chance is DeathChance * AntidoteDeathFactor (0.5). Record both in the Outcome (counters) so the report can say it.
+8. Save: bump Version by one (check the current number first): Potions, Antidotes, BigPack, Home.Trade. Older saves: zeros, false, and the trade from the name hash.
+
+What to build (Game, small):
+9. BuyAtShops calls BuyNeeds and logs it in LogTab.Sales. NPC card: Lleva adds pociones N, antídotos N and mochila grande; the shop text adds its trade (Botica, Curtiduría, Herrería). Dawn log: las tiendas fabricaron N productos.
+
+Tests (EditMode, a new file Juego/Assets/Tests/CraftingTests.cs):
+10. Recipe prices within 10 % of 1.5 times the inputs; a Botica with inputs in the deposit makes up to 3 potions at dawn and they reach the sale list; a Botica without inputs buys them from the guild Stock and pays the till; an NPC with no potions buys 2 from another shop and pays the owner; potions raise the dungeon chance by 0.03 each and are used up; an antidote halves the death chance and is used up; a big pack lets 16 units stay in the pack; crafted resources are never bought by the guild from a pack; the new fields survive a save round trip. If an existing test pins the save version number or PackCapacity behaviour, update it and say so.
+
+Report at the end, briefly: files changed, constants, tests added or changed.

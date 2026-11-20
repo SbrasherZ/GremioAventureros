@@ -7,8 +7,11 @@ public static class DisplayText
     // Enum labels: kept exactly as the old Spanish enum names were printed.
     static readonly string[] RarityNames = { "Comun", "PocoComun", "Raro", "Epico", "Legendario", "Mitico" };
     static readonly string[] ResultNames = { "Exito", "Fracaso", "Derrota" };
-    static readonly string[] BuildingNames = { "Mesa", "TablonMisiones", "CristalTasacion", "Taberna", "Vitrina" };
+    static readonly string[] BuildingNames = { "Mesa", "TablonMisiones", "CristalTasacion", "Taberna", "Vitrina", "Mostrador de tienda" };
     static readonly string[] DifficultyNames = { "baja", "media", "alta" }; // indices from Guild.EstimateDifficulty
+    static readonly string[] SeasonNames = { "Primavera", "Verano", "Otoño", "Invierno" }; // Season order
+    static readonly string[] WeatherNames = { "despejado", "nublado", "nubes negras", "lluvia", "tormenta" }; // Weather order
+    static readonly string[] WeekdayNames = { "lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo" };
     static readonly string[] ClassNames = { "Guerrero", "Caballero", "Luchador", "Ladrón", "Tirador", "Hechicero", "Brujo", "Sanador" }; // same order as AdventurerClass
 
     // Same order as WeaponType, with the grammatical gender and number the suffixes agree with.
@@ -45,6 +48,9 @@ public static class DisplayText
     public static string Of(MissionResult r) => ResultNames[(int)r];
     public static string Of(Building b) => BuildingNames[(int)b];
     public static string Of(AdventurerClass c) => ClassNames[(int)c];
+    public static string Of(Season s) => SeasonNames[(int)s];
+    public static string Of(Weather w) => WeatherNames[(int)w];
+    public static string Weekday(int weekday) => WeekdayNames[(weekday % WeekdayNames.Length + WeekdayNames.Length) % WeekdayNames.Length];
     public static string ClassList => string.Join(", ", ClassNames);
     public static string Difficulty(int estimate) => DifficultyNames[estimate];
     public static string Effect(int type) => EffectNames[type];
@@ -53,6 +59,33 @@ public static class DisplayText
 
     static readonly string[] RoomKindNames = { "Entrada", "Combate", "Lugar seguro", "Cofre", "Jefe", "Núcleo" }; // DungeonRoomKind order
     public static string Of(DungeonRoomKind k) => RoomKindNames[(int)k];
+
+    static readonly string[] GuildRoomKindNames = // RoomKind order
+    {
+        "Recepción", "Sala de clase", "Oficina del Jefe", "Aposentos del Jefe", "Almacén",
+        "Comedor", "Cocina", "Hostal", "Herrería", "Tienda", "Establo",
+    };
+    public static string Of(RoomKind k) => GuildRoomKindNames[(int)k];
+
+    static readonly string[] PlanProblemNames = // PlanProblem order
+    {
+        "",
+        "La sala se sale de la parcela del gremio",
+        "La sala debe medir al menos 3 × 3 m",
+        "La sala se superpone con otra",
+        "Debe compartir al menos 2 m de pared con una sala contigua",
+        "Los Aposentos del Jefe solo pueden conectarse con una Oficina del Jefe",
+        "Ya existe una Recepción",
+        "No se encontró la sala",
+        "Solo se puede mover un borde por vez",
+        "El cambio dejaría una puerta sin pared",
+        "Al mover la sala debe conservar su tamaño",
+        "La Recepción no se puede mover ni quitar",
+        "El cambio dejaría otras salas aisladas de la entrada",
+        "La pared sur de la Recepción necesita espacio libre para la entrada",
+        "La sala bloquearía la entrada del gremio",
+    };
+    public static string Of(PlanProblem p) => PlanProblemNames[(int)p];
 
     public static string Of(WeaponFamily f) => FamilyNames[(int)f];
 
@@ -162,6 +195,23 @@ public static class DisplayText
 
     static readonly string[] StageNames = { "la parcela", "los cimientos", "la estructura", "la cabaña", "la casa", "la mansión" }; // HomeStage order
     public static string Of(HomeStage s) => StageNames[(int)s];
+
+    static readonly string[] TradeNames = { "Botica", "Curtiduría", "Herrería" }; // Trade order
+    public static string Of(Trade t) => TradeNames[(int)t];
+
+    static readonly string[] DistrictNames = { "barrio noble", "barrio medio", "barrio del borde" }; // District order
+    public static string Of(District d) => DistrictNames[(int)d];
+
+    static readonly string[] NpcStateNames =
+    {
+        "descansando en el salón", "yendo al mostrador", "esperando al grupo", "saliendo de misión",
+        "de misión", "volviendo", "yendo a casa", "en casa", "acompañando al Jefe", "charlando",
+        "paseando por el pueblo",
+    }; // AdventurerNpc.State order
+    public static string Of(AdventurerNpc.State s) => NpcStateNames[(int)s];
+
+    public static string Gendered(Adventurer a, string male, string female) =>
+        a != null && a.Gender == Gender.Female ? female : male;
 
     // e.g. "Arco · dos manos · perforación · alcance 32 m · velocidad 1 · Destreza", plus what only some types have
     // ("cargador de 8, recarga 1,6 s", "potencia ×1,6 · área 1,6 m", "no ataca · hechizos +30 % de su poder · recuperación +35 %").

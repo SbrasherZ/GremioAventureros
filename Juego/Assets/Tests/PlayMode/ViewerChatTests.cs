@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -32,7 +32,8 @@ public class ViewerChatTests : GuildSceneFixture
             yield return null;
             var guild = Game.Guild;
             Assert.LessOrEqual(guild.Adventurers.Count, guild.Capacity, "adventurers above the capacity");
-            Assert.LessOrEqual(Npcs().Length, guild.Capacity, "NPCs above the capacity");
+            // One who left the guild fed up (task 31) is no longer an adventurer of it while it walks out to the gate.
+            Assert.LessOrEqual(Npcs().Count(n => guild.Adventurers.Contains(n.Data)), guild.Capacity, "NPCs above the capacity");
             everyFrame?.Invoke();
             if (eHeld) { KeysUp(); eHeld = false; }
             else if (approve && Game.PartyClosed) { PutBossAt(AtCounter); KeyDown(Key.E); eHeld = true; }
@@ -51,7 +52,7 @@ public class ViewerChatTests : GuildSceneFixture
         chat = new SimulatedChat();
         GuildBootstrap.ChatSource = chat; // read every frame, so it takes over from the one the boot made
         var guild = Game.Guild;
-        Assert.AreEqual((8, 8), (guild.Capacity, guild.Adventurers.Count));
+        Assert.AreEqual((10, 10), (guild.Capacity, guild.Adventurers.Count)); // start population is 10 now
         Assert.IsTrue(guild.Adventurers.TrueForAll(a => a.ViewerId == null));
         Time.timeScale = TimeScale;
 
@@ -70,8 +71,8 @@ public class ViewerChatTests : GuildSceneFixture
             Assert.AreEqual((name, type, Rank.F, 1), (npc.Data.Name, npc.Data.Class, npc.Data.Rank, npc.Data.Level));
             StringAssert.StartsWith($"@{name} llegaste al gremio: {DisplayText.Of(type)}", RepliesTo(name).Single());
         }
-        Assert.AreEqual(8, guild.Adventurers.Count);
-        Assert.AreEqual(5, guild.Adventurers.Count(a => a.ViewerId == null));
+        Assert.AreEqual(10, guild.Adventurers.Count); // start population is 10 now
+        Assert.AreEqual(7, guild.Adventurers.Count(a => a.ViewerId == null)); // start population is 10 now (10 - 3 viewers)
         Assert.AreEqual(3, Log.Count(l => l.Contains("vuelve a su mundo para dejar sitio a")));
         Assert.IsEmpty(RepliesTo("Dani"));
 
@@ -84,7 +85,7 @@ public class ViewerChatTests : GuildSceneFixture
         Assert.IsFalse(evilName.Any(c => c == '<' || c == '>' || char.IsControl(c) || c == '‮'), evilName);
         StringAssert.StartsWith("color=redEvil/color", evilName);
         StringAssert.Contains("clase al azar", RepliesTo(evilName).Single());
-        Assert.AreEqual(8, guild.Adventurers.Count);
+        Assert.AreEqual(10, guild.Adventurers.Count); // start population is 10 now
 
         // Viewers' adventurers do nothing on their own, while the guild's NPCs go about their business.
         var ids = new[] { "ana", "bruno", "ceci", evil.Data.ViewerId };
@@ -110,10 +111,11 @@ public class ViewerChatTests : GuildSceneFixture
         chat.Send("Ana", "!grupo");
         yield return Wait(0.5f);
         StringAssert.EndsWith("espera a que termine", LastReplyTo("Ana"));
-        string Result(string name) => RepliesTo(name).FirstOrDefault(r => Regex.IsMatch(r, "«Encargo de rango F»: (Exito|Fracaso|Derrota)"));
-        yield return Until(() => Result("Ana") != null, 60, "Ana's job result");
+        // Any job of her rank: since task 20 the board also has the Crown's gathering jobs (Recolectar madera / piedra).
+        string Result(string name) => RepliesTo(name).FirstOrDefault(r => Regex.IsMatch(r, "«(Encargo de rango F|Recolectar madera|Recolectar piedra)»: (Exito|Fracaso|Derrota)"));
+        yield return Until(() => Result("Ana") != null, 420, "Ana's job result");
         if (Result("Ana").Contains("Exito")) StringAssert.Contains("sube a nivel 4", Result("Ana")); // 50 experience: 15 + 16 + 17 to level 4
-        yield return Until(() => ana.Current == State.Idle, 30, "Ana back in the hall");
+        yield return Until(() => ana.Current == State.Idle, 60, "Ana back in the hall");
         yield return Wait(15, () => Assert.AreEqual(State.Idle, ana.Current, "Ana left again on her own"));
 
         // !grupo: the three go to the counter and into a party; the Boss approves every request; each hears how it went.
@@ -123,7 +125,7 @@ public class ViewerChatTests : GuildSceneFixture
         var lastSent = members.ToDictionary(m => m, m => Time.time);
         foreach (var name in members) chat.Send(name, "!grupo");
         bool Resolved(string name) => RepliesTo(name).Any(r => Regex.IsMatch(r, "«(Limpiar mazmorra|Misión de ascenso)[^»]*»: (Exito|Fracaso|Derrota)"));
-        yield return Until(() => members.All(Resolved), 300, "the viewers' parties to be approved and resolved", approve: true, everyFrame: () =>
+        yield return Until(() => members.All(Resolved), 600, "the viewers' parties to be approved and resolved", approve: true, everyFrame: () =>
         {
             // The Crown's dungeons for the day may all be taken by now: keep one of their rank posted, as the board used to.
             if (!guild.Board.Exists(m => m.IsDungeon && !m.IsAscension && m.Rank == Rank.F))
@@ -152,7 +154,8 @@ public class ViewerChatTests : GuildSceneFixture
         Time.timeScale = TimeScale;
         guild = Game.Guild;
         CollectionAssert.AreEqual(before, guild.Adventurers.Where(a => a.ViewerId != null).Select(Describe).OrderBy(s => s).ToList());
-        Assert.AreEqual(8, Npcs().Length);
+        Assert.GreaterOrEqual(guild.Capacity, 10); // start population is 10 now
+        Assert.AreEqual(guild.Capacity, Npcs().Length);
         var viewers = Npcs().Where(n => n.IsViewer).ToList();
         Assert.AreEqual(4, viewers.Count);
         Assert.IsTrue(viewers.All(n => n.Current == State.Idle && n.Mission == null), "loaded viewers start idle");
@@ -162,13 +165,26 @@ public class ViewerChatTests : GuildSceneFixture
         StringAssert.StartsWith("@Bruno ya tienes a Bruno: Hechicero", LastReplyTo("Bruno"));
         Assert.AreEqual(4, guild.Adventurers.Count(a => a.ViewerId != null));
 
-        // Four more viewers take the last four places of the guild's NPCs (queued while those are busy); the next is told to wait for tables.
-        foreach (var name in new[] { "Eva", "Fede", "Gus", "Hugo" }) chat.Send(name, "!invocar");
-        yield return Until(() => guild.Adventurers.TrueForAll(a => a.ViewerId != null), 120, "four more viewers to replace the guild's NPCs", approve: true);
+        // Remaining viewers take the last places of the guild's NPCs (queued while those are busy); the next is told to wait for tables.
+        // More names than the start places: the population grows one every few game hours while the test waits.
+        var extras = new Queue<string>(new[] { "Eva", "Fede", "Gus", "Hugo", "Ivan", "Javi", "Kike", "Lola", "Mia", "Nico", "Olga", "Pepe", "Quim", "Rosa", "Teo", "Uma" });
+        int sentExtras = 0;
+        // No more than the summon queue holds: with the NPCs out for hours (task 64) it fills, and a summon past it is turned away.
+        int ExtrasIn() => guild.Adventurers.Count(a => a.ViewerId != null) - 4;
+        void FillRemainingSpots()
+        {
+            while (4 + sentExtras < guild.Capacity && sentExtras - ExtrasIn() < GuildBootstrap.MaxPendingSummons && extras.Count > 0)
+            {
+                chat.Send(extras.Dequeue(), "!invocar");
+                sentExtras++;
+            }
+        }
+        FillRemainingSpots();
+        yield return Until(() => guild.Adventurers.TrueForAll(a => a.ViewerId != null), 900, "remaining viewers to replace the guild's NPCs (they wait for NPCs walking back from the gate)", approve: true, everyFrame: FillRemainingSpots);
         chat.Send("Iris", "!invocar tirador");
         yield return Wait(0.5f);
         StringAssert.Contains("el Jefe necesita construir más mesas", LastReplyTo("Iris"));
-        Assert.AreEqual(8, guild.Adventurers.Count);
+        Assert.AreEqual(guild.Capacity, guild.Adventurers.Count); // start population is 10 now
         Debug.Log("[QA] chat after reboot: " + string.Join(" | ", chat.Replies.Skip(chat.Replies.Count - 10)));
 
         // The F2 panel's line format: "user: text", or the test user without one.

@@ -14,7 +14,7 @@ public partial class GuildBootstrap
     // Where the chat comes from; Start puts the simulated one if nobody set another. The real stream chat plugs in here.
     public static IChatSource ChatSource;
     const float CommandCooldown = 3f; // seconds between one viewer's commands; faster ones are ignored silently
-    const int MaxPendingSummons = 5;
+    public const int MaxPendingSummons = 5;
     const string GuildFull = "el gremio está lleno de aventureros del chat: el Jefe necesita construir más mesas";
     readonly Dictionary<string, float> lastCommand = new Dictionary<string, float>();
     readonly List<(string userId, string name, AdventurerClass type, string note)> pendingSummons = new List<(string, string, AdventurerClass, string)>();
@@ -81,10 +81,11 @@ public partial class GuildBootstrap
             }
             pendingSummons.RemoveAt(0);
             // Traits from the user id: the same viewer always gets the same personality.
-            var adventurer = new Adventurer(name) { Class = type, ViewerId = userId, Traits = guild.RollTraits(SaveFormat.StableHash(userId)) };
+            var gender = rng.Next(2) == 0 ? Gender.Male : Gender.Female;
+            var adventurer = new Adventurer(name) { Gender = gender, Class = type, ViewerId = userId, Traits = guild.RollTraits(SaveFormat.StableHash(userId)) };
             guild.Adventurers.Add(adventurer);
-            Say(Spawn(adventurer), "arrival");
-            Log($"{name} fue invocado desde el chat{TraitList(adventurer, " ({0})")}");
+            Say(Spawn(adventurer, onCircle: true), "arrival");
+            Log($"{name} fue invocado desde el chat{TraitList(adventurer, " ({0})")}", actor: adventurer);
             Reply(name, $"llegaste al gremio: {DisplayText.Of(type)} de rango F, nivel 1{TraitList(adventurer, " ({0})")}. Usa !mision o !grupo{note}");
             Save();
         }
@@ -95,7 +96,7 @@ public partial class GuildBootstrap
     {
         AdventurerNpc pick = null;
         foreach (var n in FindObjectsByType<AdventurerNpc>())
-            if (!n.IsViewer && (n.Current is State.Idle or State.ToCounter or State.Returning or State.ToHome or State.Home) && (pick == null || n.Current == State.Idle))
+            if (!n.IsViewer && (n.Current is State.Idle or State.Chatting or State.ToCounter or State.Returning or State.ToHome or State.Home) && (pick == null || n.Current == State.Idle))
                 pick = n;
         return pick;
     }
@@ -114,7 +115,7 @@ public partial class GuildBootstrap
         Destroy(npc.gameObject);
         Log($"{a.Name} vuelve a su mundo para dejar sitio a {newcomer}"
             + (left.Count > 0 ? $"; deja {string.Join(" y ", left.ConvertAll(DisplayText.WeaponName))} en el almacén" : "")
-            + (a.Copper > 0 ? $"; se lleva sus {Currency.Format(a.Copper)}" : ""));
+            + (a.Copper > 0 ? $"; se lleva sus {Currency.Format(a.Copper)}" : ""), actor: a);
     }
 
     string Status(AdventurerNpc n) =>
@@ -124,6 +125,7 @@ public partial class GuildBootstrap
     static string Doing(AdventurerNpc n) => n.Current switch
     {
         State.Idle => "espera órdenes en el salón",
+        State.Chatting => "charla en el salón",
         State.ToCounter => "va al mostrador",
         State.Waiting => "espera en un grupo",
         State.ToDoor => "sale a una misión",
@@ -131,6 +133,7 @@ public partial class GuildBootstrap
         State.ToHome => "se va a dormir",
         State.Home => "duerme",
         State.Escorting => "te acompaña en tu grupo",
+        State.Strolling => "pasea por el pueblo",
         _ => "vuelve al salón",
     };
 

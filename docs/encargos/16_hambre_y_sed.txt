@@ -1,0 +1,24 @@
+TASK 16: hunger, thirst, a small food pack per NPC, bread and water sold at the reception
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small. After changing any signature, search every use.
+
+Read only:
+- Juego/Assets/Scripts/Core/Model.cs lines 28-50 (class Adventurer: Pack, SuppliesToday).
+- Juego/Assets/Scripts/Core/Guild.Day.cs: Advance (near line 69) and the sleep rules (lines 160-175).
+- Juego/Assets/Scripts/Core/Guild.Town.cs lines 199-246 (display cases, BuySupplies) to copy its style.
+- Juego/Assets/Scripts/Core/Save.cs: Version (line 164), the load/migration code near lines 180-215 and how the adventurer Pack is saved (search Pack).
+- Juego/Assets/Scripts/Game/GuildBootstrap.cs: RequestMission (near line 483), Log (task 15 gave it a LogTab and an actor), and the per-adventurer line of the left panel (search DrawAdventurers or the label loop).
+
+What to build:
+1. Core, new file Juego/Assets/Scripts/Core/Needs.cs: static class NeedsTuning with named constants: Full = 100, HungerPerHour = 4, ThirstPerHour = 6 (game hours, Guild.HourSeconds), EatBelow = 50, DrinkBelow = 50, BreadRestores = 40, WaterRestores = 45, BreadPrice = 30, WaterPrice = 10 (copper), CarryBread = 3, CarryWater = 3, BuyBelow = 2 (they buy when they carry fewer than this), StarvingPower = 0.8, and BreadRarity = Rarity.Common, WaterRarity = Rarity.Common (every new item gets its rarity).
+2. Adventurer gains: double Hunger = Full, Thirst = Full (100 = sated, 0 = starving), int Bread, Water (their small food pack, separate from Pack so the dawn merchant never takes it).
+3. Guild.Advance(seconds): every adventurer loses HungerPerHour and ThirstPerHour per game hour of the elapsed seconds (clamp at 0). When Hunger is below EatBelow and Bread > 0 they eat one (Hunger += BreadRestores, clamp Full); same for Thirst and Water. Asleep or on a mission it still applies (data only). Advance must report what happened so the Game layer can log it: add to the value Advance already returns, or add a public event Action<Adventurer, string> NeedsEvent in Core with short Spanish texts: come pan, bebe agua, pasa hambre (once when Hunger reaches 0), pasa sed (once when Thirst reaches 0). Keep it cheap: up to 100 adventurers per frame.
+4. Guild.BuyProvisions(Adventurer a): if Bread < BuyBelow buy up to CarryBread; if Water < BuyBelow buy up to CarryWater; only what their Copper pays; money goes to the till (Copper and the day's shop income if a suitable counter exists, else just Copper). Returns (bread, water, copper spent). Unlimited stock: the reception always has bread and water.
+5. When an NPC reaches the counter (GuildBootstrap.RequestMission, before the mission decision) call BuyProvisions; if it bought something, Log a Spanish line in LogTab.Needs with the actor, e.g. compra 2 panes y 1 agua por 70c.
+6. Starving (Hunger or Thirst at 0) never blocks an NPC: it still takes missions so it can earn; its power in mission resolution is multiplied by StarvingPower (find where Guild.Resolve computes a party member power or success chance and apply it there, smallest change).
+7. NeedsEvent lines go to Log with LogTab.Needs and the actor.
+8. Left panel: each adventurer line adds a short hambre N% sed N% (rounded).
+9. Save: bump Version 10 -> 11. Save Hunger, Thirst, Bread, Water per adventurer. Saves older than 11 load with Hunger and Thirst Full and no bread or water. Add the migration check next to the others.
+10. EditMode tests in a new file Juego/Assets/Tests/NeedsTests.cs: needs drop with time at the given rates; eats and drinks below the threshold when carrying food; BuyProvisions buys up to the carry limit, only what money pays, money goes to the till; starving power penalty; save round trip and a version 10 save loads full and empty-handed. Fix any existing SaveTests assert that checks the version number 10.
+
+Final report, short: files touched, constants, where the starving penalty went, anything not finished.

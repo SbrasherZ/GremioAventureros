@@ -1,0 +1,24 @@
+TASK 19: death in the dungeon, the dungeon grows harder, the dead one's plot returns to the guild and is resold
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small. After changing any signature, search every use.
+
+Read only:
+- Juego/Assets/Scripts/Core/Guild.cs lines 150-195 (Resolve, Run, Defeat: Outcome.Defeated holds those who fell; a Failure without defeat is a retreat).
+- Juego/Assets/Scripts/Core/Guild.Story.cs lines 15-30 (Outcome).
+- Juego/Assets/Scripts/Core/Guild.Day.cs: PostContracts and Dungeon(tier, difficulty, name) (lines 120-160).
+- Juego/Assets/Scripts/Core/Guild.Town.cs lines 248-360 (plots, Homes, PriceFor, PickPlotFor, BuyPlot, StartBuilding, CostOf).
+- Juego/Assets/Scripts/Core/Save.cs: how Homes and their Owner are saved and loaded (search Homes).
+- Juego/Assets/Scripts/Game/GuildBootstrap.cs: where a party mission result is handled (near lines 595-640) and the solo one (near 565-590); Spawn and how an NPC GameObject is found for an Adventurer; Log with LogTab.
+- Juego/Assets/Scripts/Game/GuildBootstrap.Town.cs: where guild NPCs pick and buy a plot (search PickPlotFor) and how a house is drawn for a Home.
+
+What to build:
+1. Core constants (in Guild, named): DeathChance = 0.15, DeathDangerStep = 0.15 (difficulty multiplier added per death), MaxDungeonDanger = 2.0, ResaleMarkup = 0.3.
+2. Death: in Run, after defeats are rolled, for a dungeon mission each member in o.Defeated rolls rng.NextDouble() < DeathChance; the dead go in a new Outcome.Dead list. Only those who fell, never a retreat (Failure without defeat) and never jobs (not dungeons). Do not change the order or count of the existing rng draws before this point, so old tests keep their results; draw the death rolls after everything else in Run.
+3. The dungeon grows harder: Guild gains a saved Dictionary<Rank, double> DungeonDanger (missing = 1). On each death in a dungeon of tier T, DungeonDanger[T] = Math.Min(MaxDungeonDanger, DungeonDanger[T] + DeathDangerStep). Dungeons posted later for tier T multiply their Difficulty by it (in Dungeon(...) or PostContracts).
+4. Guild.Bury(Adventurer a): removes them from Adventurers, from any party or prepared outing lists in Core, records a deed (DeedKind.Loss or a new DeedKind.Death if simple), and if they owned a Home the home stays with what was built but Owner becomes null and ForSale true (resale). ResalePrice(Home h) = (PriceFor(plot) + the sum of CostOf of every stage already built) * (1 + ResaleMarkup), rounded. Money they carried is lost.
+5. Resale: PickPlotFor (both overloads) also offers resale homes under the same affordability rules, at ResalePrice, preferring them when affordable; buying one (BuyResale or inside BuyPlot) moves the money to the till, sets the new Owner and clears ForSale, keeping its Stage. Viewer chat !parcela may keep buying only empty plots (do not change chat). The house drawing must cope with a Home whose Owner is null (no name sign or a sign EN VENTA with the price).
+6. Save: bump Version by one. Save DungeonDanger and resale homes (Owner null, ForSale). Older saves: no danger, no resale. Add the migration check.
+7. Game: after a mission resolves, for each dead adventurer: Log in LogTab.Deaths with the actor, e.g. X murió en Limpiar mazmorra de rango E; la mazmorra de rango E ahora es más peligrosa (xN.NN); if they had a house, also Log in LogTab.Town that their plot returns to the guild and is for sale at the price. Destroy their NPC GameObject cleanly (no null references from parties, bubbles, chats, sleep lists, outing panels), free their tent. A viewer's adventurer can die too: tell the viewer with the existing reply helper. The population refills by summoning as usual.
+8. Tests (EditMode, new file Juego/Assets/Tests/DeathTests.cs): with a seeded rng and many trials, the death rate among the defeated is near 15 %; nobody dies on Success or on a Failure without defeat or on a job; danger rises and caps; a later dungeon of that tier has the multiplied difficulty; Bury keeps the built house for sale; ResalePrice math; a resale buy keeps the stage and moves money; save round trip and an older save loads with no danger.
+
+Final report, short: files touched, constants, where the death roll sits relative to other rng draws, how the NPC is removed, anything not finished.

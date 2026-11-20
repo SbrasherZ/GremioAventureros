@@ -1,0 +1,28 @@
+TASK 29: a pause menu on Esc in the guild (Continue, Controls, Tutorial, Options, New game, Quit)
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small. After changing any signature, search every use.
+
+Read only:
+- Juego/Assets/Scripts/Game/GuildBootstrap.cs: Update (lines 334-390), NewGame (line 285), OnGUI (line 901 to the help line near 1013), LogPanelOpen / OpenLogPanel / CloseLogPanel (lines 1035-1085) as the pattern for a panel that frees the cursor.
+- Juego/Assets/Scripts/Game/ArenaPlayer.cs: line 17 and line 337 (mouse look).
+- Juego/Assets/Scripts/Game/BatchMute.cs.
+- To list the controls: every keyboard.xKey.wasPressedThisFrame / isPressed in Juego/Assets/Scripts/Game/GuildBootstrap*.cs (search, do not read whole files) and the help line in OnGUI.
+
+What to build:
+1. New file Juego/Assets/Scripts/Game/GameSettings.cs: static class with Volume (0..1, default 1) and MouseSensitivity (multiplier 0.25..3, default 1), kept in PlayerPrefs (keys gremio.volume, gremio.sensibilidad). Apply() sets AudioListener.volume = Volume, except in batch mode (BatchMute keeps it at 0). Call Apply when the guild boots.
+2. Mouse look in GuildBootstrap.Update and ArenaPlayer (line 337) multiplies by GameSettings.MouseSensitivity.
+3. New file Juego/Assets/Scripts/Game/GuildBootstrap.Pause.cs (partial class GuildBootstrap): bool PauseMenuOpen(Keyboard keyboard), called in Update right after LogPanelOpen, in the same way (return early while open). Esc opens it only when no other panel took Esc in that frame: if showReports, showWall or showTown is open, or build mode is on, Esc closes that instead (one Esc per thing). Esc while the menu is open goes back one page, and from the main page closes it.
+4. While open: Time.timeScale = 0 (restore the value it had before on close, not 1), cursor free and visible; on close the cursor goes back as CloseLogPanel does. Set a public static bool Paused for tests.
+5. Draw (IMGUI, centered window about 420 wide, dark background like the other panels, GUI.depth below the loading screen) with pages:
+   - Main: title Pausa; buttons Continuar, Controles, Tutorial, Opciones, Partida nueva, Salir.
+   - Controles: a scroll list of every key of the guild scene with what it does, grouped: Moverse (WASD, ratón, Shift izq. correr), Recepción (E aprobar grupo, Q rechazar, C vender recursos, P préstamo, H política, J recepcionista), Paneles (L partes, M muro, I poblado, G registro, O salir en persona), Construir (B and its keys), Vitrina (Z/X, T, V), Otros (F2 chat simulado, K arena, Esc pausa). Take the exact keys from the code; add any key you find that is not in this list. Button Volver.
+   - Tutorial: 3 short pages with Anterior / Siguiente / Volver, text exactly:
+     1 La recepción: Los aventureros toman solos los encargos de uno. Para una mazmorra arman un grupo junto al mostrador y te piden permiso: acercate al mostrador y apretá E para leer la nota y aprobar o rechazar.
+     2 El portón: Al final de la calle está el portón del pueblo. Acercate y apretá E para abrirlo; con O salís en persona a una mazmorra con dos aventureros.
+     3 El pueblo: Los aventureros cobran, comen, compran parcelas y levantan casas y tiendas. Con I ves el poblado y marcás parcelas de negocio con T.
+   - Opciones: two horizontal sliders, Volumen (shows the percent) and Sensibilidad del ratón (shows x1.0), saved and applied as they move. Button Volver.
+   - Partida nueva: asks ¿Empezar de cero? Se pierde la partida guardada. with Sí, empezar and No; Sí closes the menu and calls NewGame.
+   - Salir: saves (Save()) and then Application.Quit; inside the editor (#if UNITY_EDITOR) UnityEditor.EditorApplication.isPlaying = false.
+6. In the help line at the bottom of OnGUI, keep the contextual part (the help variable) but drop the long list of global keys appended after it (from Shift izq. to K: arena de combate) and append instead Esc: pausa y controles. Keep every key working as today. Do not touch the left list, the log or anything else in this task.
+
+Report at the end, briefly: files changed, the constants and PlayerPrefs keys, any key you found that was not in the list.

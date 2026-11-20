@@ -1,0 +1,31 @@
+TASK 55: the guild's shop: a buildable shop counter opens the sale list (10 weapons, +5 per display case); it sells while the Boss stands at a counter or a hired shopkeeper does
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small. After changing any signature, search every use. Balance numbers in named constants. Do not touch AdventurerNpc.cs.
+
+Read only:
+- Juego/Assets/Scripts/Core/Model.cs: enum Building.
+- Juego/Assets/Scripts/Core/Guild.cs: built, Cost, Build, Refund; SaleList, SaleListCapacity, PutOnSale, BuyWeapon.
+- Juego/Assets/Scripts/Core/Guild.Day.cs: the receptionist block (ReceptionistWage, ReceptionistDismissed, PayReceptionist) and StartDay; class Dawn (search class Dawn).
+- Juego/Assets/Scripts/Core/Save.cs: Built, ReceptionistDismissed (write and read).
+- Juego/Assets/Scripts/Game/DisplayText.cs: the Building names (search Building.DisplayCase).
+- Juego/Assets/Scripts/Game/GuildBootstrap.Build.cs: Catalog and the lines that read entry.building.
+- Juego/Assets/Scripts/Game/GuildBootstrap.BossMenu.cs: the receptionist button (search Contratar recepcionista).
+- Juego/Assets/Scripts/Game/GuildBootstrap.StorageMenu.cs (whole file) and the dawn log line in Game/GuildBootstrap.Day.cs (search ReceptionistQuit).
+
+What to build (Core):
+1. Append Building.ShopCounter at the END of the enum (saved by number). Cost 1500 (const ShopCounterCost, a comment that it is a placeholder). The built array grows by one; old saves with a shorter array load 0 (check Restore copies Math.Min of lengths).
+2. SaleListCapacity becomes a property: 0 without a ShopCounter; otherwise CounterSaleSlots (10) per counter + CaseSaleSlots (5) per DisplayCase. Refund of a counter or a case: offers over the new capacity go back to Storage (last ones first).
+3. Shopkeeper like the receptionist but hired, not dismissed: bool ShopkeeperHired (default false), const ShopkeeperWage = 50 paid at dawn; if the till cannot pay, he quits (Dawn.ShopkeeperQuit). HireShopkeeper() needs a ShopCounter; DismissShopkeeper(). Refunding the last counter dismisses him.
+4. bool BossAtShop (not saved; Game sets it). public bool GuildShopOpen => SaleListCapacity > 0 && (ShopkeeperHired || BossAtShop). BuyWeapon considers the guild SaleList only when GuildShopOpen (NPC shops as today).
+5. Save: ShopkeeperHired as a nullable field (missing = false; no version bump).
+
+What to build (Game):
+6. Catalog: append (FurnitureType.Counter, Building.ShopCounter, 0, abre la tienda del gremio: 10 armas a la venta, +5 por vitrina). DisplayText name: Mostrador de tienda. Update the display case description to mention +5 armas en la tienda.
+7. Each frame set guild.BossAtShop = the player is within 3 m of a placed ShopCounter piece (search how placed pieces are kept in GuildBootstrap.Build.cs). E within that reach opens the storage menu on the Armas tab (same as at the display case).
+8. Storage menu, Armas tab header: if SaleListCapacity is 0: Sin tienda: construí un Mostrador de tienda (B) para vender armas, and the A la venta buttons are hidden; else Tienda abierta / cerrada with why (tendero, Jefe en el mostrador, nadie atiende).
+9. Boss menu, next to the receptionist button: Contratar tendero (50 c por día) / Despedir tendero, only when a counter exists. Dawn log: el tendero se fue: la caja no alcanzaba para su jornal.
+
+Tests (EditMode, WeaponSaleTests.cs):
+10. Without a counter PutOnSale fails; with one counter and two cases capacity is 20; refunding the counter sends offers back to Storage and dismisses the shopkeeper; with the shop closed an NPC never buys from the guild list but still buys from an NPC shop; with BossAtShop or a hired shopkeeper it buys; the shopkeeper is paid at dawn and quits when the till is short. Existing WeaponSaleTests that put weapons on sale need a counter built and the shop open now: add that setup (g.Build needs copper, or set the built count the way other tests do) and say so in the report; do not loosen asserts.
+
+Report at the end, briefly: files changed, constants, tests added or changed.

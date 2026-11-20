@@ -4,26 +4,39 @@ using AdventurersGuild.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// The town outside the guild (rules in Guild.Town.cs): the square, the camp where everyone without a finished house has a
-// tent, the plots the guild sells and the houses built on them, the way home at night, the I panel and the plot price.
+// The town outside the guild (rules in Guild.Town.cs): the square, the camp near the gate where everyone without a finished
+// house has a tent, the plots from TownPlan and the houses built on them, the way home along the streets, the I panel and prices.
 public partial class GuildBootstrap
 {
-    // The camp: four rows of six pitches south of the square, inside the land Territory keeps free of plots (|x| < 15,
-    // -40 < z < 15), facing north across 1 m lanes. Tents are within ±1.5 m of their pitch.
-    // shortcut: 24 pitches; a 25th adventurer without a house shares a pitch. Grow the camp if capacity passes ~24 for real.
-    public const int Pitches = 24;
-    static readonly float[] PitchX = { -3.5f, 3.5f, -7.5f, 7.5f, -11.5f, 11.5f };
-    static readonly float[] PitchZ = { -29f, -33f, -37f, -41f };
-    public static Vector3 Pitch(int i) => new Vector3(PitchX[i % 6], 0, PitchZ[i / 6 % 4]);
-    static readonly Vector3 DoorPoint = new Vector3(0, 1, -9), SquarePoint = new Vector3(0, 1, -16); // AdventurerNpc's Door and Outside
-    const float StreetRow = -14, Street = 14; // the street row along the square's north side; streets run every 14 m
+    public static int Pitches
+    {
+        get
+        {
+            var t = FindAnyObjectByType<Territory>();
+            return t && t.Plan != null && t.Plan.TentCapacity > 0 ? t.Plan.TentCapacity : 24;
+        }
+    }
 
-    const float TownCheckSeconds = 3;
+    public static Vector3 Pitch(int i)
+    {
+        var t = FindAnyObjectByType<Territory>();
+        if (t && t.Plan != null && t.Plan.TentCapacity > 0)
+        {
+            var spot = t.Plan.TentSpot(Mathf.Abs(i) % t.Plan.TentCapacity);
+            return new Vector3((float)spot.X, 0f, (float)spot.Z);
+        }
+        return Vector3.zero;
+    }
+
+    const float TownCheckSeconds = 3, PlotPaintReach = 30f;
     Territory territory;
     GameObject square;
     readonly Dictionary<Adventurer, (GameObject tent, int pitch)> tents = new Dictionary<Adventurer, (GameObject, int)>();
     readonly Dictionary<Home, (GameObject house, HomeStage stage, bool building)> houses = new Dictionary<Home, (GameObject, HomeStage, bool)>();
+    readonly Dictionary<Home, Adventurer> houseOwners = new Dictionary<Home, Adventurer>();
     readonly List<Renderer> windows = new List<Renderer>();
+    readonly HashSet<Adventurer> waitingMaterials = new HashSet<Adventurer>();
+    int waitingMaterialsDay = -1;
     bool windowsLit, showTown;
     float nextTownCheck;
 
@@ -34,7 +47,7 @@ public partial class GuildBootstrap
     void BuildSquare()
     {
         if (square) Destroy(square);
-        square = Furniture.Square(style);
+        square = Furniture.Square(style, GuildHall.EntranceCenter);
     }
 
     void UpdateTown()
@@ -55,36 +68,104 @@ public partial class GuildBootstrap
     // The guild's own NPCs buy a plot, then pay for each stage, when they can comfortably afford it (Guild.CanComfortablyPay).
     void ShopForHomes()
     {
+        if (!HasTerritory() || territory.Plots.Count == 0) return;
+        if (waitingMaterialsDay != guild.Day) { waitingMaterialsDay = guild.Day; waitingMaterials.Clear(); }
         bool bought = false;
         foreach (var a in guild.Adventurers)
         {
             if (a.ViewerId != null) continue; // a viewer's adventurer spends only when its viewer says so (!parcela)
-            var home = guild.HomeOf(a);
-            if (home == null)
+            bool merchant = Guild.IsMerchant(a);
+            // A merchant saves for its shop first, but only while the Boss has a free business plot: else it lives like anyone.
+            bool savingForShop = merchant && guild.ShopOf(a) == null && guild.BusinessPlots.Any(id => !guild.PlotTaken(id));
+            if (!savingForShop)
             {
-                int plot = FreePlot();
-                if (plot < 0 || !guild.CanComfortablyPay(a, guild.PlotPrice)) continue;
-                int price = guild.PlotPrice;
-                if (!guild.BuyPlot(a, plot, rng.Next())) continue;
-                Log($"{a.Name} compró la parcela {plot + 1} por {Currency.Format(price)}");
-                bought = true;
+                var home = guild.HomeOf(a);
+                if (home == null)
+                {
+                    if (guild.PickPlotFor(a, OpenPlotChoices(), comfortably: true) is int plotId)
+                    {
+                        var plot = territory.PlotByPlanId(plotId);
+                        if (plot != null)
+                        {
+                            var resale = guild.ResaleHome(plotId);
+                            int price = resale != null ? guild.ResalePrice(resale, plot.PriceFactor) : guild.PriceFor(plot.PriceFactor);
+                            if (guild.BuyPlot(a, plotId, rng.Next(), plot.PriceFactor))
+                            {
+                                Log(resale != null
+                                    ? $"{a.Name} compró la casa en reventa de la parcela {plotId + 1} ({DisplayText.Of(plot.District)}) por {Currency.Format(price)}"
+                                    : $"{a.Name} compró la parcela {plotId + 1} ({DisplayText.Of(plot.District)}) por {Currency.Format(price)}", LogTab.Town, a);
+                                bought = true;
+                            }
+                        }
+                    }
+                }
+                else if (guild.NextStage(home) is HomeStage next)
+                {
+                    if (guild.BuyMaterials(a) is string boughtMat)
+                    {
+                        Log(boughtMat, LogTab.Sales, a);
+                        bought = true;
+                    }
+                    if (guild.CanComfortablyPay(a, Guild.CostOf(next)))
+                    {
+                        if (guild.StartBuilding(a))
+                        {
+                            Log($"{a.Name} paga {Currency.Format(Guild.CostOf(next))} por {StageName(next)} en la parcela {home.Plot + 1}{DistrictSuffix(home.Plot)}: estará lista al amanecer", LogTab.Town, a);
+                            bought = true;
+                        }
+                        else if (next == HomeStage.Foundation && waitingMaterials.Add(a))
+                        {
+                            var (woodNeed, stoneNeed) = guild.MaterialsNeeded(a);
+                            int lackWood = Mathf.Max(0, woodNeed - guild.Owned(a, Guild.WoodId));
+                            int lackStone = Mathf.Max(0, stoneNeed - guild.Owned(a, Guild.StoneId));
+                            Log($"{a.Name} espera materiales para {StageName(next)} en la parcela {home.Plot + 1}{DistrictSuffix(home.Plot)} (faltan {lackWood} de madera y {lackStone} de piedra)", LogTab.Town, a);
+                        }
+                    }
+                }
             }
-            else if (guild.NextStage(home) is HomeStage next && guild.CanComfortablyPay(a, Guild.CostOf(next)) && guild.StartBuilding(a))
+            if (guild.ShopOf(a) == null && territory.Plan != null
+                && guild.PickShopPlotFor(a, territory.Plan) is TownPlot shopPlot
+                && (merchant || (SaveFormat.StableHash(a.Name + "/" + guild.Day) & 0x7fffffff) % 100 < Guild.ShopOpenChance * 100)) // one roll per NPC per day for non-merchants: this runs every second
             {
-                Log($"{a.Name} paga {Currency.Format(Guild.CostOf(next))} por {StageName(next)} en la parcela {home.Plot + 1}: estará lista al amanecer");
-                bought = true;
+                double factor = TownTuning.PriceFactor(shopPlot.District, true);
+                int price = guild.PriceFor(factor);
+                if (guild.BuyShopPlot(a, shopPlot.Id, rng.Next(), factor))
+                {
+                    var shop = guild.ShopOf(a);
+                    Log(shop != null && shop.Owed > 0
+                        ? $"{a.Name} abre una tienda en la parcela {shopPlot.Id + 1} (anticipo {Currency.Format(price - shop.Owed)}, debe {Currency.Format(shop.Owed)})"
+                        : $"{a.Name} abre una tienda en la parcela {shopPlot.Id + 1} por {Currency.Format(price)}", LogTab.Town, a);
+                    bought = true;
+                }
             }
         }
         if (bought) Save();
     }
 
-    // The first plot nobody owns, from the centre outwards; -1 if all the plots there are have an owner.
-    int FreePlot()
+    IEnumerable<(int id, double priceFactor, bool free)> OpenPlotChoices()
     {
-        if (!HasTerritory()) return -1;
-        for (int i = 0; i < territory.Plots.Count; i++)
-            if (!guild.PlotTaken(i)) return i;
-        return -1;
+        if (!HasTerritory()) yield break;
+        foreach (var p in territory.Plots)
+            yield return (p.PlanId, p.PriceFactor, !guild.PlotTaken(p.PlanId));
+    }
+
+    string DistrictSuffix(int plotId)
+    {
+        var p = HasTerritory() ? territory.PlotByPlanId(plotId) : null;
+        return p != null ? $" ({DisplayText.Of(p.District)})" : "";
+    }
+
+    string DistrictPriceSuffix(int plotId)
+    {
+        var p = HasTerritory() ? territory.PlotByPlanId(plotId) : null;
+        return p != null ? $" ({DisplayText.Of(p.District)}, {Currency.Format(guild.PriceFor(p.PriceFactor))})" : "";
+    }
+
+    Vector3 TentSpotWorld(int pitch)
+    {
+        if (!HasTerritory() || territory.Plan == null || territory.Plan.TentCapacity == 0) return Vector3.zero;
+        var spot = territory.Plan.TentSpot(Mathf.Abs(pitch) % territory.Plan.TentCapacity);
+        return new Vector3((float)spot.X, 0f, (float)spot.Z);
     }
 
     bool HasTerritory()
@@ -102,46 +183,65 @@ public partial class GuildBootstrap
         guild.SleepTime(npc.Data) && HomeOnTheMap(npc.Data) && FindObjectsByType<AdventurerNpc>().Count(n => n.Current is not (AdventurerNpc.State.Home or AdventurerNpc.State.ToHome)) > Guild.MinAwake;
 
     // Tents for everyone without a finished house (each keeps its pitch), the houses at their current stage, the plots'
-    // markers. Rebuilt only what changed.
-    void RefreshTown()
+    // markers. Rebuilds only what changed.
+    public void RefreshTown()
     {
-        var used = new HashSet<int>();
-        foreach (var a in guild.Adventurers)
+        bool ready = HasTerritory() && territory.Plan != null && territory.Plan.TentCapacity > 0;
+        if (ready)
         {
-            if (!NeedsTent(guild, a)) a.Tent = null; // moved into the house: the tent is struck
-            else if (a.Tent is int p && (p < 0 || p >= Pitches || !used.Add(p))) a.Tent = null; // a pitch twice (a hand-edited save): pitched again
-        }
-        foreach (var a in guild.Adventurers)
-            if (NeedsTent(guild, a) && a.Tent == null)
+            territory.SyncTown(guild);
+            int tentCap = territory.Plan.TentCapacity;
+            var used = new HashSet<int>();
+            foreach (var a in guild.Adventurers)
             {
-                int p = 0;
-                while (used.Contains(p) && p < Pitches) p++;
-                a.Tent = p % Pitches;
-                used.Add(p);
+                if (!NeedsTent(guild, a)) a.Tent = null; // moved into the house: the tent is struck
+                else if (a.Tent is int p && (p < 0 || p >= tentCap || !used.Add(p))) a.Tent = null; // a pitch twice (a hand-edited save): pitched again
             }
-        foreach (var a in tents.Keys.ToList())
-            if (!guild.Adventurers.Contains(a) || a.Tent != tents[a].pitch) { Destroy(tents[a].tent); tents.Remove(a); }
-        foreach (var a in guild.Adventurers)
-            if (a.Tent is int pitch && !tents.ContainsKey(a)) tents[a] = (PitchTent(a, pitch), pitch);
+            foreach (var a in guild.Adventurers)
+                if (NeedsTent(guild, a) && a.Tent == null)
+                {
+                    int p = 0;
+                    while (used.Contains(p) && p < tentCap) p++;
+                    a.Tent = p % tentCap;
+                    used.Add(p);
+                }
+            foreach (var a in tents.Keys.ToList())
+                if (!guild.Adventurers.Contains(a) || a.Tent != tents[a].pitch) { Destroy(tents[a].tent); tents.Remove(a); }
+            foreach (var a in guild.Adventurers)
+                if (a.Tent is int pitch && !tents.ContainsKey(a)) tents[a] = (PitchTent(a, pitch), pitch);
+        }
 
         bool changed = false;
         foreach (var h in houses.Keys.ToList())
         {
             var (house, stage, building) = houses[h];
-            if (guild.Homes.Contains(h) && h.Stage == stage && h.Building == building) continue;
+            houseOwners.TryGetValue(h, out var owner);
+            if (guild.Homes.Contains(h) && h.Stage == stage && h.Building == building && h.Owner == owner) continue;
             Destroy(house);
             houses.Remove(h);
+            houseOwners.Remove(h);
             changed = true;
         }
-        if (HasTerritory())
+        if (ready)
         {
             foreach (var h in guild.Homes)
-                if (!houses.ContainsKey(h) && h.Plot < territory.Plots.Count)
+                if (!houses.ContainsKey(h) && territory.PlotByPlanId(h.Plot) != null)
                 {
                     houses[h] = (PlaceHouse(h), h.Stage, h.Building);
+                    houseOwners[h] = h.Owner;
                     changed = true;
                 }
-            foreach (var plot in territory.Plots) plot.Occupied = guild.PlotTaken(plot.Index);
+            bool occupancyChanged = false;
+            foreach (var plot in territory.Plots)
+            {
+                bool taken = guild.PlotTaken(plot.PlanId);
+                if (plot.Occupied != taken)
+                {
+                    plot.Occupied = taken;
+                    occupancyChanged = true;
+                }
+            }
+            if (occupancyChanged) territory.OnPlotsOccupiedChanged();
         }
         if (!changed) return;
         windows.Clear();
@@ -156,17 +256,36 @@ public partial class GuildBootstrap
     {
         int seed = SaveFormat.StableHash(a.ViewerId ?? a.Name);
         var go = Furniture.Tent(seed, style, a.Name);
+        Vector3 spot = TentSpotWorld(pitch);
+        float baseYaw = spot.x < 0f ? -90f : 90f; // entrance (-z) faces towards the main avenue
         var jitter = new Vector3((seed % 7 - 3) * 0.06f, 0, (seed / 7 % 5 - 2) * 0.06f);
-        go.transform.SetPositionAndRotation(Pitch(pitch) + jitter, Quaternion.Euler(0, 180 + (seed / 35 % 17 - 8), 0)); // the entrance towards the lane
+        go.transform.SetPositionAndRotation(spot + jitter, Quaternion.Euler(0, baseYaw + (seed / 35 % 17 - 8), 0));
         return go;
+    }
+
+    int ResalePriceFor(Home h)
+    {
+        var plot = HasTerritory() ? territory.PlotByPlanId(h.Plot) : null;
+        return guild.ResalePrice(h, plot?.PriceFactor ?? 1.0);
     }
 
     GameObject PlaceHouse(Home h)
     {
-        var go = Furniture.House(h.Seed, style, h.Stage, h.Building, h.Owner.Name);
-        go.name = $"Casa de {h.Owner.Name}";
-        var c = territory.Plots[h.Plot].Center;
-        go.transform.SetPositionAndRotation(c, Quaternion.LookRotation(-Facing(c)));
+        var plot = territory.PlotByPlanId(h.Plot);
+        if (h.IsShop)
+        {
+            var shopGo = Furniture.Shop(h.Seed, style, h.Owner?.Name);
+            shopGo.name = h.Owner != null ? $"Tienda de {h.Owner.Name}" : $"Tienda (parcela {h.Plot + 1})";
+            shopGo.transform.SetPositionAndRotation(plot.Center, Quaternion.LookRotation(-plot.FacingDirection));
+            var collider = shopGo.AddComponent<BoxCollider>();
+            collider.center = new Vector3(0f, Furniture.ShopHeight / 2f, 0f);
+            collider.size = new Vector3(Furniture.ShopWidth, Furniture.ShopHeight, Furniture.ShopDepth);
+            return shopGo;
+        }
+        string sign = h.Owner != null ? h.Owner.Name : h.ForSale ? $"EN VENTA {Currency.Format(ResalePriceFor(h))}" : null;
+        var go = Furniture.House(h.Seed, style, h.Stage, h.Building, sign);
+        go.name = h.Owner != null ? $"Casa de {h.Owner.Name}" : h.ForSale ? $"Casa en venta (parcela {h.Plot + 1})" : $"Casa (parcela {h.Plot + 1})";
+        go.transform.SetPositionAndRotation(plot.Center, Quaternion.LookRotation(-plot.FacingDirection));
         if (h.Stage >= HomeStage.Frame)
         {
             // The Boss walks round houses, not through them (the yard stays open).
@@ -178,40 +297,277 @@ public partial class GuildBootstrap
         return go;
     }
 
-    // A house faces the street between it and the guild: along x for plots more east or west than north or south.
-    static Vector3 Facing(Vector3 plot) =>
-        Mathf.Abs(plot.x) > Mathf.Abs(plot.z) ? new Vector3(-Mathf.Sign(plot.x), 0, 0) : new Vector3(0, 0, -Mathf.Sign(plot.z));
-
     // A house's plot is on the map a moment after loading (Territory lays them out): until then its owner stays up.
-    bool HomeOnTheMap(Adventurer a) => !(guild.HomeOf(a) is Home h && h.Finished) || HasTerritory() && h.Plot < territory.Plots.Count;
+    bool HomeOnTheMap(Adventurer a) => !(guild.HomeOf(a) is Home h && h.Finished) || HasTerritory() && territory.PlotByPlanId(h.Plot) != null;
 
-    // From the hall's door to where they go in: the tent's entrance, or the house's door once it has a roof. Out through
-    // the square, then along the streets (every 14 m between the plots), never across a plot or the hall.
+    // From the hall's door to where they go in: along the main avenue to the camp (tents), or along the esplanade and
+    // TownPlan.RouteToGuild reversed to the house's own plot and door, never across another plot or the hall.
     public List<Vector3> HomeRoute(Adventurer a)
     {
-        var route = new List<Vector3> { DoorPoint, SquarePoint };
+        var route = new List<Vector3> { GuildHall.EntranceOutside };
         var home = guild.HomeOf(a);
-        if (home != null && home.Finished && HasTerritory() && home.Plot < territory.Plots.Count)
+        if (home != null && home.Finished && HasTerritory() && territory.Plan != null
+            && territory.PlotByPlanId(home.Plot) is Territory.Plot plot
+            && territory.Plan.Plot(home.Plot) is TownPlot planPlot)
         {
-            var c = territory.Plots[home.Plot].Center;
-            var d = Facing(c);
-            var door = c + Quaternion.LookRotation(-d) * Furniture.Layout(home.Seed, home.Stage).DoorStep;
-            var street = c + d * (Furniture.PlotHalf + 2);
-            if (d.x != 0) route.AddRange(new[] { new Vector3(street.x, 1, StreetRow), new Vector3(street.x, 1, door.z) });
-            else
-            {
-                float column = Street * (c.x > 0 ? Mathf.Ceil(c.x / Street) : Mathf.Floor(c.x / Street)); // the street beside it, away from the hall
-                route.AddRange(new[] { new Vector3(column, 1, StreetRow), new Vector3(column, 1, street.z), new Vector3(door.x, 1, street.z) });
-            }
-            route.Add(new Vector3(door.x, 1, door.z));
+            TryAppendPlotFrontRoute(route, TownTuning.MainAvenueAngle, home.Plot, out _);
+            Point2 frontMid = planPlot.Row == 0
+                ? 0.5 * (planPlot.Corners[0] + planPlot.Corners[1])
+                : 0.5 * (planPlot.Corners[3] + planPlot.Corners[2]);
+            route.Add(new Vector3((float)frontMid.X, 1f, (float)frontMid.Z));
+            var door = plot.Center + Quaternion.LookRotation(-plot.FacingDirection) * Furniture.Layout(home.Seed, home.Stage).DoorStep;
+            route.Add(new Vector3(door.x, 1f, door.z));
             return route;
         }
         if (home != null && home.Finished) return route; // its plot is not on the map yet (the first second after loading)
         if (a.Tent == null) RefreshTown(); // just summoned: pitched now
-        var pitch = Pitch(a.Tent ?? 0);
-        float lane = pitch.z + 2;
-        route.AddRange(new[] { new Vector3(0, 1, lane), new Vector3(pitch.x, 1, lane), new Vector3(pitch.x, 1, pitch.z + 1.7f) });
+        if (HasTerritory() && territory.Plan != null && territory.Plan.TentCapacity > 0)
+        {
+            var plan = territory.Plan;
+            int pitch = Mathf.Abs(a.Tent ?? 0) % plan.TentCapacity;
+            var spot = plan.TentSpot(pitch);
+            double spotAngle = NormalizeDeg(System.Math.Atan2(spot.Z, spot.X) * Mathf.Rad2Deg);
+            double innerAtSpot = plan.Radius(plan.CampInnerBaseRadius, spotAngle);
+            double outerAtSpot = plan.Radius(plan.CampOuterBaseRadius, spotAngle);
+            double frac = outerAtSpot > innerAtSpot
+                ? System.Math.Clamp((spot.Length - innerAtSpot) / (outerAtSpot - innerAtSpot), 0.05, 0.95)
+                : 0.5;
+
+            double innerAtMain = plan.Radius(plan.CampInnerBaseRadius, TownTuning.MainAvenueAngle);
+            double outerAtMain = plan.Radius(plan.CampOuterBaseRadius, TownTuning.MainAvenueAngle);
+            double rAtMain = innerAtMain + frac * (outerAtMain - innerAtMain);
+            route.Add(new Vector3(0f, 1f, -(float)rAtMain));
+
+            double delta = ShortestAngleDeltaDeg(TownTuning.MainAvenueAngle, spotAngle);
+            double arcLen = System.Math.Abs(delta) * Mathf.Deg2Rad * rAtMain;
+            int steps = System.Math.Max(1, (int)System.Math.Ceiling(arcLen / TownTuning.RingStepMetres));
+            for (int i = 1; i <= steps; i++)
+            {
+                double ang = TownTuning.MainAvenueAngle + delta * (i / (double)steps);
+                double innerA = plan.Radius(plan.CampInnerBaseRadius, ang);
+                double outerA = plan.Radius(plan.CampOuterBaseRadius, ang);
+                double r = innerA + frac * (outerA - innerA);
+                double rad = ang * Mathf.Deg2Rad;
+                route.Add(new Vector3((float)(r * System.Math.Cos(rad)), 1f, (float)(r * System.Math.Sin(rad))));
+            }
+            float dirToAvenue = spot.X < 0 ? 1f : -1f;
+            route.Add(new Vector3((float)spot.X + dirToAvenue * 1.7f, 1f, (float)spot.Z));
+            return route;
+        }
         return route;
+    }
+
+    public struct StrollStop
+    {
+        public int PlotId; // -1 for a plaza spot
+        public float PlazaAngle;
+        public Vector3 FaceTarget;
+        public bool IsShop;
+    }
+
+    public Vector3 PlazaSpot(float angle)
+    {
+        double rad = angle * Mathf.Deg2Rad;
+        return new Vector3((float)(TownTuning.PlazaRadius * System.Math.Cos(rad)), 1f, (float)(TownTuning.PlazaRadius * System.Math.Sin(rad)));
+    }
+
+    public Vector3 PlazaSpot(System.Random rng) =>
+        PlazaSpot(rng != null ? (float)(rng.NextDouble() * 360.0) : Random.Range(0f, 360f));
+
+    // From the hall's door to the street front of the given plot, along the plaza esplanade and TownPlan.RouteToGuild reversed.
+    public List<Vector3> RouteToPlotFront(int planPlotId)
+    {
+        var route = new List<Vector3> { GuildHall.EntranceOutside };
+        TryAppendPlotFrontRoute(route, TownTuning.MainAvenueAngle, planPlotId, out _);
+        return route;
+    }
+
+    bool TryAppendPlotFrontRoute(List<Vector3> route, double fromPlazaDeg, int planPlotId, out double arrivalAngle)
+    {
+        arrivalAngle = fromPlazaDeg;
+        if (!HasTerritory() || territory.Plan == null || territory.Plan.Plot(planPlotId) == null) return false;
+        var planRoute = territory.Plan.RouteToGuild(planPlotId);
+        var plazaEntry = planRoute[planRoute.Count - 1];
+        arrivalAngle = NormalizeDeg(System.Math.Atan2(plazaEntry.Z, plazaEntry.X) * Mathf.Rad2Deg);
+        AppendPlazaArc(route, fromPlazaDeg, arrivalAngle);
+        for (int i = planRoute.Count - 1; i >= 0; i--)
+        {
+            var pt = new Vector3((float)planRoute[i].X, 1f, (float)planRoute[i].Z);
+            if (i == planRoute.Count - 1 && route.Count > 0 && (route[route.Count - 1] - pt).sqrMagnitude < 0.001f) continue;
+            route.Add(pt);
+        }
+        return true;
+    }
+
+    // Picks up to `count` stroll stops from: plaza arc, own plot/house, another's shop, random plot.
+    public List<StrollStop> PickStrollStops(Adventurer a, int count)
+    {
+        var stops = new List<StrollStop>(count);
+        if (count <= 0) return stops;
+
+        var plan = HasTerritory() ? territory.Plan : null;
+        // Only plots on the map (inside the open bands and the wall): the plan also has the bands still closed.
+        var plots = plan?.Plots?.Where(p => territory.PlotByPlanId(p.Id) != null).ToList();
+        var own = a != null ? guild.HomeOf(a) : null;
+        bool hasOwn = own != null && plan != null && plan.Plot(own.Plot) != null;
+        var otherShops = new List<Home>();
+        if (plan != null)
+            foreach (var h in guild.Homes)
+                if (h.IsShop && h.Owner != null && h.Owner != a && plan.Plot(h.Plot) != null)
+                    otherShops.Add(h);
+
+        bool pickedOwn = false;
+        var pickedShops = new HashSet<int>();
+        int prevPlotId = int.MinValue;
+        float prevAngle = (float)TownTuning.MainAvenueAngle;
+
+        for (int s = 0; s < count; s++)
+        {
+            var kinds = new List<int>(4) { 0 };
+            if (hasOwn && !pickedOwn) kinds.Add(1);
+            if (otherShops.Exists(h => !pickedShops.Contains(h.Plot) && h.Plot != prevPlotId)) kinds.Add(2);
+            if (plots != null && plots.Count > (prevPlotId >= 0 ? 1 : 0)) kinds.Add(3);
+
+            int kind = kinds[rng.Next(kinds.Count)];
+            if (kind == 0)
+            {
+                float angle = (float)NormalizeDeg(prevAngle + 45.0 + rng.NextDouble() * 270.0);
+                stops.Add(new StrollStop
+                {
+                    PlotId = -1,
+                    PlazaAngle = angle,
+                    FaceTarget = new Vector3(GuildHall.EntranceCenter.x, 1f, GuildHall.EntranceCenter.z),
+                });
+                prevPlotId = -1;
+                prevAngle = angle;
+                continue;
+            }
+
+            int plotId;
+            if (kind == 1)
+            {
+                plotId = own.Plot;
+                pickedOwn = true;
+            }
+            else if (kind == 2)
+            {
+                var candidates = otherShops.FindAll(h => !pickedShops.Contains(h.Plot) && h.Plot != prevPlotId);
+                plotId = candidates[rng.Next(candidates.Count)].Plot;
+                pickedShops.Add(plotId);
+            }
+            else
+            {
+                int tries = 0;
+                do { plotId = plots[rng.Next(plots.Count)].Id; }
+                while (plotId == prevPlotId && ++tries < 8);
+            }
+
+            var planRoute = plan.RouteToGuild(plotId);
+            var plazaEntry = planRoute[planRoute.Count - 1];
+            float plazaAngle = (float)NormalizeDeg(System.Math.Atan2(plazaEntry.Z, plazaEntry.X) * Mathf.Rad2Deg);
+            var plot = territory.PlotByPlanId(plotId);
+            var tp = plan.Plot(plotId);
+            Vector3 face = plot != null
+                ? new Vector3(plot.Center.x, 1f, plot.Center.z)
+                : new Vector3((float)tp.Centre.X, 1f, (float)tp.Centre.Z);
+            bool isShop = otherShops.Exists(h => h.Plot == plotId);
+            stops.Add(new StrollStop { PlotId = plotId, PlazaAngle = plazaAngle, FaceTarget = face, IsShop = isShop });
+            prevPlotId = plotId;
+            prevAngle = plazaAngle;
+        }
+        return stops;
+    }
+
+    public List<Vector3> PlotStreetToPlaza(int planPlotId)
+    {
+        var pts = new List<Vector3>();
+        if (!HasTerritory() || territory.Plan == null || territory.Plan.Plot(planPlotId) == null) return pts;
+        var planRoute = territory.Plan.RouteToGuild(planPlotId);
+        for (int i = 1; i < planRoute.Count; i++)
+            pts.Add(new Vector3((float)planRoute[i].X, 1f, (float)planRoute[i].Z));
+        return pts;
+    }
+
+    public List<Vector3> PlotStreetFromPlaza(int planPlotId)
+    {
+        var pts = new List<Vector3>();
+        if (!HasTerritory() || territory.Plan == null || territory.Plan.Plot(planPlotId) == null) return pts;
+        var planRoute = territory.Plan.RouteToGuild(planPlotId);
+        for (int i = planRoute.Count - 2; i >= 0; i--)
+            pts.Add(new Vector3((float)planRoute[i].X, 1f, (float)planRoute[i].Z));
+        return pts;
+    }
+
+    public List<Vector3> PlazaArcPoints(double fromDeg, double toDeg)
+    {
+        var pts = new List<Vector3>();
+        AppendPlazaArc(pts, fromDeg, toDeg);
+        return pts;
+    }
+
+    public List<Vector3> StrollReturnToEntrance(Vector3 fromPos, int activePlotId)
+    {
+        var route = new List<Vector3>();
+        if (activePlotId >= 0 && HasTerritory() && territory.Plan != null && territory.Plan.Plot(activePlotId) != null)
+        {
+            var planRoute = territory.Plan.RouteToGuild(activePlotId);
+            int nearest = 0;
+            float bestSqr = float.MaxValue;
+            for (int i = 0; i < planRoute.Count; i++)
+            {
+                float dx = fromPos.x - (float)planRoute[i].X;
+                float dz = fromPos.z - (float)planRoute[i].Z;
+                float sqr = dx * dx + dz * dz;
+                if (sqr < bestSqr) { bestSqr = sqr; nearest = i; }
+            }
+            for (int i = nearest; i < planRoute.Count; i++)
+                route.Add(new Vector3((float)planRoute[i].X, 1f, (float)planRoute[i].Z));
+            var plazaEntry = planRoute[planRoute.Count - 1];
+            double plazaAngle = NormalizeDeg(System.Math.Atan2(plazaEntry.Z, plazaEntry.X) * Mathf.Rad2Deg);
+            AppendPlazaArc(route, plazaAngle, TownTuning.MainAvenueAngle);
+        }
+        else
+        {
+            bool onMainAvenue = Mathf.Abs(fromPos.x - GuildHall.EntranceOutside.x) < 10f
+                && fromPos.z <= GuildHall.EntranceOutside.z + 1f
+                && fromPos.z >= -(float)TownTuning.PlazaRadius + 1f;
+            if (!onMainAvenue)
+            {
+                double curAngle = NormalizeDeg(System.Math.Atan2(fromPos.z, fromPos.x) * Mathf.Rad2Deg);
+                AppendPlazaArc(route, curAngle, TownTuning.MainAvenueAngle);
+            }
+        }
+        if (route.Count == 0 || (route[route.Count - 1] - GuildHall.EntranceOutside).sqrMagnitude >= 0.001f)
+            route.Add(GuildHall.EntranceOutside);
+        return route;
+    }
+
+    void AppendPlazaArc(List<Vector3> route, double fromDeg, double toDeg)
+    {
+        var start = PlazaSpot((float)fromDeg);
+        if (route.Count == 0 || (route[route.Count - 1] - start).sqrMagnitude >= 0.001f) route.Add(start);
+        double delta = ShortestAngleDeltaDeg(fromDeg, toDeg);
+        if (System.Math.Abs(delta) <= 1e-4) return;
+        double arcLen = System.Math.Abs(delta) * Mathf.Deg2Rad * TownTuning.PlazaRadius;
+        int steps = System.Math.Max(1, (int)System.Math.Ceiling(arcLen / TownTuning.RingStepMetres));
+        for (int i = 1; i <= steps; i++)
+        {
+            double ang = fromDeg + delta * (i / (double)steps);
+            route.Add(PlazaSpot((float)ang));
+        }
+    }
+
+    static double NormalizeDeg(double angle)
+    {
+        double r = angle % 360.0;
+        return r < 0.0 ? r + 360.0 : r;
+    }
+
+    static double ShortestAngleDeltaDeg(double fromDeg, double toDeg)
+    {
+        double d = NormalizeDeg(toDeg - fromDeg);
+        if (d > 180.0) d -= 360.0;
+        return d;
     }
 
     void ClearTown()
@@ -220,6 +576,7 @@ public partial class GuildBootstrap
         foreach (var (house, _, _) in houses.Values) Destroy(house);
         tents.Clear();
         houses.Clear();
+        houseOwners.Clear();
         windows.Clear();
     }
 
@@ -228,8 +585,9 @@ public partial class GuildBootstrap
     {
         foreach (var h in dawn.Built)
         {
-            Log($"Obra terminada al amanecer: {StageName(h.Stage)} de {h.Owner.Name} (parcela {h.Plot + 1})");
-            TellViewer(h.Owner, $"tu obra terminó: {StageName(h.Stage)} en la parcela {h.Plot + 1}");
+            if (h.Owner == null) continue;
+            Log($"Obra terminada al amanecer: {StageName(h.Stage)} de {h.Owner.Name} (parcela {h.Plot + 1}{DistrictSuffix(h.Plot)})", LogTab.Town, h.Owner);
+            TellViewer(h.Owner, $"tu obra terminó: {StageName(h.Stage)} en la parcela {h.Plot + 1}{DistrictSuffix(h.Plot)}");
         }
         if (dawn.Built.Count > 0) RefreshTown();
     }
@@ -238,35 +596,64 @@ public partial class GuildBootstrap
 
     // ---------- Viewers: !parcela ----------
 
-    // Buys a free plot, or pays for the next stage of the house on it. Says the price and how it went.
+    // Buys a free plot, or pays for the next stage of the house on it. Says the district, the price and how it went.
     string PlotCommand(Adventurer a)
     {
         var h = guild.HomeOf(a);
         if (h == null)
         {
-            int price = guild.PlotPrice, plot = FreePlot();
-            if (plot < 0) return "no quedan parcelas libres: el poblado crece cuando llegan más habitantes";
-            if (!guild.BuyPlot(a, plot, rng.Next())) return $"una parcela cuesta {Currency.Format(price)} y tienes {Currency.Format(a.Copper)}";
-            Log($"{a.Name} compró la parcela {plot + 1} por {Currency.Format(price)}");
+            if (!HasTerritory() || territory.Plots.Count == 0)
+                return "no quedan parcelas libres: el poblado crece cuando llegan más habitantes";
+
+            Territory.Plot cheapest = null;
+            int cheapestPrice = int.MaxValue;
+            foreach (var p in territory.Plots)
+            {
+                if (guild.PlotTaken(p.PlanId) || guild.IsBusiness(p.PlanId)) continue;
+                int cp = guild.PriceFor(p.PriceFactor);
+                if (cheapest == null || cp < cheapestPrice || (cp == cheapestPrice && p.PlanId < cheapest.PlanId))
+                {
+                    cheapest = p;
+                    cheapestPrice = cp;
+                }
+            }
+            if (cheapest == null) return "no quedan parcelas libres: el poblado crece cuando llegan más habitantes";
+
+            if (!(guild.PickPlotFor(a, OpenPlotChoices(), comfortably: false, includeResale: false) is int plotId))
+                return $"una parcela en el {DisplayText.Of(cheapest.District)} cuesta {Currency.Format(cheapestPrice)} y tienes {Currency.Format(a.Copper)}";
+
+            var plot = territory.PlotByPlanId(plotId);
+            int price = guild.PriceFor(plot.PriceFactor);
+            if (!guild.BuyPlot(a, plotId, rng.Next(), plot.PriceFactor))
+                return $"una parcela en el {DisplayText.Of(plot.District)} cuesta {Currency.Format(price)} y tienes {Currency.Format(a.Copper)}";
+
+            Log($"{a.Name} compró la parcela {plotId + 1} ({DisplayText.Of(plot.District)}) por {Currency.Format(price)}", LogTab.Town, a);
             RefreshTown();
             Save();
-            return $"compraste la parcela {plot + 1} por {Currency.Format(price)}; con !parcela otra vez pagas {StageName(HomeStage.Foundation)} ({Currency.Format(Guild.CostOf(HomeStage.Foundation))})";
+            return $"compraste la parcela {plotId + 1} ({DisplayText.Of(plot.District)}) por {Currency.Format(price)}; con !parcela otra vez pagas {StageName(HomeStage.Foundation)} ({Currency.Format(Guild.CostOf(HomeStage.Foundation))})";
         }
-        if (h.Building) return $"la obra de {StageName(h.Stage + 1)} sigue en la parcela {h.Plot + 1}: termina al amanecer";
-        if (!(guild.NextStage(h) is HomeStage next)) return $"tu {StageName(h.Stage)} ya es lo mejor que se puede construir";
+        if (h.Building) return $"la obra de {StageName(h.Stage + 1)} sigue en la parcela {h.Plot + 1}{DistrictSuffix(h.Plot)}: termina al amanecer";
+        if (!(guild.NextStage(h) is HomeStage next)) return $"tu {StageName(h.Stage)} en la parcela {h.Plot + 1}{DistrictSuffix(h.Plot)} ya es lo mejor que se puede construir";
         int cost = Guild.CostOf(next);
-        if (!guild.StartBuilding(a)) return $"{StageName(next)} cuesta {Currency.Format(cost)} y tienes {Currency.Format(a.Copper)}";
-        Log($"{a.Name} paga {Currency.Format(cost)} por {StageName(next)} en la parcela {h.Plot + 1}: estará lista al amanecer");
+        if (a.Copper < cost) return $"{StageName(next)} cuesta {Currency.Format(cost)} y tienes {Currency.Format(a.Copper)}";
+        if (!guild.StartBuilding(a))
+        {
+            var (woodNeed, stoneNeed) = guild.MaterialsNeeded(a);
+            int lackWood = Mathf.Max(0, woodNeed - guild.Owned(a, Guild.WoodId));
+            int lackStone = Mathf.Max(0, stoneNeed - guild.Owned(a, Guild.StoneId));
+            return $"{StageName(next)} necesita {lackWood} de madera y {lackStone} de piedra más";
+        }
+        Log($"{a.Name} paga {Currency.Format(cost)} por {StageName(next)} en la parcela {h.Plot + 1}{DistrictSuffix(h.Plot)}: estará lista al amanecer", LogTab.Town, a);
         RefreshTown();
         Save();
-        return $"pagaste {Currency.Format(cost)} por {StageName(next)}: estará lista al amanecer";
+        return $"pagaste {Currency.Format(cost)} por {StageName(next)} en la parcela {h.Plot + 1}{DistrictSuffix(h.Plot)}: estará lista al amanecer";
     }
 
     string HomeStatus(Adventurer a)
     {
         var h = guild.HomeOf(a);
         if (h == null) return "duerme en su carpa";
-        return $"parcela {h.Plot + 1}: {(h.Stage == HomeStage.Plot ? "sin construir" : StageName(h.Stage))}"
+        return $"parcela {h.Plot + 1}{DistrictPriceSuffix(h.Plot)}: {(h.Stage == HomeStage.Plot ? "sin construir" : StageName(h.Stage))}"
             + (h.Building ? $", obra de {StageName(h.Stage + 1)} en curso" : "") + (h.Finished ? "" : "; duerme en su carpa");
     }
 
@@ -278,10 +665,39 @@ public partial class GuildBootstrap
     // The resources the guild deals with: in stock, on display or with a setting of their own, in the data's order.
     List<Resource> ResourceRows() => narrative.Resources.FindAll(r => guild.Stock.ContainsKey(r.Id) || guild.Shop.ContainsKey(r.Id) || guild.Uses.ContainsKey(r.Id));
 
+    int PlotPrice(Territory.Plot plot)
+    {
+        if (plot == null) return guild.PlotPrice;
+        var tp = HasTerritory() ? territory.Plan?.Plot(plot.PlanId) : null;
+        return tp != null
+            ? guild.PriceFor(tp)
+            : guild.PriceFor(guild.IsBusiness(plot.PlanId) ? TownTuning.PriceFactor(plot.District, true) : plot.PriceFactor);
+    }
+
+    Territory.Plot LookedAtFreePlot()
+    {
+        if (!cam || !HasTerritory()) return null;
+        var ray = new Ray(cam.position, cam.forward);
+        if (!new Plane(Vector3.up, Vector3.zero).Raycast(ray, out float distance) || distance > PlotPaintReach)
+            return null;
+        var plot = territory.PlotAt(ray.GetPoint(distance));
+        return plot != null && !plot.Occupied && !guild.PlotTaken(plot.PlanId) ? plot : null;
+    }
+
     void TownKeys(Keyboard keyboard)
     {
         if (keyboard.iKey.wasPressedThisFrame) { showTown = !showTown; showReports = showWall = false; }
         if (!showTown) return;
+        if (keyboard.tKey.wasPressedThisFrame && LookedAtFreePlot() is Territory.Plot target)
+        {
+            bool nextUse = !guild.IsBusiness(target.PlanId);
+            if (guild.SetPlotUse(target.PlanId, nextUse))
+            {
+                territory.RefreshSign(target.PlanId);
+                Log($"Parcela {target.PlanId + 1} ({DisplayText.Of(target.District)}): para {(nextUse ? "negocio" : "casa")} ({Currency.Format(PlotPrice(target))})", LogTab.Town);
+                Save();
+            }
+        }
         var rows = ResourceRows();
         townRow = Mathf.Clamp(townRow + (keyboard.downArrowKey.wasPressedThisFrame ? 1 : keyboard.upArrowKey.wasPressedThisFrame ? -1 : 0), 0, rows.Count + 1);
         int change = keyboard.rightArrowKey.wasPressedThisFrame ? 1 : keyboard.leftArrowKey.wasPressedThisFrame ? -1 : 0;
@@ -290,19 +706,19 @@ public partial class GuildBootstrap
             if (townRow == 0)
             {
                 guild.SetBuyShare(guild.BuyShare + change * Guild.BuyShareStep);
-                Log($"El gremio compra recursos al {guild.BuyShare} % del precio de la Corona");
+                Log($"El gremio compra recursos al {guild.BuyShare} % del precio de la Corona", LogTab.Sales);
             }
             else if (townRow == 1)
             {
                 guild.SetShopMarkup(guild.ShopMarkup + change * Guild.ShopMarkupStep);
-                Log($"La vitrina vende a la Corona +{guild.ShopMarkup} %");
+                Log($"La vitrina vende a la Corona +{guild.ShopMarkup} %", LogTab.Sales);
             }
             else
             {
                 var r = rows[townRow - 2];
                 var use = (ResourceUse)(((int)guild.UseOf(r.Id) + change + 3) % 3);
                 guild.SetUse(r.Id, use);
-                Log($"{Capital(r.Units)}: {UseNames[(int)use]}");
+                Log($"{Capital(r.Units)}: {UseNames[(int)use]}", LogTab.Sales);
             }
             Save();
         }
@@ -311,7 +727,8 @@ public partial class GuildBootstrap
         int before = guild.PlotPrice;
         guild.SetPlotPrice(guild.PlotPrice + step * Guild.PlotPriceStep);
         if (guild.PlotPrice == before) return;
-        Log($"Precio de la parcela: {Currency.Format(guild.PlotPrice)}");
+        Log($"Precio de la parcela: {Currency.Format(guild.PlotPrice)}", LogTab.Town);
+        if (HasTerritory()) territory.RefreshSignPrices();
         Save();
     }
 
@@ -319,14 +736,33 @@ public partial class GuildBootstrap
 
     void DrawTown()
     {
-        int sold = guild.Homes.Count, plots = territory ? territory.Plots.Count : 0;
-        GUILayout.Label("POBLADO (I: cerrar · Y/U: bajar/subir el precio de la parcela)");
-        GUILayout.Label($"Parcelas: {sold} vendidas, {Mathf.Max(0, plots - sold)} libres · precio {Currency.Format(guild.PlotPrice)} "
+        int sold = guild.Homes.Count(h => !h.ForSale), plots = territory ? territory.Plots.Count : 0;
+        GUILayout.Label("POBLADO (I: cerrar · Y/U: bajar/subir el precio de la parcela · T: cambiar parcela apuntada entre casa y negocio)");
+        var aimed = LookedAtFreePlot();
+        if (aimed != null)
+        {
+            bool business = guild.IsBusiness(aimed.PlanId);
+            GUILayout.Label($"Parcela bajo la mira: #{aimed.PlanId + 1} · {DisplayText.Of(aimed.District)} · "
+                + $"{(business ? "negocio" : "casa")} · {Currency.Format(PlotPrice(aimed))} (T: pasar a {(business ? "casa" : "negocio")})", wrap, GUILayout.Width(TextWidth));
+        }
+        else
+        {
+            GUILayout.Label("Parcela bajo la mira: ninguna (apunta a una parcela libre a menos de 30 m)", wrap, GUILayout.Width(TextWidth));
+        }
+        GUILayout.Label($"Parcelas: {sold} vendidas, {Mathf.Max(0, plots - sold)} libres · precio base {Currency.Format(guild.PlotPrice)} "
             + $"({Currency.Format(Guild.MinPlotPrice)}-{Currency.Format(Guild.MaxPlotPrice)}) · {tents.Count} carpas", wrap, GUILayout.Width(TextWidth));
+        GUILayout.Label($"Barrios: {DisplayText.Of(District.Noble)} {Currency.Format(guild.PriceFor(TownTuning.NoblePriceFactor))} · "
+            + $"{DisplayText.Of(District.Middle)} {Currency.Format(guild.PriceFor(TownTuning.MiddlePriceFactor))} · "
+            + $"{DisplayText.Of(District.Outer)} {Currency.Format(guild.PriceFor(TownTuning.OuterPriceFactor))}", wrap, GUILayout.Width(TextWidth));
         GUILayout.Label($"Hoy: Corona {Currency.Format(guild.ResourceIncomeToday)} · vitrina {Currency.Format(guild.ShopIncomeToday)} · parcelas y obras "
             + $"{Currency.Format(guild.TownIncomeToday)} · pagado por recursos {Currency.Format(guild.PaidForResourcesToday)}", wrap, GUILayout.Width(TextWidth));
         foreach (var h in guild.Homes)
-            GUILayout.Label($"   {h.Owner.Name}: {HomeStatus(h.Owner)}", wrap, GUILayout.Width(TextWidth));
+            GUILayout.Label(h.IsShop
+                ? $"   {h.Owner?.Name ?? "?"}: tienda en parcela {h.Plot + 1}{DistrictSuffix(h.Plot)} ({h.ShopForSale.Values.Sum()}/{Guild.ShopSaleUnits} a la venta)" + (h.Owed > 0 ? $" · debe {Currency.Format(h.Owed)}" : "")
+                : h.Owner != null
+                ? $"   {h.Owner.Name}: {HomeStatus(h.Owner)}"
+                : $"   EN VENTA: parcela {h.Plot + 1}{DistrictSuffix(h.Plot)} ({(h.Stage == HomeStage.Plot ? "sin construir" : StageName(h.Stage))}) · {Currency.Format(ResalePriceFor(h))}",
+                wrap, GUILayout.Width(TextWidth));
         GUILayout.Space(6);
         string Mark(int row) => row == townRow ? ">" : "  ";
         GUILayout.Label($"RECURSOS (↑↓ elegir · ←→ cambiar) · almacén {guild.StockUnits}/{Guild.StockCapacity}, hoy valen {Currency.Format(guild.StockValue)}"

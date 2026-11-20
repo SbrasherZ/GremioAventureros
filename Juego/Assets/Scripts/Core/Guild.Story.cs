@@ -19,19 +19,21 @@ namespace AdventurersGuild.Core
     {
         public MissionResult Result;
         public readonly List<Adventurer> Defeated = new List<Adventurer>();
+        public readonly List<Adventurer> Dead = new List<Adventurer>();
         public double Chance;    // final chance of success, modifiers included
         public double Modifier;  // what traits and relationships added (capped)
         public bool Decisive;    // without the modifier the roll would have gone the other way
         public int Reputation;   // what the guild earned or lost with the Crown
         public int Profit;       // what the guild kept from the contract before tavern spending and loot buy-backs
         public int Tavern;       // what the party spent at the guild's tavern (already in the till)
+        public int PotionsUsed, AntidotesUsed;
         public readonly List<Moment> Moments = new List<Moment>();
         public readonly Dictionary<Adventurer, Weapon> Found = new Dictionary<Adventurer, Weapon>();
 
         public void Deconstruct(out MissionResult result, out List<Adventurer> defeated) { result = Result; defeated = Defeated; }
     }
 
-    public enum DeedKind { Ascension, Find, Loss }
+    public enum DeedKind { Ascension, Find, Loss, Death }
 
     // A line on the wall of deeds. Text is display text written by the presentation layer when it happened.
     public class Deed
@@ -254,7 +256,25 @@ namespace AdventurersGuild.Core
             foreach (var k in affinity.Keys)
                 if (k.Item1 == a || k.Item2 == a) keys.Add(k);
             foreach (var k in keys) affinity.Remove(k);
+            couples.RemoveWhere(p => p.Item1 == a || p.Item2 == a);
         }
+
+        (int likes, int clashes) TraitAffinityCounts(Adventurer a, Adventurer b)
+        {
+            int likes = 0, clashes = 0;
+            foreach (var ta in TraitsOf(a))
+                foreach (var tb in TraitsOf(b))
+                {
+                    if (NarrativeData.Likes(ta, tb)) likes++;
+                    if (NarrativeData.Clashes(ta, tb)) clashes++;
+                }
+            return (likes, clashes);
+        }
+
+        static string CrossingMoment(int before, int after) =>
+            Crossed(before, after, InseparableAffinity) ? Inseparable : Crossed(before, after, FriendAffinity) ? NewFriends
+            : Crossed(before, after, CloseAffinity) ? Close : Crossed(-before, -after, -RivalAffinity) ? NewRivals
+            : Crossed(-before, -after, -FrictionAffinity) ? Friction : null;
 
         void Relate(IReadOnlyList<Adventurer> party, Mission m, Outcome o)
         {
@@ -264,20 +284,11 @@ namespace AdventurersGuild.Core
                 for (int j = i + 1; j < party.Count; j++)
                 {
                     var (a, b) = (party[i], party[j]);
-                    int likes = 0, clashes = 0;
-                    foreach (var ta in TraitsOf(a))
-                        foreach (var tb in TraitsOf(b))
-                        {
-                            if (NarrativeData.Likes(ta, tb)) likes++;
-                            if (NarrativeData.Clashes(ta, tb)) clashes++;
-                        }
+                    var (likes, clashes) = TraitAffinityCounts(a, b);
                     double speed = AffinitySpeed(a) * AffinitySpeed(b);
                     int before = Affinity(a, b);
                     SetAffinity(a, b, before + (int)Math.Round((shared + likes * AffinityLikes + clashes * AffinityClashes) * speed));
-                    int after = Affinity(a, b);
-                    string crossed = Crossed(before, after, InseparableAffinity) ? Inseparable : Crossed(before, after, FriendAffinity) ? NewFriends
-                        : Crossed(before, after, CloseAffinity) ? Close : Crossed(-before, -after, -RivalAffinity) ? NewRivals
-                        : Crossed(-before, -after, -FrictionAffinity) ? Friction : null;
+                    string crossed = CrossingMoment(before, Affinity(a, b));
                     if (crossed != null) o.Moments.Add(new Moment(crossed, a, b));
                 }
         }

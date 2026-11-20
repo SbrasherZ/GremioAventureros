@@ -361,6 +361,55 @@ public static partial class Furniture
         if (d.Cushion) k.Box(s.Cloth, new Vector3(0, h + 0.022f, -0.01f), new Vector3(d.Seat - 0.05f, 0.045f, d.Seat - 0.06f));
     }
 
+    // Small throne for the Boss's office: wider and taller than a Chair, with armrests, guild-cloth cushion and high carved back carrying the emblem.
+    static void BossChair(FurnitureKit k)
+    {
+        var s = k.S;
+        float seatW = k.Range(0.56f, 0.64f), seatD = k.Range(0.50f, 0.56f), seatH = k.Range(0.46f, 0.50f);
+        float backH = k.Range(0.76f, 0.92f), t = k.Range(0.045f, 0.055f) * s.Heft, rake = k.Range(0.03f, 0.06f);
+        float armH = seatH + k.Range(0.22f, 0.26f);
+        var leg = LegMesh(k, seatH - 0.04f, t);
+
+        // Seat frame
+        k.Box(s.DarkWood, new Vector3(0, seatH - 0.025f, 0), new Vector3(seatW, 0.05f, seatD));
+        float lx = seatW / 2 - t / 2 - 0.01f, frontZ = -seatD / 2 + t / 2 + 0.01f, backZ = seatD / 2 - t / 2;
+        float totalBackY = seatH + backH;
+        float Z(float y) => backZ + rake * y / totalBackY;
+
+        foreach (float x in new[] { -lx, lx })
+        {
+            k.Shape(s.DarkWood, leg, new Vector3(x, 0, frontZ), new Vector3(0, 45, 0));
+            k.Beam(s.DarkWood, new Vector3(x, 0, backZ), new Vector3(x, totalBackY, Z(totalBackY)), t, t);
+            // Turned/carved finial atop each back upright
+            k.Ball(s.Studded ? s.Metal : s.DarkWood, new Vector3(x, totalBackY + 0.035f, Z(totalBackY)), Vector3.one * (t * 1.15f));
+            // Armrest post and shaped rail
+            float armPostZ = frontZ + 0.03f;
+            k.Box(s.DarkWood, new Vector3(x, (seatH + armH - 0.02f) / 2, armPostZ), new Vector3(t * 0.85f, armH - seatH - 0.02f, t * 0.85f));
+            float backArmZ = Z(armH);
+            k.Box(s.Wood, new Vector3(x, armH, (armPostZ + backArmZ) / 2), new Vector3(t * 1.25f, 0.038f, backArmZ - armPostZ + 0.08f));
+        }
+
+        // Stretchers
+        k.Box(s.DarkWood, new Vector3(-lx, 0.14f, (frontZ + backZ) / 2), new Vector3(0.03f, 0.03f, backZ - frontZ));
+        k.Box(s.DarkWood, new Vector3(lx, 0.14f, (frontZ + backZ) / 2), new Vector3(0.03f, 0.03f, backZ - frontZ));
+        k.Box(s.DarkWood, new Vector3(0, 0.22f, frontZ), new Vector3(2 * lx, 0.03f, 0.03f));
+        k.Box(s.DarkWood, new Vector3(0, 0.14f, backZ), new Vector3(2 * lx, 0.03f, 0.03f));
+
+        // Guild-cloth cushion and trim on the seat
+        k.Box(s.Cloth, new Vector3(0, seatH + 0.03f, -0.01f), new Vector3(seatW - 0.08f, 0.06f, seatD - 0.08f));
+        k.Box(s.Trim, new Vector3(0, seatH + 0.005f, -seatD / 2 + 0.042f), new Vector3(seatW - 0.08f, 0.014f, 0.012f));
+
+        // High carved back with upholstered lower pad, crest rail and guild emblem
+        float topY = totalBackY - 0.06f, lowY = seatH + 0.08f, midY = (lowY + topY) / 2;
+        k.Box(s.DarkWood, new Vector3(0, topY, Z(topY)), new Vector3(2 * lx + 0.02f, 0.12f, 0.045f));
+        k.Box(s.DarkWood, new Vector3(0, topY + 0.075f, Z(topY + 0.07f)), new Vector3(seatW * 0.55f, 0.05f, 0.04f));
+        Carving(k, new Vector3(0, topY, Z(topY) - 0.025f), 2 * lx - 0.12f, 0.055f);
+        k.Box(s.Wood, new Vector3(0, midY, Z(midY)), new Vector3(2 * lx - 0.04f, topY - lowY - 0.08f, 0.026f));
+        k.Box(s.Cloth, new Vector3(0, seatH + backH * 0.32f, Z(seatH + backH * 0.32f) - 0.02f), new Vector3(2 * lx - 0.12f, backH * 0.36f, 0.028f));
+        float emblemY = seatH + backH * 0.68f;
+        Emblem(k, new Vector3(0, emblemY, Z(emblemY) - 0.024f), 0.22f);
+    }
+
     sealed class BenchShape
     {
         public float Length, Depth, Height, Top;
@@ -547,35 +596,41 @@ public static partial class Furniture
         }
     }
 
-    // Freestanding notice board on two posts: planks or cork, a frame, a little roof or a carved header, and the paper notices.
-    static void MissionBoard(FurnitureKit k, int notices = -1)
+    // Notice board: freestanding on two posts by default, or wide wall-mounted (back at z = 0) when width > 0.
+    static void MissionBoard(FurnitureKit k, int notices = -1, float width = 0)
     {
         var s = k.S;
-        float w = k.Range(1.5f, 2.1f), h = k.Range(1.0f, 1.25f), bottom = k.Range(0.8f, 0.95f), top = bottom + h, post = 0.09f * s.Heft;
+        bool wall = width > 0f;
+        float w = wall ? width : k.Range(1.5f, 2.1f);
+        float h = wall ? 1.45f : k.Range(1.0f, 1.25f);
+        float bottom = wall ? 0.85f : k.Range(0.8f, 0.95f);
+        float top = bottom + h, post = (wall ? 0.08f : 0.09f) * s.Heft;
+        float zBack = wall ? -0.05f : 0f;
         foreach (float side in new[] { -1f, 1f })
         {
             float x = side * (w / 2 + 0.07f + post / 2);
-            k.Box(s.DarkWood, new Vector3(x, (top + 0.2f) / 2, 0), new Vector3(post, top + 0.2f, post));
+            k.Box(s.DarkWood, new Vector3(x, (top + 0.2f) / 2, zBack), new Vector3(post, top + 0.2f, post));
+            if (wall) continue;
             k.Box(s.DarkWood, new Vector3(x, 0.05f, 0), new Vector3(post * 1.2f, 0.1f, 0.6f));
             foreach (float z in new[] { -1f, 1f })
                 k.Beam(s.DarkWood, new Vector3(x, 0.1f, z * 0.24f), new Vector3(x, 0.45f, z * post / 2), 0.05f, 0.05f);
         }
-        if (k.Chance(0.4f)) k.Box(Tinted(Cork, Plaster, 0.3f, 0.05f), new Vector3(0, bottom + h / 2, 0), new Vector3(w, h, 0.03f));
+        if (k.Chance(0.4f)) k.Box(Tinted(Cork, Plaster, 0.3f, 0.05f), new Vector3(0, bottom + h / 2, zBack), new Vector3(w, h, 0.03f));
         else
         {
             int n = Mathf.RoundToInt(w / 0.17f);
-            for (int i = 0; i < n; i++) k.Box(s.Wood, new Vector3(-w / 2 + (i + 0.5f) * w / n, bottom + h / 2, 0), new Vector3(w / n - 0.005f, h, 0.03f));
+            for (int i = 0; i < n; i++) k.Box(s.Wood, new Vector3(-w / 2 + (i + 0.5f) * w / n, bottom + h / 2, zBack), new Vector3(w / n - 0.005f, h, 0.03f));
         }
-        k.Box(s.DarkWood, new Vector3(0, top + 0.035f, -0.01f), new Vector3(w + 0.14f, 0.07f, 0.06f));
-        k.Box(s.DarkWood, new Vector3(0, bottom - 0.035f, -0.01f), new Vector3(w + 0.14f, 0.07f, 0.06f));
-        foreach (float side in new[] { -1f, 1f }) k.Box(s.DarkWood, new Vector3(side * (w / 2 + 0.035f), bottom + h / 2, -0.01f), new Vector3(0.07f, h, 0.06f));
-        if (k.Chance(0.5f))
+        k.Box(s.DarkWood, new Vector3(0, top + 0.035f, zBack - 0.01f), new Vector3(w + 0.14f, 0.07f, 0.06f));
+        k.Box(s.DarkWood, new Vector3(0, bottom - 0.035f, zBack - 0.01f), new Vector3(w + 0.14f, 0.07f, 0.06f));
+        foreach (float side in new[] { -1f, 1f }) k.Box(s.DarkWood, new Vector3(side * (w / 2 + 0.035f), bottom + h / 2, zBack - 0.01f), new Vector3(0.07f, h, 0.06f));
+        if (!wall && k.Chance(0.5f))
             foreach (float side in new[] { -1f, 1f })
                 k.Box(s.Wood, new Vector3(side * (w / 2 + 0.2f) * 0.5f, top + 0.27f, 0), new Vector3((w + 0.4f) * 0.55f, 0.03f, 0.36f), new Vector3(0, 0, -side * 18));
         else
         {
-            k.Box(s.DarkWood, new Vector3(0, top + 0.16f, 0), new Vector3(w * 0.6f, 0.18f, 0.05f));
-            Carving(k, new Vector3(0, top + 0.16f, -0.03f), w * 0.5f, 0.08f);
+            k.Box(s.DarkWood, new Vector3(0, top + 0.16f, zBack), new Vector3(w * (wall ? 0.45f : 0.6f), 0.18f, 0.05f));
+            Carving(k, new Vector3(0, top + 0.16f, zBack - 0.03f), w * (wall ? 0.38f : 0.5f), 0.08f);
         }
 
         // The notices: a shuffled grid of cells, each paper a little crooked, pinned, with lines of writing and now and then a wax seal.
@@ -583,13 +638,13 @@ public static partial class Furniture
         var cells = new List<int>();
         for (int i = 0; i < cols * rows; i++) cells.Add(i);
         for (int i = cells.Count - 1; i > 0; i--) { int j = k.Int(0, i); (cells[i], cells[j]) = (cells[j], cells[i]); }
-        int papers = Mathf.Min(cells.Count, k.Int(6, 12)); // rolled either way, so the rest of the piece stays the same
+        int papers = Mathf.Min(cells.Count, wall ? k.Int(10, 18) : k.Int(6, 12)); // rolled either way, so the rest of the piece stays the same
         if (notices >= 0) papers = Mathf.Min(cells.Count, notices);
         for (int i = 0; i < papers; i++)
         {
             int c = cells[i] % cols, r = cells[i] / cols;
             float pw = k.Range(0.17f, 0.24f), ph = k.Range(0.2f, 0.29f);
-            var at = new Vector3(-w / 2 + (c + 0.5f) * w / cols + k.Range(-0.03f, 0.03f), bottom + (r + 0.5f) * h / rows + k.Range(-0.03f, 0.03f), -0.017f - 0.003f * i);
+            var at = new Vector3(-w / 2 + (c + 0.5f) * w / cols + k.Range(-0.03f, 0.03f), bottom + (r + 0.5f) * h / rows + k.Range(-0.03f, 0.03f), zBack - 0.017f - 0.002f * i);
             k.Push(at, Quaternion.Euler(0, 0, k.Range(-7f, 7f)));
             k.Box(PaperOf(k.Int(0, 3)), Vector3.zero, new Vector3(pw, ph, 0.002f));
             k.Box(s.Ink, new Vector3(0, ph * 0.36f, -0.0015f), new Vector3(pw * 0.6f, 0.018f, 0.001f));
@@ -1139,5 +1194,54 @@ public static partial class Furniture
         k.Box(f, new Vector3(0, 0.0125f, w / 2 - b / 2), new Vector3(l, 0.002f, b));
         k.Box(f, new Vector3(-l / 2 + b / 2, 0.0125f, 0), new Vector3(b, 0.002f, w - 2 * b));
         k.Box(f, new Vector3(l / 2 - b / 2, 0.0125f, 0), new Vector3(b, 0.002f, w - 2 * b));
+    }
+
+    // Wooden bed (headboard at +z, foot at -z): timber frame, mattress, pillow, blanket in guild dye and trim.
+    static void Bed(FurnitureKit k)
+    {
+        var s = k.S;
+        float w = k.Range(0.95f, 1.1f), l = k.Range(1.9f, 2.08f), frameY = k.Range(0.32f, 0.38f), post = 0.07f * s.Heft;
+        float headH = k.Range(0.92f, 1.08f), footH = k.Range(0.52f, 0.62f);
+        float px = w / 2 - post / 2, pz = l / 2 - post / 2;
+        foreach (float x in new[] { -px, px })
+        {
+            k.Box(s.DarkWood, new Vector3(x, headH / 2, pz), new Vector3(post, headH, post));
+            k.Box(s.DarkWood, new Vector3(x, footH / 2, -pz), new Vector3(post, footH, post));
+            k.Box(s.Wood, new Vector3(x, frameY - 0.06f, 0), new Vector3(0.04f, 0.12f, l - 2 * post));
+        }
+        k.Box(s.Wood, new Vector3(0, (frameY + headH - 0.06f) / 2, pz), new Vector3(w - 2 * post, headH - frameY, 0.035f));
+        k.Box(s.DarkWood, new Vector3(0, headH - 0.02f, pz), new Vector3(w + 0.04f, 0.06f, post * 1.1f));
+        k.Box(s.Wood, new Vector3(0, (frameY + footH - 0.06f) / 2, -pz), new Vector3(w - 2 * post, footH - frameY, 0.035f));
+        k.Box(s.DarkWood, new Vector3(0, footH - 0.02f, -pz), new Vector3(w + 0.03f, 0.05f, post * 1.05f));
+        if (s.Studded)
+            foreach (float x in new[] { -px, px })
+                foreach (float z in new[] { -pz, pz })
+                    k.Ball(s.Metal, new Vector3(x, (z > 0 ? headH : footH) + 0.025f, z), Vector3.one * 0.06f);
+
+        float mattH = 0.16f;
+        var linen = Tinted(PaperColors[0], Weave, 0.3f, 0.05f);
+        k.Box(linen, new Vector3(0, frameY + mattH / 2, 0), new Vector3(w - 0.08f, mattH, l - 0.12f));
+        k.Box(PaperOf(2), new Vector3(0, frameY + mattH + 0.045f, pz - 0.24f), new Vector3(w * 0.62f, 0.09f, 0.34f));
+        var blanket = k.Chance(0.6f) ? s.Cloth : s.Cloth2;
+        float blankL = l * 0.62f, blankZ = -l * 0.16f;
+        k.Box(blanket, new Vector3(0, frameY + mattH + 0.015f, blankZ), new Vector3(w - 0.05f, 0.03f, blankL));
+        k.Box(s.Trim, new Vector3(0, frameY + mattH + 0.032f, blankZ + blankL / 2 - 0.05f), new Vector3(w - 0.05f, 0.008f, 0.1f));
+    }
+
+    // Small faceted glowing class crystal on a stone pedestal (Cristal de vocación): scenery in ClassRoom.
+    public static GameObject CreateClassCrystal(int seed, FurnitureStyle style)
+    {
+        var k = new FurnitureKit(seed, style);
+        var s = style;
+        var color = new Color(0.42f, 0.88f, 1f);
+        var glow = Glow(color, 1.8f);
+        k.Box(s.Stone, new Vector3(0, 0.05f, 0), new Vector3(0.56f, 0.1f, 0.56f));
+        k.Box(s.Stone, new Vector3(0, 0.13f, 0), new Vector3(0.44f, 0.06f, 0.44f));
+        k.Shape(s.Stone, k.Temp(Lathe(new[] { V(0.17f, 0.16f), V(0.11f, 0.24f), V(0.10f, 0.80f), V(0.18f, 0.88f), V(0.21f, 0.92f) }, 8, true)), Vector3.zero);
+        k.Box(s.Stone, new Vector3(0, 0.95f, 0), new Vector3(0.42f, 0.06f, 0.42f));
+        k.Shape(s.Metal, k.Temp(Ring(0.14f, 0.012f, 12)), new Vector3(0, 0.99f, 0), new Vector3(90, 0, 0));
+        k.Shape(glow, k.Temp(Lathe(new[] { V(0, 1.02f), V(0.11f, 1.16f), V(0.10f, 1.34f), V(0, 1.50f) }, 6, true)), Vector3.zero, new Vector3(0, 15, 0));
+        k.Light(new Vector3(0, 1.32f, 0), color, 3.5f, 1.0f);
+        return k.Build("Cristal de vocación");
     }
 }

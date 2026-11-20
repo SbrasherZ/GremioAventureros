@@ -1,0 +1,23 @@
+TASK 22: a long accelerated PlayMode simulation that checks what would ruin a 1-2 hour game
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English. Only add tests and, if needed, tiny test hooks; do not change game rules.
+
+Read only:
+- Juego/Assets/Tests/PlayMode/GuildSceneFixture.cs (whole file, it is short): BootScene, LoadGuild, Saves (MemorySaveRepository), Npcs, Log.
+- Juego/Assets/Tests/PlayMode/GuildSimulationTests.cs lines 1-60 to copy the style (Problem list, per-NPC state tracking) and how it approves parties if it does.
+- Juego/Assets/Tests/PlayMode/GuildGateTests.cs near line 451 (Time.timeScale = 20 usage).
+- Juego/Assets/Scripts/Core/Save.cs: Version, Read/Write entry points and the per-version notes, to build old saves.
+- Juego/Assets/Tests/SaveTests.cs: search for tests that build JSON of older versions and copy that approach.
+
+What to build, in a new file Juego/Assets/Tests/PlayMode/LongGameTests.cs (class LongGameTests : GuildSceneFixture):
+1. Test LongGameRunsSeveralDaysWithoutGettingStuck, Timeout 1500000 ms. Time.timeScale = 20 (restore to 1 at the end and in a finally). Run 5 game days (Guild.DaySeconds each, game time measured through guild.Day and DayTime). Approve every party at the counter the same way GuildSimulationTests does, as a player would. Collect problems in a list and assert it is empty at the end, logging [QA] lines:
+   - Any Debug.LogError or exception logged during the run (Application.logMessageReceived with LogType.Error or Exception) is a problem, quoting the first 3 messages.
+   - Stuck: an NPC whose State is not Home, OnMission or Waiting and whose position has not moved more than 0.2 m for more than 120 game seconds; or any NPC whose State did not change for more than one game day. Report name, state, position.
+   - Population: at the end guild.Adventurers.Count equals guild.Capacity and is greater than Guild.StartPopulation (it grows).
+   - Food: the log has at least one line with compra and pan (task 16).
+   - Plots: with the current default plot price (do NOT lower it), at least one guild NPC bought a plot by the end of day 5 (log line compró la parcela). If none did, the problem text must include each adventurer copper and rank so balance can be tuned.
+   - Log once per game day a [QA] day N line: population, average and max adventurer copper, plots owned, houses by stage, shops, deaths so far, guild copper.
+2. Mid-game save: at the start of day 3 call the game Save, then reboot the scene from the same Saves repository (the fixture has a way to boot: reuse it), check the adventurers count, names, copper and day are the same, and continue the run.
+3. Test OldSavesLoadAndPlay: for versions 8, 9 and 10 build a save JSON (start from a current save written by SaveFormat after a short run, set Version to the old number and drop the fields the per-version notes say did not exist yet), put it in the repository, boot, run 60 game seconds at timeScale 20 and assert no error was logged, adventurers loaded, and the guild Day kept.
+
+Final report, short: what each check does, any hook added to game code, anything not finished.

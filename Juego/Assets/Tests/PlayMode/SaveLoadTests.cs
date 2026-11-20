@@ -13,11 +13,12 @@ public class SaveLoadTests : GuildSceneFixture
     [UnityTest, Timeout(300000)]
     public IEnumerator SavedGuildComesBackAfterRebootingAndNewGameStartsOver()
     {
-        // Build a Table (same moves as the build test), turn left and place a decorative barrel, then let the guild play.
-        PutBossAt(new Vector3(-4, 1.1f, -6));
+        // Build a Table (same moves as the build test), step to the south-east and place a decorative barrel, then let the guild play.
+        PutBossAt(new Vector3(3.0f, 1.1f, -3.0f));
         yield return Look(new Vector2(0, -450));
         yield return Press(Key.B);
         yield return Click();
+        PutBossAt(new Vector3(3.8f, 1.1f, -3.1f));
         yield return Look(new Vector2(-900, 0));
         for (int i = 0; i < 6; i++) yield return Scroll(-120);
         yield return Click();
@@ -35,25 +36,40 @@ public class SaveLoadTests : GuildSceneFixture
         var appraised = WeaponGenerator.Generate(WeaponFamily.Sword, 99, 5, Rarity.Rare); // a known appraised sword, in case no loot reached storage
         appraised.AppraisedValue = 1234;
         guild.Storage.Add(appraised);
-        int inFlight = Npcs().Where(n => n.Mission != null).Select(n => n.Mission).Distinct().Count();
-        int expectedBoard = guild.Board.Count + inFlight;
+        var awayBefore = Npcs().Where(n => n.Mission != null)
+            .ToDictionary(n => n.Data.Name, n => (mission: n.Mission.Name, wait: n.RemainingMissionSeconds));
+        int expectedBoard = guild.Board.Count;
         string before = Snapshot(guild);
         Game.Save();
         var placements = Placements(Saves.Json);
         Assert.AreEqual(2, SaveFormat.Read(Saves.Json).Placements.Count);
-        Debug.Log($"[QA] saved {Saves.Json.Length} chars, {inFlight} missions in flight go back to the board");
+        Debug.Log($"[QA] saved {Saves.Json.Length} chars, {awayBefore.Count} adventurers away on missions");
 
         yield return BootScene();
         Time.timeScale = 1;
 
         Assert.AreEqual(before, Snapshot(Game.Guild));
-        Assert.AreEqual(expectedBoard, Game.Guild.Board.Count, "missions in flight should be back on the board");
+        Assert.AreEqual(expectedBoard, Game.Guild.Board.Count, "missions in flight must stay off the board");
         var npcs = Npcs();
-        Assert.AreEqual(10, npcs.Length, "duplicate or missing adventurers");
-        Assert.AreEqual(10, npcs.Select(n => n.Data.Name).Distinct().Count());
-        // Idle in the hall; one whose sleep hours they are heads straight home (the guild never closes, so someone always may).
-        Assert.IsTrue(npcs.All(n => (n.Current == State.Idle || n.Current == State.ToHome && Game.SleepTime(n)) && n.Mission == null),
-            "everyone starts idle in the hall: " + string.Join(", ", npcs.Select(n => $"{n.name} {n.Current}")));
+        Assert.AreEqual(12, npcs.Length, "duplicate or missing adventurers"); // start population is 10 now: 10 + 2 per table
+        Assert.AreEqual(12, npcs.Select(n => n.Data.Name).Distinct().Count());
+        // Away adventurers start OnMission (hidden, !InTown) with their remaining wait; others start idle (or ToHome at bedtime).
+        foreach (var n in npcs)
+        {
+            if (awayBefore.TryGetValue(n.Data.Name, out var expected))
+            {
+                Assert.AreEqual(State.OnMission, n.Current, $"{n.name} should resume OnMission");
+                Assert.IsFalse(n.Visible, $"{n.name} should start hidden while OnMission");
+                Assert.IsFalse(n.InTown, $"{n.name} should start !InTown while OnMission");
+                Assert.AreEqual(expected.mission, n.Mission?.Name, $"{n.name} kept wrong mission");
+                Assert.AreEqual(expected.wait, n.RemainingMissionSeconds, 2f, $"{n.name} kept wrong remaining wait");
+            }
+            else
+            {
+                Assert.IsTrue((n.Current == State.Idle || n.Current == State.ToHome && Game.SleepTime(n)) && n.Mission == null,
+                    $"everyone else starts idle in the hall: {n.name} {n.Current}");
+            }
+        }
         var tables = UnityEngine.Object.FindObjectsByType<Transform>().Where(t => t.name == DisplayText.Of(Building.Table)).ToList();
         Assert.AreEqual(1, tables.Count, "the Table piece did not come back once");
         Assert.AreEqual(tablePosition, tables[0].position);
@@ -69,9 +85,9 @@ public class SaveLoadTests : GuildSceneFixture
         Assert.AreEqual(0, Game.Guild.BuiltCount(Building.Table));
         Assert.AreEqual(500, Game.Guild.Copper);
         Assert.IsEmpty(Game.Guild.Storage);
-        Assert.AreEqual(8, Npcs().Length);
+        Assert.AreEqual(10, Npcs().Length); // start population is 10 now
         Assert.IsNull(GameObject.Find(DisplayText.Of(Building.Table)), "the Table piece is still there");
-        Assert.AreEqual(8, SaveFormat.Read(Saves.Json).Adventurers.Count, "the new game was not saved");
+        Assert.AreEqual(10, SaveFormat.Read(Saves.Json).Adventurers.Count, "the new game was not saved"); // start population is 10 now
     }
 
     static string Placements(string json)
@@ -87,4 +103,34 @@ public class SaveLoadTests : GuildSceneFixture
             .Concat(g.Storage.Select(Describe)));
 
     static string Describe(Weapon s) => s == null ? "-" : $"{s.Family} {s.BlueprintSeed}/{s.ValueSeed} {s.Rarity} {s.Damage} {s.EstimatedValue} {s.AppraisedValue}";
+
+    [UnityTest, Timeout(60000)]
+    public IEnumerator OldSaveWithOutOfBoundsTableMovesItInsideAndKeepsCapacityAndRefundsInvalidDecorations()
+    {
+        var save = new SaveData
+        {
+            Version = SaveFormat.Version,
+            Copper = 500,
+            HallSeed = 7,
+            Built = new[] { 1, 0, 0, 0, 0 },
+            Adventurers = Enumerable.Range(0, 10).Select(i => new AdventurerData { Name = $"Vet {i}", Class = (AdventurerClass)(i % 8), Level = 1 }).ToList(),
+            Placements = new System.Collections.Generic.List<PlacementData>
+            {
+                new PlacementData { Type = Building.Table, X = 0f, Y = 0f, Z = -8f, Yaw = 0f, Seed = 77 },
+                new PlacementData { Piece = FurnitureType.Barrel.ToString(), X = 0f, Y = 0f, Z = -8f, Yaw = 0f, Seed = 88 },
+            },
+        };
+        Saves.Json = SaveFormat.Write(save);
+        yield return BootScene();
+
+        Assert.AreEqual(1, Game.Guild.BuiltCount(Building.Table));
+        Assert.AreEqual(12, Game.Guild.Capacity); // start population is 10 now: 10 + 2 per table
+        var table = GameObject.Find(DisplayText.Of(Building.Table));
+        Assert.IsNotNull(table, "the out-of-bounds table must be moved inside the new rooms");
+        Assert.IsTrue(GuildHall.Inside(Furniture.Footprint(table)), "moved table must fit inside a room");
+        Assert.AreEqual(515, Game.Guild.Copper, "out-of-bounds decoration cost (15) must be refunded");
+        Assert.IsTrue(Game.LogLinesForTest.Any(l => l.Contains("1 pieza") && l.Contains("reembols")), "Spanish refund log line expected");
+        Game.Save();
+        Assert.AreEqual(1, SaveFormat.Read(Saves.Json).Placements.Count, "only the moved table remains saved");
+    }
 }

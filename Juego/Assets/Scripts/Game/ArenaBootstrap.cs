@@ -15,7 +15,13 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     public static bool OutingUsesCave = true;
     public static bool CaveFullyLitForTest;
     const int Tokens = 2;            // enemies that may be attacking at once
+    const float YardRainSunDim = 0.4f;
     static readonly Vector3 PlayerStart = new Vector3(0, 0, -6.5f);
+
+    RainFx rainFx;
+    Light yardSun;
+    float yardSunBaseIntensity;
+    Color yardSunBaseColor;
 
     public ArenaPlayer Player { get; private set; }
     public CombatFx Fx { get; private set; }
@@ -122,10 +128,16 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             ControlsHelpOpen = true;
             StartWave(WaveKind.OneSlime);
         }
+        if (!caveOuting)
+        {
+            rainFx = RainFx.Create(transform);
+            UpdateYardRain();
+        }
     }
 
     void Update()
     {
+        UpdateYardRain();
         tokens.RemoveAll(e => !e || !e.Alive || e.Ally || (!e.Dueling && e.Foe != null));
         Enemies.RemoveAll(e => !e);
         if (Party.Length > 0 && Array.TrueForAll(Party, p => !p)) Party = Array.Empty<ArenaEnemy>();
@@ -240,7 +252,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     public static void ToGuild()
     {
         Time.timeScale = 1;
-        SceneSwitch.Load(GuildScene, GuildBootstrap.BootAll);
+        SceneSwitch.Load(GuildScene, GuildBootstrap.BootAll, "Gremio de Aventureros", "Volviendo al gremio…");
     }
 
     // ---------- Loadouts ----------
@@ -424,6 +436,20 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         if (asset == null) { Debug.LogWarning("Narrative data missing (Resources/Narrativa.json): plain dungeon loot"); return NarrativeData.Empty; }
         try { return NarrativeData.Parse(asset.text); }
         catch (Exception e) { Debug.LogWarning($"Narrative data unreadable: {e.Message}"); return NarrativeData.Empty; }
+    }
+
+    void UpdateYardRain()
+    {
+        if (!rainFx) return;
+        float rain = ActiveOuting != null ? Mathf.Clamp01(ActiveOuting.Rain) : 0f;
+        bool storm = ActiveOuting != null && ActiveOuting.Storm;
+        rainFx.Set(rain, storm, false);
+        if (yardSun)
+        {
+            float flash = rainFx.FlashIntensity;
+            yardSun.intensity = yardSunBaseIntensity * (1f - YardRainSunDim * rain) + flash * RainFx.LightningSunBoost;
+            yardSun.color = Color.Lerp(yardSunBaseColor, RainFx.LightningColor, flash);
+        }
     }
 
     void BeginOuting(Outing outing)
@@ -806,6 +832,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
 
     public ArenaEnemy Spawn(EnemySpec spec, Vector3 at, bool ally = false)
     {
+        if (!ally && ActiveOuting?.Mission is { BloodMoon: true }) spec.Empower = CalendarRules.BloodMoonEnemyFactor;
         var d = Player.transform.position - at;
         float yaw = ally ? Player.Yaw : Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
         var e = ArenaEnemy.Spawn(this, spec, Clamp(at, 0.6f), yaw, ally);
@@ -983,13 +1010,21 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
 // Loads a scene and boots its game once it is there: [RuntimeInitializeOnLoadMethod] runs only for the first scene of a session.
 public static class SceneSwitch
 {
-    public static void Load(string scene, Action boot)
+    public static void Load(string scene, Action boot, string title = null, string line = null)
     {
+        LoadingScreen screen = title != null ? LoadingScreen.Show(title, line) : null;
         void Loaded(Scene s, LoadSceneMode mode)
         {
             if (s.name != scene) return;
             SceneManager.sceneLoaded -= Loaded;
-            boot();
+            try
+            {
+                boot();
+            }
+            finally
+            {
+                if (screen) screen.MarkBooted();
+            }
         }
         SceneManager.sceneLoaded += Loaded;
         SceneManager.LoadScene(scene);

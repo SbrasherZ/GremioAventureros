@@ -1,0 +1,279 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace AdventurersGuild.Core
+{
+    public enum Trade { Apothecary, Tanner, Smith }
+
+    public sealed class CraftRecipe
+    {
+        public readonly Trade Trade;
+        public readonly string ProductId;
+        public readonly Rarity? WeaponRarity;
+        public readonly IReadOnlyList<(string resourceId, int units)> Inputs;
+
+        public CraftRecipe(Trade trade, string productId, params (string resourceId, int units)[] inputs)
+            : this(trade, productId, null, inputs) { }
+
+        public CraftRecipe(Trade trade, Rarity weaponRarity, params (string resourceId, int units)[] inputs)
+            : this(trade, null, weaponRarity, inputs) { }
+
+        CraftRecipe(Trade trade, string productId, Rarity? weaponRarity, (string resourceId, int units)[] inputs)
+        {
+            Trade = trade;
+            ProductId = productId;
+            WeaponRarity = weaponRarity;
+            Inputs = Array.AsReadOnly(inputs);
+        }
+    }
+
+    // Shop trades, crafting recipes, dawn production and NPC needs purchasing.
+    public partial class Guild
+    {
+        public const string PotionId = "pocion_menor", AntidoteId = "antidoto", BigPackId = "mochila_grande";
+        public const int CraftsPerDay = 3;
+        public const double CraftMarkup = 1.5;
+        public const int CarryPotions = 2;
+        public const int BigPackBonus = 6;
+        public const double PotionSuccessBonus = 0.03;
+        public const double AntidoteDeathFactor = 0.5;
+        public const double RecycleShare = 0.15;
+        public const int ScrapCapacity = 10;
+
+        static readonly WeaponFamily[] AllWeaponFamilies = (WeaponFamily[])Enum.GetValues(typeof(WeaponFamily));
+        static readonly (string id, int units)[] CommonMeltYield = { ("mineral_hierro", 1), ("carbon", 1) };
+        static readonly (string id, int units)[] UncommonMeltYield = { ("mineral_hierro", 2), ("lingote_viejo", 1) };
+
+        public static readonly CraftRecipe MinorPotionRecipe = new CraftRecipe(Trade.Apothecary, PotionId, ("hierbas", 2), ("gel_slime", 1));
+        public static readonly CraftRecipe AntidoteRecipe = new CraftRecipe(Trade.Apothecary, AntidoteId, ("hierba_cienaga", 1), ("flor_lunar", 1));
+        public static readonly CraftRecipe BigPackRecipe = new CraftRecipe(Trade.Tanner, BigPackId, ("piel_lobo", 2), ("seda_arana", 1));
+        public static readonly CraftRecipe ForgeCommon = new CraftRecipe(Trade.Smith, Rarity.Common, ("mineral_hierro", 3), ("carbon", 2));
+        public static readonly CraftRecipe ForgeUncommon = new CraftRecipe(Trade.Smith, Rarity.Uncommon, ("lingote_viejo", 4), ("colmillo_ogro", 2), ("carbon", 2));
+        public static readonly IReadOnlyList<CraftRecipe> Recipes = Array.AsReadOnly(new[] { MinorPotionRecipe, AntidoteRecipe, BigPackRecipe, ForgeCommon, ForgeUncommon });
+
+        public static Trade TradeOf(string ownerName) => (Trade)(SaveFormat.StableHash(ownerName) % 3);
+
+        static bool IsOwnInput(Home shop, string id)
+        {
+            foreach (var r in Recipes)
+                if (r.Trade == shop.Trade)
+                    foreach (var (input, _) in r.Inputs)
+                        if (input == id) return true;
+            return false;
+        }
+
+        public static int PackCapacityOf(Adventurer a) => PackCapacity + (a != null && a.BigPack ? BigPackBonus : 0);
+
+        static (string id, int units)[] MeltYield(Rarity rarity) => rarity switch
+        {
+            Rarity.Common => CommonMeltYield,
+            Rarity.Uncommon => UncommonMeltYield,
+            _ => null,
+        };
+
+        // At dawn, before crafting, each smith melts its Scrap into ShopStock up to ShopStockCap.
+        void MeltAtSmiths(Dawn dawn)
+        {
+            foreach (var h in Homes)
+            {
+                if (!h.IsShop || h.Trade != Trade.Smith || h.Owner == null || h.Scrap.Count == 0) continue;
+                int stockTotal = h.ShopStock.Values.Sum();
+                for (int i = 0; i < h.Scrap.Count; )
+                {
+                    var yield = MeltYield(h.Scrap[i].Rarity);
+                    if (yield == null) { i++; continue; }
+                    int yieldUnits = 0;
+                    foreach (var (_, units) in yield) yieldUnits += units;
+                    if (stockTotal + yieldUnits > ShopStockCap) { i++; continue; }
+                    // Gems and their passives come back here once weapons carry gems.
+                    foreach (var (id, units) in yield) Add(h.ShopStock, id, units);
+                    stockTotal += yieldUnits;
+                    h.Scrap.RemoveAt(i);
+                    dawn.Recycled++;
+                }
+            }
+        }
+
+        // Common or Uncommon leftovers may be bought by a smith (owner's own first) at RecycleShare of Value for melting.
+        bool TryRecycleWeapon(Adventurer seller, Weapon w)
+        {
+            if (seller == null || w == null || (w.Rarity != Rarity.Common && w.Rarity != Rarity.Uncommon)) return false;
+            int pay = (int)Math.Round(w.Value * RecycleShare);
+            bool TryTakeScrap(Home smith)
+            {
+                if (smith == null || !smith.IsShop || smith.Trade != Trade.Smith || smith.Owner == null) return false;
+                if (smith.Scrap.Count >= ScrapCapacity || smith.Owner.Copper < pay) return false;
+                smith.Owner.Copper -= pay;
+                seller.Copper += pay;
+                smith.Scrap.Add(w);
+                return true;
+            }
+            var ownShop = ShopOf(seller);
+            if (TryTakeScrap(ownShop)) return true;
+            foreach (var h in Homes)
+                if (h != ownShop && TryTakeScrap(h)) return true;
+            return false;
+        }
+
+        // At dawn, each shop crafts up to CraftsPerDay products of its trade (cheapest recipe first, round robin),
+        // pulling inputs from ShopStock and buying missing ones from the guild's Stock at ShopPrice if the owner can comfortably pay.
+        void CraftAtShops(Dawn dawn, Random rng)
+        {
+            foreach (var h in Homes)
+            {
+                if (!h.IsShop || h.Owner == null) continue;
+                var recipes = RecipesFor(h.Trade);
+                if (recipes.Count == 0) continue;
+                int start = 0;
+                for (int step = 0; step < CraftsPerDay; step++)
+                {
+                    bool craftedOne = false;
+                    for (int offset = 0; offset < recipes.Count; offset++)
+                    {
+                        int idx = (start + offset) % recipes.Count;
+                        if (!TryCraft(h, recipes[idx], rng)) continue;
+                        dawn.Crafted++;
+                        start = (idx + 1) % recipes.Count;
+                        craftedOne = true;
+                        break;
+                    }
+                    if (!craftedOne) break;
+                }
+            }
+        }
+
+        List<CraftRecipe> RecipesFor(Trade trade)
+        {
+            var list = new List<CraftRecipe>();
+            foreach (var r in Recipes)
+                if (r.Trade == trade) list.Add(r);
+            if (list.Count <= 1) return list;
+            int CostOf(CraftRecipe r)
+            {
+                int sum = 0;
+                foreach (var (id, units) in r.Inputs)
+                    sum += (Story?.FindResource(id)?.Price ?? 0) * units;
+                return sum;
+            }
+            list.Sort((a, b) =>
+            {
+                int cmp = CostOf(a).CompareTo(CostOf(b));
+                if (cmp != 0) return cmp;
+                cmp = string.CompareOrdinal(a.ProductId, b.ProductId);
+                return cmp != 0 ? cmp : Nullable.Compare(a.WeaponRarity, b.WeaponRarity);
+            });
+            return list;
+        }
+
+        bool TryCraft(Home shop, CraftRecipe recipe, Random rng)
+        {
+            if (recipe.WeaponRarity != null)
+            {
+                if (rng == null || shop.Weapons.Count >= ShopDepositWeapons) return false;
+            }
+            else if (Story?.FindResource(recipe.ProductId) == null) return false;
+
+            int depositTotal = shop.ShopStock.Values.Sum();
+            int fromDepositTotal = 0;
+            int buyCost = 0;
+            var plan = new List<(string id, int fromDeposit, int fromGuild)>(recipe.Inputs.Count);
+            foreach (var (id, need) in recipe.Inputs)
+            {
+                var inputRes = Story?.FindResource(id);
+                if (inputRes == null) return false;
+                int inDeposit = shop.ShopStock.TryGetValue(id, out int d) ? d : 0;
+                int fromDeposit = Math.Min(need, inDeposit);
+                int missing = need - fromDeposit;
+                if (missing > 0)
+                {
+                    int inGuild = Stock.TryGetValue(id, out int g) ? g : 0;
+                    if (inGuild < missing) return false;
+                    buyCost += missing * ShopPrice(inputRes);
+                }
+                fromDepositTotal += fromDeposit;
+                plan.Add((id, fromDeposit, missing));
+            }
+            if (recipe.WeaponRarity == null && depositTotal - fromDepositTotal + 1 > ShopStockCap) return false;
+            if (buyCost > 0 && (shop.Owner.Copper < buyCost || !CanComfortablyPay(shop.Owner, buyCost))) return false;
+
+            foreach (var (id, fromDeposit, fromGuild) in plan)
+            {
+                if (fromDeposit > 0) Take(shop.ShopStock, id, fromDeposit);
+                if (fromGuild > 0) Take(Stock, id, fromGuild);
+            }
+            if (buyCost > 0)
+            {
+                shop.Owner.Copper -= buyCost;
+                Copper += buyCost;
+                ShopIncomeToday += buyCost;
+            }
+            if (recipe.WeaponRarity is Rarity weaponRarity)
+            {
+                var family = AllWeaponFamilies[rng.Next(AllWeaponFamilies.Length)];
+                shop.Weapons.Add(WeaponGenerator.Generate(family, rng.Next(), rng.Next(), weaponRarity));
+            }
+            else
+                Add(shop.ShopStock, recipe.ProductId, 1);
+            return true;
+        }
+
+        // Buys needed crafted goods from other adventurers' shop sale lists at ShopSellPrice when the buyer can comfortably pay.
+        // Returns a short Spanish note or null.
+        public string BuyNeeds(Adventurer buyer)
+        {
+            if (buyer == null) return null;
+            int spent = 0;
+            int potions = 0, antidotes = 0, bigPacks = 0;
+
+            bool TryBuyOne(string id)
+            {
+                if (!(Story?.FindResource(id) is Resource r)) return false;
+                int price = ShopSellPrice(r);
+                if (price <= 0 || buyer.Copper < price || !CanComfortablyPay(buyer, price)) return false;
+                foreach (var h in Homes)
+                {
+                    if (!h.IsShop || h.Owner == null || h.Owner == buyer) continue;
+                    if (!h.ShopForSale.TryGetValue(id, out int avail) || avail <= 0) continue;
+                    buyer.Copper -= price;
+                    h.Owner.Copper += price;
+                    Take(h.ShopForSale, id, 1);
+                    spent += price;
+                    return true;
+                }
+                return false;
+            }
+
+            while (buyer.Potions < CarryPotions && TryBuyOne(PotionId))
+            {
+                buyer.Potions++;
+                potions++;
+            }
+            if (buyer.Antidotes < 1 && buyer.Rank > Rank.F && TryBuyOne(AntidoteId))
+            {
+                buyer.Antidotes++;
+                antidotes++;
+            }
+            if (!buyer.BigPack && TryBuyOne(BigPackId))
+            {
+                buyer.BigPack = true;
+                bigPacks++;
+            }
+
+            if (spent == 0) return null;
+            var parts = new List<string>();
+            void AddPart(int count, string id)
+            {
+                if (count <= 0) return;
+                var r = Story?.FindResource(id);
+                string name = r != null ? (count == 1 ? r.Unit : r.Units) : id;
+                parts.Add($"{count} {name}");
+            }
+            AddPart(potions, PotionId);
+            AddPart(antidotes, AntidoteId);
+            AddPart(bigPacks, BigPackId);
+            string bought = parts.Count <= 1 ? parts[0] : string.Join(", ", parts.Take(parts.Count - 1)) + " y " + parts[parts.Count - 1];
+            return $"{buyer.Name} compró {bought} por {Currency.Format(spent)}";
+        }
+    }
+}

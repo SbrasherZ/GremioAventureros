@@ -1,0 +1,25 @@
+TASK 27: screenshots of the new things and a real draw-cost measure with 100 NPCs (tests only)
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Do not run shell commands other than reading or searching files. Code and comments in English. Only test code; do not change game rules or visuals.
+
+Read only:
+- Juego/Assets/Tests/PlayMode/ScreenshotTests.cs lines 1-100 (Folder, the Camera -> RenderTexture -> PNG helper).
+- Juego/Assets/Tests/PlayMode/TownGalleryTests.cs lines 1-80 (how it boots and places houses/plots, Territory and Game usage).
+- Juego/Assets/Tests/PlayMode/GuildSceneFixture.cs (short: BootScene, PutBossAt, Npcs, Press).
+- Juego/Assets/Tests/PlayMode/PopulationTests.cs (whole, short).
+- Search in Juego/Assets/Scripts/Game: Territory.SaleSignFor, guild.SetPlotUse, BuyShopPlot, Bury, RefreshTown, GateDoorwayCentre, SaySmallTalk, LogPanelOpen / showLog.
+
+What to build:
+1. New file Juego/Assets/Tests/PlayMode/NightGalleryTests.cs (class NightGalleryTests : GuildSceneFixture), one test, Timeout 600000, saving PNGs (1600x900) into Logs/screenshots/noche with a helper copied from ScreenshotTests. Set up the state through Core rules, then Game.RefreshTown(), wait a frame or two, place a dedicated camera:
+   a. tienda.png: mark a free plot for business, give an NPC money and BuyShopPlot it, refresh; camera 8 m in front of the shop door at 1.7 m height, daytime.
+   b. casa_en_venta.png: an NPC buys a plot, set its home Stage to Cottage, then guild.Bury it (removing its NPC like the game does, or just the data if simpler); refresh; camera at the house front so the EN VENTA sign reads.
+   c. carteles.png: one free house plot sign and one business plot sign, camera 2.5 m from each (two images: cartel_casa.png, cartel_negocio.png); move the Boss near so the sign text shows (text appears within 40 m of the Boss).
+   d. registro.png: open the log panel with key G (Press) after logging at least three tabs worth (wait for some food buys or call the Game paths); IMGUI does not draw into a camera RenderTexture: try ScreenCapture.CaptureScreenshotAsTexture at end of frame; if the image comes out empty or black, write instead registro.txt with the panel tab counts and the first 10 entries of three tabs (use reflection on GuildBootstrap.activityLog if needed) and Debug.Log [QA] registro: IMGUI not capturable.
+   e. charla.png: two idle guild NPCs with Social 0 placed 1.5 m apart in Reception; wait until both are State.Chatting and a bubble is up; camera 4 m away. Bubbles are IMGUI too: if they do not show in the image, say so in the log and keep the image of the two facing each other.
+   f. recepcion_30.png: Day set so Capacity reaches 30 (Guild.HoursPerSummon), wait for the summons, camera in a corner of Reception looking across.
+   g. siluetas.png: place three idle NPCs in a line at 10, 30 and 50 m from the camera along the street, wait 1.5 s for the LOD check, capture.
+   h. porton.png: camera inside the gate (GateDoorwayCentre, a few metres on the guild side, 1.7 m high) looking out through the gate.
+   Log [QA] noche: one line per image with its path.
+2. PopulationTests: add a test DrawCost100: 100 NPCs (as the existing test), then for two Boss positions (Reception, AtCounter or similar; and the town square near GuildHall.EntranceOutside a few metres out) render the Boss camera into a 1920x1080 RenderTexture with camera.Render() for 120 frames, timing with a Stopwatch from the start of each frame to after Render (yield return null between frames), and count renderers with isVisible true. Debug.Log [QA] draw cost (place): avg X ms, worst Y ms, visible renderers N. No assert on time.
+
+Final report, short: files touched, which images may be empty (IMGUI), anything not finished.

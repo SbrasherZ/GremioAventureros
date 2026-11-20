@@ -1,0 +1,26 @@
+TASK 52b: spare weapons: 2 in the home chest, 6 in the shop deposit; leftovers go there before the merchant; a defeated adventurer rearms from home
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small. After changing any signature, search every use. Balance numbers in named constants. Do not touch AdventurerNpc.cs.
+
+Read only:
+- Juego/Assets/Scripts/Core/Guild.cs: Defeat, DistributeLoot (the leftover loop and the constants above it) and BestHands.
+- Juego/Assets/Scripts/Core/Guild.Town.cs: class Home, HomeOf, ShopOf.
+- Juego/Assets/Scripts/Core/Save.cs: Version, the migration block, HomeData, the Homes write and read lines, and the weapon helpers Of(Weapon) / Of(WeaponData).
+- Juego/Assets/Scripts/Game/GuildBootstrap.cs: the NPC card (search Baúl:).
+- Juego/Assets/Tests/GuildTests.cs: the DistributeLoot tests added for the weapon buying policy (search WeaponsToMerchantToday).
+
+Today a leftover weapon the guild does not buy goes straight to the travelling merchant at 10 % (MerchantWeaponShare). The author wants adventurers to profit from what they find and to keep spares at home.
+
+What to build (Core):
+1. Home gets List<Weapon> Weapons: in a house, its spares (cap HomeSpareWeapons = 2); in a shop, the deposit (cap ShopDepositWeapons = 6, private: nothing sells them yet, another task adds the sale).
+2. DistributeLoot, order for each leftover: (a) if they own a shop with room, it goes to the shop deposit; (b) else the guild's buying rules exactly as today; (c) else if their home has room, it becomes a spare; (d) else the merchant as today. Update the comment.
+3. Defeat: after the hands are cleared and the pack is lost, if their home has spares, they take the best pair they can wield from them (use BestHands over the spares, Equip, remove the ones taken from the home list). Comment: they walk home and pick up their spares.
+4. Save: bump Version by one (check the current number first; today 21) and save Home.Weapons with the existing weapon helpers. Older saves load empty lists.
+
+What to build (Game, small):
+5. NPC card: Baúl line adds · armas N/2; the shop text adds · armas N/6.
+
+Tests (EditMode, GuildTests.cs next to the weapon buying tests):
+6. A shop owner's leftover goes to the shop deposit, not to the guild, until 6, then the guild rules apply; a home owner whose leftover the guild does not buy keeps it as a spare until 2, then the merchant; a defeated adventurer with a wieldable spare at home ends with it in hand and the spare list one shorter; Home.Weapons survives a save round trip. The existing weapon buying tests (adventurers without a home) must keep passing unchanged.
+
+Report at the end, briefly: files changed, constants, tests added or changed.

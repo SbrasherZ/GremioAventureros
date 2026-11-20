@@ -1,0 +1,20 @@
+TASK 60: every adventurer is a man or a woman: names, body and save
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small. After changing any signature, search every use. Other sessions are editing this tree: touch only the files this task needs.
+
+Read only:
+- Juego/Assets/Scripts/Core/Model.cs: class Adventurer (from line 28).
+- Juego/Assets/Scripts/Core/NameGen.cs (whole, short).
+- Juego/Assets/Scripts/Core/Save.cs: the adventurer save data, the version list comment above Version and the per-version migration loop (search data.Version <). Read the current Version value: do not assume it.
+- Juego/Assets/Scripts/Game/GuildBootstrap.cs: the Names array (line 16) and where new adventurers are created or summoned with a name (search NameGen.Make and new Adventurer().
+- Juego/Assets/Scripts/Game/AdventurerFigure.cs: Create (line 57), Build (line 252) and the Look struct with Look.Of (search struct Look or class Look).
+- Juego/Assets/Tests/NameGenTests.cs.
+
+What to build:
+1. Core: public enum Gender { Male, Female }; Adventurer gets public Gender Gender. Saved (bump SaveFormat.Version by one and add the comment line). Older saves: Gender from a fixed table for the 12 starting names (Aldric, Tobias, Sen, Haruto, Dorian, Bram, Ren male; Mira, Kaede, Lyra, Yuki, Elise female), otherwise NameGen.GuessGender(name) (female when the name ends in a, ia, na, la, ra, wen, beth, riel, ith, len, ys; male otherwise).
+2. NameGen: Make(Random rng, Gender gender, ICollection<string> used = null) with separate end lists: female ends (na, wen, ia, riel, beth, la, ith, len, ra, ys, elle, ara) and male ends (ric, dor, mir, ion, rak, drin, van, os, ton, en, gar, us). Keep the old Make(rng) and Make(rng, used) working (they pick a gender with rng first). Tests in NameGenTests: names made for each gender are guessed back as that gender.
+3. Game: new adventurers get Gender with a 50 % roll, and their name from that gender; the starting 12 use the fixed table above. Viewers' adventurers: 50 % roll too.
+4. Figure: Look.Of gets the gender (AdventurerFigure.Create passes a.Gender; staff and goblins keep their current look). Women: height mean 0.07 m lower, shoulders 8 % narrower, hips 6 % wider, long hair 70 % of the time; men: long hair 20 %, and a beard 30 % of the time if the figure already has a beard option (if not, skip beards). Named constants. Keep every other look roll as it is so old figures change as little as possible.
+5. DisplayText: public static string Gendered(Adventurer a, string male, string female) for later texts (cansado / cansada).
+
+Report at the end, briefly: files changed, the save version, constants, tests added.

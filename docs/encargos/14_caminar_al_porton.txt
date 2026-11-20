@@ -1,0 +1,19 @@
+TASK 14: adventurers walk to the town gate to leave on a mission, and run when the way is long
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small: no refactors.
+
+Read only:
+- Juego/Assets/Scripts/Game/AdventurerNpc.cs: the State enum, Speed constants (lines 12-25), the departure near line 85, lines 160-215 (GoTo, WalkThroughDoors, Walk, GoHome) and Step with its switch (lines 215-300).
+- Juego/Assets/Scripts/Game/GuildBootstrap.Gate.cs: GateDoorwayCentre and the main road constants (lines 45-100).
+- Search for uses of State.ToDoor, State.OnMission and State.Returning in Juego/Assets/Scripts and Juego/Assets/Tests before changing behaviour.
+
+Today: an adventurer leaving on a mission walks to GuildHall.EntranceOutside and vanishes there (case State.ToDoor hides the figure). Coming back it appears at the same door. The author wants nobody to appear or vanish at the guild door.
+
+What to build:
+1. Leaving: after the guild door the adventurer keeps walking along the main road to the town gate (GuildBootstrap.GateDoorwayCentre, a few metres beyond it so it is seen passing under the arch) and is hidden only there. The mission wait that Depart already set must start counting when it reaches the gate, not before, so a mission does not get shorter. If there is no gate (tests without territory), keep the old behaviour.
+2. Coming back: when the mission ends the adventurer appears at the gate and walks back along the road, through the guild door, to its Reception spot (the existing Returning flow, starting from the gate).
+3. Running: when the remaining path of any walk (to the gate, back from it, home, to the counter) is longer than RunBeyondMetres = 25, the adventurer moves at RunSpeed = 7; otherwise at the current Speed. Named constants. If the figure has a run or faster walk animation hook, use it; if not, only the speed changes.
+4. Escorting, sleeping at home and the queue at the counter must keep working as they do.
+5. Tests: adapt PlayMode tests that assumed the old door behaviour (search for ToDoor, OnMission, EntranceOutside in Juego/Assets/Tests/PlayMode). Add one PlayMode test: an adventurer that departs is still visible past the guild door, is hidden at the gate, and on return first shows up within 10 m of the gate. Tests that fast-forward missions may need the walk time: prefer raising the test time budget over weakening asserts.
+
+Final report, short: files touched, constants added, tests changed and why, anything not finished.

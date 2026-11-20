@@ -1,0 +1,25 @@
+TASK 36: weather with logic (dark clouds warn before rain), by season
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small. After changing any signature, search every use.
+Another session is editing Core/Weapon.cs and Core/Guild.cs DistributeLoot: do NOT touch them.
+
+Read only:
+- Juego/Assets/Scripts/Core/Calendar.cs (task 35, whole file) and Guild.Day.cs (Advance, StartDay, Dawn, the Season properties).
+- Juego/Assets/Scripts/Core/Save.cs: Version, the guild data class (around line 20-60), the guild save (around line 293-315) and load (around line 370-385).
+- Game: GuildBootstrap.Day.cs AdvanceDay, and the HUD top line in GuildBootstrap.cs (search Día {guild.DayOfMonth}).
+
+What to build:
+1. New file Juego/Assets/Scripts/Core/Weather.cs (pure): enum Weather { Clear, Cloudy, DarkClouds, Rain, Storm }. Class WeatherDay (the plan of one day, rolled at dawn): double Cover (base cloud cover 0..1), bool Front (dark clouds come today), double FrontHour, double RainHour, double RainEndHour (hours since dawn, 0..24), bool Rains (the front turns into rain), bool Storm, bool Fog. Static class WeatherRules with named constants per season (Spring, Summer, Autumn, Winter in this order):
+   - FrontChance = { 0.50, 0.21, 0.57, 0.36 } (the dark clouds; with RainsChance this gives rain days of 35, 15, 40, 25 %).
+   - RainsChance = 0.7 (the rest pass without rain).
+   - WarnHours 1 to 2 (dark clouds before the rain), CloudyBeforeHours = 2 (cloudy before the dark clouds).
+   - Rain length in hours: Spring 1-2, Summer 1-2 (always Storm), Autumn 2-4 (Fog true), Winter 1-4.
+   - Base Cover range: Spring 0.2-0.6, Summer 0-0.35, Autumn 0.35-0.8, Winter 0.3-0.7.
+   - The front starts between 1 and 18 hours after dawn, so everything ends before the next dawn.
+   WeatherDay Roll(Season s, Random rng). Weather At(WeatherDay d, double hoursSinceDawn): Cloudy in the CloudyBeforeHours before the front, DarkClouds from FrontHour until RainHour (or until RainHour when it does not rain, then Clear or Cloudy by Cover >= 0.5), Rain or Storm from RainHour to RainEndHour, after it Cloudy for 1 hour, else Cloudy when Cover >= 0.5, else Clear. double CoverAt(d, hours): Cover, rising smoothly to 1 during the dark clouds and rain and easing back after. double RainAt(d, hours): 0..1 rain strength, fading in and out over 15 minutes (Storm 1, Rain 0.6).
+2. Guild: public WeatherDay WeatherToday, rolled in StartDay with the rng; Weather Weather, double CloudCover, double RainStrength properties for the current DayTime; a guild with no plan (old save) rolls one on first Advance.
+3. Save: the WeatherDay fields saved and loaded; Version up by one (from 18); an older save loads with no plan.
+4. Game: log once per change (Spanish): DarkClouds: Se juntan nubes negras: puede llover; Rain: Empieza a llover; Storm: Se larga una tormenta; when rain ends: Deja de llover; when the dark clouds go without rain: Las nubes negras se van sin llover. HUD top line adds · {weather} with DisplayText names despejado, nublado, nubes negras, lluvia, tormenta.
+5. Tests: new Juego/Assets/Tests/WeatherTests.cs (style of DayTests.cs): for each season, over 4000 rolled days the share of days with rain is within 0.04 of 0.35, 0.15, 0.40, 0.25; every rain is preceded by at least 1 hour of DarkClouds; every rain ends at or before hour 24; Summer rain is always Storm; RainAt is 0 when Weather is Clear or Cloudy; a WeatherDay survives save and load (SaveTests.cs).
+
+Report at the end, briefly: files changed, constants, tests added, anything left out.

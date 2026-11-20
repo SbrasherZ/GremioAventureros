@@ -1,0 +1,17 @@
+TASK 26: the NPC shop in the same wood-and-plaster language as the houses and the guild
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small: only Furniture.Shop and what it needs.
+
+Read only:
+- Juego/Assets/Scripts/Game/Furniture.Town.cs: Furniture.Shop (task 21) and Furniture.House: how the house builds its plaster walls, timber posts and beams, roof, door, window and sign, and which shared materials and style it uses.
+
+What to build: rewrite Furniture.Shop so it looks like a small sibling of the house at its Cottage stage, keeping the same footprint constants (ShopWidth, ShopDepth, ShopHeight), the same pivot, the door facing the same side and the collider code in GuildBootstrap.Town unchanged:
+1. Plaster walls with timber corner posts and a timber beam under the eaves, using the same materials or style as the house.
+2. A pitched roof like the house roof, overhanging a little.
+3. A wide doorway (wider than a house door) with a timber frame, and one shop window beside it with a sill (reuse the house window pieces and the lit or dark window material so it lights up at night like the houses, if the house registers its windows somewhere; if that needs Game code beyond Furniture, skip lighting and say so).
+4. A hanging sign board over the door on a small bracket with Tienda and the owner name (reuse Furniture.Label as the house sign does), and a small awning plank or striped cloth over the window (one or two boxes).
+5. Keep the piece count modest: about 20 to 40 boxes; share meshes and materials as the house does.
+
+Final report, short: what changed, piece count, anything skipped.
+
+Do not run shell commands other than reading or searching files (no build, no dotnet, no Unity).

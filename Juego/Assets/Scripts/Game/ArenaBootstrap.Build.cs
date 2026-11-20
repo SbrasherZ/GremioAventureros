@@ -9,6 +9,8 @@ public sealed partial class ArenaBootstrap
 {
     const int YardSeed = 4242;
     const float Wall = 12.5f, WallHeight = 3.4f, WallThick = 0.6f, GateHalf = 1.8f;
+    const float YardSunIntensity = 1.6f;
+    static readonly Color YardSunColor = new Color(1f, 0.96f, 0.88f);
 
     void BuildYard()
     {
@@ -58,7 +60,9 @@ public sealed partial class ArenaBootstrap
         for (int i = 0; i < 2; i++) Target(root, style, new Vector3(-face + 0.7f, 0, -3 + 6 * i), YardSeed + 10 + i);
 
         Colliders(root);
-        Sun();
+        yardSun = Sun();
+        yardSunBaseIntensity = yardSun ? yardSun.intensity : YardSunIntensity;
+        yardSunBaseColor = yardSun ? yardSun.color : YardSunColor;
     }
 
     void WallSide(FurnitureKit k, int side)
@@ -159,23 +163,25 @@ public sealed partial class ArenaBootstrap
     }
 
     // The scene's sun, set for a clear late morning; the sky's ambient does the rest. No fog in a yard this size.
-    static void Sun()
+    static Light Sun()
     {
         RenderSettings.fog = false;
         foreach (var l in FindObjectsByType<Light>())
         {
             if (l.type != LightType.Directional) continue;
             l.transform.rotation = Quaternion.Euler(52, -38, 0);
-            l.intensity = 1.6f;
-            l.color = new Color(1f, 0.96f, 0.88f);
+            l.intensity = YardSunIntensity;
+            l.color = YardSunColor;
             l.shadows = LightShadows.Soft;
-            return;
+            return l;
         }
         var sun = new GameObject("Sol").AddComponent<Light>();
         sun.type = LightType.Directional;
         sun.transform.rotation = Quaternion.Euler(52, -38, 0);
-        sun.intensity = 1.6f;
+        sun.intensity = YardSunIntensity;
+        sun.color = YardSunColor;
         sun.shadows = LightShadows.Soft;
+        return sun;
     }
 
     // ---------- Outing room props and north gate ----------

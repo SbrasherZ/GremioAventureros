@@ -110,6 +110,7 @@
     { "Id": "mercancia_robada", "Unit": "fardo de mercancía robada", "Units": "fardos de mercancía robada", "Price": 28, "Rarity": 1 },
     { "Id": "hierba_cienaga", "Unit": "manojo de hierba de ciénaga", "Units": "manojos de hierba de ciénaga", "Price": 24, "Rarity": 1 },
     { "Id": "madera_roble", "Unit": "tablón de roble", "Units": "tablones de roble", "Price": 20, "Rarity": 0, "Trivial": true },
+    { "Id": "piedra", "Unit": "bloque de piedra", "Units": "bloques de piedra", "Price": 15, "Rarity": 0, "Trivial": true },
     { "Id": "colmillo_ogro", "Unit": "colmillo de ogro", "Units": "colmillos de ogro", "Price": 46, "Rarity": 2 },
     { "Id": "esquirla_gargola", "Unit": "esquirla de gárgola", "Units": "esquirlas de gárgola", "Price": 50, "Rarity": 2 },
     { "Id": "corazon_piedra", "Unit": "corazón de piedra", "Units": "corazones de piedra", "Price": 66, "Rarity": 3 },
@@ -122,7 +123,10 @@
     { "Id": "flor_lunar", "Unit": "flor de luna", "Units": "flores de luna", "Price": 25, "Rarity": 1 },
     { "Id": "velo_espectral", "Unit": "jirón de velo espectral", "Units": "jirones de velo espectral", "Price": 32, "Rarity": 2 },
     { "Id": "garra_necrofago", "Unit": "garra de necrófago", "Units": "garras de necrófago", "Price": 54, "Rarity": 2 },
-    { "Id": "esencia_sombra", "Unit": "frasco de esencia de sombra", "Units": "frascos de esencia de sombra", "Price": 110, "Rarity": 4 }
+    { "Id": "esencia_sombra", "Unit": "frasco de esencia de sombra", "Units": "frascos de esencia de sombra", "Price": 110, "Rarity": 4 },
+    { "Id": "pocion_menor", "Unit": "frasco de poción menor", "Units": "frascos de poción menor", "Price": 45, "Rarity": 0, "Crafted": true },
+    { "Id": "antidoto", "Unit": "antídoto", "Units": "antídotos", "Price": 75, "Rarity": 1, "Crafted": true },
+    { "Id": "mochila_grande", "Unit": "mochila grande", "Units": "mochilas grandes", "Price": 110, "Rarity": 1, "Crafted": true }
   ],
   "Reports": [    { "Id": "EX01", "Situation": "success", "Text": "{G} volvieron de {M} sin un rasguño y con el contrato cumplido." },
     { "Id": "EX02", "Situation": "success", "Kind": "dungeon", "Party": "group", "Text": "{M} quedó sellada. {A} trae el informe; los demás traen hambre." },

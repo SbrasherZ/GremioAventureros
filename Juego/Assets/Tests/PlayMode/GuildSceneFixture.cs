@@ -102,11 +102,12 @@ public abstract class GuildSceneFixture
     }
 
     // Both inside the counter's 3 m reach. Behind it is out of the NPCs' way; in front is where they walk.
-    protected static readonly Vector3 AtCounter = new Vector3(0, 1.1f, 8.6f);
-    protected static readonly Vector3 InFrontOfCounter = new Vector3(0, 1.1f, 4.4f);
-    protected static readonly Vector3 CounterCenter = new Vector3(0, 0.6f, 7);
+    protected static Vector3 AtCounter => new Vector3(GuildHall.Counter.x, 1.1f, GuildHall.Counter.z + 1.1f);
+    protected static Vector3 InFrontOfCounter => new Vector3(GuildHall.Counter.x, 1.1f, GuildHall.Counter.z - 1.5f);
+    protected static Vector3 CounterCenter => GuildHall.Counter;
 
     protected void KeyDown(Key key) => InputSystem.QueueStateEvent(Keys, new KeyboardState(key));
+    protected void KeyDown(params Key[] keys) => InputSystem.QueueStateEvent(Keys, new KeyboardState(keys));
     protected void KeysUp() => InputSystem.QueueStateEvent(Keys, new KeyboardState());
 
     // Pressed during the next frame's Update, released the frame after.
@@ -144,11 +145,5 @@ public abstract class GuildSceneFixture
         InputSystem.QueueStateEvent(Pointer, new MouseState { delta = delta });
         yield return null;
         yield return null;
-    }
-
-    protected static float ExpectedBoundary(Territory t)
-    {
-        if (t.Plots.Count == 0) return 50f;
-        return Mathf.Max(50f, t.Plots[t.Plots.Count - 1].Center.magnitude + 10f * 0.7072f + 8f); // Territory.Radius
     }
 }

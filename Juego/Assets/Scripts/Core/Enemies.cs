@@ -107,6 +107,7 @@ namespace AdventurersGuild.Core
         public SkillRecipe[] Skills; // the shaman's known spells (null for everything else)
         public PassiveId[] Passives; // the shaman's passives (null for everything else)
         public int? Pericia; // optional override (1..100, e.g. set by DungeonDirector on the boss); null keeps EnemyPericia.Roll's default roll
+        public float Empower = 1; // combat multiplier (e.g. Blood Moon); ignored for a Duelist
 
         SkillRecipe[] cachedSkills;
         PassiveId[] cachedPassives;
@@ -138,7 +139,7 @@ namespace AdventurersGuild.Core
         public bool IsBoss => Species == Species.HobgoblinChief;
 
         public float MaxHealth => Duelist != null ? StatRules.MaxHealth(Duelist.Stats) : Data.Health * (Has(EnemyTrait.Agile) ? 0.8f : 1) * (Has(EnemyTrait.Armoured) ? 1.4f : 1)
-            * (Has(EnemyTrait.Brutish) ? 1.4f : 1) * (Small ? 0.35f : 1) * (Elite != EliteKind.None ? EliteTuning.HealthFactor : 1);
+            * (Has(EnemyTrait.Brutish) ? 1.4f : 1) * (Small ? 0.35f : 1) * (Elite != EliteKind.None ? EliteTuning.HealthFactor : 1) * Empower;
         // A duelist's poise grows with its potency, as its foe's blows do (both are of one level).
         public float PoiseMax => Duelist != null ? Data.Poise * DamageFactor : Data.Poise * (Has(EnemyTrait.Armoured) ? 1.5f : 1) * (Has(EnemyTrait.Brutish) ? 1.5f : 1) * (Small ? 0.5f : 1)
             * (Elite != EliteKind.None ? EliteTuning.PoiseFactor : 1);
@@ -157,7 +158,7 @@ namespace AdventurersGuild.Core
             * (Has(EnemyTrait.Brutish) ? 0.9f : 1) * (Element == Element.Ice ? 0.85f : 1) * (Small ? 1.2f : 1)
             * (Elite == EliteKind.Swift ? EliteTuning.SwiftMoveSpeedFactor : Elite == EliteKind.Armoured ? EliteTuning.ArmouredMoveSpeedFactor : 1);
         public float DamageFactor => Duelist != null ? StatRules.Potency(Duelist.Stats.E(Duelist.MainStat)) : (Has(EnemyTrait.Brutish) ? 1.4f : 1) * (Small ? 0.5f : 1)
-            * (Elite != EliteKind.None ? EliteTuning.DamageFactor : 1);
+            * (Elite != EliteKind.None ? EliteTuning.DamageFactor : 1) * Empower;
         public float WindupFactor => Has(EnemyTrait.Brutish) ? 1.25f : 1;     // brutes are slower to swing
         public float WindupShift => Element == Element.Lightning ? -0.1f : 0;  // lightning strikes sooner
         public float CooldownFactor => (Element == Element.Fire ? 0.8f : 1)     // fire is more aggressive

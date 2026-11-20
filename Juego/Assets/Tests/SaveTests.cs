@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -8,7 +8,7 @@ namespace AdventurersGuild.Core.Tests
 {
     public class SaveTests
     {
-        static Guild RoundTrip(Guild g, params Mission[] inFlight) =>
+        static Guild RoundTrip(Guild g, params AwayParty[] inFlight) =>
             SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g, inFlight))));
 
         static void AssertSameWeapon(Weapon expected, Weapon actual)
@@ -27,7 +27,7 @@ namespace AdventurersGuild.Core.Tests
             g.Build(Building.Table);
             g.Build(Building.AppraisalCrystal);
             g.Build(Building.AppraisalCrystal);
-            var veteran = new Adventurer("Mira", Rank.C) { Copper = 321, Class = AdventurerClass.Healer, Level = 52, AscensionCooldown = 2 };
+            var veteran = new Adventurer("Mira", Rank.C) { Gender = Gender.Female, Copper = 321, Class = AdventurerClass.Healer, Level = 52, AscensionCooldown = 2 };
             veteran.GainExperience(150);
             // Both hands, other families; forced rarity: the seed alone would roll lower.
             veteran.Equip(WeaponGenerator.Generate(WeaponFamily.Mace, 1, null, Rarity.Mythic), WeaponGenerator.Generate(WeaponFamily.HolySymbol, 3));
@@ -52,8 +52,8 @@ namespace AdventurersGuild.Core.Tests
             for (int i = 0; i < g.Adventurers.Count; i++)
             {
                 var (a, b) = (g.Adventurers[i], r.Adventurers[i]);
-                Assert.AreEqual((a.Name, a.Class, a.Rank, a.Level, a.Experience, a.AscensionCooldown, a.Copper, a.Gear),
-                    (b.Name, b.Class, b.Rank, b.Level, b.Experience, b.AscensionCooldown, b.Copper, b.Gear));
+                Assert.AreEqual((a.Name, a.Gender, a.Class, a.Rank, a.Level, a.Experience, a.AscensionCooldown, a.Copper, a.Gear),
+                    (b.Name, b.Gender, b.Class, b.Rank, b.Level, b.Experience, b.AscensionCooldown, b.Copper, b.Gear));
                 Assert.AreEqual(a.ViewerId, b.ViewerId);
                 AssertSameWeapon(a.MainHand, b.MainHand);
                 AssertSameWeapon(a.OffHand, b.OffHand);
@@ -84,11 +84,11 @@ namespace AdventurersGuild.Core.Tests
             g.Storage.Add(WeaponGenerator.Generate(WeaponFamily.Orb, 14, 2, Rarity.Mythic));
             g.Storage.Add(WeaponGenerator.Generate(WeaponFamily.Wand, 15));
 
-            string json = SaveFormat.Write(SaveFormat.Capture(g, new Mission[0]));
+            string json = SaveFormat.Write(SaveFormat.Capture(g));
             StringAssert.Contains("\"Family\":16", json);
             StringAssert.Contains("\"Family\":17", json);
             StringAssert.Contains("\"Family\":15", json);
-            Assert.AreEqual(8, SaveFormat.Version, "the format did not change");
+            Assert.AreEqual(29, SaveFormat.Version);
             var r = SaveFormat.Restore(SaveFormat.Read(json));
             for (int i = 0; i < g.Adventurers.Count; i++)
             {
@@ -152,7 +152,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(0, g.Adventurers[3].Experience, "nothing banked at the top");
 
             // A version 3 save is not converted again.
-            var again = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g, new Mission[0]))));
+            var again = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g))));
             CollectionAssert.AreEqual(levels, again.Adventurers.ConvertAll(a => (a.Rank, a.Level)));
         }
 
@@ -171,11 +171,11 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsNull(ana.OffHand);
             Assert.AreEqual(AdventurerClass.Sorcerer, ana.Class, "kept even though a sorcerer cannot wield it: the next loot replaces it");
             var stored = WeaponGenerator.Generate(WeaponFamily.Sword, 42, 7);
-            stored.AppraisedValue = 400;
+            // Version < 20 clears old appraisals recorded on the previous value scale.
             AssertSameWeapon(stored, g.Storage[0]);
 
             // Saved again, it is a version 4 save with the family written down.
-            var again = SaveFormat.Write(SaveFormat.Capture(g, new Mission[0]));
+            var again = SaveFormat.Write(SaveFormat.Capture(g));
             StringAssert.Contains("\"Family\":0", again);
             AssertSameWeapon(ana.MainHand, SaveFormat.Restore(SaveFormat.Read(again)).Adventurers[0].MainHand);
         }
@@ -222,7 +222,7 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
-        public void MissionInFlightIsCancelledBackToTheBoardWithoutMovingMoney()
+        public void MissionInFlightStaysAwayOffTheBoardWithoutMovingMoney()
         {
             var g = new Guild { Copper = 300 };
             var party = new[] { new Adventurer("Ana"), new Adventurer("Ren") };
@@ -232,10 +232,15 @@ namespace AdventurersGuild.Core.Tests
             g.Board.AddRange(new[] { dungeon, job });
             Assert.IsTrue(g.Authorize(party[0], dungeon));
 
-            var r = RoundTrip(g, dungeon, dungeon); // both members carry the same mission
+            var away = new AwayParty { Mission = dungeon, RemainingSeconds = 120 };
+            away.Members.AddRange(party);
+            var r = RoundTrip(g, away, away); // duplicate entry for the same mission is written once
 
             Assert.AreEqual(1, g.Board.Count, "saving must not change the live guild");
-            CollectionAssert.AreEquivalent(new[] { "Mazmorra", "Encargo" }, r.Board.ConvertAll(x => x.Name));
+            CollectionAssert.AreEquivalent(new[] { "Encargo" }, r.Board.ConvertAll(x => x.Name));
+            Assert.AreEqual(1, r.Away.Count);
+            Assert.AreEqual("Mazmorra", r.Away[0].Mission.Name);
+            CollectionAssert.AreEqual(new[] { "Ana", "Ren" }, r.Away[0].Members.ConvertAll(a => a.Name));
             Assert.AreEqual(300, r.Copper);
             Assert.IsTrue(r.Adventurers.TrueForAll(a => a.Copper == 0 && a.Experience == 0));
         }
@@ -256,7 +261,7 @@ namespace AdventurersGuild.Core.Tests
 
             var empty = SaveFormat.Restore(SaveFormat.Read("{\"Version\":1}"));
             Assert.AreEqual(0, empty.Adventurers.Count + empty.Board.Count + empty.Storage.Count);
-            Assert.AreEqual(8, empty.Capacity);
+            Assert.AreEqual(10, empty.Capacity); // start population is 10 now
         }
 
         [Test]
@@ -264,7 +269,7 @@ namespace AdventurersGuild.Core.Tests
         {
             var good = new Guild { Copper = 10 };
             good.Adventurers.Add(new Adventurer("Ana") { MainHand = WeaponGenerator.Generate(WeaponFamily.Sword, 8) });
-            string json = SaveFormat.Write(SaveFormat.Capture(good, new Mission[0]));
+            string json = SaveFormat.Write(SaveFormat.Capture(good));
             var bad = new[] { json.Substring(0, json.Length / 2), "garbage", "", "null", "{}", "{\"Version\":99,\"Copper\":1}",
                 "{\"Version\":1,\"Storage\":[{\"BlueprintSeed\":1,\"Rarity\":42}]}", "{\"Version\":2,\"Adventurers\":[{\"Name\":\"Ana\",\"Class\":42}]}",
                 "{\"Version\":4,\"Storage\":[{\"Family\":99,\"BlueprintSeed\":1}]}", "{\"Version\":4,\"Adventurers\":[{\"Name\":\"Ana\",\"OffHand\":{\"Family\":-1}}]}" };
@@ -305,6 +310,107 @@ namespace AdventurersGuild.Core.Tests
                 Assert.AreEqual("second", File.ReadAllText(aside[0]));
             }
             finally { Directory.Delete(dir, true); }
+        }
+
+        [Test]
+        public void BloodMoonSurvivesSaveAndLoadAndOlderSavesLoadFalse()
+        {
+            var g = new Guild();
+            var blood = g.Dungeon(Rank.F, 1, "Mazmorra roja");
+            g.EmpowerForBloodMoon(blood);
+            var plain = g.Dungeon(Rank.F, 1, "Mazmorra normal");
+            g.Board.AddRange(new[] { blood, plain });
+
+            var loaded = RoundTrip(g);
+            Assert.IsTrue(loaded.Board[0].BloodMoon);
+            Assert.IsFalse(loaded.Board[1].BloodMoon);
+
+            var old = SaveFormat.Restore(SaveFormat.Read("{\"Version\":17,\"Board\":[{\"Name\":\"Vieja\",\"IsDungeon\":true,\"Reward\":400}]}"));
+            Assert.IsFalse(old.Board[0].BloodMoon);
+        }
+
+        [Test]
+        public void WeatherDaySurvivesSaveAndLoadAndOlderSavesLoadNoPlan()
+        {
+            var g = new Guild
+            {
+                Day = 30,
+                DayTime = Guild.HourSeconds * 10,
+                WeatherToday = new WeatherDay
+                {
+                    Cover = 0.48, Front = true, FrontHour = 7.25, RainHour = 8.75, RainEndHour = 11.5,
+                    Rains = true, Storm = false, Fog = true,
+                },
+            };
+
+            var loaded = RoundTrip(g);
+            Assert.IsNotNull(loaded.WeatherToday);
+            Assert.AreEqual((0.48, true, 7.25, 8.75, 11.5, true, false, true),
+                (loaded.WeatherToday.Cover, loaded.WeatherToday.Front, loaded.WeatherToday.FrontHour,
+                 loaded.WeatherToday.RainHour, loaded.WeatherToday.RainEndHour,
+                 loaded.WeatherToday.Rains, loaded.WeatherToday.Storm, loaded.WeatherToday.Fog));
+
+            var old = SaveFormat.Restore(SaveFormat.Read("{\"Version\":18,\"Day\":4,\"DayTime\":60}"));
+            Assert.IsNull(old.WeatherToday);
+        }
+
+        [Test]
+        public void PreVersionTwentySavesClearOldWeaponAppraisals()
+        {
+            const string v19 = "{\"Version\":19,\"Adventurers\":[{\"Name\":\"Ana\","
+                + "\"Weapon\":{\"Family\":0,\"BlueprintSeed\":1,\"ValueSeed\":1,\"Rarity\":2,\"AppraisedValue\":500},"
+                + "\"OffHand\":{\"Family\":3,\"BlueprintSeed\":2,\"ValueSeed\":2,\"Rarity\":1,\"AppraisedValue\":200}}],"
+                + "\"Storage\":[{\"Family\":0,\"BlueprintSeed\":3,\"ValueSeed\":3,\"Rarity\":3,\"AppraisedValue\":900}]}";
+            var loaded = SaveFormat.Restore(SaveFormat.Read(v19));
+            Assert.IsNull(loaded.Adventurers[0].MainHand.AppraisedValue);
+            Assert.IsNull(loaded.Adventurers[0].OffHand.AppraisedValue);
+            Assert.IsNull(loaded.Storage[0].AppraisedValue);
+        }
+
+        [Test]
+        public void Version26SaveInfersGenderFromStartingNamesAndSuffixes()
+        {
+            const string v26 = "{\"Version\":26,\"Adventurers\":["
+                + "{\"Name\":\"Aldric\"},{\"Name\":\"Kaede\"},{\"Name\":\"Yuki\"},{\"Name\":\"Elise\"},"
+                + "{\"Name\":\"Sen\"},{\"Name\":\"Alna\"},{\"Name\":\"Bridor\"}]}";
+            var loaded = SaveFormat.Restore(SaveFormat.Read(v26));
+            var expected = new[] { Gender.Male, Gender.Female, Gender.Female, Gender.Female, Gender.Male, Gender.Female, Gender.Male };
+            for (int i = 0; i < expected.Length; i++)
+                Assert.AreEqual(expected[i], loaded.Adventurers[i].Gender, loaded.Adventurers[i].Name);
+        }
+
+        [Test]
+        public void AwayPartyWith3600SecondsSurvivesSaveAndLoadAndOlderSavesKeepOldBehaviour()
+        {
+            var g = new Guild();
+            var ana = new Adventurer("Ana", Rank.D);
+            var bram = new Adventurer("Bram", Rank.D);
+            var ceci = new Adventurer("Ceci", Rank.D);
+            g.Adventurers.AddRange(new[] { ana, bram, ceci });
+            var mission = g.Dungeon(Rank.D, 1.15, "Cripta D");
+            g.Board.Add(mission);
+            Assert.IsTrue(g.Authorize(ana, mission));
+
+            var away = new AwayParty { Mission = mission, RemainingSeconds = 3600 };
+            away.Members.AddRange(new[] { ana, ceci });
+
+            var loaded = RoundTrip(g, away);
+            Assert.IsEmpty(loaded.Board, "away mission must not go back onto the board");
+            Assert.AreEqual(1, loaded.Away.Count);
+            var restored = loaded.Away[0];
+            Assert.AreEqual((mission.Name, mission.Rank, mission.IsDungeon, mission.Reward),
+                (restored.Mission.Name, restored.Mission.Rank, restored.Mission.IsDungeon, restored.Mission.Reward));
+            CollectionAssert.AreEqual(new[] { "Ana", "Ceci" }, restored.Members.ConvertAll(a => a.Name));
+            Assert.AreEqual(loaded.Adventurers[0], restored.Members[0]);
+            Assert.AreEqual(loaded.Adventurers[2], restored.Members[1]);
+            Assert.AreEqual(3600, restored.RemainingSeconds, 1e-6);
+
+            // Older saves (before version 29) put their in-flight missions back on the board and have no Away list.
+            const string v28 = "{\"Version\":28,\"Adventurers\":[{\"Name\":\"Ana\"}],\"Board\":[{\"Name\":\"Vieja\",\"IsDungeon\":true,\"Reward\":400}]}";
+            var old = SaveFormat.Restore(SaveFormat.Read(v28));
+            Assert.IsEmpty(old.Away);
+            Assert.AreEqual(1, old.Board.Count);
+            Assert.AreEqual("Vieja", old.Board[0].Name);
         }
     }
 }

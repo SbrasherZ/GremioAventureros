@@ -1,0 +1,25 @@
+TASK 28: a loading screen when the game switches scene (guild to dungeon or arena, and back)
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small. After changing any signature, search every use.
+
+Read only:
+- Juego/Assets/Scripts/Game/ArenaBootstrap.cs: class SceneSwitch (end of file) and ToGuild (search ToGuild).
+- Juego/Assets/Scripts/Game/GuildBootstrap.Outing.cs: lines 330-366 (where the outing starts and loads the arena scene).
+- Juego/Assets/Scripts/Game/GuildBootstrap.cs: lines 350-357 (key K to the arena).
+- The Outing class (search class Outing in Juego/Assets/Scripts) only to find the mission or dungeon name field.
+
+Today, while the scene loads and the cave is built, the player sees a light blue sky and the editor text Compiling shader.
+
+What to build:
+1. New file Juego/Assets/Scripts/Game/LoadingScreen.cs: a MonoBehaviour on its own GameObject with DontDestroyOnLoad. OnGUI with GUI.depth = -1000 (drawn above every other panel) draws, over the whole screen, an opaque very dark background, a big centered title, a smaller line under it, and a thin progress bar under that.
+2. SceneSwitch.Load(string scene, Action boot, string title = null, string line = null): when title is not null it shows the loading screen before SceneManager.LoadScene. After boot() runs, the screen stays until at least LoadingMinFrames = 10 frames and LoadingMinSeconds = 0.6 (unscaled time) have passed and, only inside #if UNITY_EDITOR, UnityEditor.ShaderUtil.anythingCompiling is false; never longer than LoadingMaxSeconds = 12 after boot. Then it fades out over 0.25 s and destroys itself. Constants with those names in LoadingScreen.
+3. The bar: it is not real progress. It fills smoothly toward 90 % while waiting and jumps to 100 % when it closes.
+4. Callers:
+   - Outing start (GuildBootstrap.Outing.cs): title = the mission or dungeon name of the outing (or Mazmorra if there is none), line = Preparando la mazmorra…
+   - Key K (GuildBootstrap.cs): title = Arena, line = Preparando la arena…
+   - ToGuild (ArenaBootstrap.cs): title = Gremio de Aventureros, line = Volviendo al gremio…
+   Any other SceneSwitch.Load caller (search them) keeps working with no loading screen.
+5. While the loading screen is open, LoadingScreen.Open (a static bool) is true. Nothing else needs to read it in this task.
+6. Use Unity unscaled time everywhere (the arena sets Time.timeScale). No new packages, no textures from disk: make a 1x1 Texture2D in code.
+
+Report at the end, briefly: files changed, the constants, anything you could not do.

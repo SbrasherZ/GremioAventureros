@@ -7,10 +7,12 @@ namespace AdventurersGuild.Core
 
     public enum MissionResult { Success, Failure, Defeat }
 
-    public enum Building { Table, MissionBoard, AppraisalCrystal, Tavern, DisplayCase }
+    public enum Building { Table, MissionBoard, AppraisalCrystal, Tavern, DisplayCase, ShopCounter }
 
     // The 8 base classes. The only rule that reads it: which weapon families they wield (ClassWeapons).
     public enum AdventurerClass { Warrior, Knight, Brawler, Thief, Marksman, Sorcerer, Warlock, Healer }
+
+    public enum Gender { Male, Female }
 
     // All money in the game is stored in copper (fields named Copper too).
     // 100 copper = 1 silver; 100 silver = 1 gold.
@@ -28,11 +30,13 @@ namespace AdventurersGuild.Core
     public class Adventurer
     {
         public string Name;
+        public Gender Gender;
         public AdventurerClass Class;
         public Rank Rank;      // rises only through the ascension mission
         public int Level;      // rises with experience, within the levels of the current rank
         public int Experience; // toward the next level
         public int AscensionCooldown; // missions left to finish before trying the ascension again
+        public int Grudges;    // ignored at the counter: leaves the guild at Guild.GrudgesToLeave
         public int Copper;
         public int Gear; // gear level; lost on defeat
         public Weapon MainHand, OffHand; // a two-handed weapon goes in the main hand and leaves the off hand empty
@@ -43,6 +47,13 @@ namespace AdventurersGuild.Core
         public readonly Dictionary<string, int> Pack = new Dictionary<string, int>();
         // shortcut: units bought at the guild's display cases since dawn; not saved, so a reload mid-day resets the daily limit.
         public int SuppliesToday;
+        // Survival needs: 100 = sated, 0 = starving; food pack kept separate from Pack so the dawn merchant never takes it.
+        public double Hunger = NeedsTuning.Full, Thirst = NeedsTuning.Full, Social = NeedsTuning.Full;
+        public int Bread, Water;
+        public int Potions, Antidotes; // crafted consumables carried apart from the pack
+        public bool BigPack;
+
+        public bool IsStarving => Hunger <= 0 || Thirst <= 0;
 
         public bool CanWield(Weapon w) => ClassWeapons.CanWield(Class, w.Family);
 
@@ -111,6 +122,8 @@ namespace AdventurersGuild.Core
         public bool IsAscension;   // dungeon that raises the party one rank; its Difficulty is for a full party (see Guild.SuccessChance)
         public int PostedDay;      // the day the Crown posted it as a daily contract; 0: not a contract (a job on demand, an ascension), never expires
         public bool Night;         // a night contract: only taken at night, harder and better paid (Guild.Day.cs)
+        public bool BloodMoon;     // empowered by a Blood Moon: harder and better paid
+        public string Gathers;     // resource id for a gathering job; null otherwise
 
         public int MinParty => IsAscension ? 2 : 1;
 
@@ -118,5 +131,12 @@ namespace AdventurersGuild.Core
         {
             Name = name; Rank = rank; IsDungeon = isDungeon; Reward = reward; Difficulty = difficulty;
         }
+    }
+
+    public class AwayParty
+    {
+        public Mission Mission;
+        public readonly List<Adventurer> Members = new List<Adventurer>();
+        public double RemainingSeconds;
     }
 }

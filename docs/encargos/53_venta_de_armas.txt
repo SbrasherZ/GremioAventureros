@@ -1,0 +1,26 @@
+TASK 53: the guild's sale list and NPCs who buy weapons (from the guild list and from NPC shop deposits), with a Crown sales tax
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small. After changing any signature, search every use. Balance numbers in named constants. Do not touch AdventurerNpc.cs.
+
+Read only:
+- Juego/Assets/Scripts/Core/Guild.cs: from AppraisalCost to the end of Sell (MarketValue, Appraise, CrownBuys, Sell, DistributeLoot, BestHands) and WieldedDamage.
+- Juego/Assets/Scripts/Core/Weapon.cs: class WeaponValue.
+- Juego/Assets/Scripts/Core/Guild.Town.cs: class Home, HomeOf, ShopOf, BuyComfort, Thrift (search double Thrift).
+- Juego/Assets/Scripts/Core/Save.cs: Version, the migration block, the Storage write/read lines and the weapon helpers Of(Weapon) / Of(WeaponData).
+- Juego/Assets/Scripts/Game/GuildBootstrap.cs: BuyAtShops and its caller.
+
+What to build (Core):
+1. Refactor: move the leftover routing of DistributeLoot (shop deposit, guild rules, home spare, merchant) into public void StashLeftover(Adventurer a, Weapon w) and call it from DistributeLoot. Behaviour must not change (the existing tests pin it).
+2. Guild sale list: class SaleOffer { public Weapon Weapon; public int Price; }. public readonly List<SaleOffer> SaleList; const int SaleListCapacity = 10 (shortcut: fixed until the Shop room exists). bool PutOnSale(Weapon w, int price) moves it from Storage (price at least 1, false if full or not in Storage); bool TakeOffSale(Weapon w) moves it back to Storage. public int SuggestedPrice(Weapon w) = AppraisedValue * SuggestedMarkup (1.25) if appraised, else the median value of its rarity (BaseCopper * Power * DropRarity, add a static helper in WeaponValue) times PriceIndex.
+3. What a buyer believes a weapon is worth: BelievedValue(w) = AppraisedValue if appraised, else UnappraisedTrust (0.5) * the rarity median times PriceIndex.
+4. Shop weapons have a price too: the owner asks ShopWeaponMarkup (1.2) * BelievedValue (NPC owners do not appraise).
+5. public (Weapon weapon, Adventurer seller, int price)? BuyWeapon(Adventurer buyer, Random rng): with WeaponBuyChance (0.3) the buyer looks at every offer: the guild SaleList and every other adventurer's shop Weapons. An offer is wanted if the buyer can wield it, the best pair of hands with it is strictly better by WieldedDamage than what they hold (use BestHands), and buyer.Copper >= price * BuyComfort * Thrift(buyer). Reaction bands on ratio = price / BelievedValue: <= FairBand (1.05) buys; <= DearBand (1.2) buys with DearBuyChance (0.5); above, never. Picks the wanted offer with the biggest damage gain (ties: cheaper). Pays the price; SaleTax (0.05) of it leaves the game (Crown tax), the rest goes to the guild till (guild list) or the shop owner. The weapon leaves the list or deposit; the buyer equips the best pair (Equip) and each weapon that leaves their hands goes through StashLeftover. Day counters WeaponsSoldToday, WeaponSalesToday (copper the guild got), SaleTaxToday, reset at dawn with the others. Returns null when nothing is bought.
+6. Save: bump Version by one (check the current number first) and save SaleList (weapon + price). Older saves load an empty list.
+
+What to build (Game, small):
+7. In BuyAtShops (or right next to it, same caller), for each guild NPC (ViewerId null) call BuyWeapon and log in LogTab.Sales: <buyer> compró <weapon name> a <el gremio | name> por <price>.
+
+Tests (EditMode, a new file Juego/Assets/Tests/WeaponSaleTests.cs):
+8. PutOnSale / TakeOffSale move between Storage and SaleList and respect the capacity; an NPC buys a better wieldable weapon at a fair price and pays the till minus 5 %; an NPC never buys above 1.2 times what it believes; an unappraised Rare priced at its median value is too dear (believed at half) but the same one appraised and priced at its appraisal sells; an NPC buys from another NPC's shop deposit and the owner gets the money minus tax; the weapon the buyer drops goes through StashLeftover; SaleList survives a save round trip. If an existing test pins the save version number, update it and say so.
+
+Report at the end, briefly: files changed, constants, tests added or changed.

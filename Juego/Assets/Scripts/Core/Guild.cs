@@ -3,6 +3,12 @@ using System.Collections.Generic;
 
 namespace AdventurersGuild.Core
 {
+    public class SaleOffer
+    {
+        public Weapon Weapon;
+        public int Price;
+    }
+
     // Guild rules. No Unity: must be able to run on a headless server.
     // All randomness comes in through the Random passed in, so the server controls it.
     // Traits, relationships, the guild's own rank and its wall of deeds live in Guild.Story.cs.
@@ -13,7 +19,10 @@ namespace AdventurersGuild.Core
         public int Debt;
         public readonly List<Adventurer> Adventurers = new List<Adventurer>();
         public readonly List<Mission> Board = new List<Mission>();
-        internal readonly int[] built = new int[5]; // per Building; internal: SaveFormat reads and restores it
+        public readonly List<AwayParty> Away = new List<AwayParty>();
+        internal readonly int[] built = new int[6]; // per Building; internal: SaveFormat reads and restores it
+
+        public const int ShopCounterCost = 1500; // shortcut: placeholder price
 
         public static int Cost(Building b) => b switch
         {
@@ -21,6 +30,7 @@ namespace AdventurersGuild.Core
             Building.MissionBoard => 150,
             Building.AppraisalCrystal => 300,
             Building.DisplayCase => 200, // shortcut: placeholder price
+            Building.ShopCounter => ShopCounterCost,
             _ => 400, // Tavern
         };
 
@@ -34,6 +44,46 @@ namespace AdventurersGuild.Core
             return true;
         }
 
+        // Refunds a building that no longer fits and removes its rule effect; excess shop stock goes back to general stock.
+        public bool Refund(Building b)
+        {
+            if (built[(int)b] <= 0) return false;
+            built[(int)b]--;
+            Copper += Cost(b);
+            if (b == Building.DisplayCase)
+            {
+                int excess = ShopUnits - ShopCapacity;
+                if (excess > 0)
+                {
+                    var keys = new List<string>(Shop.Keys);
+                    keys.Sort(StringComparer.Ordinal);
+                    foreach (var id in keys)
+                    {
+                        if (excess <= 0) break;
+                        int take = Math.Min(Shop[id], excess);
+                        Shop[id] -= take;
+                        if (Shop[id] == 0) Shop.Remove(id);
+                        Add(Stock, id, take);
+                        excess -= take;
+                    }
+                }
+            }
+            if (b == Building.ShopCounter || b == Building.DisplayCase)
+            {
+                int cap = SaleListCapacity;
+                while (SaleList.Count > cap)
+                {
+                    int last = SaleList.Count - 1;
+                    var w = SaleList[last]?.Weapon;
+                    SaleList.RemoveAt(last);
+                    if (w != null) Storage.Add(w);
+                }
+            }
+            if (b == Building.ShopCounter && BuiltCount(Building.ShopCounter) == 0)
+                DismissShopkeeper();
+            return true;
+        }
+
         // Purchases with no rule effect (decoration): paid from the till, never into the red.
         public bool Spend(int copper)
         {
@@ -42,15 +92,39 @@ namespace AdventurersGuild.Core
             return true;
         }
 
-        // What each building contributes.
-        public int Capacity => 8 + 2 * BuiltCount(Building.Table);
+        public const int StartPopulation = 10, MaxPopulation = 100, HoursPerSummon = 3, PlacesPerTable = 2; // HoursPerSummon 4 before task 64 made missions last hours
+
+        // What each building contributes and how population grows over game hours.
+        public double ElapsedHours => Day <= 0 ? 0 : (Day - 1) * 24 + DayTime / HourSeconds;
+        public int Capacity => Math.Min(MaxPopulation, StartPopulation + PlacesPerTable * BuiltCount(Building.Table) + (int)(ElapsedHours / HoursPerSummon));
         public double RewardMultiplier => 1 + 0.2 * BuiltCount(Building.MissionBoard);
         public double Precision => Math.Min(1, 0.5 + 0.15 * BuiltCount(Building.AppraisalCrystal));
         public double Commission => Math.Min(0.4, 0.2 + 0.05 * BuiltCount(Building.Tavern));
 
         // Any mission accepts its own rank, one below and one above. An ascension, only those ready to ascend from its rank.
         public bool CanAccept(Adventurer a, Mission m) =>
-            m.IsAscension ? a.CanAscend && a.Rank == m.Rank : Math.Abs((int)a.Rank - (int)m.Rank) <= 1;
+            m.IsAscension ? a.CanAscend && a.Rank == m.Rank : m.Gathers != null || Math.Abs((int)a.Rank - (int)m.Rank) <= 1; // anyone may gather wood or stone
+
+        public const double GatherMinHours = 3, GatherMaxHours = 5;
+        public const double LowJobMinHours = 3, LowJobMaxHours = 6;     // F, E
+        public const double MidJobMinHours = 24, MidJobMaxHours = 48;   // D, C
+        public const double HighJobMinHours = 48, HighJobMaxHours = 72; // B, A, S
+        public const double DungeonMinHours = 4, DungeonMaxHours = 8;
+        public const double AscensionMinHours = 8, AscensionMaxHours = 12;
+
+        // Uniform mission duration in game hours (covers the trip there and back).
+        public static double MissionHours(Mission m, Random rng)
+        {
+            if (m == null) throw new ArgumentNullException(nameof(m));
+            if (rng == null) throw new ArgumentNullException(nameof(rng));
+            var (min, max) = m.IsAscension ? (AscensionMinHours, AscensionMaxHours)
+                : m.IsDungeon ? (DungeonMinHours, DungeonMaxHours)
+                : m.Gathers != null ? (GatherMinHours, GatherMaxHours)
+                : m.Rank <= Rank.E ? (LowJobMinHours, LowJobMaxHours)
+                : m.Rank <= Rank.C ? (MidJobMinHours, MidJobMaxHours)
+                : (HighJobMinHours, HighJobMaxHours);
+            return min + rng.NextDouble() * (max - min);
+        }
 
         // What the receptionist says about the difficulty within the tier: 0 low, 1 average, 2 high.
         // precision 0..1: chance of being right; if wrong, says one of the other two.
@@ -69,6 +143,15 @@ namespace AdventurersGuild.Core
         public const double DamagePerUnit = 8;    // every 8 weapon damage adds what the unarmed member is worth
         public const double SuccessPerUnit = 0.2; // chance of an unarmed member against a dungeon of their rank
         public const double DefeatPerRank = 0.5;  // on failure, chance of losing gear per rank the mission is above them
+        public const double DefeatFloor = 0.25;   // minimum defeat weight in Risk so same-rank dungeons show some fall risk
+        public const double DeathChance = 0.15;   // chance each defeated member dies in a dungeon
+        public const double AppraisalSpread = 0.5; // max error at precision 0 when appraising party risk
+        public const int GrudgesToLeave = 3;      // counter ignores before an adventurer leaves the guild for good
+        public const double DeathDangerStep = 0.15; // difficulty multiplier added to that dungeon tier per death
+        public const double MaxDungeonDanger = 2.0;
+
+        public readonly Dictionary<Rank, double> DungeonDanger = new Dictionary<Rank, double>();
+        public double DangerOf(Rank tier) => DungeonDanger.TryGetValue(tier, out double danger) ? danger : 1.0;
         // Level inside the rank moves power: the middle level of the tier (8th of 15, 5th of S's 10) is the rank's power, ×1;
         // the top level ×1.56 in every tier (as with the old 10-level tiers, so the ascension calibration holds); a fresh one
         // ×0.64 in a 15-level tier (×0.70 in S). The top of a rank is clearly stronger than a fresh one and still weaker than
@@ -80,13 +163,15 @@ namespace AdventurersGuild.Core
         {
             int reference = ReferenceLevelInTier(a.Rank);
             double levels = a.LevelInTier - reference;
-            return Math.Pow(RankScale, (int)a.Rank + TopLevelShare * levels / (Adventurer.TierSize(a.Rank) - reference))
+            double power = Math.Pow(RankScale, (int)a.Rank + TopLevelShare * levels / (Adventurer.TierSize(a.Rank) - reference))
                 * (1 + WieldedDamage(a) / DamagePerUnit);
+            return a.IsStarving ? power * NeedsTuning.StarvingPower : power;
         }
 
         // shortcut: provisional share until combat exists; a second weapon (or a shield, or a focus) helps but is not a second main hand.
         public const double OffHandShare = 0.5;
-        public static double WieldedDamage(Adventurer a) => (a.MainHand?.Damage ?? 0) + OffHandShare * (a.OffHand?.Damage ?? 0);
+        static double WieldedDamage(Weapon main, Weapon off) => (main?.Damage ?? 0) + OffHandShare * (off?.Damage ?? 0);
+        public static double WieldedDamage(Adventurer a) => WieldedDamage(a.MainHand, a.OffHand);
 
         // Ascension: difficulty for a full party, above any normal dungeon of the tier (0.8-1.3), and scaled to the members who go:
         // they are all at the same rank and top level, so headcount is their unarmed power; weapons stay out so they tilt the odds.
@@ -100,9 +185,31 @@ namespace AdventurersGuild.Core
             double power = 0;
             foreach (var a in party) power += Power(a);
             double difficulty = Math.Pow(RankScale, (int)m.Rank) * m.Difficulty * (m.IsAscension ? (double)party.Count / Mission.MaxParty : 1)
-                * (m.Night ? NightDifficulty : 1);
+                * (m.Night ? NightDifficulty : 1) * (m.BloodMoon ? CalendarRules.BloodMoonDifficulty : 1);
             return Math.Clamp(1 - Math.Pow(1 - SuccessPerUnit, power / difficulty), 0.05, 0.95);
         }
+
+        // Unappraised party odds before traits: success, falling (losing gear) and dying.
+        public static (double success, double fall, double death) Risk(IReadOnlyList<Adventurer> party, Mission m)
+        {
+            if (party == null || party.Count == 0 || m == null) return (0, 0, 0);
+            double success = SuccessChance(party, m);
+            double defeatSum = 0;
+            foreach (var a in party)
+                defeatSum += Math.Clamp(DefeatPerRank * ((int)m.Rank - (int)a.Rank), DefeatFloor, 1);
+            double fall = (1 - success) * (defeatSum / party.Count);
+            double death = m.IsDungeon ? fall * DeathChance : 0;
+            return (success, fall, death);
+        }
+
+        public static double Appraise(double value, double precision, Random rng)
+        {
+            double spread = (1 - Math.Clamp(precision, 0, 1)) * AppraisalSpread;
+            double error = spread > 0 ? (rng.NextDouble() * 2 - 1) * spread : 0;
+            return Math.Clamp(value + error, 0, 1);
+        }
+
+        public int GuildShare(Mission m) => m == null ? 0 : (int)Math.Round(m.Reward * (1 + Commission)) - m.Reward;
 
         // Per member, not split: full for a mission of their rank, half one below, one and a half one above.
         public const int ExperiencePerRank = 50;
@@ -144,8 +251,11 @@ namespace AdventurersGuild.Core
         Outcome Run(IReadOnlyList<Adventurer> party, Mission m, double baseChance, Random rng)
         {
             var o = new Outcome();
+            if (m.IsDungeon)
+                foreach (var a in party)
+                    if (a.Potions > 0) { a.Potions--; o.PotionsUsed++; }
             o.Modifier = SuccessModifier(party, m, o.Moments);
-            o.Chance = Math.Clamp(baseChance + o.Modifier, 0.05, 0.95);
+            o.Chance = Math.Clamp(baseChance + o.Modifier + o.PotionsUsed * PotionSuccessBonus, 0.05, 0.95);
             double roll = rng.NextDouble();
             bool success = roll < o.Chance;
             o.Decisive = success != roll < baseChance;
@@ -163,6 +273,22 @@ namespace AdventurersGuild.Core
                 }
             o.Result = success ? MissionResult.Success : o.Defeated.Count > 0 ? MissionResult.Defeat : MissionResult.Failure;
             RecordOutcome(party, m, o);
+            if (m.IsDungeon && o.Defeated.Count > 0)
+                foreach (var a in o.Defeated)
+                {
+                    double deathChance = DeathChance;
+                    if (a.Antidotes > 0)
+                    {
+                        a.Antidotes--;
+                        o.AntidotesUsed++;
+                        deathChance *= AntidoteDeathFactor;
+                    }
+                    if (rng.NextDouble() < deathChance)
+                    {
+                        o.Dead.Add(a);
+                        DungeonDanger[m.Rank] = Math.Min(MaxDungeonDanger, DangerOf(m.Rank) + DeathDangerStep);
+                    }
+                }
             return o;
         }
 
@@ -276,29 +402,74 @@ namespace AdventurersGuild.Core
             }
             a.Gear = 0;
             a.MainHand = a.OffHand = null;
+            a.Pack.Clear();
+            // they walk home and pick up their spares
+            var home = HomeOf(a);
+            if (home != null && home.Weapons.Count > 0)
+            {
+                var (main, off) = BestHands(a, home.Weapons);
+                if (main != null || off != null)
+                {
+                    a.Equip(main, off);
+                    if (main != null) home.Weapons.Remove(main);
+                    if (off != null) home.Weapons.Remove(off);
+                }
+            }
             return true;
         }
 
         public const int AppraisalCost = 25;
+        public const double AppraisalShare = 0.08, ScarcityBonus = 0.5;
+        public const double CrownAppraisedShare = 0.40, CrownUnappraisedShare = 0.15;
+        public const double JobLootChance = 0.25, DungeonLootChance = 0.5;
+        public const int DefaultWeaponBuyShare = 25, MinWeaponBuyShare = 10, MaxWeaponBuyShare = 60, WeaponBuyShareStep = 5;
+        public const Rarity DefaultWeaponBuyMinRarity = Rarity.Uncommon;
+        public const int WeaponStorageCapacity = 40;
+        public const int CounterSaleSlots = 10;
+        public const int CaseSaleSlots = 5;
+        public int SaleListCapacity => BuiltCount(Building.ShopCounter) > 0
+            ? CounterSaleSlots * BuiltCount(Building.ShopCounter) + CaseSaleSlots * BuiltCount(Building.DisplayCase)
+            : 0;
+        public bool BossAtShop; // set each frame by Game; not saved
+        public bool GuildShopOpen => SaleListCapacity > 0 && (ShopkeeperHired || BossAtShop);
+        public const int HomeSpareWeapons = 2, ShopDepositWeapons = 6;
+        public const int WeaponAskMin = 10, WeaponAskSpread = 20;
+        public const double MerchantWeaponShare = 0.15; // 0.10 left NPCs too poor to buy a plot in the one-day simulation
+        public const double SuggestedMarkup = 1.25, UnappraisedTrust = 0.5, ShopWeaponMarkup = 1.2;
+        public const double WeaponBuyChance = 0.3, FairBand = 1.05, DearBand = 1.2, DearBuyChance = 0.5, SaleTax = 0.05;
         public readonly List<Weapon> Storage = new List<Weapon>();
+        public readonly List<SaleOffer> SaleList = new List<SaleOffer>();
+        public int WeaponBuyShare = DefaultWeaponBuyShare;
+        public Rarity WeaponBuyMinRarity = DefaultWeaponBuyMinRarity;
+        public bool BuyTopWeapons;
+        public int WeaponsToMerchantToday, WeaponMerchantPaidToday;
+        public int WeaponsSoldToday, WeaponSalesToday, SaleTaxToday;
+
+        public void SetWeaponBuyShare(int percent) => WeaponBuyShare = Math.Clamp(percent, MinWeaponBuyShare, MaxWeaponBuyShare);
+        public void SetWeaponBuyMinRarity(Rarity r) => WeaponBuyMinRarity = (Rarity)Math.Clamp((int)r, (int)Rarity.Common, (int)Rarity.Mythic);
+        public int WeaponAsk(Adventurer a) => WeaponAskMin + SaveFormat.StableHash(a.ViewerId ?? a.Name) % (WeaponAskSpread + 1);
 
         // After a successful mission: a weapon of one of their class's families may drop (better rarity at higher rank).
-        // The adventurer keeps the best pair of hands they can wield out of what they hold and the find, and sells the rest
-        // to the guild at 30 % of its value.
+        // The adventurer keeps the best pair of hands they can wield out of what they hold and the find. Each leftover goes
+        // first to their shop deposit (up to ShopDepositWeapons); else the guild buys it at WeaponBuyShare % if it meets the
+        // rarity, top-tier, storage, ask and till rules; else it stays at home as a spare (up to HomeSpareWeapons); else the
+        // travelling merchant buys it at MerchantWeaponShare.
         // Loot traits: more chance of a drop, or extra rarity rolls; outcome, when given, hears when they came into play.
         public Weapon DistributeLoot(Adventurer a, Mission m, Random rng, Outcome o = null)
         {
             double extraChance = 0;
             int baseRolls = (int)m.Rank / 2 + 1, extraRolls = 0;
             foreach (var t in TraitsOf(a)) { extraChance += t.Loot / 100; extraRolls += Math.Max(0, t.LootRolls); }
-            if (rng.NextDouble() >= Math.Clamp(0.5 + extraChance, 0, 1)) return null;
+            double baseChance = m.IsDungeon ? DungeonLootChance : JobLootChance;
+            if (rng.NextDouble() >= Math.Clamp(baseChance + extraChance, 0, 1)) return null;
             var families = ClassWeapons.Of(a.Class);
             Weapon found = null;
             int bestRoll = 0;
             for (int i = 0; i < baseRolls + extraRolls; i++)
             {
                 var family = families[rng.Next(families.Count)];
-                var candidate = WeaponGenerator.Generate(family, rng.Next());
+                var rarity = WeaponGenerator.RollRarity(m.Rank, rng);
+                var candidate = WeaponGenerator.Generate(family, rng.Next(), null, rarity);
                 if (found == null || candidate.Rarity > found.Rarity) { found = candidate; bestRoll = i; }
             }
             if (o != null)
@@ -309,17 +480,44 @@ namespace AdventurersGuild.Core
             var (main, off) = BestHands(a, held);
             if (main != a.MainHand || off != a.OffHand) a.Equip(main, off);
             foreach (var leftover in held)
-            {
-                if (leftover == null || leftover == main || leftover == off) continue;
-                int payment = leftover.EstimatedValue * 3 / 10;
-                if (Copper >= payment) { Copper -= payment; a.Copper += payment; Storage.Add(leftover); }
-            }
+                if (leftover != null && leftover != main && leftover != off)
+                    StashLeftover(a, leftover);
             return found;
+        }
+
+        // Routes an unequipped weapon: shop deposit, guild rules, home spare, smith recycling, or travelling merchant.
+        public void StashLeftover(Adventurer a, Weapon w)
+        {
+            if (a == null || w == null) return;
+            var shop = ShopOf(a);
+            var home = HomeOf(a);
+            int offer = (int)Math.Round(w.Value * WeaponBuyShare / 100.0);
+            if (shop != null && shop.Weapons.Count < ShopDepositWeapons)
+                shop.Weapons.Add(w);
+            else if (w.Rarity >= WeaponBuyMinRarity
+                && (BuyTopWeapons || w.Rarity < Rarity.Legendary)
+                && Storage.Count < WeaponStorageCapacity
+                && WeaponBuyShare >= WeaponAsk(a)
+                && Copper >= offer)
+            {
+                Copper -= offer;
+                a.Copper += offer;
+                Storage.Add(w);
+            }
+            else if (home != null && home.Weapons.Count < HomeSpareWeapons)
+                home.Weapons.Add(w);
+            else if (!TryRecycleWeapon(a, w))
+            {
+                int merchantPay = (int)Math.Round(w.Value * MerchantWeaponShare);
+                a.Copper += merchantPay;
+                WeaponsToMerchantToday++;
+                WeaponMerchantPaidToday += merchantPay;
+            }
         }
 
         // What they hold now stays unless another valid pair is strictly better by WieldedDamage. Weapons outside their class's
         // families count for nothing, so an old sword in a sorcerer's hand gives way to the first staff or wand.
-        static (Weapon main, Weapon off) BestHands(Adventurer a, Weapon[] pool)
+        static (Weapon main, Weapon off) BestHands(Adventurer a, IEnumerable<Weapon> pool)
         {
             double Score(Weapon main, Weapon off) =>
                 (main != null && a.CanWield(main) ? main.Damage : 0) + OffHandShare * (off != null && a.CanWield(off) ? off.Damage : 0);
@@ -336,23 +534,151 @@ namespace AdventurersGuild.Core
             return best;
         }
 
-        // The appraiser charges and gives an approximate value; the maximum error goes down with the guild's precision.
+        // Market value rises when few others of the same rarity are held in storage or equipped, and moves with the kingdom price index.
+        public int MarketValue(Weapon w)
+        {
+            if (w == null) return 0;
+            int others = 0;
+            foreach (var s in Storage)
+                if (s != null && s != w && s.Rarity == w.Rarity) others++;
+            foreach (var a in Adventurers)
+            {
+                if (a.MainHand != null && a.MainHand != w && a.MainHand.Rarity == w.Rarity) others++;
+                if (a.OffHand != null && a.OffHand != w && a.OffHand.Rarity == w.Rarity) others++;
+            }
+            return Math.Max(1, (int)Math.Round(w.Value * (1 + ScarcityBonus / (1 + others)) * PriceIndex));
+        }
+
+        public int AppraisalCostOf(Weapon w) =>
+            w == null ? AppraisalCost : Math.Max(AppraisalCost, (int)Math.Round(AppraisalShare * MarketValue(w)));
+
+        // The appraiser charges and gives an approximate market value; the maximum error goes down with the guild's precision.
         public bool Appraise(Weapon s, Random rng)
         {
-            if (s.AppraisedValue != null || Copper < AppraisalCost) return false;
-            Copper -= AppraisalCost;
+            if (s == null || s.AppraisedValue != null) return false;
+            int cost = AppraisalCostOf(s);
+            if (Copper < cost) return false;
+            Copper -= cost;
             double error = (1 - Precision) * 0.5 * (rng.NextDouble() * 2 - 1);
-            s.AppraisedValue = (int)(s.EstimatedValue * (1 + error));
+            s.AppraisedValue = (int)(MarketValue(s) * (1 + error));
             return true;
         }
 
-        // Unappraised, the merchant pays half; appraised, 90 % of the real value.
+        // The Crown buys Rare or better for its armies; cheap weapons it has no use for stay in storage.
+        public static bool CrownBuys(Weapon w) => w != null && w.Rarity >= Rarity.Rare;
+
+        // At CrownAppraisedShare if appraised, CrownUnappraisedShare otherwise.
         public int Sell(Weapon s)
         {
-            if (!Storage.Remove(s)) return 0;
-            int payment = s.EstimatedValue * (s.AppraisedValue != null ? 9 : 5) / 10;
+            if (!CrownBuys(s) || !Storage.Remove(s)) return 0;
+            double share = s.AppraisedValue != null ? CrownAppraisedShare : CrownUnappraisedShare;
+            int payment = (int)Math.Round(s.Value * PriceIndex * share);
             Copper += payment;
             return payment;
+        }
+
+        public bool PutOnSale(Weapon w, int price)
+        {
+            if (w == null || price < 1 || SaleList.Count >= SaleListCapacity || !Storage.Remove(w)) return false;
+            SaleList.Add(new SaleOffer { Weapon = w, Price = price });
+            return true;
+        }
+
+        public bool TakeOffSale(Weapon w)
+        {
+            if (w == null) return false;
+            int idx = SaleList.FindIndex(o => o.Weapon == w);
+            if (idx < 0) return false;
+            SaleList.RemoveAt(idx);
+            Storage.Add(w);
+            return true;
+        }
+
+        public int SuggestedPrice(Weapon w)
+        {
+            if (w == null) return 0;
+            double raw = w.AppraisedValue != null
+                ? w.AppraisedValue.Value * SuggestedMarkup
+                : WeaponValue.RarityMedian(w.Rarity) * PriceIndex;
+            return Math.Max(1, (int)Math.Round(raw));
+        }
+
+        public double BelievedValue(Weapon w)
+        {
+            if (w == null) return 0;
+            return w.AppraisedValue != null
+                ? Math.Max(1.0, w.AppraisedValue.Value)
+                : UnappraisedTrust * WeaponValue.RarityMedian(w.Rarity) * PriceIndex;
+        }
+
+        public int ShopWeaponPrice(Weapon w) =>
+            w == null ? 0 : Math.Max(1, (int)Math.Floor(ShopWeaponMarkup * BelievedValue(w) + 1e-9));
+
+        // With WeaponBuyChance, a buyer picks the wanted offer (guild SaleList or another adventurer's shop deposit)
+        // with the biggest WieldedDamage gain (ties: cheaper), paying SaleTax to the Crown and the rest to the seller.
+        public (Weapon weapon, Adventurer seller, int price)? BuyWeapon(Adventurer buyer, Random rng)
+        {
+            if (buyer == null || rng == null) return null;
+            // Roll only when something is offered, so a town without shops keeps the same random sequence as before.
+            bool anyOffer = (GuildShopOpen && SaleList.Count > 0) || Homes.Exists(h => h.IsShop && h.Owner != null && h.Owner != buyer && h.Weapons.Count > 0);
+            if (!anyOffer || rng.NextDouble() >= WeaponBuyChance) return null;
+
+            SaleOffer bestOffer = null;
+            Home bestShop = null;
+            Weapon bestWeapon = null, bestMain = null, bestOff = null;
+            int bestPrice = 0;
+            double bestGain = 0;
+            double currentDamage = WieldedDamage(buyer);
+
+            void Consider(Weapon w, int price, SaleOffer offer, Home shop)
+            {
+                if (w == null || price < 1 || !buyer.CanWield(w) || !CanComfortablyPay(buyer, price)) return;
+                double believed = BelievedValue(w);
+                if (believed <= 0) return;
+                double ratio = price / believed;
+                if (ratio > DearBand) return;
+                var (main, off) = BestHands(buyer, new[] { buyer.MainHand, buyer.OffHand, w });
+                double gain = WieldedDamage(main, off) - currentDamage;
+                if ((main != w && off != w) || gain <= 0) return;
+                if (ratio > FairBand && rng.NextDouble() >= DearBuyChance) return;
+                if (bestWeapon == null || gain > bestGain || (gain == bestGain && price < bestPrice))
+                    (bestOffer, bestShop, bestWeapon, bestMain, bestOff, bestPrice, bestGain) = (offer, shop, w, main, off, price, gain);
+            }
+
+            if (GuildShopOpen)
+                foreach (var o in SaleList)
+                    if (o != null) Consider(o.Weapon, o.Price, o, null);
+            foreach (var h in Homes)
+                if (h.IsShop && h.Owner != null && h.Owner != buyer)
+                    foreach (var w in h.Weapons)
+                        Consider(w, ShopWeaponPrice(w), null, h);
+
+            if (bestWeapon == null) return null;
+
+            int tax = (int)Math.Round(bestPrice * SaleTax);
+            int net = bestPrice - tax;
+            buyer.Copper -= bestPrice;
+            WeaponsSoldToday++;
+            SaleTaxToday += tax;
+            Adventurer seller = bestShop?.Owner;
+            if (seller == null)
+            {
+                SaleList.Remove(bestOffer);
+                Copper += net;
+                WeaponSalesToday += net;
+            }
+            else
+            {
+                bestShop.Weapons.Remove(bestWeapon);
+                seller.Copper += net;
+            }
+
+            var oldMain = buyer.MainHand;
+            var oldOff = buyer.OffHand;
+            buyer.Equip(bestMain, bestOff);
+            if (oldMain != null && oldMain != bestMain && oldMain != bestOff) StashLeftover(buyer, oldMain);
+            if (oldOff != null && oldOff != bestMain && oldOff != bestOff) StashLeftover(buyer, oldOff);
+            return (bestWeapon, seller, bestPrice);
         }
 
         // The Crown pays amount; with debt it withholds 25 % (no more than withholdingCap) until it is paid off.

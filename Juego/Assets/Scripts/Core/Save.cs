@@ -24,6 +24,7 @@ namespace AdventurersGuild.Core
         public int Reputation;            // with the Crown; missing before version 6: 0
         public Rank GuildRank;            // the guild's own rank; missing before version 6: F
         public List<RelationData> Relations; // affinity between two adventurers, by their index in Adventurers
+        public List<CoupleData> Couples;     // pairs of adventurers in a couple, by their index in Adventurers; missing before version 28: none
         public List<DeedData> Deeds;      // the wall of deeds
         // Days, the Crown's daily contracts and the receptionist. Missing in older saves: day 0, so the first day dawns on
         // loading and the Crown posts its batch; the receptionist at the counter with the cautious policy.
@@ -31,6 +32,8 @@ namespace AdventurersGuild.Core
         public double DayTime;
         public bool ReceptionistDismissed;
         public ReceptionPolicy Policy;
+        // Shopkeeper: missing in older saves means false (not hired).
+        public bool? ShopkeeperHired;
         // Version 7: named resources in stock, the market's seed, the plot price and the adventurers' homes.
         public List<StockData> Stock;
         public int MarketSeed;
@@ -41,9 +44,60 @@ namespace AdventurersGuild.Core
         public int? BuyShare, ShopMarkup;
         public List<StockData> Shop;
         public List<UseData> Uses;
+        // Version 10: plan plot ids marked for business; missing or null means none.
+        public int[] BusinessPlots;
+        // Version 13: dungeon danger multipliers per rank; missing in older saves means 1.0 everywhere.
+        public List<DangerData> DungeonDanger;
+        // Version 19: weather plan for the current day; missing in older saves means null (rolled on first Advance).
+        public WeatherData WeatherToday;
+        // Weapon buying policy: missing in older saves means defaults.
+        public int? WeaponBuyShare, WeaponBuyMinRarity;
+        public bool? BuyTopWeapons;
+        // Version 23: Guild.SaleList; missing in older saves means empty.
+        public List<SaleOfferData> SaleList;
+        // Version 26: active price events (Crown orders, etc.); missing in older saves means none.
+        public List<PriceEventData> Events;
+        // Version 29: missions in flight (Away); older saves put them back on Board and load none here.
+        public List<AwayData> Away;
+        [IgnoreDataMember]
+        public bool NeedsSaleListMigration;
     }
 
+    public class AwayData
+    {
+        public MissionData Mission;
+        public List<int> Members; // indices in Adventurers
+        public double RemainingSeconds;
+    }
+
+    public class PriceEventData
+    {
+        public string Kind;
+        public string ResourceId;
+        public double Multiplier;
+        public int EndDay;
+        public int Wanted, Delivered;
+    }
+
+    public class SaleOfferData
+    {
+        public WeaponData Weapon;
+        public int Price;
+    }
+
+    public class WeatherData
+    {
+        public double Cover;
+        public bool Front;
+        public double FrontHour, RainHour, RainEndHour;
+        public bool Rains, Storm, Fog;
+    }
+
+    public class DangerData { public Rank Rank; public double Multiplier; }
+
     public class RelationData { public int A, B, Affinity; }
+
+    public class CoupleData { public int A, B; }
 
     public class StockData { public string Id; public int Units; }
 
@@ -51,11 +105,20 @@ namespace AdventurersGuild.Core
 
     public class HomeData
     {
-        public int Owner;         // index in Adventurers
+        public int Owner;         // index in Adventurers, or -1 for resale
         public int Plot;
         public HomeStage Stage;
         public bool Building;
         public int Seed;
+        public bool ForSale;
+        public bool IsShop;
+        public Trade Trade;
+        public int Owed;
+        public List<StockData> ShopStock;
+        public List<StockData> Chest;
+        public List<StockData> ShopForSale;
+        public List<WeaponData> Weapons;
+        public List<WeaponData> Scrap;
     }
 
     public class DeedData
@@ -68,6 +131,7 @@ namespace AdventurersGuild.Core
     public class AdventurerData
     {
         public string Name;
+        public Gender Gender; // missing before version 27: from the starting name table or NameGen.GuessGender
         public AdventurerClass Class;
         public Rank Rank;
         public int Level, Experience, AscensionCooldown, Copper, Gear;
@@ -77,6 +141,12 @@ namespace AdventurersGuild.Core
         public List<string> Traits; // trait ids; missing before version 6: given from the user id or name (Guild.EnsureTraits)
         public int? Tent;           // their pitch in the camp; missing before version 7: given one on loading
         public List<StockData> Pack; // resources they carry; missing before version 8: none
+        public double Hunger, Thirst; // missing before version 11: NeedsTuning.Full
+        public int Bread, Water;      // missing before version 11: 0
+        public double Social;         // missing before version 12: NeedsTuning.Full
+        public int Grudges;           // missing before version 17: 0
+        public int Potions, Antidotes; // missing before version 24: 0
+        public bool BigPack;           // missing before version 24: false
     }
 
     // A weapon is rebuilt from its family and seeds. Rarity is passed back as the forced rarity: when it was not forced it equals
@@ -99,6 +169,8 @@ namespace AdventurersGuild.Core
         public bool IsAscension;
         public int PostedDay; // missing in older saves: 0, not a daily contract, never expires
         public bool Night;    // a night contract; missing before version 8: false
+        public bool BloodMoon; // empowered by a Blood Moon; missing before version 18: false
+        public string Gathers; // resource id for a gathering job; missing before version 14: null
     }
 
     public class PlacementData
@@ -159,7 +231,26 @@ namespace AdventurersGuild.Core
         //    sold with the stock; everyone has a tent and no plot; tents are pitched on loading.
         // 8: the 24-minute day (an older DayTime keeps its share of the 10-minute day), night contracts, resources the guild buys
         //    from the adventurers and its display cases. The guild's older stock stays its stock, marked for the Crown.
-        public const int Version = 8;
+        // 11: adventurer Hunger, Thirst, Bread and Water; older saves load Full and empty-handed.
+        // 12: adventurer Social; older saves load Full.
+        // 13: dungeon danger per rank and resale homes (Owner -1, ForSale); older saves have no danger and no resale homes.
+        // 14: Mission.Gathers (resource id for a gathering job); older saves load null.
+        // 15: NPC shops on business plots (Home.IsShop, Home.ShopStock); older saves have no shops.
+        // 16: Home.Owed (unpaid shop mortgage balance); older saves load 0.
+        // 17: adventurer Grudges; older saves load 0.
+        // 18: Mission.BloodMoon; older saves load false.
+        // 19: WeatherToday (the day's weather plan); older saves load null.
+        // 20: weapon values moved to WeaponValue; older saves clear AppraisedValue (recorded on the old scale).
+        // 21: Home.Chest and Home.ShopForSale; older saves load empty chests and refill shop sale lists from ShopStock.
+        // 22: Home.Weapons (spares in a house, private deposit in a shop); older saves load empty lists.
+        // 23: Guild.SaleList (weapons on sale with asking price); older saves load an empty list.
+        // 24: adventurer Potions, Antidotes, BigPack and Home.Trade; older saves load zeros, false, and trade from owner name hash.
+        // 25: Home.Scrap (weapons bought by a smith for melting); older saves load an empty list.
+        // 26: Guild.Events (active price events such as Crown orders); older saves load none.
+        // 27: adventurer Gender; older saves infer from the 12 starting names or NameGen.GuessGender.
+        // 28: couples (Guild.Couples); older saves load none.
+        // 29: missions in flight (SaveData.Away); older saves load none (their in-flight missions were put back on Board).
+        public const int Version = 29;
         const double OldDaySeconds = 600;
         // In netstandard and Mono: no extra package, and it handles nullables and lists. Enums are written as numbers.
         static readonly DataContractJsonSerializer Serializer = new DataContractJsonSerializer(typeof(SaveData));
@@ -187,15 +278,29 @@ namespace AdventurersGuild.Core
                 if (data.Version < 2) a.Class = ClassFromName(a.Name);
                 if (data.Version == 2) FromTenLevelTiers(a);
                 if (data.Version < 6) a.Traits = null; // already missing; said here so it does not hinge on that
+                if (data.Version < 11) { a.Hunger = NeedsTuning.Full; a.Thirst = NeedsTuning.Full; a.Bread = 0; a.Water = 0; }
+                if (data.Version < 12) a.Social = NeedsTuning.Full;
+                if (data.Version < 17) a.Grudges = 0;
+                if (data.Version < 24) { a.Potions = 0; a.Antidotes = 0; a.BigPack = false; }
+                if (data.Version < 27) a.Gender = NameGen.StartingGender(a.Name) ?? NameGen.GuessGender(a.Name);
                 if (!Enum.IsDefined(typeof(AdventurerClass), a.Class)) throw new SerializationException($"Unknown class {(int)a.Class}");
+                if (!Enum.IsDefined(typeof(Gender), a.Gender)) throw new SerializationException($"Unknown gender {(int)a.Gender}");
             }
             var weapons = new List<WeaponData>(data.Storage ?? new List<WeaponData>());
             foreach (var a in data.Adventurers ?? new List<AdventurerData>())
                 if (a != null) weapons.AddRange(new[] { a.Weapon, a.OffHand });
+            foreach (var h in data.Homes ?? new List<HomeData>())
+            {
+                if (h?.Weapons != null) weapons.AddRange(h.Weapons);
+                if (h?.Scrap != null) weapons.AddRange(h.Scrap);
+            }
+            foreach (var o in data.SaleList ?? new List<SaleOfferData>())
+                if (o?.Weapon != null) weapons.Add(o.Weapon);
             foreach (var w in weapons)
             {
                 if (w == null) continue;
                 if (data.Version < 4) w.Family = WeaponFamily.Sword; // already 0 when missing; said here so it does not hinge on that
+                if (data.Version < 20) w.AppraisedValue = null; // old appraisals were on the old scale
                 if (!Enum.IsDefined(typeof(WeaponFamily), w.Family)) throw new SerializationException($"Unknown weapon family {(int)w.Family}");
             }
             foreach (var p in data.Placements ?? new List<PlacementData>())
@@ -205,8 +310,51 @@ namespace AdventurersGuild.Core
                 p.Y = 0; // the old gray boxes were centred on their half height; furniture stands on the floor
             }
             data.Placements?.RemoveAll(p => p == null);
+            if (data.Version < 9) data.PlotPrice *= 10; // plots went from silver to gold (1 gold in the outer district)
             if (data.Version < 7) data.PlotPrice = Guild.DefaultPlotPrice;
             if (data.Version < 8) data.DayTime = data.DayTime * Guild.DaySeconds / OldDaySeconds;
+            if (data.Version < 13)
+            {
+                data.DungeonDanger = null;
+                foreach (var h in data.Homes ?? new List<HomeData>())
+                    if (h != null) h.ForSale = false;
+            }
+            if (data.Version < 14)
+                foreach (var m in data.Board ?? new List<MissionData>())
+                    if (m != null) m.Gathers = null;
+            if (data.Version < 15)
+                foreach (var h in data.Homes ?? new List<HomeData>())
+                    if (h != null) { h.IsShop = false; h.ShopStock = null; }
+            if (data.Version < 16)
+                foreach (var h in data.Homes ?? new List<HomeData>())
+                    if (h != null) h.Owed = 0;
+            if (data.Version < 18)
+                foreach (var m in data.Board ?? new List<MissionData>())
+                    if (m != null) m.BloodMoon = false;
+            if (data.Version < 19) data.WeatherToday = null;
+            if (data.Version < 21)
+            {
+                foreach (var h in data.Homes ?? new List<HomeData>())
+                    if (h != null) { h.Chest = null; h.ShopForSale = null; }
+                data.NeedsSaleListMigration = true;
+            }
+            if (data.Version < 22)
+                foreach (var h in data.Homes ?? new List<HomeData>())
+                    if (h != null) h.Weapons = null;
+            if (data.Version < 23) data.SaleList = null;
+            if (data.Version < 24)
+                foreach (var h in data.Homes ?? new List<HomeData>())
+                    if (h != null)
+                    {
+                        var ownerName = h.Owner >= 0 && data.Adventurers != null && h.Owner < data.Adventurers.Count ? data.Adventurers[h.Owner]?.Name : null;
+                        h.Trade = h.IsShop ? Guild.TradeOf(ownerName) : Trade.Apothecary;
+                    }
+            if (data.Version < 25)
+                foreach (var h in data.Homes ?? new List<HomeData>())
+                    if (h != null) h.Scrap = null;
+            if (data.Version < 26) data.Events = null;
+            if (data.Version < 28) data.Couples = null;
+            if (data.Version < 29) data.Away = null;
             data.Version = Version;
             return data;
         }
@@ -243,9 +391,9 @@ namespace AdventurersGuild.Core
             return hash & int.MaxValue;
         }
 
-        // Missions in flight are not saved as such: closing the game cancels them, with no payout and no penalty
-        // (authorizing is free, so no money moved), and they go back on the board. NPC state is never saved.
-        public static SaveData Capture(Guild g, IEnumerable<Mission> inFlight)
+        // Missions in flight are saved in Away with their party members and remaining wait, not put back on the board.
+        // boardRefunds is only for missions that must return to the board on save (e.g. a Boss-led outing if quit mid-fight).
+        public static SaveData Capture(Guild g, IEnumerable<AwayParty> inFlight = null, IEnumerable<Mission> boardRefunds = null)
         {
             var data = new SaveData
             {
@@ -253,43 +401,112 @@ namespace AdventurersGuild.Core
                 Built = (int[])g.built.Clone(),
                 Adventurers = g.Adventurers.ConvertAll(a => new AdventurerData
                 {
-                    Name = a.Name, Class = a.Class, Rank = a.Rank, Level = a.Level, Experience = a.Experience,
-                    AscensionCooldown = a.AscensionCooldown, Copper = a.Copper, Gear = a.Gear,
+                    Name = a.Name, Gender = a.Gender, Class = a.Class, Rank = a.Rank, Level = a.Level, Experience = a.Experience,
+                    AscensionCooldown = a.AscensionCooldown, Grudges = a.Grudges, Copper = a.Copper, Gear = a.Gear,
                     Weapon = Of(a.MainHand), OffHand = Of(a.OffHand), ViewerId = a.ViewerId,
                     Traits = a.Traits == null ? null : new List<string>(a.Traits), Tent = a.Tent, Pack = Of(a.Pack),
+                    Hunger = a.Hunger, Thirst = a.Thirst, Bread = a.Bread, Water = a.Water, Social = a.Social,
+                    Potions = a.Potions, Antidotes = a.Antidotes, BigPack = a.BigPack,
                 }),
                 Board = g.Board.ConvertAll(Of),
+                Away = new List<AwayData>(),
                 Storage = g.Storage.ConvertAll(Of),
+                SaleList = g.SaleList.ConvertAll(o => new SaleOfferData { Weapon = Of(o.Weapon), Price = o.Price }),
                 Reputation = g.Reputation, GuildRank = g.Rank,
                 Relations = new List<RelationData>(),
+                Couples = new List<CoupleData>(),
                 Deeds = g.Deeds.ConvertAll(d => new DeedData { Kind = d.Kind, Rank = d.Rank, Text = d.Text }),
                 Day = g.Day, DayTime = g.DayTime, ReceptionistDismissed = g.ReceptionistDismissed, Policy = g.Policy,
+                ShopkeeperHired = g.ShopkeeperHired,
                 Stock = Of(g.Stock),
                 MarketSeed = g.Seed, PlotPrice = g.PlotPrice,
-                Homes = g.Homes.ConvertAll(h => new HomeData { Owner = g.Adventurers.IndexOf(h.Owner), Plot = h.Plot, Stage = h.Stage, Building = h.Building, Seed = h.Seed }),
+                Homes = g.Homes.ConvertAll(h => new HomeData
+                {
+                    Owner = h.Owner == null ? -1 : g.Adventurers.IndexOf(h.Owner),
+                    Plot = h.Plot, Stage = h.Stage, Building = h.Building, Seed = h.Seed, ForSale = h.ForSale,
+                    IsShop = h.IsShop, Trade = h.IsShop ? h.Trade : Trade.Apothecary, Owed = h.IsShop ? h.Owed : 0, ShopStock = h.IsShop ? Of(h.ShopStock) : null,
+                    Chest = !h.IsShop ? Of(h.Chest) : null,
+                    ShopForSale = h.IsShop ? Of(h.ShopForSale) : null,
+                    Weapons = h.Weapons.ConvertAll(Of),
+                    Scrap = h.IsShop ? h.Scrap.ConvertAll(Of) : null,
+                }),
                 BuyShare = g.BuyShare, ShopMarkup = g.ShopMarkup, Shop = Of(g.Shop),
+                WeaponBuyShare = g.WeaponBuyShare, WeaponBuyMinRarity = (int)g.WeaponBuyMinRarity, BuyTopWeapons = g.BuyTopWeapons,
+                Events = g.Events.ConvertAll(e => new PriceEventData
+                {
+                    Kind = e.Kind, ResourceId = e.ResourceId, Multiplier = e.Multiplier,
+                    EndDay = e.EndDay, Wanted = e.Wanted, Delivered = e.Delivered,
+                }),
                 Uses = g.Uses.Select(p => new UseData { Id = p.Key, Use = p.Value }).OrderBy(u => u.Id, StringComparer.Ordinal).ToList(),
+                BusinessPlots = g.BusinessPlots.OrderBy(id => id).ToArray(),
+                DungeonDanger = g.DungeonDanger.OrderBy(p => p.Key).Select(p => new DangerData { Rank = p.Key, Multiplier = p.Value }).ToList(),
+                WeatherToday = g.WeatherToday == null ? null : new WeatherData
+                {
+                    Cover = g.WeatherToday.Cover, Front = g.WeatherToday.Front,
+                    FrontHour = g.WeatherToday.FrontHour, RainHour = g.WeatherToday.RainHour, RainEndHour = g.WeatherToday.RainEndHour,
+                    Rains = g.WeatherToday.Rains, Storm = g.WeatherToday.Storm, Fog = g.WeatherToday.Fog,
+                },
             };
             foreach (var (a, b, affinity) in g.Relations())
                 if (affinity != 0) data.Relations.Add(new RelationData { A = g.Adventurers.IndexOf(a), B = g.Adventurers.IndexOf(b), Affinity = affinity });
-            var added = new HashSet<Mission>(g.Board); // party members share one mission object
-            foreach (var m in inFlight)
-                if (added.Add(m)) data.Board.Add(Of(m));
+            foreach (var (a, b) in g.Couples())
+            {
+                int ia = g.Adventurers.IndexOf(a), ib = g.Adventurers.IndexOf(b);
+                if (ia >= 0 && ib >= 0 && ia != ib) data.Couples.Add(new CoupleData { A = ia, B = ib });
+            }
+            if (boardRefunds != null)
+            {
+                var added = new HashSet<Mission>(g.Board);
+                foreach (var m in boardRefunds)
+                    if (m != null && added.Add(m)) data.Board.Add(Of(m));
+            }
+            var source = inFlight ?? g.Away;
+            if (source != null)
+            {
+                var seenMissions = new HashSet<Mission>();
+                var seenMembers = new HashSet<int>();
+                foreach (var entry in source)
+                {
+                    if (entry?.Mission == null || entry.Members == null || !seenMissions.Add(entry.Mission)) continue;
+                    var indices = new List<int>();
+                    foreach (var member in entry.Members)
+                    {
+                        int idx = member == null ? -1 : g.Adventurers.IndexOf(member);
+                        if (idx >= 0 && seenMembers.Add(idx)) indices.Add(idx);
+                    }
+                    if (indices.Count == 0) continue;
+                    data.Away.Add(new AwayData
+                    {
+                        Mission = Of(entry.Mission),
+                        Members = indices,
+                        RemainingSeconds = Math.Max(0, entry.RemainingSeconds),
+                    });
+                }
+            }
             return data;
         }
 
-        public static Guild Restore(SaveData d)
+        public static Guild Restore(SaveData d, NarrativeData story = null)
         {
             var g = new Guild { Copper = d.Copper, Debt = d.Debt, ResourceValue = d.ResourceValue };
+            if (story != null) g.Story = story;
             if (d.Built != null) Array.Copy(d.Built, g.built, Math.Min(d.Built.Length, g.built.Length));
             foreach (var a in d.Adventurers ?? new List<AdventurerData>())
             {
                 var adventurer = new Adventurer(a.Name ?? "?", a.Rank)
                 {
-                    Class = a.Class, Level = Math.Clamp(a.Level, Adventurer.MinLevel(a.Rank), Adventurer.MaxLevel(a.Rank)),
-                    Experience = a.Experience, AscensionCooldown = Math.Max(0, a.AscensionCooldown), Copper = a.Copper, Gear = a.Gear,
+                    Gender = a.Gender, Class = a.Class, Level = Math.Clamp(a.Level, Adventurer.MinLevel(a.Rank), Adventurer.MaxLevel(a.Rank)),
+                    Experience = a.Experience, AscensionCooldown = Math.Max(0, a.AscensionCooldown), Grudges = Math.Max(0, a.Grudges), Copper = a.Copper, Gear = a.Gear,
                     MainHand = Of(a.Weapon), OffHand = Of(a.OffHand), ViewerId = a.ViewerId,
                     Traits = a.Traits?.FindAll(id => !string.IsNullOrEmpty(id)), Tent = a.Tent >= 0 ? a.Tent : null,
+                    Hunger = double.IsNaN(a.Hunger) ? NeedsTuning.Full : Math.Clamp(a.Hunger, 0, NeedsTuning.Full),
+                    Thirst = double.IsNaN(a.Thirst) ? NeedsTuning.Full : Math.Clamp(a.Thirst, 0, NeedsTuning.Full),
+                    Social = double.IsNaN(a.Social) ? NeedsTuning.Full : Math.Clamp(a.Social, 0, NeedsTuning.Full),
+                    Bread = Math.Max(0, a.Bread),
+                    Water = Math.Max(0, a.Water),
+                    Potions = Math.Max(0, a.Potions),
+                    Antidotes = Math.Max(0, a.Antidotes),
+                    BigPack = a.BigPack,
                 };
                 Units(a.Pack, adventurer.Pack);
                 // A pair no hands can hold (only a hand-edited save): the off hand waits in the storage instead.
@@ -298,18 +515,43 @@ namespace AdventurersGuild.Core
                 g.Adventurers.Add(adventurer);
             }
             foreach (var m in d.Board ?? new List<MissionData>())
-                g.Board.Add(new Mission(m.Name ?? "?", m.Rank, m.IsDungeon, m.Reward, m.Difficulty == 0 ? 1 : m.Difficulty)
-                    { IsAscension = m.IsAscension, PostedDay = Math.Max(0, m.PostedDay), Night = m.Night });
+                if (m != null) g.Board.Add(Of(m));
+            var awayAssigned = new HashSet<Adventurer>();
+            foreach (var aw in d.Away ?? new List<AwayData>())
+            {
+                if (aw?.Mission == null || aw.Members == null) continue;
+                var party = new AwayParty
+                {
+                    Mission = Of(aw.Mission),
+                    RemainingSeconds = double.IsNaN(aw.RemainingSeconds) || double.IsInfinity(aw.RemainingSeconds) ? 0 : Math.Max(0, aw.RemainingSeconds),
+                };
+                foreach (int idx in aw.Members)
+                {
+                    if (idx < 0 || idx >= g.Adventurers.Count) continue;
+                    var member = g.Adventurers[idx];
+                    if (awayAssigned.Add(member)) party.Members.Add(member);
+                }
+                if (party.Members.Count > 0) g.Away.Add(party);
+            }
             // A clock the save cannot back (only a hand-edited one) is pulled into the day; an unknown policy is the cautious one.
             g.Day = Math.Max(0, d.Day);
             g.DayTime = double.IsNaN(d.DayTime) ? 0 : Math.Clamp(d.DayTime, 0, Guild.DaySeconds * 0.99);
             g.ReceptionistDismissed = d.ReceptionistDismissed;
+            g.ShopkeeperHired = (d.ShopkeeperHired ?? false) && g.BuiltCount(Building.ShopCounter) > 0;
             g.Policy = Enum.IsDefined(typeof(ReceptionPolicy), d.Policy) ? d.Policy : ReceptionPolicy.Cautious;
             foreach (var s in d.Storage ?? new List<WeaponData>()) g.Storage.Add(Of(s));
+            foreach (var o in d.SaleList ?? new List<SaleOfferData>())
+            {
+                var w = Of(o?.Weapon);
+                if (w != null && o.Price >= 1) g.SaleList.Add(new SaleOffer { Weapon = w, Price = o.Price });
+            }
             // Relations pointing at no one (only a hand-edited save) are dropped; a rank the save cannot back is clamped.
             foreach (var r in d.Relations ?? new List<RelationData>())
                 if (r != null && r.A >= 0 && r.B >= 0 && r.A < g.Adventurers.Count && r.B < g.Adventurers.Count)
                     g.SetAffinity(g.Adventurers[r.A], g.Adventurers[r.B], r.Affinity);
+            foreach (var c in d.Couples ?? new List<CoupleData>())
+                if (c != null && c.A >= 0 && c.B >= 0 && c.A < g.Adventurers.Count && c.B < g.Adventurers.Count && c.A != c.B)
+                    g.SetCouple(g.Adventurers[c.A], g.Adventurers[c.B]);
             g.Rank = (Rank)Math.Clamp((int)d.GuildRank, (int)Rank.F, (int)Rank.S);
             g.Earn(Math.Max(0, d.Reputation)); // also catches up a rank the reputation already earned
             foreach (var deed in d.Deeds ?? new List<DeedData>())
@@ -322,17 +564,85 @@ namespace AdventurersGuild.Core
                 if (u != null && !string.IsNullOrEmpty(u.Id) && Enum.IsDefined(typeof(ResourceUse), u.Use) && u.Use != ResourceUse.Crown) g.Uses[u.Id] = u.Use;
             g.SetBuyShare(d.BuyShare ?? Guild.DefaultBuyShare);
             g.SetShopMarkup(d.ShopMarkup ?? Guild.DefaultShopMarkup);
+            g.SetWeaponBuyShare(d.WeaponBuyShare ?? Guild.DefaultWeaponBuyShare);
+            g.SetWeaponBuyMinRarity((Rarity)(d.WeaponBuyMinRarity ?? (int)Guild.DefaultWeaponBuyMinRarity));
+            g.BuyTopWeapons = d.BuyTopWeapons ?? false;
             g.Seed = d.MarketSeed;
             g.SetPlotPrice(d.PlotPrice > 0 ? d.PlotPrice : Guild.DefaultPlotPrice); // 0: a save written from code without it
+            if (d.BusinessPlots != null)
+                foreach (int id in d.BusinessPlots)
+                    if (id >= 0) g.SetPlotUse(id, true);
             foreach (var h in d.Homes ?? new List<HomeData>())
-                if (h != null && h.Owner >= 0 && h.Owner < g.Adventurers.Count && h.Plot >= 0 && Enum.IsDefined(typeof(HomeStage), h.Stage)
-                    && !g.PlotTaken(h.Plot) && g.HomeOf(g.Adventurers[h.Owner]) == null)
-                    g.Homes.Add(new Home { Owner = g.Adventurers[h.Owner], Plot = h.Plot, Stage = h.Stage, Building = h.Building && h.Stage < HomeStage.Manor, Seed = h.Seed });
+            {
+                if (h == null || h.Plot < 0 || !Enum.IsDefined(typeof(HomeStage), h.Stage) || g.PlotTaken(h.Plot)) continue;
+                if (h.ForSale && h.Owner < 0)
+                    g.Homes.Add(new Home { Owner = null, Plot = h.Plot, Stage = h.Stage, Building = false, Seed = h.Seed, ForSale = true });
+                else if (!h.ForSale && h.Owner >= 0 && h.Owner < g.Adventurers.Count)
+                {
+                    var owner = g.Adventurers[h.Owner];
+                    if (h.IsShop ? g.ShopOf(owner) != null : g.HomeOf(owner) != null) continue;
+                    var home = new Home
+                    {
+                        Owner = owner, Plot = h.Plot,
+                        Stage = h.IsShop ? HomeStage.Plot : h.Stage,
+                        Building = !h.IsShop && h.Building && h.Stage < HomeStage.Manor,
+                        Seed = h.Seed, IsShop = h.IsShop,
+                        Trade = h.IsShop ? (Enum.IsDefined(typeof(Trade), h.Trade) ? h.Trade : Guild.TradeOf(owner.Name)) : Trade.Apothecary,
+                        Owed = h.IsShop ? Math.Max(0, h.Owed) : 0,
+                    };
+                    if (h.IsShop)
+                    {
+                        Units(h.ShopStock, home.ShopStock);
+                        Units(h.ShopForSale, home.ShopForSale);
+                    }
+                    else
+                        Units(h.Chest, home.Chest);
+                    foreach (var wd in h.Weapons ?? new List<WeaponData>())
+                    {
+                        var w = Of(wd);
+                        if (w != null) home.Weapons.Add(w);
+                    }
+                    if (h.IsShop)
+                        foreach (var wd in h.Scrap ?? new List<WeaponData>())
+                        {
+                            var w = Of(wd);
+                            if (w != null) home.Scrap.Add(w);
+                        }
+                    g.Homes.Add(home);
+                }
+            }
+            if (d.Version < 21 || d.NeedsSaleListMigration)
+                foreach (var home in g.Homes)
+                    if (home.IsShop) g.RefillSaleList(home);
+            foreach (var dd in d.DungeonDanger ?? new List<DangerData>())
+                if (dd != null && Enum.IsDefined(typeof(Rank), dd.Rank) && !double.IsNaN(dd.Multiplier) && dd.Multiplier >= 1.0)
+                    g.DungeonDanger[dd.Rank] = Math.Min(Guild.MaxDungeonDanger, dd.Multiplier);
+            if (d.WeatherToday != null)
+            {
+                double cover = double.IsNaN(d.WeatherToday.Cover) ? 0 : Math.Clamp(d.WeatherToday.Cover, 0, 1);
+                double frontHour = double.IsNaN(d.WeatherToday.FrontHour) ? 0 : Math.Clamp(d.WeatherToday.FrontHour, 0, 24);
+                double rainHour = double.IsNaN(d.WeatherToday.RainHour) ? frontHour : Math.Clamp(d.WeatherToday.RainHour, frontHour, 24);
+                double rainEndHour = double.IsNaN(d.WeatherToday.RainEndHour) ? rainHour : Math.Clamp(d.WeatherToday.RainEndHour, rainHour, 24);
+                g.WeatherToday = new WeatherDay
+                {
+                    Cover = cover, Front = d.WeatherToday.Front,
+                    FrontHour = frontHour, RainHour = rainHour, RainEndHour = rainEndHour,
+                    Rains = d.WeatherToday.Rains, Storm = d.WeatherToday.Storm, Fog = d.WeatherToday.Fog,
+                };
+            }
+            foreach (var e in d.Events ?? new List<PriceEventData>())
+                if (e != null && !string.IsNullOrEmpty(e.Kind) && !string.IsNullOrEmpty(e.ResourceId)
+                    && !double.IsNaN(e.Multiplier) && e.Multiplier > 0)
+                    g.Events.Add(new PriceEvent
+                    {
+                        Kind = e.Kind, ResourceId = e.ResourceId, Multiplier = e.Multiplier,
+                        EndDay = e.EndDay, Wanted = Math.Max(0, e.Wanted), Delivered = Math.Max(0, e.Delivered),
+                    });
             return g;
         }
 
         // The saved guild, or null to start a new one. A save that cannot be read is set aside, never overwritten.
-        public static Guild Load(ISaveRepository repository, Action<string> warn, out SaveData data)
+        public static Guild Load(ISaveRepository repository, Action<string> warn, out SaveData data, NarrativeData story = null)
         {
             data = null;
             string json = repository.Read();
@@ -340,7 +650,7 @@ namespace AdventurersGuild.Core
             try
             {
                 data = Read(json);
-                return Restore(data);
+                return Restore(data, story);
             }
             catch (Exception e)
             {
@@ -373,6 +683,10 @@ namespace AdventurersGuild.Core
         }
 
         static MissionData Of(Mission m) =>
-            new MissionData { Name = m.Name, Rank = m.Rank, IsDungeon = m.IsDungeon, Reward = m.Reward, Difficulty = m.Difficulty, IsAscension = m.IsAscension, PostedDay = m.PostedDay, Night = m.Night };
+            new MissionData { Name = m.Name, Rank = m.Rank, IsDungeon = m.IsDungeon, Reward = m.Reward, Difficulty = m.Difficulty, IsAscension = m.IsAscension, PostedDay = m.PostedDay, Night = m.Night, BloodMoon = m.BloodMoon, Gathers = m.Gathers };
+
+        static Mission Of(MissionData m) =>
+            new Mission(m.Name ?? "?", m.Rank, m.IsDungeon, m.Reward, m.Difficulty == 0 ? 1 : m.Difficulty)
+                { IsAscension = m.IsAscension, PostedDay = Math.Max(0, m.PostedDay), Night = m.Night, BloodMoon = m.BloodMoon, Gathers = m.Gathers };
     }
 }

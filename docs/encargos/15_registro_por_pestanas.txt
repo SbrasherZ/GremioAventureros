@@ -1,0 +1,21 @@
+TASK 15: activity log with tabs, to follow what up to 100 NPCs do
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small: no refactors beyond what is listed.
+
+Read only:
+- Juego/Assets/Scripts/Game/GuildBootstrap.cs: the log field (line 25), Log (near line 731), OnGUI and DrawReports / DrawWall (lines 738-860), and how keys toggle the panels showReports, showWall, showTown (search for those names).
+- Search every call of Log( in Juego/Assets/Scripts/Game (about 46 calls in GuildBootstrap*.cs) and LogLinesForTest / Logged in Juego/Assets/Tests.
+
+Today there is one flat list of strings shown small at the bottom of the left panel. The author cannot follow many NPCs with it.
+
+What to build:
+1. Core (new file Juego/Assets/Scripts/Core/ActivityLog.cs, no Unity types): enum LogTab { Adventures, Needs, Social, Deaths, Sales, Town }, a LogEntry (Tab, Day, Hour, Actor name or null, Text) and a class ActivityLog with Add, a per-tab cap (named constant, 300 per tab, oldest dropped) and a query: entries of a tab, newest first, optionally only one actor.
+2. GuildBootstrap.Log gains optional parameters: Log(string line, LogTab tab = LogTab.Adventures, Adventurer actor = null). Keep the Logged event and LogLinesForTest working exactly as now (tests depend on them). Go through the existing Log calls and give each the right tab and actor: mission departures, results and loot -> Adventures; plot purchases, building stages, prices, plot use -> Town; items bought or sold by the guild, display cases -> Sales. Needs, Social and Deaths stay empty for now: later tasks write to them.
+3. The log is not saved to disk. Do not change the save format.
+4. UI (IMGUI, same style as the other panels). Key G opens and closes the log panel (check that G is free; if not pick a free key and say which). While it is open the panel is wider (about 620 px) and replaces the adventurer list like DrawTown does. It shows: a row of tab buttons with the Spanish names Aventuras, Comida y bebida, Social, Muertes, Ventas, Poblado and the entry count of each; then the entries of the selected tab, newest first, in a scroll view, each as [Dia D HH:MM] Actor: text with font size 15. Keys 1-6 or Left/Right arrows switch tabs so it works without the mouse. While the panel is open the cursor is unlocked and visible and the camera does not turn (see how other panels or the chat field handle the cursor; if none do, add the smallest thing that works and restore the lock on close). Clicking an actor name filters the tab to that actor; a button Todos clears the filter. Names of constants for sizes.
+5. When the log panel is closed, keep showing the last few lines (named constant, 6) at the bottom of the left panel as today, so nothing is lost at a glance.
+6. The adventurer list in the left panel (one label per adventurer) will not fit 100 NPCs: put it in a scroll view with a fixed height.
+7. Add the key to the help bar at the bottom of the screen.
+8. Tests (EditMode, new file Juego/Assets/Tests/ActivityLogTests.cs): cap per tab drops the oldest, query is newest first, actor filter, tabs are independent.
+
+Final report, short: files touched, key chosen, constants added, which Log calls went to which tab (counts), anything not finished.

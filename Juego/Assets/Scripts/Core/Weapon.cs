@@ -160,8 +160,33 @@ namespace AdventurersGuild.Core
         public int Damage;
         public readonly List<(int type, int value)> Effects = new List<(int, int)>(); // type: index 0..EffectCount-1
         public int? Passive, Active;  // index 0..PassiveCount-1 / 0..ActiveCount-1; null if none
-        public int EstimatedValue;    // real value; the player does not see it
+        public int EstimatedValue;    // raw power score; the player does not see it
         public int? AppraisedValue;   // what the appraiser said; null if nobody appraised it
+        public int Value => WeaponValue.Base(this);
+    }
+
+    // Economic value of a weapon in copper: rarity power x drop rarity x clamped quality against the rarity's raw median.
+    public static class WeaponValue
+    {
+        public const int BaseCopper = 80;
+        public const double QualityMin = 0.5, QualityMax = 2;
+        public static readonly double[] Power = { 1, 5, 15, 40, 100, 200 };
+        public static readonly double[] DropRarity = { 1, 1.5, 2.6, 7.5, 125, 225 }; // Legendary 125 (author): about 100 gold, not 20
+        public static readonly double[] RawMedian = { 60, 490, 1950, 5900, 13900, 22400 };
+
+        public static double RarityMedian(Rarity rarity)
+        {
+            int r = Math.Clamp((int)rarity, 0, Power.Length - 1);
+            return BaseCopper * Power[r] * DropRarity[r];
+        }
+
+        public static int Base(Weapon w)
+        {
+            if (w == null) return 0;
+            int r = Math.Clamp((int)w.Rarity, 0, Power.Length - 1);
+            double quality = Math.Clamp(w.EstimatedValue / RawMedian[r], QualityMin, QualityMax);
+            return Math.Max(1, (int)Math.Round(RarityMedian(w.Rarity) * quality));
+        }
     }
 
     // A weapon comes from its family and two seeds: the blueprint seed fixes rarity, material, shape and which effects it has;
@@ -174,10 +199,42 @@ namespace AdventurersGuild.Core
         static readonly string[] SyllablesA = { "Val", "Kar", "Eld", "Mor", "Syl", "Dra", "Ast", "Fen" };
         static readonly string[] SyllablesB = { "dris", "gath", "ion", "wen", "thar", "mir", "ael", "zor" };
 
+        public const int RarityRollScale = 1000;
+
         // Per rarity: cumulative cap out of 1000, chance of passive and of active. Number of effects = rarity.
         static readonly int[] RarityCap = { 600, 850, 950, 990, 999, 1000 };
         static readonly double[] PassiveChance = { 0, 0, 0.3, 0.6, 1, 1 };
         static readonly double[] ActiveChance = { 0, 0, 0, 0.3, 0.7, 1 };
+
+        // Per-rank rarity chances out of RarityRollScale (Common, Uncommon, Rare, Epic, Legendary, Mythic).
+        public static readonly int[] RankFRarityChances = { 750, 220, 30, 0, 0, 0 };
+        public static readonly int[] RankERarityChances = { 680, 250, 60, 10, 0, 0 };
+        public static readonly int[] RankDRarityChances = { 550, 300, 119, 30, 1, 0 };
+        public static readonly int[] RankCRarityChances = { 500, 300, 150, 45, 5, 0 };
+        public static readonly int[] HighRankRarityChances = { 450, 300, 170, 60, 18, 2 };
+
+        public static IReadOnlyList<int> RarityChancesFor(Rank missionRank) => missionRank switch
+        {
+            Rank.F => RankFRarityChances,
+            Rank.E => RankERarityChances,
+            Rank.D => RankDRarityChances,
+            Rank.C => RankCRarityChances,
+            _ => HighRankRarityChances,
+        };
+
+        // Rolls a weapon rarity from the mission rank's cumulative table out of RarityRollScale.
+        public static Rarity RollRarity(Rank missionRank, Random rng)
+        {
+            var chances = RarityChancesFor(missionRank);
+            int roll = rng.Next(RarityRollScale);
+            int cumulative = 0;
+            for (int i = 0; i < chances.Count; i++)
+            {
+                cumulative += chances[i];
+                if (roll < cumulative) return (Rarity)i;
+            }
+            return Rarity.Common;
+        }
 
         // Rolls the family's shape and type; returns the damage multiplier from its size.
         delegate double Shaper(Weapon w, Random shape);

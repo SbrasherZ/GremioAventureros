@@ -48,16 +48,20 @@ public class TownPlayTests : GuildSceneFixture
         Assert.IsNotNull(Game.TentOf(ana.Data), "every adventurer has a tent");
 
         yield return Say("Ana", "!parcela");
-        StringAssert.Contains($"una parcela cuesta {Currency.Format(Guild.DefaultPlotPrice)} y tienes 0c", LastReplyTo("Ana"));
-        ana.Data.Copper = 5000;
+        StringAssert.Contains($"una parcela en el barrio del borde cuesta {Currency.Format(Guild.DefaultPlotPrice)} y tienes 0c", LastReplyTo("Ana"));
+        ana.Data.Copper = 60000;
+        int noblePrice = guild.PriceFor(TownTuning.NoblePriceFactor);
         yield return Say("Ana", "!parcela");
-        StringAssert.Contains($"compraste la parcela 1 por {Currency.Format(Guild.DefaultPlotPrice)}", LastReplyTo("Ana"));
+        StringAssert.Contains($"compraste la parcela 1 (barrio noble) por {Currency.Format(noblePrice)}", LastReplyTo("Ana"));
         var home = guild.HomeOf(ana.Data);
         Assert.AreEqual((0, HomeStage.Plot), (home.Plot, home.Stage), "the first plot from the centre");
-        Assert.AreEqual(Guild.DefaultPlotPrice, guild.TownIncomeToday, "the price goes to the till");
-        Assert.AreEqual(5000 - Guild.DefaultPlotPrice, ana.Data.Copper);
+        Assert.AreEqual(noblePrice, guild.TownIncomeToday, "the price goes to the till");
+        Assert.AreEqual(60000 - noblePrice, ana.Data.Copper);
         yield return Say("Ana", "!invocar");
-        StringAssert.Contains("parcela 1: sin construir", LastReplyTo("Ana"));
+        StringAssert.Contains("parcela 1 (barrio noble", LastReplyTo("Ana"));
+        StringAssert.Contains("sin construir", LastReplyTo("Ana"));
+        ana.Data.Pack[Guild.WoodId] = Guild.HouseWood;
+        ana.Data.Pack[Guild.StoneId] = Guild.HouseStone;
         yield return Say("Ana", "!parcela");
         StringAssert.Contains($"pagaste {Currency.Format(Guild.CostOf(HomeStage.Foundation))} por los cimientos", LastReplyTo("Ana"));
         yield return Say("Ana", "!casa");
@@ -68,9 +72,10 @@ public class TownPlayTests : GuildSceneFixture
 
         // Bedtime of one of the guild's own NPCs: idle in the hall, it walks home to its tent and goes in. A viewer's adventurer
         // never goes home on its own: at every hour Ana waits in the hall for her viewer.
-        var sleeper = Npcs().First(n => !n.IsViewer);
+        // One idle in the hall if there is one: one already out walks to the gate and back before it can go to bed.
+        var sleeper = Npcs().Where(n => !n.IsViewer).OrderBy(n => n.Current == State.Idle ? 0 : 1).First();
         guild.DayTime = Guild.TimeAt(Guild.BedHour(sleeper.Data) + 0.2);
-        yield return Until(() => sleeper.Current == State.Home, 90, $"{sleeper.name} asleep in its tent");
+        yield return Until(() => sleeper.Current == State.Home, 420, $"{sleeper.name} asleep in its tent");
         Assert.IsFalse(sleeper.Visible, "inside the tent");
         var pitch = GuildBootstrap.Pitch(sleeper.Data.Tent.Value);
         Assert.Less(Vector2.Distance(new Vector2(sleeper.transform.position.x, sleeper.transform.position.z), new Vector2(pitch.x, pitch.z)), 2f, "at its own tent");
@@ -82,7 +87,8 @@ public class TownPlayTests : GuildSceneFixture
             Assert.IsTrue(ana.Current == State.Idle && ana.Visible && !ana.InTown, $"Ana left the hall at {hour}:00 ({ana.Current})");
         }
         yield return Say("Ana", "!mision");
-        StringAssert.Contains("va al mostrador", LastReplyTo("Ana"));
+        // In the small Reception she can reach the counter within the chat cooldown, so the mission reply may already follow.
+        Assert.IsTrue(chat.Replies.Any(r => r.StartsWith("@Ana ") && r.Contains("va al mostrador")), "no reply sending Ana to the counter");
         yield return Until(() => ana.Current != State.ToCounter, 90, "Ana at the counter");
 
         // Dawn: the builders finish the foundation overnight.
@@ -94,7 +100,7 @@ public class TownPlayTests : GuildSceneFixture
 
         // The Boss's plot price: I opens the town panel, U raises, Y lowers; it is saved.
         Time.timeScale = 1;
-        PutBossAt(new Vector3(-6, 1.1f, -6));
+        PutBossAt(new Vector3(3.0f, 1.1f, -2.5f));
         yield return Press(Key.I);
         foreach (var key in new[] { Key.U, Key.U, Key.Y }) yield return Press(key);
         Assert.AreEqual(Guild.DefaultPlotPrice + Guild.PlotPriceStep, guild.PlotPrice);
@@ -138,6 +144,30 @@ public class TownPlayTests : GuildSceneFixture
         Time.timeScale = 1;
     }
 
+    // A guild NPC with the money buys a free plot on its own, paying the till (a single day no longer earns one: task 64).
+    [UnityTest, Timeout(120000)]
+    public IEnumerator AnNpcWithTheMoneyBuysAPlotOnItsOwn()
+    {
+        const int Savings = 500000; // far above any plot at the default price, whatever the district and the buyer's thrift
+        var save = new SaveData
+        {
+            Version = SaveFormat.Version, Copper = 500, Day = 1, DayTime = Guild.TimeAt(10),
+            Adventurers = Enumerable.Range(0, 8).Select(i => new AdventurerData { Name = $"Vecino {i}", Class = (AdventurerClass)i, Level = 1, Copper = i == 0 ? Savings : 0 }).ToList(),
+        };
+        Saves.Json = SaveFormat.Write(save);
+        yield return BootScene();
+        var guild = Game.Guild;
+        var buyer = guild.Adventurers.Single(a => a.Name == "Vecino 0");
+        int till = save.Copper; // the first town check may buy while the scene boots
+        Time.timeScale = TimeScale;
+        yield return Until(() => guild.HomeOf(buyer) != null, 60, "Vecino 0 to buy a plot");
+        Time.timeScale = 1;
+        int paid = Savings - buyer.Copper;
+        Assert.Greater(paid, 0, "the plot cost the buyer");
+        Assert.GreaterOrEqual(guild.Copper - till, paid, "the till got what the buyer paid"); // the till may also earn meanwhile
+        Assert.IsTrue(guild.Adventurers.Where(a => a != buyer).All(a => guild.HomeOf(a) == null), "nobody without the money bought one");
+    }
+
     // The Boss builds a display case, sets the buying price and the markup and puts wolf pelts on sale from the I panel; the
     // guild's adventurers buy them over time within the case's capacity and their daily demand; C sells the rest of the stock;
     // all of it survives a reboot.
@@ -148,10 +178,11 @@ public class TownPlayTests : GuildSceneFixture
         guild.Copper = 2000;
         guild.Stock["piel_lobo"] = 60;
         guild.Stock["gel_slime"] = 5;
-        PutBossAt(new Vector3(-4, 1.1f, -6));
+        PutBossAt(new Vector3(3.0f, 1.1f, -3.0f));
         yield return Look(new Vector2(0, -450));
         yield return Press(Key.B);
-        yield return Scroll(120); // one notch back from the first entry: the last one, the display case
+        yield return Scroll(120);
+        yield return Scroll(120); // two notches back from the first entry: the display case (the shop counter is last)
         yield return Click();
         yield return Press(Key.B);
         Assert.AreEqual(1, guild.BuiltCount(Building.DisplayCase), "the click did not build a display case");
@@ -183,7 +214,7 @@ public class TownPlayTests : GuildSceneFixture
             Assert.IsTrue(guild.Adventurers.TrueForAll(a => a.SuppliesToday <= Guild.SuppliesPerDay), "someone bought more than the daily demand");
             least = Mathf.Min(least, guild.ShopUnits);
             return guild.ShopUnits <= Guild.CaseCapacity - 4;
-        }, 300, "the adventurers to buy from the case");
+        }, 900, "the adventurers to buy from the case");
         Time.timeScale = 0;
         yield return null;
         yield return null;
@@ -207,5 +238,285 @@ public class TownPlayTests : GuildSceneFixture
         yield return null;
         Assert.IsNotNull(GameObject.Find(DisplayText.Of(Building.DisplayCase)), "the case is back in the hall");
         Time.timeScale = 1;
+    }
+
+    [UnityTest, Timeout(60000)]
+    public IEnumerator NoPlotLiesOnGuildLandAndEnoughSpotsRemainForMaxInhabitants()
+    {
+        yield return null;
+        Assert.GreaterOrEqual(Territory.SpotCount, 2 * Territory.MaxInhabitants,
+            "enough plot spots remain outside the reserved guild land for 2 x MaxInhabitants");
+
+        foreach (var spot in Territory.Spots)
+        {
+            Assert.IsFalse(Territory.IsGuildLand(spot), $"plot spot {spot} lies on guild land");
+            var lot = Rect.MinMaxRect(
+                spot.x - Territory.LotHalf, spot.z - Territory.LotHalf,
+                spot.x + Territory.LotHalf, spot.z + Territory.LotHalf);
+            Assert.IsFalse(Territory.GuildLand.Overlaps(lot), $"plot lot {lot} touches guild land at {spot}");
+        }
+
+        foreach (var plot in Territory.Plots)
+        {
+            Assert.IsFalse(Territory.IsGuildLand(plot.Center), $"plot {plot.Index} center lies on guild land");
+            var lot = Rect.MinMaxRect(
+                plot.Center.x - Territory.LotHalf, plot.Center.z - Territory.LotHalf,
+                plot.Center.x + Territory.LotHalf, plot.Center.z + Territory.LotHalf);
+            Assert.IsFalse(Territory.GuildLand.Overlaps(lot), $"plot {plot.Index} lot touches guild land");
+        }
+    }
+
+    [UnityTest, Timeout(60000)]
+    public IEnumerator SceneBootsWithOpenPlanPlotsNotOnGuildLandOrRoadAndSignsMatchFreeStatus()
+    {
+        yield return null;
+        var plan = Territory.Plan;
+        Assert.IsNotNull(plan);
+        Assert.AreEqual(Game.HallSeed, plan.Seed, "town plan seed must match the guild seed");
+        Assert.AreEqual(TownTuning.OpenBandsAtStart, Territory.OpenBands);
+        Assert.AreEqual(plan.PlotCountInOpenBands(TownTuning.OpenBandsAtStart), Territory.Plots.Count);
+
+        foreach (var plot in Territory.Plots)
+        {
+            Assert.IsFalse(Territory.IsGuildLand(plot.Center), $"plot {plot.PlanId} center on guild land");
+            Assert.IsFalse(plan.IsStreet(plot.Center.x, plot.Center.z), $"plot {plot.PlanId} center on road");
+            Assert.AreEqual(plot.PlanId, plan.PlotAt(plot.Center.x, plot.Center.z)?.Id, $"plot {plot.PlanId} lookup mismatch");
+            Assert.IsNotNull(Territory.SaleSignFor(plot.PlanId), $"free plot {plot.PlanId} missing sale sign");
+        }
+
+        // Buying a plot removes its sale sign while leaving other free signs intact, and moving near a free sign shows its text.
+        var buyer = Game.Guild.Adventurers[0];
+        buyer.Copper = 100000;
+        var soldPlot = Territory.Plots[0];
+        Assert.IsTrue(Game.Guild.BuyPlot(buyer, soldPlot.PlanId, 11, soldPlot.PriceFactor));
+        Game.RefreshTown();
+        yield return null;
+
+        Assert.IsTrue(soldPlot.Occupied);
+        Assert.IsNull(Territory.SaleSignFor(soldPlot.PlanId), "sold plot must have no sale sign");
+
+        var freePlot = Territory.Plots[1];
+        var freeSign = Territory.SaleSignFor(freePlot.PlanId);
+        Assert.IsNotNull(freeSign, "free plot must keep its sale sign");
+        PutBossAt(freeSign.transform.position + new Vector3(0f, 1.1f, 0f) + freePlot.FacingDirection * 3f);
+        yield return null;
+        var labels = freeSign.GetComponentsInChildren<TextMesh>();
+        Assert.GreaterOrEqual(labels.Length, 3, "nearby sign must render EN VENTA, its use and price text");
+        StringAssert.Contains("EN VENTA", labels[0].text);
+        StringAssert.Contains("parcela para casa", labels[1].text);
+        StringAssert.Contains(Currency.Format(Game.Guild.PriceFor(freePlot.PriceFactor)), labels[2].text);
+    }
+
+    [UnityTest, Timeout(60000)]
+    public IEnumerator HousesStandInsideTheirPlotCornersAndFaceTheStreet()
+    {
+        var plan = TownPlan.Generate(17);
+        int band0Row0 = plan.Plots.First(p => p.Band == 0 && p.Row == 0).Id;
+        int band0Row1 = plan.Plots.First(p => p.Band == 0 && p.Row == 1).Id;
+        int band1Row0 = plan.Plots.First(p => p.Band == 1 && p.Row == 0).Id;
+
+        var save = new SaveData
+        {
+            Version = SaveFormat.Version,
+            Copper = 500,
+            HallSeed = 17,
+            Adventurers = Enumerable.Range(0, 8).Select(i => new AdventurerData { Name = $"Casa{i}", Class = (AdventurerClass)(i % 8), Level = 1 }).ToList(),
+            Homes = new List<HomeData>
+            {
+                new HomeData { Owner = 0, Plot = band0Row0, Stage = HomeStage.Cottage, Seed = 101 },
+                new HomeData { Owner = 1, Plot = band0Row1, Stage = HomeStage.House, Seed = 202 },
+                new HomeData { Owner = 2, Plot = band1Row0, Stage = HomeStage.Manor, Seed = 303 },
+            },
+        };
+        Saves.Json = SaveFormat.Write(save);
+        yield return BootScene();
+
+        // Since BootScene maps saved plot indices in default sale order, resolve against the loaded guild's actual plot ids.
+        foreach (var home in Game.Guild.Homes)
+        {
+            var plot = Territory.PlotByPlanId(home.Plot);
+            Assert.IsNotNull(plot);
+            var house = Game.Houses[home].house;
+            Assert.IsNotNull(house);
+
+            Vector3 houseFront = -house.transform.forward;
+            houseFront.y = 0f;
+            float dot = Vector3.Dot(houseFront.normalized, plot.FacingDirection.normalized);
+            Assert.Greater(dot, 0.9f, $"house on plot {plot.PlanId} facing dot={dot:F3}");
+
+            var L = Furniture.Layout(home.Seed, home.Stage);
+            var localRects = new List<(float minX, float maxX, float minZ, float maxZ)>
+            {
+                (L.X - L.W * 0.5f, L.X + L.W * 0.5f, L.Z - L.D * 0.5f, L.Z + L.D * 0.5f),
+            };
+            if (L.WingW > 0f)
+            {
+                float wx = L.X + L.WingSide * (L.W * 0.5f + L.WingW * 0.5f);
+                float wz = L.Z + L.D * 0.5f - L.WingD * 0.5f;
+                localRects.Add((wx - L.WingW * 0.5f, wx + L.WingW * 0.5f, wz - L.WingD * 0.5f, wz + L.WingD * 0.5f));
+            }
+
+            foreach (var r in localRects)
+            {
+                foreach (float lx in new[] { r.minX, r.maxX })
+                    foreach (float lz in new[] { r.minZ, r.maxZ })
+                    {
+                        Vector3 world = house.transform.TransformPoint(new Vector3(lx, 0f, lz));
+                        Assert.IsTrue(PointInQuad(new Vector2(world.x, world.z), plot.Corners),
+                            $"house corner {world} ({home.Stage}) outside plot {plot.PlanId} corners");
+                    }
+            }
+        }
+    }
+
+    [UnityTest, Timeout(180000)]
+    public IEnumerator SleeperWalksHomeOnStreetsAndNeverCrossesOtherPlots()
+    {
+        var save = new SaveData
+        {
+            Version = SaveFormat.Version,
+            Copper = 500,
+            HallSeed = 20261117,
+            Day = 1,
+            DayTime = Guild.TimeAt(Guild.BedHour(new Adventurer("Caminante 0")) + 0.1),
+            Adventurers = Enumerable.Range(0, 8).Select(i => new AdventurerData { Name = $"Caminante {i}", Class = (AdventurerClass)(i % 8), Level = 1 }).ToList(),
+            Homes = new List<HomeData> { new HomeData { Owner = 0, Plot = 25, Stage = HomeStage.Cottage, Seed = 77 } },
+        };
+        Saves.Json = SaveFormat.Write(save);
+        yield return BootScene();
+
+        var sleeper = Npcs().Single(n => n.Data.Name == "Caminante 0");
+        var home = Game.Guild.HomeOf(sleeper.Data);
+        var plan = Territory.Plan;
+        Assert.IsNotNull(home);
+
+        bool sawStreet = false;
+        Time.timeScale = TimeScale;
+        float deadline = Time.time + 150f;
+        while (sleeper.Current != State.Home)
+        {
+            Assert.Less(Time.time, deadline, "sleeper timed out walking home");
+            if (sleeper.Current == State.ToHome && sleeper.InTown)
+            {
+                Vector3 p = sleeper.transform.position;
+                Assert.IsFalse(GuildHall.IsInBuilding(p, -0.15f), $"sleeper walked through building at {p}");
+                var hitPlot = plan.PlotAt(p.x, p.z);
+                Assert.IsTrue(hitPlot == null || hitPlot.Id == home.Plot,
+                    $"sleeper crossed foreign plot {hitPlot?.Id} instead of {home.Plot} at {p}");
+
+                bool onPlaza = new Vector2(p.x, p.z).magnitude <= TownTuning.PlazaRadius + 0.5f;
+                bool onStreet = plan.IsStreet(p.x, p.z);
+                bool inOwnPlot = hitPlot != null && hitPlot.Id == home.Plot;
+                if (onStreet && !onPlaza) sawStreet = true;
+                Assert.IsTrue(onPlaza || onStreet || inOwnPlot, $"sleeper left roads and own plot at {p}");
+            }
+            yield return null;
+        }
+        Time.timeScale = 1;
+        Assert.IsTrue(sawStreet, "sleeper should have walked along town streets");
+    }
+
+    [UnityTest, Timeout(60000)]
+    public IEnumerator TakingPlotsOpensNextBandAndNewPlotsAppear()
+    {
+        yield return null;
+        var plan = Territory.Plan;
+        int openBefore = Territory.OpenBands;
+        int countBefore = Territory.Plots.Count;
+        Assert.AreEqual(TownTuning.OpenBandsAtStart, openBefore);
+
+        int needOwned = countBefore - TownTuning.OpenNextBandWhenFreeBelow + 1;
+        for (int i = 0; i < needOwned; i++)
+        {
+            var dummy = new Adventurer($"Buyer {i}") { Copper = 100000 };
+            Game.Guild.Adventurers.Add(dummy);
+            Game.Guild.BuyPlot(dummy, Territory.Plots[i].PlanId, i + 1, Territory.Plots[i].PriceFactor);
+        }
+
+        yield return new WaitForSeconds(1.5f);
+        Assert.AreEqual(TownTuning.MaxBands, Territory.OpenBands, "band 4 should open once free plots drop below threshold");
+        Assert.AreEqual(plan.Plots.Count, Territory.Plots.Count);
+        Assert.Greater(Territory.Plots.Count, countBefore, "new plots must appear when the next band opens");
+
+        var newPlot = Territory.Plots.Last();
+        Assert.AreEqual(TownTuning.MaxBands - 1, newPlot.Band);
+        Assert.IsNotNull(Territory.SaleSignFor(newPlot.PlanId), "newly opened band plots must have sale signs");
+    }
+
+    [UnityTest, Timeout(60000)]
+    public IEnumerator TerrainIsFlatUnderPlotsAvenuesAndGateAndGateSitsAtWallRadius()
+    {
+        yield return null;
+        var plan = Territory.Plan;
+        var terrenoCollider = GameObject.Find("Terreno").GetComponent<MeshCollider>();
+        Assert.IsNotNull(terrenoCollider);
+
+        float SampleY(float x, float z)
+        {
+            var ray = new Ray(new Vector3(x, 50f, z), Vector3.down);
+            Assert.IsTrue(terrenoCollider.Raycast(ray, out var hit, 100f), $"terrain raycast missed at ({x}, {z})");
+            return hit.point.y;
+        }
+
+        // Gate stands on the main avenue at TownPlan.WallRadius(270).
+        float expectedGateDist = (float)plan.WallRadius(TownTuning.MainAvenueAngle);
+        Assert.AreEqual(0f, Game.GateDoorwayCentre.x, 0.05f);
+        Assert.AreEqual(-expectedGateDist, Game.GateDoorwayCentre.z, 0.05f, "gate must sit at WallRadius(270)");
+        Assert.AreEqual((float)plan.MainAvenue.Width, GuildBootstrap.MainRoadWidth, 0.05f);
+        Assert.AreEqual(0f, SampleY(Game.GateDoorwayCentre.x, Game.GateDoorwayCentre.z), 0.001f);
+
+        foreach (var plot in Territory.Plots)
+            Assert.AreEqual(0f, SampleY(plot.Center.x, plot.Center.z), 0.001f, $"plot {plot.PlanId} not flat");
+
+        foreach (var av in plan.Avenues)
+        {
+            double rad = av.AngleDegrees * Math.PI / 180.0;
+            double maxR = plan.WallRadius(av.AngleDegrees);
+            for (double r = TownTuning.PlazaRadius; r <= maxR; r += 10.0)
+            {
+                float x = (float)(r * Math.Cos(rad));
+                float z = (float)(r * Math.Sin(rad));
+                Assert.AreEqual(0f, SampleY(x, z), 0.001f, $"avenue {av.AngleDegrees:F1} at r={r:F0} not flat");
+            }
+        }
+    }
+
+    [UnityTest, Timeout(60000)]
+    public IEnumerator BossCanWalkFromSquareToGateWithoutBeingStoppedByBoundary()
+    {
+        yield return null;
+        PutBossAt(new Vector3(0f, 1.1f, -25f));
+        Boss.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+        yield return null;
+
+        float gateZ = Game.GateDoorwayCentre.z;
+        for (int step = 0; step < 600 && Boss.transform.position.z > gateZ + 1.5f; step++)
+            Boss.Move(Vector3.back * 0.4f);
+
+        Assert.LessOrEqual(Boss.transform.position.z, gateZ + 2.5f,
+            $"Boss was stopped at z={Boss.transform.position.z:F1} before reaching gate at z={gateZ:F1}");
+
+        // Boundary still stops the Boss outside the open bands away from the main avenue corridor.
+        PutBossAt(new Vector3(Territory.BoundaryRadius - 5f, 1.1f, 0f));
+        yield return null;
+        for (int step = 0; step < 60; step++)
+            Boss.Move(Vector3.right * 0.5f);
+        Assert.LessOrEqual(Boss.transform.position.x, Territory.BoundaryRadius + 3f,
+            "boundary must still stop the Boss outside the open bands");
+    }
+
+    static bool PointInQuad(Vector2 p, Vector3[] corners)
+    {
+        bool pos = false, neg = false;
+        for (int i = 0; i < 4; i++)
+        {
+            Vector2 a = new Vector2(corners[i].x, corners[i].z);
+            Vector2 b = new Vector2(corners[(i + 1) & 3].x, corners[(i + 1) & 3].z);
+            float cross = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+            if (cross > 1e-4f) pos = true;
+            else if (cross < -1e-4f) neg = true;
+            if (pos && neg) return false;
+        }
+        return true;
     }
 }

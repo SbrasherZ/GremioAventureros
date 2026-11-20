@@ -393,4 +393,95 @@ public class GuildGateTests : GuildSceneFixture
         yield return Press(Key.E);
         Assert.IsFalse(Game.ReturnSummaryOpen, "E should dismiss the return summary");
     }
+
+    [UnityTest]
+    public IEnumerator TerrainIsFlatUnderRoadAndAroundGateWithTowersAndStubsGrounded()
+    {
+        yield return null;
+        Assert.AreEqual(45f, Territory.GateFlatRadius, 0.001f);
+        Assert.AreEqual(35f, Territory.GateFlatBlend, 0.001f);
+
+        var terrenoCollider = GameObject.Find("Terreno").GetComponent<MeshCollider>();
+        Assert.IsNotNull(terrenoCollider, "Terreno MeshCollider must exist");
+
+        float SampleTerrainY(float x, float z)
+        {
+            var ray = new Ray(new Vector3(x, 50f, z), Vector3.down);
+            Assert.IsTrue(terrenoCollider.Raycast(ray, out var hit, 100f), $"terrain raycast missed at ({x}, {z})");
+            return hit.point.y;
+        }
+
+        Vector3 gate = Game.GateDoorwayCentre;
+        Assert.AreEqual(0f, SampleTerrainY(gate.x, gate.z), 0.001f, "terrain must be y = 0 at the gate");
+
+        // Both gate towers (x = ±5.5 m) and both wall stubs (up to ±13.5 m).
+        float towerX = GuildBootstrap.GateWidth * 0.5f + 2f;
+        foreach (float side in new[] { -1f, 1f })
+        {
+            Assert.AreEqual(0f, SampleTerrainY(side * towerX, gate.z), 0.001f, $"terrain must be y = 0 at tower side {side}");
+            Assert.AreEqual(0f, SampleTerrainY(side * 13.5f, gate.z), 0.001f, $"terrain must be y = 0 at wall stub side {side}");
+        }
+
+        // Along the road centre line every 10 m from MainRoadStartZ to the gate (and past the gate within GateFlatRadius).
+        for (float z = GuildBootstrap.MainRoadStartZ; z >= gate.z - 10f; z -= 10f)
+            Assert.AreEqual(0f, SampleTerrainY(0f, z), 0.001f, $"terrain must be y = 0 along road centre at z = {z:0.0}");
+        Assert.AreEqual(0f, SampleTerrainY(0f, gate.z), 0.001f, "terrain must be y = 0 at gate end of road");
+
+        // Camp pitches and town plots stay flat at y = 0.
+        for (int i = 0; i < GuildBootstrap.Pitches; i++)
+        {
+            Vector3 p = GuildBootstrap.Pitch(i);
+            Assert.AreEqual(0f, SampleTerrainY(p.x, p.z), 0.001f, $"camp pitch {i} must stay flat at y = 0");
+        }
+        foreach (var plot in Territory.Plots)
+            Assert.AreEqual(0f, SampleTerrainY(plot.Center.x, plot.Center.z), 0.001f, $"plot {plot.Index} must stay flat at y = 0");
+    }
+
+    [UnityTest, Timeout(60000)]
+    public IEnumerator DepartingAdventurerStaysVisiblePastDoorVanishesAtGateAndReturnsFromGate()
+    {
+        var npc = Npcs().First(n => n.Current == AdventurerNpc.State.Idle);
+        var mission = Game.Guild.Board.First(m => !m.IsDungeon && Game.Guild.Available(m) && Game.Guild.CanAccept(npc.Data, m));
+        Assert.IsTrue(Game.Guild.Authorize(npc.Data, mission), "expected an acceptable solo mission");
+
+        const float missionDuration = 4f;
+        npc.Depart(mission, missionDuration);
+        Assert.AreEqual(AdventurerNpc.State.ToDoor, npc.Current);
+
+        Time.timeScale = 20f;
+        bool seenPastDoor = false;
+        float deadline = Time.time + 90f;
+        while (npc.Current == AdventurerNpc.State.ToDoor && Time.time < deadline)
+        {
+            if (npc.transform.position.z < GuildHall.EntranceOutside.z - 5f)
+            {
+                Assert.IsTrue(npc.Visible, "departing adventurer must stay visible past the guild door");
+                seenPastDoor = true;
+            }
+            yield return null;
+        }
+
+        Assert.IsTrue(seenPastDoor, "departing adventurer should be observed walking past the guild door");
+        Assert.AreEqual(AdventurerNpc.State.OnMission, npc.Current, "adventurer should enter OnMission after reaching the gate");
+        Assert.IsFalse(npc.Visible, "adventurer must be hidden once on mission at the gate");
+        float distAtHide = Vector2.Distance(
+            new Vector2(npc.transform.position.x, npc.transform.position.z),
+            new Vector2(Game.GateDoorwayCentre.x, Game.GateDoorwayCentre.z));
+        Assert.LessOrEqual(distAtHide, 10f, "adventurer should vanish at the town gate");
+
+        float missionStart = Time.time;
+        deadline = Time.time + 30f;
+        while (npc.Current == AdventurerNpc.State.OnMission && Time.time < deadline)
+            yield return null;
+
+        Assert.GreaterOrEqual(Time.time - missionStart, missionDuration - 0.05f, "mission timer must start counting at the gate");
+        Assert.AreEqual(AdventurerNpc.State.Returning, npc.Current, "adventurer should switch to Returning when mission ends");
+        Assert.IsTrue(npc.Visible, "returning adventurer must become visible immediately");
+        float distAtReturn = Vector2.Distance(
+            new Vector2(npc.transform.position.x, npc.transform.position.z),
+            new Vector2(Game.GateDoorwayCentre.x, Game.GateDoorwayCentre.z));
+        Assert.LessOrEqual(distAtReturn, 10f, "returning adventurer must first show up within 10 m of the gate");
+
+        Time.timeScale = 1f;
+    }
 }

@@ -1,0 +1,20 @@
+TASK 61: adventurers resting in the hall sometimes go for a walk around the town and come back
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small. After changing any signature, search every use. Other sessions edit this tree: touch only what this task needs.
+
+Read only:
+- Juego/Assets/Scripts/Game/AdventurerNpc.cs: the State enum (line 12), the idle walk (lines 50-95), GoHome (search void GoHome), Update from the bedtime check to the end of the walking code (search guild.GoesToBed(this)), InTown, and how ToHome / Returning finish (search case State.ToHome and case State.Returning).
+- Juego/Assets/Scripts/Game/GuildBootstrap.Town.cs: HomeRoute (line 305) and AppendPlazaArc.
+- Juego/Assets/Scripts/Core/TownPlan.cs: RouteToGuild and Plot (search them only).
+- Juego/Assets/Scripts/Game/DisplayText.cs: NpcStateNames (search it).
+- Search: ShopOf, HomeOf, BuyAtShop (where the Game calls it after a mission).
+
+What to build:
+1. Constants in AdventurerNpc: StrollChance = 0.35, StrollStopsMin = 2, StrollStopsMax = 3, StrollPauseMin = 5, StrollPauseMax = 15 (seconds).
+2. When an idle NPC in the hall would go to the counter (wait ran out), it first rolls StrollChance (never a viewer's adventurer, never one prepared for an outing, never at bedtime); on a hit it goes for a walk instead: new state State.Strolling, added at the END of the enum (add its Spanish name paseando por el pueblo at the end of NpcStateNames).
+3. The walk: out by the hall door (GuildHall.Route to EntranceOutside), then 2 or 3 stops picked from: the square (a point on the plaza arc), the front of its own plot or house if it has one, the front of a shop of someone else if any, the front of a random plot. Each route goes through the streets as HomeRoute does: add to GuildBootstrap.Town a public List<Vector3> RouteToPlotFront(int planPlotId) and a public Vector3 PlazaSpot(Random or float angle), reusing HomeRoute's code (move the shared part into a helper, keep HomeRoute working the same). Going from one stop to the next: back along the first one's route to the plaza, then out along the next one's. At each stop it stands still StrollPause seconds, facing the plot or the square. After the last stop it walks back to the hall (to GuildHall.EntrancePoint and into the reception as Returning does) and goes on as an idle NPC that just came back (it goes to the counter next, no second roll).
+4. At a shop stop it may buy as after a mission (call the same Guild method the Game already calls, once per walk).
+5. Breaks: at bedtime it goes home from wherever it is (GoHome must work from the street: build its route from its current position to the nearest point of its walk route back to the plaza, or simply finish the walk back to the hall entrance and then go home; pick the simpler that never walks through plots or the hall). If the Boss calls it for an outing, or a viewer command comes, it cancels the walk the same way an idle walk is cancelled today.
+6. InTown is true while strolling outside (so the hall counters and tests count it as out).
+
+Report at the end, briefly: files changed, constants, how bedtime during a walk works, anything left out.

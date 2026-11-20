@@ -1,0 +1,24 @@
+TASK 21: NPC shops on business plots
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small. After changing any signature, search every use.
+
+Read only:
+- Juego/Assets/Scripts/Core/Guild.Town.cs lines 100-185 (HandIn, SellPack, MerchantBuysPacks) and 248-370 (BusinessPlots, IsBusiness, PriceFor, PickPlotFor, BuyPlot, Homes, BuyComfort, CanComfortablyPay).
+- Juego/Assets/Scripts/Core/TownPlan.cs: TownTuning.PriceFactor(district, business).
+- Juego/Assets/Scripts/Core/Save.cs: how Homes are saved and the version checks.
+- Juego/Assets/Scripts/Game/GuildBootstrap.Town.cs: where guild NPCs pick and buy plots (search PickPlotFor) and where a house is drawn for a Home (search Houses).
+- Juego/Assets/Scripts/Game/Furniture.Town.cs: how a house mesh is built (to add a simpler shop shape next to it).
+
+Today only the Boss marks business plots (key T) and nobody can buy them.
+
+What to build:
+1. Core constants (named, in Guild): ShopMarkupOverPrice = 1.5 (an NPC shop sells at the resource Price times this), ShopOpenChance = 0.25 (chance a guild NPC that can afford a business plot comfortably buys one instead of nothing; never two properties: someone with a home may still open one shop, at most one shop each), ShopBuyChance = 0.3 (chance an NPC buys one unit at a shop after a mission), ShopStockCap = 40 units.
+2. Home gains bool IsShop and a Dictionary<string,int> ShopStock. Guild.PickShopPlotFor(Adventurer, TownPlan) like PickPlotFor but only free business plots, at PriceFor(plot) with the business factor. Guild.BuyShopPlot(a, plotId, seed, factor): money to the till, adds a Home with IsShop true and Stage Plot (the shop needs no stages: it is open as soon as it is bought).
+3. Shop stock: in SellPack, units the guild does not buy (not bought, full stock or no money) go into the owner's shop ShopStock (up to ShopStockCap) instead of staying for the dawn merchant. Keep task 20's rule: building materials the owner needs stay in the pack.
+4. Buying at shops: Guild.BuyAtShop(Adventurer buyer, Random rng): with ShopBuyChance, pick a random shop with stock not owned by the buyer, one unit of a random resource there, at Price * ShopMarkupOverPrice if the buyer has the money; money to the shop owner, the unit into the buyer's pack (the dawn merchant takes it as today). Returns (shop owner, resource, price) or null.
+5. Game: guild NPCs consider PickShopPlotFor when they consider plots (same place); Log in LogTab.Town with the actor: abre una tienda en la parcela N por P. After a mission resolves call BuyAtShop for each guild NPC of the party and Log in LogTab.Sales: X compró R en la tienda de Y por P. The shop is drawn as a basic square building with a door facing the street (a simple box with a door gap or a dark door quad, and a small sign with the owner name and Tienda), no interior; use the same placement as the houses on their plot.
+6. Viewer chat and the Boss key T are unchanged.
+7. Save: bump Version by one; save IsShop and ShopStock; older saves: no shops. Add the migration check.
+8. Tests (EditMode, new file Juego/Assets/Tests/ShopTests.cs): an NPC buys a free business plot only, money to the till; unsold loot goes to the owner shop stock up to the cap; BuyAtShop pays the owner the markup price and never buys from own shop; nobody owns two shops; save round trip.
+
+Final report, short: files touched, constants, anything not finished.

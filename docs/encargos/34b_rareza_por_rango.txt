@@ -1,0 +1,23 @@
+TASK 34b: mission loot rarity depends on the mission rank; one-person jobs drop less often
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English. Keep the diff small. After changing any signature, search every use. Balance numbers in named constants.
+
+Read only:
+- Juego/Assets/Scripts/Core/Weapon.cs: WeaponGenerator from its start to the end of Generate (RarityCap and the rarity roll).
+- Juego/Assets/Scripts/Core/Guild.cs: DistributeLoot (search public Weapon DistributeLoot).
+- Search the tests (Juego/Assets/Tests) for DistributeLoot and for Loot / LootRolls traits, and read only those tests.
+
+Today every successful mission, a rank F job included, has 50 % of a weapon drop, and its rarity comes from the flat table RarityCap (0.9 % legendary, 0.1 % mythic) whatever the rank. With many NPCs that gives several legendaries from rank F jobs in 3 days.
+
+What to build:
+1. In WeaponGenerator: public static Rarity RollRarity(Rank missionRank, Random rng) with a cumulative table per rank, out of 1000 (Common, Uncommon, Rare, Epic, Legendary, Mythic):
+   F: 750, 220, 30, 0, 0, 0
+   E: 680, 250, 60, 10, 0, 0
+   D: 550, 300, 119, 30, 1, 0
+   C: 500, 300, 150, 45, 5, 0
+   B, A and S: 450, 300, 170, 60, 18, 2
+   (these are per-rarity chances; store them as named static arrays and build the cumulative roll from them). Leave RarityCap and Generate as they are for every other caller.
+2. DistributeLoot: drop chance JobLootChance = 0.25 for a mission that is not a dungeon, DungeonLootChance = 0.5 for a dungeon (both plus the trait bonus as today, clamped 0..1). Each roll draws the rarity with RollRarity(m.Rank, rng) and passes it as forcedRarity to WeaponGenerator.Generate (the save already stores the rarity, so old and new weapons load the same). Keep the number of rolls, the best-of rule and the trait moments as they are.
+3. EditMode tests in Juego/Assets/Tests/WeaponGeneratorTests.cs: each rank table sums to 1000; with a seeded Random and 20000 rolls rank F never gives Epic or better and rank S gives some Legendary; DistributeLoot on a job drops less often than on a dungeon over many seeded runs. If an existing test assumed the old 50 % for jobs, adjust it and say so in the report.
+
+Report at the end, briefly: files changed, constants, tests added or changed.

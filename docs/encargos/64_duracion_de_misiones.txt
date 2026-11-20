@@ -1,0 +1,27 @@
+TASK 64: missions last game hours or days, and who is out stays out across save and load
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small. After changing any signature, search every use. Balance numbers in named constants. Other sessions edit this tree: touch only what this task needs.
+
+Read only:
+- Juego/Assets/Scripts/Core/Model.cs: class Mission (line 113).
+- Juego/Assets/Scripts/Core/Guild.Day.cs: DaySeconds / HourSeconds (line 40).
+- Juego/Assets/Scripts/Core/Save.cs: Capture (search public static SaveData Capture) and Restore, the version list; read the current Version.
+- Juego/Assets/Scripts/Game/GuildBootstrap.cs: Save (around line 260, inFlight), Approve (Depart with partyDuration), CloseParty (partyDuration), RequestMission (npc.Depart with Random.Range near line 733), the party note time line (search Tiempo: unos), and where NPCs are spawned for loaded adventurers (search where AdventurerNpc is created at boot).
+- Juego/Assets/Scripts/Game/AdventurerNpc.cs: Depart (line 123), the OnMission wait and Return (search State.OnMission and void Return).
+- Search the PlayMode tests (Juego/Assets/Tests/PlayMode) for places that wait for an adventurer to come back from a mission (timeouts, trips, came back).
+
+Today a mission lasts Random.Range(6, 14) real seconds plus the walk; one game hour is HourSeconds (60 real seconds). On save, missions in flight go back on the board and their NPCs load idle in the hall.
+
+What to build:
+1. Core, next to the mission rules: public static double MissionHours(Mission m, Random rng), uniform in a range by kind (named constants, game hours):
+   - gathering (m.Gathers != null): 3 to 5;
+   - job of rank F or E: 3 to 6; job of rank D or C: 24 to 48; job of rank B, A or S: 48 to 72;
+   - dungeon (day or night, any rank): 4 to 8; ascension: 8 to 12.
+   EditMode test: every kind stays in its range over many seeded rolls, and a D job is never shorter than 24 h.
+2. Game: Depart gets the duration from MissionHours times Guild.HourSeconds (for solo jobs in RequestMission and for parties in CloseParty / Approve; the Boss's own outing keeps its 60 s). The duration covers the trip there and back: keep the walk to the gate, then the NPC is away (hidden, OnMission) for the rest.
+3. Party note: Tiempo: vuelven en unas {h} h when under 24 h, otherwise vuelven en {d} días (round to whole days; 1 día). Use the party's rolled duration.
+4. Save who is out: SaveData gets a list of away parties {mission data, member indices, remaining seconds}. Capture writes each mission in flight once with its members and what is left of their wait (do NOT put it back on the board any more). Restore keeps them; when the guild boots, the members' NPCs start away (OnMission, hidden, InTown as for an NPC that left by the gate) with that wait, and come back through the gate as usual. Bump the version; older saves keep today's behaviour (their in-flight missions were already put on the board). Test in SaveTests: an away party with 3600 s left survives save and load with its members and time.
+5. Hunger and thirst keep draining while away as today (check they do; if NPCs away do not eat, leave it and say so).
+6. PlayMode tests that wait for a return within a fixed time: raise those timeouts so a rank F job (up to 6 game hours = 360 s of game time) fits, or make them use a gathering or F job; list each one you changed and why.
+
+Report at the end, briefly: files changed, constants, save version, tests added and changed, anything left out.

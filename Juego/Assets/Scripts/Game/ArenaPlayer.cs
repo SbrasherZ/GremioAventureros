@@ -334,7 +334,7 @@ public sealed class ArenaPlayer : MonoBehaviour
 
     void Look(Mouse mouse)
     {
-        Vector2 turn = mouse.delta.ReadValue() * Sensitivity;
+        Vector2 turn = mouse.delta.ReadValue() * (Sensitivity * GameSettings.MouseSensitivity);
         TurnRate = turn.x / Mathf.Max(Time.unscaledDeltaTime, 1e-4f);
         PitchRate = turn.y / Mathf.Max(Time.unscaledDeltaTime, 1e-4f);
         yaw += turn.x;

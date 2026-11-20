@@ -243,7 +243,7 @@ namespace AdventurersGuild.Core.Tests
             // Simulates authorizing for an outing while saving with the mission in flight (same as GuildBootstrap.ConfirmOuting).
             Assert.IsTrue(g.Authorize(a, m));
             Assert.IsFalse(g.Board.Contains(m));
-            var json = SaveFormat.Write(SaveFormat.Capture(g, new[] { m }));
+            var json = SaveFormat.Write(SaveFormat.Capture(g, boardRefunds: new[] { m }));
             var loaded = SaveFormat.Restore(SaveFormat.Read(json));
 
             Assert.AreEqual(500, loaded.Copper);

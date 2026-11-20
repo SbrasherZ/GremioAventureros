@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -210,15 +210,15 @@ namespace AdventurersGuild.Core.Tests
         public void AdventurersBuyOnePlotThenPayEachStageWhichTheBuildersFinishAtDawn()
         {
             var g = new Guild { Copper = 100 };
-            var ana = new Adventurer("Ana") { Copper = 5000 };
-            var bram = new Adventurer("Bram") { Copper = 300 };
+            var ana = new Adventurer("Ana") { Copper = 50000 };
+            var bram = new Adventurer("Bram") { Copper = 3000 };
             g.Adventurers.AddRange(new[] { ana, bram });
             Assert.IsTrue(g.BuyPlot(ana, 0, 42));
-            Assert.AreEqual((5000 - Guild.DefaultPlotPrice, 100 + Guild.DefaultPlotPrice, Guild.DefaultPlotPrice), (ana.Copper, g.Copper, g.TownIncomeToday));
+            Assert.AreEqual((50000 - Guild.DefaultPlotPrice, 100 + Guild.DefaultPlotPrice, Guild.DefaultPlotPrice), (ana.Copper, g.Copper, g.TownIncomeToday));
             Assert.IsFalse(g.BuyPlot(ana, 1, 1), "one home plot each");
             Assert.IsFalse(g.BuyPlot(bram, 0, 1), "plot taken");
             Assert.IsFalse(g.BuyPlot(bram, 1, 1), "cannot afford it");
-            g.SetPlotPrice(250);
+            g.SetPlotPrice(2500);
             Assert.IsTrue(g.BuyPlot(bram, 1, 1), "the Boss lowered the price");
             g.SetPlotPrice(1);
             Assert.AreEqual(Guild.MinPlotPrice, g.PlotPrice, "within the bounds");
@@ -226,6 +226,8 @@ namespace AdventurersGuild.Core.Tests
             var home = g.HomeOf(ana);
             Assert.AreEqual((HomeStage.Plot, false), (home.Stage, home.Finished));
             int till = g.Copper, copper = ana.Copper;
+            ana.Pack[Guild.WoodId] = Guild.HouseWood;
+            ana.Pack[Guild.StoneId] = Guild.HouseStone;
             Assert.IsTrue(g.StartBuilding(ana));
             Assert.AreEqual(copper - Guild.CostOf(HomeStage.Foundation), ana.Copper);
             Assert.AreEqual(till + (int)(Guild.CostOf(HomeStage.Foundation) * Guild.ConstructionFee), g.Copper, "the guild keeps its works fee");
@@ -248,6 +250,193 @@ namespace AdventurersGuild.Core.Tests
 
             g.ReleaseHome(bram);
             Assert.IsFalse(g.PlotTaken(1), "someone who leaves gives the plot back");
+        }
+
+        [Test]
+        public void DistrictPricesScaleWithBossPlotPriceAndBuyersPickHighestAffordableFactorThenLowestId()
+        {
+            var plan = TownPlan.Generate(1);
+            var g = new Guild { PlotPrice = 10000 };
+
+            var noble = plan.Plots.First(p => p.District == District.Noble);
+            var middle = plan.Plots.First(p => p.District == District.Middle);
+            var outerOpen = plan.Plots.First(p => p.District == District.Outer && p.Band < TownTuning.OpenBandsAtStart);
+
+            Assert.AreEqual(50000, g.PriceFor(noble));
+            Assert.AreEqual(30000, g.PriceFor(middle));
+            Assert.AreEqual(10000, g.PriceFor(outerOpen));
+
+            g.SetPlotPrice(20000);
+            Assert.AreEqual(100000, g.PriceFor(noble));
+            Assert.AreEqual(60000, g.PriceFor(middle));
+            Assert.AreEqual(20000, g.PriceFor(outerOpen));
+
+            g.SetPlotPrice(10000);
+            // Viewer wallets (comfortably: false -> raw Copper check).
+            var richViewer = new Adventurer("Rica") { ViewerId = "v1", Copper = 60000 };
+            var midViewer = new Adventurer("Media") { ViewerId = "v2", Copper = 40000 };
+            var poorViewer = new Adventurer("Pobre") { ViewerId = "v3", Copper = 12000 };
+            var brokeViewer = new Adventurer("SinNada") { ViewerId = "v4", Copper = 9000 };
+            g.Adventurers.AddRange(new[] { richViewer, midViewer, poorViewer, brokeViewer });
+
+            var pRich = g.PickPlotFor(richViewer, plan, comfortably: false);
+            Assert.IsNotNull(pRich);
+            Assert.AreEqual((District.Noble, noble.Id), (pRich.District, pRich.Id));
+            Assert.IsTrue(g.BuyPlot(richViewer, pRich.Id, 1, pRich.PriceFactor));
+            Assert.AreEqual(60000 - 50000, richViewer.Copper);
+
+            var pMid = g.PickPlotFor(midViewer, plan, comfortably: false);
+            Assert.IsNotNull(pMid);
+            Assert.AreEqual((District.Middle, middle.Id), (pMid.District, pMid.Id));
+            Assert.IsTrue(g.BuyPlot(midViewer, pMid.Id, 2, pMid.PriceFactor));
+            Assert.AreEqual(40000 - 30000, midViewer.Copper);
+
+            var pPoor = g.PickPlotFor(poorViewer, plan, comfortably: false);
+            Assert.IsNotNull(pPoor);
+            Assert.AreEqual((District.Outer, outerOpen.Id), (pPoor.District, pPoor.Id));
+            Assert.IsTrue(g.BuyPlot(poorViewer, pPoor.Id, 3, pPoor.PriceFactor));
+            Assert.AreEqual(12000 - 10000, poorViewer.Copper);
+
+            Assert.IsNull(g.PickPlotFor(brokeViewer, plan, comfortably: false));
+
+            // Tie breaking among equal PriceFactor picks the lowest plan id; NPC rule respects CanComfortablyPay.
+            var richNpc1 = new Adventurer("Aldric") { Traits = new List<string>(), Copper = 80000 }; // >= 50000 * BuyComfort
+            var richNpc2 = new Adventurer("Mira") { Traits = new List<string>(), Copper = 80000 };
+            var midNpc = new Adventurer("Bram") { Traits = new List<string>(), Copper = 50000 }; // >= 30000 * BuyComfort, < 50000 * BuyComfort
+            var poorNpc = new Adventurer("Sen") { Traits = new List<string>(), Copper = (int)(10000 * Guild.BuyComfort) - 1 }; // just short of the comfortable price
+            g.Adventurers.AddRange(new[] { richNpc1, richNpc2, midNpc, poorNpc });
+
+            var npcP1 = g.PickPlotFor(richNpc1, plan, comfortably: true);
+            Assert.AreEqual(District.Noble, npcP1.District);
+            Assert.Greater(npcP1.Id, noble.Id);
+            Assert.IsTrue(g.BuyPlot(richNpc1, npcP1.Id, 4, npcP1.PriceFactor));
+
+            var npcP2 = g.PickPlotFor(richNpc2, plan, comfortably: true);
+            Assert.AreEqual(District.Noble, npcP2.District);
+            Assert.Greater(npcP2.Id, npcP1.Id);
+
+            var npcMid = g.PickPlotFor(midNpc, plan, comfortably: true);
+            Assert.AreEqual(District.Middle, npcMid.District);
+            Assert.Greater(npcMid.Id, middle.Id);
+
+            Assert.IsNull(g.PickPlotFor(poorNpc, plan, comfortably: true));
+        }
+
+        [Test]
+        public void BusinessPlotsPriceHigherRefuseOwnedAndAreSkippedByHouseBuyersAndRoundTripInSaves()
+        {
+            var plan = TownPlan.Generate(1);
+            var g = new Guild { PlotPrice = Guild.DefaultPlotPrice };
+
+            var noble = plan.Plots.First(p => p.District == District.Noble);
+            var middle = plan.Plots.First(p => p.District == District.Middle);
+            var outerOpen = plan.Plots.First(p => p.District == District.Outer && p.Band < TownTuning.OpenBandsAtStart);
+
+            Assert.IsTrue(g.SetPlotUse(noble.Id, true));
+            Assert.IsTrue(g.SetPlotUse(middle.Id, true));
+            Assert.IsTrue(g.SetPlotUse(outerOpen.Id, true));
+            Assert.IsTrue(g.IsBusiness(noble.Id));
+
+            // Business prices for the three districts: 8, 5 and 3 gold at DefaultPlotPrice (10000).
+            Assert.AreEqual(80000, g.PriceFor(noble));
+            Assert.AreEqual(50000, g.PriceFor(middle));
+            Assert.AreEqual(30000, g.PriceFor(outerOpen));
+
+            g.SetPlotPrice(20000);
+            Assert.AreEqual(160000, g.PriceFor(noble));
+            Assert.AreEqual(100000, g.PriceFor(middle));
+            Assert.AreEqual(60000, g.PriceFor(outerOpen));
+            g.SetPlotPrice(Guild.DefaultPlotPrice);
+
+            // SetPlotUse refuses an owned plot (and negative ids).
+            var owner = new Adventurer("Ana") { Copper = 100000 };
+            g.Adventurers.Add(owner);
+            Assert.IsTrue(g.SetPlotUse(noble.Id, false));
+            Assert.IsTrue(g.BuyPlot(owner, noble.Id, 1, noble.PriceFactor));
+            Assert.IsFalse(g.SetPlotUse(noble.Id, true), "owned plot cannot switch to business");
+            Assert.IsFalse(g.IsBusiness(noble.Id));
+            Assert.IsFalse(g.SetPlotUse(-1, true));
+
+            // PickPlotFor skips business plots for both viewers and NPCs.
+            var richViewer = new Adventurer("Rica") { ViewerId = "v1", Copper = 500000 };
+            var richNpc = new Adventurer("Aldric") { Traits = new List<string>(), Copper = 500000 };
+            g.Adventurers.AddRange(new[] { richViewer, richNpc });
+
+            foreach (var p in plan.Plots)
+                if (p.District == District.Noble && !g.PlotTaken(p.Id))
+                    Assert.IsTrue(g.SetPlotUse(p.Id, true));
+
+            var viewerPick = g.PickPlotFor(richViewer, plan, comfortably: false);
+            var npcPick = g.PickPlotFor(richNpc, plan, comfortably: true);
+            Assert.IsNotNull(viewerPick);
+            Assert.IsNotNull(npcPick);
+            Assert.IsFalse(g.IsBusiness(viewerPick.Id));
+            Assert.IsFalse(g.IsBusiness(npcPick.Id));
+            Assert.AreEqual(District.Middle, viewerPick.District);
+            Assert.AreEqual(District.Middle, npcPick.District);
+
+            foreach (var p in plan.Plots)
+                if (p.Band < TownTuning.OpenBandsAtStart && !g.PlotTaken(p.Id))
+                    g.SetPlotUse(p.Id, true);
+            Assert.IsNull(g.PickPlotFor(richViewer, plan, comfortably: false));
+            Assert.IsNull(g.PickPlotFor(richNpc, plan, comfortably: true));
+
+            // BusinessPlots survives a save round trip, and a version 9 save loads with none.
+            var saveGuild = new Guild();
+            Assert.IsTrue(saveGuild.SetPlotUse(middle.Id, true));
+            Assert.IsTrue(saveGuild.SetPlotUse(outerOpen.Id, true));
+            var restored = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(saveGuild))));
+            CollectionAssert.AreEquivalent(new[] { middle.Id, outerOpen.Id }, restored.BusinessPlots);
+            Assert.IsTrue(restored.IsBusiness(middle.Id));
+            Assert.IsTrue(restored.IsBusiness(outerOpen.Id));
+            Assert.IsFalse(restored.IsBusiness(noble.Id));
+
+            var v9 = SaveFormat.Restore(SaveFormat.Read("{\"Version\":9,\"PlotPrice\":10000,\"Adventurers\":[{\"Name\":\"Ana\"}]}"));
+            Assert.IsEmpty(v9.BusinessPlots);
+            Assert.IsFalse(v9.IsBusiness(middle.Id));
+        }
+
+        [Test]
+        public void LegacyPlotMappingIsDeterministicAndGivesDistinctPlots()
+        {
+            foreach (int seed in new[] { 1, 7, 19 })
+            {
+                var planA = TownPlan.Generate(seed);
+                var planB = TownPlan.Generate(seed);
+                var mapped = new List<int>();
+                for (int n = 0; n < 200; n++)
+                {
+                    var a = planA.MapSavedPlot(n);
+                    var b = planB.MapSavedPlot(n);
+                    Assert.IsNotNull(a, $"seed {seed}: saved plot {n} did not map");
+                    Assert.AreEqual(a.Id, b.Id, $"seed {seed}: mapping for {n} must be deterministic");
+                    mapped.Add(a.Id);
+                }
+                Assert.AreEqual(200, mapped.Distinct().Count(), $"seed {seed}: mapped plots must be distinct");
+
+                // Highest PriceFactor first, then lowest Id.
+                for (int i = 1; i < mapped.Count; i++)
+                {
+                    var prev = planA.Plot(mapped[i - 1]);
+                    var curr = planA.Plot(mapped[i]);
+                    Assert.IsTrue(prev.PriceFactor > curr.PriceFactor || (prev.PriceFactor == curr.PriceFactor && prev.Id < curr.Id),
+                        $"seed {seed}: sale order broken at {i}");
+                }
+            }
+
+            // Old save round-trip keeps every owner's mapped plot and house stage.
+            var plan = TownPlan.Generate(5);
+            var save = new SaveData
+            {
+                Version = SaveFormat.Version,
+                Adventurers = Enumerable.Range(0, 5).Select(i => new AdventurerData { Name = $"Vet{i}" }).ToList(),
+                Homes = Enumerable.Range(0, 5).Select(i => new HomeData { Owner = i, Plot = i * 3, Stage = HomeStage.Cottage, Seed = 10 + i }).ToList(),
+            };
+            var guild = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(save)));
+            guild.MapSavedPlots(plan);
+            Assert.AreEqual(5, guild.Homes.Count);
+            Assert.AreEqual(5, guild.Homes.Select(h => h.Plot).Distinct().Count());
+            Assert.IsTrue(guild.Homes.All(h => h.Stage == HomeStage.Cottage && plan.Plot(h.Plot) != null));
         }
 
         [Test]
@@ -280,14 +469,16 @@ namespace AdventurersGuild.Core.Tests
         public void StockHomesTentsAndThePlotPriceSurviveASaveAndOlderSavesMigrate()
         {
             var g = new Guild { Copper = 10, Seed = 1234, Story = RealData() };
-            var a = new Adventurer("Ana") { Copper = 9000, Tent = 3 };
+            var a = new Adventurer("Ana") { Copper = 90000, Tent = 3 };
             var b = new Adventurer("Bram") { Tent = 0 };
             g.Adventurers.AddRange(new[] { a, b });
             g.Stock["piel_lobo"] = 12;
             g.Stock["gel_slime"] = 3;
-            g.SetPlotPrice(1700);
-            g.SetPlotPrice(1700);
+            g.SetPlotPrice(17000);
+            g.SetPlotPrice(17000);
             Assert.IsTrue(g.BuyPlot(a, 4, 777));
+            a.Pack[Guild.WoodId] = Guild.HouseWood;
+            a.Pack[Guild.StoneId] = Guild.HouseStone;
             Assert.IsTrue(g.StartBuilding(a));
             // Version 8: the buying price, the markup, what each resource is for, the cases' goods and what adventurers carry.
             g.SetBuyShare(70);
@@ -296,9 +487,9 @@ namespace AdventurersGuild.Core.Tests
             g.SetUse("hueso_antiguo", ResourceUse.Shop);
             g.Shop["hueso_antiguo"] = 4;
             b.Pack["esporas"] = 2;
-            var r = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g, new Mission[0]))));
+            var r = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g))));
             CollectionAssert.AreEquivalent(g.Stock, r.Stock);
-            Assert.AreEqual((1234, 1700), (r.Seed, r.PlotPrice));
+            Assert.AreEqual((1234, 17000), (r.Seed, r.PlotPrice));
             Assert.AreEqual((70, 40), (r.BuyShare, r.ShopMarkup));
             CollectionAssert.AreEquivalent(g.Uses, r.Uses);
             CollectionAssert.AreEquivalent(g.Shop, r.Shop);
@@ -412,7 +603,9 @@ namespace AdventurersGuild.Core.Tests
                     Assert.Greater(b.size.y, 1.6f, "someone fits inside");
                 }
                 Assert.Greater(tents.Count, 10);
-                Assert.IsNotNull(Make(Furniture.Square(style)).GetComponentInChildren<TextMesh>(), "the signpost has words");
+                Make(Furniture.Square(style)); // the signpost left the square (task 34c): it stands on the main road now
+                var signs = Make(Furniture.RoadSignpost(style)).GetComponentsInChildren<TextMesh>();
+                CollectionAssert.AreEquivalent(new[] { "Gremio", "Portón", "Campamento" }, System.Linq.Enumerable.Select(signs, m => m.text), "the road signpost has its words");
             }
             finally
             {

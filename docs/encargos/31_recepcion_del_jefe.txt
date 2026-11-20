@@ -1,0 +1,39 @@
+TASK 31: the Boss attends the reception: the party asks with a speech bubble, E opens a parchment note with Approve / Wait for one more / Reject, and ignored parties get angry
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small. After changing any signature, search every use. Balance numbers go in named constants.
+
+Read only:
+- Juego/Assets/Scripts/Game/GuildBootstrap.cs: lines 40-60 (party fields), Serve and Approve (from line 389), JoinParty, CloseParty, DisbandParty, UpdateParty (to line 495), ShowBubble / Say (from line 822), and the party block inside OnGUI (search SOLICITUD).
+- Juego/Assets/Scripts/Game/GuildBootstrap.Chat.cs: Retire (from line 102) as the pattern for an NPC that leaves the guild.
+- Juego/Assets/Scripts/Core/Guild.cs: lines 80-145 (EstimateDifficulty, SuccessChance, Power, DeathChance), Pay (line 292) and Defeat (line 311).
+- Juego/Assets/Scripts/Core/Guild.Day.cs: lines 190-215 (ReceptionistDismissed).
+- Juego/Assets/Scripts/Core/Save.cs: the adventurer save data and the version checks (Version is 16).
+- Search, do not read whole files: NewGame in GuildBootstrap.cs, GateExitBeyond and Depart in AdventurerNpc.cs.
+
+Only dungeon parties and ascensions go through the Boss. One-person jobs stay as they are.
+
+What to build:
+1. Core (pure rules, rng injected), in Guild.cs next to SuccessChance:
+   - public static (double success, double fall, double death) Risk(IReadOnlyList<Adventurer> party, Mission m): success = SuccessChance(party, m); fall = (1 - success) times the average over members of the chance Defeat uses before traits (DefeatPerRank times rank gap, clamped 0..1; use a minimum of DefeatFloor = 0.25 so a same-rank dungeon still shows some risk of falling); death = fall times DeathChance for dungeons, 0 otherwise.
+   - public static double Appraise(double value, double precision, Random rng): value plus a uniform error of up to (1 - precision) times AppraisalSpread = 0.5, clamped 0..1. The note shows the three values appraised once, when the party closes.
+   - Guild share: public int GuildShare(Mission m) = contract minus reward, as Pay computes it.
+   - Adventurer gets int Grudges (saved; save version 17, older saves load with 0). const GrudgesToLeave = 3.
+   - New game: the guild starts without receptionist (ReceptionistDismissed = true for a new game only; old saves keep theirs).
+   Add EditMode tests in a new Juego/Assets/Tests/ReceptionTests.cs: Risk keeps success + fall at or below 1 and death = fall times DeathChance for a dungeon, a weaker party gets lower success and higher fall than a stronger one on the same mission, Appraise stays in 0..1 and equals value at precision 1, Grudges survive save and load, an old version 16 save loads with 0.
+2. When the party closes (CloseParty): compute and keep partyRisk (appraised success, fall, death) and partyDuration (move the Random.Range(6f, 14f) from Approve here and use it in Approve). party[0] shows a bubble: Quiero registrarme para «{mission name}» (repeat it every RequestBubbleEvery = 12 s while waiting).
+3. E at the counter with a closed party opens the note instead of approving at once (Q still rejects at once). The note: IMGUI, centered, about 460 wide, parchment colors (light beige background, dark brown text), title Solicitud de grupo, then:
+   - {first member}: «Quiero registrarme para {mission}»
+   - Misión: rango {rank} · paga {reward} a repartir · al gremio le quedan {GuildShare}
+   - Grupo: one line per member: name, rank, level, weapons (main and off hand names or sin arma), hambre {n} %
+   - Tiempo: unos {minutes} min (partyDuration plus the walk, rounded; say aproximado)
+   - Riesgo (tasación {Precision as %}): éxito ~{a} % · caer ~{b} % · morir ~{c} %
+   - Buttons: Aprobar (key E), Esperar a uno más (key R, only if the party is below Mission.MaxParty and not an ascension), Rechazar (key Q), and Esc closes the note without deciding.
+   While the note is open the cursor is free, the player does not move, and the party does not lose patience. Aprobar calls Approve(true). Esperar a uno más reopens the party (partyClosed = false, partySince = now) so one more member can join; it closes again by the existing rules. Rechazar does what Q does today.
+4. Patience instead of the fixed ApprovalTime:
+   - CounterPatience = 60 s counted only while the Boss is at the counter (AtCounter) and the note is closed. When it runs out they get angry: party[0] says ¡Nos ignoró! in a bubble, every member gets Grudges + 1, the party disbands as refused (reputation as today), and each member rests.
+   - AwayPatience = 180 s counted while the Boss is not at the counter. When it runs out they leave calmly to rest with no grudge and no reputation loss (bubble: Volvemos más tarde).
+   - The receptionist, if hired, still reviews when the Boss is away, as today.
+   - A member whose Grudges reaches GrudgesToLeave leaves the guild for good: log {name} deja el gremio harto de esperar, removed like Retire (weapons stay with them, they are not given to storage), the NPC walks to the gate and is destroyed there if AdventurerNpc can walk to the gate easily (search GateExitBeyond); otherwise destroyed at once. The guild fills its capacity as it does after a death.
+5. Replace the old SOLICITUD lines and E aprobar text wherever they still are with the note; the HUD line Grupo esperando en el mostrador shows the patience left of the active counter.
+
+Report at the end, briefly: files changed, constants, save version, tests added, anything left out.

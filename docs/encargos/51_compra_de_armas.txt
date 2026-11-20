@@ -1,0 +1,32 @@
+TASK 51: the guild buys only the loot weapons the Boss wants; the rest goes to the travelling merchant
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small. After changing any signature, search every use. Balance numbers in named constants.
+
+Read only:
+- Juego/Assets/Scripts/Core/Guild.cs: DistributeLoot, the constants above it, CrownBuys and Sell.
+- Juego/Assets/Scripts/Core/Guild.Town.cs: the fields and constants at the top of the partial class (BuyShare, SetBuyShare, PaidForResourcesToday) and AcceptedMarkup.
+- Search Core for PaidForResourcesToday = 0 (the dawn reset) and read those lines.
+- Juego/Assets/Scripts/Core/Save.cs: search BuyShare (the data field, the write line and the read line).
+- Juego/Assets/Scripts/Game/GuildBootstrap.BossMenu.cs: DrawBossTillTab.
+- Juego/Assets/Tests/GuildTests.cs: every test that calls DistributeLoot (search it), and MoneyOnlyEntersThroughCrownAndMerchantAndLeavesThroughAppraisal.
+
+Today DistributeLoot buys every leftover weapon at 30 % of Value if the till can pay (otherwise the weapon just disappears). Weapon values are now large (a Rare about 32 silver, a Legendary about 100 gold), so the guild empties its till buying things it cannot resell.
+
+What to build (Core):
+1. Guild fields with Boss setters and named constants:
+   WeaponBuyShare: percent of Value the guild offers, default 20, clamp 10..60, step 5 (DefaultWeaponBuyShare, MinWeaponBuyShare, MaxWeaponBuyShare, WeaponBuyShareStep). SetWeaponBuyShare(int).
+   WeaponBuyMinRarity: lowest rarity it buys, default Rarity.Uncommon. SetWeaponBuyMinRarity(Rarity) clamped Common..Mythic.
+   BuyTopWeapons: bool, default false; when false the guild never buys Legendary or Mythic.
+   const int WeaponStorageCapacity = 40.
+2. Adventurer's ask: public int WeaponAsk(Adventurer a) = WeaponAskMin + StableHash(ViewerId ?? Name) % (WeaponAskSpread + 1), with WeaponAskMin = 10, WeaponAskSpread = 20 (10..30 %). Same hash as AcceptedMarkup.
+3. DistributeLoot, for each leftover: the guild buys at round(Value * WeaponBuyShare / 100) only if rarity >= WeaponBuyMinRarity, (BuyTopWeapons or rarity < Legendary), Storage.Count < WeaponStorageCapacity, WeaponBuyShare >= WeaponAsk(a) and the till can pay. Otherwise the adventurer sells it to the travelling merchant for round(Value * MerchantWeaponShare) with MerchantWeaponShare = 0.10: copper from outside to the adventurer, the weapon leaves the game. Count it in new day counters WeaponsToMerchantToday and WeaponMerchantPaidToday, reset at dawn next to PaidForResourcesToday. Remove the old 30 % rule. Update the DistributeLoot comment.
+4. Save: write and read the three settings as nullable fields like BuyShare (missing in old saves = defaults; no version bump). Rarity as its number.
+
+What to build (Game, DrawBossTillTab only):
+5. Below the loan line, one block Compra de armas: text El gremio compra armas al N % del valor, desde <rarity name> (use the existing Spanish rarity name helper in DisplayText; search Rarity in DisplayText.cs), and a line Legendarias y míticas: sí / no. Buttons: − and + for the percent, ◀ and ▶ for the rarity, and one toggle Comprar legendarias y míticas. Each change is logged in LogTab.Sales and saved, as the other Boss settings do (search SetBuyShare in GuildBootstrap.Town.cs for the pattern). Plus a line: Hoy al mercader: N armas, M (Currency.Format) from the day counters.
+
+Tests (EditMode, GuildTests.cs):
+6. A leftover Common is not bought by default and its owner gets 10 % of Value; the weapon is not in Storage. A leftover Rare is bought at 20 % when the adventurer's ask is <= 20 and goes to Storage; with WeaponBuyShare below the ask it goes to the merchant. A Legendary is not bought unless BuyTopWeapons. A full storage (40) sends it to the merchant.
+7. Adjust existing tests that expected the 30 % rule (say each one in the report). In MoneyOnlyEnters...: money now also enters through the weapon merchant: add WeaponMerchantPaidToday (read the counter before and after each DistributeLoot call) to the expected total; do not loosen the assert otherwise.
+
+Report at the end, briefly: files changed, constants, tests added or changed.

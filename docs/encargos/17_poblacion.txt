@@ -1,0 +1,19 @@
+TASK 17: population starts at 10 and grows by summoning, up to 100
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small. After changing any signature, search every use.
+
+Read only:
+- Juego/Assets/Scripts/Core/Guild.cs line 73 (Capacity) and Guild.Day.cs lines 40-95 (Day, DayTime, Hour, Advance).
+- Juego/Assets/Scripts/Game/GuildBootstrap.cs lines 10-20 (Names), 186-250 (SummonUpToCapacity, Spawn) and where AdvanceDay or the per-frame day advance is called (search AdvanceDay).
+- Juego/Assets/Scripts/Game/GuildBootstrap.Chat.cs lines 60-80 (viewer places use Capacity).
+- Search Capacity in Juego/Assets/Tests (asserts of 8 and 10 must follow the new rule).
+
+What to build:
+1. Core, Guild: named constants StartPopulation = 10, MaxPopulation = 100, HoursPerSummon = 4 (game hours), PlacesPerTable = 2. Add ElapsedHours => Day <= 0 ? 0 : (Day - 1) * 24 + DayTime / HourSeconds. Capacity => Math.Min(MaxPopulation, StartPopulation + PlacesPerTable * BuiltCount(Building.Table) + (int)(ElapsedHours / HoursPerSummon)). No new saved field: Day and DayTime are already saved.
+2. Game: call SummonUpToCapacity when Capacity has grown (check once per game hour or whenever the day clock advances; cheap integer compare). Each summon still appears on the summoning circle with its arrival line, and logs in LogTab.Town with the actor: fue invocado desde otro mundo.
+3. Names: 12 fixed names do not reach 100. Add a small Core static NameGen.Make(Random rng) that builds Spanish-fantasy names from two syllable lists (about 20 starts and 20 ends, e.g. Al, Bri, Cor, Da, El, Fen + ric, na, wen, dor, ia, mir) and avoids names already in use (retry, then add a number). Use the fixed list first, then NameGen. Test it in EditMode.
+4. Performance with 100: add a PlayMode test in a new file Juego/Assets/Tests/PlayMode/PopulationTests.cs using GuildSceneFixture like the other tests: set the guild Day so Capacity reaches 100, let it summon, wait a few seconds, then measure the average and worst frame time over 300 frames and Debug.Log them as [QA] population 100: avg X ms, worst Y ms, renderers R. Assert only that 100 NPCs exist and no exception was logged; no frame-time assert (batch machines vary).
+5. Distance simplification: in AdventurerNpc, if the NPC is farther than a named constant FarHideMetres = 60 from the main camera, hide its figure (renderers off, there is figure.Show(bool)) but keep walking and logic; show it again when it comes closer. Check at most every 0.5 s per NPC (stagger with a random start). Do not hide when the NPC must be hidden anyway (inside a tent or on mission): keep the existing Show calls authoritative, e.g. track a far flag and combine.
+6. Update the test asserts that expected Capacity 8 and 10 to the new numbers, saying in a comment that the start population is 10 now.
+
+Final report, short: files touched, constants, where the growth check runs, anything not finished.

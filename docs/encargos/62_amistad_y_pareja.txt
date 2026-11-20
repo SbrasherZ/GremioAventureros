@@ -1,0 +1,31 @@
+TASK 62: chats with a tone change affinity; friends seek each other, rivals argue, couples form
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small. After changing any signature, search every use. Balance numbers in named constants. Other sessions edit this tree: touch only what this task needs.
+
+Read only:
+- Juego/Assets/Scripts/Core/Guild.Story.cs: the Relationships section (from the comment ---- Relationships, about 70 lines: Affinity, SetAffinity, Relations, Forget, Relate, AffinitySpeed, the thresholds).
+- Juego/Assets/Scripts/Core/SmallTalk.cs (whole).
+- Juego/Assets/Scripts/Core/Model.cs: class Adventurer; Gender (task 60).
+- Juego/Assets/Scripts/Core/Save.cs: how affinity is saved (search Affinity or Relations) and the version list; read the current Version.
+- Juego/Assets/Scripts/Game/AdventurerNpc.cs: TryStartChat, BeginChatMember, StepChatting, FinishChat, and the Strolling code of task 61 (search Strolling).
+- Juego/Assets/Scripts/Game/GuildBootstrap.cs: SaySmallTalk, LogSocialChatStart, LogSocialChatEnd (from line 1042), and DrawAdventurerSheet (search it).
+
+What to build:
+1. Core, new file Juego/Assets/Scripts/Core/Social.cs (pure, rng injected), partial class Guild or a static class as fits:
+   - enum ChatTone { Positive, Neutral, Negative }.
+   - ChatTone RollTone(Adventurer a, Adventurer b, Random rng): chance of Positive = clamp(ToneBasePositive 0.35 + affinity / 250 + 0.1 per liked trait pair, 0.05, 0.9); chance of Negative = clamp(ToneBaseNegative 0.15 - affinity / 400 + 0.1 per clashing trait pair, 0.02, 0.8); the rest Neutral (normalise if they add over 1).
+   - (ChatTone tone, string moment) ApplyChat(Adventurer a, Adventurer b, Random rng): rolls the tone, changes affinity by ChatPositive +6, ChatNeutral +2, ChatNegative -6 times AffinitySpeed(a) * AffinitySpeed(b) rounded, and returns the crossing moment as Relate does (new_friends, new_rivals, close, friction, inseparable) or couple / breakup below.
+   - Orientation without saving: bool LikesSameGender(Adventurer a) = StableHash of ViewerId or Name modulo 100 below SameGenderPercent = 5. bool Attracted(a, b) = a.Gender == b.Gender ? LikesSameGender(a) : !LikesSameGender(a).
+   - Couples: CoupleAffinity = 80. After a Positive chat that leaves affinity at or above CoupleAffinity, if both are single and Attracted both ways, they become a couple (moment couple). A couple whose affinity falls below FriendAffinity breaks up (moment breakup). Store couples in the guild (a set of pairs), save them (bump the version, older saves load none), and drop them in Forget.
+   - Adventurer PartnerOf(Adventurer a); IEnumerable<Adventurer> FriendsOf(a) (affinity at or above FriendAffinity), RivalsOf(a) (at or below RivalAffinity).
+   EditMode tests in a new Juego/Assets/Tests/SocialTests.cs: positive chats raise affinity and negative lower it; high affinity rolls more Positive than low over many seeded rolls; a couple forms only when attracted both ways (test a man and a woman, two men who do not like the same gender, two men who both do); couples survive save and load; breakup below FriendAffinity; Forget drops the couple.
+2. SmallTalk: Line(ChatTone tone, Random rng). Keep the 40 lines as Neutral; add 12 Positive and 12 Negative lines in the same light isekai tone (Spanish, short, no insults beyond playful). Task 63 adds many more.
+3. Game:
+   - TryStartChat picks the partner weighted by affinity (friends and the partner twice as likely, rivals half), and a couple starts chats more often (ChatCheck for a nearby partner every time).
+   - Each chat rolls its tone once at the start (ApplyChat at the end with that tone; split ApplyChat into roll and apply if needed). SaySmallTalk uses Line(tone).
+   - Log in the Social tab with the actor: {a} y {b} se hicieron amigos / se volvieron rivales / ahora son pareja / se separaron; a bubble on both for couple: one says ¿Querés salir a pasear conmigo? and the other ¡Sí!
+   - Greeting: two friends or a couple within GreetDistance = 3 m that are both walking or idle say ¡Ey, {name}! (one bubble, the first one), at most once every GreetCooldown = 60 s per NPC.
+   - Walks (task 61): when an NPC starts a walk and its partner, or else a friend, is idle in the hall, that one goes too with WalkTogetherChance = 0.5, walking the same stops 0.8 m beside it.
+   - Sheet (DrawAdventurerSheet): lines Pareja: {name} (if any), Amigos: up to 4 names, Rivales: up to 4 names.
+
+Report at the end, briefly: files changed, constants, save version, tests added, anything left out.

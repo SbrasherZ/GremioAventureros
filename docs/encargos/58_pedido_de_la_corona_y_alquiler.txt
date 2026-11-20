@@ -1,0 +1,23 @@
+TASK 58: price events (first one: a Crown order for a resource) and a daily rent the NPC shops pay the guild
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small. After changing any signature, search every use. Balance numbers in named constants. Do not touch AdventurerNpc.cs. Use only your file read, search and edit tools: do not run any shell command other than the read-only ones (search, list, git status/diff). Do NOT build or compile (no dotnet, msbuild, python or node): the main session compiles.
+
+Read only:
+- Juego/Assets/Scripts/Core/Guild.Town.cs: PriceIndexOn, PriceOn, PriceToday, SellResources, Stock, ShopForSale, ShopSellPrice.
+- Juego/Assets/Scripts/Core/Guild.Day.cs: class Dawn and StartDay; Juego/Assets/Scripts/Core/Guild.Story.cs: how Reputation is added (search Reputation +=).
+- Juego/Assets/Scripts/Core/Save.cs: Version, the migration block, the guild-level fields (search WeaponBuyShare) and their write/read lines.
+- Juego/Assets/Scripts/Game/GuildBootstrap.Day.cs: the dawn log; Game/GuildBootstrap.BossMenu.cs: DrawBossTillTab.
+
+What to build (Core, a new file Core/Events.cs plus small hooks):
+1. class PriceEvent { string Kind; string ResourceId; double Multiplier; int EndDay; int Wanted, Delivered; }. Guild.Events (list). PriceOn(r, day) multiplies by the product of the multipliers of active events for that resource (EndDay >= day). This is the place where wars, harvests and taxes will plug in later (comment).
+2. Crown order: at each dawn, if no order is active, with CrownOrderChance (0.15) the Crown asks for one non-crafted, non-trivial resource that places or enemies can drop (pick with the dawn rng): Wanted = CrownOrderUnitsMin..Max (20..60), Multiplier = CrownOrderMultiplier (1.8), EndDay = Day + CrownOrderDays (10). SellResources counts the units of that resource it sells into Delivered. When Delivered >= Wanted: the event ends at once and the guild gets CrownOrderReputation (10) reputation; when the day passes EndDay unfilled, it just ends. Dawn reports OrderStarted / OrderFilled / OrderExpired with the resource.
+3. Shop rent: at dawn every NPC shop owner pays the guild ShopRent (20) + ShopRentShare (0.01) of the value of its sale list at ShopSellPrice, from their copper; if they cannot pay it all they pay what they have. Money to the till, count it in TownIncomeToday and Dawn.Rent.
+4. Save: bump Version by one (check the current number first) and save Events; older saves load none. Update the pinned save version tests and say so.
+
+What to build (Game, small):
+5. Dawn log: La Corona pide N <units> en 10 días: se pagan ×1,8 / Pedido de la Corona cumplido (+10 de reputación) / El pedido de la Corona venció / alquiler de las tiendas: X. Boss menu Caja tab: one line for the active order (resource, delivered/wanted, days left).
+
+Tests (EditMode, a new file Juego/Assets/Tests/EventTests.cs):
+6. An active order raises that resource's price by 1.8 and no other; selling the stock counts delivery and filling it ends the order and adds reputation; an order past its EndDay ends with no reputation; with a seeded rng an order starts within 50 dawns and never two at once; rent is paid at dawn and a broke owner pays what they have; Events survive a save round trip.
+
+Report at the end, briefly: files changed, constants, tests added or changed.

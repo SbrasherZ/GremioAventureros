@@ -1,0 +1,20 @@
+TASK 38: rain you see and hear in the guild, thunder in a storm, and the same rain in an outing outdoors
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English. Keep the diff small. After changing any signature, search every use. No new packages, no audio files: sounds are generated in code.
+
+Read only:
+- In Guild.Day.cs: the Weather, CloudCover, RainStrength properties; Weather.cs names only.
+- Juego/Assets/Scripts/Game/GuildBootstrap.Day.cs section Light (UpdateLight and the SkyPainter call from task 37).
+- Juego/Assets/Scripts/Game/SkyPainter.cs (task 37), only its public members.
+- Juego/Assets/Scripts/Core/Outing.cs class Outing (lines 60-80), and in Game/GuildBootstrap.Outing.cs where the Outing is created (search new Outing).
+- Juego/Assets/Scripts/Game/ArenaBootstrap.cs lines 95-125 (Start: BuildYard only when the outing is not in the cave).
+- GuildHall.cs: how the hall footprint is known (search CurrentPlan and Rect).
+- How the game sets its master volume (GameSettings.cs) so the rain respects it.
+
+What to build:
+1. New Juego/Assets/Scripts/Game/RainFx.cs (MonoBehaviour): a built-in ParticleSystem that follows the main camera (box about 30 x 30 m, 15 m above it, world simulation space), stretched billboard streaks, pale blue-grey, falling 14 m/s with a slight slant; emission = RainFx.MaxDrops (3500 per second) times strength; plus a looping rain sound built with AudioClip.Create (2 s of filtered white noise, low-pass for a soft hiss), volume = strength times 0.5 times the game volume. Public void Set(float strength, bool storm, bool sheltered): sheltered means the camera is under a roof: no particles and the sound at 35 % with a stronger low-pass. Storm: every 8 to 25 s (System.Random) a lightning flash: a public event or a field the light code reads, about 0.15 s bright then a second smaller flash; a generated thunder (1.5 to 3 s of brown noise with a fast attack and slow decay, low-pass) 0.5 to 3 s after the flash.
+2. Guild: GuildBootstrap creates one RainFx and each frame calls Set(guild.RainStrength, guild.Weather == Weather.Storm, camera inside the hall footprint). In UpdateLight, a flash adds to the sun intensity and brightens the sky for that moment (through SkyPainter if it has a way, else only the light).
+3. Outing: Outing gets public float Rain and public bool Storm, filled from the guild when the outing is created. In ArenaBootstrap, when the outing is not in the cave (the yard is built), create a RainFx and Set(Rain, Storm, false) each frame, and dim the yard sun by 0.4 times Rain. In the cave, nothing (it is under a roof).
+4. Keep everything else as it is.
+
+Report at the end, briefly: files changed, constants, what you could not check.

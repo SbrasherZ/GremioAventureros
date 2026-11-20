@@ -1,0 +1,225 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+
+namespace AdventurersGuild.Core.Tests
+{
+    // Death in the dungeon, dungeon danger scaling, burial, home resale and save migration.
+    public class DeathTests
+    {
+        static string Name(Rank tier, bool dungeon, bool night) => (night ? "Nocturna " : "") + (dungeon ? $"Mazmorra {tier}" : $"Encargo {tier}");
+
+        [Test]
+        public void DeathRateAmongDefeatedIsNearFifteenPercentAndRespectsGuards()
+        {
+            var g = new Guild();
+            var rng = new Random(2026);
+            int defeated = 0, dead = 0;
+
+            // F adventurers in a Rank E dungeon (one above, the most they may take): half of their failures are defeats.
+            for (int i = 0; i < 6000; i++)
+            {
+                var a = new Adventurer($"A{i}", Rank.F);
+                var d = new Mission("Mazmorra E", Rank.E, true, 800, 1.0);
+                var o = g.ResolveAlone(a, d, rng);
+                if (o.Result == MissionResult.Success)
+                {
+                    Assert.IsEmpty(o.Dead, "nobody dies on Success");
+                    continue;
+                }
+                if (o.Defeated.Count == 0)
+                {
+                    Assert.AreEqual(MissionResult.Failure, o.Result);
+                    Assert.IsEmpty(o.Dead, "nobody dies on Failure without defeat");
+                    continue;
+                }
+                defeated += o.Defeated.Count;
+                dead += o.Dead.Count;
+                Assert.IsTrue(o.Dead.All(x => o.Defeated.Contains(x)), "only defeated members can die");
+            }
+
+            Assert.Greater(defeated, 500, "enough defeats for a reliable sample");
+            double rate = (double)dead / defeated;
+            Assert.That(rate, Is.InRange(Guild.DeathChance - 0.03, Guild.DeathChance + 0.03), $"death rate was {rate:P2}");
+
+            // Jobs never kill, even when failing above rank.
+            for (int i = 0; i < 500; i++)
+            {
+                var a = new Adventurer($"J{i}", Rank.F);
+                var job = new Mission("Encargo E", Rank.E, false, 200);
+                var o = g.ResolveAlone(a, job, rng);
+                Assert.IsEmpty(o.Dead, "nobody dies on a job");
+            }
+        }
+
+        [Test]
+        public void DungeonDangerRisesPerDeathCapsAtMaxAndMultipliesLaterDungeonsOfThatTier()
+        {
+            var g = new Guild { Rank = Rank.E };
+            Assert.AreEqual(1.0, g.DangerOf(Rank.E), 1e-9);
+            Assert.AreEqual(1.0, g.DangerOf(Rank.F), 1e-9);
+
+            // Force defeats and deaths in Rank E dungeons until danger caps at MaxDungeonDanger.
+            int deaths = 0;
+            for (int seed = 0; seed < 2000 && g.DangerOf(Rank.E) < Guild.MaxDungeonDanger; seed++)
+            {
+                var a = new Adventurer("Rookie", Rank.F);
+                var d = new Mission("Mazmorra E", Rank.E, true, 800, 1.0);
+                var o = g.ResolveAlone(a, d, new Random(seed));
+                if (o.Dead.Count > 0)
+                {
+                    deaths += o.Dead.Count;
+                    double expected = Math.Min(Guild.MaxDungeonDanger, 1.0 + deaths * Guild.DeathDangerStep);
+                    Assert.AreEqual(expected, g.DangerOf(Rank.E), 1e-9);
+                }
+            }
+            Assert.AreEqual(Guild.MaxDungeonDanger, g.DangerOf(Rank.E), 1e-9);
+            Assert.AreEqual(1.0, g.DangerOf(Rank.F), 1e-9, "other tiers stay at 1.0");
+
+            // One more death does not push past MaxDungeonDanger.
+            for (int seed = 0; seed < 500; seed++)
+            {
+                var o = g.ResolveAlone(new Adventurer("Rookie", Rank.F), new Mission("Mazmorra E", Rank.E, true, 800, 1.0), new Random(seed));
+                if (o.Dead.Count > 0) break;
+            }
+            Assert.AreEqual(Guild.MaxDungeonDanger, g.DangerOf(Rank.E), 1e-9);
+
+            // A later dungeon of tier E gets its difficulty multiplied by DungeonDanger[E].
+            var posted = g.Dungeon(Rank.E, 1.1, "Mazmorra E");
+            Assert.AreEqual(1.1 * Guild.MaxDungeonDanger, posted.Difficulty, 1e-9);
+            var untouched = g.Dungeon(Rank.F, 1.1, "Mazmorra F");
+            Assert.AreEqual(1.1, untouched.Difficulty, 1e-9);
+
+            // PostContracts uses DungeonDanger for tier E contracts.
+            var g2 = new Guild { Rank = Rank.E };
+            g2.DungeonDanger[Rank.E] = 1.3;
+            var dawn = g2.Advance(0, new Random(7), Name);
+            var tierEDungeons = dawn.Posted.FindAll(m => m.IsDungeon && m.Rank == Rank.E);
+            Assert.IsNotEmpty(tierEDungeons);
+            foreach (var m in tierEDungeons)
+                Assert.GreaterOrEqual(m.Difficulty, Mission.MinDifficulty * 1.3 - 1e-9);
+        }
+
+        [Test]
+        public void BuryRemovesAdventurerRecordsDeedAndPutsBuiltHomeUpForResale()
+        {
+            var g = new Guild { PlotPrice = 10000 };
+            var a = new Adventurer("Aldric", Rank.E) { Copper = 25000 };
+            var b = new Adventurer("Mira", Rank.E);
+            g.Adventurers.AddRange(new[] { a, b });
+            g.SetAffinity(a, b, 50);
+
+            Assert.IsTrue(g.BuyPlot(a, 2, 77, 1.0));
+            var home = g.HomeOf(a);
+            home.Stage = HomeStage.Cottage;
+            home.Building = true; // mid-upgrade when dying
+
+            int tillBefore = g.Copper;
+            g.Bury(a, "Aldric murió en «Mazmorra E»");
+
+            Assert.IsFalse(g.Adventurers.Contains(a));
+            Assert.AreEqual(0, g.Affinity(a, b), "relationships are forgotten");
+            Assert.AreEqual(tillBefore, g.Copper, "carried money is lost, not added to the till");
+            Assert.IsTrue(g.Deeds.Exists(d => d.Kind == DeedKind.Death && d.Rank == Rank.E && d.Text.Contains("Aldric")));
+            Assert.IsNull(g.HomeOf(a));
+            Assert.IsTrue(g.Homes.Contains(home));
+            Assert.IsNull(home.Owner);
+            Assert.IsTrue(home.ForSale);
+            Assert.IsFalse(home.Building);
+            Assert.AreEqual(HomeStage.Cottage, home.Stage);
+            Assert.AreEqual(77, home.Seed);
+        }
+
+        [Test]
+        public void ResalePriceMathAndResalePreferenceAndPurchaseKeepStageAndMoveMoney()
+        {
+            var plan = TownPlan.Generate(1);
+            var g = new Guild { PlotPrice = 10000 };
+            var noble = plan.Plots.First(p => p.District == District.Noble); // factor 5.0 -> 50000
+            var outer = plan.Plots.First(p => p.District == District.Outer && p.Band < TownTuning.OpenBandsAtStart); // factor 1.0 -> 10000
+
+            var seller = new Adventurer("Aldric") { Copper = 100000 };
+            g.Adventurers.Add(seller);
+            Assert.IsTrue(g.BuyPlot(seller, outer.Id, 91, outer.PriceFactor));
+            var home = g.HomeOf(seller);
+            home.Stage = HomeStage.Cottage; // stages built: Foundation (400) + Frame (600) + Cottage (1000) = 2000
+            g.Bury(seller);
+
+            // (10000 + 400 + 600 + 1000) * 1.3 = 12000 * 1.3 = 15600
+            int expectedResale = (int)Math.Round((10000 + 400 + 600 + 1000) * (1 + Guild.ResaleMarkup), MidpointRounding.AwayFromZero);
+            Assert.AreEqual(15600, expectedResale);
+            Assert.AreEqual(expectedResale, g.ResalePrice(home, outer.PriceFactor));
+            Assert.AreEqual(expectedResale, g.ResalePrice(home, plan));
+
+            // Noble plot resale check with factor 5.0 and Plot stage: 50000 * 1.3 = 65000.
+            var nobleHome = new Home { Plot = noble.Id, Stage = HomeStage.Plot, ForSale = true };
+            Assert.AreEqual(65000, g.ResalePrice(nobleHome, plan));
+
+            // PickPlotFor prefers the affordable resale home over empty plots (both overloads, viewer and NPC rules).
+            var richNpc = new Adventurer("Mira") { Traits = new List<string>(), Copper = 200000 }; // can comfortably afford both noble empty and outer resale
+            var tightViewer = new Adventurer("Bram") { ViewerId = "v1", Copper = 15600 }; // exact resale price
+            var tooPoorViewer = new Adventurer("Sen") { ViewerId = "v2", Copper = 15599 }; // can afford empty outer (10000), not resale (15600)
+            g.Adventurers.AddRange(new[] { richNpc, tightViewer, tooPoorViewer });
+
+            Assert.AreEqual(outer.Id, g.PickPlotFor(richNpc, plan, comfortably: true)?.Id, "TownPlan overload prefers resale when affordable");
+            Assert.AreEqual(outer.Id, g.PickPlotFor(richNpc, new[] { (noble.Id, noble.PriceFactor, true), (outer.Id, outer.PriceFactor, false) }, comfortably: true),
+                "tuple overload prefers resale when affordable");
+            Assert.AreEqual(outer.Id, g.PickPlotFor(tightViewer, plan, comfortably: false)?.Id, "viewer buys resale at exact ResalePrice");
+            var emptyPick = g.PickPlotFor(tightViewer, plan, comfortably: false, includeResale: false);
+            Assert.IsNotNull(emptyPick);
+            Assert.AreNotEqual(outer.Id, emptyPick.Id, "empty plot picked when includeResale is false");
+            Assert.AreNotEqual(outer.Id, g.PickPlotFor(tooPoorViewer, plan, comfortably: false)?.Id, "cannot pick resale when unaffordable");
+
+            // Buying the resale home moves ResalePrice to the till, assigns Owner, clears ForSale, and keeps Stage.
+            int tillBefore = g.Copper;
+            int townTodayBefore = g.TownIncomeToday;
+            Assert.IsTrue(g.BuyPlot(tightViewer, outer.Id, 999, outer.PriceFactor));
+            Assert.AreEqual(0, tightViewer.Copper);
+            Assert.AreEqual(tillBefore + expectedResale, g.Copper);
+            Assert.AreEqual(townTodayBefore + expectedResale, g.TownIncomeToday);
+            Assert.AreSame(tightViewer, home.Owner);
+            Assert.IsFalse(home.ForSale);
+            Assert.AreEqual(HomeStage.Cottage, home.Stage);
+            Assert.AreEqual(91, home.Seed, "resale keeps the existing house seed");
+        }
+
+        [Test]
+        public void SaveRoundTripAndOlderVersionLoadWithNoDangerOrResale()
+        {
+            var g = new Guild { PlotPrice = 10000 };
+            var alive = new Adventurer("Mira") { Copper = 5000 };
+            var doomed = new Adventurer("Aldric") { Copper = 20000 };
+            g.Adventurers.AddRange(new[] { alive, doomed });
+            Assert.IsTrue(g.BuyPlot(doomed, 3, 42));
+            g.HomeOf(doomed).Stage = HomeStage.House;
+            g.Bury(doomed, "Aldric murió");
+            g.DungeonDanger[Rank.E] = 1.45;
+            g.DungeonDanger[Rank.D] = Guild.MaxDungeonDanger;
+
+            string json = SaveFormat.Write(SaveFormat.Capture(g));
+            var restored = SaveFormat.Restore(SaveFormat.Read(json));
+
+            Assert.AreEqual(1.45, restored.DangerOf(Rank.E), 1e-9);
+            Assert.AreEqual(Guild.MaxDungeonDanger, restored.DangerOf(Rank.D), 1e-9);
+            Assert.AreEqual(1.0, restored.DangerOf(Rank.F), 1e-9);
+
+            var resale = restored.Homes.Single();
+            Assert.IsNull(resale.Owner);
+            Assert.IsTrue(resale.ForSale);
+            Assert.AreEqual((3, HomeStage.House, false, 42), (resale.Plot, resale.Stage, resale.Building, resale.Seed));
+
+            // An older version 12 save loads with no dungeon danger and no resale homes.
+            const string v12 = "{\"Version\":12,\"PlotPrice\":10000,\"Adventurers\":[{\"Name\":\"Ana\"}],"
+                + "\"Homes\":[{\"Owner\":0,\"Plot\":1,\"Stage\":3,\"Seed\":9},{\"Owner\":-1,\"Plot\":2,\"Stage\":2,\"ForSale\":true}]}";
+            var data = SaveFormat.Read(v12);
+            Assert.AreEqual(SaveFormat.Version, data.Version);
+            var migrated = SaveFormat.Restore(data);
+            Assert.IsEmpty(migrated.DungeonDanger);
+            Assert.AreEqual(1.0, migrated.DangerOf(Rank.E), 1e-9);
+            Assert.AreEqual(1, migrated.Homes.Count, "old save does not restore resale homes");
+            Assert.IsFalse(migrated.Homes[0].ForSale);
+            Assert.AreSame(migrated.Adventurers[0], migrated.Homes[0].Owner);
+        }
+    }
+}

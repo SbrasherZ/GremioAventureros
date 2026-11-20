@@ -1,0 +1,27 @@
+TASK 30: a clean screen with one E hint, and the developer panel on F3 (items 3 and 4 of docs/borradores/interfaz_jugable.md)
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small. After changing any signature, search every use.
+
+Read only:
+- Juego/Assets/Scripts/Game/GuildBootstrap.cs: OnGUI (from line 901 to the end of the help line, about 115 lines), LogPanelOpen / OpenLogPanel / CloseLogPanel / DrawLog (from line 1035), the Log method (search void Log().
+- Juego/Assets/Scripts/Game/GuildBootstrap.Pause.cs (task 29, the pause menu) only to see how it orders Esc.
+- Search, do not read whole files: AtDisplay, NearGate, AtCounter, showOuting, FloatingNote, banner.
+
+Today a big box on the left is always open (money, stats, the adventurer list, the forming party, the last 6 log lines) and a weapon sheet is always open on the right.
+
+What to build:
+1. Top HUD, small and centered at the top: one line Caja {money} · Día {day} · {clock} ({phase}), and under it, only when they apply, in yellow: Grupo esperando en el mostrador ({seconds left} s) when the party is closed, Grupo en formación ({n}/{max}) while it forms, and Misión lista: {name} · salí por el portón when PreparedOuting is set. Nothing else on screen by default.
+2. The left box is drawn only while one of its panels is open (building, showOuting, showReports, showWall, showTown). Its header lines (Caja, Cupo, rango, día, recepcionista) and the adventurer list, the party block and the 6 log lines are no longer drawn there; they move to the F3 panel. confirmingNewGame keeps its yellow question, drawn as a small centered box.
+3. The weapon sheet on the right is drawn only when AtDisplay.
+4. One hint, centered near the bottom, in a small dark box, only when something can be done there (replace the help line):
+   - building: the build keys line it has today;
+   - near the gate: E: abrir portón or E: cerrar portón;
+   - at the counter with a closed party: E: atender   Q: rechazar; otherwise at the counter: C: vender recursos (only if there is stock)   P: préstamo;
+   - at the display: Z/X: elegir arma   T: tasar   V: vender;
+   - showTown: the Y/U, T and arrows line it has today.
+   Always, small at the bottom right corner: Esc: pausa.
+5. Short news: the last 3 lines logged in the Adventures and Sales tabs show bottom left for LogToastSeconds = 8 (unscaled) each, small, with no box, then disappear. Keep it to a few lines of code using the log entries you already have.
+6. Developer panel on F3 (it replaces the G log panel, G keeps opening it on the Registro tab): a box on the left, LogPanelWidth wide and at most 70 % of the screen height, with three tabs at the top: Números (the header lines of today: caja, deuda, recursos, cupo, tasación, margen, recompensas, rango, reputación, día, contratos, recepcionista with H/J), Aventureros (the scrolling adventurer list as today, plus the party block), Registro (DrawLog as today, with its tabs and filters). F3 or Esc closes it; while open the cursor is free, as OpenLogPanel does now. Rename what you need (showLog can stay) but keep the existing log tabs, filters and keys 1-6 working inside Registro.
+7. Keep every key working. Do not change the panels L, M, I, O, the chat panel, the map or the return summary.
+
+Report at the end, briefly: files changed, the new constants, anything left out.

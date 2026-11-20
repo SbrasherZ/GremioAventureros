@@ -1,0 +1,53 @@
+using System.Collections;
+using System.Linq;
+using AdventurersGuild.Core;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+using State = AdventurerNpc.State;
+
+public class SocialChatTests : GuildSceneFixture
+{
+    [UnityTest, Timeout(60000)]
+    public IEnumerator TwoIdleGuildNpcsWithZeroSocialChatAndRestoreSocial()
+    {
+        Game.Save();
+        yield return BootScene();
+
+        var npcs = Npcs();
+        var pair = npcs.Where(n => !n.IsViewer && n.Current == State.Idle && !Game.SleepTime(n)).Take(2).ToArray();
+        Assert.AreEqual(2, pair.Length, "expected two awake idle guild NPCs");
+
+        foreach (var n in npcs)
+            n.Data.Social = NeedsTuning.Full;
+
+        var a = pair[0];
+        var b = pair[1];
+        a.transform.position = GuildHall.ClampReceptionSpot(GuildHall.QueueCenter + new Vector3(-0.7f, 0f, -2f));
+        b.transform.position = GuildHall.ClampReceptionSpot(GuildHall.QueueCenter + new Vector3(0.7f, 0f, -2f));
+        a.Data.Social = 0;
+        b.Data.Social = 0;
+
+        bool aEntered = false, bEntered = false;
+        Time.timeScale = 4f;
+        float deadline = Time.realtimeSinceStartup + 30f;
+        while (Time.realtimeSinceStartup < deadline)
+        {
+            aEntered |= a.Current == State.Chatting;
+            bEntered |= b.Current == State.Chatting;
+            if (aEntered && bEntered && a.Current != State.Chatting && b.Current != State.Chatting
+                && a.Data.Social > NeedsTuning.ChatBelow && b.Data.Social > NeedsTuning.ChatBelow)
+                break;
+            yield return null;
+        }
+        Time.timeScale = 1f;
+
+        Assert.IsTrue(aEntered && bEntered, $"both NPCs should enter State.Chatting (a={aEntered}, b={bEntered})");
+        Assert.AreNotEqual(State.Chatting, a.Current, "first NPC should leave State.Chatting");
+        Assert.AreNotEqual(State.Chatting, b.Current, "second NPC should leave State.Chatting");
+        Assert.Greater(a.Data.Social, NeedsTuning.ChatBelow, "first NPC social should rise above ChatBelow");
+        Assert.Greater(b.Data.Social, NeedsTuning.ChatBelow, "second NPC social should rise above ChatBelow");
+        Assert.IsTrue(Log.Any(l => l.Contains("charla con")), "social chat start should be logged");
+        Assert.IsTrue(Log.Any(l => l.Contains("se separan") || l.Contains("se van juntos")), "social chat end should be logged");
+    }
+}

@@ -1,0 +1,24 @@
+TASK 35: calendar (4 seasons of 14 days, 7-day week) and the Blood Moon
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small. After changing any signature, search every use.
+Another session is editing Core/Weapon.cs (WeaponGenerator) and Core/Guild.cs DistributeLoot right now: do NOT touch those two methods or Weapon.cs.
+
+Read only:
+- Juego/Assets/Scripts/Core/Guild.Day.cs (whole file, 233 lines).
+- Juego/Assets/Scripts/Core/Guild.cs lines 85-150 (SuccessChance) and line 167 (GuildShare).
+- Juego/Assets/Scripts/Core/Model.cs class Mission (lines 108-130).
+- Juego/Assets/Scripts/Core/Save.cs: Version (line 184), MissionData (around line 101-115), the Mission load (line 355) and save (line 453), and how an older version is migrated (lines 200-255).
+- Juego/Assets/Scripts/Core/Dungeon.cs around line 441 (eliteChance in DungeonDirector.Plan).
+- Juego/Assets/Scripts/Core/Enemies.cs EnemySpec MaxHealth and DamageFactor (lines 140-162).
+- Game: GuildBootstrap.cs lines 1328 and 1485 (HUD day line), GuildBootstrap.BossMenu.cs line 267, GuildBootstrap.Day.cs AdvanceDay (lines 29-51). Search the method that approves a dungeon party (Approve) and ConfirmOuting in GuildBootstrap.Outing.cs. Search where ArenaBootstrap spawns enemies of an outing (Spawn).
+
+What to build:
+1. New file Juego/Assets/Scripts/Core/Calendar.cs (pure, no Unity): enum Season { Spring, Summer, Autumn, Winter }; static class CalendarRules with constants DaysPerMonth = 14, MonthsPerYear = 4, DaysPerWeek = 7, BloodMoonWarnHour = 18, ExtraBloodMoonChance = 0.05, BloodMoonDifficulty = 1.3, BloodMoonReward = 1.5, BloodMoonEnemyFactor = 1.3, BloodMoonEliteFactor = 1.5. Functions for an in-game day (day 0 counts as day 1): Season SeasonOf(int day), int DayOfMonth(int day) 1..14, int Year(int day) from 1, int Weekday(int day) 0 = Monday (day 1 is a Monday), bool IsBloodMoon(int day, int seed): each season (index (day-1)/14 counting all years) has exactly one guaranteed Blood Moon day picked by new System.Random(SaveFormat.StableHash of seed and season index) between its days 2 and 14, plus every other day of the season is one with ExtraBloodMoonChance from its own hash of seed and day. Deterministic, nothing to save.
+2. Guild (in Guild.Day.cs): Season Season, int DayOfMonth, int Year, int Weekday properties from Day; bool BloodMoonToday => CalendarRules.IsBloodMoon(Day, Seed) (Seed is the guild seed already saved as MarketSeed); bool IsBloodMoon => IsNight and BloodMoonToday (the night of day d is 21:00 to 06:00, all within day d). public void EmpowerForBloodMoon(Mission m): only for a dungeon not already marked: m.BloodMoon = true and m.Reward multiplied by BloodMoonReward (rounded). Dawn gets bool NewSeason.
+3. Mission gets public bool BloodMoon. Guild.SuccessChance(party, m) multiplies difficulty by BloodMoonDifficulty when m.BloodMoon (one factor next to the Night one). Save: MissionData.BloodMoon saved and loaded; Version 17 to 18; older saves load with false.
+4. DungeonDirector.Plan: eliteChance times BloodMoonEliteFactor when m.BloodMoon. EnemySpec: new public float Empower = 1 multiplying MaxHealth and DamageFactor (not for a Duelist). In ArenaBootstrap, every enemy spawned during an outing whose mission is BloodMoon gets Empower = BloodMoonEnemyFactor.
+5. Game: when a dungeon party is approved (by the Boss or the receptionist) or the Boss confirms an outing while guild.IsBloodMoon, call guild.EmpowerForBloodMoon on its mission. Log lines (Spanish): at dawn when NewSeason: Empieza {season} del año {year}; at BloodMoonWarnHour of a Blood Moon day, once: La luna sale roja esta noche: las mazmorras serán más duras y pagarán más; at 21:00 of it, once: Sale la Luna de Sangre. Season names in DisplayText: Primavera, Verano, Otoño, Invierno; weekdays lunes to domingo.
+6. HUD top line and the Boss menu line become: Día {DayOfMonth} de {season}, año {year} · {weekday} · {clock} ({phase}); add · Luna de Sangre in red when guild.IsBloodMoon. The dev panel line at 1485 may stay with the absolute day.
+7. Tests: new Juego/Assets/Tests/CalendarTests.cs (EditMode, same assembly and style as DayTests.cs): season boundaries (days 1, 14, 15, 56, 57), weekday of days 1 and 8, Year of day 57 is 2; for 20 seeds, every one of the first 8 seasons has at least one Blood Moon day and IsBloodMoon is the same on two calls; the share of Blood Moon days over 20 seeds and 8 seasons stays between 0.07 and 0.16; SuccessChance is lower with BloodMoon than without for the same party; EmpowerForBloodMoon raises the reward once only and ignores a job. In SaveTests.cs: BloodMoon survives a save and load.
+
+Report at the end, briefly: files changed, constants, tests added, anything left out.

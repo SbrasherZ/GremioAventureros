@@ -1,0 +1,36 @@
+TASK 50: new weapon value (rarity power x drop rarity x quality), market value with scarcity and a kingdom price index, appraisal and Crown sale on the new value
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small. After changing any signature, search every use. Balance numbers in named constants.
+
+Read only:
+- Juego/Assets/Scripts/Core/Weapon.cs: the Weapon class fields (EstimatedValue, AppraisedValue) and WeaponGenerator.Generate (the value line near the end).
+- Juego/Assets/Scripts/Core/Guild.cs: from public const int AppraisalCost to the end of Sell, plus DistributeLoot and Precision.
+- Juego/Assets/Scripts/Core/Guild.Town.cs: PriceOn and PriceToday.
+- Juego/Assets/Scripts/Core/Calendar.cs: CalendarRules constants.
+- Juego/Assets/Scripts/Core/Save.cs: Version, the migration block (search data.Version < 19) and the weapon to/from data lines (search AppraisedValue).
+- Juego/Assets/Scripts/Game/GuildBootstrap.cs: UseDisplay (search void UseDisplay) and the Almacen panel lines (search Valor tasado).
+- Search Juego/Assets for EstimatedValue, AppraisalCost and .Sell( and read only those lines.
+
+Today EstimatedValue = (damage*5 + effects*10)*(rarity+1) + passive/active bonus: a Mythic is worth about 2.2 gold (22400 copper), a Legendary 1.4 gold. The author wants rare weapons worth much more.
+
+What to build:
+1. Keep the generator untouched: EstimatedValue stays exactly as computed today (the pinned tests in WeaponGeneratorTests must not change). Add a comment that it is the raw power score.
+2. New static class WeaponValue in Core/Weapon.cs (or a new file Core/WeaponValue.cs) with named constants per rarity (Common..Mythic):
+   BaseCopper = 80
+   Power = 1, 5, 15, 40, 100, 200
+   DropRarity = 1, 1.5, 2.6, 7.5, 25, 225
+   RawMedian = 60, 490, 1950, 5900, 13900, 22400 (median raw score of each rarity)
+   QualityMin = 0.5, QualityMax = 2
+   public static int Base(Weapon w) = round(BaseCopper * Power[r] * DropRarity[r] * clamp(w.EstimatedValue / RawMedian[r], QualityMin, QualityMax)), at least 1.
+   Add a read-only property on Weapon: public int Value => WeaponValue.Base(this).
+3. Kingdom price index in Guild (Guild.Town.cs, next to PriceOn): const double WeeklyInflation = 0.005; public double PriceIndexOn(int day) => Math.Pow(1 + WeeklyInflation, day / CalendarRules.DaysPerWeek) (integer weeks); PriceIndex => PriceIndexOn(Day). PriceOn(r, day) multiplies its result by PriceIndexOn(day). Comment: shortcut: index only follows time; later it also follows the money in circulation and events.
+4. Market value in Guild: const double ScarcityBonus = 0.5; public int MarketValue(Weapon w) = round(w.Value * (1 + ScarcityBonus / (1 + others)) * PriceIndex), where others = weapons of the same rarity in Storage plus every adventurer's MainHand and OffHand, not counting w itself.
+5. Appraise: cost = max(AppraisalCost, round(AppraisalShare * MarketValue(w))) with const double AppraisalShare = 0.08; returns false if already appraised or the till cannot pay; AppraisedValue = MarketValue(w) * (1 + error) with the same error rule as today. Add public int AppraisalCostOf(Weapon w) for the UI.
+6. Sell (to the Crown): the Crown does not buy Legendary or Mythic (return 0, the weapon stays in Storage); otherwise pays round(w.Value * PriceIndex * share) with share CrownAppraisedShare = 0.40 if appraised, CrownUnappraisedShare = 0.15 if not (constants). Add public static bool CrownBuys(Weapon w).
+7. DistributeLoot: the leftover payment uses w.Value instead of EstimatedValue (still 30 %; another task changes that rule).
+8. Save: bump Version by one (from 19 to 20) and in the migration block clear AppraisedValue of every stored weapon when data.Version < 20 (old appraisals were on the old scale). Search the save data for every place weapons are kept (guild storage, adventurers' hands, shop stock if any) and clear all of them.
+9. UI (Game/GuildBootstrap.cs UseDisplay and the Almacen panel): the T line says the cost from AppraisalCostOf; V on a Legendary or Mythic logs: La Corona no compra armas legendarias ni míticas. Nothing else in the UI.
+10. Other uses of EstimatedValue as money (tests included, e.g. GuildSimulationTests netWorth, GuildTests appraisal tolerance) switch to Value or MarketValue; say each one in the report.
+11. EditMode tests in Juego/Assets/Tests/WeaponGeneratorTests.cs (new test methods, do not touch the pinned ones): for each rarity, the median Value of 2000 generated weapons with forced rarity is within 15 % of BaseCopper * Power * DropRarity; Legendary Value median > 150000 and Mythic > 2500000 copper. In GuildTests.cs: the first Legendary in an empty guild has MarketValue 1.5 times its Value at day 0 and less once nine more Legendaries are in Storage; Sell refuses a Legendary and pays 40 % / 15 % of Value for an appraised / unappraised Rare at day 0; PriceIndexOn(0) == 1 and PriceIndexOn(70) is about 1.0511.
+
+Report at the end, briefly: files changed, constants, every changed use of EstimatedValue, tests added or changed.

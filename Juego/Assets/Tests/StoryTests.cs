@@ -275,7 +275,7 @@ namespace AdventurersGuild.Core.Tests
             g.SetAffinity(c, a, -17);
             g.Earn(200);
             g.Record(DeedKind.Find, Rank.E, "Ana halló «Valdris»");
-            var r = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g, new Mission[0]))));
+            var r = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g))));
             CollectionAssert.AreEqual(a.Traits, r.Adventurers[0].Traits);
             CollectionAssert.AreEqual(b.Traits, r.Adventurers[1].Traits);
             Assert.AreEqual(42, r.Affinity(r.Adventurers[0], r.Adventurers[1]));

@@ -289,8 +289,13 @@ namespace AdventurersGuild.Core.Tests
                 if (g.Resolve(party, m, rng).Result == MissionResult.Success)
                 {
                     successes++;
-                    total += 120; // contract 100 × 1.2; the split and the loot only move copper between guild and adventurers
-                    foreach (var a in party) g.DistributeLoot(a, m, rng);
+                    total += 120; // contract 100 × 1.2; leftovers not bought by the guild go to the travelling merchant
+                    foreach (var a in party)
+                    {
+                        int before = g.WeaponMerchantPaidToday;
+                        g.DistributeLoot(a, m, rng);
+                        total += g.WeaponMerchantPaidToday - before;
+                    }
                 }
                 Assert.AreEqual(total, Total());
             }
@@ -307,7 +312,7 @@ namespace AdventurersGuild.Core.Tests
             var s = WeaponGenerator.Generate(WeaponFamily.Sword, 5, null, Rarity.Rare);
             g.Storage.Add(s);
             Assert.IsTrue(g.Appraise(s, rng));
-            total -= Guild.AppraisalCost;
+            total -= g.AppraisalCostOf(s);
             Assert.AreEqual(total, Total());
             total += g.Sell(s);
             Assert.AreEqual(total, Total());
@@ -429,7 +434,7 @@ namespace AdventurersGuild.Core.Tests
 
             Assert.IsTrue(g.Build(Building.Table));
             Assert.AreEqual(10, g.Copper);
-            Assert.AreEqual(10, g.Capacity); // 8 + 2 per table
+            Assert.AreEqual(12, g.Capacity); // start population is 10 now: 10 + 2 per table
 
             g.Copper = 10000;
             for (int i = 0; i < 10; i++) { g.Build(Building.Tavern); g.Build(Building.AppraisalCrystal); }
@@ -455,7 +460,7 @@ namespace AdventurersGuild.Core.Tests
             }
             Assert.Greater(found, 20);
             int held = (a.MainHand != null ? 1 : 0) + (a.OffHand != null ? 1 : 0);
-            Assert.AreEqual(found - held, g.Storage.Count); // all but the ones they wield
+            Assert.AreEqual(found - held, g.Storage.Count + g.WeaponsToMerchantToday); // leftovers bought by the guild or the merchant
             Assert.Greater(a.Copper, 0);
         }
 
@@ -504,6 +509,8 @@ namespace AdventurersGuild.Core.Tests
         public void AWeaponOutsideTheClassGivesWayAndGoesToStorage()
         {
             var g = new Guild { Copper = 1000000 };
+            g.SetWeaponBuyMinRarity(Rarity.Common);
+            g.SetWeaponBuyShare(Guild.MaxWeaponBuyShare);
             var oldSword = new Weapon { Type = WeaponType.Greatsword, Damage = 999, EstimatedValue = 100 }; // e.g. a sorcerer's sword from an old save
             var a = new Adventurer("Mira") { Class = AdventurerClass.Sorcerer };
             a.Equip(oldSword);
@@ -512,22 +519,24 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreNotSame(oldSword, a.MainHand);
             Assert.IsTrue(a.CanWield(a.MainHand ?? a.OffHand));
             CollectionAssert.Contains(g.Storage, oldSword);
-            Assert.AreEqual(30, a.Copper, "bought at 30 % as any leftover");
+            Assert.AreEqual((int)Math.Round(oldSword.Value * g.WeaponBuyShare / 100.0), a.Copper, "bought at WeaponBuyShare as any leftover");
         }
 
         [Test]
         public void AppraisingCostsAndImprovesTheSalePrice()
         {
-            var g = new Guild { Copper = 100 };
+            var g = new Guild { Copper = 10000 };
             var unappraised = WeaponGenerator.Generate(WeaponFamily.Sword, 5, null, Rarity.Rare);
             var appraised = WeaponGenerator.Generate(WeaponFamily.Sword, 5, null, Rarity.Rare);
             g.Storage.Add(unappraised);
             g.Storage.Add(appraised);
 
+            int cost = g.AppraisalCostOf(appraised);
             Assert.IsTrue(g.Appraise(appraised, new Random(1)));
-            Assert.AreEqual(100 - Guild.AppraisalCost, g.Copper);
+            Assert.AreEqual(10000 - cost, g.Copper);
             Assert.IsFalse(g.Appraise(appraised, new Random(1))); // already appraised
-            Assert.AreEqual(appraised.EstimatedValue, appraised.AppraisedValue.Value, appraised.EstimatedValue * 0.25 + 1);
+            int market = g.MarketValue(appraised);
+            Assert.AreEqual(market, appraised.AppraisedValue.Value, market * 0.25 + 1);
 
             Assert.Greater(g.Sell(appraised), g.Sell(unappraised));
             Assert.IsEmpty(g.Storage);
@@ -543,7 +552,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsFalse(g.Spend(10), "not enough money");
             Assert.IsFalse(g.Spend(-10), "a negative price would pay the guild");
             Assert.AreEqual(5, g.Copper);
-            Assert.AreEqual(8, g.Capacity, "decoration has no rule effect");
+            Assert.AreEqual(10, g.Capacity, "decoration has no rule effect"); // start population is 10 now
         }
 
         [Test]
@@ -561,6 +570,308 @@ namespace AdventurersGuild.Core.Tests
                 Assert.AreEqual(2, g.EstimateDifficulty(high, 1.0, rng));
                 Assert.AreNotEqual(1, g.EstimateDifficulty(average, 0.0, rng));
                 Assert.AreNotEqual(2, g.EstimateDifficulty(high, 0.0, rng));
+            }
+        }
+
+        [Test]
+        public void CapacityGrowsBySummoningEveryFewGameHoursUpToMaxPopulation()
+        {
+            var g = new Guild();
+            Assert.AreEqual(Guild.StartPopulation, g.Capacity);
+            Assert.AreEqual(0, g.ElapsedHours, 1e-9);
+
+            g.Day = 1;
+            g.DayTime = (Guild.HoursPerSummon - 0.1) * Guild.HourSeconds;
+            Assert.AreEqual(Guild.StartPopulation, g.Capacity);
+
+            g.DayTime = Guild.HoursPerSummon * Guild.HourSeconds;
+            Assert.AreEqual(Guild.StartPopulation + 1, g.Capacity);
+
+            g.Day = 2;
+            g.DayTime = 0;
+            Assert.AreEqual(24, g.ElapsedHours, 1e-9);
+            Assert.AreEqual(Guild.StartPopulation + 24 / Guild.HoursPerSummon, g.Capacity);
+
+            g.Day = 30;
+            Assert.AreEqual(Guild.MaxPopulation, g.Capacity);
+        }
+
+        [Test]
+        public void MarketValueFallsAsMoreOfTheSameRarityAreHeld()
+        {
+            var g = new Guild();
+            var first = WeaponGenerator.Generate(WeaponFamily.Sword, 1, null, Rarity.Legendary);
+            g.Storage.Add(first);
+            Assert.AreEqual((int)Math.Round(first.Value * (1 + Guild.ScarcityBonus)), g.MarketValue(first));
+
+            for (int i = 2; i <= 10; i++)
+                g.Storage.Add(WeaponGenerator.Generate(WeaponFamily.Sword, i, null, Rarity.Legendary));
+            Assert.Less(g.MarketValue(first), (int)Math.Round(first.Value * 1.5));
+        }
+
+        [Test]
+        public void CrownRefusesCheapWeaponsAndPaysSharesOfValueAtDayZero()
+        {
+            var g = new Guild { Copper = 10000 };
+            var uncommon = WeaponGenerator.Generate(WeaponFamily.Sword, 1, null, Rarity.Uncommon);
+            g.Storage.Add(uncommon);
+            Assert.IsFalse(Guild.CrownBuys(uncommon));
+            Assert.AreEqual(0, g.Sell(uncommon));
+            CollectionAssert.Contains(g.Storage, uncommon);
+            Assert.IsTrue(Guild.CrownBuys(WeaponGenerator.Generate(WeaponFamily.Sword, 2, null, Rarity.Legendary)));
+
+            var unappraised = WeaponGenerator.Generate(WeaponFamily.Sword, 5, null, Rarity.Rare);
+            var appraised = WeaponGenerator.Generate(WeaponFamily.Sword, 6, null, Rarity.Rare);
+            g.Storage.Add(unappraised);
+            g.Storage.Add(appraised);
+            Assert.IsTrue(g.Appraise(appraised, new Random(1)));
+
+            Assert.AreEqual((int)Math.Round(unappraised.Value * Guild.CrownUnappraisedShare), g.Sell(unappraised));
+            Assert.AreEqual((int)Math.Round(appraised.Value * Guild.CrownAppraisedShare), g.Sell(appraised));
+        }
+
+        [Test]
+        public void PriceIndexGrowsWeeklyFromOne()
+        {
+            var g = new Guild();
+            Assert.AreEqual(1.0, g.PriceIndexOn(0), 1e-12);
+            Assert.AreEqual(1.0511, g.PriceIndexOn(70), 1e-4);
+        }
+
+        static Adventurer SorcererWithAsk(Guild g, int min, int max)
+        {
+            for (int i = 0; i < 200; i++)
+            {
+                var a = new Adventurer($"Adv{i}") { Class = AdventurerClass.Sorcerer };
+                int ask = g.WeaponAsk(a);
+                if (ask >= min && ask <= max) return a;
+            }
+            Assert.Fail($"No adventurer with WeaponAsk in [{min}, {max}]");
+            return null;
+        }
+
+        static Weapon DropLeftover(Guild g, Adventurer a, Rarity rarity, Random rng)
+        {
+            var leftover = WeaponGenerator.Generate(WeaponFamily.Sword, (int)rarity + 1, null, rarity);
+            a.Equip(leftover);
+            while (g.DistributeLoot(a, new Mission("Encargo", Rank.F, false, 10), rng) == null) { }
+            return leftover;
+        }
+
+        [Test]
+        public void CommonLeftoverGoesToMerchantByDefault()
+        {
+            var g = new Guild { Copper = 1000000 };
+            var a = SorcererWithAsk(g, Guild.WeaponAskMin, Guild.DefaultWeaponBuyShare);
+            var common = DropLeftover(g, a, Rarity.Common, new Random(1));
+            int expected = (int)Math.Round(common.Value * Guild.MerchantWeaponShare);
+            CollectionAssert.DoesNotContain(g.Storage, common);
+            Assert.AreEqual(expected, a.Copper);
+            Assert.AreEqual(1000000, g.Copper);
+            Assert.AreEqual((1, expected), (g.WeaponsToMerchantToday, g.WeaponMerchantPaidToday));
+        }
+
+        [Test]
+        public void RareLeftoverDependsOnWeaponBuyShareVsAsk()
+        {
+            var g = new Guild { Copper = 1000000 };
+            var a = SorcererWithAsk(g, Guild.MinWeaponBuyShare + 1, Guild.DefaultWeaponBuyShare);
+            var rng = new Random(2);
+
+            var bought = DropLeftover(g, a, Rarity.Rare, rng);
+            int boughtPay = (int)Math.Round(bought.Value * Guild.DefaultWeaponBuyShare / 100.0);
+            CollectionAssert.Contains(g.Storage, bought);
+            Assert.AreEqual(boughtPay, a.Copper);
+            Assert.AreEqual(1000000 - boughtPay, g.Copper);
+            Assert.AreEqual(0, g.WeaponsToMerchantToday);
+
+            g.SetWeaponBuyShare(g.WeaponAsk(a) - 1);
+            var rejected = DropLeftover(g, a, Rarity.Rare, rng);
+            int merchantPay = (int)Math.Round(rejected.Value * Guild.MerchantWeaponShare);
+            CollectionAssert.DoesNotContain(g.Storage, rejected);
+            Assert.AreEqual(boughtPay + merchantPay, a.Copper);
+            Assert.AreEqual(1000000 - boughtPay, g.Copper);
+            Assert.AreEqual((1, merchantPay), (g.WeaponsToMerchantToday, g.WeaponMerchantPaidToday));
+        }
+
+        [Test]
+        public void LegendaryLeftoverIsNotBoughtUnlessBuyTopWeapons()
+        {
+            var g = new Guild { Copper = 1000000 };
+            var a = SorcererWithAsk(g, Guild.WeaponAskMin, Guild.DefaultWeaponBuyShare);
+            var rng = new Random(3);
+
+            var refused = DropLeftover(g, a, Rarity.Legendary, rng);
+            int merchantPay = (int)Math.Round(refused.Value * Guild.MerchantWeaponShare);
+            CollectionAssert.DoesNotContain(g.Storage, refused);
+            Assert.AreEqual(merchantPay, a.Copper);
+            Assert.AreEqual(1, g.WeaponsToMerchantToday);
+
+            g.BuyTopWeapons = true;
+            var bought = DropLeftover(g, a, Rarity.Legendary, rng);
+            int guildPay = (int)Math.Round(bought.Value * Guild.DefaultWeaponBuyShare / 100.0);
+            CollectionAssert.Contains(g.Storage, bought);
+            Assert.AreEqual(merchantPay + guildPay, a.Copper);
+            Assert.AreEqual(1000000 - guildPay, g.Copper);
+        }
+
+        [Test]
+        public void FullStorageSendsLeftoverToMerchant()
+        {
+            var g = new Guild { Copper = 1000000 };
+            for (int i = 0; i < Guild.WeaponStorageCapacity; i++)
+                g.Storage.Add(WeaponGenerator.Generate(WeaponFamily.Sword, i + 10, null, Rarity.Rare));
+
+            var a = SorcererWithAsk(g, Guild.WeaponAskMin, Guild.DefaultWeaponBuyShare);
+            var rare = DropLeftover(g, a, Rarity.Rare, new Random(4));
+            int merchantPay = (int)Math.Round(rare.Value * Guild.MerchantWeaponShare);
+            Assert.AreEqual(Guild.WeaponStorageCapacity, g.Storage.Count);
+            CollectionAssert.DoesNotContain(g.Storage, rare);
+            Assert.AreEqual(merchantPay, a.Copper);
+            Assert.AreEqual(1000000, g.Copper);
+            Assert.AreEqual((1, merchantPay), (g.WeaponsToMerchantToday, g.WeaponMerchantPaidToday));
+        }
+
+        [Test]
+        public void ShopDepositTakesLeftoversBeforeGuildUntilFull()
+        {
+            var g = new Guild { Copper = 1000000 };
+            var a = SorcererWithAsk(g, Guild.WeaponAskMin, Guild.DefaultWeaponBuyShare);
+            var shop = new Home { Owner = a, Plot = 0, IsShop = true };
+            g.Homes.Add(shop);
+            var rng = new Random(5);
+
+            for (int i = 0; i < Guild.ShopDepositWeapons; i++)
+                DropLeftover(g, a, Rarity.Rare, rng);
+
+            Assert.AreEqual(Guild.ShopDepositWeapons, shop.Weapons.Count);
+            Assert.AreEqual(0, g.Storage.Count);
+            Assert.AreEqual(0, a.Copper);
+            Assert.AreEqual(1000000, g.Copper);
+            Assert.AreEqual(0, g.WeaponsToMerchantToday);
+
+            var overflow = DropLeftover(g, a, Rarity.Rare, rng);
+            int guildPay = (int)Math.Round(overflow.Value * Guild.DefaultWeaponBuyShare / 100.0);
+            Assert.AreEqual(Guild.ShopDepositWeapons, shop.Weapons.Count);
+            CollectionAssert.DoesNotContain(shop.Weapons, overflow);
+            CollectionAssert.Contains(g.Storage, overflow);
+            Assert.AreEqual(guildPay, a.Copper);
+            Assert.AreEqual(1000000 - guildPay, g.Copper);
+        }
+
+        [Test]
+        public void HomeSparesTakeUnboughtLeftoversUntilFullThenMerchant()
+        {
+            var g = new Guild { Copper = 1000000 };
+            var a = SorcererWithAsk(g, Guild.WeaponAskMin, Guild.DefaultWeaponBuyShare);
+            var home = new Home { Owner = a, Plot = 0, Stage = HomeStage.Cottage };
+            g.Homes.Add(home);
+            var rng = new Random(6);
+
+            for (int i = 0; i < Guild.HomeSpareWeapons; i++)
+                DropLeftover(g, a, Rarity.Common, rng);
+
+            Assert.AreEqual(Guild.HomeSpareWeapons, home.Weapons.Count);
+            Assert.AreEqual(0, g.Storage.Count);
+            Assert.AreEqual(0, a.Copper);
+            Assert.AreEqual(0, g.WeaponsToMerchantToday);
+
+            var overflow = DropLeftover(g, a, Rarity.Common, rng);
+            int merchantPay = (int)Math.Round(overflow.Value * Guild.MerchantWeaponShare);
+            Assert.AreEqual(Guild.HomeSpareWeapons, home.Weapons.Count);
+            CollectionAssert.DoesNotContain(home.Weapons, overflow);
+            Assert.AreEqual((1, merchantPay), (g.WeaponsToMerchantToday, g.WeaponMerchantPaidToday));
+            Assert.AreEqual(merchantPay, a.Copper);
+        }
+
+        [Test]
+        public void DefeatedAdventurerRearmsFromHomeSpares()
+        {
+            var g = new Guild();
+            var a = new Adventurer("Ana") { Class = AdventurerClass.Sorcerer, Rank = Rank.F };
+            var equipped = WeaponGenerator.Generate(WeaponFamily.Staff, 1, null, Rarity.Common);
+            var spare = WeaponGenerator.Generate(WeaponFamily.Staff, 2, null, Rarity.Uncommon);
+            a.Equip(equipped);
+            var home = new Home { Owner = a, Plot = 0, Stage = HomeStage.Cottage };
+            home.Weapons.Add(spare);
+            g.Adventurers.Add(a);
+            g.Homes.Add(home);
+
+            var dungeon = new Mission("Mazmorra", Rank.E, true, 1000); // one rank above Ana: the only kind that can cost gear
+            bool defeatedOnce = false;
+            for (int seed = 1; seed <= 50; seed++)
+            {
+                var (result, _) = g.Resolve(new[] { a }, dungeon, new Random(seed));
+                if (result != MissionResult.Defeat) continue;
+                defeatedOnce = true;
+                Assert.AreSame(spare, a.MainHand);
+                Assert.IsNull(a.OffHand);
+                Assert.AreEqual(0, home.Weapons.Count);
+                break;
+            }
+            Assert.IsTrue(defeatedOnce);
+        }
+
+        [Test]
+        public void HomeWeaponsSurviveSaveRoundTrip()
+        {
+            var g = new Guild();
+            var a = new Adventurer("Ana") { Class = AdventurerClass.Sorcerer };
+            g.Adventurers.Add(a);
+            var houseSpare = WeaponGenerator.Generate(WeaponFamily.Staff, 11, 22, Rarity.Uncommon);
+            houseSpare.AppraisedValue = 77;
+            var shopWeapon = WeaponGenerator.Generate(WeaponFamily.Sword, 33, 44, Rarity.Rare);
+            var house = new Home { Owner = a, Plot = 0, Stage = HomeStage.Cottage };
+            house.Weapons.Add(houseSpare);
+            var shop = new Home { Owner = a, Plot = 1, IsShop = true };
+            shop.Weapons.Add(shopWeapon);
+            g.Homes.Add(house);
+            g.Homes.Add(shop);
+
+            var restored = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g))));
+            var rAdv = restored.Adventurers[0];
+            var rHouse = restored.HomeOf(rAdv);
+            var rShop = restored.ShopOf(rAdv);
+
+            Assert.AreEqual(1, rHouse.Weapons.Count);
+            Assert.AreEqual((houseSpare.Family, houseSpare.Rarity, houseSpare.BlueprintSeed, houseSpare.ValueSeed, houseSpare.AppraisedValue),
+                (rHouse.Weapons[0].Family, rHouse.Weapons[0].Rarity, rHouse.Weapons[0].BlueprintSeed, rHouse.Weapons[0].ValueSeed, rHouse.Weapons[0].AppraisedValue));
+
+            Assert.AreEqual(1, rShop.Weapons.Count);
+            Assert.AreEqual((shopWeapon.Family, shopWeapon.Rarity, shopWeapon.BlueprintSeed, shopWeapon.ValueSeed, shopWeapon.AppraisedValue),
+                (rShop.Weapons[0].Family, rShop.Weapons[0].Rarity, rShop.Weapons[0].BlueprintSeed, rShop.Weapons[0].ValueSeed, rShop.Weapons[0].AppraisedValue));
+        }
+
+        [Test]
+        public void MissionHoursStaysWithinRangeForEveryKindAndDJobIsAtLeast24Hours()
+        {
+            var g = new Guild();
+            var cases = new (Mission m, double min, double max)[]
+            {
+                (g.Gathering(Rank.F, Guild.WoodId, "Recolectar madera"), Guild.GatherMinHours, Guild.GatherMaxHours),
+                (g.Job(Rank.F, "Encargo F"), Guild.LowJobMinHours, Guild.LowJobMaxHours),
+                (g.Job(Rank.E, "Encargo E"), Guild.LowJobMinHours, Guild.LowJobMaxHours),
+                (g.Job(Rank.D, "Encargo D"), Guild.MidJobMinHours, Guild.MidJobMaxHours),
+                (g.Job(Rank.C, "Encargo C"), Guild.MidJobMinHours, Guild.MidJobMaxHours),
+                (g.Job(Rank.B, "Encargo B"), Guild.HighJobMinHours, Guild.HighJobMaxHours),
+                (g.Job(Rank.A, "Encargo A"), Guild.HighJobMinHours, Guild.HighJobMaxHours),
+                (g.Job(Rank.S, "Encargo S"), Guild.HighJobMinHours, Guild.HighJobMaxHours),
+                (g.Dungeon(Rank.F, 1, "Mazmorra día"), Guild.DungeonMinHours, Guild.DungeonMaxHours),
+                (g.Dungeon(Rank.S, 1, "Mazmorra noche", night: true), Guild.DungeonMinHours, Guild.DungeonMaxHours),
+                (Ascension(Rank.F), Guild.AscensionMinHours, Guild.AscensionMaxHours),
+                (Ascension(Rank.A), Guild.AscensionMinHours, Guild.AscensionMaxHours),
+            };
+            var dJob = cases[3].m;
+            var rng = new Random(12345);
+            for (int i = 0; i < 500; i++)
+            {
+                foreach (var (m, min, max) in cases)
+                {
+                    double hours = Guild.MissionHours(m, rng);
+                    Assert.GreaterOrEqual(hours, min, m.Name);
+                    Assert.LessOrEqual(hours, max, m.Name);
+                }
+                Assert.GreaterOrEqual(Guild.MissionHours(dJob, rng), 24.0, "D job must never be shorter than 24 h");
             }
         }
     }

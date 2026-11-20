@@ -16,12 +16,19 @@ namespace AdventurersGuild.Core
     public class Dawn
     {
         public int Day;
+        public bool NewSeason;
         public readonly List<Mission> Posted = new List<Mission>(); // the Crown's batch for the day, already on the board
         public int Expired, Reputation;  // contracts left unfinished past their last day, and the reputation they cost
         public int Wage;                 // paid to the receptionist for the day that ended (0: none)
         public bool ReceptionistQuit;    // the till could not pay her and she left
+        public int ShopkeeperWage;       // paid to the shopkeeper for the day that ended (0: none)
+        public bool ShopkeeperQuit;      // the till could not pay him and he left
         public readonly List<Home> Built = new List<Home>(); // houses whose paid stage was finished overnight
         public int MerchantUnits, MerchantPaid; // what the travelling merchant bought from the adventurers' own packs
+        public int Crafted;  // units crafted by NPC shops at dawn
+        public int Recycled; // weapons melted by smiths at dawn
+        public int Rent;     // shop rent collected at dawn
+        public string OrderStarted, OrderFilled, OrderExpired; // resource ids for Crown order updates at dawn
     }
 
     // The receptionist's reading of a closed party request: whether she approves it and why.
@@ -62,30 +69,63 @@ namespace AdventurersGuild.Core
         }
 
         public bool IsNight => Phase == DayPhase.Night;
+        public Season Season => CalendarRules.SeasonOf(Day);
+        public int DayOfMonth => CalendarRules.DayOfMonth(Day);
+        public int Year => CalendarRules.Year(Day);
+        public int Weekday => CalendarRules.Weekday(Day);
+        public bool BloodMoonToday => CalendarRules.IsBloodMoon(Day, Seed);
+        public bool IsBloodMoon => IsNight && BloodMoonToday;
+        // Own stream per guild and day, so the weather never shifts the contracts or the NPCs rolls.
+        Random WeatherRng() => new Random(SaveFormat.StableHash($"{Seed}/weather/{Day}"));
+        public WeatherDay WeatherToday;
+        public Weather Weather => WeatherRules.At(WeatherToday, DayTime / HourSeconds);
+        public double CloudCover => WeatherRules.CoverAt(WeatherToday, DayTime / HourSeconds);
+        public double RainStrength => WeatherRules.RainAt(WeatherToday, DayTime / HourSeconds);
+
+        // Marks a dungeon as empowered by the Blood Moon once, raising its reward.
+        public void EmpowerForBloodMoon(Mission m)
+        {
+            if (m == null || !m.IsDungeon || m.BloodMoon) return;
+            m.BloodMoon = true;
+            m.Reward = (int)Math.Round(m.Reward * CalendarRules.BloodMoonReward);
+        }
 
         // Moves the clock on; returns what happened if a day dawned (the first call on a guild without a day starts day 1 at
         // once). name gives a contract its display name: (tier, is a dungeon, is a night contract). keep: a contract a party is
-        // forming for, which does not expire under it.
-        public Dawn Advance(double seconds, Random rng, Func<Rank, bool, bool, string> name, Mission keep = null)
+        // forming for, which does not expire under it. gatherName gives gathering jobs their display name from resource id.
+        public Dawn Advance(double seconds, Random rng, Func<Rank, bool, bool, string> name, Mission keep = null, Func<string, string> gatherName = null)
         {
-            if (Day == 0) return StartDay(rng, name, keep);
-            DayTime += Math.Max(0, seconds);
+            if (Day == 0) return StartDay(rng, name, keep, gatherName);
+            WeatherToday ??= WeatherRules.Roll(Season, WeatherRng());
+            double dt = Math.Max(0, seconds);
+            AdvanceNeeds(dt);
+            DayTime += dt;
             if (DayTime < DaySeconds) return null;
             DayTime = Math.Min(DayTime - DaySeconds, DaySeconds * 0.99); // a huge step still dawns only once
-            return StartDay(rng, name, keep);
+            return StartDay(rng, name, keep, gatherName);
         }
 
-        Dawn StartDay(Random rng, Func<Rank, bool, bool, string> name, Mission keep)
+        Dawn StartDay(Random rng, Func<Rank, bool, bool, string> name, Mission keep, Func<string, string> gatherName)
         {
-            var dawn = new Dawn { Day = ++Day };
-            ResourceIncomeToday = TownIncomeToday = ShopIncomeToday = PaidForResourcesToday = 0;
-            if (Day > 1) PayReceptionist(dawn);
+            var dawn = new Dawn { Day = ++Day, NewSeason = CalendarRules.DayOfMonth(Day) == 1 };
+            ResourceIncomeToday = TownIncomeToday = ShopIncomeToday = PaidForResourcesToday = WeaponsToMerchantToday = WeaponMerchantPaidToday = ResourcesToMerchantToday = ResourceMerchantPaidToday = WeaponsSoldToday = WeaponSalesToday = SaleTaxToday = 0;
+            if (Day > 1)
+            {
+                PayReceptionist(dawn);
+                PayShopkeeper(dawn);
+            }
             FinishBuilding(dawn);
             MerchantBuysPacks(dawn);
             foreach (var a in Adventurers) a.SuppliesToday = 0;
             RestockShop();
+            MeltAtSmiths(dawn);
+            CraftAtShops(dawn, rng);
+            foreach (var h in Homes) if (h.IsShop) RefillSaleList(h);
+            CollectShopRent(dawn);
             ExpireContracts(dawn, keep);
-            PostContracts(dawn, rng, name);
+            PostContracts(dawn, rng, name, gatherName);
+            UpdateCrownOrder(dawn, new Random(SaveFormat.StableHash($"{Seed}/order/{Day}"))); // own stream, like the weather: never shifts the shared rolls
+            WeatherToday = WeatherRules.Roll(Season, WeatherRng());
             return dawn;
         }
 
@@ -93,7 +133,7 @@ namespace AdventurersGuild.Core
         // shortcut: placeholder quantities. Each morning the Crown posts DailyJobs jobs and DailyDungeons dungeons at rank F,
         // one more of each per rank of the guild, and one more dungeon per Mission Board (whose +20 % reward is unchanged).
         // Scaled with the 24-minute day (it was 4 and 3 for a 10-minute day) so contracts come at about the same pace per minute.
-        public const int DailyJobs = 10, DailyDungeons = 7;
+        public const int DailyJobs = 10, DailyDungeons = 7, DailyGatherJobs = 3;
         // Plus the night contracts: taken only at night, NightDifficulty harder (a dungeon) or NightJobPenalty less likely (a job),
         // and NightReward better paid.
         public const int NightJobs = 1, NightDungeons = 2;
@@ -123,7 +163,7 @@ namespace AdventurersGuild.Core
         // Whether it can be taken right now: a night contract only at night.
         public bool Available(Mission m) => !m.Night || IsNight;
 
-        void PostContracts(Dawn dawn, Random rng, Func<Rank, bool, bool, string> name)
+        void PostContracts(Dawn dawn, Random rng, Func<Rank, bool, bool, string> name, Func<string, string> gatherName)
         {
             int day = DailyJobCount + DailyDungeonCount;
             for (int i = 0; i < day + NightJobs + NightDungeons; i++)
@@ -133,6 +173,14 @@ namespace AdventurersGuild.Core
                 var tier = (Rank)Math.Max(0, (int)Rank - (roll < TierAtRank ? 0 : roll < TierAtRank + TierOneBelow ? 1 : 2));
                 var m = dungeon ? Dungeon(tier, Mission.MinDifficulty + (Mission.MaxDifficulty - Mission.MinDifficulty) * rng.NextDouble(), name(tier, true, night), night)
                     : Job(tier, name(tier, false, night), night);
+                m.PostedDay = Day;
+                Board.Add(m);
+                dawn.Posted.Add(m);
+            }
+            for (int i = 0; i < DailyGatherJobs; i++)
+            {
+                string resourceId = i % 2 == 0 ? WoodId : StoneId;
+                var m = Gathering(Rank.F, resourceId, gatherName?.Invoke(resourceId) ?? resourceId);
                 m.PostedDay = Day;
                 Board.Add(m);
                 dawn.Posted.Add(m);
@@ -155,8 +203,18 @@ namespace AdventurersGuild.Core
         public Mission Job(Rank tier, string name, bool night = false) =>
             new Mission(name, tier, false, (int)(100 * ((int)tier + 1) * RewardMultiplier * (night ? NightReward : 1))) { Night = night };
 
-        public Mission Dungeon(Rank tier, double difficulty, string name, bool night = false) =>
-            new Mission(name, tier, true, (int)(400 * ((int)tier + 1) * difficulty * RewardMultiplier * (night ? NightReward : 1)), difficulty) { Night = night };
+        public Mission Gathering(Rank tier, string resourceId, string name)
+        {
+            var m = Job(tier, name);
+            m.Gathers = resourceId;
+            return m;
+        }
+
+        public Mission Dungeon(Rank tier, double difficulty, string name, bool night = false)
+        {
+            double scaled = difficulty * DangerOf(tier);
+            return new Mission(name, tier, true, (int)(400 * ((int)tier + 1) * scaled * RewardMultiplier * (night ? NightReward : 1)), scaled) { Night = night };
+        }
 
         // ---- Sleep --------------------------------------------------------------------------------------------------------
         // The guild never closes: each of its own adventurers sleeps SleepHours at their own hour (from their name: some sleep at
@@ -191,6 +249,36 @@ namespace AdventurersGuild.Core
             {
                 ReceptionistDismissed = true;
                 dawn.ReceptionistQuit = true;
+            }
+        }
+
+        // ---- The shopkeeper -----------------------------------------------------------------------------------------------
+        // shortcut: placeholder daily wage, paid at each dawn.
+        public const int ShopkeeperWage = 50;
+        public bool ShopkeeperHired;
+
+        public bool HireShopkeeper()
+        {
+            if (BuiltCount(Building.ShopCounter) <= 0) return false;
+            ShopkeeperHired = true;
+            return true;
+        }
+
+        public void DismissShopkeeper() => ShopkeeperHired = false;
+
+        // Paid at dawn for the day that ended. The till never goes into the red: if it cannot pay, he leaves.
+        void PayShopkeeper(Dawn dawn)
+        {
+            if (!ShopkeeperHired) return;
+            if (Copper >= ShopkeeperWage)
+            {
+                Copper -= ShopkeeperWage;
+                dawn.ShopkeeperWage = ShopkeeperWage;
+            }
+            else
+            {
+                ShopkeeperHired = false;
+                dawn.ShopkeeperQuit = true;
             }
         }
 

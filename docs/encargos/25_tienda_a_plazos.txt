@@ -1,0 +1,26 @@
+TASK 25: some NPCs are merchants and buy a shop plot with a down payment, paying the rest from their missions
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small. Do not change any plot or business price. After changing any signature, search every use.
+
+Read only:
+- Juego/Assets/Scripts/Core/Guild.Town.cs: Home class (top), BuyComfort, CanComfortablyPay, PickShopPlotFor, BuyShopPlot, ShopOf, HomeOf (task 21), Bury.
+- Juego/Assets/Scripts/Game/GuildBootstrap.Town.cs: ShopForHomes (lines 69-130).
+- Juego/Assets/Scripts/Game/GuildBootstrap.cs: where a mission pays its members (search copperBefore in the solo and party result code).
+- Juego/Assets/Scripts/Core/Save.cs: HomeData and the version checks.
+- Juego/Assets/Tests/ShopTests.cs.
+
+Today a business plot costs 3, 5 or 8 gold and an NPC must hold 1.1 times it: nobody reaches that in a 1-2 hour game, and every NPC spends first on a house.
+
+What to build:
+1. Core constants in Guild: MerchantShare = 0.25, ShopDownPayment = 1.0 / 3, ShopInstallmentShare = 0.5.
+2. Guild.IsMerchant(Adventurer a): stable from their name or viewer id (SaveFormat.StableHash, like BedHour), true for about MerchantShare of them; never for viewers' adventurers.
+3. A merchant does not buy a house plot while it has no shop (in ShopForHomes skip the home branch for merchants without a shop); it buys a shop plot as soon as it can comfortably pay the down payment (CanComfortablyPay with ceil(price * ShopDownPayment)). Pays the down payment to the till; Home gains int Owed = price - down payment. Non-merchants keep today's rule (full price comfortably, daily 25 % roll). After a merchant has a shop it may buy a house as anyone else.
+4. Guild.PayInstallment(Adventurer a, int earned): if they own a shop with Owed > 0, pay min(Owed, earned * ShopInstallmentShare) from their copper to the till; returns the amount. Call it in the Game after each mission for each member with what they earned on that mission (the copper difference already measured), and Log in LogTab.Town with the actor: paga N de su tienda, faltan M (and tienda pagada when Owed reaches 0).
+5. Bury: a shop still owed goes back to the guild like a house (keep what task 19/21 do for shops; just make sure Owed does not break it).
+6. Town panel (I): a shop line shows debe N when Owed > 0.
+7. Save: bump Version by one, save Owed; older saves 0. Add the migration check and update the SaveTests version assert.
+8. Tests in Juego/Assets/Tests/ShopTests.cs: IsMerchant share near 25 % over 1000 names and never for viewers; a merchant buys a shop plot with a third and owes the rest; PayInstallment pays half of earnings up to Owed and money goes to the till; a non-merchant still needs the full price; save round trip with Owed.
+
+Final report, short: files touched, constants, anything not finished.
+
+Do not run shell commands other than reading or searching files (no build, no dotnet, no Unity).

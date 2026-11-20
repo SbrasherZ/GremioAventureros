@@ -1,0 +1,21 @@
+TASK 33: the Boss menu: E at the Boss chair in the office opens a menu with the adventurers, the till and the day
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small. After changing any signature, search every use.
+
+Read only:
+- Juego/Assets/Scripts/Game/GuildHall.cs: lines 60-90 (the static spots) and lines 1196-1210 (where the BossChair is placed).
+- Juego/Assets/Scripts/Game/GuildBootstrap.cs: Update (from line 334), Serve (the C and P keys), and the hint code at the end of OnGUI.
+- Juego/Assets/Scripts/Game/GuildBootstrap.Pause.cs: OpenPauseMenu / ClosePauseMenu and the window drawing, as the pattern for a menu that frees the cursor.
+- The F3 developer panel of task 30 (search Números) for the lines of today's numbers.
+- DrawAdventurerSheet from task 32 (search it).
+
+What to build:
+1. GuildHall: public static Vector3 BossChairSpot, set where the BossChair is put (world position at floor height).
+2. Within BossChairReach = 1.6 m of BossChairSpot the hint is E: sentarse en el sillón. E opens the Boss menu; E or Esc closes it. While open: the cursor is free, the player does not move or look, the game keeps running (not paused).
+3. The menu: a centered window about 760 x 520, dark like the pause menu, title Oficina del Jefe, tabs at the top: Aventureros, Caja, Gremio.
+   - Aventureros: on the left a scrolling list of every adventurer (name, class, rank and level, and a small marker de misión / en el gremio / en casa from its NPC state); clicking one selects it and on the right shows DrawAdventurerSheet for it (find its AdventurerNpc if any). The list can be sorted with two buttons: Rango and Plata.
+   - Caja: caja, deuda, recursos (units and value today), préstamo state; buttons Vender recursos a la Corona (same code as key C, only if there is stock) and Pedir préstamo (same code as key P). Move those two actions into small methods shared by the keys and the buttons; the keys keep working at the counter.
+   - Gremio: rank, reputation and what is needed for the next rank, day, clock and phase, open contracts, capacity, appraisal precision, Crown margin, reward multiplier, receptionist state (with a button to hire or dismiss, same code as key J). Then buttons that open the existing panels and close the menu: Partes (L), Muro (M), Poblado (I), Salir en persona (O).
+4. Keep everything else as it is.
+
+Report at the end, briefly: files changed, the new constants, anything left out.

@@ -439,6 +439,7 @@ namespace AdventurersGuild.Core
             plan.Rooms.Add(UtilityRoom(DungeonRoomKind.Entrance));
 
             double eliteChance = DungeonTuning.EliteChanceByMood[(int)mood] + DungeonTuning.EliteChancePerRank * (int)m.Rank;
+            if (m.BloodMoon) eliteChance *= CalendarRules.BloodMoonEliteFactor;
             int elitesPlaced = 0;
             int chests = 0;
             for (int c = 0; c < tensions.Count; c++)

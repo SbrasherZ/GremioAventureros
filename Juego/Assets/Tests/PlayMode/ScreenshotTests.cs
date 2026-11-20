@@ -24,10 +24,10 @@ public class ScreenshotTests : GuildSceneFixture
         yield return null;
         Directory.CreateDirectory(Folder);
 
-        var square = new Vector3(0, 1.7f, -25); // the open square in front of the south door
-        Capture("01_inside_counter", new Vector3(0, 1.7f, -4), new Vector3(0, 1.2f, 7));
-        Capture("02_inside_south_door", new Vector3(0, 1.7f, 5), new Vector3(0, 1.4f, -10));
-        Capture("03_outside_door_south", new Vector3(0, 1.7f, -11.5f), new Vector3(0, 1.2f, -60));
+        var square = new Vector3(0, 1.7f, -17); // the open square in front of the entrance
+        Capture("01_inside_counter", new Vector3(-3.5f, 1.7f, -2.5f), new Vector3(0.5f, 1.2f, 1.8f));
+        Capture("02_inside_south_door", new Vector3(0.5f, 1.7f, 1.0f), new Vector3(GuildHall.EntranceCenter.x, 1.4f, GuildHall.EntranceCenter.z));
+        Capture("03_outside_door_south", new Vector3(GuildHall.EntranceCenter.x, 1.7f, GuildHall.EntranceCenter.z - 2.0f), new Vector3(0, 1.2f, -60));
         Capture("04_horizon_east_plots", square, square + new Vector3(100, -3, 0));
         Capture("05_horizon_west_plots", square, square + new Vector3(-100, -3, 0));
         Capture("06_horizon_north_over_guild", square, new Vector3(0, 6, 100));
@@ -47,13 +47,13 @@ public class ScreenshotTests : GuildSceneFixture
         if (generated)
         {
             shown = WeaponModel.Create(WeaponGenerator.Generate(WeaponFamily.Sword, 7, forcedRarity: Rarity.Epic));
-            shown.transform.position = new Vector3(-6, 1.6f, 6); // GuildBootstrap.Display + 1.6 m
+            shown.transform.position = GuildHall.Display + Vector3.up * 1.6f;
         }
         Debug.Log($"[QA] sword shot: {(generated ? "generated (storage empty)" : "from storage")} {shown.name}, storage {guild.Storage.Count}");
-        // The blade is flat along its local z: look at it face-on.
+        // The blade is flat along its local z: look at it from inside Reception.
         var root = shown.transform;
         Vector3 middle = root.position + Vector3.up * 0.3f; // frames the pedestal top (1 m) up to a 1.4 m blade
-        Capture("09_sword_on_display", middle - root.forward * 2.8f, middle, 50);
+        Capture("09_sword_on_display", middle + Vector3.forward * 2.5f, middle, 50);
     }
 
     void Capture(string name, Vector3 from, Vector3 lookAt, float fov = 60)
@@ -250,37 +250,70 @@ public class ScreenshotTests : GuildSceneFixture
             Time.timeScale = 0;
             yield return null;
             string prefix = Path.Combine("hall", $"seed{seed}_");
-            Capture(prefix + "1_entrance", new Vector3(-2.2f, 2.0f, -9.3f), new Vector3(0.5f, 1.3f, 6)); // off the NPCs' door path
-            Capture(prefix + "2_counter", new Vector3(0.5f, 1.75f, 2.2f), new Vector3(0, 1.3f, 8.5f));
-            Capture(prefix + "3_tavern_corner", new Vector3(3.2f, 2.2f, -0.4f), new Vector3(8.8f, 0.9f, 1.4f));
-            Capture(prefix + "4_summoning_circle", new Vector3(-3.8f, 2.6f, -8.6f), new Vector3(0.5f, 0.4f, -3.6f));
-            Capture(prefix + "5_hearth_west", new Vector3(3.5f, 1.8f, 2.5f), new Vector3(-9, 1.2f, -4));
-            Capture(prefix + "6_display_and_board", new Vector3(-1.5f, 1.8f, 1.5f), new Vector3(-6, 1.4f, 8.5f));
-            Capture(prefix + "7_outside_front", new Vector3(13, 5.5f, -25), new Vector3(0, 3.8f, -7));
+            Capture(prefix + "1_entrance", new Vector3(-0.5f, 1.9f, -3.2f), new Vector3(0.5f, 1.3f, 2.0f));
+            Capture(prefix + "2_counter", new Vector3(-3.5f, 1.75f, -1.8f), new Vector3(GuildHall.Counter.x, 1.3f, GuildHall.Counter.z));
+            Capture(prefix + "3_classroom", new Vector3(-6.8f, 2.0f, 0.5f), new Vector3(-9.5f, 0.9f, 1.2f));
+            Capture(prefix + "4_summoning_circle", new Vector3(-11.0f, 2.4f, -1.2f), GuildHall.Circle + Vector3.up * 0.4f);
+            Capture(prefix + "5_hearth_ne", new Vector3(1.5f, 1.8f, -1.0f), new Vector3(4.0f, 1.2f, 3.7f));
+            Capture(prefix + "6_display_and_board", new Vector3(-1.5f, 1.8f, -1.5f), new Vector3(5.6f, 1.4f, 1.0f));
+            Capture(prefix + "7_outside_front", new Vector3(9f, 5.0f, -19f), new Vector3(-0.5f, 2.8f, -1f));
             var roof = GameObject.Find("Tejado");
             roof.SetActive(false);
-            Capture(prefix + "8_overview_no_roof", new Vector3(0, 21, -15), new Vector3(0, 0, 0.5f));
+            Capture(prefix + "8_overview_no_roof", new Vector3(-0.5f, 22f, -10f), new Vector3(-0.5f, 0, 1.5f));
             roof.SetActive(true);
         }
         Time.timeScale = 1;
         Assert.IsEmpty(problems, string.Join("\n", problems));
     }
 
-    // Every building and a few decorations, placed where a Boss might put them (all of them fit the placement rule).
+    // Three captures of the plan-driven guild building saved to docs/galeria/gremio/ for visual review:
+    // 1) front from the road, 2) overhead with roofs hidden, 3) inside Reception looking at the counter and big board.
+    [UnityTest, Timeout(300000)]
+    public IEnumerator CaptureGuildHallPlanViews()
+    {
+        problems.Clear();
+        Time.timeScale = 20;
+        yield return new WaitForSeconds(15);
+        Time.timeScale = 0;
+        yield return null;
+
+        string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "docs", "galeria", "gremio"));
+        Directory.CreateDirectory(folder);
+
+        void SaveToGallery(string name, Vector3 from, Vector3 lookAt, float fov = 58f)
+        {
+            var image = Render(name, from, lookAt, fov, 1600, 900, 1000f, null);
+            File.WriteAllBytes(Path.Combine(folder, name + ".png"), image.EncodeToPNG());
+            Object.Destroy(image);
+        }
+
+        SaveToGallery("01_frente_desde_camino", new Vector3(6f, 4.5f, -21f), new Vector3(-0.5f, 2.5f, -1f));
+        var roof = GameObject.Find("Tejado");
+        roof.SetActive(false);
+        SaveToGallery("02_planta_sin_tejados", new Vector3(-0.5f, 22f, -10f), new Vector3(-0.5f, 0f, 1.5f));
+        roof.SetActive(true);
+        SaveToGallery("03_recepcion_mostrador_tablon", new Vector3(-4.2f, 1.8f, -2.5f), new Vector3(1.8f, 1.4f, 1.5f));
+
+        Time.timeScale = 1;
+        Assert.IsEmpty(problems, string.Join("\n", problems));
+    }
+
+    // Every building and a few decorations, placed where a Boss might put them inside the new rooms.
     public static SaveData FurnishedSave(int hallSeed)
     {
         PlacementData B(Building b, float x, float z, float yaw, int seed) => new PlacementData { Type = b, X = x, Z = z, Yaw = yaw, Seed = seed };
         PlacementData D(FurnitureType t, float x, float z, float yaw, int seed) => new PlacementData { Piece = t.ToString(), X = x, Z = z, Yaw = yaw, Seed = seed };
         return new SaveData
         {
-            Version = SaveFormat.Version, Copper = 2000, HallSeed = hallSeed, Built = new[] { 3, 1, 1, 1 },
+            Version = SaveFormat.Version, Copper = 2000, HallSeed = hallSeed, Built = new[] { 2, 1, 1, 0, 1 },
             Placements = new List<PlacementData>
             {
-                B(Building.Table, 5.6f, -5.5f, 0, 11), B(Building.Table, 5.6f, -2.0f, 0, 12), B(Building.Table, -4.5f, -0.5f, 90, 13),
-                B(Building.MissionBoard, -5.0f, 9.3f, 0, 21), B(Building.AppraisalCrystal, 3.2f, -4.0f, 0, 31), B(Building.Tavern, 8.55f, 1.5f, 90, 41),
-                D(FurnitureType.Barrel, 9.0f, 4.7f, 0, 51), D(FurnitureType.Bench, -5.5f, -9.2f, 180, 52), D(FurnitureType.Rug, -4.5f, -0.5f, 90, 53),
-                D(FurnitureType.Banner, 6.8f, 8.9f, 0, 54), D(FurnitureType.Torch, 3.6f, 8.9f, 0, 55), D(FurnitureType.WeaponRack, -9.45f, -7.3f, -90, 56),
-                D(FurnitureType.Bookcase, 9.75f, 7.6f, 90, 57),
+                B(Building.Table, 3.0f, -1.2f, 0, 11), B(Building.Table, -3.5f, -0.4f, 90, 12),
+                B(Building.MissionBoard, 1.5f, -3.3f, 0, 21), B(Building.AppraisalCrystal, -11.0f, -1.0f, 0, 31),
+                B(Building.DisplayCase, 2.6f, -3.2f, 180, 41),
+                D(FurnitureType.Barrel, 10.0f, -3.1f, 0, 51), D(FurnitureType.Bench, 2.6f, 0.8f, 90, 52),
+                D(FurnitureType.Rug, 3.0f, -1.2f, 0, 53), D(FurnitureType.Banner, 2.0f, 3.75f, 0, 54),
+                D(FurnitureType.Torch, -2.6f, 3.75f, 0, 55), D(FurnitureType.Bookcase, -2.75f, 6.2f, -90, 57),
             },
         };
     }

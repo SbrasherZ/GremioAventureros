@@ -1,0 +1,25 @@
+TASK 57: the smith: forges weapons from ore at dawn and buys cheap weapons nobody wants to recycle them into materials
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small. After changing any signature, search every use. Balance numbers in named constants. Do not touch AdventurerNpc.cs. Use only your file read, search and edit tools: do not run any shell command other than the read-only ones (search, list, git status/diff). Do NOT build or compile (no dotnet, msbuild, python or node): the main session compiles.
+
+Read only:
+- Juego/Assets/Scripts/Core/Crafting.cs (whole file): trades, recipes, CraftAtShops, TryCraft.
+- Juego/Assets/Scripts/Core/Guild.cs: StashLeftover, MerchantWeaponShare, WeaponsToMerchantToday.
+- Juego/Assets/Scripts/Core/Weapon.cs: WeaponGenerator.Generate signature and ClassWeapons (search class ClassWeapons) to list every family.
+- Juego/Assets/Scripts/Core/Guild.Town.cs: class Home (Weapons, ShopStock), ShopDepositWeapons, ShopStockCap.
+- Juego/Assets/Scripts/Core/Guild.Day.cs: StartDay (where CraftAtShops is called; it has no Random today).
+- Juego/Assets/Tests/CraftingTests.cs: the existing tests, to follow their setup.
+
+What to build (Core, in Crafting.cs):
+1. Smith recipes that make a weapon instead of a resource: ForgeCommon = 3 mineral_hierro + 2 carbon makes a Common weapon; ForgeUncommon = 4 lingote_viejo + 2 colmillo_ogro + 2 carbon makes an Uncommon one. The family is random over all families; seeds from the Random passed in (forged: blueprint seed and value seed from rng). The weapon goes into the shop's Weapons (only if there is room, ShopDepositWeapons) and the NPC buyers already buy from there. CraftAtShops gets the Random from StartDay (pass the rng it already has). Smith inputs follow the same rules as the others (deposit first, missing ones bought from the guild Stock if the owner can comfortably pay).
+2. Recycling: in StashLeftover, just before the travelling merchant, a Common or Uncommon weapon may go to a smith (any adventurer's Smith shop, the owner's own one first) that pays RecycleShare (0.15) of Value from the smith owner's copper (only if they can pay; not from outside). It goes to the smith's Weapons list marked for recycling: keep a separate List<Weapon> Scrap on Home (cap ScrapCapacity 10), not on sale.
+3. At dawn, before crafting, each smith melts its Scrap: Common gives 1 mineral_hierro + 1 carbon, Uncommon gives 2 mineral_hierro + 1 lingote_viejo, into the deposit (ShopStockCap). Dawn.Recycled counts weapons melted. Comment: gems and their passives come back here once weapons carry gems (dictated by the author; not built).
+4. Save: bump Version by one (check the current number first) and save Home.Scrap with the weapon helpers; older saves empty. Update the pinned save version tests (search AreEqual(2 and SaveFormat.Version in the tests) and say so.
+
+What to build (Game, small):
+5. Dawn log: la herrería fundió N armas. NPC card shop text: chatarra N/10 for a smith.
+
+Tests (EditMode, CraftingTests.cs):
+6. A smith with 3 ore and 2 coal forges a Common weapon into its Weapons at dawn; with the uncommon inputs an Uncommon one; a full Weapons list forges nothing; a Common leftover that the guild does not buy goes to a smith who pays 15 % of Value (seller gets it, smith owner pays it) instead of the merchant; with no smith or no money it still goes to the merchant; melting gives the listed materials. The existing weapon-buying and spare tests must pass unchanged.
+
+Report at the end, briefly: files changed, constants, tests added or changed.

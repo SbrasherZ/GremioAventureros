@@ -1,0 +1,23 @@
+TASK 37: procedural sky (gradient by season, a different sunrise and sunset each day, clouds by weather, night with stars and a moon)
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English. Keep the diff small. After changing any signature, search every use. No new packages. URP project (Unity 6).
+
+Read only:
+- Juego/Assets/Scripts/Game/GuildBootstrap.Day.cs section Light (the Sky table and UpdateLight, from the line ---------- Light ---------- to the end).
+- Juego/Assets/Scripts/Core/Calendar.cs and Juego/Assets/Scripts/Core/Weather.cs (names only), and in Guild.Day.cs the Season, DayOfMonth, IsBloodMoon, BloodMoonToday, Weather, CloudCover, RainStrength properties.
+- Juego/Assets/Scripts/Game/Territory.cs lines 25-40 and 160-170 (fog settings).
+Today the scene uses the built-in default procedural skybox: once the sun is below the horizon the sky is flat black. Replace it.
+
+What to build:
+1. Shader Juego/Assets/Resources/Cielo/GremioSky.shader, named Gremio/Sky: a URP skybox (HLSLPROGRAM, include Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl; Tags Queue Background, RenderType Background, PreviewType Skybox; ZWrite Off, Cull Off). Properties: _ZenithColor, _HorizonColor, _GroundColor, _SunDir, _SunColor, _SunSize, _GlowColor, _GlowStrength, _MoonDir, _MoonColor, _MoonPhase (0 new, 0.5 full, 1 new), _MoonSize, _StarDensity, _StarBrightness, _StarSeed, _CloudCover, _CloudDark, _CloudColor, _CloudOffset, _CloudScale. Fragment from the view direction: gradient zenith to horizon by height (ground colour below, soft blend at the horizon); sun disc plus a wide glow near it that is stronger near the horizon (sunrise and sunset); stars from a hash of the direction on a fine grid, a few bright and many faint, twinkling with _Time, hidden near the horizon and behind clouds; a moon disc with its phase as a shadow circle offset sideways, faint halo; clouds as fbm value noise projected on a dome (direction xz divided by y plus 0.15), moved by _CloudOffset, thresholded by _CloudCover, lit by _SunColor on the side facing the sun, darkened by _CloudDark, fading out at the horizon. Keep it cheap: 4 noise octaves at most.
+2. New Juego/Assets/Scripts/Game/SkyPainter.cs: a plain class that owns the material (from Resources.Load of the shader), sets RenderSettings.skybox and the main camera clear flags to Skybox, and has Paint(...) taking the sun direction, the day fraction, the Season, a day seed, cloud cover, rain strength, dark clouds flag, blood moon flag and moon phase. Named colour tables in it:
+   - Day zenith and horizon per season: Spring fresh blue with a green-white horizon, Summer deep saturated blue, Autumn warm blue with a golden horizon, Winter pale cold blue-grey.
+   - Six sunrise and sunset palettes (horizon colour, glow colour): naranja, rosa, violeta, dorado, rojo fuego, pastel. Each day picks one palette for its sunrise and another for its sunset, and a glow strength 0.6 to 1.4, from new System.Random(day seed).
+   - Night: deep blue, never black: zenith about (0.02, 0.035, 0.10), horizon about (0.07, 0.09, 0.18); star density 0.6 to 1.0 per night from the day seed; star seed per night.
+   - Clouds: cover from the weather, grey when cover is high, near black with _CloudDark during dark clouds, rain or storm; the wind direction per day from the day seed, speed faster in a storm.
+   - Blood Moon: moon deep red, its halo larger, and the night horizon tinted dark red.
+   The moon goes opposite the sun (rises at dusk); moon phase from the day of the month (full on day 7 of 14); a Blood Moon is always full.
+3. In GuildBootstrap.Day.cs UpdateLight: create the SkyPainter once and call Paint each frame with the day seed SaveFormat.StableHash of guild Seed and Day. Raise the night rows of the Sky table so the ground is readable at night (ambient about (0.36, 0.40, 0.58) at 23:00). Winter sun elevation times 0.75, summer times 1.1. At night the directional light turns to the moon: elevation 35, intensity 0.3 of the base (0.15 near new moon), colour (0.62, 0.7, 1), red (1, 0.4, 0.35) under a Blood Moon. Clouds and rain: sun intensity times (1 - 0.55 * max(0, cover - 0.4) / 0.6), ambient times (1 - 0.3 * rain), the fog colour blended toward grey with the rain, and the fog end distance shortened by up to 45 % with rain (take the scene fog end once, as the code already takes the fog colour). The lamp factor stays as it is.
+4. Keep the Arena scene untouched (task 38 does it).
+
+Report at the end, briefly: files changed, constants, what you could not check. Say if any shader function or URP include you used might not exist in Unity 6.

@@ -1,0 +1,33 @@
+TASK 52: what an NPC carries: a pack of 10, a chest at home, a private shop deposit and a public sale list; the pack is lost on defeat
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small. After changing any signature, search every use. Balance numbers in named constants. Do not touch AdventurerNpc.cs (another session works there).
+
+Read only:
+- Juego/Assets/Scripts/Core/Guild.Town.cs: class Home, HandIn, SellPack, Add/Take/PackCount, MerchantBuysPacks, BossBuysAtShop, BuyAtShop, MaterialsNeeded, BuyMaterials, the method that starts a stage (search Take(a.Pack, WoodId), ShopStockCap and the other shop constants.
+- Juego/Assets/Scripts/Core/Guild.cs: Defeat (search bool Defeat).
+- Juego/Assets/Scripts/Core/Guild.Day.cs: StartDay.
+- Juego/Assets/Scripts/Core/Save.cs: Version, the migration block, HomeData and the lines that write and read ShopStock.
+- Juego/Assets/Scripts/Game/GuildBootstrap.cs: the NPC card (search Lleva:).
+- Juego/Assets/Scripts/Game/GuildBootstrap.ShopMenu.cs and Game/GuildBootstrap.Town.cs: only the lines that read ShopStock.
+- Tests: search Juego/Assets/Tests for Pack, PackCount and ShopStock and read only those tests.
+
+Today Adventurer.Pack has no limit: an NPC walks around with everything it found, and Home.ShopStock (cap 40) is all on sale.
+
+What to build (Core):
+1. Constants: PackCapacity = 10 (resource units on the body), HomeChestCapacity = 30, ShopSaleUnits = 15. ShopStockCap = 40 stays: Home.ShopStock is now the shop's PRIVATE deposit (rename only the comment, keep the field name).
+2. Home gets Dictionary<string,int> Chest (any home, a bare plot included: the materials pile up there) and, for shops, Dictionary<string,int> ForSale (the public sale list).
+3. public int Owned(Adventurer a, string id) = pack + chest of their home. MaterialsNeeded, BuyMaterials (what a seller can spare, what the buyer has) and the stage start (wood and stone) use Owned; BuyMaterials puts what it buys in the buyer's chest if they have a home (pack otherwise); the stage start takes from the chest first, then the pack.
+4. SellPack, after the guild buys: the wood and stone they keep for the house move to their home chest (up to HomeChestCapacity). Then, while the pack holds more than PackCapacity units, the extra goes first to their shop deposit (up to ShopStockCap), then their home chest, and what fits nowhere is sold at once to the travelling merchant at MerchantPrice of today's price (copper from outside; count it in Guild day counters ResourcesToMerchantToday and ResourceMerchantPaidToday, reset at dawn with the others). Keep today's rule that a shop owner's unsold leftover goes to the deposit.
+5. The dawn merchant (MerchantBuysPacks) buys from the pack and from the chest, except the wood and stone kept for the house. It never touches the shop deposit or sale list.
+6. Sale list: void RefillSaleList(Home shop) moves units from the deposit to ForSale, most expensive resource first (Resource.Price, then id), until ForSale holds ShopSaleUnits. Call it for every shop at dawn and right after units are added to a deposit. BuyAtShop, BossBuysAtShop and every UI that lists what a shop sells read ForSale only (the deposit is private).
+7. Defeat: when Defeat returns true (gear lost), the pack is lost too (Pack cleared). The chest and the shop stay.
+8. Save: bump Version by one (check the current number first; today 20) and save Chest and ForSale like ShopStock. Migration for older saves: chests empty; for each shop call RefillSaleList after loading so it keeps selling (Restore or right after it, wherever the guild is complete).
+
+What to build (Game, small):
+9. NPC card: after Lleva: add Baúl: N/30 when they have a home; the shop text shows depósito N/40 · a la venta M. The shop window and the town panel show ForSale.
+
+Tests (EditMode):
+10. New tests (TownTests.cs or ShopTests.cs, wherever shops and packs are tested): a haul of 15 units for a homeless adventurer leaves 10 in the pack and the rest sold to the merchant; with a shop the extra goes to the deposit and RefillSaleList puts at most 15 on sale, most expensive first; BuyAtShop never takes from the deposit; house materials go to the chest and the foundation takes them from there; a defeat clears the pack; a save from the previous version with a shop loads with a filled sale list.
+11. Existing tests that read the pack for wood and stone or ShopStock as what is on sale: change them to Owned / ForSale where that is the new behaviour, and list each one in the report with why. Do not loosen any assert.
+
+Report at the end, briefly: files changed, constants, tests added or changed.

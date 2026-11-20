@@ -1,0 +1,25 @@
+TASK 32: the NPC sheet: E near an adventurer opens a card with who they are and what they want
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small. After changing any signature, search every use.
+
+Read only:
+- Juego/Assets/Scripts/Core/Model.cs: class Adventurer (from line 28, about 45 lines).
+- Juego/Assets/Scripts/Game/GuildBootstrap.cs: Describe and WeaponName (search static string Describe), the hint code at the end of OnGUI (task 30), and Update from line 334 to the end of the method.
+- Juego/Assets/Scripts/Game/AdventurerNpc.cs: the State enum (line 12) and the public members (search public).
+- Search, do not read whole files: HomeOf, ShopOf, IsMerchant, HouseWood, HouseStone in Juego/Assets/Scripts/Core/Guild.Town.cs; the note window of task 31 (search Solicitud de grupo) for its parchment style.
+
+What to build:
+1. Looking at an NPC: the nearest AdventurerNpc within SheetReach = 3 m of the Boss and within 25 degrees of where the camera looks (no raycast needed). When there is one and no other hint applies, the hint is E: hablar con {name}. The counter and the gate keep priority for E.
+2. E opens the sheet; E or Esc closes it. While open the cursor stays locked and the player can still walk (it is a card, not a menu); it closes by itself if the NPC goes farther than SheetReach + 2 m or is destroyed.
+3. Draw it as a card on the right side, about 340 wide, with the parchment style of the task 31 note. A method void DrawAdventurerSheet(Adventurer a, AdventurerNpc npc) (npc may be null) so the Boss menu of the next task can reuse it. Lines:
+   - name in bold; {class} de rango {rank}, nivel {level}; rasgos if any
+   - Plata: {copper as Currency.Format}
+   - Hambre {n} %   Sed {n} %   Social {n} %
+   - Lleva: main hand and off hand weapon names (or sin arma), panes {Bread}, aguas {Water}, and the Pack items with their units (resource names from Story.FindResource when there is one)
+   - Casa: none / parcela N (stage name in Spanish, en obra if Building) ; Tienda: none / parcela N with stock units
+   - Ahora: what they are doing, from the NPC state in Spanish (Idle descansando en el salón, ToCounter yendo al mostrador, Waiting esperando al grupo, ToDoor saliendo de misión, OnMission de misión, Returning volviendo, ToHome yendo a casa, Home en casa, Escorting acompañando al Jefe, Chatting charlando); when npc is null, en el gremio.
+   - Meta: one line from a small Game method Goal(Adventurer a): no home and merchant with free business plots → ahorrar para una tienda; no home → ahorrar para una parcela; home still a plot → juntar madera y piedra para los cimientos (show what they hold of HouseWood / HouseStone); home being built → terminar su casa; otherwise subir de nivel, or prepararse para el ascenso if they can ascend.
+   Put the Spanish state and stage names in DisplayText.cs next to similar ones.
+4. Keep everything else as it is.
+
+Report at the end, briefly: files changed, the new constant, anything left out.

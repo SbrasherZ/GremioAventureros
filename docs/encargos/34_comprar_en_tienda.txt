@@ -1,0 +1,18 @@
+TASK 34: the Boss buys in an NPC shop: E at the shop door opens its price list
+
+Read CLAUDE.md (Reglas tecnicas only). Do NOT run Unity, tests, git add or git commit. Code and comments in English, on-screen text in Spanish. Keep the diff small. After changing any signature, search every use.
+
+Read only:
+- Juego/Assets/Scripts/Core/Guild.Town.cs: Home (lines 27-45), StockCapacity (line 61), ShopMarkupOverPrice and ShopStockCap (lines 300-310), BuyAtShop (line 476) and the Add / Take helpers it uses.
+- Juego/Assets/Scripts/Game/GuildBootstrap.Town.cs: PlaceHouse (line 272) and where the placed house objects are kept (search PlaceHouse callers).
+- Juego/Assets/Scripts/Game/Furniture.Town.cs: only the shop size constants and where the door is on the shop (search ShopWidth, ShopDepth, door).
+- The Boss menu of task 33 (search Oficina del Jefe) for the window style.
+- Juego/Assets/Tests/ShopTests.cs.
+
+What to build:
+1. Core, in Guild.Town.cs next to BuyAtShop: public static int ShopSellPrice(Resource r) with the price BuyAtShop uses today (BuyAtShop calls it). public bool BossBuysAtShop(Home shop, Resource r, int units): only for a shop with an owner and that many units in stock; total = ShopSellPrice times units; fails if the guild Copper is short or StockCapacity would be passed; the guild pays, the owner gets the copper, the units leave the shop stock and go to the guild Stock. Add EditMode tests in ShopTests.cs: copper moves from the guild to the owner, stock moves from the shop to the guild, fails without money, fails without stock, fails over StockCapacity.
+2. Game: within ShopReach = 2.5 m of a shop door (the door point in world space, from the shop object and its size: the front side the door is on) the hint is E: entrar a la tienda de {owner}. E opens the shop window; E or Esc closes it. Cursor free, player does not move, game keeps running.
+3. The window (style of the Boss menu, about 480 wide): title Tienda de {owner}, the guild money, then one row per resource in stock: name, rarity, units, price each, and buttons Comprar 1 and Comprar 5 (disabled when it cannot). Each purchase calls BossBuysAtShop, logs in the Sales tab La caja compró {n} {resource} a {owner} por {price}, and saves. Empty shop: La tienda no tiene nada a la venta.
+4. Keep everything else as it is.
+
+Report at the end, briefly: files changed, the new constants, tests added, anything left out.

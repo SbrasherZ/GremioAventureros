@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
@@ -63,15 +64,42 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void PlacementRefusesWallsPathsAndOtherPiecesButPiecesMayTouch()
         {
-            var free = Rect.MinMaxRect(-6, -4, -4, -2);
-            Assert.IsTrue(GuildHall.Fits(free, new Rect[0]));
-            Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(8.5f, 0, 10.2f, 1), new Rect[0]), "through the east wall");
-            Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(-0.5f, -9.5f, 0.5f, -8.5f), new Rect[0]), "in the doorway");
-            Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(1.5f, -4.5f, 2.5f, -3.5f), new Rect[0]), "on the summoning circle");
-            Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(2f, 5f, 3f, 6f), new Rect[0]), "where the queue forms at the counter");
-            Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(-6.5f, 4.5f, -5.5f, 5.5f), new Rect[0]), "in front of the display stand");
-            Assert.IsFalse(GuildHall.Fits(free, new[] { Rect.MinMaxRect(-4.5f, -3, -3, -1) }), "overlapping another piece");
-            Assert.IsTrue(GuildHall.Fits(free, new[] { Rect.MinMaxRect(-4, -4, -3, -2) }), "side by side is fine");
+            GuildHall.ApplyPlan(GuildPlan.Starting());
+            var freeReception = Rect.MinMaxRect(1.8f, -3.0f, 3.8f, -1.0f);
+            Assert.IsTrue(GuildHall.Fits(freeReception, new Rect[0]), "free floor inside Reception");
+            Assert.IsTrue(GuildHall.Fits(Rect.MinMaxRect(9.5f, -3.5f, 10.5f, -2.5f), new Rect[0]), "free corner inside BossOffice");
+            Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(5.2f, -3.5f, 6.8f, -2.5f), new Rect[0]), "across the wall between Reception and BossOffice");
+            Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(0f, -8f, 2f, -6f), new Rect[0]), "outside the building");
+            Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(-6.5f, -1.0f, -5.5f, 0.0f), new Rect[0]), "in the ClassRoom doorway");
+            Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(-1.0f, -3.7f, 0.0f, -2.7f), new Rect[0]), "in the main entrance");
+            Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(-9.5f, 0.5f, -8.5f, 1.5f), new Rect[0]), "on the summoning circle");
+            Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(-1.5f, 0.0f, -0.5f, 1.0f), new Rect[0]), "where the queue forms at the counter");
+            Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(4.8f, 0.5f, 5.6f, 1.5f), new Rect[0]), "in front of the mission board");
+            Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(-4.5f, -2.5f, -3.5f, -1.5f), new Rect[0]), "in front of the display stand");
+            Assert.IsFalse(GuildHall.Fits(freeReception, new[] { Rect.MinMaxRect(3.2f, -2.5f, 4.2f, -1.5f) }), "overlapping another piece");
+            Assert.IsTrue(GuildHall.Fits(freeReception, new[] { Rect.MinMaxRect(3.8f, -3.0f, 4.4f, -1.0f) }), "side by side is fine");
+        }
+
+        [Test]
+        public void ClassCrystalAndWideMissionBoardAreDeterministicAndStandOnFloor()
+        {
+            var style = FurnitureStyle.FromSeed(3);
+            var crystalA = Furniture.CreateClassCrystal(11, style);
+            var crystalB = Furniture.CreateClassCrystal(11, style);
+            var boardA = Furniture.Create(FurnitureType.MissionBoard, 11, style, true, 5, 3.8f);
+            var boardB = Furniture.Create(FurnitureType.MissionBoard, 11, style, true, 5, 3.8f);
+            try
+            {
+                Assert.AreEqual(Fingerprint(crystalA), Fingerprint(crystalB));
+                Assert.AreEqual(0f, BoundsOf(crystalA).min.y, 0.011f);
+                Assert.AreEqual(Fingerprint(boardA), Fingerprint(boardB));
+                Assert.AreEqual(0f, BoundsOf(boardA).min.y, 0.011f);
+                Assert.Greater(BoundsOf(boardA).size.z + BoundsOf(boardA).size.x, 3.8f);
+            }
+            finally
+            {
+                foreach (var go in new[] { crystalA, crystalB, boardA, boardB }) Object.DestroyImmediate(go);
+            }
         }
 
         [Test]
@@ -88,6 +116,176 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(along.height, across.width, 0.01f);
             Assert.AreEqual(3, along.center.x, 0.3f);
             Assert.AreEqual(-2, along.center.y, 0.3f);
+        }
+
+        [Test]
+        public void StartingFurnitureHasNoOverlapsClearsDoorsAndLaysOutBossOfficeCleanly()
+        {
+            foreach (int seed in new[] { 7, 21, 42, 123, 20261117 })
+            {
+                var taken = new List<Rect>();
+                var salon = GuildHall.Build(GuildPlan.Starting(), seed, taken);
+                try
+                {
+                    Assert.AreEqual(1f, GuildHall.CircleScale, 0.001f, $"seed {seed}: 8x8 ClassRoom should allow full CircleScale 1");
+
+                    for (int i = 0; i < taken.Count; i++)
+                    {
+                        Assert.IsTrue(GuildHall.Inside(taken[i]), $"seed {seed}: starting piece {i} ({taken[i]}) must sit inside a room");
+                        for (int j = i + 1; j < taken.Count; j++)
+                            Assert.IsFalse(taken[i].Overlaps(taken[j]), $"seed {seed}: starting pieces {i} ({taken[i]}) and {j} ({taken[j]}) overlap");
+                    }
+
+                    var reception = GuildHall.CurrentPlan.Reception;
+                    var office = GuildHall.CurrentPlan.Rooms.Single(r => r.Kind == RoomKind.BossOffice);
+                    foreach (var door in GuildHall.CurrentPlan.Doors)
+                    {
+                        var dc = GuildHall.DoorCenter(door, 0f);
+                        float dHalf = door.IsEntrance ? 1.5f
+                            : (door.Connects(reception.Id) && door.Connects(office.Id)) ? 0.9f
+                            : GuildHall.InnerDoorClear * 0.5f;
+                        Rect clearZone = door.IsEntrance
+                            ? Rect.MinMaxRect(dc.x - dHalf, dc.z + GuildHall.Thick * 0.5f, dc.x + dHalf, dc.z + GuildHall.Thick * 0.5f + 1.0f)
+                            : door.Edge.IsHorizontal
+                                ? Rect.MinMaxRect(dc.x - dHalf, dc.z - GuildHall.Thick * 0.5f - 1.0f, dc.x + dHalf, dc.z + GuildHall.Thick * 0.5f + 1.0f)
+                                : Rect.MinMaxRect(dc.x - GuildHall.Thick * 0.5f - 1.0f, dc.z - dHalf, dc.x + GuildHall.Thick * 0.5f + 1.0f, dc.z + dHalf);
+                        foreach (var fp in taken)
+                            Assert.IsFalse(fp.Overlaps(clearZone), $"seed {seed}: starting piece {fp} blocks door {door.RoomA}<->{door.RoomB} clear zone {clearZone}");
+                    }
+
+                    // Verify BossOffice layout requirements: desk in far half with >=1.2 m behind and >=1.5 m in front,
+                    // BossChair behind, two Chairs 0.9 m apart in front, Bookcase and Banner >= 1 m from any door opening.
+                    var oInner = GuildHall.InnerRect(office.Rect);
+                    var officeRenderers = salon.GetComponentsInChildren<Transform>()
+                        .Where(t => t.parent == salon.transform && t.name != "Edificio" && t.name != "Tejado" && t.name != "Colisiones")
+                        .Where(t => t.position.x >= oInner.xMin - 0.01f && t.position.x <= oInner.xMax + 0.01f
+                            && t.position.z >= oInner.yMin - 0.01f && t.position.z <= oInner.yMax + 0.01f)
+                        .ToList();
+
+                    var desk = officeRenderers.Single(t => t.name == "Mesa de taberna");
+                    var deskFp = Furniture.Footprint(desk.gameObject);
+                    Assert.Greater(desk.position.x, oInner.center.x, "desk must stand in the far half of BossOffice");
+                    Assert.GreaterOrEqual(oInner.xMax - deskFp.xMax, 1.2f, "at least 1.2 m must remain free behind the desk");
+                    Assert.GreaterOrEqual(deskFp.xMin - oInner.xMin, 1.5f, "at least 1.5 m must remain free in front of the desk");
+
+                    var bossChair = officeRenderers.Single(t => t.name == "Sillón del Jefe");
+                    Assert.Greater(bossChair.position.x, deskFp.xMax, "BossChair must sit behind the desk");
+
+                    var rug = officeRenderers.Single(t => t.name == "Alfombra");
+                    Assert.AreEqual(desk.position.x, rug.position.x, 0.01f, "rug should be centred under the desk group");
+                    Assert.AreEqual(desk.position.z, rug.position.z, 0.01f, "rug should be centred under the desk group");
+
+                    var visitorChairs = officeRenderers.Where(t => t.name == "Silla").ToList();
+                    Assert.AreEqual(2, visitorChairs.Count, "expected two ordinary chairs in front of the desk");
+                    Assert.Less(visitorChairs[0].position.x, deskFp.xMin);
+                    Assert.Less(visitorChairs[1].position.x, deskFp.xMin);
+                    Assert.AreEqual(0.9f, Mathf.Abs(visitorChairs[0].position.z - visitorChairs[1].position.z), 0.02f, "visitor chairs should be 0.9 m apart");
+
+                    var officeDoors = GuildHall.CurrentPlan.Doors.Where(d => d.Connects(office.Id)).ToList();
+                    var bookcase = officeRenderers.Single(t => t.name == "Estantería");
+                    var banner = officeRenderers.Single(t => t.name == "Estandarte");
+                    foreach (var d in officeDoors)
+                    {
+                        var dc = GuildHall.DoorCenter(d, 0f);
+                        float dHalf = d.Connects(reception.Id) ? 0.9f : GuildHall.InnerDoorClear * 0.5f;
+                        foreach (var wallPiece in new[] { bookcase, banner })
+                        {
+                            var b = BoundsOf(wallPiece.gameObject);
+                            float dx = Mathf.Max(0f, Mathf.Max(dc.x - (d.Edge.IsHorizontal ? dHalf : 0f) - b.max.x, b.min.x - (dc.x + (d.Edge.IsHorizontal ? dHalf : 0f))));
+                            float dz = Mathf.Max(0f, Mathf.Max(dc.z - (d.Edge.IsHorizontal ? 0f : dHalf) - b.max.z, b.min.z - (dc.z + (d.Edge.IsHorizontal ? 0f : dHalf))));
+                            Assert.GreaterOrEqual(Mathf.Sqrt(dx * dx + dz * dz), 1.0f, $"{wallPiece.name} must stay at least 1 m from door opening");
+                        }
+                    }
+                }
+                finally
+                {
+                    Object.DestroyImmediate(salon);
+                }
+            }
+        }
+
+        [Test]
+        public void EveryDoorsMeshOpeningAndColliderGapAreCentredOnTheSamePointOnAllFourDirections()
+        {
+            var fourWayPlan = GuildPlan.Starting();
+            fourWayPlan.Add(RoomKind.DiningHall, new CellRect(2, 4, 6, 8)); // North door off-center at x = 3.5
+
+            foreach (var plan in new[] { GuildPlan.Starting(), fourWayPlan })
+            {
+                var taken = new List<Rect>();
+                var salon = GuildHall.Build(plan, 21, taken);
+                try
+                {
+                    var edificio = salon.transform.Find("Edificio");
+                    var colRoot = salon.transform.Find("Colisiones");
+                    var colliders = colRoot.GetComponents<BoxCollider>()
+                        .Where(c => c.center.y > 0f)
+                        .ToList();
+
+                    var tris = new List<(Bounds bounds, bool exists)>();
+                    foreach (var mf in edificio.GetComponentsInChildren<MeshFilter>())
+                    {
+                        var mesh = mf.sharedMesh;
+                        var verts = mesh.vertices;
+                        var indices = mesh.triangles;
+                        for (int i = 0; i < indices.Length; i += 3)
+                        {
+                            Vector3 v0 = verts[indices[i]], v1 = verts[indices[i + 1]], v2 = verts[indices[i + 2]];
+                            var b = new Bounds(v0, Vector3.zero);
+                            b.Encapsulate(v1);
+                            b.Encapsulate(v2);
+                            if (b.min.y < 1.05f && b.max.y > 0.95f)
+                                tris.Add((b, true));
+                        }
+                    }
+
+                    foreach (var door in plan.Doors)
+                    {
+                        Vector3 dc = GuildHall.DoorCenter(door, 0f);
+                        bool horiz = door.Edge.IsHorizontal;
+                        float dcU = horiz ? dc.x : dc.z;
+                        float dcV = horiz ? dc.z : dc.x;
+
+                        float meshLeft = float.NegativeInfinity, meshRight = float.PositiveInfinity;
+                        foreach (var (b, _) in tris)
+                        {
+                            float minV = horiz ? b.min.z : b.min.x;
+                            float maxV = horiz ? b.max.z : b.max.x;
+                            if (maxV < dcV - 0.05f || minV > dcV + 0.05f) continue;
+                            float minU = horiz ? b.min.x : b.min.z;
+                            float maxU = horiz ? b.max.x : b.max.z;
+                            if (maxU <= dcU + 0.05f && maxU > meshLeft) meshLeft = maxU;
+                            if (minU >= dcU - 0.05f && minU < meshRight) meshRight = minU;
+                        }
+                        float meshCenter = (meshLeft + meshRight) * 0.5f;
+
+                        float colLeft = float.NegativeInfinity, colRight = float.PositiveInfinity;
+                        foreach (var c in colliders)
+                        {
+                            float cV = horiz ? c.center.z : c.center.x;
+                            float cVSize = horiz ? c.size.z : c.size.x;
+                            if (Mathf.Abs(cV - dcV) > 0.01f || cVSize > GuildHall.Thick + 0.01f) continue;
+                            float cU = horiz ? c.center.x : c.center.z;
+                            float cUHalf = (horiz ? c.size.x : c.size.z) * 0.5f;
+                            float minU = cU - cUHalf, maxU = cU + cUHalf;
+                            if (maxU <= dcU + 0.05f && maxU > colLeft) colLeft = maxU;
+                            if (minU >= dcU - 0.05f && minU < colRight) colRight = minU;
+                        }
+                        float colCenter = (colLeft + colRight) * 0.5f;
+
+                        Assert.IsFalse(float.IsInfinity(meshLeft) || float.IsInfinity(meshRight), $"missing mesh jambs for door {door.Edge}");
+                        Assert.IsFalse(float.IsInfinity(colLeft) || float.IsInfinity(colRight), $"missing collider gap for door {door.Edge}");
+                        Assert.AreEqual(dcU, meshCenter, 0.005f, $"mesh opening center mismatch for door {door.Edge}");
+                        Assert.AreEqual(dcU, colCenter, 0.005f, $"collider gap center mismatch for door {door.Edge}");
+                        Assert.AreEqual(meshCenter, colCenter, 0.005f, $"mesh vs collider center mismatch for door {door.Edge}");
+                        Assert.AreEqual(meshRight - meshLeft, colRight - colLeft, 0.005f, $"mesh vs collider width mismatch for door {door.Edge}");
+                    }
+                }
+                finally
+                {
+                    Object.DestroyImmediate(salon);
+                }
+            }
         }
     }
 }
