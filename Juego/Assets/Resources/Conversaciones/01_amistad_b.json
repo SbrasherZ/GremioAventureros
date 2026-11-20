@@ -1,0 +1,724 @@
+{
+"conversaciones": [
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"¿Cuántas veces hemos escapado de ese ogro juntos?",
+"Tres. Y las tres me salvaste el pellejo.",
+"Para eso están los amigos, {nombre}.",
+"Pues el próximo escape lo pago yo."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Te traje un chicle de menta que me quedaba del bolsillo.",
+"¿Un chicle? ¿De allá?",
+"Sí, el último. Quise que lo tuvieras tú.",
+"Lo mastico despacito, para que dure."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Tu risa se oye a tres pisos de distancia.",
+"Perdón, no puedo evitarlo.",
+"No te disculpes, se me pega.",
+"Entonces nos reímos los dos como locos."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"¿Seguro que puedes cargar tanto peso?",
+"Tranquilo, hice gimnasio allá.",
+"Ya, claro. Dame una bolsa, anda.",
+"Está bien, pero solo la más liviana."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Si tuvieras un deseo, ¿qué pedirías?",
+"Volver a ver a mi familia, aunque sea un día.",
+"Yo también. Pero mientras tanto, nos tenemos.",
+"Eso ya es un montón."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Esta noche hay sopa de calabaza en el gremio.",
+"¿De verdad? Qué buena noticia.",
+"Guardé dos tazones, uno para cada uno.",
+"Eres un genio, {nombre}."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"¿Qué tal si formamos un grupo oficial?",
+"¿Con nombre y todo?",
+"Los Panes Valientes, ¿qué te parece?",
+"Ridículo. Me encanta, me apunto."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Te vi muy concentrad{o} con ese libro de hechizos.",
+"Sí, intento aprender uno de luz.",
+"¿Quieres que te haga de conejillo de indias?",
+"Con gusto, pero ponte lejos."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Che, ¿vas a comer eso?",
+"Sí, ¿por qué?",
+"Nada, que se ve rico y yo no tengo plata.",
+"Tomá la mitad, y la próxima me invitás vos."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Me enteré de que ascendiste a rango C.",
+"Sí, ¡por fin! Todo gracias a tus consejos.",
+"Yo solo te dije que no corrieras de frente.",
+"Y funcionó, así que es tu mérito."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Extraño escuchar música en los audífonos.",
+"Yo tarareo canciones a veces para no olvidarlas.",
+"¿Tarareas alguna ahora?",
+"Va, pero no te rías si desafino."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"¿Por qué me ayudas tanto, {nombre}?",
+"Porque tú me ayudaste cuando llegué.",
+"Pero si apenas te dije dónde dormir.",
+"Eso fue todo para mí. No lo olvido."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Voy a la biblioteca a buscar algo sobre trolls.",
+"Te acompaño, así comparamos notas.",
+"¿Notas? ¿Tú estudias?",
+"Mucho. Me cuesta admitirlo."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Ya no me da miedo el slime rojo.",
+"Eso es progreso, compadre.",
+"Gracias a que te quedaste a mi lado.",
+"Obvio, no te iba a dejar ahí tirado."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"¿Te acuerdas de que prometimos ir a la fuente termal?",
+"Sí, y todavía no vamos.",
+"Este fin de semana, sin excusas.",
+"Voy a llevar jabón. Si es que existe."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Me contaron que tienes un hermano allá.",
+"Sí, menor. Seguro está jugando videojuegos.",
+"Qué envidia, yo era hij{o} únic{o}.",
+"Pues yo te presto el mío, con gusto."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Te llevé agua a la sala de entrenamiento.",
+"¿Cómo supiste que tenía sed?",
+"Se te nota en la cara, flaco.",
+"Mil gracias, me salvaste la tarde."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Me cuesta tanto entender las reglas de los rangos.",
+"A mí también, pero lo vamos aprendiendo.",
+"¿Me explicas lo que sepas?",
+"Con calma y un pan, te lo explico todo."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Hice una lista de lo que echo de menos.",
+"¿Qué hay en la primera posición?",
+"El café de mi barrio. Y tu compañía lo supera.",
+"No exageres, que me hace falta humildad."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Cuando estés cansad{o}, apóyate en mí.",
+"Gracias, pero peso mucho.",
+"Para eso me hice fuerte, amigo.",
+"Entonces acepto. Solo un ratito."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Esta vez no me asusté con el murciélago.",
+"Dijiste algo así como «mamá» muy fuerte.",
+"Fue un reflejo, nada más.",
+"Sí, sí, un reflejo muy sonoro."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Si me hubieran dicho que haría amigos en un gremio...",
+"¿Qué hubieras pensado?",
+"Que me estaban tomando el pelo.",
+"Pues aquí estamos, y bien contentos."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"¿Por qué sonríes tanto hoy?",
+"Porque anoche dormí de corrido.",
+"Ah, qué envidia. Yo ni cerré el ojo.",
+"Hoy duermes tú y yo hago guardia."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Dime la verdad: ¿mi capa me queda ridícula?",
+"Te queda como un héroe de película.",
+"Mientes, pero me encanta que mientas.",
+"Mi trabajo de amigo es mentir bonito."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Me enseñaste a no rendirme y ni lo notaste.",
+"¿Yo? Si siempre me quejo de todo.",
+"Pero igual sigues. Eso se contagia.",
+"Entonces seguimos, de a dos."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"¿Cuál era tu comida favorita de la escuela?",
+"Las empanadas del recreo, sin dudas.",
+"Allá se me hacía agua la boca por los tamales.",
+"Algún día los hacemos aquí con lo que haya."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"¡Mira! Me salió el hechizo de luz sin quemarme.",
+"¡Por fin, {nombre}! Sabía que podías.",
+"Fuiste tú quien me dijo que respirara.",
+"Entonces somos un buen equipo."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Pienso en invitarte a cenar con la plata de la misión.",
+"¿A la taberna del Oso Gordo?",
+"A esa misma. Que la cuenta sea larga.",
+"Qué buen plan para un jueves."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Los demás dicen que somos como hermanos.",
+"¿Y tú qué dices?",
+"Que me gustaría tener un hermano así.",
+"Y a mí me gusta ser ese hermano."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Anoche me quedé hablando solo con la luna.",
+"¿Y qué te dijo?",
+"Que me hace falta dormir más.",
+"Qué sabia es la luna. Hazle caso."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Me recuerdas a mi mejor amigo de allá.",
+"¿Y eso es bueno?",
+"Muy bueno. Es lo mejor que podría decir de alguien.",
+"Qué honor, entonces. Gracias."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"¿Sabes qué extrañaba? Que alguien me esperara.",
+"Yo te espero siempre en la puerta del gremio.",
+"Lo noté. Gracias, {nombre}.",
+"Tranquilo, tú también me esperas."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Me prestas tu piedra de afilar, ¿sí?",
+"Toma, y de paso aprovecha mi aceite.",
+"Hombre, qué detalle. No era necesario.",
+"Para los amigos, todo es necesario."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"El otro día un chico me preguntó si éramos pareja de aventuras.",
+"¿Y qué contestaste?",
+"Que somos algo mejor: amigos de verdad.",
+"Eso me gustó más que cualquier medalla."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"¿Quieres que te enseñe a jugar a las cartas de mi país?",
+"Venga, pero te aviso que soy malísim{o}.",
+"Mejor, así gano yo.",
+"Qué amigo tan considerado."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"¡Me tocó el turno de la mañana con la recepcionista!",
+"Qué suerte la tuya.",
+"Tranquilo, te cuento todo después del pan.",
+"Más te vale, con lujo de detalles."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Ayer te vi dándole tu ración a un perro callejero.",
+"No lo digas, que me da pena.",
+"Es lo más lindo que he visto aquí.",
+"Pues no se lo cuentes a nadie."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Si algún día me pierdo en la mazmorra, ¿me buscarías?",
+"Hasta el último rincón, {nombre}.",
+"Gracias. Lo mismo digo por ti.",
+"Entonces hacemos un pacto."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Esta mañana me trajiste el desayuno sin que te lo pidiera.",
+"Se te veía el hambre en los ojos.",
+"Qué observador eres, flaco.",
+"La amistad es detalle, che."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Pensaba en escribirle una carta a mi mamá, aunque no llegue.",
+"Hazlo, igual te hace bien.",
+"¿Y si me ayudas con la ortografía?",
+"Claro. Pero no corrijo la parte emotiva."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Esta noche haré té de hierbas del bosque.",
+"¿Tiene algo raro?",
+"Solo menta y un poquito de miel.",
+"Entonces cuenta conmigo."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Te anoté en mi lista de gente de confianza.",
+"¿Y quién más hay?",
+"Tú y la recepcionista. Nadie más.",
+"Qué compañía tan selecta."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Nunca pensé que cazar slimes pudiera ser tan divertido.",
+"Es porque lo hacemos juntos.",
+"Seguro. Solo, es aburridísimo.",
+"Entonces mañana repetimos."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"¿Qué haces cuando extrañas tu casa?",
+"Miro el techo y pienso en el olor del pan de allá.",
+"¿A qué olía?",
+"A mañana tranquila, creo."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Te hice una pulsera con hilos de colores.",
+"¿Y esto significa algo?",
+"Que somos compañeros. Yo tengo la gemela.",
+"Me la pongo ahora mismo, {nombre}."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Esta mañana me pesaba todo el cuerpo.",
+"¿Y ahora?",
+"Mejor, porque llegaste tú con tu cara de sueño.",
+"Eso es lo más lindo que me han dicho."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Si volvemos a casa algún día, ¿nos seguimos viendo?",
+"Ni lo dudes. Te busco por el barrio.",
+"Te voy a esperar en la parada del bus.",
+"Pues ahí nos vemos, compadre."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Perdón por mi mal humor de ayer.",
+"No hay nada que perdonar, {nombre}.",
+"Estaba agotad{o} y la pagué contigo.",
+"Todos tenemos días así. Pasó, y ya."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Compré dos entradas para el teatro de la plaza.",
+"¿Hay teatro aquí?",
+"Sí, un grupo de títeres. Parece una locura.",
+"Me encanta. Vamos."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"No sé cómo agradecerte lo de ayer.",
+"Con un pan y una sonrisa basta.",
+"Te doy el pan entero y dos sonrisas.",
+"Trato hecho, y quedamos a mano."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"¿Qué nombre le pongo a mi espada nueva?",
+"Algo que suene fuerte, como Colmillo.",
+"¿Colmillo? Parece nombre de perro.",
+"Pues será el perro más afilado del gremio."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Cada vez que cruzamos una puerta de la mazmorra, respiro hondo.",
+"¿Y eso te calma?",
+"Sí, y saber que tú vienes detrás.",
+"Siempre voy detrás, pisándote los talones."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Oye, se me olvidó cómo sonaba mi propio nombre allá.",
+"¡Eso no puede ser!",
+"Aquí todos me dicen otra cosa.",
+"Yo te lo voy a recordar siempre, {nombre}."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"¿Quién gana, un goblin o un ogro?",
+"El ogro, sin dudas.",
+"Apuesto un pan a que el goblin.",
+"Aceptado. Pero que se peleen lejos."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Ayer me di cuenta de que ya no extraño tanto la tele.",
+"Será porque ahora tienes con quién hablar.",
+"Tal vez. Y también con quién reírte.",
+"Eso vale más que todas las series."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Si te quedas sin ración, me lo avisas.",
+"No quiero abusar, {nombre}.",
+"No abusas, compartimos. Para eso somos amigos.",
+"Está bien. Pero luego me cobras con intereses."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Me alegra que me hayan invocado junto a ti.",
+"Fue pura suerte, pero qué buena.",
+"Quizá no fue suerte.",
+"Entonces fue destino. Un destino con pan."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Hoy hice mi primera misión sin ayuda.",
+"¡Felicidades! ¿Y qué tal salió?",
+"Con un rasguño y mucha dignidad perdida.",
+"Eso se cura con pan, vamos a la cocina."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"Te dejé una nota debajo de la almohada.",
+"¿Qué dice?",
+"Que mañana te toca el último pedazo de queso.",
+"Ya sabes cómo ganarte mi corazón."
+]
+},
+{
+"tema": "amistad",
+"tono": "Positive",
+"afinidadMin": 20,
+"afinidadMax": 100,
+"lineas": [
+"¿Cuál era tu hobby allá, aparte de trabajar?",
+"Dibujar. Hacía historietas.",
+"Dibújanos a los dos, anda.",
+"En cuanto consiga papel y carbón."
+]
+}
+]
+}

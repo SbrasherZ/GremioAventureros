@@ -1,0 +1,602 @@
+{
+"conversaciones": [
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Sabías que el Jefe duerme en su oficina?",
+"¿En serio? ¿Y la cama?",
+"Dicen que usa los sacos de mineral como colchón.",
+"Eso explica por qué siempre anda con dolor de espalda."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Oye, me dijeron que la recepcionista tiene a alguien especial.",
+"¿Quién? Cuéntame ya.",
+"Nadie sabe, pero cada viernes sale más temprano.",
+"Un viernes feliz. Yo también quiero uno."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Che, escuché que el rango C y el rango D se hicieron socios.",
+"¿Socios de qué?",
+"De mazmorra. Pero uno cobra y el otro carga.",
+"Típico, siempre hay alguien que carga y alguien que cobra."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Es verdad que subieron el precio de las pociones de vida?",
+"Sí, ahora cuestan el doble.",
+"¿Y qué pasa si no las compras?",
+"Mueres, pero con ahorros intactos."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Dicen que el mercader de la esquina es un espía.",
+"¿De quién?",
+"De un reino vecino, aunque solo vende nabos.",
+"Los nabos serán la tapadera perfecta."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"{nombre}, ¿tú sabías que el rango S nació en nuestro mismo mundo?",
+"¿Como nosotros? ¿De dónde era?",
+"Dicen que de un pueblo chiquito, y era repartidor.",
+"Entonces estudiar no sirve y repartir pizza sí."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Me contaron que alguien orinó en el pozo de la plaza.",
+"Qué asco. ¿Quién fue?",
+"Un borracho que decía que era el rey de los goblins.",
+"Pues ya pagó su corona con una multa."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Se rumorea que la recepcionista habla cuatro idiomas.",
+"No lo dudo, con esos regaños sonaba a más de uno.",
+"¿Cuál usa para decir «no»?",
+"Todos, y siempre con la misma cara."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Supiste que el posadero se quedó sin cerveza?",
+"¿Qué pasó?",
+"Un grupo de enanos se la tomó toda en una noche.",
+"Los enanos son la plaga más cara de alimentar."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Oigan, dicen que el aventurero del rango A tiene un hijo secreto.",
+"¿Y cómo lo saben?",
+"Porque le manda dinero cada mes a una granja.",
+"O compra queso. Mucho queso."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Parece que alguien le robó la espada al guardia del portón.",
+"¿Y cómo lo hizo?",
+"Se la pidió prestada y nunca la devolvió.",
+"Eso es robo por cortesía."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Es cierto que la tienda de armas tiene un descuento secreto?",
+"Solo si dices la contraseña.",
+"¿Cuál es?",
+"Nadie la sabe, por eso es secreto."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Me dijeron que el Jefe llora cuando alguien sube de rango.",
+"¿De alegría?",
+"De que ahora le toca pagarle más.",
+"Qué sincero. Yo lloro igual cuando subo precios."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Dicen que a un mago le explotó el sombrero en pleno desayuno.",
+"¿Y qué hacía?",
+"Probando un conjuro nuevo con el café.",
+"Hay que respetar el desayuno, hombre."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Oye, ¿escuchaste que la panadera se va del pueblo?",
+"¿Y el pan del gremio quién lo hace?",
+"Un goblin domesticado, dicen.",
+"Con razón el pan tenía tanto carácter."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Dicen que hay apuestas en la taberna sobre quién muere primero en la mazmorra.",
+"Qué cruel. ¿Y a quién le apostaste?",
+"A mí mismo, por si acaso."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Quién se encarga de los avisos del tablón?",
+"Dicen que la recepcionista los escribe de noche.",
+"¿Y cuándo duerme?",
+"Nunca. Ahí está el misterio de su mal humor."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Che, ¿viste el cartel nuevo de «Se busca»?",
+"Sí, el tipo tiene una cara rarísima.",
+"Es porque lo dibujó un niño del pueblo.",
+"Con razón se parece a mi tío."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Se rumorea que el Jefe fue aventurero de joven.",
+"¿De qué rango?",
+"Dicen que de rango B, pero perdió un dedo.",
+"Eso explica por qué cuenta tan mal."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Te enteraste de que alguien vendió una piedra como si fuera un huevo de dragón?",
+"¿Y alguien cayó?",
+"Un invocado recién llegado. Le cobraron cincuenta monedas.",
+"Todos hemos sido ese invocado alguna vez."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Oye, dicen que el de rango D salió con la hija del herrero.",
+"¿Y a ella le gustó?",
+"Le regaló una espada rota. Dice que es poesía.",
+"En mi pueblo eso se llama excusa."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Dicen que la posada ahora cobra por el agua caliente.",
+"Qué abuso. ¿Cuánto?",
+"Una moneda por cubeta, y hay que traerla tú.",
+"Ahora entiendo por qué huelen tantos."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Sabes si es cierto lo de la poción de invisibilidad que vende el mago?",
+"Dicen que funciona, pero solo para él.",
+"¿Cómo lo sabes?",
+"Porque jamás lo he visto cobrar."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Parece que alguien le pintó bigote a la estatua del fundador.",
+"Ja, ¿quién fue?",
+"Sospechan de un enano, pero le queda bien el bigote.",
+"Quizás es una mejora. La estatua se veía triste."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Escuché que la recepcionista le negó una misión a alguien por ser maleducado.",
+"¿Y qué le dijo?",
+"«Vuelva cuando sepa pedir las cosas».",
+"Mi mamá decía lo mismo. Debe ser universal."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Es cierto que el rango A cobra por dar consejos?",
+"Sí, pero solo acepta pago en pan.",
+"¿Pan? ¿Por qué?",
+"Dice que no confía en el oro, pero sí en la harina."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Dicen que a la tienda de pociones le salió un hongo gigante en el techo.",
+"¿Y qué hizo el dueño?",
+"Lo vende por pedazos como ingrediente raro.",
+"Negocio redondo, qué asco."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Oye, {nombre}, ¿viste quién llegó con el Jefe esta mañana?",
+"No, ¿quién?",
+"Un señor muy elegante con un cofre. Nadie sabe qué contiene.",
+"Seguro es el mismo cofre del que nadie habla."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Me dijeron que hay un aventurero que solo cobra misiones de noche.",
+"¿Por qué?",
+"Dice que de día lo reconocen los acreedores.",
+"Qué estrategia. Yo hago lo mismo con mi casera."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Escuchaste que el goblin del tablón es el mismo que firmó contrato?",
+"¿Cómo que firmó contrato?",
+"Trabaja de mensajero del gremio, nadie lo había notado.",
+"Pues es el empleado más puntual que tenemos."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Parece que el de rango S prefiere dormir en el establo.",
+"¿Por qué? Tiene dinero de sobra.",
+"Dice que los caballos no preguntan por sus hazañas.",
+"Por eso es el más sensato del gremio."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Se dice que alguien dejó una propina enorme a la recepcionista.",
+"¿Y la aceptó?",
+"Dijo que no, pero la guardó en el cajón.",
+"Esa es la clase de rechazo que me gusta."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Sabes que el posadero compra cerveza aguada y la sirve como especial?",
+"No lo creía. ¿Y se nota?",
+"Un poco, pero a las diez de la noche nadie reclama.",
+"El truco del buen negocio: esperar a que el cliente no distinga."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Che, ¿te contaron del que quiso sobornar al Jefe con un pollo?",
+"¿Y aceptó?",
+"Dijo que no, pero se quedó con el pollo.",
+"Me sigue pareciendo un soborno bastante honesto."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Dicen que el mago del pueblo perdió la voz por un hechizo.",
+"¿Y cómo pide las cosas ahora?",
+"Con gestos, y la gente no entiende nada.",
+"Igual que antes, entonces."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Es cierto que hay un mercado negro de pan en el gremio?",
+"Sí, a escondidas, entre las tres y las cuatro.",
+"¿Y cuánto cuesta?",
+"Tu dignidad y dos monedas."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Parece que el rango C se hizo famoso por un mal hechizo.",
+"¿Qué le salió?",
+"Convirtió su espada en sapo.",
+"Al menos ahora tiene mascota y arma de repuesto."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Dicen que una pareja del gremio se casará en la plaza.",
+"¿Y quién los casa?",
+"El Jefe, con un libro que encontró en la bodega.",
+"Entonces el matrimonio tiene garantía de pérdida."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Supiste que el herrero hizo una espada de queso?",
+"¿De queso? ¿Para qué?",
+"Un cliente la pidió como regalo de cumpleaños.",
+"Tiene sentido. Yo lo haría para comérmela."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Oye, ¿quién dejó los zapatos mojados en el pasillo del gremio?",
+"Nadie lo admite, pero huele a pantano.",
+"Seguro fue alguien que volvió de la ciénaga.",
+"Ya, pero ahora el pasillo es parte de la ciénaga."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Se dice que hay un aventurero que nunca come en el gremio.",
+"¿Y de qué vive?",
+"Dicen que de aire y de mala fama.",
+"Con tanta fama, ya engorda."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Me contaron que la tienda de mapas quebró.",
+"¿Por qué? Siempre hay cola.",
+"Porque todos los mapas llevaban a la misma taberna.",
+"Pues cumplieron su función: ahí nos perdemos todos."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Sabías que el Jefe se tiñe el pelo?",
+"No me digas. ¿De qué color es en realidad?",
+"Dicen que gris, pero lo mantiene negro por imagen.",
+"Lo mismo hacía mi jefe anterior, y no se le notaba."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Parece que se perdió un aventurero en la última mazmorra.",
+"¿Lo van a buscar?",
+"La recepcionista dijo que solo si trae la deuda pagada.",
+"Qué dura. Pero eficiente."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Dicen que el rango B tiene un amor platónico con la recepcionista.",
+"¿Y se lo dijo?",
+"Le dejó una flor, y ella la usó de marcapáginas.",
+"Qué crueldad práctica."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Escuchaste que la tienda de ropa tiene un probador embrujado?",
+"¿Cómo se nota?",
+"Te devuelve la ropa con un tamaño más chico.",
+"Eso no es un fantasma, es la dieta del pan."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Se rumorea que el aventurero famoso en realidad es un actor.",
+"¿Un actor de qué?",
+"De teatro, pero el dragón lo mató un tramoyista.",
+"Qué decepción. Aunque debió ser buena función."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Oye, dicen que el Jefe y la recepcionista se llevan mal.",
+"¿Por qué lo dicen?",
+"Porque nunca se saludan, ni cuando coinciden.",
+"Seguro es respeto. Así se sobrevive en una oficina."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Viste que la recepcionista usa lentes nuevos?",
+"Sí, ahora ve nuestros errores en alta definición.",
+"Qué miedo. Antes al menos fallaba algún regaño."
+]
+},
+{
+"tema": "chisme",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Dicen que el herrero fía a los de rango F.",
+"¿Y cobra intereses?",
+"Solo en forma de tus mejores historias.",
+"Entonces ya le debo tres."
+]
+}
+]
+}

@@ -300,6 +300,10 @@ namespace AdventurersGuild.Core
                         o.Dead.Add(a);
                         DungeonDanger[m.Rank] = Math.Min(MaxDungeonDanger, DangerOf(m.Rank) + DeathDangerStep);
                     }
+                    else
+                    {
+                        a.Memories.Add(MemoryKind.NearDeath, CompanionName(a, party), m.Name, Day, Feeling.Fear, MemoryWeights.NearDeath);
+                    }
                 }
             return o;
         }
@@ -343,6 +347,13 @@ namespace AdventurersGuild.Core
             }
 
             RecordOutcome(party, m, o);
+            foreach (var a in party)
+            {
+                if (a == null) continue;
+                a.Memories.Add(MemoryKind.OutingWithBoss, Memory.BossId, m.Name, Day, Feeling.Pride, MemoryWeights.OutingWithBoss);
+                if (IsFallen(a))
+                    a.Memories.Add(MemoryKind.NearDeath, CompanionName(a, party) ?? Memory.BossId, m.Name, Day, Feeling.Fear, MemoryWeights.NearDeath);
+            }
             return o;
         }
 
@@ -378,6 +389,39 @@ namespace AdventurersGuild.Core
             Relate(party, m, o);
             o.Reputation = ReputationFor(m, o.Result);
             Earn(o.Reputation);
+            foreach (var a in party)
+            {
+                if (a == null) continue;
+                string other = CompanionName(a, party);
+                if (o.Result == MissionResult.Success)
+                {
+                    int weight = m.Rank > a.Rank ? MemoryWeights.MissionWonAboveRank : MemoryWeights.MissionWon;
+                    a.Memories.Add(MemoryKind.MissionWon, other, m.Name, Day, Feeling.Pride, weight);
+                }
+                else
+                {
+                    a.Memories.Add(MemoryKind.MissionLost, other, m.Name, Day, Feeling.Shame, MemoryWeights.MissionLost);
+                }
+            }
+        }
+
+        string CompanionName(Adventurer a, IReadOnlyList<Adventurer> party)
+        {
+            if (party == null || party.Count <= 1) return null;
+            Adventurer best = null;
+            int bestAff = int.MinValue;
+            for (int i = 0; i < party.Count; i++)
+            {
+                var other = party[i];
+                if (other == null || other == a) continue;
+                int aff = Affinity(a, other);
+                if (best == null || aff > bestAff)
+                {
+                    best = other;
+                    bestAff = aff;
+                }
+            }
+            return best?.Name;
         }
 
         static void Finished(Adventurer a) { if (a.AscensionCooldown > 0) a.AscensionCooldown--; }
@@ -689,6 +733,7 @@ namespace AdventurersGuild.Core
             var oldMain = buyer.MainHand;
             var oldOff = buyer.OffHand;
             buyer.Equip(bestMain, bestOff);
+            buyer.Memories.Add(MemoryKind.Purchase, seller?.Name ?? Memory.BossId, null, Day, Feeling.Joy, MemoryWeights.Purchase);
             if (oldMain != null && oldMain != bestMain && oldMain != bestOff) StashLeftover(buyer, oldMain);
             if (oldOff != null && oldOff != bestMain && oldOff != bestOff) StashLeftover(buyer, oldOff);
             return (bestWeapon, seller, bestPrice);

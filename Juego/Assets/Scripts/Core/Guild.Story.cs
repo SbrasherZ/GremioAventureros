@@ -340,7 +340,13 @@ namespace AdventurersGuild.Core
         }
 
         // A party request the Boss turned down or let expire: the Crown notices contracts left waiting.
-        public void PartyRefused() => Earn(RefusedPartyReputation);
+        public void PartyRefused(IReadOnlyList<Adventurer> party = null, Mission mission = null)
+        {
+            Earn(RefusedPartyReputation);
+            if (party == null) return;
+            foreach (var a in party)
+                a?.Memories.Add(MemoryKind.RefusedByBoss, Memory.BossId, mission?.Name, Day, Feeling.Grudge, MemoryWeights.RefusedByBoss);
+        }
 
         // ---- Wall of deeds -----------------------------------------------------------------------------------------------
         public readonly List<Deed> Deeds = new List<Deed>();

@@ -68,6 +68,7 @@ namespace AdventurersGuild.Core
             {
                 Copper += spent;
                 ShopIncomeToday += spent;
+                a.Memories.Add(MemoryKind.Purchase, Memory.BossId, null, Day, Feeling.Joy, MemoryWeights.Purchase);
             }
             return (bread, water, spent);
         }

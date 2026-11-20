@@ -1,0 +1,604 @@
+{
+"conversaciones": [
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Ojalá hubiera tacos de canasta en este pueblo.",
+"¿Cuánto darías por uno?",
+"Mi espada, y eso que está medio oxidada.",
+"Con ese precio, ni la tortilla te la venden."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Quiero un edredón gordo y un gato encima.",
+"¿Gato? Aquí lo más parecido es un lobo flaco.",
+"Lo acepto, si ronronea.",
+"No ronronea. Pero calienta igual."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Estoy juntando para un anillo que sube la defensa.",
+"¿Cuánto te falta?",
+"Unas doscientas monedas, más o menos.",
+"Vas lento, pero vas. No te rindas."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Sueño con un sándwich de milanesa con todo.",
+"Con todo es mucho decir, {nombre}.",
+"Con pan fresco, lechuga y mayonesa.",
+"Para mí con que tenga carne ya sería un festín."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Quiero un día de playa antes de morir.",
+"Dramático. ¿Tan mal estás?",
+"Es que ya van tres semanas de cuevas.",
+"Entonces te toca descanso, aunque sea en el lago."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Quiero rango C para poder entrar a las mazmorras buenas.",
+"Para eso hay que completar veinte misiones.",
+"¿Solo veinte? Parecía más.",
+"Ya llevas cinco, así que casi."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Tengo ganas de una siesta larguísima, de las del domingo.",
+"Duerme, que el tablón no se va.",
+"Pero la recepcionista me mira feo si me ve dormir.",
+"Duerme con los ojos abiertos, como el guardia."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Quiero ahorrar para comprarle un regalo a la recepcionista.",
+"¿Por qué? ¿Te cae bien de repente?",
+"Para que me dé las misiones buenas.",
+"Eso se llama soborno, {nombre}. Pero me gusta."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Si pudiera pedir un deseo, sería volver a mi casa.",
+"¿Solo eso? Yo pediría volver con un baúl de dinero.",
+"Volver y quedarme, nada más.",
+"Qué sentimental. Pero te entiendo."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Hoy me compro un arco largo, de los buenos.",
+"¿Con qué dinero? Ayer pagaste la cena.",
+"La cena fue una inversión social.",
+"Una inversión que te dejó en cero, ya veo."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Qué ganas de un helado de limón.",
+"El limón de aquí es verde y amargo, ni lo toques.",
+"Con azúcar quedaría bien.",
+"Ahí tienes el verdadero problema: no hay azúcar."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Quiero un lugar solo para mí, aunque sea una caja.",
+"Una caja da frío. Mejor un cuarto con ventana.",
+"Eso cuesta caro, pero lo voy a conseguir.",
+"Entonces cuenta conmigo para ahorrar contigo."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Quiero una capa roja, como las de los héroes.",
+"Se la pasa enganchándose con todo, ya verás.",
+"Prefiero verme bien aunque me enganche.",
+"Algo así dijo el último que desapareció en la mazmorra."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Mañana empiezo a ahorrar en serio.",
+"Dijiste lo mismo ayer, {nombre}.",
+"Ayer no tenía ganas. Hoy sí las tengo.",
+"Hoy tienes ganas de ahorrar. Qué milagro."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Quiero un buen par de guantes para pelear.",
+"Los míos están rotos de los dedos.",
+"Pues pide un par prestado, mientras tanto.",
+"Ni loco, que los prestados siempre huelen raro."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Tengo antojo de arepas con queso.",
+"¿Y de dónde sacas la harina?",
+"Del molino del pueblo, hermano, con paciencia.",
+"Pues si las haces bien, me invitas una."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Dime que no soy el único que extraña la música.",
+"Para nada. Yo extraño hasta la del ascensor.",
+"Yo tatareo una a veces cuando camino por el bosque.",
+"Tatarea fuerte, que los goblins se asusten."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Quiero ser el más fuerte del gremio.",
+"Eso lo dice cualquiera. Hazlo, pues.",
+"Estoy en ello. Ayer aguanté un golpe entero.",
+"Un golpe de slime. Qué fiera."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Quisiera una noche de fiesta con música y baile.",
+"Aquí la fiesta es la taberna a las ocho.",
+"¿Y se baila?",
+"Si te ofreces, sí. El resto mira y aplaude."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Quiero ahorrar para un caballo.",
+"Un caballo come más que tú.",
+"Es que me cansa caminar tanto.",
+"Pues, camina y ahorra. Dos en uno."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Me falta poco para conseguir mi primera armadura.",
+"¡Felicidades! ¿De cuero o de hierro?",
+"De cuero, que el hierro pesa un montón.",
+"Bien pensado, ya parece que sabes."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Qué ganas de tirarme en un sillón a ver una serie.",
+"¿Qué serie? Yo me quedé en la temporada dos.",
+"Yo no sé cómo termina la mía, qué rabia.",
+"Ahora somos los que viven la serie. Ánimo."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Quiero un maestro que me enseñe a pelear de verdad.",
+"Pregunta al veterano del fondo, el de la cicatriz.",
+"Me da miedo. Mira cómo me mira.",
+"Todos miran así, {nombre}. Es su cara."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Si junto cien monedas de plata, me voy de viaje.",
+"¿A dónde?",
+"A cualquier lado donde no haya goblins.",
+"Ese lugar no existe, pero ánimo."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Quiero un día de lluvia sin tener que salir.",
+"En el gremio hay sitio, y no cobran el techo.",
+"Pero sí cobran el pan, ¿no?",
+"Y el agua, la misma agua que cae del cielo."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Quiero una poción de fuerza para la misión grande.",
+"Esas cuestan lo que ganas en un mes.",
+"Qué injusto, yo solo quiero levantar una roca.",
+"Levanta con las piernas. Sale gratis."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Quiero tomar un trago con mis amigos de allá, una última vez.",
+"Brindemos entonces por ellos, aquí y ahora.",
+"Con agua del gremio, pero con cariño.",
+"Con agua, sí. Salud, {nombre}."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Me quiero comprar un laúd y aprender a tocar.",
+"¿Sabes tocar algo?",
+"Una vez toqué la flauta en el colegio.",
+"Eso no cuenta, pero igual empieza."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Quiero hacerme famoso en todo el reino.",
+"Primero que te conozca el tabernero.",
+"Ya me conoce. Me debe un trago.",
+"Te debe uno, y tú le debes diez."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Tengo ganas de comer algo que no sea pan.",
+"Pues un guiso de raíces, que es lo único.",
+"Mañana mejor, que hoy ya comí lo mismo.",
+"Lo mismo que ayer, y que anteayer."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Quiero una cueva propia, con tesoro y todo.",
+"¿No será un dragón el que viva ahí?",
+"Pues si hay dragón, lo domestico.",
+"Con ese entusiasmo, quizá sí lo logres."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Alguna vez soñaste con un viaje en barco?",
+"Sí, y con un mar azul sin fin.",
+"Entonces ahorremos, y nos vamos juntos.",
+"Trato hecho, siempre que no me marees."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Necesito una escoba voladora, me da pereza caminar.",
+"Eso es de brujas, no de aventureros.",
+"¿Y qué? Yo hoy tengo ganas de echar maldiciones.",
+"Pues te presto mi sombrero. Combina."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Quiero ser el que más misiones complete este mes.",
+"Con tanta ambición, te vas a agotar.",
+"Un poco de estrés no hace daño.",
+"Eso decía el que acabó en la enfermería."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Qué ganas de calzones limpios y secos.",
+"Ay, {nombre}, no entres en detalles.",
+"Es una necesidad real, hermano.",
+"Pues cómpralos, hombre, no me cuentes más."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Quiero un día entero de pesca tranquila.",
+"Con la caña que tienes, no pescas ni un charco.",
+"Es una caña con carácter.",
+"Con carácter de rama, más bien."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Me muero por un chocolate de verdad.",
+"Una vez vi cacao en el mercado, lejano.",
+"¿Y por qué no lo compraste?",
+"Costaba medio mes de sueldo. Prefiero el pan."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Quiero una armadura que me haga ver imponente.",
+"Para eso falta tamaño, no armadura.",
+"Eso duele, pero tienes razón.",
+"Con una buena postura, algo se logra."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Quisiera pasar un día sin que nadie me pida nada.",
+"Ni la recepcionista, ni los novatos, ni el hambre.",
+"Qué lindo sería. Un día perfecto.",
+"Yo me apunto, a ver si lo logramos."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Mi meta es ahorrar mil monedas antes del invierno.",
+"Con lo que gastas en dulces, no pasas de cien.",
+"Los dulces son un incentivo para seguir.",
+"Pues sigue, pero con menos incentivo."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Quiero ver nevar, nunca he visto nieve.",
+"Al norte nieva casi todo el año, dicen.",
+"¿Y hay forma de llegar sin congelarse?",
+"Con un abrigo bueno y otro mejor."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Si me dieran un deseo, pediría un televisor.",
+"¿Para qué? Aquí no hay señal.",
+"Para ponerlo de adorno y acordarme.",
+"Pónle una manta encima y funciona de mesa."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Quiero casarme algún día, y tener una casa con jardín.",
+"Qué bonito plan, {nombre}. ¿Con quién?",
+"Con quien venga, pero con jardín.",
+"El jardín es lo importante, claro."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Quiero dormir hasta el mediodía mañana.",
+"El gremio abre a las seis, ¿sabes?",
+"Entonces me quedaré en la cama hasta las siete.",
+"Eso es una hora de rebeldía. Lo respeto."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Quiero una espada legendaria de las que hablan las historias.",
+"Esas viven en piedras, esperando al elegido.",
+"Pues iré a tirar de todas las piedras que vea.",
+"Y a la décima te cansas. Ahorra mejor."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Y si algún día vuelvo y no me reconocen?",
+"Te reconocerán por la cara de cansancio.",
+"Por la cicatriz nueva, más bien.",
+"Ahí tienes tu historia para contar en casa."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Quiero un pastel de cumpleaños, hoy es mi día.",
+"¿Hoy? ¡Feliz cumpleaños, {nombre}!",
+"Gracias, aunque no tengo ni una vela.",
+"Te presto la antorcha. Sopla fuerte."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Quiero entrar al equipo de los rangos altos.",
+"Ellos solo aceptan gente con experiencia.",
+"¿Y cómo gano experiencia si no me aceptan?",
+"Matando goblins. La eterna respuesta."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Quiero un sombrero de ala ancha contra el sol.",
+"Hazte uno de paja, sale casi gratis.",
+"¿Y sabes tejer?",
+"Aprendí en el metro, con un video. Eso sí cuenta."
+]
+},
+{
+"tema": "ganas de algo",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Qué ganas de un jugo de naranja bien frío.",
+"Con este calor, hasta el agua del pozo sirve.",
+"Pero con naranja sabe mejor, {nombre}.",
+"Tráeme una naranja y te hago de camarero."
+]
+}
+]
+}

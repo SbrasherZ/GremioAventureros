@@ -1,0 +1,484 @@
+{
+"conversaciones": [
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Anoche roncaste como un ogro con resfriado, {nombre}.",
+"Yo no ronco. Eso fue el viento.",
+"El viento no dice «mmmrrrghh», che.",
+"Bueno, tal vez fue un viento muy sincero."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Mira nada más cómo dejaste el piso con esas botas, {nombre}.",
+"Es barro de mazmorra, es casi decoración.",
+"La recepcionista no opina lo mismo. Trae el trapo.",
+"Ay, qué dramático. Ya voy."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Quién se comió el último pan?",
+"Fui yo, pero estaba solito y se veía triste.",
+"Era mi pan, tío. Lo guardé desde ayer.",
+"Pues haberlo marcado. Te debo medio pan, no más."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Esta ronda la pagas tú, que la última la pagué yo.",
+"¿La última? Si pagué las dos anteriores.",
+"Llevo la cuenta en la cabeza, vos no.",
+"Tu cabeza es un colador, compa. Pago yo y callamos."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Dónde está mi daga? La que te presté.",
+"Eh... en algún lugar de la mazmorra, creo.",
+"¿Creo? Era un regalo de mi abuela, {nombre}.",
+"Tu abuela le puso a eso un filo tremendo, la perdí por cortarle la cola a un slime."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Otra vez te dormiste en la guardia.",
+"Estaba descansando los ojos.",
+"Los goblins casi nos roban hasta los calzones.",
+"Al menos los ojos descansaron, ¿no?"
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Tu ropa seca lleva tres días en mi cuerda.",
+"Es que la tuya ocupaba todo el espacio, mi hermano.",
+"Mi ropa sí se lava. La tuya parece un goblin viejo.",
+"Auch. Tomo la mía y te dejo en paz."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Eso que cantas en la ducha me da pesadillas.",
+"Es una canción de mi país, un clásico.",
+"Un clásico del sufrimiento, entonces.",
+"Mañana te canto la versión completa, para que sufras bien."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Te guardé la silla y ya la tiene otro.",
+"Pues cuelga un cartel, no soy adivina.",
+"¿Un cartel? Aquí nadie sabe leer ni el menú.",
+"Entonces nos sentamos en el suelo y listo."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"{nombre}, esa espada que afilaste me quedó con un filo de cuchara.",
+"Es un estilo nuevo, se llama «golpe amable».",
+"Un slime ni se enteró del golpe.",
+"Dame cinco minutos y te la dejo como nueva."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Me tocó la cama junto a la ventana otra vez, ¿sí vio?",
+"Es que a mí me da frío, aquí en el gremio.",
+"A todos nos da frío, parce.",
+"Vale, hacemos turnos. Pero esta noche me toca a mí."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Por qué todos los tarros de poción están vacíos?",
+"Me dolía la cabeza, es medicina.",
+"Eran tres tarros y la cabeza era una sola.",
+"Era una cabeza muy grande, entiende."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Si vuelves a cantar la guerra de las estrellas en la mazmorra, me voy.",
+"Es que da ritmo para pegarle a los murciélagos.",
+"Los murciélagos nos oyeron a un kilómetro.",
+"Ahí se ve que funcionaba, vinieron todos."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Compré un mapa y tú lo usaste de servilleta.",
+"Se me cayó un poco de sopa, nada grave.",
+"El poco de sopa tapó la salida entera.",
+"Pues ahora hay una salida con aroma a sopa."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Esta mañana te comiste mi porción de queso.",
+"Tenía bichos, te hice un favor.",
+"Eran lentejas, che. Las lentejas no son bichos.",
+"Si la lenteja salta, se come bajo tu riesgo."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Siempre llegas tarde al encuentro, {nombre}.",
+"Venía por el camino y vi una flor hermosa.",
+"Hermosa. Y nosotros esperando como pavos.",
+"Si me perdonas te traigo una igualita."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Puedes bajar el volumen de tu masticar?",
+"Estoy comiendo, tío, es lo normal.",
+"Lo normal no suena a una avalancha de piedras.",
+"Mastico con entusiasmo, no es culpa mía."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Me prometiste que cuidabas mi mochila.",
+"La cuidé, la miré toda la tarde.",
+"¿Y por qué le falta una bolsa de monedas?",
+"La miré tan fuerte que se le cayó. Perdón."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Cuántas veces vas a contar la historia del dragón?",
+"Hasta que me creas, loco.",
+"Ya te creo. El dragón era de tres metros. Ayer eran seis.",
+"Crece con cada versión, es parte de la leyenda."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Dejaste el fuego prendido toda la noche.",
+"Quería que el cuarto se mantuviera calentito.",
+"Casi se prende el cuarto, y las cortinas con él.",
+"Pero qué calentito estaba, admítelo."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Aquí en mi país el que llega último lava los platos.",
+"¿Y aquí en tu país hay platos de madera con grasa de ogro?",
+"No, pero igual los lavas tú, pelotudo.",
+"Qué lenguaje, me parece que te toca a ti."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Otra vez con tu armadura reluciente?",
+"La armadura es mi identidad, {nombre}.",
+"Brilla tanto que los monstruos nos ven desde lejos.",
+"Es que quiero que sepan quién viene. Por respeto."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Me despertaste a las cinco para hablar de la misión.",
+"Era importante, hay que madrugar.",
+"La misión es la tarde. A las cinco era el sueño.",
+"El sueño es sobrevalorado. Pero vuelvo a la cama, dale."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Pedí la sopa sin cebolla y me trajeron solo cebolla.",
+"La cocina es un misterio, hermano.",
+"Cobran igual, ¿verdad?",
+"Cobran el doble, por el esfuerzo de entenderte."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Tu bolsa de dormir huele a pantano, {nombre}.",
+"Acampamos en un pantano, qué esperabas.",
+"Dos semanas atrás, y todavía huele.",
+"Es mi perfume de aventurero, eso es honor."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Me prestas tu poción de curación?",
+"¿Ya te acabaste la tuya?",
+"Se la di a un chico que lloraba por un rasguño.",
+"Bueno, toma. Pero no me llores a mí también."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Hay que ver cómo te quejas por todo.",
+"Es que en mi trabajo anterior nos quejábamos por deporte.",
+"Aquí tienes goblins de verdad para quejarte.",
+"Los goblins no tienen buzón de reclamos, es el problema."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Quién se llevó mi taza favorita, la azul.",
+"Yo la vi en la mesa, creí que era de todos.",
+"Tenía mi nombre pintado, mijo.",
+"Pensé que era un adorno raro. Te la devuelvo lavada."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Hace una hora que me explicas cómo equiparme.",
+"Es que lo haces todo al revés, {nombre}.",
+"Con el casco al revés me siento como un pollo, cierto.",
+"Ves, tú misma lo dices. Te ayudo a ponerlo bien."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Me dijiste que la mazmorra era fácil.",
+"Para ti, que eres rango C, lo era.",
+"Yo soy rango F y casi me come una rata gigante.",
+"Ahí te enseñó una lección. De nada."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"No me cuentes los finales de las series de mi mundo.",
+"Pero si ya nadie va a verla aquí, che.",
+"Yo planeaba empezarla si volvía, ¿entiendes?",
+"Lo siento. Prometo no contarte la del anillo."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Por qué siempre caminas delante de mí?",
+"Soy el más fuerte, voy a abrir el camino.",
+"Eres el más lento y bloqueas la vista.",
+"Ay, qué bien. Pásate adelante entonces, general."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Y esta mancha verde en mi capa?",
+"Un slime me abrazó mientras dormías.",
+"Una capa nueva me cuesta tres monedas de plata.",
+"Pues el slime te quería, es un halago."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Te pedí que anotaras la misión en el tablón.",
+"La anoté, mira. Está en la esquina.",
+"Con tres letras, y una es una carita feliz.",
+"Es una carita de motivación, no te pongas así."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Te pasaste la noche tosiendo.",
+"Me dolía la garganta, perdóname.",
+"Un poco de miel y se te pasa, dormí.",
+"Si hubiera un doctor aquí, no una recepcionista con tisana."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Otra vez estoy lavando tu escudo.",
+"Es que tú tienes manos buenas para esto.",
+"Tengo manos para eso porque me obligas siempre.",
+"Tienes razón, la próxima lavo yo, jurado."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Has visto mi sombrero de aventurero?",
+"Se lo llevó el viento hace un buen rato.",
+"¿Y no pensaste en decirme?",
+"Pensé que lo querías libre. Tu sombrero tiene alma."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Siempre hablas con la boca llena, {nombre}.",
+"Si espero a tragar, se me enfría la historia.",
+"La historia ya estaba fría hace una hora.",
+"Pues me gusta mi historia con temperatura ambiente."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Esta es la tercera vez que me pisas.",
+"Es que tienes unos pies muy grandes, che.",
+"Y tú no miras dónde caminas.",
+"Voy a mirar, voy a mirar. Pisá tranquilo, que ya paso."
+]
+},
+{
+"tema": "roces",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Quién movió mi cama junto a la pared?",
+"Yo, para que no te cayeras de noche.",
+"Me caí igual, y ahora con golpe doble.",
+"Ah, mi plan tenía un fallo. Lo reviso."
+]
+}
+]
+}

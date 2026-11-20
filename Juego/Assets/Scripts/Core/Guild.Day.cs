@@ -121,7 +121,11 @@ namespace AdventurersGuild.Core
             }
             FinishBuilding(dawn);
             MerchantBuysPacks(dawn);
-            foreach (var a in Adventurers) a.SuppliesToday = 0;
+            foreach (var a in Adventurers)
+            {
+                a.SuppliesToday = 0;
+                a.Memories.Forget(Day);
+            }
             RestockShop();
             MeltAtSmiths(dawn);
             CraftAtShops(dawn, rng);

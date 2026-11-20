@@ -239,6 +239,7 @@ namespace AdventurersGuild.Core
                     h.Owner.Copper += price;
                     Take(h.ShopForSale, id, 1);
                     spent += price;
+                    buyer.Memories.Add(MemoryKind.Purchase, h.Owner.Name, null, Day, Feeling.Joy, MemoryWeights.Purchase);
                     return true;
                 }
                 return false;

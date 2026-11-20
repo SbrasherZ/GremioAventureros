@@ -148,6 +148,21 @@ namespace AdventurersGuild.Core
         public int Grudges;           // missing before version 17: 0
         public int Potions, Antidotes; // missing before version 24: 0
         public bool BigPack;           // missing before version 24: false
+        public List<MemoryData> Memories; // missing before version 32: empty
+    }
+
+    public class MemoryData
+    {
+        public MemoryKind Kind;
+        public string Other;
+        public string Place;
+        public int Day;
+        public Feeling Feeling;
+        public int Weight;
+        public int Count;
+        public string HeardFrom;
+        public bool Exaggerated;
+        public List<string> ToldTo;
     }
 
     // A weapon is rebuilt from its family and seeds. Rarity is passed back as the forced rarity: when it was not forced it equals
@@ -254,7 +269,8 @@ namespace AdventurersGuild.Core
         // 29: missions in flight (SaveData.Away); older saves load none (their in-flight missions were put back on Board).
         // 30: HomeData.BuildStartDay; older saves start any in-progress build at load time.
         // 31: starting guild hall grew from 12 x 8 m to 18 x 12 m; placements in the old rooms move with their room.
-        public const int Version = 31;
+        // 32: adventurer Memories (MemoryBook); older saves load empty books.
+        public const int Version = 32;
         static readonly CellRect OldReception = new CellRect(-6, -4, 6, 4);
         static readonly CellRect OldClassRoom = new CellRect(-14, -4, -6, 4);
         static readonly CellRect OldBossOffice = new CellRect(6, -4, 13, 2);
@@ -292,6 +308,7 @@ namespace AdventurersGuild.Core
                 if (data.Version < 17) a.Grudges = 0;
                 if (data.Version < 24) { a.Potions = 0; a.Antidotes = 0; a.BigPack = false; }
                 if (data.Version < 27) a.Gender = NameGen.StartingGender(a.Name) ?? NameGen.GuessGender(a.Name);
+                if (data.Version < 32) a.Memories = null;
                 if (!Enum.IsDefined(typeof(AdventurerClass), a.Class)) throw new SerializationException($"Unknown class {(int)a.Class}");
                 if (!Enum.IsDefined(typeof(Gender), a.Gender)) throw new SerializationException($"Unknown gender {(int)a.Gender}");
             }
@@ -433,6 +450,12 @@ namespace AdventurersGuild.Core
                     Traits = a.Traits == null ? null : new List<string>(a.Traits), Tent = a.Tent, Pack = Of(a.Pack),
                     Hunger = a.Hunger, Thirst = a.Thirst, Bread = a.Bread, Water = a.Water, Social = a.Social,
                     Potions = a.Potions, Antidotes = a.Antidotes, BigPack = a.BigPack,
+                    Memories = a.Memories?.Entries.ConvertAll(m => new MemoryData
+                    {
+                        Kind = m.Kind, Other = m.Other, Place = m.Place, Day = m.Day, Feeling = m.Feeling,
+                        Weight = m.Weight, Count = m.Count, HeardFrom = m.HeardFrom, Exaggerated = m.Exaggerated,
+                        ToldTo = m.ToldTo == null ? new List<string>() : new List<string>(m.ToldTo),
+                    }),
                 }),
                 Board = g.Board.ConvertAll(Of),
                 Away = new List<AwayData>(),
@@ -535,6 +558,22 @@ namespace AdventurersGuild.Core
                     BigPack = a.BigPack,
                 };
                 Units(a.Pack, adventurer.Pack);
+                foreach (var md in a.Memories ?? new List<MemoryData>())
+                {
+                    if (md == null || !Enum.IsDefined(typeof(MemoryKind), md.Kind) || !Enum.IsDefined(typeof(Feeling), md.Feeling))
+                        continue;
+                    var mem = new Memory
+                    {
+                        Kind = md.Kind, Other = md.Other, Place = md.Place, Day = md.Day, Feeling = md.Feeling,
+                        Weight = Math.Clamp(md.Weight, MemoryBook.MinWeight, MemoryBook.MaxWeight),
+                        Count = Math.Max(1, md.Count), HeardFrom = md.HeardFrom, Exaggerated = md.Exaggerated,
+                    };
+                    if (md.ToldTo != null)
+                        foreach (var listener in md.ToldTo)
+                            if (!string.IsNullOrEmpty(listener) && !mem.ToldTo.Contains(listener))
+                                mem.ToldTo.Add(listener);
+                    adventurer.Memories.Entries.Add(mem);
+                }
                 // A pair no hands can hold (only a hand-edited save): the off hand waits in the storage instead.
                 if (!Adventurer.CanHold(adventurer.MainHand, adventurer.OffHand)) { g.Storage.Add(adventurer.OffHand); adventurer.OffHand = null; }
                 adventurer.GainExperience(0); // levels up any banked experience (version 1) and empties it at the top level

@@ -46,13 +46,36 @@ namespace AdventurersGuild.Core
             return ChatTone.Neutral;
         }
 
+        public Memory LastToldMemory { get; private set; }
+
         public (ChatTone tone, string moment) ApplyChat(Adventurer a, Adventurer b, Random rng)
         {
+            LastToldMemory = null;
             ChatTone tone = RollTone(a, b, rng);
-            return (tone, ApplyChat(a, b, tone));
+            string moment = ApplyChatCore(a, b, tone);
+            if (a != null && b != null && a != b && tone != ChatTone.Negative && rng.NextDouble() < MemoryBook.GossipChance)
+            {
+                var memory = a.Memories.Pick(b.Name, Day, rng);
+                if (memory != null)
+                {
+                    a.Memories.MarkTold(memory, b.Name);
+                    b.Memories.HearFrom(memory, a.Name, rng);
+                    LastToldMemory = memory;
+                }
+            }
+            RecordChatMemory(a, b, tone);
+            return (tone, moment);
         }
 
         public string ApplyChat(Adventurer a, Adventurer b, ChatTone tone)
+        {
+            LastToldMemory = null;
+            string moment = ApplyChatCore(a, b, tone);
+            RecordChatMemory(a, b, tone);
+            return moment;
+        }
+
+        string ApplyChatCore(Adventurer a, Adventurer b, ChatTone tone)
         {
             if (a == null || b == null || a == b) return null;
             int delta = tone == ChatTone.Positive ? ChatPositive
@@ -67,6 +90,8 @@ namespace AdventurersGuild.Core
                 && Attracted(a, b) && Attracted(b, a))
             {
                 couples.Add((a, b));
+                a.Memories.Add(MemoryKind.Couple, b.Name, null, Day, Feeling.Affection, MemoryWeights.Couple);
+                b.Memories.Add(MemoryKind.Couple, a.Name, null, Day, Feeling.Affection, MemoryWeights.Couple);
                 return Couple;
             }
             if (AreCouple(a, b) && after < FriendAffinity)
@@ -76,6 +101,14 @@ namespace AdventurersGuild.Core
                 return Breakup;
             }
             return CrossingMoment(before, after);
+        }
+
+        void RecordChatMemory(Adventurer a, Adventurer b, ChatTone tone)
+        {
+            if (a == null || b == null || a == b) return;
+            Feeling feeling = tone == ChatTone.Negative ? Feeling.Grudge : Feeling.Joy;
+            a.Memories.Add(MemoryKind.Chat, b.Name, null, Day, feeling, MemoryWeights.Chat);
+            b.Memories.Add(MemoryKind.Chat, a.Name, null, Day, feeling, MemoryWeights.Chat);
         }
 
         public bool AreCouple(Adventurer a, Adventurer b) =>

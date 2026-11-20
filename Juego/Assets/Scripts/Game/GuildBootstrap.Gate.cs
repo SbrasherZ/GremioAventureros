@@ -485,7 +485,9 @@ public partial class GuildBootstrap
 
         const float LengthStep = 2f;
         const int WidthDivs = 8;
-        float startZ = MainRoadStartZ + RoadStartOverlap;
+        // The dirt starts where the cobbled esplanade ends (at the road's edges), so it no longer cuts across the square.
+        float halfWidth = MainRoadWidth * 0.5f, plaza = (float)TownTuning.PlazaRadius;
+        float startZ = -Mathf.Sqrt(plaza * plaza - halfWidth * halfWidth) + RoadStartOverlap;
         float endZ = MainRoadStartZ - MainRoadLength - MainRoadContinuePastGate;
         int rows = Mathf.CeilToInt((startZ - endZ) / LengthStep) + 1;
         int cols = WidthDivs + 1;
@@ -496,7 +498,7 @@ public partial class GuildBootstrap
         {
             float z = Mathf.Max(endZ, startZ - r * LengthStep);
             // Smooth transition from the south edge of the cobbled square (height, ruts and natural edge jitter).
-            float blend = Mathf.SmoothStep(0f, 1f, (MainRoadStartZ - z) / RoadTransitionLength);
+            float blend = Mathf.SmoothStep(0f, 1f, (startZ - z) / RoadTransitionLength);
             float leftEdge = (Mathf.PerlinNoise(z * 0.23f + 7.1f, 2.3f) - 0.5f) * 0.65f * blend;
             float rightEdge = (Mathf.PerlinNoise(z * 0.23f + 31.7f, 9.4f) - 0.5f) * 0.65f * blend;
 

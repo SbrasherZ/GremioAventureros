@@ -1,0 +1,687 @@
+{
+"conversaciones": [
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"{nombre}, ¿qué es lo que más extrañas de tu casa? Yo, los tacos de la esquina.",
+"Los tacos no sé, pero yo mataría por una torta de milanesa con papas.",
+"Cuando volvamos, hacemos un intercambio: tus tacos por mi milanesa."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Otro día de pan duro con agua. En mi tierra a esta hora me tomaba un café con leche.",
+"¿Con leche de vaca? Aquí la única leche que vi fue la de un slime.",
+"Por favor no me des detalles, ya tengo el estómago revuelto."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Tú tomabas el metro para ir a trabajar?",
+"Todos los días, una hora de ida y otra de vuelta, apretado como sardina.",
+"Pues ahora camino al bosque de goblins y casi lo prefiero.",
+"Casi. El metro por lo menos no mordía."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Che, ¿vos de dónde sos? Se te nota un acento raro.",
+"De Lima. Y tú hablas como mi tío el que vive en Buenos Aires, qué risa.",
+"Ah, peruano. Allá se come bien, ¿no? Cebiche y todo eso.",
+"El mejor del mundo. Aquí lo más parecido es el pescado crudo del lago, y no lo recomiendo."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Lo que más extraño es el wifi. Todavía agarro el bolsillo buscando el celular.",
+"Yo igual, y eso que ya llevo semanas aquí. El cerebro no se acostumbra.",
+"Una vez me puse a buscar en el tablón si había señal. Qué vergüenza."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Sabías que en mi país el mate se comparte con todos? Acá nadie conoce el mate.",
+"¿Todos toman de la misma bombilla? Eso en mi tierra sería un escándalo.",
+"Es una costumbre, flaco. Cuando consiga yerba, te invito una ronda.",
+"Si encuentras yerba en un mundo con dragones, te lo debo."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Cuál era tu trabajo antes de que nos invocaran, {nombre}?",
+"Contador en una oficina. Mucho Excel, poca luz del sol.",
+"Entonces ser aventurero rango F debe ser un cambio brutal.",
+"Brutal, pero al menos hoy vi un amanecer sin ventana de por medio."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"En mi casa, los domingos eran de asado con toda la familia.",
+"Qué envidia. En la mía eran de pozole y de que mi mamá me regañara por el cuarto.",
+"Al menos tu mamá te regañaba en persona. La mía solo me mandaba audios de cinco minutos."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Mira esa lámpara que flota sin cables. Magia pura, ¡y yo pagaba la luz cada mes!",
+"Pues entonces esto es el paraíso. Aquí ni factura de luz, ni de agua.",
+"Sí, pero tampoco hay ducha caliente. Hay que hacer balances."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Allá en Chile le decíamos once a la merienda de la tarde. ¿Aquí hay algo así?",
+"Aquí hay pan duro a toda hora, así que supongo que todo es once.",
+"Con palta no más, y quedaba perfecto. Se extraña la palta.",
+"¿Palta? Ah, el aguacate. Tendrías que haber dicho eso primero."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Me contaron que en tu mundo había carros que se manejaban solos.",
+"Algunos casi. Pero aquí los caballos tampoco necesitan gasolina, así que empatamos.",
+"Los caballos necesitan avena y no se pueden estacionar en doble fila."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Qué música escuchabas, {nombre}?",
+"Cumbia, sobre todo. De las que te hacen bailar aunque estés cocinando.",
+"Yo rock nacional, a todo volumen. Los bardos de este pueblo se quedan cortos.",
+"Si el bardo supiera tocar cumbia, yo mismo le pago la cerveza."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Los que más me impresionan son los magos. Allá nadie escupía fuego, y mira ahora.",
+"A mí me impresiona que el gremio tenga hasta una recepcionista tan seria.",
+"En mi mundo esa cara la tenía el de migraciones. Casi me paro firmes."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Sabes qué extraño? Las pizzas del barrio, con la masa gordita.",
+"¿Gordita? Yo las prefiero finas, como las de Madrid.",
+"Mejor ni discutir de pizza. Aquí lo único parecido es el pan con queso del gremio.",
+"Que sea nuestro secreto, pero ese pan con queso casi me convence."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Cuando era chico, mi abuela me despertaba con olor a pan recién hecho.",
+"Qué bonito. Aquí me despierta el olor a tu armadura sin lavar.",
+"Perdón, es que el jabón está caro. Dime que en tu mundo olía mejor."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Esta mazmorra me recuerda a una obra en construcción que había cerca de mi casa.",
+"¿Con andamios y todo? Aquí hay trampas, no andamios.",
+"Pues ten cuidado, que en mi barrio también se caían ahí los despistados."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Qué hacían ustedes en Navidad? Aquí nadie me ha dicho si se celebra.",
+"En mi casa, cena familiar y fuegos artificiales a medianoche.",
+"Aquí los fuegos artificiales los hace el mago cuando se equivoca de conjuro.",
+"Entonces ya tuvimos Navidad tres veces esta semana."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Lo mejor de mi mundo era que a las dos de la mañana podías pedir comida por una app.",
+"¿Y llegaba caliente?",
+"Más o menos. Pero llegaba. Aquí a las dos de la mañana solo llegan los lobos."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Te acuerdas del fútbol? Mi papá no se perdía ni un partido.",
+"Claro que sí. En mi barrio se paraba todo cuando jugaba la selección.",
+"Si organizamos un partido con una calabaza, ¿cuenta como fútbol?",
+"Cuenta, pero el árbitro tendrá que ser el posadero."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Todavía no entiendo la moneda de aquí. En mi país eran billetes de colores.",
+"Aquí son monedas de cobre que pesan una tonelada y tintinean para delatarte.",
+"Prefiero lo del tintineo. Así sé cuándo me roban, que en mi ciudad era peor."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Tengo una duda: ¿en tu mundo también había que hacer fila para todo?",
+"Más que fila, un ritual. Banco, doctor, trámites... la burocracia era mi enemiga.",
+"Pues el gremio también tiene papeleo, solo que con más espadas."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Che, ¿qué carajo es ese bicho verde que se me pegó a la bota?",
+"Es un slime, tranquilo. En mi tierra eso sería juguete de niños.",
+"Juguete que me está comiendo la suela. ¡Sacámelo!"
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Me gustaría hablarle a mi mamá. Solo para decirle que estoy bien.",
+"Te entiendo. Yo extraño hasta sus regaños sobre comer verduras.",
+"Lo único verde que como ahora es lo que el goblin deja en el suelo.",
+"No me digas eso, ahora no voy a poder cenar."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"En mi país le decimos güey a todo el mundo, hasta a la recepcionista casi se lo digo.",
+"No lo hagas. Esa mujer te manda a limpiar establos para siempre.",
+"Tienes razón. Mejor la sigo llamando señorita con mucho respeto."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Alguna vez viste nevar en tu mundo?",
+"Nunca, soy del Caribe. Cuando llegué aquí y vi la nieve casi lloro.",
+"Pues yo extraño el calor. En esta montaña se me congela hasta la espada.",
+"Intercambiemos climas y ambos felices."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"En mi mundo había apps para todo: banco, taxi, comida, citas.",
+"¿Citas? Aquí lo más parecido es preguntarle al herrero si le gusta alguien.",
+"Y el herrero siempre responde con un martillazo."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Me dijeron que estudiabas arquitectura antes de venir. ¿Cómo lo llevas aquí?",
+"Me quejo de las torres torcidas del pueblo todo el día. Nadie me entiende.",
+"Yo te entiendo. En la facultad, esa torre habría desaprobado.",
+"Gracias. Por lo menos alguien me da la razón."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Alguna vez probaste el dulce de leche?",
+"Mi abuela lo hacía en casa. Te juro que era mejor que cualquier postre de aquí.",
+"Cuando junte monedas, voy a intentar hacerlo. Con leche de lo que sea."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Lo que no me explico es cómo entendemos el idioma de todos aquí.",
+"Magia de invocación, supongo. En mi mundo, ni con traductor me salía.",
+"Ojalá la magia también me ayudara con el inglés que nunca aprendí."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Cuántos hermanos tienes, {nombre}?",
+"Cuatro. La casa era un caos, pero siempre había alguien con quien hablar.",
+"Yo hijo único. Aquí por lo menos tengo compañeros de gremio, aunque me roben el pan."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Ay, qué mal cuerpo me dejó la mazmorra. ¡En mi casa me acostaba a ver una serie y ya!",
+"¿Una serie? Aquí lo más parecido es mirar a los bardos pelear por una moneda.",
+"Pues cuéntame el capítulo de hoy, que ahí va la trama."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Mis amigos y yo nos juntábamos todos los sábados a jugar videojuegos.",
+"Y ahora estamos metidos en uno sin botón de pausa.",
+"Peor, sin guardado. Ni siquiera hay checkpoint en esta mazmorra."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Qué cocinabas tú en tu casa? Porque aquí lo único que sé hacer es hervir agua.",
+"Arroz con frijoles, básico. Pero con cariño y buen comino.",
+"Aquí hay una hierba que se parece al comino. Mañana la probamos, si no explota."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Sabes, en mi mundo ya tendría rango alto en mi empresa. Aquí soy rango F.",
+"Ay, no te quejes. Allá yo ni jefe tenía, solo jefes de jefes.",
+"Bueno, aquí al menos el jefe tiene espada. Es otro nivel de motivación."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Pibe, ¿me prestás un trapo? Mi capa quedó hecha un asco con el barro.",
+"Toma. En mi tierra decíamos que lo sucio también es parte del oficio.",
+"¿Eso decían? Mi abuelo decía que a los aventureros los distingue el olor.",
+"Entonces vamos por buen camino, porque oler a barro ya lo logramos."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Cómo se llamaba el parque donde jugabas de niño?",
+"Parque Centenario. Tenía un puesto de helados que todavía sueño.",
+"Qué lindo. Yo jugaba en el patio de la escuela y casi nada más."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Mira, un caballero me saludó. En mi mundo eso era señal de que querían algo.",
+"Aquí también. Seguro quiere que le ayudes a mover un barril.",
+"¿Será que todos los mundos tienen gente así?",
+"Esos son universales, como la gripe."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Todavía me sorprende que haya dragones. En mi mundo lo más grande eran los autobuses.",
+"Los autobuses de mi ciudad se parecían bastante a un dragón: ruidosos y siempre tarde.",
+"Hasta tenían el mismo humor por las mañanas."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Alguna vez usaste una espada antes de venir aquí?",
+"Solo en la película, y con efectos especiales. Esto pesa un montón.",
+"Yo practiqué esgrima dos semanas. Y aun así me pega más el mango.",
+"Dos semanas es más que mi nada. Me das envidia."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Qué te hacía reír de tu vida anterior?",
+"Los memes. Me pasaba horas mirándolos antes de dormir.",
+"Aquí el único meme que tenemos es el posadero tratando de explicar el menú.",
+"Ese es un clásico, nunca falla."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Parce, ¿vos extrañas el ajiaco? Yo sueño con una sopa bien espesa.",
+"Aquí la sopa es agua con lo que quede, y le dicen especialidad de la casa.",
+"Cuando me gane la lotería de oro del gremio, monto una cocina colombiana."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Cuánto tardabas en ir a la universidad?",
+"Dos horas en bus. Aquí tardo diez minutos hasta el bosque, y es más peligroso.",
+"Pues yo prefiero el bosque. Al menos no hay reunión grupal al llegar.",
+"Salvo que lo que encuentres sean goblins en grupo."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Los fines de semana mi familia viajaba a la playa. Qué ganas de ver el mar.",
+"Hay un lago a medio día de aquí. Tal vez sirva de consuelo.",
+"Si tiene arena y no tiene cocodrilos, me conformo.",
+"Cocodrilos no, pero hay unos peces que muerden. Llevá un palo."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"En mi trabajo había un jefe que gritaba por todo. Y ahora la recepcionista me da miedo igual.",
+"Es el mismo arquetipo. Seguro viajó con nosotros desde algún lado.",
+"Entonces es una invocada también. Eso explica mucho."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Te das cuenta de que no pago renta hace semanas? En mi mundo eso era un milagro.",
+"Yo tampoco. Aquí al menos el gremio nos da cama aunque sea dura.",
+"Que dure. Sin renta y con aventuras, hasta me acostumbro."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Oye, ¿en tu casa se celebraba el día de muertos?",
+"Claro. Con altar, flores y pan de muerto. Es mi fiesta favorita.",
+"Aquí con tantos monstruos, cada día debe ser día de muertos.",
+"Pues pongamos una vela por cada goblin vencido. Ya hay varias."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Tú sabías cocinar antes de llegar? Yo solo calentaba cosas en el microondas.",
+"Peor yo, que pedía todo por teléfono. Aquí aprendí a prender fogata.",
+"Orgullo de rango F: ya sé freír un huevo sin quemar la cabaña."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Si volviera a mi mundo, lo primero que haría sería una ducha larga y caliente.",
+"¿Larga? Con lo que cuesta la leña aquí, tu ducha sería oro puro.",
+"Aun así, de vuelta me pondría a gastar agua sin culpa por un buen rato."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"La gente de aquí no conoce el chiste del gallego. ¡Qué pena!",
+"Cuéntamelo, que de mi mundo recuerdo pocos y malos.",
+"No, mejor no, que aquí un chiste malo cuesta una paliza del herrero."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Alguna vez viste las estrellas así en tu ciudad?",
+"Jamás. Con tanta luz de calle, solo veía la luna, y mal.",
+"Aquí al menos hay cielo. Eso lo compensa casi todo.",
+"Casi. Lo demás lo compensa el pan, y no tanto."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"En mi país el tráfico era una pesadilla. Cuatro horas para cruzar la ciudad.",
+"Aquí cruzar el pueblo lleva cinco minutos y todos me saludan raro.",
+"Prefiero el saludo raro. El tráfico me quitó años de vida."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Qué te daba más miedo en tu vida anterior?",
+"Los exámenes finales. Soñaba con llegar sin haber estudiado.",
+"Y ahora estás en una mazmorra sin haber estudiado. Se cumplió tu pesadilla.",
+"Gracias por recordármelo justo antes de entrar."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Todavía me sorprende que haya magia curativa. En mi mundo una fractura eran semanas de yeso.",
+"Aquí te la sueldan en un rato, aunque la poción sabe a calcetín.",
+"Prefiero el calcetín al yeso. Sin duda."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Vos que sos de Rosario, ¿cierto? Contame algo de allá.",
+"Que el río es enorme y el fútbol una religión. Y todo el mundo discute por todo.",
+"Entonces te sentís en casa en el gremio. Aquí discutimos hasta por el pan.",
+"Ahí sí, hermano. Nos vamos a llevar de maravilla."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Qué harías primero si el gremio te pagara en dólares?",
+"Compraría una pizza grande y me comería toda sola sin compartir.",
+"Eso sí es una meta de vida. Te sigo."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Mi mundo tenía aviones, y mira que lo extraño ahora que todo se hace a pie.",
+"¿Y no te mareabas en los aviones?",
+"Siempre. Pero ahora el mareo viene de los goblins, y eso es peor."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Eres de España, ¿no? Se nota en cómo dices vale a todo.",
+"Vale, tío. Y tú de México, por cómo dices órale cada cinco minutos.",
+"Órale, nos descubrieron. Qué buena combinación para un gremio.",
+"Mazmorra y tapas. Es lo único que nos falta."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Te acuerdas de cuando llegamos? Yo pensé que era un sueño raro.",
+"Yo pensé que era una cámara oculta. Todavía busco la cámara.",
+"Pues dile hola desde aquí, que quizá nos esté mirando."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Allá comías con cubiertos o con la mano?",
+"Con tortilla, siempre. Aquí con cuchara de palo y mucha fe.",
+"La fe es el ingrediente principal del menú."
+]
+},
+{
+"tema": "mundo de origen",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Alguna vez ganaste algo en tu vida anterior?",
+"Un trofeo de ajedrez en la primaria. Todavía lo guardo, supongo.",
+"Pues aquí se te daría bien: pensar antes de pegar sirve mucho."
+]
+}
+]
+}

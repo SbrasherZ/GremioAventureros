@@ -1,0 +1,664 @@
+{
+"conversaciones": [
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Vi un slime con sombrero de copa en el piso uno.",
+"¿Y le pegaste o le pediste un autógrafo?",
+"Le pegué. Se le cayó el sombrero y lloró gelatina."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Un goblin me pidió fiado un pedazo de mi pan.",
+"¿Y qué le dijiste?",
+"Que el fiado es solo para clientes con historial crediticio. Se fue ofendido."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Fui a pedir permiso para pelear con el dragón y me dieron un número.",
+"¿Qué número?",
+"El 4.382. Van por el 12. Me jubilo antes de que me atiendan."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"{nombre}, esta poción dice «sabor a frutilla».",
+"¿Y cómo sabe?",
+"A calcetín mojado con un fondo de frutilla. Creo que es publicidad engañosa."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Quise encender una antorcha con magia de fuego.",
+"¿Y salió bien?",
+"Encendí la antorcha, la capa, y también a un señor que pasaba. Le pedí perdón."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Abrí mi menú de estado y dice «Hambre: crítica».",
+"Eso ya lo sabía tu estómago.",
+"Pero ahora lo sé en letras rojas. Es peor, la verdad."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Sabías que el dragón de la montaña exige formulario en triplicado?",
+"¿Para qué?",
+"Para ser quemado. Dice que si no hay papeles, no hay llamarada oficial."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Mi nivel subió y mi suerte bajó. ¿Eso es normal?",
+"¿Qué te tocó?",
+"Un cofre con una nota: «No estabas invitado». Y un resorte a la cara."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Compré una espada «legendaria» en el mercado.",
+"¿Cuánto pagaste?",
+"Tres monedas. En la hoja dice «Hecho en un taller de Cobrelia»."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Un esqueleto me pidió direcciones.",
+"¿A dónde iba?",
+"Al cementerio. Dijo que llevaba tres siglos perdido. Me dio pena."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Eché un hechizo de levitar sobre mi llave.",
+"¿Y para qué?",
+"Para no perderla. Ahora la encuentro, pero está en el techo."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Por qué el slime siempre se queda mirando la pared?",
+"Dicen que medita.",
+"Qué envidia. Yo no medito ni cuando me pegan en la cabeza."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Un goblin me vendió un mapa del tesoro.",
+"Eso suena a estafa.",
+"Lo es. El tesoro era mi propia billetera, que me la había robado antes."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"En el juego de mi mundo, esto sería un tutorial.",
+"¿Y dónde está el cartelito que dice qué hacer?",
+"Eso lo cobran aparte, parece."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Anoche soñé que el slime me pedía matrimonio.",
+"¿Y dijiste que sí?",
+"Le dije que primero conociera a mi mamá. Se disolvió de la emoción."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"La recepcionista me pidió que guardara silencio con los hechizos.",
+"¿Por qué?",
+"Dice que mi «bola de fuego» suena como una tos de gato enojado."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Viste el cartel de la mazmorra? «Prohibido pisar la trampa».",
+"¿Y cuál es la trampa?",
+"No dice. Yo creo que la trampa es el propio cartel."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Me convertí en rana por error con una poción.",
+"¿Cuánto duró?",
+"Veinte minutos. Fue lo más relajante que me pasó desde que llegué."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Maté diez slimes y no me dieron ni un diploma.",
+"¿Qué esperabas?",
+"Al menos un «empleado del mes». O un mes libre."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"El orco de la taberna acepta propinas en forma de piropos.",
+"¿Y funciona?",
+"Le dije que tenía bonita la clava. Me regaló una cerveza."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"{nombre}, mi hechizo de curación curó al enemigo.",
+"¿Del todo?",
+"Hasta le salió pelo nuevo. Está muy agradecido, pero seguimos peleando."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Alguien más siente que la mazmorra nos cobra el estacionamiento?",
+"¿Cómo así?",
+"Cada piso que bajo me sale una moneda menos. Y no sé por qué."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Vi un cartel: «Se busca héroe, experiencia no necesaria».",
+"Qué raro, en mi mundo piden cinco años.",
+"Acá piden solo que no te mueras en el primer piso."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Un fantasma me pidió que firmara una petición.",
+"¿Sobre qué?",
+"Que dejen de usar la palabra «buu». Dice que es discriminatoria."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Mi espada hace «pew» al golpear.",
+"Eso es magia, ¿no?",
+"No, es que me la vendieron con un chiste incluido. No sé cómo apagarlo."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Intenté hacer el truco de invocar un conejo.",
+"¿Y apareció?",
+"Apareció un gerente de banco. Me pidió mis documentos."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Por qué hay un letrero que dice «Wifi: no»?",
+"Es un chiste de un viajero invocado, supongo.",
+"Pues a mí no me da risa. Yo necesitaba ver mi mensaje."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"El goblin del mercado me dio un descuento por «cliente frecuente».",
+"¡Qué amable!",
+"Es que ya le he comprado tres veces lo que él mismo me robó."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Mi menú de estado dice «Carisma: 2».",
+"Bueno, no está tan mal.",
+"Y abajo: «Ver más estadísticas deprimentes». Lo cerré."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Le pregunté al dragón por qué acumula oro.",
+"¿Y qué respondió?",
+"Dijo que es un fondo de pensión. Que a su edad ya no hay seguro."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Mezclé dos pociones para ver qué pasaba.",
+"¿Y qué pasó?",
+"Me salió una voz de pato. Y tengo que dar el informe a la recepcionista."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Sabés que un slime verde me siguió hasta la puerta del gremio?",
+"¿Y no lo atacaste?",
+"Me miraba con ojos de perro mojado. Ahora duerme en mi bolsa."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Un mago me dijo que domina cinco escuelas de magia.",
+"Impresionante.",
+"Sí, pero en ninguna aprobó el examen final."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Por qué la poción de maná sabe a jarabe de tos?",
+"Seguro es el mismo proveedor.",
+"Entonces es mágica la tos, no el jarabe."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Intenté domar a un lobo gigante.",
+"¿Y se dejó?",
+"Me lamió la cara entera. Ahora me hace caso, pero huelo a lobo."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Descubrí que el pan del gremio no se acaba nunca.",
+"Qué raro. Y tampoco se ablanda.",
+"Yo creo que es un artefacto antiguo disfrazado de pan duro."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"El hada me dijo que tengo «aura de desempleado».",
+"¿Y eso qué significa?",
+"Que cuando me ve, le dan ganas de mandarme un currículum."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Perdí mi mapa de la mazmorra.",
+"¿Y cómo te orientas?",
+"Sigo a los slimes. Los pobres también andan perdidos, pero al menos van juntos."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Cuánto cobra un nigromante por levantar un muerto?",
+"Depende si es dos puertas o cuatro.",
+"Qué mal chiste. Pero igual me río porque nadie más habla."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"El orco de la entrada me pidió el carnet de aventurero.",
+"¿Y lo tenías?",
+"Le mostré mi credencial de la biblioteca de mi mundo. La aceptó."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Mi hechizo de invisibilidad solo me hace invisible de la cintura para abajo.",
+"¿Y sirve de algo?",
+"Los enemigos huyen creyendo que soy un fantasma con camisa."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Un goblin me preguntó si aceptaba tarjeta.",
+"¿Y aceptabas?",
+"Le dije que sí, y le di una de mi gimnasio. Aún me lo agradece."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Por qué los minotauros siempre están en laberintos?",
+"Porque nadie los ha invitado a ningún otro lado.",
+"Pobres. Habría que organizarles una fiesta fuera."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Me pasé a rango E y me dieron una insignia.",
+"¿Qué diferencia hay con la F?",
+"Que la E tiene un pin extra. Y la misma paga, que es ninguna."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Un troll dice que su puente tiene peaje.",
+"¿Cuánto cobra?",
+"Una adivinanza. Si fallas, te hace pagar. Si aciertas, también, por soberbio."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Probé un hechizo de traducción para hablar con los slimes.",
+"¿Qué te dijeron?",
+"«Blup». Pero con mucho sentimiento, eso sí."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Esa armadura tuya está al revés.",
+"¿Seguro? Me protege igual.",
+"Es que el escudo te queda en la espalda. Es lo único que se ve valiente."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Maté al jefe del piso tres.",
+"¿Qué botín te dio?",
+"Un cupón de descuento de su tienda. Vencido hace dos años."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Alguna vez has intentado guardar un slime en el inventario?",
+"¿Se puede?",
+"Se puede, pero luego mi pan sabe a frambuesa y todo está pegajoso."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Le grité a un golem que se moviera.",
+"¿Y qué hizo?",
+"Se sentó. Dice que lleva mil años de pie y es su hora de descanso."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"El bardo del gremio compuso una canción sobre mí.",
+"¿Y cómo va?",
+"«Había un tipo que tropezó». Y repite el estribillo veinte veces."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Un vampiro me ofreció trabajo de noche.",
+"¿De qué?",
+"De «donante de sangre voluntario». Le dije que mi turno acaba a las cinco."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Escuchaste que el rey demonio abrió un canal de videos?",
+"¿De verdad?",
+"Sí. Sube tutoriales de «cómo conquistar un reino en diez pasos»."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Mi poción de fuerza me dio la fuerza de un gatito.",
+"Pues ya es algo.",
+"Sí, ahora levanto una hoja. Con las dos manos y el hechizo de aliento."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Un cofre me hizo una pregunta antes de abrirse.",
+"¿Qué te preguntó?",
+"«¿Está seguro de que quiere abrir?». Y me pidió confirmar con la contraseña."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿El gremio tiene seguro médico?",
+"Tiene una enfermera que solo receta pan y agua.",
+"Entonces es dieta, no seguro."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Me encontré un anillo mágico en el barro.",
+"¿Qué hace?",
+"Cada vez que lo uso, suena un tono de llamada de mi viejo celular."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Un conjuro de «silencio» me dejó mudo una hora.",
+"¿Qué hiciste?",
+"Descubrí que mi pareja de equipo habla más de lo que respira."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"La recepcionista me dijo que mi misión «ya fue tomada».",
+"¿Por quién?",
+"Por un slime. Y lo peor es que lo hizo más rápido que yo."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"El menú de pausa de esta mazmorra no existe.",
+"¿Por qué lo dices?",
+"Porque tuve que correr al baño con un ogro persiguiéndome. Y él esperó fuera."
+]
+}
+]
+}

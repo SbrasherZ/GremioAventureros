@@ -1,0 +1,667 @@
+{
+"conversaciones": [
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Un slime me siguió con un monóculo puesto.",
+"¿Y qué quería?",
+"Nada. Solo parecía un señor serio de esos que firman escrituras."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"El goblin me pidió fiado y le dije que no.",
+"¿Se enojó?",
+"Me dejó un pagaré dibujado con carbón. Lo guardé como obra de arte."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"El dragón dice que su cueva no es un «hoyo con oro».",
+"¿Entonces qué es?",
+"Un «espacio de inversión patrimonial». Tuve que fingir que le creía."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Esta poción dice «agítese antes de usar».",
+"¿La agitaste?",
+"Sí, y explotó. En la letra chica dice «o no».",
+"Qué país tan raro este."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Intenté un hechizo de limpieza en mi cuarto.",
+"¿Quedó brillante?",
+"Quedó brillante, pero también sin muebles. Los limpió del mundo."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Ya viste tu nivel de «reputación»?",
+"Sí, dice «desconocido pero sospechoso».",
+"Eso es peor que «famoso por malo»."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"El dragón me pidió que volviera mañana.",
+"¿Por qué?",
+"El sello de «quemar aventureros» no estaba disponible. Falta de tinta."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Me tocó una misión de recoger diez hierbas.",
+"¿Cuál es el problema?",
+"Que cada una tiene cara y me pide que no la arranque."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Compré una poción de amor.",
+"¿Para quién?",
+"Para mí. Quiero quererme más después de esta semana."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Ese esqueleto lleva un reloj de pulsera.",
+"¿Y marca la hora?",
+"No, pero dice que le gusta llegar tarde con estilo."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Lancé un rayo y solo salieron chispitas de feria.",
+"¿Y el enemigo?",
+"Aplaudió. Me da vergüenza, pero ya tengo un fan."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Por qué los slimes nunca tienen cita médica?",
+"¿Por qué?",
+"Porque cuando llegan, ya se les pasó el síntoma. Y el consultorio."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Un goblin vendía «agua bendita» en frascos.",
+"¿Era agua de verdad?",
+"De charco, pero con un moño. Aun así le compré uno."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Cuando suba a rango S, voy a pedir un escritorio.",
+"¿Un escritorio?",
+"Sí. Con silla. En mi vida anterior solo soñaba con eso."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Mi menú de estado dice «Efecto: confusión leve».",
+"¿Desde cuándo?",
+"Desde que me desperté en este mundo. No ha mejorado."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Un brujo me ofreció lanzarme una maldición con descuento.",
+"¿Y la aceptaste?",
+"No, pero pedí por una bendición. Me dijo que no hacía de esas."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Pisé una trampa y me salió un cartel: «¡Felicidades!».",
+"¿Y de premio?",
+"Un cojín que dice «Sigue intentándolo». Un poco ofensivo."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Mi caballo se negó a entrar a la mazmorra.",
+"¿Y qué hiciste?",
+"Lo comprendí. Y entré yo, a regañadientes, mirando atrás."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Escuchaste? Hay una taberna que ofrece «happy hour de maldiciones».",
+"¿Dos por uno?",
+"Y la tercera de regalo, aunque dura un mes."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Quise usar el teletransporte para llegar temprano.",
+"¿Y?",
+"Llegué a tiempo, pero sin mis zapatos. Los dejé en el sitio anterior."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"La bola de cristal me dijo que seré millonario.",
+"¿Cuándo?",
+"No especificó. Dijo que me avisaría por correo, y no hay correo."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Un orco me preguntó cómo hacer una presentación en diapositivas.",
+"¿Y le enseñaste?",
+"Le dibujé una en la pared. Quedó bien, aunque usó demasiadas flechas."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"El slime que me sigue ya aprendió a decir mi nombre.",
+"¿Cómo lo dice?",
+"«Blup-{nombre}». Mi autoestima nunca estuvo tan alta."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Perdí contra un conejo con cuernos.",
+"Eso pasa. ¿Qué rango tenía?",
+"Era un cuernudo de nivel uno, pero me tomó por sorpresa. Y por la espalda."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Te fijaste que el árbol de la plaza nos escucha?",
+"¿Cómo lo sabes?",
+"Porque ayer me devolvió el chisme con otro acento."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Intenté sobornar al guardia con pan duro.",
+"¿Funcionó?",
+"Lo aceptó, lo mordió y rompió un diente. Ahora me debe una disculpa."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Mi hechizo de «crear agua» siempre crea sopa.",
+"¿Qué clase de sopa?",
+"De verduras, con fideos. Mi estómago está agradecido, mi dignidad no."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Vi una gárgola leyendo el periódico.",
+"¿Y qué decía?",
+"«Se busca gárgola para trabajo estático». Se rió de su propio chiste."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Quieres probar mi nueva técnica de combate?",
+"¿En qué consiste?",
+"En gritar «pausa» y correr. Funciona más de lo que debería."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Un bardo cantó mi hazaña, pero cambió los datos.",
+"¿Qué cambió?",
+"Que yo venía montado en un dragón. Yo huía de él, para el registro."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Me dieron un escudo con una abolladura de fábrica.",
+"¿Y eso por qué?",
+"Dicen que es para dar «carácter». A mí me da más bien dolor de cabeza."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"El mago de la torre me dejó en visto.",
+"¿Con una paloma mensajera?",
+"Con un cuervo. Y al día siguiente me devolvió el sobre sellado, sin abrir."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Sabías que los kobolds hacen huelga?",
+"¿Y qué reclaman?",
+"Menos trampas por turno y descanso los domingos. Tienen razón, la verdad."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Me convertí en estatua por una mirada.",
+"¿Cuánto duraste así?",
+"Tres horas. Un pájaro hizo su nido en mi cabeza y le tomé cariño."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"La poción de invisibilidad no funciona.",
+"¿Cómo sabes?",
+"Porque el gato me miró, me bufó y siguió caminando. Qué grosero."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Intenté regatear con un duende.",
+"¿Y qué tal?",
+"Terminé pagando más, y además le debo un favor. Es un genio, el chaparro."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Mi nivel de maná es «insuficiente para esta acción».",
+"¿Qué acción?",
+"Respirar fuerte. Ese menú me tiene harto."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Un lobo me habló con voz de locutor de radio.",
+"¿Qué anunció?",
+"«Y ahora, el clima: lluvia de flechas». Y justo eso pasó."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Qué haces con esa lámpara vieja?",
+"Quiero ver si sale un genio.",
+"¿Y si sale un tipo de reclamos?",
+"Entonces le pido el libro de quejas. Para mí."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Me topé con un bosque encantado con carteles de «Cuidado con el árbol».",
+"¿Cuál árbol?",
+"Todos. Y ninguno quiso aclarar. Muy poco profesional."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Mi arco dispara solo hacia arriba.",
+"Qué raro. ¿A quién apuntas?",
+"A los pájaros. Y a veces a mi sombrero. Tengo mala puntería, no mala suerte."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"La armadura de oro pesa una tonelada.",
+"¿La compraste?",
+"No, solo la probé. Quedé atascado y el vendedor me cobró el rescate."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Viste el nuevo cartel de la plaza? «Se alquila calabozo»",
+"¿Con vista?",
+"Sí, a otro calabozo. Pero es céntrico, dicen."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Un mago hace hechizos solo con la mano izquierda.",
+"¿Por qué?",
+"Porque con la derecha sostiene el café. Prioridades, ¿no?"
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"La harpía me cantó una balada de amor.",
+"¿Y te conmovió?",
+"Me ensordeció. Y me pidió un autógrafo, por cortesía."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Mi pasiva dice «+1 a la torpeza».",
+"¿Y eso qué da?",
+"Que me tropiece con mayor estilo. Y que las alfombras me odien."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Fui a cobrar mi recompensa y me dieron un cupón de comida.",
+"¿Para qué restaurante?",
+"Para uno de ratas. Y nada más aceptan reservas por la noche."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Alguien sabe qué hace un «mímico» de verdad?",
+"Imita los cofres, creo.",
+"Qué cobarde. Yo igual me haría pasar por mueble si pudiera."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Un espectro me pidió que le devolviera su bufanda.",
+"¿Cuál bufanda?",
+"La que llevaba al morir. Resulta que me la vendieron en el mercado."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Hice un conjuro de «buena suerte» y salió «buena sopa».",
+"¿Otra vez?",
+"Ya es una costumbre. Si cobrara, abriría una fonda."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"La princesa del castillo necesita ser rescatada.",
+"¿De qué?",
+"De su propia fiesta de cumpleaños. Dice que no aguanta a los invitados."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Me encontré un hueso mágico en la mazmorra.",
+"¿Qué poder tiene?",
+"Hace que los perros me sigan. Ya llevo una manada detrás."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Quise leer el pergamino antiguo.",
+"¿Y entendiste algo?",
+"Solo la última línea: «Gracias por su compra». Muy antiguo, sí."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Por qué un golem nunca llega tarde?",
+"¿Por qué?",
+"Porque nunca sale. Lleva siglos en la puerta esperando que le abran."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Soñé que subía de nivel durmiendo.",
+"Qué bien, ¿y despertaste fuerte?",
+"No, desperté con un «¡Level up!» y el mismo cansancio de antes."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"La varita me da calambre cada vez que digo «por favor».",
+"Qué educada tu varita.",
+"Más bien es sensible. Se queja si no digo «gracias» al final."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Un sapo me ofreció tres deseos a cambio de un beso.",
+"¿Y lo besaste?",
+"No, le pedí primero el contrato por escrito. Se fue indignado."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Cambié mi nombre en el registro del gremio a «Héroe».",
+"¿Y te lo aceptaron?",
+"Lo aceptaron, pero la recepcionista me llama «Héroe, el de la cola»."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Un lich dio una charla sobre «cómo vivir para siempre».",
+"¿Qué consejos dio?",
+"Que no pague impuestos. Eso explica mucho sobre su estado actual."
+]
+},
+{
+"tema": "humor de fantasía",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Qué le pasó a tu sombrero?",
+"Un slime se lo comió.",
+"¿Y lo escupió?",
+"No. Ahora tiene mejor sombrero que yo, y me mira con aire superior."
+]
+}
+]
+}

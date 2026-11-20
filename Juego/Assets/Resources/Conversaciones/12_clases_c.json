@@ -1,0 +1,524 @@
+{
+"conversaciones": [
+{
+"tema": "clases",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Guerrero",
+"claseB": "Caballero",
+"lineas": [
+"Me gusta pelear a tu lado, {nombre}. Yo abro el hueco y tú lo cierras.",
+"Y a mí me gusta que no te quejes del peso del escudo. Casi nadie lo aguanta.",
+"Pues bebamos agua a la salud del hierro bien forjado, que de lo demás no hay."
+]
+},
+{
+"tema": "clases",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Guerrero",
+"claseB": "Ladrón",
+"lineas": [
+"Hoy me salvaste de una trampa de pinchos, {nombre}. Ni la vi venir.",
+"Se ve a la legua si uno mira el suelo. Pero tú miras al frente, siempre.",
+"Entonces tú el suelo y yo el frente. Dividimos el mundo en dos y listo."
+]
+},
+{
+"tema": "clases",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Guerrero",
+"claseB": "Sanador",
+"lineas": [
+"¿Cuánto tiempo tarda una herida en cerrarse con tu magia, {nombre}? Hay que contarlo.",
+"Depende de la herida y de tu paciencia. Con la tuya, más de lo que quisiera.",
+"Paciencia es lo único que no se me da. Prueba con algo más rápido la próxima."
+]
+},
+{
+"tema": "clases",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Guerrero",
+"claseB": "Hechicero",
+"lineas": [
+"Tu hechizo me chamuscó la barba, {nombre}. Casi me quedo sin cejas.",
+"Te dije que no te quedaras en la línea de fuego. La barba no figura en mi seguro.",
+"Tu seguro es que mires antes de lanzar. Un poco de cuidado no te mataría."
+]
+},
+{
+"tema": "clases",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Guerrero",
+"claseB": "Tirador",
+"lineas": [
+"Cuando alguien tira desde lejos tan bien como tú, el resto parecemos aficionados, {nombre}.",
+"Gracias. Pero la mejor flecha de mi vida la tiré cuando tú abriste el frente.",
+"Entonces tú y yo ya somos un solo ataque. Habrá que ponerle nombre."
+]
+},
+{
+"tema": "clases",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Caballero",
+"claseB": "Guerrero",
+"lineas": [
+"Cuando levantas la espada, mi escudo se siente más ligero, {nombre}. Curioso.",
+"Porque sabes que si atacas, yo cubro. Y viceversa: eso es lo que importa.",
+"Prometo guardar siempre tu flanco. Hasta que me retiren, claro."
+]
+},
+{
+"tema": "clases",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Caballero",
+"claseB": "Luchador",
+"lineas": [
+"Todo ese ruido de golpes sin armadura me da dolor de cabeza, {nombre}.",
+"Y tu armadura me da dolor de oídos. Cada paso suena a ferretería.",
+"Eso es disciplina, no ruido. Algún día aprenderás a respetarla."
+]
+},
+{
+"tema": "clases",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Caballero",
+"claseB": "Ladrón",
+"lineas": [
+"Debo admitir que tu forma de resolver problemas sin violencia me parece admirable, {nombre}.",
+"Gracias. La violencia siempre sale cara, y yo ando corto de monedas.",
+"Pues cuando te falten monedas, el gremio y yo te cubrimos con gusto."
+]
+},
+{
+"tema": "clases",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Caballero",
+"claseB": "Tirador",
+"lineas": [
+"Dime una cosa, {nombre}. ¿Cómo haces para no moverte nada mientras esperas el tiro?",
+"Es como esperar el bus en el metro: hay que quedarse quieto y no mirar el reloj.",
+"Entonces yo espero con el escudo en alto y tú con el arco. Vaya oficio de esperar."
+]
+},
+{
+"tema": "clases",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Caballero",
+"claseB": "Brujo",
+"lineas": [
+"No me gusta que invoques cosas que no entiendo cerca del gremio, {nombre}.",
+"Es mi trabajo, y tú entiendes bien que las cosas necesarias no siempre son bonitas.",
+"Un caballero no pacta con sombras. Prefiero perder antes que deber algo a un demonio."
+]
+},
+{
+"tema": "clases",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Luchador",
+"claseB": "Guerrero",
+"lineas": [
+"Te vi cortar a un goblin de un tajo, {nombre}. Qué limpieza. Yo necesito seis golpes.",
+"Y yo vi cómo tumbaste a dos con las manos. Eso sí que me dejó sin palabras.",
+"Pues entonces cada uno enseña al otro algo mañana. Yo traigo agua, tú pan."
+]
+},
+{
+"tema": "clases",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Luchador",
+"claseB": "Ladrón",
+"lineas": [
+"Yo entro por la puerta y tú por la ventana, {nombre}. Los dos llegamos al mismo cuarto.",
+"Con la diferencia de que yo salgo sin que nadie sepa que estuve ahí.",
+"Y yo salgo con un ojo morado, pero con la historia mejor contada."
+]
+},
+{
+"tema": "clases",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Luchador",
+"claseB": "Hechicero",
+"lineas": [
+"Si me das un poco de fuego en los puños, {nombre}, me vuelvo invencible. ¿Puedes?",
+"Puedo, pero no te quemes. Es un fuego tímido, de entrenamiento.",
+"Perfecto. Me quemo un poco, pero parezco un héroe de anime. Vale la pena."
+]
+},
+{
+"tema": "clases",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Luchador",
+"claseB": "Tirador",
+"lineas": [
+"Siempre quedándote atrás mientras yo me parto los nudillos, {nombre}. Qué cómodo.",
+"Alguien tiene que cubrir tu espalda mientras tú juegas al héroe con las manos.",
+"Mi espalda se cubre sola. Aprende a pelear de frente alguna vez."
+]
+},
+{
+"tema": "clases",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Luchador",
+"claseB": "Brujo",
+"lineas": [
+"¿Es verdad que debes un favor a algo que vive debajo del gremio, {nombre}?",
+"Más o menos. Yo le debo algo y él me debe más. Es complicado.",
+"Ni lo cuentes. Mi deuda es con el casero de mi mundo anterior, y ya me duele."
+]
+},
+{
+"tema": "clases",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Ladrón",
+"claseB": "Tirador",
+"lineas": [
+"Cuando tú cubres desde el techo, yo entro sin miedo, {nombre}. Sé que no me van a ver.",
+"Y yo disparo sin miedo porque sé que tú ya limpiaste el camino. Somos una máquina.",
+"Pues repartamos el botín como siempre: la mitad y la mitad, sin trampas."
+]
+},
+{
+"tema": "clases",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Ladrón",
+"claseB": "Luchador",
+"lineas": [
+"¿Cómo haces para golpear tan fuerte sin romperte la mano, {nombre}? Yo siempre me la machuco.",
+"Muchos años de entrenamiento y mucho dolor. Tú mejor pica cerraduras, que se te da.",
+"Eso sí. Aunque a veces extraño pegarle a algo y que se quede quieto."
+]
+},
+{
+"tema": "clases",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Ladrón",
+"claseB": "Guerrero",
+"lineas": [
+"Rompiste la cerradura a patadas cuando yo ya la tenía casi abierta, {nombre}.",
+"Estaba tardando una eternidad. La puerta cedió, ¿no? Cumplió su función.",
+"Cedió y ahora toda la mazmorra sabe que estamos aquí. Gracias por la sutileza."
+]
+},
+{
+"tema": "clases",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Ladrón",
+"claseB": "Brujo",
+"lineas": [
+"Una maldición de pasos silenciosos sería perfecta para mí, {nombre}. ¿Me la haces?",
+"Claro, pero cuesta un pequeño favor. Nada grave: un recuerdo de tu infancia.",
+"Trato hecho. Aunque, ¿cuál recuerdo? Hay uno del metro que no me importa perder."
+]
+},
+{
+"tema": "clases",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Tirador",
+"claseB": "Ladrón",
+"lineas": [
+"Cuando tú desactivas una trampa, yo respiro, {nombre}. Esas cosas se me dan mal.",
+"Y yo respiro cuando tú das en el blanco. Me toca el trabajo sucio y a ti el limpio.",
+"Entonces el equipo funciona. Cada uno hace lo que mejor sabe."
+]
+},
+{
+"tema": "clases",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Tirador",
+"claseB": "Caballero",
+"lineas": [
+"¿Cuánto pesa el escudo, {nombre}? Siempre quise levantarlo y nunca me atreví.",
+"Más de lo que parece. Pero tú sólo carga con el arco, que te sale mejor.",
+"Es verdad. Un día lo pruebo. Aunque si lo suelto, avísame a tiempo."
+]
+},
+{
+"tema": "clases",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Tirador",
+"claseB": "Guerrero",
+"lineas": [
+"Te metiste en mi línea de tiro otra vez, {nombre}. ¿Cuántas veces te lo tengo que decir?",
+"Si me quedo quieto, el goblin me mastica. No es para tanto un rasguño.",
+"El rasguño casi es una flecha en el hombro. Aprende a moverte hacia el costado."
+]
+},
+{
+"tema": "clases",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Tirador",
+"claseB": "Hechicero",
+"lineas": [
+"Cuando tú iluminas el campo de batalla, yo veo hasta el último goblin, {nombre}.",
+"Y cuando tú los derribas uno a uno desde lejos, yo me siento como en una película.",
+"Entonces seguimos así: tú el espectáculo, yo la puntería. Y el gremio nos paga."
+]
+},
+{
+"tema": "clases",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Tirador",
+"claseB": "Sanador",
+"lineas": [
+"Dime una cosa, {nombre}: si me quedo sin flechas, ¿me puedes curar el aburrimiento?",
+"Eso no tiene cura mágica. Se arregla con una buena charla y un pan caliente.",
+"Entonces charlemos. Pero primero ayúdame a recoger las flechas que quedaron."
+]
+},
+{
+"tema": "clases",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Hechicero",
+"claseB": "Guerrero",
+"lineas": [
+"Verte cargar contra el jefe me recuerda los videojuegos de mi mundo, {nombre}.",
+"Y yo veo un hechizo grande y pienso en las películas. Los dos vivimos en un cuento.",
+"Pues que el cuento no termine. Voy a recargar el maná con una buena sopa."
+]
+},
+{
+"tema": "clases",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Hechicero",
+"claseB": "Ladrón",
+"lineas": [
+"Se me perdió mi bastón de repuesto, {nombre}. Qué casualidad que pasaste por la sala.",
+"Yo no robo a mis aliados. Pregúntale a quien lo dejó tirado en medio del pasillo.",
+"Es que el pasillo huele a ti. Si me lo devuelves hoy, no hay problema."
+]
+},
+{
+"tema": "clases",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Hechicero",
+"claseB": "Caballero",
+"lineas": [
+"¿Sabes que mi bola de fuego puede derretir tu escudo si se pasa de intensidad, {nombre}?",
+"Lo sé. Por eso lo mantengo siempre con una capa de agua bendita.",
+"Qué precaución. Yo me limito a apuntar al frente y rezar que no te cruces."
+]
+},
+{
+"tema": "clases",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Hechicero",
+"claseB": "Tirador",
+"lineas": [
+"Cuando tu flecha lleva mi hechizo de fuego, es una belleza, {nombre}. Parece un cometa.",
+"Y cuando el cometa da en el blanco, el enemigo ni se entera. Es limpio y bonito.",
+"Probemos con hielo mañana. Seguro la flecha queda como un carámbano."
+]
+},
+{
+"tema": "clases",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Hechicero",
+"claseB": "Brujo",
+"lineas": [
+"Tu maldición me secó el maná, {nombre}. No sabía que contagiaba entre aliados.",
+"Fue un accidente. Si te quedaras lejos del círculo, no te pasaría.",
+"Lejos del círculo se me enfría el hechizo. Ponle una cuerda para que se vea."
+]
+},
+{
+"tema": "clases",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Sanador",
+"claseB": "Caballero",
+"lineas": [
+"Cada vez que alzas el escudo por mí, me dan ganas de curarte sin que estés herido, {nombre}.",
+"Entonces cúrame el cansancio, que el escudo pesa más de lo que aparenta.",
+"Con gusto. Un poco de luz y un buen descanso. Mañana tendrás energía de sobra."
+]
+},
+{
+"tema": "clases",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Sanador",
+"claseB": "Luchador",
+"lineas": [
+"Tus nudillos se curan rápido, {nombre}. ¿Es talento o terquedad?",
+"Terquedad pura. Si me dices que pare, sigo; si me dices que siga, también.",
+"Qué ejemplar. Con alguien así, mi trabajo es eterno."
+]
+},
+{
+"tema": "clases",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Sanador",
+"claseB": "Hechicero",
+"lineas": [
+"Tu luz de ayer iluminó a todo el grupo y nadie tropezó, {nombre}. Qué detalle.",
+"No lo hice por el grupo; es que me da miedo la oscuridad. Pero me alegra que ayude.",
+"Me parece lindo. Y si algún día te da miedo, te acompaño; tengo buena luz propia."
+]
+},
+{
+"tema": "clases",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Sanador",
+"claseB": "Brujo",
+"lineas": [
+"Le quitaste las fuerzas a un enemigo y casi me quitas las mías, {nombre}. Cuida esa mano.",
+"Si tu luz fuera menos brillante, no te alcanzaría el efecto. Es tu culpa por estar cerca.",
+"Mi oficio es estar cerca de los que sufren. El tuyo es hacerlos sufrir. No me pidas distancia."
+]
+},
+{
+"tema": "clases",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Sanador",
+"claseB": "Guerrero",
+"lineas": [
+"Dime la verdad, {nombre}: ¿te gusta que te cure o sólo lo aguantas?",
+"Me gusta, claro. Pero también me gusta cuando me duele; me recuerda que sigo vivo.",
+"Qué filosofía más rara. En mi mundo hubieras terminado en terapia."
+]
+},
+{
+"tema": "clases",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Brujo",
+"claseB": "Sanador",
+"lineas": [
+"Quitar una maldición ajena tiene un precio, {nombre}. Tú nunca pagas nada, ¿verdad?",
+"Pago con cansancio y con noches sin dormir. No es mucho, pero es mío.",
+"Entonces somos parecidos, aunque nuestros oficios choquen. Gracias por curarme ayer."
+]
+},
+{
+"tema": "clases",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Brujo",
+"claseB": "Caballero",
+"lineas": [
+"Tu escudo tiene un símbolo de honor, {nombre}. Mi pacto tiene un símbolo de deuda.",
+"Los dos pesan, pero el mío se puede ver y el tuyo se esconde bajo la ropa.",
+"Mejor que se esconda. A la gente le asusta lo que no entiende."
+]
+},
+{
+"tema": "clases",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Brujo",
+"claseB": "Luchador",
+"lineas": [
+"Si me tiras otra vez al suelo cuando entreno, voy a lanzarte una maldición pequeña, {nombre}.",
+"Es un entrenamiento, no un duelo. Si no soportas un empujón, no hagas pactos.",
+"Los pactos se pagan con astucia, no con cintura. Lárgate antes de que me enoje."
+]
+},
+{
+"tema": "clases",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Brujo",
+"claseB": "Ladrón",
+"lineas": [
+"Tu forma de abrir cofres es como mis rituales: lenta, precisa, silenciosa, {nombre}.",
+"Y tus rituales me recuerdan a mis trampas: aterran y nadie las ve venir.",
+"Podríamos hacer un negocio: yo pongo el conjuro, tú pones el cofre."
+]
+},
+{
+"tema": "clases",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Brujo",
+"claseB": "Hechicero",
+"lineas": [
+"Tu magia es hermosa, {nombre}, pero la mía es la que más asusta a los novatos.",
+"Los asustas porque cobras por adelantado. Yo cobro en maná y en aplausos.",
+"Prefiero mi forma de pago: ni un aplauso, ni un maná, sólo una deuda que se acumula."
+]
+},
+{
+"tema": "clases",
+"tono": "Negative",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"claseA": "Ladrón",
+"claseB": "Hechicero",
+"lineas": [
+"Tu fuego iluminó todo el pasillo justo cuando yo me escondía, {nombre}. Me descubrieron.",
+"Si no quieres ser visto, no te escondas donde yo apunto. Eso no es culpa mía.",
+"Mi oficio es pasar desapercibido, y tú lo arruinas. La próxima, hechizos a oscuras."
+]
+}
+]
+}

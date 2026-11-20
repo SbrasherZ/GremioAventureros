@@ -1,0 +1,74 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace AdventurersGuild.Core
+{
+    // What a speaker can really talk about: their needs, money goal and memories. Feeds Conversations.Pick and the data slots.
+    public sealed class TalkContext
+    {
+        public const int TiredDays = 1;          // a mission memory this recent means they are still worn out
+        public const string BossWord = "el Jefe"; // how {otro} reads when the memory is with the boss
+
+        readonly Guild guild;
+        readonly Adventurer a;
+
+        public TalkContext(Guild guild, Adventurer speaker)
+        {
+            this.guild = guild;
+            a = speaker ?? throw new ArgumentNullException(nameof(speaker));
+        }
+
+        int Today => guild?.Day ?? 0;
+
+        public bool HasNeed(string need)
+        {
+            switch (need)
+            {
+                case "hambre": return a.Hunger < NeedsTuning.EatBelow;
+                case "sed": return a.Thirst < NeedsTuning.DrinkBelow;
+                case "social": return a.Social < NeedsTuning.ChatBelow;
+                case "cansancio": return a.Memories?.Entries.Any(m => (m.Kind == MemoryKind.MissionWon || m.Kind == MemoryKind.MissionLost || m.Kind == MemoryKind.NearDeath)
+                    && m.HeardFrom == null && Today - m.Day <= TiredDays) == true;
+                case "plata": return Goal().missing > 0;
+                default: return false;
+            }
+        }
+
+        // kind ending in Conversations.RepeatedMark: the memory must have happened at least twice (the line says how many times).
+        public bool HasMemory(string kind) =>
+            kind != null && kind.EndsWith(Conversations.RepeatedMark) ? Memory(kind.TrimEnd(Conversations.RepeatedMark[0]))?.Count >= 2 : Memory(kind) != null;
+
+        // The speaker's own strongest memory of this kind (most recent on a tie).
+        Memory Memory(string kind) =>
+            !Enum.TryParse(kind, out MemoryKind k) || a.Memories == null ? null
+            : a.Memories.Entries.Where(m => m.Kind == k && m.HeardFrom == null).OrderByDescending(m => m.Weight).ThenByDescending(m => m.Day).FirstOrDefault();
+
+        // Next thing to pay for: the plot when homeless, else the next stage of the house. missing 0 when there is none or it is paid.
+        public (string goal, int missing) Goal()
+        {
+            if (guild == null) return (null, 0);
+            var home = guild.HomeOf(a);
+            if (home == null) return ("la parcela", Math.Max(0, guild.PlotPrice - a.Copper));
+            if (guild.NextStage(home) is HomeStage next) return ("la siguiente etapa de la casa", Math.Max(0, guild.BuildCost(next) - a.Copper));
+            return (null, 0);
+        }
+
+        // Slot values for a picked conversation: {lugar}, {otro}, {veces} from its memory; {falta}, {meta} from the money goal.
+        public Dictionary<string, string> DataFor(Conversation c)
+        {
+            var data = new Dictionary<string, string>();
+            if (c == null) return data;
+            if (!string.IsNullOrEmpty(c.recuerdo) && Memory(c.recuerdo) is Memory m)
+            {
+                data["lugar"] = string.IsNullOrEmpty(m.Place) ? "aquella salida" : m.Place;
+                data["otro"] = m.Other == Core.Memory.BossId ? BossWord : string.IsNullOrEmpty(m.Other) ? "alguien" : m.Other;
+                data["veces"] = m.Count.ToString();
+            }
+            var (goal, missing) = Goal();
+            data["meta"] = goal ?? "mis ahorros";
+            data["falta"] = missing.ToString();
+            return data;
+        }
+    }
+}

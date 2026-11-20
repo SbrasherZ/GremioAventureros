@@ -1,0 +1,484 @@
+{
+"conversaciones": [
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"Descubrí una banca con vista al río detrás del mercado.",
+"¿Y por qué me lo cuentas a mí primero?",
+"Porque quiero que sea nuestro lugar, ¿vamos mañana?",
+"Llevo yo las empanadas."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"No puedo dejar de pensar en cuando casi te pierdo en la mazmorra.",
+"Estoy aquí, ¿ves? Entero y con hambre.",
+"Lo sé, pero cada noche me despierto revisando que sigas aquí.",
+"Pues despiértame, así charlamos y listo."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"¿Cuál era tu comida favorita en casa?",
+"Los tamales de mi abuela, sin duda. ¿La tuya?",
+"Las milanesas de los domingos.",
+"Cuando encontremos harina, hacemos las dos cosas."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"El panadero dice que somos la pareja más ruidosa del pueblo.",
+"¿Ruidosa por qué?",
+"Por reírnos tanto en la fila del pan.",
+"Pues que se acostumbre, voy a seguir riéndome."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"Te traje un sombrero para el sol de la pradera.",
+"Es enorme. Parezco un hongo.",
+"Un hongo precioso, el más bonito del bosque.",
+"Qué casualidad, tú pareces un tonto adorable."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"¿Qué harías si fueras el único que quedara de nuestro mundo?",
+"Buscarte hasta el otro lado del continente.",
+"¿Y si no estoy?",
+"Entonces me quedo esperando en la puerta del gremio."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"Vi a otro aventurero invitándote a una taberna.",
+"Le dije que no. Ya tengo plan.",
+"¿Con quién?",
+"Contigo, bobo. Siempre es contigo."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"Me contaste ayer que tenías frío y hoy te tejí una bufanda.",
+"Tiene un agujero enorme.",
+"Es parte del diseño. Por ahí pasa mi cariño.",
+"Esa frase es horrible, pero me la pongo igual."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"¿Te acuerdas de los audífonos que compartíamos en el micro?",
+"Cada uno con un auricular, y la canción se oía a medias.",
+"Aquí no hay música, pero puedo tararear.",
+"Hazlo, y yo fingo que son los mismos audífonos."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"Si fuéramos nobles en este mundo, ¿te casarías conmigo?",
+"Qué pregunta tan repentina.",
+"Es hipotético, solo quería ver tu cara.",
+"Mi cara dice que sí, aunque sea hipotético."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"Hoy conseguí suficiente oro para invitarte a cenar fuera.",
+"¿A dónde?",
+"A la taberna con mantel. Ese que tiene vela.",
+"Ya me estoy poniendo nervios{o}."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"Perdona que sea tan pegajos{o}.",
+"No eres pegajos{o}, eres cálid{o}.",
+"¿Es lo mismo?",
+"No, pero me gusta más tu versión."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"¿Qué te gustaría que tuviéramos en una casita?",
+"Una chimenea, un perro y una cama grande.",
+"¿Un perro grande o chico?",
+"Uno que no se coma tus botas."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"Anoche me quedé despiert{o} escuchando la lluvia.",
+"¿Y yo no te acompañé?",
+"Ibas dormid{o} al lado, y roncabas muy bajito.",
+"Eso no es cierto. ¿Es cierto?"
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"Te cuido la espalda y tú me cuidas el corazón, ¿trato?",
+"Trato hecho, aunque yo no sé cuidar corazones.",
+"Aprendes rápido, ya vas por el rango D.",
+"Contigo hasta el amor sube de nivel."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"Me da pena que no tengamos fotos de nosotros.",
+"Pues hagamos una pintura con carbón.",
+"¿Y quién la dibuja?",
+"Un niño del pueblo, por unas monedas. Saldremos torcidos."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"¿Podemos hacer una pausa de la misión y mirar el atardecer?",
+"El goblin puede esperar cinco minutos.",
+"Diez, mejor. Es un atardecer muy bueno.",
+"Diez, entonces, y me apoyas el hombro."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"¿Por qué me miras así?",
+"Porque estás despeinad{o} y te ves precios{o}.",
+"Me peiné con la mano, no seas exagerad{o}.",
+"No exagero. Dame que te acomodo un mechón."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"¿Te acuerdas de nuestra primera charla en el gremio?",
+"Me preguntaste si el pan era siempre así de duro.",
+"Y tú dijiste que sí, pero que con compañía sabía mejor.",
+"Mira qué buena memoria tienes."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"Te tengo un secreto.",
+"Cuéntamelo.",
+"Cuando duermes se te mueve la nariz como a un conejo.",
+"Ahora no me voy a poder dormir tranquil{o}."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"Mañana tengo la prueba de ascenso y estoy muerto de nervios.",
+"Respira. Vas a estar genial.",
+"¿Y si fallo?",
+"Pues te invito a cenar igual. Con postre."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"Los chicos del gremio dicen que somos «los de la banca».",
+"¿Por la banca de la fogata?",
+"Sí, dicen que siempre estamos ahí pegados.",
+"Que digan. Es mi banca favorita."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"Si me dieran a elegir cualquier don, elegiría verte siempre feliz.",
+"Eso no es un don, es un deseo.",
+"Entonces deseo que tengas buen día, mañana y pasado.",
+"Con eso me alcanza, gracias."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"Me enteré de que en otro pueblo hay un festival de farolillos.",
+"¿Vamos?",
+"Si salimos temprano, llegamos por la noche.",
+"Entonces preparo mochila y abrigo para los dos."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"Siempre me das la última cucharada del guiso.",
+"Es que a ti te gusta más que a mí.",
+"No es cierto, solo que me da gusto ver que la disfrutas.",
+"Y a mí ver que la compartes."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"¿Alguna vez te pareció que esto era un sueño?",
+"Todos los días. Pero tu mano se siente real.",
+"¿Mi mano?",
+"Sí, mira, ahí la tienes, agarrando la mía."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"Me dio un poco de celos que charlaras tanto con la maga.",
+"Me preguntaba por hechizos de fuego.",
+"Ya sé, ya sé, pero tú te ríes con ella.",
+"Me río más contigo, aunque nunca lo cuento."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"¿Cuál era tu canción favorita allá?",
+"Una de mi país que habla del mar.",
+"Cántamela.",
+"Solo si me dejas que te abrace mientras la canto."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"Me aprendí tu horario para coincidir en el desayuno.",
+"¿Eso es acoso o romance?",
+"Un poco de los dos, sinceramente.",
+"Acepto, pero mañana yo me aprendo el tuyo."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"Quiero que me acompañes a elegir una espada nueva.",
+"¿Para pelear o para presumir?",
+"Para lo primero, pero con tu opinión.",
+"Entonces te digo cuál combina con tus ojos."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"¿Crees que algún día regrese la nostalgia a doler menos?",
+"Cuando estés conmigo, ya duele menos.",
+"Eso suena como un buen plan.",
+"Es el único plan que tengo, a decir verdad."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"Si te preguntan qué somos, ¿qué dices?",
+"Que somos un equipo.",
+"¿Solo un equipo?",
+"Un equipo que comparte manta, té y silencio. ¿Te sirve?"
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"Quiero aprender a bailar para sacarte a la pista.",
+"¿Y por qué no me dices que me quieres, mejor?",
+"Porque me da vergüenza y bailar me da menos.",
+"Pues baila, que eso también se entiende."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"Esta mañana me desperté y lo primero que pensé fue en ti.",
+"¿Y lo segundo?",
+"Que tengo hambre. Pero lo primero cuenta más.",
+"Ya lo anoto en mi lista de piropos."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"¿Te gustaría tener un lugar propio donde vivir juntos?",
+"Me encantaría, aunque sea una cabaña chica.",
+"Con un huerto y gallinas.",
+"Y con una puerta que cierre bien, por los goblins."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"¿Aún tienes aquel papel de mi número del celular?",
+"Lo guardé en mi bolsillo, ya no sirve de nada.",
+"Lo sé, pero me dan ganas de llamarte igual.",
+"Llámame, aunque sea gritando desde el cuarto de al lado."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"Vi que hoy elegiste esa misión para quedar cerca de mí.",
+"Fue una casualidad bien planeada.",
+"Lo sé, y me hizo el día.",
+"Entonces valió la pena el barro y todo."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"Perdón si a veces me pongo celos{o} sin motivo.",
+"No pasa nada, es un celo suave y hasta tierno.",
+"¿De verdad no te molesta?",
+"Mientras no te enojes con el panadero, todo bien."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"¿Me prestas tu hombro? Estoy agotad{o} de tanto goblin.",
+"Es tuyo, y el brazo también.",
+"¿Y si me duermo?",
+"Te aviso cuando acabe la fogata."
+]
+},
+{
+"tema": "amor",
+"tono": "Positive",
+"afinidadMin": 60,
+"afinidadMax": 100,
+"lineas": [
+"Hoy el herrero me preguntó si éramos pareja.",
+"¿Y qué le contestaste?",
+"Que todavía lo estamos decidiendo.",
+"Pues yo ya decidí, solo falta que me lo preguntes."
+]
+}
+]
+}

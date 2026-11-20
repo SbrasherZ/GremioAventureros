@@ -1,0 +1,81 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.Serialization.Json;
+using System.Text;
+
+namespace AdventurersGuild.Core
+{
+    // One short exchange (2 to 4 turns) between two adventurers; turn i is said by speaker i % 2 and answers turn i - 1.
+    // Field names are the JSON keys the writers use (Resources/Conversaciones/*.json).
+    public class Conversation
+    {
+        public string tema, tono, claseA, claseB; // claseA / claseB: optional class names (masculine form) the speaker / listener must have
+        public string necesita, recuerdo;         // optional: a need (hambre, sed, social, cansancio, plata) or a MemoryKind the speaker must have
+        public int afinidadMin = -100, afinidadMax = 100;
+        public string[] lineas;
+
+        public ChatTone Tone => Enum.TryParse(tono, out ChatTone t) ? t : ChatTone.Neutral;
+        public bool NeedsData => !string.IsNullOrEmpty(necesita) || !string.IsNullOrEmpty(recuerdo);
+        public bool Fits(ChatTone tone, int affinity, string classA, string classB) =>
+            Tone == tone && affinity >= afinidadMin && affinity <= afinidadMax
+            && (string.IsNullOrEmpty(claseA) || claseA == classA) && (string.IsNullOrEmpty(claseB) || claseB == classB);
+    }
+
+    public class ConversationFile { public List<Conversation> conversaciones; }
+
+    public static class Conversations
+    {
+        public const int MinTurns = 2, MaxTurns = 4;
+        public const double DataTalkChance = 0.5; // when the speaker has a need or memory that fits, how often the talk is about it
+        public const string RepeatedMark = "*"; // asked of hasMemory for talks that say {veces}: the memory must have happened twice or more
+        static readonly DataContractJsonSerializer Serializer = new DataContractJsonSerializer(typeof(ConversationFile));
+        static readonly List<Conversation> all = new List<Conversation>();
+
+        public static IReadOnlyList<Conversation> All => all;
+
+        public static ConversationFile Parse(string json)
+        {
+            using (var stream = new MemoryStream(Encoding.UTF8.GetBytes((json ?? "").TrimStart('﻿'))))
+                return (ConversationFile)Serializer.ReadObject(stream) ?? new ConversationFile();
+        }
+
+        // Keeps only well-formed entries: 2 to 4 non-empty lines.
+        public static void Add(ConversationFile file) =>
+            all.AddRange((file?.conversaciones ?? new List<Conversation>()).Where(IsWellFormed));
+
+        public static bool IsWellFormed(Conversation c) =>
+            c?.lineas != null && c.lineas.Length >= MinTurns && c.lineas.Length <= MaxTurns && c.lineas.All(l => !string.IsNullOrWhiteSpace(l));
+
+        public static void Clear() => all.Clear();
+
+        // A random conversation for this tone and affinity. Talks about a need or a memory only come up when the speaker has it
+        // (hasNeed / hasMemory say so), and then half the time. Falls back to any plain one of the tone, then null.
+        public static Conversation Pick(ChatTone tone, int affinity, string classA, string classB, Random rng,
+            Func<string, bool> hasNeed = null, Func<string, bool> hasMemory = null)
+        {
+            if (rng == null) throw new ArgumentNullException(nameof(rng));
+            bool Usable(Conversation c) =>
+                (string.IsNullOrEmpty(c.necesita) || (hasNeed != null && hasNeed(c.necesita)))
+                && (string.IsNullOrEmpty(c.recuerdo) || (hasMemory != null && hasMemory(c.lineas.Any(l => l.Contains("{veces}")) ? c.recuerdo + RepeatedMark : c.recuerdo)));
+            var fit = all.Where(c => c.Fits(tone, affinity, classA, classB) && Usable(c)).ToList();
+            var data = fit.Where(c => c.NeedsData).ToList();
+            if (data.Count > 0 && rng.NextDouble() < DataTalkChance) return data[rng.Next(data.Count)];
+            var plain = fit.Where(c => !c.NeedsData).ToList();
+            if (plain.Count == 0) plain = all.Where(c => c.Tone == tone && !c.NeedsData && string.IsNullOrEmpty(c.claseA) && string.IsNullOrEmpty(c.claseB)).ToList();
+            return plain.Count == 0 ? null : plain[rng.Next(plain.Count)];
+        }
+
+        // Turn text: {o} speaker gender suffix, {nombre} listener, {clase} / {claseOtro} the class words of speaker and listener,
+        // and data slots ({lugar}, {otro}, {veces}, {falta}, {meta}) from the speaker's memory or needs.
+        public static string Turn(Conversation c, int turn, string speakerSuffix, string listener, string speakerClass = null, string listenerClass = null,
+            IDictionary<string, string> data = null)
+        {
+            string line = c.lineas[turn].Replace("{o}", speakerSuffix ?? "o").Replace("{nombre}", listener ?? "")
+                .Replace("{clase}", speakerClass ?? "aventurero").Replace("{claseOtro}", listenerClass ?? "aventurero");
+            if (data != null) foreach (var kv in data) line = line.Replace("{" + kv.Key + "}", kv.Value ?? "");
+            return line;
+        }
+    }
+}

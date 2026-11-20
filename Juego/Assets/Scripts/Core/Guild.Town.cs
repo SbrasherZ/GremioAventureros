@@ -199,6 +199,9 @@ namespace AdventurersGuild.Core
                             paid += buy * price;
                             Add(Stock, id, buy);
                             Take(a.Pack, id, buy);
+                            bool good = price >= r.Price;
+                            a.Memories.Add(good ? MemoryKind.GoodSale : MemoryKind.BadSale, Memory.BossId, null, Day,
+                                good ? Feeling.Joy : Feeling.Shame, good ? MemoryWeights.GoodSale : MemoryWeights.BadSale);
                         }
                     }
                     h.Bought += buy;
@@ -398,6 +401,7 @@ namespace AdventurersGuild.Core
                 ShopIncomeToday += price;
                 a.SuppliesToday++;
                 if (pair.Value == 1) Shop.Remove(pair.Key); else Shop[pair.Key] = pair.Value - 1;
+                a.Memories.Add(MemoryKind.Purchase, Memory.BossId, null, Day, Feeling.Joy, MemoryWeights.Purchase);
                 return r;
             }
             return null;
@@ -582,6 +586,7 @@ namespace AdventurersGuild.Core
             Copper += price;
             TownIncomeToday += price;
             Homes.Add(new Home { Owner = a, Plot = plot, Seed = seed });
+            a.Memories.Add(MemoryKind.Home, null, null, Day, Feeling.Joy, MemoryWeights.Home);
             return true;
         }
 
@@ -676,6 +681,7 @@ namespace AdventurersGuild.Core
             shop.Owner.Copper += price;
             Take(shop.ShopForSale, res.Id, 1);
             Add(buyer.Pack, res.Id, 1);
+            buyer.Memories.Add(MemoryKind.Purchase, shop.Owner.Name, null, Day, Feeling.Joy, MemoryWeights.Purchase);
             return (shop.Owner, res, price);
         }
 
@@ -689,6 +695,7 @@ namespace AdventurersGuild.Core
             TownIncomeToday += price;
             h.Owner = a;
             h.ForSale = false;
+            a.Memories.Add(MemoryKind.Home, null, null, Day, Feeling.Joy, MemoryWeights.Home);
             return true;
         }
 
@@ -765,6 +772,7 @@ namespace AdventurersGuild.Core
                     need -= units;
                     bought += units;
                     spent += pay;
+                    a.Memories.Add(MemoryKind.Purchase, seller.Name, null, Day, Feeling.Joy, MemoryWeights.Purchase);
                 }
             }
             void BuyFromStock(string id, ref int need, ref int bought)
@@ -784,6 +792,7 @@ namespace AdventurersGuild.Core
                 need -= units;
                 bought += units;
                 spent += pay;
+                a.Memories.Add(MemoryKind.Purchase, Memory.BossId, null, Day, Feeling.Joy, MemoryWeights.Purchase);
             }
 
             BuyFromAdventurers(WoodId, ref needWood, ref boughtWood);
@@ -837,6 +846,7 @@ namespace AdventurersGuild.Core
                 h.Stage++;
                 h.Building = false;
                 h.BuildStartDay = 0;
+                h.Owner.Memories.Add(MemoryKind.Home, null, null, Day, Feeling.Joy, MemoryWeights.Home);
                 dawn?.Built.Add(h);
                 BuiltPending.Add(h);
             }
@@ -849,6 +859,12 @@ namespace AdventurersGuild.Core
         public void Bury(Adventurer a, string deed = null)
         {
             if (a == null) return;
+            foreach (var other in Adventurers)
+            {
+                if (other == null || other == a) continue;
+                if (Affinity(other, a) >= FriendAffinity || AreCouple(other, a))
+                    other.Memories.Add(MemoryKind.FriendDied, a.Name, null, Day, Feeling.Affection, MemoryWeights.FriendDied);
+            }
             Adventurers.Remove(a);
             Forget(a);
             Record(DeedKind.Death, a.Rank, string.IsNullOrEmpty(deed) ? $"{a.Name} ({a.Rank})" : deed);

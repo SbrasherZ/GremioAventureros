@@ -1,0 +1,554 @@
+{
+"conversaciones": [
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Alguna vez te perdiste en una mazmorra?",
+"Dos horas. Todos los pasillos eran idénticos.",
+"Como el laberinto del centro comercial, pero con menos tiendas."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Marca las paredes con tiza cuando entres. Así sabes por dónde viniste.",
+"¿Y si los monstruos borran la marca?",
+"Entonces ya tienes un problema más grande que la tiza."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Los slimes azules son lentos, ¿verdad?",
+"Sí, pero si te tocan te dejan la piel roja varios días.",
+"Bueno, mejor un slime lento que una cita rápida con el doctor."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Esta semana solo hubo encargos de rango F. Qué desgracia.",
+"Para ti, {nombre}. Yo estoy feliz con tareas sencillas.",
+"Claro, tú tienes cuatro meses de ventaja."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Me enfrenté a un lobo y gané, pero no sé cómo.",
+"¿Te acuerdas de algo?",
+"Cerré los ojos, pegué y le di. Funcionó. No pienso repetirlo."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Vi una puerta con runas en la mazmorra de ayer.",
+"No la abras sin saber qué dice. Puede ser la sala de un jefe.",
+"Claro, pero qué ganas de abrir puertas misteriosas."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Es cierto que los trolls se regeneran?",
+"Sí. Si no los matas rápido, vuelven a levantarse.",
+"Como mis deudas de la facultad. Tampoco mueren."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Qué tal salió la cacería?",
+"Cazamos tres jabalíes, pero uno me atropelló.",
+"Es lo que tienen los jabalíes, no entienden de modales."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Hoy cayó una tormenta bestial en el camino al bosque.",
+"¿Y tú dónde estabas?",
+"Bajo un árbol. Mala idea, lo sé, pero no tenía otra."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Compré una espada barata y ya tiene una muesca.",
+"Normal. Lo barato sale caro en cualquier mundo.",
+"Eso decía mi papá cuando compraba herramientas chinas."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Los arqueros siempre llegan tarde al combate.",
+"Será porque llegan a la distancia correcta.",
+"Ya, ya. Tampoco hace falta ponerse filosófico."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Alguna vez has oído un monstruo hablar?",
+"Un goblin me insultó una vez. No entendí nada.",
+"Menos mal. Seguro era grosero y yo sin traductor."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Intenté cocinar un jabalí y quedó duro como una suela.",
+"Tienes que marinarlo antes. Con vino, si tienes.",
+"Aquí el vino cuesta más que el jabalí. Qué mundo."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"La recepcionista me dijo que no hay encargos hoy.",
+"¿Ni siquiera uno de limpiar establos?",
+"Ni eso, {nombre}. Hoy toca descansar y aburrirse."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Los fantasmas de la cripta son lentos pero te enfrían todo el cuerpo.",
+"¿Cómo se les gana?",
+"Con luz, con fuego o con mucha paciencia."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Siempre llevo una cuerda en la mochila. ¿Raro?",
+"Para nada. Una cuerda te saca de un pozo o te ata un enemigo.",
+"Y si todo falla, para colgar la ropa mojada."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Hoy me tocó pelear con un esqueleto que usaba escudo.",
+"¿Y qué hiciste?",
+"Lo golpeé por la espalda. Los esqueletos no se giran rápido."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Las ratas de la mazmorra me tienen harto.",
+"Son lo más fácil, hombre. Ni se defienden.",
+"Fácil hasta que son cuarenta y te rodean."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Tengo una duda: ¿los monstruos tienen sentimientos?",
+"Algunos sí, creo. Los lobos cuidan a sus crías.",
+"Entonces mejor no me enamoro de ningún slime."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Llevé tres pociones y se me acabaron en el primer piso.",
+"No gastes todas al principio. Guarda una para salir.",
+"Ahora lo sé. Aprender cuesta caro y duele."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Alguien más teme a los gusanos de la cueva?",
+"Yo. Parecen inofensivos y luego te escupen ácido.",
+"Se parecen a mi jefe anterior. Mucho veneno."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Hoy ayudé a un aventurero nuevo con un jabalí.",
+"Qué bien, {nombre}. ¿Se agradeció?",
+"Me invitó un caldo. Eso ya es bastante en este gremio."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Me dijeron que hay arañas gigantes en el bosque del oeste.",
+"Evítalo. Tejen telas que no ves hasta que estás pegado.",
+"Qué manera de acordarme de mis pesadillas de niño."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Ayer llovió en la mazmorra?",
+"Adentro no llueve, pero gotea. Y resbala todo.",
+"Entonces cuidado con las caídas, que ya me duele la espalda."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Mi mayor miedo es que un monstruo me quite el botín.",
+"Pelea por lo tuyo o apúrate a guardarlo.",
+"Aprendí a guardar rápido. En el metro también ayuda."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Cuántos monstruos se necesitan para subir de rango?",
+"Depende. Algunos cuentan, otros miden la dificultad.",
+"Qué poca claridad. Parece un trámite en la municipalidad."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Los murciélagos me dan asco.",
+"A mí los de la cueva me dan sueño, no sé por qué.",
+"Seguro es el chillido. Como una alarma lejana."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Alguna vez escuchaste una trampa antes de pisarla?",
+"Un clic suave. Si lo oyes, no muevas el pie.",
+"Y ruega que no tengas cosquillas justo ahí."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Te sirvió la capa que compraste para el frío?",
+"Un poco. Me sirve más para esconderme que para abrigarme.",
+"Qué utilidad inesperada, {nombre}."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Cuál es el monstruo más difícil que has visto?",
+"Un ciervo gigante con cuernos de roca. Ni lo toqué.",
+"Hiciste bien. Pelear contra cosas de roca es perder la espada."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Quiero hacerme tanque. Me gusta recibir golpes.",
+"Qué lindo, un masoquista con vocación.",
+"No, soy un estudiante de arquitectura. Solo me gustan las estructuras fuertes."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Hoy escuché que había un dragón en la montaña.",
+"Lo dices tan tranquilo. ¿Y si es verdad?",
+"Si es verdad, yo me mudo de pueblo."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"La poción verde sabe a pasto, ¿no?",
+"Sabe a pasto con regusto a calcetín.",
+"Y aún así la tomo. Vaya vida más extraña."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Cómo hago para que no me descubran los monstruos al sigilo?",
+"Camina despacio y no pises ramas. Y no respires fuerte.",
+"Me suena a cuando intentaba volver tarde a casa."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Siempre tropiezo cuando huyo de un monstruo.",
+"Mira por dónde corres, no hacia atrás.",
+"Excelente consejo, ahora solo falta que mis piernas obedezcan."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Escuchaste a esos aventureros contar su hazaña?",
+"Sí. La historia cambia cada vez que la cuentan.",
+"Hoy el goblin medía dos metros. Ayer eran uno y medio."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Qué tal te fue en el pantano?",
+"Terrible. Me hundí hasta la cintura.",
+"El pantano no perdona a los distraídos, {nombre}."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Los trampas de fuego son lo peor de las mazmorras.",
+"¿Y cómo las evitas?",
+"Tocando el suelo antes con un palo. Funciona más veces que no."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Qué haces cuando no tienes encargos?",
+"Entreno con un muñeco de paja en la plaza.",
+"Yo me siento a ver pasar a los aventureros. Es mi telenovela."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Pelear con dos armas me parece elegante, ¿no?",
+"Elegante y difícil. Y se te cae una cada tanto.",
+"Entonces mejor una buena espada y un buen chiste."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Por qué no hay encargos de rango alto en el tablón?",
+"Los reparten en privado a los mejores.",
+"Qué injusto. En mi universidad era igual con las becas."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Llegué a casa con el casco abollado y orgulloso.",
+"¿Qué te golpeó?",
+"Una rama. Pero se lo cuento a todos como si fuera un ogro."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Hoy casi muero por una piedra suelta en la cueva.",
+"¿Te cayó encima?",
+"No, tropecé y casi me caigo a un pozo. Una piedra, nada más."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Es mejor pelear solo o en grupo?",
+"En grupo, siempre que no sea tu cuñado el que cuide tu espalda.",
+"Mi cuñado vive en otro mundo. Literal."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Hoy atrapé un slime con un balde.",
+"¿Y qué hiciste con él?",
+"Se lo mostré al tendero. Me dio dos monedas y se lo quedó de mascota."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Qué hay que llevar para pasar la noche en la mazmorra?",
+"Comida, agua, mantas y buena compañía, {nombre}.",
+"Y un buen libro, aunque sea el recibo del gremio."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Un compañero me dijo que mejor cortar al enemigo en las patas.",
+"Es cierto. Si no se mueve, no te alcanza.",
+"Qué táctica tan cruel y efectiva."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"A veces extraño las clases de la facultad. Eran más seguras.",
+"Pero aburridas. Aquí al menos aprendes a correr.",
+"Y a sobrevivir sin apuntes, que es lo más difícil."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Qué hacemos si el tablón está vacío mañana?",
+"Salimos a explorar por nuestra cuenta, supongo.",
+"Si encontramos algo útil, lo anotamos en el tablón nosotros mismos."
+]
+},
+{
+"tema": "misiones y monstruos",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Hoy un goblin me sorprendió por la espalda en el camino.",
+"Siempre mira atrás en los tramos largos, {nombre}.",
+"Lo hago. Pero el goblin también se sabe esconder, el muy tramposo."
+]
+}
+]
+}

@@ -1,0 +1,724 @@
+{
+"conversaciones": [
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Wey, ¿te late ir a la misión de los lobos conmigo?",
+"Órale, va. Soy {clase}, pero me aviento a lo que sea.",
+"Qué bueno, necesito a alguien que no se raje.",
+"Nel, yo no me rajo. Nos vemos en la puerta."
+]
+},
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Tío, ¿te vienes a la mazmorra? Nos falta alguien con puntería.",
+"Pues mira, justo soy {clase}. Me apunto, ¿qué os pagan?",
+"Poca cosa, pero el botín es a partes iguales.",
+"Vale, me parece guay. Y llevo bocatas."
+]
+},
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Oye, huevón, ¿vamos juntos a la misión del pantano?",
+"Ya po, soy {clase}. Pero el barro no es lo mío.",
+"Yo te empujo si te quedas pegado, tranqui.",
+"Jaja, dale po. Gracias por invitarme."
+]
+},
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Parce, ¿quiere armar parche conmigo para el rango E?",
+"Hágale, parce. Yo soy {clase} y llevo de todo.",
+"Bacano. Entonces yo llevo agua y usted el pan.",
+"Listo, así quedamos."
+]
+},
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Causa, ¿te animas a la party? Falta un {claseOtro}.",
+"Ya pues, causa. Pero no sé si soy ese.",
+"Ven igual, aprendes sobre la marcha, como todos.",
+"Chévere, entonces voy. Gracias por la confianza."
+]
+},
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Boludo, ¿viste la misión de la cripta? Necesitan party.",
+"Sí, la vi. Soy {clase}, no sé si sirvo para una cripta.",
+"Mejor, así no te asustás de los fantasmas.",
+"Jaja, qué lógica rara. Bueno, dale."
+]
+},
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Tía, ¿montamos una party y vamos a por los goblins?",
+"Venga, me apunto. Soy {clase}, os cubro desde atrás.",
+"Perfecto, yo me pongo delante y tú vas a lo tuyo.",
+"Genial, así nos repartimos la faena."
+]
+},
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Qué clase eres tú? Es para ver si el grupo está completo.",
+"Soy {clase}, sé hacer lo mío sin hacer ruido.",
+"Entonces eres lo que me faltaba. Yo soy {claseOtro}.",
+"Con eso cubrimos casi todo, solo falta quien cure."
+]
+},
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Te gustaría una misión larga o una corta?",
+"Corta, no tengo ganas de dormir en el bosque.",
+"Entonces elijo la de los slimes del río.",
+"Perfecto, ni siquiera hace falta tienda."
+]
+},
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Tengo una duda: ¿qué pasa si en la party nadie sabe curar?",
+"Pues llevamos pociones, y rezamos un poco.",
+"Jaja, rezar siempre ayuda en esta vida y en la anterior.",
+"Y en las dos hace falta suerte."
+]
+},
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Si encontramos un cofre, ¿quién lo abre? Yo soy {clase}, no me meto.",
+"Lo abre quien sepa de cerraduras. Si no, lo rompemos.",
+"Ojalá haya un ladrón, para eso están.",
+"Pregunta en el gremio, seguro hay alguno aburrido."
+]
+},
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Me alegra que me invitaras. Pensé que nadie me veía.",
+"Siempre te vi. Eres {clase} y trabajas más que todos.",
+"Qué lindo detalle. Ahora no me defraudes.",
+"No lo haré. Mañana a las seis, ¿ok?"
+]
+},
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"La misión paga poco, pero la compañía es buena.",
+"Con eso me conformo. No soy de oro.",
+"Yo menos, así que nos entendemos.",
+"Vamos a ser un buen dúo, ya lo verás."
+]
+},
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Y si nos toca un jefe de mazmorra?",
+"Pues peleamos como equipo, tú adelante y yo de apoyo.",
+"Me gusta que tengas plan, así no me asusto.",
+"El plan es que no morimos. Lo demás se improvisa."
+]
+},
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Cuál es tu especialidad, {nombre}? Yo conozco los goblins.",
+"Yo, los caminos. Soy {clase}, pero me oriento bien.",
+"Entonces tú guías y yo te digo qué hay adelante.",
+"Genial. Qué suerte haberte encontrado."
+]
+},
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Si volvemos vivos, te invito un pan con queso.",
+"¿Hay pan con queso en el gremio? Primera noticia.",
+"Bueno, un pan y un trozo que sobró del queso.",
+"Aun así, acepto. Ese es el mejor incentivo."
+]
+},
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Cómo quedamos con el botín, {nombre}?",
+"Mitad y mitad. Y si hay algo mágico, lo sorteamos.",
+"Justo, así nadie se queja. Yo traigo un dado.",
+"¿Tienes un dado? ¡Esto es el mejor equipo!"
+]
+},
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Estoy emocionad{o}, es mi primera misión de verdad.",
+"Y yo estoy nervios{o}, pero con un {claseOtro} al lado me siento mejor.",
+"Eso me hace sentir útil. Gracias.",
+"Gracias a ti por venir. Vamos."
+]
+},
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Crees que sobrevivamos a la mazmorra?",
+"Si no me caigo en una trampa, sí.",
+"Tranquilo, yo reviso el piso antes de que pises.",
+"Entonces vivimos los dos. Qué alivio."
+]
+},
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Hay algo que quieras avisarme antes de salir?",
+"Que soy lento para correr. Siempre fui así.",
+"No pasa nada, yo corro por los dos.",
+"Gracias. Y si me atrapan, grita fuerte."
+]
+},
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Les presento a {nombre}, nuestro nuevo {claseOtro}.",
+"Mucho gusto a todos. Ojalá no los decepcione.",
+"Mientras no pelees con el slime del fondo, estás bien.",
+"Jaja, trato hecho, a ese lo dejo en paz."
+]
+},
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Qué te traes en la mochila para la misión?",
+"Pan, agua y una lista de cosas que no hay que tocar.",
+"Qué precavid{o}. Yo solo traje ganas.",
+"Con ganas y una lista nos va a ir bien."
+]
+},
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Cuando era chico quería ser héroe. Ahora lo soy, un poco.",
+"Más o menos. Aún no hemos hecho nada.",
+"Es cierto, pero estamos en camino.",
+"Y de paso, con buena compañía."
+]
+},
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Yo no puedo ir esta vez, pero te cuido el cuarto.",
+"Qué amable. Lo único valioso que tengo es un trozo de pan.",
+"Ese pan lo cuido como si fuera oro.",
+"Jaja, ya sé que lo comerás. Aprovecha."
+]
+},
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Te molesta si canto mientras caminamos?",
+"Depende. ¿Cantas bien?",
+"Pésimo, pero con mucho entusiasmo.",
+"Entonces acepto. Eso levanta el ánimo del grupo."
+]
+},
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Tu primera vez en una party como {clase}?",
+"Sí, y no sé qué se espera de mí.",
+"Que hagas tu parte y no te mueras. Más no pido.",
+"Eso sí puedo prometer, jaja."
+]
+},
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Me contaron que eres bueno en combate. ¿Vienes con nosotros?",
+"Algo sé, pero no soy un héroe. Soy {clase}, nada más.",
+"Con eso basta. El resto lo arreglamos entre todos.",
+"Bueno, acepto. Pero si fallo, no me culpen."
+]
+},
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Vamos al bosque, hoy hay luna llena y dicen que hay lobos.",
+"Qué miedo, pero qué ganas de ir también.",
+"Eso mismo siento yo. Es parte de la aventura.",
+"Entonces lleva una antorcha, que yo llevo otra."
+]
+},
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Cuántos somos en la party ya?",
+"Tres, contándote a ti. Falta uno con escudo.",
+"Qué suerte, voy a buscar al caballero del patio.",
+"Dile que hay pan gratis y viene corriendo."
+]
+},
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Y si hacemos una misión sin pelear?",
+"¿Sin pelear? ¿Eso existe?",
+"Sí, entregar cartas. Un {clase} también puede hacerlo.",
+"Perfecto, empecemos por lo fácil."
+]
+},
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"La verdad, me da pena que se acabe la misión.",
+"¿Por qué? Fue larga y cansadora.",
+"Porque me gustó trabajar contigo. Siempre me río.",
+"A mí también. Repetimos mañana."
+]
+},
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Yo digo que {nombre} lidere la party hoy.",
+"¿Yo? Si ni sé a dónde ir.",
+"Para eso te seguimos, para que te equivoques en grupo.",
+"Qué cruel. Bueno, aceptado, a ver adónde llegamos."
+]
+},
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Voy a decir algo corny: me alegra tenerte de compañero.",
+"No es corny. Me pasa igual desde que llegué aquí.",
+"Ser invocad{o} sin amigos habría sido terrible.",
+"Por eso, a cuidarnos entre todos."
+]
+},
+{
+"tema": "party",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Hoy me toca ir con esos de la otra party. Ni los conozco.",
+"Yo tampoco. Solo sé que el {claseOtro} habla sin parar.",
+"Qué pereza. Al menos pagan por adelantado.",
+"Entonces aguantamos y listo."
+]
+},
+{
+"tema": "party",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Seguro que no puedes ir? Me faltas tú.",
+"No, tengo que descansar. Anoche no dormí nada.",
+"Entiendo. Para otra vez entonces.",
+"Dale, la próxima sí. Perdón por dejarte en la estacada."
+]
+},
+{
+"tema": "party",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Si nos toca el botín, ¿quién lo carga?",
+"El que menos pelee, que es el {claseOtro}.",
+"Eso me parece injusto, siempre me toca.",
+"Pues entonces lo cargamos a turnos."
+]
+},
+{
+"tema": "party",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"No creo que vaya, esa misión huele a trampa.",
+"¿Por qué piensas eso? Está en el tablón oficial.",
+"Porque pagan demasiado para ser rango F.",
+"Hum, tienes razón. Mejor pregunto a la recepcionista."
+]
+},
+{
+"tema": "party",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Qué tan fuerte es tu {clase}? Es para saber qué esperar.",
+"Regular. No hago milagros, pero cumplo.",
+"Eso me sirve. Prefiero uno que cumpla que uno que presuma.",
+"Entonces nos llevaremos bien."
+]
+},
+{
+"tema": "party",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Tengo miedo de ir a la misión, no te voy a mentir.",
+"Es normal. A mí también me da cosa.",
+"¿Y aun así vas a ir?",
+"Sí, la plata la necesito. Pero con calma."
+]
+},
+{
+"tema": "party",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Puedo salirme de la party antes de la misión?",
+"Si avisas con tiempo, sí. Si no, es mala fama.",
+"Ya lo pensaré hasta la noche.",
+"Dime a tiempo, así busco reemplazo."
+]
+},
+{
+"tema": "party",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Cuántos días dura la misión?",
+"Dos, más o menos. Dormimos en la mazmorra.",
+"Qué incómodo, pero bueno.",
+"Llevo almohada, no me juzgues."
+]
+},
+{
+"tema": "party",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Cuál de los dos lleva la lámpara?",
+"Tú, que eres {clase} y siempre hay luz alrededor.",
+"No tiene nada que ver, eso no es mi trabajo.",
+"Está bien, la llevo yo. Pero me debes una."
+]
+},
+{
+"tema": "party",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Hoy no hay party para ti, {nombre}. Se llenó.",
+"¿Se llenó? Si llevo esperando desde temprano.",
+"Perdón, el líder decidió así. No es nada personal.",
+"Está bien, buscaré otro grupo."
+]
+},
+{
+"tema": "party",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Y qué hacemos si la party se separa en la mazmorra?",
+"Volvemos al punto de entrada y esperamos.",
+"No me gusta esperar solo, pero vale.",
+"Podemos gritar para encontrarnos."
+]
+},
+{
+"tema": "party",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"La recepcionista dice que nos falta un {claseOtro} para salir.",
+"Siempre falta alguien. Es como un puzle.",
+"Voy a preguntar por ahí, quizás alguien acepta.",
+"Si no, esperamos al lunes."
+]
+},
+{
+"tema": "party",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Prefieres una party grande o chica?",
+"Chica. Menos gente, menos discusiones.",
+"Es cierto, pero también menos manos para cargar.",
+"Entonces ni tanto ni tan poco, cuatro está bien."
+]
+},
+{
+"tema": "party",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"No me gusta el plan que propones, {nombre}.",
+"¿Por qué? Es sencillo: tú vas por la izquierda y yo por la derecha.",
+"Porque el lado izquierdo es el de los goblins.",
+"Ah, no lo sabía. Cambiemos entonces."
+]
+},
+{
+"tema": "party",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Quién se anima a ir a pedirle el mapa al jefe del gremio?",
+"Yo no, que siempre me pone nervios{o}.",
+"Pues alguien tiene que ir. Echemos a suertes.",
+"Bueno, saco una moneda."
+]
+},
+{
+"tema": "party",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Esa party es muy seria, no sé si encajo.",
+"¿Por qué no? Tú trabajas bien.",
+"Es que son rango C y yo apenas soy F.",
+"Pues espera a subir de rango y luego te unes."
+]
+},
+{
+"tema": "party",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Te dejo mi parte del botín si no me incluyes en la próxima.",
+"¿Tan mal lo pasaste?",
+"Un poco. Soy {clase}, no un tanque.",
+"Entiendo, la próxima te dejo atrás."
+]
+},
+{
+"tema": "party",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Y si no llegamos a tiempo para la entrega?",
+"Nos descuentan del pago. Así funciona.",
+"Qué cruel. Mejor salimos ya.",
+"Eso mismo pensaba. Vamos."
+]
+},
+{
+"tema": "party",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Quién será el cabecilla de la party?",
+"El que más experiencia tenga. Sin duda tú.",
+"No quiero ese peso. Prefiero obedecer.",
+"Tendrás que aceptarlo, no hay otro."
+]
+},
+{
+"tema": "party",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Perdón por llegar tarde. Me quedé dormid{o}.",
+"No importa, apenas empezamos a preparar.",
+"Qué alivio. Pensé que me iban a regañar.",
+"Casi, pero te perdonamos por esta vez."
+]
+},
+{
+"tema": "party",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Sabes si hay comida en la mazmorra?",
+"Solo la que llevemos. Aquí no hay tabernas.",
+"Entonces llevo doble ración de pan.",
+"Y yo agua, que el gremio no regala."
+]
+},
+{
+"tema": "party",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Cuánto me corresponde si voy de refuerzo?",
+"Un tercio de lo normal, porque no estabas desde el inicio.",
+"Poco, pero tampoco hice mucho.",
+"Exacto. Es lo justo."
+]
+},
+{
+"tema": "party",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Quién sabe si la misión es de día o de noche?",
+"De día. Anotado en el tablón, creo.",
+"Menos mal. De noche me da más miedo.",
+"A mí también, aunque lo disimulo."
+]
+},
+{
+"tema": "party",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"No sé qué decirle a la party. Quiero irme.",
+"Dile la verdad: que no te sientes cómod{o}.",
+"Me da vergüenza, pero lo haré.",
+"Es mejor que quedarte y sufrir."
+]
+},
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Qué es lo primero que haces al volver de la misión?",
+"Comer pan y dormir. ¿Y tú, {nombre}?",
+"Contar el botín contigo, para que no haya dudas.",
+"Me gusta ese orden. Vamos a ganarlo primero."
+]
+},
+{
+"tema": "party",
+"tono": "Positive",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"Soy {clase}; si me ves en problemas, grita mi nombre.",
+"Y tú, si me ves caer, no te quedes mirando.",
+"Jamás. Para eso estamos en la misma party.",
+"Entonces dormiré tranquil{o} esta noche."
+]
+},
+{
+"tema": "party",
+"tono": "Neutral",
+"afinidadMin": -100,
+"afinidadMax": 100,
+"lineas": [
+"¿Y si la misión resulta más difícil de lo que dicen?",
+"Volvemos y avisamos a la recepcionista.",
+"Sin cobrar, claro.",
+"Mejor sin cobrar que sin huesos."
+]
+}
+]
+}

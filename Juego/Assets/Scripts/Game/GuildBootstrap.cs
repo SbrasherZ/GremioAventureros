@@ -124,6 +124,7 @@ public partial class GuildBootstrap : MonoBehaviour
         Repository ??= new FileSaveRepository(Path.Combine(Application.persistentDataPath, "save.json"));
         ChatSource ??= new SimulatedChat();
         narrative = LoadNarrative();
+        LoadConversations();
         narrator = new Narrator(narrative);
         guild = SaveFormat.Load(Repository, Debug.LogWarning, out var save, narrative);
         if (guild == null) guild = new Guild { Copper = StartingCopper, Seed = rng.Next(), ReceptionistDismissed = true };
@@ -228,6 +229,17 @@ public partial class GuildBootstrap : MonoBehaviour
         else AdvanceDay(0); // a new guild (or a save from before days) starts its first day now: the Crown posts the morning's contracts
         RefreshTown();
         prevPlayerPos = player.transform.position;
+    }
+
+    // Every Resources/Conversaciones/*.json adds its exchanges; loaded once per run.
+    static void LoadConversations()
+    {
+        if (Conversations.All.Count > 0) return;
+        foreach (var asset in Resources.LoadAll<TextAsset>("Conversaciones"))
+        {
+            try { Conversations.Add(Conversations.Parse(asset.text)); }
+            catch (System.Exception e) { Debug.LogWarning($"Conversations {asset.name} unreadable: {e.Message}"); }
+        }
     }
 
     static NarrativeData LoadNarrative()
@@ -345,10 +357,7 @@ public partial class GuildBootstrap : MonoBehaviour
         CloseShopMenu();
         ClosePlotSignMenu();
         selectedBossAdventurer = null;
-        party.Clear();
-        partyClosed = false;
-        partyCounterWait = partyAwayWait = 0f;
-        ForgetReview();
+        ResetPartyState();
         ResetPlotState();
         bloodMoonWarnedDay = bloodMoonStartedDay = 0;
         lastWeather = null;
@@ -553,28 +562,10 @@ public partial class GuildBootstrap : MonoBehaviour
             TellViewer(npc.Data, $"{(byBoss ? "el Jefe" : "la recepcionista")} aprobó el grupo: salen a «{partyMission.Name}»");
         }
         if (byBoss) Log($"Aprobado: grupo de {departing.Count} a {partyMission.Name}");
-        party.Clear();
-        partyClosed = false;
-        partyCounterWait = partyAwayWait = 0f;
-        ForgetReview();
+        ResetPartyState();
     }
 
     static Vector3 WaitingSpot(int i) => GuildHall.WaitingSpot(i); // south of the counter, in a row
-
-    // An NPC that picked a dungeon joins the forming party (or starts it) and waits next to the counter.
-    void JoinParty(AdventurerNpc npc, Mission mission)
-    {
-        if (party.Count == 0)
-        {
-            partyMission = mission;
-            partySince = Time.time;
-            Log($"{npc.Data.Name} arma un grupo para {mission.Name}", actor: npc.Data);
-        }
-        party.Add(npc);
-        npc.Wait(WaitingSpot(party.Count - 1));
-        TellViewer(npc.Data, $"se une al grupo para «{mission.Name}» ({party.Count}/{Mission.MaxParty}); al cerrarse, el Jefe decide");
-        if (party.Count == Mission.MaxParty) CloseParty();
-    }
 
     void CloseParty()
     {
@@ -635,6 +626,7 @@ public partial class GuildBootstrap : MonoBehaviour
         if (!CanWaitForOneMore) return;
         ClosePartyNote();
         partyClosed = false;
+        partyStage = PartyFormStage.AtCounter;
         partySince = Time.time;
         partyCounterWait = partyAwayWait = 0f;
         ForgetReview();
@@ -656,11 +648,10 @@ public partial class GuildBootstrap : MonoBehaviour
             }
             TellViewer(npc.Data, $"el grupo se disolvió: {reason}");
         }
-        party.Clear();
-        partyClosed = false;
-        partyCounterWait = partyAwayWait = 0f;
-        ForgetReview();
-        if (refused) guild.PartyRefused();
+        var refusedParty = refused ? party.ConvertAll(n => n.Data) : null;
+        var refusedMission = partyMission;
+        ResetPartyState();
+        if (refused) guild.PartyRefused(refusedParty, refusedMission);
         Log($"Grupo disuelto: {reason}" + (refused ? $" (la Corona lo anota: {Guild.RefusedPartyReputation} de reputación)" : ""));
     }
 
@@ -707,11 +698,7 @@ public partial class GuildBootstrap : MonoBehaviour
         if (party.Count == 0) return;
         if (!guild.Board.Contains(partyMission)) DisbandParty("la mazmorra ya no está en el tablón");
         else if (!guild.Available(partyMission)) DisbandParty("la mazmorra nocturna cerró al amanecer");
-        else if (!partyClosed && Time.time - partySince > FormingTime)
-        {
-            if (party.Count >= partyMission.MinParty) CloseParty();
-            else DisbandParty("no llegó nadie más para el ascenso");
-        }
+        else if (!partyClosed) UpdatePartyForming();
         else if (partyClosed)
         {
             if (!showPartyNote && Time.time >= nextRequestBubble) ShowRequestBubble();
@@ -747,7 +734,7 @@ public partial class GuildBootstrap : MonoBehaviour
         if (order != AdventurerNpc.Order.Mission && a.CanAscend && TryAscension(npc)) return;
         // Takeable right now: a dungeon only if it starts a party or joins the one still forming for it; a night contract only at
         // night (by day it waits on the board, and never leaves anyone without work). Ascensions only via TryAscension.
-        bool Takeable(Mission m) => !m.IsAscension && m != PreparedOuting?.Mission && guild.CanAccept(a, m) && guild.Available(m) && (!m.IsDungeon || party.Count == 0 || (!partyClosed && m == partyMission))
+        bool Takeable(Mission m) => !m.IsAscension && m != PreparedOuting?.Mission && guild.CanAccept(a, m) && guild.Available(m) && (!m.IsDungeon || CanJoinFormingParty(npc, m, order))
             && order switch { AdventurerNpc.Order.Mission => !m.IsDungeon && m.Rank == a.Rank, AdventurerNpc.Order.Party => m.IsDungeon, _ => true };
         // Dungeons come only from the Crown's daily contracts; jobs never run out: with nothing they can take, the guild finds
         // them a job of their own rank (not a contract: it never expires).
@@ -794,18 +781,19 @@ public partial class GuildBootstrap : MonoBehaviour
         Mathf.Max(0f, totalSeconds - AdventurerNpc.EstimateRoundTripSeconds(from, GateDoorwayCentre, HasGate));
 
     // Someone ready to ascend joins the ascension forming for their rank, or the guild opens one if a partner is free
-    // (resting or already heading to the counter) and calls the resting ones over. Otherwise they keep doing normal missions.
+    // (resting or already heading to the counter); recruitment happens on the square. Otherwise they keep doing normal missions.
     bool TryAscension(AdventurerNpc npc)
     {
         var a = npc.Data;
         if (party.Count > 0)
         {
-            if (partyClosed || !partyMission.IsAscension || partyMission.Rank != a.Rank) return false;
+            if (!CanJoinFormingAscension(npc, a)) return false;
             JoinParty(npc, partyMission);
             return true;
         }
         // A viewer's adventurer is never called over: it counts only if its viewer already sent it to the counter for a party.
         var partners = System.Array.FindAll(FindObjectsByType<AdventurerNpc>(), n => n != npc && n.Data.CanAscend && n.Data.Rank == a.Rank
+            && guild.Affinity(a, n.Data) > Guild.FrictionAffinity
             && (n.IsViewer ? n.Current == AdventurerNpc.State.ToCounter && n.Pending == AdventurerNpc.Order.Party
                 : n.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting or AdventurerNpc.State.ToCounter or AdventurerNpc.State.Gathering));
         if (partners.Length == 0) return false;
@@ -819,8 +807,6 @@ public partial class GuildBootstrap : MonoBehaviour
             guild.Board.Add(mission);
         }
         JoinParty(npc, mission);
-        foreach (var partner in partners)
-            if (partner.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting or AdventurerNpc.State.Gathering) partner.GoToCounter();
         return true;
     }
 
@@ -963,13 +949,7 @@ public partial class GuildBootstrap : MonoBehaviour
     void CleanupAndDestroyNpc(AdventurerNpc npc)
     {
         if (!npc) return;
-        if (party.Remove(npc) && party.Count == 0)
-        {
-            ClosePartyNote();
-            partyClosed = false;
-            partyCounterWait = partyAwayWait = 0f;
-            ForgetReview();
-        }
+        OnNpcRemovedFromParty(npc);
         if (npc == plotAsker) ClearPlotRequest();
         outingPicked.Remove(npc);
         if (IsPreparedForOuting(npc.Data))
@@ -1119,6 +1099,28 @@ public partial class GuildBootstrap : MonoBehaviour
     public void SaySmallTalk(AdventurerNpc npc, ChatTone tone = ChatTone.Neutral, string listener = null) =>
         ShowBubble(npc, SmallTalk.Line(tone, rng, DisplayText.Gendered(npc.Data, "o", "a"), listener, npc.LastMissionName),
             (float)NeedsTuning.ChatLineSeconds);
+
+    // The exchange two adventurers will have (null when none are loaded: the old loose lines are used then).
+    // data: the speaker's real slot values ({lugar}, {otro}, {veces}, {falta}, {meta}) for talks about a need or a memory.
+    public Conversation PickConversation(Adventurer a, Adventurer b, ChatTone tone, out Dictionary<string, string> data)
+    {
+        var ctx = new TalkContext(guild, a);
+        var conv = Conversations.Pick(tone, guild != null ? guild.Affinity(a, b) : 0, DisplayText.Of(a.Class), DisplayText.Of(b.Class), rng, ctx.HasNeed, ctx.HasMemory);
+        data = ctx.DataFor(conv);
+        return conv;
+    }
+
+    // Class as a lower-case word in the person's gender: guerrero / guerrera, ladrón / ladrona, sanador / sanadora.
+    static string ClassWord(Adventurer a)
+    {
+        string w = DisplayText.Of(a.Class).ToLowerInvariant();
+        if (DisplayText.Gendered(a, "o", "a") == "o") return w;
+        return w.EndsWith("o") ? w.Substring(0, w.Length - 1) + "a" : w + "a";
+    }
+
+    public void SayConversationTurn(AdventurerNpc speaker, Conversation conv, int turn, AdventurerNpc listener, Dictionary<string, string> data = null) =>
+        ShowBubble(speaker, Conversations.Turn(conv, turn, DisplayText.Gendered(speaker.Data, "o", "a"), listener.Data.Name,
+            ClassWord(speaker.Data), ClassWord(listener.Data), data), (float)NeedsTuning.ChatLineSeconds);
 
     public const double StrollBubbleChance = 0.25, BackBubbleChance = 0.2;
 

@@ -12,6 +12,8 @@ public class AdventurerNpc : MonoBehaviour
     public enum State { Idle, ToCounter, Waiting, ToDoor, OnMission, Returning, ToHome, Home, Escorting, Chatting, Strolling, AskingPlot, Gathering }
     public State Current => state; // read-only, for the PlayMode tests
     public bool AtPlotSpot => state == State.AskingPlot && route.Count == 0 && transform.position == target;
+    public bool AtPartySquare => state == State.Waiting && partyWaitMode == PartyWaitMode.InSquare && route.Count == 0 && transform.position == target;
+    public bool AtCounterSpot => state == State.Waiting && partyWaitMode == PartyWaitMode.AtCounter && route.Count == 0 && transform.position == target;
     public Vector3? GatherCenter => state == State.Gathering && gatherGroup != null ? gatherGroup.Center : (Vector3?)null; // read-only, for the PlayMode tests
     public enum Order { None, Mission, Party }
 
@@ -87,9 +89,17 @@ public class AdventurerNpc : MonoBehaviour
         public float BaseAngle;
         public readonly List<AdventurerNpc> Members = new List<AdventurerNpc>();
         public float LineTimer;
-        public AdventurerNpc LastSpeaker;
+        public AdventurerNpc LastSpeaker, LastListener;
+        public Conversation Conv;
+        public Dictionary<string, string> ConvData;
+        public int Turn;
     }
     static readonly List<GatherGroup> gatherGroups = new List<GatherGroup>();
+    static Vector3? activePartySquareCenter;
+    enum PartyWaitMode { None, ToSquare, InSquare, ToCounter, AtCounter }
+    PartyWaitMode partyWaitMode;
+    Vector3 partySquareCenter;
+    float partySquareBaseAngle;
     GatherGroup gatherGroup;
     readonly Queue<Vector3> gatherRoute = new Queue<Vector3>();
     float gatherStayLeft;
@@ -99,6 +109,8 @@ public class AdventurerNpc : MonoBehaviour
     ChatTone chatTone;
     float chatTimeLeft, chatLineTimer, nextChatCheck, nextCoupleChat, nextGreetTime, nextGreetCheck;
     int chatTurn;
+    Conversation chatConv;
+    Dictionary<string, string> chatConvData;
     bool shown = true, hiddenFar, simpleLod, leaving;
     float nextFarCheck;
     Camera viewCam;
@@ -142,7 +154,20 @@ public class AdventurerNpc : MonoBehaviour
         strollBought = false;
     }
 
-    public static void ClearGatherings() => gatherGroups.Clear();
+    public static void ClearGatherings()
+    {
+        gatherGroups.Clear();
+        activePartySquareCenter = null;
+    }
+
+    public static void SetActivePartySquareCenter(Vector3? center) => activePartySquareCenter = center;
+
+    public static Vector3 PickPartySquareSpot()
+    {
+        if (TryPickSquareSpot(out Vector3 center, checkSpacing: true)) return center;
+        if (TryPickSquareSpot(out center, checkSpacing: false)) return center;
+        return new Vector3(GuildHall.EntranceCenter.x + 3.5f, 1f, -19.2f + GuildHall.EntranceCenter.z + 10f);
+    }
 
     void LeaveGathering()
     {
@@ -166,6 +191,7 @@ public class AdventurerNpc : MonoBehaviour
     public void Depart(Mission mission, float duration, List<AdventurerNpc> party = null)
     {
         LastMissionName = mission?.Name ?? LastMissionName;
+        partyWaitMode = PartyWaitMode.None;
         CancelChat();
         ClearIdleWalk();
         ClearStroll();
@@ -184,6 +210,7 @@ public class AdventurerNpc : MonoBehaviour
     public void ResumeAway(Mission mission, float remainingSeconds, List<AdventurerNpc> party = null)
     {
         LastMissionName = mission?.Name ?? LastMissionName;
+        partyWaitMode = PartyWaitMode.None;
         CancelChat();
         ClearIdleWalk();
         ClearStroll();
@@ -205,6 +232,7 @@ public class AdventurerNpc : MonoBehaviour
     // Walks out through the hall and gate, then destroys itself on arrival.
     public void LeaveGuild()
     {
+        partyWaitMode = PartyWaitMode.None;
         CancelChat();
         ClearIdleWalk();
         ClearStroll();
@@ -218,6 +246,33 @@ public class AdventurerNpc : MonoBehaviour
         if (guild != null && guild.HasGate) route.Enqueue(GateExitPoint());
     }
 
+    // Walks to the stone square in front of the guild and waits in a ring while the party recruits.
+    public void WaitAtSquare(Vector3 center, float baseAngle)
+    {
+        CancelChat();
+        ClearIdleWalk();
+        ClearStroll();
+        LeaveGathering();
+        justStrolled = false;
+        justGathered = false;
+        partySquareCenter = center;
+        partySquareBaseAngle = baseAngle;
+        route.Clear();
+        trail.Clear();
+        state = State.Waiting;
+        if (InTown)
+        {
+            partyWaitMode = PartyWaitMode.InSquare;
+            target = PartyRingSlot();
+            return;
+        }
+        partyWaitMode = PartyWaitMode.ToSquare;
+        foreach (var p in GuildHall.Route(transform.position, GuildHall.EntranceOutside))
+            route.Enqueue(p);
+        route.Enqueue(GuildHall.EntranceOutside);
+        target = route.Dequeue();
+    }
+
     // Walks to its spot south of the counter and waits there for the party to depart or disband.
     public void Wait(Vector3 spot)
     {
@@ -225,13 +280,28 @@ public class AdventurerNpc : MonoBehaviour
         ClearIdleWalk();
         ClearStroll();
         LeaveGathering();
+        justStrolled = false;
         justGathered = false;
+        partyWaitMode = PartyWaitMode.ToCounter;
+        if (InTown)
+        {
+            route.Clear();
+            trail.Clear();
+            route.Enqueue(GuildHall.EntranceOutside);
+            foreach (var p in GuildHall.Route(GuildHall.EntranceOutside, spot))
+                route.Enqueue(p);
+            route.Enqueue(spot);
+            state = State.Waiting;
+            target = route.Dequeue();
+            return;
+        }
         WalkThroughDoors(State.Waiting, spot);
     }
 
     // Walks to its spot beside the counter and waits there to ask the Boss for a plot.
     public void AskForPlot(Vector3 spot)
     {
+        partyWaitMode = PartyWaitMode.None;
         CancelChat();
         ClearIdleWalk();
         ClearStroll();
@@ -245,6 +315,7 @@ public class AdventurerNpc : MonoBehaviour
     // From wherever it is: from home it first walks back the way it came, then through doors to the queue.
     public void GoToCounter()
     {
+        partyWaitMode = PartyWaitMode.None;
         CancelChat();
         ClearIdleWalk();
         justStrolled = false;
@@ -275,15 +346,23 @@ public class AdventurerNpc : MonoBehaviour
 
     public void Rest()
     {
+        partyWaitMode = PartyWaitMode.None;
         CancelChat();
         ClearIdleWalk();
         ClearStroll();
         LeaveGathering();
+        if (InTown)
+        {
+            GoTo(State.Returning, GuildHall.EntranceOutside);
+            route.Enqueue(GuildHall.EntranceCenter);
+            return;
+        }
         WalkThroughDoors(State.Returning, GuildHall.RandomReceptionSpot());
     }
 
     public void Return()
     {
+        partyWaitMode = PartyWaitMode.None;
         guild?.SayBack(this);
         CancelChat();
         ClearStroll();
@@ -303,6 +382,7 @@ public class AdventurerNpc : MonoBehaviour
 
     public void StartEscort(int slot)
     {
+        partyWaitMode = PartyWaitMode.None;
         CancelChat();
         ClearIdleWalk();
         ClearStroll();
@@ -345,6 +425,7 @@ public class AdventurerNpc : MonoBehaviour
 
     public void ReturnToGuildFromGate(Vector3 startPos)
     {
+        partyWaitMode = PartyWaitMode.None;
         CancelChat();
         ClearIdleWalk();
         ClearStroll();
@@ -437,6 +518,7 @@ public class AdventurerNpc : MonoBehaviour
 
     void GoHome()
     {
+        partyWaitMode = PartyWaitMode.None;
         CancelChat();
         ClearIdleWalk();
         LeaveGathering();
@@ -505,12 +587,13 @@ public class AdventurerNpc : MonoBehaviour
         UpdateDistance();
         figure.SetInParty(state == State.Escorting);
         figure.Sync(Data); // rank plate and weapons in hand follow ascensions and loot
-        bool inLine = (state == State.Waiting || state == State.AskingPlot) && transform.position == target;
+        bool inLine = ((state == State.Waiting && partyWaitMode == PartyWaitMode.AtCounter) || state == State.AskingPlot) && transform.position == target;
         Vector3? face = inLine ? new Vector3(Mathf.Lerp(transform.position.x, GuildHall.Counter.x, 0.4f), 1, GuildHall.Counter.z)
             : state == State.Escorting ? EscortFacingTarget()
             : state == State.Chatting && chatPartner != null ? chatPartner.transform.position
             : state == State.Strolling && strollPause > 0f ? strollFaceTarget
             : state == State.Gathering && gatherGroup != null && !gatherWalkingOut && transform.position == target ? gatherGroup.Center
+            : state == State.Waiting && partyWaitMode == PartyWaitMode.InSquare && transform.position == target ? partySquareCenter
             : (Vector3?)null;
         figure.Tick(Time.deltaTime, face, inLine);
     }
@@ -622,10 +705,13 @@ public class AdventurerNpc : MonoBehaviour
             return;
         }
 
-        // Waiting also walks: goes to its spot south of the counter and stays there.
+        // Waiting also walks: goes to the square ring while recruiting, or to its queue spot south of the counter.
+        if (state == State.Waiting && partyWaitMode == PartyWaitMode.InSquare)
+            target = PartyRingSlot();
         transform.position = Vector3.MoveTowards(transform.position, target, SpeedFor(target, route) * Time.deltaTime);
         if (transform.position != target) return;
-        if (FlatDistance(target, GuildHall.EntranceCenter) < 0.05f) InTown = state == State.ToHome || (state == State.ToDoor && guild != null && guild.HasGate); // out on the road or way home; back in otherwise
+        if (FlatDistance(target, GuildHall.EntranceCenter) < 0.05f)
+            InTown = state == State.ToHome || (state == State.ToDoor && guild != null && guild.HasGate) || (state == State.Waiting && partyWaitMode == PartyWaitMode.ToSquare); // out on the road or way home; back in otherwise
         if (route.Count > 0)
         {
             if (state == State.ToHome)
@@ -650,6 +736,17 @@ public class AdventurerNpc : MonoBehaviour
 
         switch (state)
         {
+            case State.Waiting:
+                if (partyWaitMode == PartyWaitMode.ToSquare)
+                {
+                    partyWaitMode = PartyWaitMode.InSquare;
+                    target = PartyRingSlot();
+                }
+                else if (partyWaitMode == PartyWaitMode.ToCounter)
+                {
+                    partyWaitMode = PartyWaitMode.AtCounter;
+                }
+                break;
             case State.ToCounter:
                 state = State.Waiting;
                 guild.RequestMission(this); // decides: Depart, Rest or Wait with the party
@@ -1022,16 +1119,30 @@ public class AdventurerNpc : MonoBehaviour
         if (gatherStayLeft <= 0f) FinishGathering();
     }
 
-    static Vector3 GatherSlotFor(GatherGroup group, AdventurerNpc member)
+    static Vector3 RingSlot(Vector3 center, float baseAngle, int index, int count)
     {
-        int count = Mathf.Max(1, group.Members.Count);
-        int index = Mathf.Max(0, group.Members.IndexOf(member));
-        float angle = group.BaseAngle + (Mathf.PI * 2f * index) / count;
+        count = Mathf.Max(1, count);
+        index = Mathf.Max(0, index);
+        float angle = baseAngle + (Mathf.PI * 2f * index) / count;
         return new Vector3(
-            group.Center.x + Mathf.Cos(angle) * GatherRingRadius,
+            center.x + Mathf.Cos(angle) * GatherRingRadius,
             1f,
-            group.Center.z + Mathf.Sin(angle) * GatherRingRadius);
+            center.z + Mathf.Sin(angle) * GatherRingRadius);
     }
+
+    Vector3 PartyRingSlot()
+    {
+        int index = 0, count = 1;
+        if (guild != null && guild.TryGetPartySlot(this, out int i, out int c))
+        {
+            index = i;
+            count = c;
+        }
+        return RingSlot(partySquareCenter, partySquareBaseAngle, index, count);
+    }
+
+    static Vector3 GatherSlotFor(GatherGroup group, AdventurerNpc member) =>
+        RingSlot(group.Center, group.BaseAngle, group.Members.IndexOf(member), group.Members.Count);
 
     void SpeakInGathering(GatherGroup group)
     {
@@ -1044,22 +1155,32 @@ public class AdventurerNpc : MonoBehaviour
         }
         if (arrived.Count < 2) return;
 
-        int speakerIdx = Random.Range(0, arrived.Count);
-        if (arrived[speakerIdx] == group.LastSpeaker)
-            speakerIdx = (speakerIdx + Random.Range(1, arrived.Count)) % arrived.Count;
-        var speaker = arrived[speakerIdx];
-        int listenerIdx = (speakerIdx + Random.Range(1, arrived.Count)) % arrived.Count;
-        var listener = arrived[listenerIdx];
+        // Mid-exchange the previous listener answers the previous speaker; otherwise a new pair starts a new exchange.
+        bool continuing = group.Conv != null && group.Turn < group.Conv.lineas.Length
+            && arrived.Contains(group.LastSpeaker) && arrived.Contains(group.LastListener);
+        AdventurerNpc speaker, listener;
+        if (continuing) { speaker = group.LastListener; listener = group.LastSpeaker; }
+        else
+        {
+            int speakerIdx = Random.Range(0, arrived.Count);
+            if (arrived[speakerIdx] == group.LastSpeaker)
+                speakerIdx = (speakerIdx + Random.Range(1, arrived.Count)) % arrived.Count;
+            speaker = arrived[speakerIdx];
+            listener = arrived[(speakerIdx + Random.Range(1, arrived.Count)) % arrived.Count];
+            ChatTone tone = guild.RollChatTone(speaker.Data, listener.Data);
+            guild.RecordGatheringChat(speaker, listener, tone);
+            group.Conv = guild.PickConversation(speaker.Data, listener.Data, tone, out group.ConvData);
+            group.Turn = 0;
+            if (group.Conv == null) { guild.SaySmallTalk(speaker, tone, listener.Data.Name); group.LastSpeaker = speaker; return; }
+        }
         group.LastSpeaker = speaker;
-
-        ChatTone tone = guild.RollChatTone(speaker.Data, listener.Data);
-        guild.RecordGatheringChat(speaker, listener, tone);
-        guild.SaySmallTalk(speaker, tone, listener.Data.Name);
+        group.LastListener = listener;
+        guild.SayConversationTurn(speaker, group.Conv, group.Turn++, listener, group.ConvData);
     }
 
     // shortcut: the square's size and its well, benches and lamps are copied from Furniture.Square by hand; if that layout changes,
     // update these numbers (or have Furniture.Square expose its obstacles).
-    static bool TryPickSquareSpot(out Vector3 center)
+    static bool TryPickSquareSpot(out Vector3 center, bool checkSpacing = true)
     {
         Vector3 door = GuildHall.EntranceCenter;
         float doorX = door.x, doorZ = door.z;
@@ -1083,13 +1204,18 @@ public class AdventurerNpc : MonoBehaviour
                 var p = new Vector3(x, 1f, z);
                 if (!IsSquareSpotFree(p, plazaCenterZ, plazaNorthZ, plazaSouthZ, doorX, roadHalf)) continue;
                 bool farEnough = true;
-                for (int i = 0; i < gatherGroups.Count; i++)
+                if (checkSpacing)
                 {
-                    if (FlatDistance(p, gatherGroups[i].Center) < GatherSpotSpacing)
+                    for (int i = 0; i < gatherGroups.Count; i++)
                     {
-                        farEnough = false;
-                        break;
+                        if (FlatDistance(p, gatherGroups[i].Center) < GatherSpotSpacing)
+                        {
+                            farEnough = false;
+                            break;
+                        }
                     }
+                    if (farEnough && activePartySquareCenter is Vector3 partyCenter && FlatDistance(p, partyCenter) < GatherSpotSpacing)
+                        farEnough = false;
                 }
                 if (farEnough) candidates.Add(p);
             }
@@ -1225,6 +1351,7 @@ public class AdventurerNpc : MonoBehaviour
 
         ChatTone tone = guild.RollChatTone(Data, partner.Data);
         BeginChatMember(partner, leader: true, transform.position, guild.RollChatDuration(), tone);
+        chatConv = guild.PickConversation(Data, partner.Data, tone, out chatConvData);
         partner.BeginChatMember(this, leader: false, spot, 0f, tone);
         guild.LogSocialChatStart(Data, partner.Data);
     }
@@ -1267,8 +1394,12 @@ public class AdventurerNpc : MonoBehaviour
         chatLineTimer -= Time.deltaTime;
         if (chatLineTimer <= 0f)
         {
-            var speaker = (chatTurn++ & 1) == 0 ? this : chatPartner;
-            guild?.SaySmallTalk(speaker, chatTone, (speaker == this ? chatPartner : this).Data.Name);
+            var speaker = (chatTurn & 1) == 0 ? this : chatPartner;
+            var listener = speaker == this ? chatPartner : this;
+            if (chatConv == null) guild?.SaySmallTalk(speaker, chatTone, listener.Data.Name);
+            else if (chatTurn < chatConv.lineas.Length) guild?.SayConversationTurn(speaker, chatConv, chatTurn, listener, chatConvData);
+            else chatTimeLeft = 0f; // the exchange is over: end the chat instead of repeating
+            chatTurn++;
             chatLineTimer = (float)NeedsTuning.ChatLineSeconds;
         }
         if (chatTimeLeft <= 0f) FinishChat();

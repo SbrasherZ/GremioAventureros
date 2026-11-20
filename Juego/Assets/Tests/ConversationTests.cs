@@ -1,0 +1,106 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using AdventurersGuild.Core;
+
+namespace AdventurersGuild.Tests
+{
+    public class ConversationTests
+    {
+        static readonly string[] ClassNames = { "Guerrero", "Caballero", "Luchador", "Ladrón", "Tirador", "Hechicero", "Brujo", "Sanador" };
+        static readonly string[] Slots = { "{o}", "{nombre}", "{clase}", "{claseOtro}" };
+        static readonly string[] MemorySlots = { "{lugar}", "{otro}", "{veces}" }, MoneySlots = { "{falta}", "{meta}" };
+        static readonly string[] Needs = { "hambre", "sed", "social", "cansancio", "plata" };
+
+        static List<Conversation> LoadAll()
+        {
+            var all = new List<Conversation>();
+            foreach (var asset in Resources.LoadAll<TextAsset>("Conversaciones"))
+            {
+                var file = Conversations.Parse(asset.text);
+                Assert.IsNotNull(file.conversaciones, asset.name);
+                foreach (var c in file.conversaciones) { Assert.IsNotNull(c, asset.name); all.Add(c); }
+            }
+            return all;
+        }
+
+        [Test]
+        public void EveryConversationIsWellFormed()
+        {
+            var all = LoadAll();
+            Assert.GreaterOrEqual(all.Count, 1000);
+            foreach (var c in all)
+            {
+                string who = c?.lineas != null && c.lineas.Length > 0 ? c.lineas[0] : "(no lines)";
+                Assert.IsTrue(Conversations.IsWellFormed(c), "2 to 4 non-empty lines: " + who);
+                Assert.IsTrue(Enum.TryParse<ChatTone>(c.tono, out _), "tone: " + who);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(c.tema), "topic: " + who);
+                Assert.LessOrEqual(c.afinidadMin, c.afinidadMax, who);
+                Assert.IsTrue(string.IsNullOrEmpty(c.necesita) || Needs.Contains(c.necesita), "need: " + who);
+                Assert.IsTrue(string.IsNullOrEmpty(c.recuerdo) || Enum.TryParse<MemoryKind>(c.recuerdo, out _), "memory: " + who);
+                foreach (var cls in new[] { c.claseA, c.claseB }) Assert.IsTrue(string.IsNullOrEmpty(cls) || ClassNames.Contains(cls), "class: " + who);
+                foreach (var l in c.lineas)
+                {
+                    Assert.LessOrEqual(l.Length, 110, l);
+                    Assert.IsFalse(l.Contains("\""), l);
+                    var allowed = Slots.Concat(string.IsNullOrEmpty(c.recuerdo) ? new string[0] : MemorySlots)
+                        .Concat(c.necesita == "plata" ? MoneySlots : new string[0]);
+                    var left = allowed.Aggregate(l, (s, slot) => s.Replace(slot, ""));
+                    Assert.IsFalse(left.Contains("{") || left.Contains("}"), "unknown slot: " + l);
+                }
+            }
+        }
+
+        [Test]
+        public void EveryToneHasConversationsForAnyone()
+        {
+            var all = LoadAll();
+            foreach (ChatTone t in Enum.GetValues(typeof(ChatTone)))
+                Assert.GreaterOrEqual(all.Count(c => c.Tone == t && string.IsNullOrEmpty(c.claseA) && string.IsNullOrEmpty(c.claseB)), 50, t.ToString());
+        }
+
+        [Test]
+        public void ReplyComesFromTheSameConversation()
+        {
+            Conversations.Clear();
+            var conv = new Conversation { tema = "t", tono = "Positive", lineas = new[] { "Hola {nombre}", "Hola, soy {clase}", "Qué {o}" } };
+            Conversations.Add(new ConversationFile { conversaciones = new List<Conversation> { conv } });
+            var picked = Conversations.Pick(ChatTone.Positive, 50, "Guerrero", "Sanador", new System.Random(1));
+            Assert.AreSame(conv, picked);
+            Assert.AreEqual("Hola Ana", Conversations.Turn(picked, 0, "o", "Ana"));
+            Assert.AreEqual("Hola, soy sanadora", Conversations.Turn(picked, 1, "a", "Luis", "sanadora", "guerrero"));
+            Conversations.Clear();
+        }
+
+        [Test]
+        public void NeedTalksOnlyForSpeakersWithThatNeed()
+        {
+            Conversations.Clear();
+            var hungry = new Conversation { tema = "t", tono = "Neutral", necesita = "hambre", lineas = new[] { "Tengo hambre", "Toma pan" } };
+            var plain = new Conversation { tema = "t", tono = "Neutral", lineas = new[] { "Hola", "Hola" } };
+            Conversations.Add(new ConversationFile { conversaciones = new List<Conversation> { hungry, plain } });
+            for (int i = 0; i < 20; i++)
+                Assert.AreSame(plain, Conversations.Pick(ChatTone.Neutral, 0, "Guerrero", "Sanador", new System.Random(i), n => false, k => false));
+            bool sawHungry = false;
+            for (int i = 0; i < 40; i++)
+                sawHungry |= Conversations.Pick(ChatTone.Neutral, 0, "Guerrero", "Sanador", new System.Random(i), n => n == "hambre", k => false) == hungry;
+            Assert.IsTrue(sawHungry);
+            var data = new Dictionary<string, string> { ["lugar"] = "la Cueva" };
+            Assert.AreEqual("Fui a la Cueva", Conversations.Turn(new Conversation { lineas = new[] { "Fui a {lugar}", "x" } }, 0, "o", "Ana", null, null, data));
+            Conversations.Clear();
+        }
+
+        [Test]
+        public void ClassFiltersAreRespected()
+        {
+            Conversations.Clear();
+            var conv = new Conversation { tema = "t", tono = "Neutral", claseA = "Hechicero", claseB = "Caballero", lineas = new[] { "a", "b" } };
+            var generic = new Conversation { tema = "t", tono = "Neutral", lineas = new[] { "c", "d" } };
+            Conversations.Add(new ConversationFile { conversaciones = new List<Conversation> { conv, generic } });
+            for (int i = 0; i < 20; i++) Assert.AreSame(generic, Conversations.Pick(ChatTone.Neutral, 0, "Guerrero", "Caballero", new System.Random(i)));
+            Conversations.Clear();
+        }
+    }
+}
