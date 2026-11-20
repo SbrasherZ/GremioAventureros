@@ -752,12 +752,9 @@ public partial class GuildBootstrap
             var rects = L.FootprintRects();
             if (hollow)
             {
-                foreach (var box in Furniture.GroundWallBoxes(L))
+                // Open main body colliders (walls, plinth, steps, stairs, upper floor and railing); wings stay solid.
+                foreach (var box in Furniture.OpenHouseColliderBoxes(L))
                     AddHouseBoxCollider(go, box.center, box.size);
-                // The floor stands on the plinth: the Boss walks up the door steps (each under the controller's 0.3 m step) onto it.
-                AddHouseBoxCollider(go, new Vector3(L.X, L.Plinth / 2, L.Z), new Vector3(L.W, L.Plinth, L.D));
-                foreach (var step in Furniture.DoorStepBoxes(L))
-                    AddHouseBoxCollider(go, step.center, step.size);
                 for (int i = 1; i < rects.Count; i++)
                     AddFootprintCollider(go, rects[i]);
 

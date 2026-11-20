@@ -813,5 +813,60 @@ namespace AdventurersGuild.Core.Tests
                 foreach (var go in made) Object.DestroyImmediate(go);
             }
         }
+
+        [Test]
+        public void TwoStoreyOpenHousesHaveValidStairsAndColliders()
+        {
+            foreach (District district in Enum.GetValues(typeof(District)))
+            {
+                for (int seed = 1; seed <= 8; seed++)
+                {
+                    var cottage = Furniture.Layout(seed, HomeStage.Cottage, district);
+                    foreach (var box in Furniture.OpenHouseColliderBoxes(cottage))
+                        Assert.LessOrEqual(box.center.y + box.size.y * 0.5f, cottage.Plinth + cottage.Storey + 1e-4f,
+                            $"{district} Cottage #{seed}: collider exceeds ground storey ceiling");
+
+                    foreach (var stage in new[] { HomeStage.House, HomeStage.Manor })
+                    {
+                        var L = Furniture.Layout(seed, stage, district);
+                        var steps = Furniture.StairSteps(L);
+                        Assert.IsNotEmpty(steps, $"{district} {stage} #{seed}: has stairs");
+                        float prevTop = L.Plinth;
+                        float innerMinX = L.X - L.W * 0.5f + Furniture.WallThickness;
+                        float innerMaxX = L.X + L.W * 0.5f - Furniture.WallThickness;
+                        float innerMinZ = L.Front + Furniture.WallThickness;
+                        float innerMaxZ = L.Z + L.D * 0.5f - Furniture.WallThickness;
+                        var upperFloor = Furniture.UpperFloorBoxes(L);
+
+                        for (int i = 0; i < steps.Count; i++)
+                        {
+                            var (c, s) = steps[i];
+                            float top = c.y + s.y * 0.5f;
+                            Assert.LessOrEqual(top - prevTop, 0.2f + 1e-4f, $"{district} {stage} #{seed} step {i}: rise <= 0.2 m");
+                            prevTop = top;
+                            Assert.GreaterOrEqual(c.x - s.x * 0.5f, innerMinX - 1e-4f, $"{district} {stage} #{seed} step {i}: inside left wall");
+                            Assert.LessOrEqual(c.x + s.x * 0.5f, innerMaxX + 1e-4f, $"{district} {stage} #{seed} step {i}: inside right wall");
+                            Assert.GreaterOrEqual(c.z - s.z * 0.5f, innerMinZ - 1e-4f, $"{district} {stage} #{seed} step {i}: inside front wall");
+                            Assert.LessOrEqual(c.z + s.z * 0.5f, innerMaxZ + 1e-4f, $"{district} {stage} #{seed} step {i}: inside back wall");
+
+                            foreach (var (fc, fs) in upperFloor)
+                            {
+                                bool overlapX = c.x + s.x * 0.5f > fc.x - fs.x * 0.5f + 1e-4f && c.x - s.x * 0.5f < fc.x + fs.x * 0.5f - 1e-4f;
+                                bool overlapZ = c.z + s.z * 0.5f > fc.z - fs.z * 0.5f + 1e-4f && c.z - s.z * 0.5f < fc.z + fs.z * 0.5f - 1e-4f;
+                                Assert.IsFalse(overlapX && overlapZ, $"{district} {stage} #{seed} step {i}: stairwell hole leaves step clear in x-z");
+                            }
+                        }
+                        Assert.AreEqual(L.Plinth + L.Storey, prevTop, 0.01f, $"{district} {stage} #{seed}: top step flush with upper floor");
+
+                        var backWins = new List<float>();
+                        Furniture.CollectWindows(L, 0, null, backWins, null, null);
+                        var (stairMinX, stairMaxX) = Furniture.StairSpanX(L);
+                        foreach (float wx in backWins)
+                            Assert.IsFalse(wx >= stairMinX && wx <= stairMaxX,
+                                $"{district} {stage} #{seed}: back ground window x={wx} outside stair span [{stairMinX}, {stairMaxX}]");
+                    }
+                }
+            }
+        }
     }
 }

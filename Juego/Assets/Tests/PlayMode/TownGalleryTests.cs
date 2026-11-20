@@ -195,6 +195,54 @@ public class TownGalleryTests : GuildSceneFixture
         Assert.IsEmpty(problems, string.Join("\n", problems));
     }
 
+    // An open two-storey house near the Boss, door open: from the street (both floors), from inside looking at the stair, and upstairs from the top of the stair.
+    [UnityTest, Timeout(600000)]
+    public IEnumerator CaptureAnOpenTwoStoreyHouse()
+    {
+        problems.Clear();
+        Directory.CreateDirectory(Folder);
+        var save = ScreenshotTests.FurnishedSave(7);
+        save.DayTime = Guild.TimeAt(13);
+        save.Adventurers = Enumerable.Range(0, 3).Select(i => new AdventurerData { Name = $"Vecino {i}", Class = (AdventurerClass)i, Level = 1 }).ToList();
+        save.Homes = new List<HomeData> { new HomeData { Owner = 0, Plot = 0, Stage = HomeStage.House, Seed = 5 } };
+        Saves.Json = SaveFormat.Write(save);
+        yield return BootScene();
+        var home = Game.Guild.Homes.Single();
+        var plot = Territory.PlotByPlanId(home.Plot);
+        PutBossAt(plot.Center + plot.FacingDirection * 10f + Vector3.up * 1.1f);
+        for (float t = 0; t < 5f && !Game.IsHouseOpen(home); t += Time.unscaledDeltaTime) yield return null;
+        Assert.IsTrue(Game.IsHouseOpen(home), "the house opens near the Boss");
+        var house = Game.Houses[home].house.transform;
+        var L = Furniture.Layout(home.Seed, home.Stage, plot.District);
+        PutBossAt(house.TransformPoint(L.DoorStep) + Vector3.up * 1.1f);
+        yield return null;
+        yield return Press(Key.E);
+        yield return new WaitForSeconds(0.6f);
+        PutBossAt(plot.Center + plot.FacingDirection * 25f + Vector3.up * 1.1f);
+        yield return null;
+        Time.timeScale = 0;
+        var steps = Furniture.StairSteps(L);
+        var (stairMinX, stairMaxX) = Furniture.StairSpanX(L);
+        float stairMidX = (stairMinX + stairMaxX) * 0.5f;
+        float backInnerZ = L.Z + L.D * 0.5f - Furniture.WallThickness;
+        float frontInnerZ = L.Front + Furniture.WallThickness;
+        var topStep = steps[steps.Count - 1];
+        var botStep = steps[0];
+        float climbSign = Mathf.Sign(topStep.center.x - botStep.center.x);
+
+        Scene("open_house2_street",
+            house.TransformPoint(new Vector3(L.X + 3.5f, L.Plinth + L.Storey + 0.6f, L.Front - 10.5f)),
+            house.TransformPoint(new Vector3(L.X, L.Plinth + L.Storey * 0.95f, L.Z)), 55);
+        Scene("open_house2_stairs",
+            house.TransformPoint(new Vector3(Mathf.Lerp(L.X, L.X - (stairMidX - L.X), 0.35f), L.Plinth + 1.6f, frontInnerZ + 0.9f)),
+            house.TransformPoint(new Vector3(stairMidX, L.Plinth + L.Storey * 0.45f, backInnerZ - Furniture.StairWidth * 0.5f)), 70);
+        Scene("open_house2_upstairs",
+            house.TransformPoint(new Vector3(topStep.center.x - climbSign * 0.45f, L.Plinth + L.Storey + 1.55f, backInnerZ - Furniture.StairWidth * 0.5f)),
+            house.TransformPoint(new Vector3(L.X - climbSign * L.W * 0.28f, L.Plinth + L.Storey + 1.0f, L.Front + L.D * 0.25f)), 72);
+        Time.timeScale = 1;
+        Assert.IsEmpty(problems, string.Join("\n", problems));
+    }
+
     void Scene(string name, Vector3 from, Vector3 at, float fov)
     {
         var image = Shot(name, from, at, fov, 1600, 900, null);

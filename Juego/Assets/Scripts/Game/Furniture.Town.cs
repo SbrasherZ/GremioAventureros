@@ -68,6 +68,13 @@ public static partial class Furniture
     public const float DoorHeight = 2.1f;
     public const float WallThickness = 0.2f;
     const float CeilingThickness = 0.08f;
+    public const float StairWidth = 0.9f;
+    public const float StairRise = 0.18f;
+    public const float StairTread = 0.25f;
+    public const float StairWallGap = 0.1f;
+    public const float StairRailingHeight = 0.9f;
+    public const float StairRailingColliderHeight = 1.0f;
+    const float StairArrivalGap = 1.15f;
 
     const float OuterCottageW = 8.0f, OuterCottageD = 6.0f;
     const float MiddleCottageW = 10.0f, MiddleCottageD = 7.0f;
@@ -472,6 +479,155 @@ public static partial class Furniture
             k.Beam(f.Wood, new Vector3(L.X - L.W / 2 + 0.1f, y0 + 0.3f, L.Z + s * (L.D / 2 - 0.08f)), new Vector3(L.X - L.W / 2 + 1.0f, braceTop, L.Z + s * (L.D / 2 - 0.08f)), 0.08f, 0.1f);
     }
 
+    static float StoreyJetty(HouseLayout L, int storey) =>
+        storey > 0 && L.Jetty && L.Walls == 0 && L.District != District.Noble ? 0.35f : 0f;
+
+    static int StairDirection(HouseLayout L) =>
+        L.Chimney != 0 ? -L.Chimney : (L.DoorX >= 0f ? -1 : 1);
+
+    static void StairGeometry(HouseLayout L, out int climbDir, out int steps, out float stepRise, out float botEdgeX, out float topEdgeX, out float backInnerZ)
+    {
+        climbDir = StairDirection(L);
+        steps = Mathf.CeilToInt(L.Storey / StairRise - 1e-4f);
+        stepRise = L.Storey / steps;
+        float wallInnerX = L.X + climbDir * (L.W * 0.5f - WallThickness);
+        topEdgeX = wallInnerX - climbDir * StairWallGap;
+        botEdgeX = topEdgeX - climbDir * (steps * StairTread);
+        backInnerZ = L.Z + L.D * 0.5f - WallThickness;
+    }
+
+    public static (float minX, float maxX) StairSpanX(HouseLayout L)
+    {
+        if (L.Storeys <= 1) return (0f, 0f);
+        StairGeometry(L, out _, out _, out _, out float botEdgeX, out float topEdgeX, out _);
+        return (Mathf.Min(botEdgeX, topEdgeX), Mathf.Max(botEdgeX, topEdgeX));
+    }
+
+    // Solid step boxes from the plinth floor up to the upper floor (empty for single-storey houses).
+    public static List<(Vector3 center, Vector3 size)> StairSteps(HouseLayout L)
+    {
+        var boxes = new List<(Vector3 center, Vector3 size)>();
+        if (L.Storeys <= 1) return boxes;
+        StairGeometry(L, out int climbDir, out int steps, out float stepRise, out float botEdgeX, out _, out float backInnerZ);
+        float stepZ = backInnerZ - StairWidth * 0.5f;
+        for (int i = 0; i < steps; i++)
+        {
+            float h = (i + 1) * stepRise;
+            float cx = botEdgeX + climbDir * ((i + 0.5f) * StairTread);
+            boxes.Add((new Vector3(cx, L.Plinth + h * 0.5f, stepZ), new Vector3(StairTread, h, StairWidth)));
+        }
+        return boxes;
+    }
+
+    // Up to four boxes forming the upper floor (and ground-storey ceiling) around the stairwell hole.
+    public static List<(Vector3 center, Vector3 size)> UpperFloorBoxes(HouseLayout L)
+    {
+        var boxes = new List<(Vector3 center, Vector3 size)>();
+        if (L.Storeys <= 1) return boxes;
+        float minX = L.X - L.W * 0.5f + WallThickness;
+        float maxX = L.X + L.W * 0.5f - WallThickness;
+        float minZ = L.Front - StoreyJetty(L, 1) + WallThickness;
+        float maxZ = L.Z + L.D * 0.5f - WallThickness;
+        var (holeMinX, holeMaxX) = StairSpanX(L);
+        float holeMinZ = maxZ - StairWidth - 0.1f;
+        float holeMaxZ = maxZ;
+        float cy = L.Plinth + L.Storey - CeilingThickness * 0.5f;
+
+        void AddStrip(float x0, float x1, float z0, float z1)
+        {
+            if (x1 - x0 <= 1e-4f || z1 - z0 <= 1e-4f) return;
+            boxes.Add((new Vector3((x0 + x1) * 0.5f, cy, (z0 + z1) * 0.5f), new Vector3(x1 - x0, CeilingThickness, z1 - z0)));
+        }
+
+        AddStrip(minX, maxX, minZ, holeMinZ);
+        AddStrip(minX, maxX, holeMaxZ, maxZ);
+        AddStrip(minX, holeMinX, holeMinZ, holeMaxZ);
+        AddStrip(holeMaxX, maxX, holeMinZ, holeMaxZ);
+        return boxes;
+    }
+
+    // Across the short end of the stairwell hole upstairs (over the bottom step), so nobody walks into the hole from that side.
+    static (Vector3 center, Vector3 size) StairEndRailing(HouseLayout L)
+    {
+        StairGeometry(L, out int climbDir, out _, out _, out float botEdgeX, out _, out float backInnerZ);
+        float z0 = backInnerZ - StairWidth - 0.1f;
+        return (new Vector3(botEdgeX - climbDir * 0.04f, L.Plinth + L.Storey + StairRailingColliderHeight * 0.5f, (z0 + backInnerZ) * 0.5f),
+            new Vector3(0.08f, StairRailingColliderHeight, backInnerZ - z0));
+    }
+
+    static (Vector3 center, Vector3 size) StairRailingCollider(HouseLayout L)
+    {
+        StairGeometry(L, out int climbDir, out _, out _, out float botEdgeX, out float topEdgeX, out float backInnerZ);
+        float railEndX = topEdgeX - climbDir * StairArrivalGap;
+        float railZ = backInnerZ - StairWidth - 0.1f - 0.04f;
+        float upperY = L.Plinth + L.Storey;
+        return (
+            new Vector3((botEdgeX + railEndX) * 0.5f, upperY + StairRailingColliderHeight * 0.5f, railZ),
+            new Vector3(Mathf.Abs(railEndX - botEdgeX), StairRailingColliderHeight, 0.08f)
+        );
+    }
+
+    // Every collider box of the open main body: all storeys' walls, plinth floor, door steps, and (when 2 storeys) stairs, upper floor and railing.
+    public static List<(Vector3 center, Vector3 size)> OpenHouseColliderBoxes(HouseLayout L)
+    {
+        var boxes = new List<(Vector3 center, Vector3 size)>();
+        for (int s = 0; s < L.Storeys; s++)
+            boxes.AddRange(WallBoxes(L, s));
+        boxes.Add((new Vector3(L.X, L.Plinth * 0.5f, L.Z), new Vector3(L.W, L.Plinth, L.D)));
+        boxes.AddRange(DoorStepBoxes(L));
+        if (L.Storeys > 1)
+        {
+            boxes.AddRange(StairSteps(L));
+            boxes.AddRange(UpperFloorBoxes(L));
+            boxes.Add(StairRailingCollider(L));
+            boxes.Add(StairEndRailing(L));
+        }
+        return boxes;
+    }
+
+    static void Stairs(FurnitureKit k, HouseFinishes f, HouseLayout L)
+    {
+        foreach (var step in StairSteps(L))
+            k.Box(f.Planks, step.center, step.size);
+
+        StairGeometry(L, out int climbDir, out int steps, out float stepRise, out float botEdgeX, out float topEdgeX, out float backInnerZ);
+        float sideZ = backInnerZ - StairWidth - 0.025f;
+        k.Beam(f.Frame, new Vector3(botEdgeX, L.Plinth + 0.08f, sideZ), new Vector3(topEdgeX, L.Plinth + L.Storey - 0.05f, sideZ), 0.05f, 0.14f);
+
+        // Stair handrail and posts on the room side up to the arrival opening at the top.
+        float railEndX = topEdgeX - climbDir * StairArrivalGap;
+        float endT = Mathf.Clamp01(Mathf.Abs(railEndX - botEdgeX) / (steps * StairTread));
+        float startX = botEdgeX + climbDir * 0.06f;
+        float startY = L.Plinth + stepRise;
+        float endY = L.Plinth + Mathf.Lerp(stepRise, L.Storey, endT);
+        for (int j = 0; j < 3; j++)
+        {
+            float u = j / 2f;
+            float px = Mathf.Lerp(startX, railEndX, u);
+            float py = Mathf.Lerp(startY, endY, u);
+            float postBot = py - 0.06f, postTop = py + StairRailingHeight;
+            k.Box(f.Frame, new Vector3(px, (postBot + postTop) * 0.5f, sideZ), new Vector3(0.05f, postTop - postBot, 0.05f));
+        }
+        k.Beam(f.Wood, new Vector3(startX, startY + StairRailingHeight, sideZ), new Vector3(railEndX, endY + StairRailingHeight, sideZ), 0.06f, 0.06f);
+
+        // Upstairs railing along the open long side of the stairwell hole, leaving the arrival end open.
+        float railZ = backInnerZ - StairWidth - 0.1f - 0.04f;
+        float upperY = L.Plinth + L.Storey;
+        float railLen = Mathf.Abs(railEndX - botEdgeX);
+        float railMidX = (botEdgeX + railEndX) * 0.5f;
+        for (int j = 0; j < 4; j++)
+        {
+            float px = Mathf.Lerp(botEdgeX + climbDir * 0.03f, railEndX - climbDir * 0.03f, j / 3f);
+            k.Box(f.Frame, new Vector3(px, upperY + StairRailingHeight * 0.5f, railZ), new Vector3(0.06f, StairRailingHeight, 0.06f));
+        }
+        k.Box(f.Wood, new Vector3(railMidX, upperY + StairRailingHeight - 0.03f, railZ), new Vector3(railLen, 0.06f, 0.08f));
+        k.Box(f.Wood, new Vector3(railMidX, upperY + StairRailingHeight * 0.5f, railZ), new Vector3(railLen, 0.04f, 0.04f));
+        var end = StairEndRailing(L);
+        k.Box(f.Frame, new Vector3(end.center.x, upperY + StairRailingHeight * 0.5f, backInnerZ - 0.05f), new Vector3(0.06f, StairRailingHeight, 0.06f));
+        k.Box(f.Wood, new Vector3(end.center.x, upperY + StairRailingHeight - 0.03f, end.center.z), new Vector3(0.08f, 0.06f, end.size.z));
+        k.Box(f.Wood, new Vector3(end.center.x, upperY + StairRailingHeight * 0.5f, end.center.z), new Vector3(0.04f, 0.04f, end.size.z));
+    }
+
     static void Finished(FurnitureKit k, HouseFinishes f, HouseLayout L, bool open)
     {
         Foundation(k, f, L, false);
@@ -480,18 +636,27 @@ public static partial class Furniture
         for (int s = 0; s < L.Storeys; s++)
         {
             bool upper = s > 0;
-            // shortcut: only the ground storey of the main body is hollow; stairs and upper rooms come in step 2.
-            bool hollow = open && !upper;
-            float jetty = upper && L.Jetty && L.Walls == 0 && !noble ? 0.35f : 0;
+            float jetty = StoreyJetty(L, s);
             var wall = upper ? f.Upper : f.Wall;
             var center = new Vector3(L.X, y + L.Storey / 2, L.Z - jetty / 2);
             var size = new Vector3(L.W, L.Storey, L.D + jetty);
-            if (hollow)
+            if (open)
             {
-                foreach (var box in GroundWallBoxes(L))
+                foreach (var box in WallBoxes(L, s))
                     k.Box(wall, box.center, box.size);
-                k.Box(f.Planks, new Vector3(L.X, L.Plinth + 0.02f, L.Z), new Vector3(L.W - 2f * WallThickness, 0.04f, L.D - 2f * WallThickness));
-                k.Box(f.Planks, new Vector3(L.X, L.Plinth + L.Storey - CeilingThickness * 0.5f, L.Z), new Vector3(L.W - 2f * WallThickness, CeilingThickness, L.D - 2f * WallThickness));
+                if (s == 0)
+                    k.Box(f.Planks, new Vector3(L.X, L.Plinth + 0.02f, L.Z), new Vector3(L.W - 2f * WallThickness, 0.04f, L.D - 2f * WallThickness));
+                if (s == 0 && L.Storeys > 1)
+                {
+                    foreach (var box in UpperFloorBoxes(L))
+                        k.Box(f.Planks, box.center, box.size);
+                }
+                else
+                {
+                    float ceilMinZ = L.Front - jetty + WallThickness, ceilMaxZ = L.Z + L.D * 0.5f - WallThickness;
+                    k.Box(f.Planks, new Vector3(L.X, y + L.Storey - CeilingThickness * 0.5f, (ceilMinZ + ceilMaxZ) * 0.5f),
+                        new Vector3(L.W - 2f * WallThickness, CeilingThickness, ceilMaxZ - ceilMinZ));
+                }
             }
             else
             {
@@ -500,11 +665,12 @@ public static partial class Furniture
             if (jetty > 0) for (float x = -L.W / 2 + 0.3f; x < L.W / 2; x += 0.6f) k.Box(f.Frame, new Vector3(L.X + x, y - 0.06f, L.Front - jetty / 2), new Vector3(0.12f, 0.12f, jetty + 0.1f));
             bool timber = !noble && (upper ? L.Walls != 1 : L.Walls == 0);
             bool quoins = noble || (L.Walls == 2 && !upper);
-            Trim(k, f, L, center, size, timber, quoins, hollow);
-            Openings(k, f, L, y, s, center.z - size.z / 2, center.z + size.z / 2, !hollow);
+            Trim(k, f, L, center, size, timber, quoins, open, s);
+            Openings(k, f, L, y, s, center.z - size.z / 2, center.z + size.z / 2, !open);
             y += L.Storey;
         }
-        float spanZ = L.D / 2 + (L.Storeys > 1 && L.Jetty && L.Walls == 0 && !noble ? 0.175f : 0);
+        if (open && L.Storeys > 1) Stairs(k, f, L);
+        float spanZ = L.D / 2 + StoreyJetty(L, L.Storeys - 1) * 0.5f;
         float roofZ = L.Z - (spanZ - L.D / 2);
         float ridgeY = Roof(k, f, L, new Vector3(L.X, L.WallTop, roofZ), L.W / 2, spanZ, L.Roof, L.Pitch, L.Walls == 1 ? f.Wall : f.Upper);
         if (L.WingW > 0)
@@ -536,7 +702,9 @@ public static partial class Furniture
         {
             float x = L.Roof == 1 ? L.X + L.Chimney * 0.55f : L.X + L.Chimney * (L.W / 2 - 0.5f);
             float z = L.Roof == 1 ? L.Z + L.D * 0.22f : L.Z + L.D * 0.12f;
-            k.Box(f.Stone, new Vector3(x, (L.WallTop - 0.4f + ridgeY + 0.7f) / 2, z), new Vector3(0.6f, ridgeY + 1.1f - L.WallTop, 0.6f));
+            float chimneyBottom = open ? L.WallTop : L.WallTop - 0.4f;
+            float chimneyTop = ridgeY + 0.7f;
+            k.Box(f.Stone, new Vector3(x, (chimneyBottom + chimneyTop) * 0.5f, z), new Vector3(0.6f, chimneyTop - chimneyBottom, 0.6f));
             k.Box(f.Stone, new Vector3(x, ridgeY + 0.76f, z), new Vector3(0.74f, 0.12f, 0.74f));
             k.Box(k.S.Soot, new Vector3(x, ridgeY + 0.83f, z), new Vector3(0.36f, 0.03f, 0.36f));
         }
@@ -554,18 +722,19 @@ public static partial class Furniture
         );
     }
 
-    // Window coordinates on the ground storey of the main body, shared between Openings, GroundWallBoxes and Trim.
-    static void CollectGroundWindows(HouseLayout L, List<float> frontXs, List<float> backXs, List<float> leftZs, List<float> rightZs)
+    // Window coordinates on a storey of the main body, shared between Openings, WallBoxes and Trim.
+    public static void CollectWindows(HouseLayout L, int storey, List<float> frontXs, List<float> backXs, List<float> leftZs, List<float> rightZs)
     {
         bool noble = L.District == District.Noble;
         var (_, ww, _, spacing) = WindowMetrics(L.District);
         int n = Mathf.Max(1, Mathf.FloorToInt((L.W - 0.8f) / spacing));
         float doorClear = L.ColumnedEntrance ? 1.85f : 1.45f;
+        var (stairMinX, stairMaxX) = L.Storeys > 1 && storey == 0 ? StairSpanX(L) : (0f, 0f);
         for (int i = 0; i < n; i++)
         {
             float x = L.X - L.W / 2 + L.W * (i + 0.5f) / n;
-            bool frontFree = Mathf.Abs(x - (L.X + L.DoorX)) >= doorClear;
-            if (frontFree && L.FrontWings != 0)
+            bool frontFree = storey > 0 || Mathf.Abs(x - (L.X + L.DoorX)) >= doorClear;
+            if (frontFree && storey == 0 && L.FrontWings != 0)
             {
                 foreach (float s in L.FrontWings == 2 ? new[] { -1f, 1f } : new[] { (float)L.FrontWings })
                 {
@@ -574,13 +743,18 @@ public static partial class Furniture
                 }
             }
             if (frontFree) frontXs?.Add(x);
-            if (noble || i % 2 == 0) backXs?.Add(x);
+            if (noble || i % 2 == 0)
+            {
+                bool blockedByStair = L.Storeys > 1 && storey == 0 && x + ww * 0.5f > stairMinX && x - ww * 0.5f < stairMaxX;
+                if (!blockedByStair) backXs?.Add(x);
+            }
         }
-        float front = L.Front, lenZ = L.D;
+        float front = L.Front - StoreyJetty(L, storey), lenZ = L.D + StoreyJetty(L, storey);
         int sideCount = noble ? Mathf.Max(2, Mathf.FloorToInt((lenZ - 0.8f) / spacing)) : (lenZ >= 7.5f ? 2 : 1);
         foreach (float side in new[] { -1f, 1f })
         {
-            if (L.WingW > 0 && side == L.WingSide) continue;
+            if (L.WingW > 0 && side == L.WingSide && storey == 0) continue;
+            if (L.Chimney == side && storey > 0 && L.Roof != 1) continue;
             var target = side < 0 ? leftZs : rightZs;
             if (target == null) continue;
             for (int i = 0; i < sideCount; i++)
@@ -588,13 +762,13 @@ public static partial class Furniture
         }
     }
 
-    // Builds the hollow ground-storey wall boxes (shared between mesh generation and wall colliders).
-    public static List<(Vector3 center, Vector3 size)> GroundWallBoxes(HouseLayout L)
+    // Builds one storey's hollow wall boxes (shared between mesh generation and wall colliders).
+    public static List<(Vector3 center, Vector3 size)> WallBoxes(HouseLayout L, int storey)
     {
         var boxes = new List<(Vector3 center, Vector3 size)>();
-        float y0 = L.Plinth, y1 = L.Plinth + L.Storey;
+        float y0 = L.Plinth + storey * L.Storey, y1 = y0 + L.Storey;
         float left = L.X - L.W * 0.5f, right = L.X + L.W * 0.5f;
-        float front = L.Front, back = L.Z + L.D * 0.5f;
+        float front = L.Front - StoreyJetty(L, storey), back = L.Z + L.D * 0.5f;
         var (sillOffset, ww, wh, _) = WindowMetrics(L.District);
         float sill = y0 + sillOffset, winTop = sill + wh;
 
@@ -602,22 +776,28 @@ public static partial class Furniture
         var backXs = new List<float>();
         var leftZs = new List<float>();
         var rightZs = new List<float>();
-        CollectGroundWindows(L, frontXs, backXs, leftZs, rightZs);
-
-        float doorCenterX = L.X + L.DoorX;
-        float doorMinX = doorCenterX - DoorWidth * 0.5f, doorMaxX = doorCenterX + DoorWidth * 0.5f;
-        var frontLeftWins = new List<float>();
-        var frontRightWins = new List<float>();
-        foreach (float wx in frontXs)
-        {
-            if (wx < doorCenterX) frontLeftWins.Add(wx);
-            else frontRightWins.Add(wx);
-        }
+        CollectWindows(L, storey, frontXs, backXs, leftZs, rightZs);
 
         float frontZ = front + WallThickness * 0.5f;
-        AddWallSegment(boxes, true, frontZ, left, doorMinX, y0, y1, sill, winTop, frontLeftWins, ww);
-        AddWallBox(boxes, true, frontZ, doorMinX, doorMaxX, y0 + DoorHeight, y1);
-        AddWallSegment(boxes, true, frontZ, doorMaxX, right, y0, y1, sill, winTop, frontRightWins, ww);
+        if (storey == 0)
+        {
+            float doorCenterX = L.X + L.DoorX;
+            float doorMinX = doorCenterX - DoorWidth * 0.5f, doorMaxX = doorCenterX + DoorWidth * 0.5f;
+            var frontLeftWins = new List<float>();
+            var frontRightWins = new List<float>();
+            foreach (float wx in frontXs)
+            {
+                if (wx < doorCenterX) frontLeftWins.Add(wx);
+                else frontRightWins.Add(wx);
+            }
+            AddWallSegment(boxes, true, frontZ, left, doorMinX, y0, y1, sill, winTop, frontLeftWins, ww);
+            AddWallBox(boxes, true, frontZ, doorMinX, doorMaxX, y0 + DoorHeight, y1);
+            AddWallSegment(boxes, true, frontZ, doorMaxX, right, y0, y1, sill, winTop, frontRightWins, ww);
+        }
+        else
+        {
+            AddWallSegment(boxes, true, frontZ, left, right, y0, y1, sill, winTop, frontXs, ww);
+        }
 
         AddWallSegment(boxes, true, back - WallThickness * 0.5f, left, right, y0, y1, sill, winTop, backXs, ww);
 
@@ -662,7 +842,7 @@ public static partial class Furniture
     }
 
     // Corner posts and plates on every body; on timber-frame plaster, studs and braces; on stone or noble walls, corner quoins and stone trim.
-    static void Trim(FurnitureKit k, HouseFinishes f, HouseLayout L, Vector3 c, Vector3 size, bool timber, bool quoins, bool hollow = false)
+    static void Trim(FurnitureKit k, HouseFinishes f, HouseLayout L, Vector3 c, Vector3 size, bool timber, bool quoins, bool hollow = false, int storey = 0)
     {
         float hx = size.x / 2, hz = size.z / 2, y0 = c.y - size.y / 2, y1 = c.y + size.y / 2;
         foreach (float sx in new[] { -1f, 1f })
@@ -677,13 +857,14 @@ public static partial class Furniture
                     }
                 else k.Box(f.Frame, new Vector3(c.x + sx * (hx - 0.07f), c.y, c.z + sz * (hz - 0.07f)), new Vector3(0.18f, size.y, 0.18f));
             }
+        bool hasDoor = storey == 0;
         float doorMinX = L.X + L.DoorX - DoorWidth * 0.5f, doorMaxX = L.X + L.DoorX + DoorWidth * 0.5f;
         if (quoins)
         {
             if (L.District == District.Noble)
             {
                 if (hollow)
-                    PerimeterPlates(k, f.Quoin, c, size, y0 + 0.07f, y1 - 0.07f, 0.14f, 0.04f, doorMinX, doorMaxX);
+                    PerimeterPlates(k, f.Quoin, c, size, y0 + 0.07f, y1 - 0.07f, 0.14f, 0.04f, hasDoor, doorMinX, doorMaxX);
                 else
                 {
                     k.Box(f.Quoin, new Vector3(c.x, y0 + 0.07f, c.z), new Vector3(size.x + 0.08f, 0.14f, size.z + 0.08f));
@@ -693,7 +874,7 @@ public static partial class Furniture
             return;
         }
         if (hollow)
-            PerimeterPlates(k, f.Frame, c, size, y0 + 0.08f, y1 - 0.08f, 0.16f, 0.02f, doorMinX, doorMaxX);
+            PerimeterPlates(k, f.Frame, c, size, y0 + 0.08f, y1 - 0.08f, 0.16f, 0.02f, hasDoor, doorMinX, doorMaxX);
         else
         {
             k.Box(f.Frame, new Vector3(c.x, y0 + 0.08f, c.z), new Vector3(size.x + 0.04f, 0.16f, size.z + 0.04f));
@@ -706,13 +887,13 @@ public static partial class Furniture
         {
             frontWins = new List<float>();
             backWins = new List<float>();
-            CollectGroundWindows(L, frontWins, backWins, null, null);
+            CollectWindows(L, storey, frontWins, backWins, null, null);
             (_, ww, _, _) = WindowMetrics(L.District);
         }
-        bool OverlapsOpening(float x0, float x1, List<float> wins, bool hasDoor)
+        bool OverlapsOpening(float x0, float x1, List<float> wins, bool checkDoor)
         {
             if (!hollow) return false;
-            if (hasDoor && x1 > doorMinX && x0 < doorMaxX) return true;
+            if (checkDoor && x1 > doorMinX && x0 < doorMaxX) return true;
             foreach (float wx in wins)
                 if (x1 > wx - ww * 0.5f && x0 < wx + ww * 0.5f) return true;
             return false;
@@ -721,23 +902,24 @@ public static partial class Furniture
         foreach (float sz in new[] { -1f, 1f })
         {
             var faceWins = sz < 0 ? frontWins : backWins;
+            bool checkDoor = hasDoor && sz < 0;
             int bays = Mathf.Max(2, Mathf.RoundToInt(size.x / 1.3f));
             for (int i = 1; i < bays; i++)
             {
                 float x = c.x - hx + size.x * i / bays;
-                if (!OverlapsOpening(x - 0.07f, x + 0.07f, faceWins, sz < 0))
+                if (!OverlapsOpening(x - 0.07f, x + 0.07f, faceWins, checkDoor))
                     k.Box(f.Frame, new Vector3(x, c.y, c.z + sz * (hz + 0.015f)), new Vector3(0.14f, size.y - 0.2f, 0.04f));
                 if (k.Chance(0.35f))
                 {
                     float nx = c.x - hx + size.x * (i + (k.Chance(0.5f) ? 1 : -1)) / bays;
-                    if (!OverlapsOpening(Mathf.Min(x, nx) - 0.06f, Mathf.Max(x, nx) + 0.06f, faceWins, sz < 0))
+                    if (!OverlapsOpening(Mathf.Min(x, nx) - 0.06f, Mathf.Max(x, nx) + 0.06f, faceWins, checkDoor))
                         k.Beam(f.Frame, new Vector3(x, y0 + 0.16f, c.z + sz * (hz + 0.02f)), new Vector3(nx, y1 - 0.16f, c.z + sz * (hz + 0.02f)), 0.03f, 0.12f);
                 }
             }
         }
     }
 
-    static void PerimeterPlates(FurnitureKit k, Finish mat, Vector3 c, Vector3 size, float botY, float topY, float plateH, float overhang, float doorMinX, float doorMaxX)
+    static void PerimeterPlates(FurnitureKit k, Finish mat, Vector3 c, Vector3 size, float botY, float topY, float plateH, float overhang, bool hasDoor, float doorMinX, float doorMaxX)
     {
         float hx = size.x * 0.5f, hz = size.z * 0.5f;
         float thick = WallThickness + overhang;
@@ -748,60 +930,42 @@ public static partial class Furniture
         float rightX = c.x + hx + overhang * 0.5f - thick * 0.5f;
         float sideD = size.z - 2f * WallThickness;
         float minX = c.x - hx - overhang, maxX = c.x + hx + overhang;
-        // Top plate runs all around; bottom plate leaves the doorway threshold open.
-        k.Box(mat, new Vector3(c.x, topY, frontZ), new Vector3(fullW, plateH, thick));
+        // Top plate runs all around; bottom plate leaves the ground-storey doorway threshold open.
+        foreach (float y in hasDoor ? new[] { topY } : new[] { botY, topY })
+            k.Box(mat, new Vector3(c.x, y, frontZ), new Vector3(fullW, plateH, thick));
         foreach (float y in new[] { botY, topY })
         {
             k.Box(mat, new Vector3(c.x, y, backZ), new Vector3(fullW, plateH, thick));
             k.Box(mat, new Vector3(leftX, y, c.z), new Vector3(thick, plateH, sideD));
             k.Box(mat, new Vector3(rightX, y, c.z), new Vector3(thick, plateH, sideD));
         }
-        float leftSpan = doorMinX - minX;
-        if (leftSpan > 1e-3f) k.Box(mat, new Vector3((minX + doorMinX) * 0.5f, botY, frontZ), new Vector3(leftSpan, plateH, thick));
-        float rightSpan = maxX - doorMaxX;
-        if (rightSpan > 1e-3f) k.Box(mat, new Vector3((doorMaxX + maxX) * 0.5f, botY, frontZ), new Vector3(rightSpan, plateH, thick));
+        if (hasDoor)
+        {
+            float leftSpan = doorMinX - minX;
+            if (leftSpan > 1e-3f) k.Box(mat, new Vector3((minX + doorMinX) * 0.5f, botY, frontZ), new Vector3(leftSpan, plateH, thick));
+            float rightSpan = maxX - doorMaxX;
+            if (rightSpan > 1e-3f) k.Box(mat, new Vector3((doorMaxX + maxX) * 0.5f, botY, frontZ), new Vector3(rightSpan, plateH, thick));
+        }
     }
 
     // Windows on all four walls of one storey (the door's bay left free on the ground floor's front).
     static void Openings(FurnitureKit k, HouseFinishes f, HouseLayout L, float y, int storey, float front, float back, bool pane = true)
     {
-        bool noble = L.District == District.Noble;
-        var (sillOffset, ww, wh, spacing) = WindowMetrics(L.District);
+        var (sillOffset, ww, wh, _) = WindowMetrics(L.District);
         float sill = y + sillOffset;
-        int n = Mathf.Max(1, Mathf.FloorToInt((L.W - 0.8f) / spacing));
-        float doorClear = L.ColumnedEntrance ? 1.85f : 1.45f;
-        for (int i = 0; i < n; i++)
-        {
-            float x = L.X - L.W / 2 + L.W * (i + 0.5f) / n;
-            foreach (float face in new[] { -1f, 1f })
-            {
-                if (face < 0 && storey == 0 && Mathf.Abs(x - (L.X + L.DoorX)) < doorClear) continue;
-                if (face < 0 && storey == 0 && L.FrontWings != 0)
-                {
-                    bool covered = false;
-                    foreach (float s in L.FrontWings == 2 ? new[] { -1f, 1f } : new[] { (float)L.FrontWings })
-                    {
-                        float wingCx = L.X + s * (L.W / 2 - L.FrontWingW / 2);
-                        if (Mathf.Abs(x - wingCx) < L.FrontWingW / 2 + ww * 0.6f) covered = true;
-                    }
-                    if (covered) continue;
-                }
-                if (face > 0 && !noble && i % 2 == 1) continue; // fewer at the back unless noble
-                Window(k, f, L, new Vector3(x, sill, face < 0 ? front : back), face < 0 ? 0 : 180, ww, wh, storey == 0 && face < 0 && L.FlowerBoxes, pane);
-            }
-        }
-        float lenZ = back - front;
-        int sideCount = noble ? Mathf.Max(2, Mathf.FloorToInt((lenZ - 0.8f) / spacing)) : (lenZ >= 7.5f ? 2 : 1);
-        foreach (float side in new[] { -1f, 1f })
-        {
-            if (L.WingW > 0 && side == L.WingSide && storey == 0) continue;
-            if (L.Chimney == side && storey > 0 && L.Roof != 1) continue;
-            for (int i = 0; i < sideCount; i++)
-            {
-                float sz = front + lenZ * (i + 0.5f) / sideCount;
-                Window(k, f, L, new Vector3(L.X + side * L.W / 2, sill, sz), side < 0 ? 90 : -90, ww, wh, false, pane);
-            }
-        }
+        var frontXs = new List<float>();
+        var backXs = new List<float>();
+        var leftZs = new List<float>();
+        var rightZs = new List<float>();
+        CollectWindows(L, storey, frontXs, backXs, leftZs, rightZs);
+        foreach (float x in frontXs)
+            Window(k, f, L, new Vector3(x, sill, front), 0, ww, wh, storey == 0 && L.FlowerBoxes, pane);
+        foreach (float x in backXs)
+            Window(k, f, L, new Vector3(x, sill, back), 180, ww, wh, false, pane);
+        foreach (float sz in leftZs)
+            Window(k, f, L, new Vector3(L.X - L.W / 2, sill, sz), 90, ww, wh, false, pane);
+        foreach (float sz in rightZs)
+            Window(k, f, L, new Vector3(L.X + L.W / 2, sill, sz), -90, ww, wh, false, pane);
     }
 
     static void WingWindows(FurnitureKit k, HouseFinishes f, HouseLayout L, Vector3 c)
