@@ -6,6 +6,15 @@ Actualizado: 2026-11-19. Es el punto de partida para retomar en una conversació
 
 > **Lo que sigue (pedido del autor, 2026-11-19 a la tarde): interfaz jugable**, plan y orden en [borradores/interfaz_jugable.md](borradores/interfaz_jugable.md). Hechos a mano, sin probar en suite: botón dorado clickeable y «Partir» en el mapa del portón (`GuildBootstrap.Gate.cs`); cartel de casa por encima del cerco; figura completa hasta 80 m y silueta hasta 160 m (`AdventurerNpc.cs`, pruebas `PopulationTests` y `NightGalleryTests` ajustadas).
 
+## Mazmorras más largas, caverna gigante y sigilo (2026-11-20, encargos 78 a 81)
+Decisión en `DECISIONES.md` («Mazmorras más largas, cavernas gigantes y sigilo»). agy Hydrogen; diffs revisados.
+- **78** Galerías vacías (2 a 4) entre salas de la ruta principal, espaciados más largos, 15 % de pasillos de 6 a 10 m, mapa hasta 600 celdas. Recorrido boca → jefe: de 200–540 m a 240–930 m (previsualizador).
+- **79** Caverna gigante en el 20 % de las cuevas de columna, serpiente, ramificada o caverna (unas 1 de cada 6 en total): radio 30 a 45 m, techo 18 a 30 m, columnas, estalagmitas, lago a veces. Salas de combate grandes (×1,8) el 15 %.
+- **80** Sigilo: los enemigos en reposo miran hacia cualquier lado (antes, todos hacia la boca); columnas en salas de combate y del jefe; roca que tapa la vista en el 60 % de las entradas; lazos 30 % → 50 %.
+- **81** Prueba de captura `CaptureGiantCavernAndStealthEntrance` → `Juego/Logs/screenshots/cueva/`.
+- Pruebas: CaveTests 8/8 y OutingCaveTests 25/25 en verde. Tres pruebas ajustadas por las cuevas más largas o con columnas: flujo sin tope de 70 celdas para la sala secreta, el goblin oye al jugador correr hacia su espalda, y la regla de columnas excluye las salas muy chicas. `GuildSimulationTests.GuildRunsADayAndANightAndTheLoopKeepsMoving` falla («Lyra stuck in Strolling»), del pueblo, también en la corrida de «charlas».
+- Sin verificar: tiempo de armado de una caverna gigante; la niebla (0,06) oscurece a unos 30 m y puede achicar la sensación de tamaño; manchas planas naranjas en el piso en las capturas (¿biomas?).
+
 ## Parcelas, obras y casas (2026-11-19, encargos 65 en adelante, lo más nuevo)
 Decisiones del autor en `DECISIONES.md` (filas «Compra de parcela en el mostrador», «Materiales y obreros», «Etapas y tamaño de las casas», «Mejoras de los NPC»).
 - **65 Parcela en el mostrador** (agy Hydrogen, diff revisado; en verde). El NPC con dinero va al mostrador («pidiendo una parcela», al lado de la fila de grupos); E abre la nota: Vender (E), Que pida otra (R), Cancelar (Q, 2 días sin volver a pedir); sin respuesta en 180 s se va (1 día). Un pedido a la vez; la nota del grupo va primero. No se guarda (comentario `shortcut:`). Pruebas nuevas en `TownPlayTests`. Los viewers siguen comprando con `!parcela`.

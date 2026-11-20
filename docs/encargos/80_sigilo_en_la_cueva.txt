@@ -1,0 +1,19 @@
+Task 80: stealth in caves. Enemies should not see the player the moment the player reaches a chamber.
+
+Read CLAUDE.md first. Use your own file read, search and edit tools; the only shell commands allowed are rg, grep, ls, cat and git status/diff, each alone with no pipes, no redirection and no chaining. Do NOT run Unity, tests, dotnet, or git add/commit. Do not read Cave.cs whole (7400 lines): search by name. Tasks 78 and 79 (gallery chambers, wide passages, giant caverns with pillars, CaveChamber.Giant) are done; keep their work.
+
+Cause found: Juego/Assets/Scripts/Game/ArenaBootstrap.cs Spawn(EnemySpec, Vector3, bool) (around line 833) makes every enemy face the player at spawn. In caves the player is at the mouth, so every dormant enemy watches the way in. Chambers are also small and passages enter them straight, so the whole chamber is in sight at once.
+
+1. Resting facing (Game). Add an optional yaw parameter to ArenaBootstrap.Spawn (default keeps today's behaviour for the arena and all other callers). In SpawnCaveChamberEnemies (Game/ArenaBootstrap.Cave.cs around lines 267-315) pass a seeded random yaw from roomRng (0 to 360) for every enemy, the boss included. Scanning already oscillates around the yaw stored by SetDormant.
+
+2. Pillars in combat chambers (Core, Cave.cs). After smoothing, next to where PlaceBreakdownBoulders is called in GenerateOnce, every Combat chamber that is not Giant gets CombatMinPillars = 1 to CombatMaxPillars = 3 round rock blobs of radius 1 cell (CombatPillarRadius = 1), placed between the combat clear square (CaveTuning.CombatMinClearSquare) and the chamber wall, not on a passage mouth, each undone if ChamberRemainsConnected fails or if it would make a passage centre cell rock. Boss chambers get the same with BossMinPillars = 2 to BossMaxPillars = 4.
+
+3. Entrance screens (Core). For each spine passage whose To chamber is Combat or Boss, with EntranceScreenChance = 0.60, place one rock blob of radius 1 or 2 cells inside the To chamber, 2 to 4 cells past the point where the passage centre line enters the chamber, shifted 1 cell to one side of the centre line, so the walker steps around it and the straight line from the passage into the chamber centre is blocked. Same safety rules as in point 2 (connectivity, clear square, never on a passage centre cell, never on the chamber centre). Do this before EnforceFinalConnectivityAndBossRule.
+
+4. More loops: ExtraLoopChance 0.30 -> 0.50, so a second way into a chamber appears more often.
+
+5. Tests. In Juego/Assets/Tests/CaveTests.cs add one EditMode test: over 150 seeds with F and C plans (copy how nearby tests build them), (a) at least 90 percent of non-giant Combat chambers have at least one Rock cell lying within 0.8 times their Radius of the centre; (b) for spine passages into Combat chambers, from the passage centre-line cell 3 cells before it enters the chamber, CaveNav.ClearLine to the chamber centre is false in at least 30 percent of cases. Keep all existing tests unchanged; if an existing test breaks because of the yaw change, tell me which and why instead of changing it. In Juego/Assets/Tests/PlayMode/OutingCaveTests.cs, check that tests placing enemies use PlaceAt with explicit yaw and are unaffected; do not edit them.
+
+After changing any signature, search all usages and fix them. Files you may touch: Cave.cs, ArenaBootstrap.cs, ArenaBootstrap.Cave.cs, CaveTests.cs.
+
+Final report (short): what changed per file, every constant added or changed with old and new value, and anything you are unsure about.

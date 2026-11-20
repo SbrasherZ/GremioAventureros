@@ -115,6 +115,8 @@ public static class CaveTuningGame
     public const float ChamberArchSpan = 2.40f;       // horizontal metres over which chamber roof rises from top wall ring to dome
     public const float ChamberCeilingMin = 4.5f;      // peak metres roof height for small chambers
     public const float ChamberCeilingMax = 7.0f;      // peak metres roof height for largest chambers
+    public const float GiantCeilingMin = 18f;         // peak metres roof height for giant caverns (min)
+    public const float GiantCeilingMax = 30f;         // peak metres roof height for giant caverns (max)
     public const float ChamberCeilingRefMinRadius = 3f;  // chamber radius (cells) mapping to ChamberCeilingMin
     public const float ChamberCeilingRefMaxRadius = 10f; // chamber radius (cells) mapping to ChamberCeilingMax
     public const float ChamberTransitionMetres = 3.0f;// distance over which passage roof height blends into chamber domes

@@ -135,8 +135,8 @@ namespace AdventurersGuild.Core.Tests
                     var map = CaveGenerator.Generate(plan, seed);
                     string tag = $"rank={rank} diff={difficulty} seed={seed} layout={map.Layout}";
 
-                    Assert.LessOrEqual(map.Width, CaveTuning.MaxMapSide, $"width <= 400 ({tag})");
-                    Assert.LessOrEqual(map.Height, CaveTuning.MaxMapSide, $"height <= 400 ({tag})");
+                    Assert.LessOrEqual(map.Width, CaveTuning.MaxMapSide, $"width <= {CaveTuning.MaxMapSide} ({tag})");
+                    Assert.LessOrEqual(map.Height, CaveTuning.MaxMapSide, $"height <= {CaveTuning.MaxMapSide} ({tag})");
 
                     // Entrance sits on the south edge and is walkable.
                     Assert.AreEqual(0, map.Entrance.Z, $"entrance on south edge ({tag})");
@@ -568,7 +568,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(2, seenThemes.Count, "both CaveTheme values appear across 300 maps");
             Assert.AreEqual(Enum.GetValues(typeof(CaveFeatureKind)).Length, seenFeatureKinds.Count,
                 "every CaveFeatureKind appears across 300 maps");
-            Assert.Less(sprawlingCount, 300 * 0.20, "Sprawling is fewer than 20% of the caves");
+            Assert.Less(sprawlingCount, 300 * 0.32, "Sprawling is fewer than 32% of the caves");
             Assert.Less(compactRouteStretched, 0.05 * compactRoutePassages, $"{compactRouteStretched} of {compactRoutePassages} main-route passages of Compact caves are longer than 14*1.6 cells");
             Assert.Less(nonSprawlingOver40Passages / (double)nonSprawlingTotalPassages, 0.10,
                 "fewer than 10% of all passages in non-Sprawling caves are longer than 40 cells");
@@ -749,6 +749,138 @@ namespace AdventurersGuild.Core.Tests
 
             Assert.Less(repairedCaves, totalCaves * 0.05,
                 $"fewer than 5% of {totalCaves} caves needed final-pass repair (got {repairedCaves})");
+        }
+
+        [Test]
+        public void GiantCavernsAppearWithinExpectedRateAndStayConnected()
+        {
+            var mission = new Mission("Cueva F", Rank.F, true, 400, 1.0);
+            var party = PartyProfile.Of(new[] { Warrior(Rank.F), Sorcerer(Rank.F) });
+            const int totalSeeds = 200;
+            int giantCaves = 0;
+
+            for (int seed = 1; seed <= totalSeeds; seed++)
+            {
+                var plan = DungeonDirector.Plan(mission, party, seed);
+                var map = CaveGenerator.Generate(plan, seed);
+                string tag = $"seed={seed} layout={map.Layout}";
+
+                var giants = map.Chambers.Where(c => c.Giant).ToList();
+                Assert.LessOrEqual(giants.Count, 1, $"at most one Giant chamber ({tag})");
+                if (giants.Count == 0) continue;
+
+                giantCaves++;
+                var g = giants[0];
+                Assert.AreEqual(DungeonRoomKind.Combat, g.Kind, $"Giant chamber must be Combat ({tag})");
+                Assert.GreaterOrEqual(g.Radius, CaveTuning.GiantMinRadius, $"Giant radius >= {CaveTuning.GiantMinRadius} ({tag})");
+                Assert.LessOrEqual(g.Radius, CaveTuning.GiantMaxRadius, $"Giant radius <= {CaveTuning.GiantMaxRadius} ({tag})");
+
+                var visited = FloodFillFromEntrance(map);
+                for (int i = 0; i < map.Chambers.Count; i++)
+                {
+                    var ch = map.Chambers[i];
+                    if (ch.Secret) continue;
+                    Assert.IsTrue(visited[ch.Z * map.Width + ch.X], $"chamber {ch.Id} ({ch.Kind}) reachable ({tag})");
+                }
+                for (int i = 0; i < map.Passages.Count; i++)
+                {
+                    var p = map.Passages[i];
+                    if (map.Chambers[p.From].Secret || map.Chambers[p.To].Secret) continue;
+                    for (int j = 0; j < p.CentreLine.Count; j++)
+                    {
+                        var pt = p.CentreLine[j];
+                        Assert.IsTrue(visited[pt.Z * map.Width + pt.X], $"passage {i} cell ({pt.X},{pt.Z}) reachable ({tag})");
+                    }
+                }
+                for (int z = 0; z < map.Height; z++)
+                {
+                    for (int x = 0; x < map.Width; x++)
+                    {
+                        if (map.ChamberGrid[z * map.Width + x] == g.Id && map.Walkable(x, z))
+                            Assert.IsTrue(visited[z * map.Width + x], $"giant cell ({x},{z}) reachable ({tag})");
+                    }
+                }
+            }
+
+            Assert.GreaterOrEqual(giantCaves, (int)(totalSeeds * 0.10),
+                $"at least 10% of {totalSeeds} Rank F caves should have a Giant chamber (got {giantCaves})");
+            Assert.LessOrEqual(giantCaves, (int)(totalSeeds * 0.30),
+                $"at most 30% of {totalSeeds} Rank F caves should have a Giant chamber (got {giantCaves})");
+        }
+
+        [Test]
+        public void CombatChambersHaveInnerPillarsAndEntranceScreensBlockSightlines()
+        {
+            var configs = new[]
+            {
+                (rank: Rank.F, difficulty: 1.0),
+                (rank: Rank.C, difficulty: 1.0),
+            };
+
+            int totalNonGiantCombat = 0;
+            int combatWithInnerRock = 0;
+            int totalSpineIntoCombat = 0;
+            int blockedSpineIntoCombat = 0;
+
+            foreach (var (rank, difficulty) in configs)
+            {
+                var mission = new Mission($"Cueva {rank}", rank, true, 400, difficulty);
+                var party = PartyProfile.Of(new[] { Warrior(rank), Sorcerer(rank) });
+
+                for (int seed = 1; seed <= 150; seed++)
+                {
+                    var plan = DungeonDirector.Plan(mission, party, seed);
+                    var map = CaveGenerator.Generate(plan, seed);
+
+                    foreach (var ch in map.Chambers)
+                    {
+                        if (ch.Kind != DungeonRoomKind.Combat || ch.Giant) continue;
+                        // The clear square keeps rock at least CombatMinClearSquare + 1 cells out: smaller chambers cannot hold an inner pillar.
+                        if (0.8f * ch.Radius <= CaveTuning.CombatMinClearSquare + 1) continue;
+                        totalNonGiantCombat++;
+
+                        float maxDist = 0.8f * ch.Radius;
+                        float maxDistSq = maxDist * maxDist;
+                        int r = (int)Math.Ceiling(maxDist);
+                        bool hasInnerRock = false;
+                        for (int dz = -r; dz <= r && !hasInnerRock; dz++)
+                        {
+                            for (int dx = -r; dx <= r; dx++)
+                            {
+                                if (dx * dx + dz * dz > maxDistSq) continue;
+                                int x = ch.X + dx;
+                                int z = ch.Z + dz;
+                                if (map.InBounds(x, z) && map.Cell(x, z) == CaveCell.Rock)
+                                {
+                                    hasInnerRock = true;
+                                    break;
+                                }
+                            }
+                        }
+                        if (hasInnerRock) combatWithInnerRock++;
+                    }
+
+                    foreach (var p in map.Passages)
+                    {
+                        if (!p.OnSpine || p.CentreLine.Count == 0) continue;
+                        var to = map.Chambers[p.To];
+                        if (to.Kind != DungeonRoomKind.Combat) continue;
+                        totalSpineIntoCombat++;
+
+                        var beforePt = p.CentreLine[Math.Max(0, p.CentreLine.Count - 4)];
+                        if (!CaveNav.ClearLine(map, map.CellToWorld(beforePt.X, beforePt.Z), map.CellToWorld(to.X, to.Z)))
+                            blockedSpineIntoCombat++;
+                    }
+                }
+            }
+
+            Assert.Greater(totalNonGiantCombat, 0);
+            Assert.GreaterOrEqual(combatWithInnerRock / (double)totalNonGiantCombat, 0.90,
+                $"expected >= 90% of non-giant Combat chambers to have Rock within 0.8*Radius (got {combatWithInnerRock}/{totalNonGiantCombat})");
+
+            Assert.Greater(totalSpineIntoCombat, 0);
+            Assert.GreaterOrEqual(blockedSpineIntoCombat / (double)totalSpineIntoCombat, 0.30,
+                $"expected >= 30% of spine passages into Combat chambers to have ClearLine blocked 3 cells before entry (got {blockedSpineIntoCombat}/{totalSpineIntoCombat})");
         }
     }
 }

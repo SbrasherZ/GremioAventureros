@@ -1,0 +1,21 @@
+Task 78: longer caves with empty galleries and occasional wide passages.
+
+Read CLAUDE.md first (rules, English code, named constants). Do NOT run Unity, tests, dotnet, or git add/commit. Do not read Cave.cs whole (7300 lines): read only the ranges named here and search for the rest.
+
+Read: Juego/Assets/Scripts/Core/Cave.cs lines 351-560 (CaveTuning), 637-760 (Generate, GenerateOnce), 758-1080 (rolls, CollectSpineRoomIndices, BaseRadiusFor, spacing, PlaceSpine), 1681-1712 (AddSpineChamber), 1965-1993 (AddSideChamber, to copy how generator-added chambers use PlanRoom = -1 and Kind Safe), 2416-2571 (CarvePassage). Tests: Juego/Assets/Tests/CaveTests.cs lines 120-200, 280-345, 560-580.
+
+Goal: the author finds caves too short. Make the walk from mouth to boss longer, with more spaces, and sometimes wider.
+
+1. Empty galleries on the main route. In layouts Column, Serpent, Branching and Cavern (the ones placed by PlaceSpine; NOT Ring or Spiral), insert 2 to 4 generator-added gallery chambers into the spine (constants GalleryMinCount = 2, GalleryMaxCount = 4). A gallery is a CaveChamber with PlanRoom = -1, Kind = DungeonRoomKind.Safe, OnSpine = true, no enemies, radius 3 to 5 cells (GalleryMinRadius = 3f, GalleryMaxRadius = 5f) times the girth factor. Put them between consecutive spine rooms at random slots, never between Boss and Core, at most one per slot. They get spine passages like any spine chamber, so features, stalagmites, side pockets and biomes reach them through the existing code. The game already skips chambers with PlanRoom = -1 (no campfire, no enemies), so nothing changes in Game/. Keep determinism: same seed gives the same cave. Keep every existing guarantee (connectivity, boss-core rule, mouth on the south edge).
+
+2. Spacing weights: SpacingCompactWeight 45 -> 25, SpacingRoomyWeight 43 -> 50, SpacingSprawlingWeight 12 -> 25. In CaveTests line 571 the bound Sprawling fewer than 20 percent becomes fewer than 32 percent (the author approved Sprawling at 25 percent on 2026-11-20); change only that number and its message.
+
+3. Wide passages: each Tube passage on the spine (not Squeeze, Canyon, Stream, and never Boss to Core) has WidePassageChance = 0.15 to be carved with a half width of 3 to 5 cells (WidePassageMinHalfWidth = 3, WidePassageMaxHalfWidth = 5), i.e. 6 to 10 m wide, instead of the cave's tubeHalfWidth.
+
+4. Longer caves may not fit: raise MaxMapSide from 400 to 600 and HeightPerSpineChamber only if needed. Update the two messages at CaveTests lines 138-139 (width <= 400) to use the constant value.
+
+After changing any signature, search all usages (Core, Game, Tests, herramientas/cueva/Program.cs) and fix them. herramientas/cueva/Program.cs prints a summary; add the gallery count to its line Mapa if it is a one-line change.
+
+Files you may touch: Juego/Assets/Scripts/Core/Cave.cs, Juego/Assets/Tests/CaveTests.cs (only the bounds named above), herramientas/cueva/Program.cs. Nothing else.
+
+Final report (short): which functions changed, every constant added or changed with old and new value, how galleries are inserted in each of the 4 layouts, and anything you could not do or are unsure about.

@@ -972,13 +972,15 @@ public sealed partial class ArenaBootstrap
             var ch = map.Chambers[i];
             var (cx, cz) = map.CellToWorld(ch.X, ch.Z);
             float chRadius = Mathf.Max(1.5f, ch.Radius * map.CellSize);
-            float rOuter = chRadius + CaveTuningGame.ChamberTransitionMetres;
+            float rOuter = (ch.Giant ? chRadius * (1f + CaveTuning.ChamberNoiseAmplitude) : chRadius) + CaveTuningGame.ChamberTransitionMetres;
             float dx = wx - cx, dz = wz - cz;
             float distSq = dx * dx + dz * dz;
             if (distSq >= rOuter * rOuter) continue;
 
-            float radiusT = Mathf.InverseLerp(CaveTuningGame.ChamberCeilingRefMinRadius, CaveTuningGame.ChamberCeilingRefMaxRadius, ch.Radius);
-            float peakH = Mathf.Lerp(CaveTuningGame.ChamberCeilingMin, CaveTuningGame.ChamberCeilingMax, radiusT);
+            float peakH = ch.Giant
+                ? Mathf.Lerp(CaveTuningGame.GiantCeilingMin, CaveTuningGame.GiantCeilingMax, CaveHash3(map.Seed, ch.Id, 0, 917))
+                : Mathf.Lerp(CaveTuningGame.ChamberCeilingMin, CaveTuningGame.ChamberCeilingMax,
+                    Mathf.InverseLerp(CaveTuningGame.ChamberCeilingRefMinRadius, CaveTuningGame.ChamberCeilingRefMaxRadius, ch.Radius));
             float u = Mathf.Sqrt(distSq) / rOuter;
             float dome = Mathf.Cos(u * Mathf.PI * 0.5f);
             dome *= dome;

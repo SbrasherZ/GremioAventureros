@@ -1,0 +1,15 @@
+Task 81: one PlayMode capture of a giant cavern, for a single visual check.
+
+Read CLAUDE.md first. Use your own file read, search and edit tools; the only shell commands allowed are rg, grep, ls, cat and git status/diff, each alone with no pipes, no redirection and no chaining. Do NOT run Unity, tests, dotnet, or git add/commit.
+
+Read: Juego/Assets/Tests/PlayMode/OutingCaveTests.cs lines 1-130 (setup, SampleOuting, FindSeedWith) and lines 285-330 (a test that picks a seed and starts a cave outing); Juego/Assets/Tests/PlayMode/NightGalleryTests.cs lines 260-300 (Capture and Render helpers). CaveChamber now has bool Giant (Core/Cave.cs).
+
+Add ONE new [UnityTest] to OutingCaveTests.cs named CaptureGiantCavernAndStealthEntrance:
+1. Find a seed with FindSeedWith (or the same approach the test near line 293 uses) whose CaveGenerator.Generate(plan, seed) map has a chamber with Giant == true. Start that cave outing the same way the other tests do, and wait until the cave is built.
+2. Copy the Render/Capture helpers from NightGalleryTests into this file as private methods (folder Juego/Logs/screenshots/cueva, created if missing; 1600x900).
+3. Take 3 PNGs: (a) caverna_desde_la_entrada.png: camera at eye height (1.6 m above the floor) on the last centre-line cell of the spine passage that enters the giant chamber, looking at the chamber centre; (b) caverna_desde_arriba.png: camera inside the giant chamber, 12 m above its floor, 0.6 times its radius south of the centre, looking at the centre; (c) sala_de_combate_entrada.png: same as (a) but for the first non-giant Combat chamber on the spine. For (a) and (c) keep the player torch where the camera is (move the player there first) so the scene is lit as in play; for (b) also add a temporary point light of range 60 at the camera so the size reads.
+4. Assert only that the 3 files exist. Log each path with Debug.Log.
+
+Files you may touch: Juego/Assets/Tests/PlayMode/OutingCaveTests.cs only.
+
+Final report (short): the test name, the seed logic, and anything you are unsure about.

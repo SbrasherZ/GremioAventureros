@@ -53,6 +53,7 @@ namespace AdventurersGuild.Core
         public float Radius; // base radius in cells (already scaled by girth/layout/breakdown)
         public float Depth;  // elevation in metres relative to the mouth (negative is below)
         public bool Breakdown;
+        public bool Giant;
         public bool DeadEnd;
         public bool OnSpine;
         public bool Secret;
@@ -66,12 +67,14 @@ namespace AdventurersGuild.Core
     {
         public int From;
         public int To;
+        public bool OnSpine;
         public PassageKind Kind;
         public bool Closes;
         public bool DeliberatelyEmpty;
         public int PairedPassage = -1; // index into CaveMap.Passages of the sibling branch in a closing fork, or -1
         public int SqueezeStart;       // start index in CentreLine of the 1-cell squeeze run (0 when none)
         public int SqueezeLength;      // length in cells of the 1-cell squeeze run (0 when Kind != Squeeze)
+        public int HalfWidth;          // carved half-width in cells (0 when unset)
         public readonly List<(int X, int Z)> CentreLine = new List<(int X, int Z)>();
     }
 
@@ -354,7 +357,7 @@ namespace AdventurersGuild.Core
         public const float CellSize = 1f;
         public const int InitialWidth = 80;
         public const int HeightPerSpineChamber = 30;
-        public const int MaxMapSide = 400;
+        public const int MaxMapSide = 600;
         public const int RockMargin = 3;
         public const int WidenStep = 16;
         public const int MouthHalfWidth = 1; // 3 cells wide at the south mouth
@@ -421,7 +424,7 @@ namespace AdventurersGuild.Core
 
         // Graph generation probabilities and limits
         public const double ExtraNookChance = 0.35;
-        public const double ExtraLoopChance = 0.30;
+        public const double ExtraLoopChance = 0.50;
         public const double ClosingForkChance = 0.25;
         public const int MaxClosingForks = 2;
         public const double RoomBreakdownChance = 0.30;
@@ -449,12 +452,40 @@ namespace AdventurersGuild.Core
         public const float CoreRadius = 5f;
         public const float SideMinRadius = 3f;
         public const float SideMaxRadius = 4f;
+        public const int GalleryMinCount = 2;
+        public const int GalleryMaxCount = 4;
+        public const float GalleryMinRadius = 3f;
+        public const float GalleryMaxRadius = 5f;
         public const float ChamberNoiseAmplitude = 0.35f;
         public const float BreakdownRadiusMultiplier = 1.25f;
         public const int BreakdownMinBoulders = 2;
         public const int BreakdownMaxBoulders = 5;
         public const float BoulderMinRadiusRatio = 0.45f;
         public const float BoulderMaxRadiusRatio = 0.80f;
+
+        // Giant caverns and large combat chambers
+        public const double GiantCavernChance = 0.20;
+        public const float GiantMinRadius = 30f;
+        public const float GiantMaxRadius = 45f;
+        public const int GiantMinPillars = 6;
+        public const int GiantMaxPillars = 12;
+        public const int GiantPillarMinRadius = 1;
+        public const int GiantPillarMaxRadius = 3;
+        public const int GiantMinStalagmites = 2;
+        public const int GiantMaxStalagmites = 4;
+        public const double GiantLakeChance = 0.40;
+        public const int GiantLakeMinRadius = 5;
+        public const int GiantLakeMaxRadius = 9;
+        public const double LargeCombatChance = 0.15;
+        public const float LargeCombatRadiusFactor = 1.8f;
+
+        // Pillars and entrance screens in combat and boss chambers
+        public const int CombatMinPillars = 1;
+        public const int CombatMaxPillars = 3;
+        public const int CombatPillarRadius = 1;
+        public const int BossMinPillars = 2;
+        public const int BossMaxPillars = 4;
+        public const double EntranceScreenChance = 0.60;
 
         // Passages and smoothed polyline carving
         public const double PassageTubeWeight = 40.0;
@@ -470,6 +501,9 @@ namespace AdventurersGuild.Core
         public const int SqueezeMaxLength = 5;
         public const int CanyonWidth = 2;
         public const double StreamContinueChance = 0.35;
+        public const double WidePassageChance = 0.15;
+        public const int WidePassageMinHalfWidth = 3;
+        public const int WidePassageMaxHalfWidth = 5;
         public const float PolylineSegmentSpan = 7.0f;
         public const float PolylineMaxWobble = 3.0f;
         public const int PolylineChaikinRounds = 2;
@@ -522,9 +556,9 @@ namespace AdventurersGuild.Core
         public const int VeinMinGap = 6;
 
         // Spacing between main-route chambers
-        public const double SpacingCompactWeight = 45.0;
-        public const double SpacingRoomyWeight = 43.0;
-        public const double SpacingSprawlingWeight = 12.0;
+        public const double SpacingCompactWeight = 25.0;
+        public const double SpacingRoomyWeight = 50.0;
+        public const double SpacingSprawlingWeight = 25.0;
         public const int CompactMinEdgeGap = 6;
         public const int CompactMaxEdgeGap = 14;
         public const int RoomyMinEdgeGap = 12;
@@ -714,13 +748,20 @@ namespace AdventurersGuild.Core
             // (f) Cellular-automaton smoothing, Combat clear squares, and Breakdown boulders.
             ApplySmoothing(map, coreId, centreProtected, squeezeWallProtected);
 
+            var protectedPassageAndCentres = BuildProtectedPassageAndCentreSet(map);
             for (int i = 0; i < map.Chambers.Count; i++)
             {
-                if (map.Chambers[i].Kind == DungeonRoomKind.Combat)
-                    EnsureCombatClearCore(map, map.Chambers[i]);
-                if (map.Chambers[i].Breakdown)
-                    PlaceBreakdownBoulders(map, map.Chambers[i], centreProtected, rng);
+                var ch = map.Chambers[i];
+                if (ch.Kind == DungeonRoomKind.Combat)
+                    EnsureCombatClearCore(map, ch);
+                if (ch.Breakdown)
+                    PlaceBreakdownBoulders(map, ch, centreProtected, rng);
+                if (ch.Giant)
+                    PlaceGiantPillars(map, ch, centreProtected, rng);
+                else if (ch.Kind == DungeonRoomKind.Combat || ch.Kind == DungeonRoomKind.Boss)
+                    PlaceCombatPillars(map, ch, protectedPassageAndCentres, rng);
             }
+            PlaceEntranceScreens(map, protectedPassageAndCentres, rng);
 
             // (g) Water: single continuous stream + optional chamber edge pools.
             if (hasStream && streamEdgeIndices.Count > 0)
@@ -860,6 +901,8 @@ namespace AdventurersGuild.Core
                         breakdown = true;
                         baseR *= CaveTuning.BreakdownRadiusMultiplier;
                     }
+                    if (rng.NextDouble() < CaveTuning.LargeCombatChance)
+                        baseR *= CaveTuning.LargeCombatRadiusFactor;
                     break;
                 }
                 default:
@@ -997,14 +1040,21 @@ namespace AdventurersGuild.Core
             int minX = chambers[0].X, maxX = chambers[0].X;
             int minZ = chambers[0].Z, maxZ = chambers[0].Z;
 
-            for (int s = 1; s < spineRoomIndices.Count; s++)
+            var steps = BuildSpineSteps(plan, spineRoomIndices, rng);
+            int giantStepIdx = PickGiantSpineStep(steps, layout, rng);
+            for (int stepIdx = 0; stepIdx < steps.Count; stepIdx++)
             {
-                int roomIdx = spineRoomIndices[s];
-                var room = plan.Rooms[roomIdx];
-                float r = BaseRadiusFor(room, girth, layout, rng, out bool breakdown);
+                var (kind, roomIdx) = steps[stepIdx];
+                bool isGiant = stepIdx == giantStepIdx;
+                bool breakdown = false;
+                float r = isGiant
+                    ? CaveTuning.GiantMinRadius + (float)rng.NextDouble() * (CaveTuning.GiantMaxRadius - CaveTuning.GiantMinRadius)
+                    : (roomIdx < 0
+                        ? (CaveTuning.GalleryMinRadius + (float)rng.NextDouble() * (CaveTuning.GalleryMaxRadius - CaveTuning.GalleryMinRadius)) * GirthFactor(girth)
+                        : BaseRadiusFor(plan.Rooms[roomIdx], girth, layout, rng, out breakdown));
                 var curNoise = RollChamberNoise(rng);
-                bool isCore = room.Kind == DungeonRoomKind.Core;
-                var prev = chambers[spineIds[s - 1]];
+                bool isCore = kind == DungeonRoomKind.Core;
+                var prev = chambers[spineIds[spineIds.Count - 1]];
                 var prevNoise = chamberNoises[prev.Id];
 
                 int gap = RollSpacingGap(spacing, isCore, allowRareLong: true, rng, out bool isRareLong);
@@ -1019,7 +1069,8 @@ namespace AdventurersGuild.Core
                 float targetHeading = heading;
                 if (layout == CaveLayout.Serpent && !isCore)
                 {
-                    if (s > 1 && (s - 1) % swingPeriod == 0) swingSign = -swingSign;
+                    int chainPos = spineIds.Count;
+                    if (chainPos > 1 && (chainPos - 1) % swingPeriod == 0) swingSign = -swingSign;
                     targetHeading = swingSign * CaveTuning.SerpentSwingAngleRadians;
                 }
 
@@ -1039,7 +1090,7 @@ namespace AdventurersGuild.Core
                     float sinH = (float)Math.Sin(candidateHeading);
                     float cosH = (float)Math.Cos(candidateHeading);
                     float prevR = LocalChamberRadius(prev.Radius, prev.Kind, prevNoise, sinH, cosH);
-                    float curR = LocalChamberRadius(r, room.Kind, curNoise, -sinH, -cosH);
+                    float curR = LocalChamberRadius(r, kind, curNoise, -sinH, -cosH);
 
                     int edgeGap = attempt < 12 ? gap : rng.Next(minAllowedGap, maxAllowedGap + 1);
                     float dist = prevR + curR + edgeGap;
@@ -1047,8 +1098,8 @@ namespace AdventurersGuild.Core
                     int nx = prev.X + (int)Math.Round(sinH * dist, MidpointRounding.AwayFromZero);
                     int nz = prev.Z + (int)Math.Round(cosH * dist, MidpointRounding.AwayFromZero);
 
-                    if (IsInMouthCorridor(nx, nz, r, room.Kind, chambers[0])) continue;
-                    if (!HasClearanceWithNoise(nx, nz, r, room.Kind, curNoise, chambers, chamberNoises, clearance, prev.Id)) continue;
+                    if (IsInMouthCorridor(nx, nz, r, kind, chambers[0])) continue;
+                    if (!HasClearanceWithNoise(nx, nz, r, kind, curNoise, chambers, chamberNoises, clearance, prev.Id)) continue;
 
                     bestX = nx;
                     bestZ = nz;
@@ -1058,12 +1109,12 @@ namespace AdventurersGuild.Core
 
                 if (!placed)
                 {
-                    (bestX, bestZ) = FindRadialFallbackWithSpacing(prev, prevNoise, r, room.Kind, curNoise, chambers, chamberNoises,
+                    (bestX, bestZ) = FindRadialFallbackWithSpacing(prev, prevNoise, r, kind, curNoise, chambers, chamberNoises,
                         clearance, minAllowedGap, maxAllowedGap, heading);
                     heading = (float)Math.Atan2(bestX - prev.X, bestZ - prev.Z);
                 }
 
-                int newId = AddSpineChamber(chambers, chamberNoises, edges, spineIds, room, roomIdx, bestX, bestZ, r, breakdown, curNoise, prev.Id);
+                int newId = AddSpineChamber(chambers, chamberNoises, edges, spineIds, kind, roomIdx, bestX, bestZ, r, breakdown, curNoise, prev.Id, isGiant);
                 if (bestX < minX) minX = bestX;
                 if (bestX > maxX) maxX = bestX;
                 if (bestZ < minZ) minZ = bestZ;
@@ -1073,6 +1124,55 @@ namespace AdventurersGuild.Core
             }
 
             return spineIds;
+        }
+
+        static bool IsGiantEligibleLayout(CaveLayout layout) =>
+            layout == CaveLayout.Column || layout == CaveLayout.Serpent
+            || layout == CaveLayout.Branching || layout == CaveLayout.Cavern;
+
+        static int PickGiantSpineStep(List<(DungeonRoomKind Kind, int PlanRoomIndex)> steps, CaveLayout layout, Random rng)
+        {
+            if (!IsGiantEligibleLayout(layout)) return -1;
+            var combatSteps = new List<int>();
+            for (int s = 0; s < steps.Count; s++)
+            {
+                if (steps[s].Kind == DungeonRoomKind.Combat && steps[s].PlanRoomIndex >= 0)
+                    combatSteps.Add(s);
+            }
+            if (combatSteps.Count <= 1) return -1;
+            if (rng.NextDouble() >= CaveTuning.GiantCavernChance) return -1;
+            return combatSteps[rng.Next(1, combatSteps.Count)];
+        }
+
+        static List<(DungeonRoomKind Kind, int PlanRoomIndex)> BuildSpineSteps(
+            DungeonPlan plan,
+            List<int> spineRoomIndices,
+            Random rng)
+        {
+            int availableSlots = Math.Max(0, spineRoomIndices.Count - 2);
+            int galleryCount = Math.Min(availableSlots, rng.Next(CaveTuning.GalleryMinCount, CaveTuning.GalleryMaxCount + 1));
+            var gallerySlots = new HashSet<int>();
+            if (galleryCount > 0)
+            {
+                var candidateSlots = new List<int>(availableSlots);
+                for (int s = 1; s <= availableSlots; s++) candidateSlots.Add(s);
+                for (int i = candidateSlots.Count - 1; i > 0; i--)
+                {
+                    int j = rng.Next(i + 1);
+                    (candidateSlots[i], candidateSlots[j]) = (candidateSlots[j], candidateSlots[i]);
+                }
+                for (int i = 0; i < galleryCount; i++) gallerySlots.Add(candidateSlots[i]);
+            }
+
+            var steps = new List<(DungeonRoomKind Kind, int PlanRoomIndex)>(spineRoomIndices.Count - 1 + galleryCount);
+            for (int s = 1; s < spineRoomIndices.Count; s++)
+            {
+                if (gallerySlots.Contains(s))
+                    steps.Add((DungeonRoomKind.Safe, -1));
+                int roomIdx = spineRoomIndices[s];
+                steps.Add((plan.Rooms[roomIdx].Kind, roomIdx));
+            }
+            return steps;
         }
 
         static void PlaceRingSpine(
@@ -1110,7 +1210,7 @@ namespace AdventurersGuild.Core
                 float entLocalR = LocalChamberRadius(ent.Radius, ent.Kind, entNoise, 0f, 1f);
                 float c1LocalR = LocalChamberRadius(rad1, r1.Kind, noises[1], 0f, -1f);
                 int c1Z = ent.Z + (int)Math.Ceiling(entLocalR + c1LocalR + c1Gap);
-                AddSpineChamber(chambers, chamberNoises, edges, spineIds, r1, spineRoomIndices[1], c1X, c1Z, rad1, breakdowns[1], noises[1], ent.Id);
+                AddSpineChamber(chambers, chamberNoises, edges, spineIds, r1.Kind, spineRoomIndices[1], c1X, c1Z, rad1, breakdowns[1], noises[1], ent.Id);
 
                 // Size the ring circle from the spacing's target edge gap so Compact rings coil tightly and Sprawling rings sweep wide.
                 int ringGap = RollSpacingGap(spacing, isCore: false, allowRareLong: false, rng, out _);
@@ -1169,7 +1269,7 @@ namespace AdventurersGuild.Core
                             chambers, chamberNoises, CaveTuning.MinChamberClearance, minGap, maxGap, prefAngle);
                     }
 
-                    AddSpineChamber(chambers, chamberNoises, edges, spineIds, room, spineRoomIndices[s], bestX, bestZ, r, breakdowns[s], cNoise, prev.Id);
+                    AddSpineChamber(chambers, chamberNoises, edges, spineIds, room.Kind, spineRoomIndices[s], bestX, bestZ, r, breakdowns[s], cNoise, prev.Id);
                 }
 
                 // Close the ring between the last combat chamber and the first combat chamber.
@@ -1200,7 +1300,7 @@ namespace AdventurersGuild.Core
                     SpacingGapBounds(spacing, isCore, out int gMin, out int gMax);
                     var (bx, bz) = FindRadialFallbackWithSpacing(prev, chamberNoises[prev.Id], radii[s], room.Kind, noises[s],
                         chambers, chamberNoises, isCore ? CaveTuning.CoreExtraClearance : CaveTuning.MinChamberClearance, gMin, gMax, 0f);
-                    AddSpineChamber(chambers, chamberNoises, edges, spineIds, room, spineRoomIndices[s], bx, bz, radii[s], breakdowns[s], noises[s], prev.Id);
+                    AddSpineChamber(chambers, chamberNoises, edges, spineIds, room.Kind, spineRoomIndices[s], bx, bz, radii[s], breakdowns[s], noises[s], prev.Id);
                 }
             }
         }
@@ -1290,7 +1390,7 @@ namespace AdventurersGuild.Core
                     chambers, chamberNoises, CaveTuning.MinChamberClearance, minBossGap, maxBossGap, outwardAngle);
             }
 
-            int bossId = AddSpineChamber(chambers, chamberNoises, edges, spineIds, bossRoom, spineRoomIndices[bossS], bossX, bossZ, bossR, breakdowns[bossS], bossNoise, lastCombat.Id);
+            int bossId = AddSpineChamber(chambers, chamberNoises, edges, spineIds, bossRoom.Kind, spineRoomIndices[bossS], bossX, bossZ, bossR, breakdowns[bossS], bossNoise, lastCombat.Id);
             var boss = chambers[bossId];
 
             int coreGap = RollSpacingGap(spacing, isCore: true, allowRareLong: true, rng, out bool coreRareLong);
@@ -1305,7 +1405,7 @@ namespace AdventurersGuild.Core
                 CaveTuning.CoreExtraClearance, coreGap, awayAngle)
                 ?? FindRadialFallbackWithSpacing(boss, bossNoise, coreR, coreRoom.Kind, coreNoise,
                     chambers, chamberNoises, CaveTuning.CoreExtraClearance, minCoreGap, maxCoreGap, awayAngle);
-            AddSpineChamber(chambers, chamberNoises, edges, spineIds, coreRoom, spineRoomIndices[coreS], coreX, coreZ, coreR, breakdowns[coreS], coreNoise, bossId);
+            AddSpineChamber(chambers, chamberNoises, edges, spineIds, coreRoom.Kind, spineRoomIndices[coreS], coreX, coreZ, coreR, breakdowns[coreS], coreNoise, bossId);
         }
 
         static void PlaceSpiralSpine(
@@ -1347,7 +1447,7 @@ namespace AdventurersGuild.Core
                         isCore ? CaveTuning.CoreExtraClearance : CaveTuning.MinChamberClearance, g, 0f)
                         ?? FindRadialFallbackWithSpacing(prev, chamberNoises[prev.Id], radii[s], room.Kind, noises[s],
                             chambers, chamberNoises, isCore ? CaveTuning.CoreExtraClearance : CaveTuning.MinChamberClearance, gMin, gMax, 0f);
-                    AddSpineChamber(chambers, chamberNoises, edges, spineIds, room, spineRoomIndices[s], pos.X, pos.Z, radii[s], breakdowns[s], noises[s], prev.Id);
+                    AddSpineChamber(chambers, chamberNoises, edges, spineIds, room.Kind, spineRoomIndices[s], pos.X, pos.Z, radii[s], breakdowns[s], noises[s], prev.Id);
                 }
                 return;
             }
@@ -1492,12 +1592,12 @@ namespace AdventurersGuild.Core
                 var room = plan.Rooms[spineRoomIndices[cIdx]];
                 var prev = chambers[spineIds[spineIds.Count - 1]];
                 var rotNoise = RotateChamberNoise(noises[cIdx], rot);
-                AddSpineChamber(chambers, chamberNoises, edges, spineIds, room, spineRoomIndices[cIdx],
+                AddSpineChamber(chambers, chamberNoises, edges, spineIds, room.Kind, spineRoomIndices[cIdx],
                     rotPts[cIdx].X + shiftX, rotPts[cIdx].Z + shiftZ, radii[cIdx], breakdowns[cIdx], rotNoise, prev.Id);
             }
 
             var lastCombat = chambers[spineIds[spineIds.Count - 1]];
-            int bossId = AddSpineChamber(chambers, chamberNoises, edges, spineIds, plan.Rooms[spineRoomIndices[bossS]], spineRoomIndices[bossS],
+            int bossId = AddSpineChamber(chambers, chamberNoises, edges, spineIds, plan.Rooms[spineRoomIndices[bossS]].Kind, spineRoomIndices[bossS],
                 rotPts[0].X + shiftX, rotPts[0].Z + shiftZ, radii[bossS], breakdowns[bossS], bossRotNoise, lastCombat.Id);
 
             var boss = chambers[bossId];
@@ -1510,7 +1610,7 @@ namespace AdventurersGuild.Core
                 chambers, chamberNoises, CaveTuning.CoreExtraClearance, coreGap, awayAngle)
                 ?? FindRadialFallbackWithSpacing(boss, bossRotNoise, radii[coreS], DungeonRoomKind.Core, noises[coreS],
                     chambers, chamberNoises, CaveTuning.CoreExtraClearance, minCoreGap, maxCoreGap, awayAngle);
-            AddSpineChamber(chambers, chamberNoises, edges, spineIds, plan.Rooms[spineRoomIndices[coreS]], spineRoomIndices[coreS],
+            AddSpineChamber(chambers, chamberNoises, edges, spineIds, plan.Rooms[spineRoomIndices[coreS]].Kind, spineRoomIndices[coreS],
                 coreX, coreZ, radii[coreS], breakdowns[coreS], noises[coreS], bossId);
         }
 
@@ -1683,25 +1783,27 @@ namespace AdventurersGuild.Core
             List<(double P1, double P2, double P3)> chamberNoises,
             List<PlannedEdge> edges,
             List<int> spineIds,
-            DungeonRoom room,
+            DungeonRoomKind kind,
             int planRoomIndex,
             int x,
             int z,
             float radius,
             bool breakdown,
             (double P1, double P2, double P3) noise,
-            int prevId)
+            int prevId,
+            bool giant = false)
         {
             int id = chambers.Count;
             chambers.Add(new CaveChamber
             {
                 Id = id,
-                Kind = room.Kind,
+                Kind = kind,
                 PlanRoom = planRoomIndex,
                 X = x,
                 Z = z,
                 Radius = radius,
                 Breakdown = breakdown,
+                Giant = giant,
                 OnSpine = true,
             });
             chamberNoises.Add(noise);
@@ -1764,16 +1866,20 @@ namespace AdventurersGuild.Core
             ref int height,
             Random rng)
         {
+            var spineByPlanRoom = new Dictionary<int, int>(spineRoomIndices.Count);
+            for (int i = 0; i < spineChamberIds.Count; i++)
+            {
+                int id = spineChamberIds[i];
+                if (chambers[id].PlanRoom >= 0)
+                    spineByPlanRoom[chambers[id].PlanRoom] = id;
+            }
+
             var parentByPlanRoom = new Dictionary<int, int>();
             int currentSpineChamberId = spineChamberIds[0];
-            int nextSpinePos = 1;
             for (int r = 0; r < plan.Rooms.Count; r++)
             {
-                if (nextSpinePos < spineRoomIndices.Count && r == spineRoomIndices[nextSpinePos])
-                {
-                    currentSpineChamberId = spineChamberIds[nextSpinePos];
-                    nextSpinePos++;
-                }
+                if (spineByPlanRoom.TryGetValue(r, out int spineId))
+                    currentSpineChamberId = spineId;
                 var kind = plan.Rooms[r].Kind;
                 if (kind == DungeonRoomKind.Chest || kind == DungeonRoomKind.Safe)
                     parentByPlanRoom[r] = currentSpineChamberId;
@@ -2427,6 +2533,12 @@ namespace AdventurersGuild.Core
             var from = chambers[edge.From];
             var to = chambers[edge.To];
             bool touchingCore = edge.From == coreId || edge.To == coreId;
+            int passageHalfWidth = tubeHalfWidth;
+            if (edge.IsSpine && edge.Kind == PassageKind.Tube && !touchingCore &&
+                rng.NextDouble() < CaveTuning.WidePassageChance)
+            {
+                passageHalfWidth = rng.Next(CaveTuning.WidePassageMinHalfWidth, CaveTuning.WidePassageMaxHalfWidth + 1);
+            }
 
             var smoothPoints = BuildSmoothedPolyline(map, from, to, edge.Waypoint, chambers[coreId], touchingCore, isSprawling, rng);
             var fullPath = RasterizePolyline8Connected(map, smoothPoints);
@@ -2464,9 +2576,12 @@ namespace AdventurersGuild.Core
             {
                 From = edge.From,
                 To = edge.To,
+                OnSpine = edge.IsSpine,
                 Kind = edge.Kind,
                 Closes = edge.Closes,
                 PairedPassage = edge.PairedEdge,
+                HalfWidth = edge.Kind == PassageKind.Tube ? passageHalfWidth
+                          : (edge.Kind == PassageKind.Stream ? tubeHalfWidth : 1),
             };
 
             for (int i = lastInFrom + 1; i < firstInTo; i++)
@@ -2492,7 +2607,8 @@ namespace AdventurersGuild.Core
 
                 if (edge.Kind == PassageKind.Tube || edge.Kind == PassageKind.Stream)
                 {
-                    CarveRoundDisk(map, x, z, tubeHalfWidth);
+                    int diskHalfWidth = edge.Kind == PassageKind.Tube ? passageHalfWidth : tubeHalfWidth;
+                    CarveRoundDisk(map, x, z, diskHalfWidth);
                     ProtectDiagonalFillers(map, prevPt.X, prevPt.Z, stepDx, stepDz, centreProtected);
                 }
                 else if (edge.Kind == PassageKind.Squeeze &&
@@ -2715,6 +2831,7 @@ namespace AdventurersGuild.Core
                             From = p.From,
                             To = pocketId,
                             Kind = PassageKind.Tube,
+                            HalfWidth = 1,
                         };
 
                         var prevStemPt = mid;
@@ -3124,6 +3241,488 @@ namespace AdventurersGuild.Core
             }
         }
 
+        /// <summary>
+        /// Places spread-out round rock pillars on a giant chamber's floor while keeping the combat square, passage mouths, and connectivity intact.
+        /// </summary>
+        static void PlaceGiantPillars(CaveMap map, CaveChamber c, bool[] centreProtected, Random rng)
+        {
+            var mouths = new List<(int X, int Z)>();
+            for (int i = 0; i < map.Passages.Count; i++)
+            {
+                var p = map.Passages[i];
+                if (p.CentreLine.Count == 0) continue;
+                if (p.From == c.Id) mouths.Add(p.CentreLine[0]);
+                if (p.To == c.Id) mouths.Add(p.CentreLine[p.CentreLine.Count - 1]);
+            }
+
+            int targetPillars = rng.Next(CaveTuning.GiantMinPillars, CaveTuning.GiantMaxPillars + 1);
+            var placed = new List<(int X, int Z, int R)>(targetPillars);
+            int clearPad = CaveTuning.CombatMinClearSquare + 1;
+
+            for (int attempt = 0; attempt < targetPillars * 30 && placed.Count < targetPillars; attempt++)
+            {
+                int pr = rng.Next(CaveTuning.GiantPillarMinRadius, CaveTuning.GiantPillarMaxRadius + 1);
+                double angle = rng.NextDouble() * Math.PI * 2.0;
+                double minDist = clearPad + pr + 2;
+                double maxDist = Math.Max(minDist + 1.0, c.Radius * 0.82 - pr);
+                double dist = minDist + rng.NextDouble() * (maxDist - minDist);
+
+                int px = c.X + (int)Math.Round(Math.Cos(angle) * dist, MidpointRounding.AwayFromZero);
+                int pz = c.Z + (int)Math.Round(Math.Sin(angle) * dist, MidpointRounding.AwayFromZero);
+
+                bool tooCloseToPillar = false;
+                for (int i = 0; i < placed.Count; i++)
+                {
+                    int minGap = pr + placed[i].R + 4;
+                    int pdx = px - placed[i].X;
+                    int pdz = pz - placed[i].Z;
+                    if (pdx * pdx + pdz * pdz < minGap * minGap) { tooCloseToPillar = true; break; }
+                }
+                if (tooCloseToPillar) continue;
+
+                var blob = new List<int>();
+                if (!CanPlaceGiantPillarAt(map, c, px, pz, pr, clearPad, mouths, centreProtected, blob))
+                    continue;
+
+                for (int i = 0; i < blob.Count; i++)
+                    map.Cells[blob[i]] = CaveCell.Rock;
+
+                if (ChamberRemainsConnected(map, c))
+                    placed.Add((px, pz, pr));
+                else
+                    for (int i = 0; i < blob.Count; i++)
+                        map.Cells[blob[i]] = CaveCell.Floor;
+            }
+        }
+
+        static bool CanPlaceGiantPillarAt(
+            CaveMap map,
+            CaveChamber c,
+            int px,
+            int pz,
+            int pr,
+            int clearPad,
+            List<(int X, int Z)> mouths,
+            bool[] centreProtected,
+            List<int> blobIndices)
+        {
+            int padR = pr + 1;
+            int padR2 = padR * padR;
+            int r2 = pr * pr;
+            const int mouthClearSq = 16; // 4 cells from any passage mouth
+
+            for (int dz = -padR; dz <= padR; dz++)
+            {
+                int z = pz + dz;
+                if (z < CaveTuning.RockMargin || z >= map.Height - CaveTuning.RockMargin) return false;
+                for (int dx = -padR; dx <= padR; dx++)
+                {
+                    int d2 = dx * dx + dz * dz;
+                    if (d2 > padR2) continue;
+
+                    int x = px + dx;
+                    if (x < CaveTuning.RockMargin || x >= map.Width - CaveTuning.RockMargin) return false;
+
+                    int idx = z * map.Width + x;
+                    if (map.ChamberGrid[idx] != c.Id || map.Cells[idx] != CaveCell.Floor || centreProtected[idx])
+                        return false;
+
+                    if (Math.Abs(x - c.X) <= clearPad && Math.Abs(z - c.Z) <= clearPad)
+                        return false;
+
+                    for (int m = 0; m < mouths.Count; m++)
+                    {
+                        int mdx = x - mouths[m].X;
+                        int mdz = z - mouths[m].Z;
+                        if (mdx * mdx + mdz * mdz <= mouthClearSq) return false;
+                    }
+
+                    if (d2 <= r2)
+                        blobIndices.Add(idx);
+                }
+            }
+            return blobIndices.Count > 0;
+        }
+
+        static HashSet<int> BuildProtectedPassageAndCentreSet(CaveMap map)
+        {
+            int w = map.Width;
+            int h = map.Height;
+            var protectedSet = new HashSet<int>();
+
+            if (map.InBounds(map.Entrance.X, map.Entrance.Z))
+                protectedSet.Add(map.Entrance.Z * w + map.Entrance.X);
+
+            if (map.Chambers.Count > 0)
+            {
+                var ent = map.Chambers[0];
+                for (int z = 0; z <= ent.Z; z++)
+                {
+                    if (z < 0 || z >= h) continue;
+                    for (int dx = -CaveTuning.MouthHalfWidth; dx <= CaveTuning.MouthHalfWidth; dx++)
+                    {
+                        int x = ent.X + dx;
+                        if (x >= 0 && x < w)
+                            protectedSet.Add(z * w + x);
+                    }
+                }
+            }
+
+            for (int i = 0; i < map.Chambers.Count; i++)
+            {
+                var c = map.Chambers[i];
+                if (map.InBounds(c.X, c.Z))
+                    protectedSet.Add(c.Z * w + c.X);
+            }
+
+            for (int i = 0; i < map.Passages.Count; i++)
+            {
+                var cl = map.Passages[i].CentreLine;
+                for (int j = 0; j < cl.Count; j++)
+                {
+                    var cur = cl[j];
+                    if (map.InBounds(cur.X, cur.Z))
+                        protectedSet.Add(cur.Z * w + cur.X);
+                    if (j > 0)
+                    {
+                        var prev = cl[j - 1];
+                        int dx = cur.X - prev.X;
+                        int dz = cur.Z - prev.Z;
+                        if (Math.Abs(dx) == 1 && Math.Abs(dz) == 1)
+                        {
+                            if (map.Walkable(cur.X, prev.Z))
+                                protectedSet.Add(prev.Z * w + cur.X);
+                            else if (map.Walkable(prev.X, cur.Z))
+                                protectedSet.Add(cur.Z * w + prev.X);
+                        }
+                    }
+                }
+            }
+
+            return protectedSet;
+        }
+
+        /// <summary>
+        /// Places 1-cell-radius rock pillars in non-giant Combat and Boss chambers outside the clear square and passage mouths.
+        /// </summary>
+        static void PlaceCombatPillars(CaveMap map, CaveChamber c, HashSet<int> protectedCells, Random rng)
+        {
+            int targetPillars = c.Kind == DungeonRoomKind.Boss
+                ? rng.Next(CaveTuning.BossMinPillars, CaveTuning.BossMaxPillars + 1)
+                : rng.Next(CaveTuning.CombatMinPillars, CaveTuning.CombatMaxPillars + 1);
+            int pr = CaveTuning.CombatPillarRadius;
+
+            var mouths = new List<(int X, int Z, int ClearSq)>();
+            for (int i = 0; i < map.Passages.Count; i++)
+            {
+                var p = map.Passages[i];
+                if (p.CentreLine.Count == 0) continue;
+                int clearR = Math.Max(3, (p.HalfWidth > 0 ? p.HalfWidth : 1) + 2);
+                int clearSq = clearR * clearR;
+                if (p.From == c.Id) mouths.Add((p.CentreLine[0].X, p.CentreLine[0].Z, clearSq));
+                if (p.To == c.Id) mouths.Add((p.CentreLine[p.CentreLine.Count - 1].X, p.CentreLine[p.CentreLine.Count - 1].Z, clearSq));
+            }
+
+            int pad = (int)Math.Ceiling(EffectiveFootprintRadius(c.Radius, c.Kind));
+            float innerSq = (0.8f * c.Radius) * (0.8f * c.Radius);
+
+            var freeInner = new List<(int X, int Z)>();
+            var freeOuter = new List<(int X, int Z)>();
+            var wallInner = new List<(int X, int Z)>();
+            var wallOuter = new List<(int X, int Z)>();
+            var scratchBlob = new List<int>(8);
+
+            for (int dz = -pad; dz <= pad; dz++)
+            {
+                int pz = c.Z + dz;
+                for (int dx = -pad; dx <= pad; dx++)
+                {
+                    int px = c.X + dx;
+                    scratchBlob.Clear();
+                    if (!TryCollectCombatRockBlob(map, c, px, pz, pr, protectedCells, mouths, scratchBlob))
+                        continue;
+
+                    bool inner = false;
+                    for (int k = 0; k < scratchBlob.Count; k++)
+                    {
+                        int bx = scratchBlob[k] % map.Width;
+                        int bz = scratchBlob[k] / map.Width;
+                        int cdx = bx - c.X;
+                        int cdz = bz - c.Z;
+                        if (cdx * cdx + cdz * cdz <= innerSq) { inner = true; break; }
+                    }
+                    bool freestanding = IsPillarFreestanding(map, px, pz, pr);
+
+                    if (freestanding)
+                        (inner ? freeInner : freeOuter).Add((px, pz));
+                    else
+                        (inner ? wallInner : wallOuter).Add((px, pz));
+                }
+            }
+
+            ShuffleTuples(freeInner, rng);
+            ShuffleTuples(freeOuter, rng);
+            ShuffleTuples(wallInner, rng);
+            ShuffleTuples(wallOuter, rng);
+
+            var placed = new List<(int X, int Z)>(targetPillars);
+            bool TryBucket(List<(int X, int Z)> bucket)
+            {
+                for (int i = 0; i < bucket.Count && placed.Count < targetPillars; i++)
+                {
+                    var (px, pz) = bucket[i];
+                    bool tooClose = false;
+                    for (int k = 0; k < placed.Count; k++)
+                    {
+                        int pdx = px - placed[k].X;
+                        int pdz = pz - placed[k].Z;
+                        if (pdx * pdx + pdz * pdz < 9) { tooClose = true; break; }
+                    }
+                    if (tooClose) continue;
+
+                    scratchBlob.Clear();
+                    if (!TryCollectCombatRockBlob(map, c, px, pz, pr, protectedCells, mouths, scratchBlob))
+                        continue;
+
+                    if (TryCommitChamberRockBlob(map, c, scratchBlob))
+                        placed.Add((px, pz));
+                }
+                return placed.Count >= targetPillars;
+            }
+
+            // Place the first pillar within 0.8*Radius if possible (even wall-adjacent in small chambers), then fill remaining freestanding first.
+            if (!TryBucket(freeInner) && placed.Count == 0)
+                TryBucket(wallInner);
+            if (placed.Count < targetPillars)
+                TryBucket(freeOuter);
+            if (placed.Count < targetPillars)
+                TryBucket(wallInner);
+            if (placed.Count < targetPillars)
+                TryBucket(wallOuter);
+        }
+
+        /// <summary>
+        /// Places an off-centre rock screen inside Combat and Boss chambers 2-4 cells past a spine passage entrance so straight sightlines are broken.
+        /// </summary>
+        static void PlaceEntranceScreens(CaveMap map, HashSet<int> protectedCells, Random rng)
+        {
+            var blob = new List<int>(16);
+
+            for (int i = 0; i < map.Passages.Count; i++)
+            {
+                var p = map.Passages[i];
+                if (!p.OnSpine || p.CentreLine.Count == 0) continue;
+
+                var to = map.Chambers[p.To];
+                if (to.Kind != DungeonRoomKind.Combat && to.Kind != DungeonRoomKind.Boss) continue;
+                if (rng.NextDouble() >= CaveTuning.EntranceScreenChance) continue;
+
+                var entry = p.CentreLine[p.CentreLine.Count - 1];
+                var obs = p.CentreLine[Math.Max(0, p.CentreLine.Count - 4)];
+                double dx = to.X - entry.X;
+                double dz = to.Z - entry.Z;
+                double len = Math.Sqrt(dx * dx + dz * dz);
+                if (len < 1e-3) continue;
+
+                double ux = dx / len;
+                double uz = dz / len;
+                double perpX = -uz;
+                double perpZ = ux;
+
+                int prefD = rng.Next(2, 5);
+                int prefR = rng.Next(1, 3);
+                int prefSide = rng.Next(2) == 0 ? 1 : -1;
+
+                var obsWorld = map.CellToWorld(obs.X, obs.Z);
+                var toWorld = map.CellToWorld(to.X, to.Z);
+
+                int[] dists = { prefD, prefD == 2 ? 3 : 2, prefD == 4 ? 3 : 4 };
+                int[] radii = { prefR, prefR == 1 ? 2 : 1 };
+                int[] sides = { prefSide, -prefSide };
+
+                bool placed = false;
+                for (int ri = 0; ri < radii.Length && !placed; ri++)
+                {
+                    int r = radii[ri];
+                    for (int di = 0; di < dists.Length && !placed; di++)
+                    {
+                        int d = dists[di];
+                        for (int si = 0; si < sides.Length && !placed; si++)
+                        {
+                            int side = sides[si];
+                            int bx = (int)Math.Round(entry.X + ux * d + perpX * side, MidpointRounding.AwayFromZero);
+                            int bz = (int)Math.Round(entry.Z + uz * d + perpZ * side, MidpointRounding.AwayFromZero);
+
+                            blob.Clear();
+                            if (!TryCollectCombatRockBlob(map, to, bx, bz, r, protectedCells, null, blob))
+                                continue;
+
+                            for (int k = 0; k < blob.Count; k++)
+                                map.Cells[blob[k]] = CaveCell.Rock;
+
+                            bool valid = ChamberRemainsConnected(map, to)
+                                      && ChamberPassagesReachCentre(map, to)
+                                      && !CaveNav.ClearLine(map, obsWorld, toWorld);
+
+                            if (valid)
+                            {
+                                placed = true;
+                            }
+                            else
+                            {
+                                for (int k = 0; k < blob.Count; k++)
+                                    map.Cells[blob[k]] = CaveCell.Floor;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        static bool TryCollectCombatRockBlob(
+            CaveMap map,
+            CaveChamber c,
+            int bx,
+            int bz,
+            int radius,
+            HashSet<int> protectedCells,
+            List<(int X, int Z, int ClearSq)> mouths,
+            List<int> blobIndices)
+        {
+            int r2 = radius * radius;
+            for (int dz = -radius; dz <= radius; dz++)
+            {
+                int z = bz + dz;
+                if (z < CaveTuning.RockMargin || z >= map.Height - CaveTuning.RockMargin) return false;
+                for (int dx = -radius; dx <= radius; dx++)
+                {
+                    if (dx * dx + dz * dz > r2) continue;
+                    int x = bx + dx;
+                    if (x < CaveTuning.RockMargin || x >= map.Width - CaveTuning.RockMargin) return false;
+                    if (x == c.X && z == c.Z) return false;
+                    if (Math.Abs(x - c.X) <= CaveTuning.CombatMinClearSquare &&
+                        Math.Abs(z - c.Z) <= CaveTuning.CombatMinClearSquare)
+                        return false;
+
+                    int idx = z * map.Width + x;
+                    if (map.ChamberGrid[idx] != c.Id || map.Cells[idx] != CaveCell.Floor || protectedCells.Contains(idx))
+                        return false;
+
+                    if (mouths != null)
+                    {
+                        for (int m = 0; m < mouths.Count; m++)
+                        {
+                            int mdx = x - mouths[m].X;
+                            int mdz = z - mouths[m].Z;
+                            if (mdx * mdx + mdz * mdz <= mouths[m].ClearSq) return false;
+                        }
+                    }
+
+                    blobIndices.Add(idx);
+                }
+            }
+            return blobIndices.Count > 0;
+        }
+
+        static bool IsPillarFreestanding(CaveMap map, int bx, int bz, int radius)
+        {
+            int padR = radius + 1;
+            int padR2 = padR * padR;
+            int r2 = radius * radius;
+            for (int dz = -padR; dz <= padR; dz++)
+            {
+                int z = bz + dz;
+                if (z < CaveTuning.RockMargin || z >= map.Height - CaveTuning.RockMargin) return false;
+                for (int dx = -padR; dx <= padR; dx++)
+                {
+                    int d2 = dx * dx + dz * dz;
+                    if (d2 <= r2 || d2 > padR2) continue;
+                    int x = bx + dx;
+                    if (x < CaveTuning.RockMargin || x >= map.Width - CaveTuning.RockMargin) return false;
+                    if (!map.Walkable(x, z)) return false;
+                }
+            }
+            return true;
+        }
+
+        static bool TryCommitChamberRockBlob(CaveMap map, CaveChamber c, List<int> blobIndices)
+        {
+            for (int i = 0; i < blobIndices.Count; i++)
+                map.Cells[blobIndices[i]] = CaveCell.Rock;
+
+            if (ChamberRemainsConnected(map, c) && ChamberPassagesReachCentre(map, c))
+                return true;
+
+            for (int i = 0; i < blobIndices.Count; i++)
+                map.Cells[blobIndices[i]] = CaveCell.Floor;
+            return false;
+        }
+
+        static bool ChamberPassagesReachCentre(CaveMap map, CaveChamber c)
+        {
+            int pad = (int)Math.Ceiling(EffectiveFootprintRadius(c.Radius, c.Kind)) + 4;
+            int minX = Math.Max(0, c.X - pad);
+            int maxX = Math.Min(map.Width - 1, c.X + pad);
+            int minZ = Math.Max(0, c.Z - pad);
+            int maxZ = Math.Min(map.Height - 1, c.Z + pad);
+
+            var targets = new List<(int X, int Z)>();
+            for (int i = 0; i < map.Passages.Count; i++)
+            {
+                var p = map.Passages[i];
+                if (p.CentreLine.Count == 0) continue;
+                if (map.Chambers[p.From].Secret || map.Chambers[p.To].Secret) continue;
+                if (p.From == c.Id) targets.Add(p.CentreLine[0]);
+                if (p.To == c.Id) targets.Add(p.CentreLine[p.CentreLine.Count - 1]);
+            }
+            if (targets.Count == 0) return true;
+
+            for (int i = 0; i < targets.Count; i++)
+            {
+                minX = Math.Min(minX, targets[i].X);
+                maxX = Math.Max(maxX, targets[i].X);
+                minZ = Math.Min(minZ, targets[i].Z);
+                maxZ = Math.Max(maxZ, targets[i].Z);
+            }
+
+            if (!map.Walkable(c.X, c.Z)) return false;
+            var visited = new HashSet<int>();
+            var queue = new Queue<(int X, int Z)>();
+            visited.Add(c.Z * map.Width + c.X);
+            queue.Enqueue((c.X, c.Z));
+
+            while (queue.Count > 0)
+            {
+                var (cx, cz) = queue.Dequeue();
+                for (int d = 0; d < CardDirs.Length; d++)
+                {
+                    int nx = cx + CardDirs[d].dx;
+                    int nz = cz + CardDirs[d].dz;
+                    if (nx < minX || nx > maxX || nz < minZ || nz > maxZ) continue;
+                    if (!map.Walkable(nx, nz)) continue;
+                    int nIdx = nz * map.Width + nx;
+                    if (!visited.Add(nIdx)) continue;
+                    queue.Enqueue((nx, nz));
+                }
+            }
+
+            for (int i = 0; i < targets.Count; i++)
+            {
+                if (!visited.Contains(targets[i].Z * map.Width + targets[i].X))
+                    return false;
+            }
+            return true;
+        }
+
+        static void ShuffleTuples(List<(int X, int Z)> list, Random rng)
+        {
+            for (int i = list.Count - 1; i > 0; i--)
+            {
+                int j = rng.Next(i + 1);
+                (list[i], list[j]) = (list[j], list[i]);
+            }
+        }
+
         static bool HasNearbyRockOrPassage(CaveMap map, int x, int z, bool[] centreProtected)
         {
             for (int dz = -1; dz <= 1; dz++)
@@ -3351,6 +3950,12 @@ namespace AdventurersGuild.Core
             {
                 var c = chambers[i];
                 if (c.Kind == DungeonRoomKind.Boss) continue;
+                if (c.Giant)
+                {
+                    if (rng.NextDouble() < CaveTuning.GiantLakeChance)
+                        TryCarveGiantLake(map, c, centreProtected, rng);
+                    continue;
+                }
                 if (rng.NextDouble() >= CaveTuning.PoolChance) continue;
 
                 int poolR = c.Radius >= 4f
@@ -3359,6 +3964,105 @@ namespace AdventurersGuild.Core
                 var spot = PickOffCentreSpot(map, c, Math.Max(2, poolR + 1), centreProtected, rng);
                 StampPool(map, spot.X, spot.Z, poolR, c, centreProtected);
             }
+        }
+
+        /// <summary>
+        /// Places a single off-centre water lake inside a giant chamber without splitting its dry floor into extra components.
+        /// </summary>
+        static void TryCarveGiantLake(CaveMap map, CaveChamber c, bool[] centreProtected, Random rng)
+        {
+            int lakeR = rng.Next(CaveTuning.GiantLakeMinRadius, CaveTuning.GiantLakeMaxRadius + 1);
+            int dryBefore = CountChamberDryFloorComponents(map, c);
+            int minDist = CaveTuning.CombatMinClearSquare + lakeR + 2;
+            double maxDist = Math.Max(minDist + 1.0, c.Radius * 0.72 - lakeR * 0.5);
+
+            for (int attempt = 0; attempt < 24; attempt++)
+            {
+                double angle = rng.NextDouble() * Math.PI * 2.0;
+                double dist = minDist + rng.NextDouble() * (maxDist - minDist);
+                int px = c.X + (int)Math.Round(Math.Cos(angle) * dist, MidpointRounding.AwayFromZero);
+                int pz = c.Z + (int)Math.Round(Math.Sin(angle) * dist, MidpointRounding.AwayFromZero);
+                if (!map.InBounds(px, pz)) continue;
+
+                int centreIdx = pz * map.Width + px;
+                if (map.ChamberGrid[centreIdx] != c.Id || map.Cells[centreIdx] != CaveCell.Floor) continue;
+
+                int minX = Math.Max(0, px - lakeR);
+                int maxX = Math.Min(map.Width - 1, px + lakeR);
+                int minZ = Math.Max(0, pz - lakeR);
+                int maxZ = Math.Min(map.Height - 1, pz + lakeR);
+                int boxW = maxX - minX + 1;
+                int boxH = maxZ - minZ + 1;
+                var prev = new CaveCell[boxW * boxH];
+                for (int z = minZ; z <= maxZ; z++)
+                {
+                    for (int x = minX; x <= maxX; x++)
+                        prev[(z - minZ) * boxW + (x - minX)] = map.Cells[z * map.Width + x];
+                }
+
+                StampPool(map, px, pz, lakeR, c, centreProtected);
+
+                int stamped = 0;
+                for (int z = minZ; z <= maxZ; z++)
+                {
+                    for (int x = minX; x <= maxX; x++)
+                    {
+                        if (prev[(z - minZ) * boxW + (x - minX)] == CaveCell.Floor &&
+                            map.Cells[z * map.Width + x] == CaveCell.Water)
+                            stamped++;
+                    }
+                }
+
+                if (stamped >= lakeR * lakeR && CountChamberDryFloorComponents(map, c) <= dryBefore)
+                    return;
+
+                for (int z = minZ; z <= maxZ; z++)
+                {
+                    for (int x = minX; x <= maxX; x++)
+                        map.Cells[z * map.Width + x] = prev[(z - minZ) * boxW + (x - minX)];
+                }
+            }
+        }
+
+        static int CountChamberDryFloorComponents(CaveMap map, CaveChamber c)
+        {
+            int pad = (int)Math.Ceiling(EffectiveFootprintRadius(c.Radius, c.Kind)) + 2;
+            int minX = Math.Max(0, c.X - pad);
+            int maxX = Math.Min(map.Width - 1, c.X + pad);
+            int minZ = Math.Max(0, c.Z - pad);
+            int maxZ = Math.Min(map.Height - 1, c.Z + pad);
+
+            var visited = new HashSet<int>();
+            var queue = new Queue<(int X, int Z)>();
+            int components = 0;
+
+            for (int z = minZ; z <= maxZ; z++)
+            {
+                for (int x = minX; x <= maxX; x++)
+                {
+                    int startIdx = z * map.Width + x;
+                    if (map.ChamberGrid[startIdx] != c.Id || map.Cells[startIdx] != CaveCell.Floor || !visited.Add(startIdx))
+                        continue;
+
+                    components++;
+                    queue.Enqueue((x, z));
+                    while (queue.Count > 0)
+                    {
+                        var (cx, cz) = queue.Dequeue();
+                        for (int d = 0; d < CardDirs.Length; d++)
+                        {
+                            int nx = cx + CardDirs[d].dx;
+                            int nz = cz + CardDirs[d].dz;
+                            if (nx < minX || nx > maxX || nz < minZ || nz > maxZ) continue;
+                            int nIdx = nz * map.Width + nx;
+                            if (map.ChamberGrid[nIdx] != c.Id || map.Cells[nIdx] != CaveCell.Floor || !visited.Add(nIdx))
+                                continue;
+                            queue.Enqueue((nx, nz));
+                        }
+                    }
+                }
+            }
+            return components;
         }
 
         static void StampPool(CaveMap map, int cx, int cz, int radius, CaveChamber c, bool[] centreProtected)
@@ -3467,6 +4171,13 @@ namespace AdventurersGuild.Core
             {
                 if (chamberFloorCounts[cId] <= CaveTuning.ChamberFeatureMinCells) continue;
                 var ch = map.Chambers[cId];
+                if (ch.Giant)
+                {
+                    int stalClusters = rng.Next(CaveTuning.GiantMinStalagmites, CaveTuning.GiantMaxStalagmites + 1);
+                    for (int s = 0; s < stalClusters; s++)
+                        TryPlaceStalagmitesInChamber(map, ch, passageCentreCells, stalagmiteCells, rng);
+                }
+
                 int count = rng.Next(CaveTuning.ChamberMinFeatures, CaveTuning.ChamberMaxFeatures + 1);
                 bool nearWater = HasWaterNearby(map, ch.X, ch.Z, (int)Math.Ceiling(ch.Radius) + 2);
                 double distNorm = Math.Min(1.0, Math.Sqrt((ch.X - map.Entrance.X) * (ch.X - map.Entrance.X)
@@ -3481,6 +4192,7 @@ namespace AdventurersGuild.Core
                         CaveFeatureKind.FallenRocks,
                         CaveFeatureKind.NarrowBridge,
                     };
+                    if (ch.Giant) excluded.Add(CaveFeatureKind.Stalagmites);
 
                     bool resolved = false;
                     while (!resolved)
@@ -3553,7 +4265,8 @@ namespace AdventurersGuild.Core
                 var kind = RollWeightedFeatureKind(nearWater, deadEnd, distNorm, allowBridge, excluded, rng);
                 if (kind == CaveFeatureKind.Alcove)
                 {
-                    if (TryPlaceAlcove(map, pIdx, pos, coreId, tubeHalfWidth, rng)) return;
+                    int alcoveTubeHalfWidth = p.HalfWidth > 0 ? p.HalfWidth : tubeHalfWidth;
+                    if (TryPlaceAlcove(map, pIdx, pos, coreId, alcoveTubeHalfWidth, rng)) return;
                     excluded.Add(CaveFeatureKind.Alcove);
                 }
                 else if (kind == CaveFeatureKind.Stalagmites)

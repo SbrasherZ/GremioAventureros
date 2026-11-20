@@ -830,12 +830,12 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         return origin + side * x + forward * 1.2f;
     }
 
-    public ArenaEnemy Spawn(EnemySpec spec, Vector3 at, bool ally = false)
+    public ArenaEnemy Spawn(EnemySpec spec, Vector3 at, bool ally = false, float? yaw = null)
     {
         if (!ally && ActiveOuting?.Mission is { BloodMoon: true }) spec.Empower = CalendarRules.BloodMoonEnemyFactor;
         var d = Player.transform.position - at;
-        float yaw = ally ? Player.Yaw : Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
-        var e = ArenaEnemy.Spawn(this, spec, Clamp(at, 0.6f), yaw, ally);
+        float facingYaw = yaw ?? (ally ? Player.Yaw : Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg);
+        var e = ArenaEnemy.Spawn(this, spec, Clamp(at, 0.6f), facingYaw, ally);
         Enemies.Add(e);
         return e;
     }

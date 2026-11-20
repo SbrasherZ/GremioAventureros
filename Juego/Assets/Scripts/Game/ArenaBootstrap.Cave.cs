@@ -309,7 +309,8 @@ public sealed partial class ArenaBootstrap
                     ?? chamberCentre;
             }
             spots.Add(spot);
-            var e = Spawn(spec, spot);
+            float yaw = (float)(roomRng.NextDouble() * 360.0);
+            var e = Spawn(spec, spot, yaw: yaw);
             e.SetDormant(ch.Id);
         }
     }

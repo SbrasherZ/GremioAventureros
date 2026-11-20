@@ -11,6 +11,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
@@ -749,18 +750,14 @@ public class OutingCaveTests
         yield return BootWithOuting(outing);
         yield return ClearAllHostiles();
 
+        // Run toward the goblin's back: it faces away, so it cannot see the player, and the noise grows as the
+        // gap closes. Running sideways at 5 m/s outruns the 16 m noise radius before the goblin turns Suspicious.
         var (playerSpot, goblinSpot) = FindClearSegment(Arena.Cave, 8.6f, 9.4f);
         var goblin = Arena.Spawn(new EnemySpec { Species = Species.Goblin, Weapon = GoblinWeapon.Club, Seed = 5 }, goblinSpot);
         goblin.SetDormant(0);
         goblin.PlaceAt(goblinSpot, YawToward(playerSpot, goblinSpot)); // facing away from playerSpot
         Vector3 home = goblin.HomePosition;
-
-        // Pick a lateral or backward direction from playerSpot so running does not close into the goblin's face.
-        var toGoblin = (goblinSpot - playerSpot).normalized;
-        var lateral = Vector3.Cross(Vector3.up, toGoblin).normalized;
-        Vector3 runDir = Arena.Inside(playerSpot + lateral * 2f, ArenaPlayer.Radius) ? lateral
-            : Arena.Inside(playerSpot - lateral * 2f, ArenaPlayer.Radius) ? -lateral
-            : -toGoblin;
+        Vector3 runDir = (goblinSpot - playerSpot).normalized;
         float runYaw = Mathf.Atan2(runDir.x, runDir.z) * Mathf.Rad2Deg;
 
         Player.GodMode = true;
@@ -864,7 +861,8 @@ public class OutingCaveTests
         foreach (var (dx, dz) in door.Cells)
             Assert.IsFalse(cave.Walkable(dx, dz), $"secret door cell ({dx},{dz}) starts unwalkable");
 
-        var flowBefore = CaveFlow.Build(cave, cave.Entrance);
+        // Longer caves put the secret past the default 70-cell flow radius: search the whole map.
+        var flowBefore = CaveFlow.Build(cave, cave.Entrance, cave.Width * cave.Height);
         Assert.Less(flowBefore.DistanceAt(secretChamber.X, secretChamber.Z), 0, "entrance flow cannot reach closed secret chamber");
 
         Assert.IsTrue(Arena.OpenSecretForTest(0));
@@ -872,7 +870,7 @@ public class OutingCaveTests
         foreach (var (dx, dz) in door.Cells)
             Assert.IsTrue(cave.Walkable(dx, dz), $"secret door cell ({dx},{dz}) is walkable after opening");
 
-        var flowAfter = CaveFlow.Build(cave, cave.Entrance);
+        var flowAfter = CaveFlow.Build(cave, cave.Entrance, cave.Width * cave.Height);
         Assert.Greater(flowAfter.DistanceAt(secretChamber.X, secretChamber.Z), 0, "entrance flow reaches opened secret chamber");
         Assert.IsTrue(Arena.Notes.Any(n => n.Contains("Pasaje secreto")), "logs Pasaje secreto note");
     }
@@ -1442,5 +1440,114 @@ public class OutingCaveTests
             $"BuildCave took {Arena.LastCaveBuildSeconds:0.00}s (budget {CaveTuningGame.CaveBuildBudgetSeconds:0.00}s, test cap 6.00s)");
         Assert.Less((float)sw.Elapsed.TotalSeconds, 10f,
             $"full sample outing boot took {sw.Elapsed.TotalSeconds:0.00}s");
+    }
+
+    static readonly string CaveScreenshotFolder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "screenshots", "cueva"));
+
+    void Capture(string name, Vector3 from, Vector3 lookAt, float fov = 60f)
+    {
+        var image = Render(name, from, lookAt, fov, 1600, 900, 1000f, null);
+        string path = Path.Combine(CaveScreenshotFolder, name + ".png");
+        File.WriteAllBytes(path, image.EncodeToPNG());
+        Object.Destroy(image);
+        Debug.Log($"[QA] cueva: {path}");
+    }
+
+    Texture2D Render(string name, Vector3 from, Vector3 lookAt, float fov, int width, int height, float far, Color? background)
+    {
+        _ = name;
+        var cam = new GameObject("QA camera").AddComponent<Camera>();
+        cam.enabled = false;
+        cam.fieldOfView = fov;
+        cam.farClipPlane = far;
+        if (background is Color color) { cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = color; }
+        cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(lookAt - from));
+        var rt = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+
+        var request = new RenderPipeline.StandardRequest { destination = rt };
+        if (RenderPipeline.SupportsRenderRequest(cam, request)) RenderPipeline.SubmitRenderRequest(cam, request);
+        else { cam.targetTexture = rt; cam.Render(); }
+
+        var image = new Texture2D(rt.width, rt.height, TextureFormat.RGBA32, false);
+        RenderTexture.active = rt;
+        image.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+        image.Apply();
+        RenderTexture.active = null;
+
+        rt.Release();
+        Object.Destroy(rt);
+        Object.Destroy(cam.gameObject);
+        return image;
+    }
+
+    [UnityTest]
+    public IEnumerator CaptureGiantCavernAndStealthEntrance()
+    {
+        int seed = FindSeedWith(p =>
+        {
+            var map = CaveGenerator.Generate(p, p.Seed);
+            return map.Chambers.Exists(c => c.Giant)
+                && map.Chambers.Exists(c => c.OnSpine && !c.Giant && c.Kind == DungeonRoomKind.Combat);
+        });
+        yield return BootWithOuting(SampleOuting(seed));
+        yield return WaitUntilUnscaled(() => Arena.Cave != null && Arena.CaveRootForTest != null, 5f, "cave is built");
+        Player.GodMode = true;
+
+        Directory.CreateDirectory(CaveScreenshotFolder);
+        var cave = Arena.Cave;
+        var giant = cave.Chambers.First(c => c.Giant);
+        var firstCombat = cave.Chambers
+            .Where(c => c.OnSpine && !c.Giant && c.Kind == DungeonRoomKind.Combat)
+            .OrderBy(c => c.Id)
+            .First();
+
+        IEnumerator CaptureFromSpineEntrance(CaveChamber chamber, string fileName)
+        {
+            var passage = cave.Passages.First(p => p.OnSpine && p.To == chamber.Id);
+            var entryCell = passage.CentreLine[passage.CentreLine.Count - 1];
+            var (ex, ez) = cave.CellToWorld(entryCell.X, entryCell.Z);
+            var (cx, cz) = cave.CellToWorld(chamber.X, chamber.Z);
+            var floorSpot = new Vector3(ex, 0f, ez);
+            var camFrom = new Vector3(ex, 1.6f, ez);
+            var camLookAt = new Vector3(cx, 1.6f, cz);
+            Player.PlaceAt(floorSpot, YawToward(camFrom, camLookAt));
+            yield return null;
+            Capture(fileName, camFrom, camLookAt);
+        }
+
+        // (a) Eye-height view from the last centre-line cell of the spine passage entering the giant chamber.
+        yield return CaptureFromSpineEntrance(giant, "caverna_desde_la_entrada");
+
+        // (b) Overhead view inside the giant chamber with a temporary range-60 point light at the camera.
+        var (gx, gz) = cave.CellToWorld(giant.X, giant.Z);
+        float southOffset = 0.6f * giant.Radius * cave.CellSize;
+        var overheadFrom = new Vector3(gx, 8f, gz - southOffset); // the dome is lower toward the wall: 12 m could be above the roof here
+        var overheadLookAt = new Vector3(gx, 0f, gz);
+        var tempLightGo = new GameObject("TempGiantCavernLight");
+        Light pointLight = null;
+        try
+        {
+            tempLightGo.transform.position = overheadFrom;
+            pointLight = tempLightGo.AddComponent<Light>();
+            pointLight.type = LightType.Point;
+            pointLight.range = 60f;
+            pointLight.intensity = 150f;
+            pointLight.color = Color.white;
+            pointLight.shadows = LightShadows.None;
+            yield return null;
+            Capture("caverna_desde_arriba", overheadFrom, overheadLookAt);
+        }
+        finally
+        {
+            if (pointLight) pointLight.enabled = false;
+            Object.Destroy(tempLightGo);
+        }
+
+        // (c) Eye-height view from the spine passage entering the first non-giant Combat chamber.
+        yield return CaptureFromSpineEntrance(firstCombat, "sala_de_combate_entrada");
+
+        Assert.IsTrue(File.Exists(Path.Combine(CaveScreenshotFolder, "caverna_desde_la_entrada.png")), "caverna_desde_la_entrada.png exists");
+        Assert.IsTrue(File.Exists(Path.Combine(CaveScreenshotFolder, "caverna_desde_arriba.png")), "caverna_desde_arriba.png exists");
+        Assert.IsTrue(File.Exists(Path.Combine(CaveScreenshotFolder, "sala_de_combate_entrada.png")), "sala_de_combate_entrada.png exists");
     }
 }

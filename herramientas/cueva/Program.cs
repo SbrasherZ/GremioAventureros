@@ -518,8 +518,8 @@ namespace CavePreview
             sb.AppendLine($"=== {fileName} ===");
             sb.AppendLine(plan.Describe());
             sb.AppendFormat(CultureInfo.InvariantCulture,
-                "Mapa: {0}x{1} celdas ({2:0.#} m/celda) | diseño: {3} | anchura: {4} | pendiente: {5} | espaciado: {6} | tema: {7}\n",
-                map.Width, map.Height, map.CellSize, map.Layout, map.Girth, map.Slope, map.Spacing, map.Theme);
+                "Mapa: {0}x{1} celdas ({2:0.#} m/celda) | diseño: {3} | anchura: {4} | pendiente: {5} | espaciado: {6} | tema: {7} | galerías: {8}\n",
+                map.Width, map.Height, map.CellSize, map.Layout, map.Girth, map.Slope, map.Spacing, map.Theme, map.Chambers.FindAll(c => c.OnSpine && c.PlanRoom < 0).Count);
             sb.AppendFormat(CultureInfo.InvariantCulture,
                 "Boca: ({0},{1}) | altura: {2:+0.0;-0.0;0.0} m .. {3:+0.0;-0.0;0.0} m | arroyo: {4} | pasaje más largo: {5} celdas | distancia boca->jefe: {6} celdas | reparaciones: {7}\n",
                 map.Entrance.X, map.Entrance.Z, minH, maxH, map.HasStream ? "sí" : "no", longestPassage, walkToBoss, map.Repairs);
@@ -559,6 +559,7 @@ namespace CavePreview
                 if (c.OnSpine) flags.Add("espina");
                 if (c.DeadEnd) flags.Add("sin salida");
                 if (c.Breakdown) flags.Add("derrumbe");
+                if (c.Giant) flags.Add("gigante");
                 if (c.Secret) flags.Add("secreta");
                 if (c.PlanRoom < 0) flags.Add("extra");
                 sb.AppendFormat(CultureInfo.InvariantCulture,

@@ -1,0 +1,25 @@
+Task 79: giant caverns and occasional large combat chambers.
+
+Read CLAUDE.md first. Do NOT run Unity, tests, dotnet, or git add/commit. Do not read Cave.cs whole (7300 lines): read only the ranges named here and search for the rest. Task 78 (just finished) added gallery chambers on the spine and raised MaxMapSide to 600; keep its work.
+
+Read: Juego/Assets/Scripts/Core/Cave.cs: CaveChamber class (near line 45), CaveTuning (around 351-580), GenerateOnce, BaseRadiusFor, PlaceSpine, EnsureCombatClearCore, PlaceBreakdownBoulders, ChamberRemainsConnected, StampPool, TryPlaceStalagmitesInChamber (search by name). Juego/Assets/Scripts/Game/ArenaBootstrap.CaveMesh.cs: the function containing ChamberCeilingRefMinRadius (around lines 955-990) and its callers. Juego/Assets/Scripts/Game/CaveTuningGame.cs lines 105-125.
+
+Goal: most caves keep their normal size, but sometimes there is a huge cavern with a very high ceiling and a lot of floor, and sometimes a plain combat chamber is big.
+
+1. Giant cavern. Add bool Giant to CaveChamber. With GiantCavernChance = 0.20 per cave (roll from the cave rng, deterministic by seed), one Combat chamber on the spine becomes giant: not the first Combat chamber, never Boss, Core or Entrance; only in layouts Column, Serpent, Branching and Cavern. Its radius is GiantMinRadius = 30 to GiantMaxRadius = 45 cells, not multiplied by girth or layout factors. Make sure spacing, clearance and bounds account for it (neighbours must not overlap it). Inside it, after smoothing:
+   - GiantMinPillars = 6 to GiantMaxPillars = 12 rock pillars, each a round rock blob of radius 1 to 3 cells (GiantPillarMinRadius, GiantPillarMaxRadius), spread across the floor, away from the combat clear square and passage mouths, each kept only if ChamberRemainsConnected stays true (undo it otherwise).
+   - 2 to 4 stalagmite clusters using the existing stalagmite placement.
+   - GiantLakeChance = 0.40: one water pool of radius 5 to 9 cells off-centre (reuse StampPool or the edge pool logic), never cutting the floor in two.
+   Pillars are Rock cells, so they render as rock columns up to the roof and block enemy sight through the existing CaveNav.ClearLine.
+
+2. Large combat chambers: every other Combat chamber has LargeCombatChance = 0.15 to get its radius times LargeCombatRadiusFactor = 1.8 (in BaseRadiusFor or right after it). Not giant, normal ceiling rules.
+
+3. Ceiling in the mesh (Game): a Giant chamber gets a peak roof height between GiantCeilingMin = 18 and GiantCeilingMax = 30 metres (seeded from map.Seed and chamber Id, deterministic), instead of the ChamberCeilingMin/Max mapping. Put the constants in CaveTuningGame.cs. Check that the dome blend still reaches the walls smoothly and that MinCeilingHeight rules still hold. If any wall top or roof function caps heights (search for ChamberCeilingMax and WallTopMinHeight usages), let giant chambers exceed the cap.
+
+4. herramientas/cueva/Program.cs: mark giant chambers in the Camaras lines (for example [gigante]) if it is a small change.
+
+5. One new EditMode test in Juego/Assets/Tests/CaveTests.cs: over 200 seeds with an F plan (copy how nearby tests build plans), between 10 and 30 percent of caves have exactly one Giant chamber, none has more than one, each Giant has Kind Combat and radius in 30-45, and each is still fully walkable-connected (reuse an existing helper if there is one).
+
+After changing any signature, search all usages and fix them. Files you may touch: Cave.cs, CaveTuningGame.cs, ArenaBootstrap.CaveMesh.cs, CaveTests.cs, herramientas/cueva/Program.cs.
+
+Final report (short): what changed per file, every constant added with its value, where the giant is chosen, and anything you are unsure about (performance of very large domes, fog, anything).
