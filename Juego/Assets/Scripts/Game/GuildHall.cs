@@ -155,6 +155,7 @@ public static class GuildHall
     }
 
     public static Vector3 WaitingSpot(int i) => new Vector3(Counter.x - 1.5f + 1.0f * i, 1f, QueueCenter.z);
+    public static Vector3 PlotRequestSpot => new Vector3(Counter.x + 2.5f, 1f, QueueCenter.z);
     public static Vector3 QueueSpot(float offsetX) => new Vector3(Counter.x + offsetX, 1f, QueueCenter.z);
 
     public static Vector3 ClampReceptionSpot(Vector3 p)

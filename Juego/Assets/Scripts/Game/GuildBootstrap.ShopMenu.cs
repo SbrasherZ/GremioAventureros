@@ -50,7 +50,7 @@ public partial class GuildBootstrap
             return true;
         }
 
-        if (!building && !NearGate() && !(AtCounter && partyClosed) && !AtBossChair
+        if (!building && !NearGate() && !(AtCounter && (partyClosed || plotAsker != null)) && !AtBossChair
             && NearbyShop() is Home shop && keyboard.eKey.wasPressedThisFrame)
         {
             OpenShopMenu(shop);

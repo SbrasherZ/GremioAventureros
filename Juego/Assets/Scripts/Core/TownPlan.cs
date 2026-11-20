@@ -70,15 +70,15 @@ namespace AdventurersGuild.Core
     public static class TownTuning
     {
         public const double PlazaRadius = 46.0;
-        public const double FirstBandGap = 3.0;
-        public const double RowDepth = 12.0;
-        public const double BackGap = 0.7; // wide enough that the straight backs of wide plots do not cross the other row; strip left between the two rows of a band (a hedge or fence line)
+        public const double FirstBandGap = 5.0; // 3 before task 68: a 36 m straight plot front sags 3.4 m into the plaza
+        public const double RowDepth = 20.0;
+        public const double BackGap = 0.9; // wide enough that the straight backs of wide plots do not cross the other row; strip left between the two rows of a band (a hedge or fence line)
         public const int RowsPerBand = 2;
         public const double RingStreetWidth = 8.0;
         public const int MaxBands = 4;
 
-        public const double PlotArc = 14.2;
-        public const double BlockArc = 58.0;
+        public const double PlotArc = 19.0;
+        public const double BlockArc = 78.0;
         public const double AlleyWidth = 4.0;
 
         public const double MainAvenueWidthMin = 13.0;
@@ -120,13 +120,17 @@ namespace AdventurersGuild.Core
         public const double BackOverlapMinShare = 1.0 / 3.0;
         public const int MaxMergedPlots = 4;
 
-        public const double MinPlotFrontWidth = 13.2;
-        public const double MaxPlotFrontWidth = 26.4;
-        public const double MinBlockArc = 7.5;
+        public const double MinPlotFrontWidth = 18.0;
+        public const double MaxPlotFrontWidth = 36.0;
+        public const double MinBlockArc = 10.0;
 
         public static double BandDepth => RowsPerBand * RowDepth;
         public static double BandStride => BandDepth + RingStreetWidth;
         public static double FirstBandBaseRadius => PlazaRadius + FirstBandGap;
+        public static double OpenTownBaseRadius =>
+            FirstBandBaseRadius + (OpenBandsAtStart - 1) * BandStride + BandDepth + RingStreetWidth + WallMargin;
+        public static double WallBaseRadius =>
+            FirstBandBaseRadius + (MaxBands - 1) * BandStride + BandDepth + RingStreetWidth + WallMargin;
 
         public static District DistrictOfBand(int band) =>
             band == 0 ? District.Noble : band == 1 ? District.Middle : District.Outer;

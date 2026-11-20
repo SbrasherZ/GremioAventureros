@@ -29,6 +29,8 @@ public partial class GuildBootstrap
     }
 
     const float TownCheckSeconds = 3, PlotPaintReach = 30f;
+    const float PlotAskPatience = 180f;
+    const double PlotAskCooldownDays = 2.0, PlotTimeoutCooldownDays = 1.0;
     Territory territory;
     GameObject square;
     readonly Dictionary<Adventurer, (GameObject tent, int pitch)> tents = new Dictionary<Adventurer, (GameObject, int)>();
@@ -39,6 +41,14 @@ public partial class GuildBootstrap
     int waitingMaterialsDay = -1;
     bool windowsLit, showTown;
     float nextTownCheck;
+
+    // shortcut: not saved, a reload lets them ask again; save them if that matters.
+    AdventurerNpc plotAsker;
+    int askedPlotId = -1;
+    bool showPlotNote, plotNoOtherLeft, plotRepicked;
+    float plotArrivedAt = -1f, nextPlotBubble;
+    readonly HashSet<int> offeredPlotIds = new HashSet<int>();
+    readonly Dictionary<Adventurer, double> plotAskCooldownUntil = new Dictionary<Adventurer, double>();
 
     // Read-only view for the PlayMode tests.
     public IReadOnlyDictionary<Home, (GameObject house, HomeStage stage, bool building)> Houses => houses;
@@ -82,21 +92,14 @@ public partial class GuildBootstrap
                 var home = guild.HomeOf(a);
                 if (home == null)
                 {
-                    if (guild.PickPlotFor(a, OpenPlotChoices(), comfortably: true) is int plotId)
+                    if (plotAsker == null && !IsPlotAskOnCooldown(a)
+                        && guild.PickPlotFor(a, OpenPlotChoices(), comfortably: true) is int plotId
+                        && territory.PlotByPlanId(plotId) != null)
                     {
-                        var plot = territory.PlotByPlanId(plotId);
-                        if (plot != null)
-                        {
-                            var resale = guild.ResaleHome(plotId);
-                            int price = resale != null ? guild.ResalePrice(resale, plot.PriceFactor) : guild.PriceFor(plot.PriceFactor);
-                            if (guild.BuyPlot(a, plotId, rng.Next(), plot.PriceFactor))
-                            {
-                                Log(resale != null
-                                    ? $"{a.Name} compró la casa en reventa de la parcela {plotId + 1} ({DisplayText.Of(plot.District)}) por {Currency.Format(price)}"
-                                    : $"{a.Name} compró la parcela {plotId + 1} ({DisplayText.Of(plot.District)}) por {Currency.Format(price)}", LogTab.Town, a);
-                                bought = true;
-                            }
-                        }
+                        var npc = System.Array.Find(FindObjectsByType<AdventurerNpc>(), n => n.Data == a);
+                        if (npc != null && npc.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting
+                            && !IsPreparedForOuting(a) && !GoesToBed(npc))
+                            StartPlotRequest(npc, plotId);
                     }
                 }
                 else if (guild.NextStage(home) is HomeStage next)
@@ -106,24 +109,32 @@ public partial class GuildBootstrap
                         Log(boughtMat, LogTab.Sales, a);
                         bought = true;
                     }
-                    if (guild.CanComfortablyPay(a, Guild.CostOf(next)))
+                    double factor = PlotPriceFactor(home.Plot);
+                    int upgradeCost = guild.UpgradeCostOf(next, factor), fee = guild.WorkerFee(factor), totalCost = upgradeCost + fee;
+                    if (guild.CanComfortablyPay(a, totalCost))
                     {
-                        if (guild.StartBuilding(a))
+                        if (guild.StartBuilding(a, factor))
                         {
-                            Log($"{a.Name} paga {Currency.Format(Guild.CostOf(next))} por {StageName(next)} en la parcela {home.Plot + 1}{DistrictSuffix(home.Plot)}: estará lista al amanecer", LogTab.Town, a);
+                            waitingMaterials.Remove(a);
+                            Log(upgradeCost > 0
+                                ? $"{a.Name} paga {Currency.Format(upgradeCost)} y {Currency.Format(fee)} a los obreros para mejorar su casa a {StageName(next)}"
+                                : $"{a.Name} paga {Currency.Format(fee)} a los obreros por {StageName(next)} en la parcela {home.Plot + 1}{DistrictSuffix(home.Plot)}: estará lista en 8 horas", LogTab.Town, a);
                             bought = true;
                         }
-                        else if (next == HomeStage.Foundation && waitingMaterials.Add(a))
+                        else
                         {
                             var (woodNeed, stoneNeed) = guild.MaterialsNeeded(a);
-                            int lackWood = Mathf.Max(0, woodNeed - guild.Owned(a, Guild.WoodId));
-                            int lackStone = Mathf.Max(0, stoneNeed - guild.Owned(a, Guild.StoneId));
-                            Log($"{a.Name} espera materiales para {StageName(next)} en la parcela {home.Plot + 1}{DistrictSuffix(home.Plot)} (faltan {lackWood} de madera y {lackStone} de piedra)", LogTab.Town, a);
+                            if ((woodNeed > 0 || stoneNeed > 0) && waitingMaterials.Add(a))
+                            {
+                                int lackWood = Mathf.Max(0, woodNeed - guild.Owned(a, Guild.WoodId));
+                                int lackStone = Mathf.Max(0, stoneNeed - guild.Owned(a, Guild.StoneId));
+                                Log($"{a.Name} espera materiales para {StageName(next)} en la parcela {home.Plot + 1}{DistrictSuffix(home.Plot)} (faltan {DisplayText.MissingMaterials(lackWood, lackStone)})", LogTab.Town, a);
+                            }
                         }
                     }
                 }
             }
-            if (guild.ShopOf(a) == null && territory.Plan != null
+            if (plotAsker?.Data != a && guild.ShopOf(a) == null && territory.Plan != null
                 && guild.PickShopPlotFor(a, territory.Plan) is TownPlot shopPlot
                 && (merchant || (SaveFormat.StableHash(a.Name + "/" + guild.Day) & 0x7fffffff) % 100 < Guild.ShopOpenChance * 100)) // one roll per NPC per day for non-merchants: this runs every second
             {
@@ -142,11 +153,259 @@ public partial class GuildBootstrap
         if (bought) Save();
     }
 
-    IEnumerable<(int id, double priceFactor, bool free)> OpenPlotChoices()
+    IEnumerable<(int id, double priceFactor, bool free)> OpenPlotChoices(HashSet<int> excluding = null)
     {
         if (!HasTerritory()) yield break;
         foreach (var p in territory.Plots)
-            yield return (p.PlanId, p.PriceFactor, !guild.PlotTaken(p.PlanId));
+            if (excluding == null || !excluding.Contains(p.PlanId))
+                yield return (p.PlanId, p.PriceFactor, !guild.PlotTaken(p.PlanId));
+    }
+
+    double CurrentGameDays() => guild.Day + guild.DayFraction;
+
+    bool IsPlotAskOnCooldown(Adventurer a) =>
+        a != null && plotAskCooldownUntil.TryGetValue(a, out double until) && CurrentGameDays() < until;
+
+    void StartPlotRequest(AdventurerNpc npc, int plotId)
+    {
+        plotAsker = npc;
+        askedPlotId = plotId;
+        showPlotNote = false;
+        plotNoOtherLeft = false;
+        plotRepicked = false;
+        plotArrivedAt = -1f;
+        nextPlotBubble = 0f;
+        offeredPlotIds.Clear();
+        offeredPlotIds.Add(plotId);
+        npc.AskForPlot(GuildHall.PlotRequestSpot);
+    }
+
+    void ClearPlotRequest()
+    {
+        ClosePlotNote();
+        plotAsker = null;
+        askedPlotId = -1;
+        plotNoOtherLeft = false;
+        plotRepicked = false;
+        plotArrivedAt = -1f;
+        nextPlotBubble = 0f;
+        offeredPlotIds.Clear();
+    }
+
+    void ResetPlotState()
+    {
+        ClearPlotRequest();
+        plotAskCooldownUntil.Clear();
+    }
+
+    bool IsAskedPlotValid()
+    {
+        if (plotAsker == null || plotAsker.Data == null || guild.HomeOf(plotAsker.Data) != null) return false;
+        if (!HasTerritory() || territory.PlotByPlanId(askedPlotId) == null) return false;
+        if (guild.IsBusiness(askedPlotId)) return false;
+        return guild.ResaleHome(askedPlotId) != null || !guild.PlotTaken(askedPlotId);
+    }
+
+    void ShowPlotBubble()
+    {
+        if (plotAsker != null) ShowBubble(plotAsker, "Quiero comprar una parcela");
+        nextPlotBubble = Time.time + RequestBubbleEvery;
+    }
+
+    void UpdatePlotRequest()
+    {
+        if (plotAsker == null) return;
+        if (!plotAsker || plotAsker.Current != AdventurerNpc.State.AskingPlot)
+        {
+            ClearPlotRequest();
+            return;
+        }
+        if (GoesToBed(plotAsker))
+        {
+            var sleeper = plotAsker;
+            ClearPlotRequest();
+            sleeper.SendToBed();
+            return;
+        }
+        if (!IsAskedPlotValid())
+        {
+            if (!plotRepicked && guild.PickPlotFor(plotAsker.Data, OpenPlotChoices(offeredPlotIds), comfortably: true) is int replacementId)
+            {
+                plotRepicked = true;
+                askedPlotId = replacementId;
+                offeredPlotIds.Add(replacementId);
+                plotNoOtherLeft = false;
+            }
+            else
+            {
+                var asker = plotAsker;
+                ClearPlotRequest();
+                asker.Rest();
+                return;
+            }
+        }
+        if (!plotAsker.AtPlotSpot) return;
+        if (plotArrivedAt < 0f)
+        {
+            plotArrivedAt = Time.time;
+            ShowPlotBubble();
+        }
+        else if (Time.time >= nextPlotBubble)
+        {
+            ShowPlotBubble();
+        }
+        if (Time.time - plotArrivedAt >= PlotAskPatience)
+        {
+            var asker = plotAsker;
+            var a = asker.Data;
+            Log($"{a.Name} se cansó de esperar la parcela", LogTab.Town, a);
+            plotAskCooldownUntil[a] = CurrentGameDays() + PlotTimeoutCooldownDays;
+            ClearPlotRequest();
+            asker.Rest();
+        }
+    }
+
+    void OpenPlotNote()
+    {
+        if (plotAsker == null) return;
+        showPlotNote = true;
+        showReports = showWall = showTown = false;
+        confirmingNewGame = false;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+    }
+
+    void ClosePlotNote()
+    {
+        if (!showPlotNote) return;
+        showPlotNote = false;
+        Cursor.lockState = chatOpen ? CursorLockMode.None : CursorLockMode.Locked;
+    }
+
+    bool PlotNoteOpen(Keyboard keyboard)
+    {
+        if (!showPlotNote) return false;
+        if (plotAsker == null) { ClosePlotNote(); return false; }
+        if (keyboard.escapeKey.wasPressedThisFrame) { ClosePlotNote(); return true; }
+        if (keyboard.eKey.wasPressedThisFrame) { SellAskedPlot(); return true; }
+        if (keyboard.rKey.wasPressedThisFrame) { if (!plotNoOtherLeft) AskAnotherPlot(); return true; }
+        if (keyboard.qKey.wasPressedThisFrame) { CancelPlotRequest(); return true; }
+        return true;
+    }
+
+    void SellAskedPlot()
+    {
+        if (plotAsker == null) return;
+        var asker = plotAsker;
+        var a = asker.Data;
+        var plot = HasTerritory() ? territory.PlotByPlanId(askedPlotId) : null;
+        if (plot == null || !IsAskedPlotValid())
+        {
+            ClearPlotRequest();
+            asker.Rest();
+            return;
+        }
+        var resale = guild.ResaleHome(askedPlotId);
+        int price = resale != null ? guild.ResalePrice(resale, plot.PriceFactor) : guild.PriceFor(plot.PriceFactor);
+        if (guild.BuyPlot(a, askedPlotId, rng.Next(), plot.PriceFactor))
+        {
+            Log(resale != null
+                ? $"{a.Name} compró la casa en reventa de la parcela {askedPlotId + 1} ({DisplayText.Of(plot.District)}) por {Currency.Format(price)}"
+                : $"{a.Name} compró la parcela {askedPlotId + 1} ({DisplayText.Of(plot.District)}) por {Currency.Format(price)}", LogTab.Town, a);
+            RefreshTown();
+            Save();
+        }
+        ClearPlotRequest();
+        asker.Rest();
+    }
+
+    void AskAnotherPlot()
+    {
+        if (plotAsker == null || plotNoOtherLeft) return;
+        var a = plotAsker.Data;
+        if (guild.PickPlotFor(a, OpenPlotChoices(offeredPlotIds), comfortably: true) is int nextPlotId)
+        {
+            askedPlotId = nextPlotId;
+            offeredPlotIds.Add(nextPlotId);
+            Log($"{a.Name} pide otra parcela", LogTab.Town, a);
+        }
+        else
+        {
+            plotNoOtherLeft = true;
+        }
+    }
+
+    void CancelPlotRequest()
+    {
+        if (plotAsker == null) return;
+        var asker = plotAsker;
+        var a = asker.Data;
+        Log($"El Jefe no le vendió la parcela a {a.Name}", LogTab.Town, a);
+        plotAskCooldownUntil[a] = CurrentGameDays() + PlotAskCooldownDays;
+        ClearPlotRequest();
+        asker.Rest();
+    }
+
+    void DrawPlotNote()
+    {
+        if (!showPlotNote || plotAsker == null) return;
+        var plot = HasTerritory() ? territory.PlotByPlanId(askedPlotId) : null;
+        if (plot == null) return;
+        EnsurePartyNoteStyles();
+
+        var a = plotAsker.Data;
+        var resale = guild.ResaleHome(askedPlotId);
+        int price = resale != null ? guild.ResalePrice(resale, plot.PriceFactor) : guild.PriceFor(plot.PriceFactor);
+        string kind = resale != null ? "casa en reventa" : "para casa";
+
+        float width = Mathf.Min(PartyNoteWidth, Screen.width - 40f);
+        GUILayout.BeginArea(new Rect(0f, 0f, Screen.width, Screen.height));
+        GUILayout.BeginVertical();
+        GUILayout.FlexibleSpace();
+        GUILayout.BeginHorizontal();
+        GUILayout.FlexibleSpace();
+        GUILayout.BeginVertical(noteBoxStyle, GUILayout.Width(width));
+
+        GUILayout.Label("Solicitud de parcela", noteTitleStyle);
+        GUILayout.Space(6f);
+        GUILayout.Label($"{a.Name} quiere la parcela {askedPlotId + 1} ({DisplayText.Of(plot.District)}, {kind}) por {Currency.Format(price)}. Tiene {Currency.Format(a.Copper)}.", noteTextStyle);
+        if (plotNoOtherLeft)
+        {
+            GUILayout.Space(4f);
+            GUILayout.Label("No puede pagar otra parcela libre", noteTextStyle);
+        }
+        GUILayout.Space(8f);
+
+        bool sell = false, another = false, cancel = false;
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button("Vender (E)", noteButtonStyle)) sell = true;
+        GUI.enabled = !plotNoOtherLeft;
+        if (GUILayout.Button("Que pida otra (R)", noteButtonStyle) && !plotNoOtherLeft) another = true;
+        GUI.enabled = true;
+        if (GUILayout.Button("Cancelar (Q)", noteButtonStyle)) cancel = true;
+        GUILayout.EndHorizontal();
+        GUILayout.Space(4f);
+        GUILayout.Label("Esc: cerrar sin decidir", noteHintStyle);
+
+        GUILayout.EndVertical();
+        GUILayout.FlexibleSpace();
+        GUILayout.EndHorizontal();
+        GUILayout.FlexibleSpace();
+        GUILayout.EndVertical();
+        GUILayout.EndArea();
+
+        if (sell) SellAskedPlot();
+        else if (another) AskAnotherPlot();
+        else if (cancel) CancelPlotRequest();
+    }
+
+    double PlotPriceFactor(int plotId) => (HasTerritory() ? territory.PlotByPlanId(plotId) : null)?.PriceFactor ?? 1.0;
+
+    string NextStageCostText(Home h)
+    {
+        if (!(guild.NextStage(h) is HomeStage next)) return "";
+        var (woodNeed, stoneNeed) = Guild.MaterialsFor(next);
+        return DisplayText.HomeStageCost(next, woodNeed, stoneNeed, guild.UpgradeCostOf(next, PlotPriceFactor(h.Plot)), guild.WorkerFee(PlotPriceFactor(h.Plot)));
     }
 
     string DistrictSuffix(int plotId)
@@ -283,16 +542,19 @@ public partial class GuildBootstrap
             return shopGo;
         }
         string sign = h.Owner != null ? h.Owner.Name : h.ForSale ? $"EN VENTA {Currency.Format(ResalePriceFor(h))}" : null;
-        var go = Furniture.House(h.Seed, style, h.Stage, h.Building, sign);
+        var go = Furniture.House(h.Seed, style, h.Stage, h.Building, sign, plot.District);
         go.name = h.Owner != null ? $"Casa de {h.Owner.Name}" : h.ForSale ? $"Casa en venta (parcela {h.Plot + 1})" : $"Casa (parcela {h.Plot + 1})";
         go.transform.SetPositionAndRotation(plot.Center, Quaternion.LookRotation(-plot.FacingDirection));
         if (h.Stage >= HomeStage.Frame)
         {
             // The Boss walks round houses, not through them (the yard stays open).
-            var L = Furniture.Layout(h.Seed, h.Stage);
-            var box = go.AddComponent<BoxCollider>();
-            box.center = new Vector3(L.X, L.WallTop / 2, L.Z);
-            box.size = new Vector3(L.W, L.WallTop, L.D);
+            var L = Furniture.Layout(h.Seed, h.Stage, plot.District);
+            foreach (var rect in L.FootprintRects())
+            {
+                var box = go.AddComponent<BoxCollider>();
+                box.center = new Vector3((rect.minX + rect.maxX) * 0.5f, rect.height * 0.5f, (rect.minZ + rect.maxZ) * 0.5f);
+                box.size = new Vector3(rect.maxX - rect.minX, rect.height, rect.maxZ - rect.minZ);
+            }
         }
         return go;
     }
@@ -315,7 +577,7 @@ public partial class GuildBootstrap
                 ? 0.5 * (planPlot.Corners[0] + planPlot.Corners[1])
                 : 0.5 * (planPlot.Corners[3] + planPlot.Corners[2]);
             route.Add(new Vector3((float)frontMid.X, 1f, (float)frontMid.Z));
-            var door = plot.Center + Quaternion.LookRotation(-plot.FacingDirection) * Furniture.Layout(home.Seed, home.Stage).DoorStep;
+            var door = plot.Center + Quaternion.LookRotation(-plot.FacingDirection) * Furniture.Layout(home.Seed, home.Stage, plot.District).DoorStep;
             route.Add(new Vector3(door.x, 1f, door.z));
             return route;
         }
@@ -580,16 +842,18 @@ public partial class GuildBootstrap
         windows.Clear();
     }
 
-    // Finished overnight: a line per house, and the town redrawn at once.
-    void LogBuilt(Dawn dawn)
+    // Finished after StageBuildDays or UpgradeBuildDays: a line per house, and the town redrawn at once.
+    void LogBuilt()
     {
-        foreach (var h in dawn.Built)
+        if (guild.BuiltPending.Count == 0) return;
+        foreach (var h in guild.BuiltPending)
         {
             if (h.Owner == null) continue;
-            Log($"Obra terminada al amanecer: {StageName(h.Stage)} de {h.Owner.Name} (parcela {h.Plot + 1}{DistrictSuffix(h.Plot)})", LogTab.Town, h.Owner);
+            Log($"Obra terminada: {StageName(h.Stage)} de {h.Owner.Name} (parcela {h.Plot + 1}{DistrictSuffix(h.Plot)})", LogTab.Town, h.Owner);
             TellViewer(h.Owner, $"tu obra terminó: {StageName(h.Stage)} en la parcela {h.Plot + 1}{DistrictSuffix(h.Plot)}");
         }
-        if (dawn.Built.Count > 0) RefreshTown();
+        guild.BuiltPending.Clear();
+        RefreshTown();
     }
 
     static string StageName(HomeStage stage) => DisplayText.Of(stage);
@@ -630,31 +894,41 @@ public partial class GuildBootstrap
             Log($"{a.Name} compró la parcela {plotId + 1} ({DisplayText.Of(plot.District)}) por {Currency.Format(price)}", LogTab.Town, a);
             RefreshTown();
             Save();
-            return $"compraste la parcela {plotId + 1} ({DisplayText.Of(plot.District)}) por {Currency.Format(price)}; con !parcela otra vez pagas {StageName(HomeStage.Foundation)} ({Currency.Format(Guild.CostOf(HomeStage.Foundation))})";
+            int foundationFee = guild.WorkerFee(plot.PriceFactor);
+            return $"compraste la parcela {plotId + 1} ({DisplayText.Of(plot.District)}) por {Currency.Format(price)}; con !parcela otra vez pagas {DisplayText.HomeStageCost(HomeStage.Foundation, Guild.FoundationWood, Guild.FoundationStone, 0, foundationFee)}";
         }
-        if (h.Building) return $"la obra de {StageName(h.Stage + 1)} sigue en la parcela {h.Plot + 1}{DistrictSuffix(h.Plot)}: termina al amanecer";
+        if (h.Building) return $"la obra de {StageName(h.Stage + 1)} sigue en la parcela {h.Plot + 1}{DistrictSuffix(h.Plot)}: tarda un día desde que empezó";
         if (!(guild.NextStage(h) is HomeStage next)) return $"tu {StageName(h.Stage)} en la parcela {h.Plot + 1}{DistrictSuffix(h.Plot)} ya es lo mejor que se puede construir";
-        int cost = Guild.CostOf(next);
-        if (a.Copper < cost) return $"{StageName(next)} cuesta {Currency.Format(cost)} y tienes {Currency.Format(a.Copper)}";
-        if (!guild.StartBuilding(a))
+        double factor = PlotPriceFactor(h.Plot);
+        int upgradeCost = guild.UpgradeCostOf(next, factor), fee = guild.WorkerFee(factor), totalCost = upgradeCost + fee;
+        if (a.Copper < totalCost)
+            return upgradeCost > 0
+                ? $"{StageName(next)} cuesta {Currency.Format(upgradeCost)} y {Currency.Format(fee)} de obreros ({Currency.Format(totalCost)}) y tienes {Currency.Format(a.Copper)}"
+                : $"{StageName(next)} cuesta {Currency.Format(fee)} de obreros y tienes {Currency.Format(a.Copper)}";
+        if (!guild.StartBuilding(a, factor))
         {
             var (woodNeed, stoneNeed) = guild.MaterialsNeeded(a);
             int lackWood = Mathf.Max(0, woodNeed - guild.Owned(a, Guild.WoodId));
             int lackStone = Mathf.Max(0, stoneNeed - guild.Owned(a, Guild.StoneId));
-            return $"{StageName(next)} necesita {lackWood} de madera y {lackStone} de piedra más";
+            return $"{StageName(next)} necesita {DisplayText.MissingMaterials(lackWood, lackStone)} más";
         }
-        Log($"{a.Name} paga {Currency.Format(cost)} por {StageName(next)} en la parcela {h.Plot + 1}{DistrictSuffix(h.Plot)}: estará lista al amanecer", LogTab.Town, a);
+        Log(upgradeCost > 0
+            ? $"{a.Name} paga {Currency.Format(upgradeCost)} y {Currency.Format(fee)} a los obreros para mejorar su casa a {StageName(next)}"
+            : $"{a.Name} paga {Currency.Format(fee)} a los obreros por {StageName(next)} en la parcela {h.Plot + 1}{DistrictSuffix(h.Plot)}: estará lista en 8 horas", LogTab.Town, a);
         RefreshTown();
         Save();
-        return $"pagaste {Currency.Format(cost)} por {StageName(next)} en la parcela {h.Plot + 1}{DistrictSuffix(h.Plot)}: estará lista al amanecer";
+        return upgradeCost > 0
+            ? $"pagaste {Currency.Format(upgradeCost)} y {Currency.Format(fee)} a los obreros para mejorar tu casa a {StageName(next)}: estará lista en un día"
+            : $"pagaste {Currency.Format(fee)} a los obreros por {StageName(next)} en la parcela {h.Plot + 1}{DistrictSuffix(h.Plot)}: estará lista en 8 horas";
     }
 
     string HomeStatus(Adventurer a)
     {
         var h = guild.HomeOf(a);
         if (h == null) return "duerme en su carpa";
+        string nextText = !h.Building && guild.NextStage(h) is HomeStage ? $", siguiente: {NextStageCostText(h)}" : "";
         return $"parcela {h.Plot + 1}{DistrictPriceSuffix(h.Plot)}: {(h.Stage == HomeStage.Plot ? "sin construir" : StageName(h.Stage))}"
-            + (h.Building ? $", obra de {StageName(h.Stage + 1)} en curso" : "") + (h.Finished ? "" : "; duerme en su carpa");
+            + (h.Building ? $", obra de {StageName(h.Stage + 1)} en curso" : nextText) + (h.Finished ? "" : "; duerme en su carpa");
     }
 
     // ---------- The I panel: the plot price and what the guild does with resources ----------

@@ -108,6 +108,29 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void AllSeedsGenerateAtLeast246Plots()
+        {
+            int min = int.MaxValue;
+            int max = int.MinValue;
+            long total = 0;
+            int seeds = 0;
+
+            foreach (int seed in AllSeeds())
+            {
+                var plan = TownPlan.Generate(seed);
+                int count = plan.Plots.Count;
+                Assert.GreaterOrEqual(count, 246, $"seed {seed}: expected at least 246 plots inside the wall, got {count}");
+                if (count < min) min = count;
+                if (count > max) max = count;
+                total += count;
+                seeds++;
+            }
+
+            double avg = (double)total / seeds;
+            TestContext.Out.WriteLine($"TownPlan plots (>=246 check) over seeds {SeedStart}..{SeedEnd}: min={min}, max={max}, avg={avg:F1}");
+        }
+
+        [Test]
         public void PlotsNeverOverlapOrEnterPlazaCampOrAvenues()
         {
             foreach (int seed in AllSeeds())
@@ -188,12 +211,14 @@ namespace AdventurersGuild.Core.Tests
                         $"seed {seed}, plot {plot.Id} right depth={rightDepth:F3}");
                     Assert.Greater(plot.Area, 70.0, $"seed {seed}, plot {plot.Id} area");
 
-                    // Every edge width (including the narrower inner edge of Row 1 plots) must fit a 10 m house with >= 0.5 m per side.
+                    // Front edge fits the usable plot width with >= 0.5 m per side, and even the narrower inner edge of Row 1 fits every house footprint.
                     double innerWidth = plot.Corners[0].DistanceTo(plot.Corners[1]);
                     double outerWidth = plot.Corners[3].DistanceTo(plot.Corners[2]);
-                    double requiredWidth = 2.0 * Furniture.PlotHalf + 1.0;
-                    Assert.GreaterOrEqual(Math.Min(innerWidth, outerWidth), requiredWidth,
-                        $"seed {seed}, plot {plot.Id} narrow width={Math.Min(innerWidth, outerWidth):F3} < {requiredWidth:F1}");
+                    double requiredWidth = 2.0 * Furniture.PlotHalfWidth + 1.0;
+                    Assert.GreaterOrEqual(plot.FrontWidth, requiredWidth,
+                        $"seed {seed}, plot {plot.Id} front width={plot.FrontWidth:F3} < {requiredWidth:F1}");
+                    Assert.GreaterOrEqual(Math.Min(innerWidth, outerWidth), 13.5,
+                        $"seed {seed}, plot {plot.Id} narrow width={Math.Min(innerWidth, outerWidth):F3} < 13.5");
                 }
             }
         }
@@ -258,13 +283,14 @@ namespace AdventurersGuild.Core.Tests
                     }
                 }
 
-                // Spot-check RouteToGate on the first and last plots.
-                var gateRoute = plan.RouteToGate(plan.Plots[0].Id, 210.0);
+                // Spot-check RouteToGate on the first plot at the plan's gate radius.
+                double gateDist = plan.WallRadius(TownTuning.MainAvenueAngle);
+                var gateRoute = plan.RouteToGate(plan.Plots[0].Id, gateDist);
                 var gateEnd = gateRoute[gateRoute.Count - 1];
                 Assert.AreEqual(0.0, gateEnd.X, 1e-6);
-                Assert.AreEqual(-210.0, gateEnd.Z, 1e-6);
+                Assert.AreEqual(-gateDist, gateEnd.Z, 1e-6);
                 foreach (var pt in gateRoute)
-                    Assert.IsNull(plan.PlotAt(pt.X, pt.Z));
+                    Assert.IsNull(plan.PlotAt(pt.X, pt.Z), $"seed {seed}: gate route point {pt} (r {pt.Length:0.0}) lies inside plot {plan.PlotAt(pt.X, pt.Z)?.Id}; gate at {gateDist:0.0}");
             }
         }
 
@@ -317,9 +343,18 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void CanMergeAcceptsValidShapesAndRefusesInvalidOnes()
         {
-            var plan = TownPlan.Generate(1);
-            Assert.IsTrue(TryFindMergeSample(plan, out var a0, out var a1, out var a2, out var a3, out var b0, out var b1),
-                "expected to find a 4-by-2 merge sample in seed 1");
+            TownPlan plan = null;
+            TownPlot a0 = null, a1 = null, a2 = null, a3 = null, b0 = null, b1 = null;
+            foreach (int seed in AllSeeds())
+            {
+                var candidate = TownPlan.Generate(seed);
+                if (TryFindMergeSample(candidate, out a0, out a1, out a2, out a3, out b0, out b1))
+                {
+                    plan = candidate;
+                    break;
+                }
+            }
+            Assert.IsNotNull(plan, "expected to find a 4-by-2 merge sample in seeds 1..30");
 
             // Valid: 2 in a line (side-by-side and back-to-back).
             Assert.IsTrue(plan.CanMerge(new[] { a0.Id }, a1.Id), "2 side-by-side");

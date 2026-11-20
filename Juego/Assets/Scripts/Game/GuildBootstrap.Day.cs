@@ -25,6 +25,7 @@ public partial class GuildBootstrap
         : dungeon ? $"Limpiar mazmorra de rango {tier}" : $"Encargo de rango {tier}";
 
     static string GatherName(string resourceId) => resourceId == Guild.WoodId ? "Recolectar madera" : "Recolectar piedra";
+    static string ForestTripName(string resourceId) => resourceId == Guild.WoodId ? "Ir al bosque por madera" : "Ir al bosque por piedra";
 
     int bloodMoonWarnedDay, bloodMoonStartedDay;
     Weather? lastWeather;
@@ -64,9 +65,14 @@ public partial class GuildBootstrap
                 Log($"La Corona pide {order.Wanted} {units} en {order.EndDay - dawn.Day} días: se pagan ×{mult}");
             }
             if (dawn.NewSeason && dawn.Day > 1) Log($"Empieza {DisplayText.Of(guild.Season)} del año {guild.Year}");
-            LogBuilt(dawn);
+            LogBuilt();
             if (dawn.ReceptionistQuit) ForgetReview();
             if (receptionist) receptionist.Show(guild.ReceptionistHired);
+            Save();
+        }
+        else if (guild.BuiltPending.Count > 0)
+        {
+            LogBuilt();
             Save();
         }
         if (guild.BloodMoonToday)

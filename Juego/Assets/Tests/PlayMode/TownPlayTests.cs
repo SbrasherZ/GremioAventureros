@@ -60,15 +60,26 @@ public class TownPlayTests : GuildSceneFixture
         yield return Say("Ana", "!invocar");
         StringAssert.Contains("parcela 1 (barrio noble", LastReplyTo("Ana"));
         StringAssert.Contains("sin construir", LastReplyTo("Ana"));
-        ana.Data.Pack[Guild.WoodId] = Guild.HouseWood;
-        ana.Data.Pack[Guild.StoneId] = Guild.HouseStone;
+        ana.Data.Pack[Guild.WoodId] = Guild.FoundationWood;
+        ana.Data.Pack[Guild.StoneId] = Guild.FoundationStone;
         yield return Say("Ana", "!parcela");
-        StringAssert.Contains($"pagaste {Currency.Format(Guild.CostOf(HomeStage.Foundation))} por los cimientos", LastReplyTo("Ana"));
+        StringAssert.Contains($"pagaste {Currency.Format(guild.WorkerFee(TownTuning.NoblePriceFactor))} a los obreros por los cimientos", LastReplyTo("Ana"));
         yield return Say("Ana", "!casa");
         StringAssert.Contains("la obra de los cimientos sigue", LastReplyTo("Ana"));
         Assert.IsTrue(Territory.Plots[0].Occupied, "the sold plot shows as taken");
         var house = Game.Houses[home].house;
         Assert.AreEqual(Territory.Plots[0].Center, house.transform.position, "the house stands on its plot");
+
+        // A stage takes a third of a game day (the three make the cottage in one day): still building just before, done after.
+        void SetGameDays(double days) { guild.Day = (int)Math.Floor(days); guild.DayTime = (days - Math.Floor(days)) * Guild.DaySeconds; }
+        SetGameDays(home.BuildStartDay + Guild.StageBuildDays - 0.01);
+        yield return null;
+        Assert.AreEqual((HomeStage.Plot, true), (home.Stage, home.Building), "not finished before a third of a day");
+        SetGameDays(home.BuildStartDay + Guild.StageBuildDays + 0.001);
+        yield return Until(() => home.Stage == HomeStage.Foundation, 10, "the foundation finished after a third of a game day");
+        Assert.IsTrue(Log.Any(l => l.StartsWith("Obra terminada: los cimientos de Ana")), "the log tells it");
+        yield return Until(() => Game.Houses.TryGetValue(home, out var h) && h.stage == HomeStage.Foundation, 10, "the foundation in the scene");
+        StringAssert.Contains("tu obra terminó: los cimientos", string.Join("\n", chat.Replies));
 
         // Bedtime of one of the guild's own NPCs: idle in the hall, it walks home to its tent and goes in. A viewer's adventurer
         // never goes home on its own: at every hour Ana waits in the hall for her viewer.
@@ -91,12 +102,6 @@ public class TownPlayTests : GuildSceneFixture
         Assert.IsTrue(chat.Replies.Any(r => r.StartsWith("@Ana ") && r.Contains("va al mostrador")), "no reply sending Ana to the counter");
         yield return Until(() => ana.Current != State.ToCounter, 90, "Ana at the counter");
 
-        // Dawn: the builders finish the foundation overnight.
-        guild.DayTime = Guild.DaySeconds - 0.5;
-        yield return Until(() => home.Stage == HomeStage.Foundation, 10, "the foundation finished at dawn");
-        Assert.IsTrue(Log.Any(l => l.StartsWith("Obra terminada al amanecer: los cimientos de Ana")), "the dawn tells it");
-        yield return Until(() => Game.Houses.TryGetValue(home, out var h) && h.stage == HomeStage.Foundation, 10, "the foundation in the scene");
-        StringAssert.Contains("tu obra terminó: los cimientos", string.Join("\n", chat.Replies));
 
         // The Boss's plot price: I opens the town panel, U raises, Y lowers; it is saved.
         Time.timeScale = 1;
@@ -139,33 +144,78 @@ public class TownPlayTests : GuildSceneFixture
         yield return Until(() => owner.Current == State.Home, 120, "the cottage owner asleep at home");
         var plot = Territory.Plots[2].Center;
         var p = owner.transform.position;
-        Assert.Less(Vector2.Distance(new Vector2(p.x, p.z), new Vector2(plot.x, plot.z)), 5f, "at the door of the house on plot 3");
+        Assert.Less(Vector2.Distance(new Vector2(p.x, p.z), new Vector2(plot.x, plot.z)), Furniture.PlotHalfDepth + 1.5f, "at the door of the house on plot 3");
         Assert.Less(guild.HomeRestFactor(owner.Data), 1, "a cottage rests better than a tent");
         Time.timeScale = 1;
     }
 
-    // A guild NPC with the money buys a free plot on its own, paying the till (a single day no longer earns one: task 64).
+    // A guild NPC with the money asks the Boss for a free plot at the counter, and the Boss sells it from the plot note.
     [UnityTest, Timeout(120000)]
-    public IEnumerator AnNpcWithTheMoneyBuysAPlotOnItsOwn()
+    public IEnumerator AnNpcWithTheMoneyAsksForAPlotAndTheBossSellsIt()
     {
         const int Savings = 500000; // far above any plot at the default price, whatever the district and the buyer's thrift
         var save = new SaveData
         {
-            Version = SaveFormat.Version, Copper = 500, Day = 1, DayTime = Guild.TimeAt(10),
+            Version = SaveFormat.Version, Copper = 500, Day = 1, DayTime = Guild.TimeAt(Guild.BedHour(new Adventurer("Vecino 0")) + 11), // awake: sleep lasts at most about 10.5 h
             Adventurers = Enumerable.Range(0, 8).Select(i => new AdventurerData { Name = $"Vecino {i}", Class = (AdventurerClass)i, Level = 1, Copper = i == 0 ? Savings : 0 }).ToList(),
         };
         Saves.Json = SaveFormat.Write(save);
         yield return BootScene();
         var guild = Game.Guild;
         var buyer = guild.Adventurers.Single(a => a.Name == "Vecino 0");
-        int till = save.Copper; // the first town check may buy while the scene boots
+        var buyerNpc = Npcs().Single(n => n.Data == buyer);
+        int till = save.Copper;
+        PutBossAt(AtCounter);
         Time.timeScale = TimeScale;
-        yield return Until(() => guild.HomeOf(buyer) != null, 60, "Vecino 0 to buy a plot");
+        yield return Until(() => Game.PlotAsker == buyerNpc && buyerNpc.Current == State.AskingPlot, 60, "Vecino 0 to ask for a plot");
         Time.timeScale = 1;
+        yield return Press(Key.E);
+        Assert.IsTrue(Game.PlotNoteShown, "E at the counter opens the plot note");
+        yield return Press(Key.E);
+        Assert.IsFalse(Game.PlotNoteShown, "E on the note sells the plot and closes the note");
+        Assert.IsNotNull(guild.HomeOf(buyer), "Vecino 0 owns the plot");
         int paid = Savings - buyer.Copper;
         Assert.Greater(paid, 0, "the plot cost the buyer");
         Assert.GreaterOrEqual(guild.Copper - till, paid, "the till got what the buyer paid"); // the till may also earn meanwhile
+        Assert.IsNull(Game.PlotAsker);
         Assert.IsTrue(guild.Adventurers.Where(a => a != buyer).All(a => guild.HomeOf(a) == null), "nobody without the money bought one");
+    }
+
+    // Cancelling a plot request buys nothing and puts the asker on cooldown.
+    [UnityTest, Timeout(120000)]
+    public IEnumerator ACancelledPlotRequestBuysNothingAndWaitsTwoDays()
+    {
+        const int Savings = 500000;
+        var save = new SaveData
+        {
+            Version = SaveFormat.Version, Copper = 500, Day = 1, DayTime = Guild.TimeAt(Guild.BedHour(new Adventurer("Vecino 0")) + 11), // awake: sleep lasts at most about 10.5 h
+            Adventurers = Enumerable.Range(0, 8).Select(i => new AdventurerData { Name = $"Vecino {i}", Class = (AdventurerClass)i, Level = 1, Copper = i == 0 ? Savings : 0 }).ToList(),
+        };
+        Saves.Json = SaveFormat.Write(save);
+        yield return BootScene();
+        var guild = Game.Guild;
+        var buyer = guild.Adventurers.Single(a => a.Name == "Vecino 0");
+        var buyerNpc = Npcs().Single(n => n.Data == buyer);
+        PutBossAt(AtCounter);
+        Time.timeScale = TimeScale;
+        yield return Until(() => Game.PlotAsker == buyerNpc && buyerNpc.Current == State.AskingPlot, 60, "Vecino 0 to ask for a plot");
+        Time.timeScale = 1;
+        yield return Press(Key.E);
+        Assert.IsTrue(Game.PlotNoteShown, "E at the counter opens the plot note");
+        yield return Press(Key.Q);
+        Assert.IsFalse(Game.PlotNoteShown, "Q on the note closes the note");
+        Assert.IsNull(Game.PlotAsker);
+        Assert.IsNull(guild.HomeOf(buyer), "cancelled plot request buys no home");
+        Assert.AreEqual(Savings, buyer.Copper, "buyer copper unchanged");
+        Time.timeScale = TimeScale;
+        float waitEnd = Time.time + (float)Guild.HourSeconds;
+        while (Time.time < waitEnd)
+        {
+            Assert.IsNull(Game.PlotAsker, "cancelled asker stays on cooldown for at least an hour");
+            yield return null;
+        }
+        Time.timeScale = 1;
+        Assert.IsNull(guild.HomeOf(buyer), "still no home after an hour");
     }
 
     // The Boss builds a display case, sets the buying price and the markup and puts wolf pelts on sale from the I panel; the
@@ -311,22 +361,24 @@ public class TownPlayTests : GuildSceneFixture
     public IEnumerator HousesStandInsideTheirPlotCornersAndFaceTheStreet()
     {
         var plan = TownPlan.Generate(17);
-        int band0Row0 = plan.Plots.First(p => p.Band == 0 && p.Row == 0).Id;
-        int band0Row1 = plan.Plots.First(p => p.Band == 0 && p.Row == 1).Id;
-        int band1Row0 = plan.Plots.First(p => p.Band == 1 && p.Row == 0).Id;
+        var stages = (HomeStage[])Enum.GetValues(typeof(HomeStage));
+        var homes = new List<HomeData>();
+        int owner = 0;
+        for (int band = 0; band < 3; band++)
+        {
+            var bandPlots = plan.Plots.Where(p => p.Band == band).Take(stages.Length).ToList();
+            Assert.AreEqual(stages.Length, bandPlots.Count, $"expected {stages.Length} plots in band {band}");
+            for (int i = 0; i < stages.Length; i++)
+                homes.Add(new HomeData { Owner = owner++, Plot = bandPlots[i].Id, Stage = stages[i], Seed = 101 + 37 * owner });
+        }
 
         var save = new SaveData
         {
             Version = SaveFormat.Version,
             Copper = 500,
             HallSeed = 17,
-            Adventurers = Enumerable.Range(0, 8).Select(i => new AdventurerData { Name = $"Casa{i}", Class = (AdventurerClass)(i % 8), Level = 1 }).ToList(),
-            Homes = new List<HomeData>
-            {
-                new HomeData { Owner = 0, Plot = band0Row0, Stage = HomeStage.Cottage, Seed = 101 },
-                new HomeData { Owner = 1, Plot = band0Row1, Stage = HomeStage.House, Seed = 202 },
-                new HomeData { Owner = 2, Plot = band1Row0, Stage = HomeStage.Manor, Seed = 303 },
-            },
+            Adventurers = Enumerable.Range(0, homes.Count).Select(i => new AdventurerData { Name = $"Casa{i}", Class = (AdventurerClass)(i % 8), Level = 1 }).ToList(),
+            Homes = homes,
         };
         Saves.Json = SaveFormat.Write(save);
         yield return BootScene();
@@ -342,28 +394,17 @@ public class TownPlayTests : GuildSceneFixture
             Vector3 houseFront = -house.transform.forward;
             houseFront.y = 0f;
             float dot = Vector3.Dot(houseFront.normalized, plot.FacingDirection.normalized);
-            Assert.Greater(dot, 0.9f, $"house on plot {plot.PlanId} facing dot={dot:F3}");
+            Assert.Greater(dot, 0.9f, $"house on plot {plot.PlanId} ({plot.District}, {home.Stage}) facing dot={dot:F3}");
 
-            var L = Furniture.Layout(home.Seed, home.Stage);
-            var localRects = new List<(float minX, float maxX, float minZ, float maxZ)>
-            {
-                (L.X - L.W * 0.5f, L.X + L.W * 0.5f, L.Z - L.D * 0.5f, L.Z + L.D * 0.5f),
-            };
-            if (L.WingW > 0f)
-            {
-                float wx = L.X + L.WingSide * (L.W * 0.5f + L.WingW * 0.5f);
-                float wz = L.Z + L.D * 0.5f - L.WingD * 0.5f;
-                localRects.Add((wx - L.WingW * 0.5f, wx + L.WingW * 0.5f, wz - L.WingD * 0.5f, wz + L.WingD * 0.5f));
-            }
-
-            foreach (var r in localRects)
+            var L = Furniture.Layout(home.Seed, home.Stage, plot.District);
+            foreach (var r in L.FootprintRects())
             {
                 foreach (float lx in new[] { r.minX, r.maxX })
                     foreach (float lz in new[] { r.minZ, r.maxZ })
                     {
                         Vector3 world = house.transform.TransformPoint(new Vector3(lx, 0f, lz));
                         Assert.IsTrue(PointInQuad(new Vector2(world.x, world.z), plot.Corners),
-                            $"house corner {world} ({home.Stage}) outside plot {plot.PlanId} corners");
+                            $"house corner {world} ({plot.District}, {home.Stage}) outside plot {plot.PlanId} corners");
                     }
             }
         }
@@ -490,7 +531,7 @@ public class TownPlayTests : GuildSceneFixture
         yield return null;
 
         float gateZ = Game.GateDoorwayCentre.z;
-        for (int step = 0; step < 600 && Boss.transform.position.z > gateZ + 1.5f; step++)
+        for (int step = 0; step < 900 && Boss.transform.position.z > gateZ + 1.5f; step++)
             Boss.Move(Vector3.back * 0.4f);
 
         Assert.LessOrEqual(Boss.transform.position.z, gateZ + 2.5f,

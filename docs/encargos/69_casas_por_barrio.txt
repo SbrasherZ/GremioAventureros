@@ -1,0 +1,20 @@
+Task 69: houses of real size, different by district: noble bigger and stately, middle modest, outer simple but never poor. Task 68 already made the plots bigger (about 19 x 20 m) and gave Furniture.Town.cs the plot's real half width and depth.
+
+Read CLAUDE.md first. Read only these parts:
+- Juego/Assets/Scripts/Game/Furniture.Town.cs: HouseLayout, Layout (about lines 40-80), House, Foundation, Frame, Finished, Trim, Openings, Door, Roof, Fence, Yard, Materials (the whole house section). Where House is called from (grep Furniture.House in GuildBootstrap.Town.cs) and how the district of a plot is known there (DisplayText.Of(plot.District), TownTuning.DistrictOfBand).
+- Tests: TownTests.cs (HousesAndTentsAreTheSameFromTheSameSeedVaryAndStayOnTheirGround), PlayMode TownPlayTests.cs (HousesStandInsideTheirPlotCornersAndFaceTheStreet), TownGalleryTests.cs.
+
+Changes (named constants for every size):
+1. Layout(seed, stage) becomes Layout(seed, stage, District district). The district sets size and style; the seed still varies everything inside it (a house keeps its family looks as it grows, as today).
+2. Footprint of the finished cottage (the base house, stage Cottage): outer 8 x 6 m, one storey; middle 10 x 7 m, one or two storeys; noble 12 x 9 m, two storeys. Each with up to plus 15 percent from the seed. House upgrade: about 25 percent more floor (longer or a second storey); Manor upgrade: adds a wing (noble manors the largest, two wings allowed if they fit). Everything must stay inside the plot with the fence, the yard and the path to the door, facing the street. Storey height 2.7 m as today; doors and windows at human size (door 1 x 2.1 m).
+3. Style by district:
+   - Noble: stone or plaster walls with stone quoins and trim, tiled roofs (never thatch), more and larger windows with shutters, a porch or a columned entrance, a chimney, a low stone wall or a hedge, a garden with flowers, a bench and a small tree.
+   - Middle: today's mix (timber frame and plaster, boards or stone), any fence, any yard.
+   - Outer: boards or timber frame, thatch allowed, smaller windows, pickets or hedge, a vegetable patch or a woodpile, but always tidy: shutters or flower boxes, no broken or crooked parts.
+4. The foundation and the frame stages follow the same footprint as the finished house of that plot.
+5. Shops: unchanged in this task.
+
+Tests: same seed and district give the same house; different seeds vary; the three districts give clearly different footprints (assert outer cottage area < middle < noble); every house of every stage and district stays inside its plot corners and faces the street. Update tests that called Layout or House with the old signature.
+
+Do NOT open Unity, run tests, or use git add / commit. After changing any signature, grep all its uses. Code and comments in English.
+Final report, short: files changed, sizes used, tests changed, anything unsure.

@@ -1,0 +1,19 @@
+Task 68: bigger plots and a bigger town, so a house can have its real size (a bedroom, a kitchen, room for chests and for decoration).
+
+Read CLAUDE.md first. Read only these parts:
+- Juego/Assets/Scripts/Core/TownPlan.cs: TownTuning constants (lines 70-135) and where RowDepth, PlotArc, BlockArc, MinBlockArc, Min/MaxPlotFrontWidth are used (grep them).
+- Juego/Assets/Scripts/Game/Territory.cs: how the boundary, wall, gate, road, terrain and camp follow the plan (grep BoundaryRadius, MinRadius, Margin, WallMargin, GateFlatRadius, RowDepth).
+- Juego/Assets/Scripts/Game/Furniture.Town.cs: PlotHalf (line 12) and every use of it (houses, fences, yard, sign, materials pile, shops).
+- Tests: Juego/Assets/Tests/TownPlanTests.cs, TownTests.cs, and in PlayMode TownPlayTests.cs, TownGalleryTests.cs, NightGalleryTests.cs (grep TownTuning, PlotHalf, plot counts, radii).
+
+Changes (named constants; list every number you change, old and new):
+1. Plots: RowDepth 12 -> 20 m; PlotArc 14.2 -> 19; MinPlotFrontWidth 13.2 -> 18; MaxPlotFrontWidth 26.4 -> 36; BlockArc 58 -> 78; MinBlockArc 7.5 -> 10. Keep the street, alley and avenue widths as they are.
+2. The town must keep at least 246 plots inside the wall at its full size (a recorded decision). Do NOT run any program to count them (no dotnet, python or scripts: they are not allowed and stop you). Estimate the count from the geometry, raise MaxBands (and whatever depends on it) if the estimate falls below 246, and write an EditMode test that asserts at least 246 plots for a few seeds; the coordinator runs it. Report your estimate.
+3. Everything that follows the town size grows with it: boundary, wall, gate position, the road and its sign, the terrain size and its flat areas, the camp, fog distance (Territory.FogEnd) and the far LOD distances of NPCs only if they are tied to the town radius. Nothing hard-coded to the old radius may remain.
+4. Furniture.Town.cs: replace the single PlotHalf square with the plot's real half width and half depth (from TownTuning: front width / 2 and RowDepth / 2, minus a small margin), so fences, yard, sign, materials pile and the house layout use the whole plot. Do not change the house sizes in this task (task 69 does): only the space they can use, and keep each house standing inside its plot facing the street.
+5. Merged plots (2 to 4) keep working with the new sizes.
+
+Tests: update every test that fixed the old sizes or radii and say why; keep NoPlotLiesOnGuildLandAndEnoughSpotsRemainForMaxInhabitants, HousesStandInsideTheirPlotCornersAndFaceTheStreet, TerrainIsFlatUnderPlotsAvenuesAndGateAndGateSitsAtWallRadius and the town plan tests meaning the same. Add the 246-plot count test.
+
+Do NOT open Unity, run tests, or use git add / commit. After changing any signature, grep all its uses. Code and comments in English, on-screen text in Spanish.
+Final report, short: files changed, every constant changed (old -> new), plot counts per seed, tests changed and why, anything unsure.

@@ -10,7 +10,7 @@ using UnityEngine.InputSystem;
 // The viewers' chat commands live in GuildBootstrap.Chat.cs, build mode in GuildBootstrap.Build.cs.
 public partial class GuildBootstrap : MonoBehaviour
 {
-    const float Speed = 5f, Sensitivity = 0.1f, CounterReach = 3f, ShopCounterReach = 3f, BuildReach = 8f, CameraFarClip = 2500f;
+    const float Speed = 5f, Sensitivity = 0.1f, CounterReach = 3f, ShopCounterReach = 3f, BuildReach = 8f, CameraFarClip = 3000f;
     const float SheetReach = 3f, SheetAngle = 25f, SheetCloseExtra = 2f, SheetWidth = 340f, SheetMargin = 14f;
     static Vector3 Circle => GuildHall.Circle;
     static readonly string[] Names = { "Aldric", "Mira", "Tobias", "Sen", "Kaede", "Haruto", "Lyra", "Dorian", "Yuki", "Bram", "Elise", "Ren" };
@@ -343,6 +343,7 @@ public partial class GuildBootstrap : MonoBehaviour
         partyClosed = false;
         partyCounterWait = partyAwayWait = 0f;
         ForgetReview();
+        ResetPlotState();
         bloodMoonWarnedDay = bloodMoonStartedDay = 0;
         lastWeather = null;
         showOuting = false;
@@ -395,6 +396,7 @@ public partial class GuildBootstrap : MonoBehaviour
         guild.BossAtShop = AtShopCounter;
         AdvanceDay(Time.deltaTime);
         UpdateParty();
+        UpdatePlotRequest();
         UpdateChat();
         TickReceptionist();
         UpdateLight();
@@ -411,6 +413,7 @@ public partial class GuildBootstrap : MonoBehaviour
             if (OutingPanelOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (LogPanelOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (PartyNoteOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
+            if (PlotNoteOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (BossMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (StorageMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (ShopMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
@@ -489,7 +492,7 @@ public partial class GuildBootstrap : MonoBehaviour
     void UpdateNpcSheet(Keyboard keyboard)
     {
         if (!keyboard.eKey.wasPressedThisFrame) return;
-        if (NearGate() || (AtCounter && partyClosed) || AtBossChair || AtDisplay || AtShopCounter || NearbyShop() != null) return;
+        if (NearGate() || (AtCounter && (partyClosed || plotAsker != null)) || AtBossChair || AtDisplay || AtShopCounter || NearbyShop() != null) return;
         if (inspectedNpc != null) { inspectedNpc = null; return; }
         if (!building) inspectedNpc = LookedAtNpc();
     }
@@ -515,9 +518,17 @@ public partial class GuildBootstrap : MonoBehaviour
         if (keyboard.cKey.wasPressedThisFrame && guild.SaleValue > 0) SellResourcesToCrown();
         else if (keyboard.pKey.wasPressedThisFrame) RequestLoanFromCrown();
 
-        if (!partyClosed) return;
-        if (keyboard.eKey.wasPressedThisFrame) OpenPartyNote();
-        else if (keyboard.qKey.wasPressedThisFrame) DisbandParty("rechazado por el Jefe", refused: true, rejected: true);
+        if (partyClosed)
+        {
+            if (keyboard.eKey.wasPressedThisFrame) OpenPartyNote();
+            else if (keyboard.qKey.wasPressedThisFrame) DisbandParty("rechazado por el Jefe", refused: true, rejected: true);
+            return;
+        }
+        if (plotAsker != null)
+        {
+            if (keyboard.eKey.wasPressedThisFrame) OpenPlotNote();
+            else if (keyboard.qKey.wasPressedThisFrame) CancelPlotRequest();
+        }
     }
 
     // By the Boss (from the parchment note) or by the receptionist (her line is logged before).
@@ -753,12 +764,10 @@ public partial class GuildBootstrap : MonoBehaviour
             if (needsWood || needsStone)
             {
                 var gather = options.FindAll(m => (needsWood && m.Gathers == Guild.WoodId) || (needsStone && m.Gathers == Guild.StoneId));
-                if (gather.Count == 0) // the three daily ones are taken: the Crown posts one on demand, as it does with jobs
+                if (gather.Count == 0) // no gathering job on the board fits: go to the forest on their own, unpaid
                 {
                     string id = needsWood ? Guild.WoodId : Guild.StoneId;
-                    var demand = guild.Gathering(Rank.F, id, GatherName(id));
-                    guild.Board.Add(demand);
-                    gather.Add(demand);
+                    gather.Add(guild.ForestTrip(id, ForestTripName(id)));
                 }
                 options = gather;
             }
@@ -830,10 +839,10 @@ public partial class GuildBootstrap : MonoBehaviour
         bool died = outcome.Dead.Contains(a);
         int memberEarned = a.Copper - memberCopperBefore;
         int profit = guild.Copper - copperBefore - outcome.Tavern; // before the loot, which also moves the till
-        string payment = result == MissionResult.Success
+        string payment = !m.Personal && result == MissionResult.Success
             ? $" · la Corona pagó {Currency.Format(profit + m.Reward)}, quedan {Currency.Format(profit)} al gremio" + Withholding(debtBefore) + TavernNote(outcome)
             : "";
-        var found = result == MissionResult.Success ? guild.DistributeLoot(a, m, rng, outcome) : null;
+        var found = !m.Personal && result == MissionResult.Success ? guild.DistributeLoot(a, m, rng, outcome) : null;
         var haul = died ? new Haul() : guild.Gather(m, 1, result, rng);
         var survivors = died ? System.Array.Empty<Adventurer>() : new[] { a };
         if (!died) guild.HandIn(haul, survivors);
@@ -953,6 +962,7 @@ public partial class GuildBootstrap : MonoBehaviour
             partyCounterWait = partyAwayWait = 0f;
             ForgetReview();
         }
+        if (npc == plotAsker) ClearPlotRequest();
         outingPicked.Remove(npc);
         if (IsPreparedForOuting(npc.Data))
         {
@@ -1022,6 +1032,18 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         var m = r.Mission;
         bool success = r.Outcome.Result == MissionResult.Success;
+        if (m.Personal)
+        {
+            string personalStory = success ? null : $"{r.Party[0].Name} se cruzó con un animal salvaje cerca del pueblo y volvió a medias.";
+            if (personalStory != null)
+            {
+                Log("   " + personalStory, actor: r.Party[0]);
+                reports.Add($"{m.Name} · {DisplayText.Of(r.Outcome.Result)}\n{personalStory}");
+                if (reports.Count > ReportHistory) reports.RemoveAt(0);
+            }
+            if (npcs.Count > 0) Say(npcs[0], success ? "good" : "bad", 0.35);
+            return personalStory;
+        }
         for (int i = 0; i < r.Party.Count; i++)
         {
             var a = r.Party[i];
@@ -1157,6 +1179,8 @@ public partial class GuildBootstrap : MonoBehaviour
     public int PartySize => party.Count;
     public bool PartyClosed => partyClosed;
     public bool PartyNoteShown => showPartyNote;
+    public bool PlotNoteShown => showPlotNote;
+    public AdventurerNpc PlotAsker => plotAsker;
     public Mission PartyMission => party.Count > 0 ? partyMission : null;
     public Narrator Narrator => narrator;
     public IReadOnlyList<string> Reports => reports;
@@ -1256,6 +1280,7 @@ public partial class GuildBootstrap : MonoBehaviour
         DrawReturnSummary();
         DrawDestinationMap();
         DrawPartyNote();
+        DrawPlotNote();
         DrawBossMenu();
         DrawStorageMenu();
         DrawShopMenu();
@@ -1349,7 +1374,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void DrawNpcSheet()
     {
-        if (inspectedNpc == null || showPause || showPartyNote || showBossMenu || showStorageMenu || openShop != null) return;
+        if (inspectedNpc == null || showPause || showPartyNote || showPlotNote || showBossMenu || showStorageMenu || openShop != null) return;
         float width = Mathf.Min(SheetWidth, Screen.width - 28f);
         GUILayout.BeginArea(new Rect(Screen.width - width - SheetMargin, 0f, width, Screen.height - 32f));
         GUILayout.BeginVertical();
@@ -1388,7 +1413,8 @@ public partial class GuildBootstrap : MonoBehaviour
         var home = guild.HomeOf(a);
         if (home != null)
             GUILayout.Label($"Baúl: {home.Chest.Values.Sum()}/{Guild.HomeChestCapacity} · armas {home.Weapons.Count}/{Guild.HomeSpareWeapons}", noteTextStyle);
-        string homeText = home == null ? "ninguna" : $"parcela {home.Plot + 1} ({DisplayText.Of(home.Stage)}{(home.Building ? ", en obra" : "")})";
+        string nextHomeText = home != null && !home.Building && guild.NextStage(home) is HomeStage ? $", siguiente: {NextStageCostText(home)}" : "";
+        string homeText = home == null ? "ninguna" : $"parcela {home.Plot + 1} ({DisplayText.Of(home.Stage)}{(home.Building ? ", en obra" : "")}{nextHomeText})";
         var shop = guild.ShopOf(a);
         string scrapText = shop != null && shop.Trade == Trade.Smith ? $" · chatarra {shop.Scrap.Count}/{Guild.ScrapCapacity}" : "";
         string shopText = shop == null ? "ninguna" : $"{DisplayText.Of(shop.Trade)}, parcela {shop.Plot + 1} (depósito {shop.ShopStock.Values.Sum()}/{Guild.ShopStockCap} · a la venta {shop.ShopForSale.Values.Sum()} · armas {shop.Weapons.Count}/{Guild.ShopDepositWeapons}{scrapText})";
@@ -1421,12 +1447,17 @@ public partial class GuildBootstrap : MonoBehaviour
             bool freeBusiness = Guild.IsMerchant(a) && guild.ShopOf(a) == null && guild.BusinessPlots.Any(id => !guild.PlotTaken(id));
             return freeBusiness ? "ahorrar para una tienda" : "ahorrar para una parcela";
         }
-        if (home.Stage == HomeStage.Plot && !home.Building)
+        if (home.Building) return home.Finished ? $"mejorar su casa a {DisplayText.Of(home.Stage + 1)}" : "terminar su casa";
+        if (!home.Finished && guild.NextStage(home) is HomeStage next)
         {
+            var (woodNeed, stoneNeed) = Guild.MaterialsFor(next);
             int wood = guild.Owned(a, Guild.WoodId), stone = guild.Owned(a, Guild.StoneId);
-            return $"juntar madera y piedra para los cimientos (madera {wood}/{Guild.HouseWood}, piedra {stone}/{Guild.HouseStone})";
+            int fee = guild.WorkerFee(PlotPriceFactor(home.Plot));
+            var mats = new List<string>();
+            if (woodNeed > 0) mats.Add($"madera {wood}/{woodNeed}");
+            if (stoneNeed > 0) mats.Add($"piedra {stone}/{stoneNeed}");
+            return $"juntar materiales para {DisplayText.Of(next)} ({string.Join(", ", mats)}; obreros {Currency.Format(fee)})";
         }
-        if (home.Building || !home.Finished) return "terminar su casa";
         return a.CanAscend ? "prepararse para el ascenso" : "subir de nivel";
     }
 
@@ -1470,11 +1501,12 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void DrawBottomHint()
     {
-        if (showPartyNote || showBossMenu || showStorageMenu || openShop != null) return;
-        string hint = building ? (AtCounter && partyClosed ? "E: ver solicitud   Q: rechazar   " : "") + "1-4 o rueda: elegir   F: otra variante   R: girar   Clic: colocar   B: salir"
+        if (showPartyNote || showPlotNote || showBossMenu || showStorageMenu || openShop != null) return;
+        string counterPrompt = partyClosed ? "E: ver solicitud   Q: rechazar" : plotAsker != null ? "E: ver solicitud   Q: cancelar" : null;
+        string hint = building ? (AtCounter && counterPrompt != null ? counterPrompt + "   " : "") + "1-4 o rueda: elegir   F: otra variante   R: girar   Clic: colocar   B: salir"
             : showTown ? "Y/U: precio de la parcela   T: casa/negocio   ↑↓←→: recursos"
             : NearGate() ? (GateOpen ? "E: cerrar portón" : "E: abrir portón")
-            : AtCounter ? (partyClosed ? "E: ver solicitud   Q: rechazar" : (guild.SaleValue > 0 ? "C: vender recursos   " : "") + "P: préstamo")
+            : AtCounter ? (counterPrompt ?? (guild.SaleValue > 0 ? "C: vender recursos   " : "") + "P: préstamo")
             : AtDisplay || AtShopCounter ? "E: almacén"
             : AtBossChair ? "E: sentarse en el sillón"
             : NearbyShop() is Home shop ? $"E: entrar a la tienda de {shop.Owner.Name}"

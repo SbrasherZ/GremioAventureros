@@ -134,6 +134,7 @@ public partial class GuildBootstrap
         State.Home => "duerme",
         State.Escorting => "te acompaña en tu grupo",
         State.Strolling => "pasea por el pueblo",
+        State.AskingPlot => "pide una parcela en el mostrador",
         _ => "vuelve al salón",
     };
 

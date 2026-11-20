@@ -1,0 +1,23 @@
+Task 67: houses are built by the guild's workers, one game day per stage; the house costs its materials plus the workers' fee; house and manor become upgrades.
+
+Read CLAUDE.md first. Read only these parts:
+- Juego/Assets/Scripts/Core/Guild.Town.cs: Home (line 30), HouseWood / HouseStone (line 64), StageCosts and ConstructionFee (about 409-430), PriceFor and ResalePrice (about 453-475), MaterialsNeeded and BuyMaterials (about 686-770), NextStage, StartBuilding, FinishBuilding (about 773-830).
+- Core/Guild.Day.cs around line 117 (FinishBuilding at dawn). Core/Save.cs where homes are saved and loaded (grep Building).
+- Juego/Assets/Scripts/Game/GuildBootstrap.Town.cs: ShopForHomes, the branch with NextStage / BuyMaterials / StartBuilding and its log lines (about 100-125).
+- Tests that build houses: grep StartBuilding, CostOf, FinishBuilding, HomeStage in Juego/Assets/Tests (TownTests, GatheringTests, DeathTests, DayTests, SaveTests and PlayMode tests).
+
+Rules (all numbers as named constants):
+1. Stages built by the guild's workers: Foundation, Frame, Cottage (the cottage is the finished house). Each costs its materials plus the workers' fee WorkerFeeShare = 0.08 of the plot's price (the plot's own price factor, as BuyPlot uses; pass the price factor in from the game the same way BuyPlot gets it). The whole fee goes to the guild's till (the workers are the guild's) and counts in TownIncomeToday. No other cash cost for these three stages.
+2. Materials per stage: Foundation 10 wood + 10 stone (as today), Frame 20 wood, Cottage 10 wood + 10 stone. MaterialsNeeded returns what the NEXT of these three stages needs (not only at the Plot stage), so BuyMaterials, gathering jobs, forest trips and SellPack keep working for every stage. Materials are taken when the stage starts, from the chest then the pack, as today.
+3. Upgrades: House and Manor are no longer construction stages but upgrades. Until there is a build mode, an NPC that can comfortably pay the upgrade cost (UpgradeCosts: House 4000, Manor 12000 copper, today's StageCosts) plus the workers' fee (same WorkerFeeShare of the plot price) upgrades on its own: the upgrade cost leaves the game (bought from outside), the fee goes to the till. No materials for upgrades.
+4. Time: every stage and upgrade takes BuildDays = 1 full game day from the moment it is paid (not at the next dawn). Store when it started on Home (new field, saved). FinishBuilding checks elapsed game time instead of running only at dawn; keep the log line when a stage finishes.
+5. Viewers' !parcela build path: same rules (grep PlotCommand and the build command), with the fee.
+6. ResalePrice: the built value is the sum of the stages' fees at this plot's price plus the material value at base resource prices plus the upgrade costs.
+7. Log lines (Spanish): {name} paga {fee} a los obreros por {stage} en la parcela {n}: estará lista en un día. For upgrades: {name} paga {cost} y {fee} a los obreros para mejorar su casa a {stage}.
+8. Save: bump the save version and migrate: a home building in an old save starts its day at load time; old stage costs need nothing else.
+9. DisplayText / sheet: where the NPC sheet or the I panel shows the next stage and its cost, show materials and fee.
+
+Tests: update every test that expected the old cash costs or the dawn completion; say each one you changed and why. New EditMode tests: fee is 8 % of the plot price and goes to the till; Frame needs 20 wood; a stage finishes after one game day, not at dawn; an NPC with the money upgrades Cottage to House paying upgrade plus fee; save and load keep a stage in progress and its start.
+
+Do NOT open Unity, run tests, or use git add / commit. After changing any signature, grep all its uses. Code and comments in English, on-screen text in Spanish.
+Final report, short: files changed, constants with values, tests changed and why, save version, anything unsure.

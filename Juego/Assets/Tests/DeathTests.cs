@@ -1,13 +1,18 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using NUnit.Framework;
+using UnityEngine;
+using Random = System.Random;
 
 namespace AdventurersGuild.Core.Tests
 {
     // Death in the dungeon, dungeon danger scaling, burial, home resale and save migration.
     public class DeathTests
     {
+        static NarrativeData RealData() =>
+            NarrativeData.Parse(File.ReadAllText(Path.Combine(Application.dataPath, "Resources", "Narrativa.json")));
         static string Name(Rank tier, bool dungeon, bool night) => (night ? "Nocturna " : "") + (dungeon ? $"Mazmorra {tier}" : $"Encargo {tier}");
 
         [Test]
@@ -135,7 +140,7 @@ namespace AdventurersGuild.Core.Tests
         public void ResalePriceMathAndResalePreferenceAndPurchaseKeepStageAndMoveMoney()
         {
             var plan = TownPlan.Generate(1);
-            var g = new Guild { PlotPrice = 10000 };
+            var g = new Guild { PlotPrice = 10000, Story = RealData() };
             var noble = plan.Plots.First(p => p.District == District.Noble); // factor 5.0 -> 50000
             var outer = plan.Plots.First(p => p.District == District.Outer && p.Band < TownTuning.OpenBandsAtStart); // factor 1.0 -> 10000
 
@@ -143,12 +148,12 @@ namespace AdventurersGuild.Core.Tests
             g.Adventurers.Add(seller);
             Assert.IsTrue(g.BuyPlot(seller, outer.Id, 91, outer.PriceFactor));
             var home = g.HomeOf(seller);
-            home.Stage = HomeStage.Cottage; // stages built: Foundation (400) + Frame (600) + Cottage (1000) = 2000
+            home.Stage = HomeStage.Cottage; // 3 fees (3 * 800 = 2400) + materials (40*20 + 20*15 = 1100) = 3500
             g.Bury(seller);
 
-            // (10000 + 400 + 600 + 1000) * 1.3 = 12000 * 1.3 = 15600
-            int expectedResale = (int)Math.Round((10000 + 400 + 600 + 1000) * (1 + Guild.ResaleMarkup), MidpointRounding.AwayFromZero);
-            Assert.AreEqual(15600, expectedResale);
+            // (10000 + 2400 + 1100) * 1.3 = 13500 * 1.3 = 17550
+            int expectedResale = (int)Math.Round((10000 + 3 * 800 + 40 * 20 + 20 * 15) * (1 + Guild.ResaleMarkup), MidpointRounding.AwayFromZero);
+            Assert.AreEqual(17550, expectedResale);
             Assert.AreEqual(expectedResale, g.ResalePrice(home, outer.PriceFactor));
             Assert.AreEqual(expectedResale, g.ResalePrice(home, plan));
 
@@ -158,8 +163,8 @@ namespace AdventurersGuild.Core.Tests
 
             // PickPlotFor prefers the affordable resale home over empty plots (both overloads, viewer and NPC rules).
             var richNpc = new Adventurer("Mira") { Traits = new List<string>(), Copper = 200000 }; // can comfortably afford both noble empty and outer resale
-            var tightViewer = new Adventurer("Bram") { ViewerId = "v1", Copper = 15600 }; // exact resale price
-            var tooPoorViewer = new Adventurer("Sen") { ViewerId = "v2", Copper = 15599 }; // can afford empty outer (10000), not resale (15600)
+            var tightViewer = new Adventurer("Bram") { ViewerId = "v1", Copper = 17550 }; // exact resale price
+            var tooPoorViewer = new Adventurer("Sen") { ViewerId = "v2", Copper = 17549 }; // can afford empty outer (10000), not resale (17550)
             g.Adventurers.AddRange(new[] { richNpc, tightViewer, tooPoorViewer });
 
             Assert.AreEqual(outer.Id, g.PickPlotFor(richNpc, plan, comfortably: true)?.Id, "TownPlan overload prefers resale when affordable");

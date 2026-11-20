@@ -109,6 +109,7 @@ namespace AdventurersGuild.Core
         public int Plot;
         public HomeStage Stage;
         public bool Building;
+        public double BuildStartDay;
         public int Seed;
         public bool ForSale;
         public bool IsShop;
@@ -171,6 +172,7 @@ namespace AdventurersGuild.Core
         public bool Night;    // a night contract; missing before version 8: false
         public bool BloodMoon; // empowered by a Blood Moon; missing before version 18: false
         public string Gathers; // resource id for a gathering job; missing before version 14: null
+        public bool Personal;  // personal trip (never on the board, unpaid); missing in older saves: false
     }
 
     public class PlacementData
@@ -250,7 +252,8 @@ namespace AdventurersGuild.Core
         // 27: adventurer Gender; older saves infer from the 12 starting names or NameGen.GuessGender.
         // 28: couples (Guild.Couples); older saves load none.
         // 29: missions in flight (SaveData.Away); older saves load none (their in-flight missions were put back on Board).
-        public const int Version = 29;
+        // 30: HomeData.BuildStartDay; older saves start any in-progress build at load time.
+        public const int Version = 30;
         const double OldDaySeconds = 600;
         // In netstandard and Mono: no extra package, and it handles nullables and lists. Enums are written as numbers.
         static readonly DataContractJsonSerializer Serializer = new DataContractJsonSerializer(typeof(SaveData));
@@ -355,6 +358,12 @@ namespace AdventurersGuild.Core
             if (data.Version < 26) data.Events = null;
             if (data.Version < 28) data.Couples = null;
             if (data.Version < 29) data.Away = null;
+            if (data.Version < 30)
+            {
+                double loadDay = (data.Day > 0 ? data.Day : 1) + (double.IsNaN(data.DayTime) ? 0 : Math.Clamp(data.DayTime, 0, Guild.DaySeconds * 0.99)) / Guild.DaySeconds;
+                foreach (var h in data.Homes ?? new List<HomeData>())
+                    if (h != null) h.BuildStartDay = h.Building && !h.IsShop && h.Stage < HomeStage.Manor ? loadDay : 0;
+            }
             data.Version = Version;
             return data;
         }
@@ -423,7 +432,7 @@ namespace AdventurersGuild.Core
                 Homes = g.Homes.ConvertAll(h => new HomeData
                 {
                     Owner = h.Owner == null ? -1 : g.Adventurers.IndexOf(h.Owner),
-                    Plot = h.Plot, Stage = h.Stage, Building = h.Building, Seed = h.Seed, ForSale = h.ForSale,
+                    Plot = h.Plot, Stage = h.Stage, Building = h.Building, BuildStartDay = h.BuildStartDay, Seed = h.Seed, ForSale = h.ForSale,
                     IsShop = h.IsShop, Trade = h.IsShop ? h.Trade : Trade.Apothecary, Owed = h.IsShop ? h.Owed : 0, ShopStock = h.IsShop ? Of(h.ShopStock) : null,
                     Chest = !h.IsShop ? Of(h.Chest) : null,
                     ShopForSale = h.IsShop ? Of(h.ShopForSale) : null,
@@ -581,11 +590,16 @@ namespace AdventurersGuild.Core
                 {
                     var owner = g.Adventurers[h.Owner];
                     if (h.IsShop ? g.ShopOf(owner) != null : g.HomeOf(owner) != null) continue;
+                    bool building = !h.IsShop && h.Building && h.Stage < HomeStage.Manor;
+                    double buildStartDay = building
+                        ? (double.IsNaN(h.BuildStartDay) || double.IsInfinity(h.BuildStartDay) || h.BuildStartDay <= 0 ? g.GameDays : h.BuildStartDay)
+                        : 0;
                     var home = new Home
                     {
                         Owner = owner, Plot = h.Plot,
                         Stage = h.IsShop ? HomeStage.Plot : h.Stage,
-                        Building = !h.IsShop && h.Building && h.Stage < HomeStage.Manor,
+                        Building = building,
+                        BuildStartDay = buildStartDay,
                         Seed = h.Seed, IsShop = h.IsShop,
                         Trade = h.IsShop ? (Enum.IsDefined(typeof(Trade), h.Trade) ? h.Trade : Guild.TradeOf(owner.Name)) : Trade.Apothecary,
                         Owed = h.IsShop ? Math.Max(0, h.Owed) : 0,
@@ -683,10 +697,10 @@ namespace AdventurersGuild.Core
         }
 
         static MissionData Of(Mission m) =>
-            new MissionData { Name = m.Name, Rank = m.Rank, IsDungeon = m.IsDungeon, Reward = m.Reward, Difficulty = m.Difficulty, IsAscension = m.IsAscension, PostedDay = m.PostedDay, Night = m.Night, BloodMoon = m.BloodMoon, Gathers = m.Gathers };
+            new MissionData { Name = m.Name, Rank = m.Rank, IsDungeon = m.IsDungeon, Reward = m.Reward, Difficulty = m.Difficulty, IsAscension = m.IsAscension, PostedDay = m.PostedDay, Night = m.Night, BloodMoon = m.BloodMoon, Gathers = m.Gathers, Personal = m.Personal };
 
         static Mission Of(MissionData m) =>
             new Mission(m.Name ?? "?", m.Rank, m.IsDungeon, m.Reward, m.Difficulty == 0 ? 1 : m.Difficulty)
-                { IsAscension = m.IsAscension, PostedDay = Math.Max(0, m.PostedDay), Night = m.Night, BloodMoon = m.BloodMoon, Gathers = m.Gathers };
+                { IsAscension = m.IsAscension, PostedDay = Math.Max(0, m.PostedDay), Night = m.Night, BloodMoon = m.BloodMoon, Gathers = m.Gathers, Personal = m.Personal };
     }
 }

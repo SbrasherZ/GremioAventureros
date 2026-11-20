@@ -349,7 +349,7 @@ public class GuildSimulationTests : GuildSceneFixture
         // Plots and houses: bought with the adventurers' money, and built overnight.
         Debug.Log("[QA] town: " + string.Join(" | ", Log.Where(l => l.Contains("compró la parcela") || l.Contains(" paga ") || l.StartsWith("Obra terminada"))));
         // Author, 2026-11-19: the town grows slowly and missions last hours, so one day earns nobody a plot; reported only.
-        // TownPlayTests.AnNpcWithTheMoneyBuysAPlotOnItsOwn checks the buying in play.
+        // TownPlayTests.AnNpcWithTheMoneyAsksForAPlotAndTheBossSellsIt checks the buying in play.
         // Houses need 10 wood and 10 stone since task 20: one day is too short to start one; LongGameTests checks them over days.
         Debug.Log("[QA] homes: " + string.Join(", ", guild.Homes.Select(h => $"{(h.Owner?.Name ?? "en venta")} {h.Stage}")));
         if (!nightSeen) Problem("no night was seen");

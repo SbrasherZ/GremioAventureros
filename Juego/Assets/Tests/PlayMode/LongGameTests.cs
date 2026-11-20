@@ -180,7 +180,7 @@ public class LongGameTests : GuildSceneFixture
                 foreach (var npc in Npcs())
                 {
                     var pos = npc.transform.position;
-                    if (npc.Current is State.Home or State.OnMission or State.Waiting)
+                    if (npc.Current is State.Home or State.OnMission or State.Waiting or State.AskingPlot)
                     {
                         posTrack[npc] = (pos, gameNow);
                         reportedStuckPos.Remove(npc);

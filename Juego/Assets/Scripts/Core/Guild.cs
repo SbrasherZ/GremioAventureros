@@ -103,8 +103,9 @@ namespace AdventurersGuild.Core
 
         // Any mission accepts its own rank, one below and one above. An ascension, only those ready to ascend from its rank.
         public bool CanAccept(Adventurer a, Mission m) =>
-            m.IsAscension ? a.CanAscend && a.Rank == m.Rank : m.Gathers != null || Math.Abs((int)a.Rank - (int)m.Rank) <= 1; // anyone may gather wood or stone
+            m.IsAscension ? a.CanAscend && a.Rank == m.Rank : m.Personal || m.Gathers != null || Math.Abs((int)a.Rank - (int)m.Rank) <= 1; // anyone may gather wood or stone or go on a personal trip
 
+        public const double ForestTripMinHours = 2, ForestTripMaxHours = 4;
         public const double GatherMinHours = 3, GatherMaxHours = 5;
         public const double LowJobMinHours = 3, LowJobMaxHours = 6;     // F, E
         public const double MidJobMinHours = 24, MidJobMaxHours = 48;   // D, C
@@ -119,6 +120,7 @@ namespace AdventurersGuild.Core
             if (rng == null) throw new ArgumentNullException(nameof(rng));
             var (min, max) = m.IsAscension ? (AscensionMinHours, AscensionMaxHours)
                 : m.IsDungeon ? (DungeonMinHours, DungeonMaxHours)
+                : m.Personal ? (ForestTripMinHours, ForestTripMaxHours)
                 : m.Gathers != null ? (GatherMinHours, GatherMaxHours)
                 : m.Rank <= Rank.E ? (LowJobMinHours, LowJobMaxHours)
                 : m.Rank <= Rank.C ? (MidJobMinHours, MidJobMaxHours)
@@ -134,8 +136,11 @@ namespace AdventurersGuild.Core
             return rng.NextDouble() < precision ? actual : (actual + 1 + rng.Next(2)) % 3;
         }
 
+        public const double ForestEncounterChance = 0.05;
+
         public static double SuccessChance(Adventurer a, Mission m) =>
-            Math.Clamp(0.7 + 0.2 * ((int)a.Rank - (int)m.Rank) + 0.05 * a.Gear - (m.Night ? NightJobPenalty : 0), 0.05, 0.95);
+            m.Personal ? 1 - ForestEncounterChance
+            : Math.Clamp(0.7 + 0.2 * ((int)a.Rank - (int)m.Rank) + 0.05 * a.Gear - (m.Night ? NightJobPenalty : 0), 0.05, 0.95);
 
         // Dungeon calibration (same rank, difficulty 1, members at the reference level): 1 unarmed ≈ 20 %, 4 unarmed ≈ 59 %,
         // 4 with a 12-damage sword ≈ 89 %.
@@ -209,7 +214,7 @@ namespace AdventurersGuild.Core
             return Math.Clamp(value + error, 0, 1);
         }
 
-        public int GuildShare(Mission m) => m == null ? 0 : (int)Math.Round(m.Reward * (1 + Commission)) - m.Reward;
+        public int GuildShare(Mission m) => m == null || m.Personal ? 0 : (int)Math.Round(m.Reward * (1 + Commission)) - m.Reward;
 
         // Per member, not split: full for a mission of their rank, half one below, one and a half one above.
         public const int ExperiencePerRank = 50;
@@ -251,6 +256,13 @@ namespace AdventurersGuild.Core
         Outcome Run(IReadOnlyList<Adventurer> party, Mission m, double baseChance, Random rng)
         {
             var o = new Outcome();
+            if (m.Personal)
+            {
+                // Personal forest trips have a fixed encounter chance and never pay, award reputation/deeds, or injure/kill.
+                o.Chance = baseChance;
+                o.Result = rng.NextDouble() < o.Chance ? MissionResult.Success : MissionResult.Failure;
+                return o;
+            }
             if (m.IsDungeon)
                 foreach (var a in party)
                     if (a.Potions > 0) { a.Potions--; o.PotionsUsed++; }
@@ -457,6 +469,7 @@ namespace AdventurersGuild.Core
         // Loot traits: more chance of a drop, or extra rarity rolls; outcome, when given, hears when they came into play.
         public Weapon DistributeLoot(Adventurer a, Mission m, Random rng, Outcome o = null)
         {
+            if (m != null && m.Personal) return null;
             double extraChance = 0;
             int baseRolls = (int)m.Rank / 2 + 1, extraRolls = 0;
             foreach (var t in TraitsOf(a)) { extraChance += t.Loot / 100; extraRolls += Math.Max(0, t.LootRolls); }

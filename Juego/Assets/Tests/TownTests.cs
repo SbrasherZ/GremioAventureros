@@ -225,22 +225,28 @@ namespace AdventurersGuild.Core.Tests
 
             var home = g.HomeOf(ana);
             Assert.AreEqual((HomeStage.Plot, false), (home.Stage, home.Finished));
-            int till = g.Copper, copper = ana.Copper;
-            ana.Pack[Guild.WoodId] = Guild.HouseWood;
-            ana.Pack[Guild.StoneId] = Guild.HouseStone;
+            int till = g.Copper, copper = ana.Copper, fee = g.WorkerFee();
+            ana.Pack[Guild.WoodId] = Guild.FoundationWood;
+            ana.Pack[Guild.StoneId] = Guild.FoundationStone;
             Assert.IsTrue(g.StartBuilding(ana));
-            Assert.AreEqual(copper - Guild.CostOf(HomeStage.Foundation), ana.Copper);
-            Assert.AreEqual(till + (int)(Guild.CostOf(HomeStage.Foundation) * Guild.ConstructionFee), g.Copper, "the guild keeps its works fee");
+            Assert.AreEqual(copper - fee, ana.Copper);
+            Assert.AreEqual(till + fee, g.Copper, "the guild keeps the whole workers' fee");
             Assert.IsFalse(g.StartBuilding(ana), "one stage at a time");
-            var dawn = g.Advance(0, new Random(1), (r, d, n) => "Contrato"); // day 1
-            CollectionAssert.AreEqual(new[] { home }, dawn.Built);
-            Assert.AreEqual((HomeStage.Foundation, false), (home.Stage, home.Building));
+            var dawn = g.Advance(0, new Random(1), (r, d, n) => "Contrato"); // day 1 starts; 0 time elapsed
+            Assert.IsEmpty(dawn.Built, "a stage does not finish at dawn before StageBuildDays");
+            Assert.AreEqual((HomeStage.Plot, true), (home.Stage, home.Building));
             Assert.AreEqual(0, g.TownIncomeToday, "today's income starts again at dawn");
+            dawn = g.Advance(Guild.DaySeconds * Guild.StageBuildDays, new Random(1), (r, d, n) => "Contrato"); // a third of a game day
+            CollectionAssert.AreEqual(new[] { home }, g.BuiltPending);
+            Assert.AreEqual((HomeStage.Foundation, false), (home.Stage, home.Building));
 
             ana.Copper = 1000000;
             for (var stage = HomeStage.Frame; stage <= HomeStage.Manor; stage++)
             {
                 Assert.AreEqual(stage, g.NextStage(home));
+                var (w, st) = Guild.MaterialsFor(stage);
+                if (w > 0) ana.Pack[Guild.WoodId] = w;
+                if (st > 0) ana.Pack[Guild.StoneId] = st;
                 Assert.IsTrue(g.StartBuilding(ana));
                 g.Advance(Guild.DaySeconds, new Random(1), (r, d, n) => "Contrato");
                 Assert.AreEqual(stage, home.Stage);
@@ -250,6 +256,170 @@ namespace AdventurersGuild.Core.Tests
 
             g.ReleaseHome(bram);
             Assert.IsFalse(g.PlotTaken(1), "someone who leaves gives the plot back");
+        }
+
+        [Test]
+        public void WorkerFeeIsEightPercentOfPlotPriceAndGoesToTill()
+        {
+            var g = new Guild { PlotPrice = Guild.DefaultPlotPrice, Copper = 100 };
+            double factor = TownTuning.MiddlePriceFactor; // 3.0 -> plot price 30000, 8% = 2400
+            int expectedFee = (int)Math.Round(g.PriceFor(factor) * Guild.WorkerFeeShare, MidpointRounding.AwayFromZero);
+            Assert.AreEqual(2400, expectedFee);
+            Assert.AreEqual(expectedFee, g.WorkerFee(factor));
+
+            var ana = new Adventurer("Ana") { Copper = 50000 };
+            g.Adventurers.Add(ana);
+            Assert.IsTrue(g.BuyPlot(ana, 0, 1, factor));
+            g.TownIncomeToday = 0;
+            int tillBefore = g.Copper, anaBefore = ana.Copper;
+            ana.Pack[Guild.WoodId] = Guild.FoundationWood;
+            ana.Pack[Guild.StoneId] = Guild.FoundationStone;
+
+            Assert.IsTrue(g.StartBuilding(ana, factor));
+            Assert.AreEqual(anaBefore - expectedFee, ana.Copper);
+            Assert.AreEqual(tillBefore + expectedFee, g.Copper);
+            Assert.AreEqual(expectedFee, g.TownIncomeToday);
+        }
+
+        [Test]
+        public void FrameNeedsTwentyWoodAndCottageNeedsTenWoodAndTenStone()
+        {
+            var g = new Guild { Story = RealData(), Day = 1, Copper = 500 };
+            var ana = new Adventurer("Ana") { Copper = 50000 };
+            g.Adventurers.Add(ana);
+            Assert.IsTrue(g.BuyPlot(ana, 0, 1));
+            var home = g.HomeOf(ana);
+            Assert.AreEqual((10, 10), g.MaterialsNeeded(ana));
+
+            home.Stage = HomeStage.Foundation;
+            Assert.AreEqual((20, 0), g.MaterialsNeeded(ana));
+            ana.Pack[Guild.WoodId] = 19;
+            Assert.IsFalse(g.StartBuilding(ana), "Frame needs 20 wood");
+            ana.Pack[Guild.WoodId] = 20;
+            Assert.IsTrue(g.StartBuilding(ana));
+            Assert.AreEqual(0, g.Owned(ana, Guild.WoodId));
+            Assert.AreEqual((0, 0), g.MaterialsNeeded(ana));
+
+            home.Building = false;
+            home.Stage = HomeStage.Frame;
+            Assert.AreEqual((10, 10), g.MaterialsNeeded(ana));
+            g.Stock[Guild.WoodId] = 10;
+            g.Stock[Guild.StoneId] = 10;
+            Assert.IsNotNull(g.BuyMaterials(ana));
+            Assert.AreEqual((10, 10), (g.Owned(ana, Guild.WoodId), g.Owned(ana, Guild.StoneId)));
+            Assert.IsTrue(g.StartBuilding(ana));
+            Assert.AreEqual((0, 0), (g.Owned(ana, Guild.WoodId), g.Owned(ana, Guild.StoneId)));
+
+            home.Building = false;
+            home.Stage = HomeStage.Cottage;
+            Assert.AreEqual((0, 0), g.MaterialsNeeded(ana), "upgrades need no materials");
+        }
+
+        [Test]
+        public void StageFinishesAfterAThirdOfAGameDayNotAtDawnAndAnUpgradeAfterADay()
+        {
+            var g = new Guild { Day = 1, DayTime = Guild.DaySeconds * 0.9, Copper = 100 };
+            var ana = new Adventurer("Ana") { Copper = 500000 };
+            g.Adventurers.Add(ana);
+            Assert.IsTrue(g.BuyPlot(ana, 0, 1));
+            ana.Pack[Guild.WoodId] = Guild.FoundationWood;
+            ana.Pack[Guild.StoneId] = Guild.FoundationStone;
+
+            Assert.IsTrue(g.StartBuilding(ana));
+            var home = g.HomeOf(ana);
+            Assert.AreEqual(1.9, home.BuildStartDay, 1e-9);
+
+            // A tenth of a day later it dawns: not finished at dawn.
+            var dawn = g.Advance(Guild.DaySeconds * 0.1, new Random(1), (r, d, n) => "Contrato");
+            Assert.IsNotNull(dawn);
+            Assert.AreEqual(2, g.Day);
+            Assert.IsEmpty(dawn.Built);
+            Assert.AreEqual((HomeStage.Plot, true), (home.Stage, home.Building));
+
+            // 0.3 days in total: still building; a third of a day: finished, mid-day.
+            Assert.IsNull(g.Advance(Guild.DaySeconds * 0.2, new Random(1), (r, d, n) => "Contrato"));
+            Assert.AreEqual((HomeStage.Plot, true), (home.Stage, home.Building));
+            Assert.IsNull(g.Advance(Guild.DaySeconds * 0.04, new Random(1), (r, d, n) => "Contrato"));
+            Assert.AreEqual((HomeStage.Foundation, false), (home.Stage, home.Building));
+            CollectionAssert.AreEqual(new[] { home }, g.BuiltPending);
+
+            // An upgrade takes a whole day.
+            home.Stage = HomeStage.Cottage;
+            Assert.IsTrue(g.StartBuilding(ana));
+            g.Advance(Guild.DaySeconds * 0.9, new Random(1), (r, d, n) => "Contrato");
+            Assert.AreEqual((HomeStage.Cottage, true), (home.Stage, home.Building), "an upgrade is not done in a third of a day");
+            g.Advance(Guild.DaySeconds * 0.11, new Random(1), (r, d, n) => "Contrato");
+            Assert.AreEqual((HomeStage.House, false), (home.Stage, home.Building));
+        }
+
+        [Test]
+        public void NpcUpgradesCottageToHousePayingUpgradePlusWorkerFee()
+        {
+            var g = new Guild { Day = 1, PlotPrice = Guild.DefaultPlotPrice, Copper = 100 };
+            double factor = TownTuning.NoblePriceFactor; // 5.0 -> plot 50000, fee 4000
+            int fee = g.WorkerFee(factor);
+            Assert.AreEqual(4000, fee);
+
+            var ana = new Adventurer("Ana") { Copper = 100000 };
+            g.Adventurers.Add(ana);
+            Assert.IsTrue(g.BuyPlot(ana, 0, 1, factor));
+            var home = g.HomeOf(ana);
+            home.Stage = HomeStage.Cottage;
+
+            int upgrade = g.UpgradeCostOf(HomeStage.House, factor);
+            Assert.AreEqual(3 * 50000, upgrade, "a house is three times the plot");
+            ana.Copper = upgrade + fee - 1;
+            Assert.IsFalse(g.StartBuilding(ana, factor));
+
+            ana.Copper = upgrade + fee + 6000;
+            g.TownIncomeToday = 0;
+            int tillBefore = g.Copper;
+            Assert.IsTrue(g.StartBuilding(ana, factor));
+            Assert.AreEqual(6000, ana.Copper);
+            Assert.AreEqual(tillBefore + fee, g.Copper, "upgrade cost leaves the game; only the fee goes to the till");
+            Assert.AreEqual(fee, g.TownIncomeToday);
+            Assert.IsTrue(home.Building);
+
+            g.Advance(Guild.DaySeconds, new Random(1), (r, d, n) => "Contrato");
+            Assert.AreEqual((HomeStage.House, false), (home.Stage, home.Building));
+            Assert.AreEqual(9 * 50000 + fee, g.BuildCost(HomeStage.Manor, factor), "a manor is nine times the plot");
+        }
+
+        [Test]
+        public void SaveAndLoadKeepInProgressStageAndStartTimeAndMigrateOldSaves()
+        {
+            var g = new Guild { Day = 2, DayTime = Guild.DaySeconds * 0.9, Story = RealData() };
+            var ana = new Adventurer("Ana") { Copper = 50000 };
+            g.Adventurers.Add(ana);
+            Assert.IsTrue(g.BuyPlot(ana, 0, 1));
+            ana.Pack[Guild.WoodId] = Guild.FoundationWood;
+            ana.Pack[Guild.StoneId] = Guild.FoundationStone;
+            Assert.IsTrue(g.StartBuilding(ana));
+
+            var restored = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g))));
+            var rHome = restored.Homes.Single();
+            Assert.IsTrue(rHome.Building);
+            Assert.AreEqual(2.9, rHome.BuildStartDay, 1e-9);
+
+            // Dawn (0.1 days): still building; a third of a day in all: finished.
+            restored.Advance(Guild.DaySeconds * 0.1, new Random(1), (r, d, n) => "Contrato");
+            Assert.AreEqual((HomeStage.Plot, true), (rHome.Stage, rHome.Building));
+            restored.Advance(Guild.DaySeconds * 0.24, new Random(1), (r, d, n) => "Contrato");
+            Assert.AreEqual((HomeStage.Foundation, false), (rHome.Stage, rHome.Building));
+
+            // Old save (version 29) with a building in progress starts its clock at load time.
+            const string v29 = "{\"Version\":29,\"Day\":4,\"DayTime\":360,\"Adventurers\":[{\"Name\":\"Ana\"}],"
+                + "\"Homes\":[{\"Owner\":0,\"Plot\":1,\"Stage\":1,\"Building\":true,\"Seed\":9}]}";
+            var oldData = SaveFormat.Read(v29);
+            Assert.AreEqual(SaveFormat.Version, oldData.Version);
+            var oldGuild = SaveFormat.Restore(oldData);
+            var oldHome = oldGuild.Homes.Single();
+            Assert.IsTrue(oldHome.Building);
+            Assert.AreEqual(4.25, oldHome.BuildStartDay, 1e-9);
+            oldGuild.Advance(Guild.DaySeconds * 0.3, new Random(1), (r, d, n) => "Contrato");
+            Assert.AreEqual((HomeStage.Foundation, true), (oldHome.Stage, oldHome.Building));
+            oldGuild.Advance(Guild.DaySeconds * 0.04, new Random(1), (r, d, n) => "Contrato"); // a third of a day since load
+            Assert.AreEqual((HomeStage.Frame, false), (oldHome.Stage, oldHome.Building));
         }
 
         [Test]
@@ -568,29 +738,51 @@ namespace AdventurersGuild.Core.Tests
             GameObject Make(GameObject go) { made.Add(go); return go; }
             try
             {
-                foreach (HomeStage stage in Enum.GetValues(typeof(HomeStage)))
-                    foreach (bool building in new[] { false, true })
-                    {
-                        if (building && stage == HomeStage.Manor) continue;
-                        var looks = new HashSet<string>();
-                        for (int seed = 1; seed <= 6; seed++)
+                foreach (District district in Enum.GetValues(typeof(District)))
+                {
+                    foreach (HomeStage stage in Enum.GetValues(typeof(HomeStage)))
+                        foreach (bool building in new[] { false, true })
                         {
-                            var a = Make(Furniture.House(seed, style, stage, building, "Ana"));
-                            Assert.AreEqual(Fingerprint(a), Fingerprint(Make(Furniture.House(seed, style, stage, building, "Ana"))), $"{stage}: same seed, same house");
-                            looks.Add(Fingerprint(a));
-                            var b = BoundsOf(a);
-                            Assert.GreaterOrEqual(b.min.y, -0.06f, $"{stage} #{seed} sinks into the ground");
-                            Assert.LessOrEqual(Mathf.Max(-b.min.x, b.max.x, -b.min.z, b.max.z), Furniture.PlotHalf + 0.05f, $"{stage} #{seed} leaves its plot: {b}");
-                            var L = Furniture.Layout(seed, stage);
-                            Assert.Less(L.DoorStep.z, L.Front, "the door step is in front of the house");
+                            if (building && stage == HomeStage.Manor) continue;
+                            var looks = new HashSet<string>();
+                            for (int seed = 1; seed <= 6; seed++)
+                            {
+                                var a = Make(Furniture.House(seed, style, stage, building, "Ana", district));
+                                Assert.AreEqual(Fingerprint(a), Fingerprint(Make(Furniture.House(seed, style, stage, building, "Ana", district))), $"{district} {stage}: same seed, same house");
+                                looks.Add(Fingerprint(a));
+                                var b = BoundsOf(a);
+                                Assert.GreaterOrEqual(b.min.y, -0.06f, $"{district} {stage} #{seed} sinks into the ground");
+                                Assert.LessOrEqual(Mathf.Max(-b.min.x, b.max.x), Furniture.PlotHalfWidth + 0.05f, $"{district} {stage} #{seed} leaves its plot width: {b}");
+                                Assert.LessOrEqual(Mathf.Max(-b.min.z, b.max.z), Furniture.PlotHalfDepth + 0.05f, $"{district} {stage} #{seed} leaves its plot depth: {b}");
+                                var L = Furniture.Layout(seed, stage, district);
+                                Assert.Less(L.DoorStep.z, L.Front, "the door step is in front of the house");
+                            }
+                            Assert.Greater(looks.Count, 4, $"{district} {stage}: six seeds, as many houses");
                         }
-                        Assert.Greater(looks.Count, 4, $"{stage}: six seeds, as many houses");
-                    }
-                // A house keeps its looks as it grows: the same seed has the same walls, roof and paint at every tier.
-                var cottage = Furniture.Layout(9, HomeStage.Cottage);
-                var manor = Furniture.Layout(9, HomeStage.Manor);
-                Assert.AreEqual((cottage.Walls, cottage.Tint, cottage.Paint, cottage.Fence), (manor.Walls, manor.Tint, manor.Paint, manor.Fence));
-                Assert.Greater(manor.W * manor.D + manor.WingW * manor.WingD, cottage.W * cottage.D);
+
+                    // A house keeps its looks as it grows: the same seed has the same walls, roof and paint at every tier,
+                    // and foundation/frame follow the cottage's footprint.
+                    var foundation = Furniture.Layout(9, HomeStage.Foundation, district);
+                    var frame = Furniture.Layout(9, HomeStage.Frame, district);
+                    var cottage = Furniture.Layout(9, HomeStage.Cottage, district);
+                    var house = Furniture.Layout(9, HomeStage.House, district);
+                    var manor = Furniture.Layout(9, HomeStage.Manor, district);
+                    Assert.AreEqual((cottage.W, cottage.D), (foundation.W, foundation.D), $"{district}: foundation matches cottage footprint");
+                    Assert.AreEqual((cottage.W, cottage.D), (frame.W, frame.D), $"{district}: frame matches cottage footprint");
+                    Assert.AreEqual((cottage.Walls, cottage.Tint, cottage.Paint, cottage.Fence), (manor.Walls, manor.Tint, manor.Paint, manor.Fence));
+                    Assert.Greater(house.FootprintArea * house.Storeys, cottage.FootprintArea * cottage.Storeys, $"{district}: house adds floor space");
+                    Assert.Greater(manor.FootprintArea, house.FootprintArea, $"{district}: manor adds wing(s)");
+                }
+
+                // The three districts give clearly different footprints (outer cottage < middle < noble).
+                for (int seed = 1; seed <= 12; seed++)
+                {
+                    var outer = Furniture.Layout(seed, HomeStage.Cottage, District.Outer);
+                    var middle = Furniture.Layout(seed, HomeStage.Cottage, District.Middle);
+                    var noble = Furniture.Layout(seed, HomeStage.Cottage, District.Noble);
+                    Assert.Less(outer.FootprintArea, middle.FootprintArea, $"seed {seed}: outer cottage < middle");
+                    Assert.Less(middle.FootprintArea, noble.FootprintArea, $"seed {seed}: middle cottage < noble");
+                }
 
                 var tents = new HashSet<string>();
                 for (int seed = 0; seed < 12; seed++)

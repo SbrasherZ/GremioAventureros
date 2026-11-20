@@ -9,8 +9,9 @@ using UnityEngine;
 // use NavMesh once the guild has real art and obstacles.
 public class AdventurerNpc : MonoBehaviour
 {
-    public enum State { Idle, ToCounter, Waiting, ToDoor, OnMission, Returning, ToHome, Home, Escorting, Chatting, Strolling }
+    public enum State { Idle, ToCounter, Waiting, ToDoor, OnMission, Returning, ToHome, Home, Escorting, Chatting, Strolling, AskingPlot }
     public State Current => state; // read-only, for the PlayMode tests
+    public bool AtPlotSpot => state == State.AskingPlot && route.Count == 0 && transform.position == target;
     public enum Order { None, Mission, Party }
 
     public const float EscortDistance = 2.5f;
@@ -22,9 +23,12 @@ public class AdventurerNpc : MonoBehaviour
     const float StrollChance = 0.25f; // 0.35 before: with missions of hours the hall emptied (author, 2026-11-19)
     const int StrollStopsMin = 2, StrollStopsMax = 3;
     const float StrollPauseMin = 5f, StrollPauseMax = 15f;
-    // Full figure up to about half the town (open town radius ~154 m), the one-mesh stand-in beyond, hidden past the whole town.
+    // Full figure up to 80 m, the one-mesh stand-in beyond, hidden past the open town edge.
     // 25 and 60 before: the author found the stand-in too ugly that close.
-    const float MidLodMetres = 80f, FarHideMetres = 160f, LodHysteresisMetres = 2f, FarCheckInterval = 0.5f;
+    static readonly float FarHideMetres = (float)System.Math.Ceiling(
+        TownTuning.OpenTownBaseRadius * (1.0 + TownTuning.Wobble3AmplitudeMax + TownTuning.Wobble5AmplitudeMax));
+    const float MidLodMetres = 80f; // by how small a figure looks on screen, not by the town size (task 68 had tied it to half the town)
+    const float LodHysteresisMetres = 2f, FarCheckInterval = 0.5f;
     const float GateExitBeyond = 2.5f; // past the gate arch (half-depth 1.2 m) while inside Territory.IsInsideTownBounds (+3 m)
     const float EscortPaceSpeed = 5f;    // matches the Boss's walking speed
     const float EscortRunSpeed = 15f;    // catch-up sprint beyond EscortCatchUpDistance
@@ -178,6 +182,17 @@ public class AdventurerNpc : MonoBehaviour
         ClearStroll();
         WalkThroughDoors(State.Waiting, spot);
     }
+
+    // Walks to its spot beside the counter and waits there to ask the Boss for a plot.
+    public void AskForPlot(Vector3 spot)
+    {
+        CancelChat();
+        ClearIdleWalk();
+        ClearStroll();
+        WalkThroughDoors(State.AskingPlot, spot);
+    }
+
+    public void SendToBed() => GoHome();
 
     // From wherever it is: from home it first walks back the way it came, then through doors to the queue.
     public void GoToCounter()
@@ -429,7 +444,7 @@ public class AdventurerNpc : MonoBehaviour
         UpdateDistance();
         figure.SetInParty(state == State.Escorting);
         figure.Sync(Data); // rank plate and weapons in hand follow ascensions and loot
-        bool inLine = state == State.Waiting && transform.position == target;
+        bool inLine = (state == State.Waiting || state == State.AskingPlot) && transform.position == target;
         Vector3? face = inLine ? new Vector3(Mathf.Lerp(transform.position.x, GuildHall.Counter.x, 0.4f), 1, GuildHall.Counter.z)
             : state == State.Escorting ? EscortFacingTarget()
             : state == State.Chatting && chatPartner != null ? chatPartner.transform.position

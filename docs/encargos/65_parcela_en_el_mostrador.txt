@@ -1,0 +1,29 @@
+Task 65: guild NPCs ask the Boss for a plot at the counter instead of buying it on their own.
+
+Read CLAUDE.md first. Read only these parts:
+- Juego/Assets/Scripts/Game/GuildBootstrap.Town.cs: ShopForHomes (about lines 68-130) and PlotCommand (about 600-640).
+- Juego/Assets/Scripts/Game/GuildBootstrap.cs: constants near line 55, Serve / Approve / OpenPartyNote / ClosePartyNote and the note keys (about 505-625), UpdateParty patience (about 686-710), DrawPartyNote and its styles (about 1270-1350), the public properties near 1157.
+- Juego/Assets/Scripts/Game/AdventurerNpc.cs: State enum (line 12); grep Strolling to see how the last new state was added.
+- Juego/Assets/Scripts/Game/DisplayText.cs NpcStateNames (about line 205); GuildBootstrap.Chat.cs Doing() (about line 125).
+
+Behaviour:
+1. In ShopForHomes, a guild NPC (not a viewer) that today would buy a plot or a resale home no longer calls BuyPlot. If no plot request is open and the NPC is not on cooldown, it becomes the plot asker with that plot id. Only one open plot request at a time.
+2. The asker walks to the counter (when Idle or Chatting in the hall, the same way NPCs go to the counter) and stands on a spot beside the counter that is NOT one of the party WaitingSpot positions and does not block them. New state AskingPlot appended at the END of AdventurerNpc.State (after Strolling); Spanish name pidiendo una parcela in NpcStateNames; Doing() text pide una parcela en el mostrador. Speech bubble every RequestBubbleEvery seconds: Quiero comprar una parcela.
+3. With the Boss at the counter (AtCounter) and no closed party, E opens a plot note drawn like the party note (reuse its styles): title Solicitud de parcela; text: {name} quiere la parcela {n} ({district}, para casa) por {price}. Tiene {copper}. For a resale home say casa en reventa and its resale price. Keys and buttons: Vender (E), Que pida otra (R), Cancelar (Q), Esc closes the note. When a party is closed, E keeps opening the party note first.
+   - Vender: buy exactly as today (BuyPlot or the resale path), the same log line as today, RefreshTown, the NPC goes back to its routine.
+   - Que pida otra: the NPC picks another plot with PickPlotFor, excluding the plots already offered in this request (keep a set); the note updates; log {name} pide otra parcela. If none is left: the note says No puede pagar otra parcela libre and R does nothing.
+   - Cancelar: no purchase; log El Jefe no le vendio la parcela a {name} (with the accent: vendió); the NPC does not ask again for PlotAskCooldownDays = 2 game days.
+   - Patience: PlotAskPatience = 180 seconds of game time (Time.time) at the counter, whatever the Boss does; then log {name} se cansó de esperar la parcela, the NPC goes back to its routine, cooldown PlotTimeoutCooldownDays = 1.
+4. If the asked plot gets taken or marked as business meanwhile, the asker re-picks once silently or gives up without cooldown. If its sleep time comes, it gives up without cooldown and goes home. While asking it is never picked for a party, a mission or a stroll.
+5. The receptionist never handles plot requests.
+6. Viewers and !parcela: unchanged in this task.
+7. Nothing is saved: an open request and the cooldowns are in memory only (comment: shortcut: not saved, a reload lets them ask again; save them if that matters). No save version change.
+8. Add public bool PlotNoteShown and public AdventurerNpc PlotAsker on GuildBootstrap for the tests.
+
+Tests (Juego/Assets/Tests/PlayMode/TownPlayTests.cs):
+- Replace AnNpcWithTheMoneyBuysAPlotOnItsOwn with AnNpcWithTheMoneyAsksForAPlotAndTheBossSellsIt: same save; PutBossAt(AtCounter); wait (Until, 60 s at TimeScale) for PlotAsker to be Vecino 0 in state AskingPlot; yield return Press(Key.E) and assert PlotNoteShown; Press(Key.E) again; assert HomeOf(buyer) is not null, the buyer paid and the till got at least what was paid (till measured from save.Copper), the note is closed.
+- New test ACancelledPlotRequestBuysNothingAndWaitsTwoDays: same start; Q at the note; assert no home, buyer copper unchanged, and PlotAsker stays null for one game hour of waiting at TimeScale.
+- grep the PlayMode tests for compró la parcela and HomeOf to make sure nothing else expects NPCs to buy without the Boss; GuildSimulationTests and LongGameTests only log plot purchases. GuildSimulationTests asserts that Waiting NPCs equal the party size: AskingPlot must not be Waiting.
+
+Do NOT open Unity, run tests, or use git add / commit. After changing any signature, grep all its uses. Code and comments in English, on-screen text in Spanish.
+Final report, short: files changed, new constants with values, anything you were unsure about.

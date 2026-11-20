@@ -11,7 +11,7 @@ using static ProceduralMesh;
 public partial class GuildBootstrap
 {
     public static float MainRoadWidth { get; private set; } = 15f;
-    public static float MainRoadLength { get; private set; } = 164.5f;
+    public static float MainRoadLength { get; private set; } = (float)TownTuning.WallBaseRadius - (-MainRoadStartZ);
     public const float MainRoadStartZ = -18.2f; // south edge of the cobbled guild square in Furniture.Town.cs
     public const float GateWidth = 7f;
     public const float GateHeight = 6.5f;
@@ -52,7 +52,7 @@ public partial class GuildBootstrap
         }
     }
 
-    float gateDistance = 182.7f;
+    float gateDistance = (float)TownTuning.WallBaseRadius;
     public static readonly Vector3 MainRoadStart = new Vector3(0f, 0f, MainRoadStartZ);
     public Vector3 GateDoorwayCentre => new Vector3(0f, 0f, -gateDistance);
     public bool HasGate => HasTerritory() && gateRoot;

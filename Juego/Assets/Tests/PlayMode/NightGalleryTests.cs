@@ -62,11 +62,11 @@ public class NightGalleryTests : GuildSceneFixture
         yield return null;
 
         var houseGo = Game.Houses[resaleHome].house;
-        var layout = Furniture.Layout(resaleHome.Seed, resaleHome.Stage);
+        var layout = Furniture.Layout(resaleHome.Seed, resaleHome.Stage, resalePlot.District);
         Vector3 houseSignLocal = new Vector3(
-            Mathf.Clamp(layout.X + layout.DoorX - 1.3f, -Furniture.PlotHalf + 0.6f, Furniture.PlotHalf - 0.6f),
+            Mathf.Clamp(layout.X + layout.DoorX - 1.3f, -Furniture.PlotHalfWidth + 0.6f, Furniture.PlotHalfWidth - 0.6f),
             0.92f,
-            -Furniture.PlotHalf + 0.45f);
+            -Furniture.PlotHalfDepth + 0.45f);
         Vector3 houseSignWorld = houseGo.transform.TransformPoint(houseSignLocal);
         Vector3 houseOutward = houseGo.transform.rotation * Vector3.back;
         Capture("casa_en_venta", houseSignWorld + houseOutward * 3.5f + Vector3.up * 0.45f, houseSignWorld + Vector3.up * 0.1f);

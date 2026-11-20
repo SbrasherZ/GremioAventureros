@@ -322,7 +322,7 @@ namespace AdventurersGuild.Core
         public int DebtPerLoan => Loan * (100 + LoanInterest) / 100;
         public int NextRankReputation => Rank == Rank.S ? RankThresholds[(int)Rank.S] : RankThresholds[(int)Rank + 1];
 
-        public static int ReputationFor(Mission m, MissionResult result) => result switch
+        public static int ReputationFor(Mission m, MissionResult result) => m != null && m.Personal ? 0 : result switch
         {
             MissionResult.Success => ReputationPerTier * ((int)m.Rank + 1) * (m.IsDungeon ? DungeonReputation : 1)
                 + (m.IsAscension ? AscensionReputation * ((int)m.Rank + 1) : 0),

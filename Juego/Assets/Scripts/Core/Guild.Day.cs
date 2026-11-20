@@ -23,7 +23,7 @@ namespace AdventurersGuild.Core
         public bool ReceptionistQuit;    // the till could not pay her and she left
         public int ShopkeeperWage;       // paid to the shopkeeper for the day that ended (0: none)
         public bool ShopkeeperQuit;      // the till could not pay him and he left
-        public readonly List<Home> Built = new List<Home>(); // houses whose paid stage was finished overnight
+        public readonly List<Home> Built = new List<Home>(); // houses whose paid stage or upgrade finished
         public int MerchantUnits, MerchantPaid; // what the travelling merchant bought from the adventurers' own packs
         public int Crafted;  // units crafted by NPC shops at dawn
         public int Recycled; // weapons melted by smiths at dawn
@@ -54,6 +54,7 @@ namespace AdventurersGuild.Core
         public double DayTime;  // seconds into the current day
 
         public double DayFraction => DayTime / DaySeconds;
+        public double GameDays => (Day > 0 ? Day : 1) + DayTime / DaySeconds;
         public double Hour => (DawnHour + DayTime / HourSeconds) % 24; // 0..24, on the clock
         public static double TimeAt(double hour) => ((hour - DawnHour) % 24 + 24) % 24 * HourSeconds; // DayTime of that hour
 
@@ -100,7 +101,11 @@ namespace AdventurersGuild.Core
             double dt = Math.Max(0, seconds);
             AdvanceNeeds(dt);
             DayTime += dt;
-            if (DayTime < DaySeconds) return null;
+            if (DayTime < DaySeconds)
+            {
+                FinishBuilding(null);
+                return null;
+            }
             DayTime = Math.Min(DayTime - DaySeconds, DaySeconds * 0.99); // a huge step still dawns only once
             return StartDay(rng, name, keep, gatherName);
         }
@@ -209,6 +214,9 @@ namespace AdventurersGuild.Core
             m.Gathers = resourceId;
             return m;
         }
+
+        public Mission ForestTrip(string resourceId, string name) =>
+            new Mission(name, Rank.F, false, 0) { Gathers = resourceId, Personal = true };
 
         public Mission Dungeon(Rank tier, double difficulty, string name, bool night = false)
         {

@@ -5,11 +5,12 @@ using static ProceduralMesh;
 
 // The town around the guild, built from code like the furniture and in the guild's style: adventurers' tents, the houses on
 // their plots (every construction stage), and the square in front of the door. Same seed, same piece.
-// Houses: origin at the plot's centre on the ground, the plot spans ±5 m, the street (front) towards -z.
+// Houses: origin at the plot's centre on the ground, the usable space spans ±PlotHalfWidth by ±PlotHalfDepth, the street (front) towards -z.
 // Tents: origin at the pitch's centre, the entrance towards -z, everything within ±1.5 m.
 public static partial class Furniture
 {
-    public const float PlotHalf = 5f;
+    public const float PlotHalfWidth = (float)(TownTuning.MinPlotFrontWidth * 0.5) - 1.0f;
+    public const float PlotHalfDepth = (float)(TownTuning.RowDepth * 0.5) - 1.5f;
     public static Finish WindowDark => Plain(new Color(0.08f, 0.09f, 0.11f), 0, 0.85f);
     public static Finish WindowLit => Glow(new Color(1f, 0.70f, 0.36f), 1.7f);
 
@@ -26,54 +27,222 @@ public static partial class Furniture
     // 1 house, 2 manor) sets its size and storeys; the foundation and the frame are a cottage's.
     public sealed class HouseLayout
     {
+        public District District;
         public int Tier, Storeys, Walls, Roof, Chimney, Fence, Yard, Tint, Paint, RoofKind;
         public float W, D, X, Z, Pitch, DoorX, Plinth, Storey;
-        public bool Jetty, Porch, Shutters, FlowerBoxes;
+        public bool Jetty, Porch, ColumnedEntrance, Shutters, FlowerBoxes;
         public float WingW, WingD; public int WingSide; // a manor's lower side wing (WingW 0: none)
+        public float FrontWingW, FrontWingD; public int FrontWings; // noble manor front wings: 0 none, -1 left, 1 right, 2 both
         public float Front => Z - D / 2;
         public float WallTop => Plinth + Storeys * Storey;
-        public Vector3 DoorStep => new Vector3(X + DoorX, 0, Front - 0.75f); // where someone stands to go in
+        public float FootprintArea => W * D + WingW * WingD + (FrontWings == 0 ? 0 : (FrontWings == 2 ? 2 : 1) * FrontWingW * FrontWingD);
+        public Vector3 DoorStep => new Vector3(X + DoorX, 0, Front - (ColumnedEntrance ? 1.45f : 0.75f)); // where someone stands to go in
+
+        public List<(float minX, float maxX, float minZ, float maxZ, float height)> FootprintRects()
+        {
+            var rects = new List<(float, float, float, float, float)>
+            {
+                (X - W * 0.5f, X + W * 0.5f, Z - D * 0.5f, Z + D * 0.5f, WallTop),
+            };
+            if (WingW > 0f)
+            {
+                float wx = X + WingSide * (W * 0.5f + WingW * 0.5f);
+                float wz = Z + D * 0.5f - WingD * 0.5f;
+                rects.Add((wx - WingW * 0.5f, wx + WingW * 0.5f, wz - WingD * 0.5f, wz + WingD * 0.5f, Plinth + Storey));
+            }
+            if (FrontWingW > 0f && FrontWings != 0)
+            {
+                float fz = Front - FrontWingD * 0.5f;
+                foreach (float s in FrontWings == 2 ? new[] { -1f, 1f } : new[] { (float)FrontWings })
+                {
+                    float fx = X + s * (W * 0.5f - FrontWingW * 0.5f);
+                    rects.Add((fx - FrontWingW * 0.5f, fx + FrontWingW * 0.5f, fz - FrontWingD * 0.5f, fz + FrontWingD * 0.5f, Plinth + Storey));
+                }
+            }
+            return rects;
+        }
     }
+
+    public const float HouseStoreyHeight = 2.7f;
+    public const float DoorWidth = 1.0f;
+    public const float DoorHeight = 2.1f;
+
+    const float OuterCottageW = 8.0f, OuterCottageD = 6.0f;
+    const float MiddleCottageW = 10.0f, MiddleCottageD = 7.0f;
+    const float NobleCottageW = 12.0f, NobleCottageD = 9.0f;
+    const float SeedSizeSpread = 0.15f;
+
+    const float OuterHouseWScale = 1.18f, OuterHouseDScale = 1.06f;
+    const float MiddleOneStoreyHouseWScale = 1.08f, MiddleOneStoreyHouseDScale = 1.06f;
+    const float MiddleTwoStoreyHouseWScale = 1.10f, MiddleTwoStoreyHouseDScale = 1.14f;
+    const float NobleHouseWScale = 1.06f, NobleHouseDScale = 1.15f;
+    const float MaxMainBodyW = 14.5f, MaxMainBodyD = 11.5f;
+
+    const float OuterWingBaseW = 2.4f, OuterWingSpanW = 0.5f, OuterWingBaseD = 3.8f, OuterWingSpanD = 0.7f;
+    const float MiddleWingBaseW = 2.5f, MiddleWingSpanW = 0.6f, MiddleWingBaseD = 4.2f, MiddleWingSpanD = 0.8f;
+    const float NobleFrontWingBaseW = 3.2f, NobleFrontWingSpanW = 0.5f, NobleFrontWingBaseD = 1.9f, NobleFrontWingSpanD = 0.3f;
+    const float SideWingPlotMargin = 1.2f, MinCourtyardGap = 4.4f;
+
+    const float OuterWindowW = 0.64f, OuterWindowH = 0.85f, OuterWindowSill = 1.0f, OuterWindowSpacing = 2.1f;
+    const float MiddleWindowW = 0.78f, MiddleWindowH = 1.0f, MiddleWindowSill = 0.95f, MiddleWindowSpacing = 1.6f;
+    const float NobleWindowW = 0.92f, NobleWindowH = 1.22f, NobleWindowSill = 0.85f, NobleWindowSpacing = 1.95f;
 
     public static int TierOf(HomeStage stage) => Mathf.Clamp((int)stage - (int)HomeStage.Cottage, 0, 2);
 
-    public static HouseLayout Layout(int seed, HomeStage stage)
+    public static HouseLayout Layout(int seed, HomeStage stage, District district)
     {
         var r = new System.Random(seed);
         float U() => (float)r.NextDouble();
-        var L = new HouseLayout { Tier = TierOf(stage), Storey = 2.7f };
+        var L = new HouseLayout { District = district, Tier = TierOf(stage), Storey = HouseStoreyHeight };
         // Character first, size after: every draw is made whatever the tier, so a house keeps its family looks as it grows.
-        L.Walls = r.Next(3);            // 0 timber frame and plaster, 1 boards, 2 stone
+        int wallsRoll = r.Next(6);      // 0-1 timber frame and plaster, 2-3 boards, 4-5 stone
         L.Roof = r.Next(3);             // 0 ridge along the front, 1 gable to the front, 2 hipped
-        L.RoofKind = r.Next(4);         // 0-1 the guild's roof, 2 darker, 3 thatch (cottages and houses only)
+        int roofKindRoll = r.Next(4);   // 0-1 the guild's roof, 2 darker, 3 thatch
         L.Tint = r.Next(HouseTints.Length);
         L.Paint = r.Next(Paints.Length);
-        L.Chimney = r.Next(3) - 1;      // -1 left end, 0 none, 1 right end
-        L.Fence = r.Next(4);            // 0 none, 1 pickets, 2 low stone wall, 3 hedge
-        L.Yard = r.Next(4);             // 0 vegetable patch, 1 woodpile, 2 flowers and a bench, 3 a tree and a clothesline
-        L.Jetty = U() < 0.5f;
-        L.Porch = U() < 0.45f;
-        L.Shutters = U() < 0.6f;
-        L.FlowerBoxes = U() < 0.45f;
+        int chimneyRoll = r.Next(3) - 1;// -1 left end, 0 none, 1 right end
+        int fenceRoll = r.Next(4);      // 0 none, 1 pickets, 2 low stone wall, 3 hedge
+        int yardRoll = r.Next(4);       // 0 vegetable patch, 1 woodpile, 2 flowers and a bench, 3 a tree and a clothesline
+        bool jettyRoll = U() < 0.5f;
+        bool porchRoll = U() < 0.45f;
+        bool columnedRoll = U() < 0.5f;
+        bool shuttersRoll = U() < 0.6f;
+        bool flowerBoxesRoll = U() < 0.45f;
         float w = U(), d = U(), side = U() * 2 - 1, door = U(), storeys = U(), pitch = U(), wing = U(), wingSide = U();
         L.Plinth = 0.3f + 0.15f * U();
-        switch (L.Tier)
+
+        switch (district)
         {
-            case 0: L.W = 4.6f + 1.2f * w; L.D = 3.8f + 0.8f * d; L.Storeys = 1; break;
-            case 1: L.W = 5.8f + 1.4f * w; L.D = 4.6f + 1.0f * d; L.Storeys = storeys < 0.55f ? 2 : 1; break;
+            case District.Noble:
+                L.Walls = wallsRoll < 3 ? 2 : 0; // stone or plaster with stone quoins and trim
+                L.RoofKind = roofKindRoll == 3 ? (wallsRoll % 3) : roofKindRoll; // tiled roofs, never thatch
+                L.Chimney = chimneyRoll == 0 ? (wingSide < 0.5f ? -1 : 1) : chimneyRoll;
+                L.Fence = fenceRoll % 2 == 0 ? 2 : 3; // low stone wall or hedge
+                L.Yard = 4; // garden with flowers, bench and small tree
+                L.Jetty = false;
+                L.ColumnedEntrance = columnedRoll;
+                L.Porch = !L.ColumnedEntrance;
+                L.Shutters = true;
+                L.FlowerBoxes = flowerBoxesRoll;
+                break;
+            case District.Outer:
+                L.Walls = wallsRoll < 3 ? 0 : 1; // timber frame or boards
+                L.RoofKind = roofKindRoll;       // thatch allowed
+                L.Chimney = chimneyRoll;
+                L.Fence = fenceRoll % 2 == 0 ? 1 : 3; // pickets or hedge
+                L.Yard = yardRoll % 2;           // vegetable patch or woodpile
+                L.Jetty = jettyRoll;
+                L.Porch = porchRoll && U() < 0.8f;
+                L.Shutters = shuttersRoll;
+                L.FlowerBoxes = !L.Shutters || flowerBoxesRoll; // always tidy: shutters or flower boxes
+                break;
             default:
-                L.W = 5.8f + 0.5f * w; L.D = 5.4f + 1.0f * d; L.Storeys = 2; // with the wing: up to 9 m, so the eaves stay on the plot
-                L.WingW = 2.2f + 0.5f * wing; L.WingD = 3.4f + 0.8f * wing; L.WingSide = wingSide < 0.5f ? -1 : 1;
+                L.Walls = wallsRoll / 2; // 0 timber frame, 1 boards, 2 stone
+                L.RoofKind = L.Tier == 2 && roofKindRoll == 3 ? 2 : roofKindRoll;
+                L.Chimney = chimneyRoll;
+                L.Fence = fenceRoll;
+                L.Yard = yardRoll;
+                L.Jetty = jettyRoll;
+                L.Porch = porchRoll;
+                L.Shutters = shuttersRoll;
+                L.FlowerBoxes = flowerBoxesRoll;
                 break;
         }
-        if (L.Tier == 2 && L.RoofKind == 3) L.RoofKind = 2;
-        if (L.Roof == 1 && L.W > L.D * 1.45f) L.Roof = 0; // a front gable only on a narrow house
+
+        float baseW = district == District.Noble ? NobleCottageW : district == District.Middle ? MiddleCottageW : OuterCottageW;
+        float baseD = district == District.Noble ? NobleCottageD : district == District.Middle ? MiddleCottageD : OuterCottageD;
+        float cotW = baseW * (1f + SeedSizeSpread * w);
+        float cotD = baseD * (1f + SeedSizeSpread * d);
+
+        if (L.Tier == 0)
+        {
+            L.W = cotW;
+            L.D = cotD;
+            L.Storeys = district == District.Noble ? 2 : district == District.Middle ? (storeys < 0.5f ? 2 : 1) : 1;
+        }
+        else if (L.Tier == 1)
+        {
+            if (district == District.Noble)
+            {
+                L.W = Mathf.Min(cotW * NobleHouseWScale, MaxMainBodyW);
+                L.D = Mathf.Min(cotD * NobleHouseDScale, MaxMainBodyD);
+                L.Storeys = 2;
+            }
+            else if (district == District.Middle)
+            {
+                bool wasTwo = storeys < 0.5f;
+                L.W = cotW * (wasTwo ? MiddleTwoStoreyHouseWScale : MiddleOneStoreyHouseWScale);
+                L.D = cotD * (wasTwo ? MiddleTwoStoreyHouseDScale : MiddleOneStoreyHouseDScale);
+                L.Storeys = 2;
+            }
+            else
+            {
+                L.W = cotW * OuterHouseWScale;
+                L.D = cotD * OuterHouseDScale;
+                L.Storeys = 1;
+            }
+        }
+        else
+        {
+            if (district == District.Noble)
+            {
+                L.W = Mathf.Min(cotW * NobleHouseWScale, MaxMainBodyW);
+                L.D = Mathf.Min(cotD * NobleHouseDScale, MaxMainBodyD);
+                L.Storeys = 2;
+                float fwW = NobleFrontWingBaseW + NobleFrontWingSpanW * wing;
+                float fwD = NobleFrontWingBaseD + NobleFrontWingSpanD * wing;
+                L.FrontWingW = fwW;
+                L.FrontWingD = fwD;
+                bool twoFit = L.W - 2f * fwW >= MinCourtyardGap;
+                L.FrontWings = twoFit && wingSide < 0.75f ? 2 : (wingSide < 0.875f ? -1 : 1);
+            }
+            else if (district == District.Middle)
+            {
+                bool wasTwo = storeys < 0.5f;
+                L.W = cotW * (wasTwo ? MiddleTwoStoreyHouseWScale : MiddleOneStoreyHouseWScale);
+                L.D = cotD * (wasTwo ? MiddleTwoStoreyHouseDScale : MiddleOneStoreyHouseDScale);
+                L.Storeys = 2;
+                float maxWing = Mathf.Max(0f, 2f * PlotHalfWidth - SideWingPlotMargin - L.W);
+                L.WingW = Mathf.Min(MiddleWingBaseW + MiddleWingSpanW * wing, maxWing);
+                L.WingD = Mathf.Min(MiddleWingBaseD + MiddleWingSpanD * wing, L.D - 0.5f);
+                L.WingSide = wingSide < 0.5f ? -1 : 1;
+            }
+            else
+            {
+                L.W = cotW * OuterHouseWScale;
+                L.D = cotD * OuterHouseDScale;
+                L.Storeys = 1;
+                float maxWing = Mathf.Max(0f, 2f * PlotHalfWidth - SideWingPlotMargin - L.W);
+                L.WingW = Mathf.Min(OuterWingBaseW + OuterWingSpanW * wing, maxWing);
+                L.WingD = Mathf.Min(OuterWingBaseD + OuterWingSpanD * wing, L.D - 0.5f);
+                L.WingSide = wingSide < 0.5f ? -1 : 1;
+            }
+        }
+
+        if (L.Roof == 1 && cotW > cotD * 1.45f) L.Roof = 0; // a front gable only on a narrower house (kept consistent as it grows)
         L.Pitch = (L.RoofKind == 3 ? 44 : L.Roof == 2 ? 30 : 34) + 10 * pitch;
-        L.Z = PlotHalf - 0.9f - L.D / 2;
-        float total = L.W + L.WingW, room = PlotHalf - 0.4f - total / 2;
-        L.X = room * side * 0.7f + (L.WingW > 0 ? -L.WingSide * L.WingW / 2 : 0);
-        L.DoorX = door < 0.45f ? 0 : (door - 0.725f) / 0.275f * (L.W / 2 - 1.0f);
-        if (L.Chimney != 0 && Mathf.Abs(L.DoorX) < 0.01f && L.Roof == 1) L.Chimney = 0;
+        L.Z = PlotHalfDepth - 0.9f - L.D / 2;
+        float total = L.W + L.WingW, room = Mathf.Max(0f, PlotHalfWidth - 0.55f - total / 2);
+        L.X = room * side * 0.6f + (L.WingW > 0 ? -L.WingSide * L.WingW / 2 : 0);
+
+        float minDoorX = -L.W / 2 + 1.0f, maxDoorX = L.W / 2 - 1.0f;
+        if (L.FrontWings == 2)
+        {
+            float halfGap = Mathf.Max(0.8f, L.W / 2 - L.FrontWingW - (L.ColumnedEntrance ? 1.25f : 0.9f));
+            minDoorX = -halfGap;
+            maxDoorX = halfGap;
+        }
+        else if (L.FrontWings == -1)
+        {
+            minDoorX = -L.W / 2 + L.FrontWingW + (L.ColumnedEntrance ? 1.25f : 0.9f);
+        }
+        else if (L.FrontWings == 1)
+        {
+            maxDoorX = L.W / 2 - L.FrontWingW - (L.ColumnedEntrance ? 1.25f : 0.9f);
+        }
+        float rawDoorX = door < 0.45f ? 0 : (door - 0.725f) / 0.275f * (L.W / 2 - 1.0f);
+        L.DoorX = Mathf.Clamp(rawDoorX, minDoorX, maxDoorX);
+        if (L.District != District.Noble && L.Chimney != 0 && Mathf.Abs(L.DoorX) < 0.01f && L.Roof == 1) L.Chimney = 0;
         return L;
     }
 
@@ -81,9 +250,9 @@ public static partial class Furniture
 
     // One house on its plot at a construction stage: stakes and string (Plot), the stone foundation, the timber frame, then the
     // cottage, house or manor. building: the next stage is paid and under way (scaffolding and materials on the plot).
-    public static GameObject House(int seed, FurnitureStyle style, HomeStage stage, bool building, string owner)
+    public static GameObject House(int seed, FurnitureStyle style, HomeStage stage, bool building, string owner, District district)
     {
-        var L = Layout(seed, stage);
+        var L = Layout(seed, stage, district);
         var k = new FurnitureKit(seed * 31 + (int)stage, style);
         var f = new HouseFinishes(style, L);
         if (stage == HomeStage.Plot) Stakes(k, L);
@@ -97,7 +266,7 @@ public static partial class Furniture
         }
         if (stage >= HomeStage.Cottage || building) Fence(k, f, L);
         if (stage >= HomeStage.Cottage) Yard(k, f, L);
-        var signAt = new Vector3(Mathf.Clamp(L.X + L.DoorX - 1.3f, -PlotHalf + 0.6f, PlotHalf - 0.6f), 0, -PlotHalf + 0.45f);
+        var signAt = new Vector3(Mathf.Clamp(L.X + L.DoorX - 1.3f, -PlotHalfWidth + 0.6f, PlotHalfWidth - 0.6f), 0, -PlotHalfDepth + 0.45f);
         float signHeight = stage >= HomeStage.Cottage ? YardSignHeight : 0.92f; // the yard hedge hid the board: up over it
         if (!string.IsNullOrEmpty(owner)) SignPost(k, signAt, signHeight);
         var go = k.Build("Casa");
@@ -207,7 +376,7 @@ public static partial class Furniture
             Metal = s.Metal;
             Frame = s.DarkWood;
             Wall = L.Walls == 1 ? Tinted(Color.Lerp(s.Wood.Material.color, Color.black, 0.12f), Boards, 2f, 0.2f) : L.Walls == 2 ? s.Stone : plaster;
-            Upper = L.Walls == 1 ? Wall : plaster;
+            Upper = L.Walls == 1 || L.District == District.Noble ? Wall : plaster;
             Roof = L.RoofKind == 2 ? Tinted(Color.Lerp(s.Roof.Material.color, Color.black, 0.3f), Shingles, 2f, 0.15f)
                 : L.RoofKind == 3 ? Tinted(Thatch, Grain, 0.7f, 0.05f) : s.Roof;
             Paint = Tinted(Paints[L.Paint], Grain, 1f, 0.3f);
@@ -241,6 +410,18 @@ public static partial class Furniture
             var c = WingCenter(L);
             k.Box(f.Stone, new Vector3(c.x, L.Plinth / 2, c.z), new Vector3(L.WingW + 0.16f, L.Plinth, L.WingD + 0.16f));
         }
+        if (L.FrontWingW > 0 && L.FrontWings != 0)
+            foreach (float s in L.FrontWings == 2 ? new[] { -1f, 1f } : new[] { (float)L.FrontWings })
+            {
+                var c = FrontWingCenter(L, s);
+                k.Box(f.Stone, new Vector3(c.x, L.Plinth / 2, c.z), new Vector3(L.FrontWingW + 0.16f, L.Plinth, L.FrontWingD + 0.16f));
+            }
+        if (L.ColumnedEntrance)
+        {
+            k.Box(f.Stone, new Vector3(L.X + L.DoorX, L.Plinth / 2, L.Front - 0.55f), new Vector3(2.04f, L.Plinth, 1.06f));
+            k.Box(f.Stone, new Vector3(L.X + L.DoorX, L.Plinth * 0.28f, L.Front - 1.22f), new Vector3(1.56f, L.Plinth * 0.56f, 0.34f));
+            return;
+        }
         int steps = L.Plinth > 0.36f ? 2 : 1;
         for (int i = 0; i < steps; i++)
         {
@@ -251,6 +432,9 @@ public static partial class Furniture
 
     static Vector3 WingCenter(HouseLayout L) =>
         new Vector3(L.X + L.WingSide * (L.W / 2 + L.WingW / 2), 0, L.Z + L.D / 2 - L.WingD / 2);
+
+    static Vector3 FrontWingCenter(HouseLayout L, float side) =>
+        new Vector3(L.X + side * (L.W / 2 - L.FrontWingW / 2), 0, L.Front - L.FrontWingD / 2);
 
     // Posts, plates and rafters of a cottage on its foundation: the shape of the house without walls or roof.
     static void Frame(FurnitureKit k, HouseFinishes f, HouseLayout L)
@@ -270,6 +454,12 @@ public static partial class Furniture
         {
             k.Box(f.Frame, new Vector3(L.X, top + 0.08f, L.Z + s * (L.D / 2 - 0.08f)), new Vector3(L.W, 0.16f, 0.18f));
             k.Box(f.Frame, new Vector3(L.X + s * (L.W / 2 - 0.08f), top + 0.08f, L.Z), new Vector3(0.18f, 0.16f, L.D));
+            if (L.Storeys > 1)
+            {
+                float midY = y0 + L.Storey;
+                k.Box(f.Frame, new Vector3(L.X, midY, L.Z + s * (L.D / 2 - 0.08f)), new Vector3(L.W, 0.14f, 0.18f));
+                k.Box(f.Frame, new Vector3(L.X + s * (L.W / 2 - 0.08f), midY, L.Z), new Vector3(0.18f, 0.14f, L.D));
+            }
         }
         // Rafters in pairs along the ridge (always along the front for the frame) and the ridge beam.
         float rise = (L.D / 2) * Mathf.Tan(L.Pitch * Mathf.Deg2Rad);
@@ -282,28 +472,32 @@ public static partial class Furniture
         }
         k.Box(f.Frame, new Vector3(L.X, top + 0.2f + rise, L.Z), new Vector3(L.W + 0.2f, 0.16f, 0.16f));
         // Braces at the corners, so it reads as a frame and not a fence.
+        float braceTop = y0 + L.Storey - 0.1f;
         foreach (float s in new[] { -1f, 1f })
-            k.Beam(f.Wood, new Vector3(L.X - L.W / 2 + 0.1f, y0 + 0.3f, L.Z + s * (L.D / 2 - 0.08f)), new Vector3(L.X - L.W / 2 + 1.0f, top - 0.1f, L.Z + s * (L.D / 2 - 0.08f)), 0.08f, 0.1f);
+            k.Beam(f.Wood, new Vector3(L.X - L.W / 2 + 0.1f, y0 + 0.3f, L.Z + s * (L.D / 2 - 0.08f)), new Vector3(L.X - L.W / 2 + 1.0f, braceTop, L.Z + s * (L.D / 2 - 0.08f)), 0.08f, 0.1f);
     }
 
     static void Finished(FurnitureKit k, HouseFinishes f, HouseLayout L)
     {
         Foundation(k, f, L, false);
         float y = L.Plinth;
+        bool noble = L.District == District.Noble;
         for (int s = 0; s < L.Storeys; s++)
         {
             bool upper = s > 0;
-            float jetty = upper && L.Jetty && L.Walls == 0 ? 0.35f : 0;
+            float jetty = upper && L.Jetty && L.Walls == 0 && !noble ? 0.35f : 0;
             var wall = upper ? f.Upper : f.Wall;
             var center = new Vector3(L.X, y + L.Storey / 2, L.Z - jetty / 2);
             var size = new Vector3(L.W, L.Storey, L.D + jetty);
             k.Box(wall, center, size);
             if (jetty > 0) for (float x = -L.W / 2 + 0.3f; x < L.W / 2; x += 0.6f) k.Box(f.Frame, new Vector3(L.X + x, y - 0.06f, L.Front - jetty / 2), new Vector3(0.12f, 0.12f, jetty + 0.1f));
-            Trim(k, f, L, center, size, upper ? L.Walls != 1 : L.Walls == 0, L.Walls == 2 && !upper);
+            bool timber = !noble && (upper ? L.Walls != 1 : L.Walls == 0);
+            bool quoins = noble || (L.Walls == 2 && !upper);
+            Trim(k, f, L, center, size, timber, quoins);
             Openings(k, f, L, y, s, center.z - size.z / 2, center.z + size.z / 2);
             y += L.Storey;
         }
-        float spanZ = L.D / 2 + (L.Storeys > 1 && L.Jetty && L.Walls == 0 ? 0.175f : 0);
+        float spanZ = L.D / 2 + (L.Storeys > 1 && L.Jetty && L.Walls == 0 && !noble ? 0.175f : 0);
         float roofZ = L.Z - (spanZ - L.D / 2);
         float ridgeY = Roof(k, f, L, new Vector3(L.X, L.WallTop, roofZ), L.W / 2, spanZ, L.Roof, L.Pitch, L.Walls == 1 ? f.Wall : f.Upper);
         if (L.WingW > 0)
@@ -313,13 +507,28 @@ public static partial class Furniture
             var center = new Vector3(c.x, (L.Plinth + h) / 2, c.z);
             var size = new Vector3(L.WingW, L.Storey, L.WingD);
             k.Box(f.Wall, center, size);
-            Trim(k, f, L, center, size, L.Walls == 0, L.Walls == 2);
+            Trim(k, f, L, center, size, !noble && L.Walls == 0, noble || L.Walls == 2);
             WingWindows(k, f, L, c);
             Roof(k, f, L, new Vector3(c.x, h, c.z), L.WingW / 2, L.WingD / 2, 1, L.Pitch, f.Wall);
         }
+        if (L.FrontWingW > 0 && L.FrontWings != 0)
+        {
+            float h = L.Plinth + L.Storey;
+            foreach (float s in L.FrontWings == 2 ? new[] { -1f, 1f } : new[] { (float)L.FrontWings })
+            {
+                var c = FrontWingCenter(L, s);
+                var center = new Vector3(c.x, (L.Plinth + h) / 2, c.z);
+                var size = new Vector3(L.FrontWingW, L.Storey, L.FrontWingD);
+                k.Box(f.Wall, center, size);
+                Trim(k, f, L, center, size, !noble && L.Walls == 0, noble || L.Walls == 2);
+                FrontWingWindows(k, f, L, c, s);
+                Roof(k, f, L, new Vector3(c.x, h, c.z), L.FrontWingW / 2, L.FrontWingD / 2, 1, L.Pitch, f.Wall);
+            }
+        }
         if (L.Chimney != 0)
         {
-            float x = L.X + L.Chimney * (L.W / 2 - 0.5f), z = L.Z + L.D * 0.12f;
+            float x = L.Roof == 1 ? L.X + L.Chimney * 0.55f : L.X + L.Chimney * (L.W / 2 - 0.5f);
+            float z = L.Roof == 1 ? L.Z + L.D * 0.22f : L.Z + L.D * 0.12f;
             k.Box(f.Stone, new Vector3(x, (L.WallTop - 0.4f + ridgeY + 0.7f) / 2, z), new Vector3(0.6f, ridgeY + 1.1f - L.WallTop, 0.6f));
             k.Box(f.Stone, new Vector3(x, ridgeY + 0.76f, z), new Vector3(0.74f, 0.12f, 0.74f));
             k.Box(k.S.Soot, new Vector3(x, ridgeY + 0.83f, z), new Vector3(0.36f, 0.03f, 0.36f));
@@ -327,7 +536,7 @@ public static partial class Furniture
         Door(k, f, L);
     }
 
-    // Corner posts and plates on every body; on timber-frame plaster, studs and braces; on stone, corner quoins.
+    // Corner posts and plates on every body; on timber-frame plaster, studs and braces; on stone or noble walls, corner quoins and stone trim.
     static void Trim(FurnitureKit k, HouseFinishes f, HouseLayout L, Vector3 c, Vector3 size, bool timber, bool quoins)
     {
         float hx = size.x / 2, hz = size.z / 2, y0 = c.y - size.y / 2, y1 = c.y + size.y / 2;
@@ -343,7 +552,15 @@ public static partial class Furniture
                     }
                 else k.Box(f.Frame, new Vector3(c.x + sx * (hx - 0.07f), c.y, c.z + sz * (hz - 0.07f)), new Vector3(0.18f, size.y, 0.18f));
             }
-        if (quoins) return;
+        if (quoins)
+        {
+            if (L.District == District.Noble)
+            {
+                k.Box(f.Quoin, new Vector3(c.x, y0 + 0.07f, c.z), new Vector3(size.x + 0.08f, 0.14f, size.z + 0.08f));
+                k.Box(f.Quoin, new Vector3(c.x, y1 - 0.07f, c.z), new Vector3(size.x + 0.08f, 0.14f, size.z + 0.08f));
+            }
+            return;
+        }
         k.Box(f.Frame, new Vector3(c.x, y0 + 0.08f, c.z), new Vector3(size.x + 0.04f, 0.16f, size.z + 0.04f));
         k.Box(f.Frame, new Vector3(c.x, y1 - 0.08f, c.z), new Vector3(size.x + 0.04f, 0.16f, size.z + 0.04f));
         if (!timber) return;
@@ -367,31 +584,62 @@ public static partial class Furniture
     // Windows on all four walls of one storey (the door's bay left free on the ground floor's front).
     static void Openings(FurnitureKit k, HouseFinishes f, HouseLayout L, float y, int storey, float front, float back)
     {
-        float sill = y + 0.95f, ww = 0.78f, wh = 1.0f;
-        int n = Mathf.Max(1, Mathf.FloorToInt((L.W - 0.8f) / 1.5f));
+        bool noble = L.District == District.Noble, outer = L.District == District.Outer;
+        float sillOffset = noble ? NobleWindowSill : outer ? OuterWindowSill : MiddleWindowSill;
+        float ww = noble ? NobleWindowW : outer ? OuterWindowW : MiddleWindowW;
+        float wh = noble ? NobleWindowH : outer ? OuterWindowH : MiddleWindowH;
+        float spacing = noble ? NobleWindowSpacing : outer ? OuterWindowSpacing : MiddleWindowSpacing;
+        float sill = y + sillOffset;
+        int n = Mathf.Max(1, Mathf.FloorToInt((L.W - 0.8f) / spacing));
+        float doorClear = L.ColumnedEntrance ? 1.85f : 1.45f;
         for (int i = 0; i < n; i++)
         {
             float x = L.X - L.W / 2 + L.W * (i + 0.5f) / n;
             foreach (float face in new[] { -1f, 1f })
             {
-                if (face < 0 && storey == 0 && Mathf.Abs(x - (L.X + L.DoorX)) < 1.05f) continue;
-                if (face > 0 && i % 2 == 1) continue; // fewer at the back
+                if (face < 0 && storey == 0 && Mathf.Abs(x - (L.X + L.DoorX)) < doorClear) continue;
+                if (face < 0 && storey == 0 && L.FrontWings != 0)
+                {
+                    bool covered = false;
+                    foreach (float s in L.FrontWings == 2 ? new[] { -1f, 1f } : new[] { (float)L.FrontWings })
+                    {
+                        float wingCx = L.X + s * (L.W / 2 - L.FrontWingW / 2);
+                        if (Mathf.Abs(x - wingCx) < L.FrontWingW / 2 + ww * 0.6f) covered = true;
+                    }
+                    if (covered) continue;
+                }
+                if (face > 0 && !noble && i % 2 == 1) continue; // fewer at the back unless noble
                 Window(k, f, L, new Vector3(x, sill, face < 0 ? front : back), face < 0 ? 0 : 180, ww, wh, storey == 0 && face < 0 && L.FlowerBoxes);
             }
         }
-        float sz = (front + back) / 2;
+        float lenZ = back - front;
+        int sideCount = noble ? Mathf.Max(2, Mathf.FloorToInt((lenZ - 0.8f) / spacing)) : (lenZ >= 7.5f ? 2 : 1);
         foreach (float side in new[] { -1f, 1f })
         {
             if (L.WingW > 0 && side == L.WingSide && storey == 0) continue;
-            if (L.Chimney == side && storey > 0) continue;
-            Window(k, f, L, new Vector3(L.X + side * L.W / 2, sill, sz), side < 0 ? 90 : -90, ww, wh, false);
+            if (L.Chimney == side && storey > 0 && L.Roof != 1) continue;
+            for (int i = 0; i < sideCount; i++)
+            {
+                float sz = front + lenZ * (i + 0.5f) / sideCount;
+                Window(k, f, L, new Vector3(L.X + side * L.W / 2, sill, sz), side < 0 ? 90 : -90, ww, wh, false);
+            }
         }
     }
 
     static void WingWindows(FurnitureKit k, HouseFinishes f, HouseLayout L, Vector3 c)
     {
-        Window(k, f, L, new Vector3(c.x, L.Plinth + 0.95f, c.z - L.WingD / 2), 0, 0.7f, 0.95f, L.FlowerBoxes);
-        Window(k, f, L, new Vector3(c.x + L.WingSide * L.WingW / 2, L.Plinth + 0.95f, c.z), L.WingSide < 0 ? 90 : -90, 0.7f, 0.95f, false);
+        float ww = L.District == District.Outer ? OuterWindowW : 0.7f;
+        float wh = L.District == District.Outer ? OuterWindowH : 0.95f;
+        float sill = L.Plinth + (L.District == District.Outer ? OuterWindowSill : 0.95f);
+        Window(k, f, L, new Vector3(c.x, sill, c.z - L.WingD / 2), 0, ww, wh, L.FlowerBoxes);
+        Window(k, f, L, new Vector3(c.x + L.WingSide * L.WingW / 2, sill, c.z), L.WingSide < 0 ? 90 : -90, ww, wh, false);
+    }
+
+    static void FrontWingWindows(FurnitureKit k, HouseFinishes f, HouseLayout L, Vector3 c, float side)
+    {
+        float sill = L.Plinth + NobleWindowSill;
+        Window(k, f, L, new Vector3(c.x, sill, c.z - L.FrontWingD / 2), 0, NobleWindowW * 0.92f, NobleWindowH, L.FlowerBoxes);
+        Window(k, f, L, new Vector3(c.x + side * L.FrontWingW / 2, sill, c.z), side < 0 ? 90 : -90, NobleWindowW * 0.92f, NobleWindowH, false);
     }
 
     // A window on a wall whose outside faces -z in the frame (at, yaw): pane, frame and mullions, sill, shutters, flowers.
@@ -413,12 +661,16 @@ public static partial class Furniture
         if (!L.Shutters && !flowers) return;
         k.Push(at, yaw);
         if (L.Shutters)
+        {
+            float leafW = Mathf.Min(w * 0.42f, 0.36f);
             foreach (float s in new[] { -1f, 1f })
             {
-                k.Box(f.Paint, new Vector3(s * (w / 2 + 0.1f + w / 4), h / 2, -0.05f), new Vector3(w / 2 - 0.02f, h, 0.04f));
-                k.Box(f.Frame, new Vector3(s * (w / 2 + 0.1f + w / 4), h * 0.25f, -0.075f), new Vector3(w / 2 - 0.08f, 0.04f, 0.015f));
-                k.Box(f.Frame, new Vector3(s * (w / 2 + 0.1f + w / 4), h * 0.75f, -0.075f), new Vector3(w / 2 - 0.08f, 0.04f, 0.015f));
+                float cx = s * (w / 2 + 0.1f + leafW / 2 + 0.01f);
+                k.Box(f.Paint, new Vector3(cx, h / 2, -0.05f), new Vector3(leafW, h, 0.04f));
+                k.Box(f.Frame, new Vector3(cx, h * 0.25f, -0.075f), new Vector3(leafW - 0.06f, 0.04f, 0.015f));
+                k.Box(f.Frame, new Vector3(cx, h * 0.75f, -0.075f), new Vector3(leafW - 0.06f, 0.04f, 0.015f));
             }
+        }
         if (flowers)
         {
             k.Box(f.Wood, new Vector3(0, -0.17f, -0.2f), new Vector3(w + 0.1f, 0.2f, 0.22f));
@@ -428,10 +680,10 @@ public static partial class Furniture
         k.Pop();
     }
 
-    // The front door: frame, painted planks, iron studs and ring, a lintel; a porch roof on brackets for some.
+    // The front door: frame, painted planks, iron studs and ring, a lintel; a porch roof on brackets or a columned portico.
     static void Door(FurnitureKit k, HouseFinishes f, HouseLayout L)
     {
-        const float W = 1.0f, H = 2.05f;
+        const float W = DoorWidth, H = DoorHeight;
         k.Push(new Vector3(L.X + L.DoorX, L.Plinth, L.Front), 0);
         k.Box(f.Paint, new Vector3(0, H / 2, -0.04f), new Vector3(W, H, 0.08f));
         for (int i = 1; i < 4; i++) k.Box(f.Frame, new Vector3(-W / 2 + W * i / 4, H / 2, -0.085f), new Vector3(0.025f, H - 0.1f, 0.01f));
@@ -439,7 +691,25 @@ public static partial class Furniture
         k.Shape(f.Metal, k.Temp(Ring(0.06f, 0.008f)), new Vector3(W * 0.3f, 1.0f, -0.1f));
         foreach (float s in new[] { -1f, 1f }) k.Box(f.Frame, new Vector3(s * (W / 2 + 0.07f), H / 2, -0.05f), new Vector3(0.14f, H, 0.12f));
         k.Box(f.Frame, new Vector3(0, H + 0.08f, -0.05f), new Vector3(W + 0.4f, 0.16f, 0.14f));
-        if (L.Porch)
+        if (L.ColumnedEntrance)
+        {
+            const float ColX = 0.78f, ColZ = -0.94f, PedH = 0.46f, PedHalf = 1.06f;
+            foreach (float s in new[] { -1f, 1f })
+            {
+                k.Box(f.Quoin, new Vector3(s * ColX, 0.09f, ColZ), new Vector3(0.26f, 0.18f, 0.26f));
+                k.Rod(f.Quoin, new Vector3(s * ColX, 0.18f, ColZ), new Vector3(s * ColX, H + 0.14f, ColZ), 0.10f);
+                k.Box(f.Quoin, new Vector3(s * ColX, H + 0.19f, ColZ), new Vector3(0.28f, 0.10f, 0.28f));
+            }
+            k.Box(f.Quoin, new Vector3(0, H + 0.33f, -0.54f), new Vector3(2.02f, 0.18f, 1.12f));
+            float pedA = Mathf.Atan2(PedH, PedHalf);
+            float slopeW = Mathf.Sqrt(PedH * PedH + PedHalf * PedHalf) + 0.06f;
+            foreach (float s in new[] { -1f, 1f })
+                k.Box(f.Roof, new Vector3(s * PedHalf * 0.5f, H + 0.42f + PedH * 0.5f + 0.03f, -0.56f),
+                    new Vector3(slopeW, 0.07f, 1.24f), new Vector3(0, 0, -s * pedA * Mathf.Rad2Deg));
+            var pediment = new[] { new Vector2(-1.0f, 0), new Vector2(1.0f, 0), new Vector2(0, PedH) };
+            k.Shape(f.Quoin, k.Temp(Extrude(pediment, 0.54f)), new Vector3(0, H + 0.42f, -0.54f));
+        }
+        else if (L.Porch)
         {
             const float Depth = 0.9f, Half = 0.85f;
             float a = 28 * Mathf.Deg2Rad;
@@ -533,7 +803,10 @@ public static partial class Furniture
     static void Scaffolding(FurnitureKit k, HouseLayout L)
     {
         var s = k.S;
-        float h = L.WallTop + 1.2f, x0 = L.X - L.W / 2 - 0.6f, x1 = L.X + L.W / 2 + 0.6f, z = L.Front - 0.6f;
+        float h = L.WallTop + 1.2f;
+        float x0 = Mathf.Max(-PlotHalfWidth + 0.15f, L.X - L.W / 2 - 0.5f);
+        float x1 = Mathf.Min(PlotHalfWidth - 0.15f, L.X + L.W / 2 + 0.5f);
+        float z = Mathf.Max(-PlotHalfDepth + 0.6f, L.Front - 0.6f);
         int n = Mathf.Max(2, Mathf.CeilToInt((x1 - x0) / 2f));
         for (int i = 0; i <= n; i++)
         {
@@ -552,7 +825,7 @@ public static partial class Furniture
     // Piles in the yard: lumber, cut stone, sacks; what the next stage needs.
     static void Materials(FurnitureKit k, HouseFinishes f, HouseLayout L, HomeStage stage)
     {
-        float x = L.X + L.DoorX >= 0 ? PlotHalf - 1.3f : -PlotHalf + 1.3f, z = -PlotHalf + 1.6f; // the door's side: the yard has the other
+        float x = L.X + L.DoorX >= 0 ? PlotHalfWidth - 1.3f : -PlotHalfWidth + 1.3f, z = -PlotHalfDepth + 1.7f; // the door's side: the yard has the other
         k.Push(new Vector3(x, 0, z), k.Range(-10f, 10f));
         for (int row = 0; row < 3; row++)
             for (int i = 0; i < 4 - row; i++)
@@ -569,14 +842,14 @@ public static partial class Furniture
     static void Fence(FurnitureKit k, HouseFinishes f, HouseLayout L)
     {
         if (L.Fence == 0) return;
-        const float E = PlotHalf - 0.3f;
-        float gate = Mathf.Clamp(L.X + L.DoorX, -E + 0.8f, E - 0.8f);
+        float ex = PlotHalfWidth - 0.3f, ez = PlotHalfDepth - 0.3f;
+        float gate = Mathf.Clamp(L.X + L.DoorX, -ex + 0.8f, ex - 0.8f);
         var runs = new List<(Vector3 a, Vector3 b)>
         {
-            (new Vector3(-E, 0, -E), new Vector3(gate - 0.65f, 0, -E)), (new Vector3(gate + 0.65f, 0, -E), new Vector3(E, 0, -E)),
-            (new Vector3(-E, 0, -E), new Vector3(-E, 0, E)), (new Vector3(E, 0, -E), new Vector3(E, 0, E)),
+            (new Vector3(-ex, 0, -ez), new Vector3(gate - 0.65f, 0, -ez)), (new Vector3(gate + 0.65f, 0, -ez), new Vector3(ex, 0, -ez)),
+            (new Vector3(-ex, 0, -ez), new Vector3(-ex, 0, ez)), (new Vector3(ex, 0, -ez), new Vector3(ex, 0, ez)),
         };
-        if (L.Fence != 3) runs.Add((new Vector3(-E, 0, E), new Vector3(E, 0, E)));
+        if (L.Fence != 3) runs.Add((new Vector3(-ex, 0, ez), new Vector3(ex, 0, ez)));
         var hedge = Tinted(Hedge, Weave, 0.5f, 0.05f);
         foreach (var (a, b) in runs)
         {
@@ -610,24 +883,24 @@ public static partial class Furniture
         }
         if (L.Fence != 3)
             foreach (float s in new[] { -1f, 1f })
-                k.Box(L.Fence == 2 ? f.Stone : f.Frame, new Vector3(gate + s * 0.7f, 0.55f, -E), new Vector3(0.2f, 1.1f, 0.2f));
+                k.Box(L.Fence == 2 ? f.Stone : f.Frame, new Vector3(gate + s * 0.7f, 0.55f, -ez), new Vector3(0.2f, 1.1f, 0.2f));
         // Stepping stones from the gate to the door.
         var door = L.DoorStep;
-        int stones = Mathf.Max(2, Mathf.RoundToInt((door.z + E) / 0.75f));
+        int stones = Mathf.Max(2, Mathf.RoundToInt((door.z + ez) / 0.75f));
         for (int i = 0; i < stones; i++)
         {
-            var p = Vector3.Lerp(new Vector3(gate, 0, -E + 0.3f), door, (i + 0.5f) / stones);
+            var p = Vector3.Lerp(new Vector3(gate, 0, -ez + 0.3f), door, (i + 0.5f) / stones);
             k.Box(f.Stone, new Vector3(p.x + k.Range(-0.06f, 0.06f), 0.04f, p.z), new Vector3(0.6f, 0.08f, 0.46f), new Vector3(0, k.Range(-12f, 12f), 0));
         }
     }
 
-    // One thing in the yard, by the side of the house away from the door: vegetables, a woodpile, flowers and a bench, or
-    // a small tree and a clothesline.
+    // One thing in the yard, by the side of the house away from the door: vegetables, a woodpile, flowers and a bench,
+    // a small tree and a clothesline, or (noble) a garden with flowers, a bench and a small tree.
     static void Yard(FurnitureKit k, HouseFinishes f, HouseLayout L)
     {
         float sideX = L.X + L.DoorX >= 0 ? -1 : 1;
-        var spot = new Vector3(sideX * (PlotHalf - 1.4f), 0, -PlotHalf + 1.5f); // the front corner of the yard
-        float strip = PlotHalf - 0.2f - sideX * (L.X + sideX * L.W / 2);        // free width beside the house on that side
+        var spot = new Vector3(sideX * (PlotHalfWidth - 1.4f), 0, -PlotHalfDepth + 1.5f); // the front corner of the yard
+        float strip = PlotHalfWidth - 0.2f - sideX * (L.X + sideX * L.W / 2);             // free width beside the house on that side
         switch (L.Yard)
         {
             case 0:
@@ -640,7 +913,7 @@ public static partial class Furniture
                 break;
             case 1:
                 // Logs stacked under a little lean-to roof, and a barrel.
-                k.Push(spot + new Vector3(0, 0, -0.3f), 0);
+                k.Push(spot + new Vector3(0, 0, -0.25f), 0);
                 for (int row = 0; row < 4; row++)
                     for (int i = 0; i < 7 - row; i++)
                     {
@@ -657,16 +930,40 @@ public static partial class Furniture
                 for (int i = 0; i < 9; i++)
                     k.Ball(Plain(Blooms[k.Int(0, Blooms.Length - 1)], 0, 0.3f), new Vector3(k.Range(-0.8f, 0.8f), 0.12f, k.Range(-0.5f, 0.5f)), Vector3.one * k.Range(0.2f, 0.32f));
                 k.Pop();
-                k.Push(spot + new Vector3(0, 0, -1.0f), 180); // against the front fence, looking at the house
+                k.Push(spot + new Vector3(0, 0, -0.65f), 180); // against the front fence, looking at the house
                 BenchAt(k, Bench(k, 1.3f, true));
                 k.Pop();
                 break;
+            case 4:
+            {
+                // Noble garden: stone-edged flower bed, a bench, and a small ornamental tree in the front yard.
+                float treeZ = -PlotHalfDepth + 1.25f;
+                var treeAt = new Vector3(sideX * (PlotHalfWidth - 1.35f), 0, treeZ);
+                k.Rod(k.S.DarkWood, treeAt, treeAt + Up * 1.45f, 0.09f);
+                k.Ball(Tinted(Hedge, Weave, 0.5f, 0.05f), treeAt + Up * 1.95f, new Vector3(1.35f, 1.25f, 1.35f));
+                k.Ball(Tinted(Color.Lerp(Hedge, Color.white, 0.12f), Weave, 0.5f, 0.05f), treeAt + new Vector3(-sideX * 0.28f, 2.3f, -0.15f), new Vector3(0.85f, 0.8f, 0.85f));
+
+                var bedAt = new Vector3(sideX * (PlotHalfWidth - 3.0f), 0, -PlotHalfDepth + 1.25f);
+                k.Push(bedAt, 0);
+                k.Box(f.Stone, new Vector3(0, 0.06f, 0), new Vector3(1.56f, 0.12f, 0.96f));
+                k.Box(Tinted(Soil, Plaster, 0.6f, 0.05f), new Vector3(0, 0.09f, 0), new Vector3(1.38f, 0.1f, 0.78f));
+                for (int row = 0; row < 2; row++)
+                    for (int i = 0; i < 4; i++)
+                        k.Ball(Plain(Blooms[(row * 3 + i + k.Int(0, Blooms.Length - 1)) % Blooms.Length], 0, 0.3f),
+                            new Vector3(-0.48f + 0.32f * i, 0.22f, -0.18f + 0.36f * row), Vector3.one * k.Range(0.2f, 0.28f));
+                k.Pop();
+
+                k.Push(new Vector3(sideX * (PlotHalfWidth - 4.5f), 0, -PlotHalfDepth + 1.0f), 180);
+                BenchAt(k, Bench(k, 1.35f, true));
+                k.Pop();
+                break;
+            }
             default:
                 k.Rod(k.S.DarkWood, spot, spot + Up * 1.6f, 0.11f);
                 k.Ball(Tinted(Hedge, Weave, 0.5f, 0.05f), spot + Up * 2.2f, new Vector3(1.8f, 1.6f, 1.8f));
                 k.Ball(Tinted(Color.Lerp(Hedge, Color.white, 0.12f), Weave, 0.5f, 0.05f), spot + new Vector3(0.4f, 2.6f, -0.2f), new Vector3(1.1f, 1.0f, 1.1f));
                 if (strip < 1.0f) break; // no room beside the house for a clothesline
-                var line0 = new Vector3(sideX * (PlotHalf - 0.2f - strip / 2), 0, L.Z + L.D / 2 - 0.2f);
+                var line0 = new Vector3(sideX * (PlotHalfWidth - 0.2f - strip / 2), 0, L.Z + L.D / 2 - 0.2f);
                 var line1 = new Vector3(line0.x, 0, L.Z - L.D / 2 + 0.4f);
                 foreach (var p in new[] { line0, line1 }) k.Rod(f.Wood, p, p + Up * 1.7f, 0.04f);
                 k.Beam(Plain(Linen), line0 + Up * 1.62f, line1 + Up * 1.62f, 0.01f, 0.01f);

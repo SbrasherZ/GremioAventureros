@@ -30,28 +30,30 @@ public class TownGalleryTests : GuildSceneFixture
         var set = StageSet(24);
         var figure = Stand(new Adventurer("Escala") { Class = AdventurerClass.Knight }, Stage, 200);
 
-        // Houses: 3 guild styles x cottage, house, manor x 2 seeds.
+        // Houses: 3 guild styles (and 3 districts) x cottage, house, manor x 2 seeds.
         const int TileW = 520, TileH = 400, Columns = 6;
         var stages = new[] { HomeStage.Cottage, HomeStage.House, HomeStage.Manor };
+        var districts = new[] { District.Noble, District.Middle, District.Outer };
         var sheet = new Texture2D(TileW * Columns, TileH * 3, TextureFormat.RGBA32, false);
         int tile = 0;
         for (int s = 0; s < ScreenshotTests.HallSeeds.Length; s++)
         {
             var style = FurnitureStyle.FromSeed(ScreenshotTests.HallSeeds[s]);
+            var district = districts[s % districts.Length];
             foreach (var stage in stages)
                 for (int v = 0; v < 2; v++)
                 {
                     int seed = 100 + 17 * tile;
-                    var house = Furniture.House(seed, style, stage, false, $"Casa {tile + 1}");
+                    var house = Furniture.House(seed, style, stage, false, $"Casa {tile + 1}", district);
                     house.transform.position = Stage;
-                    var L = Furniture.Layout(seed, stage);
+                    var L = Furniture.Layout(seed, stage, district);
                     PutFigure(figure, Stage + L.DoorStep + new Vector3(1.1f, 0, -0.7f), 200);
                     var look = Quaternion.Euler(20, 28, 0) * Vector3.forward;
                     var at = Stage + new Vector3(0, 3.0f, 0.3f);
-                    var image = Shot($"house_{tile}", at - look * 19.5f, at, 40, TileW, TileH);
+                    var image = Shot($"house_{tile}", at - look * 21.5f, at, 40, TileW, TileH);
                     sheet.SetPixels(tile % Columns * TileW, (2 - tile / Columns) * TileH, TileW, TileH, image.GetPixels());
                     Object.Destroy(image);
-                    LogPiece($"house {tile} style {ScreenshotTests.HallSeeds[s]} {stage} seed {seed}: walls {L.Walls} roof {L.Roof}/{L.RoofKind} storeys {L.Storeys} {L.W:0.0}x{L.D:0.0} m", house);
+                    LogPiece($"house {tile} {district} style {ScreenshotTests.HallSeeds[s]} {stage} seed {seed}: walls {L.Walls} roof {L.Roof}/{L.RoofKind} storeys {L.Storeys} {L.W:0.0}x{L.D:0.0} m", house);
                     house.SetActive(false);
                     Object.Destroy(house);
                     tile++;
@@ -141,7 +143,7 @@ public class TownGalleryTests : GuildSceneFixture
         var side = Vector3.Cross(Vector3.up, facing);
         for (int i = 0; i < steps.Length; i++)
         {
-            var house = Furniture.House(home.Seed, FurnitureStyle.FromSeed(ScreenshotTests.HallSeeds[0]), steps[i].stage, steps[i].building, home.Owner.Name);
+            var house = Furniture.House(home.Seed, FurnitureStyle.FromSeed(ScreenshotTests.HallSeeds[0]), steps[i].stage, steps[i].building, home.Owner.Name, Territory.Plots[1].District);
             house.transform.SetPositionAndRotation(plot, real.transform.rotation);
             var at = plot + Vector3.up * 2.2f;
             var image = Shot($"stage_{i}", at + facing * 12f - side * 7f + Vector3.up * 4f, at, 50, W, H); // from the square's side, clear of the hall

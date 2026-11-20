@@ -15,28 +15,28 @@ public class Territory : MonoBehaviour
     // Set true only to restore the legacy enclosing mountain ring for comparison.
     public static bool OldMountainRing = false;
 
-    public const float MountainNear = 450f;
-    public const float MountainFar = 1100f;
+    public const float MountainNear = 600f;
+    public const float MountainFar = 1500f;
     public const float RoadClearAngleDeg = 35f;
     public const float GateFlatRadius = 45f;
     public const float GateFlatBlend = 35f;
     public const float TerrainFlatMargin = 15f;
     public const float SignTextDistance = 40f;
 
-    const float Size = 3000f, Step = 10f;            // 301x301 vertex mesh extending well beyond MountainFar so no edge is visible
-    const float MountainStart = 600f;               // legacy enclosing ring start when OldMountainRing is true
-    const float HillEnd = 400f, MaxHillHeight = 12f;
+    const float Size = 4000f, Step = 10f;            // 401x401 vertex mesh extending well beyond MountainFar so no edge is visible
+    const float MountainStart = 800f;               // legacy enclosing ring start when OldMountainRing is true
+    const float HillEnd = 540f, MaxHillHeight = 12f;
     const float MountainPeakMin = 120f, MountainPeakMax = 320f;
     const float SnowLineMin = 195f, SnowLineMax = 240f;
     const float RoadFlattenHalf = 15f, RoadFlattenBlend = 30f;
-    public const float FogStart = 240f, FogEnd = 1550f;    // town, main road and gate stay clear; distant ranges fade into the horizon
+    public const float FogStart = 325f, FogEnd = 2100f;    // town, main road and gate stay clear; distant ranges fade into the horizon
     static readonly Color HorizonSkyColor = new Color(0.60f, 0.73f, 0.90f);
     static readonly Color HouseSignColor = new Color(0.58f, 0.78f, 0.50f);
     static readonly Color BusinessSignColor = new Color(0.42f, 0.62f, 0.84f);
     const string HouseSignUseText = "parcela para casa", BusinessSignUseText = "parcela para negocio";
     const float SignTitleY = 1.11f, SignUseY = 0.98f, SignPriceY = 0.85f;
     const float SignUseMaxWidth = 0.82f, SignUseLineHeight = 0.09f;
-    public const float LotHalf = 5f;
+    public const float LotHalf = (float)(TownTuning.RowDepth * 0.5);
     public const int MaxInhabitants = 100;
     const float Margin = 8f, MinRadius = 50f, BoundaryHeight = 30f, GuildGroundMargin = 3f;
     const int BoundarySegments = 48, MaxTrees = 500;
@@ -400,7 +400,7 @@ public class Territory : MonoBehaviour
         if (OldMountainRing) return LegacyRingHeight(x, z);
         float d = Mathf.Sqrt(x * x + z * z);
         float angleDeg = Mathf.Atan2(z, x) * Mathf.Rad2Deg;
-        float wallR = Plan != null ? (float)Plan.WallRadius(angleDeg) : 185f;
+        float wallR = Plan != null ? (float)Plan.WallRadius(angleDeg) : (float)TownTuning.WallBaseRadius;
         float flatEdge = wallR + TerrainFlatMargin;
         float hillIn = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(flatEdge, flatEdge + 55f, d));
         float hillOut = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(HillEnd, HillEnd + 70f, d));
@@ -427,7 +427,7 @@ public class Territory : MonoBehaviour
     float LegacyRingHeight(float x, float z)
     {
         float d = Mathf.Sqrt(x * x + z * z);
-        float legacyStart = 185f;
+        float legacyStart = (float)TownTuning.WallBaseRadius;
         float hills = Mathf.SmoothStep(0, 1, (d - legacyStart) / 60f);
         float mountains = Mathf.SmoothStep(0, 1, (d - MountainStart) / 150f);
         float waves = Noise(x, z, 0.012f) * 0.7f + Noise(x, z, 0.04f) * 0.3f;
@@ -514,13 +514,13 @@ public class Territory : MonoBehaviour
     // Layered distant mountain arcs with wide gaps and a clear > 35 degree corridor in the main road direction (-z).
     static readonly RidgeSpec[] MountainRidges =
     {
-        new RidgeSpec { Name = "Cordillera Este Baja", StartDeg = 58f, EndDeg = 122f, InnerRadius = 475f, OuterRadius = 685f, PeakHeight = 165f, SeedOffset = 11.3f },
-        new RidgeSpec { Name = "Cordillera Este Alta", StartDeg = 68f, EndDeg = 130f, InnerRadius = 710f, OuterRadius = 990f, PeakHeight = 275f, SeedOffset = 37.7f },
-        new RidgeSpec { Name = "Cordillera Norte Baja", StartDeg = 164f, EndDeg = 232f, InnerRadius = 470f, OuterRadius = 640f, PeakHeight = 145f, SeedOffset = 71.1f },
-        new RidgeSpec { Name = "Cordillera Norte Media", StartDeg = 168f, EndDeg = 240f, InnerRadius = 630f, OuterRadius = 860f, PeakHeight = 250f, SeedOffset = 109.4f },
-        new RidgeSpec { Name = "Cordillera Norte Alta", StartDeg = 178f, EndDeg = 238f, InnerRadius = 830f, OuterRadius = 1075f, PeakHeight = 320f, SeedOffset = 157.9f },
-        new RidgeSpec { Name = "Cordillera Oeste Baja", StartDeg = 274f, EndDeg = 314f, InnerRadius = 480f, OuterRadius = 685f, PeakHeight = 170f, SeedOffset = 211.6f },
-        new RidgeSpec { Name = "Cordillera Oeste Alta", StartDeg = 270f, EndDeg = 316f, InnerRadius = 700f, OuterRadius = 975f, PeakHeight = 285f, SeedOffset = 263.2f },
+        new RidgeSpec { Name = "Cordillera Este Baja", StartDeg = 58f, EndDeg = 122f, InnerRadius = 640f, OuterRadius = 925f, PeakHeight = 165f, SeedOffset = 11.3f },
+        new RidgeSpec { Name = "Cordillera Este Alta", StartDeg = 68f, EndDeg = 130f, InnerRadius = 960f, OuterRadius = 1335f, PeakHeight = 275f, SeedOffset = 37.7f },
+        new RidgeSpec { Name = "Cordillera Norte Baja", StartDeg = 164f, EndDeg = 232f, InnerRadius = 635f, OuterRadius = 865f, PeakHeight = 145f, SeedOffset = 71.1f },
+        new RidgeSpec { Name = "Cordillera Norte Media", StartDeg = 168f, EndDeg = 240f, InnerRadius = 850f, OuterRadius = 1160f, PeakHeight = 250f, SeedOffset = 109.4f },
+        new RidgeSpec { Name = "Cordillera Norte Alta", StartDeg = 178f, EndDeg = 238f, InnerRadius = 1120f, OuterRadius = 1450f, PeakHeight = 320f, SeedOffset = 157.9f },
+        new RidgeSpec { Name = "Cordillera Oeste Baja", StartDeg = 274f, EndDeg = 314f, InnerRadius = 650f, OuterRadius = 925f, PeakHeight = 170f, SeedOffset = 211.6f },
+        new RidgeSpec { Name = "Cordillera Oeste Alta", StartDeg = 270f, EndDeg = 316f, InnerRadius = 945f, OuterRadius = 1315f, PeakHeight = 285f, SeedOffset = 263.2f },
     };
 
     void CreateMountainRanges()

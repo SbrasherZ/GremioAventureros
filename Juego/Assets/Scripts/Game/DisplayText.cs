@@ -196,6 +196,24 @@ public static class DisplayText
     static readonly string[] StageNames = { "la parcela", "los cimientos", "la estructura", "la cabaña", "la casa", "la mansión" }; // HomeStage order
     public static string Of(HomeStage s) => StageNames[(int)s];
 
+    public static string HomeStageCost(HomeStage next, int woodNeed, int stoneNeed, int upgradeCost, int fee)
+    {
+        var parts = new System.Collections.Generic.List<string>();
+        if (woodNeed > 0) parts.Add($"{woodNeed} de madera");
+        if (stoneNeed > 0) parts.Add($"{stoneNeed} de piedra");
+        if (upgradeCost > 0) parts.Add(Currency.Format(upgradeCost));
+        parts.Add($"{Currency.Format(fee)} obreros");
+        return $"{Of(next)} ({string.Join(" + ", parts)})";
+    }
+
+    public static string MissingMaterials(int lackWood, int lackStone)
+    {
+        if (lackWood > 0 && lackStone > 0) return $"{lackWood} de madera y {lackStone} de piedra";
+        if (lackWood > 0) return $"{lackWood} de madera";
+        if (lackStone > 0) return $"{lackStone} de piedra";
+        return "";
+    }
+
     static readonly string[] TradeNames = { "Botica", "Curtiduría", "Herrería" }; // Trade order
     public static string Of(Trade t) => TradeNames[(int)t];
 
@@ -206,7 +224,7 @@ public static class DisplayText
     {
         "descansando en el salón", "yendo al mostrador", "esperando al grupo", "saliendo de misión",
         "de misión", "volviendo", "yendo a casa", "en casa", "acompañando al Jefe", "charlando",
-        "paseando por el pueblo",
+        "paseando por el pueblo", "pidiendo una parcela",
     }; // AdventurerNpc.State order
     public static string Of(AdventurerNpc.State s) => NpcStateNames[(int)s];
 

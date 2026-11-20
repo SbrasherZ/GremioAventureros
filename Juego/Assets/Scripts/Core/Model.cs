@@ -124,6 +124,7 @@ namespace AdventurersGuild.Core
         public bool Night;         // a night contract: only taken at night, harder and better paid (Guild.Day.cs)
         public bool BloodMoon;     // empowered by a Blood Moon: harder and better paid
         public string Gathers;     // resource id for a gathering job; null otherwise
+        public bool Personal;      // true for a personal trip (e.g. forest gathering): never on the board, unpaid
 
         public int MinParty => IsAscension ? 2 : 1;
 

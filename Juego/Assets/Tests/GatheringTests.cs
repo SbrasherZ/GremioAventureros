@@ -128,7 +128,7 @@ namespace AdventurersGuild.Core.Tests
             ana.Pack[Guild.WoodId] = Guild.HouseWood + 2;
             ana.Pack[Guild.StoneId] = Guild.HouseStone;
             Assert.IsTrue(g.StartBuilding(ana));
-            Assert.AreEqual(copperBefore - Guild.CostOf(HomeStage.Foundation), ana.Copper);
+            Assert.AreEqual(copperBefore - g.WorkerFee(), ana.Copper);
             Assert.AreEqual(2, g.Owned(ana, Guild.WoodId));
             Assert.AreEqual(0, g.Owned(ana, Guild.StoneId));
             Assert.AreEqual((0, 0), g.MaterialsNeeded(ana), "no longer needed once building started");
@@ -218,6 +218,125 @@ namespace AdventurersGuild.Core.Tests
             var oldGuild = SaveFormat.Restore(data);
             Assert.AreEqual(1, oldGuild.Board.Count);
             Assert.IsNull(oldGuild.Board[0].Gathers);
+            Assert.IsFalse(oldGuild.Board[0].Personal);
+        }
+
+        [Test]
+        public void ForestTripPropertiesAndDurationStayWithinBounds()
+        {
+            var g = new Guild();
+            var woodTrip = g.ForestTrip(Guild.WoodId, "Ir al bosque por madera");
+            var stoneTrip = g.ForestTrip(Guild.StoneId, "Ir al bosque por piedra");
+
+            foreach (var (trip, id) in new[] { (woodTrip, Guild.WoodId), (stoneTrip, Guild.StoneId) })
+            {
+                Assert.IsTrue(trip.Personal);
+                Assert.AreEqual(0, trip.Reward);
+                Assert.AreEqual(id, trip.Gathers);
+                Assert.IsFalse(trip.IsDungeon);
+                Assert.AreEqual(0, trip.PostedDay);
+                Assert.AreEqual(0, g.GuildShare(trip));
+                Assert.AreEqual(0, Guild.ReputationFor(trip, MissionResult.Success));
+                Assert.AreEqual(0, Guild.ReputationFor(trip, MissionResult.Failure));
+            }
+
+            var rng = new Random(7);
+            for (int i = 0; i < 200; i++)
+            {
+                double hours = Guild.MissionHours(woodTrip, rng);
+                Assert.That(hours, Is.InRange(Guild.ForestTripMinHours, Guild.ForestTripMaxHours));
+            }
+        }
+
+        [Test]
+        public void PersonalForestTripPaysNothingAndGivesResourcesToOwner()
+        {
+            var g = new Guild { Story = RealData(), Copper = 500, Reputation = 10, Day = 1 };
+            var ana = new Adventurer("Ana", Rank.D) { Copper = 20000 };
+            g.Adventurers.Add(ana);
+            Assert.IsTrue(g.BuyPlot(ana, 0, 1));
+            int anaCopperBefore = ana.Copper, tillBefore = g.Copper; // after the plot: buying it paid the till
+
+            var trip = g.ForestTrip(Guild.WoodId, "Ir al bosque por madera");
+            Assert.IsTrue(g.Authorize(ana, trip));
+            Assert.IsEmpty(g.Board, "forest trips never touch the board");
+
+            // Find a seed that succeeds and one that triggers a wild-animal encounter.
+            Outcome okOutcome = null, encOutcome = null;
+            for (int seed = 0; seed < 500 && (okOutcome == null || encOutcome == null); seed++)
+            {
+                var o = g.ResolveAlone(ana, trip, new Random(seed));
+                if (o.Result == MissionResult.Success) okOutcome ??= o;
+                else if (o.Result == MissionResult.Failure) encOutcome ??= o;
+            }
+            Assert.IsNotNull(okOutcome);
+            Assert.IsNotNull(encOutcome);
+
+            Assert.AreEqual(0, okOutcome.Profit);
+            Assert.AreEqual(0, okOutcome.Reputation);
+            Assert.AreEqual(0, encOutcome.Profit);
+            Assert.AreEqual(0, encOutcome.Reputation);
+            Assert.AreEqual(tillBefore, g.Copper, "till untouched");
+            Assert.AreEqual(anaCopperBefore, ana.Copper, "owner unpaid");
+            Assert.AreEqual(10, g.Reputation, "guild reputation untouched");
+            Assert.IsEmpty(g.Deeds, "no deed recorded");
+            Assert.IsNull(g.DistributeLoot(ana, trip, new Random(1)));
+
+            // Resources gathered go into the owner's house chest up to HouseWood (no guild payment for kept units).
+            var haul = g.Gather(trip, 1, okOutcome.Result, new Random(2));
+            int expectedWood = haul.Units;
+            Assert.That(expectedWood, Is.InRange(Guild.GatherHaulMin, Guild.GatherHaulMax));
+            g.HandIn(haul, new[] { ana });
+            Assert.AreEqual(expectedWood, g.Owned(ana, Guild.WoodId));
+            Assert.AreEqual(expectedWood, g.HomeOf(ana).Chest[Guild.WoodId]);
+            Assert.AreEqual(tillBefore, g.Copper);
+            Assert.AreEqual(anaCopperBefore, ana.Copper);
+
+            // An encounter halves the haul (just like failed gathering).
+            var encHaul = g.Gather(trip, 1, encOutcome.Result, new Random(2));
+            Assert.AreEqual(expectedWood / 2, encHaul.Units);
+        }
+
+        [Test]
+        public void ForestTripEncountersOccurAroundFivePercentAndNeverKill()
+        {
+            var g = new Guild { Story = RealData() };
+            var trip = g.ForestTrip(Guild.StoneId, "Ir al bosque por piedra");
+            var rookie = new Adventurer("Novato", Rank.F);
+            g.Adventurers.Add(rookie);
+
+            const int rolls = 2000;
+            int encounters = 0;
+            for (int seed = 0; seed < rolls; seed++)
+            {
+                var o = g.ResolveAlone(rookie, trip, new Random(seed));
+                Assert.IsEmpty(o.Dead, "nobody ever dies on a forest trip");
+                Assert.IsEmpty(o.Defeated, "nobody loses gear on a forest trip");
+                Assert.That(o.Result, Is.EqualTo(MissionResult.Success).Or.EqualTo(MissionResult.Failure));
+                if (o.Result == MissionResult.Failure) encounters++;
+            }
+            Assert.That(encounters, Is.InRange((int)(rolls * 0.02), (int)(rolls * 0.09)));
+        }
+
+        [Test]
+        public void InFlightForestTripRoundTripsThroughSaveAndLoad()
+        {
+            var g = new Guild { Day = 1 };
+            var ana = new Adventurer("Ana");
+            g.Adventurers.Add(ana);
+            var trip = g.ForestTrip(Guild.WoodId, "Ir al bosque por madera");
+            var away = new AwayParty { Mission = trip, RemainingSeconds = 90 };
+            away.Members.Add(ana);
+
+            string json = SaveFormat.Write(SaveFormat.Capture(g, new[] { away }));
+            var loaded = SaveFormat.Restore(SaveFormat.Read(json));
+            Assert.IsEmpty(loaded.Board);
+            Assert.AreEqual(1, loaded.Away.Count);
+            var restored = loaded.Away[0].Mission;
+            Assert.IsTrue(restored.Personal);
+            Assert.AreEqual(Guild.WoodId, restored.Gathers);
+            Assert.AreEqual(0, restored.Reward);
+            Assert.AreEqual("Ir al bosque por madera", restored.Name);
         }
     }
 }

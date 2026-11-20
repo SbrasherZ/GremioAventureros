@@ -26,13 +26,14 @@ namespace AdventurersGuild.Core
 
     public enum HomeStage { Plot, Foundation, Frame, Cottage, House, Manor }
 
-    // An adventurer's plot and what stands on it. Building: the next stage is paid and is finished at the next dawn.
+    // An adventurer's plot and what stands on it. Building: the next stage or upgrade is paid and finishes after Guild.StageBuildDays (an upgrade: UpgradeBuildDays).
     public class Home
     {
         public Adventurer Owner;
         public int Plot;        // index of the plot in the territory (plots are numbered from the centre outwards)
         public HomeStage Stage;
         public bool Building;
+        public double BuildStartDay; // Guild.GameDays when the current build or upgrade started
         public int Seed;        // the look of the house (presentation)
         public bool ForSale;
         public bool IsShop;
@@ -61,7 +62,8 @@ namespace AdventurersGuild.Core
         public const int JobHaul = 2, DungeonHaul = 3, GatherHaulMin = 4, GatherHaulMax = 8;
         public const double FailureHaul = 0.25;
         public const string WoodId = "madera_roble", StoneId = "piedra";
-        public const int HouseWood = 10, HouseStone = 10;
+        public const int FoundationWood = 10, FoundationStone = 10, FrameWood = 20, FrameStone = 0, CottageWood = 10, CottageStone = 10;
+        public const int HouseWood = FoundationWood, HouseStone = FoundationStone;
         public const double PriceSwing = 0.15;  // the Crown's price of each resource moves up to ±15 % from day to day
         public const int StockCapacity = 150;   // units the guild can keep; there is no storage building yet
         public const int PackCapacity = 10;     // resource units carried on the body
@@ -402,12 +404,13 @@ namespace AdventurersGuild.Core
         }
 
         // ---- Plots and houses ------------------------------------------------------------------------------------------
-        // shortcut: placeholder prices. The Boss sets the plot price within the bounds; each stage is paid when it starts and
-        // is finished at the next dawn. The guild keeps ConstructionFee of each stage as its works fee; the rest pays
-        // builders and materials and leaves the economy (the sink for rich adventurers).
+        // The Boss sets the plot price within the bounds. Foundation, Frame and Cottage are built by the guild's workers: they
+        // cost their materials plus WorkerFeeShare of the plot's price (which goes to the till). House and Manor are upgrades:
+        // they cost UpgradeCostOf (the plot price times UpgradeGrowth^level, leaving the economy) plus the same fee.
         public const int DefaultPlotPrice = 10000, MinPlotPrice = 2000, MaxPlotPrice = 50000, PlotPriceStep = 1000; // 1 gold in the outer district
-        static readonly int[] StageCosts = { 0, 400, 600, 1000, 4000, 12000 }; // HomeStage order: to build each one
-        public const double ConstructionFee = 0.2;
+        public const int UpgradeGrowth = 3; // an upgrade costs the plot's price times 3^level (House 1, Manor 2): exponential on purpose
+        public const double WorkerFeeShare = 0.08;
+        public const double StageBuildDays = 1.0 / 3, UpgradeBuildDays = 1.0; // the three stages make the cottage in one game day
         // On the rest between missions: a tent (and a house still without a roof) is the baseline; cottage, house and manor
         // shorten it. Applied with the traits' RestFactor.
         static readonly double[] RestByStage = { 1, 1, 1, 0.85, 0.75, 0.65 };
@@ -424,9 +427,26 @@ namespace AdventurersGuild.Core
 
         public int PlotPrice = DefaultPlotPrice;
         public readonly List<Home> Homes = new List<Home>();
+        public readonly List<Home> BuiltPending = new List<Home>(); // finished homes waiting to be logged by the Game layer
         public readonly HashSet<int> BusinessPlots = new HashSet<int>();
 
-        public static int CostOf(HomeStage stage) => StageCosts[(int)stage];
+        public int UpgradeCostOf(HomeStage stage, double priceFactor = 1.0) =>
+            IsUpgrade(stage) ? PriceFor(priceFactor) * (int)Math.Pow(UpgradeGrowth, stage - HomeStage.Cottage) : 0;
+        public static bool IsUpgrade(HomeStage stage) => stage >= HomeStage.House;
+
+        public static (int wood, int stone) MaterialsFor(HomeStage stage) => stage switch
+        {
+            HomeStage.Foundation => (FoundationWood, FoundationStone),
+            HomeStage.Frame => (FrameWood, FrameStone),
+            HomeStage.Cottage => (CottageWood, CottageStone),
+            _ => (0, 0),
+        };
+
+        public int WorkerFee(double priceFactor = 1.0) =>
+            (int)Math.Round(PriceFor(priceFactor) * WorkerFeeShare, MidpointRounding.AwayFromZero);
+
+        public int BuildCost(HomeStage stage, double priceFactor = 1.0) =>
+            stage <= HomeStage.Plot || stage > HomeStage.Manor ? 0 : UpgradeCostOf(stage, priceFactor) + WorkerFee(priceFactor);
 
         public void SetPlotPrice(int copper) => PlotPrice = Math.Clamp(copper, MinPlotPrice, MaxPlotPrice);
 
@@ -460,7 +480,15 @@ namespace AdventurersGuild.Core
         {
             if (h == null) return 0;
             int builtCost = 0;
-            for (int s = 1; s <= (int)h.Stage; s++) builtCost += CostOf((HomeStage)s);
+            int fee = WorkerFee(priceFactor);
+            int woodPrice = Story.FindResource(WoodId)?.Price ?? 0;
+            int stonePrice = Story.FindResource(StoneId)?.Price ?? 0;
+            for (int s = 1; s <= (int)h.Stage; s++)
+            {
+                var stage = (HomeStage)s;
+                var (w, st) = MaterialsFor(stage);
+                builtCost += fee + w * woodPrice + st * stonePrice + UpgradeCostOf(stage, priceFactor);
+            }
             return (int)Math.Round((PriceFor(priceFactor) + builtCost) * (1 + ResaleMarkup), MidpointRounding.AwayFromZero);
         }
 
@@ -683,11 +711,12 @@ namespace AdventurersGuild.Core
             }
         }
 
-        // Materials an adventurer needs for an unstarted house on their plot: HouseWood and HouseStone while Stage is Plot and not Building.
+        // Materials an adventurer needs for the next worker-built stage (Foundation, Frame or Cottage), or (0, 0).
         public (int wood, int stone) MaterialsNeeded(Adventurer a)
         {
             var h = HomeOf(a);
-            return h != null && h.Stage == HomeStage.Plot && !h.Building ? (HouseWood, HouseStone) : (0, 0);
+            if (h == null || h.Building || h.Stage >= HomeStage.Cottage) return (0, 0);
+            return MaterialsFor(h.Stage + 1);
         }
 
         // Buys missing wood and stone for an unstarted plot: first from other adventurers who do not need them (at Price),
@@ -772,21 +801,21 @@ namespace AdventurersGuild.Core
         // The stage the owner would pay for next; null when there is none (a manor, or work already under way).
         public HomeStage? NextStage(Home h) => h == null || h.Building || h.Stage == HomeStage.Manor ? (HomeStage?)null : h.Stage + 1;
 
-        public bool StartBuilding(Adventurer a)
+        public bool StartBuilding(Adventurer a, double priceFactor = 1.0)
         {
             var h = HomeOf(a);
-            if (!(NextStage(h) is HomeStage next) || a.Copper < CostOf(next)) return false;
-            if (next == HomeStage.Foundation && (Owned(a, WoodId) < HouseWood || Owned(a, StoneId) < HouseStone)) return false;
-            int cost = CostOf(next), fee = (int)(cost * ConstructionFee);
-            a.Copper -= cost;
+            if (!(NextStage(h) is HomeStage next)) return false;
+            int upgradeCost = UpgradeCostOf(next, priceFactor), fee = WorkerFee(priceFactor), total = upgradeCost + fee;
+            if (a.Copper < total) return false;
+            var (woodNeed, stoneNeed) = MaterialsFor(next);
+            if (Owned(a, WoodId) < woodNeed || Owned(a, StoneId) < stoneNeed) return false;
+            a.Copper -= total;
             Copper += fee;
             TownIncomeToday += fee;
-            if (next == HomeStage.Foundation)
-            {
-                TakeFromChestThenPack(a, h, WoodId, HouseWood);
-                TakeFromChestThenPack(a, h, StoneId, HouseStone);
-            }
+            if (woodNeed > 0) TakeFromChestThenPack(a, h, WoodId, woodNeed);
+            if (stoneNeed > 0) TakeFromChestThenPack(a, h, StoneId, stoneNeed);
             h.Building = true;
+            h.BuildStartDay = GameDays;
             return true;
         }
 
@@ -800,12 +829,16 @@ namespace AdventurersGuild.Core
 
         void FinishBuilding(Dawn dawn)
         {
+            double now = GameDays;
             foreach (var h in Homes)
             {
                 if (!h.Building || h.Owner == null) continue;
+                if (now - h.BuildStartDay < (IsUpgrade(h.Stage + 1) ? UpgradeBuildDays : StageBuildDays) - 1e-9) continue;
                 h.Stage++;
                 h.Building = false;
-                dawn.Built.Add(h);
+                h.BuildStartDay = 0;
+                dawn?.Built.Add(h);
+                BuiltPending.Add(h);
             }
         }
 
@@ -824,6 +857,7 @@ namespace AdventurersGuild.Core
             {
                 home.Owner = null;
                 home.Building = false;
+                home.BuildStartDay = 0;
                 home.ForSale = true;
             }
             var shop = ShopOf(a);

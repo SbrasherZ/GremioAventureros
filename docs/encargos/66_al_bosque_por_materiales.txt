@@ -1,0 +1,22 @@
+Task 66: a plot owner who lacks wood or stone goes to the forest on its own, unpaid, instead of the Crown posting a gathering job for it.
+
+Read CLAUDE.md first. Read only these parts:
+- Juego/Assets/Scripts/Game/GuildBootstrap.cs: the mission choice around lines 740-785 (the block Guild NPCs who still need house materials... where the Crown posts one on demand), Depart and how a mission is resolved when the NPC comes back (grep Resolve and HandIn).
+- Juego/Assets/Scripts/Core/Guild.Day.cs: Job and Gathering (about 200-212). Core/Guild.cs: CanAccept (line 106), MissionHours (about 115-130). Core/Guild.Town.cs: Gather (about 125-140), SellPack (about 160).
+- Core/Save.cs: how missions of adventurers who are away are saved (task 64), so a forest trip survives a reload.
+
+Behaviour:
+1. In the block above, when a guild NPC needs wood or stone for its house and no gathering job on the board fits, the Crown no longer posts one on demand. Instead the NPC makes a personal forest trip: a Mission built in Core (new method Guild.ForestTrip(string resourceId, string name)) with Gathers set, reward 0, never on the board, flagged Personal (new bool on Mission). Name in Spanish: Ir al bosque por madera / Ir al bosque por piedra (use the same naming helper style as GatherName).
+2. Gathering jobs already on the board are still preferred when they fit (they pay). Buying materials first (BuyMaterials in ShopForHomes) stays as it is.
+3. Duration: ForestTripMinHours = 2, ForestTripMaxHours = 4 game hours, through MissionHours.
+4. Outcome: success with probability 1 - ForestEncounterChance (ForestEncounterChance = 0.05). On an encounter the result is a failure: half the haul (Gather already halves on failure) and the report says it ran into a wild animal near the town; nobody ever dies or gets hurt beyond that on a forest trip, whatever the death rules say for other missions. Haul as Gather does for Gathers missions.
+5. A Personal mission pays nobody: no Crown reward, no guild cut, no reputation, no deed, does not count as a contract for the guild rank. The resources go to the NPC exactly like a gathering job (HandIn / SellPack keep what the owner still needs for the house).
+6. Viewers: unchanged.
+7. Save: if Mission gets the Personal field, save and load it for missions in flight (optional field; bump the save version only if the format needs it, and migrate).
+
+Tests:
+- EditMode (Juego/Assets/Tests, e.g. GatheringTests.cs): ForestTrip has reward 0, Personal true, Gathers set, hours within 2-4; a personal trip resolved pays no reward and no guild cut and gives the resources to the owner; over many seeds about 5 % are encounters (between 2 % and 9 % in 2000 rolls) and nobody dies.
+- grep the tests for a pedido / on demand / gathering posted on demand and update any test that expected the Crown to post a gathering job for an owner: it now expects a personal forest trip. Say which ones you changed and why.
+
+Do NOT open Unity, run tests, or use git add / commit. After changing any signature, grep all its uses. Code and comments in English, on-screen text in Spanish. Numbers as named constants.
+Final report, short: files changed, new constants with values, tests changed and why, anything unsure.
