@@ -103,6 +103,41 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void ShopCounterIsHalfLengthAndDisplayCaseContainsAllGoodsInsideGlass()
+        {
+            foreach (int seed in new[] { 1, 7, 11, 21, 42 })
+            {
+                var style = FurnitureStyle.FromSeed(seed);
+                var shopCounter = Furniture.Create(FurnitureType.Counter, seed, style, width: Furniture.ShopCounterLength);
+                var receptionCounter = Furniture.Create(FurnitureType.Counter, seed, style);
+                var emptyCase = Furniture.Create(FurnitureType.DisplayCase, seed, style, notices: 0);
+                var fullCase = Furniture.Create(FurnitureType.DisplayCase, seed, style, notices: 20);
+                try
+                {
+                    var shopSize = BoundsOf(shopCounter).size;
+                    Assert.GreaterOrEqual(shopSize.x, 2.4f, $"seed {seed}: shop counter too short");
+                    Assert.LessOrEqual(shopSize.x, 3.2f, $"seed {seed}: shop counter too long");
+                    Assert.GreaterOrEqual(BoundsOf(receptionCounter).size.x, 4.8f, $"seed {seed}: reception counter must stay full length");
+
+                    var emptyBounds = BoundsOf(emptyCase);
+                    var fullBounds = BoundsOf(fullCase);
+                    Assert.Less(emptyBounds.size.x, 1.7f, $"seed {seed}: display case too wide");
+                    Assert.Less(emptyBounds.size.y, 1.25f, $"seed {seed}: display case too tall");
+                    Assert.AreEqual(emptyBounds.min.x, fullBounds.min.x, 0.001f, $"seed {seed}: goods extend min.x");
+                    Assert.AreEqual(emptyBounds.min.y, fullBounds.min.y, 0.001f, $"seed {seed}: goods extend min.y");
+                    Assert.AreEqual(emptyBounds.min.z, fullBounds.min.z, 0.001f, $"seed {seed}: goods extend min.z");
+                    Assert.AreEqual(emptyBounds.max.x, fullBounds.max.x, 0.001f, $"seed {seed}: goods extend max.x");
+                    Assert.AreEqual(emptyBounds.max.y, fullBounds.max.y, 0.001f, $"seed {seed}: goods extend max.y");
+                    Assert.AreEqual(emptyBounds.max.z, fullBounds.max.z, 0.001f, $"seed {seed}: goods extend max.z");
+                }
+                finally
+                {
+                    foreach (var go in new[] { shopCounter, receptionCounter, emptyCase, fullCase }) Object.DestroyImmediate(go);
+                }
+            }
+        }
+
+        [Test]
         public void FootprintTurnsWithThePiece()
         {
             var bench = Furniture.Create(FurnitureType.Bench, 5, FurnitureStyle.FromSeed(1));

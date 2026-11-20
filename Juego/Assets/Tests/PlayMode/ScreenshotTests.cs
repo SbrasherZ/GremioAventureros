@@ -193,7 +193,8 @@ public class ScreenshotTests : GuildSceneFixture
             for (int i = 0; i < PerType; i++)
             {
                 bool mounted = (type == FurnitureType.Banner || type == FurnitureType.Torch) && i % 2 == 1;
-                var model = Furniture.Create(type, 1000 + 37 * i, FurnitureStyle.FromSeed(i + 1), mounted);
+                // Counters alternate reception and shop length.
+                var model = Furniture.Create(type, 1000 + 37 * i, FurnitureStyle.FromSeed(i + 1), mounted, width: type == FurnitureType.Counter && i % 2 == 1 ? Furniture.ShopCounterLength : 0);
                 model.transform.position = stage;
                 var b = BoundsOf(model);
                 // Framed from the floor up, except what hangs (the chandelier): framed on itself.

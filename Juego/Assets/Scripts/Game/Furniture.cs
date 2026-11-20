@@ -87,10 +87,13 @@ public static partial class Furniture
     // Pieces that do not take floor: they can sit under or over others and need no collider.
     public static bool TakesFloor(FurnitureType t) => t != FurnitureType.Rug && t != FurnitureType.Chandelier;
 
+    public const float ShopCounterLength = 3f;
+
     // mounted: hung on a wall (banner, torch) instead of standing on the floor; the back is then at z = 0, the front towards -z.
     // Pieces meant for walls (bookcase, hearth) always have their back at z = 0; the rest are centred on the origin.
     // notices: how many paper notices a mission board carries (the open contracts), or goods a display case shows (the units on
-    // sale); -1: as many as its seed says. width > 0 overrides MissionBoard width for the wide wall-mounted guild board.
+    // sale); -1: as many as its seed says. width > 0 overrides MissionBoard width for the wide wall-mounted guild board and also
+    // sets the counter length.
     public static GameObject Create(FurnitureType type, int seed, FurnitureStyle style, bool mounted = false, int notices = -1, float width = 0)
     {
         var k = new FurnitureKit(seed, style, mounted);
@@ -100,7 +103,7 @@ public static partial class Furniture
             case FurnitureType.TableSet: TableSet(k); break;
             case FurnitureType.Chair: Chair(k); break;
             case FurnitureType.Bench: Bench(k); break;
-            case FurnitureType.Counter: Counter(k); break;
+            case FurnitureType.Counter: Counter(k, width); break;
             case FurnitureType.MissionBoard: MissionBoard(k, notices, width); break;
             case FurnitureType.Bookcase: Bookcase(k); break;
             case FurnitureType.Barrel: Barrels(k); break;

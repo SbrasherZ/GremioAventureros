@@ -33,6 +33,7 @@ public partial class GuildBootstrap
 
     static string NameOf(int entry) => Catalog[entry].building is Building b ? DisplayText.Of(b) : Furniture.Names[(int)Catalog[entry].model];
     static int CostOf(int entry) => Catalog[entry].building is Building b ? Guild.Cost(b) : Catalog[entry].cost;
+    static float WidthOf(int entry) => Catalog[entry].building == Building.ShopCounter ? Furniture.ShopCounterLength : 0;
 
     readonly List<(int entry, int seed, GameObject piece)> placed = new List<(int, int, GameObject)>();
     readonly List<Rect> hallTaken = new List<Rect>(); // floor the hall's own furniture covers
@@ -70,7 +71,7 @@ public partial class GuildBootstrap
     GameObject Make(int entry, Vector3 position, Quaternion rotation, int seed, int goods = 0)
     {
         var model = Catalog[entry].model;
-        var piece = Furniture.Create(model, seed, style, notices: model == FurnitureType.MissionBoard ? guild.OpenContracts : model == FurnitureType.DisplayCase ? goods : -1);
+        var piece = Furniture.Create(model, seed, style, notices: model == FurnitureType.MissionBoard ? guild.OpenContracts : model == FurnitureType.DisplayCase ? goods : -1, width: WidthOf(entry));
         piece.name = NameOf(entry);
         if (Furniture.TakesFloor(model)) Furniture.AddCollider(piece);
         piece.transform.SetPositionAndRotation(position, rotation);
@@ -126,7 +127,7 @@ public partial class GuildBootstrap
     {
         selected = entry;
         if (ghost) Destroy(ghost);
-        ghost = Furniture.Create(Catalog[entry].model, ghostSeed, style);
+        ghost = Furniture.Create(Catalog[entry].model, ghostSeed, style, width: WidthOf(entry));
         ghost.name = "Vista previa"; // no collider: the Boss walks through the preview
         if (marker) return;
         // The footprint under the preview: green where it fits, red where it does not.

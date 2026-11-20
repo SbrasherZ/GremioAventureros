@@ -1,0 +1,28 @@
+Read CLAUDE.md first (conventions only). Do NOT run Unity, tests or any program; do NOT git add/commit. Only read files and edit the ones listed below.
+
+Two furniture fixes in the guild hall, approved by the author.
+
+FILES YOU MAY EDIT: Juego/Assets/Scripts/Game/Furniture.Pieces.cs, Juego/Assets/Scripts/Game/Furniture.cs, Juego/Assets/Scripts/Game/GuildBootstrap.Build.cs, Juego/Assets/Tests/FurnitureTests.cs. Nothing else.
+
+READ: Furniture.Pieces.cs lines 463-540 (Counter) and 955-1015 (DisplayCase); Furniture.cs lines 81-152 (Names, Create, Footprint, Plain); GuildBootstrap.Build.cs lines 1-135 (Catalog, Make, Select); CombatFx.cs lines 290-310 (Transparent); ArenaBootstrap.cs line 979 (how a transparent Finish is made: new Finish(CombatFx.Transparent(color, glow), 1)); FurnitureTests.cs lines 80-115 for test style.
+
+TASK 1 - shorter shop counter (reception counter unchanged).
+- The guild shop (Building.ShopCounter) reuses FurnitureType.Counter, which is 4.8-6 m long. It must be 2.4-3 m.
+- Furniture.cs: add public const float ShopCounterLength = 3f; pass the existing width parameter of Create to Counter: case FurnitureType.Counter: Counter(k, width). Update the comment above Create: width > 0 also sets the counter length.
+- Counter(FurnitureKit k, float width = 0): length = width > 0 ? width * k.Range(0.8f, 1f) : k.Range(4.8f, 6f). Keep exactly one k.Range call there so the reception counter (width 0) keeps the same random sequence and look. Check the rest of Counter still works at 2.4 m (panels, drawers, props slots, emblem); if something breaks or overlaps at that length, scale it, but do not change the 4.8-6 m case.
+- GuildBootstrap.Build.cs: add static float WidthOf(int entry) => Catalog[entry].building == Building.ShopCounter ? Furniture.ShopCounterLength : 0; and pass width: WidthOf(entry) in Make (line ~73) and in Select for the ghost preview (line ~129), so preview, placed piece and loaded saves all match. No save format change.
+
+TASK 2 - a real display case (vitrina) with glass. Rewrite DisplayCase(FurnitureKit k, int goods) and its comment.
+- Wooden cabinet: width w = k.Range(1.3f, 1.5f), depth d = k.Range(0.55f, 0.65f), height about 1.0 m. No awning, no posts above, no stepped boards.
+- Build: DarkWood plinth (0 to 0.1 m); four DarkWood corner posts up to the top; a solid wooden back panel (s.Planks or s.Wood); a wooden bottom shelf just above the plinth and a second shelf at mid height (two rows of goods); a DarkWood rim frame around the top edges.
+- Glass: front, both sides and the top are thin glass panes (about 0.008 m) set between the posts and rails. Glass finish: new Finish(CombatFx.Transparent(new Color(0.82f, 0.92f, 0.96f, 0.18f), Color.black), 1), created once and cached in a static field (the case is rebuilt every time something sells; do not create a new Material each build).
+- s.Studded: small Metal caps on the four top corners.
+- NO COPLANAR FACES (the current case flickers from z-fighting): no two boxes may have a face in the same plane over a shared area. Where parts meet, either overlap clearly (one sinks at least 0.005 m into the other) or leave a gap of at least 0.003 m. Glass panes sit at least 0.005 m inside the outer faces of posts and rails; the top glass sits at least 0.005 m below the top of the rim; shelves stop at least 0.005 m short of the glass. Check every pair of boxes you write.
+- Goods: keep CaseSlots = 20 and the same goods rule: count = k.Int(4, 14); if goods >= 0 count = Mathf.Min(goods, CaseSlots); for every slot i in 0..CaseSlots-1 roll kind, size and glass colour BEFORE the if (i >= count) continue, so the piece does not change as it sells out. Two rows of 10: slots 0-9 on the bottom shelf, 10-19 on the middle shelf, standing on the shelf top surface, centred in depth, spread across the inner width. Smaller sizes so they fit: size = k.Range(0.06f, 0.09f). Keep the four kinds (jar, small crate, sack, bundled pelts). Nothing may poke through the glass.
+
+TEST (FurnitureTests.cs, one new test, same style as the existing ones):
+- Furniture.Create(FurnitureType.Counter, seed, style, width: Furniture.ShopCounterLength): renderer bounds size.x between 2.4 and 3.2 for a few seeds; with width 0 size.x is at least 4.8.
+- Furniture.Create(FurnitureType.DisplayCase, seed, style, notices: n): bounds size.x below 1.7, size.y below 1.25, for n = 0 and n = 20, and the bounds are equal for 0 and 20 goods (goods stay inside the glass).
+- Destroy the created objects like the other tests do.
+
+After changing a signature, search for all callers. At the end report briefly: files changed, the final DisplayCase dimensions, and how you avoided coplanar faces.

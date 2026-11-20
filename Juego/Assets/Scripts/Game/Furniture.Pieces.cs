@@ -462,15 +462,16 @@ public static partial class Furniture
 
     // ---------- Reception and tavern ----------
 
-    static void Counter(FurnitureKit k)
+    static void Counter(FurnitureKit k, float width = 0)
     {
         var s = k.S;
-        float length = k.Range(4.8f, 6f), depth = k.Range(0.78f, 0.88f), height = k.Range(1.02f, 1.1f), top = 0.06f * s.Heft;
+        float length = width > 0 ? width * k.Range(0.8f, 1f) : k.Range(4.8f, 6f), depth = k.Range(0.78f, 0.88f), height = k.Range(1.02f, 1.1f), top = 0.06f * s.Heft;
         var topFinish = k.Chance(0.35f) ? s.Stone : s.DarkWood;
         float front = -depth / 2 + 0.09f, frameZ = front - 0.015f;
         k.Box(s.DarkWood, new Vector3(0, 0.06f, 0.01f), new Vector3(length - 0.02f, 0.12f, depth - 0.1f));
         k.Box(s.Wood, new Vector3(0, height / 2, 0.03f), new Vector3(length - 0.06f, height - 0.02f, depth - 0.12f));
         int panels = k.Int(3, 6), motif = k.Int(0, 3);
+        panels = Mathf.Min(panels, Mathf.FloorToInt(length / 0.6f)); // the short shop counter keeps panels at least 0.6 m wide
         float pw = (length - 0.06f) / panels, mid = height / 2 + 0.035f;
         k.Box(s.DarkWood, new Vector3(0, 0.17f, frameZ), new Vector3(length - 0.06f, 0.1f, 0.03f));
         k.Box(s.DarkWood, new Vector3(0, height - 0.1f, frameZ), new Vector3(length - 0.06f, 0.1f, 0.03f));
@@ -953,48 +954,72 @@ public static partial class Furniture
         }
     }
 
-    // The guild's shop: a plank counter with a stepped display on top and a striped awning on two back posts. It shows one item
-    // (jar, small crate, sack or bundled pelts) per unit on sale, up to CaseSlots; goods -1: as many as its seed says.
+    // The guild's shop: a wooden display case with a dark-wood plinth, four corner posts, a solid plank back, two shelves and
+    // glass panes on the front, sides and top. Shows one item (jar, small crate, sack or bundled pelts) per unit on sale,
+    // up to CaseSlots; goods -1: as many as its seed says.
     public const int CaseSlots = 20;
+    static Finish caseGlass;
+    static Finish CaseGlass => caseGlass.Material ? caseGlass : caseGlass = new Finish(CombatFx.Transparent(new Color(0.82f, 0.92f, 0.96f, 0.1f), Color.black), 1);
 
     static void DisplayCase(FurnitureKit k, int goods)
     {
         var s = k.S;
-        float w = k.Range(1.5f, 1.8f), d = k.Range(0.6f, 0.7f), h = 0.9f, post = 0.08f * s.Heft, top = 2.2f;
-        k.Box(s.DarkWood, new Vector3(0, 0.05f, 0), new Vector3(w, 0.1f, d));
-        k.Box(s.Planks, new Vector3(0, h / 2 + 0.05f, 0), new Vector3(w - 0.06f, h - 0.1f, d - 0.06f));
-        k.Box(s.Wood, new Vector3(0, h - 0.025f, 0), new Vector3(w + 0.06f, 0.05f, d + 0.06f));
-        k.Box(s.Wood, new Vector3(0, h + 0.06f, d * 0.12f), new Vector3(w - 0.1f, 0.12f, d * 0.55f));
-        k.Box(s.Wood, new Vector3(0, h + 0.18f, d * 0.3f), new Vector3(w - 0.1f, 0.12f, d * 0.3f));
-        if (s.Studded)
-            foreach (float x in new[] { -1f, 1f })
-                k.Box(s.Metal, new Vector3(x * (w / 2 + 0.01f), h - 0.025f, -d / 2), new Vector3(0.06f, 0.06f, 0.06f));
-        foreach (float side in new[] { -1f, 1f })
-        {
-            float x = side * (w / 2 - post / 2);
-            k.Box(s.DarkWood, new Vector3(x, top / 2, d / 2 - post / 2), new Vector3(post, top, post));
-            k.Beam(s.DarkWood, new Vector3(x, top - 0.5f, d / 2 - post), new Vector3(x, top - 0.12f, -d * 0.4f), 0.04f, 0.04f);
-        }
-        int stripes = k.Int(5, 8);
-        bool striped = k.Chance(0.6f);
-        float aw = w + 0.2f, depth = d + 0.45f;
-        for (int i = 0; i < stripes; i++)
-            k.Box(striped && i % 2 == 1 ? s.Cloth2 : s.Cloth, new Vector3(-aw / 2 + (i + 0.5f) * aw / stripes, top - 0.06f, -0.12f), new Vector3(aw / stripes, 0.02f, depth), new Vector3(-14, 0, 0));
-        k.Box(s.Trim, new Vector3(0, top - 0.24f, -0.12f - depth / 2 * 0.97f), new Vector3(aw, 0.1f, 0.012f));
+        float w = k.Range(1.3f, 1.5f), d = k.Range(0.55f, 0.65f), h = 1.0f;
+        float post = 0.06f * s.Heft, railH = 0.05f, railT = post - 0.016f, backT = post - 0.024f, glassT = 0.008f;
+
+        // Plinth (0 to 0.10 m) overhangs the posts by 0.01 m on every side; posts and walls sink into it at distinct depths.
+        k.Box(s.DarkWood, new Vector3(0, 0.05f, 0), new Vector3(w + 0.02f, 0.10f, d + 0.02f));
+        foreach (float sx in new[] { -1f, 1f })
+            foreach (float sz in new[] { -1f, 1f })
+            {
+                float px = sx * (w / 2 - post / 2), pz = sz * (d / 2 - post / 2);
+                k.Box(s.DarkWood, new Vector3(px, (0.084f + h) / 2, pz), new Vector3(post, h - 0.084f, post));
+                if (s.Studded)
+                    k.Box(s.Metal, new Vector3(px, h + 0.002f, pz), new Vector3(post + 0.012f, 0.024f, post + 0.012f));
+            }
+
+        // Top rim frame between the posts (sinks 0.005 m into posts, 0.005 m below post top, 0.008 m inset from post faces).
+        float railY = h - 0.005f - railH / 2;
+        foreach (float sz in new[] { -1f, 1f })
+            k.Box(s.DarkWood, new Vector3(0, railY, sz * (d / 2 - post / 2)), new Vector3(w - 2 * post + 0.010f, railH, railT));
+        foreach (float sx in new[] { -1f, 1f })
+            k.Box(s.DarkWood, new Vector3(sx * (w / 2 - post / 2), railY, 0), new Vector3(railT, railH, d - 2 * post + 0.010f));
+
+        // Solid wooden back panel between the back posts, thinner in z than the back rail so no faces coincide.
+        float backBottom = 0.089f, backTop = h - 0.045f;
+        k.Box(s.Planks, new Vector3(0, (backBottom + backTop) / 2, d / 2 - post / 2), new Vector3(w - 2 * post + 0.020f, backTop - backBottom, backT));
+
+        // Bottom shelf just above the plinth and middle shelf at mid height, stopping short of the front/side glass and posts.
+        float shelfW = w - 2 * post - 0.010f;
+        float shelfZMin = -(d / 2 - post / 2 - 0.010f), shelfZMax = d / 2 - post + 0.017f;
+        float shelfD = shelfZMax - shelfZMin, shelfCenterZ = (shelfZMin + shelfZMax) / 2;
+        float bottomShelfTop = 0.130f, midShelfTop = 0.540f;
+        k.Box(s.Wood, new Vector3(0, (0.095f + bottomShelfTop) / 2, shelfCenterZ), new Vector3(shelfW, bottomShelfTop - 0.095f, shelfD));
+        k.Box(s.Wood, new Vector3(0, midShelfTop - 0.015f, shelfCenterZ), new Vector3(shelfW, 0.030f, shelfD));
+
+        // Front, side and top glass panes recessed inside the posts and rails, with no pane meeting another.
+        var glassPane = CaseGlass;
+        float glassBottom = 0.094f, glassTop = h - 0.050f, glassMidY = (glassBottom + glassTop) / 2, glassH = glassTop - glassBottom;
+        k.Box(glassPane, new Vector3(0, glassMidY, -(d / 2 - post / 2)), new Vector3(w - 2 * post + 0.012f, glassH, glassT));
+        foreach (float sx in new[] { -1f, 1f })
+            k.Box(glassPane, new Vector3(sx * (w / 2 - post / 2), glassMidY, 0), new Vector3(glassT, glassH, d - 2 * post + 0.020f));
+        k.Box(glassPane, new Vector3(0, h - 0.020f, 0), new Vector3(w - 2 * post + 0.028f, glassT, d - 2 * post + 0.028f));
 
         // The goods: every slot's look is rolled whatever the count, so the rest of the piece stays the same as it sells out.
         int count = k.Int(4, 14);
         if (goods >= 0) count = Mathf.Min(goods, CaseSlots);
-        var rows = new[] { new Vector2(h, -0.33f * d), new Vector2(h + 0.12f, 0), new Vector2(h + 0.24f, 0.3f * d) };
-        float span = w - 0.25f;
+        float span = shelfW - 0.10f;
         for (int i = 0; i < CaseSlots; i++)
         {
             int kind = k.Int(0, 3);
-            float size = k.Range(0.08f, 0.12f);
+            float size = k.Range(0.1f, 0.15f);
             var glass = Plain(GlassColors[k.Int(0, GlassColors.Length - 1)], 0, 0.8f);
             if (i >= count) continue;
-            var row = rows[i / 7];
-            var at = new Vector3(-span / 2 + (i % 7 + 0.5f) * span / 7, row.x, row.y);
+            // Ten per shelf: a front line of five, then a back line of five, the two lines shifted a quarter step apart.
+            int slot = i % 10, line = slot / 5;
+            float shelfTop = i < 10 ? bottomShelfTop : midShelfTop, step = span / 5;
+            float side = line == 0 ? -1 : 1;
+            var at = new Vector3(-span / 2 + (slot % 5 + 0.5f) * step + side * step / 8, shelfTop, shelfCenterZ + side * shelfD / 4);
             switch (kind)
             {
                 case 0:
