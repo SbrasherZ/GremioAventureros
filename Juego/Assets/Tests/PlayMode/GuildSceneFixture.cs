@@ -98,11 +98,12 @@ public abstract class GuildSceneFixture
     {
         Boss.enabled = false; // a CharacterController overwrites a plain transform move
         Boss.transform.position = position;
+        if (position == AtCounter) Boss.transform.rotation = Quaternion.identity;
         Boss.enabled = true;
     }
 
-    // Both inside the counter's 3 m reach. Behind it is out of the NPCs' way; in front is where they walk.
-    protected static Vector3 AtCounter => new Vector3(GuildHall.Counter.x, 1.1f, GuildHall.Counter.z + 1.1f);
+    // Both inside the counter's 3 m reach. AtCounter faces the counter from the front side so E enters counter mode.
+    protected static Vector3 AtCounter => new Vector3(GuildHall.Counter.x, 1.1f, GuildHall.Counter.z - 1.1f);
     protected static Vector3 InFrontOfCounter => new Vector3(GuildHall.Counter.x, 1.1f, GuildHall.Counter.z - 1.5f);
     protected static Vector3 CounterCenter => GuildHall.Counter;
 

@@ -54,6 +54,7 @@ public class AdventurerNpc : MonoBehaviour
     const float GreetDistance = 3f, GreetCooldown = 60f, GreetCheckInterval = 0.5f;
     const float WalkTogetherChance = 0.5f, WalkTogetherOffset = 0.8f;
     const float RecruitEntranceHalfWidth = 1.2f;
+    const float GateDirectSouthOffset = 1.5f; // south of the hall front so plaza/road NPCs head straight for the gate
     static readonly float[] SteerAngles = { 25f, 50f, 75f, 105f, 135f };
 
     public Adventurer Data;
@@ -221,8 +222,7 @@ public class AdventurerNpc : MonoBehaviour
         Party = party;
         leaving = false;
         wait = duration;
-        WalkThroughDoors(State.ToDoor, GuildHall.EntranceOutside);
-        if (guild != null && guild.HasGate) route.Enqueue(GateExitPoint());
+        WalkOutToGate();
     }
 
     // Restores an adventurer already away on a mission after loading a save, matching one that left by the gate.
@@ -263,6 +263,17 @@ public class AdventurerNpc : MonoBehaviour
         Mission = null;
         Party = null;
         leaving = true;
+        WalkOutToGate();
+    }
+
+    // Members already waiting in the square south of the hall go straight to the gate instead of walking back to the door first.
+    void WalkOutToGate()
+    {
+        if (InTown && GuildHall.NodeAt(transform.position) == GuildPlan.Outside && transform.position.z <= GuildHall.EntranceCenter.z - GateDirectSouthOffset)
+        {
+            GoTo(State.ToDoor, guild != null && guild.HasGate ? GateExitPoint() : GuildHall.EntranceOutside);
+            return;
+        }
         WalkThroughDoors(State.ToDoor, GuildHall.EntranceOutside);
         if (guild != null && guild.HasGate) route.Enqueue(GateExitPoint());
     }

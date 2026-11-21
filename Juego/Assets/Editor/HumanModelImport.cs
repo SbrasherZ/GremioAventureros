@@ -2,7 +2,8 @@ using System;
 using UnityEditor;
 
 /// <summary>
-/// Enforces Humanoid rig and embedded material import settings for character base FBX models under Resources/Personajes.
+/// Enforces Humanoid rig and embedded material import settings for character base FBX models under Resources/Personajes
+/// (hair models: Generic, see below).
 /// </summary>
 sealed class HumanModelImport : AssetPostprocessor
 {
@@ -13,7 +14,7 @@ sealed class HumanModelImport : AssetPostprocessor
         path.Replace('\\', '/').StartsWith(PersonajesRoot, StringComparison.OrdinalIgnoreCase) &&
         path.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase);
 
-    public override uint GetVersion() => 2; // bump when the settings below change, so the models reimport
+    public override uint GetVersion() => 3; // bump when the settings below change, so the models reimport
 
     void OnPreprocessModel()
     {
@@ -30,5 +31,14 @@ sealed class HumanModelImport : AssetPostprocessor
         importer.importLights = false;
         importer.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
         importer.materialLocation = ModelImporterMaterialLocation.InPrefab;
+
+        // Hair (pelo_*.fbx): same axes and skeleton as the bodies, but HumanBody rebinds it to the body's bones, so no avatar.
+        if (System.IO.Path.GetFileName(assetPath).StartsWith("pelo_", StringComparison.OrdinalIgnoreCase))
+        {
+            importer.animationType = ModelImporterAnimationType.Generic;
+            importer.avatarSetup = ModelImporterAvatarSetup.NoAvatar;
+            importer.importBlendShapes = false;
+            importer.isReadable = true; // HeavyArmour squashes the hair under the helmet (a mesh copy)
+        }
     }
 }

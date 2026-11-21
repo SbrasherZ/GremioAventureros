@@ -85,8 +85,8 @@ public partial class GuildBootstrap
             return true;
         }
 
-        if (!building && !NearGate() && !(AtCounter && (partyClosed || plotAsker != null)) && !AtBossChair
-            && !AtDisplay && !AtShopCounter
+        if (!building && !NearGate() && !(AtCounter && HasCounterRequest) && !AtBossChair
+            && !AtStorage && !AtShopCounter
             && !PlotSignMenuShown && openShop == null && !showStorageMenu && !showBossMenu
             && !showPlotNote && !showPartyNote
             && NearbyDisplayCase() is int caseIndex && caseIndex >= 0

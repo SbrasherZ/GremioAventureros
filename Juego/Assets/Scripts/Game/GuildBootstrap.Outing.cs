@@ -332,6 +332,7 @@ public partial class GuildBootstrap
     {
         var outing = PreparedOuting;
         if (outing == null) return;
+        CloseCounterModeImmediate();
         var mission = outing.Mission;
         if (mission == null || !guild.Board.Contains(mission) || !guild.Available(mission))
         {
@@ -356,7 +357,7 @@ public partial class GuildBootstrap
             departing.Add(npc);
         }
 
-        if (party.Count > 0 && partyMission == mission) DisbandParty("el Jefe tomó la mazmorra");
+        DisbandMissionRequests(mission, "el Jefe tomó la mazmorra");
 
         guild.Authorize(departing[0].Data, mission);
         // Escorts are assumed to follow through the gate with the Boss; no waiting for stragglers.

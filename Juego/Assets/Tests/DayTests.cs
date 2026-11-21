@@ -182,23 +182,18 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
-        public void TheReceptionistIsPaidAtEachDawnAfterTheFirstAndLeavesIfTheTillCannotPay()
+        public void DawnDoesNotChargeAReceptionistWage()
         {
-            var g = new Guild { Copper = Guild.ReceptionistWage + 10 };
+            var g = new Guild { Copper = Guild.ReceptionistPrice(0) + 50 };
             var rng = new Random(4);
-            Assert.AreEqual(0, g.Advance(0, rng, Name).Wage, "nothing on the first day");
-            Assert.AreEqual(Guild.ReceptionistWage + 10, g.Copper);
-            var dawn = g.Advance(Guild.DaySeconds, rng, Name);
-            Assert.AreEqual(Guild.ReceptionistWage, dawn.Wage);
-            Assert.AreEqual(10, g.Copper);
-            dawn = g.Advance(Guild.DaySeconds, rng, Name);
-            Assert.IsTrue(dawn.ReceptionistQuit);
-            Assert.AreEqual((0, 10, false), (dawn.Wage, g.Copper, g.ReceptionistHired), "the till never goes into the red");
-            g.Copper = 1000;
-            dawn = g.Advance(Guild.DaySeconds, rng, Name);
-            Assert.AreEqual((0, false), (dawn.Wage, dawn.ReceptionistQuit), "not paid while she is not hired");
-            g.ReceptionistDismissed = false;
-            Assert.AreEqual(Guild.ReceptionistWage, g.Advance(Guild.DaySeconds, rng, Name).Wage);
+            Assert.IsTrue(g.HireReceptionist(0, rng));
+            Assert.AreEqual(50, g.Copper, "hiring charges upfront");
+            g.Advance(0, rng, Name);
+            Assert.AreEqual(50, g.Copper, "first dawn charges nothing");
+            Assert.IsTrue(g.ReceptionistHired);
+            g.Advance(Guild.DaySeconds, rng, Name);
+            Assert.AreEqual(50, g.Copper, "subsequent dawns charge no receptionist wage");
+            Assert.IsFalse(g.ReceptionistHired, "an 8-hour shift has expired after a full day");
         }
 
         [Test]
@@ -229,7 +224,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void DaysContractsAndTheReceptionistSurviveASaveAndOlderSavesStartTheirFirstDay()
         {
-            var g = new Guild { Copper = 500, Policy = ReceptionPolicy.BossOnly, ReceptionistDismissed = true };
+            var g = new Guild { Copper = 500, Policy = ReceptionPolicy.BossOnly };
             g.Advance(0, new Random(5), Name);
             g.Advance(Guild.DaySeconds * 1.37, new Random(5), Name);
             var r = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g))));

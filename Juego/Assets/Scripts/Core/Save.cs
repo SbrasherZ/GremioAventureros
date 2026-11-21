@@ -30,8 +30,10 @@ namespace AdventurersGuild.Core
         // loading and the Crown posts its batch; the receptionist at the counter with the cautious policy.
         public int Day;
         public double DayTime;
-        public bool ReceptionistDismissed;
+        public bool ReceptionistDismissed; // pre-version 36; migrated to Receptionists on load
         public ReceptionPolicy Policy;
+        // Version 36: hired receptionist shifts; missing before version 36.
+        public List<ReceptionistData> Receptionists;
         // Shopkeeper: missing in older saves means false (not hired).
         public bool? ShopkeeperHired;
         // Version 7: named resources in stock, the market's seed, the plot price and the adventurers' homes.
@@ -61,12 +63,21 @@ namespace AdventurersGuild.Core
         public List<AwayData> Away;
         // Version 33: per-case display stalls; missing in older saves (migrated from Shop/Built).
         public List<CaseData> Cases;
+        // Version 34: guild building sites on the esplanade; missing in older saves means none.
+        public List<GuildSiteData> GuildSites;
         // Player character look: null in older saves means PlayerLook stays null.
         public string PlayerName;
         public bool PlayerFemale;
         public List<LookValueData> PlayerLook;
         [IgnoreDataMember]
         public bool NeedsSaleListMigration;
+    }
+
+    public class ReceptionistData
+    {
+        public int Tier;
+        public int Seed;
+        public double ShiftEnd;
     }
 
     public class LookValueData
@@ -79,6 +90,14 @@ namespace AdventurersGuild.Core
     {
         public int Level;
         public List<StallData> Stalls;
+    }
+
+    public class GuildSiteData
+    {
+        public int SiteId;
+        public GuildSiteKind Kind;
+        public bool Building;
+        public double BuildStartDay;
     }
 
     public class StallData
@@ -139,6 +158,7 @@ namespace AdventurersGuild.Core
         public int Seed;
         public bool ForSale;
         public bool IsShop;
+        public bool GuildBuilt;
         public Trade Trade;
         public int Owed;
         public List<StockData> ShopStock;
@@ -298,7 +318,10 @@ namespace AdventurersGuild.Core
         // 32: adventurer Memories (MemoryBook); older saves load empty books.
         // 33: per-case display stalls (SaveData.Cases); older saves return old Shop units to Stock, clear Shop uses to Crown,
         //     and start built cases at level 1 with empty stalls.
-        public const int Version = 33;
+        // 34: guild building sites on the esplanade (SaveData.GuildSites); older saves load none.
+        // 35: guild-built homes and shops on plots (HomeData.GuildBuilt, ownerless in-progress builds and resale shops); older saves load GuildBuilt false.
+        // 36: receptionist shifts (SaveData.Receptionists); older saves with ReceptionistDismissed false get one tier 0 shift from load time, true gets none.
+        public const int Version = 36;
         static readonly CellRect OldReception = new CellRect(-6, -4, 6, 4);
         static readonly CellRect OldClassRoom = new CellRect(-14, -4, -6, 4);
         static readonly CellRect OldBossOffice = new CellRect(6, -4, 13, 2);
@@ -439,6 +462,25 @@ namespace AdventurersGuild.Core
                             u.Use = ResourceUse.Crown;
                 data.Cases = null;
             }
+            if (data.Version < 34) data.GuildSites = null;
+            if (data.Version < 35)
+                foreach (var h in data.Homes ?? new List<HomeData>())
+                    if (h != null) h.GuildBuilt = false;
+            if (data.Version < 36)
+            {
+                data.Receptionists = new List<ReceptionistData>();
+                if (!data.ReceptionistDismissed)
+                {
+                    double dayTime = double.IsNaN(data.DayTime) ? 0 : Math.Clamp(data.DayTime, 0, Guild.DaySeconds * 0.99);
+                    double loadHours = data.Day <= 0 ? 0 : (data.Day - 1) * 24 + dayTime / Guild.HourSeconds;
+                    data.Receptionists.Add(new ReceptionistData
+                    {
+                        Tier = 0,
+                        Seed = StableHash($"{data.MarketSeed}/receptionist"),
+                        ShiftEnd = loadHours + Guild.ReceptionistShiftHours,
+                    });
+                }
+            }
             data.Version = Version;
             return data;
         }
@@ -509,7 +551,13 @@ namespace AdventurersGuild.Core
                 Relations = new List<RelationData>(),
                 Couples = new List<CoupleData>(),
                 Deeds = g.Deeds.ConvertAll(d => new DeedData { Kind = d.Kind, Rank = d.Rank, Text = d.Text }),
-                Day = g.Day, DayTime = g.DayTime, ReceptionistDismissed = g.ReceptionistDismissed, Policy = g.Policy,
+                Day = g.Day, DayTime = g.DayTime, ReceptionistDismissed = !g.ReceptionistHired, Policy = g.Policy,
+                Receptionists = g.Receptionists.Select(r => new ReceptionistData
+                {
+                    Tier = r.Tier,
+                    Seed = r.Seed,
+                    ShiftEnd = r.ShiftEnd,
+                }).ToList(),
                 ShopkeeperHired = g.ShopkeeperHired,
                 Stock = Of(g.Stock),
                 MarketSeed = g.Seed, PlotPrice = g.PlotPrice,
@@ -522,7 +570,7 @@ namespace AdventurersGuild.Core
                 {
                     Owner = h.Owner == null ? -1 : g.Adventurers.IndexOf(h.Owner),
                     Plot = h.Plot, Stage = h.Stage, Building = h.Building, BuildStartDay = h.BuildStartDay, Seed = h.Seed, ForSale = h.ForSale,
-                    IsShop = h.IsShop, Trade = h.IsShop ? h.Trade : Trade.Apothecary, Owed = h.IsShop ? h.Owed : 0, ShopStock = h.IsShop ? Of(h.ShopStock) : null,
+                    IsShop = h.IsShop, GuildBuilt = h.GuildBuilt, Trade = h.IsShop ? h.Trade : Trade.Apothecary, Owed = h.IsShop ? h.Owed : 0, ShopStock = h.IsShop ? Of(h.ShopStock) : null,
                     Chest = !h.IsShop ? Of(h.Chest) : null,
                     ShopForSale = h.IsShop ? Of(h.ShopForSale) : null,
                     Weapons = h.Weapons.ConvertAll(Of),
@@ -548,6 +596,13 @@ namespace AdventurersGuild.Core
                 }),
                 Uses = g.Uses.Select(p => new UseData { Id = p.Key, Use = p.Value }).OrderBy(u => u.Id, StringComparer.Ordinal).ToList(),
                 BusinessPlots = g.BusinessPlots.OrderBy(id => id).ToArray(),
+                GuildSites = g.Sites.Values.OrderBy(s => s.SiteId).Select(s => new GuildSiteData
+                {
+                    SiteId = s.SiteId,
+                    Kind = s.Kind,
+                    Building = s.Building,
+                    BuildStartDay = s.BuildStartDay,
+                }).ToList(),
                 DungeonDanger = g.DungeonDanger.OrderBy(p => p.Key).Select(p => new DangerData { Rank = p.Key, Multiplier = p.Value }).ToList(),
                 WeatherToday = g.WeatherToday == null ? null : new WeatherData
                 {
@@ -661,7 +716,6 @@ namespace AdventurersGuild.Core
             // A clock the save cannot back (only a hand-edited one) is pulled into the day; an unknown policy is the cautious one.
             g.Day = Math.Max(0, d.Day);
             g.DayTime = double.IsNaN(d.DayTime) ? 0 : Math.Clamp(d.DayTime, 0, Guild.DaySeconds * 0.99);
-            g.ReceptionistDismissed = d.ReceptionistDismissed;
             g.ShopkeeperHired = (d.ShopkeeperHired ?? false) && g.BuiltCount(Building.ShopCounter) > 0;
             g.Policy = Enum.IsDefined(typeof(ReceptionPolicy), d.Policy) ? d.Policy : ReceptionPolicy.Cautious;
             foreach (var s in d.Storage ?? new List<WeaponData>()) g.Storage.Add(Of(s));
@@ -679,6 +733,13 @@ namespace AdventurersGuild.Core
                     g.SetCouple(g.Adventurers[c.A], g.Adventurers[c.B]);
             g.Rank = (Rank)Math.Clamp((int)d.GuildRank, (int)Rank.F, (int)Rank.S);
             g.Earn(Math.Max(0, d.Reputation)); // also catches up a rank the reputation already earned
+            foreach (var r in d.Receptionists ?? new List<ReceptionistData>())
+            {
+                if (r == null || double.IsNaN(r.ShiftEnd) || double.IsInfinity(r.ShiftEnd)) continue;
+                if (g.Receptionists.Count >= g.MaxWindows) break;
+                int tier = Math.Clamp(r.Tier, Guild.MinReceptionistTier, g.MaxReceptionistTier);
+                g.RestoreReceptionist(new ReceptionistShift(tier, r.Seed, r.ShiftEnd));
+            }
             foreach (var deed in d.Deeds ?? new List<DeedData>())
                 if (deed != null && deed.Text != null && Enum.IsDefined(typeof(DeedKind), deed.Kind))
                     g.Deeds.Add(new Deed { Kind = deed.Kind, Rank = (Rank)Math.Clamp((int)deed.Rank, 0, (int)Rank.S), Text = deed.Text });
@@ -758,11 +819,47 @@ namespace AdventurersGuild.Core
             if (d.BusinessPlots != null)
                 foreach (int id in d.BusinessPlots)
                     if (id >= 0) g.SetPlotUse(id, true);
+            foreach (var s in d.GuildSites ?? new List<GuildSiteData>())
+            {
+                if (s == null || s.SiteId < 0 || !Enum.IsDefined(typeof(GuildSiteKind), s.Kind) || g.Sites.ContainsKey(s.SiteId))
+                    continue;
+                double buildStartDay = s.Building
+                    ? (double.IsNaN(s.BuildStartDay) || double.IsInfinity(s.BuildStartDay) || s.BuildStartDay <= 0 ? g.GameDays : s.BuildStartDay)
+                    : 0;
+                g.Sites[s.SiteId] = new GuildSiteState
+                {
+                    SiteId = s.SiteId,
+                    Kind = s.Kind,
+                    Building = s.Building,
+                    BuildStartDay = buildStartDay,
+                };
+                if (s.SiteId + 1 > g.SiteCount)
+                    g.SetSiteCount(s.SiteId + 1);
+            }
             foreach (var h in d.Homes ?? new List<HomeData>())
             {
                 if (h == null || h.Plot < 0 || !Enum.IsDefined(typeof(HomeStage), h.Stage) || g.PlotTaken(h.Plot)) continue;
                 if (h.ForSale && h.Owner < 0)
-                    g.Homes.Add(new Home { Owner = null, Plot = h.Plot, Stage = h.Stage, Building = false, Seed = h.Seed, ForSale = true });
+                    g.Homes.Add(new Home
+                    {
+                        Owner = null, Plot = h.Plot,
+                        Stage = h.IsShop ? HomeStage.Plot : h.Stage,
+                        Building = false, Seed = h.Seed,
+                        ForSale = true, IsShop = h.IsShop,
+                        GuildBuilt = h.GuildBuilt,
+                    });
+                else if (!h.ForSale && h.Owner < 0 && h.Building)
+                {
+                    double buildStartDay = double.IsNaN(h.BuildStartDay) || double.IsInfinity(h.BuildStartDay) || h.BuildStartDay <= 0 ? g.GameDays : h.BuildStartDay;
+                    g.Homes.Add(new Home
+                    {
+                        Owner = null, Plot = h.Plot,
+                        Stage = h.IsShop ? HomeStage.Plot : h.Stage,
+                        Building = true, BuildStartDay = buildStartDay,
+                        Seed = h.Seed, ForSale = false,
+                        IsShop = h.IsShop, GuildBuilt = h.GuildBuilt,
+                    });
+                }
                 else if (!h.ForSale && h.Owner >= 0 && h.Owner < g.Adventurers.Count)
                 {
                     var owner = g.Adventurers[h.Owner];
@@ -778,6 +875,7 @@ namespace AdventurersGuild.Core
                         Building = building,
                         BuildStartDay = buildStartDay,
                         Seed = h.Seed, IsShop = h.IsShop,
+                        GuildBuilt = h.GuildBuilt,
                         Trade = h.IsShop ? (Enum.IsDefined(typeof(Trade), h.Trade) ? h.Trade : Guild.TradeOf(owner.Name)) : Trade.Apothecary,
                         Owed = h.IsShop ? Math.Max(0, h.Owed) : 0,
                     };
@@ -804,7 +902,7 @@ namespace AdventurersGuild.Core
             }
             if (d.Version < 21 || d.NeedsSaleListMigration)
                 foreach (var home in g.Homes)
-                    if (home.IsShop) g.RefillSaleList(home);
+                    if (home.IsShop && home.Owner != null) g.RefillSaleList(home);
             foreach (var dd in d.DungeonDanger ?? new List<DangerData>())
                 if (dd != null && Enum.IsDefined(typeof(Rank), dd.Rank) && !double.IsNaN(dd.Multiplier) && dd.Multiplier >= 1.0)
                     g.DungeonDanger[dd.Rank] = Math.Min(Guild.MaxDungeonDanger, dd.Multiplier);

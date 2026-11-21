@@ -88,7 +88,7 @@ public class InterfaceGalleryTests : GuildSceneFixture
             string p = $"{w}_";
             PutBossAt(AtCounter);
             yield return null;
-            if ((bool)typeof(GuildBootstrap).GetField("partyClosed", Any).GetValue(Game))
+            if (Game.PartyClosed)
             { Call("OpenPartyNote"); yield return Shot(p + "20_nota_grupo"); Call("ClosePartyNote"); }
             else Debug.Log("[QA] interfaz: no party waiting");
 
@@ -229,6 +229,31 @@ public class CreatorPreviewGalleryTests : GuildSceneFixture
         typeof(GuildBootstrap).GetMethod("ReturnFromCreator", Any).Invoke(Game, null);
         yield return null;
         Assert.IsTrue(GameObject.Find("CreadorEscenario") == null, "leaving the creator removes its stage");
+    }
+
+    [UnityTest]
+    public IEnumerator CreatedCharacterIsSeenInThirdPerson()
+    {
+        Directory.CreateDirectory(Folder);
+        var look = new AdventurersGuild.Core.CharacterLook { Name = "Prueba", Female = true, Values = new System.Collections.Generic.Dictionary<string, int>() };
+        look.Set("height", 20);
+        look.Set("hair_color", 7);
+        Game.Guild.PlayerLook = look;
+        typeof(GuildBootstrap).GetMethod("SpawnPlayerBody", Any).Invoke(Game, null);
+        var figure = (AdventurerFigure)Field("playerFigure").GetValue(Game);
+        Assert.IsNotNull(figure, "a made character gets a body");
+        Assert.IsFalse(figure.Visible, "first person hides it");
+        Field("thirdPerson").SetValue(Game, true);
+        figure.Show(true);
+        yield return new WaitForSecondsRealtime(0.5f);
+        typeof(GuildBootstrap).GetMethod("LateUpdate", Any).Invoke(Game, null); // a coroutine resumes after Update put the camera back at the eye
+        var cam = ((Transform)Field("cam").GetValue(Game)).GetComponent<Camera>();
+        Assert.Greater(Vector3.Distance(cam.transform.position, figure.transform.position), 0.5f, "third person puts the camera off the body");
+        Grab(cam, "jugador_tercera_persona");
+
+        Game.Guild.PlayerLook = null;
+        typeof(GuildBootstrap).GetMethod("SpawnPlayerBody", Any).Invoke(Game, null);
+        Assert.IsNull(Field("playerFigure").GetValue(Game) as AdventurerFigure, "no character, no body");
     }
 
     static FieldInfo Field(string name) => typeof(GuildBootstrap).GetField(name, Any);

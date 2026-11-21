@@ -32,7 +32,8 @@ public partial class GuildBootstrap
 
     void AdvanceDay(float seconds, Mission keep = null)
     {
-        var dawn = guild.Advance(seconds, rng, ContractName, keep ?? (party.Count > 0 ? partyMission : PreparedOuting?.Mission), GatherName);
+        Mission keepMission = keep ?? (party.Count > 0 ? partyMission : BossMissionRequest?.Mission ?? PreparedOuting?.Mission);
+        var dawn = guild.Advance(seconds, rng, ContractName, keepMission, GatherName);
         if (guild.Capacity > lastCapacity) { SummonUpToCapacity(); RefreshTown(); } // the newcomer gets its tent pitch at once, not at the next town check
         if (dawn != null)
         {
@@ -45,8 +46,6 @@ public partial class GuildBootstrap
             int dungeons = dawn.Posted.Count(m => m.IsDungeon), night = dawn.Posted.Count(m => m.Night);
             string line = $"Amanece el día {dawn.Day}: la Corona trae {dawn.Posted.Count} contratos ({dawn.Posted.Count - dungeons} encargos, {dungeons} mazmorras; {night} nocturnos)";
             if (dawn.Expired > 0) line += $" · vencieron {dawn.Expired} sin cumplir ({dawn.Reputation} de reputación)";
-            if (dawn.Wage > 0) line += $" · jornal de la recepcionista: {Currency.Format(dawn.Wage)}";
-            if (dawn.ReceptionistQuit) line += " · la recepcionista se fue: la caja no alcanzaba para su jornal";
             if (dawn.ShopkeeperWage > 0) line += $" · jornal del tendero: {Currency.Format(dawn.ShopkeeperWage)}";
             if (dawn.ShopkeeperQuit) line += " · el tendero se fue: la caja no alcanzaba para su jornal";
             if (dawn.MerchantUnits > 0) line += $" · el mercader ambulante les compró a los aventureros {dawn.MerchantUnits} recursos por {Currency.Format(dawn.MerchantPaid)}";
@@ -66,7 +65,11 @@ public partial class GuildBootstrap
             }
             if (dawn.NewSeason && dawn.Day > 1) Log($"Empieza {DisplayText.Of(guild.Season)} del año {guild.Year}");
             LogBuilt();
-            if (dawn.ReceptionistQuit) ForgetReview();
+            foreach (var site in dawn.SitesBuilt)
+            {
+                Log($"Terminó la obra: {SiteKindName(site.Kind)} en el solar {site.SiteId + 1}", LogTab.Town);
+                townMapDirty = true;
+            }
             if (receptionist) receptionist.Show(guild.ReceptionistHired);
             Save();
         }
@@ -109,9 +112,28 @@ public partial class GuildBootstrap
     // ---------- The receptionist ----------
 
     const int ReceptionistSeed = 1777;
+    static readonly string[] ReceptionistProcessLines =
+    {
+        "A ver ese contrato...",
+        "Un momento, reviso el registro...",
+        "Ya casi...",
+    };
+    const float ReceptionistMidBubbleFraction = 0.45f;
+    const float ReceptionistLateBubbleFraction = 0.8f;
+    const float ReceptionistBubbleSeconds = 3.5f;
+    const float ReceptionistBarWidth = 84f;
+    const float ReceptionistBarHeight = 8f;
+    const float ReceptionistBarGap = 6f;
+    const float ReceptionistBarBorder = 1f;
+    const float ReceptionistBubbleBarGap = 4f;
+    static readonly Color ReceptionistBarBgColor = new Color(0.08f, 0.06f, 0.04f, 0.85f);
+    static readonly Color ReceptionistBarFillColor = new Color(0.92f, 0.74f, 0.28f, 0.95f);
+
     AdventurerFigure receptionist;
-    bool reviewed;     // she has looked at the closed request
-    string heldReason; // why she holds it for the Boss; null when she is not holding it
+    int activeReceptionistSeed = -1;
+    string receptionistBubbleText;
+    float receptionistBubbleUntil;
+    static Texture2D receptionistBarBgTex, receptionistBarFillTex;
 
     void CreateReceptionist()
     {
@@ -120,15 +142,168 @@ public partial class GuildBootstrap
         receptionist = AdventurerFigure.CreateStaff(go.transform, Attire.Receptionist, ReceptionistSeed, "Recepcionista");
         receptionist.FaceNow(180);
         receptionist.Show(guild.ReceptionistHired);
+        activeReceptionistSeed = guild.ReceptionistHired ? guild.Receptionists[0].Seed : -1;
+    }
+
+    void ShowReceptionistBubble(string line, float duration = ReceptionistBubbleSeconds)
+    {
+        if (string.IsNullOrEmpty(line)) return;
+        receptionistBubbleText = line;
+        receptionistBubbleUntil = Time.time + duration;
+    }
+
+    void ClearReceptionistBubble()
+    {
+        receptionistBubbleText = null;
+        receptionistBubbleUntil = 0f;
+    }
+
+    void ResetReceptionistState()
+    {
+        activeReceptionistSeed = -1;
+        ClearReceptionistBubble();
+    }
+
+    CounterRequest ActiveProcessingRequest(int windowIndex)
+    {
+        for (int i = 0; i < counterRequests.Count; i++)
+        {
+            var r = counterRequests[i];
+            if (r.State == CounterRequestState.Processing && r.WindowIndex == windowIndex)
+                return r;
+        }
+        return null;
+    }
+
+    CounterRequest FirstQueuedMissionRequest()
+    {
+        for (int i = 0; i < counterRequests.Count; i++)
+        {
+            var r = counterRequests[i];
+            if (r.Kind != CounterRequestKind.Plot && r.State == CounterRequestState.Queued && r.Party.Count > 0)
+                return r;
+        }
+        return null;
+    }
+
+    void ReleaseProcessingRequests()
+    {
+        for (int i = 0; i < counterRequests.Count; i++)
+        {
+            var r = counterRequests[i];
+            if (r.State != CounterRequestState.Processing) continue;
+            r.State = CounterRequestState.Queued;
+            r.WindowIndex = -1;
+            r.ProcessTimer = 0f;
+            r.ProcessTotal = 0f;
+            r.BubbleStep = 0;
+        }
     }
 
     void TickReceptionist()
     {
+        bool hired = guild.ReceptionistHired;
+        if (!hired)
+        {
+            if (receptionist && receptionist.Visible) receptionist.Show(false);
+            ReleaseProcessingRequests();
+            ForgetReview();
+            ClearReceptionistBubble();
+            activeReceptionistSeed = -1;
+            return;
+        }
+
+        var shift = guild.Receptionists[0];
+        if (shift.Seed != activeReceptionistSeed)
+        {
+            ReleaseProcessingRequests();
+            ClearReceptionistBubble();
+            activeReceptionistSeed = shift.Seed;
+        }
+        if (receptionist && !receptionist.Visible) receptionist.Show(true);
+
         // She looks at the Boss when he comes to the front of the counter, and out over the hall otherwise.
         var p = player.transform.position;
         var spot = GuildHall.ReceptionistSpot;
         var face = AtCounter && p.z < GuildHall.Counter.z ? p : new Vector3(spot.x, 1, GuildHall.CurrentPlan.Reception.Rect.ZMin);
         receptionist.Tick(Time.deltaTime, face, false);
+
+        // Step 1: while the Boss is at the counter, requests are for him and the receptionist does not act.
+        if (AtCounter)
+        {
+            if (ActiveProcessingRequest(0) != null)
+            {
+                ReleaseProcessingRequests();
+                ClearReceptionistBubble();
+            }
+            return;
+        }
+
+        var processing = ActiveProcessingRequest(0);
+        if (processing == null)
+        {
+            var next = FirstQueuedMissionRequest();
+            if (next == null) return;
+            next.State = CounterRequestState.Processing;
+            next.WindowIndex = 0;
+            next.ProcessTimer = 0f;
+            next.ProcessTotal = (float)Guild.ProcessSeconds(shift.Tier);
+            next.BubbleStep = 1;
+            ShowReceptionistBubble(ReceptionistProcessLines[0]);
+            receptionist.Gesture();
+            return;
+        }
+
+        processing.ProcessTimer += Time.deltaTime;
+        float progress = processing.ProcessTotal > 0f ? processing.ProcessTimer / processing.ProcessTotal : 1f;
+        if (processing.BubbleStep == 1 && progress >= ReceptionistMidBubbleFraction)
+        {
+            processing.BubbleStep = 2;
+            ShowReceptionistBubble(ReceptionistProcessLines[1]);
+        }
+        else if (processing.BubbleStep == 2 && progress >= ReceptionistLateBubbleFraction)
+        {
+            processing.BubbleStep = 3;
+            ShowReceptionistBubble(ReceptionistProcessLines[2]);
+        }
+
+        if (processing.ProcessTimer >= processing.ProcessTotal)
+            Review(processing);
+    }
+
+    void DrawReceptionistOverlay(Camera view, float bubbleWidth)
+    {
+        if (!receptionist || !receptionist.Visible) return;
+        var processing = ActiveProcessingRequest(0);
+        bool hasBubble = !string.IsNullOrEmpty(receptionistBubbleText) && Time.time <= receptionistBubbleUntil;
+        if (processing == null && !hasBubble) return;
+
+        Vector3 p = view.WorldToScreenPoint(receptionist.TagTop);
+        if (p.z <= 0f || p.z > 25f) return;
+
+        float baseY = Screen.height - p.y;
+        if (processing != null && processing.ProcessTotal > 0f)
+        {
+            float progress = Mathf.Clamp01(processing.ProcessTimer / processing.ProcessTotal);
+            float barX = p.x - ReceptionistBarWidth * 0.5f;
+            float barY = baseY - ReceptionistBarHeight - ReceptionistBarGap;
+            GUI.DrawTexture(new Rect(barX, barY, ReceptionistBarWidth, ReceptionistBarHeight),
+                SolidTex(ref receptionistBarBgTex, ReceptionistBarBgColor));
+            float innerW = Mathf.Max(0f, (ReceptionistBarWidth - ReceptionistBarBorder * 2f) * progress);
+            float innerH = Mathf.Max(0f, ReceptionistBarHeight - ReceptionistBarBorder * 2f);
+            if (innerW > 0f)
+            {
+                GUI.DrawTexture(new Rect(barX + ReceptionistBarBorder, barY + ReceptionistBarBorder, innerW, innerH),
+                    SolidTex(ref receptionistBarFillTex, ReceptionistBarFillColor));
+            }
+            baseY = barY - ReceptionistBubbleBarGap;
+        }
+
+        if (hasBubble)
+        {
+            float height = bubble.CalcHeight(new GUIContent(receptionistBubbleText), bubbleWidth);
+            GUI.Label(new Rect(p.x - bubbleWidth * 0.5f, baseY - height, bubbleWidth, height), receptionistBubbleText, bubble);
+        }
     }
 
     void ReceptionKeys(Keyboard keyboard)
@@ -145,11 +320,33 @@ public partial class GuildBootstrap
 
     void ToggleReceptionist()
     {
-        guild.ReceptionistDismissed = !guild.ReceptionistDismissed;
-        Log(guild.ReceptionistHired ? $"La recepcionista vuelve al mostrador (jornal de {Currency.Format(Guild.ReceptionistWage)} al amanecer)"
-            : "Despediste a la recepcionista: las solicitudes esperan al Jefe");
+        if (guild.ReceptionistHired)
+        {
+            guild.DismissReceptionist(guild.Receptionists.Count - 1);
+            Log(guild.ReceptionistHired
+                ? "Despediste a una recepcionista"
+                : "Despediste a la recepcionista: las solicitudes esperan al Jefe");
+        }
+        else if (guild.HireReceptionist(0, rng))
+        {
+            Log($"Contrataste una recepcionista por {Currency.Format(Guild.ReceptionistPrice(0))} (turno de {Guild.ReceptionistShiftHours:0} h)");
+        }
+        else
+        {
+            Log($"No se pudo contratar recepcionista ({Currency.Format(Guild.ReceptionistPrice(0))})");
+        }
         if (receptionist) receptionist.Show(guild.ReceptionistHired);
-        ForgetReview();
+        ReleaseProcessingRequests();
+        ClearReceptionistBubble();
+        if (!guild.ReceptionistHired)
+        {
+            ForgetReview();
+            activeReceptionistSeed = -1;
+        }
+        else
+        {
+            activeReceptionistSeed = guild.Receptionists[0].Seed;
+        }
         Save();
     }
 
@@ -167,39 +364,55 @@ public partial class GuildBootstrap
         Save();
     }
 
+    // Returns any held requests to Queued so they are reviewed again under the new policy or wait for the Boss.
     void ForgetReview()
     {
-        reviewed = false;
-        heldReason = null;
+        for (int i = 0; i < counterRequests.Count; i++)
+        {
+            var r = counterRequests[i];
+            if (r.Kind == CounterRequestKind.Plot || r.State != CounterRequestState.HeldForBoss) continue;
+            r.State = CounterRequestState.Queued;
+            r.HeldReason = null;
+            r.WindowIndex = -1;
+            r.ProcessTimer = 0f;
+            r.ProcessTotal = 0f;
+            r.BubbleStep = 0;
+        }
     }
 
-    // A closed request with the Boss away: she approves it under her policy, or holds it for him with her reasons.
-    void Review()
+    // A closed request finished processing with the Boss away: she approves it under her policy, or holds it for him with her reasons.
+    void Review(CounterRequest req)
     {
-        reviewed = true;
-        var verdict = guild.Review(party.ConvertAll(n => n.Data), partyMission, partyEstimate);
+        if (req == null || req.Party.Count == 0 || req.Mission == null) return;
+        req.WindowIndex = -1;
+        req.ProcessTimer = 0f;
+        req.ProcessTotal = 0f;
+        req.BubbleStep = 0;
+        var verdict = guild.Review(req.Party.ConvertAll(n => n.Data), req.Mission, req.Estimate);
         string why = guild.Policy == ReceptionPolicy.BossOnly ? "su orden es dejarle todo al Jefe"
-            : $"estima dificultad {DisplayText.Difficulty(partyEstimate)}; "
-              + (verdict.Below != null ? $"{verdict.Below.Name} está por debajo del rango {partyMission.Rank}" : $"todos son de rango {partyMission.Rank} o más");
+            : $"estima dificultad {DisplayText.Difficulty(req.Estimate)}; "
+              + (verdict.Below != null ? $"{verdict.Below.Name} está por debajo del rango {req.Mission.Rank}" : $"todos son de rango {req.Mission.Rank} o más");
         receptionist.Gesture();
         if (verdict.Approve)
         {
-            Log($"Recepcionista ({PolicyNames[(int)guild.Policy]}): aprueba el grupo de {party.Count} a {partyMission.Name} — {why}");
-            Approve(false);
+            Log($"Recepcionista ({PolicyNames[(int)guild.Policy]}): aprueba el grupo de {req.Party.Count} a {req.Mission.Name} — {why}");
+            Approve(req, false);
         }
         else
         {
-            heldReason = why;
+            req.State = CounterRequestState.HeldForBoss;
+            req.HeldReason = why;
             Log($"Recepcionista ({PolicyNames[(int)guild.Policy]}): guarda la solicitud para el Jefe — {why}");
         }
     }
 
     // The request ran out of time while she held it: she turns it down, saying why.
-    void ReceptionistRejects()
+    void ReceptionistRejects(CounterRequest req)
     {
-        Log($"Recepcionista ({PolicyNames[(int)guild.Policy]}): rechaza el grupo de {party.Count} a {partyMission.Name} — {heldReason}; el Jefe no vino");
+        if (req == null || req.Party.Count == 0 || req.Mission == null) return;
+        Log($"Recepcionista ({PolicyNames[(int)guild.Policy]}): rechaza el grupo de {req.Party.Count} a {req.Mission.Name} — {req.HeldReason}; el Jefe no vino");
         receptionist.Gesture();
-        DisbandParty("la recepcionista lo rechazó al vencer el plazo", refused: true);
+        DisbandParty(req, "la recepcionista lo rechazó al vencer el plazo", refused: true);
     }
 
     // ---------- Light ----------

@@ -1,0 +1,498 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+[Serializable]
+public sealed class HairSpringConfig
+{
+    public float scale = 1f;
+    public HairSpringGroupConfig[] groups;
+}
+
+[Serializable]
+public sealed class HairSpringGroupConfig
+{
+    public float stiffness;
+    public float gravityPower;
+    public Vector3 gravityDir;
+    public float drag;
+    public float hitRadius;
+    public string[] roots;
+}
+
+public enum HairZone
+{
+    Bangs,
+    Sides,
+    Back,
+    Locks,
+}
+
+// VRMSpringBone-style Verlet hair physics driven in LateUpdate after body posing.
+public sealed class HairSpring : MonoBehaviour
+{
+    public const float LeafTail = 0.07f;
+    public const float MaxStep = 1f / 30f;
+    public const float TeleportDistance = 0.5f;
+    public const float SimulateDistance = 20f;
+
+    const float HeadRadius = 0.100f;
+    const float HeadUpOffset = 0.10f;
+    const float HeadBackOffset = 0.013f;
+    const float NeckRadius = 0.050f;
+    const float NeckUpOffset = 0.028f;
+    const float UpperChestCenterRadius = 0.100f;
+    const float UpperChestSideRadius = 0.070f;
+    const float UpperChestSideOffset = 0.05f;
+    const float UpperChestUpOffset = 0.06f;
+    const float UpperChestBackOffset = 0.03f;
+    const float SpineRadius = 0.120f;
+    const float UpperArmRadius = 0.050f;
+    const float MinVectorSqrLength = 1e-12f;
+    const float BackOffset = 0.02f;
+    const float ChinDrop = 0.04f;
+    const float BangsForward = 0.03f;
+
+    static readonly float[] UpperArmFractions = { 0f, 0.4f, 0.8f };
+
+    struct GroupData
+    {
+        public float stiffness;
+        public float gravityPower;
+        public Vector3 gravityDir;
+        public float drag;
+        public float hitRadius;
+    }
+
+    struct ChainRootData
+    {
+        public Transform transform;
+        public HairZone zone;
+    }
+
+    struct JointData
+    {
+        public Transform transform;
+        public Transform parent;
+        public Quaternion initialLocalRotation;
+        public Vector3 boneAxis;
+        public float length;
+        public Vector3 prevTail;
+        public Vector3 currentTail;
+        public int groupIndex;
+        public int rootIndex;
+    }
+
+    struct SphereColliderData
+    {
+        public Transform bone;
+        public Vector3 localOffset;
+        public float radius;
+    }
+
+    GroupData[] groups;
+    ChainRootData[] chainRoots;
+    JointData[] joints;
+    Dictionary<Transform, HairZone> rootZones;
+    SphereColliderData[] colliders;
+    Vector3[] colliderCenters;
+
+    Renderer hairRenderer;
+    Transform trackedHead;
+    Vector3 lastHeadPosition;
+    float fitScale = 1f;
+    bool initialized;
+    bool needsReset;
+    bool resetOnSkipDone;
+
+    public void Init(
+        HairSpringGroupConfig[] groupConfigs,
+        float scale,
+        IReadOnlyList<Transform> roots,
+        Transform bodyRoot,
+        Transform head,
+        Transform neck = null,
+        Transform upperChest = null,
+        Transform spine = null,
+        Transform leftUpperArm = null,
+        Transform rightUpperArm = null,
+        Transform leftLowerArm = null,
+        Transform rightLowerArm = null,
+        bool enableColliders = true)
+    {
+        hairRenderer = GetComponent<Renderer>();
+        trackedHead = head != null ? head : (bodyRoot != null ? bodyRoot : transform);
+
+        fitScale = scale > 0f ? scale : 1f;
+        BuildGroupsAndJoints(groupConfigs, fitScale, roots, bodyRoot, head);
+
+        if (enableColliders && bodyRoot != null)
+            BuildColliders(fitScale, bodyRoot, head, neck, upperChest, spine, leftUpperArm, rightUpperArm, leftLowerArm, rightLowerArm);
+        else
+            colliders = Array.Empty<SphereColliderData>();
+
+        colliderCenters = colliders.Length > 0 ? new Vector3[colliders.Length] : Array.Empty<Vector3>();
+
+        initialized = joints.Length > 0;
+        ResetPose();
+        needsReset = true;
+    }
+
+    public HairZone ZoneOf(Transform root) =>
+        root != null && rootZones != null && rootZones.TryGetValue(root, out var zone) ? zone : HairZone.Sides;
+
+    public void SetZoneScales(float bangs, float sides, float back, float locks)
+    {
+        if (chainRoots == null || joints == null) return;
+
+        for (int i = 0; i < chainRoots.Length; i++)
+        {
+            var root = chainRoots[i].transform;
+            if (root != null)
+                root.localScale = Vector3.one * ScaleForZone(chainRoots[i].zone, bangs, sides, back, locks);
+        }
+
+        for (int i = 0; i < joints.Length; i++)
+        {
+            ref JointData joint = ref joints[i];
+            var j = joint.transform;
+            if (j == null) continue;
+            if (j.childCount > 0)
+            {
+                joint.length = Vector3.Distance(j.position, j.GetChild(0).position);
+            }
+            else
+            {
+                float zoneScale = ScaleForZone(chainRoots[joint.rootIndex].zone, bangs, sides, back, locks);
+                joint.length = LeafTail * fitScale * zoneScale;
+            }
+        }
+
+        ResetPose();
+    }
+
+    public void ResetPose()
+    {
+        if (joints == null) return;
+        for (int i = 0; i < joints.Length; i++)
+        {
+            var j = joints[i].transform;
+            if (j == null) continue;
+            j.localRotation = joints[i].initialLocalRotation;
+            Vector3 restDir = j.rotation * joints[i].boneAxis;
+            Vector3 tail = j.position + restDir * joints[i].length;
+            joints[i].prevTail = tail;
+            joints[i].currentTail = tail;
+        }
+        lastHeadPosition = trackedHead != null ? trackedHead.position : transform.position;
+        needsReset = false;
+        resetOnSkipDone = false;
+    }
+
+    public void Simulate(float dt)
+    {
+        if (!initialized || dt <= 0f) return;
+
+        Vector3 headPos = trackedHead != null ? trackedHead.position : transform.position;
+        if (needsReset || (headPos - lastHeadPosition).sqrMagnitude > TeleportDistance * TeleportDistance)
+        {
+            ResetPose();
+            return;
+        }
+        lastHeadPosition = headPos;
+        resetOnSkipDone = false;
+
+        for (int i = 0; i < colliders.Length; i++)
+        {
+            var bone = colliders[i].bone;
+            colliderCenters[i] = bone != null ? bone.TransformPoint(colliders[i].localOffset) : Vector3.zero;
+        }
+
+        for (int i = 0; i < joints.Length; i++)
+        {
+            ref JointData joint = ref joints[i];
+            if (joint.transform == null) continue;
+
+            GroupData group = groups[joint.groupIndex];
+            Quaternion parentRotation = joint.parent != null ? joint.parent.rotation : Quaternion.identity;
+            Quaternion restRotation = parentRotation * joint.initialLocalRotation;
+            Vector3 restDir = restRotation * joint.boneAxis;
+            Vector3 jointPos = joint.transform.position;
+
+            Vector3 nextTail = joint.currentTail
+                + (joint.currentTail - joint.prevTail) * (1f - group.drag)
+                + restDir * (group.stiffness * dt)
+                + group.gravityDir * (group.gravityPower * dt);
+
+            nextTail = ConstrainLength(jointPos, nextTail, restDir, joint.length);
+
+            for (int c = 0; c < colliders.Length; c++)
+            {
+                if (colliders[c].bone == null) continue;
+                float combinedRadius = colliders[c].radius + group.hitRadius;
+                Vector3 diff = nextTail - colliderCenters[c];
+                float sqrDist = diff.sqrMagnitude;
+                if (sqrDist < combinedRadius * combinedRadius)
+                {
+                    Vector3 normal = sqrDist > MinVectorSqrLength ? diff / Mathf.Sqrt(sqrDist) : Vector3.up;
+                    nextTail = colliderCenters[c] + normal * combinedRadius;
+                    nextTail = ConstrainLength(jointPos, nextTail, restDir, joint.length);
+                }
+            }
+
+            joint.prevTail = joint.currentTail;
+            joint.currentTail = nextTail;
+            joint.transform.rotation = Quaternion.FromToRotation(restDir, nextTail - jointPos) * restRotation;
+        }
+    }
+
+    void LateUpdate()
+    {
+        if (!initialized) return;
+        if (hairRenderer != null && !hairRenderer.isVisible)
+        {
+            MarkSkipped();
+            return;
+        }
+
+        var cam = Camera.main;
+        if (cam != null)
+        {
+            Vector3 headPos = trackedHead != null ? trackedHead.position : transform.position;
+            if ((cam.transform.position - headPos).sqrMagnitude > SimulateDistance * SimulateDistance)
+            {
+                MarkSkipped();
+                return;
+            }
+        }
+
+        float dt = Time.deltaTime;
+        if (dt > MaxStep) dt = MaxStep;
+        Simulate(dt);
+    }
+
+    void MarkSkipped()
+    {
+        needsReset = true;
+        if (resetOnSkipDone) return;
+        for (int i = 0; i < joints.Length; i++)
+        {
+            if (joints[i].transform != null)
+                joints[i].transform.localRotation = joints[i].initialLocalRotation;
+        }
+        resetOnSkipDone = true;
+    }
+
+    static Vector3 ConstrainLength(Vector3 origin, Vector3 point, Vector3 fallbackDir, float length)
+    {
+        Vector3 delta = point - origin;
+        float sqrMag = delta.sqrMagnitude;
+        Vector3 dir = sqrMag > MinVectorSqrLength ? delta / Mathf.Sqrt(sqrMag) : fallbackDir;
+        return origin + dir * length;
+    }
+
+    void BuildGroupsAndJoints(HairSpringGroupConfig[] groupConfigs, float scale, IReadOnlyList<Transform> roots, Transform bodyRoot, Transform head)
+    {
+        if (groupConfigs == null || groupConfigs.Length == 0 || roots == null || roots.Count == 0)
+        {
+            groups = Array.Empty<GroupData>();
+            chainRoots = Array.Empty<ChainRootData>();
+            joints = Array.Empty<JointData>();
+            rootZones = null;
+            return;
+        }
+
+        Transform frame = bodyRoot != null ? bodyRoot : (head != null ? head : transform);
+        Vector3 frameUp = frame.up;
+        Vector3 frameForward = frame.forward;
+        Vector3 headPos = head != null ? head.position : frame.position;
+
+        var groupList = new List<GroupData>(groupConfigs.Length);
+        var rootList = new List<ChainRootData>();
+        var jointList = new List<JointData>();
+        var zoneMap = new Dictionary<Transform, HairZone>();
+        var visited = new HashSet<Transform>();
+
+        for (int g = 0; g < groupConfigs.Length; g++)
+        {
+            var cfg = groupConfigs[g];
+            if (cfg == null || cfg.roots == null || cfg.roots.Length == 0) continue;
+
+            int groupIndex = groupList.Count;
+            groupList.Add(new GroupData
+            {
+                stiffness = cfg.stiffness,
+                gravityPower = cfg.gravityPower,
+                gravityDir = cfg.gravityDir,
+                drag = cfg.drag,
+                hitRadius = cfg.hitRadius,
+            });
+
+            for (int r = 0; r < cfg.roots.Length; r++)
+            {
+                var root = FindRoot(roots, cfg.roots[r]);
+                if (root == null) continue;
+
+                int rootStart = jointList.Count;
+                int rootIndex = rootList.Count;
+                CollectChain(root, groupIndex, rootIndex, scale, jointList, visited);
+                if (jointList.Count == rootStart) continue;
+
+                var lastJoint = jointList[jointList.Count - 1];
+                Vector3 tipPos = lastJoint.transform.position + (lastJoint.transform.rotation * lastJoint.boneAxis) * lastJoint.length;
+                HairZone zone = ClassifyZone(root.position, tipPos, headPos, frameUp, frameForward);
+                rootList.Add(new ChainRootData { transform = root, zone = zone });
+                zoneMap[root] = zone;
+            }
+        }
+
+        groups = groupList.ToArray();
+        chainRoots = rootList.ToArray();
+        joints = jointList.ToArray();
+        rootZones = zoneMap;
+    }
+
+    static HairZone ClassifyZone(Vector3 rootPos, Vector3 tipPos, Vector3 headPos, Vector3 up, Vector3 forward)
+    {
+        float rootForward = Vector3.Dot(rootPos - headPos, forward);
+        if (rootForward < -BackOffset)
+            return HairZone.Back;
+
+        float tipUp = Vector3.Dot(tipPos - headPos, up);
+        if (tipUp < -ChinDrop)
+            return HairZone.Locks;
+
+        if (rootForward > BangsForward)
+            return HairZone.Bangs;
+
+        return HairZone.Sides;
+    }
+
+    static float ScaleForZone(HairZone zone, float bangs, float sides, float back, float locks) => zone switch
+    {
+        HairZone.Bangs => bangs,
+        HairZone.Sides => sides,
+        HairZone.Back => back,
+        HairZone.Locks => locks,
+        _ => 1f,
+    };
+
+    static Transform FindRoot(IReadOnlyList<Transform> roots, string rootName)
+    {
+        if (string.IsNullOrEmpty(rootName)) return null;
+        for (int i = 0; i < roots.Count; i++)
+        {
+            var t = roots[i];
+            if (t != null && string.Equals(t.name, rootName, StringComparison.Ordinal))
+                return t;
+        }
+        return null;
+    }
+
+    static void CollectChain(Transform current, int groupIndex, int rootIndex, float scale, List<JointData> jointList, HashSet<Transform> visited)
+    {
+        if (current == null || !visited.Add(current)) return;
+
+        Vector3 boneAxis;
+        float length;
+        if (current.childCount > 0)
+        {
+            var child = current.GetChild(0);
+            Vector3 localPos = child.localPosition;
+            boneAxis = localPos.sqrMagnitude > MinVectorSqrLength ? localPos.normalized : Vector3.down;
+            length = Vector3.Distance(current.position, child.position);
+        }
+        else
+        {
+            Vector3 worldDir = Vector3.down;
+            if (current.parent != null)
+            {
+                Vector3 fromParent = current.position - current.parent.position;
+                if (fromParent.sqrMagnitude > MinVectorSqrLength)
+                    worldDir = fromParent.normalized;
+            }
+            Vector3 localDir = Quaternion.Inverse(current.rotation) * worldDir;
+            boneAxis = localDir.sqrMagnitude > MinVectorSqrLength ? localDir.normalized : Vector3.down;
+            length = LeafTail * scale;
+        }
+
+        jointList.Add(new JointData
+        {
+            transform = current,
+            parent = current.parent,
+            initialLocalRotation = current.localRotation,
+            boneAxis = boneAxis,
+            length = length,
+            groupIndex = groupIndex,
+            rootIndex = rootIndex,
+        });
+
+        for (int i = 0; i < current.childCount; i++)
+            CollectChain(current.GetChild(i), groupIndex, rootIndex, scale, jointList, visited);
+    }
+
+    void BuildColliders(
+        float fitScale,
+        Transform bodyRoot,
+        Transform head,
+        Transform neck,
+        Transform upperChest,
+        Transform spine,
+        Transform leftUpperArm,
+        Transform rightUpperArm,
+        Transform leftLowerArm,
+        Transform rightLowerArm)
+    {
+        // shortcut: assumes an upright body at Init so bodyRoot axes convert cleanly to each bone's local space.
+        Vector3 right = bodyRoot.right;
+        Vector3 up = bodyRoot.up;
+        Vector3 back = -bodyRoot.forward;
+
+        var list = new List<SphereColliderData>(12);
+
+        if (head != null)
+            AddOffsetCollider(list, head, (up * HeadUpOffset + back * HeadBackOffset) * fitScale, HeadRadius * fitScale);
+
+        if (neck != null)
+            AddOffsetCollider(list, neck, up * (NeckUpOffset * fitScale), NeckRadius * fitScale);
+
+        if (upperChest != null)
+        {
+            AddOffsetCollider(list, upperChest, Vector3.zero, UpperChestCenterRadius * fitScale);
+            AddOffsetCollider(list, upperChest, (-right * UpperChestSideOffset + up * UpperChestUpOffset + back * UpperChestBackOffset) * fitScale, UpperChestSideRadius * fitScale);
+            AddOffsetCollider(list, upperChest, (right * UpperChestSideOffset + up * UpperChestUpOffset + back * UpperChestBackOffset) * fitScale, UpperChestSideRadius * fitScale);
+        }
+
+        if (spine != null)
+            AddOffsetCollider(list, spine, Vector3.zero, SpineRadius * fitScale);
+
+        AddArmColliders(list, leftUpperArm, leftLowerArm, fitScale);
+        AddArmColliders(list, rightUpperArm, rightLowerArm, fitScale);
+
+        colliders = list.ToArray();
+    }
+
+    static void AddOffsetCollider(List<SphereColliderData> list, Transform bone, Vector3 worldOffset, float radius)
+    {
+        list.Add(new SphereColliderData
+        {
+            bone = bone,
+            localOffset = worldOffset.sqrMagnitude > 0f ? bone.InverseTransformVector(worldOffset) : Vector3.zero,
+            radius = radius,
+        });
+    }
+
+    static void AddArmColliders(List<SphereColliderData> list, Transform upperArm, Transform lowerArm, float fitScale)
+    {
+        if (upperArm == null) return;
+        float radius = UpperArmRadius * fitScale;
+        if (lowerArm == null)
+        {
+            AddOffsetCollider(list, upperArm, Vector3.zero, radius);
+            return;
+        }
+        Vector3 armSpan = lowerArm.position - upperArm.position;
+        for (int i = 0; i < UpperArmFractions.Length; i++)
+            AddOffsetCollider(list, upperArm, armSpan * UpperArmFractions[i], radius);
+    }
+}

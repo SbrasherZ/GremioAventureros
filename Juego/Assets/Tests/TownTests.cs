@@ -142,7 +142,7 @@ namespace AdventurersGuild.Core.Tests
             int expected = (int)(3 * g.PriceToday(gel) * Guild.MerchantPrice) + (int)(1 * g.PriceToday(pelt) * Guild.MerchantPrice);
             Assert.AreEqual((4, expected), (dawn.MerchantUnits, dawn.MerchantPaid));
             Assert.AreEqual(before + expected, ana.Copper + iris.Copper);
-            Assert.AreEqual(till - dawn.Wage, g.Copper, "the till pays nothing for it");
+            Assert.AreEqual(till, g.Copper, "the till pays nothing for it");
             Assert.IsTrue(ana.Pack.Count == 0 && iris.Pack.Count == 0, "nothing piles up");
         }
 

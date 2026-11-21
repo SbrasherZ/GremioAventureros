@@ -423,7 +423,7 @@ namespace AdventurersGuild.Core.Tests
         {
             var rng = new Random(1);
             static string Name(Rank r, bool d, bool n) => "M";
-            var g = new Guild { Copper = Guild.ShopCounterCost + Guild.ShopkeeperWage + 10, ReceptionistDismissed = true };
+            var g = new Guild { Copper = Guild.ShopCounterCost + Guild.ShopkeeperWage + 10 };
             Assert.IsTrue(g.Build(Building.ShopCounter));
             Assert.IsTrue(g.HireShopkeeper());
 

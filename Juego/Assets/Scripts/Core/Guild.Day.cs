@@ -19,11 +19,10 @@ namespace AdventurersGuild.Core
         public bool NewSeason;
         public readonly List<Mission> Posted = new List<Mission>(); // the Crown's batch for the day, already on the board
         public int Expired, Reputation;  // contracts left unfinished past their last day, and the reputation they cost
-        public int Wage;                 // paid to the receptionist for the day that ended (0: none)
-        public bool ReceptionistQuit;    // the till could not pay her and she left
         public int ShopkeeperWage;       // paid to the shopkeeper for the day that ended (0: none)
         public bool ShopkeeperQuit;      // the till could not pay him and he left
         public readonly List<Home> Built = new List<Home>(); // houses whose paid stage or upgrade finished
+        public readonly List<GuildSiteState> SitesBuilt = new List<GuildSiteState>(); // guild esplanade sites whose build finished
         public int MerchantUnits, MerchantPaid; // what the travelling merchant bought from the adventurers' own packs
         public int Crafted;  // units crafted by NPC shops at dawn
         public int Recycled; // weapons melted by smiths at dawn
@@ -103,6 +102,7 @@ namespace AdventurersGuild.Core
             DayTime += dt;
             if (DayTime < DaySeconds)
             {
+                ExpireReceptionists();
                 FinishBuilding(null);
                 return null;
             }
@@ -115,10 +115,8 @@ namespace AdventurersGuild.Core
             var dawn = new Dawn { Day = ++Day, NewSeason = CalendarRules.DayOfMonth(Day) == 1 };
             ResourceIncomeToday = TownIncomeToday = ShopIncomeToday = PaidForResourcesToday = WeaponsToMerchantToday = WeaponMerchantPaidToday = ResourcesToMerchantToday = ResourceMerchantPaidToday = WeaponsSoldToday = WeaponSalesToday = SaleTaxToday = 0;
             if (Day > 1)
-            {
-                PayReceptionist(dawn);
                 PayShopkeeper(dawn);
-            }
+            ExpireReceptionists();
             FinishBuilding(dawn);
             MerchantBuysPacks(dawn);
             foreach (var a in Adventurers)
@@ -129,7 +127,7 @@ namespace AdventurersGuild.Core
             RestockShop();
             MeltAtSmiths(dawn);
             CraftAtShops(dawn, rng);
-            foreach (var h in Homes) if (h.IsShop) RefillSaleList(h);
+            foreach (var h in Homes) if (h.IsShop && h.Owner != null) RefillSaleList(h);
             CollectShopRent(dawn);
             ExpireContracts(dawn, keep);
             PostContracts(dawn, rng, name, gatherName);
@@ -250,28 +248,7 @@ namespace AdventurersGuild.Core
         public bool SleepTime(Adventurer a) => a.ViewerId == null && (Hour - BedHour(a) + 24) % 24 < SleepLength(a);
 
         // ---- The receptionist ---------------------------------------------------------------------------------------------
-        // shortcut: placeholder daily wage (the draft's 80c), paid at each dawn. Kept per in-game day when the day grew to 24 minutes.
-        public const int ReceptionistWage = 80;
-        public bool ReceptionistDismissed;      // saved this way round so older saves load with her at the counter
         public ReceptionPolicy Policy;
-
-        public bool ReceptionistHired => !ReceptionistDismissed;
-
-        // Paid at dawn for the day that ended. The till never goes into the red: if it cannot pay, she leaves.
-        void PayReceptionist(Dawn dawn)
-        {
-            if (ReceptionistDismissed) return;
-            if (Copper >= ReceptionistWage)
-            {
-                Copper -= ReceptionistWage;
-                dawn.Wage = ReceptionistWage;
-            }
-            else
-            {
-                ReceptionistDismissed = true;
-                dawn.ReceptionistQuit = true;
-            }
-        }
 
         // ---- The shopkeeper -----------------------------------------------------------------------------------------------
         // shortcut: placeholder daily wage, paid at each dawn.

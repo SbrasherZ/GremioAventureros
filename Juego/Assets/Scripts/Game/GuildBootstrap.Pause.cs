@@ -154,6 +154,7 @@ public partial class GuildBootstrap
     {
         if (showPause) return;
         showPause = true;
+        CloseCounterModeImmediate();
         pausePage = PausePage.Main;
         tutorialPage = 0;
         Paused = true;

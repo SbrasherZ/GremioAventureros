@@ -75,6 +75,7 @@ public static class GuildHall
     public static Rect PlanBounds { get; private set; }
     public static Vector3 Circle { get; private set; }
     public static Vector3 Display { get; private set; }
+    public static Vector3 StorageSpot { get; private set; } // middle of the storage room: E there opens the guild's storage
     public static Vector3 Counter { get; private set; }
     public static Vector3 ReceptionistSpot { get; private set; }
     public static Vector3 QueueCenter { get; private set; }
@@ -1250,9 +1251,11 @@ public static class GuildHall
 
         // Storage: bookcases as shelves along walls, crates and barrels, wall torch, chandelier
         var storage = CurrentPlan.Rooms.FirstOrDefault(r => r.Kind == RoomKind.Storage);
+        StorageSpot = Display; // no storage room: the pedestal stays the way in
         if (storage != null)
         {
             var sInner = InnerRect(storage.Rect);
+            StorageSpot = new Vector3(sInner.center.x, 0f, sInner.center.y);
             Put(FurnitureType.Bookcase, sInner.xMin + 1.05f, sInner.yMax, 0f);
             Put(FurnitureType.Bookcase, sInner.xMax - 1.15f, sInner.yMax, 0f);
             Put(FurnitureType.Crate, sInner.xMin + 0.6f, sInner.yMin + 1.05f, -90f);

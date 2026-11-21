@@ -1,0 +1,493 @@
+using System.Collections.Generic;
+using AdventurersGuild.Core;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+// Counter mode for the Boss ("ponerse al mostrador"): smooth move to behind the counter east of the receptionist,
+// locked position/camera with free cursor, and an inline parchment bar showing the current request, queue and actions.
+public partial class GuildBootstrap
+{
+    const float CounterMoveDuration = 0.5f;
+    const float CounterSpotOffsetX = 1.7f;
+    const float CounterSpotOffsetZ = 1.15f;
+    const float CounterStandingY = 1.1f;
+    const float CounterTargetYaw = 180f;
+    const float CounterTargetPitch = 8f;
+    const float CounterPlayerRadius = 0.5f;
+    const float CounterReceptionistMinDist = 0.8f;
+    const float CounterSpotSearchStep = 0.25f;
+    const float CounterTeleportThreshold = 0.25f;
+    const float CounterBarMaxWidth = 960f;
+    const float CounterBarBottomMargin = 14f;
+    const float CounterBarColumnGap = 14f;
+    const float CounterQueueWidth = 220f;
+    const float CounterActionsWidth = 170f;
+    const int CounterQueuePreviewLimit = 5;
+
+    enum CounterTransition { None, Entering, Exiting }
+
+    bool counterMode;
+    CounterTransition counterTransition;
+    float counterMoveElapsed;
+    Vector3 counterStartPos, counterTargetPos, counterReturnPos, prevCounterControlledPos;
+    float counterStartYaw, counterTargetYaw, counterReturnYaw;
+    float counterStartPitch, counterTargetPitch, counterReturnPitch;
+
+    GUIStyle counterHeadingStyle, counterSubStyle;
+    int counterStylesVersion = -1;
+
+    public bool InCounterMode => CounterModeActive;
+    bool CounterModeActive => counterMode && counterTransition != CounterTransition.Exiting;
+
+    bool AtCounterFront =>
+        player && AtCounter && player.transform.position.z < GuildHall.Counter.z && Facing(GuildHall.Counter);
+
+    bool CanEnterCounterMode() =>
+        !counterMode && !building && !NearGate()
+        && !AtStorage && !AtShopCounter && !AtBossChair && !AtMissionBoard && NearbyDisplayCase() < 0
+        && NearbyShop() == null && NearbyFreePlotSign() == null && NearbyOpenHouseDoor(out _) == null
+        && inspectedNpc == null
+        && AtCounterFront;
+
+    Vector3 FindCounterBehindSpot()
+    {
+        var ideal = new Vector3(
+            GuildHall.Counter.x + CounterSpotOffsetX,
+            CounterStandingY,
+            GuildHall.Counter.z + CounterSpotOffsetZ);
+        if (IsCounterSpotClear(ideal.x, ideal.z))
+            return ideal;
+
+        var reception = GuildHall.CurrentPlan?.Reception;
+        if (reception == null) return ideal;
+        var inner = GuildHall.InnerRect(reception.Rect);
+        float xMin = inner.xMin + CounterPlayerRadius;
+        float xMax = inner.xMax - CounterPlayerRadius;
+        float zMin = Mathf.Max(GuildHall.Counter.z + CounterPlayerRadius, inner.yMin + CounterPlayerRadius);
+        float zMax = inner.yMax - CounterPlayerRadius;
+
+        Vector3 best = ideal;
+        float bestDistSq = float.MaxValue;
+        for (float z = zMin; z <= zMax + 0.001f; z += CounterSpotSearchStep)
+        {
+            for (float x = xMin; x <= xMax + 0.001f; x += CounterSpotSearchStep)
+            {
+                if (!IsCounterSpotClear(x, z)) continue;
+                float dx = x - ideal.x, dz = z - ideal.z;
+                float d2 = dx * dx + dz * dz;
+                if (d2 < bestDistSq)
+                {
+                    bestDistSq = d2;
+                    best = new Vector3(x, CounterStandingY, z);
+                }
+            }
+        }
+        return best;
+    }
+
+    bool IsCounterSpotClear(float x, float z)
+    {
+        var reception = GuildHall.CurrentPlan?.Reception;
+        if (reception != null)
+        {
+            var inner = GuildHall.InnerRect(reception.Rect);
+            if (x < inner.xMin + CounterPlayerRadius || x > inner.xMax - CounterPlayerRadius
+                || z < inner.yMin + CounterPlayerRadius || z > inner.yMax - CounterPlayerRadius)
+                return false;
+        }
+        if (z <= GuildHall.Counter.z) return false;
+
+        var foot = Rect.MinMaxRect(
+            x - CounterPlayerRadius, z - CounterPlayerRadius,
+            x + CounterPlayerRadius, z + CounterPlayerRadius);
+        foreach (var r in hallTaken)
+            if (r.Overlaps(foot)) return false;
+        foreach (var p in placed)
+            if (Catalog[p.entry].model != FurnitureType.Rug && Furniture.TakesFloor(Catalog[p.entry].model)
+                && Furniture.Footprint(p.piece).Overlaps(foot))
+                return false;
+
+        var rec = GuildHall.ReceptionistSpot;
+        float rx = x - rec.x, rz = z - rec.z;
+        if (rx * rx + rz * rz < CounterReceptionistMinDist * CounterReceptionistMinDist)
+            return false;
+
+        if (GuildHall.KeepClear != null && GuildHall.KeepClear.Length > 0)
+        {
+            bool inBehindClear = false;
+            foreach (var kc in GuildHall.KeepClear)
+            {
+                if (kc.yMax > GuildHall.Counter.z + 0.1f && kc.yMin >= GuildHall.Counter.z - 0.01f
+                    && foot.xMin >= kc.xMin - 0.01f && foot.xMax <= kc.xMax + 0.01f
+                    && foot.yMin >= kc.yMin - 0.01f && foot.yMax <= kc.yMax + 0.01f)
+                {
+                    inBehindClear = true;
+                    break;
+                }
+            }
+            if (!inBehindClear) return false;
+        }
+        return true;
+    }
+
+    void EnterCounterMode()
+    {
+        if (counterMode || !player) return;
+        counterMode = true;
+        counterTransition = CounterTransition.Entering;
+        counterMoveElapsed = 0f;
+        counterReturnPos = player.transform.position;
+        counterReturnYaw = player.transform.eulerAngles.y;
+        counterReturnPitch = pitch;
+
+        counterStartPos = counterReturnPos;
+        counterStartYaw = counterReturnYaw;
+        counterStartPitch = counterReturnPitch;
+        counterTargetPos = FindCounterBehindSpot();
+        counterTargetYaw = CounterTargetYaw;
+        counterTargetPitch = CounterTargetPitch;
+        prevCounterControlledPos = counterStartPos;
+
+        showReports = showWall = showTown = showLog = false;
+        inspectedNpc = null;
+        confirmingNewGame = false;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+    }
+
+    void BeginExitCounterMode()
+    {
+        if (!counterMode || counterTransition == CounterTransition.Exiting || !player) return;
+        CloseContractsMenu();
+        counterTransition = CounterTransition.Exiting;
+        counterMoveElapsed = 0f;
+        counterStartPos = player.transform.position;
+        counterStartYaw = player.transform.eulerAngles.y;
+        counterStartPitch = pitch;
+        counterTargetPos = counterReturnPos;
+        counterTargetYaw = counterReturnYaw;
+        counterTargetPitch = counterReturnPitch;
+        prevCounterControlledPos = counterStartPos;
+    }
+
+    public void CloseCounterModeImmediate()
+    {
+        if (!counterMode) return;
+        counterMode = false;
+        counterTransition = CounterTransition.None;
+        counterMoveElapsed = 0f;
+        CloseContractsMenu();
+        if (player) player.enabled = true;
+        if (!showPause && !showMainMenu && !showCreator)
+            Cursor.lockState = chatOpen ? CursorLockMode.None : CursorLockMode.Locked;
+    }
+
+    void TickCounterTransition()
+    {
+        if (!counterMode) return;
+        if (!player || showPause || Outing.Current != null)
+        {
+            CloseCounterModeImmediate();
+            return;
+        }
+        if (Vector3.Distance(player.transform.position, prevCounterControlledPos) > CounterTeleportThreshold)
+        {
+            CloseCounterModeImmediate();
+            return;
+        }
+
+        if (counterTransition != CounterTransition.None)
+        {
+            counterMoveElapsed += Time.deltaTime;
+            float rawT = Mathf.Clamp01(counterMoveElapsed / CounterMoveDuration);
+            float t = Mathf.SmoothStep(0f, 1f, rawT);
+            Vector3 pos = Vector3.Lerp(counterStartPos, counterTargetPos, t);
+            float yaw = Mathf.LerpAngle(counterStartYaw, counterTargetYaw, t);
+            pitch = Mathf.LerpAngle(counterStartPitch, counterTargetPitch, t);
+            ApplyCounterTransform(pos, yaw, pitch);
+
+            if (rawT >= 1f)
+            {
+                if (counterTransition == CounterTransition.Exiting)
+                {
+                    counterMode = false;
+                    counterTransition = CounterTransition.None;
+                    if (!showPause && !chatOpen && !showContractsMenu && !showOuting && !showLog && !ReturnSummaryOpen && !MapOpen)
+                        Cursor.lockState = CursorLockMode.Locked;
+                    return;
+                }
+                counterTransition = CounterTransition.None;
+            }
+        }
+        else
+        {
+            ApplyCounterTransform(counterTargetPos, counterTargetYaw, counterTargetPitch);
+        }
+
+        SyncCounterCursor();
+    }
+
+    void ApplyCounterTransform(Vector3 pos, float yaw, float camPitch)
+    {
+        player.enabled = false;
+        player.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f));
+        player.enabled = true;
+        if (cam) cam.localEulerAngles = new Vector3(camPitch, 0f, 0f);
+        prevCounterControlledPos = player.transform.position;
+    }
+
+    void SyncCounterCursor()
+    {
+        if (!CounterModeActive || showPause || showMainMenu || showCreator) return;
+        if (showOuting || showLog || chatOpen || ReturnSummaryOpen || MapOpen || showContractsMenu) return;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+    }
+
+    bool CounterModeOpen(Keyboard keyboard, Mouse mouse)
+    {
+        if (counterMode)
+        {
+            if (counterTransition == CounterTransition.Exiting)
+                return true;
+
+            if (keyboard.escapeKey.wasPressedThisFrame || keyboard.sKey.wasPressedThisFrame)
+            {
+                BeginExitCounterMode();
+                return true;
+            }
+            if (keyboard.cKey.wasPressedThisFrame && guild.SaleValue > 0)
+                SellResourcesToCrown();
+
+            var missionReq = BossMissionRequest;
+            var plotReq = ActivePlotRequest;
+            if (missionReq != null)
+            {
+                if (keyboard.eKey.wasPressedThisFrame) Approve(missionReq, true);
+                else if (keyboard.rKey.wasPressedThisFrame && CanWaitForOneMore(missionReq)) WaitForOneMore(missionReq);
+                else if (keyboard.qKey.wasPressedThisFrame) DisbandParty(missionReq, "rechazado por el Jefe", refused: true, rejected: true);
+            }
+            else if (plotReq != null)
+            {
+                if (keyboard.eKey.wasPressedThisFrame) SellAskedPlot(plotReq);
+                else if (keyboard.rKey.wasPressedThisFrame && !plotReq.PlotNoOtherLeft) AskAnotherPlot(plotReq);
+                else if (keyboard.qKey.wasPressedThisFrame) CancelPlotRequest(plotReq);
+            }
+            return true;
+        }
+
+        bool trigger = keyboard.eKey.wasPressedThisFrame || (mouse != null && mouse.leftButton.wasPressedThisFrame);
+        if (trigger && CanEnterCounterMode())
+        {
+            EnterCounterMode();
+            return true;
+        }
+        return false;
+    }
+
+    void EnsureCounterStyles()
+    {
+        if (counterHeadingStyle != null && counterStylesVersion == UiTheme.Version) return;
+        counterStylesVersion = UiTheme.Version;
+        Color ink = UiTheme.NoteTextColor;
+        Color mutedInk = Color.Lerp(ink, UiTheme.NoteBgColor, 0.35f);
+
+        counterHeadingStyle = new GUIStyle(UiTheme.NoteText)
+        {
+            fontStyle = FontStyle.Bold,
+        };
+        counterSubStyle = new GUIStyle(UiTheme.NoteText)
+        {
+            fontSize = UiTheme.SmallFontSize,
+        };
+        counterSubStyle.normal.textColor = counterSubStyle.hover.textColor =
+            counterSubStyle.active.textColor = counterSubStyle.focused.textColor = mutedInk;
+    }
+
+    void DrawCounterBar()
+    {
+        if (!CounterModeActive || showPause || showContractsMenu || showOuting || showLog || chatOpen || ReturnSummaryOpen || MapOpen)
+            return;
+        EnsureCounterStyles();
+
+        float s = UiTheme.Scale;
+        float width = Mathf.Min(Mathf.Round(CounterBarMaxWidth * s), Screen.width - 40f);
+        float bottomMargin = Mathf.Round(CounterBarBottomMargin * s);
+        float colGap = Mathf.Round(CounterBarColumnGap * s);
+        float queueW = Mathf.Round(CounterQueueWidth * s);
+        float actionsW = Mathf.Round(CounterActionsWidth * s);
+
+        bool approve = false, waitMore = false, reject = false;
+        bool sell = false, another = false, cancel = false;
+        bool openContracts = false, exitCounter = false;
+
+        GUILayout.BeginArea(new Rect((Screen.width - width) * 0.5f, 0f, width, Screen.height - bottomMargin));
+        GUILayout.BeginVertical();
+        GUILayout.FlexibleSpace();
+        GUILayout.BeginHorizontal(UiTheme.NoteBox, GUILayout.Width(width));
+
+        var missionReq = BossMissionRequest;
+        var plotReq = ActivePlotRequest;
+
+        GUILayout.BeginVertical(GUILayout.ExpandWidth(true));
+        if (missionReq != null && missionReq.Party.Count > 0 && missionReq.Mission != null)
+        {
+            DrawPartyRequestContent(missionReq, UiTheme.NoteTitle, counterHeadingStyle, UiTheme.NoteText, UiTheme.NoteButton,
+                out approve, out waitMore, out reject);
+        }
+        else if (plotReq != null && HasTerritory() && territory.PlotByPlanId(plotReq.PlotId) != null)
+        {
+            DrawPlotRequestContent(plotReq, UiTheme.NoteTitle, UiTheme.NoteText, UiTheme.NoteButton,
+                out sell, out another, out cancel);
+        }
+        else
+        {
+            GUILayout.Label("Mostrador", UiTheme.NoteTitle);
+            GUILayout.Space(Mathf.Round(4f * s));
+            GUILayout.Label("No hay nadie en el mostrador", UiTheme.NoteText);
+        }
+        GUILayout.EndVertical();
+
+        GUILayout.Space(colGap);
+
+        GUILayout.BeginVertical(GUILayout.Width(queueW));
+        DrawCounterQueueColumn(s, missionReq ?? plotReq);
+        GUILayout.EndVertical();
+
+        GUILayout.Space(colGap);
+
+        GUILayout.BeginVertical(GUILayout.Width(actionsW));
+        GUILayout.Label("Acciones", counterHeadingStyle);
+        GUILayout.Space(Mathf.Round(4f * s));
+        if (GUILayout.Button("Contratos", UiTheme.NoteButton))
+            openContracts = true;
+        GUILayout.Space(Mathf.Round(4f * s));
+        if (GUILayout.Button("Salir (Esc / S)", UiTheme.NoteButton))
+            exitCounter = true;
+        GUILayout.EndVertical();
+
+        GUILayout.EndHorizontal();
+        GUILayout.EndVertical();
+        GUILayout.EndArea();
+
+        if (approve && missionReq != null) Approve(missionReq, true);
+        else if (waitMore && missionReq != null) WaitForOneMore(missionReq);
+        else if (reject && missionReq != null) DisbandParty(missionReq, "rechazado por el Jefe", refused: true, rejected: true);
+        else if (sell && plotReq != null) SellAskedPlot(plotReq);
+        else if (another && plotReq != null) AskAnotherPlot(plotReq);
+        else if (cancel && plotReq != null) CancelPlotRequest(plotReq);
+        else if (openContracts) OpenContractsMenu();
+        else if (exitCounter) BeginExitCounterMode();
+    }
+
+    void DrawCounterQueueColumn(float s, CounterRequest shownReq)
+    {
+        var waiting = new List<AdventurerNpc>(counterRequests.Count + counterQueue.Count);
+        foreach (var req in counterRequests)
+        {
+            if (req == shownReq || req.Party.Count == 0) continue;
+            var leader = req.Party[0];
+            if (leader && leader.Data != null && leader.Visible && guild.Adventurers.Contains(leader.Data))
+                waiting.Add(leader);
+        }
+        foreach (var npc in counterQueue)
+            if (npc && npc.Data != null && npc.Visible && guild.Adventurers.Contains(npc.Data) && !waiting.Contains(npc))
+                waiting.Add(npc);
+
+        GUILayout.Label($"En cola ({waiting.Count})", counterHeadingStyle);
+        GUILayout.Space(Mathf.Round(4f * s));
+        if (waiting.Count == 0)
+        {
+            GUILayout.Label("Nadie esperando", counterSubStyle);
+            return;
+        }
+
+        int shown = Mathf.Min(waiting.Count, CounterQueuePreviewLimit);
+        for (int i = 0; i < shown; i++)
+            GUILayout.Label($"· {waiting[i].Data.Name}", UiTheme.NoteText);
+        if (waiting.Count > shown)
+            GUILayout.Label($"· y {waiting.Count - shown} más", counterSubStyle);
+    }
+
+    void DrawPartyRequestContent(CounterRequest req, GUIStyle titleStyle, GUIStyle headingStyle, GUIStyle textStyle, GUIStyle buttonStyle,
+        out bool approve, out bool waitMore, out bool reject)
+    {
+        approve = waitMore = reject = false;
+        if (req == null || req.Party.Count == 0 || req.Mission == null) return;
+        var mission = req.Mission;
+
+        GUILayout.Label(mission.IsDungeon ? "Solicitud de grupo" : "Solicitud de encargo", titleStyle);
+        GUILayout.Space(6f);
+        GUILayout.Label($"{req.Party[0].Data.Name}: «Quiero registrarme para {mission.Name}»", textStyle);
+        GUILayout.Space(4f);
+        string payText = mission.Personal
+            ? "paga nada, viaje personal"
+            : $"paga {Currency.Format(mission.Reward)} a repartir · al gremio le quedan {Currency.Format(guild.GuildShare(mission))}";
+        GUILayout.Label($"Misión: rango {mission.Rank} · {payText}", textStyle);
+        GUILayout.Space(4f);
+        if (mission.IsDungeon) GUILayout.Label("Grupo:", headingStyle);
+        foreach (var npc in req.Party)
+        {
+            var a = npc.Data;
+            GUILayout.Label($"  · {a.Name} · rango {a.Rank} · nv {a.Level} · {WeaponName(a)} · hambre {Mathf.RoundToInt((float)a.Hunger)} %", textStyle);
+        }
+        GUILayout.Space(4f);
+        double hours = req.Duration / Guild.HourSeconds;
+        int roundedHours = Mathf.Max(1, Mathf.RoundToInt((float)hours));
+        string durationText;
+        if (roundedHours < 24)
+            durationText = $"vuelven en unas {roundedHours} h";
+        else
+        {
+            int days = Mathf.Max(1, Mathf.RoundToInt((float)(hours / 24.0)));
+            durationText = days == 1 ? "vuelven en 1 día" : $"vuelven en {days} días";
+        }
+        GUILayout.Label($"Tiempo: {durationText}", textStyle);
+        GUILayout.Label($"Riesgo (tasación {Mathf.RoundToInt((float)(guild.Precision * 100))} %): éxito ~{Mathf.RoundToInt((float)(req.Risk.success * 100))} % · caer ~{Mathf.RoundToInt((float)(req.Risk.fall * 100))} % · morir ~{Mathf.RoundToInt((float)(req.Risk.death * 100))} %", textStyle);
+        if (req.HeldReason != null)
+        {
+            GUILayout.Space(4f);
+            GUILayout.Label($"Guardada por la recepcionista: {req.HeldReason}", textStyle);
+        }
+        GUILayout.Space(8f);
+
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button("Aprobar (E)", buttonStyle)) approve = true;
+        if (CanWaitForOneMore(req) && GUILayout.Button("Esperar a uno más (R)", buttonStyle)) waitMore = true;
+        if (GUILayout.Button("Rechazar (Q)", buttonStyle)) reject = true;
+        GUILayout.EndHorizontal();
+    }
+
+    void DrawPlotRequestContent(CounterRequest req, GUIStyle titleStyle, GUIStyle textStyle, GUIStyle buttonStyle,
+        out bool sell, out bool another, out bool cancel)
+    {
+        sell = another = cancel = false;
+        if (req == null || req.Party.Count == 0) return;
+        var asker = req.Party[0];
+        var plot = HasTerritory() ? territory.PlotByPlanId(req.PlotId) : null;
+        if (plot == null || asker == null) return;
+
+        var a = asker.Data;
+        var resale = guild.ResaleHome(req.PlotId);
+        int price = resale != null ? guild.ResalePrice(resale, plot.PriceFactor) : guild.PriceFor(plot.PriceFactor);
+        string kind = resale != null ? "casa en reventa" : "para casa";
+
+        GUILayout.Label("Solicitud de parcela", titleStyle);
+        GUILayout.Space(6f);
+        GUILayout.Label($"{a.Name} quiere la parcela {req.PlotId + 1} ({DisplayText.Of(plot.District)}, {kind}) por {Currency.Format(price)}. Tiene {Currency.Format(a.Copper)}.", textStyle);
+        if (req.PlotNoOtherLeft)
+        {
+            GUILayout.Space(4f);
+            GUILayout.Label("No puede pagar otra parcela libre", textStyle);
+        }
+        GUILayout.Space(8f);
+
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button("Vender (E)", buttonStyle)) sell = true;
+        GUI.enabled = !req.PlotNoOtherLeft;
+        if (GUILayout.Button("Que pida otra (R)", buttonStyle) && !req.PlotNoOtherLeft) another = true;
+        GUI.enabled = true;
+        if (GUILayout.Button("Cancelar (Q)", buttonStyle)) cancel = true;
+        GUILayout.EndHorizontal();
+    }
+}

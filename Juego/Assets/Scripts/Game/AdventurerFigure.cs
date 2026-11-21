@@ -39,6 +39,7 @@ public partial class AdventurerFigure : MonoBehaviour
 
     Transform model, body, hips, torso, head, flapFront, flapBack, tagRoot, standIn;
     HumanBody human;
+    HeavyArmour armour;
     Vector3 torsoFit = Vector3.one, torsoShift; // torsoShift: the shell centred on the body, which sits in front of the spine
     readonly Dictionary<string, Quaternion> restRel = new Dictionary<string, Quaternion>(System.StringComparer.Ordinal);
     readonly float[] armLengths = { ArmReach, ArmReach };
@@ -97,6 +98,29 @@ public partial class AdventurerFigure : MonoBehaviour
         f.nameTag = NameTag.Create(f.tagRoot, label, null, NameTag.StaffColor);
         return f;
     }
+
+    // The player's own character, as made in the character creator: its sliders, skin, hair and eye colours instead of a seed's.
+    public static AdventurerFigure CreatePlayer(Transform root, Attire attire, CharacterLook look, Color skin, Color hair, Color eyes)
+    {
+        var f = root.gameObject.AddComponent<AdventurerFigure>();
+        f.customLook = look;
+        f.customHair = hair;
+        f.customEyes = eyes;
+        f.Build(attire, SaveFormat.StableHash(look.Name ?? ""), skin, gender: look.Female ? Gender.Female : Gender.Male);
+        if (f.human != null)
+        {
+            var p = f.paint; // a worker's undyed linen reads as bare skin on a pale player
+            p.Shirt = PlayerShirt;
+            if (p.Sleeve.a > 0f) p.Sleeve = PlayerShirt;
+            f.human.SetOutfit(p);
+        }
+        return f;
+    }
+
+    CharacterLook customLook; // set by CreatePlayer before Build
+    Color customHair, customEyes;
+    PaintedOutfit paint;      // as the tailor left it, for CreatePlayer to recolour
+    static readonly Color PlayerShirt = new Color(0.2f, 0.3f, 0.55f); // the guild's blue
 
     // A goblin of the arena: green-skinned (or tinted by its element), short-legged and big-headed, holding its real weapons ready.
     // gear: 1 armoured, 2 agile, 4 cowardly, 8 brutish, 16 chief (what each adds is in Tailor.Goblin). eye: glowing eye colour, or yellow.
@@ -170,9 +194,20 @@ public partial class AdventurerFigure : MonoBehaviour
 
     void ApplyVisibility()
     {
-        if (model) model.gameObject.SetActive(shown && !simpleLod);
-        body.gameObject.SetActive(shown && !simpleLod);
-        tagRoot.gameObject.SetActive(shown && !simpleLod);
+        bool fullVisible = shown && !simpleLod;
+        if (armour != null)
+        {
+            if (!fullVisible) armour.SetClothActive(false);
+            armour.SetVisible(fullVisible);
+        }
+        if (model) model.gameObject.SetActive(fullVisible);
+        if (armour != null && fullVisible)
+        {
+            armour.SetClothActive(true);
+            armour.ResetCloth();
+        }
+        body.gameObject.SetActive(fullVisible);
+        tagRoot.gameObject.SetActive(fullVisible);
         if (standIn) standIn.gameObject.SetActive(shown && simpleLod);
     }
 
@@ -308,6 +343,7 @@ public partial class AdventurerFigure : MonoBehaviour
         Init();
         var look = Look.Of(attire, seed, gender);
         if (skin is Color s) look.Skin = s;
+        if (customLook != null) look.Hair = customHair;
         look.Gear = gear;
         look.Eye = eye;
         Height = look.Height;
@@ -332,7 +368,8 @@ public partial class AdventurerFigure : MonoBehaviour
                 : (seed & 1) == 1;
             model = Node("Modelo", transform, new Vector3(0, -RootHeight, 0));
             human = HumanBody.Create(model, female);
-            human.Apply(HumanBody.RandomLook(seed, female), look.Skin, look.Hair, HumanBody.RandomEyes(new System.Random(seed ^ EyeSeedSalt)));
+            human.Apply(customLook ?? HumanBody.RandomLook(seed, female), look.Skin, look.Hair,
+                customLook != null ? customEyes : HumanBody.RandomEyes(new System.Random(seed ^ EyeSeedSalt)));
             Height = human.Height;
             scale = Height / BaseHeight;
 
@@ -467,9 +504,17 @@ public partial class AdventurerFigure : MonoBehaviour
             }
         }
 
-        var t = new Tailor(look) { Vroid = human != null };
+        bool armoured = attire == Attire.Knight && human != null && !human.Female;
+        var t = new Tailor(look) { Vroid = human != null, Armoured = armoured };
         t.Dress(attire);
-        if (human != null) human.SetOutfit(t.Paint);
+        if (human != null)
+        {
+            paint = t.Paint;
+            human.SetOutfit(t.Paint);
+            human.SetHair(t.VroidHair == null ? null : customLook != null ? HumanBody.CreatorHairFor(customLook.Get("hair_style", 1)) : !human.Female && t.VroidHair == "coletas" ? "melena" : t.VroidHair); // the twin tails carry cat ears
+            human.SetAccessories(t.VroidHair == null ? null : customLook != null ? HeadAccessories.FromCreator(customLook) : HeadAccessories.DefaultsFor(human.HairStyle));
+        }
+        if (armoured) armour = HeavyArmour.Equip(human, seed);
         var hipsPart = Attach(t.Hips, hips);
         var torsoPart = Attach(t.Torso, torso);
         var headPart = Attach(t.Head, head);
@@ -531,6 +576,7 @@ public partial class AdventurerFigure : MonoBehaviour
         Pose(0, null);
         Pose(1, null);
         Tick(0, null, false);
+        if (armour != null) armour.ResetCloth();
     }
 
     static void RotateLimbDown(Transform upper, Transform lower, Vector3 down)

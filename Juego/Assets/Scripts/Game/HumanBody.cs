@@ -12,6 +12,11 @@ public sealed class HumanBody : MonoBehaviour
     const string FemaleModelPath = "Personajes/humano_f";
     const string MaleTexturePath = "Personajes/texturas_m";
     const string FemaleTexturePath = "Personajes/texturas_f";
+    const string HairPathFormat = "Personajes/pelo_{0}_{1}"; // style, m|f
+    const string HairTexturePathFormat = "Personajes/pelos/{0}";
+    const string HairSpringPathFormat = "Personajes/pelos/{0}/resortes_{1}"; // style, m|f
+    const string AccessoryPathFormat = "Personajes/adornos/adorno_{0}_{1}"; // id, m|f
+    const string AccessoryTexturePathFormat = "Personajes/adornos/{0}";
     const string ShaderResourcePath = "Personajes/AnimeToon";
     const string ShaderName = "Gremio/AnimeToon";
 
@@ -25,6 +30,10 @@ public sealed class HumanBody : MonoBehaviour
     public const float MaxNeckScale = 1.1f;
     public const float MinLimbScale = 0.94f;
     public const float MaxLimbScale = 1.06f;
+    public const float MinHairLength = 0.7f;
+    public const float MaxHairLength = 1.5f;
+    const int HairRandomMin = 30;
+    const int HairRandomMax = 70;
 
     public static readonly Color BaseSkinTone = new Color(0.98f, 0.86f, 0.78f, 1f);
 
@@ -68,11 +77,33 @@ public sealed class HumanBody : MonoBehaviour
         "arm_length", "arm_thickness",
         "leg_length", "hips", "thighs", "glutes",
         "face_round", "jaw_width", "chin_length", "eye_size", "nose_width",
+        "hair_bangs", "hair_sides", "hair_back", "hair_locks",
+    };
+
+    static readonly string[] CreatorHairMap =
+    {
+        "rapado",
+        "engominado",
+        "despeinado",
+        "media_melena",
+        "melena",
+        "lacio_largo",
+        "melena_larga",
+        "melena", // it has a high side tail
+        "coletas",
+        "rodetes",
+        "media_melena_larga", // shortcut: no braid model yet
+        "flequillo_largo",
+        "flequillo",
+        "alborotado",
+        "lacio_cintura",
+        "despeinado_largo",
     };
 
     static readonly int BaseMapId = Shader.PropertyToID("_BaseMap");
     static readonly int TintId = Shader.PropertyToID("_Tint");
     static readonly int CutoffId = Shader.PropertyToID("_Cutoff");
+    static readonly int CullId = Shader.PropertyToID("_Cull");
     static readonly int SrcBlendId = Shader.PropertyToID("_SrcBlend");
     static readonly int DstBlendId = Shader.PropertyToID("_DstBlend");
     static readonly int ZWriteId = Shader.PropertyToID("_ZWrite");
@@ -107,10 +138,27 @@ public sealed class HumanBody : MonoBehaviour
 
     float neutralFootHeight;
     float heightScale = 1f;
+    SkinnedMeshRenderer hairRenderer;
+    readonly List<Transform> hairBoneRoots = new List<Transform>();
+    readonly List<SkinnedMeshRenderer> accessoryRenderers = new List<SkinnedMeshRenderer>();
+    readonly List<Transform> accessoryBoneRoots = new List<Transform>();
+    readonly List<string> accessories = new List<string>();
+    readonly List<string> pendingAccessories = new List<string>();
+    System.Collections.ObjectModel.ReadOnlyCollection<string> readonlyAccessories;
+    string hairStyle = string.Empty;
+    Color hairTint = Color.white;
+    float hairBangsScale = 1f;
+    float hairSidesScale = 1f;
+    float hairBackScale = 1f;
+    float hairLocksScale = 1f;
+
+    public static string CreatorHairFor(int option) =>
+        option >= 0 && option < CreatorHairMap.Length ? CreatorHairMap[option] : null;
 
     public bool Female { get; private set; }
     public float Height => (Female ? FemaleBaseHeight : MaleBaseHeight) * heightScale;
     public int MissingBlendShapeCount => missingBlendShapes.Count;
+    public SkinnedMeshRenderer SkinRenderer => skinnedRenderer;
 
     public Transform Bone(string boneName) => bones.TryGetValue(boneName, out var bone) ? bone : null;
 
@@ -246,8 +294,9 @@ public sealed class HumanBody : MonoBehaviour
             mat.SetFloat(CutoffId, 0f);
             mat.renderQueue = 3000;
         }
-        else if (Contains(matName, "FaceBrow") || Contains(matName, "FaceEyelash") || Contains(matName, "FaceEyeline"))
+        else if (Contains(matName, "FaceBrow") || Contains(matName, "FaceEyelash") || Contains(matName, "FaceEyeline") || Contains(matName, "HAIR"))
         {
+            // VRoid blends the hair (queue 3000); a cutout keeps it sorted against helmets and hoods.
             mat.SetFloat(SrcBlendId, (float)BlendMode.One);
             mat.SetFloat(DstBlendId, (float)BlendMode.Zero);
             mat.SetFloat(ZWriteId, 1f);
@@ -269,7 +318,7 @@ public sealed class HumanBody : MonoBehaviour
     {
         if (Contains(matName, "SKIN") || Contains(matName, "Face_00"))
             return TintSlot.Skin;
-        if (Contains(matName, "FaceBrow") || Contains(matName, "FaceEyelash") || Contains(matName, "FaceEyeline"))
+        if (Contains(matName, "FaceBrow") || Contains(matName, "FaceEyelash") || Contains(matName, "FaceEyeline") || Contains(matName, "HAIR"))
             return TintSlot.Hair;
         if (Contains(matName, "EyeIris"))
             return TintSlot.Eyes;
@@ -316,7 +365,7 @@ public sealed class HumanBody : MonoBehaviour
     public void Apply(CharacterLook look, Color skin, Color hair, Color eyes)
     {
         // Creator ids ignored for now: face_long, cheekbones, eye_spacing, eye_tilt, brow_style, brow_height,
-        // nose_length, nose_height, lips_full, mouth_width, mouth_height, ear_size, hair_style, hair_color,
+        // nose_length, nose_height, lips_full, mouth_width, mouth_height, ear_size, hair_color,
         // hair_accessory, beard_style.
         ApplyPair(look, "weight", "Weight_Thin", "Weight_Heavy");
         ApplyPair(look, "shoulders", "Shoulders_Narrow", "Shoulders_Wide");
@@ -367,10 +416,17 @@ public sealed class HumanBody : MonoBehaviour
             1f);
         for (int i = 0; i < skinMaterials.Count; i++)
             skinMaterials[i].SetColor(TintId, skinTint);
+        hairTint = new Color(hair.r, hair.g, hair.b, 1f);
         for (int i = 0; i < hairMaterials.Count; i++)
-            hairMaterials[i].SetColor(TintId, new Color(hair.r, hair.g, hair.b, 1f));
+            hairMaterials[i].SetColor(TintId, hairTint);
         for (int i = 0; i < eyeMaterials.Count; i++)
             eyeMaterials[i].SetColor(TintId, new Color(eyes.r, eyes.g, eyes.b, 1f));
+
+        hairBangsScale = EvalScale(GetSlider(look, "hair_bangs"), MinHairLength, MaxHairLength);
+        hairSidesScale = EvalScale(GetSlider(look, "hair_sides"), MinHairLength, MaxHairLength);
+        hairBackScale = EvalScale(GetSlider(look, "hair_back"), MinHairLength, MaxHairLength);
+        hairLocksScale = EvalScale(GetSlider(look, "hair_locks"), MinHairLength, MaxHairLength);
+        ApplyHairZoneScales(hairRenderer);
     }
 
     public void SetOutfit(PaintedOutfit o)
@@ -394,6 +450,272 @@ public sealed class HumanBody : MonoBehaviour
             mat.SetFloat(WaistId, o.Waist);
             mat.SetFloat(NecklineId, o.Neckline);
         }
+    }
+
+    public SkinnedMeshRenderer HairRenderer => hairRenderer;
+    public string HairStyle => hairStyle;
+    public IReadOnlyList<string> Accessories => readonlyAccessories ??= accessories.AsReadOnly();
+
+    // VRoid hair (pelo_<style>_<m|f>.fbx, 100% on Head), rebound to this body's bones by name; null or empty: none.
+    public void SetHair(string style)
+    {
+        if (style == null) style = string.Empty;
+        if (style == hairStyle) return;
+        hairStyle = style;
+        DestroyAttachment(hairRenderer, hairMaterials);
+        hairRenderer = null;
+        DestroyExtraBoneRoots(hairBoneRoots);
+        if (style.Length > 0) hairRenderer = CreateHair(style);
+        SetAccessories(accessories);
+    }
+
+    // VRoid head accessories (adornos/adorno_<id>_<m|f>.fbx), rebound by bone name and never tinted with the hair colour.
+    public void SetAccessories(IReadOnlyList<string> ids)
+    {
+        pendingAccessories.Clear();
+        if (ids != null)
+        {
+            for (int i = 0; i < ids.Count; i++)
+            {
+                string id = ids[i];
+                if (string.IsNullOrEmpty(id) || HeadAccessories.Find(id) == null) continue;
+                if (pendingAccessories.Contains(id) || !HeadAccessories.Fits(id, hairStyle)) continue;
+                pendingAccessories.Add(id);
+            }
+        }
+        if (ListsEqual(pendingAccessories, accessories)) return;
+
+        for (int i = 0; i < accessoryRenderers.Count; i++)
+            DestroyAttachment(accessoryRenderers[i], null);
+        accessoryRenderers.Clear();
+        DestroyExtraBoneRoots(accessoryBoneRoots);
+
+        accessories.Clear();
+        for (int i = 0; i < pendingAccessories.Count; i++)
+        {
+            string id = pendingAccessories[i];
+            accessories.Add(id);
+            var smr = CreateAccessory(id);
+            if (smr != null) accessoryRenderers.Add(smr);
+        }
+    }
+
+    SkinnedMeshRenderer CreateHair(string style)
+    {
+        string path = string.Format(HairPathFormat, style, Female ? "f" : "m");
+        var smr = InstantiateAndRebind(path, "hair", hairBoneRoots);
+        if (smr == null) return null;
+        AssignCutoutToonMaterials(smr, string.Format(HairTexturePathFormat, style), hairTint, hairMaterials);
+        AttachHairSpring(smr, style);
+        ApplyHairZoneScales(smr);
+        return smr;
+    }
+
+    SkinnedMeshRenderer CreateAccessory(string id)
+    {
+        string path = string.Format(AccessoryPathFormat, id, Female ? "f" : "m");
+        var smr = InstantiateAndRebind(path, "accessory", accessoryBoneRoots);
+        if (smr == null) return null;
+        AssignCutoutToonMaterials(smr, string.Format(AccessoryTexturePathFormat, id), Color.white, null);
+        return smr;
+    }
+
+    SkinnedMeshRenderer InstantiateAndRebind(string path, string kindLabel, List<Transform> extraBoneRoots)
+    {
+        var prefab = Resources.Load<GameObject>(path);
+        if (prefab == null)
+        {
+            Debug.LogWarning($"HumanBody: {kindLabel} model not found at '{path}'.");
+            return null;
+        }
+        var instance = Instantiate(prefab, transform);
+        instance.transform.localPosition = Vector3.zero;
+        instance.transform.localRotation = Quaternion.identity;
+        instance.transform.localScale = Vector3.one;
+        var smr = instance.GetComponentInChildren<SkinnedMeshRenderer>();
+        if (smr == null)
+        {
+            DestroyHairInstance(instance);
+            Debug.LogWarning($"HumanBody: no SkinnedMeshRenderer in '{path}'.");
+            return null;
+        }
+
+        var src = smr.bones;
+        var mapped = new Transform[src.Length];
+        for (int i = 0; i < src.Length; i++)
+        {
+            var bone = src[i];
+            if (bone == null) continue;
+            var bodyBone = Bone(bone.name);
+            if (bodyBone != null)
+            {
+                mapped[i] = bodyBone;
+            }
+            else
+            {
+                var parentBodyBone = bone.parent != null ? Bone(bone.parent.name) : null;
+                if (parentBodyBone != null)
+                {
+                    bone.SetParent(parentBodyBone, false);
+                    if (!extraBoneRoots.Contains(bone))
+                        extraBoneRoots.Add(bone);
+                }
+                mapped[i] = bone;
+            }
+        }
+        smr.bones = mapped;
+        smr.rootBone = (smr.rootBone != null ? Bone(smr.rootBone.name) : null) ?? Bone("Head");
+
+        // Same pose relative to this root as in the prefab (both FBX come out of the same export).
+        var rt = smr.transform;
+        Vector3 relPos = instance.transform.InverseTransformPoint(rt.position);
+        Quaternion relRot = Quaternion.Inverse(instance.transform.rotation) * rt.rotation;
+        Vector3 relScale = rt.localScale;
+        rt.SetParent(transform, false);
+        rt.localPosition = relPos;
+        rt.localRotation = relRot;
+        rt.localScale = relScale;
+        DestroyHairInstance(instance);
+        return smr;
+    }
+
+    void AssignCutoutToonMaterials(SkinnedMeshRenderer smr, string textureFolder, Color tint, List<Material> tintList)
+    {
+        var shader = Resources.Load<Shader>(ShaderResourcePath) ?? Shader.Find(ShaderName);
+        var textures = Resources.LoadAll<Texture2D>(textureFolder);
+        var mats = smr.sharedMaterials;
+        for (int i = 0; i < mats.Length; i++)
+        {
+            string matName = mats[i] != null ? mats[i].name : "HAIR";
+            var mat = new Material(shader) { name = $"{matName}_Toon" };
+            // Blender names each texture after the first material that uses it.
+            // shortcut: a material sharing another's texture takes the first one; match by UV image if a style shows the wrong strands.
+            Texture tex = textures.Length > 0 ? textures[0] : null;
+            foreach (var t in textures)
+                if (string.Equals(t.name, matName, StringComparison.OrdinalIgnoreCase)) tex = t;
+            if (tex != null) mat.SetTexture(BaseMapId, tex);
+            ConfigureMaterialPass(mat, "HAIR");
+            mat.SetFloat(CullId, (float)CullMode.Off); // VRoid hair cards are single faces drawn from both sides
+            mat.SetColor(TintId, tint);
+            ownedMaterials.Add(mat);
+            if (tintList != null) tintList.Add(mat);
+            mats[i] = mat;
+        }
+        smr.sharedMaterials = mats;
+        smr.updateWhenOffscreen = true;
+    }
+
+    void DestroyAttachment(SkinnedMeshRenderer smr, List<Material> tintList)
+    {
+        if (smr == null) return;
+        foreach (var mat in smr.sharedMaterials)
+        {
+            if (mat == null) continue;
+            if (tintList != null) tintList.Remove(mat);
+            ownedMaterials.Remove(mat);
+            DestroyHairInstance(mat);
+        }
+        DestroyHairInstance(smr.gameObject);
+    }
+
+    static void DestroyExtraBoneRoots(List<Transform> boneRoots)
+    {
+        for (int i = 0; i < boneRoots.Count; i++)
+        {
+            if (boneRoots[i] != null) DestroyHairInstance(boneRoots[i].gameObject);
+        }
+        boneRoots.Clear();
+    }
+
+    static bool ListsEqual(List<string> a, List<string> b)
+    {
+        if (a.Count != b.Count) return false;
+        for (int i = 0; i < a.Count; i++)
+        {
+            if (!string.Equals(a[i], b[i], StringComparison.Ordinal)) return false;
+        }
+        return true;
+    }
+
+    void ApplyHairZoneScales(SkinnedMeshRenderer smr)
+    {
+        if (smr == null) return;
+        var spring = smr.GetComponent<HairSpring>();
+        if (spring != null)
+            spring.SetZoneScales(hairBangsScale, hairSidesScale, hairBackScale, hairLocksScale);
+    }
+
+    void AttachHairSpring(SkinnedMeshRenderer smr, string style)
+    {
+        if (hairBoneRoots.Count == 0) return;
+        string springPath = string.Format(HairSpringPathFormat, style, Female ? "f" : "m");
+        var jsonAsset = Resources.Load<TextAsset>(springPath);
+        if (jsonAsset == null || string.IsNullOrEmpty(jsonAsset.text)) return;
+
+        var config = JsonUtility.FromJson<HairSpringConfig>(jsonAsset.text);
+        if (config == null || config.groups == null || config.groups.Length == 0) return;
+
+        var head = Bone("Head");
+        var foundRoots = new List<Transform>();
+        for (int g = 0; g < config.groups.Length; g++)
+        {
+            var group = config.groups[g];
+            if (group == null || group.roots == null) continue;
+            for (int r = 0; r < group.roots.Length; r++)
+            {
+                var root = FindHairRoot(group.roots[r], head);
+                if (root != null && !foundRoots.Contains(root))
+                    foundRoots.Add(root);
+            }
+        }
+        if (foundRoots.Count == 0) return;
+
+        float fitScale = config.scale > 0f ? config.scale : 1f;
+        var spring = smr.gameObject.AddComponent<HairSpring>();
+        spring.Init(
+            config.groups,
+            fitScale,
+            foundRoots,
+            transform,
+            head,
+            Bone("Neck"),
+            Bone("UpperChest"),
+            Bone("Spine"),
+            Bone("LeftUpperArm"),
+            Bone("RightUpperArm"),
+            Bone("LeftLowerArm"),
+            Bone("RightLowerArm"));
+    }
+
+    Transform FindHairRoot(string rootName, Transform head)
+    {
+        if (string.IsNullOrEmpty(rootName)) return null;
+        for (int i = 0; i < hairBoneRoots.Count; i++)
+        {
+            var root = hairBoneRoots[i];
+            if (root != null && string.Equals(root.name, rootName, StringComparison.Ordinal))
+                return root;
+        }
+        return head != null ? FindChildRecursive(head, rootName) : null;
+    }
+
+    static Transform FindChildRecursive(Transform parent, string targetName)
+    {
+        for (int i = 0; i < parent.childCount; i++)
+        {
+            var child = parent.GetChild(i);
+            if (string.Equals(child.name, targetName, StringComparison.Ordinal))
+                return child;
+            var found = FindChildRecursive(child, targetName);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    static void DestroyHairInstance(UnityEngine.Object go)
+    {
+        if (Application.isPlaying) Destroy(go);
+        else DestroyImmediate(go);
     }
 
     static readonly string[] ArmTokens = { "UpperArm", "LowerArm", "Hand", "Thumb", "Index", "Middle", "Ring", "Little" };
@@ -584,8 +906,9 @@ public sealed class HumanBody : MonoBehaviour
         for (int i = 0; i < CreatorSliderIds.Length; i++)
         {
             string id = CreatorSliderIds[i];
-            int min = id == "height" ? 5 : 10;
-            int max = id == "height" ? 95 : 90;
+            bool isHair = id.StartsWith("hair_", StringComparison.Ordinal);
+            int min = id == "height" ? 5 : isHair ? HairRandomMin : 10;
+            int max = id == "height" ? 95 : isHair ? HairRandomMax : 90;
             int halfSpan = (max - min) / 2;
             int value = min + rng.Next(halfSpan + 1) + rng.Next(max - min - halfSpan + 1);
             look.Set(id, value);

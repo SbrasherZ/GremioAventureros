@@ -1,6 +1,7 @@
 using System;
 using AdventurersGuild.Core;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 // Procedural sky controller: owns the Gremio/Sky skybox material and drives its colours,
 // sun/moon positions, daily sunrise/sunset palettes, stars, clouds, and Blood Moon tint.
@@ -8,6 +9,10 @@ public class SkyPainter
 {
     const string ShaderResourcePath = "Cielo/GremioSky";
     const string ShaderName = "Gremio/Sky";
+
+    const float SkyProbeSize = 10000f; // side length in metres of the world-spanning sky reflection probe box
+    const int SkyProbeResolution = 128; // cubemap face resolution in pixels for sky-only reflections
+    const float SkyProbeInterval = 2f; // minimum unscaled seconds between realtime sky reflection probe refreshes
 
     const float SunDiscSize = 0.032f;
     const float MoonDiscSize = 0.038f;
@@ -78,6 +83,9 @@ public class SkyPainter
     static readonly int CloudScaleId = Shader.PropertyToID("_CloudScale");
 
     readonly Material material;
+    ReflectionProbe probe;
+    bool probeRendered;
+    float lastProbeRenderTime;
     Camera configuredCamera;
     bool hasDaySeed;
     int lastDaySeed;
@@ -97,6 +105,23 @@ public class SkyPainter
         material = new Material(shader);
         RenderSettings.skybox = material;
         ConfigureMainCamera();
+        EnsureProbe();
+    }
+
+    void EnsureProbe()
+    {
+        if (probe != null) return;
+
+        var go = new GameObject("Sky Reflection Probe");
+        probe = go.AddComponent<ReflectionProbe>();
+        probe.mode = ReflectionProbeMode.Realtime;
+        probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
+        probe.cullingMask = 0;
+        probe.clearFlags = ReflectionProbeClearFlags.Skybox;
+        probe.size = Vector3.one * SkyProbeSize;
+        probe.resolution = SkyProbeResolution;
+        probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.IndividualFaces;
+        probeRendered = false;
     }
 
     void ConfigureMainCamera()
@@ -220,5 +245,16 @@ public class SkyPainter
         material.SetColor(CloudColorId, cloudCol);
         material.SetVector(CloudOffsetId, new Vector4(cloudOffset.x, cloudOffset.y, 0f, 0f));
         material.SetFloat(CloudScaleId, CloudDomeScale);
+
+        EnsureProbe();
+        var cam = Camera.main;
+        probe.transform.position = cam != null ? cam.transform.position : Vector3.zero;
+        float now = Time.unscaledTime;
+        if (!probeRendered || now - lastProbeRenderTime >= SkyProbeInterval)
+        {
+            probeRendered = true;
+            lastProbeRenderTime = now;
+            probe.RenderProbe();
+        }
     }
 }

@@ -13,7 +13,7 @@ public class GuildSimulationTests : GuildSceneFixture
 {
     // A whole day and night (24 real minutes) and a quarter of the next morning.
     const float TimeScale = 20f, SimulatedSeconds = 30 * 60f;
-    const float MaxSecondsInOneState = 220f; // longest legit: Waiting = 12 s forming + 180 s with the Boss away (task 31) + walking; asleep at home is apart
+    const float MaxSecondsInOneState = 280f; // longest legit: Waiting = 12 s forming + 30 s tier-0 review + 180 s held with the Boss away + 30 s next review + walking; asleep at home is apart
     // The longest the hall may go without one of the guild's adventurers in it. 30 s before they walked to the gate for every
     // mission (task 14): each outing now keeps them out of the hall a minute or more, so 90 s and half an adventurer on average.
     const float MaxEmptyHall = 90f, MinHallAverage = 0.3f; // 0.3 since gathering jobs (task 20) send more of them out
@@ -53,7 +53,7 @@ public class GuildSimulationTests : GuildSceneFixture
         int batch = guild.Board.Count(m => m.PostedDay == 1);
         int rule = guild.DailyJobCount + Guild.DailyGatherJobs + guild.DailyDungeonCount + Guild.NightJobs + Guild.NightDungeons;
         if (batch != rule) Problem($"day 1 posted {batch} contracts, the rule says {rule}");
-        int dawns = 0, wagesPaid = 0;
+        int dawns = 0;
         var rankAtLastFrame = guild.Rank;
 
         // The receptionist, while the Boss is away from the counter. Phases of the Boss: 0, at the counter for requests 1-3
@@ -101,14 +101,6 @@ public class GuildSimulationTests : GuildSceneFixture
                     if (day != guild.Day) Problem($"dawn of day {day} logged on day {guild.Day}");
                     if (posted != expected(rankAtLastFrame) && posted != expected(guild.Rank)) Problem($"day {day} posted {posted} contracts for a guild of rank {guild.Rank}");
                     if (guild.Board.Count(m => m.PostedDay == day) == 0) Problem($"day {day}'s contracts are not on the board");
-                    // Paid from the till; if the till could not pay (loot buy-backs can drain it) she leaves instead.
-                    if (line.Contains($"jornal de la recepcionista: {Currency.Format(Guild.ReceptionistWage)}")) wagesPaid++;
-                    else if (line.Contains("la recepcionista se fue"))
-                    {
-                        wagesPaid++;
-                        if (guild.ReceptionistHired) Problem($"she left but is still hired: {line}");
-                    }
-                    else if (guild.ReceptionistHired) Problem($"the receptionist was not paid on day {day}: {line}");
                 }
                 var decision = Regex.Match(line, @"^Recepcionista \((prudente|confiada|solo el Jefe)\): (aprueba|rechaza|guarda)");
                 if (decision.Success)
@@ -178,12 +170,14 @@ public class GuildSimulationTests : GuildSceneFixture
                 keys.Enqueue(Key.H); // prudente -> confiada
                 keys.Enqueue(Key.H); // -> solo el Jefe
             }
+            else if (phase == 1 && !guild.ReceptionistHired && guild.Copper >= Guild.ReceptionistPrice(0)) keys.Enqueue(Key.J);
             else if (phase == 1 && herRejections > 0)
             {
                 phase = 2;
                 keys.Enqueue(Key.H); // -> prudente
                 keys.Enqueue(Key.H); // -> confiada
             }
+            else if (phase == 2 && !guild.ReceptionistHired && guild.Copper >= Guild.ReceptionistPrice(0)) keys.Enqueue(Key.J);
             else if (phase == 2 && herApprovals > 0)
             {
                 phase = 3;
@@ -313,11 +307,10 @@ public class GuildSimulationTests : GuildSceneFixture
         int soloOut = Npcs().Count(n => n.Party == null && n.Current is State.ToDoor or State.OnMission);
         if (approved + herApprovals != partyResolved + stillOut + soloResolved + soloOut)
             Problem($"{approved} requests approved by the Boss and {herApprovals} by the receptionist, but {partyResolved} parties and {soloResolved} solo jobs resolved, {stillOut} parties and {soloOut} solo still out");
-        Debug.Log($"[QA] days: day {guild.Day} at {guild.DayTime:0}s ({guild.Phase}), {dawns} dawns seen, wages paid {wagesPaid}; "
+        Debug.Log($"[QA] days: day {guild.Day} at {guild.DayTime:0}s ({guild.Phase}), {dawns} dawns seen; "
             + $"receptionist: {herApprovals} approved, {herRejections} rejected; phase {phase}; open contracts {guild.OpenContracts}; "
             + string.Join(" | ", Log.Where(l => l.StartsWith("Amanece") || l.StartsWith("Recepcionista") || l.StartsWith("Política"))));
         if (guild.Day < 2 || dawns < 1) Problem($"the days did not advance: day {guild.Day}, {dawns} dawns seen");
-        if (wagesPaid < 1) Problem("no dawn dealt with the receptionist's wage");
         if (phase < 3) Problem($"the receptionist part stopped at phase {phase} (1: no rejection under 'solo el Jefe', 2: no approval under 'confiada')");
         if (partyResolved < 1) Problem("no party dungeon was resolved");
         if (!Log.Any(l => l.Contains("rechazado por el Jefe"))) Problem("Q did not reject the 2nd party");
@@ -353,7 +346,6 @@ public class GuildSimulationTests : GuildSceneFixture
         if (sales == 0) Problem("the Boss never sold resources to the Crown");
         Debug.Log($"[QA] weapons sold from the storage every 5 minutes: {string.Join(" ", weaponSales.Select(w => $"{w.weapons}:{w.copper}c"))}");
         if (slope <= 0 || guild.Copper <= startCopper) Problem($"the till did not trend up: {startCopper} -> {guild.Copper}, {slope:0} copper/min");
-        if (Log.Any(l => l.Contains("la recepcionista se fue"))) Problem("the till could not pay the receptionist's wage");
 
         // Plots and houses: bought with the adventurers' money, and built overnight.
         Debug.Log("[QA] town: " + string.Join(" | ", Log.Where(l => l.Contains("compró la parcela") || l.Contains(" paga ") || l.StartsWith("Obra terminada"))));
@@ -432,6 +424,7 @@ public class GuildSimulationTests : GuildSceneFixture
         CheckTerritory(problems);
 
         // J dismisses the receptionist and H turns her policy; that, the day and the Crown's contracts survive saving and rebooting.
+        if (Game.InCounterMode) Game.CloseCounterModeImmediate(); // hall keys such as J do not work while the Boss stands behind the counter
         if (!guild.ReceptionistHired) yield return Press(Key.J); // she left at a dawn the till could not pay: hire her back first
         yield return Press(Key.J);
         static bool AtTheCounter() => GameObject.Find("Recepcionista").GetComponent<AdventurerFigure>().Visible;

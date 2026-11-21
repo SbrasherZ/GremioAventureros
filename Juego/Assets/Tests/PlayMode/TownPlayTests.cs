@@ -298,7 +298,7 @@ public class TownPlayTests : GuildSceneFixture
 
         // Time passes: the NPCs buy supplies after their missions, never more than the case holds or their daily demand.
         // Every job goes through the counter (2026-11-21): with the Boss away, the receptionist approves them.
-        guild.ReceptionistDismissed = false;
+        Assert.IsTrue(guild.HireReceptionist(0, new System.Random(1)));
         guild.Policy = ReceptionPolicy.Trusting; // a request she holds for the Boss blocks the counter line for minutes
         PutBossAt(GuildHall.EntranceOutside + new Vector3(0, 1.1f, -10f)); // out on the square: near the counter she leaves it to him
         Time.timeScale = TimeScale;
@@ -619,6 +619,98 @@ public class TownPlayTests : GuildSceneFixture
 
         yield return Press(Key.Escape);
         Assert.IsFalse(Game.PlotSignMenuShown, "Escape must close the plot sign menu");
+    }
+
+    [UnityTest, Timeout(60000)]
+    public IEnumerator BossCanSelectAFreePlotOnTheOfficeTownMapAndToggleItsUse()
+    {
+        yield return null;
+        var guild = Game.Guild;
+        var plot = Territory.Plots[0];
+        Assert.IsFalse(guild.IsBusiness(plot.PlanId), "free plot starts as a house plot");
+        Assert.AreEqual(-1, Game.SelectedMapPlot, "no plot is selected on the map initially");
+
+        PutBossAt(new Vector3(GuildHall.BossChairSpot.x - 1f, 1.1f, GuildHall.BossChairSpot.z));
+        yield return null;
+
+        yield return Press(Key.E);
+        Assert.IsTrue(Game.BossMenuShown, "E near the Boss chair must open the Boss office menu");
+        Game.OpenBossPlotsTab();
+        Assert.IsTrue(Game.BossPlotsTabShown, "the Parcelas tab must be active");
+
+        Game.SelectMapPlot(plot.PlanId);
+        Assert.AreEqual(plot.PlanId, Game.SelectedMapPlot, "SelectMapPlot must select the plot");
+
+        Game.ToggleSelectedMapPlotUse();
+        Assert.IsTrue(guild.IsBusiness(plot.PlanId), "toggling use from the Parcelas panel must switch the plot to shop");
+
+        Game.ToggleSelectedMapPlotUse();
+        Assert.IsFalse(guild.IsBusiness(plot.PlanId), "toggling use again must switch the plot back to house");
+
+        Game.SelectMapPlot(-1);
+        Assert.AreEqual(-1, Game.SelectedMapPlot, "SelectMapPlot(-1) must clear the selection");
+
+        yield return Press(Key.Escape);
+        Assert.IsFalse(Game.BossMenuShown, "Escape must close the Boss office menu");
+    }
+
+    [UnityTest, Timeout(60000)]
+    public IEnumerator BossCanSelectAGuildSiteOnTheOfficeTownMapBuildAndDemolish()
+    {
+        yield return null;
+        var guild = Game.Guild;
+        guild.Copper = Guild.ParkCopper * 2;
+        guild.Stock[Guild.WoodId] = Guild.ParkWood * 2;
+        guild.Stock[Guild.StoneId] = Guild.ParkStone * 2;
+        Assert.AreEqual(-1, Game.SelectedMapSite, "no site is selected on the map initially");
+
+        Game.OpenBossPlotsTab();
+        Assert.IsTrue(Game.BossPlotsTabShown, "the Parcelas tab must be active");
+
+        Game.SelectMapSite(0);
+        Assert.AreEqual(0, Game.SelectedMapSite, "SelectMapSite(0) must select site 0");
+
+        Assert.IsTrue(Game.BuildOnSelectedSite(GuildSiteKind.Park), "BuildOnSelectedSite(Park) must succeed with copper and stock for a Park");
+        Assert.IsTrue(guild.Sites.ContainsKey(0) && guild.Sites[0].Building, "guild.Sites[0].Building must be true after starting the site");
+        Assert.AreEqual(Guild.ParkCopper, guild.Copper, "copper must go down by the Park cost");
+        Assert.AreEqual(Guild.ParkWood, guild.Stock[Guild.WoodId], "wood stock must go down by the Park cost");
+        Assert.AreEqual(Guild.ParkStone, guild.Stock[Guild.StoneId], "stone stock must go down by the Park cost");
+
+        Assert.IsFalse(Game.BuildOnSelectedSite(GuildSiteKind.Park), "a second build on the same site must fail");
+
+        Assert.IsTrue(Game.DemolishSelectedSite(), "DemolishSelectedSite must return true");
+        Assert.IsFalse(guild.Sites.ContainsKey(0), "the site must be gone after DemolishSelectedSite");
+    }
+
+    [UnityTest, Timeout(60000)]
+    public IEnumerator BossCanBuildOnAFreePlotFromTheOfficeTownMapToSellItBuilt()
+    {
+        yield return null;
+        var guild = Game.Guild;
+        var plot = Territory.Plots[0];
+        var planPlot = Territory.Plan.Plot(plot.PlanId);
+        var (woodCost, stoneCost, workersCost, _) = guild.GuildBuildCost(planPlot);
+        guild.Copper = workersCost * 2;
+        guild.Stock[Guild.WoodId] = woodCost * 2;
+        guild.Stock[Guild.StoneId] = stoneCost * 2;
+
+        Game.OpenBossPlotsTab();
+        Assert.IsTrue(Game.BossPlotsTabShown, "the Parcelas tab must be active");
+
+        Game.SelectMapPlot(plot.PlanId);
+        Assert.AreEqual(plot.PlanId, Game.SelectedMapPlot, "SelectMapPlot must select the free plot");
+
+        Assert.IsTrue(Game.BuildOnSelectedPlot(), "BuildOnSelectedPlot must succeed with enough copper, wood and stone");
+        var home = guild.Homes.SingleOrDefault(h => h.Plot == plot.PlanId);
+        Assert.IsNotNull(home, "guild must have a Home on the plot");
+        Assert.IsTrue(home.GuildBuilt, "the home must be marked GuildBuilt");
+        Assert.IsTrue(home.Building, "the home must be Building");
+        Assert.IsNull(home.Owner, "a guild build in progress has no owner");
+        Assert.AreEqual(workersCost, guild.Copper, "copper must go down by the worker fee of GuildBuildCost");
+        Assert.AreEqual(woodCost, guild.Stock[Guild.WoodId], "wood stock must go down by GuildBuildCost");
+        Assert.AreEqual(stoneCost, guild.Stock[Guild.StoneId], "stone stock must go down by GuildBuildCost");
+
+        Assert.IsFalse(Game.BuildOnSelectedPlot(), "a second BuildOnSelectedPlot on the same plot must fail");
     }
 
     [UnityTest, Timeout(60000)]

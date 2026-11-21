@@ -124,6 +124,14 @@ namespace AdventurersGuild.Core
         public const double MaxPlotFrontWidth = 36.0;
         public const double MinBlockArc = 10.0;
 
+        public const double SiteDistance = 34.0;
+        public const double SiteOffsetStep = 13.0;
+        public const double SiteHalfSize = 5.5;
+        public const double SiteRimClearance = 2.0;
+        public const double SiteEastFacingDegrees = 0.0;
+        public const double SiteNorthFacingDegrees = 90.0;
+        public const double SiteWestFacingDegrees = 180.0;
+
         public static double BandDepth => RowsPerBand * RowDepth;
         public static double BandStride => BandDepth + RingStreetWidth;
         public static double FirstBandBaseRadius => PlazaRadius + FirstBandGap;
@@ -215,6 +223,33 @@ namespace AdventurersGuild.Core
         internal void SortNeighbours() => neighbours.Sort();
     }
 
+    public sealed class GuildSite
+    {
+        readonly Point2[] corners;
+
+        public int Id { get; }
+        public Point2 Center { get; }
+        public Point2 Centre => Center;
+        public double FacingDegrees { get; }
+        public double HalfSize { get; }
+        public IReadOnlyList<Point2> Corners => corners;
+
+        public GuildSite(int id, Point2 center, double facingDegrees, double halfSize)
+        {
+            Id = id;
+            Center = center;
+            FacingDegrees = facingDegrees;
+            HalfSize = halfSize;
+            corners = new[]
+            {
+                new Point2(center.X - halfSize, center.Z - halfSize),
+                new Point2(center.X + halfSize, center.Z - halfSize),
+                new Point2(center.X + halfSize, center.Z + halfSize),
+                new Point2(center.X - halfSize, center.Z + halfSize),
+            };
+        }
+    }
+
     // Pure procedural town layout around the guild: fanned avenues, wobbled ring bands, back-to-back plot blocks,
     // an outer camp near the gate, and query/merge helpers with no Unity types.
     public sealed class TownPlan
@@ -224,6 +259,7 @@ namespace AdventurersGuild.Core
         const double GeometryEpsilon = 1e-9;
 
         readonly List<Avenue> avenues;
+        readonly List<GuildSite> guildSites;
         readonly List<TownPlot> plots;
         readonly List<TownPlot> plotsInSaleOrder;
         readonly List<Point2> tentSpots;
@@ -238,6 +274,7 @@ namespace AdventurersGuild.Core
         public int Seed { get; }
         public IReadOnlyList<Avenue> Avenues => avenues;
         public Avenue MainAvenue { get; }
+        public IReadOnlyList<GuildSite> GuildSites => guildSites;
         public IReadOnlyList<TownPlot> Plots => plots;
         public IReadOnlyList<Point2> TentSpots => tentSpots;
         public int TentCapacity => tentSpots.Count;
@@ -264,6 +301,7 @@ namespace AdventurersGuild.Core
             int seed,
             List<Avenue> avenues,
             Avenue mainAvenue,
+            List<GuildSite> guildSites,
             List<TownPlot> plots,
             List<Point2> tentSpots,
             int[] bandPlotCounts,
@@ -275,6 +313,7 @@ namespace AdventurersGuild.Core
             Seed = seed;
             this.avenues = avenues;
             MainAvenue = mainAvenue;
+            this.guildSites = guildSites;
             this.plots = plots;
             plotsInSaleOrder = plots.OrderByDescending(p => p.PriceFactor).ThenBy(p => p.Id).ToList();
             this.tentSpots = tentSpots;
@@ -401,9 +440,13 @@ namespace AdventurersGuild.Core
 
             AssignNeighbours(generated);
             var tents = GenerateCampTents(mainAvenue, Warp);
+            var guildSites = GenerateGuildSites();
 
-            return new TownPlan(seed, avenues, mainAvenue, generated, tents, bandCounts, a1, p1, a2, p2);
+            return new TownPlan(seed, avenues, mainAvenue, guildSites, generated, tents, bandCounts, a1, p1, a2, p2);
         }
+
+        public GuildSite Site(int siteId) =>
+            siteId >= 0 && siteId < guildSites.Count ? guildSites[siteId] : null;
 
         public TownPlot Plot(int plotId) =>
             plotId >= 0 && plotId < plots.Count ? plots[plotId] : null;
@@ -775,6 +818,62 @@ namespace AdventurersGuild.Core
 
             avenues.Sort((a, b) => a.AngleDegrees.CompareTo(b.AngleDegrees));
             return avenues;
+        }
+
+        // Inside the esplanade the avenues are only cobbles (IsStreet is false there) and NPCs walk the rim arc, so a site may close an avenue's vista.
+        static List<GuildSite> GenerateGuildSites()
+        {
+            var sites = new List<GuildSite>();
+            double d = TownTuning.SiteDistance;
+            double step = TownTuning.SiteOffsetStep;
+            double half = TownTuning.SiteHalfSize;
+            double maxRadius = TownTuning.PlazaRadius - TownTuning.SiteRimClearance;
+            double maxRadius2 = maxRadius * maxRadius;
+            double plotHalf = GuildPlanTuning.PlotHalf;
+
+            (Point2 center, double facing)[] candidates =
+            {
+                (new Point2(d, -step), TownTuning.SiteEastFacingDegrees),
+                (new Point2(d, 0.0), TownTuning.SiteEastFacingDegrees),
+                (new Point2(d, step), TownTuning.SiteEastFacingDegrees),
+                (new Point2(-step, d), TownTuning.SiteNorthFacingDegrees),
+                (new Point2(0.0, d), TownTuning.SiteNorthFacingDegrees),
+                (new Point2(step, d), TownTuning.SiteNorthFacingDegrees),
+                (new Point2(-d, -step), TownTuning.SiteWestFacingDegrees),
+                (new Point2(-d, 0.0), TownTuning.SiteWestFacingDegrees),
+                (new Point2(-d, step), TownTuning.SiteWestFacingDegrees),
+            };
+
+            for (int i = 0; i < candidates.Length; i++)
+            {
+                var (center, facing) = candidates[i];
+                if (Math.Abs(center.X) - half < plotHalf - GeometryEpsilon
+                    && Math.Abs(center.Z) - half < plotHalf - GeometryEpsilon)
+                    continue;
+
+                var corners = new[]
+                {
+                    new Point2(center.X - half, center.Z - half),
+                    new Point2(center.X + half, center.Z - half),
+                    new Point2(center.X + half, center.Z + half),
+                    new Point2(center.X - half, center.Z + half),
+                };
+
+                bool valid = true;
+                for (int c = 0; c < corners.Length; c++)
+                {
+                    if (corners[c].LengthSquared > maxRadius2 + GeometryEpsilon)
+                    {
+                        valid = false;
+                        break;
+                    }
+                }
+                if (!valid) continue;
+
+                sites.Add(new GuildSite(sites.Count, center, facing, half));
+            }
+
+            return sites;
         }
 
         static double ResolveAvenueAngle(double baseAngle, double jitter, double[] placedAngles, int placedCount)

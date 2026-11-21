@@ -243,6 +243,85 @@ public class TownGalleryTests : GuildSceneFixture
         Assert.IsEmpty(problems, string.Join("\n", problems));
     }
 
+    [UnityTest, Timeout(600000)]
+    public IEnumerator CaptureGuildSites()
+    {
+        problems.Clear();
+        Directory.CreateDirectory(Folder);
+        Game.Guild.DayTime = Guild.TimeAt(13);
+        yield return null;
+        Time.timeScale = 0;
+
+        var plan = Territory.Plan;
+        Assert.IsNotNull(plan, "Territory.Plan must be initialized");
+        Game.Guild.SetSiteCount(plan);
+        Game.Guild.Sites.Clear();
+
+        var kinds = new[] { GuildSiteKind.Park, GuildSiteKind.Fair, GuildSiteKind.TrainingGround, GuildSiteKind.Temple };
+        var shots = new List<(int siteId, string tag)>();
+        for (int i = 0; i < kinds.Length && i < plan.GuildSites.Count; i++)
+        {
+            Game.Guild.Sites[i] = new GuildSiteState
+            {
+                SiteId = i,
+                Kind = kinds[i],
+                Building = false,
+            };
+            shots.Add((i, kinds[i].ToString().ToLowerInvariant()));
+        }
+        if (plan.GuildSites.Count > 4)
+        {
+            Game.Guild.Sites[4] = new GuildSiteState
+            {
+                SiteId = 4,
+                Kind = GuildSiteKind.Temple,
+                Building = true,
+                BuildStartDay = Game.Guild.GameDays,
+            };
+            shots.Add((4, "obra"));
+        }
+
+        Game.RefreshTown();
+        yield return null;
+
+        const float CameraDistance = 14f, CameraHeight = 6f, BoundsMargin = 0.3f;
+        foreach (var (siteId, tag) in shots)
+        {
+            var site = plan.Site(siteId);
+            Assert.IsNotNull(site, $"plan.Site({siteId}) must exist");
+            var model = Game.GuildSiteModel(siteId);
+            Assert.IsNotNull(model, $"site {siteId} ({tag}) model must exist");
+
+            var renderers = model.GetComponentsInChildren<MeshRenderer>();
+            Assert.IsNotEmpty(renderers, $"site {siteId} ({tag}) must have renderers");
+            Bounds bounds = renderers[0].bounds;
+            for (int r = 1; r < renderers.Length; r++)
+                bounds.Encapsulate(renderers[r].bounds);
+
+            float limit = (float)site.HalfSize + BoundsMargin;
+            Assert.GreaterOrEqual(bounds.min.x, (float)site.Center.X - limit, $"site {siteId} ({tag}) min.x exceeds site square");
+            Assert.LessOrEqual(bounds.max.x, (float)site.Center.X + limit, $"site {siteId} ({tag}) max.x exceeds site square");
+            Assert.GreaterOrEqual(bounds.min.z, (float)site.Center.Z - limit, $"site {siteId} ({tag}) min.z exceeds site square");
+            Assert.LessOrEqual(bounds.max.z, (float)site.Center.Z + limit, $"site {siteId} ({tag}) max.z exceeds site square");
+
+            Vector3 center = new Vector3((float)site.Center.X, 0f, (float)site.Center.Z);
+            float rad = (float)site.FacingDegrees * Mathf.Deg2Rad;
+            Vector3 facing = new Vector3(Mathf.Cos(rad), 0f, Mathf.Sin(rad));
+            Vector3 side = Vector3.Cross(Vector3.up, facing);
+            Vector3 awayDir = (facing * 0.90f + side * 0.42f).normalized;
+            Vector3 from = center + awayDir * CameraDistance + Vector3.up * CameraHeight;
+            Vector3 lookAt = center + Vector3.up * 1.6f;
+
+            string fileName = $"sitio_{tag}";
+            var image = Shot(fileName, from, lookAt, 50f, 1280, 800, null);
+            Write(image, fileName, false);
+            LogPiece(fileName, model);
+        }
+
+        Time.timeScale = 1;
+        Assert.IsEmpty(problems, string.Join("\n", problems));
+    }
+
     void Scene(string name, Vector3 from, Vector3 at, float fov)
     {
         var image = Shot(name, from, at, fov, 1600, 900, null);

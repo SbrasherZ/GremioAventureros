@@ -36,7 +36,7 @@ public class ViewerChatTests : GuildSceneFixture
             Assert.LessOrEqual(Npcs().Count(n => guild.Adventurers.Contains(n.Data)), guild.Capacity, "NPCs above the capacity");
             everyFrame?.Invoke();
             if (eHeld) { KeysUp(); eHeld = false; }
-            else if (approve && Game.PartyClosed) { PutBossAt(AtCounter); KeyDown(Key.E); eHeld = true; }
+            else if (approve && Game.PartyClosed) { if (!Game.InCounterMode) PutBossAt(AtCounter); KeyDown(Key.E); eHeld = true; }
         }
     }
 
@@ -257,7 +257,7 @@ public class ViewerChatTests : GuildSceneFixture
         chat = new SimulatedChat();
         GuildBootstrap.ChatSource = chat;
         var guild = Game.Guild;
-        guild.ReceptionistDismissed = true;
+        while (guild.Receptionists.Count > 0) guild.DismissReceptionist(0);
         Time.timeScale = TimeScale;
         chat.Send("Ana", "!invocar guerrero");
         yield return Wait(0.5f);
@@ -292,6 +292,128 @@ public class ViewerChatTests : GuildSceneFixture
 
         yield return Until(() => ana.Current is State.ToDoor or State.OnMission, 10f, "Ana to depart after approval");
         Assert.IsTrue(Log.Any(l => l.Contains("sale a") && l.Contains("Ana")), "missing departure log line for Ana");
+        Time.timeScale = 1;
+    }
+
+    [UnityTest, Timeout(300000)]
+    public IEnumerator OnlyLeaderWaitsAtCounterWhileThreeMemberPartyWaitsInSquare()
+    {
+        chat = new SimulatedChat();
+        GuildBootstrap.ChatSource = chat;
+        var guild = Game.Guild;
+        Time.timeScale = TimeScale;
+        chat.Send("Ana", "!invocar guerrero");
+        chat.Send("Bruno", "!invocar hechicero");
+        chat.Send("Ceci", "!invocar tirador");
+        yield return Wait(0.5f);
+        var partyViewers = new[] { Viewer("ana"), Viewer("bruno"), Viewer("ceci") };
+        Assert.IsTrue(partyViewers.All(v => v != null), "expected all three viewers summoned");
+        // Keep the guild's own NPCs above rank F so only the three viewers take the rank F dungeon.
+        foreach (var a in guild.Adventurers)
+            if (a.ViewerId == null) a.Rank = Rank.C;
+
+        PutBossAt(AtCounter);
+        float end = Time.time + 400f;
+        var askedAt = partyViewers.ToDictionary(v => v, _ => float.MinValue);
+        bool held = false;
+        while (!(Game.PartyClosed && Game.PartySize == 3 && !held))
+        {
+            Assert.Less(Time.time, end, "no 3-member party closed at the counter");
+            if (!guild.Board.Exists(m => m.IsDungeon && !m.IsAscension && !m.Night && m.Rank == Rank.F))
+                guild.Board.Add(guild.Dungeon(Rank.F, 1, "Limpiar mazmorra de rango F"));
+            foreach (var v in partyViewers)
+            {
+                if (v.Current == State.Idle && Time.time - askedAt[v] > Cooldown)
+                {
+                    chat.Send(v.Data.Name, "!grupo");
+                    askedAt[v] = Time.time;
+                }
+            }
+            yield return null;
+            if (held) { KeysUp(); held = false; }
+            else if (Game.PartyClosed && Game.PartySize != 3) { KeyDown(Key.Q); held = true; }
+        }
+
+        var leader = Npcs().Single(n => Game.TryGetPartySlot(n, out int i, out _) && i == 0);
+        var members = Npcs().Where(n => Game.TryGetPartySlot(n, out int i, out _) && i > 0).ToArray();
+        Assert.AreEqual(2, members.Length);
+        Assert.IsTrue(leader.AtCounterSpot, "the leader should stand at the counter spot");
+        Assert.IsFalse(leader.AtPartySquare, "the leader should not stay in the square");
+        Assert.AreEqual(1, Npcs().Count(n => n.AtCounterSpot), "only the leader should occupy a counter spot");
+        foreach (var member in members)
+        {
+            Assert.AreEqual(State.Waiting, member.Current);
+            Assert.IsTrue(member.AtPartySquare, $"{member.name} should keep waiting in the square");
+            Assert.IsFalse(member.AtCounterSpot, $"{member.name} should not walk to the counter spot");
+        }
+
+        yield return Press(Key.E);
+        Assert.IsTrue(Game.PartyNoteShown);
+        yield return Press(Key.E);
+        yield return Until(() => partyViewers.All(v => v.Current == State.ToDoor), 5f, "all three members to start walking to the gate");
+        yield return Until(() => partyViewers.All(v => v.Current == State.OnMission), 60f, "all three members to reach the gate and start the mission");
+        Time.timeScale = 1;
+    }
+
+    [UnityTest, Timeout(300000)]
+    public IEnumerator TierZeroReceptionistTakesAboutThirtySecondsToApproveWhenBossIsAway()
+    {
+        chat = new SimulatedChat();
+        GuildBootstrap.ChatSource = chat;
+        var guild = Game.Guild;
+        while (guild.Receptionists.Count > 0) guild.DismissReceptionist(0);
+        guild.Policy = ReceptionPolicy.Trusting;
+        guild.Copper += Guild.ReceptionistPrice(0) * 2;
+        Time.timeScale = TimeScale;
+        chat.Send("Ana", "!invocar guerrero");
+        yield return Wait(0.5f);
+        var ana = Viewer("ana");
+        Assert.IsNotNull(ana, "Ana was not summoned");
+
+        PutBossAt(AtCounter);
+        float end = Time.time + 400f, askedAt = float.MinValue;
+        bool held = false;
+        bool IsAnasRequest() => Game.PartyClosed && Game.TryGetPartySlot(ana, out _, out _);
+        while (!(IsAnasRequest() && !held))
+        {
+            Assert.Less(Time.time, end, "Ana's solo job request never closed at the counter");
+            if (ana.Current == State.Idle && Time.time - askedAt > Cooldown) { chat.Send("Ana", "!mision"); askedAt = Time.time; }
+            yield return null;
+            if (held) { KeysUp(); held = false; }
+            else if (Game.PartyClosed && !IsAnasRequest()) { KeyDown(Key.Q); held = true; }
+        }
+
+        // Move the Boss far from the counter and hire a tier-0 receptionist: approval must take ~30 s, not instantly.
+        PutBossAt(GuildHall.EntranceOutside + new Vector3(0f, 1.1f, -10f));
+        int approvalsBefore = Log.Count(l => l.StartsWith("Recepcionista (confiada): aprueba"));
+        Assert.IsTrue(guild.HireReceptionist(0, new System.Random(1)));
+
+        yield return Wait(10f);
+        Assert.IsTrue(IsAnasRequest(), "tier-0 receptionist must not approve instantly");
+        Assert.AreEqual(approvalsBefore, Log.Count(l => l.StartsWith("Recepcionista (confiada): aprueba")), "request must still be processing after 10 s");
+        Assert.AreNotEqual(State.ToDoor, ana.Current);
+        Assert.AreNotEqual(State.OnMission, ana.Current);
+
+        // Dismissing mid-processing returns the request to Queued with a reset timer (never orphaned).
+        Assert.IsTrue(guild.DismissReceptionist(0));
+        yield return null;
+        yield return null;
+        Assert.IsTrue(IsAnasRequest(), "dismissing mid-processing must not orphan the request");
+
+        Assert.IsTrue(guild.HireReceptionist(0, new System.Random(2)));
+        float startedAt = Time.time;
+
+        float expected = (float)Guild.ProcessSeconds(0);
+        yield return Wait(expected * 0.7f);
+        Assert.IsTrue(IsAnasRequest(), "reset processing timer must still be running after 70% of 30 s");
+        Assert.AreEqual(approvalsBefore, Log.Count(l => l.StartsWith("Recepcionista (confiada): aprueba")));
+
+        yield return Until(() => Log.Count(l => l.StartsWith("Recepcionista (confiada): aprueba")) > approvalsBefore,
+            expected, "tier-0 receptionist to approve Ana's request");
+        float elapsed = Time.time - startedAt;
+        Assert.GreaterOrEqual(elapsed, expected - 2f, $"approved too early ({elapsed:0.0} s)");
+        Assert.LessOrEqual(elapsed, expected + 5f, $"approved too late ({elapsed:0.0} s)");
+        Assert.IsTrue(ana.Current is State.ToDoor or State.OnMission, "Ana should depart once approved");
         Time.timeScale = 1;
     }
 

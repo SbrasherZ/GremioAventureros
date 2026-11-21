@@ -36,7 +36,7 @@ namespace AdventurersGuild.Core.Tests
         public void BoticaWithDepositInputsCraftsUpToThreeAtDawnAndReachesSaleList()
         {
             var data = RealData();
-            var g = new Guild { Story = data, Day = 1, Copper = 1000, ReceptionistDismissed = true };
+            var g = new Guild { Story = data, Day = 1, Copper = 1000 };
             g.SetPlotUse(0, true);
             var owner = new Adventurer(NameForTrade(Trade.Apothecary)) { Traits = new List<string>(), Copper = 100000 };
             g.Adventurers.Add(owner);
@@ -81,7 +81,7 @@ namespace AdventurersGuild.Core.Tests
         public void BoticaWithoutInputsBuysFromGuildStockAndPaysTill()
         {
             var data = RealData();
-            var g = new Guild { Story = data, Day = 1, Seed = 1, Copper = 500, ReceptionistDismissed = true };
+            var g = new Guild { Story = data, Day = 1, Seed = 1, Copper = 500 };
             g.SetPlotUse(0, true);
             var owner = new Adventurer(NameForTrade(Trade.Apothecary)) { Traits = new List<string>(), Copper = 100000 };
             g.Adventurers.Add(owner);
@@ -316,7 +316,7 @@ namespace AdventurersGuild.Core.Tests
         public void SmithForgesCommonAndUncommonWeaponsAndStopsWhenWeaponsFull()
         {
             var data = RealData();
-            var g = new Guild { Story = data, Day = 1, Seed = 1, Copper = 1000, ReceptionistDismissed = true };
+            var g = new Guild { Story = data, Day = 1, Seed = 1, Copper = 1000 };
             g.SetPlotUse(0, true);
             var smithOwner = new Adventurer(NameForTrade(Trade.Smith)) { Traits = new List<string>(), Copper = 100000 };
             g.Adventurers.Add(smithOwner);
@@ -435,7 +435,7 @@ namespace AdventurersGuild.Core.Tests
         public void SmithMeltsScrapAtDawnRespectingCapAndSurvivesSave()
         {
             var data = RealData();
-            var g = new Guild { Story = data, Day = 1, Copper = 1000, ReceptionistDismissed = true };
+            var g = new Guild { Story = data, Day = 1, Copper = 1000 };
             g.SetPlotUse(0, true);
             var smithOwner = new Adventurer(NameForTrade(Trade.Smith)) { Traits = new List<string>(), Copper = 100000 };
             g.Adventurers.Add(smithOwner);

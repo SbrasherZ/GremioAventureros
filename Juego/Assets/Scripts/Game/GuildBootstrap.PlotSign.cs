@@ -72,8 +72,8 @@ public partial class GuildBootstrap
             return true;
         }
 
-        if (!building && !NearGate() && !(AtCounter && (partyClosed || plotAsker != null)) && !AtBossChair
-            && !AtDisplay && !AtShopCounter && !CaseMenuShown
+        if (!building && !NearGate() && !(AtCounter && HasCounterRequest) && !AtBossChair
+            && !AtStorage && !AtShopCounter && !CaseMenuShown
             && NearestTownInteractable(out _, out var plot, out _) == TownInteractableKind.PlotSign
             && keyboard.eKey.wasPressedThisFrame)
         {

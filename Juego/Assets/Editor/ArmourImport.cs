@@ -1,0 +1,190 @@
+﻿using System;
+using System.IO;
+using UnityEditor;
+using UnityEditor.AssetImporters;
+using UnityEngine;
+
+/// <summary>
+/// Configures FBX models, PBR textures, and URP/Lit materials for the heavy plate armour kit under Resources/Armaduras.
+/// </summary>
+sealed class ArmourImport : AssetPostprocessor
+{
+    const string ArmadurasRoot = "Assets/Resources/Armaduras/";
+    const string TexturasRoot = "Assets/Resources/Armaduras/texturas/";
+    const string LitShaderName = "Universal Render Pipeline/Lit";
+
+    const uint ImporterVersion = 4; // bump when the settings below change so armour assets reimport
+    const float FullMetallic = 1f; // multiplier over _MetallicGlossMap RGB (metallic channel)
+    const float FullSmoothness = 1f; // multiplier over _MetallicGlossMap A (smoothness channel)
+    const float MetallicAlphaChannel = 0f; // URP Lit smoothness source: 0 = Metallic Alpha, 1 = Albedo Alpha
+    const int PostprocessOrder = 100; // after Unity's built-in material description preprocessors
+    const float CullBothSides = 0f; // URP Lit _Cull mode: 0 = Off (two-sided rendering for hanging cloth)
+
+    readonly struct MaterialSpec
+    {
+        public readonly string Key;
+        public readonly float Rep;
+        public readonly float Nor;
+        public readonly bool TwoSided;
+
+        public MaterialSpec(string key, float rep, float nor, bool twoSided = false)
+        {
+            Key = key;
+            Rep = rep;
+            Nor = nor;
+            TwoSided = twoSided;
+        }
+    }
+
+    // Material parameters from the Blender kit book (.claude/skills/kit-armaduras/SKILL.md sections 13, 16, 17).
+    // Ordered longest key first so prefix matching picks *_borde before the base key.
+    static readonly MaterialSpec[] MaterialSpecs =
+    {
+        new MaterialSpec("acero_borde", 2f, 0.2f),
+        new MaterialSpec("acero",       2f, 0.5f),
+        new MaterialSpec("cuero",       3f, 0.6f),
+        new MaterialSpec("tela_borde",  4f, 0.6f),
+        new MaterialSpec("tela",        4f, 0.6f),
+        new MaterialSpec("decor_borde", 4f, 0.6f, twoSided: true),
+        new MaterialSpec("decor",       4f, 0.6f, twoSided: true),
+    };
+
+    static string NormalizePath(string path) =>
+        string.IsNullOrEmpty(path) ? string.Empty : path.Replace('\\', '/');
+
+    static bool IsArmourModel(string path)
+    {
+        string normalized = NormalizePath(path);
+        return normalized.StartsWith(ArmadurasRoot, StringComparison.OrdinalIgnoreCase) &&
+               normalized.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase);
+    }
+
+    static bool IsArmourTexture(string path)
+    {
+        string normalized = NormalizePath(path);
+        return normalized.StartsWith(TexturasRoot, StringComparison.OrdinalIgnoreCase);
+    }
+
+    public override uint GetVersion() => ImporterVersion;
+    // Run after URP's FBX material-description preprocessor, which otherwise re-applies the FBX emission on top of ours.
+    public override int GetPostprocessOrder() => PostprocessOrder;
+
+    void OnPreprocessModel()
+    {
+        if (!IsArmourModel(assetPath)) return;
+
+        var importer = (ModelImporter)assetImporter;
+        importer.bakeAxisConversion = true;
+        importer.animationType = ModelImporterAnimationType.Generic;
+        importer.importBlendShapes = true;
+        importer.isReadable = true; // Cloth vertex-colour lookup and blend-shape sync need mesh access
+        importer.importAnimation = false;
+        importer.importCameras = false;
+        importer.importLights = false;
+        importer.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
+        importer.materialLocation = ModelImporterMaterialLocation.InPrefab;
+    }
+
+    void OnPreprocessTexture()
+    {
+        if (!IsArmourTexture(assetPath)) return;
+
+        var importer = (TextureImporter)assetImporter;
+        string stem = Path.GetFileNameWithoutExtension(assetPath);
+        if (stem.EndsWith("_nor", StringComparison.OrdinalIgnoreCase))
+        {
+            importer.textureType = TextureImporterType.NormalMap;
+        }
+        else if (stem.EndsWith("_ms", StringComparison.OrdinalIgnoreCase))
+        {
+            importer.textureType = TextureImporterType.Default;
+            importer.sRGBTexture = false;
+        }
+        else if (stem.EndsWith("_base", StringComparison.OrdinalIgnoreCase))
+        {
+            importer.textureType = TextureImporterType.Default;
+            importer.sRGBTexture = true;
+        }
+
+        importer.wrapMode = TextureWrapMode.Repeat;
+        importer.mipmapEnabled = true;
+    }
+
+    void OnPreprocessMaterialDescription(MaterialDescription description, Material material, AnimationClip[] animations)
+    {
+        if (!IsArmourModel(assetPath)) return;
+
+        string matName = !string.IsNullOrEmpty(description.materialName) ? description.materialName : material.name;
+        if (!TryMatchSpec(matName, out var spec))
+        {
+            Debug.LogWarning($"ArmourImport: unrecognised material name '{matName}' on '{assetPath}'.");
+            return;
+        }
+
+        var shader = Shader.Find(LitShaderName);
+        if (shader == null)
+        {
+            Debug.LogWarning($"ArmourImport: shader '{LitShaderName}' not found.");
+            return;
+        }
+        material.shader = shader;
+
+        string basePath = $"{TexturasRoot}{spec.Key}_base.png";
+        string msPath = $"{TexturasRoot}{spec.Key}_ms.png";
+        string norPath = $"{TexturasRoot}{spec.Key}_nor.png";
+
+        context.DependsOnSourceAsset(basePath);
+        context.DependsOnSourceAsset(msPath);
+        context.DependsOnSourceAsset(norPath);
+
+        var baseTex = AssetDatabase.LoadAssetAtPath<Texture2D>(basePath);
+        var msTex = AssetDatabase.LoadAssetAtPath<Texture2D>(msPath);
+        var norTex = AssetDatabase.LoadAssetAtPath<Texture2D>(norPath);
+
+        var tileScale = new Vector2(spec.Rep, spec.Rep);
+        material.SetTexture("_BaseMap", baseTex);
+        material.SetTexture("_MainTex", baseTex);
+        material.SetColor("_BaseColor", Color.white);
+        material.SetColor("_Color", Color.white);
+        material.SetTextureScale("_BaseMap", tileScale);
+        material.SetTextureScale("_MainTex", tileScale);
+
+        material.SetTexture("_MetallicGlossMap", msTex);
+        material.EnableKeyword("_METALLICSPECGLOSSMAP");
+        material.SetFloat("_Metallic", FullMetallic);
+        material.SetFloat("_Smoothness", FullSmoothness);
+        material.SetFloat("_SmoothnessTextureChannel", MetallicAlphaChannel);
+
+        material.SetTexture("_BumpMap", norTex);
+        material.EnableKeyword("_NORMALMAP");
+        material.SetFloat("_BumpScale", spec.Nor);
+
+        // No emission: the Blender kit used 0.1 on cuero and tela, but URP leaves _EMISSION off on these imported
+        // materials anyway, and on the light decor linen it washed out the tint.
+        material.SetColor("_EmissionColor", Color.black);
+        material.DisableKeyword("_EMISSION");
+
+        if (spec.TwoSided)
+        {
+            material.SetFloat("_Cull", CullBothSides);
+            material.doubleSidedGI = true;
+        }
+    }
+
+    static bool TryMatchSpec(string materialName, out MaterialSpec matched)
+    {
+        if (!string.IsNullOrEmpty(materialName))
+        {
+            for (int i = 0; i < MaterialSpecs.Length; i++)
+            {
+                if (materialName.StartsWith(MaterialSpecs[i].Key, StringComparison.OrdinalIgnoreCase))
+                {
+                    matched = MaterialSpecs[i];
+                    return true;
+                }
+            }
+        }
+        matched = default;
+        return false;
+    }
+}

@@ -52,19 +52,80 @@ public partial class GuildBootstrap : MonoBehaviour
     Transform cam;
     float pitch;
 
-    // Party for a dungeon, one at a time: it forms next to the counter, closes at 4 or after FormingTime,
-    // and waits up to CounterPatience at the counter (or AwayPatience while the Boss is away).
+    // Party for a dungeon, one at a time while forming: it recruits on the square, closes on arrival at the counter,
+    // and enters counterRequests where it waits up to CounterPatience at the counter (or AwayPatience while the Boss is away).
     const float FormingTime = 12f, CounterPatience = 60f, AwayPatience = 180f, RequestBubbleEvery = 12f;
     const float PartyNoteWidth = 460f;
+
+    enum CounterRequestKind { Party, SoloJob, Plot }
+    enum CounterRequestState { Queued, Processing, HeldForBoss }
+
+    sealed class CounterRequest
+    {
+        public CounterRequestKind Kind;
+        public CounterRequestState State = CounterRequestState.Queued;
+        public readonly List<AdventurerNpc> Party = new List<AdventurerNpc>(); // Count==1 for SoloJob/Plot; Party[0] is leader/asker
+        public Mission Mission;                                                // null for Plot
+        public int Estimate;
+        public (double success, double fall, double death) Risk;
+        public float Duration;
+        public float QueueWait;       // accumulates only while not Processing (Queued, or HeldForBoss with Boss away)
+        public float CounterWait;     // Boss-at-counter patience wait
+        public float PatienceCap;     // AwayPatience for Party/SoloJob, PlotAskPatience for Plot
+        public float NextBubbleAt;
+        public int WindowIndex = -1;  // -1 = unassigned/Boss, 0..MaxWindows-1 = receptionist slot
+        public float ProcessTimer;    // counts up to ProcessTotal
+        public float ProcessTotal;    // Guild.ProcessSeconds(shift.Tier)
+        public int BubbleStep;        // tracks progress speech bubbles during processing
+        public string HeldReason;     // non-null when State == HeldForBoss
+        public Vector3 SquareCenter;
+        public float SquareBaseAngle;
+        // Plot-specific:
+        public int PlotId = -1;
+        public bool PlotArrived, PlotNoOtherLeft, PlotRepicked;
+        public readonly HashSet<int> OfferedPlotIds = new HashSet<int>();
+    }
+
     readonly List<AdventurerNpc> party = new List<AdventurerNpc>();
     readonly List<AdventurerNpc> counterQueue = new List<AdventurerNpc>();
+    readonly List<CounterRequest> counterRequests = new List<CounterRequest>();
     Mission partyMission;
-    bool partyClosed, showPartyNote;
+    bool showPartyNote;
     AdventurerNpc inspectedNpc;
-    float partySince; // Time.time when the first one joined; reset on closing for the Boss's wait
-    float partyCounterWait, partyAwayWait, nextRequestBubble, partyDuration;
-    int partyEstimate; // difficulty estimated by the receptionist, only once on closing
-    (double success, double fall, double death) partyRisk;
+    float partySince; // Time.time when the first one joined the forming party
+
+    // First non-plot counter request for the Boss (prioritizes HeldForBoss, then oldest Queued/Processing).
+    CounterRequest BossMissionRequest
+    {
+        get
+        {
+            CounterRequest fallback = null;
+            for (int i = 0; i < counterRequests.Count; i++)
+            {
+                var r = counterRequests[i];
+                if (r.Kind == CounterRequestKind.Plot || r.Party.Count == 0) continue;
+                if (r.State == CounterRequestState.HeldForBoss) return r;
+                if (fallback == null) fallback = r;
+            }
+            return fallback;
+        }
+    }
+
+    CounterRequest ActivePlotRequest
+    {
+        get
+        {
+            for (int i = 0; i < counterRequests.Count; i++)
+            {
+                var r = counterRequests[i];
+                if (r.Kind == CounterRequestKind.Plot && r.Party.Count > 0) return r;
+            }
+            return null;
+        }
+    }
+
+    bool HasActiveMissionRequest => BossMissionRequest != null;
+    bool HasCounterRequest => HasActiveMissionRequest || ActivePlotRequest != null;
 
     static Vector3 Display => GuildHall.Display;
     Weapon shown; // first weapon in storage; null if it is empty
@@ -79,7 +140,15 @@ public partial class GuildBootstrap : MonoBehaviour
         shownModel.transform.position = Display + Vector3.up * 1.6f;
     }
 
-    bool AtDisplay => Vector3.Distance(player.transform.position, Display) < 4f;
+    const float StorageReach = 2.5f;
+    bool AtStorage
+    {
+        get
+        {
+            var d = player.transform.position - GuildHall.StorageSpot;
+            return d.x * d.x + d.z * d.z < StorageReach * StorageReach;
+        }
+    }
 
     void UpdateDisplayStand()
     {
@@ -129,7 +198,7 @@ public partial class GuildBootstrap : MonoBehaviour
         narrator = new Narrator(narrative);
         guild = SaveFormat.Load(Repository, Debug.LogWarning, out var save, narrative);
         loadedFromSave = guild != null;
-        if (guild == null) guild = new Guild { Copper = StartingCopper, Seed = rng.Next(), ReceptionistDismissed = true };
+        if (guild == null) guild = new Guild { Copper = StartingCopper, Seed = rng.Next() };
         else
         {
             Log("Partida cargada");
@@ -147,6 +216,7 @@ public partial class GuildBootstrap : MonoBehaviour
         if (save != null && guild.Homes.Count > 0)
             guild.MapSavedPlots(TownPlan.Generate(effectiveHallSeed));
         BuildHall(effectiveHallSeed);
+        SpawnPlayerBody();
         ghostSeed = rng.Next();
         var taken = new List<Rect>(hallTaken);
         int refunded = 0, displayCaseIndex = 0;
@@ -362,16 +432,22 @@ public partial class GuildBootstrap : MonoBehaviour
         foreach (var p in placed) Destroy(p.piece);
         placed.Clear();
         ClearTown();
-        guild = new Guild { Copper = StartingCopper, Story = narrative, Seed = rng.Next(), ReceptionistDismissed = true };
+        guild = new Guild { Copper = StartingCopper, Story = narrative, Seed = rng.Next() };
         guild.NeedsEvent += OnNeedsEvent;
         BuildHall(rng.Next());
+        SpawnPlayerBody(); // the new guild has no character yet: the old body goes
         if (building) Select(selected); // the preview takes the new style
         ClosePartyNote();
+        CloseCounterModeImmediate();
         CloseBossMenu();
         CloseStorageMenu();
         CloseShopMenu();
         ClosePlotSignMenu();
+        CloseContractsMenu();
         selectedBossAdventurer = null;
+        counterRequests.Clear();
+        counterQueue.Clear();
+        ResetReceptionistState();
         ResetPartyState();
         ResetPlotState();
         bloodMoonWarnedDay = bloodMoonStartedDay = 0;
@@ -407,7 +483,7 @@ public partial class GuildBootstrap : MonoBehaviour
         Save();
     }
 
-    bool AtCounter => Vector3.Distance(player.transform.position, GuildHall.Counter) < CounterReach;
+    bool AtCounter => counterMode || Vector3.Distance(player.transform.position, GuildHall.Counter) < CounterReach;
 
     bool AtShopCounter
     {
@@ -424,12 +500,14 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void Update()
     {
+        RestoreEyeCamera(); // LateUpdate may have moved it behind the body for third person
         guild.BossAtShop = AtShopCounter;
         AdvanceDay(Time.deltaTime);
         UpdateParty();
+        TickReceptionist();
+        UpdateCounterRequests();
         UpdatePlotRequest();
         UpdateChat();
-        TickReceptionist();
         UpdateLight();
         RefreshBoards();
         UpdateTown();
@@ -437,6 +515,7 @@ public partial class GuildBootstrap : MonoBehaviour
         var mouse = Mouse.current;
         if (keyboard == null || mouse == null) return;
         if (HandleMainMenuInput(keyboard)) { prevPlayerPos = player.transform.position; return; }
+        TickCounterTransition();
         if (!showPause)
         {
             if (ChatPanelOpen(keyboard)) { prevPlayerPos = player.transform.position; return; } // typing in the simulated chat: no walking, looking or game keys
@@ -451,6 +530,8 @@ public partial class GuildBootstrap : MonoBehaviour
             if (ShopMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (PlotSignMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (CaseMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
+            if (ContractsMenuOpen(keyboard, mouse)) { SyncCounterCursor(); prevPlayerPos = player.transform.position; return; }
+            if (CounterModeOpen(keyboard, mouse)) { prevPlayerPos = player.transform.position; return; }
         }
         CloseStaleNpcSheet();
         if (PauseMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
@@ -484,6 +565,7 @@ public partial class GuildBootstrap : MonoBehaviour
         else if (confirmingNewGame && keyboard.anyKey.wasPressedThisFrame) confirmingNewGame = false;
 
         UpdateDisplayStand();
+        PlayerViewKeys(keyboard);
         if (keyboard.lKey.wasPressedThisFrame) { showReports = !showReports; showWall = showTown = false; }
         if (keyboard.mKey.wasPressedThisFrame) { showWall = !showWall; showReports = showTown = false; }
         TownKeys(keyboard);
@@ -527,7 +609,7 @@ public partial class GuildBootstrap : MonoBehaviour
     void UpdateNpcSheet(Keyboard keyboard)
     {
         if (!keyboard.eKey.wasPressedThisFrame) return;
-        if (NearGate() || (AtCounter && (partyClosed || plotAsker != null)) || AtBossChair || AtDisplay || AtShopCounter || NearbyShop() != null || NearbyFreePlotSign() != null || NearbyOpenHouseDoor(out _) != null) return;
+        if (NearGate() || (AtCounter && HasCounterRequest) || AtBossChair || AtStorage || AtShopCounter || AtMissionBoard || NearbyShop() != null || NearbyFreePlotSign() != null || NearbyOpenHouseDoor(out _) != null) return;
         if (inspectedNpc != null) { inspectedNpc = null; return; }
         if (!building) inspectedNpc = LookedAtNpc();
     }
@@ -563,82 +645,104 @@ public partial class GuildBootstrap : MonoBehaviour
         // The stock, at today's prices (the I panel shows them), except what is kept for the display cases.
         if (keyboard.cKey.wasPressedThisFrame && guild.SaleValue > 0) SellResourcesToCrown();
 
-        if (partyClosed)
+        var missionReq = BossMissionRequest;
+        if (missionReq != null)
         {
-            if (keyboard.eKey.wasPressedThisFrame) OpenPartyNote();
-            else if (keyboard.qKey.wasPressedThisFrame) DisbandParty("rechazado por el Jefe", refused: true, rejected: true);
+            if (keyboard.qKey.wasPressedThisFrame) DisbandParty(missionReq, "rechazado por el Jefe", refused: true, rejected: true);
             return;
         }
-        if (plotAsker != null)
+        var plotReq = ActivePlotRequest;
+        if (plotReq != null)
         {
-            if (keyboard.eKey.wasPressedThisFrame) OpenPlotNote();
-            else if (keyboard.qKey.wasPressedThisFrame) CancelPlotRequest();
+            if (keyboard.qKey.wasPressedThisFrame) CancelPlotRequest(plotReq);
         }
     }
 
     // By the Boss (from the parchment note) or by the receptionist (her line is logged before).
-    void Approve(bool byBoss)
+    void Approve(CounterRequest req, bool byBoss)
     {
-        ClosePartyNote();
-        if (guild.IsBloodMoon) guild.EmpowerForBloodMoon(partyMission);
-        guild.Authorize(party[0].Data, partyMission); // all passed CanAccept when joining; this takes it off the board
-        var departing = new List<AdventurerNpc>(party);
-        float awayWait = AwayDuration(GuildHall.QueueCenter, partyDuration);
-        if (partyMission.IsDungeon)
+        if (req == null || req.Party.Count == 0 || req.Mission == null) return;
+        bool wasPrimary = req == BossMissionRequest;
+        var mission = req.Mission;
+        var departing = new List<AdventurerNpc>(req.Party);
+        float duration = req.Duration;
+        counterRequests.Remove(req);
+        if (wasPrimary && BossMissionRequest == null) ClosePartyNote();
+        SyncActivePartySquareCenter();
+
+        if (guild.IsBloodMoon) guild.EmpowerForBloodMoon(mission);
+        guild.Authorize(departing[0].Data, mission); // all passed CanAccept when joining; this takes it off the board
+        float awayWait = AwayDuration(GuildHall.QueueCenter, duration);
+        if (mission.IsDungeon)
         {
             foreach (var npc in departing)
             {
-                npc.Depart(partyMission, awayWait, departing);
-                TellViewer(npc.Data, $"{(byBoss ? "el Jefe" : "la recepcionista")} aprobó el grupo: salen a «{partyMission.Name}»");
+                npc.Depart(mission, awayWait, departing);
+                TellViewer(npc.Data, $"{(byBoss ? "el Jefe" : "la recepcionista")} aprobó el grupo: salen a «{mission.Name}»");
             }
-            if (byBoss) Log($"Aprobado: grupo de {departing.Count} a {partyMission.Name}");
+            if (byBoss) Log($"Aprobado: grupo de {departing.Count} a {mission.Name}");
         }
         else
         {
             foreach (var npc in departing)
             {
-                npc.Depart(partyMission, awayWait);
-                TellViewer(npc.Data, $"{(byBoss ? "el Jefe" : "la recepcionista")} aprobó el encargo: sale a «{partyMission.Name}»");
-                Log($"{(byBoss ? "Aprobado: " : "")}{npc.Data.Name} sale a «{partyMission.Name}» (rango {partyMission.Rank})", actor: npc.Data);
+                npc.Depart(mission, awayWait);
+                TellViewer(npc.Data, $"{(byBoss ? "el Jefe" : "la recepcionista")} aprobó el encargo: sale a «{mission.Name}»");
+                Log($"{(byBoss ? "Aprobado: " : "")}{npc.Data.Name} sale a «{mission.Name}» (rango {mission.Rank})", actor: npc.Data);
             }
         }
-        ResetPartyState();
     }
 
     static Vector3 WaitingSpot(int i) => GuildHall.WaitingSpot(i); // south of the counter, in a row
 
     void CloseParty()
     {
-        partyClosed = true;
-        partySince = Time.time;
-        partyCounterWait = partyAwayWait = 0f;
-        partyEstimate = guild.EstimateDifficulty(partyMission, guild.Precision, rng);
-        var raw = Guild.Risk(party.ConvertAll(n => n.Data), partyMission);
+        if (party.Count == 0 || partyMission == null) return;
+        var req = new CounterRequest
+        {
+            Kind = partyMission.IsDungeon ? CounterRequestKind.Party : CounterRequestKind.SoloJob,
+            State = CounterRequestState.Queued,
+            Mission = partyMission,
+            PatienceCap = AwayPatience,
+            SquareCenter = partySquareCenter,
+            SquareBaseAngle = partySquareBaseAngle,
+        };
+        req.Party.AddRange(party);
+        req.Estimate = guild.EstimateDifficulty(req.Mission, guild.Precision, rng);
+        var raw = Guild.Risk(req.Party.ConvertAll(n => n.Data), req.Mission);
         double precision = guild.Precision;
         // One appraisal error on the success; falling and dying follow it, so dying never shows above falling.
         double success = Guild.Appraise(raw.success, precision, rng);
         double failScale = raw.success < 1 ? (1 - success) / (1 - raw.success) : 1;
-        partyRisk = (success, System.Math.Min(1, raw.fall * failScale), System.Math.Min(1, raw.death * failScale));
-        partyDuration = (float)(Guild.MissionHours(partyMission, rng) * Guild.HourSeconds);
-        ShowRequestBubble();
-        ForgetReview();
-        Log($"Grupo de {party.Count} pide permiso para {partyMission.Name}");
+        req.Risk = (success, System.Math.Min(1, raw.fall * failScale), System.Math.Min(1, raw.death * failScale));
+        req.Duration = (float)(Guild.MissionHours(req.Mission, rng) * Guild.HourSeconds);
+
+        counterRequests.Add(req);
+        ResetPartyState();
+        ShowRequestBubble(req);
+        Log($"Grupo de {req.Party.Count} pide permiso para {req.Mission.Name}");
     }
 
-    void ShowRequestBubble()
+    void ShowRequestBubble(CounterRequest req)
     {
-        if (party.Count > 0 && partyMission != null)
-            ShowBubble(party[0], $"Quiero registrarme para «{partyMission.Name}»");
-        nextRequestBubble = Time.time + RequestBubbleEvery;
+        if (req == null) return;
+        if (req.Party.Count > 0 && req.Mission != null)
+            ShowBubble(req.Party[0], $"Quiero registrarme para «{req.Mission.Name}»");
+        req.NextBubbleAt = Time.time + RequestBubbleEvery;
     }
 
-    bool CanWaitForOneMore => partyClosed && party.Count > 0 && party.Count < Mission.MaxParty && partyMission != null && partyMission.IsDungeon && !partyMission.IsAscension;
+    bool CanWaitForOneMore(CounterRequest req) =>
+        req != null && req.Kind == CounterRequestKind.Party && party.Count == 0
+        && req.Party.Count > 0 && req.Party.Count < Mission.MaxParty
+        && req.Mission != null && req.Mission.IsDungeon && !req.Mission.IsAscension;
 
-    float PatienceLeft => AtCounter ? Mathf.Max(0f, CounterPatience - partyCounterWait) : Mathf.Max(0f, AwayPatience - partyAwayWait);
+    float PatienceLeft(CounterRequest req) => req == null ? 0f
+        : AtCounter ? Mathf.Max(0f, CounterPatience - req.CounterWait)
+        : Mathf.Max(0f, req.PatienceCap - req.QueueWait);
 
     void OpenPartyNote()
     {
-        if (!partyClosed || party.Count == 0) return;
+        if (BossMissionRequest == null) return;
         showPartyNote = true;
         showReports = showWall = showTown = false;
         confirmingNewGame = false;
@@ -656,46 +760,73 @@ public partial class GuildBootstrap : MonoBehaviour
     bool PartyNoteOpen(Keyboard keyboard)
     {
         if (!showPartyNote) return false;
-        if (!partyClosed || party.Count == 0) { ClosePartyNote(); return false; }
+        var req = BossMissionRequest;
+        if (req == null) { ClosePartyNote(); return false; }
         if (keyboard.escapeKey.wasPressedThisFrame) { ClosePartyNote(); return true; }
-        if (keyboard.eKey.wasPressedThisFrame) { ClosePartyNote(); Approve(true); return true; }
-        if (keyboard.rKey.wasPressedThisFrame && CanWaitForOneMore) { WaitForOneMore(); return true; }
-        if (keyboard.qKey.wasPressedThisFrame) { ClosePartyNote(); DisbandParty("rechazado por el Jefe", refused: true, rejected: true); return true; }
+        if (keyboard.eKey.wasPressedThisFrame) { ClosePartyNote(); Approve(req, true); return true; }
+        if (keyboard.rKey.wasPressedThisFrame && CanWaitForOneMore(req)) { WaitForOneMore(req); return true; }
+        if (keyboard.qKey.wasPressedThisFrame) { ClosePartyNote(); DisbandParty(req, "rechazado por el Jefe", refused: true, rejected: true); return true; }
         return true;
     }
 
-    void WaitForOneMore()
+    void WaitForOneMore(CounterRequest req)
     {
-        if (!CanWaitForOneMore) return;
-        ClosePartyNote();
-        partyClosed = false;
+        if (!CanWaitForOneMore(req)) return;
+        bool wasPrimary = req == BossMissionRequest;
+        counterRequests.Remove(req);
+        if (wasPrimary && BossMissionRequest == null) ClosePartyNote();
+
         // Back to recruiting for exactly one more: the leader goes looking (anyone choosing this dungeon at the counter can
         // join too), the rest wait on the square, and they come back to ask for the same mission. If nobody joins within
         // RecruitMaxSeconds they come back as they were.
+        party.Clear();
+        party.AddRange(req.Party);
+        partyMission = req.Mission;
+        partySquareCenter = req.SquareCenter != Vector3.zero ? req.SquareCenter : AdventurerNpc.PickPartySquareSpot();
+        partySquareBaseAngle = req.SquareBaseAngle;
+        partySizeBeforeOneMore = party.Count;
         partyStage = PartyFormStage.Recruiting;
         partyTarget = party.Count + 1;
         partyRequiresFull = true; // no early return after FormingTime: the Boss asked for one more
         partySince = Time.time;
-        partyCounterWait = partyAwayWait = 0f;
         nextRecruitAskTime = recruitReplyAt = recruitChaseDeadline = 0f;
         pendingRecruit = chasingRecruit = null;
         recruitAsked.Clear(); // who was busy before may be free now
-        AdventurerNpc.SetActivePartySquareCenter(partySquareCenter);
+        SyncActivePartySquareCenter();
         for (int i = 1; i < party.Count; i++) party[i].WaitAtSquare(partySquareCenter, partySquareBaseAngle);
         party[0].ApproachForRecruit(null);
         ShowBubble(party[0], "Voy a buscar a uno más");
-        ForgetReview();
+    }
+
+    void DisbandFormingParty(string reason)
+    {
+        if (party.Count == 0) { ResetPartyState(); return; }
+        foreach (var npc in party)
+        {
+            if (!npc) continue;
+            npc.Rest();
+            TellViewer(npc.Data, $"el grupo se disolvió: {reason}");
+        }
+        ResetPartyState();
+        Log($"Grupo disuelto: {reason}");
     }
 
     // refused: the Boss turned the request down or ignored it at the counter, which the Crown notes (reputation).
     // rejected: turned down with Q, which some traits take badly (they sulk: a longer rest before the counter again).
-    void DisbandParty(string reason, bool refused = false, bool rejected = false)
-        partySizeBeforeOneMore = party.Count;
+    void DisbandParty(CounterRequest req, string reason, bool refused = false, bool rejected = false)
     {
-        ClosePartyNote();
+        if (req == null) return;
+        bool wasPrimary = req == BossMissionRequest;
+        var members = new List<AdventurerNpc>(req.Party);
+        var refusedMission = req.Mission;
+        counterRequests.Remove(req);
+        if (wasPrimary && BossMissionRequest == null) ClosePartyNote();
+        SyncActivePartySquareCenter();
+
         bool spoke = false;
-        foreach (var npc in party)
+        foreach (var npc in members)
         {
+            if (!npc) continue;
             npc.Rest();
             if (rejected)
             {
@@ -704,19 +835,30 @@ public partial class GuildBootstrap : MonoBehaviour
             }
             TellViewer(npc.Data, $"el grupo se disolvió: {reason}");
         }
-        var refusedParty = refused ? party.ConvertAll(n => n.Data) : null;
-        var refusedMission = partyMission;
-        ResetPartyState();
-        if (refused) guild.PartyRefused(refusedParty, refusedMission);
+        var refusedParty = refused ? members.FindAll(n => n && n.Data != null).ConvertAll(n => n.Data) : null;
+        if (refused && refusedParty.Count > 0 && refusedMission != null) guild.PartyRefused(refusedParty, refusedMission);
         Log($"Grupo disuelto: {reason}" + (refused ? $" (la Corona lo anota: {Guild.RefusedPartyReputation} de reputación)" : ""));
     }
 
-    void PartyLostPatience()
+    void DisbandMissionRequests(Mission mission, string reason)
     {
-        var members = new List<AdventurerNpc>(party);
+        if (mission == null) return;
+        if (party.Count > 0 && partyMission == mission) DisbandFormingParty(reason);
+        for (int i = counterRequests.Count - 1; i >= 0; i--)
+        {
+            var req = counterRequests[i];
+            if (req.Kind != CounterRequestKind.Plot && req.Mission == mission)
+                DisbandParty(req, reason);
+        }
+    }
+
+    void PartyLostPatience(CounterRequest req)
+    {
+        if (req == null || req.Party.Count == 0) return;
+        var members = new List<AdventurerNpc>(req.Party);
         ShowBubble(members[0], "¡Nos ignoró!");
         foreach (var npc in members) npc.Data.Grudges++;
-        DisbandParty("el Jefe los ignoró", refused: true);
+        DisbandParty(req, "el Jefe los ignoró", refused: true);
         bool left = false;
         foreach (var npc in members)
         {
@@ -751,25 +893,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void UpdateParty()
     {
-        if (party.Count == 0) return;
-        if (!partyMission.Personal && !guild.Board.Contains(partyMission)) DisbandParty("la misión ya no está en el tablón");
-        else if (!guild.Available(partyMission)) DisbandParty("la mazmorra nocturna cerró al amanecer");
-        else if (!partyClosed) UpdatePartyForming();
-        else if (partyClosed)
-        {
-            if (!showPartyNote && Time.time >= nextRequestBubble) ShowRequestBubble();
-            if (AtCounter)
-            {
-                if (showPartyNote) return;
-                partyCounterWait += Time.deltaTime;
-                if (partyCounterWait > CounterPatience) PartyLostPatience();
-            }
-            else
-            {
-                // With the Boss away from the counter, the receptionist looks at it once (and again if her policy changes).
-                if (!reviewed && guild.ReceptionistHired) Review();
-                if (!partyClosed) return; // she approved it
-        if (party.Count == 0)
+        if (party.Count == 0 && !HasActiveMissionRequest)
         {
             counterQueue.RemoveAll(n => !n || n.Data == null || !n.Visible || !guild.Adventurers.Contains(n.Data));
             if (counterQueue.Count > 0)
@@ -779,11 +903,83 @@ public partial class GuildBootstrap : MonoBehaviour
                 RequestMission(next);
             }
         }
-                partyAwayWait += Time.deltaTime;
-                if (partyAwayWait <= AwayPatience) return;
-                if (heldReason != null) { ReceptionistRejects(); return; } // she held it for the Boss, who never came
-                ShowBubble(party[0], "Volvemos más tarde");
-                DisbandParty("el Jefe no estaba en el mostrador");
+        if (party.Count == 0) return;
+        if (!partyMission.Personal && !guild.Board.Contains(partyMission)) DisbandFormingParty("la misión ya no está en el tablón");
+        else if (!guild.Available(partyMission)) DisbandFormingParty("la mazmorra nocturna cerró al amanecer");
+        else UpdatePartyForming();
+    }
+
+    void UpdateCounterRequests()
+    {
+        var primary = BossMissionRequest;
+        for (int i = counterRequests.Count - 1; i >= 0; i--)
+        {
+            var req = counterRequests[i];
+            if (req.Kind == CounterRequestKind.Plot) continue;
+            req.Party.RemoveAll(n => !n || n.Data == null || !guild.Adventurers.Contains(n.Data));
+            if (req.Party.Count == 0)
+            {
+                bool wasPrimary = req == primary;
+                counterRequests.RemoveAt(i);
+                if (wasPrimary && BossMissionRequest == null) ClosePartyNote();
+                SyncActivePartySquareCenter();
+                continue;
+            }
+            if (req.Mission == null || (!req.Mission.Personal && !guild.Board.Contains(req.Mission)))
+            {
+                DisbandParty(req, "la misión ya no está en el tablón");
+                continue;
+            }
+            if (!guild.Available(req.Mission))
+            {
+                DisbandParty(req, "la mazmorra nocturna cerró al amanecer");
+                continue;
+            }
+            if (!(showPartyNote && req == primary) && Time.time >= req.NextBubbleAt)
+                ShowRequestBubble(req);
+            if (AtCounter)
+            {
+                if (showPartyNote && req == primary) continue;
+                req.CounterWait += Time.deltaTime;
+                if (req.CounterWait > CounterPatience) PartyLostPatience(req);
+            }
+            else
+            {
+                // Patience does not tick while a receptionist is actively processing this request.
+                if (req.State == CounterRequestState.Processing) continue;
+                req.QueueWait += Time.deltaTime;
+                if (req.QueueWait <= req.PatienceCap) continue;
+                if (req.State == CounterRequestState.HeldForBoss) { ReceptionistRejects(req); continue; }
+                ShowBubble(req.Party[0], "Volvemos más tarde");
+                DisbandParty(req, "el Jefe no estaba en el mostrador");
+            }
+        }
+    }
+
+    void RemoveNpcFromCounterRequests(AdventurerNpc npc)
+    {
+        for (int i = counterRequests.Count - 1; i >= 0; i--)
+        {
+            var req = counterRequests[i];
+            if (!req.Party.Contains(npc)) continue;
+            if (req.Kind == CounterRequestKind.Plot)
+            {
+                ClearPlotRequest(req);
+                continue;
+            }
+            bool wasPrimary = req == BossMissionRequest;
+            bool wasLeader = req.Party.Count > 0 && req.Party[0] == npc;
+            req.Party.Remove(npc);
+            if (req.Party.Count == 0)
+            {
+                counterRequests.RemoveAt(i);
+                if (wasPrimary && BossMissionRequest == null) ClosePartyNote();
+                SyncActivePartySquareCenter();
+            }
+            else if (wasLeader)
+            {
+                req.Party[0].Wait(WaitingSpot(0));
+                SyncActivePartySquareCenter();
             }
         }
     }
@@ -810,7 +1006,8 @@ public partial class GuildBootstrap : MonoBehaviour
         var options = guild.Board.FindAll(Takeable);
         if (options.Count == 0)
         {
-            TellViewer(a, party.Count > 0 ? (partyClosed ? "hay un grupo esperando al Jefe; prueba !grupo en un rato" : $"el grupo que se forma es para «{partyMission.Name}», fuera de tu alcance")
+            TellViewer(a, HasActiveMissionRequest ? "hay un grupo esperando al Jefe; prueba !grupo en un rato"
+                : party.Count > 0 ? $"el grupo que se forma es para «{partyMission.Name}», fuera de tu alcance"
                 : guild.Board.Exists(m => m.IsDungeon && !m.IsAscension && !guild.Available(m) && guild.CanAccept(a, m)) ? $"las mazmorras nocturnas del tablón abren a las {Guild.PhaseHours[(int)DayPhase.Night]}:00; prueba !mision"
                 : guild.Board.Exists(m => m.IsDungeon && !m.IsAscension) ? $"ninguna mazmorra del tablón es para tu rango (la Corona le da hasta rango {guild.MaxDungeonRank} a este gremio)"
                 : "hoy no quedan mazmorras de la Corona en el tablón; mañana llegan más (prueba !mision)");
@@ -838,7 +1035,7 @@ public partial class GuildBootstrap : MonoBehaviour
         if (preferred != null) Say(npc, "board", 0.5);
         if (mission.IsDungeon)
         {
-            if (party.Count == 0 && order != AdventurerNpc.Order.Party && !mission.IsAscension)
+            if (party.Count == 0 && !HasActiveMissionRequest && order != AdventurerNpc.Order.Party && !mission.IsAscension)
             {
                 var plan = guild.PlanSolo(a, mission, options, out bool alone);
                 if (alone)
@@ -852,7 +1049,7 @@ public partial class GuildBootstrap : MonoBehaviour
             JoinParty(npc, mission);
             return;
         }
-        if (party.Count > 0)
+        if (party.Count > 0 || HasActiveMissionRequest)
         {
             npc.Pending = order;
             if (!counterQueue.Contains(npc)) counterQueue.Add(npc);
@@ -1040,7 +1237,8 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         if (!npc) return;
         OnNpcRemovedFromParty(npc);
-        if (npc == plotAsker) ClearPlotRequest();
+        RemoveNpcFromCounterRequests(npc);
+        counterQueue.Remove(npc);
         outingPicked.Remove(npc);
         if (IsPreparedForOuting(npc.Data))
         {
@@ -1302,12 +1500,25 @@ public partial class GuildBootstrap : MonoBehaviour
     // Read-only view for the PlayMode tests.
     public Guild Guild => guild;
     public int GatheringCount => FindObjectsByType<AdventurerNpc>().Count(n => n.Current == AdventurerNpc.State.Gathering);
-    public int PartySize => party.Count;
-    public bool PartyClosed => partyClosed;
-    public bool PartyNoteShown => showPartyNote;
-    public bool PlotNoteShown => showPlotNote;
-    public AdventurerNpc PlotAsker => plotAsker;
-    public Mission PartyMission => party.Count > 0 ? partyMission : null;
+    public int PartySize => BossMissionRequest is CounterRequest req ? req.Party.Count : party.Count;
+    public int CounterQueueCount
+    {
+        get
+        {
+            int totalWaiting = party.Count + counterQueue.Count;
+            for (int i = 0; i < counterRequests.Count; i++)
+            {
+                var r = counterRequests[i];
+                if (r.Kind != CounterRequestKind.Plot) totalWaiting += r.Party.Count;
+            }
+            return totalWaiting - PartySize;
+        }
+    }
+    public bool PartyClosed => BossMissionRequest != null;
+    public bool PartyNoteShown => showPartyNote || (CounterModeActive && BossMissionRequest != null);
+    public bool PlotNoteShown => showPlotNote || (CounterModeActive && BossMissionRequest == null && ActivePlotRequest != null);
+    public AdventurerNpc PlotAsker => ActivePlotRequest?.Party[0];
+    public Mission PartyMission => BossMissionRequest is CounterRequest req ? req.Mission : (party.Count > 0 ? partyMission : null);
     public Narrator Narrator => narrator;
     public IReadOnlyList<string> Reports => reports;
     public IReadOnlyList<string> LogLinesForTest => log;
@@ -1321,7 +1532,6 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         var parts = new List<string>(2);
         if (bread > 0) parts.Add(bread == 1 ? "1 pan" : $"{bread} panes");
-    public int CounterQueueCount => counterQueue.Count; // waiting in line for the counter, behind the current request
         if (water > 0) parts.Add(water == 1 ? "1 agua" : $"{water} aguas");
         return $"compra {string.Join(" y ", parts)} por {Currency.Format(spent)}";
     }
@@ -1429,6 +1639,8 @@ public partial class GuildBootstrap : MonoBehaviour
         DrawShopMenu();
         DrawPlotSignMenu();
         DrawCaseMenu();
+        DrawCounterBar();
+        DrawContractsMenu();
         DrawPauseMenu();
     }
 
@@ -1458,7 +1670,8 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void DrawPartyNote()
     {
-        if (!showPartyNote || !partyClosed || party.Count == 0 || partyMission == null) return;
+        var req = BossMissionRequest;
+        if (!showPartyNote || req == null || req.Party.Count == 0 || req.Mission == null) return;
         EnsurePartyNoteStyles();
 
         float width = Mathf.Min(PartyNoteWidth, Screen.width - 40f);
@@ -1468,46 +1681,10 @@ public partial class GuildBootstrap : MonoBehaviour
         GUILayout.BeginHorizontal();
         GUILayout.FlexibleSpace();
         GUILayout.BeginVertical(noteBoxStyle, GUILayout.Width(width));
-
-        GUILayout.Label(partyMission.IsDungeon ? "Solicitud de grupo" : "Solicitud de encargo", noteTitleStyle);
-        GUILayout.Space(6f);
-        GUILayout.Label($"{party[0].Data.Name}: «Quiero registrarme para {partyMission.Name}»", noteTextStyle);
-        GUILayout.Space(4f);
-        string payText = partyMission.Personal
-            ? "paga nada, viaje personal"
-            : $"paga {Currency.Format(partyMission.Reward)} a repartir · al gremio le quedan {Currency.Format(guild.GuildShare(partyMission))}";
-        GUILayout.Label($"Misión: rango {partyMission.Rank} · {payText}", noteTextStyle);
-        GUILayout.Space(4f);
-        if (partyMission.IsDungeon) GUILayout.Label("Grupo:", noteHeadingStyle);
-        foreach (var npc in party)
-        {
-            var a = npc.Data;
-            GUILayout.Label($"  · {a.Name} · rango {a.Rank} · nv {a.Level} · {WeaponName(a)} · hambre {Mathf.RoundToInt((float)a.Hunger)} %", noteTextStyle);
-        }
-        GUILayout.Space(4f);
-        double hours = partyDuration / Guild.HourSeconds;
-        int roundedHours = Mathf.Max(1, Mathf.RoundToInt((float)hours));
-        string durationText;
-        if (roundedHours < 24)
-            durationText = $"vuelven en unas {roundedHours} h";
-        else
-        {
-            int days = Mathf.Max(1, Mathf.RoundToInt((float)(hours / 24.0)));
-            durationText = days == 1 ? "vuelven en 1 día" : $"vuelven en {days} días";
-        }
-        GUILayout.Label($"Tiempo: {durationText}", noteTextStyle);
-        GUILayout.Label($"Riesgo (tasación {Mathf.RoundToInt((float)(guild.Precision * 100))} %): éxito ~{Mathf.RoundToInt((float)(partyRisk.success * 100))} % · caer ~{Mathf.RoundToInt((float)(partyRisk.fall * 100))} % · morir ~{Mathf.RoundToInt((float)(partyRisk.death * 100))} %", noteTextStyle);
-        GUILayout.Space(8f);
-
-        bool approve = false, waitMore = false, reject = false;
-        GUILayout.BeginHorizontal();
-        if (GUILayout.Button("Aprobar (E)", noteButtonStyle)) approve = true;
-        if (CanWaitForOneMore && GUILayout.Button("Esperar a uno más (R)", noteButtonStyle)) waitMore = true;
-        if (GUILayout.Button("Rechazar (Q)", noteButtonStyle)) reject = true;
-        GUILayout.EndHorizontal();
+        DrawPartyRequestContent(req, noteTitleStyle, noteHeadingStyle, noteTextStyle, noteButtonStyle,
+            out bool approve, out bool waitMore, out bool reject);
         GUILayout.Space(4f);
         GUILayout.Label("Esc: cerrar sin decidir", noteHintStyle);
-
         GUILayout.EndVertical();
         GUILayout.FlexibleSpace();
         GUILayout.EndHorizontal();
@@ -1515,14 +1692,14 @@ public partial class GuildBootstrap : MonoBehaviour
         GUILayout.EndVertical();
         GUILayout.EndArea();
 
-        if (approve) { ClosePartyNote(); Approve(true); }
-        else if (waitMore) WaitForOneMore();
-        else if (reject) { ClosePartyNote(); DisbandParty("rechazado por el Jefe", refused: true, rejected: true); }
+        if (approve) { ClosePartyNote(); Approve(req, true); }
+        else if (waitMore) WaitForOneMore(req);
+        else if (reject) { ClosePartyNote(); DisbandParty(req, "rechazado por el Jefe", refused: true, rejected: true); }
     }
 
     void DrawNpcSheet()
     {
-        if (inspectedNpc == null || showPause || showPartyNote || showPlotNote || showBossMenu || showStorageMenu || openShop != null || openPlotSign != null || CaseMenuShown) return;
+        if (inspectedNpc == null || counterMode || showPause || showPartyNote || showPlotNote || showBossMenu || showStorageMenu || openShop != null || openPlotSign != null || CaseMenuShown || showContractsMenu) return;
         float width = Mathf.Min(380f * UiTheme.Scale, Screen.width - 28f);
         GUILayout.BeginArea(new Rect(Screen.width - width - SheetMargin, 0f, width, Screen.height - 32f));
         GUILayout.BeginVertical();
@@ -1668,12 +1845,19 @@ public partial class GuildBootstrap : MonoBehaviour
         float hudWidth = Mathf.Min(Screen.width - 20f, UiTheme.WindowText.CalcSize(new GUIContent(firstLine)).x * 1.15f + UiTheme.Window.padding.horizontal + 8f);
         GUILayout.BeginVertical(UiTheme.Window, GUILayout.Width(hudWidth));
         DrawCenteredHudLine(firstLine);
-        if (party.Count > 0)
+        var missionReq = BossMissionRequest;
+        if (missionReq != null)
         {
             GUI.contentColor = UiTheme.WarningColor;
-            DrawCenteredHudLine(partyClosed
-                ? $"Mostrador: grupo de {party.Count} · se va en {PatienceLeft:0} s"
-                : $"Grupo en formación ({party.Count}/{partyTarget})");
+            DrawCenteredHudLine(missionReq.State == CounterRequestState.Processing
+                ? $"Mostrador: grupo de {missionReq.Party.Count} · en trámite ({Mathf.Max(0f, missionReq.ProcessTotal - missionReq.ProcessTimer):0} s)"
+                : $"Mostrador: grupo de {missionReq.Party.Count} · se va en {PatienceLeft(missionReq):0} s");
+            GUI.contentColor = Color.white;
+        }
+        else if (party.Count > 0)
+        {
+            GUI.contentColor = UiTheme.WarningColor;
+            DrawCenteredHudLine($"Grupo en formación ({party.Count}/{partyTarget})");
             GUI.contentColor = Color.white;
         }
         if (PreparedOuting != null)
@@ -1729,28 +1913,16 @@ public partial class GuildBootstrap : MonoBehaviour
             rows.Add((null, "Hablar con la guardia"));
             return true;
         }
-        if (AtCounter && Facing(GuildHall.Counter))
+        if (AtCounterFront)
         {
             title = "Mostrador";
-            if (partyClosed)
-            {
-                rows.Add(("E", "Ver solicitud"));
-                rows.Add(("Q", "Rechazar"));
-            }
-            else if (plotAsker != null)
-            {
-                rows.Add(("E", "Ver solicitud"));
-                rows.Add(("Q", "Cancelar"));
-            }
-            else
-            {
-                if (guild.SaleValue > 0)
-                    rows.Add(("C", "Vender recursos a la Corona"));
-            }
+            rows.Add(("E", "Ponerse al mostrador"));
+            if (guild.SaleValue > 0)
+                rows.Add(("C", "Vender recursos a la Corona"));
             rows.Add((null, "Tocar la campana"));
             return true;
         }
-        if (AtDisplay || AtShopCounter)
+        if (AtStorage || AtShopCounter)
         {
             title = "Almacén del gremio";
             rows.Add(("E", "Abrir almacén"));
@@ -1767,6 +1939,12 @@ public partial class GuildBootstrap : MonoBehaviour
         {
             title = "Vitrina";
             rows.Add(("E", "Elegir qué vender"));
+            return true;
+        }
+        if (AtMissionBoard)
+        {
+            title = "Tablón de contratos";
+            rows.Add(("E", "Ver los contratos del tablón"));
             return true;
         }
         switch (NearestTownInteractable(out var shop, out var signPlot, out var doorHome))
@@ -1802,13 +1980,12 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void DrawBottomHint()
     {
-        if (showPartyNote || showPlotNote || showBossMenu || showStorageMenu || openShop != null || openPlotSign != null || CaseMenuShown) return;
+        if (counterMode || showPartyNote || showPlotNote || showBossMenu || showStorageMenu || openShop != null || openPlotSign != null || CaseMenuShown || showContractsMenu) return;
         float s = UiTheme.Scale;
         if (building)
         {
-            string counterPrompt = partyClosed ? "E: ver solicitud   Q: rechazar" : plotAsker != null ? "E: ver solicitud   Q: cancelar" : null;
             string fHint = LookedAtHome() != null ? "F: otro estilo de casa" : "F: otra variante";
-            string hint = (AtCounter && counterPrompt != null ? counterPrompt + "   " : "") + $"1-4 o rueda: elegir   {fHint}   R: girar   Clic: colocar   B: salir";
+            string hint = $"1-4 o rueda: elegir   {fHint}   R: girar   Clic: colocar   B: salir";
             float areaH = Mathf.Round(64f * s);
             GUILayout.BeginArea(new Rect(0f, Screen.height - areaH - HintBottomMargin, Screen.width, areaH));
             GUILayout.BeginVertical();
@@ -1986,8 +2163,8 @@ public partial class GuildBootstrap : MonoBehaviour
         GUILayout.Label($"Día {guild.Day} · {Clock(guild.Hour)} ({PhaseNames[(int)guild.Phase]}) · contratos abiertos: {guild.OpenContracts}"
             + (night == 0 ? "" : $", {night} nocturnos" + (guild.IsNight ? "" : $" (desde las {Guild.PhaseHours[(int)DayPhase.Night]}:00)")), UiTheme.WindowText, GUILayout.Width(textW));
         GUILayout.Label(guild.ReceptionistHired
-            ? $"Recepcionista: {PolicyNames[(int)guild.Policy]} ({Currency.Format(Guild.ReceptionistWage)}/día) · H política · J despedir"
-            : $"Sin recepcionista · J contratar ({Currency.Format(Guild.ReceptionistWage)}/día)", UiTheme.WindowText, GUILayout.Width(textW));
+            ? $"Recepcionista: {PolicyNames[(int)guild.Policy]} ({guild.Receptionists.Count}/{guild.MaxWindows}) · H política · J despedir"
+            : $"Sin recepcionista · J contratar ({Currency.Format(Guild.ReceptionistPrice(0))})", UiTheme.WindowText, GUILayout.Width(textW));
     }
 
     void DrawAdventurersTab()
@@ -1999,16 +2176,27 @@ public partial class GuildBootstrap : MonoBehaviour
             GUILayout.Label($"{a.Name}  {Describe(a)}{TraitList(a, " · {0}")} · hambre {Mathf.RoundToInt((float)a.Hunger)}% sed {Mathf.RoundToInt((float)a.Thirst)}% social {Mathf.RoundToInt((float)a.Social)}%", UiTheme.WindowText, GUILayout.Width(textW - LogScrollGutter));
         GUILayout.EndScrollView();
 
+        var missionReq = BossMissionRequest;
+        if (missionReq != null)
+        {
+            GUILayout.Space(8);
+            Color prevColor = GUI.contentColor;
+            GUI.contentColor = UiTheme.AccentColor;
+            string members = string.Join("\n", missionReq.Party.ConvertAll(n => $"   {n.Data.Name}  {Describe(n.Data)}"));
+            string timing = missionReq.State == CounterRequestState.Processing
+                ? $"en trámite, {Mathf.Max(0f, missionReq.ProcessTotal - missionReq.ProcessTimer):0} s"
+                : $"{PatienceLeft(missionReq):0} s";
+            GUILayout.Label($"Grupo esperando en el mostrador para «{missionReq.Mission.Name}» ({timing}) — E en el mostrador para ver la solicitud\n{members}"
+                + (missionReq.HeldReason != null ? $"\nLa recepcionista la guarda para ti: {missionReq.HeldReason}" : ""), UiTheme.WindowText, GUILayout.Width(textW));
+            GUI.contentColor = prevColor;
+        }
         if (party.Count > 0)
         {
             GUILayout.Space(8);
             Color prevColor = GUI.contentColor;
             GUI.contentColor = UiTheme.AccentColor;
             string members = string.Join("\n", party.ConvertAll(n => $"   {n.Data.Name}  {Describe(n.Data)}"));
-            GUILayout.Label(partyClosed
-                ? $"Grupo esperando en el mostrador para «{partyMission.Name}» ({PatienceLeft:0} s) — E en el mostrador para ver la solicitud\n{members}"
-                    + (heldReason != null ? $"\nLa recepcionista la guarda para ti: {heldReason}" : "")
-                : $"Grupo en formación para «{partyMission.Name}» ({party.Count}/{partyTarget})\n{members}", UiTheme.WindowText, GUILayout.Width(textW));
+            GUILayout.Label($"Grupo en formación para «{partyMission.Name}» ({party.Count}/{partyTarget})\n{members}", UiTheme.WindowText, GUILayout.Width(textW));
             GUI.contentColor = prevColor;
         }
     }
@@ -2097,6 +2285,7 @@ public partial class GuildBootstrap : MonoBehaviour
             float height = bubble.CalcHeight(new GUIContent(text), width);
             GUI.Label(new Rect(p.x - width / 2, Screen.height - p.y - height, width, height), text, bubble);
         }
+        DrawReceptionistOverlay(view, width);
     }
 
     // Both hands when the off hand is used: "Daga de hierro + Daga de acero".

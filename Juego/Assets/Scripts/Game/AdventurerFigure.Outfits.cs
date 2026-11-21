@@ -24,6 +24,7 @@ public partial class AdventurerFigure
         public float Height, Width, ShoulderScale = 1, HipScale = 1;
         public Color Skin, Hair, Dye, Dye2;
         public int HairStyle;
+        public int HairVariant; // which VRoid hair of the style (VroidHairFor); own generator so R keeps its order
         public bool Beard;
         public int Gear;    // goblins: what they wear on top (AdventurerFigure.CreateGoblin)
         public Color? Eye;  // goblins: a glowing eye colour (their element)
@@ -66,6 +67,7 @@ public partial class AdventurerFigure
             new Color(0.55f, 0.25f, 0.65f), new Color(0.92f, 0.9f, 0.84f), new Color(0.1f, 0.5f, 0.55f), new Color(0.9f, 0.5f, 0.15f),
         };
 
+        const int HairVariantSalt = 0x5A17, HairVariantRange = 1 << 16;
         public const int HairStyles = 9; // short, long, ponytail, bun, spiky, bald, mohawk, braids, fringe
 
         public static Look Of(Attire attire, int seed, Gender? gender = null)
@@ -80,6 +82,7 @@ public partial class AdventurerFigure
             l.HairStyle = gendered
                 ? PickHairStyle(r.NextDouble(), gender.Value == Gender.Female ? FemaleLongHairChance : MaleLongHairChance)
                 : r.Next(HairStyles);
+            l.HairVariant = new System.Random(seed ^ HairVariantSalt).Next(HairVariantRange);
             double beardRoll = r.NextDouble();
             l.Beard = gendered ? (gender.Value == Gender.Male && beardRoll < MaleBeardChance) : beardRoll < DefaultBeardChance;
             if (gendered && gender.Value == Gender.Female)
@@ -126,6 +129,31 @@ public partial class AdventurerFigure
         }
     }
 
+    // Look.HairStyles order -> VRoid hairstyles (Resources/Personajes/pelo_<name>_<m|f>): the long styles (1, 2, 7) get the
+    // long hairs, the short ones the short hairs; 5 is bald. Several per style: the look's HairVariant picks one
+    // (the grown copies of pelos_vroid.py LONG are added next to their base, never replacing it).
+    static readonly string[][] VroidHairs =
+    {
+        new[] { "engominado" },
+        new[] { "lacio_largo", "lacio_cintura", "melena_larga", "flequillo_largo", "despeinado_largo" },
+        new[] { "coletas" },
+        new[] { "rodetes" },
+        new[] { "despeinado" },
+        null,
+        new[] { "rapado" },
+        new[] { "media_melena", "media_melena_larga" },
+        new[] { "flequillo" },
+    };
+
+    public static int VroidHairVariants(int hairStyle) =>
+        hairStyle >= 0 && hairStyle < VroidHairs.Length && VroidHairs[hairStyle] != null ? VroidHairs[hairStyle].Length : 0;
+
+    public static string VroidHairFor(int hairStyle, int variant = 0)
+    {
+        int n = VroidHairVariants(hairStyle);
+        return n == 0 ? null : VroidHairs[hairStyle][(variant % n + n) % n];
+    }
+
     static Finish Cloth(Color c) => Furniture.Tinted(c, Furniture.Weave, 0.12f, 0.08f);
     static Finish Leather(Color c) => Furniture.Plain(c, 0, 0.35f);
     static Finish Metal(Color c) => Furniture.Plain(c, 0.85f, 0.6f);
@@ -147,13 +175,14 @@ public partial class AdventurerFigure
         public bool FrontUsed, BackUsed;
         public Vector3 FrontPivot, BackPivot;
         public float LegSwing = 1, ChestFront, BackZ, BadgeZ, Top = 1.84f, ArmSpread = 6;
-        public bool Vroid;
+        public bool Vroid, Armoured;
         public PaintedOutfit Paint;
         readonly Look L;
         readonly System.Random R;
         readonly float W;
         float bulk = 1;
         bool hairCovered, browsCovered;
+        public string VroidHair => hairCovered ? null : VroidHairFor(L.HairStyle, L.HairVariant);
         readonly Finish skin, hair, eye, lip;
 
         static Color ColorOf(Finish f)
@@ -216,8 +245,8 @@ public partial class AdventurerFigure
                 case Attire.Worker: Worker(); break;
                 default: Receptionist(); break;
             }
-            if (!hairCovered) HairDo();
-            else Top = Mathf.Max(Top, 1.82f);
+            if (hairCovered) Top = Mathf.Max(Top, 1.82f);
+            else if (!Vroid) HairDo(); // the VRoid body wears its own hair (see VroidHair)
             if (!browsCovered && !Vroid) Brows();
             if (L.Beard) Beard(); // under a hood or a helmet too
         }
@@ -256,45 +285,48 @@ public partial class AdventurerFigure
             var steel = Metal(Pick(Steels[0], Steels[0], Steels[1]));
             var dark = Metal(Steels[1]);
             var mail = Furniture.Plain(Mail, 0.6f, 0.45f);
-            var tabard = Cloth(L.Dye);
-            var mark = L.Dye == new Color(0.9f, 0.88f, 0.82f) ? Cloth(new Color(0.62f, 0.1f, 0.12f)) : Metal(Gold);
-            bulk = 1.06f;
-            Body(steel, bulk);
-            Pelvis(mail);
-            Legs(mail, steel, 0.5f);
-            for (int i = 0; i < 2; i++)
-                Leg[i].Ball(steel, new Vector3((i == 0 ? 1 : -1) * LegX(W, L.HipScale), 0.49f, 0.035f), new Vector3(0.1f * W, 0.09f, 0.08f)); // knee cops
-            Arms(steel, 1f, steel, 1.12f, 0, null);
-            for (int i = 0; i < 2; i++)
+            if (!Armoured)
             {
-                float side = i == 0 ? 1 : -1, x = side * ShoulderX(W, L.ShoulderScale);
-                Turn(Arm[i], steel, x, 0.004f, new[] { V(0.05f * W, ShoulderY - 0.565f), V(0.062f * W, ShoulderY - 0.5f) }); // gauntlet cuffs
-                Arm[i].Ball(dark, new Vector3(x, ShoulderY - 0.3f, -0.03f), new Vector3(0.07f, 0.07f, 0.05f)); // couters
+                var tabard = Cloth(L.Dye);
+                var mark = L.Dye == new Color(0.9f, 0.88f, 0.82f) ? Cloth(new Color(0.62f, 0.1f, 0.12f)) : Metal(Gold);
+                bulk = 1.06f;
+                Body(steel, bulk);
+                Pelvis(mail);
+                Legs(mail, steel, 0.5f);
+                for (int i = 0; i < 2; i++)
+                    Leg[i].Ball(steel, new Vector3((i == 0 ? 1 : -1) * LegX(W, L.HipScale), 0.49f, 0.035f), new Vector3(0.1f * W, 0.09f, 0.08f)); // knee cops
+                Arms(steel, 1f, steel, 1.12f, 0, null);
+                for (int i = 0; i < 2; i++)
+                {
+                    float side = i == 0 ? 1 : -1, x = side * ShoulderX(W, L.ShoulderScale);
+                    Turn(Arm[i], steel, x, 0.004f, new[] { V(0.05f * W, ShoulderY - 0.565f), V(0.062f * W, ShoulderY - 0.5f) }); // gauntlet cuffs
+                    Arm[i].Ball(dark, new Vector3(x, ShoulderY - 0.3f, -0.03f), new Vector3(0.07f, 0.07f, 0.05f)); // couters
+                }
+                Pauldron(0, steel, 1.3f, 2);
+                Pauldron(1, steel, 1.3f, 2);
+                Belt(Leather(Leathers[1]), 1.0f, 0.06f, Metal(Gold));
+                // The tabard over the plate, front and back, and its lower half on the flaps.
+                float cf = ChestFront + 0.01f, wf = WaistFront() + 0.016f;
+                Torso.Beam(tabard, new Vector3(0, 1.42f, cf), new Vector3(0, 0.99f, wf), 0.25f * W, 0.012f);
+                Torso.Beam(tabard, new Vector3(0, 1.42f, -cf), new Vector3(0, 0.99f, -wf), 0.25f * W, 0.012f);
+                int sign = R.Next(3);
+                if (sign == 0) { Torso.Box(mark, new Vector3(0, 1.22f, cf + 0.012f), new Vector3(0.035f, 0.22f, 0.006f)); Torso.Box(mark, new Vector3(0, 1.27f, cf + 0.012f), new Vector3(0.15f, 0.035f, 0.006f)); }
+                else if (sign == 1) { Torso.Box(mark, new Vector3(0, 1.24f, cf + 0.012f), new Vector3(0.1f, 0.1f, 0.006f), new Vector3(0, 0, 45)); }
+                else for (int s = -1; s <= 1; s += 2) Torso.Box(mark, new Vector3(s * 0.035f, 1.2f, cf + 0.012f), new Vector3(0.025f, 0.2f, 0.006f), new Vector3(0, 0, s * 20));
+                var front = FrontFlap(wf);
+                front.Beam(tabard, new Vector3(0, 0.99f, wf), new Vector3(0, 0.52f, wf + 0.06f), 0.23f * W, 0.012f);
+                front.Box(mark, new Vector3(0, 0.66f, wf + 0.05f), new Vector3(0.18f * W, 0.03f, 0.006f), new Vector3(-7, 0, 0));
+                var back = BackFlap(-wf);
+                back.Beam(tabard, new Vector3(0, 0.99f, -wf), new Vector3(0, 0.52f, -wf - 0.06f), 0.23f * W, 0.012f);
+                BadgeZ = cf + 0.007f; // on the tabard
+                if (Chance(0.4))
+                {
+                    Torso.Shape(Cloth(L.Dye2), Torso.Temp(Extrude(new[] { V(-0.17f * W, 0), V(0.17f * W, 0), V(0.21f * W, -0.52f), V(-0.21f * W, -0.52f) }, 0.006f)),
+                        new Vector3(0, 1.47f, -ChestFront - 0.03f), new Vector3(8, 0, 0));
+                    BackZ += 0.03f;
+                }
             }
-            Pauldron(0, steel, 1.3f, 2);
-            Pauldron(1, steel, 1.3f, 2);
-            Belt(Leather(Leathers[1]), 1.0f, 0.06f, Metal(Gold));
-            // The tabard over the plate, front and back, and its lower half on the flaps.
-            float cf = ChestFront + 0.01f, wf = WaistFront() + 0.016f;
-            Torso.Beam(tabard, new Vector3(0, 1.42f, cf), new Vector3(0, 0.99f, wf), 0.25f * W, 0.012f);
-            Torso.Beam(tabard, new Vector3(0, 1.42f, -cf), new Vector3(0, 0.99f, -wf), 0.25f * W, 0.012f);
-            int sign = R.Next(3);
-            if (sign == 0) { Torso.Box(mark, new Vector3(0, 1.22f, cf + 0.012f), new Vector3(0.035f, 0.22f, 0.006f)); Torso.Box(mark, new Vector3(0, 1.27f, cf + 0.012f), new Vector3(0.15f, 0.035f, 0.006f)); }
-            else if (sign == 1) { Torso.Box(mark, new Vector3(0, 1.24f, cf + 0.012f), new Vector3(0.1f, 0.1f, 0.006f), new Vector3(0, 0, 45)); }
-            else for (int s = -1; s <= 1; s += 2) Torso.Box(mark, new Vector3(s * 0.035f, 1.2f, cf + 0.012f), new Vector3(0.025f, 0.2f, 0.006f), new Vector3(0, 0, s * 20));
-            var front = FrontFlap(wf);
-            front.Beam(tabard, new Vector3(0, 0.99f, wf), new Vector3(0, 0.52f, wf + 0.06f), 0.23f * W, 0.012f);
-            front.Box(mark, new Vector3(0, 0.66f, wf + 0.05f), new Vector3(0.18f * W, 0.03f, 0.006f), new Vector3(-7, 0, 0));
-            var back = BackFlap(-wf);
-            back.Beam(tabard, new Vector3(0, 0.99f, -wf), new Vector3(0, 0.52f, -wf - 0.06f), 0.23f * W, 0.012f);
-            BadgeZ = cf + 0.007f; // on the tabard
-            if (Chance(0.4))
-            {
-                Torso.Shape(Cloth(L.Dye2), Torso.Temp(Extrude(new[] { V(-0.17f * W, 0), V(0.17f * W, 0), V(0.21f * W, -0.52f), V(-0.21f * W, -0.52f) }, 0.006f)),
-                    new Vector3(0, 1.47f, -ChestFront - 0.03f), new Vector3(8, 0, 0));
-                BackZ += 0.03f;
-            }
-            int helm = R.Next(3);
+            int helm = Armoured ? 0 : R.Next(3); // the plate kit brings its own helmet (casco_m), with the hair tucked under it
             if (helm > 0)
             {
                 // A dome down to the brows (the eyes stay clear) over a mail coif, a rim, a nasal over the bridge and cheek guards.
@@ -337,8 +369,8 @@ public partial class AdventurerFigure
             if (Chance(0.55))
             {
                 Band(sash, 1.75f, 0.03f);
-                for (int s = -1; s <= 1; s += 2)
-                    Head.Beam(sash, new Vector3(s * 0.012f, 1.75f, -0.134f), new Vector3(s * 0.05f, 1.6f, -0.19f), 0.03f, 0.006f);
+                for (int s = -1; s <= 1 && !Vroid; s += 2) // the tails go with the band
+                    Head.Beam(sash,new Vector3(s * 0.012f, 1.75f, -0.134f), new Vector3(s * 0.05f, 1.6f, -0.19f), 0.03f, 0.006f);
             }
         }
 
@@ -600,8 +632,8 @@ public partial class AdventurerFigure
             {
                 var red = Cloth(new Color(0.78f, 0.1f, 0.08f));
                 Band(red, 1.745f, 0.03f, 0.012f);
-                for (int s = -1; s <= 1; s += 2)
-                    Head.Beam(red, new Vector3(s * 0.015f, 1.745f, -0.13f), new Vector3(s * 0.07f, 1.56f, -0.22f), 0.035f, 0.006f);
+                for (int s = -1; s <= 1 && !Vroid; s += 2) // the tails go with the band
+                    Head.Beam(red,new Vector3(s * 0.015f, 1.745f, -0.13f), new Vector3(s * 0.07f, 1.56f, -0.22f), 0.035f, 0.006f);
             }
             if (coward)
             {
@@ -866,8 +898,12 @@ public partial class AdventurerFigure
         void HoodDown(Finish f) => Torso.Ball(f, new Vector3(0, 1.53f, -0.1f), new Vector3(0.22f * W, 0.12f, 0.14f));
 
         // A band round the head at y: headband, circlet, veil band.
-        void Band(Finish f, float y, float h, float grow = 0) =>
+        // shortcut: hidden on the VRoid head (sized for the old hair ball, it floats as a halo), until head gear is fitted to it.
+        void Band(Finish f, float y, float h, float grow = 0)
+        {
+            if (Vroid) return;
             Turn(Head, f, 0, -0.008f, new[] { V(0.106f + grow, y - h / 2), V(0.106f + grow, y + h / 2) }, 1.12f);
+        }
 
         // Quiver across the back, its mouth over the right shoulder, with fletched arrows.
         void Quiver(Finish leather, Finish fletching)

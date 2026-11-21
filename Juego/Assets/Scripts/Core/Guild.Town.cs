@@ -26,6 +26,18 @@ namespace AdventurersGuild.Core
 
     public enum HomeStage { Plot, Foundation, Frame, Cottage, House, Manor }
 
+    public enum GuildSiteKind { Park, Fair, TrainingGround, Temple }
+
+    public class GuildSiteState
+    {
+        public int SiteId;
+        public GuildSiteKind Kind;
+        public bool Building;
+        public double BuildStartDay;
+
+        public bool Finished => !Building;
+    }
+
     // An adventurer's plot and what stands on it. Building: the next stage or upgrade is paid and finishes after Guild.StageBuildDays (an upgrade: UpgradeBuildDays).
     public class Home
     {
@@ -37,6 +49,7 @@ namespace AdventurersGuild.Core
         public int Seed;        // the look of the house (presentation)
         public bool ForSale;
         public bool IsShop;
+        public bool GuildBuilt;
         public Trade Trade;
         public int Owed;
         public readonly Dictionary<string, int> Chest = new Dictionary<string, int>();
@@ -621,13 +634,23 @@ namespace AdventurersGuild.Core
             if (h == null) return 0;
             int builtCost = 0;
             int fee = WorkerFee(priceFactor);
-            int woodPrice = Story.FindResource(WoodId)?.Price ?? 0;
-            int stonePrice = Story.FindResource(StoneId)?.Price ?? 0;
-            for (int s = 1; s <= (int)h.Stage; s++)
+            int woodPrice = Story?.FindResource(WoodId)?.Price ?? 0;
+            int stonePrice = Story?.FindResource(StoneId)?.Price ?? 0;
+            if (h.GuildBuilt)
             {
-                var stage = (HomeStage)s;
-                var (w, st) = MaterialsFor(stage);
-                builtCost += fee + w * woodPrice + st * stonePrice + UpgradeCostOf(stage, priceFactor);
+                var (w, st) = GuildBuildMaterials(DistrictForPriceFactor(priceFactor, h.IsShop), h.IsShop);
+                builtCost = w * woodPrice + st * stonePrice + GuildBuildWorkerStages * fee;
+                for (int s = (int)HomeStage.House; s <= (int)h.Stage; s++)
+                    builtCost += fee + UpgradeCostOf((HomeStage)s, priceFactor);
+            }
+            else
+            {
+                for (int s = 1; s <= (int)h.Stage; s++)
+                {
+                    var stage = (HomeStage)s;
+                    var (w, st) = MaterialsFor(stage);
+                    builtCost += fee + w * woodPrice + st * stonePrice + UpgradeCostOf(stage, priceFactor);
+                }
             }
             return (int)Math.Round((PriceFor(priceFactor) + builtCost) * (1 + ResaleMarkup), MidpointRounding.AwayFromZero);
         }
@@ -636,7 +659,7 @@ namespace AdventurersGuild.Core
         {
             if (h == null) return 0;
             var plot = plan?.Plot(h.Plot);
-            return ResalePrice(h, plot != null ? (IsBusiness(plot.Id) ? TownTuning.PriceFactor(plot.District, true) : plot.PriceFactor) : 1.0);
+            return ResalePrice(h, plot != null ? (h.IsShop || IsBusiness(plot.Id) ? TownTuning.PriceFactor(plot.District, true) : plot.PriceFactor) : 1.0);
         }
 
         // Picks the best plot (preferring affordable resale homes over empty plots) with the highest PriceFactor that the buyer
@@ -650,7 +673,7 @@ namespace AdventurersGuild.Core
             {
                 if (id < 0 || IsBusiness(id)) continue;
                 var resale = includeResale ? ResaleHome(id) : null;
-                if (resale != null)
+                if (resale != null && !resale.IsShop)
                 {
                     int price = ResalePrice(resale, factor);
                     if (comfortably ? !CanComfortablyPay(a, price) : a.Copper < price) continue;
@@ -679,7 +702,7 @@ namespace AdventurersGuild.Core
             if (plan == null) return null;
             var choices = plan.PlotsForSale(Homes.ConvertAll(h => h.Plot)).Select(p => (p.Id, p.PriceFactor, true));
             if (includeResale)
-                choices = choices.Concat(Homes.Where(h => h.ForSale)
+                choices = choices.Concat(Homes.Where(h => h.ForSale && !h.IsShop)
                     .Select(h => plan.Plot(h.Plot))
                     .Where(p => p != null)
                     .Select(p => (p.Id, p.PriceFactor, false)));
@@ -687,13 +710,28 @@ namespace AdventurersGuild.Core
             return picked is int id ? plan.Plot(id) : null;
         }
 
-        // Picks among open-band free business plots of the given TownPlan under the buyer's affordability rule.
+        // Picks among open-band free business plots and guild-built shops for sale of the given TownPlan under the buyer's affordability rule.
         public TownPlot PickShopPlotFor(Adventurer a, TownPlan plan, bool comfortably = true)
         {
             if (a == null || plan == null || ShopOf(a) != null) return null;
             bool merchant = IsMerchant(a);
-            TownPlot best = null;
-            double bestFactor = double.NegativeInfinity;
+            TownPlot bestResale = null, bestFree = null;
+            double bestResaleFactor = double.NegativeInfinity, bestFreeFactor = double.NegativeInfinity;
+            foreach (var h in Homes)
+            {
+                if (!h.IsShop || !h.GuildBuilt || !h.ForSale || h.Owner != null) continue;
+                var plot = plan.Plot(h.Plot);
+                if (plot == null || !IsBusiness(plot.Id)) continue;
+                double factor = TownTuning.PriceFactor(plot.District, true);
+                int price = ResalePrice(h, factor);
+                int due = merchant ? ShopDownPaymentFor(price) : price;
+                if (comfortably ? !CanComfortablyPay(a, due) : a.Copper < due) continue;
+                if (bestResale == null || factor > bestResaleFactor || (factor == bestResaleFactor && plot.Id < bestResale.Id))
+                {
+                    bestResale = plot;
+                    bestResaleFactor = factor;
+                }
+            }
             foreach (var plot in plan.PlotsForSale(Homes.ConvertAll(h => h.Plot)))
             {
                 if (!IsBusiness(plot.Id) || PlotTaken(plot.Id)) continue;
@@ -701,13 +739,13 @@ namespace AdventurersGuild.Core
                 int price = PriceFor(factor);
                 int due = merchant ? ShopDownPaymentFor(price) : price;
                 if (comfortably ? !CanComfortablyPay(a, due) : a.Copper < due) continue;
-                if (best == null || factor > bestFactor || (factor == bestFactor && plot.Id < best.Id))
+                if (bestFree == null || factor > bestFreeFactor || (factor == bestFreeFactor && plot.Id < bestFree.Id))
                 {
-                    best = plot;
-                    bestFactor = factor;
+                    bestFree = plot;
+                    bestFreeFactor = factor;
                 }
             }
-            return best;
+            return bestResale ?? bestFree;
         }
 
         // One home plot per adventurer. Money goes from the adventurer to the till. Also buys a resale home on the plot.
@@ -726,11 +764,14 @@ namespace AdventurersGuild.Core
             return true;
         }
 
-        // One shop per adventurer on a free business plot. Open immediately (no construction stages).
+        // One shop per adventurer on a free business plot (or a guild-built shop for sale). Open immediately (no construction stages).
         // Merchants pay the down payment and owe the rest.
         public bool BuyShopPlot(Adventurer a, int plot, int seed, double priceFactor = 1.0)
         {
-            if (a == null || plot < 0 || ShopOf(a) != null || PlotTaken(plot) || !IsBusiness(plot)) return false;
+            if (a == null || plot < 0 || ShopOf(a) != null || !IsBusiness(plot)) return false;
+            var resale = ResaleHome(plot);
+            if (resale != null) return BuyResaleShop(a, resale, priceFactor);
+            if (PlotTaken(plot)) return false;
             int price = PriceFor(priceFactor);
             int paid = IsMerchant(a) ? ShopDownPaymentFor(price) : price;
             if (a.Copper < paid) return false;
@@ -763,7 +804,7 @@ namespace AdventurersGuild.Core
         // until ShopForSale holds ShopSaleUnits.
         public void RefillSaleList(Home shop)
         {
-            if (shop == null || !shop.IsShop) return;
+            if (shop == null || !shop.IsShop || shop.Owner == null) return;
             int need = ShopSaleUnits - shop.ShopForSale.Values.Sum();
             if (need <= 0 || shop.ShopStock.Count == 0) return;
             int PriceOf(string id) => Story?.FindResource(id) is Resource r ? r.Price : 0;
@@ -823,7 +864,7 @@ namespace AdventurersGuild.Core
 
         public bool BuyResale(Adventurer a, Home h, double priceFactor = 1.0)
         {
-            if (a == null || h == null || !h.ForSale || h.Owner != null || HomeOf(a) != null || !Homes.Contains(h)) return false;
+            if (a == null || h == null || h.IsShop || !h.ForSale || h.Owner != null || HomeOf(a) != null || !Homes.Contains(h)) return false;
             int price = ResalePrice(h, priceFactor);
             if (a.Copper < price) return false;
             a.Copper -= price;
@@ -839,6 +880,28 @@ namespace AdventurersGuild.Core
         {
             var plot = h != null ? plan?.Plot(h.Plot) : null;
             return BuyResale(a, h, plot != null ? (IsBusiness(plot.Id) ? TownTuning.PriceFactor(plot.District, true) : plot.PriceFactor) : 1.0);
+        }
+
+        public bool BuyResaleShop(Adventurer a, Home h, double priceFactor = 1.0)
+        {
+            if (a == null || h == null || !h.IsShop || !h.ForSale || h.Owner != null || ShopOf(a) != null || !Homes.Contains(h)) return false;
+            int price = ResalePrice(h, priceFactor);
+            int paid = IsMerchant(a) ? ShopDownPaymentFor(price) : price;
+            if (a.Copper < paid) return false;
+            a.Copper -= paid;
+            Copper += paid;
+            TownIncomeToday += paid;
+            h.Owner = a;
+            h.Trade = TradeOf(a.Name);
+            h.Owed = price - paid;
+            h.ForSale = false;
+            return true;
+        }
+
+        public bool BuyResaleShop(Adventurer a, Home h, TownPlan plan)
+        {
+            var plot = h != null ? plan?.Plot(h.Plot) : null;
+            return BuyResaleShop(a, h, plot != null ? TownTuning.PriceFactor(plot.District, true) : 1.0);
         }
 
         // Maps saved grid plot indices onto the plan's default sale order (highest price factor first, then id).
@@ -944,7 +1007,7 @@ namespace AdventurersGuild.Core
         }
 
         // The stage the owner would pay for next; null when there is none (a manor, or work already under way).
-        public HomeStage? NextStage(Home h) => h == null || h.Building || h.Stage == HomeStage.Manor ? (HomeStage?)null : h.Stage + 1;
+        public HomeStage? NextStage(Home h) => h == null || h.IsShop || h.Owner == null || h.Building || h.Stage == HomeStage.Manor ? (HomeStage?)null : h.Stage + 1;
 
         public bool StartBuilding(Adventurer a, double priceFactor = 1.0)
         {
@@ -977,7 +1040,19 @@ namespace AdventurersGuild.Core
             double now = GameDays;
             foreach (var h in Homes)
             {
-                if (!h.Building || h.Owner == null) continue;
+                if (!h.Building) continue;
+                if (h.GuildBuilt && h.Owner == null)
+                {
+                    if (now - h.BuildStartDay < GuildBuildDays - 1e-9) continue;
+                    if (!h.IsShop) h.Stage = HomeStage.Cottage;
+                    h.Building = false;
+                    h.BuildStartDay = 0;
+                    h.ForSale = true;
+                    dawn?.Built.Add(h);
+                    BuiltPending.Add(h);
+                    continue;
+                }
+                if (h.Owner == null) continue;
                 if (now - h.BuildStartDay < (IsUpgrade(h.Stage + 1) ? UpgradeBuildDays : StageBuildDays) - 1e-9) continue;
                 h.Stage++;
                 h.Building = false;
@@ -986,6 +1061,173 @@ namespace AdventurersGuild.Core
                 dawn?.Built.Add(h);
                 BuiltPending.Add(h);
             }
+            foreach (var site in Sites.Values.OrderBy(s => s.SiteId))
+            {
+                if (!site.Building) continue;
+                if (now - site.BuildStartDay < SiteCost(site.Kind).days - 1e-9) continue;
+                site.Building = false;
+                site.BuildStartDay = 0;
+                dawn?.SitesBuilt.Add(site);
+            }
+        }
+
+        // ---- Guild-built houses and shops on plots ---------------------------------------------------------------------
+        // shortcut: provisional guild build costs and build time; upgrade when plot sizes or guild build tiers vary.
+        public const int GuildHouseOuterWood = 30, GuildHouseOuterStone = 15;
+        public const int GuildHouseMiddleWood = 45, GuildHouseMiddleStone = 25;
+        public const int GuildHouseNobleWood = 75, GuildHouseNobleStone = 40;
+        public const int GuildShopOuterWood = 40, GuildShopOuterStone = 20;
+        public const int GuildShopMiddleWood = 55, GuildShopMiddleStone = 30;
+        public const int GuildShopNobleWood = 95, GuildShopNobleStone = 50;
+        public const int GuildBuildWorkerStages = 3, GuildBuildDays = 3;
+
+        public static (int wood, int stone) GuildBuildMaterials(District district, bool isShop) => (district, isShop) switch
+        {
+            (District.Noble, false) => (GuildHouseNobleWood, GuildHouseNobleStone),
+            (District.Middle, false) => (GuildHouseMiddleWood, GuildHouseMiddleStone),
+            (_, false) => (GuildHouseOuterWood, GuildHouseOuterStone),
+            (District.Noble, true) => (GuildShopNobleWood, GuildShopNobleStone),
+            (District.Middle, true) => (GuildShopMiddleWood, GuildShopMiddleStone),
+            (_, true) => (GuildShopOuterWood, GuildShopOuterStone),
+        };
+
+        public static District DistrictForPriceFactor(double priceFactor, bool business)
+        {
+            if (business)
+            {
+                if (priceFactor >= TownTuning.BusinessNoblePriceFactor - 1e-6) return District.Noble;
+                if (priceFactor >= TownTuning.BusinessMiddlePriceFactor - 1e-6) return District.Middle;
+                return District.Outer;
+            }
+            if (priceFactor >= TownTuning.NoblePriceFactor - 1e-6) return District.Noble;
+            if (priceFactor >= TownTuning.MiddlePriceFactor - 1e-6) return District.Middle;
+            return District.Outer;
+        }
+
+        public (int wood, int stone, int workers, int days) GuildBuildCost(TownPlot plot)
+        {
+            if (plot == null) return (0, 0, 0, 0);
+            bool shop = IsBusiness(plot.Id);
+            var (wood, stone) = GuildBuildMaterials(plot.District, shop);
+            double factor = shop ? TownTuning.PriceFactor(plot.District, true) : plot.PriceFactor;
+            int workers = GuildBuildWorkerStages * WorkerFee(factor);
+            return (wood, stone, workers, GuildBuildDays);
+        }
+
+        public (int wood, int stone, int copper) MissingForGuildBuild(TownPlot plot)
+        {
+            if (plot == null) return (0, 0, 0);
+            var (wood, stone, workers, _) = GuildBuildCost(plot);
+            int haveWood = Stock.TryGetValue(WoodId, out int w) ? w : 0;
+            int haveStone = Stock.TryGetValue(StoneId, out int s) ? s : 0;
+            return (Math.Max(0, wood - haveWood), Math.Max(0, stone - haveStone), Math.Max(0, workers - Copper));
+        }
+
+        public bool StartGuildBuild(TownPlot plot, int seed)
+        {
+            if (plot == null || plot.Id < 0 || PlotTaken(plot.Id)) return false;
+            var (missingWood, missingStone, missingCopper) = MissingForGuildBuild(plot);
+            if (missingWood > 0 || missingStone > 0 || missingCopper > 0) return false;
+            var (wood, stone, workers, _) = GuildBuildCost(plot);
+            Copper -= workers;
+            if (wood > 0) Take(Stock, WoodId, wood);
+            if (stone > 0) Take(Stock, StoneId, stone);
+            Homes.Add(new Home
+            {
+                Owner = null,
+                Plot = plot.Id,
+                Seed = seed,
+                IsShop = IsBusiness(plot.Id),
+                GuildBuilt = true,
+                Building = true,
+                BuildStartDay = GameDays,
+                Stage = HomeStage.Plot,
+                ForSale = false,
+            });
+            return true;
+        }
+
+        // ---- Guild building sites on the esplanade ---------------------------------------------------------------------
+        // shortcut: provisional site costs, refund divisor and build days; upgrade when site effects and tiers are added.
+        public const int ParkWood = 15, ParkStone = 30, ParkCopper = 500, ParkDays = 1;
+        public const string TrainingGroundExtraId = "piel_lobo";
+        public const int TrainingGroundWood = 45, TrainingGroundStone = 15, TrainingGroundExtra = 3, TrainingGroundCopper = 1000, TrainingGroundDays = 1;
+        public const string FairExtraId = "seda_arana";
+        public const int FairWood = 60, FairStone = 15, FairExtra = 3, FairCopper = 1500, FairDays = 2;
+        public const string TempleExtraId = "mineral_hierro";
+        public const int TempleWood = 90, TempleStone = 180, TempleExtra = 15, TempleCopper = 5000, TempleDays = 4;
+        public const int SiteDemolishRefundDivisor = 2;
+
+        public readonly Dictionary<int, GuildSiteState> Sites = new Dictionary<int, GuildSiteState>();
+        public Dictionary<int, GuildSiteState> GuildSites => Sites;
+        public int SiteCount { get; private set; }
+
+        public void SetSiteCount(int n) => SiteCount = Math.Max(0, n);
+        public void SetSiteCount(TownPlan plan) => SiteCount = plan?.GuildSites.Count ?? 0;
+
+        public GuildSiteState Site(int siteId) => Sites.TryGetValue(siteId, out var s) ? s : null;
+
+        public static (int wood, int stone, string extraId, int extraCount, int copper, int days) SiteCost(GuildSiteKind kind) => kind switch
+        {
+            GuildSiteKind.Park => (ParkWood, ParkStone, null, 0, ParkCopper, ParkDays),
+            GuildSiteKind.TrainingGround => (TrainingGroundWood, TrainingGroundStone, TrainingGroundExtraId, TrainingGroundExtra, TrainingGroundCopper, TrainingGroundDays),
+            GuildSiteKind.Fair => (FairWood, FairStone, FairExtraId, FairExtra, FairCopper, FairDays),
+            GuildSiteKind.Temple => (TempleWood, TempleStone, TempleExtraId, TempleExtra, TempleCopper, TempleDays),
+            _ => (0, 0, null, 0, 0, 0),
+        };
+
+        public (List<(string id, int units)> resources, int copper) MissingForSite(GuildSiteKind kind)
+        {
+            var (wood, stone, extraId, extraCount, copper, _) = SiteCost(kind);
+            var missing = new List<(string id, int units)>();
+            void Check(string id, int need)
+            {
+                if (need <= 0 || string.IsNullOrEmpty(id)) return;
+                int have = Stock.TryGetValue(id, out int n) ? n : 0;
+                if (have < need) missing.Add((id, need - have));
+            }
+            Check(WoodId, wood);
+            Check(StoneId, stone);
+            Check(extraId, extraCount);
+            int missingCopper = Math.Max(0, copper - Copper);
+            return (missing, missingCopper);
+        }
+
+        public bool StartSite(int siteId, GuildSiteKind kind)
+        {
+            if (siteId < 0 || siteId >= SiteCount || !Enum.IsDefined(typeof(GuildSiteKind), kind) || Sites.ContainsKey(siteId))
+                return false;
+            var (missingResources, missingCopper) = MissingForSite(kind);
+            if (missingResources.Count > 0 || missingCopper > 0)
+                return false;
+            var (wood, stone, extraId, extraCount, copper, _) = SiteCost(kind);
+            Copper -= copper;
+            if (wood > 0) Take(Stock, WoodId, wood);
+            if (stone > 0) Take(Stock, StoneId, stone);
+            if (extraCount > 0 && !string.IsNullOrEmpty(extraId)) Take(Stock, extraId, extraCount);
+            Sites[siteId] = new GuildSiteState
+            {
+                SiteId = siteId,
+                Kind = kind,
+                Building = true,
+                BuildStartDay = GameDays,
+            };
+            return true;
+        }
+
+        public bool DemolishSite(int siteId)
+        {
+            if (!Sites.TryGetValue(siteId, out var site)) return false;
+            Sites.Remove(siteId);
+            var (wood, stone, extraId, extraCount, copper, _) = SiteCost(site.Kind);
+            Copper += copper / SiteDemolishRefundDivisor;
+            int refundWood = wood / SiteDemolishRefundDivisor;
+            int refundStone = stone / SiteDemolishRefundDivisor;
+            int refundExtra = extraCount / SiteDemolishRefundDivisor;
+            if (refundWood > 0) Add(Stock, WoodId, refundWood);
+            if (refundStone > 0) Add(Stock, StoneId, refundStone);
+            if (refundExtra > 0 && !string.IsNullOrEmpty(extraId)) Add(Stock, extraId, refundExtra);
+            return true;
         }
 
         // Someone left the guild: the plot goes back to the guild with nothing on it.

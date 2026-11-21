@@ -63,6 +63,106 @@ public class AdventurerGalleryTests : GuildSceneFixture
         Assert.IsEmpty(problems, string.Join("\n", problems));
     }
 
+    // Long VRoid hair (lacio_cintura, despeinado_largo: grown copies) from behind: standing, then mid-walk, then right after a sharp turn, so the
+    // springs show swing and the colliders keep the strands off the shoulders. Also measures the spring cost per figure.
+    [UnityTest, Timeout(120000)]
+    public IEnumerator CaptureLongHairSwingFromBehind()
+    {
+        problems.Clear();
+        Time.timeScale = 0; // the figures and springs are stepped by hand below
+        Game.Guild.DayTime = Guild.TimeAt(12);
+        yield return null;
+        Directory.CreateDirectory(Folder);
+        var set = StageSet();
+        const float Dt = 1f / 60f;
+        var figures = new List<GameObject>();
+        var springs = new List<HairSpring>();
+        for (int i = 0; i < 2; i++)
+        {
+            var a = new Adventurer(i == 0 ? "Shino" : "Fumi", Rank.C) { Class = AdventurerClass.Sorcerer, Gender = i == 0 ? Gender.Female : Gender.Male };
+            var go = Stand(a, Stage + new Vector3((i - 0.5f) * 1.4f, 0, 0), 0);
+            go.GetComponentInChildren<HumanBody>().SetHair(i == 0 ? "lacio_cintura" : "despeinado_largo");
+            var spring = go.GetComponentInChildren<HairSpring>();
+            if (spring == null) problems.Add($"{a.Name}: long hair has no HairSpring");
+            else springs.Add(spring);
+            figures.Add(go);
+        }
+        yield return null;
+        void Step(Vector3 move)
+        {
+            foreach (var f in figures)
+            {
+                f.transform.position += move;
+                f.GetComponent<AdventurerFigure>().Tick(Dt, null, false);
+            }
+            foreach (var s in springs) s.Simulate(Dt);
+        }
+        for (int i = 0; i < 30; i++) Step(Vector3.zero); // settle at rest
+        var cam = Stage + new Vector3(0, 1.5f, -3.2f);
+        var shots = new List<Texture2D> { Shot("hair_rest", cam, Stage + new Vector3(0, 1.3f, 0), 34, 800, 640) };
+        for (int i = 0; i < 40; i++) Step(new Vector3(0, 0, 1.4f * Dt)); // walking away from the camera
+        shots.Add(Shot("hair_walk", cam + new Vector3(0, 0, 0.93f), Stage + new Vector3(0, 1.3f, 0.93f), 34, 800, 640));
+        for (int i = 0; i < 12; i++) Step(new Vector3(1.4f * Dt, 0, 0)); // sharp turn to the right
+        shots.Add(Shot("hair_turn", cam + new Vector3(0.39f, 0, 0.93f), Stage + new Vector3(0.39f, 1.3f, 0.93f), 34, 800, 640));
+
+        var sheet = new Texture2D(800 * shots.Count, 640, TextureFormat.RGBA32, false);
+        for (int i = 0; i < shots.Count; i++) sheet.SetPixels(800 * i, 0, 800, 640, shots[i].GetPixels());
+        sheet.Apply();
+        File.WriteAllBytes(Path.Combine(Folder, "pelo_largo_fisica.png"), sheet.EncodeToPNG());
+        foreach (var t in shots) Object.Destroy(t);
+        Object.Destroy(sheet);
+
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        const int Steps = 600;
+        for (int i = 0; i < Steps; i++) foreach (var s in springs) s.Simulate(Dt);
+        Debug.Log($"[QA] hair spring lacio_cintura + despeinado_largo: {sw.Elapsed.TotalMilliseconds * 1000 / (Steps * Math.Max(1, springs.Count)):0.0} us per figure per step");
+        foreach (var f in figures) Object.Destroy(f);
+        foreach (var o in set) Object.Destroy(o);
+        Time.timeScale = 1;
+        Assert.IsEmpty(problems, string.Join("\n", problems));
+    }
+
+    // Creator hair length bars (HumanBody.Apply hair_bangs/sides/back/locks): the same hairs at 0, 50 and 100, front and back.
+    [UnityTest, Timeout(120000)]
+    public IEnumerator CaptureHairLengthBars()
+    {
+        Time.timeScale = 0;
+        Game.Guild.DayTime = Guild.TimeAt(12);
+        yield return null;
+        Directory.CreateDirectory(Folder);
+        var set = StageSet();
+        var bodies = new List<GameObject>();
+        int[] values = { 0, 50, 100 };
+        string[] hairs = { "lacio_largo", "flequillo" };
+        for (int h = 0; h < hairs.Length; h++)
+            for (int v = 0; v < values.Length; v++)
+            {
+                var holder = new GameObject($"hair {hairs[h]} {values[v]}");
+                holder.transform.position = Stage + new Vector3((h * 3 + v - 2.5f) * 0.7f, 0, 0);
+                holder.transform.rotation = Quaternion.Euler(0, 180, 0);
+                var body = HumanBody.Create(holder.transform, h == 0);
+                var look = new CharacterLook { Female = h == 0 };
+                foreach (var id in new[] { "hair_bangs", "hair_sides", "hair_back", "hair_locks" }) look.Set(id, values[v]);
+                body.SetHair(hairs[h]);
+                body.Apply(look, HumanBody.BaseSkinTone, new Color(0.35f, 0.22f, 0.14f), Color.blue);
+                bodies.Add(holder);
+            }
+        yield return null;
+        var cam = Stage + new Vector3(0, 1.35f, -5.4f);
+        var front = Shot("hair_lengths_front", cam, Stage + new Vector3(0, 1.2f, 0), 30, 1500, 640);
+        foreach (var b in bodies) b.transform.rotation = Quaternion.identity;
+        var back = Shot("hair_lengths_back", cam, Stage + new Vector3(0, 1.2f, 0), 30, 1500, 640);
+        var sheet = new Texture2D(1500, 1280, TextureFormat.RGBA32, false);
+        sheet.SetPixels(0, 640, 1500, 640, front.GetPixels());
+        sheet.SetPixels(0, 0, 1500, 640, back.GetPixels());
+        sheet.Apply();
+        File.WriteAllBytes(Path.Combine(Folder, "pelo_barras_largo.png"), sheet.EncodeToPNG());
+        foreach (var t in new[] { front, back, sheet }) Object.Destroy(t);
+        foreach (var b in bodies) Object.Destroy(b);
+        foreach (var o in set) Object.Destroy(o);
+        Time.timeScale = 1;
+    }
+
     // Two adventurers side by side, close, to see how weapons sit in the hands; then the same pair turned.
     [UnityTest, Timeout(300000)]
     public IEnumerator CaptureHeldWeaponsCloseUp()

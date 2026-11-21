@@ -18,14 +18,18 @@ public partial class GuildBootstrap
     const float BossCloseButtonWidth = 90f;
     const float BossPanelGap = 10f;
     const float BossSheetScrollPadding = 16f;
+    const float BossPlotsScreenShare = 0.92f;
 
-    enum BossTab { Adventurers, Till, Guild, Town }
+    enum BossTab { Adventurers, Till, Guild, Town, Plots }
     enum BossAdventurerSort { Rank, Copper }
 
-    static readonly string[] BossTabNames = { "Aventureros", "Caja", "Gremio", "Pueblo" };
+    static readonly string[] BossTabNames = { "Aventureros", "Caja", "Gremio", "Pueblo", "Parcelas" };
 
     bool showBossMenu;
     BossTab bossTab = BossTab.Adventurers;
+
+    public bool BossMenuShown => showBossMenu;
+    public bool BossPlotsTabShown => showBossMenu && bossTab == BossTab.Plots;
     BossAdventurerSort bossAdventurerSort = BossAdventurerSort.Rank;
     Adventurer selectedBossAdventurer;
     Vector2 bossAdventurerScroll, bossSheetScroll, bossTownScroll;
@@ -125,8 +129,13 @@ public partial class GuildBootstrap
         EnsureBossMenuStyles();
 
         float s = UiTheme.Scale;
-        float width = Mathf.Min(Mathf.Round(BossMenuWidth * s), Screen.width - 40f);
-        float height = Mathf.Min(Mathf.Round(BossMenuHeight * s), Screen.height - 40f);
+        bool isPlotsTab = bossTab == BossTab.Plots;
+        float width = isPlotsTab
+            ? Mathf.Round(Screen.width * BossPlotsScreenShare)
+            : Mathf.Min(Mathf.Round(BossMenuWidth * s), Screen.width - 40f);
+        float height = isPlotsTab
+            ? Mathf.Round(Screen.height * BossPlotsScreenShare)
+            : Mathf.Min(Mathf.Round(BossMenuHeight * s), Screen.height - 40f);
         float tabH = Mathf.Round(BossTabHeight * s);
         float btnH = Mathf.Round(BossButtonHeight * s);
         float closeW = Mathf.Round(BossCloseButtonWidth * s);
@@ -154,6 +163,7 @@ public partial class GuildBootstrap
             case BossTab.Till: DrawBossTillTab(); break;
             case BossTab.Guild: DrawBossGuildTab(); break;
             case BossTab.Town: DrawBossTownTab(); break;
+            case BossTab.Plots: DrawBossPlotsTab(width, height); break;
         }
 
         GUILayout.Space(Mathf.Round(6f * s));
@@ -373,8 +383,8 @@ public partial class GuildBootstrap
         GUILayout.Space(Mathf.Round(8f * s));
 
         GUILayout.Label(guild.ReceptionistHired
-            ? $"Recepcionista: contratada · política {PolicyNames[(int)guild.Policy]} ({Currency.Format(Guild.ReceptionistWage)}/día)"
-            : $"Recepcionista: sin contratar ({Currency.Format(Guild.ReceptionistWage)}/día)", pauseBodyStyle);
+            ? $"Recepcionista: {guild.Receptionists.Count}/{guild.MaxWindows} en turno · política {PolicyNames[(int)guild.Policy]}"
+            : $"Recepcionista: sin contratar ({Currency.Format(Guild.ReceptionistPrice(0))}/turno)", pauseBodyStyle);
         GUILayout.Space(Mathf.Round(4f * s));
         GUILayout.BeginHorizontal();
         if (GUILayout.Button(guild.ReceptionistHired ? "Despedir recepcionista" : "Contratar recepcionista", UiTheme.Button, GUILayout.Height(btnH)))
@@ -431,21 +441,6 @@ public partial class GuildBootstrap
 
         GUILayout.BeginVertical(GUILayout.ExpandHeight(true));
 
-        GUILayout.BeginHorizontal();
-        GUILayout.Label($"Precio de la parcela: {Currency.Format(guild.PlotPrice)}", pauseBodyStyle, GUILayout.ExpandWidth(false));
-        GUILayout.Space(Mathf.Round(8f * s));
-        if (GUILayout.Button("−", UiTheme.Button, GUILayout.Width(smallW), GUILayout.Height(btnH)))
-            ChangePlotPrice(-1);
-        if (GUILayout.Button("+", UiTheme.Button, GUILayout.Width(smallW), GUILayout.Height(btnH)))
-            ChangePlotPrice(1);
-        GUILayout.FlexibleSpace();
-        GUILayout.EndHorizontal();
-        GUILayout.Space(Mathf.Round(2f * s));
-        GUILayout.Label($"Barrios: {DisplayText.Of(District.Noble)} {Currency.Format(guild.PriceFor(TownTuning.NoblePriceFactor))} · "
-            + $"{DisplayText.Of(District.Middle)} {Currency.Format(guild.PriceFor(TownTuning.MiddlePriceFactor))} · "
-            + $"{DisplayText.Of(District.Outer)} {Currency.Format(guild.PriceFor(TownTuning.OuterPriceFactor))}", pauseBodyStyle);
-
-        GUILayout.Space(Mathf.Round(10f * s));
         GUILayout.BeginHorizontal();
         GUILayout.Label($"Compra de recursos a los aventureros: {guild.BuyShare} % del precio de la Corona", pauseBodyStyle, GUILayout.ExpandWidth(false));
         GUILayout.Space(Mathf.Round(8f * s));

@@ -101,14 +101,32 @@ public partial class GuildBootstrap
     static readonly string[] HairStyleOptions =
     {
         "Rapado", "Corto", "Corto despeinado", "Media melena", "Melena", "Larga lisa",
-        "Larga ondulada", "Coleta", "Dos coletas", "Moño", "Trenza", "Flequillo largo"
+        "Larga ondulada", "Coleta", "Dos coletas", "Moño", "Trenza", "Flequillo largo",
+        "Flequillo", "Alborotado", "Lisa a la cintura", "Melena suelta"
     };
-    static readonly string[] HairAccessoryOptions = { "Ninguno", "Cinta", "Horquilla", "Diadema", "Flor" };
+    // The old fixed HairAccessoryOptions list never showed anything on the VRoid body, so options now come from HeadAccessories.All.
     static readonly string[] BeardStyleOptions = { "Sin barba", "Sombra", "Perilla", "Bigote", "Candado", "Corta", "Larga" };
 
-    // Single definition table for all character creator controls; beard_color has no entry because it follows hair_color.
-    static readonly CreatorControlDef[] CreatorControls =
+    static string[] BuildHairAccessoryOptions()
     {
+        var all = HeadAccessories.All;
+        var options = new string[all.Count + 1];
+        options[0] = "Ninguno";
+        for (int i = 0; i < all.Count; i++)
+            options[i + 1] = all[i].Name;
+        return options;
+    }
+
+    static CreatorControlDef[] creatorControls;
+    // Built lazily so Resources.Load inside HeadAccessories.All is never triggered during static initialization.
+    static CreatorControlDef[] CreatorControls => creatorControls ??= BuildCreatorControls();
+
+    // Single definition table for all character creator controls; beard_color has no entry because it follows hair_color.
+    static CreatorControlDef[] BuildCreatorControls()
+    {
+        string[] accessoryOptions = BuildHairAccessoryOptions();
+        return new CreatorControlDef[]
+        {
         // Cuerpo > General
         SliderDef(CreatorBranch.Body, "General", "height", "Altura"),
         SliderDef(CreatorBranch.Body, "General", "weight", "Peso", hint: "Delgado — Robusto"),
@@ -168,11 +186,17 @@ public partial class GuildBootstrap
         // Cara > Peinado
         ChoiceDef(CreatorBranch.Face, "Peinado", "hair_style", "Peinado", HairStyleOptions, CreatorHairStyleDefault),
         ColorDef(CreatorBranch.Face, "Peinado", "hair_color", "Color de pelo", HairPalette),
-        ChoiceDef(CreatorBranch.Face, "Peinado", "hair_accessory", "Accesorio", HairAccessoryOptions),
+        SliderDef(CreatorBranch.Face, "Peinado", "hair_bangs", "Largo del flequillo"),
+        SliderDef(CreatorBranch.Face, "Peinado", "hair_sides", "Largo de los lados"),
+        SliderDef(CreatorBranch.Face, "Peinado", "hair_back", "Largo de atrás"),
+        SliderDef(CreatorBranch.Face, "Peinado", "hair_locks", "Largo de los mechones"),
+        ChoiceDef(CreatorBranch.Face, "Peinado", "hair_accessory", "Adorno 1", accessoryOptions),
+        ChoiceDef(CreatorBranch.Face, "Peinado", "hair_accessory_2", "Adorno 2", accessoryOptions),
 
         // Cara > Barba (MaleOnly sub-branch, hidden for women)
         ChoiceDef(CreatorBranch.Face, "Barba", "beard_style", "Barba", BeardStyleOptions, 0, CreatorSexFilter.MaleOnly),
-    };
+        };
+    }
 
     static CreatorControlDef SliderDef(CreatorBranch branch, string sub, string id, string label,
         CreatorSexFilter filter = CreatorSexFilter.Any, string hint = null) =>
@@ -240,6 +264,7 @@ public partial class GuildBootstrap
     string creatorSubBranch = "General";
     Vector2 creatorScroll;
     CharacterLook draftLook;
+    readonly List<string> creatorAccessories = new List<string>(HeadAccessories.CreatorMaxAccessories);
     readonly System.Random creatorRng = new System.Random();
     static Texture2D creatorWhiteTex;
 
@@ -344,6 +369,9 @@ public partial class GuildBootstrap
         if (!creatorStage || draftLook == null) return;
         if (!creatorBody || creatorBody.Female != draftLook.Female) SpawnCreatorBody();
 
+        creatorBody.SetHair(HumanBody.CreatorHairFor(draftLook.Get("hair_style", CreatorHairStyleDefault)));
+        HeadAccessories.FromCreator(draftLook, creatorAccessories);
+        creatorBody.SetAccessories(creatorAccessories);
         creatorBody.Apply(draftLook,
             PaletteAt(SkinPalette, draftLook.Get("skin_color")),
             PaletteAt(HairPalette, draftLook.Get("hair_color")),
@@ -439,6 +467,7 @@ public partial class GuildBootstrap
             NewGame();
 
         guild.PlayerLook = finalLook;
+        SpawnPlayerBody();
         loadedFromSave = true;
         DestroyCreatorStage();
         CloseMainMenuAndResume();

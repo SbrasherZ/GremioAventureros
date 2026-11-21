@@ -41,7 +41,7 @@ namespace AdventurersGuild.Core.Tests
         public void SellingStockCountsDeliveryAndFillingEndsOrderWithReputation()
         {
             var data = RealData();
-            var g = new Guild { Story = data, Day = 2, Seed = 7, ReceptionistDismissed = true };
+            var g = new Guild { Story = data, Day = 2, Seed = 7 };
             var pelt = data.FindResource("piel_lobo");
             int basePelt = g.PriceToday(pelt);
             var order = new PriceEvent
@@ -75,7 +75,7 @@ namespace AdventurersGuild.Core.Tests
         public void OrderPastEndDayEndsWithNoReputation()
         {
             var data = RealData();
-            var g = new Guild { Story = data, Day = 2, ReceptionistDismissed = true };
+            var g = new Guild { Story = data, Day = 2 };
             g.Events.Add(new PriceEvent
             {
                 Kind = Guild.CrownOrderKind,
@@ -102,7 +102,7 @@ namespace AdventurersGuild.Core.Tests
         public void SeededRngStartsOrderWithinFiftyDawnsAndNeverTwoAtOnce()
         {
             var data = RealData();
-            var g = new Guild { Story = data, ReceptionistDismissed = true };
+            var g = new Guild { Story = data };
             var rng = new Random(123);
             var droppedIds = new HashSet<string>(
                 data.Places.Select(p => p.Drop).Concat(data.Enemies.Select(e => e.Drop)).Where(id => !string.IsNullOrEmpty(id)));
@@ -136,7 +136,7 @@ namespace AdventurersGuild.Core.Tests
         public void ShopRentIsPaidAtDawnAndBrokeOwnerPaysWhatTheyHave()
         {
             var data = RealData();
-            var g = new Guild { Story = data, Day = 1, Copper = 100, ReceptionistDismissed = true };
+            var g = new Guild { Story = data, Day = 1, Copper = 100 };
             var pelt = data.FindResource("piel_lobo");
 
             var richOwner = new Adventurer("Rico") { Copper = 5000 };

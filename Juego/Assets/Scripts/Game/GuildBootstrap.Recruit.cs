@@ -4,7 +4,7 @@ using UnityEngine;
 
 // Party recruitment: the recruiter starts right away from wherever it is, walking to candidates one by one (highest
 // affinity first) across the hall or town; accepting members wait on the square ring, and once the party reaches its
-// target (or gives up / times out) the recruiter joins them on the square before walking together to the counter.
+// target (or gives up / times out) the recruiter joins them on the square before walking alone to the counter while the rest keep waiting there.
 public partial class GuildBootstrap
 {
     const float RecruitAskInterval = 2.5f;
@@ -45,16 +45,55 @@ public partial class GuildBootstrap
 
     public bool TryGetPartySlot(AdventurerNpc npc, out int index, out int count)
     {
+        var primary = BossMissionRequest;
+        if (primary != null)
+        {
+            index = primary.Party.IndexOf(npc);
+            if (index >= 0)
+            {
+                count = primary.Party.Count;
+                return true;
+            }
+        }
+        for (int r = 0; r < counterRequests.Count; r++)
+        {
+            var req = counterRequests[r];
+            if (req.Kind == CounterRequestKind.Plot || req == primary) continue;
+            index = req.Party.IndexOf(npc);
+            if (index >= 0)
+            {
+                count = req.Party.Count;
+                return true;
+            }
+        }
         index = party.IndexOf(npc);
         count = party.Count;
         return index >= 0;
     }
 
+    void SyncActivePartySquareCenter()
+    {
+        if (party.Count > 0 && partyStage != PartyFormStage.None && partySquareCenter != Vector3.zero)
+        {
+            AdventurerNpc.SetActivePartySquareCenter(partySquareCenter);
+            return;
+        }
+        for (int i = 0; i < counterRequests.Count; i++)
+        {
+            var req = counterRequests[i];
+            if (req.Kind == CounterRequestKind.Party && req.Party.Count > 1 && req.SquareCenter != Vector3.zero)
+            {
+                AdventurerNpc.SetActivePartySquareCenter(req.SquareCenter);
+                return;
+            }
+        }
+        AdventurerNpc.SetActivePartySquareCenter(null);
+    }
+
     void ResetPartyState()
     {
         party.Clear();
-        partyClosed = false;
-        partyCounterWait = partyAwayWait = 0f;
+        partyMission = null;
         partyStage = PartyFormStage.None;
         partyTarget = 0;
         partySizeBeforeOneMore = 0;
@@ -64,8 +103,7 @@ public partial class GuildBootstrap
         nextRecruitAskTime = recruitReplyAt = recruitChaseDeadline = 0f;
         pendingRecruit = chasingRecruit = null;
         recruitAsked.Clear();
-        AdventurerNpc.SetActivePartySquareCenter(null);
-        ForgetReview();
+        SyncActivePartySquareCenter();
     }
 
     bool HasFrictionWithParty(Adventurer candidate)
@@ -82,8 +120,9 @@ public partial class GuildBootstrap
 
     bool CanJoinFormingParty(AdventurerNpc npc, Mission m, AdventurerNpc.Order order)
     {
+        if (HasActiveMissionRequest) return false;
         if (party.Count == 0) return true;
-        if (partyClosed || m != partyMission || party.Count >= partyTarget) return false;
+        if (m != partyMission || party.Count >= partyTarget) return false;
         if (partyStage is not (PartyFormStage.WalkingToSquare or PartyFormStage.Recruiting or PartyFormStage.AtCounter))
             return false;
         if (party.Contains(npc) || HasFrictionWithParty(npc.Data)) return false;
@@ -93,7 +132,7 @@ public partial class GuildBootstrap
 
     bool CanJoinFormingAscension(AdventurerNpc npc, Adventurer a)
     {
-        if (party.Count == 0 || partyClosed || partyMission == null) return false;
+        if (party.Count == 0 || HasActiveMissionRequest || partyMission == null) return false;
         if (!partyMission.IsAscension || partyMission.Rank != a.Rank) return false;
         if (partyStage is not (PartyFormStage.WalkingToSquare or PartyFormStage.Recruiting)) return false;
         if (party.Count >= partyTarget || party.Contains(npc) || HasFrictionWithParty(a)) return false;
@@ -139,15 +178,9 @@ public partial class GuildBootstrap
 
         party.Add(npc);
         TellViewer(npc.Data, $"se une al grupo para «{mission.Name}» ({party.Count}/{Mission.MaxParty}); al cerrarse, el Jefe decide");
-        if (partyStage == PartyFormStage.AtCounter)
-        {
-            npc.Wait(WaitingSpot(party.Count - 1));
-            if (party.Count >= Mission.MaxParty) CloseParty();
-        }
-        else
-        {
-            npc.WaitAtSquare(partySquareCenter, partySquareBaseAngle);
-        }
+        npc.WaitAtSquare(partySquareCenter, partySquareBaseAngle);
+        if (partyStage == PartyFormStage.AtCounter && party.Count >= Mission.MaxParty)
+            CloseParty();
     }
 
     void UpdatePartyForming()
@@ -168,7 +201,7 @@ public partial class GuildBootstrap
 
         if (partyStage == PartyFormStage.WalkingToCounter)
         {
-            if (party.TrueForAll(n => n.AtCounterSpot))
+            if (party[0].AtCounterSpot)
             {
                 partyStage = PartyFormStage.AtCounter;
                 CloseParty();
@@ -180,7 +213,7 @@ public partial class GuildBootstrap
         {
             if (!party.TrueForAll(n => n.AtPartySquare)) return;
             if (party.Count >= partyMission.MinParty) SendPartyToCounter();
-            else DisbandParty("no llegó nadie más para el ascenso");
+            else DisbandFormingParty("no llegó nadie más para el ascenso");
             return;
         }
 
@@ -430,25 +463,28 @@ public partial class GuildBootstrap
     void SendPartyToCounter()
     {
         partyStage = PartyFormStage.WalkingToCounter;
-        AdventurerNpc.SetActivePartySquareCenter(null);
-        for (int i = 0; i < party.Count; i++)
-            party[i].Wait(WaitingSpot(i));
+        if (party.Count <= 1) AdventurerNpc.SetActivePartySquareCenter(null);
+        party[0].Wait(WaitingSpot(0));
     }
 
     void OnNpcRemovedFromParty(AdventurerNpc npc)
     {
         if (pendingRecruit == npc) pendingRecruit = null;
         if (chasingRecruit == npc) chasingRecruit = null;
+        bool wasLeader = party.Count > 0 && party[0] == npc;
         if (party.Remove(npc))
         {
             if (party.Count == 0)
             {
-                ClosePartyNote();
                 ResetPartyState();
             }
             else if (partyStage == PartyFormStage.Recruiting)
             {
                 chasingRecruit = null;
+            }
+            else if (wasLeader && partyStage is PartyFormStage.WalkingToCounter or PartyFormStage.AtCounter)
+            {
+                party[0].Wait(WaitingSpot(0));
             }
         }
     }

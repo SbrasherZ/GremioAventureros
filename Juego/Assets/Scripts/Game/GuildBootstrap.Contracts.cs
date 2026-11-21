@@ -1,0 +1,223 @@
+using System.Collections.Generic;
+using AdventurersGuild.Core;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+// Parchment contract-board window opened with E or left click when facing the hall's mission board.
+public partial class GuildBootstrap
+{
+    const float ContractBoardReach = 3.5f;
+    const float ContractBoardAngle = 35f;
+    const float ContractBoardCenterHeight = 1.575f;
+    const float ContractsMenuWidth = 760f;
+    const float ContractsMenuHeight = 520f;
+    const float ContractsRankWidth = 44f;
+    const float ContractsKindWidth = 104f;
+    const float ContractsRewardWidth = 96f;
+    const float ContractsTimingWidth = 132f;
+
+    bool showContractsMenu;
+    Vector2 contractsMenuScroll;
+    GUIStyle contractsHeaderStyle, contractsRowStyle, contractsHintStyle;
+    int contractsStylesVersion = -1;
+
+    public bool ContractsMenuShown => showContractsMenu;
+
+    bool AtMissionBoard
+    {
+        get
+        {
+            if (!player || !cam || guild == null || !GuildHall.HallBoard) return false;
+            Vector3 p = player.transform.position;
+            Vector3 boardPos = GuildHall.MissionBoardSpot;
+            float dx = p.x - boardPos.x, dz = p.z - boardPos.z;
+            if (dx * dx + dz * dz > ContractBoardReach * ContractBoardReach) return false;
+
+            Vector3 boardForward = Quaternion.Euler(0f, GuildHall.MissionBoardYaw, 0f) * Vector3.back;
+            if (Vector3.Dot(p - boardPos, boardForward) <= 0f) return false;
+
+            Vector3 boardCenter = boardPos + Vector3.up * ContractBoardCenterHeight;
+            Vector3 toBoard = boardCenter - cam.position;
+            return toBoard.sqrMagnitude < 0.0001f || Vector3.Angle(cam.forward, toBoard) <= ContractBoardAngle;
+        }
+    }
+
+    bool CanOpenContractsMenu() =>
+        !building && !NearGate() && !(AtCounter && HasCounterRequest) && !AtBossChair
+        && !AtStorage && !AtShopCounter && !PlotSignMenuShown && openShop == null
+        && !showStorageMenu && !showBossMenu && !showPlotNote && !showPartyNote && !CaseMenuShown
+        && !showPause && !showOuting && !showLog && !showReports && !showWall && !showTown && !chatOpen
+        && !ReturnSummaryOpen && !MapOpen && inspectedNpc == null
+        && NearbyDisplayCase() < 0
+        && AtMissionBoard;
+
+    bool ContractsMenuOpen(Keyboard keyboard, Mouse mouse)
+    {
+        if (showContractsMenu)
+        {
+            if (keyboard.eKey.wasPressedThisFrame || keyboard.escapeKey.wasPressedThisFrame)
+                CloseContractsMenu();
+            return true;
+        }
+
+        bool trigger = keyboard.eKey.wasPressedThisFrame || (mouse != null && mouse.leftButton.wasPressedThisFrame);
+        if (trigger && CanOpenContractsMenu())
+        {
+            OpenContractsMenu();
+            return true;
+        }
+        return false;
+    }
+
+    void OpenContractsMenu()
+    {
+        if (showContractsMenu) return;
+        showContractsMenu = true;
+        contractsMenuScroll = Vector2.zero;
+        showReports = showWall = showTown = showLog = false;
+        inspectedNpc = null;
+        confirmingNewGame = false;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+    }
+
+    void CloseContractsMenu()
+    {
+        if (!showContractsMenu) return;
+        showContractsMenu = false;
+        Cursor.lockState = chatOpen ? CursorLockMode.None : CursorLockMode.Locked;
+    }
+
+    void EnsureContractsStyles()
+    {
+        if (contractsHeaderStyle != null && contractsStylesVersion == UiTheme.Version) return;
+        contractsStylesVersion = UiTheme.Version;
+        Color ink = UiTheme.NoteTextColor;
+        Color mutedInk = Color.Lerp(ink, UiTheme.NoteBgColor, 0.3f);
+        contractsHeaderStyle = new GUIStyle(UiTheme.NoteText)
+        {
+            alignment = TextAnchor.MiddleCenter,
+            fontStyle = FontStyle.Bold,
+        };
+        contractsRowStyle = new GUIStyle(UiTheme.NoteText);
+        contractsHintStyle = new GUIStyle(UiTheme.NoteText)
+        {
+            fontSize = UiTheme.SmallFontSize,
+        };
+        contractsHintStyle.normal.textColor = contractsHintStyle.hover.textColor =
+            contractsHintStyle.active.textColor = contractsHintStyle.focused.textColor = mutedInk;
+    }
+
+    void DrawContractsMenu()
+    {
+        if (!showContractsMenu || guild == null) return;
+        EnsureContractsStyles();
+
+        float s = UiTheme.Scale;
+        float width = Mathf.Min(Mathf.Round(ContractsMenuWidth * s), Screen.width - 40f);
+        float height = Mathf.Min(Mathf.Round(ContractsMenuHeight * s), Screen.height - 40f);
+        float btnH = Mathf.Round(BossButtonHeight * s);
+        float closeW = Mathf.Round(BossCloseButtonWidth * s);
+        var area = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
+
+        List<ContractRow> rows = ContractList.Build(guild);
+        int expiringToday = 0;
+        foreach (var r in rows)
+            if (r.DaysLeft <= 1) expiringToday++;
+
+        GUILayout.BeginArea(area, UiTheme.NoteBox);
+        GUILayout.Label("Tablón de contratos", UiTheme.NoteTitle);
+        GUILayout.Space(Mathf.Round(2f * s));
+        string openWord = rows.Count == 1 ? "abierto" : "abiertos";
+        GUILayout.Label($"{rows.Count} {openWord}, vencen hoy: {expiringToday}", contractsHeaderStyle);
+        GUILayout.Space(Mathf.Round(8f * s));
+
+        if (rows.Count == 0)
+        {
+            GUILayout.Label("No hay contratos abiertos en el tablón.", contractsRowStyle);
+            GUILayout.FlexibleSpace();
+        }
+        else
+        {
+            contractsMenuScroll = GUILayout.BeginScrollView(contractsMenuScroll, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
+            foreach (var row in rows)
+            {
+                DrawContractRow(row, s);
+                GUILayout.Space(Mathf.Round(4f * s));
+            }
+            GUILayout.EndScrollView();
+        }
+
+        GUILayout.Space(Mathf.Round(6f * s));
+        GUILayout.BeginHorizontal();
+        DrawNoteCloseKeyHint();
+        GUILayout.FlexibleSpace();
+        if (GUILayout.Button("Cerrar", UiTheme.NoteButton, GUILayout.Width(closeW), GUILayout.Height(btnH)))
+            CloseContractsMenu();
+        GUILayout.EndHorizontal();
+        GUILayout.EndArea();
+    }
+
+    void DrawContractRow(ContractRow row, float s)
+    {
+        float rankW = Mathf.Round(ContractsRankWidth * s);
+        float kindW = Mathf.Round(ContractsKindWidth * s);
+        float rewardW = Mathf.Round(ContractsRewardWidth * s);
+        float timingW = Mathf.Round(ContractsTimingWidth * s);
+
+        string tags = ContractTags(row);
+        string title = tags.Length > 0 ? $"{row.Name} ({tags})" : row.Name;
+        string timing = row.OpensAtHour is int openHour
+            ? $"abre a las {openHour:00}:00"
+            : row.DaysLeft <= 1 ? "vence hoy" : $"{row.DaysLeft} días";
+
+        GUILayout.BeginHorizontal();
+        GUILayout.Label($"[{row.Rank}]", contractsRowStyle, GUILayout.Width(rankW));
+        GUILayout.Label(title, contractsRowStyle, GUILayout.ExpandWidth(true));
+        GUILayout.Label(ContractKindLabel(row.Kind), contractsRowStyle, GUILayout.Width(kindW));
+        GUILayout.Label(Currency.Format(row.Reward), contractsRowStyle, GUILayout.Width(rewardW));
+        GUILayout.Label(timing, contractsRowStyle, GUILayout.Width(timingW));
+        GUILayout.EndHorizontal();
+    }
+
+    void DrawNoteCloseKeyHint()
+    {
+        float s = UiTheme.Scale;
+        float minKeyW = Mathf.Round(22f * s);
+        float gap = Mathf.Round(5f * s);
+        var eContent = new GUIContent("E");
+        Vector2 eSize = UiTheme.KeyCap.CalcSize(eContent);
+        float eW = Mathf.Max(minKeyW, Mathf.Ceil(eSize.x) + 2f);
+        var oContent = new GUIContent("o");
+        Vector2 oSize = contractsHintStyle.CalcSize(oContent);
+        var escContent = new GUIContent("Esc");
+        Vector2 escSize = UiTheme.KeyCap.CalcSize(escContent);
+        float escW = Mathf.Max(minKeyW, Mathf.Ceil(escSize.x) + 2f);
+        float rowH = Mathf.Max(Mathf.Ceil(eSize.y), Mathf.Ceil(escSize.y));
+
+        GUILayout.Label(eContent, UiTheme.KeyCap, GUILayout.Width(eW), GUILayout.Height(rowH));
+        GUILayout.Space(gap);
+        GUILayout.Label(oContent, contractsHintStyle, GUILayout.Width(Mathf.Ceil(oSize.x) + 2f), GUILayout.Height(rowH));
+        GUILayout.Space(gap);
+        GUILayout.Label(escContent, UiTheme.KeyCap, GUILayout.Width(escW), GUILayout.Height(rowH));
+        GUILayout.Space(gap);
+        GUILayout.Label("cerrar", contractsHintStyle, GUILayout.Height(rowH));
+    }
+
+    static string ContractKindLabel(ContractKind kind) => kind switch
+    {
+        ContractKind.Dungeon => "Mazmorra",
+        ContractKind.Job => "Encargo",
+        ContractKind.Ascension => "Ascenso",
+        ContractKind.Gathering => "Recolección",
+        _ => "",
+    };
+
+    static string ContractTags(ContractRow row)
+    {
+        if (row.Night && row.BloodMoon) return "Noche, Luna de Sangre";
+        if (row.Night) return "Noche";
+        if (row.BloodMoon) return "Luna de Sangre";
+        return "";
+    }
+}

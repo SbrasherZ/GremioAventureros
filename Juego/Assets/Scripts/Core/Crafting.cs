@@ -168,6 +168,7 @@ namespace AdventurersGuild.Core
 
         bool TryCraft(Home shop, CraftRecipe recipe, Random rng)
         {
+            if (shop?.Owner == null) return false;
             if (recipe.WeaponRarity != null)
             {
                 if (rng == null || shop.Weapons.Count >= ShopDepositWeapons) return false;
