@@ -13,7 +13,7 @@ sealed class HumanModelImport : AssetPostprocessor
         path.Replace('\\', '/').StartsWith(PersonajesRoot, StringComparison.OrdinalIgnoreCase) &&
         path.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase);
 
-    public override uint GetVersion() => 1; // bump when the settings below change, so the models reimport
+    public override uint GetVersion() => 2; // bump when the settings below change, so the models reimport
 
     void OnPreprocessModel()
     {
@@ -24,6 +24,7 @@ sealed class HumanModelImport : AssetPostprocessor
         importer.animationType = ModelImporterAnimationType.Human;
         importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
         importer.importBlendShapes = true;
+        importer.isReadable = true; // HumanBody copies the mesh at runtime to add the painted-clothes zones (UV3)
         importer.importAnimation = false;
         importer.importCameras = false;
         importer.importLights = false;

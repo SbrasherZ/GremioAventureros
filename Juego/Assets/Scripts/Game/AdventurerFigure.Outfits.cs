@@ -138,12 +138,17 @@ public partial class AdventurerFigure
     // The kits of one figure and how it is being dressed.
     sealed class Tailor
     {
+        const float LowShoeTop = 0.07f;
+        const float CuffFrom = 0.63f;
+
         public readonly FurnitureKit Hips, Torso, Head;
         public FurnitureKit Front, Back;
         public readonly FurnitureKit[] Arm = new FurnitureKit[2], Leg = new FurnitureKit[2], Hand = new FurnitureKit[2];
         public bool FrontUsed, BackUsed;
         public Vector3 FrontPivot, BackPivot;
         public float LegSwing = 1, ChestFront, BackZ, BadgeZ, Top = 1.84f, ArmSpread = 6;
+        public bool Vroid;
+        public PaintedOutfit Paint;
         readonly Look L;
         readonly System.Random R;
         readonly float W;
@@ -151,11 +156,21 @@ public partial class AdventurerFigure
         bool hairCovered, browsCovered;
         readonly Finish skin, hair, eye, lip;
 
+        static Color ColorOf(Finish f)
+        {
+            var c = f.Material.color;
+            c.a = 1f;
+            return c;
+        }
+
         public Tailor(Look look)
         {
             L = look;
             R = look.R;
             W = look.Width;
+            Paint = PaintedOutfit.None;
+            Paint.Waist = PaintedOutfit.DefaultWaist;
+            Paint.Neckline = PaintedOutfit.DefaultNeckline;
             Hips = Kit(new Vector3(0, HipY, 0));
             Torso = Kit(new Vector3(0, SpineY, 0));
             Head = Kit(new Vector3(0, NeckY, 0));
@@ -186,7 +201,7 @@ public partial class AdventurerFigure
         public void Dress(Attire a)
         {
             if (a == Attire.Goblin) GoblinFace();
-            else Face();
+            else if (!Vroid) Face();
             switch (a)
             {
                 case Attire.Goblin: Goblin(); break;
@@ -203,7 +218,7 @@ public partial class AdventurerFigure
             }
             if (!hairCovered) HairDo();
             else Top = Mathf.Max(Top, 1.82f);
-            if (!browsCovered) Brows();
+            if (!browsCovered && !Vroid) Brows();
             if (L.Beard) Beard(); // under a hood or a helmet too
         }
 
@@ -224,7 +239,7 @@ public partial class AdventurerFigure
             Strap(leather, 1);
             bool fur = Chance(0.5);
             var furColor = Pick(new Color(0.48f, 0.38f, 0.28f), new Color(0.85f, 0.8f, 0.72f), new Color(0.28f, 0.24f, 0.2f));
-            if (fur) Turn(Torso, Furniture.Tinted(furColor, Furniture.Weave, 0.15f, 0.02f), 0, -0.01f,
+            if (fur && !Vroid) Turn(Torso, Furniture.Tinted(furColor, Furniture.Weave, 0.15f, 0.02f), 0, -0.01f,
                 new[] { V(0.13f * W, 1.42f), V(0.2f * W, 1.465f), V(0.16f * W, 1.52f), V(0.07f, 1.545f) }, 0.8f);
             bool metal = Chance(0.4);
             Pauldron(1, metal ? Metal(Pick(Steels)) : leather, 1.25f, metal ? 2 : 1);
@@ -308,7 +323,8 @@ public partial class AdventurerFigure
             var pants = Cloth(Chance(0.5) ? L.Dye * 0.7f + new Color(0, 0, 0, 0.3f) : new Color(0.18f, 0.18f, 0.2f));
             Body(gi, 1.04f);
             bulk = 1.04f;
-            Torso.Shape(skin, Torso.Temp(Extrude(new[] { V(-0.05f, 0), V(0.05f, 0), V(0, -0.15f) }, 0.002f)), new Vector3(0, 1.455f, 0.115f * W * bulk + 0.004f));
+            if (!Vroid)
+                Torso.Shape(skin, Torso.Temp(Extrude(new[] { V(-0.05f, 0), V(0.05f, 0), V(0, -0.15f) }, 0.002f)), new Vector3(0, 1.455f, 0.115f * W * bulk + 0.004f));
             Pelvis(pants);
             Legs(pants, wrap, 0.12f, 1.35f);
             Arms(gi, 0, wrap, 1.18f, 0, wrap);
@@ -642,6 +658,15 @@ public partial class AdventurerFigure
         static readonly float[] TorsoY = { 0.93f, 1.04f, 1.16f, 1.30f, 1.39f, 1.45f, 1.50f, 1.535f };
         static readonly float[] TorsoR = { 0.145f, 0.137f, 0.15f, 0.172f, 0.178f, 0.165f, 0.12f, 0.05f };
 
+        // The bare shell's radius at height y for a build of width 1 (no bulk, shoulder or hip scale): what a VRoid torso is fitted against.
+        public static float BareTorsoRadius(float y)
+        {
+            if (y <= TorsoY[0]) return TorsoR[0];
+            for (int i = 1; i < TorsoY.Length; i++)
+                if (y <= TorsoY[i]) return Mathf.Lerp(TorsoR[i - 1], TorsoR[i], Mathf.InverseLerp(TorsoY[i - 1], TorsoY[i], y));
+            return TorsoR[TorsoR.Length - 2]; // above the neck ring: the collar, not the 5 cm neck
+        }
+
         float TorsoScale(float y)
         {
             if (y <= 1.04f) return Mathf.Lerp(L.HipScale, 1f, Mathf.InverseLerp(0.93f, 1.04f, y));
@@ -661,17 +686,27 @@ public partial class AdventurerFigure
         void Body(Finish shirt, float thick = 1)
         {
             bulk = thick;
-            var p = new Vector2[TorsoY.Length];
-            for (int i = 0; i < p.Length; i++) p[i] = V(TorsoR[i] * (i < p.Length - 1 ? W * thick * TorsoScale(TorsoY[i]) : 1), TorsoY[i]);
-            Turn(Torso, shirt, 0, 0, p, Depth);
             ChestFront = BackZ = TorsoR[4] * W * thick * TorsoScale(TorsoY[4]) * Depth;
             float r = TorsoRadius(BadgeY), x = BadgeX * W;
             BadgeZ = Depth * Mathf.Sqrt(r * r - x * x); // the chest's surface where the rank plate goes
+            if (Vroid)
+            {
+                Paint.Shirt = ColorOf(shirt);
+                return;
+            }
+            var p = new Vector2[TorsoY.Length];
+            for (int i = 0; i < p.Length; i++) p[i] = V(TorsoR[i] * (i < p.Length - 1 ? W * thick * TorsoScale(TorsoY[i]) : 1), TorsoY[i]);
+            Turn(Torso, shirt, 0, 0, p, Depth);
             Torso.Rod(skin, new Vector3(0, 1.47f, 0), new Vector3(0, 1.6f, 0.005f), 0.043f);
         }
 
         void Pelvis(Finish f)
         {
+            if (Vroid)
+            {
+                Paint.Pants = ColorOf(f);
+                return;
+            }
             float w = W * L.HipScale;
             Turn(Hips, f, 0, 0, new[] { V(0.09f * w, 0.79f), V(0.14f * w, 0.86f), V(0.146f * w, 0.97f) }, 0.72f);
         }
@@ -679,6 +714,13 @@ public partial class AdventurerFigure
         // Thighs, knees and shins in pants, then boots up to bootTop (0: low shoes). wide: baggy trousers.
         void Legs(Finish pants, Finish boots, float bootTop, float wide = 1)
         {
+            if (Vroid)
+            {
+                Paint.Pants = ColorOf(pants);
+                Paint.Boots = ColorOf(boots);
+                Paint.BootTop = bootTop > 0.1f ? bootTop / HipY : LowShoeTop;
+                return;
+            }
             for (int i = 0; i < 2; i++)
             {
                 var k = Leg[i];
@@ -699,23 +741,40 @@ public partial class AdventurerFigure
         // bell: how much a wide sleeve flares at its end; cuff: a bracer over the forearm; glove: the hands (null: bare).
         void Arms(Finish sleeve, float sleeveTo, Finish? glove, float thick, float bell, Finish? cuff)
         {
+            if (Vroid)
+            {
+                if (sleeveTo > 0) Paint.Sleeve = ColorOf(sleeve);
+                Paint.SleeveTo = sleeveTo;
+                Paint.Gloves = glove is Finish g ? ColorOf(g) : Color.clear;
+                if (cuff is Finish cf)
+                {
+                    Paint.Cuffs = ColorOf(cf);
+                    Paint.CuffFrom = CuffFrom;
+                }
+            }
             for (int i = 0; i < 2; i++)
             {
                 var k = Arm[i];
                 float side = i == 0 ? 1 : -1, x = side * ShoulderX(W, L.ShoulderScale), th = thick * W, y = ShoulderY;
                 float split = y - 0.565f * sleeveTo;
-                k.Ball(sleeveTo > 0 ? sleeve : skin, new Vector3(x, y, 0), Vector3.one * 0.105f * th);
-                Limb(k, x, new[] { V(0.04f * th, y - 0.3f), V(0.046f * th, y - 0.17f), V(0.05f * th, y - 0.02f) }, split, sleeve);
-                k.Ball(split <= y - 0.3f ? sleeve : skin, new Vector3(x, y - 0.3f, -0.004f), Vector3.one * 0.082f * th * (split <= y - 0.3f ? 1.08f : 1));
-                Limb(k, x, new[] { V(0.031f * th, y - 0.565f), V(0.039f * th, y - 0.42f), V(0.041f * th, y - 0.3f) }, split, sleeve);
+                if (!Vroid)
+                {
+                    k.Ball(sleeveTo > 0 ? sleeve : skin, new Vector3(x, y, 0), Vector3.one * 0.105f * th);
+                    Limb(k, x, new[] { V(0.04f * th, y - 0.3f), V(0.046f * th, y - 0.17f), V(0.05f * th, y - 0.02f) }, split, sleeve);
+                    k.Ball(split <= y - 0.3f ? sleeve : skin, new Vector3(x, y - 0.3f, -0.004f), Vector3.one * 0.082f * th * (split <= y - 0.3f ? 1.08f : 1));
+                    Limb(k, x, new[] { V(0.031f * th, y - 0.565f), V(0.039f * th, y - 0.42f), V(0.041f * th, y - 0.3f) }, split, sleeve);
+                }
                 if (bell > 0 && sleeveTo > 0)
                     Turn(k, sleeve, x, 0.01f, new[] { V(0.04f * th + bell, split - 0.005f), V(0.04f * th + bell * 0.75f, split + 0.04f), V(0.046f * th, split + 0.16f) });
-                if (cuff is Finish c) Turn(k, c, x, 0.002f, new[] { V(0.036f * th, y - 0.555f), V(0.045f * th, y - 0.38f) });
-                var h = Hand[i];
-                var g = glove ?? skin;
-                float hy = y - ArmReach;
-                h.Ball(g, new Vector3(x, hy - 0.02f, 0.008f), new Vector3(0.068f, 0.095f, 0.052f) * Mathf.Max(1, thick * 0.95f));
-                h.Ball(g, new Vector3(x - side * 0.024f, hy - 0.005f, 0.03f), new Vector3(0.028f, 0.05f, 0.028f));
+                if (!Vroid)
+                {
+                    if (cuff is Finish c) Turn(k, c, x, 0.002f, new[] { V(0.036f * th, y - 0.555f), V(0.045f * th, y - 0.38f) });
+                    var h = Hand[i];
+                    var g = glove ?? skin;
+                    float hy = y - ArmReach;
+                    h.Ball(g, new Vector3(x, hy - 0.02f, 0.008f), new Vector3(0.068f, 0.095f, 0.052f) * Mathf.Max(1, thick * 0.95f));
+                    h.Ball(g, new Vector3(x - side * 0.024f, hy - 0.005f, 0.03f), new Vector3(0.028f, 0.05f, 0.028f));
+                }
             }
         }
 
@@ -735,7 +794,7 @@ public partial class AdventurerFigure
                     above.Add(V(r * 1.1f, split));
                 }
             }
-            if (below.Count >= 2) Turn(k, skin, x, 0, below.ToArray());
+            if (!Vroid && below.Count >= 2) Turn(k, skin, x, 0, below.ToArray());
             if (above.Count >= 2) Turn(k, sleeve, x, 0, above.ToArray());
         }
 
@@ -864,6 +923,7 @@ public partial class AdventurerFigure
 
         void Beard()
         {
+            if (Vroid) return;
             var k = Head;
             k.Ball(hair, new Vector3(0, 1.6f, 0.05f), new Vector3(0.14f, 0.1f, 0.1f));
             for (int s = -1; s <= 1; s += 2) k.Ball(hair, new Vector3(s * 0.068f, 1.645f, 0.02f), new Vector3(0.045f, 0.11f, 0.08f));

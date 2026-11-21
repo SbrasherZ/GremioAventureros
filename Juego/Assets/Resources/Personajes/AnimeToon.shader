@@ -8,6 +8,18 @@ Shader "Gremio/AnimeToon"
         _ShadeSoftness ("Shade Softness", Range(0.001, 0.5)) = 0.06
         _ShadeColor ("Shade Color", Color) = (0.76, 0.72, 0.74, 1)
         _Cutoff ("Alpha Cutoff", Range(0, 1)) = 0.0
+        _PaintOn ("Paint On", Float) = 0.0
+        _ShirtColor ("Shirt Color", Color) = (0, 0, 0, 0)
+        _SleeveColor ("Sleeve Color", Color) = (0, 0, 0, 0)
+        _PantsColor ("Pants Color", Color) = (0, 0, 0, 0)
+        _BootColor ("Boot Color", Color) = (0, 0, 0, 0)
+        _GloveColor ("Glove Color", Color) = (0, 0, 0, 0)
+        _CuffColor ("Cuff Color", Color) = (0, 0, 0, 0)
+        _SleeveTo ("Sleeve To", Float) = 0.0
+        _CuffFrom ("Cuff From", Float) = 0.0
+        _BootTop ("Boot Top", Float) = 0.0
+        _Waist ("Waist", Float) = 0.0
+        _Neckline ("Neckline", Float) = 0.0
         [HideInInspector] _SrcBlend ("Src Blend", Float) = 1.0
         [HideInInspector] _DstBlend ("Dst Blend", Float) = 0.0
         [HideInInspector] _ZWrite ("ZWrite", Float) = 1.0
@@ -36,6 +48,18 @@ Shader "Gremio/AnimeToon"
             half _ShadeSoftness;
             half4 _ShadeColor;
             half _Cutoff;
+            half _PaintOn;
+            half4 _ShirtColor;
+            half4 _SleeveColor;
+            half4 _PantsColor;
+            half4 _BootColor;
+            half4 _GloveColor;
+            half4 _CuffColor;
+            float _SleeveTo;
+            float _CuffFrom;
+            float _BootTop;
+            float _Waist;
+            float _Neckline;
         CBUFFER_END
         ENDHLSL
 
@@ -64,6 +88,7 @@ Shader "Gremio/AnimeToon"
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
                 float2 uv : TEXCOORD0;
+                float4 paint : TEXCOORD3; // zone (0 none, 1 torso, 2 arm, 3 leg), then the torso, arm and leg positions
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -73,6 +98,8 @@ Shader "Gremio/AnimeToon"
                 float3 positionWS : TEXCOORD0;
                 float3 normalWS : TEXCOORD1;
                 float2 uv : TEXCOORD2;
+                float3 paintT : TEXCOORD3;
+                nointerpolation float paintZone : TEXCOORD4; // flat: interpolated, torso to leg passed through the arm zone
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -87,6 +114,8 @@ Shader "Gremio/AnimeToon"
                 output.positionWS = posInputs.positionWS;
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
                 output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
+                output.paintT = input.paint.yzw;
+                output.paintZone = input.paint.x;
                 return output;
             }
 
@@ -98,6 +127,38 @@ Shader "Gremio/AnimeToon"
                 half4 albedo = tex * _Tint;
                 if (_Cutoff > 0.001h)
                     clip(albedo.a - _Cutoff);
+
+                if (_PaintOn > 0.5h)
+                {
+                    half4 c = half4(0.0h, 0.0h, 0.0h, 0.0h);
+                    int zone = (int)round(input.paintZone);
+                    float3 t = input.paintT;
+                    if (zone == 1)
+                    {
+                        if (t.x < _Waist)
+                            c = _PantsColor;
+                        else if (t.x < _Neckline)
+                            c = _ShirtColor;
+                    }
+                    else if (zone == 2)
+                    {
+                        if (t.y > 1.0)
+                            c = _GloveColor;
+                        else if (_CuffColor.a > 0.5h && t.y > _CuffFrom)
+                            c = _CuffColor;
+                        else if (t.y < _SleeveTo)
+                            c = _SleeveColor;
+                    }
+                    else if (zone == 3)
+                    {
+                        if (t.z < _BootTop)
+                            c = _BootColor;
+                        else
+                            c = _PantsColor;
+                    }
+                    if (c.a > 0.5h)
+                        albedo.rgb = c.rgb;
+                }
 
                 float3 normalWS = normalize(input.normalWS);
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);

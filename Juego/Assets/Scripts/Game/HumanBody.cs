@@ -76,8 +76,21 @@ public sealed class HumanBody : MonoBehaviour
     static readonly int SrcBlendId = Shader.PropertyToID("_SrcBlend");
     static readonly int DstBlendId = Shader.PropertyToID("_DstBlend");
     static readonly int ZWriteId = Shader.PropertyToID("_ZWrite");
+    static readonly int PaintOnId = Shader.PropertyToID("_PaintOn");
+    static readonly int ShirtColorId = Shader.PropertyToID("_ShirtColor");
+    static readonly int SleeveColorId = Shader.PropertyToID("_SleeveColor");
+    static readonly int PantsColorId = Shader.PropertyToID("_PantsColor");
+    static readonly int BootColorId = Shader.PropertyToID("_BootColor");
+    static readonly int GloveColorId = Shader.PropertyToID("_GloveColor");
+    static readonly int CuffColorId = Shader.PropertyToID("_CuffColor");
+    static readonly int SleeveToId = Shader.PropertyToID("_SleeveTo");
+    static readonly int CuffFromId = Shader.PropertyToID("_CuffFrom");
+    static readonly int BootTopId = Shader.PropertyToID("_BootTop");
+    static readonly int WaistId = Shader.PropertyToID("_Waist");
+    static readonly int NecklineId = Shader.PropertyToID("_Neckline");
 
     static readonly Dictionary<bool, Material[]> SharedBaseMaterials = new Dictionary<bool, Material[]>();
+    static readonly Dictionary<bool, Mesh> SharedPaintedMeshes = new Dictionary<bool, Mesh>();
     static readonly HashSet<string> WarnedMissingBlendShapes = new HashSet<string>(StringComparer.Ordinal);
 
     enum TintSlot { None, Skin, Hair, Eyes }
@@ -98,6 +111,8 @@ public sealed class HumanBody : MonoBehaviour
     public bool Female { get; private set; }
     public float Height => (Female ? FemaleBaseHeight : MaleBaseHeight) * heightScale;
     public int MissingBlendShapeCount => missingBlendShapes.Count;
+
+    public Transform Bone(string boneName) => bones.TryGetValue(boneName, out var bone) ? bone : null;
 
     public static HumanBody Create(Transform parent, bool female)
     {
@@ -124,6 +139,7 @@ public sealed class HumanBody : MonoBehaviour
         if (skinnedRenderer == null)
             throw new InvalidOperationException($"No SkinnedMeshRenderer found on '{name}'.");
         skinnedRenderer.updateWhenOffscreen = true;
+        skinnedRenderer.sharedMesh = GetOrCreatePaintedMesh(female, skinnedRenderer);
 
         CacheBlendShapes();
         CacheBones();
@@ -355,6 +371,147 @@ public sealed class HumanBody : MonoBehaviour
             hairMaterials[i].SetColor(TintId, new Color(hair.r, hair.g, hair.b, 1f));
         for (int i = 0; i < eyeMaterials.Count; i++)
             eyeMaterials[i].SetColor(TintId, new Color(eyes.r, eyes.g, eyes.b, 1f));
+    }
+
+    public void SetOutfit(PaintedOutfit o)
+    {
+        bool anyPiece = o.Shirt.a > 0f || o.Sleeve.a > 0f || o.Pants.a > 0f ||
+                        o.Boots.a > 0f || o.Gloves.a > 0f || o.Cuffs.a > 0f;
+        float paintOn = anyPiece ? 1f : 0f;
+        for (int i = 0; i < skinMaterials.Count; i++)
+        {
+            var mat = skinMaterials[i];
+            mat.SetFloat(PaintOnId, paintOn);
+            mat.SetColor(ShirtColorId, o.Shirt);
+            mat.SetColor(SleeveColorId, o.Sleeve);
+            mat.SetColor(PantsColorId, o.Pants);
+            mat.SetColor(BootColorId, o.Boots);
+            mat.SetColor(GloveColorId, o.Gloves);
+            mat.SetColor(CuffColorId, o.Cuffs);
+            mat.SetFloat(SleeveToId, o.SleeveTo);
+            mat.SetFloat(CuffFromId, o.CuffFrom);
+            mat.SetFloat(BootTopId, o.BootTop);
+            mat.SetFloat(WaistId, o.Waist);
+            mat.SetFloat(NecklineId, o.Neckline);
+        }
+    }
+
+    static readonly string[] ArmTokens = { "UpperArm", "LowerArm", "Hand", "Thumb", "Index", "Middle", "Ring", "Little" };
+    static readonly string[] LegTokens = { "UpperLeg", "LowerLeg", "Foot", "Toes" };
+    static readonly string[] TorsoTokens = { "Hips", "Spine", "Chest", "Bust", "Shoulder" };
+
+    static Mesh GetOrCreatePaintedMesh(bool female, SkinnedMeshRenderer renderer)
+    {
+        if (SharedPaintedMeshes.TryGetValue(female, out var cached) && cached != null)
+            return cached;
+
+        var srcMesh = renderer.sharedMesh;
+        if (srcMesh == null) return null;
+
+        Mesh copy = Instantiate(srcMesh);
+        copy.name = srcMesh.name;
+
+        var boneTrs = renderer.bones;
+        var bindposes = copy.bindposes;
+        var boneIndexByName = new Dictionary<string, int>(StringComparer.Ordinal);
+        var boneNames = new string[boneTrs.Length];
+        for (int i = 0; i < boneTrs.Length; i++)
+        {
+            string bName = boneTrs[i] != null ? boneTrs[i].name : string.Empty;
+            boneNames[i] = bName;
+            if (!string.IsNullOrEmpty(bName) && !boneIndexByName.ContainsKey(bName))
+                boneIndexByName[bName] = i;
+        }
+
+        Vector3 BoneMeshPos(string boneName)
+        {
+            if (boneIndexByName.TryGetValue(boneName, out int idx) && idx >= 0 && idx < bindposes.Length)
+                return bindposes[idx].inverse.MultiplyPoint3x4(Vector3.zero);
+            return Vector3.zero;
+        }
+
+        Vector3 hipsPos = BoneMeshPos("Hips");
+        Vector3 headPos = BoneMeshPos("Head");
+        Vector3 neckPos = BoneMeshPos("Neck");
+        Vector3 leftUpperArm = BoneMeshPos("LeftUpperArm");
+        Vector3 leftHand = BoneMeshPos("LeftHand");
+        Vector3 rightUpperArm = BoneMeshPos("RightUpperArm");
+        Vector3 rightHand = BoneMeshPos("RightHand");
+        Vector3 leftUpperLeg = BoneMeshPos("LeftUpperLeg");
+        Vector3 rightUpperLeg = BoneMeshPos("RightUpperLeg");
+
+        Vector3 up = (headPos - hipsPos).normalized;
+        if (up.sqrMagnitude < 1e-6f) up = Vector3.up;
+
+        var vertices = copy.vertices;
+        var weights = copy.boneWeights;
+        int vCount = vertices.Length;
+
+        float floor = float.PositiveInfinity;
+        for (int i = 0; i < vCount; i++)
+        {
+            float d = Vector3.Dot(vertices[i], up);
+            if (d < floor) floor = d;
+        }
+        if (float.IsPositiveInfinity(floor)) floor = 0f;
+
+        float hipsUp = Vector3.Dot(hipsPos, up);
+        float neckUp = Vector3.Dot(neckPos, up);
+        float torsoSpan = Mathf.Max(1e-5f, neckUp - hipsUp);
+
+        Vector3 leftArmVec = leftHand - leftUpperArm;
+        float leftArmLen = Mathf.Max(1e-5f, leftArmVec.magnitude);
+        Vector3 leftArmDir = leftArmVec / leftArmLen;
+
+        Vector3 rightArmVec = rightHand - rightUpperArm;
+        float rightArmLen = Mathf.Max(1e-5f, rightArmVec.magnitude);
+        Vector3 rightArmDir = rightArmVec / rightArmLen;
+
+        float leftLegSpan = Mathf.Max(1e-5f, Vector3.Dot(leftUpperLeg, up) - floor);
+        float rightLegSpan = Mathf.Max(1e-5f, Vector3.Dot(rightUpperLeg, up) - floor);
+
+        var paintUvs = new List<Vector4>(vCount);
+        for (int i = 0; i < vCount; i++)
+        {
+            Vector3 v = vertices[i];
+            string domName = string.Empty;
+            if (i < weights.Length)
+            {
+                BoneWeight bw = weights[i];
+                int domIdx = bw.boneIndex0;
+                float maxW = bw.weight0;
+                if (bw.weight1 > maxW) { maxW = bw.weight1; domIdx = bw.boneIndex1; }
+                if (bw.weight2 > maxW) { maxW = bw.weight2; domIdx = bw.boneIndex2; }
+                if (bw.weight3 > maxW) { maxW = bw.weight3; domIdx = bw.boneIndex3; }
+                if (domIdx >= 0 && domIdx < boneNames.Length)
+                    domName = boneNames[domIdx];
+            }
+
+            // Every vertex carries all three positions (they are geometric, so continuous across zone seams): the zone is
+            // drawn flat, and a triangle on a seam reads the position of whichever zone it got without a mixed value.
+            int zone = ClassifyBoneZone(domName);
+            bool isRight = v.x > 0f; // mesh space: the Right bones sit at +x
+            float torsoPos = (Vector3.Dot(v, up) - hipsUp) / torsoSpan;
+            float armPos = Vector3.Dot(v - (isRight ? rightUpperArm : leftUpperArm), isRight ? rightArmDir : leftArmDir) / (isRight ? rightArmLen : leftArmLen);
+            float legPos = (Vector3.Dot(v, up) - floor) / (isRight ? rightLegSpan : leftLegSpan);
+            paintUvs.Add(new Vector4(zone, torsoPos, armPos, legPos));
+        }
+
+        copy.SetUVs(3, paintUvs);
+        SharedPaintedMeshes[female] = copy;
+        return copy;
+    }
+
+    static int ClassifyBoneZone(string boneName)
+    {
+        if (string.IsNullOrEmpty(boneName)) return 0;
+        for (int i = 0; i < ArmTokens.Length; i++)
+            if (Contains(boneName, ArmTokens[i])) return 2;
+        for (int i = 0; i < LegTokens.Length; i++)
+            if (Contains(boneName, LegTokens[i])) return 3;
+        for (int i = 0; i < TorsoTokens.Length; i++)
+            if (Contains(boneName, TorsoTokens[i])) return 1;
+        return 0;
     }
 
     static int GetSlider(CharacterLook look, string id) =>

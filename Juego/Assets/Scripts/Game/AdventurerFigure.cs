@@ -14,12 +14,37 @@ public partial class AdventurerFigure : MonoBehaviour
 {
     // Joints of the base 1.8 m figure, in metres above the floor; the whole body scales to the person's height.
     public const float BaseHeight = 1.8f;
-    const float HipY = 0.92f, SpineY = 0.95f, WaistY = 1.0f, ShoulderY = 1.445f, NeckY = 1.56f, ArmReach = 0.6f;
+    const float HipY = 0.92f, SpineY = 0.95f, WaistY = 1.0f, ShoulderY = 1.445f, NeckY = 1.56f, ArmReach = 0.6f, HairCrownY = 1.815f;
+    const float PalmOffset = 0.07f; // metres from wrist to the middle of the fist
+    const float MinFitScale = 0.8f, MaxFitScale = 2f, ClothMargin = 1.06f, ArmBulkShare = 0.85f;
+    const float OldPelvisRadius = 0.146f;   // top pelvis radius in Tailor.Pelvis
+    const float OldPelvisDepth = 0.72f;     // pelvis depth ratio in Tailor.Pelvis
+    const float OldThighRadius = 0.079f;    // top thigh radius in Tailor.Legs
+    const float OldShinRadius = 0.054f;     // top shin radius in Tailor.Legs
+    const float OldHairHalfWidth = 0.1025f; // half of the 0.205 hair cap ball in Tailor.HairDo
+    const float CollarTopY = 1.545f;        // highest torso-kit piece (the warrior's fur collar)
+    const float MinTorsoFitY = 0.6f;        // the anime torso from spine to chin is much shorter than the old one
+    const float ChinDrop = 0.08f;           // figure units the anime chin hangs below the Head bone: collars stay under it
+    const int EyeSeedSalt = 0x5EED;
     const float MaxSwing = 26, StepLength = 0.72f, RootHeight = 1;
     const float MinTilt = 32, ShieldTurn = 20; // degrees: blades carried low lean back at least this much; shields turn this far forward
     const float CombatGripAngle = 80;          // degrees a fighting goblin's mace or dagger points forward from back up the arm (90: square to it)
 
-    Transform body, hips, torso, head, flapFront, flapBack, tagRoot, standIn;
+    static readonly string[] SyncBoneNames =
+    {
+        "Hips", "Spine", "Head",
+        "RightUpperArm", "RightLowerArm", "RightHand", "RightUpperLeg", "RightLowerLeg", "RightFoot",
+        "LeftUpperArm", "LeftLowerArm", "LeftHand", "LeftUpperLeg", "LeftLowerLeg", "LeftFoot",
+    };
+
+    Transform model, body, hips, torso, head, flapFront, flapBack, tagRoot, standIn;
+    HumanBody human;
+    Vector3 torsoFit = Vector3.one, torsoShift; // torsoShift: the shell centred on the body, which sits in front of the spine
+    readonly Dictionary<string, Quaternion> restRel = new Dictionary<string, Quaternion>(System.StringComparer.Ordinal);
+    readonly float[] armLengths = { ArmReach, ArmReach };
+    Transform hipsBone, spineBone, headBone;
+    readonly Transform[] upperArmBones = new Transform[2], lowerArmBones = new Transform[2], handBones = new Transform[2];
+    readonly Transform[] upperLegBones = new Transform[2], lowerLegBones = new Transform[2], footBones = new Transform[2];
     readonly Transform[] arms = new Transform[2], legs = new Transform[2], hands = new Transform[2], handMeshes = new Transform[2]; // 0 right (main), 1 left
     readonly float[] armPose = new float[2], armSwing = new float[2], armRoll = new float[2];
     readonly List<GameObject> held = new List<GameObject>();
@@ -145,6 +170,7 @@ public partial class AdventurerFigure : MonoBehaviour
 
     void ApplyVisibility()
     {
+        if (model) model.gameObject.SetActive(shown && !simpleLod);
         body.gameObject.SetActive(shown && !simpleLod);
         tagRoot.gameObject.SetActive(shown && !simpleLod);
         if (standIn) standIn.gameObject.SetActive(shown && simpleLod);
@@ -245,6 +271,34 @@ public partial class AdventurerFigure : MonoBehaviour
             if (Rigged) SolveArm(i, pose, dt);
             else arms[i].localRotation = pose;
         }
+        if (human != null) SyncBones();
+    }
+
+    void SyncBones()
+    {
+        model.localPosition = body.localPosition;
+        model.rotation = body.rotation;
+
+        if (hipsBone) hipsBone.rotation = hips.rotation * restRel["Hips"];
+        if (spineBone) spineBone.rotation = torso.rotation * restRel["Spine"];
+        if (headBone) headBone.rotation = head.rotation * restRel["Head"];
+        for (int i = 0; i < 2; i++)
+        {
+            string side = i == 0 ? "Right" : "Left";
+            if (upperArmBones[i]) upperArmBones[i].rotation = arms[i].rotation * restRel[side + "UpperArm"];
+            var lowerArmProxy = Rigged ? forearms[i] : arms[i];
+            if (lowerArmBones[i]) lowerArmBones[i].rotation = lowerArmProxy.rotation * restRel[side + "LowerArm"];
+            if (handBones[i]) handBones[i].rotation = hands[i].rotation * restRel[side + "Hand"];
+
+            if (upperLegBones[i]) upperLegBones[i].rotation = legs[i].rotation * restRel[side + "UpperLeg"];
+            var lowerLegProxy = Rigged ? knees[i] : legs[i];
+            if (lowerLegBones[i]) lowerLegBones[i].rotation = lowerLegProxy.rotation * restRel[side + "LowerLeg"];
+            var footProxy = Rigged ? feet[i] : (Rigged ? knees[i] : legs[i]);
+            if (footBones[i]) footBones[i].rotation = footProxy.rotation * restRel[side + "Foot"];
+
+            if (handBones[i])
+                hands[i].position = handBones[i].position + hands[i].rotation * Vector3.down * PalmOffset;
+        }
     }
 
     // ---------- Skeleton ----------
@@ -264,6 +318,121 @@ public partial class AdventurerFigure : MonoBehaviour
         gestureClock = (seed % 5) * 0.8f;
         float w = look.Width;
 
+        Vector3 P(string name) => model.InverseTransformPoint(human.Bone(name).position) / scale;
+        Vector3 pHips = default, pSpine = default, pHead = default, pRightUpperArm = default;
+        float hipHalfWidth = 0f, hipDepth = 0f, torsoMinZ = 0f, torsoMaxZ = 0f, hipMinZ = 0f, hipMaxZ = 0f, headHalfWidth = 0f, crownY = 0f, torsoFitY = 1f, torsoRatioX = 0f, torsoRatioZ = 0f;
+        var thighRadius = new float[2];
+        var shinRadius = new float[2];
+
+        if (attire != Attire.Goblin)
+        {
+            bool female = gender.HasValue ? gender.Value == Gender.Female
+                : attire == Attire.Receptionist ? true
+                : attire == Attire.Worker ? false
+                : (seed & 1) == 1;
+            model = Node("Modelo", transform, new Vector3(0, -RootHeight, 0));
+            human = HumanBody.Create(model, female);
+            human.Apply(HumanBody.RandomLook(seed, female), look.Skin, look.Hair, HumanBody.RandomEyes(new System.Random(seed ^ EyeSeedSalt)));
+            Height = human.Height;
+            scale = Height / BaseHeight;
+
+            pHips = P("Hips");
+            pSpine = P("Spine");
+            pHead = P("Head");
+            pRightUpperArm = P("RightUpperArm");
+            Vector3 pUpperLeg0 = P("RightUpperLeg"), pLowerLeg0 = P("RightLowerLeg"), pFoot0 = P("RightFoot");
+            Vector3 pUpperLeg1 = P("LeftUpperLeg"), pLowerLeg1 = P("LeftLowerLeg"), pFoot1 = P("LeftFoot");
+            float hipLowY = pHips.y - 0.08f, hipHighY = pHips.y + 0.05f, torsoHighY = pRightUpperArm.y - 0.04f, armpitX = Mathf.Abs(pRightUpperArm.x);
+
+            var smr = human.GetComponentInChildren<SkinnedMeshRenderer>();
+            var baked = new Mesh();
+            smr.BakeMesh(baked, true);
+            var verts = baked.vertices;
+            DestroyNow(baked);
+            var smrTransform = smr.transform;
+            for (int k = 0; k < verts.Length; k++) verts[k] = model.InverseTransformPoint(smrTransform.TransformPoint(verts[k])) / scale;
+            for (int k = 0; k < verts.Length; k++)
+            {
+                var v = verts[k];
+                float ax = Mathf.Abs(v.x);
+                if (v.y > crownY) crownY = v.y;
+                if (v.y > pHead.y && ax > headHalfWidth) headHalfWidth = ax;
+                if (v.y >= hipHighY && v.y <= torsoHighY && ax < armpitX) // T-pose: the arms reach into this band beyond the armpits
+                {
+                    torsoMinZ = Mathf.Min(torsoMinZ, v.z - pSpine.z);
+                    torsoMaxZ = Mathf.Max(torsoMaxZ, v.z - pSpine.z);
+                }
+                if (v.y >= hipLowY && v.y <= hipHighY)
+                {
+                    if (ax > hipHalfWidth) hipHalfWidth = ax;
+                    hipMinZ = Mathf.Min(hipMinZ, v.z - pHips.z);
+                    hipMaxZ = Mathf.Max(hipMaxZ, v.z - pHips.z);
+                }
+                if (ax > 0.01f)
+                {
+                    int i = v.x > 0f ? 0 : 1;
+                    var pUL = i == 0 ? pUpperLeg0 : pUpperLeg1;
+                    float pLLy = i == 0 ? pLowerLeg0.y : pLowerLeg1.y;
+                    float pFty = i == 0 ? pFoot0.y : pFoot1.y;
+                    if (v.y >= pFty + 0.05f && v.y <= hipLowY)
+                    {
+                        float dx = v.x - pUL.x, dz = v.z - pUL.z;
+                        float r = Mathf.Sqrt(dx * dx + dz * dz);
+                        if (v.y >= pLLy && r > thighRadius[i]) thighRadius[i] = r;
+                        if (v.y <= pLLy && r > shinRadius[i]) shinRadius[i] = r;
+                    }
+                }
+            }
+
+            // The old shell narrows to the waist and the VRoid torso does not as much: fit to the largest ratio at any height.
+            torsoFitY = Mathf.Clamp(Mathf.Min((pRightUpperArm.y - pSpine.y) / (ShoulderY - SpineY), (pHead.y - ChinDrop - pSpine.y) / (CollarTopY - SpineY)), MinTorsoFitY, MaxFitScale);
+            float centerZ = (torsoMaxZ + torsoMinZ) / 2;
+            for (int k = 0; k < verts.Length; k++)
+            {
+                var v = verts[k];
+                if (v.y < hipHighY || v.y > torsoHighY || Mathf.Abs(v.x) >= armpitX) continue;
+                float oldR = Tailor.BareTorsoRadius(SpineY + (v.y - pSpine.y) / torsoFitY) * w;
+                torsoRatioX = Mathf.Max(torsoRatioX, Mathf.Abs(v.x) / oldR);
+                torsoRatioZ = Mathf.Max(torsoRatioZ, Mathf.Abs(v.z - pSpine.z - centerZ) / (oldR * Depth));
+            }
+
+            var down = model.TransformDirection(Vector3.down);
+            for (int i = 0; i < 2; i++)
+            {
+                string sideName = i == 0 ? "Right" : "Left";
+                var upperArm = human.Bone(sideName + "UpperArm");
+                var lowerArm = human.Bone(sideName + "LowerArm");
+                var hand = human.Bone(sideName + "Hand");
+                var upperLeg = human.Bone(sideName + "UpperLeg");
+                var lowerLeg = human.Bone(sideName + "LowerLeg");
+                var foot = human.Bone(sideName + "Foot");
+
+                RotateLimbDown(upperArm, lowerArm, down);
+                RotateLimbDown(lowerArm, hand, down);
+                RotateLimbDown(upperLeg, lowerLeg, down);
+                RotateLimbDown(lowerLeg, foot, down);
+
+                upperArmBones[i] = upperArm;
+                lowerArmBones[i] = lowerArm;
+                handBones[i] = hand;
+                upperLegBones[i] = upperLeg;
+                lowerLegBones[i] = lowerLeg;
+                footBones[i] = foot;
+            }
+            hipsBone = human.Bone("Hips");
+            spineBone = human.Bone("Spine");
+            headBone = human.Bone("Head");
+
+            restRel.Clear();
+            var invModelRot = Quaternion.Inverse(model.rotation);
+            for (int i = 0; i < SyncBoneNames.Length; i++)
+            {
+                string name = SyncBoneNames[i];
+                var bone = human.Bone(name);
+                restRel[name] = bone != null ? invModelRot * bone.rotation : Quaternion.identity;
+            }
+        }
+
         body = Node("Cuerpo", transform, new Vector3(0, -RootHeight, 0));
         body.localScale = Vector3.one * scale;
         hips = Node("Cadera", body, new Vector3(0, HipY, 0));
@@ -278,16 +447,66 @@ public partial class AdventurerFigure : MonoBehaviour
             armRoll[i] = side * 6;
         }
 
-        var t = new Tailor(look);
+        if (human != null)
+        {
+            hips.localPosition = pHips;
+            torso.localPosition = pSpine - pHips;
+            head.localPosition = pHead - pSpine;
+            for (int i = 0; i < 2; i++)
+            {
+                string sideName = i == 0 ? "Right" : "Left";
+                var pUpperLeg = P(sideName + "UpperLeg");
+                var pUpperArm = P(sideName + "UpperArm");
+                var pLowerArm = P(sideName + "LowerArm");
+                var pHand = P(sideName + "Hand");
+                legs[i].localPosition = pUpperLeg - pHips;
+                arms[i].localPosition = pUpperArm - pSpine;
+                float armLength = Vector3.Distance(pUpperArm, pLowerArm) + Vector3.Distance(pLowerArm, pHand) + PalmOffset / scale;
+                armLengths[i] = armLength;
+                hands[i].localPosition = new Vector3(0, -armLength, 0);
+            }
+        }
+
+        var t = new Tailor(look) { Vroid = human != null };
         t.Dress(attire);
-        Attach(t.Hips, hips);
-        Attach(t.Torso, torso);
-        Attach(t.Head, head);
+        if (human != null) human.SetOutfit(t.Paint);
+        var hipsPart = Attach(t.Hips, hips);
+        var torsoPart = Attach(t.Torso, torso);
+        var headPart = Attach(t.Head, head);
+        var legParts = new Transform[2];
+        var armParts = new Transform[2];
         for (int i = 0; i < 2; i++)
         {
-            Attach(t.Leg[i], legs[i]);
-            Attach(t.Arm[i], arms[i]);
-            handMeshes[i] = Attach(t.Hand[i], hands[i]);
+            legParts[i] = Attach(t.Leg[i], legs[i]);
+            armParts[i] = Attach(t.Arm[i], arms[i]);
+            var handPart = Attach(t.Hand[i], hands[i]);
+            if (human == null || handPart.childCount > 0) handMeshes[i] = handPart;
+        }
+        if (human != null)
+        {
+            float ClampFit(float v) => Mathf.Clamp(v, MinFitScale, MaxFitScale);
+            float legFitY = ClampFit(P("RightUpperLeg").y / HipY);
+            float pelvisW = OldPelvisRadius * w * look.HipScale;
+            hipDepth = (hipMaxZ - hipMinZ) / 2;
+            hipsPart.localPosition = new Vector3(0, 0, (hipMaxZ + hipMinZ) / 2);
+            torsoShift = new Vector3(0, 0, (torsoMaxZ + torsoMinZ) / 2);
+            torsoPart.localPosition = torsoShift;
+            hipsPart.localScale = new Vector3(
+                ClampFit(Mathf.Max(1f, ClothMargin * hipHalfWidth / pelvisW)),
+                legFitY,
+                ClampFit(Mathf.Max(1f, ClothMargin * hipDepth / (pelvisW * OldPelvisDepth))));
+            for (int i = 0; i < 2; i++)
+            {
+                string sideName = i == 0 ? "Right" : "Left";
+                float legXZ = ClampFit(Mathf.Max(1f, ClothMargin * Mathf.Max(thighRadius[i] / (OldThighRadius * w), shinRadius[i] / (OldShinRadius * w))));
+                legParts[i].localScale = new Vector3(legXZ, ClampFit(P(sideName + "UpperLeg").y / HipY), legXZ);
+                float armXZ = ClampFit(Mathf.Max(1f, legXZ * ArmBulkShare));
+                armParts[i].localScale = new Vector3(armXZ, ClampFit(armLengths[i] / ArmReach), armXZ);
+            }
+            float headFit = ClampFit(Mathf.Max((crownY - pHead.y) / (HairCrownY - NeckY), ClothMargin * headHalfWidth / OldHairHalfWidth));
+            headPart.localScale = Vector3.one * headFit;
+            torsoFit = new Vector3(ClampFit(ClothMargin * torsoRatioX), torsoFitY, ClampFit(ClothMargin * torsoRatioZ));
+            torsoPart.localScale = torsoFit;
         }
         if (t.FrontUsed) flapFront = FlapPivot(t.Front, "Faldon", t.FrontPivot);
         if (t.BackUsed) flapBack = FlapPivot(t.Back, "Faldon trasero", t.BackPivot);
@@ -296,7 +515,9 @@ public partial class AdventurerFigure : MonoBehaviour
 
         badge = new GameObject("Placa de rango", typeof(MeshFilter), typeof(MeshRenderer)).GetComponent<MeshRenderer>();
         badge.transform.SetParent(torso, false);
-        badge.transform.localPosition = new Vector3(BadgeX * w, BadgeY - SpineY, t.BadgeZ - 0.003f);
+        var badgePos = new Vector3(BadgeX * w, BadgeY - SpineY, t.BadgeZ - 0.003f);
+        if (human != null) badgePos = Vector3.Scale(badgePos, torsoFit) + torsoShift;
+        badge.transform.localPosition = badgePos;
         badge.transform.localRotation = Quaternion.Euler(90, 0, 0);
         badge.GetComponent<MeshFilter>().sharedMesh = BadgeMesh;
         badge.sharedMaterial = RankFinish(Rank.F).Material;
@@ -310,6 +531,12 @@ public partial class AdventurerFigure : MonoBehaviour
         Pose(0, null);
         Pose(1, null);
         Tick(0, null, false);
+    }
+
+    static void RotateLimbDown(Transform upper, Transform lower, Vector3 down)
+    {
+        if (upper != null && lower != null)
+            upper.rotation = Quaternion.FromToRotation(lower.position - upper.position, down) * upper.rotation;
     }
 
     float BackZ;
@@ -400,7 +627,7 @@ public partial class AdventurerFigure : MonoBehaviour
         heldOff = off;
         for (int i = 0; i < 2; i++)
         {
-            handMeshes[i].gameObject.SetActive(true);
+            if (handMeshes[i]) handMeshes[i].gameObject.SetActive(true);
             Pose(i, null);
         }
         weaponTop = 0;
@@ -473,7 +700,7 @@ public partial class AdventurerFigure : MonoBehaviour
                 half.localScale = Vector3.one / scale;
                 half.localRotation = Quaternion.AngleAxis(180, Vector3.right);
                 half.localPosition = new Vector3(0, 0.035f, 0.005f);
-                handMeshes[i].gameObject.SetActive(false);
+                if (handMeshes[i]) handMeshes[i].gameObject.SetActive(false);
                 held.Add(half.gameObject);
             }
             Destroy(model);
@@ -493,6 +720,7 @@ public partial class AdventurerFigure : MonoBehaviour
                 anchor = torso;
                 want = Quaternion.AngleAxis(w.Family == WeaponFamily.Bow ? 32 : 145, Vector3.forward);
                 at = new Vector3(0, 1.2f - SpineY, -BackZ - 0.035f - 0.5f * Mathf.Max(0.02f, bounds.size.z));
+                if (human != null) at = Vector3.Scale(at, torsoFit) + torsoShift;
                 grip = bounds.center;
                 t.SetParent(anchor, false);
                 t.localRotation = want;

@@ -28,7 +28,7 @@ El continente, los reinos, la Corona, el Rey Demonio, la invocación y el templo
 
 Es un solo juego con dos licencias: la de Jefe desbloquea la gestión.
 
-*En el prototipo:* los aventureros son figuras generadas por código (altura, contextura, piel y pelo por semilla; ropa por clase; placa de rango en el pecho; su arma real en la mano o a la espalda) que caminan por la sala con un cartel con su nombre, dorado si es de un viewer. Una recepcionista NPC atiende las solicitudes cuando el Jefe no está, según la política que él elige (Prudente, Confiada, Solo el Jefe), y cobra 80 de cobre por día.
+*En el prototipo:* los aventureros (y el personal) son el modelo VRoid de su sexo con físico, cara, piel, ojos y pelo al azar por semilla; la ropa de su clase va pintada sobre el cuerpo (provisoria hasta las prendas de Blender), con pelo, sombreros, cinturones, hombreras y capas armados por código; placa de rango en el pecho; su arma real en la mano o a la espalda. Caminan por la sala con un cartel con su nombre, dorado si es de un viewer. Una recepcionista NPC atiende las solicitudes cuando el Jefe no está, según la política que él elige (Prudente, Confiada, Solo el Jefe), y cobra 80 de cobre por día.
 
 ## Bucle principal
 1. El aventurero entra a un gremio (cola si está lleno).

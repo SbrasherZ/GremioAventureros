@@ -42,7 +42,7 @@ public partial class AdventurerFigure
 
             legs[i].localScale = Vector3.one;
             var thigh = legs[i].Find(legs[i].name);
-            thigh.localScale = limb;
+            thigh.localScale = Vector3.Scale(thigh.localScale, limb);
             knees[i] = Split(thigh, KneeY - HipY, "Rodilla");
             feet[i] = Split(knees[i].GetChild(0), AnkleY - HipY, "Tobillo");
         }
