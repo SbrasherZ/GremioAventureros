@@ -32,7 +32,7 @@ public partial class GuildBootstrap
 
     void AdvanceDay(float seconds, Mission keep = null)
     {
-        Mission keepMission = keep ?? (party.Count > 0 ? partyMission : BossMissionRequest?.Mission ?? PreparedOuting?.Mission);
+        Mission keepMission = keep ?? (party.Count > 0 ? partyMission : BossMissionRequest?.Mission ?? FirstProcessingMissionRequest()?.Mission ?? PreparedOuting?.Mission);
         var dawn = guild.Advance(seconds, rng, ContractName, keepMission, GatherName);
         if (guild.Capacity > lastCapacity) { SummonUpToCapacity(); RefreshTown(); } // the newcomer gets its tent pitch at once, not at the next town check
         if (dawn != null)
@@ -210,12 +210,24 @@ public partial class GuildBootstrap
         return null;
     }
 
-    CounterRequest FirstQueuedMissionRequest()
+    CounterRequest FirstProcessingMissionRequest()
     {
         for (int i = 0; i < counterRequests.Count; i++)
         {
             var r = counterRequests[i];
-            if (r.Kind != CounterRequestKind.Plot && r.State == CounterRequestState.Queued && r.Party.Count > 0)
+            if (r.Kind != CounterRequestKind.Plot && r.State == CounterRequestState.Processing && r.Party.Count > 0)
+                return r;
+        }
+        return null;
+    }
+
+    CounterRequest FirstQueuedMissionRequest()
+    {
+        var claimedByBoss = CounterModeActive ? SyncBossClaim() : null;
+        for (int i = 0; i < counterRequests.Count; i++)
+        {
+            var r = counterRequests[i];
+            if (r.Kind != CounterRequestKind.Plot && r.State == CounterRequestState.Queued && r.Party.Count > 0 && r != claimedByBoss)
                 return r;
         }
         return null;
@@ -330,9 +342,7 @@ public partial class GuildBootstrap
             fig.Tick(Time.deltaTime, face, false);
         }
 
-        // Step 2: while the Boss is at the counter (including counter mode), receptionists pause their timers and do not decide.
-        if (AtCounter) return;
-
+        // Receptionists process Queued requests in parallel regardless of whether the Boss is at the counter or in counter mode.
         for (int w = 0; w < activeCount; w++)
         {
             var shift = guild.Receptionists[w];
@@ -347,6 +357,7 @@ public partial class GuildBootstrap
                 next.ProcessTimer = 0f;
                 next.ProcessTotal = (float)Guild.ProcessSeconds(shift.Tier);
                 next.BubbleStep = 1;
+                if (bossRequest == next) bossRequest = null;
                 ShowReceptionistBubble(w, ReceptionistProcessLines[0]);
                 if (fig) fig.Gesture();
                 continue;

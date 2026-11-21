@@ -53,8 +53,8 @@ public partial class GuildBootstrap : MonoBehaviour
     float pitch;
 
     // Party for a dungeon, one at a time while forming: it recruits on the square, closes on arrival at the counter,
-    // and enters counterRequests where it waits up to CounterPatience at the counter (or AwayPatience while the Boss is away).
-    const float FormingTime = 12f, CounterPatience = 60f, AwayPatience = 180f, RequestBubbleEvery = 12f;
+    // and enters counterRequests where its queue patience scales with the queue (or waits AwayPatience when nobody can serve).
+    const float FormingTime = 12f, CounterPatience = (float)Guild.CounterPatienceSeconds, AwayPatience = (float)Guild.AwayPatienceSeconds, RequestBubbleEvery = 12f;
     const float PartyNoteWidth = 460f;
 
     enum CounterRequestKind { Party, SoloJob, Plot }
@@ -69,9 +69,9 @@ public partial class GuildBootstrap : MonoBehaviour
         public int Estimate;
         public (double success, double fall, double death) Risk;
         public float Duration;
-        public float QueueWait;       // accumulates only while not Processing (Queued, or HeldForBoss with Boss away)
-        public float CounterWait;     // Boss-at-counter patience wait
-        public float PatienceCap;     // AwayPatience for Party/SoloJob, PlotAskPatience for Plot
+        public float QueueWait;       // accumulates while someone can serve (Queued with receptionist/Boss, or HeldForBoss with Boss at counter); paused while Processing
+        public float AwayWait;        // accumulates when nobody can serve (Queued without receptionist and Boss away, or HeldForBoss with Boss away)
+        public float PatienceCap;     // scaled queue cap for Party/SoloJob, PlotAskPatience for Plot
         public float NextBubbleAt;
         public int WindowIndex = -1;  // -1 = unassigned/Boss, 0..MaxWindows-1 = receptionist slot
         public float ProcessTimer;    // counts up to ProcessTotal
@@ -89,25 +89,51 @@ public partial class GuildBootstrap : MonoBehaviour
     readonly List<AdventurerNpc> party = new List<AdventurerNpc>();
     readonly List<AdventurerNpc> counterQueue = new List<AdventurerNpc>();
     readonly List<CounterRequest> counterRequests = new List<CounterRequest>();
+    CounterRequest bossRequest; // claimed by the Boss only while in counter mode (or legacy party note)
     Mission partyMission;
     bool showPartyNote;
     AdventurerNpc inspectedNpc;
     float partySince; // Time.time when the first one joined the forming party
 
-    // First non-plot counter request for the Boss (prioritizes HeldForBoss, then oldest Queued/Processing).
+    static bool IsClaimableByBoss(CounterRequest r) =>
+        r != null && r.Kind != CounterRequestKind.Plot && r.Party.Count > 0
+        && (r.State == CounterRequestState.HeldForBoss || r.State == CounterRequestState.Queued);
+
+    // Picks HeldForBoss first, then the oldest Queued request not being processed by a receptionist.
+    CounterRequest PickBossMissionRequest()
+    {
+        CounterRequest fallback = null;
+        for (int i = 0; i < counterRequests.Count; i++)
+        {
+            var r = counterRequests[i];
+            if (r.Kind == CounterRequestKind.Plot || r.Party.Count == 0 || r.State == CounterRequestState.Processing) continue;
+            if (r.State == CounterRequestState.HeldForBoss) return r;
+            if (fallback == null && r.State == CounterRequestState.Queued) fallback = r;
+        }
+        return fallback;
+    }
+
+    // Maintains the Boss's window claim while in counter mode; clears it outside counter mode and re-picks if a receptionist took it.
+    CounterRequest SyncBossClaim()
+    {
+        if (!CounterModeActive && !showPartyNote)
+        {
+            bossRequest = null;
+            return null;
+        }
+        if (bossRequest == null || !counterRequests.Contains(bossRequest) || !IsClaimableByBoss(bossRequest))
+            bossRequest = PickBossMissionRequest();
+        return bossRequest;
+    }
+
+    // Current claimable non-plot request for the Boss (never a request in Processing).
     CounterRequest BossMissionRequest
     {
         get
         {
-            CounterRequest fallback = null;
-            for (int i = 0; i < counterRequests.Count; i++)
-            {
-                var r = counterRequests[i];
-                if (r.Kind == CounterRequestKind.Plot || r.Party.Count == 0) continue;
-                if (r.State == CounterRequestState.HeldForBoss) return r;
-                if (fallback == null) fallback = r;
-            }
-            return fallback;
+            if (CounterModeActive || showPartyNote) return SyncBossClaim();
+            bossRequest = null;
+            return PickBossMissionRequest();
         }
     }
 
@@ -445,6 +471,7 @@ public partial class GuildBootstrap : MonoBehaviour
         ClosePlotSignMenu();
         CloseContractsMenu();
         selectedBossAdventurer = null;
+        bossRequest = null;
         counterRequests.Clear();
         counterQueue.Clear();
         ResetReceptionistState();
@@ -663,6 +690,8 @@ public partial class GuildBootstrap : MonoBehaviour
         var departing = new List<AdventurerNpc>(req.Party);
         float duration = req.Duration;
         counterRequests.Remove(req);
+        if (bossRequest == req) bossRequest = null;
+        RefreshCounterPatienceCaps();
         if (wasPrimary && BossMissionRequest == null) ClosePartyNote();
         SyncActivePartySquareCenter();
 
@@ -707,7 +736,7 @@ public partial class GuildBootstrap : MonoBehaviour
             Kind = kind,
             State = CounterRequestState.Queued,
             Mission = mission,
-            PatienceCap = AwayPatience,
+            PatienceCap = 0f,
             SquareCenter = squareCenter,
             SquareBaseAngle = squareBaseAngle,
         };
@@ -722,8 +751,43 @@ public partial class GuildBootstrap : MonoBehaviour
         req.Duration = (float)(Guild.MissionHours(req.Mission, rng) * Guild.HourSeconds);
 
         counterRequests.Add(req);
+        RefreshCounterPatienceCaps();
         ShowRequestBubble(req);
         return req;
+    }
+
+    void RefreshCounterPatienceCaps()
+    {
+        if (guild == null) return;
+        int maxWindows = MaxWindowCount();
+        double serviceSeconds = Guild.ExpectedCounterServiceSeconds(guild.Receptionists, maxWindows);
+        int queuedAhead = 0;
+        int heldAhead = 0;
+        for (int i = 0; i < counterRequests.Count; i++)
+        {
+            var r = counterRequests[i];
+            if (r.Kind == CounterRequestKind.Plot) continue;
+            if (r.State == CounterRequestState.Queued)
+            {
+                float cap = (float)Guild.QueuePatienceCap(queuedAhead, serviceSeconds);
+                r.PatienceCap = Mathf.Max(r.PatienceCap, cap);
+                queuedAhead++;
+            }
+            else if (r.State == CounterRequestState.HeldForBoss)
+            {
+                float cap = (float)Guild.QueuePatienceCap(heldAhead, Guild.CounterPatienceSeconds);
+                r.PatienceCap = Mathf.Max(r.PatienceCap, cap);
+                heldAhead++;
+            }
+        }
+    }
+
+    bool CanServeRequest(CounterRequest req)
+    {
+        if (req == null || req.Kind == CounterRequestKind.Plot) return AtCounter;
+        if (req.State == CounterRequestState.Processing) return true;
+        if (req.State == CounterRequestState.HeldForBoss) return AtCounter;
+        return ActiveWindowCount() > 0 || AtCounter;
     }
 
     void CloseParty()
@@ -749,14 +813,20 @@ public partial class GuildBootstrap : MonoBehaviour
         && req.Party.Count > 0 && req.Party.Count < Mission.MaxParty
         && req.Mission != null && req.Mission.IsDungeon && !req.Mission.IsAscension;
 
-    float PatienceLeft(CounterRequest req) => req == null ? 0f
-        : AtCounter ? Mathf.Max(0f, CounterPatience - req.CounterWait)
-        : Mathf.Max(0f, req.PatienceCap - req.QueueWait);
+    float PatienceLeft(CounterRequest req)
+    {
+        if (req == null) return 0f;
+        if (req.Kind == CounterRequestKind.Plot) return Mathf.Max(0f, req.PatienceCap - req.QueueWait);
+        return CanServeRequest(req)
+            ? Mathf.Max(0f, req.PatienceCap - req.QueueWait)
+            : Mathf.Max(0f, AwayPatience - req.AwayWait);
+    }
 
     void OpenPartyNote()
     {
         if (BossMissionRequest == null) return;
         showPartyNote = true;
+        SyncBossClaim();
         showReports = showWall = showTown = false;
         confirmingNewGame = false;
         Cursor.lockState = CursorLockMode.None;
@@ -767,6 +837,7 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         if (!showPartyNote) return;
         showPartyNote = false;
+        if (!CounterModeActive) bossRequest = null;
         Cursor.lockState = chatOpen ? CursorLockMode.None : CursorLockMode.Locked;
     }
 
@@ -787,6 +858,8 @@ public partial class GuildBootstrap : MonoBehaviour
         if (!CanWaitForOneMore(req)) return;
         bool wasPrimary = req == BossMissionRequest;
         counterRequests.Remove(req);
+        if (bossRequest == req) bossRequest = null;
+        RefreshCounterPatienceCaps();
         if (wasPrimary && BossMissionRequest == null) ClosePartyNote();
 
         // Back to recruiting for exactly one more: the leader goes looking (anyone choosing this dungeon at the counter can
@@ -833,6 +906,8 @@ public partial class GuildBootstrap : MonoBehaviour
         var members = new List<AdventurerNpc>(req.Party);
         var refusedMission = req.Mission;
         counterRequests.Remove(req);
+        if (bossRequest == req) bossRequest = null;
+        RefreshCounterPatienceCaps();
         if (wasPrimary && BossMissionRequest == null) ClosePartyNote();
         SyncActivePartySquareCenter();
 
@@ -924,7 +999,9 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void UpdateCounterRequests()
     {
+        RefreshCounterPatienceCaps();
         var primary = BossMissionRequest;
+        bool hasReceptionist = ActiveWindowCount() > 0;
         for (int i = counterRequests.Count - 1; i >= 0; i--)
         {
             var req = counterRequests[i];
@@ -934,6 +1011,7 @@ public partial class GuildBootstrap : MonoBehaviour
             {
                 bool wasPrimary = req == primary;
                 counterRequests.RemoveAt(i);
+                if (bossRequest == req) bossRequest = null;
                 if (wasPrimary && BossMissionRequest == null) ClosePartyNote();
                 SyncActivePartySquareCenter();
                 continue;
@@ -951,21 +1029,41 @@ public partial class GuildBootstrap : MonoBehaviour
             bool bossReading = PartyNoteShown && req == primary;
             if (!bossReading && Time.time >= req.NextBubbleAt)
                 ShowRequestBubble(req);
-            if (AtCounter)
+
+            // Patience never ticks while a receptionist is actively processing this request.
+            if (req.State == CounterRequestState.Processing) continue;
+
+            if (req.State == CounterRequestState.HeldForBoss)
+            {
+                if (AtCounter)
+                {
+                    if (bossReading) continue;
+                    req.QueueWait += Time.deltaTime;
+                    if (req.QueueWait > req.PatienceCap) PartyLostPatience(req);
+                }
+                else
+                {
+                    req.AwayWait += Time.deltaTime;
+                    if (req.AwayWait > AwayPatience) ReceptionistRejects(req);
+                }
+                continue;
+            }
+
+            bool someoneCanServe = hasReceptionist || AtCounter;
+            if (someoneCanServe)
             {
                 if (bossReading) continue;
-                req.CounterWait += Time.deltaTime;
-                if (req.CounterWait > CounterPatience) PartyLostPatience(req);
+                req.QueueWait += Time.deltaTime;
+                if (req.QueueWait > req.PatienceCap) PartyLostPatience(req);
             }
             else
             {
-                // Patience does not tick while a receptionist is actively processing this request.
-                if (req.State == CounterRequestState.Processing) continue;
-                req.QueueWait += Time.deltaTime;
-                if (req.QueueWait <= req.PatienceCap) continue;
-                if (req.State == CounterRequestState.HeldForBoss) { ReceptionistRejects(req); continue; }
-                ShowBubble(req.Party[0], "Volvemos más tarde");
-                DisbandParty(req, "el Jefe no estaba en el mostrador");
+                req.AwayWait += Time.deltaTime;
+                if (req.AwayWait > AwayPatience)
+                {
+                    ShowBubble(req.Party[0], "Volvemos más tarde");
+                    DisbandParty(req, "el Jefe no estaba en el mostrador");
+                }
             }
         }
     }
@@ -987,6 +1085,8 @@ public partial class GuildBootstrap : MonoBehaviour
             if (req.Party.Count == 0)
             {
                 counterRequests.RemoveAt(i);
+                if (bossRequest == req) bossRequest = null;
+                RefreshCounterPatienceCaps();
                 if (wasPrimary && BossMissionRequest == null) ClosePartyNote();
                 SyncActivePartySquareCenter();
             }
@@ -1852,7 +1952,7 @@ public partial class GuildBootstrap : MonoBehaviour
         float hudWidth = Mathf.Min(Screen.width - 20f, UiTheme.WindowText.CalcSize(new GUIContent(firstLine)).x * 1.15f + UiTheme.Window.padding.horizontal + 8f);
         GUILayout.BeginVertical(UiTheme.Window, GUILayout.Width(hudWidth));
         DrawCenteredHudLine(firstLine);
-        var missionReq = BossMissionRequest;
+        var missionReq = BossMissionRequest ?? FirstProcessingMissionRequest();
         if (missionReq != null)
         {
             GUI.contentColor = UiTheme.WarningColor;
@@ -2183,7 +2283,7 @@ public partial class GuildBootstrap : MonoBehaviour
             GUILayout.Label($"{a.Name}  {Describe(a)}{TraitList(a, " · {0}")} · hambre {Mathf.RoundToInt((float)a.Hunger)}% sed {Mathf.RoundToInt((float)a.Thirst)}% social {Mathf.RoundToInt((float)a.Social)}%", UiTheme.WindowText, GUILayout.Width(textW - LogScrollGutter));
         GUILayout.EndScrollView();
 
-        var missionReq = BossMissionRequest;
+        var missionReq = BossMissionRequest ?? FirstProcessingMissionRequest();
         if (missionReq != null)
         {
             GUILayout.Space(8);

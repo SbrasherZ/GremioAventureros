@@ -392,7 +392,7 @@ public class ViewerChatTests : GuildSceneFixture
         Assert.IsTrue(guild.HireReceptionist(0, new System.Random(1)));
 
         yield return Wait(10f);
-        Assert.IsTrue(IsAnasRequest(), "tier-0 receptionist must not approve instantly");
+        Assert.IsTrue(Game.TryGetClosedRequest(ana, out _, out _), "tier-0 receptionist must not approve instantly");
         Assert.AreEqual(approvalsBefore, Log.Count(l => l.StartsWith("Recepcionista (confiada): aprueba")), "request must still be processing after 10 s");
         Assert.AreNotEqual(State.ToDoor, ana.Current);
         Assert.AreNotEqual(State.OnMission, ana.Current);
@@ -401,14 +401,14 @@ public class ViewerChatTests : GuildSceneFixture
         Assert.IsTrue(guild.DismissReceptionist(0));
         yield return null;
         yield return null;
-        Assert.IsTrue(IsAnasRequest(), "dismissing mid-processing must not orphan the request");
+        Assert.IsTrue(IsAnasRequest(), "dismissing mid-processing must return the request to Queued");
 
         Assert.IsTrue(guild.HireReceptionist(0, new System.Random(2)));
         float startedAt = Time.time;
 
         float expected = (float)Guild.ProcessSeconds(0);
         yield return Wait(expected * 0.7f);
-        Assert.IsTrue(IsAnasRequest(), "reset processing timer must still be running after 70% of 30 s");
+        Assert.IsTrue(Game.TryGetClosedRequest(ana, out _, out _), "reset processing timer must still be running after 70% of 30 s");
         Assert.AreEqual(approvalsBefore, Log.Count(l => l.StartsWith("Recepcionista (confiada): aprueba")));
 
         yield return Until(() => Log.Count(l => l.StartsWith("Recepcionista (confiada): aprueba")) > approvalsBefore,
@@ -506,6 +506,93 @@ public class ViewerChatTests : GuildSceneFixture
         Assert.GreaterOrEqual(elapsed, expected - 2f, $"approved too early ({elapsed:0.0} s)");
         Assert.LessOrEqual(elapsed, expected + 10f, $"approved too late — expected ~30 s in parallel, not 60 s ({elapsed:0.0} s)");
         Assert.GreaterOrEqual(Log.Count(l => l.StartsWith("Recepcionista (confiada): aprueba")) - approvalsBefore, 2);
+        Time.timeScale = 1;
+    }
+
+    [UnityTest, Timeout(300000)]
+    public IEnumerator BossInCounterModeAndOneTierZeroReceptionistResolveTwoRequestsInAboutThirtySeconds()
+    {
+        chat = new SimulatedChat();
+        GuildBootstrap.ChatSource = chat;
+        var guild = Game.Guild;
+        while (guild.Receptionists.Count > 0) guild.DismissReceptionist(0);
+        guild.Policy = ReceptionPolicy.Trusting;
+        guild.Copper += Guild.ReceptionistPrice(0) * 2;
+        Time.timeScale = TimeScale;
+
+        chat.Send("Ana", "!invocar guerrero");
+        chat.Send("Bruno", "!invocar tirador");
+        yield return Wait(0.5f);
+        var ana = Viewer("ana");
+        var bruno = Viewer("bruno");
+        Assert.IsNotNull(ana, "Ana was not summoned");
+        Assert.IsNotNull(bruno, "Bruno was not summoned");
+
+        PutBossAt(AtCounter);
+        bool held = false;
+        float readyEnd = Time.time + 30f;
+        while (!(GuildHall.IsInReception(ana.transform.position) && GuildHall.IsInReception(bruno.transform.position)))
+        {
+            Assert.Less(Time.time, readyEnd, "viewers did not enter Reception");
+            yield return null;
+            if (held) { KeysUp(); held = false; }
+            else if (Game.PartyClosed) { KeyDown(Key.Q); held = true; }
+        }
+        if (held) { KeysUp(); held = false; yield return null; }
+
+        bool InCounter(AdventurerNpc npc) => Game.TryGetPartySlot(npc, out _, out _) && npc.Current == State.Waiting;
+        bool IsViewerRequest() => Game.PartyClosed && (Game.TryGetPartySlot(ana, out _, out _) || Game.TryGetPartySlot(bruno, out _, out _));
+        float end = Time.time + 400f, anaAskedAt = float.MinValue, brunoAskedAt = float.MinValue;
+        while (!(InCounter(ana) && InCounter(bruno) && Game.PartySize + Game.CounterQueueCount == 2 && !held))
+        {
+            Assert.Less(Time.time, end, "Ana and Bruno's requests never closed together at the counter");
+            if (ana.Current == State.Idle && Time.time - anaAskedAt > Cooldown) { chat.Send("Ana", "!mision"); anaAskedAt = Time.time; }
+            if (bruno.Current == State.Idle && Time.time - brunoAskedAt > Cooldown) { chat.Send("Bruno", "!mision"); brunoAskedAt = Time.time; }
+            yield return null;
+            if (held) { KeysUp(); held = false; }
+            else if (Game.PartyClosed && (!IsViewerRequest() || (InCounter(ana) && InCounter(bruno) && Game.PartySize + Game.CounterQueueCount > 2)))
+            {
+                KeyDown(Key.Q);
+                held = true;
+            }
+        }
+
+        // Enter counter mode so the Boss claims one request while one tier-0 receptionist takes the other in parallel.
+        Time.timeScale = 1f;
+        yield return Press(Key.E);
+        Assert.IsTrue(Game.InCounterMode, "E at the counter front should enter counter mode");
+        Assert.IsTrue(Game.PartyNoteShown, "Boss in counter mode should claim a queued request");
+        var bossLeader = Game.PartyLeader;
+        Assert.IsTrue(bossLeader == ana || bossLeader == bruno, "Boss should claim one of the two viewer requests");
+        var recLeader = bossLeader == ana ? bruno : ana;
+
+        int bossApprovalsBefore = Log.Count(l => l.StartsWith("Aprobado:"));
+        int recApprovalsBefore = Log.Count(l => l.StartsWith("Recepcionista (confiada): aprueba"));
+        Assert.IsTrue(guild.HireReceptionist(0, new System.Random(30)));
+        float startedAt = Time.time;
+        yield return null;
+
+        // Boss approves his claimed request immediately while the receptionist processes the other (~30 s).
+        yield return Press(Key.E);
+        Assert.Greater(Log.Count(l => l.StartsWith("Aprobado:")), bossApprovalsBefore, "Boss should approve his claimed request at once");
+        Assert.IsTrue(bossLeader.Current is State.ToDoor or State.OnMission, "Boss's approved adventurer should depart at once");
+        Assert.IsTrue(Game.InCounterMode, "Boss should remain in counter mode");
+        Assert.AreNotEqual(recLeader, Game.PartyLeader, "a Processing request belongs to the receptionist and must not be claimed by the Boss");
+        Assert.IsTrue(Game.TryGetClosedRequest(recLeader, out _, out _), "second request should still be Processing with the receptionist");
+        Assert.AreEqual(recApprovalsBefore, Log.Count(l => l.StartsWith("Recepcionista (confiada): aprueba")));
+
+        Time.timeScale = TimeScale;
+        float expected = (float)Guild.ProcessSeconds(0);
+        yield return Wait(expected * 0.6f);
+        Assert.IsTrue(Game.TryGetClosedRequest(recLeader, out _, out _), "receptionist request must still be Processing at 60% of 30 s");
+        Assert.AreEqual(State.Waiting, recLeader.Current);
+
+        yield return Until(() => recLeader.Current is State.ToDoor or State.OnMission,
+            expected, "tier-0 receptionist to finish the second request while the Boss stays in counter mode");
+        float elapsed = Time.time - startedAt;
+        Assert.GreaterOrEqual(elapsed, expected - 2f, $"resolved too early ({elapsed:0.0} s)");
+        Assert.LessOrEqual(elapsed, expected + 10f, $"resolved too late — expected ~30 s total in parallel, not 60 s ({elapsed:0.0} s)");
+        Assert.Greater(Log.Count(l => l.StartsWith("Recepcionista (confiada): aprueba")), recApprovalsBefore);
         Time.timeScale = 1;
     }
 

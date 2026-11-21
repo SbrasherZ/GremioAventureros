@@ -27,7 +27,8 @@ public class GuildSimulationTests : GuildSceneFixture
         void Problem(string text) { if (problems.Count < 40) problems.Add($"t={Time.time:0}s {text}"); }
 
         var guild = Game.Guild;
-        if (!guild.ReceptionistHired) yield return Press(Key.J); // a new game starts without her (task 31); phases 1-3 need her
+        // Phase 0 tests the Boss serving requests alone (2nd rejected, 3rd ignored); receptionists are hired at phase 1.
+        while (guild.Receptionists.Count > 0) guild.DismissReceptionist(0);
         var founders = new HashSet<AdventurerNpc>(Npcs()); // the population grows during the run; latecomers may not finish a trip
         // Missions last hours since task 64: nobody reaches the top of rank F within 30 hours (LongGameTests sees rank E by day 5).
         // Three founders start there, as on a later day, so an ascension can be asked for, approved and resolved in this run.
@@ -108,7 +109,7 @@ public class GuildSimulationTests : GuildSceneFixture
                 if (decision.Success)
                 {
                     string policy = decision.Groups[1].Value, verb = decision.Groups[2].Value;
-                    if (Vector3.Distance(Boss.transform.position, CounterCenter) < 3 && verb != "rechaza") Problem($"she decided with the Boss at the counter: {line}");
+                    if (phase == 0) Problem($"receptionist decided in phase 0 with none on shift: {line}");
                     bool high = line.Contains("dificultad alta"), below = line.Contains("por debajo del rango");
                     if (verb == "aprueba")
                     {
@@ -149,7 +150,7 @@ public class GuildSimulationTests : GuildSceneFixture
                 if (sameRequest && Game.PartyNoteShown) secondE = true; // E opened the note of this same request (task 31); E again, next frame, approves
                 else if (sameRequest) Problem($"key ignored: Boss at {at}, {Vector3.Distance(at, CounterCenter):0.00} m from the counter (reach 3)");
             }
-            else if (secondE) { secondE = false; KeyDown(Key.E); eHeld = true; }
+            else if (secondE) { secondE = false; KeyDown(Key.E); eHeld = true; approvedByUs++; }
             else if (keyHeld) { KeysUp(); keyHeld = false; }
             else if (keys.Count > 0) { KeyDown(keys.Dequeue()); keyHeld = true; }
             else if (sellWeapons && (phase == 0 || phase == 3) && Game.PartySize == 0)
@@ -170,7 +171,9 @@ public class GuildSimulationTests : GuildSceneFixture
                 && (Time.time - start > MaxAscensionWait || Log.Any(l => l.StartsWith("Aprobado:") && l.Contains("Misión de ascenso"))))
             {
                 phase = 1;
+                if (Game.InCounterMode) Game.CloseCounterModeImmediate();
                 PutBossAt(away);
+                if (!guild.ReceptionistHired) keys.Enqueue(Key.J);
                 keys.Enqueue(Key.H); // prudente -> confiada
                 keys.Enqueue(Key.H); // -> solo el Jefe
             }
@@ -199,10 +202,10 @@ public class GuildSimulationTests : GuildSceneFixture
                 if (!ascension) requests++;
                 if (ascension || requests != 3)
                 {
+                    if (Game.InCounterMode) Game.CloseCounterModeImmediate();
                     PutBossAt(AtCounter);
                     KeyDown(!ascension && requests == 2 ? Key.Q : Key.E);
                     eHeld = true;
-                    if (ascension || requests != 2) approvedByUs++;
                 }
             }
             if (!Game.PartyClosed || Game.PartyLeader != answeredLeader || Game.PartyMission != answeredMission)

@@ -23,7 +23,10 @@ public partial class GuildBootstrap
     const float CounterBarColumnGap = 14f;
     const float CounterQueueWidth = 220f;
     const float CounterActionsWidth = 170f;
+    const float CounterProcessingBarHeight = 8f;
     const int CounterQueuePreviewLimit = 5;
+
+    readonly List<CounterRequest> processingRequestsScratch = new List<CounterRequest>();
 
     enum CounterTransition { None, Entering, Exiting }
 
@@ -180,6 +183,7 @@ public partial class GuildBootstrap
         showReports = showWall = showTown = showLog = false;
         inspectedNpc = null;
         confirmingNewGame = false;
+        SyncBossClaim();
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
     }
@@ -188,6 +192,7 @@ public partial class GuildBootstrap
     {
         if (!counterMode || counterTransition == CounterTransition.Exiting || !player) return;
         CloseContractsMenu();
+        bossRequest = null;
         counterTransition = CounterTransition.Exiting;
         counterMoveElapsed = 0f;
         counterStartPos = player.transform.position;
@@ -205,6 +210,7 @@ public partial class GuildBootstrap
         counterMode = false;
         counterTransition = CounterTransition.None;
         counterMoveElapsed = 0f;
+        bossRequest = null;
         CloseContractsMenu();
         if (player) player.enabled = true;
         if (!showPause && !showMainMenu && !showCreator)
@@ -333,6 +339,18 @@ public partial class GuildBootstrap
             counterSubStyle.active.textColor = counterSubStyle.focused.textColor = mutedInk;
     }
 
+    void CollectProcessingRequests(List<CounterRequest> results)
+    {
+        results.Clear();
+        for (int i = 0; i < counterRequests.Count; i++)
+        {
+            var r = counterRequests[i];
+            if (r.Kind != CounterRequestKind.Plot && r.State == CounterRequestState.Processing && r.Party.Count > 0)
+                results.Add(r);
+        }
+        results.Sort((a, b) => a.WindowIndex.CompareTo(b.WindowIndex));
+    }
+
     void DrawCounterBar()
     {
         if (!CounterModeActive || showPause || showContractsMenu || showOuting || showLog || chatOpen || ReturnSummaryOpen || MapOpen)
@@ -371,9 +389,39 @@ public partial class GuildBootstrap
         }
         else
         {
+            CollectProcessingRequests(processingRequestsScratch);
             GUILayout.Label("Mostrador", UiTheme.NoteTitle);
             GUILayout.Space(Mathf.Round(4f * s));
-            GUILayout.Label("No hay nadie en el mostrador", UiTheme.NoteText);
+            if (processingRequestsScratch.Count > 0)
+            {
+                GUILayout.Label(processingRequestsScratch.Count == 1
+                    ? "La recepcionista está atendiendo"
+                    : "Las recepcionistas están atendiendo", counterHeadingStyle);
+                GUILayout.Space(Mathf.Round(4f * s));
+                for (int i = 0; i < processingRequestsScratch.Count; i++)
+                {
+                    var proc = processingRequestsScratch[i];
+                    float progress = proc.ProcessTotal > 0f ? Mathf.Clamp01(proc.ProcessTimer / proc.ProcessTotal) : 1f;
+                    float remaining = Mathf.Max(0f, proc.ProcessTotal - proc.ProcessTimer);
+                    string leaderName = proc.Party[0]?.Data?.Name ?? "";
+                    string missionName = proc.Mission?.Name ?? "";
+                    int winNum = proc.WindowIndex >= 0 ? proc.WindowIndex + 1 : i + 1;
+                    GUILayout.Label($"Ventanilla {winNum}: {leaderName} · {missionName} ({Mathf.RoundToInt(progress * 100f)} %, {remaining:0} s)", UiTheme.NoteText);
+                    Rect barRect = GUILayoutUtility.GetRect(1f, Mathf.Round(CounterProcessingBarHeight * s), GUILayout.ExpandWidth(true));
+                    GUI.DrawTexture(barRect, SolidTex(ref receptionistBarBgTex, ReceptionistBarBgColor));
+                    float innerW = Mathf.Max(0f, (barRect.width - ReceptionistBarBorder * 2f) * progress);
+                    float innerH = Mathf.Max(0f, barRect.height - ReceptionistBarBorder * 2f);
+                    if (innerW > 0f && innerH > 0f)
+                        GUI.DrawTexture(new Rect(barRect.x + ReceptionistBarBorder, barRect.y + ReceptionistBarBorder, innerW, innerH),
+                            SolidTex(ref receptionistBarFillTex, ReceptionistBarFillColor));
+                    if (i + 1 < processingRequestsScratch.Count)
+                        GUILayout.Space(Mathf.Round(4f * s));
+                }
+            }
+            else
+            {
+                GUILayout.Label("No hay nadie en el mostrador", UiTheme.NoteText);
+            }
         }
         GUILayout.EndVertical();
 
@@ -411,17 +459,22 @@ public partial class GuildBootstrap
 
     void DrawCounterQueueColumn(float s, CounterRequest shownReq)
     {
-        var waiting = new List<AdventurerNpc>(counterRequests.Count + counterQueue.Count);
+        var waiting = new List<(AdventurerNpc npc, string suffix)>(counterRequests.Count + counterQueue.Count);
         foreach (var req in counterRequests)
         {
             if (req == shownReq || req.Party.Count == 0) continue;
             var leader = req.Party[0];
             if (leader && leader.Data != null && leader.Visible && guild.Adventurers.Contains(leader.Data))
-                waiting.Add(leader);
+            {
+                string suffix = req.State == CounterRequestState.Processing ? " (en trámite)"
+                    : req.State == CounterRequestState.HeldForBoss ? " (para el Jefe)"
+                    : "";
+                waiting.Add((leader, suffix));
+            }
         }
         foreach (var npc in counterQueue)
-            if (npc && npc.Data != null && npc.Visible && guild.Adventurers.Contains(npc.Data) && !waiting.Contains(npc))
-                waiting.Add(npc);
+            if (npc && npc.Data != null && npc.Visible && guild.Adventurers.Contains(npc.Data) && !waiting.Exists(w => w.npc == npc))
+                waiting.Add((npc, ""));
 
         GUILayout.Label($"En cola ({waiting.Count})", counterHeadingStyle);
         GUILayout.Space(Mathf.Round(4f * s));
@@ -433,7 +486,7 @@ public partial class GuildBootstrap
 
         int shown = Mathf.Min(waiting.Count, CounterQueuePreviewLimit);
         for (int i = 0; i < shown; i++)
-            GUILayout.Label($"· {waiting[i].Data.Name}", UiTheme.NoteText);
+            GUILayout.Label($"· {waiting[i].npc.Data.Name}{waiting[i].suffix}", UiTheme.NoteText);
         if (waiting.Count > shown)
             GUILayout.Label($"· y {waiting.Count - shown} más", counterSubStyle);
     }

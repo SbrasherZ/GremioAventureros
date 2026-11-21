@@ -143,6 +143,7 @@ public sealed class HumanBody : MonoBehaviour
     SkinnedMeshRenderer hairRenderer;
     readonly List<Transform> hairBoneRoots = new List<Transform>();
     readonly List<SkinnedMeshRenderer> accessoryRenderers = new List<SkinnedMeshRenderer>();
+    string accessoriesHair = string.Empty; // hairstyle the accessories were built for (headbands differ per style)
     readonly List<Transform> accessoryBoneRoots = new List<Transform>();
     readonly List<string> accessories = new List<string>();
     readonly List<string> pendingAccessories = new List<string>();
@@ -485,7 +486,8 @@ public sealed class HumanBody : MonoBehaviour
                 pendingAccessories.Add(id);
             }
         }
-        if (ListsEqual(pendingAccessories, accessories)) return;
+        if (ListsEqual(pendingAccessories, accessories) && accessoriesHair == hairStyle) return;
+        accessoriesHair = hairStyle;
 
         for (int i = 0; i < accessoryRenderers.Count; i++)
             DestroyAttachment(accessoryRenderers[i], null);
@@ -515,7 +517,10 @@ public sealed class HumanBody : MonoBehaviour
 
     SkinnedMeshRenderer CreateAccessory(string id)
     {
-        string path = string.Format(AccessoryPathFormat, id, Female ? "f" : "m");
+        // a headband has a copy seated on each hairstyle (adorno_<id>_<style>_<m|f>); the plain one fits its source style
+        string path = string.Format(AccessoryPathFormat, id + "_" + hairStyle, Female ? "f" : "m");
+        if (hairStyle.Length == 0 || Resources.Load<GameObject>(path) == null)
+            path = string.Format(AccessoryPathFormat, id, Female ? "f" : "m");
         var smr = InstantiateAndRebind(path, "accessory", accessoryBoneRoots);
         if (smr == null) return null;
         AssignCutoutToonMaterials(smr, string.Format(AccessoryTexturePathFormat, id), Color.white, null);

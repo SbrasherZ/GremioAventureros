@@ -22,6 +22,9 @@ namespace AdventurersGuild.Core
     {
         public const int MinReceptionistTier = 0, MaxReceptionistTierCap = 3;
         public const double ReceptionistShiftHours = 8;
+        public const double CounterPatienceSeconds = 60;
+        public const double AwayPatienceSeconds = 180;
+        public const double QueuePatienceMultiplier = 2;
 
         public static readonly int[] ReceptionistTierPrices = { 100, 200, 400, 800 };
         public static readonly double[] ReceptionistProcessSeconds = { 30, 25, 20, 15 };
@@ -57,6 +60,29 @@ namespace AdventurersGuild.Core
                 throw new ArgumentOutOfRangeException(nameof(tier));
             return ReceptionistProcessSeconds[tier];
         }
+
+        // Expected service seconds across active windows: slowest tier on shift divided by window count,
+        // or CounterPatienceSeconds when only the Boss serves.
+        public static double ExpectedCounterServiceSeconds(IReadOnlyList<ReceptionistShift> shifts, int maxWindows)
+        {
+            int active = shifts == null ? 0 : Math.Min(shifts.Count, Math.Max(0, maxWindows));
+            if (active <= 0) return CounterPatienceSeconds;
+            double slowest = 0;
+            for (int i = 0; i < active; i++)
+                slowest = Math.Max(slowest, ProcessSeconds(shifts[i].Tier));
+            return slowest / active;
+        }
+
+        // Patience cap scaled to queue depth: max(CounterPatienceSeconds, QueuePatienceMultiplier * (queuedAhead + 1) * expectedServiceSeconds).
+        public static double QueuePatienceCap(int queuedAhead, double expectedServiceSeconds)
+        {
+            int positions = Math.Max(0, queuedAhead) + 1;
+            double expectedWait = positions * Math.Max(0, expectedServiceSeconds);
+            return Math.Max(CounterPatienceSeconds, QueuePatienceMultiplier * expectedWait);
+        }
+
+        public double QueuePatienceCap(int queuedAhead, int windowCapacity) =>
+            QueuePatienceCap(queuedAhead, ExpectedCounterServiceSeconds(receptionists, Math.Min(MaxWindows, windowCapacity)));
 
         public static Rank UnlockRankForReceptionistTier(int tier)
         {

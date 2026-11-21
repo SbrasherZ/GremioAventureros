@@ -29,6 +29,16 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void TheHeadbandHasACopySeatedOnEveryOtherStyle()
+        {
+            string[] styles = { "rapado", "engominado", "despeinado", "media_melena", "rodetes", "flequillo", "melena", "lacio_largo",
+                "alborotado", "lacio_cintura", "melena_larga", "media_melena_larga", "flequillo_largo", "despeinado_largo" };
+            foreach (var style in styles)
+                foreach (var sex in new[] { "m", "f" })
+                    Assert.IsNotNull(Resources.Load<GameObject>($"Personajes/adornos/adorno_vincha_gato_{style}_{sex}"), $"{style} {sex}");
+        }
+
+        [Test]
         public void EveryEntryHasBothModelsAndAtLeastOneTexture()
         {
             foreach (var entry in HeadAccessories.All)

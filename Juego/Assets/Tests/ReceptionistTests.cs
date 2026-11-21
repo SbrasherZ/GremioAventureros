@@ -163,6 +163,40 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void QueuePatienceCapScalesWithQueueAndActiveWindows()
+        {
+            // Boss only (no receptionists on shift): expected service = CounterPatienceSeconds (60 s).
+            var g = new Guild { Rank = Rank.S, Copper = 5000 };
+            Assert.AreEqual(Guild.CounterPatienceSeconds, Guild.ExpectedCounterServiceSeconds(g.Receptionists, g.MaxWindows), 1e-9);
+            Assert.AreEqual(120.0, g.QueuePatienceCap(0, g.MaxWindows), 1e-9);
+            Assert.AreEqual(360.0, g.QueuePatienceCap(2, g.MaxWindows), 1e-9);
+
+            // One tier-0 receptionist (30 s / 1 = 30 s): 0 ahead -> 60, 1 ahead -> 120, 4 ahead -> 300.
+            var rng = new Random(13);
+            Assert.IsTrue(g.HireReceptionist(0, rng));
+            Assert.AreEqual(30.0, Guild.ExpectedCounterServiceSeconds(g.Receptionists, g.MaxWindows), 1e-9);
+            Assert.AreEqual(60.0, g.QueuePatienceCap(0, g.MaxWindows), 1e-9);
+            Assert.AreEqual(120.0, g.QueuePatienceCap(1, g.MaxWindows), 1e-9);
+            Assert.AreEqual(300.0, g.QueuePatienceCap(4, g.MaxWindows), 1e-9);
+
+            // Two tier-0 receptionists (30 s / 2 = 15 s): floor at CounterPatienceSeconds (60 s), then scales.
+            Assert.IsTrue(g.HireReceptionist(0, rng));
+            Assert.AreEqual(15.0, Guild.ExpectedCounterServiceSeconds(g.Receptionists, g.MaxWindows), 1e-9);
+            Assert.AreEqual(60.0, g.QueuePatienceCap(0, g.MaxWindows), 1e-9);
+            Assert.AreEqual(60.0, g.QueuePatienceCap(1, g.MaxWindows), 1e-9);
+            Assert.AreEqual(90.0, g.QueuePatienceCap(2, g.MaxWindows), 1e-9);
+
+            // Mixed tiers use the slowest active tier divided by active windows; physical windowCapacity caps active windows.
+            var mixed = new Guild { Rank = Rank.S, Copper = 5000 };
+            Assert.IsTrue(mixed.HireReceptionist(1, rng)); // 25 s
+            Assert.IsTrue(mixed.HireReceptionist(3, rng)); // 15 s
+            Assert.AreEqual(12.5, Guild.ExpectedCounterServiceSeconds(mixed.Receptionists, mixed.MaxWindows), 1e-9);
+            Assert.AreEqual(100.0, mixed.QueuePatienceCap(3, mixed.MaxWindows), 1e-9);
+            Assert.AreEqual(25.0, Guild.ExpectedCounterServiceSeconds(mixed.Receptionists, 1), 1e-9);
+            Assert.AreEqual(Guild.CounterPatienceSeconds, Guild.QueuePatienceCap(-3, 15.0), 1e-9);
+        }
+
+        [Test]
         public void UnlockRankForReceptionistTierMatchesLadder()
         {
             Assert.AreEqual(Rank.F, Guild.UnlockRankForReceptionistTier(0));
