@@ -19,7 +19,7 @@ public sealed partial class ArenaBootstrap
     static readonly Color HealthGreen = new Color(0.18f, 0.75f, 0.44f);
     static readonly Color HealthYellow = new Color(0.90f, 0.71f, 0.13f);
     static readonly Color HealthRed = new Color(0.84f, 0.23f, 0.23f);
-    static readonly Color VigorBarColor = new Color(0.25f, 0.65f, 0.25f);
+    static readonly Color VigorBarColor = new Color(1f, 0.55f, 0.12f); // fixed orange: never mistaken for the green, yellow or red health
     static readonly Color ManaBarColor = new Color(0.25f, 0.45f, 0.90f);
     static readonly Color MagazineBarColor = new Color(0.75f, 0.55f, 0.20f);
     static readonly Color DebuffBorderColor = new Color(0.84f, 0.23f, 0.23f);
