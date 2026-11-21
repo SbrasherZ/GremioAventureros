@@ -277,6 +277,7 @@ public partial class GuildBootstrap : MonoBehaviour
             string name = starter ?? NameGen.Make(rng, gender, used);
             used.Add(name);
             var adventurer = new Adventurer(name) { Gender = gender, Class = DuelRules.SkilledClasses[rng.Next(DuelRules.SkilledClasses.Length)], Traits = guild.RollTraits(rng.Next()) };
+            Guild.GiveStarterKit(adventurer, rng);
             guild.Adventurers.Add(adventurer);
             Say(Spawn(adventurer, onCircle: true), "arrival", 0.5);
             Log($"{name} fue invocado desde otro mundo{TraitList(adventurer, " ({0})")}", LogTab.Town, adventurer);

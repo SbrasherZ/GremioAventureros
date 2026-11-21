@@ -84,6 +84,7 @@ public partial class GuildBootstrap
             // Traits from the user id: the same viewer always gets the same personality.
             var gender = rng.Next(2) == 0 ? Gender.Male : Gender.Female;
             var adventurer = new Adventurer(name) { Gender = gender, Class = type, ViewerId = userId, Traits = guild.RollTraits(SaveFormat.StableHash(userId)) };
+            Guild.GiveStarterKit(adventurer, rng);
             guild.Adventurers.Add(adventurer);
             Say(Spawn(adventurer, onCircle: true), "arrival");
             Log($"{name} fue invocado desde el chat{TraitList(adventurer, " ({0})")}", actor: adventurer);

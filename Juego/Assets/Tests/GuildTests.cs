@@ -9,6 +9,19 @@ namespace AdventurersGuild.Core.Tests
         static Adventurer Member(Rank rank, int damage = 0, int? levelInTier = null) =>
             new Adventurer("Miembro", rank) { Level = Adventurer.MinLevel(rank) + (levelInTier ?? Guild.ReferenceLevelInTier(rank)) - 1, MainHand = damage > 0 ? new Weapon { Damage = damage } : null };
 
+        [Test]
+        public void EveryClassArrivesWithItsBaseWeaponAndCoinsForTheFirstDay()
+        {
+            var rng = new Random(7);
+            foreach (AdventurerClass c in Enum.GetValues(typeof(AdventurerClass)))
+            {
+                var a = new Adventurer("Nuevo") { Class = c };
+                Guild.GiveStarterKit(a, rng);
+                Assert.IsNotNull(a.MainHand, $"{c} has no weapon");
+                Assert.AreEqual((ClassWeapons.Of(c)[0], Rarity.Common, Guild.StarterCopper), (a.MainHand.Family, a.MainHand.Rarity, a.Copper), c.ToString());
+            }
+        }
+
         static Adventurer[] Party(int members, int damage, Rank rank = Rank.F, int? levelInTier = null)
         {
             var party = new Adventurer[members];

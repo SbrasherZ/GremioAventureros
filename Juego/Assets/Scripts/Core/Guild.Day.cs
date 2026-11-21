@@ -219,6 +219,15 @@ namespace AdventurersGuild.Core
             return m;
         }
 
+        // Who arrives through the circle respawns with the class's base weapon (common) and coins for the first day's food and
+        // water; the guild pays nothing for either (author, 2026-11-21). The base clothes are the painted outfit every body has.
+        public const int StarterCopper = 100; // 1 silver: two breads and a few waters at NeedsTuning prices
+        public static void GiveStarterKit(Adventurer a, Random rng)
+        {
+            a.Equip(WeaponGenerator.Generate(ClassWeapons.Of(a.Class)[0], rng.Next(), forcedRarity: Rarity.Common));
+            a.Copper += StarterCopper;
+        }
+
         public Mission ForestTrip(string resourceId, string name) =>
             new Mission(name, Rank.F, false, 0) { Gathers = resourceId, Personal = true };
 
