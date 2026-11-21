@@ -436,6 +436,10 @@ namespace AdventurersGuild.Core.Tests
             look.Set("height", 65);
             look.Set("hair_style", 4);
             look.Set("eye_color", 7);
+            look.Set("hair_bangs", 100);
+            look.Set("hair_back", 0);
+            look.Set("hair_accessory", 1);
+            look.Set("hair_accessory_2", 6);
             g.PlayerLook = look;
 
             var loaded = RoundTrip(g);
@@ -445,6 +449,10 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(65, loaded.PlayerLook.Get("height"));
             Assert.AreEqual(4, loaded.PlayerLook.Get("hair_style"));
             Assert.AreEqual(7, loaded.PlayerLook.Get("eye_color"));
+            Assert.AreEqual(100, loaded.PlayerLook.Get("hair_bangs"));
+            Assert.AreEqual(0, loaded.PlayerLook.Get("hair_back", 50));
+            Assert.AreEqual(1, loaded.PlayerLook.Get("hair_accessory"));
+            Assert.AreEqual(6, loaded.PlayerLook.Get("hair_accessory_2"));
             Assert.AreEqual(50, loaded.PlayerLook.Get("missing", 50));
 
             var old = SaveFormat.Restore(SaveFormat.Read("{\"Version\":33,\"Copper\":100}"));

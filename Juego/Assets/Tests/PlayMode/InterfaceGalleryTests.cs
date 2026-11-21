@@ -220,6 +220,18 @@ public class CreatorPreviewGalleryTests : GuildSceneFixture
         yield return new WaitForSecondsRealtime(1f);
         Grab(cam, "creador_cara");
 
+        // Peinado: two accessories and the longest back, picked in the draft, show on the preview body.
+        var draft = (AdventurersGuild.Core.CharacterLook)Field("draftLook").GetValue(Game);
+        draft.Set("hair_style", 5); // lacio_largo
+        draft.Set("hair_accessory", CreatorIndex("horquilla"));
+        draft.Set("hair_accessory_2", CreatorIndex("vincha_gato"));
+        draft.Set("hair_back", 100);
+        yield return new WaitForSecondsRealtime(1f);
+        var previewBody = (HumanBody)Field("creatorBody").GetValue(Game);
+        CollectionAssert.AreEquivalent(new[] { "horquilla", "vincha_gato" }, previewBody.Accessories, "the creator shows both accessories");
+        Assert.AreEqual(HumanBody.MaxHairLength, BackScale(previewBody), 0.01f, "the back length bar at 100 grows the back chains");
+        Grab(cam, "creador_adornos");
+
         branch.SetValue(Game, System.Enum.ToObject(branch.FieldType, 0));
         ((AdventurersGuild.Core.CharacterLook)Field("draftLook").GetValue(Game)).Female = true;
         yield return new WaitForSecondsRealtime(1f);
@@ -238,10 +250,17 @@ public class CreatorPreviewGalleryTests : GuildSceneFixture
         var look = new AdventurersGuild.Core.CharacterLook { Name = "Prueba", Female = true, Values = new System.Collections.Generic.Dictionary<string, int>() };
         look.Set("height", 20);
         look.Set("hair_color", 7);
+        look.Set("hair_style", 5); // lacio_largo
+        look.Set("hair_back", 100);
+        look.Set("hair_accessory", CreatorIndex("horquilla"));
+        look.Set("hair_accessory_2", CreatorIndex("vincha_gato"));
         Game.Guild.PlayerLook = look;
         typeof(GuildBootstrap).GetMethod("SpawnPlayerBody", Any).Invoke(Game, null);
         var figure = (AdventurerFigure)Field("playerFigure").GetValue(Game);
         Assert.IsNotNull(figure, "a made character gets a body");
+        var playerBody = figure.GetComponentInChildren<HumanBody>(true);
+        CollectionAssert.AreEquivalent(new[] { "horquilla", "vincha_gato" }, playerBody.Accessories, "the player wears the creator's accessories");
+        Assert.AreEqual(HumanBody.MaxHairLength, BackScale(playerBody), 0.01f, "the player's back hair keeps the creator's length");
         Assert.IsFalse(figure.Visible, "first person hides it");
         Field("thirdPerson").SetValue(Game, true);
         figure.Show(true);
@@ -257,6 +276,26 @@ public class CreatorPreviewGalleryTests : GuildSceneFixture
     }
 
     static FieldInfo Field(string name) => typeof(GuildBootstrap).GetField(name, Any);
+
+    static int CreatorIndex(string id)
+    {
+        var all = HeadAccessories.All;
+        for (int i = 0; i < all.Count; i++)
+            if (all[i].Id == id) return i + 1;
+        Assert.Fail($"no accessory '{id}'");
+        return 0;
+    }
+
+    // Scale of the first back chain root of the body's hair (1 at 50, MaxHairLength at 100).
+    static float BackScale(HumanBody body)
+    {
+        var spring = body.HairRenderer.GetComponent<HairSpring>();
+        foreach (var t in body.Bone("Head").GetComponentsInChildren<Transform>())
+            if (t.name.StartsWith("HairJoint") && !t.parent.name.StartsWith("HairJoint") && spring.ZoneOf(t) == HairZone.Back)
+                return t.localScale.x;
+        Assert.Fail("no back chain");
+        return 0f;
+    }
 
     static void Grab(Camera cam, string name)
     {
