@@ -44,6 +44,7 @@ public sealed class HeavyArmour : MonoBehaviour
     const string HelmetPiece = "casco";
     const float SkullCentreAlongNeck = 1f; // the skull centre sits one neck length above the Head joint (within 7 mm of the helmet's design centre)
     const float HairTuckMargin = 0.004f; // squashed hair stays this far inside the helmet shell (m)
+    const float HelmetReach = 0.5f; // longest ray from the skull centre to the helmet shell (m), well past any helmet
 
     // 7 (main, trim) sRGB colour pairs copied from herramientas/blender/armadura_tela.py PALETTE.
     static readonly (Color Main, Color Trim)[] Palette =
@@ -185,6 +186,17 @@ public sealed class HeavyArmour : MonoBehaviour
         }
         mesh.vertices = v;
         mesh.RecalculateBounds();
+        // A swinging joint inside the helmet would push the squashed hair back out: hold those at rest, the ones below the rim swing.
+        // shortcut: the creator's length bars still scale the chains (a back at 1.5 can poke out); bake the scales in if it shows.
+        var spring = hair.GetComponent<HairSpring>();
+        var headBone = body.Bone("Head");
+        if (spring != null && headBone != null)
+            spring.PinJoints(p =>
+            {
+                Vector3 d = headBone.InverseTransformPoint(p) - centre;
+                float len = d.magnitude;
+                return len > 1e-6f && col.Raycast(new Ray(centre, d / len), out var h, HelmetReach) && h.distance > len;
+            });
         DestroyNow(go);
         DestroyNow(shell);
         if (tuckedHair != null) DestroyNow(tuckedHair);

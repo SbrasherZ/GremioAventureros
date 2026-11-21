@@ -159,6 +159,45 @@ public static class GuildHall
     public static Vector3 PlotRequestSpot => new Vector3(Counter.x + 2.5f, 1f, QueueCenter.z);
     public static Vector3 QueueSpot(float offsetX) => new Vector3(Counter.x + offsetX, 1f, QueueCenter.z);
 
+    const float ReceptionWindowSpacing = 1.0f;
+    const float ReceptionWindowCounterHalfSpan = 2.6f; // matches KeepClear behind the counter
+    const float ReceptionWindowBossOffsetX = 1.7f;     // Boss counter-mode spot X offset from Counter.x
+    const float ReceptionWindowBossClearance = 0.85f;  // clears CounterReceptionistMinDist (0.8 m)
+    const float ReceptionWindowEdgeClearance = 0.45f;  // wall and counter-end clearance
+
+    static (float westMin, float eastMax) ReceptionWindowXBounds()
+    {
+        float westMin = Mathf.Max(receptionInner.xMin + ReceptionWindowEdgeClearance,
+            Counter.x - ReceptionWindowCounterHalfSpan + ReceptionWindowEdgeClearance);
+        float eastMax = Mathf.Min(receptionInner.xMax - ReceptionWindowEdgeClearance,
+            Counter.x + ReceptionWindowCounterHalfSpan - ReceptionWindowEdgeClearance,
+            Counter.x + ReceptionWindowBossOffsetX - ReceptionWindowBossClearance);
+        return (westMin, eastMax);
+    }
+
+    public static int WindowCapacity
+    {
+        get
+        {
+            var (westMin, eastMax) = ReceptionWindowXBounds();
+            if (eastMax < westMin - 0.001f) return 0;
+            return 1 + Mathf.FloorToInt((eastMax - westMin + 0.001f) / ReceptionWindowSpacing);
+        }
+    }
+
+    // Spot behind the counter for receptionist window i of n, spaced >= 1.0 m and centred west of the Boss's counter spot.
+    public static Vector3 WindowSpot(int index, int count)
+    {
+        int cap = WindowCapacity;
+        if (cap <= 0) return ReceptionistSpot;
+        int n = Mathf.Clamp(count, 1, cap);
+        int i = Mathf.Clamp(index, 0, n - 1);
+        var (westMin, eastMax) = ReceptionWindowXBounds();
+        float centerX = (westMin + eastMax) * 0.5f;
+        float x = centerX + (i - (n - 1) * 0.5f) * ReceptionWindowSpacing;
+        return new Vector3(x, 1f, ReceptionistSpot.z);
+    }
+
     public static Vector3 ClampReceptionSpot(Vector3 p)
     {
         var inner = receptionInner;

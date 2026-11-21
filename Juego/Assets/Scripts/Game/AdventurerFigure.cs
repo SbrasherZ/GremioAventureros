@@ -512,7 +512,7 @@ public partial class AdventurerFigure : MonoBehaviour
             paint = t.Paint;
             human.SetOutfit(t.Paint);
             human.SetHair(t.VroidHair == null ? null : customLook != null ? HumanBody.CreatorHairFor(customLook.Get("hair_style", 1)) : !human.Female && t.VroidHair == "coletas" ? "melena" : t.VroidHair); // the twin tails carry cat ears
-            human.SetAccessories(t.VroidHair == null ? null : customLook != null ? HeadAccessories.FromCreator(customLook) : HeadAccessories.DefaultsFor(human.HairStyle));
+            human.SetAccessories(t.VroidHair == null || armoured ? null : customLook != null ? HeadAccessories.FromCreator(customLook) : HeadAccessories.DefaultsFor(human.HairStyle));
         }
         if (armoured) armour = HeavyArmour.Equip(human, seed);
         var hipsPart = Attach(t.Hips, hips);

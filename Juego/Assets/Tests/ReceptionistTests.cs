@@ -163,6 +163,24 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void UnlockRankForReceptionistTierMatchesLadder()
+        {
+            Assert.AreEqual(Rank.F, Guild.UnlockRankForReceptionistTier(0));
+            Assert.AreEqual(Rank.D, Guild.UnlockRankForReceptionistTier(1));
+            Assert.AreEqual(Rank.B, Guild.UnlockRankForReceptionistTier(2));
+            Assert.AreEqual(Rank.S, Guild.UnlockRankForReceptionistTier(3));
+            foreach (Rank rank in Enum.GetValues(typeof(Rank)))
+            {
+                var g = new Guild { Rank = rank };
+                for (int tier = Guild.MinReceptionistTier; tier <= Guild.MaxReceptionistTierCap; tier++)
+                    Assert.AreEqual(g.MaxReceptionistTier >= tier, rank >= Guild.UnlockRankForReceptionistTier(tier),
+                        $"rank {rank} vs tier {tier}");
+            }
+            Assert.Throws<ArgumentOutOfRangeException>(() => Guild.UnlockRankForReceptionistTier(-1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => Guild.UnlockRankForReceptionistTier(4));
+        }
+
+        [Test]
         public void SaveRoundTripAndPreV36Migration()
         {
             var g = new Guild { Rank = Rank.S, Copper = 2000, Day = 2, DayTime = 4 * Guild.HourSeconds, Seed = 77 };

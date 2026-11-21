@@ -32,6 +32,8 @@ public sealed class HumanBody : MonoBehaviour
     public const float MaxLimbScale = 1.06f;
     public const float MinHairLength = 0.7f;
     public const float MaxHairLength = 1.5f;
+    public const float MaxBangsLength = 1.3f; // longer bangs cover the eyes of lacio_largo (the male flequillo already reaches them at 1)
+    public const float MinBackLength = 0.85f; // shorter backs thin out lacio_largo until the nape shows between the cards
     const int HairRandomMin = 30;
     const int HairRandomMax = 70;
 
@@ -422,9 +424,9 @@ public sealed class HumanBody : MonoBehaviour
         for (int i = 0; i < eyeMaterials.Count; i++)
             eyeMaterials[i].SetColor(TintId, new Color(eyes.r, eyes.g, eyes.b, 1f));
 
-        hairBangsScale = EvalScale(GetSlider(look, "hair_bangs"), MinHairLength, MaxHairLength);
+        hairBangsScale = EvalScale(GetSlider(look, "hair_bangs"), MinHairLength, MaxBangsLength);
         hairSidesScale = EvalScale(GetSlider(look, "hair_sides"), MinHairLength, MaxHairLength);
-        hairBackScale = EvalScale(GetSlider(look, "hair_back"), MinHairLength, MaxHairLength);
+        hairBackScale = EvalScale(GetSlider(look, "hair_back"), MinBackLength, MaxHairLength);
         hairLocksScale = EvalScale(GetSlider(look, "hair_locks"), MinHairLength, MaxHairLength);
         ApplyHairZoneScales(hairRenderer);
     }

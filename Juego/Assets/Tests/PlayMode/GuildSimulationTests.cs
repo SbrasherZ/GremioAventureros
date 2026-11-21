@@ -41,6 +41,8 @@ public class GuildSimulationTests : GuildSceneFixture
         var longest = new Dictionary<State, float>();
         int turnedAway = 0, requests = 0, approvedByUs = 0;
         bool answered = false, eHeld = false, secondE = false;
+        AdventurerNpc answeredLeader = null;
+        Mission answeredMission = null;
         float nextSample = Time.time;
         // Rank may only change through an ascension logged in the same frame; level stays inside the rank.
         var rankSeen = guild.Adventurers.ToDictionary(a => a, a => a.Rank);
@@ -142,8 +144,10 @@ public class GuildSimulationTests : GuildSceneFixture
                 KeysUp();
                 eHeld = false;
                 var at = Boss.transform.position;
-                if (Game.PartyNoteShown) secondE = true; // E opened the note (task 31); E again, next frame, approves
-                else if (Game.PartyClosed) Problem($"key ignored: Boss at {at}, {Vector3.Distance(at, CounterCenter):0.00} m from the counter (reach 3)");
+                // Several requests can wait now: only the one we answered counts; if another is now the Boss's, ours was resolved.
+                bool sameRequest = Game.PartyClosed && Game.PartyLeader == answeredLeader && Game.PartyMission == answeredMission;
+                if (sameRequest && Game.PartyNoteShown) secondE = true; // E opened the note of this same request (task 31); E again, next frame, approves
+                else if (sameRequest) Problem($"key ignored: Boss at {at}, {Vector3.Distance(at, CounterCenter):0.00} m from the counter (reach 3)");
             }
             else if (secondE) { secondE = false; KeyDown(Key.E); eHeld = true; }
             else if (keyHeld) { KeysUp(); keyHeld = false; }
@@ -188,8 +192,10 @@ public class GuildSimulationTests : GuildSceneFixture
             else if ((phase == 0 || phase == 3) && Game.PartyClosed && !answered && Vector3.Distance(Boss.transform.position, CounterCenter) < 3)
             {
                 answered = true;
+                answeredLeader = Game.PartyLeader;
+                answeredMission = Game.PartyMission;
                 // An ascension is always approved and does not count as request 2 or 3: rejected or ignored, none might come back.
-                bool ascension = Game.PartyMission?.IsAscension == true;
+                bool ascension = answeredMission?.IsAscension == true;
                 if (!ascension) requests++;
                 if (ascension || requests != 3)
                 {
@@ -199,7 +205,12 @@ public class GuildSimulationTests : GuildSceneFixture
                     if (ascension || requests != 2) approvedByUs++;
                 }
             }
-            if (!Game.PartyClosed) answered = false;
+            if (!Game.PartyClosed || Game.PartyLeader != answeredLeader || Game.PartyMission != answeredMission)
+            {
+                answered = false;
+                answeredLeader = null;
+                answeredMission = null;
+            }
             if (phase == 1 && Game.Guild.Policy != ReceptionPolicy.BossOnly && keys.Count == 0 && !keyHeld) Problem($"H did not reach 'solo el Jefe': {Game.Guild.Policy}");
             rankAtLastFrame = guild.Rank;
 

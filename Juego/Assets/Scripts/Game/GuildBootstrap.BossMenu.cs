@@ -32,7 +32,7 @@ public partial class GuildBootstrap
     public bool BossPlotsTabShown => showBossMenu && bossTab == BossTab.Plots;
     BossAdventurerSort bossAdventurerSort = BossAdventurerSort.Rank;
     Adventurer selectedBossAdventurer;
-    Vector2 bossAdventurerScroll, bossSheetScroll, bossTownScroll;
+    Vector2 bossAdventurerScroll, bossSheetScroll, bossGuildScroll, bossTownScroll;
     GUIStyle bossListItemStyle, bossCalendarStyle;
     int bossMenuStylesVersion = -1;
 
@@ -382,24 +382,71 @@ public partial class GuildBootstrap
         GUILayout.Label($"Cupo: {guild.Adventurers.Count}/{guild.Capacity}   Tasación: {guild.Precision:P0}   Margen Corona: {guild.Commission:P0}   Recompensas: x{guild.RewardMultiplier:0.0}", pauseBodyStyle);
         GUILayout.Space(Mathf.Round(8f * s));
 
-        GUILayout.Label(guild.ReceptionistHired
-            ? $"Recepcionista: {guild.Receptionists.Count}/{guild.MaxWindows} en turno · política {PolicyNames[(int)guild.Policy]}"
-            : $"Recepcionista: sin contratar ({Currency.Format(Guild.ReceptionistPrice(0))}/turno)", pauseBodyStyle);
+        int maxWindows = MaxWindowCount();
+        int usedWindows = Mathf.Min(guild.Receptionists.Count, maxWindows);
+        int dismissIndex = -1, hireTier = -1;
+
+        bossGuildScroll = GUILayout.BeginScrollView(bossGuildScroll, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
+
+        GUILayout.Label($"Recepcionistas: {usedWindows} de {maxWindows} ventanillas · política {PolicyNames[(int)guild.Policy]}", pauseHeadingStyle);
         GUILayout.Space(Mathf.Round(4f * s));
-        GUILayout.BeginHorizontal();
-        if (GUILayout.Button(guild.ReceptionistHired ? "Despedir recepcionista" : "Contratar recepcionista", UiTheme.Button, GUILayout.Height(btnH)))
-            ToggleReceptionist();
+
+        if (guild.Receptionists.Count == 0)
+        {
+            GUILayout.Label("Sin recepcionistas en turno.", pauseBodyStyle);
+        }
+        else
+        {
+            for (int i = 0; i < guild.Receptionists.Count; i++)
+            {
+                var shift = guild.Receptionists[i];
+                double hoursLeft = Math.Max(0.0, shift.ShiftEnd - guild.ElapsedHours);
+                int totalMinutes = Math.Max(0, Mathf.FloorToInt((float)(hoursLeft * 60.0 + 0.5)));
+                int hours = totalMinutes / 60;
+                int minutes = totalMinutes % 60;
+
+                GUILayout.BeginHorizontal();
+                GUILayout.Label($"{i + 1}. {ReceptionistTierName(shift.Tier)} · quedan {hours} h {minutes:00} min", pauseBodyStyle, GUILayout.ExpandWidth(true));
+                if (GUILayout.Button("Despedir", UiTheme.Button, GUILayout.Height(btnH), GUILayout.ExpandWidth(false)))
+                    dismissIndex = i;
+                GUILayout.EndHorizontal();
+                GUILayout.Space(Mathf.Round(3f * s));
+            }
+        }
+        GUILayout.Label("Despedir antes de fin de turno no devuelve el pago.", UiTheme.WindowSmall);
+        GUILayout.Space(Mathf.Round(6f * s));
+
+        for (int t = Guild.MinReceptionistTier; t <= Guild.MaxReceptionistTierCap; t++)
+        {
+            int price = Guild.ReceptionistPrice(t);
+            double secs = Guild.ProcessSeconds(t);
+            string tierName = ReceptionistTierName(t);
+            bool unlocked = t <= guild.MaxReceptionistTier;
+            bool canAfford = guild.Copper >= price;
+            bool hasWindow = guild.Receptionists.Count < maxWindows;
+            bool canHire = unlocked && canAfford && hasWindow;
+            string label = unlocked
+                ? $"Contratar {tierName} · {Currency.Format(price)} · {secs:0} s/solic."
+                : $"Contratar {tierName} · {Currency.Format(price)} · {secs:0} s/solic. (bloqueado: rango {Guild.UnlockRankForReceptionistTier(t)})";
+
+            GUI.enabled = canHire;
+            if (GUILayout.Button(label, canHire ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Height(btnH)) && canHire)
+                hireTier = t;
+            GUI.enabled = true;
+            GUILayout.Space(Mathf.Round(3f * s));
+        }
+
         if (guild.BuiltCount(Building.ShopCounter) > 0)
         {
+            GUILayout.Space(Mathf.Round(6f * s));
             string shopkeeperLabel = guild.ShopkeeperHired
                 ? "Despedir tendero"
                 : $"Contratar tendero ({Guild.ShopkeeperWage} c por día)";
             if (GUILayout.Button(shopkeeperLabel, UiTheme.Button, GUILayout.Height(btnH)))
                 ToggleShopkeeper();
         }
-        GUILayout.EndHorizontal();
 
-        GUILayout.Space(Mathf.Round(12f * s));
+        GUILayout.Space(Mathf.Round(10f * s));
         GUILayout.Label("Paneles del gremio", pauseHeadingStyle);
         GUILayout.Space(Mathf.Round(4f * s));
         GUILayout.BeginHorizontal();
@@ -428,8 +475,11 @@ public partial class GuildBootstrap
         }
         GUILayout.EndHorizontal();
 
-        GUILayout.FlexibleSpace();
+        GUILayout.EndScrollView();
         GUILayout.EndVertical();
+
+        if (dismissIndex >= 0) DismissReceptionistAt(dismissIndex);
+        else if (hireTier >= 0) HireReceptionistTier(hireTier);
     }
 
     void DrawBossTownTab()

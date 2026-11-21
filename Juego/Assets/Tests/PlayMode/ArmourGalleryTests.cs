@@ -173,6 +173,11 @@ public class ArmourGalleryTests
                 var body = rootGo.GetComponentInChildren<HumanBody>();
                 var armour = rootGo.GetComponentInChildren<HeavyArmour>();
                 CheckArmourComponents(rootGo.name, armour, problems);
+                var spring = body != null && body.HairRenderer != null ? body.HairRenderer.GetComponent<HairSpring>() : null;
+                if (spring != null && spring.PinnedCount == 0)
+                    problems.Add($"{rootGo.name}: no hair joint pinned under the helmet.");
+                if (body != null && body.Accessories.Count > 0)
+                    problems.Add($"{rootGo.name}: head accessory shown with the helmet.");
 
                 var hips = body != null ? body.Bone("Hips") : null;
                 var faldon = FindFaldonCloth(armour);

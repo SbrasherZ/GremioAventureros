@@ -69,6 +69,21 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void PinnedJointHoldsRestWhileTheOthersSwing()
+        {
+            spring.PinJoints(p => p == root.position);
+            Assert.AreEqual(1, spring.PinnedCount);
+            Quaternion rootRest = root.localRotation;
+            Quaternion midRest = root.GetChild(0).localRotation;
+
+            head.transform.position += new Vector3(0.05f, 0f, 0f);
+            spring.Simulate(StepDt);
+
+            Assert.AreEqual(rootRest, root.localRotation);
+            Assert.AreNotEqual(midRest, root.GetChild(0).localRotation);
+        }
+
+        [Test]
         public void TipLagsOnSmallMoveAndSettlesNearNewRest()
         {
             spring.Simulate(StepDt);

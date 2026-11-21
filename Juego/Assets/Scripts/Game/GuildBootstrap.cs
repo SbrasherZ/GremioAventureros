@@ -289,7 +289,7 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         guild.Away.Clear();
         SummonUpToCapacity();
-        CreateReceptionist();
+        CreateReceptionists();
         bool returningFromOuting = Outing.PendingReturn != null;
         if (returningFromOuting)
         {
@@ -473,11 +473,7 @@ public partial class GuildBootstrap : MonoBehaviour
         banner = null;
         Log("Partida nueva");
         SummonUpToCapacity();
-        if (receptionist)
-        {
-            receptionist.transform.position = GuildHall.ReceptionistSpot;
-            receptionist.Show(guild.ReceptionistHired);
-        }
+        CreateReceptionists();
         AdvanceDay(0);
         RefreshTown();
         Save();
@@ -695,19 +691,27 @@ public partial class GuildBootstrap : MonoBehaviour
 
     static Vector3 WaitingSpot(int i) => GuildHall.WaitingSpot(i); // south of the counter, in a row
 
-    void CloseParty()
+    int NextCounterWaitingSlot()
     {
-        if (party.Count == 0 || partyMission == null) return;
+        int count = 0;
+        for (int i = 0; i < counterRequests.Count; i++)
+            if (counterRequests[i].Kind != CounterRequestKind.Plot) count++;
+        return count % 4;
+    }
+
+    CounterRequest EnqueueCounterRequest(CounterRequestKind kind, Mission mission, IReadOnlyList<AdventurerNpc> members,
+        Vector3 squareCenter = default, float squareBaseAngle = 0f)
+    {
         var req = new CounterRequest
         {
-            Kind = partyMission.IsDungeon ? CounterRequestKind.Party : CounterRequestKind.SoloJob,
+            Kind = kind,
             State = CounterRequestState.Queued,
-            Mission = partyMission,
+            Mission = mission,
             PatienceCap = AwayPatience,
-            SquareCenter = partySquareCenter,
-            SquareBaseAngle = partySquareBaseAngle,
+            SquareCenter = squareCenter,
+            SquareBaseAngle = squareBaseAngle,
         };
-        req.Party.AddRange(party);
+        req.Party.AddRange(members);
         req.Estimate = guild.EstimateDifficulty(req.Mission, guild.Precision, rng);
         var raw = Guild.Risk(req.Party.ConvertAll(n => n.Data), req.Mission);
         double precision = guild.Precision;
@@ -718,8 +722,17 @@ public partial class GuildBootstrap : MonoBehaviour
         req.Duration = (float)(Guild.MissionHours(req.Mission, rng) * Guild.HourSeconds);
 
         counterRequests.Add(req);
-        ResetPartyState();
         ShowRequestBubble(req);
+        return req;
+    }
+
+    void CloseParty()
+    {
+        if (party.Count == 0 || partyMission == null) return;
+        var req = EnqueueCounterRequest(
+            partyMission.IsDungeon ? CounterRequestKind.Party : CounterRequestKind.SoloJob,
+            partyMission, party, partySquareCenter, partySquareBaseAngle);
+        ResetPartyState();
         Log($"Grupo de {req.Party.Count} pide permiso para {req.Mission.Name}");
     }
 
@@ -893,7 +906,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void UpdateParty()
     {
-        if (party.Count == 0 && !HasActiveMissionRequest)
+        if (party.Count == 0)
         {
             counterQueue.RemoveAll(n => !n || n.Data == null || !n.Visible || !guild.Adventurers.Contains(n.Data));
             if (counterQueue.Count > 0)
@@ -935,11 +948,12 @@ public partial class GuildBootstrap : MonoBehaviour
                 DisbandParty(req, "la mazmorra nocturna cerró al amanecer");
                 continue;
             }
-            if (!(showPartyNote && req == primary) && Time.time >= req.NextBubbleAt)
+            bool bossReading = PartyNoteShown && req == primary;
+            if (!bossReading && Time.time >= req.NextBubbleAt)
                 ShowRequestBubble(req);
             if (AtCounter)
             {
-                if (showPartyNote && req == primary) continue;
+                if (bossReading) continue;
                 req.CounterWait += Time.deltaTime;
                 if (req.CounterWait > CounterPatience) PartyLostPatience(req);
             }
@@ -1006,8 +1020,7 @@ public partial class GuildBootstrap : MonoBehaviour
         var options = guild.Board.FindAll(Takeable);
         if (options.Count == 0)
         {
-            TellViewer(a, HasActiveMissionRequest ? "hay un grupo esperando al Jefe; prueba !grupo en un rato"
-                : party.Count > 0 ? $"el grupo que se forma es para «{partyMission.Name}», fuera de tu alcance"
+            TellViewer(a, party.Count > 0 ? $"el grupo que se forma es para «{partyMission.Name}», fuera de tu alcance"
                 : guild.Board.Exists(m => m.IsDungeon && !m.IsAscension && !guild.Available(m) && guild.CanAccept(a, m)) ? $"las mazmorras nocturnas del tablón abren a las {Guild.PhaseHours[(int)DayPhase.Night]}:00; prueba !mision"
                 : guild.Board.Exists(m => m.IsDungeon && !m.IsAscension) ? $"ninguna mazmorra del tablón es para tu rango (la Corona le da hasta rango {guild.MaxDungeonRank} a este gremio)"
                 : "hoy no quedan mazmorras de la Corona en el tablón; mañana llegan más (prueba !mision)");
@@ -1035,7 +1048,7 @@ public partial class GuildBootstrap : MonoBehaviour
         if (preferred != null) Say(npc, "board", 0.5);
         if (mission.IsDungeon)
         {
-            if (party.Count == 0 && !HasActiveMissionRequest && order != AdventurerNpc.Order.Party && !mission.IsAscension)
+            if (party.Count == 0 && order != AdventurerNpc.Order.Party && !mission.IsAscension)
             {
                 var plan = guild.PlanSolo(a, mission, options, out bool alone);
                 if (alone)
@@ -1047,12 +1060,6 @@ public partial class GuildBootstrap : MonoBehaviour
                 }
             }
             JoinParty(npc, mission);
-            return;
-        }
-        if (party.Count > 0 || HasActiveMissionRequest)
-        {
-            npc.Pending = order;
-            if (!counterQueue.Contains(npc)) counterQueue.Add(npc);
             return;
         }
         StartSoloRequest(npc, mission);
@@ -2163,7 +2170,7 @@ public partial class GuildBootstrap : MonoBehaviour
         GUILayout.Label($"Día {guild.Day} · {Clock(guild.Hour)} ({PhaseNames[(int)guild.Phase]}) · contratos abiertos: {guild.OpenContracts}"
             + (night == 0 ? "" : $", {night} nocturnos" + (guild.IsNight ? "" : $" (desde las {Guild.PhaseHours[(int)DayPhase.Night]}:00)")), UiTheme.WindowText, GUILayout.Width(textW));
         GUILayout.Label(guild.ReceptionistHired
-            ? $"Recepcionista: {PolicyNames[(int)guild.Policy]} ({guild.Receptionists.Count}/{guild.MaxWindows}) · H política · J despedir"
+            ? $"Recepcionista: {PolicyNames[(int)guild.Policy]} ({ActiveWindowCount()}/{MaxWindowCount()}) · H política · J despedir"
             : $"Sin recepcionista · J contratar ({Currency.Format(Guild.ReceptionistPrice(0))})", UiTheme.WindowText, GUILayout.Width(textW));
     }
 

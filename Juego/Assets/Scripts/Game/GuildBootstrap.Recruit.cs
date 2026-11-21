@@ -120,7 +120,6 @@ public partial class GuildBootstrap
 
     bool CanJoinFormingParty(AdventurerNpc npc, Mission m, AdventurerNpc.Order order)
     {
-        if (HasActiveMissionRequest) return false;
         if (party.Count == 0) return true;
         if (m != partyMission || party.Count >= partyTarget) return false;
         if (partyStage is not (PartyFormStage.WalkingToSquare or PartyFormStage.Recruiting or PartyFormStage.AtCounter))
@@ -132,25 +131,19 @@ public partial class GuildBootstrap
 
     bool CanJoinFormingAscension(AdventurerNpc npc, Adventurer a)
     {
-        if (party.Count == 0 || HasActiveMissionRequest || partyMission == null) return false;
+        if (party.Count == 0 || partyMission == null) return false;
         if (!partyMission.IsAscension || partyMission.Rank != a.Rank) return false;
         if (partyStage is not (PartyFormStage.WalkingToSquare or PartyFormStage.Recruiting)) return false;
         if (party.Count >= partyTarget || party.Contains(npc) || HasFrictionWithParty(a)) return false;
         return true;
     }
 
-    // An NPC that picked a solo job (or personal trip) goes straight to the counter spot to wait for approval.
+    // An NPC that picked a solo job (or personal trip) goes straight into the counter queue to wait for approval.
     void StartSoloRequest(AdventurerNpc npc, Mission mission)
     {
-        party.Clear();
-        party.Add(npc);
-        partyMission = mission;
-        partySince = Time.time;
-        partyTarget = 1;
-        partyRequiresFull = false;
-        recruitAsked.Clear();
-        partyStage = PartyFormStage.WalkingToCounter;
-        npc.Wait(WaitingSpot(0));
+        npc.Wait(WaitingSpot(NextCounterWaitingSlot()));
+        EnqueueCounterRequest(CounterRequestKind.SoloJob, mission, new[] { npc });
+        Log($"Grupo de 1 pide permiso para {mission.Name}");
     }
 
     // An NPC that picked a dungeon (or ascension) joins the forming party (or starts recruiting right away).
@@ -464,7 +457,7 @@ public partial class GuildBootstrap
     {
         partyStage = PartyFormStage.WalkingToCounter;
         if (party.Count <= 1) AdventurerNpc.SetActivePartySquareCenter(null);
-        party[0].Wait(WaitingSpot(0));
+        party[0].Wait(WaitingSpot(NextCounterWaitingSlot()));
     }
 
     void OnNpcRemovedFromParty(AdventurerNpc npc)

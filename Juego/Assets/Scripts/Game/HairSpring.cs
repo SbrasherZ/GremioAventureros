@@ -104,6 +104,7 @@ public sealed class HairSpring : MonoBehaviour
     bool initialized;
     bool needsReset;
     bool resetOnSkipDone;
+    bool[] pinned; // joints held at rest (inside a helmet)
 
     public void Init(
         HairSpringGroupConfig[] groupConfigs,
@@ -171,6 +172,19 @@ public sealed class HairSpring : MonoBehaviour
         ResetPose();
     }
 
+    // Joints whose rest position is inside a helmet stay at rest so the hair squashed under it stays there; the rest swing.
+    public void PinJoints(System.Predicate<Vector3> inside)
+    {
+        if (joints == null) return;
+        ResetPose();
+        pinned = new bool[joints.Length];
+        PinnedCount = 0;
+        for (int i = 0; i < joints.Length; i++)
+            if (joints[i].transform != null && inside(joints[i].transform.position)) { pinned[i] = true; PinnedCount++; }
+    }
+
+    public int PinnedCount { get; private set; }
+
     public void ResetPose()
     {
         if (joints == null) return;
@@ -211,7 +225,7 @@ public sealed class HairSpring : MonoBehaviour
         for (int i = 0; i < joints.Length; i++)
         {
             ref JointData joint = ref joints[i];
-            if (joint.transform == null) continue;
+            if (joint.transform == null || (pinned != null && pinned[i])) continue;
 
             GroupData group = groups[joint.groupIndex];
             Quaternion parentRotation = joint.parent != null ? joint.parent.rotation : Quaternion.identity;

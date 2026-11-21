@@ -58,6 +58,18 @@ namespace AdventurersGuild.Core
             return ReceptionistProcessSeconds[tier];
         }
 
+        public static Rank UnlockRankForReceptionistTier(int tier)
+        {
+            if (tier < MinReceptionistTier || tier > MaxReceptionistTierCap)
+                throw new ArgumentOutOfRangeException(nameof(tier));
+            for (int r = 0; r < ReceptionistLadder.Length; r++)
+            {
+                if (ReceptionistLadder[r].maxTier >= tier)
+                    return (Rank)r;
+            }
+            return Rank.S;
+        }
+
         public bool HireReceptionist(int tier, Random rng)
         {
             if (rng == null) throw new ArgumentNullException(nameof(rng));

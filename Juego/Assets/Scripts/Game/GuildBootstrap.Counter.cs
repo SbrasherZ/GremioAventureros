@@ -15,6 +15,7 @@ public partial class GuildBootstrap
     const float CounterTargetPitch = 8f;
     const float CounterPlayerRadius = 0.5f;
     const float CounterReceptionistMinDist = 0.8f;
+    const float WindowSpotClearRadius = 0.45f;
     const float CounterSpotSearchStep = 0.25f;
     const float CounterTeleportThreshold = 0.25f;
     const float CounterBarMaxWidth = 960f;
@@ -37,6 +38,19 @@ public partial class GuildBootstrap
     int counterStylesVersion = -1;
 
     public bool InCounterMode => CounterModeActive;
+
+    // Leader of the request the Boss is looking at, for tests that must tell requests apart now that several can wait.
+    public AdventurerNpc PartyLeader => BossMissionRequest != null && BossMissionRequest.Party.Count > 0 ? BossMissionRequest.Party[0] : null;
+
+    public bool CanWaitForOneMoreNow => CanWaitForOneMore(BossMissionRequest); // false while another party is still forming
+
+    public bool TryGetClosedRequest(AdventurerNpc npc, out int size, out Mission mission)
+    {
+        foreach (var r in counterRequests)
+            if (r.Kind != CounterRequestKind.Plot && r.Party.Contains(npc)) { size = r.Party.Count; mission = r.Mission; return true; }
+        size = 0; mission = null;
+        return false;
+    }
     bool CounterModeActive => counterMode && counterTransition != CounterTransition.Exiting;
 
     bool AtCounterFront =>
@@ -87,19 +101,43 @@ public partial class GuildBootstrap
 
     bool IsCounterSpotClear(float x, float z)
     {
+        if (!IsBehindCounterAreaClear(x, z, CounterPlayerRadius))
+            return false;
+
+        int activeWindows = ActiveWindowCount();
+        for (int i = 0; i < activeWindows; i++)
+        {
+            var rec = GuildHall.WindowSpot(i, activeWindows);
+            float rx = x - rec.x, rz = z - rec.z;
+            if (rx * rx + rz * rz < CounterReceptionistMinDist * CounterReceptionistMinDist)
+                return false;
+        }
+        return true;
+    }
+
+    public bool IsWindowSpotClear(Vector3 spot)
+    {
+        if (!IsBehindCounterAreaClear(spot.x, spot.z, WindowSpotClearRadius))
+            return false;
+
+        float bx = GuildHall.Counter.x + CounterSpotOffsetX, bz = GuildHall.Counter.z + CounterSpotOffsetZ;
+        float dx = spot.x - bx, dz = spot.z - bz;
+        return dx * dx + dz * dz >= CounterReceptionistMinDist * CounterReceptionistMinDist;
+    }
+
+    bool IsBehindCounterAreaClear(float x, float z, float radius)
+    {
         var reception = GuildHall.CurrentPlan?.Reception;
         if (reception != null)
         {
             var inner = GuildHall.InnerRect(reception.Rect);
-            if (x < inner.xMin + CounterPlayerRadius || x > inner.xMax - CounterPlayerRadius
-                || z < inner.yMin + CounterPlayerRadius || z > inner.yMax - CounterPlayerRadius)
+            if (x < inner.xMin + radius || x > inner.xMax - radius
+                || z < inner.yMin + radius || z > inner.yMax - radius)
                 return false;
         }
         if (z <= GuildHall.Counter.z) return false;
 
-        var foot = Rect.MinMaxRect(
-            x - CounterPlayerRadius, z - CounterPlayerRadius,
-            x + CounterPlayerRadius, z + CounterPlayerRadius);
+        var foot = Rect.MinMaxRect(x - radius, z - radius, x + radius, z + radius);
         foreach (var r in hallTaken)
             if (r.Overlaps(foot)) return false;
         foreach (var p in placed)
@@ -107,25 +145,16 @@ public partial class GuildBootstrap
                 && Furniture.Footprint(p.piece).Overlaps(foot))
                 return false;
 
-        var rec = GuildHall.ReceptionistSpot;
-        float rx = x - rec.x, rz = z - rec.z;
-        if (rx * rx + rz * rz < CounterReceptionistMinDist * CounterReceptionistMinDist)
-            return false;
-
         if (GuildHall.KeepClear != null && GuildHall.KeepClear.Length > 0)
         {
-            bool inBehindClear = false;
             foreach (var kc in GuildHall.KeepClear)
             {
                 if (kc.yMax > GuildHall.Counter.z + 0.1f && kc.yMin >= GuildHall.Counter.z - 0.01f
                     && foot.xMin >= kc.xMin - 0.01f && foot.xMax <= kc.xMax + 0.01f
                     && foot.yMin >= kc.yMin - 0.01f && foot.yMax <= kc.yMax + 0.01f)
-                {
-                    inBehindClear = true;
-                    break;
-                }
+                    return true;
             }
-            if (!inBehindClear) return false;
+            return false;
         }
         return true;
     }
@@ -449,11 +478,26 @@ public partial class GuildBootstrap
             GUILayout.Space(4f);
             GUILayout.Label($"Guardada por la recepcionista: {req.HeldReason}", textStyle);
         }
+        bool canWait = CanWaitForOneMore(req);
+        bool blockedByFormingParty = !canWait && party.Count > 0
+            && req.Kind == CounterRequestKind.Party && req.Party.Count > 0 && req.Party.Count < Mission.MaxParty
+            && req.Mission != null && req.Mission.IsDungeon && !req.Mission.IsAscension;
+        if (blockedByFormingParty)
+        {
+            GUILayout.Space(4f);
+            GUILayout.Label("Otro grupo está reclutando", textStyle);
+        }
         GUILayout.Space(8f);
 
         GUILayout.BeginHorizontal();
         if (GUILayout.Button("Aprobar (E)", buttonStyle)) approve = true;
-        if (CanWaitForOneMore(req) && GUILayout.Button("Esperar a uno más (R)", buttonStyle)) waitMore = true;
+        if (canWait || blockedByFormingParty)
+        {
+            bool prevEnabled = GUI.enabled;
+            GUI.enabled = canWait;
+            if (GUILayout.Button("Esperar a uno más (R)", buttonStyle) && canWait) waitMore = true;
+            GUI.enabled = prevEnabled;
+        }
         if (GUILayout.Button("Rechazar (Q)", buttonStyle)) reject = true;
         GUILayout.EndHorizontal();
     }

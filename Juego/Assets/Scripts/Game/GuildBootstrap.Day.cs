@@ -70,7 +70,7 @@ public partial class GuildBootstrap
                 Log($"Terminó la obra: {SiteKindName(site.Kind)} en el solar {site.SiteId + 1}", LogTab.Town);
                 townMapDirty = true;
             }
-            if (receptionist) receptionist.Show(guild.ReceptionistHired);
+            SyncReceptionistWindows();
             Save();
         }
         else if (guild.BuiltPending.Count > 0)
@@ -112,6 +112,8 @@ public partial class GuildBootstrap
     // ---------- The receptionist ----------
 
     const int ReceptionistSeed = 1777;
+    const int MaxReceptionistSlots = Guild.MaxReceptionistTierCap + 1;
+    static readonly string[] ReceptionistTierNames = { "Aprendiz", "Oficial", "Veterana", "Maestra" };
     static readonly string[] ReceptionistProcessLines =
     {
         "A ver ese contrato...",
@@ -129,39 +131,72 @@ public partial class GuildBootstrap
     static readonly Color ReceptionistBarBgColor = new Color(0.08f, 0.06f, 0.04f, 0.85f);
     static readonly Color ReceptionistBarFillColor = new Color(0.92f, 0.74f, 0.28f, 0.95f);
 
-    AdventurerFigure receptionist;
-    int activeReceptionistSeed = -1;
-    string receptionistBubbleText;
-    float receptionistBubbleUntil;
+    readonly AdventurerFigure[] receptionists = new AdventurerFigure[MaxReceptionistSlots];
+    readonly int[] receptionistFigureSeeds = new int[MaxReceptionistSlots];
+    readonly ReceptionistShift[] activeReceptionistShifts = new ReceptionistShift[MaxReceptionistSlots];
+    readonly string[] receptionistBubbleTexts = new string[MaxReceptionistSlots];
+    readonly float[] receptionistBubbleUntils = new float[MaxReceptionistSlots];
     static Texture2D receptionistBarBgTex, receptionistBarFillTex;
 
-    void CreateReceptionist()
+    static string ReceptionistTierName(int tier) =>
+        tier >= 0 && tier < ReceptionistTierNames.Length ? ReceptionistTierNames[tier] : ReceptionistTierNames[0];
+
+    int MaxWindowCount() => guild == null ? 0 : Mathf.Min(guild.MaxWindows, GuildHall.WindowCapacity);
+    int ActiveWindowCount() => guild == null ? 0 : Mathf.Min(guild.Receptionists.Count, MaxWindowCount());
+
+    void CreateReceptionists()
     {
-        var go = new GameObject("Recepcionista");
-        go.transform.position = GuildHall.ReceptionistSpot;
-        receptionist = AdventurerFigure.CreateStaff(go.transform, Attire.Receptionist, ReceptionistSeed, "Recepcionista");
-        receptionist.FaceNow(180);
-        receptionist.Show(guild.ReceptionistHired);
-        activeReceptionistSeed = guild.ReceptionistHired ? guild.Receptionists[0].Seed : -1;
+        for (int i = 0; i < MaxReceptionistSlots; i++)
+        {
+            receptionistFigureSeeds[i] = -1;
+            activeReceptionistShifts[i] = null;
+            receptionistBubbleTexts[i] = null;
+            receptionistBubbleUntils[i] = 0f;
+        }
+        SyncReceptionistWindows();
     }
 
-    void ShowReceptionistBubble(string line, float duration = ReceptionistBubbleSeconds)
+    static AdventurerFigure SpawnReceptionistFigure(int index, int seed, Vector3 spot)
     {
-        if (string.IsNullOrEmpty(line)) return;
-        receptionistBubbleText = line;
-        receptionistBubbleUntil = Time.time + duration;
+        string goName = index == 0 ? "Recepcionista" : $"Recepcionista {index + 1}";
+        var go = new GameObject(goName);
+        go.transform.position = spot;
+        var figure = AdventurerFigure.CreateStaff(go.transform, Attire.Receptionist, seed, "Recepcionista");
+        figure.FaceNow(180);
+        return figure;
     }
 
-    void ClearReceptionistBubble()
+    void ShowReceptionistBubble(int windowIndex, string line, float duration = ReceptionistBubbleSeconds)
     {
-        receptionistBubbleText = null;
-        receptionistBubbleUntil = 0f;
+        if (windowIndex < 0 || windowIndex >= MaxReceptionistSlots || string.IsNullOrEmpty(line)) return;
+        receptionistBubbleTexts[windowIndex] = line;
+        receptionistBubbleUntils[windowIndex] = Time.time + duration;
+    }
+
+    void ClearAllReceptionistBubbles()
+    {
+        for (int i = 0; i < MaxReceptionistSlots; i++)
+        {
+            receptionistBubbleTexts[i] = null;
+            receptionistBubbleUntils[i] = 0f;
+        }
     }
 
     void ResetReceptionistState()
     {
-        activeReceptionistSeed = -1;
-        ClearReceptionistBubble();
+        for (int i = 0; i < MaxReceptionistSlots; i++)
+        {
+            if (receptionists[i])
+            {
+                receptionists[i].gameObject.name = "";
+                receptionists[i].gameObject.SetActive(false);
+                Destroy(receptionists[i].gameObject);
+                receptionists[i] = null;
+            }
+            receptionistFigureSeeds[i] = -1;
+            activeReceptionistShifts[i] = null;
+        }
+        ClearAllReceptionistBubbles();
     }
 
     CounterRequest ActiveProcessingRequest(int windowIndex)
@@ -186,123 +221,192 @@ public partial class GuildBootstrap
         return null;
     }
 
-    void ReleaseProcessingRequests()
+    static void ResetProcessingRequest(CounterRequest r)
     {
+        r.State = CounterRequestState.Queued;
+        r.WindowIndex = -1;
+        r.ProcessTimer = 0f;
+        r.ProcessTotal = 0f;
+        r.BubbleStep = 0;
+    }
+
+    void SyncReceptionistWindows()
+    {
+        if (guild == null) return;
+        int activeCount = Mathf.Min(ActiveWindowCount(), MaxReceptionistSlots);
+
+        var newIndexOfOld = new int[MaxReceptionistSlots];
+        for (int oldIdx = 0; oldIdx < MaxReceptionistSlots; oldIdx++)
+        {
+            newIndexOfOld[oldIdx] = -1;
+            var oldShift = activeReceptionistShifts[oldIdx];
+            if (oldShift == null) continue;
+            for (int j = 0; j < activeCount; j++)
+            {
+                if (guild.Receptionists[j] == oldShift)
+                {
+                    newIndexOfOld[oldIdx] = j;
+                    break;
+                }
+            }
+        }
+
         for (int i = 0; i < counterRequests.Count; i++)
         {
             var r = counterRequests[i];
             if (r.State != CounterRequestState.Processing) continue;
-            r.State = CounterRequestState.Queued;
-            r.WindowIndex = -1;
-            r.ProcessTimer = 0f;
-            r.ProcessTotal = 0f;
-            r.BubbleStep = 0;
+            int oldIdx = r.WindowIndex;
+            int newIdx = oldIdx >= 0 && oldIdx < MaxReceptionistSlots ? newIndexOfOld[oldIdx] : -1;
+            if (newIdx >= 0) r.WindowIndex = newIdx;
+            else ResetProcessingRequest(r);
+        }
+
+        var nextTexts = new string[MaxReceptionistSlots];
+        var nextUntils = new float[MaxReceptionistSlots];
+        for (int oldIdx = 0; oldIdx < MaxReceptionistSlots; oldIdx++)
+        {
+            int newIdx = newIndexOfOld[oldIdx];
+            if (newIdx < 0) continue;
+            nextTexts[newIdx] = receptionistBubbleTexts[oldIdx];
+            nextUntils[newIdx] = receptionistBubbleUntils[oldIdx];
+        }
+        System.Array.Copy(nextTexts, receptionistBubbleTexts, MaxReceptionistSlots);
+        System.Array.Copy(nextUntils, receptionistBubbleUntils, MaxReceptionistSlots);
+
+        for (int i = 0; i < MaxReceptionistSlots; i++)
+            activeReceptionistShifts[i] = i < activeCount ? guild.Receptionists[i] : null;
+
+        if (activeCount == 0) ForgetReview();
+
+        for (int i = 0; i < MaxReceptionistSlots; i++)
+        {
+            if (i < activeCount)
+            {
+                var shift = guild.Receptionists[i];
+                var spot = GuildHall.WindowSpot(i, activeCount);
+                if (!receptionists[i] || receptionistFigureSeeds[i] != shift.Seed)
+                {
+                    if (receptionists[i])
+                    {
+                        receptionists[i].gameObject.name = "";
+                        receptionists[i].gameObject.SetActive(false);
+                        Destroy(receptionists[i].gameObject);
+                    }
+                    receptionists[i] = SpawnReceptionistFigure(i, shift.Seed, spot);
+                    receptionistFigureSeeds[i] = shift.Seed;
+                }
+                else
+                {
+                    receptionists[i].transform.position = spot;
+                }
+                receptionists[i].Show(true);
+            }
+            else
+            {
+                if (i == 0 && !receptionists[0])
+                {
+                    receptionists[0] = SpawnReceptionistFigure(0, ReceptionistSeed, GuildHall.WindowSpot(0, 1));
+                    receptionistFigureSeeds[0] = ReceptionistSeed;
+                }
+                if (receptionists[i]) receptionists[i].Show(false);
+            }
         }
     }
 
     void TickReceptionist()
     {
-        bool hired = guild.ReceptionistHired;
-        if (!hired)
-        {
-            if (receptionist && receptionist.Visible) receptionist.Show(false);
-            ReleaseProcessingRequests();
-            ForgetReview();
-            ClearReceptionistBubble();
-            activeReceptionistSeed = -1;
-            return;
-        }
+        SyncReceptionistWindows();
+        int activeCount = Mathf.Min(ActiveWindowCount(), MaxReceptionistSlots);
+        if (activeCount <= 0) return;
 
-        var shift = guild.Receptionists[0];
-        if (shift.Seed != activeReceptionistSeed)
-        {
-            ReleaseProcessingRequests();
-            ClearReceptionistBubble();
-            activeReceptionistSeed = shift.Seed;
-        }
-        if (receptionist && !receptionist.Visible) receptionist.Show(true);
-
-        // She looks at the Boss when he comes to the front of the counter, and out over the hall otherwise.
+        // Each receptionist looks at the Boss when he comes to the front of the counter, and out over the hall otherwise.
         var p = player.transform.position;
-        var spot = GuildHall.ReceptionistSpot;
-        var face = AtCounter && p.z < GuildHall.Counter.z ? p : new Vector3(spot.x, 1, GuildHall.CurrentPlan.Reception.Rect.ZMin);
-        receptionist.Tick(Time.deltaTime, face, false);
-
-        // Step 1: while the Boss is at the counter, requests are for him and the receptionist does not act.
-        if (AtCounter)
+        for (int i = 0; i < activeCount; i++)
         {
-            if (ActiveProcessingRequest(0) != null)
+            var fig = receptionists[i];
+            if (!fig) continue;
+            var spot = fig.transform.position;
+            var face = AtCounter && p.z < GuildHall.Counter.z ? p : new Vector3(spot.x, 1, GuildHall.CurrentPlan.Reception.Rect.ZMin);
+            fig.Tick(Time.deltaTime, face, false);
+        }
+
+        // Step 2: while the Boss is at the counter (including counter mode), receptionists pause their timers and do not decide.
+        if (AtCounter) return;
+
+        for (int w = 0; w < activeCount; w++)
+        {
+            var shift = guild.Receptionists[w];
+            var fig = receptionists[w];
+            var processing = ActiveProcessingRequest(w);
+            if (processing == null)
             {
-                ReleaseProcessingRequests();
-                ClearReceptionistBubble();
+                var next = FirstQueuedMissionRequest();
+                if (next == null) continue;
+                next.State = CounterRequestState.Processing;
+                next.WindowIndex = w;
+                next.ProcessTimer = 0f;
+                next.ProcessTotal = (float)Guild.ProcessSeconds(shift.Tier);
+                next.BubbleStep = 1;
+                ShowReceptionistBubble(w, ReceptionistProcessLines[0]);
+                if (fig) fig.Gesture();
+                continue;
             }
-            return;
-        }
 
-        var processing = ActiveProcessingRequest(0);
-        if (processing == null)
-        {
-            var next = FirstQueuedMissionRequest();
-            if (next == null) return;
-            next.State = CounterRequestState.Processing;
-            next.WindowIndex = 0;
-            next.ProcessTimer = 0f;
-            next.ProcessTotal = (float)Guild.ProcessSeconds(shift.Tier);
-            next.BubbleStep = 1;
-            ShowReceptionistBubble(ReceptionistProcessLines[0]);
-            receptionist.Gesture();
-            return;
-        }
+            processing.ProcessTimer += Time.deltaTime;
+            float progress = processing.ProcessTotal > 0f ? processing.ProcessTimer / processing.ProcessTotal : 1f;
+            if (processing.BubbleStep == 1 && progress >= ReceptionistMidBubbleFraction)
+            {
+                processing.BubbleStep = 2;
+                ShowReceptionistBubble(w, ReceptionistProcessLines[1]);
+            }
+            else if (processing.BubbleStep == 2 && progress >= ReceptionistLateBubbleFraction)
+            {
+                processing.BubbleStep = 3;
+                ShowReceptionistBubble(w, ReceptionistProcessLines[2]);
+            }
 
-        processing.ProcessTimer += Time.deltaTime;
-        float progress = processing.ProcessTotal > 0f ? processing.ProcessTimer / processing.ProcessTotal : 1f;
-        if (processing.BubbleStep == 1 && progress >= ReceptionistMidBubbleFraction)
-        {
-            processing.BubbleStep = 2;
-            ShowReceptionistBubble(ReceptionistProcessLines[1]);
+            if (processing.ProcessTimer >= processing.ProcessTotal)
+                Review(processing, w);
         }
-        else if (processing.BubbleStep == 2 && progress >= ReceptionistLateBubbleFraction)
-        {
-            processing.BubbleStep = 3;
-            ShowReceptionistBubble(ReceptionistProcessLines[2]);
-        }
-
-        if (processing.ProcessTimer >= processing.ProcessTotal)
-            Review(processing);
     }
 
     void DrawReceptionistOverlay(Camera view, float bubbleWidth)
     {
-        if (!receptionist || !receptionist.Visible) return;
-        var processing = ActiveProcessingRequest(0);
-        bool hasBubble = !string.IsNullOrEmpty(receptionistBubbleText) && Time.time <= receptionistBubbleUntil;
-        if (processing == null && !hasBubble) return;
-
-        Vector3 p = view.WorldToScreenPoint(receptionist.TagTop);
-        if (p.z <= 0f || p.z > 25f) return;
-
-        float baseY = Screen.height - p.y;
-        if (processing != null && processing.ProcessTotal > 0f)
+        for (int w = 0; w < MaxReceptionistSlots; w++)
         {
-            float progress = Mathf.Clamp01(processing.ProcessTimer / processing.ProcessTotal);
-            float barX = p.x - ReceptionistBarWidth * 0.5f;
-            float barY = baseY - ReceptionistBarHeight - ReceptionistBarGap;
-            GUI.DrawTexture(new Rect(barX, barY, ReceptionistBarWidth, ReceptionistBarHeight),
-                SolidTex(ref receptionistBarBgTex, ReceptionistBarBgColor));
-            float innerW = Mathf.Max(0f, (ReceptionistBarWidth - ReceptionistBarBorder * 2f) * progress);
-            float innerH = Mathf.Max(0f, ReceptionistBarHeight - ReceptionistBarBorder * 2f);
-            if (innerW > 0f)
+            var fig = receptionists[w];
+            if (!fig || !fig.Visible) continue;
+            var processing = ActiveProcessingRequest(w);
+            string bubbleText = receptionistBubbleTexts[w];
+            bool hasBubble = !string.IsNullOrEmpty(bubbleText) && Time.time <= receptionistBubbleUntils[w];
+            if (processing == null && !hasBubble) continue;
+
+            Vector3 p = view.WorldToScreenPoint(fig.TagTop);
+            if (p.z <= 0f || p.z > 25f) continue;
+
+            float baseY = Screen.height - p.y;
+            if (processing != null && processing.ProcessTotal > 0f)
             {
-                GUI.DrawTexture(new Rect(barX + ReceptionistBarBorder, barY + ReceptionistBarBorder, innerW, innerH),
-                    SolidTex(ref receptionistBarFillTex, ReceptionistBarFillColor));
+                float progress = Mathf.Clamp01(processing.ProcessTimer / processing.ProcessTotal);
+                float barX = p.x - ReceptionistBarWidth * 0.5f;
+                float barY = baseY - ReceptionistBarHeight - ReceptionistBarGap;
+                GUI.DrawTexture(new Rect(barX, barY, ReceptionistBarWidth, ReceptionistBarHeight),
+                    SolidTex(ref receptionistBarBgTex, ReceptionistBarBgColor));
+                float innerW = Mathf.Max(0f, (ReceptionistBarWidth - ReceptionistBarBorder * 2f) * progress);
+                float innerH = Mathf.Max(0f, ReceptionistBarHeight - ReceptionistBarBorder * 2f);
+                if (innerW > 0f)
+                {
+                    GUI.DrawTexture(new Rect(barX + ReceptionistBarBorder, barY + ReceptionistBarBorder, innerW, innerH),
+                        SolidTex(ref receptionistBarFillTex, ReceptionistBarFillColor));
+                }
+                baseY = barY - ReceptionistBubbleBarGap;
             }
-            baseY = barY - ReceptionistBubbleBarGap;
-        }
 
-        if (hasBubble)
-        {
-            float height = bubble.CalcHeight(new GUIContent(receptionistBubbleText), bubbleWidth);
-            GUI.Label(new Rect(p.x - bubbleWidth * 0.5f, baseY - height, bubbleWidth, height), receptionistBubbleText, bubble);
+            if (hasBubble)
+            {
+                float height = bubble.CalcHeight(new GUIContent(bubbleText), bubbleWidth);
+                GUI.Label(new Rect(p.x - bubbleWidth * 0.5f, baseY - height, bubbleWidth, height), bubbleText, bubble);
+            }
         }
     }
 
@@ -327,7 +431,7 @@ public partial class GuildBootstrap
                 ? "Despediste a una recepcionista"
                 : "Despediste a la recepcionista: las solicitudes esperan al Jefe");
         }
-        else if (guild.HireReceptionist(0, rng))
+        else if (guild.Receptionists.Count < MaxWindowCount() && guild.HireReceptionist(0, rng))
         {
             Log($"Contrataste una recepcionista por {Currency.Format(Guild.ReceptionistPrice(0))} (turno de {Guild.ReceptionistShiftHours:0} h)");
         }
@@ -335,18 +439,38 @@ public partial class GuildBootstrap
         {
             Log($"No se pudo contratar recepcionista ({Currency.Format(Guild.ReceptionistPrice(0))})");
         }
-        if (receptionist) receptionist.Show(guild.ReceptionistHired);
-        ReleaseProcessingRequests();
-        ClearReceptionistBubble();
-        if (!guild.ReceptionistHired)
+        SyncReceptionistWindows();
+        Save();
+    }
+
+    void HireReceptionistTier(int tier)
+    {
+        if (guild.Receptionists.Count >= MaxWindowCount())
         {
-            ForgetReview();
-            activeReceptionistSeed = -1;
+            Log("Todas las ventanillas están ocupadas");
+            return;
+        }
+        if (guild.HireReceptionist(tier, rng))
+        {
+            Log($"Contrataste a {ReceptionistTierName(tier)} por {Currency.Format(Guild.ReceptionistPrice(tier))} (turno de {Guild.ReceptionistShiftHours:0} h)");
+            SyncReceptionistWindows();
+            Save();
         }
         else
         {
-            activeReceptionistSeed = guild.Receptionists[0].Seed;
+            Log($"No se pudo contratar recepcionista ({Currency.Format(Guild.ReceptionistPrice(tier))})");
         }
+    }
+
+    void DismissReceptionistAt(int index)
+    {
+        if (index < 0 || index >= guild.Receptionists.Count) return;
+        int tier = guild.Receptionists[index].Tier;
+        if (!guild.DismissReceptionist(index)) return;
+        Log(guild.ReceptionistHired
+            ? $"Despediste a {ReceptionistTierName(tier)} (ventanilla {index + 1})"
+            : "Despediste a la recepcionista: las solicitudes esperan al Jefe");
+        SyncReceptionistWindows();
         Save();
     }
 
@@ -371,17 +495,13 @@ public partial class GuildBootstrap
         {
             var r = counterRequests[i];
             if (r.Kind == CounterRequestKind.Plot || r.State != CounterRequestState.HeldForBoss) continue;
-            r.State = CounterRequestState.Queued;
             r.HeldReason = null;
-            r.WindowIndex = -1;
-            r.ProcessTimer = 0f;
-            r.ProcessTotal = 0f;
-            r.BubbleStep = 0;
+            ResetProcessingRequest(r);
         }
     }
 
     // A closed request finished processing with the Boss away: she approves it under her policy, or holds it for him with her reasons.
-    void Review(CounterRequest req)
+    void Review(CounterRequest req, int windowIndex)
     {
         if (req == null || req.Party.Count == 0 || req.Mission == null) return;
         req.WindowIndex = -1;
@@ -392,7 +512,8 @@ public partial class GuildBootstrap
         string why = guild.Policy == ReceptionPolicy.BossOnly ? "su orden es dejarle todo al Jefe"
             : $"estima dificultad {DisplayText.Difficulty(req.Estimate)}; "
               + (verdict.Below != null ? $"{verdict.Below.Name} está por debajo del rango {req.Mission.Rank}" : $"todos son de rango {req.Mission.Rank} o más");
-        receptionist.Gesture();
+        var fig = windowIndex >= 0 && windowIndex < receptionists.Length ? receptionists[windowIndex] : null;
+        if (fig) fig.Gesture();
         if (verdict.Approve)
         {
             Log($"Recepcionista ({PolicyNames[(int)guild.Policy]}): aprueba el grupo de {req.Party.Count} a {req.Mission.Name} — {why}");
@@ -411,7 +532,7 @@ public partial class GuildBootstrap
     {
         if (req == null || req.Party.Count == 0 || req.Mission == null) return;
         Log($"Recepcionista ({PolicyNames[(int)guild.Policy]}): rechaza el grupo de {req.Party.Count} a {req.Mission.Name} — {req.HeldReason}; el Jefe no vino");
-        receptionist.Gesture();
+        if (receptionists[0]) receptionists[0].Gesture();
         DisbandParty(req, "la recepcionista lo rechazó al vencer el plazo", refused: true);
     }
 
