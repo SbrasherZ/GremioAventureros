@@ -195,5 +195,60 @@ public class ViewerChatTests : GuildSceneFixture
         Time.timeScale = 1;
     }
 
+    // R on a party smaller than four: it goes back to recruiting exactly one more (the leader leaves the counter for the square)
+    // and comes back with that one to ask for the same dungeon, instead of asking again alone half a minute later.
+    [UnityTest, Timeout(300000)]
+    public IEnumerator WaitingForOneMoreSendsThePartyToRecruitAndBackWithOneMore()
+    {
+        chat = new SimulatedChat();
+        GuildBootstrap.ChatSource = chat;
+        var guild = Game.Guild;
+        Time.timeScale = TimeScale;
+        chat.Send("Ana", "!invocar guerrero");
+        chat.Send("Bruno", "!invocar tirador");
+        yield return Wait(0.5f);
+        var ana = Viewer("ana");
+        var bruno = Viewer("bruno");
+        Assert.IsNotNull(ana, "Ana was not summoned");
+        Assert.IsNotNull(bruno, "Bruno was not summoned");
+
+        // Ana keeps asking for a party for a rank F dungeon; a party of four is turned down (Q keeps the dungeon on the board).
+        PutBossAt(AtCounter);
+        float end = Time.time + 400, askedAt = float.MinValue;
+        bool held = false;
+        while (!(Game.PartyClosed && Game.PartySize < Mission.MaxParty && !held))
+        {
+            Assert.Less(Time.time, end, "no party smaller than four asked at the counter");
+            if (!guild.Board.Exists(m => m.IsDungeon && !m.IsAscension && !m.Night && m.Rank == Rank.F)) guild.Board.Add(guild.Dungeon(Rank.F, 1, "Limpiar mazmorra de rango F"));
+            if (ana.Current == State.Idle && Time.time - askedAt > Cooldown) { chat.Send("Ana", "!grupo"); askedAt = Time.time; }
+            yield return null;
+            if (held) { KeysUp(); held = false; }
+            else if (Game.PartyClosed && Game.PartySize >= Mission.MaxParty) { KeyDown(Key.Q); held = true; }
+        }
+        int size = Game.PartySize;
+        var mission = Game.PartyMission;
+        var leader = Npcs().First(n => Game.TryGetPartySlot(n, out int i, out _) && i == 0);
+
+        yield return Press(Key.E);
+        Assert.IsTrue(Game.PartyNoteShown, "E at the counter opens the party's request");
+        yield return Press(Key.R);
+        Assert.IsFalse(Game.PartyClosed, "R reopens the party");
+        Assert.IsFalse(Game.PartyNoteShown);
+
+        // Early in the day nobody is free to be recruited, so the one more is a viewer who asks for a party at the counter
+        // while the leader is out looking, and joins the forming party.
+        bool leaderOnSquare = false;
+        askedAt = float.MinValue;
+        yield return Until(() => Game.PartyClosed || Game.PartySize == 0, 200, "the party back at the counter",
+            everyFrame: () =>
+            {
+                leaderOnSquare |= leader && leader.AtPartySquare;
+                if (bruno.Current == State.Idle && Time.time - askedAt > Cooldown) { chat.Send("Bruno", "!grupo"); askedAt = Time.time; }
+            });
+        Assert.IsTrue(leaderOnSquare, "the leader went out to the square instead of waiting at the counter");
+        Assert.AreEqual((size + 1, mission), (Game.PartySize, Game.PartyMission), "back with one more, for the same dungeon");
+        Time.timeScale = 1;
+    }
+
     static string Describe(Adventurer a) => $"{a.ViewerId}|{a.Name}|{a.Class}|{a.Rank}|{a.Level}|{a.Experience}|{a.Copper}|{a.MainHand?.BlueprintSeed}|{a.OffHand?.BlueprintSeed}";
 }

@@ -642,9 +642,21 @@ public partial class GuildBootstrap : MonoBehaviour
         if (!CanWaitForOneMore) return;
         ClosePartyNote();
         partyClosed = false;
-        partyStage = PartyFormStage.AtCounter;
+        // Back to recruiting for exactly one more: the leader goes looking (anyone choosing this dungeon at the counter can
+        // join too), the rest wait on the square, and they come back to ask for the same mission. If nobody joins within
+        // RecruitMaxSeconds they come back as they were.
+        partyStage = PartyFormStage.Recruiting;
+        partyTarget = party.Count + 1;
+        partyRequiresFull = true; // no early return after FormingTime: the Boss asked for one more
         partySince = Time.time;
         partyCounterWait = partyAwayWait = 0f;
+        nextRecruitAskTime = recruitReplyAt = recruitChaseDeadline = 0f;
+        pendingRecruit = chasingRecruit = null;
+        recruitAsked.Clear(); // who was busy before may be free now
+        AdventurerNpc.SetActivePartySquareCenter(partySquareCenter);
+        for (int i = 1; i < party.Count; i++) party[i].WaitAtSquare(partySquareCenter, partySquareBaseAngle);
+        party[0].ApproachForRecruit(null);
+        ShowBubble(party[0], "Voy a buscar a uno más");
         ForgetReview();
     }
 
@@ -1600,7 +1612,7 @@ public partial class GuildBootstrap : MonoBehaviour
             GUI.contentColor = UiTheme.WarningColor;
             DrawCenteredHudLine(partyClosed
                 ? $"Mostrador: grupo de {party.Count} · se va en {PatienceLeft:0} s"
-                : $"Grupo en formación ({party.Count}/{Mission.MaxParty})");
+                : $"Grupo en formación ({party.Count}/{partyTarget})");
             GUI.contentColor = Color.white;
         }
         if (PreparedOuting != null)
@@ -1936,7 +1948,7 @@ public partial class GuildBootstrap : MonoBehaviour
             GUILayout.Label(partyClosed
                 ? $"Grupo esperando en el mostrador para «{partyMission.Name}» ({PatienceLeft:0} s) — E en el mostrador para ver la solicitud\n{members}"
                     + (heldReason != null ? $"\nLa recepcionista la guarda para ti: {heldReason}" : "")
-                : $"Grupo en formación para «{partyMission.Name}» ({party.Count}/{Mission.MaxParty})\n{members}", UiTheme.WindowText, GUILayout.Width(textW));
+                : $"Grupo en formación para «{partyMission.Name}» ({party.Count}/{partyTarget})\n{members}", UiTheme.WindowText, GUILayout.Width(textW));
             GUI.contentColor = prevColor;
         }
     }

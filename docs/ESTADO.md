@@ -6,6 +6,9 @@ Actualizado: 2026-11-19. Es el punto de partida para retomar en una conversació
 
 > **Lo que sigue (pedido del autor, 2026-11-19 a la tarde): interfaz jugable**, plan y orden en [borradores/interfaz_jugable.md](borradores/interfaz_jugable.md). Hechos a mano, sin probar en suite: botón dorado clickeable y «Partir» en el mapa del portón (`GuildBootstrap.Gate.cs`); cartel de casa por encima del cerco; figura completa hasta 80 m y silueta hasta 160 m (`AdventurerNpc.cs`, pruebas `PopulationTests` y `NightGalleryTests` ajustadas).
 
+## Mostrador: «Esperar a uno más» (2026-11-21)
+Hecho a mano (sesión principal). R en la nota del grupo ahora devuelve el grupo a reclutar: el líder sale a buscar a uno más (`WaitForOneMore` en `GuildBootstrap.cs`: etapa `Recruiting`, meta = tamaño + 1, sin corte a los 12 s), el resto espera en la plaza y vuelven a pedir la misma misión; sin nadie en 90 s vuelven como estaban. La HUD muestra «Grupo en formación (n/meta)». Prueba nueva `ViewerChatTests.WaitingForOneMoreSendsThePartyToRecruitAndBackWithOneMore`. ViewerChatTests 2/2 en verde (el resto de la suite sin correr). Al empezar la partida no hay NPC libres para reclutar, así que en la prueba el que se suma es un viewer que pide grupo en el mostrador. Los encargos de uno siguen sin pasar por la nota del Jefe (regla del 2026-11-19).
+
 ## Menú principal y creador de personaje (2026-11-20)
 agy Argon, diff revisado, compila (`dotnet build`); **sin pruebas ni mirar en pantalla** (Unity abierto). Archivos: `GuildBootstrap.MainMenu.cs`, `GuildBootstrap.Creator.cs`, `Core/CharacterLook.cs`; `Guild.PlayerLook` y su guardado (sin subir versión: falta = null); prueba nueva en `SaveTests`. El menú no sale en modo batch (las pruebas) ni al volver de la arena. La tecla N sigue empezando partida sin creador (la usan las pruebas). Falta: vista previa 3D y aplicar las barras al modelo VRoid (chat «Adaptar bases VRoid»).
 
