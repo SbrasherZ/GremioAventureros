@@ -5,16 +5,24 @@ using UnityEngine.InputSystem;
 // Guild pause menu opened on Esc: freezes simulation time, frees the cursor, and hosts controls, tutorial, options, new game and quit.
 public partial class GuildBootstrap
 {
-    const float PauseWindowWidth = 420f;
-    const float PauseMainHeight = 320f;
-    const float PauseControlsHeight = 480f;
-    const float PauseTutorialHeight = 255f;
-    const float PauseOptionsHeight = 225f;
-    const float PauseConfirmHeight = 175f;
-    const float PauseButtonHeight = 32f;
+    const float PauseWindowWidth = 500f;
+    const float PauseMainHeight = 345f;
+    const float PauseControlsHeight = 540f;
+    const float PauseTutorialHeight = 260f;
+    const float PauseOptionsHeight = 330f;
+    const float PauseConfirmHeight = 185f;
+    const float PauseButtonHeight = 34f;
     const int PauseGuiDepth = -100; // above regular HUD (0) and below LoadingScreen (-1000)
 
     enum PausePage { Main, Controls, Tutorial, Options, ConfirmNewGame }
+
+    static readonly (UiStyle Style, string Label)[] StyleOptions =
+    {
+        (UiStyle.Isekai, "Sistema"),
+        (UiStyle.Parchment, "Pergamino"),
+        (UiStyle.Stone, "Piedra"),
+        (UiStyle.Ledger, "Libro de cuentas"),
+    };
 
     struct ControlGroup
     {
@@ -74,22 +82,11 @@ public partial class GuildBootstrap
         },
         new ControlGroup
         {
-            Title = "Vitrina",
-            Entries = new[]
-            {
-                "Z / X: elegir arma del almacén",
-                "T: tasar arma",
-                "V: vender arma al mercader",
-            },
-        },
-        new ControlGroup
-        {
             Title = "Otros",
             Entries = new[]
             {
-                "E: abrir o cerrar portón (en el portón) / continuar resumen de vuelta",
-                "E: ficha de un aventurero (cerca y mirándolo) · menú del Jefe (en su sillón) · comprar (en la puerta de una tienda)",
-                "F3: modo desarrollador",
+                "E: acción con lo que tengas cerca (portón, mostrador, almacén, sillón del Jefe, vitrina, tienda, cartel de parcela, puerta, aventurero)",
+                "E: continuar el resumen de vuelta",
                 "Enter: elegir destino en el mapa o confirmar en paneles",
                 "N (dos veces): partida nueva (otra tecla cancela)",
                 "F2: chat simulado (Enter: enviar)",
@@ -103,7 +100,7 @@ public partial class GuildBootstrap
     {
         ("La recepción", "Los aventureros toman solos los encargos de uno. Para una mazmorra arman un grupo junto al mostrador y te piden permiso: acercate al mostrador y apretá E para leer la nota y aprobar o rechazar."),
         ("El portón", "Al final de la calle está el portón del pueblo. Acercate y apretá E para abrirlo; con O salís en persona a una mazmorra con dos aventureros."),
-        ("El pueblo", "Los aventureros cobran, comen, compran parcelas y levantan casas y tiendas. Con I ves el poblado y marcás parcelas de negocio con T."),
+        ("El pueblo", "Los aventureros cobran, comen, compran parcelas y levantan casas y tiendas. Con I ves el poblado; con E en el cartel de una parcela libre la pasás a parcela de tienda, y el precio de las parcelas se fija en tu oficina."),
     };
 
     /// <summary>
@@ -119,6 +116,7 @@ public partial class GuildBootstrap
 
     static Texture2D pauseBackdropTex, pauseBoxTex;
     GUIStyle pauseBoxStyle, pauseTitleStyle, pauseHeadingStyle, pauseBodyStyle;
+    int pauseStylesVersion = -1;
 
     void OnDestroy()
     {
@@ -178,22 +176,30 @@ public partial class GuildBootstrap
 
     void EnsurePauseStyles()
     {
-        if (pauseBoxStyle != null) return;
-        pauseBoxStyle = new GUIStyle(GUI.skin.box) { padding = new RectOffset(18, 18, 16, 16) };
-        pauseBoxStyle.normal.background = SolidTex(ref pauseBoxTex, new Color(0.10f, 0.10f, 0.12f, 0.95f));
-        pauseTitleStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 22, fontStyle = FontStyle.Bold };
-        pauseHeadingStyle = new GUIStyle(GUI.skin.label) { fontSize = 14, fontStyle = FontStyle.Bold, wordWrap = true };
-        pauseHeadingStyle.normal.textColor = new Color(1f, 0.86f, 0.35f);
-        pauseBodyStyle = new GUIStyle(GUI.skin.label) { wordWrap = true };
+        if (pauseBoxStyle != null && pauseStylesVersion == UiTheme.Version) return;
+        pauseStylesVersion = UiTheme.Version;
+        pauseBoxStyle = new GUIStyle(UiTheme.Window);
+        pauseTitleStyle = new GUIStyle(UiTheme.WindowTitle)
+        {
+            alignment = TextAnchor.MiddleCenter,
+            fontSize = Mathf.RoundToInt(22f * UiTheme.Scale),
+        };
+        Color accent = UiTheme.AccentColor;
+        pauseHeadingStyle = new GUIStyle(UiTheme.WindowText) { fontStyle = FontStyle.Bold };
+        pauseHeadingStyle.normal.textColor = accent;
+        pauseHeadingStyle.hover.textColor = accent;
+        pauseHeadingStyle.active.textColor = accent;
+        pauseHeadingStyle.focused.textColor = accent;
+        pauseBodyStyle = new GUIStyle(UiTheme.WindowText);
     }
 
     void DrawPauseMenu()
     {
         if (!showPause) return;
-        EnsurePauseStyles();
 
         GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), SolidTex(ref pauseBackdropTex, new Color(0f, 0f, 0f, 0.55f)));
 
+        float s = UiTheme.Scale;
         float desiredHeight = pausePage switch
         {
             PausePage.Controls => PauseControlsHeight,
@@ -202,116 +208,184 @@ public partial class GuildBootstrap
             PausePage.ConfirmNewGame => PauseConfirmHeight,
             _ => PauseMainHeight,
         };
-        float width = Mathf.Min(PauseWindowWidth, Screen.width - 40f);
-        float height = Mathf.Min(desiredHeight, Screen.height - 40f);
+        float width = Mathf.Min(Mathf.Round(PauseWindowWidth * s), Screen.width - 40f);
+        float height = Mathf.Min(Mathf.Round(desiredHeight * s), Screen.height - 40f);
         var area = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
 
-        GUILayout.BeginArea(area, pauseBoxStyle);
+        GUILayout.BeginArea(area, UiTheme.Window);
         switch (pausePage)
         {
             case PausePage.Main: DrawPauseMain(); break;
-            case PausePage.Controls: DrawPauseControls(); break;
+            case PausePage.Controls: DrawPauseControls(width); break;
             case PausePage.Tutorial: DrawPauseTutorial(); break;
             case PausePage.Options: DrawPauseOptions(); break;
             case PausePage.ConfirmNewGame: DrawPauseConfirmNewGame(); break;
         }
         GUILayout.EndArea();
+        UiTheme.Corners(area);
     }
 
     void DrawPauseMain()
     {
-        GUILayout.Label("Pausa", pauseTitleStyle);
-        GUILayout.Space(10f);
-        if (GUILayout.Button("Continuar", GUILayout.Height(PauseButtonHeight))) ClosePauseMenu();
-        GUILayout.Space(4f);
-        if (GUILayout.Button("Controles", GUILayout.Height(PauseButtonHeight)))
+        float s = UiTheme.Scale;
+        float btnH = Mathf.Round(PauseButtonHeight * s);
+        float gap = Mathf.Round(4f * s);
+
+        GUILayout.Label("[ Pausa ]", UiTheme.WindowTitle);
+        GUILayout.Space(Mathf.Round(10f * s));
+        if (GUILayout.Button("Continuar", UiTheme.Button, GUILayout.Height(btnH))) ClosePauseMenu();
+        GUILayout.Space(gap);
+        if (GUILayout.Button("Controles", UiTheme.Button, GUILayout.Height(btnH)))
         {
             controlsScroll = Vector2.zero;
             pausePage = PausePage.Controls;
         }
-        GUILayout.Space(4f);
-        if (GUILayout.Button("Tutorial", GUILayout.Height(PauseButtonHeight)))
+        GUILayout.Space(gap);
+        if (GUILayout.Button("Tutorial", UiTheme.Button, GUILayout.Height(btnH)))
         {
             tutorialPage = 0;
             pausePage = PausePage.Tutorial;
         }
-        GUILayout.Space(4f);
-        if (GUILayout.Button("Opciones", GUILayout.Height(PauseButtonHeight))) pausePage = PausePage.Options;
-        GUILayout.Space(4f);
-        if (GUILayout.Button("Partida nueva", GUILayout.Height(PauseButtonHeight))) pausePage = PausePage.ConfirmNewGame;
-        GUILayout.Space(4f);
-        if (GUILayout.Button("Salir", GUILayout.Height(PauseButtonHeight))) QuitGame();
+        GUILayout.Space(gap);
+        if (GUILayout.Button("Opciones", UiTheme.Button, GUILayout.Height(btnH))) pausePage = PausePage.Options;
+        GUILayout.Space(gap);
+        if (GUILayout.Button("Partida nueva", UiTheme.Button, GUILayout.Height(btnH))) pausePage = PausePage.ConfirmNewGame;
+        GUILayout.Space(gap);
+        if (GUILayout.Button("Salir", UiTheme.Button, GUILayout.Height(btnH))) QuitGame();
     }
 
-    void DrawPauseControls()
+    void DrawPauseControls(float windowWidth)
     {
-        GUILayout.Label("Controles", pauseTitleStyle);
-        GUILayout.Space(8f);
+        float s = UiTheme.Scale;
+        float btnH = Mathf.Round(PauseButtonHeight * s);
+        float minKeyW = Mathf.Round(22f * s);
+        float keyGap = Mathf.Round(6f * s);
+        float rowGap = Mathf.Round(2f * s);
+        float groupGap = Mathf.Round(6f * s);
+        float scrollInnerW = Mathf.Max(120f, windowWidth - UiTheme.Window.padding.horizontal - 24f);
+        string accentHex = ColorUtility.ToHtmlStringRGB(UiTheme.AccentColor);
+
+        GUILayout.Label("[ Controles ]", UiTheme.WindowTitle);
+        GUILayout.Space(Mathf.Round(8f * s));
         controlsScroll = GUILayout.BeginScrollView(controlsScroll, GUILayout.ExpandHeight(true));
         foreach (var group in ControlGroups)
         {
-            GUILayout.Label(group.Title, pauseHeadingStyle);
+            GUILayout.Label($"<color=#{accentHex}><b>{group.Title}</b></color>", UiTheme.WindowText);
             foreach (var entry in group.Entries)
-                GUILayout.Label("· " + entry, pauseBodyStyle);
-            GUILayout.Space(6f);
+            {
+                int colon = entry.IndexOf(": ", System.StringComparison.Ordinal);
+                if (colon > 0)
+                {
+                    string key = entry.Substring(0, colon);
+                    string desc = entry.Substring(colon + 2);
+                    var keyContent = new GUIContent(key);
+                    Vector2 keySize = UiTheme.KeyCap.CalcSize(keyContent);
+                    float keyW = Mathf.Max(minKeyW, Mathf.Ceil(keySize.x) + 2f);
+                    float keyH = Mathf.Ceil(keySize.y);
+                    float descW = Mathf.Max(80f, scrollInnerW - keyW - keyGap);
+
+                    GUILayout.BeginHorizontal();
+                    GUILayout.Label(keyContent, UiTheme.KeyCap, GUILayout.Width(keyW), GUILayout.Height(keyH));
+                    GUILayout.Space(keyGap);
+                    GUILayout.Label(desc, UiTheme.WindowText, GUILayout.Width(descW));
+                    GUILayout.EndHorizontal();
+                }
+                else
+                {
+                    GUILayout.Label(entry, UiTheme.WindowText, GUILayout.Width(scrollInnerW));
+                }
+                GUILayout.Space(rowGap);
+            }
+            GUILayout.Space(groupGap);
         }
         GUILayout.EndScrollView();
-        GUILayout.Space(8f);
-        if (GUILayout.Button("Volver", GUILayout.Height(PauseButtonHeight))) pausePage = PausePage.Main;
+        GUILayout.Space(Mathf.Round(8f * s));
+        if (GUILayout.Button("Volver", UiTheme.Button, GUILayout.Height(btnH))) pausePage = PausePage.Main;
     }
 
     void DrawPauseTutorial()
     {
+        float s = UiTheme.Scale;
+        float btnH = Mathf.Round(PauseButtonHeight * s);
+        string accentHex = ColorUtility.ToHtmlStringRGB(UiTheme.AccentColor);
         var page = TutorialPages[tutorialPage];
-        GUILayout.Label("Tutorial", pauseTitleStyle);
-        GUILayout.Space(6f);
-        GUILayout.Label($"{tutorialPage + 1}/{TutorialPages.Length} · {page.Title}", pauseHeadingStyle);
-        GUILayout.Space(4f);
-        GUILayout.Label(page.Body, pauseBodyStyle);
+
+        GUILayout.Label("[ Tutorial ]", UiTheme.WindowTitle);
+        GUILayout.Space(Mathf.Round(6f * s));
+        GUILayout.Label($"<color=#{accentHex}><b>{tutorialPage + 1}/{TutorialPages.Length} · {page.Title}</b></color>", UiTheme.WindowText);
+        GUILayout.Space(Mathf.Round(4f * s));
+        GUILayout.Label(page.Body, UiTheme.WindowText);
         GUILayout.FlexibleSpace();
         GUILayout.BeginHorizontal();
-        GUI.enabled = tutorialPage > 0;
-        if (GUILayout.Button("Anterior", GUILayout.Height(PauseButtonHeight))) tutorialPage--;
-        GUI.enabled = tutorialPage < TutorialPages.Length - 1;
-        if (GUILayout.Button("Siguiente", GUILayout.Height(PauseButtonHeight))) tutorialPage++;
+        bool canPrev = tutorialPage > 0;
+        GUI.enabled = canPrev;
+        if (GUILayout.Button("Anterior", canPrev ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Height(btnH))) tutorialPage--;
+        bool canNext = tutorialPage < TutorialPages.Length - 1;
+        GUI.enabled = canNext;
+        if (GUILayout.Button("Siguiente", canNext ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Height(btnH))) tutorialPage++;
         GUI.enabled = true;
-        if (GUILayout.Button("Volver", GUILayout.Height(PauseButtonHeight))) pausePage = PausePage.Main;
+        if (GUILayout.Button("Volver", UiTheme.Button, GUILayout.Height(btnH))) pausePage = PausePage.Main;
         GUILayout.EndHorizontal();
     }
 
     void DrawPauseOptions()
     {
-        GUILayout.Label("Opciones", pauseTitleStyle);
-        GUILayout.Space(10f);
+        float s = UiTheme.Scale;
+        float btnH = Mathf.Round(PauseButtonHeight * s);
+        string accentHex = ColorUtility.ToHtmlStringRGB(UiTheme.AccentColor);
+
+        GUILayout.Label("[ Opciones ]", UiTheme.WindowTitle);
+        GUILayout.Space(Mathf.Round(8f * s));
 
         float volume = GameSettings.Volume;
-        GUILayout.Label($"Volumen: {Mathf.RoundToInt(volume * 100f)} %", pauseBodyStyle);
+        GUILayout.Label($"Volumen: {Mathf.RoundToInt(volume * 100f)} %", UiTheme.WindowText);
         float nextVolume = GUILayout.HorizontalSlider(volume, GameSettings.MinVolume, GameSettings.MaxVolume);
         if (!Mathf.Approximately(nextVolume, volume)) GameSettings.Volume = nextVolume;
 
-        GUILayout.Space(10f);
+        GUILayout.Space(Mathf.Round(8f * s));
 
         float sensitivity = GameSettings.MouseSensitivity;
-        GUILayout.Label($"Sensibilidad del ratón: x{sensitivity.ToString("0.0", CultureInfo.InvariantCulture)}", pauseBodyStyle);
+        GUILayout.Label($"Sensibilidad del ratón: x{sensitivity.ToString("0.0", CultureInfo.InvariantCulture)}", UiTheme.WindowText);
         float nextSensitivity = GUILayout.HorizontalSlider(sensitivity, GameSettings.MinSensitivity, GameSettings.MaxSensitivity);
         if (!Mathf.Approximately(nextSensitivity, sensitivity)) GameSettings.MouseSensitivity = nextSensitivity;
 
+        GUILayout.Space(Mathf.Round(8f * s));
+
+        GUILayout.Label("Estilo de la interfaz", UiTheme.WindowText);
+        GUILayout.Space(Mathf.Round(4f * s));
+        UiStyle currentStyle = GameSettings.Style;
+        GUILayout.BeginHorizontal();
+        foreach (var option in StyleOptions)
+        {
+            string label = option.Style == currentStyle
+                ? $"<color=#{accentHex}>{option.Label}</color>"
+                : option.Label;
+            if (GUILayout.Button(label, UiTheme.Button, GUILayout.Height(btnH)))
+                GameSettings.Style = option.Style;
+        }
+        GUILayout.EndHorizontal();
+        GUILayout.Space(Mathf.Round(4f * s));
+        GUILayout.Label("El tamaño del HUD se podrá cambiar más adelante.", UiTheme.WindowSmall);
+
         GUILayout.FlexibleSpace();
-        if (GUILayout.Button("Volver", GUILayout.Height(PauseButtonHeight))) pausePage = PausePage.Main;
+        if (GUILayout.Button("Volver", UiTheme.Button, GUILayout.Height(btnH))) pausePage = PausePage.Main;
     }
 
     void DrawPauseConfirmNewGame()
     {
-        GUILayout.Label("Partida nueva", pauseTitleStyle);
-        GUILayout.Space(10f);
-        GUILayout.Label("¿Empezar de cero? Se pierde la partida guardada.", pauseBodyStyle);
+        float s = UiTheme.Scale;
+        float btnH = Mathf.Round(PauseButtonHeight * s);
+
+        GUILayout.Label("[ Partida nueva ]", UiTheme.WindowTitle);
+        GUILayout.Space(Mathf.Round(10f * s));
+        GUILayout.Label("¿Empezar de cero? Se pierde la partida guardada.", UiTheme.WindowText);
         GUILayout.FlexibleSpace();
         GUILayout.BeginHorizontal();
-        if (GUILayout.Button("Sí, empezar", GUILayout.Height(PauseButtonHeight)))
+        if (GUILayout.Button("Sí, empezar", UiTheme.Button, GUILayout.Height(btnH)))
         {
             OpenCreator(fromPause: true);
         }
-        if (GUILayout.Button("No", GUILayout.Height(PauseButtonHeight))) pausePage = PausePage.Main;
+        if (GUILayout.Button("No", UiTheme.Button, GUILayout.Height(btnH))) pausePage = PausePage.Main;
         GUILayout.EndHorizontal();
     }
 

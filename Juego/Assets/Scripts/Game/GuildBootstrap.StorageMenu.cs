@@ -69,41 +69,49 @@ public partial class GuildBootstrap
         if (!showStorageMenu) return;
         EnsureBossMenuStyles();
 
-        float width = Mathf.Min(StorageMenuWidth, Screen.width - 40f);
-        float height = Mathf.Min(StorageMenuHeight, Screen.height - 40f);
+        float s = UiTheme.Scale;
+        float width = Mathf.Min(Mathf.Round(StorageMenuWidth * s), Screen.width - 40f);
+        float height = Mathf.Min(Mathf.Round(StorageMenuHeight * s), Screen.height - 40f);
+        float tabH = Mathf.Round(BossTabHeight * s);
+        float btnH = Mathf.Round(BossButtonHeight * s);
+        float closeW = Mathf.Round(BossCloseButtonWidth * s);
         var area = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
 
         GUILayout.BeginArea(area, pauseBoxStyle);
-        GUILayout.Label("Almacén del gremio", pauseTitleStyle);
-        GUILayout.Space(6f);
+        GUILayout.Label("[ Almacén del gremio ]", pauseTitleStyle);
+        GUILayout.Space(Mathf.Round(6f * s));
 
         GUILayout.BeginHorizontal();
         for (int i = 0; i < StorageTabNames.Length; i++)
         {
             var tab = (StorageTab)i;
-            GUI.contentColor = tab == storageTab ? Color.yellow : Color.white;
-            if (GUILayout.Button(StorageTabNames[i], GUILayout.Height(BossTabHeight)))
+            GUI.contentColor = tab == storageTab ? UiTheme.AccentColor : Color.white;
+            if (GUILayout.Button(StorageTabNames[i], UiTheme.Button, GUILayout.Height(tabH)))
                 storageTab = tab;
         }
         GUI.contentColor = Color.white;
         GUILayout.EndHorizontal();
-        GUILayout.Space(8f);
+        GUILayout.Space(Mathf.Round(8f * s));
 
         if (storageTab == StorageTab.Weapons) DrawStorageWeaponsTab();
         else DrawStorageResourcesTab();
 
-        GUILayout.Space(6f);
+        GUILayout.Space(Mathf.Round(6f * s));
         GUILayout.BeginHorizontal();
-        GUILayout.Label("E o Esc: cerrar", pauseBodyStyle);
+        DrawCloseKeyHint();
         GUILayout.FlexibleSpace();
-        if (GUILayout.Button("Cerrar", GUILayout.Width(BossCloseButtonWidth), GUILayout.Height(BossButtonHeight)))
+        if (GUILayout.Button("Cerrar", UiTheme.Button, GUILayout.Width(closeW), GUILayout.Height(btnH)))
             CloseStorageMenu();
         GUILayout.EndHorizontal();
         GUILayout.EndArea();
+        UiTheme.Corners(area);
     }
 
     void DrawStorageWeaponsTab()
     {
+        float s = UiTheme.Scale;
+        float btnH = Mathf.Round(BossButtonHeight * s);
+
         GUILayout.Label(
             $"Almacén {guild.Storage.Count}/{Guild.WeaponStorageCapacity} · a la venta {guild.SaleList.Count}/{guild.SaleListCapacity} · caja {Currency.Format(guild.Copper)}",
             pauseHeadingStyle);
@@ -123,19 +131,20 @@ public partial class GuildBootstrap
             totalAppraiseCost += guild.AppraisalCostOf(w);
         }
 
-        GUILayout.Space(4f);
+        GUILayout.Space(Mathf.Round(4f * s));
         GUILayout.BeginHorizontal();
         bool prevEnabled = GUI.enabled;
-        GUI.enabled = unappraised > 0;
-        string appraiseAllLabel = unappraised > 0
+        bool canAppraiseAll = unappraised > 0;
+        GUI.enabled = canAppraiseAll;
+        string appraiseAllLabel = canAppraiseAll
             ? $"Tasar todo ({unappraised} {(unappraised == 1 ? "arma" : "armas")}, {Currency.Format(totalAppraiseCost)})"
             : "Tasar todo (0 armas)";
-        if (GUILayout.Button(appraiseAllLabel, GUILayout.Height(BossButtonHeight)))
+        if (GUILayout.Button(appraiseAllLabel, canAppraiseAll ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Height(btnH)))
             AppraiseAllInStorage();
         GUI.enabled = prevEnabled;
         GUILayout.FlexibleSpace();
         GUILayout.EndHorizontal();
-        GUILayout.Space(6f);
+        GUILayout.Space(Mathf.Round(6f * s));
 
         if (guild.SaleList.Count == 0 && guild.Storage.Count == 0)
         {
@@ -153,19 +162,19 @@ public partial class GuildBootstrap
             {
                 if (offer?.Weapon == null) continue;
                 DrawSaleWeaponRow(offer);
-                GUILayout.Space(4f);
+                GUILayout.Space(Mathf.Round(4f * s));
             }
         }
 
         if (guild.Storage.Count > 0)
         {
-            if (guild.SaleList.Count > 0) GUILayout.Space(6f);
+            if (guild.SaleList.Count > 0) GUILayout.Space(Mathf.Round(6f * s));
             GUILayout.Label("En almacén", pauseHeadingStyle);
             foreach (var w in guild.Storage.ToList())
             {
                 if (w == null) continue;
                 DrawStoredWeaponRow(w);
-                GUILayout.Space(4f);
+                GUILayout.Space(Mathf.Round(4f * s));
             }
         }
 
@@ -174,22 +183,29 @@ public partial class GuildBootstrap
 
     void DrawSaleWeaponRow(SaleOffer offer)
     {
+        float s = UiTheme.Scale;
+        float btnH = Mathf.Round(BossButtonHeight * s);
+        float smallW = Mathf.Round(StorageSmallButtonWidth * s);
+        float priceW = Mathf.Round(StoragePriceWidth * s);
+        float takeOffW = Mathf.Round(StorageTakeOffButtonWidth * s);
+
         var w = offer.Weapon;
         GUILayout.BeginHorizontal();
         DrawWeaponRowInfo(w);
 
         bool prevEnabled = GUI.enabled;
-        GUI.enabled = offer.Price > 1;
-        if (GUILayout.Button("−", GUILayout.Width(StorageSmallButtonWidth), GUILayout.Height(BossButtonHeight)))
+        bool canDec = offer.Price > 1;
+        GUI.enabled = canDec;
+        if (GUILayout.Button("−", canDec ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Width(smallW), GUILayout.Height(btnH)))
             AdjustSalePrice(offer, -1);
         GUI.enabled = prevEnabled;
 
-        GUILayout.Label(Currency.Format(offer.Price), pauseBodyStyle, GUILayout.Width(StoragePriceWidth));
+        GUILayout.Label(Currency.Format(offer.Price), pauseBodyStyle, GUILayout.Width(priceW));
 
-        if (GUILayout.Button("+", GUILayout.Width(StorageSmallButtonWidth), GUILayout.Height(BossButtonHeight)))
+        if (GUILayout.Button("+", UiTheme.Button, GUILayout.Width(smallW), GUILayout.Height(btnH)))
             AdjustSalePrice(offer, 1);
 
-        if (GUILayout.Button("Quitar", GUILayout.Width(StorageTakeOffButtonWidth), GUILayout.Height(BossButtonHeight)))
+        if (GUILayout.Button("Quitar", UiTheme.Button, GUILayout.Width(takeOffW), GUILayout.Height(btnH)))
         {
             if (guild.TakeOffSale(w))
             {
@@ -202,6 +218,10 @@ public partial class GuildBootstrap
 
     void DrawStoredWeaponRow(Weapon w)
     {
+        float s = UiTheme.Scale;
+        float btnH = Mathf.Round(BossButtonHeight * s);
+        float actionW = Mathf.Round(StorageActionButtonWidth * s);
+
         GUILayout.BeginHorizontal();
         DrawWeaponRowInfo(w);
 
@@ -209,8 +229,9 @@ public partial class GuildBootstrap
         if (w.AppraisedValue == null)
         {
             int cost = guild.AppraisalCostOf(w);
-            GUI.enabled = guild.Copper >= cost;
-            if (GUILayout.Button($"Tasar ({Currency.Format(cost)})", GUILayout.Width(StorageActionButtonWidth), GUILayout.Height(BossButtonHeight)))
+            bool canAppraise = guild.Copper >= cost;
+            GUI.enabled = canAppraise;
+            if (GUILayout.Button($"Tasar ({Currency.Format(cost)})", canAppraise ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Width(actionW), GUILayout.Height(btnH)))
             {
                 if (guild.Appraise(w, rng))
                 {
@@ -228,7 +249,7 @@ public partial class GuildBootstrap
         if (Guild.CrownBuys(w))
         {
             int crownOffer = CrownWeaponOffer(w);
-            if (GUILayout.Button($"Corona: {Currency.Format(crownOffer)}", GUILayout.Width(StorageActionButtonWidth), GUILayout.Height(BossButtonHeight)))
+            if (GUILayout.Button($"Corona: {Currency.Format(crownOffer)}", UiTheme.Button, GUILayout.Width(actionW), GUILayout.Height(btnH)))
             {
                 int paid = guild.Sell(w);
                 if (paid > 0)
@@ -241,8 +262,9 @@ public partial class GuildBootstrap
 
         if (guild.SaleListCapacity > 0)
         {
-            GUI.enabled = guild.SaleList.Count < guild.SaleListCapacity;
-            if (GUILayout.Button("A la venta", GUILayout.Width(StorageActionButtonWidth), GUILayout.Height(BossButtonHeight)))
+            bool canPutOnSale = guild.SaleList.Count < guild.SaleListCapacity;
+            GUI.enabled = canPutOnSale;
+            if (GUILayout.Button("A la venta", canPutOnSale ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Width(actionW), GUILayout.Height(btnH)))
             {
                 int price = guild.SuggestedPrice(w);
                 if (guild.PutOnSale(w, price))
@@ -312,8 +334,12 @@ public partial class GuildBootstrap
 
     void DrawStorageResourcesTab()
     {
+        float s = UiTheme.Scale;
+        float btnH = Mathf.Round(BossButtonHeight * s);
+        float useW = Mathf.Round(StorageUseButtonWidth * s);
+
         GUILayout.Label($"Recursos {guild.StockUnits}/{Guild.StockCapacity} · valen ≈{Currency.Format(guild.StockValue)} hoy", pauseHeadingStyle);
-        GUILayout.Space(6f);
+        GUILayout.Space(Mathf.Round(6f * s));
 
         var rows = ResourceRows();
         if (rows.Count == 0)
@@ -334,7 +360,7 @@ public partial class GuildBootstrap
                 GUILayout.BeginHorizontal();
                 string shopSuffix = inShop > 0 ? $" (+{inShop} en vitrina)" : "";
                 GUILayout.Label($"{Capital(r.Units)} · ×{units}{shopSuffix} · {Currency.Format(price)} c/u", pauseBodyStyle, GUILayout.ExpandWidth(true));
-                if (GUILayout.Button(UseNames[(int)use], GUILayout.Width(StorageUseButtonWidth), GUILayout.Height(BossButtonHeight)))
+                if (GUILayout.Button(UseNames[(int)use], UiTheme.Button, GUILayout.Width(useW), GUILayout.Height(btnH)))
                 {
                     var next = (ResourceUse)(((int)use + 1) % UseNames.Length);
                     guild.SetUse(r.Id, next);
@@ -342,23 +368,23 @@ public partial class GuildBootstrap
                     Save();
                 }
                 GUILayout.EndHorizontal();
-                GUILayout.Space(4f);
+                GUILayout.Space(Mathf.Round(4f * s));
             }
             GUILayout.EndScrollView();
         }
 
         if (guild.SaleValue > 0)
         {
-            GUILayout.Space(6f);
+            GUILayout.Space(Mathf.Round(6f * s));
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button($"Vender a la Corona ({Currency.Format(guild.SaleValue)})", GUILayout.Height(BossButtonHeight)))
+            if (GUILayout.Button($"Vender a la Corona ({Currency.Format(guild.SaleValue)})", UiTheme.Button, GUILayout.Height(btnH)))
                 SellResourcesToCrown();
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
         }
         else if (guild.StockUnits > 0)
         {
-            GUILayout.Space(4f);
+            GUILayout.Space(Mathf.Round(4f * s));
             GUILayout.Label("El stock actual está reservado para las vitrinas.", pauseBodyStyle);
         }
     }

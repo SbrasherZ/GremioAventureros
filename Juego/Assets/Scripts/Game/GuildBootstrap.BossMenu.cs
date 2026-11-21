@@ -30,6 +30,7 @@ public partial class GuildBootstrap
     Adventurer selectedBossAdventurer;
     Vector2 bossAdventurerScroll, bossSheetScroll, bossTownScroll;
     GUIStyle bossListItemStyle, bossCalendarStyle;
+    int bossMenuStylesVersion = -1;
 
     bool AtBossChair
     {
@@ -80,15 +81,42 @@ public partial class GuildBootstrap
     void EnsureBossMenuStyles()
     {
         EnsurePauseStyles();
-        if (bossListItemStyle != null) return;
-        bossListItemStyle = new GUIStyle(GUI.skin.button)
+        if (bossListItemStyle != null && bossMenuStylesVersion == UiTheme.Version) return;
+        bossMenuStylesVersion = UiTheme.Version;
+        int padH = Mathf.RoundToInt(8f * UiTheme.Scale);
+        int padV = Mathf.RoundToInt(5f * UiTheme.Scale);
+        bossListItemStyle = new GUIStyle(UiTheme.Button)
         {
             alignment = TextAnchor.MiddleLeft,
-            padding = new RectOffset(8, 8, 5, 5),
+            padding = new RectOffset(padH, padH, padV, padV),
             wordWrap = false,
             clipping = TextClipping.Clip,
         };
         bossCalendarStyle = new GUIStyle(pauseBodyStyle) { richText = true };
+    }
+
+    void DrawCloseKeyHint()
+    {
+        float s = UiTheme.Scale;
+        float minKeyW = Mathf.Round(22f * s);
+        float gap = Mathf.Round(5f * s);
+        var eContent = new GUIContent("E");
+        Vector2 eSize = UiTheme.KeyCap.CalcSize(eContent);
+        float eW = Mathf.Max(minKeyW, Mathf.Ceil(eSize.x) + 2f);
+        var oContent = new GUIContent("o");
+        Vector2 oSize = UiTheme.WindowSmall.CalcSize(oContent);
+        var escContent = new GUIContent("Esc");
+        Vector2 escSize = UiTheme.KeyCap.CalcSize(escContent);
+        float escW = Mathf.Max(minKeyW, Mathf.Ceil(escSize.x) + 2f);
+        float rowH = Mathf.Max(Mathf.Ceil(eSize.y), Mathf.Ceil(escSize.y));
+
+        GUILayout.Label(eContent, UiTheme.KeyCap, GUILayout.Width(eW), GUILayout.Height(rowH));
+        GUILayout.Space(gap);
+        GUILayout.Label(oContent, UiTheme.WindowSmall, GUILayout.Width(Mathf.Ceil(oSize.x) + 2f), GUILayout.Height(rowH));
+        GUILayout.Space(gap);
+        GUILayout.Label(escContent, UiTheme.KeyCap, GUILayout.Width(escW), GUILayout.Height(rowH));
+        GUILayout.Space(gap);
+        GUILayout.Label("cerrar", UiTheme.WindowSmall, GUILayout.Height(rowH));
     }
 
     void DrawBossMenu()
@@ -96,25 +124,29 @@ public partial class GuildBootstrap
         if (!showBossMenu) return;
         EnsureBossMenuStyles();
 
-        float width = Mathf.Min(BossMenuWidth, Screen.width - 40f);
-        float height = Mathf.Min(BossMenuHeight, Screen.height - 40f);
+        float s = UiTheme.Scale;
+        float width = Mathf.Min(Mathf.Round(BossMenuWidth * s), Screen.width - 40f);
+        float height = Mathf.Min(Mathf.Round(BossMenuHeight * s), Screen.height - 40f);
+        float tabH = Mathf.Round(BossTabHeight * s);
+        float btnH = Mathf.Round(BossButtonHeight * s);
+        float closeW = Mathf.Round(BossCloseButtonWidth * s);
         var area = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
 
         GUILayout.BeginArea(area, pauseBoxStyle);
-        GUILayout.Label("Oficina del Jefe", pauseTitleStyle);
-        GUILayout.Space(8f);
+        GUILayout.Label("[ Oficina del Jefe ]", pauseTitleStyle);
+        GUILayout.Space(Mathf.Round(8f * s));
 
         GUILayout.BeginHorizontal();
         for (int i = 0; i < BossTabNames.Length; i++)
         {
             var tab = (BossTab)i;
-            GUI.contentColor = tab == bossTab ? Color.yellow : Color.white;
-            if (GUILayout.Button(BossTabNames[i], GUILayout.Height(BossTabHeight)))
+            GUI.contentColor = tab == bossTab ? UiTheme.AccentColor : Color.white;
+            if (GUILayout.Button(BossTabNames[i], UiTheme.Button, GUILayout.Height(tabH)))
                 bossTab = tab;
         }
         GUI.contentColor = Color.white;
         GUILayout.EndHorizontal();
-        GUILayout.Space(8f);
+        GUILayout.Space(Mathf.Round(8f * s));
 
         switch (bossTab)
         {
@@ -124,18 +156,21 @@ public partial class GuildBootstrap
             case BossTab.Town: DrawBossTownTab(); break;
         }
 
-        GUILayout.Space(6f);
+        GUILayout.Space(Mathf.Round(6f * s));
         GUILayout.BeginHorizontal();
-        GUILayout.Label("E o Esc: cerrar", pauseBodyStyle);
+        DrawCloseKeyHint();
         GUILayout.FlexibleSpace();
-        if (GUILayout.Button("Cerrar", GUILayout.Width(BossCloseButtonWidth), GUILayout.Height(BossButtonHeight)))
+        if (GUILayout.Button("Cerrar", UiTheme.Button, GUILayout.Width(closeW), GUILayout.Height(btnH)))
             CloseBossMenu();
         GUILayout.EndHorizontal();
         GUILayout.EndArea();
+        UiTheme.Corners(area);
     }
 
     void DrawBossAdventurersTab(float menuWidth)
     {
+        float s = UiTheme.Scale;
+        float sortW = Mathf.Round(BossSortButtonWidth * s);
         var npcs = FindObjectsByType<AdventurerNpc>();
         var npcByData = new Dictionary<Adventurer, AdventurerNpc>(npcs.Length);
         foreach (var n in npcs)
@@ -164,15 +199,15 @@ public partial class GuildBootstrap
         GUILayout.BeginVertical(GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
         GUILayout.BeginHorizontal();
         GUILayout.Label("Orden:", pauseBodyStyle, GUILayout.ExpandWidth(false));
-        GUI.contentColor = bossAdventurerSort == BossAdventurerSort.Rank ? Color.yellow : Color.white;
-        if (GUILayout.Button("Rango", GUILayout.Width(BossSortButtonWidth)))
+        GUI.contentColor = bossAdventurerSort == BossAdventurerSort.Rank ? UiTheme.AccentColor : Color.white;
+        if (GUILayout.Button("Rango", UiTheme.Button, GUILayout.Width(sortW)))
             bossAdventurerSort = BossAdventurerSort.Rank;
-        GUI.contentColor = bossAdventurerSort == BossAdventurerSort.Copper ? Color.yellow : Color.white;
-        if (GUILayout.Button("Plata", GUILayout.Width(BossSortButtonWidth)))
+        GUI.contentColor = bossAdventurerSort == BossAdventurerSort.Copper ? UiTheme.AccentColor : Color.white;
+        if (GUILayout.Button("Plata", UiTheme.Button, GUILayout.Width(sortW)))
             bossAdventurerSort = BossAdventurerSort.Copper;
         GUI.contentColor = Color.white;
         GUILayout.EndHorizontal();
-        GUILayout.Space(4f);
+        GUILayout.Space(Mathf.Round(4f * s));
 
         bossAdventurerScroll = GUILayout.BeginScrollView(bossAdventurerScroll, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
         if (list.Count == 0)
@@ -186,7 +221,7 @@ public partial class GuildBootstrap
                 npcByData.TryGetValue(a, out var npc);
                 string marker = AdventurerLocationMarker(npc);
                 string line = $"{a.Name} · {DisplayText.Of(a.Class)} · {a.Rank}·nv {a.Level} · {marker}";
-                GUI.contentColor = a == selectedBossAdventurer ? Color.yellow : Color.white;
+                GUI.contentColor = a == selectedBossAdventurer ? UiTheme.AccentColor : Color.white;
                 if (GUILayout.Button(line, bossListItemStyle))
                     selectedBossAdventurer = a;
             }
@@ -195,10 +230,10 @@ public partial class GuildBootstrap
         GUILayout.EndScrollView();
         GUILayout.EndVertical();
 
-        GUILayout.Space(BossPanelGap);
+        GUILayout.Space(Mathf.Round(BossPanelGap * s));
 
         // Right column: sheet of the selected adventurer.
-        float rightWidth = Mathf.Min(SheetWidth + BossSheetScrollPadding, menuWidth * 0.5f);
+        float rightWidth = Mathf.Min(Mathf.Round((SheetWidth + BossSheetScrollPadding) * s), menuWidth * 0.5f);
         bossSheetScroll = GUILayout.BeginScrollView(bossSheetScroll, GUILayout.Width(rightWidth), GUILayout.ExpandHeight(true));
         if (selectedBossAdventurer != null)
         {
@@ -229,11 +264,15 @@ public partial class GuildBootstrap
 
     void DrawBossTillTab()
     {
+        float s = UiTheme.Scale;
+        float btnH = Mathf.Round(BossButtonHeight * s);
+        float smallW = Mathf.Round(BossSmallButtonWidth * s);
+
         GUILayout.BeginVertical(GUILayout.ExpandHeight(true));
         GUILayout.Label($"Caja: {Currency.Format(guild.Copper)}", pauseHeadingStyle);
-        GUILayout.Space(4f);
+        GUILayout.Space(Mathf.Round(4f * s));
         GUILayout.Label($"Deuda: {Currency.Format(guild.Debt)}", pauseBodyStyle);
-        GUILayout.Space(4f);
+        GUILayout.Space(Mathf.Round(4f * s));
         GUILayout.Label(guild.StockUnits > 0
             ? $"Recursos: {guild.StockUnits} unidades (≈{Currency.Format(guild.StockValue)} hoy)"
             : "Recursos: 0 unidades", pauseBodyStyle);
@@ -241,51 +280,51 @@ public partial class GuildBootstrap
         {
             string resName = guild.Story.FindResource(order.ResourceId)?.Units ?? order.ResourceId;
             int daysLeft = Math.Max(0, order.EndDay - guild.Day);
-            GUILayout.Space(4f);
+            GUILayout.Space(Mathf.Round(4f * s));
             GUILayout.Label($"Pedido de la Corona: {resName} ({order.Delivered}/{order.Wanted}, quedan {daysLeft} {(daysLeft == 1 ? "día" : "días")})", pauseBodyStyle);
         }
-        GUILayout.Space(4f);
+        GUILayout.Space(Mathf.Round(4f * s));
         GUILayout.Label(guild.Debt > 0
             ? $"Préstamo: deuda pendiente de {Currency.Format(guild.Debt)} (la Corona retiene hasta un 25 % de los pagos hasta saldarla)"
             : $"Préstamo disponible: {Currency.Format(guild.Loan)} (interés {guild.LoanInterest} %, deuda total {Currency.Format(guild.DebtPerLoan)})", pauseBodyStyle);
 
-        GUILayout.Space(12f);
+        GUILayout.Space(Mathf.Round(12f * s));
         GUILayout.BeginHorizontal();
-        if (guild.SaleValue > 0 && GUILayout.Button("Vender recursos a la Corona", GUILayout.Height(BossButtonHeight)))
+        if (guild.SaleValue > 0 && GUILayout.Button("Vender recursos a la Corona", UiTheme.Button, GUILayout.Height(btnH)))
             SellResourcesToCrown();
-        if (GUILayout.Button("Pedir préstamo", GUILayout.Height(BossButtonHeight)))
+        if (GUILayout.Button("Pedir préstamo", UiTheme.Button, GUILayout.Height(btnH)))
             RequestLoanFromCrown();
         GUILayout.EndHorizontal();
 
         if (guild.StockUnits > 0 && guild.SaleValue <= 0)
         {
-            GUILayout.Space(4f);
+            GUILayout.Space(Mathf.Round(4f * s));
             GUILayout.Label("El stock actual está reservado para las vitrinas.", pauseBodyStyle);
         }
 
-        GUILayout.Space(12f);
+        GUILayout.Space(Mathf.Round(12f * s));
         GUILayout.Label("Compra de armas", pauseHeadingStyle);
-        GUILayout.Space(4f);
+        GUILayout.Space(Mathf.Round(4f * s));
         GUILayout.Label($"El gremio compra armas al {guild.WeaponBuyShare} % del valor, desde {DisplayText.Of(guild.WeaponBuyMinRarity)}", pauseBodyStyle);
         GUILayout.Label($"Legendarias y míticas: {(guild.BuyTopWeapons ? "sí" : "no")}", pauseBodyStyle);
-        GUILayout.Space(4f);
+        GUILayout.Space(Mathf.Round(4f * s));
         GUILayout.BeginHorizontal();
-        if (GUILayout.Button("−", GUILayout.Width(BossSmallButtonWidth), GUILayout.Height(BossButtonHeight)))
+        if (GUILayout.Button("−", UiTheme.Button, GUILayout.Width(smallW), GUILayout.Height(btnH)))
             ChangeWeaponBuyShare(-Guild.WeaponBuyShareStep);
-        if (GUILayout.Button("+", GUILayout.Width(BossSmallButtonWidth), GUILayout.Height(BossButtonHeight)))
+        if (GUILayout.Button("+", UiTheme.Button, GUILayout.Width(smallW), GUILayout.Height(btnH)))
             ChangeWeaponBuyShare(Guild.WeaponBuyShareStep);
-        if (GUILayout.Button("◀", GUILayout.Width(BossSmallButtonWidth), GUILayout.Height(BossButtonHeight)))
+        if (GUILayout.Button("◀", UiTheme.Button, GUILayout.Width(smallW), GUILayout.Height(btnH)))
             ChangeWeaponBuyMinRarity(-1);
-        if (GUILayout.Button("▶", GUILayout.Width(BossSmallButtonWidth), GUILayout.Height(BossButtonHeight)))
+        if (GUILayout.Button("▶", UiTheme.Button, GUILayout.Width(smallW), GUILayout.Height(btnH)))
             ChangeWeaponBuyMinRarity(1);
-        if (GUILayout.Button("Comprar legendarias y míticas", GUILayout.Height(BossButtonHeight)))
+        if (GUILayout.Button("Comprar legendarias y míticas", UiTheme.Button, GUILayout.Height(btnH)))
         {
             guild.BuyTopWeapons = !guild.BuyTopWeapons;
             Log($"Comprar armas legendarias y míticas: {(guild.BuyTopWeapons ? "sí" : "no")}", LogTab.Sales);
             Save();
         }
         GUILayout.EndHorizontal();
-        GUILayout.Space(4f);
+        GUILayout.Space(Mathf.Round(4f * s));
         GUILayout.Label($"Hoy al mercader: {guild.WeaponsToMerchantToday} armas, {Currency.Format(guild.WeaponMerchantPaidToday)}", pauseBodyStyle);
         GUILayout.FlexibleSpace();
         GUILayout.EndVertical();
@@ -311,65 +350,68 @@ public partial class GuildBootstrap
 
     void DrawBossGuildTab()
     {
+        float s = UiTheme.Scale;
+        float btnH = Mathf.Round(BossButtonHeight * s);
+
         GUILayout.BeginVertical(GUILayout.ExpandHeight(true));
         GUILayout.Label($"Rango {guild.Rank} · reputación {guild.Reputation}"
             + (guild.Rank < Rank.S
                 ? $"/{guild.NextRankReputation} (faltan {Math.Max(0, guild.NextRankReputation - guild.Reputation)} para {guild.Rank + 1})"
                 : " (rango máximo)")
             + $" · mazmorras hasta {guild.MaxDungeonRank}", pauseBodyStyle);
-        GUILayout.Space(4f);
+        GUILayout.Space(Mathf.Round(4f * s));
 
         GUILayout.Label(CalendarLine(), bossCalendarStyle);
-        GUILayout.Space(4f);
+        GUILayout.Space(Mathf.Round(4f * s));
 
         int night = guild.OpenNightContracts;
         GUILayout.Label($"Contratos abiertos: {guild.OpenContracts}"
             + (night == 0 ? "" : $", {night} nocturnos" + (guild.IsNight ? "" : $" (desde las {Guild.PhaseHours[(int)DayPhase.Night]}:00)")), pauseBodyStyle);
-        GUILayout.Space(4f);
+        GUILayout.Space(Mathf.Round(4f * s));
 
         GUILayout.Label($"Cupo: {guild.Adventurers.Count}/{guild.Capacity}   Tasación: {guild.Precision:P0}   Margen Corona: {guild.Commission:P0}   Recompensas: x{guild.RewardMultiplier:0.0}", pauseBodyStyle);
-        GUILayout.Space(8f);
+        GUILayout.Space(Mathf.Round(8f * s));
 
         GUILayout.Label(guild.ReceptionistHired
             ? $"Recepcionista: contratada · política {PolicyNames[(int)guild.Policy]} ({Currency.Format(Guild.ReceptionistWage)}/día)"
             : $"Recepcionista: sin contratar ({Currency.Format(Guild.ReceptionistWage)}/día)", pauseBodyStyle);
-        GUILayout.Space(4f);
+        GUILayout.Space(Mathf.Round(4f * s));
         GUILayout.BeginHorizontal();
-        if (GUILayout.Button(guild.ReceptionistHired ? "Despedir recepcionista" : "Contratar recepcionista", GUILayout.Height(BossButtonHeight)))
+        if (GUILayout.Button(guild.ReceptionistHired ? "Despedir recepcionista" : "Contratar recepcionista", UiTheme.Button, GUILayout.Height(btnH)))
             ToggleReceptionist();
         if (guild.BuiltCount(Building.ShopCounter) > 0)
         {
             string shopkeeperLabel = guild.ShopkeeperHired
                 ? "Despedir tendero"
                 : $"Contratar tendero ({Guild.ShopkeeperWage} c por día)";
-            if (GUILayout.Button(shopkeeperLabel, GUILayout.Height(BossButtonHeight)))
+            if (GUILayout.Button(shopkeeperLabel, UiTheme.Button, GUILayout.Height(btnH)))
                 ToggleShopkeeper();
         }
         GUILayout.EndHorizontal();
 
-        GUILayout.Space(12f);
+        GUILayout.Space(Mathf.Round(12f * s));
         GUILayout.Label("Paneles del gremio", pauseHeadingStyle);
-        GUILayout.Space(4f);
+        GUILayout.Space(Mathf.Round(4f * s));
         GUILayout.BeginHorizontal();
-        if (GUILayout.Button("Partes (L)", GUILayout.Height(BossButtonHeight)))
+        if (GUILayout.Button("Partes (L)", UiTheme.Button, GUILayout.Height(btnH)))
         {
             CloseBossMenu();
             showReports = true;
             showWall = showTown = false;
         }
-        if (GUILayout.Button("Muro (M)", GUILayout.Height(BossButtonHeight)))
+        if (GUILayout.Button("Muro (M)", UiTheme.Button, GUILayout.Height(btnH)))
         {
             CloseBossMenu();
             showWall = true;
             showReports = showTown = false;
         }
-        if (GUILayout.Button("Poblado (I)", GUILayout.Height(BossButtonHeight)))
+        if (GUILayout.Button("Poblado (I)", UiTheme.Button, GUILayout.Height(btnH)))
         {
             CloseBossMenu();
             showTown = true;
             showReports = showWall = false;
         }
-        if (GUILayout.Button("Salir en persona (O)", GUILayout.Height(BossButtonHeight)))
+        if (GUILayout.Button("Salir en persona (O)", UiTheme.Button, GUILayout.Height(btnH)))
         {
             CloseBossMenu();
             OpenOutingPanel();
@@ -382,36 +424,41 @@ public partial class GuildBootstrap
 
     void DrawBossTownTab()
     {
+        float s = UiTheme.Scale;
+        float btnH = Mathf.Round(BossButtonHeight * s);
+        float smallW = Mathf.Round(BossSmallButtonWidth * s);
+        float useW = Mathf.Round(StorageUseButtonWidth * s);
+
         GUILayout.BeginVertical(GUILayout.ExpandHeight(true));
 
         GUILayout.BeginHorizontal();
         GUILayout.Label($"Precio de la parcela: {Currency.Format(guild.PlotPrice)}", pauseBodyStyle, GUILayout.ExpandWidth(false));
-        GUILayout.Space(8f);
-        if (GUILayout.Button("−", GUILayout.Width(BossSmallButtonWidth), GUILayout.Height(BossButtonHeight)))
+        GUILayout.Space(Mathf.Round(8f * s));
+        if (GUILayout.Button("−", UiTheme.Button, GUILayout.Width(smallW), GUILayout.Height(btnH)))
             ChangePlotPrice(-1);
-        if (GUILayout.Button("+", GUILayout.Width(BossSmallButtonWidth), GUILayout.Height(BossButtonHeight)))
+        if (GUILayout.Button("+", UiTheme.Button, GUILayout.Width(smallW), GUILayout.Height(btnH)))
             ChangePlotPrice(1);
         GUILayout.FlexibleSpace();
         GUILayout.EndHorizontal();
-        GUILayout.Space(2f);
+        GUILayout.Space(Mathf.Round(2f * s));
         GUILayout.Label($"Barrios: {DisplayText.Of(District.Noble)} {Currency.Format(guild.PriceFor(TownTuning.NoblePriceFactor))} · "
             + $"{DisplayText.Of(District.Middle)} {Currency.Format(guild.PriceFor(TownTuning.MiddlePriceFactor))} · "
             + $"{DisplayText.Of(District.Outer)} {Currency.Format(guild.PriceFor(TownTuning.OuterPriceFactor))}", pauseBodyStyle);
 
-        GUILayout.Space(10f);
+        GUILayout.Space(Mathf.Round(10f * s));
         GUILayout.BeginHorizontal();
         GUILayout.Label($"Compra de recursos a los aventureros: {guild.BuyShare} % del precio de la Corona", pauseBodyStyle, GUILayout.ExpandWidth(false));
-        GUILayout.Space(8f);
-        if (GUILayout.Button("−", GUILayout.Width(BossSmallButtonWidth), GUILayout.Height(BossButtonHeight)))
+        GUILayout.Space(Mathf.Round(8f * s));
+        if (GUILayout.Button("−", UiTheme.Button, GUILayout.Width(smallW), GUILayout.Height(btnH)))
             ChangeBuyShare(-1);
-        if (GUILayout.Button("+", GUILayout.Width(BossSmallButtonWidth), GUILayout.Height(BossButtonHeight)))
+        if (GUILayout.Button("+", UiTheme.Button, GUILayout.Width(smallW), GUILayout.Height(btnH)))
             ChangeBuyShare(1);
         GUILayout.FlexibleSpace();
         GUILayout.EndHorizontal();
 
-        GUILayout.Space(10f);
+        GUILayout.Space(Mathf.Round(10f * s));
         GUILayout.Label("Recursos", pauseHeadingStyle);
-        GUILayout.Space(4f);
+        GUILayout.Space(Mathf.Round(4f * s));
 
         var rows = ResourceRows();
         bossTownScroll = GUILayout.BeginScrollView(bossTownScroll, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
@@ -431,7 +478,7 @@ public partial class GuildBootstrap
                 GUILayout.BeginHorizontal();
                 string shopSuffix = inShop > 0 ? $" (+{inShop} en vitrina)" : "";
                 GUILayout.Label($"{Capital(r.Units)} · ×{units}{shopSuffix} · {Currency.Format(price)} c/u", pauseBodyStyle, GUILayout.ExpandWidth(true));
-                if (GUILayout.Button(UseNames[(int)use], GUILayout.Width(StorageUseButtonWidth), GUILayout.Height(BossButtonHeight)))
+                if (GUILayout.Button(UseNames[(int)use], UiTheme.Button, GUILayout.Width(useW), GUILayout.Height(btnH)))
                 {
                     var next = (ResourceUse)(((int)use + 1) % UseNames.Length);
                     guild.SetUse(r.Id, next);
@@ -439,7 +486,7 @@ public partial class GuildBootstrap
                     Save();
                 }
                 GUILayout.EndHorizontal();
-                GUILayout.Space(4f);
+                GUILayout.Space(Mathf.Round(4f * s));
             }
         }
         GUILayout.EndScrollView();

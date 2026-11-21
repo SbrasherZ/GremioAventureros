@@ -116,19 +116,22 @@ public partial class GuildBootstrap
         string statusLine = isBusiness ? $"Para tienda · {priceText}" : $"Para casa · {priceText}";
         string buttonLabel = isBusiness ? "Cambiar a parcela de casa (E)" : "Cambiar a parcela de tienda (E)";
 
-        float width = Mathf.Min(PlotSignMenuWidth, Screen.width - 40f);
-        float height = Mathf.Min(PlotSignMenuHeight, Screen.height - 40f);
+        float s = UiTheme.Scale;
+        float width = Mathf.Min(Mathf.Round(PlotSignMenuWidth * s), Screen.width - 40f);
+        float height = Mathf.Min(Mathf.Round(PlotSignMenuHeight * s), Screen.height - 40f);
+        float btnH = Mathf.Round(BossButtonHeight * s);
         var area = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
 
         GUILayout.BeginArea(area, pauseBoxStyle);
-        GUILayout.Label($"Parcela {openPlotSign.PlanId + 1} ({DisplayText.Of(openPlotSign.District)})", pauseTitleStyle);
-        GUILayout.Space(6f);
+        GUILayout.Label($"[ Parcela {openPlotSign.PlanId + 1} ({DisplayText.Of(openPlotSign.District)}) ]", pauseTitleStyle);
+        GUILayout.Space(Mathf.Round(6f * s));
         GUILayout.Label(statusLine, pauseHeadingStyle);
-        GUILayout.Space(12f);
-        if (GUILayout.Button(buttonLabel, GUILayout.Height(BossButtonHeight)))
+        GUILayout.Space(Mathf.Round(12f * s));
+        if (GUILayout.Button(buttonLabel, UiTheme.Button, GUILayout.Height(btnH)))
             TogglePlotUse(openPlotSign);
         GUILayout.FlexibleSpace();
         GUILayout.Label("Cerrar (Esc)", pauseBodyStyle);
         GUILayout.EndArea();
+        UiTheme.Corners(area);
     }
 }

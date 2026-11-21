@@ -39,6 +39,9 @@ public static class UiTheme
     static UiStyle lastStyle = (UiStyle)(-1);
     static bool dirty = true;
     static bool builtWithSkin;
+    static int version;
+
+    public static int Version { get { Ensure(); return version; } }
 
     static Palette currentPalette;
     static GUIStyle window;
@@ -86,6 +89,7 @@ public static class UiTheme
     public static void Rebuild()
     {
         dirty = true;
+        version++;
         if (Event.current != null)
             Ensure();
     }
@@ -107,6 +111,7 @@ public static class UiTheme
         lastHeight = screenHeight;
         dirty = false;
         builtWithSkin = inOnGui;
+        version++;
 
         currentPalette = GetPalette(style);
         float s = Scale;

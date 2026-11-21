@@ -134,30 +134,33 @@ public partial class GuildBootstrap
         int level = Mathf.Clamp(dc.Level, 1, Guild.CaseStallsByLevel.Length);
         int cap = Guild.CaseStockByLevel[level - 1];
 
-        float width = Mathf.Min(CaseMenuWidth, Screen.width - 40f);
-        float height = Mathf.Min(CaseMenuHeight, Screen.height - 40f);
+        float s = UiTheme.Scale;
+        float width = Mathf.Min(Mathf.Round(CaseMenuWidth * s), Screen.width - 40f);
+        float height = Mathf.Min(Mathf.Round(CaseMenuHeight * s), Screen.height - 40f);
+        float btnH = Mathf.Round(BossButtonHeight * s);
         var area = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
 
         GUILayout.BeginArea(area, pauseBoxStyle);
-        GUILayout.Label($"Vitrina {openCaseIndex + 1} · nivel {dc.Level}", pauseTitleStyle);
-        GUILayout.Space(4f);
+        GUILayout.Label($"[ Vitrina {openCaseIndex + 1} · nivel {dc.Level} ]", pauseTitleStyle);
+        GUILayout.Space(Mathf.Round(4f * s));
         GUILayout.Label($"{dc.Stalls.Count} puestos, hasta {cap} por puesto", pauseHeadingStyle);
-        GUILayout.Space(8f);
+        GUILayout.Space(Mathf.Round(8f * s));
 
         if (pickerStall >= 0 && pickerStall < dc.Stalls.Count)
             DrawCasePicker(openCaseIndex, pickerStall);
         else
             DrawCaseStalls(openCaseIndex, dc);
 
-        GUILayout.Space(6f);
+        GUILayout.Space(Mathf.Round(6f * s));
         if (dc.Level < Guild.CaseStallsByLevel.Length)
         {
             int nextStalls = Guild.CaseStallsByLevel[dc.Level];
             int nextCap = Guild.CaseStockByLevel[dc.Level];
             int cost = Guild.CaseUpgradeCost(dc.Level);
             bool prevEnabled = GUI.enabled;
-            GUI.enabled = guild.Copper >= cost;
-            if (GUILayout.Button($"Mejorar a nivel {dc.Level + 1}: {nextStalls} puestos de hasta {nextCap} ({Currency.Format(cost)})", GUILayout.Height(BossButtonHeight)))
+            bool canUpgrade = guild.Copper >= cost;
+            GUI.enabled = canUpgrade;
+            if (GUILayout.Button($"Mejorar a nivel {dc.Level + 1}: {nextStalls} puestos de hasta {nextCap} ({Currency.Format(cost)})", canUpgrade ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Height(btnH)))
                 CaseUpgrade(openCaseIndex);
             GUI.enabled = prevEnabled;
         }
@@ -166,17 +169,20 @@ public partial class GuildBootstrap
             GUILayout.Label("Nivel máximo", pauseBodyStyle);
         }
 
-        GUILayout.Space(4f);
+        GUILayout.Space(Mathf.Round(4f * s));
         GUILayout.BeginHorizontal();
         GUILayout.FlexibleSpace();
-        if (GUILayout.Button("Cerrar (Esc)", GUILayout.Height(BossButtonHeight)))
+        if (GUILayout.Button("Cerrar (Esc)", UiTheme.Button, GUILayout.Height(btnH)))
             CloseCaseMenu();
         GUILayout.EndHorizontal();
         GUILayout.EndArea();
+        UiTheme.Corners(area);
     }
 
     void DrawCaseStalls(int caseIndex, DisplayCaseState dc)
     {
+        float s = UiTheme.Scale;
+        float btnH = Mathf.Round(BossButtonHeight * s);
         caseMenuScroll = GUILayout.BeginScrollView(caseMenuScroll, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
         for (int i = 0; i < dc.Stalls.Count; i++)
         {
@@ -190,30 +196,32 @@ public partial class GuildBootstrap
             GUILayout.Label($"{i + 1}. {resourceLabel} · {stall.Units}/{stall.Target} · tu precio {Currency.Format(stall.Price)}{marketSuffix}", pauseBodyStyle);
 
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button(hasResource ? "Cambiar" : "Elegir", GUILayout.Height(BossButtonHeight)))
+            if (GUILayout.Button(hasResource ? "Cambiar" : "Elegir", UiTheme.Button, GUILayout.Height(btnH)))
             {
                 pickerStall = i;
                 casePickerScroll = Vector2.zero;
             }
             if (hasResource)
             {
-                if (GUILayout.Button("Cantidad −", GUILayout.Height(BossButtonHeight))) CaseTarget(caseIndex, i, -1);
-                if (GUILayout.Button("Cantidad +", GUILayout.Height(BossButtonHeight))) CaseTarget(caseIndex, i, 1);
-                if (GUILayout.Button("Precio −", GUILayout.Height(BossButtonHeight))) CasePrice(caseIndex, i, -1);
-                if (GUILayout.Button("Precio +", GUILayout.Height(BossButtonHeight))) CasePrice(caseIndex, i, 1);
-                if (GUILayout.Button("Quitar", GUILayout.Height(BossButtonHeight))) CaseClear(caseIndex, i);
+                if (GUILayout.Button("Cantidad −", UiTheme.Button, GUILayout.Height(btnH))) CaseTarget(caseIndex, i, -1);
+                if (GUILayout.Button("Cantidad +", UiTheme.Button, GUILayout.Height(btnH))) CaseTarget(caseIndex, i, 1);
+                if (GUILayout.Button("Precio −", UiTheme.Button, GUILayout.Height(btnH))) CasePrice(caseIndex, i, -1);
+                if (GUILayout.Button("Precio +", UiTheme.Button, GUILayout.Height(btnH))) CasePrice(caseIndex, i, 1);
+                if (GUILayout.Button("Quitar", UiTheme.Button, GUILayout.Height(btnH))) CaseClear(caseIndex, i);
             }
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
-            GUILayout.Space(6f);
+            GUILayout.Space(Mathf.Round(6f * s));
         }
         GUILayout.EndScrollView();
     }
 
     void DrawCasePicker(int caseIndex, int stallIndex)
     {
+        float s = UiTheme.Scale;
+        float btnH = Mathf.Round(BossButtonHeight * s);
         GUILayout.Label($"Elegir recurso para el puesto {stallIndex + 1}", pauseHeadingStyle);
-        GUILayout.Space(4f);
+        GUILayout.Space(Mathf.Round(4f * s));
         casePickerScroll = GUILayout.BeginScrollView(casePickerScroll, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
         bool any = false;
         if (narrative?.Resources != null)
@@ -222,19 +230,19 @@ public partial class GuildBootstrap
             {
                 if (r == null || !guild.Stock.TryGetValue(r.Id, out int units) || units <= 0) continue;
                 any = true;
-                if (GUILayout.Button($"{Capital(r.Units)} ×{units} · mercado {Currency.Format(guild.PriceToday(r))}", GUILayout.Height(BossButtonHeight)))
+                if (GUILayout.Button($"{Capital(r.Units)} ×{units} · mercado {Currency.Format(guild.PriceToday(r))}", UiTheme.Button, GUILayout.Height(btnH)))
                 {
                     CaseChoose(caseIndex, stallIndex, r.Id);
                     pickerStall = -1;
                 }
-                GUILayout.Space(2f);
+                GUILayout.Space(Mathf.Round(2f * s));
             }
         }
         if (!any)
             GUILayout.Label("No hay recursos en el almacén.", pauseBodyStyle);
         GUILayout.EndScrollView();
-        GUILayout.Space(4f);
-        if (GUILayout.Button("Cancelar", GUILayout.Height(BossButtonHeight)))
+        GUILayout.Space(Mathf.Round(4f * s));
+        if (GUILayout.Button("Cancelar", UiTheme.Button, GUILayout.Height(btnH)))
             pickerStall = -1;
     }
 

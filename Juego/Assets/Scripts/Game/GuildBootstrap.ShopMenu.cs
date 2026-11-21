@@ -92,18 +92,21 @@ public partial class GuildBootstrap
         }
         EnsureBossMenuStyles();
 
-        float width = Mathf.Min(ShopMenuWidth, Screen.width - 40f);
-        float height = Mathf.Min(ShopMenuHeight, Screen.height - 40f);
+        float s = UiTheme.Scale;
+        float width = Mathf.Min(Mathf.Round(ShopMenuWidth * s), Screen.width - 40f);
+        float height = Mathf.Min(Mathf.Round(ShopMenuHeight * s), Screen.height - 40f);
+        float btnH = Mathf.Round(BossButtonHeight * s);
+        float closeW = Mathf.Round(BossCloseButtonWidth * s);
         var area = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
 
         GUILayout.BeginArea(area, pauseBoxStyle);
-        GUILayout.Label($"Tienda de {openShop.Owner.Name}", pauseTitleStyle);
-        GUILayout.Space(6f);
+        GUILayout.Label($"[ Tienda de {openShop.Owner.Name} ]", pauseTitleStyle);
+        GUILayout.Space(Mathf.Round(6f * s));
         // The shop's own storage is private: only what it puts on sale shows. The line is the guild's, where purchases go.
         GUILayout.Label($"Caja del gremio: {Currency.Format(guild.Copper)} · almacén del gremio: {guild.StockUnits}/{Guild.StockCapacity}", pauseHeadingStyle);
         if (guild.StockUnits >= Guild.StockCapacity)
             GUILayout.Label("El almacén del gremio está lleno: vendé a la Corona (C en el mostrador) para poder comprar.", pauseBodyStyle);
-        GUILayout.Space(8f);
+        GUILayout.Space(Mathf.Round(8f * s));
 
         var items = new List<(Resource res, int units)>();
         if (guild.Story != null)
@@ -129,28 +132,33 @@ public partial class GuildBootstrap
                 DrawShopBuyButton(openShop, r, 1, units, unitPrice);
                 DrawShopBuyButton(openShop, r, 5, units, unitPrice);
                 GUILayout.EndHorizontal();
-                GUILayout.Space(4f);
+                GUILayout.Space(Mathf.Round(4f * s));
             }
             GUILayout.EndScrollView();
         }
 
-        GUILayout.Space(6f);
+        GUILayout.Space(Mathf.Round(6f * s));
         GUILayout.BeginHorizontal();
-        GUILayout.Label("E o Esc: cerrar", pauseBodyStyle);
+        DrawCloseKeyHint();
         GUILayout.FlexibleSpace();
-        if (GUILayout.Button("Cerrar", GUILayout.Width(BossCloseButtonWidth), GUILayout.Height(BossButtonHeight)))
+        if (GUILayout.Button("Cerrar", UiTheme.Button, GUILayout.Width(closeW), GUILayout.Height(btnH)))
             CloseShopMenu();
         GUILayout.EndHorizontal();
         GUILayout.EndArea();
+        UiTheme.Corners(area);
     }
 
     void DrawShopBuyButton(Home shop, Resource r, int n, int unitsInStock, int unitPrice)
     {
+        float s = UiTheme.Scale;
+        float buyW = Mathf.Round(ShopBuyButtonWidth * s);
+        float btnH = Mathf.Round(BossButtonHeight * s);
         bool prevEnabled = GUI.enabled;
-        GUI.enabled = unitsInStock >= n
+        bool canBuy = unitsInStock >= n
             && (long)unitPrice * n <= guild.Copper
             && guild.StockUnits + n <= Guild.StockCapacity;
-        if (GUILayout.Button($"Comprar {n}", GUILayout.Width(ShopBuyButtonWidth), GUILayout.Height(BossButtonHeight)))
+        GUI.enabled = canBuy;
+        if (GUILayout.Button($"Comprar {n}", canBuy ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Width(buyW), GUILayout.Height(btnH)))
             BuyFromShop(shop, r, n);
         GUI.enabled = prevEnabled;
     }

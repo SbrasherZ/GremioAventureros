@@ -305,8 +305,23 @@ public partial class GuildBootstrap
         mapActiveMarkerStyle.normal.textColor = mapActiveMarkerStyle.hover.textColor = mapActiveMarkerStyle.active.textColor = ink;
     }
 
-    static void DrawMapLine(Vector2 a, Vector2 b, Texture2D tex, float thickness)
+    static Vector2 ClipRayFromRectCenter(Rect rect, Vector2 target)
     {
+        Vector2 center = rect.center;
+        Vector2 dir = target - center;
+        if (dir.sqrMagnitude < 1e-4f) return center;
+        float halfW = rect.width * 0.5f;
+        float halfH = rect.height * 0.5f;
+        float tx = Mathf.Abs(dir.x) > 1e-5f ? halfW / Mathf.Abs(dir.x) : float.PositiveInfinity;
+        float ty = Mathf.Abs(dir.y) > 1e-5f ? halfH / Mathf.Abs(dir.y) : float.PositiveInfinity;
+        float t = Mathf.Min(1f, Mathf.Min(tx, ty));
+        return center + dir * t;
+    }
+
+    static void DrawMapLine(Rect boxA, Rect boxB, Texture2D tex, float thickness)
+    {
+        Vector2 a = ClipRayFromRectCenter(boxA, boxB.center);
+        Vector2 b = ClipRayFromRectCenter(boxB, boxA.center);
         Vector2 diff = b - a;
         float len = diff.magnitude;
         if (len < 1f) return;
@@ -343,7 +358,7 @@ public partial class GuildBootstrap
         var nearbyForest = destinations[2];
 
         GUILayout.BeginArea(new Rect(inner.x + 24f, inner.y + 18f, inner.width - 48f, inner.height - 36f));
-        GUILayout.Label("Destinos", mapTitleStyle, GUILayout.Height(36f));
+        GUILayout.Label("[ Destinos ]", mapTitleStyle, GUILayout.Height(36f));
         GUILayout.Space(8f);
 
         // Drawn map area with the town at the centre and the three destinations around it.
@@ -357,17 +372,21 @@ public partial class GuildBootstrap
         Vector2 townPos = new Vector2(canvas.x + canvas.width * 0.80f, canvas.y + canvas.height * 0.30f);
         Vector2 forestPos = new Vector2(canvas.x + canvas.width * 0.77f, canvas.y + canvas.height * 0.76f);
 
-        DrawMapLine(centre, dungeonPos, road, 4f);
-        DrawMapLine(centre, townPos, road, 2f);
-        DrawMapLine(centre, forestPos, road, 2f);
+        Rect guildTownRect = new Rect(centre.x - 75f, centre.y - 20f, 150f, 40f);
+        Rect dungeonMarker = new Rect(dungeonPos.x - 115f, dungeonPos.y - 30f, 230f, 60f);
+        Rect townMarker = new Rect(townPos.x - 95f, townPos.y - 24f, 190f, 48f);
+        Rect forestMarker = new Rect(forestPos.x - 95f, forestPos.y - 24f, 190f, 48f);
 
-        GUI.Box(new Rect(centre.x - 75f, centre.y - 20f, 150f, 40f), "Pueblo del Gremio", mapTownStyle);
+        DrawMapLine(guildTownRect, dungeonMarker, road, 4f);
+        DrawMapLine(guildTownRect, townMarker, road, 2f);
+        DrawMapLine(guildTownRect, forestMarker, road, 2f);
+
+        GUI.Box(guildTownRect, "Pueblo del Gremio", mapTownStyle);
 
         Color prevBg = GUI.backgroundColor;
         Color prevContent = GUI.contentColor;
 
         // The prepared dungeon is a bright button you can click to leave; tinting the dark box skin made it look as grey as the locked places.
-        var dungeonMarker = new Rect(dungeonPos.x - 115f, dungeonPos.y - 30f, 230f, 60f);
         if (dungeon.Available)
         {
             if (GUI.Button(dungeonMarker, $"{dungeon.Title}\n(Rango {PreparedOuting.Mission.Rank}) · clic para partir", mapActiveMarkerStyle))
@@ -381,8 +400,8 @@ public partial class GuildBootstrap
 
         GUI.backgroundColor = new Color(0.72f, 0.69f, 0.63f);
         GUI.contentColor = new Color(0.35f, 0.32f, 0.28f);
-        GUI.Box(new Rect(townPos.x - 95f, townPos.y - 24f, 190f, 48f), "Otro pueblo\nPróximamente", mapMarkerStyle);
-        GUI.Box(new Rect(forestPos.x - 95f, forestPos.y - 24f, 190f, 48f), "Bosque cercano\nPróximamente", mapMarkerStyle);
+        GUI.Box(townMarker, "Otro pueblo\nPróximamente", mapMarkerStyle);
+        GUI.Box(forestMarker, "Bosque cercano\nPróximamente", mapMarkerStyle);
         GUI.backgroundColor = prevBg;
         GUI.contentColor = prevContent;
 

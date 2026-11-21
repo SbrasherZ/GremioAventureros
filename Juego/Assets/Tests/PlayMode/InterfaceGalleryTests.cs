@@ -47,7 +47,7 @@ public class InterfaceGalleryTests : GuildSceneFixture
                 Call("OpenPauseMenu"); SetEnum("pausePage", page);
                 yield return Shot(p + $"10_pausa_{page}"); Shut();
             }
-            Call("OpenBossMenu"); yield return Shot(p + "11_menu_jefe"); Shut();
+            Call("OpenBossMenu"); yield return Shot(p + "11_menu_jefe"); SetEnum("bossTab", 3); yield return Shot(p + "11b_oficina_pueblo"); SetEnum("bossTab", 0); Shut();
             Call("OpenStorageMenu"); yield return Shot(p + "12_almacen"); Shut();
             Call("OpenDestinationMap"); yield return Shot(p + "13_mapa_destinos"); Shut();
 
