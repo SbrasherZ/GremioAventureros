@@ -50,7 +50,6 @@ public partial class GuildBootstrap
                 "E: abrir solicitud de grupo (en el mostrador)",
                 "Q: rechazar grupo (en el mostrador)",
                 "C: vender recursos a la Corona (en el mostrador)",
-                "P: pedir préstamo (en el mostrador)",
                 "H: cambiar política de la recepcionista",
                 "J: contratar o despedir recepcionista",
             },

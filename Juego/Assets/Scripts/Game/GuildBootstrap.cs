@@ -489,7 +489,7 @@ public partial class GuildBootstrap : MonoBehaviour
         TownKeys(keyboard);
         if (keyboard.bKey.wasPressedThisFrame) SetBuildMode(!building);
         if (building) Build(keyboard, mouse);
-        if (AtCounter) Serve(keyboard); // also in build mode: its keys (1-4, R, click, B) do not overlap E/Q/P/C
+        if (AtCounter) Serve(keyboard); // also in build mode: its keys (1-4, R, click, B) do not overlap E/Q/C
         UpdateNpcSheet(keyboard);
     }
 
@@ -541,6 +541,17 @@ public partial class GuildBootstrap : MonoBehaviour
         Save();
     }
 
+    // The action window for a fixed spot shows only while the Boss looks roughly toward it, not merely stands near it.
+    bool Facing(Vector3 spot)
+    {
+        if (!cam) return true;
+        Vector3 to = spot - player.transform.position, look = cam.forward;
+        to.y = look.y = 0f;
+        return to.sqrMagnitude < 0.01f || Vector3.Angle(look, to) <= ActionFacingAngle;
+    }
+
+    const float ActionFacingAngle = 60f;
+
     void RequestLoanFromCrown()
     {
         if (guild.TakeLoan()) { Log($"La Corona prestó {Currency.Format(guild.Loan)}; se deben {Currency.Format(guild.Debt)}"); Save(); }
@@ -551,7 +562,6 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         // The stock, at today's prices (the I panel shows them), except what is kept for the display cases.
         if (keyboard.cKey.wasPressedThisFrame && guild.SaleValue > 0) SellResourcesToCrown();
-        else if (keyboard.pKey.wasPressedThisFrame) RequestLoanFromCrown();
 
         if (partyClosed)
         {
@@ -1430,13 +1440,13 @@ public partial class GuildBootstrap : MonoBehaviour
         noteBoxStyle = new GUIStyle(GUI.skin.box) { padding = new RectOffset(18, 18, 14, 14) };
         noteBoxStyle.normal.background = SolidTex(ref noteBoxTex, new Color(0.94f, 0.89f, 0.77f, 0.98f));
         noteTitleStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 18, fontStyle = FontStyle.Bold, wordWrap = true };
-        noteTitleStyle.normal.textColor = ink;
+        noteTitleStyle.normal.textColor = noteTitleStyle.hover.textColor = noteTitleStyle.active.textColor = noteTitleStyle.focused.textColor = ink; // the skin's light hover colour made the text vanish on parchment
         noteHeadingStyle = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, wordWrap = true };
-        noteHeadingStyle.normal.textColor = ink;
+        noteHeadingStyle.normal.textColor = noteHeadingStyle.hover.textColor = noteHeadingStyle.active.textColor = noteHeadingStyle.focused.textColor = ink; // the skin's light hover colour made the text vanish on parchment
         noteTextStyle = new GUIStyle(GUI.skin.label) { wordWrap = true };
-        noteTextStyle.normal.textColor = ink;
+        noteTextStyle.normal.textColor = noteTextStyle.hover.textColor = noteTextStyle.active.textColor = noteTextStyle.focused.textColor = ink; // the skin's light hover colour made the text vanish on parchment
         noteHintStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 11, wordWrap = true };
-        noteHintStyle.normal.textColor = mutedInk;
+        noteHintStyle.normal.textColor = noteHintStyle.hover.textColor = noteHintStyle.active.textColor = noteHintStyle.focused.textColor = mutedInk; // the skin's light hover colour made the text vanish on parchment
         noteButtonStyle = new GUIStyle(GUI.skin.button) { fontStyle = FontStyle.Bold, padding = new RectOffset(10, 10, 6, 6) };
         noteButtonStyle.normal.background = SolidTex(ref noteButtonTex, new Color(0.84f, 0.75f, 0.58f, 1f));
         noteButtonStyle.hover.background = SolidTex(ref noteButtonHoverTex, new Color(0.77f, 0.66f, 0.48f, 1f));
@@ -1719,7 +1729,7 @@ public partial class GuildBootstrap : MonoBehaviour
             rows.Add((null, "Hablar con la guardia"));
             return true;
         }
-        if (AtCounter)
+        if (AtCounter && Facing(GuildHall.Counter))
         {
             title = "Mostrador";
             if (partyClosed)
@@ -1736,7 +1746,6 @@ public partial class GuildBootstrap : MonoBehaviour
             {
                 if (guild.SaleValue > 0)
                     rows.Add(("C", "Vender recursos a la Corona"));
-                rows.Add(("P", "Pedir préstamo"));
             }
             rows.Add((null, "Tocar la campana"));
             return true;
@@ -1816,7 +1825,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
         if (!ActionTarget(out string title, actionRows)) return;
         float x = Screen.width * 0.5f + 40f * s;
-        float y = Screen.height * 0.5f - 10f * s;
+        float y = Screen.height * 0.5f + 70f * s; // below the crosshair, so it never covers what the Boss looks at
         float width = Mathf.Round(260f * s);
         float minKeyW = Mathf.Round(22f * s);
         float keyGap = Mathf.Round(6f * s);
