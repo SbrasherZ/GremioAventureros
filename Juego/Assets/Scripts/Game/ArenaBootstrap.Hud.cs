@@ -1,17 +1,42 @@
 using System.Collections.Generic;
 using AdventurersGuild.Core;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 // The arena's combat HUD, with OnGUI: health, vigor and statuses bottom left, the wave and experience at the top, a bar over
 // each enemy with its name and modifiers in Spanish, the boss's bar, the controls on the right, and with Tab the numbers.
 public sealed partial class ArenaBootstrap
 {
+    const float MinDrainSpeed = 0.15f;
+    const float DrainGapFactor = 2.5f;
+    const float HealthGreenAbove = 0.50f;
+    const float HealthYellowAbove = 0.20f;
+    const float FloaterLifetime = 1.1f;
+    const float FloaterPopSeconds = 0.15f;
+    const float FloaterStartScale = 1.4f;
+    const float BarShear = -0.25f;
+
+    static readonly Color HealthGreen = new Color(0.18f, 0.75f, 0.44f);
+    static readonly Color HealthYellow = new Color(0.90f, 0.71f, 0.13f);
+    static readonly Color HealthRed = new Color(0.84f, 0.23f, 0.23f);
+    static readonly Color VigorBarColor = new Color(0.25f, 0.65f, 0.25f);
+    static readonly Color ManaBarColor = new Color(0.25f, 0.45f, 0.90f);
+    static readonly Color MagazineBarColor = new Color(0.75f, 0.55f, 0.20f);
+    static readonly Color DebuffBorderColor = new Color(0.84f, 0.23f, 0.23f);
+    static readonly Color PoisonBorderColor = new Color(0.35f, 0.85f, 0.35f);
+    static readonly Color BuffBorderColor = new Color(0.35f, 0.85f, 1.00f);
+
     readonly List<string> notes = new List<string>();
     readonly List<(Vector3 at, string text, Color color, float born)> floaters = new List<(Vector3, string, Color, float)>();
+    readonly Dictionary<string, float> shownBars = new Dictionary<string, float>();
     string banner;
     float bannerUntil, hurtUntil, hurtStrength;
-    GUIStyle small, centred, big, tagStyle, floating;
-    Texture2D eyeHalfTex, eyeOpenTex;
+    int lastSkillKey = -1;
+    float lastSkillKeyUntil;
+    int stylesFontSize = -1;
+    GUIStyle small, centred, big, tagStyle, floating, barLabelStyle, medallionStyle, bossNameStyle, pillTextStyle;
+    Texture2D eyeHalfTex, eyeOpenTex, medallionTex, vignetteTex;
+    Color32 medallionFillCached, medallionRingCached;
 
     public IReadOnlyList<string> Notes => notes;
 
@@ -53,28 +78,50 @@ public sealed partial class ArenaBootstrap
 
     static string KindName(DamageKind k) => k switch { DamageKind.Slash => "corte", DamageKind.Pierce => "perforación", DamageKind.Blunt => "contundente", _ => "mágico" };
 
-    void Floaters() => floaters.RemoveAll(f => Time.unscaledTime - f.born > 1.1f);
+    void Floaters() => floaters.RemoveAll(f => Time.unscaledTime - f.born > FloaterLifetime);
 
     void Styles()
     {
-        if (small != null) return;
-        small = new GUIStyle(GUI.skin.label) { fontSize = 13, wordWrap = true };
-        centred = new GUIStyle(GUI.skin.label) { fontSize = 14, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
-        big = new GUIStyle(GUI.skin.box) { fontSize = 22, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, wordWrap = true };
-        tagStyle = new GUIStyle(GUI.skin.label) { fontSize = 12, alignment = TextAnchor.LowerCenter, fontStyle = FontStyle.Bold };
-        floating = new GUIStyle(GUI.skin.label) { fontSize = 18, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+        int smallFont = UiTheme.SmallFontSize;
+        if (small != null && stylesFontSize == smallFont) return;
+        stylesFontSize = smallFont;
+        float s = UiTheme.Scale;
+
+        small = new GUIStyle(GUI.skin.label) { fontSize = smallFont, wordWrap = true };
+        centred = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(13f * s), alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+        big = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(20f * s), alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, wordWrap = true };
+        tagStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(11f * s), alignment = TextAnchor.LowerCenter, fontStyle = FontStyle.Bold };
+        floating = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(18f * s), alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+        barLabelStyle = new GUIStyle(GUI.skin.label)
+        {
+            fontSize = Mathf.RoundToInt(11f * s),
+            alignment = TextAnchor.MiddleRight,
+            fontStyle = FontStyle.Bold,
+            padding = new RectOffset(Mathf.RoundToInt(4f * s), Mathf.RoundToInt(6f * s), 0, 0)
+        };
+        medallionStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(20f * s), alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+        bossNameStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(15f * s), alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+        pillTextStyle = new GUIStyle(GUI.skin.label)
+        {
+            fontSize = Mathf.RoundToInt(11f * s),
+            alignment = TextAnchor.MiddleCenter,
+            fontStyle = FontStyle.Bold,
+            padding = new RectOffset(Mathf.RoundToInt(5f * s), Mathf.RoundToInt(5f * s), 0, 0)
+        };
     }
 
     void OnGUI()
     {
         if (Player == null) return;
         Styles();
-        float w = Screen.width, h = Screen.height;
+        float w = Screen.width, h = Screen.height, s = UiTheme.Scale;
 
         if (Time.unscaledTime < hurtUntil)
         {
-            GUI.color = new Color(0.8f, 0, 0, hurtStrength * (hurtUntil - Time.unscaledTime) / 0.35f);
-            GUI.DrawTexture(new Rect(0, 0, w, h), Texture2D.whiteTexture);
+            EnsureVignetteTexture();
+            float alpha = hurtStrength * (hurtUntil - Time.unscaledTime) / 0.35f;
+            GUI.color = new Color(0.85f, 0f, 0f, alpha);
+            GUI.DrawTexture(new Rect(0, 0, w, h), vignetteTex, ScaleMode.StretchToFill);
         }
         if (outingState == OutingState.RoomTransition)
         {
@@ -85,19 +132,12 @@ public sealed partial class ArenaBootstrap
         GUI.color = Color.white;
 
         EnemyBars();
-        foreach (var (at, text, color, born) in floaters)
-        {
-            var p = Player.View.WorldToScreenPoint(at + Vector3.up * (Time.unscaledTime - born) * 0.8f);
-            if (p.z <= 0) continue;
-            GUI.color = new Color(0, 0, 0, 0.8f);
-            GUI.Label(new Rect(p.x - 79, h - p.y - 14, 160, 30), text, floating);
-            GUI.color = color;
-            GUI.Label(new Rect(p.x - 80, h - p.y - 15, 160, 30), text, floating);
-        }
+        DrawFloatingNumbers(h, s);
         GUI.color = Color.white;
 
         // Crosshair, awareness indicator, and the charge level beside it.
-        GUI.Label(new Rect(w / 2 - 10, h / 2 - 12, 20, 24), "+", centred);
+        float crossW = Mathf.Round(20f * s), crossH = Mathf.Round(24f * s);
+        GUI.Label(new Rect(w / 2 - crossW * 0.5f, h / 2 - crossH * 0.5f, crossW, crossH), "+", centred);
         AwarenessIndicator(w, h);
         if (Player.Current == ArenaPlayer.Action.Charge)
         {
@@ -111,80 +151,29 @@ public sealed partial class ArenaBootstrap
             if (!Player.Loadout.IsRanged)
                 dots = Player.HeavyArc switch { HeavyArc.Left => "◀ " + dots, HeavyArc.Right => dots + " ▶", HeavyArc.Overhead => "▼ " + dots + " ▼", _ => dots };
             GUI.color = new Color(1f, 0.8f, 0.4f);
-            GUI.Label(new Rect(w / 2 - 80, h / 2 + 14, 160, 22), dots, centred);
+            float dotsW = Mathf.Round(160f * s), dotsH = Mathf.Round(22f * s);
+            GUI.Label(new Rect(w / 2 - dotsW * 0.5f, h / 2 + Mathf.Round(14f * s), dotsW, dotsH), dots, centred);
             GUI.color = Color.white;
         }
 
-        // Health, vigor, statuses.
-        float x = 20, y = h - 110;
-        foreach (Status s in System.Enum.GetValues(typeof(Status)))
-            if (Player.Statuses.Has(s))
-            {
-                string text = $"[{DisplayText.Of(s)} {Player.Statuses.Remaining(s):0.0}s" + (s == Status.Poison ? $" ×{Player.Statuses.Stacks(s)}]" : "]");
-                GUI.color = StatusColor(s);
-                GUI.Label(new Rect(x, y - 24, 220, 22), text, small);
-                x += 160;
-            }
-        foreach (Buff b in System.Enum.GetValues(typeof(Buff)))
-            if (Player.Buffs.Has(b))
-            {
-                GUI.color = new Color(0.55f, 0.85f, 1f);
-                GUI.Label(new Rect(x, y - 24, 220, 22), $"[{DisplayText.Of(b)} {Player.Buffs.Remaining(b):0.0}s]", small);
-                x += 160;
-            }
-        GUI.color = Color.white;
+        DrawPlayerFrame(h, s);
         SkillSlots(w, h);
-        Bar(new Rect(20, h - 100, 320, 22), Player.Health / Player.MaxHealth, new Color(0.75f, 0.12f, 0.1f), $"VIDA  {Player.Health:0}/{Player.MaxHealth:0}" + (Player.GodMode ? "  (invulnerable)" : ""));
-        if (Player.Sneaking)
-        {
-            GUI.color = new Color(0.65f, 0.9f, 1f);
-            GUI.Label(new Rect(350, h - 100, 120, 22), "Sigilo", small);
-            GUI.color = Color.white;
-        }
-        Bar(new Rect(20, h - 72, 320, 18), Player.Vigor.Current / Player.Vigor.Max, new Color(0.25f, 0.65f, 0.25f), $"VIGOR  {Player.Vigor.Current:0}/{Player.Vigor.Max:0}" + (Player.Sprinting ? "  (corriendo)" : ""));
-        var l = Player.Loadout;
-        if (Player.Magazine is Magazine mag)
-        {
-            string bolts = mag.Reloading ? $"RECARGANDO  {mag.ReloadLeft:0.0} s" : $"VIROTES  {mag.Loaded}/{mag.Size}";
-            Bar(new Rect(350, h - 72, 180, 18), mag.Reloading ? 1 - mag.ReloadLeft / mag.ReloadTime : mag.Loaded / (float)mag.Size, new Color(0.75f, 0.55f, 0.2f), bolts);
-        }
-        else if (l.IsMagic || (SkillsAvailable && Player.Skills.Slots.Length > 0 && Player.Skills.Slots[0].Resource == SkillResource.Mana))
-        {
-            Bar(new Rect(350, h - 72, 180, 18), Player.Mana.Current / Player.Mana.Max, new Color(0.25f, 0.45f, 0.9f), $"MANÁ  {Player.Mana.Current:0}/{Player.Mana.Max:0}");
-            if (l.IsMagic && l.SpellBoost > 0) GUI.Label(new Rect(540, h - 72, 420, 22), $"Orbe: hechizos +{l.SpellBoost:0.#} · maná ×{l.RecoveryFactor:0.##}", small);
-        }
-        GUI.Label(new Rect(20, h - 48, 700, 22), $"[{LoadoutIndex + 1}] {LoadoutNames[LoadoutIndex]}: {DisplayText.WeaponName(l.Main)} [{DisplayText.Of(l.Main.Rarity)}]"
-            + (l.Off != null ? $" + {DisplayText.WeaponName(l.Off)} [{DisplayText.Of(l.Off.Rarity)}]" : "") + $"   velocidad {l.Speed:0.00} · equipo {CombatTuning.PlayerBodyKg + l.Weight:0} kg · {DisplayText.Of(l.WeightClass)} · {BuildName}", small);
-        if (ShowNumbers)
-        {
-            var m = l.MainProfile;
-            GUI.Label(new Rect(20, h - 28, 900, 22), $"daño {l.MainDamage:0.#} {KindName(m.Kind)}" + (m.Area > 0 ? $" (área {m.Area:0.#} m)" : "") + $" · alcance {m.Reach:0.#} m"
-                + (l.IsMagic ? $" · básico gratis · cargado {CombatRules.HeavyManaCost(l, 1):0}-{CombatRules.HeavyManaCost(l, CombatTuning.ChargeLevels):0} maná"
-                    : $" · golpe {CombatRules.LightVigorCost(l):0} vigor · pesado {CombatRules.HeavyVigorCost(l, 1):0}-{CombatRules.HeavyVigorCost(l, CombatTuning.ChargeLevels):0}") + $" · guardia {l.Guard.reduction:P0}"
-                + (l.OffProfile is WeaponProfile o && o.Power > 0 ? $" · secundaria {o.Damage * CombatTuning.OffHandShare:0.#}" : ""), small);
-        }
 
         // The room or wave, the haul, the experience, the deaths.
         int alive = 0;
-        bool bossAlive = false;
         foreach (var e in Enemies)
             if (e && e.Alive && !e.Ally)
-            {
                 alive++;
-                if (e.Spec.IsBoss) bossAlive = true;
-            }
+
         if (Duelists != null) DuelHud(w);
         else if (ActiveOuting != null && Cave != null)
         {
             var ch = CurrentCaveChamber();
             string place = ch == null ? "Pasaje" : ch.Secret ? "Cámara secreta" : ch.PlanRoom >= 0 ? DisplayText.Of(ch.Kind) : "Caverna";
-            GUI.Label(new Rect(w / 2 - 360, 8, 720, 24),
-                $"{ActiveOuting.Mission.Name} · {place} · quedan {alive}", centred);
             string weaponsText = OutingHaul.Weapons.Count > 0
                 ? $" · {OutingHaul.Weapons.Count} {(OutingHaul.Weapons.Count == 1 ? "arma" : "armas")}"
                 : "";
-            GUI.Label(new Rect(w / 2 - 260, bossAlive ? 76 : 32, 520, 22),
-                $"Botín: {Currency.Format(OutingHaul.Copper)} · {OutingHaul.TotalResourceUnits} recursos{weaponsText}", centred);
+            DrawTopRightLine($"{ActiveOuting.Mission.Name} · {place} · quedan {alive} · Botín: {Currency.Format(OutingHaul.Copper)} · {OutingHaul.TotalResourceUnits} recursos{weaponsText}", w, s);
 
             var near = outingState == OutingState.RoomActive ? NearestCaveProp() : null;
             if (near != null)
@@ -198,34 +187,24 @@ public sealed partial class ArenaBootstrap
                         : "Mantén E para tomar el núcleo",
                     _ => null,
                 };
-                if (prompt != null)
-                {
-                    GUI.color = new Color(1f, 0.92f, 0.55f);
-                    GUI.Label(new Rect(w / 2 - 220, h / 2 + 40, 440, 26), prompt, centred);
-                    GUI.color = Color.white;
-                }
+                if (prompt != null) DrawInteractPrompt(w, h, s, prompt);
             }
             else if (outingState == OutingState.RoomActive && NearestClosedSecretDoor() >= 0)
             {
                 string prompt = secretHoldTime > 0
                     ? $"Mantén E para abrir el pasaje ({secretHoldTime:0.0}/{CaveTuningGame.SecretOpenSeconds:0.0} s)"
                     : "Mantén E para examinar la roca";
-                GUI.color = new Color(1f, 0.92f, 0.55f);
-                GUI.Label(new Rect(w / 2 - 220, h / 2 + 40, 440, 26), prompt, centred);
-                GUI.color = Color.white;
+                DrawInteractPrompt(w, h, s, prompt);
             }
         }
         else if (ActiveOuting != null && CurrentRoom != null)
         {
             string roomKind = DisplayText.Of(CurrentRoom.Kind);
             string leftText = CurrentRoom.Kind is DungeonRoomKind.Combat or DungeonRoomKind.Boss ? $" · quedan {alive}" : "";
-            GUI.Label(new Rect(w / 2 - 360, 8, 720, 24),
-                $"{ActiveOuting.Mission.Name} · Sala {OutingRoomIndex + 1} de {OutingRoomCount} ({roomKind}){leftText}", centred);
             string weaponsText = OutingHaul.Weapons.Count > 0
                 ? $" · {OutingHaul.Weapons.Count} {(OutingHaul.Weapons.Count == 1 ? "arma" : "armas")}"
                 : "";
-            GUI.Label(new Rect(w / 2 - 260, bossAlive ? 76 : 32, 520, 22),
-                $"Botín: {Currency.Format(OutingHaul.Copper)} · {OutingHaul.TotalResourceUnits} recursos{weaponsText}", centred);
+            DrawTopRightLine($"{ActiveOuting.Mission.Name} · Sala {OutingRoomIndex + 1} de {OutingRoomCount} ({roomKind}){leftText} · Botín: {Currency.Format(OutingHaul.Copper)} · {OutingHaul.TotalResourceUnits} recursos{weaponsText}", w, s);
 
             if (outingState == OutingState.RoomActive && !propUsed && PlayerNearProp())
             {
@@ -238,73 +217,441 @@ public sealed partial class ArenaBootstrap
                         : "Mantén E para tomar el núcleo",
                     _ => null,
                 };
-                if (prompt != null)
-                {
-                    GUI.color = new Color(1f, 0.92f, 0.55f);
-                    GUI.Label(new Rect(w / 2 - 220, h / 2 + 40, 440, 26), prompt, centred);
-                    GUI.color = Color.white;
-                }
+                if (prompt != null) DrawInteractPrompt(w, h, s, prompt);
             }
         }
-        else GUI.Label(new Rect(w / 2 - 300, 8, 600, 24), $"{WaveNames[(int)Wave]}" + (Wave == WaveKind.Mixed ? $" (semilla {WaveSeed})" : "")
-            + $" · quedan {alive} · exp de la oleada +{WaveXp} · total {TotalXp} · caídas {Deaths}", centred);
-        if (ShowNumbers && MindLine() is string mind) GUI.Label(new Rect(20, 40, 700, 22), mind, small);
-        if (Party.Length > 0 && !BuildPanelOpen) PartyHud();
-        if (banner != null && Time.unscaledTime < bannerUntil) GUI.Label(new Rect(w / 2 - 300, h * 0.22f, 600, 56), banner, big);
+        else
+        {
+            string waveLine = $"{WaveNames[(int)Wave]}" + (Wave == WaveKind.Mixed ? $" (semilla {WaveSeed})" : "")
+                + $" · quedan {alive} · exp de la oleada +{WaveXp} · total {TotalXp} · caídas {Deaths}";
+            DrawTopRightLine(waveLine, w, s);
+        }
 
-        // Controls.
-        if (Cave != null)
+        if (ShowNumbers && MindLine() is string mind)
         {
-            GUILayout.BeginArea(new Rect(w - 500, 40, 490, 28), GUI.skin.box);
-            GUILayout.Label("T: antorcha · E: interactuar · Ctrl: sigilo · H: controles · K: abandonar", small);
-            GUILayout.EndArea();
+            GUI.color = UiTheme.TextColor;
+            GUI.Label(new Rect(Mathf.Round(16f * s), Mathf.Round(36f * s), Mathf.Round(680f * s), Mathf.Round(22f * s)), mind, small);
+            GUI.color = Color.white;
         }
-        if (ControlsHelpOpen)
-        {
-            float panelY = Cave != null ? 74f : 40f;
-            GUILayout.BeginArea(new Rect(w - 330, panelY, 320, 525), GUI.skin.box);
-            GUILayout.Label("ARENA DE COMBATE (prototipo)", small);
-            GUILayout.Label("Clic izq.: golpe (clics seguidos: cadena de 3)\nMantener clic izq.: cargar pesado, soltar: golpear\n(cargando, un giro rápido del ratón a un lado o arriba:\nel pesado sale desde ese lado)\n(ballesta de repetición: mantener = ráfaga hasta vaciar el cargador)\nArco y ballesta: clic der. mantenido tensa; tensado, clic izq.\ndispara (mantener: tiro cargado); una flecha por tensada\nClic der. mantenido: guardia (al alzarla: parry a pesados;\nno con arco ni ballesta)\nCon guardia y escudo, clic izq.: golpe de escudo\nEspacio + dirección: paso rápido (solo Espacio: atrás)\nShift mantenido: correr (gasta un poco de vigor)\nCtrl izq. mantenido: sigilo\nWASD y ratón: moverse y mirar", small);
-            GUILayout.Label((SkillsAvailable ? $"1-5: habilidades de {DisplayText.Of(preset ?? AdventurerClass.Warrior)}\n" : "") + "Alt + 1-8: armas (repetir: otra versión)\n1 espada y escudo · 2 dos armas · 3 a dos manos · 4 arco\n5 bastón · 6 ballesta de repetición · 7 varita y orbe\n8 grimorio y orbe\n"
-                + (ActiveOuting != null
-                    ? "E: hoguera / cofre / núcleo / pasaje\nT: antorcha · H: controles\nTab: números\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: abandonar salida (vuelve al tablón)"
-                    : "F1 un slime · F2 tres slimes · F3 goblins\nF4 lobos · F5 mixta · G mixta nueva · F6 jefe · F7 chamán\nR: reiniciar oleada · Tab: números · H: controles\nV: duelo de aventureros (repetir: otro)\nB: Duelo con habilidades (repetir: otro)\nP: aliados\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio"), small);
-            GUILayout.EndArea();
-        }
+        if (Party.Length > 0 && !BuildPanelOpen) PartyHud();
+        if (banner != null && Time.unscaledTime < bannerUntil) DrawBanner(w, h, s);
+
+        DrawControlsAndHints(w, h, s);
         if (BuildPanelOpen) BuildPanel(w, h);
 
-        // The log: the last lines (all of them with the numbers on).
-        int count = ShowNumbers ? notes.Count : Mathf.Min(3, notes.Count);
-        float ly = h - 30 - 18 * count;
-        GUI.color = new Color(1, 1, 1, 0.85f);
-        for (int i = notes.Count - count; i < notes.Count; i++, ly += 18) GUI.Label(new Rect(w - 620, ly, 610, 20), notes[i], small);
+        // The log: only when ShowNumbers is on.
+        if (ShowNumbers && notes.Count > 0)
+        {
+            int count = notes.Count;
+            float lineH = Mathf.Round(17f * s);
+            float logW = Mathf.Round(580f * s);
+            float ly = h - Mathf.Round(42f * s) - lineH * count;
+            GUI.color = new Color(UiTheme.TextColor.r, UiTheme.TextColor.g, UiTheme.TextColor.b, 0.88f);
+            for (int i = 0; i < count; i++, ly += lineH)
+                GUI.Label(new Rect(w - logW - Mathf.Round(12f * s), ly, logW, lineH + 2f), notes[i], small);
+            GUI.color = Color.white;
+        }
+    }
+
+    void DrawInteractPrompt(float w, float h, float s, string prompt)
+    {
+        GUI.color = UiTheme.WarningColor;
+        float pw = Mathf.Round(420f * s), ph = Mathf.Round(24f * s);
+        GUI.Label(new Rect(w / 2 - pw * 0.5f, h / 2 + Mathf.Round(36f * s), pw, ph), prompt, centred);
         GUI.color = Color.white;
     }
 
-    // The skill bar, bottom centre: key, name, and the cooldown left (dimmed while it runs or without the resource it asks).
+    void DrawTopRightLine(string text, float w, float s)
+    {
+        var content = new GUIContent(text);
+        Vector2 textSize = UiTheme.WindowSmall.CalcSize(content);
+        float padH = Mathf.Round(10f * s), padV = Mathf.Round(4f * s);
+        float boxW = Mathf.Min(w * 0.62f, Mathf.Ceil(textSize.x) + padH * 2f);
+        float textH = Mathf.Ceil(UiTheme.WindowSmall.CalcHeight(content, boxW - padH * 2f));
+        float boxH = Mathf.Max(Mathf.Ceil(textSize.y), textH) + padV * 2f;
+        float margin = Mathf.Round(10f * s);
+        var r = new Rect(w - boxW - margin, margin, boxW, boxH);
+        DrawThemedFrame(r, UiTheme.WindowBgColor, UiTheme.BorderColor, 1);
+        GUI.Label(new Rect(r.x + padH, r.y + padV, r.width - padH * 2f, r.height - padV * 2f), content, UiTheme.WindowSmall);
+    }
+
+    void DrawBanner(float w, float h, float s)
+    {
+        var content = new GUIContent(banner);
+        float maxW = Mathf.Min(Mathf.Round(540f * s), w - Mathf.Round(40f * s));
+        Vector2 size = big.CalcSize(content);
+        float padH = Mathf.Round(20f * s), padV = Mathf.Round(10f * s);
+        float boxW = Mathf.Clamp(Mathf.Ceil(size.x) + padH * 2f, Mathf.Round(240f * s), maxW);
+        float innerH = Mathf.Ceil(big.CalcHeight(content, boxW - padH * 2f));
+        float boxH = Mathf.Max(Mathf.Round(44f * s), innerH + padV * 2f);
+        var r = new Rect(w / 2 - boxW * 0.5f, h * 0.20f, boxW, boxH);
+        GUI.Box(r, GUIContent.none, UiTheme.Window);
+        UiTheme.Corners(r);
+        Color prev = GUI.color;
+        GUI.color = UiTheme.TextColor;
+        GUI.Label(new Rect(r.x + padH, r.y + padV, r.width - padH * 2f, r.height - padV * 2f), content, big);
+        GUI.color = prev;
+    }
+
+    void DrawControlsAndHints(float w, float h, float s)
+    {
+        float margin = Mathf.Round(10f * s);
+        float topY = Mathf.Round(42f * s);
+        if (Cave != null)
+        {
+            var caveContent = new GUIContent("T: antorcha · E: interactuar · Ctrl: sigilo · H: controles · K: abandonar");
+            Vector2 cSize = UiTheme.WindowSmall.CalcSize(caveContent);
+            float padH = Mathf.Round(8f * s), padV = Mathf.Round(3f * s);
+            float cw = Mathf.Ceil(cSize.x) + padH * 2f, ch = Mathf.Ceil(cSize.y) + padV * 2f;
+            var cr = new Rect(w - cw - margin, topY, cw, ch);
+            DrawThemedFrame(cr, UiTheme.WindowBgColor, UiTheme.BorderColor, 1);
+            GUI.Label(new Rect(cr.x + padH, cr.y + padV, cr.width - padH * 2f, cr.height - padV * 2f), caveContent, UiTheme.WindowSmall);
+            topY = cr.yMax + Mathf.Round(6f * s);
+        }
+
+        if (ControlsHelpOpen)
+        {
+            float panelW = Mathf.Min(Mathf.Round(310f * s), w - margin * 2f);
+            float innerW = panelW - UiTheme.Window.padding.horizontal;
+            string body1 = "Clic izq.: golpe (clics seguidos: cadena de 3)\nMantener clic izq.: cargar pesado, soltar: golpear\n(cargando, un giro rápido del ratón a un lado o arriba:\nel pesado sale desde ese lado)\n(ballesta de repetición: mantener = ráfaga hasta vaciar el cargador)\nArco y ballesta: clic der. mantenido tensa; tensado, clic izq.\ndispara (mantener: tiro cargado); una flecha por tensada\nClic der. mantenido: guardia (al alzarla: parry a pesados;\nno con arco ni ballesta)\nCon guardia y escudo, clic izq.: golpe de escudo\nEspacio + dirección: paso rápido (solo Espacio: atrás)\nShift mantenido: correr (gasta un poco de vigor)\nCtrl izq. mantenido: sigilo\nWASD y ratón: moverse y mirar";
+            string body2 = (SkillsAvailable ? $"1-5: habilidades de {DisplayText.Of(preset ?? AdventurerClass.Warrior)}\n" : "") + "Alt + 1-8: armas (repetir: otra versión)\n1 espada y escudo · 2 dos armas · 3 a dos manos · 4 arco\n5 bastón · 6 ballesta de repetición · 7 varita y orbe\n8 grimorio y orbe\n"
+                + (ActiveOuting != null
+                    ? "E: hoguera / cofre / núcleo / pasaje\nT: antorcha · H: controles\nTab: números\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: abandonar salida (vuelve al tablón)"
+                    : "F1 un slime · F2 tres slimes · F3 goblins\nF4 lobos · F5 mixta · G mixta nueva · F6 jefe · F7 chamán\nR: reiniciar oleada · Tab: números · H: controles\nV: duelo de aventureros (repetir: otro)\nB: Duelo con habilidades (repetir: otro)\nP: aliados\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio");
+
+            float titleH = UiTheme.WindowTitle.CalcHeight(new GUIContent("[ Controles ]"), innerW);
+            float subH = UiTheme.WindowSmall.CalcHeight(new GUIContent("ARENA DE COMBATE (prototipo)"), innerW);
+            float b1H = UiTheme.WindowSmall.CalcHeight(new GUIContent(body1), innerW);
+            float b2H = UiTheme.WindowSmall.CalcHeight(new GUIContent(body2), innerW);
+            float panelH = Mathf.Min(h - topY - Mathf.Round(36f * s), titleH + subH + b1H + b2H + UiTheme.Window.padding.vertical + Mathf.Round(20f * s));
+
+            var panelRect = new Rect(w - panelW - margin, topY, panelW, panelH);
+            GUILayout.BeginArea(panelRect, UiTheme.Window);
+            GUILayout.Label("[ Controles ]", UiTheme.WindowTitle);
+            GUILayout.Label("ARENA DE COMBATE (prototipo)", UiTheme.WindowSmall);
+            GUILayout.Label(body1, UiTheme.WindowSmall);
+            GUILayout.Label(body2, UiTheme.WindowSmall);
+            GUILayout.EndArea();
+            UiTheme.Corners(panelRect);
+        }
+
+        // Small "H: controles" key hint at bottom right.
+        var keyContent = new GUIContent("H");
+        var lblContent = new GUIContent("controles");
+        Vector2 kSize = UiTheme.KeyCap.CalcSize(keyContent);
+        Vector2 lSize = UiTheme.WindowSmall.CalcSize(lblContent);
+        float keyW = Mathf.Max(Mathf.Round(20f * s), Mathf.Ceil(kSize.x) + 2f);
+        float rowH = Mathf.Max(Mathf.Ceil(kSize.y), Mathf.Ceil(lSize.y));
+        float gap = Mathf.Round(5f * s);
+        float padH2 = Mathf.Round(6f * s), padV2 = Mathf.Round(3f * s);
+        float hintW = keyW + gap + Mathf.Ceil(lSize.x) + padH2 * 2f;
+        float hintH = rowH + padV2 * 2f;
+        var hintRect = new Rect(w - hintW - margin, h - hintH - margin, hintW, hintH);
+        DrawThemedFrame(hintRect, UiTheme.WindowBgColor, UiTheme.BorderColor, 1);
+        GUI.Label(new Rect(hintRect.x + padH2, hintRect.y + padV2, keyW, rowH), keyContent, UiTheme.KeyCap);
+        GUI.Label(new Rect(hintRect.x + padH2 + keyW + gap, hintRect.y + padV2, Mathf.Ceil(lSize.x) + 2f, rowH), lblContent, UiTheme.WindowSmall);
+    }
+
+    void DrawFloatingNumbers(float h, float s)
+    {
+        int baseFont = Mathf.RoundToInt(18f * s);
+        foreach (var (at, text, color, born) in floaters)
+        {
+            float age = Time.unscaledTime - born;
+            if (age < 0 || age > FloaterLifetime) continue;
+            var p = Player.View.WorldToScreenPoint(at + Vector3.up * (age * 0.9f));
+            if (p.z <= 0) continue;
+
+            float popT = Mathf.Clamp01(age / FloaterPopSeconds);
+            float scale = Mathf.Lerp(FloaterStartScale, 1f, popT);
+            float alpha = 1f - Mathf.Clamp01(age / FloaterLifetime);
+            floating.fontSize = Mathf.Max(10, Mathf.RoundToInt(baseFont * scale));
+
+            float fw = Mathf.Round(180f * s), fh = Mathf.Round(36f * s);
+            float sx = p.x - fw * 0.5f, sy = h - p.y - fh * 0.5f;
+            GUI.color = new Color(0f, 0f, 0f, 0.85f * alpha);
+            GUI.Label(new Rect(sx + 1f, sy + 1f, fw, fh), text, floating);
+            GUI.color = new Color(color.r, color.g, color.b, color.a * alpha);
+            GUI.Label(new Rect(sx, sy, fw, fh), text, floating);
+        }
+        floating.fontSize = baseFont;
+    }
+
+    void DrawPlayerFrame(float h, float s)
+    {
+        EnsureMedallionTexture();
+        AdventurerClass playerClass = preset ?? AdventurerClass.Warrior;
+        string className = DisplayText.Of(playerClass);
+        string glyph = ClassGlyph(playerClass);
+
+        float marginX = Mathf.Round(14f * s);
+        float medalSize = Mathf.Round(52f * s);
+        float nvH = Mathf.Round(15f * s);
+        float tagsH = Mathf.Round(18f * s);
+        float bottomMargin = Mathf.Round(10f * s);
+
+        float frameTop = h - bottomMargin - tagsH - Mathf.Round(4f * s) - (medalSize + nvH);
+        var medalRect = new Rect(marginX, frameTop, medalSize, medalSize);
+        GUI.color = Color.white;
+        GUI.DrawTexture(medalRect, medallionTex);
+
+        // Shadowed class glyph inside the medallion.
+        GUI.color = new Color(0f, 0f, 0f, 0.8f);
+        GUI.Label(new Rect(medalRect.x + 1f, medalRect.y + 1f, medalRect.width, medalRect.height), glyph, medallionStyle);
+        GUI.color = UiTheme.AccentColor;
+        GUI.Label(medalRect, glyph, medallionStyle);
+
+        // "nv <level>" badge under the medallion.
+        var nvRect = new Rect(marginX - Mathf.Round(2f * s), medalRect.yMax - Mathf.Round(2f * s), medalSize + Mathf.Round(4f * s), nvH);
+        DrawThemedFrame(nvRect, UiTheme.WindowBgColor, UiTheme.AccentColor, 1);
+        GUI.color = UiTheme.TextColor;
+        GUI.Label(nvRect, $"nv {Player.Stats.Level}", pillTextStyle);
+        GUI.color = Color.white;
+
+        float barsX = medalRect.xMax + Mathf.Round(10f * s);
+        float barW = Mathf.Round(210f * s);
+        float plateH = Mathf.Round(17f * s);
+        float hpH = Mathf.Round(15f * s);
+        float vigH = Mathf.Round(10f * s);
+        float resH = Mathf.Round(10f * s);
+        float rowGap = Mathf.Round(3f * s);
+
+        // Slanted name plate: "Jefe del gremio · <class>"
+        var plateRect = new Rect(barsX, frameTop, barW, plateH);
+        DrawSlantedPlate(plateRect, $"Jefe del gremio · {className}");
+
+        // Health bar (red/yellow/green by shown fraction, ticks, label "<cur>/<max>")
+        var hpRect = new Rect(barsX, plateRect.yMax + rowGap, barW, hpH);
+        DrawFancyBar(hpRect, "player.hp", Player.Health / Player.MaxHealth, HealthRed, $"{Mathf.Max(0f, Player.Health):0}/{Player.MaxHealth:0}", ticks: true);
+
+        // Vigor bar thinner (green, label only when not full)
+        var vigRect = new Rect(barsX, hpRect.yMax + rowGap, barW, vigH);
+        string vigLabel = Player.Vigor.Current < Player.Vigor.Max - 0.5f ? $"{Player.Vigor.Current:0}/{Player.Vigor.Max:0}" : null;
+        DrawFancyBar(vigRect, "player.vigor", Player.Vigor.Current / Player.Vigor.Max, VigorBarColor, vigLabel, ticks: false, isHealth: false);
+
+        // Mana or magazine bar when they exist
+        var l = Player.Loadout;
+        float afterBarsY = vigRect.yMax;
+        if (Player.Magazine is Magazine mag)
+        {
+            var magRect = new Rect(barsX, vigRect.yMax + rowGap, barW, resH);
+            string bolts = mag.Reloading ? $"Recargando {mag.ReloadLeft:0.0}s" : $"{mag.Loaded}/{mag.Size}";
+            float magFrac = mag.Reloading ? 1f - mag.ReloadLeft / mag.ReloadTime : mag.Loaded / (float)mag.Size;
+            DrawFancyBar(magRect, "player.mag", magFrac, MagazineBarColor, bolts, ticks: false, isHealth: false);
+            afterBarsY = magRect.yMax;
+        }
+        else if (l.IsMagic || (SkillsAvailable && Player.Skills.Slots.Length > 0 && Player.Skills.Slots[0].Resource == SkillResource.Mana))
+        {
+            var manaRect = new Rect(barsX, vigRect.yMax + rowGap, barW, resH);
+            DrawFancyBar(manaRect, "player.mana", Player.Mana.Current / Player.Mana.Max, ManaBarColor, $"{Player.Mana.Current:0}/{Player.Mana.Max:0}", ticks: false, isHealth: false);
+            if (l.IsMagic && l.SpellBoost > 0)
+            {
+                GUI.color = UiTheme.TextColor;
+                GUI.Label(new Rect(manaRect.xMax + Mathf.Round(8f * s), manaRect.y - Mathf.Round(3f * s), Mathf.Round(240f * s), Mathf.Round(18f * s)),
+                    $"Orbe +{l.SpellBoost:0.#} · maná ×{l.RecoveryFactor:0.##}", UiTheme.WindowSmall);
+                GUI.color = Color.white;
+            }
+            afterBarsY = manaRect.yMax;
+        }
+
+        // Player statuses, buffs, Sigilo, (corriendo) and (invulnerable) as small framed tags under the frame.
+        float tagX = marginX;
+        float tagY = Mathf.Max(nvRect.yMax, afterBarsY) + Mathf.Round(4f * s);
+        float tagGap = Mathf.Round(4f * s);
+        foreach (Status st in System.Enum.GetValues(typeof(Status)))
+        {
+            if (!Player.Statuses.Has(st)) continue;
+            string stacks = st == Status.Poison && Player.Statuses.Stacks(st) > 1 ? $" ×{Player.Statuses.Stacks(st)}" : "";
+            string label = $"{DisplayText.Of(st)}{stacks} {Player.Statuses.Remaining(st):0.0}s";
+            Color border = st == Status.Poison ? PoisonBorderColor : DebuffBorderColor;
+            tagX += DrawStatusTag(new Vector2(tagX, tagY), label, border, s) + tagGap;
+        }
+        foreach (Buff bf in System.Enum.GetValues(typeof(Buff)))
+        {
+            if (!Player.Buffs.Has(bf)) continue;
+            string label = $"{DisplayText.Of(bf)} {Player.Buffs.Remaining(bf):0.0}s";
+            tagX += DrawStatusTag(new Vector2(tagX, tagY), label, BuffBorderColor, s) + tagGap;
+        }
+        if (Player.Sneaking)
+            tagX += DrawStatusTag(new Vector2(tagX, tagY), "Sigilo", BuffBorderColor, s) + tagGap;
+        if (Player.Sprinting)
+            tagX += DrawStatusTag(new Vector2(tagX, tagY), "(corriendo)", UiTheme.BorderColor, s) + tagGap;
+        if (Player.GodMode)
+            DrawStatusTag(new Vector2(tagX, tagY), "(invulnerable)", UiTheme.WarningColor, s);
+    }
+
+    static string ClassGlyph(AdventurerClass c) => c switch
+    {
+        AdventurerClass.Warrior => "G",
+        AdventurerClass.Knight => "C",
+        AdventurerClass.Brawler => "L",
+        AdventurerClass.Thief => "D",
+        AdventurerClass.Marksman => "T",
+        AdventurerClass.Sorcerer => "H",
+        AdventurerClass.Warlock => "B",
+        AdventurerClass.Healer => "S",
+        _ => "G",
+    };
+
+    void DrawSlantedPlate(Rect r, string text)
+    {
+        Matrix4x4 prevMat = GUI.matrix;
+        Color prevCol = GUI.color;
+        Vector2 pivot = r.center;
+        Matrix4x4 shear = Matrix4x4.identity;
+        shear.m01 = BarShear;
+        GUI.matrix = prevMat * Matrix4x4.Translate(pivot) * shear * Matrix4x4.Translate(-pivot);
+
+        DrawThemedFrame(r, UiTheme.WindowBgColor, UiTheme.BorderColor, 1);
+        float accentW = Mathf.Max(2f, Mathf.Round(3f * UiTheme.Scale));
+        GUI.color = UiTheme.AccentColor;
+        GUI.DrawTexture(new Rect(r.x + 1f, r.y + 1f, accentW, r.height - 2f), Texture2D.whiteTexture);
+
+        GUI.matrix = prevMat;
+        float padL = accentW + Mathf.Round(6f * UiTheme.Scale);
+        GUI.color = new Color(0f, 0f, 0f, 0.75f);
+        GUI.Label(new Rect(r.x + padL + 1f, r.y + 1f, r.width - padL - 2f, r.height), text, UiTheme.WindowSmall);
+        GUI.color = UiTheme.TextColor;
+        GUI.Label(new Rect(r.x + padL, r.y, r.width - padL - 2f, r.height), text, UiTheme.WindowSmall);
+        GUI.color = prevCol;
+    }
+
+    float DrawStatusTag(Vector2 pos, string text, Color borderColor, float s)
+    {
+        var content = new GUIContent(text);
+        Vector2 size = pillTextStyle.CalcSize(content);
+        float w = Mathf.Ceil(size.x) + Mathf.Round(8f * s);
+        float h = Mathf.Max(Mathf.Round(16f * s), Mathf.Ceil(size.y) + Mathf.Round(2f * s));
+        var r = new Rect(pos.x, pos.y, w, h);
+        Color bg = UiTheme.WindowBgColor;
+        bg.a = Mathf.Max(bg.a, 0.85f);
+        DrawThemedFrame(r, bg, borderColor, 1);
+        Color prev = GUI.color;
+        GUI.color = new Color(0f, 0f, 0f, 0.8f);
+        GUI.Label(new Rect(r.x + 1f, r.y + 1f, r.width, r.height), content, pillTextStyle);
+        GUI.color = Color.Lerp(borderColor, Color.white, 0.45f);
+        GUI.Label(r, content, pillTextStyle);
+        GUI.color = prev;
+        return w;
+    }
+
+    // Skill diamonds at bottom centre: up to 5 rotated squares with key number below, short name above for last key pressed,
+    // cost in a corner, top-to-bottom cooldown overlay with seconds left, dimmed when unaffordable.
     void SkillSlots(float w, float h)
     {
         if (!SkillsAvailable) return;
-        const float SlotW = 130, SlotH = 40, Gap = 6;
         var bar = Player.Skills;
-        double now = Time.timeAsDouble;
-        float x0 = w / 2 - (bar.Slots.Length * (SlotW + Gap) - Gap) / 2;
-        for (int i = 0; i < bar.Slots.Length; i++)
+        int count = Mathf.Min(5, bar.Slots.Length);
+        if (count == 0) return;
+
+        var k = Keyboard.current;
+        if (k != null && !k.altKey.isPressed)
         {
-            var r = bar.Slots[i];
+            for (int i = 0; i < count; i++)
+            {
+                if (k[LoadoutKeys[i]].wasPressedThisFrame)
+                {
+                    lastSkillKey = i;
+                    lastSkillKeyUntil = Time.unscaledTime + 2.2f;
+                }
+            }
+        }
+
+        float s = UiTheme.Scale;
+        float side = Mathf.Round(42f * s);
+        float step = Mathf.Round(64f * s);
+        float cy = h - Mathf.Round(58f * s);
+        float totalW = (count - 1) * step;
+        float startCx = w * 0.5f - totalW * 0.5f;
+        double now = Time.timeAsDouble;
+
+        if (lastSkillKey >= 0 && lastSkillKey < count && Time.unscaledTime < lastSkillKeyUntil)
+        {
+            string activeName = DisplayText.Skill(bar.Slots[lastSkillKey]);
+            var nameContent = new GUIContent(activeName);
+            Vector2 nSize = pillTextStyle.CalcSize(nameContent);
+            float nw = Mathf.Ceil(nSize.x) + Mathf.Round(12f * s);
+            float nh = Mathf.Round(17f * s);
+            var nameRect = new Rect(w * 0.5f - nw * 0.5f, cy - side * 0.72f - nh - Mathf.Round(4f * s), nw, nh);
+            DrawThemedFrame(nameRect, UiTheme.WindowBgColor, UiTheme.AccentColor, 1);
+            GUI.color = UiTheme.TextColor;
+            GUI.Label(nameRect, nameContent, pillTextStyle);
+            GUI.color = Color.white;
+        }
+
+        for (int i = 0; i < count; i++)
+        {
+            var recipe = bar.Slots[i];
             float left = bar.CooldownLeft(i, now);
-            bool mana = r.Resource == SkillResource.Mana;
+            bool mana = recipe.Resource == SkillResource.Mana;
             var pool = mana ? Player.Mana : Player.Vigor;
-            bool ready = left <= 0 && pool.Current >= r.Cost;
-            GUI.color = ready ? Color.white : new Color(1, 1, 1, 0.5f);
-            GUI.Box(new Rect(x0 + i * (SlotW + Gap), h - 180, SlotW, SlotH),
-                $"{i + 1} · {DisplayText.Skill(r)}\n" + (left > 0 ? $"{left:0.0} s" : $"{r.Cost:0} {(mana ? "maná" : "vigor")}"), small);
+            bool affordable = pool.Current >= recipe.Cost;
+            bool ready = left <= 0f && affordable;
+
+            float cx = startCx + i * step;
+            var sq = new Rect(cx - side * 0.5f, cy - side * 0.5f, side, side);
+            Vector2 pivot = new Vector2(cx, cy);
+            float dim = affordable ? 1f : 0.45f;
+
+            Matrix4x4 prevMat = GUI.matrix;
+            GUIUtility.RotateAroundPivot(45f, pivot);
+
+            Color borderCol = (lastSkillKey == i && Time.unscaledTime < lastSkillKeyUntil) ? Color.white : UiTheme.AccentColor;
+            borderCol.a *= dim;
+            Color bgCol = UiTheme.WindowBgColor;
+            bgCol.a = Mathf.Clamp01(bgCol.a * (ready ? 1f : 0.85f));
+            DrawThemedFrame(sq, bgCol, borderCol, 2);
+
+            if (left > 0f && recipe.Cooldown > 0f)
+            {
+                float cdFrac = Mathf.Clamp01(left / recipe.Cooldown);
+                float inner = side - 4f;
+                GUI.color = new Color(0f, 0f, 0f, 0.68f);
+                GUI.DrawTexture(new Rect(sq.x + 2f, sq.y + 2f, inner, inner * cdFrac), Texture2D.whiteTexture);
+            }
+            GUI.matrix = prevMat;
+
+            // Glyph or short abbreviation inside the diamond, or cooldown seconds when cooling down.
+            string centerText = left > 0f ? $"{left:0.0}" : ShortSkillGlyph(recipe);
+            GUI.color = new Color(0f, 0f, 0f, 0.85f * dim);
+            GUI.Label(new Rect(sq.x + 1f, sq.y + 1f, sq.width, sq.height), centerText, pillTextStyle);
+            GUI.color = left > 0f
+                ? UiTheme.WarningColor
+                : new Color(UiTheme.TextColor.r, UiTheme.TextColor.g, UiTheme.TextColor.b, dim);
+            GUI.Label(sq, centerText, pillTextStyle);
+
+            // Cost in top-right corner of the diamond.
+            string costText = $"{recipe.Cost:0}";
+            Color costCol = mana ? new Color(0.55f, 0.78f, 1f, dim) : new Color(0.55f, 0.92f, 0.55f, dim);
+            var costRect = new Rect(cx + side * 0.22f, cy - side * 0.70f, Mathf.Round(24f * s), Mathf.Round(14f * s));
+            GUI.color = new Color(0f, 0f, 0f, 0.85f * dim);
+            GUI.Label(new Rect(costRect.x + 1f, costRect.y + 1f, costRect.width, costRect.height), costText, pillTextStyle);
+            GUI.color = costCol;
+            GUI.Label(costRect, costText, pillTextStyle);
+
+            // Key number under each diamond.
+            float keyW = Mathf.Round(22f * s), keyH = Mathf.Round(20f * s);
+            var keyRect = new Rect(cx - keyW * 0.5f, cy + side * 0.66f, keyW, keyH);
+            DrawThemedFrame(keyRect, UiTheme.WindowBgColor, UiTheme.BorderColor, 1);
+            GUI.color = new Color(UiTheme.AccentColor.r, UiTheme.AccentColor.g, UiTheme.AccentColor.b, dim);
+            GUI.Label(keyRect, (i + 1).ToString(), pillTextStyle);
         }
         GUI.color = Color.white;
+    }
+
+    static string ShortSkillGlyph(SkillRecipe r)
+    {
+        string name = DisplayText.Skill(r);
+        if (string.IsNullOrEmpty(name)) return "?";
+        int space = name.IndexOf(' ');
+        if (space > 0 && space + 1 < name.Length)
+            return $"{char.ToUpperInvariant(name[0])}{char.ToUpperInvariant(name[space + 1])}";
+        return name.Length >= 2 ? name.Substring(0, 2).ToUpperInvariant() : name.ToUpperInvariant();
     }
 
     void EnemyBars()
     {
+        float s = UiTheme.Scale;
         ArenaEnemy boss = null;
         foreach (var e in Enemies)
         {
@@ -315,17 +662,75 @@ public sealed partial class ArenaBootstrap
             // A hostile behind rock or unlit in the dark cave shows no name or bar: it would give its position away.
             if (!ShouldShowEnemyBar(e)) continue;
             float sx = p.x, sy = Screen.height - p.y;
-            Bar(new Rect(sx - 50, sy - 6, 100, 8), e.Health / e.MaxHealth, e.Ally ? new Color(0.22f, 0.5f, 0.9f) : new Color(0.8f, 0.15f, 0.12f), null);
+            float bw = Mathf.Round(86f * s), bh = Mathf.Round(7f * s);
+            string barLabel = ShowNumbers ? $"{e.Health:0}/{e.MaxHealth:0}" : null;
+            DrawFancyBar(new Rect(sx - bw * 0.5f, sy - bh * 0.5f, bw, bh), $"enemy.{e.GetHashCode()}", e.Health / e.MaxHealth, HealthRed, barLabel, ticks: false);
+
             string state = StateTag(e);
             string carried = e.Spec.Species == Species.Goblin && e.Spec.Duelist == null ? DisplayText.Carried(e.Spec.Weapon) : "";
             string extra = string.IsNullOrEmpty(carried) ? "" : " " + carried;
-            GUI.Label(new Rect(sx - 150, sy - 40, 300, 34), e.Name + extra + (state != null ? $"\n{state}" : "") + (ShowNumbers ? $"  {e.Health:0}/{e.MaxHealth:0}" : ""), tagStyle);
+            string nameTag = e.Name + extra + (state != null ? $"\n{state}" : "");
+            float tw = Mathf.Round(240f * s), th = Mathf.Round(30f * s);
+            GUI.color = new Color(0f, 0f, 0f, 0.8f);
+            GUI.Label(new Rect(sx - tw * 0.5f + 1f, sy - bh * 0.5f - th - 1f, tw, th), nameTag, tagStyle);
+            GUI.color = UiTheme.TextColor;
+            GUI.Label(new Rect(sx - tw * 0.5f, sy - bh * 0.5f - th - 2f, tw, th), nameTag, tagStyle);
+            GUI.color = Color.white;
         }
         if (boss)
         {
             float w = Screen.width;
-            GUI.Label(new Rect(w / 2 - 250, 34, 500, 22), boss.Name + (StateTag(boss) is string s ? $" · {s}" : "") + (ShowNumbers ? $"  {boss.Health:0}/{boss.MaxHealth:0}" : ""), centred);
-            Bar(new Rect(w / 2 - 250, 58, 500, 14), boss.Health / boss.MaxHealth, new Color(0.8f, 0.15f, 0.12f), null);
+            float barW = Mathf.Round(380f * s), barH = Mathf.Round(14f * s);
+            float topY = Mathf.Round(10f * s);
+            float titleH = Mathf.Round(20f * s);
+
+            // Boss name in WarningColor bold + small red tag "JEFE" (with level if Duelist is present).
+            string bossTagText = boss.Spec.Duelist != null ? $"JEFE · nv {boss.Spec.Duelist.Stats.Level}" : "JEFE";
+            var nameContent = new GUIContent(boss.Name);
+            var tagContent = new GUIContent(bossTagText);
+            Vector2 nameSize = bossNameStyle.CalcSize(nameContent);
+            Vector2 tagSize = pillTextStyle.CalcSize(tagContent);
+            float tagW = Mathf.Ceil(tagSize.x) + Mathf.Round(10f * s);
+            float tagH = Mathf.Round(16f * s);
+            float gap = Mathf.Round(6f * s);
+            float rowW = Mathf.Ceil(nameSize.x) + gap + tagW;
+            float rowX = w * 0.5f - rowW * 0.5f;
+
+            GUI.color = new Color(0f, 0f, 0f, 0.85f);
+            GUI.Label(new Rect(rowX + 1f, topY + 1f, Mathf.Ceil(nameSize.x) + 4f, titleH), nameContent, bossNameStyle);
+            GUI.color = UiTheme.WarningColor;
+            GUI.Label(new Rect(rowX, topY, Mathf.Ceil(nameSize.x) + 4f, titleH), nameContent, bossNameStyle);
+            GUI.color = Color.white;
+
+            var jefeRect = new Rect(rowX + Mathf.Ceil(nameSize.x) + gap, topY + (titleH - tagH) * 0.5f, tagW, tagH);
+            DrawThemedFrame(jefeRect, new Color(0.45f, 0.08f, 0.08f, 0.92f), DebuffBorderColor, 1);
+            GUI.color = Color.white;
+            GUI.Label(jefeRect, tagContent, pillTextStyle);
+
+            string bossLabel = ShowNumbers ? $"{Mathf.Max(0f, boss.Health):0}/{boss.MaxHealth:0}" : null;
+            var barRect = new Rect(w * 0.5f - barW * 0.5f, topY + titleH + Mathf.Round(3f * s), barW, barH);
+            DrawFancyBar(barRect, $"boss.{boss.GetHashCode()}", boss.Health / boss.MaxHealth, HealthRed, bossLabel, ticks: true);
+
+            // Boss statuses, buffs, and StateTag under the boss bar.
+            float bTagX = barRect.x;
+            float bTagY = barRect.yMax + Mathf.Round(4f * s);
+            float bGap = Mathf.Round(4f * s);
+            foreach (Status st in System.Enum.GetValues(typeof(Status)))
+            {
+                if (!boss.Statuses.Has(st)) continue;
+                string stacks = st == Status.Poison && boss.Statuses.Stacks(st) > 1 ? $" ×{boss.Statuses.Stacks(st)}" : "";
+                string label = $"{DisplayText.Of(st)}{stacks} {boss.Statuses.Remaining(st):0.0}s";
+                Color border = st == Status.Poison ? PoisonBorderColor : DebuffBorderColor;
+                bTagX += DrawStatusTag(new Vector2(bTagX, bTagY), label, border, s) + bGap;
+            }
+            foreach (Buff bf in System.Enum.GetValues(typeof(Buff)))
+            {
+                if (!boss.Buffs.Has(bf)) continue;
+                string label = $"{DisplayText.Of(bf)} {boss.Buffs.Remaining(bf):0.0}s";
+                bTagX += DrawStatusTag(new Vector2(bTagX, bTagY), label, BuffBorderColor, s) + bGap;
+            }
+            if (StateTag(boss) is string bState)
+                DrawStatusTag(new Vector2(bTagX, bTagY), bState, UiTheme.WarningColor, s);
         }
     }
 
@@ -372,33 +777,113 @@ public sealed partial class ArenaBootstrap
         _ => null,
     };
 
-    static Color StatusColor(Status s) => s switch
-    {
-        Status.Burn => new Color(1f, 0.55f, 0.2f), Status.Poison => new Color(0.5f, 1f, 0.3f), Status.Bleed => new Color(1f, 0.25f, 0.25f),
-        Status.Chill => new Color(0.6f, 0.85f, 1f), _ => new Color(1f, 0.95f, 0.4f),
-    };
-
     void PartyHud()
     {
-        float y = 66;
+        float s = UiTheme.Scale;
+        float x = Mathf.Round(16f * s);
+        float y = Mathf.Round(60f * s);
+        float nameW = Mathf.Round(135f * s);
+        float barW = Mathf.Round(105f * s);
+        float barH = Mathf.Round(12f * s);
+        float rowH = Mathf.Round(20f * s);
         foreach (var e in Party)
         {
             if (!e) continue;
             string label = e.Name + (!e.Alive ? " (caído)" : "");
-            GUI.Label(new Rect(20, y, 160, 20), label, small);
-            Bar(new Rect(184, y + 2, 120, 16), e.Health / e.MaxHealth, new Color(0.22f, 0.5f, 0.9f), $"{Mathf.Max(0, e.Health):0}/{e.MaxHealth:0}");
-            y += 24;
+            GUI.color = UiTheme.TextColor;
+            GUI.Label(new Rect(x, y, nameW, rowH), label, UiTheme.WindowSmall);
+            GUI.color = Color.white;
+            DrawFancyBar(new Rect(x + nameW + Mathf.Round(4f * s), y + Mathf.Round(3f * s), barW, barH),
+                $"party.{e.GetHashCode()}", e.Health / e.MaxHealth, HealthGreen, $"{Mathf.Max(0, e.Health):0}/{e.MaxHealth:0}", ticks: false);
+            y += rowH;
         }
     }
 
-    void Bar(Rect r, float fraction, Color c, string label)
+    static Color HealthColorFor(float shownFraction)
     {
-        GUI.color = new Color(0, 0, 0, 0.6f);
+        if (shownFraction > HealthGreenAbove) return HealthGreen;
+        if (shownFraction >= HealthYellowAbove) return HealthYellow;
+        return HealthRed;
+    }
+
+    void DrawFancyBar(Rect r, string id, float fraction, Color fill, string label, bool ticks, bool isHealth = true)
+    {
+        float target = Mathf.Clamp01(fraction);
+        if (!shownBars.TryGetValue(id, out float shown))
+        {
+            shown = target;
+        }
+        else
+        {
+            float speed = Mathf.Max(MinDrainSpeed, Mathf.Abs(target - shown) * DrainGapFactor);
+            shown = Mathf.MoveTowards(shown, target, speed * Time.unscaledDeltaTime);
+        }
+        shownBars[id] = shown;
+
+        Color barColor = isHealth ? HealthColorFor(shown) : fill;
+        Matrix4x4 prevMat = GUI.matrix;
+        Color prevCol = GUI.color;
+
+        Vector2 pivot = r.center;
+        Matrix4x4 shear = Matrix4x4.identity;
+        shear.m01 = BarShear;
+        GUI.matrix = prevMat * Matrix4x4.Translate(pivot) * shear * Matrix4x4.Translate(-pivot);
+
+        // Dark track (black alpha 0.6) with a 1 px BorderColor frame.
+        DrawThemedFrame(r, new Color(0f, 0f, 0f, 0.6f), UiTheme.BorderColor, 1);
+
+        // Fill + highlight strip on the top third (white alpha 0.25).
+        float innerW = Mathf.Max(0f, (r.width - 2f) * shown);
+        float innerH = Mathf.Max(0f, r.height - 2f);
+        if (innerW > 0.5f && innerH > 0.5f)
+        {
+            GUI.color = barColor;
+            GUI.DrawTexture(new Rect(r.x + 1f, r.y + 1f, innerW, innerH), Texture2D.whiteTexture);
+            GUI.color = new Color(1f, 1f, 1f, 0.25f);
+            GUI.DrawTexture(new Rect(r.x + 1f, r.y + 1f, innerW, Mathf.Max(1f, innerH / 3f)), Texture2D.whiteTexture);
+        }
+
+        // Optional tick marks every 10 % (black alpha 0.4, 1 px).
+        if (ticks && r.width > 20f)
+        {
+            GUI.color = new Color(0f, 0f, 0f, 0.4f);
+            for (int i = 1; i < 10; i++)
+            {
+                float tx = r.x + 1f + (r.width - 2f) * (i * 0.1f);
+                GUI.DrawTexture(new Rect(tx, r.y + 1f, 1f, innerH), Texture2D.whiteTexture);
+            }
+        }
+
+        GUI.matrix = prevMat;
+
+        // Right-aligned label inside with a 1 px dark shadow.
+        if (!string.IsNullOrEmpty(label))
+        {
+            GUI.color = new Color(0f, 0f, 0f, 0.85f);
+            GUI.Label(new Rect(r.x + 1f, r.y + 1f, r.width, r.height), label, barLabelStyle);
+            GUI.color = UiTheme.TextColor;
+            GUI.Label(r, label, barLabelStyle);
+        }
+
+        GUI.color = prevCol;
+    }
+
+    // Legacy wrapper for ArenaBootstrap.Duel.cs.
+    void Bar(Rect r, float fraction, Color c, string label) =>
+        DrawFancyBar(r, $"duel.{r.x:0}.{r.y:0}", fraction, c, label, ticks: true);
+
+    static void DrawThemedFrame(Rect r, Color fill, Color border, int borderPx)
+    {
+        Color prev = GUI.color;
+        GUI.color = fill;
         GUI.DrawTexture(r, Texture2D.whiteTexture);
-        GUI.color = c;
-        GUI.DrawTexture(new Rect(r.x + 1, r.y + 1, (r.width - 2) * Mathf.Clamp01(fraction), r.height - 2), Texture2D.whiteTexture);
-        GUI.color = Color.white;
-        if (label != null) GUI.Label(new Rect(r.x + 6, r.y, r.width, r.height), label, small);
+        GUI.color = border;
+        float b = borderPx;
+        GUI.DrawTexture(new Rect(r.x, r.y, r.width, b), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(r.x, r.yMax - b, r.width, b), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(r.x, r.y + b, b, Mathf.Max(0f, r.height - b * 2f)), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(r.xMax - b, r.y + b, b, Mathf.Max(0f, r.height - b * 2f)), Texture2D.whiteTexture);
+        GUI.color = prev;
     }
 
     void AwarenessIndicator(float w, float h)
@@ -406,14 +891,88 @@ public sealed partial class ArenaBootstrap
         var awareness = HighestPlayerPerception;
         if (awareness == Awareness.Calm) return;
         EnsureEyeTextures();
+        float s = UiTheme.Scale;
         bool alert = awareness == Awareness.Alert;
         var tex = alert ? eyeOpenTex : eyeHalfTex;
         string text = alert ? "Te vieron" : "Sospechan";
         GUI.color = alert ? new Color(1f, 0.35f, 0.3f) : new Color(1f, 0.85f, 0.35f);
-        float cy = h / 2 - 64;
-        GUI.DrawTexture(new Rect(w / 2 - 16, cy, 32, 18), tex);
-        GUI.Label(new Rect(w / 2 - 70, cy + 18, 140, 22), text, centred);
+        float cy = h / 2 - Mathf.Round(64f * s);
+        float ew = Mathf.Round(32f * s), eh = Mathf.Round(18f * s);
+        float lw = Mathf.Round(140f * s), lh = Mathf.Round(22f * s);
+        GUI.DrawTexture(new Rect(w / 2 - ew * 0.5f, cy, ew, eh), tex);
+        GUI.Label(new Rect(w / 2 - lw * 0.5f, cy + eh, lw, lh), text, centred);
         GUI.color = Color.white;
+    }
+
+    void EnsureMedallionTexture()
+    {
+        Color32 fill = UiTheme.WindowBgColor;
+        Color32 ring = UiTheme.AccentColor;
+        if (medallionTex && fill.Equals(medallionFillCached) && ring.Equals(medallionRingCached)) return;
+        if (medallionTex) Destroy(medallionTex);
+        medallionFillCached = fill;
+        medallionRingCached = ring;
+        medallionTex = BuildMedallionTexture(UiTheme.WindowBgColor, UiTheme.AccentColor);
+    }
+
+    static Texture2D BuildMedallionTexture(Color fill, Color ring)
+    {
+        const int Size = 64;
+        const float OuterR = 31f;
+        const float InnerR = 28f; // 3 px ring
+        var tex = new Texture2D(Size, Size, TextureFormat.RGBA32, false)
+        {
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp
+        };
+        float c = (Size - 1) * 0.5f;
+        Color clear = new Color(0f, 0f, 0f, 0f);
+        Color innerFill = fill;
+        innerFill.a = Mathf.Max(fill.a, 0.88f);
+        for (int y = 0; y < Size; y++)
+        {
+            for (int x = 0; x < Size; x++)
+            {
+                float dx = x - c, dy = y - c;
+                float d = Mathf.Sqrt(dx * dx + dy * dy);
+                Color col;
+                if (d > OuterR + 0.5f) col = clear;
+                else if (d >= InnerR)
+                {
+                    float edgeAlpha = Mathf.Clamp01(OuterR + 0.5f - d);
+                    col = new Color(ring.r, ring.g, ring.b, ring.a * edgeAlpha);
+                }
+                else col = innerFill;
+                tex.SetPixel(x, y, col);
+            }
+        }
+        tex.Apply();
+        return tex;
+    }
+
+    void EnsureVignetteTexture()
+    {
+        if (vignetteTex) return;
+        const int Size = 64;
+        vignetteTex = new Texture2D(Size, Size, TextureFormat.RGBA32, false)
+        {
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp
+        };
+        float half = (Size - 1) * 0.5f;
+        for (int y = 0; y < Size; y++)
+        {
+            for (int x = 0; x < Size; x++)
+            {
+                float nx = Mathf.Abs(x - half) / half;
+                float ny = Mathf.Abs(y - half) / half;
+                float edge = Mathf.Max(nx, ny);
+                float radial = Mathf.Clamp01(Mathf.Sqrt(nx * nx + ny * ny) / 1.25f);
+                float t = Mathf.Clamp01((Mathf.Max(edge, radial) - 0.45f) / 0.55f);
+                vignetteTex.SetPixel(x, y, new Color(1f, 1f, 1f, t * t));
+            }
+        }
+        vignetteTex.Apply();
     }
 
     void EnsureEyeTextures()
@@ -461,5 +1020,7 @@ public sealed partial class ArenaBootstrap
     {
         if (eyeHalfTex) Destroy(eyeHalfTex);
         if (eyeOpenTex) Destroy(eyeOpenTex);
+        if (medallionTex) Destroy(medallionTex);
+        if (vignetteTex) Destroy(vignetteTex);
     }
 }

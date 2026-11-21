@@ -1379,8 +1379,8 @@ public class Territory : MonoBehaviour
         RectOffset pad = UiTheme.Window.padding;
         float w = Mathf.Ceil(textSize.x) + pad.horizontal + 4f;
         float h = Mathf.Ceil(textSize.y) + pad.vertical;
-        float bottomOffset = Mathf.Round(56f * UiTheme.Scale);
-        Rect boxRect = new Rect(Screen.width - w - 10f, Screen.height - bottomOffset - h, w, h);
+        float margin = Mathf.Round(10f * UiTheme.Scale);
+        Rect boxRect = new Rect(Screen.width - w - margin, Screen.height - h - margin, w, h);
         GUI.Box(boxRect, GUIContent.none, UiTheme.Window);
         GUI.Label(new Rect(boxRect.x + pad.left, boxRect.y + pad.top, boxRect.width - pad.horizontal, boxRect.height - pad.vertical), content, UiTheme.WindowSmall);
     }

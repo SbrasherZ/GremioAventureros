@@ -103,15 +103,13 @@ public class TownPlayTests : GuildSceneFixture
         yield return Until(() => ana.Current != State.ToCounter, 90, "Ana at the counter");
 
 
-        // The Boss's plot price: I opens the town panel, U raises, Y lowers; it is saved.
+        // The Boss's plot price is changed from the office and saved.
         Time.timeScale = 1;
         PutBossAt(new Vector3(3.0f, 1.1f, -2.5f));
-        yield return Press(Key.I);
-        foreach (var key in new[] { Key.U, Key.U, Key.Y }) yield return Press(key);
+        Game.ChangePlotPrice(+1);
+        Game.ChangePlotPrice(+1);
+        Game.ChangePlotPrice(-1);
         Assert.AreEqual(Guild.DefaultPlotPrice + Guild.PlotPriceStep, guild.PlotPrice);
-        yield return Press(Key.I);
-        yield return Press(Key.U);
-        Assert.AreEqual(Guild.DefaultPlotPrice + Guild.PlotPriceStep, guild.PlotPrice, "the keys work only with the panel open");
         Time.timeScale = 0;
         yield return null;
         Game.Save();

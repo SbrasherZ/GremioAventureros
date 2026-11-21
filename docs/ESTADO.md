@@ -332,7 +332,7 @@ Una porción completa para un jugador: un día de gremio, el Jefe sale en person
 - Rol: nombres ocultos, presentarse, máscaras, robos, peso corporal, comida y gimnasios ([borradores/rol_e_identidad.md](borradores/rol_e_identidad.md)).
 - Modelo de venta, territorio para canales, modo con amigos, NPC con personalidad ([borradores/modelo_y_modos.md](borradores/modelo_y_modos.md)).
 - Todo lo que es en línea.
-- Revisión de la interfaz del gremio: se construyó sin verla (teclas L, M, I, H/J, F2, N, B).
+- Interfaz revisada con capturas el 2026-11-20 (encargos 86 a 90): estilo de sistema isekai (`UiTheme.cs`, 4 estilos en `GameSettings.Style`), menú de acciones al acercarse, ventana de estado, paneles L/M/I/B/O/F3 debajo del HUD, panel I solo informativo, pestaña Pueblo en la Oficina (precio de parcela y recursos), HUD de combate nuevo (barras que bajan de a poco y cambian de color, rombos de habilidad). Galería: `InterfaceGalleryTests` y `CombatInterfaceGalleryTests`, solo con Unity en ventana (sin -batchmode). Falta: selector de estilo y tamaño del HUD en Opciones, mapa de destinos (líneas sobre el texto), Controles al día (sección Vitrina vieja), Oficina y almacén con el estilo nuevo.
 
 ## Dudas abiertas de lo construido
 - El parry de los enemigos solo cubre el lado natural del arma del jugador: un pesado cambiado de lado con la cámara lo evita. Es una decisión del subagente; falta que el autor la confirme.

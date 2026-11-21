@@ -1349,21 +1349,6 @@ public partial class GuildBootstrap : MonoBehaviour
         DrawNpcSheet();
         DrawLogToasts();
         DrawBottomHint();
-        {
-            var escContent = new GUIContent("Esc");
-            var pauseContent = new GUIContent("pausa");
-            Vector2 escSize = UiTheme.KeyCap.CalcSize(escContent);
-            float escW = Mathf.Max(Mathf.Round(22f * UiTheme.Scale), Mathf.Ceil(escSize.x) + 2f);
-            float escH = Mathf.Ceil(escSize.y);
-            Vector2 pauseSize = UiTheme.WindowSmall.CalcSize(pauseContent);
-            float pauseW = Mathf.Ceil(pauseSize.x) + 2f;
-            float gap = Mathf.Round(5f * UiTheme.Scale);
-            float totalW = escW + gap + pauseW;
-            float rightX = Screen.width - totalW - 10f;
-            float bottomY = Screen.height - escH - 6f;
-            GUI.Label(new Rect(rightX, bottomY, escW, escH), escContent, UiTheme.KeyCap);
-            GUI.Label(new Rect(rightX + escW + gap, bottomY + (escH - pauseSize.y) * 0.5f, pauseW, pauseSize.y), pauseContent, UiTheme.WindowSmall);
-        }
         DrawChatPanel();
         DrawReturnSummary();
         DrawDestinationMap();
@@ -1747,13 +1732,11 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         if (showPartyNote || showPlotNote || showBossMenu || showStorageMenu || openShop != null || openPlotSign != null || CaseMenuShown) return;
         float s = UiTheme.Scale;
-        if (building || showTown)
+        if (building)
         {
             string counterPrompt = partyClosed ? "E: ver solicitud   Q: rechazar" : plotAsker != null ? "E: ver solicitud   Q: cancelar" : null;
             string fHint = LookedAtHome() != null ? "F: otro estilo de casa" : "F: otra variante";
-            string hint = building
-                ? (AtCounter && counterPrompt != null ? counterPrompt + "   " : "") + $"1-4 o rueda: elegir   {fHint}   R: girar   Clic: colocar   B: salir"
-                : "Y/U: precio de la parcela   T: casa/negocio   ↑↓←→: recursos";
+            string hint = (AtCounter && counterPrompt != null ? counterPrompt + "   " : "") + $"1-4 o rueda: elegir   {fHint}   R: girar   Clic: colocar   B: salir";
             float areaH = Mathf.Round(64f * s);
             GUILayout.BeginArea(new Rect(0f, Screen.height - areaH - HintBottomMargin, Screen.width, areaH));
             GUILayout.BeginVertical();

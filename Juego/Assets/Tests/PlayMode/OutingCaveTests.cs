@@ -876,7 +876,7 @@ public class OutingCaveTests
     }
 
     [UnityTest]
-    public IEnumerator ArenaControlsPanelIsHiddenInCaveModeAndShownInArena()
+    public IEnumerator ArenaControlsPanelStartsHiddenInCaveAndArena()
     {
         yield return BootWithOuting(SampleOuting(11));
         Assert.IsFalse(Arena.ControlsHelpOpen, "arena controls panel is hidden on boot in cave mode");
@@ -890,7 +890,7 @@ public class OutingCaveTests
         yield return null;
         yield return BootWithOuting(null);
         Assert.IsNull(Arena.Cave);
-        Assert.IsTrue(Arena.ControlsHelpOpen, "arena controls panel is shown in normal arena mode");
+        Assert.IsFalse(Arena.ControlsHelpOpen, "the controls panel starts closed in the arena too (H opens it)");
     }
 
     [UnityTest]

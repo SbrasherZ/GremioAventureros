@@ -54,7 +54,7 @@ public partial class GuildBootstrap
             {
                 "L: últimos partes",
                 "M: muro de hazañas",
-                "I: poblado y recursos (T: casa/negocio en parcela · Y/U: precio parcela · ↑↓←→: recursos)",
+                "I: poblado (información)",
                 "F3: modo desarrollador (números, aventureros, registro) · G: registro (1–6 o ←→: pestañas · Esc: cerrar)",
                 "O: salir en persona (↑↓: elegir · Espacio/Enter: marcar o confirmar · Supr/Retroceso: cancelar salida lista · Esc: cerrar)",
             },

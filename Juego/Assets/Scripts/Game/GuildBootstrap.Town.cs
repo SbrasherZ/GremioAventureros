@@ -1343,10 +1343,9 @@ public partial class GuildBootstrap
             + (h.Building ? $", obra de {StageName(h.Stage + 1)} en curso" : nextText) + (h.Finished ? "" : "; duerme en su carpa");
     }
 
-    // ---------- The I panel: the plot price and what the guild does with resources ----------
+    // ---------- The I panel: town overview (read-only) ----------
 
     static readonly string[] UseNames = { "Corona", "vitrina", "no compra" }; // ResourceUse order
-    int townRow; // what ←→ change in the I panel: 0 the buying price, 1 display case summary (read-only), then each resource listed
 
     // The resources the guild deals with: in stock, on display or with a setting of their own, in the data's order.
     List<Resource> ResourceRows() => narrative.Resources.FindAll(r => guild.Stock.ContainsKey(r.Id) || guild.ShopUnitsOf(r.Id) > 0 || guild.Uses.ContainsKey(r.Id));
@@ -1400,39 +1399,24 @@ public partial class GuildBootstrap
     void TownKeys(Keyboard keyboard)
     {
         if (keyboard.iKey.wasPressedThisFrame) { showTown = !showTown; showReports = showWall = false; }
-        if (!showTown) return;
-        if (keyboard.tKey.wasPressedThisFrame && LookedAtFreePlot() is Territory.Plot target)
-            TogglePlotUse(target);
-        var rows = ResourceRows();
-        townRow = Mathf.Clamp(townRow + (keyboard.downArrowKey.wasPressedThisFrame ? 1 : keyboard.upArrowKey.wasPressedThisFrame ? -1 : 0), 0, rows.Count + 1);
-        int change = keyboard.rightArrowKey.wasPressedThisFrame ? 1 : keyboard.leftArrowKey.wasPressedThisFrame ? -1 : 0;
-        if (change != 0)
-        {
-            if (townRow == 0)
-            {
-                guild.SetBuyShare(guild.BuyShare + change * Guild.BuyShareStep);
-                Log($"El gremio compra recursos al {guild.BuyShare} % del precio de la Corona", LogTab.Sales);
-                Save();
-            }
-            else if (townRow >= 2)
-            {
-                var r = rows[townRow - 2];
-                if (guild.UseOf(r.Id) != ResourceUse.Shop)
-                {
-                    var use = guild.UseOf(r.Id) == ResourceUse.Crown ? ResourceUse.NotBought : ResourceUse.Crown;
-                    guild.SetUse(r.Id, use);
-                    Log($"{Capital(r.Units)}: {UseNames[(int)use]}", LogTab.Sales);
-                    Save();
-                }
-            }
-        }
-        int step = keyboard.uKey.wasPressedThisFrame ? 1 : keyboard.yKey.wasPressedThisFrame ? -1 : 0;
-        if (step == 0) return;
+    }
+
+    public void ChangePlotPrice(int steps)
+    {
+        if (steps == 0) return;
         int before = guild.PlotPrice;
-        guild.SetPlotPrice(guild.PlotPrice + step * Guild.PlotPriceStep);
+        guild.SetPlotPrice(guild.PlotPrice + steps * Guild.PlotPriceStep);
         if (guild.PlotPrice == before) return;
         Log($"Precio de la parcela: {Currency.Format(guild.PlotPrice)}", LogTab.Town);
         if (HasTerritory()) territory.RefreshSignPrices();
+        Save();
+    }
+
+    public void ChangeBuyShare(int steps)
+    {
+        if (steps == 0) return;
+        guild.SetBuyShare(guild.BuyShare + steps * Guild.BuyShareStep);
+        Log($"El gremio compra recursos al {guild.BuyShare} % del precio de la Corona", LogTab.Sales);
         Save();
     }
 
@@ -1449,7 +1433,7 @@ public partial class GuildBootstrap
         {
             bool business = guild.IsBusiness(aimed.PlanId);
             GUILayout.Label($"Parcela bajo la mira: #{aimed.PlanId + 1} · {DisplayText.Of(aimed.District)} · "
-                + $"{(business ? "negocio" : "casa")} · {Currency.Format(PlotPrice(aimed))} (T: pasar a {(business ? "casa" : "negocio")})", UiTheme.WindowText, GUILayout.Width(textW));
+                + $"{(business ? "negocio" : "casa")} · {Currency.Format(PlotPrice(aimed))}", UiTheme.WindowText, GUILayout.Width(textW));
         }
         else
         {
@@ -1469,29 +1453,7 @@ public partial class GuildBootstrap
                 ? $"   {h.Owner.Name}: {HomeStatus(h.Owner)}"
                 : $"   EN VENTA: parcela {h.Plot + 1}{DistrictSuffix(h.Plot)} ({(h.Stage == HomeStage.Plot ? "sin construir" : StageName(h.Stage))}) · {Currency.Format(ResalePriceFor(h))}",
                 UiTheme.WindowText, GUILayout.Width(textW));
-        GUILayout.Space(6);
-        string Mark(int row) => row == townRow ? ">" : "  ";
-        GUILayout.Label($"Recursos · almacén {guild.StockUnits}/{Guild.StockCapacity}, hoy valen {Currency.Format(guild.StockValue)}", UiTheme.WindowTitle, GUILayout.Width(textW));
-        GUILayout.Label("↑↓: elegir   ←→: cambiar   C en el mostrador: vender a la Corona todo menos lo de la vitrina", UiTheme.WindowSmall, GUILayout.Width(textW));
-        Color prevColor = GUI.contentColor;
-        GUI.contentColor = townRow == 0 ? UiTheme.AccentColor : prevColor;
-        GUILayout.Label($"{Mark(0)} Compra a los aventureros al {guild.BuyShare} % del precio de la Corona ({Guild.MinBuyShare}-{Guild.MaxBuyShare} %)", UiTheme.WindowText, GUILayout.Width(textW));
-        GUI.contentColor = townRow == 1 ? UiTheme.AccentColor : prevColor;
-        GUILayout.Label($"{Mark(1)} Vitrinas: {guild.BuiltCount(Building.DisplayCase)} · {guild.ShopUnits}/{guild.ShopCapacity} a la venta · E en una vitrina para elegir qué vender", UiTheme.WindowText, GUILayout.Width(textW));
-        var rows = ResourceRows();
-        for (int i = 0; i < rows.Count; i++)
-        {
-            var r = rows[i];
-            int units = guild.Stock.TryGetValue(r.Id, out int n) ? n : 0, shown = guild.ShopUnitsOf(r.Id);
-            int today = guild.PriceToday(r), yesterday = guild.PriceOn(r, guild.Day - 1);
-            string trend = today > yesterday ? "▲" : today < yesterday ? "▼" : "=";
-            var use = guild.UseOf(r.Id);
-            string useLabel = use == ResourceUse.Shop ? "en vitrina" : UseNames[(int)use];
-            GUI.contentColor = townRow == i + 2 ? UiTheme.AccentColor : prevColor;
-            GUILayout.Label($"{Mark(i + 2)} {units} {(units == 1 ? r.Unit : r.Units)}{(shown > 0 ? $" (+{shown} en vitrina)" : "")}: {Currency.Format(today)} {trend}"
-                + $" · paga {Currency.Format(guild.BuyPrice(r))} · {useLabel}", UiTheme.WindowText, GUILayout.Width(textW));
-        }
-        GUI.contentColor = prevColor;
-        GUILayout.Label("I: cerrar   Y/U: precio de la parcela   T: casa o negocio en la parcela apuntada", UiTheme.WindowSmall, GUILayout.Width(textW));
+        GUILayout.Label($"Vitrinas: {guild.BuiltCount(Building.DisplayCase)} · {guild.ShopUnits}/{guild.ShopCapacity} a la venta · E en una vitrina para elegir qué vender", UiTheme.WindowText, GUILayout.Width(textW));
+        GUILayout.Label("I: cerrar", UiTheme.WindowSmall, GUILayout.Width(textW));
     }
 }
