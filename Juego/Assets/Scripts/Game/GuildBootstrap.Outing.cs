@@ -181,12 +181,15 @@ public partial class GuildBootstrap
 
     void DrawOuting()
     {
-        GUILayout.Label("SALIR EN PERSONA (O / Esc: cerrar)");
+        float panelW = Mathf.Min(460f * UiTheme.Scale, Screen.width * 0.42f);
+        float textW = panelW - UiTheme.Window.padding.horizontal;
+        Color prevColor = GUI.contentColor;
+        GUILayout.Label("[ Salir en persona ]", UiTheme.WindowTitle, GUILayout.Width(textW));
         if (PreparedOuting != null)
         {
-            GUI.contentColor = Color.yellow;
-            GUILayout.Label($"Grupo actual en escolta: {PreparedOuting.Party[0].Name} y {PreparedOuting.Party[1].Name} → {PreparedOuting.Mission.Name}", wrap, GUILayout.Width(TextWidth - 20));
-            GUI.contentColor = Color.white;
+            GUI.contentColor = UiTheme.AccentColor;
+            GUILayout.Label($"Grupo actual en escolta: {PreparedOuting.Party[0].Name} y {PreparedOuting.Party[1].Name} → {PreparedOuting.Mission.Name}", UiTheme.WindowText, GUILayout.Width(textW - 20f));
+            GUI.contentColor = prevColor;
         }
         var missions = AvailableOutingMissions();
         if (outingMission == null || !missions.Contains(outingMission))
@@ -204,34 +207,34 @@ public partial class GuildBootstrap
         int totalRows = cancelRow + (PreparedOuting != null ? 1 : 0);
         outingCursor = totalRows > 0 ? Mathf.Clamp(outingCursor, 0, totalRows - 1) : 0;
 
-        outingScroll = GUILayout.BeginScrollView(outingScroll, GUILayout.Height(Mathf.Max(220, Screen.height - 320)));
+        outingScroll = GUILayout.BeginScrollView(outingScroll);
         if (missions.Count == 0)
         {
-            GUILayout.Label("No hay mazmorras disponibles ahora en el tablón.", wrap, GUILayout.Width(TextWidth - 20));
+            GUILayout.Label("No hay mazmorras disponibles ahora en el tablón.", UiTheme.WindowText, GUILayout.Width(textW - 20f));
         }
         else
         {
-            GUILayout.Label("Contratos de mazmorra:", wrap, GUILayout.Width(TextWidth - 20));
+            GUILayout.Label("Contratos de mazmorra:", UiTheme.WindowText, GUILayout.Width(textW - 20f));
             for (int i = 0; i < missions.Count; i++)
             {
                 var m = missions[i];
                 bool selected = m == outingMission;
                 bool focused = outingCursor == i;
-                GUI.contentColor = selected ? Color.yellow : Color.white;
+                GUI.contentColor = (selected || focused) ? UiTheme.AccentColor : prevColor;
                 string mark = (focused ? "> " : "  ") + (selected ? "● " : "○ ");
-                if (GUILayout.Button($"{mark}[{m.Rank}] {m.Name} · {Currency.Format(m.Reward)}", GUILayout.Width(TextWidth - 16)))
+                if (GUILayout.Button($"{mark}[{m.Rank}] {m.Name} · {Currency.Format(m.Reward)}", UiTheme.Button, GUILayout.Width(textW - 16f)))
                 {
                     outingCursor = i;
                     SelectOutingMission(m);
                 }
-                GUI.contentColor = Color.white;
+                GUI.contentColor = prevColor;
             }
 
             GUILayout.Space(6);
-            GUILayout.Label($"Aventureros en el salón (elige {OutingTuning.PartySize}: {outingPicked.Count}/{OutingTuning.PartySize}):", wrap, GUILayout.Width(TextWidth - 20));
+            GUILayout.Label($"Aventureros en el salón (elige {OutingTuning.PartySize}: {outingPicked.Count}/{OutingTuning.PartySize}):", UiTheme.WindowText, GUILayout.Width(textW - 20f));
             if (idle.Count == 0)
             {
-                GUILayout.Label("No hay aventureros descansando en el salón.", wrap, GUILayout.Width(TextWidth - 20));
+                GUILayout.Label("No hay aventureros descansando en el salón.", UiTheme.WindowText, GUILayout.Width(textW - 20f));
             }
             else
             {
@@ -244,23 +247,21 @@ public partial class GuildBootstrap
                     if (block != OutingBlock.None)
                     {
                         GUI.enabled = false;
-                        GUI.contentColor = new Color(1f, 1f, 1f, 0.55f);
-                        GUILayout.Button($"    {info} ({OutingBlockText(block)})", GUILayout.Width(TextWidth - 16));
-                        GUI.contentColor = Color.white;
+                        GUILayout.Button($"    {info} ({OutingBlockText(block)})", UiTheme.ButtonOff, GUILayout.Width(textW - 16f));
                         GUI.enabled = true;
                         continue;
                     }
                     int row = missions.Count + eligibleIdx++;
                     bool picked = outingPicked.Contains(npc);
                     bool focused = outingCursor == row;
-                    GUI.contentColor = picked ? Color.yellow : Color.white;
+                    GUI.contentColor = (picked || focused) ? UiTheme.AccentColor : prevColor;
                     string prefix = (focused ? "> " : "  ") + (picked ? "[✓] " : "[ ] ");
-                    if (GUILayout.Button($"{prefix}{info}", GUILayout.Width(TextWidth - 16)))
+                    if (GUILayout.Button($"{prefix}{info}", UiTheme.Button, GUILayout.Width(textW - 16f)))
                     {
                         outingCursor = row;
                         ToggleOutingPick(npc);
                     }
-                    GUI.contentColor = Color.white;
+                    GUI.contentColor = prevColor;
                 }
             }
         }
@@ -269,15 +270,20 @@ public partial class GuildBootstrap
         GUILayout.Space(6);
         GUI.enabled = canConfirm;
         bool confirmFocused = canConfirm && outingCursor == confirmRow;
-        if (GUILayout.Button($"{(confirmFocused ? "> " : "")}Preparar salida (Enter)", GUILayout.Width(TextWidth - 16)))
+        GUI.contentColor = confirmFocused ? UiTheme.AccentColor : prevColor;
+        if (GUILayout.Button($"{(confirmFocused ? "> " : "")}Preparar salida (Enter)", canConfirm ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Width(textW - 16f)))
             ConfirmOuting();
+        GUI.contentColor = prevColor;
         GUI.enabled = true;
         if (PreparedOuting != null)
         {
             bool cancelFocused = outingCursor == cancelRow;
-            if (GUILayout.Button($"{(cancelFocused ? "> " : "")}Cancelar misión preparada (Supr)", GUILayout.Width(TextWidth - 16)))
+            GUI.contentColor = cancelFocused ? UiTheme.AccentColor : prevColor;
+            if (GUILayout.Button($"{(cancelFocused ? "> " : "")}Cancelar misión preparada (Supr)", UiTheme.Button, GUILayout.Width(textW - 16f)))
                 CancelPreparedOuting();
+            GUI.contentColor = prevColor;
         }
+        GUILayout.Label("O o Esc: cerrar", UiTheme.WindowSmall, GUILayout.Width(textW));
     }
 
     void ReleasePreparedEscorts()

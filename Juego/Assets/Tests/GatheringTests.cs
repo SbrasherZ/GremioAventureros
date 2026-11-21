@@ -156,7 +156,7 @@ namespace AdventurersGuild.Core.Tests
             var wood = g.Story.FindResource(Guild.WoodId);
             var stone = g.Story.FindResource(Guild.StoneId);
             int expectedSpent = 6 * wood.Price + 5 * stone.Price
-                + 4 * g.ShopPrice(wood) + 5 * g.ShopPrice(stone);
+                + 4 * g.DefaultStallPrice(wood) + 5 * g.DefaultStallPrice(stone);
             int tillBefore = g.Copper, buyerBefore = buyer.Copper;
 
             string text = g.BuyMaterials(buyer);
@@ -175,7 +175,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(20000 - Guild.DefaultPlotPrice + 2 * wood.Price, plotSeller.Copper);
             Assert.AreEqual(6, g.Stock[Guild.WoodId]);
             Assert.AreEqual(5, g.Stock[Guild.StoneId]);
-            Assert.AreEqual(tillBefore + 4 * g.ShopPrice(wood) + 5 * g.ShopPrice(stone), g.Copper);
+            Assert.AreEqual(tillBefore + 4 * g.DefaultStallPrice(wood) + 5 * g.DefaultStallPrice(stone), g.Copper);
             Assert.AreEqual(buyerBefore - expectedSpent, buyer.Copper);
 
             // Nothing left to buy once stocked up.

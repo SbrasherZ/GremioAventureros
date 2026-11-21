@@ -17,6 +17,7 @@ namespace AdventurersGuild.Core
         public int Copper;
         public int ResourceValue; // loose value of resources from before they had names (older saves); sold with the stock (Guild.Town.cs)
         public int Debt;
+        public CharacterLook PlayerLook;
         public readonly List<Adventurer> Adventurers = new List<Adventurer>();
         public readonly List<Mission> Board = new List<Mission>();
         public readonly List<AwayParty> Away = new List<AwayParty>();
@@ -41,33 +42,26 @@ namespace AdventurersGuild.Core
             if (Copper < Cost(b)) return false;
             Copper -= Cost(b);
             built[(int)b]++;
+            if (b == Building.DisplayCase) Cases.Add(NewDisplayCase());
             return true;
         }
 
-        // Refunds a building that no longer fits and removes its rule effect; excess shop stock goes back to general stock.
-        public bool Refund(Building b)
+        // Refunds a building that no longer fits and removes its rule effect; a display case returns its stalls' units to Stock.
+        public bool Refund(Building b, int index = -1)
         {
             if (built[(int)b] <= 0) return false;
-            built[(int)b]--;
-            Copper += Cost(b);
             if (b == Building.DisplayCase)
             {
-                int excess = ShopUnits - ShopCapacity;
-                if (excess > 0)
-                {
-                    var keys = new List<string>(Shop.Keys);
-                    keys.Sort(StringComparer.Ordinal);
-                    foreach (var id in keys)
-                    {
-                        if (excess <= 0) break;
-                        int take = Math.Min(Shop[id], excess);
-                        Shop[id] -= take;
-                        if (Shop[id] == 0) Shop.Remove(id);
-                        Add(Stock, id, take);
-                        excess -= take;
-                    }
-                }
+                int removeIndex = index == -1 ? Cases.Count - 1 : index;
+                if (removeIndex < 0 || removeIndex >= Cases.Count) return false;
+                var removed = Cases[removeIndex];
+                Cases.RemoveAt(removeIndex);
+                foreach (var stall in removed.Stalls)
+                    if (stall.Units > 0 && !string.IsNullOrEmpty(stall.Resource))
+                        Add(Stock, stall.Resource, stall.Units);
             }
+            built[(int)b]--;
+            Copper += Cost(b);
             if (b == Building.ShopCounter || b == Building.DisplayCase)
             {
                 int cap = SaleListCapacity;

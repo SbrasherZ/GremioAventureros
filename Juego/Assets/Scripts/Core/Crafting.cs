@@ -117,7 +117,7 @@ namespace AdventurersGuild.Core
         }
 
         // At dawn, each shop crafts up to CraftsPerDay products of its trade (cheapest recipe first, round robin),
-        // pulling inputs from ShopStock and buying missing ones from the guild's Stock at ShopPrice if the owner can comfortably pay.
+        // pulling inputs from ShopStock and buying missing ones from the guild's Stock at DefaultStallPrice if the owner can comfortably pay.
         void CraftAtShops(Dawn dawn, Random rng)
         {
             foreach (var h in Homes)
@@ -189,7 +189,7 @@ namespace AdventurersGuild.Core
                 {
                     int inGuild = Stock.TryGetValue(id, out int g) ? g : 0;
                     if (inGuild < missing) return false;
-                    buyCost += missing * ShopPrice(inputRes);
+                    buyCost += missing * DefaultStallPrice(inputRes);
                 }
                 fromDepositTotal += fromDeposit;
                 plan.Add((id, fromDeposit, missing));

@@ -54,6 +54,33 @@ namespace AdventurersGuild.Tests
         }
 
         [Test]
+        public void EveryRecruitmentTalkIsWellFormedAndEveryCaseHasTalksForAnyone()
+        {
+            var all = new List<Conversation>();
+            foreach (var asset in Resources.LoadAll<TextAsset>("Reclutamiento"))
+                all.AddRange(Conversations.Parse(asset.text).conversaciones);
+            foreach (var c in all)
+            {
+                string who = c?.lineas != null && c.lineas.Length > 0 ? c.lineas[0] : "(no lines)";
+                Assert.IsTrue(Conversations.IsWellFormed(c), "2 to 4 lines: " + who);
+                Assert.Contains(c.tipo, Conversations.RecruitKinds, who);
+                Assert.Contains(c.resultado, Conversations.RecruitOutcomes, who);
+                foreach (var cls in new[] { c.claseA, c.claseB }) Assert.IsTrue(string.IsNullOrEmpty(cls) || ClassNames.Contains(cls), "class: " + who);
+                var allowed = Slots.Concat(new[] { "{mision}", "{rango}" }).Concat(c.resultado == "roce" ? new[] { "{otro}" } : new string[0]);
+                foreach (var l in c.lineas)
+                {
+                    Assert.LessOrEqual(l.Length, 110, l);
+                    var left = allowed.Aggregate(l, (s, slot) => s.Replace(slot, ""));
+                    Assert.IsFalse(left.Contains("{") || left.Contains("}"), "unknown slot: " + l);
+                }
+            }
+            foreach (var kind in Conversations.RecruitKinds)
+                foreach (var outcome in Conversations.RecruitOutcomes)
+                    Assert.GreaterOrEqual(all.Count(c => c.tipo == kind && c.resultado == outcome && string.IsNullOrEmpty(c.claseA) && string.IsNullOrEmpty(c.claseB)), 10,
+                        $"{kind} / {outcome}");
+        }
+
+        [Test]
         public void EveryToneHasConversationsForAnyone()
         {
             var all = LoadAll();

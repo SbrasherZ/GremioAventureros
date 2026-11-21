@@ -18,7 +18,8 @@ namespace AdventurersGuild.Core
         OutingWithBoss,
         RefusedByBoss,
         Chat,
-        Gossip
+        Gossip,
+        BossVisit
     }
 
     public enum Feeling
@@ -63,6 +64,7 @@ namespace AdventurersGuild.Core
         public const int OutingWithBoss = 3;
         public const int RefusedByBoss = 2;
         public const int Chat = 1;
+        public const int BossVisit = 1;
     }
 
     public class MemoryBook

@@ -27,7 +27,7 @@ public partial class GuildBootstrap
         (FurnitureType.Chandelier, null, 60, null),
         (FurnitureType.Hearth, null, 120, null),
         // Last, so the keys and the order of the four buildings above stay as they were.
-        (FurnitureType.DisplayCase, Building.DisplayCase, 0, $"vende recursos a los aventureros ({Guild.CaseCapacity} unidades) y +{Guild.CaseSaleSlots} armas en la tienda (I: qué exponer y a qué precio)"),
+        (FurnitureType.DisplayCase, Building.DisplayCase, 0, $"vende recursos a los aventureros en {Guild.CaseStallsByLevel[0]} puestos de hasta {Guild.CaseStockByLevel[0]} (E en la vitrina) y +{Guild.CaseSaleSlots} armas en la tienda"),
         (FurnitureType.Counter, Building.ShopCounter, 0, $"abre la tienda del gremio: {Guild.CounterSaleSlots} armas a la venta, +{Guild.CaseSaleSlots} por vitrina"),
     };
 
@@ -60,6 +60,7 @@ public partial class GuildBootstrap
         ApplyRoadAndGatePlan(townPlan);
         hall = GuildHall.Build(GuildPlan.Starting(), seed, hallTaken, guild?.OpenContracts ?? -1);
         shownNotices = guild?.OpenContracts ?? -1;
+        shownCaseUnits = null;
         BuildSquare(); // the square outside the door, in the same style
         BuildRoadAndGate(townPlan);
         if (HasTerritory()) territory.BindGuild(seed, guild);
@@ -68,21 +69,43 @@ public partial class GuildBootstrap
     void Place(int entry, Vector3 position, Quaternion rotation, int seed) => placed.Add((entry, seed, Make(entry, position, rotation, seed)));
 
     // Mission boards carry one paper notice per contract of the Crown still open; display cases show the goods on sale.
-    GameObject Make(int entry, Vector3 position, Quaternion rotation, int seed, int goods = 0)
+    GameObject Make(int entry, Vector3 position, Quaternion rotation, int seed, int goods = 0, IReadOnlyList<string> caseSigns = null)
     {
         var model = Catalog[entry].model;
-        var piece = Furniture.Create(model, seed, style, notices: model == FurnitureType.MissionBoard ? guild.OpenContracts : model == FurnitureType.DisplayCase ? goods : -1, width: WidthOf(entry));
+        if (model == FurnitureType.DisplayCase && caseSigns == null)
+            caseSigns = CaseSigns(placed.Count(p => Catalog[p.entry].model == FurnitureType.DisplayCase));
+        var piece = Furniture.Create(model, seed, style,
+            notices: model == FurnitureType.MissionBoard ? guild.OpenContracts : model == FurnitureType.DisplayCase ? goods : -1,
+            width: WidthOf(entry),
+            caseSigns: caseSigns);
         piece.name = NameOf(entry);
         if (Furniture.TakesFloor(model)) Furniture.AddCollider(piece);
         piece.transform.SetPositionAndRotation(position, rotation);
         return piece;
     }
 
-    int shownNotices = -1;
-    (int units, int cases) shownGoods = (-1, -1);
+    IReadOnlyList<string> CaseSigns(int caseIndex)
+    {
+        if (guild == null || caseIndex < 0 || caseIndex >= guild.Cases.Count) return null;
+        var stalls = guild.Cases[caseIndex].Stalls;
+        var ids = new string[stalls.Count];
+        for (int i = 0; i < stalls.Count; i++) ids[i] = stalls[i].Resource;
+        return ids;
+    }
 
-    // Rebuilt only when what they show changes: the open contracts (one taken, or the morning's batch), the units on sale or the
-    // number of cases (each shows up to CaseCapacity, the first ones full).
+    string CaseKey(int caseIndex)
+    {
+        if (guild == null || caseIndex < 0 || caseIndex >= guild.Cases.Count) return "0:";
+        var stalls = guild.Cases[caseIndex].Stalls;
+        return $"{stalls.Sum(s => s.Units)}:{stalls.Count}:{string.Join(",", stalls.Select(s => s.Resource ?? ""))}";
+    }
+
+    int shownNotices = -1;
+    int[] shownCaseUnits;
+    string[] shownCaseKeys;
+
+    // Rebuilt only when what they show changes: the open contracts (one taken, or the morning's batch), or any display case's
+    // total units, stall resources, stall count, or the number of placed cases.
     void RefreshBoards()
     {
         int open = guild.OpenContracts;
@@ -92,25 +115,32 @@ public partial class GuildBootstrap
             GuildHall.RefreshHallBoard(hall, style, open);
             Rebuild(FurnitureType.MissionBoard, () => 0);
         }
-        var goods = (guild.ShopUnits, placed.Count(p => Catalog[p.entry].model == FurnitureType.DisplayCase));
-        if (goods == shownGoods) return;
-        shownGoods = goods;
-        int left = guild.ShopUnits;
-        Rebuild(FurnitureType.DisplayCase, () =>
+        int placedCases = placed.Count(p => Catalog[p.entry].model == FurnitureType.DisplayCase);
+        bool changed = shownCaseUnits == null || shownCaseUnits.Length != placedCases || shownCaseKeys == null || shownCaseKeys.Length != placedCases;
+        if (!changed)
+            for (int n = 0; n < placedCases; n++)
+                if (shownCaseKeys[n] != CaseKey(n)) { changed = true; break; }
+        if (!changed) return;
+        shownCaseUnits = new int[placedCases];
+        shownCaseKeys = new string[placedCases];
+        for (int n = 0; n < placedCases; n++)
         {
-            int shown = Mathf.Min(left, Guild.CaseCapacity);
-            left -= shown;
-            return Mathf.Min(shown, Furniture.CaseSlots);
-        });
+            shownCaseUnits[n] = n < guild.Cases.Count ? guild.Cases[n].Stalls.Sum(s => s.Units) : 0;
+            shownCaseKeys[n] = CaseKey(n);
+        }
+        int goodsIdx = 0, signsIdx = 0;
+        Rebuild(FurnitureType.DisplayCase,
+            () => Mathf.Min(goodsIdx < shownCaseUnits.Length ? shownCaseUnits[goodsIdx++] : 0, Furniture.CaseSlots),
+            () => CaseSigns(signsIdx++));
     }
 
-    void Rebuild(FurnitureType model, System.Func<int> goods)
+    void Rebuild(FurnitureType model, System.Func<int> goods, System.Func<IReadOnlyList<string>> caseSigns = null)
     {
         for (int i = 0; i < placed.Count; i++)
         {
             var (entry, seed, piece) = placed[i];
             if (Catalog[entry].model != model) continue;
-            placed[i] = (entry, seed, Make(entry, piece.transform.position, piece.transform.rotation, seed, goods()));
+            placed[i] = (entry, seed, Make(entry, piece.transform.position, piece.transform.rotation, seed, goods(), caseSigns?.Invoke()));
             Destroy(piece);
         }
     }
@@ -199,19 +229,25 @@ public partial class GuildBootstrap
         ghostSeed = rng.Next(); // the next one is another variant
         Select(selected);
         if (entry.building != null) SummonUpToCapacity();
-        if (entry.building == Building.DisplayCase) guild.RestockShop(); // filled at once from what is marked for the shop
         Save();
     }
 
     void DrawCatalog()
     {
-        GUILayout.Label("MODO CONSTRUCCIÓN");
+        float panelW = Mathf.Min(460f * UiTheme.Scale, Screen.width * 0.42f);
+        float textW = panelW - UiTheme.Window.padding.horizontal;
+        GUILayout.Label("[ Construcción ]", UiTheme.WindowTitle, GUILayout.Width(textW));
+        Color prevColor = GUI.contentColor;
         for (int i = 0; i < Catalog.Length; i++)
         {
-            string mark = i == selected ? ">" : "  ";
+            bool isSelected = i == selected;
+            string mark = isSelected ? ">" : "  ";
+            GUI.contentColor = isSelected ? UiTheme.AccentColor : prevColor;
             GUILayout.Label(Catalog[i].building is Building b
                 ? $"{mark} {(i < 4 ? $"{i + 1}." : "  ")} {DisplayText.Of(b)} ({Currency.Format(Guild.Cost(b))}, tienes {guild.BuiltCount(b)}): {Catalog[i].effect}"
-                : $"{mark}     {NameOf(i)} ({Currency.Format(CostOf(i))}): decoración");
+                : $"{mark}     {NameOf(i)} ({Currency.Format(CostOf(i))}): decoración", UiTheme.WindowText, GUILayout.Width(textW));
         }
+        GUI.contentColor = prevColor;
+        GUILayout.Label("B o Esc: salir", UiTheme.WindowSmall, GUILayout.Width(textW));
     }
 }

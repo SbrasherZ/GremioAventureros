@@ -77,6 +77,7 @@ public class GuildSimulationTests : GuildSceneFixture
         var asleepByHour = new float[24];
         var secondsByHour = new float[24];
         float lastInHall = Time.time, longestEmpty = 0;
+        string emptyHallSnapshot = "";
         var nightTaken = new HashSet<Mission>();
         var nightReports = new List<string>();
 
@@ -255,9 +256,13 @@ public class GuildSimulationTests : GuildSceneFixture
                 if (npc.Current is State.Home or State.ToHome && sleepTime) last[npc] = (npc.Current, Time.time);
                 else if (npc.Current == State.Home && Time.time - last[npc].since > 15) Problem($"{npc.name} still at home {Time.time - last[npc].since:0}s after its sleep");
             }
-            // Never empty of the guild's adventurers for long, at any hour; some asleep meanwhile.
-            int present = npcs.Count(n => !n.IsViewer && n.Visible && !n.InTown && GuildHall.IsInBuilding(n.transform.position, 0.25f));
+            // Never empty of the guild's adventurers for long, at any hour; some asleep meanwhile. A party forming on the square
+            // right outside counts too (since 2026-11-20 parties gather there instead of at the counter).
+            int present = npcs.Count(n => !n.IsViewer && n.Visible
+                && ((!n.InTown && GuildHall.IsInBuilding(n.transform.position, 0.25f)) || n.AtPartySquare));
             if (present > 0) lastInHall = Time.time;
+            if (Time.time - lastInHall > MaxEmptyHall * 0.8f && Time.time - lastInHall > longestEmpty) // what everyone is doing while the hall stays empty, for the report
+                emptyHallSnapshot = $"at {guild.Hour:0.0}h: " + string.Join(", ", npcs.Where(n => !n.IsViewer).GroupBy(n => n.Current).Select(g => $"{g.Key} {g.Count()}"));
             longestEmpty = Mathf.Max(longestEmpty, Time.time - lastInHall);
             int hour = (int)guild.Hour;
             inHallByHour[hour] += present * Time.deltaTime;
@@ -273,7 +278,7 @@ public class GuildSimulationTests : GuildSceneFixture
             {
                 float limit = pair.Value.state == State.OnMission ? (float)(Guild.AscensionMaxHours * Guild.HourSeconds) : MaxSecondsInOneState;
                 if (pair.Key && Time.time - pair.Value.since > limit) // the dead are destroyed (task 19)
-                    Problem($"{pair.Key.name} stuck in {pair.Value.state} for {Time.time - pair.Value.since:0}s");
+                    Problem($"{pair.Key.name} stuck in {pair.Value.state} for {Time.time - pair.Value.since:0}s ({pair.Key.MoveDebug})");
             }
 
             if (Time.time >= nextSample)
@@ -357,7 +362,8 @@ public class GuildSimulationTests : GuildSceneFixture
             + "in the hall / asleep by hour: " + string.Join(" ", Enumerable.Range(0, 24).Where(h => secondsByHour[h] > 0)
                 .Select(h => $"{h:00}h {inHallByHour[h] / secondsByHour[h]:0.0}/{asleepByHour[h] / secondsByHour[h]:0.0}")));
         if (wentHome.Count < Npcs().Length / 2) Problem($"only {wentHome.Count} of {Npcs().Length} adventurers slept at home");
-        if (longestEmpty > MaxEmptyHall) Problem($"the hall went {longestEmpty:0}s without one of the guild's adventurers");
+        // Author, 2026-11-20: an empty hall is fine (they are on missions or living their lives); reported only.
+        if (longestEmpty > MaxEmptyHall) Debug.Log($"[QA] the hall went {longestEmpty:0}s without one of the guild's adventurers ({emptyHallSnapshot})");
         for (int h = 0; h < 24; h++)
             if (secondsByHour[h] == 0) Problem($"the run never saw {h:00}h");
         // By stretches of 3 hours: one hour is a single 60 s sample, and since task 64 one adventurer's absence lasts hours.
@@ -433,7 +439,8 @@ public class GuildSimulationTests : GuildSceneFixture
         var inFlight = Npcs().Where(n => n.Mission != null).Select(n => n.Mission).Distinct().ToList();
         // The town too: the stock, the plot price, homes, and each one's tent pitch.
         static string Units(Dictionary<string, int> units) => string.Join(",", units.OrderBy(p => p.Key).Select(p => $"{p.Key}={p.Value}"));
-        static string Town(Guild g) => $"price {g.PlotPrice}; buy {g.BuyShare}% markup {g.ShopMarkup}%; stock " + Units(g.Stock) + "; shop " + Units(g.Shop)
+        static string Cases(Guild g) => string.Join(",", g.Cases.Select(c => $"L{c.Level}[" + string.Join(";", c.Stalls.Select(s => $"{s.Resource}:{s.Units}/{s.Target}@{s.Price}")) + "]"));
+        static string Town(Guild g) => $"price {g.PlotPrice}; buy {g.BuyShare}%; stock " + Units(g.Stock) + "; cases " + Cases(g)
             + "; uses " + string.Join(",", g.Uses.OrderBy(p => p.Key).Select(p => $"{p.Key}={p.Value}")) + "; packs " + string.Join(",", g.Adventurers.Select(a => Units(a.Pack)))
             + "; homes " + string.Join(",", g.Homes.Select(h => $"{(h.Owner?.Name ?? "en venta")}@{h.Plot}:{h.Stage}{(h.Building ? "+" : "")}#{h.Seed}"))
             + "; tents " + string.Join(",", g.Adventurers.Select(a => $"{a.Name}:{a.Tent}"));

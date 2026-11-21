@@ -961,7 +961,7 @@ public static partial class Furniture
     static Finish caseGlass;
     static Finish CaseGlass => caseGlass.Material ? caseGlass : caseGlass = new Finish(CombatFx.Transparent(new Color(0.82f, 0.92f, 0.96f, 0.1f), Color.black), 1);
 
-    static void DisplayCase(FurnitureKit k, int goods)
+    static void DisplayCase(FurnitureKit k, int goods, IReadOnlyList<string> caseSigns = null)
     {
         var s = k.S;
         float w = k.Range(1.3f, 1.5f), d = k.Range(0.55f, 0.65f), h = 1.0f;
@@ -1036,6 +1036,174 @@ public static partial class Furniture
                     k.Box(Plain(Linen), at + Up * size * 0.25f, new Vector3(0.012f, size * 0.52f, size * 0.92f));
                     break;
             }
+        }
+
+        // Back sign board and hanging stall plaques: drawn after goods without consuming k's RNG.
+        CaseBoardAndSigns(k, shelfW, d / 2 - post + 0.012f, caseSigns);
+    }
+
+    static readonly Color SignBrownWood = new Color(0.46f, 0.28f, 0.14f);
+    static readonly Color SignStoneGrey = new Color(0.54f, 0.55f, 0.58f);
+    static readonly Color SignDarkGrey = new Color(0.32f, 0.33f, 0.36f);
+    static readonly Color SignCopper = new Color(0.82f, 0.44f, 0.16f);
+    static readonly Color SignIronOre = new Color(0.36f, 0.25f, 0.26f);
+    static readonly Color SignMetal = new Color(0.62f, 0.65f, 0.70f);
+    static readonly Color SignCursedSteel = new Color(0.34f, 0.16f, 0.44f);
+    static readonly Color SignLeafGreen = new Color(0.22f, 0.58f, 0.22f);
+    static readonly Color SignDarkGreen = new Color(0.14f, 0.38f, 0.14f);
+    static readonly Color SignMoonFlower = new Color(0.38f, 0.32f, 0.76f);
+    static readonly Color SignSporeBrown = new Color(0.45f, 0.28f, 0.16f);
+    static readonly Color SignSlimeGreen = new Color(0.30f, 0.88f, 0.32f);
+    static readonly Color SignSparkYellow = new Color(1.00f, 0.85f, 0.20f);
+    static readonly Color SignShadowPurple = new Color(0.48f, 0.16f, 0.68f);
+    static readonly Color SignSpectralBlue = new Color(0.58f, 0.85f, 1.00f);
+    static readonly Color SignIvory = new Color(0.92f, 0.88f, 0.76f);
+    static readonly Color SignHornRed = new Color(0.52f, 0.14f, 0.14f);
+    static readonly Color SignSwampGreen = new Color(0.20f, 0.52f, 0.26f);
+    static readonly Color SignWyvernBlue = new Color(0.20f, 0.44f, 0.76f);
+    static readonly Color SignWhiteSilk = new Color(0.95f, 0.95f, 0.94f);
+    static readonly Color SignGoblinGreen = new Color(0.34f, 0.62f, 0.24f);
+    static readonly Color SignGold = new Color(0.84f, 0.68f, 0.24f);
+    static readonly Color SignPotionRed = new Color(0.76f, 0.14f, 0.16f);
+    static readonly Color SignAntidoteGreen = new Color(0.16f, 0.62f, 0.28f);
+
+    static void CaseBoardAndSigns(FurnitureKit k, float shelfW, float backFrontZ, IReadOnlyList<string> caseSigns)
+    {
+        var s = k.S;
+        const float boardH = 0.04f, boardD = 0.02f, boardY = 0.90f;
+        float boardZ = backFrontZ - 0.006f; // sinks 0.004 m into back panel (backFrontZ), front at backFrontZ - 0.016 m
+        k.Box(s.Wood, new Vector3(0, boardY, boardZ), new Vector3(shelfW, boardH, boardD));
+
+        if (caseSigns == null || caseSigns.Count == 0) return;
+        int n = caseSigns.Count;
+        float signSpan = shelfW - 0.02f;
+        float spacing = signSpan / n;
+        // Big enough to read through the glass from the Boss's eye height; the symbols are drawn at SignSymbolScale.
+        const float SignSymbolScale = 1.6f;
+        float plaqueW = Mathf.Min(0.15f, spacing - 0.015f);
+        const float plaqueH = 0.12f, plaqueD = 0.014f, plaqueY = 0.80f; // 0.74..0.86 m: clears middle-shelf goods (~0.71 m) and board (0.88 m)
+        float faceZ = backFrontZ - 0.024f, plaqueZ = faceZ + plaqueD / 2; // back 0.010 m clear of the back panel; scaled symbols sink at most 0.008 m
+
+        for (int i = 0; i < n; i++)
+        {
+            string id = caseSigns[i];
+            if (string.IsNullOrEmpty(id)) continue;
+            float x = -signSpan / 2 + (i + 0.5f) * spacing;
+            float hangerX = plaqueW * 0.28f;
+            foreach (float side in new[] { -1f, 1f })
+                k.Rod(s.Ink, new Vector3(x + side * hangerX, plaqueY + plaqueH / 2 - 0.005f, plaqueZ),
+                    new Vector3(x + side * hangerX, boardY - boardH / 2 + 0.005f, plaqueZ), 0.002f);
+            k.Box(PaperOf(3), new Vector3(x, plaqueY, plaqueZ), new Vector3(plaqueW, plaqueH, plaqueD));
+            k.Push(new Vector3(x, plaqueY, faceZ), Quaternion.identity, SignSymbolScale);
+            CaseSignSymbol(k, id, Vector3.zero);
+            k.Pop();
+        }
+    }
+
+    static void CaseSignSymbol(FurnitureKit k, string id, Vector3 c)
+    {
+        var s = k.S;
+        switch (id)
+        {
+            case string _ when id.Contains("madera"):
+                k.Rod(Plain(SignBrownWood), c + new Vector3(-0.022f, 0, -0.005f), c + new Vector3(0.022f, 0, -0.005f), 0.010f);
+                break;
+            case string _ when id.Contains("gargola"):
+                k.Shape(Plain(SignDarkGrey), k.Temp(Lathe(new[] { V(0.014f, -0.024f), V(0.011f, 0), V(0, 0.026f) }, 5, true)), c + new Vector3(0, 0, -0.009f), new Vector3(0, 0, -18));
+                break;
+            case string _ when id.Contains("piedra"):
+                k.Box(Plain(SignStoneGrey), c + new Vector3(0, 0, -0.003f), new Vector3(0.036f, 0.032f, 0.012f), new Vector3(0, 0, 12));
+                break;
+            case string _ when id.Contains("mineral_cobre"):
+                k.Ball(Plain(SignCopper, 0.3f, 0.4f), c + new Vector3(-0.005f, -0.002f, -0.004f), new Vector3(0.034f, 0.028f, 0.016f));
+                k.Ball(Plain(SignCopper, 0.3f, 0.4f), c + new Vector3(0.009f, 0.006f, -0.005f), new Vector3(0.024f, 0.022f, 0.014f));
+                break;
+            case string _ when id.Contains("mineral_hierro"):
+                k.Ball(Plain(SignIronOre, 0.25f, 0.35f), c + new Vector3(-0.004f, -0.002f, -0.004f), new Vector3(0.036f, 0.028f, 0.016f));
+                k.Ball(Plain(SignIronOre, 0.25f, 0.35f), c + new Vector3(0.008f, 0.006f, -0.005f), new Vector3(0.024f, 0.022f, 0.014f));
+                break;
+            case string _ when id.Contains("carbon"):
+                k.Ball(s.Soot, c + new Vector3(-0.004f, -0.002f, -0.004f), new Vector3(0.036f, 0.030f, 0.016f));
+                k.Ball(s.Soot, c + new Vector3(0.008f, 0.005f, -0.005f), new Vector3(0.024f, 0.022f, 0.014f));
+                break;
+            case string _ when id.Contains("lingote") || id.Contains("acero"):
+                bool cursed = id.Contains("acero_maldito");
+                k.Box(Plain(cursed ? SignCursedSteel : SignMetal, cursed ? 0.65f : 0.75f, 0.55f), c + new Vector3(0, 0, -0.003f), new Vector3(0.044f, 0.024f, 0.012f), new Vector3(0, 0, -15));
+                break;
+            case string _ when id.Contains("esporas"):
+                k.Ball(Plain(SignSporeBrown), c + new Vector3(-0.013f, -0.008f, -0.003f), new Vector3(0.016f, 0.016f, 0.012f));
+                k.Ball(Plain(SignSporeBrown), c + new Vector3(0.012f, -0.006f, -0.003f), new Vector3(0.014f, 0.014f, 0.012f));
+                k.Ball(Plain(SignSporeBrown), c + new Vector3(0.000f, 0.012f, -0.003f), new Vector3(0.015f, 0.015f, 0.012f));
+                break;
+            case string _ when id.Contains("flor"):
+                Color flower = id.Contains("flor_lunar") ? SignMoonFlower : SignLeafGreen;
+                k.Ball(Plain(flower), c + new Vector3(0, 0, -0.003f), new Vector3(0.040f, 0.024f, 0.012f));
+                k.Ball(Plain(flower), c + new Vector3(0, 0, -0.0035f), new Vector3(0.022f, 0.042f, 0.012f));
+                break;
+            case string _ when id.Contains("hierba"):
+                k.Ball(Plain(SignLeafGreen), c + new Vector3(0, 0.003f, -0.003f), new Vector3(0.030f, 0.044f, 0.012f));
+                k.Rod(Plain(SignDarkGreen), c + new Vector3(0, -0.026f, -0.002f), c + new Vector3(0, -0.010f, -0.002f), 0.0025f);
+                break;
+            case string _ when id.Contains("piel"):
+                k.Box(Plain(Leather), c + new Vector3(0, 0, -0.003f), new Vector3(0.044f, 0.036f, 0.012f));
+                k.Box(Plain(Linen), c + new Vector3(0, 0, -0.009f), new Vector3(0.012f, 0.038f, 0.008f));
+                break;
+            case string _ when id.Contains("gel") || id.Contains("chispa") || id.Contains("esencia") || id.Contains("velo"):
+                Color orb = id.Contains("chispa") ? SignSparkYellow
+                    : id.Contains("esencia") ? SignShadowPurple
+                    : id.Contains("velo") ? SignSpectralBlue
+                    : SignSlimeGreen;
+                k.Ball(Glow(orb, 1.4f), c + new Vector3(0, 0, -0.006f), new Vector3(0.038f, 0.038f, 0.020f));
+                break;
+            case string _ when id.Contains("colmillo") || id.Contains("cuerno") || id.Contains("garra"):
+                Color horn = id.Contains("cuerno") ? SignHornRed : SignIvory;
+                k.Shape(Plain(horn), k.Temp(Lathe(new[] { V(0.013f, -0.022f), V(0.009f, 0), V(0, 0.024f) }, 8)), c + new Vector3(0, 0, -0.008f), new Vector3(0, 0, -18));
+                break;
+            case string _ when id.Contains("hueso"):
+                var bone = Plain(SignIvory);
+                k.Rod(bone, c + new Vector3(-0.018f, -0.012f, -0.003f), c + new Vector3(0.018f, 0.012f, -0.003f), 0.0055f);
+                k.Ball(bone, c + new Vector3(-0.018f, -0.012f, -0.003f), new Vector3(0.015f, 0.015f, 0.014f));
+                k.Ball(bone, c + new Vector3(0.018f, 0.012f, -0.003f), new Vector3(0.015f, 0.015f, 0.014f));
+                break;
+            case string _ when id.Contains("escama"):
+                Color scale = id.Contains("guiverno") ? SignWyvernBlue : SignSwampGreen;
+                k.Shape(Plain(scale, 0.15f, 0.5f), k.Temp(Lathe(new[] { V(0.022f, -0.006f), V(0.022f, 0.006f) }, 12)), c + new Vector3(0, 0, -0.003f), new Vector3(90, 0, 0));
+                break;
+            case string _ when id.Contains("seda"):
+                k.Rod(Plain(SignWhiteSilk), c + new Vector3(0, -0.018f, -0.006f), c + new Vector3(0, 0.018f, -0.006f), 0.0085f);
+                k.Box(s.DarkWood, c + new Vector3(0, -0.018f, -0.007f), new Vector3(0.028f, 0.006f, 0.022f));
+                k.Box(s.DarkWood, c + new Vector3(0, 0.018f, -0.007f), new Vector3(0.028f, 0.006f, 0.022f));
+                break;
+            case string _ when id.StartsWith("ala") || id.Contains("_ala"):
+                k.Shape(s.Soot, k.Temp(Extrude(new[] { V(-0.024f, 0.020f), V(0.024f, 0.006f), V(-0.016f, -0.022f) }, 0.006f)), c + new Vector3(0, 0, -0.003f));
+                break;
+            case string _ when id.Contains("oreja"):
+                k.Ball(Plain(SignGoblinGreen), c + new Vector3(0, 0, -0.003f), new Vector3(0.028f, 0.036f, 0.012f));
+                break;
+            case string _ when id.Contains("insignia"):
+                var medal = Plain(SignGold, 0.8f, 0.6f);
+                k.Shape(medal, k.Temp(Lathe(new[] { V(0.021f, -0.006f), V(0.021f, 0.006f) }, 14)), c + new Vector3(0, 0, -0.003f), new Vector3(90, 0, 0));
+                k.Ball(medal, c + new Vector3(0, 0, -0.009f), new Vector3(0.016f, 0.016f, 0.008f));
+                break;
+            case string _ when id.Contains("mercancia"):
+                var sack = Tinted(Linen, Weave, 0.3f, 0.05f);
+                k.Ball(sack, c + new Vector3(0, -0.004f, -0.005f), new Vector3(0.036f, 0.038f, 0.018f));
+                k.Box(Plain(Leather), c + new Vector3(0, 0.013f, -0.006f), new Vector3(0.020f, 0.005f, 0.014f));
+                k.Ball(sack, c + new Vector3(0, 0.018f, -0.005f), new Vector3(0.020f, 0.012f, 0.014f));
+                break;
+            case string _ when id.Contains("pocion") || id.Contains("antidoto"):
+                Color bottle = id.Contains("antidoto") ? SignAntidoteGreen : SignPotionRed;
+                k.Shape(Plain(bottle, 0, 0.8f), k.Temp(Lathe(new[] { V(0.013f, -0.022f), V(0.015f, -0.004f), V(0.006f, 0.008f), V(0.006f, 0.018f), V(0.0075f, 0.021f) }, 10)), c + new Vector3(0, -0.002f, -0.011f));
+                k.Rod(Plain(Cork), c + new Vector3(0, 0.015f, -0.011f), c + new Vector3(0, 0.024f, -0.011f), 0.0045f);
+                break;
+            case string _ when id.Contains("mochila"):
+                k.Box(Plain(Leather), c + new Vector3(0, -0.002f, -0.004f), new Vector3(0.036f, 0.042f, 0.014f));
+                k.Box(s.DarkWood, c + new Vector3(0, 0.010f, -0.008f), new Vector3(0.038f, 0.018f, 0.012f));
+                break;
+            default:
+                k.Box(s.Wood, c + new Vector3(0, 0, -0.003f), new Vector3(0.040f, 0.040f, 0.012f));
+                k.Box(s.DarkWood, c + new Vector3(0, 0, -0.008f), new Vector3(0.044f, 0.006f, 0.008f), new Vector3(0, 0, 45));
+                break;
         }
     }
 

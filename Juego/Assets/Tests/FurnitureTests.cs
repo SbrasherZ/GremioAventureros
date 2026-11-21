@@ -138,6 +138,61 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void DisplayCaseSignsStayInsideTheGlassAndRenderEveryResourceSymbol()
+        {
+            var sampleIds = new[] { "madera_roble", "piedra", "piel_lobo", "pocion_menor", "gel_slime" };
+            var style = FurnitureStyle.FromSeed(3);
+            var plain = Furniture.Create(FurnitureType.DisplayCase, 11, style, notices: 10);
+            var signed = Furniture.Create(FurnitureType.DisplayCase, 11, style, notices: 10, caseSigns: sampleIds);
+            try
+            {
+                var plainBounds = BoundsOf(plain);
+                var signedBounds = BoundsOf(signed);
+                Assert.AreEqual(plainBounds.min.x, signedBounds.min.x, 0.001f, "signs extend min.x");
+                Assert.AreEqual(plainBounds.min.y, signedBounds.min.y, 0.001f, "signs extend min.y");
+                Assert.AreEqual(plainBounds.min.z, signedBounds.min.z, 0.001f, "signs extend min.z");
+                Assert.AreEqual(plainBounds.max.x, signedBounds.max.x, 0.001f, "signs extend max.x");
+                Assert.AreEqual(plainBounds.max.y, signedBounds.max.y, 0.001f, "signs extend max.y");
+                Assert.AreEqual(plainBounds.max.z, signedBounds.max.z, 0.001f, "signs extend max.z");
+                Assert.Greater(signed.GetComponentsInChildren<Renderer>().Length, plain.GetComponentsInChildren<Renderer>().Length, "signs add renderers");
+
+                var allResources = new[]
+                {
+                    "gel_slime", "oreja_goblin", "piel_lobo", "colmillo_curvo", "esporas", "mineral_cobre", "carbon",
+                    "mineral_hierro", "hierbas", "insignia_clan", "hueso_antiguo", "seda_arana", "escama_pantano",
+                    "mercancia_robada", "hierba_cienaga", "madera_roble", "piedra", "colmillo_ogro", "esquirla_gargola",
+                    "corazon_piedra", "lingote_viejo", "escama_guiverno", "acero_maldito", "cuerno_demonio",
+                    "ala_murcielago", "chispa_fatua", "flor_lunar", "velo_espectral", "garra_necrofago",
+                    "esencia_sombra", "pocion_menor", "antidoto", "mochila_grande",
+                };
+                for (int i = 0; i < allResources.Length; i += 10)
+                {
+                    var batch = allResources.Skip(i).Take(10).ToArray();
+                    var c = Furniture.Create(FurnitureType.DisplayCase, 11, style, notices: 10, caseSigns: batch);
+                    try
+                    {
+                        var b = BoundsOf(c);
+                        Assert.GreaterOrEqual(b.min.x, plainBounds.min.x - 0.001f, $"batch {i}: min.x outside plain case");
+                        Assert.GreaterOrEqual(b.min.y, plainBounds.min.y - 0.001f, $"batch {i}: min.y outside plain case");
+                        Assert.GreaterOrEqual(b.min.z, plainBounds.min.z - 0.001f, $"batch {i}: min.z outside plain case");
+                        Assert.LessOrEqual(b.max.x, plainBounds.max.x + 0.001f, $"batch {i}: max.x outside plain case");
+                        Assert.LessOrEqual(b.max.y, plainBounds.max.y + 0.001f, $"batch {i}: max.y outside plain case");
+                        Assert.LessOrEqual(b.max.z, plainBounds.max.z + 0.001f, $"batch {i}: max.z outside plain case");
+                    }
+                    finally
+                    {
+                        Object.DestroyImmediate(c);
+                    }
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(plain);
+                Object.DestroyImmediate(signed);
+            }
+        }
+
+        [Test]
         public void FootprintTurnsWithThePiece()
         {
             var bench = Furniture.Create(FurnitureType.Bench, 5, FurnitureStyle.FromSeed(1));

@@ -7,6 +7,7 @@ public static class GameSettings
 {
     public const string VolumeKey = "gremio.volume";
     public const string SensitivityKey = "gremio.sensibilidad";
+    public const string StyleKey = "gremio.estilo";
 
     public const float DefaultVolume = 1f;
     public const float MinVolume = 0f;
@@ -15,6 +16,8 @@ public static class GameSettings
     public const float DefaultSensitivity = 1f;
     public const float MinSensitivity = 0.25f;
     public const float MaxSensitivity = 3f;
+
+    public const UiStyle DefaultStyle = UiStyle.Isekai;
 
     public static float Volume
     {
@@ -38,6 +41,21 @@ public static class GameSettings
             if (PlayerPrefs.HasKey(SensitivityKey) && Mathf.Approximately(MouseSensitivity, clamped)) return;
             PlayerPrefs.SetFloat(SensitivityKey, clamped);
             PlayerPrefs.Save();
+        }
+    }
+
+    public static UiStyle Style
+    {
+        get => (UiStyle)Mathf.Clamp(PlayerPrefs.GetInt(StyleKey, (int)DefaultStyle), (int)UiStyle.Isekai, (int)UiStyle.Ledger);
+        set
+        {
+            UiStyle clamped = (UiStyle)Mathf.Clamp((int)value, (int)UiStyle.Isekai, (int)UiStyle.Ledger);
+            if (!PlayerPrefs.HasKey(StyleKey) || Style != clamped)
+            {
+                PlayerPrefs.SetInt(StyleKey, (int)clamped);
+                PlayerPrefs.Save();
+            }
+            UiTheme.Rebuild();
         }
     }
 

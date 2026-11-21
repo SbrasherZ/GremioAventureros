@@ -1,0 +1,199 @@
+using System.Collections;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+// Opens every guild panel and grabs the screen at 1920x1080 and 1280x720 into Logs/screenshots/interfaz.
+// IMGUI only reaches the screen in a windowed editor: in batch mode the test is ignored (run Unity without -batchmode).
+public class InterfaceGalleryTests : GuildSceneFixture
+{
+    static readonly string Folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "screenshots", "interfaz"));
+    const BindingFlags Any = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance;
+
+    [UnityTest, Timeout(600000)]
+    public IEnumerator CaptureEveryPanel()
+    {
+        if (Application.isBatchMode) Assert.Ignore("IMGUI is not drawn in batch mode");
+        Directory.CreateDirectory(Folder);
+        Time.timeScale = 20;
+        yield return new WaitForSeconds(90); // NPCs spread out, some logs and deeds appear
+        Time.timeScale = 1;
+        foreach (var (w, h) in new[] { (1920, 1080), (1280, 720) })
+        {
+#if UNITY_EDITOR
+            UnityEditor.PlayModeWindow.SetCustomRenderingResolution((uint)w, (uint)h, "QA");
+#endif
+            for (int i = 0; i < 5; i++) yield return null;
+            string p = $"{w}_";
+            PutBossAt(AtCounter);
+            yield return Shot(p + "01_hud_mostrador");
+            Set("showReports", true); yield return Shot(p + "02_L_informes"); Shut();
+            Set("showWall", true); yield return Shot(p + "03_M_muro"); Shut();
+            Set("showTown", true); yield return Shot(p + "04_I_pueblo"); Shut();
+            Call("SetBuildMode", true); yield return Shot(p + "05_B_construir"); Shut();
+            Call("OpenOutingPanel"); yield return Shot(p + "06_O_salida"); Shut();
+            foreach (var tab in new[] { 0, 1, 2 })
+            {
+                Set("showLog", true); SetEnum("devTab", tab);
+                yield return Shot(p + $"07_F3_dev_{tab}"); Shut();
+            }
+            Set("chatOpen", true); yield return Shot(p + "08_F2_chat"); Shut();
+            Set("confirmingNewGame", true); yield return Shot(p + "09_N_partida_nueva"); Shut();
+            foreach (var page in new[] { 0, 1, 2, 3, 4 })
+            {
+                Call("OpenPauseMenu"); SetEnum("pausePage", page);
+                yield return Shot(p + $"10_pausa_{page}"); Shut();
+            }
+            Call("OpenBossMenu"); yield return Shot(p + "11_menu_jefe"); Shut();
+            Call("OpenStorageMenu"); yield return Shot(p + "12_almacen"); Shut();
+            Call("OpenDestinationMap"); yield return Shot(p + "13_mapa_destinos"); Shut();
+
+            var npc = Npcs().FirstOrDefault(n => n.Visible && n.Data != null);
+            if (npc) { Set("inspectedNpc", npc); yield return Shot(p + "14_ficha_npc"); Shut(); }
+
+            var shop = Game.Guild.Homes.FirstOrDefault(x => x.IsShop);
+            if (shop != null) { Set("openShop", shop); yield return Shot(p + "15_tienda"); Shut(); }
+            else Debug.Log("[QA] interfaz: no shop yet");
+
+            if (Territory.Plots.Count > 0) { Set("openPlotSign", Territory.Plots[0]); yield return Shot(p + "16_cartel_parcela"); Shut(); }
+            Set("openCaseIndex", 0); yield return Shot(p + "17_vitrina"); Shut();
+
+            // The bottom "E: …" hint at the gate and at the Boss's chair.
+            PutBossAt(new Vector3(GuildHall.EntranceCenter.x, 1.1f, GuildHall.EntranceCenter.z - 1.5f));
+            yield return Shot(p + "18_hint_entrada");
+        }
+#if UNITY_EDITOR
+        UnityEditor.PlayModeWindow.SetCustomRenderingResolution(1920, 1080, "QA");
+#endif
+    }
+
+    // Panels that close themselves when the Boss is out of reach.
+    [UnityTest, Timeout(600000)]
+    public IEnumerator CaptureNearbyPanels()
+    {
+        if (Application.isBatchMode) Assert.Ignore("IMGUI is not drawn in batch mode");
+        Directory.CreateDirectory(Folder);
+        Time.timeScale = 20;
+        yield return new WaitForSeconds(90);
+        Time.timeScale = 1;
+        foreach (var (w, h) in new[] { (1920, 1080), (1280, 720) })
+        {
+#if UNITY_EDITOR
+            UnityEditor.PlayModeWindow.SetCustomRenderingResolution((uint)w, (uint)h, "QA");
+#endif
+            for (int i = 0; i < 5; i++) yield return null;
+            string p = $"{w}_";
+            PutBossAt(AtCounter);
+            yield return null;
+            if ((bool)typeof(GuildBootstrap).GetField("partyClosed", Any).GetValue(Game))
+            { Call("OpenPartyNote"); yield return Shot(p + "20_nota_grupo"); Call("ClosePartyNote"); }
+            else Debug.Log("[QA] interfaz: no party waiting");
+
+            var npc = Npcs().Where(n => n.Visible && n.Data != null).OrderBy(n => Vector3.Distance(n.transform.position, Boss.transform.position)).FirstOrDefault();
+            if (npc)
+            {
+                Vector3 d = Boss.transform.position - npc.transform.position; d.y = 0;
+                PutBossAt(npc.transform.position + d.normalized * 1.5f + Vector3.up * 0.2f);
+                Set("inspectedNpc", npc);
+                yield return Shot(p + "21_ficha_npc"); Shut();
+            }
+
+            var isFree = typeof(GuildBootstrap).GetMethod("IsFreePlotSign", Any);
+            foreach (var plot in Territory.Plots)
+            {
+                var args = new object[] { plot, null };
+                if (!(bool)isFree.Invoke(Game, args)) continue;
+                var sign = ((GameObject)args[1]).transform.position;
+                PutBossAt(new Vector3(sign.x + 1f, sign.y + 1f, sign.z));
+                yield return null;
+                Call("OpenPlotSignMenu", plot);
+                yield return Shot(p + "22_cartel_parcela"); Shut();
+                break;
+            }
+        }
+    }
+
+    IEnumerator Shot(string name)
+    {
+        yield return null;
+        yield return new WaitForEndOfFrame();
+        var tex = ScreenCapture.CaptureScreenshotAsTexture();
+        File.WriteAllBytes(Path.Combine(Folder, name + ".png"), tex.EncodeToPNG());
+        Debug.Log($"[QA] interfaz {name} {tex.width}x{tex.height}");
+        Object.Destroy(tex);
+    }
+
+    void Shut()
+    {
+        foreach (var f in new[] { "showReports", "showWall", "showTown", "showLog", "showOuting", "showBossMenu", "showStorageMenu", "chatOpen", "confirmingNewGame" })
+            Set(f, false);
+        Set("inspectedNpc", null);
+        Set("openShop", null);
+        Set("openPlotSign", null);
+        Set("openCaseIndex", -1);
+        Call("SetBuildMode", false);
+        Call("ClosePauseMenu");
+        var map = typeof(GuildBootstrap).GetProperty("MapOpen", Any);
+        map?.GetSetMethod(true)?.Invoke(Game, new object[] { false });
+    }
+
+    void Set(string field, object value)
+    {
+        var f = typeof(GuildBootstrap).GetField(field, Any);
+        if (f == null) { Debug.LogWarning($"[QA] interfaz: no field {field}"); return; }
+        f.SetValue(Game, value);
+    }
+
+    void SetEnum(string field, int value)
+    {
+        var f = typeof(GuildBootstrap).GetField(field, Any);
+        f.SetValue(Game, System.Enum.ToObject(f.FieldType, value));
+    }
+
+    void Call(string method, params object[] args)
+    {
+        var m = typeof(GuildBootstrap).GetMethods(Any).First(x => x.Name == method && x.GetParameters().Length == args.Length);
+        m.Invoke(Game, args);
+    }
+}
+
+// The combat HUD (the same OnGUI draws the arena and the dungeon outing), with a boss and a goblin in front.
+public class CombatInterfaceGalleryTests : ArenaFixture
+{
+    static readonly string Folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "screenshots", "interfaz"));
+
+    [UnityTest, Timeout(300000)]
+    public IEnumerator CaptureCombatHud()
+    {
+        if (Application.isBatchMode) Assert.Ignore("IMGUI is not drawn in batch mode");
+        Directory.CreateDirectory(Folder);
+        var boss = SpawnInFront(AdventurersGuild.Core.EnemyGenerator.Chief(3), 4.2f);
+        yield return Ready(boss);
+        var help = SpawnInFront(Goblin(AdventurersGuild.Core.GoblinWeapon.Spear), 5.5f);
+        help.transform.position += Player.transform.right * 2.2f;
+        yield return Wait(0.8f);
+        foreach (var (w, h) in new[] { (1920, 1080), (1280, 720) })
+        {
+#if UNITY_EDITOR
+            UnityEditor.PlayModeWindow.SetCustomRenderingResolution((uint)w, (uint)h, "QA");
+#endif
+            for (int i = 0; i < 5; i++) yield return null;
+            yield return Shot($"{w}_30_combate");
+            yield return Press(UnityEngine.InputSystem.Key.Tab);
+            yield return Shot($"{w}_31_combate_numeros");
+            yield return Press(UnityEngine.InputSystem.Key.Tab);
+        }
+    }
+
+    IEnumerator Shot(string name)
+    {
+        yield return null;
+        yield return new WaitForEndOfFrame();
+        var tex = ScreenCapture.CaptureScreenshotAsTexture();
+        File.WriteAllBytes(Path.Combine(Folder, name + ".png"), tex.EncodeToPNG());
+        Object.Destroy(tex);
+    }
+}

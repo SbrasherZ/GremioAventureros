@@ -32,6 +32,15 @@ public partial class GuildBootstrap
     const float OpenHouseReach = 30f, OpenHouseHysteresis = 5f;
     const int OpenHouseRebuildsPerFrame = 1;
     const float DoorReach = 1.8f, DoorSwingSeconds = 0.4f, DoorOpenAngle = -95f;
+    const float OwnerAroundDistance = 20f, AutoCloseDistance = 5f, DoorBubbleHeight = 2.2f;
+    public const string KnockBubbleLine = "*toc toc*";
+    public const string KnockNobodyLine = "Parece que no hay nadie.";
+    public const string KnockWelcomeLine = "¡Jefe! Pase, pase.";
+    public const string KnockNeutralLine = "¿Qué necesita? Pase.";
+    public const string KnockAlreadyTalkedLine = "Ya hablamos hoy, jefe.";
+    public const string KnockRefusedLine = "No es buen momento.";
+    public const string KnockSleepyOpenLine = "Zzz... ¿Jefe? Ya voy, ya voy.";
+    public const string KnockSleepyRefusedLine = "Zzz... ¿quién es a esta hora? Váyase.";
     const int WorkersPerBuild = 2;
     const float WorkerAnimReach = 80f, HammerPeriod = 0.9f, HammerUpAngle = -100f, HammerDownAngle = -40f;
     const float WorkerTorsoPitch = 8f, WorkerWallOffset = 0.6f, WorkerDoorSideOffset = 1.15f;
@@ -52,6 +61,12 @@ public partial class GuildBootstrap
         public float Fraction;
     }
     readonly Dictionary<Home, HouseDoorState> houseDoors = new Dictionary<Home, HouseDoorState>();
+    readonly HashSet<Home> permittedHouses = new HashSet<Home>();
+    // shortcut: knock days are not saved, a reload lets the Boss knock again; save them if it matters
+    readonly Dictionary<Home, int> knockedDay = new Dictionary<Home, int>();
+    Home pendingKnockHome;
+    KnockAnswer pendingKnockAnswer;
+    float pendingKnockResolveAt;
     enum TownInteractableKind { None, Shop, PlotSign, HouseDoor }
     struct BuildWorker
     {
@@ -151,6 +166,8 @@ public partial class GuildBootstrap
             {
                 openHouses.Remove(target);
                 houseDoors.Remove(target);
+                permittedHouses.Remove(target);
+                if (pendingKnockHome == target) pendingKnockHome = null;
             }
             RebuildHouse(target, nextOpen);
         }
@@ -158,15 +175,38 @@ public partial class GuildBootstrap
 
     void TickHouseDoors()
     {
+        if (pendingKnockHome != null && Time.time >= pendingKnockResolveAt)
+            ResolvePendingKnock();
         if (houseDoors.Count == 0) return;
         float dt = Time.deltaTime;
-        foreach (var d in houseDoors.Values)
+        float autoCloseSq = AutoCloseDistance * AutoCloseDistance;
+        Vector3 bossPos = player ? player.transform.position : Vector3.zero;
+        foreach (var pair in houseDoors)
         {
+            var h = pair.Key;
+            var d = pair.Value;
+            if (d.TargetOpen && !h.ForSale && player && houses.TryGetValue(h, out var entry) && entry.house && HasTerritory())
+            {
+                Vector3 doorWorld = entry.house.transform.TransformPoint(d.LocalDoorStep);
+                float dx = bossPos.x - doorWorld.x, dz = bossPos.z - doorWorld.z;
+                if (dx * dx + dz * dz > autoCloseSq && !IsBossInsideHouse(h, entry.house.transform, bossPos))
+                    d.TargetOpen = false;
+            }
             float target = d.TargetOpen ? 1f : 0f;
             if (Mathf.Approximately(d.Fraction, target)) continue;
             d.Fraction = Mathf.MoveTowards(d.Fraction, target, dt / DoorSwingSeconds);
             ApplyHouseDoorState(d);
         }
+    }
+
+    bool IsBossInsideHouse(Home h, Transform houseTf, Vector3 bossWorld)
+    {
+        var plot = territory.PlotByPlanId(h.Plot);
+        if (plot == null) return false;
+        var L = Furniture.Layout(h.Seed, h.Stage, plot.District);
+        Vector3 local = houseTf.InverseTransformPoint(bossWorld);
+        return local.x >= L.X - L.W * 0.5f && local.x <= L.X + L.W * 0.5f
+            && local.z >= L.Front && local.z <= L.Front + L.D;
     }
 
     static void ApplyHouseDoorState(HouseDoorState state)
@@ -215,12 +255,80 @@ public partial class GuildBootstrap
     {
         if (keyboard == null || !keyboard.eKey.wasPressedThisFrame) return;
         if (building || NearGate() || (AtCounter && (partyClosed || plotAsker != null)) || AtBossChair || AtDisplay || AtShopCounter) return;
-        // shortcut: any door opens; knocking and the owner's permission come in step 3.
         if (NearestTownInteractable(out _, out _, out var doorHome) != TownInteractableKind.HouseDoor) return;
         if (!houseDoors.TryGetValue(doorHome, out var state)) return;
-        state.TargetOpen = !state.TargetOpen;
-        ApplyHouseDoorState(state);
+        if (state.TargetOpen)
+        {
+            state.TargetOpen = false;
+            ApplyHouseDoorState(state);
+            return;
+        }
+        if (pendingKnockHome != null) return;
+        if (permittedHouses.Contains(doorHome))
+        {
+            state.TargetOpen = true;
+            ApplyHouseDoorState(state);
+            return;
+        }
+        if (!houses.TryGetValue(doorHome, out var entry) || !entry.house) return;
+        Vector3 doorStepWorld = entry.house.transform.TransformPoint(state.LocalDoorStep);
+        var owner = doorHome.Owner;
+        var ownerNpc = owner != null ? System.Array.Find(FindObjectsByType<AdventurerNpc>(), n => n && n.Data == owner) : null;
+        bool inHome = ownerNpc != null && ownerNpc.Current == AdventurerNpc.State.Home;
+        bool nearbyVisible = ownerNpc != null && ownerNpc.Visible
+            && (new Vector2(ownerNpc.transform.position.x - doorStepWorld.x, ownerNpc.transform.position.z - doorStepWorld.z)).sqrMagnitude <= OwnerAroundDistance * OwnerAroundDistance;
+        bool ownerAround = inHome || nearbyVisible;
+        bool asleep = inHome && guild.SleepTime(owner);
+        int regard = DoorKnock.Regard(owner);
+        bool knockedToday = knockedDay.TryGetValue(doorHome, out int lastDay) && lastDay == guild.Day;
+        var answer = DoorKnock.Answer(doorHome, ownerAround, asleep, regard, knockedToday);
+        if (answer == KnockAnswer.NoKnock)
+        {
+            state.TargetOpen = true;
+            ApplyHouseDoorState(state);
+            return;
+        }
+        pendingKnockHome = doorHome;
+        pendingKnockAnswer = answer;
+        pendingKnockResolveAt = Time.time + (float)DoorKnock.AnswerDelay;
+        ShowDoorBubble(doorStepWorld + Vector3.up * DoorBubbleHeight, KnockBubbleLine);
     }
+
+    void ResolvePendingKnock()
+    {
+        var home = pendingKnockHome;
+        var answer = pendingKnockAnswer;
+        pendingKnockHome = null;
+        if (home == null || !openHouses.Contains(home) || !houseDoors.TryGetValue(home, out var state)) return;
+        knockedDay[home] = guild.Day;
+        string line = KnockLine(answer);
+        LastKnockAnswer = line;
+        var owner = home.Owner;
+        var ownerNpc = owner != null ? System.Array.Find(FindObjectsByType<AdventurerNpc>(), n => n && n.Data == owner) : null;
+        if (ownerNpc != null && ownerNpc.Visible)
+            ShowBubble(ownerNpc, line);
+        else if (houses.TryGetValue(home, out var entry) && entry.house)
+            ShowDoorBubble(entry.house.transform.TransformPoint(state.LocalDoorStep) + Vector3.up * DoorBubbleHeight, line);
+        if (DoorKnock.Opens(answer))
+        {
+            permittedHouses.Add(home);
+            state.TargetOpen = true;
+            ApplyHouseDoorState(state);
+        }
+        DoorKnock.RememberVisit(owner, answer, guild.Day, null);
+    }
+
+    static string KnockLine(KnockAnswer a) => a switch
+    {
+        KnockAnswer.Nobody => KnockNobodyLine,
+        KnockAnswer.Welcome => KnockWelcomeLine,
+        KnockAnswer.Neutral => KnockNeutralLine,
+        KnockAnswer.AlreadyTalked => KnockAlreadyTalkedLine,
+        KnockAnswer.Refused => KnockRefusedLine,
+        KnockAnswer.SleepyOpen => KnockSleepyOpenLine,
+        KnockAnswer.SleepyRefused => KnockSleepyRefusedLine,
+        _ => null,
+    };
 
     // The guild's own NPCs buy a plot, then pay for each stage, when they can comfortably afford it (Guild.CanComfortablyPay).
     void ShopForHomes()
@@ -968,7 +1076,7 @@ public partial class GuildBootstrap
             var kinds = new List<int>(4) { 0 };
             if (hasOwn && !pickedOwn) kinds.Add(1);
             if (otherShops.Exists(h => !pickedShops.Contains(h.Plot) && h.Plot != prevPlotId)) kinds.Add(2);
-            if (plots != null && plots.Count > (prevPlotId >= 0 ? 1 : 0)) kinds.Add(3);
+            // No random plots: nobody wanders to a stranger's plot for no reason (author, 2026-11-20).
 
             int kind = kinds[rng.Next(kinds.Count)];
             if (kind == 0)
@@ -1121,6 +1229,10 @@ public partial class GuildBootstrap
         houseOwners.Clear();
         openHouses.Clear();
         houseDoors.Clear();
+        permittedHouses.Clear();
+        knockedDay.Clear();
+        pendingKnockHome = null;
+        LastKnockAnswer = null;
         workers.Clear();
         windows.Clear();
     }
@@ -1234,10 +1346,10 @@ public partial class GuildBootstrap
     // ---------- The I panel: the plot price and what the guild does with resources ----------
 
     static readonly string[] UseNames = { "Corona", "vitrina", "no compra" }; // ResourceUse order
-    int townRow; // what ←→ change in the I panel: 0 the buying price, 1 the shop's markup, then each resource listed
+    int townRow; // what ←→ change in the I panel: 0 the buying price, 1 display case summary (read-only), then each resource listed
 
     // The resources the guild deals with: in stock, on display or with a setting of their own, in the data's order.
-    List<Resource> ResourceRows() => narrative.Resources.FindAll(r => guild.Stock.ContainsKey(r.Id) || guild.Shop.ContainsKey(r.Id) || guild.Uses.ContainsKey(r.Id));
+    List<Resource> ResourceRows() => narrative.Resources.FindAll(r => guild.Stock.ContainsKey(r.Id) || guild.ShopUnitsOf(r.Id) > 0 || guild.Uses.ContainsKey(r.Id));
 
     int PlotPrice(Territory.Plot plot)
     {
@@ -1300,20 +1412,19 @@ public partial class GuildBootstrap
             {
                 guild.SetBuyShare(guild.BuyShare + change * Guild.BuyShareStep);
                 Log($"El gremio compra recursos al {guild.BuyShare} % del precio de la Corona", LogTab.Sales);
+                Save();
             }
-            else if (townRow == 1)
-            {
-                guild.SetShopMarkup(guild.ShopMarkup + change * Guild.ShopMarkupStep);
-                Log($"La vitrina vende a la Corona +{guild.ShopMarkup} %", LogTab.Sales);
-            }
-            else
+            else if (townRow >= 2)
             {
                 var r = rows[townRow - 2];
-                var use = (ResourceUse)(((int)guild.UseOf(r.Id) + change + 3) % 3);
-                guild.SetUse(r.Id, use);
-                Log($"{Capital(r.Units)}: {UseNames[(int)use]}", LogTab.Sales);
+                if (guild.UseOf(r.Id) != ResourceUse.Shop)
+                {
+                    var use = guild.UseOf(r.Id) == ResourceUse.Crown ? ResourceUse.NotBought : ResourceUse.Crown;
+                    guild.SetUse(r.Id, use);
+                    Log($"{Capital(r.Units)}: {UseNames[(int)use]}", LogTab.Sales);
+                    Save();
+                }
             }
-            Save();
         }
         int step = keyboard.uKey.wasPressedThisFrame ? 1 : keyboard.yKey.wasPressedThisFrame ? -1 : 0;
         if (step == 0) return;
@@ -1329,48 +1440,58 @@ public partial class GuildBootstrap
 
     void DrawTown()
     {
+        float panelW = Mathf.Min(460f * UiTheme.Scale, Screen.width * 0.42f);
+        float textW = panelW - UiTheme.Window.padding.horizontal;
         int sold = guild.Homes.Count(h => !h.ForSale), plots = territory ? territory.Plots.Count : 0;
-        GUILayout.Label("POBLADO (I: cerrar · Y/U: bajar/subir el precio de la parcela · T: cambiar parcela apuntada entre casa y negocio)");
+        GUILayout.Label("[ Poblado ]", UiTheme.WindowTitle, GUILayout.Width(textW));
         var aimed = LookedAtFreePlot();
         if (aimed != null)
         {
             bool business = guild.IsBusiness(aimed.PlanId);
             GUILayout.Label($"Parcela bajo la mira: #{aimed.PlanId + 1} · {DisplayText.Of(aimed.District)} · "
-                + $"{(business ? "negocio" : "casa")} · {Currency.Format(PlotPrice(aimed))} (T: pasar a {(business ? "casa" : "negocio")})", wrap, GUILayout.Width(TextWidth));
+                + $"{(business ? "negocio" : "casa")} · {Currency.Format(PlotPrice(aimed))} (T: pasar a {(business ? "casa" : "negocio")})", UiTheme.WindowText, GUILayout.Width(textW));
         }
         else
         {
-            GUILayout.Label("Parcela bajo la mira: ninguna (apunta a una parcela libre a menos de 30 m)", wrap, GUILayout.Width(TextWidth));
+            GUILayout.Label("Parcela bajo la mira: ninguna (apunta a una parcela libre a menos de 30 m)", UiTheme.WindowText, GUILayout.Width(textW));
         }
         GUILayout.Label($"Parcelas: {sold} vendidas, {Mathf.Max(0, plots - sold)} libres · precio base {Currency.Format(guild.PlotPrice)} "
-            + $"({Currency.Format(Guild.MinPlotPrice)}-{Currency.Format(Guild.MaxPlotPrice)}) · {tents.Count} carpas", wrap, GUILayout.Width(TextWidth));
+            + $"({Currency.Format(Guild.MinPlotPrice)}-{Currency.Format(Guild.MaxPlotPrice)}) · {tents.Count} carpas", UiTheme.WindowText, GUILayout.Width(textW));
         GUILayout.Label($"Barrios: {DisplayText.Of(District.Noble)} {Currency.Format(guild.PriceFor(TownTuning.NoblePriceFactor))} · "
             + $"{DisplayText.Of(District.Middle)} {Currency.Format(guild.PriceFor(TownTuning.MiddlePriceFactor))} · "
-            + $"{DisplayText.Of(District.Outer)} {Currency.Format(guild.PriceFor(TownTuning.OuterPriceFactor))}", wrap, GUILayout.Width(TextWidth));
+            + $"{DisplayText.Of(District.Outer)} {Currency.Format(guild.PriceFor(TownTuning.OuterPriceFactor))}", UiTheme.WindowText, GUILayout.Width(textW));
         GUILayout.Label($"Hoy: Corona {Currency.Format(guild.ResourceIncomeToday)} · vitrina {Currency.Format(guild.ShopIncomeToday)} · parcelas y obras "
-            + $"{Currency.Format(guild.TownIncomeToday)} · pagado por recursos {Currency.Format(guild.PaidForResourcesToday)}", wrap, GUILayout.Width(TextWidth));
+            + $"{Currency.Format(guild.TownIncomeToday)} · pagado por recursos {Currency.Format(guild.PaidForResourcesToday)}", UiTheme.WindowText, GUILayout.Width(textW));
         foreach (var h in guild.Homes)
             GUILayout.Label(h.IsShop
                 ? $"   {h.Owner?.Name ?? "?"}: tienda en parcela {h.Plot + 1}{DistrictSuffix(h.Plot)} ({h.ShopForSale.Values.Sum()}/{Guild.ShopSaleUnits} a la venta)" + (h.Owed > 0 ? $" · debe {Currency.Format(h.Owed)}" : "")
                 : h.Owner != null
                 ? $"   {h.Owner.Name}: {HomeStatus(h.Owner)}"
                 : $"   EN VENTA: parcela {h.Plot + 1}{DistrictSuffix(h.Plot)} ({(h.Stage == HomeStage.Plot ? "sin construir" : StageName(h.Stage))}) · {Currency.Format(ResalePriceFor(h))}",
-                wrap, GUILayout.Width(TextWidth));
+                UiTheme.WindowText, GUILayout.Width(textW));
         GUILayout.Space(6);
         string Mark(int row) => row == townRow ? ">" : "  ";
-        GUILayout.Label($"RECURSOS (↑↓ elegir · ←→ cambiar) · almacén {guild.StockUnits}/{Guild.StockCapacity}, hoy valen {Currency.Format(guild.StockValue)}"
-            + " · C en el mostrador: vender a la Corona todo menos lo de la vitrina", wrap, GUILayout.Width(TextWidth));
-        GUILayout.Label($"{Mark(0)} Compra a los aventureros al {guild.BuyShare} % del precio de la Corona ({Guild.MinBuyShare}-{Guild.MaxBuyShare} %)", wrap, GUILayout.Width(TextWidth));
-        GUILayout.Label($"{Mark(1)} Vitrinas: {guild.BuiltCount(Building.DisplayCase)}, {guild.ShopUnits}/{guild.ShopCapacity} a la venta · precio: Corona +{guild.ShopMarkup} %", wrap, GUILayout.Width(TextWidth));
+        GUILayout.Label($"Recursos · almacén {guild.StockUnits}/{Guild.StockCapacity}, hoy valen {Currency.Format(guild.StockValue)}", UiTheme.WindowTitle, GUILayout.Width(textW));
+        GUILayout.Label("↑↓: elegir   ←→: cambiar   C en el mostrador: vender a la Corona todo menos lo de la vitrina", UiTheme.WindowSmall, GUILayout.Width(textW));
+        Color prevColor = GUI.contentColor;
+        GUI.contentColor = townRow == 0 ? UiTheme.AccentColor : prevColor;
+        GUILayout.Label($"{Mark(0)} Compra a los aventureros al {guild.BuyShare} % del precio de la Corona ({Guild.MinBuyShare}-{Guild.MaxBuyShare} %)", UiTheme.WindowText, GUILayout.Width(textW));
+        GUI.contentColor = townRow == 1 ? UiTheme.AccentColor : prevColor;
+        GUILayout.Label($"{Mark(1)} Vitrinas: {guild.BuiltCount(Building.DisplayCase)} · {guild.ShopUnits}/{guild.ShopCapacity} a la venta · E en una vitrina para elegir qué vender", UiTheme.WindowText, GUILayout.Width(textW));
         var rows = ResourceRows();
         for (int i = 0; i < rows.Count; i++)
         {
             var r = rows[i];
-            int units = guild.Stock.TryGetValue(r.Id, out int n) ? n : 0, shown = guild.Shop.TryGetValue(r.Id, out int s) ? s : 0;
+            int units = guild.Stock.TryGetValue(r.Id, out int n) ? n : 0, shown = guild.ShopUnitsOf(r.Id);
             int today = guild.PriceToday(r), yesterday = guild.PriceOn(r, guild.Day - 1);
             string trend = today > yesterday ? "▲" : today < yesterday ? "▼" : "=";
+            var use = guild.UseOf(r.Id);
+            string useLabel = use == ResourceUse.Shop ? "en vitrina" : UseNames[(int)use];
+            GUI.contentColor = townRow == i + 2 ? UiTheme.AccentColor : prevColor;
             GUILayout.Label($"{Mark(i + 2)} {units} {(units == 1 ? r.Unit : r.Units)}{(shown > 0 ? $" (+{shown} en vitrina)" : "")}: {Currency.Format(today)} {trend}"
-                + $" · paga {Currency.Format(guild.BuyPrice(r))} · vitrina {Currency.Format(guild.ShopPrice(r))} · {UseNames[(int)guild.UseOf(r.Id)]}", wrap, GUILayout.Width(TextWidth));
+                + $" · paga {Currency.Format(guild.BuyPrice(r))} · {useLabel}", UiTheme.WindowText, GUILayout.Width(textW));
         }
+        GUI.contentColor = prevColor;
+        GUILayout.Label("I: cerrar   Y/U: precio de la parcela   T: casa o negocio en la parcela apuntada", UiTheme.WindowSmall, GUILayout.Width(textW));
     }
 }

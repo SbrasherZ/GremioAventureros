@@ -13,6 +13,7 @@ namespace AdventurersGuild.Core
     {
         public string tema, tono, claseA, claseB; // claseA / claseB: optional class names (masculine form) the speaker / listener must have
         public string necesita, recuerdo;         // optional: a need (hambre, sed, social, cansancio, plata) or a MemoryKind the speaker must have
+        public string tipo, resultado;            // recruitment talks only: mission kind (mazmorra, mazmorraAlta, ascenso) and outcome (acepta, ocupado, roce)
         public int afinidadMin = -100, afinidadMax = 100;
         public string[] lineas;
 
@@ -48,7 +49,27 @@ namespace AdventurersGuild.Core
         public static bool IsWellFormed(Conversation c) =>
             c?.lineas != null && c.lineas.Length >= MinTurns && c.lineas.Length <= MaxTurns && c.lineas.All(l => !string.IsNullOrWhiteSpace(l));
 
-        public static void Clear() => all.Clear();
+        public static void Clear() { all.Clear(); recruit.Clear(); }
+
+        // Recruitment talks (Resources/Reclutamiento): the recruiter says the even turns, the one invited the odd ones.
+        public static readonly string[] RecruitKinds = { "mazmorra", "mazmorraAlta", "ascenso" }, RecruitOutcomes = { "acepta", "ocupado", "roce" };
+        static readonly List<Conversation> recruit = new List<Conversation>();
+        public static IReadOnlyList<Conversation> Recruit => recruit;
+
+        public static void AddRecruit(ConversationFile file) =>
+            recruit.AddRange((file?.conversaciones ?? new List<Conversation>()).Where(c => IsWellFormed(c)
+                && RecruitKinds.Contains(c.tipo) && RecruitOutcomes.Contains(c.resultado)));
+
+        // A talk for this mission kind and outcome; one written for these two classes first half the time, else any that fits.
+        public static Conversation PickRecruit(string kind, string outcome, string classA, string classB, Random rng)
+        {
+            if (rng == null) throw new ArgumentNullException(nameof(rng));
+            var fit = recruit.Where(c => c.tipo == kind && c.resultado == outcome
+                && (string.IsNullOrEmpty(c.claseA) || c.claseA == classA) && (string.IsNullOrEmpty(c.claseB) || c.claseB == classB)).ToList();
+            var forClasses = fit.Where(c => !string.IsNullOrEmpty(c.claseA) || !string.IsNullOrEmpty(c.claseB)).ToList();
+            if (forClasses.Count > 0 && rng.NextDouble() < DataTalkChance) return forClasses[rng.Next(forClasses.Count)];
+            return fit.Count == 0 ? null : fit[rng.Next(fit.Count)];
+        }
 
         // A random conversation for this tone and affinity. Talks about a need or a memory only come up when the speaker has it
         // (hasNeed / hasMemory say so), and then half the time. Falls back to any plain one of the tone, then null.

@@ -1374,7 +1374,14 @@ public class Territory : MonoBehaviour
 
     void OnGUI()
     {
-        GUI.Label(new Rect(Screen.width - 410, Screen.height - 30, 400, 25),
-            $"Habitantes {Inhabitants}   Parcelas libres {free}/{Plots.Count}   Límite {BoundaryRadius:0} m");
+        var content = new GUIContent($"Habitantes {Inhabitants}   Parcelas libres {free}/{Plots.Count}   Límite {BoundaryRadius:0} m");
+        Vector2 textSize = UiTheme.WindowSmall.CalcSize(content);
+        RectOffset pad = UiTheme.Window.padding;
+        float w = Mathf.Ceil(textSize.x) + pad.horizontal + 4f;
+        float h = Mathf.Ceil(textSize.y) + pad.vertical;
+        float bottomOffset = Mathf.Round(56f * UiTheme.Scale);
+        Rect boxRect = new Rect(Screen.width - w - 10f, Screen.height - bottomOffset - h, w, h);
+        GUI.Box(boxRect, GUIContent.none, UiTheme.Window);
+        GUI.Label(new Rect(boxRect.x + pad.left, boxRect.y + pad.top, boxRect.width - pad.horizontal, boxRect.height - pad.vertical), content, UiTheme.WindowSmall);
     }
 }

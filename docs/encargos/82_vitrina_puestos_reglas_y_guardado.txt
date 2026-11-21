@@ -1,0 +1,37 @@
+Read CLAUDE.md first (conventions). Do NOT run Unity, tests or any program; do NOT git add/commit. Only read files and edit the ones listed.
+
+GOAL: the guild display case (vitrina) stops being a shared pool with one global markup. Each placed case gets its own stalls (puestos): each stall holds one resource, a stock target and a unit price set by the Boss. This task is the RULES, the SAVE and the minimal Game changes to keep compiling. The case menu (task 83) and the signs on the piece (task 84) come later: do not build them.
+
+PATHS: Core/ and Game/ are under Juego/Assets/Scripts/; Tests/ is Juego/Assets/Tests/.
+
+READ: Core/Guild.Town.cs lines 50-120 and 355-410; Core/Guild.cs lines 20-95; Core/Guild.Day.cs around line 129; Core/Save.cs: the GuildData fields near line 44, the write near line 482, the load near lines 296-360 and 560-640, Version at line 273; Game/GuildBootstrap.Town.cs lines 1236-1245 and 1288-1376; Game/GuildBootstrap.Build.cs lines 28-32 and 80-110 and 185-205; Game/GuildBootstrap.cs around line 984; Game/GuildBootstrap.StorageMenu.cs around line 330. Tests: Tests/TownTests.cs lines 145-210 and 645-690; Tests/CraftingTests.cs around 352; Tests/PlayMode/GuildSimulationTests.cs around 436; Tests/PlayMode/TownPlayTests.cs lines 280-340.
+
+FILES YOU MAY EDIT: Core/Guild.Town.cs, Core/Guild.cs, Core/Save.cs, Game/GuildBootstrap.Town.cs, Game/GuildBootstrap.Build.cs, Game/GuildBootstrap.cs (only the line near 984), Game/GuildBootstrap.StorageMenu.cs (only near 330), and the tests above. Another session edits conversation, social and chat code: do not touch anything else.
+
+RULES (Core, pure C#, no Unity):
+1. New classes in Guild.Town.cs: CaseStall { string Resource (null = empty); int Target; int Units; int Price } and DisplayCaseState { int Level = 1; List<CaseStall> Stalls }. Guild gets public readonly List<DisplayCaseState> Cases. Its count always equals BuiltCount(Building.DisplayCase).
+2. Named constants: CaseStallsByLevel = { 5, 7, 10 } and CaseStockByLevel = { 15, 25, 40 } (index = level - 1, max level 3); CaseUpgradeCost(int level) = Cost(Building.DisplayCase) * 2 * level (cost to go from level to level + 1; shortcut comment: placeholder price). Remove CaseCapacity.
+3. Build(Building.DisplayCase) appends a new level-1 case with CaseStallsByLevel[0] empty stalls. Refund(Building b, int index = -1): for a display case removes case index (or the last when -1), every unit in its stalls goes back to Stock. Replace the old excess logic. Keep the weapon SaleList trimming as it is.
+4. Methods (each returns bool, false when the case or stall index is invalid):
+   - SetStall(int c, int s, string id): units already in that stall go back to Stock; the stall takes id, Target = the level stock cap, Price = DefaultStallPrice(resource) = PriceToday * (100 + DefaultShopMarkup) / 100 (at least 1); then fills it. id null clears the stall (units back to Stock, Resource null, Target 0).
+   - SetStallTarget(int c, int s, int target): clamp 0..cap; units above the target go back to Stock; then fill.
+   - SetStallPrice(int c, int s, int copper): at least 1.
+   - UpgradeCase(int c): level below 3 and Copper >= CaseUpgradeCost(level): pay, level++, add empty stalls up to the new count. Raising the level does not change existing targets.
+   - Fill: moves min(Stock[id], Target - Units) from Stock into the stall.
+5. RestockShop(): fills every stall of every case, in case order then stall order. Called at dawn as now. SetUse no longer calls it.
+6. BuySupplies(Adventurer a, out int price): same daily limit (SuppliesPerDay). Candidates: stalls with Units > 0 whose resource exists, across all cases, ordered by Units descending, then resource id (ordinal), then case index, then stall index. A stall is bought from when stall.Price <= PriceToday(r) * (100 + AcceptedMarkup(a)) / 100 and a.Copper >= stall.Price. Money, ShopIncomeToday, SuppliesToday and the memory exactly as now. price = what was paid (0 when nothing).
+7. Remove the global ShopMarkup, SetShopMarkup, MaxShopMarkup, ShopMarkupStep, ShopPrice(Resource) and the Shop dictionary. Keep DefaultShopMarkup (default stall price). Add ShopUnits (sum of all stall units), ShopCapacity (sum over cases of stalls times level cap) and ShopUnitsOf(string id). Do NOT confuse with the NPC shops (Home.ShopForSale, ShopMarkupOverPrice, ShopStockCap, ShopSaleUnits): leave those alone.
+8. ResourceUse.Shop is no longer set by the Boss: UseOf(id) returns Shop when any stall holds id, otherwise the stored use (Crown or NotBought). SaleValue and the Crown delivery keep excluding UseOf == Shop as now. SetUse with Shop is ignored.
+
+SAVE (Save.cs): Version 33. New GuildData field Cases: list of CaseData { int Level; List<StallData> Stalls } with StallData { string Resource; int Target; int Units; int Price }. Write and read them. On load make the case count equal the built count (add level-1 cases or drop extra ones, their units back to Stock). Migration for Version < 33: the old Shop units go back to Stock, stored uses equal to Shop become Crown, every built case starts level 1 with empty stalls; the old ShopMarkup field is ignored (keep the field in GuildData so old files read).
+
+GAME (only to keep compiling, plain):
+- GuildBootstrap.Town.cs I panel: row 1 becomes text only: Vitrinas: N · X/Y a la venta · E en una vitrina para elegir qué vender (Spanish, no keys). Left/right on row 1 does nothing. The resource rows toggle the stored use only between Crown and NotBought; when the resource is in a stall the row shows en vitrina and left/right does nothing. Replace the shown units and the vitrina price text by ShopUnitsOf (no price). ResourceRows uses ShopUnitsOf instead of Shop.
+- GuildBootstrap.cs near 984: use BuySupplies(a, out int paid) and log paid.
+- GuildBootstrap.Build.cs: catalog text of the display case: vende recursos a los aventureros en {CaseStallsByLevel[0]} puestos de hasta {CaseStockByLevel[0]} (E en la vitrina) y +{Guild.CaseSaleSlots} armas en la tienda. RefreshBoards: the nth placed DisplayCase (in placed-list order) shows guild.Cases[n] units summed, capped at Furniture.CaseSlots; rebuild when any case total or the case count changes.
+- GuildBootstrap.cs where a loaded piece does not fit and guild.Refund(b) is called: for a display case pass the index of that case among the placed display cases.
+- StorageMenu near 330: use ShopUnitsOf.
+
+TESTS: rewrite the display-case tests in TownTests (lines ~149-210) for the new rules: stalls per level, SetStall fills from Stock up to the cap, SetStallTarget returns the excess, Refund returns units, UpgradeCase pays and adds stalls, BuySupplies respects the stall price against the accepted markup and pays the stall price, RestockShop at dawn. Save round trip (TownTests ~650-690): cases, levels, stalls survive; a version-32 style save migrates (shop units back to stock, Shop uses become Crown). Update CraftingTests ~352, GuildSimulationTests ~436 and TownPlayTests ~280-340 to the new API (TownPlayTests: drive stalls through guild.SetStall instead of the I panel keys, same intent: case fills at once, NPCs buy, capacity respected, save round trip). Say in your report every expectation you changed and why.
+
+After changing a signature, search all callers (grep the whole Juego/Assets folder). Report briefly at the end: files changed, new public API, changed test expectations, anything you were unsure of.

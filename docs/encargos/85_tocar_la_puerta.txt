@@ -1,0 +1,48 @@
+Task 85: the Boss knocks on someone else's door; the owner opens or not depending on how they regard the Boss.
+Commands: use your built-in file read, search and edit tools. If you need the shell, use only git status/diff/log, rg, grep, ls, cat, Get-Content, Select-String, with no pipes and no other commands (anything else is auto-denied and aborts the run).
+
+Read CLAUDE.md first (rules, conventions; code and comments in English, on-screen text in Spanish).
+Read these parts only:
+- Juego/Assets/Scripts/Game/GuildBootstrap.Town.cs lines 30-100 (door state, IsDoorOpen), 100-225 (open houses tick, TickHouseDoors, NearbyOpenHouseDoor, NearestTownInteractable, UpdateHouseDoors with the shortcut comment), 580-600 (SleepTime helpers), 750-780 (door state creation).
+- Juego/Assets/Scripts/Game/GuildBootstrap.cs lines 1085-1100 (bubbles, ShowBubble) and the DrawBubbles method near line 1755.
+- Juego/Assets/Scripts/Core/Memories.cs whole file (MemoryKind, Feeling, MemoryWeights, MemoryBook.Add, WithBoss).
+- Juego/Assets/Scripts/Core/Model.cs line 39 (Adventurer.Grudges).
+- Juego/Assets/Scripts/Core/Guild.Town.cs lines 30-50 (Home: Owner, ForSale, IsShop, Finished).
+- Juego/Assets/Scripts/Game/AdventurerNpc.cs: State enum, State.Home (inside the house: asleep), Visible, Data.
+- Juego/Assets/Tests/PlayMode/TownPlayTests.cs lines 744-785 (the existing door test) and its helpers PutBossAt, Press, Until, BootScene.
+
+IMPORTANT: other sessions have uncommitted changes in GuildBootstrap.Town.cs, GuildBootstrap.cs, Core/Guild*.cs and Save.cs. Edit only the lines this task needs; never revert or reformat anything else. Do NOT touch Save.cs or the save version.
+
+1) Core rule, new file Juego/Assets/Scripts/Core/Knock.cs (pure C#, no Unity), static class Knock:
+   - Named constants: GrudgeRegard = 5, FriendRegard = 10, RivalRegard = -10, AnswerDelay = 2.0 (seconds, used by Game), VisitWeight = 1.
+   - int Regard(Adventurer a): sum over a.Memories.WithBoss(): +Weight for Feeling Pride, Affection or Joy; -Weight for Grudge, Fear or Shame; then minus a.Grudges * GrudgeRegard. Null adventurer gives 0.
+   - enum KnockAnswer { NoKnock, Nobody, Welcome, Neutral, AlreadyTalked, Refused, SleepyOpen, SleepyRefused }.
+   - KnockAnswer Answer(Home home, bool ownerAround, bool asleep, int regard, bool knockedToday):
+     NoKnock when home.Owner is null or home.ForSale (opens without knocking);
+     Nobody when not ownerAround;
+     asleep: SleepyOpen when regard >= FriendRegard, else SleepyRefused;
+     regard >= FriendRegard: Welcome; regard <= RivalRegard: Refused;
+     otherwise Neutral when not knockedToday, AlreadyTalked when knockedToday.
+   - bool Opens(KnockAnswer k): true for NoKnock, Welcome, Neutral, SleepyOpen.
+   - void RememberVisit(Adventurer owner, KnockAnswer k, int day, string place): for Welcome, Neutral, SleepyOpen add MemoryKind.BossVisit with Memory.BossId, Feeling.Affection, VisitWeight; for Refused, SleepyRefused, AlreadyTalked add it with Feeling.Grudge. Nothing for NoKnock or Nobody.
+   - Add BossVisit at the END of the MemoryKind enum (saved as a number, so appending keeps old saves) and MemoryWeights.BossVisit = 1. Grep every switch over MemoryKind (Core, Game, DisplayText, Conversations) and add the new value where a switch needs every case; a Spanish description if one is needed: el Jefe vino a casa.
+
+2) Game, in GuildBootstrap.Town.cs (replace the shortcut in UpdateHouseDoors):
+   - E on an open door closes it, always. E on a closed door: compute the answer with Knock.Answer. NoKnock opens at once as today.
+   - Otherwise start a knock: show a door bubble *toc toc* at the door step (world position, about 2.2 m up), and after Knock.AnswerDelay seconds resolve it. Only one knock pending at a time; E while pending does nothing.
+   - ownerAround: the owner's AdventurerNpc (find it by Data == home.Owner) is in State.Home, or is Visible and within OwnerAroundDistance = 20 m of the door step. asleep: State.Home and guild.SleepTime(owner).
+   - knockedToday: a Dictionary<Home,int> of the last guild.Day the Boss knocked there (not saved; leave a comment in this form: shortcut: knock days are not saved, a reload lets the Boss knock again; save them if it matters).
+   - Spanish lines as named constants: Nobody: Parece que no hay nadie. Welcome: ¡Jefe! Pase, pase. Neutral: ¿Qué necesita? Pase. AlreadyTalked: Ya hablamos hoy, jefe. Refused: No es buen momento. SleepyOpen: Zzz... ¿Jefe? Ya voy, ya voy. SleepyRefused: Zzz... ¿quién es a esta hora? Váyase.
+   - The answer bubble goes over the owner NPC with ShowBubble when that NPC is Visible; otherwise (asleep inside, or Nobody) it is a door bubble.
+   - If Knock.Opens: open the door (TargetOpen = true) and add the home to a permitted set; while permitted, E toggles that door freely. The permission and the pending knock are dropped when the house stops being open (where houseDoors.Remove(target) is called) and in the clear near line 1123.
+   - Call Knock.RememberVisit(owner, answer, guild.Day, null).
+   - Auto close: an open door of a house that is not for sale closes by itself when the Boss is more than AutoCloseDistance = 5 m from the door step AND outside the house: transform the Boss position into the house local space and treat inside as within the layout footprint (Furniture.Layout(home.Seed, home.Stage, plot.District): X, Z, W and the depth field it has, Front) . Read Furniture.Layout to find the right fields.
+   - Door bubbles: add a small list of (Vector3 world, string text, float until) in GuildBootstrap.cs next to bubbles, drawn by DrawBubbles the same way (same 25 m limit, same style), cleared where bubbles is cleared. Expose for tests: public string LastKnockAnswer (the Spanish line of the last resolved knock, or null) and public bool KnockPending.
+
+3) Tests:
+   - New Juego/Assets/Tests/KnockTests.cs (EditMode, same style as MemoryTests.cs): Regard sums feelings and grudges; every branch of Answer; Opens; RememberVisit adds BossVisit with the right feeling and nothing for Nobody.
+   - TownPlayTests: the existing test at line 744 now must make the home for sale so E still opens at once (HomeData has a ForSale field or the home loads ForSale when Owner is -1; check Save.cs load near line 741, read only). Keep everything else in it.
+   - New TownPlayTests test KnockOnFriendOpensAndOnAbsentStaysClosed: one cottage owned by adventurer 0 (Day 1, like the test above). Boss at the door step, owner NPC far away in the hall: press E, KnockPending true, wait 2.5 s, door closed and LastKnockAnswer == the Nobody line. Then give the owner 3 memories with the Boss (Affection, weight 5), move the owner NPC transform next to the door step, press E on the next day or clear knockedToday through the new day (use a second home if simpler), wait 2.5 s, door open, LastKnockAnswer == the Welcome line, and the owner has a BossVisit memory.
+
+Do NOT run Unity or tests, do NOT git add or commit, do NOT delete files. After changing any signature, grep all its uses.
+Final report, short: files touched, what each change does, anything you were not sure about.

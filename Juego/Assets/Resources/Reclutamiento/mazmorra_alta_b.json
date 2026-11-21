@@ -1,0 +1,844 @@
+{
+ "conversaciones": [
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Tengo en la mira {mision}, rango {rango}. Si sale bien, cobramos como reyes.",
+    "Y si sale mal, nos recuerdan como héroes. Me sumo.",
+    "Pues sin gloria no hay trago. Nos vemos."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Perdona la pregunta directa: ¿tienes ganas de arriesgarte en rango {rango}?",
+    "Ganas no, pero cuentas por pagar sí. Cuenta conmigo.",
+    "Las cuentas nos unen. Vamos a {mision}."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Esta mazmorra me supera, {nombre}. Con un grupo completo quizá no.",
+    "Entonces somos un grupo completo. Yo voy.",
+    "Gracias. Me da menos miedo con compañía."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Dicen que en {mision} hay un guardián enorme. ¿Vamos a verlo?",
+    "¿Ver o enfrentar? Bueno, da igual. Voy.",
+    "Ver primero, enfrentar si hay que hacerlo."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Sé que rango {rango} impone, pero en grupo se maneja. ¿Vienes?",
+    "Si nos organizamos bien, no es tan temible. Va.",
+    "Eso mismo pensaba. Organicemos esta noche."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Quiero subir rápido y tú me pareces de los que no se rajan. ¿Vienes a {mision}?",
+    "Me conoces poco, pero acertaste. Voy.",
+    "Ese es el espíritu."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "En la Tierra yo jamás habría hecho esto. Aquí sí. ¿Tú vienes a {mision}?",
+    "Yo tampoco, y mira dónde estoy. Voy a rango {rango}, vamos."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Mazmorra de rango {rango}: techos altos, bichos grandes. ¿Te animas?",
+    "Siempre quise pelear contra algo del tamaño de una casa. Voy.",
+    "Cuidado con lo que deseas, {nombre}."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Necesitamos a alguien serio para {mision}. Pensé en ti.",
+    "Qué bueno que pensaste en mí. Con mi {clase} les doy lo mejor.",
+    "Con tu {clase} dentro, me siento más seguro."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Hay riesgo, pero también fama. ¿Quieres tu parte de {mision}?",
+    "La fama suena bien, la parte del botín mejor. Voy.",
+    "Entonces somos socios hasta salir."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Esto es entrar y no mirar atrás. Rango {rango}. ¿Vienes?",
+    "Miraré atrás solo para asegurarme de que me sigas. Voy.",
+    "Ja, tranquilo, no me quedo."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Hoy me siento valiente, y no me dura mucho. ¿Vamos ya a {mision}?",
+    "Entonces aprovechemos. Dame un minuto para alistarme.",
+    "Te espero en la puerta, {nombre}."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Hablé con el Jefe y dice que rango {rango} se hace en grupo. ¿Te sumas?",
+    "Si lo dice el Jefe, será cierto. Me sumo a {mision}."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Mi plan es simple: entrar, ganar, salir. ¿Vienes a rango {rango}?",
+    "Los planes simples son los que sirven. Voy contigo.",
+    "Y si falla, improvisamos."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Che, la verdad que sin vos no me animo a {mision}. ¿Venís?",
+    "Bueno, che, ya que lo decís así, voy. Pero vos vas adelante.",
+    "Cerrado. Pero a mitad de camino cambiamos."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Vente, tío, que {mision} es de las buenas. Rango {rango} y pasta fresca.",
+    "Vale, me convences con lo de la pasta. Vamos.",
+    "Así me gusta. Que no se hable más."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Loco, hay mazmorra de rango {rango} y mucho para ganar. ¿Vamos?",
+    "Vamos, aunque se me retuerza la panza de nervios.",
+    "A mí también, pero se pasa con el primer golpe."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Mi hermano, qué cosa tan grande {mision}. Necesito gente de confianza.",
+    "De confianza soy yo. Cuenta conmigo, hermano.",
+    "Gracias. Se agradece, de verdad."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Ese rango {rango} me intimida, pero si vas tú, me atrevo.",
+    "Tampoco soy tan valiente. Aun así, voy. Si caemos, caemos juntos.",
+    "Pues mejor no caer. Vamos."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "¿Sabes qué es peor que morir en {mision}? Morir solo. ¿Vienes?",
+    "Qué manera de convencer. Voy.",
+    "No era mi intención asustarte, solo animarte."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "He mirado el mapa de {mision} toda la noche. Hay un pasillo largo, perfecto para emboscadas.",
+    "Entonces mejor no entrar a ciegas. Voy, pero con plan.",
+    "Plan listo. Solo faltabas tú, {nombre}."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Me pidieron un grupo para rango {rango} y pensé en los más tercos. ¿Vienes?",
+    "Lo de terco lo tomo como cumplido. Voy.",
+    "Lo era, {nombre}."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Si volvemos de {mision}, la primera ronda va por mi cuenta.",
+    "Ya estaba convencido. Pero con la ronda, más. Voy."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Te necesito, {nombre}. Rango {rango} no se aguanta con cualquiera.",
+    "Con eso me ganaste. Voy a {mision}.",
+    "Gracias, de corazón."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Mira, una mazmorra de rango {rango} nos hará mejores. O nos matará. ¿Sí?",
+    "Una de dos, y yo apuesto por la primera. Voy.",
+    "Esa es la actitud."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Soy {clase} y curo mucho, pero en rango {rango} nos van a golpear fuerte. ¿Vienes?",
+    "Entonces nos turnamos: yo golpeo y tú curas. Voy.",
+    "Con tu {claseOtro} delante respiro tranquil{o}."
+   ],
+   "claseA": "Sanador"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Con tu escudo delante, mis curas rinden el doble en {mision}. ¿Te sumas?",
+    "Si tú me mantienes con vida, yo te mantengo a salvo. Voy.",
+    "Trato hecho, {nombre}."
+   ],
+   "claseA": "Sanador",
+   "claseB": "Caballero"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Mi espada corta mucho, pero rango {rango} hará falta gente que sostenga al resto. ¿Vienes?",
+    "Con mi escudo sostenemos al resto. Me sumo."
+   ],
+   "claseA": "Guerrero"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Yo entro por delante con mi espada, tú abres lo que esté cerrado. ¿Probamos {mision}?",
+    "Si tú atraes la atención, yo me encargo de cerraduras y trampas. Voy.",
+    "Perfecto, {nombre}. Cada quien en lo suyo."
+   ],
+   "claseA": "Guerrero",
+   "claseB": "Ladrón"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Un {clase} bien plantado es un muro. Pero un muro necesita compañía en rango {rango}.",
+    "Compañía ofrezco. Me sumo a {mision}.",
+    "Entonces hay muro, hay equipo."
+   ],
+   "claseA": "Caballero"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Si tú me curas, mi escudo resiste lo que sea. ¿Vienes a {mision}?",
+    "Un escudo que resiste y una curación que no falla. Voy."
+   ],
+   "claseA": "Caballero",
+   "claseB": "Sanador"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Mis puños y yo vamos a {mision}, pero rango {rango} pide más manos. ¿Vienes?",
+    "Entonces vamos a pelear los dos. Me sumo.",
+    "Me alegra, {nombre}. A golpes lo resolvemos."
+   ],
+   "claseA": "Luchador"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Yo golpeo de cerca y me lastiman. ¿Te animas a curarme en {mision}?",
+    "Mientras te dejes curar, voy. Ya veremos cuánto aguantas.",
+    "Aguanto mucho. Gracias."
+   ],
+   "claseA": "Luchador",
+   "claseB": "Sanador"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "En rango {rango} hay trampas por todos lados. Yo las veo antes. ¿Me acompañas?",
+    "Si tú las ves, yo las rodeo. Voy a {mision}.",
+    "Silencio y paciencia. Nos entendemos."
+   ],
+   "claseA": "Ladrón"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Yo me cuelo por detrás, tú disparas desde lejos. ¿Vienes a rango {rango}?",
+    "Dos que no quieren ser vistos. Me gusta. Voy.",
+    "Perfecto, nadie nos verá venir."
+   ],
+   "claseA": "Ladrón",
+   "claseB": "Tirador"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Mi arco alcanza lejos, pero rango {rango} pide más ojos. ¿Vienes conmigo?",
+    "Con tu arco desde atrás, yo me siento tranquil{o}. Voy."
+   ],
+   "claseA": "Tirador"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Yo ablando con flechas y tú rematas con magia. ¿Vamos a {mision}?",
+    "Tus flechas y mi magia: lo que se acerque no vive. Voy.",
+    "Entonces somos artillería."
+   ],
+   "claseA": "Tirador",
+   "claseB": "Hechicero"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Soy {clase}: fuego, rayos, lo que haga falta. Pero rango {rango} sin grupo es un suicidio.",
+    "Con grupo, entonces. Voy a {mision}."
+   ],
+   "claseA": "Hechicero"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Mi magia necesita tiempo y tu escudo me lo da. ¿Entramos a {mision}?",
+    "Mientras tú conjures, yo aguanto. Va.",
+    "Gracias, {nombre}. Les devolveré el favor en llamas."
+   ],
+   "claseA": "Hechicero",
+   "claseB": "Caballero"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Mis maldiciones debilitan a lo grande, pero necesito quien aguante delante. ¿Vienes?",
+    "Yo aguanto y tú debilitas. Es un buen trato. Voy.",
+    "Gracias. Hagamos que rango {rango} se arrepienta."
+   ],
+   "claseA": "Brujo"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "Hola, {nombre}. Busco gente para {mision}, rango {rango}. ¿Te interesa?",
+    "Ahora mismo tengo que llevar un pedido al herrero. Lo siento.",
+    "Está bien, ve y cumple."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "¿Tienes tiempo? Hay un rango {rango} y necesito completar el grupo.",
+    "Estoy cocinando para los demás. Si lo dejo se quema todo.",
+    "Eso sí es una buena razón. Hasta luego."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "Falta uno para {mision}. ¿Lo eres tú?",
+    "Ese rango me da pánico, {nombre}. Prefiero algo más bajo.",
+    "Lo entiendo. Rango {rango} no es para cualquiera."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "¿Te unes a rango {rango}? Tenemos buen grupo.",
+    "Gracias, pero hoy dormí mal y tengo las manos temblando. No sería prudente.",
+    "Pues cuídate y descansa."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "Voy a {mision}. Necesito un {claseOtro} con experiencia.",
+    "Experiencia tengo, pero estoy a la mitad de un encargo. Disculpa.",
+    "No hay problema. Termina y luego hablamos."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "Es una mazmorra alta. Vienes o no vienes.",
+    "Tengo planes con una amiga, no puedo. Pero gracias por pensar en mí.",
+    "Ya veo. Será en otra ocasión."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "¿Un rango {rango} esta tarde? Hay buen botín esperando.",
+    "Mi {clase} aún no está en forma para eso. Si me meto, solo estorbo.",
+    "Tu honestidad es valiosa. Entrena y avísame."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "Necesito alguien para {mision}. Se paga bien.",
+    "Hoy me toca limpiar el almacén del gremio. Orden del Jefe.",
+    "Qué mala suerte. Que te sea corto."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "Oye, {nombre}, ¿te animas a una mazmorra de rango {rango}?",
+    "No tengo ni armadura buena. Con ese rango, un golpe y me voy.",
+    "Es sensato. Mejor consigue equipo primero."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "Arma el grupo conmigo para {mision}. Es difícil, pero bien pagada.",
+    "Justo iba a entrenar. Si no practico, no mejoro.",
+    "Entonces entrena. Ya habrá una próxima."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "Hay {mision}, rango {rango}. ¿Te vienes?",
+    "Me prometí no ir a mazmorras tan altas hasta subir de rango. Lo respeto.",
+    "Prudente. Tal vez tengas razón."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "Parce, vamos a rango {rango}. Falta alguien de {claseOtro}.",
+    "Hoy ando con la familia, hermano. Mejor otro día.",
+    "Listo, parce. A disfrutar entonces."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "Wey, hay una mazmorra grande. ¿Quieres venir a {mision}?",
+    "No manches, hoy no. Estoy esperando noticias de casa y no puedo concentrarme.",
+    "Entiendo, wey. Ojalá sean buenas."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "Che, ¿te copás con {mision}? Es rango {rango}.",
+    "Hoy no, che. Me duele la espalda de la última pelea.",
+    "Entonces andá a descansar, dale."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "Tía, mazmorra de rango {rango}. ¿Te vienes?",
+    "Hoy no, que tengo que hacer cola para cobrar mi paga. Qué rollo.",
+    "Ay, qué rollo. Otro día entonces."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "Hola. Mazmorra alta, grupo completo. ¿Te apuntas?",
+    "Gracias, pero no. Con ese peligro prefiero seguir vivo un tiempo más.",
+    "Ja, lo entiendo. Hasta pronto."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "¿Quieres ir a {mision}? Nos faltas tú.",
+    "Ahora estoy practicando mi {clase} con un instructor. No puedo faltar.",
+    "Aprende bien. Después nos veremos."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "Necesito a alguien con valentía para rango {rango}. ¿Eres tú?",
+    "Valentía tengo poca, la verdad. Hoy no me siento capaz.",
+    "Gracias por la sinceridad, {nombre}."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "Hay rango {rango} y sobran recompensas. ¿Te animas?",
+    "Estoy en medio de una partida de cartas, y voy ganando. No me muevo.",
+    "Que la suerte te acompañe, entonces."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "Oye, ¿vienes a {mision}? Es peligrosa, pero bien paga.",
+    "Me avisaron que el techo de esa mazmorra se cae. No pienso entrar.",
+    "Eso no lo sabía. Voy a investigarlo."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "roce",
+   "tono": "Neutral",
+   "lineas": [
+    "Voy a una mazmorra de rango {rango}. ¿Te vienes?",
+    "¿Con {otro}? No, gracias. Después de lo que pasó, no.",
+    "No sabía eso. Perdona."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "roce",
+   "tono": "Neutral",
+   "lineas": [
+    "Necesito un grupo para {mision}. Eres de los mejores. ¿Vienes?",
+    "Lo sería, pero {otro} va y yo no trabajo con esa persona.",
+    "Qué lástima. Lo tendré en cuenta."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "roce",
+   "tono": "Neutral",
+   "lineas": [
+    "Hay {mision}, rango {rango}. ¿Te sumas?",
+    "No si {otro} está en el grupo. Aún me duele lo que hizo.",
+    "Vaya. No quise abrir esa herida."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "roce",
+   "tono": "Neutral",
+   "lineas": [
+    "Rango {rango} pide un grupo completo. ¿Vienes?",
+    "Estando {otro}, no. Siempre acaba en pelea.",
+    "Ok. No te voy a presionar."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "roce",
+   "tono": "Neutral",
+   "lineas": [
+    "¿Te interesa una mazmorra de rango {rango}?",
+    "Ya sé quién más va. {otro} y yo no nos aguantamos.",
+    "Entiendo. Otra vez será."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "roce",
+   "tono": "Neutral",
+   "lineas": [
+    "Voy a {mision} con un buen equipo. ¿Entras?",
+    "Si va {otro}, como sospecho, me retiro. No lo soporto.",
+    "Ay. Entonces buscaré a otro."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "roce",
+   "tono": "Neutral",
+   "lineas": [
+    "Te necesito en {mision}. ¿Aceptas?",
+    "Con gusto, pero {otro} me cae fatal. Me niego.",
+    "Es justo. No quiero forzarte."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "roce",
+   "tono": "Neutral",
+   "lineas": [
+    "Hola, {nombre}. ¿Rango {rango}? Tengo lugar.",
+    "¿Y {otro}? Si va, yo no. Fin de la discusión.",
+    "Qué carácter. No insisto."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "roce",
+   "tono": "Neutral",
+   "lineas": [
+    "¿Quieres ir a {mision}? Es un buen grupo, lo prometo.",
+    "Tu grupo tendrá cosas buenas, pero {otro} no es una de ellas.",
+    "Mejor lo dejamos así."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "roce",
+   "tono": "Neutral",
+   "lineas": [
+    "Falta uno para rango {rango}. ¿Te apuntas?",
+    "Hay uno en tu grupo con el que no me hablo. Prefiero evitar problemas.",
+    "Prudente. Que te vaya bien."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "roce",
+   "tono": "Neutral",
+   "lineas": [
+    "Che, ¿vamos a {mision}? Necesito tu {claseOtro}.",
+    "Dale, pero sin {otro}. Con ese me peleo seguro.",
+    "Ay, no puedo dejarlo afuera. Perdoname."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "roce",
+   "tono": "Neutral",
+   "lineas": [
+    "Oye, tía, ¿vienes a rango {rango}?",
+    "Con {otro} ni de coña. Me tiene hasta el moño.",
+    "Vale, vale. Buscaré a otra."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "roce",
+   "tono": "Neutral",
+   "lineas": [
+    "Wey, mazmorra de rango {rango}, ¿te late?",
+    "Me late, pero si va {otro}, me caga. Mejor no.",
+    "Ni modo, wey."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "roce",
+   "tono": "Neutral",
+   "lineas": [
+    "¿Y si vamos a {mision}? Tengo dos más y buenos.",
+    "Dime que {otro} no es uno de esos dos. ... Pues no voy.",
+    "Ay, ¿tanto así? Está bien."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "roce",
+   "tono": "Neutral",
+   "lineas": [
+    "Mira, {nombre}, rango alto pero grupo bueno.",
+    "Prefiero una mazmorra baja sola que una alta con {otro}.",
+    "Lo respeto. Suerte."
+   ]
+  }
+ ]
+}

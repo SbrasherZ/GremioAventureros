@@ -28,6 +28,11 @@ D:\Blender\blender.exe --background --factory-startup --python hoja_contacto.py 
 | `objetos.py` | caja, barril, saco, pila_monedas, bolsa_monedas, pocion |
 | `generar_todo.py` | Rearma y exporta todo, con comprobación |
 | `hoja_contacto.py` | Hoja de contacto de los FBX reimportados |
+| `personajes.py` | Cuerpos base humano_m y humano_f: objeto, esqueleto, pesos, claves de forma, FBX y comprobación (ver "Personajes") |
+| `personajes_cuerpo.py` | Geometría paramétrica de los cuerpos (anillos, campos de anatomía, ojos, cejas, orejas) y posición de los huesos |
+| `personajes_galeria.py` | Hojas de revisión de los personajes en `docs/galeria/personajes/` |
+| `personajes_vroid.py` | Cuerpos base humano_m y humano_f desde las bases VRoid: limpieza, piel sin medias, huesos Humanoid, claves, FBX con texturas y comprobación (ver "Bases VRoid") |
+| `personajes_vroid_galeria.py` | Hojas `vroid_base_*` de las bases VRoid en `docs/galeria/personajes/` |
 
 Para agregar un modelo: escribir una función que devuelva `Model(...).finish()` en el archivo del grupo y sumarla a su `MODELS`. Los nombres de los recursos coinciden con los `Id` de `Juego/Assets/Resources/Narrativa.json` cuando existen.
 
@@ -92,4 +97,55 @@ Colores en sRGB. Rugosidad y metal son los del Principled BSDF; en URP Lit, Smoo
 | `corcho` | #B89166 | 0.9 | 0 | 1 |
 | `hueso` | #E3D4AB | 0.7 | 0 | 1 |
 
-La fuente de verdad es `PALETTE` en `comun.py`; si se cambia un color allá, actualizar esta tabla.
+| `piel` | #CC997A | 0.6 | 0 | 1 |
+| `ropa_interior` | #D6C7A8 | 0.9 | 0 | 1 |
+| `labios` | #CC8580 | 0.5 | 0 | 1 |
+| `ojos_blanco` | #F0EDE6 | 0.3 | 0 | 1 |
+| `ojos_iris` | #4D7094 | 0.2 | 0 | 1 |
+| `ojos_pupila` | #141217 | 0.2 | 0 | 1 |
+| `cejas` | #4D3826 | 0.9 | 0 | 1 |
+
+La fuente de verdad es `PALETTE` en `comun.py`; si se cambia un color allá, actualizar esta tabla. `piel`, `ojos_iris` y `cejas` son tonos neutros: Unity los recolorea en tiempo de juego.
+
+## Personajes
+
+Dos cuerpos base en ropa interior para el creador de personajes: `humano_m` (1,80 m, bóxer) y `humano_f` (1,70 m, braga y top de banda). Estilo anime idealizado (versión 3, 2026-11-20; unas 8 cabezas de alto, torso en dos masas, caja torácica y pelvis, con cintura y curva en S de perfil): volúmenes anatómicos (clavículas, pectorales o busto, cintura, cadera, glúteos, rodillas, pantorrillas, tobillos, talón y arco) pero delgados y de piernas largas; cara anime con ojos grandes, nariz mínima, boca chica y mandíbula en V. Calvos, sin pelo ni barba ni ropa (van aparte, más adelante).
+
+```
+D:\Blender\blender.exe --background --factory-startup --python personajes.py            # los dos
+D:\Blender\blender.exe --background --factory-startup --python personajes.py -- m       # solo uno
+D:\Blender\blender.exe --background --factory-startup --python personajes_galeria.py    # hojas de revisión
+```
+
+`personajes.py` arma la malla, la piel, el esqueleto y las claves de forma, guarda `salida/Personajes/humano_X.blend` y exporta `humano_X.fbx`; después lo vuelve a importar y comprueba altura, orientación, raíz sin giro ni escala, huesos, claves en 0 y la malla con piel. `personajes_galeria.py` lee los `.blend` y deja las hojas en `docs/galeria/personajes/` (vistas, cabezas, claves de cuerpo y de cara, combinaciones, poses de esfuerzo).
+
+Reglas que cambian respecto de los objetos:
+
+- **Una sola topología** para los dos sexos (3.584 vértices y 7.132 triángulos, mismo orden): la mujer es el mismo generador con otros números. La geometría está en `personajes_cuerpo.py`: anillos (28 alrededor del torso, 16 por pierna, 12 por brazo, 10 en la palma, 6 por dedo, 48 en la cabeza) unidos aunque cambie la cantidad, y la anatomía como campos de desplazamiento suaves. Las proporciones de la cabeza y el cuello (cráneo más bajo y redondo, cuello más corto) salen de `head_T`, una transformación suave de todo lo que está por encima del cuello. Cualquier valor que cambie de un anillo a otro de la cara tiene que pasar de forma gradual: un salto entre anillos vecinos se ve como una mancha oscura. Sirve para la ropa y para una futura clave de sexo. No cambiar la cantidad de anillos ni de vértices por anillo sin regenerar todo lo que dependa de la malla.
+- **Una malla con piel, ojos, línea de pestañas, cejas y orejas** como piezas metidas en la cabeza (las claves de cara las mueven). 7 materiales: `piel`, `ropa_interior`, `labios`, `ojos_blanco`, `ojos_iris`, `ojos_pupila` (pupila, borde del iris y su parte de arriba), `cejas` (cejas y línea de pestañas, color del pelo). Sin UV (no hay texturas). El ojo es plano, apoyado en el borde de una cuenca poco profunda para que no haya z-fighting con la piel.
+- **Pose T**, mirando a −Y en Blender, origen en el suelo entre los pies. Brazos rectos, palmas hacia abajo, pulgar hacia adelante.
+- **Esqueleto Unity Humanoid** (54 huesos): Hips, Spine, Chest, UpperChest, Neck, Head, LeftEye/RightEye y por lado Shoulder, UpperArm, LowerArm, Hand, los cinco dedos con Proximal/Intermediate/Distal (Thumb, Index, Middle, Ring, Little), UpperLeg, LowerLeg, Foot, Toes. Sin hueso raíz extra, sin huesos hoja, sin rig de control. El mismo esqueleto servirá para enemigos humanoides con animaciones compartidas.
+- **Ejes de los huesos**: Y a lo largo del hueso. Brazos, manos y dedos: Z sale de la palma (hacia abajo en pose T). Columna, cuello y cabeza: Z hacia adelante. Piernas: Z hacia adelante; pies: Z hacia abajo; ojos: Z hacia arriba. **Mano** (para enganchar armas): +Y hacia los dedos y +Z normal de la palma, igual en las dos manos; comprobado en el FBX reimportado, no en Unity.
+- **Pesos**: automáticos por calor; si fallan, envolventes. Solo el iris y la pupila van a LeftEye/RightEye (al girar el ojo se mueven sobre el blanco); el blanco, las pestañas, las cejas, las orejas y el cráneo desde la mandíbula hacia arriba van 100 % a Head. Máximo 4 huesos por vértice, pesos menores a 0,01 fuera, normalizados.
+- **Claves de forma** (sobre la misma malla; la ropa interior las sigue): cuerpo `Weight_Thin`, `Weight_Heavy`, `Muscle`, `Shoulders_Wide`, `Hips_Wide`, `Chest_Big`, `Belly`; cara `Face_Round`, `Face_Long`, `Jaw_Wide`, `Chin_Long`, `Cheekbones`, `Nose_Long`, `Nose_Wide`, `Eyes_Big`, `Eyes_Apart`, `Eyes_Tilt`, `Lips_Full`, `Ears_Big`. Cada clave es el mismo generador con una perilla movida, menos la base; quedan en 0 al exportar (Blender 5 las crea en 1). La altura y el largo de miembros se cambian escalando huesos en Unity, no con claves.
+- **FBX**: `axis_forward='-Z'`, `axis_up='Y'`, `FBX_SCALE_ALL`, **sin** `bake_space_transform` (no sirve con esqueletos): antes de exportar se gira la malla y el esqueleto con la conversión de ejes y el objeto con la inversa, así la raíz entra en Unity sin giro ni escala. `add_leaf_bones=False`, solo huesos que deforman, sin animación, sin modificadores aplicados (para no perder las claves). En Unity: Rig = Humanoid, Blend Shape Normals = Calculate.
+
+### Bases VRoid (reemplazan a los cuerpos de `personajes_cuerpo.py`)
+
+`personajes_vroid.py` arma `humano_m` (1,80 m) y `humano_f` (1,70 m) desde las bases CC0 de VRoid en `descargas/vroid_base/` (`Base_Male.glb`, `Base_Female.glb`; `descargas/` no va al repositorio). Conserva las texturas anime. Por cada sexo:
+
+- Borra el uniforme (materiales `CLOTH`: camisa, corbata, falda o pantalón, zapatos), el pelo horneado (`HAIR`) y la esfera colisionadora. Quedan cuerpo, cara, ojos, pestañas, cejas, boca y dientes en **una sola malla** (10 materiales).
+- Borra las medias pintadas en la textura de piel: busca píxeles oscuros en las caras bajo la rodilla, los rellena columna por columna con la piel de la pierna (conserva el sombreado de los costados) y con el promedio de piel en los pies, con borde suave. La ropa interior pintada se queda. Sale como `salida/Personajes/texturas_X/humano_X_piel.png`; la descarga no se toca.
+- Gira el modelo para mirar a −Y, lo escala a la altura con los pies en z = 0 y el origen entre los pies.
+- Huesos con nombres de Unity Humanoid (del mapa `humanoid` del VRM), más `Root` arriba de `Hips` y, en la mujer, `LeftBust1/2` y `RightBust1/2`. Sin huesos de falda ni huesos hoja. Los huesos apuntan todos hacia +Z con rotación de reposo identidad, como en VRoid/Unity.
+- Claves de expresión de VRoid con nombres del VRM (`Blink`, `Blink_L`, `Blink_R`, `A`, `I`, `U`, `E`, `O`, `Joy`, `Angry`, `Sorrow`, `Fun`, `Surprised`, `Neutral`); las demás conservan el nombre de VRoid (`Fcl_EYE_Close_R`, `Fcl_MTH_Up`, `Fcl_HA_Fung1`...).
+- Claves del creador, solo deformando la superficie con campos suaves que dependen de la posición y de los pesos de los huesos (así la unión cara-cabeza no se abre): `Thighs_Thin/Thick`, `Waist_Narrow/Wide`, `Belly_Big`, `Hips_Narrow/Wide`, `Glutes_Flat/Big`, `Shoulders_Narrow/Wide`, `Arms_Thin/Thick`, `Weight_Thin/Heavy`, `Muscle_High`, `Bust_Small/Big` (mujer) o `Chest_Big` (hombre); cara `Jaw_Wide`, `Chin_Long`, `Eyes_Big`, `Nose_Big`, `Nose_Small`, `Face_Round`. Las fuerzas están en constantes al principio del script. La altura se cambia escalando huesos, no con claves.
+- Exporta `salida/Personajes/humano_X.fbx` con las texturas incrustadas (y el `.blend` para la galería) y lo vuelve a importar para comprobar huesos Humanoid, sin huesos hoja, claves en 0 y con los nombres esperados, altura ±1 cm, cara hacia el frente de Unity, raíz sin giro ni escala y texturas incrustadas (incluida la piel editada).
+
+```
+D:\Blender\blender.exe --background --factory-startup --python personajes_vroid.py            # los dos
+D:\Blender\blender.exe --background --factory-startup --python personajes_vroid.py -- f       # solo uno
+D:\Blender\blender.exe --background --factory-startup --python personajes_vroid_galeria.py    # hojas
+```
+
+`personajes_vroid_galeria.py` deja en `docs/galeria/personajes/` las hojas `vroid_base_vistas`, `vroid_base_claves_cuerpo_m` y `_f`, `vroid_base_claves_cara`, `vroid_base_combinaciones` y `vroid_base_expresiones`. Usa las funciones de render de `personajes_galeria.py` y lee el mismo `humano_X.blend`, así que `personajes.py` y `personajes_vroid.py` se pisan la salida: el último que corre gana.

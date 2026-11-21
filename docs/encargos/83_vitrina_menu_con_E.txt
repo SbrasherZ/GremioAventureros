@@ -1,0 +1,26 @@
+Read CLAUDE.md first (conventions). Do NOT run Unity, tests or any program; do NOT git add/commit. Only read files and edit the ones listed.
+
+GOAL: E near one of the guild display cases (vitrina) opens that case's own menu, in the same style as the plot sign menu. The rules already exist (task 82): Guild.Cases (List<DisplayCaseState>, one per placed case, same order as the placed display cases in GuildBootstrap.placed), DisplayCaseState.Level and Stalls (CaseStall: Resource id or null, Target, Units, Price), Guild.CaseStallsByLevel, Guild.CaseStockByLevel, Guild.CaseUpgradeCost(level), guild.SetStall(c, s, id), guild.SetStallTarget(c, s, n), guild.SetStallPrice(c, s, copper), guild.UpgradeCase(c), guild.PriceToday(resource), guild.Stock. Do not change Core.
+
+PATHS: Game/ is Juego/Assets/Scripts/Game/; tests are Juego/Assets/Tests/.
+
+READ: Game/GuildBootstrap.PlotSign.cs (whole file: the model to copy); Game/GuildBootstrap.cs lines 420-445 (where PlotSignMenuOpen is called), around 1300-1320 (where DrawPlotSignMenu is called), around 1525-1545 (the E hints) and the AtDisplay / AtShopCounter properties (lines ~81 and ~387); Game/GuildBootstrap.Build.cs lines 36-80 (placed, Catalog); Core/Guild.Town.cs: the display case section (search CaseStall); Tests/PlayMode/TownPlayTests.cs lines 590-625 (the plot sign menu test).
+
+FILES YOU MAY EDIT: new file Game/GuildBootstrap.CaseMenu.cs; Game/GuildBootstrap.cs (only to call the new open/draw methods next to the plot sign ones, add the E hint, and add the case menu to the guards that already list the plot sign menu); Game/GuildBootstrap.PlotSign.cs (only add the case menu to its guard); Tests/PlayMode/TownPlayTests.cs (one new test). Another session edits conversation, social and chat code: touch nothing else.
+
+MENU (copy the PlotSign pattern: open/close, cursor unlock, styles pauseBoxStyle / pauseTitleStyle / pauseHeadingStyle / pauseBodyStyle, EnsureBossMenuStyles, BossButtonHeight, no pause of the simulation):
+- Nearest placed display case within CaseMenuReach = 2.5 m (horizontal distance to the piece position); its index n among the placed display cases is the case index into guild.Cases. E opens it when not building and no other menu is open; same guards as the plot sign. Esc or walking out of reach closes it. Hint text when in reach: E: vitrina.
+- Window centred, width min(660, screen - 40), height min(560, screen - 40), a scroll view for the stalls.
+- Title: Vitrina {n + 1} · nivel {Level}. Heading: {stall count} puestos, hasta {cap} por puesto.
+- One block per stall i:
+  line 1: {i + 1}. {resource plural name capitalised, or (vacío)} · {Units}/{Target} · tu precio {Currency.Format(Price)} · mercado hoy {Currency.Format(PriceToday)} (market only when a resource is set);
+  buttons in one row: Elegir (or Cambiar when set) · Cantidad − · Cantidad + · Precio − · Precio + · Quitar (the last five only when a resource is set). Quantity step 1. Price step = max(1, market price / 20).
+- Elegir opens a picker inside the same window instead of the stall list: one button per resource in guild.Stock with units > 0, text {name} ×{units} · mercado {price}, in the data order (narrative.Resources), plus Cancelar. Choosing calls SetStall and returns to the list.
+- Footer: when Level < 3 a button Mejorar a nivel {L + 1}: {next stalls} puestos de hasta {next cap} ({Currency.Format(CaseUpgradeCost(L))}), disabled (GUI.enabled = false) when guild.Copper is lower; at level 3 the text Nivel máximo. Then Cerrar (Esc).
+- Each change: call the guild method, Log a short Spanish line to LogTab.Sales (e.g. Vitrina 1, puesto 2: madera a 14 c; Vitrina 1 mejorada a nivel 2), then Save().
+- Put each action in its own small method (CaseChoose(c, s, id), CaseTarget(c, s, delta), CasePrice(c, s, delta), CaseClear(c, s), CaseUpgrade(c)); the buttons call them and the test calls them too. Expose public bool CaseMenuShown and public int OpenCaseIndex (-1 when closed) for tests, like PlotSignMenuShown.
+- Spanish on screen, code and comments in English.
+
+TEST (TownPlayTests, one new UnityTest modelled on the plot sign one around line 600): give the guild copper and stock, build a display case through the normal build path used by other tests in that file (search how they place a DisplayCase or a building; if none exists, use the same method the build mode calls), move the player next to it, press E (same way that test does), assert CaseMenuShown; call CaseChoose(0, 0, some resource in stock) and assert the stall filled from stock; CasePrice(0, 0, +1) raises the price; Escape closes it. Keep it short.
+
+Report briefly at the end: files changed, how the case index is found, where E is dispatched, anything unsure.

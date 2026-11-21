@@ -288,21 +288,13 @@ public class TownPlayTests : GuildSceneFixture
         yield return Press(Key.B);
         Assert.AreEqual(1, guild.BuiltCount(Building.DisplayCase), "the click did not build a display case");
         Assert.AreEqual(2000 - Guild.Cost(Building.DisplayCase), guild.Copper);
-        Assert.AreEqual(0, guild.ShopUnits, "nothing is marked for the shop yet");
+        Assert.AreEqual(0, guild.ShopUnits, "nothing is in a stall yet");
 
-        // The I panel: rows are the buying price, the markup, then the resources in the data's order (gel, then pelts).
-        yield return Press(Key.I);
-        yield return Press(Key.RightArrow);
-        Assert.AreEqual(Guild.DefaultBuyShare + Guild.BuyShareStep, guild.BuyShare);
-        yield return Press(Key.DownArrow);
-        yield return Press(Key.LeftArrow);
-        Assert.AreEqual(Guild.DefaultShopMarkup - Guild.ShopMarkupStep, guild.ShopMarkup);
-        yield return Press(Key.DownArrow);
-        yield return Press(Key.DownArrow);
-        yield return Press(Key.RightArrow);
+        Assert.IsTrue(guild.SetStall(0, 0, "piel_lobo"));
         Assert.AreEqual(ResourceUse.Shop, guild.UseOf("piel_lobo"));
         Assert.AreEqual(ResourceUse.Crown, guild.UseOf("gel_slime"));
-        Assert.AreEqual((Guild.CaseCapacity, 60 - Guild.CaseCapacity), (guild.Shop["piel_lobo"], guild.Stock["piel_lobo"]), "the case filled at once");
+        int cap = Guild.CaseStockByLevel[0];
+        Assert.AreEqual((cap, 60 - cap), (guild.ShopUnitsOf("piel_lobo"), guild.Stock["piel_lobo"]), "the case filled at once");
         yield return null;
         string full = Fingerprint(GameObject.Find(DisplayText.Of(Building.DisplayCase)));
 
@@ -314,7 +306,7 @@ public class TownPlayTests : GuildSceneFixture
             Assert.LessOrEqual(guild.ShopUnits, guild.ShopCapacity, "more on display than the cases hold");
             Assert.IsTrue(guild.Adventurers.TrueForAll(a => a.SuppliesToday <= Guild.SuppliesPerDay), "someone bought more than the daily demand");
             least = Mathf.Min(least, guild.ShopUnits);
-            return guild.ShopUnits <= Guild.CaseCapacity - 4;
+            return guild.ShopUnits <= cap - 4;
         }, 900, "the adventurers to buy from the case");
         Time.timeScale = 0;
         yield return null;
@@ -331,11 +323,13 @@ public class TownPlayTests : GuildSceneFixture
         Assert.IsTrue(guild.Stock.Keys.All(id => guild.UseOf(id) == ResourceUse.Shop), "C left something meant for the Crown: " + string.Join(",", guild.Stock.Keys));
         Assert.AreEqual(kept, guild.Stock.TryGetValue("piel_lobo", out n) ? n : 0, "C sold what is kept for the case");
 
-        var saved = (guild.BuyShare, guild.ShopMarkup, guild.UseOf("piel_lobo"), guild.ShopUnits, guild.StockUnits);
+        var stall = guild.Cases[0].Stalls[0];
+        var saved = (guild.BuyShare, guild.Cases[0].Level, stall.Resource, stall.Target, stall.Units, stall.Price, guild.UseOf("piel_lobo"), guild.ShopUnits, guild.StockUnits);
         Game.Save();
         yield return BootScene();
         var back = Game.Guild;
-        Assert.AreEqual(saved, (back.BuyShare, back.ShopMarkup, back.UseOf("piel_lobo"), back.ShopUnits, back.StockUnits));
+        var backStall = back.Cases[0].Stalls[0];
+        Assert.AreEqual(saved, (back.BuyShare, back.Cases[0].Level, backStall.Resource, backStall.Target, backStall.Units, backStall.Price, back.UseOf("piel_lobo"), back.ShopUnits, back.StockUnits));
         yield return null;
         Assert.IsNotNull(GameObject.Find(DisplayText.Of(Building.DisplayCase)), "the case is back in the hall");
         Time.timeScale = 1;
@@ -626,6 +620,45 @@ public class TownPlayTests : GuildSceneFixture
     }
 
     [UnityTest, Timeout(60000)]
+    public IEnumerator BossCanOpenDisplayCaseMenuChooseStallAndRaisePrice()
+    {
+        var guild = Game.Guild;
+        guild.Copper = 2000;
+        guild.Stock["piel_lobo"] = 30;
+        PutBossAt(new Vector3(3.0f, 1.1f, -3.0f));
+        yield return Look(new Vector2(0, -450));
+        yield return Press(Key.B);
+        yield return Scroll(120);
+        yield return Scroll(120);
+        yield return Click();
+        yield return Press(Key.B);
+        Assert.AreEqual(1, guild.BuiltCount(Building.DisplayCase), "the click did not build a display case");
+
+        var caseObj = GameObject.Find(DisplayText.Of(Building.DisplayCase));
+        Assert.IsNotNull(caseObj, "built display case must exist in the scene");
+        PutBossAt(caseObj.transform.position + new Vector3(0f, 1.1f, -1.2f));
+        yield return null;
+
+        yield return Press(Key.E);
+        Assert.IsTrue(Game.CaseMenuShown, "E near a display case must open its menu");
+        Assert.AreEqual(0, Game.OpenCaseIndex);
+
+        Game.CaseChoose(0, 0, "piel_lobo");
+        var stall = guild.Cases[0].Stalls[0];
+        Assert.AreEqual("piel_lobo", stall.Resource);
+        Assert.AreEqual(Guild.CaseStockByLevel[0], stall.Units, "stall must fill from stock up to level cap");
+        Assert.AreEqual(30 - Guild.CaseStockByLevel[0], guild.Stock["piel_lobo"]);
+
+        int beforePrice = stall.Price;
+        Game.CasePrice(0, 0, +1);
+        Assert.Greater(stall.Price, beforePrice, "CasePrice(+1) must raise the stall price");
+
+        yield return Press(Key.Escape);
+        Assert.IsFalse(Game.CaseMenuShown, "Escape must close the display case menu");
+        Assert.AreEqual(-1, Game.OpenCaseIndex);
+    }
+
+    [UnityTest, Timeout(60000)]
     public IEnumerator HomeUnderConstructionShowsTwoWorkersUntilBuildEnds()
     {
         var save = new SaveData
@@ -716,7 +749,7 @@ public class TownPlayTests : GuildSceneFixture
             Copper = 500,
             Day = 1,
             Adventurers = Enumerable.Range(0, 8).Select(i => new AdventurerData { Name = $"Vecino {i}", Class = (AdventurerClass)i, Level = 1 }).ToList(),
-            Homes = new List<HomeData> { new HomeData { Owner = 0, Plot = 0, Stage = HomeStage.Cottage, Seed = 5 } },
+            Homes = new List<HomeData> { new HomeData { Owner = -1, ForSale = true, Plot = 0, Stage = HomeStage.Cottage, Seed = 5 } },
         };
         Saves.Json = SaveFormat.Write(save);
         yield return BootScene();
@@ -748,6 +781,63 @@ public class TownPlayTests : GuildSceneFixture
         PutBossAt(plot.Center + plot.FacingDirection * 60f + Vector3.up * 1.1f);
         yield return Until(() => !Game.IsHouseOpen(home), 5f, "cottage to return to solid at 60 m");
         Assert.IsFalse(Game.IsDoorOpen(home), "door must close when house stops being open");
+    }
+
+    [UnityTest, Timeout(60000)]
+    public IEnumerator KnockOnFriendOpensAndOnAbsentStaysClosed()
+    {
+        var save = new SaveData
+        {
+            Version = SaveFormat.Version,
+            Copper = 500,
+            Day = 1,
+            Adventurers = Enumerable.Range(0, 8).Select(i => new AdventurerData { Name = $"Vecino {i}", Class = (AdventurerClass)i, Level = 1 }).ToList(),
+            Homes = new List<HomeData> { new HomeData { Owner = 0, Plot = 0, Stage = HomeStage.Cottage, Seed = 5 } },
+        };
+        Saves.Json = SaveFormat.Write(save);
+        yield return BootScene();
+        Time.timeScale = 1f;
+
+        var home = Game.Guild.Homes.Single();
+        var owner = home.Owner;
+        var ownerNpc = Npcs().Single(n => n.Data == owner);
+        var plot = Territory.PlotByPlanId(home.Plot);
+        Assert.IsNotNull(plot);
+
+        var house = Game.Houses[home].house;
+        var L = Furniture.Layout(home.Seed, home.Stage, plot.District);
+        Vector3 doorStepWorld = house.transform.TransformPoint(L.DoorStep);
+
+        PutBossAt(doorStepWorld + Vector3.up * 1.1f);
+        yield return Until(() => Game.IsHouseOpen(home), 5f, "cottage to open near Boss");
+
+        // Ensure owner NPC is far away in the hall.
+        ownerNpc.transform.position = Vector3.zero;
+        yield return null;
+        yield return Press(Key.E);
+        Assert.IsTrue(Game.KnockPending, "knock must be pending right after pressing E");
+        yield return new WaitForSeconds(2.5f);
+        Assert.IsFalse(Game.KnockPending);
+        Assert.IsFalse(Game.IsDoorOpen(home), "door must stay closed when owner is absent");
+        Assert.AreEqual(GuildBootstrap.KnockNobodyLine, Game.LastKnockAnswer);
+
+        // Give the owner 3 memories with the Boss (Affection, weight 5), move owner next to door step, advance day.
+        owner.Memories.Add(MemoryKind.OutingWithBoss, Memory.BossId, "Cueva", 1, Feeling.Affection, 5);
+        owner.Memories.Add(MemoryKind.GoodSale, Memory.BossId, null, 1, Feeling.Affection, 5);
+        owner.Memories.Add(MemoryKind.Purchase, Memory.BossId, null, 1, Feeling.Affection, 5);
+        Game.Guild.Day = 2;
+        house = Game.Houses[home].house;
+        doorStepWorld = house.transform.TransformPoint(L.DoorStep);
+        ownerNpc.transform.position = doorStepWorld + plot.FacingDirection * 1.5f;
+        PutBossAt(doorStepWorld + Vector3.up * 1.1f);
+        yield return null;
+        yield return Press(Key.E);
+        Assert.IsTrue(Game.KnockPending);
+        yield return new WaitForSeconds(2.5f);
+        Assert.IsTrue(Game.IsDoorOpen(home), "friend must open the door");
+        Assert.AreEqual(GuildBootstrap.KnockWelcomeLine, Game.LastKnockAnswer);
+        Assert.IsTrue(owner.Memories.Entries.Any(m => m.Kind == MemoryKind.BossVisit && m.Other == Memory.BossId && m.Feeling == Feeling.Affection),
+            "owner must remember the BossVisit");
     }
 
     static bool PointInQuad(Vector2 p, Vector3[] corners)

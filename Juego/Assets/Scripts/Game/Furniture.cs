@@ -93,8 +93,8 @@ public static partial class Furniture
     // Pieces meant for walls (bookcase, hearth) always have their back at z = 0; the rest are centred on the origin.
     // notices: how many paper notices a mission board carries (the open contracts), or goods a display case shows (the units on
     // sale); -1: as many as its seed says. width > 0 overrides MissionBoard width for the wide wall-mounted guild board and also
-    // sets the counter length.
-    public static GameObject Create(FurnitureType type, int seed, FurnitureStyle style, bool mounted = false, int notices = -1, float width = 0)
+    // sets the counter length. caseSigns: stall resource ids for DisplayCase (null entry for an empty stall).
+    public static GameObject Create(FurnitureType type, int seed, FurnitureStyle style, bool mounted = false, int notices = -1, float width = 0, IReadOnlyList<string> caseSigns = null)
     {
         var k = new FurnitureKit(seed, style, mounted);
         switch (type)
@@ -117,7 +117,7 @@ public static partial class Furniture
             case FurnitureType.Hearth: Hearth(k); break;
             case FurnitureType.Banner: Banner(k); break;
             case FurnitureType.Rug: Rug(k); break;
-            case FurnitureType.DisplayCase: DisplayCase(k, notices); break;
+            case FurnitureType.DisplayCase: DisplayCase(k, notices, caseSigns); break;
             case FurnitureType.Bed: Bed(k); break;
             case FurnitureType.BossChair: BossChair(k); break;
         }
@@ -268,10 +268,10 @@ sealed class FurnitureKit
 
     // Later parts are placed relative to this frame until Pop.
     public void Push(Vector3 at, float yaw) => Push(at, Quaternion.Euler(0, yaw, 0));
-    public void Push(Vector3 at, Quaternion rotation)
+    public void Push(Vector3 at, Quaternion rotation, float scale = 1f)
     {
         frames.Push(frame);
-        frame = frame * Matrix4x4.TRS(at, rotation, Vector3.one);
+        frame = frame * Matrix4x4.TRS(at, rotation, Vector3.one * scale);
     }
     public void Pop() => frame = frames.Pop();
 

@@ -44,7 +44,7 @@ public partial class GuildBootstrap : MonoBehaviour
     static readonly string[] DevTabNames = { "Números", "Aventureros", "Registro" };
     LogTab logTab = LogTab.Adventures;
     string logActorFilter;
-    Vector2 logScroll, adventurerScroll;
+    Vector2 logScroll, adventurerScroll, leftPanelScroll;
     static readonly string[] LogTabNames = { "Aventuras", "Comida y bebida", "Social", "Muertes", "Ventas", "Poblado" };
     string banner; // promotion of the guild, shown for a few seconds
     float bannerUntil;
@@ -127,6 +127,7 @@ public partial class GuildBootstrap : MonoBehaviour
         LoadConversations();
         narrator = new Narrator(narrative);
         guild = SaveFormat.Load(Repository, Debug.LogWarning, out var save, narrative);
+        loadedFromSave = guild != null;
         if (guild == null) guild = new Guild { Copper = StartingCopper, Seed = rng.Next(), ReceptionistDismissed = true };
         else
         {
@@ -147,7 +148,7 @@ public partial class GuildBootstrap : MonoBehaviour
         BuildHall(effectiveHallSeed);
         ghostSeed = rng.Next();
         var taken = new List<Rect>(hallTaken);
-        int refunded = 0;
+        int refunded = 0, displayCaseIndex = 0;
         foreach (var p in save?.Placements ?? new List<PlacementData>())
         {
             int entry = p.Piece == null ? System.Array.FindIndex(Catalog, c => c.building == p.Type)
@@ -173,7 +174,7 @@ public partial class GuildBootstrap : MonoBehaviour
                     else
                     {
                         Destroy(candidate);
-                        guild.Refund(b);
+                        guild.Refund(b, b == Building.DisplayCase ? displayCaseIndex : -1);
                         refunded++;
                         continue;
                     }
@@ -186,6 +187,7 @@ public partial class GuildBootstrap : MonoBehaviour
                     continue;
                 }
             }
+            if (Catalog[entry].building == Building.DisplayCase) displayCaseIndex++;
             placed.Add((entry, p.Seed, candidate));
             if (takesFloor) taken.Add(fp);
         }
@@ -229,6 +231,12 @@ public partial class GuildBootstrap : MonoBehaviour
         else AdvanceDay(0); // a new guild (or a save from before days) starts its first day now: the Crown posts the morning's contracts
         RefreshTown();
         prevPlayerPos = player.transform.position;
+        // Tests run in batch mode and must not see the menu.
+        if (!MainMenuShown && !Application.isBatchMode)
+        {
+            MainMenuShown = true;
+            OpenMainMenu();
+        }
     }
 
     // Every Resources/Conversaciones/*.json adds its exchanges; loaded once per run.
@@ -239,6 +247,11 @@ public partial class GuildBootstrap : MonoBehaviour
         {
             try { Conversations.Add(Conversations.Parse(asset.text)); }
             catch (System.Exception e) { Debug.LogWarning($"Conversations {asset.name} unreadable: {e.Message}"); }
+        }
+        foreach (var asset in Resources.LoadAll<TextAsset>("Reclutamiento"))
+        {
+            try { Conversations.AddRecruit(Conversations.Parse(asset.text)); }
+            catch (System.Exception e) { Debug.LogWarning($"Recruitment talks {asset.name} unreadable: {e.Message}"); }
         }
     }
 
@@ -378,6 +391,7 @@ public partial class GuildBootstrap : MonoBehaviour
         logActorFilter = null;
         reports.Clear();
         bubbles.Clear();
+        doorBubbles.Clear();
         banner = null;
         Log("Partida nueva");
         SummonUpToCapacity();
@@ -420,6 +434,7 @@ public partial class GuildBootstrap : MonoBehaviour
         var keyboard = Keyboard.current;
         var mouse = Mouse.current;
         if (keyboard == null || mouse == null) return;
+        if (HandleMainMenuInput(keyboard)) { prevPlayerPos = player.transform.position; return; }
         if (!showPause)
         {
             if (ChatPanelOpen(keyboard)) { prevPlayerPos = player.transform.position; return; } // typing in the simulated chat: no walking, looking or game keys
@@ -433,6 +448,7 @@ public partial class GuildBootstrap : MonoBehaviour
             if (StorageMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (ShopMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (PlotSignMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
+            if (CaseMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
         }
         CloseStaleNpcSheet();
         if (PauseMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
@@ -795,7 +811,7 @@ public partial class GuildBootstrap : MonoBehaviour
         var partners = System.Array.FindAll(FindObjectsByType<AdventurerNpc>(), n => n != npc && n.Data.CanAscend && n.Data.Rank == a.Rank
             && guild.Affinity(a, n.Data) > Guild.FrictionAffinity
             && (n.IsViewer ? n.Current == AdventurerNpc.State.ToCounter && n.Pending == AdventurerNpc.Order.Party
-                : n.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting or AdventurerNpc.State.ToCounter or AdventurerNpc.State.Gathering));
+                : n.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting or AdventurerNpc.State.ToCounter or AdventurerNpc.State.Gathering or AdventurerNpc.State.Strolling));
         if (partners.Length == 0) return false;
 
         var mission = guild.Board.Find(m => m.IsAscension && m.Rank == a.Rank); // one left over from a disbanded party or a save
@@ -807,6 +823,11 @@ public partial class GuildBootstrap : MonoBehaviour
             guild.Board.Add(mission);
         }
         JoinParty(npc, mission);
+        // Free partners ready for the same ascension are told at once and join on the square (nobody needs to chase them).
+        foreach (var partner in partners)
+            if (!partner.IsViewer && party.Count < partyTarget
+                && partner.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting or AdventurerNpc.State.Gathering or AdventurerNpc.State.Strolling)
+                JoinParty(partner, mission);
         return true;
     }
 
@@ -981,7 +1002,7 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         var bought = new List<string>();
         foreach (var a in party)
-            if (a.ViewerId == null && guild.BuySupplies(a) is Resource r) bought.Add($"{a.Name} ({r.Unit}, {Currency.Format(guild.ShopPrice(r))})");
+            if (a.ViewerId == null && guild.BuySupplies(a, out int paid) is Resource r) bought.Add($"{a.Name} ({r.Unit}, {Currency.Format(paid)})");
         return bought.Count == 0 ? "" : " · compran en la vitrina: " + string.Join(", ", bought);
     }
 
@@ -1075,12 +1096,23 @@ public partial class GuildBootstrap : MonoBehaviour
     const float ChatterGap = 6f, BubbleTime = 4f;
     float nextChatter;
     readonly List<(AdventurerNpc npc, string text, float until)> bubbles = new List<(AdventurerNpc, string, float)>();
+    readonly List<(Vector3 world, string text, float until)> doorBubbles = new List<(Vector3, string, float)>();
+
+    public string LastKnockAnswer { get; private set; }
+    public bool KnockPending => pendingKnockHome != null;
 
     void ShowBubble(AdventurerNpc npc, string line, float duration = BubbleTime)
     {
         if (npc == null || string.IsNullOrEmpty(line)) return;
         bubbles.RemoveAll(b => b.npc == npc);
         bubbles.Add((npc, line, Time.time + duration));
+    }
+
+    void ShowDoorBubble(Vector3 world, string line, float duration = BubbleTime)
+    {
+        if (string.IsNullOrEmpty(line)) return;
+        doorBubbles.RemoveAll(b => Vector3.SqrMagnitude(b.world - world) < 0.25f);
+        doorBubbles.Add((world, line, Time.time + duration));
     }
 
     bool Say(AdventurerNpc npc, string moment, double chance = 1, Dictionary<string, string> slots = null)
@@ -1250,6 +1282,13 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void OnGUI()
     {
+        if (showMainMenu || showCreator)
+        {
+            GUI.depth = PauseGuiDepth;
+            if (showCreator) DrawCreator();
+            else DrawMainMenu();
+            return;
+        }
         if (showPause) GUI.depth = PauseGuiDepth;
         if (wrap == null)
         {
@@ -1271,12 +1310,22 @@ public partial class GuildBootstrap : MonoBehaviour
 
         if (building || showOuting || showReports || showWall || showTown)
         {
-            GUILayout.BeginArea(new Rect(10, 10, PanelWidth, Mathf.Max(300, Screen.height - 50)), GUI.skin.box);
+            float s = UiTheme.Scale;
+            float top = Mathf.Round(78f * s);
+            float panelW = Mathf.Min(460f * s, Screen.width * 0.42f);
+            float maxH = Mathf.Max(160f, Screen.height - top - Mathf.Round(150f * s));
+            GUILayout.BeginArea(new Rect(10f, top, panelW, maxH));
+            GUILayout.BeginVertical(UiTheme.Window, GUILayout.Width(panelW));
+            leftPanelScroll = GUILayout.BeginScrollView(leftPanelScroll);
             if (building) DrawCatalog();
             else if (showOuting) DrawOuting();
             else if (showReports) DrawReports();
             else if (showWall) DrawWall();
             else if (showTown) DrawTown();
+            GUILayout.EndScrollView();
+            GUILayout.EndVertical();
+            UiTheme.Corners(GUILayoutUtility.GetLastRect());
+            GUILayout.FlexibleSpace();
             GUILayout.EndArea();
         }
         else if (showLog)
@@ -1300,7 +1349,21 @@ public partial class GuildBootstrap : MonoBehaviour
         DrawNpcSheet();
         DrawLogToasts();
         DrawBottomHint();
-        GUI.Label(new Rect(Screen.width - PauseHintWidth - 10f, Screen.height - PauseHintHeight - 6f, PauseHintWidth, PauseHintHeight), "Esc: pausa", pauseHintStyle);
+        {
+            var escContent = new GUIContent("Esc");
+            var pauseContent = new GUIContent("pausa");
+            Vector2 escSize = UiTheme.KeyCap.CalcSize(escContent);
+            float escW = Mathf.Max(Mathf.Round(22f * UiTheme.Scale), Mathf.Ceil(escSize.x) + 2f);
+            float escH = Mathf.Ceil(escSize.y);
+            Vector2 pauseSize = UiTheme.WindowSmall.CalcSize(pauseContent);
+            float pauseW = Mathf.Ceil(pauseSize.x) + 2f;
+            float gap = Mathf.Round(5f * UiTheme.Scale);
+            float totalW = escW + gap + pauseW;
+            float rightX = Screen.width - totalW - 10f;
+            float bottomY = Screen.height - escH - 6f;
+            GUI.Label(new Rect(rightX, bottomY, escW, escH), escContent, UiTheme.KeyCap);
+            GUI.Label(new Rect(rightX + escW + gap, bottomY + (escH - pauseSize.y) * 0.5f, pauseW, pauseSize.y), pauseContent, UiTheme.WindowSmall);
+        }
         DrawChatPanel();
         DrawReturnSummary();
         DrawDestinationMap();
@@ -1310,6 +1373,7 @@ public partial class GuildBootstrap : MonoBehaviour
         DrawStorageMenu();
         DrawShopMenu();
         DrawPlotSignMenu();
+        DrawCaseMenu();
         DrawPauseMenu();
     }
 
@@ -1400,8 +1464,8 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void DrawNpcSheet()
     {
-        if (inspectedNpc == null || showPause || showPartyNote || showPlotNote || showBossMenu || showStorageMenu || openShop != null || openPlotSign != null) return;
-        float width = Mathf.Min(SheetWidth, Screen.width - 28f);
+        if (inspectedNpc == null || showPause || showPartyNote || showPlotNote || showBossMenu || showStorageMenu || openShop != null || openPlotSign != null || CaseMenuShown) return;
+        float width = Mathf.Min(380f * UiTheme.Scale, Screen.width - 28f);
         GUILayout.BeginArea(new Rect(Screen.width - width - SheetMargin, 0f, width, Screen.height - 32f));
         GUILayout.BeginVertical();
         GUILayout.FlexibleSpace();
@@ -1415,15 +1479,32 @@ public partial class GuildBootstrap : MonoBehaviour
     void DrawAdventurerSheet(Adventurer a, AdventurerNpc npc)
     {
         if (a == null) return;
-        EnsurePartyNoteStyles();
+        float s = UiTheme.Scale;
+        float width = Mathf.Min(380f * s, Screen.width - 28f);
+        if (showBossMenu) width = Mathf.Min(width, SheetWidth);
+        float labelWidth = Mathf.Round(64f * s);
+        float colGap = Mathf.Round(6f * s);
+        float valueWidth = Mathf.Max(80f, width - UiTheme.Window.padding.horizontal - labelWidth - colGap - 4f);
+        string accentHex = ColorUtility.ToHtmlStringRGB(UiTheme.AccentColor);
 
-        GUILayout.BeginVertical(noteBoxStyle, GUILayout.Width(Mathf.Min(SheetWidth, Screen.width - 28f)));
-        GUILayout.Label(a.Name, noteHeadingStyle);
+        void Row(string label, string value)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label($"<color=#{accentHex}>{label}</color>", UiTheme.WindowSmall, GUILayout.Width(labelWidth));
+            GUILayout.Space(colGap);
+            GUILayout.Label(value, UiTheme.WindowText, GUILayout.Width(valueWidth));
+            GUILayout.EndHorizontal();
+        }
+
+        GUILayout.BeginVertical(UiTheme.Window, GUILayout.Width(width));
+        GUILayout.Label($"[ Estado ] {a.Name}", UiTheme.WindowTitle);
+
+        Row("Clase", DisplayText.Of(a.Class));
+        Row("Rango", $"{a.Rank} · nivel {a.Level}{(a.IsHero ? ", Héroe" : "")}");
         string traits = TraitList(a);
-        GUILayout.Label($"{DisplayText.Of(a.Class)} de rango {a.Rank}, nivel {a.Level}{(a.IsHero ? ", Héroe" : "")}"
-            + (traits != "" ? $" · {traits}" : ""), noteTextStyle);
-        GUILayout.Label($"Plata: {Currency.Format(a.Copper)}", noteTextStyle);
-        GUILayout.Label($"Hambre {Mathf.RoundToInt((float)a.Hunger)} %   Sed {Mathf.RoundToInt((float)a.Thirst)} %   Social {Mathf.RoundToInt((float)a.Social)} %", noteTextStyle);
+        if (traits != "")
+            Row("Rasgos", traits);
+        Row("Plata", Currency.Format(a.Copper));
 
         var carry = new List<string> { WeaponName(a), $"panes {a.Bread}", $"aguas {a.Water}", $"pociones {a.Potions}", $"antídotos {a.Antidotes}" };
         if (a.BigPack) carry.Add("mochila grande");
@@ -1434,35 +1515,67 @@ public partial class GuildBootstrap : MonoBehaviour
             string itemName = r != null ? (pair.Value == 1 ? r.Unit : r.Units) : pair.Key;
             carry.Add($"{pair.Value} {itemName}");
         }
-        GUILayout.Label($"Lleva: {string.Join(", ", carry)}", noteTextStyle);
+        Row("Lleva", string.Join(", ", carry));
 
         var home = guild.HomeOf(a);
         if (home != null)
-            GUILayout.Label($"Baúl: {home.Chest.Values.Sum()}/{Guild.HomeChestCapacity} · armas {home.Weapons.Count}/{Guild.HomeSpareWeapons}", noteTextStyle);
+            Row("Baúl", $"{home.Chest.Values.Sum()}/{Guild.HomeChestCapacity} · armas {home.Weapons.Count}/{Guild.HomeSpareWeapons}");
         string nextHomeText = home != null && !home.Building && guild.NextStage(home) is HomeStage ? $", siguiente: {NextStageCostText(home)}" : "";
         string homeText = home == null ? "ninguna" : $"parcela {home.Plot + 1} ({DisplayText.Of(home.Stage)}{(home.Building ? ", en obra" : "")}{nextHomeText})";
+        Row("Casa", homeText);
+
         var shop = guild.ShopOf(a);
         string scrapText = shop != null && shop.Trade == Trade.Smith ? $" · chatarra {shop.Scrap.Count}/{Guild.ScrapCapacity}" : "";
         string shopText = shop == null ? "ninguna" : $"{DisplayText.Of(shop.Trade)}, parcela {shop.Plot + 1} (depósito {shop.ShopStock.Values.Sum()}/{Guild.ShopStockCap} · a la venta {shop.ShopForSale.Values.Sum()} · armas {shop.Weapons.Count}/{Guild.ShopDepositWeapons}{scrapText})";
-        GUILayout.Label($"Casa: {homeText} · Tienda: {shopText}", noteTextStyle);
+        Row("Tienda", shopText);
 
         var partner = guild.PartnerOf(a);
         if (partner != null)
-            GUILayout.Label($"Pareja: {partner.Name}", noteTextStyle);
+            Row("Pareja", partner.Name);
         var friends = guild.FriendsOf(a).Take(4).Select(x => x.Name).ToList();
-        GUILayout.Label($"Amigos: {(friends.Count > 0 ? string.Join(", ", friends) : "ninguno")}", noteTextStyle);
+        Row("Amigos", friends.Count > 0 ? string.Join(", ", friends) : "ninguno");
         var rivals = guild.RivalsOf(a).Take(4).Select(x => x.Name).ToList();
-        GUILayout.Label($"Rivales: {(rivals.Count > 0 ? string.Join(", ", rivals) : "ninguno")}", noteTextStyle);
+        Row("Rivales", rivals.Count > 0 ? string.Join(", ", rivals) : "ninguno");
 
-        GUILayout.Label($"Ahora: {(npc != null ? DisplayText.Of(npc.Current) : "en el gremio")}", noteTextStyle);
-        GUILayout.Label($"Meta: {Goal(a)}", noteTextStyle);
+        Row("Ahora", npc != null ? DisplayText.Of(npc.Current) : "en el gremio");
+        Row("Meta", Goal(a));
+
+        GUILayout.Space(Mathf.Round(6f * s));
+        GUILayout.BeginHorizontal();
+        GUILayout.Button("Llamar", UiTheme.ButtonOff);
+        GUILayout.Space(colGap);
+        GUILayout.Button("Inventario", UiTheme.ButtonOff);
+        GUILayout.Space(colGap);
+        GUILayout.Button("Hablar", UiTheme.ButtonOff);
+        GUILayout.EndHorizontal();
 
         if (inspectedNpc != null && npc == inspectedNpc)
         {
-            GUILayout.Space(4f);
-            GUILayout.Label("E o Esc: cerrar", noteHintStyle);
+            GUILayout.Space(Mathf.Round(4f * s));
+            float minKeyW = Mathf.Round(22f * s);
+            float gap = Mathf.Round(5f * s);
+            var eContent = new GUIContent("E");
+            Vector2 eSize = UiTheme.KeyCap.CalcSize(eContent);
+            float eW = Mathf.Max(minKeyW, Mathf.Ceil(eSize.x) + 2f);
+            var oContent = new GUIContent("o");
+            Vector2 oSize = UiTheme.WindowSmall.CalcSize(oContent);
+            var escContent = new GUIContent("Esc");
+            Vector2 escSize = UiTheme.KeyCap.CalcSize(escContent);
+            float escW = Mathf.Max(minKeyW, Mathf.Ceil(escSize.x) + 2f);
+            float rowH = Mathf.Max(Mathf.Ceil(eSize.y), Mathf.Ceil(escSize.y));
+
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(eContent, UiTheme.KeyCap, GUILayout.Width(eW), GUILayout.Height(rowH));
+            GUILayout.Space(gap);
+            GUILayout.Label(oContent, UiTheme.WindowSmall, GUILayout.Width(Mathf.Ceil(oSize.x) + 2f), GUILayout.Height(rowH));
+            GUILayout.Space(gap);
+            GUILayout.Label(escContent, UiTheme.KeyCap, GUILayout.Width(escW), GUILayout.Height(rowH));
+            GUILayout.Space(gap);
+            GUILayout.Label("cerrar", UiTheme.WindowSmall, GUILayout.Height(rowH));
+            GUILayout.EndHorizontal();
         }
         GUILayout.EndVertical();
+        UiTheme.Corners(GUILayoutUtility.GetLastRect());
     }
 
     string Goal(Adventurer a)
@@ -1492,78 +1605,225 @@ public partial class GuildBootstrap : MonoBehaviour
         GUILayout.BeginArea(new Rect(0, TopHudMargin, Screen.width, TopHudAreaHeight));
         GUILayout.BeginHorizontal();
         GUILayout.FlexibleSpace();
-        GUILayout.BeginVertical(hudBoxStyle);
-        GUILayout.Label($"Caja {Currency.Format(guild.Copper)} · {CalendarLine()}", hudLineStyle);
+        string firstLine = $"{CalendarLine()} · Caja del gremio {Currency.Format(guild.Copper)}";
+        // Fixed width: the flexible spaces that centre each line would otherwise stretch the box across the screen.
+        float hudWidth = Mathf.Min(Screen.width - 20f, UiTheme.WindowText.CalcSize(new GUIContent(firstLine)).x * 1.15f + UiTheme.Window.padding.horizontal + 8f);
+        GUILayout.BeginVertical(UiTheme.Window, GUILayout.Width(hudWidth));
+        DrawCenteredHudLine(firstLine);
         if (party.Count > 0)
         {
-            GUI.contentColor = Color.yellow;
-            GUILayout.Label(partyClosed
-                ? $"Grupo esperando en el mostrador ({PatienceLeft:0} s)"
-                : $"Grupo en formación ({party.Count}/{Mission.MaxParty})", hudLineStyle);
+            GUI.contentColor = UiTheme.WarningColor;
+            DrawCenteredHudLine(partyClosed
+                ? $"Mostrador: grupo de {party.Count} · se va en {PatienceLeft:0} s"
+                : $"Grupo en formación ({party.Count}/{Mission.MaxParty})");
             GUI.contentColor = Color.white;
         }
         if (PreparedOuting != null)
         {
-            GUI.contentColor = Color.yellow;
-            GUILayout.Label($"Misión lista: {PreparedOuting.Mission.Name} · salí por el portón", hudLineStyle);
+            GUI.contentColor = UiTheme.WarningColor;
+            DrawCenteredHudLine($"Misión lista: {PreparedOuting.Mission.Name} · salí por el portón");
             GUI.contentColor = Color.white;
         }
         GUILayout.EndVertical();
+        UiTheme.Corners(GUILayoutUtility.GetLastRect());
         GUILayout.FlexibleSpace();
         GUILayout.EndHorizontal();
         GUILayout.EndArea();
+    }
+
+    static void DrawCenteredHudLine(string text)
+    {
+        var content = new GUIContent(text);
+        Vector2 size = UiTheme.WindowText.CalcSize(content);
+        GUILayout.BeginHorizontal();
+        GUILayout.FlexibleSpace();
+        GUILayout.Label(content, UiTheme.WindowText, GUILayout.Width(Mathf.Ceil(size.x) + 2f));
+        GUILayout.FlexibleSpace();
+        GUILayout.EndHorizontal();
     }
 
     void DrawLogToasts()
     {
         logToasts.RemoveAll(t => Time.unscaledTime >= t.until);
         if (logToasts.Count == 0) return;
-        GUILayout.BeginArea(new Rect(10, Screen.height - ToastAreaHeight - 10f, Mathf.Min(ToastWidth, Screen.width * 0.45f), ToastAreaHeight));
+        float width = Mathf.Min(420f * UiTheme.Scale, Screen.width * 0.4f);
+        float areaHeight = Mathf.Max(ToastAreaHeight, 220f * UiTheme.Scale);
+        GUILayout.BeginArea(new Rect(10f, Screen.height - areaHeight - 10f, width, areaHeight));
         GUILayout.FlexibleSpace();
+        GUILayout.BeginVertical(UiTheme.Window, GUILayout.Width(width));
+        GUILayout.Label("[ Sistema ]", UiTheme.WindowTitle);
         foreach (var (text, _) in logToasts)
-            GUILayout.Label(text, toastStyle);
+            GUILayout.Label(text, UiTheme.WindowSmall);
+        GUILayout.EndVertical();
         GUILayout.EndArea();
+    }
+
+    readonly List<(string key, string label)> actionRows = new List<(string, string)>();
+
+    bool ActionTarget(out string title, List<(string key, string label)> rows)
+    {
+        title = null;
+        rows.Clear();
+        if (NearGate())
+        {
+            title = "Portón del pueblo";
+            rows.Add(("E", GateOpen ? "Cerrar portón" : "Abrir portón"));
+            rows.Add((null, "Hablar con la guardia"));
+            return true;
+        }
+        if (AtCounter)
+        {
+            title = "Mostrador";
+            if (partyClosed)
+            {
+                rows.Add(("E", "Ver solicitud"));
+                rows.Add(("Q", "Rechazar"));
+            }
+            else if (plotAsker != null)
+            {
+                rows.Add(("E", "Ver solicitud"));
+                rows.Add(("Q", "Cancelar"));
+            }
+            else
+            {
+                if (guild.SaleValue > 0)
+                    rows.Add(("C", "Vender recursos a la Corona"));
+                rows.Add(("P", "Pedir préstamo"));
+            }
+            rows.Add((null, "Tocar la campana"));
+            return true;
+        }
+        if (AtDisplay || AtShopCounter)
+        {
+            title = "Almacén del gremio";
+            rows.Add(("E", "Abrir almacén"));
+            return true;
+        }
+        if (AtBossChair)
+        {
+            title = "Sillón del Jefe";
+            rows.Add(("E", "Oficina del Jefe"));
+            rows.Add((null, "Descansar"));
+            return true;
+        }
+        if (NearbyDisplayCase() >= 0)
+        {
+            title = "Vitrina";
+            rows.Add(("E", "Elegir qué vender"));
+            return true;
+        }
+        switch (NearestTownInteractable(out var shop, out var signPlot, out var doorHome))
+        {
+            case TownInteractableKind.Shop:
+                title = $"Tienda de {shop.Owner.Name}";
+                rows.Add(("E", "Entrar"));
+                rows.Add((null, "Preguntar precios"));
+                return true;
+            case TownInteractableKind.PlotSign:
+                title = $"Parcela {signPlot.PlanId + 1}";
+                rows.Add(("E", "Ver cartel"));
+                return true;
+            case TownInteractableKind.HouseDoor:
+                title = doorHome.Owner != null ? $"Casa de {doorHome.Owner.Name}" : "Casa vacía";
+                rows.Add(("E", houseDoors[doorHome].TargetOpen ? "Cerrar la puerta"
+                    : permittedHouses.Contains(doorHome) ? "Abrir la puerta"
+                    : "Tocar la puerta"));
+                rows.Add((null, "Espiar por la ventana"));
+                rows.Add((null, "Cerrar con llave"));
+                return true;
+        }
+        if (inspectedNpc == null && LookedAtNpc() is AdventurerNpc target)
+        {
+            title = target.Data.Name;
+            rows.Add(("E", "Ver estado"));
+            rows.Add((null, "Hablar"));
+            rows.Add((null, "Invitar a un trago"));
+            return true;
+        }
+        return false;
     }
 
     void DrawBottomHint()
     {
-        if (showPartyNote || showPlotNote || showBossMenu || showStorageMenu || openShop != null || openPlotSign != null) return;
-        string counterPrompt = partyClosed ? "E: ver solicitud   Q: rechazar" : plotAsker != null ? "E: ver solicitud   Q: cancelar" : null;
-        string fHint = LookedAtHome() != null ? "F: otro estilo de casa" : "F: otra variante";
-        string hint = building ? (AtCounter && counterPrompt != null ? counterPrompt + "   " : "") + $"1-4 o rueda: elegir   {fHint}   R: girar   Clic: colocar   B: salir"
-            : showTown ? "Y/U: precio de la parcela   T: casa/negocio   ↑↓←→: recursos"
-            : NearGate() ? (GateOpen ? "E: cerrar portón" : "E: abrir portón")
-            : AtCounter ? (counterPrompt ?? (guild.SaleValue > 0 ? "C: vender recursos   " : "") + "P: préstamo")
-            : AtDisplay || AtShopCounter ? "E: almacén"
-            : AtBossChair ? "E: sentarse en el sillón"
-            : NearestTownInteractable(out var shop, out var signPlot, out var doorHome) switch
+        if (showPartyNote || showPlotNote || showBossMenu || showStorageMenu || openShop != null || openPlotSign != null || CaseMenuShown) return;
+        float s = UiTheme.Scale;
+        if (building || showTown)
+        {
+            string counterPrompt = partyClosed ? "E: ver solicitud   Q: rechazar" : plotAsker != null ? "E: ver solicitud   Q: cancelar" : null;
+            string fHint = LookedAtHome() != null ? "F: otro estilo de casa" : "F: otra variante";
+            string hint = building
+                ? (AtCounter && counterPrompt != null ? counterPrompt + "   " : "") + $"1-4 o rueda: elegir   {fHint}   R: girar   Clic: colocar   B: salir"
+                : "Y/U: precio de la parcela   T: casa/negocio   ↑↓←→: recursos";
+            float areaH = Mathf.Round(64f * s);
+            GUILayout.BeginArea(new Rect(0f, Screen.height - areaH - HintBottomMargin, Screen.width, areaH));
+            GUILayout.BeginVertical();
+            GUILayout.FlexibleSpace();
+            GUILayout.BeginHorizontal();
+            GUILayout.FlexibleSpace();
+            UiTheme.KeyHint(hint);
+            GUILayout.FlexibleSpace();
+            GUILayout.EndHorizontal();
+            GUILayout.EndVertical();
+            GUILayout.EndArea();
+            return;
+        }
+
+        if (!ActionTarget(out string title, actionRows)) return;
+        float x = Screen.width * 0.5f + 40f * s;
+        float y = Screen.height * 0.5f - 10f * s;
+        float width = Mathf.Round(260f * s);
+        float minKeyW = Mathf.Round(22f * s);
+        float keyGap = Mathf.Round(6f * s);
+
+        GUILayout.BeginArea(new Rect(x, y, width, Mathf.Max(60f, Screen.height - y)));
+        GUILayout.BeginVertical(UiTheme.Window, GUILayout.Width(width));
+        GUILayout.Label($"[ Acción ] {title}", UiTheme.WindowTitle);
+        Color prevColor = GUI.contentColor;
+        foreach (var (key, label) in actionRows)
+        {
+            if (key != null)
             {
-                TownInteractableKind.Shop => $"E: entrar a la tienda de {shop.Owner.Name}",
-                TownInteractableKind.PlotSign => $"E: cartel de la parcela {signPlot.PlanId + 1}",
-                TownInteractableKind.HouseDoor => houseDoors[doorHome].TargetOpen ? "E: cerrar la puerta" : "E: abrir la puerta",
-                _ => inspectedNpc == null && LookedAtNpc() is AdventurerNpc target ? $"E: hablar con {target.Data.Name}" : null
-            };
-        if (hint == null) return;
-        var content = new GUIContent(hint);
-        // Measured without word wrap: with it, CalcSize gives a width the text then wraps in, and the second line is cut.
-        hintStyle ??= new GUIStyle(hudBoxStyle) { wordWrap = false };
-        var size = hintStyle.CalcSize(content);
-        float w = Mathf.Min(size.x + 8f, Screen.width - 24f);
-        GUI.Label(new Rect((Screen.width - w) * 0.5f, Screen.height - size.y - HintBottomMargin, w, size.y), content, hintStyle);
+                var keyContent = new GUIContent(key);
+                Vector2 keySize = UiTheme.KeyCap.CalcSize(keyContent);
+                float keyW = Mathf.Max(minKeyW, Mathf.Ceil(keySize.x) + 2f);
+                float keyH = Mathf.Ceil(keySize.y);
+                GUILayout.BeginHorizontal();
+                GUILayout.Label(keyContent, UiTheme.KeyCap, GUILayout.Width(keyW), GUILayout.Height(keyH));
+                GUILayout.Space(keyGap);
+                GUILayout.Label(label, UiTheme.WindowText);
+                GUILayout.EndHorizontal();
+            }
+            else
+            {
+                GUI.contentColor = new Color(1f, 1f, 1f, 0.45f);
+                GUILayout.Label($"{label} · bloqueado", UiTheme.WindowSmall);
+                GUI.contentColor = prevColor;
+            }
+        }
+        GUILayout.EndVertical();
+        UiTheme.Corners(GUILayoutUtility.GetLastRect());
+        GUILayout.FlexibleSpace();
+        GUILayout.EndArea();
     }
 
     void DrawReports()
     {
-        GUILayout.Label("ÚLTIMOS PARTES (L: cerrar)");
-        if (reports.Count == 0) GUILayout.Label("Todavía no volvió nadie de una misión.", wrap, GUILayout.Width(TextWidth));
-        for (int i = reports.Count - 1; i >= 0; i--) GUILayout.Label(reports[i], wrap, GUILayout.Width(TextWidth));
+        float panelW = Mathf.Min(460f * UiTheme.Scale, Screen.width * 0.42f);
+        float textW = panelW - UiTheme.Window.padding.horizontal;
+        GUILayout.Label("[ Últimos partes ]", UiTheme.WindowTitle, GUILayout.Width(textW));
+        if (reports.Count == 0) GUILayout.Label("Todavía no volvió nadie de una misión.", UiTheme.WindowText, GUILayout.Width(textW));
+        for (int i = reports.Count - 1; i >= 0; i--) GUILayout.Label(reports[i], UiTheme.WindowText, GUILayout.Width(textW));
+        GUILayout.Label("L: cerrar", UiTheme.WindowSmall, GUILayout.Width(textW));
     }
 
     void DrawWall()
     {
-        GUILayout.Label("MURO DE HAZAÑAS (M: cerrar)");
-        if (guild.Deeds.Count == 0) GUILayout.Label("Nada todavía: aquí quedan los primeros ascensos, los hallazgos legendarios y las armas perdidas.", wrap, GUILayout.Width(TextWidth));
-        for (int i = guild.Deeds.Count - 1; i >= 0; i--) GUILayout.Label("· " + guild.Deeds[i].Text, wrap, GUILayout.Width(TextWidth));
+        float panelW = Mathf.Min(460f * UiTheme.Scale, Screen.width * 0.42f);
+        float textW = panelW - UiTheme.Window.padding.horizontal;
+        GUILayout.Label("[ Muro de hazañas ]", UiTheme.WindowTitle, GUILayout.Width(textW));
+        if (guild.Deeds.Count == 0) GUILayout.Label("Nada todavía: aquí quedan los primeros ascensos, los hallazgos legendarios y las armas perdidas.", UiTheme.WindowText, GUILayout.Width(textW));
+        for (int i = guild.Deeds.Count - 1; i >= 0; i--) GUILayout.Label("· " + guild.Deeds[i].Text, UiTheme.WindowText, GUILayout.Width(textW));
+        GUILayout.Label("M: cerrar", UiTheme.WindowSmall, GUILayout.Width(textW));
     }
 
     bool LogPanelOpen(Keyboard keyboard)
@@ -1630,77 +1890,95 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void DrawDevPanel()
     {
-        GUILayout.BeginArea(new Rect(10, 10, LogPanelWidth, Screen.height * DevPanelMaxHeightRatio), GUI.skin.box);
+        float s = UiTheme.Scale;
+        float top = Mathf.Round(78f * s);
+        float panelW = Mathf.Min(LogPanelWidth * s, Screen.width * 0.5f);
+        float maxH = Mathf.Max(160f, Screen.height - top - Mathf.Round(150f * s));
+        Color prevColor = GUI.contentColor;
+
+        GUILayout.BeginArea(new Rect(10f, top, panelW, maxH));
+        GUILayout.BeginVertical(UiTheme.Window, GUILayout.Width(panelW));
         GUILayout.BeginHorizontal();
         for (int i = 0; i < DevTabNames.Length; i++)
         {
             var tab = (DevTab)i;
-            GUI.contentColor = tab == devTab ? Color.yellow : Color.white;
-            if (GUILayout.Button(DevTabNames[i])) devTab = tab;
+            GUI.contentColor = tab == devTab ? UiTheme.AccentColor : prevColor;
+            if (GUILayout.Button(DevTabNames[i], UiTheme.Button)) devTab = tab;
         }
-        GUI.contentColor = Color.white;
+        GUI.contentColor = prevColor;
         GUILayout.EndHorizontal();
         GUILayout.Space(6);
 
         if (devTab == DevTab.Numbers) DrawNumbersTab();
         else if (devTab == DevTab.Adventurers) DrawAdventurersTab();
         else DrawLog();
+        GUILayout.EndVertical();
+        UiTheme.Corners(GUILayoutUtility.GetLastRect());
+        GUILayout.FlexibleSpace();
         GUILayout.EndArea();
     }
 
     void DrawNumbersTab()
     {
+        float panelW = Mathf.Min(LogPanelWidth * UiTheme.Scale, Screen.width * 0.5f);
+        float textW = panelW - UiTheme.Window.padding.horizontal;
         GUILayout.Label($"Caja: {Currency.Format(guild.Copper)}   Deuda: {Currency.Format(guild.Debt)}"
-            + (guild.StockValue > 0 ? $"   Recursos: {guild.StockUnits} (≈{Currency.Format(guild.StockValue)} hoy)" : ""));
-        GUILayout.Label($"Cupo {guild.Adventurers.Count}/{guild.Capacity}   Tasación {guild.Precision:P0}   Margen Corona {guild.Commission:P0}   Recompensas x{guild.RewardMultiplier:0.0}");
+            + (guild.StockValue > 0 ? $"   Recursos: {guild.StockUnits} (≈{Currency.Format(guild.StockValue)} hoy)" : ""), UiTheme.WindowText, GUILayout.Width(textW));
+        GUILayout.Label($"Cupo {guild.Adventurers.Count}/{guild.Capacity}   Tasación {guild.Precision:P0}   Margen Corona {guild.Commission:P0}   Recompensas x{guild.RewardMultiplier:0.0}", UiTheme.WindowText, GUILayout.Width(textW));
         GUILayout.Label($"Gremio de rango {guild.Rank} · reputación {guild.Reputation}"
-            + (guild.Rank < Rank.S ? $"/{guild.NextRankReputation} para {guild.Rank + 1}" : "") + $" · mazmorras hasta {guild.MaxDungeonRank}", wrap, GUILayout.Width(LogTextWidth));
+            + (guild.Rank < Rank.S ? $"/{guild.NextRankReputation} para {guild.Rank + 1}" : "") + $" · mazmorras hasta {guild.MaxDungeonRank}", UiTheme.WindowText, GUILayout.Width(textW));
         int night = guild.OpenNightContracts; // shown as closed by day: nobody can take them until night
         GUILayout.Label($"Día {guild.Day} · {Clock(guild.Hour)} ({PhaseNames[(int)guild.Phase]}) · contratos abiertos: {guild.OpenContracts}"
-            + (night == 0 ? "" : $", {night} nocturnos" + (guild.IsNight ? "" : $" (desde las {Guild.PhaseHours[(int)DayPhase.Night]}:00)")), wrap, GUILayout.Width(LogTextWidth));
+            + (night == 0 ? "" : $", {night} nocturnos" + (guild.IsNight ? "" : $" (desde las {Guild.PhaseHours[(int)DayPhase.Night]}:00)")), UiTheme.WindowText, GUILayout.Width(textW));
         GUILayout.Label(guild.ReceptionistHired
             ? $"Recepcionista: {PolicyNames[(int)guild.Policy]} ({Currency.Format(Guild.ReceptionistWage)}/día) · H política · J despedir"
-            : $"Sin recepcionista · J contratar ({Currency.Format(Guild.ReceptionistWage)}/día)", wrap, GUILayout.Width(LogTextWidth));
+            : $"Sin recepcionista · J contratar ({Currency.Format(Guild.ReceptionistWage)}/día)", UiTheme.WindowText, GUILayout.Width(textW));
     }
 
     void DrawAdventurersTab()
     {
-        adventurerScroll = GUILayout.BeginScrollView(adventurerScroll, GUILayout.ExpandHeight(true));
+        float panelW = Mathf.Min(LogPanelWidth * UiTheme.Scale, Screen.width * 0.5f);
+        float textW = panelW - UiTheme.Window.padding.horizontal;
+        adventurerScroll = GUILayout.BeginScrollView(adventurerScroll);
         foreach (var a in guild.Adventurers)
-            GUILayout.Label($"{a.Name}  {Describe(a)}{TraitList(a, " · {0}")} · hambre {Mathf.RoundToInt((float)a.Hunger)}% sed {Mathf.RoundToInt((float)a.Thirst)}% social {Mathf.RoundToInt((float)a.Social)}%", wrap, GUILayout.Width(LogTextWidth - LogScrollGutter));
+            GUILayout.Label($"{a.Name}  {Describe(a)}{TraitList(a, " · {0}")} · hambre {Mathf.RoundToInt((float)a.Hunger)}% sed {Mathf.RoundToInt((float)a.Thirst)}% social {Mathf.RoundToInt((float)a.Social)}%", UiTheme.WindowText, GUILayout.Width(textW - LogScrollGutter));
         GUILayout.EndScrollView();
 
         if (party.Count > 0)
         {
             GUILayout.Space(8);
-            GUI.contentColor = Color.yellow;
+            Color prevColor = GUI.contentColor;
+            GUI.contentColor = UiTheme.AccentColor;
             string members = string.Join("\n", party.ConvertAll(n => $"   {n.Data.Name}  {Describe(n.Data)}"));
             GUILayout.Label(partyClosed
                 ? $"Grupo esperando en el mostrador para «{partyMission.Name}» ({PatienceLeft:0} s) — E en el mostrador para ver la solicitud\n{members}"
                     + (heldReason != null ? $"\nLa recepcionista la guarda para ti: {heldReason}" : "")
-                : $"Grupo en formación para «{partyMission.Name}» ({party.Count}/{Mission.MaxParty})\n{members}", wrap, GUILayout.Width(LogTextWidth));
-            GUI.contentColor = Color.white;
+                : $"Grupo en formación para «{partyMission.Name}» ({party.Count}/{Mission.MaxParty})\n{members}", UiTheme.WindowText, GUILayout.Width(textW));
+            GUI.contentColor = prevColor;
         }
     }
 
     void DrawLog()
     {
-        GUILayout.Label("REGISTRO DE ACTIVIDAD (F3/G/Esc: cerrar · 1-6 o ←→: pestañas)");
+        float panelW = Mathf.Min(LogPanelWidth * UiTheme.Scale, Screen.width * 0.5f);
+        float textW = panelW - UiTheme.Window.padding.horizontal;
+        Color prevColor = GUI.contentColor;
+        GUILayout.Label("[ Registro de actividad ]", UiTheme.WindowTitle, GUILayout.Width(textW));
         GUILayout.BeginHorizontal();
         for (int i = 0; i < LogTabNames.Length; i++)
         {
             var tab = (LogTab)i;
-            GUI.contentColor = tab == logTab ? Color.yellow : Color.white;
-            if (GUILayout.Button($"{LogTabNames[i]} ({activityLog.Count(tab)})"))
+            GUI.contentColor = tab == logTab ? UiTheme.AccentColor : prevColor;
+            if (GUILayout.Button($"{LogTabNames[i]} ({activityLog.Count(tab)})", UiTheme.Button))
                 SelectLogTab(tab);
         }
-        GUI.contentColor = Color.white;
+        GUI.contentColor = prevColor;
         GUILayout.EndHorizontal();
 
         GUILayout.BeginHorizontal();
-        GUILayout.Label(logActorFilter != null ? $"Filtro: {logActorFilter}" : "Filtro: todos", logStyle);
+        GUILayout.Label(logActorFilter != null ? $"Filtro: {logActorFilter}" : "Filtro: todos", UiTheme.WindowSmall);
         GUI.enabled = logActorFilter != null;
-        if (GUILayout.Button("Todos", GUILayout.Width(LogAllButtonWidth)))
+        if (GUILayout.Button("Todos", logActorFilter != null ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Width(LogAllButtonWidth * UiTheme.Scale)))
         {
             logActorFilter = null;
             logScroll = Vector2.zero;
@@ -1709,48 +1987,58 @@ public partial class GuildBootstrap : MonoBehaviour
         GUILayout.EndHorizontal();
 
         var entries = activityLog.Entries(logTab, logActorFilter);
-        logScroll = GUILayout.BeginScrollView(logScroll, GUILayout.ExpandHeight(true));
+        logScroll = GUILayout.BeginScrollView(logScroll);
         if (entries.Count == 0)
         {
-            GUILayout.Label("No hay entradas todavía.", logStyle, GUILayout.Width(LogTextWidth - LogScrollGutter));
+            GUILayout.Label("No hay entradas todavía.", UiTheme.WindowText, GUILayout.Width(textW - LogScrollGutter));
         }
         else
         {
+            logActorStyle.fontSize = UiTheme.BodyFontSize;
             foreach (var entry in entries)
             {
                 string stamp = $"[Día {entry.Day} {Clock(entry.Hour)}]";
                 if (entry.Actor != null)
                 {
                     GUILayout.BeginHorizontal();
-                    GUILayout.Label(stamp, logStyle, GUILayout.ExpandWidth(false));
+                    GUILayout.Label(stamp, UiTheme.WindowText, GUILayout.ExpandWidth(false));
                     if (GUILayout.Button(entry.Actor + ":", logActorStyle, GUILayout.ExpandWidth(false)))
                     {
                         logActorFilter = entry.Actor;
                         logScroll = Vector2.zero;
                     }
-                    GUILayout.Label(entry.Text.TrimStart(), logStyle);
+                    GUILayout.Label(entry.Text.TrimStart(), UiTheme.WindowText);
                     GUILayout.EndHorizontal();
                 }
                 else
                 {
-                    GUILayout.Label($"{stamp} {entry.Text}", logStyle, GUILayout.Width(LogTextWidth - LogScrollGutter));
+                    GUILayout.Label($"{stamp} {entry.Text}", UiTheme.WindowText, GUILayout.Width(textW - LogScrollGutter));
                 }
             }
         }
         GUILayout.EndScrollView();
+        GUILayout.Label("F3 / G / Esc: cerrar   1-6 o ←→: pestañas", UiTheme.WindowSmall, GUILayout.Width(textW));
     }
 
     void DrawBubbles()
     {
         bubbles.RemoveAll(b => !b.npc || Time.time > b.until);
+        doorBubbles.RemoveAll(b => Time.time > b.until);
         var view = cam ? cam.GetComponent<Camera>() : null;
         if (view == null) return;
+        const float width = 220;
         foreach (var (npc, text, _) in bubbles)
         {
             if (!npc.Visible) continue;
             Vector3 p = view.WorldToScreenPoint(npc.BubbleAnchor); // just over the name tag
             if (p.z <= 0 || p.z > 25) continue;
-            const float width = 220;
+            float height = bubble.CalcHeight(new GUIContent(text), width);
+            GUI.Label(new Rect(p.x - width / 2, Screen.height - p.y - height, width, height), text, bubble);
+        }
+        foreach (var (world, text, _) in doorBubbles)
+        {
+            Vector3 p = view.WorldToScreenPoint(world);
+            if (p.z <= 0 || p.z > 25) continue;
             float height = bubble.CalcHeight(new GUIContent(text), width);
             GUI.Label(new Rect(p.x - width / 2, Screen.height - p.y - height, width, height), text, bubble);
         }

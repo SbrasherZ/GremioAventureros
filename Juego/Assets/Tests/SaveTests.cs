@@ -88,7 +88,7 @@ namespace AdventurersGuild.Core.Tests
             StringAssert.Contains("\"Family\":16", json);
             StringAssert.Contains("\"Family\":17", json);
             StringAssert.Contains("\"Family\":15", json);
-            Assert.AreEqual(32, SaveFormat.Version);
+            Assert.AreEqual(33, SaveFormat.Version);
             var r = SaveFormat.Restore(SaveFormat.Read(json));
             for (int i = 0; i < g.Adventurers.Count; i++)
             {
@@ -426,6 +426,29 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual((-13f, 0f), (data.Placements[0].X, data.Placements[0].Z));
             Assert.AreEqual((0f, 10f), (data.Placements[1].X, data.Placements[1].Z));
             Assert.AreEqual((0f, 0f), (data.Placements[2].X, data.Placements[2].Z));
+        }
+
+        [Test]
+        public void PlayerLookSurvivesSaveAndLoadAndOlderSavesLoadNull()
+        {
+            var g = new Guild();
+            var look = new CharacterLook { Name = "Kael", Female = true };
+            look.Set("height", 65);
+            look.Set("hair_style", 4);
+            look.Set("eye_color", 7);
+            g.PlayerLook = look;
+
+            var loaded = RoundTrip(g);
+            Assert.IsNotNull(loaded.PlayerLook);
+            Assert.AreEqual("Kael", loaded.PlayerLook.Name);
+            Assert.IsTrue(loaded.PlayerLook.Female);
+            Assert.AreEqual(65, loaded.PlayerLook.Get("height"));
+            Assert.AreEqual(4, loaded.PlayerLook.Get("hair_style"));
+            Assert.AreEqual(7, loaded.PlayerLook.Get("eye_color"));
+            Assert.AreEqual(50, loaded.PlayerLook.Get("missing", 50));
+
+            var old = SaveFormat.Restore(SaveFormat.Read("{\"Version\":33,\"Copper\":100}"));
+            Assert.IsNull(old.PlayerLook);
         }
     }
 }

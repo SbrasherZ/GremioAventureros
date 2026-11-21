@@ -1,0 +1,637 @@
+using System;
+using System.Collections.Generic;
+using AdventurersGuild.Core;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+// Full-screen character creator opened whenever a new game starts from the main menu or the pause menu.
+public partial class GuildBootstrap
+{
+    const float CreatorOverlayAlpha = 0.6f;
+    const float CreatorMargin = 18f;
+    const float CreatorLeftWidth = 240f;
+    const float CreatorLeftHeight = 460f;
+    const float CreatorRightWidth = 420f;
+    const float CreatorBottomHeight = 64f;
+    const float CreatorBranchTabHeight = 40f;
+    const float CreatorSubButtonHeight = 34f;
+    const float CreatorControlButtonHeight = 28f;
+    const float CreatorArrowButtonWidth = 34f;
+    const float CreatorBottomButtonHeight = 38f;
+    const float CreatorNameFieldWidth = 180f;
+    const float CreatorSexButtonWidth = 84f;
+    const float CreatorActionButtonWidth = 116f;
+    const float CreatorCreateButtonWidth = 152f;
+    const float CreatorSwatchSize = 26f;
+    const float CreatorSwatchBorder = 2f;
+    const float CreatorSwatchGap = 4f;
+    const float CreatorRowGap = 8f;
+    const float CreatorPreviewNoticeWidth = 340f;
+    const float CreatorPreviewNoticeHeight = 28f;
+    const float CreatorPreviewBottomOffset = 10f;
+    const int CreatorMaxNameLength = 20;
+    const int CreatorSliderMin = 0;
+    const int CreatorSliderMax = 100;
+    const int CreatorSliderDefault = 50;
+    const int CreatorHairStyleDefault = 1;
+    const int CreatorSwatchRowLimit = 6;
+
+    enum CreatorBranch { Body, Face }
+    enum CreatorControlKind { Slider, Choice, Color }
+    enum CreatorSexFilter { Any, FemaleOnly, MaleOnly }
+
+    struct CreatorControlDef
+    {
+        public CreatorBranch Branch;
+        public string SubBranch;
+        public string Id;
+        public string Label;
+        public string Hint;
+        public CreatorControlKind Kind;
+        public int DefaultValue;
+        public string[] Options;
+        public Color[] Colors;
+        public CreatorSexFilter Filter;
+    }
+
+    static readonly string[] CreatorBranchNames = { "Cuerpo", "Cara" };
+
+    static readonly Color[] SkinPalette =
+    {
+        new Color(0.98f, 0.90f, 0.84f),
+        new Color(0.95f, 0.83f, 0.74f),
+        new Color(0.91f, 0.76f, 0.64f),
+        new Color(0.85f, 0.68f, 0.54f),
+        new Color(0.76f, 0.58f, 0.44f),
+        new Color(0.65f, 0.47f, 0.34f),
+        new Color(0.52f, 0.36f, 0.25f),
+        new Color(0.38f, 0.25f, 0.17f),
+    };
+
+    static readonly Color[] EyePalette =
+    {
+        new Color(0.32f, 0.22f, 0.14f), // dark brown
+        new Color(0.52f, 0.38f, 0.22f), // hazel
+        new Color(0.24f, 0.48f, 0.78f), // blue
+        new Color(0.26f, 0.62f, 0.38f), // green
+        new Color(0.46f, 0.52f, 0.58f), // grey
+        new Color(0.82f, 0.18f, 0.22f), // red
+        new Color(0.58f, 0.28f, 0.82f), // violet
+        new Color(0.92f, 0.74f, 0.20f), // gold
+        new Color(0.62f, 0.88f, 0.98f), // ice blue
+        new Color(0.14f, 0.14f, 0.18f), // obsidian
+    };
+
+    static readonly Color[] HairPalette =
+    {
+        new Color(0.12f, 0.12f, 0.14f), // black
+        new Color(0.30f, 0.20f, 0.14f), // dark brown
+        new Color(0.50f, 0.34f, 0.22f), // chestnut brown
+        new Color(0.88f, 0.76f, 0.42f), // blond
+        new Color(0.76f, 0.22f, 0.18f), // red
+        new Color(0.94f, 0.94f, 0.96f), // white
+        new Color(0.72f, 0.75f, 0.80f), // silver
+        new Color(0.24f, 0.46f, 0.86f), // blue
+        new Color(0.92f, 0.52f, 0.72f), // pink
+        new Color(0.26f, 0.68f, 0.44f), // green
+        new Color(0.56f, 0.32f, 0.78f), // purple
+        new Color(0.86f, 0.48f, 0.22f), // ginger
+    };
+
+    static readonly string[] BrowOptions = { "Rectas", "Arqueadas", "Finas", "Gruesas", "Cortas" };
+    static readonly string[] HairStyleOptions =
+    {
+        "Rapado", "Corto", "Corto despeinado", "Media melena", "Melena", "Larga lisa",
+        "Larga ondulada", "Coleta", "Dos coletas", "Moño", "Trenza", "Flequillo largo"
+    };
+    static readonly string[] HairAccessoryOptions = { "Ninguno", "Cinta", "Horquilla", "Diadema", "Flor" };
+    static readonly string[] BeardStyleOptions = { "Sin barba", "Sombra", "Perilla", "Bigote", "Candado", "Corta", "Larga" };
+
+    // Single definition table for all character creator controls; beard_color has no entry because it follows hair_color.
+    static readonly CreatorControlDef[] CreatorControls =
+    {
+        // Cuerpo > General
+        SliderDef(CreatorBranch.Body, "General", "height", "Altura"),
+        SliderDef(CreatorBranch.Body, "General", "weight", "Peso", hint: "Delgado — Robusto"),
+        SliderDef(CreatorBranch.Body, "General", "head_size", "Tamaño de cabeza"),
+        SliderDef(CreatorBranch.Body, "General", "neck_length", "Largo del cuello"),
+
+        // Cuerpo > Torso
+        SliderDef(CreatorBranch.Body, "Torso", "shoulders", "Hombros"),
+        SliderDef(CreatorBranch.Body, "Torso", "chest", "Busto", CreatorSexFilter.FemaleOnly),
+        SliderDef(CreatorBranch.Body, "Torso", "chest", "Pecho", CreatorSexFilter.MaleOnly),
+        SliderDef(CreatorBranch.Body, "Torso", "waist", "Cintura"),
+        SliderDef(CreatorBranch.Body, "Torso", "belly", "Vientre"),
+
+        // Cuerpo > Brazos
+        SliderDef(CreatorBranch.Body, "Brazos", "arm_length", "Largo de brazos"),
+        SliderDef(CreatorBranch.Body, "Brazos", "arm_thickness", "Grosor de brazos"),
+
+        // Cuerpo > Piernas
+        SliderDef(CreatorBranch.Body, "Piernas", "leg_length", "Largo de piernas"),
+        SliderDef(CreatorBranch.Body, "Piernas", "hips", "Cadera"),
+        SliderDef(CreatorBranch.Body, "Piernas", "thighs", "Muslos"),
+        SliderDef(CreatorBranch.Body, "Piernas", "glutes", "Glúteos"),
+
+        // Cuerpo > Piel
+        ColorDef(CreatorBranch.Body, "Piel", "skin_color", "Color de piel", SkinPalette),
+
+        // Cara > Forma
+        SliderDef(CreatorBranch.Face, "Forma", "face_round", "Cara redonda"),
+        SliderDef(CreatorBranch.Face, "Forma", "face_long", "Cara larga"),
+        SliderDef(CreatorBranch.Face, "Forma", "jaw_width", "Ancho de mandíbula"),
+        SliderDef(CreatorBranch.Face, "Forma", "chin_length", "Largo del mentón"),
+        SliderDef(CreatorBranch.Face, "Forma", "cheekbones", "Pómulos"),
+
+        // Cara > Ojos
+        SliderDef(CreatorBranch.Face, "Ojos", "eye_size", "Tamaño de ojos"),
+        SliderDef(CreatorBranch.Face, "Ojos", "eye_spacing", "Separación"),
+        SliderDef(CreatorBranch.Face, "Ojos", "eye_tilt", "Inclinación"),
+        ColorDef(CreatorBranch.Face, "Ojos", "eye_color", "Color de ojos", EyePalette),
+
+        // Cara > Cejas
+        ChoiceDef(CreatorBranch.Face, "Cejas", "brow_style", "Estilo de cejas", BrowOptions),
+        SliderDef(CreatorBranch.Face, "Cejas", "brow_height", "Altura de cejas"),
+
+        // Cara > Nariz
+        SliderDef(CreatorBranch.Face, "Nariz", "nose_length", "Largo de nariz"),
+        SliderDef(CreatorBranch.Face, "Nariz", "nose_width", "Ancho de nariz"),
+        SliderDef(CreatorBranch.Face, "Nariz", "nose_height", "Altura de nariz"),
+
+        // Cara > Boca
+        SliderDef(CreatorBranch.Face, "Boca", "lips_full", "Grosor de labios"),
+        SliderDef(CreatorBranch.Face, "Boca", "mouth_width", "Ancho de boca"),
+        SliderDef(CreatorBranch.Face, "Boca", "mouth_height", "Altura de boca"),
+
+        // Cara > Orejas
+        SliderDef(CreatorBranch.Face, "Orejas", "ear_size", "Tamaño de orejas"),
+
+        // Cara > Peinado
+        ChoiceDef(CreatorBranch.Face, "Peinado", "hair_style", "Peinado", HairStyleOptions, CreatorHairStyleDefault),
+        ColorDef(CreatorBranch.Face, "Peinado", "hair_color", "Color de pelo", HairPalette),
+        ChoiceDef(CreatorBranch.Face, "Peinado", "hair_accessory", "Accesorio", HairAccessoryOptions),
+
+        // Cara > Barba (MaleOnly sub-branch, hidden for women)
+        ChoiceDef(CreatorBranch.Face, "Barba", "beard_style", "Barba", BeardStyleOptions, 0, CreatorSexFilter.MaleOnly),
+    };
+
+    static CreatorControlDef SliderDef(CreatorBranch branch, string sub, string id, string label,
+        CreatorSexFilter filter = CreatorSexFilter.Any, string hint = null) =>
+        new CreatorControlDef
+        {
+            Branch = branch,
+            SubBranch = sub,
+            Id = id,
+            Label = label,
+            Hint = hint,
+            Kind = CreatorControlKind.Slider,
+            DefaultValue = CreatorSliderDefault,
+            Filter = filter,
+        };
+
+    static CreatorControlDef ChoiceDef(CreatorBranch branch, string sub, string id, string label, string[] options,
+        int defaultValue = 0, CreatorSexFilter filter = CreatorSexFilter.Any) =>
+        new CreatorControlDef
+        {
+            Branch = branch,
+            SubBranch = sub,
+            Id = id,
+            Label = label,
+            Kind = CreatorControlKind.Choice,
+            DefaultValue = defaultValue,
+            Options = options,
+            Filter = filter,
+        };
+
+    static CreatorControlDef ColorDef(CreatorBranch branch, string sub, string id, string label, Color[] colors,
+        int defaultValue = 0, CreatorSexFilter filter = CreatorSexFilter.Any) =>
+        new CreatorControlDef
+        {
+            Branch = branch,
+            SubBranch = sub,
+            Id = id,
+            Label = label,
+            Kind = CreatorControlKind.Color,
+            DefaultValue = defaultValue,
+            Colors = colors,
+            Filter = filter,
+        };
+
+    bool showCreator;
+    bool creatorFromPause;
+    CreatorBranch creatorBranch;
+    string creatorSubBranch = "General";
+    Vector2 creatorScroll;
+    CharacterLook draftLook;
+    readonly System.Random creatorRng = new System.Random();
+    static Texture2D creatorWhiteTex;
+
+    public bool CreatorOpen => showCreator;
+
+    static Texture2D CreatorWhiteTex()
+    {
+        if (creatorWhiteTex) return creatorWhiteTex;
+        creatorWhiteTex = new Texture2D(1, 1, TextureFormat.RGBA32, false)
+        {
+            hideFlags = HideFlags.HideAndDontSave,
+            wrapMode = TextureWrapMode.Clamp,
+            filterMode = FilterMode.Point
+        };
+        creatorWhiteTex.SetPixel(0, 0, Color.white);
+        creatorWhiteTex.Apply();
+        return creatorWhiteTex;
+    }
+
+    static bool MatchesSex(CreatorSexFilter filter, bool female) => filter switch
+    {
+        CreatorSexFilter.FemaleOnly => female,
+        CreatorSexFilter.MaleOnly => !female,
+        _ => true,
+    };
+
+    static List<string> SubBranchesFor(CreatorBranch branch, bool female)
+    {
+        var list = new List<string>();
+        foreach (var def in CreatorControls)
+        {
+            if (def.Branch != branch || !MatchesSex(def.Filter, female)) continue;
+            if (!list.Contains(def.SubBranch)) list.Add(def.SubBranch);
+        }
+        return list;
+    }
+
+    public void OpenCreator(bool fromPause)
+    {
+        showCreator = true;
+        creatorFromPause = fromPause;
+        if (fromPause)
+            showPause = false;
+        else
+            showMainMenu = false;
+
+        draftLook = new CharacterLook { Name = "", Female = false };
+        ResetCreatorValuesToDefault();
+        creatorBranch = CreatorBranch.Body;
+        creatorSubBranch = "General";
+        creatorScroll = Vector2.zero;
+        Paused = true;
+        if (Time.timeScale > 0f) savedTimeScale = Time.timeScale;
+        Time.timeScale = 0f;
+        confirmingNewGame = false;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+    }
+
+    void ResetCreatorValuesToDefault()
+    {
+        draftLook.Values.Clear();
+        foreach (var def in CreatorControls)
+        {
+            if (!draftLook.Values.ContainsKey(def.Id))
+                draftLook.Set(def.Id, def.DefaultValue);
+        }
+    }
+
+    void RandomizeCreatorValues()
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var def in CreatorControls)
+        {
+            if (!MatchesSex(def.Filter, draftLook.Female) || !seen.Add(def.Id)) continue;
+            int val = def.Kind switch
+            {
+                CreatorControlKind.Slider => creatorRng.Next(CreatorSliderMin, CreatorSliderMax + 1),
+                CreatorControlKind.Choice => creatorRng.Next(def.Options.Length),
+                CreatorControlKind.Color => creatorRng.Next(def.Colors.Length),
+                _ => def.DefaultValue,
+            };
+            draftLook.Set(def.Id, val);
+        }
+        if (draftLook.Female)
+            draftLook.Set("beard_style", 0);
+    }
+
+    void ReturnFromCreator()
+    {
+        showCreator = false;
+        if (creatorFromPause)
+        {
+            showPause = true;
+            pausePage = PausePage.Main;
+            Paused = true;
+            Time.timeScale = 0f;
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+        else
+        {
+            OpenMainMenu();
+        }
+    }
+
+    void ConfirmCreateCharacter()
+    {
+        string trimmed = draftLook?.Name?.Trim() ?? "";
+        if (trimmed.Length == 0) return;
+
+        var finalLook = new CharacterLook
+        {
+            Name = trimmed,
+            Female = draftLook.Female,
+            Values = new Dictionary<string, int>(draftLook.Values, StringComparer.Ordinal),
+        };
+        if (finalLook.Female)
+            finalLook.Set("beard_style", 0);
+
+        if (loadedFromSave || gamePlayed)
+            NewGame();
+
+        guild.PlayerLook = finalLook;
+        loadedFromSave = true;
+        CloseMainMenuAndResume();
+        Save();
+    }
+
+    void HandleCreatorInput(Keyboard keyboard)
+    {
+        if (keyboard.escapeKey.wasPressedThisFrame)
+            ReturnFromCreator();
+    }
+
+    void DrawCreator()
+    {
+        if (!showCreator || draftLook == null) return;
+
+        float s = UiTheme.Scale;
+        GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height),
+            SolidTex(ref mainMenuOverlayTex, new Color(0f, 0f, 0f, CreatorOverlayAlpha)));
+
+        float margin = Mathf.Round(CreatorMargin * s);
+        float bottomH = Mathf.Round(CreatorBottomHeight * s);
+        float contentMaxH = Mathf.Max(200f, Screen.height - bottomH - margin * 3f);
+
+        DrawCreatorLeftPanel(s, margin, contentMaxH);
+        DrawCreatorRightPanel(s, margin, contentMaxH);
+        DrawCreatorPreviewNotice(s, margin, bottomH);
+        DrawCreatorBottomBar(s, margin, bottomH);
+    }
+
+    void DrawCreatorLeftPanel(float s, float margin, float maxH)
+    {
+        float leftW = Mathf.Min(Mathf.Round(CreatorLeftWidth * s), Screen.width * 0.3f);
+        float leftH = Mathf.Min(Mathf.Round(CreatorLeftHeight * s), maxH);
+        var area = new Rect(margin, margin, leftW, leftH);
+
+        float tabH = Mathf.Round(CreatorBranchTabHeight * s);
+        float subH = Mathf.Round(CreatorSubButtonHeight * s);
+        float gap = Mathf.Round(CreatorRowGap * s);
+        Color prevColor = GUI.contentColor;
+
+        GUILayout.BeginArea(area);
+        GUILayout.BeginVertical(UiTheme.Window, GUILayout.Width(leftW));
+
+        GUILayout.Label("Creador de personaje", UiTheme.WindowTitle);
+        GUILayout.Space(gap * 0.5f);
+
+        GUILayout.BeginHorizontal();
+        for (int i = 0; i < CreatorBranchNames.Length; i++)
+        {
+            var branch = (CreatorBranch)i;
+            GUI.contentColor = creatorBranch == branch ? UiTheme.AccentColor : prevColor;
+            if (GUILayout.Button(CreatorBranchNames[i], UiTheme.Button, GUILayout.Height(tabH)))
+            {
+                if (creatorBranch != branch)
+                {
+                    creatorBranch = branch;
+                    var subs = SubBranchesFor(creatorBranch, draftLook.Female);
+                    if (subs.Count > 0) creatorSubBranch = subs[0];
+                    creatorScroll = Vector2.zero;
+                }
+            }
+        }
+        GUI.contentColor = prevColor;
+        GUILayout.EndHorizontal();
+
+        GUILayout.Space(gap);
+
+        var subBranches = SubBranchesFor(creatorBranch, draftLook.Female);
+        if (!subBranches.Contains(creatorSubBranch) && subBranches.Count > 0)
+            creatorSubBranch = subBranches[0];
+
+        foreach (string sub in subBranches)
+        {
+            GUI.contentColor = sub == creatorSubBranch ? UiTheme.AccentColor : prevColor;
+            if (GUILayout.Button(sub, UiTheme.Button, GUILayout.Height(subH)))
+            {
+                creatorSubBranch = sub;
+                creatorScroll = Vector2.zero;
+            }
+            GUILayout.Space(gap * 0.5f);
+        }
+        GUI.contentColor = prevColor;
+
+        GUILayout.EndVertical();
+        UiTheme.Corners(GUILayoutUtility.GetLastRect());
+        GUILayout.EndArea();
+    }
+
+    void DrawCreatorRightPanel(float s, float margin, float maxH)
+    {
+        float rightW = Mathf.Min(Mathf.Round(CreatorRightWidth * s), Screen.width * 0.45f);
+        var area = new Rect(Screen.width - rightW - margin, margin, rightW, maxH);
+        float gap = Mathf.Round(CreatorRowGap * s);
+
+        GUILayout.BeginArea(area);
+        GUILayout.BeginVertical(UiTheme.Window, GUILayout.Width(rightW), GUILayout.Height(maxH));
+
+        GUILayout.Label($"{CreatorBranchNames[(int)creatorBranch]} · {creatorSubBranch}", UiTheme.WindowTitle);
+        GUILayout.Space(gap * 0.5f);
+
+        creatorScroll = GUILayout.BeginScrollView(creatorScroll, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
+        foreach (var def in CreatorControls)
+        {
+            if (def.Branch != creatorBranch || def.SubBranch != creatorSubBranch || !MatchesSex(def.Filter, draftLook.Female))
+                continue;
+            DrawCreatorControl(def, s);
+            GUILayout.Space(gap);
+        }
+        GUILayout.EndScrollView();
+
+        GUILayout.EndVertical();
+        UiTheme.Corners(GUILayoutUtility.GetLastRect());
+        GUILayout.EndArea();
+    }
+
+    void DrawCreatorControl(CreatorControlDef def, float s)
+    {
+        int current = draftLook.Get(def.Id, def.DefaultValue);
+        switch (def.Kind)
+        {
+            case CreatorControlKind.Slider:
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Label(def.Label, UiTheme.WindowText);
+                GUILayout.FlexibleSpace();
+                if (!string.IsNullOrEmpty(def.Hint))
+                {
+                    GUILayout.Label(def.Hint, UiTheme.WindowSmall);
+                    GUILayout.Space(Mathf.Round(6f * s));
+                }
+                GUILayout.Label(current.ToString(), UiTheme.WindowSmall);
+                GUILayout.EndHorizontal();
+
+                float raw = GUILayout.HorizontalSlider(current, CreatorSliderMin, CreatorSliderMax);
+                int next = Mathf.Clamp(Mathf.RoundToInt(raw), CreatorSliderMin, CreatorSliderMax);
+                if (next != current)
+                    draftLook.Set(def.Id, next);
+                break;
+            }
+            case CreatorControlKind.Choice:
+            {
+                int count = def.Options.Length;
+                int index = ((current % count) + count) % count;
+                float btnH = Mathf.Round(CreatorControlButtonHeight * s);
+                float arrowW = Mathf.Round(CreatorArrowButtonWidth * s);
+
+                GUILayout.Label(def.Label, UiTheme.WindowText);
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("<", UiTheme.Button, GUILayout.Width(arrowW), GUILayout.Height(btnH)))
+                    draftLook.Set(def.Id, (index + count - 1) % count);
+                GUILayout.FlexibleSpace();
+                GUILayout.Label(def.Options[index], UiTheme.WindowText, GUILayout.Height(btnH));
+                GUILayout.FlexibleSpace();
+                if (GUILayout.Button(">", UiTheme.Button, GUILayout.Width(arrowW), GUILayout.Height(btnH)))
+                    draftLook.Set(def.Id, (index + 1) % count);
+                GUILayout.EndHorizontal();
+                break;
+            }
+            case CreatorControlKind.Color:
+            {
+                int count = def.Colors.Length;
+                int index = Mathf.Clamp(current, 0, count - 1);
+                float swatch = Mathf.Round(CreatorSwatchSize * s);
+                float gap = Mathf.Round(CreatorSwatchGap * s);
+
+                GUILayout.Label(def.Label, UiTheme.WindowText);
+                for (int rowStart = 0; rowStart < count; rowStart += CreatorSwatchRowLimit)
+                {
+                    if (rowStart > 0) GUILayout.Space(gap);
+                    GUILayout.BeginHorizontal();
+                    int rowEnd = Mathf.Min(count, rowStart + CreatorSwatchRowLimit);
+                    for (int i = rowStart; i < rowEnd; i++)
+                    {
+                        if (i > rowStart) GUILayout.Space(gap);
+                        Rect r = GUILayoutUtility.GetRect(swatch, swatch, GUILayout.Width(swatch), GUILayout.Height(swatch));
+                        if (GUI.Button(r, GUIContent.none, GUIStyle.none))
+                            draftLook.Set(def.Id, i);
+                        DrawColorSwatch(r, def.Colors[i], i == index);
+                    }
+                    GUILayout.FlexibleSpace();
+                    GUILayout.EndHorizontal();
+                }
+                break;
+            }
+        }
+    }
+
+    static void DrawColorSwatch(Rect r, Color color, bool selected)
+    {
+        Texture2D tex = CreatorWhiteTex();
+        Color prev = GUI.color;
+        GUI.color = selected ? UiTheme.AccentColor : UiTheme.BorderColor;
+        GUI.DrawTexture(r, tex);
+        float border = selected ? CreatorSwatchBorder + 1f : 1f;
+        var inner = new Rect(r.x + border, r.y + border, Mathf.Max(2f, r.width - border * 2f), Mathf.Max(2f, r.height - border * 2f));
+        GUI.color = color;
+        GUI.DrawTexture(inner, tex);
+        GUI.color = prev;
+    }
+
+    void DrawCreatorPreviewNotice(float s, float margin, float bottomH)
+    {
+        var content = new GUIContent("Vista previa: llega con los modelos VRoid");
+        Vector2 size = UiTheme.WindowSmall.CalcSize(content);
+        float w = Mathf.Max(Mathf.Ceil(size.x) + UiTheme.Window.padding.horizontal + 8f, Mathf.Round(CreatorPreviewNoticeWidth * s));
+        float h = Mathf.Max(Mathf.Ceil(size.y) + UiTheme.Window.padding.vertical + 2f, Mathf.Round(CreatorPreviewNoticeHeight * s));
+        float y = Screen.height - bottomH - margin - h - Mathf.Round(CreatorPreviewBottomOffset * s);
+        var rect = new Rect((Screen.width - w) * 0.5f, y, w, h);
+
+        GUILayout.BeginArea(rect);
+        GUILayout.BeginHorizontal(UiTheme.Window, GUILayout.Width(w), GUILayout.Height(h));
+        GUILayout.FlexibleSpace();
+        GUILayout.Label(content, UiTheme.WindowSmall);
+        GUILayout.FlexibleSpace();
+        GUILayout.EndHorizontal();
+        GUILayout.EndArea();
+    }
+
+    void DrawCreatorBottomBar(float s, float margin, float bottomH)
+    {
+        float barW = Screen.width - margin * 2f;
+        var area = new Rect(margin, Screen.height - bottomH - margin, barW, bottomH);
+        float btnH = Mathf.Round(CreatorBottomButtonHeight * s);
+        float nameW = Mathf.Round(CreatorNameFieldWidth * s);
+        float sexW = Mathf.Round(CreatorSexButtonWidth * s);
+        float actW = Mathf.Round(CreatorActionButtonWidth * s);
+        float createW = Mathf.Round(CreatorCreateButtonWidth * s);
+        float gap = Mathf.Round(CreatorRowGap * s);
+        Color prevColor = GUI.contentColor;
+
+        GUILayout.BeginArea(area);
+        GUILayout.BeginHorizontal(UiTheme.Window, GUILayout.Width(barW), GUILayout.Height(bottomH));
+
+        GUILayout.Label("Nombre", UiTheme.WindowText, GUILayout.Height(btnH));
+        GUILayout.Space(gap * 0.5f);
+        string nextName = GUILayout.TextField(draftLook.Name ?? "", CreatorMaxNameLength, UiTheme.Window,
+            GUILayout.Width(nameW), GUILayout.Height(btnH));
+        if (nextName != draftLook.Name)
+            draftLook.Name = nextName.Length > CreatorMaxNameLength ? nextName.Substring(0, CreatorMaxNameLength) : nextName;
+
+        GUILayout.Space(gap * 1.5f);
+        GUILayout.Label("Sexo", UiTheme.WindowText, GUILayout.Height(btnH));
+        GUILayout.Space(gap * 0.5f);
+
+        GUI.contentColor = !draftLook.Female ? UiTheme.AccentColor : prevColor;
+        if (GUILayout.Button("Hombre", UiTheme.Button, GUILayout.Width(sexW), GUILayout.Height(btnH)))
+            draftLook.Female = false;
+
+        GUI.contentColor = draftLook.Female ? UiTheme.AccentColor : prevColor;
+        if (GUILayout.Button("Mujer", UiTheme.Button, GUILayout.Width(sexW), GUILayout.Height(btnH)))
+        {
+            draftLook.Female = true;
+            var subs = SubBranchesFor(creatorBranch, true);
+            if (!subs.Contains(creatorSubBranch) && subs.Count > 0)
+                creatorSubBranch = subs[0];
+        }
+        GUI.contentColor = prevColor;
+
+        GUILayout.FlexibleSpace();
+
+        if (GUILayout.Button("Aleatorio", UiTheme.Button, GUILayout.Width(actW), GUILayout.Height(btnH)))
+            RandomizeCreatorValues();
+
+        GUILayout.Space(gap * 0.5f);
+        if (GUILayout.Button("Restablecer", UiTheme.Button, GUILayout.Width(actW), GUILayout.Height(btnH)))
+            ResetCreatorValuesToDefault();
+
+        GUILayout.Space(gap * 0.5f);
+        if (GUILayout.Button("Volver", UiTheme.Button, GUILayout.Width(actW), GUILayout.Height(btnH)))
+            ReturnFromCreator();
+
+        GUILayout.Space(gap * 0.5f);
+        bool hasName = !string.IsNullOrWhiteSpace(draftLook.Name);
+        if (hasName)
+        {
+            if (GUILayout.Button("Crear personaje", UiTheme.Button, GUILayout.Width(createW), GUILayout.Height(btnH)))
+                ConfirmCreateCharacter();
+        }
+        else
+        {
+            GUILayout.Button("Crear personaje", UiTheme.ButtonOff, GUILayout.Width(createW), GUILayout.Height(btnH));
+        }
+
+        GUILayout.EndHorizontal();
+        UiTheme.Corners(GUILayoutUtility.GetLastRect());
+        GUILayout.EndArea();
+    }
+}

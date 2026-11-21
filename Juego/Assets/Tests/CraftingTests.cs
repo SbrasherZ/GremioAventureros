@@ -93,7 +93,7 @@ namespace AdventurersGuild.Core.Tests
             int ownerBefore = owner.Copper, tillBefore = g.Copper;
 
             var dawn = g.Advance(Guild.DaySeconds, new Random(1), (r, d, n) => "Contrato");
-            int expectedCost = Guild.CraftsPerDay * (2 * g.ShopPrice(data.FindResource("hierbas")) + g.ShopPrice(data.FindResource("gel_slime")));
+            int expectedCost = Guild.CraftsPerDay * (2 * g.DefaultStallPrice(data.FindResource("hierbas")) + g.DefaultStallPrice(data.FindResource("gel_slime")));
 
             Assert.AreEqual(Guild.CraftsPerDay, dawn.Crafted);
             Assert.IsFalse(g.Stock.ContainsKey("hierbas"));
@@ -349,7 +349,7 @@ namespace AdventurersGuild.Core.Tests
             g.Stock["mineral_hierro"] = 3;
             g.Stock["carbon"] = 2;
             int ownerBefore = smithOwner.Copper;
-            int ShopPriceTomorrow(string id) => g.PriceOn(data.FindResource(id), g.Day + 1) * (100 + g.ShopMarkup) / 100; // bought at the next dawn, at that day's price
+            int ShopPriceTomorrow(string id) => Math.Max(1, g.PriceOn(data.FindResource(id), g.Day + 1) * (100 + Guild.DefaultShopMarkup) / 100); // bought at the next dawn, at that day's price
             int expectedCost = 3 * ShopPriceTomorrow("mineral_hierro") + 2 * ShopPriceTomorrow("carbon");
             var dawn3 = g.Advance(Guild.DaySeconds, new Random(3), (r, d, n) => "Contrato");
             Assert.AreEqual(1, dawn3.Crafted);

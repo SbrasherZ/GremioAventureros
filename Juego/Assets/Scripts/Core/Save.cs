@@ -59,8 +59,34 @@ namespace AdventurersGuild.Core
         public List<PriceEventData> Events;
         // Version 29: missions in flight (Away); older saves put them back on Board and load none here.
         public List<AwayData> Away;
+        // Version 33: per-case display stalls; missing in older saves (migrated from Shop/Built).
+        public List<CaseData> Cases;
+        // Player character look: null in older saves means PlayerLook stays null.
+        public string PlayerName;
+        public bool PlayerFemale;
+        public List<LookValueData> PlayerLook;
         [IgnoreDataMember]
         public bool NeedsSaleListMigration;
+    }
+
+    public class LookValueData
+    {
+        public string Id;
+        public int Value;
+    }
+
+    public class CaseData
+    {
+        public int Level;
+        public List<StallData> Stalls;
+    }
+
+    public class StallData
+    {
+        public string Resource;
+        public int Target;
+        public int Units;
+        public int Price;
     }
 
     public class AwayData
@@ -270,7 +296,9 @@ namespace AdventurersGuild.Core
         // 30: HomeData.BuildStartDay; older saves start any in-progress build at load time.
         // 31: starting guild hall grew from 12 x 8 m to 18 x 12 m; placements in the old rooms move with their room.
         // 32: adventurer Memories (MemoryBook); older saves load empty books.
-        public const int Version = 32;
+        // 33: per-case display stalls (SaveData.Cases); older saves return old Shop units to Stock, clear Shop uses to Crown,
+        //     and start built cases at level 1 with empty stalls.
+        public const int Version = 33;
         static readonly CellRect OldReception = new CellRect(-6, -4, 6, 4);
         static readonly CellRect OldClassRoom = new CellRect(-14, -4, -6, 4);
         static readonly CellRect OldBossOffice = new CellRect(6, -4, 13, 2);
@@ -395,6 +423,22 @@ namespace AdventurersGuild.Core
                     else if (InOldRoom(OldBossOffice, p.X, p.Z) || InOldRoom(OldBossQuarters, p.X, p.Z)) p.X += 3f;
                     else if (InOldRoom(OldStorage, p.X, p.Z)) p.Z += 4f;
                 }
+            if (data.Version < 33)
+            {
+                if (data.Shop != null)
+                {
+                    data.Stock ??= new List<StockData>();
+                    foreach (var s in data.Shop)
+                        if (s != null && !string.IsNullOrEmpty(s.Id) && s.Units > 0)
+                            data.Stock.Add(new StockData { Id = s.Id, Units = s.Units });
+                    data.Shop = null;
+                }
+                if (data.Uses != null)
+                    foreach (var u in data.Uses)
+                        if (u != null && u.Use == ResourceUse.Shop)
+                            u.Use = ResourceUse.Crown;
+                data.Cases = null;
+            }
             data.Version = Version;
             return data;
         }
@@ -469,6 +513,11 @@ namespace AdventurersGuild.Core
                 ShopkeeperHired = g.ShopkeeperHired,
                 Stock = Of(g.Stock),
                 MarketSeed = g.Seed, PlotPrice = g.PlotPrice,
+                PlayerName = g.PlayerLook?.Name,
+                PlayerFemale = g.PlayerLook?.Female ?? false,
+                PlayerLook = g.PlayerLook == null ? null : (g.PlayerLook.Values ?? new Dictionary<string, int>())
+                    .Select(p => new LookValueData { Id = p.Key, Value = p.Value })
+                    .OrderBy(v => v.Id, StringComparer.Ordinal).ToList(),
                 Homes = g.Homes.ConvertAll(h => new HomeData
                 {
                     Owner = h.Owner == null ? -1 : g.Adventurers.IndexOf(h.Owner),
@@ -479,7 +528,18 @@ namespace AdventurersGuild.Core
                     Weapons = h.Weapons.ConvertAll(Of),
                     Scrap = h.IsShop ? h.Scrap.ConvertAll(Of) : null,
                 }),
-                BuyShare = g.BuyShare, ShopMarkup = g.ShopMarkup, Shop = Of(g.Shop),
+                BuyShare = g.BuyShare,
+                Cases = g.Cases.ConvertAll(c => new CaseData
+                {
+                    Level = c.Level,
+                    Stalls = c.Stalls.ConvertAll(s => new StallData
+                    {
+                        Resource = s.Resource,
+                        Target = s.Target,
+                        Units = s.Units,
+                        Price = s.Price,
+                    }),
+                }),
                 WeaponBuyShare = g.WeaponBuyShare, WeaponBuyMinRarity = (int)g.WeaponBuyMinRarity, BuyTopWeapons = g.BuyTopWeapons,
                 Events = g.Events.ConvertAll(e => new PriceEventData
                 {
@@ -624,16 +684,77 @@ namespace AdventurersGuild.Core
                     g.Deeds.Add(new Deed { Kind = deed.Kind, Rank = (Rank)Math.Clamp((int)deed.Rank, 0, (int)Rank.S), Text = deed.Text });
             // Resources and homes: entries a hand-edited save cannot back (no owner, a plot or owner twice) are dropped.
             Units(d.Stock, g.Stock);
-            Units(d.Shop, g.Shop);
+            Units(d.Shop, g.Stock);
             foreach (var u in d.Uses ?? new List<UseData>())
-                if (u != null && !string.IsNullOrEmpty(u.Id) && Enum.IsDefined(typeof(ResourceUse), u.Use) && u.Use != ResourceUse.Crown) g.Uses[u.Id] = u.Use;
+                if (u != null && !string.IsNullOrEmpty(u.Id) && Enum.IsDefined(typeof(ResourceUse), u.Use)
+                    && u.Use != ResourceUse.Crown && u.Use != ResourceUse.Shop)
+                    g.Uses[u.Id] = u.Use;
+            foreach (var cd in d.Cases ?? new List<CaseData>())
+            {
+                if (cd == null) continue;
+                int level = Math.Clamp(cd.Level, 1, Guild.CaseStallsByLevel.Length);
+                int count = Guild.CaseStallsByLevel[level - 1];
+                int cap = Guild.CaseStockByLevel[level - 1];
+                var dc = new DisplayCaseState { Level = level };
+                for (int i = 0; i < count; i++)
+                {
+                    var sd = cd.Stalls != null && i < cd.Stalls.Count ? cd.Stalls[i] : null;
+                    if (sd == null || string.IsNullOrEmpty(sd.Resource))
+                    {
+                        dc.Stalls.Add(new CaseStall());
+                        continue;
+                    }
+                    int target = Math.Clamp(sd.Target, 0, cap);
+                    int units = Math.Clamp(sd.Units, 0, cap);
+                    if (units > target)
+                    {
+                        Guild.Add(g.Stock, sd.Resource, units - target);
+                        units = target;
+                    }
+                    dc.Stalls.Add(new CaseStall
+                    {
+                        Resource = sd.Resource,
+                        Target = target,
+                        Units = units,
+                        Price = Math.Max(1, sd.Price),
+                    });
+                }
+                if (cd.Stalls != null)
+                    for (int i = count; i < cd.Stalls.Count; i++)
+                    {
+                        var extra = cd.Stalls[i];
+                        if (extra != null && extra.Units > 0 && !string.IsNullOrEmpty(extra.Resource))
+                            Guild.Add(g.Stock, extra.Resource, extra.Units);
+                    }
+                g.Cases.Add(dc);
+            }
+            int builtCases = g.BuiltCount(Building.DisplayCase);
+            while (g.Cases.Count < builtCases)
+                g.Cases.Add(Guild.NewDisplayCase());
+            while (g.Cases.Count > builtCases)
+            {
+                int last = g.Cases.Count - 1;
+                var extra = g.Cases[last];
+                g.Cases.RemoveAt(last);
+                foreach (var stall in extra.Stalls)
+                    if (stall.Units > 0 && !string.IsNullOrEmpty(stall.Resource))
+                        Guild.Add(g.Stock, stall.Resource, stall.Units);
+            }
             g.SetBuyShare(d.BuyShare ?? Guild.DefaultBuyShare);
-            g.SetShopMarkup(d.ShopMarkup ?? Guild.DefaultShopMarkup);
             g.SetWeaponBuyShare(d.WeaponBuyShare ?? Guild.DefaultWeaponBuyShare);
             g.SetWeaponBuyMinRarity((Rarity)(d.WeaponBuyMinRarity ?? (int)Guild.DefaultWeaponBuyMinRarity));
             g.BuyTopWeapons = d.BuyTopWeapons ?? false;
             g.Seed = d.MarketSeed;
             g.SetPlotPrice(d.PlotPrice > 0 ? d.PlotPrice : Guild.DefaultPlotPrice); // 0: a save written from code without it
+            if (d.PlayerLook != null || !string.IsNullOrEmpty(d.PlayerName))
+            {
+                var look = new CharacterLook { Name = d.PlayerName ?? "", Female = d.PlayerFemale };
+                if (d.PlayerLook != null)
+                    foreach (var entry in d.PlayerLook)
+                        if (entry != null && !string.IsNullOrEmpty(entry.Id))
+                            look.Set(entry.Id, entry.Value);
+                g.PlayerLook = look;
+            }
             if (d.BusinessPlots != null)
                 foreach (int id in d.BusinessPlots)
                     if (id >= 0) g.SetPlotUse(id, true);

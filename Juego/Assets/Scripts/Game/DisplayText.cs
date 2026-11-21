@@ -7,7 +7,7 @@ public static class DisplayText
     // Enum labels: kept exactly as the old Spanish enum names were printed.
     static readonly string[] RarityNames = { "Comun", "PocoComun", "Raro", "Epico", "Legendario", "Mitico" };
     static readonly string[] ResultNames = { "Exito", "Fracaso", "Derrota" };
-    static readonly string[] BuildingNames = { "Mesa", "TablonMisiones", "CristalTasacion", "Taberna", "Vitrina", "Mostrador de tienda" };
+    static readonly string[] BuildingNames = { "Mesa", "Tablón de misiones", "Cristal de tasación", "Taberna", "Vitrina", "Mostrador de tienda" };
     static readonly string[] DifficultyNames = { "baja", "media", "alta" }; // indices from Guild.EstimateDifficulty
     static readonly string[] SeasonNames = { "Primavera", "Verano", "Otoño", "Invierno" }; // Season order
     static readonly string[] WeatherNames = { "despejado", "nublado", "nubes negras", "lluvia", "tormenta" }; // Weather order

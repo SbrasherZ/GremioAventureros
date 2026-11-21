@@ -1,0 +1,1012 @@
+{
+ "conversaciones": [
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, subo a rango {rango} a puño limpio. ¿Te vienes a la prueba?",
+    "¿Sin arma? Me da risa y respeto a la vez. Cuenta conmigo.",
+    "Mis nudillos van a la Corona primero; tú solo no te quedes atrás.",
+    "Descuida, me pegaré a ti. Vamos con {mision}."
+   ],
+   "claseA": "Luchador"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "¡{nombre}! Me parto el pecho en el ascenso, ¿te vienes a remendarme?",
+    "Tus puños golpean y mis curas cierran lo que duela. Qué buen trato.",
+    "Entonces entro sin miedo a que me abran la ceja.",
+    "Entra, que yo te la cierro. A rango {rango}."
+   ],
+   "claseA": "Luchador",
+   "claseB": "Sanador"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, ¿vienes a la prueba? Yo me pego al enemigo y tú le tiras desde lejos.",
+    "Tus puños los entretienen y mis flechas los rematan. Me gusta.",
+    "Y sin armas ni escudos de por medio, a lo bruto.",
+    "A lo bruto pero con puntería. Me apunto."
+   ],
+   "claseA": "Luchador",
+   "claseB": "Tirador"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Oye {nombre}, la prueba de ascenso pide espada y valor. Yo traigo ambos.",
+    "¿Y tú qué pones, aparte de tu espada y tu fanfarronería?",
+    "Mi espalda para que la cubras. Y mi palabra de llegar al final.",
+    "Eso me basta. Vamos a rango {rango}."
+   ],
+   "claseA": "Guerrero"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, mi espada ataca y tu escudo defiende. ¿Vamos a la Corona?",
+    "Dos clases que se complementan. Mejor imposible, {claseOtro}.",
+    "Tú aguantas el golpe, yo lo devuelvo. Así se pasa cualquier prueba.",
+    "Así se pasa. Apúntame."
+   ],
+   "claseA": "Guerrero",
+   "claseB": "Caballero"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, aguanto con el escudo lo que venga. ¿Me curas en la prueba de {rango}?",
+    "Mientras tú resistas, yo curo sin parar. Voy contigo.",
+    "Entonces ni un rasguño pasará de mi escudo a tus manos.",
+    "Pues vamos, que la Corona nos espera."
+   ],
+   "claseA": "Caballero",
+   "claseB": "Sanador"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, ve detrás de mi escudo mientras lanzas tus hechizos. ¿Vienes al ascenso?",
+    "Mi fuego necesita tiempo para cargarse, y tu defensa me lo da. Sí.",
+    "No dejaré que nadie llegue a ti, lo prometo.",
+    "Entonces quemaré todo lo que se te acerque a la espalda."
+   ],
+   "claseA": "Caballero",
+   "claseB": "Hechicero"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Psst, {nombre}. Subimos de rango. Yo abro puertas y tú limpias desde la distancia.",
+    "Un ladrón y un tirador: nadie nos ve y nadie nos alcanza. ¡Vamos!",
+    "Si hay trampa, la desarmo; si hay guardia, la callas con una flecha.",
+    "Con eso la prueba es un paseo. Me sumo."
+   ],
+   "claseA": "Ladrón",
+   "claseB": "Tirador"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, llevo meses afinando mis ganzúas para la prueba de la Corona. ¿Vienes?",
+    "¿Y si hay alguna puerta que no abra ni tu ganzúa?",
+    "No existe. Las cerraduras me tienen respeto.",
+    "Entonces sí. {mision}, allá vamos."
+   ],
+   "claseA": "Ladrón"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, con mi ballesta cubro la prueba desde lejos. ¿Te unes al ascenso?",
+    "Me aterra el ascenso, pero si cubres, me animo.",
+    "Cada virote cuenta. Tú ocúpate de lo cercano y yo del resto.",
+    "Hecho. Que tiemble la Corona."
+   ],
+   "claseA": "Tirador"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, ¿te sumas a mi prueba de rango {rango}? Yo disparo, tú defiendes.",
+    "Tu arco por encima de mi hombro y yo aguantando el frente. Me va.",
+    "Tendrás tiempo de sobra para apuntar, ya verás.",
+    "Entonces apunta bien, que yo no me muevo."
+   ],
+   "claseA": "Tirador",
+   "claseB": "Caballero"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, mis rayos y yo queremos subir de rango. ¿Vienes a la prueba?",
+    "Seguro que la Corona se impresiona con unos buenos rayos.",
+    "Eso espero. Pero necesito a alguien que me cuide mientras canto.",
+    "Cántame lo que quieras, que yo te cubro."
+   ],
+   "claseA": "Hechicero"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, ¿vienes al ascenso? Yo ardo, tú te mueves entre las sombras.",
+    "Tú haces ruido y yo, con suerte, nadie se entera de que estamos aquí.",
+    "Pues ve por la cerradura y yo por el fuego.",
+    "Trato hecho. A rango {rango}."
+   ],
+   "claseA": "Hechicero",
+   "claseB": "Ladrón"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Mira, {nombre}, mis pactos me traen hasta la prueba de ascenso. ¿Me acompañas?",
+    "¿Y los pactos no cobran un precio, {clase}?",
+    "Todos cobran. Pero este lo pago con gusto. ¿Vienes?",
+    "Vale. Con precio o sin él, no me lo pierdo."
+   ],
+   "claseA": "Brujo"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, yo maldigo y tú curas, parece un contraste raro. ¿Subimos juntos?",
+    "Los dos nos movemos entre vida y muerte, así que nos entendemos bien.",
+    "Tus curas me dan margen para maldecir sin prisa.",
+    "Prisa ninguna. Vamos a la Corona."
+   ],
+   "claseA": "Brujo",
+   "claseB": "Sanador"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, mis maldiciones debilitan y tu espada remata. ¿Vamos al ascenso?",
+    "Con el enemigo flojo, mi espada no falla. Me apunto.",
+    "Te lo dejo listo en el centro, tú lo despachas.",
+    "Y los jueces van a ver magia y acero juntos."
+   ],
+   "claseA": "Brujo",
+   "claseB": "Guerrero"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, soy {clase} y voy a la prueba de {rango}. ¿Te quedas a mi lado?",
+    "Si me curas, me quedo hasta el final.",
+    "Eso es justo lo mío. Nadie cae si estoy cerca.",
+    "Entonces estoy seguro de que nos va bien."
+   ],
+   "claseA": "Sanador"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, tus puños y mis curas, ¿vamos a la prueba de ascenso?",
+    "Yo me pego al enemigo y tú me levantas cuando caigo. ¡Genial!",
+    "Vas a caer poco, que yo estoy atent{o}.",
+    "Pues a la Corona, a puñetazo limpio."
+   ],
+   "claseA": "Sanador",
+   "claseB": "Luchador"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, ¿vienes conmigo al ascenso? Tú tiras y yo curo.",
+    "Cuidar de ti mientras disparas es lo mío. Voy.",
+    "Y si alguien llega, lo paramos con un buen empujón.",
+    "Mejor con una flecha. Vamos."
+   ],
+   "claseA": "Sanador",
+   "claseB": "Tirador"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, quiero que seas tú quien suba conmigo de rango.",
+    "¿Yo? Ay, me haces sonrojar. Claro que sí.",
+    "Pues nada, a prepararse. {mision} y listo.",
+    "Listo. Voy por mis cosas."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Mira {nombre}, la Corona examina a dos al mismo tiempo. ¿Probamos?",
+    "Probemos. Prefiero fallar contigo que acertar sol{o}.",
+    "Qué bonito, aunque confío en acertar.",
+    "Lo haremos, ya verás."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Hola, {nombre}. ¿Vas a presentarte a la prueba de ascenso? Yo voy.",
+    "Iba a ir sol{o}, pero mejor acompañad{o}. Vamos juntos.",
+    "Me agrada. Que el miedo se reparta entre dos.",
+    "Y el mérito también. Allá vamos."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, en mi mundo odiaba los exámenes. Y ahora tengo uno peor. ¿Vienes?",
+    "Ja, ja. Yo los adoraba, así que te llevo ventaja.",
+    "Entonces tú me explicas la estrategia.",
+    "Te explico durante el camino. Vamos."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "¿Has pensado en el rango {rango}, {nombre}? Yo ya no aguanto las ganas.",
+    "Pensando tengo meses. Vamos, no me hagas esperar más.",
+    "Nos vemos al amanecer frente al gremio.",
+    "Con el café en la mano."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Oye, {nombre}, necesito un favor grande: ven conmigo a la prueba de la Corona.",
+    "Favor concedido. ¿Para qué están los compañeros?",
+    "Qué suerte la mía encontrarte hoy.",
+    "Qué suerte la mía, que me elijas."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, ¿te acuerdas de nuestra primera mazmorra? Pues ahora toca ascender.",
+    "Cómo olvidarla. Estuve a punto de salir corriendo.",
+    "Ya lo sé. Por eso confío en ti, que te quedaste.",
+    "Me quedé por no dejarte. Vamos a rango {rango}."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Vamos, {nombre}, que la prueba de ascenso no se aprueba sola.",
+    "Voy, voy. Solo déjame atar las botas.",
+    "Date prisa, que me pongo nervios{o}.",
+    "Ya está. Ahora sí, a la Corona."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, ¿tú sabes qué pide la Corona en la prueba de rango {rango}?",
+    "Algo de fuerza, algo de ingenio y bastante suerte, dicen.",
+    "Entonces nos falta solo la suerte. ¿Te vienes a buscarla?",
+    "Me voy contigo a buscar lo que sea."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Hola, {nombre}. Me sobra un cupo en la prueba y pensé en ti.",
+    "¡Qué detalle! Acepto encantad{o}.",
+    "Menos mal. Pensé que tendrías otros planes.",
+    "Ninguno. Ya estaba aburrid{o}."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, subamos a {rango} antes de que nos ganen la fila.",
+    "¿Hay fila? Pues corramos. Me apunto.",
+    "Hay fila, y larga. Vamos a pelearnos por el puesto.",
+    "Pelea con palabras, que yo me callo."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, ¿vienes? La prueba pide valor, y de eso te sobra.",
+    "Me halagas. Mejor dime cuántos jueces hay.",
+    "Tres, pero uno duerme. Es un secreto.",
+    "Ja, ja. Con ese chisme ya voy tranquil{o}."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Che, {nombre}, ¿te prendés al ascenso? Va a estar buenísimo.",
+    "Dale, me prendo. Hace rato que quiero subir.",
+    "Entonces mañana a primera hora, no me falles.",
+    "Jamás te fallo. Hasta mañana."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Órale, {nombre}, ¿vamos a la prueba de ascenso o qué?",
+    "Pues vamos, ¿por qué no? Ya me hacía falta un cambio.",
+    "Así me gusta, con ganas. {mision} nos espera.",
+    "Que espere, que ya vamos."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, ¿qué opinas de subir de rango juntos? Sin presiones.",
+    "Me opino que sí, aunque suene a presión.",
+    "Un poquito. Pero se va con la práctica.",
+    "Con la práctica y buena compañía."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Oye, {nombre}, ¿tú crees que somos de rango {rango} ya?",
+    "Yo creo que sí, aunque la Corona opine otra cosa.",
+    "Pues vamos a que opine. A ver quién gana.",
+    "Ganaremos nosotros. Lo siento aquí."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, cuando subamos de rango, me acuerdo de invitarte a cenar.",
+    "Eso es cobrar por adelantado. ¡Voy a la prueba!",
+    "Me gusta que seas directo. Mañana a las ocho.",
+    "A las ocho, puntual."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Perdone, {nombre}, ¿vendría usted a la prueba de ascenso conmigo?",
+    "Perdone usted, pero sí. Me hace mucha ilusión.",
+    "Qué formalidad más agradable. Gracias.",
+    "Gracias a usted. Vamos."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, mis nervios necesitan compañía: ven a la prueba.",
+    "Tus nervios y los míos van a hacer una bonita orquesta.",
+    "Pues que suenen. Nos vemos en la entrada.",
+    "En la entrada. No te me escapes."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Hola {nombre}. Quiero subir de rango y creo que tú eres la pareja ideal.",
+    "Qué responsabilidad. Intentaré no defraudar.",
+    "Tranquil{o}. Solo hay que llegar al final.",
+    "Llegamos, lo prometo."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, ¿te animas a que la Corona nos mire juntos?",
+    "Me animo. Aunque me mire con mala cara.",
+    "Con tu cara no tendrá motivo. Vamos.",
+    "Gracias por la confianza. Vamos."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Mira, {nombre}, la prueba es riesgosa. ¿Seguro que quieres venir?",
+    "Seguro. Si tú vas, yo voy.",
+    "Qué suerte. Entonces nos vemos en {mision}.",
+    "Nos vemos allí, sin falta."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, me han dicho que eres de los buenos. ¿Subimos juntos a {rango}?",
+    "Eso dicen, aunque yo me noto torpe. Vamos igual.",
+    "La humildad también cuenta ante la Corona.",
+    "Pues entonces ya tengo mérito."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, ¿te vienes al ascenso? Estoy armando el grupo.",
+    "Perdona, estoy con mi tarea de la taberna y no puedo salir.",
+    "Lástima. Entonces te busco luego.",
+    "Hazlo, y me avisas con tiempo."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, mi escudo y yo vamos a subir. ¿Te sumas?",
+    "Hoy estoy de guardia en la puerta, no puedo moverme.",
+    "Ah, pues entonces me toca buscar a otra persona.",
+    "Sí, y suerte. Otra vez será."
+   ],
+   "claseA": "Caballero"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "Oye, ¿te vienes al ascenso con nosotros, {nombre}?",
+    "Ahora no, que me están arreglando la armadura.",
+    "Uy, qué incomodidad. Avísame cuando esté.",
+    "Te aviso. Y gracias por pensar en mí."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, a puño limpio voy a rango {rango}. ¿Te vienes?",
+    "No, hoy no. Tengo la espalda hecha polvo de tanto entrenar.",
+    "Qué mal. Descansa y hablamos.",
+    "Gracias, tú también cuídate."
+   ],
+   "claseA": "Luchador"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "¿Vamos a la prueba de ascenso, {nombre}?",
+    "Justo salgo a hacer unas compras. Ya sabes cómo es.",
+    "Claro. Te dejo ir, nos vemos luego.",
+    "Nos vemos. Ánimo con la Corona."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, ¿vienes a la prueba? Yo curo a quien haga falta.",
+    "Estoy cuidando a un paciente y no puedo dejarlo.",
+    "Entiendo, cumple con eso primero.",
+    "Gracias. Si todo sale bien, te busco."
+   ],
+   "claseA": "Sanador"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, mañana hay ascenso. ¿Te apuntas?",
+    "Mañana me voy de viaje con mi grupo, qué mala suerte.",
+    "Vaya. Otra ocasión entonces.",
+    "Seguro. Que les vaya bien."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, con mi arco hacemos buena pareja. ¿Vienes al ascenso?",
+    "Me encantaría, pero justo me llaman de otro grupo.",
+    "Qué pena. Que les vaya bien.",
+    "Gracias, y suerte con la Corona."
+   ],
+   "claseA": "Tirador"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "¿Qué tal, {nombre}? ¿Probamos el ascenso hoy?",
+    "Hoy tengo que escribirle a mi familia. Me da nostalgia.",
+    "Ay, entiendo. Hazlo con calma.",
+    "Gracias. Mañana quizá."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, mi magia y yo vamos al ascenso. ¿Te sumas?",
+    "Estoy en medio de un experimento y no puedo dejarlo.",
+    "Cuidado que no explote.",
+    "Ja, ja. Ya me lo temo."
+   ],
+   "claseA": "Hechicero"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, ¿te vienes al ascenso? Los demás ya están listos.",
+    "Pues yo no. Me falta dormir y me duele todo.",
+    "Descansa, entonces. Te busco otro día.",
+    "Sí, mejor. Gracias."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "Oye, {nombre}, mi espada pide ascenso. ¿Vienes?",
+    "Estoy con otro encargo y me pagan por adelantado.",
+    "Lástima. Pensé que podíamos ir juntos.",
+    "Será otra vez. No te enfades."
+   ],
+   "claseA": "Guerrero"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "¿Vienes a la Corona conmigo, {nombre}? Sería un honor.",
+    "El honor es mío, pero hoy me toca reparar mi tienda.",
+    "Vaya, la vida es dura.",
+    "Dura pero bonita. Otro día."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, mis ganzúas y yo vamos al ascenso. ¿Te vienes?",
+    "Ahora tengo una cita pendiente y no la puedo cancelar.",
+    "Una cita, ¿eh? Muy bien, no te molesto.",
+    "Gracias por entender."
+   ],
+   "claseA": "Ladrón"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, ¿vamos juntos al ascenso? Será corto.",
+    "No, en serio. Tengo entrega de pedidos.",
+    "Vale, vale. Sin problema.",
+    "Gracias. Ya habrá ocasión."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, ¿te sumas a la prueba? Mis maldiciones ya están listas.",
+    "Hoy estoy atado a un compromiso que no puedo romper.",
+    "Los compromisos con pactos son serios. Lo entiendo.",
+    "Sí, y no querrás ver qué pasa si lo rompo."
+   ],
+   "claseA": "Brujo"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "¿Vienes al ascenso, {nombre}? Sale hoy mismo.",
+    "No, justo estoy comiendo. Mira qué plato.",
+    "Huele rico. Termina tranquil{o}.",
+    "Si quieres, te guardo un poco."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, ¿vienes conmigo a la prueba de {rango}?",
+    "Estoy esperando noticias importantes del gremio. No me muevo.",
+    "Entonces no te presiono. Suerte.",
+    "Gracias. Avísame si te va bien."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, falta uno para completar la pareja del ascenso. ¿Tú?",
+    "Hoy me toca limpiar el establo. Ya ves, glamour de aventurero.",
+    "Ja, ja. Qué manera de empezar el día.",
+    "Y no me quejo, ¿eh?"
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "roce",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, ¿te unes a la prueba de ascenso?",
+    "Si va {otro}, no. Me trató mal la última vez.",
+    "Qué lástima, pensé que ya se habían reconciliado.",
+    "Qué va. Sigue igual de insoportable."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "roce",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, mis puños y yo vamos a la prueba. ¿Vienes?",
+    "No me gusta que {otro} esté ahí. Prefiero esperar.",
+    "Es solo un ascenso, no una amistad.",
+    "Igual. No me siento bien con esa persona cerca."
+   ],
+   "claseA": "Luchador"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "roce",
+   "tono": "Neutral",
+   "lineas": [
+    "Mira, {nombre}, el grupo busca a alguien para el ascenso.",
+    "¿Con {otro} otra vez? Ni loc{o}.",
+    "Le han pedido disculpas, ¿sabes?",
+    "No me bastan. Búsquense a otr{o}."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "roce",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, te curo mientras sube todo el grupo. ¿Vienes?",
+    "Solo si {otro} no está. No puedo con esa persona.",
+    "No te obligo. Entiendo.",
+    "Gracias. Perdona los problemas."
+   ],
+   "claseA": "Sanador"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "roce",
+   "tono": "Neutral",
+   "lineas": [
+    "¿Vienes a rango {rango} con nosotros, {nombre}?",
+    "¿Y {otro}? No me hables de esa persona.",
+    "Vale, vale. No insisto.",
+    "Gracias, y buena suerte."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "roce",
+   "tono": "Neutral",
+   "lineas": [
+    "Ey, {nombre}, mi arco y yo vamos al ascenso. ¿Te vienes?",
+    "Con {otro} en el grupo, no. Mejor te acompaño otro día.",
+    "Qué pena, pero lo respeto.",
+    "Gracias por no insistir."
+   ],
+   "claseA": "Tirador"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "roce",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, ¿te sumas a la prueba de la Corona?",
+    "Quién sabe. Si {otro} sigue en el grupo, no puedo.",
+    "Vaya. Hablaré con esa persona.",
+    "Si arreglan todo, vuelvo a pensarlo."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "roce",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, mis hechizos y yo vamos al ascenso. ¿Te sumas?",
+    "Me gustaría, pero {otro} me tiene harto.",
+    "Ya veo. Es lo que hay.",
+    "Perdona. Ojalá otra ocasión."
+   ],
+   "claseA": "Hechicero"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "roce",
+   "tono": "Neutral",
+   "lineas": [
+    "Oye, {nombre}, ¿vienes al ascenso o prefieres otro grupo?",
+    "Prefiero otro, sí. {otro} y yo no nos soportamos.",
+    "Qué honestidad. Gracias por decirlo.",
+    "Prefiero ser claro que hacerles daño."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "roce",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, mi escudo y yo vamos a subir. ¿Te animas?",
+    "Con {otro} no me animo. Es de mala gente.",
+    "Vaya. No sabía que fuese para tanto.",
+    "Para tanto, sí. Mejor así."
+   ],
+   "claseA": "Caballero"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "roce",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, a la prueba de ascenso. ¿Vienes sí o no?",
+    "No, y menos si {otro} va. Tengo mis razones.",
+    "Entonces no preguntaré más.",
+    "Mejor, gracias."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "roce",
+   "tono": "Neutral",
+   "lineas": [
+    "Hola {nombre}, mi espada va a rango {rango}. ¿Vienes?",
+    "No con {otro} al lado. Perdona, es personal.",
+    "Tranquil{o}, no quiero meterme.",
+    "Sabía que lo entenderías."
+   ],
+   "claseA": "Guerrero"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "roce",
+   "tono": "Neutral",
+   "lineas": [
+    "¿Te vienes al ascenso, {nombre}? Nos llevamos bien, ¿no?",
+    "Tú y yo, sí. Pero {otro}... con esa persona, jamás.",
+    "Vaya. No pensé que fuera tan grave.",
+    "Pues lo es. Perdona."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "roce",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, mis maldiciones y yo vamos al ascenso. ¿Te sumas?",
+    "Ni muerto con {otro} al lado. Tuvimos nuestras cosas.",
+    "Uy, pactos rotos. Lo siento.",
+    "No es culpa tuya."
+   ],
+   "claseA": "Brujo"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "roce",
+   "tono": "Neutral",
+   "lineas": [
+    "Hola, {nombre}. ¿Quieres ascender con el grupo?",
+    "Con gusto, si {otro} no va. Si va, paso.",
+    "Va, pero se portará bien.",
+    "Eso lo dudo. Lo siento."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, esta noche casi no duermo pensando en la prueba. ¿Tú?",
+    "Tampoco. Contar ovejas no ayuda cuando las ovejas tienen colmillos.",
+    "Ja, ja. Pues vamos juntos y las ovejas que se las vea la Corona.",
+    "Vamos. Rango {rango}, que no se diga."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "Oye {nombre}, ¿cuánto crees que nos falta para ser rango {rango}?",
+    "Una prueba y un buen desayuno. Yo voy.",
+    "Perfecto, tú pones el desayuno y yo la prueba.",
+    "Trato injusto, pero acepto."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "acepta",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, yo abro cerraduras y desarmo trampas. ¿Subimos a {rango} juntos?",
+    "Y yo remiendo lo que no alcances a esquivar. Suena redondo.",
+    "Entonces ni una trampa nos pilla de sorpresa.",
+    "Y si pilla, yo curo. Vamos a {mision}."
+   ],
+   "claseA": "Ladrón",
+   "claseB": "Sanador"
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, ¿vienes a la prueba? La Corona abre al mediodía.",
+    "Hoy me quedo con mi grupo, tenemos un asunto pendiente.",
+    "Qué lástima. Que les salga bien.",
+    "Gracias, y suerte a ti con la Corona."
+   ]
+  }
+ ]
+}

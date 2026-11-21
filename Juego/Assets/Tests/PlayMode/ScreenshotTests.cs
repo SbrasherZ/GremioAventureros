@@ -194,7 +194,7 @@ public class ScreenshotTests : GuildSceneFixture
             {
                 bool mounted = (type == FurnitureType.Banner || type == FurnitureType.Torch) && i % 2 == 1;
                 // Counters alternate reception and shop length.
-                var model = Furniture.Create(type, 1000 + 37 * i, FurnitureStyle.FromSeed(i + 1), mounted, width: type == FurnitureType.Counter && i % 2 == 1 ? Furniture.ShopCounterLength : 0);
+                var model = Furniture.Create(type, 1000 + 37 * i, FurnitureStyle.FromSeed(i + 1), mounted, width: type == FurnitureType.Counter && i % 2 == 1 ? Furniture.ShopCounterLength : 0, caseSigns: type == FurnitureType.DisplayCase && i % 2 == 0 ? new[] { "madera_roble", "piedra", null, "piel_lobo", "pocion_menor" } : null);
                 model.transform.position = stage;
                 var b = BoundsOf(model);
                 // Framed from the floor up, except what hangs (the chandelier): framed on itself.

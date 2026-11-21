@@ -327,7 +327,7 @@ public partial class GuildBootstrap
             foreach (var r in rows)
             {
                 int units = guild.Stock.TryGetValue(r.Id, out int n) ? n : 0;
-                int inShop = guild.Shop.TryGetValue(r.Id, out int s) ? s : 0;
+                int inShop = guild.ShopUnitsOf(r.Id);
                 int price = guild.PriceToday(r);
                 ResourceUse use = guild.UseOf(r.Id);
 

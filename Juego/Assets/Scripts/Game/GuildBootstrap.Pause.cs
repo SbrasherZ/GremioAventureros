@@ -309,8 +309,7 @@ public partial class GuildBootstrap
         GUILayout.BeginHorizontal();
         if (GUILayout.Button("Sí, empezar", GUILayout.Height(PauseButtonHeight)))
         {
-            ClosePauseMenu();
-            NewGame();
+            OpenCreator(fromPause: true);
         }
         if (GUILayout.Button("No", GUILayout.Height(PauseButtonHeight))) pausePage = PausePage.Main;
         GUILayout.EndHorizontal();
