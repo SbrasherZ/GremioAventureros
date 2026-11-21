@@ -197,3 +197,55 @@ public class CombatInterfaceGalleryTests : ArenaFixture
         Object.Destroy(tex);
     }
 }
+
+// The character creator's 3D preview, through its own camera (IMGUI is not drawn in batch mode): body, face, and a woman.
+public class CreatorPreviewGalleryTests : GuildSceneFixture
+{
+    static readonly string Folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "screenshots", "interfaz"));
+    const BindingFlags Any = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance;
+
+    [UnityTest]
+    public IEnumerator PreviewShowsTheBodyAndZoomsToTheFace()
+    {
+        Directory.CreateDirectory(Folder);
+        typeof(GuildBootstrap).GetMethod("OpenCreator", Any).Invoke(Game, new object[] { false });
+        yield return new WaitForSecondsRealtime(0.5f);
+        var cam = (Camera)Field("creatorCam").GetValue(Game);
+        Assert.IsNotNull(cam, "the creator builds its preview camera");
+        Assert.IsNotNull(Field("creatorBody").GetValue(Game), "the creator shows a body");
+        Grab(cam, "creador_cuerpo");
+
+        var branch = Field("creatorBranch");
+        branch.SetValue(Game, System.Enum.ToObject(branch.FieldType, 1));
+        yield return new WaitForSecondsRealtime(1f);
+        Grab(cam, "creador_cara");
+
+        branch.SetValue(Game, System.Enum.ToObject(branch.FieldType, 0));
+        ((AdventurersGuild.Core.CharacterLook)Field("draftLook").GetValue(Game)).Female = true;
+        yield return new WaitForSecondsRealtime(1f);
+        Assert.IsTrue(((HumanBody)Field("creatorBody").GetValue(Game)).Female, "switching to Mujer swaps the body");
+        Grab(cam, "creador_mujer");
+
+        typeof(GuildBootstrap).GetMethod("ReturnFromCreator", Any).Invoke(Game, null);
+        yield return null;
+        Assert.IsTrue(GameObject.Find("CreadorEscenario") == null, "leaving the creator removes its stage");
+    }
+
+    static FieldInfo Field(string name) => typeof(GuildBootstrap).GetField(name, Any);
+
+    static void Grab(Camera cam, string name)
+    {
+        var rt = new RenderTexture(1280, 720, 24);
+        cam.targetTexture = rt;
+        cam.Render();
+        RenderTexture.active = rt;
+        var tex = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+        tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+        tex.Apply();
+        cam.targetTexture = null;
+        RenderTexture.active = null;
+        File.WriteAllBytes(Path.Combine(Folder, name + ".png"), tex.EncodeToPNG());
+        Object.Destroy(tex);
+        rt.Release();
+    }
+}

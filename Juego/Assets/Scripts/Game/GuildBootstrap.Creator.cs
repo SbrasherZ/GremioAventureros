@@ -7,7 +7,6 @@ using UnityEngine.InputSystem;
 // Full-screen character creator opened whenever a new game starts from the main menu or the pause menu.
 public partial class GuildBootstrap
 {
-    const float CreatorOverlayAlpha = 0.6f;
     const float CreatorMargin = 18f;
     const float CreatorLeftWidth = 240f;
     const float CreatorLeftHeight = 460f;
@@ -217,6 +216,24 @@ public partial class GuildBootstrap
             Filter = filter,
         };
 
+    // 3D preview: a stage high above the world (nothing up there to shade it), seen by its own full-screen camera.
+    const float CreatorStageHeight = 1000f;
+    const float CreatorPreviewFov = 30f;
+    const float CreatorBodyDistance = 4.4f;
+    const float CreatorFaceDistance = 0.95f;
+    const float CreatorBodyAimHeight = 0.5f;  // fraction of the body's height
+    const float CreatorFaceAimHeight = 0.93f;
+    const float CreatorCameraEase = 6f;
+    const float CreatorDragDegreesPerPixel = 0.4f;
+    const float CreatorArmDropDegrees = 70f;  // from the model's T pose down to the sides
+    static readonly Color CreatorBackdrop = new Color(0.05f, 0.09f, 0.16f, 1f);
+
+    GameObject creatorStage;
+    Camera creatorCam;
+    HumanBody creatorBody;
+    float creatorYaw;
+    float creatorZoom; // 0 = whole body, 1 = face
+
     bool showCreator;
     bool creatorFromPause;
     CreatorBranch creatorBranch;
@@ -280,6 +297,80 @@ public partial class GuildBootstrap
         confirmingNewGame = false;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
+        BuildCreatorStage();
+    }
+
+    void BuildCreatorStage()
+    {
+        DestroyCreatorStage();
+        creatorStage = new GameObject("CreadorEscenario");
+        creatorStage.transform.position = new Vector3(0f, CreatorStageHeight, 0f);
+        creatorCam = new GameObject("CreadorCamara").AddComponent<Camera>();
+        creatorCam.transform.SetParent(creatorStage.transform, false);
+        creatorCam.depth = 50f; // over the guild camera, which keeps rendering behind
+        creatorCam.clearFlags = CameraClearFlags.SolidColor;
+        creatorCam.backgroundColor = CreatorBackdrop;
+        creatorCam.fieldOfView = CreatorPreviewFov;
+        creatorCam.nearClipPlane = 0.05f;
+        creatorCam.farClipPlane = 30f;
+        creatorYaw = 0f;
+        creatorZoom = 0f;
+        SpawnCreatorBody();
+    }
+
+    void SpawnCreatorBody()
+    {
+        if (creatorBody) Destroy(creatorBody.gameObject);
+        creatorBody = HumanBody.Create(creatorStage.transform, draftLook.Female);
+        // The model comes in T pose (faces +Z, right arm along +X): lower both arms to the sides.
+        var right = creatorBody.Bone("RightUpperArm");
+        var left = creatorBody.Bone("LeftUpperArm");
+        if (right) right.rotation = Quaternion.AngleAxis(-CreatorArmDropDegrees, Vector3.forward) * right.rotation;
+        if (left) left.rotation = Quaternion.AngleAxis(CreatorArmDropDegrees, Vector3.forward) * left.rotation;
+    }
+
+    void DestroyCreatorStage()
+    {
+        if (creatorStage) Destroy(creatorStage);
+        creatorStage = null;
+        creatorCam = null;
+        creatorBody = null;
+    }
+
+    static Color PaletteAt(Color[] palette, int index) => palette[Mathf.Clamp(index, 0, palette.Length - 1)];
+
+    void UpdateCreatorPreview()
+    {
+        if (!creatorStage || draftLook == null) return;
+        if (!creatorBody || creatorBody.Female != draftLook.Female) SpawnCreatorBody();
+
+        creatorBody.Apply(draftLook,
+            PaletteAt(SkinPalette, draftLook.Get("skin_color")),
+            PaletteAt(HairPalette, draftLook.Get("hair_color")),
+            PaletteAt(EyePalette, draftLook.Get("eye_color")));
+
+        // Drag with the left button over the clear middle of the screen to turn the body.
+        var mouse = Mouse.current;
+        if (mouse != null && mouse.leftButton.isPressed)
+        {
+            float s = UiTheme.Scale;
+            float x = mouse.position.ReadValue().x;
+            float leftEdge = Mathf.Round(CreatorMargin * s) + Mathf.Min(Mathf.Round(CreatorLeftWidth * s), Screen.width * 0.3f);
+            float rightEdge = Screen.width - Mathf.Round(CreatorMargin * s) - Mathf.Min(Mathf.Round(CreatorRightWidth * s), Screen.width * 0.45f);
+            if (x > leftEdge && x < rightEdge)
+                creatorYaw -= mouse.delta.ReadValue().x * CreatorDragDegreesPerPixel;
+        }
+        creatorBody.transform.localRotation = Quaternion.Euler(0f, creatorYaw, 0f);
+
+        // Time is stopped while the creator is open, so ease with unscaled time.
+        float zoomTarget = creatorBranch == CreatorBranch.Face ? 1f : 0f;
+        creatorZoom = Mathf.MoveTowards(creatorZoom, zoomTarget, CreatorCameraEase * Time.unscaledDeltaTime);
+        float h = creatorBody.Height;
+        float k = Mathf.SmoothStep(0f, 1f, creatorZoom);
+        float aimY = h * Mathf.Lerp(CreatorBodyAimHeight, CreatorFaceAimHeight, k);
+        float distance = Mathf.Lerp(CreatorBodyDistance, CreatorFaceDistance, k);
+        creatorCam.transform.localPosition = new Vector3(0f, aimY, distance);
+        creatorCam.transform.localRotation = Quaternion.LookRotation(Vector3.back);
     }
 
     void ResetCreatorValuesToDefault()
@@ -314,6 +405,7 @@ public partial class GuildBootstrap
     void ReturnFromCreator()
     {
         showCreator = false;
+        DestroyCreatorStage();
         if (creatorFromPause)
         {
             showPause = true;
@@ -348,6 +440,7 @@ public partial class GuildBootstrap
 
         guild.PlayerLook = finalLook;
         loadedFromSave = true;
+        DestroyCreatorStage();
         CloseMainMenuAndResume();
         Save();
     }
@@ -356,6 +449,8 @@ public partial class GuildBootstrap
     {
         if (keyboard.escapeKey.wasPressedThisFrame)
             ReturnFromCreator();
+        else
+            UpdateCreatorPreview();
     }
 
     void DrawCreator()
@@ -363,9 +458,6 @@ public partial class GuildBootstrap
         if (!showCreator || draftLook == null) return;
 
         float s = UiTheme.Scale;
-        GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height),
-            SolidTex(ref mainMenuOverlayTex, new Color(0f, 0f, 0f, CreatorOverlayAlpha)));
-
         float margin = Mathf.Round(CreatorMargin * s);
         float bottomH = Mathf.Round(CreatorBottomHeight * s);
         float contentMaxH = Mathf.Max(200f, Screen.height - bottomH - margin * 3f);
@@ -549,7 +641,7 @@ public partial class GuildBootstrap
 
     void DrawCreatorPreviewNotice(float s, float margin, float bottomH)
     {
-        var content = new GUIContent("Vista previa: llega con los modelos VRoid");
+        var content = new GUIContent("Arrastrá con el ratón para girar");
         Vector2 size = UiTheme.WindowSmall.CalcSize(content);
         float w = Mathf.Max(Mathf.Ceil(size.x) + UiTheme.Window.padding.horizontal + 8f, Mathf.Round(CreatorPreviewNoticeWidth * s));
         float h = Mathf.Max(Mathf.Ceil(size.y) + UiTheme.Window.padding.vertical + 2f, Mathf.Round(CreatorPreviewNoticeHeight * s));
