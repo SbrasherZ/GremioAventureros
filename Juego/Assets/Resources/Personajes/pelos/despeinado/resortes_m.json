@@ -1,0 +1,117 @@
+{
+ "scale": 1.04,
+ "groups": [
+  {
+   "stiffness": 0.4,
+   "gravityPower": 0,
+   "gravityDir": {
+    "x": 0,
+    "y": -1,
+    "z": 0
+   },
+   "drag": 0.4,
+   "hitRadius": 0.01249,
+   "roots": [
+    "HairJoint-82c4c5e8-c368-4b6e-a504-480e4f60cb69"
+   ]
+  },
+  {
+   "stiffness": 0.4,
+   "gravityPower": 0,
+   "gravityDir": {
+    "x": 0,
+    "y": -1,
+    "z": 0
+   },
+   "drag": 0.4,
+   "hitRadius": 0.00857,
+   "roots": [
+    "HairJoint-bc61f9e8-5a12-490f-91d8-adc307a33d51"
+   ]
+  },
+  {
+   "stiffness": 0.4,
+   "gravityPower": 0,
+   "gravityDir": {
+    "x": 0,
+    "y": -1,
+    "z": 0
+   },
+   "drag": 0.4,
+   "hitRadius": 0.0104,
+   "roots": [
+    "HairJoint-49aba0e8-6a83-47ea-9815-8f6a5c5011f4"
+   ]
+  },
+  {
+   "stiffness": 0.797697365,
+   "gravityPower": 0,
+   "gravityDir": {
+    "x": 0,
+    "y": -1,
+    "z": 0
+   },
+   "drag": 0.4,
+   "hitRadius": 0.03103,
+   "roots": [
+    "HairJoint-d0ad1cb1-a563-4a34-9909-75e7e2d389d4"
+   ]
+  },
+  {
+   "stiffness": 0.8,
+   "gravityPower": 0,
+   "gravityDir": {
+    "x": 0,
+    "y": -1,
+    "z": 0
+   },
+   "drag": 0.4,
+   "hitRadius": 0.02616,
+   "roots": [
+    "HairJoint-ae3025ea-7a15-4b14-b090-b06fd78b1f63"
+   ]
+  },
+  {
+   "stiffness": 0.4,
+   "gravityPower": 0,
+   "gravityDir": {
+    "x": 0,
+    "y": -1,
+    "z": 0
+   },
+   "drag": 0.4,
+   "hitRadius": 0.0104,
+   "roots": [
+    "HairJoint-6813f7c8-fd84-41ff-8372-ac83eaf2910c"
+   ]
+  },
+  {
+   "stiffness": 0.8,
+   "gravityPower": 0,
+   "gravityDir": {
+    "x": 0,
+    "y": -1,
+    "z": 0
+   },
+   "drag": 0.4,
+   "hitRadius": 0.0104,
+   "roots": [
+    "HairJoint-e61a81b6-23bf-408c-b807-2ba06ec8435e"
+   ]
+  },
+  {
+   "stiffness": 0.8,
+   "gravityPower": 0,
+   "gravityDir": {
+    "x": 0,
+    "y": -1,
+    "z": 0
+   },
+   "drag": 0.4,
+   "hitRadius": 0.0104,
+   "roots": [
+    "HairJoint-b527190d-90df-4e57-9a86-3b3808e32454"
+   ]
+  }
+ ]
+}

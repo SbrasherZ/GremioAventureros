@@ -1,0 +1,54 @@
+[
+ {
+  "id": "horquilla",
+  "nombre": "Horquilla",
+  "rareza": "Common",
+  "estilos": [
+   "media_melena",
+   "media_melena_larga"
+  ]
+ },
+ {
+  "id": "horquillas_cruzadas",
+  "nombre": "Horquillas cruzadas",
+  "rareza": "Common",
+  "estilos": [
+   "lacio_largo",
+   "lacio_cintura"
+  ]
+ },
+ {
+  "id": "coleteros",
+  "nombre": "Coleteros",
+  "rareza": "Common",
+  "estilos": [
+   "rodetes"
+  ]
+ },
+ {
+  "id": "lazos",
+  "nombre": "Lazos",
+  "rareza": "Uncommon",
+  "estilos": [
+   "flequillo",
+   "flequillo_largo"
+  ]
+ },
+ {
+  "id": "cinta",
+  "nombre": "Cinta",
+  "rareza": "Uncommon",
+  "estilos": [
+   "melena",
+   "melena_larga"
+  ]
+ },
+ {
+  "id": "vincha_gato",
+  "nombre": "Vincha de orejas de gato",
+  "rareza": "Rare",
+  "estilos": [
+   "coletas"
+  ]
+ }
+]

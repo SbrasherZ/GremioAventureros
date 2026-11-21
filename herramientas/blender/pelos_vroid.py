@@ -1,0 +1,1040 @@
+"""VRoid hairstyles fitted onto our two human bodies, one skinned FBX per style and sex.
+
+    blender --background --factory-startup --python pelos_vroid.py [-- sheet]
+
+Sources (CC0, see Juego/Assets/Terceros/LEEME.md): the Hair001 mesh of the VRoid
+samples in descargas/vroid_cc0/ plus the HairBack cap of their body mesh, and the
+HairBack cap alone of our own bases (descargas/vroid_base/). Each hair is taken in
+its source rest pose, turned to face -Y like our build, and fitted onto
+humano_X.blend (run personajes_vroid.py first): the bounding box of the source skin
+of the head (Face_00_SKIN) is mapped onto ours (per-axis scale, corner to corner).
+The VRoid spring bones (HairJoint-<guid>) are kept: added as deform bones under Head on a
+copy of the body rig (same transforms as the vertices), hair weights on them kept and every
+other weight summed into Head (normalised, at most 4 influences). Their spring settings
+(VRM 0.x secondaryAnimation, hair groups only, radii scaled by the mean fit scale) go to
+salida/Personajes/pelos/<style>/resortes_<sex>.json; styles without hair joints (the two
+bases) stay 100% on Head and get no JSON.
+Output: salida/Personajes/pelo_<style>_<sex>.fbx, textures in
+salida/Personajes/pelos/<style>/ (named after the materials), a re-import check
+against humano_X.fbx and the sheet docs/galeria/personajes/vroid_peinados.png
+(every style on both bodies, front and 3/4 back). `-- sheet` only redraws it.
+Long variants (table LONG, e.g. lacio_cintura from lacio_largo) are copies of a base source with their
+own materials and textures (pelos/<variant>/), fitted like any style and then grown (grow()): the cards
+(mesh islands) of the back and side chains (root behind the ear line, not on the crown) are stretched in
+height below a start line by one smooth map, down to a body bone (waist, mid-back, shoulder blades); the
+grown part is moved behind the body surface (BACK_GAP); chain joints follow and NEW_JOINTS joints
+(<tip>_L1...) are added under each grown tip, the grown part weighted on them. The JSON roots stay the
+base's. Sheet docs/galeria/personajes/vroid_peinados_largos.png (front, side, back).
+`-- largos` builds and draws only the long variants.
+Accessories (table ADORNOS: clip, crossed pins, hair ties, ribbons, white ribbon, cat ears) came baked into
+the sample hairs, each on its own material and texture. They are cut out of the source hair (so the long
+copies lose them too), fitted with the same per-sex map as their hair and exported alone, 100% Head, as
+salida/Personajes/adornos/adorno_<id>_<sex>.fbx with their original colour textures (not greyed: the game does
+not tint them) in adornos/<id>/ and the list adornos/adornos.json (id, Spanish name, rarity, source styles).
+The cat ears also take the islands weighted only on their own spring chains (their dark outer side uses the
+hair material) and those chains leave the hair. The bare cat ears stay exported but out of adornos.json (RESERVED:
+real ears are for the demi-humans to come); the creator gets vincha_gato (table VINCHAS): the same ears plus a
+headband arc (elliptical section BAND_WIDTH x BAND_THICK) over the top, BAND_CLEAR above the coletas hair surface
+(measured by rays in the band plane, smoothed envelope), just in front of the ears, its ends sliding back behind
+the ear bases; own material <id>_banda with a solid PNG of the ears' outer colour and a lighter top stripe.
+Sheet docs/galeria/personajes/vroid_adornos.png: each accessory alone (vincha also on its hair), then the cut hair
+of every style it came from. `-- adornos` rebuilds only the accessories (hairs untouched) and that sheet.
+"""
+import json
+import math
+import os
+import re
+import sys
+
+DIR = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, DIR)
+
+import bmesh  # noqa: E402
+import bpy  # noqa: E402
+import numpy as np  # noqa: E402
+from mathutils import Matrix, Vector  # noqa: E402
+from mathutils.bvhtree import BVHTree  # noqa: E402
+
+import comun  # noqa: E402
+import personajes_vroid as pv  # noqa: E402
+
+HEAD = "Head"
+SRC_HEAD = "J_Bip_C_Head"
+CC0 = os.path.join(DIR, "descargas", "vroid_cc0")
+# style -> (source file, long hair?)
+STYLES = {   # name -> (source, long hair?); names after the look (sheet vroid_peinados.png)
+    "rapado": (os.path.join(pv.SRC, "Base_Male.glb"), False),          # slicked cap of our male base
+    "engominado": (os.path.join(pv.SRC, "Base_Female.glb"), False),    # same, female base
+    "despeinado": (os.path.join(CC0, "HairSample_Male.vrm"), False),   # messy spiky
+    "coletas": (os.path.join(CC0, "HairSample_Female.vrm"), True),     # twin tails, cat ears
+    "media_melena": (os.path.join(CC0, "AvatarSample_D.vrm"), True),   # straight bob, blunt bangs, clip
+    "rodetes": (os.path.join(CC0, "AvatarSample_E.vrm"), False),       # bob with two side buns
+    "flequillo": (os.path.join(CC0, "AvatarSample_F.vrm"), False),     # short layered, side bangs, ribbons
+    "melena": (os.path.join(CC0, "AvatarSample_G.vrm"), True),         # to the shoulders, high side tail
+    "lacio_largo": (os.path.join(CC0, "Sendagaya Shino.vrm"), True),   # long straight, down the back
+    "alborotado": (os.path.join(CC0, "Sakurada Fumiriya.vrm"), False), # male, tousled to the nape
+}
+# long variants: copies of a base whose back and side cards are grown (grow()); name -> (base style, body
+# bone whose height the lowest grown tip reaches, stretch start as a fraction of the head-skin box height
+# above its bottom: higher for short bases, so the stretch spreads over more of the card)
+LONG = {
+    "lacio_cintura": ("lacio_largo", "Spine", 0.30),             # straight, down to the waist
+    "melena_larga": ("melena", "Chest", 0.30),                   # to mid-back
+    "media_melena_larga": ("media_melena", "UpperChest", 0.45),  # the bob to the shoulder blades
+    "flequillo_largo": ("flequillo", "UpperChest", 0.45),        # layered, to the shoulder blades
+    "despeinado_largo": ("despeinado", "UpperChest", 0.70),      # male messy, loose mane
+    # alborotado (spiky to the nape) was tried: stretched 4.8x its V gaps between spikes showed the neck
+}
+GROW_BACK = 0.8         # grown chains have their root at least this far back in the head-skin box (0 face, 1 back)
+GROW_ROOT_MAX = 0.95    # ... and below this fraction of its height: ahoge, cat ears, buns and ribbons sit higher
+GROW_BLEND = 0.5        # the extra stretch builds up over this fraction of the stretched depth (no kink)
+NEW_JOINTS = 3          # joints added under each grown chain tip (<tip>_L1, _L2...)
+BACK_GAP = 0.012        # m: grown hair at rest stays this far behind the body surface
+BACK = Vector((0, 1, 0))  # build frame: the body faces -Y
+SHEET_VIEWS = ((0, "frente"), (145, "espalda"))
+LONG_SHEET_VIEWS = ((0, "frente"), (90, "lado"), (180, "espalda"))
+HAIR_ABOVE_TOP = (-0.005, 0.25)  # hair top above the body head top, m (sanity range; buns and ahoge stand high)
+HAIR_X_CENTRE = 0.02            # m: hair bounding box centre vs head, sideways
+BONE_MATCH = 1e-3               # m: Head bone of hair vs body FBX
+HAIR_JOINT = "HairJoint-"       # VRoid spring bone name prefix
+MAX_INFLUENCES = 4              # bone weights kept per vertex (Unity default skin quality)
+MIN_BONE = 0.005                # m: shortest hair bone (Blender drops zero-length bones)
+WEIGHT_SUM = 1e-3               # tolerance of the per-vertex weight sum in the check
+RZ = Matrix.Rotation(math.pi, 4, "Z")
+TEX = os.path.join(pv.OUT, "pelos")
+# accessories baked into the sample hairs (VRoid gives each its own material and atlas): cut out of the hair of
+# the style and of its long copies, exported on their own, 100% Head, with their original colours.
+# id -> (Spanish name, rarity, source style, material, whole spring chains?). With the last flag the whole
+# islands weighted only on the material's own spring chains come along and those chains leave the hair
+# (the dark outer side of the cat ears uses the hair material).
+ADORNOS = {
+    "horquilla": ("Horquilla", "Common", "media_melena", "pelo_02", False),            # red zigzag clip, temple
+    "horquillas_cruzadas": ("Horquillas cruzadas", "Common", "lacio_largo", "pelo_02", False),  # blue X, temple
+    "coleteros": ("Coleteros", "Common", "rodetes", "pelo_03", False),                 # ties on top of the side bunches
+    "lazos": ("Lazos", "Uncommon", "flequillo", "pelo_03", False),                     # two ribbon loops on top
+    "cinta": ("Cinta", "Uncommon", "melena", "pelo_03", False),                        # white ribbon down the side tail
+    # real cat ears: still exported, but kept out of adornos.json (RESERVED) for the playable demi-humans to
+    # come; humans get them only on the headband vincha_gato (VINCHAS), so they read as artificial
+    "orejas_gato": ("Orejas de gato", "Rare", "coletas", "pelo_02", True),
+}
+RESERVED = {"orejas_gato"}   # cut and exported, not offered in the creator
+# headbands built around a cut accessory: id -> (Spanish name, rarity, source style, accessory it carries)
+VINCHAS = {"vincha_gato": ("Vincha de orejas de gato", "Rare", "coletas", "orejas_gato")}
+ADORNOS_OUT = os.path.join(pv.OUT, "adornos")
+BAND_WIDTH = 0.009       # m: headband width (front-back)
+BAND_THICK = 0.0035      # m: headband thickness (radial); the section is an ellipse of these two
+BAND_CLEAR = 0.0035      # m: inner side of the band above the hair surface of its source style
+BAND_FRONT_GAP = 0.0015  # m: band back edge in front of the foremost ear vertex
+BAND_TUCK = 0.0015       # m: band front edge this far behind the ear front face where it goes behind the ear
+BAND_TUCK_DEG = 8        # degrees of arc the band runs on behind each ear once it meets it
+BAND_SEGS = 72           # rings along the band
+BAND_SIDES = 10          # vertices around its section
+BAND_ENVELOPE_DEG = 3    # hair profile: running max then mean over +-this many degrees (smooth, never sinks)
+BAND_SHINE = 0.3         # lacquer highlight on top of the band texture (0 none, 1 white)
+BAND_TEX = (4, 32)       # px: band texture, along x around the section
+
+
+# ------------------------------------------------------------------ helpers
+
+def head_points(meshes):
+    """World positions of the head skin (the Face_00_SKIN faces). Skin weighted to Head
+    was tried first: the samples weight much of the head to other bones (boxes 1.3-1.8x off)."""
+    pts = []
+    for o in meshes:
+        me = o.data
+        mats = {i for i, m in enumerate(me.materials) if m and "Face_00_SKIN" in m.name}
+        vs = {v for p in me.polygons if p.material_index in mats for v in p.vertices}
+        mw = o.matrix_world
+        pts += [mw @ me.vertices[i].co for i in vs]
+    assert len(pts) > 100, len(pts)
+    return np.array(pts)
+
+
+def drop_faces(obj, faces):
+    """Delete the polygons of index set `faces`, loose vertices and the material slots no face uses any more."""
+    me = obj.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.faces.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[bm.faces[i] for i in faces], context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bm.to_mesh(me)
+    bm.free()
+    used = {p.material_index for p in me.polygons}
+    for i in sorted(set(range(len(me.materials))) - used, reverse=True):
+        me.materials.pop(index=i)
+
+
+def keep_faces(obj, keep_mat):
+    keep = {i for i, m in enumerate(obj.data.materials) if keep_mat(m.name)}
+    drop_faces(obj, {p.index for p in obj.data.polygons if p.material_index not in keep})
+
+
+def collapse_groups(obj):
+    """Keep the HairJoint groups, sum every other group into Head; per vertex the
+    MAX_INFLUENCES largest, normalised to 1 (no weight at all -> Head)."""
+    name = {g.index: (g.name if g.name.startswith(HAIR_JOINT) else HEAD) for g in obj.vertex_groups}
+    rows = []
+    for v in obj.data.vertices:
+        w = {}
+        for g in v.groups:
+            w[name[g.group]] = w.get(name[g.group], 0.0) + g.weight
+        top = sorted(((x, n) for n, x in w.items() if x > 0), reverse=True)[:MAX_INFLUENCES]
+        tot = sum(x for x, _ in top)
+        rows.append([(n, x / tot) for x, n in top] if tot > 0 else [(HEAD, 1.0)])
+    obj.vertex_groups.clear()
+    vg = {}
+    for i, row in enumerate(rows):
+        for n, x in row:
+            if n not in vg:
+                vg[n] = obj.vertex_groups.new(name=n)
+            vg[n].add([i], x, "REPLACE")
+
+
+def bake_free(obj):
+    """Detach a source part: world coordinates in the data, no rig or keys; groups collapsed."""
+    if obj.data.shape_keys:
+        obj.shape_key_clear()
+    obj.data.transform(obj.matrix_world)
+    obj.parent = None
+    obj.matrix_world = Matrix.Identity(4)
+    obj.modifiers.clear()
+    collapse_groups(obj)
+
+
+# ------------------------------------------------------------------ sources
+
+GREY_REF = 95       # percentile of the opaque luminance that becomes white
+
+
+def pixels(img):
+    px = np.empty(img.size[0] * img.size[1] * 4, np.float32)
+    img.pixels.foreach_get(px)
+    return px
+
+
+def png(name, w, h, px, path):
+    """New image written to path and packed (as pv.paint_socks): re-packing an imported one kept its old
+    bytes in the FBX."""
+    out = bpy.data.images.new(name, w, h, alpha=True)
+    out.pixels.foreach_set(px)
+    out.filepath_raw = path
+    out.file_format = "PNG"
+    out.save()
+    out.pack()
+    return out
+
+
+def grey(img, tex_dir):
+    """Grey, light texture: the game tints hair by multiplying (HumanBody _Tint), so the
+    samples' black, white and pink paint would ignore the chosen colour. Shading kept."""
+    w, h = img.size
+    px = pixels(img).reshape(-1, 4)
+    lum = px[:, :3] @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+    ref = np.percentile(lum[px[:, 3] > 0.5], GREY_REF)
+    px[:, :3] = np.clip(lum / max(ref, 1e-3), 0, 1)[:, None]
+    out = png(img.name + "_gris", w, h, px.ravel(), os.path.join(tex_dir, img.name + ".png"))
+    for mat in bpy.data.materials:
+        for n in (mat.node_tree.nodes if mat.node_tree else []):
+            if n.type == "TEX_IMAGE" and n.image == img:
+                n.image = out
+
+
+def extract(style, path, hair_tex=True):
+    """Import one source; return its hair (one object in the -Y build frame) and head metrics. hair_tex False
+    leaves the hair textures on disk alone (accessory-only rebuild)."""
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=path)
+    new = [o for o in bpy.data.objects if o not in before]
+    arm = next(o for o in new if o.type == "ARMATURE")
+    meshes = [o for o in new if o.type == "MESH" and o.data.polygons]
+    head_bone = arm.matrix_world @ arm.data.bones[SRC_HEAD].head_local
+    # spring bones: world rest heads (turned like the vertices below), parent joint or None for a chain root
+    joints = {}
+    for b in arm.data.bones:
+        if b.name.startswith(HAIR_JOINT):
+            par = b.parent.name if b.parent else ""
+            assert par == SRC_HEAD or par.startswith(HAIR_JOINT), (style, b.name, par)
+            joints[b.name] = (RZ @ (arm.matrix_world @ b.head_local), None if par == SRC_HEAD else par)
+    gltf = pv.read_gltf_json(path)
+    names = [n.get("name", "") for n in gltf["nodes"]]
+    assert set(joints) == {n for n in names if n.startswith(HAIR_JOINT)}, (style, "bone names differ from the file")
+    springs = []
+    for g in gltf.get("extensions", {}).get("VRM", {}).get("secondaryAnimation", {}).get("boneGroups", []):
+        roots = [names[i] for i in g["bones"] if names[i].startswith(HAIR_JOINT)]  # Bust, Skirt, Hood... ignored
+        if roots:
+            springs.append(dict(g, roots=roots))
+    pts = head_points(meshes)
+    parts = []
+    for o in meshes:
+        names = [m.name for m in o.data.materials if m]
+        if names and all("HAIR" in n for n in names):          # Hair001
+            parts.append(o)
+        elif any("HAIR" in n for n in names):                   # body with the HairBack cap
+            cap = o.copy()
+            cap.data = o.data.copy()
+            bpy.context.scene.collection.objects.link(cap)
+            keep_faces(cap, lambda n: "HAIR" in n)
+            parts.append(cap)
+    assert parts, (style, [o.name for o in meshes])
+    for o in parts:
+        bake_free(o)
+    for o in bpy.context.scene.objects:
+        o.select_set(o in parts)
+    bpy.context.view_layer.objects.active = parts[0]
+    if len(parts) > 1:
+        bpy.ops.object.join()
+    hair = parts[0]
+    hair.name = hair.data.name = "src_" + style
+    hair.data.transform(RZ)
+    for o in new:
+        if o not in parts and o.name in bpy.data.objects:
+            bpy.data.objects.remove(o)
+    # materials and textures named after the style (one texture per material)
+    seen = {}
+    for i, mat in enumerate(hair.data.materials):
+        mat = mat.copy()
+        hair.data.materials[i] = mat
+        tail = "gorro" if "HairBack" in mat.name else "pelo" + re.sub(r"\.\d+$", "", mat.name.split("HAIR", 1)[1])
+        mat.name = "%s_%s" % (style, tail)
+        pv.to_principled(mat)
+        img = pv.base_image(mat)
+        if img.name not in seen.values():
+            seen[mat.name] = img.name = mat.name
+    adornos = {}
+    for aid, spec in ADORNOS.items():
+        if spec[2] == style:
+            adornos[aid], gone = cut_adorno(aid, hair, joints)
+            joints = {n: v for n, v in joints.items() if n not in gone}
+            springs = [dict(g, roots=[r for r in g["roots"] if r not in gone]) for g in springs]
+            springs = [g for g in springs if g["roots"]]
+    tex_dir = os.path.join(TEX, style)
+    os.makedirs(tex_dir, exist_ok=True)
+    used = {pv.base_image(m).name for m in hair.data.materials} if hair_tex else set()
+    for name in seen.values():
+        if name in used:
+            grey(bpy.data.images[name], tex_dir)
+    if hair_tex:
+        pv.save_textures(hair, tex_dir)
+    pts = np.array([RZ @ Vector(p) for p in pts])
+    return dict(obj=hair, head=RZ @ head_bone, lo=pts.min(0), hi=pts.max(0), joints=joints, springs=springs,
+                adornos=adornos)
+
+
+def cut_adorno(aid, hair, joints):
+    """Move the faces of accessory aid out of hair into its own object (materials named after the accessory,
+    original colour textures written to ADORNOS_OUT/<aid>/). Returns it and the hair joints it took along."""
+    _, _, style, tail, whole = ADORNOS[aid]
+    me = hair.data
+    mi = next(i for i, m in enumerate(me.materials) if m.name == "%s_%s" % (style, tail))
+    faces = {p.index for p in me.polygons if p.material_index == mi}
+    gone = set()
+    if whole:
+        chains = chains_of(joints)
+        root_of = {n: r for r, c in chains.items() for n in c}
+        gname = {g.index: g.name for g in hair.vertex_groups}
+        lab = island_labels(me)
+        isl = {}                                   # island -> spring chains weighting it
+        for v in me.vertices:
+            s = isl.setdefault(lab[v.index], set())
+            s.update(root_of[gname[g.group]] for g in v.groups if gname[g.group] in root_of)
+        mine = set().union(*(isl[lab[v]] for f in faces for v in me.polygons[f].vertices))
+        take = {L for L, s in isl.items() if s and s <= mine}
+        faces |= {p.index for p in me.polygons if lab[p.vertices[0]] in take}
+        gone = {n for r in mine for n in chains[r]}
+    acc = hair.copy()
+    acc.data = me.copy()
+    bpy.context.scene.collection.objects.link(acc)
+    acc.name = acc.data.name = "src_adorno_" + aid
+    drop_faces(acc, {p.index for p in me.polygons} - faces)
+    drop_faces(hair, faces)
+    left = [hair.vertex_groups[n] for n in gone if n in hair.vertex_groups]
+    assert not any(g.group in {x.index for x in left} for v in me.vertices for g in v.groups), (aid, "hair on its chains")
+    for g in left:
+        hair.vertex_groups.remove(g)
+    acc.vertex_groups.clear()
+    acc.vertex_groups.new(name=HEAD).add(range(len(acc.data.vertices)), 1.0, "REPLACE")
+    tex_dir = os.path.join(ADORNOS_OUT, aid)
+    os.makedirs(tex_dir, exist_ok=True)
+    for i, mat in enumerate(acc.data.materials):
+        name = aid if mat.name.endswith(tail) else aid + mat.name[len(style):]
+        mat = mat.copy()
+        mat.name = name
+        acc.data.materials[i] = mat
+        tex = next(n for n in mat.node_tree.nodes if n.type == "TEX_IMAGE")
+        tex.image = png(name, *tex.image.size, pixels(tex.image), os.path.join(tex_dir, name + ".png"))
+    return acc, gone
+
+
+def target(sex):
+    """Our body from humano_X.blend (build frame, -Y), appended under its own names."""
+    path = os.path.join(pv.OUT, "humano_%s.blend" % sex)
+    names = ["humano_" + sex, "humano_%s_rig" % sex]
+    with bpy.data.libraries.load(path) as (src, dst):
+        dst.objects = names
+    for o in dst.objects:
+        bpy.context.scene.collection.objects.link(o)
+    body, rig = dst.objects
+    head = rig.matrix_world @ rig.data.bones[HEAD].head_local
+    pts = head_points([body])
+    neck = (rig.matrix_world @ rig.data.bones["Neck"].head_local).z
+    return dict(body=body, rig=rig, head=head, lo=pts.min(0), hi=pts.max(0), neck=neck)
+
+
+def add_joints(rig, joints):
+    """Hair joints as deform bones of rig (world heads): tail on the first child joint, a leaf
+    continues its parent's direction by the same length; chain roots hang from Head, not connected."""
+    inv = rig.matrix_world.inverted()
+    kids = {}
+    for n, (_, par) in joints.items():
+        if par:
+            kids.setdefault(par, []).append(n)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = rig.data.edit_bones
+    for n in joints:
+        eb.new(n)
+    for n, (p, par) in joints.items():
+        if n in kids:
+            tail = joints[kids[n][0]][0]
+        elif par:
+            tail = p + (p - joints[par][0])
+        else:
+            tail = p
+        if (tail - p).length < MIN_BONE:
+            tail = p + Vector((0, 0, -MIN_BONE))
+        b = eb[n]
+        b.head, b.tail = inv @ p, inv @ tail
+        b.parent = eb[par] if par else eb[HEAD]
+        b.use_connect = False
+        b.use_deform = True
+    bpy.ops.object.mode_set(mode="OBJECT")
+    missing = [n for n in joints if n not in rig.data.bones]
+    assert not missing, ("bone names truncated or suffixed", missing[:3])
+
+
+def write_springs(style, sex, springs, k):
+    """Spring settings of the hair groups for Unity; radii in our scale."""
+    km = float(np.mean(k))
+    groups = [dict(stiffness=g["stiffiness"], gravityPower=g["gravityPower"], gravityDir=g["gravityDir"],
+                   drag=g["dragForce"], hitRadius=round(g["hitRadius"] * km, 5), roots=g["roots"]) for g in springs]
+    with open(os.path.join(TEX, style, "resortes_%s.json" % sex), "w", encoding="utf-8") as f:
+        json.dump(dict(scale=round(km, 3), groups=groups), f, indent=1)
+
+
+# ------------------------------------------------------------------ long variants
+
+def variant_source(style, base, src):
+    """Copy of a base source (same frame, joints and springs) with its own materials and textures:
+    Unity looks the textures up in pelos/<style>/ by material name."""
+    hair = src["obj"].copy()
+    hair.data = src["obj"].data.copy()
+    bpy.context.scene.collection.objects.link(hair)
+    hair.name = hair.data.name = "src_" + style
+    tex_dir = os.path.join(TEX, style)
+    os.makedirs(tex_dir, exist_ok=True)
+    imgs = {}
+    for i, mat in enumerate(hair.data.materials):
+        mat = mat.copy()
+        mat.name = style + mat.name[len(base):]
+        hair.data.materials[i] = mat
+        for n in mat.node_tree.nodes:
+            if n.type != "TEX_IMAGE" or not n.image:
+                continue
+            img = n.image
+            if img.name not in imgs:
+                stem = os.path.splitext(os.path.basename(img.filepath_raw))[0]
+                assert stem.startswith(base), (style, stem)
+                stem = style + stem[len(base):]
+                imgs[img.name] = png(stem + "_gris", *img.size, pixels(img), os.path.join(tex_dir, stem + ".png"))
+            n.image = imgs[img.name]
+    return dict(src, obj=hair)
+
+
+def chains_of(joints):
+    """Chain root -> joint names from root to tip (VRoid hair chains do not branch)."""
+    kids = {}
+    for n, (_, par) in joints.items():
+        if par:
+            kids.setdefault(par, []).append(n)
+    out = {}
+    for n, (_, par) in joints.items():
+        if par is None:
+            c = [n]
+            while c[-1] in kids:
+                assert len(kids[c[-1]]) == 1, ("branching hair chain", c[-1])
+                c.append(kids[c[-1]][0])
+            out[n] = c
+    return out
+
+
+def island_labels(me):
+    """Connected part (hair card) of every vertex: min-label propagation over the edges."""
+    e = np.empty(len(me.edges) * 2, np.int64)
+    me.edges.foreach_get("vertices", e)
+    e = e.reshape(-1, 2)
+    lab = np.arange(len(me.vertices))
+    while True:
+        m = np.minimum(lab[e[:, 0]], lab[e[:, 1]])
+        new = lab.copy()
+        np.minimum.at(new, e[:, 0], m)
+        np.minimum.at(new, e[:, 1], m)
+        new = new[new]
+        if (new == lab).all():
+            return lab
+        lab = new
+
+
+def ramp_integral(d, b):
+    """Integral of smoothstep(d / b) clamped to 1: the extra stretch builds up without a kink."""
+    u = np.clip(d / b, 0, 1)
+    return np.where(d < b, b * (u ** 3 - u ** 4 / 2), b / 2 + (d - b))
+
+
+def body_bvh(body):
+    me = body.data
+    mw = body.matrix_world
+    bvh = BVHTree.FromPolygons([mw @ v.co for v in me.vertices], [tuple(p.vertices) for p in me.polygons])
+    loc, nrm, _, _ = bvh.ray_cast(Vector((0, 1, 1.2)), -BACK)
+    assert loc is not None and nrm.y > 0, "body normals do not face out"
+    return bvh
+
+
+def push_out(bvh, p):
+    """Point inside the body, or closer than BACK_GAP behind it, moved straight back to BACK_GAP behind it."""
+    loc, nrm, _, _ = bvh.ray_cast(p, BACK)
+    if loc is None or nrm.y <= 0:                     # nothing behind it, or it is in front of the body
+        loc, nrm, _, _ = bvh.ray_cast(p, -BACK, BACK_GAP)
+        if loc is None or nrm.y <= 0:
+            return p
+    return Vector((p.x, loc.y + BACK_GAP, p.z))
+
+
+def grow(hair, joints, tgt, spec):
+    """Grow the back and side cards of a fitted hair (build frame, -Y front) down to a body bone: whole
+    cards (islands) of the chosen chains are stretched in height below a start line by one smooth map,
+    so neighbouring cards keep their layering; the grown part is moved behind the body surface; the
+    chain joints follow and NEW_JOINTS joints are added under each tip, the grown part weighted on them."""
+    _, bone, start = spec
+    lo, hi = tgt["lo"], tgt["hi"]
+    hh = hi[2] - lo[2]
+    rig = tgt["rig"]
+    z_end = (rig.matrix_world @ rig.data.bones[bone].head_local).z
+    z0 = lo[2] + start * hh
+    chains = chains_of(joints)
+    y_back = lo[1] + GROW_BACK * (hi[1] - lo[1])
+    grown = {r: c for r, c in chains.items() if joints[r][0].y >= y_back
+             and joints[c[-1]][0].z < joints[r][0].z < lo[2] + GROW_ROOT_MAX * hh}
+    root_of = {n: r for r, c in chains.items() for n in c}
+    me = hair.data
+    gname = {g.index: g.name for g in hair.vertex_groups}
+    dom = np.array([root_of.get(gname[max(v.groups, key=lambda g: g.weight).group], "") if v.groups else ""
+                    for v in me.vertices], dtype=object)
+    lab = island_labels(me)
+    cap = {i for i, m in enumerate(me.materials) if m.name.endswith("_gorro")}
+    cap_lab = {lab[v] for p in me.polygons if p.material_index in cap for v in p.vertices}
+    owner = {}                                        # island -> chain root (most of its chain-weighted vertices)
+    for L in set(lab.tolist()) - cap_lab:
+        roots = [r for r in dom[lab == L] if r]
+        if roots:
+            r = max(set(roots), key=roots.count)
+            if r in grown:
+                owner[L] = r
+    vchain = np.array([owner.get(L, "") for L in lab], dtype=object)
+    sel = vchain != ""
+    co = np.empty(len(me.vertices) * 3, np.float32)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3).astype(np.float64)
+    d_low = z0 - co[sel, 2].min()
+    depth = z0 - z_end
+    assert depth > d_low, ("target above the hair already", depth, d_low)
+    b = GROW_BLEND * d_low
+    k1 = (depth - d_low) / float(ramp_integral(np.array(d_low), b))
+
+    def fz(z):
+        d = np.maximum(0.0, z0 - z)
+        return z0 - (d + k1 * ramp_integral(d, b))
+
+    bvh = body_bvh(tgt["body"])
+    moved = sel & (co[:, 2] < z0)
+    co[moved, 2] = fz(co[moved, 2])
+    pushed = 0
+    for i in np.nonzero(moved)[0]:
+        p = Vector(co[i])
+        q = push_out(bvh, p)
+        if q is not p:
+            co[i] = q
+            pushed += 1
+    me.vertices.foreach_set("co", co.astype(np.float32).ravel())
+    me.update()
+    out = dict(joints)
+    added = 0
+    for r, c in grown.items():
+        for n in c:
+            p, par = joints[n]
+            if p.z < z0:
+                out[n] = (push_out(bvh, Vector((p.x, p.y, float(fz(np.array(p.z)))))), par)
+        mine = vchain == r
+        if not mine.any():
+            continue
+        tip = out[c[-1]][0]
+        end = co[mine, 2].min()
+        step = (tip.z - end) / (NEW_JOINTS + 1)
+        if step < MIN_BONE:
+            continue
+        heads = [out[n][0] for n in c[-2:]]           # tip's parent (if any) and tip
+        names = c[-2:]
+        prev = c[-1]
+        for j in range(1, NEW_JOINTS + 1):
+            z = tip.z - j * step
+            near = mine & (np.abs(co[:, 2] - z) < step / 2)
+            xy = co[near, :2].mean(0) if near.any() else (heads[-1].x, heads[-1].y)
+            name = "%s_L%d" % (c[-1], j)
+            out[name] = (Vector((xy[0], xy[1], z)), prev)
+            heads.append(out[name][0])
+            names.append(name)
+            prev = name
+            added += 1
+        # tent weights along the chain by height, from the old tip down (bone centres between heads)
+        hz = [h.z for h in heads]
+        cen = [(hz[i] + hz[i + 1]) / 2 for i in range(len(hz) - 1)] + [hz[-1] - step / 2]
+        vgs = {n: hair.vertex_groups.get(n) or hair.vertex_groups.new(name=n) for n in names}
+        for i in np.nonzero(mine & (co[:, 2] < tip.z))[0]:
+            z = co[i, 2]
+            if z <= cen[-1]:
+                row = [(names[-1], 1.0)]
+            elif z >= cen[0]:                         # a chain of one joint: no parent above the tip
+                row = [(names[0], 1.0)]
+            else:
+                j = next(j for j in range(len(cen) - 1) if cen[j] >= z >= cen[j + 1])
+                t = (z - cen[j + 1]) / (cen[j] - cen[j + 1])
+                row = [(names[j], t), (names[j + 1], 1 - t)]
+            for g in list(me.vertices[i].groups):
+                hair.vertex_groups[g.group].remove([int(i)])
+            for n, w in row:
+                if w > 0:
+                    vgs[n].add([int(i)], w, "REPLACE")
+    return out, dict(stretch=round(1 + k1, 2), chains=len(grown), moved=int(moved.sum()), pushed=pushed,
+                     joints_added=added)
+
+
+def placed(obj, name, src, tgt):
+    """Copy of a source part (hair or accessory) fitted onto tgt; returns it, the per-axis scale and the map."""
+    k = (tgt["hi"] - tgt["lo"]) / (src["hi"] - src["lo"])
+    out = obj.copy()
+    out.data = obj.data.copy()
+    bpy.context.scene.collection.objects.link(out)
+    out.name = out.data.name = name
+    S = Matrix.Diagonal((k[0], k[1], k[2], 1.0))
+    # box onto box: anchoring on the Head bone left the cap 7 mm under the skull top on the other sex
+    M = Matrix.Translation(Vector(tgt["lo"])) @ S @ Matrix.Translation(-Vector(src["lo"]))
+    out.data.transform(M)
+    return out, k, M
+
+
+def skin_export(obj, tgt, joints, path):
+    """Skin obj to a copy of the body rig plus the hair joints and export it; obj and the copy are removed."""
+    rig = tgt["rig"].copy()           # a copy: the body rig stays clean for the next style and sex
+    rig.data = tgt["rig"].data.copy()
+    bpy.context.scene.collection.objects.link(rig)
+    add_joints(rig, joints)
+    obj.parent = rig
+    obj.matrix_parent_inverse = rig.matrix_world.inverted()
+    mod = obj.modifiers.new("Armature", "ARMATURE")
+    mod.object = rig
+    stray = [g.name for g in obj.vertex_groups if g.name not in rig.data.bones]
+    assert not stray, (obj.name, "groups without a bone", stray[:3])
+    pv.export(obj, rig, path)
+    data = rig.data
+    bpy.data.objects.remove(obj)
+    bpy.data.objects.remove(rig)
+    bpy.data.armatures.remove(data)
+
+
+def adorno_styles(aid):
+    """The style an accessory was cut from and its long copies."""
+    style = (ADORNOS.get(aid) or VINCHAS[aid])[2]
+    return [style] + [v for v, spec in LONG.items() if spec[0] == style]
+
+
+def fit_adorno(aid, src, tgt, sex):
+    """Accessory aid of the source style src onto tgt: the same map as its hair, 100% Head."""
+    obj, _, _ = placed(src["adornos"][aid], "adorno_%s_%s" % (aid, sex), src, tgt)
+    path = os.path.join(ADORNOS_OUT, "adorno_%s_%s.fbx" % (aid, sex))
+    skin_export(obj, tgt, {}, path)
+    return path
+
+
+def vincha_source(vid, src):
+    """Copy of the accessory a headband carries, materials and textures renamed after vid (adornos/<vid>/), plus
+    the band material <vid>_banda: a solid PNG of the carried accessory's other (outer) colour, lighter on top."""
+    _, _, _, cut = VINCHAS[vid]
+    acc = src["adornos"][cut]
+    obj = acc.copy()
+    obj.data = acc.data.copy()
+    bpy.context.scene.collection.objects.link(obj)
+    obj.name = obj.data.name = "src_adorno_" + vid
+    tex_dir = os.path.join(ADORNOS_OUT, vid)
+    os.makedirs(tex_dir, exist_ok=True)
+    me = obj.data
+    uv = np.empty(len(me.loops) * 2, np.float32)
+    me.uv_layers.active.data.foreach_get("uv", uv)
+    uv = uv.reshape(-1, 2)
+    outer = None
+    for i, mat in enumerate(me.materials):
+        name = vid + mat.name[len(cut):]
+        mat = mat.copy()
+        mat.name = name
+        me.materials[i] = mat
+        tex = next(n for n in mat.node_tree.nodes if n.type == "TEX_IMAGE")
+        w, h = tex.image.size
+        px = pixels(tex.image)
+        tex.image = png(name, w, h, px, os.path.join(tex_dir, name + ".png"))
+        if name != vid:                                   # the outer side (hair material of the source)
+            loops = [li for p in me.polygons if p.material_index == i for li in p.loop_indices]
+            t = np.clip((uv[loops] % 1.0) * (w, h), 0, (w - 1, h - 1)).astype(int)
+            c = px.reshape(h, w, 4)[t[:, 1], t[:, 0]]
+            outer = np.median(c[c[:, 3] > 0.5, :3], 0)
+    assert outer is not None, (vid, "no outer material")
+    tw, th = BAND_TEX
+    v = (np.arange(th) + 0.5) / th
+    glow = BAND_SHINE * np.exp(-((v - 0.25) / 0.07) ** 2)    # v 0.25 = top of the section (add_band)
+    col = outer[None, :] + (1 - outer[None, :]) * glow[:, None]
+    px = np.ones((th, tw, 4), np.float32)
+    px[:, :, :3] = col[:, None, :]
+    name = vid + "_banda"
+    band = bpy.data.materials.new(name)
+    band.use_nodes = True
+    nt = band.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    t = nt.nodes.new("ShaderNodeTexImage")
+    t.image = png(name, tw, th, px.ravel(), os.path.join(tex_dir, name + ".png"))
+    nt.links.new(t.outputs["Color"], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = 0.3
+    me.materials.append(band)
+    return obj, [round(float(x), 3) for x in outer]
+
+
+def add_band(obj, hair, tgt):
+    """Headband on obj (a fitted vincha source, last material = band): an arc over the head in a plane just in
+    front of the carried ears, BAND_CLEAR above the outer surface of the fitted `hair` (rays from outside
+    toward the head centre, smoothed envelope that never dips); where it meets an ear's front silhouette it
+    slides behind the ear's front face and runs on BAND_TUCK_DEG there (hidden). Returns the measured clearance (mm) of the band's inner side over the hair."""
+    me = obj.data
+    co = np.array([v.co for v in me.vertices])
+    lo, hi = tgt["lo"], tgt["hi"]
+    yb = co[:, 1].min() - BAND_FRONT_GAP - BAND_WIDTH / 2
+    zc = (lo[2] + hi[2]) / 2
+    reach = 0.5
+    bvh = BVHTree.FromPolygons([v.co for v in hair.data.vertices], [tuple(p.vertices) for p in hair.data.polygons])
+
+    def hair_r(th, y):
+        d = Vector((math.sin(th), 0, math.cos(th)))
+        hit = bvh.ray_cast(Vector((0, y, zc)) + reach * d, -d, reach)
+        return reach - hit[3] if hit[0] is not None else None
+
+    # ear silhouette seen from the front (ray along +Y): where the band enters it, it slides behind the ear
+    ear_bvh = BVHTree.FromPolygons([v.co for v in me.vertices], [tuple(p.vertices) for p in me.polygons])
+
+    def ear_front(x, z):
+        hit = ear_bvh.ray_cast(Vector((x, yb - reach, z)), Vector((0, 1, 0)), 2 * reach)
+        return hit[0].y if hit[0] is not None else None
+
+    r0 = lambda t: (hair_r(t, yb) or 0.0) + BAND_CLEAR + BAND_THICK / 2   # rough band radius
+    th_in, th_end = {}, {}
+    deg = math.radians(1)
+    for side, sgn in ((True, 1), (False, -1)):
+        t = 0.0
+        while ear_front(r0(t) * math.sin(t), zc + r0(t) * math.cos(t)) is None:
+            t += sgn * deg / 4
+            assert abs(t) < math.radians(90), (obj.name, "band never meets the ear")
+        th_in[side], th_end[side] = t, t + sgn * math.radians(BAND_TUCK_DEG)
+        e = th_end[side]
+        assert ear_front(r0(e) * math.sin(e), zc + r0(e) * math.cos(e)) is not None, (obj.name, "band end off the ear")
+    th = np.linspace(th_end[False], th_end[True], BAND_SEGS + 1)
+    ramp = math.radians(BAND_TUCK_DEG) / 2
+    ys = []
+    for t in th:
+        side = t > 0
+        u = np.clip((abs(t) - abs(th_in[side]) + ramp / 3) / ramp, 0, 1)   # 0 in front, 1 behind the ear face
+        f = ear_front(r0(t) * math.sin(t), zc + r0(t) * math.cos(t)) if u > 0 else None
+        back = (f if f is not None else yb) + BAND_WIDTH / 2 + BAND_TUCK
+        ys.append(yb + (max(back, yb) - yb) * u * u * (3 - 2 * u))
+    # hair profile under the whole band width, on a fine angle grid, then envelope
+    step = math.radians(0.5)
+    fine = np.arange(th[0] - 2 * math.radians(BAND_ENVELOPE_DEG), th[-1] + 2 * math.radians(BAND_ENVELOPE_DEG), step)
+    yf = np.interp(fine, th, ys)
+    raw = np.array([max([r for r in (hair_r(t, y + o) for o in (-BAND_WIDTH / 2, 0, BAND_WIDTH / 2)) if r is not None]
+                        or [0.0]) for t, y in zip(fine, yf)])
+    n = int(round(math.radians(BAND_ENVELOPE_DEG) / step))
+    pad = np.pad(raw, n, mode="edge")
+    env = np.array([pad[i:i + 2 * n + 1].max() for i in range(len(raw))])
+    pad = np.pad(env, n, mode="edge")
+    sm = np.array([pad[i:i + 2 * n + 1].mean() for i in range(len(raw))])
+    pad = np.pad(raw, 2, mode="edge")
+    need = np.maximum(sm, [pad[i:i + 5].max() for i in range(len(raw))])
+    rad = np.interp(th, fine, need) + BAND_CLEAR + BAND_THICK / 2
+    path = [Vector((r * math.sin(t), y, zc + r * math.cos(t))) for t, r, y in zip(th, rad, ys)]
+    # rings: ellipse in the plane across the path; phi 90 deg (v 0.25) faces out
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    uvl = bm.loops.layers.uv.active
+    n0 = len(bm.verts)
+    rings = []
+    for i, p in enumerate(path):
+        tan = (path[min(i + 1, BAND_SEGS)] - path[max(i - 1, 0)]).normalized()
+        w = Vector((0, 1, 0))
+        w = (w - tan * w.dot(tan)).normalized()
+        nrm = tan.cross(w).normalized()
+        if nrm.dot(p - Vector((0, p.y, zc))) < 0:
+            nrm = -nrm
+        rings.append([bm.verts.new(p + (BAND_WIDTH / 2) * math.cos(f) * w + (BAND_THICK / 2) * math.sin(f) * nrm)
+                      for f in (2 * math.pi * j / BAND_SIDES for j in range(BAND_SIDES))])
+    mi = len(me.materials) - 1
+    new = []
+    for i in range(BAND_SEGS):
+        for j in range(BAND_SIDES):
+            k = (j + 1) % BAND_SIDES
+            f = bm.faces.new((rings[i][j], rings[i + 1][j], rings[i + 1][k], rings[i][k]))
+            for lp, (a, b) in zip(f.loops, ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))):
+                lp[uvl].uv = (a / BAND_SEGS, b / BAND_SIDES)
+            new.append(f)
+    for ring in (rings[0], rings[-1][::-1]):
+        f = bm.faces.new(ring)
+        for lp in f.loops:
+            lp[uvl].uv = (0.5, 0.75)                     # cap: plain colour (stripe is at v 0.25)
+        new.append(f)
+    for f in new:
+        f.material_index = mi
+        f.smooth = True
+    bmesh.ops.recalc_face_normals(bm, faces=new)
+    bm.to_mesh(me)
+    bm.free()
+    obj.vertex_groups[HEAD].add(range(n0, len(me.vertices)), 1.0, "REPLACE")
+    # clearance of the inner side (outside the tuck zones) over the hair, along the same rays
+    gaps = []
+    for i, t in enumerate(th):
+        if not th_in[False] < t < th_in[True]:
+            continue
+        r = hair_r(t, ys[i])
+        if r is not None:
+            gaps.append((rad[i] - BAND_THICK / 2 - r) * 1000)
+    return dict(clear_mm=(round(min(gaps), 1), round(float(np.median(gaps)), 1), round(max(gaps), 1)),
+                ears_deg=(round(math.degrees(th_in[False])), round(math.degrees(th_in[True]))),
+                band_y_mm=round(yb * 1000, 1))
+
+
+def fit_vincha(vid, vsrc, src, tgt, sex):
+    """Headband vid: its carried accessory fitted like its hair, band measured on that fitted hair."""
+    obj, _, _ = placed(vsrc, "adorno_%s_%s" % (vid, sex), src, tgt)
+    hair, _, _ = placed(src["obj"], "medida_%s_%s" % (vid, sex), src, tgt)
+    info = add_band(obj, hair, tgt)
+    bpy.data.objects.remove(hair)
+    path = os.path.join(ADORNOS_OUT, "adorno_%s_%s.fbx" % (vid, sex))
+    skin_export(obj, tgt, {}, path)
+    print("@@ vincha %s %s %s" % (vid, sex, info))
+    return path
+
+
+def fit(style, src, tgt, sex):
+    hair, k, M = placed(src["obj"], "pelo_%s_%s" % (style, sex), src, tgt)
+    joints = {n: (M @ p, par) for n, (p, par) in src["joints"].items()}
+    grew = {}
+    if style in LONG:
+        joints, grew = grow(hair, joints, tgt, LONG[style])
+    co = np.array([v.co for v in hair.data.vertices])
+    path = os.path.join(pv.OUT, "pelo_%s_%s.fbx" % (style, sex))
+    skin_export(hair, tgt, joints, path)
+    if src["joints"]:
+        write_springs(style, sex, src["springs"], k)   # same roots: Unity simulates the added joints under them
+    return path, list(joints), dict(scale=tuple(round(float(x), 3) for x in k),
+                                    lowest_below_neck=round(float(tgt["neck"] - co[:, 2].min()), 3),
+                                    hair_bones=len(joints), spring_groups=len(src["springs"]), **grew)
+
+
+# ------------------------------------------------------------------ check
+
+def import_raw(path):
+    """FBX in raw file axes (what Unity reads: Y up), like pv.verify."""
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.fbx(filepath=path, use_manual_orientation=True, axis_forward="Y", axis_up="Z")
+    new = [o for o in bpy.data.objects if o not in before]
+    meshes = [o for o in new if o.type == "MESH"]
+    arms = [o for o in new if o.type == "ARMATURE"]
+    assert len(meshes) == 1 and len(arms) == 1, [(o.name, o.type) for o in new]
+    return meshes[0], arms[0], new
+
+
+def skinned(o):
+    ev = o.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    co = np.array([ev.matrix_world @ v.co for v in ev.to_mesh().vertices])
+    ev.to_mesh_clear()
+    return co
+
+
+def body_reference(sex):
+    body, arm, new = import_raw(os.path.join(pv.OUT, "humano_%s.fbx" % sex))
+    b = skinned(body)
+    top = b[:, 1].max()
+    head = b[b[:, 1] > top - 0.25]
+    ref = dict(head_bone=arm.matrix_world @ arm.data.bones[HEAD].head_local, top=top,
+               cx=(head[:, 0].min() + head[:, 0].max()) / 2)
+    for o in new:
+        bpy.data.objects.remove(o)
+    return ref
+
+
+def verify(path, ref, joints, hair_checks=True):
+    """Re-import check; an accessory (hair_checks False, no joints) is then one mesh 100% on Head."""
+    hair, harm, new = import_raw(path)
+    assert any(m.type == "ARMATURE" and m.object == harm for m in hair.modifiers), "hair not skinned"
+    missing = [n for n in joints if n not in harm.data.bones]
+    assert not missing, ("hair bones missing in the FBX", missing[:3])
+    allowed = {HEAD} | set(joints)
+    stray = [g.name for g in hair.vertex_groups if g.name not in allowed]
+    assert not stray, ("groups other than Head and hair joints", stray[:3])
+    for v in hair.data.vertices:
+        ws = [g.weight for g in v.groups if g.weight > 0]
+        assert 1 <= len(ws) <= MAX_INFLUENCES and abs(sum(ws) - 1) < WEIGHT_SUM, ("weight", v.index, ws)
+    hh = harm.matrix_world @ harm.data.bones[HEAD].head_local
+    assert (ref["head_bone"] - hh).length < BONE_MATCH, ("Head bone differs", tuple(hh))
+    h = skinned(hair)
+    rest = np.array([hair.matrix_world @ v.co for v in hair.data.vertices])
+    assert np.abs(rest - h).max() < 1e-3, ("skinned hair moved off rest", float(np.abs(rest - h).max()))
+    above = h[:, 1].max() - ref["top"]
+    if hair_checks:
+        assert HAIR_ABOVE_TOP[0] <= above <= HAIR_ABOVE_TOP[1], ("hair top vs head top", above)
+        crown = h[h[:, 1] > ref["top"] - 0.06]       # only the crown: side tails make a style lopsided
+        hc = (crown[:, 0].min() + crown[:, 0].max()) / 2
+        if abs(hc - ref["cx"]) > HAIR_X_CENTRE:      # lopsided styles (side buns) are legitimate: flag, look at the sheet
+            print("@@ WARNING %s crown off centre by %.0f mm" % (os.path.basename(path), (hc - ref["cx"]) * 1000))
+    out = dict(tris=comun.triangles(hair), above_top_mm=round(float(above) * 1000, 1),
+               lowest_y=round(float(h[:, 1].min()), 3), materials=len(hair.data.materials))
+    for o in new:
+        bpy.data.objects.remove(o)
+    return out
+
+
+# ------------------------------------------------------------------ sheet
+
+def sheet(styles, name, views, centre, span, res):
+    """Every FBX stem of `styles` (path under pv.OUT without _<sex>.fbx: pelo_<style>, adornos/adorno_<id>) on
+    both bodies, one tile per (rz, label) of `views`; the view is centred at centre x height and spans
+    span x height (ortho)."""
+    import personajes_galeria as pg
+    import personajes_vroid_galeria as pvg
+    os.makedirs(pvg.TILES, exist_ok=True)
+    tiles = {}
+    for sex, title in pg.SEXES:
+        body, rig = pvg.open_sex(sex)
+        H = pv.SEXES[sex]["height"]
+        for style in styles:
+            before = set(bpy.data.objects)
+            for stem in style.split("+"):                 # "a+b": several FBX in one tile
+                bpy.ops.import_scene.fbx(filepath=os.path.join(pv.OUT, "%s_%s.fbx" % (stem, sex)))
+            label = os.path.basename(style).removeprefix("pelo_")
+            new = [o for o in bpy.data.objects if o not in before]
+            parts = [o for o in new if o.type == "MESH"]
+            turn = bpy.data.objects.new("giro", None)    # the export turned it to +Y; back to the -Y build
+            bpy.context.scene.collection.objects.link(turn)
+            turn.rotation_euler = (0, 0, math.pi)
+            for o in new:
+                if o.parent is None:
+                    o.parent = turn
+            for mt in {m for o in parts for m in o.data.materials}:
+                nt = mt.node_tree
+                tex = next(n for n in nt.nodes if n.type == "TEX_IMAGE")
+                bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+                nt.links.new(tex.outputs["Color"], bsdf.inputs["Emission Color"])
+                bsdf.inputs["Emission Strength"].default_value = pvg.EMIT
+                mt.use_backface_culling = False
+            bpy.context.view_layer.update()
+            snaps = [pg.snapshot(body, "snap")] + [pg.snapshot(o, "snap_pelo") for o in parts]
+            a = snaps[0]
+            for o in bpy.context.scene.objects:
+                o.select_set(o in snaps)
+            bpy.context.view_layer.objects.active = a
+            bpy.ops.object.join()
+            for o in parts:
+                o.hide_render = True
+            for rz, lab in views:
+                p = os.path.join(pvg.TILES, "peinado_%s_%s_%d.png" % (label, sex, rz))
+                tiles[(style, sex, rz)] = pg.render_tile(a, Vector((0, 0, centre * H)), rz, span * H, res,
+                                                         "%s %s %s" % (label, sex, lab), p)
+            for o in new + [turn, a]:
+                bpy.data.objects.remove(o)
+    rows = [[tiles[(st, s, rz)] for s, _ in pg.SEXES for rz, _ in views] for st in styles]
+    pg.stitch(rows, os.path.join(pg.GAL, name))
+
+
+# ------------------------------------------------------------------ main
+
+def build(styles, hairs=True):
+    """Fit and export styles and the accessories cut from them; hairs False exports only the accessories
+    (styles are then the accessory source styles; hair files and textures untouched)."""
+    comun.reset_scene()
+    for coll in (bpy.data.armatures, bpy.data.images):
+        for b in list(coll):
+            coll.remove(b)
+    tg = {s: target(s) for s in ("m", "f")}
+    bases = {LONG[st][0] if st in LONG else st for st in styles}
+    src = {st: extract(st, STYLES[st][0], hairs) for st in STYLES if st in bases}
+    out = []
+    if hairs:
+        for st in styles:
+            if st in LONG:
+                src[st] = variant_source(st, LONG[st][0], src[LONG[st][0]])
+        for st in styles:
+            for s in ("m", "f"):
+                path, joints, info = fit(st, src[st], tg[s], s)
+                out.append((st, s, path, joints, info))
+    adornos = [a for a, spec in ADORNOS.items() if spec[2] in styles]
+    acc = [(a, s, fit_adorno(a, src[ADORNOS[a][2]], tg[s], s)) for a in adornos for s in ("m", "f")]
+    for v, spec in VINCHAS.items():
+        if spec[2] in styles:
+            vsrc, outer = vincha_source(v, src[spec[2]])
+            print("@@ vincha %s band colour %s" % (v, outer))
+            acc += [(v, s, fit_vincha(v, vsrc, src[spec[2]], tg[s], s)) for s in ("m", "f")]
+    if adornos:
+        offered = [a for a in ADORNOS if a not in RESERVED] + list(VINCHAS)
+        rows = [dict(id=a, nombre=(ADORNOS.get(a) or VINCHAS[a])[0], rareza=(ADORNOS.get(a) or VINCHAS[a])[1],
+                     estilos=adorno_styles(a)) for a in offered]
+        with open(os.path.join(ADORNOS_OUT, "adornos.json"), "w", encoding="utf-8") as f:
+            json.dump(rows, f, indent=1, ensure_ascii=False)
+    comun.reset_scene()
+    ref = {s: body_reference(s) for s in ("m", "f")}
+    for st, s, path, joints, info in out:
+        info.update(verify(path, ref[s], joints))
+        print("@@ %s %s %s" % (st, s, info))
+    print("@@ style              sex   tris bones groups below_neck")
+    for st, s, path, joints, info in out:
+        print("@@ %-18s %s %8d %5d %6d %6.3f" % (st, s, info["tris"], info["hair_bones"], info["spring_groups"],
+                                               info["lowest_below_neck"]))
+    for a, s, path in acc:
+        print("@@ adorno %-20s %s %s" % (a, s, verify(path, ref[s], [], hair_checks=False)))
+
+
+def main():
+    args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    long_only = "largos" in args
+    acc_only = "adornos" in args
+    if "sheet" not in args:
+        if acc_only:
+            build(sorted({spec[2] for spec in list(ADORNOS.values()) + list(VINCHAS.values())}), hairs=False)
+        else:
+            build(list(LONG) if long_only else list(STYLES) + list(LONG))
+    if not long_only and not acc_only:
+        sheet(["pelo_" + s for s in STYLES], "vroid_peinados.png", SHEET_VIEWS, 0.83, 0.62 / 1.7, (240, 240))
+    if not long_only:
+        # each accessory alone (headbands also on their hair), then the hair it was cut from (and the long
+        # copies): nothing floating or missing
+        cut = [st for a in ADORNOS for st in adorno_styles(a)]
+        vin = [x for v in VINCHAS for x in ("adornos/adorno_" + v, "adornos/adorno_%s+pelo_%s" % (v, VINCHAS[v][2]))]
+        sheet(["adornos/adorno_" + a for a in ADORNOS] + vin + ["pelo_" + s for s in cut], "vroid_adornos.png",
+              SHEET_VIEWS, 0.83, 0.62 / 1.7, (240, 240))
+    if not acc_only:
+        sheet(["pelo_" + s for s in LONG], "vroid_peinados_largos.png", LONG_SHEET_VIEWS, 0.76, 0.60, (240, 330))
+
+
+if __name__ == "__main__":
+    main()

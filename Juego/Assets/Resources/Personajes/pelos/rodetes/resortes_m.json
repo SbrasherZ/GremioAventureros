@@ -1,0 +1,271 @@
+{
+ "scale": 1.186,
+ "groups": [
+  {
+   "stiffness": 0.600779831,
+   "gravityPower": 0,
+   "gravityDir": {
+    "x": 0,
+    "y": -1,
+    "z": 0
+   },
+   "drag": 0.4,
+   "hitRadius": 0.04419,
+   "roots": [
+    "HairJoint-e17dce3f-4249-4ac2-abc6-05b550f1cbb7"
+   ]
+  },
+  {
+   "stiffness": 0.4,
+   "gravityPower": 0,
+   "gravityDir": {
+    "x": 0,
+    "y": -1,
+    "z": 0
+   },
+   "drag": 0.4,
+   "hitRadius": 0.02952,
+   "roots": [
+    "HairJoint-d844a34c-f0a7-41f0-9dbf-95cff742c9b3"
+   ]
+  },
+  {
+   "stiffness": 0.4034188,
+   "gravityPower": 0,
+   "gravityDir": {
+    "x": 0,
+    "y": -1,
+    "z": 0
+   },
+   "drag": 0.4,
+   "hitRadius": 0.02443,
+   "roots": [
+    "HairJoint-29ee833a-ea1a-4fcb-8c9b-3533fa46aeea"
+   ]
+  },
+  {
+   "stiffness": 0.3008547,
+   "gravityPower": 0,
+   "gravityDir": {
+    "x": 0,
+    "y": -1,
+    "z": 0
+   },
+   "drag": 0.4,
+   "hitRadius": 0.03202,
+   "roots": [
+    "HairJoint-63087579-3ae2-4143-b33c-9f91339bd39b"
+   ]
+  },
+  {
+   "stiffness": 0.249572664,
+   "gravityPower": 0,
+   "gravityDir": {
+    "x": 0,
+    "y": -1,
+    "z": 0
+   },
+   "drag": 0.4,
+   "hitRadius": 0.03649,
+   "roots": [
+    "HairJoint-68ef5058-3b28-42ae-955f-53d46460126c"
+   ]
+  },
+  {
+   "stiffness": 0.2974359,
+   "gravityPower": 0,
+   "gravityDir": {
+    "x": 0,
+    "y": -1,
+    "z": 0
+   },
+   "drag": 0.4,
+   "hitRadius": 0.03154,
+   "roots": [
+    "HairJoint-0cb85c8c-70d3-4066-93ff-f23682ba5904"
+   ]
+  },
+  {
+   "stiffness": 0.249572635,
+   "gravityPower": 0,
+   "gravityDir": {
+    "x": 0,
+    "y": -1,
+    "z": 0
+   },
+   "drag": 0.4,
+   "hitRadius": 0.03534,
+   "roots": [
+    "HairJoint-3bc2fdb8-fcd7-4117-8fbc-f0ec28ec48f9"
+   ]
+  },
+  {
+   "stiffness": 0.5962425,
+   "gravityPower": 0,
+   "gravityDir": {
+    "x": 0,
+    "y": -1,
+    "z": 0
+   },
+   "drag": 0.4,
+   "hitRadius": 0.04176,
+   "roots": [
+    "HairJoint-f3405174-d75f-4265-8bcd-60894d0f60ec"
+   ]
+  },
+  {
+   "stiffness": 0.4,
+   "gravityPower": 0,
+   "gravityDir": {
+    "x": 0,
+    "y": -1,
+    "z": 0
+   },
+   "drag": 0.4,
+   "hitRadius": 0.01897,
+   "roots": [
+    "HairJoint-f000dd91-baba-4862-9308-8b5652d8ddfd"
+   ]
+  },
+  {
+   "stiffness": 0.4,
+   "gravityPower": 0,
+   "gravityDir": {
+    "x": 0,
+    "y": -1,
+    "z": 0
+   },
+   "drag": 0.4,
+   "hitRadius": 0.01054,
+   "roots": [
+    "HairJoint-9554c00a-cdc1-4628-8172-a0112c939675"
+   ]
+  },
+  {
+   "stiffness": 0.4,
+   "gravityPower": 0,
+   "gravityDir": {
+    "x": 0,
+    "y": -1,
+    "z": 0
+   },
+   "drag": 0.4,
+   "hitRadius": 0.00832,
+   "roots": [
+    "HairJoint-01f63079-da4e-47d5-b2c6-268e15b3320d"
+   ]
+  },
+  {
+   "stiffness": 0.502564132,
+   "gravityPower": 0,
+   "gravityDir": {
+    "x": 0,
+    "y": -1,
+    "z": 0
+   },
+   "drag": 0.4,
+   "hitRadius": 0.01186,
+   "roots": [
+    "HairJoint-2929a92a-49a4-4d81-ba6a-b0a9f00ed79a"
+   ]
+  },
+  {
+   "stiffness": 0.4,
+   "gravityPower": 0,
+   "gravityDir": {
+    "x": 0,
+    "y": -1,
+    "z": 0
+   },
+   "drag": 0.4,
+   "hitRadius": 0.00263,
+   "roots": [
+    "HairJoint-bf888760-d05b-4e59-ba36-4b0d6dca895b"
+   ]
+  },
+  {
+   "stiffness": 0.4,
+   "gravityPower": 0,
+   "gravityDir": {
+    "x": 0,
+    "y": -1,
+    "z": 0
+   },
+   "drag": 0.4,
+   "hitRadius": 0.02351,
+   "roots": [
+    "HairJoint-ef96ab0c-6631-4731-ac3b-6871cef831e3"
+   ]
+  },
+  {
+   "stiffness": 0.4,
+   "gravityPower": 0,
+   "gravityDir": {
+    "x": 0,
+    "y": -1,
+    "z": 0
+   },
+   "drag": 0.4,
+   "hitRadius": 0.02676,
+   "roots": [
+    "HairJoint-644f29f8-baed-4f17-bbbd-890c06d7d8ca"
+   ]
+  },
+  {
+   "stiffness": 0.4,
+   "gravityPower": 0,
+   "gravityDir": {
+    "x": 0,
+    "y": -1,
+    "z": 0
+   },
+   "drag": 0.4,
+   "hitRadius": 0.01784,
+   "roots": [
+    "HairJoint-19009c59-172e-4b59-abe0-773a363b904d"
+   ]
+  },
+  {
+   "stiffness": 0.4,
+   "gravityPower": 0,
+   "gravityDir": {
+    "x": 0,
+    "y": -1,
+    "z": 0
+   },
+   "drag": 0.4,
+   "hitRadius": 0.02514,
+   "roots": [
+    "HairJoint-51efaed8-3c42-4467-8dba-08e2fbd5952c"
+   ]
+  },
+  {
+   "stiffness": 0.4,
+   "gravityPower": 0,
+   "gravityDir": {
+    "x": 0,
+    "y": -1,
+    "z": 0
+   },
+   "drag": 0.4,
+   "hitRadius": 0.01703,
+   "roots": [
+    "HairJoint-80912c8b-76c3-4ccb-900b-c5c3da6ff406"
+   ]
+  },
+  {
+   "stiffness": 0.4,
+   "gravityPower": 0,
+   "gravityDir": {
+    "x": 0,
+    "y": -1,
+    "z": 0
+   },
+   "drag": 0.4,
+   "hitRadius": 0.02486,
+   "roots": [
+    "HairJoint-eb805545-f2fb-4f77-bb23-8d4e88ffc9c3"
+   ]
+  }
+ ]
+}

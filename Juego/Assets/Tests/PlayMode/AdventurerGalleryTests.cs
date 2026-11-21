@@ -163,6 +163,51 @@ public class AdventurerGalleryTests : GuildSceneFixture
         Time.timeScale = 1;
     }
 
+    // Head accessories (HeadAccessories): each on the hair it came from, then two at once on a hair they were not cut from.
+    [UnityTest, Timeout(120000)]
+    public IEnumerator CaptureHeadAccessories()
+    {
+        problems.Clear();
+        Time.timeScale = 0;
+        Game.Guild.DayTime = Guild.TimeAt(12);
+        yield return null;
+        Directory.CreateDirectory(Folder);
+        var set = StageSet();
+        var bodies = new List<GameObject>();
+        var looks = new List<(string hair, string[] accessories, bool female)>();
+        foreach (var e in HeadAccessories.All) looks.Add((e.Styles[0], new[] { e.Id }, true));
+        looks.Add(("despeinado", new[] { "vincha_gato", "horquilla" }, false));
+        for (int i = 0; i < looks.Count; i++)
+        {
+            var holder = new GameObject($"accessory {i}");
+            holder.transform.position = Stage + new Vector3((i - (looks.Count - 1) / 2f) * 0.75f, 0, 0);
+            holder.transform.rotation = Quaternion.Euler(0, 200, 0);
+            var body = HumanBody.Create(holder.transform, looks[i].female);
+            body.SetHair(looks[i].hair);
+            body.SetAccessories(looks[i].accessories);
+            body.Apply(new CharacterLook { Female = looks[i].female }, HumanBody.BaseSkinTone, new Color(0.3f, 0.2f, 0.14f), Color.blue);
+            if (body.Accessories.Count != looks[i].accessories.Length)
+                problems.Add($"{looks[i].hair}: {body.Accessories.Count} of {looks[i].accessories.Length} accessories shown");
+            bodies.Add(holder);
+        }
+        yield return null;
+        float width = looks.Count * 0.75f;
+        var cam = Stage + new Vector3(0, 1.55f, -width * 1.35f);
+        var front = Shot("accessories_front", cam, Stage + new Vector3(0, 1.45f, 0), 22, 1800, 520);
+        foreach (var b in bodies) b.transform.rotation = Quaternion.Euler(0, 20, 0);
+        var back = Shot("accessories_back", cam, Stage + new Vector3(0, 1.45f, 0), 22, 1800, 520);
+        var sheet = new Texture2D(1800, 1040, TextureFormat.RGBA32, false);
+        sheet.SetPixels(0, 520, 1800, 520, front.GetPixels());
+        sheet.SetPixels(0, 0, 1800, 520, back.GetPixels());
+        sheet.Apply();
+        File.WriteAllBytes(Path.Combine(Folder, "adornos.png"), sheet.EncodeToPNG());
+        foreach (var t in new[] { front, back, sheet }) Object.Destroy(t);
+        foreach (var b in bodies) Object.Destroy(b);
+        foreach (var o in set) Object.Destroy(o);
+        Time.timeScale = 1;
+        Assert.IsEmpty(problems, string.Join("\n", problems));
+    }
+
     // Two adventurers side by side, close, to see how weapons sit in the hands; then the same pair turned.
     [UnityTest, Timeout(300000)]
     public IEnumerator CaptureHeldWeaponsCloseUp()
