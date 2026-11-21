@@ -35,8 +35,10 @@ The cat ears also take the islands weighted only on their own spring chains (the
 hair material) and those chains leave the hair. The bare cat ears stay exported but out of adornos.json (RESERVED:
 real ears are for the demi-humans to come); the creator gets vincha_gato (table VINCHAS): the same ears plus a
 headband arc (elliptical section BAND_WIDTH x BAND_THICK) over the top, BAND_CLEAR above the coletas hair surface
-(measured by rays in the band plane, smoothed envelope), just in front of the ears, its ends sliding back behind
+(measured by rays in the band plane, running median and mean: a smooth arc, spikes poke through), just in front of the ears, its ends sliding back behind
 the ear bases; own material <id>_banda with a solid PNG of the ears' outer colour and a lighter top stripe.
+A copy per other style, adorno_<id>_<style>_<sex>.fbx: ears moved along their direction onto that hair (seat_ears),
+band measured on it (long copies on their base); the game takes it when that style is worn. Sheet vroid_vinchas.png.
 Sheet docs/galeria/personajes/vroid_adornos.png: each accessory alone (vincha also on its hair), then the cut hair
 of every style it came from. `-- adornos` rebuilds only the accessories (hairs untouched) and that sheet.
 """
@@ -121,15 +123,16 @@ RESERVED = {"orejas_gato"}   # cut and exported, not offered in the creator
 # headbands built around a cut accessory: id -> (Spanish name, rarity, source style, accessory it carries)
 VINCHAS = {"vincha_gato": ("Vincha de orejas de gato", "Rare", "coletas", "orejas_gato")}
 ADORNOS_OUT = os.path.join(pv.OUT, "adornos")
-BAND_WIDTH = 0.009       # m: headband width (front-back)
-BAND_THICK = 0.0035      # m: headband thickness (radial); the section is an ellipse of these two
-BAND_CLEAR = 0.0035      # m: inner side of the band above the hair surface of its source style
+BAND_WIDTH = 0.012       # m: headband width (front-back); 9 mm read as a pencil line
+BAND_THICK = 0.006       # m: headband thickness (radial, what the front view shows); the section is an ellipse of these two
+BAND_CLEAR = 0.0         # m: extra gap of the band inner side over the smoothed hair profile (the smoothing already lifts it ~3 mm over the median hair; 3.5 mm left it floating ~7 mm)
 BAND_FRONT_GAP = 0.0015  # m: band back edge in front of the foremost ear vertex
 BAND_TUCK = 0.0015       # m: band front edge this far behind the ear front face where it goes behind the ear
 BAND_TUCK_DEG = 8        # degrees of arc the band runs on behind each ear once it meets it
 BAND_SEGS = 72           # rings along the band
 BAND_SIDES = 10          # vertices around its section
-BAND_ENVELOPE_DEG = 3    # hair profile: running max then mean over +-this many degrees (smooth, never sinks)
+BAND_ENVELOPE_DEG = 12   # hair profile: running median then mean over +-this many degrees; tufts and ahoge poke
+                         # through (a max envelope made the band a wavy wire riding every spike)
 BAND_SHINE = 0.3         # lacquer highlight on top of the band texture (0 none, 1 white)
 BAND_TEX = (4, 32)       # px: band texture, along x around the section
 
@@ -715,10 +718,47 @@ def vincha_source(vid, src):
     return obj, [round(float(x), 3) for x in outer]
 
 
+def surface_r(bvh, zc, th, y, reach=0.5):
+    """Distance from (0, y, zc) to the outer surface of a mesh (bvh) along angle th in the XZ plane (0 = up)."""
+    d = Vector((math.sin(th), 0, math.cos(th)))
+    hit = bvh.ray_cast(Vector((0, y, zc)) + reach * d, -d, reach)
+    return reach - hit[3] if hit[0] is not None else None
+
+
+def seat_ears(obj, ref, hair, tgt):
+    """Moves each carried ear (one per side) along its direction from the head centre by how much higher or lower
+    the outer surface of `hair` is than that of `ref` (the hair the ears came on) under it: on short hair they sit
+    on the hair instead of floating. Both ears take the smaller shift: a side ponytail (melena) pushed one ear 5 cm
+    out. Returns the shift per side in mm."""
+    zc = (tgt["lo"][2] + tgt["hi"][2]) / 2
+    bvhs = [BVHTree.FromPolygons([v.co for v in o.data.vertices], [tuple(p.vertices) for p in o.data.polygons])
+            for o in (ref, hair)]
+    me = obj.data
+    co = np.array([v.co for v in me.vertices])
+    sides = []
+    for sgn in (1, -1):
+        idx = np.where(co[:, 0] * sgn > 0)[0]
+        c = co[idx].mean(0)
+        th = math.atan2(c[0], c[2] - zc)
+        ys = np.linspace(co[idx, 1].min(), co[idx, 1].max(), 5)
+        r = []
+        for b in bvhs:
+            hits = [x for x in (surface_r(b, zc, th, y) for y in ys) if x is not None]
+            r.append(max(hits) if hits else None)
+        sides.append((idx, th, r[1] - r[0] if None not in r else 0.0))
+    delta = min(d for _, _, d in sides)
+    for idx, th, _ in sides:
+        co[idx] += np.array((math.sin(th), 0.0, math.cos(th))) * delta
+    moved = dict(L=round(sides[0][2] * 1000, 1), R=round(sides[1][2] * 1000, 1), used=round(delta * 1000, 1))
+    me.vertices.foreach_set("co", co.ravel())
+    me.update()
+    return moved
+
+
 def add_band(obj, hair, tgt):
     """Headband on obj (a fitted vincha source, last material = band): an arc over the head in a plane just in
     front of the carried ears, BAND_CLEAR above the outer surface of the fitted `hair` (rays from outside
-    toward the head centre, smoothed envelope that never dips); where it meets an ear's front silhouette it
+    toward the head centre, running median then mean: a smooth arc, spikes may poke through); where it meets an ear's front silhouette it
     slides behind the ear's front face and runs on BAND_TUCK_DEG there (hidden). Returns the measured clearance (mm) of the band's inner side over the hair."""
     me = obj.data
     co = np.array([v.co for v in me.vertices])
@@ -729,9 +769,7 @@ def add_band(obj, hair, tgt):
     bvh = BVHTree.FromPolygons([v.co for v in hair.data.vertices], [tuple(p.vertices) for p in hair.data.polygons])
 
     def hair_r(th, y):
-        d = Vector((math.sin(th), 0, math.cos(th)))
-        hit = bvh.ray_cast(Vector((0, y, zc)) + reach * d, -d, reach)
-        return reach - hit[3] if hit[0] is not None else None
+        return surface_r(bvh, zc, th, y, reach)
 
     # ear silhouette seen from the front (ray along +Y): where the band enters it, it slides behind the ear
     ear_bvh = BVHTree.FromPolygons([v.co for v in me.vertices], [tuple(p.vertices) for p in me.polygons])
@@ -768,11 +806,9 @@ def add_band(obj, hair, tgt):
                         or [0.0]) for t, y in zip(fine, yf)])
     n = int(round(math.radians(BAND_ENVELOPE_DEG) / step))
     pad = np.pad(raw, n, mode="edge")
-    env = np.array([pad[i:i + 2 * n + 1].max() for i in range(len(raw))])
-    pad = np.pad(env, n, mode="edge")
-    sm = np.array([pad[i:i + 2 * n + 1].mean() for i in range(len(raw))])
-    pad = np.pad(raw, 2, mode="edge")
-    need = np.maximum(sm, [pad[i:i + 5].max() for i in range(len(raw))])
+    med = np.array([np.median(pad[i:i + 2 * n + 1]) for i in range(len(raw))])
+    pad = np.pad(med, n, mode="edge")
+    need = np.array([pad[i:i + 2 * n + 1].mean() for i in range(len(raw))])
     rad = np.interp(th, fine, need) + BAND_CLEAR + BAND_THICK / 2
     path = [Vector((r * math.sin(t), y, zc + r * math.cos(t))) for t, r, y in zip(th, rad, ys)]
     # rings: ellipse in the plane across the path; phi 90 deg (v 0.25) faces out
@@ -824,15 +860,24 @@ def add_band(obj, hair, tgt):
                 band_y_mm=round(yb * 1000, 1))
 
 
-def fit_vincha(vid, vsrc, src, tgt, sex):
-    """Headband vid: its carried accessory fitted like its hair, band measured on that fitted hair."""
-    obj, _, _ = placed(vsrc, "adorno_%s_%s" % (vid, sex), src, tgt)
-    hair, _, _ = placed(src["obj"], "medida_%s_%s" % (vid, sex), src, tgt)
-    info = add_band(obj, hair, tgt)
+def fit_vincha(vid, vsrc, src, tgt, sex, style=None, hsrc=None):
+    """Headband vid: its carried accessory fitted like its hair, band measured on that fitted hair. With a style
+    (its hair source hsrc): a copy for that style, adorno_<vid>_<style>_<sex>, ears seated on that hair
+    (seat_ears) and band measured on it; the game picks it when that style is worn."""
+    tag = vid if style is None else "%s_%s" % (vid, style)
+    obj, _, _ = placed(vsrc, "adorno_%s_%s" % (tag, sex), src, tgt)
+    hair, _, _ = placed(src["obj"], "medida_%s_%s" % (tag, sex), src, tgt)
+    info = {}
+    if hsrc is not None:
+        own, _, _ = placed(hsrc["obj"], "medida_%s_%s_propio" % (tag, sex), hsrc, tgt)
+        info["ears_mm"] = seat_ears(obj, hair, own, tgt)
+        bpy.data.objects.remove(hair)
+        hair = own
+    info.update(add_band(obj, hair, tgt))
     bpy.data.objects.remove(hair)
-    path = os.path.join(ADORNOS_OUT, "adorno_%s_%s.fbx" % (vid, sex))
+    path = os.path.join(ADORNOS_OUT, "adorno_%s_%s.fbx" % (tag, sex))
     skin_export(obj, tgt, {}, path)
-    print("@@ vincha %s %s %s" % (vid, sex, info))
+    print("@@ vincha %s %s %s" % (tag, sex, info))
     return path
 
 
@@ -995,6 +1040,15 @@ def build(styles, hairs=True):
             vsrc, outer = vincha_source(v, src[spec[2]])
             print("@@ vincha %s band colour %s" % (v, outer))
             acc += [(v, s, fit_vincha(v, vsrc, src[spec[2]], tg[s], s)) for s in ("m", "f")]
+            # one copy per other style (long copies measured on their base: same crown)
+            for st in list(STYLES) + list(LONG):
+                base = LONG[st][0] if st in LONG else st
+                if base == spec[2]:
+                    continue
+                if base not in src:
+                    src[base] = extract(base, STYLES[base][0], False)
+                acc += [("%s_%s" % (v, st), s, fit_vincha(v, vsrc, src[spec[2]], tg[s], s, st, src[base]))
+                        for s in ("m", "f")]
     if adornos:
         offered = [a for a in ADORNOS if a not in RESERVED] + list(VINCHAS)
         rows = [dict(id=a, nombre=(ADORNOS.get(a) or VINCHAS[a])[0], rareza=(ADORNOS.get(a) or VINCHAS[a])[1],
@@ -1032,6 +1086,10 @@ def main():
         vin = [x for v in VINCHAS for x in ("adornos/adorno_" + v, "adornos/adorno_%s+pelo_%s" % (v, VINCHAS[v][2]))]
         sheet(["adornos/adorno_" + a for a in ADORNOS] + vin + ["pelo_" + s for s in cut], "vroid_adornos.png",
               SHEET_VIEWS, 0.83, 0.62 / 1.7, (240, 240))
+        # the headband on every style it was copied for (front and side)
+        sheet(["adornos/adorno_%s_%s+pelo_%s" % (v, st, st) for v in VINCHAS for st in list(STYLES) + list(LONG)
+               if (LONG[st][0] if st in LONG else st) != VINCHAS[v][2]], "vroid_vinchas.png",
+              ((0, "frente"), (90, "lado")), 0.96, 0.3 / 1.7, (240, 240))
     if not acc_only:
         sheet(["pelo_" + s for s in LONG], "vroid_peinados_largos.png", LONG_SHEET_VIEWS, 0.76, 0.60, (240, 330))
 
