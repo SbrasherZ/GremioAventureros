@@ -220,12 +220,87 @@ namespace AdventurersGuild.Core
             return Math.Clamp(f, 1, 5);
         }
 
+        public const double SoloDeathLimit = 0.03;
+        public const double BoldSoloDeathLimit = 0.08;
+        public const double CautiousSoloDeathLimit = 0.01;
+
+        // Maximum solo death risk an adventurer accepts before looking for a safer dungeon or forming a party.
+        // The design calls the cautious trait Cauteloso; the closest existing trait is coward (Cobarde).
+        public double SoloDeathLimitFor(Adventurer a)
+        {
+            if (a?.Traits == null) return SoloDeathLimit;
+            double? limit = null;
+            foreach (var id in a.Traits)
+            {
+                double? traitLimit = id switch
+                {
+                    "coward" => CautiousSoloDeathLimit,
+                    "reckless" or "braggart" => BoldSoloDeathLimit,
+                    _ => null,
+                };
+                if (traitLimit.HasValue)
+                    limit = limit.HasValue ? Math.Min(limit.Value, traitLimit.Value) : traitLimit.Value;
+            }
+            return limit ?? SoloDeathLimit;
+        }
+
+        // Order: go alone if safe enough; otherwise step down one tier for the safest solo dungeon within the limit; otherwise form a party.
+        public Mission PlanSolo(Adventurer a, Mission chosen, IReadOnlyList<Mission> options, out bool alone)
+        {
+            if (!chosen.IsDungeon || chosen.IsAscension)
+            {
+                alone = !chosen.IsDungeon;
+                return chosen;
+            }
+            double limit = SoloDeathLimitFor(a);
+            var solo = new[] { a };
+            if (Risk(solo, chosen).death <= limit)
+            {
+                alone = true;
+                return chosen;
+            }
+            Mission safer = null;
+            double bestDeath = limit;
+            if (options != null)
+            {
+                foreach (var m in options)
+                {
+                    if (m == null || !m.IsDungeon || m.IsAscension || (int)m.Rank != (int)chosen.Rank - 1 || !CanAccept(a, m))
+                        continue;
+                    double death = Risk(solo, m).death;
+                    if (death <= limit && (safer == null || death < bestDeath))
+                    {
+                        safer = m;
+                        bestDeath = death;
+                    }
+                }
+            }
+            if (safer != null)
+            {
+                alone = true;
+                return safer;
+            }
+            alone = false;
+            return chosen;
+        }
+
+        // Hunger in Model.cs is on a 0-100 scale where 100 = sated (NeedsTuning.Full) and 0 = starving: at or below 60
+        // (or below 100 copper) the leader still needs the pay when nobody else joins after waiting for one more.
+        public const double GoAnywayHunger = 60;
+        public const int GoAnywayCopper = 100;
+
+        public static bool GoesAnyway(Adventurer a) => a.Hunger <= GoAnywayHunger || a.Copper < GoAnywayCopper;
+
         // ---- Relationships -----------------------------------------------------------------------------------------------
         // One affinity per pair, -100..100, changed by sharing missions. Rules read it only at FriendAffinity and RivalAffinity;
         // the narration also notices CloseAffinity, FrictionAffinity and InseparableAffinity.
         public const int MaxAffinity = 100, FriendAffinity = 40, RivalAffinity = -40, CloseAffinity = 20, FrictionAffinity = -20, InseparableAffinity = 75;
         public const double RelationSuccess = 0.01; // per pair of friends (+) or rivals (-) in the party
         public const double FriendCover = 0.75;     // chance of losing gear with a friend in the party
+        // Party recruitment: friends first, then neutrals, rivals last, and a rival nearly always says no.
+        public const double RivalJoinChance = 0.15;
+        public static int RecruitStanding(int affinity) => affinity >= FriendAffinity ? 0 : affinity <= FrictionAffinity ? 2 : 1;
+        public static bool RivalJoins(System.Random rng) => rng.NextDouble() < RivalJoinChance;
         // Per shared mission. Clashing traits outweigh a success (the draft's -3 never let a clashing pair become rivals while winning).
         public const int AffinitySuccess = 4, AffinityFailure = 1, AffinityDefeat = -2, AffinityAscension = 10, AffinityLikes = 3, AffinityClashes = -6;
         // Relationship moment kinds (trait ids are the other kind).

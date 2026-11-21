@@ -14,6 +14,7 @@ public class AdventurerNpc : MonoBehaviour
     public bool AtPlotSpot => state == State.AskingPlot && route.Count == 0 && transform.position == target;
     public bool AtPartySquare => state == State.Waiting && partyWaitMode == PartyWaitMode.InSquare && route.Count == 0 && transform.position == target;
     public bool AtCounterSpot => state == State.Waiting && partyWaitMode == PartyWaitMode.AtCounter && route.Count == 0 && transform.position == target;
+    public int StrollPlotId => state == State.Strolling ? strollActivePlotId : -1;
     public Vector3? GatherCenter => state == State.Gathering && gatherGroup != null ? gatherGroup.Center : (Vector3?)null; // read-only, for the PlayMode tests
     public enum Order { None, Mission, Party }
 
@@ -104,6 +105,9 @@ public class AdventurerNpc : MonoBehaviour
     float partySquareBaseAngle;
     AdventurerNpc recruitTarget;
     int recruitDestNode = GuildPlan.Outside;
+    int recruitDestPlotId = -1;
+    int lastRecruitPlotId = -1;
+    int forcedSleepDay = -1;
     float holdLeft;
     GatherGroup gatherGroup;
     readonly Queue<Vector3> gatherRoute = new Queue<Vector3>();
@@ -197,6 +201,8 @@ public class AdventurerNpc : MonoBehaviour
     {
         recruitTarget = null;
         recruitDestNode = GuildPlan.Outside;
+        recruitDestPlotId = -1;
+        lastRecruitPlotId = -1;
         holdLeft = 0f;
     }
 
@@ -285,18 +291,22 @@ public class AdventurerNpc : MonoBehaviour
             if (recruitTarget == null && route.Count == 0 && target == transform.position) return;
             recruitTarget = null;
             recruitDestNode = GuildPlan.Outside;
+            recruitDestPlotId = -1;
             route.Clear();
             trail.Clear();
             target = transform.position;
             return;
         }
         recruitTarget = other;
-        BuildRecruitRoute(other.transform.position, GuildHall.NodeAt(other.transform.position));
+        Vector3 dest = other.transform.position;
+        int destNode = GuildHall.NodeAt(dest);
+        BuildRecruitRoute(dest, destNode, TargetRecruitPlotId(other, dest, destNode));
     }
 
     // Walks to the stone square in front of the guild and waits in a ring while the party recruits.
     public void WaitAtSquare(Vector3 center, float baseAngle)
     {
+        int plotId = state == State.Strolling ? strollActivePlotId : lastRecruitPlotId;
         ClearRecruitAndHold();
         CancelChat();
         ClearIdleWalk();
@@ -311,6 +321,13 @@ public class AdventurerNpc : MonoBehaviour
         state = State.Waiting;
         if (InTown)
         {
+            if (plotId >= 0 && guild != null)
+            {
+                partyWaitMode = PartyWaitMode.ToSquare;
+                QueueReturnFromStreet(plotId, null);
+                target = route.Dequeue();
+                return;
+            }
             partyWaitMode = PartyWaitMode.InSquare;
             target = PartyRingSlot();
             return;
@@ -361,7 +378,14 @@ public class AdventurerNpc : MonoBehaviour
         WalkThroughDoors(State.AskingPlot, spot);
     }
 
-    public void SendToBed() => GoHome();
+    public void SendToBed()
+    {
+        forcedSleepDay = guild != null && guild.Guild != null && !guild.SleepTime(this) ? guild.Guild.Day : -1;
+        GoHome();
+    }
+
+    bool AsleepNow => (guild != null && guild.SleepTime(this))
+        || (forcedSleepDay >= 0 && guild?.Guild != null && guild.Guild.Day == forcedSleepDay);
 
     // From wherever it is: from home it first walks back the way it came, then through doors to the queue.
     public void GoToCounter()
@@ -574,6 +598,7 @@ public class AdventurerNpc : MonoBehaviour
 
     void GoHome()
     {
+        int plotId = state == State.Strolling ? strollActivePlotId : lastRecruitPlotId;
         partyWaitMode = PartyWaitMode.None;
         ClearRecruitAndHold();
         CancelChat();
@@ -581,7 +606,6 @@ public class AdventurerNpc : MonoBehaviour
         LeaveGathering();
         justStrolled = false;
         justGathered = false;
-        int plotId = state == State.Strolling ? strollActivePlotId : -1;
         ClearStroll();
         if (InTown && guild != null)
         {
@@ -694,13 +718,15 @@ public class AdventurerNpc : MonoBehaviour
         if (state == State.Home)
         {
             // Up when its sleep is over, a moment later, and back to the hall.
-            if (guild.SleepTime(this)) return;
+            if (AsleepNow) return;
+            forcedSleepDay = -1;
             wait -= Time.deltaTime;
             if (wait <= 0) Walk(State.Returning, GuildHall.EntrancePoint);
             return;
         }
-        if (state == State.ToHome && !guild.SleepTime(this))
+        if (state == State.ToHome && !AsleepNow)
         {
+            forcedSleepDay = -1;
             if (headingToEntrance)
             {
                 var toHall = new Queue<Vector3>();
@@ -845,6 +871,9 @@ public class AdventurerNpc : MonoBehaviour
         }
     }
 
+    static int TargetRecruitPlotId(AdventurerNpc target, Vector3 dest, int destNode) =>
+        target != null && destNode == GuildPlan.Outside && dest.z > GuildHall.EntranceOutside.z ? target.StrollPlotId : -1;
+
     void UpdateRecruitTarget()
     {
         if (recruitTarget == null) return;
@@ -852,15 +881,28 @@ public class AdventurerNpc : MonoBehaviour
         {
             recruitTarget = null;
             recruitDestNode = GuildPlan.Outside;
+            recruitDestPlotId = -1;
             route.Clear();
             target = transform.position;
             return;
         }
         Vector3 dest = recruitTarget.transform.position;
         int destNode = GuildHall.NodeAt(dest);
+        int plotId = TargetRecruitPlotId(recruitTarget, dest, destNode);
+        if (plotId >= 0)
+        {
+            if (plotId != recruitDestPlotId)
+            {
+                BuildRecruitRoute(dest, destNode, plotId);
+                return;
+            }
+            if (route.Count == 0)
+                target = dest;
+            return;
+        }
         // Outdoors the recruiter stays in front of the hall: never beside or behind it (straight walks there cross walls).
         if (destNode == GuildPlan.Outside) dest.z = Mathf.Min(dest.z, GuildHall.EntranceOutside.z);
-        if (destNode != recruitDestNode)
+        if (destNode != recruitDestNode || recruitDestPlotId >= 0)
         {
             BuildRecruitRoute(dest, destNode);
             return;
@@ -869,13 +911,30 @@ public class AdventurerNpc : MonoBehaviour
             target = dest;
     }
 
-    void BuildRecruitRoute(Vector3 dest, int destNode)
+    void BuildRecruitRoute(Vector3 dest, int destNode, int plotId = -1)
     {
         recruitDestNode = destNode;
-        route.Clear();
-        trail.Clear();
+        recruitDestPlotId = plotId;
         Vector3 pos = transform.position;
         int selfNode = GuildHall.NodeAt(pos);
+        if (plotId >= 0) lastRecruitPlotId = plotId;
+        else if (selfNode != GuildPlan.Outside || pos.z <= GuildHall.EntranceOutside.z) lastRecruitPlotId = -1;
+        route.Clear();
+        trail.Clear();
+        if (plotId >= 0)
+        {
+            if (selfNode != GuildPlan.Outside)
+            {
+                foreach (var p in GuildHall.Route(pos, GuildHall.EntranceOutside)) route.Enqueue(p);
+            }
+            if (guild != null)
+            {
+                foreach (var p in guild.RouteToPlotFront(plotId)) route.Enqueue(p);
+            }
+            route.Enqueue(dest);
+            target = route.Dequeue();
+            return;
+        }
         bool inEntranceCorridor = Mathf.Abs(pos.x - GuildHall.EntranceCenter.x) <= RecruitEntranceHalfWidth
             && pos.z > GuildHall.EntranceOutside.z && pos.z <= GuildHall.EntranceCenter.z;
         bool destBeyondEntrance = dest.z < GuildHall.EntranceOutside.z

@@ -158,8 +158,8 @@
    "resultado": "acepta",
    "tono": "Neutral",
    "lineas": [
-    "Che, la verdad que sin vos no me animo a {mision}. ¿Venís?",
-    "Bueno, che, ya que lo decís así, voy. Pero vos vas adelante.",
+    "Oye, la verdad que sin ti no me animo a {mision}. ¿Vienes?",
+    "Bueno, oye, ya que lo dices así, voy. Pero tú vas adelante.",
     "Cerrado. Pero a mitad de camino cambiamos."
    ]
   },
@@ -459,6 +459,7 @@
    "tema": "reclutamiento",
    "tipo": "mazmorraAlta",
    "resultado": "ocupado",
+   "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
     "Hola, {nombre}. Busco gente para {mision}, rango {rango}. ¿Te interesa?",
@@ -470,6 +471,7 @@
    "tema": "reclutamiento",
    "tipo": "mazmorraAlta",
    "resultado": "ocupado",
+   "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
     "¿Tienes tiempo? Hay un rango {rango} y necesito completar el grupo.",
@@ -481,6 +483,7 @@
    "tema": "reclutamiento",
    "tipo": "mazmorraAlta",
    "resultado": "ocupado",
+   "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
     "Falta uno para {mision}. ¿Lo eres tú?",
@@ -492,6 +495,7 @@
    "tema": "reclutamiento",
    "tipo": "mazmorraAlta",
    "resultado": "ocupado",
+   "motivo": "dormir",
    "tono": "Neutral",
    "lineas": [
     "¿Te unes a rango {rango}? Tenemos buen grupo.",
@@ -503,6 +507,7 @@
    "tema": "reclutamiento",
    "tipo": "mazmorraAlta",
    "resultado": "ocupado",
+   "motivo": "salida",
    "tono": "Neutral",
    "lineas": [
     "Voy a {mision}. Necesito un {claseOtro} con experiencia.",
@@ -514,6 +519,7 @@
    "tema": "reclutamiento",
    "tipo": "mazmorraAlta",
    "resultado": "ocupado",
+   "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
     "Es una mazmorra alta. Vienes o no vienes.",
@@ -525,6 +531,7 @@
    "tema": "reclutamiento",
    "tipo": "mazmorraAlta",
    "resultado": "ocupado",
+   "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
     "¿Un rango {rango} esta tarde? Hay buen botín esperando.",
@@ -536,6 +543,7 @@
    "tema": "reclutamiento",
    "tipo": "mazmorraAlta",
    "resultado": "ocupado",
+   "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
     "Necesito alguien para {mision}. Se paga bien.",
@@ -547,6 +555,7 @@
    "tema": "reclutamiento",
    "tipo": "mazmorraAlta",
    "resultado": "ocupado",
+   "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
     "Oye, {nombre}, ¿te animas a una mazmorra de rango {rango}?",
@@ -558,6 +567,7 @@
    "tema": "reclutamiento",
    "tipo": "mazmorraAlta",
    "resultado": "ocupado",
+   "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
     "Arma el grupo conmigo para {mision}. Es difícil, pero bien pagada.",
@@ -569,6 +579,7 @@
    "tema": "reclutamiento",
    "tipo": "mazmorraAlta",
    "resultado": "ocupado",
+   "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
     "Hay {mision}, rango {rango}. ¿Te vienes?",
@@ -580,6 +591,7 @@
    "tema": "reclutamiento",
    "tipo": "mazmorraAlta",
    "resultado": "ocupado",
+   "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
     "Parce, vamos a rango {rango}. Falta alguien de {claseOtro}.",
@@ -591,6 +603,7 @@
    "tema": "reclutamiento",
    "tipo": "mazmorraAlta",
    "resultado": "ocupado",
+   "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
     "Wey, hay una mazmorra grande. ¿Quieres venir a {mision}?",
@@ -602,17 +615,19 @@
    "tema": "reclutamiento",
    "tipo": "mazmorraAlta",
    "resultado": "ocupado",
+   "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
-    "Che, ¿te copás con {mision}? Es rango {rango}.",
+    "Oye, ¿te animas con {mision}? Es rango {rango}.",
     "Hoy no, che. Me duele la espalda de la última pelea.",
-    "Entonces andá a descansar, dale."
+    "Entonces ve a descansar, dale."
    ]
   },
   {
    "tema": "reclutamiento",
    "tipo": "mazmorraAlta",
    "resultado": "ocupado",
+   "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
     "Tía, mazmorra de rango {rango}. ¿Te vienes?",
@@ -624,6 +639,7 @@
    "tema": "reclutamiento",
    "tipo": "mazmorraAlta",
    "resultado": "ocupado",
+   "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
     "Hola. Mazmorra alta, grupo completo. ¿Te apuntas?",
@@ -635,6 +651,7 @@
    "tema": "reclutamiento",
    "tipo": "mazmorraAlta",
    "resultado": "ocupado",
+   "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
     "¿Quieres ir a {mision}? Nos faltas tú.",
@@ -646,6 +663,7 @@
    "tema": "reclutamiento",
    "tipo": "mazmorraAlta",
    "resultado": "ocupado",
+   "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
     "Necesito a alguien con valentía para rango {rango}. ¿Eres tú?",
@@ -657,6 +675,7 @@
    "tema": "reclutamiento",
    "tipo": "mazmorraAlta",
    "resultado": "ocupado",
+   "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
     "Hay rango {rango} y sobran recompensas. ¿Te animas?",
@@ -668,11 +687,223 @@
    "tema": "reclutamiento",
    "tipo": "mazmorraAlta",
    "resultado": "ocupado",
+   "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
     "Oye, ¿vienes a {mision}? Es peligrosa, pero bien paga.",
     "Me avisaron que el techo de esa mazmorra se cae. No pienso entrar.",
     "Eso no lo sabía. Voy a investigarlo."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "motivo": "dormir",
+   "tono": "Neutral",
+   "lineas": [
+    "¿Te sumas a {mision}, {nombre}? Rango {rango} pide cuatro manos.",
+    "Se me cierran los ojos, {nombre}. Me voy directo a la cama."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "motivo": "dormir",
+   "tono": "Neutral",
+   "lineas": [
+    "Busco un {claseOtro} para {mision}, rango {rango}. ¿Vamos?",
+    "Estoy agotad{o}, hoy no me da el cuerpo ni para caminar hasta allá.",
+    "Mejor descansa, que rango {rango} no perdona."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "motivo": "dormir",
+   "tono": "Neutral",
+   "lineas": [
+    "Oye, salimos para {mision}. ¿Vienes con nosotros?",
+    "Me voy a dormir, {nombre}. Mañana a primera hora sí te acompaño.",
+    "Dale, que duermas bien."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "motivo": "salida",
+   "tono": "Neutral",
+   "lineas": [
+    "¿Te animas a {mision}? Es rango {rango} y falta uno.",
+    "Ya arreglé una salida con el Jefe, salgo en un momento.",
+    "Perfecto, que te rinda el viaje."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "motivo": "salida",
+   "tono": "Neutral",
+   "lineas": [
+    "Hola, {nombre}, ¿vienes a rango {rango}? Vamos a {mision}.",
+    "No puedo, ya tengo firmada otra salida por hoy."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "motivo": "salida",
+   "tono": "Neutral",
+   "lineas": [
+    "Necesito tu {claseOtro} en {mision}, rango {rango}. ¿Qué dices?",
+    "El Jefe ya me dio permiso para otra misión y estoy saliendo.",
+    "Bueno, cuidate en el camino."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "motivo": "grupo",
+   "tono": "Neutral",
+   "lineas": [
+    "¿Vienes a {mision}, {nombre}? Rango {rango}.",
+    "Ya estoy con otro grupo esperando que nos atiendan.",
+    "Ah, no los había visto. Suerte."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "motivo": "grupo",
+   "tono": "Neutral",
+   "lineas": [
+    "Falta uno para {mision}, rango {rango}. ¿Te sumas?",
+    "Me encantaría, pero ya estoy comprometid{o} con otro equipo."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "motivo": "grupo",
+   "tono": "Neutral",
+   "lineas": [
+    "Oye, {nombre}, vamos a {mision}. ¿Cuento con tu {claseOtro}?",
+    "Ahora estoy en otro grupo, {nombre}. Estamos por pedir salida.",
+    "Qué pena, busco por otro lado."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "motivo": "grupo",
+   "tono": "Neutral",
+   "lineas": [
+    "¿Te apuntas a {mision}? Es rango {rango}.",
+    "Ya tengo grupo armado, {nombre}. Nos vemos a la vuelta.",
+    "Éxitos para todos."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "motivo": "vuelve",
+   "tono": "Neutral",
+   "lineas": [
+    "Oye, {nombre}, ¿salimos a {mision}? Es rango {rango}.",
+    "Recién vuelvo de una misión, dejame tomar aire un rato.",
+    "Uff, perdón, no vi que recién entrabas."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "motivo": "vuelve",
+   "tono": "Neutral",
+   "lineas": [
+    "¿Vamos a {mision}, rango {rango}? Pagan muy bien.",
+    "Acabo de entrar por la puerta, {nombre}. Tengo que entregar el informe primero."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "motivo": "vuelve",
+   "tono": "Neutral",
+   "lineas": [
+    "Me falta un {claseOtro} para {mision}. ¿Te animas a rango {rango}?",
+    "Vengo volviendo del camino con los pies destruidos. Dame un rato.",
+    "Descansa tranquilo, ya busco a otro."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "motivo": "vuelve",
+   "tono": "Neutral",
+   "lineas": [
+    "¡{nombre}! ¿Te sumas a {mision}, rango {rango}?",
+    "Recién regreso al salón, todavía tengo que liquidar lo que traje.",
+    "Ve al mostrador tranquilo."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "motivo": "lleno",
+   "tono": "Neutral",
+   "lineas": [
+    "¿Vienes a {mision}, {nombre}? Rango {rango}.",
+    "¿Adónde voy a entrar si ya son cuatro? Ya están completos."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "motivo": "lleno",
+   "tono": "Neutral",
+   "lineas": [
+    "Busco uno más para {mision}, rango {rango}. ¿Vamos?",
+    "Cuenta de nuevo, {nombre}: tu grupo ya está lleno.",
+    "¡Uy, cierto! Ya se nos sumó el último."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "motivo": "lleno",
+   "tono": "Neutral",
+   "lineas": [
+    "¿Te apuntas a {mision}? Necesitamos grupo completo para rango {rango}.",
+    "Ya lo tienen completo, {nombre}. No les falta nadie.",
+    "Tienes razón, ya estamos todos."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "mazmorraAlta",
+   "resultado": "ocupado",
+   "motivo": "lleno",
+   "tono": "Neutral",
+   "lineas": [
+    "Oye, {nombre}, ¿vamos a {mision}, rango {rango}?",
+    "Ya cerraron los cuatro lugares de tu equipo. Vayan con cuidado.",
+    "Gracias, ¡nos vemos a la vuelta!"
    ]
   },
   {
@@ -791,7 +1022,7 @@
    "resultado": "roce",
    "tono": "Neutral",
    "lineas": [
-    "Che, ¿vamos a {mision}? Necesito tu {claseOtro}.",
+    "Oye, ¿vamos a {mision}? Necesito tu {claseOtro}.",
     "Dale, pero sin {otro}. Con ese me peleo seguro.",
     "Ay, no puedo dejarlo afuera. Perdoname."
    ]

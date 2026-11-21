@@ -297,6 +297,10 @@ public class TownPlayTests : GuildSceneFixture
         string full = Fingerprint(GameObject.Find(DisplayText.Of(Building.DisplayCase)));
 
         // Time passes: the NPCs buy supplies after their missions, never more than the case holds or their daily demand.
+        // Every job goes through the counter (2026-11-21): with the Boss away, the receptionist approves them.
+        guild.ReceptionistDismissed = false;
+        guild.Policy = ReceptionPolicy.Trusting; // a request she holds for the Boss blocks the counter line for minutes
+        PutBossAt(GuildHall.EntranceOutside + new Vector3(0, 1.1f, -10f)); // out on the square: near the counter she leaves it to him
         Time.timeScale = TimeScale;
         int least = guild.ShopUnits;
         yield return Until(() =>

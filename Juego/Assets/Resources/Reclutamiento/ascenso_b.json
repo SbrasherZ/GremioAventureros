@@ -409,7 +409,7 @@
    "resultado": "acepta",
    "tono": "Neutral",
    "lineas": [
-    "Che, {nombre}, ¿te prendés al ascenso? Va a estar buenísimo.",
+    "Oye, {nombre}, ¿te apuntas al ascenso? Va a estar buenísimo.",
     "Dale, me prendo. Hace rato que quiero subir.",
     "Entonces mañana a primera hora, no me falles.",
     "Jamás te fallo. Hasta mañana."
@@ -539,6 +539,7 @@
    "tema": "reclutamiento",
    "tipo": "ascenso",
    "resultado": "ocupado",
+   "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
     "{nombre}, ¿te vienes al ascenso? Estoy armando el grupo.",
@@ -551,6 +552,7 @@
    "tema": "reclutamiento",
    "tipo": "ascenso",
    "resultado": "ocupado",
+   "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
     "{nombre}, mi escudo y yo vamos a subir. ¿Te sumas?",
@@ -558,12 +560,13 @@
     "Ah, pues entonces me toca buscar a otra persona.",
     "Sí, y suerte. Otra vez será."
    ],
-   "claseA": "Caballero"
+   "claseB": "Caballero"
   },
   {
    "tema": "reclutamiento",
    "tipo": "ascenso",
    "resultado": "ocupado",
+   "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
     "Oye, ¿te vienes al ascenso con nosotros, {nombre}?",
@@ -576,6 +579,7 @@
    "tema": "reclutamiento",
    "tipo": "ascenso",
    "resultado": "ocupado",
+   "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
     "{nombre}, a puño limpio voy a rango {rango}. ¿Te vienes?",
@@ -583,12 +587,13 @@
     "Qué mal. Descansa y hablamos.",
     "Gracias, tú también cuídate."
    ],
-   "claseA": "Luchador"
+   "claseB": "Luchador"
   },
   {
    "tema": "reclutamiento",
    "tipo": "ascenso",
    "resultado": "ocupado",
+   "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
     "¿Vamos a la prueba de ascenso, {nombre}?",
@@ -601,6 +606,7 @@
    "tema": "reclutamiento",
    "tipo": "ascenso",
    "resultado": "ocupado",
+   "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
     "{nombre}, ¿vienes a la prueba? Yo curo a quien haga falta.",
@@ -608,12 +614,13 @@
     "Entiendo, cumple con eso primero.",
     "Gracias. Si todo sale bien, te busco."
    ],
-   "claseA": "Sanador"
+   "claseB": "Sanador"
   },
   {
    "tema": "reclutamiento",
    "tipo": "ascenso",
    "resultado": "ocupado",
+   "motivo": "grupo",
    "tono": "Neutral",
    "lineas": [
     "{nombre}, mañana hay ascenso. ¿Te apuntas?",
@@ -626,6 +633,7 @@
    "tema": "reclutamiento",
    "tipo": "ascenso",
    "resultado": "ocupado",
+   "motivo": "grupo",
    "tono": "Neutral",
    "lineas": [
     "{nombre}, con mi arco hacemos buena pareja. ¿Vienes al ascenso?",
@@ -639,6 +647,7 @@
    "tema": "reclutamiento",
    "tipo": "ascenso",
    "resultado": "ocupado",
+   "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
     "¿Qué tal, {nombre}? ¿Probamos el ascenso hoy?",
@@ -651,6 +660,7 @@
    "tema": "reclutamiento",
    "tipo": "ascenso",
    "resultado": "ocupado",
+   "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
     "{nombre}, mi magia y yo vamos al ascenso. ¿Te sumas?",
@@ -658,12 +668,13 @@
     "Cuidado que no explote.",
     "Ja, ja. Ya me lo temo."
    ],
-   "claseA": "Hechicero"
+   "claseB": "Hechicero"
   },
   {
    "tema": "reclutamiento",
    "tipo": "ascenso",
    "resultado": "ocupado",
+   "motivo": "dormir",
    "tono": "Neutral",
    "lineas": [
     "{nombre}, ¿te vienes al ascenso? Los demás ya están listos.",
@@ -676,6 +687,7 @@
    "tema": "reclutamiento",
    "tipo": "ascenso",
    "resultado": "ocupado",
+   "motivo": "salida",
    "tono": "Neutral",
    "lineas": [
     "Oye, {nombre}, mi espada pide ascenso. ¿Vienes?",
@@ -689,6 +701,7 @@
    "tema": "reclutamiento",
    "tipo": "ascenso",
    "resultado": "ocupado",
+   "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
     "¿Vienes a la Corona conmigo, {nombre}? Sería un honor.",
@@ -701,6 +714,7 @@
    "tema": "reclutamiento",
    "tipo": "ascenso",
    "resultado": "ocupado",
+   "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
     "{nombre}, mis ganzúas y yo vamos al ascenso. ¿Te vienes?",
@@ -714,6 +728,7 @@
    "tema": "reclutamiento",
    "tipo": "ascenso",
    "resultado": "ocupado",
+   "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
     "{nombre}, ¿vamos juntos al ascenso? Será corto.",
@@ -726,6 +741,7 @@
    "tema": "reclutamiento",
    "tipo": "ascenso",
    "resultado": "ocupado",
+   "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
     "{nombre}, ¿te sumas a la prueba? Mis maldiciones ya están listas.",
@@ -733,12 +749,13 @@
     "Los compromisos con pactos son serios. Lo entiendo.",
     "Sí, y no querrás ver qué pasa si lo rompo."
    ],
-   "claseA": "Brujo"
+   "claseB": "Brujo"
   },
   {
    "tema": "reclutamiento",
    "tipo": "ascenso",
    "resultado": "ocupado",
+   "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
     "¿Vienes al ascenso, {nombre}? Sale hoy mismo.",
@@ -751,6 +768,7 @@
    "tema": "reclutamiento",
    "tipo": "ascenso",
    "resultado": "ocupado",
+   "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
     "{nombre}, ¿vienes conmigo a la prueba de {rango}?",
@@ -763,12 +781,200 @@
    "tema": "reclutamiento",
    "tipo": "ascenso",
    "resultado": "ocupado",
+   "motivo": "excusa",
    "tono": "Neutral",
    "lineas": [
     "{nombre}, falta uno para completar la pareja del ascenso. ¿Tú?",
     "Hoy me toca limpiar el establo. Ya ves, glamour de aventurero.",
     "Ja, ja. Qué manera de empezar el día.",
     "Y no me quejo, ¿eh?"
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "motivo": "dormir",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, ¿vamos a la prueba de rango {rango}?",
+    "Me estoy cayendo de sueño, {nombre}. Me voy a acostar ya mismo.",
+    "Descansa bien, mañana intentamos de nuevo."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "motivo": "dormir",
+   "tono": "Neutral",
+   "lineas": [
+    "Oye, {nombre}, nos falta uno para {mision}. ¿Vienes?",
+    "Hoy no doy más, tengo el cuerpo molido y me voy a dormir."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "motivo": "dormir",
+   "tono": "Neutral",
+   "lineas": [
+    "¿Te sumas al ascenso de rango {rango}, {nombre}?",
+    "Con este cansancio no paso ni la puerta de la Corona. Me voy a la cama.",
+    "Tienes razón, mejor ir frescos."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "motivo": "salida",
+   "tono": "Neutral",
+   "lineas": [
+    "Hola, {nombre}. ¿Hacemos {mision} para subir a rango {rango}?",
+    "Ya tengo una salida aprobada por el Jefe, salgo en un rato.",
+    "Bueno, que tengas buen viaje."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "motivo": "salida",
+   "tono": "Neutral",
+   "lineas": [
+    "¿Vienes conmigo a la prueba de la Corona, {nombre}?",
+    "No puedo, ya cerré otra misión con el Jefe para hoy."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "motivo": "salida",
+   "tono": "Neutral",
+   "lineas": [
+    "Necesito tu {claseOtro} en {mision}, {nombre}. ¿Subimos a rango {rango}?",
+    "Justo tengo permiso firmado para otra salida y me están esperando.",
+    "Ve, nos vemos a la vuelta."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "motivo": "grupo",
+   "tono": "Neutral",
+   "lineas": [
+    "Oye, {nombre}, ¿te sumas a mi pareja para el ascenso?",
+    "Ya estoy con otro grupo en la fila del mostrador, perdona.",
+    "No pasa nada, ¡éxitos con la Corona!"
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "motivo": "grupo",
+   "tono": "Neutral",
+   "lineas": [
+    "¿Vamos a {mision} para subir a rango {rango}, {nombre}?",
+    "Ya di mi palabra en otro equipo que está por salir."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "motivo": "vuelve",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, ¿te animas a la prueba de ascenso ahora?",
+    "Recién vuelvo de una salida, dejame pasar por el mostrador primero.",
+    "Dale, entrega lo tuyo sin apuro."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "motivo": "vuelve",
+   "tono": "Neutral",
+   "lineas": [
+    "¡Justo te veo, {nombre}! ¿Vamos a {mision}?",
+    "Acabo de entrar al gremio, dame un rato para sacarme la mochila de encima."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "motivo": "vuelve",
+   "tono": "Neutral",
+   "lineas": [
+    "¿Subimos a rango {rango}, {nombre}? Nos falta tu {claseOtro}.",
+    "Vengo llegando del camino, todavía ni cobré el encargo anterior.",
+    "Ve a cobrar tranquilo, después hablamos."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "motivo": "vuelve",
+   "tono": "Neutral",
+   "lineas": [
+    "Oye, {nombre}, ¿salimos para la prueba de la Corona?",
+    "Recién regreso, {nombre}. Necesito un respiro antes de meterme en un examen.",
+    "Se entiende, descansa un rato."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "motivo": "lleno",
+   "tono": "Neutral",
+   "lineas": [
+    "¿Vienes a {mision} para el ascenso, {nombre}?",
+    "Pero si ya tienen el grupo completo, {nombre}. No hace falta nadie más."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "motivo": "lleno",
+   "tono": "Neutral",
+   "lineas": [
+    "Oye, {nombre}, ¿te sumas a la prueba de rango {rango}?",
+    "Mira tu grupo en la plaza: ya están los cuatro lugares ocupados.",
+    "¡Tienes razón! Ya estamos todos."
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "motivo": "lleno",
+   "tono": "Neutral",
+   "lineas": [
+    "Busco uno más para {mision}, {nombre}. ¿Vamos?",
+    "Ya están llenos, {nombre}. Con ese equipo les sobra para aprobar.",
+    "Gracias, ¡nos vemos a la vuelta!"
+   ]
+  },
+  {
+   "tema": "reclutamiento",
+   "tipo": "ascenso",
+   "resultado": "ocupado",
+   "motivo": "lleno",
+   "tono": "Neutral",
+   "lineas": [
+    "{nombre}, ¿te apuntas al ascenso con nosotros?",
+    "Ya completaron el cupo del grupo, no cabemos más.",
+    "Mala mía, conté de menos. ¡Hasta luego!"
    ]
   },
   {
@@ -1000,6 +1206,7 @@
    "tema": "reclutamiento",
    "tipo": "ascenso",
    "resultado": "ocupado",
+   "motivo": "grupo",
    "tono": "Neutral",
    "lineas": [
     "{nombre}, ¿vienes a la prueba? La Corona abre al mediodía.",

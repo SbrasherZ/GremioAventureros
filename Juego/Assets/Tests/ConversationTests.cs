@@ -129,5 +129,31 @@ namespace AdventurersGuild.Tests
             for (int i = 0; i < 20; i++) Assert.AreSame(generic, Conversations.Pick(ChatTone.Neutral, 0, "Guerrero", "Caballero", new System.Random(i)));
             Conversations.Clear();
         }
+
+        [Test]
+        public void RecruitBusyTalksMatchReasonAndEveryBusyTalkHasMotivo()
+        {
+            Conversations.Clear();
+            foreach (var asset in Resources.LoadAll<TextAsset>("Reclutamiento"))
+                Conversations.AddRecruit(Conversations.Parse(asset.text));
+            var busy = Conversations.Recruit.Where(c => c.resultado == "ocupado").ToList();
+            Assert.IsNotEmpty(busy);
+            foreach (var c in busy)
+            {
+                string who = c.lineas != null && c.lineas.Length > 0 ? c.lineas[0] : "(no lines)";
+                Assert.IsFalse(string.IsNullOrWhiteSpace(c.motivo), "missing motivo: " + who);
+                Assert.Contains(c.motivo, Conversations.RecruitReasons, "invalid motivo: " + who);
+            }
+            var realReasons = new[] { "dormir", "salida", "grupo", "vuelve", "lleno" };
+            var rng = new System.Random(1);
+            foreach (var kind in Conversations.RecruitKinds)
+                foreach (var reason in realReasons)
+                {
+                    var picked = Conversations.PickRecruit(kind, "ocupado", "Guerrero", "Sanador", rng, reason);
+                    Assert.IsNotNull(picked, $"{kind} / {reason}");
+                    Assert.AreEqual(reason, picked.motivo, $"{kind} / {reason}");
+                }
+            Conversations.Clear();
+        }
     }
 }

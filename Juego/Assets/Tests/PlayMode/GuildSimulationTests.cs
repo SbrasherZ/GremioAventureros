@@ -217,7 +217,8 @@ public class GuildSimulationTests : GuildSceneFixture
 
             var npcs = Npcs();
             int waiting = npcs.Count(n => n.Current == State.Waiting);
-            if (waiting != Game.PartySize) Problem($"{waiting} NPCs Waiting but the party has {Game.PartySize}");
+            // Since every job goes through the counter note, those in line behind the current request also wait.
+            if (waiting != Game.PartySize + Game.CounterQueueCount) Problem($"{waiting} NPCs Waiting but the party has {Game.PartySize} and the line {Game.CounterQueueCount}");
 
             foreach (var npc in npcs)
             {
@@ -307,8 +308,11 @@ public class GuildSimulationTests : GuildSceneFixture
         if (requests < 3) Problem($"only {requests} party requests reached the Boss");
         if (approved != approvedByUs) Problem($"the Boss pressed E {approvedByUs} times but {approved} parties were approved");
         int stillOut = Npcs().Where(n => n.Party != null).Select(n => n.Party).Distinct().Count();
-        if (approved + herApprovals != partyResolved + stillOut)
-            Problem($"{approved} parties approved by the Boss and {herApprovals} by the receptionist, but {partyResolved} resolved and {stillOut} still out");
+        // Since 2026-11-21 solo jobs go through the note too: their results read "Name · Mission · Result" and they travel without a party.
+        int soloResolved = Log.Count(l => !l.StartsWith("Grupo de") && Regex.IsMatch(l, @"^[^·]+ · [^·]+ · (Exito|Fracaso|Derrota)"));
+        int soloOut = Npcs().Count(n => n.Party == null && n.Current is State.ToDoor or State.OnMission);
+        if (approved + herApprovals != partyResolved + stillOut + soloResolved + soloOut)
+            Problem($"{approved} requests approved by the Boss and {herApprovals} by the receptionist, but {partyResolved} parties and {soloResolved} solo jobs resolved, {stillOut} parties and {soloOut} solo still out");
         Debug.Log($"[QA] days: day {guild.Day} at {guild.DayTime:0}s ({guild.Phase}), {dawns} dawns seen, wages paid {wagesPaid}; "
             + $"receptionist: {herApprovals} approved, {herRejections} rejected; phase {phase}; open contracts {guild.OpenContracts}; "
             + string.Join(" | ", Log.Where(l => l.StartsWith("Amanece") || l.StartsWith("Recepcionista") || l.StartsWith("Política"))));

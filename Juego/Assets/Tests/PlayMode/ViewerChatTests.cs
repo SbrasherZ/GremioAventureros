@@ -113,7 +113,8 @@ public class ViewerChatTests : GuildSceneFixture
         StringAssert.EndsWith("espera a que termine", LastReplyTo("Ana"));
         // Any job of her rank: since task 20 the board also has the Crown's gathering jobs (Recolectar madera / piedra).
         string Result(string name) => RepliesTo(name).FirstOrDefault(r => Regex.IsMatch(r, "«(Encargo de rango F|Recolectar madera|Recolectar piedra)»: (Exito|Fracaso|Derrota)"));
-        yield return Until(() => Result("Ana") != null, 420, "Ana's job result");
+        // Every job goes through the counter note (2026-11-21): the Boss approves the requests while she is out.
+        yield return Until(() => Result("Ana") != null, 420, "Ana's job result", approve: true);
         if (Result("Ana").Contains("Exito")) StringAssert.Contains("sube a nivel 4", Result("Ana")); // 50 experience: 15 + 16 + 17 to level 4
         yield return Until(() => ana.Current == State.Idle, 60, "Ana back in the hall");
         yield return Wait(15, () => Assert.AreEqual(State.Idle, ana.Current, "Ana left again on her own"));
@@ -247,6 +248,50 @@ public class ViewerChatTests : GuildSceneFixture
             });
         Assert.IsTrue(leaderOnSquare, "the leader went out to the square instead of waiting at the counter");
         Assert.AreEqual((size + 1, mission), (Game.PartySize, Game.PartyMission), "back with one more, for the same dungeon");
+        Time.timeScale = 1;
+    }
+
+    [UnityTest, Timeout(300000)]
+    public IEnumerator SoloJobWaitsAtCounterForBossNoteApprovalBeforeDeparting()
+    {
+        chat = new SimulatedChat();
+        GuildBootstrap.ChatSource = chat;
+        var guild = Game.Guild;
+        guild.ReceptionistDismissed = true;
+        Time.timeScale = TimeScale;
+        chat.Send("Ana", "!invocar guerrero");
+        yield return Wait(0.5f);
+        var ana = Viewer("ana");
+        Assert.IsNotNull(ana, "Ana was not summoned");
+
+        PutBossAt(AtCounter);
+        float end = Time.time + 400, askedAt = float.MinValue;
+        bool held = false;
+        bool IsAnasRequest() => Game.PartyClosed && Game.TryGetPartySlot(ana, out _, out _);
+        while (!(IsAnasRequest() && !held))
+        {
+            Assert.Less(Time.time, end, "Ana's solo job request never closed at the counter");
+            if (ana.Current == State.Idle && Time.time - askedAt > Cooldown) { chat.Send("Ana", "!mision"); askedAt = Time.time; }
+            yield return null;
+            if (held) { KeysUp(); held = false; }
+            else if (Game.PartyClosed && !IsAnasRequest()) { KeyDown(Key.Q); held = true; }
+        }
+        Assert.IsTrue(Game.PartyClosed);
+        Assert.AreEqual(1, Game.PartySize);
+        Assert.IsNotNull(Game.PartyMission);
+        Assert.IsFalse(Game.PartyMission.IsDungeon);
+
+        yield return Wait(3f);
+        Assert.AreNotEqual(State.ToDoor, ana.Current, "Ana departed before approval");
+        Assert.AreNotEqual(State.OnMission, ana.Current, "Ana is on mission before approval");
+
+        yield return Press(Key.E);
+        Assert.IsTrue(Game.PartyNoteShown, "first E at the counter opens the solo job note");
+        yield return Press(Key.E);
+        Assert.IsFalse(Game.PartyNoteShown, "second E approves and closes the note");
+
+        yield return Until(() => ana.Current is State.ToDoor or State.OnMission, 10f, "Ana to depart after approval");
+        Assert.IsTrue(Log.Any(l => l.Contains("sale a") && l.Contains("Ana")), "missing departure log line for Ana");
         Time.timeScale = 1;
     }
 

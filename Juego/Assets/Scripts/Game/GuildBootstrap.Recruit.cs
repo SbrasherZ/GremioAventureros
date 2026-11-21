@@ -16,14 +16,26 @@ public partial class GuildBootstrap
     const float RecruitMaxSeconds = 90f;    // recruiting never takes longer: the party goes with whoever joined (or disbands below the minimum)
     const float RecruitGiveUpSeconds = 60f; // with nobody left to ask for this long, the party goes as it is (or disbands)
     const string RecruitAskFormat = "¿Te sumas a «{0}», {1}?";
-    const string RecruitBusyLine = "Ahora no puedo, estoy con otra cosa.";
     const string RecruitFrictionLine = "Paso, con ese no salgo.";
     const string RecruitAcceptLine = "¡Vamos!";
+    const string RecruitGoAnywayLine = "Vamos igual, nos arreglamos";
+    const string RecruitNotTodayLine = "Hoy no voy, mañana será otro día";
+
+    static string RecruitBusyLine(string reason) => reason switch
+    {
+        "dormir" => "Me voy a dormir, mañana será.",
+        "salida" => "Ya tengo una salida con el Jefe.",
+        "grupo" => "Ya estoy con otro grupo.",
+        "vuelve" => "Recién vuelvo, dame un rato.",
+        "lleno" => "Ya están completos, ¿no?",
+        _ => "Ahora no puedo, estoy con otra cosa.",
+    };
 
     enum PartyFormStage { None, Recruiting, WalkingToSquare, WalkingToCounter, AtCounter }
 
     PartyFormStage partyStage;
     int partyTarget;
+    int partySizeBeforeOneMore;
     bool partyRequiresFull;
     Vector3 partySquareCenter;
     float partySquareBaseAngle;
@@ -45,6 +57,7 @@ public partial class GuildBootstrap
         partyCounterWait = partyAwayWait = 0f;
         partyStage = PartyFormStage.None;
         partyTarget = 0;
+        partySizeBeforeOneMore = 0;
         partyRequiresFull = false;
         partySquareCenter = Vector3.zero;
         partySquareBaseAngle = 0f;
@@ -85,6 +98,20 @@ public partial class GuildBootstrap
         if (partyStage is not (PartyFormStage.WalkingToSquare or PartyFormStage.Recruiting)) return false;
         if (party.Count >= partyTarget || party.Contains(npc) || HasFrictionWithParty(a)) return false;
         return true;
+    }
+
+    // An NPC that picked a solo job (or personal trip) goes straight to the counter spot to wait for approval.
+    void StartSoloRequest(AdventurerNpc npc, Mission mission)
+    {
+        party.Clear();
+        party.Add(npc);
+        partyMission = mission;
+        partySince = Time.time;
+        partyTarget = 1;
+        partyRequiresFull = false;
+        recruitAsked.Clear();
+        partyStage = PartyFormStage.WalkingToCounter;
+        npc.Wait(WaitingSpot(0));
     }
 
     // An NPC that picked a dungeon (or ascension) joins the forming party (or starts recruiting right away).
@@ -219,26 +246,49 @@ public partial class GuildBootstrap
     static bool ReachableForRecruit(Vector3 p) =>
         GuildHall.NodeAt(p) != GuildPlan.Outside || p.z <= GuildHall.EntranceOutside.z;
 
+    int WorstPartyAffinity(Adventurer candidate)
+    {
+        int worst = Guild.MaxAffinity;
+        for (int i = 0; i < party.Count; i++)
+        {
+            var m = party[i];
+            if (m != null && m.Data != null)
+                worst = Mathf.Min(worst, guild.Affinity(candidate, m.Data));
+        }
+        return worst;
+    }
+
     AdventurerNpc NextRecruitCandidate()
     {
         if (party.Count == 0) return null;
+        var all = FindObjectsByType<AdventurerNpc>();
+        return NextRecruitCandidate(all, townPlots: false) ?? NextRecruitCandidate(all, townPlots: true);
+    }
+
+    AdventurerNpc NextRecruitCandidate(AdventurerNpc[] all, bool townPlots)
+    {
         var recruiter = party[0].Data;
         AdventurerNpc best = null;
+        int bestStanding = int.MaxValue;
         int bestAffinity = int.MinValue;
         int bestOrder = int.MaxValue;
-        foreach (var npc in FindObjectsByType<AdventurerNpc>())
+        foreach (var npc in all)
         {
             if (!npc || npc.Data == null || !npc.Visible || npc.IsViewer) continue;
             if (!guild.Adventurers.Contains(npc.Data)) continue;
             if (party.Contains(npc) || recruitAsked.Contains(npc)) continue;
-            if (!ReachableForRecruit(npc.transform.position)) continue;
+            if (townPlots ? npc.StrollPlotId < 0 : !ReachableForRecruit(npc.transform.position)) continue;
             if (!guild.CanAccept(npc.Data, partyMission)) continue; // only people who could go on this mission are asked
             if (partyMission.IsAscension && (!npc.Data.CanAscend || npc.Data.Rank != partyMission.Rank)) continue;
             if (!partyMission.IsAscension && npc.Data.CanAscend) continue; // ready to ascend: saves itself for its rank test
+            int standing = Guild.RecruitStanding(WorstPartyAffinity(npc.Data));
             int aff = guild.Affinity(recruiter, npc.Data);
             int order = guild.Adventurers.IndexOf(npc.Data);
-            if (aff > bestAffinity || (aff == bestAffinity && order < bestOrder))
+            if (standing < bestStanding
+                || (standing == bestStanding && aff > bestAffinity)
+                || (standing == bestStanding && aff == bestAffinity && order < bestOrder))
             {
+                bestStanding = standing;
                 bestAffinity = aff;
                 bestOrder = order;
                 best = npc;
@@ -253,19 +303,42 @@ public partial class GuildBootstrap
     Dictionary<string, string> recruitTalkData;
     int recruitTalkTurn;
     string recruitOutcome;
+    string recruitReason;
 
     string RecruitKind(AdventurerNpc recruiter) =>
         partyMission.IsAscension ? "ascenso" : partyMission.Rank > recruiter.Data.Rank ? "mazmorraAlta" : "mazmorra";
 
+    string RecruitBusyReason(AdventurerNpc candidate)
+    {
+        if (GoesToBed(candidate) || candidate.Current is AdventurerNpc.State.ToHome or AdventurerNpc.State.Home)
+            return "dormir";
+        if (IsPreparedForOuting(candidate.Data) || candidate.Current == AdventurerNpc.State.Escorting)
+            return "salida";
+        if ((candidate.Current == AdventurerNpc.State.Waiting && !counterQueue.Contains(candidate))
+            || candidate.Current == AdventurerNpc.State.AskingPlot)
+            return "grupo";
+        if (candidate.Current is AdventurerNpc.State.Returning or AdventurerNpc.State.ToDoor)
+            return "vuelve";
+        if (party.Count >= partyTarget)
+            return "lleno";
+        bool freeState = candidate.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting
+                or AdventurerNpc.State.Gathering or AdventurerNpc.State.Strolling
+            || (candidate.Current == AdventurerNpc.State.ToCounter && !candidate.IsViewer)
+            || counterQueue.Contains(candidate);
+        if (!freeState || !guild.CanAccept(candidate.Data, partyMission))
+            return "grupo";
+        return null;
+    }
+
+    bool RecruitBusy(AdventurerNpc candidate) => RecruitBusyReason(candidate) != null;
+
     string DecideRecruitOutcome(AdventurerNpc candidate)
     {
-        bool busy = candidate.Current is not (AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting or AdventurerNpc.State.Gathering or AdventurerNpc.State.Strolling)
-            || GoesToBed(candidate)
-            || IsPreparedForOuting(candidate.Data)
-            || !guild.CanAccept(candidate.Data, partyMission)
-            || party.Count >= partyTarget;
-        if (busy) return "ocupado";
-        return HasFrictionWithParty(candidate.Data) ? "roce" : "acepta";
+        recruitReason = RecruitBusyReason(candidate);
+        if (recruitReason != null) return "ocupado";
+        return HasFrictionWithParty(candidate.Data)
+            ? (Guild.RivalJoins(rng) ? "acepta" : "roce")
+            : "acepta";
     }
 
     AdventurerNpc FrictionMember(Adventurer candidate) =>
@@ -280,7 +353,7 @@ public partial class GuildBootstrap
         recruiter.ApproachForRecruit(null);
         recruitOutcome = DecideRecruitOutcome(candidate);
         recruitTalk = Conversations.PickRecruit(RecruitKind(recruiter), recruitOutcome,
-            DisplayText.Of(recruiter.Data.Class), DisplayText.Of(candidate.Data.Class), rng);
+            DisplayText.Of(recruiter.Data.Class), DisplayText.Of(candidate.Data.Class), rng, recruitReason);
         recruitTalkData = new Dictionary<string, string>
         {
             ["mision"] = partyMission.Name,
@@ -304,6 +377,21 @@ public partial class GuildBootstrap
     {
         chasingRecruit = null;
         recruitChaseDeadline = 0f;
+        if (party.Count < partyTarget && partySizeBeforeOneMore > 0 && party.Count == partySizeBeforeOneMore)
+        {
+            partySizeBeforeOneMore = 0;
+            var leader = party[0];
+            if (!Guild.GoesAnyway(leader.Data))
+            {
+                ShowBubble(leader, RecruitNotTodayLine);
+                Log($"{leader.Data.Name} decide no salir hoy: nadie se sumó para «{partyMission.Name}»", actor: leader.Data);
+                for (int i = 0; i < party.Count; i++)
+                    party[i].SendToBed();
+                ResetPartyState();
+                return;
+            }
+            ShowBubble(leader, RecruitGoAnywayLine);
+        }
         partyStage = PartyFormStage.WalkingToSquare;
         recruiter.WaitAtSquare(partySquareCenter, partySquareBaseAngle);
     }
@@ -329,9 +417,14 @@ public partial class GuildBootstrap
         }
         pendingRecruit = null;
         if (recruitTalk == null)
-            ShowBubble(candidate, recruitOutcome == "acepta" ? RecruitAcceptLine : recruitOutcome == "roce" ? RecruitFrictionLine : RecruitBusyLine);
+            ShowBubble(candidate, recruitOutcome == "acepta" ? RecruitAcceptLine : recruitOutcome == "roce" ? RecruitFrictionLine : RecruitBusyLine(recruitReason));
         // The world may have changed during the talk (the party filled, the candidate got busy): the rules have the last word.
-        if (recruitOutcome == "acepta" && DecideRecruitOutcome(candidate) == "acepta") JoinParty(candidate, partyMission);
+        if (recruitOutcome == "acepta" && !RecruitBusy(candidate))
+        {
+            counterQueue.Remove(candidate);
+            candidate.Pending = AdventurerNpc.Order.None;
+            JoinParty(candidate, partyMission);
+        }
     }
 
     void SendPartyToCounter()
