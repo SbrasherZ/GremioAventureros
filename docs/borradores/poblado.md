@@ -18,11 +18,16 @@ Boceto: `poblado_boceto.png` (boceto 4). Referencia: ciudades isekai vistas desd
 - El Jefe puede **construir sobre una parcela y venderla hecha**: valor de la parcela + materiales + 30 % de ganancia; el margen cambia según sea barrio pobre o noble.
 - Los jugadores pueden **vender** su parcela con la casa, o **alquilarla** mientras viajan a otras ciudades.
 
-## Parcelas del gremio (las decide el Jefe)
-El Jefe elige qué parcelas son del gremio y qué hace en ellas; no vienen fijas en el mapa.
+## Mapa de la ciudad y solares del gremio (autor, 2026-11-21; reemplaza «parcelas del gremio»)
+- La mesa del Jefe tiene una pestaña **Parcelas** con un mapa 2D interactivo: es el único menú de parcelas (se quita el menú del cartel). Al hacer clic en una parcela se ve su dueño y quién vive ahí, se cambia entre casa y tienda, se tocan los precios y se manda construir para vender hecha. El mapa dice cuánta madera y piedra hace falta, y en el barrio noble hace falta más que en el medio y el borde.
+- Los edificios del gremio no ocupan parcelas: van en **solares fijos** sobre la explanada de piedra (del terreno del gremio, de 56 × 56 m, al radio de 46 m), entre avenidas, y se eligen desde el mapa. Feria y campo de entrenamiento piden pocos materiales; el templo, muchos y de más tipos.
+- Plan de encargos: 1) mapa con parcelas y cambio de uso; 2) solares y sus edificios en 3D; 3) el Jefe construye en una parcela para venderla; 4) qué hace cada edificio, uno por encargo.
+
+Lo de abajo es la lista vieja de usos, que ahora va a los solares:
 - **Parque**: da un bono al gremio.
 - **Feria**: puestos chicos que la gente alquila para vender; el mercader atiende en persona o deja un vendedor NPC.
-- Faltan más opciones (propuestas de la sesión: arena de torneos, establo y carretas, posada u hotel, mercado techado, templo o enfermería, cuartel de guardia, cementerio y muro de caídos, almacén o granero, fuente o pozo).
+- **Templo** (autor, 2026-11-20): el Jefe puede dedicar una parcela del gremio a un templo. Ahí se reasignan estadísticas, se lava la Marca, se compra agua bendita y se bendicen las velas del muro de caídos. Aún no está construido.
+- Faltan más opciones (propuestas de la sesión: arena de torneos, establo y carretas, posada u hotel, mercado techado, enfermería, cuartel de guardia, cementerio y muro de caídos, almacén o granero, fuente o pozo).
 
 ## Otras
 - **Buzón** para mensajes privados entre ciudades, en las casas y en el gremio.

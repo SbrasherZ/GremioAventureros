@@ -72,3 +72,6 @@ Con eso, el fondo común es una consecuencia natural: la sustancia es una, lo qu
 - Por eso existen guerreros que potencian su cuerpo con maná: lo terminan desbloqueando de una manera u otra.
 - Sin definir: qué requisitos hacen falta para manifestarlo, y si el guerrero que usa maná se resuelve con requisitos o como una clase más (como el Duelista de dos armas).
 - Esto pesa sobre las opciones de arriba: el origen de la magia de un monstruo ya no es "recibirla" de algo, sino poder manifestar el maná que ya tiene. Revisar la decisión A con esto.
+
+## Decidido el 2026-11-21
+Las opciones A, B y C y las dudas 1 a 5 de arriba quedaron cerradas; el texto completo está en `DECISIONES.md` (fila del 2026-11-21 sobre magia). Resumen: cada familia manifiesta el maná a su manera (A, mezcla por familia); la oscuridad enferma más a los nativos (B2); se aprende por maestro y la observación queda a futuro (C2); demonios y no-muertos no usan luz; la Ventana es solo del invocado; los enemigos respetan el techo por tier; el silencio corta el hechizo y bloquea otros mientras dura; el guerrero con maná se resuelve con pasivas y clases ocultas.

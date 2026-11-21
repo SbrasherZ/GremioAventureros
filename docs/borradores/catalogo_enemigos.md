@@ -613,3 +613,11 @@ Ejemplos:
 - **Mezcla de familias, como los tipos de Pokémon:** una criatura puede tener dos familias y recibe las pasivas de las dos, así que tiene más pasivas que una de una sola familia. Ejemplos del autor: goblin zombi (humanoide + no-muerto), demonio no-muerto, dragón no-muerto, dragón demonio, lobo feérico (bestia + feérico, un lobo con poderes de la naturaleza). Implica que **cada familia da pasivas propias**: falta escribirlas.
 - **Dríadas:** feérico + plantoide.
 - **Armaduras vivientes:** constructos.
+
+---
+
+## 7. Criaturas míticas (2026-11-21, por detallar)
+Pedido del autor: sumar vampiros, hombres lobo y más criaturas míticas, con poco lore; por ahora solo enemigos de mazmorra.
+- **Vampiros**, en tres grados: recién convertido (algunos poderes), vampiro pleno y **líder de clan** (no es el Rey Demonio). Viven en Ascuria como clan. Familia propuesta: No-muertos, con etiqueta de Demonios. Débiles a la plata y la luz.
+- **Hombres lobo**: individuales y salvajes. Familia propuesta: Bestias, con etiqueta de Humanoides. Débiles a la plata.
+- **Otras criaturas míticas (aprobadas el 2026-11-21)**: grifo, quimera y mantícora (Bestias); minotauro (Humanoides); sirena (Feéricos, en Ondar) y banshee; basilisco, hidra y guiverno (Dragones); moho devorador y mímico del abismo (Aberraciones). Falta el perfil de pelea y los recursos de cada una.
