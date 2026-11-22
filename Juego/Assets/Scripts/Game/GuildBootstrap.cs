@@ -219,7 +219,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
         // Loaded before summoning, so the capacity check counts the adventurers who came back.
         Repository ??= new FileSaveRepository(Path.Combine(Application.persistentDataPath, "save.json"));
-        ChatSource ??= new SimulatedChat();
+        ChatSource ??= CreateDefaultChatSource();
         narrative = LoadNarrative();
         LoadConversations();
         narrator = new Narrator(narrative);
@@ -445,7 +445,11 @@ public partial class GuildBootstrap : MonoBehaviour
         catch (System.Exception e) { Debug.LogWarning($"Could not save the game: {e.Message}"); }
     }
 
-    void OnApplicationQuit() => Save();
+    void OnApplicationQuit()
+    {
+        Save();
+        DisposeTwitchChat();
+    }
 
     // Starts over in place: the scene stays; the guild, its NPCs and its buildings go, and the hall is built anew in another style.
     void NewGame()
@@ -1755,6 +1759,7 @@ public partial class GuildBootstrap : MonoBehaviour
         DrawLogToasts();
         DrawBottomHint();
         DrawChatPanel();
+        DrawTwitchReplyFeed();
         DrawReturnSummary();
         DrawDestinationMap();
         DrawPartyNote();

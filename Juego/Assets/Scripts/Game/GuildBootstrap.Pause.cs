@@ -1,4 +1,5 @@
 using System.Globalization;
+using AdventurersGuild.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -9,10 +10,11 @@ public partial class GuildBootstrap
     const float PauseMainHeight = 345f;
     const float PauseControlsHeight = 540f;
     const float PauseTutorialHeight = 260f;
-    const float PauseOptionsHeight = 330f;
+    const float PauseOptionsHeight = 470f;
     const float PauseConfirmHeight = 185f;
     const float PauseButtonHeight = 34f;
     const int PauseGuiDepth = -100; // above regular HUD (0) and below LoadingScreen (-1000)
+    const int TwitchChannelFieldMaxLength = 80;
 
     enum PausePage { Main, Controls, Tutorial, Options, ConfirmNewGame }
 
@@ -112,6 +114,8 @@ public partial class GuildBootstrap
     int tutorialPage;
     float savedTimeScale = 1f;
     Vector2 controlsScroll;
+    string twitchChannelInput;
+    bool twitchChannelInputLoaded;
 
     static Texture2D pauseBackdropTex, pauseBoxTex;
     GUIStyle pauseBoxStyle, pauseTitleStyle, pauseHeadingStyle, pauseBodyStyle;
@@ -119,6 +123,7 @@ public partial class GuildBootstrap
 
     void OnDestroy()
     {
+        DisposeTwitchChat();
         if (showPause) ClosePauseMenu();
         Paused = false;
     }
@@ -157,6 +162,7 @@ public partial class GuildBootstrap
         CloseCounterModeImmediate();
         pausePage = PausePage.Main;
         tutorialPage = 0;
+        SyncTwitchChannelInput();
         Paused = true;
         savedTimeScale = Time.timeScale;
         Time.timeScale = 0f;
@@ -367,8 +373,51 @@ public partial class GuildBootstrap
         GUILayout.Space(Mathf.Round(4f * s));
         GUILayout.Label("El tamaño del HUD se podrá cambiar más adelante.", UiTheme.WindowSmall);
 
+        GUILayout.Space(Mathf.Round(10f * s));
+        GUILayout.Label("Chat de Twitch", UiTheme.WindowText);
+        GUILayout.Space(Mathf.Round(4f * s));
+
+        if (!twitchChannelInputLoaded) SyncTwitchChannelInput();
+        twitchChannelInput = GUILayout.TextField(twitchChannelInput ?? "", TwitchChannelFieldMaxLength, UiTheme.Window, GUILayout.Height(btnH));
+
+        GUILayout.Space(Mathf.Round(4f * s));
+        string normalizedChannel = TwitchIrc.NormalizeChannel(twitchChannelInput);
+        bool canConnect = normalizedChannel != null;
+        bool canDisconnect = ChatSource is TwitchChat || !string.IsNullOrEmpty(GameSettings.TwitchChannel);
+
+        GUILayout.BeginHorizontal();
+        GUI.enabled = canConnect;
+        if (GUILayout.Button("Conectar", canConnect ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Height(btnH)))
+            ConnectTwitchChat(normalizedChannel);
+        GUI.enabled = canDisconnect;
+        if (GUILayout.Button("Desconectar", canDisconnect ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Height(btnH)))
+            DisconnectTwitchChat();
+        GUI.enabled = true;
+        GUILayout.EndHorizontal();
+
+        GUILayout.Space(Mathf.Round(4f * s));
+        GUILayout.Label(TwitchStatusLine(), UiTheme.WindowSmall);
+
         GUILayout.FlexibleSpace();
         if (GUILayout.Button("Volver", UiTheme.Button, GUILayout.Height(btnH))) pausePage = PausePage.Main;
+    }
+
+    void SyncTwitchChannelInput()
+    {
+        twitchChannelInput = ChatSource is TwitchChat active ? active.Channel : GameSettings.TwitchChannel;
+        twitchChannelInputLoaded = true;
+    }
+
+    static string TwitchStatusLine()
+    {
+        if (!(ChatSource is TwitchChat twitch)) return "Desconectado";
+        return twitch.Status switch
+        {
+            TwitchStatus.Connected => $"Conectado a #{twitch.Channel}",
+            TwitchStatus.Connecting => "Conectando...",
+            TwitchStatus.Error => string.IsNullOrEmpty(twitch.LastError) ? "Error" : $"Error: {twitch.LastError}",
+            _ => "Desconectado",
+        };
     }
 
     void DrawPauseConfirmNewGame()

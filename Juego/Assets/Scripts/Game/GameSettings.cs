@@ -1,13 +1,15 @@
+using AdventurersGuild.Core;
 using UnityEngine;
 
 /// <summary>
-/// Player-configurable audio and input settings persisted in PlayerPrefs.
+/// Player-configurable audio, input and Twitch chat settings persisted in PlayerPrefs.
 /// </summary>
 public static class GameSettings
 {
     public const string VolumeKey = "gremio.volume";
     public const string SensitivityKey = "gremio.sensibilidad";
     public const string StyleKey = "gremio.estilo";
+    public const string TwitchChannelKey = "gremio.twitch";
 
     public const float DefaultVolume = 1f;
     public const float MinVolume = 0f;
@@ -56,6 +58,18 @@ public static class GameSettings
                 PlayerPrefs.Save();
             }
             UiTheme.Rebuild();
+        }
+    }
+
+    public static string TwitchChannel
+    {
+        get => TwitchIrc.NormalizeChannel(PlayerPrefs.GetString(TwitchChannelKey, "")) ?? "";
+        set
+        {
+            string normalized = TwitchIrc.NormalizeChannel(value) ?? "";
+            if (PlayerPrefs.HasKey(TwitchChannelKey) && PlayerPrefs.GetString(TwitchChannelKey, "") == normalized) return;
+            PlayerPrefs.SetString(TwitchChannelKey, normalized);
+            PlayerPrefs.Save();
         }
     }
 

@@ -11,18 +11,67 @@ using State = AdventurerNpc.State;
 // No command to buy at the display cases: supplies do nothing for a viewer until crafting and needs exist.
 public partial class GuildBootstrap
 {
-    // Where the chat comes from; Start puts the simulated one if nobody set another. The real stream chat plugs in here.
+    // Where the chat comes from; Start picks Twitch when a channel is saved, else the simulated one.
     public static IChatSource ChatSource;
     const float CommandCooldown = 3f; // seconds between one viewer's commands; faster ones are ignored silently
     const float BalloonSeconds = 8f;
+    const float ReplySeconds = 15f;
+    const int MaxVisibleReplies = 4;
+    const float TwitchFeedMargin = 10f;
+    const float TwitchFeedWidth = 420f;
+    const float TwitchFeedHeight = 160f;
+    const float TwitchFeedToastOffset = 135f;
+    const float TwitchFeedBgAlpha = 0.45f;
+    const float TwitchFeedTextAlpha = 0.88f;
     public const int MaxPendingSummons = 5;
     const string GuildFull = "el gremio está lleno de aventureros del chat: el Jefe necesita construir más mesas";
     readonly Dictionary<string, float> lastCommand = new Dictionary<string, float>();
     readonly Dictionary<string, float> lastBalloon = new Dictionary<string, float>();
     readonly List<(string userId, string name, AdventurerClass type, string note)> pendingSummons = new List<(string, string, AdventurerClass, string)>();
+    readonly List<string> twitchVisibleReplies = new List<string>(MaxVisibleReplies);
+    static Texture2D twitchFeedBgTex;
+    GUIStyle twitchFeedStyle;
+    int twitchFeedStyleVersion = -1;
+
+    static IChatSource CreateDefaultChatSource()
+    {
+        if (Application.isBatchMode || GameObject.Find("Code-based tests runner") != null)
+            return new SimulatedChat();
+        string channel = GameSettings.TwitchChannel;
+        return string.IsNullOrEmpty(channel) ? (IChatSource)new SimulatedChat() : new TwitchChat(channel);
+    }
+
+    static void DisposeTwitchChat()
+    {
+        if (ChatSource is TwitchChat twitch)
+        {
+            twitch.Dispose();
+            ChatSource = null;
+        }
+    }
+
+    void ConnectTwitchChat(string rawInput)
+    {
+        string normalized = TwitchIrc.NormalizeChannel(rawInput);
+        if (normalized == null) return;
+        GameSettings.TwitchChannel = normalized;
+        twitchChannelInput = normalized;
+        DisposeTwitchChat();
+        chatOpen = false;
+        ChatSource = new TwitchChat(normalized);
+    }
+
+    void DisconnectTwitchChat()
+    {
+        DisposeTwitchChat();
+        GameSettings.TwitchChannel = "";
+        twitchChannelInput = "";
+        ChatSource = new SimulatedChat();
+    }
 
     void UpdateChat()
     {
+        if (ChatSource == null) return;
         while (ChatSource.TryRead(out var message)) OnChat(message.userId, message.userName, message.text);
         SummonPending();
     }
@@ -230,5 +279,53 @@ public partial class GuildBootstrap
         if ((enter || send) && chatInput.Trim() != "") chat.SendLine(chatInput);
         if (enter || send) chatInput = "";
         if (enter) e.Use();
+    }
+
+    void EnsureTwitchFeedStyle()
+    {
+        if (twitchFeedStyle != null && twitchFeedStyleVersion == UiTheme.Version) return;
+        twitchFeedStyleVersion = UiTheme.Version;
+        twitchFeedStyle = new GUIStyle(GUI.skin.label)
+        {
+            fontSize = UiTheme.SmallFontSize,
+            wordWrap = true,
+            richText = false,
+            padding = new RectOffset(6, 6, 2, 2),
+            margin = new RectOffset(0, 0, 2, 0),
+        };
+        twitchFeedStyle.normal.background = SolidTex(ref twitchFeedBgTex, new Color(0.04f, 0.05f, 0.08f, TwitchFeedBgAlpha));
+        var textColor = new Color(1f, 1f, 1f, TwitchFeedTextAlpha);
+        twitchFeedStyle.normal.textColor = textColor;
+        twitchFeedStyle.hover.textColor = textColor;
+        twitchFeedStyle.active.textColor = textColor;
+        twitchFeedStyle.focused.textColor = textColor;
+    }
+
+    void DrawTwitchReplyFeed()
+    {
+        if (showPause || !(ChatSource is TwitchChat twitch)) return;
+        var replies = twitch.RecentReplies;
+        if (replies.Count == 0) return;
+
+        float now = Time.unscaledTime;
+        int start = Mathf.Max(0, replies.Count - MaxVisibleReplies);
+        twitchVisibleReplies.Clear();
+        for (int i = start; i < replies.Count; i++)
+        {
+            if (now - replies[i].time < ReplySeconds)
+                twitchVisibleReplies.Add(replies[i].text);
+        }
+        if (twitchVisibleReplies.Count == 0) return;
+
+        EnsureTwitchFeedStyle();
+        float s = UiTheme.Scale;
+        float width = Mathf.Min(TwitchFeedWidth * s, Screen.width * 0.42f);
+        float height = Mathf.Round(TwitchFeedHeight * s);
+        float bottomOffset = TwitchFeedMargin + (logToasts.Count > 0 ? Mathf.Round(TwitchFeedToastOffset * s) : 0f);
+        GUILayout.BeginArea(new Rect(TwitchFeedMargin, Screen.height - height - bottomOffset, width, height));
+        GUILayout.FlexibleSpace();
+        foreach (string line in twitchVisibleReplies)
+            GUILayout.Label(line, twitchFeedStyle);
+        GUILayout.EndArea();
     }
 }
