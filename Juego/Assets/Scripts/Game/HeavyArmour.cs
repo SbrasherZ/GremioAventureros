@@ -52,6 +52,18 @@ public sealed class HeavyArmour : MonoBehaviour
     const int RimBins = 120; // rim sampled every 3 deg of azimuth around the neck axis
     const int RimTopDeg = 80, RimBottomDeg = -85; // scanned from the crown down in 1 deg steps: the first miss is the rim, not a bevor under it
     const int RimBisect = 8; // halvings of the last 1 deg step
+    // Hair resting on the plates: spheres laid just inside the outer surface of these pieces, for HairSpring to collide with.
+    static readonly string[] HairPlatePieces = { HairSettlePiece, "hombreras" };
+    const string HairSettlePiece = "peto_placas"; // the hair settles on the torso alone (see LayHairOnPlates)
+    const float HairPlateRadius = 0.05f; // sphere radius (m); centred this far inside the surface
+    const float HairPlateGap = 0.015f; // hair joints rest this far off the plate (m); the per-lock hitRadius (up to 3 cm) is not added
+    const float HairPlateTop = 0.03f; // first row this far above the Neck joint (m): the gorget's top
+    const float HairPlateStep = 0.06f; // rows every 6 cm down the back...
+    const int HairPlateRows = 9; // ...to the middle of the back
+    const int HairPlateBearings = 12; // around the body, every 30 deg
+    const float HairPlateReach = 0.4f; // rays start this far out from the neck axis (m)
+    const int HairSettleSteps = 90; // 3 s at 30 Hz: the hair comes to rest on the plates at Equip
+    const float HairSettleDt = 1f / 30f;
 
     // 7 (main, trim) sRGB colour pairs copied from herramientas/blender/armadura_tela.py PALETTE.
     static readonly (Color Main, Color Trim)[] Palette =
@@ -96,6 +108,7 @@ public sealed class HeavyArmour : MonoBehaviour
         var capsules = BuildThighColliders();
         var spheres = BuildFaldarColliderPair();
         SkinnedMeshRenderer helmet = null;
+        var plates = new List<(SkinnedMeshRenderer smr, bool settle)>();
 
         for (int i = 0; i < PieceNames.Length; i++)
         {
@@ -135,6 +148,7 @@ public sealed class HeavyArmour : MonoBehaviour
                 ApplyClothTint(smr, mainTint, trimTint);
                 renderers.Add(smr);
                 if (piece == HelmetPiece) helmet = smr;
+                if (Array.IndexOf(HairPlatePieces, piece) >= 0) plates.Add((smr, piece == HairSettlePiece));
 
                 if (isClothPiece)
                 {
@@ -147,6 +161,7 @@ public sealed class HeavyArmour : MonoBehaviour
         }
 
         if (helmet != null) TuckHair(helmet);
+        LayHairOnPlates(plates);
         SyncShapes();
         ResetCloth();
     }
@@ -233,6 +248,65 @@ public sealed class HeavyArmour : MonoBehaviour
         DestroyNow(shell);
         if (tuckedHair != null) DestroyNow(tuckedHair);
         hair.sharedMesh = tuckedHair = mesh;
+    }
+
+    // The hair collides with the plates, not only the bare body: rays from outside toward the neck axis find the outer surface
+    // of the gorget, backplate and pauldrons; a sphere just inside each hit follows the bone that plate vertex follows. Then
+    // the hair settles onto them and keeps that as its rest pose (HairSpring.Settle).
+    // shortcut: done at Equip, like TuckHair; a later SetHair gets a spring without these spheres (equip again).
+    void LayHairOnPlates(List<(SkinnedMeshRenderer smr, bool settle)> plates)
+    {
+        var spring = body.HairRenderer != null ? body.HairRenderer.GetComponent<HairSpring>() : null;
+        var neck = body.Bone("Neck");
+        plates.RemoveAll(p => p.smr.sharedMesh == null); // shells[i] is plates[i]
+        if (spring == null || neck == null || plates.Count == 0) return;
+
+        var shells = new List<(MeshCollider col, int[] tris, BoneWeight[] weights, Transform[] bones)>();
+        foreach (var (smr, _) in plates)
+        {
+            var baked = new Mesh();
+            smr.BakeMesh(baked, true);
+            var go = new GameObject("PlateShell") { layer = IgnoreRaycastLayer };
+            go.transform.SetPositionAndRotation(smr.transform.position, smr.transform.rotation);
+            var col = go.AddComponent<MeshCollider>();
+            col.sharedMesh = baked;
+            shells.Add((col, baked.triangles, smr.sharedMesh.boneWeights, smr.bones));
+        }
+        Physics.SyncTransforms();
+
+        Vector3 up = body.transform.up, front = body.transform.forward;
+        var spheres = new List<(Transform bone, Vector3 centre, float radius)>();
+        var torso = new List<(Transform bone, Vector3 centre, float radius)>();
+        for (int r = 0; r < HairPlateRows; r++)
+            for (int b = 0; b < HairPlateBearings; b++)
+            {
+                Vector3 outward = Quaternion.AngleAxis(360f * b / HairPlateBearings, up) * front;
+                var ray = new Ray(neck.position + up * (HairPlateTop - r * HairPlateStep) + outward * HairPlateReach, -outward);
+                RaycastHit best = default;
+                int bestShell = -1;
+                for (int s = 0; s < shells.Count; s++)
+                    if (shells[s].col.Raycast(ray, out var hit, HairPlateReach) && (bestShell < 0 || hit.distance < best.distance))
+                    {
+                        best = hit;
+                        bestShell = s;
+                    }
+                if (bestShell < 0) continue;
+                var shell = shells[bestShell];
+                int vertex = shell.tris[best.triangleIndex * 3];
+                var bone = vertex < shell.weights.Length ? shell.bones[shell.weights[vertex].boneIndex0] : neck; // boneIndex0 weighs most
+                spheres.Add((bone, best.point - outward * HairPlateRadius, HairPlateRadius + HairPlateGap));
+                if (plates[bestShell].settle) torso.Add(spheres[spheres.Count - 1]);
+            }
+        foreach (var shell in shells)
+        {
+            DestroyNow(shell.col.sharedMesh);
+            DestroyNow(shell.col.gameObject);
+        }
+        // Settled on the torso only: Equip runs in the T pose, and hair draped over raised pauldrons kept that flare as its rest
+        // once the arms came down. The pauldron spheres join for the live simulation.
+        spring.SetExtraColliders(torso);
+        spring.Settle(HairSettleSteps, HairSettleDt);
+        spring.SetExtraColliders(spheres);
     }
 
     // The helmet's lower rim by azimuth around the neck axis (inner side): horizontal radius and height from the skull centre.

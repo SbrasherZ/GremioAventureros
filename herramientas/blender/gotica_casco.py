@@ -597,6 +597,72 @@ def squash_report(hair, helmet, rig):
     tuck_hair(hair, helmet, rig)
     moved = sum(1 for v, b in zip(hair.data.vertices, before) if (v.co - b).length > 1e-6)
     print("hair %s: %d of %d verts squashed inside" % (hair.name, moved, len(before)))
+    before = [v.co.copy() for v in hair.data.vertices]
+    drape_hair(hair, bpy.data.objects[PETO], rig)
+    moved = [(v.co - b).length for v, b in zip(hair.data.vertices, before) if (v.co - b).length > 1e-6]
+    print("hair %s: %d verts draped over the peto (up to %.3f m)" % (hair.name, len(moved), max(moved, default=0)))
+
+
+PETO = "gotica_peto_m"
+DRAPE_BINS = 72         # every 5 deg around the neck axis
+DRAPE_DZ = 0.01         # rows every 1 cm...
+DRAPE_TOP = 0.06        # ...from this far above the Neck joint (m)...
+DRAPE_ROWS = 60         # ...down to the waist
+DRAPE_K = 1.5           # hair this far above a plate's edge must clear it by (edge radius - K x height): it falls over it
+DRAPE_MARGIN = 0.008    # hair lies this far out over the plate (m)
+DRAPE_SOFT = 0.008      # soft clamp width (m), as TUCK_SOFT
+
+
+def drape_hair(hair, plate, rig):
+    """Hair lying on the plate instead of through it (sheets only: the hair here has no bones). Rays from outside toward the
+    vertical axis through Neck give the plate's outer radius by height and azimuth; each row also keeps what a lower edge
+    demands (minus DRAPE_K per metre above it), so hair passes over the gorget's edge gradually. Hair inside that is
+    pushed out horizontally (soft). Unity does it with physics instead: HeavyArmour.LayHairOnPlates + HairSpring.Settle.
+    shortcut: peto only, a convex shell; the pauldrons have a gap by the neck that this envelope would fill (Unity covers them)."""
+    o = rig.data.bones["Neck"].head_local
+    bvh = ab.tree(plate)
+    z0 = o.z + DRAPE_TOP
+    out = [Vector((math.cos(2 * math.pi * k / DRAPE_BINS), math.sin(2 * math.pi * k / DRAPE_BINS), 0)) for k in range(DRAPE_BINS)]
+    env = [[0.0] * DRAPE_BINS for _ in range(DRAPE_ROWS)]
+    for j in reversed(range(DRAPE_ROWS)):           # from the bottom up: a row carries the edges below it
+        c = Vector((o.x, o.y, z0 - j * DRAPE_DZ))
+        for k, d in enumerate(out):
+            hit = bvh.ray_cast(c + d * 0.5, -d, 0.5)
+            r = 0.5 - hit[3] if hit[0] is not None else 0.0
+            below = env[j + 1][k] - DRAPE_K * DRAPE_DZ if j + 1 < DRAPE_ROWS else 0.0
+            env[j][k] = max(r, below)
+    # a rolled rim (5 mm) falls between 1 cm rows and showed through the hair as a light line: keep the neighbours' max
+    env = [[max(env[jj][kk % DRAPE_BINS] for jj in range(max(0, j - 1), min(DRAPE_ROWS, j + 2)) for kk in (k - 1, k, k + 1))
+            for k in range(DRAPE_BINS)] for j in range(DRAPE_ROWS)]
+
+    def envelope(z, a):
+        y = (z0 - z) / DRAPE_DZ
+        lift = 0.0
+        if y < 0:                                   # above the top row: what the top row demands, fading
+            lift, y = -y * DRAPE_DZ * DRAPE_K, 0.0
+        if y > DRAPE_ROWS - 1:
+            return 0.0
+        x = (a / (2 * math.pi)) % 1.0 * DRAPE_BINS
+        j, k = int(y), int(x)
+        fy, fx = y - j, x - k
+        j1, k1 = min(j + 1, DRAPE_ROWS - 1), (k + 1) % DRAPE_BINS
+        k %= DRAPE_BINS
+        top = env[j][k] + (env[j][k1] - env[j][k]) * fx
+        bot = env[j1][k] + (env[j1][k1] - env[j1][k]) * fx
+        return top + (bot - top) * fy - lift
+
+    mw, mi = hair.matrix_world, hair.matrix_world.inverted()
+    for v in hair.data.vertices:
+        p = mw @ v.co
+        hv = Vector((p.x - o.x, p.y - o.y, 0))
+        rho = hv.length
+        e = envelope(p.z, math.atan2(hv.y, hv.x))
+        if e <= 0 or rho < 1e-6:
+            continue
+        floor = e + DRAPE_MARGIN
+        x = floor + DRAPE_SOFT - rho
+        if x > 0:
+            v.co = mi @ (p + hv * ((floor + DRAPE_SOFT * math.exp(-x / DRAPE_SOFT)) / rho - 1))
 
 
 # ------------------------------------------------------------------ sheets

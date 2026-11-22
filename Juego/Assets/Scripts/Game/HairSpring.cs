@@ -88,6 +88,7 @@ public sealed class HairSpring : MonoBehaviour
         public Transform bone;
         public Vector3 localOffset;
         public float radius;
+        public bool exact; // radius already counts the hair's thickness (armour spheres): no hitRadius on top
     }
 
     GroupData[] groups;
@@ -95,6 +96,7 @@ public sealed class HairSpring : MonoBehaviour
     JointData[] joints;
     Dictionary<Transform, HairZone> rootZones;
     SphereColliderData[] colliders;
+    int bodyColliderCount; // the first ones are the body's; SetExtraColliders appends after them
     Vector3[] colliderCenters;
 
     Renderer hairRenderer;
@@ -133,6 +135,7 @@ public sealed class HairSpring : MonoBehaviour
             colliders = Array.Empty<SphereColliderData>();
 
         colliderCenters = colliders.Length > 0 ? new Vector3[colliders.Length] : Array.Empty<Vector3>();
+        bodyColliderCount = colliders.Length;
 
         initialized = joints.Length > 0;
         ResetPose();
@@ -184,6 +187,33 @@ public sealed class HairSpring : MonoBehaviour
     }
 
     public int PinnedCount { get; private set; }
+
+    // Extra spheres (world centre at the current pose, each following its bone), e.g. armour plates measured by HeavyArmour;
+    // a new call replaces the previous extras, the body's own spheres stay.
+    public void SetExtraColliders(IReadOnlyList<(Transform bone, Vector3 centre, float radius)> extra)
+    {
+        if (colliders == null) return;
+        var list = new List<SphereColliderData>(colliders);
+        list.RemoveRange(bodyColliderCount, list.Count - bodyColliderCount);
+        foreach (var (bone, centre, radius) in extra)
+            if (bone != null) list.Add(new SphereColliderData { bone = bone, localOffset = bone.InverseTransformPoint(centre), radius = radius, exact = true });
+        colliders = list.ToArray();
+        colliderCenters = new Vector3[colliders.Length];
+    }
+
+    // Lets the hair fall onto what it rests on (armour spheres) and keeps that as its rest pose: unsimulated (far, low
+    // graphics) it stays there, and the stiffness pulls toward it instead of back through the plates. Pinned joints keep theirs.
+    // shortcut: settled in the pose at the call (Equip: rest pose); a later SetZoneScales keeps the old drape.
+    public void Settle(int steps, float dt)
+    {
+        if (!initialized) return;
+        ResetPose();
+        for (int s = 0; s < steps; s++) Simulate(dt);
+        for (int i = 0; i < joints.Length; i++)
+            if (joints[i].transform != null && (pinned == null || !pinned[i]))
+                joints[i].initialLocalRotation = joints[i].transform.localRotation;
+        ResetPose();
+    }
 
     public void ResetPose()
     {
@@ -243,7 +273,7 @@ public sealed class HairSpring : MonoBehaviour
             for (int c = 0; c < colliders.Length; c++)
             {
                 if (colliders[c].bone == null) continue;
-                float combinedRadius = colliders[c].radius + group.hitRadius;
+                float combinedRadius = colliders[c].radius + (colliders[c].exact ? 0f : group.hitRadius);
                 Vector3 diff = nextTail - colliderCenters[c];
                 float sqrDist = diff.sqrMagnitude;
                 if (sqrDist < combinedRadius * combinedRadius)

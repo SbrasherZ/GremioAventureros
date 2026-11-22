@@ -69,6 +69,22 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void SettlesOutOfAPlateSphereAndKeepsThatAsRest()
+        {
+            var plate = new GameObject("Plate");
+            plate.transform.SetParent(head.transform, false);
+            Vector3 centre = tip.position + new Vector3(0.02f, 0f, 0f);
+            const float radius = 0.05f;
+            spring.SetExtraColliders(new[] { (plate.transform, centre, radius) });
+
+            spring.Settle(90, 1f / 30f);
+            Assert.Greater(Vector3.Distance(tip.position, centre), radius - 0.005f);
+
+            spring.ResetPose();
+            Assert.Greater(Vector3.Distance(tip.position, centre), radius - 0.005f, "the settled drape is the new rest");
+        }
+
+        [Test]
         public void PinnedJointHoldsRestWhileTheOthersSwing()
         {
             spring.PinJoints(p => p == root.position);
