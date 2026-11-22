@@ -7,12 +7,15 @@ using UnityEngine.InputSystem;
 public partial class GuildBootstrap
 {
     const float PauseWindowWidth = 500f;
+    const float PauseOptionsWidth = 580f;
     const float PauseMainHeight = 345f;
     const float PauseControlsHeight = 540f;
     const float PauseTutorialHeight = 260f;
-    const float PauseOptionsHeight = 470f;
+    const float PauseOptionsHeight = 640f;
     const float PauseConfirmHeight = 185f;
     const float PauseButtonHeight = 34f;
+    const float OptionsOptionButtonHeight = 30f;
+    const float OptionsStepButtonWidth = 42f;
     const int PauseGuiDepth = -100; // above regular HUD (0) and below LoadingScreen (-1000)
     const int TwitchChannelFieldMaxLength = 80;
 
@@ -24,6 +27,56 @@ public partial class GuildBootstrap
         (UiStyle.Parchment, "Pergamino"),
         (UiStyle.Stone, "Piedra"),
         (UiStyle.Ledger, "Libro de cuentas"),
+    };
+
+    static readonly (FullScreenMode Mode, string Label)[] DisplayModeOptions =
+    {
+        (FullScreenMode.ExclusiveFullScreen, "Pantalla completa"),
+        (FullScreenMode.FullScreenWindow, "Ventana sin bordes"),
+        (FullScreenMode.Windowed, "Ventana"),
+    };
+
+    static readonly (GraphicsLevel Level, string Label)[] GraphicsLevelOptions =
+    {
+        (GraphicsLevel.Low, "Bajo"),
+        (GraphicsLevel.Medium, "Medio"),
+        (GraphicsLevel.High, "Alto"),
+    };
+
+    static readonly (SunShadowQuality Quality, string Label)[] SunShadowOptions =
+    {
+        (SunShadowQuality.Off, "No"),
+        (SunShadowQuality.Low, "Baja"),
+        (SunShadowQuality.Medium, "Media"),
+        (SunShadowQuality.High, "Alta"),
+    };
+
+    static readonly (PointLightShadowMode Mode, string Label)[] PointLightShadowOptions =
+    {
+        (PointLightShadowMode.Off, "No"),
+        (PointLightShadowMode.Nearest4, "4 cercanas"),
+        (PointLightShadowMode.AllNear, "Todas cercanas"),
+    };
+
+    static readonly (SsaoQuality Quality, string Label)[] SsaoOptions =
+    {
+        (SsaoQuality.Off, "No"),
+        (SsaoQuality.Low, "Bajo"),
+        (SsaoQuality.High, "Alto"),
+    };
+
+    static readonly (int Samples, string Label)[] MsaaOptions =
+    {
+        (GameSettings.MsaaOff, "No"),
+        (GameSettings.Msaa2x, "2x"),
+        (GameSettings.Msaa4x, "4x"),
+    };
+
+    static readonly (float Metres, string Label)[] FigureDistanceOptions =
+    {
+        (GameSettings.FigureDistanceLow, "40 m"),
+        (GameSettings.FigureDistanceMedium, "80 m"),
+        (GameSettings.FigureDistanceHigh, "120 m"),
     };
 
     struct ControlGroup
@@ -114,6 +167,7 @@ public partial class GuildBootstrap
     int tutorialPage;
     float savedTimeScale = 1f;
     Vector2 controlsScroll;
+    Vector2 optionsScroll;
     string twitchChannelInput;
     bool twitchChannelInputLoaded;
 
@@ -123,6 +177,8 @@ public partial class GuildBootstrap
 
     void OnDestroy()
     {
+        GameSettings.Changed -= OnGraphicsSettingsChanged;
+        if (cam) GraphicsApplier.ClearGuildCamera(cam.GetComponent<Camera>());
         DisposeTwitchChat();
         if (showPause) ClosePauseMenu();
         Paused = false;
@@ -214,7 +270,8 @@ public partial class GuildBootstrap
             PausePage.ConfirmNewGame => PauseConfirmHeight,
             _ => PauseMainHeight,
         };
-        float width = Mathf.Min(Mathf.Round(PauseWindowWidth * s), Screen.width - 40f);
+        float desiredWidth = pausePage == PausePage.Options ? PauseOptionsWidth : PauseWindowWidth;
+        float width = Mathf.Min(Mathf.Round(desiredWidth * s), Screen.width - 40f);
         float height = Mathf.Min(Mathf.Round(desiredHeight * s), Screen.height - 40f);
         var area = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
 
@@ -253,7 +310,11 @@ public partial class GuildBootstrap
             pausePage = PausePage.Tutorial;
         }
         GUILayout.Space(gap);
-        if (GUILayout.Button("Opciones", UiTheme.Button, GUILayout.Height(btnH))) pausePage = PausePage.Options;
+        if (GUILayout.Button("Opciones", UiTheme.Button, GUILayout.Height(btnH)))
+        {
+            optionsScroll = Vector2.zero;
+            pausePage = PausePage.Options;
+        }
         GUILayout.Space(gap);
         if (GUILayout.Button("Partida nueva", UiTheme.Button, GUILayout.Height(btnH))) pausePage = PausePage.ConfirmNewGame;
         GUILayout.Space(gap);
@@ -338,27 +399,233 @@ public partial class GuildBootstrap
     {
         float s = UiTheme.Scale;
         float btnH = Mathf.Round(PauseButtonHeight * s);
+        float optH = Mathf.Round(OptionsOptionButtonHeight * s);
+        float stepW = Mathf.Round(OptionsStepButtonWidth * s);
+        float sectionGap = Mathf.Round(10f * s);
+        float rowGap = Mathf.Round(6f * s);
+        float tightGap = Mathf.Round(3f * s);
         string accentHex = ColorUtility.ToHtmlStringRGB(UiTheme.AccentColor);
 
         GUILayout.Label("[ Opciones ]", UiTheme.WindowTitle);
-        GUILayout.Space(Mathf.Round(8f * s));
+        GUILayout.Space(Mathf.Round(6f * s));
+
+        optionsScroll = GUILayout.BeginScrollView(optionsScroll, GUILayout.ExpandHeight(true));
+
+        // --- Screen ---
+        DrawOptionsSectionHeading("Pantalla", accentHex);
+        GUILayout.Space(tightGap);
+
+        GUILayout.Label("Modo de pantalla", UiTheme.WindowText);
+        GUILayout.Space(tightGap);
+        FullScreenMode currentMode = GameSettings.DisplayMode;
+        GUILayout.BeginHorizontal();
+        foreach (var option in DisplayModeOptions)
+        {
+            string label = option.Mode == currentMode
+                ? $"<color=#{accentHex}>{option.Label}</color>"
+                : option.Label;
+            if (GUILayout.Button(label, UiTheme.Button, GUILayout.Height(optH)))
+                GameSettings.DisplayMode = option.Mode;
+        }
+        GUILayout.EndHorizontal();
+
+        GUILayout.Space(rowGap);
+        var resolutions = GameSettings.GetAvailableResolutions();
+        var currentRes = GameSettings.CurrentResolution;
+        int resIndex = resolutions.FindIndex(r => r.Equals(currentRes));
+        if (resIndex < 0 && resolutions.Count > 0) resIndex = 0;
+        GUILayout.Label("Resolución", UiTheme.WindowText);
+        GUILayout.Space(tightGap);
+        GUILayout.BeginHorizontal();
+        bool canStepRes = resolutions.Count > 1;
+        GUI.enabled = canStepRes;
+        if (GUILayout.Button("<", canStepRes ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Width(stepW), GUILayout.Height(optH)))
+        {
+            int next = (resIndex + 1) % resolutions.Count;
+            GameSettings.SetResolution(resolutions[next].Width, resolutions[next].Height);
+        }
+        GUI.enabled = true;
+        string resText = resolutions.Count > 0
+            ? $"{resolutions[resIndex]} ({resIndex + 1}/{resolutions.Count})"
+            : $"{Screen.width} × {Screen.height}";
+        GUILayout.Label(resText, UiTheme.WindowText, GUILayout.Height(optH), GUILayout.ExpandWidth(true));
+        GUI.enabled = canStepRes;
+        if (GUILayout.Button(">", canStepRes ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Width(stepW), GUILayout.Height(optH)))
+        {
+            int prev = (resIndex - 1 + resolutions.Count) % resolutions.Count;
+            GameSettings.SetResolution(resolutions[prev].Width, resolutions[prev].Height);
+        }
+        GUI.enabled = true;
+        GUILayout.EndHorizontal();
+
+        GUILayout.Space(rowGap);
+        DrawOptionsToggleRow("Sincronización vertical (VSync)", GameSettings.VSync, "Activada", "Desactivada", accentHex, optH,
+            value => GameSettings.VSync = value);
+
+        GUILayout.Space(rowGap);
+        float fov = GameSettings.FieldOfView;
+        GUILayout.Label($"Campo de visión (FOV): {Mathf.RoundToInt(fov)}°", UiTheme.WindowText);
+        float nextFov = Mathf.Round(GUILayout.HorizontalSlider(fov, GameSettings.MinFov, GameSettings.MaxFov));
+        if (!Mathf.Approximately(nextFov, fov)) GameSettings.FieldOfView = nextFov;
+
+        // --- Graphics preset ---
+        GUILayout.Space(sectionGap);
+        DrawOptionsSectionHeading("Gráficos", accentHex);
+        GUILayout.Space(tightGap);
+
+        GraphicsLevel currentLevel = GameSettings.GraphicsLevel;
+        GUILayout.BeginHorizontal();
+        foreach (var option in GraphicsLevelOptions)
+        {
+            string label = option.Level == currentLevel
+                ? $"<color=#{accentHex}>{option.Label}</color>"
+                : option.Label;
+            if (GUILayout.Button(label, UiTheme.Button, GUILayout.Height(optH)))
+                GameSettings.ApplyPreset(option.Level);
+        }
+        bool isCustom = currentLevel == GraphicsLevel.Custom;
+        string customLabel = isCustom
+            ? $"<color=#{accentHex}>Personalizado</color>"
+            : "Personalizado";
+        GUI.enabled = false;
+        GUILayout.Button(customLabel, isCustom ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Height(optH));
+        GUI.enabled = true;
+        GUILayout.EndHorizontal();
+
+        // --- Individual details ---
+        GUILayout.Space(sectionGap);
+        DrawOptionsSectionHeading("Detalles", accentHex);
+        GUILayout.Space(tightGap);
+
+        GUILayout.Label("Sombras del sol", UiTheme.WindowText);
+        GUILayout.Space(tightGap);
+        SunShadowQuality currentSunShadow = GameSettings.SunShadow;
+        GUILayout.BeginHorizontal();
+        foreach (var option in SunShadowOptions)
+        {
+            string label = option.Quality == currentSunShadow
+                ? $"<color=#{accentHex}>{option.Label}</color>"
+                : option.Label;
+            if (GUILayout.Button(label, UiTheme.Button, GUILayout.Height(optH)))
+                GameSettings.SunShadow = option.Quality;
+        }
+        GUILayout.EndHorizontal();
+
+        GUILayout.Space(rowGap);
+        float shadowDist = GameSettings.ShadowDistance;
+        GUILayout.Label($"Distancia de sombras: {Mathf.RoundToInt(shadowDist)} m", UiTheme.WindowText);
+        float nextShadowDist = Mathf.Round(GUILayout.HorizontalSlider(shadowDist, GameSettings.MinShadowDistance, GameSettings.MaxShadowDistance) / GameSettings.ShadowDistanceStep) * GameSettings.ShadowDistanceStep;
+        if (!Mathf.Approximately(nextShadowDist, shadowDist)) GameSettings.ShadowDistance = nextShadowDist;
+
+        GUILayout.Space(rowGap);
+        DrawOptionsToggleRow("Sombras suaves", GameSettings.SoftShadows, "Activadas", "Desactivadas", accentHex, optH,
+            value => GameSettings.SoftShadows = value);
+
+        GUILayout.Space(rowGap);
+        GUILayout.Label("Sombras de faroles y luces cercanas", UiTheme.WindowText);
+        GUILayout.Space(tightGap);
+        PointLightShadowMode currentLampShadow = GameSettings.PointLightShadows;
+        GUILayout.BeginHorizontal();
+        foreach (var option in PointLightShadowOptions)
+        {
+            string label = option.Mode == currentLampShadow
+                ? $"<color=#{accentHex}>{option.Label}</color>"
+                : option.Label;
+            if (GUILayout.Button(label, UiTheme.Button, GUILayout.Height(optH)))
+                GameSettings.PointLightShadows = option.Mode;
+        }
+        GUILayout.EndHorizontal();
+
+        GUILayout.Space(rowGap);
+        GUILayout.Label("Oclusión ambiental (SSAO)", UiTheme.WindowText);
+        GUILayout.Space(tightGap);
+        SsaoQuality currentSsao = GameSettings.Ssao;
+        GUILayout.BeginHorizontal();
+        foreach (var option in SsaoOptions)
+        {
+            string label = option.Quality == currentSsao
+                ? $"<color=#{accentHex}>{option.Label}</color>"
+                : option.Label;
+            if (GUILayout.Button(label, UiTheme.Button, GUILayout.Height(optH)))
+                GameSettings.Ssao = option.Quality;
+        }
+        GUILayout.EndHorizontal();
+
+        GUILayout.Space(rowGap);
+        DrawOptionsToggleRow("Bloom", GameSettings.Bloom, "Activado", "Desactivado", accentHex, optH,
+            value => GameSettings.Bloom = value);
+
+        GUILayout.Space(rowGap);
+        DrawOptionsToggleRow("Viñeta y corrección de color", GameSettings.VignetteAndColorGrading, "Activado", "Desactivado", accentHex, optH,
+            value => GameSettings.VignetteAndColorGrading = value);
+
+        GUILayout.Space(rowGap);
+        GUILayout.Label("Antialiasing (MSAA)", UiTheme.WindowText);
+        GUILayout.Space(tightGap);
+        int currentMsaa = GameSettings.MsaaSamples;
+        GUILayout.BeginHorizontal();
+        foreach (var option in MsaaOptions)
+        {
+            string label = option.Samples == currentMsaa
+                ? $"<color=#{accentHex}>{option.Label}</color>"
+                : option.Label;
+            if (GUILayout.Button(label, UiTheme.Button, GUILayout.Height(optH)))
+                GameSettings.MsaaSamples = option.Samples;
+        }
+        GUILayout.EndHorizontal();
+
+        GUILayout.Space(rowGap);
+        GUILayout.Label("Distancia de personajes", UiTheme.WindowText);
+        GUILayout.Space(tightGap);
+        float currentFigDist = GameSettings.FigureDistance;
+        GUILayout.BeginHorizontal();
+        foreach (var option in FigureDistanceOptions)
+        {
+            string label = Mathf.Approximately(option.Metres, currentFigDist)
+                ? $"<color=#{accentHex}>{option.Label}</color>"
+                : option.Label;
+            if (GUILayout.Button(label, UiTheme.Button, GUILayout.Height(optH)))
+                GameSettings.FigureDistance = option.Metres;
+        }
+        GUILayout.EndHorizontal();
+
+        GUILayout.Space(rowGap);
+        float hairDist = GameSettings.HairPhysicsDistance;
+        string hairDistLabel = hairDist <= 0f
+            ? "Física del pelo: Desactivada"
+            : $"Física del pelo: {Mathf.RoundToInt(hairDist)} m";
+        GUILayout.Label(hairDistLabel, UiTheme.WindowText);
+        float nextHairDist = Mathf.Round(GUILayout.HorizontalSlider(hairDist, GameSettings.MinHairDistance, GameSettings.MaxHairDistance));
+        if (!Mathf.Approximately(nextHairDist, hairDist)) GameSettings.HairPhysicsDistance = nextHairDist;
+
+        GUILayout.Space(rowGap);
+        DrawOptionsToggleRow("Tela en armaduras", GameSettings.ArmourCloth, "Activada", "Desactivada", accentHex, optH,
+            value => GameSettings.ArmourCloth = value);
+
+        // --- Audio & controls ---
+        GUILayout.Space(sectionGap);
+        DrawOptionsSectionHeading("Audio y controles", accentHex);
+        GUILayout.Space(tightGap);
 
         float volume = GameSettings.Volume;
         GUILayout.Label($"Volumen: {Mathf.RoundToInt(volume * 100f)} %", UiTheme.WindowText);
         float nextVolume = GUILayout.HorizontalSlider(volume, GameSettings.MinVolume, GameSettings.MaxVolume);
         if (!Mathf.Approximately(nextVolume, volume)) GameSettings.Volume = nextVolume;
 
-        GUILayout.Space(Mathf.Round(8f * s));
+        GUILayout.Space(rowGap);
 
         float sensitivity = GameSettings.MouseSensitivity;
         GUILayout.Label($"Sensibilidad del ratón: x{sensitivity.ToString("0.0", CultureInfo.InvariantCulture)}", UiTheme.WindowText);
         float nextSensitivity = GUILayout.HorizontalSlider(sensitivity, GameSettings.MinSensitivity, GameSettings.MaxSensitivity);
         if (!Mathf.Approximately(nextSensitivity, sensitivity)) GameSettings.MouseSensitivity = nextSensitivity;
 
-        GUILayout.Space(Mathf.Round(8f * s));
+        // --- Interface ---
+        GUILayout.Space(sectionGap);
+        DrawOptionsSectionHeading("Interfaz", accentHex);
+        GUILayout.Space(tightGap);
 
         GUILayout.Label("Estilo de la interfaz", UiTheme.WindowText);
-        GUILayout.Space(Mathf.Round(4f * s));
+        GUILayout.Space(tightGap);
         UiStyle currentStyle = GameSettings.Style;
         GUILayout.BeginHorizontal();
         foreach (var option in StyleOptions)
@@ -366,40 +633,59 @@ public partial class GuildBootstrap
             string label = option.Style == currentStyle
                 ? $"<color=#{accentHex}>{option.Label}</color>"
                 : option.Label;
-            if (GUILayout.Button(label, UiTheme.Button, GUILayout.Height(btnH)))
+            if (GUILayout.Button(label, UiTheme.Button, GUILayout.Height(optH)))
                 GameSettings.Style = option.Style;
         }
         GUILayout.EndHorizontal();
-        GUILayout.Space(Mathf.Round(4f * s));
+        GUILayout.Space(tightGap);
         GUILayout.Label("El tamaño del HUD se podrá cambiar más adelante.", UiTheme.WindowSmall);
 
-        GUILayout.Space(Mathf.Round(10f * s));
-        GUILayout.Label("Chat de Twitch", UiTheme.WindowText);
-        GUILayout.Space(Mathf.Round(4f * s));
+        // --- Twitch ---
+        GUILayout.Space(sectionGap);
+        DrawOptionsSectionHeading("Chat de Twitch", accentHex);
+        GUILayout.Space(tightGap);
 
         if (!twitchChannelInputLoaded) SyncTwitchChannelInput();
         twitchChannelInput = GUILayout.TextField(twitchChannelInput ?? "", TwitchChannelFieldMaxLength, UiTheme.Window, GUILayout.Height(btnH));
 
-        GUILayout.Space(Mathf.Round(4f * s));
+        GUILayout.Space(tightGap);
         string normalizedChannel = TwitchIrc.NormalizeChannel(twitchChannelInput);
         bool canConnect = normalizedChannel != null;
         bool canDisconnect = ChatSource is TwitchChat || !string.IsNullOrEmpty(GameSettings.TwitchChannel);
 
         GUILayout.BeginHorizontal();
         GUI.enabled = canConnect;
-        if (GUILayout.Button("Conectar", canConnect ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Height(btnH)))
+        if (GUILayout.Button("Conectar", canConnect ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Height(optH)))
             ConnectTwitchChat(normalizedChannel);
         GUI.enabled = canDisconnect;
-        if (GUILayout.Button("Desconectar", canDisconnect ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Height(btnH)))
+        if (GUILayout.Button("Desconectar", canDisconnect ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Height(optH)))
             DisconnectTwitchChat();
         GUI.enabled = true;
         GUILayout.EndHorizontal();
 
-        GUILayout.Space(Mathf.Round(4f * s));
+        GUILayout.Space(tightGap);
         GUILayout.Label(TwitchStatusLine(), UiTheme.WindowSmall);
 
-        GUILayout.FlexibleSpace();
+        GUILayout.EndScrollView();
+
+        GUILayout.Space(Mathf.Round(8f * s));
         if (GUILayout.Button("Volver", UiTheme.Button, GUILayout.Height(btnH))) pausePage = PausePage.Main;
+    }
+
+    static void DrawOptionsSectionHeading(string title, string accentHex)
+    {
+        GUILayout.Label($"<color=#{accentHex}><b>{title}</b></color>", UiTheme.WindowText);
+    }
+
+    static void DrawOptionsToggleRow(string title, bool current, string onLabel, string offLabel, string accentHex, float btnHeight, System.Action<bool> setter)
+    {
+        GUILayout.Label(title, UiTheme.WindowText);
+        GUILayout.BeginHorizontal();
+        string onText = current ? $"<color=#{accentHex}>{onLabel}</color>" : onLabel;
+        string offText = !current ? $"<color=#{accentHex}>{offLabel}</color>" : offLabel;
+        if (GUILayout.Button(onText, UiTheme.Button, GUILayout.Height(btnHeight))) setter(true);
+        if (GUILayout.Button(offText, UiTheme.Button, GUILayout.Height(btnHeight))) setter(false);
+        GUILayout.EndHorizontal();
     }
 
     void SyncTwitchChannelInput()

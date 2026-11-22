@@ -591,9 +591,100 @@ public partial class GuildBootstrap
     static Color fogBase;
     SkyPainter skyPainter;
     RainFx rainFx;
+    const float LampScanInterval = 2f;
+    const float LampShadowUpdateInterval = 0.25f;
+    const float PointLightShadowMinRange = 40f;
+
     Light sun;
-    float sunYaw, sunBase = 2, nextLampScan;
+    float sunYaw, sunBase = 2, nextLampScan, nextLampShadowUpdate;
     readonly Dictionary<Light, float> lamps = new Dictionary<Light, float>();
+    readonly HashSet<Light> shadowLamps = new HashSet<Light>();
+    readonly List<(Light light, float sqrDist)> lampShadowScratch = new List<(Light light, float sqrDist)>();
+
+    void OnGraphicsSettingsChanged()
+    {
+        ApplyLightingGraphics(forceScan: true);
+    }
+
+    void ScanSunAndLamps(bool force)
+    {
+        if (!sun)
+        {
+            sun = FindObjectsByType<Light>().FirstOrDefault(l => l.type == LightType.Directional);
+            if (sun)
+            {
+                sunYaw = sun.transform.eulerAngles.y;
+                sunBase = sun.intensity;
+            }
+        }
+        if (force || Time.unscaledTime >= nextLampScan) // new pieces bring their own lamps; removed ones take theirs
+        {
+            nextLampScan = Time.unscaledTime + LampScanInterval;
+            foreach (var l in FindObjectsByType<Light>())
+            {
+                if (l.type != LightType.Directional && !lamps.ContainsKey(l))
+                {
+                    lamps[l] = l.intensity;
+                    if (l.shadows != LightShadows.None) shadowLamps.Add(l);
+                }
+            }
+            foreach (var gone in lamps.Keys.Where(l => !l).ToList())
+            {
+                lamps.Remove(gone);
+                shadowLamps.Remove(gone);
+            }
+        }
+    }
+
+    void ApplyLightingGraphics(bool forceScan)
+    {
+        if (Application.isBatchMode) return;
+        if (forceScan || !sun) ScanSunAndLamps(force: forceScan);
+
+        LightShadows activeShadow = GameSettings.SoftShadows ? LightShadows.Soft : LightShadows.Hard;
+        if (sun)
+            sun.shadows = GameSettings.SunShadow == SunShadowQuality.Off ? LightShadows.None : activeShadow;
+
+        PointLightShadowMode lampMode = GameSettings.PointLightShadows;
+        if (lampMode == PointLightShadowMode.Off)
+        {
+            foreach (var l in shadowLamps)
+                if (l) l.shadows = LightShadows.None;
+            return;
+        }
+
+        var viewCam = cam ? cam : Camera.main ? Camera.main.transform : null;
+        Vector3 camPos = viewCam ? viewCam.position : Vector3.zero;
+        float maxRange = Mathf.Max(GameSettings.ShadowDistance, PointLightShadowMinRange);
+        float maxRangeSq = maxRange * maxRange;
+
+        if (lampMode == PointLightShadowMode.AllNear)
+        {
+            foreach (var l in shadowLamps)
+            {
+                if (!l) continue;
+                bool near = !viewCam || (l.transform.position - camPos).sqrMagnitude <= maxRangeSq;
+                l.shadows = near ? activeShadow : LightShadows.None;
+            }
+            return;
+        }
+
+        lampShadowScratch.Clear();
+        foreach (var l in shadowLamps)
+        {
+            if (!l) continue;
+            float sqr = viewCam ? (l.transform.position - camPos).sqrMagnitude : 0f;
+            if (sqr <= maxRangeSq) lampShadowScratch.Add((l, sqr));
+            else l.shadows = LightShadows.None;
+        }
+        lampShadowScratch.Sort((a, b) => a.sqrDist.CompareTo(b.sqrDist));
+        for (int idx = 0; idx < lampShadowScratch.Count; idx++)
+        {
+            lampShadowScratch[idx].light.shadows = idx < GameSettings.NearestPointLightShadowCount
+                ? activeShadow
+                : LightShadows.None;
+        }
+    }
 
     void UpdateLight()
     {
@@ -603,22 +694,15 @@ public partial class GuildBootstrap
             ambientBase = RenderSettings.ambientProbe;
             fogBase = RenderSettings.fogColor;
         }
-        if (!sun)
-        {
-            sun = FindObjectsByType<Light>().FirstOrDefault(l => l.type == LightType.Directional);
-            if (!sun) return;
-            sunYaw = sun.transform.eulerAngles.y;
-            sunBase = sun.intensity;
-        }
+        ScanSunAndLamps(force: false);
+        if (!sun) return;
         skyPainter ??= new SkyPainter();
         rainFx ??= RainFx.Create(transform);
 
-        if (Time.unscaledTime >= nextLampScan) // new pieces bring their own lamps; removed ones take theirs
+        if (Time.unscaledTime >= nextLampShadowUpdate)
         {
-            nextLampScan = Time.unscaledTime + 2;
-            foreach (var l in FindObjectsByType<Light>())
-                if (l.type != LightType.Directional && !lamps.ContainsKey(l)) lamps[l] = l.intensity;
-            foreach (var gone in lamps.Keys.Where(l => !l).ToList()) lamps.Remove(gone);
+            nextLampShadowUpdate = Time.unscaledTime + LampShadowUpdateInterval;
+            ApplyLightingGraphics(forceScan: false);
         }
 
         float f = (float)guild.DayFraction;

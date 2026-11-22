@@ -1,0 +1,118 @@
+using NUnit.Framework;
+using UnityEngine;
+
+namespace AdventurersGuild.Core.Tests
+{
+    public class GraphicsSettingsTests
+    {
+        [Test]
+        public void SuggestGraphicsLevel_ChoosesLevelFromGraphicsMemory()
+        {
+            Assert.AreEqual(GraphicsLevel.Low, GameSettings.SuggestGraphicsLevel(0));
+            Assert.AreEqual(GraphicsLevel.Low, GameSettings.SuggestGraphicsLevel(1024));
+            Assert.AreEqual(GraphicsLevel.Low, GameSettings.SuggestGraphicsLevel(2048));
+            Assert.AreEqual(GraphicsLevel.Low, GameSettings.SuggestGraphicsLevel(GameSettings.MediumVramMinMb - 1));
+
+            Assert.AreEqual(GraphicsLevel.Medium, GameSettings.SuggestGraphicsLevel(GameSettings.MediumVramMinMb));
+            Assert.AreEqual(GraphicsLevel.Medium, GameSettings.SuggestGraphicsLevel(4096));
+            Assert.AreEqual(GraphicsLevel.Medium, GameSettings.SuggestGraphicsLevel(GameSettings.HighVramMinMb - 1));
+
+            Assert.AreEqual(GraphicsLevel.High, GameSettings.SuggestGraphicsLevel(GameSettings.HighVramMinMb));
+            Assert.AreEqual(GraphicsLevel.High, GameSettings.SuggestGraphicsLevel(8192));
+            Assert.AreEqual(GraphicsLevel.High, GameSettings.SuggestGraphicsLevel(16384));
+        }
+
+        [Test]
+        public void Presets_MatchApprovedValuesAndDifferAcrossLevels()
+        {
+            var low = GameSettings.GetPreset(GraphicsLevel.Low);
+            var medium = GameSettings.GetPreset(GraphicsLevel.Medium);
+            var high = GameSettings.GetPreset(GraphicsLevel.High);
+
+            Assert.AreNotEqual(low, medium);
+            Assert.AreNotEqual(medium, high);
+            Assert.AreNotEqual(low, high);
+
+            // Low preset
+            Assert.AreEqual(SunShadowQuality.Low, low.SunShadow);
+            Assert.AreEqual(1024, GameSettings.SunShadowResolutionFor(low.SunShadow));
+            Assert.AreEqual(25f, low.ShadowDistance);
+            Assert.AreEqual(PointLightShadowMode.Off, low.PointLightShadows);
+            Assert.AreEqual(SsaoQuality.Off, low.Ssao);
+            Assert.IsFalse(low.Bloom);
+            Assert.IsFalse(low.VignetteAndColorGrading);
+            Assert.AreEqual(GameSettings.MsaaOff, low.MsaaSamples);
+            Assert.AreEqual(8f, low.HairPhysicsDistance);
+            Assert.IsFalse(low.ArmourCloth);
+            Assert.AreEqual(40f, low.FigureDistance);
+
+            // Medium preset
+            Assert.AreEqual(SunShadowQuality.Medium, medium.SunShadow);
+            Assert.AreEqual(2048, GameSettings.SunShadowResolutionFor(medium.SunShadow));
+            Assert.AreEqual(40f, medium.ShadowDistance);
+            Assert.AreEqual(PointLightShadowMode.Nearest4, medium.PointLightShadows);
+            Assert.AreEqual(SsaoQuality.Low, medium.Ssao);
+            Assert.IsTrue(medium.Bloom);
+            Assert.IsFalse(medium.VignetteAndColorGrading);
+            Assert.AreEqual(GameSettings.Msaa2x, medium.MsaaSamples);
+            Assert.IsTrue(medium.ArmourCloth);
+            Assert.AreEqual(80f, medium.FigureDistance);
+
+            // High preset
+            Assert.AreEqual(SunShadowQuality.High, high.SunShadow);
+            Assert.AreEqual(4096, GameSettings.SunShadowResolutionFor(high.SunShadow));
+            Assert.AreEqual(80f, high.ShadowDistance);
+            Assert.AreEqual(PointLightShadowMode.AllNear, high.PointLightShadows);
+            Assert.AreEqual(4096, GameSettings.AdditionalShadowAtlasFor(high.PointLightShadows));
+            Assert.AreEqual(SsaoQuality.High, high.Ssao);
+            Assert.IsTrue(high.Bloom);
+            Assert.IsTrue(high.VignetteAndColorGrading);
+            Assert.AreEqual(GameSettings.Msaa4x, high.MsaaSamples);
+            Assert.IsTrue(high.ArmourCloth);
+            Assert.AreEqual(120f, high.FigureDistance);
+        }
+
+        [Test]
+        public void MatchPreset_ReturnsCustomWhenAnyOptionDiffersFromPresets()
+        {
+            Assert.AreEqual(GraphicsLevel.Low, GameSettings.MatchPreset(GameSettings.LowPreset));
+            Assert.AreEqual(GraphicsLevel.Medium, GameSettings.MatchPreset(GameSettings.MediumPreset));
+            Assert.AreEqual(GraphicsLevel.High, GameSettings.MatchPreset(GameSettings.HighPreset));
+
+            var tweaked = new GraphicsPreset(
+                GameSettings.HighPreset.SunShadow,
+                GameSettings.HighPreset.ShadowDistance,
+                GameSettings.HighPreset.SoftShadows,
+                GameSettings.HighPreset.PointLightShadows,
+                GameSettings.HighPreset.Ssao,
+                bloom: false,
+                GameSettings.HighPreset.VignetteAndColorGrading,
+                GameSettings.HighPreset.MsaaSamples,
+                GameSettings.HighPreset.FigureDistance,
+                GameSettings.HighPreset.HairPhysicsDistance,
+                GameSettings.HighPreset.ArmourCloth);
+
+            Assert.AreEqual(GraphicsLevel.Custom, GameSettings.MatchPreset(tweaked));
+        }
+
+        [Test]
+        public void UniqueResolutions_DeduplicatesAndSortsHighestFirst()
+        {
+            var raw = new[]
+            {
+                new Resolution { width = 1280, height = 720 },
+                new Resolution { width = 1920, height = 1080 },
+                new Resolution { width = 1920, height = 1080 },
+                new Resolution { width = 2560, height = 1440 },
+                new Resolution { width = 1280, height = 720 },
+            };
+
+            var unique = GameSettings.UniqueResolutions(raw);
+
+            Assert.AreEqual(3, unique.Count);
+            Assert.AreEqual(new ScreenResolutionOption(2560, 1440), unique[0]);
+            Assert.AreEqual(new ScreenResolutionOption(1920, 1080), unique[1]);
+            Assert.AreEqual(new ScreenResolutionOption(1280, 720), unique[2]);
+        }
+    }
+}

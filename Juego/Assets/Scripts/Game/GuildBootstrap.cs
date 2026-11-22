@@ -220,7 +220,10 @@ public partial class GuildBootstrap : MonoBehaviour
         cam = new GameObject("Camara", typeof(Camera), typeof(AudioListener)).transform;
         cam.SetParent(body.transform, false);
         cam.localPosition = new Vector3(0, 0.7f, 0);
-        cam.GetComponent<Camera>().farClipPlane = CameraFarClip;
+        var guildCam = cam.GetComponent<Camera>();
+        guildCam.farClipPlane = CameraFarClip;
+        GraphicsApplier.SetGuildCamera(guildCam);
+        GameSettings.Changed += OnGraphicsSettingsChanged;
         Cursor.lockState = CursorLockMode.Locked;
 
         // Loaded before summoning, so the capacity check counts the adventurers who came back.

@@ -70,7 +70,7 @@ public class AdventurerNpc : MonoBehaviour
     // 25 and 60 before: the author found the stand-in too ugly that close.
     static readonly float FarHideMetres = (float)System.Math.Ceiling(
         TownTuning.OpenTownBaseRadius * (1.0 + TownTuning.Wobble3AmplitudeMax + TownTuning.Wobble5AmplitudeMax));
-    const float MidLodMetres = 80f; // by how small a figure looks on screen, not by the town size (task 68 had tied it to half the town)
+    public const float DefaultMidLodMetres = 80f; // by how small a figure looks on screen, not by the town size (task 68 had tied it to half the town)
     const float LodHysteresisMetres = 2f, FarCheckInterval = 0.5f;
     const float GateExitBeyond = 2.5f; // past the gate arch (half-depth 1.2 m) while inside Territory.IsInsideTownBounds (+3 m)
     const float EscortPaceSpeed = 5f;    // matches the Boss's walking speed
@@ -711,12 +711,21 @@ public class AdventurerNpc : MonoBehaviour
             return;
         }
         float sqr = (transform.position - viewCam.transform.position).sqrMagnitude;
-        float farLimit = hiddenFar ? FarHideMetres - LodHysteresisMetres : FarHideMetres;
-        float midLimit = simpleLod ? MidLodMetres - LodHysteresisMetres : MidLodMetres;
+        float fullDist = GameSettings.EffectiveFigureDistance;
+        float farBase = Mathf.Max(FarHideMetres, fullDist + LodHysteresisMetres);
+        float farLimit = hiddenFar ? farBase - LodHysteresisMetres : farBase;
+        float midLimit = simpleLod ? fullDist - LodHysteresisMetres : fullDist;
         hiddenFar = sqr > farLimit * farLimit;
         simpleLod = sqr > midLimit * midLimit;
         figure.SetLod(simpleLod);
         if (figure.Visible != !hiddenFar) figure.Show(!hiddenFar);
+    }
+
+    public static void RefreshAllDistances()
+    {
+        var npcs = FindObjectsByType<AdventurerNpc>();
+        for (int i = 0; i < npcs.Length; i++)
+            npcs[i].UpdateDistance(force: true);
     }
 
     void Update()

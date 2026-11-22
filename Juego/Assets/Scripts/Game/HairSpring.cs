@@ -269,11 +269,19 @@ public sealed class HairSpring : MonoBehaviour
             return;
         }
 
+        float maxDist = GameSettings.EffectiveHairPhysicsDistance;
+        if (maxDist <= 0f)
+        {
+            MarkSkipped();
+            return;
+        }
+
         var cam = Camera.main;
+        if (cam == null && !Application.isBatchMode) cam = GraphicsApplier.GuildCamera;
         if (cam != null)
         {
             Vector3 headPos = trackedHead != null ? trackedHead.position : transform.position;
-            if ((cam.transform.position - headPos).sqrMagnitude > SimulateDistance * SimulateDistance)
+            if ((cam.transform.position - headPos).sqrMagnitude > maxDist * maxDist)
             {
                 MarkSkipped();
                 return;

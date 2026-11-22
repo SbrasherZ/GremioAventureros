@@ -203,12 +203,20 @@ public partial class AdventurerFigure : MonoBehaviour
         if (model) model.gameObject.SetActive(fullVisible);
         if (armour != null && fullVisible)
         {
-            armour.SetClothActive(true);
-            armour.ResetCloth();
+            bool clothOn = GameSettings.EffectiveArmourCloth;
+            armour.SetClothActive(clothOn);
+            if (clothOn) armour.ResetCloth();
         }
         body.gameObject.SetActive(fullVisible);
         tagRoot.gameObject.SetActive(fullVisible);
         if (standIn) standIn.gameObject.SetActive(shown && simpleLod);
+    }
+
+    public void RefreshClothSetting()
+    {
+        if (armour == null) return;
+        bool active = shown && !simpleLod && GameSettings.EffectiveArmourCloth;
+        armour.SetClothActive(active);
     }
 
     void EnsureStandIn()
@@ -514,7 +522,11 @@ public partial class AdventurerFigure : MonoBehaviour
             human.SetHair(t.VroidHair == null ? null : customLook != null ? HumanBody.CreatorHairFor(customLook.Get("hair_style", 1)) : !human.Female && t.VroidHair == "coletas" ? "melena" : t.VroidHair); // the twin tails carry cat ears
             human.SetAccessories(t.VroidHair == null || armoured ? null : customLook != null ? HeadAccessories.FromCreator(customLook) : HeadAccessories.DefaultsFor(human.HairStyle));
         }
-        if (armoured) armour = HeavyArmour.Equip(human, seed);
+        if (armoured)
+        {
+            armour = HeavyArmour.Equip(human, seed);
+            armour.SetClothActive(GameSettings.EffectiveArmourCloth);
+        }
         var hipsPart = Attach(t.Hips, hips);
         var torsoPart = Attach(t.Torso, torso);
         var headPart = Attach(t.Head, head);

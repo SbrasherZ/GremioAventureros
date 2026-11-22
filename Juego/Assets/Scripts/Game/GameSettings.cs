@@ -1,8 +1,133 @@
+using System;
+using System.Collections.Generic;
 using AdventurersGuild.Core;
 using UnityEngine;
 
+public enum GraphicsLevel
+{
+    Low = 0,
+    Medium = 1,
+    High = 2,
+    Custom = 3,
+}
+
+public enum SunShadowQuality
+{
+    Off = 0,
+    Low = 1,
+    Medium = 2,
+    High = 3,
+}
+
+public enum PointLightShadowMode
+{
+    Off = 0,
+    Nearest4 = 1,
+    AllNear = 2,
+}
+
+public enum SsaoQuality
+{
+    Off = 0,
+    Low = 1,
+    High = 2,
+}
+
+public readonly struct GraphicsPreset : IEquatable<GraphicsPreset>
+{
+    public readonly SunShadowQuality SunShadow;
+    public readonly float ShadowDistance;
+    public readonly bool SoftShadows;
+    public readonly PointLightShadowMode PointLightShadows;
+    public readonly SsaoQuality Ssao;
+    public readonly bool Bloom;
+    public readonly bool VignetteAndColorGrading;
+    public readonly int MsaaSamples;
+    public readonly float FigureDistance;
+    public readonly float HairPhysicsDistance;
+    public readonly bool ArmourCloth;
+
+    public GraphicsPreset(
+        SunShadowQuality sunShadow,
+        float shadowDistance,
+        bool softShadows,
+        PointLightShadowMode pointLightShadows,
+        SsaoQuality ssao,
+        bool bloom,
+        bool vignetteAndColorGrading,
+        int msaaSamples,
+        float figureDistance,
+        float hairPhysicsDistance,
+        bool armourCloth)
+    {
+        SunShadow = sunShadow;
+        ShadowDistance = shadowDistance;
+        SoftShadows = softShadows;
+        PointLightShadows = pointLightShadows;
+        Ssao = ssao;
+        Bloom = bloom;
+        VignetteAndColorGrading = vignetteAndColorGrading;
+        MsaaSamples = msaaSamples;
+        FigureDistance = figureDistance;
+        HairPhysicsDistance = hairPhysicsDistance;
+        ArmourCloth = armourCloth;
+    }
+
+    public bool Equals(GraphicsPreset other) =>
+        SunShadow == other.SunShadow
+        && Mathf.Approximately(ShadowDistance, other.ShadowDistance)
+        && SoftShadows == other.SoftShadows
+        && PointLightShadows == other.PointLightShadows
+        && Ssao == other.Ssao
+        && Bloom == other.Bloom
+        && VignetteAndColorGrading == other.VignetteAndColorGrading
+        && MsaaSamples == other.MsaaSamples
+        && Mathf.Approximately(FigureDistance, other.FigureDistance)
+        && Mathf.Approximately(HairPhysicsDistance, other.HairPhysicsDistance)
+        && ArmourCloth == other.ArmourCloth;
+
+    public override bool Equals(object obj) => obj is GraphicsPreset other && Equals(other);
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SunShadow);
+        hash.Add(Mathf.RoundToInt(ShadowDistance));
+        hash.Add(SoftShadows);
+        hash.Add(PointLightShadows);
+        hash.Add(Ssao);
+        hash.Add(Bloom);
+        hash.Add(VignetteAndColorGrading);
+        hash.Add(MsaaSamples);
+        hash.Add(Mathf.RoundToInt(FigureDistance));
+        hash.Add(Mathf.RoundToInt(HairPhysicsDistance));
+        hash.Add(ArmourCloth);
+        return hash.ToHashCode();
+    }
+
+    public static bool operator ==(GraphicsPreset a, GraphicsPreset b) => a.Equals(b);
+    public static bool operator !=(GraphicsPreset a, GraphicsPreset b) => !a.Equals(b);
+}
+
+public readonly struct ScreenResolutionOption : IEquatable<ScreenResolutionOption>
+{
+    public readonly int Width;
+    public readonly int Height;
+
+    public ScreenResolutionOption(int width, int height)
+    {
+        Width = width;
+        Height = height;
+    }
+
+    public bool Equals(ScreenResolutionOption other) => Width == other.Width && Height == other.Height;
+    public override bool Equals(object obj) => obj is ScreenResolutionOption other && Equals(other);
+    public override int GetHashCode() => HashCode.Combine(Width, Height);
+    public override string ToString() => $"{Width} × {Height}";
+}
+
 /// <summary>
-/// Player-configurable audio, input and Twitch chat settings persisted in PlayerPrefs.
+/// Player-configurable audio, input, Twitch chat, screen and PC graphics settings persisted in PlayerPrefs.
 /// </summary>
 public static class GameSettings
 {
@@ -10,6 +135,25 @@ public static class GameSettings
     public const string SensitivityKey = "gremio.sensibilidad";
     public const string StyleKey = "gremio.estilo";
     public const string TwitchChannelKey = "gremio.twitch";
+
+    public const string GraphicsLevelKey = "gremio.graficos.nivel";
+    public const string SunShadowKey = "gremio.graficos.sombras_sol";
+    public const string ShadowDistanceKey = "gremio.graficos.distancia_sombras";
+    public const string SoftShadowsKey = "gremio.graficos.sombras_suaves";
+    public const string PointLightShadowsKey = "gremio.graficos.sombras_faroles";
+    public const string SsaoKey = "gremio.graficos.ssao";
+    public const string BloomKey = "gremio.graficos.bloom";
+    public const string VignetteColorKey = "gremio.graficos.vineta_color";
+    public const string MsaaKey = "gremio.graficos.msaa";
+    public const string FigureDistanceKey = "gremio.graficos.distancia_figuras";
+    public const string HairDistanceKey = "gremio.graficos.distancia_pelo";
+    public const string ArmourClothKey = "gremio.graficos.tela_armadura";
+
+    public const string ScreenModeKey = "gremio.pantalla.modo";
+    public const string ScreenWidthKey = "gremio.pantalla.ancho";
+    public const string ScreenHeightKey = "gremio.pantalla.alto";
+    public const string VSyncKey = "gremio.pantalla.vsync";
+    public const string FovKey = "gremio.pantalla.fov";
 
     public const float DefaultVolume = 1f;
     public const float MinVolume = 0f;
@@ -20,6 +164,212 @@ public static class GameSettings
     public const float MaxSensitivity = 3f;
 
     public const UiStyle DefaultStyle = UiStyle.Isekai;
+
+    // First-run VRAM thresholds (MB) for suggesting Low / Medium / High on PC GPUs.
+    // Accounts for drivers reporting slightly below nominal 4 GB (~3900 MB) and 6 GB (~5900 MB).
+    public const int MediumVramMinMb = 3500;
+    public const int HighVramMinMb = 5800;
+
+    // Shadow map resolutions and cascades.
+    public const int SunShadowResolutionLow = 1024;
+    public const int SunShadowResolutionMedium = 2048;
+    public const int SunShadowResolutionHigh = 4096;
+
+    public const int ShadowCascadesOff = 1;
+    public const int ShadowCascadesLow = 2;
+    public const int ShadowCascadesMedium = 2;
+    public const int ShadowCascadesHigh = 4;
+
+    public const int AdditionalShadowAtlasOff = 1024;
+    public const int AdditionalShadowAtlasMedium = 2048;
+    public const int AdditionalShadowAtlasHigh = 4096;
+    public const int NearestPointLightShadowCount = 4;
+
+    // Shadow distance tuning (metres).
+    public const float MinShadowDistance = 15f;
+    public const float MaxShadowDistance = 100f;
+    public const float ShadowDistanceStep = 5f;
+    public const float ShadowDistanceLow = 25f;
+    public const float ShadowDistanceMedium = 40f;
+    public const float ShadowDistanceHigh = 80f;
+
+    // MSAA sample counts supported by URP.
+    public const int MsaaOff = 1;
+    public const int Msaa2x = 2;
+    public const int Msaa4x = 4;
+
+    // NPC full-figure draw distances (metres).
+    public const float FigureDistanceLow = 40f;
+    public const float FigureDistanceMedium = 80f;
+    public const float FigureDistanceHigh = 120f;
+
+    // Hair spring simulation distances (metres).
+    public const float MinHairDistance = 0f;
+    public const float MaxHairDistance = 40f;
+    public const float HairDistanceLow = 8f;
+    public const float HairDistanceMedium = 20f;
+    public const float HairDistanceHigh = 35f;
+
+    // Guild first-person camera FOV (degrees). Matches Unity Camera's default 60 deg.
+    public const float DefaultFov = 60f;
+    public const float MinFov = 60f;
+    public const float MaxFov = 110f;
+
+    public const FullScreenMode DefaultDisplayMode = FullScreenMode.FullScreenWindow;
+    public const bool DefaultVSync = true;
+
+    public static readonly GraphicsPreset LowPreset = new GraphicsPreset(
+        sunShadow: SunShadowQuality.Low,
+        shadowDistance: ShadowDistanceLow,
+        softShadows: false,
+        pointLightShadows: PointLightShadowMode.Off,
+        ssao: SsaoQuality.Off,
+        bloom: false,
+        vignetteAndColorGrading: false,
+        msaaSamples: MsaaOff,
+        figureDistance: FigureDistanceLow,
+        hairPhysicsDistance: HairDistanceLow,
+        armourCloth: false);
+
+    public static readonly GraphicsPreset MediumPreset = new GraphicsPreset(
+        sunShadow: SunShadowQuality.Medium,
+        shadowDistance: ShadowDistanceMedium,
+        softShadows: true,
+        pointLightShadows: PointLightShadowMode.Nearest4,
+        ssao: SsaoQuality.Low,
+        bloom: true,
+        vignetteAndColorGrading: false,
+        msaaSamples: Msaa2x,
+        figureDistance: FigureDistanceMedium,
+        hairPhysicsDistance: HairDistanceMedium,
+        armourCloth: true);
+
+    public static readonly GraphicsPreset HighPreset = new GraphicsPreset(
+        sunShadow: SunShadowQuality.High,
+        shadowDistance: ShadowDistanceHigh,
+        softShadows: true,
+        pointLightShadows: PointLightShadowMode.AllNear,
+        ssao: SsaoQuality.High,
+        bloom: true,
+        vignetteAndColorGrading: true,
+        msaaSamples: Msaa4x,
+        figureDistance: FigureDistanceHigh,
+        hairPhysicsDistance: HairDistanceHigh,
+        armourCloth: true);
+
+    /// <summary>
+    /// Raised after graphics or screen settings are applied outside batch mode.
+    /// </summary>
+    public static event Action Changed;
+
+    /// <summary>
+    /// Suggests a first-run PC graphics preset from GPU dedicated memory in megabytes.
+    /// </summary>
+    public static GraphicsLevel SuggestGraphicsLevel(int graphicsMemoryMb)
+    {
+        if (graphicsMemoryMb >= HighVramMinMb) return GraphicsLevel.High;
+        if (graphicsMemoryMb >= MediumVramMinMb) return GraphicsLevel.Medium;
+        return GraphicsLevel.Low;
+    }
+
+    public static GraphicsPreset GetPreset(GraphicsLevel level) => level switch
+    {
+        GraphicsLevel.Low => LowPreset,
+        GraphicsLevel.High => HighPreset,
+        _ => MediumPreset,
+    };
+
+    /// <summary>
+    /// Returns the preset matching the supplied values, or <see cref="GraphicsLevel.Custom"/> if none matches.
+    /// </summary>
+    public static GraphicsLevel MatchPreset(GraphicsPreset values)
+    {
+        if (values == LowPreset) return GraphicsLevel.Low;
+        if (values == MediumPreset) return GraphicsLevel.Medium;
+        if (values == HighPreset) return GraphicsLevel.High;
+        return GraphicsLevel.Custom;
+    }
+
+    public static int SunShadowResolutionFor(SunShadowQuality quality) => quality switch
+    {
+        SunShadowQuality.High => SunShadowResolutionHigh,
+        SunShadowQuality.Medium => SunShadowResolutionMedium,
+        _ => SunShadowResolutionLow,
+    };
+
+    public static int SunShadowCascadesFor(SunShadowQuality quality) => quality switch
+    {
+        SunShadowQuality.Off => ShadowCascadesOff,
+        SunShadowQuality.Low => ShadowCascadesLow,
+        SunShadowQuality.Medium => ShadowCascadesMedium,
+        _ => ShadowCascadesHigh,
+    };
+
+    public static int AdditionalShadowAtlasFor(PointLightShadowMode mode) => mode switch
+    {
+        PointLightShadowMode.AllNear => AdditionalShadowAtlasHigh,
+        PointLightShadowMode.Nearest4 => AdditionalShadowAtlasMedium,
+        _ => AdditionalShadowAtlasOff,
+    };
+
+    /// <summary>
+    /// Deduplicates screen resolutions by width and height and sorts them highest pixel count first.
+    /// </summary>
+    public static List<ScreenResolutionOption> UniqueResolutions(IEnumerable<Resolution> rawResolutions)
+    {
+        var seen = new HashSet<ScreenResolutionOption>();
+        var list = new List<ScreenResolutionOption>();
+        if (rawResolutions != null)
+        {
+            foreach (var r in rawResolutions)
+            {
+                if (r.width <= 0 || r.height <= 0) continue;
+                var opt = new ScreenResolutionOption(r.width, r.height);
+                if (seen.Add(opt)) list.Add(opt);
+            }
+        }
+        list.Sort((a, b) =>
+        {
+            long areaCmp = ((long)b.Width * b.Height).CompareTo((long)a.Width * a.Height);
+            if (areaCmp != 0) return areaCmp < 0 ? -1 : 1;
+            int wCmp = b.Width.CompareTo(a.Width);
+            return wCmp != 0 ? wCmp : b.Height.CompareTo(a.Height);
+        });
+        return list;
+    }
+
+    public static List<ScreenResolutionOption> GetAvailableResolutions()
+    {
+        var list = UniqueResolutions(Screen.resolutions);
+        int curW = Screen.width;
+        int curH = Screen.height;
+        if (curW > 0 && curH > 0)
+        {
+            var cur = new ScreenResolutionOption(curW, curH);
+            if (!list.Contains(cur))
+            {
+                list.Add(cur);
+                list.Sort((a, b) =>
+                {
+                    long areaCmp = ((long)b.Width * b.Height).CompareTo((long)a.Width * a.Height);
+                    if (areaCmp != 0) return areaCmp < 0 ? -1 : 1;
+                    return b.Width.CompareTo(a.Width);
+                });
+            }
+        }
+        return list;
+    }
+
+    static GraphicsLevel DefaultGraphicsLevel => SuggestGraphicsLevel(SystemInfo.graphicsMemorySize);
+
+    static GraphicsPreset ActiveFallbackPreset
+    {
+        get
+        {
+            GraphicsLevel level = GraphicsLevel;
+            return level == GraphicsLevel.Custom ? GetPreset(DefaultGraphicsLevel) : GetPreset(level);
+        }
+    }
 
     public static float Volume
     {
@@ -73,12 +423,377 @@ public static class GameSettings
         }
     }
 
+    public static GraphicsLevel GraphicsLevel
+    {
+        get
+        {
+            if (!PlayerPrefs.HasKey(GraphicsLevelKey))
+                return DefaultGraphicsLevel;
+            return (GraphicsLevel)Mathf.Clamp(
+                PlayerPrefs.GetInt(GraphicsLevelKey, (int)GraphicsLevel.Medium),
+                (int)GraphicsLevel.Low,
+                (int)GraphicsLevel.Custom);
+        }
+    }
+
+    public static SunShadowQuality SunShadow
+    {
+        get
+        {
+            int fallback = (int)ActiveFallbackPreset.SunShadow;
+            return (SunShadowQuality)Mathf.Clamp(
+                PlayerPrefs.GetInt(SunShadowKey, fallback),
+                (int)SunShadowQuality.Off,
+                (int)SunShadowQuality.High);
+        }
+        set
+        {
+            SunShadowQuality clamped = (SunShadowQuality)Mathf.Clamp((int)value, (int)SunShadowQuality.Off, (int)SunShadowQuality.High);
+            if (PlayerPrefs.HasKey(SunShadowKey) && SunShadow == clamped) return;
+            EnsureDetailKeysSeeded();
+            PlayerPrefs.SetInt(SunShadowKey, (int)clamped);
+            CommitIndividualChange();
+        }
+    }
+
+    public static float ShadowDistance
+    {
+        get => Mathf.Clamp(PlayerPrefs.GetFloat(ShadowDistanceKey, ActiveFallbackPreset.ShadowDistance), MinShadowDistance, MaxShadowDistance);
+        set
+        {
+            float clamped = Mathf.Clamp(Mathf.Round(value / ShadowDistanceStep) * ShadowDistanceStep, MinShadowDistance, MaxShadowDistance);
+            if (PlayerPrefs.HasKey(ShadowDistanceKey) && Mathf.Approximately(ShadowDistance, clamped)) return;
+            EnsureDetailKeysSeeded();
+            PlayerPrefs.SetFloat(ShadowDistanceKey, clamped);
+            CommitIndividualChange();
+        }
+    }
+
+    public static bool SoftShadows
+    {
+        get => PlayerPrefs.GetInt(SoftShadowsKey, ActiveFallbackPreset.SoftShadows ? 1 : 0) != 0;
+        set
+        {
+            if (PlayerPrefs.HasKey(SoftShadowsKey) && SoftShadows == value) return;
+            EnsureDetailKeysSeeded();
+            PlayerPrefs.SetInt(SoftShadowsKey, value ? 1 : 0);
+            CommitIndividualChange();
+        }
+    }
+
+    public static PointLightShadowMode PointLightShadows
+    {
+        get
+        {
+            int fallback = (int)ActiveFallbackPreset.PointLightShadows;
+            return (PointLightShadowMode)Mathf.Clamp(
+                PlayerPrefs.GetInt(PointLightShadowsKey, fallback),
+                (int)PointLightShadowMode.Off,
+                (int)PointLightShadowMode.AllNear);
+        }
+        set
+        {
+            PointLightShadowMode clamped = (PointLightShadowMode)Mathf.Clamp((int)value, (int)PointLightShadowMode.Off, (int)PointLightShadowMode.AllNear);
+            if (PlayerPrefs.HasKey(PointLightShadowsKey) && PointLightShadows == clamped) return;
+            EnsureDetailKeysSeeded();
+            PlayerPrefs.SetInt(PointLightShadowsKey, (int)clamped);
+            CommitIndividualChange();
+        }
+    }
+
+    public static SsaoQuality Ssao
+    {
+        get
+        {
+            int fallback = (int)ActiveFallbackPreset.Ssao;
+            return (SsaoQuality)Mathf.Clamp(
+                PlayerPrefs.GetInt(SsaoKey, fallback),
+                (int)SsaoQuality.Off,
+                (int)SsaoQuality.High);
+        }
+        set
+        {
+            SsaoQuality clamped = (SsaoQuality)Mathf.Clamp((int)value, (int)SsaoQuality.Off, (int)SsaoQuality.High);
+            if (PlayerPrefs.HasKey(SsaoKey) && Ssao == clamped) return;
+            EnsureDetailKeysSeeded();
+            PlayerPrefs.SetInt(SsaoKey, (int)clamped);
+            CommitIndividualChange();
+        }
+    }
+
+    public static bool Bloom
+    {
+        get => PlayerPrefs.GetInt(BloomKey, ActiveFallbackPreset.Bloom ? 1 : 0) != 0;
+        set
+        {
+            if (PlayerPrefs.HasKey(BloomKey) && Bloom == value) return;
+            EnsureDetailKeysSeeded();
+            PlayerPrefs.SetInt(BloomKey, value ? 1 : 0);
+            CommitIndividualChange();
+        }
+    }
+
+    public static bool VignetteAndColorGrading
+    {
+        get => PlayerPrefs.GetInt(VignetteColorKey, ActiveFallbackPreset.VignetteAndColorGrading ? 1 : 0) != 0;
+        set
+        {
+            if (PlayerPrefs.HasKey(VignetteColorKey) && VignetteAndColorGrading == value) return;
+            EnsureDetailKeysSeeded();
+            PlayerPrefs.SetInt(VignetteColorKey, value ? 1 : 0);
+            CommitIndividualChange();
+        }
+    }
+
+    public static int MsaaSamples
+    {
+        get => SanitizeMsaa(PlayerPrefs.GetInt(MsaaKey, ActiveFallbackPreset.MsaaSamples));
+        set
+        {
+            int sanitized = SanitizeMsaa(value);
+            if (PlayerPrefs.HasKey(MsaaKey) && MsaaSamples == sanitized) return;
+            EnsureDetailKeysSeeded();
+            PlayerPrefs.SetInt(MsaaKey, sanitized);
+            CommitIndividualChange();
+        }
+    }
+
+    public static float FigureDistance
+    {
+        get => SanitizeFigureDistance(PlayerPrefs.GetFloat(FigureDistanceKey, ActiveFallbackPreset.FigureDistance));
+        set
+        {
+            float sanitized = SanitizeFigureDistance(value);
+            if (PlayerPrefs.HasKey(FigureDistanceKey) && Mathf.Approximately(FigureDistance, sanitized)) return;
+            EnsureDetailKeysSeeded();
+            PlayerPrefs.SetFloat(FigureDistanceKey, sanitized);
+            CommitIndividualChange();
+        }
+    }
+
+    public static float HairPhysicsDistance
+    {
+        get => Mathf.Clamp(PlayerPrefs.GetFloat(HairDistanceKey, ActiveFallbackPreset.HairPhysicsDistance), MinHairDistance, MaxHairDistance);
+        set
+        {
+            float clamped = Mathf.Clamp(Mathf.Round(value), MinHairDistance, MaxHairDistance);
+            if (PlayerPrefs.HasKey(HairDistanceKey) && Mathf.Approximately(HairPhysicsDistance, clamped)) return;
+            EnsureDetailKeysSeeded();
+            PlayerPrefs.SetFloat(HairDistanceKey, clamped);
+            CommitIndividualChange();
+        }
+    }
+
+    public static bool ArmourCloth
+    {
+        get => PlayerPrefs.GetInt(ArmourClothKey, ActiveFallbackPreset.ArmourCloth ? 1 : 0) != 0;
+        set
+        {
+            if (PlayerPrefs.HasKey(ArmourClothKey) && ArmourCloth == value) return;
+            EnsureDetailKeysSeeded();
+            PlayerPrefs.SetInt(ArmourClothKey, value ? 1 : 0);
+            CommitIndividualChange();
+        }
+    }
+
+    public static FullScreenMode DisplayMode
+    {
+        get
+        {
+            int raw = PlayerPrefs.GetInt(ScreenModeKey, (int)DefaultDisplayMode);
+            return SanitizeDisplayMode((FullScreenMode)raw);
+        }
+        set
+        {
+            FullScreenMode sanitized = SanitizeDisplayMode(value);
+            if (PlayerPrefs.HasKey(ScreenModeKey) && DisplayMode == sanitized) return;
+            PlayerPrefs.SetInt(ScreenModeKey, (int)sanitized);
+            PlayerPrefs.Save();
+            ApplyScreen(userInitiated: true);
+        }
+    }
+
+    public static int ResolutionWidth => PlayerPrefs.GetInt(ScreenWidthKey, 0);
+    public static int ResolutionHeight => PlayerPrefs.GetInt(ScreenHeightKey, 0);
+
+    public static ScreenResolutionOption CurrentResolution
+    {
+        get
+        {
+            int w = ResolutionWidth;
+            int h = ResolutionHeight;
+            if (w > 0 && h > 0) return new ScreenResolutionOption(w, h);
+            return new ScreenResolutionOption(Screen.width, Screen.height);
+        }
+    }
+
+    public static void SetResolution(int width, int height)
+    {
+        if (width <= 0 || height <= 0) return;
+        if (PlayerPrefs.HasKey(ScreenWidthKey) && PlayerPrefs.HasKey(ScreenHeightKey)
+            && ResolutionWidth == width && ResolutionHeight == height)
+            return;
+        PlayerPrefs.SetInt(ScreenWidthKey, width);
+        PlayerPrefs.SetInt(ScreenHeightKey, height);
+        PlayerPrefs.Save();
+        ApplyScreen(userInitiated: true);
+    }
+
+    public static bool VSync
+    {
+        get => PlayerPrefs.GetInt(VSyncKey, DefaultVSync ? 1 : 0) != 0;
+        set
+        {
+            if (PlayerPrefs.HasKey(VSyncKey) && VSync == value) return;
+            PlayerPrefs.SetInt(VSyncKey, value ? 1 : 0);
+            PlayerPrefs.Save();
+            ApplyScreen(userInitiated: true);
+        }
+    }
+
+    public static float FieldOfView
+    {
+        get => Mathf.Clamp(PlayerPrefs.GetFloat(FovKey, DefaultFov), MinFov, MaxFov);
+        set
+        {
+            float clamped = Mathf.Clamp(Mathf.Round(value), MinFov, MaxFov);
+            if (PlayerPrefs.HasKey(FovKey) && Mathf.Approximately(FieldOfView, clamped)) return;
+            PlayerPrefs.SetFloat(FovKey, clamped);
+            PlayerPrefs.Save();
+            if (!Application.isBatchMode)
+            {
+                GraphicsApplier.ApplyCameraFov();
+                Changed?.Invoke();
+            }
+        }
+    }
+
+    // Batch-mode-safe effective getters so PlayMode tests keep their baseline look and frame times.
+    public static float EffectiveFigureDistance =>
+        Application.isBatchMode ? AdventurerNpc.DefaultMidLodMetres : FigureDistance;
+
+    public static float EffectiveHairPhysicsDistance =>
+        Application.isBatchMode ? HairSpring.SimulateDistance : HairPhysicsDistance;
+
+    public static bool EffectiveArmourCloth =>
+        Application.isBatchMode ? true : ArmourCloth;
+
+    public static float EffectiveFieldOfView =>
+        Application.isBatchMode ? DefaultFov : FieldOfView;
+
+    public static int SunShadowResolution => SunShadowResolutionFor(SunShadow);
+    public static int SunShadowCascades => SunShadowCascadesFor(SunShadow);
+    public static int AdditionalLightShadowAtlasResolution => AdditionalShadowAtlasFor(PointLightShadows);
+
+    public static GraphicsPreset CurrentGraphicsSnapshot() => new GraphicsPreset(
+        SunShadow,
+        ShadowDistance,
+        SoftShadows,
+        PointLightShadows,
+        Ssao,
+        Bloom,
+        VignetteAndColorGrading,
+        MsaaSamples,
+        FigureDistance,
+        HairPhysicsDistance,
+        ArmourCloth);
+
     /// <summary>
-    /// Applies persisted settings to Unity globals, keeping batch test runs muted.
+    /// Selects a built-in preset (Low, Medium or High), persists all its individual values and applies them live.
+    /// </summary>
+    public static void ApplyPreset(GraphicsLevel level)
+    {
+        if (level == GraphicsLevel.Custom) return;
+        GraphicsPreset preset = GetPreset(level);
+        PlayerPrefs.SetInt(GraphicsLevelKey, (int)level);
+        WritePresetValues(preset);
+        PlayerPrefs.Save();
+        ApplyGraphics();
+    }
+
+    /// <summary>
+    /// Applies all persisted audio, screen and graphics settings to Unity, keeping batch test runs untouched.
     /// </summary>
     public static void Apply()
     {
         if (Application.isBatchMode) return;
         AudioListener.volume = Volume;
+        ApplyScreen(userInitiated: false);
+        ApplyGraphics();
     }
+
+    static void ApplyGraphics()
+    {
+        if (Application.isBatchMode) return;
+        GraphicsApplier.ApplyAll();
+        Changed?.Invoke();
+    }
+
+    static void ApplyScreen(bool userInitiated)
+    {
+        if (Application.isBatchMode) return;
+        QualitySettings.vSyncCount = VSync ? 1 : 0;
+
+        // Avoid hijacking the Unity Editor Game View resolution at Play startup; apply on explicit player choice or in standalone builds.
+        if (!Application.isEditor || userInitiated)
+        {
+            var res = CurrentResolution;
+            if (res.Width > 0 && res.Height > 0)
+                Screen.SetResolution(res.Width, res.Height, DisplayMode);
+        }
+        Changed?.Invoke();
+    }
+
+    static void EnsureDetailKeysSeeded()
+    {
+        if (PlayerPrefs.HasKey(SunShadowKey)) return;
+        WritePresetValues(ActiveFallbackPreset);
+    }
+
+    static void WritePresetValues(GraphicsPreset preset)
+    {
+        PlayerPrefs.SetInt(SunShadowKey, (int)preset.SunShadow);
+        PlayerPrefs.SetFloat(ShadowDistanceKey, preset.ShadowDistance);
+        PlayerPrefs.SetInt(SoftShadowsKey, preset.SoftShadows ? 1 : 0);
+        PlayerPrefs.SetInt(PointLightShadowsKey, (int)preset.PointLightShadows);
+        PlayerPrefs.SetInt(SsaoKey, (int)preset.Ssao);
+        PlayerPrefs.SetInt(BloomKey, preset.Bloom ? 1 : 0);
+        PlayerPrefs.SetInt(VignetteColorKey, preset.VignetteAndColorGrading ? 1 : 0);
+        PlayerPrefs.SetInt(MsaaKey, preset.MsaaSamples);
+        PlayerPrefs.SetFloat(FigureDistanceKey, preset.FigureDistance);
+        PlayerPrefs.SetFloat(HairDistanceKey, preset.HairPhysicsDistance);
+        PlayerPrefs.SetInt(ArmourClothKey, preset.ArmourCloth ? 1 : 0);
+    }
+
+    static void CommitIndividualChange()
+    {
+        GraphicsLevel matched = MatchPreset(CurrentGraphicsSnapshot());
+        PlayerPrefs.SetInt(GraphicsLevelKey, (int)matched);
+        PlayerPrefs.Save();
+        ApplyGraphics();
+    }
+
+    static int SanitizeMsaa(int samples)
+    {
+        if (samples >= Msaa4x) return Msaa4x;
+        if (samples >= Msaa2x) return Msaa2x;
+        return MsaaOff;
+    }
+
+    static float SanitizeFigureDistance(float distance)
+    {
+        float dLow = Mathf.Abs(distance - FigureDistanceLow);
+        float dMed = Mathf.Abs(distance - FigureDistanceMedium);
+        float dHigh = Mathf.Abs(distance - FigureDistanceHigh);
+        if (dLow <= dMed && dLow <= dHigh) return FigureDistanceLow;
+        if (dMed <= dHigh) return FigureDistanceMedium;
+        return FigureDistanceHigh;
+    }
+
+    static FullScreenMode SanitizeDisplayMode(FullScreenMode mode) => mode switch
+    {
+        FullScreenMode.ExclusiveFullScreen => FullScreenMode.ExclusiveFullScreen,
+        FullScreenMode.Windowed => FullScreenMode.Windowed,
+        _ => FullScreenMode.FullScreenWindow,
+    };
 }

@@ -140,7 +140,10 @@ public partial class GuildBootstrap
 
         GUILayout.Space(gap);
         if (GUILayout.Button("Opciones", UiTheme.Button, GUILayout.Height(btnH)))
+        {
+            optionsScroll = Vector2.zero;
             pausePage = PausePage.Options;
+        }
 
         GUILayout.Space(gap);
         GUILayout.BeginHorizontal();
@@ -170,7 +173,8 @@ public partial class GuildBootstrap
             PausePage.Options => PauseOptionsHeight * s,
             _ => PauseConfirmHeight * s,
         };
-        float width = Mathf.Min(PauseWindowWidth, Screen.width - MainMenuSubPad);
+        float desiredWidth = pausePage == PausePage.Options ? Mathf.Round(PauseOptionsWidth * s) : PauseWindowWidth;
+        float width = Mathf.Min(desiredWidth, Screen.width - MainMenuSubPad);
         float height = Mathf.Min(desiredHeight, Screen.height - MainMenuSubPad);
         var area = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
 

@@ -1,4 +1,9 @@
 {
     "name": "AdventurersGuild.Game",
-    "references": ["AdventurersGuild.Core", "Unity.InputSystem"]
+    "references": [
+        "AdventurersGuild.Core",
+        "Unity.InputSystem",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ]
 }
