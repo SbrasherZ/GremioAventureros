@@ -61,6 +61,7 @@ public class AdventurerNpc : MonoBehaviour
     public Mission Mission;
     public List<AdventurerNpc> Party; // companions on the current dungeon, including this one; null if going solo
     public Order Pending; // what its viewer asked for, until it reaches the counter
+    public string PendingRequestMessage; // optional !pedido message, shown once when the Boss attends the request
     public bool IsViewer => Data.ViewerId != null; // commanded from the chat: never goes to the counter on its own
     public float RestBoost = 1; // one-off factor on the next rest: some traits sulk after the Boss rejects their party
     public bool Visible => shown; // false while away on a mission or asleep at home
@@ -209,6 +210,7 @@ public class AdventurerNpc : MonoBehaviour
 
     public void Depart(Mission mission, float duration, List<AdventurerNpc> party = null)
     {
+        PendingRequestMessage = null;
         LastMissionName = mission?.Name ?? LastMissionName;
         partyWaitMode = PartyWaitMode.None;
         ClearRecruitAndHold();
@@ -228,6 +230,7 @@ public class AdventurerNpc : MonoBehaviour
     // Restores an adventurer already away on a mission after loading a save, matching one that left by the gate.
     public void ResumeAway(Mission mission, float remainingSeconds, List<AdventurerNpc> party = null)
     {
+        PendingRequestMessage = null;
         LastMissionName = mission?.Name ?? LastMissionName;
         partyWaitMode = PartyWaitMode.None;
         ClearRecruitAndHold();
@@ -252,6 +255,7 @@ public class AdventurerNpc : MonoBehaviour
     // Walks out through the hall and gate, then destroys itself on arrival.
     public void LeaveGuild()
     {
+        PendingRequestMessage = null;
         partyWaitMode = PartyWaitMode.None;
         ClearRecruitAndHold();
         CancelChat();
@@ -379,6 +383,7 @@ public class AdventurerNpc : MonoBehaviour
     // Walks to its spot beside the counter and waits there to ask the Boss for a plot.
     public void AskForPlot(Vector3 spot)
     {
+        PendingRequestMessage = null;
         partyWaitMode = PartyWaitMode.None;
         ClearRecruitAndHold();
         CancelChat();
@@ -428,11 +433,13 @@ public class AdventurerNpc : MonoBehaviour
     public void Command(Order order)
     {
         Pending = order;
+        PendingRequestMessage = null;
         GoToCounter();
     }
 
     public void Rest()
     {
+        PendingRequestMessage = null;
         partyWaitMode = PartyWaitMode.None;
         ClearRecruitAndHold();
         CancelChat();
@@ -450,6 +457,7 @@ public class AdventurerNpc : MonoBehaviour
 
     public void Return()
     {
+        PendingRequestMessage = null;
         partyWaitMode = PartyWaitMode.None;
         ClearRecruitAndHold();
         guild?.SayBack(this);
@@ -471,6 +479,7 @@ public class AdventurerNpc : MonoBehaviour
 
     public void StartEscort(int slot)
     {
+        PendingRequestMessage = null;
         partyWaitMode = PartyWaitMode.None;
         ClearRecruitAndHold();
         CancelChat();
@@ -515,6 +524,7 @@ public class AdventurerNpc : MonoBehaviour
 
     public void ReturnToGuildFromGate(Vector3 startPos)
     {
+        PendingRequestMessage = null;
         partyWaitMode = PartyWaitMode.None;
         ClearRecruitAndHold();
         CancelChat();
@@ -609,6 +619,7 @@ public class AdventurerNpc : MonoBehaviour
 
     void GoHome()
     {
+        PendingRequestMessage = null;
         int plotId = state == State.Strolling ? strollActivePlotId : lastRecruitPlotId;
         partyWaitMode = PartyWaitMode.None;
         ClearRecruitAndHold();

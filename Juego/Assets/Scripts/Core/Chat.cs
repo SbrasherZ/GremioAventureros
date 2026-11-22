@@ -4,7 +4,7 @@ using System.Text;
 
 namespace AdventurersGuild.Core
 {
-    public enum ChatCommand { None, Summon, Mission, Party, Plot, Style, Balloon }
+    public enum ChatCommand { None, Summon, Mission, Party, Plot, Style, Balloon, Request }
 
     // Viewer commands from the stream chat. The words are what Spanish-speaking viewers type (input, not display text),
     // compared without case or accents: "!Misión" and "!mision" are the same command.
@@ -20,10 +20,11 @@ namespace AdventurersGuild.Core
             ("parcela", ChatCommand.Plot), ("casa", ChatCommand.Plot),
             ("estilo", ChatCommand.Style), ("fachada", ChatCommand.Style),
             ("globo", ChatCommand.Balloon), ("dime", ChatCommand.Balloon), ("habla", ChatCommand.Balloon),
+            ("pedido", ChatCommand.Request), ("solicitud", ChatCommand.Request), ("pedir", ChatCommand.Request),
         };
         static readonly string[] ClassWords = { "guerrero", "caballero", "luchador", "ladron", "tirador", "hechicero", "brujo", "sanador" }; // AdventurerClass order
 
-        // "!invocar Guerrero" → Summon with argument "Guerrero". Balloon takes the whole rest of the message; anything else → None.
+        // "!invocar Guerrero" → Summon with argument "Guerrero". Balloon and Request take the whole rest of the message; anything else → None.
         public static ChatCommand Parse(string text, out string argument)
         {
             argument = null;
@@ -34,7 +35,7 @@ namespace AdventurersGuild.Core
                 if (w == word)
                 {
                     argument = parts.Length <= 1 ? null
-                        : command == ChatCommand.Balloon ? string.Join(" ", parts, 1, parts.Length - 1)
+                        : command is ChatCommand.Balloon or ChatCommand.Request ? string.Join(" ", parts, 1, parts.Length - 1)
                         : parts[1];
                     return command;
                 }

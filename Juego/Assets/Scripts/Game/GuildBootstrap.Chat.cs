@@ -44,11 +44,25 @@ public partial class GuildBootstrap
         else if (command == ChatCommand.Plot) Reply(name, PlotCommand(npc.Data)); // paperwork at any time: nobody has to walk
         else if (command == ChatCommand.Style) Reply(name, StyleCommand(npc.Data));
         else if (npc.Current is not (State.Idle or State.Home or State.ToHome)) Reply(name, $"{npc.Data.Name} {Doing(npc)}: espera a que termine");
+        else if (command == ChatCommand.Request) Request(name, argument, npc);
         else
         {
             npc.Command(command == ChatCommand.Mission ? Order.Mission : Order.Party);
             Reply(name, command == ChatCommand.Mission ? "va al mostrador a tomar un encargo" : "va al mostrador a buscar grupo");
         }
+    }
+
+    void Request(string name, string argument, AdventurerNpc npc)
+    {
+        bool hadArgument = !string.IsNullOrWhiteSpace(argument);
+        string clean = hadArgument ? BalloonText.Clean(argument) : null;
+        npc.Command(Order.Party);
+        npc.PendingRequestMessage = clean;
+        string reply = hadArgument && clean == null
+            ? "va al mostrador a hacer su pedido (tu mensaje no se pudo mostrar)"
+            : "va al mostrador a hacer su pedido";
+        Reply(name, reply);
+        if (clean != null) Log($"{name} pide una mazmorra: «{clean}»", actor: npc.Data);
     }
 
     void Balloon(string userId, string name, string argument, AdventurerNpc npc)
@@ -201,7 +215,7 @@ public partial class GuildBootstrap
     {
         if (!chatOpen || !(ChatSource is SimulatedChat chat)) return;
         GUILayout.BeginArea(new Rect(Screen.width - 380, 350, 370, 320), GUI.skin.box);
-        GUILayout.Label("CHAT SIMULADO (F2: cerrar)\nEscribe «usuario: !comando», p. ej. «pepe: !invocar guerrero».\nComandos: !invocar [clase], !mision, !grupo, !parcela, !estilo, !globo");
+        GUILayout.Label("CHAT SIMULADO (F2: cerrar)\nEscribe «usuario: !comando», p. ej. «pepe: !invocar guerrero».\nComandos: !invocar [clase], !mision, !grupo, !pedido, !parcela, !estilo, !globo");
         for (int i = Mathf.Max(0, chat.Lines.Count - 8); i < chat.Lines.Count; i++) GUILayout.Label(chat.Lines[i]);
         GUILayout.FlexibleSpace();
         var e = Event.current;

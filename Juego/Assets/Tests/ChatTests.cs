@@ -60,6 +60,16 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void RequestCommandsTakeWholeRestOfMessage()
+        {
+            Assert.AreEqual((ChatCommand.Request, "jaja que miedo"), Parse("!pedido jaja que miedo"));
+            Assert.AreEqual((ChatCommand.Request, "voy con todo"), Parse("  !SOLICITUD   voy   con   todo "));
+            Assert.AreEqual((ChatCommand.Request, "dame algo bueno"), Parse("!Pedír dame algo bueno"));
+            Assert.AreEqual((ChatCommand.Request, (string)null), Parse("!pedido"));
+            Assert.AreEqual((ChatCommand.Request, (string)null), Parse("!pédídó   "));
+        }
+
+        [Test]
         public void BalloonTextCleansTruncatesAndFilters()
         {
             Assert.AreEqual("¡Hola, cómo estás? ¿Todo bien!", BalloonText.Clean("¡Hola, cómo estás? ¿Todo bien!"));

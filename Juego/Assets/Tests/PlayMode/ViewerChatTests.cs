@@ -636,5 +636,77 @@ public class ViewerChatTests : GuildSceneFixture
         Time.timeScale = 1;
     }
 
+    [UnityTest, Timeout(300000)]
+    public IEnumerator ViewerRequestCommandShowsMessageBubbleWhenBossAttendsAtCounter()
+    {
+        chat = new SimulatedChat();
+        GuildBootstrap.ChatSource = chat;
+        var guild = Game.Guild;
+        while (guild.Receptionists.Count > 0) guild.DismissReceptionist(0);
+        Time.timeScale = TimeScale;
+
+        chat.Send("Ana", "!invocar guerrero");
+        yield return Wait(0.5f);
+        var ana = Viewer("ana");
+        Assert.IsNotNull(ana, "Ana was not summoned");
+
+        yield return Wait(Cooldown);
+        chat.Send("Ana", "!pedido hola jefe");
+
+        PutBossAt(AtCounter);
+        float end = Time.time + 400f, askedAt = Time.time;
+        bool held = false;
+        bool IsAnasParty() => Game.PartyClosed && Game.PartyLeader == ana;
+        while (!(IsAnasParty() && !held))
+        {
+            Assert.Less(Time.time, end, "Ana's !pedido party never closed at the counter");
+            if (!guild.Board.Exists(m => m.IsDungeon && !m.IsAscension && !m.Night && m.Rank == Rank.F))
+                guild.Board.Add(guild.Dungeon(Rank.F, 1, "Limpiar mazmorra de rango F"));
+            if (ana.Current == State.Idle && Time.time - askedAt > Cooldown)
+            {
+                chat.Send("Ana", "!pedido hola jefe");
+                askedAt = Time.time;
+            }
+            yield return null;
+            if (held) { KeysUp(); held = false; }
+            else if (Game.PartyClosed && Game.PartyLeader != ana) { KeyDown(Key.Q); held = true; }
+        }
+
+        Assert.IsTrue(Log.Any(l => l.Contains("Ana pide una mazmorra: «hola jefe»")), "missing !pedido log entry");
+
+        Time.timeScale = 1f;
+        yield return Press(Key.E);
+        Assert.IsTrue(Game.InCounterMode, "E at the counter should enter counter mode");
+        Assert.IsTrue(Game.PartyNoteShown, "Boss in counter mode should see Ana's request");
+        Assert.AreEqual(ana, Game.PartyLeader);
+        Assert.AreEqual("hola jefe", Game.BubbleTextOf(ana));
+        Assert.IsNull(ana.PendingRequestMessage, "PendingRequestMessage must be cleared after showing");
+        Time.timeScale = 1;
+    }
+
+    [UnityTest, Timeout(300000)]
+    public IEnumerator ViewerRequestWithBlockedWordStillGoesToCounterAndWarnsViewer()
+    {
+        chat = new SimulatedChat();
+        GuildBootstrap.ChatSource = chat;
+        Time.timeScale = TimeScale;
+
+        chat.Send("Ana", "!invocar guerrero");
+        yield return Wait(0.5f);
+        var ana = Viewer("ana");
+        Assert.IsNotNull(ana, "Ana was not summoned");
+
+        yield return Wait(Cooldown);
+        Time.timeScale = 1f;
+        chat.Send("Ana", "!pedido qué mierda pasa");
+        yield return null;
+
+        Assert.AreEqual(State.ToCounter, ana.Current, "blocked message must not stop the NPC from heading to the counter");
+        Assert.AreEqual(AdventurerNpc.Order.Party, ana.Pending);
+        Assert.IsNull(ana.PendingRequestMessage, "blocked message must not be stored");
+        StringAssert.Contains("va al mostrador a hacer su pedido", LastReplyTo("Ana"));
+        StringAssert.Contains("no se pudo mostrar", LastReplyTo("Ana"));
+    }
+
     static string Describe(Adventurer a) => $"{a.ViewerId}|{a.Name}|{a.Class}|{a.Rank}|{a.Level}|{a.Experience}|{a.Copper}|{a.MainHand?.BlueprintSeed}|{a.OffHand?.BlueprintSeed}";
 }

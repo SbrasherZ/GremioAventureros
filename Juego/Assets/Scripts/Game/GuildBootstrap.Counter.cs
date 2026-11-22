@@ -25,6 +25,7 @@ public partial class GuildBootstrap
     const float CounterActionsWidth = 170f;
     const float CounterProcessingBarHeight = 8f;
     const int CounterQueuePreviewLimit = 5;
+    const float RequestBubbleSeconds = 10f;
 
     readonly List<CounterRequest> processingRequestsScratch = new List<CounterRequest>();
 
@@ -54,6 +55,17 @@ public partial class GuildBootstrap
         size = 0; mission = null;
         return false;
     }
+    void ShowPendingRequestBubble(CounterRequest req)
+    {
+        if (req == null || req.Party.Count == 0) return;
+        var leader = req.Party[0];
+        if (!leader || string.IsNullOrEmpty(leader.PendingRequestMessage)) return;
+        string text = leader.PendingRequestMessage;
+        leader.PendingRequestMessage = null;
+        Color? tint = !string.IsNullOrEmpty(leader.Data?.ViewerId) ? ViewerBubbleColor(leader.Data.ViewerId) : (Color?)null;
+        ShowBubble(leader, text, RequestBubbleSeconds, tint, BalloonBubbleWidth);
+    }
+
     bool CounterModeActive => counterMode && counterTransition != CounterTransition.Exiting;
 
     bool AtCounterFront =>

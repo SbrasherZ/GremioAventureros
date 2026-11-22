@@ -449,6 +449,7 @@ public partial class GuildBootstrap
         {
             counterQueue.Remove(candidate);
             candidate.Pending = AdventurerNpc.Order.None;
+            candidate.PendingRequestMessage = null;
             JoinParty(candidate, partyMission);
         }
     }

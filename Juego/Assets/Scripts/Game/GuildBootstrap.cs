@@ -123,6 +123,7 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         if (bossRequest == null || !counterRequests.Contains(bossRequest) || !IsClaimableByBoss(bossRequest))
             bossRequest = PickBossMissionRequest();
+        ShowPendingRequestBubble(bossRequest);
         return bossRequest;
     }
 
