@@ -1,0 +1,123 @@
+URL: https://policies.pixiv.net/en.html#vroidhub (seccion <section id="vroidhub"> de la misma pagina "Service Master Terms of Use" que contiene los de VRoid Studio)
+Fecha de consulta: 2026-11-22
+Método: navegador integrado, texto de la página (innerText de la sección #vroidhub)
+Fecha de revisión que muestra la página: ultima revision listada July 5, 2021 (en vigor desde December 21, 2018; revision previa March 30, 2020)
+---
+“VRoid Hub” Terms of Use
+
+This document is an English translation of the original version for reference purposes only. The original version is written in the Japanese language. In the case of any discrepancy between the original Japanese version and this English translation, the original Japanese version shall prevail.
+
+Article 1: Introduction
+These Individual Terms of Use apply to all conduct in cases where User uses the “VRoid Hub” service (“Individual Service”) provided by the Company.
+Users shall agree to these Individual Terms of Use and use the Individual Service in accordance with these Individual Terms of Use.
+By using the Individual Service, User shall be deemed to have agreed to the entire content of these Individual Terms of Use.
+These Individual Terms of Use is an individual term of pixiv Master Terms of Use, and those cases unspecified in the Individual Terms of Use, unless specified to exclude in the Individual Terms of Use, will follow Master Terms of Use and other relating guidelines regulated by the Company.
+Article 2: Definitions
+
+The terms used in these Individual Terms of Use shall have the meanings set forth in the following items. Terms not defined in these Individual Terms of Use shall have the meanings specified in the pixiv Master Terms of Use.
+
+“Site” means the website entitled “VRoid Hub” operated by the Company.
+“Individual Service” means all services provided on the Site.
+The Individual Service are a content posting (includes URLs) platform on which it is possible to upload 3D model data, images, videos, and the like (“Creations”) of 3D characters (e.g. humanoid avatars, etc.) that can be used as avatars common across assorted VR/AR platforms or across assorted 3D content.
+"VR/AR platforms" mean the website or service (including 3D contents) which the contractor uploads and operates.
+“Registered Works” mean Creations that, in accordance with these Individual Terms of Use, have been Registered as Characters on the Site by 3D Model Data Registrants.
+“Registered Work Information” means data (including Registered Works), images, text, and all other information that is inputted to the Services and Associated Services when a Creation file created by a 3D Model Data Registrant is Registered as a Character.
+“Character Registration” means the act of a User uploading Registered Work Information to the Site and associated sites.
+“3D Model Data Registrant” means a User who has uploaded Registered Work Information to the Site and associated sites.
+“Conditions of Use” means the conditions of use for a Registered Work, which are set in accordance with Article 3, Paragraph 1(1) when the relevant User uploads Registered Work Information to the Site and performs Character Registration of such information as a “Registered Work”.
+“SDK” means a “software development kit” provided by the Company to other VR/AR platforms for the use, in other assorted VR/AR platforms, 3D media content or the like, of files, images, text and other work information etc. related to the Registered Works that 3D Model Registrants have Registered as Characters on the Site.
+Article 3: Method of Character Registration and Conditions of Use of Registered Works
+Character Registration
+When User carries out Character Registration of Creations on the Site, said User shall, on the basis of the range of authorization indicated below, determines: whether to allow the downloading of the Registered Works that have been Registered as Characters and the use of such works in assorted VR/AR platforms and 3D media content etc. that are affiliated with the Site; whether to allow commercial use by individuals or corporations; whether to allow use in violent scenes; and other Conditions of Use of the Registered Works.
+It should be noted that when Creations that User intends to Register as Characters contain copyrighted materials or the like that are subject to third-party rights, the conditions of use etc. stipulated by such third parties must also be followed.
+Whether to allow downloading by User
+Use of 3D model data of Registered Works via SDK
+Whether to allow use as avatars (including modifications of character of Registered Works in conjunction with use as avatars)
+Whether to allow use in violent scenes
+Whether to allow use in sexual scenes
+Whether to allow commercial use by corporations
+Whether to allow commercial use by individuals
+Allow for-profit activity by individuals. Such for-profit activity shall include gifting etc. through video distribution using Registered Works.
+Allow only nonprofit activity by individuals. Here, commercial and nonprofit activity includes the distribution of self-produced video games, manga and merchandise, and other fan production (dōjin) activities, but does not encompass cases in which such distribution etc., as evaluated on the basis of its mode, scope, price settings or other similar factors, is intended mainly for the acquisition of profit.
+Whether to allow modifications
+Whether to allow redistribution
+Whether to require credit attribution
+In cases where Creations that are generally distributed, sold or otherwise made available outside the Services are used when performing Character Registration on the Site, the relevant User shall be responsible for verifying and complying with the conditions of use etc. stipulated for such Creations; provided, however, that Character Registration, downloading and use as a Registered Work via SDK cannot be allowed in cases where Creations contain 3D model data of which redistribution, modification and the like are not permitted, or where there is otherwise a conflict between conditions of use outside the Services and the Conditions of Use set forth in Paragraph 1(1) of this article. In cases where a dispute etc. has arisen with a third party because a Creation distributed under conditions of use that conflict with the Conditions of Use set forth in Paragraph 1(1) of this article has been Registered as a Character on the Services (including disputes etc. arising as a result of use in VR/AR platforms, 3D content or the like), such dispute etc. shall be resolved under the responsibility and at the expense of the relevant 3D Model Data Registrant.
+The Conditions of Use of Registered Works that are Registered as Characters on the Site can be amended at any time by the relevant 3D Model Data Registrant, without notice to the User(s) using such Registered Works.
+With respect to Registered Works for which downloading or use in VR/AR platforms or 3D content via SDK is permitted, there may be cases where multiple individuals or corporations use the same Registered Work at the same time. Further, when multiple individuals or corporations use a Registered Work, there may be cases where characters having different personalities, individuality or the like are created in each platform or 3D content.
+Use of Registered Works
+When Registered Works are downloaded or used in VR/AR platforms, 3D content or the like, such Registered Works can be used only within the scope of the Conditions of Use set forth in the preceding paragraph.
+The Conditions of Use of Registered Works will be differentiated in the following two cases.
+In regard to Conditions of Use for a Registered Work that is downloaded from the Site, the Conditions of Use stipulated at the time of such downloading will apply. In the case where the Conditions of Use etc. of such Registered Work have been amended, the updated Conditions of Use will not apply to Registered Works downloaded prior to such amendment.
+When such a Registered Work is newly downloaded, the Conditions of Use stipulated at such time will apply.
+With respect to the Conditions of Use on occasions of use in VR/AR platforms, 3D content or the like other than the Individual Service via SDK, the most recent Conditions of Use will apply in all cases; provided, however, that in some cases it may take time for Conditions of Use to become applicable to Registered Works that are currently in use in VR/AR platforms, 3D content or the like via SDK.
+On occasions of use in VR/AR platforms, 3D content or the like, the personality and individuality of the relevant character shall be respected, the quality thereof shall be maintained, and the image thereof shall be maintained and enhanced.
+
+Restrictions of Use of Registered Works, Example 1:
+
+3D Model Creator 1
+“I want the 3D models I have created to be seen and used freely by many people. Redistribution, adjustments, modifications, design changes, and commercial use by individuals or corporations, can also be carried out freely. However, please display my name as Creator on the relevant page.”
+VRoid Hub
+Conditions of Use can be set in regard to whether to allow downloading of Registered Works or use of the same in VR/AR platforms, 3D content or the like via SDK, whether to allow modifications, whether to allow redistribution, and whether to require credit attribution.
+Providers of VR/AR Platforms, 3D Content, etc.
+Use is allowed only within the scope of the Conditions of Use stipulated by the 3D Model Data Registrant on VRoid Hub. Please confirm with the 3D Model Creator about the specific credit attribution method or in cases where it is difficult to determine the credit attribution method appropriate for use in video games or the like.
+
+Restrictions of Use of Registered Works, Example 2:
+
+3D Model Creator 1
+“I want to distribute videos myself on multiple platforms and reduce the burden of managing 3D models on each such platform. I do not want to allow use by other people.”
+VRoid Hub
+The use of Registered Works that have been Registered as Characters can be restricted to use only by the 3D Model Registrant him/her/itself.
+Providers of VR/AR Platforms, 3D Content, etc.
+If a video distribution platform has introduced a VRoid Hub SDK, the Registered Works of which VRoid Hub allows use only by the 3D Model Data Registrant will be consulted, and only the relevant 3D Model Data Registrants will be entitled to use such Registered Works in video distribution etc.
+
+Restrictions of Use of Registered Works, Example 3:
+
+3D Model Creator A1
+“I want the 3D models I have created to be seen and used freely by many people. Redistribution, adjustments, modifications, design changes and the like can also be carried out freely. However, commercial use by corporations is prohibited.”
+VRoid Hub
+Allow downloading of Registered Works or use of same in VR/AR platforms, 3D content or the like via SDK, and disallow commercial use by corporations.
+Providers of VR/AR Platforms, 3D Content, etc.
+Only use by individuals within the Condition of Use stipulated by the 3D Model Creator1 is possible. Commercial use by corporations is not allowed.
+
+Restrictions of Use of Registered Works, Example 4:
+
+3D Model Creator A1 (Licensor 2)
+“I want the 3D models I have created to be seen and used freely by many people. Modifications are possible, and redistribution is acceptable.”
+VRoid Hub User (Licensee 3)
+“I want the 3D models I have created on the basis of the 3D models created by 3D Model Creator A1 to be publicly accessible on VRoid Hub.”
+VRoid Hub
+Character Registration must be carried out in accordance with the Licensor's 2 Scope of License.4 VRoid Hub User must consent to these Terms before use. In cases where use in excess of the Scope of License4 of a Registered Work has been found, deletion, removal from public accessibility, or other similar measures may be carried out in respect of such Registered Work.
+Providers of VR/AR Platforms, 3D Content, etc.
+Use is allowed only within the scope of the Conditions of Use stipulated by the Licensee.3
+
+Restrictions of Use of Registered Works, Example 5:
+
+Providers of VR/AR Platforms, 3D Content, etc.
+We want to use a 3D model registered at VRoid Hub in our media content for commercial purposes.
+VRoid Hub
+Only Registered Works for which commercial use by corporations is permitted can be used, subject to the Conditions of Use set forth for such Registered Works. Copyrights, other intellectual property rights, and all other rights to Registered Work Information will belong to the 3D Model Creator1 who created the relevant Creation(s). Please note that when Registered Work Information is used, the foregoing rights will not be assigned or otherwise transferred, regardless of whether the User is an individual or corporation.
+Further, with respect to simultaneous use by multiple individuals or corporations as set forth in Paragraph 1(4) of this article, the personality and individuality of the relevant character must be respected, the quality thereof must be maintained, and the image thereof must be maintained and enhanced.
+VRoid Hub User (Licensee 3)
+The personality and individuality of the character must be indicated in the description at the time of Character Registration. Moreover, in cases where a 3D Model Data Registrant allows use in VR/AR platforms, 3D content or the like, such registrant shall stipulate Conditions of Use as appropriate, with the understanding that said registrant shall not assert that a given use is “not to my liking” and that all information will be equally public in accordance with the scope of Conditions of Use personally set forth by said registrant.
+“3D Model Creator” means an individual or corporation that has created 3D model data and has registered or wishes to register the relevant Creation(s) on the Services.
+“Licensor” means a creator that has independently created a Creation.
+“Licensee” means a creator that uses, within the Scope of License stipulated by the Licensor, a Registered Work that said Licensor has Registered as a Character on the Site, and creates new Creations therefrom.
+“Scope of License” means, in regards to a Creation that a Licensor distributes and sells to the public, the extent to which such Creation can be used in a case where there are stipulations regarding whether modifications or redistribution or the like are permitted or not.
+Article 4: Prohibited Acts
+
+When using the Individual Service, User must not engage in prohibited conduct specified in Article 14 of the pixiv Master Terms of Use. User must not reverse engineer, decompile, disassemble, or otherwise analyze Software, systems, contents, Registered Works, or other data or programs on the Individual Service, and must not attempt to do so. Engaging in a prohibited act may result in revocation of membership, suspension of use, deletion of all or some Registered Work Information and/or other data, alteration of the scope of public accessibility, or other adverse measures (provided, however, that the Company is not obligated to take these measures or to disclose the reason any of these measures was taken).
+
+Article 5: Ownership of Intellectual Property Rights, Licensing
+Copyrights, other intellectual property rights, and all other rights to Registered Work Information that has been Registered as Characters using the Individual Service will belong to the creator of the relevant Registered Work(s)
+The knowhow, copyrights, other intellectual property rights, and all other rights contained in the Individual Service shall belong to the Company or the holders of the relevant rights, and except where User have obtained the advice written consent of the Company, such User shall not be entitled to imitate the Individual Service, use the knowhow contained in the Individual Service, to duplicate, adapt, publicly disseminate or otherwise infringe rights in regard to copyrighted materials such as images, logos, or copyrighted materials such as text, or to engage in any other conduct that will infringe any of the abovementioned rights.
+The Company shall be entitled to use and/or modify Registered Work Information, non-exclusively and at no cost, within the extent necessary for the smooth provision, encouragement of use and/or advertisement/promotion of the Individual Service or for the construction, improvement and/or maintenance of Company systems, and User shall consent to the foregoing. (E.g., cases where 3D models Registered as Characters are displayed in the Individual Service; cases where, when a 3D Model Data Registrant has modified Registered Work Information, such changes are reflected in the Registered Work; cases where thumbnails of Registered Work Information etc. are generated; cases where generated thumbnails are trimmed; etc.)
+When the Company uses Registered Work Information in any of the forms set forth in the preceding paragraph, the Company shall be entitled to omit some of the information or the name indication.
+There may be cases where Registered Work Information etc. that has been Registered as Characters on the Individual Service will be downloaded or used in VR/AR platforms, 3D content or the like via a VRoid Hub SDK, within the parameters of the Conditions of Use stipulated by the relevant 3D Model Data Registrant.
+Supplementary Provisions
+These Terms will come into effect on December 21, 2018.
+These Terms will also apply to any acts committed by Users before said Terms come into effect.
+Revision
+July 5, 2021 Clarifications about reverse engineering and system analysis were added to Article 4: Prohibited Acts.
+March 30, 2020 As related as individual terms of pixiv services' Master Terms of Use, overall terms of Individual Terms of Use were modified.
+December 21, 2018

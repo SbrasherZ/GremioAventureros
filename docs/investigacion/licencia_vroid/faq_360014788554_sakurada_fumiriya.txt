@@ -1,0 +1,70 @@
+URL: https://vroid.pixiv.help/hc/en-us/articles/360014788554 (final: https://vroid.pixiv.help/hc/en-us/articles/360014788554-Sakurada-Fumiriya)
+Fecha de consulta: 2026-11-22
+Método: navegador integrado, texto de la página (get_page_text)
+Fecha de revisión que muestra la página: ninguna visible (la ficha dice que aparecio en VRoid Studio v0.5.0, diciembre de 2018)
+---
+Title: Sakurada Fumiriya – VRoid FAQ
+
+VRoid FAQ  VRoid Studio old beta  ▼Sample Models for old beta
+Articles in this section
+Do VRoid Studio's sample models come with conditions of use?
+New model
+School uniform texture available for free
+β Ver AvatarSample_1
+β Ver AvatarSample_2
+β Ver AvatarSample_3
+β Ver AvatarSample_4
+Sakurada Fumiriya
+Sendagaya Shino
+Sakurada Fumiriya
+
+Sakurada Fumiriya is... In December 2018, Sakurada Fumiriya appeared in VRoid Studio[v0.5.0] introduction movie at the time of its release, as an example of male model. The origin of his name is a certain famous building in Spain.
+
+
+
+■ Sakurada Fumiriya's profile
+・Sakurada Fumiriya's page on VRoid Hub
+In December 2018, a male body was added to VRoid Studio[v0.5.0] and it appeared in the introduction video at the time of its release. His key features are his blonde, semi-long hair and his gentle smile. His father is a craftsman from a building company dating back more than a century, and Fumiriya himself is a returnee who's been learning about the traditional techniques of Japanese architecture. He's the cousin of the Sendagaya sisters (his mother is their aunt).
+・Sendagaya sisters
+　- Sendagaya Shino
+　- Sendagaya Shibu
+A shota (11-year-old) version of Sakurada Fumiriya exists as well.
+・Sakurada Fumiriya [Shota ver.] on VRoid Hub
+
+
+
+■ CC License
+
+The CC license* for this model is CC0. This model can be edited and used freely. (Please use this model appropriately, within the scope of common sense.)
+
+To the extent possible under law, pixiv Inc. has waived all copyright and related or neighboring rights to this model. This work is published from: Japan.
+
+* CC license: Creative Commons license.
+Please see the details below (external website).
+
+About CC0: http://creativecommons.org/publicdomain/zero/1.0/
+CC0 FAQ: https://creativecommons.jp/sciencecommons/cc0-faq/
+
+
+
+
+
+Who knows, maybe you'll meet a new Fumiriya every time VRoid Studio gets an update...? Don't forget to follow VRoid Official Twitter to keep yourself posted about the latest news.
+
+Facebook Twitter LinkedIn
+Was this article helpful?
+
+32 out of 35 found this helpful
+お気づきの点がございましたら、各種お問い合わせフォームよりご連絡ください
+Recently viewed articles
+Sendagaya Shino
+β Ver AvatarSample_4
+β Ver AvatarSample_3
+β Ver AvatarSample_2
+New model
+Related articles
+Sendagaya Shino
+β Ver AvatarSample_4
+β Ver AvatarSample_1
+Do VRoid Studio's sample models come with conditions of use?
+β Ver AvatarSample_2

@@ -1,0 +1,97 @@
+URL: https://vroid.pixiv.help/hc/en-us/articles/4402614652569 (final: https://vroid.pixiv.help/hc/en-us/articles/4402614652569-Do-VRoid-Studio-s-sample-models-come-with-conditions-of-use)
+Fecha de consulta: 2026-11-22
+Método: navegador integrado, texto de la página (get_page_text)
+Fecha de revisión que muestra la página: ninguna visible
+---
+Title: Do VRoid Studio's sample models come with conditions of use? – VRoid FAQ
+
+VRoid FAQ  VRoid Studio old beta  ▼Sample Models for old beta
+Articles in this section
+Do VRoid Studio's sample models come with conditions of use?
+New model
+School uniform texture available for free
+β Ver AvatarSample_1
+β Ver AvatarSample_2
+β Ver AvatarSample_3
+β Ver AvatarSample_4
+Sakurada Fumiriya
+Sendagaya Shino
+Do VRoid Studio's sample models come with conditions of use?
+
+Both base models and sample models come with their own conditions of use, but their conditions might differ depending on the model.
+
+Before you start editing or using a model, please make sure to take a look at their conditions of use. While some models have CC0 licenses, some others have their own particular set of conditions.
+
+If this is your first attempt at creating 3D characters, it might be easier to pick a sample model and try editing it first. You can try changing some random parameters, textures, and colors to see how they reflect in real time. Once you get the grasp of how things work, step up your game and try designing a new hairstyle by yourself. All the textures in the .vroid files for our sample models are completely customizable. There is literally no limit to what you can do.
+
+Sample models are available on VRoid Hub too.
+You can ❤ models on VRoid Hub to call them up on integrated apps, download their VRM files, and use them on any AR/VR platform, or even use them to create brand-new 3D content.
+
+Sample models are meant primarily for beginners and people new to the 3D creative scene. In order to leave more freedom to each user, we’re deliberately making them customizable.
+Please refrain from doing anything that might harm or disturb other people.
+
+
+
+▼Models with particular conditions of use
+
+The VRoid Studio models listed below can be used freely, as long as you comply with their conditions of use. While copyright is not waived, you can alter, distribute, and do many more things with them.
+
+Please carefully read the conditions of use listed in the article below.
+
+・AvatarSample_A
+・AvatarSample_B
+・AvatarSample_C
+
+Check the article below to see the full conditions of use for each model
+
+VRoidPreset_A - Z ： https://vroid.pixiv.help/hc/en-us/articles/4402394424089
+
+
+
+▼CC0 license models
+
+The VRoid Studio models listed below are CC0 licensed*.
+Copyright is waived, and there is no particular limit when using them.
+(However, please refrain from doing anything that might harm or disturb other people.)
+
+※ CC0 license: Creative Commons License. To read more about CC0, check the link below (external links).
+About CC0　http://creativecommons.org/publicdomain/zero/1.0/
+CC0 FAQ　https://creativecommons.jp/sciencecommons/cc0-faq/
+
+Base models
+
+Sample models
+
+・HairSample_Male
+・HairSample_Female
+・β Ver AvatarSample_1
+・β Ver AvatarSample_2
+・β Ver AvatarSample_3
+・β Ver AvatarSample_4
+
+Check the article below to see the full conditions of use for CC0 licensed models
+
+β Ver AvatarSample_1 ： https://vroid.pixiv.help/hc/en-us/articles/360012381793
+β Ver AvatarSample_2 ： https://vroid.pixiv.help/hc/en-us/articles/360014900273
+β Ver AvatarSample_3 ： https://vroid.pixiv.help/hc/en-us/articles/360014900113
+β Ver AvatarSample_4 ： https://vroid.pixiv.help/hc/en-us/articles/360014900233
+
+
+
+
+
+Facebook Twitter LinkedIn
+Was this article helpful?
+
+319 out of 359 found this helpful
+お気づきの点がございましたら、各種お問い合わせフォームよりご連絡ください
+Recently viewed articles
+Can I use the models created with VRoid Studio Stable Ver. for commercial purposes?
+New model
+β Ver AvatarSample_1
+Related articles
+VRoidPreset_A - Z
+β Ver AvatarSample_1
+Can I use the models created with VRoid Studio Stable Ver. for commercial purposes?
+New model
+β Ver AvatarSample_4

@@ -1,0 +1,47 @@
+URL: https://vroid.pixiv.help/hc/en-us/articles/900000088126 (final: https://vroid.pixiv.help/hc/en-us/articles/900000088126-New-model)
+Fecha de consulta: 2026-11-22
+Método: navegador integrado, texto de la página (get_page_text)
+Fecha de revisión que muestra la página: ninguna visible
+---
+Title: New model – VRoid FAQ
+
+VRoid FAQ  VRoid Studio old beta  ▼Sample Models for old beta
+Articles in this section
+Do VRoid Studio's sample models come with conditions of use?
+New model
+School uniform texture available for free
+β Ver AvatarSample_1
+β Ver AvatarSample_2
+β Ver AvatarSample_3
+β Ver AvatarSample_4
+Sakurada Fumiriya
+Sendagaya Shino
+New model
+
+■ CC License
+
+The CC license* for this model is CC0. This model can be edited and used freely. (Please use this model appropriately, within the scope of common sense.)
+
+To the extent possible under law, pixiv Inc. has waived all copyright and related or neighboring rights to this model. This work is published from: Japan.
+
+* CC license: Creative Commons license.
+Please see the details below (external website).
+
+About CC0: http://creativecommons.org/publicdomain/zero/1.0/
+CC0 FAQ: https://creativecommons.jp/sciencecommons/cc0-faq/
+
+Facebook Twitter LinkedIn
+Was this article helpful?
+
+262 out of 311 found this helpful
+お気づきの点がございましたら、各種お問い合わせフォームよりご連絡ください
+Recently viewed articles
+β Ver AvatarSample_1
+Do VRoid Studio's sample models come with conditions of use?
+Can I use the models created with VRoid Studio Stable Ver. for commercial purposes?
+Related articles
+School uniform texture available for free
+Do VRoid Studio's sample models come with conditions of use?
+β Ver AvatarSample_1
+β Ver AvatarSample_2
+Sakurada Fumiriya

@@ -1,0 +1,70 @@
+URL: https://vroid.pixiv.help/hc/en-us/articles/360013482714 (final: https://vroid.pixiv.help/hc/en-us/articles/360013482714-Sendagaya-Shino)
+Fecha de consulta: 2026-11-22
+Método: navegador integrado, texto de la página (get_page_text)
+Fecha de revisión que muestra la página: ninguna visible (la ficha dice que el modelo se agrego a VRoid Studio v0.4.0, diciembre de 2018)
+---
+Title: Sendagaya Shino – VRoid FAQ
+
+VRoid FAQ  VRoid Studio old beta  ▼Sample Models for old beta
+Articles in this section
+Do VRoid Studio's sample models come with conditions of use?
+New model
+School uniform texture available for free
+β Ver AvatarSample_1
+β Ver AvatarSample_2
+β Ver AvatarSample_3
+β Ver AvatarSample_4
+Sakurada Fumiriya
+Sendagaya Shino
+Sendagaya Shino
+
+Sendagaya Shino is... Sendagaya Shino is a model added as a sample to VRoid Studio v0.4.0, updated in December 2018.
+
+
+
+She appears in the video showcasing hair movement.
+
+
+■ Sendagaya Shino's profile
+・Third-year high school student
+・Student council president
+A girl who appeared as a preset model in VRoid Studio in December 2018. Her key features are her beautiful smile and long, straight hair. She's Sendagaya Shibu's older sister, whom she loves with all her heart.
+・Sendagaya Shibu is her little sister.
+・Sakurada Fumiriya is her cousin.
+・Sendagaya Shino's page on VRoid Hub
+
+
+
+■ CC License
+
+The CC license* for this model is CC0. This model can be edited and used freely. (Please use this model appropriately, within the scope of common sense.)
+
+To the extent possible under law, pixiv Inc. has waived all copyright and related or neighboring rights to this model. This work is published from: Japan.
+
+* CC license: Creative Commons license.
+Please see the details below (external website).
+
+About CC0: http://creativecommons.org/publicdomain/zero/1.0/
+CC0 FAQ: https://creativecommons.jp/sciencecommons/cc0-faq/
+
+
+
+Who knows, maybe you'll meet a new Shino every time VRoid Studio gets an update...? Don't forget to follow VRoid Official Twitter to keep yourself posted about the latest news.
+
+Facebook Twitter LinkedIn
+Was this article helpful?
+
+41 out of 53 found this helpful
+お気づきの点がございましたら、各種お問い合わせフォームよりご連絡ください
+Recently viewed articles
+β Ver AvatarSample_4
+β Ver AvatarSample_3
+β Ver AvatarSample_2
+New model
+β Ver AvatarSample_1
+Related articles
+Sakurada Fumiriya
+β Ver AvatarSample_1
+Do VRoid Studio's sample models come with conditions of use?
+New model
+β Ver AvatarSample_4
