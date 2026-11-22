@@ -45,6 +45,13 @@ public sealed class HeavyArmour : MonoBehaviour
     const float SkullCentreAlongNeck = 1f; // the skull centre sits one neck length above the Head joint (within 7 mm of the helmet's design centre)
     const float HairTuckMargin = 0.004f; // squashed hair stays this far inside the helmet shell (m)
     const float HelmetReach = 0.5f; // longest ray from the skull centre to the helmet shell (m), well past any helmet
+    // Hair below the rim: same numbers as herramientas/blender/gotica_casco.py (tuck_hair, rim_fn), so the sheets show the game.
+    const float HairTuckSlope = 0.35f; // below the rim hair may spread out this much (m) per m it hangs below it
+    const float HairTuckSoft = 0.012f; // soft clamp width (m): no crease where the hair meets that cone
+    const float HairTuckBand = 0.015f; // the clamp starts this far above the rim (m): covers rim steps between samples (a lame's end)
+    const int RimBins = 120; // rim sampled every 3 deg of azimuth around the neck axis
+    const int RimTopDeg = 80, RimBottomDeg = -85; // scanned from the crown down in 1 deg steps: the first miss is the rim, not a bevor under it
+    const int RimBisect = 8; // halvings of the last 1 deg step
 
     // 7 (main, trim) sRGB colour pairs copied from herramientas/blender/armadura_tela.py PALETTE.
     static readonly (Color Main, Color Trim)[] Palette =
@@ -171,18 +178,43 @@ public sealed class HeavyArmour : MonoBehaviour
         col.sharedMesh = shell;
         Physics.SyncTransforms();
 
+        // Below the rim's height hair may not spread wider (around the neck axis) than the rim's inner side plus HairTuckSlope
+        // per metre it hangs: what bulged out under a sallet's tail falls from inside it and spreads back further down.
+        Vector3 up = centre.normalized;
+        Vector3 ax = Vector3.Cross(up, Mathf.Abs(up.z) < 0.9f ? Vector3.forward : Vector3.right).normalized;
+        Vector3 ay = Vector3.Cross(up, ax);
+        SampleRim(col, centre, up, ax, ay, out var rimRho, out var rimH);
+
         var mesh = Instantiate(hair.sharedMesh);
         mesh.name = hair.sharedMesh.name + " (tucked)";
         var v = mesh.vertices;
         var headToHair = hairToHead.inverse;
         for (int i = 0; i < v.Length; i++)
         {
-            Vector3 d = hairToHead.MultiplyPoint3x4(v[i]) - centre;
+            Vector3 p = hairToHead.MultiplyPoint3x4(v[i]);
+            Vector3 rel = p - centre;
+            float h = Vector3.Dot(rel, up);
+            Vector3 hv = rel - up * h;
+            float rho = hv.magnitude;
+            if (rho > 1e-6f)
+            {
+                float x = Mathf.Repeat(Mathf.Atan2(Vector3.Dot(hv, ay), Vector3.Dot(hv, ax)) / (2f * Mathf.PI), 1f) * RimBins;
+                int k = (int)x % RimBins, k1 = (k + 1) % RimBins;
+                float f = x - (int)x;
+                float rr = Mathf.Lerp(rimRho[k], rimRho[k1], f), drop = Mathf.Lerp(rimH[k], rimH[k1], f) - h;
+                if (drop > -HairTuckBand)
+                {
+                    float cap = rr - HairTuckMargin + HairTuckSlope * Mathf.Max(0f, drop);
+                    float over = rho - (cap - HairTuckSoft);
+                    if (over > 0f)
+                        p = centre + up * h + hv * ((cap - HairTuckSoft * Mathf.Exp(-over / HairTuckSoft)) / rho);
+                }
+            }
+            Vector3 d = p - centre;
             float len = d.magnitude;
-            if (len < 1e-6f) continue;
-            d /= len;
-            if (col.Raycast(new Ray(centre, d), out var hit, len))
-                v[i] = headToHair.MultiplyPoint3x4(centre + d * Mathf.Max(0f, hit.distance - HairTuckMargin));
+            if (len > 1e-6f && col.Raycast(new Ray(centre, d / len), out var hit, len))
+                p = centre + d / len * Mathf.Max(0f, hit.distance - HairTuckMargin);
+            v[i] = headToHair.MultiplyPoint3x4(p);
         }
         mesh.vertices = v;
         mesh.RecalculateBounds();
@@ -201,6 +233,36 @@ public sealed class HeavyArmour : MonoBehaviour
         DestroyNow(shell);
         if (tuckedHair != null) DestroyNow(tuckedHair);
         hair.sharedMesh = tuckedHair = mesh;
+    }
+
+    // The helmet's lower rim by azimuth around the neck axis (inner side): horizontal radius and height from the skull centre.
+    static void SampleRim(Collider col, Vector3 centre, Vector3 up, Vector3 ax, Vector3 ay, out float[] rho, out float[] height)
+    {
+        rho = new float[RimBins];
+        height = new float[RimBins];
+        for (int k = 0; k < RimBins; k++)
+        {
+            float a = 2f * Mathf.PI * k / RimBins;
+            Vector3 flat = ax * Mathf.Cos(a) + ay * Mathf.Sin(a);
+            Vector3 Dir(float e) => flat * Mathf.Cos(e) + up * Mathf.Sin(e);
+            bool Hits(float e) => col.Raycast(new Ray(centre, Dir(e)), out _, HelmetReach);
+            float lo = float.NaN;
+            for (int e = RimTopDeg; e >= RimBottomDeg; e--)
+            {
+                if (Hits(e * Mathf.Deg2Rad)) lo = e * Mathf.Deg2Rad;
+                else if (!float.IsNaN(lo)) break;
+            }
+            if (float.IsNaN(lo)) { rho[k] = HelmetReach; height[k] = -HelmetReach; continue; } // no helmet this way: no clamp
+            float e0 = lo, e1 = lo - Mathf.Deg2Rad; // hit / miss: bisect the edge
+            for (int s = 0; s < RimBisect; s++)
+            {
+                float m = (e0 + e1) * 0.5f;
+                if (Hits(m)) e0 = m; else e1 = m;
+            }
+            col.Raycast(new Ray(centre, Dir(e0)), out var hit, HelmetReach);
+            rho[k] = hit.distance * Mathf.Cos(e0);
+            height[k] = hit.distance * Mathf.Sin(e0);
+        }
     }
 
     static bool TryBind(SkinnedMeshRenderer smr, string bone, out Matrix4x4 bind)
