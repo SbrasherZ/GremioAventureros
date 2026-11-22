@@ -124,3 +124,11 @@ Arquetipos femeninos para el kit (cada uno sirve en ligera, media o pesada cambi
 - Lo que se repite: **capa o faldón largo** que contrasta con lo corto, **un color de tela fuerte**, ribete claro sobre metal o tela oscura, cuello alto.
 
 **Más referencias** (autor, 2026-11-21): buscar imágenes con «anime fantasia medieval femeninos» trae muchísimas (captura en `referencias_armaduras/busqueda_11_anime_fantasia_femeninos.webp`). Lo que se repite en esa búsqueda y no estaba arriba: **cuellos y capas con pelaje** (rojo y blanco con piel), **capuchas**, **abrigos largos abiertos** sobre corsé, botas altas hasta el muslo, filigrana dorada sobre placa oscura, y paletas de dos colores fuertes (rojo y blanco, negro y rojo, azul y blanco). Pelaje y capucha son piezas a sumar al kit.
+
+**Completa femenina con forma** (autor, 2026-11-21: «que las armaduras pesadas femeninas tengan más forma. Además la armadura se debe adaptar al pecho femenino»). Tres imágenes más, `femenina_17_completa_corse_cuero`, `femenina_18_completa_oro_falda` y `femenina_19_completa_grabada` (arte de fans: referencia, no para copiar):
+- **Peto con el busto modelado**: dos copas que siguen el pecho, no una caja. Cuello alto y gola.
+- **Cintura marcada**: corsé de cuero oscuro con cordones (17) o el peto entallado con cinturón (18, 19).
+- **Cadera ancha y muslos con placa por afuera** (escarcela larga que abraza el muslo hasta la rodilla); **por adentro y atrás, mallas oscuras ajustadas**: la piel no se ve, la forma sí.
+- Faldar corto o ninguno; en 18, falda corta de tela clara con remates dorados.
+- Hombreras grandes en capas, cota de malla en el brazo (17), guanteletes, grebas altas (en 18, con taco).
+- Grabado en relieve (19) y oro (18): rareza alta.

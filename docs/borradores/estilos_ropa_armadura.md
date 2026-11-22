@@ -53,7 +53,7 @@ Inspirada en la armadura gótica alemana del siglo XV.
 - **Remaches**: pocos, de cabeza chica, en línea con las acanaladuras.
 - **Superficie**: **acanaladuras en abanico** que salen de un punto (codo, rodilla, base del peto). En la gótica histórica las estrías eran irregulares y endurecían la placa; las paralelas que cubren todo son posteriores (estilo Maximiliano).
 - **Casco**: celada (sallet) con cola larga atrás y babera para el mentón.
-- **En media**: **brigantina** de tela o cuero con remaches a la vista + codos y rodillas góticos acanalados con su ala en abanico.
+- **En media**: **brigantina** de tela o cuero con remaches a la vista + codos y rodillas góticos en punta y acanalados. **Sin alas** en codos ni rodillas (autor, 2026-11-22: "que sea lógico con el codo y su movimiento"): copa en punta con láminas de articulación arriba y abajo.
 - **Ejemplo**: *peto gótico de acero, semilla 17*: punta de la V a la altura del ombligo, 7 estrías por lado, borde de la cintura con 5 dientes; en Épico, ribete de oro siguiendo los dientes.
 
 ### 1.2 Redonda
