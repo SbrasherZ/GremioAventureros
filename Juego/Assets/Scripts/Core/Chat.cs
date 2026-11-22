@@ -4,7 +4,7 @@ using System.Text;
 
 namespace AdventurersGuild.Core
 {
-    public enum ChatCommand { None, Summon, Mission, Party, Plot, Style }
+    public enum ChatCommand { None, Summon, Mission, Party, Plot, Style, Balloon }
 
     // Viewer commands from the stream chat. The words are what Spanish-speaking viewers type (input, not display text),
     // compared without case or accents: "!Misión" and "!mision" are the same command.
@@ -19,20 +19,23 @@ namespace AdventurersGuild.Core
             ("grupo", ChatCommand.Party), ("mazmorra", ChatCommand.Party),
             ("parcela", ChatCommand.Plot), ("casa", ChatCommand.Plot),
             ("estilo", ChatCommand.Style), ("fachada", ChatCommand.Style),
+            ("globo", ChatCommand.Balloon), ("dime", ChatCommand.Balloon), ("habla", ChatCommand.Balloon),
         };
         static readonly string[] ClassWords = { "guerrero", "caballero", "luchador", "ladron", "tirador", "hechicero", "brujo", "sanador" }; // AdventurerClass order
 
-        // "!invocar Guerrero" → Summon with argument "Guerrero". Anything else (no "!", unknown word) → None.
+        // "!invocar Guerrero" → Summon with argument "Guerrero". Balloon takes the whole rest of the message; anything else → None.
         public static ChatCommand Parse(string text, out string argument)
         {
             argument = null;
-            var parts = (text ?? "").Trim().Split((char[])null, 3, StringSplitOptions.RemoveEmptyEntries);
+            var parts = (text ?? "").Trim().Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length == 0 || parts[0].Length < 2 || parts[0][0] != '!') return ChatCommand.None;
             string word = Fold(parts[0].Substring(1));
             foreach (var (w, command) in Words)
                 if (w == word)
                 {
-                    argument = parts.Length > 1 ? parts[1] : null;
+                    argument = parts.Length <= 1 ? null
+                        : command == ChatCommand.Balloon ? string.Join(" ", parts, 1, parts.Length - 1)
+                        : parts[1];
                     return command;
                 }
             return ChatCommand.None;
@@ -44,7 +47,7 @@ namespace AdventurersGuild.Core
             return i < 0 ? (AdventurerClass?)null : (AdventurerClass)i;
         }
 
-        static string Fold(string s)
+        internal static string Fold(string s)
         {
             var folded = new StringBuilder();
             foreach (char c in s.Normalize(NormalizationForm.FormD))
@@ -52,20 +55,29 @@ namespace AdventurersGuild.Core
             return folded.ToString();
         }
 
-        // Names are shown on stream: no control or invisible formatting characters (newlines, right-to-left overrides),
-        // no rich-text markup characters, runs of spaces collapsed, bounded length. Empty if nothing usable is left.
-        public static string SanitizeName(string name)
+        internal static string StripAndCollapse(string raw)
         {
             var clean = new StringBuilder();
-            foreach (char c in name ?? "")
+            foreach (char c in raw ?? "")
             {
                 if (char.IsControl(c) || c == '<' || c == '>' || CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.Format) continue;
                 if (char.IsWhiteSpace(c)) { if (clean.Length > 0 && clean[clean.Length - 1] != ' ') clean.Append(' '); continue; }
                 clean.Append(c);
             }
-            string text = clean.ToString().Trim();
-            if (text.Length > MaxNameLength)
-                text = text.Substring(0, char.IsHighSurrogate(text[MaxNameLength - 1]) ? MaxNameLength - 1 : MaxNameLength).TrimEnd();
+            return clean.ToString().Trim();
+        }
+
+        internal static string TruncateSurrogateSafe(string text, int maxLength)
+        {
+            if (text.Length <= maxLength) return text;
+            return text.Substring(0, char.IsHighSurrogate(text[maxLength - 1]) ? maxLength - 1 : maxLength).TrimEnd();
+        }
+
+        // Names are shown on stream: no control or invisible formatting characters (newlines, right-to-left overrides),
+        // no rich-text markup characters, runs of spaces collapsed, bounded length. Empty if nothing usable is left.
+        public static string SanitizeName(string name)
+        {
+            string text = TruncateSurrogateSafe(StripAndCollapse(name), MaxNameLength);
             // PROFANITY FILTER HOOK: a blocklist check on the sanitized name goes here (none for now).
             return text;
         }

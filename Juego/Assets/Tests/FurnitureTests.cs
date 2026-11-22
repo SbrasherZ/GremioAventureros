@@ -377,5 +377,46 @@ namespace AdventurersGuild.Core.Tests
                 }
             }
         }
+
+        [Test]
+        public void MissionBoardNoticeSlotsAttachContractTextsAndIgnoreExtraRows()
+        {
+            var style = FurnitureStyle.FromSeed(5);
+            var board = Furniture.Create(FurnitureType.MissionBoard, 11, style, notices: 3);
+            var smallBoard = Furniture.Create(FurnitureType.MissionBoard, 11, style, notices: 2);
+            try
+            {
+                var rows = new[]
+                {
+                    new ContractRow("Cueva Oscura", Rank.D, ContractKind.Dungeon, 450, false, false, 2, null),
+                    new ContractRow("Patrulla de la Muralla Antigua", Rank.F, ContractKind.Job, 150, true, false, 1, 21),
+                    new ContractRow("Cripta Carmesi", Rank.E, ContractKind.Dungeon, 1250, true, true, 2, 21),
+                };
+
+                BoardNotices.Attach(board, rows);
+
+                var slots = board.GetComponentsInChildren<NoticeSlot>();
+                Assert.AreEqual(3, slots.Length);
+                var meshes = board.GetComponentsInChildren<TextMesh>();
+                Assert.AreEqual(3, meshes.Length);
+
+                string allText = string.Join("\n", meshes.Select(m => m.text));
+                StringAssert.Contains("Cueva Oscura", allText);
+                StringAssert.Contains("Patrulla de la", allText);
+                StringAssert.Contains("Cripta Carmesi", allText);
+                StringAssert.Contains(Currency.Format(450), allText);
+                StringAssert.Contains(Currency.Format(150), allText);
+                StringAssert.Contains(Currency.Format(1250), allText);
+
+                Assert.DoesNotThrow(() => BoardNotices.Attach(smallBoard, rows));
+                Assert.AreEqual(2, smallBoard.GetComponentsInChildren<NoticeSlot>().Length);
+                Assert.AreEqual(2, smallBoard.GetComponentsInChildren<TextMesh>().Length);
+            }
+            finally
+            {
+                Object.DestroyImmediate(board);
+                Object.DestroyImmediate(smallBoard);
+            }
+        }
     }
 }

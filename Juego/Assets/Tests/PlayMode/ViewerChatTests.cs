@@ -596,5 +596,45 @@ public class ViewerChatTests : GuildSceneFixture
         Time.timeScale = 1;
     }
 
+    [UnityTest, Timeout(300000)]
+    public IEnumerator ViewerBalloonShowsOverAdventurerWithCooldownAndTruncation()
+    {
+        chat = new SimulatedChat();
+        GuildBootstrap.ChatSource = chat;
+        Time.timeScale = TimeScale;
+
+        chat.Send("Ana", "!invocar guerrero");
+        chat.Send("Bruno", "!invocar tirador");
+        yield return Wait(0.5f);
+        var ana = Viewer("ana");
+        var bruno = Viewer("bruno");
+        Assert.IsNotNull(ana, "Ana was not summoned");
+        Assert.IsNotNull(bruno, "Bruno was not summoned");
+
+        yield return Wait(Cooldown); // past the generic 3 s command cooldown that the summons started
+        int anaRepliesBefore = RepliesTo("Ana").Count;
+        chat.Send("Ana", "!globo hola a todos");
+        yield return null;
+        Assert.AreEqual("hola a todos", Game.BubbleTextOf(ana));
+        Assert.AreEqual(anaRepliesBefore, RepliesTo("Ana").Count, "successful balloon should not reply in chat");
+        Assert.IsTrue(Log.Any(l => l.Contains("Ana") && l.Contains("hola a todos")), "balloon should appear in log");
+
+        yield return Wait(Cooldown);
+        chat.Send("Ana", "!globo otro mensaje");
+        yield return null;
+        Assert.AreEqual("hola a todos", Game.BubbleTextOf(ana), "balloon within cooldown must not replace the active one");
+        StringAssert.Contains("espera", LastReplyTo("Ana"));
+
+        chat.Send("Bruno", "!globo " + new string('a', 95));
+        yield return null;
+        Assert.AreEqual(new string('a', BalloonText.MaxLength), Game.BubbleTextOf(bruno));
+
+        chat.Send("Dani", "!globo hola");
+        yield return null;
+        StringAssert.Contains("!invocar", LastReplyTo("Dani"));
+
+        Time.timeScale = 1;
+    }
+
     static string Describe(Adventurer a) => $"{a.ViewerId}|{a.Name}|{a.Class}|{a.Rank}|{a.Level}|{a.Experience}|{a.Copper}|{a.MainHand?.BlueprintSeed}|{a.OffHand?.BlueprintSeed}";
 }

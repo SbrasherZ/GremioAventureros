@@ -250,6 +250,7 @@ sealed class FurnitureKit
     readonly Stack<Matrix4x4> frames = new Stack<Matrix4x4>();
     readonly List<Mesh> temps = new List<Mesh>();
     readonly List<(Vector3 at, Color color, float range, float intensity)> lights = new List<(Vector3, Color, float, float)>();
+    readonly List<(Vector3 at, Quaternion rot, float width, float height)> noticeSlots = new List<(Vector3, Quaternion, float, float)>();
     Matrix4x4 frame = Matrix4x4.identity;
     int count;
 
@@ -302,6 +303,8 @@ sealed class FurnitureKit
     }
 
     public void Light(Vector3 at, Color color, float range, float intensity) => lights.Add((frame.MultiplyPoint3x4(at), color, range, intensity));
+
+    public void NoticeSlot(float width, float height) => noticeSlots.Add((frame.MultiplyPoint3x4(Vector3.zero), frame.rotation, width, height));
 
     static readonly Dictionary<Mesh, (Vector3[] v, Vector3[] n, int[] t)> Primitives = new Dictionary<Mesh, (Vector3[], Vector3[], int[])>();
 
@@ -365,6 +368,15 @@ sealed class FurnitureKit
             light.range = range;
             light.intensity = intensity;
             light.shadows = LightShadows.None; // cheap: the hall has few lights and none casts shadows
+        }
+        foreach (var (at, rot, width, height) in noticeSlots)
+        {
+            var slot = new GameObject("NoticeSlot");
+            slot.transform.SetParent(root.transform, false);
+            slot.transform.SetLocalPositionAndRotation(at, rot);
+            var marker = slot.AddComponent<NoticeSlot>();
+            marker.Width = width;
+            marker.Height = height;
         }
         foreach (var t in temps) Object.DestroyImmediate(t);
         return root;

@@ -14,9 +14,11 @@ public partial class GuildBootstrap
     // Where the chat comes from; Start puts the simulated one if nobody set another. The real stream chat plugs in here.
     public static IChatSource ChatSource;
     const float CommandCooldown = 3f; // seconds between one viewer's commands; faster ones are ignored silently
+    const float BalloonSeconds = 8f;
     public const int MaxPendingSummons = 5;
     const string GuildFull = "el gremio está lleno de aventureros del chat: el Jefe necesita construir más mesas";
     readonly Dictionary<string, float> lastCommand = new Dictionary<string, float>();
+    readonly Dictionary<string, float> lastBalloon = new Dictionary<string, float>();
     readonly List<(string userId, string name, AdventurerClass type, string note)> pendingSummons = new List<(string, string, AdventurerClass, string)>();
 
     void UpdateChat()
@@ -38,6 +40,7 @@ public partial class GuildBootstrap
         if (command == ChatCommand.Summon) Summon(userId, name, argument, npc);
         else if (npc == null)
             Reply(name, pendingSummons.Exists(p => p.userId == userId) ? "sigues en la cola de invocación" : "primero invoca a tu aventurero con !invocar [clase]");
+        else if (command == ChatCommand.Balloon) Balloon(userId, name, argument, npc);
         else if (command == ChatCommand.Plot) Reply(name, PlotCommand(npc.Data)); // paperwork at any time: nobody has to walk
         else if (command == ChatCommand.Style) Reply(name, StyleCommand(npc.Data));
         else if (npc.Current is not (State.Idle or State.Home or State.ToHome)) Reply(name, $"{npc.Data.Name} {Doing(npc)}: espera a que termine");
@@ -46,6 +49,25 @@ public partial class GuildBootstrap
             npc.Command(command == ChatCommand.Mission ? Order.Mission : Order.Party);
             Reply(name, command == ChatCommand.Mission ? "va al mostrador a tomar un encargo" : "va al mostrador a buscar grupo");
         }
+    }
+
+    void Balloon(string userId, string name, string argument, AdventurerNpc npc)
+    {
+        if (lastBalloon.TryGetValue(userId, out float last) && Time.time - last < BalloonText.CooldownSeconds)
+        {
+            int wait = Mathf.Max(1, Mathf.CeilToInt(BalloonText.CooldownSeconds - (Time.time - last)));
+            Reply(name, $"espera {wait} s para hablar otra vez");
+            return;
+        }
+        string clean = BalloonText.Clean(argument);
+        if (clean == null)
+        {
+            Reply(name, "usa !globo seguido de lo que quieres decir, hasta 80 letras");
+            return;
+        }
+        lastBalloon[userId] = Time.time;
+        ShowBubble(npc, clean, BalloonSeconds, ViewerBubbleColor(userId), BalloonBubbleWidth);
+        Log($"{name} dice: «{clean}»", actor: npc.Data);
     }
 
     void Summon(string userId, string name, string argument, AdventurerNpc existing)
@@ -179,7 +201,7 @@ public partial class GuildBootstrap
     {
         if (!chatOpen || !(ChatSource is SimulatedChat chat)) return;
         GUILayout.BeginArea(new Rect(Screen.width - 380, 350, 370, 320), GUI.skin.box);
-        GUILayout.Label("CHAT SIMULADO (F2: cerrar)\nEscribe «usuario: !comando», p. ej. «pepe: !invocar guerrero».\nComandos: !invocar [clase], !mision, !grupo, !parcela, !estilo");
+        GUILayout.Label("CHAT SIMULADO (F2: cerrar)\nEscribe «usuario: !comando», p. ej. «pepe: !invocar guerrero».\nComandos: !invocar [clase], !mision, !grupo, !parcela, !estilo, !globo");
         for (int i = Mathf.Max(0, chat.Lines.Count - 8); i < chat.Lines.Count; i++) GUILayout.Label(chat.Lines[i]);
         GUILayout.FlexibleSpace();
         var e = Event.current;

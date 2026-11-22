@@ -647,6 +647,7 @@ public static partial class Furniture
             float pw = k.Range(0.17f, 0.24f), ph = k.Range(0.2f, 0.29f);
             var at = new Vector3(-w / 2 + (c + 0.5f) * w / cols + k.Range(-0.03f, 0.03f), bottom + (r + 0.5f) * h / rows + k.Range(-0.03f, 0.03f), zBack - 0.017f - 0.002f * i);
             k.Push(at, Quaternion.Euler(0, 0, k.Range(-7f, 7f)));
+            k.NoticeSlot(pw, ph);
             k.Box(PaperOf(k.Int(0, 3)), Vector3.zero, new Vector3(pw, ph, 0.002f));
             k.Box(s.Ink, new Vector3(0, ph * 0.36f, -0.0015f), new Vector3(pw * 0.6f, 0.018f, 0.001f));
             for (float y = ph * 0.22f; y > -ph / 2 + 0.035f; y -= 0.032f)

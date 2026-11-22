@@ -59,7 +59,20 @@ public partial class GuildBootstrap
         var townPlan = TownPlan.Generate(seed);
         ApplyRoadAndGatePlan(townPlan);
         hall = GuildHall.Build(GuildPlan.Starting(), seed, hallTaken, guild?.OpenContracts ?? -1);
-        shownNotices = guild?.OpenContracts ?? -1;
+        if (guild != null)
+        {
+            var rows = ContractList.Build(guild);
+            BoardNotices.Attach(GuildHall.HallBoard, rows);
+            shownNotices = guild.OpenContracts;
+            shownNoticeKey = NoticeKey(rows);
+            shownNoticeHour = NoticeHourStamp(guild);
+        }
+        else
+        {
+            shownNotices = -1;
+            shownNoticeKey = null;
+            shownNoticeHour = -1;
+        }
         shownCaseUnits = null;
         BuildSquare(); // the square outside the door, in the same style
         BuildRoadAndGate(townPlan);
@@ -75,11 +88,13 @@ public partial class GuildBootstrap
         if (model == FurnitureType.DisplayCase && caseSigns == null)
             caseSigns = CaseSigns(placed.Count(p => Catalog[p.entry].model == FurnitureType.DisplayCase));
         var piece = Furniture.Create(model, seed, style,
-            notices: model == FurnitureType.MissionBoard ? guild.OpenContracts : model == FurnitureType.DisplayCase ? goods : -1,
+            notices: model == FurnitureType.MissionBoard ? (guild?.OpenContracts ?? -1) : model == FurnitureType.DisplayCase ? goods : -1,
             width: WidthOf(entry),
             caseSigns: caseSigns);
         piece.name = NameOf(entry);
         if (Furniture.TakesFloor(model)) Furniture.AddCollider(piece);
+        if (model == FurnitureType.MissionBoard && guild != null)
+            BoardNotices.Attach(piece, ContractList.Build(guild));
         piece.transform.SetPositionAndRotation(position, rotation);
         return piece;
     }
@@ -101,19 +116,45 @@ public partial class GuildBootstrap
     }
 
     int shownNotices = -1;
+    int shownNoticeHour = -1;
+    string shownNoticeKey;
     int[] shownCaseUnits;
     string[] shownCaseKeys;
 
-    // Rebuilt only when what they show changes: the open contracts (one taken, or the morning's batch), or any display case's
+    static int NoticeHourStamp(Guild g) => g.Day * 24 + (int)(g.DayTime / Guild.HourSeconds);
+
+    static string NoticeKey(IReadOnlyList<ContractRow> rows)
+    {
+        if (rows == null || rows.Count == 0) return "";
+        var sb = new System.Text.StringBuilder(rows.Count * 20);
+        for (int i = 0; i < rows.Count; i++)
+        {
+            if (i > 0) sb.Append('|');
+            sb.Append(rows[i].Name).Append(':').Append(rows[i].DaysLeft);
+        }
+        return sb.ToString();
+    }
+
+    // Rebuilt only when what they show changes: the open contracts (count or hourly key), or any display case's
     // total units, stall resources, stall count, or the number of placed cases.
     void RefreshBoards()
     {
+        if (guild == null) return;
         int open = guild.OpenContracts;
-        if (open != shownNotices)
+        int hour = NoticeHourStamp(guild);
+        if (open != shownNotices || hour != shownNoticeHour)
         {
-            shownNotices = open;
-            GuildHall.RefreshHallBoard(hall, style, open);
-            Rebuild(FurnitureType.MissionBoard, () => 0);
+            var rows = ContractList.Build(guild);
+            string key = NoticeKey(rows);
+            shownNoticeHour = hour;
+            if (open != shownNotices || key != shownNoticeKey)
+            {
+                shownNotices = open;
+                shownNoticeKey = key;
+                GuildHall.RefreshHallBoard(hall, style, open);
+                BoardNotices.Attach(GuildHall.HallBoard, rows);
+                Rebuild(FurnitureType.MissionBoard, () => 0);
+            }
         }
         int placedCases = placed.Count(p => Catalog[p.entry].model == FurnitureType.DisplayCase);
         bool changed = shownCaseUnits == null || shownCaseUnits.Length != placedCases || shownCaseKeys == null || shownCaseKeys.Length != placedCases;

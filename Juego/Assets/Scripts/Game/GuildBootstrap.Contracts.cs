@@ -204,14 +204,7 @@ public partial class GuildBootstrap
         GUILayout.Label("cerrar", contractsHintStyle, GUILayout.Height(rowH));
     }
 
-    static string ContractKindLabel(ContractKind kind) => kind switch
-    {
-        ContractKind.Dungeon => "Mazmorra",
-        ContractKind.Job => "Encargo",
-        ContractKind.Ascension => "Ascenso",
-        ContractKind.Gathering => "Recolección",
-        _ => "",
-    };
+    static string ContractKindLabel(ContractKind kind) => DisplayText.Of(kind);
 
     static string ContractTags(ContractRow row)
     {

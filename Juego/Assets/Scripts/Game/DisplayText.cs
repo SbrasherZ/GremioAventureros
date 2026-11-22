@@ -10,6 +10,7 @@ public static class DisplayText
     static readonly string[] BuildingNames = { "Mesa", "Tablón de misiones", "Cristal de tasación", "Taberna", "Vitrina", "Mostrador de tienda" };
     static readonly string[] DifficultyNames = { "baja", "media", "alta" }; // indices from Guild.EstimateDifficulty
     static readonly string[] SeasonNames = { "Primavera", "Verano", "Otoño", "Invierno" }; // Season order
+    static readonly string[] ContractKindNames = { "Mazmorra", "Encargo", "Ascenso", "Recolección" }; // ContractKind order
     static readonly string[] WeatherNames = { "despejado", "nublado", "nubes negras", "lluvia", "tormenta" }; // Weather order
     static readonly string[] WeekdayNames = { "lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo" };
     static readonly string[] ClassNames = { "Guerrero", "Caballero", "Luchador", "Ladrón", "Tirador", "Hechicero", "Brujo", "Sanador" }; // same order as AdventurerClass
@@ -49,6 +50,7 @@ public static class DisplayText
     public static string Of(Building b) => BuildingNames[(int)b];
     public static string Of(AdventurerClass c) => ClassNames[(int)c];
     public static string Of(Season s) => SeasonNames[(int)s];
+    public static string Of(ContractKind k) => ContractKindNames[(int)k];
     public static string Of(Weather w) => WeatherNames[(int)w];
     public static string Weekday(int weekday) => WeekdayNames[(weekday % WeekdayNames.Length + WeekdayNames.Length) % WeekdayNames.Length];
     public static string ClassList => string.Join(", ", ClassNames);

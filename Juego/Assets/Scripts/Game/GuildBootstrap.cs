@@ -1467,19 +1467,36 @@ public partial class GuildBootstrap : MonoBehaviour
     }
 
     // Hall chatter: a short line over an adventurer's head, now and then (one at a time, at least ChatterGap apart).
-    const float ChatterGap = 6f, BubbleTime = 4f;
+    const float ChatterGap = 6f, BubbleTime = 4f, BubbleWidth = 220f, BalloonBubbleWidth = 280f;
+    const float BalloonTintSaturation = 0.45f, BalloonTintValue = 1f;
+    const int BalloonHueBuckets = 360;
     float nextChatter;
-    readonly List<(AdventurerNpc npc, string text, float until)> bubbles = new List<(AdventurerNpc, string, float)>();
+    readonly List<(AdventurerNpc npc, string text, float until, Color tint, float width)> bubbles = new List<(AdventurerNpc, string, float, Color, float)>();
     readonly List<(Vector3 world, string text, float until)> doorBubbles = new List<(Vector3, string, float)>();
 
     public string LastKnockAnswer { get; private set; }
     public bool KnockPending => pendingKnockHome != null;
 
-    void ShowBubble(AdventurerNpc npc, string line, float duration = BubbleTime)
+    /// <summary>Returns the currently visible speech bubble text for <paramref name="npc"/>, or null if none is active.</summary>
+    public string BubbleTextOf(AdventurerNpc npc)
+    {
+        if (npc == null) return null;
+        for (int i = bubbles.Count - 1; i >= 0; i--)
+            if (bubbles[i].npc == npc && Time.time <= bubbles[i].until) return bubbles[i].text;
+        return null;
+    }
+
+    static Color ViewerBubbleColor(string userId)
+    {
+        float hue = (SaveFormat.StableHash(userId) % BalloonHueBuckets) / (float)BalloonHueBuckets;
+        return Color.HSVToRGB(hue, BalloonTintSaturation, BalloonTintValue);
+    }
+
+    void ShowBubble(AdventurerNpc npc, string line, float duration = BubbleTime, Color? tint = null, float width = BubbleWidth)
     {
         if (npc == null || string.IsNullOrEmpty(line)) return;
         bubbles.RemoveAll(b => b.npc == npc);
-        bubbles.Add((npc, line, Time.time + duration));
+        bubbles.Add((npc, line, Time.time + duration, tint ?? Color.white, width));
     }
 
     void ShowDoorBubble(Vector3 world, string line, float duration = BubbleTime)
@@ -2376,23 +2393,25 @@ public partial class GuildBootstrap : MonoBehaviour
         doorBubbles.RemoveAll(b => Time.time > b.until);
         var view = cam ? cam.GetComponent<Camera>() : null;
         if (view == null) return;
-        const float width = 220;
-        foreach (var (npc, text, _) in bubbles)
+        Color prevColor = GUI.color;
+        foreach (var (npc, text, _, tint, width) in bubbles)
         {
             if (!npc.Visible) continue;
             Vector3 p = view.WorldToScreenPoint(npc.BubbleAnchor); // just over the name tag
             if (p.z <= 0 || p.z > 25) continue;
+            GUI.color = tint == Color.white ? prevColor : tint;
             float height = bubble.CalcHeight(new GUIContent(text), width);
             GUI.Label(new Rect(p.x - width / 2, Screen.height - p.y - height, width, height), text, bubble);
         }
+        GUI.color = prevColor;
         foreach (var (world, text, _) in doorBubbles)
         {
             Vector3 p = view.WorldToScreenPoint(world);
             if (p.z <= 0 || p.z > 25) continue;
-            float height = bubble.CalcHeight(new GUIContent(text), width);
-            GUI.Label(new Rect(p.x - width / 2, Screen.height - p.y - height, width, height), text, bubble);
+            float height = bubble.CalcHeight(new GUIContent(text), BubbleWidth);
+            GUI.Label(new Rect(p.x - BubbleWidth / 2, Screen.height - p.y - height, BubbleWidth, height), text, bubble);
         }
-        DrawReceptionistOverlay(view, width);
+        DrawReceptionistOverlay(view, BubbleWidth);
     }
 
     // Both hands when the off hand is used: "Daga de hierro + Daga de acero".
