@@ -6,7 +6,7 @@ Cómo se arman: piezas de los peinados VRoid que ya tenemos más trenzas y moño
 
 ## Kawaii (aprobados)
 1. **Dos trenzas bajas** (`trenzas`): flequillo recto, melena corta de `media_melena` y dos trenzas hacia adelante sobre los hombros, gomitas en la punta. **Hecho** (ver `ESTADO.md`); reemplaza a `media_melena_larga` en la opción «Trenza» del creador.
-2. **Pelo suelto con dos colitas arriba** (two side up): `lacio_largo` y dos colitas chicas a los lados de la coronilla, con moños.
+2. **Pelo suelto con dos colitas arriba** (two side up): `lacio_largo` y dos colitas chicas a los lados de la coronilla, con moños. **Hecho** (`colitas`, opción «Suelto con colitas» del creador; ver `ESTADO.md`): las colas de `coletas` achicadas, con `lazitos` en la raíz.
 3. **Corona trenzada**: pelo suelto hasta media espalda y una trenza de oreja a oreja sobre la cabeza.
 
 ## Adornos (aprobados)

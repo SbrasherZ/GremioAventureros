@@ -102,7 +102,7 @@ public partial class GuildBootstrap
     {
         "Rapado", "Corto", "Corto despeinado", "Media melena", "Melena", "Larga lisa",
         "Larga ondulada", "Coleta", "Dos coletas", "Moño", "Trenza", "Flequillo largo",
-        "Flequillo", "Alborotado", "Lisa a la cintura", "Melena suelta"
+        "Flequillo", "Alborotado", "Lisa a la cintura", "Melena suelta", "Suelto con colitas"
     };
     // The old fixed HairAccessoryOptions list never showed anything on the VRoid body, so options now come from HeadAccessories.All.
     static readonly string[] BeardStyleOptions = { "Sin barba", "Sombra", "Perilla", "Bigote", "Candado", "Corta", "Larga" };

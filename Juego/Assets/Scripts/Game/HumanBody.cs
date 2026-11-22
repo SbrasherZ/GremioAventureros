@@ -101,6 +101,7 @@ public sealed class HumanBody : MonoBehaviour
         "alborotado",
         "lacio_cintura",
         "despeinado_largo",
+        "colitas",
     };
 
     static readonly int BaseMapId = Shader.PropertyToID("_BaseMap");

@@ -36,6 +36,16 @@ HairJoint-trenza_<L|R>_<i> per braid (root under Head) with one extra spring gro
 tuft under a hair tie, the tie exported as accessory adorno_<tie>_<sex>.fbx (table BRAID_TIES, solid colour, on
 the braid's last joint, listed in adornos.json). `-- trenzas` builds and draws only them (vroid_trenzas.png and
 the brown close-up vroid_trenzas_cerca.png).
+Side tail variants (table SIDE_TAILS, colitas: lacio_largo plus the coletas twin tails) are copies of a base like LONG
+plus the twin tail cards of another source (islands weighted on its chains longer than COLETA_TAIL_MIN), cut out with
+their joint chains (side_tails()): fitted like their source, shrunk about the root (COLITA_LEN along, COLITA_W across),
+the root sunk into the base hair high on the sides of the crown (COLITA_*) and each tail turned outward by the first
+COLITA_TILT step clear of the hair, the body and the spring colliders. Their cards keep the tail source's texture as
+material <style>_coleta (greyed, ends lifted, scaled to the base hair's median grey so both tint alike); joints
+HairJoint-colita_<L|R>_<i> with one extra spring group (the source tail settings, radius scaled by the fit and
+COLITA_W). The lazitos on each tail root (adorno_lazitos_<style>_<sex>, weighted on the root joint) are built with the
+hair, not by `-- lazos`; no lazos_grandes (the pair crossed the lazitos) and no vincha copy (as trenzas).
+`-- colitas` builds and draws only them (vroid_colitas.png and the brown close-up vroid_colitas_cerca.png).
 Accessories (table ADORNOS: clip, crossed pins, hair ties, ribbons, white ribbon, cat ears) came baked into
 the sample hairs, each on its own material and texture. They are cut out of the source hair (so the long
 copies lose them too), fitted with the same per-sex map as their hair and exported alone as
@@ -214,13 +224,26 @@ TUFT_FLARE = 0.011        # m: how far the outer locks spread out below the tie
 TUFT_INNER = 0.5
 TUFT_SIDES = 6
 BRAID_SHEET_TINT = (0.55, 0.36, 0.22)   # sRGB mid brown multiplied into the hair in the braid close-up
+# side tail variants: copies of a base (like LONG) plus the twin tail cards of another source cut out with their joint
+# chains (side_tails()), shrunk and tied high on the sides of the crown, a lazito on each root
+SIDE_TAILS = {"colitas": dict(base="lacio_largo", tails="coletas")}   # kawaii two side up: loose long hair, blunt bangs
+COLITA_LEN = 0.9          # tail length vs the coletas twin tail (along its root-to-tip axis): ends at the shoulder
+COLITA_W = 0.6            # tail thickness across that axis (small tails; the spring hit radius scales with it)
+COLITA_DEG = 48           # root on the base hair at this angle from the top (head-skin box centre, front view) ...
+COLITA_BACK = 0.015       # m: ... this far behind the Head bone (the coletas roots sit ~1.5 cm behind it) ...
+COLITA_SINK = 0.006       # m: ... and this far under the outer hair surface (the gathered top sits in the hair)
+COLITA_ROOT_ZONE = 0.04   # m: tail parts this close to the root may dip into the hair (the lazito covers the tie)
+COLITA_TILT = range(0, 42, 2)   # degrees: each tail turns outward about its root by the first step clear of the
+                                # hair, the body (BRAID_GAP) and the spring colliders
+COLITA_AT = 0.12          # lazito at this fraction of the tail's first bone (on the tie, not down the tail)
 # ribbon bows built by code (bow_mesh()): id -> (Spanish name, rarity, sRGB colour, size vs the full bow)
 LAZOS = {"lazos_grandes": ("Lazos grandes", "Uncommon", (0.93, 0.17, 0.55), 1.0),   # hot pink pair, sides of the head
          "lazitos": ("Lazitos", "Common", (0.90, 0.10, 0.20), 0.42)}               # red, tying coletas and trenzas
 LAZOS_BASE = "media_melena"    # the common adorno_lazos_grandes_<sex> is seated on this style
-LAZITOS_ON = ("coletas", "trenzas")
+LAZITOS_ON = ("coletas", "trenzas", "colitas")
 # the pair of big bows only where it makes sense (author, 2026-11-21): loose girly hair, braids and twin tails; not on
-# little hair (rapado, engominado), short male cuts, the side ponytail (melena) nor the buns
+# little hair (rapado, engominado), short male cuts, the side ponytail (melena) nor the buns; not colitas (the pair
+# crossed its lazitos: 26-38 faces, 0.3-0.8 mm apart)
 LAZOS_GRANDES_ON = ("lacio_largo", "lacio_cintura", "media_melena", "media_melena_larga", "flequillo",
                     "flequillo_largo", "trenzas", "coletas")
 # full-size bow, m (~11 cm wide); its frame: knot at the origin, loops along X, up Z, front -Y, loop backs on y 0
@@ -869,7 +892,8 @@ def grow(hair, joints, tgt, spec):
 # ------------------------------------------------------------------ braided variants
 
 def base_of(style):
-    return LONG[style][0] if style in LONG else BRAIDED[style]["base"] if style in BRAIDED else style
+    return (LONG[style][0] if style in LONG else BRAIDED[style]["base"] if style in BRAIDED
+            else SIDE_TAILS[style]["base"] if style in SIDE_TAILS else style)
 
 
 def resample(c, n):
@@ -1159,6 +1183,122 @@ def braid(hair, joints, tgt, spec, k):
     info["joints_added"] = 2 * BRAID_JOINTS
     group = dict(BRAID_SPRING, hitRadius=BRAID_HIT, roots=roots)
     return out, info, tie, group
+
+
+# ------------------------------------------------------------------ side tail variants
+
+def tail_material(style, tsrc, hair):
+    """Copy of the tail source's hair material, <style>_coleta, its greyed texture copied to pelos/<style>/ with the
+    ends lifted (lift_ends) and scaled to the median opaque grey of the hair's own _pelo_01 texture: greyed alone it
+    came out darker, so the tails tinted darker than the hair."""
+    def tex_of(obj):
+        mats = [m for m in obj.data.materials if m.name.endswith("_pelo_01")]
+        assert len(mats) == 1, (style, [m.name for m in obj.data.materials])
+        return mats[0], next(n for n in mats[0].node_tree.nodes if n.type == "TEX_IMAGE").image
+
+    def median_grey(px):
+        px = px.reshape(-1, 4)
+        return float(np.median(px[px[:, 3] > 0.5, 0]))
+    src_mat, img = tex_of(tsrc["obj"])
+    mat = src_mat.copy()
+    mat.name = style + "_coleta"
+    w, h = img.size
+    px = lift_ends(pixels(img), w, h).reshape(-1, 4)
+    px[:, :3] = np.clip(px[:, :3] * median_grey(pixels(tex_of(hair)[1])) / median_grey(px), 0, 1)
+    tex = next(n for n in mat.node_tree.nodes if n.type == "TEX_IMAGE")
+    tex.image = png(mat.name + "_gris", w, h, px.ravel(), os.path.join(TEX, style, mat.name + ".png"))
+    return mat
+
+
+def side_tails(hair, joints, tgt, src):
+    """The twin tails of src['tails'] (chains longer than COLETA_TAIL_MIN) added to the fitted hair (build frame): their
+    cards (islands weighted on the chain) fitted like their source, shrunk about the root (COLITA_LEN along the tail,
+    COLITA_W across), the root moved onto the hair (COLITA_DEG, COLITA_BACK, COLITA_SINK) and the tail turned outward by
+    the first COLITA_TILT step clear of the hair, the body and the spring colliders; material src['tail_mat'], joints
+    renamed HairJoint-colita_<L|R>_<i>. Returns the joints, info and the spring group."""
+    tsrc = src["tails"]
+    tails, kt, M = placed(tsrc["obj"], "colas_" + hair.name, tsrc, tgt)
+    tj = {n: (M @ p, par) for n, (p, par) in tsrc["joints"].items()}
+    me = tails.data
+    lab = island_labels(me)
+    gname = {g.index: g.name for g in tails.vertex_groups}
+    co = np.array([v.co for v in me.vertices])
+    hair_bvh = BVHTree.FromPolygons([v.co for v in hair.data.vertices], [tuple(p.vertices) for p in hair.data.polygons])
+    body = body_bvh(tgt["body"])
+    km = float(np.mean(kt))
+    spheres = spring_spheres(tgt, km)
+    lo, hi = tgt["lo"], tgt["hi"]
+    centre = Vector((0, tgt["head"].y + COLITA_BACK, (lo[2] + hi[2]) / 2))
+    out, info, rename, keep, roots, hits = dict(joints), {}, {}, set(), [], []
+    for c in chains_of(tj).values():
+        ps = np.array([tj[n][0] for n in c])
+        if np.linalg.norm(np.diff(ps, axis=0), axis=1).sum() < COLETA_TAIL_MIN:
+            continue
+        sx = 1 if ps[0][0] > 0 else -1
+        side = "L" if sx > 0 else "R"
+        isl = {lab[v.index] for v in me.vertices for g in v.groups if gname[g.group] in c and g.weight > 0}
+        vi = np.array([i for i in range(len(co)) if lab[i] in isl])
+        assert all(gname[g.group] in c or gname[g.group] == HEAD for i in vi for g in me.vertices[i].groups), side
+        keep |= isl
+        a = (ps[-1] - ps[0]) / np.linalg.norm(ps[-1] - ps[0])
+
+        def shrink(p):                                    # about the source root, along and across the tail axis
+            d = p - ps[0]
+            return COLITA_W * d + (COLITA_LEN - COLITA_W) * (d @ a)[:, None] * a
+        th = math.radians(COLITA_DEG)
+        loc, nrm = hair_hit(hair_bvh, centre, centre + Vector((sx * math.sin(th), 0, math.cos(th))))
+        r1 = np.array(loc - nrm * COLITA_SINK)
+        dv, dj = shrink(co[vi]), shrink(ps)
+        far = np.linalg.norm(dv, axis=1) > COLITA_ROOT_ZONE
+        vpos = {int(i): k for k, i in enumerate(vi)}
+        tris = [[vpos[v] for v in p.vertices] for p in me.polygons
+                if lab[p.vertices[0]] in isl and all(far[vpos[v]] for v in p.vertices)]
+        best = None
+        for deg in COLITA_TILT:
+            R = np.array(Matrix.Rotation(-sx * math.radians(deg), 3, "Y"))
+            pv_, pj = r1 + dv @ R.T, r1 + dj @ R.T
+            in_body = sum(1 for p in pv_[far] for loc_, n_, _, d in [body.find_nearest(Vector(p))]
+                          if (Vector(p) - loc_).dot(n_) < 0 or d < BRAID_GAP)
+            crossing = len(hair_bvh.overlap(BVHTree.FromPolygons([Vector(p) for p in pv_], tris)))
+            in_spheres = sum(1 for p in pj[1:] for cc, r in spheres if (Vector(p) - cc).length < r)
+            score = (in_body + crossing + in_spheres, deg)
+            if best is None or score < best[0]:
+                best = (score, deg, pv_, pj, dict(tilt_deg=deg, body_verts=in_body, crossing_hair_faces=crossing,
+                                                   joints_in_colliders=in_spheres))
+            if score[0] == 0:
+                break
+        _, _, pv_, pj, st = best
+        co[vi] = pv_
+        names = ["%scolita_%s_%d" % (HAIR_JOINT, side, i) for i in range(len(c))]
+        for i, n in enumerate(names):
+            out[n] = (Vector(pj[i]), names[i - 1] if i else None)
+            rename[c[i]] = n
+        roots.append(names[0])
+        g = next(g for g in tsrc["springs"] if c[0] in g["roots"])
+        hits.append((g, g["hitRadius"]))
+        st["len_cm"] = round(float(np.linalg.norm(np.diff(pj, axis=0), axis=1).sum()) * 100, 1)
+        st["tip_z"] = round(float(pv_[:, 2].min()), 3)
+        info["colita_" + side] = st
+    assert len(roots) == 2, ("twin tails", len(roots))
+    me.vertices.foreach_set("co", co.ravel())
+    drop_faces(tails, {p.index for p in me.polygons if lab[p.vertices[0]] not in keep})
+    for vg in list(tails.vertex_groups):
+        if vg.name in rename:
+            vg.name = rename[vg.name]
+        elif vg.name != HEAD:
+            tails.vertex_groups.remove(vg)
+    assert len(me.materials) == 1, [m.name for m in me.materials]
+    me.materials[0] = src["tail_mat"]
+    info["tail_tris"] = sum(len(p.vertices) - 2 for p in me.polygons)
+    for o in bpy.context.scene.objects:
+        o.select_set(o in (hair, tails))
+    bpy.context.view_layer.objects.active = hair
+    bpy.ops.object.join()
+    info["joints_added"] = len(rename)
+    g, r = max(hits, key=lambda x: x[1])
+    group = dict(stiffness=g["stiffiness"], gravityPower=g["gravityPower"], gravityDir=g["gravityDir"],
+                 drag=g["dragForce"], hitRadius=round(r * km * COLITA_W, 5), roots=roots)
+    return out, info, group
 
 
 def placed(obj, name, src, tgt):
@@ -1700,18 +1840,22 @@ def seat_knot(me, M, st, bvh, centre, _push):
               foot_mm=tuple(round(float(np.percentile(g, q)), 1) for q in (0, 50, 90, 100)))
 
 
-def coleta_seats(joints, s):
-    """lazitos on coletas: one seat per twin tail (chains longer than COLETA_TAIL_MIN) at COLETA_AT of its first
-    bone, outside it, weighted on the tail's root joint; s: the bow size (start and ray reach)."""
+def coleta_seats(joints, s, at=COLETA_AT, prefix=None):
+    """lazitos on coletas: one seat per twin tail (chains longer than COLETA_TAIL_MIN, or rooted at a joint named
+    prefix...) at `at` of its first bone, outside it, weighted on the tail's root joint; s: the bow size (start and
+    ray reach)."""
     out = []
     for c in chains_of(joints).values():
         ps = [joints[n][0] for n in c]
-        if sum((b - a).length for a, b in zip(ps, ps[1:])) < COLETA_TAIL_MIN:
+        if prefix is not None:
+            if not c[0].startswith(prefix):
+                continue
+        elif sum((b - a).length for a, b in zip(ps, ps[1:])) < COLETA_TAIL_MIN:
             continue
         td = (ps[1] - ps[0]).normalized()
         n = Vector((1 if ps[0].x > 0 else -1, -COLETA_FWD, COLETA_UP))
         n = (n - td * n.dot(td)).normalized()
-        q = ps[0] + (ps[1] - ps[0]) * COLETA_AT
+        q = ps[0] + (ps[1] - ps[0]) * at
         out.append((bow_frame(q + n * BOW_LOOP * s, n, -td), q, n, 2 * BOW_LOOP * s, c[0], None))
     assert len(out) == 2, ("coletas tails", len(out))
     return out
@@ -1724,7 +1868,7 @@ def tie_seats(ties, s):
 
 
 def all_styles():
-    return list(STYLES) + list(LONG) + list(BRAIDED)
+    return list(STYLES) + list(LONG) + list(BRAIDED) + list(SIDE_TAILS)
 
 
 def fit(style, src, tgt, sex):
@@ -1737,18 +1881,25 @@ def fit(style, src, tgt, sex):
         joints, grew, tie, group = braid(hair, joints, tgt, BRAIDED[style], k)
         grew.pop("ties")
         extra = [group]
+        tid = BRAIDED[style]["tie"]
+    elif style in SIDE_TAILS:                          # the lazitos are built with the hair (its tails are)
+        joints, grew, group = side_tails(hair, joints, tgt, src)
+        extra = [group]
+        tid = "lazitos_" + style
+        tie, grew["lazitos"] = bows(bow_mesh("lazitos"), tid, coleta_seats(joints, LAZOS["lazitos"][3], COLITA_AT,
+                                                                          HAIR_JOINT + "colita_"), bvh_of(hair), tgt)
     co = np.array([v.co for v in hair.data.vertices])
     path = os.path.join(pv.OUT, "pelo_%s_%s.fbx" % (style, sex))
     if tie is not None:                                # every hair joint: same bindposes as the hair (fit_adorno)
-        grew["tie"] = os.path.join(ADORNOS_OUT, "adorno_%s_%s.fbx" % (BRAIDED[style]["tie"], sex))
-        tie.name = tie.data.name = "adorno_%s_%s" % (BRAIDED[style]["tie"], sex)
+        grew["tie"] = os.path.join(ADORNOS_OUT, "adorno_%s_%s.fbx" % (tid, sex))
+        tie.name = tie.data.name = "adorno_%s_%s" % (tid, sex)
         skin_export(tie, tgt, joints, grew["tie"])
     skin_export(hair, tgt, joints, path)
     if src["joints"]:
         write_springs(style, sex, src["springs"], k, extra)   # same roots: Unity simulates the added joints under them
     return path, list(joints), dict(scale=tuple(round(float(x), 3) for x in k),
                                     lowest_below_neck=round(float(tgt["neck"] - co[:, 2].min()), 3),
-                                    hair_bones=len(joints), spring_groups=len(src["springs"]), **grew)
+                                    hair_bones=len(joints), spring_groups=len(src["springs"]) + len(extra), **grew)
 
 
 # ------------------------------------------------------------------ check
@@ -1894,13 +2045,16 @@ def build(styles, hairs=True):
         for b in list(coll):
             coll.remove(b)
     tg = {s: target(s) for s in ("m", "f")}
-    bases = {base_of(st) for st in styles}
+    bases = {base_of(st) for st in styles} | {SIDE_TAILS[st]["tails"] for st in styles if st in SIDE_TAILS}
     src = {st: extract(st, STYLES[st][0], hairs) for st in STYLES if st in bases}
     out = []
     if hairs:
         for st in styles:
-            if st in LONG or st in BRAIDED:
+            if st in LONG or st in BRAIDED or st in SIDE_TAILS:
                 src[st] = variant_source(st, base_of(st), src[base_of(st)])
+            if st in SIDE_TAILS:
+                src[st]["tails"] = src[SIDE_TAILS[st]["tails"]]
+                src[st]["tail_mat"] = tail_material(st, src[st]["tails"], src[st]["obj"])
         for st in styles:
             for s in ("m", "f"):
                 path, joints, info = fit(st, src[st], tg[s], s)
@@ -1921,7 +2075,7 @@ def build(styles, hairs=True):
                     src[base] = extract(base, STYLES[base][0], False)
                 acc += [("%s_%s" % (v, st), s, fit_vincha(v, vsrc, src[spec[2]], tg[s], s, st, src[base]), [])
                         for s in ("m", "f")]
-    if adornos or any(st in BRAIDED for st in styles):
+    if adornos or any(st in BRAIDED or st in SIDE_TAILS for st in styles):
         catalog()
     comun.reset_scene()
     ref = {s: body_reference(s) for s in ("m", "f")}
@@ -1930,7 +2084,7 @@ def build(styles, hairs=True):
         info.update(verify(path, ref[s], joints))
         print("@@ %s %s %s" % (st, s, info))
         if tie:
-            print("@@ adorno %-20s %s %s" % (BRAIDED[st]["tie"], s, verify(tie, ref[s], joints, hair_checks=False)))
+            print("@@ %s %s" % (os.path.basename(tie), verify(tie, ref[s], joints, hair_checks=False)))
     print("@@ style              sex   tris bones groups below_neck")
     for st, s, path, joints, info in out:
         print("@@ %-18s %s %8d %5d %6d %6.3f" % (st, s, info["tris"], info["hair_bones"], info["spring_groups"],
@@ -2028,6 +2182,11 @@ def main():
             build_lazos()
         lazos_sheets()
         return
+    if "colitas" in args:
+        if "sheet" not in args:
+            build(list(SIDE_TAILS))
+        colitas_sheets()
+        return
     if "trenzas" in args:
         if "sheet" not in args:
             build(list(BRAIDED))
@@ -2037,7 +2196,7 @@ def main():
         if acc_only:
             build(sorted({spec[2] for spec in list(ADORNOS.values()) + list(VINCHAS.values())}), hairs=False)
         else:
-            build(list(LONG) if long_only else list(STYLES) + list(LONG) + list(BRAIDED))
+            build(list(LONG) if long_only else all_styles())
     if not long_only and not acc_only:
         sheet(["pelo_" + s for s in STYLES], "vroid_peinados.png", SHEET_VIEWS, 0.83, 0.62 / 1.7, (240, 240))
     if not long_only:
@@ -2055,6 +2214,7 @@ def main():
         sheet(["pelo_" + s for s in LONG], "vroid_peinados_largos.png", LONG_SHEET_VIEWS, 0.76, 0.60, (240, 330))
     if not long_only and not acc_only:
         braid_sheets()
+        colitas_sheets()
 
 
 def braid_sheets():
@@ -2063,6 +2223,15 @@ def braid_sheets():
     sheet(rows, "vroid_trenzas.png", LONG_SHEET_VIEWS, 0.80, 0.40, (240, 300))
     sheet(rows[:1], "vroid_trenzas_cerca.png", ((0, "frente"),), 0.80, 0.30, (440, 560), sexes=("f",),
           tint=BRAID_SHEET_TINT)
+
+
+def colitas_sheets():
+    """Side tail styles with their lazitos (front, side, back), then a 3/4 front close-up of the female tinted
+    BRAID_SHEET_TINT."""
+    rows = ["adornos/adorno_lazitos_%s+pelo_%s" % (st, st) for st in SIDE_TAILS]
+    sheet(rows, "vroid_colitas.png", LONG_SHEET_VIEWS, 0.80, 0.40, (240, 300))
+    sheet(rows[:1], "vroid_colitas_cerca.png", ((LAZOS_CLOSE_DEG, "tres cuartos"),), 0.87, 0.28, (480, 480),
+          sexes=("f",), tint=BRAID_SHEET_TINT)
 
 
 if __name__ == "__main__":
