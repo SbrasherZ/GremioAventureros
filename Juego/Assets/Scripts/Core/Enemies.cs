@@ -109,6 +109,19 @@ namespace AdventurersGuild.Core
         public int? Pericia; // optional override (1..100, e.g. set by DungeonDirector on the boss); null keeps EnemyPericia.Roll's default roll
         public float Empower = 1; // combat multiplier (e.g. Blood Moon); ignored for a Duelist
 
+        public EnemySpec CopyWithSeed(int seed)
+        {
+            var copy = (EnemySpec)MemberwiseClone();
+            copy.Seed = seed;
+            // Caches may hold seed-derived or mutable state: each copy rebuilds its own.
+            copy.cachedSkills = null;
+            copy.cachedPassives = null;
+            copy.cachedPassiveBuild = null;
+            copy.cachedDuelist = null;
+            copy.cachedCombos = null;
+            return copy;
+        }
+
         SkillRecipe[] cachedSkills;
         PassiveId[] cachedPassives;
         PassiveBuild cachedPassiveBuild;

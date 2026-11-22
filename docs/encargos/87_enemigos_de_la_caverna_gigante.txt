@@ -1,0 +1,25 @@
+Task 87: the giant cavern gets more enemies, in 2 or 3 separate groups, and the combat chamber before it loses one.
+
+Read CLAUDE.md first. Use your own file read, search and edit tools; the only shell commands allowed are rg, grep, ls, cat and git status/diff, each alone with no pipes, no redirection and no chaining. Do NOT run Unity, tests, dotnet, or git add/commit.
+
+Read: Juego/Assets/Scripts/Core/Enemies.cs lines 95-130 (EnemySpec); Juego/Assets/Scripts/Core/Cave.cs: CaveChamber (Giant flag, near line 45), CaveTuning (search GiantCavernChance), CaveMap.ChamberAt and Walkable, CaveMap.Passages and CavePassage (OnSpine, From, To, CentreLine); Juego/Assets/Scripts/Game/ArenaBootstrap.Cave.cs lines 215-340 (chamber setup and SpawnCaveChamberEnemies, PickCaveEnemySpot); Juego/Assets/Tests/CaveTests.cs lines 1-60 (how tests build plans and caves).
+
+Today a giant chamber (radius 30-45 cells) keeps the 2-3 enemies its plan room had, scattered at random cells: it feels empty and gives no stealth choices. Do not change DungeonPlan or the director; this is a cave-only rule.
+
+1. Core (new static class CaveEncounters in a new file Juego/Assets/Scripts/Core/CaveEncounters.cs, pure, no Unity):
+   - Constants in it: GiantEnemyMinFactor = 2.0, GiantEnemyMaxFactor = 3.0, GiantMinGroups = 2, GiantMaxGroups = 3, GiantGroupMinGapCells = 12, GiantGroupRadiusCells = 4, GiantFarGroupMinShare = 0.6, CompensationRemoved = 1.
+   - Add to EnemySpec a method public EnemySpec CopyWithSeed(int seed) that returns a MemberwiseClone with the new Seed (arrays may stay shared).
+   - public static List<EnemySpec> GiantCavernEnemies(IReadOnlyList<EnemySpec> roomEnemies, Random rng): returns the room enemies plus copies so the total is round(count times a factor rolled between min and max). Only plain minions are copied (not IsBoss, not Elite != None, not Duelist); copies cycle through the plain minions in order and get rng.Next() seeds. If the room has no plain minion, return the list unchanged.
+   - public static List<(int X, int Z)> GiantGroupCentres(CaveMap map, CaveChamber giant, int groups, Random rng): picks walkable cells of that chamber (ChamberAt == giant.Id) at least GiantGroupMinGapCells apart; the first centre is at least GiantFarGroupMinShare times the radius away from every spine passage end that touches the giant chamber (far from the way in). Fall back to fewer or closer centres if the chamber cannot fit them; never return an empty list for a chamber with floor.
+   - public static int CompensationChamber(CaveMap map): the id of the last non-giant Combat chamber on the spine before the giant one (by chamber Id order), or -1 when there is no giant or no such chamber.
+
+2. Game, SpawnCaveChamberEnemies in ArenaBootstrap.Cave.cs:
+   - If ch.Giant: specs = CaveEncounters.GiantCavernEnemies(room.Enemies, roomRng); groups = roomRng.Next(GiantMinGroups, GiantMaxGroups + 1); centres = GiantGroupCentres(...). Enemy i goes to group i mod centres.Count; its spot is a candidate cell within GiantGroupRadiusCells of its centre, using the existing PickCaveEnemySpot spread rules (filter the candidates list to that group's disc first, fall back to the whole chamber).
+   - If ch.Id == CaveEncounters.CompensationChamber(Cave): drop CompensationRemoved plain minions from the end of the list, never leaving fewer than 1 enemy.
+   - Compute CompensationChamber once per cave build, not per chamber. Keep the random yaw and SetDormant as today. Do not modify room.Enemies (the plan is shared with summaries and loot).
+
+3. Tests: new file Juego/Assets/Tests/CaveEncounterTests.cs (EditMode, same namespace and style as CaveTests): (a) GiantCavernEnemies with 2 goblins gives 4 to 6 enemies, deterministic for the same seed, copies have different seeds, a boss or elite in the input is never copied; (b) over seeds until 5 caves with a giant chamber are found (F plans, as CaveTests builds them), GiantGroupCentres returns 2 or 3 walkable cells of the giant chamber, pairwise at least 12 cells apart when 2 or more are returned, and CompensationChamber is a non-giant Combat chamber or -1.
+
+Files you may touch: the new CaveEncounters.cs, Enemies.cs (only CopyWithSeed), ArenaBootstrap.Cave.cs, the new CaveEncounterTests.cs. Nothing else.
+
+Final report (short): what changed per file, every constant with its value, and anything you are unsure about.

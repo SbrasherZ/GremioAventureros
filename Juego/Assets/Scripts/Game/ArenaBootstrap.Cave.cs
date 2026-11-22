@@ -217,6 +217,7 @@ public sealed partial class ArenaBootstrap
 
     void SpawnCaveContents()
     {
+        int compensationChamberId = CaveEncounters.CompensationChamber(Cave);
         for (int i = 0; i < Cave.Chambers.Count; i++)
         {
             var ch = Cave.Chambers[i];
@@ -236,7 +237,7 @@ public sealed partial class ArenaBootstrap
             var centre = new Vector3(wx, FloorSurfaceHeight(Cave, wx, wz), wz);
 
             if (room.Enemies.Count > 0 && (room.Kind is DungeonRoomKind.Combat or DungeonRoomKind.Boss || ch.Secret))
-                SpawnCaveChamberEnemies(ch, room);
+                SpawnCaveChamberEnemies(ch, room, ch.Id == compensationChamberId);
 
             switch (room.Kind)
             {
@@ -265,7 +266,7 @@ public sealed partial class ArenaBootstrap
         }
     }
 
-    void SpawnCaveChamberEnemies(CaveChamber ch, DungeonRoom room)
+    void SpawnCaveChamberEnemies(CaveChamber ch, DungeonRoom room, bool isCompensation = false)
     {
         var openCells = new List<Vector3>();
         var edgeCells = new List<Vector3>();
@@ -289,23 +290,71 @@ public sealed partial class ArenaBootstrap
         candidates.AddRange(openCells);
         candidates.AddRange(edgeCells);
 
+        IReadOnlyList<EnemySpec> specs = room.Enemies;
+        List<Vector3>[] groupCandidates = null;
+        if (ch.Giant)
+        {
+            specs = CaveEncounters.GiantCavernEnemies(room.Enemies, roomRng);
+            int groups = roomRng.Next(CaveEncounters.GiantMinGroups, CaveEncounters.GiantMaxGroups + 1);
+            var centres = CaveEncounters.GiantGroupCentres(Cave, ch, groups, roomRng);
+            if (centres.Count > 0)
+            {
+                float maxRadiusWorld = CaveEncounters.GiantGroupRadiusCells * Cave.CellSize;
+                float maxRadiusSq = maxRadiusWorld * maxRadiusWorld;
+                groupCandidates = new List<Vector3>[centres.Count];
+                for (int g = 0; g < centres.Count; g++)
+                {
+                    var (gx, gz) = Cave.CellToWorld(centres[g].X, centres[g].Z);
+                    var list = new List<Vector3>();
+                    for (int c = 0; c < candidates.Count; c++)
+                    {
+                        var cand = candidates[c];
+                        float dx = cand.x - gx;
+                        float dz = cand.z - gz;
+                        if (dx * dx + dz * dz <= maxRadiusSq)
+                            list.Add(cand);
+                    }
+                    groupCandidates[g] = list;
+                }
+            }
+        }
+        else if (isCompensation)
+        {
+            var trimmed = new List<EnemySpec>(room.Enemies);
+            int toRemove = CaveEncounters.CompensationRemoved;
+            for (int i = trimmed.Count - 1; i >= 0 && toRemove > 0 && trimmed.Count > 1; i--)
+            {
+                if (CaveEncounters.IsPlainMinion(trimmed[i]))
+                {
+                    trimmed.RemoveAt(i);
+                    toRemove--;
+                }
+            }
+            specs = trimmed;
+        }
+
         var (cx, cz) = Cave.CellToWorld(ch.X, ch.Z);
         var chamberCentre = Clamp(new Vector3(cx, 0, cz), 0.6f);
-        var spots = new List<Vector3>(room.Enemies.Count);
+        var spots = new List<Vector3>(specs.Count);
 
-        for (int i = 0; i < room.Enemies.Count; i++)
+        for (int i = 0; i < specs.Count; i++)
         {
-            var spec = room.Enemies[i];
+            var spec = specs[i];
             Vector3 spot;
             if (room.Kind == DungeonRoomKind.Boss && spec.IsBoss)
             {
                 spot = chamberCentre;
             }
+            else if (groupCandidates != null)
+            {
+                var groupPool = groupCandidates[i % groupCandidates.Length];
+                spot = PickCaveEnemySpotWithSpread(groupPool, spots)
+                    ?? PickCaveEnemySpotWithSpread(candidates, spots)
+                    ?? chamberCentre;
+            }
             else
             {
-                spot = PickCaveEnemySpot(candidates, spots, CaveTuningGame.MinEnemySpawnSpread)
-                    ?? PickCaveEnemySpot(candidates, spots, 1.1f)
-                    ?? PickCaveEnemySpot(candidates, spots, 0.2f)
+                spot = PickCaveEnemySpotWithSpread(candidates, spots)
                     ?? chamberCentre;
             }
             spots.Add(spot);
@@ -314,6 +363,11 @@ public sealed partial class ArenaBootstrap
             e.SetDormant(ch.Id);
         }
     }
+
+    static Vector3? PickCaveEnemySpotWithSpread(List<Vector3> candidates, List<Vector3> used) =>
+        PickCaveEnemySpot(candidates, used, CaveTuningGame.MinEnemySpawnSpread)
+        ?? PickCaveEnemySpot(candidates, used, 1.1f)
+        ?? PickCaveEnemySpot(candidates, used, 0.2f);
 
     static Vector3? PickCaveEnemySpot(List<Vector3> candidates, List<Vector3> used, float minSpread)
     {
