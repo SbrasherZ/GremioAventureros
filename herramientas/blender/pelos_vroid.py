@@ -239,6 +239,10 @@ def bake_free(obj):
 # ------------------------------------------------------------------ sources
 
 GREY_REF = 95       # percentile of the opaque luminance that becomes white
+# the stock VRoid hair texture (rows 71/255 at both ends, 246 in the middle) tinted any colour left a near-black
+# band on the bang tips and a dark spot on the crown: rows of these styles are lifted to END_FLOOR of the brightest row
+LIFT_ENDS = {"lacio_largo", "media_melena", "alborotado"}   # their long copies inherit the lifted texture
+END_FLOOR = 0.75    # darkest row mean vs the brightest one (strand contrast inside a row is kept)
 
 
 def pixels(img):
@@ -259,14 +263,28 @@ def png(name, w, h, px, path):
     return out
 
 
-def grey(img, tex_dir):
+def lift_ends(px, w, h):
+    """Rows of a grey RGBA texture (flat array) whose opaque mean is under END_FLOOR of the brightest row
+    are scaled up to it; returns the array."""
+    px = px.reshape(h, w, 4)
+    m = px[:, :, 3] > 0.5
+    n = m.sum(1)
+    mean = np.where(n > 0, (px[:, :, 0] * m).sum(1) / np.maximum(n, 1), 0)
+    gain = np.where(n > 0, np.maximum(1.0, END_FLOOR * mean.max() / np.maximum(mean, 1e-3)), 1.0)
+    px[:, :, :3] = np.clip(px[:, :, :3] * gain[:, None, None], 0, 1)
+    return px.ravel()
+
+
+def grey(img, tex_dir, lift=False):
     """Grey, light texture: the game tints hair by multiplying (HumanBody _Tint), so the
-    samples' black, white and pink paint would ignore the chosen colour. Shading kept."""
+    samples' black, white and pink paint would ignore the chosen colour. Shading kept; lift: lift_ends."""
     w, h = img.size
     px = pixels(img).reshape(-1, 4)
     lum = px[:, :3] @ np.array([0.2126, 0.7152, 0.0722], np.float32)
     ref = np.percentile(lum[px[:, 3] > 0.5], GREY_REF)
     px[:, :3] = np.clip(lum / max(ref, 1e-3), 0, 1)[:, None]
+    if lift:
+        px = lift_ends(px, w, h).reshape(-1, 4)
     out = png(img.name + "_gris", w, h, px.ravel(), os.path.join(tex_dir, img.name + ".png"))
     for mat in bpy.data.materials:
         for n in (mat.node_tree.nodes if mat.node_tree else []):
@@ -347,7 +365,7 @@ def extract(style, path, hair_tex=True):
     used = {pv.base_image(m).name for m in hair.data.materials} if hair_tex else set()
     for name in seen.values():
         if name in used:
-            grey(bpy.data.images[name], tex_dir)
+            grey(bpy.data.images[name], tex_dir, style in LIFT_ENDS)
     if hair_tex:
         pv.save_textures(hair, tex_dir)
     pts = np.array([RZ @ Vector(p) for p in pts])
