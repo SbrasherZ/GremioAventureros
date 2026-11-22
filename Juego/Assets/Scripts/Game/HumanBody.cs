@@ -36,6 +36,7 @@ public sealed class HumanBody : MonoBehaviour
     public const float MinBackLength = 0.85f; // shorter backs thin out lacio_largo until the nape shows between the cards
     const int HairRandomMin = 30;
     const int HairRandomMax = 70;
+    const float BindposeMatchTolerance = 1e-3f;
 
     public static readonly Color BaseSkinTone = new Color(0.98f, 0.86f, 0.78f, 1f);
 
@@ -472,7 +473,7 @@ public sealed class HumanBody : MonoBehaviour
         SetAccessories(accessories);
     }
 
-    // VRoid head accessories (adornos/adorno_<id>_<m|f>.fbx), rebound by bone name and never tinted with the hair colour.
+    // VRoid head accessories (adornos/adorno_<id>_<m|f>.fbx), bound to the body and to the worn hair's spring bones of their own style, never tinted with the hair colour.
     public void SetAccessories(IReadOnlyList<string> ids)
     {
         pendingAccessories.Clear();
@@ -521,13 +522,13 @@ public sealed class HumanBody : MonoBehaviour
         string path = string.Format(AccessoryPathFormat, id + "_" + hairStyle, Female ? "f" : "m");
         if (hairStyle.Length == 0 || Resources.Load<GameObject>(path) == null)
             path = string.Format(AccessoryPathFormat, id, Female ? "f" : "m");
-        var smr = InstantiateAndRebind(path, "accessory", accessoryBoneRoots);
+        var smr = InstantiateAndRebind(path, "accessory", accessoryBoneRoots, hairRenderer);
         if (smr == null) return null;
         AssignCutoutToonMaterials(smr, string.Format(AccessoryTexturePathFormat, id), Color.white, null);
         return smr;
     }
 
-    SkinnedMeshRenderer InstantiateAndRebind(string path, string kindLabel, List<Transform> extraBoneRoots)
+    SkinnedMeshRenderer InstantiateAndRebind(string path, string kindLabel, List<Transform> extraBoneRoots, SkinnedMeshRenderer followRenderer = null)
     {
         var prefab = Resources.Load<GameObject>(path);
         if (prefab == null)
@@ -547,16 +548,19 @@ public sealed class HumanBody : MonoBehaviour
             return null;
         }
 
+        var followMap = followRenderer != null ? BuildHairFollowMap(smr, followRenderer) : null;
         var src = smr.bones;
         var mapped = new Transform[src.Length];
         for (int i = 0; i < src.Length; i++)
         {
             var bone = src[i];
             if (bone == null) continue;
-            var bodyBone = Bone(bone.name);
-            if (bodyBone != null)
+            var targetBone = Bone(bone.name);
+            if (targetBone == null && followMap != null)
+                followMap.TryGetValue(bone.name, out targetBone);
+            if (targetBone != null)
             {
-                mapped[i] = bodyBone;
+                mapped[i] = targetBone;
             }
             else
             {
@@ -584,6 +588,42 @@ public sealed class HumanBody : MonoBehaviour
         rt.localScale = relScale;
         DestroyHairInstance(instance);
         return smr;
+    }
+
+    Dictionary<string, Transform> BuildHairFollowMap(SkinnedMeshRenderer acc, SkinnedMeshRenderer hair)
+    {
+        if (acc.sharedMesh == null || hair.sharedMesh == null) return null;
+        var hairBones = hair.bones;
+        var hairBind = hair.sharedMesh.bindposes;
+        var hairByName = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (int i = 0; i < hairBones.Length && i < hairBind.Length; i++)
+        {
+            if (hairBones[i] != null && !hairByName.ContainsKey(hairBones[i].name))
+                hairByName[hairBones[i].name] = i;
+        }
+
+        var accBones = acc.bones;
+        var accBind = acc.sharedMesh.bindposes;
+        var map = new Dictionary<string, Transform>(StringComparer.Ordinal);
+        for (int i = 0; i < accBones.Length; i++)
+        {
+            var bone = accBones[i];
+            if (bone == null || Bone(bone.name) != null) continue;
+            if (i >= accBind.Length || !hairByName.TryGetValue(bone.name, out int hi)) return null;
+            if (!BindposesMatch(accBind[i], hairBind[hi])) return null;
+            map[bone.name] = hairBones[hi];
+        }
+        return map;
+    }
+
+    static bool BindposesMatch(Matrix4x4 a, Matrix4x4 b)
+    {
+        for (int i = 0; i < 16; i++)
+        {
+            if (Mathf.Abs(a[i] - b[i]) > BindposeMatchTolerance)
+                return false;
+        }
+        return true;
     }
 
     void AssignCutoutToonMaterials(SkinnedMeshRenderer smr, string textureFolder, Color tint, List<Material> tintList)

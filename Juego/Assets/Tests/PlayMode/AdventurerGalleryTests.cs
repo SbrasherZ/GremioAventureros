@@ -208,6 +208,48 @@ public class AdventurerGalleryTests : GuildSceneFixture
         Assert.IsEmpty(problems, string.Join("\n", problems));
     }
 
+    // Accessories weighted onto HairJoint-* bones follow the worn hair of their own style, and fall back to Head otherwise.
+    [UnityTest, Timeout(60000)]
+    public IEnumerator AccessoriesFollowTheHairTheyWereCutFrom()
+    {
+        GameObject matchHolder = null, mismatchHolder = null;
+        try
+        {
+            matchHolder = new GameObject("acc_match");
+            var matchBody = HumanBody.Create(matchHolder.transform, true);
+            matchBody.SetHair("melena");
+            matchBody.SetAccessories(new[] { "cinta" });
+
+            mismatchHolder = new GameObject("acc_mismatch");
+            var mismatchBody = HumanBody.Create(mismatchHolder.transform, true);
+            mismatchBody.SetHair("lacio_largo");
+            mismatchBody.SetAccessories(new[] { "horquilla" });
+
+            yield return null;
+
+            SkinnedMeshRenderer AccessoryOf(HumanBody b) =>
+                b.GetComponentsInChildren<SkinnedMeshRenderer>()
+                    .Single(r => r != b.HairRenderer && r != b.SkinRenderer);
+
+            var cinta = AccessoryOf(matchBody);
+            var melenaBones = new HashSet<Transform>(matchBody.HairRenderer.bones);
+            Assert.IsTrue(cinta.bones.Any(b => b != null && b.name.StartsWith("HairJoint-", StringComparison.Ordinal) && melenaBones.Contains(b)),
+                "cinta on melena should share at least one HairJoint-* bone with the hair");
+
+            var horquilla = AccessoryOf(mismatchBody);
+            var lacioBones = new HashSet<Transform>(mismatchBody.HairRenderer.bones);
+            Assert.IsFalse(horquilla.bones.Any(b => b == null),
+                "horquilla on lacio_largo should have no null bones");
+            Assert.IsFalse(horquilla.bones.Any(b => b.name.StartsWith("HairJoint-", StringComparison.Ordinal) && lacioBones.Contains(b)),
+                "horquilla on lacio_largo should not share HairJoint-* bones with lacio_largo");
+        }
+        finally
+        {
+            if (matchHolder != null) Object.Destroy(matchHolder);
+            if (mismatchHolder != null) Object.Destroy(mismatchHolder);
+        }
+    }
+
     // Two adventurers side by side, close, to see how weapons sit in the hands; then the same pair turned.
     [UnityTest, Timeout(300000)]
     public IEnumerator CaptureHeldWeaponsCloseUp()

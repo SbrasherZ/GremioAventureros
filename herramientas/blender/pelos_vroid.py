@@ -28,10 +28,12 @@ base's. Sheet docs/galeria/personajes/vroid_peinados_largos.png (front, side, ba
 `-- largos` builds and draws only the long variants.
 Accessories (table ADORNOS: clip, crossed pins, hair ties, ribbons, white ribbon, cat ears) came baked into
 the sample hairs, each on its own material and texture. They are cut out of the source hair (so the long
-copies lose them too), fitted with the same per-sex map as their hair and exported alone, 100% Head, as
+copies lose them too), fitted with the same per-sex map as their hair and exported alone as
 salida/Personajes/adornos/adorno_<id>_<sex>.fbx with their original colour textures (not greyed: the game does
 not tint them) in adornos/<id>/ and the list adornos/adornos.json (id, Spanish name, rarity, source styles).
-The cat ears also take the islands weighted only on their own spring chains (their dark outer side uses the
+Each accessory is weighted per mesh island like the nearest hair vertices (and keeps the hair joints it uses
+plus their ancestors), so it follows its hair's springs and length bars; the headband and bare cat ears stay
+100% Head. The cat ears also take the islands weighted only on their own spring chains (their dark outer side uses the
 hair material) and those chains leave the hair. The bare cat ears stay exported but out of adornos.json (RESERVED:
 real ears are for the demi-humans to come); the creator gets vincha_gato (table VINCHAS): the same ears plus a
 headband arc (elliptical section BAND_WIDTH x BAND_THICK) over the top, BAND_CLEAR above the coletas hair surface
@@ -56,6 +58,7 @@ import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 from mathutils.bvhtree import BVHTree  # noqa: E402
+from mathutils.kdtree import KDTree  # noqa: E402
 
 import comun  # noqa: E402
 import personajes_vroid as pv  # noqa: E402
@@ -105,7 +108,8 @@ WEIGHT_SUM = 1e-3               # tolerance of the per-vertex weight sum in the 
 RZ = Matrix.Rotation(math.pi, 4, "Z")
 TEX = os.path.join(pv.OUT, "pelos")
 # accessories baked into the sample hairs (VRoid gives each its own material and atlas): cut out of the hair of
-# the style and of its long copies, exported on their own, 100% Head, with their original colours.
+# the style and of its long copies, exported on their own (weighted per island like the nearest hair, or 100% Head
+# for whole-chain accessories and headbands), with their original colours.
 # id -> (Spanish name, rarity, source style, material, whole spring chains?). With the last flag the whole
 # islands weighted only on the material's own spring chains come along and those chains leave the hair
 # (the dark outer side of the cat ears uses the hair material).
@@ -173,6 +177,13 @@ def keep_faces(obj, keep_mat):
     drop_faces(obj, {p.index for p in obj.data.polygons if p.material_index not in keep})
 
 
+def top_weights(w):
+    """Keep the MAX_INFLUENCES largest positive weights, normalised to 1 (empty -> 100% Head)."""
+    top = sorted(((x, n) for n, x in w.items() if x > 0), reverse=True)[:MAX_INFLUENCES]
+    tot = sum(x for x, _ in top)
+    return [(n, x / tot) for x, n in top] if tot > 0 else [(HEAD, 1.0)]
+
+
 def collapse_groups(obj):
     """Keep the HairJoint groups, sum every other group into Head; per vertex the
     MAX_INFLUENCES largest, normalised to 1 (no weight at all -> Head)."""
@@ -182,9 +193,7 @@ def collapse_groups(obj):
         w = {}
         for g in v.groups:
             w[name[g.group]] = w.get(name[g.group], 0.0) + g.weight
-        top = sorted(((x, n) for n, x in w.items() if x > 0), reverse=True)[:MAX_INFLUENCES]
-        tot = sum(x for x, _ in top)
-        rows.append([(n, x / tot) for x, n in top] if tot > 0 else [(HEAD, 1.0)])
+        rows.append(top_weights(w))
     obj.vertex_groups.clear()
     vg = {}
     for i, row in enumerate(rows):
@@ -356,7 +365,31 @@ def cut_adorno(aid, hair, joints):
     for g in left:
         hair.vertex_groups.remove(g)
     acc.vertex_groups.clear()
-    acc.vertex_groups.new(name=HEAD).add(range(len(acc.data.vertices)), 1.0, "REPLACE")
+    if whole:
+        acc.vertex_groups.new(name=HEAD).add(range(len(acc.data.vertices)), 1.0, "REPLACE")
+    else:
+        kd = KDTree(len(me.vertices))
+        for i, v in enumerate(me.vertices):
+            kd.insert(v.co, i)
+        kd.balance()
+        hname = {g.index: g.name for g in hair.vertex_groups}
+        lab = island_labels(acc.data)
+        by_isl = {}
+        for v in acc.data.vertices:
+            sums, verts = by_isl.setdefault(int(lab[v.index]), ({}, []))
+            verts.append(v.index)
+            _, idx, _ = kd.find(v.co)
+            for g in me.vertices[idx].groups:
+                if g.weight > 0:
+                    n = hname[g.group]
+                    sums[n] = sums.get(n, 0.0) + g.weight
+        vg = {}
+        for sums, verts in by_isl.values():
+            n_verts = len(verts)
+            for n, x in top_weights({n: s / n_verts for n, s in sums.items()}):
+                if n not in vg:
+                    vg[n] = acc.vertex_groups.new(name=n)
+                vg[n].add(verts, x, "REPLACE")
     tex_dir = os.path.join(ADORNOS_OUT, aid)
     os.makedirs(tex_dir, exist_ok=True)
     for i, mat in enumerate(acc.data.materials):
@@ -661,11 +694,14 @@ def adorno_styles(aid):
 
 
 def fit_adorno(aid, src, tgt, sex):
-    """Accessory aid of the source style src onto tgt: the same map as its hair, 100% Head."""
-    obj, _, _ = placed(src["adornos"][aid], "adorno_%s_%s" % (aid, sex), src, tgt)
+    """Accessory aid of the source style src onto tgt: the same map as its hair, with the hair joints it uses."""
+    obj, _, M = placed(src["adornos"][aid], "adorno_%s_%s" % (aid, sex), src, tgt)
+    # every hair joint, not only the weighted ones: a bone's orientation comes from its child, so a partial chain
+    # gives other bindposes than the hair and the game could not bind the accessory to the hair bones
+    joints = {n: (M @ p, par) for n, (p, par) in src["joints"].items()}
     path = os.path.join(ADORNOS_OUT, "adorno_%s_%s.fbx" % (aid, sex))
-    skin_export(obj, tgt, {}, path)
-    return path
+    skin_export(obj, tgt, joints, path)
+    return path, list(joints)
 
 
 def vincha_source(vid, src):
@@ -930,7 +966,7 @@ def body_reference(sex):
 
 
 def verify(path, ref, joints, hair_checks=True):
-    """Re-import check; an accessory (hair_checks False, no joints) is then one mesh 100% on Head."""
+    """Re-import check; hair_checks False skips crown height/centre checks (used for accessories)."""
     hair, harm, new = import_raw(path)
     assert any(m.type == "ARMATURE" and m.object == harm for m in hair.modifiers), "hair not skinned"
     missing = [n for n in joints if n not in harm.data.bones]
@@ -1034,12 +1070,12 @@ def build(styles, hairs=True):
                 path, joints, info = fit(st, src[st], tg[s], s)
                 out.append((st, s, path, joints, info))
     adornos = [a for a, spec in ADORNOS.items() if spec[2] in styles]
-    acc = [(a, s, fit_adorno(a, src[ADORNOS[a][2]], tg[s], s)) for a in adornos for s in ("m", "f")]
+    acc = [(a, s, *fit_adorno(a, src[ADORNOS[a][2]], tg[s], s)) for a in adornos for s in ("m", "f")]
     for v, spec in VINCHAS.items():
         if spec[2] in styles:
             vsrc, outer = vincha_source(v, src[spec[2]])
             print("@@ vincha %s band colour %s" % (v, outer))
-            acc += [(v, s, fit_vincha(v, vsrc, src[spec[2]], tg[s], s)) for s in ("m", "f")]
+            acc += [(v, s, fit_vincha(v, vsrc, src[spec[2]], tg[s], s), []) for s in ("m", "f")]
             # one copy per other style (long copies measured on their base: same crown)
             for st in list(STYLES) + list(LONG):
                 base = LONG[st][0] if st in LONG else st
@@ -1047,7 +1083,7 @@ def build(styles, hairs=True):
                     continue
                 if base not in src:
                     src[base] = extract(base, STYLES[base][0], False)
-                acc += [("%s_%s" % (v, st), s, fit_vincha(v, vsrc, src[spec[2]], tg[s], s, st, src[base]))
+                acc += [("%s_%s" % (v, st), s, fit_vincha(v, vsrc, src[spec[2]], tg[s], s, st, src[base]), [])
                         for s in ("m", "f")]
     if adornos:
         offered = [a for a in ADORNOS if a not in RESERVED] + list(VINCHAS)
@@ -1064,8 +1100,8 @@ def build(styles, hairs=True):
     for st, s, path, joints, info in out:
         print("@@ %-18s %s %8d %5d %6d %6.3f" % (st, s, info["tris"], info["hair_bones"], info["spring_groups"],
                                                info["lowest_below_neck"]))
-    for a, s, path in acc:
-        print("@@ adorno %-20s %s %s" % (a, s, verify(path, ref[s], [], hair_checks=False)))
+    for a, s, path, joints in acc:
+        print("@@ adorno %-20s %s %s" % (a, s, verify(path, ref[s], joints, hair_checks=False)))
 
 
 def main():
