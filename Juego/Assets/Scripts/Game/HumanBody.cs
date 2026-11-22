@@ -95,7 +95,7 @@ public sealed class HumanBody : MonoBehaviour
         "melena", // it has a high side tail
         "coletas",
         "rodetes",
-        "media_melena_larga", // shortcut: no braid model yet
+        "trenzas",
         "flequillo_largo",
         "flequillo",
         "alborotado",

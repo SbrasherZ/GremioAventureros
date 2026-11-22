@@ -141,7 +141,7 @@ public partial class AdventurerFigure
         new[] { "despeinado" },
         null,
         new[] { "rapado" },
-        new[] { "media_melena", "media_melena_larga" },
+        new[] { "media_melena", "media_melena_larga", "trenzas" },
         new[] { "flequillo" },
     };
 

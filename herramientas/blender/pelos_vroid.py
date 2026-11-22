@@ -28,6 +28,14 @@ base's. A variant may add options (4th LONG field): a rigid tip zone, ragged car
 its own root filter, joints spread down the grown length. Sheet docs/galeria/personajes/vroid_peinados_largos.png
 (front, side, back).
 `-- largos` builds and draws only the long variants.
+Braided variants (table BRAIDED, trenzas from media_melena) are copies of a base like LONG plus two classic
+3-strand braids built by code (braid()): flattened tapered tubes on the hair material, interleaved over-under
+along a guide from under the bob behind each ear, over the front of the shoulder, down the chest to the
+UpperChest-Chest height, kept clear of the body and of the game's spring colliders; BRAID_JOINTS joints
+HairJoint-trenza_<L|R>_<i> per braid (root under Head) with one extra spring group in resortes_<sex>.json; a flared
+tuft under a hair tie, the tie exported as accessory adorno_<tie>_<sex>.fbx (table BRAID_TIES, solid colour, on
+the braid's last joint, listed in adornos.json). `-- trenzas` builds and draws only them (vroid_trenzas.png and
+the brown close-up vroid_trenzas_cerca.png).
 Accessories (table ADORNOS: clip, crossed pins, hair ties, ribbons, white ribbon, cat ears) came baked into
 the sample hairs, each on its own material and texture. They are cut out of the source hair (so the long
 copies lose them too), fitted with the same per-sex map as their hair and exported alone as
@@ -161,6 +169,44 @@ BAND_ENVELOPE_DEG = 12   # hair profile: running median then mean over +-this ma
                          # through (a max envelope made the band a wavy wire riding every spike)
 BAND_SHINE = 0.3         # lacquer highlight on top of the band texture (0 none, 1 white)
 BAND_TEX = (4, 32)       # px: band texture, along x around the section
+# braided variants: copies of a base (own materials and textures, like LONG) plus two 3-strand braids built by code
+# (braid()), rooted under the bob behind each ear and hanging forward over the shoulders down the chest, each ending
+# in a hair tie (exported apart as accessory `tie`, table BRAID_TIES) and a short flared tuft
+BRAIDED = {"trenzas": dict(base="media_melena", tie="gomitas")}   # kawaii low twin braids, blunt bangs
+BRAID_TIES = {"gomitas": ("Gomitas", "Common", (0.95, 0.42, 0.62))}   # id -> (Spanish name, rarity, sRGB colour)
+BRAID_W = (0.043, 0.025)  # m: braid width at the top and at the tie (linear taper); 3.3-2 cm read thin, rope-like
+BRAID_PERIOD = 3.2        # strand period along the braid, in braid widths (6 stitches per period)
+BRAID_SWAY = 0.24         # strand side-to-side amplitude, in braid widths (0.31 left see-through gaps: keep
+                          # sqrt(3) * BRAID_SWAY under 2 * STRAND_W)
+BRAID_DEPTH = 0.19        # strand front-back amplitude (half the period: the over-under), in braid widths
+STRAND_W = 0.28           # strand section half-axes in braid widths: across (in the braid plane) ...
+STRAND_D = 0.17           # ... and through it (rounder lobes than 0.15)
+BRAID_SIDES = 8           # vertices around a strand section
+BRAID_RINGS = 36          # strand rings per period
+BRAID_END = 0.02          # m: strands gather to BRAID_GATHER of their sway and taper over this length at each end
+BRAID_GATHER = 0.3
+BRAID_GAP = 0.004         # m: braid, tuft and tie surface at rest from the body (and the spring colliders)
+BRAID_JOINTS = 8          # joints per braid, root to tie (HairJoint-trenza_<L|R>_<i>)
+BRAID_SPRING = dict(stiffness=0.4, gravityPower=0, gravityDir=dict(x=0, y=-1, z=0), drag=0.4)  # as the coletas tails
+BRAID_HIT = 0.012         # m: spring collision radius of a braid joint (about its half depth)
+# guide through: root under the bob (fraction of head half width, height above the head-skin bottom as a fraction of
+# its height), exit under the bob edge at neck height, front of the shoulder, chest, tie at UpperChest minus a
+# fraction of UpperChest-Chest; y in front of the body by the braid half depth + gap
+BRAID_X = (0.50, 0.68, 0.85, 0.78, 0.72)
+BRAID_ROOT_Z = 0.10
+BRAID_TIE_Z = 0.35
+TIE_BAND = (0.007, 0.0032)  # m: tie width along the braid, thickness
+TIE_SQUEEZE = 0.0005        # m: tie inner side inside the gathered strands (snug, no gap)
+TIE_SEGS = 24
+# m: one lock each, around the tie, alternately outer (full flare) and inner (TUFT_INNER of it); 7 thin round locks
+# looked like a sparse paint brush
+TUFT_LEN = (0.088, 0.076, 0.082, 0.072, 0.09, 0.078, 0.085, 0.074, 0.08, 0.071, 0.086, 0.077)
+TUFT_R = 0.005            # m: lock half width at the tie (around the tuft; flat cards, TUFT_FLAT thick), to a soft point
+TUFT_FLAT = 0.45
+TUFT_FLARE = 0.011        # m: how far the outer locks spread out below the tie
+TUFT_INNER = 0.5
+TUFT_SIDES = 6
+BRAID_SHEET_TINT = (0.55, 0.36, 0.22)   # sRGB mid brown multiplied into the hair in the braid close-up
 
 
 # ------------------------------------------------------------------ helpers
@@ -489,11 +535,12 @@ def add_joints(rig, joints):
     assert not missing, ("bone names truncated or suffixed", missing[:3])
 
 
-def write_springs(style, sex, springs, k):
-    """Spring settings of the hair groups for Unity; radii in our scale."""
+def write_springs(style, sex, springs, k, extra=()):
+    """Spring settings of the hair groups for Unity; radii in our scale. extra: groups already in that format."""
     km = float(np.mean(k))
     groups = [dict(stiffness=g["stiffiness"], gravityPower=g["gravityPower"], gravityDir=g["gravityDir"],
                    drag=g["dragForce"], hitRadius=round(g["hitRadius"] * km, 5), roots=g["roots"]) for g in springs]
+    groups += list(extra)
     with open(os.path.join(TEX, style, "resortes_%s.json" % sex), "w", encoding="utf-8") as f:
         json.dump(dict(scale=round(km, 3), groups=groups), f, indent=1)
 
@@ -512,7 +559,7 @@ def variant_source(style, base, src):
     imgs = {}
     for i, mat in enumerate(hair.data.materials):
         mat = mat.copy()
-        mat.name = style + mat.name[len(base):]
+        mat.name = style + re.sub(r"\.\d+$", "", mat.name[len(base):])   # the copy's .001 broke Unity's texture lookup
         hair.data.materials[i] = mat
         for n in mat.node_tree.nodes:
             if n.type != "TEX_IMAGE" or not n.image:
@@ -744,6 +791,300 @@ def grow(hair, joints, tgt, spec):
                     vgs[n].add([int(i)], w, "REPLACE")
     return out, dict(stretch=round(1 + k1, 2), chains=len(grown), moved=int(moved.sum()), pushed=pushed,
                      joints_added=added)
+
+
+# ------------------------------------------------------------------ braided variants
+
+def base_of(style):
+    return LONG[style][0] if style in LONG else BRAIDED[style]["base"] if style in BRAIDED else style
+
+
+def resample(c, n):
+    """n points evenly spaced by arc length along polyline c."""
+    s = np.concatenate(([0], np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))))
+    u = np.linspace(0, s[-1], n)
+    return np.stack([np.interp(u, s, c[:, a]) for a in range(3)], 1)
+
+
+def catmull(pts, n):
+    """n points evenly spaced along a uniform Catmull-Rom spline through pts."""
+    P = np.vstack([pts[:1], pts, pts[-1:]])
+    t = np.linspace(0, 1, 60, endpoint=False)[:, None]
+    seg = [0.5 * (2 * P[i + 1] + (P[i + 2] - P[i]) * t + (2 * P[i] - 5 * P[i + 1] + 4 * P[i + 2] - P[i + 3]) * t ** 2
+                  + (3 * P[i + 1] - P[i] - 3 * P[i + 2] + P[i + 3]) * t ** 3) for i in range(len(pts) - 1)]
+    return resample(np.vstack(seg + [pts[-1:]]), n)
+
+
+def push_clear(bvh, spheres, p, need):
+    """p moved out of the body to at least need from its surface (nearest face) and out of the spheres
+    ((centre, radius) grown by need - BRAID_GAP + BRAID_HIT is the caller's business); returns it and whether it moved."""
+    p = Vector(p)
+    loc, nrm, _, d = bvh.find_nearest(p)
+    moved = False
+    if (p - loc).dot(nrm) < 0 or d < need:
+        p = loc + nrm * need
+        moved = True
+    for c, r in spheres:
+        if (p - c).length < r:
+            p = c + (p - c).normalized() * r
+            moved = True
+    return p, moved
+
+
+def clear_path(bvh, spheres, c, need, iters=12):
+    """Path pushed clear (push_clear, per point need) and lightly smoothed, repeated; a last push without smoothing."""
+    for _ in range(iters):
+        moved = 0
+        for i in range(len(c)):
+            q, m = push_clear(bvh, spheres, c[i], need[i])
+            c[i] = q
+            moved += m
+        if not moved:
+            break
+        c[1:-1] = (c[:-2] + 2 * c[1:-1] + c[2:]) / 4
+    for i in range(len(c)):
+        c[i] = push_clear(bvh, spheres, c[i], need[i])[0]
+    return c
+
+
+def spring_spheres(tgt, km):
+    """The game's spring colliders (HairSpring.BuildColliders, rest pose, build frame: up +Z, back +Y) grown by
+    BRAID_HIT: (centre, radius)."""
+    rig = tgt["rig"]
+
+    def at(b):
+        return rig.matrix_world @ rig.data.bones[b].head_local
+    up, back = Vector((0, 0, 1)), BACK
+    out = [(at("Head") + (up * 0.10 + back * 0.013) * km, 0.100 * km), (at("Neck") + up * 0.028 * km, 0.050 * km),
+           (at("UpperChest"), 0.100 * km), (at("Spine"), 0.120 * km)]
+    for sx in (1, -1):
+        out.append((at("UpperChest") + (Vector((sx * 0.05, 0, 0)) + up * 0.06 + back * 0.03) * km, 0.070 * km))
+    for side in ("Left", "Right"):
+        a, b = at(side + "UpperArm"), at(side + "LowerArm")
+        out += [(a + (b - a) * f, 0.050 * km) for f in (0.0, 0.4, 0.8)]
+    return [(c, r + BRAID_HIT) for c, r in out]
+
+
+def tube(bm, rows, c, wdir, rw, rd, v, u0, band, uvl, mi, row_of, sides):
+    """Closed tube (open ends) along centre line c, flattened section rw x rd with its wide axis toward wdir;
+    UV: U ping-pongs u0..u0+band around the section (no seam), V per ring. row_of(i): weights of ring i's vertices."""
+    tau = np.gradient(c, axis=0)
+    tau /= np.linalg.norm(tau, axis=1)[:, None]
+    th = 2 * np.pi * np.arange(sides) / sides
+    us = u0 + band * (1 - np.abs(2 * np.arange(sides + 1) / sides - 1))
+    rings = []
+    for i in range(len(c)):
+        a = wdir[i] - tau[i] * wdir[i].dot(tau[i])
+        a /= np.linalg.norm(a)
+        b = np.cross(tau[i], a)
+        row = row_of(i)
+        ring = []
+        for x in th:
+            ring.append(bm.verts.new(c[i] + rw[i] * math.cos(x) * a + rd[i] * math.sin(x) * b))
+            rows.append(row)
+        rings.append(ring)
+    for i in range(len(c) - 1):
+        for j in range(sides):
+            f = bm.faces.new((rings[i][j], rings[i][(j + 1) % sides], rings[i + 1][(j + 1) % sides], rings[i + 1][j]))
+            for lp, (ii, jj) in zip(f.loops, ((i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j))):
+                lp[uvl].uv = (us[jj], v[ii])
+            f.material_index = mi
+            f.smooth = True
+    return rings
+
+
+def braid_side(sx, tgt, bvh, spheres, w_need):
+    """Guide of one braid (sx +1 = the character's left, +X): centre line, its frame and arc length."""
+    rig = tgt["rig"]
+    lo, hi = tgt["lo"], tgt["hi"]
+    hx, hh = hi[0], hi[2] - lo[2]
+
+    def bz(b):
+        return (rig.matrix_world @ rig.data.bones[b].head_local).z
+    head = tgt["head"]
+    z_tie = bz("UpperChest") - BRAID_TIE_Z * (bz("UpperChest") - bz("Chest"))
+    zs = (lo[2] + BRAID_ROOT_Z * hh, tgt["neck"], bz("LeftShoulder"), (bz("LeftShoulder") + z_tie) / 2, z_tie)
+    pts = []
+    for i, (fx, z) in enumerate(zip(BRAID_X, zs)):
+        x = sx * fx * hx
+        if i == 0:
+            y = head.y
+        elif i == 1:
+            y = head.y - 0.03
+        else:
+            hit = bvh.ray_cast(Vector((x, -1, z)), BACK)[0]
+            y = (hit.y if hit else head.y) - w_need(1.0)
+        pts.append((x, y, z))
+    n = 200
+    c = catmull(np.array(pts), n)
+    c = clear_path(bvh, spheres, c, [w_need(i / (n - 1)) for i in range(n)])
+    c = resample(c, n)
+    s = np.concatenate(([0], np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))))
+    T = np.gradient(c, axis=0)
+    T /= np.linalg.norm(T, axis=1)[:, None]
+    D = []
+    for p in c:
+        loc = bvh.find_nearest(Vector(p))[0]
+        D.append(np.array(Vector(p) - loc))
+    D = np.array(D)
+    for _ in range(20):                                  # smooth the outward axis (no sudden twist)
+        D[1:-1] = (D[:-2] + 2 * D[1:-1] + D[2:]) / 4
+    D -= T * (D * T).sum(1)[:, None]
+    D /= np.linalg.norm(D, axis=1)[:, None]
+    W = np.cross(D, T)
+    return c, T, D, W, s
+
+
+def braid(hair, joints, tgt, spec, k):
+    """Two 3-strand braids added to the fitted hair (build frame) on its hair material: strands interleaved over and
+    under (phases 2pi/3 apart, side-to-side at one frequency and front-back at twice it) along a guide kept clear of
+    the body and the spring colliders, each with BRAID_JOINTS joints (root under Head) weighted smoothly along it, a
+    flared tuft under the tie; the ties go to their own object (accessory spec['tie'], weighted on the last joint).
+    Returns the joints, info, the tie object and the spring group."""
+    me = hair.data
+    mi = next(i for i, m in enumerate(me.materials) if m.name.endswith("_pelo_01"))
+    old = BVHTree.FromPolygons([v.co for v in me.vertices], [tuple(p.vertices) for p in me.polygons])
+    bvh = body_bvh(tgt["body"])
+    km = float(np.mean(k))
+    spheres = spring_spheres(tgt, km)
+    w0, w1 = BRAID_W
+    half_depth = BRAID_DEPTH + STRAND_D
+
+    def w_need(f):                                       # guide clearance at fraction f of the braid
+        return half_depth * (w0 + (w1 - w0) * f) + BRAID_GAP
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    uvl = bm.loops.layers.uv.active
+    n0 = len(bm.verts)
+    rows = []
+    tie_bm = bmesh.new()
+    tie_uv = tie_bm.loops.layers.uv.new("UVMap")
+    tie_rows = []
+    out = dict(joints)
+    roots, info = [], {}
+    for side, sx in (("L", 1), ("R", -1)):
+        c, T, D, W, s = braid_side(sx, tgt, bvh, spheres, w_need)
+        s_tie = s[-1]
+        names = ["%strenza_%s_%d" % (HAIR_JOINT, side, i) for i in range(BRAID_JOINTS)]
+        sj = np.linspace(0, s_tie, BRAID_JOINTS)
+        for i, n in enumerate(names):
+            out[n] = (Vector([np.interp(sj[i], s, c[:, a]) for a in range(3)]), names[i - 1] if i else None)
+        roots.append(names[0])
+        # tent weights: Head at the root, then each bone's centre, the last joint at the tie and below
+        wn = [HEAD] + names
+        wc = np.concatenate(([0.0], (sj[:-1] + sj[1:]) / 2, [s_tie]))
+
+        def row_at(x):
+            if x >= wc[-1]:
+                return [(wn[-1], 1.0)]
+            j = max(0, int(np.searchsorted(wc, x, side="right")) - 1)
+            t = (x - wc[j]) / (wc[j + 1] - wc[j])
+            return [(wn[j], 1 - t), (wn[j + 1], t)]
+        # strands: ring arc lengths, phase t(s) = 2pi * integral ds / (BRAID_PERIOD * width)
+        n_rings = int(math.ceil(s_tie / (BRAID_PERIOD * (w0 + w1) / 2) * BRAID_RINGS)) + 1
+        sr = np.linspace(0, s_tie + 0.003, n_rings)       # the strand ends hide inside the tie
+        f = np.clip(sr / s_tie, 0, 1)
+        w = w0 + (w1 - w0) * f
+        dense = np.linspace(0, sr[-1], 4000)
+        wd = w0 + (w1 - w0) * np.clip(dense / s_tie, 0, 1)
+        ph = np.concatenate(([0], np.cumsum(np.diff(dense) / (BRAID_PERIOD * wd[1:]))))
+        t = 2 * np.pi * np.interp(sr, dense, ph)
+        gather = np.minimum(smoothstep(sr / BRAID_END), smoothstep((s_tie - sr) / BRAID_END))
+        g = BRAID_GATHER + (1 - BRAID_GATHER) * gather
+        taper = 0.45 + 0.55 * gather
+        C = np.stack([np.interp(sr, s, c[:, a]) for a in range(3)], 1)
+        Wr = np.stack([np.interp(sr, s, W[:, a]) for a in range(3)], 1)
+        Dr = np.stack([np.interp(sr, s, D[:, a]) for a in range(3)], 1)
+        for kk in range(3):
+            phi = t + 2 * np.pi * kk / 3
+            cc = C + Wr * (BRAID_SWAY * w * g * np.sin(phi))[:, None] + Dr * (BRAID_DEPTH * w * g * np.sin(2 * phi))[:, None]
+            v = 0.5 - 0.36 * (1 - np.sin(2 * phi)) / 2      # bright on top of a stitch, the lifted dark rows under
+            tube(bm, rows, cc, Wr, STRAND_W * w * taper, STRAND_D * w * taper, v, 0.08 + 0.3 * kk, 0.18, uvl, mi,
+                 lambda i: row_at(sr[i]), BRAID_SIDES)
+        # tie: elliptical band around the gathered strands
+        ct, tt, dt, wt = c[-1], T[-1], D[-1], W[-1]
+        bundle = (BRAID_SWAY * BRAID_GATHER + STRAND_W * 0.45) * w1
+        R = bundle + TIE_BAND[1] / 2 - TIE_SQUEEZE
+        last = [(names[-1], 1.0)]
+        rings = []
+        for i in range(TIE_SEGS):
+            a = 2 * math.pi * i / TIE_SEGS
+            rad = wt * math.cos(a) + dt * math.sin(a)
+            rings.append([tie_bm.verts.new(ct + rad * (R + TIE_BAND[1] / 2 * math.cos(b)) + tt * (TIE_BAND[0] / 2 * math.sin(b)))
+                          for b in (2 * math.pi * j / BRAID_SIDES for j in range(BRAID_SIDES))])
+            tie_rows += [last] * BRAID_SIDES
+        for i in range(TIE_SEGS):
+            for j in range(BRAID_SIDES):
+                q = (rings[i][j], rings[(i + 1) % TIE_SEGS][j], rings[(i + 1) % TIE_SEGS][(j + 1) % BRAID_SIDES],
+                     rings[i][(j + 1) % BRAID_SIDES])
+                fc = tie_bm.faces.new(q)
+                fc.smooth = True
+                for lp in fc.loops:
+                    lp[tie_uv].uv = (0.5, 0.5)
+        # tuft: locks from inside the tie, flaring out then down to points
+        u = np.linspace(0, 1, 14)
+        for j, L in enumerate(TUFT_LEN):
+            a = 2 * math.pi * j / len(TUFT_LEN)
+            rad = wt * math.cos(a) + 0.7 * dt * math.sin(a)
+            tang = -wt * math.sin(a) + dt * math.cos(a)        # the card's wide side goes around the tuft
+            fl = TUFT_FLARE * (1.0 if j % 2 == 0 else TUFT_INNER)
+            off = 0.002 + fl * smoothstep(u / 0.4) - 0.3 * fl * smoothstep((u - 0.5) / 0.5)
+            lc = ct - tt * 0.004 + tt * (u * L)[:, None] + rad * off[:, None]
+            r = TUFT_R * (1 - smoothstep((u - 0.2) / 0.8)) ** 0.7 + 0.0004
+            lc = clear_path(bvh, [], lc, TUFT_FLAT * r + BRAID_GAP)
+            tube(bm, rows, lc, np.repeat(tang[None, :], len(u), 0), r, TUFT_FLAT * r, 0.5 + 0.36 * u,
+                 0.05 + 0.07 * j, 0.08, uvl, mi, lambda i: last, TUFT_SIDES)
+        info["braid_%s_cm" % side] = round(float(s_tie) * 100, 1)
+    # rest checks: braid vertices off the body by BRAID_GAP (stragglers pushed out), no face crossing the base hair
+    stray = 0
+    bm.verts.index_update()
+    for vt in list(bm.verts)[n0:]:
+        loc, nrm, _, d = bvh.find_nearest(vt.co)
+        if (vt.co - loc).dot(nrm) < 0 or d < BRAID_GAP * 0.5:
+            vt.co = loc + nrm * BRAID_GAP
+            stray += 1
+    tris = [tuple(v.index for v in f.verts) for f in bm.faces if f.verts[0].index >= n0]
+    info["crossing_hair_faces"] = len(old.overlap(BVHTree.FromPolygons([v.co for v in bm.verts], tris)))
+    info["pushed_verts"] = stray
+    bm.to_mesh(me)
+    bm.free()
+    vg = {}
+    for i, row in enumerate(rows):
+        for n, x in row:
+            if x > 0:
+                if n not in vg:
+                    vg[n] = hair.vertex_groups.get(n) or hair.vertex_groups.new(name=n)
+                vg[n].add([n0 + i], x, "REPLACE")
+    # tie object
+    tid = spec["tie"]
+    tme = bpy.data.meshes.new("src_adorno_" + tid)
+    tie_bm.to_mesh(tme)
+    tie_bm.free()
+    tie = bpy.data.objects.new("adorno_%s" % tid, tme)
+    bpy.context.scene.collection.objects.link(tie)
+    for v in tme.vertices:
+        loc, nrm, _, d = bvh.find_nearest(v.co)
+        assert (v.co - loc).dot(nrm) > 0 and d > BRAID_GAP * 0.5, (tid, "tie in the body", tuple(v.co))
+    for i, row in enumerate(tie_rows):
+        for n, x in row:
+            (tie.vertex_groups.get(n) or tie.vertex_groups.new(name=n)).add([i], x, "REPLACE")
+    mat = bpy.data.materials.get(tid)                   # one per build: a second one came out as gomitas.001
+    if mat is None:
+        tex_dir = os.path.join(ADORNOS_OUT, tid)
+        os.makedirs(tex_dir, exist_ok=True)
+        px = np.ones((4, 4, 4), np.float32)
+        px[:, :, :3] = BRAID_TIES[tid][2]
+        mat = bpy.data.materials.new(tid)
+        nt = mat.node_tree
+        bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+        tx = nt.nodes.new("ShaderNodeTexImage")
+        tx.image = png(tid, 4, 4, px.ravel(), os.path.join(tex_dir, tid + ".png"))
+        nt.links.new(tx.outputs["Color"], bsdf.inputs["Base Color"])
+        bsdf.inputs["Roughness"].default_value = 0.35
+    tme.materials.append(mat)
+    info["joints_added"] = 2 * BRAID_JOINTS
+    group = dict(BRAID_SPRING, hitRadius=BRAID_HIT, roots=roots)
+    return out, info, tie, group
 
 
 def placed(obj, name, src, tgt):
@@ -1012,14 +1353,21 @@ def fit_vincha(vid, vsrc, src, tgt, sex, style=None, hsrc=None):
 def fit(style, src, tgt, sex):
     hair, k, M = placed(src["obj"], "pelo_%s_%s" % (style, sex), src, tgt)
     joints = {n: (M @ p, par) for n, (p, par) in src["joints"].items()}
-    grew = {}
+    grew, extra, tie = {}, [], None
     if style in LONG:
         joints, grew = grow(hair, joints, tgt, LONG[style])
+    elif style in BRAIDED:
+        joints, grew, tie, group = braid(hair, joints, tgt, BRAIDED[style], k)
+        extra = [group]
     co = np.array([v.co for v in hair.data.vertices])
     path = os.path.join(pv.OUT, "pelo_%s_%s.fbx" % (style, sex))
+    if tie is not None:                                # every hair joint: same bindposes as the hair (fit_adorno)
+        grew["tie"] = os.path.join(ADORNOS_OUT, "adorno_%s_%s.fbx" % (BRAIDED[style]["tie"], sex))
+        tie.name = tie.data.name = "adorno_%s_%s" % (BRAIDED[style]["tie"], sex)
+        skin_export(tie, tgt, joints, grew["tie"])
     skin_export(hair, tgt, joints, path)
     if src["joints"]:
-        write_springs(style, sex, src["springs"], k)   # same roots: Unity simulates the added joints under them
+        write_springs(style, sex, src["springs"], k, extra)   # same roots: Unity simulates the added joints under them
     return path, list(joints), dict(scale=tuple(round(float(x), 3) for x in k),
                                     lowest_below_neck=round(float(tgt["neck"] - co[:, 2].min()), 3),
                                     hair_bones=len(joints), spring_groups=len(src["springs"]), **grew)
@@ -1090,22 +1438,28 @@ def verify(path, ref, joints, hair_checks=True):
 
 # ------------------------------------------------------------------ sheet
 
-def sheet(styles, name, views, centre, span, res):
+def sheet(styles, name, views, centre, span, res, sexes=None, tint=None):
     """Every FBX stem of `styles` (path under pv.OUT without _<sex>.fbx: pelo_<style>, adornos/adorno_<id>) on
-    both bodies, one tile per (rz, label) of `views`; the view is centred at centre x height and spans
-    span x height (ortho)."""
+    both bodies (or the sex codes in sexes), one tile per (rz, label) of `views`; the view is centred at centre x
+    height and spans span x height (ortho). tint: sRGB colour multiplied into the hair (pelo_ stems) like the game."""
     import personajes_galeria as pg
     import personajes_vroid_galeria as pvg
     os.makedirs(pvg.TILES, exist_ok=True)
     tiles = {}
-    for sex, title in pg.SEXES:
+    sexes = [(s, t) for s, t in pg.SEXES if sexes is None or s in sexes]
+    for sex, title in sexes:
         body, rig = pvg.open_sex(sex)
         H = pv.SEXES[sex]["height"]
         for style in styles:
             before = set(bpy.data.objects)
+            hair_mats = set()
             for stem in style.split("+"):                 # "a+b": several FBX in one tile
+                seen = set(bpy.data.objects)
                 bpy.ops.import_scene.fbx(filepath=os.path.join(pv.OUT, "%s_%s.fbx" % (stem, sex)))
-            label = os.path.basename(style).removeprefix("pelo_")
+                if stem.startswith("pelo_"):
+                    hair_mats |= {m for o in bpy.data.objects if o not in seen and o.type == "MESH"
+                                  for m in o.data.materials}
+            label = os.path.basename(style).replace("adorno_", "").replace("pelo_", "")
             new = [o for o in bpy.data.objects if o not in before]
             parts = [o for o in new if o.type == "MESH"]
             turn = bpy.data.objects.new("giro", None)    # the export turned it to +Y; back to the -Y build
@@ -1118,7 +1472,19 @@ def sheet(styles, name, views, centre, span, res):
                 nt = mt.node_tree
                 tex = next(n for n in nt.nodes if n.type == "TEX_IMAGE")
                 bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
-                nt.links.new(tex.outputs["Color"], bsdf.inputs["Emission Color"])
+                col = tex.outputs["Color"]
+                if tint and mt in hair_mats:
+                    mix = nt.nodes.new("ShaderNodeMix")
+                    mix.data_type = "RGBA"
+                    mix.blend_type = "MULTIPLY"
+                    mix.inputs[0].default_value = 1.0
+                    a = next(i for i in mix.inputs if i.identifier == "A_Color")
+                    b = next(i for i in mix.inputs if i.identifier == "B_Color")
+                    nt.links.new(col, a)
+                    b.default_value = tuple(comun.srgb_to_linear(x) for x in tint) + (1.0,)
+                    col = next(o for o in mix.outputs if o.identifier == "Result_Color")
+                    nt.links.new(col, bsdf.inputs["Base Color"])
+                nt.links.new(col, bsdf.inputs["Emission Color"])
                 bsdf.inputs["Emission Strength"].default_value = pvg.EMIT
                 mt.use_backface_culling = False
             bpy.context.view_layer.update()
@@ -1136,7 +1502,7 @@ def sheet(styles, name, views, centre, span, res):
                                                          "%s %s %s" % (label, sex, lab), p)
             for o in new + [turn, a]:
                 bpy.data.objects.remove(o)
-    rows = [[tiles[(st, s, rz)] for s, _ in pg.SEXES for rz, _ in views] for st in styles]
+    rows = [[tiles[(st, s, rz)] for s, _ in sexes for rz, _ in views] for st in styles]
     pg.stitch(rows, os.path.join(pg.GAL, name))
 
 
@@ -1150,13 +1516,13 @@ def build(styles, hairs=True):
         for b in list(coll):
             coll.remove(b)
     tg = {s: target(s) for s in ("m", "f")}
-    bases = {LONG[st][0] if st in LONG else st for st in styles}
+    bases = {base_of(st) for st in styles}
     src = {st: extract(st, STYLES[st][0], hairs) for st in STYLES if st in bases}
     out = []
     if hairs:
         for st in styles:
-            if st in LONG:
-                src[st] = variant_source(st, LONG[st][0], src[LONG[st][0]])
+            if st in LONG or st in BRAIDED:
+                src[st] = variant_source(st, base_of(st), src[base_of(st)])
         for st in styles:
             for s in ("m", "f"):
                 path, joints, info = fit(st, src[st], tg[s], s)
@@ -1177,17 +1543,22 @@ def build(styles, hairs=True):
                     src[base] = extract(base, STYLES[base][0], False)
                 acc += [("%s_%s" % (v, st), s, fit_vincha(v, vsrc, src[spec[2]], tg[s], s, st, src[base]), [])
                         for s in ("m", "f")]
-    if adornos:
+    if adornos or any(st in BRAIDED for st in styles):
         offered = [a for a in ADORNOS if a not in RESERVED] + list(VINCHAS)
         rows = [dict(id=a, nombre=(ADORNOS.get(a) or VINCHAS[a])[0], rareza=(ADORNOS.get(a) or VINCHAS[a])[1],
                      estilos=adorno_styles(a)) for a in offered]
+        rows += [dict(id=t, nombre=BRAID_TIES[t][0], rareza=BRAID_TIES[t][1],
+                      estilos=[st for st, b in BRAIDED.items() if b["tie"] == t]) for t in BRAID_TIES]
         with open(os.path.join(ADORNOS_OUT, "adornos.json"), "w", encoding="utf-8") as f:
             json.dump(rows, f, indent=1, ensure_ascii=False)
     comun.reset_scene()
     ref = {s: body_reference(s) for s in ("m", "f")}
     for st, s, path, joints, info in out:
+        tie = info.pop("tie", None)
         info.update(verify(path, ref[s], joints))
         print("@@ %s %s %s" % (st, s, info))
+        if tie:
+            print("@@ adorno %-20s %s %s" % (BRAIDED[st]["tie"], s, verify(tie, ref[s], joints, hair_checks=False)))
     print("@@ style              sex   tris bones groups below_neck")
     for st, s, path, joints, info in out:
         print("@@ %-18s %s %8d %5d %6d %6.3f" % (st, s, info["tris"], info["hair_bones"], info["spring_groups"],
@@ -1200,11 +1571,16 @@ def main():
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     long_only = "largos" in args
     acc_only = "adornos" in args
+    if "trenzas" in args:
+        if "sheet" not in args:
+            build(list(BRAIDED))
+        braid_sheets()
+        return
     if "sheet" not in args:
         if acc_only:
             build(sorted({spec[2] for spec in list(ADORNOS.values()) + list(VINCHAS.values())}), hairs=False)
         else:
-            build(list(LONG) if long_only else list(STYLES) + list(LONG))
+            build(list(LONG) if long_only else list(STYLES) + list(LONG) + list(BRAIDED))
     if not long_only and not acc_only:
         sheet(["pelo_" + s for s in STYLES], "vroid_peinados.png", SHEET_VIEWS, 0.83, 0.62 / 1.7, (240, 240))
     if not long_only:
@@ -1220,6 +1596,16 @@ def main():
               ((0, "frente"), (90, "lado")), 0.96, 0.3 / 1.7, (240, 240))
     if not acc_only:
         sheet(["pelo_" + s for s in LONG], "vroid_peinados_largos.png", LONG_SHEET_VIEWS, 0.76, 0.60, (240, 330))
+    if not long_only and not acc_only:
+        braid_sheets()
+
+
+def braid_sheets():
+    """Braided styles with their tie (front, side, back), then a close-up of the female front tinted BRAID_SHEET_TINT."""
+    rows = ["adornos/adorno_%s+pelo_%s" % (b["tie"], st) for st, b in BRAIDED.items()]
+    sheet(rows, "vroid_trenzas.png", LONG_SHEET_VIEWS, 0.80, 0.40, (240, 300))
+    sheet(rows[:1], "vroid_trenzas_cerca.png", ((0, "frente"),), 0.80, 0.30, (440, 560), sexes=("f",),
+          tint=BRAID_SHEET_TINT)
 
 
 if __name__ == "__main__":

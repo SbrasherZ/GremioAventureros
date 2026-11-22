@@ -15,6 +15,7 @@ public static class HeadAccessories
     {
         "cinta",
         "coleteros",
+        "gomitas",
     };
 
     public sealed class Entry

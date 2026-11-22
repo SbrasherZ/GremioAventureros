@@ -7,7 +7,7 @@ namespace AdventurersGuild.Core.Tests
     public class VroidHairTests
     {
         static readonly int[] LongStyles = { 1, 2, 7 };
-        static readonly string[] LongHairs = { "lacio_largo", "melena", "coletas", "media_melena", "lacio_cintura", "melena_larga", "media_melena_larga", "flequillo_largo", "despeinado_largo" };
+        static readonly string[] LongHairs = { "lacio_largo", "melena", "coletas", "media_melena", "lacio_cintura", "melena_larga", "media_melena_larga", "flequillo_largo", "despeinado_largo", "trenzas" };
 
         [Test]
         public void EveryStyleButBaldGetsAHairOfItsLength()

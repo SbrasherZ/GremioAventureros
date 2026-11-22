@@ -50,5 +50,13 @@
   "estilos": [
    "coletas"
   ]
+ },
+ {
+  "id": "gomitas",
+  "nombre": "Gomitas",
+  "rareza": "Common",
+  "estilos": [
+   "trenzas"
+  ]
  }
 ]
