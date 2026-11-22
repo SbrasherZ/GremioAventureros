@@ -24,7 +24,9 @@ own materials and textures (pelos/<variant>/), fitted like any style and then gr
 height below a start line by one smooth map, down to a body bone (waist, mid-back, shoulder blades); the
 grown part is moved behind the body surface (BACK_GAP); chain joints follow and NEW_JOINTS joints
 (<tip>_L1...) are added under each grown tip, the grown part weighted on them. The JSON roots stay the
-base's. Sheet docs/galeria/personajes/vroid_peinados_largos.png (front, side, back).
+base's. A variant may add options (4th LONG field): a rigid tip zone, ragged card ends, pinched card ends,
+its own root filter, joints spread down the grown length. Sheet docs/galeria/personajes/vroid_peinados_largos.png
+(front, side, back).
 `-- largos` builds and draws only the long variants.
 Accessories (table ADORNOS: clip, crossed pins, hair ties, ribbons, white ribbon, cat ears) came baked into
 the sample hairs, each on its own material and texture. They are cut out of the source hair (so the long
@@ -49,6 +51,7 @@ import math
 import os
 import re
 import sys
+import zlib
 
 DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, DIR)
@@ -79,17 +82,33 @@ STYLES = {   # name -> (source, long hair?); names after the look (sheet vroid_p
     "lacio_largo": (os.path.join(CC0, "Sendagaya Shino.vrm"), True),   # long straight, down the back
     "alborotado": (os.path.join(CC0, "Sakurada Fumiriya.vrm"), False), # male, tousled to the nape
 }
+TIP_ZONE = 0.3          # media_melena_larga: bottom fraction of the stretched source depth translated, not stretched
+TIP_BLEND = 0.3         # the stretch fades out over this fraction of the stretch window above the tip zone
+RAMP_SAMPLES = 2001     # samples of the numeric stretch integral (with a tip zone)
+RAGGED = 0.03           # m: each grown card ends up to this much higher or lower than the line (seeded per card)
+PINCH_END = 0.5         # despeinado_largo: card width at its end vs the start line (separate locks)
+PINCH_BINS = 12         # height bins of a card's centre line for the pinch
+MANE_GROW_BACK = 0.5    # despeinado_largo: its back chains root just behind the head-box middle (the front one well before)
+MANE_ROOT_MAX = 1.05    # ... and up to the crown (one back chain roots at 0.97); the ahoge (1.13) stays short
 # long variants: copies of a base whose back and side cards are grown (grow()); name -> (base style, body
 # bone whose height the lowest grown tip reaches, stretch start as a fraction of the head-skin box height
 # above its bottom: higher for short bases, so the stretch spreads over more of the card)
 LONG = {
     "lacio_cintura": ("lacio_largo", "Spine", 0.30),             # straight, down to the waist
     "melena_larga": ("melena", "Chest", 0.30),                   # to mid-back
-    "media_melena_larga": ("media_melena", "UpperChest", 0.45),  # the bob to the shoulder blades
-    "flequillo_largo": ("flequillo", "UpperChest", 0.45),        # layered, to the shoulder blades
-    "despeinado_largo": ("despeinado", "UpperChest", 0.70),      # male messy, loose mane
+    "media_melena_larga": ("media_melena", "UpperChest", 0.45,   # the bob to the shoulder blades
+                           dict(tip=TIP_ZONE, ragged=RAGGED)),
+    "flequillo_largo": ("flequillo", "UpperChest", 0.45,         # layered, to the shoulder blades
+                        dict(redistribute=True)),
+    "despeinado_largo": ("despeinado", "UpperChest", 0.70,       # male messy, loose mane
+                         dict(grow_back=MANE_GROW_BACK, root_max=MANE_ROOT_MAX, ragged=RAGGED, pinch=PINCH_END)),
     # alborotado (spiky to the nape) was tried: stretched 4.8x its V gaps between spikes showed the neck
 }
+# optional 4th LONG field (absent: the plain map of lacio_cintura and melena_larga); keys and their constants:
+#   tip: bottom fraction of the stretched depth kept unstretched, moved down rigidly (the dark tip band of the
+#        cards stretched 3.5x looked striped); ragged: per-card end offset, m; pinch: card width at the end;
+#   grow_back / root_max: GROW_BACK / GROW_ROOT_MAX of that variant; redistribute: the chain joints below the
+#   start line are spread with the NEW_JOINTS new ones evenly down to the card end (they sat at the bottom)
 GROW_BACK = 0.8         # grown chains have their root at least this far back in the head-skin box (0 face, 1 back)
 GROW_ROOT_MAX = 0.95    # ... and below this fraction of its height: ahoge, cat ears, buns and ribbons sit higher
 GROW_BLEND = 0.5        # the extra stretch builds up over this fraction of the stretched depth (no kink)
@@ -521,6 +540,11 @@ def island_labels(me):
         lab = new
 
 
+def smoothstep(x):
+    x = np.clip(x, 0, 1)
+    return x * x * (3 - 2 * x)
+
+
 def ramp_integral(d, b):
     """Integral of smoothstep(d / b) clamped to 1: the extra stretch builds up without a kink."""
     u = np.clip(d / b, 0, 1)
@@ -551,16 +575,17 @@ def grow(hair, joints, tgt, spec):
     cards (islands) of the chosen chains are stretched in height below a start line by one smooth map,
     so neighbouring cards keep their layering; the grown part is moved behind the body surface; the
     chain joints follow and NEW_JOINTS joints are added under each tip, the grown part weighted on them."""
-    _, bone, start = spec
+    _, bone, start, *opt = spec
+    opt = opt[0] if opt else {}
     lo, hi = tgt["lo"], tgt["hi"]
     hh = hi[2] - lo[2]
     rig = tgt["rig"]
     z_end = (rig.matrix_world @ rig.data.bones[bone].head_local).z
     z0 = lo[2] + start * hh
     chains = chains_of(joints)
-    y_back = lo[1] + GROW_BACK * (hi[1] - lo[1])
+    y_back = lo[1] + opt.get("grow_back", GROW_BACK) * (hi[1] - lo[1])
     grown = {r: c for r, c in chains.items() if joints[r][0].y >= y_back
-             and joints[c[-1]][0].z < joints[r][0].z < lo[2] + GROW_ROOT_MAX * hh}
+             and joints[c[-1]][0].z < joints[r][0].z < lo[2] + opt.get("root_max", GROW_ROOT_MAX) * hh}
     root_of = {n: r for r, c in chains.items() for n in c}
     me = hair.data
     gname = {g.index: g.name for g in hair.vertex_groups}
@@ -584,16 +609,58 @@ def grow(hair, joints, tgt, spec):
     d_low = z0 - co[sel, 2].min()
     depth = z0 - z_end
     assert depth > d_low, ("target above the hair already", depth, d_low)
-    b = GROW_BLEND * d_low
-    k1 = (depth - d_low) / float(ramp_integral(np.array(d_low), b))
+    if opt.get("tip"):
+        # stretch rate smoothstep up from the start line, back down to 0 at the tip zone: tips only translate
+        win = (1 - opt["tip"]) * d_low
+        b, c_fall = GROW_BLEND * win, TIP_BLEND * win
+        u = np.linspace(0, d_low, RAMP_SAMPLES)
+        g = smoothstep(u / b) * (1 - smoothstep((u - (win - c_fall)) / c_fall))
+        G = np.concatenate(([0.0], np.cumsum((g[1:] + g[:-1]) / 2 * np.diff(u))))
+
+        def extra(d):
+            return np.interp(d, u, G)
+        k1 = (depth - d_low) / G[-1]
+        d_rigid = win + k1 * G[-1]                     # mapped depth where the rigid tip zone starts
+    else:
+        b = GROW_BLEND * d_low
+
+        def extra(d):
+            return ramp_integral(d, b)
+        k1 = (depth - d_low) / float(ramp_integral(np.array(d_low), b))
+        d_rigid = depth
 
     def fz(z):
         d = np.maximum(0.0, z0 - z)
-        return z0 - (d + k1 * ramp_integral(d, b))
+        return z0 - (d + k1 * extra(d))
 
     bvh = body_bvh(tgt["body"])
     moved = sel & (co[:, 2] < z0)
+    rest = co.copy()
     co[moved, 2] = fz(co[moved, 2])
+    for L in owner:
+        m = moved & (lab == L)
+        if not m.any():
+            continue
+        if opt.get("ragged"):
+            # per-card end offset, eased in down to the tip zone (moved rigidly below it); seeded by the card's
+            # rest centroid in head-box units, so both sexes get the same pattern
+            key = "%.2f %.2f %.2f" % tuple((rest[lab == L].mean(0) - lo) / (hi - lo))
+            off = opt["ragged"] * (2 * zlib.crc32(key.encode()) / 2 ** 32 - 1)
+            co[m, 2] -= off * smoothstep((z0 - co[m, 2]) / d_rigid)
+        if opt.get("pinch"):
+            # width towards the card's own centre line (mean x, y per height bin), down to pinch at its end
+            z = co[m, 2]
+            z_lo = z.min()
+            edges = np.linspace(z_lo, z0, PINCH_BINS + 1)
+            idx = np.clip(np.digitize(z, edges) - 1, 0, PINCH_BINS - 1)
+            n = np.bincount(idx, minlength=PINCH_BINS)
+            full = n > 0
+            mid = ((edges[:-1] + edges[1:]) / 2)[full]
+            f = 1 - (1 - opt["pinch"]) * smoothstep((z0 - z) / (z0 - z_lo))
+            for ax in (0, 1):
+                cen = (np.bincount(idx, co[m, ax], PINCH_BINS)[full] / n[full])
+                c_z = np.interp(z, mid, cen)
+                co[m, ax] = c_z + (co[m, ax] - c_z) * f
     pushed = 0
     for i in np.nonzero(moved)[0]:
         p = Vector(co[i])
@@ -613,24 +680,27 @@ def grow(hair, joints, tgt, spec):
         mine = vchain == r
         if not mine.any():
             continue
-        tip = out[c[-1]][0]
+        # redistribute: joints from the first one under the start line on (never the root) are placed again
+        cut = next((i for i in range(1, len(c)) if joints[c[i]][0].z < z0), len(c)) if opt.get("redistribute") \
+            else len(c)
+        keep, spread = c[:cut], c[cut:] + ["%s_L%d" % (c[-1], j) for j in range(1, NEW_JOINTS + 1)]
+        tip = out[keep[-1]][0]
         end = co[mine, 2].min()
-        step = (tip.z - end) / (NEW_JOINTS + 1)
+        step = (tip.z - end) / (len(spread) + 1)
         if step < MIN_BONE:
             continue
-        heads = [out[n][0] for n in c[-2:]]           # tip's parent (if any) and tip
-        names = c[-2:]
-        prev = c[-1]
-        for j in range(1, NEW_JOINTS + 1):
+        heads = [out[n][0] for n in keep[-2:]]        # last kept joint's parent (if any) and that joint
+        names = keep[-2:]
+        prev = keep[-1]
+        for j, name in enumerate(spread, 1):
             z = tip.z - j * step
             near = mine & (np.abs(co[:, 2] - z) < step / 2)
             xy = co[near, :2].mean(0) if near.any() else (heads[-1].x, heads[-1].y)
-            name = "%s_L%d" % (c[-1], j)
             out[name] = (Vector((xy[0], xy[1], z)), prev)
             heads.append(out[name][0])
             names.append(name)
             prev = name
-            added += 1
+            added += name not in joints
         # tent weights along the chain by height, from the old tip down (bone centres between heads)
         hz = [h.z for h in heads]
         cen = [(hz[i] + hz[i + 1]) / 2 for i in range(len(hz) - 1)] + [hz[-1] - step / 2]
