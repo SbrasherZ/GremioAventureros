@@ -291,7 +291,8 @@ public class ViewerChatTests : GuildSceneFixture
         yield return Press(Key.E);
         Assert.IsTrue(Game.PartyNoteShown, "first E at the counter opens the solo job note");
         yield return Press(Key.E);
-        Assert.IsFalse(Game.PartyNoteShown, "second E approves and closes the note");
+        // Not PartyNoteShown: another adventurer's request may be claimed right after Ana's is approved.
+        Assert.IsFalse(IsAnasRequest(), "second E approves Ana's request and closes her note");
 
         yield return Until(() => ana.Current is State.ToDoor or State.OnMission, 10f, "Ana to depart after approval");
         Assert.IsTrue(Log.Any(l => l.Contains("sale a") && l.Contains("Ana")), "missing departure log line for Ana");

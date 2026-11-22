@@ -619,14 +619,17 @@ namespace AdventurersGuild.Core
             return result;
         }
 
+        // Starting layout inside PlotHalf = 28 (56 x 56 plot):
+        // Reception 18 x 18, ClassRoom 8 x 8, BossOffice 12 x 10 (presidential hall),
+        // BossQuarters 12 x 6, Storage 7 x 5.
         public static GuildPlan Starting()
         {
             var plan = new GuildPlan();
-            plan.Add(RoomKind.Reception, new CellRect(-9, -4, 9, 8));
+            plan.Add(RoomKind.Reception, new CellRect(-9, -4, 9, 14));
             plan.Add(RoomKind.ClassRoom, new CellRect(-17, -4, -9, 4));
-            plan.Add(RoomKind.BossOffice, new CellRect(9, -4, 16, 2));
-            plan.Add(RoomKind.BossQuarters, new CellRect(9, 2, 16, 7));
-            plan.Add(RoomKind.Storage, new CellRect(-3, 8, 2, 12));
+            plan.Add(RoomKind.BossOffice, new CellRect(9, -4, 21, 6));
+            plan.Add(RoomKind.BossQuarters, new CellRect(9, 6, 21, 12));
+            plan.Add(RoomKind.Storage, new CellRect(-4, 14, 3, 19));
             return plan;
         }
 

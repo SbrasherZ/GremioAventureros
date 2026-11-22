@@ -73,8 +73,8 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(-9.5f, -1.0f, -8.5f, 0.0f), new Rect[0]), "in the ClassRoom doorway");
             Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(-1.0f, -3.7f, 0.0f, -2.7f), new Rect[0]), "in the main entrance");
             Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(-12.5f, 0.5f, -11.5f, 1.5f), new Rect[0]), "on the summoning circle");
-            Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(-1.5f, 4.0f, -0.5f, 5.0f), new Rect[0]), "where the queue forms at the counter");
-            Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(7.8f, 2.5f, 8.6f, 3.5f), new Rect[0]), "in front of the mission board");
+            Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(-1.5f, 9.8f, -0.5f, 10.8f), new Rect[0]), "where the queue forms at the counter");
+            Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(7.6f, 6.4f, 8.4f, 7.4f), new Rect[0]), "in front of the mission board");
             Assert.IsFalse(GuildHall.Fits(Rect.MinMaxRect(-6.0f, -2.5f, -5.0f, -1.5f), new Rect[0]), "in front of the display stand");
             Assert.IsFalse(GuildHall.Fits(freeReception, new[] { Rect.MinMaxRect(3.2f, -2.5f, 4.2f, -1.5f) }), "overlapping another piece");
             Assert.IsTrue(GuildHall.Fits(freeReception, new[] { Rect.MinMaxRect(3.8f, -3.0f, 4.4f, -1.0f) }), "side by side is fine");
@@ -243,8 +243,8 @@ namespace AdventurersGuild.Core.Tests
                             Assert.IsFalse(fp.Overlaps(clearZone), $"seed {seed}: starting piece {fp} blocks door {door.RoomA}<->{door.RoomB} clear zone {clearZone}");
                     }
 
-                    // Verify BossOffice layout requirements: desk in far half with >=1.2 m behind and >=1.5 m in front,
-                    // BossChair behind, two Chairs 0.9 m apart in front, Bookcase and Banner >= 1 m from any door opening.
+                    // Verify BossOffice (12 x 10 presidential hall) layout: desk in far half with >=1.2 m behind and >=1.5 m in front,
+                    // BossChair behind, four symmetric visitor chairs 0.9 m apart in front, two side-wall bookcases and two back-wall banners >= 1 m from any door opening.
                     var oInner = GuildHall.InnerRect(office.Rect);
                     var officeRenderers = salon.GetComponentsInChildren<Transform>()
                         .Where(t => t.parent == salon.transform && t.name != "Edificio" && t.name != "Tejado" && t.name != "Colisiones")
@@ -265,20 +265,25 @@ namespace AdventurersGuild.Core.Tests
                     Assert.AreEqual(desk.position.x, rug.position.x, 0.01f, "rug should be centred under the desk group");
                     Assert.AreEqual(desk.position.z, rug.position.z, 0.01f, "rug should be centred under the desk group");
 
-                    var visitorChairs = officeRenderers.Where(t => t.name == "Silla").ToList();
-                    Assert.AreEqual(2, visitorChairs.Count, "expected two ordinary chairs in front of the desk");
-                    Assert.Less(visitorChairs[0].position.x, deskFp.xMin);
-                    Assert.Less(visitorChairs[1].position.x, deskFp.xMin);
-                    Assert.AreEqual(0.9f, Mathf.Abs(visitorChairs[0].position.z - visitorChairs[1].position.z), 0.02f, "visitor chairs should be 0.9 m apart");
+                    var visitorChairs = officeRenderers.Where(t => t.name == "Silla").OrderBy(t => t.position.z).ToList();
+                    Assert.AreEqual(4, visitorChairs.Count, "expected four symmetric visitor chairs in front of the desk");
+                    foreach (var vc in visitorChairs)
+                        Assert.Less(vc.position.x, deskFp.xMin);
+                    for (int i = 1; i < visitorChairs.Count; i++)
+                        Assert.AreEqual(0.9f, visitorChairs[i].position.z - visitorChairs[i - 1].position.z, 0.02f, "adjacent visitor chairs should be 0.9 m apart");
+                    Assert.AreEqual(desk.position.z, 0.5f * (visitorChairs[0].position.z + visitorChairs[3].position.z), 0.02f, "visitor chairs should be symmetric around the desk centre");
 
                     var officeDoors = GuildHall.CurrentPlan.Doors.Where(d => d.Connects(office.Id)).ToList();
-                    var bookcase = officeRenderers.Single(t => t.name == "Estantería");
-                    var banner = officeRenderers.Single(t => t.name == "Estandarte");
+                    var bookcases = officeRenderers.Where(t => t.name == "Estantería").OrderBy(t => t.position.z).ToList();
+                    var banners = officeRenderers.Where(t => t.name == "Estandarte").OrderBy(t => t.position.z).ToList();
+                    Assert.AreEqual(2, bookcases.Count, "expected two bookcases on the BossOffice side walls");
+                    Assert.AreEqual(2, banners.Count, "expected two banners on the BossOffice back wall");
+                    Assert.AreEqual(oInner.center.y, 0.5f * (banners[0].position.z + banners[1].position.z), 0.02f, "banners should be symmetric around the room centre");
                     foreach (var d in officeDoors)
                     {
                         var dc = GuildHall.DoorCenter(d, 0f);
                         float dHalf = d.Connects(reception.Id) ? 0.9f : GuildHall.InnerDoorClear * 0.5f;
-                        foreach (var wallPiece in new[] { bookcase, banner })
+                        foreach (var wallPiece in bookcases.Concat(banners))
                         {
                             var b = BoundsOf(wallPiece.gameObject);
                             float dx = Mathf.Max(0f, Mathf.Max(dc.x - (d.Edge.IsHorizontal ? dHalf : 0f) - b.max.x, b.min.x - (dc.x + (d.Edge.IsHorizontal ? dHalf : 0f))));
@@ -298,7 +303,7 @@ namespace AdventurersGuild.Core.Tests
         public void EveryDoorsMeshOpeningAndColliderGapAreCentredOnTheSamePointOnAllFourDirections()
         {
             var fourWayPlan = GuildPlan.Starting();
-            fourWayPlan.Add(RoomKind.DiningHall, new CellRect(2, 8, 6, 12)); // North door off-center at x = 3.5
+            fourWayPlan.Add(RoomKind.DiningHall, new CellRect(3, 14, 7, 18)); // North door off-center at x = 4.5
 
             foreach (var plan in new[] { GuildPlan.Starting(), fourWayPlan })
             {

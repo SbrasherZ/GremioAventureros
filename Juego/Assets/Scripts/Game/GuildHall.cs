@@ -1255,23 +1255,28 @@ public static class GuildHall
             Put(FurnitureType.Torch, cInner.xMin, cInner.yMin + 0.7f, -90f, true);
         }
 
-        // BossOffice: desk (Table) in far half facing door, BossChair behind, two visitor chairs 0.9 m apart in front,
-        // bookcase and banner on walls away from doors, rug centred under the desk group, wall torch, chandelier
+        // BossOffice (12 x 10 presidential hall): desk (Table) in far half centred vertically facing the west door,
+        // BossChair behind, four symmetric visitor chairs in front, two bookcases on the side walls (away from doors),
+        // two banners on the back wall, large rug centred under the desk area, symmetric wall torches, chandelier
         BossChairSpot = Vector3.zero;
         var office = CurrentPlan.Rooms.FirstOrDefault(r => r.Kind == RoomKind.BossOffice);
         if (office != null)
         {
             var oInner = InnerRect(office.Rect);
-            float deskX = oInner.xMax - 1.95f, deskZ = oInner.center.y - 0.25f;
+            float deskX = oInner.xMax - 2.3f, deskZ = oInner.center.y;
             Put(FurnitureType.Table, deskX, deskZ, 90f);
             var bossChair = Put(FurnitureType.BossChair, deskX + 0.95f, deskZ, 90f);
             BossChairSpot = bossChair.transform.position;
-            Put(FurnitureType.Chair, deskX - 0.95f, deskZ + 0.45f, -90f);
-            Put(FurnitureType.Chair, deskX - 0.95f, deskZ - 0.45f, -90f);
-            Put(FurnitureType.Bookcase, oInner.xMin + 2.25f, oInner.yMin, 180f);
-            Put(FurnitureType.Rug, deskX, deskZ, 90f);
+            foreach (float dz in new[] { -1.35f, -0.45f, 0.45f, 1.35f })
+                Put(FurnitureType.Chair, deskX - 0.95f, deskZ + dz, -90f);
+            Put(FurnitureType.Bookcase, deskX - 0.5f, oInner.yMin, 180f);
+            Put(FurnitureType.Bookcase, deskX - 0.5f, oInner.yMax, 0f);
+            var rug = Put(FurnitureType.Rug, deskX, deskZ, 90f);
+            rug.transform.localScale = new Vector3(1.5f, 1f, 1.5f);
             Put(FurnitureType.Torch, oInner.xMax - 1.55f, oInner.yMin, 180f, true);
-            Put(FurnitureType.Banner, oInner.xMax, deskZ, 90f, true);
+            Put(FurnitureType.Torch, oInner.xMax - 1.55f, oInner.yMax, 0f, true);
+            foreach (float dz in new[] { -1.6f, 1.6f })
+                Put(FurnitureType.Banner, oInner.xMax, deskZ + dz, 90f, true);
             Put(FurnitureType.Chandelier, oInner.center.x, oInner.center.y, 0f);
         }
 
