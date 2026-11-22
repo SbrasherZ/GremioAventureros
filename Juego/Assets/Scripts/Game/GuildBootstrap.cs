@@ -264,7 +264,9 @@ public partial class GuildBootstrap : MonoBehaviour
             var rot = Quaternion.Euler(0, p.Yaw, 0);
             var candidate = Make(entry, pos, rot, p.Seed);
             var fp = Furniture.Footprint(candidate);
-            bool fits = takesFloor ? GuildHall.Fits(fp, taken) : GuildHall.Inside(fp);
+            bool fits = Furniture.IsOutdoor(model)
+                ? GuildHall.FitsOutdoor(fp, ActiveTownPlan(), taken)
+                : (takesFloor ? GuildHall.Fits(fp, taken) : GuildHall.Inside(fp));
             if (!fits)
             {
                 if (Catalog[entry].building is Building b)

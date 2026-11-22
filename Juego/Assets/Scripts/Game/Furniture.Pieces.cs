@@ -1422,6 +1422,152 @@ public static partial class Furniture
         k.Box(s.Trim, new Vector3(0, frameY + mattH + 0.032f, blankZ + blankL / 2 - 0.05f), new Vector3(w - 0.05f, 0.008f, 0.1f));
     }
 
+    const float ManaLampHeightMin = 3.05f, ManaLampHeightMax = 3.45f;
+    const float ManaLampPlinthWidth = 0.40f, ManaLampPlinthHeight = 0.14f, ManaLampPlinthCapHeight = 0.08f;
+    const float ManaLampArmReachMin = 0.24f, ManaLampArmReachMax = 0.29f;
+    const float ManaLampCrystalEmission = 1.9f, ManaLampRuneEmission = 1.3f;
+    public const float ManaLampLightRange = 11f, ManaLampLightIntensity = 3.2f;
+    static readonly Color[] ManaLampColors =
+    {
+        new Color(0.76f, 0.97f, 1.00f), // cyan-white
+        new Color(0.36f, 0.74f, 1.00f), // azure
+        new Color(0.72f, 0.58f, 1.00f), // pale violet
+    };
+    static Finish manaLampGlass;
+    static Finish ManaLampGlass => manaLampGlass.Material
+        ? manaLampGlass
+        : manaLampGlass = new Finish(CombatFx.Transparent(new Color(0.76f, 0.92f, 0.98f, 0.18f), Color.black), 1);
+
+    // Medieval wrought-iron street lamp powered by a floating mana crystal: stone plinth, lathe-turned base and collars,
+    // curled scroll bracket arm, forged lantern cage with glass panels, floating faceted crystal, rune ring and cool point light.
+    static void ManaLamp(FurnitureKit k)
+    {
+        var s = k.S;
+        float totalH = k.Range(ManaLampHeightMin, ManaLampHeightMax);
+        float armReach = k.Range(ManaLampArmReachMin, ManaLampArmReachMax);
+        var crystalColor = ManaLampColors[k.Int(0, ManaLampColors.Length - 1)];
+        int cageSides = k.Chance(0.5f) ? 4 : 6;
+        float cageH = k.Range(0.32f, 0.38f);
+        float cageR = k.Range(0.095f, 0.115f);
+        float botR = cageR * 0.72f;
+
+        // Stepped stone plinth sitting squarely on y = 0.
+        float plinthTop = ManaLampPlinthHeight + ManaLampPlinthCapHeight;
+        k.Box(s.Stone, new Vector3(0, ManaLampPlinthHeight * 0.5f, 0), new Vector3(ManaLampPlinthWidth, ManaLampPlinthHeight, ManaLampPlinthWidth));
+        k.Box(s.Stone, new Vector3(0, ManaLampPlinthHeight + ManaLampPlinthCapHeight * 0.5f, 0),
+            new Vector3(ManaLampPlinthWidth * 0.80f, ManaLampPlinthCapHeight, ManaLampPlinthWidth * 0.80f));
+
+        // Lathe-turned wrought-iron base, tapered post, decorative mid/upper collars and top finial spear.
+        float baseTop = plinthTop + 0.36f;
+        float shaftTop = totalH - 0.16f;
+        float midCollarY = Mathf.Lerp(baseTop, shaftTop, k.Range(0.42f, 0.52f));
+        float armBaseY = shaftTop - 0.24f;
+        var postProfile = new List<Vector2>
+        {
+            V(0.13f, plinthTop), V(0.125f, plinthTop + 0.04f), V(0.095f, plinthTop + 0.09f),
+            V(0.115f, plinthTop + 0.15f), V(0.085f, plinthTop + 0.22f), V(0.056f, plinthTop + 0.30f),
+            V(0.046f, baseTop),
+            V(0.042f, midCollarY - 0.04f), V(0.062f, midCollarY - 0.015f), V(0.062f, midCollarY + 0.015f), V(0.039f, midCollarY + 0.04f),
+            V(0.034f, armBaseY - 0.05f), V(0.058f, armBaseY - 0.02f), V(0.058f, armBaseY + 0.02f), V(0.032f, armBaseY + 0.05f),
+            V(0.030f, shaftTop),
+        };
+        k.Shape(s.Metal, k.Temp(Lathe(postProfile, 10)), Vector3.zero);
+        k.Shape(s.Metal, k.Temp(Lathe(new[]
+        {
+            V(0.042f, shaftTop), V(0.048f, shaftTop + 0.028f), V(0.022f, shaftTop + 0.06f), V(0f, totalH),
+        }, 8, true)), Vector3.zero);
+
+        // Curled wrought-iron bracket arm (gooseneck arch) extending forward (-z), lower S-scroll brace, and small back curl.
+        float armPeakY = Mathf.Min(totalH - 0.04f, shaftTop + 0.02f);
+        float hangY = armPeakY - 0.09f;
+        var armPath = new[]
+        {
+            new Vector3(0, armBaseY, -0.02f),
+            new Vector3(0, armBaseY + 0.16f, -armReach * 0.25f),
+            new Vector3(0, armPeakY, -armReach * 0.56f),
+            new Vector3(0, armPeakY - 0.02f, -armReach * 0.86f),
+            new Vector3(0, hangY, -armReach),
+        };
+        k.Shape(s.Metal, k.Temp(Tube(armPath, 0.015f, 0.011f, 6)), Vector3.zero);
+
+        // Lower volute scroll curling gracefully under the bracket arm.
+        var scrollPath = new[]
+        {
+            new Vector3(0, armBaseY - 0.34f, -0.025f),
+            new Vector3(0, armBaseY - 0.20f, -armReach * 0.45f),
+            new Vector3(0, armBaseY - 0.04f, -armReach * 0.72f),
+            new Vector3(0, armBaseY + 0.08f, -armReach * 0.62f),
+            new Vector3(0, armBaseY + 0.06f, -armReach * 0.44f),
+            new Vector3(0, armBaseY - 0.02f, -armReach * 0.48f),
+        };
+        k.Shape(s.Metal, k.Temp(Tube(scrollPath, 0.011f, 0.008f, 6)), Vector3.zero);
+
+        // Short forged counter-scroll behind the collar (+z, stays inside plinth footprint).
+        var backScroll = new[]
+        {
+            new Vector3(0, armBaseY - 0.14f, 0.025f),
+            new Vector3(0, armBaseY - 0.06f, 0.10f),
+            new Vector3(0, armBaseY + 0.04f, 0.12f),
+            new Vector3(0, armBaseY + 0.06f, 0.07f),
+        };
+        k.Shape(s.Metal, k.Temp(Tube(backScroll, 0.010f, 0.007f, 6)), Vector3.zero);
+
+        // Hanging ring and forged iron lantern cage at -armReach.
+        float lanternZ = -armReach;
+        k.Shape(s.Metal, k.Temp(Ring(0.022f, 0.006f, 10)), new Vector3(0, hangY - 0.018f, lanternZ), new Vector3(0, 90f, 0));
+        float capTopY = hangY - 0.032f;
+        float eavesY = capTopY - 0.10f;
+        float cageBotY = eavesY - cageH;
+        float lanternMidY = (eavesY + cageBotY) * 0.5f;
+        float cageYaw = cageSides == 4 ? 45f : 0f;
+
+        k.Push(new Vector3(0, 0, lanternZ), cageYaw);
+        // Peaked lantern roof cap and bottom tray with drop finial.
+        k.Shape(s.Metal, k.Temp(Lathe(new[]
+        {
+            V(cageR * 1.04f, eavesY - 0.018f), V(cageR * 1.18f, eavesY), V(cageR * 0.55f, eavesY + 0.055f), V(0f, capTopY),
+        }, cageSides, true)), Vector3.zero);
+        k.Shape(s.Metal, k.Temp(Lathe(new[]
+        {
+            V(0f, cageBotY - 0.085f), V(botR * 0.52f, cageBotY - 0.035f), V(botR * 1.10f, cageBotY), V(botR * 1.02f, cageBotY + 0.018f),
+        }, cageSides, true)), Vector3.zero);
+
+        // Corner iron struts and top/bottom horizontal cage bars.
+        for (int i = 0; i < cageSides; i++)
+        {
+            float a0 = 2f * Mathf.PI * i / cageSides;
+            float a1 = 2f * Mathf.PI * ((i + 1) % cageSides) / cageSides;
+            var b0 = new Vector3(Mathf.Cos(a0) * botR, cageBotY + 0.01f, Mathf.Sin(a0) * botR);
+            var t0 = new Vector3(Mathf.Cos(a0) * cageR, eavesY - 0.01f, Mathf.Sin(a0) * cageR);
+            var b1 = new Vector3(Mathf.Cos(a1) * botR, cageBotY + 0.01f, Mathf.Sin(a1) * botR);
+            var t1 = new Vector3(Mathf.Cos(a1) * cageR, eavesY - 0.01f, Mathf.Sin(a1) * cageR);
+            k.Rod(s.Metal, b0, t0, 0.008f);
+            k.Rod(s.Metal, b0, b1, 0.007f);
+            k.Rod(s.Metal, t0, t1, 0.007f);
+        }
+
+        // Translucent glass panels recessed slightly inside the iron struts.
+        k.Shape(ManaLampGlass, k.Temp(Lathe(new[]
+        {
+            V(botR * 0.88f, cageBotY + 0.018f), V(cageR * 0.88f, eavesY - 0.018f),
+        }, cageSides, true)), Vector3.zero);
+
+        // Floating faceted mana crystal (no fire, cold magical light) and thin glowing rune ring below it.
+        var crystalGlow = ManaLampGlow(crystalColor, ManaLampCrystalEmission);
+        var runeGlow = ManaLampGlow(crystalColor, ManaLampRuneEmission);
+        float ch = cageH * k.Range(0.54f, 0.62f);
+        float cr = cageR * k.Range(0.36f, 0.44f);
+        float crystalBotY = lanternMidY - ch * 0.44f;
+        k.Shape(crystalGlow, k.Temp(Lathe(new[]
+        {
+            V(0f, 0f), V(cr * 0.86f, ch * 0.30f), V(cr, ch * 0.64f), V(0f, ch),
+        }, 6, true)), Up * crystalBotY, new Vector3(0f, k.Range(0f, 60f), 0f));
+        k.Shape(runeGlow, k.Temp(Ring(cr * 1.55f, 0.005f, 18)), Up * (crystalBotY - 0.025f), new Vector3(90f, 0f, 0f));
+        k.LightsCastShadows = true; // author's call (2026-11-22): the lamps need shadows to look right; the Low graphics level switches them off
+        k.Light(Up * (crystalBotY + ch * 0.5f), Color.Lerp(crystalColor, Color.white, 0.25f), ManaLampLightRange, ManaLampLightIntensity);
+        k.Pop();
+    }
+
     // Small faceted glowing class crystal on a stone pedestal (Cristal de vocación): scenery in ClassRoom.
     public static GameObject CreateClassCrystal(int seed, FurnitureStyle style)
     {

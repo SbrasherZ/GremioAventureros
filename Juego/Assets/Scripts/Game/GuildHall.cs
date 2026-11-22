@@ -126,6 +126,190 @@ public static class GuildHall
         return true;
     }
 
+    // Outdoor build zone rules (for street lamps and other outdoor pieces; indoor pieces use Fits above).
+    public const float OutdoorWallMargin = 0.3f;
+    public const float OutdoorGuildMargin = 12f;
+    public const float OutdoorSquareHalfWidth = 9f;
+    public const float OutdoorSquareHalfDepth = 5f;
+    public const float OutdoorSquareVerge = 2f;
+    public const float OutdoorRoadLength = 25f;
+    public const float OutdoorRoadVerge = 4f;
+    public const float OutdoorEntranceClearWidth = 2.5f;
+
+    static float PlazaCenterZ() => -19.2f + (EntranceCenter.z + 10f);
+
+    public static Rect SquareRect()
+    {
+        float cz = PlazaCenterZ();
+        return Rect.MinMaxRect(-OutdoorSquareHalfWidth, cz - OutdoorSquareHalfDepth, OutdoorSquareHalfWidth, cz + OutdoorSquareHalfDepth);
+    }
+
+    public static Rect EntranceClearStrip()
+    {
+        float half = OutdoorEntranceClearWidth * 0.5f;
+        float cz = PlazaCenterZ();
+        return Rect.MinMaxRect(EntranceCenter.x - half, cz, EntranceCenter.x + half, EntranceCenter.z);
+    }
+
+    static Rect CenteredRect(float cx, float cz, float halfW, float halfD) =>
+        Rect.MinMaxRect(cx - halfW, cz - halfD, cx + halfW, cz + halfD);
+
+    // Outdoor placement rule: outside every guild room (+0.3 m), inside the square / guild yard (+12 m) / roadsides (up to 25 m
+    // from the square), clear of plots, guild sites, square props, taken footprints, the 2.5 m entrance strip and all road lanes.
+    public static bool FitsOutdoor(Rect footprint, TownPlan townPlan, IEnumerable<Rect> taken)
+    {
+        // (a) Must not overlap any guild room expanded by 0.3 m.
+        foreach (var room in CurrentPlan.Rooms)
+        {
+            var r = room.Rect;
+            var expanded = Rect.MinMaxRect(
+                r.XMin - OutdoorWallMargin, r.ZMin - OutdoorWallMargin,
+                r.XMax + OutdoorWallMargin, r.ZMax + OutdoorWallMargin);
+            if (expanded.Overlaps(footprint)) return false;
+        }
+
+        float cz = PlazaCenterZ();
+        float plazaSouthZ = cz - OutdoorSquareHalfDepth;
+        float mainHalf = townPlan != null ? (float)(townPlan.MainAvenue.Width * 0.5) : GuildBootstrap.MainRoadWidth * 0.5f;
+
+        // (b) Every corner of the footprint must fall inside the allowed outdoor build zone.
+        var guildZone = Rect.MinMaxRect(
+            PlanBounds.xMin - OutdoorGuildMargin, PlanBounds.yMin - OutdoorGuildMargin,
+            PlanBounds.xMax + OutdoorGuildMargin, PlanBounds.yMax + OutdoorGuildMargin);
+        var sq = SquareRect();
+        var squareZone = Rect.MinMaxRect(
+            sq.xMin - OutdoorSquareVerge, sq.yMin - OutdoorSquareVerge,
+            sq.xMax + OutdoorSquareVerge, sq.yMax + OutdoorSquareVerge);
+        var mainRoadZone = Rect.MinMaxRect(
+            -(mainHalf + OutdoorRoadVerge), plazaSouthZ - OutdoorRoadLength,
+            mainHalf + OutdoorRoadVerge, plazaSouthZ);
+
+        if (!InOutdoorBuildZone(footprint.xMin, footprint.yMin, guildZone, squareZone, mainRoadZone, townPlan)
+            || !InOutdoorBuildZone(footprint.xMax, footprint.yMin, guildZone, squareZone, mainRoadZone, townPlan)
+            || !InOutdoorBuildZone(footprint.xMin, footprint.yMax, guildZone, squareZone, mainRoadZone, townPlan)
+            || !InOutdoorBuildZone(footprint.xMax, footprint.yMax, guildZone, squareZone, mainRoadZone, townPlan))
+            return false;
+
+        // (d) Keep clear the 2.5 m strip in front of the guild entrance door toward the square centre.
+        if (EntranceClearStrip().Overlaps(footprint)) return false;
+
+        // (d) Keep clear the main road lane itself (south of the cobbled square).
+        if (Rect.MinMaxRect(-mainHalf, -10000f, mainHalf, plazaSouthZ).Overlaps(footprint)) return false;
+
+        // (d) Keep clear every minor avenue lane from PlazaRadius outward.
+        if (townPlan != null)
+        {
+            float plazaR = (float)TownTuning.PlazaRadius;
+            foreach (var av in townPlan.Avenues)
+            {
+                if (av.IsMain) continue;
+                if (OverlapsAvenueLane(footprint, av, plazaR)) return false;
+            }
+        }
+
+        // (c) Must not overlap fixed props built inside Furniture.Square (well, benches, notice post, crates, barrel, posts).
+        if (CenteredRect(-5.5f, cz + 1.8f, 1.35f, 1.35f).Overlaps(footprint)) return false; // well
+        if (CenteredRect(-5.5f, cz + 2.9f, 0.90f, 0.40f).Overlaps(footprint)) return false; // north bench
+        if (CenteredRect(-3.2f, cz - 2.4f, 0.70f, 0.85f).Overlaps(footprint)) return false; // south bench
+        if (CenteredRect(5.6f, cz - 0.4f, 1.10f, 0.65f).Overlaps(footprint)) return false;  // notice post
+        if (CenteredRect(7.3f, cz + 0.8f, 0.45f, 0.45f).Overlaps(footprint)) return false;  // crate
+        if (CenteredRect(7.6f, cz - 0.4f, 0.40f, 0.40f).Overlaps(footprint)) return false;  // barrel
+        if (CenteredRect(-9.2f, cz + 0.2f, 0.30f, 0.30f).Overlaps(footprint)) return false; // square posts
+        if (CenteredRect(9.2f, cz + 0.2f, 0.30f, 0.30f).Overlaps(footprint)) return false;
+        if (CenteredRect(-8.6f, cz - 4.4f, 0.30f, 0.30f).Overlaps(footprint)) return false;
+        if (CenteredRect(8.6f, cz - 4.4f, 0.30f, 0.30f).Overlaps(footprint)) return false;
+        if (CenteredRect(-(mainHalf + 0.45f), cz - 5.4f, 0.30f, 0.30f).Overlaps(footprint)) return false;
+
+        // (c) Must not overlap any TownPlan plot (houses, shops, empty plots) or GuildSite.
+        if (townPlan != null)
+        {
+            foreach (var site in townPlan.GuildSites)
+            {
+                var sr = CenteredRect((float)site.Center.X, (float)site.Center.Z, (float)site.HalfSize, (float)site.HalfSize);
+                if (sr.Overlaps(footprint)) return false;
+            }
+            foreach (var plot in townPlan.Plots)
+                if (OverlapsQuad(footprint, plot.Corners)) return false;
+        }
+
+        // (c) Must not overlap any other placed piece that takes floor (or the Boss during build mode).
+        if (taken != null)
+            foreach (var r in taken)
+                if (r.Overlaps(footprint)) return false;
+
+        return true;
+    }
+
+    static bool InOutdoorBuildZone(float x, float z, Rect guildZone, Rect squareZone, Rect mainRoadZone, TownPlan townPlan)
+    {
+        var pt = new Vector2(x, z);
+        if (guildZone.Contains(pt) || squareZone.Contains(pt) || mainRoadZone.Contains(pt)) return true;
+        if (townPlan == null) return false;
+
+        float plazaR = (float)TownTuning.PlazaRadius;
+        float maxAlong = plazaR + OutdoorRoadLength;
+        foreach (var av in townPlan.Avenues)
+        {
+            if (av.IsMain) continue;
+            float rad = (float)(av.AngleDegrees * Mathf.Deg2Rad);
+            float dx = Mathf.Cos(rad), dz = Mathf.Sin(rad);
+            float along = x * dx + z * dz;
+            if (along < plazaR - 0.5f || along > maxAlong) continue;
+            float across = Mathf.Abs(-x * dz + z * dx);
+            if (across <= (float)(av.Width * 0.5) + OutdoorRoadVerge) return true;
+        }
+        return false;
+    }
+
+    static bool OverlapsAvenueLane(Rect footprint, Avenue av, float startRadius)
+    {
+        float rad = (float)(av.AngleDegrees * Mathf.Deg2Rad);
+        float dx = Mathf.Cos(rad), dz = Mathf.Sin(rad);
+        float cx = footprint.center.x, cz = footprint.center.y;
+        float hw = footprint.width * 0.5f, hh = footprint.height * 0.5f;
+        float centerAlong = cx * dx + cz * dz;
+        float halfAlong = Mathf.Abs(dx) * hw + Mathf.Abs(dz) * hh;
+        if (centerAlong + halfAlong <= startRadius) return false;
+        float centerAcross = -cx * dz + cz * dx;
+        float halfAcross = Mathf.Abs(dz) * hw + Mathf.Abs(dx) * hh;
+        return Mathf.Abs(centerAcross) - halfAcross < (float)(av.Width * 0.5);
+    }
+
+    static bool OverlapsQuad(Rect r, IReadOnlyList<Point2> corners)
+    {
+        // Fast AABB reject first.
+        float qMinX = float.MaxValue, qMaxX = float.MinValue, qMinZ = float.MaxValue, qMaxZ = float.MinValue;
+        for (int i = 0; i < corners.Count; i++)
+        {
+            float px = (float)corners[i].X, pz = (float)corners[i].Z;
+            if (px < qMinX) qMinX = px;
+            if (px > qMaxX) qMaxX = px;
+            if (pz < qMinZ) qMinZ = pz;
+            if (pz > qMaxZ) qMaxZ = pz;
+        }
+        if (r.xMax <= qMinX || r.xMin >= qMaxX || r.yMax <= qMinZ || r.yMin >= qMaxZ) return false;
+
+        // Exact SAT along the 4 quad edge normals (X and Z axes were already checked above).
+        float rCx = r.center.x, rCz = r.center.y, rHw = r.width * 0.5f, rHh = r.height * 0.5f;
+        for (int i = 0; i < corners.Count; i++)
+        {
+            var a = corners[i];
+            var b = corners[(i + 1) % corners.Count];
+            float nx = -(float)(b.Z - a.Z), nz = (float)(b.X - a.X);
+            float rCenter = rCx * nx + rCz * nz;
+            float rExtent = Mathf.Abs(nx) * rHw + Mathf.Abs(nz) * rHh;
+            float qMin = float.MaxValue, qMax = float.MinValue;
+            for (int j = 0; j < corners.Count; j++)
+            {
+                float proj = (float)corners[j].X * nx + (float)corners[j].Z * nz;
+                if (proj < qMin) qMin = proj;
+                if (proj > qMax) qMax = proj;
+            }
+            if (rCenter + rExtent <= qMin || rCenter - rExtent >= qMax) return false;
+        }
+        return true;
+    }
+
     public static bool IsInBuilding(Vector3 p, float margin = 0.15f)
     {
         foreach (var room in CurrentPlan.Rooms)

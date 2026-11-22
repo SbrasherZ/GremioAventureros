@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 using static ProceduralMesh;
 
 // Every piece of furniture the guild can hold. Built from code from a seed and the guild's style, like the weapons.
-public enum FurnitureType { Table, TableSet, Chair, Bench, Counter, MissionBoard, Bookcase, Barrel, Crate, Bar, WeaponRack, Crystal, Pedestal, Chandelier, Torch, Hearth, Banner, Rug, DisplayCase, Bed, BossChair }
+public enum FurnitureType { Table, TableSet, Chair, Bench, Counter, MissionBoard, Bookcase, Barrel, Crate, Bar, WeaponRack, Crystal, Pedestal, Chandelier, Torch, Hearth, Banner, Rug, DisplayCase, Bed, BossChair, ManaLamp }
 
 // A surface: one shared material and the metres one repeat of its texture covers.
 public readonly struct Finish
@@ -82,10 +82,14 @@ public static partial class Furniture
     {
         "Mesa de taberna", "Mesa con asientos", "Silla", "Banco", "Mostrador", "Tablón de misiones", "Estantería", "Barril", "Cajas",
         "Barra de taberna", "Armero", "Cristal de tasación", "Expositor", "Candelabro", "Antorcha", "Chimenea", "Estandarte", "Alfombra", "Vitrina", "Cama", "Sillón del Jefe",
+        "Farol de maná",
     };
 
     // Pieces that do not take floor: they can sit under or over others and need no collider.
     public static bool TakesFloor(FurnitureType t) => t != FurnitureType.Rug && t != FurnitureType.Chandelier;
+
+    // Pieces placed outdoors (square and roads); indoor pieces keep the room-only rules.
+    public static bool IsOutdoor(FurnitureType t) => t == FurnitureType.ManaLamp;
 
     public const float ShopCounterLength = 3f;
 
@@ -120,6 +124,7 @@ public static partial class Furniture
             case FurnitureType.DisplayCase: DisplayCase(k, notices, caseSigns); break;
             case FurnitureType.Bed: Bed(k); break;
             case FurnitureType.BossChair: BossChair(k); break;
+            case FurnitureType.ManaLamp: ManaLamp(k); break;
         }
         return k.Build(Names[(int)type]);
     }
@@ -154,6 +159,30 @@ public static partial class Furniture
 
     public static Finish Plain(Color c, float metallic = 0, float smooth = 0.3f) => new Finish(MaterialFor(c, metallic, Color.black, false, null, smooth), 1);
     public static Finish Glow(Color c, float strength = 2f) => new Finish(MaterialFor(c, 0, c * strength, false, null, 0.5f), 1);
+
+    // Dedicated emissive materials for outdoor mana street lamps so day/night fade only scales their crystals and rune rings.
+    static readonly Dictionary<(Color color, float strength), Material> ManaLampGlows = new Dictionary<(Color, float), Material>();
+    static float manaLampEmissionScale = 1f;
+
+    static Finish ManaLampGlow(Color c, float strength)
+    {
+        var key = (c, strength);
+        if (!ManaLampGlows.TryGetValue(key, out var mat) || !mat)
+        {
+            mat = new Material(MaterialFor(c, 0, c * strength, false, null, 0.5f)) { name = "Brillo farol de mana" };
+            mat.EnableKeyword("_EMISSION");
+            mat.SetColor("_EmissionColor", c * (strength * manaLampEmissionScale));
+            ManaLampGlows[key] = mat;
+        }
+        return new Finish(mat, 1);
+    }
+
+    public static void SetManaLampEmissionScale(float scale)
+    {
+        manaLampEmissionScale = scale;
+        foreach (var pair in ManaLampGlows)
+            if (pair.Value) pair.Value.SetColor("_EmissionColor", pair.Key.color * (pair.Key.strength * scale));
+    }
 
     // ---------- Textures: small, grey, tileable, tinted by the material colour ----------
 
@@ -302,6 +331,7 @@ sealed class FurnitureKit
         Add(f, cube, (from + to) / 2, Quaternion.LookRotation(d, Mathf.Abs(d.normalized.y) > 0.99f ? Vector3.forward : Vector3.up), new Vector3(width, height, d.magnitude));
     }
 
+    public bool LightsCastShadows; // outdoor mana lamps need real shadows; the render quality level decides whether they are drawn
     public void Light(Vector3 at, Color color, float range, float intensity) => lights.Add((frame.MultiplyPoint3x4(at), color, range, intensity));
 
     public void NoticeSlot(float width, float height) => noticeSlots.Add((frame.MultiplyPoint3x4(Vector3.zero), frame.rotation, width, height));
@@ -367,7 +397,7 @@ sealed class FurnitureKit
             light.color = color;
             light.range = range;
             light.intensity = intensity;
-            light.shadows = LightShadows.None; // cheap: the hall has few lights and none casts shadows
+            light.shadows = LightsCastShadows ? LightShadows.Soft : LightShadows.None; // the hall's own lights stay without shadows
         }
         foreach (var (at, rot, width, height) in noticeSlots)
         {

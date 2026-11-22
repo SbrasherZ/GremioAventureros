@@ -8,6 +8,10 @@ using UnityEngine.InputSystem;
 // the decorations do nothing but cost a little. Every placed piece keeps its own seed, so repeated pieces vary.
 public partial class GuildBootstrap
 {
+    const int ManaLampCost = 40;
+    const float MarkerY = 0.05f; // clears square cobbles (0.03 m) and main road crown (0.036 m) as well as hall planks
+    const int MinCatalogWindow = 7;
+
     // What build mode offers, in HUD order: keys 1-4 pick the buildings, the mouse wheel walks the whole list.
     static readonly (FurnitureType model, Building? building, int cost, string effect)[] Catalog =
     {
@@ -29,6 +33,7 @@ public partial class GuildBootstrap
         // Last, so the keys and the order of the four buildings above stay as they were.
         (FurnitureType.DisplayCase, Building.DisplayCase, 0, $"vende recursos a los aventureros en {Guild.CaseStallsByLevel[0]} puestos de hasta {Guild.CaseStockByLevel[0]} (E en la vitrina) y +{Guild.CaseSaleSlots} armas en la tienda"),
         (FurnitureType.Counter, Building.ShopCounter, 0, $"abre la tienda del gremio: {Guild.CounterSaleSlots} armas a la venta, +{Guild.CaseSaleSlots} por vitrina"),
+        (FurnitureType.ManaLamp, null, ManaLampCost, null),
     };
 
     static string NameOf(int entry) => Catalog[entry].building is Building b ? DisplayText.Of(b) : Furniture.Names[(int)Catalog[entry].model];
@@ -40,6 +45,9 @@ public partial class GuildBootstrap
     GameObject hall;
     int hallSeed;
     FurnitureStyle style;
+    TownPlan activeTownPlan;
+
+    TownPlan ActiveTownPlan() => HasTerritory() && territory.Plan != null ? territory.Plan : activeTownPlan;
 
     public int HallSeed => hallSeed;
     public bool HasHallSeed { get; private set; }
@@ -57,6 +65,7 @@ public partial class GuildBootstrap
         HasHallSeed = true;
         style = FurnitureStyle.FromSeed(seed);
         var townPlan = TownPlan.Generate(seed);
+        activeTownPlan = townPlan;
         ApplyRoadAndGatePlan(townPlan);
         hall = GuildHall.Build(GuildPlan.Starting(), seed, hallTaken, guild?.OpenContracts ?? -1);
         if (guild != null)
@@ -79,7 +88,11 @@ public partial class GuildBootstrap
         if (HasTerritory()) territory.BindGuild(seed, guild);
     }
 
-    void Place(int entry, Vector3 position, Quaternion rotation, int seed) => placed.Add((entry, seed, Make(entry, position, rotation, seed)));
+    void Place(int entry, Vector3 position, Quaternion rotation, int seed)
+    {
+        placed.Add((entry, seed, Make(entry, position, rotation, seed)));
+        nextLampScan = 0f; // register any new light on the next frame so day/night scaling applies immediately
+    }
 
     // Mission boards carry one paper notice per contract of the Crown still open; display cases show the goods on sale.
     GameObject Make(int entry, Vector3 position, Quaternion rotation, int seed, int goods = 0, IReadOnlyList<string> caseSigns = null)
@@ -210,7 +223,16 @@ public partial class GuildBootstrap
     // Footprints placement must not overlap: the hall's furniture, every placed piece that takes floor, and the Boss himself.
     bool Fits(int entry, Rect footprint)
     {
-        if (!Furniture.TakesFloor(Catalog[entry].model)) return GuildHall.Inside(footprint); // rugs and chandeliers go under or over
+        var model = Catalog[entry].model;
+        if (Furniture.IsOutdoor(model))
+        {
+            var op = player.transform.position;
+            var outdoorTaken = new List<Rect> { Rect.MinMaxRect(op.x - 0.45f, op.z - 0.45f, op.x + 0.45f, op.z + 0.45f) };
+            foreach (var q in placed)
+                if (Furniture.TakesFloor(Catalog[q.entry].model)) outdoorTaken.Add(Furniture.Footprint(q.piece));
+            return GuildHall.FitsOutdoor(footprint, ActiveTownPlan(), outdoorTaken);
+        }
+        if (!Furniture.TakesFloor(model)) return GuildHall.Inside(footprint); // rugs and chandeliers go under or over
         var p = player.transform.position;
         var taken = new List<Rect>(hallTaken) { Rect.MinMaxRect(p.x - 0.45f, p.z - 0.45f, p.x + 0.45f, p.z + 0.45f) };
         foreach (var q in placed)
@@ -255,13 +277,19 @@ public partial class GuildBootstrap
         ghost.transform.SetPositionAndRotation(new Vector3(Mathf.Round(point.x * 2) / 2, 0, Mathf.Round(point.z * 2) / 2), Quaternion.Euler(0, ghostRotation, 0));
         var footprint = Furniture.Footprint(ghost);
         bool fits = Fits(selected, footprint);
-        marker.transform.position = new Vector3(footprint.center.x, 0.03f, footprint.center.y);
+        marker.transform.position = new Vector3(footprint.center.x, MarkerY, footprint.center.y);
         marker.transform.localScale = new Vector3(footprint.width, 0.01f, footprint.height);
         marker.GetComponent<Renderer>().sharedMaterial = Furniture.Glow(fits ? new Color(0.3f, 1f, 0.4f) : new Color(1f, 0.2f, 0.15f), 0.8f).Material;
 
         if (!mouse.leftButton.wasPressedThisFrame) return;
         var entry = Catalog[selected];
-        if (!fits) { Log($"No cabe ahí: {NameOf(selected)} pisaría otra pieza, la pared o un paso que debe quedar libre"); return; }
+        if (!fits)
+        {
+            Log(Furniture.IsOutdoor(entry.model)
+                ? $"No se puede colocar ahí: {NameOf(selected)} va en la plaza o al costado del camino, sin tapar pasos ni parcelas"
+                : $"No cabe ahí: {NameOf(selected)} pisaría otra pieza, la pared o un paso que debe quedar libre");
+            return;
+        }
         bool paid = entry.building is Building b ? guild.Build(b) : guild.Spend(entry.cost);
         if (!paid) { Log($"Falta dinero para {NameOf(selected)} ({Currency.Format(CostOf(selected))})"); return; }
 
@@ -275,11 +303,19 @@ public partial class GuildBootstrap
 
     void DrawCatalog()
     {
-        float panelW = Mathf.Min(460f * UiTheme.Scale, Screen.width * 0.42f);
+        float s = UiTheme.Scale;
+        float panelW = Mathf.Min(460f * s, Screen.width * 0.42f);
         float textW = panelW - UiTheme.Window.padding.horizontal;
+        float maxH = Mathf.Max(160f, Screen.height - Mathf.Round(78f * s) - Mathf.Round(150f * s));
+        int visible = Mathf.Clamp(Mathf.FloorToInt((maxH - 100f * s) / (34f * s)), MinCatalogWindow, Catalog.Length);
+        int start = visible < Catalog.Length ? Mathf.Clamp(selected - visible / 2, 0, Catalog.Length - visible) : 0;
+        int end = Mathf.Min(Catalog.Length, start + visible);
+
         GUILayout.Label("[ Construcción ]", UiTheme.WindowTitle, GUILayout.Width(textW));
+        if (start > 0)
+            GUILayout.Label($"▲ {start} más arriba (rueda)", UiTheme.WindowSmall, GUILayout.Width(textW));
         Color prevColor = GUI.contentColor;
-        for (int i = 0; i < Catalog.Length; i++)
+        for (int i = start; i < end; i++)
         {
             bool isSelected = i == selected;
             string mark = isSelected ? ">" : "  ";
@@ -289,6 +325,8 @@ public partial class GuildBootstrap
                 : $"{mark}     {NameOf(i)} ({Currency.Format(CostOf(i))}): decoración", UiTheme.WindowText, GUILayout.Width(textW));
         }
         GUI.contentColor = prevColor;
+        if (end < Catalog.Length)
+            GUILayout.Label($"▼ {Catalog.Length - end} más abajo (rueda)", UiTheme.WindowSmall, GUILayout.Width(textW));
         GUILayout.Label("B o Esc: salir", UiTheme.WindowSmall, GUILayout.Width(textW));
     }
 }

@@ -563,6 +563,7 @@ public partial class GuildBootstrap
     const float MoonLightElevation = 35f, MoonFullIntensity = 0.3f, MoonNewIntensity = 0.15f;
     const float CloudSunDimStart = 0.4f, CloudSunDimMax = 0.55f;
     const float RainAmbientDimMax = 0.3f, RainFogEndShrinkMax = 0.45f;
+    const float ManaLampDayEmissionScale = 0.45f, ManaLampNightEmissionScale = 1.25f;
     const float LightningSunBoost = RainFx.LightningSunBoost;
     static readonly Color MoonLightColor = new Color(0.62f, 0.70f, 1f);
     static readonly Color BloodMoonLightColor = new Color(1f, 0.40f, 0.35f);
@@ -682,5 +683,7 @@ public partial class GuildBootstrap
         RenderSettings.fogEndDistance = Territory.FogEnd * (1f - RainFogEndShrinkMax * rain); // Territory sets the town fog in its Start
         float lamp = Mathf.Lerp(a.lamps, b.lamps, t);
         foreach (var pair in lamps) if (pair.Key) pair.Key.intensity = pair.Value * lamp;
+        float nightFactor = Mathf.InverseLerp(1f, 1.85f, lamp);
+        Furniture.SetManaLampEmissionScale(Mathf.Lerp(ManaLampDayEmissionScale, ManaLampNightEmissionScale, nightFactor));
     }
 }

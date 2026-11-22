@@ -423,5 +423,71 @@ namespace AdventurersGuild.Core.Tests
                 Object.DestroyImmediate(smallBoard);
             }
         }
+
+        [Test]
+        public void ManaLampHasPointLightCompactFootprintAndHeightBetweenThreeAndThreePointFiveMetres()
+        {
+            foreach (int seed in new[] { 1, 7, 11, 21, 42 })
+            {
+                var lamp = Furniture.Create(FurnitureType.ManaLamp, seed, FurnitureStyle.FromSeed(seed));
+                try
+                {
+                    var lights = lamp.GetComponentsInChildren<Light>();
+                    Assert.AreEqual(1, lights.Length, $"seed {seed}: mana lamp must carry one point light");
+                    Assert.AreEqual(LightType.Point, lights[0].type, $"seed {seed}: point light expected");
+                    Assert.AreEqual(LightShadows.None, lights[0].shadows, $"seed {seed}: no shadows for performance");
+                    Assert.AreEqual(Furniture.ManaLampLightRange, lights[0].range, 0.01f, $"seed {seed}: light range");
+
+                    var bounds = BoundsOf(lamp);
+                    Assert.AreEqual(0f, bounds.min.y, 0.011f, $"seed {seed}: plinth must stand on the floor");
+                    Assert.GreaterOrEqual(bounds.size.y, 3.0f, $"seed {seed}: lamp shorter than 3.0 m");
+                    Assert.LessOrEqual(bounds.size.y, 3.5f, $"seed {seed}: lamp taller than 3.5 m");
+
+                    var fp = Furniture.Footprint(lamp);
+                    Assert.Greater(fp.width, 0.2f, $"seed {seed}: non-empty footprint width");
+                    Assert.Greater(fp.height, 0.2f, $"seed {seed}: non-empty footprint depth");
+                    Assert.Less(fp.width, 0.9f, $"seed {seed}: compact footprint width");
+                    Assert.Less(fp.height, 0.9f, $"seed {seed}: compact footprint depth");
+                }
+                finally
+                {
+                    Object.DestroyImmediate(lamp);
+                }
+            }
+        }
+
+        [Test]
+        public void OutdoorPlacementAllowsSquareAndRoadsidesAndBlocksBuildingPlotsPropsAndLanes()
+        {
+            GuildHall.ApplyPlan(GuildPlan.Starting());
+            var townPlan = TownPlan.Generate(42);
+            Rect LampAt(float x, float z) => Rect.MinMaxRect(x - 0.2f, z - 0.2f, x + 0.2f, z + 0.2f);
+
+            var sq = GuildHall.SquareRect();
+            float cz = sq.center.y;
+            float mainHalf = (float)(townPlan.MainAvenue.Width * 0.5);
+
+            // Allowed outdoor spots: free town square, 12 m guild yard, and main road side verge within 25 m of the square.
+            var freeSquare = LampAt(3.0f, cz + 2.0f);
+            Assert.IsTrue(GuildHall.FitsOutdoor(freeSquare, townPlan, Array.Empty<Rect>()), "free spot in the town square");
+            Assert.IsTrue(GuildHall.FitsOutdoor(LampAt(-22.0f, 5.0f), townPlan, Array.Empty<Rect>()), "inside the 12 m guild perimeter");
+            Assert.IsTrue(GuildHall.FitsOutdoor(LampAt(mainHalf + 1.5f, sq.yMin - 10.0f), townPlan, Array.Empty<Rect>()), "along the main road side verge");
+
+            // Blocked spots: inside the guild, on its wall (+0.3 m), entrance strip, road lane, square props, plots, far away, other pieces.
+            Assert.IsFalse(GuildHall.FitsOutdoor(LampAt(2.0f, 2.0f), townPlan, Array.Empty<Rect>()), "inside a guild room");
+            Assert.IsFalse(GuildHall.FitsOutdoor(LampAt(21.2f, 2.0f), townPlan, Array.Empty<Rect>()), "within 0.3 m of a guild wall");
+            Assert.IsFalse(GuildHall.FitsOutdoor(LampAt(GuildHall.EntranceCenter.x, cz + 2.0f), townPlan, Array.Empty<Rect>()), "in the 2.5 m entrance strip");
+            Assert.IsFalse(GuildHall.FitsOutdoor(LampAt(0.0f, sq.yMin - 10.0f), townPlan, Array.Empty<Rect>()), "on the main road lane");
+            Assert.IsFalse(GuildHall.FitsOutdoor(LampAt(-5.5f, cz + 1.8f), townPlan, Array.Empty<Rect>()), "on the square well");
+            Assert.IsFalse(GuildHall.FitsOutdoor(LampAt(-3.2f, cz - 2.4f), townPlan, Array.Empty<Rect>()), "on a square bench");
+            Assert.IsFalse(GuildHall.FitsOutdoor(LampAt(mainHalf + 1.5f, sq.yMin - 30.0f), townPlan, Array.Empty<Rect>()), "beyond 25 m from the square");
+            Assert.IsFalse(GuildHall.FitsOutdoor(freeSquare, townPlan, new[] { freeSquare }), "overlapping another placed floor piece");
+
+            var samplePlot = townPlan.Plots[0];
+            Assert.IsFalse(GuildHall.FitsOutdoor(LampAt((float)samplePlot.Centre.X, (float)samplePlot.Centre.Z), townPlan, Array.Empty<Rect>()), "on a TownPlan plot");
+
+            // Indoor pieces still cannot be placed outside.
+            Assert.IsFalse(GuildHall.Fits(freeSquare, Array.Empty<Rect>()), "indoor rule still rejects outdoor spots");
+        }
     }
 }
