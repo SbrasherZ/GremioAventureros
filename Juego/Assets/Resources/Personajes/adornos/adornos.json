@@ -58,5 +58,29 @@
   "estilos": [
    "trenzas"
   ]
+ },
+ {
+  "id": "lazos_grandes",
+  "nombre": "Lazos grandes",
+  "rareza": "Uncommon",
+  "estilos": [
+   "lacio_largo",
+   "lacio_cintura",
+   "media_melena",
+   "media_melena_larga",
+   "flequillo",
+   "flequillo_largo",
+   "trenzas",
+   "coletas"
+  ]
+ },
+ {
+  "id": "lazitos",
+  "nombre": "Lazitos",
+  "rareza": "Common",
+  "estilos": [
+   "coletas",
+   "trenzas"
+  ]
  }
 ]

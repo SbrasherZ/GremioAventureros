@@ -10,7 +10,7 @@ Cómo se arman: piezas de los peinados VRoid que ya tenemos más trenzas y moño
 3. **Corona trenzada**: pelo suelto hasta media espalda y una trenza de oreja a oreja sobre la cabeza.
 
 ## Adornos (aprobados)
-- **Lazos grandes**: un par arriba de la cabeza (ref_4) y lazos chicos para colas y trenzas. Cada uno con su rareza.
+- **Lazos grandes**: un par arriba de la cabeza (ref_4) y lazos chicos para colas y trenzas. Cada uno con su rareza. **Hecho** (`lazos_grandes`, `lazitos`).
 
 ## Maduros (pedido, sin elegir todavía)
 Candidatos que reusan la trenza y un moño por código: trenza larga sobre un hombro; moño alto; moño bajo (rodete en la nuca); semirecogido con trenzas finas atrás; dos trenzas pegadas a la cabeza (de boxeadora); melena de lado.

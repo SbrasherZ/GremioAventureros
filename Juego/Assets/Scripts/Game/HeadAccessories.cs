@@ -16,6 +16,15 @@ public static class HeadAccessories
         "cinta",
         "coleteros",
         "gomitas",
+        "lazitos",
+        "lazos_grandes", // only on the styles it suits (adornos.json)
+    };
+    // shop or creator extras: never put on an NPC just because its hairstyle is listed (bows on every girl would flood the
+    // town; lazitos would sit on top of the gomitas of trenzas)
+    static readonly HashSet<string> NeverDefault = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "lazos_grandes",
+        "lazitos",
     };
 
     public sealed class Entry
@@ -92,7 +101,7 @@ public static class HeadAccessories
         var matched = new List<string>();
         for (int i = 0; i < entries.Count; i++)
         {
-            if (entries[i].HasStyle(hairStyle))
+            if (entries[i].HasStyle(hairStyle) && !NeverDefault.Contains(entries[i].Id))
                 matched.Add(entries[i].Id);
         }
         IReadOnlyList<string> result = matched.Count == 0 ? Array.Empty<string>() : matched.AsReadOnly();

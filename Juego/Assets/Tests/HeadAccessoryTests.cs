@@ -59,6 +59,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsTrue(hasCatEars, "coletas should default to vincha_gato");
 
             Assert.IsEmpty(HeadAccessories.DefaultsFor("despeinado"));
+            CollectionAssert.AreEqual(new[] { "gomitas" }, HeadAccessories.DefaultsFor("trenzas")); // no lazitos over the ties
             Assert.IsEmpty(HeadAccessories.DefaultsFor(null));
         }
 
@@ -70,6 +71,9 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsFalse(HeadAccessories.Fits("coleteros", "lacio_largo"));
             Assert.IsTrue(HeadAccessories.Fits("coleteros", "rodetes"));
             Assert.IsTrue(HeadAccessories.Fits("horquilla", "lacio_largo"));
+            Assert.IsTrue(HeadAccessories.Fits("lazos_grandes", "lacio_cintura"));
+            Assert.IsFalse(HeadAccessories.Fits("lazos_grandes", "rapado"));
+            Assert.IsFalse(HeadAccessories.Fits("lazos_grandes", "melena"));
         }
 
         [Test]

@@ -53,6 +53,13 @@ A copy per other style, adorno_<id>_<style>_<sex>.fbx: ears moved along their di
 band measured on it (long copies on their base); the game takes it when that style is worn. Sheet vroid_vinchas.png.
 Sheet docs/galeria/personajes/vroid_adornos.png: each accessory alone (vincha also on its hair), then the cut hair
 of every style it came from. `-- adornos` rebuilds only the accessories (hairs untouched) and that sheet.
+Ribbon bows built by code (table LAZOS, bow_mesh(): two hollow puffy loops, a wrapped knot, two V-cut tails, all closed
+tubes; material <id> with a satin PNG in adornos/<id>/): lazos_grandes, a pair on the sides of the head, 100% Head,
+seated on the fitted hair by rays from the head centre (seat_bow), one copy per style (long and braided copies measured
+on their base) plus the common one on LAZOS_BASE; lazitos, small bows on the coletas twin tail roots and on the trenzas
+ties, 100% on that hair joint and exported with every hair joint of the style (adorno_lazitos_<coletas|trenzas>_<sex>,
+the common copy is the coletas one). `-- lazos` builds only them, rewrites adornos.json and draws vroid_lazos.png and
+the brown close-up vroid_lazos_cerca.png (`-- lazos sheet`: only the sheets).
 """
 import json
 import math
@@ -207,6 +214,72 @@ TUFT_FLARE = 0.011        # m: how far the outer locks spread out below the tie
 TUFT_INNER = 0.5
 TUFT_SIDES = 6
 BRAID_SHEET_TINT = (0.55, 0.36, 0.22)   # sRGB mid brown multiplied into the hair in the braid close-up
+# ribbon bows built by code (bow_mesh()): id -> (Spanish name, rarity, sRGB colour, size vs the full bow)
+LAZOS = {"lazos_grandes": ("Lazos grandes", "Uncommon", (0.93, 0.17, 0.55), 1.0),   # hot pink pair, sides of the head
+         "lazitos": ("Lazitos", "Common", (0.90, 0.10, 0.20), 0.42)}               # red, tying coletas and trenzas
+LAZOS_BASE = "media_melena"    # the common adorno_lazos_grandes_<sex> is seated on this style
+LAZITOS_ON = ("coletas", "trenzas")
+# the pair of big bows only where it makes sense (author, 2026-11-21): loose girly hair, braids and twin tails; not on
+# little hair (rapado, engominado), short male cuts, the side ponytail (melena) nor the buns
+LAZOS_GRANDES_ON = ("lacio_largo", "lacio_cintura", "media_melena", "media_melena_larga", "flequillo",
+                    "flequillo_largo", "trenzas", "coletas")
+# full-size bow, m (~11 cm wide); its frame: knot at the origin, loops along X, up Z, front -Y, loop backs on y 0
+BOW_LOOP = 0.05           # loop length from the knot centre
+BOW_PINCH = 0.006         # the loop ribbon turns this far past the knot centre (hidden inside the knot)
+BOW_LOOP_H = (0.014, 0.046)  # ribbon width at the knot and at the loop's outer end
+BOW_LOOP_D = 0.0085       # loop hollow: front ribbon up to 2x this in front of the back one (puffy)
+BOW_FULL = 0.8            # fraction of the loop length where the ribbon reaches its full width ...
+BOW_TIP_ROUND = 0.2       # ... then narrows by this fraction at the outer end (rounded corners)
+BOW_RISE_DEG = 12         # the loops rise outward
+BOW_T = 0.0025            # ribbon thickness (at least BOW_T_MIN once scaled)
+BOW_T_MIN = 0.0014
+BOW_BULGE = 0.0025        # ribbon middle bowed outward from the loop hollow (round, not flat)
+BOW_FOLD = 0.0012         # soft creases along the ribbon near the knot, fading toward the outer end
+BOW_FOLDS = 3             # half waves across the ribbon width
+BOW_KNOT = (0.008, 0.009, 0.006)  # knot half sizes: along X, Z, Y (a rounded wrap around the pinch)
+BOW_KNOT_FWD = 0.4        # knot centre in front of the loop back plane, in knot half depths
+BOW_TAIL = 0.04           # tail length
+BOW_TAIL_W = (0.006, 0.0085)  # tail half width at the knot and at the end
+BOW_TAIL_DEG = 30         # tails hang this far out from straight down
+BOW_TAIL_CURL = 0.15      # tails curve outward by this fraction of their length
+BOW_V = 0.007             # V cut: the tail centre ends this much shorter than its edges
+BOW_SEGS = 48             # rings along a loop
+BOW_RINGS = 14            # rings along a tail and the knot
+BOW_SIDES = 12            # vertices around a ribbon section
+BOW_TEX = (4, 32)         # px: satin texture, rows across the ribbon width
+BOW_SHINE = 0.45          # satin highlight band (0 none, 1 white) ...
+BOW_SHINE_V = (0.72, 0.08)  # ... at this v across the width, this wide (gaussian sigma)
+BOW_EDGE = 0.18           # ribbon edges darker by this fraction
+# seat: rays from a centre to the outer hair surface; the bow moves along its push direction until BOW_SEAT_PCT % of
+# its vertices are closer than BOW_GAP to the hair (touching it, a few loop tips may dip into tufts)
+BOW_GAP = 0.003
+BOW_SEAT_PCT = 3
+BOW_SEAT_ITERS = 4
+# lazos_grandes: knot over the hair at SIDE_DEG from the top (head-skin box centre, front view), SIDE_BACK behind the
+# Head bone; faces outward plus SIDE_FWD forward, loops along the head outline seen from the front
+# Seated by the knot (seat_knot): its back KNOT_GAP over the hair on the ray from the head centre, the bow's back plane
+# tangent to the hair there (mean normal of 5 rays: +-HAIR_NORMAL_DEG, +-HAIR_NORMAL_Y), then draped: every column of
+# the bow (its x, z) moves along the bow normal with the hair under it, on a FOOT_BIN grid smoothed over DRAPE_R cells
+# (median, then mean: tufts poke) relative to the knot (first try: standing up 52 deg from the top, seated by
+# percentile, it floated 1-3 cm off rapado; a bend by one curvature per half axis still left 2-4 cm gaps)
+SIDE_DEG = 58            # above the temple (70 behind the head bone read only as an edge from the front)
+SIDE_BACK = -0.03        # m: in front of the Head bone (front side of the crown), still behind the hairline
+SIDE_FWD = 0.45          # forward turn of the face off the hair normal (~24 deg: the rear loop edge ~1 cm off)
+KNOT_GAP = 0.002
+HAIR_NORMAL_DEG = 4
+HAIR_NORMAL_Y = 0.01
+FOOT_BIN = 0.005         # m: drape grid cell in the bow plane (also the footprint cells of the gap report)
+DRAPE_R = 2              # cells
+SIDE_BACK_STYLE = {"coletas": -0.035}   # m, replaces SIDE_BACK: in front of the twin tail roots (where lazitos sit)
+# lazitos on coletas: on each twin tail (chains longer than COLETA_TAIL_MIN) at COLETA_AT of its first bone, facing
+# out sideways with COLETA_FWD forward and COLETA_UP up; on trenzas: on the tie, facing out of the body
+COLETA_TAIL_MIN = 0.2
+COLETA_AT = 0.25
+COLETA_FWD = 0.4
+COLETA_UP = 0.3
+LAZOS_SHEET_VIEWS = ((0, "frente"), (90, "lado"), (180, "espalda"))
+LAZOS_SHEET_STYLES = ("media_melena", "flequillo", "coletas", "lacio_cintura", "trenzas", "flequillo_largo")
+LAZOS_CLOSE_DEG = 35      # close-up: 3/4 front
 
 
 # ------------------------------------------------------------------ helpers
@@ -1035,6 +1108,7 @@ def braid(hair, joints, tgt, spec, k):
             tube(bm, rows, lc, np.repeat(tang[None, :], len(u), 0), r, TUFT_FLAT * r, 0.5 + 0.36 * u,
                  0.05 + 0.07 * j, 0.08, uvl, mi, lambda i: last, TUFT_SIDES)
         info["braid_%s_cm" % side] = round(float(s_tie) * 100, 1)
+        info.setdefault("ties", {})[side] = tuple(Vector(x) for x in (ct, tt, dt, wt))   # lazitos sit on it
     # rest checks: braid vertices off the body by BRAID_GAP (stragglers pushed out), no face crossing the base hair
     stray = 0
     bm.verts.index_update()
@@ -1350,6 +1424,309 @@ def fit_vincha(vid, vsrc, src, tgt, sex, style=None, hsrc=None):
     return path
 
 
+# ------------------------------------------------------------------ ribbon bows
+
+def bvh_of(*objs):
+    co, polys = [], []
+    for o in objs:
+        polys += [tuple(len(co) + i for i in p.vertices) for p in o.data.polygons]
+        co += [o.matrix_world @ v.co for v in o.data.vertices]
+    return BVHTree.FromPolygons(co, polys)
+
+
+def sweep(bm, uvl, c, a_dir, rw, rd, front, closed=False, bend=None, along=None):
+    """Ribbon swept along centre line c: section an ellipse rw x rd, its width along a_dir (made square to the path)
+    and its thickness along their normal b, turned toward `front` at ring 0 (closed paths: a quarter along);
+    bend(i, ca) shifts the section vertices along b, along(i, ca) along the path (ca: place across the width, -1..1).
+    Open ends get a fan cap. UV v across the width (rows of the satin texture)."""
+    n = len(c)
+    T = np.roll(c, -1, 0) - np.roll(c, 1, 0) if closed else np.gradient(c, axis=0)
+    T /= np.linalg.norm(T, axis=1)[:, None]
+    A = a_dir - T * (a_dir * T).sum(1)[:, None]
+    A /= np.linalg.norm(A, axis=1)[:, None]
+    B = np.cross(T, A)
+    if B[n // 4 if closed else 0].dot(front) < 0:
+        B = -B
+    th = 2 * np.pi * np.arange(BOW_SIDES) / BOW_SIDES
+    ca, sa = np.cos(th), np.sin(th)
+    rings = []
+    for i in range(n):
+        off = bend(i, ca) if bend else 0 * ca
+        al = along(i, ca) if along else 0 * ca
+        rings.append([bm.verts.new(c[i] + A[i] * rw[i] * ca[j] + B[i] * (rd[i] * sa[j] + off[j]) + T[i] * al[j])
+                      for j in range(BOW_SIDES)])
+    for i in range(n if closed else n - 1):
+        r0, r1 = rings[i], rings[(i + 1) % n]
+        for j in range(BOW_SIDES):
+            jj = (j + 1) % BOW_SIDES
+            f = bm.faces.new((r0[j], r0[jj], r1[jj], r1[j]))
+            for lp, x in zip(f.loops, (j, jj, jj, j)):
+                lp[uvl].uv = (0.5, (1 + ca[x]) / 2)
+    if not closed:
+        for ring in (rings[0], rings[-1]):
+            mid = bm.verts.new(sum((v.co for v in ring), Vector()) / BOW_SIDES)
+            for j in range(BOW_SIDES):
+                f = bm.faces.new((mid, ring[j], ring[(j + 1) % BOW_SIDES]))
+                for lp in f.loops:
+                    lp[uvl].uv = (0.5, 0.5)
+
+
+def bow_material(bid):
+    """Material bid (one per build: a second came out as bid.001) with its satin PNG in adornos/<bid>/: the solid
+    colour, edges a little darker, a lighter band along the ribbon."""
+    mat = bpy.data.materials.get(bid)
+    if mat is not None:
+        return mat
+    tw, th = BOW_TEX
+    v = (np.arange(th) + 0.5) / th
+    rows = np.array(LAZOS[bid][2])[None, :] * (1 - BOW_EDGE * np.abs(2 * v - 1) ** 4)[:, None]
+    rows += (1 - rows) * (BOW_SHINE * np.exp(-((v - BOW_SHINE_V[0]) / BOW_SHINE_V[1]) ** 2))[:, None]
+    px = np.ones((th, tw, 4), np.float32)
+    px[:, :, :3] = rows[:, None, :]
+    tex_dir = os.path.join(ADORNOS_OUT, bid)
+    os.makedirs(tex_dir, exist_ok=True)
+    mat = bpy.data.materials.new(bid)
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    tx = nt.nodes.new("ShaderNodeTexImage")
+    tx.image = png(bid, tw, th, px.ravel(), os.path.join(tex_dir, bid + ".png"))
+    nt.links.new(tx.outputs["Color"], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = 0.35
+    return mat
+
+
+def bow_mesh(bid):
+    """Ribbon bow bid (LAZOS) in its own frame (see BOW_LOOP): two hollow loops (closed ribbons, puffy, creased
+    toward the knot), a rounded wrapped knot and two tails with a V cut; every part a closed tube, material bid."""
+    s = LAZOS[bid][3]
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new("UVMap")
+    ht = max(BOW_T * s, BOW_T_MIN) / 2
+    L, P, D = BOW_LOOP * s, BOW_PINCH * s, BOW_LOOP_D * s
+    h0, h1 = (h * s / 2 for h in BOW_LOOP_H)
+    t = np.linspace(0, 2 * np.pi, BOW_SEGS, endpoint=False)
+    u = (1 - np.cos(t)) / 2                                 # 0 at the knot, 1 at the loop's outer end
+    shape = np.sin(np.pi / 2 * np.clip(u / BOW_FULL, 0, 1)) * (1 - BOW_TIP_ROUND * smoothstep((u - BOW_FULL) / (1 - BOW_FULL)))
+    up = np.tile((0.0, 0.0, 1.0), (max(BOW_SEGS, BOW_RINGS), 1))
+    front = np.array((0.0, -1.0, 0.0))
+
+    def loop_bend(i, ca):
+        return s * (BOW_BULGE * math.sqrt(u[i]) * (1 - ca ** 2) + BOW_FOLD * (1 - u[i]) ** 2 * np.sin(BOW_FOLDS * np.pi * ca))
+    for sg in (1, -1):
+        x = sg * (-P + (L + P) * u)
+        c = np.stack((x, -D * np.sqrt(u) * (1 + np.sin(t)), np.abs(x) * math.tan(math.radians(BOW_RISE_DEG))), 1)
+        sweep(bm, uvl, c, up[:BOW_SEGS], h0 + (h1 - h0) * shape, np.full(BOW_SEGS, ht), front, True, loop_bend)
+    kx, kz, ky = (k * s for k in BOW_KNOT)
+    xs = np.linspace(-kx, kx, BOW_RINGS)
+    f = np.maximum((1 - np.abs(xs / kx) ** 4) ** 0.25, 0.35)    # flat middle, rounded ends
+    c = np.stack((xs, np.full(BOW_RINGS, -BOW_KNOT_FWD * ky), np.zeros(BOW_RINGS)), 1)
+    sweep(bm, uvl, c, up[:BOW_RINGS], kz * f, ky * f, front)
+    sl = np.linspace(0, 1, BOW_RINGS)[:, None]
+    a = math.radians(BOW_TAIL_DEG)
+    for sg in (1, -1):
+        d = np.array((sg * math.sin(a), 0, -math.cos(a)))
+        out = np.array((sg * math.cos(a), 0, math.sin(a)))
+        c = BOW_TAIL * s * (d * sl + out * BOW_TAIL_CURL * sl ** 2) + np.array((0, -BOW_KNOT_FWD * ky / 2, 0))
+        tw = np.interp(sl[:, 0], (0, 1), BOW_TAIL_W) * s
+        sweep(bm, uvl, c, np.tile(out, (BOW_RINGS, 1)), tw, np.full(BOW_RINGS, ht), front,
+              along=lambda i, ca: -BOW_V * s * sl[i, 0] * (1 - np.abs(ca)))
+    for fc in bm.faces:
+        fc.smooth = True
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    me = bpy.data.meshes.new("lazo_" + bid)
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(bow_material(bid))
+    return me
+
+
+def bow_frame(seat, n, up, roll=0.0):
+    """Bow frame: knot at seat, facing n, its up toward `up` (made square to n) turned about n by roll (radians)."""
+    Y = -n.normalized()
+    Z = Matrix.Rotation(roll, 3, -Y) @ (up - Y * up.dot(Y)).normalized()
+    M = Matrix((Y.cross(Z), Y, Z)).transposed().to_4x4()
+    M.translation = seat
+    return M
+
+
+def seat_bow(me, bvh, centre, push, reach):
+    """Moves the placed bow mesh along push until BOW_SEAT_PCT % of its vertices are within BOW_GAP of the outer
+    surface of bvh, measured on rays from centre (cast from `reach` out): on the hair, neither floating nor buried.
+    Returns the shift and the clearance (min, that percentile, median) in mm."""
+    co = np.array([v.co for v in me.vertices])
+
+    def clearance():
+        out = []
+        for p in co:
+            d = Vector(p) - centre
+            r = d.length
+            d.normalize()
+            hit = bvh.ray_cast(centre + d * reach, -d, reach)
+            if hit[0] is not None:
+                out.append(r - (reach - hit[3]))
+        return np.array(out)
+    moved = 0.0
+    for _ in range(BOW_SEAT_ITERS):
+        step = BOW_GAP - np.percentile(clearance(), BOW_SEAT_PCT)
+        co += np.array(push) * step
+        moved += step
+    me.vertices.foreach_set("co", co.ravel())
+    me.update()
+    c = clearance() * 1000
+    return dict(moved_mm=round(float(moved) * 1000, 1),
+                clear_mm=tuple(round(float(x), 1) for x in (c.min(), np.percentile(c, BOW_SEAT_PCT), np.median(c))))
+
+
+def bows(tmpl, name, seats, bvh, tgt):
+    """One object of bows (copies of mesh tmpl), each seat (frame, ray centre, push, reach, bone) seated on bvh and
+    weighted 100% on its bone. Returns it and per-bow stats (plus the closest approach to the body, mm)."""
+    body = body_bvh(tgt["body"])
+    bm = bmesh.new()
+    groups, info = [], []
+    for M, centre, push, reach, bone, bend in seats:
+        me = tmpl.copy()
+        if bend is not None:
+            seat_knot(me, M, bend, bvh, centre, push)
+            st = bend
+        else:
+            me.transform(M)
+            st = seat_bow(me, bvh, centre, push, reach)
+        st["body_mm"] = round(min((v.co - loc).dot(nrm) for v in me.vertices
+                                  for loc, nrm, _, _ in [body.find_nearest(v.co)]) * 1000, 1)
+        info.append(st)
+        n0 = len(bm.verts)
+        bm.from_mesh(me)
+        groups.append((bone, range(n0, len(bm.verts))))
+        bpy.data.meshes.remove(me)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(tmpl.materials[0])
+    obj = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(obj)
+    for bone, idx in groups:
+        (obj.vertex_groups.get(bone) or obj.vertex_groups.new(name=bone)).add(list(idx), 1.0, "REPLACE")
+    return obj, info
+
+
+def hair_hit(bvh, centre, p, reach=0.5):
+    """Outer hair surface on the ray from centre through p: (point, normal turned outward) or None."""
+    d = (p - centre).normalized()
+    loc, nrm, _, _ = bvh.ray_cast(centre + d * reach, -d, reach)
+    return None if loc is None else (loc, nrm if nrm.dot(d) > 0 else -nrm)
+
+
+def side_seats(bvh, tgt, style):
+    """lazos_grandes: one seat per side of the head on the fitted hair (SIDE_* constants), 100% Head; the frame lies
+    tangent to the hair (turned SIDE_FWD forward); seat_knot drapes and seats it."""
+    zc = (tgt["lo"][2] + tgt["hi"][2]) / 2
+    y0 = tgt["head"].y + SIDE_BACK_STYLE.get(style, SIDE_BACK)
+    centre = Vector((0, y0, zc))
+    out = []
+    for sx in (1, -1):
+        nrm = Vector()
+        for dt, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
+            th = sx * math.radians(SIDE_DEG + dt * HAIR_NORMAL_DEG)
+            hit = hair_hit(bvh, centre, centre + Vector((math.sin(th), dy * HAIR_NORMAL_Y, math.cos(th))))
+            nrm += hit[1]
+            if dt == dy == 0:
+                S = hit[0]
+        n = (nrm.normalized() + Vector((0, -SIDE_FWD, 0))).normalized()
+        # loops along the head outline seen from the front (a roll about n left them front-back: an edge from the front)
+        th = sx * math.radians(SIDE_DEG)
+        t = Vector((math.cos(th), 0, -math.sin(th)))
+        X = (t - n * t.dot(n)).normalized()
+        up = n.cross(X)                                   # = X x Y of the frame (Y = -n)
+        M = bow_frame(S, n, up if up.z > 0 else -up)
+        out.append((M, centre, None, 0.5, HEAD, {}))
+    return out
+
+
+def hair_depth(bvh, M, x, z, reach=0.3):
+    """Depth (bow frame y, toward the head) of the outermost hair under the bow-plane point (x, z), or nan."""
+    Y = M.col[1].xyz
+    hit = bvh.ray_cast(M @ Vector((x, -reach, z)), Y, 2 * reach)[0]
+    return (hit - M.translation).dot(Y) if hit is not None else np.nan
+
+
+def seat_knot(me, M, st, bvh, centre, _push):
+    """Bow mesh (own frame) draped on the hair (see FOOT_BIN), placed with M and moved along the ray from centre until
+    its knot back is KNOT_GAP over the hair. Fills st with the knot gap and, per FOOT_BIN cell under the bow (lowest
+    vertex vs the raw hair along the bow normal) the gap: min (dip), median, 90th percentile, max (mm)."""
+    co = np.array([v.co for v in me.vertices])
+    lo = co[:, [0, 2]].min(0) - FOOT_BIN
+    n = np.ceil((co[:, [0, 2]].max(0) + FOOT_BIN - lo) / FOOT_BIN).astype(int) + 1
+    raw = np.array([[hair_depth(bvh, M, lo[0] + i * FOOT_BIN, lo[1] + j * FOOT_BIN) for j in range(n[1])]
+                    for i in range(n[0])])
+    H = raw.copy()
+    while np.isnan(H).any() and not np.isnan(H).all():     # past the head outline: carry the nearest hair on
+        P = np.pad(H, 1, constant_values=np.nan)
+        nb = np.stack([P[1 + a:P.shape[0] - 1 + a, 1 + b:P.shape[1] - 1 + b] for a, b in ((0, 1), (0, -1), (1, 0), (-1, 0))])
+        H = np.where(np.isnan(H), np.nanmean(np.where(np.isnan(nb), np.nan, nb), 0), H)
+    for f in (np.median, np.mean):
+        P = np.pad(H, DRAPE_R, mode="edge")
+        w = 2 * DRAPE_R + 1
+        H = np.array([[f(P[i:i + w, j:j + w]) for j in range(n[1])] for i in range(n[0])])
+    # follow only the hair's curvature: drop its best-fit plane, or the drape lays the bow flat on the hair and the
+    # forward turn (SIDE_FWD) is lost (from the front it read as a thin edge)
+    gx, gz = np.meshgrid(lo[0] + np.arange(n[0]) * FOOT_BIN, lo[1] + np.arange(n[1]) * FOOT_BIN, indexing="ij")
+    A = np.stack((np.ones(gx.size), gx.ravel(), gz.ravel()), 1)
+    c = np.linalg.lstsq(A, H.ravel(), rcond=None)[0]
+    H = H - c[1] * gx - c[2] * gz
+    g = (co[:, [0, 2]] - lo) / FOOT_BIN                     # bilinear lookup
+    i0 = np.clip(np.floor(g).astype(int), 0, n - 2)
+    t = g - i0
+    h = (H[i0[:, 0], i0[:, 1]] * (1 - t[:, 0]) * (1 - t[:, 1]) + H[i0[:, 0] + 1, i0[:, 1]] * t[:, 0] * (1 - t[:, 1])
+         + H[i0[:, 0], i0[:, 1] + 1] * (1 - t[:, 0]) * t[:, 1] + H[i0[:, 0] + 1, i0[:, 1] + 1] * t[:, 0] * t[:, 1])
+    k0 = np.round(-lo / FOOT_BIN).astype(int)
+    co[:, 1] += h - H[k0[0], k0[1]]
+    me.vertices.foreach_set("co", co.ravel())
+    me.transform(M)
+    kb = M @ Vector((0, (1 - BOW_KNOT_FWD) * BOW_KNOT[2] * LAZOS["lazos_grandes"][3], 0))
+    for _ in range(BOW_SEAT_ITERS):
+        d = (kb - centre).normalized()
+        step = d * (KNOT_GAP - (kb - hair_hit(bvh, centre, kb)[0]).dot(d))
+        kb += step
+        me.transform(Matrix.Translation(step))
+        M = Matrix.Translation(step) @ M
+    cell = np.round((co[:, [0, 2]] - lo) / FOOT_BIN).astype(int)
+    low = {}
+    for c, y in zip(map(tuple, cell), co[:, 1]):
+        low[c] = max(low.get(c, -1.0), y)
+    gaps = [hair_depth(bvh, M, lo[0] + i * FOOT_BIN, lo[1] + j * FOOT_BIN) - y for (i, j), y in low.items()]
+    g = np.array([x for x in gaps if not np.isnan(x)]) * 1000
+    d = (kb - centre).normalized()
+    st.update(knot_mm=round((kb - hair_hit(bvh, centre, kb)[0]).dot(d) * 1000, 1),
+              foot_mm=tuple(round(float(np.percentile(g, q)), 1) for q in (0, 50, 90, 100)))
+
+
+def coleta_seats(joints, s):
+    """lazitos on coletas: one seat per twin tail (chains longer than COLETA_TAIL_MIN) at COLETA_AT of its first
+    bone, outside it, weighted on the tail's root joint; s: the bow size (start and ray reach)."""
+    out = []
+    for c in chains_of(joints).values():
+        ps = [joints[n][0] for n in c]
+        if sum((b - a).length for a, b in zip(ps, ps[1:])) < COLETA_TAIL_MIN:
+            continue
+        td = (ps[1] - ps[0]).normalized()
+        n = Vector((1 if ps[0].x > 0 else -1, -COLETA_FWD, COLETA_UP))
+        n = (n - td * n.dot(td)).normalized()
+        q = ps[0] + (ps[1] - ps[0]) * COLETA_AT
+        out.append((bow_frame(q + n * BOW_LOOP * s, n, -td), q, n, 2 * BOW_LOOP * s, c[0], None))
+    assert len(out) == 2, ("coletas tails", len(out))
+    return out
+
+
+def tie_seats(ties, s):
+    """lazitos on trenzas: one seat per braid tie (braid() info), facing out of the body, on the last braid joint."""
+    return [(bow_frame(ct + dt * BOW_LOOP * s, dt, -tt), ct, dt, 2 * BOW_LOOP * s,
+             "%strenza_%s_%d" % (HAIR_JOINT, side, BRAID_JOINTS - 1), None) for side, (ct, tt, dt, wt) in ties.items()]
+
+
+def all_styles():
+    return list(STYLES) + list(LONG) + list(BRAIDED)
+
+
 def fit(style, src, tgt, sex):
     hair, k, M = placed(src["obj"], "pelo_%s_%s" % (style, sex), src, tgt)
     joints = {n: (M @ p, par) for n, (p, par) in src["joints"].items()}
@@ -1358,6 +1735,7 @@ def fit(style, src, tgt, sex):
         joints, grew = grow(hair, joints, tgt, LONG[style])
     elif style in BRAIDED:
         joints, grew, tie, group = braid(hair, joints, tgt, BRAIDED[style], k)
+        grew.pop("ties")
         extra = [group]
     co = np.array([v.co for v in hair.data.vertices])
     path = os.path.join(pv.OUT, "pelo_%s_%s.fbx" % (style, sex))
@@ -1544,13 +1922,7 @@ def build(styles, hairs=True):
                 acc += [("%s_%s" % (v, st), s, fit_vincha(v, vsrc, src[spec[2]], tg[s], s, st, src[base]), [])
                         for s in ("m", "f")]
     if adornos or any(st in BRAIDED for st in styles):
-        offered = [a for a in ADORNOS if a not in RESERVED] + list(VINCHAS)
-        rows = [dict(id=a, nombre=(ADORNOS.get(a) or VINCHAS[a])[0], rareza=(ADORNOS.get(a) or VINCHAS[a])[1],
-                     estilos=adorno_styles(a)) for a in offered]
-        rows += [dict(id=t, nombre=BRAID_TIES[t][0], rareza=BRAID_TIES[t][1],
-                      estilos=[st for st, b in BRAIDED.items() if b["tie"] == t]) for t in BRAID_TIES]
-        with open(os.path.join(ADORNOS_OUT, "adornos.json"), "w", encoding="utf-8") as f:
-            json.dump(rows, f, indent=1, ensure_ascii=False)
+        catalog()
     comun.reset_scene()
     ref = {s: body_reference(s) for s in ("m", "f")}
     for st, s, path, joints, info in out:
@@ -1567,10 +1939,95 @@ def build(styles, hairs=True):
         print("@@ adorno %-20s %s %s" % (a, s, verify(path, ref[s], joints, hair_checks=False)))
 
 
+def catalog():
+    """adornos/adornos.json: offered cut accessories, headbands, braid ties, ribbon bows (id, Spanish name, rarity,
+    styles: source styles, or the styles the accessory is tied to)."""
+    offered = [a for a in ADORNOS if a not in RESERVED] + list(VINCHAS)
+    rows = [dict(id=a, nombre=(ADORNOS.get(a) or VINCHAS[a])[0], rareza=(ADORNOS.get(a) or VINCHAS[a])[1],
+                 estilos=adorno_styles(a)) for a in offered]
+    rows += [dict(id=t, nombre=BRAID_TIES[t][0], rareza=BRAID_TIES[t][1],
+                  estilos=[st for st, b in BRAIDED.items() if b["tie"] == t]) for t in BRAID_TIES]
+    rows += [dict(id=b, nombre=spec[0], rareza=spec[1], estilos=list(LAZITOS_ON if b == "lazitos" else LAZOS_GRANDES_ON))
+             for b, spec in LAZOS.items()]
+    with open(os.path.join(ADORNOS_OUT, "adornos.json"), "w", encoding="utf-8") as f:
+        json.dump(rows, f, indent=1, ensure_ascii=False)
+
+
+def build_lazos():
+    """Ribbon bows only (hairs untouched): lazos_grandes seated on every style of LAZOS_GRANDES_ON (common copy on LAZOS_BASE, long and
+    braided copies measured on their base), lazitos on coletas and trenzas (weighted on the joint they tie, exported
+    with every hair joint of that style); then adornos.json and the re-import checks."""
+    comun.reset_scene()
+    for coll in (bpy.data.armatures, bpy.data.images):
+        for b in list(coll):
+            coll.remove(b)
+    tg = {s: target(s) for s in ("m", "f")}
+    src = {b: extract(b, STYLES[b][0], False) for b in sorted({base_of(st) for st in all_styles()})}
+    tmpl = {b: bow_mesh(b) for b in LAZOS}
+    small = LAZOS["lazitos"][3]
+    out = []
+
+    def export(obj, tgt, joints, tag, sex, info):
+        path = os.path.join(ADORNOS_OUT, "adorno_%s_%s.fbx" % (tag, sex))
+        skin_export(obj, tgt, joints, path)
+        out.append((tag, sex, path, list(joints), info))
+    for sex, tgt in tg.items():
+        for st in [None] + list(LAZOS_GRANDES_ON):
+            base = LAZOS_BASE if st is None else base_of(st)
+            tag = "lazos_grandes" + ("" if st is None else "_" + st)
+            hair, _, _ = placed(src[base]["obj"], "medida_%s_%s" % (tag, sex), src[base], tgt)
+            bvh = bvh_of(hair, tgt["body"])                  # the hair, or the scalp and ears past a short cap
+            obj, info = bows(tmpl["lazos_grandes"], "adorno_%s_%s" % (tag, sex), side_seats(bvh, tgt, st), bvh, tgt)
+            bpy.data.objects.remove(hair)
+            export(obj, tgt, {}, tag, sex, info)
+        cs = src["coletas"]
+        hair, _, M = placed(cs["obj"], "medida_lazitos_coletas_" + sex, cs, tgt)
+        joints = {n: (M @ p, par) for n, (p, par) in cs["joints"].items()}
+        obj, info = bows(tmpl["lazitos"], "adorno_lazitos_coletas_" + sex, coleta_seats(joints, small), bvh_of(hair), tgt)
+        bpy.data.objects.remove(hair)
+        common = obj.copy()                               # the plain adorno_lazitos = the coletas one
+        common.data = obj.data.copy()
+        bpy.context.scene.collection.objects.link(common)
+        common.name = common.data.name = "adorno_lazitos_" + sex
+        export(obj, tgt, joints, "lazitos_coletas", sex, info)
+        export(common, tgt, joints, "lazitos", sex, info)
+        ms = src[BRAIDED["trenzas"]["base"]]            # the braids rebuilt on their base, as fit() does
+        hair, k, M = placed(ms["obj"], "medida_lazitos_trenzas_" + sex, ms, tgt)
+        joints = {n: (M @ p, par) for n, (p, par) in ms["joints"].items()}
+        joints, binfo, tie, _ = braid(hair, joints, tgt, BRAIDED["trenzas"], k)
+        obj, info = bows(tmpl["lazitos"], "adorno_lazitos_trenzas_" + sex, tie_seats(binfo["ties"], small),
+                         bvh_of(hair, tie), tgt)
+        for o in (hair, tie):
+            bpy.data.objects.remove(o)
+        export(obj, tgt, joints, "lazitos_trenzas", sex, info)
+    catalog()
+    tris = {b: sum(len(p.vertices) - 2 for p in me.polygons) for b, me in tmpl.items()}
+    comun.reset_scene()
+    ref = {s: body_reference(s) for s in ("m", "f")}
+    print("@@ tris per bow %s" % tris)
+    for tag, sex, path, joints, info in out:
+        print("@@ adorno %-36s %s %s %s" % (tag, sex, verify(path, ref[sex], joints, hair_checks=False), info))
+
+
+def lazos_sheets():
+    """lazos_grandes on LAZOS_SHEET_STYLES, lazitos on their styles (front, side, back); close-up of the female
+    coletas with both, hair tinted BRAID_SHEET_TINT, 3/4 front."""
+    rows = ["adornos/adorno_lazos_grandes_%s+pelo_%s" % (st, st) for st in LAZOS_SHEET_STYLES]
+    rows += ["adornos/adorno_lazitos_%s+pelo_%s" % (st, st) for st in LAZITOS_ON]
+    sheet(rows, "vroid_lazos.png", LAZOS_SHEET_VIEWS, 0.85, 0.42, (260, 260))
+    sheet(["adornos/adorno_lazos_grandes_coletas+adornos/adorno_lazitos_coletas+pelo_coletas"], "vroid_lazos_cerca.png",
+          ((LAZOS_CLOSE_DEG, "tres cuartos"),), 0.93, 0.2, (480, 480), sexes=("f",), tint=BRAID_SHEET_TINT)
+
+
 def main():
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     long_only = "largos" in args
     acc_only = "adornos" in args
+    if "lazos" in args:
+        if "sheet" not in args:
+            build_lazos()
+        lazos_sheets()
+        return
     if "trenzas" in args:
         if "sheet" not in args:
             build(list(BRAIDED))
