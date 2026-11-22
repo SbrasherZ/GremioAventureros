@@ -1,5 +1,7 @@
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace AdventurersGuild.Core.Tests
 {
@@ -113,6 +115,45 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(new ScreenResolutionOption(2560, 1440), unique[0]);
             Assert.AreEqual(new ScreenResolutionOption(1920, 1080), unique[1]);
             Assert.AreEqual(new ScreenResolutionOption(1280, 720), unique[2]);
+        }
+
+        [Test]
+        public void QualityLevels_WhenPresent_HaveExpectedNamesAndAdditionalLightShadows()
+        {
+            string[] names = QualitySettings.names;
+            int lowIndex = GraphicsApplier.FindQualityLevelIndex(names, GameSettings.QualityLevelNameLow);
+            int mediumIndex = GraphicsApplier.FindQualityLevelIndex(names, GameSettings.QualityLevelNameMedium);
+            int highIndex = GraphicsApplier.FindQualityLevelIndex(names, GameSettings.QualityLevelNameHigh);
+
+            if (lowIndex < 0 && mediumIndex < 0 && highIndex < 0)
+            {
+                Assert.Ignore("Quality levels Bajo/Medio/Alto have not been created yet (run Gremio/Crear niveles de gráficos).");
+                return;
+            }
+
+            CollectionAssert.AreEqual(
+                new[]
+                {
+                    GameSettings.QualityLevelNameLow,
+                    GameSettings.QualityLevelNameMedium,
+                    GameSettings.QualityLevelNameHigh,
+                },
+                names);
+
+            RenderPipelineAsset lowPipeline = QualitySettings.GetRenderPipelineAssetAt(lowIndex);
+            RenderPipelineAsset highPipeline = QualitySettings.GetRenderPipelineAssetAt(highIndex);
+            Assert.IsNotNull(lowPipeline, "Bajo quality level must reference a render pipeline asset.");
+            Assert.IsNotNull(highPipeline, "Alto quality level must reference a render pipeline asset.");
+
+            var lowSo = new SerializedObject(lowPipeline);
+            SerializedProperty lowAdditionalShadows = lowSo.FindProperty("m_AdditionalLightShadowsSupported");
+            Assert.IsNotNull(lowAdditionalShadows, "Bajo RP asset must expose m_AdditionalLightShadowsSupported.");
+            Assert.IsFalse(lowAdditionalShadows.boolValue, "Bajo must have additional-light shadows disabled.");
+
+            var highSo = new SerializedObject(highPipeline);
+            SerializedProperty highAdditionalShadows = highSo.FindProperty("m_AdditionalLightShadowsSupported");
+            Assert.IsNotNull(highAdditionalShadows, "Alto RP asset must expose m_AdditionalLightShadowsSupported.");
+            Assert.IsTrue(highAdditionalShadows.boolValue, "Alto must have additional-light shadows enabled.");
         }
     }
 }

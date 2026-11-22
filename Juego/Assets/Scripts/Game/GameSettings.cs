@@ -218,6 +218,11 @@ public static class GameSettings
     public const FullScreenMode DefaultDisplayMode = FullScreenMode.FullScreenWindow;
     public const bool DefaultVSync = true;
 
+    // Unity ProjectSettings Quality Level names created by Gremio/Crear niveles de gráficos.
+    public const string QualityLevelNameLow = "Bajo";
+    public const string QualityLevelNameMedium = "Medio";
+    public const string QualityLevelNameHigh = "Alto";
+
     public static readonly GraphicsPreset LowPreset = new GraphicsPreset(
         sunShadow: SunShadowQuality.Low,
         shadowDistance: ShadowDistanceLow,
@@ -278,6 +283,35 @@ public static class GameSettings
         GraphicsLevel.High => HighPreset,
         _ => MediumPreset,
     };
+
+    /// <summary>
+    /// Returns the Unity Quality Level name matching a built-in preset, or null for <see cref="GraphicsLevel.Custom"/>.
+    /// </summary>
+    public static string QualityLevelNameFor(GraphicsLevel level) => level switch
+    {
+        GraphicsLevel.Low => QualityLevelNameLow,
+        GraphicsLevel.Medium => QualityLevelNameMedium,
+        GraphicsLevel.High => QualityLevelNameHigh,
+        _ => null,
+    };
+
+    /// <summary>
+    /// Resolves the Unity Quality Level name ("Bajo", "Medio" or "Alto") backing the given level and options.
+    /// </summary>
+    public static string ResolveQualityLevelName(GraphicsLevel level, GraphicsPreset values)
+    {
+        string direct = QualityLevelNameFor(level);
+        if (direct != null) return direct;
+
+        // Custom: pick the base level whose renderer and RP asset support the requested SSAO tier, soft shadows and point-light shadows.
+        if (values.Ssao == SsaoQuality.High) return QualityLevelNameHigh;
+        if (values.Ssao == SsaoQuality.Low) return QualityLevelNameMedium;
+        if (values.SoftShadows && values.PointLightShadows == PointLightShadowMode.AllNear) return QualityLevelNameHigh;
+        if (values.SoftShadows || values.PointLightShadows != PointLightShadowMode.Off) return QualityLevelNameMedium;
+        return QualityLevelNameLow;
+    }
+
+    public static string TargetQualityLevelName => ResolveQualityLevelName(GraphicsLevel, CurrentGraphicsSnapshot());
 
     /// <summary>
     /// Returns the preset matching the supplied values, or <see cref="GraphicsLevel.Custom"/> if none matches.
@@ -712,11 +746,15 @@ public static class GameSettings
     }
 
     /// <summary>
-    /// Applies all persisted audio, screen and graphics settings to Unity, keeping batch test runs untouched.
+    /// Applies all persisted audio, screen and graphics settings to Unity, keeping batch test runs pinned to Alto.
     /// </summary>
     public static void Apply()
     {
-        if (Application.isBatchMode) return;
+        if (Application.isBatchMode)
+        {
+            GraphicsApplier.EnsureBatchModeQualityLevel();
+            return;
+        }
         AudioListener.volume = Volume;
         ApplyScreen(userInitiated: false);
         ApplyGraphics();
@@ -724,7 +762,11 @@ public static class GameSettings
 
     static void ApplyGraphics()
     {
-        if (Application.isBatchMode) return;
+        if (Application.isBatchMode)
+        {
+            GraphicsApplier.EnsureBatchModeQualityLevel();
+            return;
+        }
         GraphicsApplier.ApplyAll();
         Changed?.Invoke();
     }

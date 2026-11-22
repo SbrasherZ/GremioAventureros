@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -7,8 +8,9 @@ using UnityEditor;
 #endif
 
 /// <summary>
-/// Applies PC graphics and camera settings to a runtime clone of the URP asset, renderer features,
-/// a runtime post-processing Volume, and active scene actors without mutating shared project assets.
+/// Switches Unity Quality Levels by name, applies PC graphics and camera settings to a runtime clone
+/// of the active level's URP asset, toggles renderer features, drives a runtime post-processing Volume,
+/// and refreshes active scene actors without mutating shared project assets.
 /// </summary>
 public static class GraphicsApplier
 {
@@ -20,6 +22,10 @@ public static class GraphicsApplier
     const float VignetteSmoothness = 0.25f;
     const float ColorGradingContrast = 6f;
     const float ColorGradingSaturation = 8f;
+
+    static int savedInitialQualityLevel = -1;
+    static int runtimeAssetQualityLevel = -1;
+    static bool missingQualityLevelLogged;
 
     static RenderPipelineAsset savedQualityPipeline;
     static bool savedQualityPipelineCaptured;
@@ -43,6 +49,9 @@ public static class GraphicsApplier
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
     {
+        savedInitialQualityLevel = -1;
+        runtimeAssetQualityLevel = -1;
+        missingQualityLevelLogged = false;
         savedQualityPipeline = null;
         savedQualityPipelineCaptured = false;
         runtimeUrpAsset = null;
@@ -53,6 +62,42 @@ public static class GraphicsApplier
         runtimeVignette = null;
         runtimeColorAdjustments = null;
         guildCamera = null;
+    }
+
+    /// <summary>
+    /// Searches a quality-level name table for <paramref name="targetName"/> and returns its index, or -1 if absent.
+    /// </summary>
+    public static int FindQualityLevelIndex(string[] levelNames, string targetName)
+    {
+        if (levelNames == null || string.IsNullOrEmpty(targetName)) return -1;
+        for (int i = 0; i < levelNames.Length; i++)
+        {
+            if (string.Equals(levelNames[i], targetName, StringComparison.Ordinal))
+                return i;
+        }
+        return -1;
+    }
+
+    public static int FindQualityLevelIndex(string targetName) =>
+        FindQualityLevelIndex(QualitySettings.names, targetName);
+
+    /// <summary>
+    /// Pins batch-mode runs (automated tests) to the Alto quality level when present so measurements stay comparable.
+    /// </summary>
+    public static void EnsureBatchModeQualityLevel()
+    {
+        int highIndex = FindQualityLevelIndex(GameSettings.QualityLevelNameHigh);
+        if (highIndex < 0)
+        {
+            LogMissingQualityLevelOnce(GameSettings.QualityLevelNameHigh);
+            return;
+        }
+
+        if (QualitySettings.GetQualityLevel() != highIndex)
+        {
+            CaptureInitialQualityLevel();
+            QualitySettings.SetQualityLevel(highIndex, applyExpensiveChanges: true);
+        }
     }
 
     public static void SetGuildCamera(Camera cam)
@@ -78,8 +123,13 @@ public static class GraphicsApplier
 
     public static void ApplyAll()
     {
-        if (Application.isBatchMode) return;
+        if (Application.isBatchMode)
+        {
+            EnsureBatchModeQualityLevel();
+            return;
+        }
 
+        ApplyQualityLevel(GameSettings.TargetQualityLevelName);
         EnsureRuntimeUrpAsset();
         if (runtimeUrpAsset != null)
         {
@@ -92,9 +142,50 @@ public static class GraphicsApplier
         RefreshSceneDetails();
     }
 
+    static void ApplyQualityLevel(string targetLevelName)
+    {
+        int targetIndex = FindQualityLevelIndex(targetLevelName);
+        if (targetIndex < 0)
+        {
+            LogMissingQualityLevelOnce(targetLevelName);
+            return;
+        }
+
+        if (QualitySettings.GetQualityLevel() == targetIndex)
+            return;
+
+        ReleaseRuntimeUrpAsset();
+        CaptureInitialQualityLevel();
+        QualitySettings.SetQualityLevel(targetIndex, applyExpensiveChanges: true);
+        // SetQualityLevel resets vSyncCount to the quality level's default (0); restore the player's VSync preference.
+        QualitySettings.vSyncCount = GameSettings.VSync ? 1 : 0;
+    }
+
+    static void CaptureInitialQualityLevel()
+    {
+        if (savedInitialQualityLevel >= 0) return;
+        savedInitialQualityLevel = QualitySettings.GetQualityLevel();
+        RegisterCleanupHook();
+    }
+
+    static void LogMissingQualityLevelOnce(string targetLevelName)
+    {
+        if (missingQualityLevelLogged) return;
+        missingQualityLevelLogged = true;
+        Debug.LogWarning(
+            $"GraphicsApplier: Unity Quality Level '{targetLevelName}' does not exist yet. "
+            + "Falling back to the active render pipeline asset (run Gremio/Crear niveles de gráficos in the editor).");
+    }
+
     static void EnsureRuntimeUrpAsset()
     {
-        if (runtimeUrpAsset != null) return;
+        int activeLevel = QualitySettings.GetQualityLevel();
+        if (runtimeUrpAsset != null)
+        {
+            if (runtimeAssetQualityLevel == activeLevel)
+                return;
+            ReleaseRuntimeUrpAsset();
+        }
 
         var current = (QualitySettings.renderPipeline ?? GraphicsSettings.defaultRenderPipeline) as UniversalRenderPipelineAsset;
         if (current == null) return;
@@ -105,12 +196,34 @@ public static class GraphicsApplier
             savedQualityPipelineCaptured = true;
         }
 
-        runtimeUrpAsset = Object.Instantiate(current);
+        runtimeAssetQualityLevel = activeLevel;
+        runtimeUrpAsset = UnityEngine.Object.Instantiate(current);
         runtimeUrpAsset.name = current.name + " (Runtime)";
         runtimeUrpAsset.hideFlags = HideFlags.DontSave;
         QualitySettings.renderPipeline = runtimeUrpAsset;
 
         RegisterCleanupHook();
+    }
+
+    static void ReleaseRuntimeUrpAsset()
+    {
+        if (savedQualityPipelineCaptured)
+        {
+            QualitySettings.renderPipeline = savedQualityPipeline;
+            savedQualityPipeline = null;
+            savedQualityPipelineCaptured = false;
+        }
+
+        if (runtimeUrpAsset != null)
+        {
+            if (Application.isPlaying)
+                UnityEngine.Object.Destroy(runtimeUrpAsset);
+            else
+                UnityEngine.Object.DestroyImmediate(runtimeUrpAsset);
+            runtimeUrpAsset = null;
+        }
+
+        runtimeAssetQualityLevel = -1;
     }
 
     static void ApplyUrpAssetSettings(UniversalRenderPipelineAsset asset)
@@ -127,8 +240,8 @@ public static class GraphicsApplier
 
     static void ApplySsaoFeature(UniversalRenderPipelineAsset asset)
     {
-        // Note: ScreenSpaceAmbientOcclusion.SetActive toggles SSAO on/off at runtime.
-        // Low vs High SSAO internal quality (sample count/downsample/blur) is internal in URP and requires separate renderer assets.
+        // SSAO Low vs High internal quality (sample count, downsample, blur) comes from each quality level's renderer asset;
+        // SetActive keeps the runtime on/off override working across all levels.
         bool wantSsao = GameSettings.Ssao != SsaoQuality.Off;
         var rendererList = asset.rendererDataList;
         for (int i = 0; i < rendererList.Length; i++)
@@ -157,7 +270,7 @@ public static class GraphicsApplier
         {
             runtimeVolumeObject = new GameObject("GraphicsPostProcessVolume");
             runtimeVolumeObject.hideFlags = HideFlags.DontSave;
-            Object.DontDestroyOnLoad(runtimeVolumeObject);
+            UnityEngine.Object.DontDestroyOnLoad(runtimeVolumeObject);
 
             var volume = runtimeVolumeObject.AddComponent<Volume>();
             volume.isGlobal = true;
@@ -205,7 +318,7 @@ public static class GraphicsApplier
         if (!Application.isPlaying) return;
 
         AdventurerNpc.RefreshAllDistances();
-        var figures = Object.FindObjectsByType<AdventurerFigure>();
+        var figures = UnityEngine.Object.FindObjectsByType<AdventurerFigure>();
         for (int i = 0; i < figures.Length; i++)
             figures[i].RefreshClothSetting();
     }
@@ -237,6 +350,12 @@ public static class GraphicsApplier
 
         if (savedQualityPipelineCaptured)
         {
+            if (runtimeAssetQualityLevel >= 0
+                && runtimeAssetQualityLevel < QualitySettings.names.Length
+                && QualitySettings.GetQualityLevel() != runtimeAssetQualityLevel)
+            {
+                QualitySettings.SetQualityLevel(runtimeAssetQualityLevel, applyExpensiveChanges: false);
+            }
             QualitySettings.renderPipeline = savedQualityPipeline;
             savedQualityPipeline = null;
             savedQualityPipelineCaptured = false;
@@ -244,19 +363,26 @@ public static class GraphicsApplier
 
         if (runtimeUrpAsset != null)
         {
-            Object.DestroyImmediate(runtimeUrpAsset);
+            UnityEngine.Object.DestroyImmediate(runtimeUrpAsset);
             runtimeUrpAsset = null;
+        }
+        runtimeAssetQualityLevel = -1;
+
+        if (savedInitialQualityLevel >= 0 && savedInitialQualityLevel < QualitySettings.names.Length)
+        {
+            QualitySettings.SetQualityLevel(savedInitialQualityLevel, applyExpensiveChanges: true);
+            savedInitialQualityLevel = -1;
         }
 
         if (runtimeVolumeProfile != null)
         {
-            Object.DestroyImmediate(runtimeVolumeProfile);
+            UnityEngine.Object.DestroyImmediate(runtimeVolumeProfile);
             runtimeVolumeProfile = null;
         }
 
         if (runtimeVolumeObject != null)
         {
-            Object.DestroyImmediate(runtimeVolumeObject);
+            UnityEngine.Object.DestroyImmediate(runtimeVolumeObject);
             runtimeVolumeObject = null;
         }
 
@@ -264,6 +390,7 @@ public static class GraphicsApplier
         runtimeVignette = null;
         runtimeColorAdjustments = null;
         guildCamera = null;
+        missingQualityLevelLogged = false;
     }
 #endif
 }
