@@ -246,6 +246,14 @@ namespace AdventurersGuild.Core
             return Run(party, m, SuccessChance(party, m), rng);
         }
 
+        public static double DefeatDeathChance(bool usedAntidote, bool blessed)
+        {
+            double chance = DeathChance;
+            if (usedAntidote) chance *= AntidoteDeathFactor;
+            if (blessed) chance *= TempleBlessDeathFactor;
+            return chance;
+        }
+
         // Traits and relationships nudge the chance by at most TraitSuccessCap; the random draws are the same as without them.
         Outcome Run(IReadOnlyList<Adventurer> party, Mission m, double baseChance, Random rng)
         {
@@ -255,6 +263,7 @@ namespace AdventurersGuild.Core
                 // Personal forest trips have a fixed encounter chance and never pay, award reputation/deeds, or injure/kill.
                 o.Chance = baseChance;
                 o.Result = rng.NextDouble() < o.Chance ? MissionResult.Success : MissionResult.Failure;
+                foreach (var a in party) if (a != null) a.Blessed = false;
                 return o;
             }
             if (m.IsDungeon)
@@ -282,13 +291,13 @@ namespace AdventurersGuild.Core
             if (m.IsDungeon && o.Defeated.Count > 0)
                 foreach (var a in o.Defeated)
                 {
-                    double deathChance = DeathChance;
-                    if (a.Antidotes > 0)
+                    bool usedAntidote = a.Antidotes > 0;
+                    if (usedAntidote)
                     {
                         a.Antidotes--;
                         o.AntidotesUsed++;
-                        deathChance *= AntidoteDeathFactor;
                     }
+                    double deathChance = DefeatDeathChance(usedAntidote, a.Blessed);
                     if (rng.NextDouble() < deathChance)
                     {
                         o.Dead.Add(a);
@@ -299,6 +308,7 @@ namespace AdventurersGuild.Core
                         a.Memories.Add(MemoryKind.NearDeath, CompanionName(a, party), m.Name, Day, Feeling.Fear, MemoryWeights.NearDeath);
                     }
                 }
+            foreach (var a in party) if (a != null) a.Blessed = false;
             return o;
         }
 
@@ -314,7 +324,11 @@ namespace AdventurersGuild.Core
             var party = outing.Party;
             var m = outing.Mission;
             var o = new Outcome();
-            foreach (var a in party) Finished(a);
+            foreach (var a in party)
+            {
+                Finished(a);
+                if (a != null) a.Blessed = false;
+            }
 
             bool IsFallen(Adventurer a)
             {

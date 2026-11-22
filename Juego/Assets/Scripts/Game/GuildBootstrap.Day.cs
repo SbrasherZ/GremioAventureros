@@ -67,7 +67,10 @@ public partial class GuildBootstrap
             LogBuilt();
             foreach (var site in dawn.SitesBuilt)
             {
-                Log($"Terminó la obra: {SiteKindName(site.Kind)} en el solar {site.SiteId + 1}", LogTab.Town);
+                string label = site.Kind == GuildSiteKind.Fair && site.Level > 1
+                    ? $"{SiteKindName(site.Kind)} (nivel {site.Level})"
+                    : SiteKindName(site.Kind);
+                Log($"Terminó la obra: {label} en el solar {site.SiteId + 1}", LogTab.Town);
                 townMapDirty = true;
             }
             SyncReceptionistWindows();

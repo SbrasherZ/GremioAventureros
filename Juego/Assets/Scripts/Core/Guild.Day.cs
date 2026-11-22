@@ -113,7 +113,8 @@ namespace AdventurersGuild.Core
         Dawn StartDay(Random rng, Func<Rank, bool, bool, string> name, Mission keep, Func<string, string> gatherName)
         {
             var dawn = new Dawn { Day = ++Day, NewSeason = CalendarRules.DayOfMonth(Day) == 1 };
-            ResourceIncomeToday = TownIncomeToday = ShopIncomeToday = PaidForResourcesToday = WeaponsToMerchantToday = WeaponMerchantPaidToday = ResourcesToMerchantToday = ResourceMerchantPaidToday = WeaponsSoldToday = WeaponSalesToday = SaleTaxToday = 0;
+            ResourceIncomeToday = TownIncomeToday = ShopIncomeToday = PaidForResourcesToday = WeaponsToMerchantToday = WeaponMerchantPaidToday = ResourcesToMerchantToday = ResourceMerchantPaidToday = WeaponsSoldToday = WeaponSalesToday = SaleTaxToday = FairSoldToday = FairPaidToday = FairRentToday = 0;
+            fairRentersToday.Clear();
             if (Day > 1)
                 PayShopkeeper(dawn);
             ExpireReceptionists();

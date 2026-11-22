@@ -47,6 +47,8 @@ public static class GuildSiteModels
     public const float FairStallFrontRowZ = 1.70f;
     public const float FairStallBackRowZ = -2.00f;
     public const float FairStallWidth = 2.50f;
+    public const float FairStallGapX = 0.50f;
+    public const float FairStallStepX = FairStallWidth + FairStallGapX;
     public const float FairStallDepth = 1.50f;
     public const float FairStallPostSize = 0.10f;
     public const float FairStallFrontHeight = 2.05f;
@@ -59,11 +61,62 @@ public static class GuildSiteModels
     public const int FairAwningStripeCount = 7;
     public const float FairPoleOffsetX = 3.85f;
     public const float FairPoleZ = 3.75f;
+    public const float FairLevel2PoleOffsetX = 4.25f;
+    public const float FairLevel2PoleZ = 3.85f;
+    public const float FairLevel2BackClusterZ = -3.95f;
+    public const float FairLevel3FrontRowZ = 2.65f;
+    public const float FairLevel3MidRowZ = -0.15f;
+    public const float FairLevel3BackRowZ = -3.00f;
+    public const float FairLevel3MidOffsetX = 3.20f;
+    public const float FairLevel3PoleOffsetX = 4.25f;
+    public const float FairLevel3PoleZ = 4.35f;
+    public const float FairLevel3BackClusterZ = -4.55f;
+    public const float FairCentralAwningWidth = 2.50f;
+    public const float FairCentralAwningDepth = 1.40f;
+    public const float FairCentralAwningEaveY = 2.58f;
+    public const float FairCentralAwningRidgeY = 3.05f;
+    public const float FairCentralAwningPostSize = 0.11f;
+    public const int FairCentralAwningPennantCount = 7;
+    public const float FairUpgradeWorkZ = 4.20f;
+    public const float FairUpgradeWorkerOffsetX = 1.05f;
     public const float FairPoleHeight = 3.45f;
     public const float FairPoleRadius = 0.055f;
     public const int FairPennantCount = 11;
     public const float FairPennantWidth = 0.24f;
     public const float FairPennantHeight = 0.34f;
+    public const float FairKeeperOffsetZ = -0.25f;
+    public static Vector3 FairUpgradeWorkCenter => new Vector3(0f, 0f, FairUpgradeWorkZ);
+
+    public static Vector2[] FairStallCenters(int level) => level switch
+    {
+        <= 1 => new[]
+        {
+            new Vector2(-FairStallOffsetX, FairStallFrontRowZ),
+            new Vector2( FairStallOffsetX, FairStallFrontRowZ),
+            new Vector2(-FairStallOffsetX, FairStallBackRowZ),
+            new Vector2( FairStallOffsetX, FairStallBackRowZ),
+        },
+        2 => new[]
+        {
+            new Vector2(-FairStallStepX, FairStallFrontRowZ),
+            new Vector2( 0f,             FairStallFrontRowZ),
+            new Vector2( FairStallStepX, FairStallFrontRowZ),
+            new Vector2(-FairStallStepX, FairStallBackRowZ),
+            new Vector2( 0f,             FairStallBackRowZ),
+            new Vector2( FairStallStepX, FairStallBackRowZ),
+        },
+        _ => new[]
+        {
+            new Vector2(-FairStallStepX,       FairLevel3FrontRowZ),
+            new Vector2( 0f,                   FairLevel3FrontRowZ),
+            new Vector2( FairStallStepX,       FairLevel3FrontRowZ),
+            new Vector2(-FairLevel3MidOffsetX, FairLevel3MidRowZ),
+            new Vector2( FairLevel3MidOffsetX, FairLevel3MidRowZ),
+            new Vector2(-FairStallStepX,       FairLevel3BackRowZ),
+            new Vector2( 0f,                   FairLevel3BackRowZ),
+            new Vector2( FairStallStepX,       FairLevel3BackRowZ),
+        },
+    };
 
     // TrainingGround constants
     public const float TrainingFloorSize = 10.0f;
@@ -177,7 +230,7 @@ public static class GuildSiteModels
         };
     }
 
-    public static GameObject Build(GuildSiteKind kind, bool underConstruction, FurnitureStyle style, int seed)
+    public static GameObject Build(GuildSiteKind kind, bool underConstruction, FurnitureStyle style, int seed, int level = 1, bool upgrading = false)
     {
         style ??= FurnitureStyle.FromSeed(seed);
         var k = new FurnitureKit(seed, style);
@@ -196,7 +249,7 @@ public static class GuildSiteModels
                     BuildPark(k, colliders);
                     break;
                 case GuildSiteKind.Fair:
-                    BuildFair(k, colliders);
+                    BuildFair(k, colliders, level, upgrading);
                     break;
                 case GuildSiteKind.TrainingGround:
                     BuildTrainingGround(k, colliders);
@@ -371,13 +424,13 @@ public static class GuildSiteModels
 
     // ---------- 2. Fair ----------
 
-    static void BuildFair(FurnitureKit k, List<(Vector3 center, Vector3 size)> colliders)
+    static void BuildFair(FurnitureKit k, List<(Vector3 center, Vector3 size)> colliders, int level, bool upgrading)
     {
         var s = k.S;
         var linen = Furniture.Tinted(LinenColor, Furniture.Weave, 0.35f, 0.05f);
         var rope = Furniture.Plain(LinenColor);
 
-        // Pick 4 distinct cloth colors by seed.
+        // Shuffle cloth palette by seed so adjacent stalls use distinct colors.
         var colorOrder = new List<int>(FairClothColors.Length);
         for (int i = 0; i < FairClothColors.Length; i++) colorOrder.Add(i);
         for (int i = colorOrder.Count - 1; i > 0; i--)
@@ -386,41 +439,55 @@ public static class GuildSiteModels
             (colorOrder[i], colorOrder[j]) = (colorOrder[j], colorOrder[i]);
         }
 
-        (float x, float z)[] stallCenters =
+        Vector2[] centers = FairStallCenters(level);
+        for (int i = 0; i < centers.Length; i++)
         {
-            (-FairStallOffsetX, FairStallFrontRowZ),
-            ( FairStallOffsetX, FairStallFrontRowZ),
-            (-FairStallOffsetX, FairStallBackRowZ),
-            ( FairStallOffsetX, FairStallBackRowZ),
-        };
-
-        for (int i = 0; i < FairStallCount; i++)
-        {
-            var cloth = Furniture.Tinted(FairClothColors[colorOrder[i]], Furniture.Weave, 0.4f, 0.05f);
-            Vector3 at = new Vector3(stallCenters[i].x, 0f, stallCenters[i].z);
+            var cloth = Furniture.Tinted(FairClothColors[colorOrder[i % colorOrder.Count]], Furniture.Weave, 0.4f, 0.05f);
+            Vector3 at = new Vector3(centers[i].x, 0f, centers[i].y);
             FairStall(k, at, cloth, linen);
             colliders.Add((at + new Vector3(0f, FairStallBackHeight * 0.5f, 0f),
                 new Vector3(FairStallWidth, FairStallBackHeight, FairStallDepth)));
         }
 
-        // Crates and barrels around the stalls.
-        Crate(k, new Vector3(-4.15f, 0f, -0.10f), 14f, 0.72f, 0.62f, 0.68f);
-        Crate(k, new Vector3(-4.15f, 0.62f, -0.10f), -8f, 0.50f, 0.44f, 0.48f);
-        Barrel(k, new Vector3(-4.20f, 0f, 0.72f), 0.84f, 0.30f);
-        colliders.Add((new Vector3(-4.18f, 0.55f, 0.26f), new Vector3(0.85f, 1.10f, 1.60f)));
+        // Crates and barrels positioned clear of the stalls for each level.
+        if (level <= 1)
+        {
+            Crate(k, new Vector3(-4.15f, 0f, -0.10f), 14f, 0.72f, 0.62f, 0.68f);
+            Crate(k, new Vector3(-4.15f, 0.62f, -0.10f), -8f, 0.50f, 0.44f, 0.48f);
+            Barrel(k, new Vector3(-4.20f, 0f, 0.72f), 0.84f, 0.30f);
+            colliders.Add((new Vector3(-4.18f, 0.55f, 0.26f), new Vector3(0.85f, 1.10f, 1.60f)));
 
-        Barrel(k, new Vector3(4.18f, 0f, -0.45f), 0.86f, 0.31f);
-        Crate(k, new Vector3(4.15f, 0f, 0.35f), -12f, 0.70f, 0.58f, 0.66f);
-        colliders.Add((new Vector3(4.16f, 0.45f, -0.05f), new Vector3(0.85f, 0.90f, 1.55f)));
+            Barrel(k, new Vector3(4.18f, 0f, -0.45f), 0.86f, 0.31f);
+            Crate(k, new Vector3(4.15f, 0f, 0.35f), -12f, 0.70f, 0.58f, 0.66f);
+            colliders.Add((new Vector3(4.16f, 0.45f, -0.05f), new Vector3(0.85f, 0.90f, 1.55f)));
 
-        Barrel(k, new Vector3(-0.48f, 0f, -3.75f), 0.88f, 0.32f);
-        Barrel(k, new Vector3(0.22f, 0f, -3.82f), 0.80f, 0.28f);
-        Crate(k, new Vector3(0.92f, 0f, -3.72f), 18f, 0.66f, 0.56f, 0.62f);
-        colliders.Add((new Vector3(0.22f, 0.45f, -3.76f), new Vector3(2.10f, 0.90f, 0.85f)));
+            Barrel(k, new Vector3(-0.48f, 0f, -3.75f), 0.88f, 0.32f);
+            Barrel(k, new Vector3(0.22f, 0f, -3.82f), 0.80f, 0.28f);
+            Crate(k, new Vector3(0.92f, 0f, -3.72f), 18f, 0.66f, 0.56f, 0.62f);
+            colliders.Add((new Vector3(0.22f, 0.45f, -3.76f), new Vector3(2.10f, 0.90f, 0.85f)));
+        }
+        else
+        {
+            float backZ = level == 2 ? FairLevel2BackClusterZ : FairLevel3BackClusterZ;
+            Crate(k, new Vector3(-3.35f, 0f, backZ), 12f, 0.70f, 0.58f, 0.64f);
+            Crate(k, new Vector3(-3.35f, 0.58f, backZ), -8f, 0.48f, 0.42f, 0.46f);
+            Barrel(k, new Vector3(-2.55f, 0f, backZ - 0.04f), 0.84f, 0.30f);
+            colliders.Add((new Vector3(-2.95f, 0.52f, backZ), new Vector3(1.55f, 1.04f, 0.85f)));
+
+            Barrel(k, new Vector3(-0.42f, 0f, backZ), 0.86f, 0.31f);
+            Barrel(k, new Vector3(0.26f, 0f, backZ - 0.05f), 0.78f, 0.28f);
+            colliders.Add((new Vector3(-0.08f, 0.45f, backZ), new Vector3(1.35f, 0.90f, 0.80f)));
+
+            Crate(k, new Vector3(2.65f, 0f, backZ + 0.02f), -14f, 0.68f, 0.56f, 0.62f);
+            Barrel(k, new Vector3(3.45f, 0f, backZ - 0.02f), 0.86f, 0.31f);
+            colliders.Add((new Vector3(3.05f, 0.45f, backZ), new Vector3(1.50f, 0.90f, 0.85f)));
+        }
 
         // String of small pennants between two poles near the entrance.
-        Vector3 leftPole = new Vector3(-FairPoleOffsetX, 0f, FairPoleZ);
-        Vector3 rightPole = new Vector3(FairPoleOffsetX, 0f, FairPoleZ);
+        float poleX = level <= 1 ? FairPoleOffsetX : level == 2 ? FairLevel2PoleOffsetX : FairLevel3PoleOffsetX;
+        float poleZ = level <= 1 ? FairPoleZ : level == 2 ? FairLevel2PoleZ : FairLevel3PoleZ;
+        Vector3 leftPole = new Vector3(-poleX, 0f, poleZ);
+        Vector3 rightPole = new Vector3(poleX, 0f, poleZ);
         foreach (var pole in new[] { leftPole, rightPole })
         {
             k.Box(s.Stone, pole + new Vector3(0f, 0.08f, 0f), new Vector3(0.28f, 0.16f, 0.28f));
@@ -443,9 +510,74 @@ public static class GuildSiteModels
         {
             float t = (i + 1f) / (FairPennantCount + 1f);
             Vector3 p = Vector3.Lerp(ropeStart, ropeEnd, t);
-            var flagCloth = Furniture.Tinted(FairClothColors[colorOrder[i % FairStallCount]], Furniture.Weave, 0.4f, 0.05f);
+            var flagCloth = Furniture.Tinted(FairClothColors[colorOrder[i % colorOrder.Count]], Furniture.Weave, 0.4f, 0.05f);
             k.Shape(flagCloth, pennantMesh, p + new Vector3(0f, -0.02f, 0f));
         }
+
+        if (level >= 3)
+            FairCentralAwning(k, colliders, colorOrder, linen, pennantMesh);
+
+        if (upgrading)
+            PlankPile(k, colliders, FairUpgradeWorkCenter, 4f, 0.85f);
+    }
+
+    static void FairCentralAwning(FurnitureKit k, List<(Vector3 center, Vector3 size)> colliders,
+        List<int> colorOrder, Finish linen, Mesh pennantMesh)
+    {
+        var s = k.S;
+        k.Push(new Vector3(0f, 0f, FairLevel3MidRowZ), 0f);
+
+        float postX = FairCentralAwningWidth * 0.5f - 0.14f;
+        float postZ = FairCentralAwningDepth * 0.5f - 0.12f;
+        foreach (float sx in new[] { -1f, 1f })
+        {
+            foreach (float sz in new[] { -1f, 1f })
+            {
+                k.Box(s.Stone, new Vector3(sx * postX, 0.05f, sz * postZ), new Vector3(0.22f, 0.10f, 0.22f));
+                k.Box(s.DarkWood, new Vector3(sx * postX, 0.10f + (FairCentralAwningEaveY - 0.10f) * 0.5f, sz * postZ),
+                    new Vector3(FairCentralAwningPostSize, FairCentralAwningEaveY - 0.10f, FairCentralAwningPostSize));
+                colliders.Add((new Vector3(sx * postX, FairCentralAwningEaveY * 0.5f, FairLevel3MidRowZ + sz * postZ),
+                    new Vector3(0.24f, FairCentralAwningEaveY, 0.24f)));
+            }
+            k.Box(s.Wood, new Vector3(sx * postX, FairCentralAwningEaveY - 0.06f, 0f),
+                new Vector3(0.08f, 0.10f, FairCentralAwningDepth - 0.08f));
+        }
+        foreach (float sz in new[] { -1f, 1f })
+            k.Box(s.Wood, new Vector3(0f, FairCentralAwningEaveY - 0.06f, sz * postZ),
+                new Vector3(FairCentralAwningWidth - 0.08f, 0.10f, 0.08f));
+
+        float halfD = FairCentralAwningDepth * 0.5f;
+        float rise = FairCentralAwningRidgeY - FairCentralAwningEaveY;
+        float pitchDeg = Mathf.Atan2(rise, halfD) * Mathf.Rad2Deg;
+        float slopeLen = Mathf.Sqrt(halfD * halfD + rise * rise) + 0.08f;
+        float slopeMidY = (FairCentralAwningEaveY + FairCentralAwningRidgeY) * 0.5f + 0.03f;
+        float slopeMidZ = halfD * 0.5f + 0.02f;
+        float stripW = FairCentralAwningWidth / FairAwningStripeCount;
+
+        for (int i = 0; i < FairAwningStripeCount; i++)
+        {
+            float cx = -FairCentralAwningWidth * 0.5f + (i + 0.5f) * stripW;
+            Finish f = i % 2 == 0
+                ? Furniture.Tinted(FairClothColors[colorOrder[i % colorOrder.Count]], Furniture.Weave, 0.4f, 0.05f)
+                : linen;
+            foreach (float sz in new[] { -1f, 1f })
+                k.Box(f, new Vector3(cx, slopeMidY, sz * slopeMidZ),
+                    new Vector3(stripW - 0.004f, FairAwningThickness, slopeLen),
+                    new Vector3(sz * pitchDeg, 0f, 0f));
+        }
+        k.Box(s.DarkWood, new Vector3(0f, FairCentralAwningRidgeY + 0.04f, 0f),
+            new Vector3(FairCentralAwningWidth + 0.08f, 0.08f, 0.10f));
+
+        for (int i = 0; i < FairCentralAwningPennantCount; i++)
+        {
+            float t = (i + 1f) / (FairCentralAwningPennantCount + 1f);
+            float px = Mathf.Lerp(-FairCentralAwningWidth * 0.44f, FairCentralAwningWidth * 0.44f, t);
+            var flagCloth = Furniture.Tinted(FairClothColors[colorOrder[i % colorOrder.Count]], Furniture.Weave, 0.4f, 0.05f);
+            k.Shape(flagCloth, pennantMesh, new Vector3(px, FairCentralAwningEaveY - 0.02f, halfD + 0.04f));
+            k.Shape(flagCloth, pennantMesh, new Vector3(px, FairCentralAwningEaveY - 0.02f, -halfD - 0.04f));
+        }
+
+        k.Pop();
     }
 
     static void FairStall(FurnitureKit k, Vector3 at, Finish cloth, Finish stripe)
@@ -1003,23 +1135,7 @@ public static class GuildSiteModels
             new Vector3(BuildScaffoldWidth + 0.40f, BuildScaffoldHeight, BuildScaffoldDepth + 0.40f)));
 
         // Pile of planks.
-        Vector3 plankCenter = new Vector3(BuildPlankPileX, 0f, BuildPlankPileZ);
-        k.Push(plankCenter, 6f);
-        foreach (float sx in new[] { -0.55f, 0.55f })
-            k.Box(s.DarkWood, new Vector3(sx, 0.06f, 0f), new Vector3(0.10f, 0.05f, 1.08f));
-        for (int row = 0; row < 3; row++)
-        {
-            int count = 4 - row;
-            float py = 0.12f + row * 0.09f;
-            for (int i = 0; i < count; i++)
-            {
-                float pz = -(count - 1) * 0.13f + i * 0.26f;
-                k.Box(row % 2 == 0 ? s.Wood : s.Planks, new Vector3(0f, py, pz),
-                    new Vector3(1.68f, 0.07f, 0.22f));
-            }
-        }
-        k.Pop();
-        colliders.Add((plankCenter + new Vector3(0f, 0.22f, 0f), new Vector3(1.75f, 0.44f, 1.15f)));
+        PlankPile(k, colliders, new Vector3(BuildPlankPileX, 0f, BuildPlankPileZ), 6f);
 
         // Pile of stones.
         Vector3 stoneCenter = new Vector3(BuildStonePileX, 0f, BuildStonePileZ);
@@ -1040,5 +1156,26 @@ public static class GuildSiteModels
         k.Box(s.Stone, new Vector3(0f, 0.60f, 0.02f), new Vector3(0.36f, 0.20f, 0.32f), new Vector3(0f, 6f, 0f));
         k.Pop();
         colliders.Add((stoneCenter + new Vector3(0f, 0.35f, 0f), new Vector3(1.50f, 0.70f, 1.00f)));
+    }
+
+    static void PlankPile(FurnitureKit k, List<(Vector3 center, Vector3 size)> colliders, Vector3 center, float yaw, float scale = 1f)
+    {
+        var s = k.S;
+        k.Push(center, yaw);
+        foreach (float sx in new[] { -0.55f * scale, 0.55f * scale })
+            k.Box(s.DarkWood, new Vector3(sx, 0.06f, 0f), new Vector3(0.10f * scale, 0.05f, 1.08f * scale));
+        for (int row = 0; row < 3; row++)
+        {
+            int count = 4 - row;
+            float py = 0.12f + row * 0.09f;
+            for (int i = 0; i < count; i++)
+            {
+                float pz = (-(count - 1) * 0.13f + i * 0.26f) * scale;
+                k.Box(row % 2 == 0 ? s.Wood : s.Planks, new Vector3(0f, py, pz),
+                    new Vector3(1.68f * scale, 0.07f, 0.22f * scale));
+            }
+        }
+        k.Pop();
+        colliders.Add((center + new Vector3(0f, 0.22f, 0f), new Vector3(1.75f * scale, 0.44f, 1.15f * scale)));
     }
 }

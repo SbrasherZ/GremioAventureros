@@ -226,5 +226,75 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsFalse(migrated.Homes[0].ForSale);
             Assert.AreSame(migrated.Adventurers[0], migrated.Homes[0].Owner);
         }
+
+        [Test]
+        public void BlessedLowersDefeatDeathRateByTempleFactorAndClearsAfterResolvedMission()
+        {
+            Assert.AreEqual(Guild.DeathChance, Guild.DefeatDeathChance(false, false), 1e-12);
+            Assert.AreEqual(Guild.DeathChance * Guild.AntidoteDeathFactor, Guild.DefeatDeathChance(true, false), 1e-12);
+            Assert.AreEqual(Guild.DeathChance * Guild.TempleBlessDeathFactor, Guild.DefeatDeathChance(false, true), 1e-12);
+            Assert.AreEqual(Guild.DeathChance * Guild.AntidoteDeathFactor * Guild.TempleBlessDeathFactor, Guild.DefeatDeathChance(true, true), 1e-12);
+
+            var g = new Guild();
+            var rng = new Random(20261122);
+            int defeated = 0, dead = 0;
+            for (int i = 0; i < 20000 && defeated < 4000; i++)
+            {
+                var a = new Adventurer($"B{i}", Rank.F) { Blessed = true };
+                var d = new Mission("Mazmorra E", Rank.E, true, 800, 1.0);
+                var o = g.ResolveAlone(a, d, rng);
+                Assert.IsFalse(a.Blessed, "blessing clears after resolved dungeon regardless of outcome");
+                if (o.Defeated.Count > 0)
+                {
+                    defeated += o.Defeated.Count;
+                    dead += o.Dead.Count;
+                }
+            }
+
+            Assert.GreaterOrEqual(defeated, 4000, "enough defeated samples for blessed death rate");
+            double expected = Guild.DeathChance * Guild.TempleBlessDeathFactor;
+            double rate = (double)dead / defeated;
+            Assert.That(rate, Is.InRange(expected - 0.02, expected + 0.02), $"blessed death rate was {rate:P2}, expected near {expected:P2}");
+
+            // Party dungeon clears Blessed on every member.
+            var party = new[]
+            {
+                new Adventurer("P1", Rank.F) { Blessed = true },
+                new Adventurer("P2", Rank.F) { Blessed = true },
+                new Adventurer("P3", Rank.F) { Blessed = true },
+            };
+            g.Resolve(party, new Mission("Mazmorra F", Rank.F, true, 400, 1.0), new Random(1));
+            Assert.IsTrue(party.All(m => !m.Blessed), "every party member loses Blessed after a dungeon");
+
+            // Solo job clears Blessed.
+            var solo = new Adventurer("S1", Rank.F) { Blessed = true };
+            g.ResolveAlone(solo, new Mission("Encargo F", Rank.F, false, 100), new Random(2));
+            Assert.IsFalse(solo.Blessed, "solo job clears Blessed");
+
+            // Personal forest trip clears Blessed.
+            var personal = new Adventurer("T1", Rank.F) { Blessed = true };
+            g.ResolveAlone(personal, g.ForestTrip(Guild.WoodId, "Bosque"), new Random(3));
+            Assert.IsFalse(personal.Blessed, "personal mission clears Blessed");
+
+            // Ascension clears Blessed on every member.
+            var ascParty = new[]
+            {
+                new Adventurer("A1", Rank.F) { Level = Adventurer.MaxLevel(Rank.F), Blessed = true },
+                new Adventurer("A2", Rank.F) { Level = Adventurer.MaxLevel(Rank.F), Blessed = true },
+            };
+            var asc = new Mission("Ascenso F", Rank.F, true, 800, Guild.AscensionDifficulty) { IsAscension = true };
+            g.Resolve(ascParty, asc, new Random(4));
+            Assert.IsTrue(ascParty.All(m => !m.Blessed), "ascension clears Blessed on every member");
+
+            // Boss-led outing (SettleOuting) clears Blessed on both members.
+            var outParty = new[]
+            {
+                new Adventurer("O1", Rank.F) { Blessed = true },
+                new Adventurer("O2", Rank.F) { Blessed = true },
+            };
+            var outing = new Outing(new Mission("Mazmorra F", Rank.F, true, 400, 1.0), outParty, 5);
+            g.SettleOuting(outing, won: true, fallen: Array.Empty<Adventurer>(), new Random(5));
+            Assert.IsTrue(outParty.All(m => !m.Blessed), "Boss-led outing clears Blessed on every member");
+        }
     }
 }

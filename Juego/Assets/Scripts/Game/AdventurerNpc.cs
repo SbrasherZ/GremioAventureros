@@ -21,14 +21,24 @@ public class AdventurerNpc : MonoBehaviour
     public const float EscortDistance = 2.5f;
     public const float EscortCatchUpDistance = 8f;
     public const float GatherChance = 0.15f;
+    public const float TrainChance = 0.15f;
+    public const float FairTendChance = 0.5f;
+    public const float PrayChance = 0.1f;
     public const int GatherFromHour = 7, GatherToHour = 20;
-    public const int GatherMaxSize = 5, GatherMaxGroups = 4;
+    public const int FairFromHour = 8, FairToHour = 18;
+    public const int PrayFromHour = 7, PrayToHour = 20;
+    public const int GatherMaxSize = 5, GatherMaxGroups = 4, TrainMaxSize = 2;
     public const float GatherSpotSpacing = 4f, GatherRingRadius = 1.1f;
     public const float GatherLineMin = 4f, GatherLineMax = 8f;
     public const float GatherStayMin = 30f, GatherStayMax = 90f;
+    public const float FairStayMin = 60f, FairStayMax = 120f;
+    public const float PrayStayMin = 30f, PrayStayMax = 60f;
     public const float GatherParkChance = 0.5f, GatherParkRadius = 3f;
     public const int GatherParkTries = 12;
     public static float? GatherChanceOverride; // test hook
+    public static float? TrainChanceOverride; // test hook
+    public static float? FairTendChanceOverride; // test hook
+    public static float? PrayChanceOverride; // test hook
 
     const float Speed = 2.5f;
     const float RunSpeed = 7f;
@@ -90,10 +100,13 @@ public class AdventurerNpc : MonoBehaviour
     float strollPause;
     Vector3? strollFaceTarget;
     bool strollBought, justStrolled, justGathered, headingToEntrance;
+    enum GatherVenue { Plaza, Park, Training, Fair, Temple }
     sealed class GatherGroup
     {
         public Vector3 Center;
-        public bool InPark;
+        public Vector3 FaceTarget;
+        public GatherVenue Venue;
+        public bool SparResolved;
         public float BaseAngle;
         public readonly List<AdventurerNpc> Members = new List<AdventurerNpc>();
         public float LineTimer;
@@ -698,7 +711,8 @@ public class AdventurerNpc : MonoBehaviour
             : state == State.Escorting ? EscortFacingTarget()
             : state == State.Chatting && chatPartner != null ? chatPartner.transform.position
             : state == State.Strolling && strollPause > 0f ? strollFaceTarget
-            : state == State.Gathering && gatherGroup != null && !gatherWalkingOut && transform.position == target ? gatherGroup.Center
+            : state == State.Gathering && gatherGroup != null && !gatherWalkingOut && transform.position == target
+                ? (gatherGroup.Venue == GatherVenue.Fair || gatherGroup.Venue == GatherVenue.Temple ? gatherGroup.FaceTarget : gatherGroup.Center)
             : state == State.Waiting && partyWaitMode == PartyWaitMode.InSquare && transform.position == target ? partySquareCenter
             : state == State.Waiting && partyWaitMode == PartyWaitMode.Recruiting && recruitTarget != null && transform.position == target ? recruitTarget.transform.position
             : (Vector3?)null;
@@ -802,6 +816,18 @@ public class AdventurerNpc : MonoBehaviour
             {
                 bool canOutingIdle = !justStrolled && !justGathered && guild != null && !IsViewer
                     && !guild.IsPreparedForOuting(Data) && !guild.GoesToBed(this);
+                float fairChance = FairTendChanceOverride ?? FairTendChance;
+                if (canOutingIdle && CanTendFairNow()
+                    && (fairChance >= 1f || Random.value < fairChance) && TryStartFair())
+                    return;
+                float prayChance = PrayChanceOverride ?? PrayChance;
+                if (canOutingIdle && CanPrayNow()
+                    && (prayChance >= 1f || Random.value < prayChance) && TryStartTemple())
+                    return;
+                float trainChance = TrainChanceOverride ?? TrainChance;
+                if (canOutingIdle && CanTrainNow()
+                    && (trainChance >= 1f || Random.value < trainChance) && TryStartTraining())
+                    return;
                 float gatherChance = GatherChanceOverride ?? GatherChance;
                 if (canOutingIdle && CanGatherNow()
                     && (gatherChance >= 1f || Random.value < gatherChance) && TryStartGathering())
@@ -1189,6 +1215,32 @@ public class AdventurerNpc : MonoBehaviour
         return hour >= GatherFromHour && hour < GatherToHour && !IsRainOrStorm();
     }
 
+    bool CanTrainNow()
+    {
+        var g = guild?.Guild;
+        if (g == null) return false;
+        return CanGatherNow() && g.FinishedSiteCount(GuildSiteKind.TrainingGround) > 0 && g.CanTrainToday(Data);
+    }
+
+    bool CanTendFairNow()
+    {
+        var g = guild?.Guild;
+        if (g == null) return false;
+        double hour = g.Hour;
+        return hour >= FairFromHour && hour < FairToHour && !IsRainOrStorm()
+            && g.FinishedSiteCount(GuildSiteKind.Fair) > 0 && g.RentsStallToday(Data);
+    }
+
+    bool CanPrayNow()
+    {
+        var g = guild?.Guild;
+        if (g == null || Data == null) return false;
+        double hour = g.Hour;
+        return hour >= PrayFromHour && hour < PrayToHour && !IsRainOrStorm()
+            && !Data.Blessed && Data.Copper >= Guild.TempleOffering
+            && g.FinishedSiteCount(GuildSiteKind.Temple) > 0;
+    }
+
     static void PruneGatherGroups()
     {
         for (int i = gatherGroups.Count - 1; i >= 0; i--)
@@ -1199,6 +1251,126 @@ public class AdventurerNpc : MonoBehaviour
         }
     }
 
+    bool TryStartTemple()
+    {
+        var g = guild?.Guild;
+        if (g == null || Data == null || Data.Blessed || Data.Copper < Guild.TempleOffering
+            || g.FinishedSiteCount(GuildSiteKind.Temple) <= 0)
+            return false;
+        PruneGatherGroups();
+
+        var spots = guild != null ? guild.TemplePraySpotsWithFacing() : null;
+        if (spots == null || spots.Count == 0) return false;
+
+        var free = new List<(Vector3 spot, Vector3 facing)>(spots.Count);
+        for (int i = 0; i < spots.Count; i++)
+        {
+            bool taken = false;
+            for (int j = 0; j < gatherGroups.Count; j++)
+            {
+                var group = gatherGroups[j];
+                if (group.Venue == GatherVenue.Temple && FlatDistance(group.Center, spots[i].spot) < 0.25f)
+                {
+                    taken = true;
+                    break;
+                }
+            }
+            if (!taken) free.Add(spots[i]);
+        }
+        var pool = free.Count > 0 ? free : spots;
+        var pick = pool[Random.Range(0, pool.Count)];
+        var chosen = new GatherGroup
+        {
+            Center = pick.spot,
+            FaceTarget = pick.spot + pick.facing * 2f,
+            Venue = GatherVenue.Temple,
+            BaseAngle = 0f,
+            LineTimer = 0f,
+        };
+        gatherGroups.Add(chosen);
+        BeginGathering(chosen, PrayStayMin, PrayStayMax);
+        return true;
+    }
+
+    bool TryStartFair()
+    {
+        var g = guild?.Guild;
+        if (g == null || !g.RentsStallToday(Data)) return false;
+        PruneGatherGroups();
+
+        var stalls = guild != null ? guild.FairStallSpotsWithFacing() : null;
+        if (stalls == null || stalls.Count == 0) return false;
+
+        var free = new List<(Vector3 spot, Vector3 facing)>(stalls.Count);
+        for (int i = 0; i < stalls.Count; i++)
+        {
+            bool taken = false;
+            for (int j = 0; j < gatherGroups.Count; j++)
+            {
+                var group = gatherGroups[j];
+                if (group.Venue == GatherVenue.Fair && FlatDistance(group.Center, stalls[i].spot) < 0.25f)
+                {
+                    taken = true;
+                    break;
+                }
+            }
+            if (!taken) free.Add(stalls[i]);
+        }
+        if (free.Count == 0) return false;
+
+        var pick = free[Random.Range(0, free.Count)];
+        var chosen = new GatherGroup
+        {
+            Center = pick.spot,
+            FaceTarget = pick.spot + pick.facing * 2f,
+            Venue = GatherVenue.Fair,
+            BaseAngle = 0f,
+            LineTimer = 0f,
+        };
+        gatherGroups.Add(chosen);
+        BeginGathering(chosen, FairStayMin, FairStayMax);
+        return true;
+    }
+
+    bool TryStartTraining()
+    {
+        var g = guild?.Guild;
+        if (g == null || !g.CanTrainToday(Data)) return false;
+        PruneGatherGroups();
+
+        GatherGroup rivalGroup = null, openGroup = null;
+        foreach (var group in gatherGroups)
+        {
+            if (group.Venue != GatherVenue.Training || group.SparResolved || group.Members.Count != 1) continue;
+            var other = group.Members[0];
+            if (other != null && other.Data != null && g.Affinity(Data, other.Data) <= Guild.RivalAffinity)
+            {
+                rivalGroup = group;
+                break;
+            }
+            if (openGroup == null) openGroup = group;
+        }
+
+        GatherGroup chosen = rivalGroup ?? openGroup;
+        if (chosen == null)
+        {
+            var trainingCenters = guild != null ? guild.FinishedSiteCenters(GuildSiteKind.TrainingGround) : null;
+            if (trainingCenters == null || trainingCenters.Count == 0 || !TryPickParkSpot(trainingCenters, out Vector3 center))
+                return false;
+            chosen = new GatherGroup
+            {
+                Center = center,
+                Venue = GatherVenue.Training,
+                BaseAngle = Random.Range(0f, Mathf.PI * 2f),
+                LineTimer = Random.Range(GatherLineMin, GatherLineMax),
+            };
+            gatherGroups.Add(chosen);
+        }
+
+        BeginGathering(chosen);
+        return true;
+    }
+
     bool TryStartGathering()
     {
         var g = guild?.Guild;
@@ -1207,8 +1379,13 @@ public class AdventurerNpc : MonoBehaviour
 
         Adventurer partner = g.PartnerOf(Data);
         GatherGroup partnerGroup = null, friendGroup = null, openGroup = null;
+        int nonTrainingGroups = 0;
+        bool anyParkGroup = false;
         foreach (var group in gatherGroups)
         {
+            if (group.Venue == GatherVenue.Training || group.Venue == GatherVenue.Fair || group.Venue == GatherVenue.Temple) continue;
+            nonTrainingGroups++;
+            if (group.Venue == GatherVenue.Park) anyParkGroup = true;
             if (group.Members.Count >= GatherMaxSize) continue;
             bool hasRival = false, hasPartner = false, hasFriend = false;
             foreach (var member in group.Members)
@@ -1231,10 +1408,10 @@ public class AdventurerNpc : MonoBehaviour
         if (chosen == null)
         {
             int maxGroups = GatherMaxGroups + Guild.ParkGatherGroups * g.FinishedSiteCount(GuildSiteKind.Park);
-            if (gatherGroups.Count >= maxGroups) return false;
+            if (nonTrainingGroups >= maxGroups) return false;
             var parkCenters = guild != null ? guild.FinishedParkCenters() : null;
             bool hasParks = parkCenters != null && parkCenters.Count > 0;
-            bool tryParkFirst = hasParks && (Random.value < GatherParkChance || (gatherGroups.Count > 0 && !gatherGroups.Exists(grp => grp.InPark)));
+            bool tryParkFirst = hasParks && (Random.value < GatherParkChance || (nonTrainingGroups > 0 && !anyParkGroup));
             Vector3 center;
             bool inPark = false;
             if (tryParkFirst && TryPickParkSpot(parkCenters, out center))
@@ -1249,7 +1426,7 @@ public class AdventurerNpc : MonoBehaviour
             chosen = new GatherGroup
             {
                 Center = center,
-                InPark = inPark,
+                Venue = inPark ? GatherVenue.Park : GatherVenue.Plaza,
                 BaseAngle = Random.Range(0f, Mathf.PI * 2f),
                 LineTimer = Random.Range(GatherLineMin, GatherLineMax),
             };
@@ -1260,7 +1437,7 @@ public class AdventurerNpc : MonoBehaviour
         return true;
     }
 
-    void BeginGathering(GatherGroup group)
+    void BeginGathering(GatherGroup group, float stayMin = GatherStayMin, float stayMax = GatherStayMax)
     {
         CancelChat();
         ClearIdleWalk();
@@ -1271,7 +1448,7 @@ public class AdventurerNpc : MonoBehaviour
 
         gatherGroup = group;
         group.Members.Add(this);
-        gatherStayLeft = Random.Range(GatherStayMin, GatherStayMax);
+        gatherStayLeft = Random.Range(stayMin, stayMax);
         gatherWalkingOut = true;
         gatherArrived = false;
         gatherRoute.Clear();
@@ -1340,7 +1517,7 @@ public class AdventurerNpc : MonoBehaviour
                 arrivedCount++;
             }
         }
-        if (driver == this && arrivedCount >= 2)
+        if (driver == this && arrivedCount >= 2 && gatherGroup.Venue != GatherVenue.Training && gatherGroup.Venue != GatherVenue.Fair && gatherGroup.Venue != GatherVenue.Temple)
         {
             gatherGroup.LineTimer -= Time.deltaTime;
             if (gatherGroup.LineTimer <= 0f)
@@ -1353,16 +1530,47 @@ public class AdventurerNpc : MonoBehaviour
         gatherStayLeft -= Time.deltaTime;
         if (gatherStayLeft <= 0f)
         {
-            if (gatherArrived && gatherGroup.InPark && guild?.Guild != null)
+            if (gatherArrived && guild?.Guild != null)
             {
-                var others = new List<Adventurer>(gatherGroup.Members.Count);
-                for (int i = 0; i < gatherGroup.Members.Count; i++)
+                if (gatherGroup.Venue == GatherVenue.Park)
                 {
-                    var m = gatherGroup.Members[i];
-                    if (m != null && m != this && m.state == State.Gathering && m.gatherArrived && m.Data != null)
-                        others.Add(m.Data);
+                    var others = new List<Adventurer>(gatherGroup.Members.Count);
+                    for (int i = 0; i < gatherGroup.Members.Count; i++)
+                    {
+                        var m = gatherGroup.Members[i];
+                        if (m != null && m != this && m.state == State.Gathering && m.gatherArrived && m.Data != null)
+                            others.Add(m.Data);
+                    }
+                    guild.Guild.ApplyParkGathering(Data, others);
                 }
-                guild.Guild.ApplyParkGathering(Data, others);
+                else if (gatherGroup.Venue == GatherVenue.Training && !gatherGroup.SparResolved)
+                {
+                    AdventurerNpc other = null;
+                    for (int i = 0; i < gatherGroup.Members.Count; i++)
+                    {
+                        var m = gatherGroup.Members[i];
+                        if (m != null && m != this && m.state == State.Gathering && m.gatherArrived && m.Data != null)
+                        {
+                            other = m;
+                            break;
+                        }
+                    }
+                    if (other != null && guild.Guild.Affinity(Data, other.Data) <= Guild.RivalAffinity)
+                    {
+                        var sparRng = new System.Random(Random.Range(int.MinValue, int.MaxValue));
+                        var winner = guild.Guild.ResolveSpar(Data, other.Data, sparRng);
+                        gatherGroup.SparResolved = true;
+                        guild.SaySparVictory(winner == Data ? this : other);
+                    }
+                    else
+                    {
+                        guild.Guild.ApplyTraining(Data);
+                    }
+                }
+                else if (gatherGroup.Venue == GatherVenue.Temple)
+                {
+                    guild.Guild.Pray(Data);
+                }
             }
             FinishGathering();
         }
@@ -1391,7 +1599,9 @@ public class AdventurerNpc : MonoBehaviour
     }
 
     static Vector3 GatherSlotFor(GatherGroup group, AdventurerNpc member) =>
-        RingSlot(group.Center, group.BaseAngle, group.Members.IndexOf(member), group.Members.Count);
+        group.Venue == GatherVenue.Fair || group.Venue == GatherVenue.Temple
+            ? group.Center
+            : RingSlot(group.Center, group.BaseAngle, group.Members.IndexOf(member), group.Members.Count);
 
     void SpeakInGathering(GatherGroup group)
     {

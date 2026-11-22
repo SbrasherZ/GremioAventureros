@@ -98,6 +98,9 @@ namespace AdventurersGuild.Core
         public GuildSiteKind Kind;
         public bool Building;
         public double BuildStartDay;
+        public int Level;
+        public bool Upgrading;
+        public double UpgradeStartDay;
     }
 
     public class StallData
@@ -321,7 +324,8 @@ namespace AdventurersGuild.Core
         // 34: guild building sites on the esplanade (SaveData.GuildSites); older saves load none.
         // 35: guild-built homes and shops on plots (HomeData.GuildBuilt, ownerless in-progress builds and resale shops); older saves load GuildBuilt false.
         // 36: receptionist shifts (SaveData.Receptionists); older saves with ReceptionistDismissed false get one tier 0 shift from load time, true gets none.
-        public const int Version = 36;
+        // 37: guild fair levels and upgrades (GuildSiteData.Level, Upgrading, UpgradeStartDay); older saves load sites at level 1, not upgrading.
+        public const int Version = 37;
         static readonly CellRect OldReception = new CellRect(-6, -4, 6, 4);
         static readonly CellRect OldClassRoom = new CellRect(-14, -4, -6, 4);
         static readonly CellRect OldBossOffice = new CellRect(6, -4, 13, 2);
@@ -481,6 +485,9 @@ namespace AdventurersGuild.Core
                     });
                 }
             }
+            if (data.Version < 37)
+                foreach (var s in data.GuildSites ?? new List<GuildSiteData>())
+                    if (s != null) { s.Level = 1; s.Upgrading = false; s.UpgradeStartDay = 0; }
             data.Version = Version;
             return data;
         }
@@ -602,6 +609,9 @@ namespace AdventurersGuild.Core
                     Kind = s.Kind,
                     Building = s.Building,
                     BuildStartDay = s.BuildStartDay,
+                    Level = s.Level,
+                    Upgrading = s.Upgrading,
+                    UpgradeStartDay = s.UpgradeStartDay,
                 }).ToList(),
                 DungeonDanger = g.DungeonDanger.OrderBy(p => p.Key).Select(p => new DangerData { Rank = p.Key, Multiplier = p.Value }).ToList(),
                 WeatherToday = g.WeatherToday == null ? null : new WeatherData
@@ -826,12 +836,20 @@ namespace AdventurersGuild.Core
                 double buildStartDay = s.Building
                     ? (double.IsNaN(s.BuildStartDay) || double.IsInfinity(s.BuildStartDay) || s.BuildStartDay <= 0 ? g.GameDays : s.BuildStartDay)
                     : 0;
+                int level = s.Kind == GuildSiteKind.Fair ? Math.Clamp(s.Level, 1, Guild.FairMaxLevel) : 1;
+                bool upgrading = s.Kind == GuildSiteKind.Fair && !s.Building && s.Upgrading && level < Guild.FairMaxLevel;
+                double upgradeStartDay = upgrading
+                    ? (double.IsNaN(s.UpgradeStartDay) || double.IsInfinity(s.UpgradeStartDay) || s.UpgradeStartDay <= 0 ? g.GameDays : s.UpgradeStartDay)
+                    : 0;
                 g.Sites[s.SiteId] = new GuildSiteState
                 {
                     SiteId = s.SiteId,
                     Kind = s.Kind,
                     Building = s.Building,
                     BuildStartDay = buildStartDay,
+                    Level = level,
+                    Upgrading = upgrading,
+                    UpgradeStartDay = upgradeStartDay,
                 };
                 if (s.SiteId + 1 > g.SiteCount)
                     g.SetSiteCount(s.SiteId + 1);

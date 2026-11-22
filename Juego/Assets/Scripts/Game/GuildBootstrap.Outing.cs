@@ -423,6 +423,7 @@ public partial class GuildBootstrap
 
         if (ret.Abandoned)
         {
+            foreach (var a in partyOut) if (a != null) a.Blessed = false;
             AdvanceDay((float)ret.ElapsedSeconds, keep: mission);
             Log($"Salida en persona · {mission.Name} · abandonada (el contrato vuelve al tablón; se pierde el botín recogido)");
             returnTitle = $"SALIDA ABANDONADA · [{mission.Rank}] {mission.Name}";

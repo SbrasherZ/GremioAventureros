@@ -52,6 +52,8 @@ namespace AdventurersGuild.Core
         public int Bread, Water;
         public int Potions, Antidotes; // crafted consumables carried apart from the pack
         public bool BigPack;
+        // shortcut: blessing is not saved, save it if players notice.
+        public bool Blessed;
         public MemoryBook Memories = new MemoryBook();
 
         public bool IsStarving => Hunger <= 0 || Thirst <= 0;

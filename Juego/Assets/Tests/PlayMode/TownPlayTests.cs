@@ -883,6 +883,144 @@ public class TownPlayTests : GuildSceneFixture
         }
     }
 
+    [UnityTest, Timeout(120000)]
+    public IEnumerator FinishedTrainingGroundHostsTrainingGroupsNearItsCenter()
+    {
+        var guild = Game.Guild;
+        guild.Day = 1;
+        guild.DayTime = Guild.TimeAt(15);
+        guild.WeatherToday = new WeatherDay { Cover = 0, Front = false };
+        Assert.AreEqual(Weather.Clear, guild.Weather);
+
+        guild.SetSiteCount(Territory.Plan);
+        guild.Sites[0] = new GuildSiteState { SiteId = 0, Kind = GuildSiteKind.TrainingGround, Building = false };
+        Game.UpdateGuildSites();
+
+        var trainingCenters = Game.FinishedSiteCenters(GuildSiteKind.TrainingGround);
+        Assert.AreEqual(1, trainingCenters.Count, "expected one finished training ground centre");
+        Vector3 trainingCenter = trainingCenters[0];
+
+        try
+        {
+            AdventurerNpc.TrainChanceOverride = 1f;
+            Time.timeScale = TimeScale;
+
+            yield return Until(() =>
+            {
+                var current = Npcs().Where(n => n.Current == State.Gathering).ToArray();
+                return current.Any(n => n.GatherCenter is Vector3 c
+                    && Vector2.Distance(new Vector2(c.x, c.z), new Vector2(trainingCenter.x, trainingCenter.z)) <= 6f
+                    && Vector2.Distance(new Vector2(n.transform.position.x, n.transform.position.z), new Vector2(c.x, c.z)) <= 3f);
+            }, 60f, "at least one training group within 6 m of the training ground centre");
+
+            var trainers = Npcs().Where(n => n.Current == State.Gathering).ToArray();
+            Assert.IsTrue(trainers.Any(n => n.GatherCenter is Vector3 c
+                && Vector2.Distance(new Vector2(c.x, c.z), new Vector2(trainingCenter.x, trainingCenter.z)) <= 6f),
+                $"expected at least one training group centre within 6 m of training ground centre {trainingCenter}");
+        }
+        finally
+        {
+            AdventurerNpc.TrainChanceOverride = null;
+            AdventurerNpc.GatherChanceOverride = null;
+            Time.timeScale = 1;
+        }
+    }
+
+    [UnityTest, Timeout(120000)]
+    public IEnumerator FinishedFairHostsRentingNpcAtAStallSpot()
+    {
+        var guild = Game.Guild;
+        guild.Day = 1;
+        guild.DayTime = Guild.TimeAt(12);
+        guild.WeatherToday = new WeatherDay { Cover = 0, Front = false };
+        Assert.AreEqual(Weather.Clear, guild.Weather);
+
+        guild.SetSiteCount(Territory.Plan);
+        guild.Sites[0] = new GuildSiteState { SiteId = 0, Kind = GuildSiteKind.Fair, Building = false };
+        Game.UpdateGuildSites();
+
+        var stallSpots = Game.FairStallSpots();
+        Assert.AreEqual(Guild.FairStallsAt(1), stallSpots.Count, "expected one finished fair with 4 stall spots");
+
+        var vendor = Npcs().First(n => !n.IsViewer && guild.ShopOf(n.Data) == null && !guild.SleepTime(n.Data) && (Guild.BedHour(n.Data) - 12 + 24) % 24 >= 2);
+        var pelt = guild.Story.FindResource("piel_lobo");
+        Assert.IsNotNull(pelt);
+        guild.SetUse(pelt.Id, ResourceUse.NotBought);
+        vendor.Data.Pack[pelt.Id] = Guild.PackCapacity + 10;
+        guild.SellPack(vendor.Data);
+        Assert.IsTrue(guild.RentsStallToday(vendor.Data), "SellPack with excess must make the NPC a fair renter today");
+
+        try
+        {
+            AdventurerNpc.FairTendChanceOverride = 1f;
+            Time.timeScale = TimeScale;
+
+            yield return Until(() =>
+                vendor.Current == State.Gathering
+                && stallSpots.Any(s => Vector3.Distance(vendor.transform.position, s) <= 1.5f),
+                60f, "the renting NPC to reach a fair stall spot");
+
+            Assert.IsTrue(stallSpots.Any(s => Vector3.Distance(vendor.transform.position, s) <= 1.5f),
+                $"expected {vendor.name} at {vendor.transform.position} to be within 1.5 m of a fair stall spot");
+        }
+        finally
+        {
+            AdventurerNpc.FairTendChanceOverride = null;
+            AdventurerNpc.TrainChanceOverride = null;
+            AdventurerNpc.GatherChanceOverride = null;
+            Time.timeScale = 1;
+        }
+    }
+
+    [UnityTest, Timeout(120000)]
+    public IEnumerator FinishedTempleHostsPrayingNpcWhoPaysOfferingAndBecomesBlessed()
+    {
+        var guild = Game.Guild;
+        guild.Day = 1;
+        guild.DayTime = Guild.TimeAt(12);
+        guild.WeatherToday = new WeatherDay { Cover = 0, Front = false };
+        Assert.AreEqual(Weather.Clear, guild.Weather);
+
+        guild.SetSiteCount(Territory.Plan);
+        guild.Sites[0] = new GuildSiteState { SiteId = 0, Kind = GuildSiteKind.Temple, Building = false };
+        Game.UpdateGuildSites();
+
+        var praySpots = Game.TemplePraySpots();
+        Assert.Greater(praySpots.Count, 0, "expected at least one finished temple pray spot");
+        foreach (var spot in praySpots)
+            Assert.IsFalse(Physics.CheckSphere(spot, 0.3f, ~0, QueryTriggerInteraction.Ignore), $"pray spot {spot} overlaps solid collider");
+
+        var pilgrim = Npcs().First(n => !n.IsViewer && !guild.SleepTime(n.Data) && (Guild.BedHour(n.Data) - 12 + 24) % 24 >= 2);
+        foreach (var npc in Npcs())
+        {
+            npc.Data.Blessed = false;
+            npc.Data.Copper = npc == pilgrim ? Guild.TempleOffering * 4 : 0;
+        }
+        int copperBefore = guild.Copper;
+
+        try
+        {
+            AdventurerNpc.PrayChanceOverride = 1f;
+            Time.timeScale = TimeScale;
+
+            yield return Until(() => guild.Adventurers.Any(a => a.Blessed),
+                AdventurerNpc.PrayStayMax + 60f, "some NPC to finish praying and become Blessed");
+
+            int blessings = guild.Adventurers.Count(a => a.Blessed);
+            Assert.GreaterOrEqual(blessings, 1, "expected at least one Blessed adventurer");
+            Assert.AreEqual(copperBefore + blessings * Guild.TempleOffering, guild.Copper,
+                "guild Copper must rise by TempleOffering per blessing");
+        }
+        finally
+        {
+            AdventurerNpc.PrayChanceOverride = null;
+            AdventurerNpc.FairTendChanceOverride = null;
+            AdventurerNpc.TrainChanceOverride = null;
+            AdventurerNpc.GatherChanceOverride = null;
+            Time.timeScale = 1;
+        }
+    }
+
     [UnityTest, Timeout(60000)]
     public IEnumerator NearCottageRebuildsHollowOpensDoorWithEAndReturnsToSolidWhenFar()
     {

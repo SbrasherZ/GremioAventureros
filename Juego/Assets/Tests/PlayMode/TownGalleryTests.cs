@@ -266,6 +266,7 @@ public class TownGalleryTests : GuildSceneFixture
                 SiteId = i,
                 Kind = kinds[i],
                 Building = false,
+                Level = 1,
             };
             shots.Add((i, kinds[i].ToString().ToLowerInvariant()));
         }
@@ -281,11 +282,41 @@ public class TownGalleryTests : GuildSceneFixture
             shots.Add((4, "obra"));
         }
 
+        var extraFairStates = new (string tag, int level, bool upgrading)[]
+        {
+            ("fair_nivel2", 2, false),
+            ("fair_nivel3", 3, false),
+            ("fair_mejorando", 1, true),
+        };
+        var fallbackFairShots = new List<(string tag, int level, bool upgrading)>();
+        for (int i = 0; i < extraFairStates.Length; i++)
+        {
+            int siteId = 5 + i;
+            var (tag, level, upgrading) = extraFairStates[i];
+            if (siteId < plan.GuildSites.Count)
+            {
+                Game.Guild.Sites[siteId] = new GuildSiteState
+                {
+                    SiteId = siteId,
+                    Kind = GuildSiteKind.Fair,
+                    Building = false,
+                    Level = level,
+                    Upgrading = upgrading,
+                    UpgradeStartDay = upgrading ? Game.Guild.GameDays : 0,
+                };
+                shots.Add((siteId, tag));
+            }
+            else
+            {
+                fallbackFairShots.Add((tag, level, upgrading));
+            }
+        }
+
         Game.RefreshTown();
         yield return null;
 
         const float CameraDistance = 14f, CameraHeight = 6f, BoundsMargin = 0.3f;
-        foreach (var (siteId, tag) in shots)
+        void CaptureSite(int siteId, string tag)
         {
             var site = plan.Site(siteId);
             Assert.IsNotNull(site, $"plan.Site({siteId}) must exist");
@@ -316,6 +347,26 @@ public class TownGalleryTests : GuildSceneFixture
             var image = Shot(fileName, from, lookAt, 50f, 1280, 800, null);
             Write(image, fileName, false);
             LogPiece(fileName, model);
+        }
+
+        foreach (var (siteId, tag) in shots)
+            CaptureSite(siteId, tag);
+
+        foreach (var (tag, level, upgrading) in fallbackFairShots)
+        {
+            int siteId = 1 % plan.GuildSites.Count;
+            Game.Guild.Sites[siteId] = new GuildSiteState
+            {
+                SiteId = siteId,
+                Kind = GuildSiteKind.Fair,
+                Building = false,
+                Level = level,
+                Upgrading = upgrading,
+                UpgradeStartDay = upgrading ? Game.Guild.GameDays : 0,
+            };
+            Game.RefreshTown();
+            yield return null;
+            CaptureSite(siteId, tag);
         }
 
         Time.timeScale = 1;

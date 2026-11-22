@@ -193,7 +193,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsTrue(g.Sites[2].Building);
 
             var data = SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g)));
-            Assert.AreEqual(36, SaveFormat.Version);
+            Assert.AreEqual(37, SaveFormat.Version);
             Assert.AreEqual(SaveFormat.Version, data.Version);
             var restored = SaveFormat.Restore(data);
             restored.SetSiteCount(plan.GuildSites.Count);
@@ -410,7 +410,7 @@ namespace AdventurersGuild.Core.Tests
             g.Advance(Guild.DaySeconds, new Random(20), (r, dn, n) => "Contrato");
 
             var data = SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g)));
-            Assert.AreEqual(36, SaveFormat.Version);
+            Assert.AreEqual(37, SaveFormat.Version);
             Assert.AreEqual(SaveFormat.Version, data.Version);
             var restored = SaveFormat.Restore(data, RealData());
 
@@ -479,6 +479,403 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(2, g.Affinity(a, b));
             Assert.AreEqual(2, g.Affinity(a, c));
             Assert.AreEqual(2, g.Affinity(b, c));
+        }
+
+        [Test]
+        public void ApplyTrainingGrantsExperienceUpToTwicePerDayAndResetsOnNewDay()
+        {
+            var g = new Guild { Day = 1 };
+            var a = new Adventurer("Ana");
+            g.Adventurers.Add(a);
+
+            Assert.IsTrue(g.CanTrainToday(a));
+            Assert.IsTrue(g.ApplyTraining(a));
+            Assert.AreEqual(Guild.TrainingExperience, a.Experience);
+            Assert.IsTrue(g.CanTrainToday(a));
+
+            Assert.IsTrue(g.ApplyTraining(a));
+            Assert.AreEqual(2 * Guild.TrainingExperience, a.Experience);
+            Assert.IsFalse(g.CanTrainToday(a));
+
+            Assert.IsFalse(g.ApplyTraining(a));
+            Assert.AreEqual(2 * Guild.TrainingExperience, a.Experience);
+
+            g.Day = 2;
+            Assert.IsTrue(g.CanTrainToday(a));
+            Assert.IsTrue(g.ApplyTraining(a));
+            Assert.AreEqual(3 * Guild.TrainingExperience, a.Experience);
+        }
+
+        [Test]
+        public void ResolveSparGrantsExperienceRaisesAffinityCountsAsTrainingAndFavorsHigherLevelWithUpsetChance()
+        {
+            var g = new Guild { Day = 1 };
+            var low = new Adventurer("Bajo") { Level = 2 };
+            var high = new Adventurer("Alto") { Level = 8 };
+            g.Adventurers.AddRange(new[] { low, high });
+            g.SetAffinity(low, high, Guild.RivalAffinity);
+
+            var winner = g.ResolveSpar(low, high, new Random(42));
+            var loser = winner == high ? low : high;
+            Assert.AreEqual(Guild.SparWinnerExperience, winner.Experience);
+            Assert.AreEqual(Guild.SparLoserExperience, loser.Experience);
+            Assert.AreEqual(Guild.RivalAffinity + Guild.SparAffinityGain, g.Affinity(low, high));
+            Assert.AreEqual(1, g.TrainingsToday(low));
+            Assert.AreEqual(1, g.TrainingsToday(high));
+
+            // One more training reaches TrainingsPerDay (2) for both; a third attempt fails.
+            Assert.IsTrue(g.ApplyTraining(low));
+            Assert.IsTrue(g.ApplyTraining(high));
+            Assert.IsFalse(g.ApplyTraining(low));
+            Assert.IsFalse(g.ApplyTraining(high));
+
+            int higherWins = 0;
+            const int Seeds = 1000;
+            for (int seed = 1; seed <= Seeds; seed++)
+            {
+                var sim = new Guild { Day = 1 };
+                var a = new Adventurer("A") { Level = 1 };
+                var b = new Adventurer("B") { Level = 10 };
+                if (sim.ResolveSpar(a, b, new Random(seed)) == b)
+                    higherWins++;
+            }
+            Assert.GreaterOrEqual(higherWins, 600, $"higher level won {higherWins}/{Seeds}, expected between 600 and 800");
+            Assert.LessOrEqual(higherWins, 800, $"higher level won {higherWins}/{Seeds}, expected between 600 and 800");
+        }
+
+        [Test]
+        public void FairSellsExcessBetterThanMerchantChargesRentOnceUpToCapacityAndClearsAtDawn()
+        {
+            var story = RealData();
+            var pelt = story.FindResource("piel_lobo");
+
+            // No fair: excess goes to the travelling merchant at MerchantPrice.
+            var noFair = new Guild { Story = story, Seed = 1, Day = 1, Copper = 0 };
+            noFair.SetSiteCount(4);
+            noFair.SetUse(pelt.Id, ResourceUse.NotBought);
+            var anaNoFair = new Adventurer("Ana");
+            noFair.Adventurers.Add(anaNoFair);
+            anaNoFair.Pack[pelt.Id] = Guild.PackCapacity + 10;
+            noFair.SellPack(anaNoFair);
+
+            int merchantPay = (int)(10 * noFair.PriceToday(pelt) * Guild.MerchantPrice);
+            Assert.AreEqual(merchantPay, anaNoFair.Copper);
+            Assert.AreEqual(10, noFair.ResourcesToMerchantToday);
+            Assert.AreEqual(merchantPay, noFair.ResourceMerchantPaidToday);
+            Assert.AreEqual((0, 0, 0, 0), (noFair.FairSoldToday, noFair.FairPaidToday, noFair.FairRentToday, noFair.Copper));
+            Assert.IsFalse(noFair.RentsStallToday(anaNoFair));
+
+            // With one finished fair: excess sells at FairPrice, till gets FairStallRent once, adventurer becomes a renter.
+            var g = new Guild { Story = story, Seed = 1, Day = 1, Copper = 0 };
+            g.SetSiteCount(4);
+            g.Sites[0] = new GuildSiteState { SiteId = 0, Kind = GuildSiteKind.Fair, Building = false };
+            g.SetUse(pelt.Id, ResourceUse.NotBought);
+
+            var ana = new Adventurer("Ana");
+            g.Adventurers.Add(ana);
+            ana.Pack[pelt.Id] = Guild.PackCapacity + 10;
+            g.SellPack(ana);
+
+            int fairPay = (int)(10 * g.PriceToday(pelt) * Guild.FairPrice);
+            Assert.Greater(fairPay - Guild.FairStallRent, (int)(10 * g.PriceToday(pelt) * Guild.MerchantPrice));
+            Assert.AreEqual(fairPay - Guild.FairStallRent, ana.Copper);
+            Assert.AreEqual(Guild.FairStallRent, g.Copper);
+            Assert.AreEqual((10, fairPay, Guild.FairStallRent, 0), (g.FairSoldToday, g.FairPaidToday, g.FairRentToday, g.ResourcesToMerchantToday));
+            Assert.IsTrue(g.RentsStallToday(ana));
+
+            // Second sale on the same day pays no second rent.
+            ana.Pack[pelt.Id] = Guild.PackCapacity + 10;
+            g.SellPack(ana);
+            Assert.AreEqual(2 * fairPay - Guild.FairStallRent, ana.Copper);
+            Assert.AreEqual(Guild.FairStallRent, g.Copper);
+            Assert.AreEqual((20, 2 * fairPay, Guild.FairStallRent, 0), (g.FairSoldToday, g.FairPaidToday, g.FairRentToday, g.ResourcesToMerchantToday));
+            Assert.IsTrue(g.RentsStallToday(ana));
+
+            // Three more renters fill the 4 stalls; the fifth falls back to the merchant.
+            for (int i = 0; i < 3; i++)
+            {
+                var other = new Adventurer($"Vendedor {i}");
+                g.Adventurers.Add(other);
+                other.Pack[pelt.Id] = Guild.PackCapacity + 10;
+                g.SellPack(other);
+                Assert.IsTrue(g.RentsStallToday(other));
+            }
+            Assert.AreEqual(Guild.FairStallsAt(1) * Guild.FairStallRent, g.Copper);
+            Assert.AreEqual(Guild.FairStallsAt(1) * Guild.FairStallRent, g.FairRentToday);
+
+            var fifth = new Adventurer("Quinto");
+            g.Adventurers.Add(fifth);
+            fifth.Pack[pelt.Id] = Guild.PackCapacity + 10;
+            g.SellPack(fifth);
+            Assert.IsFalse(g.RentsStallToday(fifth));
+            Assert.AreEqual(merchantPay, fifth.Copper);
+            Assert.AreEqual(10, g.ResourcesToMerchantToday);
+            Assert.AreEqual(merchantPay, g.ResourceMerchantPaidToday);
+            Assert.AreEqual(Guild.FairStallsAt(1) * Guild.FairStallRent, g.Copper);
+
+            // Dawn clears the renters and daily fair counters.
+            g.Advance(Guild.DaySeconds, new Random(1), (r, d, n) => "Contrato");
+            Assert.IsFalse(g.RentsStallToday(ana));
+            Assert.IsFalse(g.RentsStallToday(fifth));
+            Assert.AreEqual((0, 0, 0), (g.FairSoldToday, g.FairPaidToday, g.FairRentToday));
+        }
+
+        [Test]
+        public void PrayRequiresFinishedTempleCopperAndNotAlreadyBlessedAndMovesOfferingToGuild()
+        {
+            var g = new Guild { Day = 1, Copper = 100 };
+            g.SetSiteCount(4);
+            var a = new Adventurer("Ana") { Copper = 20 };
+
+            Assert.IsFalse(g.Pray(null));
+            Assert.IsFalse(g.Pray(a), "cannot pray without a temple");
+            Assert.IsFalse(a.Blessed);
+            Assert.AreEqual((20, 100), (a.Copper, g.Copper));
+
+            g.Sites[0] = new GuildSiteState { SiteId = 0, Kind = GuildSiteKind.Temple, Building = true, BuildStartDay = 1 };
+            Assert.IsFalse(g.Pray(a), "cannot pray while temple is still under construction");
+            Assert.IsFalse(a.Blessed);
+            Assert.AreEqual((20, 100), (a.Copper, g.Copper));
+
+            g.Sites[0].Building = false;
+            a.Copper = Guild.TempleOffering - 1;
+            Assert.IsFalse(g.Pray(a), "cannot pray without enough copper for the offering");
+            Assert.IsFalse(a.Blessed);
+            Assert.AreEqual((Guild.TempleOffering - 1, 100), (a.Copper, g.Copper));
+
+            a.Copper = Guild.TempleOffering + 3;
+            Assert.IsTrue(g.Pray(a));
+            Assert.IsTrue(a.Blessed);
+            Assert.AreEqual((3, 100 + Guild.TempleOffering), (a.Copper, g.Copper));
+
+            a.Copper = Guild.TempleOffering + 10;
+            Assert.IsFalse(g.Pray(a), "cannot pray again when already Blessed");
+            Assert.IsTrue(a.Blessed);
+            Assert.AreEqual((Guild.TempleOffering + 10, 100 + Guild.TempleOffering), (a.Copper, g.Copper));
+        }
+
+        [Test]
+        public void FairUpgradeValidatesPaysFinishesAfterDaysAndRaisesStallCapacity()
+        {
+            var story = RealData();
+            var pelt = story.FindResource("piel_lobo");
+            var g = new Guild { Story = story, Seed = 1, Day = 1, Copper = 0 };
+            g.SetSiteCount(4);
+
+            Assert.AreEqual((4, 6, 8), (Guild.FairStallsAt(1), Guild.FairStallsAt(2), Guild.FairStallsAt(3)));
+            Assert.AreEqual((40, 10, "seda_arana", 2, 1000, 1), Guild.FairUpgradeCost(2));
+            Assert.AreEqual((60, 20, "seda_arana", 4, 2000, 2), Guild.FairUpgradeCost(3));
+
+            // Cannot upgrade unknown site, non-fair site, or site still under construction.
+            Assert.IsFalse(g.StartFairUpgrade(0));
+            g.Sites[1] = new GuildSiteState { SiteId = 1, Kind = GuildSiteKind.Park, Building = false };
+            Assert.IsFalse(g.StartFairUpgrade(1));
+            g.Sites[0] = new GuildSiteState { SiteId = 0, Kind = GuildSiteKind.Fair, Building = true, BuildStartDay = 1, Level = 1 };
+            Assert.IsFalse(g.StartFairUpgrade(0), "cannot upgrade while initial build is in progress");
+
+            // Finished level 1 fair with missing materials and copper fails and reports missing.
+            g.Sites[0].Building = false;
+            g.Sites[0].BuildStartDay = 0;
+            var (missingRes, missingCopper) = g.MissingForFairUpgrade(0);
+            CollectionAssert.AreEquivalent(
+                new[] { (Guild.WoodId, 40), (Guild.StoneId, 10), ("seda_arana", 2) },
+                missingRes);
+            Assert.AreEqual(1000, missingCopper);
+            Assert.IsFalse(g.StartFairUpgrade(0));
+
+            // Partial resources still fail.
+            g.Copper = 5000;
+            g.Stock[Guild.WoodId] = 120;
+            g.Stock[Guild.StoneId] = 40;
+            g.Stock["seda_arana"] = 1;
+            var (shortRes, shortCopper) = g.MissingForFairUpgrade(0);
+            CollectionAssert.AreEqual(new[] { ("seda_arana", 1) }, shortRes);
+            Assert.AreEqual(0, shortCopper);
+            Assert.IsFalse(g.StartFairUpgrade(0));
+
+            // Exact payment starts upgrade to level 2.
+            g.Stock["seda_arana"] = 6;
+            Assert.IsTrue(g.StartFairUpgrade(0));
+            Assert.AreEqual(5000 - 1000, g.Copper);
+            Assert.AreEqual(120 - 40, g.Stock[Guild.WoodId]);
+            Assert.AreEqual(40 - 10, g.Stock[Guild.StoneId]);
+            Assert.AreEqual(6 - 2, g.Stock["seda_arana"]);
+            Assert.IsTrue(g.Sites[0].Upgrading);
+            Assert.AreEqual(1, g.Sites[0].Level);
+            Assert.AreEqual(g.GameDays, g.Sites[0].UpgradeStartDay, 1e-9);
+            Assert.IsFalse(g.StartFairUpgrade(0), "already upgrading");
+
+            // While upgrading from 1 to 2, fair stays open with 4 stalls.
+            Assert.AreEqual(4, g.FairStallCount());
+            g.SetUse(pelt.Id, ResourceUse.NotBought);
+            for (int i = 0; i < 4; i++)
+            {
+                var a = new Adventurer($"R1_{i}");
+                g.Adventurers.Add(a);
+                a.Pack[pelt.Id] = Guild.PackCapacity + 10;
+                g.SellPack(a);
+                Assert.IsTrue(g.RentsStallToday(a));
+            }
+            var extra1 = new Adventurer("R1_extra");
+            g.Adventurers.Add(extra1);
+            extra1.Pack[pelt.Id] = Guild.PackCapacity + 10;
+            g.SellPack(extra1);
+            Assert.IsFalse(g.RentsStallToday(extra1), "only 4 stalls open while upgrading to level 2");
+
+            // Half a day is not enough; after 1 full day it finishes at level 2.
+            g.Advance(Guild.DaySeconds * 0.5, new Random(1), (r, d, n) => "Contrato");
+            Assert.IsTrue(g.Sites[0].Upgrading);
+            Assert.AreEqual(1, g.Sites[0].Level);
+
+            var dawnLvl2 = g.Advance(Guild.DaySeconds * 0.5, new Random(2), (r, d, n) => "Contrato");
+            Assert.IsFalse(g.Sites[0].Upgrading);
+            Assert.AreEqual(2, g.Sites[0].Level);
+            Assert.AreEqual(6, g.FairStallCount());
+            CollectionAssert.AreEqual(new[] { g.Sites[0] }, dawnLvl2.SitesBuilt);
+
+            // Start upgrade to level 3: costs 60 wood, 20 stone, 4 seda_arana, 2000 copper, 2 days.
+            Assert.IsTrue(g.StartFairUpgrade(0));
+            Assert.AreEqual(5000 - 1000 + 4 * Guild.FairStallRent - 2000, g.Copper);
+            Assert.AreEqual(120 - 40 - 60, g.Stock[Guild.WoodId]);
+            Assert.AreEqual(40 - 10 - 20, g.Stock[Guild.StoneId]);
+            Assert.IsFalse(g.Stock.ContainsKey("seda_arana"));
+
+            // While upgrading to 3, fair has 6 stalls.
+            for (int i = 0; i < 6; i++)
+            {
+                var a = new Adventurer($"R2_{i}");
+                g.Adventurers.Add(a);
+                a.Pack[pelt.Id] = Guild.PackCapacity + 10;
+                g.SellPack(a);
+                Assert.IsTrue(g.RentsStallToday(a));
+            }
+            var extra2 = new Adventurer("R2_extra");
+            g.Adventurers.Add(extra2);
+            extra2.Pack[pelt.Id] = Guild.PackCapacity + 10;
+            g.SellPack(extra2);
+            Assert.IsFalse(g.RentsStallToday(extra2), "6 stalls open at level 2 while upgrading");
+
+            // Takes 2 days: still upgrading after 1 day, finishes after 2 days at level 3.
+            var dawnMid = g.Advance(Guild.DaySeconds, new Random(3), (r, d, n) => "Contrato");
+            Assert.IsTrue(g.Sites[0].Upgrading);
+            Assert.AreEqual(2, g.Sites[0].Level);
+            Assert.IsEmpty(dawnMid.SitesBuilt);
+
+            var dawnLvl3 = g.Advance(Guild.DaySeconds, new Random(4), (r, d, n) => "Contrato");
+            Assert.IsFalse(g.Sites[0].Upgrading);
+            Assert.AreEqual(3, g.Sites[0].Level);
+            Assert.AreEqual(8, g.FairStallCount());
+            CollectionAssert.AreEqual(new[] { g.Sites[0] }, dawnLvl3.SitesBuilt);
+
+            // Cannot upgrade past FairMaxLevel.
+            g.Copper = 10000;
+            g.Stock[Guild.WoodId] = 200;
+            g.Stock[Guild.StoneId] = 200;
+            g.Stock["seda_arana"] = 20;
+            Assert.IsFalse(g.StartFairUpgrade(0), "level 3 is max");
+
+            // Level 3 fair supports 8 renters; 9th goes to merchant.
+            for (int i = 0; i < 8; i++)
+            {
+                var a = new Adventurer($"R3_{i}");
+                g.Adventurers.Add(a);
+                a.Pack[pelt.Id] = Guild.PackCapacity + 10;
+                g.SellPack(a);
+                Assert.IsTrue(g.RentsStallToday(a));
+            }
+            var ninth = new Adventurer("R3_ninth");
+            g.Adventurers.Add(ninth);
+            ninth.Pack[pelt.Id] = Guild.PackCapacity + 10;
+            g.SellPack(ninth);
+            Assert.IsFalse(g.RentsStallToday(ninth), "8 stalls open at level 3");
+        }
+
+        [Test]
+        public void DemolishFairRefundsHalfOfBasePlusPaidUpgradesIncludingInProgress()
+        {
+            var g = new Guild { Day = 1, Copper = 10000 };
+            g.SetSiteCount(4);
+            g.Stock[Guild.WoodId] = 300;
+            g.Stock[Guild.StoneId] = 300;
+            g.Stock["seda_arana"] = 30;
+
+            // Site 0: finished Fair at level 1, then upgrading to level 2.
+            g.Sites[0] = new GuildSiteState { SiteId = 0, Kind = GuildSiteKind.Fair, Building = false, Level = 1 };
+            Assert.IsTrue(g.StartFairUpgrade(0));
+            int copper0 = g.Copper, wood0 = g.Stock[Guild.WoodId], stone0 = g.Stock[Guild.StoneId], silk0 = g.Stock["seda_arana"];
+            Assert.IsTrue(g.DemolishSite(0));
+            // Base (60, 15, 3, 1500) + L2 (40, 10, 2, 1000) = (100, 25, 5, 2500) -> half = (50, 12, 2, 1250).
+            Assert.AreEqual(copper0 + 1250, g.Copper);
+            Assert.AreEqual(wood0 + 50, g.Stock[Guild.WoodId]);
+            Assert.AreEqual(stone0 + 12, g.Stock[Guild.StoneId]);
+            Assert.AreEqual(silk0 + 2, g.Stock["seda_arana"]);
+
+            // Site 1: finished Fair at level 2, then upgrading to level 3 -> half of base + L2 + L3 = (80, 22, 4, 2250).
+            g.Sites[1] = new GuildSiteState { SiteId = 1, Kind = GuildSiteKind.Fair, Building = false, Level = 2 };
+            Assert.IsTrue(g.StartFairUpgrade(1));
+            int copper1 = g.Copper, wood1 = g.Stock[Guild.WoodId], stone1 = g.Stock[Guild.StoneId], silk1 = g.Stock["seda_arana"];
+            Assert.IsTrue(g.DemolishSite(1));
+            Assert.AreEqual(copper1 + 2250, g.Copper);
+            Assert.AreEqual(wood1 + 80, g.Stock[Guild.WoodId]);
+            Assert.AreEqual(stone1 + 22, g.Stock[Guild.StoneId]);
+            Assert.AreEqual(silk1 + 4, g.Stock["seda_arana"]);
+
+            // Site 2: finished Fair at level 3 (not upgrading) -> same (80, 22, 4, 2250).
+            g.Sites[2] = new GuildSiteState { SiteId = 2, Kind = GuildSiteKind.Fair, Building = false, Level = 3 };
+            int copper2 = g.Copper, wood2 = g.Stock[Guild.WoodId], stone2 = g.Stock[Guild.StoneId], silk2 = g.Stock["seda_arana"];
+            Assert.IsTrue(g.DemolishSite(2));
+            Assert.AreEqual(copper2 + 2250, g.Copper);
+            Assert.AreEqual(wood2 + 80, g.Stock[Guild.WoodId]);
+            Assert.AreEqual(stone2 + 22, g.Stock[Guild.StoneId]);
+            Assert.AreEqual(silk2 + 4, g.Stock["seda_arana"]);
+        }
+
+        [Test]
+        public void FairLevelsAndUpgradesSurviveSaveAndV36SavesLoadAtLevelOne()
+        {
+            var g = new Guild { Day = 2, Copper = 20000 };
+            g.SetSiteCount(4);
+            g.Stock[Guild.WoodId] = 300;
+            g.Stock[Guild.StoneId] = 300;
+            g.Stock["seda_arana"] = 30;
+
+            g.Sites[0] = new GuildSiteState { SiteId = 0, Kind = GuildSiteKind.Fair, Building = false, Level = 2 };
+            Assert.IsTrue(g.StartFairUpgrade(0));
+            double startDay = g.Sites[0].UpgradeStartDay;
+            g.Sites[1] = new GuildSiteState { SiteId = 1, Kind = GuildSiteKind.Fair, Building = false, Level = 3 };
+            g.Sites[2] = new GuildSiteState { SiteId = 2, Kind = GuildSiteKind.Park, Building = false, Level = 1 };
+
+            var data = SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g)));
+            Assert.AreEqual(37, SaveFormat.Version);
+            var restored = SaveFormat.Restore(data);
+
+            Assert.AreEqual((2, true), (restored.Sites[0].Level, restored.Sites[0].Upgrading));
+            Assert.AreEqual(startDay, restored.Sites[0].UpgradeStartDay, 1e-9);
+            Assert.AreEqual((3, false, 0.0), (restored.Sites[1].Level, restored.Sites[1].Upgrading, restored.Sites[1].UpgradeStartDay));
+            Assert.AreEqual((1, false), (restored.Sites[2].Level, restored.Sites[2].Upgrading));
+
+            // Advance 2 days so site 0 finishes upgrade to level 3.
+            restored.Advance(Guild.DaySeconds, new Random(1), (r, d, n) => "Contrato");
+            Assert.IsTrue(restored.Sites[0].Upgrading);
+            var dawn = restored.Advance(Guild.DaySeconds, new Random(2), (r, d, n) => "Contrato");
+            Assert.IsFalse(restored.Sites[0].Upgrading);
+            Assert.AreEqual(3, restored.Sites[0].Level);
+            CollectionAssert.AreEqual(new[] { restored.Sites[0] }, dawn.SitesBuilt);
+
+            // Version 36 save loads sites at Level 1, not upgrading, and clamps out-of-range levels.
+            const string v36 = "{\"Version\":36,\"Day\":3,\"GuildSites\":["
+                + "{\"SiteId\":0,\"Kind\":1,\"Building\":false,\"BuildStartDay\":0},"
+                + "{\"SiteId\":1,\"Kind\":0,\"Building\":false,\"BuildStartDay\":0}]}";
+            var old = SaveFormat.Restore(SaveFormat.Read(v36));
+            Assert.AreEqual((1, false, 0.0), (old.Sites[0].Level, old.Sites[0].Upgrading, old.Sites[0].UpgradeStartDay));
+            Assert.AreEqual((1, false, 0.0), (old.Sites[1].Level, old.Sites[1].Upgrading, old.Sites[1].UpgradeStartDay));
+
+            const string clamped = "{\"Version\":37,\"Day\":3,\"GuildSites\":["
+                + "{\"SiteId\":0,\"Kind\":1,\"Building\":false,\"Level\":99,\"Upgrading\":true},"
+                + "{\"SiteId\":1,\"Kind\":0,\"Building\":false,\"Level\":3,\"Upgrading\":true}]}";
+            var clampedGuild = SaveFormat.Restore(SaveFormat.Read(clamped));
+            Assert.AreEqual((Guild.FairMaxLevel, false), (clampedGuild.Sites[0].Level, clampedGuild.Sites[0].Upgrading));
+            Assert.AreEqual((1, false), (clampedGuild.Sites[1].Level, clampedGuild.Sites[1].Upgrading));
         }
     }
 }

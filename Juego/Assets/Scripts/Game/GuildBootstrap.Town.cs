@@ -892,20 +892,28 @@ public partial class GuildBootstrap
         for (int i = 0; i < WorkersPerBuild; i++)
         {
             int workerSeed = unchecked(h.Seed * 31 + i);
-            var root = new GameObject("Obrero del gremio").transform;
-            root.SetParent(house.transform, false);
-            root.localPosition = spots[i].pos;
-            var fig = AdventurerFigure.CreateStaff(root, Attire.Worker, workerSeed, "Obrero del gremio");
-            fig.HoldHammer();
-            fig.TorsoPitch = WorkerTorsoPitch;
-            fig.ArmOverride[0] = new Vector3(HammerDownAngle, 0f, 0f);
-            Vector3 wallWorld = house.transform.TransformPoint(spots[i].wall);
-            Vector3 dir = wallWorld - root.position;
-            fig.FaceNow(Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg);
-            float phaseOffset = ((workerSeed & 0x7fffffff) % 1000) * 0.001f * HammerPeriod;
-            workers.Add(new BuildWorker { House = house, Figure = fig, WallPoint = wallWorld, PhaseOffset = phaseOffset });
+            SpawnHammerWorker(house, spots[i].pos, spots[i].wall, workerSeed);
         }
     }
+
+    void SpawnHammerWorker(GameObject parent, Vector3 localPos, Vector3 localLookTarget, int workerSeed)
+    {
+        var root = new GameObject("Obrero del gremio").transform;
+        root.SetParent(parent.transform, false);
+        root.localPosition = localPos;
+        var fig = AdventurerFigure.CreateStaff(root, Attire.Worker, workerSeed, "Obrero del gremio");
+        fig.HoldHammer();
+        fig.TorsoPitch = WorkerTorsoPitch;
+        fig.ArmOverride[0] = new Vector3(HammerDownAngle, 0f, 0f);
+        Vector3 targetWorld = parent.transform.TransformPoint(localLookTarget);
+        Vector3 dir = targetWorld - root.position;
+        fig.FaceNow(Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg);
+        float phaseOffset = ((workerSeed & 0x7fffffff) % 1000) * 0.001f * HammerPeriod;
+        workers.Add(new BuildWorker { House = parent, Figure = fig, WallPoint = targetWorld, PhaseOffset = phaseOffset });
+    }
+
+    void RemoveWorkersFor(GameObject owner) =>
+        workers.RemoveAll(w => w.House == owner || !w.Figure);
 
     void TickWorkers()
     {

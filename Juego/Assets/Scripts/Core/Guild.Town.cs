@@ -34,6 +34,9 @@ namespace AdventurersGuild.Core
         public GuildSiteKind Kind;
         public bool Building;
         public double BuildStartDay;
+        public int Level = 1;
+        public bool Upgrading;
+        public double UpgradeStartDay;
 
         public bool Finished => !Building;
     }
@@ -107,6 +110,7 @@ namespace AdventurersGuild.Core
         // what the guild paid adventurers for their resources, and what overflowing packs sold directly to the merchant.
         public int ResourceIncomeToday, TownIncomeToday, ShopIncomeToday, PaidForResourcesToday;
         public int ResourcesToMerchantToday, ResourceMerchantPaidToday;
+        public int FairSoldToday, FairPaidToday, FairRentToday;
 
         public int StockUnits => Stock.Values.Sum();
         public ResourceUse UseOf(string id)
@@ -287,6 +291,8 @@ namespace AdventurersGuild.Core
                     excess -= move;
                 }
             }
+            if (excess > 0 && shop == null)
+                TrySellExcessAtFair(a, ref excess);
             if (excess > 0)
             {
                 foreach (var id in a.Pack.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList())
@@ -308,6 +314,53 @@ namespace AdventurersGuild.Core
             h.Paid += paid;
             PaidForResourcesToday += paid;
             return paid;
+        }
+
+        bool TrySellExcessAtFair(Adventurer a, ref int excess)
+        {
+            if (a == null || excess <= 0) return false;
+            bool alreadyRents = RentsStallToday(a);
+            int stalls = FairStallCount();
+            if (!alreadyRents && fairRentersToday.Count >= stalls) return false;
+
+            int remaining = excess;
+            int fairPay = 0, merchantPay = 0;
+            var plan = new List<(string id, int sell, int pay)>();
+            foreach (var id in a.Pack.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList())
+            {
+                if (remaining <= 0) break;
+                var r = Story.FindResource(id);
+                if (r != null && r.Crafted) continue;
+                int sell = Math.Min(remaining, a.Pack[id]);
+                if (sell <= 0) continue;
+                int price = r != null ? PriceToday(r) : 0;
+                int itemFairPay = r != null ? (int)(sell * price * FairPrice) : 0;
+                int itemMerchantPay = r != null ? (int)(sell * price * MerchantPrice) : 0;
+                fairPay += itemFairPay;
+                merchantPay += itemMerchantPay;
+                plan.Add((id, sell, itemFairPay));
+                remaining -= sell;
+            }
+
+            int rent = alreadyRents ? 0 : FairStallRent;
+            if (plan.Count == 0 || fairPay - rent <= merchantPay) return false;
+
+            foreach (var (id, sell, pay) in plan)
+            {
+                a.Copper += pay;
+                FairSoldToday += sell;
+                FairPaidToday += pay;
+                Take(a.Pack, id, sell);
+                excess -= sell;
+            }
+            if (rent > 0)
+            {
+                a.Copper -= rent;
+                Copper += rent;
+                FairRentToday += rent;
+                fairRentersToday.Add(a);
+            }
+            return true;
         }
 
         static void MoveNeededToChest(Adventurer a, Home home, string id, int goal)
@@ -1063,11 +1116,24 @@ namespace AdventurersGuild.Core
             }
             foreach (var site in Sites.Values.OrderBy(s => s.SiteId))
             {
-                if (!site.Building) continue;
-                if (now - site.BuildStartDay < SiteCost(site.Kind).days - 1e-9) continue;
-                site.Building = false;
-                site.BuildStartDay = 0;
-                dawn?.SitesBuilt.Add(site);
+                if (site.Building)
+                {
+                    if (now - site.BuildStartDay < SiteCost(site.Kind).days - 1e-9) continue;
+                    site.Building = false;
+                    site.BuildStartDay = 0;
+                    site.Level = 1;
+                    dawn?.SitesBuilt.Add(site);
+                    continue;
+                }
+                if (site.Upgrading)
+                {
+                    int days = FairUpgradeCost(site.Level + 1).days;
+                    if (days <= 0 || now - site.UpgradeStartDay < days - 1e-9) continue;
+                    site.Level = Math.Min(FairMaxLevel, site.Level + 1);
+                    site.Upgrading = false;
+                    site.UpgradeStartDay = 0;
+                    dawn?.SitesBuilt.Add(site);
+                }
             }
         }
 
@@ -1154,14 +1220,32 @@ namespace AdventurersGuild.Core
         public const int TrainingGroundWood = 45, TrainingGroundStone = 15, TrainingGroundExtra = 3, TrainingGroundCopper = 1000, TrainingGroundDays = 1;
         public const string FairExtraId = "seda_arana";
         public const int FairWood = 60, FairStone = 15, FairExtra = 3, FairCopper = 1500, FairDays = 2;
+        public const int FairMaxLevel = 3;
+        public static readonly int[] FairStallsByLevel = { 4, 6, 8 };
+        public const int FairLevel2Wood = 40, FairLevel2Stone = 10, FairLevel2Extra = 2, FairLevel2Copper = 1000, FairLevel2Days = 1;
+        public const int FairLevel3Wood = 60, FairLevel3Stone = 20, FairLevel3Extra = 4, FairLevel3Copper = 2000, FairLevel3Days = 2;
         public const string TempleExtraId = "mineral_hierro";
         public const int TempleWood = 90, TempleStone = 180, TempleExtra = 15, TempleCopper = 5000, TempleDays = 4;
         public const int SiteDemolishRefundDivisor = 2;
         public const int ParkGatherGroups = 2, ParkSocialRestores = 30, ParkAffinityGain = 2;
+        public const int TrainingExperience = 3, TrainingsPerDay = 2, SparWinnerExperience = 6, SparLoserExperience = 2, SparAffinityGain = 5;
+        public const double SparUpsetChance = 0.3;
+        public const int FairStallRent = 20;
+        public const double FairPrice = 0.5;
+        public const int TempleOffering = 5;
+        public const double TempleBlessDeathFactor = 0.8;
+
+        public static int FairStallsAt(int level) =>
+            FairStallsByLevel[Math.Clamp(level, 1, FairMaxLevel) - 1];
 
         public readonly Dictionary<int, GuildSiteState> Sites = new Dictionary<int, GuildSiteState>();
         public Dictionary<int, GuildSiteState> GuildSites => Sites;
         public int SiteCount { get; private set; }
+        // shortcut: training count and fair renters are not saved, save them if players notice
+        readonly Dictionary<Adventurer, (int day, int count)> trainingsToday = new Dictionary<Adventurer, (int, int)>();
+        readonly HashSet<Adventurer> fairRentersToday = new HashSet<Adventurer>();
+
+        public bool RentsStallToday(Adventurer a) => a != null && fairRentersToday.Contains(a);
 
         public void SetSiteCount(int n) => SiteCount = Math.Max(0, n);
         public void SetSiteCount(TownPlan plan) => SiteCount = plan?.GuildSites.Count ?? 0;
@@ -1176,6 +1260,15 @@ namespace AdventurersGuild.Core
             return count;
         }
 
+        public int FairStallCount()
+        {
+            int stalls = 0;
+            foreach (var s in Sites.Values)
+                if (s != null && s.Kind == GuildSiteKind.Fair && !s.Building)
+                    stalls += FairStallsAt(s.Level);
+            return stalls;
+        }
+
         public void ApplyParkGathering(Adventurer who, IEnumerable<Adventurer> stillThere)
         {
             if (who == null) return;
@@ -1184,6 +1277,51 @@ namespace AdventurersGuild.Core
             foreach (var other in stillThere)
                 if (other != null && other != who)
                     SetAffinity(who, other, Affinity(who, other) + ParkAffinityGain);
+        }
+
+        public bool Pray(Adventurer a)
+        {
+            if (a == null || FinishedSiteCount(GuildSiteKind.Temple) <= 0 || a.Blessed || a.Copper < TempleOffering)
+                return false;
+            a.Copper -= TempleOffering;
+            Copper += TempleOffering;
+            a.Blessed = true;
+            return true;
+        }
+
+        public int TrainingsToday(Adventurer a) =>
+            a != null && trainingsToday.TryGetValue(a, out var t) && t.day == Day ? t.count : 0;
+
+        public bool CanTrainToday(Adventurer a) => a != null && TrainingsToday(a) < TrainingsPerDay;
+
+        void CountTraining(Adventurer a)
+        {
+            if (a != null) trainingsToday[a] = (Day, TrainingsToday(a) + 1);
+        }
+
+        public bool ApplyTraining(Adventurer a)
+        {
+            if (!CanTrainToday(a)) return false;
+            a.GainExperience(TrainingExperience);
+            CountTraining(a);
+            return true;
+        }
+
+        public Adventurer ResolveSpar(Adventurer a, Adventurer b, Random rng)
+        {
+            if (a == null) return b;
+            if (b == null) return a;
+            if (rng == null) throw new ArgumentNullException(nameof(rng));
+            bool aWins = a.Level > b.Level ? true : b.Level > a.Level ? false : rng.Next(2) == 0;
+            if (rng.NextDouble() < SparUpsetChance) aWins = !aWins;
+            var winner = aWins ? a : b;
+            var loser = aWins ? b : a;
+            winner.GainExperience(SparWinnerExperience);
+            loser.GainExperience(SparLoserExperience);
+            SetAffinity(a, b, Affinity(a, b) + SparAffinityGain);
+            CountTraining(a);
+            CountTraining(b);
+            return winner;
         }
 
         public static (int wood, int stone, string extraId, int extraCount, int copper, int days) SiteCost(GuildSiteKind kind) => kind switch
@@ -1195,9 +1333,16 @@ namespace AdventurersGuild.Core
             _ => (0, 0, null, 0, 0, 0),
         };
 
-        public (List<(string id, int units)> resources, int copper) MissingForSite(GuildSiteKind kind)
+        public static (int wood, int stone, string extraId, int extraCount, int copper, int days) FairUpgradeCost(int toLevel) => toLevel switch
         {
-            var (wood, stone, extraId, extraCount, copper, _) = SiteCost(kind);
+            2 => (FairLevel2Wood, FairLevel2Stone, FairExtraId, FairLevel2Extra, FairLevel2Copper, FairLevel2Days),
+            3 => (FairLevel3Wood, FairLevel3Stone, FairExtraId, FairLevel3Extra, FairLevel3Copper, FairLevel3Days),
+            _ => (0, 0, null, 0, 0, 0),
+        };
+
+        (List<(string id, int units)> resources, int copper) MissingForCost((int wood, int stone, string extraId, int extraCount, int copper, int days) cost)
+        {
+            var (wood, stone, extraId, extraCount, copper, _) = cost;
             var missing = new List<(string id, int units)>();
             void Check(string id, int need)
             {
@@ -1212,6 +1357,26 @@ namespace AdventurersGuild.Core
             return (missing, missingCopper);
         }
 
+        public (List<(string id, int units)> resources, int copper) MissingForSite(GuildSiteKind kind) =>
+            MissingForCost(SiteCost(kind));
+
+        public (List<(string id, int units)> resources, int copper) MissingForFairUpgrade(int siteId)
+        {
+            if (!Sites.TryGetValue(siteId, out var site) || site == null || site.Kind != GuildSiteKind.Fair
+                || site.Building || site.Upgrading || site.Level < 1 || site.Level >= FairMaxLevel)
+                return (new List<(string id, int units)>(), 0);
+            return MissingForCost(FairUpgradeCost(site.Level + 1));
+        }
+
+        void PaySiteCost((int wood, int stone, string extraId, int extraCount, int copper, int days) cost)
+        {
+            var (wood, stone, extraId, extraCount, copper, _) = cost;
+            Copper -= copper;
+            if (wood > 0) Take(Stock, WoodId, wood);
+            if (stone > 0) Take(Stock, StoneId, stone);
+            if (extraCount > 0 && !string.IsNullOrEmpty(extraId)) Take(Stock, extraId, extraCount);
+        }
+
         public bool StartSite(int siteId, GuildSiteKind kind)
         {
             if (siteId < 0 || siteId >= SiteCount || !Enum.IsDefined(typeof(GuildSiteKind), kind) || Sites.ContainsKey(siteId))
@@ -1219,30 +1384,58 @@ namespace AdventurersGuild.Core
             var (missingResources, missingCopper) = MissingForSite(kind);
             if (missingResources.Count > 0 || missingCopper > 0)
                 return false;
-            var (wood, stone, extraId, extraCount, copper, _) = SiteCost(kind);
-            Copper -= copper;
-            if (wood > 0) Take(Stock, WoodId, wood);
-            if (stone > 0) Take(Stock, StoneId, stone);
-            if (extraCount > 0 && !string.IsNullOrEmpty(extraId)) Take(Stock, extraId, extraCount);
+            PaySiteCost(SiteCost(kind));
             Sites[siteId] = new GuildSiteState
             {
                 SiteId = siteId,
                 Kind = kind,
                 Building = true,
                 BuildStartDay = GameDays,
+                Level = 1,
             };
             return true;
+        }
+
+        public bool StartFairUpgrade(int siteId)
+        {
+            if (!Sites.TryGetValue(siteId, out var site) || site == null || site.Kind != GuildSiteKind.Fair
+                || site.Building || site.Upgrading || site.Level < 1 || site.Level >= FairMaxLevel)
+                return false;
+            var (missingResources, missingCopper) = MissingForFairUpgrade(siteId);
+            if (missingResources.Count > 0 || missingCopper > 0)
+                return false;
+            PaySiteCost(FairUpgradeCost(site.Level + 1));
+            site.Upgrading = true;
+            site.UpgradeStartDay = GameDays;
+            return true;
+        }
+
+        public static (int wood, int stone, string extraId, int extraCount, int copper) SiteDemolishRefund(GuildSiteState site)
+        {
+            if (site == null) return (0, 0, null, 0, 0);
+            var (wood, stone, extraId, extraCount, copper, _) = SiteCost(site.Kind);
+            if (site.Kind == GuildSiteKind.Fair && !site.Building)
+            {
+                int paidToLevel = Math.Min(FairMaxLevel, Math.Clamp(site.Level, 1, FairMaxLevel) + (site.Upgrading ? 1 : 0));
+                for (int level = 2; level <= paidToLevel; level++)
+                {
+                    var up = FairUpgradeCost(level);
+                    wood += up.wood;
+                    stone += up.stone;
+                    extraCount += up.extraCount;
+                    copper += up.copper;
+                }
+            }
+            return (wood / SiteDemolishRefundDivisor, stone / SiteDemolishRefundDivisor, extraId,
+                extraCount / SiteDemolishRefundDivisor, copper / SiteDemolishRefundDivisor);
         }
 
         public bool DemolishSite(int siteId)
         {
             if (!Sites.TryGetValue(siteId, out var site)) return false;
             Sites.Remove(siteId);
-            var (wood, stone, extraId, extraCount, copper, _) = SiteCost(site.Kind);
-            Copper += copper / SiteDemolishRefundDivisor;
-            int refundWood = wood / SiteDemolishRefundDivisor;
-            int refundStone = stone / SiteDemolishRefundDivisor;
-            int refundExtra = extraCount / SiteDemolishRefundDivisor;
+            var (refundWood, refundStone, extraId, refundExtra, refundCopper) = SiteDemolishRefund(site);
+            Copper += refundCopper;
             if (refundWood > 0) Add(Stock, WoodId, refundWood);
             if (refundStone > 0) Add(Stock, StoneId, refundStone);
             if (refundExtra > 0 && !string.IsNullOrEmpty(extraId)) Add(Stock, extraId, refundExtra);

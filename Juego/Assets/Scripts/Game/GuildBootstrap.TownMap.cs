@@ -129,6 +129,9 @@ public partial class GuildBootstrap
     static string SiteKindEffect(GuildSiteKind kind) => kind switch
     {
         GuildSiteKind.Park => "Efecto: reuniones al aire libre; quien se reúne aquí recupera ánimo y estrecha lazos.",
+        GuildSiteKind.Fair => "Efecto: los aventureros sin tienda venden aquí lo que les sobra, mejor que a la carreta, y pagan el alquiler del puesto a la caja.",
+        GuildSiteKind.TrainingGround => "Efecto: los aventureros entrenan y ganan experiencia; los rivales se baten a duelo sin morir y se respetan un poco más.",
+        GuildSiteKind.Temple => "Efecto: quien reza deja una ofrenda a la caja y sale bendecido: menos riesgo de morir en su próxima salida.",
         _ => "(efecto: próximamente)",
     };
 
@@ -186,13 +189,29 @@ public partial class GuildBootstrap
         return true;
     }
 
+    public bool UpgradeSelectedFair()
+    {
+        if (selectedMapSite < 0 || guild == null || !guild.Sites.TryGetValue(selectedMapSite, out var site)) return false;
+        if (!guild.StartFairUpgrade(selectedMapSite)) return false;
+        confirmingSiteDemolish = false;
+        int nextLevel = Math.Min(Guild.FairMaxLevel, site.Level + 1);
+        int days = Guild.FairUpgradeCost(nextLevel).days;
+        Log($"Obra del gremio: mejora de Feria a nivel {nextLevel} en el solar {selectedMapSite + 1} (falta {days} {(days == 1 ? "día" : "días")})", LogTab.Town);
+        Save();
+        RefreshTown();
+        townMapDirty = true;
+        RefreshTownMapTexture();
+        return true;
+    }
+
     public bool DemolishSelectedSite()
     {
         if (selectedMapSite < 0 || guild == null || !guild.Sites.TryGetValue(selectedMapSite, out var site)) return false;
         GuildSiteKind kind = site.Kind;
+        string refundText = SiteRefundText(site);
         if (!guild.DemolishSite(selectedMapSite)) return false;
         confirmingSiteDemolish = false;
-        Log($"Demolido: {SiteKindName(kind)} del solar {selectedMapSite + 1}, devuelve {SiteRefundText(kind)}", LogTab.Town);
+        Log($"Demolido: {SiteKindName(kind)} del solar {selectedMapSite + 1}, devuelve {refundText}", LogTab.Town);
         Save();
         townMapDirty = true;
         RefreshTownMapTexture();
@@ -597,7 +616,22 @@ public partial class GuildBootstrap
     {
         if (site == null) return $"Solar {siteId + 1} · libre";
         if (site.Building) return $"Solar {siteId + 1} · En obra: {SiteKindName(site.Kind)} (faltan {SiteRemainingHours(site)} h)";
+        if (site.Kind == GuildSiteKind.Fair)
+        {
+            int level = Math.Clamp(site.Level, 1, Guild.FairMaxLevel);
+            return site.Upgrading
+                ? $"Solar {siteId + 1} · Feria nivel {level} (mejorando a nivel {level + 1})"
+                : $"Solar {siteId + 1} · Feria nivel {level} ({Guild.FairStallsAt(level)} puestos)";
+        }
         return $"Solar {siteId + 1} · {SiteKindName(site.Kind)}";
+    }
+
+    int FairUpgradeRemainingDays(GuildSiteState site)
+    {
+        if (site == null || !site.Upgrading || guild == null) return 0;
+        int totalDays = Guild.FairUpgradeCost(site.Level + 1).days;
+        double remainingDays = Math.Max(0.0, site.UpgradeStartDay + totalDays - guild.GameDays);
+        return Math.Max(1, (int)Math.Ceiling(remainingDays));
     }
 
     string FormatSiteResource(string id, int units)
@@ -609,9 +643,9 @@ public partial class GuildBootstrap
         return $"{units} {name}";
     }
 
-    string SiteCostText(GuildSiteKind kind)
+    string FormatSiteCost((int wood, int stone, string extraId, int extraCount, int copper, int days) cost)
     {
-        var (wood, stone, extraId, extraCount, copper, days) = Guild.SiteCost(kind);
+        var (wood, stone, extraId, extraCount, copper, days) = cost;
         var parts = new List<string>(5);
         if (wood > 0) parts.Add(FormatSiteResource(Guild.WoodId, wood));
         if (stone > 0) parts.Add(FormatSiteResource(Guild.StoneId, stone));
@@ -621,9 +655,13 @@ public partial class GuildBootstrap
         return string.Join(" · ", parts);
     }
 
-    string SiteMissingText(GuildSiteKind kind, out bool anyMissing)
+    string SiteCostText(GuildSiteKind kind) => FormatSiteCost(Guild.SiteCost(kind));
+
+    string FairUpgradeCostText(int toLevel) => FormatSiteCost(Guild.FairUpgradeCost(toLevel));
+
+    string FormatMissing((List<(string id, int units)> resources, int copper) missing, out bool anyMissing)
     {
-        var (resources, copper) = guild.MissingForSite(kind);
+        var (resources, copper) = missing;
         anyMissing = resources.Count > 0 || copper > 0;
         if (!anyMissing) return null;
         var parts = new List<string>(resources.Count + 1);
@@ -634,13 +672,15 @@ public partial class GuildBootstrap
         return string.Join(" · ", parts);
     }
 
-    string SiteRefundText(GuildSiteKind kind)
+    string SiteMissingText(GuildSiteKind kind, out bool anyMissing) =>
+        FormatMissing(guild.MissingForSite(kind), out anyMissing);
+
+    string FairUpgradeMissingText(int siteId, out bool anyMissing) =>
+        FormatMissing(guild.MissingForFairUpgrade(siteId), out anyMissing);
+
+    string SiteRefundText(GuildSiteState site)
     {
-        var (wood, stone, extraId, extraCount, copper, _) = Guild.SiteCost(kind);
-        int refundWood = wood / Guild.SiteDemolishRefundDivisor;
-        int refundStone = stone / Guild.SiteDemolishRefundDivisor;
-        int refundExtra = extraCount / Guild.SiteDemolishRefundDivisor;
-        int refundCopper = copper / Guild.SiteDemolishRefundDivisor;
+        var (refundWood, refundStone, extraId, refundExtra, refundCopper) = Guild.SiteDemolishRefund(site);
         var parts = new List<string>(4);
         if (refundWood > 0) parts.Add(FormatSiteResource(Guild.WoodId, refundWood));
         if (refundStone > 0) parts.Add(FormatSiteResource(Guild.StoneId, refundStone));
@@ -1001,8 +1041,52 @@ public partial class GuildBootstrap
         }
 
         GUILayout.Label($"Estado: {SiteKindName(siteState.Kind)}", pauseBodyStyle);
+        if (siteState.Kind == GuildSiteKind.Fair)
+        {
+            int level = Math.Clamp(siteState.Level, 1, Guild.FairMaxLevel);
+            int stalls = Guild.FairStallsAt(level);
+            GUILayout.Space(Mathf.Round(2f * s));
+            GUILayout.Label($"Nivel {level} ({stalls} puestos)", pauseBodyStyle);
+        }
         GUILayout.Space(Mathf.Round(4f * s));
         GUILayout.Label(SiteKindEffect(siteState.Kind), pauseBodyStyle);
+        if (siteState.Kind == GuildSiteKind.Fair)
+        {
+            int level = Math.Clamp(siteState.Level, 1, Guild.FairMaxLevel);
+            if (siteState.Upgrading)
+            {
+                int nextLevel = Math.Min(Guild.FairMaxLevel, level + 1);
+                int days = FairUpgradeRemainingDays(siteState);
+                GUILayout.Space(Mathf.Round(6f * s));
+                GUILayout.Label($"Mejorando a nivel {nextLevel} (termina en {days} {(days == 1 ? "día" : "días")})", pauseBodyStyle);
+            }
+            else if (level < Guild.FairMaxLevel)
+            {
+                int nextLevel = level + 1;
+                GUILayout.Space(Mathf.Round(8f * s));
+                GUILayout.Label(FairUpgradeCostText(nextLevel), pauseBodyStyle);
+                string missingText = FairUpgradeMissingText(siteId, out bool anyMissing);
+                if (anyMissing)
+                {
+                    GUILayout.Space(Mathf.Round(2f * s));
+                    GUILayout.Label($"Falta: {missingText}", pauseBodyStyle);
+                }
+                GUILayout.Space(Mathf.Round(4f * s));
+                bool prevEnabled = GUI.enabled;
+                GUI.enabled = prevEnabled && !anyMissing;
+                if (GUILayout.Button($"Mejorar a nivel {nextLevel}", UiTheme.Button, GUILayout.Height(btnH)))
+                    UpgradeSelectedFair();
+                GUI.enabled = prevEnabled;
+            }
+        }
+        if (siteState.Kind == GuildSiteKind.Temple)
+        {
+            GUILayout.Space(Mathf.Round(6f * s));
+            GUILayout.Label("Trasladar la llama (reasignar estadísticas): aún no.", pauseBodyStyle);
+            GUILayout.Label("Lavar la Marca: aún no.", pauseBodyStyle);
+            GUILayout.Label("Agua bendita: aún no.", pauseBodyStyle);
+            GUILayout.Label("Velas para el muro de caídos: aún no.", pauseBodyStyle);
+        }
         GUILayout.Space(Mathf.Round(10f * s));
         string demolishLabel = confirmingSiteDemolish ? "¿Seguro? Demoler" : "Demoler (devuelve la mitad)";
         if (GUILayout.Button(demolishLabel, UiTheme.Button, GUILayout.Height(btnH)))
