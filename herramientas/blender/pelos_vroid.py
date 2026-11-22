@@ -87,6 +87,8 @@ TIP_BLEND = 0.3         # the stretch fades out over this fraction of the stretc
 RAMP_SAMPLES = 2001     # samples of the numeric stretch integral (with a tip zone)
 RAGGED = 0.03           # m: each grown card ends up to this much higher or lower than the line (seeded per card)
 PINCH_END = 0.5         # despeinado_largo: card width at its end vs the start line (separate locks)
+BOB_TIP_END = 0.2       # media_melena_larga: card width at its very end (pointed tips, not square-cut blocks)
+BOB_TIP_LEN = 0.25      # ... tapered over this bottom fraction of each card's length below the start line
 PINCH_BINS = 12         # height bins of a card's centre line for the pinch
 MANE_GROW_BACK = 0.5    # despeinado_largo: its back chains root just behind the head-box middle (the front one well before)
 MANE_ROOT_MAX = 1.05    # ... and up to the crown (one back chain roots at 0.97); the ahoge (1.13) stays short
@@ -97,7 +99,7 @@ LONG = {
     "lacio_cintura": ("lacio_largo", "Spine", 0.30),             # straight, down to the waist
     "melena_larga": ("melena", "Chest", 0.30),                   # to mid-back
     "media_melena_larga": ("media_melena", "UpperChest", 0.45,   # the bob to the shoulder blades
-                           dict(tip=TIP_ZONE, ragged=RAGGED)),
+                           dict(tip=TIP_ZONE, ragged=RAGGED, pinch=BOB_TIP_END, pinch_len=BOB_TIP_LEN)),
     "flequillo_largo": ("flequillo", "UpperChest", 0.45,         # layered, to the shoulder blades
                         dict(redistribute=True)),
     "despeinado_largo": ("despeinado", "UpperChest", 0.70,       # male messy, loose mane
@@ -106,7 +108,8 @@ LONG = {
 }
 # optional 4th LONG field (absent: the plain map of lacio_cintura and melena_larga); keys and their constants:
 #   tip: bottom fraction of the stretched depth kept unstretched, moved down rigidly (the dark tip band of the
-#        cards stretched 3.5x looked striped); ragged: per-card end offset, m; pinch: card width at the end;
+#        cards stretched 3.5x looked striped); ragged: per-card end offset, m; pinch: card width at the end, pinch_len: over
+#        that bottom fraction of the card below the start line (default all of it);
 #   grow_back / root_max: GROW_BACK / GROW_ROOT_MAX of that variant; redistribute: the chain joints below the
 #   start line are spread with the NEW_JOINTS new ones evenly down to the card end (they sat at the bottom)
 GROW_BACK = 0.8         # grown chains have their root at least this far back in the head-skin box (0 face, 1 back)
@@ -656,7 +659,8 @@ def grow(hair, joints, tgt, spec):
             n = np.bincount(idx, minlength=PINCH_BINS)
             full = n > 0
             mid = ((edges[:-1] + edges[1:]) / 2)[full]
-            f = 1 - (1 - opt["pinch"]) * smoothstep((z0 - z) / (z0 - z_lo))
+            z_p = z_lo + opt.get("pinch_len", 1.0) * (z0 - z_lo)   # taper starts here
+            f = 1 - (1 - opt["pinch"]) * smoothstep((z_p - z) / (z_p - z_lo))
             for ax in (0, 1):
                 cen = (np.bincount(idx, co[m, ax], PINCH_BINS)[full] / n[full])
                 c_z = np.interp(z, mid, cen)
