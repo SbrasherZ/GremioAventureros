@@ -126,6 +126,12 @@ public partial class GuildBootstrap
         _ => "",
     };
 
+    static string SiteKindEffect(GuildSiteKind kind) => kind switch
+    {
+        GuildSiteKind.Park => "Efecto: reuniones al aire libre; quien se reúne aquí recupera ánimo y estrecha lazos.",
+        _ => "(efecto: próximamente)",
+    };
+
     public void OpenBossPlotsTab()
     {
         OpenBossMenu();
@@ -967,7 +973,7 @@ public partial class GuildBootstrap
                 GUILayout.Space(Mathf.Round(10f * s));
                 GUILayout.Label(SiteKindName(kind), pauseHeadingStyle);
                 GUILayout.Space(Mathf.Round(2f * s));
-                GUILayout.Label($"{SiteKindDescription(kind)} (efecto: próximamente)", pauseBodyStyle);
+                GUILayout.Label($"{SiteKindDescription(kind)} {SiteKindEffect(kind)}", pauseBodyStyle);
                 GUILayout.Space(Mathf.Round(2f * s));
                 GUILayout.Label(SiteCostText(kind), pauseBodyStyle);
 
@@ -995,6 +1001,8 @@ public partial class GuildBootstrap
         }
 
         GUILayout.Label($"Estado: {SiteKindName(siteState.Kind)}", pauseBodyStyle);
+        GUILayout.Space(Mathf.Round(4f * s));
+        GUILayout.Label(SiteKindEffect(siteState.Kind), pauseBodyStyle);
         GUILayout.Space(Mathf.Round(10f * s));
         string demolishLabel = confirmingSiteDemolish ? "¿Seguro? Demoler" : "Demoler (devuelve la mitad)";
         if (GUILayout.Button(demolishLabel, UiTheme.Button, GUILayout.Height(btnH)))

@@ -1157,6 +1157,7 @@ namespace AdventurersGuild.Core
         public const string TempleExtraId = "mineral_hierro";
         public const int TempleWood = 90, TempleStone = 180, TempleExtra = 15, TempleCopper = 5000, TempleDays = 4;
         public const int SiteDemolishRefundDivisor = 2;
+        public const int ParkGatherGroups = 2, ParkSocialRestores = 30, ParkAffinityGain = 2;
 
         public readonly Dictionary<int, GuildSiteState> Sites = new Dictionary<int, GuildSiteState>();
         public Dictionary<int, GuildSiteState> GuildSites => Sites;
@@ -1166,6 +1167,24 @@ namespace AdventurersGuild.Core
         public void SetSiteCount(TownPlan plan) => SiteCount = plan?.GuildSites.Count ?? 0;
 
         public GuildSiteState Site(int siteId) => Sites.TryGetValue(siteId, out var s) ? s : null;
+
+        public int FinishedSiteCount(GuildSiteKind kind)
+        {
+            int count = 0;
+            foreach (var s in Sites.Values)
+                if (s != null && s.Kind == kind && !s.Building) count++;
+            return count;
+        }
+
+        public void ApplyParkGathering(Adventurer who, IEnumerable<Adventurer> stillThere)
+        {
+            if (who == null) return;
+            who.Social = Math.Min(NeedsTuning.Full, who.Social + ParkSocialRestores);
+            if (stillThere == null) return;
+            foreach (var other in stillThere)
+                if (other != null && other != who)
+                    SetAffinity(who, other, Affinity(who, other) + ParkAffinityGain);
+        }
 
         public static (int wood, int stone, string extraId, int extraCount, int copper, int days) SiteCost(GuildSiteKind kind) => kind switch
         {

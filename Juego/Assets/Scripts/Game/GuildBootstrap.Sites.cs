@@ -15,6 +15,21 @@ public partial class GuildBootstrap
     public IReadOnlyDictionary<int, (GameObject model, GuildSiteKind kind, bool building)> GuildSites => guildSites;
     public GameObject GuildSiteModel(int siteId) => guildSites.TryGetValue(siteId, out var entry) ? entry.model : null;
 
+    public List<Vector3> FinishedParkCenters()
+    {
+        var centers = new List<Vector3>();
+        if (guild == null || !HasTerritory() || territory.Plan == null) return centers;
+        foreach (var pair in guild.Sites)
+        {
+            var state = pair.Value;
+            if (state == null || state.Building || state.Kind != GuildSiteKind.Park) continue;
+            var site = territory.Plan.Site(pair.Key);
+            if (site != null)
+                centers.Add(new Vector3((float)site.Center.X, 1f, (float)site.Center.Z));
+        }
+        return centers;
+    }
+
     public void UpdateGuildSites()
     {
         bool ready = guild != null && HasTerritory() && territory.Plan != null;

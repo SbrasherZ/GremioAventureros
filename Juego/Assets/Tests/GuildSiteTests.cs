@@ -439,5 +439,46 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(1, old.Homes.Count);
             Assert.IsFalse(old.Homes[0].GuildBuilt);
         }
+
+        [Test]
+        public void FinishedSiteCountCountsOnlyFinishedParksAndApplyParkGatheringRestoresSocialAndRaisesAffinityOncePerPair()
+        {
+            var g = new Guild { Day = 1 };
+            g.SetSiteCount(4);
+            Assert.AreEqual(0, g.FinishedSiteCount(GuildSiteKind.Park));
+
+            g.Sites[0] = new GuildSiteState { SiteId = 0, Kind = GuildSiteKind.Park, Building = true, BuildStartDay = 1 };
+            g.Sites[1] = new GuildSiteState { SiteId = 1, Kind = GuildSiteKind.Park, Building = false };
+            g.Sites[2] = new GuildSiteState { SiteId = 2, Kind = GuildSiteKind.Fair, Building = false };
+            g.Sites[3] = new GuildSiteState { SiteId = 3, Kind = GuildSiteKind.Park, Building = false };
+
+            Assert.AreEqual(2, g.FinishedSiteCount(GuildSiteKind.Park));
+            Assert.AreEqual(1, g.FinishedSiteCount(GuildSiteKind.Fair));
+            Assert.AreEqual(0, g.FinishedSiteCount(GuildSiteKind.Temple));
+
+            var a = new Adventurer("Ana") { Social = 50 };
+            var b = new Adventurer("Beto") { Social = 85 };
+            var c = new Adventurer("Carla") { Social = NeedsTuning.Full };
+            g.Adventurers.AddRange(new[] { a, b, c });
+
+            // Three adventurers leave the park gathering one by one: each pairs only with those still there.
+            g.ApplyParkGathering(a, new[] { b, c });
+            Assert.AreEqual(80, a.Social, 1e-9);
+            Assert.AreEqual(Guild.ParkAffinityGain, g.Affinity(a, b));
+            Assert.AreEqual(Guild.ParkAffinityGain, g.Affinity(a, c));
+            Assert.AreEqual(0, g.Affinity(b, c));
+
+            g.ApplyParkGathering(b, new[] { c });
+            Assert.AreEqual(NeedsTuning.Full, b.Social, 1e-9);
+            Assert.AreEqual(Guild.ParkAffinityGain, g.Affinity(a, b));
+            Assert.AreEqual(Guild.ParkAffinityGain, g.Affinity(a, c));
+            Assert.AreEqual(Guild.ParkAffinityGain, g.Affinity(b, c));
+
+            g.ApplyParkGathering(c, Array.Empty<Adventurer>());
+            Assert.AreEqual(NeedsTuning.Full, c.Social, 1e-9);
+            Assert.AreEqual(2, g.Affinity(a, b));
+            Assert.AreEqual(2, g.Affinity(a, c));
+            Assert.AreEqual(2, g.Affinity(b, c));
+        }
     }
 }

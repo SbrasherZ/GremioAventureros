@@ -834,6 +834,55 @@ public class TownPlayTests : GuildSceneFixture
         }
     }
 
+    [UnityTest, Timeout(120000)]
+    public IEnumerator FinishedParkHostsGatheringGroupsNearItsCenter()
+    {
+        var guild = Game.Guild;
+        guild.Day = 1;
+        guild.DayTime = Guild.TimeAt(15);
+        guild.WeatherToday = new WeatherDay { Cover = 0, Front = false };
+        Assert.AreEqual(Weather.Clear, guild.Weather);
+
+        guild.SetSiteCount(Territory.Plan);
+        guild.Sites[0] = new GuildSiteState { SiteId = 0, Kind = GuildSiteKind.Park, Building = false };
+        Game.UpdateGuildSites();
+
+        var parkCenters = Game.FinishedParkCenters();
+        Assert.AreEqual(1, parkCenters.Count, "expected one finished park centre");
+        Vector3 parkCenter = parkCenters[0];
+
+        AdventurerNpc[] gatherers = null;
+        try
+        {
+            AdventurerNpc.GatherChanceOverride = 1f;
+            Time.timeScale = TimeScale;
+
+            yield return Until(() =>
+            {
+                if (Game.GatheringCount < 2) return false;
+                var current = Npcs().Where(n => n.Current == State.Gathering).ToArray();
+                return current.Any(n => n.GatherCenter is Vector3 c
+                    && Vector2.Distance(new Vector2(c.x, c.z), new Vector2(parkCenter.x, parkCenter.z)) <= 6f
+                    && Vector2.Distance(new Vector2(n.transform.position.x, n.transform.position.z), new Vector2(c.x, c.z)) <= 3f);
+            }, 60f, "at least one gathering group within 6 m of the park centre");
+
+            gatherers = Npcs().Where(n => n.Current == State.Gathering).ToArray();
+            Assert.GreaterOrEqual(gatherers.Length, 2, "expected at least 2 gathering NPCs");
+            Assert.IsTrue(gatherers.Any(n => n.GatherCenter is Vector3 c
+                && Vector2.Distance(new Vector2(c.x, c.z), new Vector2(parkCenter.x, parkCenter.z)) <= 6f),
+                $"expected at least one gathering centre within 6 m of park centre {parkCenter}");
+
+            AdventurerNpc.GatherChanceOverride = null;
+            yield return Until(() => gatherers.All(n => !n || n.Current != State.Gathering),
+                AdventurerNpc.GatherStayMax + 30f, "gathering NPCs to leave within GatherStayMax plus walk");
+        }
+        finally
+        {
+            AdventurerNpc.GatherChanceOverride = null;
+            Time.timeScale = 1;
+        }
+    }
+
     [UnityTest, Timeout(60000)]
     public IEnumerator NearCottageRebuildsHollowOpensDoorWithEAndReturnsToSolidWhenFar()
     {
