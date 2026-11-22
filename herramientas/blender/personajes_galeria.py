@@ -33,6 +33,8 @@ def open_sex(sex):
     scene = bpy.context.scene
     body = bpy.data.objects["humano_" + sex]
     rig = bpy.data.objects["humano_%s_rig" % sex]
+    for o in bpy.data.objects:    # saved selected: an edit-mode op on a piece (smart_project) would remap the body UVs
+        o.select_set(False)
     sun = bpy.data.objects.new("sol", bpy.data.lights.new("sol", "SUN"))
     sun.data.energy = 3.2
     sun.data.angle = math.radians(8)

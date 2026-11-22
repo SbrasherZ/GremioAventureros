@@ -7,7 +7,7 @@ namespace AdventurersGuild.Core.Tests
     public class VroidHairTests
     {
         static readonly int[] LongStyles = { 1, 2, 7 };
-        static readonly string[] LongHairs = { "lacio_largo", "melena", "coletas", "media_melena", "lacio_cintura", "melena_larga", "media_melena_larga", "flequillo_largo", "despeinado_largo", "trenzas", "colitas" };
+        static readonly string[] LongHairs = { "lacio_largo", "melena", "coletas", "media_melena", "lacio_cintura", "melena_larga", "media_melena_larga", "flequillo_largo", "despeinado_largo", "trenzas", "colitas", "corona" };
 
         [Test]
         public void EveryStyleButBaldGetsAHairOfItsLength()
@@ -50,14 +50,14 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void EveryCreatorOptionMapsToHairWithBothModels()
         {
-            for (int option = 0; option <= 16; option++)
+            for (int option = 0; option <= 17; option++)
             {
                 string hair = HumanBody.CreatorHairFor(option);
                 Assert.IsNotNull(hair, $"option {option}");
                 foreach (var sex in new[] { "m", "f" })
                     Assert.IsNotNull(Resources.Load<GameObject>($"Personajes/pelo_{hair}_{sex}"), $"option {option}: pelo_{hair}_{sex}");
             }
-            Assert.IsNull(HumanBody.CreatorHairFor(17));
+            Assert.IsNull(HumanBody.CreatorHairFor(18));
             Assert.IsNull(HumanBody.CreatorHairFor(-1));
         }
     }

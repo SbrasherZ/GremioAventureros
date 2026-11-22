@@ -46,6 +46,13 @@ HairJoint-colita_<L|R>_<i> with one extra spring group (the source tail settings
 COLITA_W). The lazitos on each tail root (adorno_lazitos_<style>_<sex>, weighted on the root joint) are built with the
 hair, not by `-- lazos`; no lazos_grandes (the pair crossed the lazitos) and no vincha copy (as trenzas).
 `-- colitas` builds and draws only them (vroid_colitas.png and the brown close-up vroid_colitas_cerca.png).
+Crown braid variants (table CROWNS, corona: lacio_largo plus a crown braid) are copies of a base like LONG plus one
+3-strand braid (strands(), the trenzas strand code, CROWN_W wide) built by crown(): an arc ear to ear over the top just
+behind the bangs, in a plane leaning forward (CROWN_TILT_DEG) through the head-skin box mid height behind the Head
+bone, lying on the outer hair surface (rays toward the arc centre, running median then mean like the headband), its
+ends diving under the hair behind the ears (CROWN_TUCK_DEG, CROWN_SINK); same hair material, 100% Head (no joints, no
+extra spring group: the base's resortes JSON), no tie, no lazitos, no lazos_grandes (the pair sits on the braid's path),
+no vincha copy. `-- corona` builds and draws only them (vroid_corona.png and the brown close-up vroid_corona_cerca.png).
 Accessories (table ADORNOS: clip, crossed pins, hair ties, ribbons, white ribbon, cat ears) came baked into
 the sample hairs, each on its own material and texture. They are cut out of the source hair (so the long
 copies lose them too), fitted with the same per-sex map as their hair and exported alone as
@@ -236,6 +243,18 @@ COLITA_ROOT_ZONE = 0.04   # m: tail parts this close to the root may dip into th
 COLITA_TILT = range(0, 42, 2)   # degrees: each tail turns outward about its root by the first step clear of the
                                 # hair, the body (BRAID_GAP) and the spring colliders
 COLITA_AT = 0.12          # lazito at this fraction of the tail's first bone (on the tie, not down the tail)
+# crown braid variants: copies of a base (like LONG) plus one 3-strand braid (strands()) over the top of the head, ear
+# to ear just behind the bangs, lying on the hair (crown()); 100% Head, no tie, no new joints
+CROWNS = {"corona": dict(base="lacio_largo")}   # kawaii crown braid: loose long hair, blunt bangs
+CROWN_W = 0.032           # m: braid width, constant (thinner than the 4.3 cm trenzas top: a band on the head, not a
+                          # hanging braid; ~1/7 of the head width)
+CROWN_Y = 0.0             # m: arc centre (head-skin box mid height) this far behind the Head bone, which sits behind the ears
+CROWN_TILT_DEG = 27       # the arc plane leans forward by this from vertical: top ~6 cm behind the fringe front, ends behind the ears
+CROWN_END_DEG = 100       # arc ends this far from the top, each side (just below ear-top height, behind the ear)
+CROWN_TUCK_DEG = 16       # over its last degrees the braid dives under the hair ...
+CROWN_SINK = 0.006        # m: ... to its centre this far under the smoothed outer hair surface (ends hidden)
+CROWN_GAP = 0.0           # m: inner side over the smoothed hair profile (the running median/mean already lifts it, see BAND_CLEAR)
+CROWN_SEGS = 240          # guide points along the arc
 # ribbon bows built by code (bow_mesh()): id -> (Spanish name, rarity, sRGB colour, size vs the full bow)
 LAZOS = {"lazos_grandes": ("Lazos grandes", "Uncommon", (0.93, 0.17, 0.55), 1.0),   # hot pink pair, sides of the head
          "lazitos": ("Lazitos", "Common", (0.90, 0.10, 0.20), 0.42)}               # red, tying coletas and trenzas
@@ -893,7 +912,7 @@ def grow(hair, joints, tgt, spec):
 
 def base_of(style):
     return (LONG[style][0] if style in LONG else BRAIDED[style]["base"] if style in BRAIDED
-            else SIDE_TAILS[style]["base"] if style in SIDE_TAILS else style)
+            else SIDE_TAILS[style]["base"] if style in SIDE_TAILS else CROWNS[style]["base"] if style in CROWNS else style)
 
 
 def resample(c, n):
@@ -1032,6 +1051,33 @@ def braid_side(sx, tgt, bvh, spheres, w_need):
     return c, T, D, W, s
 
 
+def strands(bm, rows, uvl, mi, c, s, W, D, w0, w1, s_end, over, row_at):
+    """The three interleaved strands of a braid along centre line c (arc length s, across axis W, through axis D),
+    width w0 to w1 (linear to s_end), run on `over` past it, gathered and tapered over BRAID_END at both ends;
+    row_at(arc length): weights of a ring."""
+    # strands: ring arc lengths, phase t(s) = 2pi * integral ds / (BRAID_PERIOD * width)
+    n_rings = int(math.ceil(s_end / (BRAID_PERIOD * (w0 + w1) / 2) * BRAID_RINGS)) + 1
+    sr = np.linspace(0, s_end + over, n_rings)
+    f = np.clip(sr / s_end, 0, 1)
+    w = w0 + (w1 - w0) * f
+    dense = np.linspace(0, sr[-1], 4000)
+    wd = w0 + (w1 - w0) * np.clip(dense / s_end, 0, 1)
+    ph = np.concatenate(([0], np.cumsum(np.diff(dense) / (BRAID_PERIOD * wd[1:]))))
+    t = 2 * np.pi * np.interp(sr, dense, ph)
+    gather = np.minimum(smoothstep(sr / BRAID_END), smoothstep((s_end - sr) / BRAID_END))
+    g = BRAID_GATHER + (1 - BRAID_GATHER) * gather
+    taper = 0.45 + 0.55 * gather
+    C = np.stack([np.interp(sr, s, c[:, a]) for a in range(3)], 1)
+    Wr = np.stack([np.interp(sr, s, W[:, a]) for a in range(3)], 1)
+    Dr = np.stack([np.interp(sr, s, D[:, a]) for a in range(3)], 1)
+    for kk in range(3):
+        phi = t + 2 * np.pi * kk / 3
+        cc = C + Wr * (BRAID_SWAY * w * g * np.sin(phi))[:, None] + Dr * (BRAID_DEPTH * w * g * np.sin(2 * phi))[:, None]
+        v = 0.5 - 0.36 * (1 - np.sin(2 * phi)) / 2      # bright on top of a stitch, the lifted dark rows under
+        tube(bm, rows, cc, Wr, STRAND_W * w * taper, STRAND_D * w * taper, v, 0.08 + 0.3 * kk, 0.18, uvl, mi,
+             lambda i: row_at(sr[i]), BRAID_SIDES)
+
+
 def braid(hair, joints, tgt, spec, k):
     """Two 3-strand braids added to the fitted hair (build frame) on its hair material: strands interleaved over and
     under (phases 2pi/3 apart, side-to-side at one frequency and front-back at twice it) along a guide kept clear of
@@ -1077,27 +1123,7 @@ def braid(hair, joints, tgt, spec, k):
             j = max(0, int(np.searchsorted(wc, x, side="right")) - 1)
             t = (x - wc[j]) / (wc[j + 1] - wc[j])
             return [(wn[j], 1 - t), (wn[j + 1], t)]
-        # strands: ring arc lengths, phase t(s) = 2pi * integral ds / (BRAID_PERIOD * width)
-        n_rings = int(math.ceil(s_tie / (BRAID_PERIOD * (w0 + w1) / 2) * BRAID_RINGS)) + 1
-        sr = np.linspace(0, s_tie + 0.003, n_rings)       # the strand ends hide inside the tie
-        f = np.clip(sr / s_tie, 0, 1)
-        w = w0 + (w1 - w0) * f
-        dense = np.linspace(0, sr[-1], 4000)
-        wd = w0 + (w1 - w0) * np.clip(dense / s_tie, 0, 1)
-        ph = np.concatenate(([0], np.cumsum(np.diff(dense) / (BRAID_PERIOD * wd[1:]))))
-        t = 2 * np.pi * np.interp(sr, dense, ph)
-        gather = np.minimum(smoothstep(sr / BRAID_END), smoothstep((s_tie - sr) / BRAID_END))
-        g = BRAID_GATHER + (1 - BRAID_GATHER) * gather
-        taper = 0.45 + 0.55 * gather
-        C = np.stack([np.interp(sr, s, c[:, a]) for a in range(3)], 1)
-        Wr = np.stack([np.interp(sr, s, W[:, a]) for a in range(3)], 1)
-        Dr = np.stack([np.interp(sr, s, D[:, a]) for a in range(3)], 1)
-        for kk in range(3):
-            phi = t + 2 * np.pi * kk / 3
-            cc = C + Wr * (BRAID_SWAY * w * g * np.sin(phi))[:, None] + Dr * (BRAID_DEPTH * w * g * np.sin(2 * phi))[:, None]
-            v = 0.5 - 0.36 * (1 - np.sin(2 * phi)) / 2      # bright on top of a stitch, the lifted dark rows under
-            tube(bm, rows, cc, Wr, STRAND_W * w * taper, STRAND_D * w * taper, v, 0.08 + 0.3 * kk, 0.18, uvl, mi,
-                 lambda i: row_at(sr[i]), BRAID_SIDES)
+        strands(bm, rows, uvl, mi, c, s, W, D, w0, w1, s_tie, 0.003, row_at)   # the strand ends hide inside the tie
         # tie: elliptical band around the gathered strands
         ct, tt, dt, wt = c[-1], T[-1], D[-1], W[-1]
         bundle = (BRAID_SWAY * BRAID_GATHER + STRAND_W * 0.45) * w1
@@ -1299,6 +1325,83 @@ def side_tails(hair, joints, tgt, src):
     group = dict(stiffness=g["stiffiness"], gravityPower=g["gravityPower"], gravityDir=g["gravityDir"],
                  drag=g["dragForce"], hitRadius=round(r * km * COLITA_W, 5), roots=roots)
     return out, info, group
+
+
+# ------------------------------------------------------------------ crown braid variants
+
+def crown(hair, tgt):
+    """One 3-strand braid (strands(), width CROWN_W) added to the fitted hair (build frame) on its hair material, 100%
+    Head: an arc in a plane through the head-skin box mid height CROWN_Y behind the Head bone, leaning forward by
+    CROWN_TILT_DEG, from CROWN_END_DEG on one side over the top to the other; its centre sits half a braid depth plus
+    CROWN_GAP over the outer hair surface (rays toward the arc centre, under the whole width, running median then mean
+    over BAND_ENVELOPE_DEG), and over the last CROWN_TUCK_DEG at each end dives to CROWN_SINK under it. Returns info."""
+    me = hair.data
+    mi = next(i for i, m in enumerate(me.materials) if m.name.endswith("_pelo_01"))
+    old = BVHTree.FromPolygons([v.co for v in me.vertices], [tuple(p.vertices) for p in me.polygons])
+    body = body_bvh(tgt["body"])
+    lo, hi = tgt["lo"], tgt["hi"]
+    O = Vector((0, tgt["head"].y + CROWN_Y, (lo[2] + hi[2]) / 2))
+    a = math.radians(CROWN_TILT_DEG)
+    U = Vector((0, -math.sin(a), math.cos(a)))          # arc top direction
+    N = Vector((1, 0, 0)).cross(U)                       # arc plane normal (the braid width runs along it)
+    reach = 0.5
+
+    def d_of(t):
+        return Vector((math.sin(t), 0, 0)) + U * math.cos(t)
+
+    def hair_r(t, o):
+        d = d_of(t)
+        hit = old.ray_cast(O + N * o + d * reach, -d, reach)
+        return reach - hit[3] if hit[0] is not None else None
+    end, step = math.radians(CROWN_END_DEG), math.radians(0.5)
+    env = int(round(BAND_ENVELOPE_DEG / 0.5))
+    fine = np.arange(-end - 2 * env * step, end + 2 * env * step + step / 2, step)
+    raw = np.array([max([r for r in (hair_r(t, o) for o in (-CROWN_W / 2, 0, CROWN_W / 2)) if r is not None] or [0.0])
+                    for t in fine])
+    pad = np.pad(raw, env, mode="edge")
+    med = np.array([np.median(pad[i:i + 2 * env + 1]) for i in range(len(raw))])
+    pad = np.pad(med, env, mode="edge")
+    need = np.array([pad[i:i + 2 * env + 1].mean() for i in range(len(raw))])
+    th = np.linspace(-end, end, CROWN_SEGS)
+    half = (BRAID_DEPTH + STRAND_D) * CROWN_W
+    tuck = smoothstep((np.abs(th) - (end - math.radians(CROWN_TUCK_DEG))) / math.radians(CROWN_TUCK_DEG))
+    rad = np.interp(th, fine, need) + (half + CROWN_GAP) * (1 - tuck) - CROWN_SINK * tuck
+    c = resample(np.array([O + d_of(t) * r for t, r in zip(th, rad)]), CROWN_SEGS)
+    s = np.concatenate(([0], np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))))
+    T = np.gradient(c, axis=0)
+    T /= np.linalg.norm(T, axis=1)[:, None]
+    D = c - np.array(O)                                  # through the braid: outward from the arc centre
+    D -= T * (D * T).sum(1)[:, None]
+    D /= np.linalg.norm(D, axis=1)[:, None]
+    W = np.cross(D, T)
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    uvl = bm.loops.layers.uv.active
+    n0 = len(bm.verts)
+    rows = []
+    strands(bm, rows, uvl, mi, c, s, W, D, CROWN_W, CROWN_W, s[-1], 0.0, lambda x: [(HEAD, 1.0)])
+    # rest checks: off the body by BRAID_GAP (stragglers of the tucked ends pushed out); faces crossing the base hair
+    # (the tucked ends do by design) and the inner side's clearance over the raw hair on the visible arc
+    stray = 0
+    bm.verts.index_update()
+    for vt in list(bm.verts)[n0:]:
+        loc, nrm, _, d = body.find_nearest(vt.co)
+        if (vt.co - loc).dot(nrm) < 0 or d < BRAID_GAP * 0.5:
+            vt.co = loc + nrm * BRAID_GAP
+            stray += 1
+    tris = [tuple(v.index for v in f.verts) for f in bm.faces if f.verts[0].index >= n0]
+    crossing = len(old.overlap(BVHTree.FromPolygons([v.co for v in bm.verts], tris)))
+    vis = np.abs(th) < end - math.radians(CROWN_TUCK_DEG)
+    gaps = [(r - half - hair_r(t, 0)) * 1000 for t, r, v in zip(th, rad, vis) if v and hair_r(t, 0) is not None]
+    bm.to_mesh(me)
+    bm.free()
+    vg = hair.vertex_groups.get(HEAD) or hair.vertex_groups.new(name=HEAD)
+    vg.add(range(n0, len(me.vertices)), 1.0, "REPLACE")
+    top = c[len(c) // 2]
+    return dict(crown_cm=round(float(s[-1]) * 100, 1), crown_tris=sum(len(f) - 2 for f in tris),
+                crossing_hair_faces=crossing, pushed_verts=stray, top_y_mm=round(float(top[1]) * 1000, 1),
+                ends_yz=tuple(round(float(x), 3) for x in (c[0][1], c[0][2])),
+                clear_mm=(round(min(gaps), 1), round(float(np.median(gaps)), 1), round(max(gaps), 1)))
 
 
 def placed(obj, name, src, tgt):
@@ -1868,7 +1971,7 @@ def tie_seats(ties, s):
 
 
 def all_styles():
-    return list(STYLES) + list(LONG) + list(BRAIDED) + list(SIDE_TAILS)
+    return list(STYLES) + list(LONG) + list(BRAIDED) + list(SIDE_TAILS) + list(CROWNS)
 
 
 def fit(style, src, tgt, sex):
@@ -1888,6 +1991,8 @@ def fit(style, src, tgt, sex):
         tid = "lazitos_" + style
         tie, grew["lazitos"] = bows(bow_mesh("lazitos"), tid, coleta_seats(joints, LAZOS["lazitos"][3], COLITA_AT,
                                                                           HAIR_JOINT + "colita_"), bvh_of(hair), tgt)
+    elif style in CROWNS:
+        grew = crown(hair, tgt)
     co = np.array([v.co for v in hair.data.vertices])
     path = os.path.join(pv.OUT, "pelo_%s_%s.fbx" % (style, sex))
     if tie is not None:                                # every hair joint: same bindposes as the hair (fit_adorno)
@@ -2050,7 +2155,7 @@ def build(styles, hairs=True):
     out = []
     if hairs:
         for st in styles:
-            if st in LONG or st in BRAIDED or st in SIDE_TAILS:
+            if st in LONG or st in BRAIDED or st in SIDE_TAILS or st in CROWNS:
                 src[st] = variant_source(st, base_of(st), src[base_of(st)])
             if st in SIDE_TAILS:
                 src[st]["tails"] = src[SIDE_TAILS[st]["tails"]]
@@ -2187,6 +2292,11 @@ def main():
             build(list(SIDE_TAILS))
         colitas_sheets()
         return
+    if "corona" in args:
+        if "sheet" not in args:
+            build(list(CROWNS))
+        crown_sheets()
+        return
     if "trenzas" in args:
         if "sheet" not in args:
             build(list(BRAIDED))
@@ -2215,6 +2325,7 @@ def main():
     if not long_only and not acc_only:
         braid_sheets()
         colitas_sheets()
+        crown_sheets()
 
 
 def braid_sheets():
@@ -2231,6 +2342,14 @@ def colitas_sheets():
     rows = ["adornos/adorno_lazitos_%s+pelo_%s" % (st, st) for st in SIDE_TAILS]
     sheet(rows, "vroid_colitas.png", LONG_SHEET_VIEWS, 0.80, 0.40, (240, 300))
     sheet(rows[:1], "vroid_colitas_cerca.png", ((LAZOS_CLOSE_DEG, "tres cuartos"),), 0.87, 0.28, (480, 480),
+          sexes=("f",), tint=BRAID_SHEET_TINT)
+
+
+def crown_sheets():
+    """Crown braid styles (front, side, back), then a 3/4 front close-up of the female tinted BRAID_SHEET_TINT."""
+    rows = ["pelo_" + st for st in CROWNS]
+    sheet(rows, "vroid_corona.png", LONG_SHEET_VIEWS, 0.80, 0.40, (240, 300))
+    sheet(rows[:1], "vroid_corona_cerca.png", ((LAZOS_CLOSE_DEG, "tres cuartos"),), 0.90, 0.24, (480, 480),
           sexes=("f",), tint=BRAID_SHEET_TINT)
 
 

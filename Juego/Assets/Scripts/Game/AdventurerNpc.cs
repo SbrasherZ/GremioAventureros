@@ -26,6 +26,8 @@ public class AdventurerNpc : MonoBehaviour
     public const float GatherSpotSpacing = 4f, GatherRingRadius = 1.1f;
     public const float GatherLineMin = 4f, GatherLineMax = 8f;
     public const float GatherStayMin = 30f, GatherStayMax = 90f;
+    public const float GatherParkChance = 0.5f, GatherParkRadius = 3f;
+    public const int GatherParkTries = 12;
     public static float? GatherChanceOverride; // test hook
 
     const float Speed = 2.5f;
@@ -91,6 +93,7 @@ public class AdventurerNpc : MonoBehaviour
     sealed class GatherGroup
     {
         public Vector3 Center;
+        public bool InPark;
         public float BaseAngle;
         public readonly List<AdventurerNpc> Members = new List<AdventurerNpc>();
         public float LineTimer;
@@ -1227,11 +1230,26 @@ public class AdventurerNpc : MonoBehaviour
         GatherGroup chosen = partnerGroup ?? friendGroup ?? openGroup;
         if (chosen == null)
         {
-            if (gatherGroups.Count >= GatherMaxGroups) return false;
-            if (!TryPickSquareSpot(out Vector3 center)) return false;
+            int maxGroups = GatherMaxGroups + Guild.ParkGatherGroups * g.FinishedSiteCount(GuildSiteKind.Park);
+            if (gatherGroups.Count >= maxGroups) return false;
+            var parkCenters = guild != null ? guild.FinishedParkCenters() : null;
+            bool hasParks = parkCenters != null && parkCenters.Count > 0;
+            bool tryParkFirst = hasParks && (Random.value < GatherParkChance || (gatherGroups.Count > 0 && !gatherGroups.Exists(grp => grp.InPark)));
+            Vector3 center;
+            bool inPark = false;
+            if (tryParkFirst && TryPickParkSpot(parkCenters, out center))
+                inPark = true;
+            else if (!TryPickSquareSpot(out center))
+            {
+                if (!tryParkFirst && hasParks && TryPickParkSpot(parkCenters, out center))
+                    inPark = true;
+                else
+                    return false;
+            }
             chosen = new GatherGroup
             {
                 Center = center,
+                InPark = inPark,
                 BaseAngle = Random.Range(0f, Mathf.PI * 2f),
                 LineTimer = Random.Range(GatherLineMin, GatherLineMax),
             };
@@ -1333,7 +1351,21 @@ public class AdventurerNpc : MonoBehaviour
         }
 
         gatherStayLeft -= Time.deltaTime;
-        if (gatherStayLeft <= 0f) FinishGathering();
+        if (gatherStayLeft <= 0f)
+        {
+            if (gatherArrived && gatherGroup.InPark && guild?.Guild != null)
+            {
+                var others = new List<Adventurer>(gatherGroup.Members.Count);
+                for (int i = 0; i < gatherGroup.Members.Count; i++)
+                {
+                    var m = gatherGroup.Members[i];
+                    if (m != null && m != this && m.state == State.Gathering && m.gatherArrived && m.Data != null)
+                        others.Add(m.Data);
+                }
+                guild.Guild.ApplyParkGathering(Data, others);
+            }
+            FinishGathering();
+        }
     }
 
     static Vector3 RingSlot(Vector3 center, float baseAngle, int index, int count)
@@ -1444,6 +1476,37 @@ public class AdventurerNpc : MonoBehaviour
         }
         center = candidates[Random.Range(0, candidates.Count)];
         return true;
+    }
+
+    static bool TryPickParkSpot(List<Vector3> parkCenters, out Vector3 center)
+    {
+        if (parkCenters != null && parkCenters.Count > 0)
+        {
+            for (int attempt = 0; attempt < GatherParkTries; attempt++)
+            {
+                Vector3 park = parkCenters[Random.Range(0, parkCenters.Count)];
+                Vector2 offset = Random.insideUnitCircle * GatherParkRadius;
+                var p = new Vector3(park.x + offset.x, 1f, park.z + offset.y);
+                bool farEnough = true;
+                for (int i = 0; i < gatherGroups.Count; i++)
+                {
+                    if (FlatDistance(p, gatherGroups[i].Center) < GatherSpotSpacing)
+                    {
+                        farEnough = false;
+                        break;
+                    }
+                }
+                if (farEnough && activePartySquareCenter is Vector3 partyCenter && FlatDistance(p, partyCenter) < GatherSpotSpacing)
+                    farEnough = false;
+                if (farEnough)
+                {
+                    center = p;
+                    return true;
+                }
+            }
+        }
+        center = Vector3.zero;
+        return false;
     }
 
     static bool IsSquareSpotFree(Vector3 p, float plazaCenterZ, float plazaNorthZ, float plazaSouthZ, float doorX, float roadHalf)
