@@ -35,6 +35,7 @@ public partial class GuildBootstrap
 
     PartyFormStage partyStage;
     int partyTarget;
+    int partyQueueWindow = -1;
     int partySizeBeforeOneMore;
     bool partyRequiresFull;
     Vector3 partySquareCenter;
@@ -96,6 +97,7 @@ public partial class GuildBootstrap
         partyMission = null;
         partyStage = PartyFormStage.None;
         partyTarget = 0;
+        partyQueueWindow = -1;
         partySizeBeforeOneMore = 0;
         partyRequiresFull = false;
         partySquareCenter = Vector3.zero;
@@ -141,8 +143,8 @@ public partial class GuildBootstrap
     // An NPC that picked a solo job (or personal trip) goes straight into the counter queue to wait for approval.
     void StartSoloRequest(AdventurerNpc npc, Mission mission)
     {
-        npc.Wait(WaitingSpot(NextCounterWaitingSlot()));
         EnqueueCounterRequest(CounterRequestKind.SoloJob, mission, new[] { npc });
+        SyncCounterQueuePositions();
         Log($"Grupo de 1 pide permiso para {mission.Name}");
     }
 
@@ -458,7 +460,8 @@ public partial class GuildBootstrap
     {
         partyStage = PartyFormStage.WalkingToCounter;
         if (party.Count <= 1) AdventurerNpc.SetActivePartySquareCenter(null);
-        party[0].Wait(WaitingSpot(NextCounterWaitingSlot()));
+        partyQueueWindow = -1;
+        SyncCounterQueuePositions();
     }
 
     void OnNpcRemovedFromParty(AdventurerNpc npc)
@@ -478,7 +481,7 @@ public partial class GuildBootstrap
             }
             else if (wasLeader && partyStage is PartyFormStage.WalkingToCounter or PartyFormStage.AtCounter)
             {
-                party[0].Wait(WaitingSpot(0));
+                SyncCounterQueuePositions();
             }
         }
     }

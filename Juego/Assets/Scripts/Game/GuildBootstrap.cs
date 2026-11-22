@@ -74,6 +74,7 @@ public partial class GuildBootstrap : MonoBehaviour
         public float PatienceCap;     // scaled queue cap for Party/SoloJob, PlotAskPatience for Plot
         public float NextBubbleAt;
         public int WindowIndex = -1;  // -1 = unassigned/Boss, 0..MaxWindows-1 = receptionist slot
+        public int QueueWindow = -1;  // assigned line while Queued (-1 = unassigned/Boss)
         public float ProcessTimer;    // counts up to ProcessTotal
         public float ProcessTotal;    // Guild.ProcessSeconds(shift.Tier)
         public int BubbleStep;        // tracks progress speech bubbles during processing
@@ -172,7 +173,12 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         get
         {
-            var d = player.transform.position - GuildHall.StorageSpot;
+            if (!player) return false;
+            var pos = player.transform.position;
+            var storage = GuildHall.CurrentPlan?.Rooms.FirstOrDefault(r => r.Kind == RoomKind.Storage);
+            if (storage != null)
+                return GuildHall.InnerRect(storage.Rect).Contains(new Vector2(pos.x, pos.z));
+            var d = pos - GuildHall.StorageSpot;
             return d.x * d.x + d.z * d.z < StorageReach * StorageReach;
         }
     }
@@ -535,6 +541,7 @@ public partial class GuildBootstrap : MonoBehaviour
         TickReceptionist();
         UpdateCounterRequests();
         UpdatePlotRequest();
+        SyncCounterQueuePositions();
         UpdateChat();
         UpdateLight();
         RefreshBoards();
@@ -699,6 +706,7 @@ public partial class GuildBootstrap : MonoBehaviour
         RefreshCounterPatienceCaps();
         if (wasPrimary && BossMissionRequest == null) ClosePartyNote();
         SyncActivePartySquareCenter();
+        SyncCounterQueuePositions();
 
         if (guild.IsBloodMoon) guild.EmpowerForBloodMoon(mission);
         guild.Authorize(departing[0].Data, mission); // all passed CanAccept when joining; this takes it off the board
@@ -723,24 +731,158 @@ public partial class GuildBootstrap : MonoBehaviour
         }
     }
 
-    static Vector3 WaitingSpot(int i) => GuildHall.WaitingSpot(i); // south of the counter, in a row
+    const float QueueSpotOverlapTolerance = 0.45f;
+    const float QueueSpotClampEpsilon = 0.05f;
+    readonly List<Vector3> queueOccupiedScratch = new List<Vector3>();
+    readonly int[] queueDepthByWindowScratch = new int[MaxReceptionistSlots];
 
-    int NextCounterWaitingSlot()
+    static bool QueueSpotsOverlap(Vector3 a, Vector3 b) =>
+        Mathf.Abs(a.x - b.x) < QueueSpotOverlapTolerance && Mathf.Abs(a.z - b.z) < QueueSpotOverlapTolerance;
+
+    static Vector3 ClaimQueueSpot(float x, int depth, List<Vector3> occupied)
     {
-        int count = 0;
+        Vector3 spot = GuildHall.QueueLineSpot(x, depth);
+        while (occupied.Exists(o => QueueSpotsOverlap(o, spot)))
+        {
+            Vector3 stepped = GuildHall.ClampReceptionSpot(new Vector3(spot.x, spot.y, spot.z - GuildHall.CounterQueueStepZ));
+            if (Mathf.Abs(stepped.z - spot.z) < QueueSpotClampEpsilon) break;
+            spot = stepped;
+        }
+        occupied.Add(spot);
+        return spot;
+    }
+
+    int ShortestWindowLine(int activeWindows)
+    {
+        int best = 0;
+        int bestCount = queueDepthByWindowScratch[0];
+        for (int w = 1; w < activeWindows; w++)
+        {
+            if (queueDepthByWindowScratch[w] < bestCount)
+            {
+                bestCount = queueDepthByWindowScratch[w];
+                best = w;
+            }
+        }
+        return best;
+    }
+
+    void AssignQueueLineSpot(AdventurerNpc leader, ref int assignedWindow, int activeWindows, ref int bossDepth, bool forceBoss)
+    {
+        if (forceBoss || activeWindows == 0)
+        {
+            assignedWindow = -1;
+            leader.SetCounterSpot(ClaimQueueSpot(GuildHall.BossCounterSpotX, bossDepth++, queueOccupiedScratch));
+            return;
+        }
+        int w = assignedWindow >= 0 && assignedWindow < activeWindows
+            ? assignedWindow
+            : ShortestWindowLine(activeWindows);
+        assignedWindow = w;
+        float x = GuildHall.WindowSpot(w, activeWindows).x;
+        leader.SetCounterSpot(ClaimQueueSpot(x, queueDepthByWindowScratch[w]++, queueOccupiedScratch));
+    }
+
+    // Assigns single-file queue positions in front of each active receptionist window (or the Boss spot when none is hired).
+    void SyncCounterQueuePositions()
+    {
+        int activeWindows = Mathf.Min(ActiveWindowCount(), MaxReceptionistSlots);
+        queueOccupiedScratch.Clear();
+        for (int w = 0; w < MaxReceptionistSlots; w++)
+            queueDepthByWindowScratch[w] = 0;
+        int bossDepth = 0;
+
         for (int i = 0; i < counterRequests.Count; i++)
-            if (counterRequests[i].Kind != CounterRequestKind.Plot) count++;
-        return count % 4;
+        {
+            var r = counterRequests[i];
+            if (r.Kind == CounterRequestKind.Plot && r.Party.Count > 0 && r.Party[0])
+                queueOccupiedScratch.Add(r.Party[0].CounterDestination);
+        }
+
+        CounterRequest attended = (CounterModeActive || showPartyNote)
+            ? BossMissionRequest
+            : (activeWindows == 0 ? PickBossMissionRequest() : null);
+
+        if (attended != null && attended.Party.Count > 0 && attended.Party[0])
+            AssignQueueLineSpot(attended.Party[0], ref attended.QueueWindow, activeWindows, ref bossDepth, forceBoss: true);
+
+        for (int i = 0; i < counterRequests.Count; i++)
+        {
+            var r = counterRequests[i];
+            if (r.Kind == CounterRequestKind.Plot || r == attended || r.Party.Count == 0 || !r.Party[0]) continue;
+            if (r.State != CounterRequestState.Processing) continue;
+            if (activeWindows > 0 && r.WindowIndex >= 0 && r.WindowIndex < activeWindows)
+            {
+                r.QueueWindow = r.WindowIndex;
+                AssignQueueLineSpot(r.Party[0], ref r.QueueWindow, activeWindows, ref bossDepth, forceBoss: false);
+            }
+        }
+
+        for (int i = 0; i < counterRequests.Count; i++)
+        {
+            var r = counterRequests[i];
+            if (r.Kind == CounterRequestKind.Plot || r == attended || r.Party.Count == 0 || !r.Party[0]) continue;
+            if (r.State == CounterRequestState.Processing) continue;
+            AssignQueueLineSpot(r.Party[0], ref r.QueueWindow, activeWindows, ref bossDepth, forceBoss: r.State == CounterRequestState.HeldForBoss);
+        }
+
+        if (party.Count > 0 && party[0] && (partyStage == PartyFormStage.WalkingToCounter || partyStage == PartyFormStage.AtCounter))
+            AssignQueueLineSpot(party[0], ref partyQueueWindow, activeWindows, ref bossDepth, forceBoss: false);
+    }
+
+    public Vector3 NextCounterQueueSpot(AdventurerNpc forNpc)
+    {
+        int activeWindows = Mathf.Min(ActiveWindowCount(), MaxReceptionistSlots);
+        SyncCounterQueuePositions();
+
+        int bossDepth = 0;
+        for (int i = 0; i < counterRequests.Count; i++)
+        {
+            var r = counterRequests[i];
+            if (r.Kind != CounterRequestKind.Plot && r.QueueWindow < 0 && r.Party.Count > 0)
+                bossDepth++;
+        }
+        if (activeWindows == 0 && party.Count > 0 && (partyStage == PartyFormStage.WalkingToCounter || partyStage == PartyFormStage.AtCounter))
+            bossDepth++;
+
+        foreach (var other in FindObjectsByType<AdventurerNpc>())
+        {
+            if (!other || other == forNpc || other.Current != AdventurerNpc.State.ToCounter) continue;
+            Vector3 d = other.CounterDestination;
+            queueOccupiedScratch.Add(d);
+            if (activeWindows == 0)
+            {
+                if (Mathf.Abs(d.x - GuildHall.BossCounterSpotX) < QueueSpotOverlapTolerance) bossDepth++;
+            }
+            else
+            {
+                for (int w = 0; w < activeWindows; w++)
+                {
+                    if (Mathf.Abs(d.x - GuildHall.WindowSpot(w, activeWindows).x) < QueueSpotOverlapTolerance)
+                    {
+                        queueDepthByWindowScratch[w]++;
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (activeWindows == 0)
+            return ClaimQueueSpot(GuildHall.BossCounterSpotX, bossDepth, queueOccupiedScratch);
+
+        int bestW = ShortestWindowLine(activeWindows);
+        return ClaimQueueSpot(GuildHall.WindowSpot(bestW, activeWindows).x, queueDepthByWindowScratch[bestW], queueOccupiedScratch);
     }
 
     CounterRequest EnqueueCounterRequest(CounterRequestKind kind, Mission mission, IReadOnlyList<AdventurerNpc> members,
-        Vector3 squareCenter = default, float squareBaseAngle = 0f)
+        Vector3 squareCenter = default, float squareBaseAngle = 0f, int queueWindow = -1)
     {
         var req = new CounterRequest
         {
             Kind = kind,
             State = CounterRequestState.Queued,
             Mission = mission,
+            QueueWindow = queueWindow,
             PatienceCap = 0f,
             SquareCenter = squareCenter,
             SquareBaseAngle = squareBaseAngle,
@@ -800,8 +942,9 @@ public partial class GuildBootstrap : MonoBehaviour
         if (party.Count == 0 || partyMission == null) return;
         var req = EnqueueCounterRequest(
             partyMission.IsDungeon ? CounterRequestKind.Party : CounterRequestKind.SoloJob,
-            partyMission, party, partySquareCenter, partySquareBaseAngle);
+            partyMission, party, partySquareCenter, partySquareBaseAngle, partyQueueWindow);
         ResetPartyState();
+        SyncCounterQueuePositions();
         Log($"Grupo de {req.Party.Count} pide permiso para {req.Mission.Name}");
     }
 
@@ -915,6 +1058,7 @@ public partial class GuildBootstrap : MonoBehaviour
         RefreshCounterPatienceCaps();
         if (wasPrimary && BossMissionRequest == null) ClosePartyNote();
         SyncActivePartySquareCenter();
+        SyncCounterQueuePositions();
 
         bool spoke = false;
         foreach (var npc in members)
@@ -1097,7 +1241,7 @@ public partial class GuildBootstrap : MonoBehaviour
             }
             else if (wasLeader)
             {
-                req.Party[0].Wait(WaitingSpot(0));
+                SyncCounterQueuePositions();
                 SyncActivePartySquareCenter();
             }
         }
@@ -2043,7 +2187,7 @@ public partial class GuildBootstrap : MonoBehaviour
             rows.Add((null, "Hablar con la guardia"));
             return true;
         }
-        if (AtCounterFront)
+        if (AtCounterFacing)
         {
             title = "Mostrador";
             rows.Add(("E", "Ponerse al mostrador"));

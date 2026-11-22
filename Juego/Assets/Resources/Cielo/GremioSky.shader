@@ -120,6 +120,14 @@ Shader "Gremio/Sky"
                 return v;
             }
 
+            // Hash21 leaves visible lattices of aligned dots on integer cells; stars use this 3D hash instead (clouds keep Hash21).
+            float StarHash(float2 cell, float salt)
+            {
+                float3 p3 = frac(float3(cell, salt) * 0.1031);
+                p3 += dot(p3, p3.zyx + 31.32);
+                return frac((p3.x + p3.y) * p3.z);
+            }
+
             float3 ComputeStars(float3 dir)
             {
                 if (_StarBrightness <= 0.001 || dir.y <= 0.02)
@@ -149,18 +157,19 @@ Shader "Gremio/Sky"
                 float2 cell = floor(grid);
                 float2 local = frac(grid) - 0.5;
 
-                float h1 = Hash21(cell + faceId * 37.0 + _StarSeed * 13.7);
+                float salt = faceId * 7.0 + frac(_StarSeed * 0.001) * 50.0;
+                float h1 = StarHash(cell, salt);
                 float cutoff = 1.0 - 0.08 * saturate(_StarDensity);
                 if (h1 < cutoff)
                     return 0.0;
 
-                float h2 = Hash21(cell * 1.37 + faceId * 71.0 + _StarSeed * 29.3);
-                float h3 = Hash21(cell * 2.13 + faceId * 19.0 + _StarSeed * 5.1);
+                float h2 = StarHash(cell, salt + 101.0);
+                float h3 = StarHash(cell, salt + 202.0);
                 float2 offset = (float2(h2, h3) - 0.5) * 0.55;
                 float d = length(local - offset);
 
                 float shape = 1.0 - smoothstep(0.0, 0.16, d);
-                float lumHash = Hash21(cell * 3.11 + faceId * 53.0 + _StarSeed);
+                float lumHash = StarHash(cell, salt + 303.0);
                 float mag = 0.15 + 1.45 * pow(lumHash, 4.0); // many faint, a few bright
                 float twinkle = 0.65 + 0.35 * sin(_Time.y * (1.5 + h2 * 3.5) + h3 * 62.8318);
                 float horizonFade = smoothstep(0.03, 0.25, dir.y);

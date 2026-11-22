@@ -14,6 +14,25 @@ public class AdventurerNpc : MonoBehaviour
     public bool AtPlotSpot => state == State.AskingPlot && route.Count == 0 && transform.position == target;
     public bool AtPartySquare => state == State.Waiting && partyWaitMode == PartyWaitMode.InSquare && route.Count == 0 && transform.position == target;
     public bool AtCounterSpot => state == State.Waiting && partyWaitMode == PartyWaitMode.AtCounter && route.Count == 0 && transform.position == target;
+
+    public Vector3 CounterDestination
+    {
+        get
+        {
+            if (route.Count == 0) return target;
+            Vector3 last = target;
+            foreach (var p in route) last = p;
+            return last;
+        }
+    }
+
+    public void SetCounterSpot(Vector3 spot)
+    {
+        if (state == State.Waiting && (partyWaitMode == PartyWaitMode.ToCounter || partyWaitMode == PartyWaitMode.AtCounter)
+            && FlatDistance(CounterDestination, spot) < 0.01f)
+            return;
+        Wait(spot);
+    }
     public int StrollPlotId => state == State.Strolling ? strollActivePlotId : -1;
     public Vector3? GatherCenter => state == State.Gathering && gatherGroup != null ? gatherGroup.Center : (Vector3?)null; // read-only, for the PlayMode tests
     public enum Order { None, Mission, Party }
@@ -428,7 +447,7 @@ public class AdventurerNpc : MonoBehaviour
         ClearIdleWalk();
         justStrolled = false;
         justGathered = false;
-        Vector3 dest = GuildHall.QueueSpot(Random.Range(-1.8f, 1.8f));
+        Vector3 dest = guild != null ? guild.NextCounterQueueSpot(this) : GuildHall.WaitingSpot(0);
         if ((state == State.Strolling || state == State.Gathering) && InTown && guild != null)
         {
             int plotId = state == State.Strolling ? strollActivePlotId : -1;
@@ -707,7 +726,7 @@ public class AdventurerNpc : MonoBehaviour
         figure.SetInParty(state == State.Escorting);
         figure.Sync(Data); // rank plate and weapons in hand follow ascensions and loot
         bool inLine = ((state == State.Waiting && partyWaitMode == PartyWaitMode.AtCounter) || state == State.AskingPlot) && transform.position == target;
-        Vector3? face = inLine ? new Vector3(Mathf.Lerp(transform.position.x, GuildHall.Counter.x, 0.4f), 1, GuildHall.Counter.z)
+        Vector3? face = inLine ? new Vector3(transform.position.x, 1f, GuildHall.Counter.z)
             : state == State.Escorting ? EscortFacingTarget()
             : state == State.Chatting && chatPartner != null ? chatPartner.transform.position
             : state == State.Strolling && strollPause > 0f ? strollFaceTarget

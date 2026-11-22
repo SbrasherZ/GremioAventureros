@@ -680,6 +680,7 @@ public class ViewerChatTests : GuildSceneFixture
         Assert.IsTrue(Game.InCounterMode, "E at the counter should enter counter mode");
         Assert.IsTrue(Game.PartyNoteShown, "Boss in counter mode should see Ana's request");
         Assert.AreEqual(ana, Game.PartyLeader);
+        Assert.LessOrEqual(Mathf.Abs(ana.transform.position.x - GuildHall.BossCounterSpotX), 0.4f, "attended party leader should wait in front of the Boss spot");
         Assert.AreEqual("hola jefe", Game.BubbleTextOf(ana));
         Assert.IsNull(ana.PendingRequestMessage, "PendingRequestMessage must be cleared after showing");
         Time.timeScale = 1;

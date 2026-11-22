@@ -224,9 +224,15 @@ public partial class GuildBootstrap
         return null;
     }
 
-    CounterRequest FirstQueuedMissionRequest()
+    CounterRequest FirstQueuedMissionRequest(int windowIndex)
     {
         var claimedByBoss = CounterModeActive ? SyncBossClaim() : null;
+        for (int i = 0; i < counterRequests.Count; i++)
+        {
+            var r = counterRequests[i];
+            if (r.Kind != CounterRequestKind.Plot && r.State == CounterRequestState.Queued && r.Party.Count > 0 && r != claimedByBoss && r.QueueWindow == windowIndex)
+                return r;
+        }
         for (int i = 0; i < counterRequests.Count; i++)
         {
             var r = counterRequests[i];
@@ -353,10 +359,11 @@ public partial class GuildBootstrap
             var processing = ActiveProcessingRequest(w);
             if (processing == null)
             {
-                var next = FirstQueuedMissionRequest();
+                var next = FirstQueuedMissionRequest(w);
                 if (next == null) continue;
                 next.State = CounterRequestState.Processing;
                 next.WindowIndex = w;
+                next.QueueWindow = w;
                 next.ProcessTimer = 0f;
                 next.ProcessTotal = (float)Guild.ProcessSeconds(shift.Tier);
                 next.BubbleStep = 1;

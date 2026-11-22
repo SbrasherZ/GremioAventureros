@@ -8,7 +8,7 @@ using UnityEngine.InputSystem;
 public partial class GuildBootstrap
 {
     const float CounterMoveDuration = 0.5f;
-    const float CounterSpotOffsetX = 1.7f;
+    const float CounterSpotOffsetX = GuildHall.BossCounterOffsetX;
     const float CounterSpotOffsetZ = 1.15f;
     const float CounterStandingY = 1.1f;
     const float CounterTargetYaw = 180f;
@@ -68,15 +68,15 @@ public partial class GuildBootstrap
 
     bool CounterModeActive => counterMode && counterTransition != CounterTransition.Exiting;
 
-    bool AtCounterFront =>
-        player && AtCounter && player.transform.position.z < GuildHall.Counter.z && Facing(GuildHall.Counter);
+    bool AtCounterFacing =>
+        player && AtCounter && Facing(GuildHall.Counter);
 
     bool CanEnterCounterMode() =>
         !counterMode && !building && !NearGate()
-        && !AtStorage && !AtShopCounter && !AtBossChair && !AtMissionBoard && NearbyDisplayCase() < 0
+        && !AtBossChair && !AtMissionBoard && NearbyDisplayCase() < 0
         && NearbyShop() == null && NearbyFreePlotSign() == null && NearbyOpenHouseDoor(out _) == null
         && inspectedNpc == null
-        && AtCounterFront;
+        && AtCounterFacing;
 
     Vector3 FindCounterBehindSpot()
     {
@@ -196,6 +196,7 @@ public partial class GuildBootstrap
         inspectedNpc = null;
         confirmingNewGame = false;
         SyncBossClaim();
+        SyncCounterQueuePositions();
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
     }
@@ -214,6 +215,7 @@ public partial class GuildBootstrap
         counterTargetYaw = counterReturnYaw;
         counterTargetPitch = counterReturnPitch;
         prevCounterControlledPos = counterStartPos;
+        SyncCounterQueuePositions();
     }
 
     public void CloseCounterModeImmediate()
@@ -224,6 +226,7 @@ public partial class GuildBootstrap
         counterMoveElapsed = 0f;
         bossRequest = null;
         CloseContractsMenu();
+        SyncCounterQueuePositions();
         if (player) player.enabled = true;
         if (!showPause && !showMainMenu && !showCreator)
             Cursor.lockState = chatOpen ? CursorLockMode.None : CursorLockMode.Locked;
