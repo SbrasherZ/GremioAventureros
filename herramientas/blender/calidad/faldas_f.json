@@ -1,0 +1,1120 @@
+{
+ "poses": {
+  "abajo": {
+   "cuerpo": {
+    "peto_placas_f": {
+     "n": 76,
+     "mm": 9.8
+    }
+   },
+   "brazos": {
+    "falda_tela_f": {
+     "n": 10,
+     "mm": 5.2
+    },
+    "peto_placas_f": {
+     "n": 1042,
+     "mm": 24.9
+    }
+   },
+   "pares": {
+    "brazales_f|coderas_f": {
+     "cruces": 40
+    },
+    "brazales_f|falda_tela_f": {
+     "cruces": 290
+    },
+    "brazales_f|peto_placas_f": {
+     "cruces": 24
+    },
+    "falda_tela_f|pantalon_f": {
+     "cruces": 34
+    },
+    "falda_tela_f|peto_placas_f": {
+     "cruces": 22
+    },
+    "grebas_f|medias_f": {
+     "cruces": 1160
+    },
+    "pantalon_f|peto_placas_f": {
+     "cruces": 4
+    }
+   },
+   "hundidas": {},
+   "vuela": {
+    "brazales_f": {
+     "n": 2,
+     "mm": 2.6
+    },
+    "grebas_f": {
+     "n": 2,
+     "mm": 3.0
+    },
+    "peto_placas_f": {
+     "n": 2,
+     "mm": 4.7
+    }
+   },
+   "despegue": {
+    "brazales_f": {
+     "p50_mm": 8.9,
+     "p90_mm": 12.7
+    },
+    "coderas_f": {
+     "p50_mm": 23.1,
+     "p90_mm": 28.4
+    },
+    "falda_tela_f": {
+     "p50_mm": 29.0,
+     "p90_mm": 71.1
+    },
+    "grebas_f": {
+     "p50_mm": 10.1,
+     "p90_mm": 20.6
+    },
+    "hombreras_f": {
+     "p50_mm": 28.2,
+     "p90_mm": 43.3
+    },
+    "medias_f": {
+     "p50_mm": 2.1,
+     "p90_mm": 3.3
+    },
+    "pantalon_f": {
+     "p50_mm": 2.8,
+     "p90_mm": 4.1
+    },
+    "peto_placas_f": {
+     "p50_mm": 17.8,
+     "p90_mm": 31.3
+    },
+    "rodilleras_f": {
+     "p50_mm": 28.6,
+     "p90_mm": 43.4
+    }
+   },
+   "piel": {
+    "UpperChest": {
+     "mm2": 10618.2,
+     "n": 8
+    },
+    "LeftShoulder": {
+     "mm2": 4402.3,
+     "n": 3
+    },
+    "RightShoulder": {
+     "mm2": 4395.5,
+     "n": 3
+    },
+    "Chest": {
+     "mm2": 1654.5,
+     "n": 8
+    },
+    "Hips": {
+     "mm2": 192.8,
+     "n": 4
+    }
+   }
+  },
+  "T": {
+   "cuerpo": {
+    "peto_placas_f": {
+     "n": 62,
+     "mm": 9.4
+    }
+   },
+   "brazos": {},
+   "pares": {
+    "brazales_f|coderas_f": {
+     "cruces": 40
+    },
+    "falda_tela_f|pantalon_f": {
+     "cruces": 34
+    },
+    "falda_tela_f|peto_placas_f": {
+     "cruces": 22
+    },
+    "grebas_f|medias_f": {
+     "cruces": 1160
+    },
+    "pantalon_f|peto_placas_f": {
+     "cruces": 4
+    }
+   },
+   "hundidas": {
+    "coderas_f en brazales_f": {
+     "n": 4,
+     "mm": 3.7
+    }
+   },
+   "vuela": {
+    "brazales_f": {
+     "n": 2,
+     "mm": 2.6
+    },
+    "grebas_f": {
+     "n": 2,
+     "mm": 3.0
+    },
+    "peto_placas_f": {
+     "n": 2,
+     "mm": 4.7
+    }
+   },
+   "despegue": {
+    "brazales_f": {
+     "p50_mm": 8.9,
+     "p90_mm": 12.7
+    },
+    "coderas_f": {
+     "p50_mm": 23.1,
+     "p90_mm": 28.4
+    },
+    "falda_tela_f": {
+     "p50_mm": 35.2,
+     "p90_mm": 71.3
+    },
+    "grebas_f": {
+     "p50_mm": 10.1,
+     "p90_mm": 20.6
+    },
+    "hombreras_f": {
+     "p50_mm": 27.9,
+     "p90_mm": 44.2
+    },
+    "medias_f": {
+     "p50_mm": 2.1,
+     "p90_mm": 3.3
+    },
+    "pantalon_f": {
+     "p50_mm": 2.8,
+     "p90_mm": 4.1
+    },
+    "peto_placas_f": {
+     "p50_mm": 18.4,
+     "p90_mm": 31.5
+    },
+    "rodilleras_f": {
+     "p50_mm": 28.6,
+     "p90_mm": 43.4
+    }
+   },
+   "piel": {
+    "UpperChest": {
+     "mm2": 44459.8,
+     "n": 10
+    },
+    "RightShoulder": {
+     "mm2": 4179.0,
+     "n": 2
+    },
+    "LeftShoulder": {
+     "mm2": 4182.4,
+     "n": 2
+    },
+    "Chest": {
+     "mm2": 859.4,
+     "n": 4
+    },
+    "Spine": {
+     "mm2": 348.6,
+     "n": 2
+    },
+    "Hips": {
+     "mm2": 338.4,
+     "n": 4
+    }
+   }
+  },
+  "adelante": {
+   "cuerpo": {
+    "hombreras_f": {
+     "n": 330,
+     "mm": 18.4
+    },
+    "peto_placas_f": {
+     "n": 88,
+     "mm": 10.3
+    }
+   },
+   "brazos": {
+    "hombreras_f": {
+     "n": 242,
+     "mm": 17.7
+    },
+    "peto_placas_f": {
+     "n": 46,
+     "mm": 10.4
+    }
+   },
+   "pares": {
+    "brazales_f|coderas_f": {
+     "cruces": 40
+    },
+    "falda_tela_f|pantalon_f": {
+     "cruces": 34
+    },
+    "falda_tela_f|peto_placas_f": {
+     "cruces": 22
+    },
+    "grebas_f|medias_f": {
+     "cruces": 1160
+    },
+    "hombreras_f|peto_placas_f": {
+     "cruces": 290
+    },
+    "pantalon_f|peto_placas_f": {
+     "cruces": 4
+    }
+   },
+   "hundidas": {
+    "hombreras_f en peto_placas_f": {
+     "n": 18,
+     "mm": 3.4
+    },
+    "peto_placas_f en hombreras_f": {
+     "n": 6,
+     "mm": 2.8
+    }
+   },
+   "vuela": {
+    "brazales_f": {
+     "n": 2,
+     "mm": 2.6
+    },
+    "grebas_f": {
+     "n": 2,
+     "mm": 3.0
+    },
+    "peto_placas_f": {
+     "n": 2,
+     "mm": 4.7
+    }
+   },
+   "despegue": {
+    "brazales_f": {
+     "p50_mm": 9.0,
+     "p90_mm": 12.8
+    },
+    "coderas_f": {
+     "p50_mm": 23.8,
+     "p90_mm": 29.7
+    },
+    "falda_tela_f": {
+     "p50_mm": 35.2,
+     "p90_mm": 71.3
+    },
+    "grebas_f": {
+     "p50_mm": 10.1,
+     "p90_mm": 20.6
+    },
+    "hombreras_f": {
+     "p50_mm": 25.6,
+     "p90_mm": 42.5
+    },
+    "medias_f": {
+     "p50_mm": 2.1,
+     "p90_mm": 3.3
+    },
+    "pantalon_f": {
+     "p50_mm": 2.8,
+     "p90_mm": 4.1
+    },
+    "peto_placas_f": {
+     "p50_mm": 18.5,
+     "p90_mm": 31.0
+    },
+    "rodilleras_f": {
+     "p50_mm": 28.6,
+     "p90_mm": 43.4
+    }
+   },
+   "piel": {
+    "LeftShoulder": {
+     "mm2": 15365.9,
+     "n": 3
+    },
+    "RightShoulder": {
+     "mm2": 15365.9,
+     "n": 3
+    },
+    "UpperChest": {
+     "mm2": 17815.7,
+     "n": 5
+    },
+    "Chest": {
+     "mm2": 852.9,
+     "n": 7
+    },
+    "Spine": {
+     "mm2": 504.2,
+     "n": 2
+    },
+    "Hips": {
+     "mm2": 331.6,
+     "n": 4
+    }
+   }
+  },
+  "codo": {
+   "cuerpo": {
+    "peto_placas_f": {
+     "n": 76,
+     "mm": 9.8
+    }
+   },
+   "brazos": {
+    "peto_placas_f": {
+     "n": 1180,
+     "mm": 24.9
+    }
+   },
+   "pares": {
+    "brazales_f|coderas_f": {
+     "cruces": 40
+    },
+    "coderas_f|peto_placas_f": {
+     "cruces": 10
+    },
+    "falda_tela_f|pantalon_f": {
+     "cruces": 34
+    },
+    "falda_tela_f|peto_placas_f": {
+     "cruces": 22
+    },
+    "grebas_f|medias_f": {
+     "cruces": 1160
+    },
+    "pantalon_f|peto_placas_f": {
+     "cruces": 4
+    }
+   },
+   "hundidas": {
+    "peto_placas_f en coderas_f": {
+     "n": 1,
+     "mm": 2.2
+    }
+   },
+   "vuela": {
+    "brazales_f": {
+     "n": 2,
+     "mm": 2.6
+    },
+    "grebas_f": {
+     "n": 2,
+     "mm": 3.0
+    },
+    "peto_placas_f": {
+     "n": 2,
+     "mm": 4.7
+    }
+   },
+   "despegue": {
+    "brazales_f": {
+     "p50_mm": 9.0,
+     "p90_mm": 12.8
+    },
+    "coderas_f": {
+     "p50_mm": 16.7,
+     "p90_mm": 26.7
+    },
+    "falda_tela_f": {
+     "p50_mm": 35.2,
+     "p90_mm": 71.3
+    },
+    "grebas_f": {
+     "p50_mm": 10.1,
+     "p90_mm": 20.6
+    },
+    "hombreras_f": {
+     "p50_mm": 28.2,
+     "p90_mm": 43.3
+    },
+    "medias_f": {
+     "p50_mm": 2.1,
+     "p90_mm": 3.3
+    },
+    "pantalon_f": {
+     "p50_mm": 2.8,
+     "p90_mm": 4.1
+    },
+    "peto_placas_f": {
+     "p50_mm": 17.9,
+     "p90_mm": 31.3
+    },
+    "rodilleras_f": {
+     "p50_mm": 28.6,
+     "p90_mm": 43.4
+    }
+   },
+   "piel": {
+    "UpperChest": {
+     "mm2": 10567.7,
+     "n": 8
+    },
+    "RightShoulder": {
+     "mm2": 4402.4,
+     "n": 3
+    },
+    "LeftShoulder": {
+     "mm2": 4399.0,
+     "n": 3
+    },
+    "Chest": {
+     "mm2": 1427.8,
+     "n": 8
+    },
+    "Hips": {
+     "mm2": 345.2,
+     "n": 4
+    }
+   }
+  },
+  "arriba": {
+   "cuerpo": {
+    "hombreras_f": {
+     "n": 448,
+     "mm": 30.0
+    },
+    "peto_placas_f": {
+     "n": 148,
+     "mm": 11.2
+    }
+   },
+   "brazos": {
+    "hombreras_f": {
+     "n": 218,
+     "mm": 21.1
+    }
+   },
+   "pares": {
+    "brazales_f|coderas_f": {
+     "cruces": 40
+    },
+    "falda_tela_f|pantalon_f": {
+     "cruces": 34
+    },
+    "falda_tela_f|peto_placas_f": {
+     "cruces": 22
+    },
+    "grebas_f|medias_f": {
+     "cruces": 1160
+    },
+    "hombreras_f|peto_placas_f": {
+     "cruces": 1404
+    },
+    "pantalon_f|peto_placas_f": {
+     "cruces": 4
+    }
+   },
+   "hundidas": {
+    "coderas_f en brazales_f": {
+     "n": 4,
+     "mm": 3.7
+    },
+    "hombreras_f en peto_placas_f": {
+     "n": 181,
+     "mm": 3.9
+    },
+    "peto_placas_f en hombreras_f": {
+     "n": 134,
+     "mm": 3.0
+    }
+   },
+   "vuela": {
+    "brazales_f": {
+     "n": 2,
+     "mm": 2.6
+    },
+    "grebas_f": {
+     "n": 2,
+     "mm": 3.0
+    },
+    "peto_placas_f": {
+     "n": 2,
+     "mm": 4.7
+    }
+   },
+   "despegue": {
+    "brazales_f": {
+     "p50_mm": 8.9,
+     "p90_mm": 12.7
+    },
+    "coderas_f": {
+     "p50_mm": 21.6,
+     "p90_mm": 28.1
+    },
+    "falda_tela_f": {
+     "p50_mm": 35.2,
+     "p90_mm": 71.3
+    },
+    "grebas_f": {
+     "p50_mm": 10.1,
+     "p90_mm": 20.6
+    },
+    "hombreras_f": {
+     "p50_mm": 22.9,
+     "p90_mm": 33.2
+    },
+    "medias_f": {
+     "p50_mm": 2.1,
+     "p90_mm": 3.3
+    },
+    "pantalon_f": {
+     "p50_mm": 2.8,
+     "p90_mm": 4.1
+    },
+    "peto_placas_f": {
+     "p50_mm": 16.7,
+     "p90_mm": 30.6
+    },
+    "rodilleras_f": {
+     "p50_mm": 28.6,
+     "p90_mm": 43.4
+    }
+   },
+   "piel": {
+    "UpperChest": {
+     "mm2": 93855.0,
+     "n": 10
+    },
+    "LeftShoulder": {
+     "mm2": 1547.4,
+     "n": 1
+    },
+    "RightShoulder": {
+     "mm2": 1542.7,
+     "n": 1
+    },
+    "Chest": {
+     "mm2": 1201.5,
+     "n": 4
+    },
+    "Hips": {
+     "mm2": 289.8,
+     "n": 2
+    }
+   }
+  },
+  "guardia": {
+   "cuerpo": {
+    "falda_tela_f": {
+     "n": 4,
+     "mm": 3.5
+    },
+    "pantalon_f": {
+     "n": 1,
+     "mm": 2.7
+    },
+    "peto_placas_f": {
+     "n": 44,
+     "mm": 9.3
+    }
+   },
+   "brazos": {
+    "hombreras_f": {
+     "n": 5,
+     "mm": 6.6
+    },
+    "peto_placas_f": {
+     "n": 198,
+     "mm": 23.0
+    }
+   },
+   "pares": {
+    "brazales_f|coderas_f": {
+     "cruces": 40
+    },
+    "falda_tela_f|pantalon_f": {
+     "cruces": 82
+    },
+    "falda_tela_f|peto_placas_f": {
+     "cruces": 50
+    },
+    "grebas_f|medias_f": {
+     "cruces": 1210
+    },
+    "pantalon_f|peto_placas_f": {
+     "cruces": 6
+    }
+   },
+   "hundidas": {
+    "falda_tela_f en peto_placas_f": {
+     "n": 3,
+     "mm": 3.1
+    },
+    "peto_placas_f en pantalon_f": {
+     "n": 1,
+     "mm": 6.8
+    }
+   },
+   "vuela": {
+    "brazales_f": {
+     "n": 2,
+     "mm": 2.6
+    },
+    "grebas_f": {
+     "n": 2,
+     "mm": 3.0
+    },
+    "peto_placas_f": {
+     "n": 2,
+     "mm": 4.7
+    }
+   },
+   "despegue": {
+    "brazales_f": {
+     "p50_mm": 9.0,
+     "p90_mm": 12.8
+    },
+    "coderas_f": {
+     "p50_mm": 20.3,
+     "p90_mm": 28.2
+    },
+    "falda_tela_f": {
+     "p50_mm": 27.5,
+     "p90_mm": 64.4
+    },
+    "grebas_f": {
+     "p50_mm": 10.1,
+     "p90_mm": 21.0
+    },
+    "hombreras_f": {
+     "p50_mm": 30.0,
+     "p90_mm": 42.6
+    },
+    "medias_f": {
+     "p50_mm": 2.1,
+     "p90_mm": 3.2
+    },
+    "pantalon_f": {
+     "p50_mm": 2.7,
+     "p90_mm": 3.8
+    },
+    "peto_placas_f": {
+     "p50_mm": 19.6,
+     "p90_mm": 31.5
+    },
+    "rodilleras_f": {
+     "p50_mm": 30.4,
+     "p90_mm": 43.4
+    }
+   },
+   "piel": {
+    "RightShoulder": {
+     "mm2": 6181.5,
+     "n": 4
+    },
+    "UpperChest": {
+     "mm2": 11822.2,
+     "n": 9
+    },
+    "LeftShoulder": {
+     "mm2": 5851.3,
+     "n": 5
+    },
+    "Chest": {
+     "mm2": 5357.6,
+     "n": 5
+    },
+    "Hips": {
+     "mm2": 308.1,
+     "n": 1
+    },
+    "Spine": {
+     "mm2": 198.1,
+     "n": 1
+    }
+   }
+  },
+  "paso": {
+   "cuerpo": {
+    "pantalon_f": {
+     "n": 1,
+     "mm": 2.2
+    },
+    "peto_placas_f": {
+     "n": 76,
+     "mm": 9.8
+    }
+   },
+   "brazos": {
+    "falda_tela_f": {
+     "n": 12,
+     "mm": 15.3
+    },
+    "peto_placas_f": {
+     "n": 1042,
+     "mm": 24.9
+    }
+   },
+   "pares": {
+    "brazales_f|coderas_f": {
+     "cruces": 40
+    },
+    "brazales_f|falda_tela_f": {
+     "cruces": 275
+    },
+    "brazales_f|peto_placas_f": {
+     "cruces": 24
+    },
+    "falda_tela_f|pantalon_f": {
+     "cruces": 58
+    },
+    "falda_tela_f|peto_placas_f": {
+     "cruces": 23
+    },
+    "grebas_f|medias_f": {
+     "cruces": 1216
+    },
+    "pantalon_f|peto_placas_f": {
+     "cruces": 4
+    }
+   },
+   "hundidas": {},
+   "vuela": {
+    "brazales_f": {
+     "n": 2,
+     "mm": 2.6
+    },
+    "grebas_f": {
+     "n": 2,
+     "mm": 3.0
+    },
+    "peto_placas_f": {
+     "n": 2,
+     "mm": 4.7
+    }
+   },
+   "despegue": {
+    "brazales_f": {
+     "p50_mm": 8.9,
+     "p90_mm": 12.7
+    },
+    "coderas_f": {
+     "p50_mm": 23.1,
+     "p90_mm": 28.4
+    },
+    "falda_tela_f": {
+     "p50_mm": 25.6,
+     "p90_mm": 60.5
+    },
+    "grebas_f": {
+     "p50_mm": 10.1,
+     "p90_mm": 21.0
+    },
+    "hombreras_f": {
+     "p50_mm": 28.2,
+     "p90_mm": 43.3
+    },
+    "medias_f": {
+     "p50_mm": 2.1,
+     "p90_mm": 3.2
+    },
+    "pantalon_f": {
+     "p50_mm": 2.7,
+     "p90_mm": 3.8
+    },
+    "peto_placas_f": {
+     "p50_mm": 17.9,
+     "p90_mm": 31.3
+    },
+    "rodilleras_f": {
+     "p50_mm": 30.5,
+     "p90_mm": 43.6
+    }
+   },
+   "piel": {
+    "UpperChest": {
+     "mm2": 10639.1,
+     "n": 8
+    },
+    "LeftShoulder": {
+     "mm2": 4422.7,
+     "n": 3
+    },
+    "RightShoulder": {
+     "mm2": 4416.4,
+     "n": 3
+    },
+    "Chest": {
+     "mm2": 1099.3,
+     "n": 8
+    },
+    "Spine": {
+     "mm2": 476.5,
+     "n": 2
+    },
+    "Hips": {
+     "mm2": 202.4,
+     "n": 4
+    }
+   }
+  },
+  "muslo45": {
+   "cuerpo": {
+    "pantalon_f": {
+     "n": 48,
+     "mm": 4.8
+    },
+    "peto_placas_f": {
+     "n": 76,
+     "mm": 9.8
+    }
+   },
+   "brazos": {
+    "falda_tela_f": {
+     "n": 20,
+     "mm": 11.6
+    },
+    "peto_placas_f": {
+     "n": 1042,
+     "mm": 24.9
+    }
+   },
+   "pares": {
+    "brazales_f|coderas_f": {
+     "cruces": 40
+    },
+    "brazales_f|falda_tela_f": {
+     "cruces": 246
+    },
+    "brazales_f|peto_placas_f": {
+     "cruces": 24
+    },
+    "falda_tela_f|pantalon_f": {
+     "cruces": 30
+    },
+    "falda_tela_f|peto_placas_f": {
+     "cruces": 20
+    },
+    "grebas_f|medias_f": {
+     "cruces": 1248
+    }
+   },
+   "hundidas": {},
+   "vuela": {
+    "brazales_f": {
+     "n": 2,
+     "mm": 2.6
+    },
+    "grebas_f": {
+     "n": 2,
+     "mm": 3.0
+    },
+    "peto_placas_f": {
+     "n": 2,
+     "mm": 4.7
+    }
+   },
+   "despegue": {
+    "brazales_f": {
+     "p50_mm": 8.9,
+     "p90_mm": 12.7
+    },
+    "coderas_f": {
+     "p50_mm": 23.1,
+     "p90_mm": 28.4
+    },
+    "falda_tela_f": {
+     "p50_mm": 21.5,
+     "p90_mm": 68.4
+    },
+    "grebas_f": {
+     "p50_mm": 10.0,
+     "p90_mm": 20.6
+    },
+    "hombreras_f": {
+     "p50_mm": 28.2,
+     "p90_mm": 43.3
+    },
+    "medias_f": {
+     "p50_mm": 2.1,
+     "p90_mm": 3.2
+    },
+    "pantalon_f": {
+     "p50_mm": 2.3,
+     "p90_mm": 3.9
+    },
+    "peto_placas_f": {
+     "p50_mm": 17.9,
+     "p90_mm": 31.3
+    },
+    "rodilleras_f": {
+     "p50_mm": 30.6,
+     "p90_mm": 42.8
+    }
+   },
+   "piel": {
+    "UpperChest": {
+     "mm2": 10605.8,
+     "n": 8
+    },
+    "LeftShoulder": {
+     "mm2": 4398.6,
+     "n": 3
+    },
+    "RightShoulder": {
+     "mm2": 4398.5,
+     "n": 3
+    },
+    "Chest": {
+     "mm2": 1596.6,
+     "n": 6
+    },
+    "Hips": {
+     "mm2": 185.1,
+     "n": 3
+    }
+   }
+  },
+  "sentada": {
+   "cuerpo": {
+    "medias_f": {
+     "n": 2,
+     "mm": 2.0
+    },
+    "pantalon_f": {
+     "n": 10,
+     "mm": 4.5
+    },
+    "peto_placas_f": {
+     "n": 76,
+     "mm": 9.8
+    }
+   },
+   "brazos": {
+    "falda_tela_f": {
+     "n": 27,
+     "mm": 14.5
+    },
+    "peto_placas_f": {
+     "n": 1042,
+     "mm": 24.9
+    }
+   },
+   "pares": {
+    "brazales_f|coderas_f": {
+     "cruces": 40
+    },
+    "brazales_f|peto_placas_f": {
+     "cruces": 24
+    },
+    "falda_tela_f|medias_f": {
+     "cruces": 207
+    },
+    "falda_tela_f|pantalon_f": {
+     "cruces": 271
+    },
+    "grebas_f|medias_f": {
+     "cruces": 1204
+    }
+   },
+   "hundidas": {},
+   "vuela": {
+    "brazales_f": {
+     "n": 2,
+     "mm": 2.6
+    },
+    "grebas_f": {
+     "n": 2,
+     "mm": 3.0
+    },
+    "peto_placas_f": {
+     "n": 2,
+     "mm": 4.7
+    }
+   },
+   "despegue": {
+    "brazales_f": {
+     "p50_mm": 8.9,
+     "p90_mm": 12.7
+    },
+    "coderas_f": {
+     "p50_mm": 23.1,
+     "p90_mm": 28.4
+    },
+    "falda_tela_f": {
+     "p50_mm": 9.6,
+     "p90_mm": 30.7
+    },
+    "grebas_f": {
+     "p50_mm": 10.0,
+     "p90_mm": 20.6
+    },
+    "hombreras_f": {
+     "p50_mm": 28.2,
+     "p90_mm": 43.3
+    },
+    "medias_f": {
+     "p50_mm": 2.0,
+     "p90_mm": 3.2
+    },
+    "pantalon_f": {
+     "p50_mm": 1.9,
+     "p90_mm": 3.4
+    },
+    "peto_placas_f": {
+     "p50_mm": 17.9,
+     "p90_mm": 31.3
+    },
+    "rodilleras_f": {
+     "p50_mm": 28.2,
+     "p90_mm": 38.4
+    }
+   },
+   "piel": {
+    "UpperChest": {
+     "mm2": 10596.2,
+     "n": 8
+    },
+    "RightShoulder": {
+     "mm2": 4410.5,
+     "n": 3
+    },
+    "LeftShoulder": {
+     "mm2": 4408.4,
+     "n": 3
+    },
+    "Chest": {
+     "mm2": 1611.8,
+     "n": 8
+    },
+    "Hips": {
+     "mm2": 230.2,
+     "n": 3
+    }
+   }
+  }
+ },
+ "qa": {
+  "brazales_f": {
+   "errores": 0
+  },
+  "coderas_f": {
+   "errores": 0
+  },
+  "falda_tela_f": {
+   "errores": 0
+  },
+  "grebas_f": {
+   "errores": 3
+  },
+  "hombreras_f": {
+   "errores": 1
+  },
+  "medias_f": {
+   "errores": 1
+  },
+  "pantalon_f": {
+   "errores": 1
+  },
+  "peto_placas_f": {
+   "errores": 1
+  },
+  "rodilleras_f": {
+   "errores": 2
+  }
+ },
+ "fecha": "2026-11-23 01:06"
+}

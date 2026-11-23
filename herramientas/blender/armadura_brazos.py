@@ -567,8 +567,13 @@ def mirrored(ob, rig):
     me.flip_normals()
     ob2 = bpy.data.objects.new(ob.name + "_R", me)
     bpy.context.scene.collection.objects.link(ob2)
+    used = {x.group for v in me.vertices for x in v.groups if x.weight > 0}
+    for g in [g for g in ob2.vertex_groups if "Right" in g.name and g.index not in used]:
+        ob2.vertex_groups.remove(g)  # an empty Right group (GROUPS has RightUpperLeg after armadura_tela) made the rename .001: no bone
     for g in ob2.vertex_groups:      # group names live on the mesh: the copy already has them
         g.name = g.name.replace("Left", "Right")
+    bad = [g.name for g in ob2.vertex_groups if "." in g.name]
+    assert not bad, "mirrored %s: groups %s name no bone" % (ob.name, bad)
     return join([ob, ob2], ob.name)
 
 

@@ -321,7 +321,8 @@ Un bufo de defensa plana («+30 de defensa durante 8 s») muestra en su descripc
 **Recomendación**: construir el mecanismo genérico pero conectar **solo la defensa** ahora (es la única que lo pide); las demás se migran de a una cuando haga falta (cada una es agregar una entrada y cambiar el sitio donde se lee), sin tocar de golpe lo que ya funciona en `Buffs` y `Passives`.
 - **A favor**: un solo lugar para sumar fuentes; los anillos, amuletos, bufos y habilidades futuras aportan sin código nuevo por cada uno; la ficha puede mostrar de dónde sale cada número.
 - **En contra**: migrar todo de golpe sería un refactor grande y arriesgado; mientras tanto conviven el mecanismo nuevo y las pasivas viejas.
-- **Tanda propuesta**: `StatSheet` en Core (lista de modificadores con vencimiento y `Total(estadística)`); `Loadout.DefenceReduction` lee de él en vez de calcularlo directo; un bufo nuevo de prueba («Fortificación», defensa plana por unos segundos); las armaduras por pieza, los anillos y los amuletos aportan al `StatSheet` cuando existan.
+- **Construido el 2026-11-23** (defensa, velocidades de ataque, movimiento y recarga, Fortificación, piso ×0,25); la revisión total y las estadísticas que faltan siguen en [`estadisticas_ocultas.md`](estadisticas_ocultas.md).
+- **Tanda propuesta** (la original): `StatSheet` en Core (lista de modificadores con vencimiento y `Total(estadística)`); `Loadout.DefenceReduction` lee de él en vez de calcularlo directo; un bufo nuevo de prueba («Fortificación», defensa plana por unos segundos); las armaduras por pieza, los anillos y los amuletos aportan al `StatSheet` cuando existan.
 
 ## 5. Recursos y regeneración (con tiempos)
 

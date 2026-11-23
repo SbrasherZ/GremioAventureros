@@ -5,7 +5,7 @@
 Input: descargas/vroid_base/Base_Male.glb and Base_Female.glb (VRM 0.x saved as
 .glb; the VRM extension in its JSON names the morphs and the human bones).
 Per sex: drop the uniform, the baked hair and the collider; paint the socks out
-of the skin texture; turn the model to face -Y, scale it to its height with the
+of the skin texture (and shrink the female painted bra to a tiny bikini top); turn the model to face -Y, scale it to its height with the
 feet on z = 0; Unity Humanoid bone names; VRoid expression keys named after the
 VRM groups; creator shape keys made by smooth fields over the existing surface;
 FBX with embedded textures to salida/Personajes/humano_X.fbx (+ .blend for the
@@ -45,6 +45,21 @@ SOCK_COLUMN = (2, 220)      # box radii (u, v) of the column-wise skin fill, px
 SOCK_NEAR = (2, 12)         # same, nearest skin rows (wins next to the old sock edge)
 SOCK_PRIOR = 0.03           # weight of the mean skin colour where no skin is near
 SOCK_DETAIL = (0.86, 1.0)   # sock shading kept as darkening (toe lines), clamped
+
+# Painted bra (female only): it showed through every low neckline of the armour. Shrunk to a tiny
+# string bikini top: one triangle over each nipple (the bust peak) and a thin string from its outer
+# corner round the sides and back, low enough to stay under the breastplate's armhole and the crop
+# top's back plate; nothing between the cups (a plunge window shows the cleavage). The rest of the bra
+# is repainted with skin like the socks. Lengths in metres at 1.70 m, on the rest mesh.
+BRA_Z = (1.10, 1.47)        # z range of the faces searched for bra pixels (straps reach the shoulder top)
+BRA_TONE = -0.06            # sRGB blue minus red above this is bra (white -0.02..0.14); skin -0.46..-0.12
+BRA_GROW = 4                # px grown around the bra pixels (anti-aliasing)
+BRA_TRI = dict(below=0.036, above=0.040, half=0.036, out=0.004)   # triangle: base this far below the peak
+                            # (on the underbust crease), apex this far above it and `out` toward the side; base half width
+BRA_RIM = 0.0012            # seam line along the triangle and string edges
+BRA_STRING = (0.0045, 1.20, 70)   # string width; its z from the triangle corner down to this by the torso angle (deg)
+BRA_AXIS_Y = 0.02           # torso axis y for the angle round the body
+BRA_NEAR = (10, 10)         # isotropic near-skin blur (px): the straps run along the columns, a column fill streaks
 
 # Creator keys: unit fields (see fields()) times these strengths. Radial
 # fields are fractions of the distance to the bone axis; CHIN in metres at
@@ -265,8 +280,9 @@ def grow(mask, r):
     return blur(mask.astype(np.float32), r, r) > 1e-6
 
 
-def raster(mask, uv):
-    """Mark pixels whose centres fall inside the UV triangle (pixel space)."""
+def raster(mask, uv, P=None, co=None):
+    """Mark pixels whose centres fall inside the UV triangle (pixel space); with P, also write the
+    position (barycentric mix of the triangle's corners co, 3 x 3) of each covered pixel."""
     lo = np.floor(uv.min(0)).astype(int)
     hi = np.ceil(uv.max(0)).astype(int)
     h, w = mask.shape
@@ -283,11 +299,42 @@ def raster(mask, uv):
     l2 = ((cy - ay) * (xs - cx) + (ax - cx) * (ys - cy)) / d
     inside = (l1 >= -1e-3) & (l2 >= -1e-3) & (1 - l1 - l2 >= -1e-3)
     mask[y0:y1, x0:x1] |= inside
+    if P is not None:
+        P[y0:y1, x0:x1][inside] = np.stack((l1, l2, 1 - l1 - l2), -1)[inside] @ co
+
+
+def spread(P, n):
+    """Carry the pixel positions (nan = none) n pixels out into the texture margins."""
+    P = P.copy()
+    for _ in range(n):
+        bad = np.isnan(P[..., 0])
+        acc, cnt = np.zeros_like(P), np.zeros(P.shape[:2], np.float32)
+        for ax in (0, 1):
+            for d in (1, -1):
+                q = np.roll(P, d, axis=ax)
+                ok = ~np.isnan(q[..., 0])
+                acc[ok] += q[ok]
+                cnt += ok
+        new = bad & (cnt > 0)
+        P[new] = acc[new] / cnt[new][:, None]
+    return P
 
 
 def base_image(mat):
     return next(n.image for n in mat.node_tree.nodes if n.type == "TEX_IMAGE" and n.image
                 and "nml" not in n.image.name)
+
+
+def skin_fill(rgb, known, mean, near=SOCK_NEAR):
+    """Skin colour everywhere from the known skin pixels: column-wise (keeps the side shading), the
+    nearest skin rows winning where they exist (seamless edge), the mean where nothing is near."""
+    k = known.astype(np.float32)
+    num = blur(rgb * k[..., None], *SOCK_COLUMN)
+    den = blur(k, *SOCK_COLUMN)
+    far = (num + SOCK_PRIOR * mean) / (den + SOCK_PRIOR)[..., None]
+    num = blur(rgb * k[..., None], *near)
+    den = blur(k, *near)
+    return (num + SOCK_PRIOR * far) / (den + SOCK_PRIOR)[..., None]
 
 
 def paint_socks(obj, arm, name, tex_dir):
@@ -322,15 +369,8 @@ def paint_socks(obj, arm, name, tex_dir):
     sock = grow(dark, SOCK_GROW) & area
     known = leg & ~grow(dark, SOCK_GROW + 4) & (lum > 0.55)
     assert dark.sum() > 1000 and known.sum() > 1000, (int(dark.sum()), int(known.sum()))
-    k = known.astype(np.float32)
     mean = rgb[known].mean(0)
-    num = blur(rgb * k[..., None], *SOCK_COLUMN)
-    den = blur(k, *SOCK_COLUMN)
-    far = (num + SOCK_PRIOR * mean) / (den + SOCK_PRIOR)[..., None]
-    # the nearest skin rows win where they exist, so the old sock edge is seamless
-    num = blur(rgb * k[..., None], *SOCK_NEAR)
-    den = blur(k, *SOCK_NEAR)
-    fill = (num + SOCK_PRIOR * far) / (den + SOCK_PRIOR)[..., None]
+    fill = skin_fill(rgb, known, mean)
     d = dark.astype(np.float32)
     local = blur(lum * d, 8, 8) / np.maximum(blur(d, 8, 8), 1e-6)
     ratio = np.where(dark, np.clip(lum / np.maximum(local, 1e-6), *SOCK_DETAIL), 1.0)
@@ -352,6 +392,98 @@ def paint_socks(obj, arm, name, tex_dir):
             n.image = img
     return dict(sock_px=int(sock.sum()), skin_ref_px=int(known.sum()),
                 mean_skin=tuple(round(float(c), 3) for c in mean))
+
+
+def paint_bra(obj, name):
+    """Female skin texture (already sock-painted): the painted bra becomes a tiny string bikini top
+    (BRA_TRI over each nipple, BRA_STRING round the back), the rest of it skin (skin_fill, as the
+    socks). Shapes are drawn by each pixel's rest position, anti-aliased, with a seam line."""
+    me = obj.data
+    mi = next(i for i, m in enumerate(me.materials) if m.name.endswith("Body_00_SKIN"))
+    img = base_image(me.materials[mi])
+    w, h = img.size
+    px = np.empty(w * h * 4, np.float32)
+    img.pixels.foreach_get(px)
+    px = px.reshape(h, w, 4)
+    P = np.full((h, w, 3), np.nan, np.float32)
+    region = np.zeros((h, w), bool)
+    other = np.zeros((h, w), bool)
+    uvs = me.uv_layers.active.data
+    me.calc_loop_triangles()
+    size = np.array([w, h], float)
+    skin_v = set()
+    for t in me.loop_triangles:
+        if t.material_index != mi:
+            continue
+        skin_v.update(t.vertices)
+        co = np.array([me.vertices[v].co for v in t.vertices])
+        uv = np.array([uvs[lp].uv for lp in t.loops]) * size
+        if BRA_Z[0] < co[:, 2].mean() < BRA_Z[1]:
+            raster(region, uv, P, co)
+        else:
+            raster(other, uv)
+    rgb = px[..., :3]
+    area = grow(region, 6) & ~other
+    bra = area & (rgb[..., 2] - rgb[..., 0] > BRA_TONE)
+    cover = grow(bra, BRA_GROW) & area
+    known = region & ~grow(bra, BRA_GROW + 4)
+    assert bra.sum() > 1000 and known.sum() > 1000, (int(bra.sum()), int(known.sum()))
+    mean = rgb[known].mean(0)
+    fill = skin_fill(rgb, known, mean, BRA_NEAR)
+    alpha = np.clip(blur(grow(cover, SOCK_FEATHER).astype(np.float32), SOCK_FEATHER, SOCK_FEATHER) * 1.5, 0, 1)
+    alpha = (np.maximum(alpha, cover) * ~other)[..., None]
+    out = rgb * (1 - alpha) + fill * alpha
+    # the bikini, by rest position: signed distance (m, < 0 inside) to the two triangles and the string
+    Q = spread(P, 12)
+    x, y, z = Q[..., 0], Q[..., 1], Q[..., 2]
+    ok = ~np.isnan(x)
+    x, y, z = (np.where(ok, c, 0.0) for c in (x, y, z))
+    pix = float(np.nanmedian(np.linalg.norm(P[:, 1:] - P[:, :-1], axis=-1)))   # m per pixel
+    V = np.array([me.vertices[i].co for i in sorted(skin_v)])
+    sd = np.full((h, w), 1.0, np.float32)
+    st = BRA_TRI
+    peaks, corners = [], []
+    for s in (1, -1):
+        near = V[(s * V[:, 0] > 0.03) & (s * V[:, 0] < 0.12) & (V[:, 2] > 1.15) & (V[:, 2] < 1.32)]
+        pk = near[np.argmin(near[:, 1])]        # frontmost point of the bust (faces -Y)
+        peaks.append(tuple(round(float(c), 3) for c in pk))
+        tri = [(-st["half"], -st["below"]), (st["half"], -st["below"]), (st["out"], st["above"])]
+        u, v = s * x - abs(pk[0]), z - pk[2]
+        d = np.full((h, w), -1.0, np.float32)
+        for (ax_, az), (bx, bz) in zip(tri, tri[1:] + tri[:1]):
+            ex, ez = bx - ax_, bz - az
+            ln = math.hypot(ex, ez)
+            d = np.maximum(d, (ez * (u - ax_) - ex * (v - az)) / ln)   # corners counter-clockwise: > 0 outside
+        side = (s * x > 0) & (y < BRA_AXIS_Y)
+        sd = np.where(side, np.minimum(sd, d), sd)
+        corners.append((abs(pk[0]) + st["half"], pk[2] - st["below"]))
+    ang = np.degrees(np.arctan2(np.abs(x), BRA_AXIS_Y - y))
+    # the outer base corner's angle round the body, from the pixels there (the string starts at it)
+    corners = [(float(ang[ok & (y < BRA_AXIS_Y) & (np.abs(np.abs(x) - cx) < 0.002) & (np.abs(z - cz) < 0.002)].mean()), cz)
+               for cx, cz in corners]
+    a0 = min(a for a, _ in corners)
+    zc = sum(c for _, c in corners) / 2
+    wid, z_end, a_end = BRA_STRING
+    k = np.clip((ang - a0) / (a_end - a0), 0, 1)
+    zs_ = zc + (z_end - zc) * k * k * (3 - 2 * k)
+    sd = np.minimum(sd, np.where(ang > a0 - 2, np.abs(z - zs_) - wid / 2, 1.0))
+    cov = (np.clip(0.5 - sd / pix, 0, 1) * ok * ~other)[..., None]
+    rim = np.clip(0.5 - (np.abs(sd + BRA_RIM / 2) - BRA_RIM / 2) / pix, 0, 1)[..., None] * cov
+    lum = rgb @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+    cloth = rgb[bra].mean(0)
+    seam = rgb[bra & (lum < np.percentile(lum[bra], 8))].mean(0)
+    shade = (fill @ np.array([0.2126, 0.7152, 0.0722], np.float32)) / float(mean @ np.array([0.2126, 0.7152, 0.0722]))
+    fabric = np.where(bra[..., None], rgb, cloth * np.clip(shade, 0.85, 1.05)[..., None])
+    out = out * (1 - cov) + fabric * cov
+    out = out * (1 - rim) + seam * rim
+    px[..., :3] = out
+    img.pixels.foreach_set(px.ravel())
+    img.save()
+    img.unpack(method="REMOVE")     # pack() keeps old packed data: drop it and pack the saved file
+    img.reload()
+    img.pack()
+    return dict(bra_px=int(bra.sum()), bikini_px=int((cov > 0.5).sum()), peaks=peaks,
+                corner_deg=[round(a, 1) for a, _ in corners], m_per_px=round(pix, 5))
 
 
 def to_principled(mat):
@@ -661,6 +793,7 @@ def generate(sex):
         to_principled(m)
     holes = foot_holes(obj, arm)
     socks = paint_socks(obj, arm, name, tex_dir)
+    bra = paint_bra(obj, name) if sex == "f" else None
     textures = save_textures(obj, tex_dir)
     stats, marks = add_creator_keys(obj, arm, sex, H)
     keys = [k.name for k in obj.data.shape_keys.key_blocks]
@@ -672,7 +805,7 @@ def generate(sex):
     check = verify(fbx, sex, H, keys, name + "_piel", head_z)
     return dict(name=name, removed_materials=cloth, removed_bones=len(dropped_bones),
                 weights_moved=moved, noop_keys_removed=dropped_keys, foot_hole_edges=holes,
-                socks=socks, textures=textures, landmarks=marks, key_max_disp_m=stats,
+                socks=socks, bra=bra, textures=textures, landmarks=marks, key_max_disp_m=stats,
                 keys=keys[1:], check=check)
 
 

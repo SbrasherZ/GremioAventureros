@@ -153,12 +153,18 @@ class FTorso:
 
     def point(self, t, z, push, ease=None, ridge=True):
         st = self.st
+        e = st["ease"] if ease is None else ease
+        down = 0.0                  # 1 at a plunge edge: the plate rests on the skin there
+        zp = plunge_z(t) if st.get("plunge") and math.cos(t) > 0 else None
+        if zp is not None and z > zp - PLUNGE["band"]:
+            down = al.smooth(1 - (zp - z) / PLUNGE["band"])
+            e += (PLUNGE["ease"] - e) * down
         d = Vector((math.sin(t), -math.cos(t), 0))
-        p = Vector((pp.AXIS[0], pp.AXIS[1], z)) + d * (self.r(t, z) + (st["ease"] if ease is None else ease) + push)
+        p = Vector((pp.AXIS[0], pp.AXIS[1], z)) + d * (self.r(t, z) + e + push)
         if math.cos(t) > 0:
             if ridge:
                 p.y -= st["ridge"] * pp.keel_height(p.x, z, st["keel"])
-            p.y -= st["bust"]["lift"] * cup_shape(p.x, z, st["bust"])
+            p.y -= st["bust"]["lift"] * cup_shape(p.x, z, st["bust"]) * (1 - down)
         return p
 
 
@@ -206,7 +212,14 @@ CROP_BAND = (0.02, 0.05)            # under-bust band height range (seed)
 # the flange (top). The VRoid painted bra's centre gore is at z ~1.237 and its cups' inner edges diverge
 # slowly above it: a V to 1.215 and 30 deg showed it (white). Raising the flange to the collar over the V
 # (a halter) tore the rims at the collar base and left a flange flap folded like a shirt collar.
-PLUNGE = dict(z=1.25, a=18, top=1.38)
+# 2026-11-22: the painted bra is now a tiny bikini (triangles over the nipples, nothing between the cups;
+# personajes_vroid.BRA_TRI), so the V opens into a real plunge (z 1.25 / 18 deg read as a crack): down to
+# the underbust line, round bottom (`round`, in units of a), wide at the top (it passes the flange rim at
+# ~26 deg, over the inner half of each cup).
+PLUNGE = dict(z=1.215, a=38, top=1.40, round=0.30,
+              band=0.008, ease=0.003)  # the plate comes down onto the skin over this band under the edge
+                                       # (cup lift and ease fade to `ease`): a clean rim on the skin; over
+                                       # 2.5 cm the plate curled in like a dark funnel
 
 
 def crop_style(st, band, plunge=False):
@@ -217,12 +230,19 @@ def crop_style(st, band, plunge=False):
                 back=(st["back"][0], st["back"][1], bot + 0.02, bot - 0.005))
 
 
-def plunge_cut(top):
-    z, a1 = PLUNGE["z"], math.radians(PLUNGE["a"])
+def plunge_z(t):
+    """z of the plunge edge at torso angle t (a V with a round bottom), None outside it."""
+    z, a1, r = PLUNGE["z"], math.radians(PLUNGE["a"]), PLUNGE["round"]
+    a = abs((t + math.pi) % (2 * math.pi) - math.pi)
+    if a >= a1:
+        return None
+    return z + (PLUNGE["top"] - z) * (math.hypot(a / a1, r) - r) / (math.hypot(1, r) - r)
 
+
+def plunge_cut(top):
     def f(t):
-        a = abs((t + math.pi) % (2 * math.pi) - math.pi)
-        return top(t) if a >= a1 else min(top(t), z + (PLUNGE["top"] - z) * a / a1)
+        zp = plunge_z(t)
+        return top(t) if zp is None else min(top(t), zp)
     return f
 
 

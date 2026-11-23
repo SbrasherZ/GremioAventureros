@@ -473,7 +473,7 @@ def pbr_mat(name, s, sheen=0.0):
     m = bpy.data.materials.get(name)
     if m:
         return m
-    maps = unity_maps(name, s)
+    maps = s.get("maps") or unity_maps(name, s)     # maps: {base, ms, nor} paths already written (generated maps)
     m = bpy.data.materials.new(name)
     nt = m.node_tree
     L = nt.links.new

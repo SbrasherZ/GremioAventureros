@@ -13,7 +13,7 @@ sealed class ArmourImport : AssetPostprocessor
     const string TexturasRoot = "Assets/Resources/Armaduras/texturas/";
     const string LitShaderName = "Universal Render Pipeline/Lit";
 
-    const uint ImporterVersion = 4; // bump when the settings below change so armour assets reimport
+    const uint ImporterVersion = 7; // bump when the settings below change so armour assets reimport
     const float FullMetallic = 1f; // multiplier over _MetallicGlossMap RGB (metallic channel)
     const float FullSmoothness = 1f; // multiplier over _MetallicGlossMap A (smoothness channel)
     const float MetallicAlphaChannel = 0f; // URP Lit smoothness source: 0 = Metallic Alpha, 1 = Albedo Alpha
@@ -43,8 +43,18 @@ sealed class ArmourImport : AssetPostprocessor
         new MaterialSpec("acero_borde", 2f, 0.2f),
         new MaterialSpec("acero",       2f, 0.5f),
         new MaterialSpec("cuero",       3f, 0.6f),
+        // knee mail of rodilleras_f (femenina_piernas.py MAIL_MAT: rep 8, nor 1): numpy-generated rings, no scan
+        new MaterialSpec("malla",       8f, 1.0f),
         new MaterialSpec("tela_borde",  4f, 0.6f),
         new MaterialSpec("tela",        4f, 0.6f),
+        // skirt wool (femenina_faldas.py FABRICS["lana"]): the albedo mix is baked into decor*_lana_base.png
+        new MaterialSpec("decor_borde_lana", 2f, 1.6f, twoSided: true),
+        new MaterialSpec("decor_lana",       2f, 1.6f, twoSided: true),
+        // long skirt fabrics (FABRICS["raso"], ["terciopelo"]): roughness-only scans, mix baked into the base map
+        new MaterialSpec("decor_borde_raso", 3f, 0.8f, twoSided: true),
+        new MaterialSpec("decor_raso",       3f, 0.8f, twoSided: true),
+        new MaterialSpec("decor_borde_terciopelo", 3f, 1.2f, twoSided: true),
+        new MaterialSpec("decor_terciopelo",       3f, 1.2f, twoSided: true),
         new MaterialSpec("decor_borde", 4f, 0.6f, twoSided: true),
         new MaterialSpec("decor",       4f, 0.6f, twoSided: true),
     };

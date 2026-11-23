@@ -35,6 +35,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     public Ki Ki { get; private set; } = new Ki(); // Brawler's combat resource: 0 at fight start, gained on hits and parries
     public readonly StatusSet Statuses = new StatusSet();
     public readonly BuffSet Buffs = new BuffSet();
+    public readonly StatSheet Sheet = new StatSheet();
     // Keys 1-5 (ArenaPlayer.UseSkill): a class's recipes (Core/Skills.cs), the Warrior's until the arena sets another
     // (UseSkillSet). Unlock levels are enforced against Stats.Level.
     public SkillBar Skills { get; private set; } = new SkillBar(SkillCatalog.Warrior);
@@ -166,6 +167,8 @@ public sealed class ArenaPlayer : MonoBehaviour
     public void Equip(Loadout l)
     {
         Loadout = l;
+        Sheet.Add(HiddenStat.PhysicalDefence, DefenceRules.Defence(l.Armour, l.ArmourTier, false), StatSources.ArmourSource);
+        Sheet.Add(HiddenStat.MagicalDefence, DefenceRules.Defence(l.Armour, l.ArmourTier, true), StatSources.ArmourSource);
         Magazine = l.MainProfile.Magazine > 0 ? new Magazine(l.MainProfile.Magazine, l.MainProfile.Reload) : null;
         Rig.Equip(l);
         SyncMaxHealth();
@@ -233,12 +236,28 @@ public sealed class ArenaPlayer : MonoBehaviour
         Buffs.Apply(Buff.Bless, seconds);
     }
 
+    // Fortificación: flat physical defence for a while (StatSheet; adding again refreshes it, no stacking).
+    public void Fortify(float seconds = FortifyTuning.Seconds)
+    {
+        if (!Alive || seconds <= 0f) return;
+        Sheet.Add(HiddenStat.PhysicalDefence, FortifyTuning.Defence, StatSources.Fortify, seconds);
+        Note?.Invoke($"Fortificación +{FortifyTuning.Defence:0} de defensa {seconds:0.#} s");
+    }
+
+    // A timed buff on the player: BuffSet keeps its timer; the sheet copies its hidden-stat share at once (and every frame in
+    // Update, which also catches buffs written straight into Buffs, like Reflejos' Celeridad).
+    public void Grant(Buff b, float? seconds = null)
+    {
+        Buffs.Apply(b, seconds);
+        Sheet.SyncBuffs(Buffs);
+    }
+
     // Attack speed from Dexterity, for physical attacks only (a spell keeps the focus's pace).
-    // Celeridad and Frenesí speed every attack; Carcaj Ligero a bow's or crossbow's.
-    float SpeedFactor => (Loadout.IsMagic ? 1 : StatRules.AttackSpeedFactor(Stats)) * Buffs.AttackSpeedFactor * QuiverFactor;
+    // Celeridad and Frenesí speed every attack, their bonuses added in the sheet; Carcaj Ligero a bow's or crossbow's.
+    float SpeedFactor => (Loadout.IsMagic ? 1 : StatRules.AttackSpeedFactor(Stats)) * Sheet.AttackSpeedFactor * QuiverFactor;
     float QuiverFactor => Loadout.IsRanged && !Loadout.IsMagic ? Passives.QuiverFactor : 1;
     // The draw has its own Dexterity weight and no MaxAttackSpeed cap: only DrawFloor stops it.
-    public float DrawSpeed => Loadout.Speed * StatRules.DrawSpeedFactor(Stats) * Buffs.AttackSpeedFactor * Statuses.AttackSpeedFactor * QuiverFactor;
+    public float DrawSpeed => Loadout.Speed * StatRules.DrawSpeedFactor(Stats) * Sheet.ReloadSpeedFactor * Statuses.AttackSpeedFactor * QuiverFactor;
 
     // The blow with this build's potency (omitted for a focus's basic attack), Fortaleza, Maldición, Concentración, Luz Severa and, if it crits, the critical multiplier.
     Blow WithStats(Blow b, bool forceCrit = false, bool basicFocus = false)
@@ -263,6 +282,8 @@ public sealed class ArenaPlayer : MonoBehaviour
         Magazine?.Refill();
         Statuses.Clear();
         Buffs.Clear();
+        Sheet.RemoveSource(StatSources.Fortify);
+        Sheet.SyncBuffs(Buffs);
         Skills.Reset();
         pulses.Clear();
         Passives.Reset();
@@ -441,6 +462,8 @@ public sealed class ArenaPlayer : MonoBehaviour
         Mana.Tick(dt, now, false, Loadout?.RecoveryFactor ?? 1);
         Ki.Tick(dt, now);
         Buffs.Tick(dt);
+        Sheet.Tick(dt);
+        Sheet.SyncBuffs(Buffs);
         if (StealthLeft > 0)
         {
             StealthLeft = Mathf.Max(0, StealthLeft - dt);
@@ -462,7 +485,7 @@ public sealed class ArenaPlayer : MonoBehaviour
             }
         }
         TickPulses(dt);
-        if (Magazine != null && Magazine.Tick(dt)) Note?.Invoke($"cargador lleno: {Magazine.Loaded} virotes");
+        if (Magazine != null && Magazine.Tick(dt * Sheet.ReloadSpeedFactor)) Note?.Invoke($"cargador lleno: {Magazine.Loaded} virotes");
 
         // Statuses: burns and poison hurt; a shock stuns for an instant.
         float dot = Statuses.Tick(dt, HorizontalSpeed > 0.5f || Attacking);
@@ -1066,7 +1089,7 @@ public sealed class ArenaPlayer : MonoBehaviour
                 + (e.Buff == Buff.Guard ? Passives.CommandSeconds : 0)
                 + (e.Buff == Buff.Bless ? Passives.BlessBonus : 0)
                 + Passives.AttackSpeedBuffBonus(e.Buff);
-            Buffs.Apply(e.Buff, seconds);
+            Grant(e.Buff, seconds);
             Note?.Invoke($"{DisplayText.Of(e.Buff)} {seconds:0.#} s");
         }
     }
@@ -1268,7 +1291,7 @@ public sealed class ArenaPlayer : MonoBehaviour
             }
             else
             {
-                Buffs.Apply(e.Buff, seconds);
+                Grant(e.Buff, seconds);
                 arena.Floating(transform.position + Forward * 1.2f + Vector3.up * 0.55f, DisplayText.Of(e.Buff), new Color(0.65f, 0.92f, 1f));
                 Note?.Invoke($"{skillName}: {DisplayText.Of(e.Buff)} {seconds:0} s");
             }
@@ -1470,6 +1493,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         if (!free || !Vigor.CanAct) return;
         float cost = CombatRules.DodgeVigor(Loadout) * StatRules.Quickness(Stats) * Passives.DodgeVigorFactor;
         Passives.Dodged(Buffs);
+        Sheet.SyncBuffs(Buffs); // Reflejos writes Celeridad straight into Buffs
         Passives.Repositioned(now);
         Sprinting = false;
         Vigor.Spend(cost, now);
@@ -1523,8 +1547,8 @@ public sealed class ArenaPlayer : MonoBehaviour
     {
         if (!Alive || (arena.Spectate && arena.ActiveOuting != null)) return null;
         if (Invulnerable) { Note?.Invoke($"esquivado: {a.Id}"); return null; }
-        // Player armour reduction (docs/borradores/estadisticas_y_danio.md section 4): magical for casts, physical otherwise.
-        damage *= 1f - Loadout.DefenceReduction(a.Cast);
+        // Player defence reduction from StatSheet (docs/borradores/estadisticas_y_danio.md section 4.6): magical for casts, physical otherwise.
+        damage *= 1f - Sheet.Reduction(a.Cast);
         Passives.Fought(Time.timeAsDouble);
         Ki.RecordCombat(Time.timeAsDouble);
         MarkCombatNoise();
@@ -1547,7 +1571,7 @@ public sealed class ArenaPlayer : MonoBehaviour
             blockReductionBonus: Passives.BlockReductionBonus);
         // Piel Curtida while swinging (a skill plays as a Swing or a Heavy). No allies in the arena yet: Espalda con Espalda's
         // hook is the distance to the nearest one, infinite until there are allies.
-        taken *= Passives.DamageTakenFactor(Attacking, float.PositiveInfinity) * Buffs.DamageTakenFactor;
+        taken *= DamageTakenTuning.Clamp(Passives.DamageTakenFactor(Attacking, float.PositiveInfinity) * Buffs.DamageTakenFactor);
         // Sin Retroceso: a light hit that lands mid-charge leaves the charge going, and hurts more.
         bool heldCharge = result == DefenceResult.Hit && Current == Action.Charge && Passives.HoldsCharge(a.Heavy);
         if (heldCharge) taken *= Passives.SteadfastFactor;
@@ -1766,7 +1790,7 @@ public sealed class ArenaPlayer : MonoBehaviour
                     to.y = 0;
                     momentum = Mathf.Max(momentum, Passives.MomentumFactor(true, to.magnitude, Vector3.Angle(dir, to), Vector3.Angle(e.Facing, -to)));
                 }
-            var velocity = dir * Speed * factor * (Sprinting ? RunFactor * momentum : 1) * (Sneaking ? SenseTuning.SneakSpeedFactor : 1f) * Statuses.SpeedFactor * Buffs.SpeedFactor * Passives.SpeedFactor(Health, MaxHealth) * Passives.IronHabitMove(Loadout.WeightClass == WeightClass.Heavy) * water;
+            var velocity = dir * Speed * factor * (Sprinting ? RunFactor * momentum : 1) * (Sneaking ? SenseTuning.SneakSpeedFactor : 1f) * Statuses.SpeedFactor * Sheet.MoveSpeedFactor * Passives.SpeedFactor(Health, MaxHealth) * Passives.IronHabitMove(Loadout.WeightClass == WeightClass.Heavy) * water;
             if (cave) body.Move(velocity * dt);
             else body.SimpleMove(velocity);
             DodgeShift = Vector3.zero;

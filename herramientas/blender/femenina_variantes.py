@@ -1,7 +1,9 @@
-"""Variants sheet of the whole female heavy kit (peto, legs, arms, helmet): the base and seeds 1-4,
-full body front and three quarters.
+"""Variants of the whole female heavy kit (peto, legs, arms, helmet): the seed picks a kit archetype
+(archetype(): completa / corto / falda, boots, pauldrons), then each piece's knobs vary as below.
+Sheet: the base and SEEDS, full body front and three quarters; `fan`: close-ups of a crop top and a plate
+skirt kit (FAN_SEEDS) with poke counts in four poses; `save`: each kit to salida/Armaduras/kit_f_v<seed>.blend.
 
-    blender --background --factory-startup --python femenina_variantes.py [-- 1 2 3 4]
+    blender --background --factory-startup --python femenina_variantes.py [-- seeds | fan] [save]
 
 No new design knobs: each female piece takes, from the existing variant(seed) of its module, only the
 keys that apply to it (male heights scaled by femenina_peto.K); everything else stays the female style.
@@ -87,7 +89,8 @@ def styles(seed):
     lv = al.variant(seed)
     ro, gr = lv["rodilleras"], lv["grebas"]
     sa = gr["escarpe"]
-    rodillera = dict(fl.RODILLERA, dome=ro["dome"], point=ro["point"], ridge=ro["ridge"])
+    # the female knee is the plain articulated one (cop + lames): the kit's cup dome scaled to it, and the keel
+    rodillera = dict(fl.RODILLERA, dome=fl.RODILLERA["dome"] * ro["dome"] / al.RODILLERA["dome"], ridge=ro["ridge"])
     greba = dict(fl.GREBA, ridge=gr["ridge"], flare=gr["flare"], back=gr["back"] * K,
                  bottom=(gr["bottom"][0] * K, gr["bottom"][1] * K),
                  escarpe=dict(fl.GREBA["escarpe"], lames=sa["lames"], lame_h=sa["lame_h"] * K, arch=sa["arch"],
@@ -140,11 +143,32 @@ def shots(rig, body, objs, label, tag, views=VIEWS, frame=None):
         lab, rz = v[:2]
         fn = v[2] if len(v) > 2 else pg.pose_arms_down
         fb.set_pose(rig, fn)
+        fl.drive_sit_keys(rig, objs)
+        seat = bench(rig, body) if fn is fl.pose_sit else None
         fr = v[3](rig) if len(v) > 3 else fl.FULL
         out.append(ap.tile(rig, rz, "%s, %s" % (label, lab), os.path.join(TILES, "%s%d.png" % (tag, i)), *fr))
+        if seat:
+            bpy.data.objects.remove(seat)
     pg.reset_pose(rig)
+    fl.drive_sit_keys(rig, objs)     # rest: keys back to 0
     ab.drop_outlines(mods)
     return out
+
+
+def bench(rig, body):
+    """Sheet-only seat under the sitting pose: a plain slab whose top is the seat plane (fl.seat_z)."""
+    import bmesh
+    hy = (rig.matrix_world @ rig.pose.bones["Hips"].head).y
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, vec=(0.30, 0.48, 0.05), verts=bm.verts)   # narrow (a stool): the side lames hang past it
+    bmesh.ops.translate(bm, vec=(0, hy - 0.10, fl.seat_z(body, rig) - 0.025), verts=bm.verts)
+    me = bpy.data.meshes.new("banco")
+    bm.to_mesh(me)
+    ob = bpy.data.objects.new("banco", me)
+    bpy.context.scene.collection.objects.link(ob)
+    ob.parent = rig         # ap.tile turns the rig
+    return ob
 
 
 def at_hips(dz, ortho):
@@ -160,20 +184,29 @@ FAN_TOP = [("frente", 0, pg.pose_arms_down, at_hips(0.17, 0.62)),
 FAN_SKIRT = [("frente", 0, pg.pose_arms_down, at_hips(-0.08, 0.62)),
              ("tres cuartos", -35, pg.pose_arms_down, at_hips(-0.08, 0.62)),
              ("espalda", 180, pg.pose_arms_down, at_hips(-0.08, 0.62)),
-             ("sentada", -45, fl.pose_sit, at_hips(-0.02, 0.75)),
+             ("sentada, perfil", -90, fl.pose_sit, at_hips(-0.02, 0.62)),
+             ("sentada, tres cuartos", -45, fl.pose_sit, at_hips(-0.02, 0.62)),
+             ("sentada, espalda", 150, fl.pose_sit, at_hips(-0.02, 0.62)),
+             ("muslo a 45", -60, fl.pose_sit45, at_hips(-0.04, 0.62)),
              ("paso", -70, al.pose_walk, at_hips(-0.08, 0.75))]
-POKE_POSES = [("de pie", pg.pose_arms_down), ("paso", al.pose_walk), ("guardia", fb.pose_guard), ("sentada", fl.pose_sit)]
+POKE_POSES = [("de pie", pg.pose_arms_down), ("paso", al.pose_walk), ("guardia", fb.pose_guard),
+              ("sent 45", fl.pose_sit45), ("sent 90", fl.pose_sit)]
 
 
 def poke_kit(rig, body, kit, seed):
     """Vertices inside the body (without the arms) and between the new pieces, in the four test poses."""
     for lab, fn in POKE_POSES:
         fb.set_pose(rig, fn)
+        fl.drive_sit_keys(rig, kit.values())
         msg = ["poke seed %d %-8s" % (seed, lab)]
+        if "falda" in kit:
+            kb = kit["falda"].data.shape_keys.key_blocks
+            msg.append("Sit_L %.2f Sit_R %.2f" % (kb["Sit_L"].value, kb["Sit_R"].value))
         for k in ("peto", "cinturon", "falda", "faldar"):
             if k in kit:
                 msg.append("%s %d" % (k, al.poke_bare(body, kit[k])))
         if "falda" in kit:
+            msg.append("falda by rays %d" % fl.poke_rays(body, kit["falda"]))
             msg.append("falda in pantalon %d" % ab.poke(kit["pantalon"], kit["falda"])[0])
             for k in ("cinturon", "rodilleras"):
                 if k in kit:
@@ -182,6 +215,7 @@ def poke_kit(rig, body, kit, seed):
             msg.append("cinturon in peto %d" % ab.poke(kit["peto"], kit["cinturon"])[0])
         print(", ".join(msg))
     pg.reset_pose(rig)
+    fl.drive_sit_keys(rig, kit.values())
 
 
 def main(args):

@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 
 // Verifies HeavyArmour plate pieces, bone bindings, sky reflections, and Unity Cloth simulation on walking
 // male knights and a seated male VRoid body, saving gallery sheets and logging Cloth frame cost.
-public class ArmourGalleryTests
+public partial class ArmourGalleryTests
 {
     const float StageHeightY = 400f; // elevated stage height in metres above the world
     const float FloorDropY = 0.01f; // half-thickness drop so the floor cube top sits at StageHeightY

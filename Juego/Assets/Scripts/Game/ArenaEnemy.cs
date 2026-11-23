@@ -1542,7 +1542,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             else
             {
                 if (e.Buff == Buff.Bless) player.Bless();
-                else player.Buffs.Apply(e.Buff);
+                else player.Grant(e.Buff);
                 arena.Floating(player.transform.position + player.Forward * 1.2f + Vector3.up * 0.55f, DisplayText.Of(e.Buff), new Color(0.65f, 0.92f, 1f));
                 arena.Note($"{Name} ({skillName}): {DisplayText.Of(e.Buff)} {SkillTuning.BuffTime:0} s");
             }

@@ -29,6 +29,10 @@ public partial class AdventurerFigure : MonoBehaviour
     const float MaxSwing = 26, StepLength = 0.72f, RootHeight = 1;
     const float MinTilt = 32, ShieldTurn = 20; // degrees: blades carried low lean back at least this much; shields turn this far forward
     const float CombatGripAngle = 80;          // degrees a fighting goblin's mace or dagger points forward from back up the arm (90: square to it)
+    const float FemaleKitArmSpread = 18;       // degrees from vertical: with less the hands go through the skirt or belly plate (book 12)
+    // Heel pose while the women's plate boots (grebas_f) are worn: herramientas/blender/salida/Armaduras/tacon_f.json.
+    const float HeelFootDeg = 28;              // the foot tips toes-down this much inside the boot...
+    const float HeelHipLift = 0.0501f;         // ...and the body rises this much (m, unscaled body) to stand on the heel
 
     static readonly string[] SyncBoneNames =
     {
@@ -46,6 +50,9 @@ public partial class AdventurerFigure : MonoBehaviour
     Transform hipsBone, spineBone, headBone;
     readonly Transform[] upperArmBones = new Transform[2], lowerArmBones = new Transform[2], handBones = new Transform[2];
     readonly Transform[] upperLegBones = new Transform[2], lowerLegBones = new Transform[2], footBones = new Transform[2];
+    readonly Transform[] toeBones = new Transform[2];
+    readonly Quaternion[] toeRest = new Quaternion[2];
+    bool heels; // the women's plate boots: feet in the heel pose
     readonly Transform[] arms = new Transform[2], legs = new Transform[2], hands = new Transform[2], handMeshes = new Transform[2]; // 0 right (main), 1 left
     readonly float[] armPose = new float[2], armSwing = new float[2], armRoll = new float[2];
     readonly List<GameObject> held = new List<GameObject>();
@@ -66,6 +73,34 @@ public partial class AdventurerFigure : MonoBehaviour
     public bool FaceWhileWalking;
     public float Fall; // 0 standing .. 1 lying on its back (a goblin's death)
     public Transform Hand(int i) => hands[i];
+    // A woman in the plate kit (humano_f with HeavyArmour): her guard keeps the elbows out (GuardOut, ElbowFlare).
+    public bool FemaleKit => armour != null && human != null && human.Female;
+    // Guard poses (EnemyBodies: every arm pose but a wind-up's or a blow's) turned out by ElbowsOut to at least this many
+    // degrees; NaN: as set. Kit women get FemaleGuardOut at Build.
+    public float GuardOut = float.NaN;
+    // How far out (against 1 back) a bent elbow points (SolveArm's bend direction). Kit women get FemaleElbowFlare at Build.
+    public float ElbowFlare = DefaultElbowFlare;
+    const float DefaultElbowFlare = 0.5f;
+    // Measured in ArmourGalleryTests.FemaleGuardElbowsOut, breastplate vertices inside the upper arms over ready, block and
+    // parry: the duel's poses 1707; 10 deg out with flare 1: 103 (best of 0-30 deg x flare 0.5-4; 15 deg / 0.5: 262).
+    public const float FemaleGuardOut = 10f;
+    public const float FemaleElbowFlare = 1f;
+
+    // An arm pose (ArmOverride's Euler, torso space) turned out to the side until the hand points at least minOut degrees out
+    // from the body's mid plane; poses already that far out stay as they are. Women's guard (book 9): an arm crossing in lays
+    // the bare upper arm on the bust and through the breastplate cup.
+    public static Vector3 ElbowsOut(Vector3 pose, int hand, float minOut)
+    {
+        var q = Quaternion.Euler(pose);
+        var d = q * Vector3.down;
+        float side = hand == 0 ? 1 : -1;
+        float yz = Mathf.Sqrt(d.y * d.y + d.z * d.z);
+        if (yz < 1e-4f || Mathf.Asin(Mathf.Clamp(d.x * side, -1f, 1f)) * Mathf.Rad2Deg >= minOut) return pose;
+        float s = Mathf.Sin(minOut * Mathf.Deg2Rad), c = Mathf.Cos(minOut * Mathf.Deg2Rad);
+        var want = new Vector3(side * s, d.y / yz * c, d.z / yz * c);
+        var e = (Quaternion.FromToRotation(d, want) * q).eulerAngles;
+        return new Vector3(Mathf.DeltaAngle(0, e.x), Mathf.DeltaAngle(0, e.y), Mathf.DeltaAngle(0, e.z));
+    }
     float legLength = 1; // goblins: short legs (the body is lowered to keep the feet on the floor)
     bool combatCarry;    // a bow in hand, ready to shoot, instead of slung on the back
 
@@ -319,7 +354,7 @@ public partial class AdventurerFigure : MonoBehaviour
 
     void SyncBones()
     {
-        model.localPosition = body.localPosition;
+        model.localPosition = body.localPosition + (heels ? Vector3.up * (HeelHipLift * human.transform.localScale.y) : Vector3.zero);
         model.rotation = body.rotation;
 
         if (hipsBone) hipsBone.rotation = hips.rotation * restRel["Hips"];
@@ -338,9 +373,17 @@ public partial class AdventurerFigure : MonoBehaviour
             if (lowerLegBones[i]) lowerLegBones[i].rotation = lowerLegProxy.rotation * restRel[side + "LowerLeg"];
             var footProxy = Rigged ? feet[i] : (Rigged ? knees[i] : legs[i]);
             if (footBones[i]) footBones[i].rotation = footProxy.rotation * restRel[side + "Foot"];
+            if (heels && footBones[i] && toeBones[i])
+            {
+                // About the body's left-right axis: + tips the forward-pointing toes down; the toes bend back up to the floor.
+                footBones[i].rotation = Quaternion.AngleAxis(HeelFootDeg, model.right) * footBones[i].rotation;
+                toeBones[i].localRotation = toeRest[i];
+                toeBones[i].rotation = Quaternion.AngleAxis(-HeelFootDeg, model.right) * toeBones[i].rotation;
+            }
 
             if (handBones[i])
                 hands[i].position = handBones[i].position + hands[i].rotation * Vector3.down * PalmOffset;
+            PlaceShield(i);
         }
     }
 
@@ -512,7 +555,7 @@ public partial class AdventurerFigure : MonoBehaviour
             }
         }
 
-        bool armoured = attire == Attire.Knight && human != null && !human.Female;
+        bool armoured = attire == Attire.Knight && human != null;
         var t = new Tailor(look) { Vroid = human != null, Armoured = armoured };
         t.Dress(attire);
         if (human != null)
@@ -526,6 +569,13 @@ public partial class AdventurerFigure : MonoBehaviour
         {
             armour = HeavyArmour.Equip(human, seed);
             armour.SetClothActive(GameSettings.EffectiveArmourCloth);
+            heels = human.Female; // grebas_f is always part of the women's kit
+            if (human.Female) { GuardOut = FemaleGuardOut; ElbowFlare = FemaleElbowFlare; }
+            for (int i = 0; i < 2 && heels; i++)
+            {
+                toeBones[i] = human.Bone((i == 0 ? "Right" : "Left") + "Toes");
+                if (toeBones[i]) toeRest[i] = toeBones[i].localRotation;
+            }
         }
         var hipsPart = Attach(t.Hips, hips);
         var torsoPart = Attach(t.Torso, torso);
@@ -584,7 +634,8 @@ public partial class AdventurerFigure : MonoBehaviour
         tagRoot = Node("Nombre", transform, new Vector3(0, Top - RootHeight + 0.12f, 0));
         yaw = targetYaw = transform.eulerAngles.y;
         lastPosition = transform.position;
-        for (int i = 0; i < 2; i++) armRoll[i] = (i == 0 ? 1 : -1) * t.ArmSpread;
+        float armSpread = armoured && human.Female ? FemaleKitArmSpread : t.ArmSpread;
+        for (int i = 0; i < 2; i++) armRoll[i] = (i == 0 ? 1 : -1) * armSpread;
         Pose(0, null);
         Pose(1, null);
         Tick(0, null, false);
@@ -681,6 +732,7 @@ public partial class AdventurerFigure : MonoBehaviour
     {
         foreach (var go in held) if (go) Destroy(go);
         held.Clear();
+        for (int i = 0; i < 2; i++) { heldShield[i] = null; CurlFist(i, false); }
         heldMain = main;
         heldOff = off;
         for (int i = 0; i < 2; i++)
@@ -792,6 +844,8 @@ public partial class AdventurerFigure : MonoBehaviour
                 grip = new Vector3(0, Mathf.Max(0, w.Length / 2 - 0.55f), 0);
                 t.SetParent(anchor, false);
                 t.localRotation = Quaternion.Inverse(ArmRest(hand)) * want;
+                if (Rigged && human != null) StrapShield(hand, t, grip, bounds);
+                else CurlFist(hand, true); // the hand holds the straps
                 break;
             default:
                 Pose(hand, carry);
@@ -821,14 +875,14 @@ public partial class AdventurerFigure : MonoBehaviour
                 {
                     // Ready to fight (the arena's goblins): gripped in the fist, the head or blade out of the thumb side, forward and a
                     // little up from the arm. Raising the arm then lifts the head over the shoulder and the swing brings it down first.
-                    grip = new Vector3(0, -Mathf.Max(0.04f, w.GripLength * 0.5f), 0);
+                    grip = new Vector3(0, WeaponModel.GripCentreY(w), 0); // the middle of the leather
                     want = Quaternion.AngleAxis(CombatGripAngle, Vector3.right) * Quaternion.AngleAxis(hand == 0 ? 90 : -90, Vector3.up);
                 }
                 else
                 {
                     // Carried at rest: pointing down and back (forward, a long blade reads as a walking stick), the edge
                     // front and back, tilted at least MinTilt and enough for the tip to clear the floor.
-                    grip = new Vector3(0, -Mathf.Max(0.04f, w.GripLength * 0.5f), 0);
+                    grip = new Vector3(0, WeaponModel.GripCentreY(w), 0); // the middle of the leather
                     float reach = Mathf.Max(0.05f, bounds.max.y - grip.y);
                     float handHeight = scale * (ShoulderY - ArmReach * Mathf.Cos(armPose[hand] * Mathf.Deg2Rad)) - HipY * scale * (1 - legLength);
                     float tilt = Mathf.Clamp(Mathf.Acos(Mathf.Clamp01((handHeight - 0.12f) / reach)) * Mathf.Rad2Deg, MinTilt, 80);
@@ -837,6 +891,11 @@ public partial class AdventurerFigure : MonoBehaviour
                 at = new Vector3(0, -0.01f, 0.012f);
                 t.SetParent(anchor, false);
                 t.localRotation = Quaternion.Inverse(ArmRest(hand)) * want;
+                if (human != null && carry != Carry.Palm)
+                {
+                    CurlFist(hand, true); // the fist closes on the grip, which goes through it; an orb rests on the open palm
+                    at = FistHole(hand);
+                }
                 break;
         }
         t.localScale = Vector3.one / scale;

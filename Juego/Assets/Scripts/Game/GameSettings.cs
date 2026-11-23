@@ -826,10 +826,18 @@ public static class GameSettings
         Changed?.Invoke();
     }
 
+    const float FallbackPhysicsHz = 60f; // physics rate when the display does not report its refresh rate
+    const float MinPhysicsHz = 50f; // Unity's default step: never coarser than that
+    const float MaxPhysicsHz = 240f; // cap the physics cost on very fast displays
+
     static void ApplyScreen(bool userInitiated)
     {
         if (Application.isBatchMode) return;
         QualitySettings.vSyncCount = VSync ? 1 : 0;
+        // Cloth (armour skirts) only moves on physics steps: one step per displayed frame, or a leg crosses a stale skirt.
+        // shortcut: matches the refresh rate, so with VSync off or a frame drop some frames still get 0 or 2 steps.
+        float hz = (float)Screen.currentResolution.refreshRateRatio.value;
+        Time.fixedDeltaTime = 1f / Mathf.Clamp(hz > 0f ? hz : FallbackPhysicsHz, MinPhysicsHz, MaxPhysicsHz);
 
         // Avoid hijacking the Unity Editor Game View resolution at Play startup; apply on explicit player choice or in standalone builds.
         if (!Application.isEditor || userInitiated)

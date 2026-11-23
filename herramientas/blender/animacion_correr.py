@@ -16,6 +16,9 @@ and through the functions below that replace the walk's:
   blender -b --factory-startup --python animacion_correr.py -- m|f [nosim] [video] [cerca] [export]
   blender -b --factory-startup --python animacion_correr.py -- mvsf      (side-by-side frames, after both videos)
   blender -b --factory-startup --python animacion_correr.py -- antes     (v1 | v2 in profile, needs _video_v1)
+  blender -b --factory-startup --python animacion_correr.py -- v2v3      (v2 | v3 at 3/4, needs _video_v2)
+  blender -b --factory-startup --python animacion_correr.py -- m|f pesado|ladron|luchador|arquero [...]   (STYLE)
+  blender -b --factory-startup --python animacion_correr.py -- estilos   (styles grid per sex, after every video)
 Writes salida/Animaciones/correr_<m|f>/ (ignored by git); videos are encoded with animacion_encode.py.
 """
 import math
@@ -36,8 +39,8 @@ ANIM = os.path.join(ap.OUT, "..", "Animaciones")
 
 # Per-sex values (m, deg, frames). Names the walk also has replace its values on `w`; the rest are run-only.
 COMMON = dict(
-    FPS=30, KNEE_MIN=5.0, TOES_RELAX=0.35, SWING_OUT=0.0, ROLL_SPINE=0.85, WARM=20,
-    SHOULDER_LAG=0.15, ARM_LAG=0.25, ELBOW_LAG=0.55, HAND_LAG=0.85, FINGER_LAG=1.1, FINGER_DRAG=0.1,
+    FPS=30, LEAN_SPLIT=0.5, KNEE_MIN=5.0, TOES_RELAX=0.35, SWING_OUT=0.0, ROLL_SPINE=0.85, WARM=20,
+    SHOULDER_LAG=0.15, ARM_LAG=0.25, ELBOW_LAG=0.55, HAND_LAG=0.45, FINGER_LAG=1.1, FINGER_DRAG=0.1,
     FINGER_CLOSE=0.8, LIFT_EXP=0.68, LAND_V=0.35, LAND_VZ=0.25, KNEE_LAND=22.0, KNEE_OFF=12.0, TOES_PREP=0.3, UMIN=0.4,
 )
 # v2 (coordinator 2026-11-23: v1 read as a jog at 2.2-2.5 m/s, arms "T-rex", trunk upright): a run at ~4 m/s,
@@ -52,7 +55,7 @@ SEX = dict(
         DOWN=0.025,                           # hip dip over the stance (the flight arc follows from its speed)
         YAW=8.0, ROLL=5.0, SWAY=0.012, CHEST=16.0, TILT=5.0, LEAN=16.0,
         ARM=44.0, ARM_BACK=-9.0, SHOULDER=10.0, ELBOW=78.0, ELBOW_SWING=28.0, ARC_IN=10.0, ARC_BASE=0.0,
-        PALM_BACK=6.0, WRIST_FLEX=12.0, THUMB_IN=30.0,
+        PALM_BACK=-6.0, WRIST_FLEX=4.0, THUMB_IN=30.0, CROSS=4.0,
         FINGER_CURL=dict(Thumb=(20, 30, 24), Index=(45, 60, 40), Middle=(52, 66, 42), Ring=(58, 70, 45),
                          Little=(62, 74, 48)),
         ACTION="AN_humano_m_Run", LABEL="correr hombre",
@@ -65,14 +68,36 @@ SEX = dict(
         CLEAR=0.32,
         DOWN=0.022,
         YAW=12.0, ROLL=6.0, SWAY=0.012, CHEST=10.0, TILT=4.0, LEAN=17.0,
-        ARM=38.0, ARM_BACK=-8.0, SHOULDER=6.0, ELBOW=90.0, ELBOW_SWING=20.0, ARC_IN=16.0, ARC_BASE=6.0,
-        PALM_BACK=10.0, WRIST_FLEX=16.0, THUMB_IN=22.0,
+        ARM=38.0, ARM_BACK=-8.0, SHOULDER=6.0, ELBOW=90.0, ELBOW_SWING=20.0, ARC_IN=12.0, ARC_BASE=6.0,
+        PALM_BACK=0.0, WRIST_FLEX=6.0, THUMB_IN=22.0, CROSS=10.0,
         FINGER_CURL=dict(Thumb=(16, 22, 16), Index=(26, 36, 24), Middle=(32, 42, 26), Ring=(36, 46, 30),
                          Little=(40, 50, 32)),   # loose hands, not fists (v1 copied the male's)
         ACTION="AN_humano_f_Run", LABEL="correr mujer",
         KIT="falda_larga_v3", BODY="humano_f", BOOT="grebas", KNEES="rodilleras",
         SKIRT="falda_larga_v3", HEELS=True),
 )
+
+# Class styles (author 2026-11-23), applied over SEX[sx] so the male / female difference stays: "=" sets, "+" adds,
+# "*" scales. The base run (no style) is the mages' and the healer's. Speed = TRAVEL / ST * FPS; CYCLE stays even.
+STYLE = dict(
+    # warrior, knight: firm landing, little bounce, upright trunk, wider and slower, shoulders carry the swing
+    pesado={"=": dict(CYCLE=22, ST=7), "*": dict(TRAVEL=0.92, DOWN=0.6, CLEAR=0.75),
+            "+": dict(NARROW=0.12, LEAN=-9.0, TILT=-2.0, KNEE_LAND=6.0, ARM=-14.0, ELBOW=-14.0, CHEST=5.0, YAW=4.0,
+                      ROLL=3.0, ARC_IN=-4.0, SHOULDER=5.0)},   # first try (ARM -8, LEAN -7...) read like the base
+    # thief: body thrown forward ("like Naruto"), low hips, quick steps, flat bounce
+    # (LEAN_SPLIT: the lean bent at the waist, not the upper back; at 0.5 the breastplate stayed near upright)
+    ladron={"=": dict(CYCLE=18, ST=6, LEAN_SPLIT=0.8), "*": dict(TRAVEL=0.95, DOWN=0.7, CLEAR=0.9),
+            "+": dict(LEAN=24.0, TILT=6.0, KNEE_MIN=14.0, ARM=4.0, ELBOW=5.0, CHEST=-2.0)},   # +14: 19 deg hip-head, read as upright
+    # brawler: athletic, a sprinter's arm drive, high heel kick, more bounce
+    luchador={"*": dict(TRAVEL=1.15, CLEAR=1.3, DOWN=1.35),
+              "+": dict(LEAN=6.0, ARM=16.0, ELBOW_SWING=14.0, ARC_IN=-3.0, CHEST=5.0, SHOULDER=4.0),
+              # female: at ARM 54 the forearm swung into the bust and the clearance opened the arm 82 deg
+              "f+": dict(ARM=-8.0, ELBOW_SWING=-6.0)},
+    # archer: light like the base, a little quicker and springier
+    arquero={"=": dict(CYCLE=18, ST=5), "*": dict(TRAVEL=0.85, DOWN=0.85, CLEAR=1.05),
+             "+": dict(LEAN=2.0, ARM=-4.0)},
+)
+STYLE_ORDER = ("base", "pesado", "ladron", "luchador", "arquero")
 
 
 # ------------------------------------------------------------------ reference pose
@@ -250,8 +275,8 @@ def pose_frame(rig, f, dz):
     lean = w.LEAN
     about = w.about
     about(P["Spine"], P["Spine"].head.copy(),
-          rx(0.5 * lean - w.TILT) @ rz(-yaw + 0.4 * turn) @ ry(-roll * w.ROLL_SPINE))
-    about(P["Chest"], P["Chest"].head.copy(), rx(0.5 * lean) @ rz(0.6 * turn))
+          rx(w.LEAN_SPLIT * lean - w.TILT) @ rz(-yaw + 0.4 * turn) @ ry(-roll * w.ROLL_SPINE))
+    about(P["Chest"], P["Chest"].head.copy(), rx((1.0 - w.LEAN_SPLIT) * lean) @ rz(0.6 * turn))
     about(P["Neck"], P["Neck"].head.copy(), rx(-0.5 * lean) @ rz(-0.5 * turn))
     about(P["Head"], P["Head"].head.copy(), rx(-0.5 * lean) @ rz(-0.5 * turn) @ ry(-roll * (1.0 - w.ROLL_SPINE)))
     for sd, sgn in (("Left", 1.0), ("Right", -1.0)):
@@ -265,7 +290,13 @@ def pose_frame(rig, f, dz):
               @ rx(swing(w.ARM_LAG) + w.ARM_BACK))
         about(lo, lo.head.copy(), Matrix.Rotation(math.radians(sgn * w.PALM_BACK), 3,
                                                   (hand.head - lo.head).normalized()))
-        about(lo, lo.head.copy(), rx(-(w.ELBOW + w.ELBOW_SWING * 0.5 * (1.0 - swing(w.ELBOW_LAG) / w.ARM))))
+        # elbow hinge square to the upper arm and to "ahead, turned CROSS deg in": an opened arm (ARM_OUT) keeps
+        # the forearm heading forward; flexing about world X sent it out as far as the arm opened (v3 first try)
+        c = math.radians(w.CROSS)
+        ahead = Vector((-sgn * math.sin(c), -math.cos(c), 0.0))
+        hinge = ahead.cross((lo.head - up.head).normalized()).normalized()
+        about(lo, lo.head.copy(), Matrix.Rotation(
+            -math.radians(w.ELBOW + w.ELBOW_SWING * 0.5 * (1.0 - swing(w.ELBOW_LAG) / w.ARM)), 3, hinge))
         about(hand, hand.head.copy(), rx(swing(w.HAND_LAG) - swing(w.ARM_LAG)))
     miss = 0.0
     for sd, _ in w.SIDES:
@@ -343,6 +374,7 @@ def body_report(rig, bases):
     P = rig.pose.bones
     down = Vector((0, 0, -1))
     lean, arm, hand, thigh, yaw = [], {"Left": [], "Right": []}, {"Left": [], "Right": []}, [], []
+    droop = []      # hand below the forearm line, seen as the hand rises (author: "mirando hacia abajo")
     for f in range(1, w.CYCLE + 1):
         w.set_bases(rig, bases[f - 1])
         hip, head, neck = P["Hips"].head, P["Head"].head, P["Neck"].head
@@ -354,6 +386,9 @@ def body_report(rig, bases):
             hz = P[sd + "Hand"].head.z
             hand[sd].append((hz - P[sd + "UpperLeg"].head.z) / (head.z - P[sd + "UpperLeg"].head.z))
             thigh.append(-behind(P[sd + "LowerLeg"].head - P[sd + "UpperLeg"].head, down))
+            fa = (P[sd + "Hand"].head - P[sd + "LowerArm"].head).normalized()
+            hd = (P[sd + "MiddleProximal"].head - P[sd + "Hand"].head).normalized()
+            droop.append(math.degrees(math.asin(max(-1.0, min(1.0, fa.z))) - math.asin(max(-1.0, min(1.0, hd.z)))))
         px = P["Hips"].matrix.to_3x3() @ Vector((-1, 0, 0))      # bone X is world -X at rest
         cx = P["UpperChest"].matrix.to_3x3() @ Vector((-1, 0, 0))
         yaw.append((math.degrees(math.atan2(px.y, px.x)), math.degrees(math.atan2(cx.y, cx.x))))
@@ -362,6 +397,7 @@ def body_report(rig, bases):
         print("%s upper arm vs trunk line %.0f .. %.0f deg (+ = elbow behind); hand height 0 = hip joint, 1 = head: "
               "%.2f..%.2f" % (sd, min(arm[sd]), max(arm[sd]), min(hand[sd]), max(hand[sd])))
     print("  left arm per frame:", " ".join("%d:%.0f" % (i + 1, a) for i, a in enumerate(arm["Left"])))
+    print("hand pitched below the forearm, largest %.0f deg (v2: 24)" % max(droop))
     print("thigh lift in front, largest %.0f deg; pelvis yaw %.1f..%.1f, chest yaw %.1f..%.1f deg" % (
         max(thigh), min(y[0] for y in yaw), max(y[0] for y in yaw), min(y[1] for y in yaw), max(y[1] for y in yaw)))
 
@@ -444,45 +480,204 @@ def side_by_side(n_frames=132):
     print("side by side frames in", os.path.abspath(out))
 
 
-def before_after(n_frames=220):
+def before_after(n_frames=220, old="_video_v1", quad=None, name="correr_antes_ahora"):
     """Profile, v1 (left) against v2 (right), male row over female row. v1 frames were kept in _video_v1 (2 x 2
     tiles: male profile at top right, female simulated profile at bottom right); 220 frames close 22- and
     20-frame loops alike."""
     import numpy as np
-    out = os.path.join(ANIM, "correr_antes_ahora")
+    out = os.path.join(ANIM, name)
     os.makedirs(out, exist_ok=True)
-    quad = dict(m=(0, 1), f=(1, 1))
-    src = {(sx, v): os.path.join(ANIM, "correr_" + sx, d) for sx in quad for v, d in (("v1", "_video_v1"), ("v2", "_video"))}
+    quad = quad or dict(m=(0, 1), f=(1, 1))
+    src = {(sx, v): os.path.join(ANIM, "correr_" + sx, d) for sx in quad for v, d in (("v1", old), ("v2", "_video"))}
     count = {k: len([x for x in os.listdir(d) if x.startswith("f")]) for k, d in src.items()}
-
-    def crop(path, rc):
-        im = bpy.data.images.load(path)
-        wd, ht = im.size
-        a = np.empty(wd * ht * 4, dtype=np.float32)
-        im.pixels.foreach_get(a)
-        bpy.data.images.remove(im)
-        a = a.reshape(ht, wd, 4)                       # rows bottom-up
-        r0 = ht // 2 if rc[0] == 0 else 0
-        return a[r0:r0 + ht // 2, rc[1] * wd // 2:(rc[1] + 1) * wd // 2]
     for n in range(n_frames):
-        rows = [np.concatenate([crop(os.path.join(src[(sx, v)], "f%04d.png" % (1 + n % count[(sx, v)])), quad[sx])
+        rows = [np.concatenate([_crop(os.path.join(src[(sx, v)], "f%04d.png" % (1 + n % count[(sx, v)])), quad[sx])
                                 for v in ("v1", "v2")], axis=1) for sx in ("m", "f")]
-        a = np.concatenate(rows[::-1], axis=0)        # bottom-up: female row first
-        img = bpy.data.images.new("ba", a.shape[1], a.shape[0], alpha=True)
-        img.pixels.foreach_set(a.ravel())
-        img.filepath_raw = os.path.join(out, "f%04d.png" % (n + 1))
-        img.file_format = "PNG"
-        img.save()
-        bpy.data.images.remove(img)
+        _save_rgba(np.concatenate(rows[::-1], axis=0), os.path.join(out, "f%04d.png" % (n + 1)))  # bottom-up
     print("before / after frames in", os.path.abspath(out))
+
+
+def _crop(path, rc):
+    """Quadrant (row, col) of a 2 x 2 video frame, as a bottom-up RGBA array."""
+    import numpy as np
+    im = bpy.data.images.load(path)
+    wd, ht = im.size
+    a = np.empty(wd * ht * 4, dtype=np.float32)
+    im.pixels.foreach_get(a)
+    bpy.data.images.remove(im)
+    a = a.reshape(ht, wd, 4)                       # rows bottom-up
+    r0 = ht // 2 if rc[0] == 0 else 0
+    return a[r0:r0 + ht // 2, rc[1] * wd // 2:(rc[1] + 1) * wd // 2]
+
+
+def _save_rgba(a, path):
+    img = bpy.data.images.new("ba", a.shape[1], a.shape[0], alpha=True)
+    img.pixels.foreach_set(a.ravel())
+    img.filepath_raw = path
+    img.file_format = "PNG"
+    img.save()
+    bpy.data.images.remove(img)
+
+
+def styles_grid(n_frames=180):
+    """Per sex, one video: a column per class style, 3/4 on top and profile below, each tile looping its own
+    cycle (correr_<sx>[_<style>]/_video, 2 x 2 frames)."""
+    import numpy as np
+    tiles = dict(m=((0, 0), (0, 1)), f=((0, 1), (1, 1)))     # (3/4, profile): the female's with simulated cloth
+    for sx in ("m", "f"):
+        out = os.path.join(ANIM, "correr_estilos_" + sx)
+        os.makedirs(out, exist_ok=True)
+        src = [os.path.join(ANIM, "correr_" + sx + ("" if s == "base" else "_" + s), "_video") for s in STYLE_ORDER]
+        count = [len([x for x in os.listdir(d) if x.startswith("f")]) for d in src]
+        for n in range(n_frames):
+            rows = [np.concatenate([_crop(os.path.join(d, "f%04d.png" % (1 + n % c)), q) for d, c in zip(src, count)],
+                                   axis=1) for q in tiles[sx]]
+            _save_rgba(np.concatenate(rows[::-1], axis=0), os.path.join(out, "f%04d.png" % (n + 1)))
+        print("styles frames in", os.path.abspath(out))
+
+
+# ------------------------------------------------------------------ arms vs the armour on the trunk
+
+TORSO_BONES = {"Hips", "Spine", "Chest", "UpperChest", "Neck",
+               "LeftBust1", "LeftBust2", "RightBust1", "RightBust2"}
+FORE = ("LowerArm", "Hand", "Thumb", "Index", "Middle", "Ring", "Little")
+TORSO_GAP = 0.003      # m kept between forearm, hand, bracer or elbow cop and the trunk or its armour
+TORSO_NEAR = 0.08      # m: farther than this from the trunk is not measured
+
+
+def _dominant(o):
+    names = {g.index: g.name for g in o.vertex_groups}
+    return [names[max(v.groups, key=lambda g: g.weight).group] if v.groups else None for v in o.data.vertices]
+
+
+def _side_fore(n):
+    for sd in ("Left", "Right"):
+        if n and n.startswith(sd) and n[len(sd):].startswith(FORE):
+            return sd
+    return None
+
+
+def torso_parts(body, skirt):
+    """Arm points: the body's forearm and hand, and every piece that rides on them (bracers, elbow cops).
+    Trunk: the body's faces all on trunk bones, and every piece mostly on them (breastplate, belt). The skirt
+    is clear_hands' job; shoulder pads (upper arm only) are left alone."""
+    arm, trunk = [], []
+    for o in bpy.data.objects:
+        if o.type != "MESH" or o is skirt or o.hide_render:
+            continue
+        dom = _dominant(o)
+        fore = [(i, _side_fore(n)) for i, n in enumerate(dom) if _side_fore(n)]
+        if o is body:
+            arm.append((o, fore))
+            trunk.append((o, [p.index for p in o.data.polygons if all(dom[i] in TORSO_BONES for i in p.vertices)]))
+            continue
+        on_arm = [(i, sd) for i, n in enumerate(dom) for sd in [_arm_side(n)] if sd]
+        if len(on_arm) > 0.6 * len(dom) and len(fore) > 0.05 * len(dom):    # elbow cops: 12 % forearm
+            arm.append((o, on_arm))
+        elif sum(n in TORSO_BONES for n in dom) > 0.6 * len(dom):
+            trunk.append((o, None))
+    print("arms vs trunk: arm pieces %s; trunk pieces %s" % ([o.name for o, _ in arm], [o.name for o, _ in trunk]))
+    return arm, trunk
+
+
+def _arm_side(n):
+    for sd in ("Left", "Right"):
+        if n and n.startswith(sd) and (n[len(sd):].startswith(FORE) or n[len(sd):] == "UpperArm"):
+            return sd
+    return None
+
+
+def _evaluated(o):
+    ev = o.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    me = ev.to_mesh()
+    pts = [o.matrix_world @ v.co for v in me.vertices]
+    polys = [p.vertices[:] for p in me.polygons]
+    ev.to_mesh_clear()
+    return pts, polys
+
+
+def torso_pen(rig, arm, trunk):
+    """Deepest arm point inside the trunk or its armour per side (m, + TORSO_GAP; 0 = clear), and that point's
+    distance from the shoulder. Inside = behind the nearest surface's normal (closed, outward-facing shells)."""
+    from mathutils.bvhtree import BVHTree
+    trees = []
+    for o, faces in trunk:
+        pts, polys = _evaluated(o)
+        if faces is not None:
+            polys = [polys[i] for i in faces]
+        trees.append(BVHTree.FromPolygons(pts, polys))
+    out = {"Left": (0.0, 0.5), "Right": (0.0, 0.5)}
+    for o, idx in arm:
+        pts, _ = _evaluated(o)
+        for i, sd in idx:
+            p = pts[i]
+            for t in trees:
+                loc, nrm, _, dist = t.find_nearest(p, TORSO_NEAR)
+                if loc is None:
+                    continue
+                d = TORSO_GAP - (p - loc).dot(nrm)
+                if d > out[sd][0]:
+                    out[sd] = (d, (p - rig.matrix_world @ rig.pose.bones[sd + "UpperArm"].head).length)
+    return out
+
+
+def _harmonics(v, n_h=3):
+    n = len(v)
+    sm = [sum(v) / n] * n
+    for h in range(1, n_h + 1):
+        c = sum(x * math.cos(2 * math.pi * h * i / n) for i, x in enumerate(v)) * 2 / n
+        s = sum(x * math.sin(2 * math.pi * h * i / n) for i, x in enumerate(v)) * 2 / n
+        sm = [sm[i] + c * math.cos(2 * math.pi * h * i / n) + s * math.sin(2 * math.pi * h * i / n) for i in range(n)]
+    return sm
+
+
+def clear_torso(rig, body, skirt, bases, rounds=10):
+    """Open each arm (w.ARM_OUT, the same opening clear_hands uses), frame by frame, until forearm, hand,
+    bracer and elbow cop stay TORSO_GAP off the trunk and its armour. v2 crossed the female forearms into the
+    breastplate (author, 2026-11-23). Need spread over +-2 frames, eased by three harmonics, measured again."""
+    arm, trunk = torso_parts(body, skirt)
+    for r in range(rounds + 1):
+        pens = []
+        for f in range(1, w.CYCLE + 1):
+            w.set_bases(rig, bases[f - 1])
+            pens.append(torso_pen(rig, arm, trunk))
+        worst = {sd: max(p[sd][0] for p in pens) - TORSO_GAP for sd in ("Left", "Right")}
+        print("arms vs trunk, round %d: deepest %.1f mm (L) %.1f mm (R) inside; arm opening up to %.1f / %.1f deg" % (
+            r, worst["Left"] * 1000, worst["Right"] * 1000, max(w.ARM_OUT["Left"]), max(w.ARM_OUT["Right"])))
+        if r == rounds or all(max(p[sd][0] for p in pens) - TORSO_GAP < 1.5e-3 for sd in ("Left", "Right")):
+            print("  per frame (mm, L/R):", " ".join("%d:%.0f/%.0f" % (i + 1, (p["Left"][0] - TORSO_GAP) * 1000,
+                                                                       (p["Right"][0] - TORSO_GAP) * 1000)
+                                                     for i, p in enumerate(pens)))
+            print("  opening per frame (deg, L/R):", " ".join("%d:%.0f/%.0f" % (i + 1, a, b) for i, (a, b) in
+                                                            enumerate(zip(w.ARM_OUT["Left"], w.ARM_OUT["Right"]))))
+            return bases
+        for sd in ("Left", "Right"):
+            # a first try (x1.3, +-2 frames, 3 harmonics, at least 70 % of the raw need) overshot: 26-34 deg open
+            # at mid-swing, where 6 deg was enough ("alas de pollo"); now small steps, only where still inside
+            need = [math.degrees(math.atan(p[sd][0] / max(p[sd][1], 0.15))) for p in pens]
+            need = [max(need[(i + j) % w.CYCLE] for j in range(-1, 2)) for i in range(w.CYCLE)]
+            sm = _harmonics(need, 5)
+            w.ARM_OUT[sd] = [a + max(0.0, b) for a, b in zip(w.ARM_OUT[sd], sm)]
+        bases = w.plan_bases(rig)
+    return bases
 
 
 # ------------------------------------------------------------------ main
 
-def setup(sx):
-    for k, v in dict(COMMON, **SEX[sx]).items():
+def setup(sx, style="base"):
+    vals = dict(COMMON, **SEX[sx])
+    if style != "base":
+        st = STYLE[style]
+        vals.update(st.get("=", {}))
+        vals.update({k: vals[k] + d for k, d in st.get("+", {}).items()})
+        vals.update({k: vals[k] + d for k, d in st.get(sx + "+", {}).items()})      # per-sex extra
+        vals.update({k: vals[k] * m for k, m in st.get("*", {}).items()})
+        vals["ACTION"] += "_" + style.capitalize()
+        vals["LABEL"] += ", " + style
+        assert vals["CYCLE"] % 2 == 0 and vals["ST"] < vals["CYCLE"] // 2
+    for k, v in vals.items():
         setattr(w, k, v)
-    w.OUT = os.path.join(ANIM, "correr_" + sx)
+    w.OUT = os.path.join(ANIM, "correr_" + sx + ("" if style == "base" else "_" + style))
     w.SIDES = (("Left", 0), ("Right", w.CYCLE // 2))
     w.ARM_OUT = {"Left": [0.0] * w.CYCLE, "Right": [0.0] * w.CYCLE}
     w.TWIST[0] = 0.0
@@ -498,8 +693,15 @@ def main(args):
     if "antes" in args:
         before_after()
         return
+    if "v2v3" in args:      # 3/4 (arms vs breastplate), v2 frames kept in _video_v2; male 3/4 top left, female 3/4 sim top right
+        before_after(old="_video_v2", quad=dict(m=(0, 0), f=(0, 1)), name="correr_v2_v3")
+        return
+    if "estilos" in args:
+        styles_grid()
+        return
     sx = next(a for a in args if a in SEX)
-    setup(sx)
+    style = next((a for a in args if a in STYLE), "base")
+    setup(sx, style)
     os.makedirs(w.OUT, exist_ok=True)
     path = os.path.join(ap.OUT, w.KIT + ".blend")
     print("kit:", path, "saved", __import__("time").ctime(os.path.getmtime(path)))
@@ -520,7 +722,8 @@ def main(args):
     balance_ahead()
     w.LEG_CHECK_Z = w.REF["Left"]["hip"].z * 0.5 + 0.2   # below the knee cops (walk, female: 0.68)
     legs = [body, boot] + [o for o in ob if o.type == "MESH" and o.name.startswith(w.KNEES)]
-    bases = w.clear_hands(rig, body, skirt, w.clear_legs(rig, legs, w.plan_bases(rig)))
+    bases = clear_torso(rig, body, skirt, w.clear_legs(rig, legs, w.plan_bases(rig)))
+    bases = w.clear_hands(rig, body, skirt, bases)
     report_run(rig, boot, bases)
     body_report(rig, bases)
     sims = None
@@ -540,7 +743,7 @@ def main(args):
     act = w.key_action(rig, bases)
     print("action %s frames %s fps %d" % (act.name, tuple(act.frame_range), w.FPS))
     print("loop_check:", w.loop_check.run(object=rig.name, action=act.name, frames=[1, w.CYCLE + 1]))
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(w.OUT, "correr_%s.blend" % sx), copy=True)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(w.OUT, os.path.basename(w.OUT) + ".blend"), copy=True)
     if "cerca" in args:
         closeups(rig)
     if "video" in args and (sims or sx == "m"):

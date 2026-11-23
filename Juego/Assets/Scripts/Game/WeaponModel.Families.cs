@@ -154,11 +154,22 @@ public static partial class WeaponModel
     // ---------- Hafted weapons ----------
 
     // A wooden haft from bottom to top along y with a knob, a leather grip at the bottom and metal rings.
+    // Butt of an axe's or a mace's haft (y 0 is where the hand used to close, as on a sword's guard).
+    static float HaftBottom(Weapon w) => -Mathf.Min(w.Family == WeaponFamily.Mace ? 0.45f : 0.5f, 0.3f * w.Length);
+
+    // Where the fist closes, on the weapon's y axis: the middle of the leather wrap. Axes and maces wrap it from HaftGripFromButt
+    // over the butt (Haft); swords and the rest below the guard at y 0, down to -GripLength.
+    public static float GripCentreY(Weapon w) => w.Family is WeaponFamily.Axe or WeaponFamily.Mace
+        ? HaftBottom(w) + HaftGripFromButt + w.GripLength * 0.5f
+        : -Mathf.Max(0.04f, w.GripLength * 0.5f);
+
+    const float HaftGripFromButt = 0.04f; // the leather wrap starts this far over the butt of a haft
+
     static void Haft(Kit k, float bottom, float top, float radius, float grip, int rings, Color wood)
     {
         k.Mesh("Asta", Lathe(new[] { new Vector2(radius * 1.35f, bottom), new Vector2(radius * 1.4f, bottom + 0.02f), new Vector2(radius * 1.05f, bottom + 0.04f),
             new Vector2(radius, (bottom + top) / 2), new Vector2(radius * 0.92f, top) }, 10), Vector3.zero, wood, 0f);
-        k.Mesh("Empuñadura", Lathe(new[] { new Vector2(radius * 1.15f, bottom + 0.04f), new Vector2(radius * 1.15f, bottom + 0.04f + grip) }, 10), Vector3.zero, LeatherColor, 0f);
+        k.Mesh("Empuñadura", Lathe(new[] { new Vector2(radius * 1.15f, bottom + HaftGripFromButt), new Vector2(radius * 1.15f, bottom + HaftGripFromButt + grip) }, 10), Vector3.zero, LeatherColor, 0f);
         for (int i = 0; i < rings; i++)
             k.Disc("Anilla", new Vector3(0, bottom + 0.08f + grip + (top - bottom - grip - 0.25f) * (i + 1) / (rings + 1), 0), Vector3.up, radius * 1.2f, 0.014f, k.Trim, 0.8f);
     }
@@ -185,7 +196,7 @@ public static partial class WeaponModel
     static void Axe(Kit k)
     {
         var w = k.W;
-        float bottom = -Mathf.Min(0.5f, 0.3f * w.Length), top = w.Length + bottom, h = w.HeadSize;
+        float bottom = HaftBottom(w), top = w.Length + bottom, h = w.HeadSize;
         Haft(k, bottom, top, w.Width, w.GripLength, w.Detail, k.Wood);
         float y = top - h * 0.55f;
         k.Box("Ojo", new Vector3(0, y, 0), new Vector3(w.Width * 3.2f, h * 0.55f, w.Width * 2.8f), k.Trim, 0.8f);
@@ -215,7 +226,7 @@ public static partial class WeaponModel
     {
         var w = k.W;
         bool great = w.Length > 1f;
-        float bottom = -Mathf.Min(0.45f, 0.3f * w.Length), top = w.Length + bottom, r = w.HeadSize;
+        float bottom = HaftBottom(w), top = w.Length + bottom, r = w.HeadSize;
         Haft(k, bottom, top - r * 0.5f, w.Width, w.GripLength, great ? 2 : 0, great ? k.Wood : Dim(k.Metal, 0.75f));
         float y = top - r;
         var center = new Vector3(0, y, 0);
