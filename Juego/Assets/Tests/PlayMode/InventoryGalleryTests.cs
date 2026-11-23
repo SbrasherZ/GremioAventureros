@@ -48,9 +48,15 @@ public class InventoryGalleryTests : GuildSceneFixture
             yield return Shot($"inventario_{sex}_civil");
 
             Field("inventoryCivilTab").SetValue(Game, false);
+            var pageField = Field("inventoryPage");
+            pageField.SetValue(Game, System.Enum.Parse(pageField.FieldType, "House"));
+            yield return new WaitForSecondsRealtime(1f);
+            yield return Shot($"inventario_{sex}_casa");
+
             Call("CloseInventoryMenu");
             yield return null;
             Assert.IsNull(GameObject.Find("InventarioEscenario"), "closing the window removes the preview stage");
+            Assert.IsNull(GameObject.Find("InventarioCasaCamara"), "closing the window removes the house camera");
         }
     }
 

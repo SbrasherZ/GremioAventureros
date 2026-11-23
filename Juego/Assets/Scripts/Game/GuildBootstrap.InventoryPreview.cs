@@ -10,8 +10,8 @@ using UnityEngine;
 // 5. Close the inventory window (calls InventoryPreviewClose) and verify no preview camera, lights, figure or RenderTexture remain active, and open with a null PlayerLook to check the Spanish fallback note.
 public partial class GuildBootstrap
 {
-    const int InventoryPreviewWidth = 512;
-    const int InventoryPreviewHeight = 768;
+    const int InventoryPreviewWidth = 720;
+    const int InventoryPreviewHeight = 400;
     const int InventoryPreviewDepth = 24;
 
     const float InventoryStageX = 60f;
@@ -31,10 +31,11 @@ public partial class GuildBootstrap
     const float InventoryEaseSnapEps = 0.01f;
     const float InventoryDragDegreesPerPixel = 0.4f;
     const float InventoryZoomWheelStep = 0.05f;
-    const float InventoryPreviewButtonHeight = 26f;
+    const float InventoryPreviewButtonHeight = 22f;
     const float InventoryPreviewButtonGap = 4f;
-    const float InventoryPreviewControlsGap = 6f;
+    const float InventoryPreviewControlsGap = 4f;
     const float InventoryPreviewNotePadding = 12f;
+    const float InventoryPreviewBorderWidth = 1f;
 
     const float InventoryKeyLightRange = 10f;
     const float InventoryKeyLightIntensity = 12f;
@@ -318,8 +319,10 @@ public partial class GuildBootstrap
 
         InventoryPreviewUpdate();
 
+        DrawSolidRect(imageRect, InventoryBackdrop);
         if (inventoryPreviewTex != null)
             GUI.DrawTexture(imageRect, inventoryPreviewTex, ScaleMode.ScaleToFit);
+        DrawRectOutline(imageRect, UiTheme.BorderColor, InventoryPreviewBorderWidth);
 
         int count = inventoryCivilTab ? InventoryYawPresetLabels.Length : InventoryYawPresetLabels.Length + 1;
         float totalGaps = btnGap * (count - 1);

@@ -1,9 +1,10 @@
 // Manual check:
 // 1. Open the dev panel with F3, go to the Números tab and click "Dar equipo de prueba" to populate the backpack.
-// 2. Press Tab to open the inventory window and verify Combate / Civil tabs, 3D preview controls and the Estadísticas box.
-// 3. Hover backpack cells, equipped slots and stat rows to check rarity colours, comparison diffs and stat tooltips.
+// 2. Press Tab to open the inventory window and verify the Boss name title, info block, WoW-style slots, 3D preview, Combate/Civil toggle, stats box and bottom tabs.
+// 3. Hover equipped slots, disabled accessory slots, backpack cells and stat rows to check icon placeholders, rarity borders, comparison diffs and tooltips.
 // 4. Left-click to select, right-click or double-click to equip/unequip (Shift+right-click for off hand), and test bag-full error.
-// 5. Stand at the storage stand or shop counter to test "Guardar en almacén" and "A la mochila" in the Storage window.
+// 5. Switch to Casa to check the live guild exterior preview, and switch to Clan / Montura / Mascota for the coming-soon notes.
+// 6. Stand at the storage stand or shop counter to test "Guardar en almacén" under the backpack.
 using System;
 using System.Collections.Generic;
 using AdventurersGuild.Core;
@@ -13,43 +14,68 @@ using UnityEngine.InputSystem;
 // Boss personal inventory window opened with Tab without pausing the simulation.
 public partial class GuildBootstrap
 {
-    const float InventoryMenuWidth = 980f;
-    const float InventoryMenuHeight = 600f;
+    const float InventoryMenuWidth = 1040f;
+    const float InventoryMenuHeight = 640f;
     const float InventoryScreenMargin = 40f;
     const float InventoryDoubleClickSeconds = 0.35f;
     const float InventoryErrorSeconds = 3f;
+    const float InventorySectionGap = 14f;
     const float InventoryColGap = 10f;
     const float InventoryRowGap = 6f;
     const float InventorySmallGap = 4f;
     const float InventoryTitleHeight = 28f;
+    const float InventoryTabBarHeight = 28f;
     const float InventorySectionHeaderHeight = 20f;
-    const float InventoryCopperHeight = 22f;
-    const float InventoryHandsHeight = 60f;
-    const float InventoryRightSlotHeight = 36f;
-    const float InventoryStatRowHeight = 21f;
-    const float InventoryCellBarHeight = 3f;
+    const float InventoryInfoRowHeight = 18f;
+    const float InventoryInfoPadH = 8f;
+    const float InventoryInfoPadV = 5f;
+    const float InventoryInfoLeftLabelWidth = 96f;
+    const float InventoryInfoRightLabelWidth = 58f;
+    const float InventorySlotSize = 54f;
+    const float InventorySlotGap = 7f;
+    const float InventorySlotMinSize = 28f;
+    const float InventoryIconPadding = 2f;
+    const float InventoryCellStripHeight = 14f;
+    const float InventoryCellBorderInset = 2f;
+    const float InventoryModeToggleHeight = 22f;
+    const float InventoryModeToggleWidth = 180f;
+    const float InventoryStatsBoxHeight = 104f;
+    const float InventoryStatRowHeight = 18f;
+    const float InventoryStatsPadH = 8f;
+    const float InventoryStatsPadV = 5f;
+    const float InventoryStatsHeaderGap = 2f;
+    const float InventoryPlaceholderHeadingHeight = 24f;
+    const float InventoryPlaceholderDescHeight = 28f;
+    const float InventoryBackpackMaxCellSize = 60f;
+    const float InventoryBackpackMinCellSize = 24f;
+    const float InventoryBackpackCellGap = 5f;
+    const float InventoryBackpackGridHeightShare = 0.62f;
+    const float InventoryBackpackMinSummaryHeight = 48f;
+    const float InventoryErrorLineHeight = 18f;
     const float InventorySelectionBorder = 2f;
-    const float InventoryStoreButtonWidth = 172f;
-    const float InventoryTooltipWidth = 250f;
+    const float InventoryTooltipWidth = 270f;
     const float InventoryTooltipPadding = 8f;
     const float InventoryTooltipOffset = 14f;
     const float InventoryTooltipBorder = 2f;
     const float InventoryTooltipAlpha = 0.96f;
-    const float InventorySlotLeftShare = 154f / 926f;
-    const float InventoryPreviewShare = 260f / 926f;
-    const float InventorySlotRightShare = 216f / 926f;
+    const float InventoryTooltipIconSize = 48f;
+    const float InventoryTooltipIconGap = 8f;
+    const float InventoryPageWidthShare = 596f / 1002f;
     const float InventoryCompareEpsilon = 0.05f;
     const int InventoryCellAbbrevMaxChars = 5;
     const int InventoryCellAbbrevTrimChars = 4;
 
     static readonly Color InventoryDimColor = new Color(0.70f, 0.74f, 0.78f, 0.75f);
+    static readonly Color InventoryPlaceholderActiveTabColor = new Color(0.62f, 0.78f, 0.88f, 0.80f);
+    static readonly Color InventoryCellStripColor = new Color(0.04f, 0.06f, 0.10f, 0.82f);
     static readonly Color InventoryErrorColor = new Color(1f, 0.38f, 0.38f, 1f);
     static readonly Color InventoryBetterColor = new Color(0.35f, 0.95f, 0.45f, 1f);
     static readonly Color InventoryWorseColor = new Color(1f, 0.38f, 0.38f, 1f);
 
-    static readonly string[] InventoryTabNames = { "Combate", "Civil" };
+    static readonly string[] InventoryModeNames = { "Combate", "Civil" };
+    static readonly string[] InventoryPageLabels = { "Personaje", "Clan", "Casa", "Montura", "Mascota" };
     static readonly GearSlot[] InventoryGearSlots = { GearSlot.Head, GearSlot.Chest, GearSlot.Hands, GearSlot.Legs, GearSlot.Feet };
-    // Accessory slots have no item kinds yet; shown disabled as placeholders.
+    // Accessory slots have no item kinds yet; shown disabled as placeholders with their note in the hover tooltip.
     static readonly string[] InventoryAccessorySlotNames = { "Anillo", "Anillo", "Amuleto", "Capa", "Accesorio" };
     // Rarity initials matching DisplayText.Of(Rarity) for colour-blind readability: Comun, PocoComun, Raro, Epico, Legendario, Mitico.
     static readonly string[] InventoryRarityLetters = { "C", "P", "R", "E", "L", "M" };
@@ -60,11 +86,14 @@ public partial class GuildBootstrap
         WeaponFamily.Spear, WeaponFamily.Dagger, WeaponFamily.Mace, WeaponFamily.Axe, WeaponFamily.Wand,
     };
 
+    enum InventoryPage { Character, Clan, House, Mount, Pet }
+    enum InventoryInfoField { Name, Nickname, Rank, City, LevelAndClass }
     enum InventoryClickKind { None, Backpack, ArmourSlot, CivilSlot, MainHand, OffHand }
 
     bool showInventoryMenu;
     public bool InventoryMenuShown => showInventoryMenu;
 
+    InventoryPage inventoryPage = InventoryPage.Character;
     int selectedBackpackIndex = -1;
     float inventoryErrorUntil;
     string inventoryErrorText;
@@ -76,9 +105,11 @@ public partial class GuildBootstrap
     readonly StatSheet inventoryStats = new StatSheet();
 
     static Texture2D inventoryWhiteTex;
-    GUIStyle inventorySlotLabelStyle, inventorySlotItemStyle, inventoryCellLabelStyle, inventoryCellRarityStyle;
-    GUIStyle inventoryStatLeftStyle, inventoryStatRightStyle, inventoryCopperStyle, inventoryErrorStyle;
-    GUIStyle inventoryTipTitleStyle, inventoryTipBodyStyle, inventoryBoxHeadingStyle, inventoryDimNoteStyle;
+    GUIStyle inventoryInfoLabelStyle, inventoryInfoValueStyle, inventoryEmptySlotStyle;
+    GUIStyle inventoryCellLabelStyle, inventoryCellRarityStyle;
+    GUIStyle inventoryStatLeftStyle, inventoryStatRightStyle, inventoryErrorStyle;
+    GUIStyle inventoryTipTitleStyle, inventoryTipBodyStyle, inventoryBoxHeadingStyle, inventoryCenteredHeadingStyle;
+    GUIStyle inventoryDimNoteStyle, inventoryTabButtonStyle, inventoryModeButtonStyle;
     int inventoryStylesVersion = -1;
 
     bool InventoryMenuOpen(Keyboard keyboard)
@@ -104,6 +135,7 @@ public partial class GuildBootstrap
     {
         if (showInventoryMenu) return;
         showInventoryMenu = true;
+        inventoryPage = InventoryPage.Character;
         selectedBackpackIndex = -1;
         inventoryErrorUntil = 0f;
         inventoryLastClickTime = -10f;
@@ -115,6 +147,8 @@ public partial class GuildBootstrap
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
         InventoryPreviewOpen();
+        InventoryHouseOpen();
+        SyncInventoryCameras();
         inventoryPreviewDirty = true;
     }
 
@@ -124,45 +158,69 @@ public partial class GuildBootstrap
         showInventoryMenu = false;
         selectedBackpackIndex = -1;
         InventoryPreviewClose();
+        InventoryHouseClose();
         Cursor.lockState = chatOpen ? CursorLockMode.None : CursorLockMode.Locked;
+    }
+
+    void SyncInventoryCameras()
+    {
+        if (inventoryPreviewCam != null)
+            inventoryPreviewCam.enabled = inventoryPage == InventoryPage.Character;
+        if (inventoryHouseCam != null)
+            inventoryHouseCam.enabled = inventoryPage == InventoryPage.House;
     }
 
     void EnsureInventoryStyles()
     {
         EnsureBossMenuStyles();
-        if (inventorySlotLabelStyle != null && inventoryStylesVersion == UiTheme.Version) return;
+        if (inventoryEmptySlotStyle != null && inventoryStylesVersion == UiTheme.Version) return;
         inventoryStylesVersion = UiTheme.Version;
 
         float s = UiTheme.Scale;
         int tinySize = Mathf.RoundToInt(10f * s);
-        int cellSize = Mathf.RoundToInt(11f * s);
-        int slotItemSize = Mathf.RoundToInt(13f * s);
+        int cellSize = Mathf.RoundToInt(10f * s);
+        int infoSize = Mathf.RoundToInt(12f * s);
+        int modeSize = Mathf.RoundToInt(12f * s);
+        int tabSize = Mathf.RoundToInt(13f * s);
+        int tipBodySize = Mathf.RoundToInt(13f * s);
         int tipTitleSize = Mathf.RoundToInt(15f * s);
 
-        inventorySlotLabelStyle = new GUIStyle(UiTheme.WindowSmall)
+        inventoryInfoLabelStyle = new GUIStyle(UiTheme.WindowSmall)
         {
-            fontSize = cellSize,
-            alignment = TextAnchor.UpperLeft,
+            fontSize = infoSize,
+            alignment = TextAnchor.MiddleLeft,
             wordWrap = false,
             clipping = TextClipping.Clip,
             richText = false,
             padding = new RectOffset(0, 0, 0, 0),
             margin = new RectOffset(0, 0, 0, 0),
         };
-        SetInventoryStyleTextColor(inventorySlotLabelStyle, Color.white);
+        SetInventoryStyleTextColor(inventoryInfoLabelStyle, InventoryDimColor);
 
-        inventorySlotItemStyle = new GUIStyle(UiTheme.WindowSmall)
+        inventoryInfoValueStyle = new GUIStyle(UiTheme.WindowSmall)
         {
-            fontSize = slotItemSize,
+            fontSize = infoSize,
             fontStyle = FontStyle.Bold,
             alignment = TextAnchor.MiddleLeft,
-            wordWrap = true,
+            wordWrap = false,
             clipping = TextClipping.Clip,
             richText = false,
             padding = new RectOffset(0, 0, 0, 0),
             margin = new RectOffset(0, 0, 0, 0),
         };
-        SetInventoryStyleTextColor(inventorySlotItemStyle, Color.white);
+        SetInventoryStyleTextColor(inventoryInfoValueStyle, Color.white);
+
+        inventoryEmptySlotStyle = new GUIStyle(UiTheme.WindowSmall)
+        {
+            fontSize = tinySize,
+            alignment = TextAnchor.MiddleCenter,
+            wordWrap = true,
+            clipping = TextClipping.Clip,
+            richText = false,
+            padding = new RectOffset(2, 2, 2, 2),
+            margin = new RectOffset(0, 0, 0, 0),
+        };
+        SetInventoryStyleTextColor(inventoryEmptySlotStyle, InventoryDimColor);
 
         inventoryCellLabelStyle = new GUIStyle(UiTheme.WindowSmall)
         {
@@ -172,7 +230,7 @@ public partial class GuildBootstrap
             wordWrap = false,
             clipping = TextClipping.Clip,
             richText = false,
-            padding = new RectOffset(2, 2, 0, 0),
+            padding = new RectOffset(1, 1, 0, 0),
             margin = new RectOffset(0, 0, 0, 0),
         };
         SetInventoryStyleTextColor(inventoryCellLabelStyle, Color.white);
@@ -209,19 +267,15 @@ public partial class GuildBootstrap
             margin = new RectOffset(0, 0, 0, 0),
         };
 
-        inventoryCopperStyle = new GUIStyle(pauseHeadingStyle)
-        {
-            alignment = TextAnchor.MiddleCenter,
-            wordWrap = false,
-            richText = false,
-        };
-
         inventoryErrorStyle = new GUIStyle(UiTheme.WindowSmall)
         {
             fontStyle = FontStyle.Bold,
             alignment = TextAnchor.MiddleLeft,
             wordWrap = false,
+            clipping = TextClipping.Clip,
             richText = false,
+            padding = new RectOffset(0, 0, 0, 0),
+            margin = new RectOffset(0, 0, 0, 0),
         };
         SetInventoryStyleTextColor(inventoryErrorStyle, InventoryErrorColor);
 
@@ -239,7 +293,7 @@ public partial class GuildBootstrap
 
         inventoryTipBodyStyle = new GUIStyle(UiTheme.WindowSmall)
         {
-            fontSize = slotItemSize,
+            fontSize = tipBodySize,
             alignment = TextAnchor.UpperLeft,
             wordWrap = true,
             richText = false,
@@ -258,6 +312,16 @@ public partial class GuildBootstrap
             margin = new RectOffset(0, 0, 0, 0),
         };
 
+        inventoryCenteredHeadingStyle = new GUIStyle(pauseHeadingStyle)
+        {
+            fontSize = Mathf.RoundToInt(15f * s),
+            alignment = TextAnchor.MiddleCenter,
+            wordWrap = false,
+            richText = false,
+            padding = new RectOffset(0, 0, 0, 0),
+            margin = new RectOffset(0, 0, 0, 0),
+        };
+
         inventoryDimNoteStyle = new GUIStyle(UiTheme.WindowSmall)
         {
             alignment = TextAnchor.MiddleCenter,
@@ -265,6 +329,24 @@ public partial class GuildBootstrap
             richText = false,
         };
         SetInventoryStyleTextColor(inventoryDimNoteStyle, InventoryDimColor);
+
+        inventoryTabButtonStyle = new GUIStyle(UiTheme.Button)
+        {
+            fontSize = tabSize,
+            wordWrap = false,
+            clipping = TextClipping.Clip,
+            richText = false,
+            padding = new RectOffset(4, 4, 2, 2),
+        };
+
+        inventoryModeButtonStyle = new GUIStyle(UiTheme.Button)
+        {
+            fontSize = modeSize,
+            wordWrap = false,
+            clipping = TextClipping.Clip,
+            richText = false,
+            padding = new RectOffset(4, 4, 0, 0),
+        };
     }
 
     static void SetInventoryStyleTextColor(GUIStyle style, Color color)
@@ -291,10 +373,39 @@ public partial class GuildBootstrap
         inventoryStats.Add(HiddenStat.MagicalDefence, guild.PlayerGear.MagicalDefence, StatSources.ArmourSource);
     }
 
+    // Single lookup for character info header fields so later data sources plug in here.
+    // Design notes:
+    // - Nickname (Apodo): adventurer nickname (docs/borradores/rol_e_identidad.md).
+    // - Rank (Rango): adventurer rank.
+    // - City (Ciudad): city name the Boss gives, or where their tent, house or plot is, or where they first logged in.
+    // - LevelAndClass (Nivel y clase): Boss level and class do not exist yet.
+    string InventoryInfoValue(InventoryInfoField field)
+    {
+        switch (field)
+        {
+            case InventoryInfoField.Name:
+                return !string.IsNullOrWhiteSpace(guild?.PlayerLook?.Name) ? guild.PlayerLook.Name : "Jefe del gremio";
+            case InventoryInfoField.Nickname:
+                return null; // shortcut: no data source yet
+            case InventoryInfoField.Rank:
+                return null; // shortcut: no data source yet
+            case InventoryInfoField.City:
+                return null; // shortcut: no data source yet
+            case InventoryInfoField.LevelAndClass:
+                return null; // shortcut: no data source yet
+            default:
+                return null;
+        }
+    }
+
+    static bool IsPlaceholderInventoryPage(InventoryPage page) =>
+        page == InventoryPage.Clan || page == InventoryPage.Mount || page == InventoryPage.Pet;
+
     void DrawInventoryMenu()
     {
         if (!showInventoryMenu || guild == null) return;
         EnsureInventoryStyles();
+        SyncInventoryCameras();
         RebuildInventoryStats();
 
         var gear = guild.PlayerGear;
@@ -318,184 +429,245 @@ public partial class GuildBootstrap
         float innerH = Mathf.Max(0f, area.height - pad.vertical);
 
         float titleH = Mathf.Round(InventoryTitleHeight * s);
-        float tabH = Mathf.Round(BossTabHeight * s);
-        float btnH = Mathf.Round(BossButtonHeight * s);
-        float colGap = Mathf.Round(InventoryColGap * s);
+        float tabBarH = Mathf.Round(InventoryTabBarHeight * s);
+        float sectionGap = Mathf.Round(InventorySectionGap * s);
         float rowGap = Mathf.Round(InventoryRowGap * s);
-        float smallGap = Mathf.Round(InventorySmallGap * s);
 
-        GUI.Label(new Rect(innerX, innerY, innerW, titleH), "[ Inventario ]", pauseTitleStyle);
+        string title = InventoryInfoValue(InventoryInfoField.Name);
+        GUI.Label(new Rect(innerX, innerY, innerW, titleH), title, pauseTitleStyle);
 
-        float tabY = innerY + titleH + smallGap;
-        float tabW = (innerW - smallGap) * 0.5f;
-        var prevContentColor = GUI.contentColor;
-        for (int i = 0; i < InventoryTabNames.Length; i++)
-        {
-            bool isCivil = i == 1;
-            GUI.contentColor = isCivil == inventoryCivilTab ? UiTheme.AccentColor : Color.white;
-            var tabRect = new Rect(innerX + i * (tabW + smallGap), tabY, tabW, tabH);
-            if (GUI.Button(tabRect, InventoryTabNames[i], UiTheme.Button) && inventoryCivilTab != isCivil)
-            {
-                inventoryCivilTab = isCivil;
-                inventoryPreviewDirty = true;
-            }
-        }
-        GUI.contentColor = prevContentColor;
-
-        float bodyY = tabY + tabH + rowGap;
-        float bottomY = innerY + innerH - btnH;
+        float bodyY = innerY + titleH + rowGap;
+        float bottomY = innerY + innerH - tabBarH;
         float bodyH = Mathf.Max(0f, bottomY - rowGap - bodyY);
 
-        float usableW = Mathf.Max(0f, innerW - colGap * 3f);
-        float colAW = Mathf.Round(usableW * InventorySlotLeftShare);
-        float colBW = Mathf.Round(usableW * InventoryPreviewShare);
-        float colCW = Mathf.Round(usableW * InventorySlotRightShare);
-        float colDW = Mathf.Max(0f, usableW - colAW - colBW - colCW);
+        float usableW = Mathf.Max(0f, innerW - sectionGap);
+        float leftW = Mathf.Round(usableW * InventoryPageWidthShare);
+        float rightW = Mathf.Max(0f, usableW - leftW);
+        float leftX = innerX;
+        float rightX = leftX + leftW + sectionGap;
 
-        float colAX = innerX;
-        float colBX = colAX + colAW + colGap;
-        float colCX = colBX + colBW + colGap;
-        float colDX = colCX + colCW + colGap;
+        var leftRect = new Rect(leftX, bodyY, leftW, bodyH);
+        var rightRect = new Rect(rightX, bodyY, rightW, bodyH);
 
         Vector2 mousePos = Event.current != null ? Event.current.mousePosition : new Vector2(-1f, -1f);
         GearItem hoveredItem = null;
         bool hoveredFromBackpack = false;
-        string hoveredStatTip = null;
+        string hoveredTextTip = null;
 
-        DrawInventoryLeftColumn(new Rect(colAX, bodyY, colAW, bodyH), gear, mousePos, ref hoveredItem);
-        DrawInventoryCenterColumn(new Rect(colBX, bodyY, colBW, bodyH), gear, mousePos, ref hoveredItem);
-        DrawInventoryRightColumn(new Rect(colCX, bodyY, colCW, bodyH), mousePos, ref hoveredStatTip);
-        DrawInventoryBackpackColumn(new Rect(colDX, bodyY, colDW, bodyH), gear, mousePos, ref hoveredItem, ref hoveredFromBackpack);
+        switch (inventoryPage)
+        {
+            case InventoryPage.Character:
+                DrawInventoryCharacterPage(leftRect, gear, mousePos, ref hoveredItem, ref hoveredTextTip);
+                break;
+            case InventoryPage.House:
+                DrawInventoryHousePage(leftRect);
+                break;
+            case InventoryPage.Clan:
+                DrawInventoryComingSoonPage(leftRect, "Aquí verás el clan al que pertenezcas");
+                break;
+            case InventoryPage.Mount:
+                DrawInventoryComingSoonPage(leftRect, "Aquí verás tu montura");
+                break;
+            case InventoryPage.Pet:
+                DrawInventoryComingSoonPage(leftRect, "Aquí verás tu mascota");
+                break;
+        }
 
-        DrawInventoryBottomBar(new Rect(innerX, bottomY, innerW, btnH), gear);
+        DrawInventoryBackpackColumn(rightRect, gear, mousePos, ref hoveredItem, ref hoveredFromBackpack);
+
+        DrawInventoryBottomBar(
+            new Rect(leftX, bottomY, leftW, tabBarH),
+            new Rect(rightX, bottomY, rightW, tabBarH));
 
         UiTheme.Corners(area);
 
         // Tooltips render last so they always stay on top of the window and corner accents.
         if (hoveredItem != null)
             DrawInventoryItemTooltip(hoveredItem, hoveredFromBackpack, gear, mousePos);
-        else if (!string.IsNullOrEmpty(hoveredStatTip))
-            DrawInventoryTextTooltip(hoveredStatTip, mousePos);
+        else if (!string.IsNullOrEmpty(hoveredTextTip))
+            DrawInventoryTextTooltip(hoveredTextTip, mousePos);
     }
 
-    void DrawInventoryLeftColumn(Rect rect, BossGear gear, Vector2 mousePos, ref GearItem hoveredItem)
+    void DrawInventoryCharacterPage(Rect rect, BossGear gear, Vector2 mousePos, ref GearItem hoveredItem, ref string hoveredTextTip)
     {
         float s = UiTheme.Scale;
-        float headerH = Mathf.Round(InventorySectionHeaderHeight * s);
-        float smallGap = Mathf.Round(InventorySmallGap * s);
         float rowGap = Mathf.Round(InventoryRowGap * s);
+        float smallGap = Mathf.Round(InventorySmallGap * s);
+        float colGap = Mathf.Round(InventoryColGap * s);
 
-        string header = inventoryCivilTab ? "Ropa civil" : "Armadura";
-        GUI.Label(new Rect(rect.x, rect.y, rect.width, headerH), header, inventoryBoxHeadingStyle);
+        float infoRowH = Mathf.Round(InventoryInfoRowHeight * s);
+        float infoPadV = Mathf.Round(InventoryInfoPadV * s);
+        float infoH = infoPadV * 2f + infoRowH * 3f;
+        var infoRect = new Rect(rect.x, rect.y, rect.width, infoH);
+        DrawInventoryInfoBlock(infoRect);
 
-        float listY = rect.y + headerH + smallGap;
-        float listH = Mathf.Max(0f, rect.height - headerH - smallGap);
-        int count = InventoryGearSlots.Length;
-        float maxSlotH = Mathf.Round(66f * s);
-        float slotH = Mathf.Min(maxSlotH, Mathf.Max(28f, Mathf.Floor((listH - rowGap * (count - 1)) / count)));
+        float statsH = Mathf.Round(InventoryStatsBoxHeight * s);
+        float statsY = rect.yMax - statsH;
+        var statsRect = new Rect(rect.x, statsY, rect.width, statsH);
+
+        float equipY = infoRect.yMax + rowGap;
+        float equipH = Mathf.Max(80f, statsY - rowGap - equipY);
+
+        float slotGap = Mathf.Round(InventorySlotGap * s);
+        int sideCount = InventoryGearSlots.Length;
+        float maxSideSlot = Mathf.Floor((equipH - slotGap * (sideCount - 1)) / sideCount);
+        float slotSize = Mathf.Clamp(Mathf.Round(InventorySlotSize * s), InventorySlotMinSize, Mathf.Max(InventorySlotMinSize, maxSideSlot));
 
         var items = inventoryCivilTab ? gear.Civil : gear.Armour;
         var clickKind = inventoryCivilTab ? InventoryClickKind.CivilSlot : InventoryClickKind.ArmourSlot;
-        for (int i = 0; i < count; i++)
+        for (int i = 0; i < sideCount; i++)
         {
             var slot = InventoryGearSlots[i];
-            var item = items[(int)slot];
-            var slotRect = new Rect(rect.x, listY + i * (slotH + rowGap), rect.width, slotH);
-            if (DrawEquippedSlotButton(slotRect, GearText.SlotName(slot), item, clickKind, (int)slot, mousePos, ref hoveredItem))
+            var slotRect = new Rect(rect.x, equipY + i * (slotSize + slotGap), slotSize, slotSize);
+            if (DrawEquippedSlotButton(slotRect, GearText.SlotName(slot), items[(int)slot], clickKind, (int)slot, mousePos, ref hoveredItem, ref hoveredTextTip))
                 TryUnequipSlot(slot, inventoryCivilTab);
         }
-    }
 
-    void DrawInventoryCenterColumn(Rect rect, BossGear gear, Vector2 mousePos, ref GearItem hoveredItem)
-    {
-        float s = UiTheme.Scale;
-        float rowGap = Mathf.Round(InventoryRowGap * s);
-        float smallGap = Mathf.Round(InventorySmallGap * s);
-        float handsH = Mathf.Round(InventoryHandsHeight * s);
-        float copperH = Mathf.Round(InventoryCopperHeight * s);
+        float rightSlotX = rect.xMax - slotSize;
+        for (int i = 0; i < InventoryAccessorySlotNames.Length; i++)
+        {
+            var accRect = new Rect(rightSlotX, equipY + i * (slotSize + slotGap), slotSize, slotSize);
+            DrawDisabledAccessorySlot(accRect, InventoryAccessorySlotNames[i], mousePos, ref hoveredTextTip);
+        }
 
-        // Keep preview height identical across Combate and Civil tabs so the 3D figure never jumps.
-        float belowPreviewH = handsH + rowGap + copperH + smallGap;
-        float previewH = Mathf.Max(80f, rect.height - belowPreviewH);
-        var previewRect = new Rect(rect.x, rect.y, rect.width, previewH);
-        InventoryPreviewDraw(previewRect);
+        float middleX = rect.x + slotSize + colGap;
+        float middleW = Mathf.Max(40f, rightSlotX - colGap - middleX);
+        float modeH = Mathf.Round(InventoryModeToggleHeight * s);
+        float weaponsY = equipY + equipH - slotSize;
+        float modeY = weaponsY - rowGap - modeH;
+        float previewH = Mathf.Max(60f, modeY - smallGap - equipY);
 
+        InventoryPreviewDraw(new Rect(middleX, equipY, middleW, previewH));
+
+        float modeW = Mathf.Min(middleW, Mathf.Round(InventoryModeToggleWidth * s));
+        float modeX = middleX + Mathf.Floor((middleW - modeW) * 0.5f);
+        DrawInventoryModeToggle(new Rect(modeX, modeY, modeW, modeH));
+
+        // Keep weapon row height reserved on Civil mode so the 3D figure never jumps between modes.
         if (!inventoryCivilTab)
         {
-            float handsY = previewRect.yMax + rowGap;
-            float handW = (rect.width - rowGap) * 0.5f;
-            var mainRect = new Rect(rect.x, handsY, handW, handsH);
-            var offRect = new Rect(rect.x + handW + rowGap, handsY, handW, handsH);
-            if (DrawEquippedSlotButton(mainRect, "Mano principal", gear.MainHand, InventoryClickKind.MainHand, 0, mousePos, ref hoveredItem))
+            float weaponsTotalW = slotSize * 2f + colGap;
+            float weaponsX = middleX + Mathf.Floor((middleW - weaponsTotalW) * 0.5f);
+            var mainRect = new Rect(weaponsX, weaponsY, slotSize, slotSize);
+            var offRect = new Rect(weaponsX + slotSize + colGap, weaponsY, slotSize, slotSize);
+            if (DrawEquippedSlotButton(mainRect, "Mano principal", gear.MainHand, InventoryClickKind.MainHand, 0, mousePos, ref hoveredItem, ref hoveredTextTip))
                 TryUnequipHand(false);
-            if (DrawEquippedSlotButton(offRect, "Mano secundaria", gear.OffHand, InventoryClickKind.OffHand, 1, mousePos, ref hoveredItem))
+            if (DrawEquippedSlotButton(offRect, "Mano secundaria", gear.OffHand, InventoryClickKind.OffHand, 1, mousePos, ref hoveredItem, ref hoveredTextTip))
                 TryUnequipHand(true);
         }
 
-        var copperRect = new Rect(rect.x, rect.yMax - copperH, rect.width, copperH);
-        GUI.Label(copperRect, $"Caja: {Currency.Format(guild.Copper)}", inventoryCopperStyle);
+        DrawInventoryStatsBox(statsRect, mousePos, ref hoveredTextTip);
     }
 
-    void DrawInventoryRightColumn(Rect rect, Vector2 mousePos, ref string hoveredStatTip)
+    void DrawInventoryInfoBlock(Rect rect)
     {
         float s = UiTheme.Scale;
-        float headerH = Mathf.Round(InventorySectionHeaderHeight * s);
-        float smallGap = Mathf.Round(InventorySmallGap * s);
-        float rowGap = Mathf.Round(InventoryRowGap * s);
+        float padH = Mathf.Round(InventoryInfoPadH * s);
+        float padV = Mathf.Round(InventoryInfoPadV * s);
+        float rowH = Mathf.Round(InventoryInfoRowHeight * s);
+        float colGap = Mathf.Round(InventoryColGap * s);
+        float leftLabelW = Mathf.Round(InventoryInfoLeftLabelWidth * s);
+        float rightLabelW = Mathf.Round(InventoryInfoRightLabelWidth * s);
 
-        string header = inventoryCivilTab ? "Adornos" : "Accesorios";
-        GUI.Label(new Rect(rect.x, rect.y, rect.width, headerH), header, inventoryBoxHeadingStyle);
+        GUI.Box(rect, GUIContent.none, UiTheme.Window);
 
-        int slotCount = InventoryAccessorySlotNames.Length;
-        float rightSlotH = Mathf.Round(InventoryRightSlotHeight * s);
-        float topAreaH = slotCount * rightSlotH + (slotCount - 1) * smallGap;
-        float maxTopAreaH = Mathf.Max(60f, rect.height * 0.45f);
-        if (topAreaH > maxTopAreaH)
+        float x = rect.x + padH;
+        float y = rect.y + padV;
+        float w = Mathf.Max(0f, rect.width - padH * 2f);
+        float colW = Mathf.Max(0f, (w - colGap) * 0.5f);
+        float rightX = x + colW + colGap;
+
+        DrawInventoryInfoField(new Rect(x, y, colW, rowH), leftLabelW, "Nombre", InventoryInfoValue(InventoryInfoField.Name));
+        DrawInventoryInfoField(new Rect(rightX, y, colW, rowH), rightLabelW, "Apodo", InventoryInfoValue(InventoryInfoField.Nickname));
+
+        y += rowH;
+        DrawInventoryInfoField(new Rect(x, y, colW, rowH), leftLabelW, "Rango", InventoryInfoValue(InventoryInfoField.Rank));
+        DrawInventoryInfoField(new Rect(rightX, y, colW, rowH), rightLabelW, "Ciudad", InventoryInfoValue(InventoryInfoField.City));
+
+        y += rowH;
+        DrawInventoryInfoField(new Rect(x, y, w, rowH), leftLabelW, "Nivel y clase", InventoryInfoValue(InventoryInfoField.LevelAndClass));
+    }
+
+    void DrawInventoryInfoField(Rect rect, float labelWidth, string label, string value)
+    {
+        float lw = Mathf.Min(labelWidth, rect.width * 0.55f);
+        GUI.Label(new Rect(rect.x, rect.y, lw, rect.height), label, inventoryInfoLabelStyle);
+
+        var valRect = new Rect(rect.x + lw, rect.y, Mathf.Max(0f, rect.width - lw), rect.height);
+        var prev = GUI.contentColor;
+        if (string.IsNullOrEmpty(value))
         {
-            rightSlotH = Mathf.Max(22f, Mathf.Floor((maxTopAreaH - (slotCount - 1) * smallGap) / slotCount));
-            topAreaH = slotCount * rightSlotH + (slotCount - 1) * smallGap;
-        }
-
-        float slotsY = rect.y + headerH + smallGap;
-        if (inventoryCivilTab)
-        {
-            var noteBox = new Rect(rect.x, slotsY, rect.width, topAreaH);
-            GUI.Box(noteBox, GUIContent.none, UiTheme.Window);
-            GUI.Label(noteBox, "Sin adornos de pelo todavía", inventoryDimNoteStyle);
+            GUI.contentColor = InventoryDimColor;
+            GUI.Label(valRect, "\u2014", inventoryInfoValueStyle);
         }
         else
         {
-            bool prevEnabled = GUI.enabled;
-            GUI.enabled = false;
-            float pad = Mathf.Round(5f * s);
-            float labelH = Mathf.Round(14f * s);
-            var prevColor = GUI.contentColor;
-            for (int i = 0; i < slotCount; i++)
-            {
-                var r = new Rect(rect.x, slotsY + i * (rightSlotH + smallGap), rect.width, rightSlotH);
-                GUI.Button(r, GUIContent.none, UiTheme.ButtonOff);
-                float textW = Mathf.Max(0f, r.width - pad * 2f);
-                GUI.contentColor = UiTheme.TextColor;
-                GUI.Label(new Rect(r.x + pad, r.y + 3f, textW, labelH), InventoryAccessorySlotNames[i], inventorySlotLabelStyle);
-                GUI.contentColor = InventoryDimColor;
-                GUI.Label(new Rect(r.x + pad, r.y + 3f + labelH, textW, Mathf.Max(0f, r.height - labelH - 5f)), "sin objetos aún", inventorySlotLabelStyle);
-            }
-            GUI.contentColor = prevColor;
-            GUI.enabled = prevEnabled;
+            GUI.contentColor = UiTheme.TextColor;
+            GUI.Label(valRect, value, inventoryInfoValueStyle);
         }
-
-        float statsY = slotsY + topAreaH + rowGap;
-        float statsH = Mathf.Max(0f, rect.yMax - statsY);
-        DrawInventoryStatsBox(new Rect(rect.x, statsY, rect.width, statsH), mousePos, ref hoveredStatTip);
+        GUI.contentColor = prev;
     }
 
-    void DrawInventoryStatsBox(Rect rect, Vector2 mousePos, ref string hoveredStatTip)
+    void DrawInventoryModeToggle(Rect rect)
+    {
+        float gap = Mathf.Round(InventorySmallGap * UiTheme.Scale);
+        float btnW = Mathf.Max(1f, (rect.width - gap) * 0.5f);
+        var prev = GUI.contentColor;
+        for (int i = 0; i < InventoryModeNames.Length; i++)
+        {
+            bool isCivil = i == 1;
+            GUI.contentColor = isCivil == inventoryCivilTab ? UiTheme.AccentColor : Color.white;
+            var btnRect = new Rect(rect.x + i * (btnW + gap), rect.y, btnW, rect.height);
+            if (GUI.Button(btnRect, InventoryModeNames[i], inventoryModeButtonStyle) && inventoryCivilTab != isCivil)
+            {
+                inventoryCivilTab = isCivil;
+                inventoryPreviewDirty = true;
+            }
+        }
+        GUI.contentColor = prev;
+    }
+
+    void DrawDisabledAccessorySlot(Rect rect, string slotName, Vector2 mousePos, ref string hoveredTextTip)
+    {
+        bool prevEnabled = GUI.enabled;
+        GUI.enabled = false;
+        GUI.Button(rect, GUIContent.none, UiTheme.ButtonOff);
+        GUI.Label(rect, slotName, inventoryEmptySlotStyle);
+        GUI.enabled = prevEnabled;
+
+        if (rect.Contains(mousePos))
+            hoveredTextTip = $"{slotName}: sin objetos aún";
+    }
+
+    void DrawInventoryComingSoonPage(Rect rect, string description)
     {
         float s = UiTheme.Scale;
-        float boxPadH = Mathf.Round(8f * s);
-        float boxPadV = Mathf.Round(6f * s);
+        float pad = Mathf.Round(InventoryInfoPadH * 2f * s);
+        float headingH = Mathf.Round(InventoryPlaceholderHeadingHeight * s);
+        float descH = Mathf.Round(InventoryPlaceholderDescHeight * s);
+        float gap = Mathf.Round(InventoryRowGap * s);
+
+        GUI.Box(rect, GUIContent.none, UiTheme.Window);
+
+        float totalH = headingH + gap + descH;
+        float startY = rect.y + Mathf.Floor((rect.height - totalH) * 0.5f);
+        float innerW = Mathf.Max(0f, rect.width - pad * 2f);
+
+        var prev = GUI.contentColor;
+        GUI.contentColor = InventoryDimColor;
+        GUI.Label(new Rect(rect.x + pad, startY, innerW, headingH), "Próximamente", inventoryCenteredHeadingStyle);
+        GUI.contentColor = prev;
+
+        GUI.Label(new Rect(rect.x + pad, startY + headingH + gap, innerW, descH), description, inventoryDimNoteStyle);
+    }
+
+    void DrawInventoryStatsBox(Rect rect, Vector2 mousePos, ref string hoveredTextTip)
+    {
+        float s = UiTheme.Scale;
+        float boxPadH = Mathf.Round(InventoryStatsPadH * s);
+        float boxPadV = Mathf.Round(InventoryStatsPadV * s);
         float headerH = Mathf.Round(InventorySectionHeaderHeight * s);
-        float smallGap = Mathf.Round(InventorySmallGap * s);
+        float colGap = Mathf.Round(InventoryColGap * s);
 
         GUI.Box(rect, GUIContent.none, UiTheme.Window);
 
@@ -505,31 +677,55 @@ public partial class GuildBootstrap
         float bottom = rect.yMax - boxPadV;
 
         GUI.Label(new Rect(x, y, w, headerH), "Estadísticas", inventoryBoxHeadingStyle);
-        y += headerH + smallGap;
+        y += headerH + Mathf.Round(InventoryStatsHeaderGap * s);
 
-        int totalRows = 2 + AllHiddenStats.Length;
-        float availH = Mathf.Max(0f, bottom - y - smallGap);
-        float rowH = Mathf.Min(Mathf.Round(InventoryStatRowHeight * s), Mathf.Max(15f, Mathf.Floor(availH / Mathf.Max(1, totalRows))));
+        const int rowsPerColumn = 4;
+        float availH = Mathf.Max(0f, bottom - y);
+        float rowH = Mathf.Min(Mathf.Round(InventoryStatRowHeight * s), Mathf.Max(14f, Mathf.Floor(availH / rowsPerColumn)));
+
+        float colW = Mathf.Max(0f, (w - colGap) * 0.5f);
+        float leftX = x;
+        float rightX = x + colW + colGap;
 
         var gear = guild.PlayerGear;
         string mainText = gear.MainHand?.Weapon != null ? gear.MainHand.Weapon.Damage.ToString() : "-";
         string offText = gear.OffHand?.Weapon != null ? gear.OffHand.Weapon.Damage.ToString() : "-";
 
-        DrawStatRow(new Rect(x, y, w, rowH), "Daño principal", mainText);
-        y += rowH;
-        DrawStatRow(new Rect(x, y, w, rowH), "Daño secundario", offText);
-        y += rowH + smallGap;
+        // Left column: damage rows and defences.
+        float ly = y;
+        DrawStatRow(new Rect(leftX, ly, colW, rowH), "Daño principal", mainText);
+        ly += rowH;
+        DrawStatRow(new Rect(leftX, ly, colW, rowH), "Daño secundario", offText);
+        ly += rowH;
+        DrawHiddenStatRow(new Rect(leftX, ly, colW, rowH), HiddenStat.PhysicalDefence, mousePos, ref hoveredTextTip);
+        ly += rowH;
+        DrawHiddenStatRow(new Rect(leftX, ly, colW, rowH), HiddenStat.MagicalDefence, mousePos, ref hoveredTextTip);
 
+        // Right column: speed stats and guild copper.
+        float ry = y;
         for (int i = 0; i < AllHiddenStats.Length; i++)
         {
-            if (y + rowH > bottom + 1f) break;
             var stat = AllHiddenStats[i];
-            var rowRect = new Rect(x, y, w, rowH);
-            DrawStatRow(rowRect, HiddenStatText.Name(stat), HiddenStatText.Total(inventoryStats, stat));
-            if (rowRect.Contains(mousePos))
-                hoveredStatTip = HiddenStatText.Tip(inventoryStats, stat);
-            y += rowH;
+            if (stat == HiddenStat.PhysicalDefence || stat == HiddenStat.MagicalDefence) continue;
+            if (ry + rowH > bottom + 1f) break;
+            DrawHiddenStatRow(new Rect(rightX, ry, colW, rowH), stat, mousePos, ref hoveredTextTip);
+            ry += rowH;
         }
+
+        if (ry + rowH <= bottom + 1f)
+        {
+            var prev = GUI.contentColor;
+            GUI.contentColor = UiTheme.AccentColor;
+            DrawStatRow(new Rect(rightX, ry, colW, rowH), "Caja", Currency.Format(guild.Copper));
+            GUI.contentColor = prev;
+        }
+    }
+
+    void DrawHiddenStatRow(Rect rect, HiddenStat stat, Vector2 mousePos, ref string hoveredTextTip)
+    {
+        DrawStatRow(rect, HiddenStatText.Name(stat), HiddenStatText.Total(inventoryStats, stat));
+        if (rect.Contains(mousePos))
+            hoveredTextTip = HiddenStatText.Tip(inventoryStats, stat);
     }
 
     void DrawStatRow(Rect rect, string label, string value)
@@ -546,17 +742,18 @@ public partial class GuildBootstrap
         float headerH = Mathf.Round(InventorySectionHeaderHeight * s);
         float smallGap = Mathf.Round(InventorySmallGap * s);
         float rowGap = Mathf.Round(InventoryRowGap * s);
+        float cellGap = Mathf.Round(InventoryBackpackCellGap * s);
+        float maxCell = Mathf.Round(InventoryBackpackMaxCellSize * s);
 
         int used = BossGear.BackpackSize - gear.FreeCells;
         GUI.Label(new Rect(rect.x, rect.y, rect.width, headerH), $"Mochila ({used}/{BossGear.BackpackSize})", inventoryBoxHeadingStyle);
 
         float gridY = rect.y + headerH + smallGap;
-        float cellGap = smallGap;
         int cols = BossGear.BackpackColumns;
         int rows = BossGear.BackpackRows;
         float cellByW = Mathf.Floor((rect.width - cellGap * (cols - 1)) / cols);
-        float cellByH = Mathf.Floor(((rect.height - headerH - smallGap) * 0.65f - cellGap * (rows - 1)) / rows);
-        float cellSize = Mathf.Max(24f, Mathf.Min(cellByW, cellByH));
+        float cellByH = Mathf.Floor(((rect.height - headerH - smallGap) * InventoryBackpackGridHeightShare - cellGap * (rows - 1)) / rows);
+        float cellSize = Mathf.Max(InventoryBackpackMinCellSize, Mathf.Min(maxCell, Mathf.Min(cellByW, cellByH)));
         float gridW = cellSize * cols + cellGap * (cols - 1);
         float gridX = rect.x + Mathf.Floor((rect.width - gridW) * 0.5f);
 
@@ -570,18 +767,48 @@ public partial class GuildBootstrap
             }
         }
 
-        float infoY = gridY + rows * cellSize + (rows - 1) * cellGap + rowGap;
-        float infoH = Mathf.Max(0f, rect.yMax - infoY);
-        if (infoH <= 0f) return;
+        float y = gridY + rows * cellSize + (rows - 1) * cellGap + rowGap;
+        if (y >= rect.yMax) return;
+
+        bool canStore = selectedBackpackIndex >= 0 && selectedBackpackIndex < BossGear.BackpackSize
+            && gear.Backpack[selectedBackpackIndex] != null
+            && gear.Backpack[selectedBackpackIndex].Kind == GearKind.Weapon
+            && gear.Backpack[selectedBackpackIndex].Weapon != null
+            && (AtStorage || AtShopCounter)
+            && guild.Storage.Count < Guild.WeaponStorageCapacity;
+
+        if (canStore)
+        {
+            float btnH = Mathf.Round(BossButtonHeight * s);
+            if (y + btnH <= rect.yMax)
+            {
+                if (GUI.Button(new Rect(rect.x, y, rect.width, btnH), "Guardar en almacén", UiTheme.Button))
+                    MoveSelectedWeaponToStorage();
+                y += btnH + smallGap;
+            }
+        }
+
+        if (Time.unscaledTime < inventoryErrorUntil && !string.IsNullOrEmpty(inventoryErrorText))
+        {
+            float errH = Mathf.Round(InventoryErrorLineHeight * s);
+            if (y + errH <= rect.yMax)
+            {
+                GUI.Label(new Rect(rect.x, y, rect.width, errH), inventoryErrorText, inventoryErrorStyle);
+                y += errH + smallGap;
+            }
+        }
+
+        float remainingH = rect.yMax - y;
+        if (remainingH <= 0f) return;
 
         var hintStyle = UiTheme.WindowSmall;
         string controlsText = "Clic izq.: seleccionar · Clic der. o doble clic: equipar / quitar\nShift + clic der.: mano secundaria";
-        float hintH = Mathf.Min(infoH, hintStyle.CalcHeight(new GUIContent(controlsText), rect.width) + 2f);
-        GUI.Label(new Rect(rect.x, infoY, rect.width, hintH), controlsText, hintStyle);
+        float hintH = Mathf.Min(remainingH, hintStyle.CalcHeight(new GUIContent(controlsText), rect.width) + 2f);
+        GUI.Label(new Rect(rect.x, y, rect.width, hintH), controlsText, hintStyle);
 
-        float selY = infoY + hintH + rowGap;
+        float selY = y + hintH + rowGap;
         float selH = rect.yMax - selY;
-        if (selectedBackpackIndex >= 0 && selH >= Mathf.Round(48f * s))
+        if (selectedBackpackIndex >= 0 && selH >= Mathf.Round(InventoryBackpackMinSummaryHeight * s))
         {
             var sel = gear.Backpack[selectedBackpackIndex];
             if (sel != null) DrawSelectedBackpackSummary(new Rect(rect.x, selY, rect.width, selH), sel);
@@ -591,8 +818,8 @@ public partial class GuildBootstrap
     void DrawSelectedBackpackSummary(Rect rect, GearItem item)
     {
         float s = UiTheme.Scale;
-        float padH = Mathf.Round(8f * s);
-        float padV = Mathf.Round(6f * s);
+        float padH = Mathf.Round(InventoryStatsPadH * s);
+        float padV = Mathf.Round(InventoryStatsPadV * s);
         GUI.Box(rect, GUIContent.none, UiTheme.Window);
 
         float x = rect.x + padH;
@@ -625,7 +852,7 @@ public partial class GuildBootstrap
         GUI.contentColor = prev;
     }
 
-    bool DrawEquippedSlotButton(Rect rect, string slotLabel, GearItem item, InventoryClickKind clickKind, int clickIndex, Vector2 mousePos, ref GearItem hoveredItem)
+    bool DrawEquippedSlotButton(Rect rect, string slotLabel, GearItem item, InventoryClickKind clickKind, int clickIndex, Vector2 mousePos, ref GearItem hoveredItem, ref string hoveredTextTip)
     {
         bool unequip = false;
         var evt = Event.current;
@@ -641,27 +868,18 @@ public partial class GuildBootstrap
                 unequip = true;
         }
 
-        float pad = Mathf.Round(5f * UiTheme.Scale);
-        float labelH = Mathf.Round(14f * UiTheme.Scale);
-        var prev = GUI.contentColor;
-
-        GUI.contentColor = InventoryDimColor;
-        GUI.Label(new Rect(rect.x + pad, rect.y + 3f, Mathf.Max(0f, rect.width - pad * 2f), labelH), slotLabel, inventorySlotLabelStyle);
-
-        var itemRect = new Rect(rect.x + pad, rect.y + 3f + labelH, Mathf.Max(0f, rect.width - pad * 2f), Mathf.Max(0f, rect.height - labelH - 6f));
         if (item != null)
         {
-            GUI.contentColor = GearText.RarityColor(item);
-            GUI.Label(itemRect, GearText.Name(item), inventorySlotItemStyle);
+            DrawItemTile(rect, item);
             if (rect.Contains(mousePos))
                 hoveredItem = item;
         }
         else
         {
-            GUI.contentColor = InventoryDimColor;
-            GUI.Label(itemRect, "vacío", inventorySlotItemStyle);
+            GUI.Label(rect, slotLabel, inventoryEmptySlotStyle);
+            if (rect.Contains(mousePos))
+                hoveredTextTip = $"{slotLabel} (vacío)";
         }
-        GUI.contentColor = prev;
 
         return unequip;
     }
@@ -694,21 +912,7 @@ public partial class GuildBootstrap
         var current = guild.PlayerGear.Backpack[index];
         if (current != null)
         {
-            var rarityColor = GearText.RarityColor(current);
-            float barH = Mathf.Round(InventoryCellBarHeight * UiTheme.Scale);
-            DrawSolidRect(new Rect(rect.x + 2f, rect.y + 2f, Mathf.Max(0f, rect.width - 4f), barH), rarityColor);
-
-            var prev = GUI.contentColor;
-            GUI.contentColor = rarityColor;
-            if (current.Kind != GearKind.Garment)
-            {
-                string letter = RarityLetter(current.Rarity);
-                GUI.Label(new Rect(rect.x, rect.y + barH, rect.width, Mathf.Round(14f * UiTheme.Scale)), letter, inventoryCellRarityStyle);
-            }
-            GUI.Label(new Rect(rect.x, rect.y + barH + 2f, rect.width, Mathf.Max(0f, rect.height - barH - 4f)),
-                CellAbbreviation(current), inventoryCellLabelStyle);
-            GUI.contentColor = prev;
-
+            DrawItemTile(rect, current);
             if (rect.Contains(mousePos))
             {
                 hoveredItem = current;
@@ -720,45 +924,79 @@ public partial class GuildBootstrap
             DrawRectOutline(rect, UiTheme.AccentColor, Mathf.Round(InventorySelectionBorder * UiTheme.Scale));
     }
 
-    void DrawInventoryBottomBar(Rect rect, BossGear gear)
+    void DrawItemTile(Rect cellRect, GearItem item)
     {
         float s = UiTheme.Scale;
-        float closeW = Mathf.Round(BossCloseButtonWidth * s);
-        float storeW = Mathf.Round(InventoryStoreButtonWidth * s);
-        float gap = Mathf.Round(8f * s);
+        float pad = Mathf.Round(InventoryIconPadding * s);
+        var iconRect = new Rect(
+            cellRect.x + pad,
+            cellRect.y + pad,
+            Mathf.Max(0f, cellRect.width - pad * 2f),
+            Mathf.Max(0f, cellRect.height - pad * 2f));
 
-        float hintRight = DrawInventoryCloseKeyHint(rect);
+        Color rarityColor = GearText.RarityColor(item);
+        GearIcons.Draw(iconRect, item, rarityColor);
 
-        var closeRect = new Rect(rect.xMax - closeW, rect.y, closeW, rect.height);
-        if (GUI.Button(closeRect, "Cerrar", UiTheme.Button))
-            CloseInventoryMenu();
+        float borderInset = Mathf.Max(1f, Mathf.Round(InventoryCellBorderInset * s));
+        var prev = GUI.contentColor;
+        GUI.contentColor = rarityColor;
 
-        float rightEdge = closeRect.x - gap;
-        bool canStore = selectedBackpackIndex >= 0 && selectedBackpackIndex < BossGear.BackpackSize
-            && gear.Backpack[selectedBackpackIndex] != null
-            && gear.Backpack[selectedBackpackIndex].Kind == GearKind.Weapon
-            && gear.Backpack[selectedBackpackIndex].Weapon != null
-            && (AtStorage || AtShopCounter)
-            && guild.Storage.Count < Guild.WeaponStorageCapacity;
-
-        if (canStore)
+        if (item.Kind != GearKind.Garment)
         {
-            var storeRect = new Rect(rightEdge - storeW, rect.y, storeW, rect.height);
-            if (GUI.Button(storeRect, "Guardar en almacén", UiTheme.Button))
-                MoveSelectedWeaponToStorage();
-            rightEdge = storeRect.x - gap;
+            GUI.Label(
+                new Rect(iconRect.x + borderInset, iconRect.y + borderInset, Mathf.Max(0f, iconRect.width - borderInset * 2f), Mathf.Round(13f * s)),
+                RarityLetter(item.Rarity),
+                inventoryCellRarityStyle);
         }
 
-        if (Time.unscaledTime < inventoryErrorUntil && !string.IsNullOrEmpty(inventoryErrorText))
-        {
-            float errX = hintRight + gap * 2f;
-            float errW = Mathf.Max(0f, rightEdge - errX);
-            if (errW > 40f)
-                GUI.Label(new Rect(errX, rect.y, errW, rect.height), inventoryErrorText, inventoryErrorStyle);
-        }
+        float stripH = Mathf.Min(Mathf.Round(InventoryCellStripHeight * s), Mathf.Max(0f, iconRect.height - borderInset * 2f));
+        var stripRect = new Rect(
+            iconRect.x + borderInset,
+            iconRect.yMax - borderInset - stripH,
+            Mathf.Max(0f, iconRect.width - borderInset * 2f),
+            stripH);
+        DrawSolidRect(stripRect, InventoryCellStripColor);
+        GUI.Label(stripRect, CellAbbreviation(item), inventoryCellLabelStyle);
+
+        GUI.contentColor = prev;
     }
 
-    float DrawInventoryCloseKeyHint(Rect barRect)
+    void DrawInventoryBottomBar(Rect tabsRect, Rect rightBarRect)
+    {
+        float s = UiTheme.Scale;
+        float tabGap = Mathf.Round(InventorySmallGap * s);
+        int tabCount = InventoryPageLabels.Length;
+        float tabW = tabCount > 0 ? Mathf.Max(1f, (tabsRect.width - tabGap * (tabCount - 1)) / tabCount) : 0f;
+
+        var prev = GUI.contentColor;
+        for (int i = 0; i < tabCount; i++)
+        {
+            var page = (InventoryPage)i;
+            bool selected = page == inventoryPage;
+            bool placeholder = IsPlaceholderInventoryPage(page);
+            if (placeholder)
+                GUI.contentColor = selected ? InventoryPlaceholderActiveTabColor : InventoryDimColor;
+            else
+                GUI.contentColor = selected ? UiTheme.AccentColor : Color.white;
+
+            var r = new Rect(tabsRect.x + i * (tabW + tabGap), tabsRect.y, tabW, tabsRect.height);
+            if (GUI.Button(r, InventoryPageLabels[i], inventoryTabButtonStyle) && inventoryPage != page)
+            {
+                inventoryPage = page;
+                SyncInventoryCameras();
+            }
+        }
+        GUI.contentColor = prev;
+
+        DrawInventoryCloseKeyHint(rightBarRect);
+
+        float closeW = Mathf.Round(BossCloseButtonWidth * s);
+        var closeRect = new Rect(rightBarRect.xMax - closeW, rightBarRect.y, closeW, rightBarRect.height);
+        if (GUI.Button(closeRect, "Cerrar", UiTheme.Button))
+            CloseInventoryMenu();
+    }
+
+    void DrawInventoryCloseKeyHint(Rect barRect)
     {
         float s = UiTheme.Scale;
         float minKeyW = Mathf.Round(22f * s);
@@ -791,7 +1029,6 @@ public partial class GuildBootstrap
         GUI.Label(new Rect(x, y, escW, rowH), escContent, UiTheme.KeyCap);
         x += escW + gap;
         GUI.Label(new Rect(x, y, closeW, rowH), closeContent, UiTheme.WindowSmall);
-        return x + closeW;
     }
 
     void DrawInventoryItemTooltip(GearItem item, bool compareAgainstEquipped, BossGear gear, Vector2 mousePos)
@@ -801,6 +1038,9 @@ public partial class GuildBootstrap
         float tipW = Mathf.Min(Mathf.Round(InventoryTooltipWidth * s), Screen.width - 16f);
         float textW = Mathf.Max(40f, tipW - pad * 2f);
         float lineGap = Mathf.Round(3f * s);
+        float iconSize = Mathf.Round(InventoryTooltipIconSize * s);
+        float iconGap = Mathf.Round(InventoryTooltipIconGap * s);
+        float headerTextW = Mathf.Max(40f, textW - iconSize - iconGap);
 
         string name = GearText.Name(item);
         string typeLine = GearText.TypeLine(item);
@@ -813,14 +1053,14 @@ public partial class GuildBootstrap
         if (compareAgainstEquipped)
             TryBuildComparison(item, gear, out compareLine, out compareColor);
 
-        float nameH = inventoryTipTitleStyle.CalcHeight(new GUIContent(name), textW);
-        float totalH = pad * 2f + nameH;
-        float typeH = 0f;
-        if (!string.IsNullOrEmpty(typeLine))
-        {
-            typeH = inventoryTipBodyStyle.CalcHeight(new GUIContent(typeLine), textW);
-            totalH += lineGap + typeH;
-        }
+        float nameH = inventoryTipTitleStyle.CalcHeight(new GUIContent(name), headerTextW);
+        float typeH = !string.IsNullOrEmpty(typeLine)
+            ? inventoryTipBodyStyle.CalcHeight(new GUIContent(typeLine), headerTextW)
+            : 0f;
+        float headerTextH = nameH + (typeH > 0f ? lineGap + typeH : 0f);
+        float headerH = Mathf.Max(iconSize, headerTextH);
+
+        float totalH = pad * 2f + headerH;
         var statHeights = new float[statLines.Count];
         for (int i = 0; i < statLines.Count; i++)
         {
@@ -839,19 +1079,35 @@ public partial class GuildBootstrap
 
         float x = tipRect.x + pad;
         float y = tipRect.y + pad;
+        var rarityColor = GearText.RarityColor(item);
         var prev = GUI.contentColor;
 
-        GUI.contentColor = GearText.RarityColor(item);
-        GUI.Label(new Rect(x, y, textW, nameH), name, inventoryTipTitleStyle);
-        y += nameH;
+        var iconRect = new Rect(x, y, iconSize, iconSize);
+        GearIcons.Draw(iconRect, item, rarityColor);
+        if (item.Kind != GearKind.Garment)
+        {
+            float borderInset = Mathf.Max(1f, Mathf.Round(InventoryCellBorderInset * s));
+            GUI.contentColor = rarityColor;
+            GUI.Label(
+                new Rect(iconRect.x + borderInset, iconRect.y + borderInset, Mathf.Max(0f, iconRect.width - borderInset * 2f), Mathf.Round(13f * s)),
+                RarityLetter(item.Rarity),
+                inventoryCellRarityStyle);
+        }
+
+        float headerTextX = x + iconSize + iconGap;
+        float hy = y;
+        GUI.contentColor = rarityColor;
+        GUI.Label(new Rect(headerTextX, hy, headerTextW, nameH), name, inventoryTipTitleStyle);
+        hy += nameH;
 
         if (!string.IsNullOrEmpty(typeLine))
         {
-            y += lineGap;
+            hy += lineGap;
             GUI.contentColor = InventoryDimColor;
-            GUI.Label(new Rect(x, y, textW, typeH), typeLine, inventoryTipBodyStyle);
-            y += typeH;
+            GUI.Label(new Rect(headerTextX, hy, headerTextW, typeH), typeLine, inventoryTipBodyStyle);
         }
+
+        y += headerH;
 
         GUI.contentColor = UiTheme.TextColor;
         for (int i = 0; i < statLines.Count; i++)

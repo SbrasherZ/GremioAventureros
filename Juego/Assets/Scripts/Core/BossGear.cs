@@ -6,13 +6,14 @@ namespace AdventurersGuild.Core
     public enum GearSlot { Head, Chest, Hands, Legs, Feet }
 
     // Saved by number: only append.
-    public enum GearKind { Weapon, Armour, Garment }
+    public enum GearKind { Weapon, Armour, Garment, Resource }
 
     // Balance constants for personal equipment pieces and the Boss's starter kit.
     public static class GearTuning
     {
         public const int SlotCount = 5;
         public const int StarterWeaponSeed = 42; // SwordShape length 0.613 < 0.75: ShortSword
+        public const int StackMax = 99; // units of one resource per backpack cell
 
         // Slot shares of a complete armour set's defence; they sum to 1.
         public const float HeadShare = 0.20f;
@@ -42,6 +43,8 @@ namespace AdventurersGuild.Core
         public Rarity Rarity { get; }
         public int Seed { get; }
         public int Style { get; }
+        public string ResourceId { get; } // Kind Resource: the narrative resource id
+        public int Count { get; }         // Kind Resource: units in this stack (1 for everything else)
 
         // Armour rarity maps to metal tier 1..DefenceTuning.MaxTier (Common = iron = 1 .. Mythic = adamantite = 6).
         public int Tier => Kind == GearKind.Armour ? Math.Clamp((int)Rarity + 1, 1, DefenceTuning.MaxTier) : 0;
@@ -54,7 +57,7 @@ namespace AdventurersGuild.Core
             ? DefenceRules.Defence(Weight, Tier, true) * GearTuning.SlotShare(Slot)
             : 0f;
 
-        GearItem(GearKind kind, Weapon weapon, GearSlot slot, Armour weight, Rarity rarity, int seed, int style)
+        GearItem(GearKind kind, Weapon weapon, GearSlot slot, Armour weight, Rarity rarity, int seed, int style, string resourceId = null, int count = 1)
         {
             Kind = kind;
             Weapon = weapon;
@@ -63,6 +66,8 @@ namespace AdventurersGuild.Core
             Rarity = rarity;
             Seed = seed;
             Style = style;
+            ResourceId = resourceId;
+            Count = count;
         }
 
         public static GearItem OfWeapon(Weapon weapon)
@@ -77,6 +82,14 @@ namespace AdventurersGuild.Core
             if (!Enum.IsDefined(typeof(Armour), weight)) throw new ArgumentOutOfRangeException(nameof(weight));
             if (!Enum.IsDefined(typeof(Rarity), rarity)) throw new ArgumentOutOfRangeException(nameof(rarity));
             return new GearItem(GearKind.Armour, null, slot, weight, rarity, seed, 0);
+        }
+
+        // A stack of one resource; its rarity (colour) is the resource's own, set by the caller.
+        public static GearItem OfResource(string resourceId, int count, Rarity rarity = Rarity.Common)
+        {
+            if (string.IsNullOrEmpty(resourceId)) throw new ArgumentException("A resource stack needs its id", nameof(resourceId));
+            if (count < 1 || count > GearTuning.StackMax) throw new ArgumentOutOfRangeException(nameof(count));
+            return new GearItem(GearKind.Resource, null, default, default, rarity, 0, 0, resourceId, count);
         }
 
         public static GearItem OfGarment(GearSlot slot, int style, int seed)
@@ -133,9 +146,54 @@ namespace AdventurersGuild.Core
             }
         }
 
+        // Units of this resource that still fit: the room left in its stacks plus the free cells.
+        public int RoomFor(string resourceId)
+        {
+            int room = FreeCells * GearTuning.StackMax;
+            for (int i = 0; i < Backpack.Length; i++)
+                if (Backpack[i] != null && Backpack[i].Kind == GearKind.Resource && Backpack[i].ResourceId == resourceId)
+                    room += GearTuning.StackMax - Backpack[i].Count;
+            return room;
+        }
+
+        // Adds as many units as fit (filling its stacks first, then free cells) and returns how many went in.
+        public int AddResource(string resourceId, int count, Rarity rarity = Rarity.Common)
+        {
+            if (string.IsNullOrEmpty(resourceId) || count < 1) return 0;
+            int left = count;
+            for (int i = 0; i < Backpack.Length && left > 0; i++)
+            {
+                var cell = Backpack[i];
+                if (cell == null || cell.Kind != GearKind.Resource || cell.ResourceId != resourceId || cell.Count >= GearTuning.StackMax) continue;
+                int add = Math.Min(left, GearTuning.StackMax - cell.Count);
+                Backpack[i] = GearItem.OfResource(resourceId, cell.Count + add, cell.Rarity);
+                left -= add;
+            }
+            for (int i = 0; i < Backpack.Length && left > 0; i++)
+            {
+                if (Backpack[i] != null) continue;
+                int add = Math.Min(left, GearTuning.StackMax);
+                Backpack[i] = GearItem.OfResource(resourceId, add, rarity);
+                left -= add;
+            }
+            return count - left;
+        }
+
+        // Takes units out of the stack in a cell (all of them empties the cell); false if it is not a resource or has fewer.
+        public bool RemoveResource(int backpackIndex, int count)
+        {
+            if (backpackIndex < 0 || backpackIndex >= Backpack.Length || count < 1) return false;
+            var cell = Backpack[backpackIndex];
+            if (cell == null || cell.Kind != GearKind.Resource || cell.Count < count) return false;
+            Backpack[backpackIndex] = cell.Count == count ? null : GearItem.OfResource(cell.ResourceId, cell.Count - count, cell.Rarity);
+            return true;
+        }
+
         public bool TryAddToBackpack(GearItem item)
         {
             if (item == null) return false;
+            if (item.Kind == GearKind.Resource)
+                return RoomFor(item.ResourceId) >= item.Count && AddResource(item.ResourceId, item.Count, item.Rarity) == item.Count;
             for (int i = 0; i < Backpack.Length; i++)
             {
                 if (Backpack[i] != null) continue;

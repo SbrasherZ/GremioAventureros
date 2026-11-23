@@ -19,8 +19,8 @@ namespace AdventurersGuild.Core.Tests
         {
             if (expected == null) { Assert.IsNull(actual); return; }
             Assert.IsNotNull(actual);
-            Assert.AreEqual((expected.Kind, expected.Slot, expected.Weight, expected.Rarity, expected.Seed, expected.Style),
-                (actual.Kind, actual.Slot, actual.Weight, actual.Rarity, actual.Seed, actual.Style));
+            Assert.AreEqual((expected.Kind, expected.Slot, expected.Weight, expected.Rarity, expected.Seed, expected.Style, expected.ResourceId, expected.Count),
+                (actual.Kind, actual.Slot, actual.Weight, actual.Rarity, actual.Seed, actual.Style, actual.ResourceId, actual.Count));
             AssertSameWeapon(expected.Weapon, actual.Weapon);
         }
 
@@ -324,6 +324,44 @@ namespace AdventurersGuild.Core.Tests
             var fromDto = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(v38Data)));
             AssertSameItem(starter.MainHand, fromDto.PlayerGear.MainHand);
             Assert.IsNull(fromDto.PlayerGear.OffHand);
+        }
+
+        [Test]
+        public void ResourcesStackUpToTheLimitAndSpillIntoNewCells()
+        {
+            var gear = new BossGear();
+            Assert.AreEqual(GearTuning.StackMax + 5, gear.AddResource("hierbas", GearTuning.StackMax + 5));
+            Assert.AreEqual(GearTuning.StackMax, gear.Backpack[0].Count);
+            Assert.AreEqual(5, gear.Backpack[1].Count);
+            Assert.AreEqual(5, gear.AddResource("hierbas", 5), "tops up the half-full stack first");
+            Assert.AreEqual(10, gear.Backpack[1].Count);
+            Assert.AreEqual(BossGear.BackpackSize - 2, gear.FreeCells);
+        }
+
+        [Test]
+        public void FullBagTakesOnlyWhatFitsAndRemoveResourceEmptiesTheCell()
+        {
+            var gear = new BossGear();
+            for (int i = 0; i < BossGear.BackpackSize - 1; i++) gear.Backpack[i] = GearItem.OfArmour(GearSlot.Head, Armour.Cloth, Rarity.Common, i);
+            Assert.AreEqual(GearTuning.StackMax, gear.AddResource("carbon", GearTuning.StackMax + 30));
+            Assert.AreEqual(0, gear.RoomFor("madera"));
+            Assert.IsFalse(gear.TryAddToBackpack(GearItem.OfResource("madera", 1)));
+            Assert.IsFalse(gear.Equip(BossGear.BackpackSize - 1), "a resource stack is never equipped");
+            Assert.IsFalse(gear.RemoveResource(BossGear.BackpackSize - 1, GearTuning.StackMax + 1));
+            Assert.IsTrue(gear.RemoveResource(BossGear.BackpackSize - 1, 40));
+            Assert.AreEqual(GearTuning.StackMax - 40, gear.Backpack[BossGear.BackpackSize - 1].Count);
+            Assert.IsTrue(gear.RemoveResource(BossGear.BackpackSize - 1, GearTuning.StackMax - 40));
+            Assert.IsNull(gear.Backpack[BossGear.BackpackSize - 1]);
+        }
+
+        [Test]
+        public void ResourceStacksSurviveASaveRoundTrip()
+        {
+            var g = new Guild();
+            g.PlayerGear.AddResource("hierbas", 12, Rarity.Uncommon);
+            var loaded = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g)))).PlayerGear;
+            var stack = loaded.Backpack.First(x => x != null && x.Kind == GearKind.Resource);
+            Assert.AreEqual(("hierbas", 12, Rarity.Uncommon), (stack.ResourceId, stack.Count, stack.Rarity));
         }
     }
 }

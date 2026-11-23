@@ -97,6 +97,8 @@ namespace AdventurersGuild.Core
         public Rarity Rarity;
         public int Seed;
         public int Style;
+        public string ResourceId; // Kind Resource only; missing otherwise
+        public int Count;         // Kind Resource only: units in the stack
     }
 
     public class GearData
@@ -1071,6 +1073,8 @@ namespace AdventurersGuild.Core
             Rarity = item.Rarity,
             Seed = item.Seed,
             Style = item.Style,
+            ResourceId = item.ResourceId,
+            Count = item.Count,
         };
 
         static GearItem Of(GearItemData d)
@@ -1088,6 +1092,9 @@ namespace AdventurersGuild.Core
                 case GearKind.Garment:
                     if (!Enum.IsDefined(typeof(GearSlot), d.Slot)) return null;
                     return GearItem.OfGarment(d.Slot, Math.Max(0, d.Style), d.Seed);
+                case GearKind.Resource:
+                    if (string.IsNullOrEmpty(d.ResourceId)) return null;
+                    return GearItem.OfResource(d.ResourceId, Math.Clamp(d.Count, 1, GearTuning.StackMax), (Rarity)Math.Clamp((int)d.Rarity, (int)Rarity.Common, (int)Rarity.Mythic));
                 default:
                     return null;
             }

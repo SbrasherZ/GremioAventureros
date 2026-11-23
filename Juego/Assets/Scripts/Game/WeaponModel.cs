@@ -21,8 +21,9 @@ public static partial class WeaponModel
     };
     public static readonly Color[] RarityColor =
     {
+        // Author's palette (2026-11-23): white, green, blue, violet, gold, and a vivid galactic fuchsia-violet for Mythic.
         Color.white, new Color(0.3f, 1f, 0.3f), new Color(0.3f, 0.6f, 1f),
-        new Color(0.75f, 0.35f, 1f), new Color(1f, 0.6f, 0.1f), new Color(1f, 0.25f, 0.25f),
+        new Color(0.65f, 0.35f, 1f), new Color(1f, 0.82f, 0.2f), new Color(0.95f, 0.3f, 1f),
     };
     static readonly Color WoodColor = new Color(0.45f, 0.29f, 0.16f), LeatherColor = new Color(0.3f, 0.18f, 0.1f),
         BoneColor = new Color(0.86f, 0.82f, 0.7f), StringColor = new Color(0.92f, 0.9f, 0.8f), DarkColor = new Color(0.09f, 0.08f, 0.09f);
