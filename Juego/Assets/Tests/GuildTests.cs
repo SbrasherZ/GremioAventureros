@@ -54,7 +54,133 @@ namespace AdventurersGuild.Core.Tests
             party[1].Rank = Rank.C;
             Assert.Throws<InvalidOperationException>(() => g.Resolve(party, new Mission("Mazmorra", Rank.E, true, 100), new Random(1)));
             Assert.Throws<InvalidOperationException>(() => g.Resolve(Party(5, 0), new Mission("Mazmorra", Rank.F, true, 100), new Random(1)));
-            Assert.Throws<InvalidOperationException>(() => g.Resolve(Party(2, 0), new Mission("Slimes", Rank.F, false, 100), new Random(1)));
+            Assert.Throws<InvalidOperationException>(() => g.Resolve(Party(5, 0), new Mission("Slimes", Rank.F, false, 100), new Random(1)));
+            Assert.DoesNotThrow(() => g.Resolve(Party(2, 0), new Mission("Slimes", Rank.F, false, 100), new Random(1)));
+        }
+
+        [Test]
+        public void MinPartyRequiresTwoOnlyForAscensionsAndJobsAtOrAboveMandatoryRank()
+        {
+            var g = new Guild();
+            Assert.AreEqual(Rank.C, Mission.GroupJobMandatoryRank);
+
+            foreach (Rank r in Enum.GetValues(typeof(Rank)))
+            {
+                int expectedJobMin = r >= Mission.GroupJobMandatoryRank ? 2 : 1;
+                Assert.AreEqual(expectedJobMin, g.Job(r, $"Encargo {r}").MinParty, $"job {r}");
+                Assert.AreEqual(1, g.Dungeon(r, 1.0, $"Mazmorra {r}").MinParty, $"dungeon {r}");
+                Assert.AreEqual(2, Ascension(r).MinParty, $"ascension {r}");
+                Assert.AreEqual(1, g.Gathering(r, Guild.WoodId, $"Recolectar {r}").MinParty, $"gathering {r}");
+                Assert.AreEqual(1, new Mission($"Bosque {r}", r, false, 0) { Personal = true, Gathers = Guild.WoodId }.MinParty, $"personal {r}");
+            }
+            Assert.AreEqual(1, g.ForestTrip(Guild.WoodId, "Bosque").MinParty);
+        }
+
+        [Test]
+        public void RankCJobRejectsSoloAndResolvesWithPartySplittingPayEvenlyWithoutDeaths()
+        {
+            var g = new Guild();
+            var jobC = g.Job(Rank.C, "Escolta C");
+            var solo = Member(Rank.C, 12);
+
+            Assert.Throws<InvalidOperationException>(() => g.ResolveAlone(solo, jobC, new Random(1)));
+            Assert.Throws<InvalidOperationException>(() => g.Resolve(solo, jobC, new Random(1)));
+            Assert.Throws<InvalidOperationException>(() => g.Resolve(new[] { solo }, jobC, new Random(1)));
+            Assert.Throws<InvalidOperationException>(() => g.Resolve(Party(Mission.MaxParty + 1, 12, Rank.C), jobC, new Random(1)));
+
+            // Party of 2 succeeds on a Rank C job and splits pay evenly.
+            bool succeeded = false;
+            for (int seed = 0; seed < 200 && !succeeded; seed++)
+            {
+                var trial = new Guild();
+                var party = Party(2, 12, Rank.C);
+                var o = trial.Resolve(party, jobC, new Random(seed));
+                Assert.AreEqual(Guild.SuccessChance(party, jobC), o.Chance, 1e-9);
+                Assert.IsEmpty(o.Dead, "jobs never kill");
+                if (o.Result != MissionResult.Success) continue;
+                succeeded = true;
+                Assert.AreEqual(jobC.Reward / 2, party[0].Copper);
+                Assert.AreEqual(jobC.Reward / 2, party[1].Copper);
+                Assert.AreEqual(trial.GuildShare(jobC), trial.Copper);
+            }
+            Assert.IsTrue(succeeded);
+
+            // Even failing above rank in a party on a job never kills anyone.
+            bool failed = false;
+            for (int seed = 0; seed < 200; seed++)
+            {
+                var trial = new Guild();
+                var under = Party(2, 0, Rank.D);
+                var o = trial.Resolve(under, jobC, new Random(seed));
+                Assert.IsEmpty(o.Dead, "party jobs never kill even on defeat");
+                if (o.Result != MissionResult.Success) failed = true;
+            }
+            Assert.IsTrue(failed);
+        }
+
+        [Test]
+        public void PartyPersonalTripStaysUnpaidAndNeverInjures()
+        {
+            var g = new Guild { Copper = 250, Reputation = 5 };
+            var trip = g.ForestTrip(Guild.WoodId, "Bosque");
+            bool sawSuccess = false, sawFailure = false;
+
+            for (int seed = 0; seed < 500 && !(sawSuccess && sawFailure); seed++)
+            {
+                var party = Party(2, 0);
+                party[0].Blessed = party[1].Blessed = true;
+                var o = g.Resolve(party, trip, new Random(seed));
+                Assert.AreEqual(1 - Guild.ForestEncounterChance, o.Chance, 1e-9);
+                Assert.AreEqual(0, o.Profit);
+                Assert.AreEqual(0, o.Reputation);
+                Assert.IsEmpty(o.Defeated);
+                Assert.IsEmpty(o.Dead);
+                Assert.AreEqual((0, 0), (party[0].Copper, party[1].Copper));
+                Assert.IsFalse(party[0].Blessed || party[1].Blessed);
+                if (o.Result == MissionResult.Success) sawSuccess = true;
+                else if (o.Result == MissionResult.Failure) sawFailure = true;
+            }
+            Assert.IsTrue(sawSuccess && sawFailure);
+            Assert.AreEqual((250, 5), (g.Copper, g.Reputation));
+            Assert.AreEqual((1 - Guild.ForestEncounterChance, 0.0, 0.0), Guild.Risk(Party(2, 0), trip));
+        }
+
+        [Test]
+        public void GatheringAndJobHaulsScaleWithPartySize()
+        {
+            var story = NarrativeData.Parse(
+                "{\"Resources\":[{\"Id\":\"madera_roble\",\"Unit\":\"tronco\",\"Units\":\"troncos\",\"Price\":20},"
+                + "{\"Id\":\"piel_lobo\",\"Unit\":\"piel\",\"Units\":\"pieles\",\"Price\":30}],"
+                + "\"Places\":[{\"Kind\":\"job\",\"Name\":\"el bosque\",\"Drop\":\"madera_roble\"}],"
+                + "\"Enemies\":[{\"One\":\"un lobo\",\"The\":\"el lobo\",\"Many\":\"lobos\",\"TheMany\":\"los lobos\",\"Drop\":\"piel_lobo\"}]}");
+            var g = new Guild { Story = story };
+            var gather = g.Gathering(Rank.F, Guild.WoodId, "Recolectar madera");
+            var job = g.Job(Rank.C, "Escolta C");
+
+            const int draws = 200;
+            var rng1 = new Random(17);
+            var rng2 = new Random(17);
+            int gatherOne = 0, gatherTwo = 0;
+            for (int i = 0; i < draws; i++)
+            {
+                int u1 = g.Gather(gather, 1, MissionResult.Success, rng1).Units;
+                int u2 = g.Gather(gather, 2, MissionResult.Success, rng2).Units;
+                Assert.That(u1, Is.InRange(Guild.GatherHaulMin, Guild.GatherHaulMax));
+                Assert.That(u2, Is.InRange(Guild.GatherHaulMin * 2, Guild.GatherHaulMax * 2));
+                gatherOne += u1;
+                gatherTwo += u2;
+            }
+            Assert.Greater(gatherTwo, gatherOne * 1.7, $"two members ({gatherTwo}) should average about double one ({gatherOne})");
+
+            var rngJob1 = new Random(23);
+            var rngJob2 = new Random(23);
+            int jobOne = 0, jobTwo = 0;
+            for (int i = 0; i < draws; i++)
+            {
+                jobOne += g.Gather(job, 1, MissionResult.Success, rngJob1).Units;
+                jobTwo += g.Gather(job, 2, MissionResult.Success, rngJob2).Units;
+            }
+            Assert.Greater(jobTwo, jobOne * 1.6, $"two members on a job ({jobTwo}) should average about double one ({jobOne})");
         }
 
         [Test]

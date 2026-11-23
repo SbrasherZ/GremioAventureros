@@ -89,5 +89,22 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsTrue(alone);
             Assert.AreSame(job, plan);
         }
+
+        [Test]
+        public void MandatoryGroupJobPlansPartyWhileGatheringStaysSoloCapable()
+        {
+            var g = new Guild();
+            var a = Member(Rank.C);
+            var jobC = g.Job(Rank.C, "Escolta C");
+            var gatherC = g.Gathering(Rank.C, Guild.WoodId, "Recolectar madera");
+
+            var planJob = g.PlanSolo(a, jobC, new[] { jobC }, out bool jobAlone);
+            Assert.IsFalse(jobAlone);
+            Assert.AreSame(jobC, planJob);
+
+            var planGather = g.PlanSolo(a, gatherC, new[] { gatherC }, out bool gatherAlone);
+            Assert.IsTrue(gatherAlone);
+            Assert.AreSame(gatherC, planGather);
+        }
     }
 }

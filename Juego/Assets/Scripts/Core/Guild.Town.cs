@@ -87,7 +87,7 @@ namespace AdventurersGuild.Core
     public partial class Guild
     {
         // ---- Named resources -------------------------------------------------------------------------------------------
-        // shortcut: provisional balance. A job yields JobHaul units, a dungeon DungeonHaul per member, ±25 %; a failed mission
+        // shortcut: provisional balance. A job yields JobHaul per member, a dungeon DungeonHaul per member, ±25 %; a failed mission
         // FailureHaul of that. Tuned with the 15-minute simulation so the till grows from its daily contracts (see the report).
         public const int JobHaul = 2, DungeonHaul = 3, GatherHaulMin = 4, GatherHaulMax = 8;
         public const double FailureHaul = 0.25;
@@ -170,7 +170,9 @@ namespace AdventurersGuild.Core
             {
                 if (Story.FindResource(m.Gathers) is Resource r)
                 {
-                    int units = rng.Next(GatherHaulMin, GatherHaulMax + 1);
+                    int units = 0;
+                    for (int i = 0; i < partySize; i++)
+                        units += rng.Next(GatherHaulMin, GatherHaulMax + 1);
                     if (result != MissionResult.Success) units /= 2;
                     if (units > 0) h.Items.Add((r, units));
                 }
@@ -180,7 +182,7 @@ namespace AdventurersGuild.Core
             var enemies = Story.EnemiesFor(m);
             if (places.Count > 0) h.Place = places[rng.Next(places.Count)];
             if (enemies.Count > 0) h.Enemy = enemies[rng.Next(enemies.Count)];
-            double expected = (m.IsDungeon ? DungeonHaul * partySize : JobHaul) * (0.75 + 0.5 * rng.NextDouble())
+            double expected = (m.IsDungeon ? DungeonHaul : JobHaul) * partySize * (0.75 + 0.5 * rng.NextDouble())
                 * (result == MissionResult.Success ? 1 : FailureHaul);
             int unitsTotal = (int)expected + (rng.NextDouble() < expected - (int)expected ? 1 : 0);
             var fromPlace = Story.FindResource(h.Place?.Drop);

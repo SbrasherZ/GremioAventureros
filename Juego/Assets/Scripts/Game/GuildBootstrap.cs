@@ -321,7 +321,7 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         foreach (var (aw, npcs) in awayGroups)
         {
-            var partyList = (aw.Mission.IsDungeon || npcs.Count > 1) ? npcs : null;
+            var partyList = (aw.Mission.IsDungeon || aw.Mission.MinParty > 1 || npcs.Count > 1) ? npcs : null;
             foreach (var npc in npcs)
                 npc.ResumeAway(aw.Mission, (float)aw.RemainingSeconds, partyList);
         }
@@ -698,10 +698,13 @@ public partial class GuildBootstrap : MonoBehaviour
         }
     }
 
+    static bool CanApproveRequest(CounterRequest req) =>
+        req != null && req.Mission != null && req.Party.Count > 0 && req.Party.Count >= req.Mission.MinParty;
+
     // By the Boss (from the parchment note) or by the receptionist (her line is logged before).
     void Approve(CounterRequest req, bool byBoss)
     {
-        if (req == null || req.Party.Count == 0 || req.Mission == null) return;
+        if (!CanApproveRequest(req)) return;
         bool wasPrimary = req == BossMissionRequest;
         var mission = req.Mission;
         var departing = new List<AdventurerNpc>(req.Party);
@@ -716,7 +719,8 @@ public partial class GuildBootstrap : MonoBehaviour
         if (guild.IsBloodMoon) guild.EmpowerForBloodMoon(mission);
         guild.Authorize(departing[0].Data, mission); // all passed CanAccept when joining; this takes it off the board
         float awayWait = AwayDuration(GuildHall.QueueCenter, duration);
-        if (mission.IsDungeon)
+        bool asParty = mission.IsDungeon || departing.Count > 1 || mission.MinParty > 1;
+        if (asParty)
         {
             foreach (var npc in departing)
             {
@@ -945,9 +949,10 @@ public partial class GuildBootstrap : MonoBehaviour
     void CloseParty()
     {
         if (party.Count == 0 || partyMission == null) return;
-        var req = EnqueueCounterRequest(
-            partyMission.IsDungeon ? CounterRequestKind.Party : CounterRequestKind.SoloJob,
-            partyMission, party, partySquareCenter, partySquareBaseAngle, partyQueueWindow);
+        var kind = (partyMission.IsDungeon || party.Count > 1 || partyMission.MinParty > 1)
+            ? CounterRequestKind.Party
+            : CounterRequestKind.SoloJob;
+        var req = EnqueueCounterRequest(kind, partyMission, party, partySquareCenter, partySquareBaseAngle, partyQueueWindow);
         ResetPartyState();
         SyncCounterQueuePositions();
         Log($"Grupo de {req.Party.Count} pide permiso para {req.Mission.Name}");
@@ -961,10 +966,13 @@ public partial class GuildBootstrap : MonoBehaviour
         req.NextBubbleAt = Time.time + RequestBubbleEvery;
     }
 
-    bool CanWaitForOneMore(CounterRequest req) =>
-        req != null && req.Kind == CounterRequestKind.Party && party.Count == 0
+    // Any non-ascension mission below MaxParty (dungeon, job, gathering or personal trip) can be sent to look for one more.
+    bool IsDungeonGroupRequest(CounterRequest req) =>
+        req != null && (req.Kind == CounterRequestKind.Party || req.Kind == CounterRequestKind.SoloJob)
         && req.Party.Count > 0 && req.Party.Count < Mission.MaxParty
-        && req.Mission != null && req.Mission.IsDungeon && !req.Mission.IsAscension;
+        && req.Mission != null && !req.Mission.IsAscension;
+
+    bool CanWaitForOneMore(CounterRequest req) => party.Count == 0 && IsDungeonGroupRequest(req);
 
     float PatienceLeft(CounterRequest req)
     {
@@ -1000,7 +1008,7 @@ public partial class GuildBootstrap : MonoBehaviour
         var req = BossMissionRequest;
         if (req == null) { ClosePartyNote(); return false; }
         if (keyboard.escapeKey.wasPressedThisFrame) { ClosePartyNote(); return true; }
-        if (keyboard.eKey.wasPressedThisFrame) { ClosePartyNote(); Approve(req, true); return true; }
+        if (keyboard.eKey.wasPressedThisFrame) { if (CanApproveRequest(req)) { ClosePartyNote(); Approve(req, true); } return true; }
         if (keyboard.rKey.wasPressedThisFrame && CanWaitForOneMore(req)) { WaitForOneMore(req); return true; }
         if (keyboard.qKey.wasPressedThisFrame) { ClosePartyNote(); DisbandParty(req, "rechazado por el Jefe", refused: true, rejected: true); return true; }
         return true;
@@ -1015,9 +1023,9 @@ public partial class GuildBootstrap : MonoBehaviour
         RefreshCounterPatienceCaps();
         if (wasPrimary && BossMissionRequest == null) ClosePartyNote();
 
-        // Back to recruiting for exactly one more: the leader goes looking (anyone choosing this dungeon at the counter can
+        // Back to recruiting for exactly one more: the leader goes looking (anyone choosing this mission at the counter can
         // join too), the rest wait on the square, and they come back to ask for the same mission. If nobody joins within
-        // RecruitMaxSeconds they come back as they were.
+        // RecruitMaxSeconds they come back as they were (or give up if below MinParty).
         party.Clear();
         party.AddRange(req.Party);
         partyMission = req.Mission;
@@ -1032,6 +1040,7 @@ public partial class GuildBootstrap : MonoBehaviour
         pendingRecruit = chasingRecruit = null;
         recruitAsked.Clear(); // who was busy before may be free now
         SyncActivePartySquareCenter();
+        SyncCounterQueuePositions();
         for (int i = 1; i < party.Count; i++) party[i].WaitAtSquare(partySquareCenter, partySquareBaseAngle);
         party[0].ApproachForRecruit(null);
         ShowBubble(party[0], "Voy a buscar a uno más");
@@ -1262,27 +1271,22 @@ public partial class GuildBootstrap : MonoBehaviour
         var order = npc.Pending;
         npc.Pending = AdventurerNpc.Order.None;
         if (order != AdventurerNpc.Order.Mission && a.CanAscend && TryAscension(npc)) return;
-        // Takeable right now: a dungeon only if it starts a party or joins the one still forming for it; a night contract only at
-        // night (by day it waits on the board, and never leaves anyone without work). Ascensions only via TryAscension.
-        bool Takeable(Mission m) => !m.IsAscension && m != PreparedOuting?.Mission && guild.CanAccept(a, m) && guild.Available(m) && (!m.IsDungeon || CanJoinFormingParty(npc, m, order))
+        // Takeable right now: a mission that needs the forming-party slot (dungeon, mandatory-party job, or the mission
+        // already forming) only if it starts a party or joins the one still forming for it; a night contract only at night
+        // (by day it waits on the board, and never leaves anyone without work). Ascensions only via TryAscension.
+        bool NeedsPartySlot(Mission m) => m.IsDungeon || m.MinParty > 1 || (party.Count > 0 && m == partyMission);
+        bool Takeable(Mission m) => !m.IsAscension && m != PreparedOuting?.Mission && guild.CanAccept(a, m) && guild.Available(m)
+            && (!NeedsPartySlot(m) || CanJoinFormingParty(npc, m, order))
             && order switch { AdventurerNpc.Order.Mission => !m.IsDungeon && m.Rank == a.Rank, AdventurerNpc.Order.Party => m.IsDungeon, _ => true };
         // Dungeons come only from the Crown's daily contracts; jobs never run out: with nothing they can take, the guild finds
-        // them a job of their own rank (not a contract: it never expires).
-        if (!guild.Board.Exists(Takeable) && order != AdventurerNpc.Order.Party) guild.Board.Add(guild.Job(a.Rank, ContractName(a.Rank, false)));
+        // them a job of their own rank (not a contract: it never expires), unless a mandatory-party job cannot form right now.
+        if (!guild.Board.Exists(Takeable) && order != AdventurerNpc.Order.Party
+            && (party.Count == 0 || a.Rank < Mission.GroupJobMandatoryRank))
+            guild.Board.Add(guild.Job(a.Rank, ContractName(a.Rank, false)));
 
-        // Never empty, except a viewer's party order when no dungeon fits or another party is under way.
         var options = guild.Board.FindAll(Takeable);
-        if (options.Count == 0)
-        {
-            TellViewer(a, party.Count > 0 ? $"el grupo que se forma es para «{partyMission.Name}», fuera de tu alcance"
-                : guild.Board.Exists(m => m.IsDungeon && !m.IsAscension && !guild.Available(m) && guild.CanAccept(a, m)) ? $"las mazmorras nocturnas del tablón abren a las {Guild.PhaseHours[(int)DayPhase.Night]}:00; prueba !mision"
-                : guild.Board.Exists(m => m.IsDungeon && !m.IsAscension) ? $"ninguna mazmorra del tablón es para tu rango (la Corona le da hasta rango {guild.MaxDungeonRank} a este gremio)"
-                : "hoy no quedan mazmorras de la Corona en el tablón; mañana llegan más (prueba !mision)");
-            npc.Rest();
-            return;
-        }
         // Guild NPCs who still need house materials prefer a takeable gathering mission for what they lack.
-        if (a.ViewerId == null)
+        if (a.ViewerId == null && order != AdventurerNpc.Order.Party)
         {
             var (woodNeed, stoneNeed) = guild.MaterialsNeeded(a);
             bool needsWood = woodNeed > guild.Owned(a, Guild.WoodId), needsStone = stoneNeed > guild.Owned(a, Guild.StoneId);
@@ -1296,6 +1300,20 @@ public partial class GuildBootstrap : MonoBehaviour
                 }
                 options = gather;
             }
+        }
+        // Empty only for a viewer's party order when no dungeon fits or another party is under way,
+        // or a rank C+ adventurer when another party is forming and no solo mission fits.
+        if (options.Count == 0)
+        {
+            if (order == AdventurerNpc.Order.Party)
+                TellViewer(a, party.Count > 0 ? $"el grupo que se forma es para «{partyMission.Name}», fuera de tu alcance"
+                    : guild.Board.Exists(m => m.IsDungeon && !m.IsAscension && !guild.Available(m) && guild.CanAccept(a, m)) ? $"las mazmorras nocturnas del tablón abren a las {Guild.PhaseHours[(int)DayPhase.Night]}:00; prueba !mision"
+                    : guild.Board.Exists(m => m.IsDungeon && !m.IsAscension) ? $"ninguna mazmorra del tablón es para tu rango (la Corona le da hasta rango {guild.MaxDungeonRank} a este gremio)"
+                    : "hoy no quedan mazmorras de la Corona en el tablón; mañana llegan más (prueba !mision)");
+            else if (order == AdventurerNpc.Order.Mission && party.Count > 0)
+                TellViewer(a, $"ya se está armando un grupo para «{partyMission.Name}»; prueba en un momento");
+            npc.Rest();
+            return;
         }
         // Traits may prefer some of them (never all away: the choice is always among what was takeable).
         var mission = guild.Choose(a, options, rng, out var preferred);
@@ -1314,6 +1332,21 @@ public partial class GuildBootstrap : MonoBehaviour
                 }
             }
             JoinParty(npc, mission);
+            return;
+        }
+        if (party.Count > 0 && mission == partyMission)
+        {
+            JoinParty(npc, mission);
+            return;
+        }
+        if (mission.MinParty > 1)
+        {
+            JoinParty(npc, mission);
+            return;
+        }
+        if (order != AdventurerNpc.Order.Mission && WantsCompany(npc, mission))
+        {
+            JoinParty(npc, mission, OptionalPartyTarget);
             return;
         }
         StartSoloRequest(npc, mission);
@@ -1370,8 +1403,8 @@ public partial class GuildBootstrap : MonoBehaviour
         var a = npc.Data;
         var m = npc.Mission;
         npc.Mission = null; // no longer in flight
-        // Should not happen (rank does not change while away), but Resolve would throw.
-        if (m == null || !guild.CanAccept(a, m)) { Log($"{a.Name} volvió sin poder cumplir la misión", actor: a); return; }
+        // Should not happen (rank does not change while away and MinParty > 1 missions go through ReturnParty), but ResolveAlone would throw.
+        if (m == null || m.MinParty > 1 || !guild.CanAccept(a, m)) { Log($"{a.Name} volvió sin poder cumplir la misión", actor: a); return; }
 
         int copperBefore = guild.Copper, memberCopperBefore = a.Copper, debtBefore = guild.Debt, levelBefore = a.Level;
         var held = a.MainHand ?? a.OffHand; // before resolving: defeat removes the weapons
@@ -1413,6 +1446,11 @@ public partial class GuildBootstrap : MonoBehaviour
         }
 
         var data = members.ConvertAll(n => n.Data);
+        if (m == null || data.Count < m.MinParty || data.Count > Mission.MaxParty || data.Exists(d => d == null || !guild.CanAccept(d, m)))
+        {
+            Log($"Grupo de {data.Count} volvió sin poder cumplir la misión");
+            return;
+        }
         var copperBefore = data.ConvertAll(d => d.Copper);
         var held = data.ConvertAll(d => d.MainHand ?? d.OffHand); // before resolving: defeat removes the weapons
         var levelBefore = data.ConvertAll(d => d.Level);
@@ -1429,20 +1467,23 @@ public partial class GuildBootstrap : MonoBehaviour
         string text = $"Grupo de {data.Count} · {m.Name} · {DisplayText.Of(result)}";
         if (result == MissionResult.Success)
         {
-            int profit = guild.Copper - tillBefore - outcome.Tavern; // before the loot, which also moves the till
-            text += $" · la Corona pagó {Currency.Format(profit + m.Reward)}, quedan {Currency.Format(profit)} al gremio" + Withholding(debtBefore) + TavernNote(outcome);
-            var details = new List<string>();
-            for (int i = 0; i < data.Count; i++)
+            if (!m.Personal)
             {
-                earned[i] = data[i].Copper - copperBefore[i];
-                string line = $"{data[i].Name} +{Currency.Format(earned[i])}"; // measured before their loot
-                found[i] = guild.DistributeLoot(data[i], m, rng, outcome);
-                if (found[i] != null) report.Found.Add((data[i], DisplayText.WeaponName(found[i]), found[i].Rarity, DisplayText.Of(found[i].Rarity)));
-                details.Add(found[i] != null ? $"{line} y halló {DisplayText.WeaponName(found[i])} [{DisplayText.Of(found[i].Rarity)}]" : line);
+                int profit = guild.Copper - tillBefore - outcome.Tavern; // before the loot, which also moves the till
+                text += $" · la Corona pagó {Currency.Format(profit + m.Reward)}, quedan {Currency.Format(profit)} al gremio" + Withholding(debtBefore) + TavernNote(outcome);
+                var details = new List<string>();
+                for (int i = 0; i < data.Count; i++)
+                {
+                    earned[i] = data[i].Copper - copperBefore[i];
+                    string line = $"{data[i].Name} +{Currency.Format(earned[i])}"; // measured before their loot
+                    found[i] = guild.DistributeLoot(data[i], m, rng, outcome);
+                    if (found[i] != null) report.Found.Add((data[i], DisplayText.WeaponName(found[i]), found[i].Rarity, DisplayText.Of(found[i].Rarity)));
+                    details.Add(found[i] != null ? $"{line} y halló {DisplayText.WeaponName(found[i])} [{DisplayText.Of(found[i].Rarity)}]" : line);
+                }
+                text += " · " + string.Join(", ", details);
             }
-            text += " · " + string.Join(", ", details);
         }
-        else
+        else if (!m.Personal)
         {
             var lost = defeated.FindAll(d => held[data.IndexOf(d)] != null);
             foreach (var d in lost) report.Lost.Add((d, DisplayText.WeaponName(held[data.IndexOf(d)])));
@@ -1571,10 +1612,13 @@ public partial class GuildBootstrap : MonoBehaviour
         bool success = r.Outcome.Result == MissionResult.Success;
         if (m.Personal)
         {
-            string personalStory = success ? null : $"{r.Party[0].Name} se cruzó con un animal salvaje cerca del pueblo y volvió a medias.";
+            string personalStory = success ? null
+                : r.Party.Count > 1
+                    ? $"{Narrator.Names(r.Party)} se cruzaron con un animal salvaje cerca del pueblo y volvieron a medias."
+                    : $"{r.Party[0].Name} se cruzó con un animal salvaje cerca del pueblo y volvió a medias.";
             if (personalStory != null)
             {
-                Log("   " + personalStory, actor: r.Party[0]);
+                Log("   " + personalStory, actor: r.Party.Count == 1 ? r.Party[0] : null);
                 reports.Add($"{m.Name} · {DisplayText.Of(r.Outcome.Result)}\n{personalStory}");
                 if (reports.Count > ReportHistory) reports.RemoveAt(0);
             }
@@ -1971,7 +2015,7 @@ public partial class GuildBootstrap : MonoBehaviour
         GUILayout.EndVertical();
         GUILayout.EndArea();
 
-        if (approve) { ClosePartyNote(); Approve(req, true); }
+        if (approve && CanApproveRequest(req)) { ClosePartyNote(); Approve(req, true); }
         else if (waitMore) WaitForOneMore(req);
         else if (reject) { ClosePartyNote(); DisbandParty(req, "rechazado por el Jefe", refused: true, rejected: true); }
     }

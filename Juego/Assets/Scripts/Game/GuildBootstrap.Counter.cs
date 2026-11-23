@@ -47,6 +47,7 @@ public partial class GuildBootstrap
     public AdventurerNpc PartyLeader => BossMissionRequest != null && BossMissionRequest.Party.Count > 0 ? BossMissionRequest.Party[0] : null;
 
     public bool CanWaitForOneMoreNow => CanWaitForOneMore(BossMissionRequest); // false while another party is still forming
+    public bool CanApproveNow => CanApproveRequest(BossMissionRequest);
 
     public bool TryGetClosedRequest(AdventurerNpc npc, out int size, out Mission mission)
     {
@@ -313,7 +314,7 @@ public partial class GuildBootstrap
             var plotReq = ActivePlotRequest;
             if (missionReq != null)
             {
-                if (keyboard.eKey.wasPressedThisFrame) Approve(missionReq, true);
+                if (keyboard.eKey.wasPressedThisFrame) { if (CanApproveRequest(missionReq)) Approve(missionReq, true); }
                 else if (keyboard.rKey.wasPressedThisFrame && CanWaitForOneMore(missionReq)) WaitForOneMore(missionReq);
                 else if (keyboard.qKey.wasPressedThisFrame) DisbandParty(missionReq, "rechazado por el Jefe", refused: true, rejected: true);
             }
@@ -462,7 +463,7 @@ public partial class GuildBootstrap
         GUILayout.EndVertical();
         GUILayout.EndArea();
 
-        if (approve && missionReq != null) Approve(missionReq, true);
+        if (approve && CanApproveRequest(missionReq)) Approve(missionReq, true);
         else if (waitMore && missionReq != null) WaitForOneMore(missionReq);
         else if (reject && missionReq != null) DisbandParty(missionReq, "rechazado por el Jefe", refused: true, rejected: true);
         else if (sell && plotReq != null) SellAskedPlot(plotReq);
@@ -512,8 +513,10 @@ public partial class GuildBootstrap
         approve = waitMore = reject = false;
         if (req == null || req.Party.Count == 0 || req.Mission == null) return;
         var mission = req.Mission;
+        bool isPartyRequest = mission.IsDungeon || req.Party.Count > 1 || mission.MinParty > 1;
+        bool belowMinParty = req.Party.Count < mission.MinParty;
 
-        GUILayout.Label(mission.IsDungeon ? "Solicitud de grupo" : "Solicitud de encargo", titleStyle);
+        GUILayout.Label(isPartyRequest ? "Solicitud de grupo" : "Solicitud de encargo", titleStyle);
         GUILayout.Space(6f);
         GUILayout.Label($"{req.Party[0].Data.Name}: «Quiero registrarme para {mission.Name}»", textStyle);
         GUILayout.Space(4f);
@@ -522,7 +525,7 @@ public partial class GuildBootstrap
             : $"paga {Currency.Format(mission.Reward)} a repartir · al gremio le quedan {Currency.Format(guild.GuildShare(mission))}";
         GUILayout.Label($"Misión: rango {mission.Rank} · {payText}", textStyle);
         GUILayout.Space(4f);
-        if (mission.IsDungeon) GUILayout.Label("Grupo:", headingStyle);
+        if (isPartyRequest) GUILayout.Label("Grupo:", headingStyle);
         foreach (var npc in req.Party)
         {
             var a = npc.Data;
@@ -546,10 +549,13 @@ public partial class GuildBootstrap
             GUILayout.Space(4f);
             GUILayout.Label($"Guardada por la recepcionista: {req.HeldReason}", textStyle);
         }
+        if (belowMinParty)
+        {
+            GUILayout.Space(4f);
+            GUILayout.Label($"Este encargo pide al menos {mission.MinParty}", textStyle);
+        }
         bool canWait = CanWaitForOneMore(req);
-        bool blockedByFormingParty = !canWait && party.Count > 0
-            && req.Kind == CounterRequestKind.Party && req.Party.Count > 0 && req.Party.Count < Mission.MaxParty
-            && req.Mission != null && req.Mission.IsDungeon && !req.Mission.IsAscension;
+        bool blockedByFormingParty = !canWait && party.Count > 0 && IsDungeonGroupRequest(req);
         if (blockedByFormingParty)
         {
             GUILayout.Space(4f);
@@ -558,7 +564,10 @@ public partial class GuildBootstrap
         GUILayout.Space(8f);
 
         GUILayout.BeginHorizontal();
-        if (GUILayout.Button("Aprobar (E)", buttonStyle)) approve = true;
+        bool prevApproveEnabled = GUI.enabled;
+        GUI.enabled = !belowMinParty;
+        if (GUILayout.Button("Aprobar (E)", buttonStyle) && !belowMinParty) approve = true;
+        GUI.enabled = prevApproveEnabled;
         if (canWait || blockedByFormingParty)
         {
             bool prevEnabled = GUI.enabled;

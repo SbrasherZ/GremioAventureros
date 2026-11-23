@@ -320,7 +320,9 @@ public class ViewerChatTests : GuildSceneFixture
         float end = Time.time + 400f;
         var askedAt = partyViewers.ToDictionary(v => v, _ => float.MinValue);
         bool held = false;
-        while (!(Game.PartyClosed && Game.PartySize == 3 && !held))
+        // Rank C guild NPCs now form parties of 2..4 for rank C jobs too, so wait specifically for the three viewers' party.
+        bool IsViewersThreeParty() => Game.PartyClosed && Game.PartySize == 3 && partyViewers.Contains(Game.PartyLeader);
+        while (!(IsViewersThreeParty() && !held))
         {
             Assert.Less(Time.time, end, "no 3-member party closed at the counter");
             if (!guild.Board.Exists(m => m.IsDungeon && !m.IsAscension && !m.Night && m.Rank == Rank.F))
@@ -335,11 +337,12 @@ public class ViewerChatTests : GuildSceneFixture
             }
             yield return null;
             if (held) { KeysUp(); held = false; }
-            else if (Game.PartyClosed && Game.PartySize != 3) { KeyDown(Key.Q); held = true; }
+            else if (Game.PartyClosed && !IsViewersThreeParty()) { KeyDown(Key.Q); held = true; }
         }
 
-        var leader = Npcs().Single(n => Game.TryGetPartySlot(n, out int i, out _) && i == 0);
-        var members = Npcs().Where(n => Game.TryGetPartySlot(n, out int i, out _) && i > 0).ToArray();
+        // Guild NPCs may now have their own parties queued (rank C jobs), so look only at the three viewers.
+        var leader = partyViewers.Single(n => Game.TryGetPartySlot(n, out int i, out _) && i == 0);
+        var members = partyViewers.Where(n => Game.TryGetPartySlot(n, out int i, out _) && i > 0).ToArray();
         Assert.AreEqual(2, members.Length);
         Assert.IsTrue(leader.AtCounterSpot, "the leader should stand at the counter spot");
         Assert.IsFalse(leader.AtPartySquare, "the leader should not stay in the square");
@@ -708,6 +711,84 @@ public class ViewerChatTests : GuildSceneFixture
         Assert.IsNull(ana.PendingRequestMessage, "blocked message must not be stored");
         StringAssert.Contains("va al mostrador a hacer su pedido", LastReplyTo("Ana"));
         StringAssert.Contains("no se pudo mostrar", LastReplyTo("Ana"));
+    }
+
+    [UnityTest, Timeout(120000)]
+    public IEnumerator RankCJobFormsPartyNeverReachesResolveAloneAndResolvesCleanly()
+    {
+        var guild = Game.Guild;
+        while (guild.Receptionists.Count > 0) guild.DismissReceptionist(0);
+        guild.Board.Clear();
+        var jobC = guild.Job(Rank.C, "Encargo de rango C");
+        guild.Board.Add(jobC);
+        foreach (var a in guild.Adventurers)
+        {
+            a.Rank = Rank.C;
+            a.Level = Adventurer.MinLevel(Rank.C);
+        }
+
+        PutBossAt(AtCounter);
+        Time.timeScale = TimeScale;
+        yield return Until(() => Game.PartyClosed && Game.PartyMission == jobC, 180f, "rank C job party to close at the counter");
+
+        int partySize = Game.PartySize;
+        var leader = Game.PartyLeader;
+        Assert.GreaterOrEqual(partySize, jobC.MinParty, "a rank C job must never close with a single member");
+        Assert.IsTrue(Game.CanApproveNow, "a rank C job with at least 2 members must be approvable");
+        if (partySize < Mission.MaxParty)
+            Assert.IsTrue(Game.CanWaitForOneMoreNow, "Esperar a uno más (R) must work for non-dungeon jobs below 4");
+
+        Time.timeScale = 1f;
+        yield return Press(Key.E);
+        Assert.IsTrue(Game.PartyNoteShown);
+        yield return Press(Key.E);
+
+        Time.timeScale = TimeScale;
+        yield return Until(() => leader.Current is State.ToDoor or State.OnMission, 10f, "approved rank C job party to depart");
+        Assert.IsNotNull(leader.Party, "approved rank C job must travel as a party so ReturnParty calls Guild.Resolve");
+        Assert.GreaterOrEqual(leader.Party.Count, jobC.MinParty);
+
+        Game.ReturnFromMission(leader);
+        Assert.IsTrue(Log.Any(l => l.StartsWith($"Grupo de {partySize} · Encargo de rango C · ")),
+            "rank C job party must resolve through ReturnParty without throwing");
+        Time.timeScale = 1f;
+    }
+
+    [UnityTest, Timeout(120000)]
+    public IEnumerator MandatoryPartyRankCJobGivesUpInsteadOfGoingAnywayWhenNobodyCanJoin()
+    {
+        var guild = Game.Guild;
+        while (guild.Receptionists.Count > 0) guild.DismissReceptionist(0);
+        guild.Board.Clear();
+        var jobC = guild.Job(Rank.C, "Encargo de rango C");
+        guild.Board.Add(jobC);
+
+        var npcs = Npcs();
+        var lone = npcs[0];
+        lone.Data.Rank = Rank.C;
+        lone.Data.Level = Adventurer.MinLevel(Rank.C);
+        lone.Data.Hunger = Guild.GoAnywayHunger - 10; // would trigger GoesAnyway on an optional-party mission
+        lone.Data.Copper = 0;
+        guild.DayTime = Guild.TimeAt(Guild.BedHour(lone.Data) + 11); // awake for hours
+        for (int i = 1; i < npcs.Length; i++)
+        {
+            npcs[i].Data.Rank = Rank.F;
+            npcs[i].Data.Level = Adventurer.MinLevel(Rank.F);
+        }
+
+        Game.RequestMission(lone);
+        Assert.AreSame(jobC, Game.PartyMission, "rank C job must enter the party-forming path");
+        Assert.IsTrue(Game.TryGetPartySlot(lone, out _, out _), "rank C leader must be in the forming party");
+        Assert.IsFalse(Game.TryGetClosedRequest(lone, out _, out _), "rank C job with 1 member must not go straight to a closed solo request");
+
+        Time.timeScale = TimeScale;
+        yield return Until(() => !Game.TryGetPartySlot(lone, out _, out _), 120f, "lone rank C recruiter to give up when nobody can join");
+        Assert.IsTrue(Log.Any(l => l.Contains("nadie se sumó para el encargo")), "expected disband log when nobody joined the rank C job");
+        Assert.IsFalse(Game.TryGetClosedRequest(lone, out _, out _), "lone rank C job must not close at the counter");
+        Assert.AreNotEqual(State.ToDoor, lone.Current, "lone rank C NPC must not depart solo");
+        Assert.AreNotEqual(State.OnMission, lone.Current, "lone rank C NPC must not be on mission solo");
+        Assert.AreNotEqual(State.ToHome, lone.Current, "mandatory-party give-up must rest to pick something else, not go to bed");
+        Time.timeScale = 1f;
     }
 
     static string Describe(Adventurer a) => $"{a.ViewerId}|{a.Name}|{a.Class}|{a.Rank}|{a.Level}|{a.Experience}|{a.Copper}|{a.MainHand?.BlueprintSeed}|{a.OffHand?.BlueprintSeed}";

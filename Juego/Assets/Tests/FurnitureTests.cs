@@ -435,7 +435,7 @@ namespace AdventurersGuild.Core.Tests
                     var lights = lamp.GetComponentsInChildren<Light>();
                     Assert.AreEqual(1, lights.Length, $"seed {seed}: mana lamp must carry one point light");
                     Assert.AreEqual(LightType.Point, lights[0].type, $"seed {seed}: point light expected");
-                    Assert.AreEqual(LightShadows.None, lights[0].shadows, $"seed {seed}: no shadows for performance");
+                    Assert.AreEqual(LightShadows.Soft, lights[0].shadows, $"seed {seed}: the author wants soft shadows from the lamps");
                     Assert.AreEqual(Furniture.ManaLampLightRange, lights[0].range, 0.01f, $"seed {seed}: light range");
 
                     var bounds = BoundsOf(lamp);

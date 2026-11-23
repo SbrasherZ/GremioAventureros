@@ -116,11 +116,12 @@ namespace AdventurersGuild.Core
     public class Mission
     {
         public const int MaxParty = 4;
+        public const Rank GroupJobMandatoryRank = Rank.C;
         public const double MinDifficulty = 0.8, MaxDifficulty = 1.3;
         public string Name;
         public Rank Rank;          // tier assigned by the Crown; public
-        public bool IsDungeon;     // true: party of 1 to MaxParty. false: solo job
-        public int Reward;         // in a dungeon it is split among the party
+        public bool IsDungeon;     // true: dungeon (with death risk). false: job, gathering or personal trip (all allow parties up to MaxParty)
+        public int Reward;         // split evenly among the party
         public double Difficulty;  // multiplier within the tier (1 = average); the Boss only sees an estimate
         public bool IsAscension;   // dungeon that raises the party one rank; its Difficulty is for a full party (see Guild.SuccessChance)
         public int PostedDay;      // the day the Crown posted it as a daily contract; 0: not a contract (a job on demand, an ascension), never expires
@@ -129,7 +130,8 @@ namespace AdventurersGuild.Core
         public string Gathers;     // resource id for a gathering job; null otherwise
         public bool Personal;      // true for a personal trip (e.g. forest gathering): never on the board, unpaid
 
-        public int MinParty => IsAscension ? 2 : 1;
+        public int MinParty => IsAscension ? 2
+            : (!IsDungeon && Gathers == null && !Personal && Rank >= GroupJobMandatoryRank) ? 2 : 1;
 
         public Mission(string name, Rank rank, bool isDungeon, int reward, double difficulty = 1)
         {

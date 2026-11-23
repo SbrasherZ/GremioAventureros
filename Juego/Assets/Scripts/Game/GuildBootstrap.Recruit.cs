@@ -15,6 +15,9 @@ public partial class GuildBootstrap
     const float RecruitRunMetresPerSecond = 7f; // the chase gets extra time for distance, at the NPC running speed
     const float RecruitMaxSeconds = 90f;    // recruiting never takes longer: the party goes with whoever joined (or disbands below the minimum)
     const float RecruitGiveUpSeconds = 60f; // with nobody left to ask for this long, the party goes as it is (or disbands)
+    const double GroupInviteChance = 0.4;       // chance to invite a free friend on an optional-party non-dungeon mission
+    const double RankDJobSoloFailRisk = 0.4;    // solo failure risk at or above which a rank D job looks for company
+    const int OptionalPartyTarget = 2;          // target party size when bringing company by choice on a non-dungeon mission
     const string RecruitAskFormat = "¿Te sumas a «{0}», {1}?";
     const string RecruitFrictionLine = "Paso, con ese no salgo.";
     const string RecruitAcceptLine = "¡Vamos!";
@@ -148,15 +151,55 @@ public partial class GuildBootstrap
         Log($"Grupo de 1 pide permiso para {mission.Name}");
     }
 
-    // An NPC that picked a dungeon (or ascension) joins the forming party (or starts recruiting right away).
-    void JoinParty(AdventurerNpc npc, Mission mission)
+    bool IsFreeForMission(AdventurerNpc candidate, Mission mission)
+    {
+        if (!candidate || candidate.Data == null || !candidate.Visible || candidate.IsViewer) return false;
+        if (!guild.Adventurers.Contains(candidate.Data)) return false;
+        if (!mission.IsAscension && candidate.Data.CanAscend) return false;
+        if (!ReachableForRecruit(candidate.transform.position) && candidate.StrollPlotId < 0) return false;
+        if (GoesToBed(candidate) || candidate.Current is AdventurerNpc.State.ToHome or AdventurerNpc.State.Home) return false;
+        if (IsPreparedForOuting(candidate.Data) || candidate.Current == AdventurerNpc.State.Escorting) return false;
+        if ((candidate.Current == AdventurerNpc.State.Waiting && !counterQueue.Contains(candidate))
+            || candidate.Current == AdventurerNpc.State.AskingPlot) return false;
+        if (candidate.Current is AdventurerNpc.State.Returning or AdventurerNpc.State.ToDoor) return false;
+        bool freeState = candidate.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting
+                or AdventurerNpc.State.Gathering or AdventurerNpc.State.Strolling
+            || (candidate.Current == AdventurerNpc.State.ToCounter && !candidate.IsViewer)
+            || counterQueue.Contains(candidate);
+        return freeState && guild.CanAccept(candidate.Data, mission);
+    }
+
+    bool HasFreeFriendFor(AdventurerNpc recruiter, Mission mission)
+    {
+        var a = recruiter.Data;
+        foreach (var other in FindObjectsByType<AdventurerNpc>())
+        {
+            if (other == recruiter) continue;
+            if (!IsFreeForMission(other, mission)) continue;
+            if (guild.Affinity(a, other.Data) >= Guild.FriendAffinity) return true;
+        }
+        return false;
+    }
+
+    bool WantsCompany(AdventurerNpc npc, Mission mission)
+    {
+        if (party.Count > 0) return false;
+        bool riskyRankDJob = !mission.IsDungeon && mission.Gathers == null && !mission.Personal
+            && mission.Rank == Rank.D
+            && 1.0 - Guild.Risk(new[] { npc.Data }, mission).success >= RankDJobSoloFailRisk;
+        if (riskyRankDJob) return true;
+        return HasFreeFriendFor(npc, mission) && rng.NextDouble() < GroupInviteChance;
+    }
+
+    // An NPC that picked a dungeon, ascension or group mission joins the forming party (or starts recruiting right away).
+    void JoinParty(AdventurerNpc npc, Mission mission, int? target = null)
     {
         if (party.Count == 0)
         {
             partyMission = mission;
             partySince = Time.time;
             partyRequiresFull = mission.Rank > npc.Data.Rank || mission.IsAscension;
-            partyTarget = Mission.MaxParty;
+            partyTarget = target ?? Mission.MaxParty;
             partyStage = PartyFormStage.Recruiting;
             partySquareCenter = AdventurerNpc.PickPartySquareSpot();
             partySquareBaseAngle = (float)(rng.NextDouble() * Mathf.PI * 2.0);
@@ -167,14 +210,14 @@ public partial class GuildBootstrap
             party.Add(npc);
             npc.ApproachForRecruit(null);
             Log($"{npc.Data.Name} arma un grupo para {mission.Name}", actor: npc.Data);
-            TellViewer(npc.Data, $"se une al grupo para «{mission.Name}» ({party.Count}/{Mission.MaxParty}); al cerrarse, el Jefe decide");
+            TellViewer(npc.Data, $"se une al grupo para «{mission.Name}» ({party.Count}/{partyTarget}); al cerrarse, el Jefe decide");
             return;
         }
 
         party.Add(npc);
-        TellViewer(npc.Data, $"se une al grupo para «{mission.Name}» ({party.Count}/{Mission.MaxParty}); al cerrarse, el Jefe decide");
+        TellViewer(npc.Data, $"se une al grupo para «{mission.Name}» ({party.Count}/{partyTarget}); al cerrarse, el Jefe decide");
         npc.WaitAtSquare(partySquareCenter, partySquareBaseAngle);
-        if (partyStage == PartyFormStage.AtCounter && party.Count >= Mission.MaxParty)
+        if (partyStage == PartyFormStage.AtCounter && party.Count >= partyTarget)
             CloseParty();
     }
 
@@ -189,7 +232,7 @@ public partial class GuildBootstrap
 
         if (partyStage == PartyFormStage.AtCounter)
         {
-            if (party.Count >= Mission.MaxParty || Time.time - partySince > FormingTime)
+            if (party.Count >= partyTarget || Time.time - partySince > FormingTime)
                 CloseParty();
             return;
         }
@@ -208,7 +251,9 @@ public partial class GuildBootstrap
         {
             if (!party.TrueForAll(n => n.AtPartySquare)) return;
             if (party.Count >= partyMission.MinParty) SendPartyToCounter();
-            else DisbandFormingParty("no llegó nadie más para el ascenso");
+            else DisbandFormingParty(partyMission.IsAscension
+                ? "no llegó nadie más para el ascenso"
+                : "nadie se sumó para el encargo");
             return;
         }
 
@@ -334,7 +379,9 @@ public partial class GuildBootstrap
     string recruitReason;
 
     string RecruitKind(AdventurerNpc recruiter) =>
-        partyMission.IsAscension ? "ascenso" : partyMission.Rank > recruiter.Data.Rank ? "mazmorraAlta" : "mazmorra";
+        partyMission.IsAscension ? "ascenso"
+        : !partyMission.IsDungeon ? null
+        : partyMission.Rank > recruiter.Data.Rank ? "mazmorraAlta" : "mazmorra";
 
     string RecruitBusyReason(AdventurerNpc candidate)
     {
@@ -405,6 +452,13 @@ public partial class GuildBootstrap
     {
         chasingRecruit = null;
         recruitChaseDeadline = 0f;
+        if (party.Count < partyMission.MinParty)
+        {
+            DisbandFormingParty(partyMission.IsAscension
+                ? "no llegó nadie más para el ascenso"
+                : "nadie se sumó para el encargo");
+            return;
+        }
         if (party.Count < partyTarget && partySizeBeforeOneMore > 0 && party.Count == partySizeBeforeOneMore)
         {
             partySizeBeforeOneMore = 0;

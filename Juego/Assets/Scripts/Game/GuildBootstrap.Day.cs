@@ -529,11 +529,20 @@ public partial class GuildBootstrap
         req.ProcessTimer = 0f;
         req.ProcessTotal = 0f;
         req.BubbleStep = 0;
+        var fig = windowIndex >= 0 && windowIndex < receptionists.Length ? receptionists[windowIndex] : null;
+        if (req.Party.Count < req.Mission.MinParty)
+        {
+            string minWhy = $"este encargo pide al menos {req.Mission.MinParty}";
+            if (fig) fig.Gesture();
+            req.State = CounterRequestState.HeldForBoss;
+            req.HeldReason = minWhy;
+            Log($"Recepcionista ({PolicyNames[(int)guild.Policy]}): guarda la solicitud para el Jefe — {minWhy}");
+            return;
+        }
         var verdict = guild.Review(req.Party.ConvertAll(n => n.Data), req.Mission, req.Estimate);
         string why = guild.Policy == ReceptionPolicy.BossOnly ? "su orden es dejarle todo al Jefe"
             : $"estima dificultad {DisplayText.Difficulty(req.Estimate)}; "
               + (verdict.Below != null ? $"{verdict.Below.Name} está por debajo del rango {req.Mission.Rank}" : $"todos son de rango {req.Mission.Rank} o más");
-        var fig = windowIndex >= 0 && windowIndex < receptionists.Length ? receptionists[windowIndex] : null;
         if (fig) fig.Gesture();
         if (verdict.Approve)
         {

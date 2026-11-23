@@ -181,6 +181,7 @@ namespace AdventurersGuild.Core
         // Each unit of power equal to the difficulty has SuccessPerUnit to clear it, as independent rolls.
         public static double SuccessChance(IReadOnlyList<Adventurer> party, Mission m)
         {
+            if (m.Personal) return 1 - ForestEncounterChance;
             double power = 0;
             foreach (var a in party) power += Power(a);
             double difficulty = Math.Pow(RankScale, (int)m.Rank) * m.Difficulty * (m.IsAscension ? (double)party.Count / Mission.MaxParty : 1)
@@ -193,6 +194,7 @@ namespace AdventurersGuild.Core
         {
             if (party == null || party.Count == 0 || m == null) return (0, 0, 0);
             double success = SuccessChance(party, m);
+            if (m.Personal) return (success, 0, 0);
             double defeatSum = 0;
             foreach (var a in party)
                 defeatSum += Math.Clamp(DefeatPerRank * ((int)m.Rank - (int)a.Rank), DefeatFloor, 1);
@@ -231,18 +233,20 @@ namespace AdventurersGuild.Core
         // The same, with everything the mission report needs (see Outcome).
         public Outcome ResolveAlone(Adventurer a, Mission m, Random rng)
         {
+            if (m.MinParty > 1) throw new InvalidOperationException("This mission requires a party");
             if (m.IsDungeon) return Resolve(new[] { a }, m, rng);
             if (!CanAccept(a, m)) throw new InvalidOperationException("Rank not allowed for this mission");
             return Run(new[] { a }, m, SuccessChance(a, m), rng);
         }
 
-        // Party dungeon. On failure, each member rolls their defeat separately; Defeat if any of them suffered it.
-        // An ascension raises every member one rank on success; on failure nobody ascends and each waits the cooldown.
+        // Party mission (dungeon, ascension, job, gathering or personal trip). On failure, each member rolls their defeat separately;
+        // Defeat if any of them suffered it. An ascension raises every member one rank on success; on failure nobody ascends and each waits the cooldown.
         public Outcome Resolve(IReadOnlyList<Adventurer> party, Mission m, Random rng)
         {
-            if (!m.IsDungeon || party.Count < m.MinParty || party.Count > Mission.MaxParty) throw new InvalidOperationException("Invalid party for this mission");
+            if (party == null || m == null || party.Count < m.MinParty || party.Count > Mission.MaxParty)
+                throw new InvalidOperationException("Invalid party for this mission");
             foreach (var a in party)
-                if (!CanAccept(a, m)) throw new InvalidOperationException("Rank not allowed for this mission");
+                if (a == null || !CanAccept(a, m)) throw new InvalidOperationException("Rank not allowed for this mission");
             return Run(party, m, SuccessChance(party, m), rng);
         }
 

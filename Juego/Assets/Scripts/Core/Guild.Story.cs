@@ -247,9 +247,14 @@ namespace AdventurersGuild.Core
         // Order: go alone if safe enough; otherwise step down one tier for the safest solo dungeon within the limit; otherwise form a party.
         public Mission PlanSolo(Adventurer a, Mission chosen, IReadOnlyList<Mission> options, out bool alone)
         {
-            if (!chosen.IsDungeon || chosen.IsAscension)
+            if (chosen.MinParty > 1)
             {
-                alone = !chosen.IsDungeon;
+                alone = false;
+                return chosen;
+            }
+            if (!chosen.IsDungeon)
+            {
+                alone = true;
                 return chosen;
             }
             double limit = SoloDeathLimitFor(a);

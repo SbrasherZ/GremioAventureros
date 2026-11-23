@@ -13,3 +13,7 @@
 .idea/
 *.slnx
 .vsconfig
+
+# Scenes Unity leaves behind when running tests
+Juego/Assets/InitTestScene*.unity
+Juego/Assets/InitTestScene*.unity.meta
