@@ -483,6 +483,7 @@ public partial class GuildBootstrap : MonoBehaviour
         CloseCounterModeImmediate();
         CloseBossMenu();
         CloseStorageMenu();
+        CloseInventoryMenu();
         CloseShopMenu();
         ClosePlotSignMenu();
         CloseContractsMenu();
@@ -567,6 +568,7 @@ public partial class GuildBootstrap : MonoBehaviour
             if (PlotNoteOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (BossMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (StorageMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
+            if (InventoryMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (ShopMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (PlotSignMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (CaseMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
@@ -1959,6 +1961,7 @@ public partial class GuildBootstrap : MonoBehaviour
         DrawPlotNote();
         DrawBossMenu();
         DrawStorageMenu();
+        DrawInventoryMenu();
         DrawShopMenu();
         DrawPlotSignMenu();
         DrawCaseMenu();
@@ -2488,6 +2491,8 @@ public partial class GuildBootstrap : MonoBehaviour
         GUILayout.Label(guild.ReceptionistHired
             ? $"Recepcionista: {PolicyNames[(int)guild.Policy]} ({ActiveWindowCount()}/{MaxWindowCount()}) · H política · J despedir"
             : $"Sin recepcionista · J contratar ({Currency.Format(Guild.ReceptionistPrice(0))})", UiTheme.WindowText, GUILayout.Width(textW));
+        GUILayout.Space(6);
+        if (GUILayout.Button("Dar equipo de prueba", UiTheme.Button)) GiveTestGear();
     }
 
     void DrawAdventurersTab()

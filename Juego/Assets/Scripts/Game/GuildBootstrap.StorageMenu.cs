@@ -13,6 +13,7 @@ public partial class GuildBootstrap
     const float StoragePriceWidth = 76f;
     const float StorageTakeOffButtonWidth = 72f;
     const float StorageActionButtonWidth = 112f;
+    const float StorageToBagButtonWidth = 104f;
     const float StorageUseButtonWidth = 104f;
     const double SalePriceStepShare = 0.1;
 
@@ -274,6 +275,26 @@ public partial class GuildBootstrap
                 }
             }
             GUI.enabled = prevEnabled;
+        }
+
+        if (guild.PlayerGear.FreeCells > 0)
+        {
+            float toBagW = Mathf.Round(StorageToBagButtonWidth * s);
+            if (GUILayout.Button("A la mochila", UiTheme.Button, GUILayout.Width(toBagW), GUILayout.Height(btnH)))
+            {
+                if (guild.Storage.Remove(w))
+                {
+                    if (guild.PlayerGear.TryAddToBackpack(GearItem.OfWeapon(w)))
+                    {
+                        Log($"A la mochila: {DisplayText.WeaponName(w)}", LogTab.Sales);
+                        Save();
+                    }
+                    else
+                    {
+                        guild.Storage.Add(w);
+                    }
+                }
+            }
         }
 
         GUILayout.EndHorizontal();

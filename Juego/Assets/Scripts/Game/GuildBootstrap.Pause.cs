@@ -124,6 +124,7 @@ public partial class GuildBootstrap
                 "L: últimos partes",
                 "M: muro de hazañas",
                 "I: poblado (información)",
+                "Tab: inventario",
                 "F3: modo desarrollador (números, aventureros, registro) · G: registro (1–6 o ←→: pestañas · Esc: cerrar)",
                 "O: salir en persona (↑↓: elegir · Espacio/Enter: marcar o confirmar · Supr/Retroceso: cancelar salida lista · Esc: cerrar)",
             },
@@ -187,6 +188,7 @@ public partial class GuildBootstrap
         GameSettings.Changed -= OnGraphicsSettingsChanged;
         if (cam) GraphicsApplier.ClearGuildCamera(cam.GetComponent<Camera>());
         DisposeTwitchChat();
+        if (showInventoryMenu) CloseInventoryMenu();
         if (showPause) ClosePauseMenu();
         Paused = false;
     }
