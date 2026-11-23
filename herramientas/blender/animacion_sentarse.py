@@ -744,7 +744,8 @@ def pose_once(rig, d):
         ARMB = ("UpperArm", "LowerArm", "Hand")
         pre = {b: P[sd + b].matrix_basis.copy() for b in ARMB}
         m_ = solve_arm(rig, sd, pw, Rw, ew, soft=hs < 0.99, rel=rel, guard=min(1.0, hk))
-        lap = FEM_POSE[0] == "seiza" and w.TAG == "f" and hs < 0.5       # seiza hands on the thighs too
+        lap = FEM_POSE[0] == "seiza" and w.TAG == "f"    # seiza: every hand kept out of the thighs (in the air
+        # too: on their way to the lap they crossed the still-high thighs 30 mm)
         if (hk > 0.05 or lap) and MESH[0] is not None and "rw_" + s in d:    # clips' key tracks only: in the idle the
             # pushes (deepest point hopping) shook the arm 10-18 deg a frame; the seated pose is cleared at calibration
             # a hand on the knee may not sink into the leg: out along the way out of the deepest point, again
@@ -1378,7 +1379,8 @@ def keys_female(S_only=False):
         (98, st),
     ]
     if FEM_POSE[0] == "seiza":
-        return S, seiza_down(S, down, kneel), seiza_up(S, up, kneel)
+        g = dict(land_R=land_R, ARk=ARk, ALk=ALk, KRk=KRk, KLk=KLk, top_R=top_R, top_L=top_L)
+        return S, seiza_down(S, st, kneel, g), seiza_up(S, up, kneel)
     return S, down, up
 
 
@@ -1409,30 +1411,46 @@ def seiza_pose(st):
     return S
 
 
-def seiza_down(S, down, kneel):
-    """v1's way down to the tall kneel (keys up to 70, facing ahead), then back and down onto the heels: the
-    hips slow as they near the heels, the trunk leans a little forward to balance and comes up as they land,
-    the hands come onto the thighs."""
-    keep = [(f, dict(d)) for f, d in down if f <= 70]
-    for f, d in keep:
-        if "pr" in d and f >= 46:
-            d["pr"] = (d["pr"][0], d["pr"][1], 0.0)
-    keep.append((32, dict(fr_R=(55, 0, 0))))
-    # the left knee goes straight down beside the right one, the foot lifting a little and passing under (v1's
-    # sweep out to the side, needed for the yokozuwari's wide knees, read as a leg lifted sideways)
-    AL = Vector(S["fo_L"])
-    keep.append((58, dict(fo_L=tuple(AL * 0.5 + V(0.02, -0.02, 0.07)), fr_L=(50, 0, 0), kp_L=(0.1, -1.0, -0.7))))
-    keep.append((51, dict(hp_L=V(0.36, kneel.y - 0.04, 0.58))))    # out past the knee coming down
+def seiza_down(S, st, kneel, g):
+    """Standing to seiza in overlapping phases (v2b): the hips keep going down the whole way (weight shift,
+    right foot back onto its toes, right knee down, left knee down beside it in front) and start back onto the
+    heels while the left knee is still landing; the left hand rides the front knee and both hands make one long
+    trip to the thighs. The first v2 reused v1's chain of separate phases: the hips stopped 4 times and held at
+    kneeling height 24 frames, the left hand went knee -> air -> lap in a few keys (the author: "robotic")."""
+    z0 = R["hips_head"].z
+    L = R["Left"]
     lapR, lapL = Vector(S["hp_R"]), Vector(S["hp_L"])
-    return keep + [
-        (78, dict(hip=kneel + (Vector(S["hip"]) - kneel) * 0.35 + V(0, 0, 0.02), pr=(14, 0, 0), sp=(6, 0, 0),
-                  ch=(3, 0, 0), hd=(8, 0, 0), hp_R=lapR + V(0, -0.03, 0.16), hp_L=lapL + V(0, -0.03, 0.16),
-                  ho_R=S["ho_R"], ho_L=S["ho_L"], hs_R=0.0, hs_L=0.0, hk_L=0.0, cu_R=0.7, cu_L=0.7,
-                  ep_R=S["ep_R"], ep_L=S["ep_L"])),
-        (88, dict(hip=Vector(S["hip"]) + V(0, -0.01, 0.03), pr=(10, 0, 0), sp=(1, 0, 0), ch=(0, 0, 0),
-                  hd=(7, 0, 0), hp_R=lapR + V(0, -0.01, 0.04), hp_L=lapL + V(0, -0.01, 0.04))),
-        (94, dict(hip=Vector(S["hip"]) + V(0, 0, 0.004), hp_R=lapR, hp_L=lapL, cu_R=0.6, cu_L=0.6)),
-        (104, S),
+    Sh = Vector(S["hip"])
+    AL = Vector(S["fo_L"])
+    back = lambda k: kneel + (Sh - kneel) * k  # noqa: E731
+    return [
+        (1, st),
+        (12, dict(hip=V(0.03, 0.03, z0 - 0.025), pr=(0, 3, 0), hd=(12, 0, -6), nk=(4, 0, -3), sp=(2, 2, 0))),
+        (24, dict(fo_R=(-0.01, 0.20, 0.07), fr_R=(25, 0, 0), pl_R=0.0, hip=V(0.03, 0.10, z0 - 0.10),
+                  pr=(3, 3, 0), kp_R=(0, -1, 0.2))),
+        (34, dict(fo_R=tuple(g["land_R"] - R["Right"]["ankle"]), fr_R=(55, 0, 0), tf_R=-35.0, pl_R=1.0,
+                  hip=V(0.02, (0.10 + kneel.y) / 2, 0.70), pr=(5, 2, 2), sp=(4, 0, 0), hd=(14, 0, -4),
+                  hk_L=0.6, ko_L=V(*KNEE_HAND) + V(0, -0.03, 0.12), cu_L=0.8, ep_L=(0.6, 0.3, -0.3))),
+        (44, dict(fo_R=tuple(g["ARk"] - R["Right"]["ankle"]), fr_R=g["top_R"], tf_R=10.0, kw_R=1.0, kn_R=g["KRk"],
+                  kp_R=(0, -1, -0.3), hip=kneel + V(0.03, -0.03, 0.01), pr=(4, 0, 2), sp=(6, 0, 0), ch=(3, 0, 0),
+                  hk_L=1.0, ko_L=KNEE_HAND, hp_R=V(-0.27, kneel.y - 0.04, 0.52), ep_R=(-0.5, 0.4, -0.5),
+                  cu_R=1.0)),
+        (52, dict(fo_L=(0.0, 0.02, 0.03), fr_L=(20, 0, 0), pl_L=0.0, hip=kneel + V(0.02, -0.01, 0.0),
+                  pr=(5, 0, 0), hd=(12, 0, 0))),
+        # the left hand leaves the front knee before the hips go back (held to 56 the arm fell 95 mm short)
+        # and heads for the thigh in one trip
+        (49, dict(hk_L=0.0, hs_L=1.0, hp_L=V(0.22, 0.04, 0.60), ho_L=S["ho_L"], ep_L=S["ep_L"], cu_L=0.9)),
+        (58, dict(fo_L=tuple(AL * 0.5 + V(0.02, -0.02, 0.07)), fr_L=(50, 0, 0), kp_L=(0.1, -1.0, -0.7),
+                  kw_L=0.0, kn_L=g["KLk"], hip=kneel + V(0.0, 0.0, -0.005))),
+        (66, dict(fo_L=tuple(g["ALk"] - R["Left"]["ankle"]), fr_L=g["top_L"], tf_L=10.0, pl_L=1.0, kw_L=1.0,
+                  kp_L=(0, -1, -0.3), hip=back(0.18), pr=(9, 0, 0), sp=(5, 0, 0), ch=(3, 0, 0), hd=(10, 0, 0),
+                  hp_R=lapR + V(0, -0.04, 0.24), hp_L=lapL + V(0, -0.04, 0.24), ho_R=S["ho_R"], ho_L=S["ho_L"],
+                  hs_R=1.0, hs_L=1.0, ep_R=S["ep_R"], ep_L=S["ep_L"], cu_R=0.8, cu_L=0.8)),
+        (80, dict(hip=back(0.72) + V(0, 0, 0.012), pr=(12, 0, 0), sp=(3, 0, 0), ch=(1, 0, 0), hd=(8, 0, 0),
+                  hp_R=lapR + V(0, -0.02, 0.04), hp_L=lapL + V(0, -0.02, 0.04), hs_R=0.0, hs_L=0.0, cu_R=0.7,
+                  cu_L=0.7)),
+        (89, dict(hip=Sh + V(0, 0, 0.005), pr=(8, 0, 0), hp_R=lapR, hp_L=lapL)),
+        (100, S),
     ]
 
 
@@ -2402,9 +2420,9 @@ def main(args):
             IDLE.update(support=0.0, free="L", look=7.0)
             n_dn, n_up = down[-1][0], max(f for f, _ in up)
             contacts = {
-                "SitDown": {"pie_izq": (fb("Left"), 1, 46), "rodilla_der": (mesh.part("knee_R"), 46, n_dn),
-                            "rodilla_izq": (mesh.part("knee_L"), 70, n_dn), "pierna_der": (lp("Right"), 46, n_dn),
-                            "pierna_izq": (lp("Left"), 70, n_dn), "asiento": (mesh.part("seat"), 94, n_dn)},
+                "SitDown": {"pie_izq": (fb("Left"), 1, 44), "rodilla_der": (mesh.part("knee_R"), 44, n_dn),
+                            "rodilla_izq": (mesh.part("knee_L"), 66, n_dn), "pierna_der": (lp("Right"), 44, n_dn),
+                            "pierna_izq": (lp("Left"), 66, n_dn), "asiento": (mesh.part("seat"), 90, n_dn)},
                 "SitIdle": {"rodilla_der": (mesh.part("knee_R"), 1, LOOP), "rodilla_izq": (mesh.part("knee_L"), 1, LOOP),
                             "pierna_der": (lp("Right"), 1, LOOP), "pierna_izq": (lp("Left"), 1, LOOP),
                             "asiento": (mesh.part("seat"), 1, LOOP)},
@@ -2505,7 +2523,9 @@ def main(args):
         up_marks = [1, 8, 16, 22, 26, 32, 40, 46, 52, 60, 70, 80, nu] if FEM_POSE[0] == "seiza" else             [1, 10, 20, 32, 46, 56, 62, 70, 78, 86, 96]
         closeups(rig, [(b, sit) for b in clips["StandUp"]], up_marks, "sube",
                  [("perfil", -90, V(0, 0.3, 0.85), 2.0), ("tres_cuartos", -40, V(0, 0.3, 0.85), 2.0)])
-    if "video" in args and sx == "m":
+    if "video" in args and (sx == "m" or "nosim" in args):
+        # without cloth the skirt is hidden: Unity simulates it, and skinned with the Sit keys it goes under the floor
+        skirt.hide_render = sx == "f"
         panels = [[("3/4", -50, False), ("perfil", -90, False)], [("frente", 0, False), ("3/4 de atrás", -150, False)]]
         video(rig, seq, panels, resume="resume" in args)
     if sx == "f" and "nosim" not in args:
