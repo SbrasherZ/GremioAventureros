@@ -1,0 +1,329 @@
+using System;
+using System.Linq;
+using NUnit.Framework;
+
+namespace AdventurersGuild.Core.Tests
+{
+    public class BossGearTests
+    {
+        static void AssertSameWeapon(Weapon expected, Weapon actual)
+        {
+            if (expected == null) { Assert.IsNull(actual); return; }
+            Assert.IsNotNull(actual);
+            foreach (var field in typeof(Weapon).GetFields())
+                if (field.Name == nameof(Weapon.Effects)) CollectionAssert.AreEqual(expected.Effects, actual.Effects);
+                else Assert.AreEqual(field.GetValue(expected), field.GetValue(actual), field.Name);
+        }
+
+        static void AssertSameItem(GearItem expected, GearItem actual)
+        {
+            if (expected == null) { Assert.IsNull(actual); return; }
+            Assert.IsNotNull(actual);
+            Assert.AreEqual((expected.Kind, expected.Slot, expected.Weight, expected.Rarity, expected.Seed, expected.Style),
+                (actual.Kind, actual.Slot, actual.Weight, actual.Rarity, actual.Seed, actual.Style));
+            AssertSameWeapon(expected.Weapon, actual.Weapon);
+        }
+
+        [Test]
+        public void StarterKitHasCommonIronShortSwordOnly()
+        {
+            var gear = BossGear.Starter();
+
+            Assert.IsNotNull(gear.MainHand);
+            Assert.AreEqual(GearKind.Weapon, gear.MainHand.Kind);
+            Assert.AreEqual(WeaponFamily.Sword, gear.MainHand.Weapon.Family);
+            Assert.AreEqual(WeaponType.ShortSword, gear.MainHand.Weapon.Type);
+            Assert.AreEqual(Rarity.Common, gear.MainHand.Weapon.Rarity);
+            Assert.AreEqual(0, gear.MainHand.Weapon.Material);
+            Assert.AreEqual(GearTuning.StarterWeaponSeed, gear.MainHand.Weapon.BlueprintSeed);
+            Assert.IsNull(gear.OffHand);
+            Assert.AreEqual(BossGear.BackpackSize, gear.FreeCells);
+            Assert.IsTrue(gear.Armour.All(x => x == null));
+            Assert.IsTrue(gear.Civil.All(x => x == null));
+            Assert.AreEqual(0f, gear.PhysicalDefence);
+            Assert.AreEqual(0f, gear.MagicalDefence);
+
+            var guild = new Guild();
+            AssertSameItem(gear.MainHand, guild.PlayerGear.MainHand);
+            Assert.IsNull(guild.PlayerGear.OffHand);
+        }
+
+        [Test]
+        public void EquipArmourFromBackpackAndSwapExistingPiece()
+        {
+            var gear = new BossGear();
+            var ironChest = GearItem.OfArmour(GearSlot.Chest, Armour.Plate, Rarity.Common, 11);
+            var epicChest = GearItem.OfArmour(GearSlot.Chest, Armour.Leather, Rarity.Epic, 22);
+
+            Assert.IsTrue(gear.TryAddToBackpack(ironChest));
+            Assert.AreEqual(BossGear.BackpackSize - 1, gear.FreeCells);
+
+            Assert.IsTrue(gear.Equip(0));
+            Assert.AreSame(ironChest, gear.Armour[(int)GearSlot.Chest]);
+            Assert.IsNull(gear.Backpack[0]);
+            Assert.AreEqual(BossGear.BackpackSize, gear.FreeCells);
+
+            Assert.IsTrue(gear.TryAddToBackpack(epicChest));
+            Assert.IsTrue(gear.Equip(0));
+            Assert.AreSame(epicChest, gear.Armour[(int)GearSlot.Chest]);
+            Assert.AreSame(ironChest, gear.Backpack[0]);
+            Assert.AreEqual(BossGear.BackpackSize - 1, gear.FreeCells);
+        }
+
+        [Test]
+        public void TwoHandedWeaponDisplacesMainAndOffHandIntoBackpack()
+        {
+            var gear = BossGear.Starter();
+            var starterSword = gear.MainHand;
+            var shield = GearItem.OfWeapon(WeaponGenerator.Generate(WeaponFamily.Shield, 5, null, Rarity.Common));
+            var bow = GearItem.OfWeapon(WeaponGenerator.Generate(WeaponFamily.Bow, 7, null, Rarity.Rare));
+
+            Assert.IsTrue(gear.TryAddToBackpack(shield));
+            Assert.IsTrue(gear.Equip(0)); // OffHandOnly always goes to OffHand
+            Assert.AreSame(starterSword, gear.MainHand);
+            Assert.AreSame(shield, gear.OffHand);
+
+            Assert.IsTrue(gear.TryAddToBackpack(bow));
+            Assert.IsTrue(gear.Equip(0, offHand: true)); // TwoHanded always goes to MainHand
+            Assert.AreSame(bow, gear.MainHand);
+            Assert.IsNull(gear.OffHand);
+            Assert.AreEqual(BossGear.BackpackSize - 2, gear.FreeCells);
+            Assert.IsTrue(gear.Backpack.Contains(starterSword));
+            Assert.IsTrue(gear.Backpack.Contains(shield));
+        }
+
+        [Test]
+        public void OffHandItemWithTwoHanderInMainDisplacesTwoHander()
+        {
+            var gear = new BossGear();
+            var spear = GearItem.OfWeapon(WeaponGenerator.Generate(WeaponFamily.Spear, 3, null, Rarity.Uncommon));
+            var orb = GearItem.OfWeapon(WeaponGenerator.Generate(WeaponFamily.Orb, 4, null, Rarity.Rare));
+            var dagger = GearItem.OfWeapon(WeaponGenerator.Generate(WeaponFamily.Dagger, 9, null, Rarity.Common));
+
+            Assert.IsTrue(gear.TryAddToBackpack(spear));
+            Assert.IsTrue(gear.Equip(0));
+            Assert.AreSame(spear, gear.MainHand);
+
+            // OffHandOnly weapon displaces the two-hander in MainHand.
+            Assert.IsTrue(gear.TryAddToBackpack(orb));
+            Assert.IsTrue(gear.Equip(0));
+            Assert.IsNull(gear.MainHand);
+            Assert.AreSame(orb, gear.OffHand);
+            Assert.AreSame(spear, gear.Backpack[0]);
+
+            // Re-equip spear (displacing orb), then equip a one-handed dagger into OffHand.
+            Assert.IsTrue(gear.Equip(0));
+            Assert.AreSame(spear, gear.MainHand);
+            Assert.IsNull(gear.OffHand);
+            Assert.AreSame(orb, gear.Backpack[0]);
+
+            Assert.IsTrue(gear.TryAddToBackpack(dagger)); // goes to cell 1
+            Assert.IsTrue(gear.Equip(1, offHand: true));
+            Assert.IsNull(gear.MainHand);
+            Assert.AreSame(dagger, gear.OffHand);
+            Assert.AreSame(spear, gear.Backpack[1]);
+        }
+
+        [Test]
+        public void FullBackpackMakesTwoItemDisplacementEquipFailWithoutChangingAnything()
+        {
+            var gear = BossGear.Starter();
+            var shield = GearItem.OfWeapon(WeaponGenerator.Generate(WeaponFamily.Shield, 12, null, Rarity.Common));
+            Assert.IsTrue(gear.TryAddToBackpack(shield));
+            Assert.IsTrue(gear.Equip(0));
+
+            var spear = GearItem.OfWeapon(WeaponGenerator.Generate(WeaponFamily.Spear, 15, null, Rarity.Epic));
+            const int spearIndex = 7;
+            for (int i = 0; i < BossGear.BackpackSize; i++)
+            {
+                var filler = i == spearIndex
+                    ? spear
+                    : GearItem.OfArmour(GearSlot.Feet, Armour.Cloth, Rarity.Common, 100 + i);
+                Assert.IsTrue(gear.TryAddToBackpack(filler));
+            }
+            Assert.AreEqual(0, gear.FreeCells);
+            Assert.IsFalse(gear.TryAddToBackpack(GearItem.OfGarment(GearSlot.Head, 0, 1)));
+
+            var mainBefore = gear.MainHand;
+            var offBefore = gear.OffHand;
+            var bagBefore = (GearItem[])gear.Backpack.Clone();
+
+            Assert.IsFalse(gear.Equip(spearIndex));
+            Assert.AreSame(mainBefore, gear.MainHand);
+            Assert.AreSame(offBefore, gear.OffHand);
+            for (int i = 0; i < BossGear.BackpackSize; i++)
+                Assert.AreSame(bagBefore[i], gear.Backpack[i], $"cell {i}");
+
+            Assert.IsFalse(gear.UnequipHand(false));
+            Assert.IsFalse(gear.UnequipHand(true));
+            Assert.AreSame(mainBefore, gear.MainHand);
+            Assert.AreSame(offBefore, gear.OffHand);
+        }
+
+        [Test]
+        public void FullIronPlateSetDefenceEqualsDefenceRules()
+        {
+            var gear = new BossGear();
+            foreach (GearSlot slot in Enum.GetValues(typeof(GearSlot)))
+            {
+                Assert.IsTrue(gear.TryAddToBackpack(GearItem.OfArmour(slot, Armour.Plate, Rarity.Common, (int)slot + 1)));
+                Assert.IsTrue(gear.Equip(0));
+            }
+
+            Assert.AreEqual(DefenceRules.Defence(Armour.Plate, 1, false), gear.PhysicalDefence, 0.01f);
+            Assert.AreEqual(DefenceRules.Defence(Armour.Plate, 1, true), gear.MagicalDefence, 0.01f);
+
+            var mythicCloth = new BossGear();
+            foreach (GearSlot slot in Enum.GetValues(typeof(GearSlot)))
+            {
+                Assert.IsTrue(mythicCloth.TryAddToBackpack(GearItem.OfArmour(slot, Armour.Cloth, Rarity.Mythic, (int)slot + 10)));
+                Assert.IsTrue(mythicCloth.Equip(0));
+            }
+
+            Assert.AreEqual(DefenceRules.Defence(Armour.Cloth, DefenceTuning.MaxTier, false), mythicCloth.PhysicalDefence, 0.01f);
+            Assert.AreEqual(DefenceRules.Defence(Armour.Cloth, DefenceTuning.MaxTier, true), mythicCloth.MagicalDefence, 0.01f);
+        }
+
+        [Test]
+        public void CivilGarmentsGiveZeroDefence()
+        {
+            var gear = new BossGear();
+            foreach (GearSlot slot in Enum.GetValues(typeof(GearSlot)))
+            {
+                var garment = GearItem.OfGarment(slot, style: (int)slot, seed: 50 + (int)slot);
+                Assert.AreEqual(Rarity.Common, garment.Rarity);
+                Assert.AreEqual(0f, garment.PhysicalDefence);
+                Assert.AreEqual(0f, garment.MagicalDefence);
+                Assert.IsTrue(gear.TryAddToBackpack(garment));
+                Assert.IsTrue(gear.Equip(0));
+            }
+
+            Assert.AreEqual(0f, gear.PhysicalDefence);
+            Assert.AreEqual(0f, gear.MagicalDefence);
+
+            var chestArmour = GearItem.OfArmour(GearSlot.Chest, Armour.Plate, Rarity.Rare, 99);
+            Assert.IsTrue(gear.TryAddToBackpack(chestArmour));
+            Assert.IsTrue(gear.Equip(0));
+            Assert.AreEqual(chestArmour.PhysicalDefence, gear.PhysicalDefence, 0.001f);
+            Assert.AreEqual(chestArmour.MagicalDefence, gear.MagicalDefence, 0.001f);
+        }
+
+        [Test]
+        public void UnequipMovesEquippedItemsToFirstFreeCell()
+        {
+            var gear = BossGear.Starter();
+            var sword = gear.MainHand;
+            var shield = GearItem.OfWeapon(WeaponGenerator.Generate(WeaponFamily.Shield, 2, null, Rarity.Common));
+            var chest = GearItem.OfArmour(GearSlot.Chest, Armour.Leather, Rarity.Uncommon, 3);
+            var hat = GearItem.OfGarment(GearSlot.Head, 2, 4);
+            var spacer = GearItem.OfGarment(GearSlot.Feet, 1, 5);
+
+            Assert.IsTrue(gear.TryAddToBackpack(shield));
+            Assert.IsTrue(gear.Equip(0));
+            Assert.IsTrue(gear.TryAddToBackpack(chest));
+            Assert.IsTrue(gear.Equip(0));
+            Assert.IsTrue(gear.TryAddToBackpack(hat));
+            Assert.IsTrue(gear.Equip(0));
+
+            // Put an item at cell 1 while leaving cell 0 free.
+            gear.Backpack[1] = spacer;
+
+            Assert.IsTrue(gear.Unequip(GearSlot.Chest, civil: false));
+            Assert.IsNull(gear.Armour[(int)GearSlot.Chest]);
+            Assert.AreSame(chest, gear.Backpack[0]);
+            Assert.IsFalse(gear.Unequip(GearSlot.Chest, civil: false));
+
+            Assert.IsTrue(gear.Unequip(GearSlot.Head, civil: true));
+            Assert.IsNull(gear.Civil[(int)GearSlot.Head]);
+            Assert.AreSame(hat, gear.Backpack[2]);
+            Assert.IsFalse(gear.Unequip(GearSlot.Head, civil: true));
+
+            Assert.IsTrue(gear.UnequipHand(off: true));
+            Assert.IsNull(gear.OffHand);
+            Assert.AreSame(shield, gear.Backpack[3]);
+            Assert.IsFalse(gear.UnequipHand(off: true));
+
+            Assert.IsTrue(gear.UnequipHand(off: false));
+            Assert.IsNull(gear.MainHand);
+            Assert.AreSame(sword, gear.Backpack[4]);
+            Assert.IsFalse(gear.UnequipHand(off: false));
+        }
+
+        [Test]
+        public void SaveRoundTripPreservesFullGearAndBackpackGaps()
+        {
+            var g = new Guild();
+            var gear = g.PlayerGear;
+
+            var rapier = WeaponGenerator.Generate(WeaponFamily.Rapier, 10, 20, Rarity.Epic);
+            rapier.AppraisedValue = 777;
+            var shield = WeaponGenerator.Generate(WeaponFamily.Shield, 11, 21, Rarity.Rare);
+
+            // Replace starter sword with rapier + shield.
+            Assert.IsTrue(gear.TryAddToBackpack(GearItem.OfWeapon(rapier)));
+            Assert.IsTrue(gear.Equip(0)); // starter sword returns to cell 0
+            gear.Backpack[0] = null;
+            Assert.IsTrue(gear.TryAddToBackpack(GearItem.OfWeapon(shield)));
+            Assert.IsTrue(gear.Equip(0));
+
+            var weights = new[] { Armour.Cloth, Armour.Leather, Armour.Plate, Armour.Leather, Armour.Plate };
+            var rarities = new[] { Rarity.Common, Rarity.Uncommon, Rarity.Rare, Rarity.Epic, Rarity.Mythic };
+            for (int i = 0; i < GearTuning.SlotCount; i++)
+            {
+                var slot = (GearSlot)i;
+                Assert.IsTrue(gear.TryAddToBackpack(GearItem.OfArmour(slot, weights[i], rarities[i], 300 + i)));
+                Assert.IsTrue(gear.Equip(0));
+                Assert.IsTrue(gear.TryAddToBackpack(GearItem.OfGarment(slot, style: i + 1, seed: 400 + i)));
+                Assert.IsTrue(gear.Equip(0));
+            }
+
+            // Populate backpack with intentional null gaps.
+            var bow = WeaponGenerator.Generate(WeaponFamily.Bow, 88, 99, Rarity.Legendary);
+            gear.Backpack[0] = GearItem.OfWeapon(bow);
+            gear.Backpack[4] = GearItem.OfArmour(GearSlot.Hands, Armour.Plate, Rarity.Legendary, 501);
+            gear.Backpack[17] = GearItem.OfGarment(GearSlot.Legs, style: 3, seed: 602);
+            gear.Backpack[BossGear.BackpackSize - 1] = GearItem.OfWeapon(WeaponGenerator.Generate(WeaponFamily.Wand, 55, null, Rarity.Common));
+
+            Assert.AreEqual(39, SaveFormat.Version);
+            var json = SaveFormat.Write(SaveFormat.Capture(g));
+            var restored = SaveFormat.Restore(SaveFormat.Read(json));
+            var loaded = restored.PlayerGear;
+
+            AssertSameItem(gear.MainHand, loaded.MainHand);
+            AssertSameItem(gear.OffHand, loaded.OffHand);
+            Assert.AreEqual(777, loaded.MainHand.Weapon.AppraisedValue);
+            for (int i = 0; i < GearTuning.SlotCount; i++)
+            {
+                AssertSameItem(gear.Armour[i], loaded.Armour[i]);
+                AssertSameItem(gear.Civil[i], loaded.Civil[i]);
+            }
+            for (int i = 0; i < BossGear.BackpackSize; i++)
+                AssertSameItem(gear.Backpack[i], loaded.Backpack[i]);
+            Assert.AreEqual(gear.FreeCells, loaded.FreeCells);
+            Assert.AreEqual(gear.PhysicalDefence, loaded.PhysicalDefence, 0.001f);
+            Assert.AreEqual(gear.MagicalDefence, loaded.MagicalDefence, 0.001f);
+        }
+
+        [Test]
+        public void Version38SaveLoadsStarterKit()
+        {
+            const string v38Json = "{\"Version\":38,\"Copper\":250}";
+            var data = SaveFormat.Read(v38Json);
+            Assert.AreEqual(SaveFormat.Version, data.Version);
+            Assert.IsNull(data.PlayerGear);
+
+            var guild = SaveFormat.Restore(data);
+            var starter = BossGear.Starter();
+            AssertSameItem(starter.MainHand, guild.PlayerGear.MainHand);
+            Assert.IsNull(guild.PlayerGear.OffHand);
+            Assert.AreEqual(BossGear.BackpackSize, guild.PlayerGear.FreeCells);
+            Assert.IsTrue(guild.PlayerGear.Armour.All(x => x == null));
+            Assert.IsTrue(guild.PlayerGear.Civil.All(x => x == null));
+
+            var v38Data = new SaveData { Version = 38, Copper = 100, PlayerGear = null };
+            var fromDto = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(v38Data)));
+            AssertSameItem(starter.MainHand, fromDto.PlayerGear.MainHand);
+            Assert.IsNull(fromDto.PlayerGear.OffHand);
+        }
+    }
+}

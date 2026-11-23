@@ -87,6 +87,8 @@ public sealed class HeavyArmour : MonoBehaviour
 
     public IReadOnlyList<SkinnedMeshRenderer> Renderers => renderers;
 
+    // Inventory preview: while set, Equip builds only the kit pieces (names as in PieceNames) it accepts. Always cleared after use.
+    public static System.Func<string, bool> PieceFilter;
     public static HeavyArmour Equip(HumanBody body, int seed)
     {
         if (body == null) throw new ArgumentNullException(nameof(body));
@@ -113,6 +115,7 @@ public sealed class HeavyArmour : MonoBehaviour
         for (int i = 0; i < PieceNames.Length; i++)
         {
             string piece = PieceNames[i];
+            if (PieceFilter != null && !PieceFilter(piece)) continue;
             string path = ResourcePrefix + piece + MaleSuffix;
             var prefab = Resources.Load<GameObject>(path);
             if (prefab == null)

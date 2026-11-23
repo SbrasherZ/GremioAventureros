@@ -69,6 +69,8 @@ namespace AdventurersGuild.Core
         public string PlayerName;
         public bool PlayerFemale;
         public List<LookValueData> PlayerLook;
+        // Version 39: the Boss's equipment and backpack; missing in older saves means the starter kit.
+        public GearData PlayerGear;
         [IgnoreDataMember]
         public bool NeedsSaleListMigration;
     }
@@ -84,6 +86,24 @@ namespace AdventurersGuild.Core
     {
         public string Id;
         public int Value;
+    }
+
+    public class GearItemData
+    {
+        public GearKind Kind;
+        public WeaponData Weapon;
+        public GearSlot Slot;
+        public Armour Weight;
+        public Rarity Rarity;
+        public int Seed;
+        public int Style;
+    }
+
+    public class GearData
+    {
+        public List<GearItemData> Backpack;
+        public GearItemData MainHand, OffHand;
+        public List<GearItemData> Armour, Civil;
     }
 
     public class CaseData
@@ -326,7 +346,8 @@ namespace AdventurersGuild.Core
         // 36: receptionist shifts (SaveData.Receptionists); older saves with ReceptionistDismissed false get one tier 0 shift from load time, true gets none.
         // 37: guild fair levels and upgrades (GuildSiteData.Level, Upgrading, UpgradeStartDay); older saves load sites at level 1, not upgrading.
         // 38: weapon damage now comes from the metal range; saved weapons regenerate from their seeds with the new damage, and older saves clear AppraisedValue.
-        public const int Version = 38;
+        // 39: the Boss's equipment and backpack (SaveData.PlayerGear); older saves keep the starter kit.
+        public const int Version = 39;
         static readonly CellRect OldReception = new CellRect(-6, -4, 6, 4);
         static readonly CellRect OldClassRoom = new CellRect(-14, -4, -6, 4);
         static readonly CellRect OldBossOffice = new CellRect(6, -4, 13, 2);
@@ -378,6 +399,13 @@ namespace AdventurersGuild.Core
             }
             foreach (var o in data.SaleList ?? new List<SaleOfferData>())
                 if (o?.Weapon != null) weapons.Add(o.Weapon);
+            if (data.Version >= 39 && data.PlayerGear != null)
+            {
+                if (data.PlayerGear.MainHand?.Weapon != null) weapons.Add(data.PlayerGear.MainHand.Weapon);
+                if (data.PlayerGear.OffHand?.Weapon != null) weapons.Add(data.PlayerGear.OffHand.Weapon);
+                foreach (var item in data.PlayerGear.Backpack ?? new List<GearItemData>())
+                    if (item?.Weapon != null) weapons.Add(item.Weapon);
+            }
             foreach (var w in weapons)
             {
                 if (w == null) continue;
@@ -489,6 +517,7 @@ namespace AdventurersGuild.Core
             if (data.Version < 37)
                 foreach (var s in data.GuildSites ?? new List<GuildSiteData>())
                     if (s != null) { s.Level = 1; s.Upgrading = false; s.UpgradeStartDay = 0; }
+            if (data.Version < 39) data.PlayerGear = null;
             data.Version = Version;
             return data;
         }
@@ -574,6 +603,7 @@ namespace AdventurersGuild.Core
                 PlayerLook = g.PlayerLook == null ? null : (g.PlayerLook.Values ?? new Dictionary<string, int>())
                     .Select(p => new LookValueData { Id = p.Key, Value = p.Value })
                     .OrderBy(v => v.Id, StringComparer.Ordinal).ToList(),
+                PlayerGear = Of(g.PlayerGear),
                 Homes = g.Homes.ConvertAll(h => new HomeData
                 {
                     Owner = h.Owner == null ? -1 : g.Adventurers.IndexOf(h.Owner),
@@ -827,6 +857,48 @@ namespace AdventurersGuild.Core
                             look.Set(entry.Id, entry.Value);
                 g.PlayerLook = look;
             }
+            if (d.PlayerGear != null && (d.Version == 0 || d.Version >= 39))
+            {
+                g.PlayerGear.Clear();
+                if (d.PlayerGear.Backpack != null)
+                {
+                    int n = Math.Min(d.PlayerGear.Backpack.Count, BossGear.BackpackSize);
+                    for (int i = 0; i < n; i++)
+                        g.PlayerGear.Backpack[i] = Of(d.PlayerGear.Backpack[i]);
+                }
+                var main = Of(d.PlayerGear.MainHand);
+                if (main != null && main.Kind == GearKind.Weapon)
+                {
+                    if (main.Weapon.Hands == Handedness.OffHandOnly) g.PlayerGear.TryAddToBackpack(main);
+                    else g.PlayerGear.MainHand = main;
+                }
+                var off = Of(d.PlayerGear.OffHand);
+                if (off != null && off.Kind == GearKind.Weapon)
+                {
+                    if (Adventurer.CanHold(g.PlayerGear.MainHand?.Weapon, off.Weapon)) g.PlayerGear.OffHand = off;
+                    else g.PlayerGear.TryAddToBackpack(off);
+                }
+                if (d.PlayerGear.Armour != null)
+                {
+                    int n = Math.Min(d.PlayerGear.Armour.Count, GearTuning.SlotCount);
+                    for (int i = 0; i < n; i++)
+                    {
+                        var piece = Of(d.PlayerGear.Armour[i]);
+                        if (piece != null && piece.Kind == GearKind.Armour && (int)piece.Slot == i)
+                            g.PlayerGear.Armour[i] = piece;
+                    }
+                }
+                if (d.PlayerGear.Civil != null)
+                {
+                    int n = Math.Min(d.PlayerGear.Civil.Count, GearTuning.SlotCount);
+                    for (int i = 0; i < n; i++)
+                    {
+                        var garment = Of(d.PlayerGear.Civil[i]);
+                        if (garment != null && garment.Kind == GearKind.Garment && (int)garment.Slot == i)
+                            g.PlayerGear.Civil[i] = garment;
+                    }
+                }
+            }
             if (d.BusinessPlots != null)
                 foreach (int id in d.BusinessPlots)
                     if (id >= 0) g.SetPlotUse(id, true);
@@ -988,6 +1060,59 @@ namespace AdventurersGuild.Core
             var s = WeaponGenerator.Generate(d.Family, d.BlueprintSeed, d.ValueSeed, d.Rarity);
             s.AppraisedValue = d.AppraisedValue;
             return s;
+        }
+
+        static GearItemData Of(GearItem item) => item == null ? null : new GearItemData
+        {
+            Kind = item.Kind,
+            Weapon = item.Kind == GearKind.Weapon ? Of(item.Weapon) : null,
+            Slot = item.Slot,
+            Weight = item.Weight,
+            Rarity = item.Rarity,
+            Seed = item.Seed,
+            Style = item.Style,
+        };
+
+        static GearItem Of(GearItemData d)
+        {
+            if (d == null || !Enum.IsDefined(typeof(GearKind), d.Kind)) return null;
+            switch (d.Kind)
+            {
+                case GearKind.Weapon:
+                    var w = Of(d.Weapon);
+                    return w == null ? null : GearItem.OfWeapon(w);
+                case GearKind.Armour:
+                    if (!Enum.IsDefined(typeof(GearSlot), d.Slot) || !Enum.IsDefined(typeof(Armour), d.Weight)) return null;
+                    var rarity = (Rarity)Math.Clamp((int)d.Rarity, (int)Rarity.Common, (int)Rarity.Mythic);
+                    return GearItem.OfArmour(d.Slot, d.Weight, rarity, d.Seed);
+                case GearKind.Garment:
+                    if (!Enum.IsDefined(typeof(GearSlot), d.Slot)) return null;
+                    return GearItem.OfGarment(d.Slot, Math.Max(0, d.Style), d.Seed);
+                default:
+                    return null;
+            }
+        }
+
+        static GearData Of(BossGear gear)
+        {
+            if (gear == null) return null;
+            var backpack = new List<GearItemData>(BossGear.BackpackSize);
+            for (int i = 0; i < BossGear.BackpackSize; i++) backpack.Add(Of(gear.Backpack[i]));
+            var armour = new List<GearItemData>(GearTuning.SlotCount);
+            var civil = new List<GearItemData>(GearTuning.SlotCount);
+            for (int i = 0; i < GearTuning.SlotCount; i++)
+            {
+                armour.Add(Of(gear.Armour[i]));
+                civil.Add(Of(gear.Civil[i]));
+            }
+            return new GearData
+            {
+                Backpack = backpack,
+                MainHand = Of(gear.MainHand),
+                OffHand = Of(gear.OffHand),
+                Armour = armour,
+                Civil = civil,
+            };
         }
 
         static MissionData Of(Mission m) =>

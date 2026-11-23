@@ -38,6 +38,7 @@ public static class DisplayText
     static readonly string[] DamageKindNames = { "corte", "perforación", "contundente", "mágico" };
     static readonly string[] StatNames = { "Fuerza", "Destreza", "Inteligencia", "Sabiduría", "Constitución", "Carisma", "Suerte" };
     static readonly string[] MaterialNames = { "Hierro", "Acero", "Mitril", "Oricalco", "Lunar", "Adamantita" };
+    public static string MetalOf(Rarity r) => MaterialNames[System.Math.Clamp((int)r, 0, MaterialNames.Length - 1)];
     static readonly string[] EffectNames =
         { "Daño de fuego", "Daño de hielo", "Daño de rayo", "Robo de vida", "Golpe crítico", "Velocidad de ataque", "Penetración de armadura", "Daño a no-muertos" };
     static readonly string[] EffectSuffixes =

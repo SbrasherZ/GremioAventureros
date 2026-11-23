@@ -1,0 +1,258 @@
+using System;
+
+namespace AdventurersGuild.Core
+{
+    // Saved by number: only append. Used for both armour pieces and civil garments.
+    public enum GearSlot { Head, Chest, Hands, Legs, Feet }
+
+    // Saved by number: only append.
+    public enum GearKind { Weapon, Armour, Garment }
+
+    // Balance constants for personal equipment pieces and the Boss's starter kit.
+    public static class GearTuning
+    {
+        public const int SlotCount = 5;
+        public const int StarterWeaponSeed = 42; // SwordShape length 0.613 < 0.75: ShortSword
+
+        // Slot shares of a complete armour set's defence; they sum to 1.
+        public const float HeadShare = 0.20f;
+        public const float ChestShare = 0.35f;
+        public const float HandsShare = 0.15f;
+        public const float LegsShare = 0.20f;
+        public const float FeetShare = 0.10f;
+
+        public static float SlotShare(GearSlot slot) => slot switch
+        {
+            GearSlot.Head => HeadShare,
+            GearSlot.Chest => ChestShare,
+            GearSlot.Hands => HandsShare,
+            GearSlot.Legs => LegsShare,
+            GearSlot.Feet => FeetShare,
+            _ => 0f,
+        };
+    }
+
+    // One piece of personal equipment: a weapon, an armour piece or a civil garment. Immutable after creation.
+    public class GearItem
+    {
+        public GearKind Kind { get; }
+        public Weapon Weapon { get; }
+        public GearSlot Slot { get; }
+        public Armour Weight { get; }
+        public Rarity Rarity { get; }
+        public int Seed { get; }
+        public int Style { get; }
+
+        // Armour rarity maps to metal tier 1..DefenceTuning.MaxTier (Common = iron = 1 .. Mythic = adamantite = 6).
+        public int Tier => Kind == GearKind.Armour ? Math.Clamp((int)Rarity + 1, 1, DefenceTuning.MaxTier) : 0;
+
+        public float PhysicalDefence => Kind == GearKind.Armour
+            ? DefenceRules.Defence(Weight, Tier, false) * GearTuning.SlotShare(Slot)
+            : 0f;
+
+        public float MagicalDefence => Kind == GearKind.Armour
+            ? DefenceRules.Defence(Weight, Tier, true) * GearTuning.SlotShare(Slot)
+            : 0f;
+
+        GearItem(GearKind kind, Weapon weapon, GearSlot slot, Armour weight, Rarity rarity, int seed, int style)
+        {
+            Kind = kind;
+            Weapon = weapon;
+            Slot = slot;
+            Weight = weight;
+            Rarity = rarity;
+            Seed = seed;
+            Style = style;
+        }
+
+        public static GearItem OfWeapon(Weapon weapon)
+        {
+            if (weapon == null) throw new ArgumentNullException(nameof(weapon));
+            return new GearItem(GearKind.Weapon, weapon, default, default, weapon.Rarity, 0, 0);
+        }
+
+        public static GearItem OfArmour(GearSlot slot, Armour weight, Rarity rarity, int seed)
+        {
+            if (!Enum.IsDefined(typeof(GearSlot), slot)) throw new ArgumentOutOfRangeException(nameof(slot));
+            if (!Enum.IsDefined(typeof(Armour), weight)) throw new ArgumentOutOfRangeException(nameof(weight));
+            if (!Enum.IsDefined(typeof(Rarity), rarity)) throw new ArgumentOutOfRangeException(nameof(rarity));
+            return new GearItem(GearKind.Armour, null, slot, weight, rarity, seed, 0);
+        }
+
+        public static GearItem OfGarment(GearSlot slot, int style, int seed)
+        {
+            if (!Enum.IsDefined(typeof(GearSlot), slot)) throw new ArgumentOutOfRangeException(nameof(slot));
+            if (style < 0) throw new ArgumentOutOfRangeException(nameof(style));
+            return new GearItem(GearKind.Garment, null, slot, default, Rarity.Common, seed, style);
+        }
+    }
+
+    // The Boss's personal equipment and backpack. No class restrictions: only the hands rule (Adventurer.CanHold) applies.
+    public class BossGear
+    {
+        public const int BackpackColumns = 6;
+        public const int BackpackRows = 5;
+        public const int BackpackSize = BackpackColumns * BackpackRows;
+
+        public readonly GearItem[] Backpack = new GearItem[BackpackSize];
+        public GearItem MainHand { get; internal set; }
+        public GearItem OffHand { get; internal set; }
+        public readonly GearItem[] Armour = new GearItem[GearTuning.SlotCount];
+        public readonly GearItem[] Civil = new GearItem[GearTuning.SlotCount];
+
+        public int FreeCells
+        {
+            get
+            {
+                int free = 0;
+                for (int i = 0; i < Backpack.Length; i++)
+                    if (Backpack[i] == null) free++;
+                return free;
+            }
+        }
+
+        public float PhysicalDefence
+        {
+            get
+            {
+                float total = 0f;
+                for (int i = 0; i < Armour.Length; i++)
+                    if (Armour[i] != null) total += Armour[i].PhysicalDefence;
+                return total;
+            }
+        }
+
+        public float MagicalDefence
+        {
+            get
+            {
+                float total = 0f;
+                for (int i = 0; i < Armour.Length; i++)
+                    if (Armour[i] != null) total += Armour[i].MagicalDefence;
+                return total;
+            }
+        }
+
+        public bool TryAddToBackpack(GearItem item)
+        {
+            if (item == null) return false;
+            for (int i = 0; i < Backpack.Length; i++)
+            {
+                if (Backpack[i] != null) continue;
+                Backpack[i] = item;
+                return true;
+            }
+            return false;
+        }
+
+        // Equips the item at backpackIndex in its natural slot. Displaced items return to free bag cells
+        // after freeing backpackIndex; if there is not enough room, nothing changes and false is returned.
+        public bool Equip(int backpackIndex, bool offHand = false)
+        {
+            if (backpackIndex < 0 || backpackIndex >= Backpack.Length) return false;
+            var item = Backpack[backpackIndex];
+            if (item == null) return false;
+
+            switch (item.Kind)
+            {
+                case GearKind.Armour:
+                {
+                    int slot = (int)item.Slot;
+                    var prev = Armour[slot];
+                    Backpack[backpackIndex] = null;
+                    Armour[slot] = item;
+                    if (prev != null) TryAddToBackpack(prev);
+                    return true;
+                }
+                case GearKind.Garment:
+                {
+                    int slot = (int)item.Slot;
+                    var prev = Civil[slot];
+                    Backpack[backpackIndex] = null;
+                    Civil[slot] = item;
+                    if (prev != null) TryAddToBackpack(prev);
+                    return true;
+                }
+                case GearKind.Weapon:
+                {
+                    if (item.Weapon == null) return false;
+                    var hands = item.Weapon.Hands;
+                    bool placeOff = hands == Handedness.OffHandOnly || (offHand && hands == Handedness.OneHanded);
+
+                    GearItem newMain, newOff;
+                    GearItem displaced1, displaced2 = null;
+                    if (!placeOff)
+                    {
+                        displaced1 = MainHand;
+                        newMain = item;
+                        newOff = OffHand;
+                        if (newOff != null && !Adventurer.CanHold(newMain.Weapon, newOff.Weapon))
+                        {
+                            displaced2 = newOff;
+                            newOff = null;
+                        }
+                    }
+                    else
+                    {
+                        displaced1 = OffHand;
+                        newMain = MainHand;
+                        newOff = item;
+                        if (newMain != null && !Adventurer.CanHold(newMain.Weapon, newOff.Weapon))
+                        {
+                            displaced2 = newMain;
+                            newMain = null;
+                        }
+                    }
+
+                    if (!Adventurer.CanHold(newMain?.Weapon, newOff?.Weapon)) return false;
+
+                    int needed = (displaced1 != null ? 1 : 0) + (displaced2 != null ? 1 : 0);
+                    if (needed > FreeCells + 1) return false;
+
+                    Backpack[backpackIndex] = null;
+                    MainHand = newMain;
+                    OffHand = newOff;
+                    if (displaced1 != null) TryAddToBackpack(displaced1);
+                    if (displaced2 != null) TryAddToBackpack(displaced2);
+                    return true;
+                }
+                default:
+                    return false;
+            }
+        }
+
+        public bool Unequip(GearSlot slot, bool civil = false)
+        {
+            if (!Enum.IsDefined(typeof(GearSlot), slot)) return false;
+            var slots = civil ? Civil : Armour;
+            int index = (int)slot;
+            var item = slots[index];
+            if (item == null || !TryAddToBackpack(item)) return false;
+            slots[index] = null;
+            return true;
+        }
+
+        public bool UnequipHand(bool off = false)
+        {
+            var item = off ? OffHand : MainHand;
+            if (item == null || !TryAddToBackpack(item)) return false;
+            if (off) OffHand = null;
+            else MainHand = null;
+            return true;
+        }
+
+        internal void Clear()
+        {
+            MainHand = null;
+            OffHand = null;
+            Array.Clear(Backpack, 0, Backpack.Length);
+            Array.Clear(Armour, 0, Armour.Length);
+            Array.Clear(Civil, 0, Civil.Length);
+        }
+
+        public static BossGear Starter() => new BossGear
+        {
+            MainHand = GearItem.OfWeapon(WeaponGenerator.Generate(WeaponFamily.Sword, GearTuning.StarterWeaponSeed, null, Rarity.Common)),
+        };
+    }
+}

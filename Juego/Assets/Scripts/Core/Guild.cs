@@ -18,6 +18,7 @@ namespace AdventurersGuild.Core
         public int ResourceValue; // loose value of resources from before they had names (older saves); sold with the stock (Guild.Town.cs)
         public int Debt;
         public CharacterLook PlayerLook;
+        public readonly BossGear PlayerGear = BossGear.Starter();
         public readonly List<Adventurer> Adventurers = new List<Adventurer>();
         public readonly List<Mission> Board = new List<Mission>();
         public readonly List<AwayParty> Away = new List<AwayParty>();
