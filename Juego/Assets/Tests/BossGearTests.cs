@@ -284,7 +284,7 @@ namespace AdventurersGuild.Core.Tests
             gear.Backpack[17] = GearItem.OfGarment(GearSlot.Legs, style: 3, seed: 602);
             gear.Backpack[BossGear.BackpackSize - 1] = GearItem.OfWeapon(WeaponGenerator.Generate(WeaponFamily.Wand, 55, null, Rarity.Common));
 
-            Assert.AreEqual(39, SaveFormat.Version);
+            Assert.AreEqual(40, SaveFormat.Version);
             var json = SaveFormat.Write(SaveFormat.Capture(g));
             var restored = SaveFormat.Restore(SaveFormat.Read(json));
             var loaded = restored.PlayerGear;
@@ -362,6 +362,31 @@ namespace AdventurersGuild.Core.Tests
             var loaded = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g)))).PlayerGear;
             var stack = loaded.Backpack.First(x => x != null && x.Kind == GearKind.Resource);
             Assert.AreEqual(("hierbas", 12, Rarity.Uncommon), (stack.ResourceId, stack.Count, stack.Rarity));
+        }
+
+        [Test]
+        public void BossStatsStartUnspentAndSurviveASaveRoundTrip()
+        {
+            var g = new Guild();
+            Assert.AreEqual((1, StatRules.PointsAt(1)), (g.PlayerStats.Level, g.PlayerStats.Unspent));
+            Assert.IsTrue(g.PlayerStats.Spend(Stat.Strength));
+            Assert.IsTrue(g.PlayerStats.Spend(Stat.Constitution));
+            var loaded = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g)))).PlayerStats;
+            Assert.AreEqual(2, loaded[Stat.Strength]);
+            Assert.AreEqual(2, loaded[Stat.Constitution]);
+            Assert.AreEqual(1, loaded[Stat.Luck]);
+            Assert.AreEqual(StatRules.PointsAt(1) - 2, loaded.Unspent);
+        }
+
+        [Test]
+        public void OldSavesAndIllegalStatsStartUnspent()
+        {
+            var old = SaveFormat.Restore(SaveFormat.Read("{\"Version\":39,\"Copper\":10,\"PlayerLevel\":9,\"PlayerStats\":[50,50,50,50,50,50,50]}"));
+            Assert.AreEqual((1, StatRules.PointsAt(1)), (old.PlayerStats.Level, old.PlayerStats.Unspent), "v39 had no stats: whatever the file says is dropped");
+
+            var cheat = SaveFormat.Restore(SaveFormat.Read("{\"Version\":40,\"PlayerLevel\":1,\"PlayerStats\":[99,99,99,99,99,99,99]}"));
+            Assert.IsTrue(cheat.PlayerStats.Legal);
+            Assert.AreEqual(StatRules.PointsAt(1), cheat.PlayerStats.Unspent, "a build over the rules starts over");
         }
 
         [Test]

@@ -18,11 +18,15 @@ public class ArenaBossGearTests : ArenaFixture
         Assert.IsTrue(gear.Equip(1));
         Assert.IsTrue(gear.Equip(2));
         var mace = gear.MainHand.Weapon;
+        var stats = new StatBlock();
+        for (int i = 0; i < 6; i++) stats.Spend(Stat.Constitution);
         ArenaBootstrap.BossGear = gear;
+        ArenaBootstrap.BossStats = stats;
         try
         {
             Assert.IsTrue(Arena.SelectBossLoadout());
             yield return null;
+            Assert.AreEqual(7, Player.Stats[Stat.Constitution], "the Boss's own stats are used");
             Assert.AreSame(gear.MainHand.Weapon, Player.Loadout.Main, "the weapon in the Boss's hand is the one used");
             Assert.AreEqual(AdventurersGuild.Core.Armour.Plate, Player.Loadout.Armour, "two heavy pieces make the set heavy");
             Assert.AreEqual(gear.PhysicalDefence, Player.Sheet.Total(HiddenStat.PhysicalDefence), 0.001f, "only the worn pieces count, not a whole set");
@@ -33,6 +37,6 @@ public class ArenaBossGearTests : ArenaFixture
             Assert.IsFalse(Arena.SelectBossLoadout(), "an empty main hand changes nothing");
             Assert.AreSame(mace, Player.Loadout.Main, "the previous loadout stays");
         }
-        finally { ArenaBootstrap.BossGear = null; }
+        finally { ArenaBootstrap.BossGear = null; ArenaBootstrap.BossStats = null; }
     }
 }

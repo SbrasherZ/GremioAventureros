@@ -19,6 +19,8 @@ namespace AdventurersGuild.Core
         public int Debt;
         public CharacterLook PlayerLook;
         public readonly BossGear PlayerGear = BossGear.Starter();
+        // The Boss's stats like any character's: level 1 with the creation points unspent; how they level up is not decided yet.
+        public StatBlock PlayerStats = new StatBlock();
         public readonly List<Adventurer> Adventurers = new List<Adventurer>();
         public readonly List<Mission> Board = new List<Mission>();
         public readonly List<AwayParty> Away = new List<AwayParty>();

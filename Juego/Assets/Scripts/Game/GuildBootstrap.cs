@@ -582,6 +582,7 @@ public partial class GuildBootstrap : MonoBehaviour
         {
             Save();
             ArenaBootstrap.BossGear = guild.PlayerGear;
+            ArenaBootstrap.BossStats = guild.PlayerStats;
             SceneSwitch.Load(ArenaBootstrap.SceneName, ArenaBootstrap.Boot, "Arena", "Preparando la arena…");
             return;
         }

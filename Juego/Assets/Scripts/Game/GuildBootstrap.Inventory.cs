@@ -93,7 +93,7 @@ public partial class GuildBootstrap
     static readonly Color InventoryDisabledSlotLabelColor = new Color(0.68f, 0.74f, 0.82f, 0.65f);
 
     static readonly string[] InventoryModeNames = { "Combate", "Civil" };
-    static readonly string[] InventoryPageLabels = { "Personaje", "Clan", "Casa", "Montura", "Mascota" };
+    static readonly string[] InventoryPageLabels = { "Personaje", "Atributos", "Clan", "Casa", "Montura", "Mascota" };
     static readonly GearSlot[] InventoryGearSlots = { GearSlot.Head, GearSlot.Chest, GearSlot.Hands, GearSlot.Legs, GearSlot.Feet };
     // Accessory slots have no item kinds yet; shown disabled as placeholders with their note in the hover tooltip.
     static readonly string[] InventoryAccessorySlotNames = { "Anillo", "Anillo", "Amuleto", "Capa", "Accesorio" };
@@ -113,7 +113,7 @@ public partial class GuildBootstrap
         ("piel_lobo", 3),
     };
 
-    enum InventoryPage { Character, Clan, House, Mount, Pet }
+    enum InventoryPage { Character, Stats, Clan, House, Mount, Pet }
     enum InventoryInfoField { Name, Nickname, Rank, City, LevelAndClass }
     enum InventoryClickKind { None, Backpack, ArmourSlot, CivilSlot, MainHand, OffHand }
 
@@ -538,6 +538,9 @@ public partial class GuildBootstrap
         {
             case InventoryPage.Character:
                 DrawInventoryCharacterPage(leftRect, gear, mousePos, ref hoveredItem, ref hoveredTextTip);
+                break;
+            case InventoryPage.Stats:
+                DrawInventoryStatsPage(leftRect, mousePos, ref hoveredTextTip);
                 break;
             case InventoryPage.House:
                 DrawInventoryHousePage(leftRect);

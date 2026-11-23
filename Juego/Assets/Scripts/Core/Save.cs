@@ -71,6 +71,9 @@ namespace AdventurersGuild.Core
         public List<LookValueData> PlayerLook;
         // Version 39: the Boss's equipment and backpack; missing in older saves means the starter kit.
         public GearData PlayerGear;
+        // Version 40: the Boss's level and the seven stat values (Stat order); missing in older saves means level 1, nothing spent.
+        public int PlayerLevel = StatTuning.MinLevel;
+        public List<int> PlayerStats;
         [IgnoreDataMember]
         public bool NeedsSaleListMigration;
     }
@@ -349,7 +352,8 @@ namespace AdventurersGuild.Core
         // 37: guild fair levels and upgrades (GuildSiteData.Level, Upgrading, UpgradeStartDay); older saves load sites at level 1, not upgrading.
         // 38: weapon damage now comes from the metal range; saved weapons regenerate from their seeds with the new damage, and older saves clear AppraisedValue.
         // 39: the Boss's equipment and backpack (SaveData.PlayerGear); older saves keep the starter kit.
-        public const int Version = 39;
+        // 40: the Boss's stats (SaveData.PlayerLevel, PlayerStats); older saves start at level 1 with the points unspent.
+        public const int Version = 40;
         static readonly CellRect OldReception = new CellRect(-6, -4, 6, 4);
         static readonly CellRect OldClassRoom = new CellRect(-14, -4, -6, 4);
         static readonly CellRect OldBossOffice = new CellRect(6, -4, 13, 2);
@@ -520,6 +524,7 @@ namespace AdventurersGuild.Core
                 foreach (var s in data.GuildSites ?? new List<GuildSiteData>())
                     if (s != null) { s.Level = 1; s.Upgrading = false; s.UpgradeStartDay = 0; }
             if (data.Version < 39) data.PlayerGear = null;
+            if (data.Version < 40) { data.PlayerLevel = StatTuning.MinLevel; data.PlayerStats = null; }
             data.Version = Version;
             return data;
         }
@@ -606,6 +611,8 @@ namespace AdventurersGuild.Core
                     .Select(p => new LookValueData { Id = p.Key, Value = p.Value })
                     .OrderBy(v => v.Id, StringComparer.Ordinal).ToList(),
                 PlayerGear = Of(g.PlayerGear),
+                PlayerLevel = g.PlayerStats.Level,
+                PlayerStats = Enumerable.Range(0, StatBlock.Count).Select(i => g.PlayerStats[(Stat)i]).ToList(),
                 Homes = g.Homes.ConvertAll(h => new HomeData
                 {
                     Owner = h.Owner == null ? -1 : g.Adventurers.IndexOf(h.Owner),
@@ -901,6 +908,14 @@ namespace AdventurersGuild.Core
                     }
                 }
             }
+            // A block that breaks the rules (hand-edited file) starts over unspent rather than giving free points.
+            var stats = new StatBlock(d.PlayerLevel);
+            if (d.PlayerStats != null && d.PlayerStats.Count == StatBlock.Count)
+            {
+                for (int i = 0; i < StatBlock.Count; i++) stats.Set((Stat)i, d.PlayerStats[i]);
+                if (!stats.Legal) stats.Reset();
+            }
+            g.PlayerStats = stats;
             if (d.BusinessPlots != null)
                 foreach (int id in d.BusinessPlots)
                     if (id >= 0) g.SetPlotUse(id, true);

@@ -41,6 +41,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     // Set by the guild before it sends the Boss here: the Boss fights with their own equipment (Alt + 9 returns to it).
     // Null (tests, a bare arena): the numbered test loadouts only.
     public static BossGear BossGear;
+    public static StatBlock BossStats; // the Boss's stats, handed over with the gear; null outside the guild
     public const int BossLoadout = -1;
     public int Variant { get; private set; }
     enum OutingState { None, RoomActive, RoomTransition, Won, Lost, Abandoned }
@@ -341,7 +342,14 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     // The Boss's equipment from the guild: false when it was not handed over or the main hand is empty.
     public bool SelectBossLoadout()
     {
-        if (BossGear == null || !Player.EquipBoss(BossGear)) return false;
+        if (BossGear == null || BossGear.ToLoadout() == null) return false;
+        if (BossStats != null)
+        {
+            preset = null;
+            BuildName = "tu personaje";
+            Player.SetStats(BossStats.Copy()); // before the gear: SetStats refills health to the new maximum
+        }
+        Player.EquipBoss(BossGear);
         LoadoutIndex = BossLoadout;
         var l = Player.Loadout;
         Note($"Tu equipo: {DisplayText.WeaponName(l.Main)} [{DisplayText.Of(l.Main.Rarity)}]" + (l.Off != null ? $" + {DisplayText.WeaponName(l.Off)} [{DisplayText.Of(l.Off.Rarity)}]" : "")
