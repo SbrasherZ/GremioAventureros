@@ -325,7 +325,8 @@ namespace AdventurersGuild.Core
         // 35: guild-built homes and shops on plots (HomeData.GuildBuilt, ownerless in-progress builds and resale shops); older saves load GuildBuilt false.
         // 36: receptionist shifts (SaveData.Receptionists); older saves with ReceptionistDismissed false get one tier 0 shift from load time, true gets none.
         // 37: guild fair levels and upgrades (GuildSiteData.Level, Upgrading, UpgradeStartDay); older saves load sites at level 1, not upgrading.
-        public const int Version = 37;
+        // 38: weapon damage now comes from the metal range; saved weapons regenerate from their seeds with the new damage, and older saves clear AppraisedValue.
+        public const int Version = 38;
         static readonly CellRect OldReception = new CellRect(-6, -4, 6, 4);
         static readonly CellRect OldClassRoom = new CellRect(-14, -4, -6, 4);
         static readonly CellRect OldBossOffice = new CellRect(6, -4, 13, 2);
@@ -381,7 +382,7 @@ namespace AdventurersGuild.Core
             {
                 if (w == null) continue;
                 if (data.Version < 4) w.Family = WeaponFamily.Sword; // already 0 when missing; said here so it does not hinge on that
-                if (data.Version < 20) w.AppraisedValue = null; // old appraisals were on the old scale
+                if (data.Version < 38) w.AppraisedValue = null; // pre-20: old value scale; pre-38: old weapon damage
                 if (!Enum.IsDefined(typeof(WeaponFamily), w.Family)) throw new SerializationException($"Unknown weapon family {(int)w.Family}");
             }
             foreach (var p in data.Placements ?? new List<PlacementData>())

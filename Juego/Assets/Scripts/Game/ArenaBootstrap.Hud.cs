@@ -21,9 +21,12 @@ public sealed partial class ArenaBootstrap
     static readonly Color HealthRed = new Color(0.84f, 0.23f, 0.23f);
     static readonly Color VigorBarColor = new Color(1f, 0.55f, 0.12f); // fixed orange: never mistaken for the green, yellow or red health
     static readonly Color ManaBarColor = new Color(0.25f, 0.45f, 0.90f);
+    static readonly Color KiBarColor = new Color(0.95f, 0.85f, 0.45f); // pale gold for the Brawler's ki
     static readonly Color MagazineBarColor = new Color(0.75f, 0.55f, 0.20f);
     static readonly Color DebuffBorderColor = new Color(0.84f, 0.23f, 0.23f);
     static readonly Color PoisonBorderColor = new Color(0.35f, 0.85f, 0.35f);
+    static readonly Color SlowBorderColor = new Color(0.85f, 0.72f, 0.30f);
+    static readonly Color CurseBorderColor = new Color(0.62f, 0.28f, 0.85f);
     static readonly Color BuffBorderColor = new Color(0.35f, 0.85f, 1.00f);
 
     readonly List<string> notes = new List<string>();
@@ -57,6 +60,14 @@ public sealed partial class ArenaBootstrap
         hurtUntil = Time.unscaledTime + 0.35f;
         hurtStrength = Mathf.Clamp(amount / 20f, 0.25f, 0.6f);
         if (ShowNumbers) floaters.Add((Player.transform.position + Player.Forward * 1.2f + Vector3.up * 0.4f, $"-{amount:0.#}", new Color(1f, 0.35f, 0.3f), Time.unscaledTime));
+    }
+
+    public void Healed(ArenaEnemy target, float amount)
+    {
+        if (amount <= 0f) return;
+        string text = $"+{amount:0.#}";
+        if (target) Floating(target, text, HealthGreen);
+        else Floating(Player.transform.position + Player.Forward * 1.2f + Vector3.up * 0.4f, text, HealthGreen);
     }
 
     public void Floating(ArenaEnemy e, string text, Color c) => floaters.Add((e.Center + Vector3.up * (e.Height * 0.6f), text, c, Time.unscaledTime));
@@ -453,6 +464,13 @@ public sealed partial class ArenaBootstrap
             }
             afterBarsY = manaRect.yMax;
         }
+        // Ki bar: visible only for a Brawler.
+        if (preset == AdventurerClass.Brawler || (SkillsAvailable && Player.Skills.Slots.Length > 0 && Player.Skills.Slots[0].Resource == SkillResource.Ki))
+        {
+            var kiRect = new Rect(barsX, afterBarsY + rowGap, barW, resH);
+            DrawFancyBar(kiRect, "player.ki", Player.Ki.Current / Player.Ki.Max, KiBarColor, $"{Player.Ki.Current:0}/{Player.Ki.Max:0}", ticks: false, isHealth: false);
+            afterBarsY = kiRect.yMax;
+        }
 
         // Player statuses, buffs, Sigilo, (corriendo) and (invulnerable) as small framed tags under the frame.
         float tagX = marginX;
@@ -463,7 +481,7 @@ public sealed partial class ArenaBootstrap
             if (!Player.Statuses.Has(st)) continue;
             string stacks = st == Status.Poison && Player.Statuses.Stacks(st) > 1 ? $" ×{Player.Statuses.Stacks(st)}" : "";
             string label = $"{DisplayText.Of(st)}{stacks} {Player.Statuses.Remaining(st):0.0}s";
-            Color border = st == Status.Poison ? PoisonBorderColor : DebuffBorderColor;
+            Color border = StatusBorderColor(st);
             tagX += DrawStatusTag(new Vector2(tagX, tagY), label, border, s) + tagGap;
         }
         foreach (Buff bf in System.Enum.GetValues(typeof(Buff)))
@@ -472,6 +490,8 @@ public sealed partial class ArenaBootstrap
             string label = $"{DisplayText.Of(bf)} {Player.Buffs.Remaining(bf):0.0}s";
             tagX += DrawStatusTag(new Vector2(tagX, tagY), label, BuffBorderColor, s) + tagGap;
         }
+        if (Player.Hidden)
+            tagX += DrawStatusTag(new Vector2(tagX, tagY), $"Oculto {Player.StealthLeft:0.0}s", BuffBorderColor, s) + tagGap;
         if (Player.Sneaking)
             tagX += DrawStatusTag(new Vector2(tagX, tagY), "Sigilo", BuffBorderColor, s) + tagGap;
         if (Player.Sprinting)
@@ -536,7 +556,7 @@ public sealed partial class ArenaBootstrap
     }
 
     // Skill diamonds at bottom centre: up to 5 rotated squares with key number below, short name above for last key pressed,
-    // cost in a corner, top-to-bottom cooldown overlay with seconds left, dimmed when unaffordable.
+    // cost in a corner, top-to-bottom cooldown overlay with seconds left, dimmed when locked (showing unlock level) or unaffordable.
     void SkillSlots(float w, float h)
     {
         if (!SkillsAvailable) return;
@@ -582,16 +602,19 @@ public sealed partial class ArenaBootstrap
         for (int i = 0; i < count; i++)
         {
             var recipe = bar.Slots[i];
+            bool unlocked = bar.Unlocked(i, Player.Stats.Level);
             float left = bar.CooldownLeft(i, now);
             bool mana = recipe.Resource == SkillResource.Mana;
-            var pool = mana ? Player.Mana : Player.Vigor;
-            bool affordable = pool.Current >= recipe.Cost;
-            bool ready = left <= 0f && affordable;
+            bool ki = recipe.Resource == SkillResource.Ki;
+            bool canPayLife = SkillRules.CanPayLife(recipe, Player.Health, Player.MaxHealth);
+            bool affordable = canPayLife && (ki ? Player.Ki.Current >= recipe.Cost
+                : (mana ? Player.Mana.Current : Player.Vigor.Current) >= recipe.Cost);
+            bool ready = unlocked && left <= 0f && affordable;
 
             float cx = startCx + i * step;
             var sq = new Rect(cx - side * 0.5f, cy - side * 0.5f, side, side);
             Vector2 pivot = new Vector2(cx, cy);
-            float dim = affordable ? 1f : 0.45f;
+            float dim = (!unlocked || !affordable) ? 0.45f : 1f;
 
             Matrix4x4 prevMat = GUI.matrix;
             GUIUtility.RotateAroundPivot(45f, pivot);
@@ -602,7 +625,7 @@ public sealed partial class ArenaBootstrap
             bgCol.a = Mathf.Clamp01(bgCol.a * (ready ? 1f : 0.85f));
             DrawThemedFrame(sq, bgCol, borderCol, 2);
 
-            if (left > 0f && recipe.Cooldown > 0f)
+            if (unlocked && left > 0f && recipe.Cooldown > 0f)
             {
                 float cdFrac = Mathf.Clamp01(left / recipe.Cooldown);
                 float inner = side - 4f;
@@ -611,19 +634,28 @@ public sealed partial class ArenaBootstrap
             }
             GUI.matrix = prevMat;
 
-            // Glyph or short abbreviation inside the diamond, or cooldown seconds when cooling down.
-            string centerText = left > 0f ? $"{left:0.0}" : ShortSkillGlyph(recipe);
+            // Glyph or short abbreviation inside the diamond, unlock level when locked, or cooldown seconds when cooling down.
+            string centerText = !unlocked ? $"{recipe.Level}" : left > 0f ? $"{left:0.0}" : ShortSkillGlyph(recipe);
             GUI.color = new Color(0f, 0f, 0f, 0.85f * dim);
             GUI.Label(new Rect(sq.x + 1f, sq.y + 1f, sq.width, sq.height), centerText, pillTextStyle);
-            GUI.color = left > 0f
-                ? UiTheme.WarningColor
-                : new Color(UiTheme.TextColor.r, UiTheme.TextColor.g, UiTheme.TextColor.b, dim);
+            GUI.color = !unlocked
+                ? new Color(UiTheme.TextColor.r, UiTheme.TextColor.g, UiTheme.TextColor.b, dim)
+                : left > 0f
+                    ? UiTheme.WarningColor
+                    : new Color(UiTheme.TextColor.r, UiTheme.TextColor.g, UiTheme.TextColor.b, dim);
             GUI.Label(sq, centerText, pillTextStyle);
 
-            // Cost in top-right corner of the diamond.
-            string costText = $"{recipe.Cost:0}";
-            Color costCol = mana ? new Color(0.55f, 0.78f, 1f, dim) : new Color(0.55f, 0.92f, 0.55f, dim);
-            var costRect = new Rect(cx + side * 0.22f, cy - side * 0.70f, Mathf.Round(24f * s), Mathf.Round(14f * s));
+            // Cost in top-right corner of the diamond (or centred above when it also spends life).
+            bool hasLifeCost = recipe.LifeShare > 0f;
+            string costText = hasLifeCost ? $"{recipe.Cost:0} · {recipe.LifeShare * 100f:0} % vida"
+                : ki ? $"{recipe.Cost:0} ki"
+                : $"{recipe.Cost:0}";
+            Color costCol = hasLifeCost ? new Color(1f, 0.55f, 0.55f, dim)
+                : ki ? new Color(KiBarColor.r, KiBarColor.g, KiBarColor.b, dim)
+                : mana ? new Color(0.55f, 0.78f, 1f, dim)
+                : new Color(0.55f, 0.92f, 0.55f, dim);
+            float costW = Mathf.Round((hasLifeCost ? 86f : ki ? 36f : 24f) * s);
+            var costRect = new Rect(hasLifeCost ? cx - costW * 0.5f : cx + side * 0.22f, cy - side * 0.70f, costW, Mathf.Round(14f * s));
             GUI.color = new Color(0f, 0f, 0f, 0.85f * dim);
             GUI.Label(new Rect(costRect.x + 1f, costRect.y + 1f, costRect.width, costRect.height), costText, pillTextStyle);
             GUI.color = costCol;
@@ -675,6 +707,19 @@ public sealed partial class ArenaBootstrap
             GUI.Label(new Rect(sx - tw * 0.5f + 1f, sy - bh * 0.5f - th - 1f, tw, th), nameTag, tagStyle);
             GUI.color = UiTheme.TextColor;
             GUI.Label(new Rect(sx - tw * 0.5f, sy - bh * 0.5f - th - 2f, tw, th), nameTag, tagStyle);
+            if (e.Statuses.Any)
+            {
+                float eTagX = sx - bw * 0.5f;
+                float eTagY = sy + bh * 0.5f + Mathf.Round(2f * s);
+                float eGap = Mathf.Round(3f * s);
+                foreach (Status st in System.Enum.GetValues(typeof(Status)))
+                {
+                    if (!e.Statuses.Has(st)) continue;
+                    string stacks = st == Status.Poison && e.Statuses.Stacks(st) > 1 ? $" ×{e.Statuses.Stacks(st)}" : "";
+                    string label = $"{DisplayText.Of(st)}{stacks} {e.Statuses.Remaining(st):0.0}s";
+                    eTagX += DrawStatusTag(new Vector2(eTagX, eTagY), label, StatusBorderColor(st), s) + eGap;
+                }
+            }
             GUI.color = Color.white;
         }
         if (boss)
@@ -720,7 +765,7 @@ public sealed partial class ArenaBootstrap
                 if (!boss.Statuses.Has(st)) continue;
                 string stacks = st == Status.Poison && boss.Statuses.Stacks(st) > 1 ? $" ×{boss.Statuses.Stacks(st)}" : "";
                 string label = $"{DisplayText.Of(st)}{stacks} {boss.Statuses.Remaining(st):0.0}s";
-                Color border = st == Status.Poison ? PoisonBorderColor : DebuffBorderColor;
+                Color border = StatusBorderColor(st);
                 bTagX += DrawStatusTag(new Vector2(bTagX, bTagY), label, border, s) + bGap;
             }
             foreach (Buff bf in System.Enum.GetValues(typeof(Buff)))
@@ -764,6 +809,14 @@ public sealed partial class ArenaBootstrap
             + $" · vigor {nearest.Vigor.Current:0}/{nearest.Vigor.Max:0}" + (m.Mood == VigorMood.Spent ? " agotado" : m.Mood == VigorMood.Rest ? " recupera" : "")
             + $" · {nearest.Spec.Weight:0} kg";
     }
+
+    static Color StatusBorderColor(Status st) => st switch
+    {
+        Status.Poison => PoisonBorderColor,
+        Status.Slow => SlowBorderColor,
+        Status.Curse => CurseBorderColor,
+        _ => DebuffBorderColor,
+    };
 
     static string StateTag(ArenaEnemy e) => e.State switch
     {

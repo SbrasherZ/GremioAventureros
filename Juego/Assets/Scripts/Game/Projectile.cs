@@ -23,10 +23,18 @@ public sealed class Projectile : MonoBehaviour
     ArenaEnemy foe;     // a duelist's, companion's or companion-aimed shot: hits only foe, never the player
     bool duel, ally;
 
+    static Element BoltElement(Element e) => e == Element.None ? Element.Lightning : e;
+    static Color BoltColor(Element e) => e == Element.Light ? new Color(1f, 0.96f, 0.72f)
+        : e == Element.Dark ? CombatFx.DarkTint
+        : CombatFx.ElementColor(BoltElement(e));
+
     // pierce: a charged arrow or bolt (CombatRules.Pierces) goes through its first target and hits one more behind, for less.
     public static void Fire(ArenaBootstrap arena, Vector3 from, Vector3 dir, Blow blow, bool arrow, bool pierce = false)
     {
-        var p = Make(arena, from, dir * (arrow ? ArrowSpeed * (blow.Heavy ? 1.3f : 1) : BoltSpeed), arrow, arrow ? Color.white : CombatFx.ElementColor(blow.Element == Element.None ? Element.Lightning : blow.Element));
+        float speedFactor = arena && arena.Player && arena.Player.Passives != null ? arena.Player.Passives.ArrowSpeedFactor : 1f;
+        float speed = (arrow ? ArrowSpeed * (blow.Heavy ? 1.3f : 1) : BoltSpeed) * speedFactor;
+        var element = BoltElement(blow.Element);
+        var p = Make(arena, from, dir * speed, arrow, arrow ? Color.white : BoltColor(blow.Element), element: element);
         p.fromPlayer = true;
         p.blow = blow;
         p.pierce = pierce;
@@ -40,11 +48,13 @@ public sealed class Projectile : MonoBehaviour
     // A skill's shot (ArenaPlayer.FireSkillShot): straight, no drop, gone past range metres or at its first hit;
     // onHit(enemy, origin) lands the skill's hit; homing: the mark it curves onto while that lives.
     public static void FireSkill(ArenaBootstrap arena, Vector3 from, Vector3 dir, Blow blow, float range, System.Action<ArenaEnemy, Vector3> onHit,
-        ArenaEnemy homing, bool arrow = true)
+        ArenaEnemy homing, bool arrow = true, bool dagger = false)
     {
-        float speed = arrow ? ArrowSpeed : BoltSpeed;
-        var color = arrow ? Color.white : CombatFx.ElementColor(blow.Element == Element.None ? Element.Lightning : blow.Element);
-        var p = Make(arena, from, dir * speed, arrow, color);
+        float speedFactor = !dagger && arena && arena.Player && arena.Player.Passives != null ? arena.Player.Passives.ArrowSpeedFactor : 1f;
+        float speed = (arrow ? ArrowSpeed : BoltSpeed) * speedFactor;
+        var element = BoltElement(blow.Element);
+        var color = arrow ? Color.white : BoltColor(blow.Element);
+        var p = Make(arena, from, dir * speed, arrow, color, dagger, element);
         p.fromPlayer = true;
         p.blow = blow;
         p.onHit = onHit;
@@ -59,7 +69,8 @@ public sealed class Projectile : MonoBehaviour
         float time = Mathf.Max(0.01f, d.magnitude / EnemyArrowSpeed);
         var v = d / time + Vector3.up * (0.5f * Gravity * time);
         bool bolt = owner.Spec.Duelist is { Caster: true } || owner.Spec.Weapon == GoblinWeapon.Focus;
-        var p = Make(arena, from, v, !bolt, bolt ? CombatFx.ElementColor(Element.Lightning) : Color.white);
+        var recipeElement = a?.Recipe != null ? a.Recipe.Element : Element.None;
+        var p = Make(arena, from, v, !bolt, bolt ? BoltColor(recipeElement) : Color.white, element: BoltElement(recipeElement));
         p.owner = owner;
         p.foe = owner.Foe;
         p.duel = owner.Dueling;
@@ -69,22 +80,28 @@ public sealed class Projectile : MonoBehaviour
         p.gravity = Gravity;
     }
 
-    static Projectile Make(ArenaBootstrap arena, Vector3 from, Vector3 velocity, bool arrow, Color color)
+    static Projectile Make(ArenaBootstrap arena, Vector3 from, Vector3 velocity, bool arrow, Color color, bool dagger = false, Element element = Element.Lightning)
     {
         var k = new FurnitureKit(0, null);
-        if (arrow)
+        if (dagger)
+        {
+            k.Box(Furniture.Plain(new Color(0.75f, 0.78f, 0.82f), 0.9f, 0.7f), new Vector3(0, 0, 0.12f), new Vector3(0.012f, 0.03f, 0.28f));
+            k.Box(Furniture.Plain(new Color(0.35f, 0.28f, 0.2f), 0.4f, 0.4f), Vector3.zero, new Vector3(0.02f, 0.09f, 0.025f));
+            k.Box(Furniture.Plain(new Color(0.28f, 0.18f, 0.12f)), new Vector3(0, 0, -0.09f), new Vector3(0.02f, 0.025f, 0.14f));
+        }
+        else if (arrow)
         {
             k.Rod(Furniture.Plain(new Color(0.55f, 0.4f, 0.24f)), new Vector3(0, 0, -0.35f), new Vector3(0, 0, 0.35f), 0.006f);
             k.Box(Furniture.Plain(new Color(0.5f, 0.5f, 0.52f), 0.8f, 0.6f), new Vector3(0, 0, 0.37f), new Vector3(0.018f, 0.004f, 0.05f));
             for (int i = 0; i < 2; i++) k.Box(Furniture.Plain(new Color(0.85f, 0.85f, 0.8f)), new Vector3(0, 0, -0.3f), i == 0 ? new Vector3(0.002f, 0.035f, 0.08f) : new Vector3(0.035f, 0.002f, 0.08f));
         }
         else k.Ball(Furniture.Glow(color, 4), Vector3.zero, Vector3.one * 0.14f);
-        var go = k.Build(arrow ? "Flecha" : "Proyectil");
+        var go = k.Build(dagger ? "Daga" : arrow ? "Flecha" : "Proyectil");
         var p = go.AddComponent<Projectile>();
         p.arena = arena;
         p.velocity = velocity;
         go.transform.SetPositionAndRotation(from, Quaternion.LookRotation(velocity));
-        if (!arrow) CombatFx.Aura(go.transform, Element.Lightning, 0.05f, 0);
+        if (!arrow) CombatFx.Aura(go.transform, element, 0.05f, 0);
         return p;
     }
 
@@ -125,7 +142,19 @@ public sealed class Projectile : MonoBehaviour
         {
             if (foe && foe.Alive && Mathf.Min(Distance(foe.Center, from, to), Distance(foe.transform.position + Vector3.up * 0.25f, from, to)) < foe.Radius + HitRadius)
             {
-                foe.TakeBlow(ArenaEnemy.BlowOf(attack, damage, owner ? owner.CritMultiplier : StatTuning.CritMultBase), from - velocity.normalized * 2, true, by: owner);
+                if (foe.TakeBlow(ArenaEnemy.BlowOf(attack, damage, owner ? owner.CritMultiplier : StatTuning.CritMultBase), from - velocity.normalized * 2, true, by: owner) && attack != null)
+                {
+                    if (attack.Drain > 0f && owner && owner.Alive && foe.LastDamageTaken > 0f)
+                    {
+                        float healed = owner.Heal(SkillRules.DrainHeal(foe.LastDamageTaken, attack.Drain));
+                        if (healed > 0f) arena.Healed(owner, healed);
+                    }
+                    if (foe.Alive)
+                    {
+                        if (attack.Inflicts is Status st) foe.Afflict(st);
+                        if (attack.Slow > 0f) foe.Slowed(attack.Slow);
+                    }
+                }
                 Destroy(gameObject);
                 return;
             }

@@ -263,7 +263,7 @@ public class AdventurerGalleryTests : GuildSceneFixture
         var knight = new Adventurer("Rodrigo", Rank.C) { Class = AdventurerClass.Knight };
         knight.Equip(Find(WeaponFamily.Sword, Rarity.Epic, w => w.Hands == Handedness.OneHanded && w.Type == WeaponType.Sword), Find(WeaponFamily.Shield, Rarity.Rare, w => w.Type == WeaponType.Shield));
         var warlock = new Adventurer("Nyx", Rank.B) { Class = AdventurerClass.Warlock, ViewerId = "nyx" };
-        warlock.Equip(Find(WeaponFamily.Dagger, Rarity.Legendary, w => true), Find(WeaponFamily.DarkFocus, Rarity.Epic, w => w.Type == WeaponType.Skull));
+        warlock.Equip(Find(WeaponFamily.Dagger, Rarity.Legendary, w => true), Find(WeaponFamily.DarkFocus, Rarity.Epic, w => w.Type == WeaponType.Totem));
         var marksman = new Adventurer("Tilda", Rank.D) { Class = AdventurerClass.Marksman };
         marksman.Equip(Find(WeaponFamily.Crossbow, Rarity.Rare, w => true));
         var brawler = new Adventurer("Kenji", Rank.E) { Class = AdventurerClass.Brawler };
@@ -411,8 +411,8 @@ public class AdventurerGalleryTests : GuildSceneFixture
             AdventurerClass.Warlock => i switch
             {
                 0 => Pair(WeaponFamily.DarkFocus, w => w.Type == WeaponType.Totem), 1 => Pair(WeaponFamily.Staff, w => true),
-                2 => Pair(WeaponFamily.Dagger, w => true, WeaponFamily.DarkFocus, w => w.Type == WeaponType.Skull), 3 => Pair(WeaponFamily.DarkFocus, w => w.Type == WeaponType.Totem),
-                4 => Pair(WeaponFamily.Staff, w => true), _ => Pair(WeaponFamily.Dagger, w => true, WeaponFamily.DarkFocus, w => w.Type == WeaponType.Skull),
+                2 => Pair(WeaponFamily.Dagger, w => true, WeaponFamily.Orb), 3 => Pair(WeaponFamily.DarkFocus, w => w.Type == WeaponType.Totem),
+                4 => Pair(WeaponFamily.Staff, w => true), _ => Pair(WeaponFamily.Dagger, w => true, WeaponFamily.Orb),
             },
             _ => i switch
             {

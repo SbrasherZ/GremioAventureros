@@ -558,6 +558,13 @@ public sealed class GoblinBody : EnemyBody
         float tired = Tired(e, s);
         if (right is Vector3 r) right = Vector3.Lerp(r, new Vector3(-5, r.y, r.z), tired);
         if (left is Vector3 l) left = Vector3.Lerp(l, new Vector3(-5, l.y, l.z), tired);
+        // A woman in the plate kit guards with her elbows out: arms crossed in lay the bare upper arm through the breastplate's
+        // cup. Not in a wind-up or a blow, whose swings cross the body on purpose.
+        if (!float.IsNaN(figure.GuardOut) && s != EnemyState.Windup && s != EnemyState.Strike)
+        {
+            if (right is Vector3 rr) right = AdventurerFigure.ElbowsOut(rr, 0, figure.GuardOut);
+            if (left is Vector3 ll) left = AdventurerFigure.ElbowsOut(ll, 1, figure.GuardOut);
+        }
         figure.ArmOverride[0] = right;
         figure.ArmOverride[1] = left;
         var recoil = RecoilLean(dt, face);

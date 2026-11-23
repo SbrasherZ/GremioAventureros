@@ -10,6 +10,25 @@ public sealed class CombatFx : MonoBehaviour
     public bool HitStopEnabled = true;
     float stopUntil, savedScale = 1;
     bool stopping;
+    const float FistRayTravel = 0.24f, FistRayDuration = 0.38f;
+    static readonly Color KiTint = new Color(1f, 0.88f, 0.45f);
+    public static readonly Color DarkTint = new Color(0.28f, 0.08f, 0.42f);
+
+    struct FistRayState
+    {
+        public GameObject Root;
+        public Transform Fist, Beam;
+        public float Range, BeamWidth, Age;
+    }
+
+    struct GroundPoolState
+    {
+        public Transform Marker;
+        public float Left;
+    }
+
+    readonly System.Collections.Generic.List<FistRayState> fistRays = new System.Collections.Generic.List<FistRayState>();
+    readonly System.Collections.Generic.List<GroundPoolState> groundPools = new System.Collections.Generic.List<GroundPoolState>();
     ParticleSystem sparks, dust, flash, gel;
     AudioSource source, ambienceSource;
     static AudioClip sWhoosh, sThud, sClank, sRing, sHurt, sSlosh, sHorn, sDrip, sCaveAmbience;
@@ -55,13 +74,129 @@ public sealed class CombatFx : MonoBehaviour
     void Update()
     {
         if (stopping && Time.unscaledTime >= stopUntil) { Time.timeScale = savedScale; stopping = false; }
+        TickFistRays(Time.deltaTime);
+        TickGroundPools(Time.deltaTime);
     }
 
     void OnDestroy()
     {
         if (stopping) Time.timeScale = savedScale;
+        for (int i = 0; i < fistRays.Count; i++)
+            if (fistRays[i].Root) Destroy(fistRays[i].Root);
+        fistRays.Clear();
+        for (int i = 0; i < groundPools.Count; i++)
+            if (groundPools[i].Marker) Destroy(groundPools[i].Marker.gameObject);
+        groundPools.Clear();
         sparks = dust = flash = gel = null;
         source = ambienceSource = null;
+    }
+
+    // Persistent tinted ground area (e.g. Charco de Penumbra): reuses Marker with no art assets.
+    public void GroundPool(Vector3 at, float radius, float duration, Color color)
+    {
+        if (!this || radius <= 0f || duration <= 0f) return;
+        var m = Marker(transform);
+        Tint(m, color);
+        m.position = new Vector3(at.x, 0.03f, at.z);
+        m.localScale = Vector3.one * radius;
+        m.gameObject.SetActive(true);
+        groundPools.Add(new GroundPoolState { Marker = m, Left = duration });
+    }
+
+    void TickGroundPools(float dt)
+    {
+        for (int i = groundPools.Count - 1; i >= 0; i--)
+        {
+            var p = groundPools[i];
+            p.Left -= dt;
+            if (!p.Marker || p.Left <= 0f)
+            {
+                if (p.Marker) Destroy(p.Marker.gameObject);
+                groundPools.RemoveAt(i);
+                continue;
+            }
+            groundPools[i] = p;
+        }
+    }
+
+    // Procedural energy fist ray for Senda del Puño: a fast ki-tinted fist with a translucent beam trail (no art assets).
+    public void FistRay(Vector3 origin, Vector3 forward, float range, float halfWidth)
+    {
+        if (!this || range <= 0f) return;
+        Init();
+        var flat = new Vector3(forward.x, 0f, forward.z);
+        if (flat.sqrMagnitude < 1e-6f) flat = Vector3.forward;
+        flat.Normalize();
+
+        var root = new GameObject("SendaDelPuno");
+        root.transform.SetParent(transform, false);
+        root.transform.SetPositionAndRotation(origin + Vector3.up * 1.05f, Quaternion.LookRotation(flat));
+
+        var coreMat = MaterialFor(KiTint, 0f, KiTint * 2.4f, false);
+        var auraMat = Transparent(new Color(KiTint.r, KiTint.g, KiTint.b, 0.32f), KiTint * 1.4f);
+
+        var beam = Piece(root.transform, "Haz", cylinder, auraMat).transform;
+        beam.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        float beamWidth = Mathf.Max(0.35f, halfWidth * 0.9f);
+        beam.localPosition = Vector3.zero;
+        beam.localScale = new Vector3(beamWidth, 0.01f, beamWidth);
+
+        var fist = new GameObject("Puno").transform;
+        fist.SetParent(root.transform, false);
+        fist.localPosition = Vector3.zero;
+
+        // Palm block, four curled knuckle ridges across the front, and a tucked thumb.
+        var palm = Piece(fist, "Palma", cube, coreMat).transform;
+        palm.localPosition = new Vector3(0f, 0f, -0.05f);
+        palm.localScale = new Vector3(0.54f, 0.42f, 0.42f);
+        for (int i = 0; i < 4; i++)
+        {
+            var finger = Piece(fist, "Dedo", cube, coreMat).transform;
+            finger.localPosition = new Vector3(-0.195f + i * 0.13f, 0.03f, 0.21f);
+            finger.localScale = new Vector3(0.11f, 0.34f, 0.14f);
+        }
+        var thumb = Piece(fist, "Pulgar", cube, coreMat).transform;
+        thumb.localPosition = new Vector3(-0.26f, -0.14f, 0.11f);
+        thumb.localScale = new Vector3(0.14f, 0.16f, 0.28f);
+        var aura = Piece(fist, "Aura", sphere, auraMat).transform;
+        aura.localPosition = new Vector3(0f, 0f, 0.04f);
+        aura.localScale = new Vector3(0.95f, 0.82f, 0.98f);
+
+        fistRays.Add(new FistRayState { Root = root, Fist = fist, Beam = beam, Range = range, BeamWidth = beamWidth, Age = 0f });
+        Emit(sparks, origin + Vector3.up * 1.05f, flat, 20, 9f, 0.045f, 0.32f, 0.45f);
+        Play(sWhoosh, 0.75f, 0.65f);
+    }
+
+    void TickFistRays(float dt)
+    {
+        for (int i = fistRays.Count - 1; i >= 0; i--)
+        {
+            var r = fistRays[i];
+            r.Age += dt;
+            if (!r.Root || r.Age >= FistRayDuration)
+            {
+                if (r.Root) Destroy(r.Root);
+                fistRays.RemoveAt(i);
+                continue;
+            }
+            float travel = Mathf.Clamp01(r.Age / FistRayTravel);
+            float dist = r.Range * travel;
+            float fade = r.Age > FistRayTravel
+                ? Mathf.Clamp01(1f - (r.Age - FistRayTravel) / (FistRayDuration - FistRayTravel))
+                : 1f;
+            if (r.Fist)
+            {
+                r.Fist.localPosition = new Vector3(0f, 0f, dist);
+                r.Fist.localScale = Vector3.one * ((1f + 0.18f * travel) * Mathf.Max(0.05f, fade));
+            }
+            if (r.Beam)
+            {
+                float w = r.BeamWidth * Mathf.Max(0.05f, fade);
+                r.Beam.localPosition = new Vector3(0f, 0f, dist * 0.5f);
+                r.Beam.localScale = new Vector3(w, Mathf.Max(0.01f, dist * 0.5f), w);
+            }
+            fistRays[i] = r;
+        }
     }
 
     // ---------- Particles ----------
@@ -207,6 +342,7 @@ public sealed class CombatFx : MonoBehaviour
         Element.Ice => new Color(0.55f, 0.85f, 1f),
         Element.Lightning => new Color(1f, 0.92f, 0.3f),
         Element.Nature => new Color(0.45f, 0.95f, 0.25f),
+        Element.Dark => DarkTint,
         _ => Color.white,
     };
 
@@ -215,7 +351,7 @@ public sealed class CombatFx : MonoBehaviour
     {
         if (e == Element.None) return null;
         var c = ElementColor(e);
-        var ps = Particles("Aura", parent, c, e == Element.Nature ? 1.2f : 2.5f, cube, true);
+        var ps = Particles("Aura", parent, c, e == Element.Nature ? 1.2f : e == Element.Dark ? 1.4f : 2.5f, cube, true);
         ps.transform.localPosition = Vector3.up * height * 0.5f;
         var main = ps.main;
         main.startLifetime = e == Element.Lightning ? 0.25f : 1.2f;

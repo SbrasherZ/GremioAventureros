@@ -18,12 +18,17 @@ public sealed partial class ArenaBootstrap
     public string BuildName { get; private set; } = "arena de hoy (todo 10)";
     AdventurerClass? preset; // the class whose typical build is loaded, kept when the level changes
     // The skills on keys 1-5: the Warrior's with its typical build or with no class known (today's arena, a build by hand),
-    // the Marksman's and Sorcerer's with theirs; none yet for the other classes.
+    // and each of the other seven base classes' with theirs.
     SkillRecipe[] SkillSet => preset switch
     {
         null or AdventurerClass.Warrior => SkillCatalog.Warrior,
+        AdventurerClass.Knight => SkillCatalog.Knight,
+        AdventurerClass.Brawler => SkillCatalog.Brawler,
+        AdventurerClass.Thief => SkillCatalog.Thief,
         AdventurerClass.Marksman => SkillCatalog.Marksman,
         AdventurerClass.Sorcerer => SkillCatalog.Sorcerer,
+        AdventurerClass.Warlock => SkillCatalog.Warlock,
+        AdventurerClass.Healer => SkillCatalog.Healer,
         _ => null,
     };
     public bool SkillsAvailable => SkillSet != null;
@@ -124,12 +129,13 @@ public sealed partial class ArenaBootstrap
         for (int i = 0; i < ShoveTargets.Length; i++)
             shoves += $"{(i > 0 ? " · " : "")}{ShoveTargetNames[i]} {DisplayText.Of(CombatRules.Outcome(CombatRules.ShoveRatio(push, ShoveTargets[i].Weight, CombatTuning.EnemyConstitution)))}";
         GUILayout.Label(
-            $"Vida {StatRules.MaxHealth(s):0} · vigor {StatRules.MaxVigor(s):0} (+{StatRules.VigorRegen(s):0.#}/s) · maná {StatRules.MaxMana(s):0} (+{StatRules.ManaRegen(s) * l.RecoveryFactor:0.#}/s)\n"
-            + $"Daño ({DisplayText.Of(main.Traits.Stat)} ×{potency:0.00}): básico {l.MainDamage * potency:0.#} · pesado a carga {CombatTuning.ChargeLevels} {CombatRules.Heavy(l, CombatTuning.ChargeLevels).Damage * potency:0.#}\n"
+            $"Vida {Player.MaxHealth:0} · vigor {StatRules.MaxVigor(s):0} (+{StatRules.VigorRegen(s):0.#}/s) · maná {StatRules.MaxMana(s):0} (+{StatRules.ManaRegen(s) * l.RecoveryFactor:0.#}/s)\n"
+            + $"Daño ({DisplayText.Of(main.Traits.Stat)} ×{potency:0.00}): básico {(l.IsMagic ? l.MainDamage : l.MainDamage * potency):0.#} · pesado a carga {CombatTuning.ChargeLevels} {CombatRules.Heavy(l, CombatTuning.ChargeLevels).Damage * potency:0.#}\n"
             + $"Crítico {StatRules.CritChance(s):P1} × {StatRules.CritMultiplier(s, l.IsMagic):0.00}\n"
+            + $"Defensa: física {l.DefenceReduction(false) * 100:0} % · mágica {l.DefenceReduction(true) * 100:0} %\n"
             + $"Velocidad: ataque {CombatRules.AttackSpeed(l, speedFactor):0.00} (×{speedFactor:0.00}) · andar {ArenaPlayer.Speed:0.0} m/s · correr {ArenaPlayer.Speed * Player.RunFactor:0.0} m/s\n"
             + $"Paso rápido {CombatRules.DodgeDistance(l) * StatRules.Agility(s):0.0} m · vigor {CombatRules.DodgeVigor(l) * StatRules.Quickness(s) * Player.Passives.DodgeVigorFactor:0.#} · invulnerable {StatRules.DodgeInvulnerable(s):0.00} s\n"
-            + $"Aplomo {kg + StatRules.Poise(s) * CombatTuning.PoisePerConstitution:0} (peso {kg:0} kg) · bloqueo: vigor ×{StatRules.BlockVigorFactor(s):0.00}\n"
+            + $"Aplomo {(kg + StatRules.Poise(s) * CombatTuning.PoisePerConstitution) * Player.Passives.PoiseFactor:0} (peso {kg:0} kg) · bloqueo: vigor ×{StatRules.BlockVigorFactor(s) * Player.Passives.BlockVigorFactor:0.00}\n"
             + $"Empuje del pesado {push:0}: {shoves}\n"
             + $"Estados más cortos: {DisplayText.Of(Status.Poison)} −{StatRules.StatusResist(s, Status.Poison):P0} · {DisplayText.Of(Status.Shock)} −{StatRules.StatusResist(s, Status.Shock):P0}", small);
         GUILayout.EndArea();

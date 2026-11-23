@@ -193,7 +193,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsTrue(g.Sites[2].Building);
 
             var data = SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g)));
-            Assert.AreEqual(37, SaveFormat.Version);
+            Assert.AreEqual(38, SaveFormat.Version);
             Assert.AreEqual(SaveFormat.Version, data.Version);
             var restored = SaveFormat.Restore(data);
             restored.SetSiteCount(plan.GuildSites.Count);
@@ -410,7 +410,7 @@ namespace AdventurersGuild.Core.Tests
             g.Advance(Guild.DaySeconds, new Random(20), (r, dn, n) => "Contrato");
 
             var data = SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g)));
-            Assert.AreEqual(37, SaveFormat.Version);
+            Assert.AreEqual(38, SaveFormat.Version);
             Assert.AreEqual(SaveFormat.Version, data.Version);
             var restored = SaveFormat.Restore(data, RealData());
 
@@ -846,7 +846,7 @@ namespace AdventurersGuild.Core.Tests
             g.Sites[2] = new GuildSiteState { SiteId = 2, Kind = GuildSiteKind.Park, Building = false, Level = 1 };
 
             var data = SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g)));
-            Assert.AreEqual(37, SaveFormat.Version);
+            Assert.AreEqual(38, SaveFormat.Version);
             var restored = SaveFormat.Restore(data);
 
             Assert.AreEqual((2, true), (restored.Sites[0].Level, restored.Sites[0].Upgrading));

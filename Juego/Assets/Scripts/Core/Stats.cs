@@ -136,17 +136,23 @@ namespace AdventurersGuild.Core
         public static float Potency(float effective) => StatTuning.PotencyBase + StatTuning.PotencyPerPoint * effective;
         // A weapon's blows scale with its type's stat (WeaponTraits.Stat).
         public static float Potency(StatBlock b, Weapon w) => Potency(b.E(w.Traits.Stat));
+        public static float Potency(StatBlock b, Stat stat) => Potency(b.E(stat));
+        // Healing scales like damage, using Wisdom for the Healer.
+        public static float HealFactor(StatBlock b, bool crit = false, float critMultFactor = 1) =>
+            Potency(b, Stat.Wisdom) * (crit ? CritMultiplier(b, true, critMultFactor) : 1);
 
-        public static float CritChance(StatBlock b) => Math.Min(StatTuning.CritCap, StatTuning.CritBase + StatTuning.CritPerLuck * b.E(Stat.Luck));
-        public static float CritMultiplier(StatBlock b, bool magic) =>
-            StatTuning.CritMultBase + StatTuning.CritMultPerPoint * b.E(magic ? Stat.Intelligence : Stat.Dexterity);
+        public static float CritChance(StatBlock b, float bonus = 0) =>
+            Math.Min(StatTuning.CritCap, StatTuning.CritBase + StatTuning.CritPerLuck * b.E(Stat.Luck) + bonus);
+        public static float CritMultiplier(StatBlock b, bool magic, float factor = 1) =>
+            (StatTuning.CritMultBase + StatTuning.CritMultPerPoint * b.E(magic ? Stat.Intelligence : Stat.Dexterity)) * factor;
         // The average gain per blow from critical hits.
         public static float CritFactor(StatBlock b, bool magic) => 1 + CritChance(b) * (CritMultiplier(b, magic) - 1);
-        public static bool RollCrit(StatBlock b, Random rng, bool force = false) => force || rng.NextDouble() < CritChance(b);
+        public static bool RollCrit(StatBlock b, Random rng, bool force = false, float bonus = 0) =>
+            force || rng.NextDouble() < CritChance(b, bonus);
 
-        // What a blow of weapon w is multiplied by: its stat's potency, and the critical multiplier if it crits.
-        public static float DamageFactor(StatBlock b, Weapon w, bool crit) =>
-            Potency(b, w) * (crit ? CritMultiplier(b, w.Traits.Damage == DamageKind.Magic) : 1);
+        // What a blow of weapon w is multiplied by: its stat's potency (omitted when potency is false, e.g. a focus's basic attack), and the critical multiplier if it crits.
+        public static float DamageFactor(StatBlock b, Weapon w, bool crit, float critMultFactor = 1, bool potency = true) =>
+            (potency ? Potency(b, w) : 1) * (crit ? CritMultiplier(b, w.Traits.Damage == DamageKind.Magic, critMultFactor) : 1);
 
         // ---- Movement and defence ----
         // Physical attacks only: a spell's pace is the focus's.
@@ -155,8 +161,9 @@ namespace AdventurersGuild.Core
         public static float DrawSpeedFactor(StatBlock b) => StatTuning.AttackSpeedBase + StatTuning.DrawSpeedPerDex * b.E(Stat.Dexterity);
         // The quick step's vigor and the time to get up after a knockdown: × this.
         public static float Quickness(StatBlock b) => StatTuning.DodgeVigorBase - StatTuning.DodgeVigorPerDex * b.E(Stat.Dexterity);
-        public static float DodgeInvulnerable(StatBlock b) =>
-            Math.Min(StatTuning.DodgeInvulnMax, StatTuning.DodgeInvulnBase + StatTuning.DodgeInvulnPerDex * b.E(Stat.Dexterity));
+        // Dodge invulnerability in seconds: Dexterity up to DodgeInvulnMax, plus any passive bonus (Desliz).
+        public static float DodgeInvulnerable(StatBlock b, float bonus = 0) =>
+            Math.Min(StatTuning.DodgeInvulnMax, StatTuning.DodgeInvulnBase + StatTuning.DodgeInvulnPerDex * b.E(Stat.Dexterity)) + Math.Max(0f, bonus);
         // The quick step's distance and the run's speed: × this.
         public static float Agility(StatBlock b) =>
             Math.Min(StatTuning.AgilityMax, StatTuning.AgilityBase + StatTuning.AgilityPerDex * b.E(Stat.Dexterity));
@@ -171,7 +178,7 @@ namespace AdventurersGuild.Core
         public static float Push(StatBlock b) => b.E(Stat.Strength);
         public static float Poise(StatBlock b) => b.E(Stat.Constitution);
 
-        // Share of a status's duration taken off. Burn, poison, bleed: Constitution; chill and shock (control): Constitution and Wisdom.
+        // Share of a status's duration taken off. Burn, poison, bleed: Constitution; chill, shock, slow and curse (control/affliction): Constitution and Wisdom.
         public static float StatusResist(StatBlock b, Status s)
         {
             float e = s is Status.Burn or Status.Poison or Status.Bleed ? b.E(Stat.Constitution)
@@ -220,5 +227,43 @@ namespace AdventurersGuild.Core
             for (int i = 0; i < n; i++) b.Set(shares[i].stat, StatTuning.StatStart + got[i]);
             return b;
         }
+    }
+
+    // Player armour defence tuning (docs/borradores/estadisticas_y_danio.md section 4).
+    public static class DefenceTuning
+    {
+        public const float K = 100f;          // fixed denominator constant: reduction = D / (D + K)
+        public const float TierFactor = 1.4f; // each metal tier multiplies defence by this
+        public const float Cap = 0.9f;        // maximum armour damage reduction (90 %)
+        public const int MaxTier = 6;         // tiers 0..6: bronze, iron, steel, mithril, orichalcum, lunar, adamantite
+
+        // Complete set defence at tier 0 (bronze), in Armour enum order: Cloth, Leather, Plate.
+        public static readonly (float physical, float magical)[] SetBase =
+        {
+            (20f, 20f), // Cloth (light)
+            (36f, 14f), // Leather (medium)
+            (56f, 8f),  // Plate (heavy)
+        };
+    }
+
+    // Percentage damage reduction with diminishing returns, physical and magical separately (docs/borradores/estadisticas_y_danio.md section 4).
+    public static class DefenceRules
+    {
+        public static float Defence(Armour armour, int tier, bool magical, float quality = 1f)
+        {
+            int t = Math.Clamp(tier, 0, DefenceTuning.MaxTier);
+            var set = DefenceTuning.SetBase[(int)armour];
+            float baseValue = magical ? set.magical : set.physical;
+            return baseValue * (float)Math.Pow(DefenceTuning.TierFactor, t) * quality;
+        }
+
+        public static float Reduction(float defence)
+        {
+            if (defence <= 0f) return 0f;
+            return Math.Min(DefenceTuning.Cap, defence / (defence + DefenceTuning.K));
+        }
+
+        public static float Reduction(Armour armour, int tier, bool magical, float quality = 1f) =>
+            Reduction(Defence(armour, tier, magical, quality));
     }
 }

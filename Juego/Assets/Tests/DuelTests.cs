@@ -138,7 +138,7 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
-        public void RollSkilledOver500SeedsOnlyYieldsTheThreeClassesWithSkilledTrue()
+        public void RollSkilledOver500SeedsOnlyYieldsTheSkilledClassesWithSkilledTrue()
         {
             var seen = new HashSet<AdventurerClass>();
             for (int seed = 0; seed < 500; seed++)
@@ -151,7 +151,7 @@ namespace AdventurersGuild.Core.Tests
                     CollectionAssert.Contains(DuelRules.SkilledClasses, d.Class, $"seed {seed}");
                     seen.Add(d.Class);
                     var spec = new EnemySpec { Species = Species.Goblin, Weapon = DuelRules.Style(d), Duelist = d, Seed = seed };
-                    if (d.Class == AdventurerClass.Sorcerer)
+                    if (d.Caster)
                     {
                         Assert.AreEqual(GoblinWeapon.Focus, spec.Weapon);
                         Assert.AreEqual(StatRules.MaxMana(d.Stats), spec.MaxMana);
@@ -161,9 +161,10 @@ namespace AdventurersGuild.Core.Tests
                     {
                         Assert.AreEqual(0f, spec.MaxMana);
                     }
+                    Assert.AreEqual(d.Class == AdventurerClass.Brawler ? CombatTuning.KiMax : 0f, spec.MaxKi);
                 }
             }
-            Assert.AreEqual(3, seen.Count, "Warrior, Marksman and Sorcerer all turn up");
+            Assert.AreEqual(DuelRules.SkilledClasses.Length, seen.Count, "all eight skilled classes turn up");
         }
 
         [Test]
@@ -192,6 +193,21 @@ namespace AdventurersGuild.Core.Tests
             buffs.Apply(Buff.Might);
             buffs.Apply(Buff.Haste);
             Assert.IsFalse(DuelRules.SkillEligible(step, 4f, buffs), "not eligible once buffs are active");
+        }
+
+        [Test]
+        public void SkilledDuelistCombosOnlyIncludeSkillsUnlockedAtItsLevel()
+        {
+            var basicCount = EnemyCatalog.DuelistCombos(GoblinWeapon.Club).Length;
+            foreach (int level in new[] { 1, 4, 8, 12, 15, 30 })
+            {
+                var d = new Duelist { Class = AdventurerClass.Warrior, Pericia = 85, Stats = StatRules.Suggested(AdventurerClass.Warrior, level), Skilled = true };
+                var spec = new EnemySpec { Species = Species.Goblin, Weapon = DuelRules.Style(d), Duelist = d, Seed = 1 };
+                var expected = SkillRules.UnlockedSkills(SkillCatalog.Warrior, level);
+                Assert.AreEqual(basicCount + expected.Length, spec.Combos.Length, $"level {level}");
+                for (int i = 0; i < expected.Length; i++)
+                    Assert.AreSame(expected[i], spec.Combos[basicCount + i][0].Recipe, $"level {level} slot {i}");
+            }
         }
     }
 }

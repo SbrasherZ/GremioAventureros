@@ -37,7 +37,7 @@ public static class DisplayText
     static readonly string[] HandsNames = { "una mano", "dos manos", "mano secundaria" };
     static readonly string[] DamageKindNames = { "corte", "perforación", "contundente", "mágico" };
     static readonly string[] StatNames = { "Fuerza", "Destreza", "Inteligencia", "Sabiduría", "Constitución", "Carisma", "Suerte" };
-    static readonly string[] MaterialNames = { "Hierro", "Acero", "Plata", "Mithril", "Oricalco", "Adamantita" };
+    static readonly string[] MaterialNames = { "Hierro", "Acero", "Mitril", "Oricalco", "Lunar", "Adamantita" };
     static readonly string[] EffectNames =
         { "Daño de fuego", "Daño de hielo", "Daño de rayo", "Robo de vida", "Golpe crítico", "Velocidad de ataque", "Penetración de armadura", "Daño a no-muertos" };
     static readonly string[] EffectSuffixes =
@@ -95,9 +95,9 @@ public static class DisplayText
 
     static readonly string[] SpeciesNames = { "Slime", "Goblin", "Lobo", "Caudillo hobgoblin" }; // Species order, all masculine
     static readonly string[] TraitAdjectives = { "", "ágil", "acorazado", "cobarde", "bruto" };    // EnemyTrait order
-    static readonly string[] ElementNames = { "", "de fuego", "de hielo", "de rayo", "venenoso" };  // Element order
+    static readonly string[] ElementNames = { "", "de fuego", "de hielo", "de rayo", "venenoso", "de luz", "de oscuridad" };  // Element order
     static readonly string[] CarriedNames = { "", "con garrote", "con lanza", "con dagas", "con arco", "" }; // GoblinWeapon order
-    static readonly string[] StatusNames = { "Quemadura", "Veneno", "Sangrado", "Congelación", "Electrocución" }; // Status order
+    static readonly string[] StatusNames = { "Quemadura", "Veneno", "Sangrado", "Congelación", "Electrocución", "Ralentización", "Maldición" }; // Status order
     static readonly string[] Lessons =
     {
         "atacar y retirarse; leer un aviso largo", "la posición importa: que no te rodeen; guardia y parry",
@@ -133,21 +133,36 @@ public static class DisplayText
     public static string Incoming(HeavyArc a) => IncomingNames[(int)a];
     public static string Carried(GoblinWeapon w) => CarriedNames[(int)w];
     public static string Of(Status s) => StatusNames[(int)s];
-    public static string Of(Buff b) => b == Buff.Might ? "Fortaleza" : "Celeridad";
+    public static string Of(Buff b) => b switch { Buff.Might => "Fortaleza", Buff.Haste => "Celeridad", Buff.Guard => "Guardia", Buff.Flurry => "Frenesí", _ => "Bendición" };
     public static string Skill(SkillRecipe r) => r.Id switch
     {
         "wide_slash" => "Tajo Ancho", "shoulder_charge" => "Embestida de Hombro", "war_cry" => "Aliento de Guerra",
         "breaker" => "Golpe Quebrantador", "steel_whirl" => "Remolino de Acero",
+        "challenge" => "Desafío", "iron_stance" => "Postura Férrea", "shield_slam" => "Embate de Escudo",
+        "iron_stomp" => "Pisotón de Hierro", "shield_riposte" => "Contragolpe de Escudo",
+        "knuckle_burst" => "Ráfaga de Nudillos", "fleeting_step" => "Paso Fugaz", "rift_palm" => "Palma Rompeolas",
+        "low_sweep" => "Barrido Bajo", "fist_path" => "Senda del Puño",
+        "double_stab" => "Puñalada Doble", "thrown_dagger" => "Daga Arrojadiza", "smoke_veil" => "Velo de Humo",
+        "advantage_leap" => "Salto Ventajoso", "ambush" => "Emboscada",
         "volley_burst" => "Ráfaga", "arrow_fan" => "Abanico de Flechas", "twin_bolts" => "Par de Saetas",
         "fall_back" => "Repliegue", "feather_downpour" => "Aguacero de Plumas",
         "magic_darts" => "Dardos Mágicos", "mana_wave" => "Onda de Maná", "focus_spark" => "Chispa del Foco",
-        "arcane_orb" => "Orbe Arcano", "mana_beam" => "Rayo de Maná", _ => r.Id,
+        "arcane_orb" => "Orbe Arcano", "mana_beam" => "Rayo de Maná",
+        "soothing_touch" => "Toque de Alivio", "dawn_spark" => "Chispa de Alba", "serene_mantle" => "Manto Sereno",
+        "relief_circle" => "Círculo de Alivio", "swift_succour" => "Socorro Inmediato",
+        "umbral_bolt" => "Saeta Umbría", "dusk_mark" => "Marca del Ocaso", "vital_sip" => "Sorbo Vital",
+        "penumbra_pool" => "Charco de Penumbra", "blood_price" => "Precio de Sangre", _ => r.Id,
     };
     static readonly string[] CombatPassiveNames = // PassiveId order
     {
         "Brazo de Yunque", "Encadenado Feroz", "Ritmo de Batalla", "Piel Curtida", "Segundo Aliento", "Impulso", "Sin Retroceso", "Rompeguardias",
-        "Distancia Justa", "Mano Rápida", "Carcaj Ligero", "Paso Firme", "Pie Atento",
+        "Brazo de Muralla", "Escudo Hondo", "Inamovible", "Hábito de Hierro", "Voz de Mando", "Filo tras el Escudo", "Baluarte Vivo", "Golpe Seco",
+        "Respiración Honda", "Ki Latente", "Antebrazos", "Nudillos de Piedra", "Puño Cargado", "Impulso", "Desliz", "Contrapaso",
+        "Pasos Mudos", "Ventaja", "Pulso Frío", "Punto Vital", "Reflejos", "Mano Suelta", "Desvanecer", "Sin Peso",
+        "Distancia Justa", "Mano Rápida", "Carcaj Ligero", "Paso Firme", "Pie Atento", "Vuelo Veloz", "Tanda Corta", "Salto Largo",
         "Concentración", "Lengua Ágil", "Economía Arcana", "Onda Larga", "Mente Fría", "Sobrecarga", "Proyectil Extra", "Canal Abierto",
+        "Sombra Persistente", "Ceniza Fría", "Sed", "Carne como Moneda", "Deuda Carmesí", "Maldición Honda", "Ocaso Largo", "Contagio",
+        "Manos Tibias", "Palabra Breve", "Triaje", "Amparo Largo", "Mano Limpia", "Mano Firme", "Fuente Serena", "Luz Severa",
         "Segundo Paso", "Respiro", "Oportunista", "Sangre Fría", "Espalda con Espalda", "Mula de Carga", "Adrenalina", "Primer Golpe",
     };
     public static string Of(PassiveId p) => CombatPassiveNames[(int)p];
@@ -167,11 +182,38 @@ public static class DisplayText
             PassiveId.Momentum => $"+{v:0} % velocidad corriendo hacia la espalda de un enemigo a {PassiveTuning.MomentumRange:0} m",
             PassiveId.Steadfast => $"cargando un pesado, los golpes ligeros no te interrumpen pero hacen +{v:0} % daño",
             PassiveId.GuardBreaker => $"+{v:0} % vigor que le cuesta a un enemigo bloquear tus pesados",
+            PassiveId.BulwarkArm => $"−{v:0} % vigor por golpe bloqueado",
+            PassiveId.DeepShield => $"el bloqueo absorbe +{v:0} % más de daño (tope {CombatTuning.MaxBlockReduction * 100:0} %)",
+            PassiveId.Immovable => $"+{v:0} % aplomo contra empujes y derribos",
+            PassiveId.IronHabit => $"con equipo pesado: +{v * PassiveTuning.IronHabitMoveShare:0.#} % velocidad de movimiento y distancia del esquive, y −{v:0} % de lo que el peso alarga el esquive",
+            PassiveId.CommandVoice => $"las provocaciones y Guardia duran +{d.Values[i]:0} s",
+            PassiveId.ShieldEdge => $"tras bloquear un golpe, tu siguiente ataque o habilidad en {PassiveTuning.ShieldEdgeWindow:0} s hace +{v:0} % daño",
+            PassiveId.LivingBulwark => $"con escudo o armadura pesada: +{v:0} % de vida máxima",
+            PassiveId.DryBlow => $"tus aturdimientos duran +{d.Values[i]:0.0} s",
+            PassiveId.DeepBreath => $"+{v:0} % ki ganado de cualquier fuente",
+            PassiveId.LatentKi => $"empiezas cada combate con {d.Values[i]:0} de ki en vez de 0",
+            PassiveId.Forearms => $"parry exitoso: +{d.Values[i]:0} ki extra",
+            PassiveId.StoneKnuckles => $"+{v:0} % daño de golpes básicos",
+            PassiveId.ChargedFist => $"+{v:0} % daño de habilidades mientras tengas {PassiveTuning.ChargedFistKiThreshold:0} o más de ki",
+            PassiveId.BrawlerMomentum => $"los bonos que suben la velocidad de ataque duran +{d.Values[i]:0.#} s",
+            PassiveId.Slip => $"la invulnerabilidad del esquive dura +{d.Values[i]:0.00} s",
+            PassiveId.Counterstep => $"esquivar un ataque en sus últimos {PassiveTuning.CounterstepWindow:0.0} s da +{d.Values[i]:0} ki",
+            PassiveId.SilentSteps => $"el sigilo dura +{d.Values[i]:0.#} s",
+            PassiveId.Advantage => $"+{v:0} % daño en cualquier golpe por la espalda",
+            PassiveId.ColdPulse => $"+{v:0} % daño crítico",
+            PassiveId.VitalPoint => $"+{v:0} % prob. de crítico contra quien no te tiene de blanco (tope {StatTuning.CritCap * 100:0} %)",
+            PassiveId.Reflexes => $"tras esquivar, Celeridad {d.Values[i]:0.#} s",
+            PassiveId.LooseHand => $"−{v:0} % enfriamiento de habilidades de desplazamiento y arrojadas",
+            PassiveId.Vanish => $"matar te da sigilo {d.Values[i]:0.##} s (cada {PassiveTuning.VanishCooldown:0} s)",
+            PassiveId.Weightless => $"con armadura ligera o sin ella, la esquiva recorre +{d.Values[i]:0.#} m",
             PassiveId.RightDistance => $"+{v:0} % daño de flechas y virotes que aciertan a más de {PassiveTuning.RightDistanceFrom:0} m",
             PassiveId.QuickHand => $"sobretensar va {v:0} % más rápido",
             PassiveId.LightQuiver => $"+{v:0} % velocidad de ataque con arco o ballesta",
             PassiveId.SureStep => $"+{v:0} % velocidad al moverte tensando el arco",
             PassiveId.AlertFoot => $"tras un paso rápido o un desplazamiento, la siguiente flecha en {PassiveTuning.AlertFootWindow:0} s hace +{v:0} % daño",
+            PassiveId.SwiftFlight => $"+{v:0} % velocidad de flechas y virotes",
+            PassiveId.ShortVolley => $"−{v:0} % enfriamiento de habilidades que sueltan varias flechas",
+            PassiveId.LongLeap => $"+{d.Values[i]:0.#} m al paso rápido y a los desplazamientos de habilidad",
             PassiveId.Concentration => $"+{v:0} % daño tras {PassiveTuning.ConcentrationDelay:0} s sin recibir un golpe",
             PassiveId.AgileTongue => $"−{v:0} % casteo de habilidades y +{v:0} % carga de hechizos",
             PassiveId.ArcaneEconomy => $"si una habilidad acierta {PassiveTuning.ArcaneEconomyMinHits} o más veces, +{d.Values[i]:0} maná (una vez por uso)",
@@ -180,6 +222,22 @@ public static class DisplayText
             PassiveId.Overcharge => $"{v:0} % prob. al usar una habilidad de sobrecargarla (+{(PassiveTuning.OverchargeDamage - 1) * 100:0} % daño)",
             PassiveId.ExtraProjectile => $"{v:0} % prob. de lanzar un proyectil extra en habilidades de proyectil",
             PassiveId.OpenChannel => $"permite moverse al {v:0} % de velocidad durante el casteo de maná",
+            PassiveId.LingeringShadow => $"las habilidades de zona duran +{v:0} % más",
+            PassiveId.ColdAsh => $"+{v:0} % daño contra objetivos con Maldición o Veneno",
+            PassiveId.Thirst => $"la curación por drenaje es +{v:0} % mayor",
+            PassiveId.FleshAsCoin => $"las habilidades que cuestan vida hacen +{v:0} % daño",
+            PassiveId.CrimsonDebt => $"−{v:0} % costo de vida de las habilidades",
+            PassiveId.DeepCurse => $"la Maldición recorta +{v:0} % más el daño y la curación recibida",
+            PassiveId.LongDusk => $"la Maldición dura +{d.Values[i]:0} s",
+            PassiveId.Contagion => $"al morir un enemigo maldito, la Maldición pasa al más cercano a {d.Values[i]:0} m con su duración restante",
+            PassiveId.WarmHands => $"+{v:0} % curación",
+            PassiveId.BriefWord => $"−{v:0} % preparación de habilidades que curan",
+            PassiveId.Triage => $"curar a un aliado con menos de {PassiveTuning.TriageThreshold * 100:0} % de vida cura +{v:0} % más",
+            PassiveId.LongBlessing => $"Bendición dura +{d.Values[i]:0} s",
+            PassiveId.CleanHands => $"−{d.Values[i]:0} s enfriamiento de habilidades que limpian",
+            PassiveId.SteadyHands => $"−{v:0} % ralentización al preparar una habilidad",
+            PassiveId.SereneSpring => $"−{v:0} % maná en habilidades que curan",
+            PassiveId.SternLight => $"+{v:0} % daño de luz",
             PassiveId.SecondStep =>$"−{v:0} % vigor del paso rápido",
             PassiveId.Breather => $"+{v:0} % recuperación de vigor tras {PassiveTuning.BreatherDelay:0} s sin atacar ni recibir",
             PassiveId.Opportunist => $"+{v:0} % daño a enemigos derribados o aturdidos",
@@ -240,7 +298,12 @@ public static class DisplayText
         var t = w.Traits;
         string text = $"{FamilyNames[(int)w.Family]} · {HandsNames[(int)t.Hands]} · {DamageKindNames[(int)t.Damage]} · alcance {t.Reach:0.#} m · velocidad {t.Speed:0.##} · {StatNames[(int)t.Stat]}";
         if (t.Power == 0) text += " · no ataca";
-        else if (t.Power != 1) text += $" · potencia ×{t.Power:0.##}";
+        else
+        {
+            float hit = w.Damage * t.DamageFactor;
+            text += $" · daño por golpe {hit:0.#} · por segundo {hit * t.Speed:0.#}";
+            if (t.Power != 1) text += $" · potencia ×{t.Power:0.##}";
+        }
         if (t.Magazine > 0) text += $" · cargador de {t.Magazine}, recarga {t.Reload:0.#} s";
         if (t.Area > 0) text += $" · área {t.Area:0.#} m";
         if (t.FocusBoost > 0) text += $" · hechizos +{t.FocusBoost:P0} de su poder";

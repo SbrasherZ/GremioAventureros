@@ -3,11 +3,12 @@ using System;
 namespace AdventurersGuild.Core
 {
     // Of an enemy, or of a weapon's first elemental effect. Opposites (double damage one way, half the other): fire/ice, lightning/nature.
-    public enum Element { None, Fire, Ice, Lightning, Nature }
+    public enum Element { None, Fire, Ice, Lightning, Nature, Light, Dark }
 
     // Timed effects (DISENO.md, "Estados"): Burn and Poison hurt over time (poison stacks), Bleed hurts only while the victim moves
-    // or attacks, Chill (Congelación) slows moving and attacking, Shock (Electrocución) interrupts: no action for an instant.
-    public enum Status { Burn, Poison, Bleed, Chill, Shock }
+    // or attacks, Chill (Congelación) slows moving and attacking, Shock (Electrocución) interrupts: no action for an instant,
+    // Slow (Ralentización) slows movement physically without dealing damage, Curse (Maldición) cuts outgoing damage and incoming healing.
+    public enum Status { Burn, Poison, Bleed, Chill, Shock, Slow, Curse }
 
     // How a defender came out of an attack.
     public enum DefenceResult { Hit, Blocked, Parried, GuardBroken }
@@ -62,7 +63,7 @@ namespace AdventurersGuild.Core
         // The player draws a bow or single-shot crossbow before each arrow (CombatRules.DrawTime): DrawBase seconds at attack
         // speed 1, never under DrawFloor. What a draw looses (plain or over-drawn) hits DrawnShotDamage times harder for the slow pace.
         public const float DrawBase = 2.0f, DrawFloor = 0.75f, DrawnShotDamage = 3f;
-        public const float MagicBasicFactor = 0.5f;     // a focus's own attacks are free and weak: a mage's damage is in the skills
+        public const float MagicBasicFactor = 0.5f;     // weakens only a magic focus's own basic attack, not its skills (spells use full SpellDamage)
         public const float OrbCastFactor = 0.75f;       // an orb in the off hand: skills cast in this share of the time
         public const float GrimoireManaFactor = 0.7f;   // a grimoire in the main hand: skills cost this share of their mana
 
@@ -76,7 +77,7 @@ namespace AdventurersGuild.Core
         public const float ChargeTime = 0.9f;           // from the threshold to full charge
         public const int ChargeLevels = 3;
         public const float HeavySwingTime = 0.75f, HeavyHitAt = 0.4f;
-        public const float MinAttackSpeed = 0.6f, MaxAttackSpeed = 1.35f; // the cap on what weapons and effects give
+        public const float MinAttackSpeed = 0.4f, MaxAttackSpeed = 1.8f; // the cap on what weapons and effects give; wide enough that no weapon type (dagger 1.5, heavy crossbow 0.45) hits it before Dexterity and buffs (docs/borradores/estadisticas_y_danio.md section 3.8)
         public const float ParryWindow = 0.18f;         // the first moment of a block that parries instead
         public const float ParryRecovery = 0.4f;        // a new parry window only this long after the last one opened
         public const float DodgeTime = 0.32f, DodgeDistance = 3.2f; // invulnerable for StatRules.DodgeInvulnerable of it
@@ -162,7 +163,7 @@ namespace AdventurersGuild.Core
         public const float OffHandShare = 0.7f;         // the off hand's weapon hits for this share of its damage
         public const float DualHeavyFactor = 0.75f;     // dual-wield heavy: both blades, (main + off × share) × this
         public const float ReferenceDamage = 12;        // a common weapon of tier F; enemy health is counted in its blows
-        public const float PowerCurve = 0.5f;           // weapon damage over the reference is compressed: ref × (damage/ref)^curve
+        public const float PowerCurve = 1f;             // weapon damage is already the combat number, so CombatRules.Power is now the identity; kept so callers do not change
         public const float MeleeReachBonus = 0.75f;     // arm and body: melee reach is measured from the eyes
         public const float BackstabMultiplier = 1.3f;
         public const float BehindAngle = 110;           // degrees off an enemy's facing past which the attacker is behind it
@@ -180,6 +181,7 @@ namespace AdventurersGuild.Core
         public const float WeaponReduction = 0.7f, WeaponVigorPerDamage = 1.7f;
         public const float TwoHandedReduction = 0.85f, TwoHandedVigorPerDamage = 1.5f;
         public const float RangedReduction = 0.5f, RangedVigorPerDamage = 2f;
+        public const float MaxBlockReduction = 0.95f;   // Escudo Hondo: cap on total block absorption
         public const float GuardCrushVigorFactor = 2f;  // heavy enemy blows (club, chief) cost double to block
 
         // ---- Enemy vigor: the player's rules (Vigor, its regeneration, Defend's block maths) with smaller pools ----
@@ -201,6 +203,21 @@ namespace AdventurersGuild.Core
         public const float BleedTime = 4, BleedPerSecond = 4;
         public const float ChillTime = 3, ChillSlow = 0.6f; // speed factor while chilled
         public const float ShockTime = 0.35f;
+        public const float SlowTime = 3f, SlowFactor = 0.6f; // movement speed factor while physically slowed
+        public const float CurseTime = 8f;
+        public const float CurseDamageFactor = 0.85f;        // Maldición: × damage dealt (-15 %)
+        public const float CurseHealFactor = 0.85f;          // Maldición: × healing received (-15 %)
+        // Provisional coordinator reading of the author's "veneno cortacura" (2026-11-22): Poison also cuts healing received by 15 %.
+        // Easy to revert: set PoisonHealFactor = 1f or remove the Status.Poison check in StatusSet.HealReceivedFactor.
+        public const float PoisonHealFactor = 0.85f;
+
+        // ---- Ki (Brawler) ----
+        public const float KiMax = 100f;
+        public const float KiPerBasic = 5f;
+        public const float KiPerHeavy = 12f;
+        public const float KiPerParry = 20f;
+        public const float KiDecayDelay = 5f;      // seconds without combat before ki begins to decay
+        public const float KiDecayPerSecond = 4f;  // ki lost per second once decay starts
 
         // ---- Hit feel (read by the presentation) ----
         public const float HitStopLight = 0.05f, HitStopHeavy = 0.1f, HitStopParry = 0.18f;
@@ -235,7 +252,7 @@ namespace AdventurersGuild.Core
             Area = t.Area;
             FocusBoost = t.FocusBoost;
             Recovery = t.Recovery;
-            Damage = CombatRules.Power(w.Damage);
+            Damage = CombatRules.Power(w.Damage) * t.DamageFactor;
             Weight = CombatTuning.FamilyWeight[(int)w.Family] / t.Speed;
             float speed = t.Speed;
             Element = Element.None;
@@ -263,9 +280,10 @@ namespace AdventurersGuild.Core
         public readonly WeaponProfile? OffProfile;
 
         public readonly Armour Armour;
+        public readonly int ArmourTier;
 
         // armour null: a shield or a two-handed blade wears plate, a caster cloth, the rest leather.
-        public Loadout(Weapon main, Weapon off = null, Armour? armour = null)
+        public Loadout(Weapon main, Weapon off = null, Armour? armour = null, int armourTier = 0)
         {
             if (main == null) throw new ArgumentNullException(nameof(main));
             if (!Adventurer.CanHold(main, off)) throw new ArgumentException("Those two cannot be held together");
@@ -274,7 +292,11 @@ namespace AdventurersGuild.Core
             MainProfile = WeaponProfile.Of(main);
             OffProfile = off == null ? (WeaponProfile?)null : WeaponProfile.Of(off);
             Armour = armour ?? (HasShield || IsTwoHanded ? Armour.Plate : IsMagic ? Armour.Cloth : Armour.Leather);
+            ArmourTier = Math.Clamp(armourTier, 0, DefenceTuning.MaxTier);
         }
+
+        // Percentage damage reduction from the loadout's armour and metal tier (docs/borradores/estadisticas_y_danio.md section 4).
+        public float DefenceReduction(bool magical) => DefenceRules.Reduction(Armour, ArmourTier, magical);
 
         // Armour and everything held.
         public float Weight => CombatTuning.ArmourWeight[(int)Armour] + MainProfile.Weight + (OffProfile?.Weight ?? 0);
@@ -301,6 +323,8 @@ namespace AdventurersGuild.Core
         // A focus in the off hand (an orb) adds a share of its own power to every spell the main hand casts, and quickens mana's recovery.
         public float SpellBoost => OffProfile is WeaponProfile o && o.FocusBoost > 0 && IsMagic ? o.Damage * o.FocusBoost : 0;
         public float RecoveryFactor => 1 + (OffProfile?.Recovery ?? 0);
+        // Full spell base of a magic focus before stat potency and recipe % (MainDamage is this × MagicBasicFactor for a focus).
+        public float SpellDamage => MainProfile.Damage * MainProfile.Power + SpellBoost;
         // What one blow or shot of the main hand is worth before the chain or charge multiplies it (a focus's own attacks are weak).
         public float MainDamage => (MainProfile.Damage * MainProfile.Power + SpellBoost) * (IsMagic ? CombatTuning.MagicBasicFactor : 1);
 
@@ -439,9 +463,11 @@ namespace AdventurersGuild.Core
         public static float Push(float strength, float gearKg, float power) =>
             strength * CombatTuning.PushPerStrength + gearKg * CombatTuning.PushPerGearKg + power;
 
-        public static float ShoveRatio(float push, float targetKg, float targetConstitution, bool exhausted = false)
+        public static float ShoveRatio(float push, float targetKg, float targetConstitution, bool exhausted = false, float poiseFactor = 1)
         {
-            float poise = (targetKg + targetConstitution * CombatTuning.PoisePerConstitution) * (exhausted ? CombatTuning.ExhaustedPoiseFactor : 1);
+            float poise = (targetKg + targetConstitution * CombatTuning.PoisePerConstitution)
+                * (exhausted ? CombatTuning.ExhaustedPoiseFactor : 1)
+                * poiseFactor;
             return push / Math.Max(1e-3f, poise);
         }
 
@@ -472,8 +498,8 @@ namespace AdventurersGuild.Core
         // The pierced blow on the target behind the first.
         public static Blow Pierced(Blow b) => b.Times(CombatTuning.PierceSecondFactor);
 
-        // Does this enemy blow shove the player? Its heavy and knockback blows do (a shot never does).
-        public static bool Shoves(EnemyAttack a) => (a.Heavy || a.Knockback) && !a.Ranged;
+        // Does this enemy blow shove the player? Its heavy, knockback and forced-push blows do (a shot never does).
+        public static bool Shoves(EnemyAttack a) => (a.Heavy || a.Knockback || a.ForcedPush > 0f) && !a.Ranged;
 
         // An enemy blow's push: its Strength, the weapon's kg (or its whole body in a body blow), the blow's power.
         public static float EnemyPush(EnemySpec e, EnemyAttack a) =>
@@ -484,8 +510,8 @@ namespace AdventurersGuild.Core
         public static float PlayerKg(Loadout l) => CombatTuning.PlayerBodyKg + l.Weight;
 
         // What an enemy blow does to the player (straight back from the blow: HeavyArc.Thrust; its side only matters to the guard).
-        public static Knock KnockOnPlayer(EnemySpec e, EnemyAttack a, Loadout l, float constitution = StatTuning.ReferenceStat) =>
-            KnockOf(ShoveRatio(EnemyPush(e, a), PlayerKg(l), constitution), HeavyArc.Thrust, PlayerKg(l));
+        public static Knock KnockOnPlayer(EnemySpec e, EnemyAttack a, Loadout l, float constitution = StatTuning.ReferenceStat, float poiseFactor = 1) =>
+            KnockOf(ShoveRatio(EnemyPush(e, a), PlayerKg(l), constitution, poiseFactor: poiseFactor), HeavyArc.Thrust, PlayerKg(l));
 
         // A family's own heavy, with no flick: maces and hammers come down overhead; thrusting weapons and fists drive straight;
         // blades, axes and the rest swing across from the right (right to left).
@@ -545,6 +571,15 @@ namespace AdventurersGuild.Core
             }
         }
 
+        // Forced push (e.g. Palma Rompeolas): moves any target below HugeWeight a fixed distance regardless of poise;
+        // titans at or above HugeWeight are only nudged slightly (Held + HugeNudgeMetres) with no shove or stagger animation.
+        public static Knock ForcedKnock(float metres, float targetWeight)
+        {
+            if (metres <= 0f) return new Knock(ShoveResult.Held);
+            if (targetWeight >= SkillTuning.HugeWeight) return new Knock(ShoveResult.Held, SkillTuning.HugeNudgeMetres);
+            return new Knock(ShoveResult.Pushed, metres);
+        }
+
         // A launched body t seconds into its flight: metres along the throw and above the floor. It leaves fast and slows
         // (ease-out along the ground) on a parabola that peaks at Height halfway.
         public static (float along, float up) FlightAt(Knock k, float t)
@@ -567,9 +602,16 @@ namespace AdventurersGuild.Core
         public static Blow ShieldBash(Loadout l) =>
             new Blow(l.OffProfile.Value.Damage * CombatTuning.ShieldBashDamage, DamageKind.Blunt, Element.None, 0, CombatTuning.ShieldBashReach, false, 1);
 
-        // The quick step by the loadout's weight.
-        public static float DodgeDistance(Loadout l) => CombatTuning.DodgeDistance * CombatTuning.DodgeDistanceFactor[(int)l.WeightClass];
-        public static float DodgeTime(Loadout l) => CombatTuning.DodgeTime * CombatTuning.DodgeTimeFactor[(int)l.WeightClass];
+        // The quick step by the loadout's weight. lightBonus: extra metres for WeightClass.Light (Sin Peso).
+        public static float DodgeDistance(Loadout l, float lightBonus = 0) =>
+            CombatTuning.DodgeDistance * CombatTuning.DodgeDistanceFactor[(int)l.WeightClass]
+            + (l.WeightClass == WeightClass.Light ? lightBonus : 0);
+        public static float DodgeTime(Loadout l, float heavyPenaltyFactor = 1)
+        {
+            float factor = CombatTuning.DodgeTimeFactor[(int)l.WeightClass];
+            if (l.WeightClass == WeightClass.Heavy) factor = 1 + (factor - 1) * heavyPenaltyFactor;
+            return CombatTuning.DodgeTime * factor;
+        }
         public static float DodgeVigor(Loadout l) => CombatTuning.DodgeVigor * CombatTuning.DodgeVigorFactor[(int)l.WeightClass];
 
         // Running speed over walking speed, by the whole weight in kg (PlayerKg) and the run's Dexterity factor (StatRules.RunDexterity).
@@ -657,7 +699,7 @@ namespace AdventurersGuild.Core
         // met from the wrong side cannot be parried and costs MisorientedGuardVigorFactor more to block. Basic blows ignore sides.
         public static DefenceResult Defend(float damage, bool unblockable, bool guardCrush, bool heavy, bool projectile, bool blocking, bool inFront,
             float blockHeld, bool parryReady, (float reduction, float vigorPerDamage) guard, Vigor vigor, double now, out float taken, float weightRatio = 1,
-            bool facesBlow = true, float costFactor = 1)
+            bool facesBlow = true, float costFactor = 1, float blockReductionBonus = 0)
         {
             taken = damage;
             if (!blocking || !inFront || unblockable) return DefenceResult.Hit;
@@ -676,7 +718,10 @@ namespace AdventurersGuild.Core
                     return DefenceResult.Blocked;
                 }
             }
-            float stopped = damage * guard.reduction;
+            float reduction = blockReductionBonus > 0
+                ? Math.Max(guard.reduction, Math.Min(CombatTuning.MaxBlockReduction, guard.reduction + blockReductionBonus))
+                : guard.reduction;
+            float stopped = damage * reduction;
             float cost = stopped * guard.vigorPerDamage * (guardCrush ? CombatTuning.GuardCrushVigorFactor : 1) * (misoriented ? CombatTuning.MisorientedGuardVigorFactor : 1) * costFactor;
             if (vigor.Current >= cost)
             {
@@ -751,6 +796,54 @@ namespace AdventurersGuild.Core
         public void Gain(float amount) => Current = Math.Min(Max, Current + amount);
     }
 
+    // Brawler's combat resource: starts at 0, fills on landing blows and successful parries, and decays after a pause out of combat.
+    public sealed class Ki
+    {
+        public readonly float Max;
+        public float Current { get; private set; }
+        double lastCombat = double.NegativeInfinity;
+
+        public Ki(float max = CombatTuning.KiMax) { Max = Math.Max(0f, max); Current = 0f; }
+
+        public void RecordCombat(double now) => lastCombat = Math.Max(lastCombat, now);
+
+        public void Gain(float amount, double now)
+        {
+            if (amount <= 0f) return;
+            Current = Math.Min(Max, Current + amount);
+            RecordCombat(now);
+        }
+
+        // Direct gain (e.g. refund) without altering the combat decay clock.
+        public void Gain(float amount)
+        {
+            if (amount <= 0f) return;
+            Current = Math.Min(Max, Current + amount);
+        }
+
+        public bool Spend(float amount, double now)
+        {
+            if (amount < 0f || Current < amount) return false;
+            Current = Math.Max(0f, Current - amount);
+            RecordCombat(now);
+            return true;
+        }
+
+        public void Tick(float dt, double now)
+        {
+            if (dt <= 0f || Current <= 0f) return;
+            if (now - lastCombat < CombatTuning.KiDecayDelay) return;
+            Current = Math.Max(0f, Current - CombatTuning.KiDecayPerSecond * dt);
+        }
+
+        // Resets ki to starting (0 by default, or Ki Latente's starting amount); stamps lastCombat when starting > 0 and now is given.
+        public void Reset(float starting = 0f, double now = double.NegativeInfinity)
+        {
+            Current = Math.Clamp(starting, 0f, Max);
+            lastCombat = Current > 0f ? now : double.NegativeInfinity;
+        }
+    }
+
     // The bolts of a weapon with a magazine (WeaponTraits.Magazine): each shot takes one; the last one starts the reload,
     // and nothing fires until it is over.
     public sealed class Magazine
@@ -814,25 +907,79 @@ namespace AdventurersGuild.Core
         public static readonly int Count = Enum.GetValues(typeof(Status)).Length;
         readonly float[] left = new float[Count];
         readonly int[] stacks = new int[Count];
+        float curseBonus; // extra cut from Maldición Honda (0 = base CombatTuning.CurseDamageFactor / CurseHealFactor)
 
-        // durationFactor: what the victim's resistance leaves of it (1 − StatRules.StatusResist).
-        public void Apply(Status s, float durationFactor = 1)
+        // durationFactor: what the victim's resistance leaves of it (1 − StatRules.StatusResist), further halved by Buff.Bless.
+        // seconds: optional override for statuses whose duration comes from a recipe (e.g. SkillEffectKind.Slow) or passive (Ocaso Largo).
+        // curseStrengthBonus: extra cut subtracted from CurseDamageFactor and CurseHealFactor (Maldición Honda; 0 at rank 0).
+        public void Apply(Status s, float durationFactor = 1, BuffSet buffs = null, float? seconds = null, float curseStrengthBonus = 0f)
         {
             int i = (int)s;
-            // A shorter one (a pierce's light bleed: CombatTuning.LightBleedShare) never cuts a longer one short.
-            left[i] = Math.Max(left[i], durationFactor * s switch
+            float factor = durationFactor * (buffs?.StatusDurationFactor ?? 1f);
+            float baseTime = seconds ?? s switch
             {
-                Status.Burn => CombatTuning.BurnTime, Status.Poison => CombatTuning.PoisonTime, Status.Bleed => CombatTuning.BleedTime,
-                Status.Chill => CombatTuning.ChillTime, _ => CombatTuning.ShockTime,
-            });
+                Status.Burn => CombatTuning.BurnTime,
+                Status.Poison => CombatTuning.PoisonTime,
+                Status.Bleed => CombatTuning.BleedTime,
+                Status.Chill => CombatTuning.ChillTime,
+                Status.Slow => CombatTuning.SlowTime,
+                Status.Curse => CombatTuning.CurseTime,
+                _ => CombatTuning.ShockTime,
+            };
+            // A shorter one (a pierce's light bleed: CombatTuning.LightBleedShare) never cuts a longer one short.
+            left[i] = Math.Max(left[i], factor * baseTime);
             stacks[i] = s == Status.Poison ? Math.Min(CombatTuning.PoisonMaxStacks, stacks[i] + 1) : 1;
+            if (s == Status.Curse && left[i] > 0f) curseBonus = Math.Max(curseBonus, Math.Max(0f, curseStrengthBonus));
+        }
+
+        // Removes the one negative status with the most time remaining; returns which was removed, or null if none.
+        public Status? Cleanse()
+        {
+            int best = -1;
+            float longest = 0f;
+            for (int i = 0; i < Count; i++)
+            {
+                if (left[i] > longest) { longest = left[i]; best = i; }
+            }
+            if (best < 0) return null;
+            left[best] = 0f;
+            stacks[best] = 0;
+            if (best == (int)Status.Curse) curseBonus = 0f;
+            return (Status)best;
         }
 
         public bool Has(Status s) => left[(int)s] > 0;
         public float Remaining(Status s) => left[(int)s];
         public int Stacks(Status s) => left[(int)s] > 0 ? stacks[(int)s] : 0;
+        public float CurseBonus => Has(Status.Curse) ? curseBonus : 0f;
         public bool Stunned => Has(Status.Shock);
-        public float SpeedFactor => Has(Status.Chill) ? CombatTuning.ChillSlow : 1;
+        // Movement speed multiplier: takes the stronger slowdown when both Chill and Slow are active.
+        public float SpeedFactor
+        {
+            get
+            {
+                float f = 1f;
+                if (Has(Status.Chill)) f = Math.Min(f, CombatTuning.ChillSlow);
+                if (Has(Status.Slow)) f = Math.Min(f, CombatTuning.SlowFactor);
+                return f;
+            }
+        }
+        // Attack speed multiplier: Chill slows attacking, physical Slow does not.
+        public float AttackSpeedFactor => Has(Status.Chill) ? CombatTuning.ChillSlow : 1f;
+        // Outgoing damage multiplier: Curse cuts damage dealt by 15 % (more with Maldición Honda).
+        public float DamageFactor => Has(Status.Curse) ? Math.Max(0f, CombatTuning.CurseDamageFactor - curseBonus) : 1f;
+        // Incoming healing multiplier: takes the stronger cut when both Curse and Poison are active (never multiplies).
+        // Poison's healing cut is the coordinator's provisional reading of "veneno cortacura" (2026-11-22); revert by removing the Poison check or setting CombatTuning.PoisonHealFactor = 1f.
+        public float HealReceivedFactor
+        {
+            get
+            {
+                float f = 1f;
+                if (Has(Status.Curse)) f = Math.Min(f, Math.Max(0f, CombatTuning.CurseHealFactor - curseBonus));
+                if (Has(Status.Poison)) f = Math.Min(f, CombatTuning.PoisonHealFactor);
+                return f;
+            }
+        }
         public bool Any { get { foreach (float t in left) if (t > 0) return true; return false; } }
 
         // Advances the clocks; returns the damage taken during dt. active: moving or attacking (what makes a bleed hurt).
@@ -851,11 +998,16 @@ namespace AdventurersGuild.Core
                     _ => 0,
                 };
                 left[i] -= dt;
-                if (left[i] <= 0) { left[i] = 0; stacks[i] = 0; }
+                if (left[i] <= 0)
+                {
+                    left[i] = 0;
+                    stacks[i] = 0;
+                    if (i == (int)Status.Curse) curseBonus = 0f;
+                }
             }
             return damage;
         }
 
-        public void Clear() { Array.Clear(left, 0, Count); Array.Clear(stacks, 0, Count); }
+        public void Clear() { Array.Clear(left, 0, Count); Array.Clear(stacks, 0, Count); curseBonus = 0f; }
     }
 }

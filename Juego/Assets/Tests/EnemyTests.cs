@@ -231,7 +231,8 @@ namespace AdventurersGuild.Core.Tests
                 Assert.IsFalse(darts[i].Heavy || darts[i].Unblockable);
                 Assert.AreSame(dartsRecipe, darts[i].Recipe);
                 Assert.AreEqual("magic_darts", darts[i].Id);
-                Assert.AreEqual(8f * 0.45f, darts[i].Damage, 1e-4f);
+                // Same damage as before the recipe halving: magic_darts is 22.5 % now and ShamanTuning.Power doubled to 16 (was 8 * 0.45).
+                Assert.AreEqual(16f * 0.225f, darts[i].Damage, 1e-4f);
                 Assert.AreEqual(dartsRecipe.Range, darts[i].Reach, 1e-4f);
                 Assert.AreEqual(0.1f, darts[i].Active, 1e-4f);
                 Assert.AreEqual(i == 0 ? 10f : 0f, darts[i].Mana, 1e-4f);
@@ -244,6 +245,7 @@ namespace AdventurersGuild.Core.Tests
             var orb = EnemyCatalog.FromRecipe(orbRecipe, ShamanTuning.Power);
             Assert.AreEqual(1, orb.Length);
             Assert.AreEqual(4f, orb[0].Radius, 1e-4f);
+            // Same damage as before the recipe halving: arcane_orb is 75 % now and ShamanTuning.Power doubled to 16 (was 8 * 1.5 = 12).
             Assert.AreEqual(12f, orb[0].Damage, 1e-4f);
             Assert.IsFalse(orb[0].Ranged || orb[0].Heavy || orb[0].Unblockable);
 
@@ -295,6 +297,12 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(1, breaker.Length);
             Assert.IsTrue(breaker[0].Heavy);
             Assert.AreEqual(9f * 2.6f, breaker[0].Damage, 1e-4f);
+
+            var challenge = EnemyCatalog.FromRecipe(Find(SkillCatalog.Knight, "challenge"), DuelTuning.KnightSkillPower);
+            Assert.AreEqual(1, challenge.Length);
+            Assert.AreEqual(SkillTuning.ProvokeSeconds, challenge[0].Provoke, 1e-4f);
+            Assert.AreEqual(SkillTuning.ProvokeRadius, challenge[0].Radius, 1e-4f);
+            Assert.AreEqual(0f, challenge[0].Damage, 1e-4f);
 
             var fan = EnemyCatalog.FromRecipe(Find(SkillCatalog.Marksman, "arrow_fan"), DuelTuning.MarksmanSkillPower);
             Assert.AreEqual(1, fan.Length);
@@ -462,6 +470,32 @@ namespace AdventurersGuild.Core.Tests
                 Assert.AreEqual(withoutField.Xp, explicitNone.Xp);
                 Assert.AreEqual(EnemyPericia.Roll(withoutField), EnemyPericia.Roll(explicitNone));
             }
+        }
+
+        [Test]
+        public void AppendRecipesFiltersByLevelWhileShamanFocusCombosStayUnfiltered()
+        {
+            var baseCombos = EnemyCatalog.DuelistCombos(GoblinWeapon.Club);
+            var filtered = EnemyCatalog.AppendRecipes(baseCombos, SkillCatalog.Warrior, DuelTuning.WarriorSkillPower, level: 4);
+            Assert.AreEqual(baseCombos.Length + 2, filtered.Length);
+            Assert.AreSame(SkillCatalog.Warrior[0], filtered[baseCombos.Length][0].Recipe);
+            Assert.AreSame(SkillCatalog.Warrior[1], filtered[baseCombos.Length + 1][0].Recipe);
+
+            // Shaman rolls from all 5 Sorcerer skills regardless of recipe unlock Level.
+            bool sawHighLevel = false;
+            for (int seed = 1; seed <= 200; seed++)
+            {
+                var shaman = EnemyGenerator.Shaman(seed);
+                if (shaman.Skills.Any(r => r.Level > 8))
+                {
+                    sawHighLevel = true;
+                    Assert.AreEqual(EnemyCatalog.GoblinCombos(GoblinWeapon.Focus).Length + shaman.Skills.Length, shaman.Combos.Length);
+                    for (int i = 0; i < shaman.Skills.Length; i++)
+                        Assert.AreSame(shaman.Skills[i], shaman.Combos[2 + i][0].Recipe);
+                    break;
+                }
+            }
+            Assert.IsTrue(sawHighLevel, "shaman still uses skills above level 8");
         }
     }
 }

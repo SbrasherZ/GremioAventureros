@@ -88,7 +88,7 @@ namespace AdventurersGuild.Core.Tests
             StringAssert.Contains("\"Family\":16", json);
             StringAssert.Contains("\"Family\":17", json);
             StringAssert.Contains("\"Family\":15", json);
-            Assert.AreEqual(37, SaveFormat.Version);
+            Assert.AreEqual(38, SaveFormat.Version);
             var r = SaveFormat.Restore(SaveFormat.Read(json));
             for (int i = 0; i < g.Adventurers.Count; i++)
             {
@@ -457,6 +457,49 @@ namespace AdventurersGuild.Core.Tests
 
             var old = SaveFormat.Restore(SaveFormat.Read("{\"Version\":33,\"Copper\":100}"));
             Assert.IsNull(old.PlayerLook);
+        }
+
+        [Test]
+        public void PreVersion38SavesClearOldWeaponAppraisalsEverywhere()
+        {
+            Weapon Appraised(WeaponFamily family, int seed, Rarity rarity, int appraisal)
+            {
+                var w = WeaponGenerator.Generate(family, seed, seed, rarity);
+                w.AppraisedValue = appraisal;
+                return w;
+            }
+
+            var g = new Guild();
+            var ana = new Adventurer("Ana")
+            {
+                MainHand = Appraised(WeaponFamily.Dagger, 1, Rarity.Common, 110),
+                OffHand = Appraised(WeaponFamily.Dagger, 2, Rarity.Uncommon, 220),
+            };
+            g.Adventurers.Add(ana);
+            g.Storage.Add(Appraised(WeaponFamily.Sword, 3, Rarity.Rare, 330));
+            g.SaleList.Add(new SaleOffer { Weapon = Appraised(WeaponFamily.Axe, 4, Rarity.Epic, 440), Price = 500 });
+            var shop = new Home { Owner = ana, Plot = 0, IsShop = true };
+            shop.Weapons.Add(Appraised(WeaponFamily.Mace, 5, Rarity.Legendary, 550));
+            shop.Scrap.Add(Appraised(WeaponFamily.Spear, 6, Rarity.Common, 660));
+            g.Homes.Add(shop);
+
+            string v38Json = SaveFormat.Write(SaveFormat.Capture(g));
+            var v38 = SaveFormat.Restore(SaveFormat.Read(v38Json));
+            Assert.AreEqual(110, v38.Adventurers[0].MainHand.AppraisedValue);
+            Assert.AreEqual(220, v38.Adventurers[0].OffHand.AppraisedValue);
+            Assert.AreEqual(330, v38.Storage[0].AppraisedValue);
+            Assert.AreEqual(440, v38.SaleList[0].Weapon.AppraisedValue);
+            Assert.AreEqual(550, v38.Homes[0].Weapons[0].AppraisedValue);
+            Assert.AreEqual(660, v38.Homes[0].Scrap[0].AppraisedValue);
+
+            string v37Json = v38Json.Replace($"\"Version\":{SaveFormat.Version}", "\"Version\":37");
+            var v37 = SaveFormat.Restore(SaveFormat.Read(v37Json));
+            Assert.IsNull(v37.Adventurers[0].MainHand.AppraisedValue);
+            Assert.IsNull(v37.Adventurers[0].OffHand.AppraisedValue);
+            Assert.IsNull(v37.Storage[0].AppraisedValue);
+            Assert.IsNull(v37.SaleList[0].Weapon.AppraisedValue);
+            Assert.IsNull(v37.Homes[0].Weapons[0].AppraisedValue);
+            Assert.IsNull(v37.Homes[0].Scrap[0].AppraisedValue);
         }
     }
 }

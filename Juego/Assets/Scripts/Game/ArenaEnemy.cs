@@ -24,6 +24,8 @@ public sealed class ArenaEnemy : MonoBehaviour
     const float RestRing = 3.5f, VeteranRestRing = 5.5f; // metres past its preferred range it keeps while resting
     const float WindupMargin = 0.2f;                     // metres short of StepReach where a moving wind-up stops
     const float WindupMoveFactor = 0.6f;                 // share of its pace an ordinary enemy keeps while winding up (a duelist keeps all)
+    const float LostLookTurnSpeed = 120f;                // degrees per second an enemy scans while on guard at lastSeenPlayerPos
+    static readonly Color LostFloatingColor = new Color(1f, 0.9f, 0.55f);
 
     public EnemySpec Spec { get; private set; }
     public float Health { get; private set; }
@@ -55,23 +57,26 @@ public sealed class ArenaEnemy : MonoBehaviour
     public ArenaEnemy Foe;
     public bool Dueling;
     bool IgnorePlayer => !Ally && !Dueling && arena.Spectate && arena.ActiveOuting != null;
-    bool FoeAlive => Foe ? Foe.Alive : !(Dueling || Ally || IgnorePlayer) && arena.Player.Alive;
-    Vector3 FoePosition => Foe ? Foe.transform.position : (Dueling || Ally || IgnorePlayer) ? transform.position + Facing : arena.Player.transform.position;
+    bool FoeAlive => Foe ? Foe.Alive : !(Dueling || Ally || IgnorePlayer || lostPlayer) && arena.Player && arena.Player.Alive;
+    Vector3 FoePosition => Foe ? Foe.transform.position : (Dueling || Ally || IgnorePlayer) ? transform.position + Facing : lostPlayer ? lastSeenPlayerPos : arena.Player.transform.position;
     float FoeRadius => Foe ? Foe.Radius : ArenaPlayer.Radius;
     bool NeedsToken => !Ally && (Dueling || Foe == null);
     public EnemyBody Body => body;
     public EnemyMind Mind { get; private set; }
     public Vigor Vigor { get; private set; }
     public Vigor Mana { get; private set; }
+    public Ki Ki { get; private set; }
     public VigorMood Mood => Mind.Mood;
     public bool Exhausted => Vigor.Current < Vigor.Max * CombatTuning.ExhaustedShare; // stands less firm against a shove
     // 0..1, how out of breath it looks (EnemyBody poses) and how much it slows down.
     public float Tiredness => Mood == VigorMood.Spent ? 1 : Mathf.Clamp01(1 - Vigor.Current / Vigor.Max / TiredPoseFrom);
 
-    public readonly StatusSet Statuses = new StatusSet(); // only a pierce's bleed reaches enemies for now
+    public readonly StatusSet Statuses = new StatusSet();
     public readonly BuffSet Buffs = new BuffSet();
     public int SkillsUsed { get; private set; }
-    float bleedOwed; // a bleed's damage, shown in whole points
+    public float LastDamageTaken { get; private set; }
+    float bleedOwed; // DoT damage accumulated, shown in whole points
+    float castLifePaid; // life paid on step 0 of a life-cost cast, refunded if interrupted before release
 
     ArenaBootstrap arena;
     EnemyBody body;
@@ -84,6 +89,9 @@ public sealed class ArenaEnemy : MonoBehaviour
     Material[] originals;
     Material flashMaterial;
     float stateLength, yaw, cooldownUntil, strafe = 1, strafeSwitchAt, flashUntil, pendingAt, skillCheckAt, retargetAt;
+    double stunImmuneUntil = double.NegativeInfinity;
+    object provokedBy;
+    double provokeUntil = double.NegativeInfinity, bossProvokeImmuneUntil = double.NegativeInfinity;
     bool targetPicked;
     EnemyResponse pending;
     Habit pendingRead;
@@ -96,8 +104,21 @@ public sealed class ArenaEnemy : MonoBehaviour
     SkillUse skillUse;
     readonly Alertness alertness = new Alertness();
     float homeYaw, scanTime, lastCombatNoiseAt = float.NegativeInfinity, horizontalSpeed;
-    Vector3 investigatePos;
+    Vector3 investigatePos, lastSeenPlayerPos;
     bool returningHome, perceivedPlayerThisFrame, lastStimulusFromPlayer;
+    bool lostPlayer, stealthLossNotified;
+    float lostSearchYaw, lostScanTime;
+    ArenaEnemy healTarget;
+    bool healTargetIsPlayer;
+    Vector3 healGroundPoint;
+    readonly double[] healerReadyAt = new double[SkillCatalog.Healer.Length];
+    readonly double[] knightReadyAt = new double[SkillCatalog.Knight.Length];
+    readonly double[] thiefReadyAt = new double[SkillCatalog.Thief.Length];
+    static readonly Color HealMarkerColor = new Color(0.35f, 0.95f, 0.45f);
+    bool IsCompanionHealer => Ally && !Dueling && Spec.Duelist is { Skilled: true, Class: AdventurerClass.Healer };
+    bool IsCompanionKnight => KnightRules.Applies(Ally, Dueling, Spec.Duelist);
+    bool IsCompanionThief => ThiefRules.Applies(Ally, Dueling, Spec.Duelist);
+    static bool IsSupportAttack(EnemyAttack a) => a?.Recipe is { } r && (r.Shape == SkillShape.Ally || SkillRules.Heals(r) || SkillRules.Cleanses(r));
 
     public static ArenaEnemy Spawn(ArenaBootstrap arena, EnemySpec spec, Vector3 at, float yaw, bool ally = false)
     {
@@ -115,6 +136,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         e.poise = new Poise(spec.PoiseMax);
         e.Vigor = new Vigor(spec.MaxVigor);
         e.Mana = new Vigor(spec.MaxMana) { Regen = spec.ManaRegen };
+        e.Ki = new Ki(spec.MaxKi);
         e.comboReadyAt = new double[spec.Combos.Length];
         for (int i = 0; i < e.comboReadyAt.Length; i++) e.comboReadyAt[i] = double.NegativeInfinity;
         e.body = EnemyBody.Create(go.transform, spec);
@@ -138,6 +160,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         e.Mind = new EnemyMind(spec, e.rng);
         e.HomePosition = new Vector3(at.x, 0, at.z);
         e.homeYaw = yaw;
+        e.lastSeenPlayerPos = arena.Player ? new Vector3(arena.Player.transform.position.x, 0, arena.Player.transform.position.z) : e.HomePosition;
         e.alertness.OnHurt();
         e.cooldownUntil = Time.time + 0.6f + (float)e.rng.NextDouble() * 1.2f; // staggered first attacks
         e.strafe = e.rng.Next(2) == 0 ? -1 : 1;
@@ -180,6 +203,22 @@ public sealed class ArenaEnemy : MonoBehaviour
         var pos = transform.position;
         var prevPos = pos;
         if (Dormant) UpdateSenses(player, dt);
+        else if (!Ally && !Dueling)
+        {
+            if (player && player.Alive && !IgnorePlayer)
+            {
+                if (!player.HiddenFrom(FlatDistance(pos, player.transform.position)))
+                {
+                    lastSeenPlayerPos = new Vector3(player.transform.position.x, 0, player.transform.position.z);
+                    if (!player.Hidden) stealthLossNotified = false;
+                }
+            }
+            else
+            {
+                lostPlayer = false;
+                stealthLossNotified = false;
+            }
+        }
         UpdateTarget();
         var toPlayer = FoePosition - pos;
         toPlayer.y = 0;
@@ -187,10 +226,20 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (Spec.Species == Species.Wolf) Mind.SetPackmates(Packmates());
         Vigor.Tick(dt, Time.timeAsDouble, State == EnemyState.Block);
         Mana.Tick(dt, Time.timeAsDouble, false);
+        Ki.Tick(dt, Time.timeAsDouble);
         Buffs.Tick(dt);
-        // A bleed hurts while it moves or attacks.
+        // Bleed hurts while moving or attacking; Burn and Poison tick every frame.
         bleedOwed += Statuses.Tick(dt, !Dormant && State is EnemyState.Engage or EnemyState.Windup or EnemyState.Strike or EnemyState.Recover or EnemyState.Dodge or EnemyState.Flee);
-        if (bleedOwed >= 1 || (bleedOwed > 0 && !Statuses.Any)) { float owed = bleedOwed; bleedOwed = 0; Hurt(owed, "sangrado"); if (!Alive) return; }
+        if (bleedOwed >= 1 || (bleedOwed > 0 && !Statuses.Any))
+        {
+            float owed = bleedOwed;
+            bleedOwed = 0;
+            string dotLabel = Statuses.Has(Status.Poison) && !Statuses.Has(Status.Bleed) ? "veneno"
+                : Statuses.Has(Status.Burn) && !Statuses.Has(Status.Bleed) ? "quemadura"
+                : "sangrado";
+            Hurt(owed, dotLabel);
+            if (!Alive) return;
+        }
         Mind.Pace(Vigor.Current, Vigor.Max, Spec.OpenerVigor, Buffs.Has(Buff.Might));
         if (Statuses.Stunned && State == EnemyState.Windup)
         {
@@ -202,7 +251,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         {
             var r = pending;
             pending = EnemyResponse.None;
-            if (State == EnemyState.Engage && !Passive && Mood != VigorMood.Spent) Respond(r, player, toPlayer, distance);
+            if (State == EnemyState.Engage && !Passive && Mood != VigorMood.Spent && FoeAlive) Respond(r, player, toPlayer, distance);
         }
         // Kept at range (the chief): a shield charge. Core times it; the clock runs whatever it is doing.
         if (!Dormant && Mind.WantsCharge(Time.timeAsDouble, distance, State == EnemyState.Engage && !Passive && FoeAlive && Mood == VigorMood.Fight && Afford(EnemyCatalog.ShieldCharge)) && HasClearLineToFoe())
@@ -252,7 +301,7 @@ public sealed class ArenaEnemy : MonoBehaviour
                     var sideDir = Quaternion.Euler(0, 90 * strafe, 0) * away;
                     away = arena.Inside(pos + sideDir * 2, Radius) ? sideDir : -sideDir;
                 }
-                Move(away, Spec.MoveSpeed * Buffs.SpeedFactor * 1.2f * arena.WaterFactorAt(pos), dt);
+                Move(away, Spec.MoveSpeed * Buffs.SpeedFactor * Statuses.SpeedFactor * 1.2f * arena.WaterFactorAt(pos), dt);
                 Turn(away, 500, dt);
                 if (StateTime >= stateLength) Enter(EnemyState.Engage, 0);
                 break;
@@ -287,15 +336,25 @@ public sealed class ArenaEnemy : MonoBehaviour
         Health = MaxHealth;
         Vigor.Refill();
         Mana.Refill();
+        Ki.Reset();
         Statuses.Clear();
         Buffs.Clear();
         bleedOwed = 0;
+        castLifePaid = 0f;
+        LastDamageTaken = 0f;
         knock = Vector3.zero;
         pending = EnemyResponse.None;
         fled = called = riposte = dashDone = hitDone = false;
         Foe = null;
         targetPicked = false;
         retargetAt = 0;
+        lostPlayer = false;
+        stealthLossNotified = false;
+        lostScanTime = 0f;
+        stunImmuneUntil = double.NegativeInfinity;
+        provokedBy = null;
+        provokeUntil = double.NegativeInfinity;
+        bossProvokeImmuneUntil = double.NegativeInfinity;
         if (comboReadyAt != null)
             for (int i = 0; i < comboReadyAt.Length; i++) comboReadyAt[i] = double.NegativeInfinity;
         Mind = new EnemyMind(Spec, rng);
@@ -320,6 +379,13 @@ public sealed class ArenaEnemy : MonoBehaviour
         Foe = null;
         targetPicked = false;
         retargetAt = 0;
+        lostPlayer = false;
+        stealthLossNotified = false;
+        lostScanTime = 0f;
+        stunImmuneUntil = double.NegativeInfinity;
+        provokedBy = null;
+        provokeUntil = double.NegativeInfinity;
+        bossProvokeImmuneUntil = double.NegativeInfinity;
         body.transform.localPosition = Vector3.zero;
         body.Glow(null);
         transform.localScale = Vector3.one;
@@ -343,6 +409,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         Health = MaxHealth;
         Vigor.Refill();
         Mana.Refill();
+        Ki.Reset();
         Statuses.Clear();
     }
 
@@ -353,6 +420,32 @@ public sealed class ArenaEnemy : MonoBehaviour
         Restore(at, facing);
         Health = MaxHealth * Mathf.Clamp01(healthShare);
     }
+
+    // Restores up to amount health on a living ally companion or duelist (obeying Curse/Poison healing cuts), capped at MaxHealth; returns health actually restored.
+    public float Heal(float amount)
+    {
+        if (!Alive || (!Ally && !Dueling) || amount <= 0f) return 0f;
+        float before = Health;
+        Health = SkillRules.Heal(Health, MaxHealth, amount, Statuses);
+        return Health - before;
+    }
+
+    // Removes the longest-remaining negative status from a living companion; returns which was removed, or null.
+    public Status? Cleanse()
+    {
+        if (!Alive || !Ally) return null;
+        return Statuses.Cleanse();
+    }
+
+    // Grants Blessing to a living companion, halving incoming status durations.
+    public void Bless(float seconds = SkillTuning.BuffTime)
+    {
+        if (!Alive || !Ally || seconds <= 0f) return;
+        Buffs.Apply(Buff.Bless, seconds);
+    }
+
+    // Applies a negative status to this unit, shortened by any active Blessing.
+    public void Afflict(Status s, float durationFactor = 1f) => Statuses.Apply(s, durationFactor, Buffs);
 
     // Kills this enemy through its normal death path (for test hooks).
     public void KillForTest()
@@ -389,13 +482,15 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (!Dormant) return;
         Dormant = false;
         returningHome = false;
+        lostPlayer = false;
+        stealthLossNotified = false;
+        lostScanTime = 0f;
+        Vector3 at = intruderPos ?? (arena.Player ? arena.Player.transform.position : transform.position + Facing);
+        lastSeenPlayerPos = new Vector3(at.x, 0, at.z);
         alertness.OnHurt();
         cooldownUntil = Time.time + 0.3f + (float)rng.NextDouble() * 0.6f;
         if (propagate)
-        {
-            Vector3 at = intruderPos ?? (arena.Player ? arena.Player.transform.position : transform.position + Facing);
             arena.CallOthers(this, at);
-        }
     }
 
     public void ReceiveAlarm(Vector3 intruderPos, bool immediateAlert, bool fromPlayer = false)
@@ -437,6 +532,9 @@ public sealed class ArenaEnemy : MonoBehaviour
                     return Awareness.Suspicious;
                 return Awareness.Calm;
             }
+            if (lostPlayer) return Awareness.Suspicious;
+            if (arena.Player && arena.Player.HiddenFrom(FlatDistance(transform.position, arena.Player.transform.position)))
+                return Awareness.Calm;
             if (!AlertedByPlayer)
                 return Foe == null && arena.Player && arena.Player.Alive && HasClearLineToFoe() ? Awareness.Alert : Awareness.Calm;
             if (arena.Cave == null || Foe == null) return Awareness.Alert;
@@ -482,7 +580,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             }
         }
 
-        if (player && player.Alive && !IgnorePlayer)
+        if (player && player.Alive && !IgnorePlayer && !player.HiddenFrom(FlatDistance(transform.position, player.transform.position)))
             Sample(player.transform.position, player.Sneaking, player.Noise, isPlayer: true, targetTorchLit: arena.PlayerTorchLit);
 
         for (int i = 0; i < arena.Enemies.Count; i++)
@@ -588,7 +686,8 @@ public sealed class ArenaEnemy : MonoBehaviour
 
     bool ShouldWake(ArenaPlayer player)
     {
-        if (player && player.Alive && WithinWakeSight(player.transform.position)) return true;
+        if (player && player.Alive && !player.HiddenFrom(FlatDistance(transform.position, player.transform.position))
+            && WithinWakeSight(player.transform.position)) return true;
         for (int i = 0; i < arena.Enemies.Count; i++)
         {
             var e = arena.Enemies[i];
@@ -600,10 +699,28 @@ public sealed class ArenaEnemy : MonoBehaviour
     bool WithinWakeSight(Vector3 targetPos) =>
         FlatDistance(transform.position, targetPos) <= CaveTuningGame.WakeRange && arena.HasClearLine(transform.position, targetPos);
 
+    public void OnStealthEnded()
+    {
+        if (Ally || Dueling) return;
+        retargetAt = 0;
+        stealthLossNotified = false;
+    }
+
+    void LosePlayer()
+    {
+        ReleaseToken();
+        retargetAt = 0;
+        if (!stealthLossNotified)
+        {
+            stealthLossNotified = true;
+            arena.Floating(this, "? te perdió", LostFloatingColor);
+        }
+    }
+
     // Outside V/B duels, companions track the nearest living hostile and hostiles track the nearest of the player and living companions.
     void UpdateTarget()
     {
-        if (Dormant) { Foe = null; return; }
+        if (Dormant) { Foe = null; lostPlayer = false; return; }
         if (Dueling || State is EnemyState.Windup or EnemyState.Strike) return;
         if (Ally)
         {
@@ -623,6 +740,43 @@ public sealed class ArenaEnemy : MonoBehaviour
                 Foe = best;
             return;
         }
+        bool playerAlive = !IgnorePlayer && arena.Player && arena.Player.Alive;
+        float playerDist = playerAlive ? FlatDistance(transform.position, arena.Player.transform.position) : float.MaxValue;
+        bool playerHidden = playerAlive && arena.Player.HiddenFrom(playerDist);
+        if (provokedBy != null)
+        {
+            if (Time.timeAsDouble < provokeUntil && ProvokerAlive())
+            {
+                if (provokedBy is ArenaPlayer p)
+                {
+                    if (SkillRules.ProvokeHolds(true, p.StealthLeft, playerDist))
+                    {
+                        Foe = null;
+                        lostPlayer = false;
+                        targetPicked = true;
+                        return;
+                    }
+                    // Player provoker is hidden beyond near range: ignore provoke while hidden.
+                }
+                else if (provokedBy is ArenaEnemy comp)
+                {
+                    if (Foe != comp)
+                    {
+                        Foe = comp;
+                        ReleaseToken();
+                    }
+                    lostPlayer = false;
+                    targetPicked = true;
+                    return;
+                }
+            }
+            else
+            {
+                provokedBy = null;
+                provokeUntil = double.NegativeInfinity;
+                retargetAt = 0;
+            }
+        }
         ArenaEnemy nearestAlly = null;
         float nearestAllyDist = float.MaxValue;
         foreach (var e in arena.Enemies)
@@ -633,20 +787,57 @@ public sealed class ArenaEnemy : MonoBehaviour
         }
         if (nearestAlly == null)
         {
+            if (playerHidden)
+            {
+                if (Foe == null && !lostPlayer) LosePlayer();
+                else if (Foe != null) { ReleaseToken(); retargetAt = 0; }
+                if (!lostPlayer)
+                {
+                    lostSearchYaw = yaw;
+                    lostScanTime = 0f;
+                }
+                Foe = null;
+                lostPlayer = true;
+                targetPicked = false;
+                return;
+            }
+            if (lostPlayer)
+            {
+                lostPlayer = false;
+                retargetAt = 0;
+            }
             Foe = null;
             targetPicked = false;
             if (IgnorePlayer) ReleaseToken();
             return;
         }
-        bool playerAlive = !IgnorePlayer && arena.Player && arena.Player.Alive;
-        bool currentDead = Foe ? !Foe.Alive : !playerAlive;
+
+        if (Foe == null && !lostPlayer && playerHidden)
+            LosePlayer();
+        if (lostPlayer && !playerHidden)
+        {
+            lostPlayer = false;
+            retargetAt = 0;
+        }
+        if (playerHidden) lostPlayer = false;
+
+        bool playerVisible = playerAlive && !playerHidden;
+        bool currentDead = Foe ? !Foe.Alive : !playerVisible;
+        if (playerVisible && arena.Player.Hidden && Foe != null && Foe.Alive && playerDist < FlatDistance(transform.position, Foe.transform.position))
+        {
+            Foe = null;
+            ReleaseToken();
+            targetPicked = true;
+            retargetAt = Time.time + AllyTuning.RetargetSeconds;
+            return;
+        }
         if (targetPicked && !currentDead && Time.time < retargetAt) return;
         retargetAt = Time.time + AllyTuning.RetargetSeconds;
 
-        float playerDist = playerAlive ? FlatDistance(transform.position, arena.Player.transform.position) : float.MaxValue;
-        bool pickAlly = nearestAllyDist < playerDist;
+        float effectivePlayerDist = playerVisible ? playerDist : float.MaxValue;
+        bool pickAlly = nearestAllyDist < effectivePlayerDist;
         ArenaEnemy bestTarget = pickAlly ? nearestAlly : null;
-        float bestTargetDist = pickAlly ? nearestAllyDist : playerDist;
+        float bestTargetDist = pickAlly ? nearestAllyDist : effectivePlayerDist;
 
         if (!targetPicked || currentDead)
         {
@@ -658,7 +849,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             }
             return;
         }
-        float currentDist = Foe ? FlatDistance(transform.position, Foe.transform.position) : playerDist;
+        float currentDist = Foe ? FlatDistance(transform.position, Foe.transform.position) : effectivePlayerDist;
         if (bestTarget != Foe && bestTargetDist < currentDist - AllyTuning.RetargetMargin)
         {
             Foe = bestTarget;
@@ -666,9 +857,18 @@ public sealed class ArenaEnemy : MonoBehaviour
         }
     }
 
+    bool ProvokerAlive() => provokedBy switch
+    {
+        ArenaPlayer p => !IgnorePlayer && p && p.Alive,
+        ArenaEnemy c => c && c.Alive && c.Ally,
+        _ => false,
+    };
+
+    bool IsProvokedBy(ArenaEnemy by) => ReferenceEquals(provokedBy, by) && Time.timeAsDouble < provokeUntil;
+
     // ---------- Moving and choosing ----------
 
-    float MoveSpeed => Spec.MoveSpeed * Buffs.SpeedFactor * Mathf.Lerp(1, TiredMoveFactor, Tiredness) * arena.WaterFactorAt(transform.position);
+    float MoveSpeed => Spec.MoveSpeed * Buffs.SpeedFactor * Statuses.SpeedFactor * Mathf.Lerp(1, TiredMoveFactor, Tiredness) * arena.WaterFactorAt(transform.position);
 
     bool HasClearLineToFoe() => arena.HasClearLine(transform.position, FoePosition);
 
@@ -716,6 +916,11 @@ public sealed class ArenaEnemy : MonoBehaviour
 
     void Engage(ArenaPlayer player, Vector3 toPlayer, float distance, float dt)
     {
+        if (IsCompanionHealer)
+        {
+            EngageHealer(player, dt);
+            return;
+        }
         if (Ally && !FoeAlive)
         {
             ReleaseToken();
@@ -735,6 +940,34 @@ public sealed class ArenaEnemy : MonoBehaviour
             Turn(followDir, 360, dt);
             float followSpeed = MoveSpeed * (player.Sneaking ? SenseTuning.SneakSpeedFactor : 1f);
             if (followDist > AllyTuning.FollowDistance) Move(followDir, followSpeed, dt);
+            return;
+        }
+        if (!Ally && !Dueling && lostPlayer)
+        {
+            ReleaseToken();
+            if (Passive || Statuses.Stunned) return;
+            var toLast = lastSeenPlayerPos - transform.position;
+            toLast.y = 0;
+            float dist = toLast.magnitude;
+            if (dist > CaveTuningGame.InvestigateStopRadius)
+            {
+                bool clear = arena.HasClearLine(transform.position, lastSeenPlayerPos);
+                var moveDir = FlowOrDirectPointDir(toLast, dist, lastSeenPlayerPos, clear);
+                Turn(clear && dist > 0.05f ? toLast : moveDir, CaveTuningGame.DormantInvestigateTurnSpeed, dt);
+                Move(moveDir, MoveSpeed * SenseTuning.SuspiciousSpeed, dt);
+                lostSearchYaw = yaw;
+                lostScanTime = 0f;
+            }
+            else
+            {
+                var profile = SenseCatalog.Of(Spec.Species);
+                if (profile.ScanArc > 0f && profile.ScanPeriod > 0f)
+                {
+                    lostScanTime += dt;
+                    float wantYaw = lostSearchYaw + SenseRules.ScanOffset(profile, lostScanTime);
+                    yaw = Mathf.MoveTowardsAngle(yaw, wantYaw, LostLookTurnSpeed * dt);
+                }
+            }
             return;
         }
         bool clearLine = HasClearLineToFoe();
@@ -806,12 +1039,19 @@ public sealed class ArenaEnemy : MonoBehaviour
             return;
         }
 
+        if (IsCompanionThief)
+        {
+            EngageThief(dir, side, distance, speed, attack, dt);
+            return;
+        }
+        if (IsCompanionKnight && attack && TryKnightSkill(player, distance)) return;
+
         float attackRange = Mathf.Min(Spec.PreferredRange, FirstReach()) + Radius * 0.5f;
         if (attack)
         {
             if (distance > attackRange)
             {
-                if (Spec.Duelist is { Skilled: true } && (TryForwardDashSkill(distance) || TryApproachSkill(distance, backDashOnly: false))) return;
+                if (!IsCompanionKnight && Spec.Duelist is { Skilled: true } && (TryForwardDashSkill(distance) || TryApproachSkill(distance, backDashOnly: false))) return;
                 // A duelist may close the last metres with a quick step, straight in or in and around (EnemyMind.StepIn).
                 // Not into a blow already coming: it waits out the foe's wind-up and strike.
                 bool foeSwinging = Foe && Foe.State is EnemyState.Windup or EnemyState.Strike;
@@ -827,6 +1067,485 @@ public sealed class ArenaEnemy : MonoBehaviour
             float ring = Spec.PreferredRange + 2.2f;
             var radial = distance > ring + 0.4f ? dir : distance < ring - 0.4f ? -dir : Vector3.zero;
             Move((radial + side * 0.8f).normalized, speed * 0.55f, dt);
+        }
+    }
+
+    void FillSkillReadyAt(SkillRecipe[] catalog, double[] readyAt)
+    {
+        for (int s = 0; s < readyAt.Length; s++) readyAt[s] = double.NegativeInfinity;
+        var combos = Spec.Combos;
+        for (int i = 0; i < combos.Length; i++)
+        {
+            var r = combos[i][0].Recipe;
+            if (r == null) continue;
+            int slot = System.Array.IndexOf(catalog, r);
+            if (slot >= 0 && comboReadyAt != null && i < comboReadyAt.Length)
+                readyAt[slot] = comboReadyAt[i];
+        }
+    }
+
+    int FindRecipeCombo(SkillRecipe recipe)
+    {
+        if (recipe == null) return -1;
+        var combos = Spec.Combos;
+        for (int i = 0; i < combos.Length; i++)
+            if (combos[i][0].Recipe == recipe) return i;
+        return -1;
+    }
+
+    // Companion Knight AI: decides among challenge, iron_stance, iron_stomp and shield_slam via Core's KnightRules.Decide.
+    bool TryKnightSkill(ArenaPlayer player, float foeDistance)
+    {
+        var enemies = new System.Collections.Generic.List<KnightEnemy>();
+        bool playerTargetable = player && player.Alive;
+        for (int i = 0; i < arena.Enemies.Count; i++)
+        {
+            var e = arena.Enemies[i];
+            if (!e || !e.Alive || e.Ally || e.Dueling || e.Dormant) continue;
+            float dist = Mathf.Max(0f, FlatDistance(transform.position, e.transform.position) - e.Radius);
+            bool clear = arena.HasClearLine(transform.position, e.transform.position);
+            bool targetingOtherAlly = e.Foe != null
+                ? (e.Foe != this && e.Foe.Ally && e.Foe.Alive)
+                : (playerTargetable && !e.IgnorePlayer && !e.lostPlayer);
+            bool provokedByMe = e.IsProvokedBy(this);
+            bool attacking = e.State is EnemyState.Windup or EnemyState.Strike && e.Attack != null;
+            float incomingDamage = attacking ? e.Attack.Damage * e.Spec.DamageFactor : 0f;
+            enemies.Add(new KnightEnemy(true, dist, clear, targetingOtherAlly, provokedByMe, attacking, incomingDamage));
+        }
+
+        FillSkillReadyAt(SkillCatalog.Knight, knightReadyAt);
+        int level = Spec.Duelist.Stats?.Level ?? StatTuning.MinLevel;
+        var situation = new KnightSituation(Vigor.Current, level, Time.timeAsDouble, knightReadyAt,
+            enemies.ToArray(), foeDistance, foeClearLine: true, hasGuard: Buffs.Has(Buff.Guard));
+        var decision = KnightRules.Decide(in situation);
+        if (!decision.HasAction) return false;
+
+        int comboIdx = FindRecipeCombo(decision.Recipe);
+        return comboIdx >= 0 && StartCombo(comboIdx, 1, false);
+    }
+
+    // Companion Thief AI: flanks to BehindSpot when the foe targets someone else, fights normally when targeted, and chooses skills via Core's ThiefRules.Decide.
+    void EngageThief(Vector3 dir, Vector3 side, float distance, float speed, bool attack, float dt)
+    {
+        float attackRange = Mathf.Min(Spec.PreferredRange, FirstReach()) + Radius * 0.5f;
+        bool foeTargetingThief = Foe != null && Foe.Foe == this;
+        bool behindFoe = Foe != null && SkillRules.IsBehind(
+            Foe.transform.position.x, Foe.transform.position.z, Foe.Facing.x, Foe.Facing.z,
+            transform.position.x, transform.position.z);
+
+        if (!foeTargetingThief && Foe != null)
+        {
+            var (bx, bz) = ThiefRules.MoveTarget(
+                Foe.transform.position.x, Foe.transform.position.z, Foe.Facing.x, Foe.Facing.z,
+                Foe.Radius, foeTargetingThief: false);
+            var behindSpot = new Vector3(bx, 0f, bz);
+            bool spotInside = arena.Inside(behindSpot, Radius);
+            var flankGoal = spotInside ? behindSpot : arena.Clamp(behindSpot, Radius, Foe.transform.position);
+            var toFlank = flankGoal - transform.position;
+            toFlank.y = 0f;
+            float flankDist = toFlank.magnitude;
+            bool needFlank = !behindFoe && spotInside && flankDist > ThiefTuning.FlankArriveDistance;
+
+            if (attack)
+            {
+                if (distance > attackRange)
+                {
+                    if (!needFlank || distance > EnemyCatalog.DuelBladeReach)
+                    {
+                        if (TryThiefSkill(distance, foeTargetingThief: false, behindFoe: behindFoe)) return;
+                    }
+                    if (needFlank) MoveTowardFlank(toFlank, flankDist, dir, side, distance, behindFoe, speed, dt);
+                    else Move(dir + side * 0.15f, speed, dt);
+                    return;
+                }
+                if (needFlank)
+                {
+                    MoveTowardFlank(toFlank, flankDist, dir, side, distance, behindFoe, speed, dt);
+                    return;
+                }
+                if (TryThiefSkill(distance, foeTargetingThief: false, behindFoe: behindFoe)) return;
+                StartAttack(1, false);
+                return;
+            }
+
+            if (flankDist > ThiefTuning.FlankArriveDistance)
+                MoveTowardFlank(toFlank, flankDist, dir, side, distance, behindFoe, speed * ThiefTuning.FlankCooldownSpeedFactor, dt);
+            return;
+        }
+
+        if (attack)
+        {
+            if (distance > attackRange)
+            {
+                if (TryThiefSkill(distance, foeTargetingThief: true, behindFoe: behindFoe)) return;
+                bool foeSwinging = Foe && Foe.State is EnemyState.Windup or EnemyState.Strike;
+                var step = foeSwinging ? Approach.None : Mind.StepIn(Time.timeAsDouble, distance - attackRange, Vigor.Current >= CombatTuning.EnemyDodgeVigor);
+                if (step != Approach.None) { QuickStep(step == Approach.In ? dir : (dir + side).normalized); return; }
+                Move(dir + side * 0.15f, speed, dt);
+            }
+            else
+            {
+                if (TryThiefSkill(distance, foeTargetingThief: true, behindFoe: behindFoe)) return;
+                StartAttack(1, false);
+            }
+        }
+        else
+        {
+            float ring = Spec.PreferredRange + 2.2f;
+            var radial = distance > ring + 0.4f ? dir : distance < ring - 0.4f ? -dir : Vector3.zero;
+            Move((radial + side * 0.8f).normalized, speed * 0.55f, dt);
+        }
+    }
+
+    void MoveTowardFlank(Vector3 toFlank, float flankDist, Vector3 dir, Vector3 side, float foeDist, bool behindFoe, float speed, float dt)
+    {
+        if (flankDist <= 1e-4f) return;
+        var moveDir = toFlank / flankDist;
+        if (!behindFoe && Foe != null && foeDist < Foe.Radius + Radius + ThiefTuning.FlankOrbitMargin && Vector3.Dot(moveDir, dir) > 0.35f)
+            moveDir = (moveDir + side * ThiefTuning.FlankOrbitSideWeight).normalized;
+        Move(moveDir, speed, dt);
+    }
+
+    bool TryThiefSkill(float foeDistance, bool foeTargetingThief, bool behindFoe)
+    {
+        FillSkillReadyAt(SkillCatalog.Thief, thiefReadyAt);
+        int level = Spec.Duelist.Stats?.Level ?? StatTuning.MinLevel;
+        var situation = new ThiefSituation(Vigor.Current, level, Time.timeAsDouble, thiefReadyAt,
+            foeAlive: FoeAlive, foeDistance: foeDistance, foeClearLine: true,
+            foeTargetingThief: foeTargetingThief, behindFoe: behindFoe, hidden: false);
+        var decision = ThiefRules.Decide(in situation);
+        if (!decision.HasAction) return false;
+
+        int comboIdx = FindRecipeCombo(decision.Recipe);
+        return comboIdx >= 0 && StartCombo(comboIdx, 1, false);
+    }
+
+    // Moves the companion behind target using SkillRules.BehindSpot and arena.Inside/Clamp (matching ArenaPlayer.BlinkBehind).
+    void BlinkBehindFoe(ArenaEnemy target)
+    {
+        var (bx, bz) = SkillRules.BehindSpot(target.transform.position.x, target.transform.position.z, target.Facing.x, target.Facing.z, target.Radius);
+        var dest = new Vector3(bx, 0f, bz);
+        if (!arena.Inside(dest, Radius))
+            dest = arena.Clamp(dest, Radius, target.transform.position);
+        var toTarget = target.transform.position - dest;
+        toTarget.y = 0f;
+        var fallback = toTarget.sqrMagnitude > 1e-6f ? -toTarget.normalized : Facing;
+        foreach (var e in arena.Enemies)
+        {
+            if (!e || e == this || !e.Alive) continue;
+            var d = dest - e.transform.position;
+            d.y = 0f;
+            float min = Radius + e.Radius;
+            if (d.sqrMagnitude < min * min)
+            {
+                var pushDir = d.sqrMagnitude > 1e-6f ? d.normalized : fallback;
+                dest += pushDir * (min - d.magnitude);
+            }
+        }
+        if (!arena.Inside(dest, Radius))
+            dest = arena.Clamp(dest, Radius, target.transform.position);
+        dest.y = 0f;
+        transform.position = dest;
+        var look = target.transform.position - transform.position;
+        look.y = 0f;
+        if (look.sqrMagnitude > 1e-6f) yaw = Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg;
+    }
+
+    // Companion Healer AI: decides among its 5 skills via Core's HealerRules.Decide and stays safely behind the fighters.
+    void EngageHealer(ArenaPlayer player, float dt)
+    {
+        ReleaseToken();
+        if (Passive || Statuses.Stunned) return;
+
+        ArenaEnemy closestEnemy = null, clearEnemy = null;
+        float closestDist = float.PositiveInfinity, clearDist = float.PositiveInfinity;
+        for (int i = 0; i < arena.Enemies.Count; i++)
+        {
+            var e = arena.Enemies[i];
+            if (!e || !e.Alive || e.Ally || e.Dueling || e.Dormant) continue;
+            float d = FlatDistance(transform.position, e.transform.position);
+            if (d < closestDist) { closestDist = d; closestEnemy = e; }
+            if (d < clearDist && arena.HasClearLine(transform.position, e.transform.position))
+            {
+                clearDist = d;
+                clearEnemy = e;
+            }
+        }
+
+        if (Time.time >= cooldownUntil
+            && TryHealerAction(player, clearEnemy, clearEnemy ? clearDist : closestDist, clearEnemy != null))
+            return;
+
+        if (!closestEnemy)
+        {
+            if (!player || !player.Alive) return;
+            var toFollow = player.transform.position - transform.position;
+            toFollow.y = 0;
+            float followDist = toFollow.magnitude;
+            bool clearPlayer = arena.HasClearLine(transform.position, player.transform.position);
+            var followDir = FlowOrDirectDir(toFollow, followDist, null, clearPlayer, out bool hasFlowStep);
+            if (!clearPlayer && arena.Cave != null && !hasFlowStep && followDist > CaveTuningGame.CompanionRescueDistance)
+            {
+                var rescue = arena.Clamp(player.transform.position - player.Forward * 1.2f, Radius);
+                PlaceAt(rescue, player.Yaw);
+                return;
+            }
+            Turn(followDir, 360, dt);
+            float followSpeed = MoveSpeed * (player.Sneaking ? SenseTuning.SneakSpeedFactor : 1f);
+            if (followDist > AllyTuning.FollowDistance) Move(followDir, followSpeed, dt);
+            return;
+        }
+
+        var toEnemy = closestEnemy.transform.position - transform.position;
+        toEnemy.y = 0;
+        float dist = toEnemy.magnitude;
+        var toEnemyDir = dist > 1e-4f ? toEnemy / dist : Facing;
+        float speed = MoveSpeed;
+
+        // Back away if an enemy closes within RetreatRange, sliding along walls when cornered.
+        if (dist < HealerTuning.RetreatRange)
+        {
+            Turn(toEnemy, 360, dt);
+            var away = -toEnemyDir;
+            if (!arena.Inside(transform.position + away * 1.5f, Radius))
+            {
+                var sideDir = Quaternion.Euler(0, 90 * strafe, 0) * away;
+                away = arena.Inside(transform.position + sideDir * 1.5f, Radius) ? sideDir : -sideDir;
+            }
+            Move(away, speed, dt);
+            return;
+        }
+
+        // Stay behind the fighters at PreferredRange (around 8 m from the nearest enemy) and follow the group.
+        Vector3 anchorSum = Vector3.zero;
+        int anchorCount = 0;
+        if (player && player.Alive)
+        {
+            anchorSum += new Vector3(player.transform.position.x, 0, player.transform.position.z);
+            anchorCount++;
+        }
+        for (int i = 0; i < arena.Enemies.Count; i++)
+        {
+            var e = arena.Enemies[i];
+            if (!e || e == this || !e.Alive || !e.Ally) continue;
+            if (e.Spec.Duelist is { Class: AdventurerClass.Healer }) continue;
+            anchorSum += new Vector3(e.transform.position.x, 0, e.transform.position.z);
+            anchorCount++;
+        }
+        var anchor = anchorCount > 0 ? anchorSum / anchorCount : transform.position;
+        var enemyFlat = new Vector3(closestEnemy.transform.position.x, 0, closestEnemy.transform.position.z);
+        var behindDir = anchor - enemyFlat;
+        behindDir.y = 0;
+        float anchorDist = behindDir.magnitude;
+        behindDir = anchorDist > 1e-3f ? behindDir / anchorDist : -toEnemyDir;
+        float wantFromEnemy = anchorCount > 0
+            ? Mathf.Max(HealerTuning.PreferredRange, anchorDist + HealerTuning.BehindOffset)
+            : HealerTuning.PreferredRange;
+        var desired = arena.Clamp(enemyFlat + behindDir * wantFromEnemy, Radius, anchor);
+        var toDesired = desired - transform.position;
+        toDesired.y = 0;
+        float desiredDist = toDesired.magnitude;
+        if (desiredDist > HealerTuning.PositionTolerance)
+        {
+            bool clearDesired = arena.HasClearLine(transform.position, desired);
+            var moveDir = FlowOrDirectPointDir(toDesired, desiredDist, desired, clearDesired);
+            Turn(clearEnemy ? clearEnemy.transform.position - transform.position : moveDir, 360, dt);
+            Move(moveDir, speed, dt);
+        }
+        else
+        {
+            Turn(clearEnemy ? clearEnemy.transform.position - transform.position : toEnemy, 360, dt);
+        }
+    }
+
+    bool TryHealerAction(ArenaPlayer player, ArenaEnemy clearEnemy, float enemyDist, bool enemyClear)
+    {
+        var allyList = new System.Collections.Generic.List<HealerAlly>();
+        var allyRefs = new System.Collections.Generic.List<ArenaEnemy>(); // null entry = arena.Player
+        if (player && player.Alive)
+        {
+            float d = FlatDistance(transform.position, player.transform.position);
+            bool clear = arena.HasClearLine(transform.position, player.transform.position);
+            float share = player.MaxHealth > 0f ? player.Health / player.MaxHealth : 0f;
+            allyList.Add(new HealerAlly(true, share, d, clear, player.Statuses.Any, player.Buffs.Has(Buff.Bless),
+                player.transform.position.x, player.transform.position.z));
+            allyRefs.Add(null);
+        }
+        for (int i = 0; i < arena.Enemies.Count; i++)
+        {
+            var e = arena.Enemies[i];
+            if (!e || !e.Alive || !e.Ally) continue;
+            bool self = e == this;
+            float d = self ? 0f : FlatDistance(transform.position, e.transform.position);
+            bool clear = self || arena.HasClearLine(transform.position, e.transform.position);
+            float share = e.MaxHealth > 0f ? e.Health / e.MaxHealth : 0f;
+            allyList.Add(new HealerAlly(true, share, d, clear, e.Statuses.Any, e.Buffs.Has(Buff.Bless),
+                e.transform.position.x, e.transform.position.z));
+            allyRefs.Add(e);
+        }
+
+        for (int s = 0; s < healerReadyAt.Length; s++) healerReadyAt[s] = double.NegativeInfinity;
+        var combos = Spec.Combos;
+        for (int i = 0; i < combos.Length; i++)
+        {
+            var r = combos[i][0].Recipe;
+            if (r == null) continue;
+            int slot = System.Array.IndexOf(SkillCatalog.Healer, r);
+            if (slot >= 0 && comboReadyAt != null && i < comboReadyAt.Length)
+                healerReadyAt[slot] = comboReadyAt[i];
+        }
+
+        int level = Spec.Duelist.Stats?.Level ?? StatTuning.MinLevel;
+        var situation = new HealerSituation(Mana.Current, level, Time.timeAsDouble, healerReadyAt,
+            allyList.ToArray(), enemyDist, enemyClear, transform.position.x, transform.position.z);
+        var decision = HealerRules.Decide(in situation);
+        if (!decision.HasAction) return false;
+
+        int comboIdx = -1;
+        for (int i = 0; i < combos.Length; i++)
+            if (combos[i][0].Recipe == decision.Recipe) { comboIdx = i; break; }
+        if (comboIdx < 0) return false;
+
+        if (decision.Kind == HealerActionKind.AllySkill)
+        {
+            var target = allyRefs[decision.AllyIndex];
+            healTarget = target;
+            healTargetIsPlayer = target == null;
+        }
+        else if (decision.Kind == HealerActionKind.GroundSkill)
+        {
+            healTarget = null;
+            healTargetIsPlayer = false;
+            healGroundPoint = new Vector3(decision.GroundX, 0f, decision.GroundZ);
+        }
+        else
+        {
+            healTarget = null;
+            healTargetIsPlayer = false;
+            if (clearEnemy) Foe = clearEnemy;
+        }
+
+        if (!StartCombo(comboIdx, 1, false))
+        {
+            healTarget = null;
+            healTargetIsPlayer = false;
+            return false;
+        }
+        return true;
+    }
+
+    bool ShouldCancelSupportCast(ArenaPlayer player)
+    {
+        if (Attack?.Recipe is not { Shape: SkillShape.Ally } r) return false;
+        bool alive = healTargetIsPlayer ? (player && player.Alive) : (healTarget && healTarget.Alive);
+        if (!alive) return true;
+        bool hasStatus = healTargetIsPlayer ? player.Statuses.Any : healTarget.Statuses.Any;
+        if (SkillRules.Heals(r))
+        {
+            float hp = healTargetIsPlayer ? player.Health : healTarget.Health;
+            float maxHp = healTargetIsPlayer ? player.MaxHealth : healTarget.MaxHealth;
+            float share = maxHp > 0f ? hp / maxHp : 1f;
+            bool stillNeedsCleanse = SkillRules.Cleanses(r) && hasStatus;
+            if (share >= HealerTuning.CancelHealLifeShare && !stillNeedsCleanse) return true;
+        }
+        else if (SkillRules.Cleanses(r))
+        {
+            bool blessed = healTargetIsPlayer ? player.Buffs.Has(Buff.Bless) : healTarget.Buffs.Has(Buff.Bless);
+            if (!hasStatus && blessed) return true;
+        }
+        return false;
+    }
+
+    Vector3 SupportTargetDirection(ArenaPlayer player)
+    {
+        Vector3 dest = Attack.Recipe is { Shape: SkillShape.Ground } ? landing
+            : healTargetIsPlayer && player ? player.transform.position
+            : healTarget ? healTarget.transform.position
+            : transform.position + Facing;
+        var dir = dest - transform.position;
+        dir.y = 0;
+        return dir.sqrMagnitude > 1e-4f ? dir : Facing;
+    }
+
+    void ResolveSupportSkill(ArenaPlayer player, SkillRecipe r)
+    {
+        float healAmount = 0f;
+        if (SkillRules.Heals(r))
+        {
+            float power = Spec.Duelist != null ? DuelRules.SkillPower(Spec.Duelist.Class) : DuelTuning.HealerSkillPower;
+            float baseHeal = SkillRules.HitHeal(power, r);
+            if (baseHeal > 0f && Spec.Duelist?.Stats is { } stats)
+            {
+                bool crit = StatRules.RollCrit(stats, rng);
+                healAmount = baseHeal * StatRules.HealFactor(stats, crit);
+            }
+            else healAmount = baseHeal * Spec.DamageFactor;
+        }
+
+        if (r.Shape == SkillShape.Ground)
+        {
+            arena.Fx.AreaBurst(landing + Vector3.up * 0.05f, r.Radius);
+            for (int i = 0; i < arena.Enemies.Count; i++)
+            {
+                var e = arena.Enemies[i];
+                if (!e || !e.Alive || !e.Ally) continue;
+                if (FlatDistance(e.transform.position, landing) - e.Radius <= r.Radius)
+                    ApplySupportToAlly(e, null, r, healAmount);
+            }
+            if (player && player.Alive && FlatDistance(player.transform.position, landing) - ArenaPlayer.Radius <= r.Radius)
+                ApplySupportToAlly(null, player, r, healAmount);
+            return;
+        }
+
+        if (healTargetIsPlayer)
+        {
+            if (player && player.Alive) ApplySupportToAlly(null, player, r, healAmount);
+        }
+        else if (healTarget && healTarget.Alive)
+        {
+            ApplySupportToAlly(healTarget, null, r, healAmount);
+        }
+    }
+
+    void ApplySupportToAlly(ArenaEnemy ally, ArenaPlayer player, SkillRecipe r, float healAmount)
+    {
+        string skillName = DisplayText.Skill(r);
+        Vector3 fxPos = ally ? ally.transform.position : player.transform.position;
+        if (r.Shape != SkillShape.Ground) arena.Fx.AreaBurst(fxPos + Vector3.up * 0.1f, 0.9f);
+        if (SkillRules.Heals(r))
+        {
+            float gained = ally ? ally.Heal(healAmount) : player.Heal(healAmount);
+            arena.Healed(ally, gained);
+            arena.Note(ally ? $"{Name} ({skillName}): {ally.Name} +{gained:0.#} vida" : $"{Name} ({skillName}): +{gained:0.#} vida");
+        }
+        if (SkillRules.Cleanses(r))
+        {
+            Status? removed = ally ? ally.Cleanse() : player.Cleanse();
+            if (removed is Status st)
+            {
+                string tag = $"−{DisplayText.Of(st)}";
+                if (ally) arena.Floating(ally, tag, new Color(0.65f, 0.92f, 1f));
+                else arena.Floating(player.transform.position + player.Forward * 1.2f + Vector3.up * 0.55f, tag, new Color(0.65f, 0.92f, 1f));
+                arena.Note(ally ? $"{Name} ({skillName}): limpia {DisplayText.Of(st)} en {ally.Name}" : $"{Name} ({skillName}): limpia {DisplayText.Of(st)}");
+            }
+        }
+        foreach (var e in r.Effects)
+        {
+            if (e.Kind != SkillEffectKind.Grant) continue;
+            if (ally)
+            {
+                if (e.Buff == Buff.Bless) ally.Bless();
+                else ally.Buffs.Apply(e.Buff);
+                arena.Floating(ally, DisplayText.Of(e.Buff), new Color(0.65f, 0.92f, 1f));
+                arena.Note($"{Name} ({skillName}): {DisplayText.Of(e.Buff)} {SkillTuning.BuffTime:0} s en {ally.Name}");
+            }
+            else
+            {
+                if (e.Buff == Buff.Bless) player.Bless();
+                else player.Buffs.Apply(e.Buff);
+                arena.Floating(player.transform.position + player.Forward * 1.2f + Vector3.up * 0.55f, DisplayText.Of(e.Buff), new Color(0.65f, 0.92f, 1f));
+                arena.Note($"{Name} ({skillName}): {DisplayText.Of(e.Buff)} {SkillTuning.BuffTime:0} s");
+            }
         }
     }
 
@@ -894,7 +1613,9 @@ public sealed class ArenaEnemy : MonoBehaviour
     // The arena tells every enemy what the player visibly did; Core decides the answer, this carries it out after its reaction delay.
     public void See(PlayerMove move)
     {
-        if (!Dueling && !Ally && !Foe && !IgnorePlayer) See(move, arena.Player.transform.position, arena.Player.Forward); // duelists, companions and companion-focused hostiles watch their own foe
+        if (!Dueling && !Ally && !Foe && !IgnorePlayer && !lostPlayer
+            && !(arena.Player && arena.Player.HiddenFrom(FlatDistance(transform.position, arena.Player.transform.position))))
+            See(move, arena.Player.transform.position, arena.Player.Forward); // duelists, companions and companion-focused hostiles watch their own foe
     }
 
     // What a mover at from, facing forward, visibly did (the player, or a duelist's foe).
@@ -953,6 +1674,8 @@ public sealed class ArenaEnemy : MonoBehaviour
     {
         if (Spec.Duelist is { Skilled: true })
         {
+            if (IsCompanionKnight || IsCompanionThief)
+                return Mind.ChooseCombo(Spec.Combos, BasicComboCount());
             float distance = FoeDistance();
             int skill = ChooseSkilledCombo(distance, backDashOnly: false, damageOnly: damageOnly);
             if (skill >= 0) return skill;
@@ -1028,7 +1751,8 @@ public sealed class ArenaEnemy : MonoBehaviour
     {
         var step = Spec.Combos[i][0];
         if (!Afford(step) || (comboReadyAt != null && Time.timeAsDouble < comboReadyAt[i])) return false;
-        return step.Recipe != null ? DuelRules.SkillEligible(step, distance, Buffs, RangeFactorFor(step)) : distance <= step.Reach;
+        float lifeShare = MaxHealth > 0f ? Health / MaxHealth : 0f;
+        return step.Recipe != null ? DuelRules.SkillEligible(step, distance, Buffs, RangeFactorFor(step), lifeShare) : distance <= step.Reach;
     }
 
     // A sidestep, a step back or a duelist's step in: DodgeDistance along dir, for its vigor; its foe sees it.
@@ -1047,7 +1771,17 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (Foe) Foe.See(PlayerMove.Dash, transform.position, Facing);
     }
 
-    bool Afford(EnemyAttack a) => Vigor.Current >= CombatRules.EnemyVigorCost(a) && Mana.Current >= a.Mana;
+    bool Afford(EnemyAttack a)
+    {
+        if (Vigor.Current < CombatRules.EnemyVigorCost(a) || Mana.Current < a.Mana || Ki.Current < a.KiCost) return false;
+        if (a.LifeShare > 0f)
+        {
+            float lifeCost = MaxHealth * a.LifeShare;
+            if (Health <= lifeCost) return false;
+            if (Ally && Health / Mathf.Max(1e-4f, MaxHealth) <= DuelTuning.WarlockBloodPriceMinLifeShare) return false;
+        }
+        return true;
+    }
 
     void StartCharge()
     {
@@ -1061,11 +1795,12 @@ public sealed class ArenaEnemy : MonoBehaviour
 
     bool Rushes => Attack.Id == "lunge" || Attack == EnemyCatalog.ShieldCharge; // a strike that carries the body forward
     bool IsGroundCast => Attack != null && Attack.Recipe is { Shape: SkillShape.Ground };
-    bool TracksFoe => Attack != null && (Attack.Id == "hop" || IsGroundCast);
+    bool TracksFoe => Attack != null && (Attack.Id == "hop" || (IsGroundCast && !IsSupportAttack(Attack)));
+    bool NonDamagingSkill => Attack != null && (Attack.Grants != null || Attack.Provoke > 0 || IsSupportAttack(Attack)) && Attack.Damage <= 0;
     // Nobody stops to strike: a melee wind-up keeps closing on its target. Casts, shots, rushes, the slime's hop and marked
     // ground slams stay rooted.
     bool MovesInWindup => Attack != null && Attack.Id != "hop" && !Rushes && !(Attack.Radius > 0 && Attack.Recipe == null) && !Attack.Ranged && Attack.Dash == 0 && Attack.Mana <= 0
-        && !(Attack.Grants != null && Attack.Damage <= 0)
+        && !NonDamagingSkill
         && Attack.Recipe is not { Shape: SkillShape.Shot or SkillShape.Ground or SkillShape.Line or SkillShape.Self };
 
     // Its shield is down: winding up, striking or recovering (the charge keeps it up until the run ends), flinching or staggered.
@@ -1081,7 +1816,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         var chosen = combos[index];
         if (!Afford(chosen[0])) return false;
         if (comboReadyAt != null && Time.timeAsDouble < comboReadyAt[index]) return false;
-        if (!free && Spec.Weapon == GoblinWeapon.Focus && FoeDistance() > StepReach(chosen[0])) return false;
+        if (!free && Spec.Weapon == GoblinWeapon.Focus && !IsSupportAttack(chosen[0]) && FoeDistance() > StepReach(chosen[0])) return false;
         combo = chosen;
         comboIndex = index;
         Step = 0;
@@ -1123,8 +1858,8 @@ public sealed class ArenaEnemy : MonoBehaviour
             Damage = s.Damage, Reach = s.Reach, Radius = s.Radius,
             Heavy = s.Heavy, Unblockable = s.Unblockable, Ranged = s.Ranged, GuardCrush = s.GuardCrush, Knockback = s.Knockback,
             Body = s.Body, Arc = s.Arc, Inflicts = s.Inflicts, BleedFromBehind = s.BleedFromBehind, Interrupts = s.Interrupts,
-            Mana = mana ?? s.Mana, VigorCost = vigorCost ?? s.VigorCost, Cooldown = cooldown ?? s.Cooldown,
-            Power = s.Power, Dash = dash ?? s.Dash, Grants = s.Grants, Arrows = s.Arrows, Angle = s.Angle,
+            Mana = mana ?? s.Mana, VigorCost = vigorCost ?? s.VigorCost, KiCost = s.KiCost, KiGain = s.KiGain, Cooldown = cooldown ?? s.Cooldown,
+            Power = s.Power, ForcedPush = s.ForcedPush, Dash = dash ?? s.Dash, Grants = s.Grants, Arrows = s.Arrows, Angle = s.Angle, Stun = s.Stun, Slow = s.Slow, Provoke = s.Provoke, BackBonus = s.BackBonus, Drain = s.Drain, LifeShare = s.LifeShare,
         };
 
     void BeginStep(float windupFactor)
@@ -1134,11 +1869,25 @@ public sealed class ArenaEnemy : MonoBehaviour
         float cost = CombatRules.EnemyVigorCost(Attack);
         if (cost > 0) Vigor.Spend(cost, Time.timeAsDouble); // a free shot does not hold back the regeneration
         if (Attack.Mana > 0) Mana.Spend(Attack.Mana, Time.timeAsDouble);
-        float windup = Mathf.Max(0.15f, (Attack.Windup * Spec.WindupFactor + Spec.WindupShift) * PrepFactorFor(Attack) / Buffs.SpeedFactor) * windupFactor;
+        if (Attack.KiCost > 0) Ki.Spend(Attack.KiCost, Time.timeAsDouble);
+        else if (Spec.UsesKi && Attack.Recipe is { Resource: SkillResource.Ki }) Ki.RecordCombat(Time.timeAsDouble);
+        if (Step == 0)
+        {
+            castLifePaid = 0f;
+            if (Attack.LifeShare > 0f)
+            {
+                float lifeCost = MaxHealth * Attack.LifeShare;
+                if (Health > lifeCost)
+                {
+                    Health -= lifeCost;
+                    castLifePaid = lifeCost;
+                }
+            }
+        }
+        float windup = Mathf.Max(0.15f, (Attack.Windup * Spec.WindupFactor + Spec.WindupShift) * PrepFactorFor(Attack) / Buffs.AttackSpeedFactor) * windupFactor;
         Enter(EnemyState.Windup, windup);
-        // Self-buffs are not strikes at the foe; a shot is seen as it leaves (Strike), not on the draw.
-        bool selfOnly = Attack.Grants != null && Attack.Damage <= 0;
-        if (Foe && !Attack.Ranged && !selfOnly) Foe.See(Attack.Heavy ? PlayerMove.ChargeStart : PlayerMove.Basic, transform.position, Facing);
+        // Self-buffs and non-damaging provokes are not strikes at the foe; a shot is seen as it leaves (Strike), not on the draw.
+        if (Foe && !Attack.Ranged && !NonDamagingSkill) Foe.See(Attack.Heavy ? PlayerMove.ChargeStart : PlayerMove.Basic, transform.position, Facing);
         hitDone = false;
         dashDone = false;
         var toFoe = FoePosition - transform.position;
@@ -1150,6 +1899,8 @@ public sealed class ArenaEnemy : MonoBehaviour
             float dist = Attack.Dash > 0 ? Mathf.Min(Attack.Dash, Mathf.Max(0, toFoe.magnitude - StepReach(Attack))) : -Attack.Dash;
             lungeTo = arena.Clamp(transform.position + (Attack.Dash > 0 ? toFoeDir : -toFoeDir) * dist, Radius, transform.position);
         }
+        bool supportGround = IsSupportAttack(Attack) && IsGroundCast;
+        if (supportGround && Step == 0) landing = healGroundPoint;
         if (TracksFoe && Step == 0)
         {
             float d = Mathf.Min(toFoe.magnitude, StepReach(Attack));
@@ -1159,11 +1910,11 @@ public sealed class ArenaEnemy : MonoBehaviour
         // A plain heavy gets no marker: the player learns it from the wind-up. A guard-crushing one keeps its orange ring.
         if (area || Attack.GuardCrush || Attack.Unblockable)
         {
-            var c = Attack.Unblockable ? CombatFx.RedWarn : Attack.GuardCrush ? CombatFx.HeavyWarn : CombatFx.Warn;
+            var c = IsSupportAttack(Attack) ? HealMarkerColor : Attack.Unblockable ? CombatFx.RedWarn : Attack.GuardCrush ? CombatFx.HeavyWarn : CombatFx.Warn;
             CombatFx.Tint(marker, c);
             marker.gameObject.SetActive(true);
             marker.localScale = Vector3.one * (area ? Attack.Radius : 1.1f) / transform.localScale.x;
-            PlaceMarker(TracksFoe ? landing : AreaCentre());
+            PlaceMarker(TracksFoe || supportGround ? landing : AreaCentre());
         }
         if (Attack.Unblockable) body.Glow(CombatFx.RedWarn);
     }
@@ -1176,9 +1927,25 @@ public sealed class ArenaEnemy : MonoBehaviour
 
     void Windup(ArenaPlayer player, Vector3 toPlayer, float dt)
     {
+        if (Attack != null && Attack.Ranged && !Ally && !Dueling && !Foe && player
+            && player.HiddenFrom(FlatDistance(transform.position, player.transform.position)))
+        {
+            RefundCast();
+            Interrupt();
+            Enter(EnemyState.Engage, 0);
+            return;
+        }
+        bool supportCast = IsSupportAttack(Attack);
+        if (supportCast && ShouldCancelSupportCast(player))
+        {
+            RefundCast();
+            Interrupt();
+            Enter(EnemyState.Engage, 0);
+            return;
+        }
         float left = stateLength - StateTime;
         // Turning slows down while winding up: a step to the side can beat a slow blow.
-        Turn(toPlayer, Spec.IsBoss ? 120 : Spec.Species == Species.Wolf ? 250 : 220, dt);
+        Turn(supportCast ? SupportTargetDirection(player) : toPlayer, Spec.IsBoss ? 120 : Spec.Species == Species.Wolf ? 250 : 220, dt);
         if (Attack is { Cast: true } && Attack.Dash == 0 && !Passive && !Statuses.Stunned && FoeAlive && passives != null)
         {
             float open = passives.OpenChannelFactor;
@@ -1214,8 +1981,8 @@ public sealed class ArenaEnemy : MonoBehaviour
             }
             PlaceMarker(landing);
         }
-        else if (marker.gameObject.activeSelf) PlaceMarker(AreaCentre());
-        if (left <= GlintBefore && !glint.gameObject.activeSelf) ShowGlint(Attack.Unblockable ? CombatFx.RedWarn : Attack.GuardCrush ? CombatFx.HeavyWarn : CombatFx.Warn);
+        else if (marker.gameObject.activeSelf) PlaceMarker(supportCast && IsGroundCast ? landing : AreaCentre());
+        if (left <= GlintBefore && !glint.gameObject.activeSelf) ShowGlint(supportCast ? HealMarkerColor : Attack.Unblockable ? CombatFx.RedWarn : Attack.GuardCrush ? CombatFx.HeavyWarn : CombatFx.Warn);
         if (glint.gameObject.activeSelf)
         {
             glint.position = body.WeaponPoint.position;
@@ -1226,7 +1993,7 @@ public sealed class ArenaEnemy : MonoBehaviour
 
     float BlowDamage()
     {
-        float d = Attack.Damage * Spec.DamageFactor * Buffs.DamageFactor;
+        float d = Attack.Damage * Spec.DamageFactor * Buffs.DamageFactor * Statuses.DamageFactor;
         if (passives != null && Attack.Cast) d *= passives.ConcentrationFactor(Time.timeAsDouble);
         if (skillUse != null && Attack.Recipe != null) d *= skillUse.OverchargeFactor;
         return d;
@@ -1236,7 +2003,15 @@ public sealed class ArenaEnemy : MonoBehaviour
     {
         glint.gameObject.SetActive(false);
         Enter(EnemyState.Strike, Attack.Active);
+        if (Step == 0) castLifePaid = 0f;
         if (Step == 0 && Attack.Recipe != null) SkillsUsed++;
+        if (IsSupportAttack(Attack))
+        {
+            hitDone = true;
+            ResolveSupportSkill(player, Attack.Recipe);
+            arena.Fx.Whoosh(1f);
+            return;
+        }
         lungeFrom = transform.position;
         float rush = Attack.Reach;
         if (Attack == EnemyCatalog.ShieldCharge)
@@ -1260,6 +2035,13 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (Foe && Attack.Heavy) Foe.See(PlayerMove.Heavy, transform.position, Facing);
         if (Attack.Ranged)
         {
+            bool playerHidden = !Ally && !Dueling && !Foe && player
+                && player.HiddenFrom(FlatDistance(transform.position, player.transform.position));
+            if (!FoeAlive || playerHidden)
+            {
+                Finish();
+                return;
+            }
             if (Foe) Foe.See(PlayerMove.Shot, transform.position, Facing);
             var from = body.WeaponPoint.position;
             var target = FoePosition + Vector3.up * (Foe ? Foe.Height * 0.5f : 0.45f);
@@ -1275,9 +2057,35 @@ public sealed class ArenaEnemy : MonoBehaviour
         else if (Attack.Id != "hop" && !Rushes)
         {
             hitDone = true;
-            if (IsGroundCast) arena.Fx.AreaBurst(landing + Vector3.up * 0.05f, Attack.Radius);
+            if (IsGroundCast)
+            {
+                if (Attack.Recipe?.Element == Element.Dark)
+                {
+                    if (Step == 0) arena.Fx.GroundPool(landing, Attack.Radius, Attack.Recipe.Hits * Attack.Recipe.Interval, CombatFx.DarkTint);
+                }
+                else arena.Fx.AreaBurst(landing + Vector3.up * 0.05f, Attack.Radius);
+            }
+            if (Attack.Recipe is { Shape: SkillShape.Line, Resource: SkillResource.Ki } kiLine)
+                arena.Fx.FistRay(transform.position, Facing, StepReach(Attack), kiLine.Radius);
+            else if (Attack.Recipe is { Shape: SkillShape.Area } && Attack.Slow > 0f)
+                arena.Fx.Dust(transform.position, 12);
+            if (Attack.Provoke > 0) ProvokeArea();
+            if (Attack.Recipe != null && Attack.Recipe.Has(SkillEffectKind.BlinkBehind) && Foe && Foe.Alive) BlinkBehindFoe(Foe);
             arena.Fx.Whoosh(Attack.Heavy ? 0.7f : 1f);
-            if (Attack.Grants == null || Attack.Damage > 0) Land(player, damage); // last: a parry may interrupt it
+            if (!NonDamagingSkill) Land(player, damage); // last: a parry may interrupt it
+        }
+    }
+
+    void ProvokeArea()
+    {
+        arena.Fx.AreaBurst(transform.position + Vector3.up * 0.05f, Attack.Radius);
+        if (!Ally || Dueling) return;
+        foreach (var e in arena.Enemies)
+        {
+            if (!e || !e.Alive || e.Ally || e.Dormant) continue;
+            if (FlatDistance(transform.position, e.transform.position) - e.Radius <= Attack.Radius
+                && arena.HasClearLine(transform.position, e.transform.position)) // a wall stops the challenge
+                e.Provoke(this, Attack.Provoke);
         }
     }
 
@@ -1313,39 +2121,93 @@ public sealed class ArenaEnemy : MonoBehaviour
 
     void PlaceMarker(Vector3 at) => marker.position = new Vector3(at.x, 0.03f, at.z);
 
-    // Whether the blow reaches the player: a line along Facing, an area around its centre, or a cone ahead within reach.
-    void Land(ArenaPlayer player, float damage)
+    void RecordKiFromHit()
     {
-        var target = FoePosition;
-        target.y = 0;
-        bool hits;
+        if (!Spec.UsesKi) return;
+        float gain = Attack.Recipe != null
+            ? Attack.KiGain
+            : (Attack.Heavy ? CombatTuning.KiPerHeavy : CombatTuning.KiPerBasic);
+        if (gain > 0f) Ki.Gain(gain, Time.timeAsDouble);
+    }
+
+    bool AttackReaches(Vector3 targetPos, float targetRadius)
+    {
+        targetPos.y = 0;
         if (Attack.Recipe is { Shape: SkillShape.Line } line)
         {
-            var d = target - transform.position;
-            hits = SkillRules.ReachesLine(line, d.x, d.z, Facing.x, Facing.z, FoeRadius, RangeFactorFor(Attack));
+            var d = targetPos - transform.position;
+            return SkillRules.ReachesLine(line, d.x, d.z, Facing.x, Facing.z, targetRadius, RangeFactorFor(Attack));
         }
-        else if (Attack.Radius > 0)
+        if (Attack.Radius > 0)
         {
             var centre = Attack.Id == "hop" || Attack.Recipe is { Shape: SkillShape.Area } ? transform.position : IsGroundCast ? landing : AreaCentre();
             centre.y = 0;
-            hits = Vector3.Distance(centre, target) <= Attack.Radius + FoeRadius;
+            return Vector3.Distance(centre, targetPos) <= Attack.Radius + targetRadius;
         }
-        else
+        var diff = targetPos - transform.position;
+        float halfAngle = Attack.Recipe is { Shape: SkillShape.Cone } cone ? cone.Angle * 0.5f : 50;
+        return diff.magnitude <= StepReach(Attack) + targetRadius && (diff.magnitude < Radius + 0.6f || Vector3.Angle(Facing, diff) < halfAngle);
+    }
+
+    // Whether the blow reaches the player: a line along Facing, an area around its centre, or a cone ahead within reach.
+    void Land(ArenaPlayer player, float damage)
+    {
+        if (Attack.Damage <= 0 && !Attack.Knockback && Attack.ForcedPush <= 0 && Attack.Inflicts == null && Attack.Stun <= 0 && Attack.Slow <= 0 && !Attack.Interrupts) return;
+        // Companion multi-target skills (Line, Area, Cone, Ground) hit every living hostile in their shape.
+        if (Ally && !Dueling && Attack.Recipe is { Shape: SkillShape.Line or SkillShape.Area or SkillShape.Cone or SkillShape.Ground })
         {
-            var d = target - transform.position;
-            float halfAngle = Attack.Recipe is { Shape: SkillShape.Cone } cone ? cone.Angle * 0.5f : 50;
-            hits = d.magnitude <= StepReach(Attack) + FoeRadius && (d.magnitude < Radius + 0.6f || Vector3.Angle(Facing, d) < halfAngle);
+            float push = Attack.Knockback ? CombatRules.EnemyPush(Spec, Attack) : 0f;
+            foreach (var e in arena.Enemies.ToArray())
+            {
+                if (!e || !e.Alive || e.Ally || e.Dueling || e.Dormant) continue;
+                if (!AttackReaches(e.transform.position, e.Radius)) continue;
+                if (e.TakeBlow(BlowOf(Attack, damage, CritMultiplier), transform.position, false, push: push, by: this, stun: Attack.Stun, forcedPush: Attack.ForcedPush, slow: Attack.Slow))
+                {
+                    RecordKiFromHit();
+                    ApplySkillHitExtras(e);
+                }
+            }
+            return;
         }
-        if (!hits) return;
+        if (!AttackReaches(FoePosition, FoeRadius)) return;
         if (Dueling || Ally || Foe)
         {
             if (Foe && (Dueling || Foe.Ally != Ally))
-                Foe.TakeBlow(BlowOf(Attack, damage, CritMultiplier), transform.position, false, push: Attack.Knockback ? CombatRules.EnemyPush(Spec, Attack) : 0, by: this);
+            {
+                if (IsCompanionThief && Attack.Recipe != null && Attack.BackBonus > 0f)
+                {
+                    bool behind = SkillRules.IsBehind(
+                        Foe.transform.position.x, Foe.transform.position.z, Foe.Facing.x, Foe.Facing.z,
+                        transform.position.x, transform.position.z);
+                    float boosted = ThiefRules.HitDamage(Attack, damage, behind);
+                    if (boosted > damage)
+                    {
+                        damage = boosted;
+                        arena.Note($"{Name}: por la espalda");
+                    }
+                }
+                if (Foe.TakeBlow(BlowOf(Attack, damage, CritMultiplier), transform.position, false, push: Attack.Knockback ? CombatRules.EnemyPush(Spec, Attack) : 0, by: this, stun: Attack.Stun, forcedPush: Attack.ForcedPush, slow: Attack.Slow))
+                {
+                    RecordKiFromHit();
+                    ApplySkillHitExtras(Foe);
+                }
+            }
             return;
         }
         if (IgnorePlayer) return;
         var result = player.ReceiveAttack(this, Attack, damage, false, transform.position);
         if (result == DefenceResult.Hit) arena.Fx.Impact(player.transform.position + Vector3.up * 0.5f, -Facing, Attack.Heavy, false, Spec.Element);
+    }
+
+    void ApplySkillHitExtras(ArenaEnemy target)
+    {
+        if (Attack == null) return;
+        if (Attack.Drain > 0f && Alive && target.LastDamageTaken > 0f)
+        {
+            float healed = Heal(SkillRules.DrainHeal(target.LastDamageTaken, Attack.Drain));
+            if (healed > 0f) arena.Healed(this, healed);
+        }
+        if (Attack.Inflicts is Status st && target.Alive) target.Afflict(st);
     }
 
     // A duelist's blow as its foe takes it (no element: duelists carry none).
@@ -1356,7 +2218,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     {
         // The chain goes on while it has the breath for the next step and no reason to stop (a resting mind ends it early,
         // unless the next step belongs to a recipe already paid in full on step 0).
-        if (combo != null && Step + 1 < combo.Length && State != EnemyState.Dead
+        if (combo != null && Step + 1 < combo.Length && State != EnemyState.Dead && FoeAlive
             && (combo[Step + 1].Recipe != null || Mood == VigorMood.Fight) && Afford(combo[Step + 1]))
         {
             Step++;
@@ -1372,6 +2234,9 @@ public sealed class ArenaEnemy : MonoBehaviour
         comboIndex = -1;
         Attack = null;
         skillUse = null;
+        castLifePaid = 0f;
+        healTarget = null;
+        healTargetIsPlayer = false;
         ReleaseToken();
         cooldownUntil = Time.time + Spec.Data.AttackCooldown * Spec.CooldownFactor * (0.8f + 0.5f * (float)rng.NextDouble())
             * ((Dueling || Ally) && Spec.Shoots ? DuelTuning.ShooterCooldownFactor : 1);
@@ -1430,12 +2295,13 @@ public sealed class ArenaEnemy : MonoBehaviour
     // A blow of the player reaches it. from: where the attacker stood (or where an arrow came from). push > 0: a heavy melee
     // blow's shove (CombatRules.HeavyPush), thrown along arc; sideways: the swing's direction for a Left or Right arc.
     // pierce: a piercing heavy or charged shot (CombatRules.Pierces): no shove at all, a light bleed.
-    public bool TakeBlow(Blow b, Vector3 from, bool projectile, float push = 0, HeavyArc arc = HeavyArc.Thrust, Vector3 sideways = default, bool pierce = false, ArenaEnemy by = null)
+    public bool TakeBlow(Blow b, Vector3 from, bool projectile, float push = 0, HeavyArc arc = HeavyArc.Thrust, Vector3 sideways = default, bool pierce = false, ArenaEnemy by = null, float stun = 0, float forcedPush = 0, float slow = 0)
     {
+        LastDamageTaken = 0f;
         if (!Alive || State == EnemyState.Spawning) return false;
         if (Dueling && (by == null || by != Foe)) return false; // a duelist is touched only by its foe: the player watches
         if (Ally && (by == null || by.Ally)) return false;       // companions cannot be hurt by the player or each other
-        if (State == EnemyState.Dodge) { arena.Floating(this, "esquiva", Color.white); return false; }
+        if (State == EnemyState.Dodge || (State == EnemyState.Windup && Attack?.Recipe is { InvulnerableDash: true })) { arena.Floating(this, "esquiva", Color.white); return false; }
         var toAttacker = from - transform.position;
         toAttacker.y = 0;
         bool behind = Vector3.Angle(Facing, toAttacker) > CombatTuning.BehindAngle;
@@ -1466,6 +2332,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (State == EnemyState.ParryStance && b.Heavy && !projectile && !behind && (by || CombatRules.GuardMeets(arc, CombatRules.HeavyArcFor(arena.Player.Loadout, null))))
         {
             WakeAfterHit(from, by);
+            if (Spec.UsesKi) Ki.Gain(CombatTuning.KiPerParry, Time.timeAsDouble);
             glint.gameObject.SetActive(false);
             if (by) by.Parried(); else arena.Player.GetParried();
             arena.Floating(this, "¡parry!", new Color(0.6f, 0.85f, 1f));
@@ -1476,15 +2343,30 @@ public sealed class ArenaEnemy : MonoBehaviour
         }
         bool staggered = State == EnemyState.Stagger || Downed;
         b = ApplyAmbush(b, from, by);
-        // The player's blow (no attacker given): Oportunista on an open foe, Primer Golpe on a new one.
-        if (by == null) b = b.Times(arena.Player.Passives.TargetFactor(this, staggered || Statuses.Stunned));
+        // The player's blow (no attacker given): Punto Vital on distracted foes, Oportunista/Primer Golpe, and Ventaja from behind.
+        if (by == null)
+        {
+            var player = arena.Player;
+            if (!b.Crit && player.Passives.RollVitalPoint(StatRules.CritChance(player.Stats), Foe != null || lostPlayer, player.Rng))
+            {
+                arena.Note("¡crítico!");
+                b = b.ForceCrit();
+            }
+            b = b.Times(player.Passives.TargetFactor(this, staggered || Statuses.Stunned)
+                * player.Passives.BehindDamageFactor(behind)
+                * player.Passives.AfflictedTargetFactor(Statuses));
+        }
         bool guarding = State == EnemyState.Block && !behind;
         var wound = CombatRules.DamageTo(Spec, b, behind, staggered, guarding, Vigor, Time.timeAsDouble,
             by == null ? arena.Player.Passives.GuardBreakFactor : 1);
+        if (Buffs.DamageTakenFactor != 1)
+            wound = new Wound(wound.Damage * Buffs.DamageTakenFactor, wound.Deflected, wound.GuardBroken);
+        LastDamageTaken = wound.Damage;
         Health -= wound.Damage;
         if (wound.Damage > 0)
         {
             passives?.TookHit(Time.timeAsDouble);
+            if (Spec.UsesKi) Ki.RecordCombat(Time.timeAsDouble);
             if (Ally) lastCombatNoiseAt = Time.time;
         }
         arena.Struck(this, b, wound, behind);
@@ -1495,20 +2377,33 @@ public sealed class ArenaEnemy : MonoBehaviour
 
         if (Health <= 0) { Die(); return true; }
         WakeAfterHit(from, by);
-        if (pierce) Statuses.Apply(Status.Bleed, CombatTuning.LightBleedShare);
+        if (pierce) Statuses.Apply(Status.Bleed, CombatTuning.LightBleedShare, Buffs);
         body.Recoil(-toAttacker, (b.Heavy ? RecoilHeavy : RecoilLight) * (wound.Deflected ? RecoilDeflected : 1));
 
         // In the air or on the floor it is open but nothing more moves it: the fall is its reaction.
+        bool moved = false;
         if (!Downed)
         {
             bool thrown = false;
-            if (push > 0)
+            bool titanNudge = false;
+            if (forcedPush > 0)
+            {
+                var k = CombatRules.ForcedKnock(forcedPush, Spec.Weight);
+                arena.Note($"{Name} {DisplayText.Of(k.Result)} · empuje forzado {k.Distance:0.0} m");
+                knock = Vector3.zero;
+                moved = k.Result != ShoveResult.Held;
+                titanNudge = k.Result == ShoveResult.Held;
+                thrown = Play(k, -toAttacker.normalized);
+                if (!Alive) return true;
+            }
+            else if (push > 0)
             {
                 // A heavy melee blow: the weight contest decides how far it goes (Held: it does not budge).
                 float ratio = CombatRules.ShoveRatio(push, Spec.Weight, CombatTuning.EnemyConstitution, Exhausted);
                 var k = CombatRules.KnockOf(ratio, arc, Spec.Weight);
                 arena.Note($"{Name} {DisplayText.Of(k.Result)} · empuje/aplomo {ratio:0.00}");
                 knock = Vector3.zero;
+                moved = k.Result != ShoveResult.Held;
                 thrown = Play(k, arc is HeavyArc.Left or HeavyArc.Right && sideways.sqrMagnitude > 1e-6f ? sideways : -toAttacker.normalized);
                 if (!Alive) return true;
             }
@@ -1520,7 +2415,7 @@ public sealed class ArenaEnemy : MonoBehaviour
 
             bool casting = State == EnemyState.Windup && Attack is { Cast: true };
             bool interruptible = !casting && (!(State is EnemyState.Windup or EnemyState.Strike) || !(Spec.Armoured || Spec.Has(EnemyTrait.Brutish)));
-            if (thrown) { } // already off its feet
+            if (thrown || titanNudge) { } // already off its feet, or a titan nudged without stagger
             else if (wound.GuardBroken)
             {
                 RefundCast();
@@ -1544,6 +2439,8 @@ public sealed class ArenaEnemy : MonoBehaviour
                 Enter(EnemyState.Flinch, CombatTuning.FlinchTime);
             }
         }
+        if (stun > 0 && (push <= 0 || moved)) Stunned(stun);
+        if (slow > 0 && Alive) Slowed(slow);
 
         if (Spec.Flees && !fled && !Downed && Health < MaxHealth * 0.4f)
         {
@@ -1568,14 +2465,19 @@ public sealed class ArenaEnemy : MonoBehaviour
     // A shove (the player's shield bash): its weak blow, then what the weight contest gave (CombatRules.KnockOf). Held: it does not budge.
     public bool Shoved(Blow b, Knock k, Vector3 from)
     {
+        LastDamageTaken = 0f;
         if (Dueling || Ally || !Alive || State == EnemyState.Spawning || State == EnemyState.Dodge) return false;
         var away = transform.position - from;
         away.y = 0;
         away = away.sqrMagnitude > 1e-6f ? away.normalized : -Facing;
         bool open = State == EnemyState.Stagger || Downed;
         b = ApplyAmbush(b, from, by: null);
-        b = b.Times(arena.Player.Passives.TargetFactor(this, open || Statuses.Stunned)); // only the player shoves
+        b = b.Times(arena.Player.Passives.TargetFactor(this, open || Statuses.Stunned)
+            * arena.Player.Passives.AfflictedTargetFactor(Statuses)); // only the player shoves
         var wound = CombatRules.DamageTo(Spec, b, false, open, false);
+        if (Buffs.DamageTakenFactor != 1)
+            wound = new Wound(wound.Damage * Buffs.DamageTakenFactor, wound.Deflected, wound.GuardBroken);
+        LastDamageTaken = wound.Damage;
         Health -= wound.Damage;
         if (wound.Damage > 0) passives?.TookHit(Time.timeAsDouble);
         arena.Struck(this, b, wound, false);
@@ -1587,12 +2489,23 @@ public sealed class ArenaEnemy : MonoBehaviour
         return true;
     }
 
-    // Plays what Core decided (CombatRules.KnockOf) along dir. True when it took the body off its feet (thrown or slammed down).
+    // Plays what Core decided (CombatRules.KnockOf / ForcedKnock) along dir. True when it took the body off its feet (thrown or slammed down).
     bool Play(Knock k, Vector3 dir)
     {
+        if (k.Result == ShoveResult.Held)
+        {
+            // Titan forced-push nudge: tiny slide back with NO shove or stagger animation.
+            if (k.Distance > 0f)
+            {
+                knock = dir * Mathf.Sqrt(2 * KnockDecay * k.Distance);
+                return false;
+            }
+            arena.Floating(this, DisplayText.Of(k.Result), new Color(1f, 0.85f, 0.3f));
+            body.Recoil(dir, RecoilHeld);
+            return false;
+        }
         arena.Floating(this, k.Down && !k.Flies ? "¡al suelo!" : DisplayText.Of(k.Result), new Color(1f, 0.85f, 0.3f));
         body.Recoil(dir, k.Result == ShoveResult.Launched ? RecoilLaunched : k.Result == ShoveResult.Pushed ? RecoilPushed : RecoilHeld);
-        if (k.Result == ShoveResult.Held) return false;
         RefundCast();
         Interrupt();
         knock = Vector3.zero;
@@ -1644,6 +2557,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     // Damage that is no blow of the player's (a wall, the floor).
     void Hurt(float damage, string what)
     {
+        damage *= Buffs.DamageTakenFactor;
         if (damage <= 0) return;
         Health -= damage;
         passives?.TookHit(Time.timeAsDouble);
@@ -1672,12 +2586,68 @@ public sealed class ArenaEnemy : MonoBehaviour
         arena.Floating(this, "¡parry!", new Color(0.6f, 0.85f, 1f));
     }
 
-    // Refunds mana/vigor and combo cooldown when a cast wind-up is abandoned (stagger, shove, parry or shock; never on death or silence).
+    // Stuns the enemy for seconds unless it is still resisting control after a previous stun.
+    public bool Stunned(float seconds)
+    {
+        if (!Alive || seconds <= 0 || State == EnemyState.Spawning) return false;
+        double now = Time.timeAsDouble;
+        if (now < stunImmuneUntil)
+        {
+            arena.Floating(this, "resiste", new Color(0.55f, 0.85f, 1f));
+            return false;
+        }
+        stunImmuneUntil = now + seconds + SkillTuning.StunResist;
+        if (!Downed)
+        {
+            RefundCast();
+            Interrupt();
+            float length = State == EnemyState.Stagger ? Mathf.Max(stateLength - StateTime, seconds) : seconds;
+            Enter(EnemyState.Stagger, length);
+            arena.Floating(this, "aturdido", new Color(1f, 0.85f, 0.3f));
+        }
+        return true;
+    }
+
+    // Applies physical Slow (Ralentización) for seconds, shortened by any active Blessing.
+    public void Slowed(float seconds)
+    {
+        if (!Alive || seconds <= 0f || State == EnemyState.Spawning) return;
+        Statuses.Apply(Status.Slow, buffs: Buffs, seconds: seconds);
+        arena.Floating(this, "ralentizado", new Color(0.85f, 0.72f, 0.30f));
+    }
+
+    // Forces this hostile enemy to target by (the player or a living companion) for seconds; bosses take a shorter duration and resist while immune.
+    public bool Provoke(object by, float seconds)
+    {
+        if (!Alive || Ally || Dormant || State == EnemyState.Spawning || Dueling || seconds <= 0 || by is not (ArenaPlayer or ArenaEnemy)) return false;
+        if (by is ArenaPlayer p && !SkillRules.ProvokeHolds(true, p.StealthLeft, FlatDistance(transform.position, p.transform.position)))
+            return false;
+        double now = Time.timeAsDouble;
+        float duration = Spec.IsBoss ? SkillRules.ProvokeSeconds(true, now, bossProvokeImmuneUntil) : seconds;
+        if (duration <= 0)
+        {
+            arena.Floating(this, "resiste", new Color(0.55f, 0.85f, 1f));
+            return false;
+        }
+        provokedBy = by;
+        provokeUntil = now + duration;
+        if (Spec.IsBoss) bossProvokeImmuneUntil = now + duration + SkillTuning.BossProvokeImmunity;
+        arena.Floating(this, "provocado", new Color(1f, 0.6f, 0.2f));
+        return true;
+    }
+
+    // Refunds mana/vigor/ki/life and combo cooldown when a cast wind-up is abandoned (stagger, shove, parry or shock; never on death or silence).
     void RefundCast()
     {
         if (State != EnemyState.Windup || Step != 0 || Attack is not { Cast: true }) return;
         if (Attack.Mana > 0) Mana.Gain(Attack.Mana);
         if (Attack.VigorCost > 0) Vigor.Gain(Attack.VigorCost);
+        if (Attack.KiCost > 0) Ki.Gain(Attack.KiCost);
+        if (castLifePaid > 0f)
+        {
+            Health = Mathf.Min(MaxHealth, Health + castLifePaid);
+            castLifePaid = 0f;
+        }
         if (comboReadyAt != null && comboIndex >= 0 && comboIndex < comboReadyAt.Length)
             comboReadyAt[comboIndex] = double.NegativeInfinity;
     }
@@ -1700,6 +2670,9 @@ public sealed class ArenaEnemy : MonoBehaviour
     {
         HideTelegraph();
         skillUse = null;
+        castLifePaid = 0f;
+        healTarget = null;
+        healTargetIsPlayer = false;
         if (combo != null)
         {
             combo = null;

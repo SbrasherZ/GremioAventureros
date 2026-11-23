@@ -25,7 +25,7 @@ Hallazgos que cambian el plan:
 
 ## 3. Enfoque y orden
 
-**Ola 1 (para la cueva con jefe): Caballero y Ladrón, 3 habilidades cada una** (las de nv 1, 5 y 10; las de nv 18 y 26 después). Juntos con Hechicero o Tirador forman el triángulo aguantar / flanquear / castigar a distancia, y el jefe se vuelve un problema de posición.
+**Ola 1 (para la cueva con jefe): Caballero y Ladrón, 5 activas y 8 pasivas cada una** (corrección del autor; se construyen en tandas: primero nv 1, 5 y 10, luego nv 18 y 26, luego las pasivas). Juntos con Hechicero o Tirador forman el triángulo aguantar / flanquear / castigar a distancia, y el jefe se vuelve un problema de posición.
 **Ola 2: Sanador** (pide las piezas más caras: curar, aliado como destino, IA que cure).
 **Ola 3, después de la porción: Luchador (ki, recurso nuevo) y Brujo (Maldición, vida como costo).**
 
@@ -65,6 +65,98 @@ Cómo la usa un NPC Caballero: Desafío cuando tiene 2 o más enemigos a 8 m o e
 
 Piezas nuevas que pide: `Provoke`, `Buff.Guard`, `Stun`.
 
+## 4b. Ladrón (3 habilidades, sin aprobar; el autor eligió Caballero y Ladrón el 2026-11-22)
+
+Recurso: vigor. Escala con DES; dagas en mano. Identidad: **castigar la posición**. Cambié *Salto Ventajoso* por *Velo de Humo* en esta ola: teletransportar a la espalda del objetivo es más motor que la ola 1 necesita.
+
+| Nv | Habilidad | Qué hace | Costo | Enfriamiento | Cómo se lee en pantalla |
+|---|---|---|---|---|---|
+| 1 | **Puñalada Doble** | Dos puñaladas de 60 %. Si el enemigo te da la espalda (`BehindAngle`), cada una pega +60 % | 10 vigor | 5 s | Dos destellos; por la espalda, destello dorado y la nota «por la espalda» |
+| 5 | **Daga Arrojadiza** | Lanza una daga a 18 m, daño 120 %. Sirve para el lanzador o para el que huye | 10 vigor | 6 s | Daga con estela que gira; al impactar, clavada un instante |
+| 10 | **Velo de Humo** | Saltas 4 m atrás, 4 s de sigilo (los enemigos te pierden salvo a menos de 2 m) y Celeridad | 10 vigor | 12 s | Nube de humo donde estabas, bordes oscurecidos mientras dura y «?» sobre los enemigos que te perdieron |
+
+Piezas nuevas: **bono por la espalda** (receta), **arrojar con arma cuerpo a cuerpo** (hoy los disparos exigen arco; basta un marcador `Thrown` en la receta) y **sigilo** (la más incierta: depende de cómo los enemigos te perciben). Un NPC Ladrón usa Puñalada si está a la espalda del enemigo, la daga contra el que ataca a un aliado desde lejos y Velo cuando baja de 40 % de vida.
+
+## 4c. Corrección del autor (2026-11-22): 5 habilidades y 8 pasivas por clase
+
+Cada clase nueva lleva **5 activas y 8 pasivas** (6 numéricas y 2 de regla, `DECISIONES.md` 2026-11-17), no 3. Las 3 de cada ejemplo son las primeras; el resto va en encargos siguientes. Hoy: Guerrero 8 pasivas, Hechicero 8, **Tirador solo 5** (le faltan 3 desde que salió Disparo Disuasorio; queda como pendiente aparte).
+
+**Las 2 que faltan, propuestas (sin aprobar)**
+
+| Clase | Nv | Habilidad | Qué hace | Costo / enfr. | Piezas nuevas |
+|---|---|---|---|---|---|
+| Caballero | 18 | **Pisotón de Hierro** (reemplaza a *Carga de Escudo* del documento viejo, que repetía al Embate) | Pisas fuerte: daño 80 % a todos a 3 m, empuje 40 y aturdimiento 0,6 s a los que muevas. Es la salida del tanque cuando lo rodean | 25 vigor / 16 s | ninguna (área + empuje + aturdir) |
+| Caballero | 26 | **Contragolpe de Escudo** | Alzas el escudo 0,8 s; si te golpean en ese lapso, devuelves 250 % y aturdes 1,5 s. Premia leer el golpe del jefe | 15 vigor / 10 s | condición «al recibir un golpe» |
+| Ladrón | 18 | **Salto Ventajoso** | Marcas a un enemigo a 10 m y apareces a su espalda con 120 % de daño; prepara la Emboscada | 20 vigor / 14 s | puntería marcada (ya existe) + «aparecer detrás» |
+| Ladrón | 26 | **Emboscada** | Golpe de 200 %; +150 % si el enemigo te da la espalda o sales del sigilo. Su golpe más fuerte | 25 vigor / 16 s | condición «desde el sigilo» (pide el comportamiento del sigilo) |
+
+**Pasivas (8 por clase).** Ya están diseñadas en `HABILIDADES.md` §4.4 (Caballero: Brazo de Muralla, Escudo Hondo, Inamovible, Voz de Mando, Ancla de Odio, Hábito de Hierro, Filo tras el Escudo, Ventana Larga. Ladrón: Pasos Mudos, Desaparecer, Ventaja, Pulso Frío, Punto Vital, Reflejos, Mano Suelta, Sin Peso). **Problema**: la regla del autor del 2026-11-18 dice que **una pasiva afecta a toda la clase, nunca a una sola habilidad** y varias del documento viejo nombran una (Voz de Mando → Desafío, Ventana Larga → Contragolpe, Mano Suelta → Daga Arrojadiza). Hay que reescribirlas **por tipo de habilidad** (provocar, aturdir, proyectil, desplazamiento) antes de construirlas. Se hace después de las activas, cuando el autor vea la lista reescrita.
+
+## 4d. Pasivas reescritas y cómo se consiguen las habilidades (2026-11-22, sin aprobar)
+
+**Pasivas: 8 numéricas por clase, de 5 rangos** (así están construidas las del Guerrero y el Hechicero; las «de regla» del documento viejo se volvieron numéricas, como Canal Abierto). Regla del autor: actúan **por tipo**, nunca sobre una habilidad.
+
+Caballero (valores del rango 1 al 5):
+| Pasiva | Efecto |
+|---|---|
+| Brazo de Muralla | −6 / 12 / 18 / 24 / 30 % vigor por golpe bloqueado |
+| Escudo Hondo | el bloqueo absorbe +3 / 6 / 9 / 12 / 15 puntos más (tope 95 %) |
+| Inamovible | +8 / 16 / 24 / 32 / 40 % de aplomo contra empujes (el forcejeo de pesos) |
+| Hábito de Hierro | la armadura pesada te frena −10 / 20 / 30 / 40 / 50 % menos |
+| Voz de Mando | las provocaciones y la Guardia duran +1 / 2 / 3 / 4 / 5 s |
+| Filo tras el Escudo | tras bloquear un golpe, tu siguiente ataque pega +10 / 20 / 30 / 40 / 50 % (5 s) |
+| Baluarte Vivo (2026-11-22, en lugar de Parada Larga) | +4 / 8 / 12 / 16 / 20 % de vida máxima mientras lleves escudo o armadura pesada |
+| Golpe Seco | tus aturdimientos duran +0,1 / 0,2 / 0,3 / 0,4 / 0,5 s |
+
+Ladrón (el «asesino» propiamente dicho es una especialización del rango B, vía Filo):
+| Pasiva | Efecto |
+|---|---|
+| Pasos Mudos | el sigilo dura +0,6 / 1,2 / 1,8 / 2,4 / 3 s |
+| Ventaja | +4 / 8 / 12 / 16 / 20 % de daño en cualquier golpe por la espalda (bajado a la mitad por el autor, 2026-11-22) |
+| Pulso Frío | +5 / 10 / 15 / 20 / 25 % de daño crítico (bajado a la mitad por el autor, 2026-11-22) |
+| Punto Vital | +2 / 4 / 6 / 8 / 10 % de probabilidad de crítico contra quien no te tiene de blanco |
+| Reflejos | tras esquivar, Celeridad 1 / 1,5 / 2 / 2,5 / 3 s |
+| Mano Suelta | las habilidades de desplazamiento y las arrojadas enfrían −5 / 10 / 15 / 20 / 25 % |
+| Desvanecer | matar te da sigilo 0,5 / 0,75 / 1 / 1,25 / 1,5 s (una vez cada 8 s) |
+| Sin Peso | con armadura ligera o sin ella, el esquive recorre +0,2 / 0,4 / 0,6 / 0,8 / 1 m |
+
+Riesgo: Ventaja y Pulso Frío se multiplican (riesgo 4 de `HABILIDADES.md` §7.2); tope de crítico 40 %.
+
+**Cómo se consiguen las 5 activas.** Hoy el nivel de cada receta se guarda pero no se exige: las 5 salen desde el nivel 1. El calendario viejo (1, 5, 10, 18, 26) hace esperar 25 niveles por la última. Propuesta para **tener solo 5**: nivel **1, 4, 8, 12, 15**: el rango F termina en el 15, así que la 5.ª (la Definitiva, 5.ª ranura) llega con el ascenso a E, y un grupo de la cueva F ya tiene 3 o 4. Cuando se agreguen más, las nuevas llenan del 16 al 100 y ahí se **elige** cuáles llevar en las 5 ranuras. Tres formas de recibirlas: (1) **automática por nivel** (ya hay `Level` en cada receta; solo falta exigirlo: Core filtra la barra, el HUD muestra la ranura bloqueada con su nivel y el NPC solo usa las desbloqueadas); (2) **la enseña el instructor del gremio** al llegar al nivel, por oro (da trabajo al Instructor y a los Maestros); (3) **por uso**: se desbloquea haciendo algo (provocar a 10 enemigos). Recomendación: (1) ahora, (2) cuando exista el instructor.
+
+## 4e. Sanador (2026-11-22, aprobado por el autor con preparaciones más lentas)
+
+Recurso: maná. Escala con SAB (el radio del Círculo con CAR). Pasivas: las 8 de `HABILIDADES.md` §4.4 (Manos Tibias, Palabra Breve, Triaje, Amparo Largo, Mano Limpia, Mano Firme, Fuente Serena, Luz Severa).
+
+| Nv | Habilidad | Hace | Costo | Preparación | Enfriamiento |
+|---|---|---|---|---|---|
+| 1 | Toque de Alivio | cura 160 % a un aliado | 15 maná | **1,2 s** | 2 s |
+| 4 | Chispa de Alba | proyectil de luz, daño 130 % | 10 maná | 0,5 s | 4 s |
+| 8 | Manto Sereno | quita un estado negativo + Bendición 8 s al aliado | 15 maná | **0,6 s** | 8 s |
+| 12 | Círculo de Alivio | cura 150 % a todos los aliados a 5 m del punto elegido (suelo, 20 m) | 35 maná | **2,5 s** | 14 s |
+| 15 | Socorro Inmediato (Definitiva) | cura 280 % + limpia a un aliado | 30 maná | 0 s | 40 s |
+
+**Destino de la curación** (una sola regla): el aliado al que se mira (cono corto desde la mira, hasta 15 m con línea de visión); si no hay ninguno, el de menos vida a la vista en alcance; si no hay ninguno, uno mismo. Así el Sanador solo o con la mira en el suelo no queda inútil.
+
+Piezas nuevas del motor: efecto `Heal` (a uno o a varios), destino aliado, `Cleanse` (limpia un estado: `StatusSet`), Bendición como bono. Compañero Sanador: cura al aliado de menos de 50 % de vida a la vista (primera versión).
+
+## 4f. Pasivas del Sanador (2026-11-22, numéricas de 5 rangos, provisionales)
+
+Las dos «de regla» del documento viejo (Triaje, Mano Firme) pasan a numéricas, como se hizo con las demás clases. Actúan **por tipo** (toda habilidad que cura, que limpia o que prepara), nunca por nombre.
+
+| Pasiva | Efecto (rango 1 a 5) |
+|---|---|
+| Manos Tibias | +4 / 8 / 12 / 16 / 20 % de curación |
+| Palabra Breve | −6 / 12 / 18 / 24 / 30 % de preparación de las curaciones |
+| Triaje | las curaciones sobre un aliado con menos de 35 % de vida curan +8 / 16 / 24 / 32 / 40 % |
+| Amparo Largo | la Bendición dura +2 / 4 / 6 / 8 / 10 s |
+| Mano Limpia | las habilidades que limpian enfrían −1 / 2 / 3 / 4 / 5 s |
+| Mano Firme | mientras preparas, la ralentización baja −20 / 40 / 60 / 80 / 100 % (en el 5 te mueves normal) |
+| Fuente Serena | −5 / 10 / 15 / 20 / 25 % de maná de las curaciones |
+| Luz Severa | +6 / 12 / 18 / 24 / 30 % de daño de luz |
+
+Con Palabra Breve al máximo, el Círculo de Alivio baja de 2,5 s a unos 1,75 s: es la forma de «pagar» la preparación lenta. Hoy las pasivas solo las lee el jugador, no los compañeros.
+
 ## 5. Pros, contras y riesgos
 
 **Pros**
@@ -84,7 +176,7 @@ Piezas nuevas que pide: `Provoke`, `Buff.Guard`, `Stun`.
 ## 6. Decisiones del autor que faltan
 
 1. ¿Agregamos clases para la porción (Caballero y Ladrón primero) o la cerramos con Guerrero, Tirador y Hechicero?
-2. ¿3 habilidades por clase nueva en esta ola (nv 1, 5, 10) y las otras 2 después?
+2. ~~¿3 habilidades por clase nueva?~~ **Resuelta: 5 activas y 8 pasivas por clase** (autor, 2026-11-22). Queda por aprobar el par nv 18 y 26 de §4c.
 3. Caballero: ¿se cambia Golpe de Broquel por Embate de Escudo? ¿El jefe resiste la provocación (3 s y 8 s inmune)?
 4. ¿Qué clase juega el Jefe en la cueva? Hoy sale con el set de Guerrero y no hay dónde elegir.
 5. ¿El Sanador entra en la ola 1 o 2? (Cuesta más y pide IA que cure.)

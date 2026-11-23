@@ -13,7 +13,9 @@ namespace AdventurersGuild.Core
     public enum WeaponType
     {
         ShortSword, Greatsword, Saber, Sword, Katana, Rapier, Dagger, Axe, GreatAxe, Mace, GreatMace, Hammer, GreatHammer,
-        Spear, Halberd, ShortBow, LongBow, RecurveBow, Crossbow, HeavyCrossbow, Staff, Crook, Wand, Totem, Skull, Sceptre, Reliquary,
+        Spear, Halberd, ShortBow, LongBow, RecurveBow, Crossbow, HeavyCrossbow, Staff, Crook, Wand, Totem,
+        Skull, // retired: never generated since 2026-11-22; slot kept for ByType and saves
+        Sceptre, Reliquary,
         Buckler, Shield, TowerShield, Knuckles, Gauntlets, Claws, RepeatingCrossbow, Grimoire, Orb,
     }
 
@@ -22,10 +24,21 @@ namespace AdventurersGuild.Core
     public enum DamageKind { Slash, Pierce, Blunt, Magic }
     public enum Stat { Strength, Dexterity, Intelligence, Wisdom, Constitution, Charisma, Luck }
 
+    // Target damage per second by weapon role; per-hit DamageFactor = target / Speed (docs/borradores/estadisticas_y_danio.md section 3.8).
+    public static class WeaponTuning
+    {
+        public const float ShortReach = 1f;
+        public const float DpsShortReach = 0.95f;
+        public const float DpsOneHand = 1f;
+        public const float DpsTwoHand = 1.15f;
+        public const float DpsRanged = 1f;
+    }
+
     // Base traits of each type, read by the combat rules (Combat.cs) and the hands rule. Provisional numbers.
     // Reach: metres of melee reach, or useful range for bows, crossbows and foci. Speed: attacks relative to a one-handed sword (1).
     // The rest only some types have; the weapon's Damage number stays on the shared scale (economy, party power), and these say
     // how combat spends it:
+    //   DamageFactor: per-hit multiplier so damage per second stays close across melee and bow/crossbow types (section 3.8); 1 for foci, shields and repeating crossbows.
     //   Power: each blow or shot hits for this share of the weapon's damage (a repeating crossbow's bolt is light, a grimoire's spell heavy; 0: it never attacks).
     //   Magazine, Reload: shots before it must reload, and the seconds the reload takes.
     //   Area: radius in metres over which a spell bursts where it lands (0: only what it hits).
@@ -35,7 +48,7 @@ namespace AdventurersGuild.Core
     {
         public readonly WeaponFamily Family;
         public readonly Handedness Hands;
-        public readonly float Reach, Speed;
+        public readonly float Reach, Speed, DamageFactor;
         public readonly DamageKind Damage;
         public readonly Stat Stat; // what its power scales with
         public readonly float Power, Reload, Area, FocusBoost, Recovery;
@@ -46,7 +59,20 @@ namespace AdventurersGuild.Core
         {
             Family = family; Hands = hands; Reach = reach; Speed = speed; Damage = damage; Stat = stat;
             Power = power; Magazine = magazine; Reload = reload; Area = area; FocusBoost = focusBoost; Recovery = recovery;
+            DamageFactor = ComputeDamageFactor(family, hands, reach, speed);
         }
+
+        // Per-hit factor from docs/borradores/estadisticas_y_danio.md section 3.8.
+        static float ComputeDamageFactor(WeaponFamily family, Handedness hands, float reach, float speed) => family switch
+        {
+            WeaponFamily.Bow or WeaponFamily.Crossbow => WeaponTuning.DpsRanged / speed,
+            WeaponFamily.Sword or WeaponFamily.Katana or WeaponFamily.Rapier or WeaponFamily.Dagger
+                or WeaponFamily.Axe or WeaponFamily.Mace or WeaponFamily.Spear or WeaponFamily.Gauntlets =>
+                (reach < WeaponTuning.ShortReach ? WeaponTuning.DpsShortReach
+                    : hands == Handedness.TwoHanded ? WeaponTuning.DpsTwoHand
+                    : WeaponTuning.DpsOneHand) / speed,
+            _ => 1f,
+        };
 
         const Handedness One = Handedness.OneHanded, Two = Handedness.TwoHanded, Off = Handedness.OffHandOnly;
         const DamageKind Slash = DamageKind.Slash, Pierce = DamageKind.Pierce, Blunt = DamageKind.Blunt, Magic = DamageKind.Magic;
@@ -78,7 +104,7 @@ namespace AdventurersGuild.Core
             new WeaponTraits(WeaponFamily.Staff, Two, 25f, 0.9f, Magic, Wis),         // Crook
             new WeaponTraits(WeaponFamily.Wand, One, 20f, 1.2f, Magic, Int),          // Wand
             new WeaponTraits(WeaponFamily.DarkFocus, One, 22f, 1f, Magic, Int),       // Totem
-            new WeaponTraits(WeaponFamily.DarkFocus, Off, 22f, 1f, Magic, Int),       // Skull
+            new WeaponTraits(WeaponFamily.DarkFocus, Off, 22f, 1f, Magic, Int),       // Skull (retired)
             new WeaponTraits(WeaponFamily.HolySymbol, One, 20f, 1f, Magic, Wis),      // Sceptre
             new WeaponTraits(WeaponFamily.HolySymbol, Off, 20f, 1f, Magic, Wis),      // Reliquary
             new WeaponTraits(WeaponFamily.Shield, Off, 0.7f, 1.2f, Blunt, Dex),       // Buckler
@@ -97,6 +123,8 @@ namespace AdventurersGuild.Core
 
         public static WeaponTraits Of(WeaponType type) => ByType[(int)type];
         public static int TypeCount => ByType.Length;
+        // Retired types keep their enum slot and ByType entry for saves, but the generator never produces them.
+        public static bool IsRetired(WeaponType t) => t == WeaponType.Skull;
     }
 
     // Which families each base class can wield, covering both of its paths (DISENO.md, "Clases").
@@ -131,7 +159,7 @@ namespace AdventurersGuild.Core
         public WeaponFamily Family;
         public int BlueprintSeed, ValueSeed;
         public Rarity Rarity;
-        public int Material; // index 0..WeaponGenerator.MaterialCount-1; display text lives in the presentation layer
+        public int Material; // equals (int)Rarity (0..WeaponGenerator.MaterialCount-1: iron, steel, mithril, orichalcum, lunar, adamantite; docs/borradores/estadisticas_y_danio.md section 3.7)
 
         // Name parts as data; the presentation layer assembles the display name.
         public WeaponType Type;
@@ -172,7 +200,8 @@ namespace AdventurersGuild.Core
         public const double QualityMin = 0.5, QualityMax = 2;
         public static readonly double[] Power = { 1, 5, 15, 40, 100, 200 };
         public static readonly double[] DropRarity = { 1, 1.5, 2.6, 7.5, 125, 225 }; // Legendary 125 (author): about 100 gold, not 20
-        public static readonly double[] RawMedian = { 60, 490, 1950, 5900, 13900, 22400 };
+        // Expected EstimatedValue at the middle of each metal's damage range.
+        public static readonly double[] RawMedian = { 50, 440, 1860, 5600, 12400, 20800 };
 
         public static double RarityMedian(Rarity rarity)
         {
@@ -189,13 +218,17 @@ namespace AdventurersGuild.Core
         }
     }
 
-    // A weapon comes from its family and two seeds: the blueprint seed fixes rarity, material, shape and which effects it has;
-    // the value seed fixes how much each number is worth. Found loot: both equal.
+    // A weapon comes from its family and two seeds: the blueprint seed fixes rarity (which is also its metal: iron, steel,
+    // mithril, orichalcum, lunar, adamantite), shape and which effects it has; the value seed fixes how much each number is
+    // worth (docs/borradores/estadisticas_y_danio.md section 3.7). Found loot: both equal.
     // Forging from a blueprint: same family and blueprint seed, a different value seed.
-    // Every family shares the rarity roll, material, effects, skills, name and value; only the shape rolls are its own.
+    // Every family shares the rarity roll, metal, effects, skills, name, damage range and value; only the shape rolls are its own.
     public static class WeaponGenerator
     {
         public const int MaterialCount = 6, EffectCount = 8, PassiveCount = 4, ActiveCount = 4;
+        // Fixed combat damage range per metal/rarity (iron, steel, mithril, orichalcum, lunar, adamantite; section 3.7).
+        public static readonly int[] DamageMin = { 6, 12, 19, 28, 38, 49 };
+        public static readonly int[] DamageMax = { 14, 23, 32, 42, 51, 60 };
         static readonly string[] SyllablesA = { "Val", "Kar", "Eld", "Mor", "Syl", "Dra", "Ast", "Fen" };
         static readonly string[] SyllablesB = { "dris", "gath", "ion", "wen", "thar", "mir", "ael", "zor" };
 
@@ -236,7 +269,7 @@ namespace AdventurersGuild.Core
             return Rarity.Common;
         }
 
-        // Rolls the family's shape and type; returns the damage multiplier from its size.
+        // Rolls the family's shape and type; its returned size no longer affects Damage (kept so shape RNG stays identical).
         delegate double Shaper(Weapon w, Random shape);
         static readonly Shaper[] Shapers =
         {
@@ -253,9 +286,10 @@ namespace AdventurersGuild.Core
             int roll = shape.Next(1000);
             w.Rarity = forcedRarity ?? (Rarity)Array.FindIndex(RarityCap, cap => roll < cap);
             int r = (int)w.Rarity;
-            w.Material = Math.Clamp(r + shape.Next(-1, 2), 0, MaterialCount - 1);
+            shape.Next(-1, 2); // still consumed so shape, effects, passive, active and name of existing weapons do not shift
+            w.Material = r;    // material equals rarity (iron..adamantite; docs/borradores/estadisticas_y_danio.md section 3.7)
 
-            double size = Shapers[(int)family](w, shape);
+            Shapers[(int)family](w, shape); // returned size no longer affects Damage
 
             var available = new List<int>();
             for (int i = 0; i < EffectCount; i++) available.Add(i);
@@ -270,8 +304,8 @@ namespace AdventurersGuild.Core
             string proper = SyllablesA[shape.Next(SyllablesA.Length)] + SyllablesB[shape.Next(SyllablesB.Length)]; // always rolled, to keep the sequence
             if (w.Rarity >= Rarity.Legendary) w.ProperName = proper;
 
-            double quality = 0.9 + 0.2 * values.NextDouble();
-            w.Damage = (int)Math.Round(10 * (1 + 0.5 * w.Material) * (1 + 0.4 * r) * size * quality);
+            double u = (values.NextDouble() + values.NextDouble()) / 2;
+            w.Damage = (int)Math.Round(DamageMin[r] + u * (DamageMax[r] - DamageMin[r]));
 
             int effectPower = 0;
             foreach (var effect in w.Effects) effectPower += effect.value;
@@ -467,7 +501,7 @@ namespace AdventurersGuild.Core
             w.HeadShape = shape.Next(3);   // horns: none, ram, straight
             w.PommelShape = shape.Next(2); // claw foot, spike
             w.Detail = shape.Next(3);      // candle, feathers, beads
-            w.Type = w.Length < 0.36f ? WeaponType.Skull : WeaponType.Totem;
+            w.Type = WeaponType.Totem;
             return SizeFactor(size);
         }
 

@@ -500,7 +500,7 @@ public class ArenaTests : ArenaFixture
     [UnityTest]
     public IEnumerator Key2WithABowLoosesAFanThatHitsTheEnemyInFront()
     {
-        Arena.UseBuild(StatRules.Suggested(AdventurerClass.Marksman, Player.Stats.Level), "tirador", AdventurerClass.Marksman);
+        Arena.UseBuild(StatRules.Suggested(AdventurerClass.Marksman, SkillTuning.UnlockLevels[4]), "tirador", AdventurerClass.Marksman);
         Arena.SelectLoadout(3, 0);
         Assert.AreSame(SkillCatalog.Marksman, Player.Skills.Slots);
         var goblin = SpawnInFront(Goblin(GoblinWeapon.Club), 1.8f);
@@ -518,7 +518,7 @@ public class ArenaTests : ArenaFixture
     [UnityTest]
     public IEnumerator Key2WithAFocusCastsManaWaveThatDamagesTheEnemyInFront()
     {
-        Arena.UseBuild(StatRules.Suggested(AdventurerClass.Sorcerer, Player.Stats.Level), "hechicero", AdventurerClass.Sorcerer);
+        Arena.UseBuild(StatRules.Suggested(AdventurerClass.Sorcerer, SkillTuning.UnlockLevels[4]), "hechicero", AdventurerClass.Sorcerer);
         Arena.SelectLoadout(4, 0);
         Assert.AreSame(SkillCatalog.Sorcerer, Player.Skills.Slots);
         var goblin = SpawnInFront(Goblin(GoblinWeapon.Club), 2.5f);
@@ -534,7 +534,7 @@ public class ArenaTests : ArenaFixture
     [UnityTest]
     public IEnumerator ANonInterruptingHitDoesNotCutArcaneOrbCast()
     {
-        Arena.UseBuild(StatRules.Suggested(AdventurerClass.Sorcerer, Player.Stats.Level), "hechicero", AdventurerClass.Sorcerer);
+        Arena.UseBuild(StatRules.Suggested(AdventurerClass.Sorcerer, SkillTuning.UnlockLevels[4]), "hechicero", AdventurerClass.Sorcerer);
         Arena.SelectLoadout(4, 0);
         Assert.AreSame(SkillCatalog.Sorcerer, Player.Skills.Slots);
         var goblin = SpawnInFront(Goblin(GoblinWeapon.Daggers), 1.2f);
@@ -626,7 +626,7 @@ public class ArenaTests : ArenaFixture
     [UnityTest]
     public IEnumerator ASilencingHitCutsArcaneOrbCastWithLoss()
     {
-        Arena.UseBuild(StatRules.Suggested(AdventurerClass.Sorcerer, Player.Stats.Level), "hechicero", AdventurerClass.Sorcerer);
+        Arena.UseBuild(StatRules.Suggested(AdventurerClass.Sorcerer, SkillTuning.UnlockLevels[4]), "hechicero", AdventurerClass.Sorcerer);
         Arena.SelectLoadout(4, 0);
         float manaBefore = Player.Mana.Current;
         yield return Press(Key.Digit4);
@@ -648,7 +648,7 @@ public class ArenaTests : ArenaFixture
     [UnityTest]
     public IEnumerator AShoveCutsArcaneOrbCastAndRefundsManaAndCooldown()
     {
-        Arena.UseBuild(StatRules.Suggested(AdventurerClass.Sorcerer, Player.Stats.Level), "hechicero", AdventurerClass.Sorcerer);
+        Arena.UseBuild(StatRules.Suggested(AdventurerClass.Sorcerer, SkillTuning.UnlockLevels[4]), "hechicero", AdventurerClass.Sorcerer);
         Arena.SelectLoadout(4, 0);
         var goblin = SpawnInFront(Goblin(GoblinWeapon.Club), 1.5f);
         yield return Ready(goblin);

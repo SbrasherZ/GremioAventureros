@@ -8,10 +8,20 @@ namespace AdventurersGuild.Core
     {
         // Warrior
         AnvilArm, FeralChain, BattleRhythm, TannedHide, SecondWind, Momentum, Steadfast, GuardBreaker,
+        // Knight
+        BulwarkArm, DeepShield, Immovable, IronHabit, CommandVoice, ShieldEdge, LivingBulwark, DryBlow,
+        // Brawler (BrawlerMomentum is "Impulso"; Warrior already owns PassiveId.Momentum)
+        DeepBreath, LatentKi, Forearms, StoneKnuckles, ChargedFist, BrawlerMomentum, Slip, Counterstep,
+        // Thief
+        SilentSteps, Advantage, ColdPulse, VitalPoint, Reflexes, LooseHand, Vanish, Weightless,
         // Marksman
-        RightDistance, QuickHand, LightQuiver, SureStep, AlertFoot,
+        RightDistance, QuickHand, LightQuiver, SureStep, AlertFoot, SwiftFlight, ShortVolley, LongLeap,
         // Sorcerer
         Concentration, AgileTongue, ArcaneEconomy, LongWave, ColdMind, Overcharge, ExtraProjectile, OpenChannel,
+        // Warlock
+        LingeringShadow, ColdAsh, Thirst, FleshAsCoin, CrimsonDebt, DeepCurse, LongDusk, Contagion,
+        // Healer
+        WarmHands, BriefWord, Triage, LongBlessing, CleanHands, SteadyHands, SereneSpring, SternLight,
         // General
         SecondStep, Breather, Opportunist, ColdBlood, BackToBack, PackMule, Adrenaline, FirstStrike,
     }
@@ -43,13 +53,24 @@ namespace AdventurersGuild.Core
         public const float ConcentrationDelay = 2;  // Concentración: seconds since the player last took a hit
         public const int ArcaneEconomyMinHits = 2;  // Economía Arcana: hits in one skill use needed to gain mana
         public const float OverchargeDamage = 1.30f; // Sobrecarga: damage multiplier on an overcharged skill use
+        public const float ShieldEdgeWindow = 5f;   // Filo tras el Escudo: seconds after a blocked hit for the next attack or skill
+        public const float IronHabitMoveShare = 0.4f; // Hábito de Hierro: share of the rank value (10-50 %) given as speed and dash reach (+4 to +20 %) with heavy gear
+        public const float VanishCooldown = 8f;     // Desvanecer: seconds between stealth-on-kill triggers
+        public const float TriageThreshold = 0.35f; // Triaje: ally life share below which heals gain the bonus
+        public const float ChargedFistKiThreshold = 50f; // Puño Cargado: minimum ki for skills to gain the damage bonus
+        public const float CounterstepWindow = 0.2f;     // Contrapaso: last seconds of an enemy attack's wind-up that grant ki on dodge
     }
 
     public static class PassiveCatalog
     {
         static PassiveDef W(PassiveId id, float[] v, float[] v2 = null) => new PassiveDef { Id = id, Class = AdventurerClass.Warrior, Values = v, Values2 = v2 };
+        static PassiveDef K(PassiveId id, float[] v) => new PassiveDef { Id = id, Class = AdventurerClass.Knight, Values = v };
+        static PassiveDef B(PassiveId id, float[] v) => new PassiveDef { Id = id, Class = AdventurerClass.Brawler, Values = v };
+        static PassiveDef T(PassiveId id, float[] v) => new PassiveDef { Id = id, Class = AdventurerClass.Thief, Values = v };
         static PassiveDef M(PassiveId id, float[] v) => new PassiveDef { Id = id, Class = AdventurerClass.Marksman, Values = v };
         static PassiveDef S(PassiveId id, float[] v) => new PassiveDef { Id = id, Class = AdventurerClass.Sorcerer, Values = v };
+        static PassiveDef Wl(PassiveId id, float[] v) => new PassiveDef { Id = id, Class = AdventurerClass.Warlock, Values = v };
+        static PassiveDef H(PassiveId id, float[] v) => new PassiveDef { Id = id, Class = AdventurerClass.Healer, Values = v };
         static PassiveDef G(PassiveId id, float[] v) => new PassiveDef { Id = id, Values = v };
 
         // In enum order: All[(int)p] is p.
@@ -64,11 +85,38 @@ namespace AdventurersGuild.Core
             W(PassiveId.Momentum,     new[] { 0.04f, 0.08f, 0.12f, 0.16f, 0.20f }),  // + run speed toward an enemy's back
             W(PassiveId.Steadfast,    new[] { 0.30f, 0.25f, 0.20f, 0.15f, 0.10f }),  // + damage of the light hits a charge now holds through
             W(PassiveId.GuardBreaker, new[] { 0.10f, 0.20f, 0.30f, 0.40f, 0.50f }),  // + vigor an enemy pays to block your heavy
+            K(PassiveId.BulwarkArm,   new[] { 0.06f, 0.12f, 0.18f, 0.24f, 0.30f }),  // − vigor paid per blocked hit
+            K(PassiveId.DeepShield,   new[] { 0.03f, 0.06f, 0.09f, 0.12f, 0.15f }),  // + block damage absorption (capped at CombatTuning.MaxBlockReduction)
+            K(PassiveId.Immovable,    new[] { 0.08f, 0.16f, 0.24f, 0.32f, 0.40f }),  // + poise against shoves and knockdowns
+            K(PassiveId.IronHabit,    new[] { 0.10f, 0.20f, 0.30f, 0.40f, 0.50f }),  // − heavy armour speed penalty
+            K(PassiveId.CommandVoice, new[] { 1f, 2f, 3f, 4f, 5f }),                 // + seconds to provoke and Guard buff durations
+            K(PassiveId.ShieldEdge,   new[] { 0.10f, 0.20f, 0.30f, 0.40f, 0.50f }),  // + damage of next attack or skill within ShieldEdgeWindow after a block
+            K(PassiveId.LivingBulwark, new[] { 0.04f, 0.08f, 0.12f, 0.16f, 0.20f }), // + max health while carrying a shield or a Heavy loadout
+            K(PassiveId.DryBlow,      new[] { 0.1f, 0.2f, 0.3f, 0.4f, 0.5f }),       // + seconds to every stun applied
+            B(PassiveId.DeepBreath,      new[] { 0.10f, 0.20f, 0.30f, 0.40f, 0.50f }), // + ki gained from every source
+            B(PassiveId.LatentKi,        new[] { 6f, 12f, 18f, 24f, 30f }),            // ki the player starts every fight with
+            B(PassiveId.Forearms,        new[] { 5f, 10f, 15f, 20f, 25f }),            // + extra ki on a successful parry
+            B(PassiveId.StoneKnuckles,   new[] { 0.04f, 0.08f, 0.12f, 0.16f, 0.20f }), // + damage of basic blows
+            B(PassiveId.ChargedFist,     new[] { 0.04f, 0.08f, 0.12f, 0.16f, 0.20f }), // + skill damage at or above ChargedFistKiThreshold ki
+            B(PassiveId.BrawlerMomentum, new[] { 0.5f, 1f, 1.5f, 2f, 2.5f }),          // + seconds to buffs that raise attack speed
+            B(PassiveId.Slip,            new[] { 0.02f, 0.04f, 0.06f, 0.08f, 0.10f }), // + seconds to dodge invulnerability
+            B(PassiveId.Counterstep,     new[] { 5f, 8f, 11f, 14f, 17f }),             // + ki on dodging within CounterstepWindow of an attack's wind-up
+            T(PassiveId.SilentSteps,  new[] { 0.6f, 1.2f, 1.8f, 2.4f, 3f }),         // + seconds to stealth duration
+            T(PassiveId.Advantage,    new[] { 0.04f, 0.08f, 0.12f, 0.16f, 0.20f }),  // + damage on any blow from behind
+            T(PassiveId.ColdPulse,    new[] { 0.05f, 0.10f, 0.15f, 0.20f, 0.25f }),  // + critical damage multiplier
+            T(PassiveId.VitalPoint,   new[] { 0.02f, 0.04f, 0.06f, 0.08f, 0.10f }),  // + crit chance against enemies not targeting you
+            T(PassiveId.Reflexes,     new[] { 1f, 1.5f, 2f, 2.5f, 3f }),             // seconds of Haste after a dodge
+            T(PassiveId.LooseHand,    new[] { 0.05f, 0.10f, 0.15f, 0.20f, 0.25f }),  // - cooldown on displacement and thrown skills
+            T(PassiveId.Vanish,       new[] { 0.5f, 0.75f, 1f, 1.25f, 1.5f }),       // seconds of stealth on kill, once per VanishCooldown
+            T(PassiveId.Weightless,   new[] { 0.2f, 0.4f, 0.6f, 0.8f, 1f }),         // + metres to a Light loadout's dodge distance
             M(PassiveId.RightDistance, new[] { 0.03f, 0.06f, 0.09f, 0.12f, 0.15f }), // + damage of an arrow hitting past RightDistanceFrom
             M(PassiveId.QuickHand,    new[] { 0.08f, 0.16f, 0.24f, 0.32f, 0.40f }),  // + speed of the over-draw
             M(PassiveId.LightQuiver,  new[] { 0.03f, 0.06f, 0.09f, 0.12f, 0.15f }),  // + attack speed with a bow or crossbow (draw and cadence)
             M(PassiveId.SureStep,     new[] { 0.10f, 0.20f, 0.30f, 0.40f, 0.50f }),  // + move speed while drawing or holding a draw
             M(PassiveId.AlertFoot,       new[] { 0.10f, 0.20f, 0.30f, 0.40f, 0.50f }), // + damage of the next arrow after a quick step or displacement skill
+            M(PassiveId.SwiftFlight,     new[] { 0.06f, 0.12f, 0.18f, 0.24f, 0.30f }), // + speed of the player's own arrows and bolts
+            M(PassiveId.ShortVolley,     new[] { 0.05f, 0.10f, 0.15f, 0.20f, 0.25f }), // − cooldown of physical skills that loose several arrows
+            M(PassiveId.LongLeap,        new[] { 0.3f, 0.6f, 0.9f, 1.2f, 1.5f }),      // + metres to the quick step and skill self-dashes, any weight class
             S(PassiveId.Concentration,   new[] { 0.03f, 0.06f, 0.09f, 0.12f, 0.15f }), // + damage while ConcentrationDelay has passed since last hit
             S(PassiveId.AgileTongue,     new[] { 0.04f, 0.08f, 0.12f, 0.16f, 0.20f }), // − skill prep time and + focus charge speed
             S(PassiveId.ArcaneEconomy,   new[] { 2f, 4f, 6f, 8f, 10f }),               // mana gained once per use at ArcaneEconomyMinHits hits
@@ -77,6 +125,22 @@ namespace AdventurersGuild.Core
             S(PassiveId.Overcharge,      new[] { 0.06f, 0.12f, 0.18f, 0.24f, 0.30f }), // chance a skill use deals × OverchargeDamage
             S(PassiveId.ExtraProjectile, new[] { 0.10f, 0.20f, 0.30f, 0.40f, 0.50f }), // chance a projectile skill launches one extra projectile
             S(PassiveId.OpenChannel,     new[] { 0.50f, 0.55f, 0.60f, 0.65f, 0.70f }), // walk speed share while preparing a mana skill with Prep > 0
+            Wl(PassiveId.LingeringShadow, new[] { 0.15f, 0.30f, 0.45f, 0.60f, 0.75f }), // + duration of zone skills (Ground/Area with Interval pulses)
+            Wl(PassiveId.ColdAsh,         new[] { 0.04f, 0.08f, 0.12f, 0.16f, 0.20f }), // + damage against targets with Curse or Poison
+            Wl(PassiveId.Thirst,          new[] { 0.10f, 0.20f, 0.30f, 0.40f, 0.50f }), // + healing from Drain effects
+            Wl(PassiveId.FleshAsCoin,     new[] { 0.06f, 0.12f, 0.18f, 0.24f, 0.30f }), // + damage of skills that cost life
+            Wl(PassiveId.CrimsonDebt,     new[] { 0.05f, 0.10f, 0.15f, 0.20f, 0.25f }), // − life cost of skills
+            Wl(PassiveId.DeepCurse,       new[] { 0.02f, 0.04f, 0.06f, 0.08f, 0.10f }), // + extra cut on Curse damage dealt and healing received
+            Wl(PassiveId.LongDusk,        new[] { 1f, 2f, 3f, 4f, 5f }),                // + seconds to Curse duration
+            Wl(PassiveId.Contagion,       new[] { 4f, 5f, 6f, 7f, 8f }),                // metres within which a dying cursed enemy spreads Curse to the nearest living foe
+            H(PassiveId.WarmHands,       new[] { 0.04f, 0.08f, 0.12f, 0.16f, 0.20f }), // + healing done
+            H(PassiveId.BriefWord,       new[] { 0.06f, 0.12f, 0.18f, 0.24f, 0.30f }), // − preparation time of skills that heal
+            H(PassiveId.Triage,          new[] { 0.08f, 0.16f, 0.24f, 0.32f, 0.40f }), // + healing on an ally below TriageThreshold of max life
+            H(PassiveId.LongBlessing,    new[] { 2f, 4f, 6f, 8f, 10f }),               // + seconds to Bless duration
+            H(PassiveId.CleanHands,      new[] { 1f, 2f, 3f, 4f, 5f }),                // − seconds off cooldown of skills that Cleanse
+            H(PassiveId.SteadyHands,     new[] { 0.20f, 0.40f, 0.60f, 0.80f, 1.00f }), // − movement slow while preparing any skill (1.0 = normal speed)
+            H(PassiveId.SereneSpring,    new[] { 0.05f, 0.10f, 0.15f, 0.20f, 0.25f }), // − mana cost of skills that heal
+            H(PassiveId.SternLight,      new[] { 0.06f, 0.12f, 0.18f, 0.24f, 0.30f }), // + damage of Element.Light
             G(PassiveId.SecondStep,   new[] { 0.04f, 0.08f, 0.12f, 0.16f, 0.20f }),  // − quick step vigor
             G(PassiveId.Breather,     new[] { 0.10f, 0.20f, 0.30f, 0.40f, 0.50f }),  // + vigor regen after BreatherDelay
             G(PassiveId.Opportunist,  new[] { 0.05f, 0.10f, 0.15f, 0.20f, 0.25f }),  // + damage to downed or stunned enemies
@@ -106,16 +170,19 @@ namespace AdventurersGuild.Core
         public int Left => Points - Spent;
         public bool Usable(PassiveId p) { var c = PassiveCatalog.Of(p).Class; return c == null || c == Class; }
 
+        public event Action Changed;
+
         public bool CanRaise(PassiveId p) => Usable(p) && Rank(p) < PassiveTuning.Ranks && PassiveTuning.RankCost[Rank(p)] <= Left;
         public bool CanLower(PassiveId p) => Rank(p) > 0;
-        public bool Raise(PassiveId p) { if (!CanRaise(p)) return false; ranks[(int)p]++; return true; }
-        public bool Lower(PassiveId p) { if (!CanLower(p)) return false; ranks[(int)p]--; return true; }
-        public void Clear() => Array.Clear(ranks, 0, ranks.Length);
+        public bool Raise(PassiveId p) { if (!CanRaise(p)) return false; ranks[(int)p]++; Changed?.Invoke(); return true; }
+        public bool Lower(PassiveId p) { if (!CanLower(p)) return false; ranks[(int)p]--; Changed?.Invoke(); return true; }
+        public void Clear() { Array.Clear(ranks, 0, ranks.Length); Changed?.Invoke(); }
 
         public void SetClass(AdventurerClass c)
         {
             Class = c;
             foreach (var d in PassiveCatalog.All) if (!Usable(d.Id)) ranks[(int)d.Id] = 0;
+            Changed?.Invoke();
         }
 
         // The value at the current rank; 0 when not bought (or another class's passive).
@@ -123,12 +190,13 @@ namespace AdventurersGuild.Core
         public float Value2(PassiveId p) => Rank(p) > 0 && Usable(p) ? PassiveCatalog.Of(p).Values2[Rank(p) - 1] : 0;
     }
 
-    // Per-use passive state for one skill cast (Sobrecarga, Proyectil Extra, Economía Arcana): outlives the swing while pulses and projectiles land.
+    // Per-use passive state for one skill cast (Sobrecarga, Proyectil Extra, Economía Arcana, Filo tras el Escudo): outlives the swing while pulses and projectiles land.
     public sealed class SkillUse
     {
         readonly PassiveCombat passives;
         int hits, extraLeft;
-        bool manaGranted;
+        bool manaGranted, shieldEdgeResolved;
+        float shieldEdgeFactor = 1f;
         public readonly bool Overcharged;
         public readonly int ExtraProjectiles;
 
@@ -141,6 +209,18 @@ namespace AdventurersGuild.Core
         }
 
         public float OverchargeFactor => Overcharged ? PassiveTuning.OverchargeDamage : 1;
+
+        // Filo tras el Escudo: resolved once on the skill's first damaging blow so non-damaging skills never consume it
+        // and multi-hit skills keep the bonus across their own pulses.
+        public float TakeShieldEdge(double now)
+        {
+            if (!shieldEdgeResolved)
+            {
+                shieldEdgeResolved = true;
+                shieldEdgeFactor = passives.ConsumeShieldEdge(now);
+            }
+            return shieldEdgeFactor;
+        }
 
         // Consumes the extra projectile once for this use (added to SkillPulse for Interval > 0, or the final shot/fan).
         public int TakeExtraProjectile()
@@ -169,14 +249,19 @@ namespace AdventurersGuild.Core
         public readonly PassiveBuild Build;
         public int Chain { get; private set; } // Encadenado Feroz: heavies landed in a row with no dodge between
         object lastTarget;
-        double secondWindReady = double.NegativeInfinity, lastCombat = double.NegativeInfinity, alertUntil = double.NegativeInfinity, lastHit = double.NegativeInfinity;
+        double secondWindReady = double.NegativeInfinity, lastCombat = double.NegativeInfinity, alertUntil = double.NegativeInfinity,
+            lastHit = double.NegativeInfinity, shieldEdgeUntil = double.NegativeInfinity, vanishReady = double.NegativeInfinity;
 
         public PassiveCombat(PassiveBuild build) { Build = build; }
 
         float V(PassiveId p) => Build?.Value(p) ?? 0;
 
-        // A new fight (a new wave): the chain, the first-strike target, Segundo Aliento's wait, Pie Atento and Concentración start over.
-        public void Reset() { Chain = 0; lastTarget = null; secondWindReady = lastCombat = alertUntil = lastHit = double.NegativeInfinity; }
+        // A new fight (a new wave): the chain, the first-strike target, Segundo Aliento's wait, Pie Atento, Concentración, Filo tras el Escudo and Desvanecer start over.
+        public void Reset()
+        {
+            Chain = 0; lastTarget = null;
+            secondWindReady = lastCombat = alertUntil = lastHit = shieldEdgeUntil = vanishReady = double.NegativeInfinity;
+        }
 
         // Brazo de Yunque and Encadenado Feroz: × damage of a charged heavy, from the chain so far.
         public float ChargedHeavyFactor => (1 + V(PassiveId.AnvilArm)) * (1 + Chain * V(PassiveId.FeralChain));
@@ -236,6 +321,12 @@ namespace AdventurersGuild.Core
             return f;
         }
 
+        // Vuelo Veloz: × speed of the player's own arrows and bolts.
+        public float ArrowSpeedFactor => 1 + V(PassiveId.SwiftFlight);
+
+        // Salto Largo: extra metres added to the quick step and every skill self-dash, any weight class.
+        public float DodgeReachBonus => V(PassiveId.LongLeap);
+
         // Segundo Paso: × the quick step's vigor.
         public float DodgeVigorFactor => 1 - V(PassiveId.SecondStep);
 
@@ -289,5 +380,204 @@ namespace AdventurersGuild.Core
 
         // Canal Abierto: walking speed share while preparing a mana skill with Prep > 0 (0 = rooted at rank 0).
         public float OpenChannelFactor => V(PassiveId.OpenChannel);
+
+        // Brazo de Muralla: × vigor paid per blocked hit.
+        public float BlockVigorFactor => 1 - V(PassiveId.BulwarkArm);
+
+        // Escudo Hondo: extra share of damage absorbed by a block (capped at CombatTuning.MaxBlockReduction).
+        public float BlockReductionBonus => V(PassiveId.DeepShield);
+
+        // Inamovible: × poise resistance in the shove weight contest.
+        public float PoiseFactor => 1 + V(PassiveId.Immovable);
+
+        // Hábito de Hierro: × the speed penalty of a Heavy loadout.
+        public float HeavyPenaltyFactor => 1 - V(PassiveId.IronHabit);
+
+        // Hábito de Hierro also grants a share of the rank value as walking speed and dash reach, only with a Heavy loadout
+        // (the author, 2026-11-22: heavy gear leaves the Knight slow, attack speed is no use to him).
+        public float IronHabitMove(bool heavy) => heavy ? 1 + V(PassiveId.IronHabit) * PassiveTuning.IronHabitMoveShare : 1;
+
+        // Voz de Mando: extra seconds added to provoke effects and the Guard buff.
+        public float CommandSeconds => V(PassiveId.CommandVoice);
+
+        // Filo tras el Escudo: a blocked hit (not a parry) arms it for ShieldEdgeWindow seconds; the next attack or skill takes it (armed or not).
+        public void Blocked(double now) => shieldEdgeUntil = now + PassiveTuning.ShieldEdgeWindow;
+        public float ConsumeShieldEdge(double now)
+        {
+            float f = now <= shieldEdgeUntil ? 1 + V(PassiveId.ShieldEdge) : 1;
+            shieldEdgeUntil = double.NegativeInfinity;
+            return f;
+        }
+
+        // Baluarte Vivo: × maximum health while the loadout has a shield or is Heavy.
+        public float MaxHealthFactor(bool shieldOrHeavy) => shieldOrHeavy ? 1 + V(PassiveId.LivingBulwark) : 1;
+
+        // Rescales current health when maximum health changes: keeps its share of max, never exceeds newMax,
+        // and never turns a living fighter (health > 0) dead.
+        public static float RescaleHealth(float health, float oldMax, float newMax)
+        {
+            if (health <= 0f || newMax <= 0f) return 0f;
+            if (oldMax <= 0f) return Math.Min(health, newMax);
+            float scaled = Math.Min(newMax, Math.Clamp(health / oldMax, 0f, 1f) * newMax);
+            return scaled > 0f ? scaled : Math.Min(health, newMax);
+        }
+
+        // Golpe Seco: extra seconds added to every stun applied.
+        public float StunBonus => V(PassiveId.DryBlow);
+
+        // Pasos Mudos: extra seconds added to stealth durations.
+        public float StealthBonus => V(PassiveId.SilentSteps);
+
+        // Ventaja: × damage on any blow from behind.
+        public float BehindDamageFactor(bool behind) => behind ? 1 + V(PassiveId.Advantage) : 1;
+
+        // Pulso Frío: × the critical damage multiplier.
+        public float CritMultiplierFactor => 1 + V(PassiveId.ColdPulse);
+
+        // Punto Vital: extra crit chance against an enemy that does not have the player as its target.
+        public float CritChanceBonus(bool notTargetingPlayer) => notTargetingPlayer ? V(PassiveId.VitalPoint) : 0;
+
+        // Rolls Punto Vital on a blow that did not already crit, keeping total crit chance capped at StatTuning.CritCap.
+        public bool RollVitalPoint(float baseCritChance, bool notTargetingPlayer, Random rng)
+        {
+            float bonus = CritChanceBonus(notTargetingPlayer);
+            if (bonus <= 0) return false;
+            float capped = Math.Min(StatTuning.CritCap, baseCritChance + bonus);
+            if (capped <= baseCritChance || baseCritChance >= 1f) return false;
+            return rng.NextDouble() < (capped - baseCritChance) / (1f - baseCritChance);
+        }
+
+        // Reflejos: seconds of Haste applied after a dodge.
+        public float ReflexesSeconds => V(PassiveId.Reflexes);
+        public void Dodged(BuffSet buffs)
+        {
+            Dodged();
+            if (ReflexesSeconds > 0) buffs?.Apply(Buff.Haste, ReflexesSeconds + AttackSpeedBuffBonus(Buff.Haste));
+        }
+
+        static bool IsMultiArrow(SkillRecipe r) =>
+            !SkillRules.IsMagic(r) && r.Shape is SkillShape.Shot or SkillShape.Ground && (r.Arrows > 1 || r.Hits > 1);
+
+        // Mano Suelta (displacement or thrown) and Tanda Corta (physical multi-arrow Shot/Ground): × skill cooldown.
+        public float SkillCooldownFactor(SkillRecipe r)
+        {
+            if (r == null) return 1;
+            float f = SkillRules.IsDisplacement(r) || r.Thrown ? 1 - V(PassiveId.LooseHand) : 1;
+            if (IsMultiArrow(r)) f *= 1 - V(PassiveId.ShortVolley);
+            return f;
+        }
+
+        // Desvanecer: seconds of stealth on kill, once per VanishCooldown; skipped if already hidden for at least as long.
+        public float VanishOnKill(double now, float currentStealth = 0)
+        {
+            float seconds = V(PassiveId.Vanish);
+            if (seconds <= 0 || now < vanishReady || currentStealth >= seconds) return 0;
+            vanishReady = now + PassiveTuning.VanishCooldown;
+            return seconds;
+        }
+
+        // Sin Peso: extra metres added to a Light loadout's dodge distance.
+        public float LightDodgeBonus => V(PassiveId.Weightless);
+
+        // Manos Tibias: × healing done by skills.
+        public float HealFactor => 1 + V(PassiveId.WarmHands);
+
+        // Palabra Breve: × preparation time of skills that heal (SkillRules.Heals), combined with Lengua Ágil.
+        public float SkillPrepFactorFor(SkillRecipe r) =>
+            SkillPrepFactor * (SkillRules.Heals(r) ? 1 - V(PassiveId.BriefWord) : 1);
+
+        // Triaje: × healing on a target whose life share is strictly below PassiveTuning.TriageThreshold.
+        public float TriageFactor(float health, float maxHealth) =>
+            maxHealth > 0f && health / maxHealth < PassiveTuning.TriageThreshold ? 1 + V(PassiveId.Triage) : 1;
+
+        // Amparo Largo: extra seconds added to Bless duration.
+        public float BlessBonus => V(PassiveId.LongBlessing);
+
+        // Mano Limpia: flat seconds subtracted from the cooldown of skills that Cleanse (SkillRules.Cleanses).
+        public float SkillCooldownReduction(SkillRecipe r) => SkillRules.Cleanses(r) ? V(PassiveId.CleanHands) : 0;
+
+        // Mano Firme: walking speed factor while preparing any skill, reducing the movement slow (1 - baseFactor) by the rank share.
+        // Neutral at rank 0 (returns baseFactor unchanged); at rank 5 (100 % reduction) returns 1 (normal speed).
+        public float PrepMoveFactor(float baseFactor = 0f)
+        {
+            float clamped = Math.Clamp(baseFactor, 0f, 1f);
+            return clamped + (1f - clamped) * V(PassiveId.SteadyHands);
+        }
+
+        // Fuente Serena: × mana cost of skills that heal (SkillRules.Heals and SkillRules.IsMagic).
+        public float SkillCostFactor(SkillRecipe r) =>
+            SkillRules.Heals(r) && SkillRules.IsMagic(r) ? 1 - V(PassiveId.SereneSpring) : 1;
+
+        // Luz Severa: × damage of blows carrying Element.Light.
+        public float ElementDamageFactor(Element e) => e == Element.Light ? 1 + V(PassiveId.SternLight) : 1;
+
+        // ---- Brawler ----
+
+        // Respiración Honda: × ki gained from every source.
+        public float KiGainFactor => 1 + V(PassiveId.DeepBreath);
+
+        // Ki Latente: ki the fighter starts every fight with (0 at rank 0).
+        public float StartingKi => V(PassiveId.LatentKi);
+
+        // Antebrazos: extra ki gained on a successful parry.
+        public float ParryKiBonus => V(PassiveId.Forearms);
+
+        // Nudillos de Piedra: × damage of basic blows.
+        public float BasicDamageFactor => 1 + V(PassiveId.StoneKnuckles);
+
+        // Puño Cargado: × damage of skills while the fighter has at least ChargedFistKiThreshold ki.
+        public float SkillKiDamageFactor(float ki) => ki >= PassiveTuning.ChargedFistKiThreshold ? 1 + V(PassiveId.ChargedFist) : 1;
+
+        // Impulso (Brawler): extra seconds added to buffs that raise attack speed (Haste, Flurry).
+        public float AttackSpeedBuffBonus(Buff b) => BuffSet.RaisesAttackSpeed(b) ? V(PassiveId.BrawlerMomentum) : 0;
+
+        // Desliz: extra seconds added to dodge invulnerability.
+        public float DodgeInvulnerableBonus => V(PassiveId.Slip);
+
+        // Contrapaso: ki gained when dodging an attack within the last CounterstepWindow seconds of its wind-up.
+        public float CounterstepKi(float timeToStrike) =>
+            timeToStrike >= 0f && timeToStrike <= PassiveTuning.CounterstepWindow ? V(PassiveId.Counterstep) : 0;
+
+        // ---- Warlock ----
+
+        // Sombra Persistente: × duration of zone skills (SkillRules.IsZone).
+        public float ZoneDurationFactor(SkillRecipe r) => SkillRules.IsZone(r) ? 1 + V(PassiveId.LingeringShadow) : 1;
+
+        // Ceniza Fría: × damage against targets afflicted with Curse or Poison (role-based, any element).
+        public float AfflictedTargetFactor(StatusSet statuses) =>
+            statuses != null && (statuses.Has(Status.Curse) || statuses.Has(Status.Poison)) ? 1 + V(PassiveId.ColdAsh) : 1;
+
+        // Sed: × healing returned by Drain effects.
+        public float DrainHealFactor => 1 + V(PassiveId.Thirst);
+
+        // Carne como Moneda: × damage of skills that cost life (SkillRules.CostsLife).
+        public float LifeCostSkillDamageFactor(SkillRecipe r) => SkillRules.CostsLife(r) ? 1 + V(PassiveId.FleshAsCoin) : 1;
+
+        // Deuda Carmesí: × life cost of skills that cost life (SkillRules.CostsLife).
+        public float SkillLifeCostFactor(SkillRecipe r) => SkillRules.CostsLife(r) ? 1 - V(PassiveId.CrimsonDebt) : 1;
+
+        // Maldición Honda: extra cut subtracted from CurseDamageFactor and CurseHealFactor (0 at rank 0).
+        public float CurseStrengthBonus => V(PassiveId.DeepCurse);
+
+        // Ocaso Largo: extra seconds added to Curse duration.
+        public float CurseDurationBonus => V(PassiveId.LongDusk);
+
+        // Contagio: radius in metres within which a dying cursed enemy spreads Curse to the nearest living foe (0 at rank 0).
+        public float ContagionRange => V(PassiveId.Contagion);
+
+        // Contagio: picks the nearest living candidate within ContagionRange when curseRemaining > 0; -1 if none.
+        public int ContagionTarget(float curseRemaining, (bool alive, float distance)[] candidates)
+        {
+            float range = ContagionRange;
+            if (range <= 0f || curseRemaining <= 0f || candidates == null || candidates.Length == 0) return -1;
+            int best = -1;
+            for (int i = 0; i < candidates.Length; i++)
+            {
+                var c = candidates[i];
+                if (!c.alive || c.distance > range) continue;
+                if (best < 0 || c.distance < candidates[best].distance) best = i;
+            }
+            return best;
+        }
     }
 }

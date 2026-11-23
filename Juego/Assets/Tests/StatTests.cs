@@ -330,5 +330,79 @@ namespace AdventurersGuild.Core.Tests
             Assert.LessOrEqual(ten.slams, 8);
             Assert.GreaterOrEqual(one.clubs, 7, "a level 1 can take a few mistakes against goblins");
         }
+
+        [Test]
+        public void DamageFactorWithoutPotencyEqualsOneOrCritMultiplier()
+        {
+            var highInt = StatBlock.Reference();
+            highInt.Set(Stat.Intelligence, 40);
+            var wand = WeaponGenerator.Generate(WeaponFamily.Wand, 1, null, Rarity.Common);
+            Assert.Greater(StatRules.Potency(highInt, wand), 1f, "sanity: high Intelligence gives potency > 1");
+            Assert.AreEqual(1f, StatRules.DamageFactor(highInt, wand, crit: false, potency: false), 1e-4f);
+            Assert.AreEqual(StatRules.CritMultiplier(highInt, magic: true), StatRules.DamageFactor(highInt, wand, crit: true, potency: false), 1e-4f);
+            Assert.AreEqual(StatRules.CritMultiplier(highInt, magic: true, factor: 1.2f), StatRules.DamageFactor(highInt, wand, crit: true, critMultFactor: 1.2f, potency: false), 1e-4f);
+        }
+
+        [Test]
+        public void DefenceReductionHasDiminishingReturnsAndCap()
+        {
+            Assert.AreEqual(0.5f, DefenceRules.Reduction(100f), 1e-5f);
+            Assert.AreEqual(0f, DefenceRules.Reduction(0f));
+            Assert.AreEqual(0f, DefenceRules.Reduction(-25f));
+            Assert.AreEqual(DefenceTuning.Cap, DefenceRules.Reduction(1e6f));
+
+            const float Step = 25f;
+            for (float d = 0f; d <= 800f; d += Step)
+            {
+                float r0 = DefenceRules.Reduction(d);
+                float r1 = DefenceRules.Reduction(d + Step);
+                float r2 = DefenceRules.Reduction(d + 2f * Step);
+                Assert.Greater(r1, r0, $"reduction rises at {d}");
+                Assert.Greater(r2, r1, $"reduction rises at {d + Step}");
+                Assert.Less((r2 - r1) - (r1 - r0), 0f, $"diminishing returns (second difference negative) at {d}");
+            }
+        }
+
+        [Test]
+        public void TierZeroArmourSetsMatchBaseFormula()
+        {
+            Assert.AreEqual(20f / 120f, DefenceRules.Reduction(Armour.Cloth, 0, false), 1e-5f);
+            Assert.AreEqual(0.1667f, DefenceRules.Reduction(Armour.Cloth, 0, false), 1e-4f);
+            Assert.AreEqual(20f / 120f, DefenceRules.Reduction(Armour.Cloth, 0, true), 1e-5f);
+            Assert.AreEqual(36f / 136f, DefenceRules.Reduction(Armour.Leather, 0, false), 1e-5f);
+            Assert.AreEqual(14f / 114f, DefenceRules.Reduction(Armour.Leather, 0, true), 1e-5f);
+            Assert.AreEqual(56f / 156f, DefenceRules.Reduction(Armour.Plate, 0, false), 1e-5f);
+            Assert.AreEqual(8f / 108f, DefenceRules.Reduction(Armour.Plate, 0, true), 1e-5f);
+        }
+
+        [Test]
+        public void HeavyArmourLeadsPhysicalAndLightLeadsMagicalAtEveryTier()
+        {
+            for (int tier = 0; tier <= DefenceTuning.MaxTier; tier++)
+            {
+                Assert.Greater(DefenceRules.Reduction(Armour.Plate, tier, false), DefenceRules.Reduction(Armour.Leather, tier, false), $"physical plate > leather at tier {tier}");
+                Assert.Greater(DefenceRules.Reduction(Armour.Leather, tier, false), DefenceRules.Reduction(Armour.Cloth, tier, false), $"physical leather > cloth at tier {tier}");
+                Assert.Greater(DefenceRules.Reduction(Armour.Cloth, tier, true), DefenceRules.Reduction(Armour.Leather, tier, true), $"magical cloth > leather at tier {tier}");
+                Assert.Greater(DefenceRules.Reduction(Armour.Leather, tier, true), DefenceRules.Reduction(Armour.Plate, tier, true), $"magical leather > plate at tier {tier}");
+            }
+        }
+
+        [Test]
+        public void DefenceTierTableMatchesDesign()
+        {
+            Assert.AreEqual(0.359f, DefenceRules.Reduction(Armour.Plate, 0, false), 0.01f);
+            Assert.AreEqual(0.52f, DefenceRules.Reduction(Armour.Plate, 2, false), 0.01f);
+            Assert.AreEqual(0.81f, DefenceRules.Reduction(Armour.Plate, 6, false), 0.01f);
+            Assert.AreEqual(0.60f, DefenceRules.Reduction(Armour.Cloth, 6, false), 0.01f);
+        }
+
+        [Test]
+        public void DefenceTierIsClampedToValidRange()
+        {
+            Assert.AreEqual(DefenceRules.Reduction(Armour.Plate, DefenceTuning.MaxTier, false), DefenceRules.Reduction(Armour.Plate, 99, false), 1e-6f);
+            Assert.AreEqual(DefenceRules.Reduction(Armour.Cloth, DefenceTuning.MaxTier, true), DefenceRules.Reduction(Armour.Cloth, 99, true), 1e-6f);
+            Assert.AreEqual(DefenceRules.Reduction(Armour.Plate, 0, false), DefenceRules.Reduction(Armour.Plate, -3, false), 1e-6f);
+            Assert.AreEqual(DefenceRules.Reduction(Armour.Leather, 0, true), DefenceRules.Reduction(Armour.Leather, -3, true), 1e-6f);
+        }
     }
 }

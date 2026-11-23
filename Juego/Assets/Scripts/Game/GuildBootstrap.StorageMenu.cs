@@ -34,7 +34,7 @@ public partial class GuildBootstrap
             return true;
         }
 
-        if (!building && !NearGate() && !(AtCounter && HasCounterRequest) && !AtBossChair
+        if (!building && !NearGate() && !(AtCounter && HasCounterRequest) && !AtCounterFacing && !AtBossChair
             && (AtStorage || AtShopCounter) && keyboard.eKey.wasPressedThisFrame)
         {
             if (AtShopCounter) storageTab = StorageTab.Weapons;

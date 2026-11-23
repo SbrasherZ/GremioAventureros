@@ -39,12 +39,21 @@ namespace AdventurersGuild.Core
         public SkillRecipe Recipe; // non-null: this step is a cast of that recipe
         public float Mana;         // mana the step costs
         public float VigorCost;    // vigor a skill step costs (step 0 of a Vigor recipe)
+        public float KiCost;       // ki a skill step costs (step 0 of a Ki recipe)
+        public float KiGain;       // ki gained per landing hit of this step (e.g. knuckle_burst)
         public float Cooldown;     // seconds before this combo can start again
         public float Power;        // push power in the weight contest; 0 = the default EnemyHeavyPower / EnemyKnockbackPower
+        public float ForcedPush;   // fixed forced push distance in metres regardless of weight (0: none)
         public float Dash;         // metres the body moves during the step: positive ahead, negative back
         public Buff[] Grants;      // buffs it gives itself; a step with Grants and no damage hits nothing
         public int Arrows;         // fanned Shot: projectiles per step (<= 1: single shot)
         public float Angle;        // fanned Shot: full fan width in degrees
+        public float Stun;         // seconds to stun on hit (0: none)
+        public float Slow;         // seconds of Status.Slow applied on hit (0: none)
+        public float Provoke;      // seconds to provoke hostiles within Radius (0: none)
+        public float BackBonus;    // extra damage % when hitting from behind or stealth (0: none)
+        public float Drain;        // % of landed damage returned as healing to the caster (0: none)
+        public float LifeShare;    // share of max health spent on step 0 (0: none)
         public bool Cast => Recipe != null || Mana > 0;
     }
 
@@ -52,7 +61,7 @@ namespace AdventurersGuild.Core
     public static class ShamanTuning
     {
         public const float Mana = 60, ManaRegen = 3; // pool and regeneration per second
-        public const float Power = 8;                // damage that 100 % of a recipe is worth for the apprentice
+        public const float Power = 16;               // damage that 100 % of a recipe is worth for the apprentice (doubled with the halved Sorcerer recipes: same damage as before)
         public const float BasicDamage = 5, BasicWindup = 0.7f;
         public const float ChargedDamage = 11, ChargedWindup = 1.4f, ChargedMana = 15;
         public const float BoltReach = 22f, BoltActive = 0.05f;
@@ -118,6 +127,7 @@ namespace AdventurersGuild.Core
             copy.cachedPassives = null;
             copy.cachedPassiveBuild = null;
             copy.cachedDuelist = null;
+            copy.cachedDuelistLevel = 0;
             copy.cachedCombos = null;
             return copy;
         }
@@ -126,6 +136,7 @@ namespace AdventurersGuild.Core
         PassiveId[] cachedPassives;
         PassiveBuild cachedPassiveBuild;
         Duelist cachedDuelist;
+        int cachedDuelistLevel;
         EnemyAttack[][] cachedCombos;
 
         public PassiveBuild PassiveBuild
@@ -187,10 +198,12 @@ namespace AdventurersGuild.Core
             : IsBoss ? EnemyCatalog.ChiefWeaponWeight : Weight * EnemyCatalog.BodyBlowShare;
 
         public bool Shoots => Weapon is GoblinWeapon.Bow or GoblinWeapon.Focus;
-        public float MaxMana => Duelist is { Skilled: true, Class: AdventurerClass.Sorcerer } ? StatRules.MaxMana(Duelist.Stats)
+        public float MaxMana => Duelist is { Skilled: true, Caster: true } ? StatRules.MaxMana(Duelist.Stats)
             : Weapon == GoblinWeapon.Focus ? ShamanTuning.Mana : 0;
-        public float ManaRegen => Duelist is { Skilled: true, Class: AdventurerClass.Sorcerer } ? StatRules.ManaRegen(Duelist.Stats)
+        public float ManaRegen => Duelist is { Skilled: true, Caster: true } ? StatRules.ManaRegen(Duelist.Stats)
             : Weapon == GoblinWeapon.Focus ? ShamanTuning.ManaRegen : 0;
+        public bool UsesKi => Duelist is { Skilled: true, Class: AdventurerClass.Brawler };
+        public float MaxKi => UsesKi ? CombatTuning.KiMax : 0f;
         public bool CanDodge => Has(EnemyTrait.Agile) || Species == Species.Wolf || Duelist != null;
         public bool CanBlock => (Species == Species.Goblin && !Shoots) || IsBoss;
         public bool CanParry => (Species == Species.Goblin && Weapon == GoblinWeapon.Daggers) || IsBoss || (Duelist != null && !Shoots);
@@ -211,10 +224,12 @@ namespace AdventurersGuild.Core
                 if (Duelist != null)
                 {
                     if (!Duelist.Skilled) return EnemyCatalog.DuelistCombos(Weapon);
-                    if (cachedCombos == null || !ReferenceEquals(cachedDuelist, Duelist))
+                    int level = Duelist.Stats?.Level ?? StatTuning.MinLevel;
+                    if (cachedCombos == null || !ReferenceEquals(cachedDuelist, Duelist) || cachedDuelistLevel != level)
                     {
                         cachedDuelist = Duelist;
-                        cachedCombos = EnemyCatalog.AppendRecipes(EnemyCatalog.DuelistCombos(Weapon), DuelRules.Skills(Duelist.Class), DuelRules.SkillPower(Duelist.Class));
+                        cachedDuelistLevel = level;
+                        cachedCombos = EnemyCatalog.AppendRecipes(EnemyCatalog.DuelistCombos(Weapon), DuelRules.Skills(Duelist.Class), DuelRules.SkillPower(Duelist.Class), level: level);
                     }
                     return cachedCombos;
                 }
@@ -228,7 +243,8 @@ namespace AdventurersGuild.Core
                 return cachedCombos;
             }
         }
-        public float PreferredRange => Species == Species.Goblin ? EnemyCatalog.GoblinRange(Weapon) : Data.PreferredRange;
+        public float PreferredRange => Duelist is { Skilled: true, Class: AdventurerClass.Healer } ? HealerTuning.PreferredRange
+            : Species == Species.Goblin ? EnemyCatalog.GoblinRange(Weapon) : Data.PreferredRange;
 
         // Fixed experience: the species' base × (1 + the sum of its modifiers' bonuses), rounded (enemigos.md §6.2).
         public int Xp
@@ -246,7 +262,7 @@ namespace AdventurersGuild.Core
         public IEnumerable<Feature> Features()
         {
             yield return Species switch { Species.Slime => Feature.Slime, Species.Goblin => Feature.Goblin, Species.Wolf => Feature.Wolf, _ => Feature.Chief };
-            if (Element != Element.None) yield return (Feature)((int)Feature.Fire + (int)Element - 1);
+            if (Element is Element.Fire or Element.Ice or Element.Lightning or Element.Nature) yield return (Feature)((int)Feature.Fire + (int)Element - 1);
             if (Trait != EnemyTrait.None) yield return (Feature)((int)Feature.Agile + (int)Trait - 1);
             if (Trait2 != EnemyTrait.None) yield return (Feature)((int)Feature.Agile + (int)Trait2 - 1);
             if (Weapon != GoblinWeapon.None) yield return (Feature)((int)Feature.Club + (int)Weapon - 1);
@@ -348,15 +364,26 @@ namespace AdventurersGuild.Core
         // Builds an enemy combo from a player SkillRecipe, scaled to power (damage for 100 %).
         public static EnemyAttack[] FromRecipe(SkillRecipe r, float power, float reach = DuelBladeReach)
         {
+            // Base Damage uses the recipe's Damage %; BackBonus is stored separately and applied on behind hits via SkillRules.BackFactor.
             float damage = power * r.Sum(SkillEffectKind.Damage) / 100f;
+            float backBonus = r.Sum(SkillEffectKind.BackBonus);
             int steps = r.Shape is SkillShape.Shot or SkillShape.Melee or SkillShape.Area ? Math.Max(1, r.Hits)
                 : r.Shape == SkillShape.Ground && r.Hits > 1 && r.Interval > 0 ? r.Hits
                 : 1;
             bool push = r.Has(SkillEffectKind.Push);
             float pushPower = push ? r.Sum(SkillEffectKind.Push) : 0;
+            float forcedPush = r.Sum(SkillEffectKind.ForcedPush);
             float dash = r.Sum(SkillEffectKind.SelfDash);
+            float stun = r.Sum(SkillEffectKind.Stun);
+            float slow = r.Sum(SkillEffectKind.Slow);
+            float provoke = r.Sum(SkillEffectKind.Provoke);
+            float kiGain = r.Sum(SkillEffectKind.GainKi);
+            float drain = r.Sum(SkillEffectKind.Drain);
+            Status? inflicts = null;
+            foreach (var e in r.Effects) if (e.Kind == SkillEffectKind.Inflict) { inflicts = e.Status; break; }
             bool heavy = r.Shape == SkillShape.Melee && r.Motion == SkillMotion.Heavy;
             bool mana = r.Resource == SkillResource.Mana;
+            bool ki = r.Resource == SkillResource.Ki;
             Buff[] grants = null;
             int grantCount = 0;
             foreach (var e in r.Effects) if (e.Kind == SkillEffectKind.Grant) grantCount++;
@@ -366,7 +393,7 @@ namespace AdventurersGuild.Core
                 for (int j = 0, g = 0; j < r.Effects.Length; j++)
                     if (r.Effects[j].Kind == SkillEffectKind.Grant) grants[g++] = r.Effects[j].Buff;
             }
-            float stepReach = r.Shape == SkillShape.Melee && r.Range <= 0 ? reach : r.Range;
+            float stepReach = (r.Shape == SkillShape.Melee || (r.Shape == SkillShape.Self && dash > 0)) && r.Range <= 0 ? reach : r.Range;
             float radius = r.Shape == SkillShape.Area ? r.Range : r.Shape == SkillShape.Ground ? r.Radius : 0;
             bool selfBuff = r.Shape == SkillShape.Self && grants != null && damage <= 0;
             // shortcut: enemy shots ignore Homing, they are aimed at the foe; upgrade when enemy projectiles can curve.
@@ -383,28 +410,39 @@ namespace AdventurersGuild.Core
                     Active = ShamanTuning.CastActive,
                     Recovery = selfBuff ? DuelTuning.BuffRecovery : i == steps - 1 ? ShamanTuning.CastRecovery : ShamanTuning.StepRecovery,
                     Mana = i == 0 && mana ? r.Cost : 0,
-                    VigorCost = i == 0 && !mana ? r.Cost : 0,
+                    VigorCost = i == 0 && !mana && !ki ? r.Cost : 0,
+                    KiCost = i == 0 && ki ? r.Cost : 0,
+                    KiGain = kiGain,
                     Cooldown = i == 0 ? r.Cooldown : 0,
                     Heavy = heavy,
                     Arc = heavy ? HeavyArc.Overhead : HeavyArc.Thrust,
                     Ranged = r.Shape == SkillShape.Shot,
                     Knockback = push,
                     Power = pushPower,
+                    ForcedPush = forcedPush,
                     Dash = i == 0 ? dash : 0,
                     Grants = grants,
                     Arrows = r.Shape == SkillShape.Shot ? r.Arrows : 0,
                     Angle = r.Shape == SkillShape.Shot ? r.Angle : 0,
                     Radius = radius,
+                    Stun = stun,
+                    Slow = slow,
+                    Provoke = provoke,
+                    BackBonus = backBonus,
+                    Inflicts = inflicts,
+                    Drain = drain,
+                    LifeShare = i == 0 ? r.LifeShare : 0f,
                 };
             }
             return combo;
         }
 
-        public static EnemyAttack[][] AppendRecipes(EnemyAttack[][] baseCombos, SkillRecipe[] skills, float power, float reach = DuelBladeReach)
+        public static EnemyAttack[][] AppendRecipes(EnemyAttack[][] baseCombos, SkillRecipe[] skills, float power, float reach = DuelBladeReach, int level = int.MaxValue)
         {
-            var combos = new EnemyAttack[baseCombos.Length + skills.Length][];
+            var unlocked = level == int.MaxValue ? skills : SkillRules.UnlockedSkills(skills, level);
+            var combos = new EnemyAttack[baseCombos.Length + unlocked.Length][];
             Array.Copy(baseCombos, combos, baseCombos.Length);
-            for (int i = 0; i < skills.Length; i++) combos[baseCombos.Length + i] = FromRecipe(skills[i], power, reach);
+            for (int i = 0; i < unlocked.Length; i++) combos[baseCombos.Length + i] = FromRecipe(unlocked[i], power, reach);
             return combos;
         }
 

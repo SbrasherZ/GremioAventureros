@@ -23,13 +23,13 @@ namespace AdventurersGuild.Core.Tests
         static Weapon Greatsword => Find(WeaponFamily.Sword, w => w.Type == WeaponType.Greatsword);
         static EnemySpec Plain(Species s) => new EnemySpec { Species = s, Weapon = s == Species.Goblin ? GoblinWeapon.Club : GoblinWeapon.None };
 
+        // Changed from PowerCurve = 0.5 compression: weapon damage is now rolled directly in the combat range
+        // (docs/borradores/estadisticas_y_danio.md section 3.7), so PowerCurve = 1 and CombatRules.Power is the identity.
         [Test]
-        public void WeaponPowerIsCompressedAboveTheReference()
+        public void WeaponPowerIsTheIdentityAcrossTheDamageRange()
         {
-            Assert.AreEqual(10f, CombatRules.Power(10), 1e-4);
-            Assert.AreEqual(CombatTuning.ReferenceDamage, CombatRules.Power(CombatTuning.ReferenceDamage), 1e-4);
-            Assert.AreEqual(CombatTuning.ReferenceDamage * 2, CombatRules.Power(CombatTuning.ReferenceDamage * 4), 1e-3);
-            Assert.Less(CombatRules.Power(50), CombatRules.Power(100));
+            foreach (float x in new[] { 6f, 10f, CombatTuning.ReferenceDamage, 25f, CombatTuning.ReferenceDamage * 4, 60f, 100f })
+                Assert.AreEqual(x, CombatRules.Power(x), 1e-4, $"Power({x})");
         }
 
         [Test]
@@ -38,9 +38,10 @@ namespace AdventurersGuild.Core.Tests
             var dagger = WeaponProfile.Of(Dagger);
             Assert.AreEqual(DamageKind.Pierce, dagger.Kind);
             Assert.AreEqual(0.6f, dagger.Reach, 1e-4);
-            Assert.AreEqual(CombatTuning.MaxAttackSpeed, dagger.Speed, 1e-4, "a dagger's 1.5 is over the cap");
+            // Changed with the speed caps (0.4 to 1.8): no weapon type is clipped any more, so each keeps its own pace.
+            Assert.AreEqual(1.5f, dagger.Speed, 1e-4, "a dagger keeps its 1.5");
             var heavy = WeaponProfile.Of(Find(WeaponFamily.Crossbow, w => w.Type == WeaponType.HeavyCrossbow));
-            Assert.AreEqual(CombatTuning.MinAttackSpeed, heavy.Speed, 1e-4);
+            Assert.AreEqual(0.45f, heavy.Speed, 1e-4, "a heavy crossbow keeps its 0.45, slower than the crossbow's 0.6");
             Assert.IsTrue(heavy.Ranged);
             var sword = Sword;
             Assert.AreEqual(CombatRules.Power(sword.Damage), WeaponProfile.Of(sword).Damage, 1e-4);
@@ -953,6 +954,30 @@ namespace AdventurersGuild.Core.Tests
         {
             Assert.AreEqual(ShoveResult.Held, CombatRules.Shove(10, 2, 0, 45, 10));
             Assert.AreEqual(ShoveResult.Stagger, CombatRules.Shove(10, 2, 0, 45, 10, true));
+        }
+
+        [Test]
+        public void WeaponProfileAppliesTypeDamageFactor()
+        {
+            var dagger = Dagger;
+            var greatsword = Greatsword;
+            Assert.AreEqual(CombatRules.Power(dagger.Damage) * dagger.Traits.DamageFactor, WeaponProfile.Of(dagger).Damage, 1e-4f);
+            Assert.AreEqual(CombatRules.Power(greatsword.Damage) * greatsword.Traits.DamageFactor, WeaponProfile.Of(greatsword).Damage, 1e-4f);
+            Assert.Less(WeaponProfile.Of(dagger).Damage, CombatRules.Power(dagger.Damage));
+            Assert.Greater(WeaponProfile.Of(greatsword).Damage, CombatRules.Power(greatsword.Damage));
+        }
+
+        [Test]
+        public void LoadoutDefaultsToTierZeroAndHigherArmourTierReducesMorePhysicalDamage()
+        {
+            var defaultPlate = new Loadout(Sword, Shield);
+            Assert.AreEqual(0, defaultPlate.ArmourTier);
+            Assert.AreEqual(Armour.Plate, defaultPlate.Armour);
+            var tierThreePlate = new Loadout(Sword, Shield, Armour.Plate, armourTier: 3);
+            Assert.AreEqual(3, tierThreePlate.ArmourTier);
+            Assert.Greater(tierThreePlate.DefenceReduction(false), defaultPlate.DefenceReduction(false));
+            Assert.AreEqual(DefenceTuning.MaxTier, new Loadout(Sword, Shield, armourTier: 99).ArmourTier);
+            Assert.AreEqual(0, new Loadout(Sword, Shield, armourTier: -2).ArmourTier);
         }
     }
 }

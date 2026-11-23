@@ -15,17 +15,24 @@ namespace AdventurersGuild.Core.Tests
             var marksman = new Adventurer("Mira", Rank.E) { Class = AdventurerClass.Marksman };
             var sorcerer = new Adventurer("Kaede", Rank.F) { Class = AdventurerClass.Sorcerer };
             var knight = new Adventurer("Bram", Rank.F) { Class = AdventurerClass.Knight };
+            var thief = new Adventurer("Lia", Rank.F) { Class = AdventurerClass.Thief };
+            var healer = new Adventurer("Sera", Rank.F) { Class = AdventurerClass.Healer };
+            var brawler = new Adventurer("Tor", Rank.F) { Class = AdventurerClass.Brawler };
+            var warlock = new Adventurer("Mal", Rank.F) { Class = AdventurerClass.Warlock };
             var viewer = new Adventurer("Pepe", Rank.F) { Class = AdventurerClass.Warrior, ViewerId = "u1" };
             var tooHigh = new Adventurer("Dorian", Rank.D) { Class = AdventurerClass.Warrior };
             var tooLow = new Adventurer("Novato", Rank.F) { Class = AdventurerClass.Warrior };
             var higherMission = new Mission("Mazmorra D", Rank.D, true, 1200);
 
             Assert.IsTrue(OutingRules.CanJoin(warrior, m, g));
+            Assert.IsTrue(OutingRules.CanJoin(knight, m, g));
+            Assert.IsTrue(OutingRules.CanJoin(brawler, m, g));
+            Assert.IsTrue(OutingRules.CanJoin(thief, m, g));
             Assert.IsTrue(OutingRules.CanJoin(marksman, m, g));
             Assert.IsTrue(OutingRules.CanJoin(sorcerer, m, g));
-
-            Assert.IsFalse(OutingRules.CanJoin(knight, m, g));
-            Assert.AreEqual(OutingBlock.UnskilledClass, OutingRules.BlockReason(knight, m, g));
+            Assert.IsTrue(OutingRules.CanJoin(warlock, m, g));
+            Assert.IsTrue(OutingRules.CanJoin(healer, m, g));
+            Assert.AreEqual(Enum.GetValues(typeof(AdventurerClass)).Length, DuelRules.SkilledClasses.Length, "all eight base classes are now skilled");
 
             Assert.IsFalse(OutingRules.CanJoin(viewer, m, g));
             Assert.AreEqual(OutingBlock.Viewer, OutingRules.BlockReason(viewer, m, g));
@@ -263,6 +270,22 @@ namespace AdventurersGuild.Core.Tests
             var withCore = new OutingHaul { HasCore = true };
             Assert.IsTrue(withCore.HasCore);
             Assert.IsFalse(withCore.IsEmpty);
+        }
+
+        [Test]
+        public void CompanionCombosOnlyIncludeSkillsUnlockedAtCompanionLevel()
+        {
+            var basicCount = EnemyCatalog.DuelistCombos(GoblinWeapon.Club).Length;
+            foreach (int level in new[] { 1, 8, 30 })
+            {
+                var adv = new Adventurer("Aldric", Rank.F) { Class = AdventurerClass.Warrior, Level = level };
+                var comp = OutingRules.Companion(adv);
+                var spec = new EnemySpec { Species = Species.Goblin, Weapon = DuelRules.Style(comp), Duelist = comp, Seed = 1 };
+                var expected = SkillRules.UnlockedSkills(SkillCatalog.Warrior, level);
+                Assert.AreEqual(basicCount + expected.Length, spec.Combos.Length, $"level {level}");
+                for (int i = 0; i < expected.Length; i++)
+                    Assert.AreSame(expected[i], spec.Combos[basicCount + i][0].Recipe, $"level {level} slot {i}");
+            }
         }
     }
 }

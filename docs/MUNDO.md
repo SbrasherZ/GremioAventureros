@@ -231,7 +231,9 @@ Todo ser tiene maná, como la Fuerza: lo rodea todo y pocos pueden manifestarlo.
 | Lunar | Legendario | A | Maestro | Mena pálida que brilla a la luz de la luna, solo en las montañas de Marhold; dura como el acero y ligera |
 | Adamantita | Mítico | S | Gran maestro | La más fuerte; solo en mazmorras S y en el Corazón de la Sima |
 
-Un arma puede tener la rareza mínima de su metal o una superior, nunca una inferior.
+(Reemplazado por la corrección de abajo: cada metal tiene una sola rareza.)
+
+**Corrección del autor (2026-11-22)**: no hay **armas** de bronce (sería demasiado Minecraft); el bronce queda para armaduras. Las armas son de hierro, acero, mitril, oricalco, lunar y adamantita. **Cada metal tiene una sola rareza**, que es la de su fila (no existe un acero legendario ni un oricalco común): la rareza del arma es su metal. Lo que varía entre dos armas del mismo metal es el daño dentro de su rango, y sus efectos mágicos, gemas y pasivas; el hierro no puede ser mágico, solo el acero hacia arriba (`borradores/estadisticas_y_danio.md`).
 
 - **Estaño y carbón** son recursos para las aleaciones, no materiales de armas. Tampoco el cobre.
 - **El oro no es material de pelea**: lo que se hace con oro es de noble y vale por ser de oro. Se usa en joyería y decoración.

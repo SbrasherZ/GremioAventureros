@@ -59,7 +59,9 @@ Ejemplo: `Cono 3 m 120° · recta · físico · daño 90 % + Sangrado · 15 vigo
 
 ## 2. Las 40 habilidades
 
-Las cinco de cada clase se desbloquean en los niveles **1, 5, 10, 18 y 26** (las dos primeras en F, que va del 1 al 15; las tres últimas en E). El mismo calendario para todas facilita comparar y equilibrar. Todas caben a la vez en la barra (5 ranuras más el ataque básico).
+**Actualización 2026-11-22 (autor): las cinco de cada clase se desbloquean solas en los niveles 1, 4, 8, 12 y 15** (la quinta con el ascenso a E). Los niveles «Nv» de las tablas de abajo (1, 5, 10, 18, 26) son del calendario viejo: mandan los nuevos; el orden de las cinco no cambia. Las tablas del Tirador y el Hechicero (§2.5 y §2.6) están además superadas por `DECISIONES.md` y `Core/Skills.cs`. Todas caben a la vez en la barra (5 ranuras más el ataque básico). Detalle de las dos clases nuevas (Caballero y Ladrón): `borradores/habilidades_faltantes.md`.
+
+(Texto anterior: se desbloqueaban en los niveles 1, 5, 10, 18 y 26, las dos primeras en F y las tres últimas en E.)
 
 Abreviaturas de estadísticas: FUE, DES, INT, SAB, CON, CAR, SUE.
 En la columna Animación, **M** = clip del moveset básico que ya existe para el combate (básico, pesado cargado, esquive, parry, bloqueo); **N** = clip nuevo.
@@ -244,6 +246,7 @@ DISENO.md no fija cuántos son. Supuesto provisional: cada estadística empieza 
 - Cada clase tiene **6 numéricas y 2 reglas**: comprar todo cuesta 6 × 9 + 2 × 5 = **64 puntos**. Con 30 se cubre **menos de la mitad (47 %)**.
 - Cuenta que obliga a elegir: con 30 puntos se pueden llevar al máximo **tres** pasivas numéricas (27) y queda 3; o **dos** al máximo + una regla + una a rango 4 + una a rango 1 (9 + 9 + 5 + 6 + 1 = 30). Nunca más de tres al máximo.
 - Los rangos bajos son baratos a propósito: tocar una pasiva a rango 1 o 2 es fácil; la especialización profunda es lo caro.
+- **Pasivas y vías (2026-11-22)**: al elegir vía y especialización las pasivas base **se transforman** (conservan rango, cambian de forma), con una variante útil en cada camino; reajuste gratis aparte. Detalle en `DECISIONES.md`.
 - **Después del 30**: se sigue ganando 1 por nivel; las vías traen sus propias pasivas y los topes pueden subir a 7 rangos. Queda para el diseño de vías.
 
 ### 4.4 Pasivas por clase
@@ -314,6 +317,8 @@ En cada tabla, los valores van del rango 1 al 5. **(R)** = regla.
 | Posición | **Paso Firme** | Mientras tensas te mueves +10 / 20 / 30 / 40 / 50 % más rápido (base: a la mitad) | Tirador Móvil |
 | Posición | **Pie Atento** | Tras Repliegue o un esquive, el siguiente disparo hace +10 / 20 / 30 / 40 / 50 % | Repliegue, Tirador Móvil |
 | Posición | **Tirador Móvil** (R) | Puedes disparar el básico durante la segunda mitad del esquive. A cambio, los pesados hacen −15 % | Paso Firme, Pie Atento |
+
+**Tirador, lo construido (2026-11-23; la tabla de arriba es la propuesta vieja, los números de las 8 mandan en `DECISIONES.md` y `Core/Passives.cs`)**: ocho numéricas de cinco rangos y ninguna de regla. Precisión: Distancia Justa (+3 a +15 % daño a más de 15 m) y **Vuelo Veloz** (+6 a +30 % velocidad de flechas y virotes). Cadencia: Mano Rápida (+8 a +40 % velocidad de la sobretensión), Carcaj Ligero (+3 a +15 % velocidad de ataque con arco o ballesta) y **Tanda Corta** (−5 a −25 % enfriamiento de habilidades que sueltan varias flechas). Posición: Paso Firme (+10 a +50 % velocidad al tensar), Pie Atento (+10 a +50 % daño de la siguiente flecha tras un paso o desplazamiento) y **Salto Largo** (+0,3 a +1,5 m al paso rápido y a los desplazamientos de habilidad). Punto Débil, Disparo Disuasorio y Tirador Móvil quedan fuera de la base (críticos y zonas débiles, para las vías). Las builds de ejemplo de abajo son de la propuesta vieja: la del Hostigador hoy sería Paso Firme 5 (9), Pie Atento 5 (9), Salto Largo 4 (6), Vuelo Veloz 3 (4), Carcaj Ligero 2 (2).
 
 #### Hechicero — 3 direcciones: Ruina (fuego, daño), Dominio (control), Flujo (preparación y maná)
 
