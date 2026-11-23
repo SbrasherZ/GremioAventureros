@@ -30,6 +30,7 @@ sys.path.insert(0, PLUGIN)
 import bpy  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 from mathutils.bvhtree import BVHTree  # noqa: E402
+from mathutils.kdtree import KDTree  # noqa: E402
 
 import armadura_pesada as ap  # noqa: E402
 import femenina_faldas_largas as fll  # noqa: E402
@@ -40,6 +41,7 @@ import personajes_galeria as pg  # noqa: E402
 FPS, CYCLE = 30, 30             # one stride per second (two steps), frame CYCLE + 1 repeats frame 1
 ST = 18                         # stance frames (60 %); swing = CYCLE - ST
 ACTION = "AN_humano_f_Walk"
+LABEL = "normal"                # style name on the video tiles
 OUT = os.path.join(ap.OUT, "..", "Animaciones", "ik")
 GAL = os.path.join(pg.GAL, "..", "animacion")
 OLD_VIDEO = os.path.join(ap.OUT, "..", "Animaciones", "_video")   # frames of the first try, for the comparison
@@ -51,6 +53,7 @@ NARROW = 0.85                   # feet closer to the midline than standing (femi
 STRIKE, STRIKE_U = 6.0, 0.12    # lands this much toe-up on the heel tip, flat after this part of the stance
 HEELOFF_U, TOEOFF = 0.55, 16.0  # heel starts rising here, reaches this pitch at toe-off (toes stay flat)
 CLEAR = 0.075                   # extra ankle lift in the swing
+SWING_OUT = 0.0                 # the swinging foot goes this much out around the standing one (m, mid-swing)
 TOES_RELAX = 0.4                # part of the swing the toes take to come back in line with the foot
 KNEE_MIN = 5.0                  # the stance knee never locks straight: the hip height is set from this reach
 # Pelvis and upper body
@@ -197,7 +200,9 @@ def leg_plan(sd, f):
     (a1, t1), (a0, t0) = stance(sd, 1.0), stance(sd, 0.0)
     (da1, dt1), (da0, dt0) = stance_rate(sd, 1.0), stance_rate(sd, 0.0)
     g = sw / ST                                   # d/du -> d/ds
-    a = herm(a1, a0, da1 * g, da0 * g, s) + Vector((0, 0, CLEAR * math.sin(math.pi * s ** 0.8) ** 2))
+    a = herm(a1, a0, da1 * g, da0 * g, s) + Vector((
+        math.copysign(SWING_OUT, REF[sd]["ankle"].x) * math.sin(math.pi * s) ** 2, 0,
+        CLEAR * math.sin(math.pi * s ** 0.8) ** 2))
     th = herm(t1, t0, dt1 * g, dt0 * g, s)
     r = s / TOES_RELAX
     psi = herm(-t1, 0.0, -dt1 * g * TOES_RELAX, 0.0, r) if r < 1.0 else 0.0
@@ -212,7 +217,10 @@ def pelvis_plan(f):
     """Yaw (deg about Z), roll (deg about Y), sway (m) at frame f. Left lands at frame 1."""
     p = phase(f)
     mid = math.cos(p - 0.6 * math.pi)          # +1 at left mid-stance, -1 at right mid-stance
-    return -YAW * math.cos(p), -ROLL * mid, SWAY * mid
+    # the swing-side hip drops right as the weight lands (loading, ~13 % of the stride), not at mid-stance: peaking
+    # at frame 10 it trailed the legs by 5-6 frames (author 2026-11-23: "legs fast, body slow")
+    drop = math.cos(p - 0.27 * math.pi)
+    return -YAW * math.cos(p), -ROLL * drop, SWAY * mid
 
 
 def pelvis_matrix(f, dz):
@@ -558,7 +566,7 @@ def video(rig, skirt, sims, cycles=3):
             for use_sim in (False, True):
                 skirt.hide_render, st.hide_render = use_sim, not use_sim
                 path = os.path.join(tiles, "t_%s_%d.png" % (lab.replace("/", ""), use_sim))
-                ap.tile(rig, rz, "IK, " + ("tela simulada" if use_sim else "tela sobre huesos"), path, 0.95, 2.0)
+                ap.tile(rig, rz, LABEL + ", " + ("tela simulada" if use_sim else "tela sobre huesos"), path, 0.95, 2.0)
                 row.append(path)
             rows.append(row)
         pg.stitch(rows, os.path.join(tiles, "f%04d.png" % (n + 1)))
@@ -602,8 +610,97 @@ def export_clip(rig):
           "actions", [(a.name, tuple(a.frame_range)) for a in bpy.data.actions])
 
 
+LEG_BONES = ("UpperLeg", "LowerLeg", "Foot", "Toes")
+LEG_CHECK_Z = 0.68              # rest height below which the legs are compared (thighs touch higher up anyway)
+
+
+def leg_gap(rig, objs, bases):
+    """Closest approach between the left and the right leg below the knee cops (skin, knee cops, greaves and
+    boots; vertex to vertex, so a few mm of mesh spacing) per frame (m)."""
+    sides = []
+    for o in objs:
+        gi = {g.index: g.name for g in o.vertex_groups}
+        lst = {"Left": [], "Right": []}
+        for v in o.data.vertices:
+            if v.co.z > LEG_CHECK_Z:
+                continue
+            for sd in lst:
+                if sum(g.weight for g in v.groups if gi[g.group].startswith(sd)
+                       and gi[g.group][len(sd):] in LEG_BONES) > 0.5:
+                    lst[sd].append(v.index)
+        sides.append((o, lst))
+    gaps, where = [], []
+    for f in range(1, CYCLE + 1):
+        set_bases(rig, bases[f - 1])
+        dg = bpy.context.evaluated_depsgraph_get()
+        pts = {"Left": [], "Right": []}
+        for o, lst in sides:
+            ev = o.evaluated_get(dg)
+            me = ev.to_mesh()
+            for sd in pts:
+                pts[sd] += [o.matrix_world @ me.vertices[i].co for i in lst[sd]]
+            ev.to_mesh_clear()
+        kd = KDTree(len(pts["Right"]))
+        for i, p in enumerate(pts["Right"]):
+            kd.insert(p, i)
+        kd.balance()
+        d, p = min((kd.find(p)[2], p) for p in pts["Left"])
+        gaps.append(d)
+        where.append(p)
+    i = min(range(CYCLE), key=lambda k: gaps[k])
+    print("legs: closest %.1f mm at frame %d (height %.2f m); per frame:" % (gaps[i] * 1000, i + 1, where[i].z),
+          " ".join("%d:%.0f" % (k + 1, g * 1000) for k, g in enumerate(gaps)))
+    return gaps, where
+
+
+LEG_GAP = 0.008                 # the passing legs keep this far apart (vertex to vertex; author's walk rubbed greaves)
+
+
+def clear_legs(rig, objs, bases, rounds=6):
+    """Widen the swinging foot's way around the standing leg (SWING_OUT) until the legs keep LEG_GAP at the
+    pass. A touch at height z needs more at the ankle the higher it is (the knee moves less than the foot)."""
+    global SWING_OUT
+    for r in range(rounds + 1):
+        gaps, where = leg_gap(rig, objs, bases)
+        if r == rounds or min(gaps) >= LEG_GAP:
+            print("legs: swing goes out %.1f cm" % (SWING_OUT * 100))
+            return bases
+        add = 0.0
+        for f in range(1, CYCLE + 1):
+            if gaps[f - 1] >= LEG_GAP:
+                continue
+            for sd, off in SIDES:
+                k = (f - 1 - off) % CYCLE
+                if k > ST:
+                    s = math.sin(math.pi * (k - ST) / (CYCLE - ST)) ** 2
+                    hip = REF[sd]["hip"].z
+                    lever = max(0.3, min(1.0, (hip - where[f - 1].z) / (hip - REF[sd]["ankle"].z)))
+                    add = max(add, (LEG_GAP - gaps[f - 1]) / lever / max(s, 0.3))
+        SWING_OUT += add
+        bases = plan_bases(rig)
+    return bases
+
+
+# Walk styles: values that replace the module's numbers (default = the plain walk above). "femenina" (author
+# 2026-11-23, to see how much it changes): feet closer to the line (not on it: greave hem and boot each stand
+# ~5 cm in from the ankle, at 0.55 the swing foot had to go 5 cm out) with the swinging foot going around the standing
+# one, shorter and lower step, more hip drop and sway, quieter shoulders, smaller arm swing kept closer, more
+# elbow and a looser wrist, palms turned further back.
+STYLES = dict(
+    femenina=dict(TRAVEL=0.46, AHEAD=0.21, NARROW=0.72, SWING_OUT=0.02, CLEAR=0.06, STRIKE=4.0, TOEOFF=14.0,
+                  YAW=7.0, ROLL=7.0, SWAY=0.03, CHEST=4.0, ROLL_SPINE=0.9, SHOULDER=2.0,
+                  ARM=10.0, ARC_IN=6.0, ELBOW=20.0, ELBOW_SWING=14.0, HAND_LAG=1.1, PALM_BACK=15.0, WRIST_FLEX=16.0,
+                  ACTION="AN_humano_f_WalkFem", LABEL="femenina", OUT=os.path.join(ap.OUT, "..", "Animaciones", "ik_femenina"),
+                  OLD_VIDEO=os.path.join(ap.OUT, "..", "Animaciones", "ik", "_video")),
+)
+
+
 def main(args):
     seed = next((int(a) for a in args if a.isdigit()), 3)
+    style = next((a for a in args if a in STYLES), None)
+    if style:
+        globals().update(STYLES[style])
+        print("style:", style)
     os.makedirs(OUT, exist_ok=True)
     bpy.ops.wm.open_mainfile(filepath=os.path.join(ap.OUT, "falda_larga_v%d.blend" % seed))
     ob = bpy.data.objects
@@ -617,7 +714,8 @@ def main(args):
         pb.rotation_mode = "QUATERNION"
     fl.heel_lift(body, rig)
     capture(rig, boot)
-    bases = clear_hands(rig, body, skirt, plan_bases(rig))
+    legs = [body, boot] + [o for o in ob if o.type == "MESH" and o.name.startswith("rodilleras")]
+    bases = clear_hands(rig, body, skirt, clear_legs(rig, legs, plan_bases(rig)))
     report(rig, boot, bases)
     sims = sim_skirt(body, rig, skirt, bases) if "nosim" not in args else None
     if sims:                                              # the simulated skirt moves on its own: report only
