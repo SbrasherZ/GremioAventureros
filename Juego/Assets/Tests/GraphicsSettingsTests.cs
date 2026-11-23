@@ -46,6 +46,8 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(GameSettings.MsaaOff, low.MsaaSamples);
             Assert.AreEqual(8f, low.HairPhysicsDistance);
             Assert.IsFalse(low.ArmourCloth);
+            Assert.IsFalse(low.HairShine);
+            Assert.AreEqual(SkinQuality.Simple, low.Skin);
             Assert.AreEqual(40f, low.FigureDistance);
 
             // Medium preset
@@ -58,6 +60,8 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsFalse(medium.VignetteAndColorGrading);
             Assert.AreEqual(GameSettings.Msaa2x, medium.MsaaSamples);
             Assert.IsTrue(medium.ArmourCloth);
+            Assert.IsTrue(medium.HairShine);
+            Assert.AreEqual(SkinQuality.Smooth, medium.Skin);
             Assert.AreEqual(80f, medium.FigureDistance);
 
             // High preset
@@ -71,6 +75,8 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsTrue(high.VignetteAndColorGrading);
             Assert.AreEqual(GameSettings.Msaa4x, high.MsaaSamples);
             Assert.IsTrue(high.ArmourCloth);
+            Assert.IsTrue(high.HairShine);
+            Assert.AreEqual(SkinQuality.Detailed, high.Skin);
             Assert.AreEqual(120f, high.FigureDistance);
         }
 
@@ -92,7 +98,9 @@ namespace AdventurersGuild.Core.Tests
                 GameSettings.HighPreset.MsaaSamples,
                 GameSettings.HighPreset.FigureDistance,
                 GameSettings.HighPreset.HairPhysicsDistance,
-                GameSettings.HighPreset.ArmourCloth);
+                GameSettings.HighPreset.ArmourCloth,
+                GameSettings.HighPreset.HairShine,
+                GameSettings.HighPreset.Skin);
 
             Assert.AreEqual(GraphicsLevel.Custom, GameSettings.MatchPreset(tweaked));
         }

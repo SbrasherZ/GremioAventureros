@@ -23,6 +23,8 @@ public static class GraphicsApplier
     const float ColorGradingContrast = 6f;
     const float ColorGradingSaturation = 8f;
 
+    public static readonly int HairShineOffId = Shader.PropertyToID("_GremioHairShineOff");
+    public static readonly int SkinQualityId = Shader.PropertyToID("_GremioSkinQuality");
     static int savedInitialQualityLevel = -1;
     static int runtimeAssetQualityLevel = -1;
     static bool missingQualityLevelLogged;
@@ -139,6 +141,10 @@ public static class GraphicsApplier
 
         ApplyPostProcessingVolume();
         ApplyCameraFov();
+        // the shader reads 0 as on, so batch runs and scenes that never apply settings keep the High look
+        Shader.SetGlobalFloat(HairShineOffId, GameSettings.HairShine ? 0f : 1f);
+        // the shader reads the raw level minus one so an unset global (0) also falls back to the Detailed look
+        Shader.SetGlobalFloat(SkinQualityId, (int)GameSettings.Skin - 2);
         RefreshSceneDetails();
     }
 

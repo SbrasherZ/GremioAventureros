@@ -26,6 +26,13 @@ public enum PointLightShadowMode
     AllNear = 2,
 }
 
+public enum SkinQuality
+{
+    Simple = 0,   // Low: grey two-tone shade, sun and sky only
+    Smooth = 1,   // Medium: warm shade, brightness cap, torches and lamps, blotchy redness
+    Detailed = 2, // High: soft edge, warm terminator, rim light, outline, pores, sheen and freckles up close
+}
+
 public enum SsaoQuality
 {
     Off = 0,
@@ -46,6 +53,8 @@ public readonly struct GraphicsPreset : IEquatable<GraphicsPreset>
     public readonly float FigureDistance;
     public readonly float HairPhysicsDistance;
     public readonly bool ArmourCloth;
+    public readonly bool HairShine;
+    public readonly SkinQuality Skin;
 
     public GraphicsPreset(
         SunShadowQuality sunShadow,
@@ -58,7 +67,9 @@ public readonly struct GraphicsPreset : IEquatable<GraphicsPreset>
         int msaaSamples,
         float figureDistance,
         float hairPhysicsDistance,
-        bool armourCloth)
+        bool armourCloth,
+        bool hairShine,
+        SkinQuality skin)
     {
         SunShadow = sunShadow;
         ShadowDistance = shadowDistance;
@@ -71,6 +82,8 @@ public readonly struct GraphicsPreset : IEquatable<GraphicsPreset>
         FigureDistance = figureDistance;
         HairPhysicsDistance = hairPhysicsDistance;
         ArmourCloth = armourCloth;
+        HairShine = hairShine;
+        Skin = skin;
     }
 
     public bool Equals(GraphicsPreset other) =>
@@ -84,7 +97,9 @@ public readonly struct GraphicsPreset : IEquatable<GraphicsPreset>
         && MsaaSamples == other.MsaaSamples
         && Mathf.Approximately(FigureDistance, other.FigureDistance)
         && Mathf.Approximately(HairPhysicsDistance, other.HairPhysicsDistance)
-        && ArmourCloth == other.ArmourCloth;
+        && ArmourCloth == other.ArmourCloth
+        && HairShine == other.HairShine
+        && Skin == other.Skin;
 
     public override bool Equals(object obj) => obj is GraphicsPreset other && Equals(other);
 
@@ -102,6 +117,8 @@ public readonly struct GraphicsPreset : IEquatable<GraphicsPreset>
         hash.Add(Mathf.RoundToInt(FigureDistance));
         hash.Add(Mathf.RoundToInt(HairPhysicsDistance));
         hash.Add(ArmourCloth);
+        hash.Add(HairShine);
+        hash.Add(Skin);
         return hash.ToHashCode();
     }
 
@@ -148,6 +165,8 @@ public static class GameSettings
     public const string FigureDistanceKey = "gremio.graficos.distancia_figuras";
     public const string HairDistanceKey = "gremio.graficos.distancia_pelo";
     public const string ArmourClothKey = "gremio.graficos.tela_armadura";
+    public const string HairShineKey = "gremio.graficos.brillo_pelo";
+    public const string SkinKey = "gremio.graficos.piel";
 
     public const string ScreenModeKey = "gremio.pantalla.modo";
     public const string ScreenWidthKey = "gremio.pantalla.ancho";
@@ -234,7 +253,9 @@ public static class GameSettings
         msaaSamples: MsaaOff,
         figureDistance: FigureDistanceLow,
         hairPhysicsDistance: HairDistanceLow,
-        armourCloth: false);
+        armourCloth: false,
+        hairShine: false,
+        skin: SkinQuality.Simple);
 
     public static readonly GraphicsPreset MediumPreset = new GraphicsPreset(
         sunShadow: SunShadowQuality.Medium,
@@ -247,7 +268,9 @@ public static class GameSettings
         msaaSamples: Msaa2x,
         figureDistance: FigureDistanceMedium,
         hairPhysicsDistance: HairDistanceMedium,
-        armourCloth: true);
+        armourCloth: true,
+        hairShine: true,
+        skin: SkinQuality.Smooth);
 
     public static readonly GraphicsPreset HighPreset = new GraphicsPreset(
         sunShadow: SunShadowQuality.High,
@@ -260,7 +283,9 @@ public static class GameSettings
         msaaSamples: Msaa4x,
         figureDistance: FigureDistanceHigh,
         hairPhysicsDistance: HairDistanceHigh,
-        armourCloth: true);
+        armourCloth: true,
+        hairShine: true,
+        skin: SkinQuality.Detailed);
 
     /// <summary>
     /// Raised after graphics or screen settings are applied outside batch mode.
@@ -630,6 +655,34 @@ public static class GameSettings
         }
     }
 
+    public static bool HairShine
+    {
+        get => PlayerPrefs.GetInt(HairShineKey, ActiveFallbackPreset.HairShine ? 1 : 0) != 0;
+        set
+        {
+            if (PlayerPrefs.HasKey(HairShineKey) && HairShine == value) return;
+            EnsureDetailKeysSeeded();
+            PlayerPrefs.SetInt(HairShineKey, value ? 1 : 0);
+            CommitIndividualChange();
+        }
+    }
+
+    public static SkinQuality Skin
+    {
+        get => (SkinQuality)Mathf.Clamp(
+            PlayerPrefs.GetInt(SkinKey, (int)ActiveFallbackPreset.Skin),
+            (int)SkinQuality.Simple,
+            (int)SkinQuality.Detailed);
+        set
+        {
+            SkinQuality clamped = (SkinQuality)Mathf.Clamp((int)value, (int)SkinQuality.Simple, (int)SkinQuality.Detailed);
+            if (PlayerPrefs.HasKey(SkinKey) && Skin == clamped) return;
+            EnsureDetailKeysSeeded();
+            PlayerPrefs.SetInt(SkinKey, (int)clamped);
+            CommitIndividualChange();
+        }
+    }
+
     public static FullScreenMode DisplayMode
     {
         get
@@ -730,7 +783,9 @@ public static class GameSettings
         MsaaSamples,
         FigureDistance,
         HairPhysicsDistance,
-        ArmourCloth);
+        ArmourCloth,
+        HairShine,
+        Skin);
 
     /// <summary>
     /// Selects a built-in preset (Low, Medium or High), persists all its individual values and applies them live.
@@ -805,6 +860,8 @@ public static class GameSettings
         PlayerPrefs.SetFloat(FigureDistanceKey, preset.FigureDistance);
         PlayerPrefs.SetFloat(HairDistanceKey, preset.HairPhysicsDistance);
         PlayerPrefs.SetInt(ArmourClothKey, preset.ArmourCloth ? 1 : 0);
+        PlayerPrefs.SetInt(HairShineKey, preset.HairShine ? 1 : 0);
+        PlayerPrefs.SetInt(SkinKey, (int)preset.Skin);
     }
 
     static void CommitIndividualChange()

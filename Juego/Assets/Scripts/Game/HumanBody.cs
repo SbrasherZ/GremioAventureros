@@ -109,6 +109,13 @@ public sealed class HumanBody : MonoBehaviour
     static readonly int TintId = Shader.PropertyToID("_Tint");
     static readonly int CutoffId = Shader.PropertyToID("_Cutoff");
     static readonly int CullId = Shader.PropertyToID("_Cull");
+    static readonly int HairShineId = Shader.PropertyToID("_HairShine");
+    static readonly int SkinPartId = Shader.PropertyToID("_SkinPart");
+    static readonly int FrecklesId = Shader.PropertyToID("_Freckles");
+    const string OutlinePass = "SRPDefaultUnlit";
+    const float SkinPartBody = 1f;
+    const float SkinPartFace = 2f;
+    const float FreckleChance = 0.3f;
     static readonly int SrcBlendId = Shader.PropertyToID("_SrcBlend");
     static readonly int DstBlendId = Shader.PropertyToID("_DstBlend");
     static readonly int ZWriteId = Shader.PropertyToID("_ZWrite");
@@ -246,6 +253,7 @@ public sealed class HumanBody : MonoBehaviour
                 if (tex != null) mat.SetTexture(BaseMapId, tex);
                 mat.SetColor(TintId, Color.white);
                 ConfigureMaterialPass(mat, matName);
+                mat.SetShaderPassEnabled(OutlinePass, false); // the skin instances turn it back on
                 baseMats[i] = mat;
             }
             SharedBaseMaterials[Female] = baseMats;
@@ -265,7 +273,12 @@ public sealed class HumanBody : MonoBehaviour
                 var inst = new Material(baseMat) { name = $"{baseMat.name}_Inst" };
                 ownedMaterials.Add(inst);
                 assigned[i] = inst;
-                if (slot == TintSlot.Skin) skinMaterials.Add(inst);
+                if (slot == TintSlot.Skin)
+                {
+                    inst.SetFloat(SkinPartId, Contains(baseMat.name, "Face_00") ? SkinPartFace : SkinPartBody);
+                    inst.SetShaderPassEnabled(OutlinePass, true);
+                    skinMaterials.Add(inst);
+                }
                 else if (slot == TintSlot.Hair) hairMaterials.Add(inst);
                 else if (slot == TintSlot.Eyes) eyeMaterials.Add(inst);
             }
@@ -420,8 +433,13 @@ public sealed class HumanBody : MonoBehaviour
             Mathf.Clamp(skin.g / BaseSkinTone.g, 0f, 1.2f),
             Mathf.Clamp(skin.b / BaseSkinTone.b, 0f, 1.2f),
             1f);
+        // freckles for some faces, fixed by the colours so the same look always gets the same face
+        float freckleRoll = Mathf.Repeat(Mathf.Sin(hair.r * 12.9898f + skin.g * 78.233f + eyes.b * 37.719f) * 43758.5453f, 1f);
         for (int i = 0; i < skinMaterials.Count; i++)
+        {
             skinMaterials[i].SetColor(TintId, skinTint);
+            skinMaterials[i].SetFloat(FrecklesId, freckleRoll < FreckleChance ? 1f : 0f);
+        }
         hairTint = new Color(hair.r, hair.g, hair.b, 1f);
         for (int i = 0; i < hairMaterials.Count; i++)
             hairMaterials[i].SetColor(TintId, hairTint);
@@ -513,6 +531,7 @@ public sealed class HumanBody : MonoBehaviour
         var smr = InstantiateAndRebind(path, "hair", hairBoneRoots);
         if (smr == null) return null;
         AssignCutoutToonMaterials(smr, string.Format(HairTexturePathFormat, style), hairTint, hairMaterials);
+        foreach (var mat in smr.sharedMaterials) mat.SetFloat(HairShineId, 1f); // angel ring on Medium and High, not on accessories
         AttachHairSpring(smr, style);
         ApplyHairZoneScales(smr);
         return smr;
@@ -637,6 +656,7 @@ public sealed class HumanBody : MonoBehaviour
         {
             string matName = mats[i] != null ? mats[i].name : "HAIR";
             var mat = new Material(shader) { name = $"{matName}_Toon" };
+            mat.SetShaderPassEnabled(OutlinePass, false);
             // Blender names each texture after the first material that uses it.
             // shortcut: a material sharing another's texture takes the first one; match by UV image if a style shows the wrong strands.
             Texture tex = textures.Length > 0 ? textures[0] : null;
@@ -869,6 +889,7 @@ public sealed class HumanBody : MonoBehaviour
         }
 
         copy.SetUVs(3, paintUvs);
+        copy.SetUVs(4, vertices); // bind pose, for the skin noise in AnimeToon
         SharedPaintedMeshes[female] = copy;
         return copy;
     }

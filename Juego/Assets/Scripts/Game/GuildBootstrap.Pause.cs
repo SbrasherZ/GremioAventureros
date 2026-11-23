@@ -43,6 +43,13 @@ public partial class GuildBootstrap
         (GraphicsLevel.High, "Alto"),
     };
 
+    static readonly (SkinQuality Quality, string Label)[] SkinOptions =
+    {
+        (SkinQuality.Simple, "Simple"),
+        (SkinQuality.Smooth, "Suave"),
+        (SkinQuality.Detailed, "Detallada"),
+    };
+
     static readonly (SunShadowQuality Quality, string Label)[] SunShadowOptions =
     {
         (SunShadowQuality.Off, "No"),
@@ -601,6 +608,25 @@ public partial class GuildBootstrap
         GUILayout.Space(rowGap);
         DrawOptionsToggleRow("Tela en armaduras", GameSettings.ArmourCloth, "Activada", "Desactivada", accentHex, optH,
             value => GameSettings.ArmourCloth = value);
+
+        GUILayout.Space(rowGap);
+        DrawOptionsToggleRow("Brillo del pelo", GameSettings.HairShine, "Activado", "Desactivado", accentHex, optH,
+            value => GameSettings.HairShine = value);
+
+        GUILayout.Space(rowGap);
+        GUILayout.Label("Piel de los personajes", UiTheme.WindowText);
+        GUILayout.Space(tightGap);
+        SkinQuality currentSkin = GameSettings.Skin;
+        GUILayout.BeginHorizontal();
+        foreach (var option in SkinOptions)
+        {
+            string label = option.Quality == currentSkin
+                ? $"<color=#{accentHex}>{option.Label}</color>"
+                : option.Label;
+            if (GUILayout.Button(label, UiTheme.Button, GUILayout.Height(optH)))
+                GameSettings.Skin = option.Quality;
+        }
+        GUILayout.EndHorizontal();
 
         // --- Audio & controls ---
         GUILayout.Space(sectionGap);

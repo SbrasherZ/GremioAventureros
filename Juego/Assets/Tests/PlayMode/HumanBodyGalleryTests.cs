@@ -157,7 +157,7 @@ public class HumanBodyGalleryTests
         }
     }
 
-    static Texture2D Shot(string name, Vector3 from, Vector3 lookAt, float fov, int width, int height, List<string> problems)
+    internal static Texture2D Shot(string name, Vector3 from, Vector3 lookAt, float fov, int width, int height, List<string> problems)
     {
         var cam = new GameObject("QA Human Camera").AddComponent<Camera>();
         cam.enabled = false;
