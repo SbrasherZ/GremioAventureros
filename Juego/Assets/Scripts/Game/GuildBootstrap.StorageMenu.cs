@@ -14,6 +14,8 @@ public partial class GuildBootstrap
     const float StorageTakeOffButtonWidth = 72f;
     const float StorageActionButtonWidth = 112f;
     const float StorageToBagButtonWidth = 104f;
+    const float StorageResourceToBagButtonWidth = StorageToBagButtonWidth;
+    const int StorageToBagUnits = 10;
     const float StorageUseButtonWidth = 104f;
     const double SalePriceStepShare = 0.1;
 
@@ -78,6 +80,10 @@ public partial class GuildBootstrap
         float closeW = Mathf.Round(BossCloseButtonWidth * s);
         var area = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
 
+        Vector2 storageMousePos = Event.current != null ? Event.current.mousePosition : new Vector2(-1f, -1f);
+        Resource hoveredResource = null;
+        int hoveredResourceUnits = 0;
+
         GUILayout.BeginArea(area, pauseBoxStyle);
         GUILayout.Label("[ Almacén del gremio ]", pauseTitleStyle);
         GUILayout.Space(Mathf.Round(6f * s));
@@ -95,7 +101,7 @@ public partial class GuildBootstrap
         GUILayout.Space(Mathf.Round(8f * s));
 
         if (storageTab == StorageTab.Weapons) DrawStorageWeaponsTab();
-        else DrawStorageResourcesTab();
+        else DrawStorageResourcesTab(area, storageMousePos, ref hoveredResource, ref hoveredResourceUnits);
 
         GUILayout.Space(Mathf.Round(6f * s));
         GUILayout.BeginHorizontal();
@@ -106,6 +112,14 @@ public partial class GuildBootstrap
         GUILayout.EndHorizontal();
         GUILayout.EndArea();
         UiTheme.Corners(area);
+
+        if (hoveredResource != null)
+        {
+            EnsureInventoryStyles();
+            int stackCount = Math.Max(1, Math.Min(hoveredResourceUnits, GearTuning.StackMax));
+            var previewItem = GearItem.OfResource(hoveredResource.Id, stackCount, hoveredResource.Rarity);
+            DrawInventoryItemTooltip(previewItem, false, guild.PlayerGear, storageMousePos, showActionHint: false, resourceCountOverride: hoveredResourceUnits);
+        }
     }
 
     void DrawStorageWeaponsTab()
@@ -353,11 +367,12 @@ public partial class GuildBootstrap
         Save();
     }
 
-    void DrawStorageResourcesTab()
+    void DrawStorageResourcesTab(Rect area, Vector2 storageMousePos, ref Resource hoveredResource, ref int hoveredResourceUnits)
     {
         float s = UiTheme.Scale;
         float btnH = Mathf.Round(BossButtonHeight * s);
         float useW = Mathf.Round(StorageUseButtonWidth * s);
+        float toBagW = Mathf.Round(StorageResourceToBagButtonWidth * s);
 
         GUILayout.Label($"Recursos {guild.StockUnits}/{Guild.StockCapacity} · valen ≈{Currency.Format(guild.StockValue)} hoy", pauseHeadingStyle);
         GUILayout.Space(Mathf.Round(6f * s));
@@ -381,6 +396,26 @@ public partial class GuildBootstrap
                 GUILayout.BeginHorizontal();
                 string shopSuffix = inShop > 0 ? $" (+{inShop} en vitrina)" : "";
                 GUILayout.Label($"{Capital(r.Units)} · ×{units}{shopSuffix} · {Currency.Format(price)} c/u", pauseBodyStyle, GUILayout.ExpandWidth(true));
+
+                int room = guild.PlayerGear.RoomFor(r.Id);
+                int move = Math.Min(Math.Min(units, StorageToBagUnits), room);
+                bool prevEnabled = GUI.enabled;
+                GUI.enabled = move > 0;
+                if (GUILayout.Button("A la mochila", move > 0 ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Width(toBagW), GUILayout.Height(btnH)))
+                {
+                    if (guild.TakeStock(r.Id, move))
+                    {
+                        int added = guild.PlayerGear.AddResource(r.Id, move, r.Rarity);
+                        if (added < move) guild.AddStock(r.Id, move - added);
+                        if (added > 0)
+                        {
+                            Log($"A la mochila: {Capital(r.Units)} ×{added}", LogTab.Sales);
+                            Save();
+                        }
+                    }
+                }
+                GUI.enabled = prevEnabled;
+
                 if (GUILayout.Button(UseNames[(int)use], UiTheme.Button, GUILayout.Width(useW), GUILayout.Height(btnH)))
                 {
                     var next = (ResourceUse)(((int)use + 1) % UseNames.Length);
@@ -389,9 +424,24 @@ public partial class GuildBootstrap
                     Save();
                 }
                 GUILayout.EndHorizontal();
+
+                Rect rowRect = GUILayoutUtility.GetLastRect();
+                if (Event.current != null && Event.current.type == EventType.Repaint && rowRect.Contains(Event.current.mousePosition))
+                {
+                    hoveredResource = r;
+                    hoveredResourceUnits = units;
+                }
+
                 GUILayout.Space(Mathf.Round(4f * s));
             }
             GUILayout.EndScrollView();
+
+            Rect scrollRect = GUILayoutUtility.GetLastRect();
+            if (Event.current != null && Event.current.type == EventType.Repaint
+                && !scrollRect.Contains(storageMousePos - area.position))
+            {
+                hoveredResource = null;
+            }
         }
 
         if (guild.SaleValue > 0)

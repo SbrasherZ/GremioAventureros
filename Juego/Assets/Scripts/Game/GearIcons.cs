@@ -22,7 +22,7 @@ public static class GearIcons
     }
 
     // Draws the item's icon inside rect (or a dim letter placeholder while no icon art exists), framed by its rarity colour.
-    public static void Draw(Rect rect, GearItem item, Color rarity)
+    public static void Draw(Rect rect, GearItem item, Color rarity, string placeholderName = null)
     {
         if (rect.width <= 0f || rect.height <= 0f) return;
 
@@ -42,7 +42,7 @@ public static class GearIcons
         }
         else if (item != null)
         {
-            string glyph = PlaceholderGlyph(item);
+            string glyph = PlaceholderGlyph(item, placeholderName);
             if (!string.IsNullOrEmpty(glyph))
             {
                 EnsureGlyphStyle();
@@ -57,8 +57,10 @@ public static class GearIcons
         DrawBorder(rect, rarity, border);
     }
 
-    static string PlaceholderGlyph(GearItem item)
+    static string PlaceholderGlyph(GearItem item, string placeholderName)
     {
+        if (item.Kind == GearKind.Resource)
+            return FirstLetter(!string.IsNullOrEmpty(placeholderName) ? placeholderName : item.ResourceId);
         string source = item.Kind == GearKind.Weapon
             ? GearText.TypeLine(item)
             : GearText.SlotName(item.Slot);

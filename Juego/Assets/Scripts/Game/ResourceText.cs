@@ -1,0 +1,114 @@
+using System.Collections.Generic;
+using AdventurersGuild.Core;
+
+// Spanish player-facing labels and tooltip lines for guild resources (used by inventory and storage tooltips).
+public static class ResourceText
+{
+    public static string Name(Guild guild, string resourceId)
+    {
+        if (string.IsNullOrEmpty(resourceId)) return "";
+        var r = guild?.Story?.FindResource(resourceId);
+        if (r != null)
+        {
+            if (!string.IsNullOrEmpty(r.Units)) return Capital(r.Units);
+            if (!string.IsNullOrEmpty(r.Unit)) return Capital(r.Unit);
+        }
+        return resourceId;
+    }
+
+    public static string Name(Guild guild, GearItem item) =>
+        item != null && item.Kind == GearKind.Resource ? Name(guild, item.ResourceId) : "";
+
+    public static string RarityLine(GearItem item) =>
+        item != null ? $"Recurso · {DisplayText.Of(item.Rarity)}" : "";
+
+    public static string CountLine(GearItem item, int? countOverride = null)
+    {
+        if (item == null) return "";
+        int count = countOverride ?? item.Count;
+        return $"Cantidad: x{count}";
+    }
+
+    public static string PriceLine(Guild guild, GearItem item)
+    {
+        if (guild == null || item == null || item.Kind != GearKind.Resource) return null;
+        var r = guild.Story?.FindResource(item.ResourceId);
+        if (r == null) return null;
+        return $"Vale unos {Currency.Format(guild.PriceToday(r))} c/u hoy";
+    }
+
+    public static List<string> PurposeLines(Guild guild, GearItem item) =>
+        item != null && item.Kind == GearKind.Resource
+            ? PurposeLines(guild, item.ResourceId)
+            : new List<string>();
+
+    public static List<string> PurposeLines(Guild guild, string resourceId)
+    {
+        var lines = new List<string>();
+        if (guild == null || string.IsNullOrEmpty(resourceId)) return lines;
+
+        switch (guild.UseOf(resourceId))
+        {
+            case ResourceUse.Crown:
+                lines.Add("Se vende a la Corona");
+                break;
+            case ResourceUse.Shop:
+                lines.Add("Se vende en la tienda del gremio");
+                break;
+            case ResourceUse.NotBought:
+                lines.Add("El gremio no lo compra");
+                break;
+        }
+
+        foreach (var recipe in Guild.Recipes)
+        {
+            if (!UsesInput(recipe, resourceId)) continue;
+            string product = RecipeProductName(guild, recipe);
+            string trade = DisplayText.Of(recipe.Trade);
+            lines.Add($"Se usa para fabricar: {product} ({trade})");
+        }
+
+        var r = guild.Story?.FindResource(resourceId);
+        if (r != null && r.Crafted)
+            lines.Add("Se fabrica en un taller");
+
+        return lines;
+    }
+
+    static bool UsesInput(CraftRecipe recipe, string resourceId)
+    {
+        if (recipe == null || recipe.Inputs == null) return false;
+        for (int i = 0; i < recipe.Inputs.Count; i++)
+            if (recipe.Inputs[i].resourceId == resourceId)
+                return true;
+        return false;
+    }
+
+    static string RecipeProductName(Guild guild, CraftRecipe recipe)
+    {
+        if (!string.IsNullOrEmpty(recipe.ProductId))
+        {
+            var prod = guild?.Story?.FindResource(recipe.ProductId);
+            if (prod != null)
+                return !string.IsNullOrEmpty(prod.Unit) ? prod.Unit : prod.Units;
+            return recipe.ProductId;
+        }
+        if (recipe.WeaponRarity is Rarity rarity)
+            return ForgedWeaponName(rarity);
+        return "arma";
+    }
+
+    static string ForgedWeaponName(Rarity rarity) => rarity switch
+    {
+        Rarity.Common => "arma común",
+        Rarity.Uncommon => "arma poco común",
+        Rarity.Rare => "arma rara",
+        Rarity.Epic => "arma épica",
+        Rarity.Legendary => "arma legendaria",
+        Rarity.Mythic => "arma mítica",
+        _ => "arma",
+    };
+
+    static string Capital(string text) =>
+        string.IsNullOrEmpty(text) ? "" : char.ToUpperInvariant(text[0]) + text.Substring(1);
+}

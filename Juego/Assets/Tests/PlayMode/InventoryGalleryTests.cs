@@ -38,6 +38,20 @@ public class InventoryGalleryTests : GuildSceneFixture
             Assert.IsNotNull(GameObject.Find("InventarioFigura"), "the preview builds the Boss's figure");
             yield return Shot($"inventario_{sex}_combate");
 
+            int bestGearIndex = FindBestGearBagIndex(gear);
+            Assert.GreaterOrEqual(bestGearIndex, 0, "the backpack has a weapon or armour item for the tooltip shot");
+            Field("inventoryForcedHover").SetValue(Game, bestGearIndex);
+            yield return new WaitForSecondsRealtime(0.5f);
+            yield return Shot($"inventario_{sex}_tooltip");
+
+            int resourceIndex = FindResourceBagIndex(gear);
+            Assert.GreaterOrEqual(resourceIndex, 0, "the backpack has a resource stack for the resource tooltip shot");
+            Field("inventoryForcedHover").SetValue(Game, resourceIndex);
+            yield return new WaitForSecondsRealtime(0.5f);
+            yield return Shot($"inventario_{sex}_tooltip_recurso");
+
+            Field("inventoryForcedHover").SetValue(Game, -1);
+
             Field("inventoryYawTarget").SetValue(Game, 180f);
             yield return new WaitForSecondsRealtime(1f);
             yield return Shot($"inventario_{sex}_combate_espalda");
@@ -105,6 +119,31 @@ public class InventoryGalleryTests : GuildSceneFixture
         File.WriteAllBytes(Path.Combine(Folder, name + ".png"), tex.EncodeToPNG());
         Debug.Log($"[QA] inventario {name} {tex.width}x{tex.height}");
         Object.Destroy(tex);
+    }
+
+    static int FindBestGearBagIndex(BossGear gear)
+    {
+        int best = -1;
+        for (int i = 0; i < gear.Backpack.Length; i++)
+        {
+            var item = gear.Backpack[i];
+            if (item == null || (item.Kind != GearKind.Weapon && item.Kind != GearKind.Armour)) continue;
+            if (best < 0
+                || item.Rarity > gear.Backpack[best].Rarity
+                || (item.Rarity == gear.Backpack[best].Rarity && item.Kind == GearKind.Weapon && gear.Backpack[best].Kind != GearKind.Weapon))
+            {
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    static int FindResourceBagIndex(BossGear gear)
+    {
+        for (int i = 0; i < gear.Backpack.Length; i++)
+            if (gear.Backpack[i] != null && gear.Backpack[i].Kind == GearKind.Resource)
+                return i;
+        return -1;
     }
 
     static FieldInfo Field(string name) => typeof(GuildBootstrap).GetField(name, Any);

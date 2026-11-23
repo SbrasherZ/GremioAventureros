@@ -2,10 +2,25 @@ using System.Collections.Generic;
 using AdventurersGuild.Core;
 using UnityEngine;
 
+public enum PassiveTier { Low, Good, Great }
+
 // Spanish player-facing labels, colours and stat lines for the Boss's personal equipment.
 public static class GearText
 {
+    const int PassiveLowMaxRoll = 5;
+    const int PassiveGoodMaxRoll = 8;
+
+    const float MythicShimmerSpeed = 1.6f;
+    const float MythicShimmerCyanSpeed = 1.05f;
+    const float MythicVioletBlueBlend = 0.55f;
+    const float MythicCyanBlend = 0.35f;
+
     static readonly Color GarmentNeutralColor = new Color(0.82f, 0.82f, 0.85f);
+    static readonly Color PassiveLowColor = Color.white;
+    static readonly Color PassiveGoodColor = new Color(0.35f, 0.95f, 0.45f, 1f);
+    static readonly Color PassiveGreatColor = new Color(0.78f, 0.62f, 1f, 1f);
+    static readonly Color MythicVioletBlueTint = new Color(0.42f, 0.36f, 1f, 1f);
+    static readonly Color MythicCyanTint = new Color(0.32f, 0.90f, 1f, 1f);
 
     // Indexed by [GearSlot, Armour] in order: Cloth, Leather, Plate.
     static readonly string[,] ArmourBaseNames =
@@ -33,7 +48,9 @@ public static class GearText
         return i >= 0 && i < SlotNames.Length ? SlotNames[i] : "";
     }
 
-    public static string Name(GearItem item)
+    public static string Name(GearItem item) => Name(item, null);
+
+    public static string Name(GearItem item, Guild guild)
     {
         if (item == null) return "";
         switch (item.Kind)
@@ -51,6 +68,8 @@ public static class GearText
             }
             case GearKind.Garment:
                 return GarmentStyles.Name(item.Slot, item.Style);
+            case GearKind.Resource:
+                return ResourceText.Name(guild, item);
             default:
                 return "";
         }
@@ -64,6 +83,39 @@ public static class GearText
         return palette[i];
     }
 
+    // Frame and tooltip border colour: static rarity colour for everything up to Legendary, and a slow galactic shimmer for Mythic.
+    public static Color OutlineColor(GearItem item)
+    {
+        if (item == null || item.Kind == GearKind.Garment) return GarmentNeutralColor;
+        Color baseColor = RarityColor(item);
+        if (item.Rarity != Rarity.Mythic) return baseColor;
+
+        float t = Time.unscaledTime;
+        float violetWave = 0.5f + 0.5f * Mathf.Sin(t * MythicShimmerSpeed);
+        float cyanWave = 0.5f + 0.5f * Mathf.Sin(t * MythicShimmerCyanSpeed + Mathf.PI * 0.5f);
+        Color blended = Color.Lerp(baseColor, MythicVioletBlueTint, violetWave * MythicVioletBlueBlend);
+        blended = Color.Lerp(blended, MythicCyanTint, cyanWave * MythicCyanBlend);
+        blended.a = 1f;
+        return blended;
+    }
+
+    public static string RarityLine(GearItem item)
+    {
+        if (item == null) return "";
+        switch (item.Kind)
+        {
+            case GearKind.Weapon:
+            case GearKind.Armour:
+                return $"{DisplayText.Of(item.Rarity)} · {DisplayText.MetalOf(item.Rarity)}";
+            case GearKind.Garment:
+                return DisplayText.Of(item.Rarity);
+            case GearKind.Resource:
+                return ResourceText.RarityLine(item);
+            default:
+                return "";
+        }
+    }
+
     public static string TypeLine(GearItem item)
     {
         if (item == null) return "";
@@ -75,7 +127,23 @@ public static class GearText
             case GearKind.Armour:
                 return $"Armadura {WeightName(item.Weight)} · {SlotName(item.Slot)}";
             case GearKind.Garment:
-                return $"Ropa · {SlotName(item.Slot)}";
+                return $"Ropa civil · {SlotName(item.Slot)}";
+            case GearKind.Resource:
+                return ResourceText.RarityLine(item);
+            default:
+                return "";
+        }
+    }
+
+    public static string BaseStatLine(GearItem item)
+    {
+        if (item == null) return "";
+        switch (item.Kind)
+        {
+            case GearKind.Weapon:
+                return item.Weapon != null ? $"Daño {item.Weapon.Damage}" : "";
+            case GearKind.Armour:
+                return $"Defensa física {item.PhysicalDefence:0.0}  ·  Defensa mágica {item.MagicalDefence:0.0}";
             default:
                 return "";
         }
@@ -87,16 +155,51 @@ public static class GearText
         switch (item.Kind)
         {
             case GearKind.Weapon:
-                if (item.Weapon != null)
-                    yield return $"Daño {item.Weapon.Damage}";
-                break;
             case GearKind.Armour:
-                yield return $"Defensa física {item.PhysicalDefence:0.0} · mágica {item.MagicalDefence:0.0}";
+            {
+                string line = BaseStatLine(item);
+                if (!string.IsNullOrEmpty(line)) yield return line;
                 break;
+            }
             case GearKind.Garment:
                 yield return "Sin bonificaciones";
                 break;
         }
+    }
+
+    public static List<(string text, PassiveTier tier)> PassiveLines(GearItem item)
+    {
+        var lines = new List<(string text, PassiveTier tier)>();
+        if (item == null) return lines;
+        if (item.Kind == GearKind.Weapon && item.Weapon != null)
+        {
+            int scale = (int)item.Weapon.Rarity + 1;
+            foreach (var (type, value) in item.Weapon.Effects)
+            {
+                if (type < 0 || type >= WeaponGenerator.EffectCount) continue;
+                int roll = scale > 0 ? value / scale : value;
+                PassiveTier tier = roll <= PassiveLowMaxRoll
+                    ? PassiveTier.Low
+                    : roll <= PassiveGoodMaxRoll ? PassiveTier.Good : PassiveTier.Great;
+                lines.Add(($"+{value} % {DisplayText.Effect(type)}", tier));
+            }
+            return lines;
+        }
+        // shortcut: armour passives do not exist yet
+        return lines;
+    }
+
+    public static Color PassiveColor(PassiveTier tier) => tier switch
+    {
+        PassiveTier.Good => PassiveGoodColor,
+        PassiveTier.Great => PassiveGreatColor,
+        _ => PassiveLowColor,
+    };
+
+    public static int SocketCount(GearItem item)
+    {
+        // shortcut: items have no socket data yet; plug the real count here
+        return 0;
     }
 
     static string HandednessName(Handedness h)

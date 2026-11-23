@@ -396,6 +396,25 @@ namespace AdventurersGuild.Core
             if (had <= n) units.Remove(id); else units[id] = had - n;
         }
 
+        // Removes exactly n units of a resource from Stock (false if missing or fewer than n).
+        public bool TakeStock(string id, int n)
+        {
+            if (string.IsNullOrEmpty(id) || n <= 0) return false;
+            if (!Stock.TryGetValue(id, out int had) || had < n) return false;
+            Take(Stock, id, n);
+            return true;
+        }
+
+        // Adds up to n units of a resource into Stock without exceeding StockCapacity; returns how many fitted.
+        public int AddStock(string id, int n)
+        {
+            if (string.IsNullOrEmpty(id) || n <= 0) return 0;
+            int fit = Math.Min(n, Math.Max(0, StockCapacity - StockUnits));
+            if (fit <= 0) return 0;
+            Add(Stock, id, fit);
+            return fit;
+        }
+
         // At dawn the travelling merchant buys whatever the adventurers still hold in their packs and home chests (except
         // materials kept for an unstarted house), cheaply (MerchantPrice): nothing piles up. The money comes from outside.
         // Never touches shop deposits or sale lists.
