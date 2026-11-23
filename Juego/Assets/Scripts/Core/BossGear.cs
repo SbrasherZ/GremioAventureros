@@ -299,6 +299,32 @@ namespace AdventurersGuild.Core
             return true;
         }
 
+        // What the arena fights with: the weapons in hand and the weight class most of the worn armour belongs to (a tie goes to
+        // the heavier one; nothing worn: the loadout picks by weapon). The defence itself comes from PhysicalDefence and
+        // MagicalDefence, not from this set. Null when the main hand is empty: there is nothing to attack with.
+        public Loadout ToLoadout()
+        {
+            if (MainHand?.Weapon == null) return null;
+            var count = new int[3];
+            int tierSum = 0, worn = 0;
+            foreach (var piece in Armour)
+            {
+                if (piece == null) continue;
+                count[(int)piece.Weight]++;
+                tierSum += piece.Tier;
+                worn++;
+            }
+            AdventurersGuild.Core.Armour? dominant = null;
+            if (worn > 0)
+            {
+                int best = 0;
+                for (int w = 0; w < count.Length; w++)
+                    if (count[w] >= count[best]) best = w; // >= : a tie goes to the heavier weight
+                dominant = (AdventurersGuild.Core.Armour)best;
+            }
+            return new Loadout(MainHand.Weapon, OffHand?.Weapon, dominant, worn > 0 ? tierSum / worn : 0);
+        }
+
         internal void Clear()
         {
             MainHand = null;

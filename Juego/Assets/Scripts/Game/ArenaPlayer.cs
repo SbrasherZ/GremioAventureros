@@ -176,6 +176,19 @@ public sealed class ArenaPlayer : MonoBehaviour
         ComboStep = 0;
     }
 
+    // The Boss's own gear: its weapons and armour weight class, with the defence of the pieces actually worn (none worn: none).
+    // False, changing nothing, when the main hand is empty.
+    public bool EquipBoss(BossGear gear)
+    {
+        var l = gear?.ToLoadout();
+        if (l == null) return false;
+        Equip(l);
+        Sheet.RemoveSource(StatSources.ArmourSource);
+        Sheet.Add(HiddenStat.PhysicalDefence, gear.PhysicalDefence, StatSources.ArmourSource);
+        Sheet.Add(HiddenStat.MagicalDefence, gear.MagicalDefence, StatSources.ArmourSource);
+        return true;
+    }
+
     // A new build: health, vigor and mana from it, all full; ki starts at 0.
     public void SetStats(StatBlock stats)
     {

@@ -38,6 +38,10 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     public int Kills { get; private set; }
     public bool ShowNumbers;
     public int LoadoutIndex { get; private set; }
+    // Set by the guild before it sends the Boss here: the Boss fights with their own equipment (Alt + 9 returns to it).
+    // Null (tests, a bare arena): the numbered test loadouts only.
+    public static BossGear BossGear;
+    public const int BossLoadout = -1;
     public int Variant { get; private set; }
     enum OutingState { None, RoomActive, RoomTransition, Won, Lost, Abandoned }
 
@@ -114,7 +118,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         Player = ArenaPlayer.Create(this, PlayerStart, 0);
         Player.Moved += m => { for (int i = 0; i < Enemies.Count; i++) if (Enemies[i]) Enemies[i].See(m); };
         Player.Note += Note;
-        SelectLoadout(0, 0);
+        if (!SelectBossLoadout()) SelectLoadout(0, 0);
         Cursor.lockState = CursorLockMode.Locked;
         outingStartUnscaled = Time.unscaledTime;
         if (Outing.Current != null)
@@ -227,8 +231,9 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             if (k.bKey.wasPressedThisFrame) StartSkilledDuel();
             if (k.pKey.wasPressedThisFrame) ToggleParty();
         }
-        // Alt + 1-8: loadouts; 1-5 alone: the skills.
+        // Alt + 1-8: loadouts; Alt + 9: the Boss's own equipment; 1-5 alone: the skills.
         bool alt = k.altKey.isPressed;
+        if (alt && k.digit9Key.wasPressedThisFrame && !SelectBossLoadout()) Note("El Jefe no tiene un arma en la mano principal");
         for (int i = 0; i < LoadoutKeys.Length; i++)
         {
             if (!k[LoadoutKeys[i]].wasPressedThisFrame) continue;
@@ -331,6 +336,17 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
                 new Loadout(Find(WeaponFamily.Grimoire, Rarity.Epic, w => true, 33), Find(WeaponFamily.Orb, Rarity.Epic, w => true, 34)),
             },
         };
+    }
+
+    // The Boss's equipment from the guild: false when it was not handed over or the main hand is empty.
+    public bool SelectBossLoadout()
+    {
+        if (BossGear == null || !Player.EquipBoss(BossGear)) return false;
+        LoadoutIndex = BossLoadout;
+        var l = Player.Loadout;
+        Note($"Tu equipo: {DisplayText.WeaponName(l.Main)} [{DisplayText.Of(l.Main.Rarity)}]" + (l.Off != null ? $" + {DisplayText.WeaponName(l.Off)} [{DisplayText.Of(l.Off.Rarity)}]" : "")
+            + $" · defensa {Player.Sheet.Reduction(false):P0} física, {Player.Sheet.Reduction(true):P0} mágica");
+        return true;
     }
 
     public void SelectLoadout(int index, int variant)

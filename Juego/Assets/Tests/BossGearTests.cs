@@ -363,5 +363,24 @@ namespace AdventurersGuild.Core.Tests
             var stack = loaded.Backpack.First(x => x != null && x.Kind == GearKind.Resource);
             Assert.AreEqual(("hierbas", 12, Rarity.Uncommon), (stack.ResourceId, stack.Count, stack.Rarity));
         }
+
+        [Test]
+        public void LoadoutFollowsTheHandsAndTheMostWornWeight()
+        {
+            var gear = new BossGear();
+            Assert.IsNull(gear.ToLoadout(), "no weapon in hand, no loadout");
+            gear = BossGear.Starter();
+            var plain = gear.ToLoadout();
+            Assert.AreSame(gear.MainHand.Weapon, plain.Main);
+            Assert.IsNull(plain.Off);
+            gear.Backpack[0] = GearItem.OfArmour(GearSlot.Head, Armour.Cloth, Rarity.Common, 1);
+            gear.Backpack[1] = GearItem.OfArmour(GearSlot.Chest, Armour.Leather, Rarity.Common, 2);
+            gear.Equip(0);
+            gear.Equip(1);
+            Assert.AreEqual(Armour.Leather, gear.ToLoadout().Armour, "a tie goes to the heavier weight");
+            gear.Backpack[0] = GearItem.OfArmour(GearSlot.Feet, Armour.Plate, Rarity.Common, 3);
+            gear.Equip(0);
+            Assert.AreEqual(Armour.Plate, gear.ToLoadout().Armour, "one of each weight: the heaviest wins the tie");
+        }
     }
 }

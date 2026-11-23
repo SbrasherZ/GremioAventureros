@@ -375,6 +375,7 @@ public partial class GuildBootstrap
         Save();
         RequestedSceneForTest = ArenaBootstrap.SceneName;
         string title = string.IsNullOrWhiteSpace(outing.Mission?.Name) ? "Mazmorra" : outing.Mission.Name;
+        ArenaBootstrap.BossGear = guild.PlayerGear;
         SceneSwitch.Load(ArenaBootstrap.SceneName, ArenaBootstrap.Boot, title, "Preparando la mazmorra…");
     }
 

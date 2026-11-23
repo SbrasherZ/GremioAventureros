@@ -581,6 +581,7 @@ public partial class GuildBootstrap : MonoBehaviour
         if (keyboard.kKey.wasPressedThisFrame) // to the combat arena; the guild is saved and boots again from it on the way back
         {
             Save();
+            ArenaBootstrap.BossGear = guild.PlayerGear;
             SceneSwitch.Load(ArenaBootstrap.SceneName, ArenaBootstrap.Boot, "Arena", "Preparando la arena…");
             return;
         }
