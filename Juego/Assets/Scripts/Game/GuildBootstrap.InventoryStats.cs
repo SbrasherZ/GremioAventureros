@@ -22,6 +22,10 @@ public partial class GuildBootstrap
         GUI.Label(new Rect(x, y, w, headerH), $"Atributos · Nivel {stats.Level}", inventoryBoxHeadingStyle);
         y += headerH;
         GUI.Label(new Rect(x, y, w, rowH),
+            stats.Level >= BossXp.MaxLevel ? "Experiencia: nivel máximo por ahora" : $"Experiencia: {guild.PlayerExperience} de {BossXp.ToNextLevel(stats.Level)}",
+            inventoryDimNoteStyle);
+        y += rowH;
+        GUI.Label(new Rect(x, y, w, rowH),
             $"Puntos sin gastar: {stats.Unspent} de {StatRules.PointsAt(stats.Level)} · máximo por atributo {stats.Cap}", inventoryDimNoteStyle);
         y += rowH;
 

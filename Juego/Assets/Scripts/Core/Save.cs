@@ -74,6 +74,7 @@ namespace AdventurersGuild.Core
         // Version 40: the Boss's level and the seven stat values (Stat order); missing in older saves means level 1, nothing spent.
         public int PlayerLevel = StatTuning.MinLevel;
         public List<int> PlayerStats;
+        public int PlayerExperience; // also version 40: experience toward the next level (0 when missing)
         [IgnoreDataMember]
         public bool NeedsSaleListMigration;
     }
@@ -612,6 +613,7 @@ namespace AdventurersGuild.Core
                     .OrderBy(v => v.Id, StringComparer.Ordinal).ToList(),
                 PlayerGear = Of(g.PlayerGear),
                 PlayerLevel = g.PlayerStats.Level,
+                PlayerExperience = g.PlayerExperience,
                 PlayerStats = Enumerable.Range(0, StatBlock.Count).Select(i => g.PlayerStats[(Stat)i]).ToList(),
                 Homes = g.Homes.ConvertAll(h => new HomeData
                 {
@@ -916,6 +918,7 @@ namespace AdventurersGuild.Core
                 if (!stats.Legal) stats.Reset();
             }
             g.PlayerStats = stats;
+            g.PlayerExperience = stats.Level >= BossXp.MaxLevel ? 0 : Math.Clamp(d.PlayerExperience, 0, BossXp.ToNextLevel(stats.Level) - 1);
             if (d.BusinessPlots != null)
                 foreach (int id in d.BusinessPlots)
                     if (id >= 0) g.SetPlotUse(id, true);

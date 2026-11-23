@@ -21,6 +21,22 @@ namespace AdventurersGuild.Core
         public readonly BossGear PlayerGear = BossGear.Starter();
         // The Boss's stats like any character's: level 1 with the creation points unspent; how they level up is not decided yet.
         public StatBlock PlayerStats = new StatBlock();
+        public int PlayerExperience; // toward the next level; 0 at the top level
+
+        // Adds experience and levels the Boss up (each level gives its points through StatRules.PointsAt). Returns the levels gained.
+        public int GainPlayerExperience(int amount)
+        {
+            if (amount <= 0) return 0;
+            int before = PlayerStats.Level;
+            PlayerExperience += amount;
+            while (PlayerStats.Level < BossXp.MaxLevel && PlayerExperience >= BossXp.ToNextLevel(PlayerStats.Level))
+            {
+                PlayerExperience -= BossXp.ToNextLevel(PlayerStats.Level);
+                PlayerStats.SetLevel(PlayerStats.Level + 1);
+            }
+            if (PlayerStats.Level >= BossXp.MaxLevel) PlayerExperience = 0;
+            return PlayerStats.Level - before;
+        }
         public readonly List<Adventurer> Adventurers = new List<Adventurer>();
         public readonly List<Mission> Board = new List<Mission>();
         public readonly List<AwayParty> Away = new List<AwayParty>();

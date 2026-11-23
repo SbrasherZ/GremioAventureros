@@ -42,6 +42,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     // Null (tests, a bare arena): the numbered test loadouts only.
     public static BossGear BossGear;
     public static StatBlock BossStats; // the Boss's stats, handed over with the gear; null outside the guild
+    // Experience the Boss earned by kills since leaving the guild; the guild reboots from its save, so it collects this on the way back.
+    public static int PendingBossExperience;
     public const int BossLoadout = -1;
     public int Variant { get; private set; }
     enum OutingState { None, RoomActive, RoomTransition, Won, Lost, Abandoned }
@@ -875,6 +877,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         Kills++;
         WaveXp += e.Spec.Xp;
         TotalXp += e.Spec.Xp;
+        if (BossStats != null) PendingBossExperience += e.Spec.Xp; // shortcut: no x0.5 / x1.3 for a mission a rank below / above (enemigos.md 6.2)
         Floating(e, $"+{e.Spec.Xp} exp", new Color(0.6f, 1f, 0.6f));
         Note($"{e.Name} derrotado: +{e.Spec.Xp} de experiencia");
         if (ActiveOuting != null)

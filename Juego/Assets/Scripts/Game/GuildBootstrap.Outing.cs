@@ -380,6 +380,16 @@ public partial class GuildBootstrap
         SceneSwitch.Load(ArenaBootstrap.SceneName, ArenaBootstrap.Boot, title, "Preparando la mazmorra…");
     }
 
+    // The Boss's experience (kills in the arena, the contract bonus): logs it and the level-ups; saves only when asked,
+    // so the contract bonus does not save in the middle of settling the outing.
+    void CollectBossExperience(int amount, bool save = true)
+    {
+        if (amount <= 0) return;
+        int levels = guild.GainPlayerExperience(amount);
+        Log($"Experiencia del Jefe: +{amount}" + (levels > 0 ? $" · ¡sube a nivel {guild.PlayerStats.Level}! ({levels * StatTuning.PointsPerLevel} puntos por repartir en Atributos)" : ""));
+        if (save) Save();
+    }
+
     void ApplyOutingReturn()
     {
         var ret = Outing.PendingReturn;
@@ -450,6 +460,7 @@ public partial class GuildBootstrap
         if (ret.Won)
         {
             returnTitle = $"¡CONTRATO CUMPLIDO! · [{mission.Rank}] {mission.Name}";
+            CollectBossExperience(BossXp.ContractBonus(mission.Rank), false);
             Log($"Salida en persona · {mission.Name} · {DisplayText.Of(outcome.Result)} · la Corona pagó {Currency.Format(outcome.Profit + mission.Reward)}, quedan {Currency.Format(outcome.Profit)} al gremio"
                 + Withholding(debtBefore) + TavernNote(outcome));
             for (int i = 0; i < partyOut.Length; i++)

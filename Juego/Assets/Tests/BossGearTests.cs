@@ -379,6 +379,30 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void BossLevelsUpOnTheDocumentedCurveAndKeepsItsExperience()
+        {
+            Assert.AreEqual(250, BossXp.ToNextLevel(1));
+            Assert.AreEqual(406, BossXp.ToNextLevel(14));
+            Assert.AreEqual(1500, BossXp.ToNextLevel(16));
+            Assert.AreEqual(1825, BossXp.ToNextLevel(29));
+
+            var g = new Guild();
+            Assert.AreEqual(0, g.GainPlayerExperience(249));
+            Assert.AreEqual(1, g.GainPlayerExperience(1));
+            Assert.AreEqual((2, 0), (g.PlayerStats.Level, g.PlayerExperience));
+            Assert.AreEqual(StatRules.PointsAt(2), g.PlayerStats.Unspent, "a level gives its points");
+            Assert.AreEqual(2, g.GainPlayerExperience(262 + 274 + 5), "several levels in one go keep the rest");
+            Assert.AreEqual((4, 5), (g.PlayerStats.Level, g.PlayerExperience));
+
+            g.GainPlayerExperience(5);
+            var loaded = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g))));
+            Assert.AreEqual((4, 10), (loaded.PlayerStats.Level, loaded.PlayerExperience));
+
+            g.GainPlayerExperience(1_000_000);
+            Assert.AreEqual((BossXp.MaxLevel, 0), (g.PlayerStats.Level, g.PlayerExperience), "the top level stores no experience");
+        }
+
+        [Test]
         public void OldSavesAndIllegalStatsStartUnspent()
         {
             var old = SaveFormat.Restore(SaveFormat.Read("{\"Version\":39,\"Copper\":10,\"PlayerLevel\":9,\"PlayerStats\":[50,50,50,50,50,50,50]}"));

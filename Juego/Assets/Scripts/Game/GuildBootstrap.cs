@@ -328,6 +328,8 @@ public partial class GuildBootstrap : MonoBehaviour
         guild.Away.Clear();
         SummonUpToCapacity();
         CreateReceptionists();
+        CollectBossExperience(ArenaBootstrap.PendingBossExperience);
+        ArenaBootstrap.PendingBossExperience = 0;
         bool returningFromOuting = Outing.PendingReturn != null;
         if (returningFromOuting)
         {
