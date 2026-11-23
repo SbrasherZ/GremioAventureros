@@ -198,7 +198,7 @@
    ]
   },
   {
-   "stiffness": 0.4,
+   "stiffness": 0.8,
    "gravityPower": 0,
    "gravityDir": {
     "x": 0,

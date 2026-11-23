@@ -35,6 +35,9 @@ public sealed class HairSpring : MonoBehaviour
     public const float MaxStep = 1f / 30f;
     public const float TeleportDistance = 0.5f;
     public const float SimulateDistance = 20f;
+    // Share of the body's own travel the hair follows rigidly; only the rest makes it trail. At 0 a slow walk swept
+    // long hair back as if running (Verlet keeps the whole world-space displacement as lag).
+    public const float BodyTravelFollow = 0.85f;
 
     const float HeadRadius = 0.100f;
     const float HeadUpOffset = 0.10f;
@@ -102,6 +105,8 @@ public sealed class HairSpring : MonoBehaviour
     Renderer hairRenderer;
     Transform trackedHead;
     Vector3 lastHeadPosition;
+    Transform trackedBody;
+    Vector3 lastBodyPosition;
     float fitScale = 1f;
     bool initialized;
     bool needsReset;
@@ -125,6 +130,7 @@ public sealed class HairSpring : MonoBehaviour
     {
         hairRenderer = GetComponent<Renderer>();
         trackedHead = head != null ? head : (bodyRoot != null ? bodyRoot : transform);
+        trackedBody = bodyRoot;
 
         fitScale = scale > 0f ? scale : 1f;
         BuildGroupsAndJoints(groupConfigs, fitScale, roots, bodyRoot, head);
@@ -229,6 +235,7 @@ public sealed class HairSpring : MonoBehaviour
             joints[i].currentTail = tail;
         }
         lastHeadPosition = trackedHead != null ? trackedHead.position : transform.position;
+        if (trackedBody != null) lastBodyPosition = trackedBody.position;
         needsReset = false;
         resetOnSkipDone = false;
     }
@@ -246,6 +253,13 @@ public sealed class HairSpring : MonoBehaviour
         lastHeadPosition = headPos;
         resetOnSkipDone = false;
 
+        Vector3 carried = Vector3.zero;
+        if (trackedBody != null)
+        {
+            carried = (trackedBody.position - lastBodyPosition) * BodyTravelFollow;
+            lastBodyPosition = trackedBody.position;
+        }
+
         for (int i = 0; i < colliders.Length; i++)
         {
             var bone = colliders[i].bone;
@@ -262,6 +276,9 @@ public sealed class HairSpring : MonoBehaviour
             Quaternion restRotation = parentRotation * joint.initialLocalRotation;
             Vector3 restDir = restRotation * joint.boneAxis;
             Vector3 jointPos = joint.transform.position;
+            // both tails ride with the body: walking adds no new lag, a swing already going keeps its speed
+            joint.currentTail += carried;
+            joint.prevTail += carried;
 
             Vector3 nextTail = joint.currentTail
                 + (joint.currentTail - joint.prevTail) * (1f - group.drag)

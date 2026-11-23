@@ -34,6 +34,7 @@ Shader "Gremio/AnimeToon"
         _StrandBreak ("Strand Break In Shine", Range(0, 1)) = 0.15
         _ShadeSaturation ("Shade Takes Hair Hue", Range(0, 1)) = 0.6
         _RimStrength ("Rim Strength", Range(0, 1)) = 0.18
+        _ShineMask ("Shine Masked By Vertex Red", Float) = 0.0
         [Header(Skin, Medium and High graphics)]
         _SkinPart ("Skin Part (0 none, 1 body, 2 face)", Float) = 0.0
         _Freckles ("Freckles (face, High)", Range(0, 1)) = 0.0
@@ -82,6 +83,7 @@ Shader "Gremio/AnimeToon"
             half _StrandBreak;
             half _ShadeSaturation;
             half _RimStrength;
+            half _ShineMask;
             half _SkinPart;
             half _Freckles;
         CBUFFER_END
@@ -179,6 +181,7 @@ Shader "Gremio/AnimeToon"
                 float2 uv : TEXCOORD0;
                 float4 paint : TEXCOORD3; // zone (0 none, 1 torso, 2 arm, 3 leg), then the torso, arm and leg positions
                 float3 bindPos : TEXCOORD4; // bind-pose position (HumanBody), anchors the skin noise
+                half4 color : COLOR; // hair: red 0 where the angel ring is off (braids), read only with _ShineMask
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -191,6 +194,7 @@ Shader "Gremio/AnimeToon"
                 float3 paintT : TEXCOORD3;
                 nointerpolation float paintZone : TEXCOORD4; // flat: interpolated, torso to leg passed through the arm zone
                 float3 bindPos : TEXCOORD5;
+                half shineMask : TEXCOORD6;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -217,6 +221,7 @@ Shader "Gremio/AnimeToon"
                 output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
                 output.paintT = input.paint.yzw;
                 output.paintZone = input.paint.x;
+                output.shineMask = _ShineMask > 0.5h ? input.color.r : 1.0h;
                 output.bindPos = input.bindPos;
                 return output;
             }
@@ -421,7 +426,7 @@ Shader "Gremio/AnimeToon"
                     float3 halfWS = normalize(mainLight.direction + viewWS);
                     half th = dot(shifted, halfWS);
                     half ring = pow(saturate(sqrt(1.0h - th * th)), _ShineExponent);
-                    ring = smoothstep(0.35h, 0.55h, ring) * lerp(1.0h, n2, _StrandBreak) * band;
+                    ring = smoothstep(0.35h, 0.55h, ring) * lerp(1.0h, n2, _StrandBreak) * band * input.shineMask;
                     color += mainLight.color * lerp(albedo.rgb, half3(1.0h, 1.0h, 1.0h), 0.7h) * ring * _ShineStrength;
 
                     half rim = pow(1.0h - saturate(dot(normalWS, viewWS)), 4.0h) * _RimStrength;

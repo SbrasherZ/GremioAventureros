@@ -211,13 +211,16 @@ BRAID_END = 0.02          # m: strands gather to BRAID_GATHER of their sway and 
 BRAID_GATHER = 0.3
 BRAID_GAP = 0.004         # m: braid, tuft and tie surface at rest from the body (and the spring colliders)
 BRAID_JOINTS = 8          # joints per braid, root to tie (HairJoint-trenza_<L|R>_<i>)
-BRAID_SPRING = dict(stiffness=0.4, gravityPower=0, gravityDir=dict(x=0, y=-1, z=0), drag=0.4)  # as the coletas tails
+BRAID_SPRING = dict(stiffness=0.8, gravityPower=0, gravityDir=dict(x=0, y=-1, z=0), drag=0.4)  # a braid is firmer than a loose tail (0.4 swung 12 cm at a slow walk)
 BRAID_HIT = 0.012         # m: spring collision radius of a braid joint (about its half depth)
 # guide through: root under the bob (fraction of head half width, height above the head-skin bottom as a fraction of
 # its height), exit under the bob edge at neck height, front of the shoulder, chest, tie at UpperChest minus a
 # fraction of UpperChest-Chest; y in front of the body by the braid half depth + gap
-BRAID_X = (0.50, 0.68, 0.85, 0.78, 0.72)
-BRAID_ROOT_Z = 0.10
+# root up under the bob, neck point under the ear hanging off the neck: at 0.50 / 0.68 and 3 cm forward the braid hugged
+# the side of the neck and read as growing out of it (author, 2026-11-23). Higher or wider roots cross the bob cards
+BRAID_X = (0.40, 0.92, 0.85, 0.78, 0.72)
+BRAID_ROOT_Z = 0.22  # root under the bob edge, up in the hollow over the nape: at 0.10 its rounded top end showed below the edge
+BRAID_ROOT_BACK = 0.03  # m: root moved back (+Y) into the hollow the bob leaves over the nape
 BRAID_TIE_Z = 0.35
 TIE_BAND = (0.007, 0.0032)  # m: tie width along the braid, thickness
 TIE_SQUEEZE = 0.0005        # m: tie inner side inside the gathered strands (snug, no gap)
@@ -1024,9 +1027,9 @@ def braid_side(sx, tgt, bvh, spheres, w_need):
     for i, (fx, z) in enumerate(zip(BRAID_X, zs)):
         x = sx * fx * hx
         if i == 0:
-            y = head.y
+            y = head.y + BRAID_ROOT_BACK
         elif i == 1:
-            y = head.y - 0.03
+            y = head.y
         else:
             hit = bvh.ray_cast(Vector((x, -1, z)), BACK)[0]
             y = (hit.y if hit else head.y) - w_need(1.0)
@@ -1168,10 +1171,23 @@ def braid(hair, joints, tgt, spec, k):
             vt.co = loc + nrm * BRAID_GAP
             stray += 1
     tris = [tuple(v.index for v in f.verts) for f in bm.faces if f.verts[0].index >= n0]
-    info["crossing_hair_faces"] = len(old.overlap(BVHTree.FromPolygons([v.co for v in bm.verts], tris)))
+    pairs = old.overlap(BVHTree.FromPolygons([v.co for v in bm.verts], tris))
+    info["crossing_hair_faces"] = len(pairs)
+    # crossings by material of the old hair: the scalp cap (gorro) sits under the bob and hides them, the cards do not
+    info["crossing_by_material"] = {}
+    for oi, _ in pairs:
+        mname = me.materials[me.polygons[oi].material_index].name
+        info["crossing_by_material"][mname] = info["crossing_by_material"].get(mname, 0) + 1
     info["pushed_verts"] = stray
     bm.to_mesh(me)
     bm.free()
+    # vertex colour, red 0 on the braids and tufts: the game's angel ring (AnimeToon _ShineMask) skips them, the crossed
+    # strands streaked it (author, 2026-11-23); only braided hairs carry colours, the others keep the ring everywhere
+    col = me.color_attributes.new("brillo", "BYTE_COLOR", "POINT")
+    rgba = np.ones((len(me.vertices), 4), dtype=np.float32)
+    rgba[n0:, :3] = 0.0
+    col.data.foreach_set("color", rgba.ravel())
+    me.color_attributes.active_color = col
     vg = {}
     for i, row in enumerate(rows):
         for n, x in row:

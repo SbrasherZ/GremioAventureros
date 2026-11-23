@@ -110,6 +110,7 @@ public sealed class HumanBody : MonoBehaviour
     static readonly int CutoffId = Shader.PropertyToID("_Cutoff");
     static readonly int CullId = Shader.PropertyToID("_Cull");
     static readonly int HairShineId = Shader.PropertyToID("_HairShine");
+    static readonly int ShineMaskId = Shader.PropertyToID("_ShineMask");
     static readonly int SkinPartId = Shader.PropertyToID("_SkinPart");
     static readonly int FrecklesId = Shader.PropertyToID("_Freckles");
     const string OutlinePass = "SRPDefaultUnlit";
@@ -531,7 +532,13 @@ public sealed class HumanBody : MonoBehaviour
         var smr = InstantiateAndRebind(path, "hair", hairBoneRoots);
         if (smr == null) return null;
         AssignCutoutToonMaterials(smr, string.Format(HairTexturePathFormat, style), hairTint, hairMaterials);
-        foreach (var mat in smr.sharedMaterials) mat.SetFloat(HairShineId, 1f); // angel ring on Medium and High, not on accessories
+        // angel ring on Medium and High, not on accessories; hairs with braids carry vertex colours, red 0 on the braids (no ring)
+        float shineMask = smr.sharedMesh != null && smr.sharedMesh.HasVertexAttribute(VertexAttribute.Color) ? 1f : 0f;
+        foreach (var mat in smr.sharedMaterials)
+        {
+            mat.SetFloat(HairShineId, 1f);
+            mat.SetFloat(ShineMaskId, shineMask);
+        }
         AttachHairSpring(smr, style);
         ApplyHairZoneScales(smr);
         return smr;
