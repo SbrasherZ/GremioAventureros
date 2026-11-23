@@ -122,7 +122,8 @@ PINCH_END = 0.5         # despeinado_largo: card width at its end vs the start l
 BOB_TIP_END = 0.2       # media_melena_larga: card width at its very end (pointed tips, not square-cut blocks)
 BOB_TIP_LEN = 0.25      # ... tapered over this bottom fraction of each card's length below the start line
 PINCH_BINS = 12         # height bins of a card's centre line for the pinch
-MANE_GROW_BACK = 0.5    # despeinado_largo: its back chains root just behind the head-box middle (the front one well before)
+MANE_GROW_BACK = 0.62   # despeinado_largo: its back chains root behind the head-box middle; at 0.5 the side chains grew too and
+#                        lay over the shoulder like a strap once the arms are down (author, 2026-11-23)
 MANE_ROOT_MAX = 1.05    # ... and up to the crown (one back chain roots at 0.97); the ahoge (1.13) stays short
 # long variants: copies of a base whose back and side cards are grown (grow()); name -> (base style, body
 # bone whose height the lowest grown tip reaches, stretch start as a fraction of the head-skin box height

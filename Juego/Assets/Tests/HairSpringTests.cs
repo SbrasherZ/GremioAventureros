@@ -213,6 +213,45 @@ namespace AdventurersGuild.Core.Tests
             Assert.Less(carried, free * 0.3f, $"body-carried lag {carried:0.000} m vs free {free:0.000} m");
         }
 
+        [Test]
+        public void HairRestingInsideABodySphereIsNotPushedOut()
+        {
+            var body = new GameObject("Body");
+            try
+            {
+                var testHead = new GameObject("Head");
+                testHead.transform.SetParent(body.transform, false);
+                testHead.transform.localPosition = new Vector3(0f, 1.5f, 0f);
+                var neck = new GameObject("Neck");
+                neck.transform.SetParent(body.transform, false);
+                neck.transform.localPosition = new Vector3(0f, 1.5f - 0.19f - 0.028f, 0f); // its sphere centre 1 cm under the middle joint's tail
+                var j0 = new GameObject("HairJoint-0");
+                j0.transform.SetParent(testHead.transform, false);
+                var j1 = new GameObject("HairJoint-1");
+                j1.transform.SetParent(j0.transform, false);
+                j1.transform.localPosition = new Vector3(0f, -SegmentLength, 0f);
+                var j2 = new GameObject("HairJoint-2");
+                j2.transform.SetParent(j1.transform, false);
+                j2.transform.localPosition = new Vector3(0f, -SegmentLength, 0f);
+                var testSpring = new GameObject("Hair").AddComponent<HairSpring>();
+                testSpring.transform.SetParent(testHead.transform, false);
+                var group = new HairSpringGroupConfig
+                {
+                    stiffness = Stiffness, gravityPower = 0f, gravityDir = Vector3.down, drag = Drag, hitRadius = HitRadius,
+                    roots = new[] { j0.name },
+                };
+                testSpring.Init(new[] { group }, 1f, new[] { j0.transform }, body.transform, testHead.transform, neck.transform);
+
+                Vector3 restTip = j2.transform.position;
+                for (int i = 0; i < 60; i++) testSpring.Simulate(StepDt);
+                Assert.Less(Vector3.Distance(j2.transform.position, restTip), 0.001f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(body);
+            }
+        }
+
         // tip distance from its rest spot after a second of walking at 1 m/s
         static float WalkLag(bool withBody)
         {

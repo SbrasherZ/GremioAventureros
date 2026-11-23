@@ -37,7 +37,7 @@ public sealed class HairSpring : MonoBehaviour
     public const float SimulateDistance = 20f;
     // Share of the body's own travel the hair follows rigidly; only the rest makes it trail. At 0 a slow walk swept
     // long hair back as if running (Verlet keeps the whole world-space displacement as lag).
-    public const float BodyTravelFollow = 0.85f;
+    public const float BodyTravelFollow = 0.93f; // 0.85 still swung waist-long hair 24 cm off the back at 1 m/s
 
     const float HeadRadius = 0.100f;
     const float HeadUpOffset = 0.10f;
@@ -84,6 +84,7 @@ public sealed class HairSpring : MonoBehaviour
         public Vector3 currentTail;
         public int groupIndex;
         public int rootIndex;
+        public int restInside; // bit c: the rest tail sits inside body sphere c, which then leaves this joint alone
     }
 
     struct SphereColliderData
@@ -233,6 +234,18 @@ public sealed class HairSpring : MonoBehaviour
             Vector3 tail = j.position + restDir * joints[i].length;
             joints[i].prevTail = tail;
             joints[i].currentTail = tail;
+            // Long cards rest 12 mm off the back, inside the body spheres (bigger than the body): pushing them out
+            // stuck strands out sideways (flequillo_largo) and swung a panel over the shoulder (despeinado_largo).
+            joints[i].restInside = 0;
+            if (colliders == null) continue;
+            float hit = groups[joints[i].groupIndex].hitRadius;
+            for (int c = 0; c < bodyColliderCount && c < 32; c++)
+            {
+                var bone = colliders[c].bone;
+                if (bone == null) continue;
+                float r = colliders[c].radius + hit;
+                if ((tail - bone.TransformPoint(colliders[c].localOffset)).sqrMagnitude < r * r) joints[i].restInside |= 1 << c;
+            }
         }
         lastHeadPosition = trackedHead != null ? trackedHead.position : transform.position;
         if (trackedBody != null) lastBodyPosition = trackedBody.position;
@@ -289,7 +302,7 @@ public sealed class HairSpring : MonoBehaviour
 
             for (int c = 0; c < colliders.Length; c++)
             {
-                if (colliders[c].bone == null) continue;
+                if (colliders[c].bone == null || (c < 32 && (joint.restInside & (1 << c)) != 0)) continue; // bits only below bodyColliderCount
                 float combinedRadius = colliders[c].radius + (colliders[c].exact ? 0f : group.hitRadius);
                 Vector3 diff = nextTail - colliderCenters[c];
                 float sqrDist = diff.sqrMagnitude;
