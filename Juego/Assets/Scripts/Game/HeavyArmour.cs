@@ -45,7 +45,7 @@ public sealed class HeavyArmour : MonoBehaviour
     const float SkullCentreAlongNeck = 1f; // the skull centre sits one neck length above the Head joint (within 7 mm of the helmet's design centre)
     const float HairTuckMargin = 0.004f; // squashed hair stays this far inside the helmet shell (m)
     const float HelmetReach = 0.5f; // longest ray from the skull centre to the helmet shell (m), well past any helmet
-    // Hair below the rim: same numbers as herramientas/blender/gotica_casco.py (tuck_hair, rim_fn), so the sheets show the game.
+    // Hair below the rim: same numbers as herramientas/blender/armadura_casco.py (squash_hair, rim_fn), so the sheets show the game.
     const float HairTuckSlope = 0.35f; // below the rim hair may spread out this much (m) per m it hangs below it
     const float HairTuckSoft = 0.012f; // soft clamp width (m): no crease where the hair meets that cone
     const float HairTuckBand = 0.015f; // the clamp starts this far above the rim (m): covers rim steps between samples (a lame's end)

@@ -15,7 +15,7 @@ the character's left, +X) and elevation e (0 = level, 90 = top). The head skin i
 - cheek pieces: hang under the bowl over the ears and cheeks, the face stays clear;
 - neck guard: lames flaring out at the back, so long hair falls out under them.
 The helmet is hollow with room for squashed hair (STYLE ease): in Unity the hair above the bowl edge is
-pulled inside the shell (rays from HEAD_C against the helmet), see squash_hair() for the same rule here.
+pulled inside the shell and what hangs below the rim falls from inside it; see squash_hair(), the same rule for every helmet.
 Rigid: 100 % Head, no body shape keys. STYLE holds every number; variant(seed) changes the silhouette.
 Out: salida/Armaduras/casco_m.blend/.fbx and docs/galeria/personajes/casco.png, casco_variantes.png.
 """
@@ -333,19 +333,154 @@ def variant(seed):
 
 # ------------------------------------------------------------------ hair under the helmet (same rule as Unity)
 
-def squash_hair(hair, helmet, margin=0.004):
-    """Hair vertices whose ray from HEAD_C crosses the helmet are pulled inside it (margin under the
-    shell); the rest (below the edge, out of the face opening) stays. Rest pose, mesh = world space."""
+TUCK_MARGIN = 0.004     # squashed hair stays this far inside the shell (m)
+TUCK_SLOPE = 0.35       # below the rim hair may spread out this much (m) per m it hangs below it
+TUCK_SOFT = 0.012       # soft clamp width (m): no crease where the hair meets that cone
+TUCK_BAND = 0.015       # the clamp starts this far above the rim (m): where the rim steps (a lame's end) the
+                        # sampled rim is a bit low and a lock poked out between the samples
+RIM_BINS = 120          # rim sampled every 3 deg of azimuth around the neck axis
+RIM_E = (80, -85)       # scanned from the crown down in 1 deg steps: the first miss is the rim (not a bevor under it)
+
+
+def rim_fn(bvh, c, up, u, w):
+    """(horizontal radius, height) of the helmet's lower rim, inner side, from c by azimuth a around up."""
+    def d(a, e):
+        return (u * math.cos(a) + w * math.sin(a)) * math.cos(e) + up * math.sin(e)
+
+    def hit(a, e):
+        h = bvh.ray_cast(c, d(a, e), 0.5)
+        return h[3] if h[0] is not None else None
+
+    pts = []
+    for k in range(RIM_BINS):
+        a = 2 * math.pi * k / RIM_BINS
+        lo = None
+        for e in range(RIM_E[0], RIM_E[1] - 1, -1):
+            if hit(a, e * D2R) is None:
+                if lo is not None:
+                    break
+            else:
+                lo = e * D2R
+        assert lo is not None, "helmet not hit at azimuth %d" % k
+        a0, a1 = lo, lo - D2R                       # hit / miss: bisect the edge
+        for _ in range(8):
+            m = (a0 + a1) / 2
+            a0, a1 = (m, a1) if hit(a, m) is not None else (a0, m)
+        r = hit(a, a0)
+        pts.append((r * math.cos(a0), r * math.sin(a0)))
+
+    def rim(a):
+        x = (a / (2 * math.pi)) % 1.0 * RIM_BINS
+        k = int(x)
+        f = x - k
+        (r0, h0), (r1, h1) = pts[k % RIM_BINS], pts[(k + 1) % RIM_BINS]
+        return r0 + (r1 - r0) * f, h0 + (h1 - h0) * f
+    return rim
+
+
+def squash_hair(hair, helmet, margin=TUCK_MARGIN, plate=None, rig=None):
+    """Hair under a helmet, as a real one presses it (same rule as HeavyArmour.TuckHair in Unity), for every helmet:
+    1) below the rim's height (from TUCK_BAND above it), hair may not spread wider (around the neck axis) than the rim's inner side
+       plus TUCK_SLOPE per metre it hangs below it: what hung out in a bulge under the tail now falls from
+       inside it and spreads back to its own shape further down (soft clamp: no crease);
+    2) then every vertex whose ray from the skull centre crosses the helmet is pulled inside it;
+    3) with plate (the breastplate), the hair left below lies over it instead of through it (drape_hair).
+    Rest pose; mesh = world space; the neck axis is Neck -> Head of rig (default: the hair's parent), as in Unity.
+    HEAD_C is read at call time (femenina_casco points it at the female skull)."""
+    rig = rig or hair.parent
+    bones = rig.data.bones
+    up = (bones["Head"].head_local - bones["Neck"].head_local).normalized()
+    u = up.cross(Vector((0, 1, 0))).normalized()
+    w = up.cross(u)
+    c = HEAD_C
     bvh = ab.tree(helmet)
+    rim = rim_fn(bvh, c, up, u, w)
+    mw, mi = hair.matrix_world, hair.matrix_world.inverted()
     for v in hair.data.vertices:
-        p = hair.matrix_world @ v.co
-        d = p - HEAD_C
+        p = mw @ v.co
+        rel = p - c
+        h = rel.dot(up)
+        hv = rel - up * h
+        rho = hv.length
+        if rho > 1e-6:
+            rr, hr = rim(math.atan2(hv.dot(w), hv.dot(u)))
+            drop = hr - h
+            if drop > -TUCK_BAND:
+                cap = rr - margin + TUCK_SLOPE * max(0.0, drop)
+                x = rho - (cap - TUCK_SOFT)
+                if x > 0:
+                    p = c + up * h + hv * ((cap - TUCK_SOFT * math.exp(-x / TUCK_SOFT)) / rho)
+        d = p - c
         L = d.length
-        if L < 1e-6:
+        if L > 1e-6:
+            hit = bvh.ray_cast(c, d / L, L)
+            if hit[0] is not None:
+                p = c + d / L * max(0.0, hit[3] - margin)
+        v.co = mi @ p
+    if plate is not None:
+        drape_hair(hair, plate, rig)
+
+
+DRAPE_BINS = 72         # every 5 deg around the neck axis
+DRAPE_DZ = 0.01         # rows every 1 cm...
+DRAPE_TOP = 0.06        # ...from this far above the Neck joint (m)...
+DRAPE_ROWS = 60         # ...down to the waist
+DRAPE_K = 1.5           # hair this far above a plate's edge must clear it by (edge radius - K x height): it falls over it
+DRAPE_MARGIN = 0.008    # hair lies this far out over the plate (m)
+DRAPE_SOFT = 0.008      # soft clamp width (m), as TUCK_SOFT
+
+
+def drape_hair(hair, plate, rig):
+    """Hair lying on the plate instead of through it (sheets only: the hair here has no bones). Rays from outside toward the
+    vertical axis through Neck give the plate's outer radius by height and azimuth; each row also keeps what a lower edge
+    demands (minus DRAPE_K per metre above it), so hair passes over the gorget's edge gradually. Hair inside that is
+    pushed out horizontally (soft). Unity does it with physics instead: HeavyArmour.LayHairOnPlates + HairSpring.Settle.
+    shortcut: peto only, a convex shell; the pauldrons have a gap by the neck that this envelope would fill (Unity covers them)."""
+    o = rig.data.bones["Neck"].head_local
+    bvh = ab.tree(plate)
+    z0 = o.z + DRAPE_TOP
+    out = [Vector((math.cos(2 * math.pi * k / DRAPE_BINS), math.sin(2 * math.pi * k / DRAPE_BINS), 0)) for k in range(DRAPE_BINS)]
+    env = [[0.0] * DRAPE_BINS for _ in range(DRAPE_ROWS)]
+    for j in reversed(range(DRAPE_ROWS)):           # from the bottom up: a row carries the edges below it
+        c = Vector((o.x, o.y, z0 - j * DRAPE_DZ))
+        for k, d in enumerate(out):
+            hit = bvh.ray_cast(c + d * 0.5, -d, 0.5)
+            r = 0.5 - hit[3] if hit[0] is not None else 0.0
+            below = env[j + 1][k] - DRAPE_K * DRAPE_DZ if j + 1 < DRAPE_ROWS else 0.0
+            env[j][k] = max(r, below)
+    # a rolled rim (5 mm) falls between 1 cm rows and showed through the hair as a light line: keep the neighbours' max
+    env = [[max(env[jj][kk % DRAPE_BINS] for jj in range(max(0, j - 1), min(DRAPE_ROWS, j + 2)) for kk in (k - 1, k, k + 1))
+            for k in range(DRAPE_BINS)] for j in range(DRAPE_ROWS)]
+
+    def envelope(z, a):
+        y = (z0 - z) / DRAPE_DZ
+        lift = 0.0
+        if y < 0:                                   # above the top row: what the top row demands, fading
+            lift, y = -y * DRAPE_DZ * DRAPE_K, 0.0
+        if y > DRAPE_ROWS - 1:
+            return 0.0
+        x = (a / (2 * math.pi)) % 1.0 * DRAPE_BINS
+        j, k = int(y), int(x)
+        fy, fx = y - j, x - k
+        j1, k1 = min(j + 1, DRAPE_ROWS - 1), (k + 1) % DRAPE_BINS
+        k %= DRAPE_BINS
+        top = env[j][k] + (env[j][k1] - env[j][k]) * fx
+        bot = env[j1][k] + (env[j1][k1] - env[j1][k]) * fx
+        return top + (bot - top) * fy - lift
+
+    mw, mi = hair.matrix_world, hair.matrix_world.inverted()
+    for v in hair.data.vertices:
+        p = mw @ v.co
+        hv = Vector((p.x - o.x, p.y - o.y, 0))
+        rho = hv.length
+        e = envelope(p.z, math.atan2(hv.y, hv.x))
+        if e <= 0 or rho < 1e-6:
             continue
-        hit = bvh.ray_cast(HEAD_C, d / L, L)
-        if hit[0] is not None:
-            v.co = hair.matrix_world.inverted() @ (HEAD_C + d / L * max(0.0, hit[3] - margin))
+        floor = e + DRAPE_MARGIN
+        x = floor + DRAPE_SOFT - rho
+        if x > 0:
+            v.co = mi @ (p + hv * ((floor + DRAPE_SOFT * math.exp(-x / DRAPE_SOFT)) / rho - 1))
+
 
 
 def load_hair(style, rig):
@@ -404,7 +539,7 @@ def sheet(body, rig, kit, helmet, path, tiles, hairs=("despeinado", "melena", "c
     row2 = []
     for i, style in enumerate(hairs):
         hair = load_hair(style, rig)
-        squash_hair(hair, helmet)
+        squash_hair(hair, helmet, plate=bpy.data.objects[pp.NAME])
         mods = ab.outlines([body, helmet, hair] + kit)
         row2.append(ap.tile(rig, (-35, -90, 150)[i], "pelo %s" % style, os.path.join(tiles, "b%d.png" % i), *HEAD_VIEW))
         ab.drop_outlines(mods)

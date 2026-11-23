@@ -167,7 +167,7 @@ def sheet(body, rig, scene, helmet, tiles):
     for o in scene:
         o.hide_render = False
     hair = rigid_hair(HAIRS[0], rig)
-    ac.squash_hair(hair, helmet)
+    ac.squash_hair(hair, helmet, plate=bpy.data.objects[fp.NAME])
     mods = ab.outlines(scene + [helmet, hair])
     pg.pose_arms_down(rig, 1.0)
     fl.heel(rig)
@@ -179,7 +179,7 @@ def sheet(body, rig, scene, helmet, tiles):
     for k, style in enumerate(HAIRS):
         hair = rigid_hair(style, rig)
         before = [v.co.copy() for v in hair.data.vertices]
-        ac.squash_hair(hair, helmet)
+        ac.squash_hair(hair, helmet, plate=bpy.data.objects[fp.NAME])
         moved = sum(1 for v, b in zip(hair.data.vertices, before) if (v.co - b).length > 1e-6)
         print("hair %s: %d of %d verts squashed inside" % (style, moved, len(before)))
         mods = ab.outlines([body, helmet, hair] + scene[1:])
