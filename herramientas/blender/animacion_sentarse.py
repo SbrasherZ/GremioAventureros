@@ -1430,12 +1430,13 @@ def seiza_down(S, st, kneel, g):
                   pr=(3, 3, 0), kp_R=(0, -1, 0.2))),
         (34, dict(fo_R=tuple(g["land_R"] - R["Right"]["ankle"]), fr_R=(55, 0, 0), tf_R=-35.0, pl_R=1.0,
                   hip=V(0.02, (0.10 + kneel.y) / 2, 0.70), pr=(5, 2, 2), sp=(4, 0, 0), hd=(14, 0, -4),
-                  hk_L=0.6, ko_L=V(*KNEE_HAND) + V(0, -0.03, 0.12), cu_L=0.8, ep_L=(0.6, 0.3, -0.3))),
+                  hk_L=0.6, ko_L=V(*KNEE_HAND) + V(0, -0.03, 0.12), cu_L=0.8, ep_L=(0.6, 0.3, -0.3),
+                  kp_L=(0.0, -1.0, 0.5))),   # front knee forward and up over its foot (unset it fell out to the side)
         (44, dict(fo_R=tuple(g["ARk"] - R["Right"]["ankle"]), fr_R=g["top_R"], tf_R=10.0, kw_R=1.0, kn_R=g["KRk"],
                   kp_R=(0, -1, -0.3), hip=kneel + V(0.03, -0.03, 0.01), pr=(4, 0, 2), sp=(6, 0, 0), ch=(3, 0, 0),
                   hk_L=1.0, ko_L=KNEE_HAND, hp_R=V(-0.27, kneel.y - 0.04, 0.52), ep_R=(-0.5, 0.4, -0.5),
                   cu_R=1.0)),
-        (52, dict(fo_L=(0.0, 0.02, 0.03), fr_L=(20, 0, 0), pl_L=0.0, hip=kneel + V(0.02, -0.01, 0.0),
+        (52, dict(fo_L=(0.0, 0.02, 0.03), fr_L=(20, 0, 0), pl_L=0.0, hip=kneel + V(0.02, -0.01, 0.0), kp_L=(0.0, -1.0, 0.3),
                   pr=(5, 0, 0), hd=(12, 0, 0))),
         # the left hand leaves the front knee before the hips go back (held to 56 the arm fell 95 mm short)
         # and heads for the thigh in one trip
@@ -2447,6 +2448,14 @@ def main(args):
                         "rodilla_izq_arrodillada": (mesh.part("knee_L"), 32, 34), "pie_izq": (fb("Left"), 58, 98)},
         }
     STATS.update(arm=0.0, leg=0.0, pin=0.0)
+    if "probe" in args:              # SitDown only: knees and feet per frame, nothing else
+        bs = build(rig, Track(down), Track(down).N, "SitDown")
+        P = rig.pose.bones
+        for f in range(30, 72, 2):
+            w.set_bases(rig, bs[f - 1])
+            print("probe %d hip %s L knee %s L foot %s" % (f, *(tuple(round(x, 2) for x in P[n].head) for n in (
+                "LeftUpperLeg", "LeftLowerLeg", "LeftFoot"))))
+        return
     t0 = time.time()
     tdown, tup = Track(down), Track(up)
     tup.localize(rig)                   # before the chain: localize poses keys with the global swivel search
