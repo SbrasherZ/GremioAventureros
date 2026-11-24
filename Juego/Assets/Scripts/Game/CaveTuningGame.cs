@@ -83,6 +83,28 @@ public static class CaveTuningGame
     public const float OreGlintStrength = 0.22f;
     public const float CoalGlintStrength = 0.08f;
 
+    // Ore veins and mining
+    public static readonly Color VeinOutcropRockColor = new Color(0.36f, 0.35f, 0.34f); // medium rock grey for vein outcrops
+    public static readonly Color VeinRubbleRockColor = new Color(0.30f, 0.29f, 0.28f);  // slightly darker rock grey for mined rubble
+    public static readonly Color CoalGlintColor = new Color(0.24f, 0.25f, 0.30f);       // subtle cold glint for coal speckles
+    public static readonly Color MineDropFloaterColor = new Color(0.95f, 0.88f, 0.52f); // floating drop readout colour
+    public const float VeinOutcropHeightMin = 0.55f;       // min metres above floor for a wall outcrop centre
+    public const float VeinOutcropHeightMax = 1.25f;       // max metres above floor for a wall outcrop centre
+    public const float VeinOutcropWidth = 0.52f;           // metres lateral width of the main rock outcrop lump
+    public const float VeinOutcropHeight = 0.42f;          // metres vertical height of the main rock outcrop lump
+    public const float VeinOutcropDepth = 0.30f;           // metres protrusion of the squashed outcrop from the wall
+    public const float VeinSecondaryLumpScale = 0.58f;     // relative size of merged secondary rock lumps
+    public const int VeinSpeckleCount = 6;                 // emissive ore crystal speckles per outcrop
+    public const float VeinSpeckleSizeMin = 0.045f;        // min metres size of an ore crystal speckle
+    public const float VeinSpeckleSizeMax = 0.085f;        // max metres size of an ore crystal speckle
+    public const float VeinOreSpeckleEmission = 0.95f;     // emission multiplier for copper and iron ore speckles
+    public const float VeinCoalSpeckleEmission = 0.40f;    // emission multiplier for coal speckles
+    public const int VeinRubblePieces = 5;                 // small rock chunks left on the floor after mining a vein cell
+    public const float VeinRubbleSizeMin = 0.07f;          // min metres diameter of a rubble chunk
+    public const float VeinRubbleSizeMax = 0.14f;          // max metres diameter of a rubble chunk
+    public const float PickSwingIntervalSeconds = 0.65f;   // seconds between pickaxe strike sounds and sparks while mining
+    public const float MiningCancelMoveDistance = 0.35f;   // metres of player movement that cancels an active mining swing
+
     // Cave rock shape, walls, roof arches/domes, and floor/rubble skirt
     public const float HeadClearHeight = 2.0f;        // metres below which walls may only enter walkable cells by WallIntrusionLow
     public const float WallIntrusionLow = 0.25f;      // max metres walls below HeadClearHeight may intrude into walkable cells

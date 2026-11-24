@@ -126,7 +126,9 @@
     { "Id": "esencia_sombra", "Unit": "frasco de esencia de sombra", "Units": "frascos de esencia de sombra", "Price": 110, "Rarity": 4 },
     { "Id": "pocion_menor", "Unit": "frasco de poción menor", "Units": "frascos de poción menor", "Price": 45, "Rarity": 0, "Crafted": true },
     { "Id": "antidoto", "Unit": "antídoto", "Units": "antídotos", "Price": 75, "Rarity": 1, "Crafted": true },
-    { "Id": "mochila_grande", "Unit": "mochila grande", "Units": "mochilas grandes", "Price": 110, "Rarity": 1, "Crafted": true }
+    { "Id": "mochila_grande", "Unit": "mochila grande", "Units": "mochilas grandes", "Price": 110, "Rarity": 1, "Crafted": true },
+    { "Id": "lingote_cobre", "Unit": "lingote de cobre", "Units": "lingotes de cobre", "Price": 75, "Rarity": 0, "Crafted": true },
+    { "Id": "lingote_hierro", "Unit": "lingote de hierro", "Units": "lingotes de hierro", "Price": 105, "Rarity": 1, "Crafted": true }
   ],
   "Reports": [    { "Id": "EX01", "Situation": "success", "Text": "{G} volvieron de {M} sin un rasguño y con el contrato cumplido." },
     { "Id": "EX02", "Situation": "success", "Kind": "dungeon", "Party": "group", "Text": "{M} quedó sellada. {A} trae el informe; los demás traen hambre." },

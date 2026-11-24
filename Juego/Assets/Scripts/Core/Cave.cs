@@ -87,6 +87,9 @@ namespace AdventurersGuild.Core
         public string ResourceId;
         public int Units;
         public readonly List<(int X, int Z)> Cells = new List<(int X, int Z)>();
+        public readonly HashSet<(int X, int Z)> MinedCells = new HashSet<(int X, int Z)>();
+
+        public bool IsCellMined(int x, int z) => MinedCells.Contains((x, z));
     }
 
     /// <summary>
@@ -7002,7 +7005,7 @@ namespace AdventurersGuild.Core
             return rng.NextDouble() < 0.55 ? CaveOre.Copper : CaveOre.Coal;
         }
 
-        static string ResourceIdFor(CaveOre ore)
+        public static string ResourceIdFor(CaveOre ore)
         {
             switch (ore)
             {

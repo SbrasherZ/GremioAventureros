@@ -22,12 +22,14 @@ public sealed partial class ArenaBootstrap
     const float CastLabelHeight = 20f;
     const float CastLabelGap = 2f;
     const string CastBarId = "player.cast";
+    const string MineBarId = "player.mine";
 
     static readonly Color HealthGreen = new Color(0.18f, 0.75f, 0.44f);
     static readonly Color HealthYellow = new Color(0.90f, 0.71f, 0.13f);
     static readonly Color HealthRed = new Color(0.84f, 0.23f, 0.23f);
     static readonly Color VigorBarColor = new Color(1f, 0.55f, 0.12f); // fixed orange: never mistaken for the green, yellow or red health
     static readonly Color ManaBarColor = new Color(0.25f, 0.45f, 0.90f);
+    static readonly Color MineBarColor = new Color(0.84f, 0.56f, 0.24f);
     static readonly Color KiBarColor = new Color(0.95f, 0.85f, 0.45f); // pale gold for the Brawler's ki
     static readonly Color MagazineBarColor = new Color(0.75f, 0.55f, 0.20f);
     static readonly Color DebuffBorderColor = new Color(0.84f, 0.23f, 0.23f);
@@ -64,6 +66,7 @@ public sealed partial class ArenaBootstrap
 
     public void Hurt(float amount)
     {
+        CancelCaveMining(requireRelease: true, reason: "Minado interrumpido");
         hurtUntil = Time.unscaledTime + 0.35f;
         hurtStrength = Mathf.Clamp(amount / 20f, 0.25f, 0.6f);
         if (ShowNumbers) floaters.Add((Player.transform.position + Player.Forward * 1.2f + Vector3.up * 0.4f, $"-{amount:0.#}", new Color(1f, 0.35f, 0.3f), Time.unscaledTime));
@@ -174,6 +177,7 @@ public sealed partial class ArenaBootstrap
             GUI.color = Color.white;
         }
         DrawCastBar(w, h, s);
+        DrawMineBar(w, h, s);
 
         DrawPlayerFrame(h, s);
         SkillSlots(w, h);
@@ -214,6 +218,13 @@ public sealed partial class ArenaBootstrap
                 string prompt = secretHoldTime > 0
                     ? $"Mantén E para abrir el pasaje ({secretHoldTime:0.0}/{CaveTuningGame.SecretOpenSeconds:0.0} s)"
                     : "Mantén E para examinar la roca";
+                DrawInteractPrompt(w, h, s, prompt);
+            }
+            else if (outingState == OutingState.RoomActive && !IsMining && NearestMineableVeinCell() is CaveVeinCellEntry veinCell)
+            {
+                string prompt = ActiveOuting.HasPickaxe
+                    ? $"Mantén E para minar ({VeinOreDisplayName(veinCell.Vein.Ore)})"
+                    : "Necesitas un pico";
                 DrawInteractPrompt(w, h, s, prompt);
             }
         }
@@ -343,7 +354,7 @@ public sealed partial class ArenaBootstrap
             string body1 = "Clic izq.: golpe (clics seguidos: cadena de 3)\nMantener clic izq.: cargar pesado, soltar: golpear\n(cargando, un giro rápido del ratón a un lado o arriba:\nel pesado sale desde ese lado)\n(ballesta de repetición: mantener = ráfaga hasta vaciar el cargador)\nArco y ballesta: clic der. mantenido tensa; tensado, clic izq.\ndispara (mantener: tiro cargado); una flecha por tensada\nClic der. mantenido: guardia (al alzarla: parry a pesados;\nno con arco ni ballesta)\nCon guardia y escudo, clic izq.: golpe de escudo\nEspacio + dirección: paso rápido (solo Espacio: atrás)\nShift mantenido: correr (gasta un poco de vigor)\nCtrl izq. mantenido: sigilo\nWASD y ratón: moverse y mirar";
             string body2 = (SkillsAvailable ? $"1-5: habilidades de {DisplayText.Of(preset ?? AdventurerClass.Warrior)}\n" : "") + "Alt + 1-8: armas (repetir: otra versión)\n1 espada y escudo · 2 dos armas · 3 a dos manos · 4 arco\n5 bastón · 6 ballesta de repetición · 7 varita y orbe\n8 grimorio y orbe\n"
                 + (ActiveOuting != null
-                    ? "E: hoguera / cofre / núcleo / pasaje\nT: antorcha · H: controles\nTab: números\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: abandonar salida (vuelve al tablón)"
+                    ? "E: hoguera / cofre / núcleo / pasaje / minar veta\nT: antorcha · H: controles\nTab: números\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: abandonar salida (vuelve al tablón)"
                     : "F1 un slime · F2 tres slimes · F3 goblins\nF4 lobos · F5 mixta · G mixta nueva · F6 jefe · F7 chamán\nR: reiniciar oleada · Tab: números · H: controles\nV: duelo de aventureros (repetir: otro)\nB: Duelo con habilidades (repetir: otro)\nP: aliados\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio");
 
             float titleH = UiTheme.WindowTitle.CalcHeight(new GUIContent("[ Controles ]"), innerW);
@@ -980,6 +991,37 @@ public sealed partial class ArenaBootstrap
         Color prev = GUI.color;
         GUI.color = fill;
         GUI.DrawTexture(r, Texture2D.whiteTexture);
+    void DrawMineBar(float w, float h, float s)
+    {
+        if (!IsMining)
+        {
+            shownBars.Remove(MineBarId);
+            return;
+        }
+        float fraction = MineProgress;
+        float remaining = MineRemainingSeconds;
+
+        float labelW = Mathf.Round(CastLabelWidth * s);
+        float labelH = Mathf.Round(CastLabelHeight * s);
+        float barW = Mathf.Round(CastBarWidth * s);
+        float barH = Mathf.Round(CastBarHeight * s);
+        float labelY = h * 0.5f + Mathf.Round(CastBarOffsetY * s);
+        float barY = labelY + labelH + Mathf.Round(CastLabelGap * s);
+
+        string title = $"Minando… {VeinOreDisplayName(MiningOre ?? CaveOre.None)}";
+        var labelRect = new Rect(w * 0.5f - labelW * 0.5f, labelY, labelW, labelH);
+        Color prev = GUI.color;
+        GUI.color = new Color(0f, 0f, 0f, 0.85f);
+        GUI.Label(new Rect(labelRect.x + 1f, labelRect.y + 1f, labelRect.width, labelRect.height), title, centred);
+        GUI.color = UiTheme.TextColor;
+        GUI.Label(labelRect, title, centred);
+        GUI.color = prev;
+
+        shownBars[MineBarId] = fraction;
+        var barRect = new Rect(w * 0.5f - barW * 0.5f, barY, barW, barH);
+        DrawFancyBar(barRect, MineBarId, fraction, MineBarColor, $"{remaining:0.0} s", ticks: false, isHealth: false);
+    }
+
         GUI.color = border;
         float b = borderPx;
         GUI.DrawTexture(new Rect(r.x, r.y, r.width, b), Texture2D.whiteTexture);

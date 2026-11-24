@@ -28,6 +28,46 @@ namespace AdventurersGuild.Core
         }
     }
 
+    public readonly struct SmeltResult
+    {
+        public readonly string IngotId;
+        public readonly int Ingots;
+        public readonly int OreLeft;
+
+        public SmeltResult(string ingotId, int ingots, int oreLeft)
+        {
+            IngotId = ingotId;
+            Ingots = ingots;
+            OreLeft = oreLeft;
+        }
+    }
+
+    // Pure ore-smelting rule (no forge UI yet; NPC smiths keep using raw ore and lingote_viejo as before).
+    public static class Crafting
+    {
+        public const int OrePerIngot = 5;
+        public const string CopperOreId = "mineral_cobre";
+        public const string IronOreId = "mineral_hierro";
+        public const string CopperIngotId = "lingote_cobre";
+        public const string IronIngotId = "lingote_hierro";
+
+        public static string IngotForOre(string oreId) => oreId switch
+        {
+            CopperOreId => CopperIngotId,
+            IronOreId => IronIngotId,
+            _ => null,
+        };
+
+        public static SmeltResult Smelt(string oreId, int oreUnits)
+        {
+            int available = oreUnits > 0 ? oreUnits : 0;
+            string ingotId = IngotForOre(oreId);
+            if (ingotId == null || available < OrePerIngot)
+                return new SmeltResult(ingotId, 0, available);
+            return new SmeltResult(ingotId, available / OrePerIngot, available % OrePerIngot);
+        }
+    }
+
     // Shop trades, crafting recipes, dawn production and NPC needs purchasing.
     public partial class Guild
     {

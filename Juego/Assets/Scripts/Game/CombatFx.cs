@@ -31,7 +31,7 @@ public sealed class CombatFx : MonoBehaviour
     readonly System.Collections.Generic.List<GroundPoolState> groundPools = new System.Collections.Generic.List<GroundPoolState>();
     ParticleSystem sparks, dust, flash, gel;
     AudioSource source, ambienceSource;
-    static AudioClip sWhoosh, sThud, sClank, sRing, sHurt, sSlosh, sHorn, sDrip, sCaveAmbience;
+    static AudioClip sWhoosh, sThud, sClank, sRing, sHurt, sSlosh, sHorn, sDrip, sCaveAmbience, sPick;
 
     public AudioClip DripClip => sDrip ? sDrip : (sDrip = SynthesizeDrip());
     public bool CaveAmbiencePlaying => this && ambienceSource && ambienceSource.isPlaying;
@@ -301,6 +301,14 @@ public sealed class CombatFx : MonoBehaviour
     }
 
     public void Dust(Vector3 at, int count) { if (this) Emit(dust, at + Vector3.up * 0.05f, Vector3.up, count, 1.5f, 0.1f, 0.6f, 1f); }
+    public void Pick(Vector3 at)
+    {
+        if (!this) return;
+        if (!sPick) sPick = SynthesizePick();
+        Emit(sparks, at, Vector3.up, 10, 3.2f, 0.025f, 0.22f, 0.8f);
+        Emit(dust, at, Vector3.up, 6, 1.2f, 0.06f, 0.42f, 0.6f);
+        Play(sPick, 0.68f, Random.Range(0.92f, 1.08f));
+    }
     public void Hurt() { if (this) Play(sHurt, 0.9f, Random.Range(0.9f, 1.05f)); }
     public void Whoosh(float pitch) { if (this) Play(sWhoosh, 0.45f, pitch * Random.Range(0.95f, 1.05f)); }
     public void Horn() { if (this) Play(sHorn, 0.9f, 1f); }
@@ -498,6 +506,21 @@ public sealed class CombatFx : MonoBehaviour
             float env = Mathf.Min(1f, t * 400f) * Mathf.Exp(-t * 48f);
             float f = 900f + 1400f * (t / 0.09f);
             return Mathf.Sin(2f * Mathf.PI * f * t) * env * 0.7f;
+        });
+    }
+
+    static AudioClip SynthesizePick()
+    {
+        var rng = new System.Random(31);
+        float Noise() => (float)rng.NextDouble() * 2f - 1f;
+        return Make("pick", 0.19f, (t, i, s) =>
+        {
+            float ring = (Mathf.Sin(2f * Mathf.PI * 1680f * t)
+                + 0.65f * Mathf.Sin(2f * Mathf.PI * 2520f * t)
+                + 0.35f * Mathf.Sin(2f * Mathf.PI * 3490f * t)) * 0.32f * Mathf.Exp(-t * 26f);
+            float crack = Noise() * 0.85f * Mathf.Exp(-t * 95f);
+            float rockThump = Mathf.Sin(2f * Mathf.PI * (140f - 180f * t) * t) * 0.45f * Mathf.Exp(-t * 32f);
+            return ring + crack + rockThump;
         });
     }
 

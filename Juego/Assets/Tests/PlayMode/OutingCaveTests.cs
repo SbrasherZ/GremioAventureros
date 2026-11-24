@@ -1550,4 +1550,194 @@ public class OutingCaveTests
         Assert.IsTrue(File.Exists(Path.Combine(CaveScreenshotFolder, "caverna_desde_arriba.png")), "caverna_desde_arriba.png exists");
         Assert.IsTrue(File.Exists(Path.Combine(CaveScreenshotFolder, "sala_de_combate_entrada.png")), "sala_de_combate_entrada.png exists");
     }
+
+    int FindClearVeinCellIndex()
+    {
+        var cave = Arena.Cave;
+        float clearRange = OutingTuning.InteractRange + 0.75f;
+        for (int i = 0; i < Arena.CaveVeinCellCountForTest; i++)
+        {
+            if (!Arena.TryGetVeinCellForTest(i, out var walkSpot, out _, out _, out bool mined, out _)) continue;
+            if (mined) continue;
+
+            bool blocked = false;
+            for (int c = 0; c < cave.Chambers.Count && !blocked; c++)
+            {
+                var ch = cave.Chambers[c];
+                if (ch.Kind != DungeonRoomKind.Safe && ch.Kind != DungeonRoomKind.Chest && ch.Kind != DungeonRoomKind.Core) continue;
+                var (cx, cz) = cave.CellToWorld(ch.X, ch.Z);
+                if (Vector2.Distance(new Vector2(walkSpot.x, walkSpot.z), new Vector2(cx, cz)) < clearRange)
+                    blocked = true;
+            }
+            for (int d = 0; d < cave.SecretDoors.Count && !blocked; d++)
+            {
+                var door = cave.SecretDoors[d];
+                for (int s = 0; s < door.Cells.Count && !blocked; s++)
+                {
+                    var (sx, sz) = cave.CellToWorld(door.Cells[s].X, door.Cells[s].Z);
+                    if (Vector2.Distance(new Vector2(walkSpot.x, walkSpot.z), new Vector2(sx, sz)) < clearRange)
+                        blocked = true;
+                }
+            }
+            if (!blocked) return i;
+        }
+        return Arena.CaveVeinCellCountForTest > 0 ? 0 : -1;
+    }
+
+    void KillAllHostiles()
+    {
+        foreach (var e in Arena.Enemies.ToArray())
+            if (e && !e.Ally && e.Alive) e.KillForTest();
+    }
+
+    [UnityTest]
+    public IEnumerator MiningVeinCellAddsResourceOrStoneToHaulAndCannotBeMinedTwice()
+    {
+        int seed = FindSeedWith(p => CaveGenerator.Generate(p, p.Seed).Veins.Count > 0);
+        yield return BootWithOuting(SampleOuting(seed));
+        yield return WaitUntilUnscaled(() => Arena.Cave != null && Arena.CaveRootForTest != null, 5f, "cave is built");
+        KillAllHostiles();
+        Arena.OutingHaul.Resources.Clear(); // kills drop loot: these tests count only what mining adds
+
+        int cellIdx = FindClearVeinCellIndex();
+        Assert.GreaterOrEqual(cellIdx, 0, "cave has at least one visible mineable vein cell");
+        Assert.IsTrue(Arena.TryGetVeinCellForTest(cellIdx, out var walkSpot, out var wallSpot, out _, out bool minedBefore, out var visualBefore));
+        Assert.IsFalse(minedBefore);
+        Assert.IsNotNull(visualBefore);
+
+        int totalCells = Arena.CaveVeinCellCountForTest;
+        var visualsBefore = new GameObject[totalCells];
+        var oresBefore = new CaveOre[totalCells];
+        for (int i = 0; i < totalCells; i++)
+            Arena.TryGetVeinCellForTest(i, out _, out _, out oresBefore[i], out _, out visualsBefore[i]);
+
+        Player.PlaceAt(walkSpot, YawToward(walkSpot, wallSpot));
+        yield return null;
+
+        Time.timeScale = 4f;
+        KeyDown(Key.E);
+        yield return WaitUntilUnscaled(() => Arena.IsMining, 1.5f, "mining starts when holding E next to vein");
+        Assert.AreEqual(MoveNoise.Fighting, Player.Noise, "mining produces fighting-level noise");
+
+        yield return WaitUntilUnscaled(() => Arena.OutingHaul.TotalResourceUnits > 0,
+            GatherTuning.MineSeconds + 1f, "vein cell finishes mining");
+
+        int minedIdx = -1;
+        GameObject visualAfter = null;
+        for (int i = 0; i < totalCells; i++)
+        {
+            if (Arena.TryGetVeinCellForTest(i, out _, out _, out _, out bool isMined, out var vis) && isMined)
+            {
+                minedIdx = i;
+                visualAfter = vis;
+                break;
+            }
+        }
+        Assert.GreaterOrEqual(minedIdx, 0, "a vein cell is marked mined");
+
+        int haulAfterFirst = Arena.OutingHaul.TotalResourceUnits;
+        Assert.Greater(haulAfterFirst, 0, "mining adds ore and/or stone to OutingHaul");
+        string expectedOreId = CaveGenerator.ResourceIdFor(oresBefore[minedIdx]);
+        foreach (var pair in Arena.OutingHaul.Resources)
+            Assert.IsTrue(pair.Key == expectedOreId || pair.Key == Guild.StoneId,
+                $"unexpected mined resource id '{pair.Key}'");
+
+        Assert.IsNotNull(visualAfter);
+        Assert.AreNotSame(visualsBefore[minedIdx], visualAfter);
+        Assert.IsTrue(visualAfter.name.StartsWith("VetaEscombro_"), $"mined cell replaced by rubble ({visualAfter.name})");
+
+        // Mark any adjacent sibling vein cells within InteractRange as mined so the second hold specifically tests the spent cell.
+        float range = OutingTuning.InteractRange + 1.5f;
+        for (int v = 0; v < Arena.Cave.Veins.Count; v++)
+        {
+            var vein = Arena.Cave.Veins[v];
+            for (int c = 0; c < vein.Cells.Count; c++)
+            {
+                var cell = vein.Cells[c];
+                var (cx, cz) = Arena.Cave.CellToWorld(cell.X, cell.Z);
+                if (Vector2.Distance(new Vector2(walkSpot.x, walkSpot.z), new Vector2(cx, cz)) <= range)
+                    vein.MinedCells.Add(cell);
+            }
+        }
+
+        KeyUp(Key.E);
+        yield return null;
+        yield return null;
+
+        KeyDown(Key.E);
+        float waitUntil = Time.time + 1.2f;
+        while (Time.time < waitUntil) yield return null;
+        Assert.IsFalse(Arena.IsMining, "spent vein cell cannot be mined a second time");
+        Assert.AreEqual(haulAfterFirst, Arena.OutingHaul.TotalResourceUnits, "haul does not grow on a spent cell");
+        KeyUp(Key.E);
+    }
+
+    [UnityTest]
+    public IEnumerator BlowCancelsMiningInProgress()
+    {
+        int seed = FindSeedWith(p => CaveGenerator.Generate(p, p.Seed).Veins.Count > 0);
+        yield return BootWithOuting(SampleOuting(seed));
+        yield return WaitUntilUnscaled(() => Arena.Cave != null && Arena.CaveRootForTest != null, 5f, "cave is built");
+        KillAllHostiles();
+        Arena.OutingHaul.Resources.Clear(); // kills drop loot: these tests count only what mining adds
+
+        int cellIdx = FindClearVeinCellIndex();
+        Assert.GreaterOrEqual(cellIdx, 0, "cave has a mineable vein cell");
+        Assert.IsTrue(Arena.TryGetVeinCellForTest(cellIdx, out var walkSpot, out var wallSpot, out _, out _, out _));
+
+        Player.PlaceAt(walkSpot, YawToward(walkSpot, wallSpot));
+        yield return null;
+
+        Time.timeScale = 4f;
+        KeyDown(Key.E);
+        yield return WaitUntilUnscaled(() => Arena.IsMining && Arena.MineProgress >= 0.25f, 2f, "mining reaches partial progress");
+
+        var blow = new EnemyAttack { Id = "golpe_prueba", Damage = 10f };
+        Player.ReceiveAttack(null, blow, 10f, false, Player.transform.position + Player.Forward);
+
+        Assert.IsFalse(Arena.IsMining, "a blow cancels active mining immediately");
+        Assert.AreEqual(0f, Arena.MineProgress, 1e-4f);
+
+        // Even while E stays held, mining remains cancelled until E is released.
+        for (int f = 0; f < 5; f++) yield return null;
+        Assert.IsFalse(Arena.IsMining, "mining stays cancelled until E is released");
+        Assert.AreEqual(0, Arena.OutingHaul.TotalResourceUnits);
+        Assert.IsTrue(Arena.TryGetVeinCellForTest(cellIdx, out _, out _, out _, out bool mined, out _));
+        Assert.IsFalse(mined);
+        KeyUp(Key.E);
+    }
+
+    [UnityTest]
+    public IEnumerator WithoutPickaxeHoldingEDoesNotMine()
+    {
+        int seed = FindSeedWith(p => CaveGenerator.Generate(p, p.Seed).Veins.Count > 0);
+        var outing = SampleOuting(seed);
+        outing.HasPickaxe = false;
+        yield return BootWithOuting(outing);
+        yield return WaitUntilUnscaled(() => Arena.Cave != null && Arena.CaveRootForTest != null, 5f, "cave is built");
+        KillAllHostiles();
+        Arena.OutingHaul.Resources.Clear(); // kills drop loot: these tests count only what mining adds
+
+        int cellIdx = FindClearVeinCellIndex();
+        Assert.GreaterOrEqual(cellIdx, 0, "cave has a mineable vein cell");
+        Assert.IsTrue(Arena.TryGetVeinCellForTest(cellIdx, out var walkSpot, out var wallSpot, out _, out _, out _));
+
+        Player.PlaceAt(walkSpot, YawToward(walkSpot, wallSpot));
+        yield return null;
+
+        Time.timeScale = 4f;
+        KeyDown(Key.E);
+        float waitUntil = Time.time + GatherTuning.MineSeconds + 0.6f;
+        while (Time.time < waitUntil)
+        {
+            Assert.IsFalse(Arena.IsMining, "cannot mine without a pickaxe");
+            yield return null;
+        }
+        KeyUp(Key.E);
+
+        Assert.AreEqual(0, Arena.OutingHaul.TotalResourceUnits);
+        Assert.IsTrue(Arena.TryGetVeinCellForTest(cellIdx, out _, out _, out _, out bool mined, out _));
+        Assert.IsFalse(mined);
+        Assert.IsTrue(Arena.Notes.Any(n => n.Contains("Necesitas un pico")), "logs Spanish no-pickaxe prompt");
+    }
 }

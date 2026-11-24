@@ -34,6 +34,20 @@ public sealed partial class ArenaBootstrap
         public System.Random Rng;
     }
 
+    sealed class CaveVeinCellEntry
+    {
+        public CaveVein Vein;
+        public int VeinIndex;
+        public int CellIndex;
+        public int CellX;
+        public int CellZ;
+        public Vector3 WallSpot;
+        public Vector3 WallNormal;
+        public Vector3 WalkableSpot;
+        public GameObject VisualRoot;
+        public bool Mined;
+    }
+
     public CaveMap Cave { get; private set; }
     public float LastCaveBuildSeconds { get; private set; }
     public bool PlayerTorchLit { get; private set; }
@@ -41,8 +55,16 @@ public sealed partial class ArenaBootstrap
     public IReadOnlyList<GameObject> CaveFeatureVisualsForTest => caveFeatureVisuals;
     public GameObject CaveRootForTest => caveRoot;
     public IReadOnlyList<GameObject> CaveRockPropsForTest => caveRockPropRoots;
+    // No player gathering level exists yet; defaults to GatherTuning.MinLevel (1).
+    public int PlayerGatheringLevel => GatherTuning.MinLevel;
+    public bool IsMining => miningVeinCell != null;
+    public float MineProgress => miningVeinCell != null && mineDuration > 0f ? Mathf.Clamp01(mineHoldTime / mineDuration) : 0f;
+    public float MineRemainingSeconds => miningVeinCell != null ? Mathf.Max(0f, mineDuration - mineHoldTime) : 0f;
+    public CaveOre? MiningOre => miningVeinCell?.Vein?.Ore;
+    public int CaveVeinCellCountForTest => caveVeinCells.Count;
 
     readonly List<CavePropEntry> caveProps = new List<CavePropEntry>();
+    readonly List<CaveVeinCellEntry> caveVeinCells = new List<CaveVeinCellEntry>();
     readonly List<GameObject> caveFeatureVisuals = new List<GameObject>();
     readonly List<GameObject> caveRockPropRoots = new List<GameObject>();
     readonly List<(Vector3 pos, Renderer[] renderers, bool visible)> caveRockCullEntries = new List<(Vector3, Renderer[], bool)>();
@@ -53,9 +75,15 @@ public sealed partial class ArenaBootstrap
     readonly Dictionary<ArenaEnemy, FlowEntry> targetFlows = new Dictionary<ArenaEnemy, FlowEntry>();
     readonly Dictionary<ArenaEnemy, FlowEntry> investigateFlows = new Dictionary<ArenaEnemy, FlowEntry>();
     FlowEntry playerFlow;
-    GameObject caveRoot, playerTorchRoot;
+    GameObject caveRoot, caveVeinsRoot, playerTorchRoot;
     Light playerTorchLight;
     float playerTorchPhase;
+    Mesh veinOutcropMesh;
+    CaveVeinCellEntry miningVeinCell;
+    Vector3 mineStartPos;
+    float mineHoldTime, mineDuration, nextPickSoundAt;
+    bool mineNeedsRelease;
+    int mineSwingsCompleted;
     Material[] caveFloorMats;
     Material caveWaterMat, caveWallMat, caveCeilMat;
 
@@ -112,11 +140,19 @@ public sealed partial class ArenaBootstrap
             if (companionTorches[i].light) Destroy(companionTorches[i].light.gameObject);
         if (Fx && Fx.CaveAmbiencePlaying) Fx.StopCaveAmbience();
         caveRoot = null;
+        caveVeinsRoot = null;
         playerTorchRoot = null;
         playerTorchLight = null;
         PlayerTorchLit = false;
         secretHoldTime = 0f;
+        miningVeinCell = null;
+        mineHoldTime = 0f;
+        mineDuration = 0f;
+        nextPickSoundAt = 0f;
+        mineNeedsRelease = false;
+        mineSwingsCompleted = 0;
         caveProps.Clear();
+        caveVeinCells.Clear();
         caveFeatureVisuals.Clear();
         caveRockPropRoots.Clear();
         caveRockCullEntries.Clear();
@@ -841,15 +877,68 @@ public sealed partial class ArenaBootstrap
         return go;
     }
 
+    Mesh GetVeinOutcropMesh()
+    {
+        if (veinOutcropMesh) return veinOutcropMesh;
+        float phi = (1f + Mathf.Sqrt(5f)) * 0.5f;
+        Vector3[] v =
+        {
+            new Vector3(-1f,  phi, 0f).normalized, new Vector3( 1f,  phi, 0f).normalized,
+            new Vector3(-1f, -phi, 0f).normalized, new Vector3( 1f, -phi, 0f).normalized,
+            new Vector3(0f, -1f,  phi).normalized, new Vector3(0f,  1f,  phi).normalized,
+            new Vector3(0f, -1f, -phi).normalized, new Vector3(0f,  1f, -phi).normalized,
+            new Vector3( phi, 0f, -1f).normalized, new Vector3( phi, 0f,  1f).normalized,
+            new Vector3(-phi, 0f, -1f).normalized, new Vector3(-phi, 0f,  1f).normalized,
+        };
+        int[] idx =
+        {
+            0,11,5,  0,5,1,   0,1,7,   0,7,10,  0,10,11,
+            1,5,9,   5,11,4,  11,10,2, 10,7,6,  7,1,8,
+            3,9,4,   3,4,2,   3,2,6,   3,6,8,   3,8,9,
+            4,9,5,   2,4,11,  6,2,10,  8,6,7,   9,8,1,
+        };
+        var mb = new MeshBuilder();
+        for (int i = 0; i < v.Length; i++) mb.Add(v[i] * 0.5f);
+        for (int i = 0; i < idx.Length; i += 3)
+        {
+            int a = idx[i], b = idx[i + 1], c = idx[i + 2];
+            Vector3 cross = Vector3.Cross(v[b] - v[a], v[c] - v[a]);
+            Vector3 outward = v[a] + v[b] + v[c];
+            if (Vector3.Dot(cross, outward) < 0f) mb.Tri(a, c, b);
+            else mb.Tri(a, b, c);
+        }
+        veinOutcropMesh = mb.Build("RocaVeta", flat: true);
+        return veinOutcropMesh;
+    }
+
+    static GameObject AddOutcropPiece(Transform parent, string name, Mesh mesh, Material mat, Vector3 localPos, Vector3 localScale, Vector3 localEuler)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = localPos;
+        go.transform.localScale = localScale;
+        go.transform.localRotation = Quaternion.Euler(localEuler);
+        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+        var mr = go.AddComponent<MeshRenderer>();
+        mr.sharedMaterial = mat;
+        mr.shadowCastingMode = ShadowCastingMode.Off;
+        return go;
+    }
+
     void BuildCaveVeins(CaveMap map)
     {
+        caveVeinCells.Clear();
+        caveVeinsRoot = null;
         if (!OutingUsesCave || map == null || !caveRoot || map.Veins.Count == 0) return;
-        var veinsRoot = new GameObject("Vetas");
-        veinsRoot.transform.SetParent(caveRoot.transform, false);
 
-        var copperFinish = new Finish(MaterialFor(CaveTuningGame.CopperOreColor, 0.72f, CaveTuningGame.CopperOreColor * CaveTuningGame.OreGlintStrength, false, Furniture.Plaster, 0.80f), 1f);
-        var ironFinish = new Finish(MaterialFor(CaveTuningGame.IronOreColor, 0.78f, CaveTuningGame.IronOreColor * CaveTuningGame.OreGlintStrength, false, Furniture.Plaster, 0.82f), 1f);
-        var coalFinish = new Finish(MaterialFor(CaveTuningGame.CoalOreColor, 0.25f, new Color(0.10f, 0.11f, 0.14f) * CaveTuningGame.CoalGlintStrength * 8f, false, Furniture.Plaster, 0.68f), 1f);
+        caveVeinsRoot = new GameObject("Vetas");
+        caveVeinsRoot.transform.SetParent(caveRoot.transform, false);
+
+        var outcropMesh = GetVeinOutcropMesh();
+        var rockMat = MaterialFor(CaveTuningGame.VeinOutcropRockColor, 0f, Color.black, false, Furniture.Plaster, CaveTuningGame.RockSmoothness);
+        var copperMat = MaterialFor(CaveTuningGame.CopperOreColor, 0.72f, CaveTuningGame.CopperOreColor * CaveTuningGame.VeinOreSpeckleEmission, false, Furniture.Plaster, 0.80f);
+        var ironMat = MaterialFor(CaveTuningGame.IronOreColor, 0.78f, CaveTuningGame.IronOreColor * CaveTuningGame.VeinOreSpeckleEmission, false, Furniture.Plaster, 0.82f);
+        var coalMat = MaterialFor(CaveTuningGame.CoalOreColor, 0.20f, CaveTuningGame.CoalGlintColor * CaveTuningGame.VeinCoalSpeckleEmission, false, Furniture.Plaster, 0.65f);
 
         float half = map.CellSize * 0.5f;
         (int dx, int dz)[] card = { (1, 0), (-1, 0), (0, 1), (0, -1) };
@@ -857,57 +946,145 @@ public sealed partial class ArenaBootstrap
         for (int i = 0; i < map.Veins.Count; i++)
         {
             var v = map.Veins[i];
-            var finish = v.Ore switch
+            if (v.Ore == CaveOre.None) continue;
+            var oreMat = v.Ore switch
             {
-                CaveOre.Copper => copperFinish,
-                CaveOre.Iron => ironFinish,
-                _ => coalFinish,
+                CaveOre.Copper => copperMat,
+                CaveOre.Iron => ironMat,
+                _ => coalMat,
             };
-            var kit = new FurnitureKit(unchecked(map.Seed * 313 + i * 97), null);
             var vr = new System.Random(unchecked(map.Seed * 521 + i * 7919));
-            bool anyPatch = false;
 
             for (int c = 0; c < v.Cells.Count; c++)
             {
                 var (vx, vz) = v.Cells[c];
                 var (wx, wz) = map.CellToWorld(vx, vz);
+
+                // Pick the first adjacent walkable neighbour to anchor this vein cell's rock outcrop.
+                int openDir = -1;
                 for (int d = 0; d < card.Length; d++)
                 {
-                    int nx = vx + card[d].dx;
-                    int nz = vz + card[d].dz;
-                    if (!map.Walkable(nx, nz)) continue;
-                    anyPatch = true;
-
-                    Vector2 faceN = new Vector2(card[d].dx, card[d].dz);
-                    Vector2 tangentXZ = new Vector2(faceN.y, -faceN.x);
-                    float baseFaceX = wx + card[d].dx * half;
-                    float baseFaceZ = wz + card[d].dz * half;
-                    float maxY = Mathf.Max(1.15f, WallTopHeightAt(map, baseFaceX, baseFaceZ) - 0.22f);
-
-                    for (int n = 0; n < 3; n++)
+                    if (map.Walkable(vx + card[d].dx, vz + card[d].dz))
                     {
-                        float lx = ((float)vr.NextDouble() - 0.5f) * 0.52f;
-                        float ly = Mathf.Lerp(0.55f, maxY, (float)vr.NextDouble());
-                        float bw = 0.18f + (float)vr.NextDouble() * 0.18f;
-                        float bh = 0.14f + (float)vr.NextDouble() * 0.16f;
-                        Vector3 refPos = new Vector3(baseFaceX + tangentXZ.x * lx, ly, baseFaceZ + tangentXZ.y * lx);
-
-                        ProjectOntoDisplacedWall(refPos, faceN, ly, out var hitPos, out var hitN);
-                        float yawFace = Mathf.Atan2(hitN.x, hitN.y) * Mathf.Rad2Deg;
-                        kit.Push(hitPos + new Vector3(hitN.x, 0f, hitN.y) * 0.025f, yawFace);
-                        kit.Box(finish, Vector3.zero, new Vector3(bw, bh, 0.07f),
-                            new Vector3((float)vr.NextDouble() * 25f - 12f, (float)vr.NextDouble() * 25f - 12f, (float)vr.NextDouble() * 40f - 20f));
-                        kit.Pop();
+                        openDir = d;
+                        break;
                     }
                 }
-            }
+                if (openDir < 0) continue;
 
-            if (!anyPatch) continue;
-            var go = kit.Build($"Veta_{i}_{v.Ore}");
-            go.transform.SetParent(veinsRoot.transform, false);
-            foreach (var r in go.GetComponentsInChildren<MeshRenderer>())
-                r.shadowCastingMode = ShadowCastingMode.Off;
+                int nx = vx + card[openDir].dx;
+                int nz = vz + card[openDir].dz;
+                var (nwx, nwz) = map.CellToWorld(nx, nz);
+
+                Vector2 faceN = new Vector2(card[openDir].dx, card[openDir].dz);
+                Vector2 tangentXZ = new Vector2(faceN.y, -faceN.x);
+                float baseFaceX = wx + card[openDir].dx * half;
+                float baseFaceZ = wz + card[openDir].dz * half;
+                float maxY = Mathf.Max(CaveTuningGame.VeinOutcropHeightMin + 0.25f,
+                    Mathf.Min(CaveTuningGame.VeinOutcropHeightMax, WallTopHeightAt(map, baseFaceX, baseFaceZ) - 0.30f));
+
+                float lx = ((float)vr.NextDouble() - 0.5f) * 0.34f;
+                float ly = Mathf.Lerp(CaveTuningGame.VeinOutcropHeightMin, maxY, (float)vr.NextDouble());
+                Vector3 refPos = new Vector3(baseFaceX + tangentXZ.x * lx, ly, baseFaceZ + tangentXZ.y * lx);
+
+                ProjectOntoDisplacedWall(refPos, faceN, ly, out var hitPos, out var hitN);
+                Vector3 wallNormal = new Vector3(hitN.x, 0f, hitN.y).normalized;
+                if (wallNormal.sqrMagnitude < 1e-4f) wallNormal = new Vector3(faceN.x, 0f, faceN.y).normalized;
+                float yawFace = Mathf.Atan2(wallNormal.x, wallNormal.z) * Mathf.Rad2Deg;
+                Vector3 wallSpot = hitPos + wallNormal * (CaveTuningGame.VeinOutcropDepth * 0.25f);
+
+                var cellGo = new GameObject($"Veta_{i}_{c}_{v.Ore}");
+                cellGo.transform.SetParent(caveVeinsRoot.transform, false);
+                cellGo.transform.SetPositionAndRotation(wallSpot, Quaternion.Euler(0f, yawFace, 0f));
+
+                float wScale = CaveTuningGame.VeinOutcropWidth * Mathf.Lerp(0.86f, 1.14f, (float)vr.NextDouble());
+                float hScale = CaveTuningGame.VeinOutcropHeight * Mathf.Lerp(0.86f, 1.14f, (float)vr.NextDouble());
+                float dScale = CaveTuningGame.VeinOutcropDepth * Mathf.Lerp(0.88f, 1.12f, (float)vr.NextDouble());
+
+                // Main squashed rock outcrop lump + two merged shoulder lumps.
+                AddOutcropPiece(cellGo.transform, "RocaPrincipal", outcropMesh, rockMat,
+                    Vector3.zero,
+                    new Vector3(wScale, hScale, dScale),
+                    new Vector3(((float)vr.NextDouble() - 0.5f) * 18f, ((float)vr.NextDouble() - 0.5f) * 20f, ((float)vr.NextDouble() - 0.5f) * 22f));
+
+                for (int s = 0; s < 2; s++)
+                {
+                    float side = s == 0 ? -1f : 1f;
+                    float sub = CaveTuningGame.VeinSecondaryLumpScale * Mathf.Lerp(0.85f, 1.15f, (float)vr.NextDouble());
+                    Vector3 offset = new Vector3(
+                        side * wScale * Mathf.Lerp(0.28f, 0.42f, (float)vr.NextDouble()),
+                        ((float)vr.NextDouble() - 0.5f) * hScale * 0.42f,
+                        -dScale * 0.08f);
+                    AddOutcropPiece(cellGo.transform, $"RocaSecundaria_{s}", outcropMesh, rockMat,
+                        offset,
+                        new Vector3(wScale * sub, hScale * sub, dScale * sub * 0.92f),
+                        new Vector3((float)vr.NextDouble() * 35f, (float)vr.NextDouble() * 35f, (float)vr.NextDouble() * 35f));
+                }
+
+                // Small emissive ore crystal speckles embedded on the visible front of the outcrop.
+                for (int k = 0; k < CaveTuningGame.VeinSpeckleCount; k++)
+                {
+                    float ang = (k + (float)vr.NextDouble() * 0.65f) * (Mathf.PI * 2f / CaveTuningGame.VeinSpeckleCount);
+                    float rad = Mathf.Lerp(0.14f, 0.44f, (float)vr.NextDouble());
+                    float sx = Mathf.Cos(ang) * wScale * rad;
+                    float sy = Mathf.Sin(ang) * hScale * rad;
+                    float dome = Mathf.Sqrt(Mathf.Max(0.12f, 1f - rad * rad * 2.4f));
+                    float sz = dScale * 0.44f * dome;
+                    float crystal = Mathf.Lerp(CaveTuningGame.VeinSpeckleSizeMin, CaveTuningGame.VeinSpeckleSizeMax, (float)vr.NextDouble());
+                    AddOutcropPiece(cellGo.transform, $"VetaBrillo_{k}", outcropMesh, oreMat,
+                        new Vector3(sx, sy, sz),
+                        new Vector3(crystal * 0.85f, crystal * 1.25f, crystal * 0.78f),
+                        new Vector3(((float)vr.NextDouble() - 0.5f) * 50f, ((float)vr.NextDouble() - 0.5f) * 50f, ((float)vr.NextDouble() - 0.5f) * 70f));
+                }
+
+                caveVeinCells.Add(new CaveVeinCellEntry
+                {
+                    Vein = v,
+                    VeinIndex = i,
+                    CellIndex = c,
+                    CellX = vx,
+                    CellZ = vz,
+                    WallSpot = wallSpot,
+                    WallNormal = wallNormal,
+                    WalkableSpot = Clamp(new Vector3(nwx, 0f, nwz), ArenaPlayer.Radius),
+                    VisualRoot = cellGo,
+                    Mined = v.IsCellMined(vx, vz),
+                });
+            }
         }
+    }
+
+    void ReplaceVeinWithRubble(CaveVeinCellEntry entry)
+    {
+        if (entry == null) return;
+        if (entry.VisualRoot) Destroy(entry.VisualRoot);
+        entry.VisualRoot = null;
+        entry.Mined = true;
+        if (!caveVeinsRoot) return;
+
+        var rubbleGo = new GameObject($"VetaEscombro_{entry.VeinIndex}_{entry.CellIndex}");
+        rubbleGo.transform.SetParent(caveVeinsRoot.transform, false);
+        Vector3 basePos = entry.WallSpot + entry.WallNormal * 0.14f;
+        float floorY = Cave != null ? FloorSurfaceHeight(Cave, basePos.x, basePos.z) : 0f;
+        rubbleGo.transform.position = new Vector3(basePos.x, floorY, basePos.z);
+
+        var outcropMesh = GetVeinOutcropMesh();
+        var rubbleMat = MaterialFor(CaveTuningGame.VeinRubbleRockColor, 0f, Color.black, false, Furniture.Plaster, CaveTuningGame.RockSmoothness);
+        var rr = new System.Random(unchecked((Cave?.Seed ?? 1) * 911 + entry.VeinIndex * 53 + entry.CellIndex * 19));
+
+        for (int p = 0; p < CaveTuningGame.VeinRubblePieces; p++)
+        {
+            float size = Mathf.Lerp(CaveTuningGame.VeinRubbleSizeMin, CaveTuningGame.VeinRubbleSizeMax, (float)rr.NextDouble());
+            float ang = (p + (float)rr.NextDouble() * 0.6f) * (Mathf.PI * 2f / CaveTuningGame.VeinRubblePieces);
+            float dist = Mathf.Lerp(0.03f, 0.22f, (float)rr.NextDouble());
+            float h = size * Mathf.Lerp(0.55f, 0.85f, (float)rr.NextDouble());
+            AddOutcropPiece(rubbleGo.transform, $"Escombro_{p}", outcropMesh, rubbleMat,
+                new Vector3(Mathf.Cos(ang) * dist, h * 0.35f, Mathf.Sin(ang) * dist),
+                new Vector3(size, h, size * Mathf.Lerp(0.75f, 1.15f, (float)rr.NextDouble())),
+                new Vector3((float)rr.NextDouble() * 40f, (float)rr.NextDouble() * 360f, (float)rr.NextDouble() * 40f));
+        }
+
+        entry.VisualRoot = rubbleGo;
     }
 
     void BuildCaveSecretDoors(CaveMap map)
@@ -1269,12 +1446,15 @@ public sealed partial class ArenaBootstrap
         }
 
         var k = UnityEngine.InputSystem.Keyboard.current;
-        if (k != null && Player.Alive && Player.InputEnabled)
+        if (k != null && Player.Alive && Player.InputEnabled && outingState == OutingState.RoomActive)
         {
+            if (!k.eKey.isPressed) mineNeedsRelease = false;
+
             var near = NearestCaveProp();
             if (near != null)
             {
                 secretHoldTime = 0f;
+                CancelCaveMining();
                 if (near.Room.Kind == DungeonRoomKind.Safe && k.eKey.wasPressedThisFrame)
                     RestAtCaveCampfire(near);
                 else if (near.Room.Kind == DungeonRoomKind.Chest && k.eKey.wasPressedThisFrame)
@@ -1293,26 +1473,204 @@ public sealed partial class ArenaBootstrap
             {
                 coreHoldTime = 0f;
                 int doorIdx = NearestClosedSecretDoor();
-                if (doorIdx >= 0 && k.eKey.isPressed)
+                if (doorIdx >= 0)
                 {
-                    secretHoldTime += Time.deltaTime;
-                    if (secretHoldTime >= CaveTuningGame.SecretOpenSeconds)
+                    CancelCaveMining();
+                    if (k.eKey.isPressed)
+                    {
+                        secretHoldTime += Time.deltaTime;
+                        if (secretHoldTime >= CaveTuningGame.SecretOpenSeconds)
+                        {
+                            secretHoldTime = 0f;
+                            OpenCaveSecret(doorIdx);
+                        }
+                    }
+                    else
                     {
                         secretHoldTime = 0f;
-                        OpenCaveSecret(doorIdx);
                     }
                 }
                 else
                 {
                     secretHoldTime = 0f;
+                    UpdateCaveMining(k);
                 }
             }
         }
         else
         {
             secretHoldTime = 0f;
+            CancelCaveMining();
+            if (k == null || !k.eKey.isPressed) mineNeedsRelease = false;
         }
     }
+
+    CaveVeinCellEntry NearestMineableVeinCell()
+    {
+        if (Cave == null || !Player || caveVeinCells.Count == 0) return null;
+        CaveVeinCellEntry best = null;
+        float bestDist = OutingTuning.InteractRange;
+        var p = Player.transform.position;
+        for (int i = 0; i < caveVeinCells.Count; i++)
+        {
+            var entry = caveVeinCells[i];
+            if (entry.Mined || entry.Vein == null || entry.Vein.IsCellMined(entry.CellX, entry.CellZ)) continue;
+            float d = FlatDistance(p, entry.WallSpot);
+            if (d > bestDist) continue;
+            if (!HasClearLine(p, entry.WalkableSpot)) continue;
+            bestDist = d;
+            best = entry;
+        }
+        return best;
+    }
+
+    public bool TryGetVeinCellForTest(int index, out Vector3 walkableSpot, out Vector3 wallSpot, out CaveOre ore, out bool mined, out GameObject visual)
+    {
+        if (index >= 0 && index < caveVeinCells.Count)
+        {
+            var e = caveVeinCells[index];
+            walkableSpot = e.WalkableSpot;
+            wallSpot = e.WallSpot;
+            ore = e.Vein.Ore;
+            mined = e.Mined || e.Vein.IsCellMined(e.CellX, e.CellZ);
+            visual = e.VisualRoot;
+            return true;
+        }
+        walkableSpot = Vector3.zero;
+        wallSpot = Vector3.zero;
+        ore = CaveOre.None;
+        mined = false;
+        visual = null;
+        return false;
+    }
+
+    public void CancelCaveMining(bool requireRelease = false, string reason = null)
+    {
+        bool wasMining = miningVeinCell != null;
+        miningVeinCell = null;
+        mineHoldTime = 0f;
+        mineDuration = 0f;
+        nextPickSoundAt = 0f;
+        if (requireRelease) mineNeedsRelease = true;
+        if (wasMining && !string.IsNullOrEmpty(reason)) Note(reason);
+    }
+
+    // Companions do not mine for now; only the Boss uses the pickaxe.
+    void UpdateCaveMining(UnityEngine.InputSystem.Keyboard k)
+    {
+        if (!k.eKey.isPressed)
+        {
+            if (miningVeinCell != null) CancelCaveMining();
+            return;
+        }
+        if (mineNeedsRelease) return;
+
+        if (ActiveOuting != null && !ActiveOuting.HasPickaxe)
+        {
+            CancelCaveMining();
+            if (k.eKey.wasPressedThisFrame && NearestMineableVeinCell() != null)
+            {
+                Note("Necesitas un pico");
+                Floating(Player.transform.position + Player.Forward * 1.1f + Vector3.up * 0.4f, "Necesitas un pico", UiTheme.WarningColor);
+            }
+            return;
+        }
+
+        if (Player.Current != ArenaPlayer.Action.Idle || Player.Cast != null)
+        {
+            CancelCaveMining(requireRelease: true);
+            return;
+        }
+
+        if (miningVeinCell == null)
+        {
+            var target = NearestMineableVeinCell();
+            if (target == null) return;
+            miningVeinCell = target;
+            mineStartPos = Player.transform.position;
+            mineHoldTime = 0f;
+            mineDuration = GatheringRules.MineSeconds(PlayerGatheringLevel);
+            nextPickSoundAt = Time.time;
+        }
+
+        if (miningVeinCell.Mined || miningVeinCell.Vein == null || miningVeinCell.Vein.IsCellMined(miningVeinCell.CellX, miningVeinCell.CellZ))
+        {
+            CancelCaveMining();
+            return;
+        }
+
+        if (FlatDistance(Player.transform.position, mineStartPos) > CaveTuningGame.MiningCancelMoveDistance
+            || FlatDistance(Player.transform.position, miningVeinCell.WallSpot) > OutingTuning.InteractRange)
+        {
+            CancelCaveMining(requireRelease: true, reason: "Minado cancelado");
+            return;
+        }
+
+        // Mining strikes are loud enough for nearby hostiles to hear.
+        Player.MarkActionNoise();
+        if (Time.time >= nextPickSoundAt)
+        {
+            if (Fx) Fx.Pick(miningVeinCell.WallSpot);
+            nextPickSoundAt = Time.time + CaveTuningGame.PickSwingIntervalSeconds;
+        }
+
+        mineHoldTime += Time.deltaTime;
+        if (mineHoldTime >= mineDuration)
+            CompleteCaveMining(miningVeinCell);
+    }
+
+    void CompleteCaveMining(CaveVeinCellEntry entry)
+    {
+        if (entry == null || entry.Vein == null)
+        {
+            CancelCaveMining(requireRelease: true);
+            return;
+        }
+        int seed = unchecked((ActiveOuting?.Seed ?? 1) * 7919 ^ (entry.VeinIndex * 397) ^ (entry.CellX * 31) ^ (entry.CellZ * 17) ^ (++mineSwingsCompleted * 101));
+        var mineRng = new System.Random(seed);
+        if (!GatheringRules.TryMineCell(entry.Vein, entry.CellX, entry.CellZ, mineRng, out var drop, PlayerGatheringLevel))
+        {
+            CancelCaveMining(requireRelease: true);
+            return;
+        }
+
+        OutingHaul.AddMineDrop(drop);
+        ReplaceVeinWithRubble(entry);
+        if (Fx) Fx.Pick(entry.WallSpot);
+
+        string summary = FormatMineDropNote(drop);
+        if (!string.IsNullOrEmpty(summary))
+        {
+            Floating(entry.WallSpot + Vector3.up * 0.35f, summary, CaveTuningGame.MineDropFloaterColor);
+            Note($"Minado: {summary}");
+        }
+        CancelCaveMining(requireRelease: true);
+    }
+
+    string FormatMineDropNote(MineDrop drop)
+    {
+        var parts = new List<string>(2);
+        if (drop.OreUnits > 0) parts.Add($"+{drop.OreUnits} {ShortMineResourceName(drop.OreResourceId)}");
+        if (drop.StoneUnits > 0) parts.Add($"+{drop.StoneUnits} {ShortMineResourceName(drop.StoneResourceId)}");
+        return string.Join(", ", parts);
+    }
+
+    string ShortMineResourceName(string resourceId) => resourceId switch
+    {
+        "mineral_cobre" => "mineral de cobre",
+        "mineral_hierro" => "mineral de hierro",
+        "carbon" => "carbón",
+        Guild.StoneId => "piedra",
+        _ => narrative?.FindResource(resourceId)?.Unit ?? resourceId ?? "",
+    };
+
+    static string VeinOreDisplayName(CaveOre ore) => ore switch
+    {
+        CaveOre.Copper => "veta de cobre",
+        CaveOre.Iron => "veta de hierro",
+        CaveOre.Coal => "veta de carbón",
+        _ => "veta",
+    };
 
     void RestAtCaveCampfire(CavePropEntry prop)
     {

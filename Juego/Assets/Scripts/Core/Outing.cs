@@ -56,6 +56,12 @@ namespace AdventurersGuild.Core
             }
             if (loot.Weapon != null) Weapons.Add(loot.Weapon);
         }
+
+        public void AddMineDrop(MineDrop drop)
+        {
+            if (drop.OreUnits > 0) AddResource(drop.OreResourceId, drop.OreUnits);
+            if (drop.StoneUnits > 0) AddResource(drop.StoneResourceId, drop.StoneUnits);
+        }
     }
 
     // An outing led by the Boss into a dungeon contract with guild adventurers.
@@ -70,6 +76,8 @@ namespace AdventurersGuild.Core
         public DungeonPlan Plan;
         public float Rain;
         public bool Storm;
+        // True for every outing for now; becomes an equipment item once Boss tools exist.
+        public bool HasPickaxe = true;
 
         public Outing() { }
 
