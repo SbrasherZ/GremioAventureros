@@ -58,7 +58,6 @@ public class InterfaceGalleryTests : GuildSceneFixture
             if (shop != null) { Set("openShop", shop); yield return Shot(p + "15_tienda"); Shut(); }
             else Debug.Log("[QA] interfaz: no shop yet");
 
-            if (Territory.Plots.Count > 0) { Set("openPlotSign", Territory.Plots[0]); yield return Shot(p + "16_cartel_parcela"); Shut(); }
             Set("openCaseIndex", 0); yield return Shot(p + "17_vitrina"); Shut();
 
             // The bottom "E: …" hint at the gate and at the Boss's chair.
@@ -100,19 +99,6 @@ public class InterfaceGalleryTests : GuildSceneFixture
                 Set("inspectedNpc", npc);
                 yield return Shot(p + "21_ficha_npc"); Shut();
             }
-
-            var isFree = typeof(GuildBootstrap).GetMethod("IsFreePlotSign", Any);
-            foreach (var plot in Territory.Plots)
-            {
-                var args = new object[] { plot, null };
-                if (!(bool)isFree.Invoke(Game, args)) continue;
-                var sign = ((GameObject)args[1]).transform.position;
-                PutBossAt(new Vector3(sign.x + 1f, sign.y + 1f, sign.z));
-                yield return null;
-                Call("OpenPlotSignMenu", plot);
-                yield return Shot(p + "22_cartel_parcela"); Shut();
-                break;
-            }
         }
     }
 
@@ -132,7 +118,6 @@ public class InterfaceGalleryTests : GuildSceneFixture
             Set(f, false);
         Set("inspectedNpc", null);
         Set("openShop", null);
-        Set("openPlotSign", null);
         Set("openCaseIndex", -1);
         Call("SetBuildMode", false);
         Call("ClosePauseMenu");

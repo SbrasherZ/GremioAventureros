@@ -594,7 +594,7 @@ public class TownPlayTests : GuildSceneFixture
     }
 
     [UnityTest, Timeout(60000)]
-    public IEnumerator BossCanSwitchAFreePlotBetweenHouseAndShopAtItsSaleSign()
+    public IEnumerator PressingENearAFreePlotSaleSignDoesNothing()
     {
         yield return null;
         var guild = Game.Guild;
@@ -607,18 +607,9 @@ public class TownPlayTests : GuildSceneFixture
         yield return null;
 
         yield return Press(Key.E);
-        Assert.IsTrue(Game.PlotSignMenuShown, "E near a free plot's sale sign must open the plot sign menu");
-
-        yield return Press(Key.E);
-        Assert.IsTrue(guild.IsBusiness(plot.PlanId), "pressing E in the plot sign menu must switch the plot to shop");
-        Assert.IsTrue(Game.PlotSignMenuShown, "switching use keeps the plot sign menu open");
-
-        yield return Press(Key.E);
-        Assert.IsFalse(guild.IsBusiness(plot.PlanId), "pressing E again must switch the plot back to house");
-        Assert.IsTrue(Game.PlotSignMenuShown, "switching back keeps the plot sign menu open");
-
-        yield return Press(Key.Escape);
-        Assert.IsFalse(Game.PlotSignMenuShown, "Escape must close the plot sign menu");
+        Assert.IsFalse(guild.IsBusiness(plot.PlanId), "E near a free plot's sale sign must not change plot use");
+        Assert.IsFalse(Game.BossMenuShown, "E near a free plot's sale sign must not open the Boss menu");
+        Assert.IsNotNull(Territory.SaleSignFor(plot.PlanId), "free plot sale sign model must remain");
     }
 
     [UnityTest, Timeout(60000)]

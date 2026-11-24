@@ -153,7 +153,7 @@ public partial class GuildBootstrap
         }
 
         if (guild != null && !building && !counterMode && !AtCounterFacing && !(AtCounter && HasCounterRequest)
-            && openShop == null && !PlotSignMenuShown && !CaseMenuShown && !showContractsMenu
+            && openShop == null && !CaseMenuShown && !showContractsMenu
             && keyboard.tabKey.wasPressedThisFrame)
         {
             OpenInventoryMenu();

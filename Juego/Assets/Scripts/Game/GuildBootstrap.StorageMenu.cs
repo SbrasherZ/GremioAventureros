@@ -323,7 +323,7 @@ public partial class GuildBootstrap
         string appraised = w.AppraisedValue != null
             ? $"Tasado ≈{Currency.Format(w.AppraisedValue.Value)}"
             : "Sin tasar";
-        GUILayout.Label($"{DisplayText.Of(w.Rarity)} · Daño {w.Damage} · {appraised}", pauseBodyStyle);
+        GUILayout.Label($"{DisplayText.Of(w.Rarity)} · {DisplayText.MetalOf(w.Rarity)} · Daño {w.Damage} · {appraised}", pauseBodyStyle);
         GUILayout.EndVertical();
     }
 

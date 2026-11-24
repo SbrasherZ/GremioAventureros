@@ -582,4 +582,133 @@ namespace AdventurersGuild.Core
             return best;
         }
     }
+
+    // Derived combat numbers for the arena stats panel (ArenaBootstrap.Stats.cs): always-on stats, equipment, sheet buffs
+    // and always-on passives computed with the exact same Core rules as ArenaPlayer. Conditional passives stay out of these numbers.
+    public readonly struct CombatStatSummary
+    {
+        public readonly float MaxHealth;
+        public readonly float LivingBulwarkFactor;
+        public readonly float Potency;
+        public readonly float BasicDamage;
+        public readonly float BasicDamageFactor;
+        public readonly float HeavyDamage;
+        public readonly float HeavyDamageFactor; // always-on part of ChargedHeavyFactor (Brazo de Yunque); Encadenado Feroz is conditional
+        public readonly float CritChance;
+        public readonly float CritMultiplier;
+        public readonly float CritMultiplierFactor;
+        public readonly float StatAttackSpeedFactor;
+        public readonly float QuiverFactor;
+        public readonly float AttackSpeed;
+        public readonly float RunFactor;
+        public readonly float RunLossFactor;
+        public readonly float IronHabitMoveFactor;
+        public readonly float WalkSpeed;
+        public readonly float RunSpeed;
+        public readonly float LightDodgeBonus;
+        public readonly float DodgeReachBonus;
+        public readonly float DodgeDistance;
+        public readonly float DodgeVigorFactor;
+        public readonly float DodgeVigor;
+        public readonly float DodgeInvulnerableBonus;
+        public readonly float DodgeInvulnerable;
+        public readonly float PlayerKg;
+        public readonly float PoiseFactor;
+        public readonly float Poise;
+        public readonly float BlockVigorFactor;
+        public readonly float BlockVigor;
+        public readonly float BlockReductionBonus;
+        public readonly float StatusFactor;
+        public readonly float PoisonResist;
+        public readonly float ShockResist;
+
+        CombatStatSummary(
+            float maxHealth, float livingBulwarkFactor,
+            float potency, float basicDamage, float basicDamageFactor, float heavyDamage, float heavyDamageFactor,
+            float critChance, float critMultiplier, float critMultiplierFactor,
+            float statAttackSpeedFactor, float quiverFactor, float attackSpeed,
+            float runFactor, float runLossFactor, float ironHabitMoveFactor, float walkSpeed, float runSpeed,
+            float lightDodgeBonus, float dodgeReachBonus, float dodgeDistance,
+            float dodgeVigorFactor, float dodgeVigor, float dodgeInvulnerableBonus, float dodgeInvulnerable,
+            float playerKg, float poiseFactor, float poise,
+            float blockVigorFactor, float blockVigor, float blockReductionBonus,
+            float statusFactor, float poisonResist, float shockResist)
+        {
+            MaxHealth = maxHealth; LivingBulwarkFactor = livingBulwarkFactor;
+            Potency = potency; BasicDamage = basicDamage; BasicDamageFactor = basicDamageFactor;
+            HeavyDamage = heavyDamage; HeavyDamageFactor = heavyDamageFactor;
+            CritChance = critChance; CritMultiplier = critMultiplier; CritMultiplierFactor = critMultiplierFactor;
+            StatAttackSpeedFactor = statAttackSpeedFactor; QuiverFactor = quiverFactor; AttackSpeed = attackSpeed;
+            RunFactor = runFactor; RunLossFactor = runLossFactor; IronHabitMoveFactor = ironHabitMoveFactor;
+            WalkSpeed = walkSpeed; RunSpeed = runSpeed;
+            LightDodgeBonus = lightDodgeBonus; DodgeReachBonus = dodgeReachBonus; DodgeDistance = dodgeDistance;
+            DodgeVigorFactor = dodgeVigorFactor; DodgeVigor = dodgeVigor;
+            DodgeInvulnerableBonus = dodgeInvulnerableBonus; DodgeInvulnerable = dodgeInvulnerable;
+            PlayerKg = playerKg; PoiseFactor = poiseFactor; Poise = poise;
+            BlockVigorFactor = blockVigorFactor; BlockVigor = blockVigor; BlockReductionBonus = blockReductionBonus;
+            StatusFactor = statusFactor; PoisonResist = poisonResist; ShockResist = shockResist;
+        }
+
+        public static CombatStatSummary Compute(StatBlock stats, Loadout loadout, StatSheet sheet, PassiveCombat passives, float baseWalkSpeed)
+        {
+            bool heavy = loadout.WeightClass == WeightClass.Heavy;
+            bool shieldOrHeavy = loadout.HasShield || heavy;
+            float livingBulwark = passives?.MaxHealthFactor(shieldOrHeavy) ?? 1f;
+            float maxHealth = StatRules.MaxHealth(stats) * livingBulwark;
+
+            float potency = StatRules.Potency(stats, loadout.Main);
+            float basicFactor = passives?.BasicDamageFactor ?? 1f;
+            float basicDamage = (loadout.IsMagic ? loadout.MainDamage : loadout.MainDamage * potency) * basicFactor;
+            // Always-on part of ChargedHeavyFactor (Brazo de Yunque); Encadenado Feroz depends on consecutive hits (conditional).
+            float heavyFactor = passives?.HeavySkillFactor ?? 1f;
+            float heavyDamage = CombatRules.Heavy(loadout, CombatTuning.ChargeLevels).Damage * potency * heavyFactor;
+
+            float critChance = StatRules.CritChance(stats);
+            float critMultFactor = passives?.CritMultiplierFactor ?? 1f;
+            float critMult = StatRules.CritMultiplier(stats, loadout.IsMagic, critMultFactor);
+
+            float statSpeedFactor = loadout.IsMagic ? 1f : StatRules.AttackSpeedFactor(stats);
+            float quiverFactor = loadout.IsRanged && !loadout.IsMagic ? (passives?.QuiverFactor ?? 1f) : 1f;
+            float sheetAttackSpeed = sheet?.AttackSpeedFactor ?? 1f;
+            float attackSpeed = CombatRules.AttackSpeed(loadout, statSpeedFactor * sheetAttackSpeed * quiverFactor);
+
+            float kg = CombatRules.PlayerKg(loadout);
+            float runLoss = passives?.RunLossFactor ?? 1f;
+            float runFactor = CombatRules.RunFactor(kg, StatRules.RunDexterity(stats), runLoss);
+            float sheetMoveSpeed = sheet?.MoveSpeedFactor ?? 1f;
+            float ironHabitMove = passives?.IronHabitMove(heavy) ?? 1f;
+            float walkSpeed = baseWalkSpeed * sheetMoveSpeed * ironHabitMove;
+            float runSpeed = baseWalkSpeed * runFactor * sheetMoveSpeed * ironHabitMove;
+
+            float lightDodge = loadout.WeightClass == WeightClass.Light ? (passives?.LightDodgeBonus ?? 0f) : 0f;
+            float reachBonus = passives?.DodgeReachBonus ?? 0f;
+            float dodgeDistance = (CombatRules.DodgeDistance(loadout, lightDodge) + reachBonus) * ironHabitMove * StatRules.Agility(stats);
+            float dodgeVigorFactor = passives?.DodgeVigorFactor ?? 1f;
+            float dodgeVigor = CombatRules.DodgeVigor(loadout) * StatRules.Quickness(stats) * dodgeVigorFactor;
+            float dodgeInvulnBonus = passives?.DodgeInvulnerableBonus ?? 0f;
+            float dodgeInvuln = StatRules.DodgeInvulnerable(stats, dodgeInvulnBonus);
+
+            float poiseFactor = passives?.PoiseFactor ?? 1f;
+            float poise = (kg + StatRules.Poise(stats) * CombatTuning.PoisePerConstitution) * poiseFactor;
+            float blockVigorFactor = passives?.BlockVigorFactor ?? 1f;
+            float blockVigor = StatRules.BlockVigorFactor(stats) * blockVigorFactor;
+            float blockReductionBonus = passives?.BlockReductionBonus ?? 0f;
+
+            float statusFactor = passives?.StatusFactor ?? 1f;
+            float poisonResist = 1f - (1f - StatRules.StatusResist(stats, Status.Poison)) * statusFactor;
+            float shockResist = 1f - (1f - StatRules.StatusResist(stats, Status.Shock)) * statusFactor;
+
+            return new CombatStatSummary(
+                maxHealth, livingBulwark,
+                potency, basicDamage, basicFactor, heavyDamage, heavyFactor,
+                critChance, critMult, critMultFactor,
+                statSpeedFactor, quiverFactor, attackSpeed,
+                runFactor, runLoss, ironHabitMove, walkSpeed, runSpeed,
+                lightDodge, reachBonus, dodgeDistance,
+                dodgeVigorFactor, dodgeVigor, dodgeInvulnBonus, dodgeInvuln,
+                kg, poiseFactor, poise,
+                blockVigorFactor, blockVigor, blockReductionBonus,
+                statusFactor, poisonResist, shockResist);
+        }
+    }
 }

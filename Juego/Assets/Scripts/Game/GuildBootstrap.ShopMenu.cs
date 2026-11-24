@@ -54,7 +54,7 @@ public partial class GuildBootstrap
         }
 
         if (!building && !NearGate() && !(AtCounter && HasCounterRequest) && !AtBossChair
-            && NearestTownInteractable(out var shop, out _, out _) == TownInteractableKind.Shop
+            && NearestTownInteractable(out var shop, out _) == TownInteractableKind.Shop
             && keyboard.eKey.wasPressedThisFrame)
         {
             OpenShopMenu(shop);

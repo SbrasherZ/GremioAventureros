@@ -78,7 +78,7 @@ public partial class GuildBootstrap
 
     bool CanOpenContractsMenu() =>
         !building && !NearGate() && !(AtCounter && HasCounterRequest) && !AtBossChair
-        && !AtStorage && !AtShopCounter && !PlotSignMenuShown && openShop == null
+        && !AtStorage && !AtShopCounter && openShop == null
         && !showStorageMenu && !showBossMenu && !showPlotNote && !showPartyNote && !CaseMenuShown
         && !showPause && !showOuting && !showLog && !showReports && !showWall && !showTown && !chatOpen
         && !ReturnSummaryOpen && !MapOpen && inspectedNpc == null

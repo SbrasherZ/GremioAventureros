@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using AdventurersGuild.Core;
 using UnityEngine;
 
@@ -120,26 +121,7 @@ public sealed partial class ArenaBootstrap
         }
 
         // What the build gives with the weapons in hand.
-        var main = l.Main;
-        float potency = StatRules.Potency(s, main);
-        float speedFactor = l.IsMagic ? 1 : StatRules.AttackSpeedFactor(s);
-        float push = CombatRules.HeavyPush(StatRules.Push(s), l, CombatTuning.ChargeLevels);
-        float kg = CombatRules.PlayerKg(l);
-        string shoves = "";
-        for (int i = 0; i < ShoveTargets.Length; i++)
-            shoves += $"{(i > 0 ? " · " : "")}{ShoveTargetNames[i]} {DisplayText.Of(CombatRules.Outcome(CombatRules.ShoveRatio(push, ShoveTargets[i].Weight, CombatTuning.EnemyConstitution)))}";
-        GUILayout.Label(
-            $"Vida {Player.MaxHealth:0} · vigor {StatRules.MaxVigor(s):0} (+{StatRules.VigorRegen(s):0.#}/s) · maná {StatRules.MaxMana(s):0} (+{StatRules.ManaRegen(s) * l.RecoveryFactor:0.#}/s)\n"
-            + $"Daño ({DisplayText.Of(main.Traits.Stat)} ×{potency:0.00}): básico {(l.IsMagic ? l.MainDamage : l.MainDamage * potency):0.#} · pesado a carga {CombatTuning.ChargeLevels} {CombatRules.Heavy(l, CombatTuning.ChargeLevels).Damage * potency:0.#}\n"
-            + $"Crítico {StatRules.CritChance(s):P1} × {StatRules.CritMultiplier(s, l.IsMagic):0.00}\n"
-            + $"Defensa: física {FormatDefence(l, false)} · mágica {FormatDefence(l, true)}\n"
-            + $"Velocidad: ataque {CombatRules.AttackSpeed(l, speedFactor * Player.Sheet.AttackSpeedFactor):0.00} (×{speedFactor:0.00}"
-            + (Player.Sheet.Total(HiddenStat.AttackSpeed) > 0 ? $", bufos +{Player.Sheet.Total(HiddenStat.AttackSpeed) * 100f:0} %" : "") + $") · andar {ArenaPlayer.Speed * Player.Sheet.MoveSpeedFactor:0.0} m/s · correr {ArenaPlayer.Speed * Player.RunFactor * Player.Sheet.MoveSpeedFactor:0.0} m/s"
-            + (Player.Sheet.Total(HiddenStat.MoveSpeed) > 0 ? $" (bufos +{Player.Sheet.Total(HiddenStat.MoveSpeed) * 100f:0} %)" : "") + "\n"
-            + $"Paso rápido {CombatRules.DodgeDistance(l) * StatRules.Agility(s):0.0} m · vigor {CombatRules.DodgeVigor(l) * StatRules.Quickness(s) * Player.Passives.DodgeVigorFactor:0.#} · invulnerable {StatRules.DodgeInvulnerable(s):0.00} s\n"
-            + $"Aplomo {(kg + StatRules.Poise(s) * CombatTuning.PoisePerConstitution) * Player.Passives.PoiseFactor:0} (peso {kg:0} kg) · bloqueo: vigor ×{StatRules.BlockVigorFactor(s) * Player.Passives.BlockVigorFactor:0.00}\n"
-            + $"Empuje del pesado {push:0}: {shoves}\n"
-            + $"Estados más cortos: {DisplayText.Of(Status.Poison)} −{StatRules.StatusResist(s, Status.Poison):P0} · {DisplayText.Of(Status.Shock)} −{StatRules.StatusResist(s, Status.Shock):P0}", small);
+        GUILayout.Label(FormatStatsSummary(s, l, Player.Sheet, Player.Passives, ArenaPlayer.Speed), small);
         // Trial button for Fortificación: the label shows its real effect on this armour (the "dummy" rule, section 4.6).
         float fortifyLeft = Player.Sheet.Remaining(HiddenStat.PhysicalDefence, StatSources.Fortify);
         float withoutFortify = Player.Sheet.Total(HiddenStat.PhysicalDefence) - (fortifyLeft > 0 ? FortifyTuning.Defence : 0);
@@ -151,11 +133,144 @@ public sealed partial class ArenaBootstrap
         PassivePanel(h);
     }
 
-    string FormatDefence(Loadout l, bool magical)
+    // Builds the Spanish summary shown in panel C from Core's CombatStatSummary, listing always-on sources inline
+    // and conditional passives on a separate "condicional:" note line (docs/borradores/estadisticas_ocultas.md §2).
+    public static string FormatStatsSummary(StatBlock s, Loadout l, StatSheet sheet, PassiveCombat passives, float baseWalkSpeed = ArenaPlayer.Speed)
     {
-        if (Player.Sheet.IsEmpty) return $"{l.DefenceReduction(magical) * 100f:0} %";
-        float total = Player.Sheet.Reduction(magical) * 100f;
-        float armour = Player.Sheet.ReductionOf(magical, StatSources.ArmourSource) * 100f;
+        var summary = CombatStatSummary.Compute(s, l, sheet, passives, baseWalkSpeed);
+        var main = l.Main;
+        float push = CombatRules.HeavyPush(StatRules.Push(s), l, CombatTuning.ChargeLevels);
+        string shoves = "";
+        for (int i = 0; i < ShoveTargets.Length; i++)
+            shoves += $"{(i > 0 ? " · " : "")}{ShoveTargetNames[i]} {DisplayText.Of(CombatRules.Outcome(CombatRules.ShoveRatio(push, ShoveTargets[i].Weight, CombatTuning.EnemyConstitution)))}";
+
+        string healthNote = summary.LivingBulwarkFactor > 1f
+            ? $" ({FormatPctSource(summary.LivingBulwarkFactor - 1f, DisplayText.Of(PassiveId.LivingBulwark))})"
+            : "";
+        string basicNote = summary.BasicDamageFactor > 1f
+            ? $" ({FormatPctSource(summary.BasicDamageFactor - 1f, DisplayText.Of(PassiveId.StoneKnuckles))})"
+            : "";
+        string heavyNote = summary.HeavyDamageFactor > 1f
+            ? $" ({FormatPctSource(summary.HeavyDamageFactor - 1f, DisplayText.Of(PassiveId.AnvilArm))})"
+            : "";
+        string critNote = summary.CritMultiplierFactor > 1f
+            ? $" ({FormatPctSource(summary.CritMultiplierFactor - 1f, DisplayText.Of(PassiveId.ColdPulse))})"
+            : "";
+
+        var atkSources = new List<string> { $"×{summary.StatAttackSpeedFactor:0.00}" };
+        AddSheetSources(atkSources, sheet, HiddenStat.AttackSpeed);
+        if (summary.QuiverFactor > 1f)
+            atkSources.Add(FormatPctSource(summary.QuiverFactor - 1f, DisplayText.Of(PassiveId.LightQuiver)));
+
+        var moveSources = new List<string>();
+        AddSheetSources(moveSources, sheet, HiddenStat.MoveSpeed);
+        if (summary.IronHabitMoveFactor > 1f)
+            moveSources.Add(FormatPctSource(summary.IronHabitMoveFactor - 1f, DisplayText.Of(PassiveId.IronHabit)));
+        if (summary.RunLossFactor < 1f)
+            moveSources.Add($"−{(1f - summary.RunLossFactor) * 100f:0.#} % peso al correr ({DisplayText.Of(PassiveId.PackMule)})");
+
+        var dodgeSources = new List<string>();
+        if (summary.LightDodgeBonus > 0f)
+            dodgeSources.Add($"+{summary.LightDodgeBonus:0.#} m ({DisplayText.Of(PassiveId.Weightless)})");
+        if (summary.DodgeReachBonus > 0f)
+            dodgeSources.Add($"+{summary.DodgeReachBonus:0.#} m ({DisplayText.Of(PassiveId.LongLeap)})");
+        if (summary.IronHabitMoveFactor > 1f)
+            dodgeSources.Add(FormatPctSource(summary.IronHabitMoveFactor - 1f, DisplayText.Of(PassiveId.IronHabit)));
+        string dodgeVigorNote = summary.DodgeVigorFactor < 1f
+            ? $" ({FormatPctSource(summary.DodgeVigorFactor - 1f, DisplayText.Of(PassiveId.SecondStep))})"
+            : "";
+        string invulnNote = summary.DodgeInvulnerableBonus > 0f
+            ? $" (+{summary.DodgeInvulnerableBonus:0.00} s ({DisplayText.Of(PassiveId.Slip)}))"
+            : "";
+
+        var poiseDetails = new List<string> { $"peso {summary.PlayerKg:0} kg" };
+        if (summary.PoiseFactor > 1f)
+            poiseDetails.Add(FormatPctSource(summary.PoiseFactor - 1f, DisplayText.Of(PassiveId.Immovable)));
+        var blockSources = new List<string>();
+        if (summary.BlockVigorFactor < 1f)
+            blockSources.Add(FormatPctSource(summary.BlockVigorFactor - 1f, DisplayText.Of(PassiveId.BulwarkArm)));
+        if (summary.BlockReductionBonus > 0f)
+            blockSources.Add($"+{summary.BlockReductionBonus * 100f:0.#} % bloqueo ({DisplayText.Of(PassiveId.DeepShield)})");
+
+        string statusNote = summary.StatusFactor < 1f
+            ? $" ({FormatPctSource(summary.StatusFactor - 1f, DisplayText.Of(PassiveId.ColdBlood))})"
+            : "";
+        string conditionals = FormatConditionalPassives(passives?.Build);
+
+        return $"Vida {summary.MaxHealth:0}{healthNote} · vigor {StatRules.MaxVigor(s):0} (+{StatRules.VigorRegen(s):0.#}/s) · maná {StatRules.MaxMana(s):0} (+{StatRules.ManaRegen(s) * l.RecoveryFactor:0.#}/s)\n"
+            + $"Daño ({DisplayText.Of(main.Traits.Stat)} ×{summary.Potency:0.00}): básico {summary.BasicDamage:0.#}{basicNote} · pesado a carga {CombatTuning.ChargeLevels} {summary.HeavyDamage:0.#}{heavyNote}\n"
+            + $"Crítico {summary.CritChance:P1} × {summary.CritMultiplier:0.00}{critNote}\n"
+            + $"Defensa: física {FormatDefence(l, sheet, false)} · mágica {FormatDefence(l, sheet, true)}\n"
+            + $"Velocidad: ataque {summary.AttackSpeed:0.00} ({string.Join(", ", atkSources)}) · andar {summary.WalkSpeed:0.0} m/s · correr {summary.RunSpeed:0.0} m/s{FormatParenSources(moveSources)}\n"
+            + $"Paso rápido {summary.DodgeDistance:0.0} m{FormatParenSources(dodgeSources)} · vigor {summary.DodgeVigor:0.#}{dodgeVigorNote} · invulnerable {summary.DodgeInvulnerable:0.00} s{invulnNote}\n"
+            + $"Aplomo {summary.Poise:0} ({string.Join(", ", poiseDetails)}) · bloqueo: vigor ×{summary.BlockVigor:0.00}{FormatParenSources(blockSources)}\n"
+            + $"Empuje del pesado {push:0}: {shoves}\n"
+            + $"Estados más cortos: {DisplayText.Of(Status.Poison)} −{summary.PoisonResist:P0} · {DisplayText.Of(Status.Shock)} −{summary.ShockResist:P0}{statusNote}"
+            + (conditionals.Length > 0 ? $"\ncondicional: {conditionals}" : "");
+    }
+
+    static string FormatPctSource(float delta, string name)
+    {
+        float pct = delta * 100f;
+        return pct >= 0f ? $"+{pct:0.#} % ({name})" : $"−{-pct:0.#} % ({name})";
+    }
+
+    static string FormatParenSources(List<string> sources) =>
+        sources.Count > 0 ? $" ({string.Join(", ", sources)})" : "";
+
+    static void AddSheetSources(List<string> target, StatSheet sheet, HiddenStat stat)
+    {
+        if (sheet == null) return;
+        foreach (var (source, amount, _) in sheet.Describe(stat))
+            if (Mathf.Abs(amount) > 1e-4f)
+                target.Add(FormatPctSource(amount, SheetSourceName(source)));
+    }
+
+    static string SheetSourceName(string source) => source switch
+    {
+        StatSources.Haste => DisplayText.Of(Buff.Haste),
+        StatSources.Flurry => DisplayText.Of(Buff.Flurry),
+        StatSources.Fortify => "Fortificación",
+        StatSources.ArmourSource => "Armadura",
+        _ => source,
+    };
+
+    static string FormatConditionalPassives(PassiveBuild pb)
+    {
+        if (pb == null) return "";
+        var notes = new List<string>();
+        void AddPct(PassiveId id, string format)
+        {
+            float v = pb.Value(id);
+            if (v > 0f) notes.Add(string.Format(format, $"{v * 100f:0.#}", DisplayText.Of(id)));
+        }
+        AddPct(PassiveId.Adrenaline, "hasta +{0} % vel. con poca vida ({1})");
+        AddPct(PassiveId.FeralChain, $"+{{0}} % pesado seguido ×{PassiveTuning.FeralChainMaxStacks} ({{1}})");
+        AddPct(PassiveId.Advantage, "+{0} % daño espalda ({1})");
+        AddPct(PassiveId.VitalPoint, "+{0} % crítico sin ser blanco ({1})");
+        AddPct(PassiveId.Concentration, $"+{{0}} % daño tras {PassiveTuning.ConcentrationDelay:0} s sin golpe ({{1}})");
+        AddPct(PassiveId.RightDistance, $"+{{0}} % daño >{PassiveTuning.RightDistanceFrom:0} m ({{1}})");
+        AddPct(PassiveId.AlertFoot, "+{0} % flecha tras paso ({1})");
+        AddPct(PassiveId.SureStep, "+{0} % vel. al tensar ({1})");
+        AddPct(PassiveId.Momentum, "+{0} % correr hacia espalda ({1})");
+        AddPct(PassiveId.TannedHide, "−{0} % daño recibido al atacar ({1})");
+        AddPct(PassiveId.BackToBack, $"−{{0}} % daño recibido con aliado ≤{PassiveTuning.BackToBackRange:0} m ({{1}})");
+        AddPct(PassiveId.ShieldEdge, "+{0} % daño tras bloquear ({1})");
+        AddPct(PassiveId.ChargedFist, $"+{{0}} % hab. con ≥{PassiveTuning.ChargedFistKiThreshold:0} ki ({{1}})");
+        AddPct(PassiveId.ColdAsh, "+{0} % daño vs Maldición/Veneno ({1})");
+        AddPct(PassiveId.SternLight, "+{0} % daño de luz ({1})");
+        AddPct(PassiveId.Opportunist, "+{0} % daño a derribados/aturdidos ({1})");
+        AddPct(PassiveId.FirstStrike, "+{0} % primer golpe ({1})");
+        AddPct(PassiveId.Breather, $"+{{0}} % regen. vigor tras {PassiveTuning.BreatherDelay:0} s ({{1}})");
+        AddPct(PassiveId.Triage, $"+{{0}} % curación <{PassiveTuning.TriageThreshold * 100f:0} % vida ({{1}})");
+        return string.Join(" · ", notes);
+    }
+
+    static string FormatDefence(Loadout l, StatSheet sheet, bool magical)
+    {
+        if (sheet == null || sheet.IsEmpty) return $"{l.DefenceReduction(magical) * 100f:0} %";
+        float total = sheet.Reduction(magical) * 100f;
+        float armour = sheet.ReductionOf(magical, StatSources.ArmourSource) * 100f;
         return Mathf.Abs(total - armour) >= 0.5f
             ? $"{total:0} % (de {armour:0} % a {total:0} %)"
             : $"{total:0} %";

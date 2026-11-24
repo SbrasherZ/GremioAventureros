@@ -79,7 +79,7 @@ public partial class GuildBootstrap
     void DrawHudExperienceBar()
     {
         if (guild == null || showPause || showInventoryMenu || showBossMenu || showStorageMenu
-            || openShop != null || openPlotSign != null || CaseMenuShown || showContractsMenu
+            || openShop != null || CaseMenuShown || showContractsMenu
             || showPartyNote || showPlotNote || counterMode || ReturnSummaryOpen || MapOpen)
             return;
 

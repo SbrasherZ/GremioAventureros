@@ -147,7 +147,7 @@ public partial class GuildBootstrap
             Title = "Otros",
             Entries = new[]
             {
-                "E: acción con lo que tengas cerca (portón, mostrador, almacén, sillón del Jefe, vitrina, tienda, cartel de parcela, puerta, aventurero)",
+                "E: acción con lo que tengas cerca (portón, mostrador, almacén, sillón del Jefe, vitrina, tienda, puerta, aventurero)",
                 "E: continuar el resumen de vuelta",
                 "Enter: elegir destino en el mapa o confirmar en paneles",
                 "N (dos veces): partida nueva (otra tecla cancela)",
@@ -162,7 +162,7 @@ public partial class GuildBootstrap
     {
         ("La recepción", "Los aventureros toman solos los encargos de uno. Para una mazmorra arman un grupo junto al mostrador y te piden permiso: acercate al mostrador y apretá E para leer la nota y aprobar o rechazar."),
         ("El portón", "Al final de la calle está el portón del pueblo. Acercate y apretá E para abrirlo; con O salís en persona a una mazmorra con dos aventureros."),
-        ("El pueblo", "Los aventureros cobran, comen, compran parcelas y levantan casas y tiendas. Con I ves el poblado; con E en el cartel de una parcela libre la pasás a parcela de tienda, y el precio de las parcelas se fija en tu oficina."),
+        ("El pueblo", "Los aventureros cobran, comen, compran parcelas y levantan casas y tiendas. Con I ves el poblado; el uso y el precio de las parcelas se fijan en tu oficina."),
     };
 
     /// <summary>

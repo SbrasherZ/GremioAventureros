@@ -67,7 +67,7 @@ public partial class GuildBootstrap
     Home pendingKnockHome;
     KnockAnswer pendingKnockAnswer;
     float pendingKnockResolveAt;
-    enum TownInteractableKind { None, Shop, PlotSign, HouseDoor }
+    enum TownInteractableKind { None, Shop, HouseDoor }
     struct BuildWorker
     {
         public GameObject House;
@@ -235,14 +235,12 @@ public partial class GuildBootstrap
         return best;
     }
 
-    TownInteractableKind NearestTownInteractable(out Home shop, out Territory.Plot signPlot, out Home doorHome)
+    TownInteractableKind NearestTownInteractable(out Home shop, out Home doorHome)
     {
         shop = NearbyShop(out float shopSq);
-        signPlot = NearbyFreePlotSign(out float signSq);
         doorHome = NearbyOpenHouseDoor(out float doorSq);
-        // Shop door and plot sign win ties against a house door; only a strictly nearer house door wins over them.
+        // Shop door wins ties against a house door; only a strictly nearer house door wins over it.
         if (shop != null && (doorHome == null || shopSq <= doorSq)) return TownInteractableKind.Shop;
-        if (signPlot != null && (doorHome == null || signSq <= doorSq)) return TownInteractableKind.PlotSign;
         if (doorHome != null) return TownInteractableKind.HouseDoor;
         return TownInteractableKind.None;
     }
@@ -251,7 +249,7 @@ public partial class GuildBootstrap
     {
         if (keyboard == null || !keyboard.eKey.wasPressedThisFrame) return;
         if (building || NearGate() || (AtCounter && HasCounterRequest) || AtBossChair || AtStorage || AtShopCounter) return;
-        if (NearestTownInteractable(out _, out _, out var doorHome) != TownInteractableKind.HouseDoor) return;
+        if (NearestTownInteractable(out _, out var doorHome) != TownInteractableKind.HouseDoor) return;
         if (!houseDoors.TryGetValue(doorHome, out var state)) return;
         if (state.TargetOpen)
         {

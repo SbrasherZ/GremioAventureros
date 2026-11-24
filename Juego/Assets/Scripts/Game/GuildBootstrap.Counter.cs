@@ -75,7 +75,7 @@ public partial class GuildBootstrap
     bool CanEnterCounterMode() =>
         !counterMode && !building && !NearGate()
         && !AtBossChair && !AtMissionBoard && NearbyDisplayCase() < 0
-        && NearbyShop() == null && NearbyFreePlotSign() == null && NearbyOpenHouseDoor(out _) == null
+        && NearbyShop() == null && NearbyOpenHouseDoor(out _) == null
         && inspectedNpc == null
         && AtCounterFacing;
 

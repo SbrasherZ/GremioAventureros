@@ -2114,5 +2114,124 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(6.5f, next.Remaining(Status.Curse), 1e-4f);
             Assert.AreEqual(0.75f, next.DamageFactor, 1e-5f);
         }
+
+        // ---- Stats panel (C) sync: CombatStatSummary & ArenaBootstrap.FormatStatsSummary ----
+
+        [Test]
+        public void CombatStatSummaryAppliesAlwaysOnPassivesAndKeepsConditionalsOut()
+        {
+            var stats = StatBlock.Reference();
+            var sheet = new StatSheet();
+            var bow = new Loadout(WeaponGenerator.Generate(WeaponFamily.Bow, 7919, null, Rarity.Common), null, Armour.Leather);
+            var swordAndShield = new Loadout(
+                WeaponGenerator.Generate(WeaponFamily.Sword, 7919, null, Rarity.Common),
+                WeaponGenerator.Generate(WeaponFamily.Shield, 7919, null, Rarity.Common),
+                Armour.Plate);
+            var daggerLight = new Loadout(WeaponGenerator.Generate(WeaponFamily.Dagger, 7919, null, Rarity.Common), null, Armour.Cloth);
+
+            // Marksman: Carcaj Ligero applies to bow attack speed (not sword), Salto Largo adds to dodge distance,
+            // while Distancia Justa is conditional and never changes basic/heavy damage.
+            var marksman = Marksman((PassiveId.LightQuiver, 5), (PassiveId.LongLeap, 5), (PassiveId.RightDistance, 5));
+            var bowPlain = CombatStatSummary.Compute(stats, bow, sheet, Marksman(), ArenaPlayer.Speed);
+            var bowSummary = CombatStatSummary.Compute(stats, bow, sheet, marksman, ArenaPlayer.Speed);
+            Assert.AreEqual(1.15f, bowSummary.QuiverFactor, 1e-5f);
+            Assert.AreEqual(CombatRules.AttackSpeed(bow, bowPlain.StatAttackSpeedFactor * 1.15f), bowSummary.AttackSpeed, 1e-5f);
+            Assert.AreEqual(bowPlain.BasicDamage, bowSummary.BasicDamage, 1e-5f, "Distancia Justa is conditional");
+            Assert.AreEqual((CombatRules.DodgeDistance(bow) + 1.5f) * StatRules.Agility(stats), bowSummary.DodgeDistance, 1e-5f);
+            Assert.AreEqual(1f, CombatStatSummary.Compute(stats, swordAndShield, sheet, marksman, ArenaPlayer.Speed).QuiverFactor, 1e-5f, "Carcaj Ligero does not apply to melee");
+
+            // Thief: Pulso Frío multiplies crit multiplier; Sin Peso extends Light dodge distance only; Ventaja stays conditional.
+            var thiefBuild = new PassiveBuild();
+            thiefBuild.SetClass(AdventurerClass.Thief);
+            for (int i = 0; i < 5; i++) { thiefBuild.Raise(PassiveId.ColdPulse); thiefBuild.Raise(PassiveId.Weightless); thiefBuild.Raise(PassiveId.Advantage); }
+            var thief = new PassiveCombat(thiefBuild);
+            var thiefLight = CombatStatSummary.Compute(stats, daggerLight, sheet, thief, ArenaPlayer.Speed);
+            Assert.AreEqual(StatRules.CritMultiplier(stats, false, 1.25f), thiefLight.CritMultiplier, 1e-5f);
+            Assert.AreEqual(CombatRules.DodgeDistance(daggerLight, 1f) * StatRules.Agility(stats), thiefLight.DodgeDistance, 1e-5f);
+            Assert.AreEqual(0f, CombatStatSummary.Compute(stats, swordAndShield, sheet, thief, ArenaPlayer.Speed).LightDodgeBonus, 1e-5f);
+
+            // Brawler: Nudillos de Piedra raises basic damage; Desliz extends dodge invulnerability.
+            var brawler = Brawler((PassiveId.StoneKnuckles, 5), (PassiveId.Slip, 5));
+            var brawlerPlain = CombatStatSummary.Compute(stats, daggerLight, sheet, Brawler(), ArenaPlayer.Speed);
+            var brawlerSummary = CombatStatSummary.Compute(stats, daggerLight, sheet, brawler, ArenaPlayer.Speed);
+            Assert.AreEqual(brawlerPlain.BasicDamage * 1.20f, brawlerSummary.BasicDamage, 1e-4f);
+            Assert.AreEqual(StatRules.DodgeInvulnerable(stats, 0.10f), brawlerSummary.DodgeInvulnerable, 1e-5f);
+
+            // Warrior: Brazo de Yunque raises heavy damage; Encadenado Feroz stays out even with active stacks; Adrenalina stays out of move speed.
+            var warrior = With((PassiveId.AnvilArm, 5), (PassiveId.FeralChain, 5), (PassiveId.Adrenaline, 5));
+            warrior.HeavyResolved(true);
+            warrior.HeavyResolved(true);
+            var warriorPlain = CombatStatSummary.Compute(stats, swordAndShield, sheet, With(), ArenaPlayer.Speed);
+            var warriorSummary = CombatStatSummary.Compute(stats, swordAndShield, sheet, warrior, ArenaPlayer.Speed);
+            Assert.AreEqual(warriorPlain.HeavyDamage * 1.25f, warriorSummary.HeavyDamage, 1e-4f, "only always-on Brazo de Yunque enters the heavy number");
+            Assert.AreEqual(warriorPlain.WalkSpeed, warriorSummary.WalkSpeed, 1e-5f, "Adrenalina is conditional");
+            Assert.AreEqual(warriorPlain.RunSpeed, warriorSummary.RunSpeed, 1e-5f, "Adrenalina is conditional");
+
+            // Knight: Hábito de Hierro raises walk, run and dodge distance on Heavy gear only.
+            var knightBuild = new PassiveBuild();
+            knightBuild.SetClass(AdventurerClass.Knight);
+            for (int i = 0; i < 5; i++) knightBuild.Raise(PassiveId.IronHabit);
+            var knight = new PassiveCombat(knightBuild);
+            var heavyPlain = CombatStatSummary.Compute(stats, swordAndShield, sheet, With(), ArenaPlayer.Speed);
+            var heavyKnight = CombatStatSummary.Compute(stats, swordAndShield, sheet, knight, ArenaPlayer.Speed);
+            Assert.AreEqual(1.20f, heavyKnight.IronHabitMoveFactor, 1e-5f);
+            Assert.AreEqual(heavyPlain.WalkSpeed * 1.20f, heavyKnight.WalkSpeed, 1e-4f);
+            Assert.AreEqual(heavyPlain.RunSpeed * 1.20f, heavyKnight.RunSpeed, 1e-4f);
+            Assert.AreEqual(heavyPlain.DodgeDistance * 1.20f, heavyKnight.DodgeDistance, 1e-4f);
+            Assert.AreEqual(1f, CombatStatSummary.Compute(stats, daggerLight, sheet, knight, ArenaPlayer.Speed).IronHabitMoveFactor, 1e-5f);
+        }
+
+        [Test]
+        public void StatsPanelTextShowsActivePassiveSourcesAndConditionalNotes()
+        {
+            var stats = StatBlock.Reference();
+            var sheet = new StatSheet();
+            sheet.MirrorBuff(Buff.Haste, 8f);
+            var bow = new Loadout(WeaponGenerator.Generate(WeaponFamily.Bow, 7919, null, Rarity.Common), null, Armour.Leather);
+            var swordAndShield = new Loadout(
+                WeaponGenerator.Generate(WeaponFamily.Sword, 7919, null, Rarity.Common),
+                WeaponGenerator.Generate(WeaponFamily.Shield, 7919, null, Rarity.Common),
+                Armour.Plate);
+
+            // Marksman with bow: Carcaj Ligero and Celeridad in attack speed; Distancia Justa in conditional note.
+            var marksman = Marksman((PassiveId.LightQuiver, 5), (PassiveId.RightDistance, 5));
+            string bowText = ArenaBootstrap.FormatStatsSummary(stats, bow, sheet, marksman, ArenaPlayer.Speed);
+            StringAssert.Contains("+15 % (Celeridad)", bowText);
+            StringAssert.Contains("+15 % (Carcaj Ligero)", bowText);
+            StringAssert.Contains("condicional:", bowText);
+            StringAssert.Contains("Distancia Justa", bowText);
+            StringAssert.DoesNotContain("Salto Largo", bowText, "not bought -> not mentioned in Paso rápido");
+
+            // Brawler: Nudillos de Piedra in damage, Desliz in invulnerability.
+            var brawler = Brawler((PassiveId.StoneKnuckles, 5), (PassiveId.Slip, 5));
+            string brawlerText = ArenaBootstrap.FormatStatsSummary(stats, swordAndShield, new StatSheet(), brawler, ArenaPlayer.Speed);
+            StringAssert.Contains("+20 % (Nudillos de Piedra)", brawlerText);
+            StringAssert.Contains($"+{0.10f:0.00} s (Desliz)", brawlerText);
+
+            // Warrior: Brazo de Yunque inline on heavy; Encadenado Feroz and Adrenalina on conditional note.
+            var warrior = With((PassiveId.AnvilArm, 5), (PassiveId.FeralChain, 5), (PassiveId.Adrenaline, 5));
+            string warriorText = ArenaBootstrap.FormatStatsSummary(stats, swordAndShield, new StatSheet(), warrior, ArenaPlayer.Speed);
+            StringAssert.Contains("+25 % (Brazo de Yunque)", warriorText);
+            StringAssert.Contains("condicional:", warriorText);
+            StringAssert.Contains("Adrenalina", warriorText);
+            StringAssert.Contains("Encadenado Feroz", warriorText);
+
+            // Thief: Pulso Frío inline on crit multiplier; Ventaja on conditional note.
+            var thiefBuild = new PassiveBuild();
+            thiefBuild.SetClass(AdventurerClass.Thief);
+            for (int i = 0; i < 5; i++) { thiefBuild.Raise(PassiveId.ColdPulse); thiefBuild.Raise(PassiveId.Advantage); }
+            string thiefText = ArenaBootstrap.FormatStatsSummary(stats, swordAndShield, new StatSheet(), new PassiveCombat(thiefBuild), ArenaPlayer.Speed);
+            StringAssert.Contains("+25 % (Pulso Frío)", thiefText);
+            StringAssert.Contains("condicional:", thiefText);
+            StringAssert.Contains("Ventaja", thiefText);
+
+            // Knight with heavy gear: Hábito de Hierro inline on move and dash lines.
+            var knightBuild = new PassiveBuild();
+            knightBuild.SetClass(AdventurerClass.Knight);
+            for (int i = 0; i < 5; i++) knightBuild.Raise(PassiveId.IronHabit);
+            string knightText = ArenaBootstrap.FormatStatsSummary(stats, swordAndShield, new StatSheet(), new PassiveCombat(knightBuild), ArenaPlayer.Speed);
+            StringAssert.Contains("+20 % (Hábito de Hierro)", knightText);
+            StringAssert.DoesNotContain("condicional:", knightText);
+        }
     }
 }

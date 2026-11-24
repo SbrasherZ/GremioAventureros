@@ -495,7 +495,6 @@ public partial class GuildBootstrap : MonoBehaviour
         CloseStorageMenu();
         CloseInventoryMenu();
         CloseShopMenu();
-        ClosePlotSignMenu();
         CloseContractsMenu();
         selectedBossAdventurer = null;
         bossRequest = null;
@@ -580,7 +579,6 @@ public partial class GuildBootstrap : MonoBehaviour
             if (StorageMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (InventoryMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (ShopMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
-            if (PlotSignMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (CaseMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (ContractsMenuOpen(keyboard, mouse)) { SyncCounterCursor(); prevPlayerPos = player.transform.position; return; }
             if (CounterModeOpen(keyboard, mouse)) { prevPlayerPos = player.transform.position; return; }
@@ -663,7 +661,7 @@ public partial class GuildBootstrap : MonoBehaviour
     void UpdateNpcSheet(Keyboard keyboard)
     {
         if (!keyboard.eKey.wasPressedThisFrame) return;
-        if (NearGate() || (AtCounter && HasCounterRequest) || AtBossChair || AtStorage || AtShopCounter || AtMissionBoard || NearbyShop() != null || NearbyFreePlotSign() != null || NearbyOpenHouseDoor(out _) != null) return;
+        if (NearGate() || (AtCounter && HasCounterRequest) || AtBossChair || AtStorage || AtShopCounter || AtMissionBoard || NearbyShop() != null || NearbyOpenHouseDoor(out _) != null) return;
         if (inspectedNpc != null) { inspectedNpc = null; return; }
         if (!building) inspectedNpc = LookedAtNpc();
     }
@@ -2128,7 +2126,6 @@ public partial class GuildBootstrap : MonoBehaviour
         DrawStorageMenu();
         DrawInventoryMenu();
         DrawShopMenu();
-        DrawPlotSignMenu();
         DrawCaseMenu();
         DrawCounterBar();
         DrawContractsMenu();
@@ -2190,7 +2187,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void DrawNpcSheet()
     {
-        if (inspectedNpc == null || counterMode || showPause || showPartyNote || showPlotNote || showBossMenu || showStorageMenu || openShop != null || openPlotSign != null || CaseMenuShown || showContractsMenu) return;
+        if (inspectedNpc == null || counterMode || showPause || showPartyNote || showPlotNote || showBossMenu || showStorageMenu || openShop != null || CaseMenuShown || showContractsMenu) return;
         float width = Mathf.Min(380f * UiTheme.Scale, Screen.width - 28f);
         GUILayout.BeginArea(new Rect(Screen.width - width - SheetMargin, 0f, width, Screen.height - 32f));
         GUILayout.BeginVertical();
@@ -2438,16 +2435,12 @@ public partial class GuildBootstrap : MonoBehaviour
             rows.Add(("E", "Ver los contratos del tablón"));
             return true;
         }
-        switch (NearestTownInteractable(out var shop, out var signPlot, out var doorHome))
+        switch (NearestTownInteractable(out var shop, out var doorHome))
         {
             case TownInteractableKind.Shop:
                 title = $"Tienda de {shop.Owner.Name}";
                 rows.Add(("E", "Entrar"));
                 rows.Add((null, "Preguntar precios"));
-                return true;
-            case TownInteractableKind.PlotSign:
-                title = $"Parcela {signPlot.PlanId + 1}";
-                rows.Add(("E", "Ver cartel"));
                 return true;
             case TownInteractableKind.HouseDoor:
                 title = doorHome.Owner != null ? $"Casa de {doorHome.Owner.Name}" : "Casa vacía";
@@ -2471,7 +2464,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void DrawBottomHint()
     {
-        if (counterMode || showPartyNote || showPlotNote || showBossMenu || showStorageMenu || openShop != null || openPlotSign != null || CaseMenuShown || showContractsMenu) return;
+        if (counterMode || showPartyNote || showPlotNote || showBossMenu || showStorageMenu || openShop != null || CaseMenuShown || showContractsMenu) return;
         float s = UiTheme.Scale;
         if (building)
         {

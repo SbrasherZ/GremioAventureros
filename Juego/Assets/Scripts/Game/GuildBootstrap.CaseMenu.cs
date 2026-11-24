@@ -87,7 +87,7 @@ public partial class GuildBootstrap
 
         if (!building && !NearGate() && !(AtCounter && HasCounterRequest) && !AtBossChair
             && !AtStorage && !AtShopCounter
-            && !PlotSignMenuShown && openShop == null && !showStorageMenu && !showBossMenu
+            && openShop == null && !showStorageMenu && !showBossMenu
             && !showPlotNote && !showPartyNote
             && NearbyDisplayCase() is int caseIndex && caseIndex >= 0
             && keyboard.eKey.wasPressedThisFrame)

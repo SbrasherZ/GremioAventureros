@@ -15,6 +15,13 @@ public sealed partial class ArenaBootstrap
     const float FloaterPopSeconds = 0.15f;
     const float FloaterStartScale = 1.4f;
     const float BarShear = -0.25f;
+    const float CastBarWidth = 220f;
+    const float CastBarHeight = 14f;
+    const float CastBarOffsetY = 40f;
+    const float CastLabelWidth = 280f;
+    const float CastLabelHeight = 20f;
+    const float CastLabelGap = 2f;
+    const string CastBarId = "player.cast";
 
     static readonly Color HealthGreen = new Color(0.18f, 0.75f, 0.44f);
     static readonly Color HealthYellow = new Color(0.90f, 0.71f, 0.13f);
@@ -166,6 +173,7 @@ public sealed partial class ArenaBootstrap
             GUI.Label(new Rect(w / 2 - dotsW * 0.5f, h / 2 + Mathf.Round(14f * s), dotsW, dotsH), dots, centred);
             GUI.color = Color.white;
         }
+        DrawCastBar(w, h, s);
 
         DrawPlayerFrame(h, s);
         SkillSlots(w, h);
@@ -932,6 +940,40 @@ public sealed partial class ArenaBootstrap
     // Legacy wrapper for ArenaBootstrap.Duel.cs.
     void Bar(Rect r, float fraction, Color c, string label) =>
         DrawFancyBar(r, $"duel.{r.x:0}.{r.y:0}", fraction, c, label, ticks: true);
+
+    void DrawCastBar(float w, float h, float s)
+    {
+        var cast = Player.Cast;
+        if (cast == null || !cast.Preparing)
+        {
+            shownBars.Remove(CastBarId);
+            return;
+        }
+        float total = cast.FirstHit > 0f ? cast.FirstHit : cast.Recipe.Prep;
+        float fraction = total > 0f ? Mathf.Clamp01(cast.Time / total) : 1f;
+        float remaining = Mathf.Max(0f, total - cast.Time);
+
+        float labelW = Mathf.Round(CastLabelWidth * s);
+        float labelH = Mathf.Round(CastLabelHeight * s);
+        float barW = Mathf.Round(CastBarWidth * s);
+        float barH = Mathf.Round(CastBarHeight * s);
+        float labelY = h * 0.5f + Mathf.Round(CastBarOffsetY * s);
+        float barY = labelY + labelH + Mathf.Round(CastLabelGap * s);
+
+        string title = $"Casteando… {DisplayText.Skill(cast.Recipe)}";
+        var labelRect = new Rect(w * 0.5f - labelW * 0.5f, labelY, labelW, labelH);
+        Color prev = GUI.color;
+        GUI.color = new Color(0f, 0f, 0f, 0.85f);
+        GUI.Label(new Rect(labelRect.x + 1f, labelRect.y + 1f, labelRect.width, labelRect.height), title, centred);
+        GUI.color = UiTheme.TextColor;
+        GUI.Label(labelRect, title, centred);
+        GUI.color = prev;
+
+        // Track real-time cast progress directly without health-bar drain lag on fast spells.
+        shownBars[CastBarId] = fraction;
+        var barRect = new Rect(w * 0.5f - barW * 0.5f, barY, barW, barH);
+        DrawFancyBar(barRect, CastBarId, fraction, ManaBarColor, $"{remaining:0.0} s", ticks: false, isHealth: false);
+    }
 
     static void DrawThemedFrame(Rect r, Color fill, Color border, int borderPx)
     {
