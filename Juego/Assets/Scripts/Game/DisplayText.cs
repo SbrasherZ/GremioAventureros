@@ -285,7 +285,7 @@ public static class DisplayText
     {
         "descansando en el salón", "yendo al mostrador", "esperando al grupo", "saliendo de misión",
         "de misión", "volviendo", "yendo a casa", "en casa", "acompañando al Jefe", "charlando",
-        "paseando por el pueblo", "pidiendo una parcela", "en la plaza",
+        "paseando por el pueblo", "pidiendo una parcela", "en la plaza", "yendo al tablón",
     }; // AdventurerNpc.State order
     public static string Of(AdventurerNpc.State s) => NpcStateNames[(int)s];
 

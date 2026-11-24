@@ -706,10 +706,10 @@ public class ViewerChatTests : GuildSceneFixture
         chat.Send("Ana", "!pedido qué mierda pasa");
         yield return null;
 
-        Assert.AreEqual(State.ToCounter, ana.Current, "blocked message must not stop the NPC from heading to the counter");
+        Assert.AreEqual(State.ToBoard, ana.Current, "blocked message must not stop the NPC from heading to the board");
         Assert.AreEqual(AdventurerNpc.Order.Party, ana.Pending);
         Assert.IsNull(ana.PendingRequestMessage, "blocked message must not be stored");
-        StringAssert.Contains("va al mostrador a hacer su pedido", LastReplyTo("Ana"));
+        StringAssert.Contains("va al tablón a hacer su pedido", LastReplyTo("Ana"));
         StringAssert.Contains("no se pudo mostrar", LastReplyTo("Ana"));
     }
 

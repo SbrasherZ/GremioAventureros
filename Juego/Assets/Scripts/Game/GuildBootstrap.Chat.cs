@@ -97,7 +97,7 @@ public partial class GuildBootstrap
         else
         {
             npc.Command(command == ChatCommand.Mission ? Order.Mission : Order.Party);
-            Reply(name, command == ChatCommand.Mission ? "va al mostrador a tomar un encargo" : "va al mostrador a buscar grupo");
+            Reply(name, command == ChatCommand.Mission ? "va al tablón a tomar un encargo" : "va al tablón a buscar grupo");
         }
     }
 
@@ -108,8 +108,8 @@ public partial class GuildBootstrap
         npc.Command(Order.Party);
         npc.PendingRequestMessage = clean;
         string reply = hadArgument && clean == null
-            ? "va al mostrador a hacer su pedido (tu mensaje no se pudo mostrar)"
-            : "va al mostrador a hacer su pedido";
+            ? "va al tablón a hacer su pedido (tu mensaje no se pudo mostrar)"
+            : "va al tablón a hacer su pedido";
         Reply(name, reply);
         if (clean != null) Log($"{name} pide una mazmorra: «{clean}»", actor: npc.Data);
     }
@@ -183,7 +183,7 @@ public partial class GuildBootstrap
     {
         AdventurerNpc pick = null;
         foreach (var n in FindObjectsByType<AdventurerNpc>())
-            if (!n.IsViewer && (n.Current is State.Idle or State.Chatting or State.ToCounter or State.Returning or State.ToHome or State.Home) && (pick == null || n.Current == State.Idle))
+            if (!n.IsViewer && (n.Current is State.Idle or State.Chatting or State.ToCounter or State.ToBoard or State.Returning or State.ToHome or State.Home) && (pick == null || n.Current == State.Idle))
                 pick = n;
         return pick;
     }
@@ -192,6 +192,8 @@ public partial class GuildBootstrap
     void Retire(AdventurerNpc npc, string newcomer)
     {
         var a = npc.Data;
+        OnNpcRemovedFromParty(npc);
+        RemoveNpcFromCounterRequests(npc);
         guild.Adventurers.Remove(a);
         guild.Forget(a);
         guild.ReleaseHome(a); // the plot goes back to the guild; the town drops the tent and the house on its next check
@@ -213,6 +215,7 @@ public partial class GuildBootstrap
     {
         State.Idle => "espera órdenes en el salón",
         State.Chatting => "charla en el salón",
+        State.ToBoard => "va al tablón",
         State.ToCounter => "va al mostrador",
         State.Waiting => "espera en un grupo",
         State.ToDoor => "sale a una misión",

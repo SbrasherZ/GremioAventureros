@@ -96,11 +96,13 @@ namespace AdventurersGuild.Core.Tests
             var untouched = g.Dungeon(Rank.F, 1.1, "Mazmorra F");
             Assert.AreEqual(1.1, untouched.Difficulty, 1e-9);
 
-            // PostContracts uses DungeonDanger for tier E contracts.
+            // PostContracts uses DungeonDanger for tier E contracts across the day's waves.
             var g2 = new Guild { Rank = Rank.E };
             g2.DungeonDanger[Rank.E] = 1.3;
-            var dawn = g2.Advance(0, new Random(7), Name);
-            var tierEDungeons = dawn.Posted.FindAll(m => m.IsDungeon && m.Rank == Rank.E);
+            var rng2 = new Random(7);
+            g2.Advance(0, rng2, Name);
+            g2.Advance(Guild.DaySeconds - 1, rng2, Name);
+            var tierEDungeons = g2.Board.FindAll(m => m.IsDungeon && m.Rank == Rank.E);
             Assert.IsNotEmpty(tierEDungeons);
             foreach (var m in tierEDungeons)
                 Assert.GreaterOrEqual(m.Difficulty, Mission.MinDifficulty * 1.3 - 1e-9);

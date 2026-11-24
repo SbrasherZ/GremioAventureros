@@ -94,8 +94,9 @@ public partial class GuildBootstrap
         AdventurerNpc.SetActivePartySquareCenter(null);
     }
 
-    void ResetPartyState()
+    void ResetPartyState(bool returnMission = true)
     {
+        var mission = partyMission;
         party.Clear();
         partyMission = null;
         partyStage = PartyFormStage.None;
@@ -109,6 +110,7 @@ public partial class GuildBootstrap
         pendingRecruit = chasingRecruit = null;
         recruitAsked.Clear();
         SyncActivePartySquareCenter();
+        if (returnMission) ReturnMissionToBoard(mission);
     }
 
     bool HasFrictionWithParty(Adventurer candidate)
@@ -164,7 +166,7 @@ public partial class GuildBootstrap
         if (candidate.Current is AdventurerNpc.State.Returning or AdventurerNpc.State.ToDoor) return false;
         bool freeState = candidate.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting
                 or AdventurerNpc.State.Gathering or AdventurerNpc.State.Strolling
-            || (candidate.Current == AdventurerNpc.State.ToCounter && !candidate.IsViewer)
+            || (candidate.Current is AdventurerNpc.State.ToCounter or AdventurerNpc.State.ToBoard && !candidate.IsViewer)
             || counterQueue.Contains(candidate);
         return freeState && guild.CanAccept(candidate.Data, mission);
     }
@@ -223,7 +225,7 @@ public partial class GuildBootstrap
 
     void UpdatePartyForming()
     {
-        party.RemoveAll(n => !n);
+        party.RemoveAll(n => !n || n.Data == null || !guild.Adventurers.Contains(n.Data));
         if (party.Count == 0)
         {
             ResetPartyState();
@@ -398,7 +400,7 @@ public partial class GuildBootstrap
             return "lleno";
         bool freeState = candidate.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting
                 or AdventurerNpc.State.Gathering or AdventurerNpc.State.Strolling
-            || (candidate.Current == AdventurerNpc.State.ToCounter && !candidate.IsViewer)
+            || (candidate.Current is AdventurerNpc.State.ToCounter or AdventurerNpc.State.ToBoard && !candidate.IsViewer)
             || counterQueue.Contains(candidate);
         if (!freeState || !guild.CanAccept(candidate.Data, partyMission))
             return "grupo";

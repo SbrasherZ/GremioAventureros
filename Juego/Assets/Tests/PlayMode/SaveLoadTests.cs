@@ -38,7 +38,7 @@ public class SaveLoadTests : GuildSceneFixture
         guild.Storage.Add(appraised);
         var awayBefore = Npcs().Where(n => n.Mission != null)
             .ToDictionary(n => n.Data.Name, n => (mission: n.Mission.Name, wait: n.RemainingMissionSeconds));
-        int expectedBoard = guild.Board.Count;
+        int expectedBoard = guild.Board.Count + guild.Reserved.Count;
         string before = Snapshot(guild);
         Game.Save();
         var placements = Placements(Saves.Json);
@@ -49,7 +49,7 @@ public class SaveLoadTests : GuildSceneFixture
         Time.timeScale = 1;
 
         Assert.AreEqual(before, Snapshot(Game.Guild));
-        Assert.AreEqual(expectedBoard, Game.Guild.Board.Count, "missions in flight must stay off the board");
+        Assert.AreEqual(expectedBoard, Game.Guild.Board.Count, "missions in flight must stay off the board; reserved papers return on load");
         var npcs = Npcs();
         Assert.AreEqual(12, npcs.Length, "duplicate or missing adventurers"); // start population is 10 now: 10 + 2 per table
         Assert.AreEqual(12, npcs.Select(n => n.Data.Name).Distinct().Count());

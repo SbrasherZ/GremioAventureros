@@ -90,27 +90,35 @@ namespace AdventurersGuild.Core
             m.Reward = (int)Math.Round(m.Reward * CalendarRules.BloodMoonReward);
         }
 
+        public readonly List<Mission> LastPosted = new List<Mission>(); // contracts posted by the latest Advance call (dawn and/or phase waves)
+
         // Moves the clock on; returns what happened if a day dawned (the first call on a guild without a day starts day 1 at
         // once). name gives a contract its display name: (tier, is a dungeon, is a night contract). keep: a contract a party is
         // forming for, which does not expire under it. gatherName gives gathering jobs their display name from resource id.
-        public Dawn Advance(double seconds, Random rng, Func<Rank, bool, bool, string> name, Mission keep = null, Func<string, string> gatherName = null)
+        // posted, if provided, receives every contract posted during this call (dawn and/or mid-day waves); LastPosted holds the same.
+        public Dawn Advance(double seconds, Random rng, Func<Rank, bool, bool, string> name, Mission keep = null, Func<string, string> gatherName = null, List<Mission> posted = null)
         {
-            if (Day == 0) return StartDay(rng, name, keep, gatherName);
+            LastPosted.Clear();
+            if (Day == 0) return StartDay(rng, name, keep, gatherName, posted);
             WeatherToday ??= WeatherRules.Roll(Season, WeatherRng());
             double dt = Math.Max(0, seconds);
+            DayPhase prevPhase = Phase;
             AdvanceNeeds(dt);
             DayTime += dt;
             if (DayTime < DaySeconds)
             {
                 ExpireReceptionists();
                 FinishBuilding(null);
+                int nextPhase = (int)Phase;
+                for (int w = (int)prevPhase + 1; w <= nextPhase; w++)
+                    PostWave(w, rng, name, null, posted);
                 return null;
             }
             DayTime = Math.Min(DayTime - DaySeconds, DaySeconds * 0.99); // a huge step still dawns only once
-            return StartDay(rng, name, keep, gatherName);
+            return StartDay(rng, name, keep, gatherName, posted);
         }
 
-        Dawn StartDay(Random rng, Func<Rank, bool, bool, string> name, Mission keep, Func<string, string> gatherName)
+        Dawn StartDay(Random rng, Func<Rank, bool, bool, string> name, Mission keep, Func<string, string> gatherName, List<Mission> posted)
         {
             var dawn = new Dawn { Day = ++Day, NewSeason = CalendarRules.DayOfMonth(Day) == 1 };
             ResourceIncomeToday = TownIncomeToday = ShopIncomeToday = PaidForResourcesToday = WeaponsToMerchantToday = WeaponMerchantPaidToday = ResourcesToMerchantToday = ResourceMerchantPaidToday = WeaponsSoldToday = WeaponSalesToday = SaleTaxToday = FairSoldToday = FairPaidToday = FairRentToday = 0;
@@ -131,28 +139,43 @@ namespace AdventurersGuild.Core
             foreach (var h in Homes) if (h.IsShop && h.Owner != null) RefillSaleList(h);
             CollectShopRent(dawn);
             ExpireContracts(dawn, keep);
-            PostContracts(dawn, rng, name, gatherName);
+            PostContracts(dawn, rng, name, gatherName, posted);
             UpdateCrownOrder(dawn, new Random(SaveFormat.StableHash($"{Seed}/order/{Day}"))); // own stream, like the weather: never shifts the shared rolls
             WeatherToday = WeatherRules.Roll(Season, WeatherRng());
             return dawn;
         }
 
         // ---- The Crown's daily contracts ----------------------------------------------------------------------------------
-        // shortcut: placeholder quantities. Each morning the Crown posts DailyJobs jobs and DailyDungeons dungeons at rank F,
-        // one more of each per rank of the guild, and one more dungeon per Mission Board (whose +20 % reward is unchanged).
-        // Scaled with the 24-minute day (it was 4 and 3 for a 10-minute day) so contracts come at about the same pace per minute.
-        public const int DailyJobs = 10, DailyDungeons = 7, DailyGatherJobs = 3;
-        // Plus the night contracts: taken only at night, NightDifficulty harder (a dungeon) or NightJobPenalty less likely (a job),
-        // and NightReward better paid.
+        // shortcut: placeholder quantities. Each day the Crown posts DailyJobs jobs and DailyDungeons dungeons at rank F,
+        // one more of each per rank of the guild, and one more dungeon per Mission Board (whose +20 % reward is unchanged),
+        // split across ContractWaves waves (one per DayPhase: Morning at dawn, Day, Evening, Night; remainder in earlier waves).
+        public const int DailyJobs = 15, DailyDungeons = 10, DailyGatherJobs = 3;
+        public const int ContractWaves = 4;
+        // Plus the night contracts: posted at dawn, taken only at night, NightDifficulty harder (a dungeon) or NightJobPenalty
+        // less likely (a job), and NightReward better paid.
         public const int NightJobs = 1, NightDungeons = 2;
         public const double NightDifficulty = 1.25, NightJobPenalty = 0.1, NightReward = 1.5;
         public const int ContractDays = 2;               // a contract stays the day it is posted and the next one
         public const int ExpiredContractReputation = -1; // per contract that expires unfinished
-        // Tier of each contract: the guild's rank, one below or two below (never under F), with these chances.
-        public const double TierAtRank = 0.5, TierOneBelow = 0.35;
+        public const int TornContractReputation = ExpiredContractReputation; // per contract torn off the board
+        // Absolute rank weights on the public board (F..S); rank S never appears on the public board (it goes to the Boss's office board, not built yet).
+        public const int ContractWeightF = 40;
+        public const int ContractWeightE = 28;
+        public const int ContractWeightD = 18;
+        public const int ContractWeightC = 9;
+        public const int ContractWeightB = 5;
+        public const int ContractWeightA = 2;
+        public const int ContractWeightS = 0;
+        public static readonly int[] ContractRankWeights =
+        {
+            ContractWeightF, ContractWeightE, ContractWeightD, ContractWeightC, ContractWeightB, ContractWeightA, ContractWeightS,
+        };
 
         public int DailyJobCount => DailyJobs + (int)Rank;
         public int DailyDungeonCount => DailyDungeons + (int)Rank + BuiltCount(Building.MissionBoard);
+
+        public static int WaveShare(int total, int wave) =>
+            total <= 0 || wave < 0 || wave >= ContractWaves ? 0 : total / ContractWaves + (wave < total % ContractWaves ? 1 : 0);
 
         // Contracts from the Crown still open on the board (jobs posted on demand and ascensions are not contracts).
         public int OpenContracts
@@ -168,31 +191,72 @@ namespace AdventurersGuild.Core
         // Night contracts still open on the board.
         public int OpenNightContracts => Board.Count(m => m.PostedDay > 0 && m.Night);
 
-        // Whether it can be taken right now: a night contract only at night.
-        public bool Available(Mission m) => !m.Night || IsNight;
+        // Whether it can be taken right now: not reserved, and a night contract only at night.
+        public bool Available(Mission m) => m != null && !Reserved.Contains(m) && (!m.Night || IsNight);
 
-        void PostContracts(Dawn dawn, Random rng, Func<Rank, bool, bool, string> name, Func<string, string> gatherName)
+        Rank RollContractRank(bool dungeon, Random rng)
         {
-            int day = DailyJobCount + DailyDungeonCount;
-            for (int i = 0; i < day + NightJobs + NightDungeons; i++)
+            int maxRank = Math.Clamp(dungeon ? Math.Min((int)Rank, (int)MaxDungeonRank) : (int)Rank, 0, ContractRankWeights.Length - 1);
+            int total = 0;
+            int last = 0;
+            for (int i = 0; i <= maxRank; i++)
             {
-                bool night = i >= day, dungeon = night ? i >= day + NightJobs : i >= DailyJobCount;
-                double roll = rng.NextDouble();
-                var tier = (Rank)Math.Max(0, (int)Rank - (roll < TierAtRank ? 0 : roll < TierAtRank + TierOneBelow ? 1 : 2));
-                var m = dungeon ? Dungeon(tier, Mission.MinDifficulty + (Mission.MaxDifficulty - Mission.MinDifficulty) * rng.NextDouble(), name(tier, true, night), night)
-                    : Job(tier, name(tier, false, night), night);
-                m.PostedDay = Day;
-                Board.Add(m);
-                dawn.Posted.Add(m);
+                if (ContractRankWeights[i] <= 0) continue;
+                total += ContractRankWeights[i];
+                last = i;
             }
+            double roll = rng.NextDouble() * total; // always consume one roll so random streams stay deterministic
+            if (total <= 0) return Rank.F;
+            double acc = 0;
+            for (int i = 0; i <= maxRank; i++)
+            {
+                int w = ContractRankWeights[i];
+                if (w <= 0) continue;
+                acc += w;
+                if (roll < acc) return (Rank)i;
+            }
+            return (Rank)last;
+        }
+
+        void PostContract(bool dungeon, bool night, Random rng, Func<Rank, bool, bool, string> name, Dawn dawn, List<Mission> posted)
+        {
+            var tier = RollContractRank(dungeon, rng);
+            var m = dungeon
+                ? Dungeon(tier, Mission.MinDifficulty + (Mission.MaxDifficulty - Mission.MinDifficulty) * rng.NextDouble(), name(tier, true, night), night)
+                : Job(tier, name(tier, false, night), night);
+            m.PostedDay = Day;
+            Board.Add(m);
+            LastPosted.Add(m);
+            posted?.Add(m);
+            dawn?.Posted.Add(m);
+        }
+
+        void PostWave(int wave, Random rng, Func<Rank, bool, bool, string> name, Dawn dawn, List<Mission> posted)
+        {
+            int jobs = WaveShare(DailyJobCount, wave);
+            int dungeons = WaveShare(DailyDungeonCount, wave);
+            for (int i = 0; i < jobs; i++) PostContract(false, false, rng, name, dawn, posted);
+            for (int i = 0; i < dungeons; i++) PostContract(true, false, rng, name, dawn, posted);
+        }
+
+        void PostContracts(Dawn dawn, Random rng, Func<Rank, bool, bool, string> name, Func<string, string> gatherName, List<Mission> posted)
+        {
+            PostWave((int)DayPhase.Morning, rng, name, dawn, posted);
+            for (int i = 0; i < NightJobs; i++) PostContract(false, true, rng, name, dawn, posted);
+            for (int i = 0; i < NightDungeons; i++) PostContract(true, true, rng, name, dawn, posted);
             for (int i = 0; i < DailyGatherJobs; i++)
             {
                 string resourceId = i % 2 == 0 ? WoodId : StoneId;
                 var m = Gathering(Rank.F, resourceId, gatherName?.Invoke(resourceId) ?? resourceId);
                 m.PostedDay = Day;
                 Board.Add(m);
+                LastPosted.Add(m);
+                posted?.Add(m);
                 dawn.Posted.Add(m);
             }
+            int phase = (int)Phase;
+            for (int w = (int)DayPhase.Morning + 1; w <= phase; w++)
+                PostWave(w, rng, name, dawn, posted);
         }
 
         void ExpireContracts(Dawn dawn, Mission keep)
@@ -200,6 +264,14 @@ namespace AdventurersGuild.Core
             dawn.Expired = Board.RemoveAll(m => m != keep && m.PostedDay > 0 && m.PostedDay <= Day - ContractDays);
             dawn.Reputation = dawn.Expired * ExpiredContractReputation;
             if (dawn.Reputation != 0) Earn(dawn.Reputation);
+        }
+
+        // Tears a Crown contract off the board (never ascensions, on-demand jobs, or reserved papers) at TornContractReputation cost.
+        public bool TearContract(Mission m)
+        {
+            if (m == null || m.PostedDay <= 0 || m.IsAscension || Reserved.Contains(m) || !Board.Remove(m)) return false;
+            if (TornContractReputation != 0) Earn(TornContractReputation);
+            return true;
         }
 
         // Prices, as they always were: a job pays 100 per tier step; the Crown's scout sets a dungeon's difficulty and its

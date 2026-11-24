@@ -9,12 +9,14 @@ public partial class GuildBootstrap
     const float ContractBoardReach = 3.5f;
     const float ContractBoardAngle = 35f;
     const float ContractBoardCenterHeight = 1.575f;
-    const float ContractsMenuWidth = 760f;
+    const float ContractsMenuWidth = 820f;
     const float ContractsMenuHeight = 520f;
     const float ContractsRankWidth = 44f;
     const float ContractsKindWidth = 104f;
     const float ContractsRewardWidth = 96f;
     const float ContractsTimingWidth = 132f;
+    const float ContractsTearWidth = 74f;
+    const float ContractsTearHeight = 24f;
 
     bool showContractsMenu;
     Vector2 contractsMenuScroll;
@@ -22,6 +24,38 @@ public partial class GuildBootstrap
     int contractsStylesVersion = -1;
 
     public bool ContractsMenuShown => showContractsMenu;
+
+    public bool TearContractFromBoard(Mission mission)
+    {
+        if (guild == null || mission == null || !guild.TearContract(mission)) return false;
+        Log($"El Jefe rompe el contrato «{mission.Name}»");
+        RefreshBoards();
+        Save();
+        return true;
+    }
+
+    static ContractKind ContractKindOf(Mission m) =>
+        m.IsAscension ? ContractKind.Ascension
+        : m.IsDungeon ? ContractKind.Dungeon
+        : !string.IsNullOrEmpty(m.Gathers) ? ContractKind.Gathering
+        : ContractKind.Job;
+
+    Mission MatchBoardContract(ContractRow row, HashSet<Mission> matched)
+    {
+        foreach (var m in guild.Board)
+        {
+            if (m == null || m.PostedDay <= 0 || m.Personal || matched.Contains(m)) continue;
+            int daysLeft = System.Math.Max(0, Guild.ContractDays - (guild.Day - m.PostedDay));
+            if ((m.Name ?? "") == row.Name && m.Rank == row.Rank && m.Reward == row.Reward
+                && m.Night == row.Night && m.BloodMoon == row.BloodMoon
+                && ContractKindOf(m) == row.Kind && daysLeft == row.DaysLeft)
+            {
+                matched.Add(m);
+                return m;
+            }
+        }
+        return null;
+    }
 
     bool AtMissionBoard
     {
@@ -132,6 +166,7 @@ public partial class GuildBootstrap
         GUILayout.Label($"{rows.Count} {openWord}, vencen hoy: {expiringToday}", contractsHeaderStyle);
         GUILayout.Space(Mathf.Round(8f * s));
 
+        Mission toTear = null;
         if (rows.Count == 0)
         {
             GUILayout.Label("No hay contratos abiertos en el tablón.", contractsRowStyle);
@@ -139,15 +174,21 @@ public partial class GuildBootstrap
         }
         else
         {
+            var matched = new HashSet<Mission>();
             contractsMenuScroll = GUILayout.BeginScrollView(contractsMenuScroll, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
             foreach (var row in rows)
             {
-                DrawContractRow(row, s);
+                var mission = MatchBoardContract(row, matched);
+                if (DrawContractRow(row, mission, s))
+                    toTear = mission;
                 GUILayout.Space(Mathf.Round(4f * s));
             }
             GUILayout.EndScrollView();
         }
 
+        GUILayout.Space(Mathf.Round(4f * s));
+        int tearCost = Mathf.Abs(Guild.TornContractReputation);
+        GUILayout.Label($"Romper un papel cuesta {tearCost} de reputación", contractsHintStyle);
         GUILayout.Space(Mathf.Round(6f * s));
         GUILayout.BeginHorizontal();
         DrawNoteCloseKeyHint();
@@ -156,14 +197,18 @@ public partial class GuildBootstrap
             CloseContractsMenu();
         GUILayout.EndHorizontal();
         GUILayout.EndArea();
+
+        if (toTear != null) TearContractFromBoard(toTear);
     }
 
-    void DrawContractRow(ContractRow row, float s)
+    bool DrawContractRow(ContractRow row, Mission mission, float s)
     {
         float rankW = Mathf.Round(ContractsRankWidth * s);
         float kindW = Mathf.Round(ContractsKindWidth * s);
         float rewardW = Mathf.Round(ContractsRewardWidth * s);
         float timingW = Mathf.Round(ContractsTimingWidth * s);
+        float tearW = Mathf.Round(ContractsTearWidth * s);
+        float tearH = Mathf.Round(ContractsTearHeight * s);
 
         string tags = ContractTags(row);
         string title = tags.Length > 0 ? $"{row.Name} ({tags})" : row.Name;
@@ -171,13 +216,21 @@ public partial class GuildBootstrap
             ? $"abre a las {openHour:00}:00"
             : row.DaysLeft <= 1 ? "vence hoy" : $"{row.DaysLeft} días";
 
+        bool tear = false;
         GUILayout.BeginHorizontal();
         GUILayout.Label($"[{row.Rank}]", contractsRowStyle, GUILayout.Width(rankW));
         GUILayout.Label(title, contractsRowStyle, GUILayout.ExpandWidth(true));
         GUILayout.Label(ContractKindLabel(row.Kind), contractsRowStyle, GUILayout.Width(kindW));
         GUILayout.Label(Currency.Format(row.Reward), contractsRowStyle, GUILayout.Width(rewardW));
         GUILayout.Label(timing, contractsRowStyle, GUILayout.Width(timingW));
+        bool canTear = mission != null && !mission.IsAscension;
+        bool prevEnabled = GUI.enabled;
+        GUI.enabled = canTear;
+        if (GUILayout.Button("Romper", UiTheme.NoteButton, GUILayout.Width(tearW), GUILayout.Height(tearH)) && canTear)
+            tear = true;
+        GUI.enabled = prevEnabled;
         GUILayout.EndHorizontal();
+        return tear;
     }
 
     void DrawNoteCloseKeyHint()

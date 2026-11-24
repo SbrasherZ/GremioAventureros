@@ -39,6 +39,7 @@ namespace AdventurersGuild.Core
         }
         public readonly List<Adventurer> Adventurers = new List<Adventurer>();
         public readonly List<Mission> Board = new List<Mission>();
+        public readonly List<Mission> Reserved = new List<Mission>(); // papers taken off the board while a party forms; transient (saved back onto Board)
         public readonly List<AwayParty> Away = new List<AwayParty>();
         internal readonly int[] built = new int[6]; // per Building; internal: SaveFormat reads and restores it
 
@@ -238,11 +239,31 @@ namespace AdventurersGuild.Core
         public static int ExperienceFor(Adventurer a, Mission m) =>
             (int)(ExperiencePerRank * ((int)a.Rank + 1) * ExperienceByRelativeTier[Math.Clamp((int)m.Rank - (int)a.Rank + 1, 0, 2)]);
 
-        // Authorizing is free: it only validates the rank and takes the mission off the board.
+        // Takes a mission off the board while a party forms for it.
+        public bool Reserve(Mission m)
+        {
+            if (m == null || !Board.Remove(m)) return false;
+            if (!Reserved.Contains(m)) Reserved.Add(m);
+            return true;
+        }
+
+        // Puts a reserved mission back on the board with its PostedDay unchanged. Does nothing if already on the board.
+        public bool ReturnToBoard(Mission m)
+        {
+            if (m == null || Board.Contains(m) || !Reserved.Remove(m)) return false;
+            Board.Add(m);
+            return true;
+        }
+
+        // Drops a reserved mission without returning it to the board (the outing started).
+        public bool ReleaseReserved(Mission m) => m != null && Reserved.Remove(m);
+
+        // Authorizing is free: it only validates the rank and takes the mission off the board (and out of Reserved).
         public bool Authorize(Adventurer a, Mission m)
         {
             if (!CanAccept(a, m)) return false;
             Board.Remove(m);
+            Reserved.Remove(m);
             return true;
         }
 

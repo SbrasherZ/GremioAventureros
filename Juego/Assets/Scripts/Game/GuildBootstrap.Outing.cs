@@ -95,8 +95,14 @@ public partial class GuildBootstrap
         Cursor.lockState = chatOpen ? CursorLockMode.None : CursorLockMode.Locked;
     }
 
-    List<Mission> AvailableOutingMissions() =>
-        guild.Board.FindAll(m => m.IsDungeon && !m.IsAscension && guild.Available(m));
+    List<Mission> AvailableOutingMissions()
+    {
+        var list = guild.Board.FindAll(m => m.IsDungeon && !m.IsAscension && guild.Available(m));
+        if (PreparedOuting?.Mission is Mission prep && prep.IsDungeon && !prep.IsAscension
+            && IsMissionActive(prep) && IsMissionTimeOpen(prep) && !list.Contains(prep))
+            list.Insert(0, prep);
+        return list;
+    }
 
     List<AdventurerNpc> IdleNpcsInHall() =>
         FindObjectsByType<AdventurerNpc>()
@@ -300,8 +306,10 @@ public partial class GuildBootstrap
     void CancelPreparedOuting()
     {
         if (PreparedOuting == null) return;
+        var mission = PreparedOuting.Mission;
         ReleasePreparedEscorts();
         PreparedOuting = null;
+        ReturnMissionToBoard(mission);
         outingPicked.Clear();
         CloseOutingPanel();
         Log("Misión preparada cancelada");
@@ -309,12 +317,20 @@ public partial class GuildBootstrap
 
     void ConfirmOuting()
     {
-        if (outingMission == null || !guild.Board.Contains(outingMission) || !guild.Available(outingMission)) return;
+        bool samePrepared = PreparedOuting != null && PreparedOuting.Mission == outingMission;
+        if (outingMission == null
+            || (!samePrepared && (!guild.Board.Contains(outingMission) || !guild.Available(outingMission)))
+            || (samePrepared && (!IsMissionActive(outingMission) || !IsMissionTimeOpen(outingMission))))
+            return;
         if (outingPicked.Count != OutingTuning.PartySize) return;
         if (outingPicked[0] == outingPicked[1]) return;
         foreach (var npc in outingPicked)
             if (!npc || npc.Current is not (State.Idle or State.Chatting) || !OutingRules.CanJoin(npc.Data, outingMission, guild)) return;
 
+        if (PreparedOuting != null && PreparedOuting.Mission != outingMission)
+            ReturnMissionToBoard(PreparedOuting.Mission);
+        if (!samePrepared)
+            ReserveMission(outingMission);
         if (guild.IsBloodMoon) guild.EmpowerForBloodMoon(outingMission);
         ReleasePreparedEscorts();
         PreparedOuting = new Outing(outingMission, new[] { outingPicked[0].Data, outingPicked[1].Data }, rng.Next())
@@ -334,10 +350,11 @@ public partial class GuildBootstrap
         if (outing == null) return;
         CloseCounterModeImmediate();
         var mission = outing.Mission;
-        if (mission == null || !guild.Board.Contains(mission) || !guild.Available(mission))
+        if (mission == null || !IsMissionActive(mission) || !IsMissionTimeOpen(mission))
         {
             ReleasePreparedEscorts();
             PreparedOuting = null;
+            ReturnMissionToBoard(mission);
             ShowFloatingNote("La misión preparada ya no está disponible; elegí otra (tecla O)");
             return;
         }
@@ -351,6 +368,7 @@ public partial class GuildBootstrap
             {
                 ReleasePreparedEscorts();
                 PreparedOuting = null;
+                ReturnMissionToBoard(mission);
                 ShowFloatingNote("Los aventureros elegidos ya no están listos; elegí otra vez (tecla O)");
                 return;
             }
@@ -360,6 +378,8 @@ public partial class GuildBootstrap
         DisbandMissionRequests(mission, "el Jefe tomó la mazmorra");
 
         guild.Authorize(departing[0].Data, mission);
+        guild.ReleaseReserved(mission);
+        RefreshBoards();
         // Escorts are assumed to follow through the gate with the Boss; no waiting for stragglers.
         // Depart sets npc.Mission so Save() writes mission back into data.Board as in-flight: quitting mid-fight equals abandoning.
         foreach (var npc in departing)
@@ -436,6 +456,7 @@ public partial class GuildBootstrap
         if (ret.Abandoned)
         {
             foreach (var a in partyOut) if (a != null) a.Blessed = false;
+            ReturnMissionToBoard(mission);
             AdvanceDay((float)ret.ElapsedSeconds, keep: mission);
             Log($"Salida en persona · {mission.Name} · abandonada (el contrato vuelve al tablón; se pierde el botín recogido)");
             returnTitle = $"SALIDA ABANDONADA · [{mission.Rank}] {mission.Name}";
@@ -448,6 +469,8 @@ public partial class GuildBootstrap
         }
 
         guild.Board.Remove(mission);
+        guild.ReleaseReserved(mission);
+        RefreshBoards();
         AdvanceDay((float)ret.ElapsedSeconds);
 
         var copperBefore = new[] { first.Copper, second.Copper };

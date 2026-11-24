@@ -51,10 +51,12 @@ public class GuildSimulationTests : GuildSceneFixture
         int logRead = 0;
         float firstCap = -1, firstAscensionRequest = -1, firstAscensionResolved = -1;
 
-        // Days and the Crown's contracts: day 1 dawned on booting, with the whole morning batch on the board.
+        // Days and the Crown's contracts: day 1 dawned on booting, with the morning wave plus daily gather and night contracts on the board.
         if (guild.Day != 1) Problem($"a new guild starts on day {guild.Day}, not day 1");
         int batch = guild.Board.Count(m => m.PostedDay == 1);
-        int rule = guild.DailyJobCount + Guild.DailyGatherJobs + guild.DailyDungeonCount + Guild.NightJobs + Guild.NightDungeons;
+        int rule = Guild.WaveShare(guild.DailyJobCount, (int)DayPhase.Morning)
+            + Guild.WaveShare(guild.DailyDungeonCount, (int)DayPhase.Morning)
+            + Guild.DailyGatherJobs + Guild.NightJobs + Guild.NightDungeons;
         if (batch != rule) Problem($"day 1 posted {batch} contracts, the rule says {rule}");
         int dawns = 0;
         var rankAtLastFrame = guild.Rank;
@@ -100,7 +102,9 @@ public class GuildSimulationTests : GuildSceneFixture
                 {
                     dawns++;
                     int day = int.Parse(dawn.Groups[1].Value), posted = int.Parse(dawn.Groups[2].Value);
-                    int expected(Rank r) => Guild.DailyJobs + Guild.DailyGatherJobs + Guild.DailyDungeons + Guild.NightJobs + Guild.NightDungeons + 2 * (int)r + guild.BuiltCount(Building.MissionBoard);
+                    int expected(Rank r) => Guild.WaveShare(Guild.DailyJobs + (int)r, (int)DayPhase.Morning)
+                        + Guild.WaveShare(Guild.DailyDungeons + (int)r + guild.BuiltCount(Building.MissionBoard), (int)DayPhase.Morning)
+                        + Guild.DailyGatherJobs + Guild.NightJobs + Guild.NightDungeons;
                     if (day != guild.Day) Problem($"dawn of day {day} logged on day {guild.Day}");
                     if (posted != expected(rankAtLastFrame) && posted != expected(guild.Rank)) Problem($"day {day} posted {posted} contracts for a guild of rank {guild.Rank}");
                     if (guild.Board.Count(m => m.PostedDay == day) == 0) Problem($"day {day}'s contracts are not on the board");
@@ -248,7 +252,7 @@ public class GuildSimulationTests : GuildSceneFixture
 
                 float spent = Time.time - prev.since;
                 longest[prev.state] = Mathf.Max(longest.TryGetValue(prev.state, out var l) ? l : 0, spent);
-                if (prev.state == State.ToCounter && npc.Current == State.Returning) // the counter had nothing for them
+                if ((prev.state == State.ToBoard || prev.state == State.ToCounter) && npc.Current == State.Returning) // the board had nothing for them
                 {
                     turnedAway++;
                     Debug.Log($"[QA] turned away: {npc.name} rank {npc.Data.Rank}, party {(Game.PartyClosed ? "closed" : Game.PartySize > 0 ? "forming" : "none")}, "
@@ -455,7 +459,7 @@ public class GuildSimulationTests : GuildSceneFixture
             + "; uses " + string.Join(",", g.Uses.OrderBy(p => p.Key).Select(p => $"{p.Key}={p.Value}")) + "; packs " + string.Join(",", g.Adventurers.Select(a => Units(a.Pack)))
             + "; homes " + string.Join(",", g.Homes.Select(h => $"{(h.Owner?.Name ?? "en venta")}@{h.Plot}:{h.Stage}{(h.Building ? "+" : "")}#{h.Seed}"))
             + "; tents " + string.Join(",", g.Adventurers.Select(a => $"{a.Name}:{a.Tent}"));
-        var saved = (guild.Day, System.Math.Round(guild.DayTime, 2), guild.Policy, guild.ReceptionistHired, Contracts(guild.Board), Contracts(inFlight), guild.Copper, Town(guild));
+        var saved = (guild.Day, System.Math.Round(guild.DayTime, 2), guild.Policy, guild.ReceptionistHired, Contracts(guild.Board.Concat(guild.Reserved)), Contracts(inFlight), guild.Copper, Town(guild));
         Game.Save();
         yield return BootScene();
         var back = Game.Guild;

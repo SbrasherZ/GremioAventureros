@@ -98,9 +98,9 @@ public class TownPlayTests : GuildSceneFixture
             Assert.IsTrue(ana.Current == State.Idle && ana.Visible && !ana.InTown, $"Ana left the hall at {hour}:00 ({ana.Current})");
         }
         yield return Say("Ana", "!mision");
-        // In the small Reception she can reach the counter within the chat cooldown, so the mission reply may already follow.
-        Assert.IsTrue(chat.Replies.Any(r => r.StartsWith("@Ana ") && r.Contains("va al mostrador")), "no reply sending Ana to the counter");
-        yield return Until(() => ana.Current != State.ToCounter, 90, "Ana at the counter");
+        // In the small Reception she can reach the board within the chat cooldown, so the mission reply may already follow.
+        Assert.IsTrue(chat.Replies.Any(r => r.StartsWith("@Ana ") && r.Contains("va al tablón")), "no reply sending Ana to the board");
+        yield return Until(() => ana.Current != State.ToBoard, 90, "Ana at the board");
 
 
         // The Boss's plot price is changed from the office and saved.

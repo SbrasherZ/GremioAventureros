@@ -670,11 +670,14 @@ namespace AdventurersGuild.Core
                 int ia = g.Adventurers.IndexOf(a), ib = g.Adventurers.IndexOf(b);
                 if (ia >= 0 && ib >= 0 && ia != ib) data.Couples.Add(new CoupleData { A = ia, B = ib });
             }
-            if (boardRefunds != null)
+            if (g.Reserved.Count > 0 || boardRefunds != null)
             {
                 var added = new HashSet<Mission>(g.Board);
-                foreach (var m in boardRefunds)
+                foreach (var m in g.Reserved)
                     if (m != null && added.Add(m)) data.Board.Add(Of(m));
+                if (boardRefunds != null)
+                    foreach (var m in boardRefunds)
+                        if (m != null && added.Add(m)) data.Board.Add(Of(m));
             }
             var source = inFlight ?? g.Away;
             if (source != null)

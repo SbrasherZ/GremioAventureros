@@ -37,10 +37,12 @@ public partial class GuildBootstrap
         if (guild.Capacity > lastCapacity) { SummonUpToCapacity(); RefreshTown(); } // the newcomer gets its tent pitch at once, not at the next town check
         if (dawn != null)
         {
-            if (PreparedOuting != null && (!guild.Board.Contains(PreparedOuting.Mission) || !guild.Available(PreparedOuting.Mission)))
+            if (PreparedOuting != null && (!IsMissionActive(PreparedOuting.Mission) || !IsMissionTimeOpen(PreparedOuting.Mission)))
             {
+                var preparedMission = PreparedOuting.Mission;
                 ReleasePreparedEscorts();
                 PreparedOuting = null;
+                ReturnMissionToBoard(preparedMission);
                 Log("La misión preparada cerró al amanecer");
             }
             int dungeons = dawn.Posted.Count(m => m.IsDungeon), night = dawn.Posted.Count(m => m.Night);
@@ -74,12 +76,24 @@ public partial class GuildBootstrap
                 townMapDirty = true;
             }
             SyncReceptionistWindows();
+            RefreshBoards();
             Save();
         }
-        else if (guild.BuiltPending.Count > 0)
+        else
         {
-            LogBuilt();
-            Save();
+            if (guild.LastPosted.Count > 0)
+            {
+                int postedCount = guild.LastPosted.Count;
+                Log(postedCount == 1
+                    ? "Llega 1 contrato nuevo al tablón"
+                    : $"Llegan {postedCount} contratos nuevos al tablón");
+                RefreshBoards();
+            }
+            if (guild.BuiltPending.Count > 0)
+            {
+                LogBuilt();
+                Save();
+            }
         }
         if (guild.BloodMoonToday)
         {

@@ -723,7 +723,9 @@ public partial class GuildBootstrap : MonoBehaviour
         SyncCounterQueuePositions();
 
         if (guild.IsBloodMoon) guild.EmpowerForBloodMoon(mission);
-        guild.Authorize(departing[0].Data, mission); // all passed CanAccept when joining; this takes it off the board
+        guild.Authorize(departing[0].Data, mission); // all passed CanAccept when joining; this takes it off the board and out of Reserved
+        guild.ReleaseReserved(mission);
+        RefreshBoards();
         float awayWait = AwayDuration(GuildHall.QueueCenter, duration);
         bool asParty = mission.IsDungeon || departing.Count > 1 || mission.MinParty > 1;
         if (asParty)
@@ -889,6 +891,76 @@ public partial class GuildBootstrap : MonoBehaviour
         return ClaimQueueSpot(GuildHall.WindowSpot(bestW, activeWindows).x, queueDepthByWindowScratch[bestW], queueOccupiedScratch);
     }
 
+    const float BoardStandDistance = 1.0f;         // metres in front of the mission board wall
+    const float BoardRowStep = 0.75f;              // extra depth when the front row along the board is full
+    const float BoardEdgeMargin = 0.35f;           // inset from each end of the board width
+    const float BoardSpotSpacing = 0.65f;          // lateral spacing between NPCs reading the board
+    const float BoardSpotOverlapTolerance = 0.50f; // minimum flat distance between assigned board spots
+    const int BoardMaxRows = 3;
+
+    // A mission is still alive if personal, held in Reserved, or still open on Board.
+    bool IsMissionActive(Mission mission) =>
+        guild != null && mission != null && (mission.Personal || guild.Reserved.Contains(mission) || guild.Board.Contains(mission));
+
+    // Time-of-day openness independent of reservation (Available is false while a paper is Reserved).
+    bool IsMissionTimeOpen(Mission mission) =>
+        guild != null && mission != null && (!mission.Night || guild.IsNight);
+
+    void ReserveMission(Mission mission)
+    {
+        if (guild == null || mission == null) return;
+        if (guild.Reserve(mission))
+            RefreshBoards();
+    }
+
+    void ReturnMissionToBoard(Mission mission)
+    {
+        if (guild == null || mission == null) return;
+        if (guild.ReturnToBoard(mission))
+            RefreshBoards();
+    }
+
+    public Vector3 NextBoardSpot(AdventurerNpc forNpc)
+    {
+        Vector3 boardPos = GuildHall.MissionBoardSpot;
+        Vector3 boardForward = Quaternion.Euler(0f, GuildHall.MissionBoardYaw, 0f) * Vector3.back;
+        Vector3 boardRight = Quaternion.Euler(0f, GuildHall.MissionBoardYaw, 0f) * Vector3.right;
+        float halfSpan = Mathf.Max(0f, GuildHall.MissionBoardWidth * 0.5f - BoardEdgeMargin);
+        int maxSteps = Mathf.FloorToInt(halfSpan / BoardSpotSpacing);
+
+        queueOccupiedScratch.Clear();
+        foreach (var other in FindObjectsByType<AdventurerNpc>())
+        {
+            if (!other || other == forNpc || other.Current != AdventurerNpc.State.ToBoard) continue;
+            queueOccupiedScratch.Add(other.CounterDestination);
+        }
+
+        Vector3 fallback = GuildHall.ClampReceptionSpot(new Vector3(boardPos.x, 1f, boardPos.z) + boardForward * BoardStandDistance);
+        float minDistSq = BoardSpotOverlapTolerance * BoardSpotOverlapTolerance;
+        for (int row = 0; row < BoardMaxRows; row++)
+        {
+            float depth = BoardStandDistance + row * BoardRowStep;
+            for (int step = 0; step <= maxSteps; step++)
+            {
+                for (int dir = 0; dir < (step == 0 ? 1 : 2); dir++)
+                {
+                    float lateral = step == 0 ? 0f : (dir == 0 ? -step : step) * BoardSpotSpacing;
+                    Vector3 raw = new Vector3(boardPos.x, 1f, boardPos.z) + boardForward * depth + boardRight * lateral;
+                    Vector3 candidate = GuildHall.ClampReceptionSpot(raw);
+                    bool blocked = false;
+                    for (int i = 0; i < queueOccupiedScratch.Count; i++)
+                    {
+                        float dx = queueOccupiedScratch[i].x - candidate.x;
+                        float dz = queueOccupiedScratch[i].z - candidate.z;
+                        if (dx * dx + dz * dz < minDistSq) { blocked = true; break; }
+                    }
+                    if (!blocked) return candidate;
+                }
+            }
+        }
+        return fallback;
+    }
+
     CounterRequest EnqueueCounterRequest(CounterRequestKind kind, Mission mission, IReadOnlyList<AdventurerNpc> members,
         Vector3 squareCenter = default, float squareBaseAngle = 0f, int queueWindow = -1)
     {
@@ -959,7 +1031,7 @@ public partial class GuildBootstrap : MonoBehaviour
             ? CounterRequestKind.Party
             : CounterRequestKind.SoloJob;
         var req = EnqueueCounterRequest(kind, partyMission, party, partySquareCenter, partySquareBaseAngle, partyQueueWindow);
-        ResetPartyState();
+        ResetPartyState(returnMission: false);
         SyncCounterQueuePositions();
         Log($"Grupo de {req.Party.Count} pide permiso para {req.Mission.Name}");
     }
@@ -1075,6 +1147,7 @@ public partial class GuildBootstrap : MonoBehaviour
         var refusedMission = req.Mission;
         counterRequests.Remove(req);
         if (bossRequest == req) bossRequest = null;
+        ReturnMissionToBoard(refusedMission);
         RefreshCounterPatienceCaps();
         if (wasPrimary && BossMissionRequest == null) ClosePartyNote();
         SyncActivePartySquareCenter();
@@ -1134,14 +1207,18 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         if (!npc) return;
         var a = npc.Data;
+        OnNpcRemovedFromParty(npc);
+        RemoveNpcFromCounterRequests(npc);
         guild.Adventurers.Remove(a);
         guild.Forget(a);
         guild.ReleaseHome(a);
         outingPicked.Remove(npc);
         if (IsPreparedForOuting(a))
         {
+            var preparedMission = PreparedOuting.Mission;
             ReleasePreparedEscorts();
             PreparedOuting = null;
+            ReturnMissionToBoard(preparedMission);
         }
         Log($"{a.Name} deja el gremio harto de esperar", actor: a);
         TellViewer(a, "deja el gremio harto de esperar");
@@ -1161,8 +1238,8 @@ public partial class GuildBootstrap : MonoBehaviour
             }
         }
         if (party.Count == 0) return;
-        if (!partyMission.Personal && !guild.Board.Contains(partyMission)) DisbandFormingParty("la misión ya no está en el tablón");
-        else if (!guild.Available(partyMission)) DisbandFormingParty("la mazmorra nocturna cerró al amanecer");
+        if (!IsMissionActive(partyMission)) DisbandFormingParty("la misión ya no está en el tablón");
+        else if (!IsMissionTimeOpen(partyMission)) DisbandFormingParty("la mazmorra nocturna cerró al amanecer");
         else UpdatePartyForming();
     }
 
@@ -1181,16 +1258,17 @@ public partial class GuildBootstrap : MonoBehaviour
                 bool wasPrimary = req == primary;
                 counterRequests.RemoveAt(i);
                 if (bossRequest == req) bossRequest = null;
+                ReturnMissionToBoard(req.Mission);
                 if (wasPrimary && BossMissionRequest == null) ClosePartyNote();
                 SyncActivePartySquareCenter();
                 continue;
             }
-            if (req.Mission == null || (!req.Mission.Personal && !guild.Board.Contains(req.Mission)))
+            if (!IsMissionActive(req.Mission))
             {
                 DisbandParty(req, "la misión ya no está en el tablón");
                 continue;
             }
-            if (!guild.Available(req.Mission))
+            if (!IsMissionTimeOpen(req.Mission))
             {
                 DisbandParty(req, "la mazmorra nocturna cerró al amanecer");
                 continue;
@@ -1255,6 +1333,7 @@ public partial class GuildBootstrap : MonoBehaviour
             {
                 counterRequests.RemoveAt(i);
                 if (bossRequest == req) bossRequest = null;
+                ReturnMissionToBoard(req.Mission);
                 RefreshCounterPatienceCaps();
                 if (wasPrimary && BossMissionRequest == null) ClosePartyNote();
                 SyncActivePartySquareCenter();
@@ -1267,7 +1346,8 @@ public partial class GuildBootstrap : MonoBehaviour
         }
     }
 
-    // An NPC reached the counter. Jobs they take on their own; a dungeon adds them to the party, which goes through the Boss.
+    // An NPC reached the mission board. Picks and reserves a contract: solo jobs head to the counter queue;
+    // dungeons and party missions head to the square to recruit before the counter.
     // A viewer's adventurer does what its viewer asked: a job of its own rank (!mision) or a party (!grupo).
     public void RequestMission(AdventurerNpc npc)
     {
@@ -1280,17 +1360,22 @@ public partial class GuildBootstrap : MonoBehaviour
         // Takeable right now: a mission that needs the forming-party slot (dungeon, mandatory-party job, or the mission
         // already forming) only if it starts a party or joins the one still forming for it; a night contract only at night
         // (by day it waits on the board, and never leaves anyone without work). Ascensions only via TryAscension.
+        // The forming party's mission is off guild.Board (in Reserved), so it is checked explicitly.
         bool NeedsPartySlot(Mission m) => m.IsDungeon || m.MinParty > 1 || (party.Count > 0 && m == partyMission);
-        bool Takeable(Mission m) => !m.IsAscension && m != PreparedOuting?.Mission && guild.CanAccept(a, m) && guild.Available(m)
+        bool Takeable(Mission m) => !m.IsAscension && m != PreparedOuting?.Mission && guild.CanAccept(a, m)
+            && (guild.Available(m) || (party.Count > 0 && m == partyMission && IsMissionTimeOpen(m)))
             && (!NeedsPartySlot(m) || CanJoinFormingParty(npc, m, order))
             && order switch { AdventurerNpc.Order.Mission => !m.IsDungeon && m.Rank == a.Rank, AdventurerNpc.Order.Party => m.IsDungeon, _ => true };
+        bool canJoinCurrent = party.Count > 0 && partyMission != null && Takeable(partyMission);
         // Dungeons come only from the Crown's daily contracts; jobs never run out: with nothing they can take, the guild finds
         // them a job of their own rank (not a contract: it never expires), unless a mandatory-party job cannot form right now.
-        if (!guild.Board.Exists(Takeable) && order != AdventurerNpc.Order.Party
+        if (!canJoinCurrent && !guild.Board.Exists(Takeable) && order != AdventurerNpc.Order.Party
             && (party.Count == 0 || a.Rank < Mission.GroupJobMandatoryRank))
             guild.Board.Add(guild.Job(a.Rank, ContractName(a.Rank, false)));
 
         var options = guild.Board.FindAll(Takeable);
+        if (canJoinCurrent && !options.Contains(partyMission))
+            options.Add(partyMission);
         // Guild NPCs who still need house materials prefer a takeable gathering mission for what they lack.
         if (a.ViewerId == null && order != AdventurerNpc.Order.Party)
         {
@@ -1332,11 +1417,13 @@ public partial class GuildBootstrap : MonoBehaviour
                 if (alone)
                 {
                     if (plan != mission) Log($"{a.Name} prefiere ir solo a «{plan.Name}», más seguro", actor: a);
+                    ReserveMission(plan);
                     StartSoloRequest(npc, plan);
                     TellViewer(a, $"pide permiso para «{plan.Name}»; el Jefe decide");
                     return;
                 }
             }
+            if (party.Count == 0) ReserveMission(mission);
             JoinParty(npc, mission);
             return;
         }
@@ -1347,14 +1434,17 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         if (mission.MinParty > 1)
         {
+            ReserveMission(mission);
             JoinParty(npc, mission);
             return;
         }
         if (order != AdventurerNpc.Order.Mission && WantsCompany(npc, mission))
         {
+            ReserveMission(mission);
             JoinParty(npc, mission, OptionalPartyTarget);
             return;
         }
+        ReserveMission(mission);
         StartSoloRequest(npc, mission);
         TellViewer(a, $"pide permiso para «{mission.Name}»; el Jefe decide");
     }
@@ -1363,7 +1453,7 @@ public partial class GuildBootstrap : MonoBehaviour
         Mathf.Max(0f, totalSeconds - AdventurerNpc.EstimateRoundTripSeconds(from, GateDoorwayCentre, HasGate));
 
     // Someone ready to ascend joins the ascension forming for their rank, or the guild opens one if a partner is free
-    // (resting or already heading to the counter); recruitment happens on the square. Otherwise they keep doing normal missions.
+    // (resting or already heading to the board/counter); recruitment happens on the square. Otherwise they keep doing normal missions.
     bool TryAscension(AdventurerNpc npc)
     {
         var a = npc.Data;
@@ -1373,11 +1463,11 @@ public partial class GuildBootstrap : MonoBehaviour
             JoinParty(npc, partyMission);
             return true;
         }
-        // A viewer's adventurer is never called over: it counts only if its viewer already sent it to the counter for a party.
+        // A viewer's adventurer is never called over: it counts only if its viewer already sent it to the board/counter for a party.
         var partners = System.Array.FindAll(FindObjectsByType<AdventurerNpc>(), n => n != npc && n.Data.CanAscend && n.Data.Rank == a.Rank
             && guild.Affinity(a, n.Data) > Guild.FrictionAffinity
-            && (n.IsViewer ? n.Current == AdventurerNpc.State.ToCounter && n.Pending == AdventurerNpc.Order.Party
-                : n.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting or AdventurerNpc.State.ToCounter or AdventurerNpc.State.Gathering or AdventurerNpc.State.Strolling));
+            && (n.IsViewer ? (n.Current is AdventurerNpc.State.ToCounter or AdventurerNpc.State.ToBoard) && n.Pending == AdventurerNpc.Order.Party
+                : n.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting or AdventurerNpc.State.ToCounter or AdventurerNpc.State.ToBoard or AdventurerNpc.State.Gathering or AdventurerNpc.State.Strolling));
         if (partners.Length == 0) return false;
 
         var mission = guild.Board.Find(m => m.IsAscension && m.Rank == a.Rank); // one left over from a disbanded party or a save
@@ -1388,11 +1478,12 @@ public partial class GuildBootstrap : MonoBehaviour
                 (int)(400 * ((int)a.Rank + 1) * Guild.AscensionDifficulty * guild.RewardMultiplier), Guild.AscensionDifficulty) { IsAscension = true };
             guild.Board.Add(mission);
         }
+        ReserveMission(mission);
         JoinParty(npc, mission);
         // Free partners ready for the same ascension are told at once and join on the square (nobody needs to chase them).
         foreach (var partner in partners)
             if (!partner.IsViewer && party.Count < partyTarget
-                && partner.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting or AdventurerNpc.State.Gathering or AdventurerNpc.State.Strolling)
+                && partner.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting or AdventurerNpc.State.ToBoard or AdventurerNpc.State.Gathering or AdventurerNpc.State.Strolling)
                 JoinParty(partner, mission);
         return true;
     }
@@ -1550,8 +1641,10 @@ public partial class GuildBootstrap : MonoBehaviour
         outingPicked.Remove(npc);
         if (IsPreparedForOuting(npc.Data))
         {
+            var preparedMission = PreparedOuting.Mission;
             ReleasePreparedEscorts();
             PreparedOuting = null;
+            ReturnMissionToBoard(preparedMission);
         }
         bubbles.RemoveAll(b => b.npc == npc);
         npc.CancelChat();

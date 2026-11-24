@@ -52,26 +52,35 @@ namespace AdventurersGuild.Core.Tests
             var g = new Guild { Copper = 1000 };
             var rng = new Random(2);
             var dawn = g.Advance(0, rng, Name);
-            Assert.AreEqual(Guild.DailyJobs + Guild.DailyGatherJobs + Guild.DailyDungeons + Guild.NightJobs + Guild.NightDungeons, dawn.Posted.Count);
-            Assert.AreEqual(Guild.DailyDungeons + Guild.NightDungeons, dawn.Posted.Count(m => m.IsDungeon));
+            int morningJobsF = Guild.WaveShare(Guild.DailyJobs, (int)DayPhase.Morning);
+            int morningDungeonsF = Guild.WaveShare(Guild.DailyDungeons, (int)DayPhase.Morning);
+            Assert.AreEqual(morningJobsF + Guild.DailyGatherJobs + morningDungeonsF + Guild.NightJobs + Guild.NightDungeons, dawn.Posted.Count);
+            Assert.AreEqual(morningDungeonsF + Guild.NightDungeons, dawn.Posted.Count(m => m.IsDungeon));
             Assert.AreEqual((Guild.NightJobs, Guild.NightDungeons), (dawn.Posted.Count(m => m.Night && !m.IsDungeon), dawn.Posted.Count(m => m.Night && m.IsDungeon)));
             CollectionAssert.AreEquivalent(dawn.Posted, g.Board);
             Assert.IsTrue(dawn.Posted.TrueForAll(m => m.PostedDay == 1 && m.Rank == Rank.F && !m.IsAscension));
             Assert.AreEqual(dawn.Posted.Count, g.OpenContracts);
             Assert.AreEqual(Guild.NightJobs + Guild.NightDungeons, g.OpenNightContracts);
 
-            // At rank C with two Mission Boards: three more of each, two more dungeons; tiers C, D or E; prices as before, and
+            // Advancing through the rest of day 1 posts the remaining three waves to reach the full daily total.
+            g.Advance(Guild.DaySeconds - 1, rng, Name);
+            Assert.AreEqual(Guild.DailyJobs + Guild.DailyGatherJobs + Guild.DailyDungeons + Guild.NightJobs + Guild.NightDungeons, g.Board.Count);
+            Assert.AreEqual(Guild.DailyDungeons + Guild.NightDungeons, g.Board.Count(m => m.IsDungeon));
+
+            // At rank C with two Mission Boards: three more of each, two more dungeons; tiers F through C; prices as before, and
             // NightReward more for the night contracts.
             g.Rank = Rank.C;
             g.Build(Building.MissionBoard);
             g.Build(Building.MissionBoard);
             g.Board.Clear();
-            dawn = g.Advance(Guild.DaySeconds, rng, Name);
-            Assert.AreEqual(Guild.DailyJobs + Guild.DailyGatherJobs + 3, dawn.Posted.Count(m => !m.IsDungeon && !m.Night));
-            Assert.AreEqual(Guild.DailyDungeons + 3 + 2, dawn.Posted.Count(m => m.IsDungeon && !m.Night));
-            foreach (var m in dawn.Posted)
+            dawn = g.Advance(1, rng, Name);
+            Assert.IsNotNull(dawn);
+            g.Advance(Guild.DaySeconds - 1, rng, Name);
+            Assert.AreEqual(Guild.DailyJobs + Guild.DailyGatherJobs + 3, g.Board.Count(m => !m.IsDungeon && !m.Night));
+            Assert.AreEqual(Guild.DailyDungeons + 3 + 2, g.Board.Count(m => m.IsDungeon && !m.Night));
+            foreach (var m in g.Board)
             {
-                Assert.That(m.Rank, m.Gathers != null ? Is.EqualTo(Rank.F) : Is.InRange(Rank.E, Rank.C));
+                Assert.That(m.Rank, m.Gathers != null ? Is.EqualTo(Rank.F) : Is.InRange(Rank.F, Rank.C));
                 if (m.Gathers == null) Assert.AreEqual(Name(m.Rank, m.IsDungeon, m.Night), m.Name);
                 double night = m.Night ? Guild.NightReward : 1;
                 if (!m.IsDungeon) Assert.AreEqual((int)(100 * ((int)m.Rank + 1) * 1.4 * night), m.Reward);

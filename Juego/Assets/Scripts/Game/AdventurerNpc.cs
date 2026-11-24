@@ -9,7 +9,7 @@ using UnityEngine;
 // use NavMesh once the guild has real art and obstacles.
 public class AdventurerNpc : MonoBehaviour
 {
-    public enum State { Idle, ToCounter, Waiting, ToDoor, OnMission, Returning, ToHome, Home, Escorting, Chatting, Strolling, AskingPlot, Gathering }
+    public enum State { Idle, ToCounter, Waiting, ToDoor, OnMission, Returning, ToHome, Home, Escorting, Chatting, Strolling, AskingPlot, Gathering, ToBoard }
     public State Current => state; // read-only, for the PlayMode tests
     public bool AtPlotSpot => state == State.AskingPlot && route.Count == 0 && transform.position == target;
     public bool AtPartySquare => state == State.Waiting && partyWaitMode == PartyWaitMode.InSquare && route.Count == 0 && transform.position == target;
@@ -86,6 +86,7 @@ public class AdventurerNpc : MonoBehaviour
     const float WalkTogetherChance = 0.5f, WalkTogetherOffset = 0.8f;
     const float RecruitEntranceHalfWidth = 1.2f;
     const float GateDirectSouthOffset = 1.5f; // south of the hall front so plaza/road NPCs head straight for the gate
+    const float BoardWalkTimeoutSeconds = 60f; // safety fallback so an unreachable board spot never stalls an NPC
     static readonly float[] SteerAngles = { 25f, 50f, 75f, 105f, 135f };
 
     public Adventurer Data;
@@ -146,6 +147,7 @@ public class AdventurerNpc : MonoBehaviour
     int lastRecruitPlotId = -1;
     int forcedSleepDay = -1;
     float holdLeft;
+    float boardWalkTimer;
     GatherGroup gatherGroup;
     readonly Queue<Vector3> gatherRoute = new Queue<Vector3>();
     float gatherStayLeft;
@@ -438,8 +440,22 @@ public class AdventurerNpc : MonoBehaviour
     bool AsleepNow => (guild != null && guild.SleepTime(this))
         || (forcedSleepDay >= 0 && guild?.Guild != null && guild.Guild.Day == forcedSleepDay);
 
+    // From wherever it is: walks to the mission board to read and pick a contract before heading to the square or counter.
+    public void GoToBoard()
+    {
+        boardWalkTimer = 0f;
+        Vector3 dest = guild != null ? guild.NextBoardSpot(this) : GuildHall.MissionBoardSpot;
+        WalkToHallTarget(State.ToBoard, dest);
+    }
+
     // From wherever it is: from home it first walks back the way it came, then through doors to the queue.
     public void GoToCounter()
+    {
+        Vector3 dest = guild != null ? guild.NextCounterQueueSpot(this) : GuildHall.WaitingSpot(0);
+        WalkToHallTarget(State.ToCounter, dest);
+    }
+
+    void WalkToHallTarget(State next, Vector3 dest)
     {
         partyWaitMode = PartyWaitMode.None;
         ClearRecruitAndHold();
@@ -447,7 +463,6 @@ public class AdventurerNpc : MonoBehaviour
         ClearIdleWalk();
         justStrolled = false;
         justGathered = false;
-        Vector3 dest = guild != null ? guild.NextCounterQueueSpot(this) : GuildHall.WaitingSpot(0);
         if ((state == State.Strolling || state == State.Gathering) && InTown && guild != null)
         {
             int plotId = state == State.Strolling ? strollActivePlotId : -1;
@@ -456,20 +471,20 @@ public class AdventurerNpc : MonoBehaviour
             var suffix = GuildHall.Route(GuildHall.EntranceOutside, dest);
             suffix.Add(dest);
             QueueReturnFromStreet(plotId, suffix);
-            state = State.ToCounter;
+            state = next;
             target = route.Dequeue();
             return;
         }
         ClearStroll();
         LeaveGathering();
-        Walk(State.ToCounter, dest);
+        Walk(next, dest);
     }
 
     public void Command(Order order)
     {
         Pending = order;
         PendingRequestMessage = null;
-        GoToCounter();
+        GoToBoard();
     }
 
     public void Rest()
@@ -864,7 +879,7 @@ public class AdventurerNpc : MonoBehaviour
                     return;
                 justStrolled = false;
                 justGathered = false;
-                GoToCounter();
+                GoToBoard();
             }
             else
             {
@@ -874,6 +889,19 @@ public class AdventurerNpc : MonoBehaviour
             return;
         }
 
+        if (state == State.ToBoard)
+        {
+            boardWalkTimer += Time.deltaTime;
+            if (boardWalkTimer >= BoardWalkTimeoutSeconds)
+            {
+                boardWalkTimer = 0f;
+                route.Clear();
+                trail.Clear();
+                state = State.Waiting;
+                guild.RequestMission(this);
+                return;
+            }
+        }
         // Waiting also walks: goes to the square ring while recruiting, approaches candidates, or goes to its queue spot south of the counter.
         if (state == State.Waiting && partyWaitMode == PartyWaitMode.InSquare)
             target = PartyRingSlot();
@@ -921,6 +949,11 @@ public class AdventurerNpc : MonoBehaviour
                 {
                     partyWaitMode = PartyWaitMode.AtCounter;
                 }
+                break;
+            case State.ToBoard:
+                boardWalkTimer = 0f;
+                state = State.Waiting;
+                guild.RequestMission(this); // picks and reserves a paper, then goes to square or counter queue
                 break;
             case State.ToCounter:
                 state = State.Waiting;
@@ -1775,7 +1808,7 @@ public class AdventurerNpc : MonoBehaviour
         return Vector2.Distance(p, a + ab * t);
     }
 
-    bool IsWalkOrIdleState() => shown && (state == State.Idle || state == State.ToCounter || state == State.ToDoor
+    bool IsWalkOrIdleState() => shown && (state == State.Idle || state == State.ToBoard || state == State.ToCounter || state == State.ToDoor
         || state == State.Returning || state == State.ToHome || state == State.Escorting || state == State.Strolling);
 
     void TryGreet()
