@@ -115,7 +115,12 @@ public class ViewerChatTests : GuildSceneFixture
         string Result(string name) => RepliesTo(name).FirstOrDefault(r => Regex.IsMatch(r, "«(Encargo de rango F|Recolectar madera|Recolectar piedra)»: (Exito|Fracaso|Derrota)"));
         // Every job goes through the counter note (2026-11-21): the Boss approves the requests while she is out.
         yield return Until(() => Result("Ana") != null, 420, "Ana's job result", approve: true);
-        if (Result("Ana").Contains("Exito")) StringAssert.Contains("sube a nivel 4", Result("Ana")); // 50 experience: 15 + 16 + 17 to level 4
+        // Expectation changed on purpose: one F job gives 141 exp (JobShare 0.25 of 565) and a gathering trip 56 (GatherTripShare 0.1);
+        // level 1 needs 565, so one job must not level up (was "sube a nivel 3"). The real level-up check runs on the F dungeon below.
+        StringAssert.DoesNotContain("sube a nivel", Result("Ana"));
+        Assert.AreEqual(1, ana.Data.Level, "one F job must not level up from level 1");
+        if (Result("Ana").Contains("Exito"))
+            Assert.Greater(ana.Data.Experience, 0, "a successful job still grants experience");
         yield return Until(() => ana.Current == State.Idle, 60, "Ana back in the hall");
         yield return Wait(15, () => Assert.AreEqual(State.Idle, ana.Current, "Ana left again on her own"));
 
@@ -126,13 +131,15 @@ public class ViewerChatTests : GuildSceneFixture
         var lastSent = members.ToDictionary(m => m, m => Time.time);
         foreach (var name in members) chat.Send(name, "!grupo");
         bool Resolved(string name) => RepliesTo(name).Any(r => Regex.IsMatch(r, "«(Limpiar mazmorra|Misión de ascenso)[^»]*»: (Exito|Fracaso|Derrota)"));
-        yield return Until(() => members.All(Resolved), 600, "the viewers' parties to be approved and resolved", approve: true, everyFrame: () =>
+        string FirstDungeonWin(string name) => RepliesTo(name).FirstOrDefault(r => Regex.IsMatch(r, "«(Limpiar mazmorra|Misión de ascenso)[^»]*»: Exito"));
+        yield return Until(() => members.All(Resolved) && members.Any(m => FirstDungeonWin(m) != null), 600, "the viewers' parties to be approved and resolved with at least one dungeon win", approve: true, everyFrame: () =>
         {
             // The Crown's dungeons for the day may all be taken by now: keep one of their rank posted, as the board used to.
             if (!guild.Board.Exists(m => m.IsDungeon && !m.IsAscension && m.Rank == Rank.F))
                 guild.Board.Add(guild.Dungeon(Rank.F, 1, "Limpiar mazmorra de rango F"));
+            bool needWin = !members.Any(m => FirstDungeonWin(m) != null);
             foreach (var name in members)
-                if (!Resolved(name) && Viewer(name.ToLowerInvariant()).Current == State.Idle && Time.time - lastSent[name] > Cooldown)
+                if ((!Resolved(name) || needWin) && Viewer(name.ToLowerInvariant()).Current == State.Idle && Time.time - lastSent[name] > Cooldown)
                 {
                     chat.Send(name, "!grupo");
                     lastSent[name] = Time.time;
@@ -142,6 +149,10 @@ public class ViewerChatTests : GuildSceneFixture
         {
             Assert.IsTrue(RepliesTo(name).Any(r => r.Contains("se une al grupo para")), $"{name} never joined a party");
             Assert.IsTrue(RepliesTo(name).Any(r => r.Contains("el Jefe aprobó el grupo")), $"{name} never heard of the approval");
+            // Expectation changed on purpose: winning one Rank F dungeon (565 exp) from level 1 (with 0..141 leftover job exp)
+            // reaches level 2 (565 to level 2, 608 to level 3), keeping a real level-up check in chat.
+            if (FirstDungeonWin(name) is string win)
+                StringAssert.Contains("sube a nivel 2", win);
         }
         Debug.Log("[QA] chat: " + string.Join(" | ", chat.Replies));
 

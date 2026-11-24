@@ -453,6 +453,8 @@ public partial class GuildBootstrap
         returnCrownLines.Clear();
         ReturnSummaryHasCrownBlock = false;
 
+        int KillXp(int slot) => ret.CompanionExperience != null && slot < ret.CompanionExperience.Length ? Math.Max(0, ret.CompanionExperience[slot]) : 0;
+
         if (ret.Abandoned)
         {
             foreach (var a in partyOut) if (a != null) a.Blessed = false;
@@ -460,8 +462,24 @@ public partial class GuildBootstrap
             AdvanceDay((float)ret.ElapsedSeconds, keep: mission);
             Log($"Salida en persona · {mission.Name} · abandonada (el contrato vuelve al tablón; se pierde el botín recogido)");
             returnTitle = $"SALIDA ABANDONADA · [{mission.Rank}] {mission.Name}";
-            foreach (var a in partyOut)
-                returnCompanionLines.Add(fallen.Contains(a) ? $"{a.Name}: cayó en combate y vuelve sin paga" : $"{a.Name}: volvió al gremio · sin paga");
+            for (int i = 0; i < partyOut.Length; i++)
+            {
+                var a = partyOut[i];
+                int prevLevel = a.Level;
+                int killXp = KillXp(i);
+                if (killXp > 0) a.GainExperience(killXp);
+                string lvlNote = a.Level > prevLevel ? $" · ¡sube a nivel {a.Level}!" + (a.IsHero ? " (¡Héroe!)" : "") : "";
+                if (fallen.Contains(a))
+                {
+                    Log($"   {a.Name}: cayó en combate · +{killXp} exp de antes de caer{lvlNote}", actor: a);
+                    returnCompanionLines.Add($"{a.Name}: cayó en combate · +{killXp} exp de antes de caer · sin paga{lvlNote}");
+                }
+                else
+                {
+                    Log($"   {a.Name}: volvió al gremio · +{killXp} de experiencia{lvlNote}", actor: a);
+                    returnCompanionLines.Add($"{a.Name}: volvió al gremio · +{killXp} exp · sin paga{lvlNote}");
+                }
+            }
             returnHaulLines.Add("El contrato vuelve al tablón; se pierde el botín recogido.");
             OpenReturnSummary();
             Save();
@@ -479,32 +497,29 @@ public partial class GuildBootstrap
         int guildRepBefore = guild.Reputation;
         var guildRankBefore = guild.Rank;
 
-        var outcome = guild.SettleOuting(new Outing(mission, partyOut, ret.Outing.Seed), ret.Won, fallen, rng);
+        var outcome = guild.SettleOuting(new Outing(mission, partyOut, ret.Outing.Seed), ret.Won, fallen, rng, ret.CompanionExperience);
         if (ret.Won)
         {
             returnTitle = $"¡CONTRATO CUMPLIDO! · [{mission.Rank}] {mission.Name}";
             CollectBossExperience(BossXp.ContractBonus(mission.Rank), false);
             Log($"Salida en persona · {mission.Name} · {DisplayText.Of(outcome.Result)} · la Corona pagó {Currency.Format(outcome.Profit + mission.Reward)}, quedan {Currency.Format(outcome.Profit)} al gremio"
                 + Withholding(debtBefore) + TavernNote(outcome));
+            int contractBonus = BossXp.ContractBonus(mission.Rank);
             for (int i = 0; i < partyOut.Length; i++)
             {
                 var a = partyOut[i];
                 int paid = a.Copper - copperBefore[i];
+                int killXp = KillXp(i);
+                string lvlNote = a.Level > levelBefore[i] ? $" · ¡sube a nivel {a.Level}!" + (a.IsHero ? " (¡Héroe!)" : "") : "";
                 if (fallen.Contains(a))
                 {
-                    Log($"   {a.Name}: cayó en combate y vuelve sin experiencia (+{Currency.Format(paid)})", actor: a);
-                    returnCompanionLines.Add($"{a.Name}: cayó en combate (sin experiencia) · +{Currency.Format(paid)}");
+                    Log($"   {a.Name}: cayó en combate · +{killXp} exp de antes de caer (+{Currency.Format(paid)}){lvlNote}", actor: a);
+                    returnCompanionLines.Add($"{a.Name}: cayó en combate · +{killXp} exp de antes de caer · +{Currency.Format(paid)}{lvlNote}");
                     continue;
                 }
-                int xp = Guild.ExperienceFor(a, mission);
-                string line = $"   {a.Name}: +{Currency.Format(paid)} · +{xp} de experiencia";
-                string summaryLine = $"{a.Name}: volvió · +{Currency.Format(paid)} · +{xp} exp";
-                if (a.Level > levelBefore[i])
-                {
-                    string lvlNote = $" · ¡sube a nivel {a.Level}!" + (a.IsHero ? " (¡Héroe!)" : "");
-                    line += lvlNote;
-                    summaryLine += lvlNote;
-                }
+                int xp = killXp + contractBonus;
+                string line = $"   {a.Name}: +{Currency.Format(paid)} · +{xp} de experiencia{lvlNote}";
+                string summaryLine = $"{a.Name}: volvió · +{Currency.Format(paid)} · +{xp} exp{lvlNote}";
                 if (outcome.Found.TryGetValue(a, out var found))
                 {
                     string rarityName = DisplayText.Of(found.Rarity);
@@ -569,11 +584,22 @@ public partial class GuildBootstrap
         {
             returnTitle = $"DERROTA · [{mission.Rank}] {mission.Name}";
             Log($"Salida en persona · {mission.Name} · {DisplayText.Of(outcome.Result)} · sin paga ni botín (reputación {outcome.Reputation}); se pierde el botín recogido");
-            foreach (var a in partyOut)
+            for (int i = 0; i < partyOut.Length; i++)
             {
+                var a = partyOut[i];
                 bool isFallen = fallen.Contains(a);
-                Log(isFallen ? $"   {a.Name}: cayó en combate y vuelve sin experiencia" : $"   {a.Name}: vuelve sin experiencia", actor: a);
-                returnCompanionLines.Add(isFallen ? $"{a.Name}: cayó en combate (sin experiencia) · sin paga" : $"{a.Name}: volvió sin experiencia · sin paga");
+                int killXp = KillXp(i);
+                string lvlNote = a.Level > levelBefore[i] ? $" · ¡sube a nivel {a.Level}!" + (a.IsHero ? " (¡Héroe!)" : "") : "";
+                if (isFallen)
+                {
+                    Log($"   {a.Name}: cayó en combate · +{killXp} exp de antes de caer{lvlNote}", actor: a);
+                    returnCompanionLines.Add($"{a.Name}: cayó en combate · +{killXp} exp de antes de caer · sin paga{lvlNote}");
+                }
+                else
+                {
+                    Log($"   {a.Name}: vuelve · +{killXp} de experiencia{lvlNote}", actor: a);
+                    returnCompanionLines.Add($"{a.Name}: volvió · +{killXp} exp · sin paga{lvlNote}");
+                }
             }
             returnHaulLines.Add("Sin paga ni botín; se pierde el botín recogido.");
         }

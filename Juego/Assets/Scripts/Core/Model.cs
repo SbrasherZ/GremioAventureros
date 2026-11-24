@@ -84,12 +84,7 @@ namespace AdventurersGuild.Core
         public int LevelInTier => Level - MinLevel(Rank) + 1; // 1 = fresh in the rank
         public bool IsHero => Level >= HeroLevel; // title only: no rule reads it
 
-        // shortcut: placeholder curve until the real one is designed; tuned so the first NPCs cap F after ~5 simulated minutes
-        // (~4.6 in the 15-minute PlayMode simulation). F needs 333 experience in all (~7 successes), E ~930 (~9), D ~2570 (~17).
-        // Design intent for the real curve: hours of play per tier, each tier costing about double the previous one.
-        public const int FirstLevelExperience = 15;
-        public const double ExperienceGrowth = 1.07; // each level costs 7 % more than the previous one
-        public static int ExperienceToLevelUp(int level) => (int)(FirstLevelExperience * Math.Pow(ExperienceGrowth, level - 1));
+        public static int ExperienceToLevelUp(int level) => BossXp.ToNextLevel(level);
 
         public bool CanAscend => Rank < Rank.S && Level == MaxLevel(Rank) && AscensionCooldown == 0;
 

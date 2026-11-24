@@ -284,7 +284,7 @@ namespace AdventurersGuild.Core.Tests
             gear.Backpack[17] = GearItem.OfGarment(GearSlot.Legs, style: 3, seed: 602);
             gear.Backpack[BossGear.BackpackSize - 1] = GearItem.OfWeapon(WeaponGenerator.Generate(WeaponFamily.Wand, 55, null, Rarity.Common));
 
-            Assert.AreEqual(40, SaveFormat.Version);
+            Assert.AreEqual(41, SaveFormat.Version); // bumped to 41 for unified BossXp curve migration
             var json = SaveFormat.Write(SaveFormat.Capture(g));
             var restored = SaveFormat.Restore(SaveFormat.Read(json));
             var loaded = restored.PlayerGear;
@@ -381,17 +381,21 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void BossLevelsUpOnTheDocumentedCurveAndKeepsItsExperience()
         {
-            Assert.AreEqual(250, BossXp.ToNextLevel(1));
-            Assert.AreEqual(406, BossXp.ToNextLevel(14));
+            // Expectations changed on purpose: F curve rebalanced to 565 + 43*(n-1) (was 250 + 12*(n-1)),
+            // E curve to 1500 + 115*(n-16) (was 1500 + 25*(n-16)).
+            Assert.AreEqual(565, BossXp.ToNextLevel(1));   // was 250
+            Assert.AreEqual(1124, BossXp.ToNextLevel(14)); // was 406 (565 + 43 * 13)
             Assert.AreEqual(1500, BossXp.ToNextLevel(16));
-            Assert.AreEqual(1825, BossXp.ToNextLevel(29));
+            Assert.AreEqual(2995, BossXp.ToNextLevel(29)); // was 1825 (1500 + 115 * 13)
+            Assert.AreEqual(3110, BossXp.ToNextLevel(30)); // 1500 + 115 * 14
 
             var g = new Guild();
-            Assert.AreEqual(0, g.GainPlayerExperience(249));
+            Assert.AreEqual(0, g.GainPlayerExperience(564)); // was 249 (level 1 now needs 565)
             Assert.AreEqual(1, g.GainPlayerExperience(1));
             Assert.AreEqual((2, 0), (g.PlayerStats.Level, g.PlayerExperience));
             Assert.AreEqual(StatRules.PointsAt(2), g.PlayerStats.Unspent, "a level gives its points");
-            Assert.AreEqual(2, g.GainPlayerExperience(262 + 274 + 5), "several levels in one go keep the rest");
+            // Levels 2 and 3 now need 608 (565 + 43) and 651 (565 + 86), was 262 + 274.
+            Assert.AreEqual(2, g.GainPlayerExperience(608 + 651 + 5), "several levels in one go keep the rest");
             Assert.AreEqual((4, 5), (g.PlayerStats.Level, g.PlayerExperience));
 
             g.GainPlayerExperience(5);

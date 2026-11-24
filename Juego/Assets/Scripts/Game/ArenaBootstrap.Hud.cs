@@ -176,6 +176,7 @@ public sealed partial class ArenaBootstrap
             if (e && e.Alive && !e.Ally)
                 alive++;
 
+        float topRightBottom = 0f;
         if (Duelists != null) DuelHud(w);
         else if (ActiveOuting != null && Cave != null)
         {
@@ -184,7 +185,7 @@ public sealed partial class ArenaBootstrap
             string weaponsText = OutingHaul.Weapons.Count > 0
                 ? $" · {OutingHaul.Weapons.Count} {(OutingHaul.Weapons.Count == 1 ? "arma" : "armas")}"
                 : "";
-            DrawTopRightLine($"{ActiveOuting.Mission.Name} · {place} · quedan {alive} · Botín: {Currency.Format(OutingHaul.Copper)} · {OutingHaul.TotalResourceUnits} recursos{weaponsText}", w, s);
+            topRightBottom = DrawTopRightLine($"{ActiveOuting.Mission.Name} · {place} · quedan {alive} · Botín: {Currency.Format(OutingHaul.Copper)} · {OutingHaul.TotalResourceUnits} recursos{weaponsText}", w, s);
 
             var near = outingState == OutingState.RoomActive ? NearestCaveProp() : null;
             if (near != null)
@@ -215,7 +216,7 @@ public sealed partial class ArenaBootstrap
             string weaponsText = OutingHaul.Weapons.Count > 0
                 ? $" · {OutingHaul.Weapons.Count} {(OutingHaul.Weapons.Count == 1 ? "arma" : "armas")}"
                 : "";
-            DrawTopRightLine($"{ActiveOuting.Mission.Name} · Sala {OutingRoomIndex + 1} de {OutingRoomCount} ({roomKind}){leftText} · Botín: {Currency.Format(OutingHaul.Copper)} · {OutingHaul.TotalResourceUnits} recursos{weaponsText}", w, s);
+            topRightBottom = DrawTopRightLine($"{ActiveOuting.Mission.Name} · Sala {OutingRoomIndex + 1} de {OutingRoomCount} ({roomKind}){leftText} · Botín: {Currency.Format(OutingHaul.Copper)} · {OutingHaul.TotalResourceUnits} recursos{weaponsText}", w, s);
 
             if (outingState == OutingState.RoomActive && !propUsed && PlayerNearProp())
             {
@@ -235,7 +236,13 @@ public sealed partial class ArenaBootstrap
         {
             string waveLine = $"{WaveNames[(int)Wave]}" + (Wave == WaveKind.Mixed ? $" (semilla {WaveSeed})" : "")
                 + $" · quedan {alive} · exp de la oleada +{WaveXp} · total {TotalXp} · caídas {Deaths}";
-            DrawTopRightLine(waveLine, w, s);
+            topRightBottom = DrawTopRightLine(waveLine, w, s);
+        }
+
+        if (Duelists == null && ActiveOuting != null)
+        {
+            float xpY = topRightBottom > 0f ? topRightBottom + Mathf.Round(4f * s) : Mathf.Round(10f * s);
+            topRightBottom = DrawTopRightLine($"+{PendingBossExperience} exp en esta salida", w, s, xpY);
         }
 
         if (ShowNumbers && MindLine() is string mind)
@@ -247,7 +254,7 @@ public sealed partial class ArenaBootstrap
         if (Party.Length > 0 && !BuildPanelOpen) PartyHud();
         if (banner != null && Time.unscaledTime < bannerUntil) DrawBanner(w, h, s);
 
-        DrawControlsAndHints(w, h, s);
+        DrawControlsAndHints(w, h, s, topRightBottom);
         if (BuildPanelOpen) BuildPanel(w, h);
 
         // The log: only when ShowNumbers is on.
@@ -272,7 +279,7 @@ public sealed partial class ArenaBootstrap
         GUI.color = Color.white;
     }
 
-    void DrawTopRightLine(string text, float w, float s)
+    float DrawTopRightLine(string text, float w, float s, float? topY = null)
     {
         var content = new GUIContent(text);
         Vector2 textSize = UiTheme.WindowSmall.CalcSize(content);
@@ -281,9 +288,10 @@ public sealed partial class ArenaBootstrap
         float textH = Mathf.Ceil(UiTheme.WindowSmall.CalcHeight(content, boxW - padH * 2f));
         float boxH = Mathf.Max(Mathf.Ceil(textSize.y), textH) + padV * 2f;
         float margin = Mathf.Round(10f * s);
-        var r = new Rect(w - boxW - margin, margin, boxW, boxH);
+        var r = new Rect(w - boxW - margin, topY ?? margin, boxW, boxH);
         DrawThemedFrame(r, UiTheme.WindowBgColor, UiTheme.BorderColor, 1);
         GUI.Label(new Rect(r.x + padH, r.y + padV, r.width - padH * 2f, r.height - padV * 2f), content, UiTheme.WindowSmall);
+        return r.yMax;
     }
 
     void DrawBanner(float w, float h, float s)
@@ -304,10 +312,10 @@ public sealed partial class ArenaBootstrap
         GUI.color = prev;
     }
 
-    void DrawControlsAndHints(float w, float h, float s)
+    void DrawControlsAndHints(float w, float h, float s, float topRightBottom = 0f)
     {
         float margin = Mathf.Round(10f * s);
-        float topY = Mathf.Round(42f * s);
+        float topY = Mathf.Max(Mathf.Round(42f * s), topRightBottom + Mathf.Round(6f * s));
         if (Cave != null)
         {
             var caveContent = new GUIContent("T: antorcha · E: interactuar · Ctrl: sigilo · H: controles · K: abandonar");

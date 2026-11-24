@@ -97,6 +97,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     bool roomCleared, propUsed;
     readonly List<Adventurer> outingFallen = new List<Adventurer>();
     readonly Dictionary<ArenaEnemy, Adventurer> outingCompanions = new Dictionary<ArenaEnemy, Adventurer>();
+    int[] outingCompanionExperience = Array.Empty<int>();
     readonly System.Random rng = new System.Random();
 
     // Booted only when this is the scene being played (opened in the editor and Play pressed). From the guild, K loads it
@@ -488,6 +489,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         outingState = OutingState.RoomActive;
         outingFallen.Clear();
         outingCompanions.Clear();
+        var members = outing.Party ?? Array.Empty<Adventurer>();
+        outingCompanionExperience = new int[members.Length];
         if (!OutingUsesCave)
         {
             Cave = null;
@@ -495,7 +498,6 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             EnsureOutingGate();
         }
 
-        var members = outing.Party ?? Array.Empty<Adventurer>();
         if (members.Length > 0)
         {
             var duelists = new Duelist[members.Length];
@@ -831,7 +833,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             outingState == OutingState.Abandoned,
             outingFallen.ToArray(),
             Math.Max(0, Time.unscaledTime - outingStartUnscaled),
-            haul);
+            haul,
+            outingCompanionExperience);
         if (!StayInArenaOnReturnForTest) ToGuild();
     }
 
@@ -877,7 +880,12 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         Kills++;
         WaveXp += e.Spec.Xp;
         TotalXp += e.Spec.Xp;
-        if (BossStats != null) PendingBossExperience += e.Spec.Xp; // shortcut: no x0.5 / x1.3 for a mission a rank below / above (enemigos.md 6.2)
+        // Only a dungeon outing counts: the practice arena (K) is for testing (author, 2026-11-24).
+        if (BossStats != null && ActiveOuting != null) PendingBossExperience += e.Spec.Xp; // shortcut: no x0.5 / x1.3 for a mission a rank below / above (enemigos.md 6.2)
+        if (ActiveOuting?.Party != null)
+            for (int i = 0; i < ActiveOuting.Party.Length && i < outingCompanionExperience.Length; i++)
+                if (ActiveOuting.Party[i] != null && !outingFallen.Contains(ActiveOuting.Party[i]))
+                    outingCompanionExperience[i] += e.Spec.Xp;
         Floating(e, $"+{e.Spec.Xp} exp", new Color(0.6f, 1f, 0.6f));
         Note($"{e.Name} derrotado: +{e.Spec.Xp} de experiencia");
         if (ActiveOuting != null)

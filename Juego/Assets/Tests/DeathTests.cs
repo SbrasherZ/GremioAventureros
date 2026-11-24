@@ -295,7 +295,7 @@ namespace AdventurersGuild.Core.Tests
                 new Adventurer("O2", Rank.F) { Blessed = true },
             };
             var outing = new Outing(new Mission("Mazmorra F", Rank.F, true, 400, 1.0), outParty, 5);
-            g.SettleOuting(outing, won: true, fallen: Array.Empty<Adventurer>(), new Random(5));
+            g.SettleOuting(outing, won: true, fallen: Array.Empty<Adventurer>(), new Random(5), null);
             Assert.IsTrue(outParty.All(m => !m.Blessed), "Boss-led outing clears Blessed on every member");
         }
     }

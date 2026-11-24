@@ -166,7 +166,9 @@ namespace AdventurersGuild.Core.Tests
             var g = MakeGuild();
             var party = MakeParty();
             var mission = new Mission("Mazmorra", Rank.F, true, 401);
-            var outingOutcome = g.SettleOuting(new Outing(mission, party, 1), true, Array.Empty<Adventurer>(), new Random(77));
+            // Outings now award kill experience plus ContractBonus instead of Guild.ExperienceFor; pass the kills that match a full simulated dungeon.
+            int matchingKillXp = Guild.ExperienceFor(party[0], mission) - BossXp.ContractBonus(mission.Rank);
+            var outingOutcome = g.SettleOuting(new Outing(mission, party, 1), true, Array.Empty<Adventurer>(), new Random(77), new[] { matchingKillXp, matchingKillXp });
 
             Assert.AreEqual(MissionResult.Success, outingOutcome.Result);
             Assert.AreEqual(twin.Copper, g.Copper);
@@ -193,7 +195,7 @@ namespace AdventurersGuild.Core.Tests
             var fallen = new Adventurer("Mira", Rank.F) { Class = AdventurerClass.Marksman };
             var m = new Mission("Mazmorra", Rank.F, true, 400);
 
-            var outcome = g.SettleOuting(new Outing(m, new[] { survivor, fallen }, 1), true, new[] { fallen }, new Random(5));
+            var outcome = g.SettleOuting(new Outing(m, new[] { survivor, fallen }, 1), true, new[] { fallen }, new Random(5), null);
 
             Assert.AreEqual(MissionResult.Success, outcome.Result);
             Assert.Greater(survivor.Level + survivor.Experience, 1);
@@ -219,7 +221,7 @@ namespace AdventurersGuild.Core.Tests
             int gearA = a.Gear, gearB = b.Gear;
             var m = new Mission("Mazmorra E", Rank.E, true, 600);
 
-            var outcome = g.SettleOuting(new Outing(m, new[] { a, b }, 1), false, new[] { a }, new Random(1));
+            var outcome = g.SettleOuting(new Outing(m, new[] { a, b }, 1), false, new[] { a }, new Random(1), null);
 
             Assert.AreEqual(MissionResult.Failure, outcome.Result);
             Assert.AreEqual(500, g.Copper);

@@ -2008,6 +2008,7 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         DrawBubbles();
         DrawTopHud();
+        DrawHudExperienceBar();
 
         if (building || showOuting || showReports || showWall || showTown)
         {

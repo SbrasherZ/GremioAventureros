@@ -88,7 +88,7 @@ namespace AdventurersGuild.Core.Tests
             StringAssert.Contains("\"Family\":16", json);
             StringAssert.Contains("\"Family\":17", json);
             StringAssert.Contains("\"Family\":15", json);
-            Assert.AreEqual(40, SaveFormat.Version);
+            Assert.AreEqual(41, SaveFormat.Version); // bumped to 41 for unified BossXp curve migration
             var r = SaveFormat.Restore(SaveFormat.Read(json));
             for (int i = 0; i < g.Adventurers.Count; i++)
             {
@@ -109,8 +109,9 @@ namespace AdventurersGuild.Core.Tests
             var g = SaveFormat.Restore(data);
             var (aldric, mira, ren) = (g.Adventurers[0], g.Adventurers[1], g.Adventurers[2]);
 
-            // Level from the rank (its first level); the old experience is kept and spent on levels: 60 = 15 + 16 + 17 + 12.
-            Assert.AreEqual((Rank.F, 4, 12), (aldric.Rank, aldric.Level, aldric.Experience));
+            // Level from the rank (its first level); the old experience is kept and spent on levels.
+            // Expectation changed on purpose: on the unified BossXp curve level 1 needs 565 (was 250), so 60 stays at level 1.
+            Assert.AreEqual((Rank.F, 1, 60), (aldric.Rank, aldric.Level, aldric.Experience));
             Assert.AreEqual((Rank.C, 46, 150), (mira.Rank, mira.Level, mira.Experience));
             Assert.AreEqual((Rank.S, 91), (ren.Rank, ren.Level));
             Assert.IsTrue(g.Adventurers.TrueForAll(a => a.AscensionCooldown == 0));

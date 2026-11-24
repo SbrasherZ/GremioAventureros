@@ -2,27 +2,46 @@ using System;
 
 namespace AdventurersGuild.Core
 {
-    // The Boss's experience (docs/borradores/enemigos.md §6, author's list of sources of 2026-11-23). Not Adventurer.ExperienceToLevelUp:
-    // that is the provisional curve of the simulated NPCs and with it a goblin would give a whole level.
+    // Experience rules for every character (the Boss and guild adventurers; docs/borradores/enemigos.md §6, author decision 2026-11-24).
     public static class BossXp
     {
-        // Experience to go from level n to n + 1: F (levels 1 to 14) 250 + 12 per level, E (from 16) 1500 + 25 per level (§6.3).
-        public const int FirstLevelCost = 250, FirstLevelCostStep = 12;
-        public const int FirstELevel = 16, FirstELevelCost = 1500, FirstELevelCostStep = 25;
+        // Experience to go from level n to n + 1: F (levels 1 to 15) 565 + 43 per level (1 F dungeon at 1, ~2 at 14),
+        // E (from 16) 1500 + 115 per level (1 E dungeon at 16, ~2 at 29).
+        public const int FirstLevelCost = 565, FirstLevelCostStep = 43;
+        public const int FirstELevel = 16, FirstELevelCost = 1500, FirstELevelCostStep = 115;
         // shortcut: the Boss tops out at 15 (the end of F) until the rank promotion and the curve from D are decided.
         public const int MaxLevel = 15;
 
         // Contract or dungeon completed (§6.4, proposed there). shortcut: D and above pay like E until the curve from D exists.
         public const int ContractBonusF = 100, ContractBonusE = 250;
-        // Small sources the author listed; the numbers are the stats chat's proposal, pending the author's confirmation.
+        // Simulated missions without the Boss award a whole dungeon's experience so NPCs keep pace (docs/borradores/enemigos.md §6.4).
+        public const int MissionExperienceF = 565, MissionExperienceE = 1500;
+        // Small sources by rarity (Common..Mythic): almost nothing so experience centres on fighting enemies.
         // No gathering or crafting by the Boss exists yet, so nothing calls these; they are the plug-in point.
-        public const int PerResourceGathered = 2, PerItemCrafted = 5;
+        static readonly int[] GatheredByRarity = { 1, 2, 4, 8, 15, 30 };
+        static readonly int[] CraftedByRarity = { 5, 10, 20, 40, 80, 150 };
 
-        public static int ToNextLevel(int level) =>
-            level < FirstELevel
-                ? FirstLevelCost + FirstLevelCostStep * (Math.Max(1, level) - 1)
-                : FirstELevelCost + FirstELevelCostStep * (level - FirstELevel);
+        // shortcut: provisional curve from D (each rank doubles E), replace when enemigos.md designs D and above.
+        public static int ToNextLevel(int level)
+        {
+            int lv = Math.Max(1, level);
+            if (lv < FirstELevel) return FirstLevelCost + FirstLevelCostStep * (lv - 1);
+            int tier = Math.Min((lv - 1) / Adventurer.LevelsPerTier, (int)Rank.S);
+            int scale = 1 << (tier - 1);
+            int tierStart = Adventurer.MinLevel((Rank)tier);
+            return FirstELevelCost * scale + FirstELevelCostStep * scale * (lv - tierStart);
+        }
 
         public static int ContractBonus(Rank rank) => rank == Rank.F ? ContractBonusF : ContractBonusE;
+
+        public static int Gathered(Rarity rarity) =>
+            GatheredByRarity[Math.Clamp((int)rarity, 0, GatheredByRarity.Length - 1)];
+
+        public static int Crafted(Rarity rarity) =>
+            CraftedByRarity[Math.Clamp((int)rarity, 0, CraftedByRarity.Length - 1)];
+
+        // shortcut: provisional curve from D (each rank doubles E), replace when enemigos.md designs D and above.
+        public static int MissionExperience(Rank rank) =>
+            rank <= Rank.F ? MissionExperienceF : MissionExperienceE * (1 << ((int)rank - (int)Rank.E));
     }
 }

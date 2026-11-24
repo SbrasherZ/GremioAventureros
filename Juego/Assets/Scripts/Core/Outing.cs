@@ -90,8 +90,9 @@ namespace AdventurersGuild.Core
         public readonly Adventurer[] Fallen;
         public readonly double ElapsedSeconds;
         public readonly OutingHaul Haul;
+        public readonly int[] CompanionExperience;
 
-        public OutingReturn(Outing outing, bool won, bool abandoned, Adventurer[] fallen, double elapsedSeconds, OutingHaul haul = null)
+        public OutingReturn(Outing outing, bool won, bool abandoned, Adventurer[] fallen, double elapsedSeconds, OutingHaul haul = null, int[] companionExperience = null)
         {
             Outing = outing;
             Won = won;
@@ -99,6 +100,10 @@ namespace AdventurersGuild.Core
             Fallen = fallen ?? Array.Empty<Adventurer>();
             ElapsedSeconds = elapsedSeconds;
             Haul = haul ?? new OutingHaul();
+            int slots = outing?.Party?.Length ?? 0;
+            CompanionExperience = new int[slots];
+            if (companionExperience != null)
+                Array.Copy(companionExperience, CompanionExperience, Math.Min(slots, companionExperience.Length));
         }
     }
 

@@ -354,7 +354,8 @@ namespace AdventurersGuild.Core
         // 38: weapon damage now comes from the metal range; saved weapons regenerate from their seeds with the new damage, and older saves clear AppraisedValue.
         // 39: the Boss's equipment and backpack (SaveData.PlayerGear); older saves keep the starter kit.
         // 40: the Boss's stats (SaveData.PlayerLevel, PlayerStats); older saves start at level 1 with the points unspent.
-        public const int Version = 40;
+        // 41: adventurers share the BossXp curve; older saves (versions 3 to 40) rescale Adventurer.Experience proportionally.
+        public const int Version = 41;
         static readonly CellRect OldReception = new CellRect(-6, -4, 6, 4);
         static readonly CellRect OldClassRoom = new CellRect(-14, -4, -6, 4);
         static readonly CellRect OldBossOffice = new CellRect(6, -4, 13, 2);
@@ -386,6 +387,7 @@ namespace AdventurersGuild.Core
                 // clamps it to the first level of the rank; its experience (progress toward the next rank) is kept as level experience.
                 if (data.Version < 2) a.Class = ClassFromName(a.Name);
                 if (data.Version == 2) FromTenLevelTiers(a);
+                if (data.Version >= 3 && data.Version < 41) RescaleOldExperience(a);
                 if (data.Version < 6) a.Traits = null; // already missing; said here so it does not hinge on that
                 if (data.Version < 11) { a.Hunger = NeedsTuning.Full; a.Thirst = NeedsTuning.Full; a.Bread = 0; a.Water = 0; }
                 if (data.Version < 12) a.Social = NeedsTuning.Full;
@@ -552,6 +554,20 @@ namespace AdventurersGuild.Core
             int oldNeed = (int)(25 * Math.Pow(1.1, oldSize * (int)a.Rank + oldPlace));
             a.Level = Adventurer.MinLevel(a.Rank) + (int)Math.Round(oldPlace * (Adventurer.TierSize(a.Rank) - 1) / (double)(oldSize - 1));
             a.Experience = (int)((long)Math.Clamp(a.Experience, 0, oldNeed - 1) * Adventurer.ExperienceToLevelUp(a.Level) / oldNeed);
+        }
+
+        // Versions 3 to 40 stored adventurer experience on the provisional 15 * 1.07^(level - 1) curve.
+        // Keeps the same fraction of the way to the next level on the unified BossXp curve.
+        static void RescaleOldExperience(AdventurerData a)
+        {
+            const int oldFirstLevelExperience = 15;
+            const double oldExperienceGrowth = 1.07;
+            if (a.Experience <= 0) { a.Experience = 0; return; }
+            var rank = (Rank)Math.Clamp((int)a.Rank, (int)Rank.F, (int)Rank.S);
+            int level = Math.Clamp(a.Level, Adventurer.MinLevel(rank), Adventurer.MaxLevel(rank));
+            if (level >= Adventurer.MaxLevel(rank)) { a.Experience = 0; return; }
+            int oldNeed = Math.Max(1, (int)(oldFirstLevelExperience * Math.Pow(oldExperienceGrowth, level - 1)));
+            a.Experience = (int)((long)Math.Clamp(a.Experience, 0, oldNeed - 1) * Adventurer.ExperienceToLevelUp(level) / oldNeed);
         }
 
         static AdventurerClass ClassFromName(string name) =>

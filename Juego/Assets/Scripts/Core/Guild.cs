@@ -232,12 +232,20 @@ namespace AdventurersGuild.Core
 
         public int GuildShare(Mission m) => m == null || m.Personal ? 0 : (int)Math.Round(m.Reward * (1 + Commission)) - m.Reward;
 
+        // Share of a dungeon's simulated experience awarded by non-dungeon missions: jobs match their 100/400 pay ratio.
+        public const double JobShare = 0.25;
+        public const double GatherTripShare = 0.1;
+
         // Per member, not split: full for a mission of their rank, half one below, one and a half one above.
-        public const int ExperiencePerRank = 50;
         static readonly double[] ExperienceByRelativeTier = { 0.5, 1, 1.5 };
 
-        public static int ExperienceFor(Adventurer a, Mission m) =>
-            (int)(ExperiencePerRank * ((int)a.Rank + 1) * ExperienceByRelativeTier[Math.Clamp((int)m.Rank - (int)a.Rank + 1, 0, 2)]);
+        public static int ExperienceFor(Adventurer a, Mission m)
+        {
+            if (m.Personal) return 0;
+            double share = m.IsDungeon ? 1.0 : m.Gathers != null ? GatherTripShare : JobShare;
+            double relative = ExperienceByRelativeTier[Math.Clamp((int)m.Rank - (int)a.Rank + 1, 0, 2)];
+            return (int)(BossXp.MissionExperience(m.Rank) * share * relative);
+        }
 
         // Takes a mission off the board while a party forms for it.
         public bool Reserve(Mission m)
@@ -356,9 +364,11 @@ namespace AdventurersGuild.Core
             return o;
         }
 
-        // Settles a Boss-led outing: reuses Pay, DistributeLoot, relationship, preference and reputation rules.
-        // Fallen companions still receive their reward share on victory, but get no experience or loot roll; loss loses no gear.
-        public Outcome SettleOuting(Outing outing, bool won, IReadOnlyList<Adventurer> fallen, Random rng)
+        // Settles a Boss-led outing: reuses Pay (money only), DistributeLoot, relationship, preference and reputation rules.
+        // Each companion keeps their kill experience (companionExperience, aligned with outing.Party; null = zeros) and standing
+        // companions also receive BossXp.ContractBonus on victory. Fallen companions still receive their reward share on victory,
+        // but get no contract bonus or loot roll; loss loses no gear.
+        public Outcome SettleOuting(Outing outing, bool won, IReadOnlyList<Adventurer> fallen, Random rng, int[] companionExperience = null)
         {
             if (outing == null) throw new ArgumentNullException(nameof(outing));
             if (outing.Mission == null || outing.Party == null || outing.Party.Length != OutingTuning.PartySize)
@@ -385,7 +395,7 @@ namespace AdventurersGuild.Core
             if (won)
             {
                 o.Result = MissionResult.Success;
-                Pay(party, m, o, a => !IsFallen(a));
+                Pay(party, m, o, _ => false);
                 foreach (var a in party)
                 {
                     if (IsFallen(a)) continue;
@@ -396,6 +406,16 @@ namespace AdventurersGuild.Core
             else
             {
                 o.Result = MissionResult.Failure;
+            }
+
+            int bonus = won ? BossXp.ContractBonus(m.Rank) : 0;
+            for (int i = 0; i < party.Length; i++)
+            {
+                var a = party[i];
+                if (a == null) continue;
+                int killXp = companionExperience != null && i < companionExperience.Length ? Math.Max(0, companionExperience[i]) : 0;
+                int gained = killXp + (!IsFallen(a) ? bonus : 0);
+                if (gained > 0) a.GainExperience(gained);
             }
 
             RecordOutcome(party, m, o);
