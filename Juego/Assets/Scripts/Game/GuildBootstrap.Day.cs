@@ -34,6 +34,7 @@ public partial class GuildBootstrap
     {
         Mission keepMission = keep ?? (party.Count > 0 ? partyMission : BossMissionRequest?.Mission ?? FirstProcessingMissionRequest()?.Mission ?? PreparedOuting?.Mission);
         var dawn = guild.Advance(seconds, rng, ContractName, keepMission, GatherName);
+        if (dawn != null && dawn.Left.Count > 0) HandleDawnDepartures(dawn.Left);
         if (guild.Capacity > lastCapacity) { SummonUpToCapacity(); RefreshTown(); } // the newcomer gets its tent pitch at once, not at the next town check
         if (dawn != null)
         {
@@ -118,6 +119,20 @@ public partial class GuildBootstrap
             else if (dawn == null && lastWeather == Weather.DarkClouds) Log("Las nubes negras se van sin llover");
             lastWeather = now;
         }
+    }
+
+    void HandleDawnDepartures(IReadOnlyList<Adventurer> left)
+    {
+        if (left == null || left.Count == 0) return;
+        var allNpcs = FindObjectsByType<AdventurerNpc>();
+        for (int i = 0; i < left.Count; i++)
+        {
+            var a = left[i];
+            if (a == null) continue;
+            var npc = System.Array.Find(allNpcs, n => n && n.Data == a);
+            if (npc) CleanupAndDestroyNpc(npc);
+        }
+        RefreshTown();
     }
 
     string CalendarLine() =>

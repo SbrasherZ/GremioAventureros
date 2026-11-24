@@ -716,6 +716,16 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void LongWaveExtendsProvokeRangeWithoutChangingGroundRadius()
+        {
+            var challenge = Recipe(SkillCatalog.Knight, "challenge"); // Area, Range = ProvokeRadius (8 m)
+            var top = Sorcerer((PassiveId.LongWave, 5));            // +25 % -> 10 m
+            Assert.IsFalse(SkillRules.Reaches(challenge, 0, SkillTuning.ProvokeRadius + 0.5f, 0, 1f));
+            Assert.IsTrue(SkillRules.Reaches(challenge, 0, SkillTuning.ProvokeRadius * top.SkillRangeFactor, 0, top.SkillRangeFactor));
+            Assert.IsFalse(SkillRules.Reaches(challenge, 0, SkillTuning.ProvokeRadius * top.SkillRangeFactor + 0.1f, 0, top.SkillRangeFactor));
+        }
+
+        [Test]
         public void ColdMindResistsInterruptingHitsWithInjectedRandomness()
         {
             Assert.IsFalse(Sorcerer().HoldsCast(new FixedRandom(0.0)), "rank 0 never");
@@ -910,6 +920,21 @@ namespace AdventurersGuild.Core.Tests
             max3.Blocked(10);
             Assert.AreEqual(1.50f, max3.ConsumeShieldEdge(10), 1e-5f);
             Assert.AreEqual(0.5f, max3.StunBonus, 1e-5f);
+        }
+
+        [Test]
+        public void CommandVoiceExtendsProvokeOnCommonAndBossTargets()
+        {
+            for (int r = 1; r <= 5; r++)
+            {
+                var c = Knight((PassiveId.CommandVoice, r));
+                Assert.AreEqual(SkillTuning.ProvokeSeconds + r,
+                    SkillRules.ProvokeSeconds(isBoss: false, now: 10, bossImmuneUntil: double.NegativeInfinity, bonusSeconds: c.CommandSeconds), 1e-5f, $"common rank {r}");
+                Assert.AreEqual(SkillTuning.BossProvokeSeconds + r,
+                    SkillRules.ProvokeSeconds(isBoss: true, now: 10, bossImmuneUntil: double.NegativeInfinity, bonusSeconds: c.CommandSeconds), 1e-5f, $"boss rank {r}");
+                Assert.AreEqual(0f,
+                    SkillRules.ProvokeSeconds(isBoss: true, now: 10, bossImmuneUntil: 15, bonusSeconds: c.CommandSeconds), 1e-5f, $"immune boss rank {r}");
+            }
         }
 
         [Test]
@@ -1278,6 +1303,24 @@ namespace AdventurersGuild.Core.Tests
 
             c.Reset();
             Assert.AreEqual(1.5f, c.VanishOnKill(11), 1e-5f, "Reset clears cooldown");
+        }
+
+        [Test]
+        public void SilentStepsExtendsVanishOnKillDurationAndStealthComparison()
+        {
+            Assert.AreEqual(0f, Thief((PassiveId.SilentSteps, 5)).VanishOnKill(0), 1e-5f, "SilentSteps alone never triggers Vanish");
+
+            float[] vanish = { 0.5f, 0.75f, 1f, 1.25f, 1.5f };
+            float[] bonus = { 0.6f, 1.2f, 1.8f, 2.4f, 3f };
+            for (int r = 1; r <= 5; r++)
+                Assert.AreEqual(vanish[r - 1] + bonus[r - 1],
+                    Thief((PassiveId.Vanish, r), (PassiveId.SilentSteps, r)).VanishOnKill(0), 1e-5f, $"rank {r}");
+
+            var top = Thief((PassiveId.Vanish, 5), (PassiveId.SilentSteps, 5)); // 1.5 + 3.0 = 4.5 s
+            Assert.AreEqual(0f, top.VanishOnKill(10, currentStealth: 4.5f), 1e-5f, "already hidden for full extended duration: skipped");
+            Assert.AreEqual(4.5f, top.VanishOnKill(10, currentStealth: 2.0f), 1e-5f, "above base 1.5 s but below extended 4.5 s still triggers");
+            Assert.AreEqual(0f, top.VanishOnKill(10 + PassiveTuning.VanishCooldown - 0.1), 1e-5f, "on cooldown after triggering");
+            Assert.AreEqual(4.5f, top.VanishOnKill(10 + PassiveTuning.VanishCooldown), 1e-5f, "ready again after cooldown");
         }
 
         [Test]

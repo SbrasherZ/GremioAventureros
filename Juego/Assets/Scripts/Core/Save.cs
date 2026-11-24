@@ -224,6 +224,7 @@ namespace AdventurersGuild.Core
         public int Potions, Antidotes; // missing before version 24: 0
         public bool BigPack;           // missing before version 24: false
         public List<MemoryData> Memories; // missing before version 32: empty
+        public int BossRelation;          // missing before version 42: 0
     }
 
     public class MemoryData
@@ -355,7 +356,10 @@ namespace AdventurersGuild.Core
         // 39: the Boss's equipment and backpack (SaveData.PlayerGear); older saves keep the starter kit.
         // 40: the Boss's stats (SaveData.PlayerLevel, PlayerStats); older saves start at level 1 with the points unspent.
         // 41: adventurers share the BossXp curve; older saves (versions 3 to 40) rescale Adventurer.Experience proportionally.
-        public const int Version = 41;
+        // 42: adventurer BossRelation (-100..100); older saves load 0.
+        // 43: the "Busto" bar measures the bust evenly up to a bigger maximum (BustBar); a female PlayerLook's "chest"
+        //     from an older save is converted so the bust keeps its size.
+        public const int Version = 43;
         static readonly CellRect OldReception = new CellRect(-6, -4, 6, 4);
         static readonly CellRect OldClassRoom = new CellRect(-14, -4, -6, 4);
         static readonly CellRect OldBossOffice = new CellRect(6, -4, 13, 2);
@@ -395,6 +399,7 @@ namespace AdventurersGuild.Core
                 if (data.Version < 24) { a.Potions = 0; a.Antidotes = 0; a.BigPack = false; }
                 if (data.Version < 27) a.Gender = NameGen.StartingGender(a.Name) ?? NameGen.GuessGender(a.Name);
                 if (data.Version < 32) a.Memories = null;
+                if (data.Version < 42) a.BossRelation = 0;
                 if (!Enum.IsDefined(typeof(AdventurerClass), a.Class)) throw new SerializationException($"Unknown class {(int)a.Class}");
                 if (!Enum.IsDefined(typeof(Gender), a.Gender)) throw new SerializationException($"Unknown gender {(int)a.Gender}");
             }
@@ -592,7 +597,7 @@ namespace AdventurersGuild.Core
                 Adventurers = g.Adventurers.ConvertAll(a => new AdventurerData
                 {
                     Name = a.Name, Gender = a.Gender, Class = a.Class, Rank = a.Rank, Level = a.Level, Experience = a.Experience,
-                    AscensionCooldown = a.AscensionCooldown, Grudges = a.Grudges, Copper = a.Copper, Gear = a.Gear,
+                    AscensionCooldown = a.AscensionCooldown, Grudges = a.Grudges, BossRelation = a.BossRelation, Copper = a.Copper, Gear = a.Gear,
                     Weapon = Of(a.MainHand), OffHand = Of(a.OffHand), ViewerId = a.ViewerId,
                     Traits = a.Traits == null ? null : new List<string>(a.Traits), Tent = a.Tent, Pack = Of(a.Pack),
                     Hunger = a.Hunger, Thirst = a.Thirst, Bread = a.Bread, Water = a.Water, Social = a.Social,
@@ -731,7 +736,8 @@ namespace AdventurersGuild.Core
                 var adventurer = new Adventurer(a.Name ?? "?", a.Rank)
                 {
                     Gender = a.Gender, Class = a.Class, Level = Math.Clamp(a.Level, Adventurer.MinLevel(a.Rank), Adventurer.MaxLevel(a.Rank)),
-                    Experience = a.Experience, AscensionCooldown = Math.Max(0, a.AscensionCooldown), Grudges = Math.Max(0, a.Grudges), Copper = a.Copper, Gear = a.Gear,
+                    Experience = a.Experience, AscensionCooldown = Math.Max(0, a.AscensionCooldown), Grudges = Math.Max(0, a.Grudges),
+                    BossRelation = Math.Clamp(a.BossRelation, -Guild.MaxBossRelation, Guild.MaxBossRelation), Copper = a.Copper, Gear = a.Gear,
                     MainHand = Of(a.Weapon), OffHand = Of(a.OffHand), ViewerId = a.ViewerId,
                     Traits = a.Traits?.FindAll(id => !string.IsNullOrEmpty(id)), Tent = a.Tent >= 0 ? a.Tent : null,
                     Hunger = double.IsNaN(a.Hunger) ? NeedsTuning.Full : Math.Clamp(a.Hunger, 0, NeedsTuning.Full),
@@ -885,6 +891,8 @@ namespace AdventurersGuild.Core
                     foreach (var entry in d.PlayerLook)
                         if (entry != null && !string.IsNullOrEmpty(entry.Id))
                             look.Set(entry.Id, entry.Value);
+                if (d.Version > 0 && d.Version < 43 && look.Female && look.Values.TryGetValue("chest", out int oldBust))
+                    look.Set("chest", BustBar.FromOldBar(oldBust));
                 g.PlayerLook = look;
             }
             if (d.PlayerGear != null && (d.Version == 0 || d.Version >= 39))

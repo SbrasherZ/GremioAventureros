@@ -96,6 +96,8 @@ public class AdventurerNpc : MonoBehaviour
     public string PendingRequestMessage; // optional !pedido message, shown once when the Boss attends the request
     public bool IsViewer => Data.ViewerId != null; // commanded from the chat: never goes to the counter on its own
     public float RestBoost = 1; // one-off factor on the next rest: some traits sulk after the Boss rejects their party
+    public float AngryUntil; // Time.time until which an angry NPC stays away from the mission board; transient (not saved)
+    public bool IsAngryResting => !IsViewer && Time.time < AngryUntil;
     public bool Visible => shown; // false while away on a mission or asleep at home
     public bool InTown { get; private set; } // out of the hall on the road, at, or on the way to/from home or the gate
     public bool HasPartyTag => figure != null && figure.InParty;
@@ -505,11 +507,18 @@ public class AdventurerNpc : MonoBehaviour
         WalkThroughDoors(State.Returning, GuildHall.RandomReceptionSpot());
     }
 
+    public void MarkAngryRest()
+    {
+        if (IsViewer) return;
+        AngryUntil = Mathf.Max(AngryUntil, Time.time + (float)Guild.AngryRestSeconds);
+    }
+
     public void Return()
     {
         PendingRequestMessage = null;
         partyWaitMode = PartyWaitMode.None;
         ClearRecruitAndHold();
+        if (Guild.IsAngryAtBoss(Data)) MarkAngryRest();
         guild?.SayBack(this);
         CancelChat();
         ClearStroll();
@@ -577,6 +586,7 @@ public class AdventurerNpc : MonoBehaviour
         PendingRequestMessage = null;
         partyWaitMode = PartyWaitMode.None;
         ClearRecruitAndHold();
+        if (Guild.IsAngryAtBoss(Data)) MarkAngryRest();
         CancelChat();
         ClearIdleWalk();
         ClearStroll();
@@ -879,6 +889,11 @@ public class AdventurerNpc : MonoBehaviour
                     return;
                 justStrolled = false;
                 justGathered = false;
+                if (IsAngryResting)
+                {
+                    ResetIdleWait();
+                    return;
+                }
                 GoToBoard();
             }
             else

@@ -544,6 +544,9 @@ public partial class GuildBootstrap
         }
         GUILayout.Label($"Tiempo: {durationText}", textStyle);
         GUILayout.Label($"Riesgo (tasación {Mathf.RoundToInt((float)(guild.Precision * 100))} %): éxito ~{Mathf.RoundToInt((float)(req.Risk.success * 100))} % · caer ~{Mathf.RoundToInt((float)(req.Risk.fall * 100))} % · morir ~{Mathf.RoundToInt((float)(req.Risk.death * 100))} %", textStyle);
+        int leaderRelation = req.Party[0].Data?.BossRelation ?? 0;
+        if (leaderRelation != 0)
+            GUILayout.Label($"Relación con el Jefe: {leaderRelation}", textStyle);
         if (req.HeldReason != null)
         {
             GUILayout.Space(4f);
@@ -554,6 +557,11 @@ public partial class GuildBootstrap
             GUILayout.Space(4f);
             GUILayout.Label($"Este encargo pide al menos {mission.MinParty}", textStyle);
         }
+        if (req.Resisted)
+        {
+            GUILayout.Space(4f);
+            GUILayout.Label("«Quiero ir solo»", headingStyle);
+        }
         bool canWait = CanWaitForOneMore(req);
         bool blockedByFormingParty = !canWait && party.Count > 0 && IsDungeonGroupRequest(req);
         if (blockedByFormingParty)
@@ -563,16 +571,19 @@ public partial class GuildBootstrap
         }
         GUILayout.Space(8f);
 
+        string approveLabel = req.Resisted ? "Dejarlo ir solo (E)" : "Aprobar (E)";
+        string waitLabel = req.Resisted ? "Exigir compañía (R)" : "Esperar a uno más (R)";
+
         GUILayout.BeginHorizontal();
         bool prevApproveEnabled = GUI.enabled;
         GUI.enabled = !belowMinParty;
-        if (GUILayout.Button("Aprobar (E)", buttonStyle) && !belowMinParty) approve = true;
+        if (GUILayout.Button(approveLabel, buttonStyle) && !belowMinParty) approve = true;
         GUI.enabled = prevApproveEnabled;
         if (canWait || blockedByFormingParty)
         {
             bool prevEnabled = GUI.enabled;
             GUI.enabled = canWait;
-            if (GUILayout.Button("Esperar a uno más (R)", buttonStyle) && canWait) waitMore = true;
+            if (GUILayout.Button(waitLabel, buttonStyle) && canWait) waitMore = true;
             GUI.enabled = prevEnabled;
         }
         if (GUILayout.Button("Rechazar (Q)", buttonStyle)) reject = true;

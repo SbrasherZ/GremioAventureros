@@ -56,6 +56,12 @@ public partial class GuildBootstrap : MonoBehaviour
     // and enters counterRequests where its queue patience scales with the queue (or waits AwayPatience when nobody can serve).
     const float FormingTime = 12f, CounterPatience = (float)Guild.CounterPatienceSeconds, AwayPatience = (float)Guild.AwayPatienceSeconds, RequestBubbleEvery = 12f;
     const float PartyNoteWidth = 460f;
+    const string ResistBubbleLine = "Quiero ir solo";
+    const string AngryBubbleLine = "Haré lo que yo quiera";
+
+    // Deterministic test hooks for solo dungeon company resistance/obedience rolls (null in gameplay).
+    public static bool? ResistCompanyOverride;
+    public static bool? ObeyDemandOverride;
 
     enum CounterRequestKind { Party, SoloJob, Plot }
     enum CounterRequestState { Queued, Processing, HeldForBoss }
@@ -79,6 +85,7 @@ public partial class GuildBootstrap : MonoBehaviour
         public float ProcessTotal;    // Guild.ProcessSeconds(shift.Tier)
         public int BubbleStep;        // tracks progress speech bubbles during processing
         public string HeldReason;     // non-null when State == HeldForBoss
+        public bool Resisted;         // solo dungeon NPC resisted looking for company; transient (not saved)
         public Vector3 SquareCenter;
         public float SquareBaseAngle;
         // Plot-specific:
@@ -246,6 +253,7 @@ public partial class GuildBootstrap : MonoBehaviour
             lastWeather = guild.Day > 0 && guild.WeatherToday != null ? guild.Weather : (Weather?)null;
         }
         guild.Story = narrative;
+        guild.Log = activityLog;
         guild.NeedsEvent += OnNeedsEvent;
         guild.EnsureTraits(); // older saves: from each one's user id or name
         int effectiveHallSeed = save?.HallSeed ?? rng.Next();
@@ -476,7 +484,7 @@ public partial class GuildBootstrap : MonoBehaviour
         foreach (var p in placed) Destroy(p.piece);
         placed.Clear();
         ClearTown();
-        guild = new Guild { Copper = StartingCopper, Story = narrative, Seed = rng.Next() };
+        guild = new Guild { Copper = StartingCopper, Story = narrative, Log = activityLog, Seed = rng.Next() };
         guild.NeedsEvent += OnNeedsEvent;
         BuildHall(rng.Next());
         SpawnPlayerBody(); // the new guild has no character yet: the old body goes
@@ -726,6 +734,8 @@ public partial class GuildBootstrap : MonoBehaviour
         guild.Authorize(departing[0].Data, mission); // all passed CanAccept when joining; this takes it off the board and out of Reserved
         guild.ReleaseReserved(mission);
         RefreshBoards();
+        foreach (var npc in departing)
+            if (npc && npc.Data != null && !npc.IsViewer) Guild.NoteApproved(npc.Data);
         float awayWait = AwayDuration(GuildHall.QueueCenter, duration);
         bool asParty = mission.IsDungeon || departing.Count > 1 || mission.MinParty > 1;
         if (asParty)
@@ -1040,7 +1050,7 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         if (req == null) return;
         if (req.Party.Count > 0 && req.Mission != null)
-            ShowBubble(req.Party[0], $"Quiero registrarme para «{req.Mission.Name}»");
+            ShowBubble(req.Party[0], req.Resisted ? ResistBubbleLine : $"Quiero registrarme para «{req.Mission.Name}»");
         req.NextBubbleAt = Time.time + RequestBubbleEvery;
     }
 
@@ -1092,9 +1102,47 @@ public partial class GuildBootstrap : MonoBehaviour
         return true;
     }
 
+    static bool IsSoloDungeonNpcRequest(CounterRequest req) =>
+        req != null
+        && (req.Kind == CounterRequestKind.SoloJob || req.Kind == CounterRequestKind.Party)
+        && req.Mission != null && req.Mission.IsDungeon && !req.Mission.IsAscension
+        && req.Party.Count == 1
+        && req.Party[0] != null && req.Party[0].Data != null && !req.Party[0].IsViewer;
+
     void WaitForOneMore(CounterRequest req)
     {
         if (!CanWaitForOneMore(req)) return;
+        if (IsSoloDungeonNpcRequest(req))
+        {
+            var leader = req.Party[0];
+            if (!req.Resisted)
+            {
+                bool resists = ResistCompanyOverride ?? Guild.RollResistsCompany(leader.Data, req.Mission, rng);
+                if (resists)
+                {
+                    req.Resisted = true;
+                    ShowBubble(leader, ResistBubbleLine);
+                    req.NextBubbleAt = Time.time + RequestBubbleEvery;
+                    Log($"{leader.Data.Name} se resiste: quiere ir solo", actor: leader.Data);
+                    return;
+                }
+            }
+            else
+            {
+                bool obeyed = ObeyDemandOverride ?? Guild.RollObeysDemand(leader.Data, rng);
+                Guild.ApplyDemand(leader.Data, obeyed);
+                if (obeyed)
+                {
+                    req.Resisted = false;
+                    Log($"{leader.Data.Name} acepta ir acompañado", actor: leader.Data);
+                }
+                else
+                {
+                    DisbandParty(req, "se enojó con el Jefe", refused: false, rejected: false, angry: true);
+                    return;
+                }
+            }
+        }
         bool wasPrimary = req == BossMissionRequest;
         counterRequests.Remove(req);
         if (bossRequest == req) bossRequest = null;
@@ -1139,7 +1187,8 @@ public partial class GuildBootstrap : MonoBehaviour
 
     // refused: the Boss turned the request down or ignored it at the counter, which the Crown notes (reputation).
     // rejected: turned down with Q, which some traits take badly (they sulk: a longer rest before the counter again).
-    void DisbandParty(CounterRequest req, string reason, bool refused = false, bool rejected = false)
+    // angry: solo dungeon NPC disobeyed a company demand and walked off in anger (sets AngryUntil rest, no Crown penalty).
+    void DisbandParty(CounterRequest req, string reason, bool refused = false, bool rejected = false, bool angry = false)
     {
         if (req == null) return;
         bool wasPrimary = req == BossMissionRequest;
@@ -1158,7 +1207,12 @@ public partial class GuildBootstrap : MonoBehaviour
         {
             if (!npc) continue;
             npc.Rest();
-            if (rejected)
+            if (angry)
+            {
+                npc.MarkAngryRest();
+                ShowBubble(npc, AngryBubbleLine);
+            }
+            else if (rejected)
             {
                 npc.RestBoost = (float)guild.RejectedRestFactor(npc.Data);
                 spoke |= !spoke && Say(npc, "rejected");
@@ -1167,7 +1221,10 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         var refusedParty = refused ? members.FindAll(n => n && n.Data != null).ConvertAll(n => n.Data) : null;
         if (refused && refusedParty.Count > 0 && refusedMission != null) guild.PartyRefused(refusedParty, refusedMission);
-        Log($"Grupo disuelto: {reason}" + (refused ? $" (la Corona lo anota: {Guild.RefusedPartyReputation} de reputación)" : ""));
+        if (angry && members.Count > 0 && members[0] && members[0].Data != null)
+            Log($"{members[0].Data.Name} se enoja con el Jefe y se va", actor: members[0].Data);
+        else
+            Log($"Grupo disuelto: {reason}" + (refused ? $" (la Corona lo anota: {Guild.RefusedPartyReputation} de reputación)" : ""));
     }
 
     void DisbandMissionRequests(Mission mission, string reason)
@@ -1635,10 +1692,17 @@ public partial class GuildBootstrap : MonoBehaviour
     void CleanupAndDestroyNpc(AdventurerNpc npc)
     {
         if (!npc) return;
+        if (inspectedNpc == npc) inspectedNpc = null;
         OnNpcRemovedFromParty(npc);
         RemoveNpcFromCounterRequests(npc);
         counterQueue.Remove(npc);
         outingPicked.Remove(npc);
+        if (npc.Party != null)
+        {
+            npc.Party.Remove(npc);
+            npc.Party = null;
+        }
+        npc.Mission = null;
         if (IsPreparedForOuting(npc.Data))
         {
             var preparedMission = PreparedOuting.Mission;
@@ -1936,6 +2000,9 @@ public partial class GuildBootstrap : MonoBehaviour
         }
     }
     public bool PartyClosed => BossMissionRequest != null;
+    public bool PartyResisted => BossMissionRequest?.Resisted ?? false;
+    public int FormingPartyCount => party.Count;
+    public int FormingPartyTarget => partyTarget;
     public bool PartyNoteShown => showPartyNote || (CounterModeActive && BossMissionRequest != null);
     public bool PlotNoteShown => showPlotNote || (CounterModeActive && BossMissionRequest == null && ActivePlotRequest != null);
     public AdventurerNpc PlotAsker => ActivePlotRequest?.Party[0];

@@ -838,6 +838,82 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(CombatRules.HeavyManaCost(new Loadout(wand), 2) * CombatTuning.GrimoireManaFactor, CombatRules.HeavyManaCost(grimoire, 2), 1e-4);
         }
 
+        [Test]
+        public void OrbShortensMagicSkillPrepAndFocusChargeAndStacksWithAgileTongue()
+        {
+            var wand = Plain(WeaponFamily.Wand);
+            var orb = Plain(WeaponFamily.Orb);
+            var wandOrb = new Loadout(wand, orb);
+            var wandOnly = new Loadout(wand);
+            var daggerOrb = new Loadout(Dagger, orb);
+
+            var sorcBuild = new PassiveBuild();
+            sorcBuild.SetClass(AdventurerClass.Sorcerer);
+            for (int i = 0; i < 5; i++) Assert.IsTrue(sorcBuild.Raise(PassiveId.AgileTongue));
+            var sorcPassives = new PassiveCombat(sorcBuild);
+
+            var healBuild = new PassiveBuild();
+            healBuild.SetClass(AdventurerClass.Healer);
+            for (int i = 0; i < 5; i++) Assert.IsTrue(healBuild.Raise(PassiveId.BriefWord));
+            var healPassives = new PassiveCombat(healBuild);
+
+            var beam = System.Array.Find(SkillCatalog.Sorcerer, r => r.Id == "mana_beam");
+            var circle = System.Array.Find(SkillCatalog.Healer, r => r.Id == "relief_circle");
+            var ambush = System.Array.Find(SkillCatalog.Thief, r => r.Id == "ambush");
+
+            // Skill preparation: passives (AgileTongue / BriefWord) × OrbCastFactor on magic skills only.
+            float stackedPrep = CombatRules.SkillPrepFactor(wandOrb, beam, sorcPassives.SkillPrepFactorFor(beam));
+            Assert.AreEqual(0.80f * CombatTuning.OrbCastFactor, stackedPrep, 1e-5f);
+            Assert.AreEqual(0.4f + beam.Prep * stackedPrep, new SkillCast(beam, 1f, 0.4f, stackedPrep).FirstHit, 1e-5f);
+            Assert.AreEqual(0.80f, CombatRules.SkillPrepFactor(wandOnly, beam, sorcPassives.SkillPrepFactorFor(beam)), 1e-5f);
+            Assert.AreEqual(0.70f * CombatTuning.OrbCastFactor, CombatRules.SkillPrepFactor(wandOrb, circle, healPassives.SkillPrepFactorFor(circle)), 1e-5f);
+            Assert.AreEqual(1f, CombatRules.SkillPrepFactor(daggerOrb, ambush, 1f), 1e-5f, "orb does not shorten melee skill prep");
+
+            // Focus charged spell: base speed × AgileTongue.SpellChargeFactor × (1 / OrbCastFactor).
+            float chargeSpeed = CombatRules.SpellChargeSpeed(wandOrb, 1f, sorcPassives.SpellChargeFactor);
+            Assert.AreEqual(1.20f / CombatTuning.OrbCastFactor, chargeSpeed, 1e-5f);
+            Assert.AreEqual(1f, CombatRules.ChargeProgress(CombatTuning.HoldThreshold + CombatTuning.ChargeTime * CombatTuning.OrbCastFactor / 1.20f, chargeSpeed), 1e-5f);
+            Assert.AreEqual(1.20f, CombatRules.SpellChargeSpeed(wandOnly, 1f, sorcPassives.SpellChargeFactor), 1e-5f);
+            Assert.AreEqual(1f, CombatRules.SpellChargeSpeed(daggerOrb, 1f, sorcPassives.SpellChargeFactor), 1e-5f, "non-magic loadout ignores spell charge speed");
+        }
+
+        [Test]
+        public void GrimoireLowersMagicSkillManaCostAndStacksWithSereneSpring()
+        {
+            var grimoireOrb = new Loadout(Plain(WeaponFamily.Grimoire), Plain(WeaponFamily.Orb));
+            var wandOrb = new Loadout(Plain(WeaponFamily.Wand), Plain(WeaponFamily.Orb));
+
+            var healBuild = new PassiveBuild();
+            healBuild.SetClass(AdventurerClass.Healer);
+            for (int i = 0; i < 5; i++) Assert.IsTrue(healBuild.Raise(PassiveId.SereneSpring));
+            var healPassives = new PassiveCombat(healBuild);
+
+            var beam = System.Array.Find(SkillCatalog.Sorcerer, r => r.Id == "mana_beam");
+            var circle = System.Array.Find(SkillCatalog.Healer, r => r.Id == "relief_circle");
+            var slash = System.Array.Find(SkillCatalog.Warrior, r => r.Id == "wide_slash");
+
+            float beamFactor = CombatRules.SkillCostFactor(grimoireOrb, beam, 1f);
+            Assert.AreEqual(CombatTuning.GrimoireManaFactor, beamFactor, 1e-5f);
+            var sorcBar = new SkillBar(SkillCatalog.Sorcerer);
+            var vigor = new Vigor(100f);
+            var mana = new Vigor(100f);
+            Assert.AreEqual(SkillRefusal.None, sorcBar.Use(4, vigor, 0, mana, costFactor: beamFactor));
+            Assert.AreEqual(100f - beam.Cost * CombatTuning.GrimoireManaFactor, mana.Current, 1e-4f);
+            sorcBar.Refund(4, vigor, mana);
+            Assert.AreEqual(100f, mana.Current, 1e-4f, "refund gives back exact discounted mana");
+
+            float healFactor = CombatRules.SkillCostFactor(grimoireOrb, circle, healPassives.SkillCostFactor(circle));
+            Assert.AreEqual(0.75f * CombatTuning.GrimoireManaFactor, healFactor, 1e-5f);
+            var healBar = new SkillBar(SkillCatalog.Healer);
+            Assert.AreEqual(SkillRefusal.None, healBar.Use(3, vigor, 0, mana, costFactor: healFactor));
+            Assert.AreEqual(100f - circle.Cost * healFactor, mana.Current, 1e-4f);
+            healBar.Refund(3, vigor, mana);
+            Assert.AreEqual(100f, mana.Current, 1e-4f);
+
+            Assert.AreEqual(0.75f, CombatRules.SkillCostFactor(wandOrb, circle, healPassives.SkillCostFactor(circle)), 1e-5f, "wand does not apply GrimoireManaFactor");
+            Assert.AreEqual(1f, CombatRules.SkillCostFactor(grimoireOrb, slash, 1f), 1e-5f, "vigor skill does not apply GrimoireManaFactor");
+        }
+
         // ---------- Enemy vigor ----------
 
         // Pools by species and size; heavies cost more than basics, shots nothing, the chief's charge most; and any combo can be

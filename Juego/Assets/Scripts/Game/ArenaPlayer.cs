@@ -700,7 +700,7 @@ public sealed class ArenaPlayer : MonoBehaviour
             }
             case Action.Charge:
             {
-                float speed = CombatRules.AttackSpeed(Loadout, SpeedFactor) * Statuses.AttackSpeedFactor * (Loadout.IsMagic ? Passives.SpellChargeFactor : 1);
+                float speed = CombatRules.SpellChargeSpeed(Loadout, CombatRules.AttackSpeed(Loadout, SpeedFactor) * Statuses.AttackSpeedFactor, Passives.SpellChargeFactor);
                 float heldFor = ActionTime + CombatTuning.HoldThreshold;
                 ChargeLevel = CombatRules.ChargeLevel(heldFor, speed);
                 ChargeProgress = CombatRules.ChargeProgress(heldFor, speed);
@@ -922,7 +922,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         ArenaEnemy target = r.Has(SkillEffectKind.Homing) ? MarkFor(r) : null;
         if (r.Sum(SkillEffectKind.Homing) > 0 && !target) { Note?.Invoke($"{name}: sin objetivo a la vista"); return; }
         double now = Time.timeAsDouble;
-        float costFactor = Passives.SkillCostFactor(r);
+        float costFactor = CombatRules.SkillCostFactor(Loadout, r, Passives.SkillCostFactor(r));
         float cost = r.Cost * costFactor;
         float hp = Health;
         kiAtCast = Ki.Current; // Puño Cargado reads the ki held when the cast starts, before the skill pays its own ki
@@ -979,7 +979,8 @@ public sealed class ArenaPlayer : MonoBehaviour
         ComboStep = 0;
         if (heavy) releasedArc = HeavyArc.Overhead;
         float swing = (heavy ? CombatRules.HeavyTime(Loadout, SpeedFactor) : CombatRules.SwingTime(Loadout, SpeedFactor)) / Statuses.AttackSpeedFactor;
-        Cast = new SkillCast(r, swing, heavy ? CombatTuning.HeavyHitAt : CombatTuning.LightHitAt, Passives.SkillPrepFactorFor(r));
+        float prepFactor = CombatRules.SkillPrepFactor(Loadout, r, Passives.SkillPrepFactorFor(r));
+        Cast = new SkillCast(r, swing, heavy ? CombatTuning.HeavyHitAt : CombatTuning.LightHitAt, prepFactor);
         castSlot = slot;
         castUse = use;
         mark = target;
@@ -1109,19 +1110,21 @@ public sealed class ArenaPlayer : MonoBehaviour
 
     void ProvokeEnemies(SkillRecipe r)
     {
-        arena.Fx.AreaBurst(transform.position + Vector3.up * 0.05f, r.Range);
-        float seconds = r.Sum(SkillEffectKind.Provoke);
-        if (seconds <= 0) seconds = SkillTuning.ProvokeSeconds;
-        seconds += Passives.CommandSeconds;
+        float rangeFactor = Passives.SkillRangeFactor;
+        float fxRadius = r.Shape == SkillShape.Ground ? r.Radius : r.Range * rangeFactor;
+        arena.Fx.AreaBurst(transform.position + Vector3.up * 0.05f, fxRadius);
+        float baseSeconds = r.Sum(SkillEffectKind.Provoke);
+        if (baseSeconds <= 0) baseSeconds = SkillTuning.ProvokeSeconds;
+        float bonusSeconds = Passives.CommandSeconds;
         int provoked = 0;
         foreach (var e in arena.Enemies)
         {
             if (!e || !e.Alive || e.Ally || e.Dormant) continue;
             var d = e.transform.position - transform.position;
             d.y = 0;
-            if (!SkillRules.Reaches(r, 0, d.magnitude - e.Radius, 0)) continue;
+            if (!SkillRules.Reaches(r, 0, d.magnitude - e.Radius, 0, rangeFactor)) continue;
             if (!arena.HasClearLine(transform.position, e.transform.position)) continue; // a wall stops the challenge
-            if (e.Provoke(this, seconds)) provoked++;
+            if (e.Provoke(this, baseSeconds, bonusSeconds)) provoked++;
         }
         string name = DisplayText.Skill(r);
         Note?.Invoke(provoked == 0 ? $"{name}: ninguno a la vista"
@@ -1555,6 +1558,22 @@ public sealed class ArenaPlayer : MonoBehaviour
 
     public float RunFactor => CombatRules.RunFactor(CombatRules.PlayerKg(Loadout), StatRules.RunDexterity(Stats), Passives.RunLossFactor);
 
+    // Flat distance to the nearest living party companion, or PositiveInfinity when alone.
+    float NearestAllyDistance()
+    {
+        if (!arena) return float.PositiveInfinity;
+        float best = float.PositiveInfinity;
+        foreach (var e in arena.Enemies)
+        {
+            if (!e || !e.Alive || !e.Ally || e.Dueling) continue;
+            var d = e.transform.position - transform.position;
+            d.y = 0;
+            float dist = d.magnitude;
+            if (dist < best) best = dist;
+        }
+        return best;
+    }
+
     // An enemy's blow reaches the player. Null: it went through a dodge. The attacker hears back what happened.
     public DefenceResult? ReceiveAttack(ArenaEnemy from, EnemyAttack a, float damage, bool projectile, Vector3 origin)
     {
@@ -1582,9 +1601,8 @@ public sealed class ArenaPlayer : MonoBehaviour
             guard, Vigor, Time.timeAsDouble, out float taken, weightRatio, facesBlow || riposting,
             costFactor: riposting ? 0f : Passives.BlockVigorFactor,
             blockReductionBonus: Passives.BlockReductionBonus);
-        // Piel Curtida while swinging (a skill plays as a Swing or a Heavy). No allies in the arena yet: Espalda con Espalda's
-        // hook is the distance to the nearest one, infinite until there are allies.
-        taken *= DamageTakenTuning.Clamp(Passives.DamageTakenFactor(Attacking, float.PositiveInfinity) * Buffs.DamageTakenFactor);
+        // Piel Curtida while swinging (a skill plays as a Swing or a Heavy), and Espalda con Espalda with a living ally near.
+        taken *= DamageTakenTuning.Clamp(Passives.DamageTakenFactor(Attacking, NearestAllyDistance()) * Buffs.DamageTakenFactor);
         // Sin Retroceso: a light hit that lands mid-charge leaves the charge going, and hurts more.
         bool heldCharge = result == DefenceResult.Hit && Current == Action.Charge && Passives.HoldsCharge(a.Heavy);
         if (heldCharge) taken *= Passives.SteadfastFactor;

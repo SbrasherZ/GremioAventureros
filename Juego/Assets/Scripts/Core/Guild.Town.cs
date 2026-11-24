@@ -1466,6 +1466,19 @@ namespace AdventurersGuild.Core
         // Someone left the guild: the plot goes back to the guild with nothing on it.
         public void ReleaseHome(Adventurer a) { if (a != null) Homes.RemoveAll(h => h.Owner == a); }
 
+        // Someone left the guild on their own: remove them, forget their relationships/couple and release their home/shop plots.
+        public bool Depart(Adventurer a)
+        {
+            if (a == null || !Adventurers.Remove(a)) return false;
+            Forget(a);
+            ReleaseHome(a);
+            trainingsToday.Remove(a);
+            fairRentersToday.Remove(a);
+            foreach (var p in Away) p.Members.Remove(a);
+            Away.RemoveAll(p => p.Members.Count == 0);
+            return true;
+        }
+
         // Someone died: remove from the guild and its relationships, record a deed, and put any home up for resale.
         public void Bury(Adventurer a, string deed = null)
         {

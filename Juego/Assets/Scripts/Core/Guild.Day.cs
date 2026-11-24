@@ -28,6 +28,7 @@ namespace AdventurersGuild.Core
         public int Recycled; // weapons melted by smiths at dawn
         public int Rent;     // shop rent collected at dawn
         public string OrderStarted, OrderFilled, OrderExpired; // resource ids for Crown order updates at dawn
+        public readonly List<Adventurer> Left = new List<Adventurer>(); // adventurers who left the guild at dawn (low BossRelation)
     }
 
     // The receptionist's reading of a closed party request: whether she approves it and why.
@@ -124,7 +125,10 @@ namespace AdventurersGuild.Core
             ResourceIncomeToday = TownIncomeToday = ShopIncomeToday = PaidForResourcesToday = WeaponsToMerchantToday = WeaponMerchantPaidToday = ResourcesToMerchantToday = ResourceMerchantPaidToday = WeaponsSoldToday = WeaponSalesToday = SaleTaxToday = FairSoldToday = FairPaidToday = FairRentToday = 0;
             fairRentersToday.Clear();
             if (Day > 1)
+            {
                 PayShopkeeper(dawn);
+                UpdateBossRelations(dawn, rng);
+            }
             ExpireReceptionists();
             FinishBuilding(dawn);
             MerchantBuysPacks(dawn);

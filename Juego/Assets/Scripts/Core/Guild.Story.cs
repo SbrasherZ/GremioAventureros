@@ -296,6 +296,111 @@ namespace AdventurersGuild.Core
 
         public static bool GoesAnyway(Adventurer a) => a.Hunger <= GoAnywayHunger || a.Copper < GoAnywayCopper;
 
+        // ---- Boss relationship & solo dungeon company requests -----------------------------------------------------------
+        // One relationship per adventurer with the Boss (-MaxBossRelation..MaxBossRelation; positive = likes the Boss).
+        // When asked to find company for a solo dungeon request, bold/proud or needy adventurers may resist, and demanding
+        // company lowers the relation (more on bold/proud traits, and further if they refuse in anger).
+        public const int MaxBossRelation = 100;
+        public const double ResistBase = 0.20;
+        public const double ResistBoldTrait = 0.40;
+        public const double ResistNeed = 0.25;
+        public const double ResistCoward = 0.20;
+        public const double ResistRelationScale = 400.0;
+        public const double ResistMax = 0.90;
+        public const double ObeyBase = 0.75;
+        public const double ObeyBoldTrait = 0.25;
+        public const double ObeyRelationScale = 200.0;
+        public const double ObeyMin = 0.10;
+        public const double ObeyMax = 0.95;
+        public const int DemandRelationDrop = 8;
+        public const int DemandRelationDropBold = 16;
+        public const int AngerRelationDrop = 6;
+        public const int ApproveRelationGain = 1;
+        public const int AngryRelation = -40;
+        public const int LeaveRelation = -80;
+        public const double AngryRestSeconds = 120; // real seconds a Game NPC waits before returning to the board after getting angry
+        public const int RelationDailyRecovery = 2;
+        public const double LeaveChancePerDay = 0.20;
+
+        static bool HasTrait(Adventurer a, string traitId) => a?.Traits != null && a.Traits.Contains(traitId);
+        static bool IsBoldOrProud(Adventurer a) => HasTrait(a, "reckless") || HasTrait(a, "braggart") || HasTrait(a, "proud");
+
+        public static int AddBossRelation(Adventurer a, int delta)
+        {
+            if (a == null) return 0;
+            a.BossRelation = Math.Clamp(a.BossRelation + delta, -MaxBossRelation, MaxBossRelation);
+            return a.BossRelation;
+        }
+
+        public static bool IsAngryAtBoss(Adventurer a) => a != null && a.BossRelation <= AngryRelation;
+
+        public static double ResistCompanyChance(Adventurer a, Mission m)
+        {
+            if (a == null || m == null || !m.IsDungeon) return 0;
+            double chance = ResistBase;
+            if (IsBoldOrProud(a)) chance += ResistBoldTrait;
+            if (GoesAnyway(a)) chance += ResistNeed;
+            if (HasTrait(a, "coward")) chance -= ResistCoward;
+            chance -= a.BossRelation / ResistRelationScale;
+            return Math.Clamp(chance, 0, ResistMax);
+        }
+
+        public static bool RollResistsCompany(Adventurer a, Mission m, Random rng)
+        {
+            if (rng == null) throw new ArgumentNullException(nameof(rng));
+            if (a == null || m == null || !m.IsDungeon) return false;
+            return rng.NextDouble() < ResistCompanyChance(a, m);
+        }
+
+        public static double ObeyDemandChance(Adventurer a)
+        {
+            if (a == null) return ObeyBase;
+            double chance = ObeyBase;
+            if (IsBoldOrProud(a)) chance -= ObeyBoldTrait;
+            chance += a.BossRelation / ObeyRelationScale;
+            return Math.Clamp(chance, ObeyMin, ObeyMax);
+        }
+
+        public static bool RollObeysDemand(Adventurer a, Random rng)
+        {
+            if (rng == null) throw new ArgumentNullException(nameof(rng));
+            return rng.NextDouble() < ObeyDemandChance(a);
+        }
+
+        public static int ApplyDemand(Adventurer a, bool obeyed)
+        {
+            if (a == null) return 0;
+            int drop = IsBoldOrProud(a) ? DemandRelationDropBold : DemandRelationDrop;
+            if (!obeyed) drop += AngerRelationDrop;
+            return AddBossRelation(a, -drop);
+        }
+
+        public static int NoteApproved(Adventurer a) => AddBossRelation(a, ApproveRelationGain);
+
+        static int DriftTowardZero(int value, int step) =>
+            value > 0 ? Math.Max(0, value - step) : value < 0 ? Math.Min(0, value + step) : 0;
+
+        void UpdateBossRelations(Dawn dawn, Random rng)
+        {
+            var leavers = new List<Adventurer>();
+            foreach (var a in Adventurers)
+            {
+                if (a == null) continue;
+                if (a.BossRelation <= LeaveRelation && rng != null && rng.NextDouble() < LeaveChancePerDay)
+                {
+                    leavers.Add(a);
+                    continue;
+                }
+                a.BossRelation = DriftTowardZero(a.BossRelation, RelationDailyRecovery);
+            }
+            foreach (var a in leavers)
+            {
+                if (!Depart(a)) continue;
+                dawn?.Left.Add(a);
+                Log?.Add(LogTab.Social, Day, Hour, a.Name, $"{a.Name} deja el gremio por mala relación con el Jefe");
+            }
+        }
+
         // ---- Relationships -----------------------------------------------------------------------------------------------
         // One affinity per pair, -100..100, changed by sharing missions. Rules read it only at FriendAffinity and RivalAffinity;
         // the narration also notices CloseAffinity, FrictionAffinity and InseparableAffinity.

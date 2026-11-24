@@ -37,6 +37,7 @@ namespace AdventurersGuild.Core
         public int Experience; // toward the next level
         public int AscensionCooldown; // missions left to finish before trying the ascension again
         public int Grudges;    // ignored at the counter: leaves the guild at Guild.GrudgesToLeave
+        public int BossRelation; // relationship with the Boss (-100..100; positive = likes the Boss)
         public int Copper;
         public int Gear; // gear level; lost on defeat
         public Weapon MainHand, OffHand; // a two-handed weapon goes in the main hand and leaves the off hand empty

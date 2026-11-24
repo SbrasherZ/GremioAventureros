@@ -284,7 +284,7 @@ namespace AdventurersGuild.Core.Tests
             gear.Backpack[17] = GearItem.OfGarment(GearSlot.Legs, style: 3, seed: 602);
             gear.Backpack[BossGear.BackpackSize - 1] = GearItem.OfWeapon(WeaponGenerator.Generate(WeaponFamily.Wand, 55, null, Rarity.Common));
 
-            Assert.AreEqual(41, SaveFormat.Version); // bumped to 41 for unified BossXp curve migration
+            Assert.AreEqual(43, SaveFormat.Version); // bumped to 43 for the even bust bar
             var json = SaveFormat.Write(SaveFormat.Capture(g));
             var restored = SaveFormat.Restore(SaveFormat.Read(json));
             var loaded = restored.PlayerGear;

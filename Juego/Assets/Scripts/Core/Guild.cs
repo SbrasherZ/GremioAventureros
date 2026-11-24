@@ -41,6 +41,7 @@ namespace AdventurersGuild.Core
         public readonly List<Mission> Board = new List<Mission>();
         public readonly List<Mission> Reserved = new List<Mission>(); // papers taken off the board while a party forms; transient (saved back onto Board)
         public readonly List<AwayParty> Away = new List<AwayParty>();
+        public ActivityLog Log; // optional activity log; when set, Core rules (such as boss-relation departures) append entries
         internal readonly int[] built = new int[6]; // per Building; internal: SaveFormat reads and restores it
 
         public const int ShopCounterCost = 1500; // shortcut: placeholder price

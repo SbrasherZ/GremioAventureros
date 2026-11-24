@@ -427,6 +427,16 @@ namespace AdventurersGuild.Core
         public static float SkillManaCost(Loadout l, float cost) => l.MainProfile.Family == WeaponFamily.Grimoire ? cost * CombatTuning.GrimoireManaFactor : cost;
         public static float CastTime(Loadout l, float time) => l.OffProfile?.Family == WeaponFamily.Orb ? time * CombatTuning.OrbCastFactor : time;
 
+        // Effective resource cost factor for a skill: passive factor (Fuente Serena), multiplied by GrimoireManaFactor on mana skills.
+        public static float SkillCostFactor(Loadout l, SkillRecipe r, float passiveCostFactor = 1f) =>
+            l != null && r != null && SkillRules.IsMagic(r) ? SkillManaCost(l, passiveCostFactor) : passiveCostFactor;
+        // Effective preparation factor for a skill: passive factor (Lengua Ágil, Palabra Breve), multiplied by OrbCastFactor on magic skills.
+        public static float SkillPrepFactor(Loadout l, SkillRecipe r, float passivePrepFactor = 1f) =>
+            l != null && r != null && SkillRules.IsMagic(r) ? CastTime(l, passivePrepFactor) : passivePrepFactor;
+        // Effective charge speed for a focus charged spell: base speed × Lengua Ágil × (ChargeTime / CastTime(Orb)).
+        public static float SpellChargeSpeed(Loadout l, float baseSpeed, float passiveChargeFactor = 1f) =>
+            l != null && l.IsMagic ? baseSpeed * passiveChargeFactor * (CombatTuning.ChargeTime / CastTime(l, CombatTuning.ChargeTime)) : baseSpeed;
+
         // Step i (0-based) of the basic chain.
         public static Blow Light(Loadout l, int step)
         {

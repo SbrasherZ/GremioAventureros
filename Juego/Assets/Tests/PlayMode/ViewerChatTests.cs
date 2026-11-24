@@ -228,14 +228,17 @@ public class ViewerChatTests : GuildSceneFixture
         PutBossAt(AtCounter);
         float end = Time.time + 400, askedAt = float.MinValue;
         bool held = false;
-        while (!(Game.PartyClosed && Game.PartyMission is { IsDungeon: true, IsAscension: false } && Game.PartySize < Mission.MaxParty && !held))
+        // Solo non-viewer dungeon NPCs may now resist R on purpose (2026-11-23), so wait for a viewer or multi-member party here.
+        bool IsUnresistingWaitParty() => Game.PartyClosed && Game.PartyMission is { IsDungeon: true, IsAscension: false }
+            && Game.PartySize < Mission.MaxParty && (Game.PartySize > 1 || (Game.PartyLeader != null && Game.PartyLeader.IsViewer));
+        while (!(IsUnresistingWaitParty() && !held))
         {
             Assert.Less(Time.time, end, "no party smaller than four asked at the counter");
             if (!guild.Board.Exists(m => m.IsDungeon && !m.IsAscension && !m.Night && m.Rank == Rank.F)) guild.Board.Add(guild.Dungeon(Rank.F, 1, "Limpiar mazmorra de rango F"));
             if (ana.Current == State.Idle && Time.time - askedAt > Cooldown) { chat.Send("Ana", "!grupo"); askedAt = Time.time; }
             yield return null;
             if (held) { KeysUp(); held = false; }
-            else if (Game.PartyClosed && (Game.PartySize >= Mission.MaxParty || Game.PartyMission is not { IsDungeon: true, IsAscension: false })) { KeyDown(Key.Q); held = true; }
+            else if (Game.PartyClosed && !IsUnresistingWaitParty()) { KeyDown(Key.Q); held = true; }
         }
         int size = Game.PartySize;
         var mission = Game.PartyMission;

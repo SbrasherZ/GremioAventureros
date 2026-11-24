@@ -467,11 +467,13 @@ namespace AdventurersGuild.Core
             return f;
         }
 
-        // Desvanecer: seconds of stealth on kill, once per VanishCooldown; skipped if already hidden for at least as long.
+        // Desvanecer: seconds of stealth on kill (extended by Pasos Mudos), once per VanishCooldown; skipped if already hidden for at least as long.
         public float VanishOnKill(double now, float currentStealth = 0)
         {
-            float seconds = V(PassiveId.Vanish);
-            if (seconds <= 0 || now < vanishReady || currentStealth >= seconds) return 0;
+            float baseSeconds = V(PassiveId.Vanish);
+            if (baseSeconds <= 0) return 0;
+            float seconds = baseSeconds + StealthBonus;
+            if (now < vanishReady || currentStealth >= seconds) return 0;
             vanishReady = now + PassiveTuning.VanishCooldown;
             return seconds;
         }

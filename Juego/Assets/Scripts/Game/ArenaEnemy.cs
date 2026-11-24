@@ -2085,7 +2085,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             if (!e || !e.Alive || e.Ally || e.Dormant) continue;
             if (FlatDistance(transform.position, e.transform.position) - e.Radius <= Attack.Radius
                 && arena.HasClearLine(transform.position, e.transform.position)) // a wall stops the challenge
-                e.Provoke(this, Attack.Provoke);
+                e.Provoke(this, Attack.Provoke, passives?.CommandSeconds ?? 0f);
         }
     }
 
@@ -2616,14 +2616,16 @@ public sealed class ArenaEnemy : MonoBehaviour
         arena.Floating(this, "ralentizado", new Color(0.85f, 0.72f, 0.30f));
     }
 
-    // Forces this hostile enemy to target by (the player or a living companion) for seconds; bosses take a shorter duration and resist while immune.
-    public bool Provoke(object by, float seconds)
+    // Forces this hostile enemy to target by (the player or a living companion) for seconds (+ bonusSeconds from Voz de Mando); bosses take a shorter duration and resist while immune.
+    public bool Provoke(object by, float seconds, float bonusSeconds = 0f)
     {
         if (!Alive || Ally || Dormant || State == EnemyState.Spawning || Dueling || seconds <= 0 || by is not (ArenaPlayer or ArenaEnemy)) return false;
         if (by is ArenaPlayer p && !SkillRules.ProvokeHolds(true, p.StealthLeft, FlatDistance(transform.position, p.transform.position)))
             return false;
         double now = Time.timeAsDouble;
-        float duration = Spec.IsBoss ? SkillRules.ProvokeSeconds(true, now, bossProvokeImmuneUntil) : seconds;
+        float duration = Spec.IsBoss
+            ? SkillRules.ProvokeSeconds(true, now, bossProvokeImmuneUntil, bonusSeconds)
+            : seconds + bonusSeconds;
         if (duration <= 0)
         {
             arena.Floating(this, "resiste", new Color(0.55f, 0.85f, 1f));

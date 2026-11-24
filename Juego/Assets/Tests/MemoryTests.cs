@@ -178,7 +178,7 @@ namespace AdventurersGuild.Core.Tests
             g.Adventurers.Add(ana);
 
             var data = SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g)));
-            Assert.AreEqual(41, SaveFormat.Version); // bumped to 41 for unified BossXp curve migration
+            Assert.AreEqual(43, SaveFormat.Version); // bumped to 43 for the even bust bar
             Assert.AreEqual(SaveFormat.Version, data.Version);
             var loaded = SaveFormat.Restore(data);
 
