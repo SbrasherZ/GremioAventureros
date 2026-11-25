@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using AdventurersGuild.Core;
 using NUnit.Framework;
 using UnityEngine;
@@ -353,7 +354,7 @@ public class FigureClipTests
 
     // Contact sheets of the walk and the run in the game's own pipeline (clips + procedural blend), for a person to look at:
     // one row of side frames and one of front frames per gait and sex (Logs/clip_check_<gait>_<m|f>.png).
-    [UnityTest, Timeout(240000)]
+    [UnityTest, Timeout(720000)]
     public IEnumerator CaptureWalkAndRunSheets()
     {
         const int Frames = 6;
@@ -371,17 +372,18 @@ public class FigureClipTests
                 ("mago", AdventurerClass.Sorcerer, WeaponFamily.Staff, (WeaponFamily?)null),
                 ("arquero", AdventurerClass.Marksman, WeaponFamily.Bow, (WeaponFamily?)null),
                 ("caballero", AdventurerClass.Knight, WeaponFamily.Sword, WeaponFamily.Shield),
+                ("ladron", AdventurerClass.Thief, WeaponFamily.Dagger, WeaponFamily.Dagger),
+                ("luchador", AdventurerClass.Brawler, WeaponFamily.Gauntlets, (WeaponFamily?)null),
             };
-            // The guild NPCs walk at 2.5 m/s and sprint at 7 m/s (AdventurerNpc.Speed / RunSpeed); the clips were made for much less.
-            var combos = new System.Collections.Generic.List<(string kit, AdventurerClass cls, WeaponFamily main, WeaponFamily? off, bool female, string gait, float speed)>();
-            foreach (var (kit, cls, mainFamily, offFamily) in kits)
+            // The three paces at the game's speeds (Core Gait): walk 1.4 for everyone, the base trot 4.4 and its run (no gear).
+            var paces = new[] { ("caminar", GaitTuning.WalkSpeed, Gait.Walk), ("trote", GaitTuning.StandardSpeed, Gait.Trot),
+                ("correr", GaitTuning.StandardSpeed * CombatTuning.RunFactorAtBody, Gait.Run) };
+            var combos = new System.Collections.Generic.List<(string kit, AdventurerClass cls, WeaponFamily main, WeaponFamily? off, bool female, string gait, float speed, Gait pace)>();
+            foreach (var (kit, cls, mainFamily, offFamily) in kits.Append(("sinarmas", AdventurerClass.Warrior, WeaponFamily.Sword, (WeaponFamily?)null)))
                 foreach (bool female in new[] { false, true })
-                    foreach (var (gait, speed) in new[] { ("walk", WalkSpeed), ("run", RunSpeed) })
-                        combos.Add((kit, cls, mainFamily, offFamily, female, gait, speed));
-            foreach (bool female in new[] { false, true })
-                foreach (var (gait, speed) in new[] { ("npcwalk", 2.5f), ("npcrun", 7f) })
-                    combos.Add(("sinarmas", AdventurerClass.Warrior, WeaponFamily.Sword, null, female, gait, speed));
-            foreach (var (kit, cls, mainFamily, offFamily, female, gait, speed) in combos)
+                    foreach (var (gait, speed, pace) in paces)
+                        combos.Add((kit, cls, mainFamily, offFamily, female, gait, speed, pace));
+            foreach (var (kit, cls, mainFamily, offFamily, female, gait, speed, pace) in combos)
             {
                 var a = new Adventurer("ShotTester", Rank.C) { Class = cls, Gender = female ? Gender.Female : Gender.Male };
                 if (kit != "sinarmas") a.Equip(WeaponGenerator.Generate(mainFamily, 7), offFamily.HasValue ? WeaponGenerator.Generate(offFamily.Value, 9) : null);
@@ -389,6 +391,7 @@ public class FigureClipTests
                 go.transform.position = Stage + Vector3.up;
                 var figure = AdventurerFigure.Create(go.transform, a);
                 figure.FaceNow(0f);
+                figure.Pace = pace;
                 var shots = new System.Collections.Generic.List<Texture2D>();
                 float t = 0f, next = WarmUp;
                 while (shots.Count < Frames * 2)

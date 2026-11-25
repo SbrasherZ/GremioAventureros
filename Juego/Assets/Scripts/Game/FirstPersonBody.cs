@@ -95,6 +95,7 @@ public sealed class FirstPersonBody : MonoBehaviour
     public void OnEquip(Loadout l)
     {
         figure.ShowBossHands(l.Main, l.Off);
+        figure.Load = l.WeightClass; // the Boss's real armour, not the one Equip guesses from the weapons
         figure.SetHeldVisible(false);
     }
 

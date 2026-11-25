@@ -502,6 +502,7 @@ public partial class AdventurerFigure : MonoBehaviour
                 toeBones[i].rotation = Quaternion.AngleAxis(-heelDeg, model.right) * toeBones[i].rotation;
             }
         }
+        if (w > 0f) StyleGait(w * clips.LocomotionWeight);
         if (w > 0f) Ground();
         else if (!solesKnown && walk <= 0f && Fall == 0f) LearnSoles();
         for (int i = 0; i < 2; i++)
@@ -516,6 +517,50 @@ public partial class AdventurerFigure : MonoBehaviour
             PlaceShield(i);
         }
         if (w > 0f) SteadyCarried(w);
+    }
+
+    // ---------- Class, load and sex over the captured locomotion ----------
+    // Every body walks, trots and runs on the same captured takes (FigureClips.Captured*); the trunk and arms tell who it is.
+    // Degrees: lean tips the trunk forward (half of it walking, runLean when running); elbows opens the upper arms from the
+    // sides (− keeps them in); armsBack swings both arms behind while running (the thief's low dash). A heavy load (armour and
+    // weapons past CombatTuning.HeavyFrom, the combat rule) runs heavy whatever the class: a light warrior runs light.
+    // Women: elbows in and the pelvis rolling each stride.
+    static readonly Dictionary<string, (float lean, float runLean, float elbows, float armsBack)> ClassGait =
+        new Dictionary<string, (float, float, float, float)>
+    {
+        ["Ladron"] = (9f, 26f, -5f, 60f),    // low and forward; running, arms swept back
+        ["Arquero"] = (3f, 6f, 0f, 0f),
+        ["Lanzador"] = (0f, 0f, -6f, 0f),    // upright, arms close to the robe
+    };
+    static readonly (float lean, float runLean, float elbows, float armsBack) HeavyGait = (-4f, -4f, 16f, 0f); // upright, elbows out round the plate
+    const float FemaleElbows = -5f, FemaleSway = 6f, WalkLeanShare = 0.5f;
+
+    // The weight class of what this figure wears and holds (Loadout.WeightClass): Equip guesses it from the weapons as combat
+    // does; the Boss's body takes its real loadout.
+    public WeightClass Load { get; set; }
+
+    void StyleGait(float k)
+    {
+        if (k <= 0f || clips == null || hipsBone == null || spineBone == null) return;
+        var g = Load == WeightClass.Heavy ? HeavyGait : clips.RunGait != null && ClassGait.TryGetValue(clips.RunGait, out var c) ? c : default;
+        bool running = clips.Pace == Gait.Run;
+        float lean = running ? g.runLean : clips.Pace == Gait.Walk ? g.lean * WalkLeanShare : g.lean;
+        float elbows = g.elbows + (human.Female ? FemaleElbows : 0f);
+        float armsBack = running ? g.armsBack : 0f;
+        float sway = human.Female ? -FemaleSway * Mathf.Sin(2f * Mathf.PI * clips.LocoPhase) : 0f; // the captured takes start on the left foot: the right hip drops first
+        if (sway != 0f)
+        {
+            var roll = Quaternion.AngleAxis(sway * k, model.forward);
+            var back = Quaternion.Inverse(roll);
+            hipsBone.rotation = roll * hipsBone.rotation;
+            spineBone.rotation = back * spineBone.rotation;
+            for (int i = 0; i < 2; i++) if (upperLegBones[i]) upperLegBones[i].rotation = back * upperLegBones[i].rotation;
+        }
+        if (lean != 0f) spineBone.rotation = Quaternion.AngleAxis(lean * k, model.right) * spineBone.rotation;
+        for (int i = 0; i < 2; i++) // 0 the right arm
+            if (upperArmBones[i] && (elbows != 0f || armsBack != 0f))
+                upperArmBones[i].rotation = Quaternion.AngleAxis(armsBack * k, model.right) // + swings a hanging arm behind
+                    * Quaternion.AngleAxis((i == 0 ? elbows : -elbows) * k, model.forward) * upperArmBones[i].rotation;
     }
 
     // ---------- Feet on the floor under clips ----------
@@ -854,6 +899,10 @@ public partial class AdventurerFigure : MonoBehaviour
             if (chest == null) chest = human.Bone("Chest");
             if (chest == null) chest = spineBone;
             if (chest != null) badge.transform.SetParent(chest, true);
+            // Hats, hoods, mantles and belts too: on the procedural proxies they stayed behind when a clip leant the body.
+            if (headBone != null) headPart.SetParent(headBone, true);
+            if (chest != null) torsoPart.SetParent(chest, true);
+            if (hipsBone != null) hipsPart.SetParent(hipsBone, true);
         }
 
         Top = t.Top * scale;
@@ -970,6 +1019,7 @@ public partial class AdventurerFigure : MonoBehaviour
         weaponTop = 0;
         if (main != null) Hold(main, 0);
         if (off != null) Hold(off, 1);
+        Load = main != null && Adventurer.CanHold(main, off) ? new Loadout(main, off).WeightClass : WeightClass.Light;
         clips?.SetGait(clips.WalkGait, clips.RunGait, ArmsOf(main, off));
         clips?.RefreshRestSnapshot();
         // The name goes over the head, or over a staff or a spear held upright beside it.

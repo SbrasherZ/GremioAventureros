@@ -57,3 +57,10 @@ Bajadas con la aprobación del autor («suma todo»). Originales en `herramienta
 | 2026-11-25 | «Jersey Melange» (Poly Haven): normal OpenGL, rugosidad y desplazamiento, 1k | https://polyhaven.com/a/jersey_melange | CC0 | `.../medias_2026-11-25/polyhaven/jersey_melange_*_1k.jpg`; `Resources/Personajes/medias/medias_punto.png` (del desplazamiento) | Punto fino de la parte transparente de la media |
 | 2026-11-25 | «Cotton Jersey» (Poly Haven): ídem | https://polyhaven.com/a/cotton_jersey | CC0 | `.../medias_2026-11-25/polyhaven/cotton_jersey_*_1k.jpg`; `medias_acanalado.png` (del desplazamiento) | Superficie de la banda de arriba |
 | 2026-11-25 | «Fabric Lace 050» (3dtextures.me, Joao Paulo): color, normal, altura, rugosidad, AO y opacidad, 1024 px (carpeta de Google Drive enlazada en la página) | https://3dtextures.me/2026/05/04/fabric-lace-050-free-seamless-pbr-texture/ | CC0: la página dice «CC0 (Public Domain)», uso personal y comercial, sin atribución; https://3dtextures.me/about/ dice que todas las texturas del sitio son CC0 | `.../medias_2026-11-25/3dtextures_lace050/`; `medias_encaje.png` (de la opacidad) | Banda de encaje de las medias |
+
+## Animaciones de caminar, trotar y correr (2026-11-25)
+Bajadas con la aprobación del autor («mejor agarremos animaciones ya hechas… probalo»). El zip original queda fuera de git; en Unity solo el FBX de Unity con movimiento de raíz.
+
+| Fecha | Qué | Origen | Licencia | Dónde | Para qué |
+|---|---|---|---|---|---|
+| 2026-11-25 | «Universal Animation Library» (Quaternius), versión Standard gratuita v3.0: `UAL1_Standard_RM.fbx` (43 animaciones; se importan 4: `Walk_Loop`, `Walk_Formal_Loop`, `Jog_Fwd_Loop`, `Sprint_Loop`) | https://quaternius.itch.io/universal-animation-library | CC0 1.0 (`License.txt` del zip y la página https://quaternius.com/packs/universalanimationlibrary.html) | `Resources/Animaciones/UAL1_Standard_RM.fbx`; importación en `Editor/UalAnimationImport.cs` | Caminar, trote y correr de todos los personajes (Humanoid) |

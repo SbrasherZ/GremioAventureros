@@ -40,6 +40,10 @@ public sealed class FigureClips
     public const float TrotClipSpeed = GaitTuning.StandardSpeed; // m/s the Trot takes are to be baked at (Bitácora 47)
     public const float PaceRateSpread = 0.25f;     // trot and run follow the character's speed within ±25 % of their take's own
     public const float RunTakeMinSpeed = 5f;       // m/s: a run take baked slower than this is one of the old trot-speed ones
+    // Captured locomotion for every body (Quaternius' Universal Animation Library, CC0; Editor/UalAnimationImport): the hand-keyed
+    // walk and runs read badly (crossed legs, heel steps). The old takes stay as the fallback when the file is missing.
+    const string CapturedLocomotion = "Animaciones/UAL1_Standard_RM";
+    public const string CapturedWalk = "UAL_Walk_Loop", CapturedWalkFeminine = "UAL_Walk_Formal_Loop", CapturedTrot = "UAL_Jog_Fwd_Loop", CapturedRun = "UAL_Sprint_Loop";
     public const float RunClipSpeedMale = 3.9f;    // m/s at playback rate 1, the base run (no class style)
     public const float RunClipSpeedFemale = 3.5f;
     // Each class style was baked at its own speed (kit-animaciones §10b, male / female, m/s); timing every style by the base
@@ -108,6 +112,7 @@ public sealed class FigureClips
     static readonly Dictionary<string, AnimationClip[]> ClipCache = new Dictionary<string, AnimationClip[]>(StringComparer.Ordinal);
 
     readonly HumanBody human;
+    readonly Animator animator;
     readonly Transform hipsBone;
     readonly List<(Transform bone, Quaternion localRotation, bool isFinger)> restBones = new List<(Transform, Quaternion, bool)>();
     readonly PlayableGraph graph;
@@ -118,7 +123,8 @@ public sealed class FigureClips
     readonly AnimationLayerMixerPlayable layerMixer; // 0 the body, 1 the arms overlay (masked)
     AnimationClipPlayable walkPlayable, trotPlayable, runPlayable, armsPlayable;
     AnimationClip walkClip, trotClip, runClip, armsClip;
-    bool trotStandIn;
+    bool trotStandIn, captured;
+    float walkClipSpeed = WalkClipSpeed, trotClipSpeed = TrotClipSpeed, runClipSpeed; // m/s each take covers at rate 1
     readonly float[] paceWeights = { 1f, 0f, 0f }; // walk, trot, run
     float stateWeight, locoWeight, locoPhase;
     AnimationClipPlayable dashPlayable;
@@ -165,7 +171,7 @@ public sealed class FigureClips
         {
             if (Weight <= 0f) return 0f;
             float sex = human.Female ? 1f : 0f;
-            return Weight * (mixShare.state * sex + mixShare.loco * Mathf.Lerp(1f, sex, RunShare) + mixShare.dash * sex);
+            return Weight * (mixShare.state * sex + mixShare.loco * (captured ? 0f : Mathf.Lerp(1f, sex, RunShare)) + mixShare.dash * sex);
         }
     }
     public string WalkClipName => walkClip != null ? walkClip.name : null;
@@ -185,7 +191,7 @@ public sealed class FigureClips
         hipsBone = human.Bone("Hips");
         if (hipsBone != null) restHipsLocalPos = hipsBone.localPosition;
 
-        var animator = human.GetComponent<Animator>();
+        animator = human.GetComponent<Animator>();
         if (animator == null) animator = human.gameObject.AddComponent<Animator>();
         if (animator.avatar == null) animator.avatar = LoadAvatar(human.Female);
         animator.applyRootMotion = false;
@@ -250,11 +256,28 @@ public sealed class FigureClips
         ArmsGait = arms;
         string sex = human.Female ? "f" : "m";
         string style = string.IsNullOrEmpty(runStyle) ? "" : "_" + runStyle;
-        walkClip = LoadTake($"AN_humano_{sex}_{walk}") ?? LoadTake($"AN_humano_f_{walk}");
-        runClip = LoadTake($"AN_humano_{sex}_Run{style}");
-        trotClip = LoadTake($"AN_humano_{sex}_Trot{style}");
-        trotStandIn = trotClip == null;
-        if (trotStandIn) trotClip = runClip;
+        walkClip = CapturedTake(walk == WalkFeminine ? CapturedWalkFeminine : CapturedWalk);
+        trotClip = CapturedTake(CapturedTrot);
+        runClip = CapturedTake(CapturedRun);
+        captured = walkClip != null && trotClip != null && runClip != null;
+        if (captured)
+        {
+            trotStandIn = false;
+            walkClipSpeed = CapturedSpeed(walkClip);
+            trotClipSpeed = CapturedSpeed(trotClip);
+            runClipSpeed = CapturedSpeed(runClip);
+        }
+        else
+        {
+            walkClip = LoadTake($"AN_humano_{sex}_{walk}") ?? LoadTake($"AN_humano_f_{walk}");
+            runClip = LoadTake($"AN_humano_{sex}_Run{style}");
+            trotClip = LoadTake($"AN_humano_{sex}_Trot{style}");
+            trotStandIn = trotClip == null;
+            if (trotStandIn) trotClip = runClip;
+            walkClipSpeed = WalkClipSpeed;
+            runClipSpeed = RunClipSpeed(runStyle, human.Female);
+            trotClipSpeed = trotStandIn ? runClipSpeed : TrotClipSpeed;
+        }
         armsClip = string.IsNullOrEmpty(arms) ? null : LoadTake($"AN_humano_{sex}_RunArms_{arms}");
         walkPlayable = Reconnect(locoMixer, 0, walkPlayable, walkClip);
         trotPlayable = Reconnect(locoMixer, 1, trotPlayable, trotClip);
@@ -280,10 +303,9 @@ public sealed class FigureClips
                 for (int i = 0; i < paceWeights.Length; i++) paceWeights[i] = i == (int)pace ? 1f : 0f; // from standing: the pace at once
             }
             Pace = pace;
-            float runSpeed = RunClipSpeed(RunGait, human.Female);
-            WalkRate = Rate(speed, WalkClipSpeed, true);
-            TrotRate = Rate(speed, trotStandIn ? runSpeed : TrotClipSpeed, trotStandIn);
-            RunRate = Rate(speed, runSpeed, runSpeed < RunTakeMinSpeed);
+            WalkRate = Rate(speed, walkClipSpeed, true);
+            TrotRate = Rate(speed, trotClipSpeed, trotStandIn);
+            RunRate = Rate(speed, runClipSpeed, !captured && runClipSpeed < RunTakeMinSpeed);
         }
         locoWeight = Mathf.MoveTowards(locoWeight, forward ? 1f : 0f, BlendTime > 0f ? dt / BlendTime : 1f);
         if (locoWeight <= 0f || walkClip == null || runClip == null) return;
@@ -835,6 +857,17 @@ public sealed class FigureClips
         }
         return sitDown != null && sitIdle != null && standUp != null;
     }
+
+    static AnimationClip CapturedTake(string name)
+    {
+        foreach (var c in LoadClips(CapturedLocomotion))
+            if (c != null && c.name == name) return c;
+        return null;
+    }
+
+    // Floor speed of a captured take on this figure: its root motion (normalized by the Humanoid scale) at this body's size.
+    float CapturedSpeed(AnimationClip clip) =>
+        Mathf.Max(0.1f, new Vector2(clip.averageSpeed.x, clip.averageSpeed.z).magnitude * animator.humanScale * human.transform.lossyScale.x);
 
     static AnimationClip LoadTake(string file)
     {

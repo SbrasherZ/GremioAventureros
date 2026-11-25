@@ -35,7 +35,9 @@ public class FigureLocomotionTests
     public const float MaxPenetration = 0.02f;      // m: any skinned vertex below where the same figure's sole rests
     public const float MaxFloat = 0.04f;            // m: the lowest vertex of a walk never comes within this of the floor
     public const float MaxHyperextension = 5f;      // degrees the knee bends backwards
-    public const float MaxPlantedPointe = 25f;      // degrees more toes-down than standing with the toes on the floor (a walk's push-off reaches ~20)
+    // Degrees more toes-down than standing with the toes on the floor, over the stance (the median): walking on tiptoe. Not the
+    // maximum: a real (captured) step pushes off with the heel 40-55° up while the toes are still down.
+    public const float MaxPlantedPointe = 25f;
     public const float MaxSlideRatio = 0.35f;       // planted foot's ground speed over the body's
     public const float MaxFacingDeg = 25f;          // hips or chest turned away from where the figure faces
     public const float MaxLeanDeg = 40f;            // hips-to-head line from vertical
@@ -377,6 +379,7 @@ public class FigureLocomotionTests
         var v = new Verdict { MinFlex = float.MaxValue, FloatMin = float.MaxValue };
         var frames = res.Frames;
         var slides = new List<float>();
+        var pointes = new List<float>();
         float toeMin = float.MaxValue, toeMax = float.MinValue; int slideN = 0;
         float widthSum = 0f; int widthN = 0, crossed = 0, counted = 0;
         float hipsMin = float.MaxValue, hipsMax = float.MinValue;
@@ -394,7 +397,7 @@ public class FigureLocomotionTests
                 v.MinFlex = Mathf.Min(v.MinFlex, f.Flex[i] - r.RestFlex[i]);
                 toeMin = Mathf.Min(toeMin, f.ToeY[i] - r.RestToeY[i]); toeMax = Mathf.Max(toeMax, f.ToeY[i] - r.RestToeY[i]);
                 bool planted = f.ToeY[i] - r.RestToeY[i] < PlantedHeight;
-                if (planted) v.Pointe = Mathf.Max(v.Pointe, r.RestPitch[i] - f.Pitch[i]);
+                if (planted) pointes.Add(r.RestPitch[i] - f.Pitch[i]);
                 // Left toes should stay on the character's left (the -side of "right"); a foot past the mid line is a crossed leg.
                 float side = i == 0 ? -1f : 1f; // the left bone sits at -right when the figure faces +z
                 if (f.Lateral[i] * side < -0.02f) crossed++;
@@ -420,6 +423,8 @@ public class FigureLocomotionTests
                 }
             }
         }
+        pointes.Sort();
+        v.Pointe = pointes.Count > 0 ? pointes[pointes.Count / 2] : 0f;
         slides.Sort();
         v.SlideMean = slides.Count > 0 ? slides[slides.Count / 2] : 0f; // the median: landings and push-offs are noisy
         v.RestAboveFloor = r.RestMinY - Stage.y;
