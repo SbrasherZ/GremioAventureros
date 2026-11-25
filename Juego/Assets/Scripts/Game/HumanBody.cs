@@ -340,12 +340,15 @@ public sealed partial class HumanBody : MonoBehaviour
     static Texture2D sharedStockingKnitNormal;
     static Texture2D sharedStockingJerseyNormal;
 
-    enum TintSlot { None, Skin, Hair, Eyes }
+    enum TintSlot { None, Skin, Hair, Eyes, Brow, Eyeline }
 
     SkinnedMeshRenderer skinnedRenderer;
     readonly List<Material> ownedMaterials = new List<Material>();
     readonly List<Material> skinMaterials = new List<Material>();
+    readonly List<Material> faceSkinMaterials = new List<Material>();
     readonly List<Material> hairMaterials = new List<Material>();
+    readonly List<Material> browMaterials = new List<Material>();
+    readonly List<Material> eyelineMaterials = new List<Material>();
     readonly List<Material> eyeMaterials = new List<Material>();
     readonly Dictionary<string, int> blendShapeIndices = new Dictionary<string, int>(StringComparer.Ordinal);
     readonly HashSet<string> missingBlendShapes = new HashSet<string>(StringComparer.Ordinal);
@@ -529,11 +532,19 @@ public sealed partial class HumanBody : MonoBehaviour
                 assigned[i] = inst;
                 if (slot == TintSlot.Skin)
                 {
-                    inst.SetFloat(SkinPartId, Contains(baseMat.name, "Face_00") ? SkinPartFace : SkinPartBody);
+                    bool isFace = Contains(baseMat.name, "Face_00");
+                    inst.SetFloat(SkinPartId, isFace ? SkinPartFace : SkinPartBody);
                     inst.SetShaderPassEnabled(OutlinePass, true);
                     skinMaterials.Add(inst);
+                    if (isFace)
+                    {
+                        SetFaceLandmarks(inst);
+                        faceSkinMaterials.Add(inst);
+                    }
                 }
                 else if (slot == TintSlot.Hair) hairMaterials.Add(inst);
+                else if (slot == TintSlot.Brow) browMaterials.Add(inst);
+                else if (slot == TintSlot.Eyeline) eyelineMaterials.Add(inst);
                 else if (slot == TintSlot.Eyes) eyeMaterials.Add(inst);
             }
         }
@@ -591,7 +602,11 @@ public sealed partial class HumanBody : MonoBehaviour
     {
         if (Contains(matName, "SKIN") || Contains(matName, "Face_00"))
             return TintSlot.Skin;
-        if (Contains(matName, "FaceBrow") || Contains(matName, "FaceEyelash") || Contains(matName, "FaceEyeline") || Contains(matName, "HAIR"))
+        if (Contains(matName, "FaceBrow"))
+            return TintSlot.Brow;
+        if (Contains(matName, "FaceEyeline"))
+            return TintSlot.Eyeline;
+        if (Contains(matName, "FaceEyelash") || Contains(matName, "HAIR"))
             return TintSlot.Hair;
         if (Contains(matName, "EyeIris"))
             return TintSlot.Eyes;
@@ -630,7 +645,7 @@ public sealed partial class HumanBody : MonoBehaviour
 
     public void Apply(CharacterLook look, Color skin, Color hair, Color eyes)
     {
-        // Creator ids with no effect yet: brow_style, beard_style.
+        // Creator ids with no effect yet: beard_style.
         zoneScales = CreatorPresets.ZoneScales(look, Female);
         Bound = Female && look != null && look.Get(BindingLookId) == 1;
         if (Female)
@@ -708,6 +723,7 @@ public sealed partial class HumanBody : MonoBehaviour
             eyeMaterials[i].SetColor(TintId, new Color(eyes.r, eyes.g, eyes.b, 1f));
             eyeMaterials[i].SetColor(TintRightId, tintRight);
         }
+        ApplyFacePaint(look, hairTint);
 
         hairBangsScale = EvalScale(GetSlider(look, "hair_bangs"), MinHairLength, MaxBangsLength);
         hairSidesScale = EvalScale(GetSlider(look, "hair_sides"), MinHairLength, MaxHairLength);

@@ -89,6 +89,17 @@ Shader "Gremio/AnimeToon"
         _StockingWeltFromR ("Stocking Welt From R", Float) = 10.0
         _StockingBowColorR ("Stocking Bow Color R", Color) = (0, 0, 0, 0)
         _StockingGarterR ("Stocking Garter R", Vector) = (0, 0, 0, 0)
+        [Header(Face paint and brows)]
+        _FaceEye ("Face Eye Landmark (eyeX, eyeY, eyeZ, 0)", Vector) = (0, 0, 0, 0)
+        _FaceMouth ("Face Mouth Landmark (mouthX, mouthY, mouthZ, 0)", Vector) = (0, 0, 0, 0)
+        _FaceBrow ("Face Brow Landmark (browX, browZ, faceZMin, faceZMax)", Vector) = (0, 0, 0, 0)
+        _FaceBlush ("Face Blush Strength", Range(0, 1)) = 0.0
+        _FaceMark ("Face Beauty Mark (x, z, radius, on)", Vector) = (0, 0, 0, 0)
+        _LipColor ("Lipstick Color (alpha = strength)", Color) = (0, 0, 0, 0)
+        _EyeshadowColor ("Eyeshadow Color (alpha = strength)", Color) = (0, 0, 0, 0)
+        _EyelineColor ("Eyeliner Override Color (alpha > 0.5 = on)", Color) = (0, 0, 0, 0)
+        _PupilShape ("Pupil Shape (style 0..4, radius uv, 0, 0)", Vector) = (0, 0, 0, 0)
+        _BrowWarp ("Brow Warp (arch, invThick, shortCut, on)", Vector) = (0, 1, 0, 0)
     }
 
     SubShader
@@ -189,6 +200,16 @@ Shader "Gremio/AnimeToon"
             float _StockingWeltFromR;
             half4 _StockingBowColorR;
             float4 _StockingGarterR;
+            float4 _FaceEye;
+            float4 _FaceMouth;
+            float4 _FaceBrow;
+            half _FaceBlush;
+            float4 _FaceMark;
+            half4 _LipColor;
+            half4 _EyeshadowColor;
+            half4 _EyelineColor;
+            float4 _PupilShape;
+            float4 _BrowWarp;
         CBUFFER_END
 
         // Global, set by GraphicsApplier: 1 on Low (or with the option off), 0 (never set) keeps the shine.
@@ -590,6 +611,134 @@ Shader "Gremio/AnimeToon"
                      lerp(SkinHash3(i + float3(0, 1, 1)), SkinHash3(i + float3(1, 1, 1)), f.x), f.y),
                 f.z);
         }
+
+        // Anime face paint, pupil SDF and brow UV warp constants (mesh-space metres, +x right, +y forward, z down).
+        #define FACE_FRONT_MIN_Y 0.0
+        #define FACE_BLUSH_COLOR half3(0.95, 0.42, 0.48)
+        #define FACE_BLUSH_OFFSET_X 0.008
+        #define FACE_BLUSH_OFFSET_Z 0.026
+        #define FACE_BLUSH_RADIUS_X 0.028
+        #define FACE_BLUSH_RADIUS_Z 0.016
+        #define FACE_BLUSH_MAX_STRENGTH 0.55h
+        #define FACE_MARK_COLOR half3(0.16, 0.10, 0.08)
+        #define FACE_MARK_OPACITY 0.85h
+        #define FACE_MARK_INNER_RATIO 0.55
+        #define FACE_LIP_RADIUS_X 0.011
+        #define FACE_LIP_RADIUS_Z 0.0045
+        #define FACE_LIP_SOFT_INNER 0.45
+        #define FACE_LIP_MUL_SHARE 0.35h
+        #define FACE_LIP_MAX_STRENGTH 0.85h
+        #define FACE_SHADOW_OFFSET_X 0.001
+        #define FACE_SHADOW_OFFSET_Z 0.014
+        #define FACE_SHADOW_RADIUS_X 0.015
+        #define FACE_SHADOW_RADIUS_Z 0.0055
+        #define FACE_SHADOW_SOFT_INNER 0.30
+        #define FACE_SHADOW_MUL_SHARE 0.25h
+        #define FACE_SHADOW_MAX_STRENGTH 0.65h
+        #define FACE_EYELINE_DARK_FLOOR 0.72h
+        #define IRIS_RIGHT_UV_X 0.250
+        #define IRIS_LEFT_UV_X 0.750
+        #define IRIS_UV_Y 0.510
+        #define IRIS_UV_ASPECT_X 2.0
+        #define IRIS_CLIP_RADIUS 0.19
+        #define IRIS_CLIP_SOFT 0.02
+        #define PUPIL_EDGE_SOFT 0.08
+        #define PUPIL_COLOR half3(0.05, 0.04, 0.07)
+        #define PUPIL_FILL_RADIUS 0.11 // the iris texture's own round pupil (aspect-corrected uv), covered before a shape is drawn
+        #define PUPIL_FILL_SOFT 0.025
+        #define PUPIL_FILL_SAMPLE 0.15 // where the plain iris colour is read, below the centre
+        #define PUPIL_OPACITY 0.92h
+        #define PUPIL_HEART_SCALE 0.72
+        #define PUPIL_HEART_OFFSET_Y 0.56
+        #define PUPIL_HEART_LOBE_R 0.35355339
+        #define PUPIL_STAR_K1 float2(0.80901699, -0.58778525)
+        #define PUPIL_STAR_K2 float2(-0.80901699, -0.58778525)
+        #define PUPIL_STAR_INNER 0.45
+        #define PUPIL_SLIT_HALF_WIDTH 0.22
+        #define PUPIL_SLIT_HALF_HEIGHT 1.25
+        #define PUPIL_RUNE_DIAMOND 0.36
+        #define PUPIL_RUNE_RING_R 0.92
+        #define PUPIL_RUNE_RING_HALF 0.11
+        #define PUPIL_RUNE_CROSS_HALF 0.09
+        #define PUPIL_RUNE_CROSS_R 0.95
+        #define BROW_RIGHT_UV_X 0.241
+        #define BROW_LEFT_UV_X 0.759
+        #define BROW_UV_Y 0.497
+        #define BROW_ARCH_PEAK 0.02
+        #define BROW_ARCH_SPAN 0.16
+        #define BROW_SHORT_FADE 0.025
+
+        // Warps FaceBrow UVs around each brow centre: parabolic arch along u, thickness scale along v, outer end clip.
+        float2 WarpBrowUV(float2 uv, out half browAlpha)
+        {
+            browAlpha = 1.0h;
+            float centreU = uv.x < 0.5 ? BROW_RIGHT_UV_X : BROW_LEFT_UV_X;
+            float outerSign = uv.x < 0.5 ? -1.0 : 1.0;
+            float du = (uv.x - centreU) * outerSign;
+            float dv = uv.y - BROW_UV_Y;
+            float t = clamp((du - BROW_ARCH_PEAK) / BROW_ARCH_SPAN, -1.0, 1.0);
+            float lift = _BrowWarp.x * (1.0 - t * t);
+            float dvSample = (dv - lift) * _BrowWarp.y;
+            if (_BrowWarp.z > 0.001)
+                browAlpha = (half)saturate((_BrowWarp.z - du) / BROW_SHORT_FADE);
+            return float2(uv.x, clamp(BROW_UV_Y + dvSample, 0.001, 0.999));
+        }
+
+        // Pupil SDFs in unit-radius iris coordinates (+y up, centred on the iris).
+        float PupilSdfHeart(float2 q)
+        {
+            float2 h = float2(abs(q.x), q.y) * PUPIL_HEART_SCALE + float2(0.0, PUPIL_HEART_OFFSET_Y);
+            if (h.y + h.x > 1.0)
+            {
+                float2 lobe = h - float2(0.25, 0.75);
+                return sqrt(dot(lobe, lobe)) - PUPIL_HEART_LOBE_R;
+            }
+            float2 d1 = h - float2(0.0, 1.0);
+            float2 d2 = h - 0.5 * max(h.x + h.y, 0.0);
+            return sqrt(min(dot(d1, d1), dot(d2, d2))) * sign(h.x - h.y);
+        }
+
+        float PupilSdfStar(float2 q)
+        {
+            float2 k1 = PUPIL_STAR_K1;
+            float2 k2 = PUPIL_STAR_K2;
+            float2 p = float2(abs(q.x), q.y);
+            p -= 2.0 * max(dot(k1, p), 0.0) * k1;
+            p -= 2.0 * max(dot(k2, p), 0.0) * k2;
+            p.x = abs(p.x);
+            p.y -= 1.0;
+            float2 ba = PUPIL_STAR_INNER * float2(-k1.y, k1.x) - float2(0.0, 1.0);
+            float h = clamp(dot(p, ba) / dot(ba, ba), 0.0, 1.0);
+            return length(p - ba * h) * sign(p.y * ba.x - p.x * ba.y);
+        }
+
+        float PupilSdfSlit(float2 q)
+        {
+            float2 p = abs(q);
+            float w = PUPIL_SLIT_HALF_WIDTH;
+            float h = PUPIL_SLIT_HALF_HEIGHT;
+            float d = (h * h - w * w) / (2.0 * w);
+            float r = d + w;
+            return (p.y - h) * d > p.x * h ? length(p - float2(0.0, h)) : length(p + float2(d, 0.0)) - r;
+        }
+
+        float PupilSdfRune(float2 q)
+        {
+            float2 a = abs(q);
+            float r = length(q);
+            float diamond = (a.x + a.y) * 0.70710678 - PUPIL_RUNE_DIAMOND;
+            float ring = abs(r - PUPIL_RUNE_RING_R) - PUPIL_RUNE_RING_HALF;
+            float crossBar = max(min(a.x, a.y) - PUPIL_RUNE_CROSS_HALF, r - PUPIL_RUNE_CROSS_R);
+            return min(diamond, min(ring, crossBar));
+        }
+
+        float PupilSdf(int style, float2 q)
+        {
+            if (style == 1) return PupilSdfHeart(q);
+            if (style == 2) return PupilSdfStar(q);
+            if (style == 3) return PupilSdfSlit(q);
+            return PupilSdfRune(q);
+        }
         ENDHLSL
 
         Pass
@@ -723,7 +872,10 @@ Shader "Gremio/AnimeToon"
             {
                 UNITY_SETUP_INSTANCE_ID(input);
 
-                half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
+                half browAlpha = 1.0h;
+                float2 baseUV = _BrowWarp.w > 0.5 ? WarpBrowUV(input.uv, browAlpha) : input.uv;
+                half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, baseUV);
+                tex.a *= browAlpha;
                 half4 albedo = tex * _Tint;
                 if (_TintRight.a > 0.5h && input.bindPos.x > 0.0) // odd eyes: mesh space, Right bones sit at +x (HumanBody)
                     albedo.rgb = tex.rgb * _TintRight.rgb;
@@ -992,6 +1144,64 @@ Shader "Gremio/AnimeToon"
                         half spot = step(0.86h, SkinNoise(input.bindPos * SKIN_FRECKLE_FREQ))
                                   * SkinNoise(input.bindPos * SKIN_MOTTLE_FREQ * 4.0 + 37.0);
                         albedo.rgb *= 1.0h - SKIN_FRECKLE_DARKEN * _Freckles * closeUp * spot * skinExpose * half3(0.2h, 0.6h, 0.8h);
+                    }
+                }
+
+                // Painted anime face options: blush, eyeshadow, lipstick, beauty mark (face skin only), eyeliner and pupil SDFs.
+                if (_SkinPart > 1.5h && !painted && input.bindPos.y > FACE_FRONT_MIN_Y)
+                {
+                    if (_FaceBlush > 0.001h)
+                    {
+                        float2 blushCenter = float2(_FaceEye.x + FACE_BLUSH_OFFSET_X, _FaceEye.z + FACE_BLUSH_OFFSET_Z);
+                        float2 bd = (float2(abs(input.bindPos.x), input.bindPos.z) - blushCenter) / float2(FACE_BLUSH_RADIUS_X, FACE_BLUSH_RADIUS_Z);
+                        half bm = (half)saturate(1.0 - dot(bd, bd));
+                        bm *= bm;
+                        albedo.rgb = lerp(albedo.rgb, FACE_BLUSH_COLOR, bm * _FaceBlush * FACE_BLUSH_MAX_STRENGTH);
+                    }
+                    if (_EyeshadowColor.a > 0.001h)
+                    {
+                        float2 shadowCenter = float2(_FaceEye.x + FACE_SHADOW_OFFSET_X, _FaceEye.z - FACE_SHADOW_OFFSET_Z);
+                        float2 sd = (float2(abs(input.bindPos.x), input.bindPos.z) - shadowCenter) / float2(FACE_SHADOW_RADIUS_X, FACE_SHADOW_RADIUS_Z);
+                        half sm = (half)smoothstep(1.0, FACE_SHADOW_SOFT_INNER, length(sd));
+                        half3 shadowTint = lerp(_EyeshadowColor.rgb, _EyeshadowColor.rgb * albedo.rgb, FACE_SHADOW_MUL_SHARE);
+                        albedo.rgb = lerp(albedo.rgb, shadowTint, sm * _EyeshadowColor.a * FACE_SHADOW_MAX_STRENGTH);
+                    }
+                    if (_LipColor.a > 0.001h)
+                    {
+                        float2 ld = (input.bindPos.xz - _FaceMouth.xz) / float2(FACE_LIP_RADIUS_X, FACE_LIP_RADIUS_Z);
+                        half lm = (half)smoothstep(1.0, FACE_LIP_SOFT_INNER, length(ld));
+                        half3 lipTint = lerp(_LipColor.rgb, _LipColor.rgb * albedo.rgb, FACE_LIP_MUL_SHARE);
+                        albedo.rgb = lerp(albedo.rgb, lipTint, lm * _LipColor.a * FACE_LIP_MAX_STRENGTH);
+                    }
+                    if (_FaceMark.w > 0.5)
+                    {
+                        float md = length(input.bindPos.xz - _FaceMark.xy);
+                        half mm = (half)smoothstep(_FaceMark.z, _FaceMark.z * FACE_MARK_INNER_RATIO, md);
+                        albedo.rgb = lerp(albedo.rgb, FACE_MARK_COLOR, mm * FACE_MARK_OPACITY);
+                    }
+                }
+                if (_EyelineColor.a > 0.5h)
+                {
+                    half luma = dot(tex.rgb, half3(0.299h, 0.587h, 0.114h));
+                    albedo.rgb = _EyelineColor.rgb * lerp(FACE_EYELINE_DARK_FLOOR, 1.0h, luma);
+                }
+                if (_PupilShape.x > 0.5)
+                {
+                    float irisU = input.uv.x < 0.5 ? IRIS_RIGHT_UV_X : IRIS_LEFT_UV_X;
+                    float2 irisP = float2((input.uv.x - irisU) * IRIS_UV_ASPECT_X, input.uv.y - IRIS_UV_Y);
+                    float irisDist = length(irisP);
+                    if (irisDist < IRIS_CLIP_RADIUS)
+                    {
+                        // cover the texture's round pupil with the iris's own colour, so a dark shape reads on it
+                        half3 ring = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, float2(irisU, IRIS_UV_Y - PUPIL_FILL_SAMPLE)).rgb;
+                        half3 eyeTint = (_TintRight.a > 0.5h && input.bindPos.x > 0.0) ? _TintRight.rgb : _Tint.rgb;
+                        half fill = (half)smoothstep(PUPIL_FILL_RADIUS, PUPIL_FILL_RADIUS - PUPIL_FILL_SOFT, irisDist);
+                        albedo.rgb = lerp(albedo.rgb, ring * eyeTint, fill);
+                        float2 q = irisP / max(_PupilShape.y, 1e-4);
+                        float sdf = PupilSdf((int)round(_PupilShape.x), q);
+                        half irisMask = (half)smoothstep(IRIS_CLIP_RADIUS, IRIS_CLIP_RADIUS - IRIS_CLIP_SOFT, irisDist);
+                        half pupilMask = (half)smoothstep(PUPIL_EDGE_SOFT, -PUPIL_EDGE_SOFT, sdf) * irisMask;
+                        albedo.rgb = lerp(albedo.rgb, PUPIL_COLOR, pupilMask * PUPIL_OPACITY);
                     }
                 }
 
@@ -1270,7 +1480,9 @@ Shader "Gremio/AnimeToon"
                 UNITY_SETUP_INSTANCE_ID(input);
                 if (_Cutoff > 0.001h)
                 {
-                    half alpha = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a * _Tint.a;
+                    half browAlpha = 1.0h;
+                    float2 uv = _BrowWarp.w > 0.5 ? WarpBrowUV(input.uv, browAlpha) : input.uv;
+                    half alpha = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv).a * browAlpha * _Tint.a;
                     clip(alpha - _Cutoff);
                 }
                 if (input.legRing.y > 0.5 && !StockingRingOn(input.bindPos.x))
@@ -1340,7 +1552,9 @@ Shader "Gremio/AnimeToon"
                 UNITY_SETUP_INSTANCE_ID(input);
                 if (_Cutoff > 0.001h)
                 {
-                    half alpha = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a * _Tint.a;
+                    half browAlpha = 1.0h;
+                    float2 uv = _BrowWarp.w > 0.5 ? WarpBrowUV(input.uv, browAlpha) : input.uv;
+                    half alpha = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv).a * browAlpha * _Tint.a;
                     clip(alpha - _Cutoff);
                 }
                 if (input.legRing.y > 0.5 && !StockingRingOn(input.bindPos.x))

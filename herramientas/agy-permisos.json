@@ -2,7 +2,8 @@
   "permissions": {
     "allow": [
       "command(regex:git (status|diff|log|show|ls-files|grep)( .*)?)",
-      "command(regex:(rg|grep|findstr|ls|dir|cat|type|where|Get-Content|Get-ChildItem|Select-String|Get-Item|Test-Path|Measure-Object)( .*)?)"
+      "command(regex:(rg|grep|findstr|ls|dir|cat|type|where|Get-Content|Get-ChildItem|Select-String|Get-Item|Test-Path|Measure-Object)( .*)?)",
+      "command(regex:(head|tail|wc|sort|uniq|pwd|echo|Select-Object|Resolve-Path|Get-Location|sed -n)( .*)?)"
     ],
     "deny": [
       "command(regex:git (add|commit|push|reset|checkout|restore|clean|rebase|merge|stash)( .*)?)",

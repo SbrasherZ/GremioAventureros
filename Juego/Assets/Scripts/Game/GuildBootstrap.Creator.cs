@@ -9,7 +9,7 @@ public partial class GuildBootstrap
 {
     const float CreatorMargin = 18f;
     const float CreatorLeftWidth = 240f;
-    const float CreatorLeftHeight = 460f;
+    const float CreatorLeftHeight = 520f;
     const float CreatorRightWidth = 420f;
     const float CreatorBottomHeight = 64f;
     const float CreatorBranchTabHeight = 40f;
@@ -99,6 +99,13 @@ public partial class GuildBootstrap
     };
 
     static readonly string[] BrowOptions = { "Rectas", "Arqueadas", "Finas", "Gruesas", "Cortas" };
+    static readonly string[] PupilShapeOptions = { "Normal", "Corazón", "Estrella", "Rendija", "Runa" };
+    static readonly string[] BeautyMarkOptions =
+    {
+        "Ninguno", "Bajo el ojo derecho", "Bajo el ojo izquierdo",
+        "Junto a la boca derecha", "Junto a la boca izquierda", "Mentón",
+    };
+    static readonly Color CreatorNoneSwatchColor = new Color(0.18f, 0.18f, 0.22f, 1f);
     static readonly string[] HairStyleOptions =
     {
         "Rapado", "Corto", "Corto despeinado", "Media melena", "Melena", "Larga lisa",
@@ -175,10 +182,14 @@ public partial class GuildBootstrap
         SliderDef(CreatorBranch.Face, "Ojos", "eye_spacing", "Separación"),
         SliderDef(CreatorBranch.Face, "Ojos", "eye_position", "Posición del ojo", hint: "Baja — Alta"),
         ColorDef(CreatorBranch.Face, "Ojos", "eye_color", "Color de ojos", EyePalette),
+        ChoiceDef(CreatorBranch.Face, "Ojos", HumanBody.PupilShapeLookId, "Pupila", PupilShapeOptions),
+        SliderDef(CreatorBranch.Face, "Ojos", HumanBody.PupilSizeLookId, "Tamaño de pupila", hint: "Pequeña — Grande"),
 
         // Cara > Cejas
-        ChoiceDef(CreatorBranch.Face, "Cejas", "brow_style", "Estilo de cejas", BrowOptions),
+        ChoiceDef(CreatorBranch.Face, "Cejas", HumanBody.BrowStyleLookId, "Estilo de cejas", BrowOptions),
         SliderDef(CreatorBranch.Face, "Cejas", "brow_height", "Altura de cejas"),
+        SliderDef(CreatorBranch.Face, "Cejas", HumanBody.BrowThicknessLookId, "Grosor de cejas", hint: "Finas — Gruesas"),
+        ColorDef(CreatorBranch.Face, "Cejas", HumanBody.BrowColorLookId, "Color de cejas", HumanBody.BrowColorPalette, hint: "Igual al pelo"),
 
         // Cara > Nariz
         SliderDef(CreatorBranch.Face, "Nariz", "nose_length", "Largo de nariz"),
@@ -192,6 +203,14 @@ public partial class GuildBootstrap
 
         // Cara > Orejas
         SliderDef(CreatorBranch.Face, "Orejas", "ear_size", "Tamaño de orejas"),
+
+        // Cara > Maquillaje
+        SliderDef(CreatorBranch.Face, "Maquillaje", HumanBody.BlushLookId, "Rubor", hint: "Sin — Intenso", defaultValue: 0),
+        ChoiceDef(CreatorBranch.Face, "Maquillaje", HumanBody.BeautyMarkLookId, "Lunar", BeautyMarkOptions),
+        ColorDef(CreatorBranch.Face, "Maquillaje", HumanBody.LipstickColorLookId, "Labial", HumanBody.LipstickPalette, hint: "Ninguno"),
+        SliderDef(CreatorBranch.Face, "Maquillaje", HumanBody.LipstickStrengthLookId, "Intensidad del labial", hint: "Suave — Fuerte"),
+        ColorDef(CreatorBranch.Face, "Maquillaje", HumanBody.EyeshadowColorLookId, "Sombra de ojos", HumanBody.EyeshadowPalette, hint: "Ninguno"),
+        ColorDef(CreatorBranch.Face, "Maquillaje", HumanBody.EyelinerColorLookId, "Delineado", HumanBody.EyelinerPalette, hint: "Por defecto"),
 
         // Cara > Expresión: the resting face (FaceMoods); option labels follow the sex (DisplayText.FaceMood)
         ChoiceDef(CreatorBranch.Face, "Expresión", FaceMoods.LookId, "Cara de reposo", FaceMoodIds()),
@@ -243,13 +262,14 @@ public partial class GuildBootstrap
         };
 
     static CreatorControlDef ColorDef(CreatorBranch branch, string sub, string id, string label, Color[] colors,
-        int defaultValue = 0, CreatorSexFilter filter = CreatorSexFilter.Any, bool free = false) =>
+        int defaultValue = 0, CreatorSexFilter filter = CreatorSexFilter.Any, bool free = false, string hint = null) =>
         new CreatorControlDef
         {
             Branch = branch,
             SubBranch = sub,
             Id = id,
             Label = label,
+            Hint = hint,
             Kind = CreatorControlKind.Color,
             DefaultValue = defaultValue,
             Colors = colors,
@@ -738,7 +758,14 @@ public partial class GuildBootstrap
                 float swatch = Mathf.Round(CreatorSwatchSize * s);
                 float gap = Mathf.Round(CreatorSwatchGap * s);
 
+                GUILayout.BeginHorizontal();
                 GUILayout.Label(def.Label, UiTheme.WindowText);
+                if (index == 0 && count > 0 && def.Colors[0].a < 0.5f && !string.IsNullOrEmpty(def.Hint))
+                {
+                    GUILayout.FlexibleSpace();
+                    GUILayout.Label(def.Hint, UiTheme.WindowSmall);
+                }
+                GUILayout.EndHorizontal();
                 for (int rowStart = 0; rowStart < count; rowStart += CreatorSwatchRowLimit)
                 {
                     if (rowStart > 0) GUILayout.Space(gap);
@@ -771,7 +798,7 @@ public partial class GuildBootstrap
         }
     }
 
-    static void DrawColorSwatch(Rect r, Color color, bool selected)
+    void DrawColorSwatch(Rect r, Color color, bool selected)
     {
         Texture2D tex = CreatorWhiteTex();
         Color prev = GUI.color;
@@ -779,6 +806,14 @@ public partial class GuildBootstrap
         GUI.DrawTexture(r, tex);
         float border = selected ? CreatorSwatchBorder + 1f : 1f;
         var inner = new Rect(r.x + border, r.y + border, Mathf.Max(2f, r.width - border * 2f), Mathf.Max(2f, r.height - border * 2f));
+        if (color.a < 0.5f)
+        {
+            GUI.color = CreatorNoneSwatchColor;
+            GUI.DrawTexture(inner, tex);
+            GUI.color = prev;
+            GUI.Label(inner, "×", CreatorChoiceLabelStyle());
+            return;
+        }
         GUI.color = color;
         GUI.DrawTexture(inner, tex);
         GUI.color = prev;
