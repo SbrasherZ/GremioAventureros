@@ -32,3 +32,22 @@ El autor tiene Google AI Pro. Para ahorrar tokens de Claude, el código se deleg
   4. Al terminar: leer el final de su salida (su informe), revisar el diff, correr las suites.
 - **Fallos vistos**: "a tool required the command permission" = faltó `--settings` o pidió un comando fuera de la lista; "unexpected argument" = comillas dobles en el encargo; "backend returned an empty conversation id" = error pasajero del servicio, relanzar. En ninguno de esos casos toca archivos.
 - **Pruebas**: las corre la sesión principal con el comando de `CLAUDE.md` (sección Reglas técnicas) en segundo plano; no hace falta un subagente para eso.
+
+## Unity MCP: manejar el editor abierto (instalado el 2026-11-24)
+Paquete `com.coplaydev.unity-mcp` v10.3.0 (MIT, fijado a la etiqueta en `Packages/manifest.json`). Deja probar y tocar cosas **con el Unity del autor abierto**, sin cerrarlo como pide la corrida batch.
+- **Cómo se llama**: registrado en Claude Code solo para este proyecto (`claude mcp get UnityMCP`, alcance local), en modo **stdio** con `DISABLE_TELEMETRY=true` y `UNITY_MCP_DISABLE_TELEMETRY=true`. Una sesión nueva de Claude Code ve las herramientas `mcp__UnityMCP__*`. Una sesión abierta antes de instalarlo, `agy` o un subagente sin las herramientas usan `herramientas/unity_mcp_cli.py` (`uv run -q --with mcp python -I herramientas/unity_mcp_cli.py call <herramienta> '<json>'`; `tests '<json>'` lanza `run_tests` y espera el resultado). Unity tiene que estar abierto con el proyecto; el puente escucha en el puerto 6400.
+- **Probado y anda** (2026-11-24, Unity 6000.5.2f1):
+  - `read_console` lee errores y avisos, con la pila de llamadas si se pide (`include_stacktrace`).
+  - `run_tests` EditMode filtrado por fixture (`group_names: ["AdventurersGuild.Core.Tests.HairSpringTests"]`): 9 de 9 en 6 s. PlayMode (`group_names: ["ArenaBossGearTests"]`, `init_timeout: 120000`): 1 de 1 en 8 s. Es asíncrono: devuelve un `job_id` y se espera con `get_test_job` (`wait_timeout: 60`).
+  - `manage_material` crea un material, cambia color y propiedades (`set_material_color`, `set_material_shader_property`) y los lee (`get_material_info`). `manage_asset` borra.
+  - `manage_editor` play y stop; `manage_camera` `screenshot` con `capture_source: "game_view"` y `output_folder: "Logs/mcp"` guarda la captura en modo juego.
+  - `execute_code` corre C# cualquiera en el editor (Roslyn).
+- **No anda o tiene límites**:
+  - La captura de la vista de escena falla si no hay una ventana Scene abierta.
+  - `run_tests` PlayMode **apaga la recarga de dominio** mientras corre, para ir más rápido. Al terminar la restaura en memoria, pero puede dejar `ProjectSettings/EditorSettings.asset` cambiado en el disco (`m_EnterPlayModeOptions: 1`): no subirlo, volverlo con `git checkout`. Si antes se jugó en el editor, el caché estático de materiales de `HumanBody` guarda materiales ya destruidos, y sin recarga la prueba tira `MissingReferenceException`. Por eso, antes de PlayMode, recargar con `execute_code` `UnityEditor.EditorUtility.RequestScriptReload();` y esperar unos 25 s.
+  - Mueve el editor del autor: entrar a jugar o correr PlayMode le cambia lo que está mirando. Avisarle antes.
+- **Cuidados**:
+  - Al arrancar, el paquete reescribe por su cuenta los registros de los clientes y borra las variables que apagan la telemetría. Se apagó con la preferencia `MCPForUnity.AutoRegisterEnabled = false` y la telemetría de Unity con `TelemetryHelper.DisableTelemetry()`. Comprobar con `manage_editor` `telemetry_status`.
+  - En la ventana MCP for Unity: no tocar «Configure All Detected Clients» ni pasar a HTTP (en HTTP el servidor lo lanza Unity sin las variables y la telemetría vuelve).
+  - No apretar su botón «Install All»: agrega ProBuilder, Cinemachine, VFX Graph y glTFast, que se sacaron el 2026-11-24 porque el juego no los usa. Las DLL de Roslyn (`Assets/Plugins/Roslyn`) quedan, solo para el editor. VFX Graph está reservado para los efectos de hechizos (ver `DECISIONES.md`).
+  - Una sola cosa por vez contra el editor, igual que con el batch.

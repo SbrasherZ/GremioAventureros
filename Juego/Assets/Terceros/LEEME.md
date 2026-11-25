@@ -37,3 +37,8 @@ Mapas de Poly Haven a 1k que usan `soft_mat` (`armadura_peto_placas.py`) y `clot
 | 2026-11-22 | «Crepe Satin» (colormass, Rico Cilliers): ídem | https://polyhaven.com/a/crepe_satin | CC0 | `.../polyhaven/crepe_satin_*_1k.jpg` | Raso: telas Raras y Épicas |
 | 2026-11-22 | «Quatrefoil Jacquard Fabric» (colormass, Rico Cilliers): ídem | https://polyhaven.com/a/quatrefoil_jacquard_fabric | CC0 | `.../polyhaven/quatrefoil_jacquard_fabric_*_1k.jpg` | Brocado: tabardos Legendarios |
 | 2026-11-22 | «Floral Jacquard» (colormass, Rico Cilliers): ídem | https://polyhaven.com/a/floral_jacquard | CC0 | `.../polyhaven/floral_jacquard_*_1k.jpg` | Brocado oscuro: medias largas y pantimedias Raras o más (dibujo de encaje) |
+
+## Roslyn (Microsoft.CodeAnalysis), solo editor
+- Origen: lo instaló el botón «Install All» del paquete Unity MCP (`com.coplaydev.unity-mcp` v10.3.0) el 2026-11-24, con la aprobación del autor para dejarlo. Cinco DLL en `Juego/Assets/Plugins/Roslyn/` (Microsoft.CodeAnalysis, .CSharp, System.Collections.Immutable, System.Reflection.Metadata, System.Runtime.CompilerServices.Unsafe), unos 13 MB.
+- Licencia: MIT (Microsoft / .NET Foundation).
+- Uso: que `execute_code` del MCP compile C# moderno. Marcadas **solo para el editor**: no entran al juego.

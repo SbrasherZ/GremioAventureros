@@ -45,6 +45,7 @@ Meta: entrar uno mismo a una mazmorra, con clases jugables y arte propio.
 - [ ] Las 8 clases base jugables y las 16 vías
 - [ ] Estadísticas repartidas a mano, niveles y ascenso para el jugador
 - [ ] Estados alterados, bonos y elementos funcionando en combate
+- [ ] Efectos visuales de hechizos y golpes: usar **VFX Graph** (`com.unity.visualeffectgraph` 17.5.0, el de la misma versión de URP), aprobado por el autor el 2026-11-24 para cuando se llegue a esto; ver `DECISIONES.md` (Unity MCP) y `PROCESO_COORDINADOR.md`
 - [x] Generador de items extendido a todas las familias de armas
 - [ ] Generador de armaduras
 - [ ] Oficios básicos: herrero con planos, tasador, cocinero
