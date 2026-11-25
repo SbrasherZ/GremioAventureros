@@ -22,17 +22,17 @@ public static class GearText
     static readonly Color MythicVioletBlueTint = new Color(0.42f, 0.36f, 1f, 1f);
     static readonly Color MythicCyanTint = new Color(0.32f, 0.90f, 1f, 1f);
 
-    // Indexed by [GearSlot, Armour] in order: Cloth, Leather, Plate.
+    // Indexed by [GearSlot, Armour] in order: Cloth, Leather, Mail, Plate.
     static readonly string[,] ArmourBaseNames =
     {
-        { "Capucha", "Gorro de cuero", "Yelmo" },                 // Head
-        { "Túnica", "Jubón de cuero", "Peto" },                   // Chest
-        { "Guantes de tela", "Guantes de cuero", "Manoplas" },    // Hands
-        { "Pantalón de tela", "Calzas de cuero", "Musleras" },    // Legs
-        { "Zapatillas", "Botas de cuero", "Escarpes" },           // Feet
+        { "Capucha", "Gorro de cuero", "Almófar", "Yelmo" },                       // Head
+        { "Túnica", "Jubón de cuero", "Cota de malla", "Peto" },                   // Chest
+        { "Guantes de tela", "Guantes de cuero", "Mitones de malla", "Manoplas" }, // Hands
+        { "Pantalón de tela", "Calzas de cuero", "Calzas de malla", "Musleras" },  // Legs
+        { "Zapatillas", "Botas de cuero", "Botas de malla", "Escarpes" },          // Feet
     };
 
-    static readonly string[] WeightNames = { "Ligera", "Media", "Pesada" };
+    static readonly string[] WeightNames = { "Ligera", "Ligera", "Media", "Pesada" };
     static readonly string[] SlotNames = { "Cabeza", "Torso", "Manos", "Piernas", "Pies", "Medias", "Guantes" };
     static readonly string[] HandednessNames = { "Una mano", "Dos manos", "Mano secundaria" };
 
@@ -62,7 +62,7 @@ public static class GearText
                 int slot = Mathf.Clamp((int)item.Slot, 0, ArmourBaseNames.GetLength(0) - 1);
                 int weight = Mathf.Clamp((int)item.Weight, 0, ArmourBaseNames.GetLength(1) - 1);
                 string baseName = ArmourBaseNames[slot, weight];
-                if (item.Weight == Armour.Plate)
+                if (item.Weight >= Armour.Mail)
                     return $"{baseName} de {DisplayText.MetalOf(item.Rarity).ToLowerInvariant()}";
                 return $"{baseName} ({DisplayText.Of(item.Rarity)})";
             }

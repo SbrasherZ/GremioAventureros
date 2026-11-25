@@ -180,7 +180,14 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(Armour.Plate, knight.Armour);
             Assert.AreEqual(CombatTuning.ArmourWeight[(int)Armour.Plate] + WeaponProfile.Of(knight.Main).Weight + WeaponProfile.Of(knight.Off).Weight, knight.Weight, 1e-4);
             Assert.AreEqual(WeightClass.Heavy, knight.WeightClass);
-            Assert.AreEqual(WeightClass.Medium, new Loadout(Sword, Dagger).WeightClass);
+            Assert.AreEqual(Armour.Leather, new Loadout(Sword, Dagger).Armour);
+            Assert.AreEqual(WeightClass.Light, new Loadout(Sword, Dagger).WeightClass, "leather is light armour");
+            Assert.AreEqual(WeightClass.Medium, new Loadout(Sword, null, Armour.Mail).WeightClass, "mail without plates is medium");
+            var warrior = new Loadout(Greatsword);
+            Assert.AreEqual(Armour.Mail, warrior.Armour, "a two-handed blade wears mail");
+            Assert.AreEqual(WeightClass.Medium, warrior.WeightClass);
+            for (int a = 1; a < CombatTuning.ArmourWeight.Length; a++)
+                Assert.Greater(CombatTuning.ArmourWeight[a], CombatTuning.ArmourWeight[a - 1], "Armour runs lightest to heaviest");
             var wand = new Loadout(Find(WeaponFamily.Wand, w => true));
             Assert.AreEqual(Armour.Cloth, wand.Armour);
             Assert.AreEqual(WeightClass.Light, wand.WeightClass);
@@ -526,14 +533,14 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void AHeavierLoadoutStepsShorterSlowerAndDearer()
         {
-            var heavy = new Loadout(Greatsword);
+            var heavy = new Loadout(Greatsword, null, Armour.Plate);
             var light = new Loadout(Dagger);
             Assert.AreEqual(WeightClass.Heavy, heavy.WeightClass);
             Assert.AreEqual(WeightClass.Light, light.WeightClass);
             Assert.Less(CombatRules.DodgeDistance(heavy), CombatRules.DodgeDistance(light));
             Assert.Greater(CombatRules.DodgeTime(heavy), CombatRules.DodgeTime(light));
             Assert.Greater(CombatRules.DodgeVigor(heavy), CombatRules.DodgeVigor(light));
-            Assert.AreEqual(CombatTuning.DodgeDistance, CombatRules.DodgeDistance(new Loadout(Sword, Dagger)), 1e-4, "medium is the reference step");
+            Assert.AreEqual(CombatTuning.DodgeDistance, CombatRules.DodgeDistance(new Loadout(Sword, null, Armour.Mail)), 1e-4, "medium is the reference step");
         }
 
         [Test]

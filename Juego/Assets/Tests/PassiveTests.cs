@@ -988,7 +988,7 @@ namespace AdventurersGuild.Core.Tests
             var shield = WeaponGenerator.Generate(WeaponFamily.Shield, 7919, null, Rarity.Common);
 
             var lightNoShield = new Loadout(dagger, null, Armour.Cloth);
-            var mediumNoShield = new Loadout(sword, null, Armour.Leather);
+            var mediumNoShield = new Loadout(sword, null, Armour.Mail);
             var shieldNotHeavy = new Loadout(sword, shield, Armour.Cloth);
             var heavyNoShield = new Loadout(mace, null, Armour.Plate);
             var heavyWithShield = new Loadout(sword, shield, Armour.Plate);
@@ -1332,7 +1332,7 @@ namespace AdventurersGuild.Core.Tests
 
             var light = new Loadout(dagger, null, Armour.Cloth);
             Loadout found = null; // the weights of the gear decide the class: look for a combination that is Medium instead of assuming one
-            foreach (var armour in new[] { Armour.Cloth, Armour.Leather, Armour.Plate })
+            foreach (var armour in new[] { Armour.Cloth, Armour.Leather, Armour.Mail, Armour.Plate })
                 foreach (var family in new[] { WeaponFamily.Sword, WeaponFamily.Axe, WeaponFamily.Mace })
                 {
                     var candidate = new Loadout(WeaponGenerator.Generate(family, 7919, null, Rarity.Common), null, armour);

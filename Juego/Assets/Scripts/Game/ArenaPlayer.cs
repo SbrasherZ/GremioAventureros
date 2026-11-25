@@ -1750,6 +1750,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     }
 
     public float RunFactor => CombatRules.RunFactor(CombatRules.PlayerKg(Loadout), StatRules.RunDexterity(Stats), Passives.RunLossFactor);
+    public float GearSpeed => CombatRules.GearSpeed(Loadout.Weight);
 
     // Flat distance to the nearest living party companion, or PositiveInfinity when alone.
     float NearestAllyDistance()
@@ -2021,7 +2022,7 @@ public sealed class ArenaPlayer : MonoBehaviour
                     to.y = 0;
                     momentum = Mathf.Max(momentum, Passives.MomentumFactor(true, to.magnitude, Vector3.Angle(dir, to), Vector3.Angle(e.Facing, -to)));
                 }
-            var velocity = dir * Speed * factor * (Sprinting ? RunFactor * momentum : 1) * (Sneaking ? SenseTuning.SneakSpeedFactor : 1f) * Statuses.SpeedFactor * Sheet.MoveSpeedFactor * Passives.SpeedFactor(Health, MaxHealth) * Passives.IronHabitMove(Loadout.WeightClass == WeightClass.Heavy) * water;
+            var velocity = dir * Speed * GearSpeed * factor * (Sprinting ? RunFactor * momentum : 1) * (Sneaking ? SenseTuning.SneakSpeedFactor : 1f) * Statuses.SpeedFactor * Sheet.MoveSpeedFactor * Passives.SpeedFactor(Health, MaxHealth) * Passives.IronHabitMove(Loadout.WeightClass == WeightClass.Heavy) * water;
             if (WalkToggled && !Sprinting) velocity = Vector3.ClampMagnitude(velocity, GaitTuning.WalkSpeed); // slowing effects still slow it
             if (Body) Body.Figure.Pace = Sprinting ? Gait.Run : WalkToggled ? Gait.Walk : Gait.Trot;
             if (cave) body.Move(velocity * dt);

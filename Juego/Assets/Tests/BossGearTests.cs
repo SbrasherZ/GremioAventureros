@@ -286,7 +286,7 @@ namespace AdventurersGuild.Core.Tests
             gear.Backpack[17] = GearItem.OfGarment(GearSlot.Legs, style: 3, seed: 602);
             gear.Backpack[BossGear.BackpackSize - 1] = GearItem.OfWeapon(WeaponGenerator.Generate(WeaponFamily.Wand, 55, null, Rarity.Common));
 
-            Assert.AreEqual(45, SaveFormat.Version); // 45: civil accessories (stockings, gloves)
+            Assert.AreEqual(46, SaveFormat.Version); // 46: mail armour between leather and plate
             var json = SaveFormat.Write(SaveFormat.Capture(g));
             var restored = SaveFormat.Restore(SaveFormat.Read(json));
             var loaded = restored.PlayerGear;
@@ -354,6 +354,24 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(GearTuning.StackMax - 40, gear.Backpack[BossGear.BackpackSize - 1].Count);
             Assert.IsTrue(gear.RemoveResource(BossGear.BackpackSize - 1, GearTuning.StackMax - 40));
             Assert.IsNull(gear.Backpack[BossGear.BackpackSize - 1]);
+        }
+
+        // Version 46 put Mail between Leather and Plate: a version 45 save's Plate (2 then) still loads as Plate.
+        [Test]
+        public void OldPlateLoadsAsPlateAfterMail()
+        {
+            var g = new Guild();
+            g.PlayerGear.Backpack[0] = GearItem.OfArmour(GearSlot.Chest, Armour.Plate, Rarity.Common, 1);
+            g.PlayerGear.Backpack[1] = GearItem.OfArmour(GearSlot.Head, Armour.Leather, Rarity.Common, 2);
+            var data = SaveFormat.Capture(g);
+            data.Version = 45;
+            data.PlayerGear.Backpack[0].Weight = (Armour)2;
+            var loaded = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(data))).PlayerGear;
+            Assert.AreEqual(Armour.Plate, loaded.Backpack[0].Weight);
+            Assert.AreEqual(Armour.Leather, loaded.Backpack[1].Weight);
+            var mail = new Guild();
+            mail.PlayerGear.Backpack[0] = GearItem.OfArmour(GearSlot.Chest, Armour.Mail, Rarity.Common, 3);
+            Assert.AreEqual(Armour.Mail, SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(mail)))).PlayerGear.Backpack[0].Weight);
         }
 
         [Test]

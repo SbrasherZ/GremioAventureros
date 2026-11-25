@@ -267,7 +267,9 @@ namespace AdventurersGuild.Core.Tests
             var light = new Loadout(Find(WeaponFamily.Sword, WeaponType.Sword), Find(WeaponFamily.Dagger, WeaponType.Dagger));
             var cloth = new Loadout(Find(WeaponFamily.Staff, WeaponType.Staff));
             var great = new Loadout(Find(WeaponFamily.Sword, WeaponType.Greatsword));
-            float Run(Loadout l, StatBlock b) => CombatRules.RunFactor(CombatRules.PlayerKg(l), StatRules.RunDexterity(b));
+            var greatPlate = new Loadout(great.Main, null, Armour.Plate);
+            var greatLeather = new Loadout(great.Main, null, Armour.Leather);
+            float Run(Loadout l, StatBlock b) => CombatRules.GearSpeed(l.Weight) * CombatRules.RunFactor(CombatRules.PlayerKg(l), StatRules.RunDexterity(b));
             const float Walk = 4.4f; // ArenaPlayer.Speed
             var mage = new StatBlock(1); // Dexterity 1, the rest anywhere
             var sorcerer10 = StatRules.Suggested(AdventurerClass.Sorcerer, 10);
@@ -275,17 +277,26 @@ namespace AdventurersGuild.Core.Tests
             var thief60 = StatRules.Suggested(AdventurerClass.Thief, 60);
             var knight10 = StatRules.Suggested(AdventurerClass.Knight, 10);
             var warrior10 = StatRules.Suggested(AdventurerClass.Warrior, 10);
-            TestContext.WriteLine("build | DES | kg | m/s");
+            TestContext.WriteLine("build | DES | gear kg | class | trot m/s | run m/s");
             foreach (var (name, l, b) in new[] { ("mage DES 1, cloth", cloth, mage), ("Sorcerer 10, cloth", cloth, sorcerer10), ("Thief 10, leather", light, thief10),
-                ("Thief 60, leather", light, thief60), ("Knight 10, plate", plate, knight10), ("Warrior 10, plate greatsword", great, warrior10) })
-                TestContext.WriteLine($"{name} | {b[Stat.Dexterity]} | {CombatRules.PlayerKg(l):0.0} | {Walk * Run(l, b):0.00}");
+                ("Thief 60, leather", light, thief60), ("Knight 10, plate", plate, knight10), ("Warrior 10, leather greatsword", greatLeather, warrior10),
+                ("Warrior 10, mail greatsword", great, warrior10), ("Warrior 10, plate greatsword", greatPlate, warrior10) })
+                TestContext.WriteLine($"{name} | {b[Stat.Dexterity]} | {l.Weight:0.0} | {l.WeightClass} | {Walk * CombatRules.GearSpeed(l.Weight):0.00} | {Walk * Run(l, b):0.00}");
+
+            // The same warrior, the same Dexterity: each heavier armour trots and runs slower.
+            Assert.Greater(CombatRules.GearSpeed(greatLeather.Weight), CombatRules.GearSpeed(great.Weight));
+            Assert.Greater(CombatRules.GearSpeed(great.Weight), CombatRules.GearSpeed(greatPlate.Weight));
+            Assert.Greater(Run(greatLeather, warrior10), Run(great, warrior10));
+            Assert.Greater(Run(great, warrior10), Run(greatPlate, warrior10));
+            // The real reference: a 21.6 kg load makes a soldier's sprint about 32 % slower (CombatTuning.TrotLossPerKg).
+            Assert.That(CombatRules.GearSpeed(21.6f) * CombatRules.RunFactor(CombatTuning.PlayerBodyKg + 21.6f) / CombatTuning.RunFactorAtBody, Is.InRange(0.66f, 0.70f));
 
             Assert.Less(Run(cloth, mage), Run(light, thief10), "a scrawny mage runs slower than a level 10 thief");
-            Assert.That(Walk * Run(cloth, mage), Is.InRange(6.2f, 6.8f));
-            Assert.That(Walk * Run(light, thief10), Is.InRange(7.7f, 8.3f));
+            Assert.That(Walk * Run(cloth, mage), Is.InRange(5.8f, 6.6f));
+            Assert.That(Walk * Run(light, thief10), Is.InRange(7f, 8f));
             foreach (var lightBuild in new[] { (cloth, sorcerer10), (light, thief10) })
                 Assert.Less(Run(plate, knight10), Run(lightBuild.Item1, lightBuild.Item2), "plate never out-runs a light build of the same level");
-            Assert.GreaterOrEqual(Run(plate, knight10), 1.3f, "plate still runs well over walking");
+            Assert.Greater(CombatRules.RunFactor(CombatRules.PlayerKg(plate), StatRules.RunDexterity(knight10)), 1.05f, "plate still runs over its own trot");
             Assert.Greater(Run(light, thief60), Run(light, thief10), "more Dexterity, faster still");
             Assert.LessOrEqual(StatRules.RunDexterity(thief60), StatTuning.RunDexMax);
             Assert.Greater(CombatRules.RunFactor(CombatRules.PlayerKg(light)), CombatRules.RunFactor(CombatRules.PlayerKg(plate)), "weight still counts");

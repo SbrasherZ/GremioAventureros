@@ -163,6 +163,9 @@ public sealed partial class ArenaBootstrap
             atkSources.Add(FormatPctSource(summary.QuiverFactor - 1f, DisplayText.Of(PassiveId.LightQuiver)));
 
         var moveSources = new List<string>();
+        float gearSpeed = CombatRules.GearSpeed(l.Weight);
+        if (gearSpeed < 1f)
+            moveSources.Add($"−{(1f - gearSpeed) * 100f:0.#} % por {l.Weight:0.#} kg de equipo");
         AddSheetSources(moveSources, sheet, HiddenStat.MoveSpeed);
         if (summary.IronHabitMoveFactor > 1f)
             moveSources.Add(FormatPctSource(summary.IronHabitMoveFactor - 1f, DisplayText.Of(PassiveId.IronHabit)));

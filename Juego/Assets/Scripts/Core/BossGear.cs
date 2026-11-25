@@ -328,7 +328,7 @@ namespace AdventurersGuild.Core
         public Loadout ToLoadout()
         {
             if (MainHand?.Weapon == null) return null;
-            var count = new int[3];
+            var count = new int[CombatTuning.ArmourWeight.Length];
             int tierSum = 0, worn = 0;
             foreach (var piece in Armour)
             {

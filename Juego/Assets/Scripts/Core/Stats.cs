@@ -238,11 +238,12 @@ namespace AdventurersGuild.Core
         public const float Cap = 0.9f;        // maximum armour damage reduction (90 %)
         public const int MaxTier = 6;         // tiers 0..6: bronze, iron, steel, mithril, orichalcum, lunar, adamantite
 
-        // Complete set defence at tier 0 (bronze), in Armour enum order: Cloth, Leather, Plate.
+        // Complete set defence at tier 0 (bronze), in Armour enum order: Cloth, Leather, Mail, Plate.
         public static readonly (float physical, float magical)[] SetBase =
         {
             (20f, 20f), // Cloth (light)
-            (36f, 14f), // Leather (medium)
+            (36f, 14f), // Leather (light)
+            (46f, 11f), // Mail (medium)
             (56f, 8f),  // Plate (heavy)
         };
     }

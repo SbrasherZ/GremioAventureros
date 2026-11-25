@@ -178,7 +178,7 @@ namespace AdventurersGuild.Core.Tests
             g.Adventurers.Add(ana);
 
             var data = SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g)));
-            Assert.AreEqual(45, SaveFormat.Version); // 45: civil accessories (stockings, gloves)
+            Assert.AreEqual(46, SaveFormat.Version); // 46: mail armour between leather and plate
             Assert.AreEqual(SaveFormat.Version, data.Version);
             var loaded = SaveFormat.Restore(data);
 

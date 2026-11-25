@@ -20,8 +20,9 @@ namespace AdventurersGuild.Core
     // How heavy a fighter's gear is, as the player sees it (DISENO.md, "Peso y forcejeo"); the number stays inside.
     public enum WeightClass { Light, Medium, Heavy }
 
-    // Body armour. The arena has no armour items yet: each loadout's is derived from how it holds its weapons (Loadout).
-    public enum Armour { Cloth, Leather, Plate }
+    // Body armour, lightest first: Cloth, Leather, Mail (medium), Plate (plates over mail, heavy). A loadout without worn
+    // pieces derives its armour from how it holds its weapons (Loadout).
+    public enum Armour { Cloth, Leather, Mail, Plate }
 
     // How a shove came out (CombatRules.Shove): the target held (a shove then sends its attacker back), staggered, was pushed
     // back, or was launched (thrown through the air, or slammed into the floor, and knocked down: CombatRules.KnockOf).
@@ -87,11 +88,16 @@ namespace AdventurersGuild.Core
         public static readonly float[] DodgeDistanceFactor = { 1.1f, 1f, 0.75f };
         public static readonly float[] DodgeTimeFactor = { 0.9f, 1f, 1.2f };
         public static readonly float[] DodgeVigorFactor = { 0.85f, 1f, 1.4f };
-        // Sprint (Shift held): walking speed × the run factor, by the whole weight (body and gear) in kg: RunFactorAtBody with no
+        // Gear slows every pace but the walk: the trot loses TrotLossPerKg per kg of gear (CombatRules.GearSpeed, never under
+        // GearSpeedMin), and the sprint on top of it loses RunLossPerKg of its factor per kg. Real soldiers with a 21.6 kg load
+        // sprint 30 m about 32 % slower (DTIC); the two together give that at 21.6 kg, about 1.5 % a kg, the trot a third of it.
+        // Plate costs more than its weight (Askew et al. 2012: running in armour ~1.9x the energy), which is why it is the heaviest.
+        public const float TrotLossPerKg = 0.006f, GearSpeedMin = 0.7f;
+        // Sprint (Shift held): trotting speed × the run factor, by the whole weight (body and gear) in kg: RunFactorAtBody with no
         // gear, RunLossPerKg less per kg of gear, within RunFactorMin..RunFactorMax; then × the run's Dexterity factor
-        // (StatRules.RunDexterity), which decides most of it: a cloth mage of Dexterity 1 ~6.5 m/s, plate ~6, a nimble thief ~8.
+        // (StatRules.RunDexterity). StatTests.RunningSpeedFallsWithWeightAndRisesWithDexterity prints the m/s of each build.
         // It spends SprintVigorPerSecond while running (a quick step costs DodgeVigor at once) and vigor does not come back meanwhile.
-        public const float RunFactorAtBody = 1.76f, RunLossPerKg = 0.006f, RunFactorMin = 1.1f, RunFactorMax = 1.8f;
+        public const float RunFactorAtBody = 1.76f, RunLossPerKg = 0.018f, RunFactorMin = 1.1f, RunFactorMax = 1.8f;
         public const float SprintVigorPerSecond = 6;
 
         // ---- Parry: only against heavy blows ----
@@ -108,8 +114,10 @@ namespace AdventurersGuild.Core
         {
             2f, 2.5f, 1.5f, 1f, 3f, 3f, 2.5f, 1f, 1.5f, 1.5f, 0.5f, 1f, 1f, 4f, 1.5f, 3f, 1f, 0.5f,
         };
-        public static readonly float[] ArmourWeight = { 2, 6, 20 }; // kg, Armour order
-        public const float MediumFrom = 8, HeavyFrom = 22;          // kg of gear (armour and all held) from which a loadout is Medium, Heavy
+        // kg of a full set, Armour order, near the real ones: robes or a dress under 1 kg, leather ~5, a riveted mail hauberk with
+        // its padding ~12 (14-18 with a heavy gambeson), a plate harness over mail ~20 (15-25 by period).
+        public static readonly float[] ArmourWeight = { 1, 5, 12, 20 };
+        public const float MediumFrom = 10, HeavyFrom = 20;         // kg of gear (armour and all held) from which a loadout is Medium, Heavy
         public const float ArmouredWeightFactor = 1.4f;             // an armoured enemy
         public const float PlayerBodyKg = 75;                       // the player's body, without gear
         // Enemies count as an average adventurer; the player's Strength and Constitution come from the stats (StatRules.Push, Poise).
@@ -282,7 +290,7 @@ namespace AdventurersGuild.Core
         public readonly Armour Armour;
         public readonly int ArmourTier;
 
-        // armour null: a shield or a two-handed blade wears plate, a caster cloth, the rest leather.
+        // armour null: a shield wears plate, a two-handed blade mail, a caster cloth, the rest leather.
         public Loadout(Weapon main, Weapon off = null, Armour? armour = null, int armourTier = 0)
         {
             if (main == null) throw new ArgumentNullException(nameof(main));
@@ -291,7 +299,7 @@ namespace AdventurersGuild.Core
             Off = off;
             MainProfile = WeaponProfile.Of(main);
             OffProfile = off == null ? (WeaponProfile?)null : WeaponProfile.Of(off);
-            Armour = armour ?? (HasShield || IsTwoHanded ? Armour.Plate : IsMagic ? Armour.Cloth : Armour.Leather);
+            Armour = armour ?? (HasShield ? Armour.Plate : IsTwoHanded ? Armour.Mail : IsMagic ? Armour.Cloth : Armour.Leather);
             ArmourTier = Math.Clamp(armourTier, 0, DefenceTuning.MaxTier);
         }
 
@@ -624,7 +632,10 @@ namespace AdventurersGuild.Core
         }
         public static float DodgeVigor(Loadout l) => CombatTuning.DodgeVigor * CombatTuning.DodgeVigorFactor[(int)l.WeightClass];
 
-        // Running speed over walking speed, by the whole weight in kg (PlayerKg) and the run's Dexterity factor (StatRules.RunDexterity).
+        // Trotting speed over the unburdened one, by the kg of gear (Loadout.Weight): whatever the Dexterity, plate trots slower.
+        public static float GearSpeed(float gearKg) => Math.Max(CombatTuning.GearSpeedMin, 1 - CombatTuning.TrotLossPerKg * Math.Max(0, gearKg));
+
+        // Running speed over trotting speed, by the whole weight in kg (PlayerKg) and the run's Dexterity factor (StatRules.RunDexterity).
         // lossFactor: × the weight's effect (Mula de Carga: PassiveCombat.RunLossFactor).
         public static float RunFactor(float totalKg, float agility = 1, float lossFactor = 1) =>
             Math.Clamp(CombatTuning.RunFactorAtBody - CombatTuning.RunLossPerKg * (totalKg - CombatTuning.PlayerBodyKg) * lossFactor, CombatTuning.RunFactorMin, CombatTuning.RunFactorMax) * agility;

@@ -678,8 +678,9 @@ namespace AdventurersGuild.Core
             float runFactor = CombatRules.RunFactor(kg, StatRules.RunDexterity(stats), runLoss);
             float sheetMoveSpeed = sheet?.MoveSpeedFactor ?? 1f;
             float ironHabitMove = passives?.IronHabitMove(heavy) ?? 1f;
-            float walkSpeed = baseWalkSpeed * sheetMoveSpeed * ironHabitMove;
-            float runSpeed = baseWalkSpeed * runFactor * sheetMoveSpeed * ironHabitMove;
+            float gearSpeed = CombatRules.GearSpeed(loadout.Weight);
+            float walkSpeed = baseWalkSpeed * gearSpeed * sheetMoveSpeed * ironHabitMove;
+            float runSpeed = baseWalkSpeed * gearSpeed * runFactor * sheetMoveSpeed * ironHabitMove;
 
             float lightDodge = loadout.WeightClass == WeightClass.Light ? (passives?.LightDodgeBonus ?? 0f) : 0f;
             float reachBonus = passives?.DodgeReachBonus ?? 0f;

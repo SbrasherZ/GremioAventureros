@@ -367,7 +367,8 @@ namespace AdventurersGuild.Core
         // 44: Expresividad (SaveData.PlayerIdleStance, PlayerSitStyle); older saves get Normal and the sex's first sit.
         // 45: civil accessories (Stockings and Gloves slots after the five clothing slots: GearData.Civil has 7 entries,
         //     GearItemData.Tint..BowTint, GearData.StockingSides); older saves load none and both legs.
-        public const int Version = 45;
+        // 46: Mail armour between Leather and Plate (Armour enum); an older save's Plate pieces (2) move to Plate's new place.
+        public const int Version = 46;
         static readonly CellRect OldReception = new CellRect(-6, -4, 6, 4);
         static readonly CellRect OldClassRoom = new CellRect(-14, -4, -6, 4);
         static readonly CellRect OldBossOffice = new CellRect(6, -4, 13, 2);
@@ -544,6 +545,13 @@ namespace AdventurersGuild.Core
             if (data.Version < 43 && data.PlayerFemale && data.PlayerLook != null) // the "Busto" bar's new scale: the same bust
                 foreach (var entry in data.PlayerLook)
                     if (entry != null && entry.Id == "chest") entry.Value = BustBar.FromOldBar(entry.Value);
+            if (data.Version < 46 && data.PlayerGear != null)
+            {
+                var g = data.PlayerGear;
+                foreach (var list in new[] { g.Backpack, g.Armour, g.Civil, new List<GearItemData> { g.MainHand, g.OffHand } })
+                    foreach (var item in list ?? new List<GearItemData>())
+                        if (item != null && item.Kind == GearKind.Armour && (int)item.Weight == 2) item.Weight = Armour.Plate;
+            }
             if (data.Version < 44)
             {
                 data.PlayerIdleStance = IdleStances.Normal;

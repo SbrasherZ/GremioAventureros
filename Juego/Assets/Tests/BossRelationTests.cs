@@ -268,7 +268,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void SaveRoundTripKeepsBossRelationAndVersion41LoadsZero()
         {
-            Assert.AreEqual(45, SaveFormat.Version); // 45: civil accessories (stockings, gloves)
+            Assert.AreEqual(46, SaveFormat.Version); // 46: mail armour between leather and plate
 
             var g = new Guild();
             g.Adventurers.Add(new Adventurer("Ana") { BossRelation = -65 });
