@@ -869,6 +869,63 @@ public class StockingTests
         }
     }
 
+    const float HairShotLift = 0.08f; // camera height above the head bone for the hair check (m)
+    const float HairShotDist = 0.7f; // hair check camera distance in front of the head (m)
+    const float HairShotFov = 30f; // hair check field of view (deg)
+    const int HairShotSize = 256; // hair check render size (px)
+    const int MinHairPixels = 500; // pixels that must change when the hair is hidden
+    const string HairCheckStyle = "lacio_cintura"; // long straight hair
+
+    // Hair has no UV5: the shader read its missing w as 1 (band ring) and clipped all of it. It must draw with and without stockings.
+    [UnityTest]
+    public IEnumerator HairIsNotTakenForABandRing()
+    {
+        var cleanup = new List<Object>();
+        var problems = new List<string>();
+        try
+        {
+            BuildStageAndLights(cleanup);
+            var holder = new GameObject("StockingHairWoman");
+            holder.transform.position = Stage;
+            holder.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            cleanup.Add(holder);
+            var body = HumanBody.Create(holder.transform, true);
+            body.Apply(new CharacterLook { Female = true }, HumanBody.BaseSkinTone, DefaultHairColor, DefaultEyeColor);
+            body.SetHair(HairCheckStyle);
+            yield return null;
+            yield return null;
+            Assert.IsNotNull(body.HairRenderer, "the body has no hair to check");
+            var head = body.Bone("Head");
+            Vector3 forward = Vector3.ProjectOnPlane(body.Bone("LeftToes").position - body.Bone("LeftFoot").position, Vector3.up).normalized;
+            Vector3 at = head.position + Vector3.up * HairShotLift;
+            Vector3 from = at + forward * HairShotDist;
+            foreach (var look in new[] { StockingLook.None, StockingCatalog.All[0].Look, StockingCatalog.All[5].Look })
+            {
+                body.SetStocking(look);
+                body.HairRenderer.enabled = true;
+                yield return null;
+                var withHair = HumanBodyGalleryTests.Shot("medias_pelo_con", from, at, HairShotFov, HairShotSize, HairShotSize, problems);
+                body.HairRenderer.enabled = false;
+                yield return null;
+                var without = HumanBodyGalleryTests.Shot("medias_pelo_sin", from, at, HairShotFov, HairShotSize, HairShotSize, problems);
+                body.HairRenderer.enabled = true;
+                var a = withHair.GetPixels32();
+                var b = without.GetPixels32();
+                int changed = 0;
+                for (int i = 0; i < a.Length; i++)
+                    if (Mathf.Abs(a[i].r - b[i].r) + Mathf.Abs(a[i].g - b[i].g) + Mathf.Abs(a[i].b - b[i].b) > 30) changed++;
+                Object.Destroy(withHair);
+                Object.Destroy(without);
+                if (changed < MinHairPixels) problems.Add($"stocking on = {look.Color.a > 0.5f}: hair changed only {changed} pixels");
+            }
+            Assert.IsEmpty(problems, string.Join("\n", problems));
+        }
+        finally
+        {
+            CleanupObjects(cleanup);
+        }
+    }
+
     static Material FindBodySkinMaterial(HumanBody body)
     {
         foreach (var mat in body.SkinRenderer.sharedMaterials)

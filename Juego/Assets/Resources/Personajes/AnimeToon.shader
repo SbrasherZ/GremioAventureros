@@ -4,6 +4,7 @@ Shader "Gremio/AnimeToon"
     {
         [MainTexture] _BaseMap ("Base Map", 2D) = "white" {}
         [MainColor] _Tint ("Tint", Color) = (1, 1, 1, 1)
+        _TintRight ("Tint On The Right Side (eyes; alpha 0 = Tint)", Color) = (0, 0, 0, 0)
         _ShadeThreshold ("Shade Threshold", Range(-1, 1)) = 0.0
         _ShadeSoftness ("Shade Softness", Range(0.001, 0.5)) = 0.06
         _ShadeColor ("Shade Color", Color) = (0.76, 0.72, 0.74, 1)
@@ -117,6 +118,7 @@ Shader "Gremio/AnimeToon"
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
             half4 _Tint;
+            half4 _TintRight;
             half _ShadeThreshold;
             half _ShadeSoftness;
             half4 _ShadeColor;
@@ -248,8 +250,6 @@ Shader "Gremio/AnimeToon"
         #define STOCKING_SHEEN_STRENGTH 0.18h // nylon sheen additive highlight strength on stocking pixels
         #define STOCKING_GARTER_SIDE_ANGLE 1.4 // outer garter strap angle from the front of the leg (rad, ~80 deg)
         #define STOCKING_WELT_OPACITY 0.9h // reinforced top or tights panty: denser knit
-        #define STOCKING_NET_STRETCH_THIN 0.4 // share of fishnet thread width lost at full joint stretch
-        #define STOCKING_NET_EDGE 0.6h // fishnet holes close up toward the silhouette edge by this much
         #define STOCKING_PI 3.14159265
         #define STOCKING_ONE_LEG_CUT 0.93 // one-leg tights: the bare leg keeps the panty above this leg position
         #define STOCKING_RIP_CELL_U 0.06 // ripped: one possible hole per 6 x 8 cm cell of leg surface (m)
@@ -299,6 +299,8 @@ Shader "Gremio/AnimeToon"
         #define STOCKING_PATTERN_ARGYLE 11
         #define STOCKING_PATTERN_STIRRUP 12
         #define STOCKING_PATTERN_BANDAGE 13
+        #define STOCKING_NET_STRETCH_THIN 0.4 // share of fishnet thread width lost at full joint stretch
+        #define STOCKING_NET_EDGE 0.6h // fishnet holes close up toward the silhouette edge by this much
         #define STOCKING_NET_FADE_FROM 0.2 // fishnet cells per pixel where the net starts fading to its average
         #define STOCKING_NET_FADE_SPAN 0.3 // ...and the span over which it fully becomes the average (no shimmer far away)
 
@@ -422,8 +424,6 @@ Shader "Gremio/AnimeToon"
             return (x > 0.0 ? _StockingColorR.a : _StockingColor.a) > 0.5h;
         }
 
-        // Band dent and flesh roll above the band; shared by all four passes so silhouette, outline and shadow agree.
-        float3 ApplyStockingDisplace(float3 positionOS, float3 normalOS, float4 paint, float3 bindPos)
         // Whether the leg at mesh x shows its band ring (bandages have none).
         bool StockingRingOn(float x)
         {
@@ -530,6 +530,8 @@ Shader "Gremio/AnimeToon"
             return float2(colour, stripe);
         }
 
+        // Band dent and flesh roll above the band; shared by all four passes so silhouette, outline and shadow agree.
+        float3 ApplyStockingDisplace(float3 positionOS, float3 normalOS, float4 paint, float3 bindPos)
         {
             if ((int)round(paint.x) == 3 && !StockingRingOn(bindPos.x))
                 return positionOS;
@@ -664,7 +666,7 @@ Shader "Gremio/AnimeToon"
                 output.paintZone = input.paint.x;
                 output.shineMask = _ShineMask > 0.5h ? input.color.r : 1.0h;
                 output.bindPos = input.bindPos;
-                output.stretch = input.stretch;
+                output.stretch = float4(input.stretch.xyz, _SkinPart > 0.5h ? input.stretch.w : 0.0); // meshes without UV5 (hair) read w = 1: only skin has band rings
                 return output;
             }
 
@@ -723,6 +725,8 @@ Shader "Gremio/AnimeToon"
 
                 half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
                 half4 albedo = tex * _Tint;
+                if (_TintRight.a > 0.5h && input.bindPos.x > 0.0) // odd eyes: mesh space, Right bones sit at +x (HumanBody)
+                    albedo.rgb = tex.rgb * _TintRight.rgb;
                 if (_Cutoff > 0.001h)
                     clip(albedo.a - _Cutoff);
                 if (_HairToneOn > 0.5h) // two-colour hair: paint.yz = (along the strand 0 root..1 tip, strand mask) from HumanBody
@@ -781,13 +785,13 @@ Shader "Gremio/AnimeToon"
                 float stripeZA = max(fwidth(input.paintT.z), 1e-5);
                 float stockingRadius = StockingLegRadius(input.bindPos, input.paintT.z);
                 float fwidthU = fwidth(stockingUV.x);
+                float2 stockingUVAA = max(fwidth(stockingUV), 1e-5);
+                float stockingFootF = dot(input.bindPos, _StockingForward.xyz);
+                float stockingFootFA = max(fwidth(stockingFootF), 1e-5);
                 float2 stockingDX = ddx(stockingUV); // explicit gradients for the High relief sampled inside branches
                 float2 stockingDY = ddy(stockingUV);
                 int stockingZone = (int)round(input.paintZone);
                 bool tightsTorso = _StockingWaist.x > 0.0 && stockingZone == 1 && input.paintT.x < _StockingWaist.x;
-                float2 stockingUVAA = max(fwidth(stockingUV), 1e-5);
-                float stockingFootF = dot(input.bindPos, _StockingForward.xyz);
-                float stockingFootFA = max(fwidth(stockingFootF), 1e-5);
                 bool sideOn = StockingSideOn(input.bindPos.x);
                 if (isRing && !StockingRingOn(input.bindPos.x))
                     clip(-1.0); // band ring (and bow) of the bare or bandaged leg
@@ -876,10 +880,6 @@ Shader "Gremio/AnimeToon"
                             }
                             knitColor = lerp(knitColor, ss.color2.rgb, saturate(stripe));
                         }
-                        stockingOpacity = saturate(op);
-                        albedo.rgb = lerp(albedo.rgb, knitColor, stockingOpacity);
-                    }
-                }
                         if (pattern >= STOCKING_PATTERN_RIPPED && !tightsTorso)
                         {
                             float r = max(stockingRadius, STOCKING_MIN_RADIUS);
@@ -943,6 +943,10 @@ Shader "Gremio/AnimeToon"
                                 op = (half)saturate((stockingUV.y - STOCKING_BANDAGE_BOTTOM) / stockingUVAA.y + 0.5);
                             }
                         }
+                        stockingOpacity = saturate(op);
+                        albedo.rgb = lerp(albedo.rgb, knitColor, stockingOpacity);
+                    }
+                }
                 if (ss.garter.y > 0.0 && !painted) // belt bounds are set on both legs when either wears garters
                 {
                     half garter = 0.0h;
@@ -1153,7 +1157,7 @@ Shader "Gremio/AnimeToon"
                 output.legPos = input.paint.w;
                 output.paintZone = input.paint.x;
                 output.bindPos = input.bindPos;
-                output.isRing = input.stretch.w;
+                output.isRing = _SkinPart > 0.5h ? input.stretch.w : 0.0; // meshes without UV5 (hair) read w = 1
 
                 float3 posOS = ApplyStockingDisplace(input.positionOS.xyz, input.normalOS, input.paint, input.bindPos);
                 float3 positionWS = TransformObjectToWorld(posOS);
@@ -1257,7 +1261,7 @@ Shader "Gremio/AnimeToon"
                 output.positionCS = ApplyShadowClamping(positionCS);
                 output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
                 output.bindPos = input.bindPos;
-                output.legRing = float2(input.paint.w, input.stretch.w);
+                output.legRing = float2(input.paint.w, _SkinPart > 0.5h ? input.stretch.w : 0.0); // meshes without UV5 (hair) read w = 1
                 return output;
             }
 
@@ -1327,7 +1331,7 @@ Shader "Gremio/AnimeToon"
                 output.positionCS = TransformObjectToHClip(posOS);
                 output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
                 output.bindPos = input.bindPos;
-                output.legRing = float2(input.paint.w, input.stretch.w);
+                output.legRing = float2(input.paint.w, _SkinPart > 0.5h ? input.stretch.w : 0.0); // meshes without UV5 (hair) read w = 1
                 return output;
             }
 
