@@ -275,9 +275,9 @@ public partial class GuildBootstrap
     readonly List<string> creatorAccessories = new List<string>(HeadAccessories.CreatorMaxAccessories);
     readonly System.Random creatorRng = new System.Random();
     static Texture2D creatorWhiteTex;
+    readonly ColorPicker creatorFreePicker = new ColorPicker(); // only hair is free so far; one picker per free control when more come
     GUIStyle creatorChoiceLabelStyle;
     int creatorStylesVersion = -1;
-    readonly ColorPicker creatorFreePicker = new ColorPicker(); // only hair is free so far; one picker per free control when more come
 
     public bool CreatorOpen => showCreator;
 
