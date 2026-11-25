@@ -185,15 +185,81 @@ public sealed class HumanBody : MonoBehaviour
     static readonly int StockingBulgeWidthId = Shader.PropertyToID("_StockingBulgeWidth");
     static readonly int StockingDriveLId = Shader.PropertyToID("_StockingDriveL");
     static readonly int StockingDriveRId = Shader.PropertyToID("_StockingDriveR");
+    static readonly int StockingBandStyleId = Shader.PropertyToID("_StockingBandStyle");
+    static readonly int StockingLegCentreLId = Shader.PropertyToID("_StockingLegCentreL");
+    static readonly int StockingLegCentreRId = Shader.PropertyToID("_StockingLegCentreR");
+    static readonly int StockingUpId = Shader.PropertyToID("_StockingUp");
+    static readonly int StockingForwardId = Shader.PropertyToID("_StockingForward");
+    static readonly int StockingSidesId = Shader.PropertyToID("_StockingSides");
+    static readonly int StockingBowColorId = Shader.PropertyToID("_StockingBowColor");
+    static readonly int StockingGarterId = Shader.PropertyToID("_StockingGarter");
+    static readonly int StockingKnitMapId = Shader.PropertyToID("_StockingKnitMap");
+    static readonly int StockingJerseyMapId = Shader.PropertyToID("_StockingJerseyMap");
+    static readonly int StockingLaceMapId = Shader.PropertyToID("_StockingLaceMap");
+    static readonly int StockingColor2Id = Shader.PropertyToID("_StockingColor2");
+    static readonly int StockingBandColorId = Shader.PropertyToID("_StockingBandColor");
+    static readonly int StockingPatternId = Shader.PropertyToID("_StockingPattern");
+    static readonly int StockingStripeId = Shader.PropertyToID("_StockingStripe");
+    static readonly int StockingNetId = Shader.PropertyToID("_StockingNet");
+    static readonly int StockingWeltFromId = Shader.PropertyToID("_StockingWeltFrom");
+    static readonly int StockingWaistId = Shader.PropertyToID("_StockingWaist");
+
+    const string StockingKnitMapPath = "Personajes/medias/medias_punto";
+    const string StockingJerseyMapPath = "Personajes/medias/medias_acanalado";
+    const string StockingLaceMapPath = "Personajes/medias/medias_encaje";
 
     public const float StockingSheerBase = 0.75f; // default knit opacity at rest (0..1)
     public const float StockingStretch = 0.55f; // share of opacity lost at full joint stretch (0..1)
     public const float StockingEdge = 3f; // fresnel exponent thickening the silhouette edge
-    public const float StockingBand = 0.024f; // top band height in bind-pose metres (matches medias_f)
+    public const float StockingBandHeight = 0.024f; // plain and ribbed top band height in bind-pose metres (matches medias_f)
+    public const float StockingLaceBandHeight = 0.06f; // lace top band height in bind-pose metres
+    public const float StockingWideBandHeight = 0.05f; // tall plain band of the bow stockings (m)
+    const float BowLoopLength = 0.024f; // each bow loop from the knot to its tip (m; bow 6 cm wide)
+    const float BowLoopHalfHeight = 0.011f; // widest half height of a bow loop (m)
+    const float BowLoopLift = 0.003f; // loop tips rise this much above the knot (m)
+    const float BowLoopBulge = 0.006f; // puff of each loop off the band (m)
+    const float BowKnotHalfWidth = 0.006f; // knot half width (m)
+    const float BowKnotHalfHeight = 0.007f; // knot half height (m)
+    const float BowKnotBulge = 0.005f; // knot puff (m)
+    const float BowTailLength = 0.035f; // hanging tail length (m)
+    const float BowTailWidth = 0.009f; // tail ribbon width (m)
+    const float BowTailSpreadDeg = 22f; // tails splay out from straight down (deg)
+    const float BowTailNotch = 0.006f; // V cut at the tail ends (m)
+    const float BowTailLiftNearKnot = 0.0015f; // tails stand off the band near the knot (m)
+    const float BowRibbonThickness = 0.0008f; // tail ribbon thickness (m)
+    const float BowBackOffset = 0.0006f; // back sheets sit this far off the band (m)
+    const float BowWrapRadius = 0.07f; // the flat bow bends round a thigh of about this radius (m)
+    const float BowLoopPinch = 0.55f; // loop outline: widest at this share of its length, pinched at the knot
+    const float BowFrontWeight = 0.8f; // anchor direction: front share
+    const float BowSideWeight = 0.6f; // anchor direction: outer side share (bow on the outer front)
+    const float BowRingFlag = 2f; // UV5.w of bow vertices (1 = band ring); AnimeToon colours them with _StockingBowColor
+    const int BowLoopSegments = 10; // loop grid along its length
+    const int BowLoopRows = 6; // loop grid across its height
+    const int BowKnotSegments = 6; // knot grid per side
+    const int BowTailSegments = 6; // tail grid along its length
+    public const float StockingBandThickness = 0.002f; // outward band ring offset above leg skin (m)
     public const float StockingDentBase = 0.003f; // base elastic band dent depth into thigh skin (m; 1.5 mm did not read even close up)
     public const float StockingDentThick = 0.7f; // extra dent multiplier at full Thighs_Thick or Weight_Heavy
     public const float StockingBulge = 0.002f; // outward flesh roll height just above the band (m; 1.2 mm did not read)
     const float StockingWeldDistance = 1e-5f; // vertices this close are one point for the strain bake (UV seam duplicates)
+    public const float StockingOpaqueFrom = 0.95f; // rest opacity from which a stocking counts as opaque wool
+    public const float StockingOpaqueStretch = 0.15f; // opacity lost at full stretch by opaque wool (sheer nylon loses StockingStretch)
+    public const float StockingStripePitch = 0.04f; // horizontal stripes: one colour pair every 4 cm of bind height
+    public const float StockingTopStripeFirst = 0.015f; // over-knee socks: first stripe starts 15 mm below the band
+    public const float StockingTopStripeWidth = 0.008f; // over-knee socks: each of the two stripes is 8 mm
+    public const float StockingTopStripeGap = 0.008f; // over-knee socks: 8 mm between the two stripes
+    public const float StockingNetWideCell = 0.022f; // wide fishnet diamond pitch (m)
+    public const float StockingNetWideThread = 0.0015f; // wide fishnet thread width (m)
+    public const float StockingNetFineCell = 0.008f; // fine fishnet diamond pitch (m)
+    public const float StockingNetFineThread = 0.0012f; // fine fishnet thread width (m; 0.8 mm read as a faint grey film)
+    public const float TightsWaist = 0.14f; // tights waist edge in torso position (0 hips, 1 neck; painted trousers sit at 0.1)
+    public const float TightsWaistBand = 0.02f; // tights waist band height (m)
+    public const float GarterBeltBottom = 0.10f; // garter belt lower edge in torso position (painted trousers' waist)
+    public const float GarterBeltTop = 0.20f; // garter belt upper edge in torso position (about 4.5 cm tall)
+    public const float GarterStrapWidth = 0.012f; // garter strap width (m)
+    const float StockingNoWelt = 10f; // welt start past any leg position: no reinforced knit
+    const float TightsLegTop = 10f; // tights paint the whole leg zone
+    const float ShaderPatternFishnet = 3f; // AnimeToon _StockingPattern value for both fishnets
     public const float StockingBulgeWidth = 0.012f; // flesh roll span above the band in bind-pose metres
     public const float StockingDriveMax = 1.5f; // upper clamp on per-joint drive weight (caps seiza ~150 deg)
     const float StockingKneeBakeDeg = 90f; // knee flexion baked into UV5.x (deg)
@@ -207,23 +273,44 @@ public sealed class HumanBody : MonoBehaviour
     const float StockingDriveRefDeg = 90f; // joint angle whose (1 - cos) maps drive weight to 1.0 (deg)
     const float StockingOnAlphaThreshold = 0.5f; // stocking colour alpha above this turns the layer on
     const float StockingBlendShapeFull = 100f; // Unity blend shape weight equal to 1.0 thigh thickness
+    const float StockingTopMmScale = 1000f; // metres to whole millimetres for the shared band ring cache key
+    const float StockingClipPlaneEpsilon = 1e-5f; // leg-position tolerance for identifying ring edges on a clip plane
+    const float StockingEdgeSnapEpsilon = 1e-6f; // edge parameter tolerance to snap clip cuts onto source vertices
+    const float StockingBlendDeltaEpsSq = 1e-12f; // squared blend-shape delta threshold for skipping unaffected shapes
 
     readonly struct LegMetrics
     {
         public readonly float Floor;
         public readonly float Span;
+        public readonly Vector3 Up;
+        public readonly Vector4 LegCentreL;
+        public readonly Vector4 LegCentreR;
+        public readonly int LegSubmesh;
+        public readonly float TorsoSpan;
+        public readonly Vector3 Forward;
 
-        public LegMetrics(float floor, float span)
+        public LegMetrics(float floor, float span, Vector3 up, Vector4 legCentreL, Vector4 legCentreR, int legSubmesh, float torsoSpan, Vector3 forward)
         {
+            TorsoSpan = torsoSpan;
+            Forward = forward;
             Floor = floor;
             Span = span;
+            Up = up;
+            LegCentreL = legCentreL;
+            LegCentreR = legCentreR;
+            LegSubmesh = legSubmesh;
         }
     }
 
     static readonly Dictionary<bool, Material[]> SharedBaseMaterials = new Dictionary<bool, Material[]>();
     static readonly Dictionary<bool, Mesh> SharedPaintedMeshes = new Dictionary<bool, Mesh>();
     static readonly Dictionary<bool, LegMetrics> SharedLegMetrics = new Dictionary<bool, LegMetrics>();
+    static readonly Dictionary<(bool female, int topMm, StockingBand band, bool bow), Mesh> SharedStockingRingMeshes =
+        new Dictionary<(bool, int, StockingBand, bool), Mesh>();
     static readonly HashSet<string> WarnedMissingBlendShapes = new HashSet<string>(StringComparer.Ordinal);
+    static Texture2D sharedStockingKnitMap;
+    static Texture2D sharedStockingJerseyMap;
+    static Texture2D sharedStockingLaceMap;
 
     enum TintSlot { None, Skin, Hair, Eyes }
 
@@ -260,14 +347,23 @@ public sealed class HumanBody : MonoBehaviour
     float lastStockingDent = -1f;
     int thighsThickIndex = -1;
     int weightHeavyIndex = -1;
+    SkinnedMeshRenderer stockingRingRenderer;
+    int[] stockingRingShapeMap;
+    int stockingRingTopMm = int.MinValue;
+    StockingBand stockingRingBand;
+    bool stockingRingBow;
 
     public static string CreatorHairFor(int option) =>
         option >= 0 && option < CreatorHairMap.Length ? CreatorHairMap[option] : null;
+
+    public static float StockingBandHeightFor(StockingBand band) =>
+        band == StockingBand.Lace ? StockingLaceBandHeight : band == StockingBand.Wide ? StockingWideBandHeight : StockingBandHeight;
 
     public bool Female { get; private set; }
     public float Height => (Female ? FemaleBaseHeight : MaleBaseHeight) * heightScale;
     public int MissingBlendShapeCount => missingBlendShapes.Count;
     public SkinnedMeshRenderer SkinRenderer => skinnedRenderer;
+    public SkinnedMeshRenderer StockingRingRenderer => stockingRingRenderer;
     public bool HasStocking => stockingOn;
     public StockingLook Stocking => stocking;
     public float StockingTopLegPos => stockingTopLegPos;
@@ -361,7 +457,8 @@ public sealed class HumanBody : MonoBehaviour
     void SetupMaterials()
     {
         var originalMats = skinnedRenderer.sharedMaterials;
-        if (!SharedBaseMaterials.TryGetValue(Female, out var baseMats) || baseMats == null || baseMats.Length != originalMats.Length)
+        if (!SharedBaseMaterials.TryGetValue(Female, out var baseMats) || baseMats == null || baseMats.Length != originalMats.Length
+            || (baseMats.Length > 0 && baseMats[0] == null)) // destroyed with the previous play session (no domain reload between MCP runs)
         {
             var shader = Resources.Load<Shader>(ShaderResourcePath) ?? Shader.Find(ShaderName);
             if (shader == null)
@@ -567,6 +664,7 @@ public sealed class HumanBody : MonoBehaviour
         ApplyHairZoneScales(hairRenderer);
         ShowBinding();
         UpdateStockingDent();
+        SyncStockingRingBlendShapes();
     }
 
     // The bust binding ("venda", femenina_venda.py): the player's own choice in the inventory, a look id (0/1) saved with
@@ -624,7 +722,8 @@ public sealed class HumanBody : MonoBehaviour
         ShowBinding();
     }
 
-    public void SetStocking(StockingLook look) => SetStocking(look, StockingStretch);
+    public void SetStocking(StockingLook look) =>
+        SetStocking(look, look.Sheer >= StockingOpaqueFrom ? StockingOpaqueStretch : StockingStretch);
 
     public void SetStocking(StockingLook look, float stretch)
     {
@@ -635,6 +734,7 @@ public sealed class HumanBody : MonoBehaviour
         if (!on)
         {
             stockingTopLegPos = 0f;
+            DestroyStockingRing();
             for (int i = 0; i < skinMaterials.Count; i++)
             {
                 var mat = skinMaterials[i];
@@ -642,16 +742,30 @@ public sealed class HumanBody : MonoBehaviour
                 mat.SetColor(StockingColorId, Color.clear);
                 mat.SetFloat(StockingDentId, 0f);
                 mat.SetFloat(StockingBulgeId, 0f);
+                mat.SetFloat(StockingBandStyleId, 0f);
                 mat.SetVector(StockingDriveLId, Vector4.zero);
                 mat.SetVector(StockingDriveRId, Vector4.zero);
             }
             return;
         }
 
-        float span = Mathf.Max(1e-5f, LegSpan);
-        stockingTopLegPos = look.Top / span;
-        float bandLeg = StockingBand / span;
+        EnsureStockingTextures();
+        bool hasMetrics = SharedLegMetrics.TryGetValue(Female, out var metrics);
+        float span = Mathf.Max(1e-5f, hasMetrics ? metrics.Span : LegSpan);
+        float bandHeight = StockingBandHeightFor(look.Band);
+        stockingTopLegPos = look.Tights ? TightsLegTop : look.Top / span;
+        float bandLeg = bandHeight / span;
         float bulgeWidthLeg = StockingBulgeWidth / span;
+        float torsoSpan = Mathf.Max(1e-5f, hasMetrics ? metrics.TorsoSpan : 1f);
+        var waist = look.Tights ? new Vector4(TightsWaist, TightsWaistBand / torsoSpan, StockingBulgeWidth / torsoSpan, 0f) : Vector4.zero;
+        float weltFrom = look.Welt > 0f ? (look.Tights ? 1f : stockingTopLegPos) - look.Welt / span : StockingNoWelt;
+        bool net = look.Pattern == StockingPattern.FishnetWide || look.Pattern == StockingPattern.FishnetFine;
+        var netSize = look.Pattern == StockingPattern.FishnetWide
+            ? new Vector4(StockingNetWideCell, StockingNetWideThread, 0f, 0f)
+            : new Vector4(StockingNetFineCell, StockingNetFineThread, 0f, 0f);
+        var stripe = look.Pattern == StockingPattern.Stripes
+            ? new Vector4(StockingStripePitch / span, 0f, 0f, 0f)
+            : new Vector4(0f, StockingTopStripeFirst / span, StockingTopStripeWidth / span, StockingTopStripeGap / span);
         for (int i = 0; i < skinMaterials.Count; i++)
         {
             var mat = skinMaterials[i];
@@ -664,9 +778,751 @@ public sealed class HumanBody : MonoBehaviour
             mat.SetFloat(StockingEdgeId, StockingEdge);
             mat.SetFloat(StockingBulgeId, StockingBulge);
             mat.SetFloat(StockingBulgeWidthId, bulgeWidthLeg);
+            mat.SetFloat(StockingBandStyleId, (float)look.Band);
+            mat.SetColor(StockingColor2Id, look.Color2);
+            mat.SetColor(StockingBandColorId, look.BandColor);
+            mat.SetFloat(StockingPatternId, net ? ShaderPatternFishnet : (float)look.Pattern);
+            mat.SetVector(StockingStripeId, stripe);
+            mat.SetVector(StockingNetId, netSize);
+            mat.SetFloat(StockingWeltFromId, weltFrom);
+            mat.SetVector(StockingWaistId, waist);
+            mat.SetFloat(StockingSidesId, (float)look.Sides);
+            mat.SetColor(StockingBowColorId, look.BowColor);
+            mat.SetVector(StockingGarterId, look.Garters && !look.Tights
+                ? new Vector4(GarterBeltBottom, GarterBeltTop, 0.5f * GarterStrapWidth, 0f)
+                : Vector4.zero);
+            if (hasMetrics)
+            {
+                mat.SetVector(StockingLegCentreLId, metrics.LegCentreL);
+                mat.SetVector(StockingLegCentreRId, metrics.LegCentreR);
+                mat.SetVector(StockingUpId, metrics.Up);
+                mat.SetVector(StockingForwardId, metrics.Forward);
+            }
+            if (sharedStockingKnitMap != null) mat.SetTexture(StockingKnitMapId, sharedStockingKnitMap);
+            if (sharedStockingJerseyMap != null) mat.SetTexture(StockingJerseyMapId, sharedStockingJerseyMap);
+            if (sharedStockingLaceMap != null) mat.SetTexture(StockingLaceMapId, sharedStockingLaceMap);
         }
+
+        int topMm = Mathf.RoundToInt(look.Top * StockingTopMmScale);
+        bool bow = look.BowColor.a > StockingOnAlphaThreshold;
+        if (look.Tights)
+            DestroyStockingRing(); // shortcut: tights have a painted waist band, no ring mesh; add a torso ring if it reads flat close up
+        else if (hasMetrics && (stockingRingRenderer == null || topMm != stockingRingTopMm || look.Band != stockingRingBand || bow != stockingRingBow))
+            RebuildStockingBandRing(topMm, stockingTopLegPos, bandLeg, look.Band, bow, metrics);
+
         UpdateStockingDent();
         UpdateStockingDrive();
+        SyncStockingRingBlendShapes();
+    }
+
+    static void EnsureStockingTextures()
+    {
+        if (sharedStockingKnitMap == null) sharedStockingKnitMap = Resources.Load<Texture2D>(StockingKnitMapPath);
+        if (sharedStockingJerseyMap == null) sharedStockingJerseyMap = Resources.Load<Texture2D>(StockingJerseyMapPath);
+        if (sharedStockingLaceMap == null) sharedStockingLaceMap = Resources.Load<Texture2D>(StockingLaceMapPath);
+    }
+
+    void DestroyStockingRing()
+    {
+        if (stockingRingRenderer != null)
+        {
+            DestroyHairInstance(stockingRingRenderer.gameObject);
+            stockingRingRenderer = null;
+        }
+        stockingRingShapeMap = null;
+        stockingRingTopMm = int.MinValue;
+    }
+
+    void RebuildStockingBandRing(int topMm, float topLegPos, float bandLegPos, StockingBand band, bool bow, LegMetrics metrics)
+    {
+        DestroyStockingRing();
+        if (skinnedRenderer == null || skinnedRenderer.sharedMesh == null) return;
+
+        var ringMesh = GetOrCreateStockingRingMesh(Female, topMm, topLegPos, bandLegPos, band, bow, skinnedRenderer.sharedMesh, metrics);
+        if (ringMesh == null) return;
+
+        Material legMat = null;
+        var bodyMats = skinnedRenderer.sharedMaterials;
+        if (metrics.LegSubmesh >= 0 && metrics.LegSubmesh < bodyMats.Length)
+            legMat = bodyMats[metrics.LegSubmesh];
+        if (legMat == null)
+        {
+            for (int i = 0; i < skinMaterials.Count; i++)
+            {
+                var m = skinMaterials[i];
+                if (m != null && Mathf.Abs(m.GetFloat(SkinPartId) - SkinPartBody) < 0.1f)
+                {
+                    legMat = m;
+                    break;
+                }
+            }
+        }
+
+        var srcTr = skinnedRenderer.transform;
+        var ringGo = new GameObject("StockingBandRing") { layer = srcTr.gameObject.layer };
+        ringGo.transform.SetParent(srcTr.parent != null ? srcTr.parent : transform, false);
+        ringGo.transform.localPosition = srcTr.localPosition;
+        ringGo.transform.localRotation = srcTr.localRotation;
+        ringGo.transform.localScale = srcTr.localScale;
+
+        var ringSmr = ringGo.AddComponent<SkinnedMeshRenderer>();
+        ringSmr.sharedMesh = ringMesh;
+        ringSmr.bones = skinnedRenderer.bones;
+        ringSmr.rootBone = skinnedRenderer.rootBone;
+        if (legMat != null) ringSmr.sharedMaterial = legMat;
+        ringSmr.shadowCastingMode = ShadowCastingMode.On;
+        ringSmr.receiveShadows = true;
+        ringSmr.updateWhenOffscreen = skinnedRenderer.updateWhenOffscreen;
+
+        int ringShapeCount = ringMesh.blendShapeCount;
+        var map = new int[ringShapeCount];
+        for (int i = 0; i < ringShapeCount; i++)
+        {
+            string shapeName = ringMesh.GetBlendShapeName(i);
+            map[i] = blendShapeIndices.TryGetValue(shapeName, out int bodyIdx) ? bodyIdx : -1;
+        }
+
+        stockingRingRenderer = ringSmr;
+        stockingRingShapeMap = map;
+        stockingRingTopMm = topMm;
+        stockingRingBand = band;
+        stockingRingBow = bow;
+    }
+
+    void SyncStockingRingBlendShapes()
+    {
+        if (stockingRingRenderer == null || skinnedRenderer == null || stockingRingShapeMap == null) return;
+        for (int i = 0; i < stockingRingShapeMap.Length; i++)
+        {
+            int bodyIdx = stockingRingShapeMap[i];
+            if (bodyIdx >= 0)
+                stockingRingRenderer.SetBlendShapeWeight(i, skinnedRenderer.GetBlendShapeWeight(bodyIdx));
+        }
+    }
+
+    readonly struct RingClipVert
+    {
+        public readonly int SrcA;
+        public readonly int SrcB;
+        public readonly float T;
+        public readonly float LegPos;
+        public readonly byte PlaneTag; // 0 original vertex, 1 bottom clip plane, 2 top clip plane
+
+        public RingClipVert(int srcA, int srcB, float t, float legPos, byte planeTag)
+        {
+            SrcA = srcA;
+            SrcB = srcB;
+            T = t;
+            LegPos = legPos;
+            PlaneTag = planeTag;
+        }
+    }
+
+    readonly struct RingVertexSource
+    {
+        public readonly int SrcA;
+        public readonly int SrcB;
+        public readonly float T;
+        public readonly bool IsLip;
+
+        public RingVertexSource(int srcA, int srcB, float t, bool isLip)
+        {
+            SrcA = srcA;
+            SrcB = srcB;
+            T = t;
+            IsLip = isLip;
+        }
+    }
+
+    static Mesh GetOrCreateStockingRingMesh(
+        bool female,
+        int topMm,
+        float topLegPos,
+        float bandLegPos,
+        StockingBand band,
+        bool bow,
+        Mesh srcMesh,
+        LegMetrics metrics)
+    {
+        var key = (female, topMm, band, bow);
+        if (SharedStockingRingMeshes.TryGetValue(key, out var cached) && cached != null)
+            return cached;
+
+        var built = BuildStockingRingMesh(female, topMm, topLegPos, bandLegPos, band, bow, srcMesh, metrics);
+        if (built != null)
+            SharedStockingRingMeshes[key] = built;
+        return built;
+    }
+
+    // Extracts leg-zone triangles overlapping [top - band, top], clips them cleanly against both planes,
+    // offsets the outer surface by StockingBandThickness along vertex normals, closes top/bottom lips,
+    // tags UV5.w = 1, and copies every body blend shape with non-zero delta on the used vertices.
+    static Mesh BuildStockingRingMesh(
+        bool female,
+        int topMm,
+        float topLegPos,
+        float bandLegPos,
+        StockingBand band,
+        bool bow,
+        Mesh srcMesh,
+        LegMetrics metrics)
+    {
+        var srcVerts = srcMesh.vertices;
+        int srcCount = srcVerts.Length;
+        if (srcCount == 0 || bandLegPos <= 1e-6f) return null;
+
+        var srcNormals = WeldNormals(srcVerts, srcMesh.normals);
+        var srcTangents = srcMesh.tangents;
+        var srcUv0 = srcMesh.uv;
+        var srcUv3 = new List<Vector4>(srcCount);
+        var srcUv4 = new List<Vector3>(srcCount);
+        var srcUv5 = new List<Vector4>(srcCount);
+        srcMesh.GetUVs(3, srcUv3);
+        srcMesh.GetUVs(4, srcUv4);
+        srcMesh.GetUVs(5, srcUv5);
+        var srcWeights = srcMesh.boneWeights;
+        var srcBindposes = srcMesh.bindposes;
+
+        if (srcNormals.Length != srcCount || srcUv3.Count != srcCount || srcUv4.Count != srcCount
+            || srcUv5.Count != srcCount || srcWeights.Length != srcCount)
+            return null;
+
+        bool hasTangents = srcTangents != null && srcTangents.Length == srcCount;
+        bool hasUv0 = srcUv0 != null && srcUv0.Length == srcCount;
+        float bandMin = topLegPos - bandLegPos;
+        float bandMax = topLegPos;
+        Vector3 up = metrics.Up.sqrMagnitude > 1e-6f ? metrics.Up.normalized : Vector3.up;
+
+        var outPositions = new List<Vector3>(512);
+        var outNormals = new List<Vector3>(512);
+        var outTangents = hasTangents ? new List<Vector4>(512) : null;
+        var outUv0 = hasUv0 ? new List<Vector2>(512) : null;
+        var outUv3 = new List<Vector4>(512);
+        var outUv4 = new List<Vector3>(512);
+        var outUv5 = new List<Vector4>(512);
+        var outWeights = new List<BoneWeight>(512);
+        var outSources = new List<RingVertexSource>(512);
+        var outTriangles = new List<int>(1536);
+
+        var outerVertMap = new Dictionary<(int a, int b, byte plane), int>(512);
+        var lipVertMap = new Dictionary<(int a, int b, byte plane, byte kind), int>(256);
+        var usedSourceMask = new bool[srcCount];
+        var usedSourceIndices = new List<int>(256);
+
+        int AddVertex(RingClipVert cv, float offset, bool overrideNormal, Vector3 lipNormal)
+        {
+            int a = cv.SrcA, b = cv.SrcB;
+            float t = cv.T;
+            if (!usedSourceMask[a]) { usedSourceMask[a] = true; usedSourceIndices.Add(a); }
+            if (!usedSourceMask[b]) { usedSourceMask[b] = true; usedSourceIndices.Add(b); }
+
+            Vector3 pos = a == b ? srcVerts[a] : Vector3.Lerp(srcVerts[a], srcVerts[b], t);
+            Vector3 nrm = a == b ? srcNormals[a] : Vector3.Lerp(srcNormals[a], srcNormals[b], t);
+            if (nrm.sqrMagnitude > 1e-12f) nrm.Normalize();
+            else nrm = srcNormals[a];
+
+            if (offset != 0f) pos += nrm * offset;
+
+            int idx = outPositions.Count;
+            outPositions.Add(pos);
+            outNormals.Add(overrideNormal ? lipNormal : nrm);
+
+            if (hasTangents)
+            {
+                Vector4 tan;
+                if (a == b)
+                {
+                    tan = srcTangents[a];
+                }
+                else
+                {
+                    Vector4 ta = srcTangents[a], tb = srcTangents[b];
+                    Vector3 txyz = Vector3.Lerp(new Vector3(ta.x, ta.y, ta.z), new Vector3(tb.x, tb.y, tb.z), t);
+                    if (txyz.sqrMagnitude > 1e-12f) txyz.Normalize();
+                    else txyz = new Vector3(ta.x, ta.y, ta.z);
+                    tan = new Vector4(txyz.x, txyz.y, txyz.z, t < 0.5f ? ta.w : tb.w);
+                }
+                outTangents.Add(tan);
+            }
+
+            if (hasUv0)
+                outUv0.Add(a == b ? srcUv0[a] : Vector2.Lerp(srcUv0[a], srcUv0[b], t));
+
+            Vector4 uv3 = a == b ? srcUv3[a] : Vector4.Lerp(srcUv3[a], srcUv3[b], t);
+            uv3.x = 3f;
+            uv3.w = cv.LegPos;
+            outUv3.Add(uv3);
+            outUv4.Add(a == b ? srcUv4[a] : Vector3.Lerp(srcUv4[a], srcUv4[b], t));
+
+            Vector4 uv5 = a == b ? srcUv5[a] : Vector4.Lerp(srcUv5[a], srcUv5[b], t);
+            uv5.w = 1f;
+            outUv5.Add(uv5);
+
+            outWeights.Add(a == b ? NormalizeBoneWeight(srcWeights[a]) : LerpBoneWeight(srcWeights[a], srcWeights[b], t));
+            outSources.Add(new RingVertexSource(a, b, t, overrideNormal));
+            return idx;
+        }
+
+        int GetOrAddOuter(RingClipVert cv)
+        {
+            var k = (cv.SrcA, cv.SrcB, cv.PlaneTag);
+            if (!outerVertMap.TryGetValue(k, out int idx))
+            {
+                idx = AddVertex(cv, StockingBandThickness, false, Vector3.zero);
+                outerVertMap[k] = idx;
+            }
+            return idx;
+        }
+
+        int GetOrAddLip(RingClipVert cv, byte kind, float offset, Vector3 lipNormal)
+        {
+            var k = (cv.SrcA, cv.SrcB, cv.PlaneTag, kind);
+            if (!lipVertMap.TryGetValue(k, out int idx))
+            {
+                idx = AddVertex(cv, offset, true, lipNormal);
+                lipVertMap[k] = idx;
+            }
+            return idx;
+        }
+
+        var polyA = new List<RingClipVert>(6);
+        var polyB = new List<RingClipVert>(6);
+        var polyIndices = new int[6];
+
+        for (int sub = 0; sub < srcMesh.subMeshCount; sub++)
+        {
+            var subTris = srcMesh.GetTriangles(sub);
+            for (int ti = 0; ti + 2 < subTris.Length; ti += 3)
+            {
+                int i0 = subTris[ti], i1 = subTris[ti + 1], i2 = subTris[ti + 2];
+                if (Mathf.RoundToInt(srcUv3[i0].x) != 3
+                    || Mathf.RoundToInt(srcUv3[i1].x) != 3
+                    || Mathf.RoundToInt(srcUv3[i2].x) != 3)
+                    continue;
+
+                float l0 = srcUv3[i0].w, l1 = srcUv3[i1].w, l2 = srcUv3[i2].w;
+                if (Mathf.Max(l0, Mathf.Max(l1, l2)) <= bandMin || Mathf.Min(l0, Mathf.Min(l1, l2)) >= bandMax)
+                    continue;
+
+                polyA.Clear();
+                polyA.Add(new RingClipVert(i0, i0, 0f, l0, 0));
+                polyA.Add(new RingClipVert(i1, i1, 0f, l1, 0));
+                polyA.Add(new RingClipVert(i2, i2, 0f, l2, 0));
+
+                ClipPolygonAgainstPlane(polyA, polyB, srcUv3, bandMin, true, 1);
+                if (polyB.Count < 3) continue;
+                ClipPolygonAgainstPlane(polyB, polyA, srcUv3, bandMax, false, 2);
+                int m = polyA.Count;
+                if (m < 3) continue;
+
+                float polyMinL = float.PositiveInfinity, polyMaxL = float.NegativeInfinity;
+                for (int k = 0; k < m; k++)
+                {
+                    float lv = polyA[k].LegPos;
+                    if (lv < polyMinL) polyMinL = lv;
+                    if (lv > polyMaxL) polyMaxL = lv;
+                }
+                if (polyMaxL - polyMinL <= StockingClipPlaneEpsilon) continue;
+
+                for (int k = 0; k < m; k++)
+                    polyIndices[k] = GetOrAddOuter(polyA[k]);
+                for (int k = 1; k + 1 < m; k++)
+                {
+                    outTriangles.Add(polyIndices[0]);
+                    outTriangles.Add(polyIndices[k]);
+                    outTriangles.Add(polyIndices[k + 1]);
+                }
+
+                for (int k = 0; k < m; k++)
+                {
+                    RingClipVert eA = polyA[k];
+                    RingClipVert eB = polyA[(k + 1) % m];
+                    bool onTop = Mathf.Abs(eA.LegPos - bandMax) <= StockingClipPlaneEpsilon
+                              && Mathf.Abs(eB.LegPos - bandMax) <= StockingClipPlaneEpsilon;
+                    bool onBottom = !onTop
+                              && Mathf.Abs(eA.LegPos - bandMin) <= StockingClipPlaneEpsilon
+                              && Mathf.Abs(eB.LegPos - bandMin) <= StockingClipPlaneEpsilon;
+                    if (!onTop && !onBottom) continue;
+
+                    Vector3 lipNormal = onTop ? up : -up;
+                    byte outerKind = (byte)(onTop ? 0 : 2);
+                    byte innerKind = (byte)(onTop ? 1 : 3);
+                    int aOut = GetOrAddLip(eA, outerKind, StockingBandThickness, lipNormal);
+                    int bOut = GetOrAddLip(eB, outerKind, StockingBandThickness, lipNormal);
+                    if ((outPositions[bOut] - outPositions[aOut]).sqrMagnitude < 1e-12f) continue;
+                    int aIn = GetOrAddLip(eA, innerKind, 0f, lipNormal);
+                    int bIn = GetOrAddLip(eB, innerKind, 0f, lipNormal);
+
+                    Vector3 cross = Vector3.Cross(outPositions[aIn] - outPositions[aOut], outPositions[bIn] - outPositions[aOut]);
+                    if (Vector3.Dot(cross, lipNormal) >= 0f)
+                    {
+                        outTriangles.Add(aOut); outTriangles.Add(aIn); outTriangles.Add(bIn);
+                        outTriangles.Add(aOut); outTriangles.Add(bIn); outTriangles.Add(bOut);
+                    }
+                    else
+                    {
+                        outTriangles.Add(aOut); outTriangles.Add(bIn); outTriangles.Add(aIn);
+                        outTriangles.Add(aOut); outTriangles.Add(bOut); outTriangles.Add(bIn);
+                    }
+                }
+            }
+        }
+
+        if (outPositions.Count == 0 || outTriangles.Count == 0) return null;
+
+        if (bow)
+        {
+            // One bow per leg on the outer front of the band, skinned and shaped like the ring vertex it sits on.
+            Vector3 fwd = metrics.Forward.sqrMagnitude > 1e-6f ? metrics.Forward.normalized : Vector3.forward;
+            // The clipped band has vertices only on its two edges: anchor on the top edge, centre the bow half a band lower.
+            float bandHalfMetres = 0.5f * bandLegPos * metrics.Span;
+            foreach (float sideSign in new[] { -1f, 1f })
+            {
+                Vector3 dir = (fwd * BowFrontWeight + Vector3.right * (sideSign * BowSideWeight)).normalized;
+                int anchor = -1;
+                float best = float.NegativeInfinity;
+                foreach (int vi in outerVertMap.Values)
+                {
+                    if (Mathf.Sign(outPositions[vi].x) != sideSign) continue;
+                    if (outUv3[vi].w < bandMax - StockingClipPlaneEpsilon) continue;
+                    float score = Vector3.Dot(outNormals[vi], dir);
+                    if (score > best) { best = score; anchor = vi; }
+                }
+                if (anchor < 0) continue;
+                int first = outPositions.Count;
+                AppendBowGeometry(outPositions[anchor] - up * bandHalfMetres, outNormals[anchor], up, outPositions, outNormals, outTriangles);
+                var src = outSources[anchor];
+                var uv5 = outUv5[anchor];
+                uv5.w = BowRingFlag;
+                for (int k = first; k < outPositions.Count; k++)
+                {
+                    if (hasTangents) outTangents.Add(outTangents[anchor]);
+                    if (hasUv0) outUv0.Add(outUv0[anchor]);
+                    outUv3.Add(outUv3[anchor]);
+                    outUv4.Add(outUv4[anchor]);
+                    outUv5.Add(uv5);
+                    outWeights.Add(outWeights[anchor]);
+                    outSources.Add(new RingVertexSource(src.SrcA, src.SrcB, src.T, true));
+                }
+            }
+        }
+
+        var ringMesh = new Mesh
+        {
+            name = $"StockingBandRing_{(female ? "F" : "M")}_{topMm}_{band}{(bow ? "_Bow" : "")}",
+            indexFormat = outPositions.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16,
+        };
+        ringMesh.SetVertices(outPositions);
+        ringMesh.SetNormals(outNormals);
+        if (hasTangents) ringMesh.SetTangents(outTangents);
+        if (hasUv0) ringMesh.SetUVs(0, outUv0);
+        ringMesh.SetUVs(3, outUv3);
+        ringMesh.SetUVs(4, outUv4);
+        ringMesh.SetUVs(5, outUv5);
+        ringMesh.boneWeights = outWeights.ToArray();
+        ringMesh.bindposes = srcBindposes;
+        ringMesh.SetTriangles(outTriangles, 0, true);
+
+        int shapeCount = srcMesh.blendShapeCount;
+        if (shapeCount > 0 && usedSourceIndices.Count > 0)
+        {
+            var dv = new Vector3[srcCount];
+            var dn = new Vector3[srcCount];
+            var dt = new Vector3[srcCount];
+            int ringCount = outPositions.Count;
+            var ringDv = new Vector3[ringCount];
+            var ringDn = new Vector3[ringCount];
+            var ringDt = new Vector3[ringCount];
+
+            for (int s = 0; s < shapeCount; s++)
+            {
+                int frameCount = srcMesh.GetBlendShapeFrameCount(s);
+                if (frameCount <= 0) continue;
+
+                bool anyNonZero = false;
+                for (int f = 0; f < frameCount; f++)
+                {
+                    srcMesh.GetBlendShapeFrameVertices(s, f, dv, dn, dt);
+                    for (int u = 0; u < usedSourceIndices.Count; u++)
+                    {
+                        int vi = usedSourceIndices[u];
+                        if (dv[vi].sqrMagnitude > StockingBlendDeltaEpsSq
+                            || dn[vi].sqrMagnitude > StockingBlendDeltaEpsSq
+                            || dt[vi].sqrMagnitude > StockingBlendDeltaEpsSq)
+                        {
+                            anyNonZero = true;
+                            break;
+                        }
+                    }
+                    if (anyNonZero) break;
+                }
+                if (!anyNonZero) continue;
+
+                string shapeName = srcMesh.GetBlendShapeName(s);
+                for (int f = 0; f < frameCount; f++)
+                {
+                    if (frameCount > 1)
+                        srcMesh.GetBlendShapeFrameVertices(s, f, dv, dn, dt);
+                    float frameWeight = srcMesh.GetBlendShapeFrameWeight(s, f);
+                    for (int k = 0; k < ringCount; k++)
+                    {
+                        var src = outSources[k];
+                        if (src.SrcA == src.SrcB)
+                        {
+                            ringDv[k] = dv[src.SrcA];
+                            ringDn[k] = src.IsLip ? Vector3.zero : dn[src.SrcA];
+                            ringDt[k] = dt[src.SrcA];
+                        }
+                        else
+                        {
+                            ringDv[k] = Vector3.Lerp(dv[src.SrcA], dv[src.SrcB], src.T);
+                            ringDn[k] = src.IsLip ? Vector3.zero : Vector3.Lerp(dn[src.SrcA], dn[src.SrcB], src.T);
+                            ringDt[k] = Vector3.Lerp(dt[src.SrcA], dt[src.SrcB], src.T);
+                        }
+                    }
+                    ringMesh.AddBlendShapeFrame(shapeName, frameWeight, ringDv, ringDn, ringDt);
+                }
+            }
+        }
+
+        ringMesh.RecalculateBounds();
+        return ringMesh;
+    }
+
+    // Ribbon bow (two puffed loops, a knot, two notched tails) centred on p, lying on a surface with normal n,
+    // bent round a thigh-sized cylinder. Closed pillows: front sheets puff out, back sheets sit on the band.
+    static void AppendBowGeometry(Vector3 p, Vector3 n, Vector3 up, List<Vector3> pos, List<Vector3> nrm, List<int> tris)
+    {
+        Vector3 nz = n.normalized;
+        Vector3 uy = Vector3.ProjectOnPlane(up, nz).normalized;
+        Vector3 tx = Vector3.Cross(uy, nz);
+        Vector3 W(float x, float y, float z) => p + tx * x + uy * y + nz * (z - x * x / (2f * BowWrapRadius));
+
+        void Sheet(int cols, int rows, Func<int, int, Vector3> at, bool back)
+        {
+            int start = pos.Count;
+            for (int i = 0; i <= cols; i++)
+                for (int j = 0; j <= rows; j++)
+                {
+                    pos.Add(at(i, j));
+                    nrm.Add(Vector3.zero);
+                }
+            for (int i = 0; i < cols; i++)
+                for (int j = 0; j < rows; j++)
+                {
+                    int a = start + i * (rows + 1) + j, b = a + rows + 1, c = b + 1, d = a + 1;
+                    Vector3 fn = Vector3.Cross(pos[b] - pos[a], pos[d] - pos[a]);
+                    if ((Vector3.Dot(fn, nz) >= 0f) == back) { (b, d) = (d, b); fn = -fn; }
+                    tris.Add(a); tris.Add(b); tris.Add(c);
+                    tris.Add(a); tris.Add(c); tris.Add(d);
+                    nrm[a] += fn; nrm[b] += fn; nrm[c] += fn; nrm[d] += fn;
+                }
+            for (int k = start; k < pos.Count; k++)
+                nrm[k] = nrm[k].sqrMagnitude > 1e-20f ? nrm[k].normalized : (back ? -nz : nz);
+        }
+
+        // Loops: pinched at the knot, widest past the middle, blunt tip; puff 0 on the outline so both sheets meet.
+        foreach (float k in new[] { -1f, 1f })
+        {
+            Vector3 Loop(int i, int j, bool front)
+            {
+                float s = (float)i / BowLoopSegments;
+                float v = 2f * j / BowLoopRows - 1f;
+                float e = (s - BowLoopPinch) / BowLoopPinch;
+                float h = BowLoopHalfHeight * Mathf.Sqrt(Mathf.Max(0f, 1f - e * e));
+                float x = k * (BowKnotHalfWidth + s * BowLoopLength);
+                float y = v * h + BowLoopLift * s;
+                float z = BowBackOffset + (front ? BowLoopBulge * (1f - v * v) * Mathf.Sqrt(Mathf.Sin(Mathf.PI * s)) : 0f);
+                return W(x, y, z);
+            }
+            Sheet(BowLoopSegments, BowLoopRows, (i, j) => Loop(i, j, true), false);
+            Sheet(BowLoopSegments, BowLoopRows, (i, j) => Loop(i, j, false), true);
+        }
+
+        Vector3 Knot(int i, int j, bool front)
+        {
+            float a = 2f * i / BowKnotSegments - 1f, b = 2f * j / BowKnotSegments - 1f;
+            float z = BowBackOffset + (front ? BowRibbonThickness + BowKnotBulge * (1f - a * a) * (1f - b * b) : 0f);
+            return W(a * BowKnotHalfWidth, b * BowKnotHalfHeight, z);
+        }
+        Sheet(BowKnotSegments, BowKnotSegments, (i, j) => Knot(i, j, true), false);
+        Sheet(BowKnotSegments, BowKnotSegments, (i, j) => Knot(i, j, false), true);
+
+        float spread = BowTailSpreadDeg * Mathf.Deg2Rad;
+        foreach (float k in new[] { -1f, 1f })
+        {
+            var d = new Vector2(k * Mathf.Sin(spread), -Mathf.Cos(spread));
+            var across = new Vector2(-d.y, d.x);
+            Vector3 Tail(int i, int j, bool front)
+            {
+                float s = (float)i / BowTailSegments;
+                float v = j - 1f; // three columns: -1, 0, 1
+                float along = s * BowTailLength - (i == BowTailSegments && j == 1 ? BowTailNotch : 0f);
+                Vector2 c = d * along + across * (v * 0.5f * BowTailWidth) - new Vector2(0f, 0.5f * BowKnotHalfHeight);
+                float z = BowBackOffset + BowTailLiftNearKnot * (1f - s) + (front ? BowRibbonThickness : 0f);
+                return W(c.x, c.y, z);
+            }
+            Sheet(BowTailSegments, 2, (i, j) => Tail(i, j, true), false);
+            Sheet(BowTailSegments, 2, (i, j) => Tail(i, j, false), true);
+        }
+    }
+
+    static void ClipPolygonAgainstPlane(
+        List<RingClipVert> input,
+        List<RingClipVert> output,
+        List<Vector4> srcUv3,
+        float planeVal,
+        bool keepGreaterOrEqual,
+        byte planeTag)
+    {
+        output.Clear();
+        int n = input.Count;
+        if (n < 3) return;
+
+        bool prevIn = keepGreaterOrEqual ? input[n - 1].LegPos >= planeVal : input[n - 1].LegPos <= planeVal;
+        RingClipVert prev = input[n - 1];
+        for (int i = 0; i < n; i++)
+        {
+            RingClipVert curr = input[i];
+            bool currIn = keepGreaterOrEqual ? curr.LegPos >= planeVal : curr.LegPos <= planeVal;
+            if (prevIn != currIn)
+            {
+                RingClipVert cut = IntersectEdgeWithPlane(prev, curr, srcUv3, planeVal, planeTag);
+                AppendUniqueClipVert(output, cut);
+            }
+            if (currIn)
+                AppendUniqueClipVert(output, curr);
+            prev = curr;
+            prevIn = currIn;
+        }
+        if (output.Count > 1 && SameClipVert(output[0], output[output.Count - 1]))
+            output.RemoveAt(output.Count - 1);
+    }
+
+    static RingClipVert IntersectEdgeWithPlane(
+        RingClipVert prev,
+        RingClipVert curr,
+        List<Vector4> srcUv3,
+        float planeVal,
+        byte planeTag)
+    {
+        int edgeA, edgeB;
+        if (prev.SrcA == prev.SrcB && curr.SrcA == curr.SrcB)
+        {
+            edgeA = prev.SrcA;
+            edgeB = curr.SrcA;
+        }
+        else if (prev.SrcA == prev.SrcB)
+        {
+            edgeA = prev.SrcA;
+            edgeB = curr.SrcA == edgeA ? curr.SrcB : curr.SrcA;
+        }
+        else if (curr.SrcA == curr.SrcB)
+        {
+            edgeA = prev.SrcA == curr.SrcA ? prev.SrcB : prev.SrcA;
+            edgeB = curr.SrcA;
+        }
+        else
+        {
+            edgeA = prev.SrcA;
+            edgeB = curr.SrcB;
+        }
+
+        if (edgeA > edgeB)
+            (edgeA, edgeB) = (edgeB, edgeA);
+
+        float lA = srcUv3[edgeA].w;
+        float lB = srcUv3[edgeB].w;
+        float denom = lB - lA;
+        float t = Mathf.Abs(denom) > 1e-12f ? Mathf.Clamp01((planeVal - lA) / denom) : 0.5f;
+        if (t <= StockingEdgeSnapEpsilon)
+            return new RingClipVert(edgeA, edgeA, 0f, lA, 0);
+        if (t >= 1f - StockingEdgeSnapEpsilon)
+            return new RingClipVert(edgeB, edgeB, 0f, lB, 0);
+        return new RingClipVert(edgeA, edgeB, t, planeVal, planeTag);
+    }
+
+    static bool SameClipVert(RingClipVert a, RingClipVert b) =>
+        a.SrcA == b.SrcA && a.SrcB == b.SrcB && a.PlaneTag == b.PlaneTag;
+
+    static void AppendUniqueClipVert(List<RingClipVert> list, RingClipVert v)
+    {
+        if (list.Count == 0 || !SameClipVert(list[list.Count - 1], v))
+            list.Add(v);
+    }
+
+    static BoneWeight NormalizeBoneWeight(BoneWeight bw)
+    {
+        float sum = bw.weight0 + bw.weight1 + bw.weight2 + bw.weight3;
+        if (sum <= 1e-6f) return bw;
+        float inv = 1f / sum;
+        bw.weight0 *= inv;
+        bw.weight1 *= inv;
+        bw.weight2 *= inv;
+        bw.weight3 *= inv;
+        return bw;
+    }
+
+    static void AccumulateBoneWeight(Span<int> indices, Span<float> weights, ref int count, int boneIndex, float weight)
+    {
+        if (weight <= 0f) return;
+        for (int i = 0; i < count; i++)
+        {
+            if (indices[i] == boneIndex)
+            {
+                weights[i] += weight;
+                return;
+            }
+        }
+        indices[count] = boneIndex;
+        weights[count] = weight;
+        count++;
+    }
+
+    static BoneWeight LerpBoneWeight(BoneWeight a, BoneWeight b, float t)
+    {
+        if (t <= 0f) return NormalizeBoneWeight(a);
+        if (t >= 1f) return NormalizeBoneWeight(b);
+
+        Span<int> indices = stackalloc int[8];
+        Span<float> weights = stackalloc float[8];
+        int count = 0;
+
+        float wa = 1f - t;
+        AccumulateBoneWeight(indices, weights, ref count, a.boneIndex0, a.weight0 * wa);
+        AccumulateBoneWeight(indices, weights, ref count, a.boneIndex1, a.weight1 * wa);
+        AccumulateBoneWeight(indices, weights, ref count, a.boneIndex2, a.weight2 * wa);
+        AccumulateBoneWeight(indices, weights, ref count, a.boneIndex3, a.weight3 * wa);
+        AccumulateBoneWeight(indices, weights, ref count, b.boneIndex0, b.weight0 * t);
+        AccumulateBoneWeight(indices, weights, ref count, b.boneIndex1, b.weight1 * t);
+        AccumulateBoneWeight(indices, weights, ref count, b.boneIndex2, b.weight2 * t);
+        AccumulateBoneWeight(indices, weights, ref count, b.boneIndex3, b.weight3 * t);
+
+        // Sort descending by weight so the 4 largest influences sit first.
+        for (int i = 0; i < count - 1; i++)
+        {
+            int best = i;
+            for (int j = i + 1; j < count; j++)
+                if (weights[j] > weights[best]) best = j;
+            if (best != i)
+            {
+                (indices[i], indices[best]) = (indices[best], indices[i]);
+                (weights[i], weights[best]) = (weights[best], weights[i]);
+            }
+        }
+
+        int keep = count < 4 ? count : 4;
+        float sum = 0f;
+        for (int i = 0; i < keep; i++) sum += weights[i];
+        if (sum <= 1e-6f) return NormalizeBoneWeight(a);
+
+        float inv = 1f / sum;
+        var result = new BoneWeight();
+        if (keep > 0) { result.boneIndex0 = indices[0]; result.weight0 = weights[0] * inv; }
+        if (keep > 1) { result.boneIndex1 = indices[1]; result.weight1 = weights[1] * inv; }
+        if (keep > 2) { result.boneIndex2 = indices[2]; result.weight2 = weights[2] * inv; }
+        if (keep > 3) { result.boneIndex3 = indices[3]; result.weight3 = weights[3] * inv; }
+        return result;
     }
 
     public void UpdateStockingDent()
@@ -718,6 +1574,7 @@ public sealed class HumanBody : MonoBehaviour
         if (!stockingOn) return;
         UpdateStockingDent();
         UpdateStockingDrive();
+        SyncStockingRingBlendShapes();
     }
 
     public SkinnedMeshRenderer HairRenderer => hairRenderer;
@@ -1080,6 +1937,8 @@ public sealed class HumanBody : MonoBehaviour
         Vector3 rightHand = BoneMeshPos("RightHand");
         Vector3 leftUpperLeg = BoneMeshPos("LeftUpperLeg");
         Vector3 rightUpperLeg = BoneMeshPos("RightUpperLeg");
+        Vector3 leftLowerLeg = BoneMeshPos("LeftLowerLeg");
+        Vector3 rightLowerLeg = BoneMeshPos("RightLowerLeg");
 
         Vector3 up = (headPos - hipsPos).normalized;
         if (up.sqrMagnitude < 1e-6f) up = Vector3.up;
@@ -1140,7 +1999,30 @@ public sealed class HumanBody : MonoBehaviour
             paintUvs.Add(new Vector4(zone, torsoPos, armPos, legPos));
         }
 
-        SharedLegMetrics[female] = new LegMetrics(floor, 0.5f * (leftLegSpan + rightLegSpan));
+        int legSubmesh = -1;
+        int bestLegTris = 0;
+        for (int s = 0; s < copy.subMeshCount; s++)
+        {
+            var subTris = copy.GetTriangles(s);
+            int legTriCount = 0;
+            for (int t = 0; t + 2 < subTris.Length; t += 3)
+                if (isLeg[subTris[t]] && isLeg[subTris[t + 1]] && isLeg[subTris[t + 2]])
+                    legTriCount++;
+            if (legTriCount > bestLegTris)
+            {
+                bestLegTris = legTriCount;
+                legSubmesh = s;
+            }
+        }
+        // Leg centres in the horizontal plane of the mesh (the VRoid mesh is -Z up, so x/z were lateral and height).
+        Vector3 fwd = Vector3.ProjectOnPlane(BoneMeshPos("LeftToes") - BoneMeshPos("LeftFoot"), up);
+        fwd = fwd.sqrMagnitude > 1e-8f ? fwd.normalized : Vector3.ProjectOnPlane(Vector3.forward, up).normalized;
+        Vector3 side = Vector3.Cross(up, fwd);
+        Vector4 Centres(Vector3 lower, Vector3 upper) =>
+            new Vector4(Vector3.Dot(lower, side), Vector3.Dot(lower, fwd), Vector3.Dot(upper, side), Vector3.Dot(upper, fwd));
+        var legCentreL = Centres(leftLowerLeg, leftUpperLeg);
+        var legCentreR = Centres(rightLowerLeg, rightUpperLeg);
+        SharedLegMetrics[female] = new LegMetrics(floor, 0.5f * (leftLegSpan + rightLegSpan), up, legCentreL, legCentreR, legSubmesh, torsoSpan, fwd);
         copy.SetUVs(3, paintUvs);
         copy.SetUVs(4, vertices); // bind pose, for the skin noise in AnimeToon
         copy.SetUVs(5, BakeStockingStretchMasks(renderer, copy, boneTrs, boneIndexByName, isLeg));
@@ -1258,6 +2140,28 @@ public sealed class HumanBody : MonoBehaviour
         Vector3 delta = child.position - restChild;
         joint.localRotation = saved;
         return Vector3.Dot(delta, desiredMoveDir) >= 0f ? 1f : -1f;
+    }
+
+    // Vertices split at UV seams get one averaged normal: the ring offset along two different seam normals opened
+    // the band into flaps at the sides of the leg.
+    static Vector3[] WeldNormals(Vector3[] positions, Vector3[] normals)
+    {
+        if (normals.Length != positions.Length) return normals;
+        var sum = new Dictionary<Vector3Int, Vector3>(positions.Length);
+        var keys = new Vector3Int[positions.Length];
+        for (int i = 0; i < positions.Length; i++)
+        {
+            Vector3 p = positions[i] / StockingWeldDistance;
+            keys[i] = new Vector3Int(Mathf.RoundToInt(p.x), Mathf.RoundToInt(p.y), Mathf.RoundToInt(p.z));
+            sum[keys[i]] = (sum.TryGetValue(keys[i], out var n) ? n : Vector3.zero) + normals[i];
+        }
+        var welded = new Vector3[positions.Length];
+        for (int i = 0; i < positions.Length; i++)
+        {
+            Vector3 n = sum[keys[i]];
+            welded[i] = n.sqrMagnitude > 1e-12f ? n.normalized : normals[i];
+        }
+        return welded;
     }
 
     // Vertices split at UV seams share one neighbour list (welded by position), or the strain jumps across the seam
@@ -1500,6 +2404,7 @@ public sealed class HumanBody : MonoBehaviour
 
     void OnDestroy()
     {
+        DestroyStockingRing();
         for (int i = 0; i < ownedMaterials.Count; i++)
         {
             if (ownedMaterials[i] != null)

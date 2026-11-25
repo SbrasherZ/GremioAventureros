@@ -12,6 +12,7 @@ public sealed class HeavyArmour : MonoBehaviour
     const string MaleSuffix = "_m";
     const string FemaleSuffix = "_f";
     const int LowerSeedSalt = 0x51A7; // its own random stream: the palette pick takes the seed's first draw
+    const int StockingBandSeedSalt = 0x5B4D; // its own random stream for the short-skirt stocking band style
     const string DecorBordePrefix = "decor_borde";
     const string DecorPrefix = "decor";
 
@@ -91,10 +92,23 @@ public sealed class HeavyArmour : MonoBehaviour
         : lower == Lower.LongSkirt ? new[] { "falda_larga" }
         : new[] { "faldar" };
     public const float ShortSkirtStockingTop = 0.725f; // bind-pose height above floor of the short skirt's stockings (m, medias_f top)
+    public const float StockingBandRibbedShare = 0.50f; // half of short-skirt stockings roll a ribbed band
+    public const float StockingBandLaceShare = 0.25f; // a quarter roll lace; lace bands are meant for higher rarity once stockings become items
+    public const float StockingBandPlainShare = 0.25f; // remaining quarter roll a plain band
     const float StockingColorR = 0.075f; // charcoal sRGB red of the old medias_f stockings (armadura_brazos.py CLOTH['tela'])
     const float StockingColorG = 0.075f; // charcoal sRGB green of the old medias_f stockings (armadura_brazos.py CLOTH['tela'])
     const float StockingColorB = 0.085f; // charcoal sRGB blue of the old medias_f stockings (armadura_brazos.py CLOTH['tela'])
     static readonly Color ShortSkirtStockingColor = new Color(StockingColorR, StockingColorG, StockingColorB, 1f); // charcoal tint for short-skirt painted stockings
+
+    // Deterministic band style for short-skirt stockings: Ribbed half, Lace a quarter, Plain a quarter.
+    public static StockingBand StockingBandFor(int seed)
+    {
+        double total = StockingBandRibbedShare + StockingBandLaceShare + StockingBandPlainShare;
+        double roll = new System.Random(seed ^ StockingBandSeedSalt).NextDouble() * total;
+        if (roll < StockingBandRibbedShare) return StockingBand.Ribbed;
+        if (roll < StockingBandRibbedShare + StockingBandLaceShare) return StockingBand.Lace;
+        return StockingBand.Plain;
+    }
     const string HelmetPiece = "casco";
     const float SkullCentreAlongNeck = 1f; // the skull centre sits one neck length above the Head joint (within 7 mm of the helmet's design centre)
     const float FemaleSkullCentreRaise = 0.021f; // book 13: measured centre z 1.575 against the rule's 1.554 (taller head above the eyes)
@@ -255,7 +269,13 @@ public sealed class HeavyArmour : MonoBehaviour
         LayHairOnPlates(plates);
         bool wearStockings = female && lower == Lower.ShortSkirt && (PieceFilter == null || PieceFilter("medias"));
         body.SetStocking(wearStockings
-            ? new StockingLook { Color = ShortSkirtStockingColor, Top = ShortSkirtStockingTop, Sheer = HumanBody.StockingSheerBase }
+            ? new StockingLook
+            {
+                Color = ShortSkirtStockingColor,
+                Top = ShortSkirtStockingTop,
+                Sheer = HumanBody.StockingSheerBase,
+                Band = StockingBandFor(seed),
+            }
             : StockingLook.None);
         SyncShapes();
         SetupSitKeys();

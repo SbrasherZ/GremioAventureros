@@ -42,3 +42,12 @@ Mapas de Poly Haven a 1k que usan `soft_mat` (`armadura_peto_placas.py`) y `clot
 - Origen: lo instaló el botón «Install All» del paquete Unity MCP (`com.coplaydev.unity-mcp` v10.3.0) el 2026-11-24, con la aprobación del autor para dejarlo. Cinco DLL en `Juego/Assets/Plugins/Roslyn/` (Microsoft.CodeAnalysis, .CSharp, System.Collections.Immutable, System.Reflection.Metadata, System.Runtime.CompilerServices.Unsafe), unos 13 MB.
 - Licencia: MIT (Microsoft / .NET Foundation).
 - Uso: que `execute_code` del MCP compile C# moderno. Marcadas **solo para el editor**: no entran al juego.
+
+## Tejido de las medias (2026-11-25)
+Bajadas con la aprobación del autor («suma todo»). Originales en `herramientas/blender/descargas/medias_2026-11-25/` (fuera de git); en Unity van como máscaras en gris con el contraste estirado en `Juego/Assets/Resources/Personajes/medias/`.
+
+| Fecha | Qué | Origen | Licencia | Dónde | Para qué |
+|---|---|---|---|---|---|
+| 2026-11-25 | «Jersey Melange» (Poly Haven): normal OpenGL, rugosidad y desplazamiento, 1k | https://polyhaven.com/a/jersey_melange | CC0 | `.../medias_2026-11-25/polyhaven/jersey_melange_*_1k.jpg`; `Resources/Personajes/medias/medias_punto.png` (del desplazamiento) | Punto fino de la parte transparente de la media |
+| 2026-11-25 | «Cotton Jersey» (Poly Haven): ídem | https://polyhaven.com/a/cotton_jersey | CC0 | `.../medias_2026-11-25/polyhaven/cotton_jersey_*_1k.jpg`; `medias_acanalado.png` (del desplazamiento) | Superficie de la banda de arriba |
+| 2026-11-25 | «Fabric Lace 050» (3dtextures.me, Joao Paulo): color, normal, altura, rugosidad, AO y opacidad, 1024 px (carpeta de Google Drive enlazada en la página) | https://3dtextures.me/2026/05/04/fabric-lace-050-free-seamless-pbr-texture/ | CC0: la página dice «CC0 (Public Domain)», uso personal y comercial, sin atribución; https://3dtextures.me/about/ dice que todas las texturas del sitio son CC0 | `.../medias_2026-11-25/3dtextures_lace050/`; `medias_encaje.png` (de la opacidad) | Banda de encaje de las medias |
