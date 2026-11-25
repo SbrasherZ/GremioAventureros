@@ -68,10 +68,10 @@ public sealed partial class HumanBody
     const int BrowStyleThick = 3;
     const int BrowStyleShort = 4;
     const int BrowThicknessNeutral = 50;
-    const int BeardStyleMax = 6; // 0 none, 1 Sombra (painted), 2..6 meshes in BeardMeshes
+    const int BeardStyleMax = 7; // 0 none, 1 Sombra (painted), 2..7 meshes in BeardMeshes
     const int BeardShadowStyle = 1;
     // beard_style -> barbas/barba_<name>_m.fbx (herramientas/blender/barbas_makehuman.py); null: no mesh
-    static readonly string[] BeardMeshes = { null, null, "patillas", "bigote", "candado", "desarreglada", "vikinga" };
+    static readonly string[] BeardMeshes = { null, null, "patillas", "bigote", "candado", "desarreglada", "vikinga", "mago" };
     const string BeardPathFormat = "Personajes/barbas/barba_{0}_m";
     const string BeardTexturePathFormat = "Personajes/barbas/{0}";
 

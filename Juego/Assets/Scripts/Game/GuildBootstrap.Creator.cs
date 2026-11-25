@@ -127,7 +127,7 @@ public partial class GuildBootstrap
         "Flequillo", "Alborotado", "Lisa a la cintura", "Melena suelta", "Suelto con colitas", "Corona trenzada"
     };
     // The old fixed HairAccessoryOptions list never showed anything on the VRoid body, so options now come from HeadAccessories.All.
-    static readonly string[] BeardStyleOptions = { "Sin barba", "Sombra", "Patillas y mentón", "Bigote", "Candado", "Desarreglada", "Vikinga" };
+    static readonly string[] BeardStyleOptions = { "Sin barba", "Sombra", "Patillas y mentón", "Bigote", "Candado", "Desarreglada", "Vikinga", "Larga de mago" };
 
     static string[] FaceMoodIds() => Array.ConvertAll(FaceMoods.Moods, m => m.Id);
 

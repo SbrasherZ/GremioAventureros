@@ -33,6 +33,7 @@ STYLES = {
     "candado": ("grinsegold_beard_sigmund_wip", "beard_sigmund.obj", "Material_Diffuse_Color1_d.png"),
     "desarreglada": ("wdg_scruffy_beard", "scruffy_beard.obj", "beard2_texture-SMUDGE2.png"),
     "vikinga": ("rehmanpolanski_beard_viking", "beardviking.obj", "BeardViking.png"),
+    "mago": ("rehmanpolanski_beard_viking", "beardviking.obj", "BeardViking.png"),  # the viking plus WIZARD_* sheets
 }
 
 # Fit in the frame where it was found (body facing +Y); the build body faces -Y, FLIP turns one into the other.
@@ -58,6 +59,30 @@ GREY_MEDIAN = 0.65             # grey texture median (VRoid hair textures: 0.62-
 MOUTH_OPEN_KEYS = ("Fcl_MTH_Joy", "Fcl_MTH_Surprised")  # the two that open the mouth widest
 MOUTH_TEAR = 0.012              # m: corners parting more span the lips (5 mm took a third of the moustache)
 KEY_MIN_DELTA = 1e-4            # m: body keys moving the beard less than this are not copied
+# Long wizard beard: the viking (cut) plus layered strand sheets hanging from the chin to mid-chest, clear of it.
+# Build frame (body facing -Y): chest front y -0.053 at z 1.40, -0.066 at 1.36; chin tip y -0.053 at z 1.536.
+WIZARD_ROOT_X = 0.058           # m: half width where the sheets leave the jaw
+WIZARD_ROOT_BACK = (0.030, 0.022)  # m: (y back, z up) of the root at the jaw sides
+WIZARD_TIP = (-0.092, 1.37)     # m: (y, z) of the point
+WIZARD_TAPER = 0.85             # width lost at the point
+WIZARD_TAPER_POW = 1.3          # > 1: the beard stays wide under the jaw, then narrows
+WIZARD_GRID = (10, 14)          # quads across, down
+WIZARD_CLEAR = 0.004            # m: sheet vertices kept this far outside the skin (neck, chest)
+WIZARD_ROOT_SNAP = 0.025        # m: a root this close under the jaw is raised onto it (no cut edge in the side view)
+WIZARD_SNAP_Y = -0.04           # m: only roots behind this (under the jaw, not in front of the chin) are raised
+# per sheet, back to front: root (y, z) at the chin centre, tip y offset, length and width scales, texture u range
+# (the strand band of BeardViking.png; the back sheets take it wider so their sides fade out ragged instead of
+# showing as thin cards edge-on). Six close sheets: four read as separate planks from the side. The back sheets
+# start under the jaw near the neck: side view volume.
+WIZARD_SHEETS = (
+    ((-0.016, 1.520), 0.008, 0.86, 0.8, (0.22, 0.78)),
+    ((-0.025, 1.525), 0.006, 0.9, 0.9, (0.24, 0.76)),
+    ((-0.034, 1.530), 0.003, 0.95, 1.0, (0.26, 0.74)),
+    ((-0.042, 1.534), 0.0, 0.97, 0.96, (0.30, 0.68)),
+    ((-0.050, 1.538), -0.004, 1.0, 0.92, (0.29, 0.64)),
+    ((-0.056, 1.546), -0.010, 0.9, 0.62, (0.31, 0.66)),
+)
+WIZARD_UV_V = (0.678, 0.326)    # texture v at the top (ragged start of the band) and bottom (strand tips)
 
 
 def smooth(a, b, x):
@@ -97,9 +122,68 @@ def load(style, body):
     mod.target, mod.wrap_method, mod.wrap_mode, mod.offset = body, "NEAREST_SURFACEPOINT", "OUTSIDE_SURFACE", SKIN_OFFSET
     bpy.context.view_layer.objects.active = obj
     bpy.ops.object.modifier_apply(modifier=mod.name)
-    if style == "vikinga":
+    if style in ("vikinga", "mago"):
         trim_off_face(obj, body)
+    if style == "mago":
+        add_wizard_sheets(obj, body)
     return obj
+
+
+def outside(body, p, normal=False):
+    """Signed distance of p (world) outside the body skin, and the skin normal there."""
+    _, loc, nor, _ = body.closest_point_on_mesh(body.matrix_world.inverted() @ p)
+    loc, nor = body.matrix_world @ loc, (body.matrix_world.to_3x3() @ nor).normalized()
+    gap = (p - loc).dot(nor)
+    return (gap, nor) if normal else gap
+
+
+def add_wizard_sheets(obj, body):
+    """Layered strand sheets hanging from the chin, tapering to a point. Each vertex keeps an 'anchor' (its column's
+    root at the chin) so the hanging part moves with the chin under the face keys, not with the chest it hangs over."""
+    nu, nv = WIZARD_GRID
+    me = obj.data
+    if "anchor" not in me.attributes:
+        me.attributes.new("anchor", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", [c for v in me.vertices for c in v.co])
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    uv = bm.loops.layers.uv.active or bm.loops.layers.uv.new()
+    anchor = bm.verts.layers.float_vector["anchor"]
+    ty, tz = WIZARD_TIP
+    inv = body.matrix_world.inverted()
+    for (ry, rz), dy, length, width, (u0, u1) in WIZARD_SHEETS:
+        grid, roots = [], []
+        for j in range(nv + 1):
+            v = j / nv * length
+            row = []
+            for i in range(nu + 1):
+                u = 2 * i / nu - 1
+                root = Vector((u * WIZARD_ROOT_X * width, ry + WIZARD_ROOT_BACK[0] * u * u, rz + WIZARD_ROOT_BACK[1] * u * u))
+                if j == 0:
+                    # only under the jaw (behind the chin front), from outside, onto skin facing down: from the chin
+                    # front or from inside the head the ray found the lower lip
+                    hit, loc, nor, _ = body.ray_cast(inv @ root, (0, 0, 1), distance=WIZARD_ROOT_SNAP)
+                    if hit and root.y > WIZARD_SNAP_Y and nor.z < -0.3 and outside(body, root) > 0:
+                        root.z = (body.matrix_world @ loc).z - SKIN_OFFSET
+                    roots.append(root)
+                root = roots[i]
+                p = Vector((root.x * (1 - WIZARD_TAPER * v ** WIZARD_TAPER_POW),
+                            root.y + (ty + 0.01 * u * u + dy - root.y) * v,
+                            root.z + (tz - root.z) * v))
+                # out of the neck and chest (WIZARD_* are in the build frame, no FLIP)
+                gap, nor = outside(body, p, normal=True)
+                if gap < WIZARD_CLEAR:
+                    p += nor * (WIZARD_CLEAR - gap)
+                bv = bm.verts.new(p)
+                bv[anchor] = root
+                row.append(bv)
+            grid.append(row)
+        for j in range(nv):
+            for i in range(nu):
+                f = bm.faces.new((grid[j][i], grid[j + 1][i], grid[j + 1][i + 1], grid[j][i + 1]))
+                for loop, (a, b) in zip(f.loops, ((i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j))):
+                    loop[uv].uv = (u0 + (u1 - u0) * a / nu, WIZARD_UV_V[0] + (WIZARD_UV_V[1] - WIZARD_UV_V[0]) * b / nv)
+    bm.to_mesh(me)
+    bm.free()
 
 
 def correct(style, obj):
@@ -157,8 +241,10 @@ def project(obj, body):
     world = np.array([(mw @ Vector(p))[:] for p in basis])
     bvh = BVHTree.FromPolygons(world.tolist(), tris.tolist())
     idx, bary = [], []
-    for v in obj.data.vertices:
-        loc, _, ti, _ = bvh.find_nearest(v.co)
+    at = obj.data.attributes.get("anchor")
+    points = [Vector(a.vector) for a in at.data] if at else [v.co for v in obj.data.vertices]
+    for p in points:
+        loc, _, ti, _ = bvh.find_nearest(p)
         a, b, c = world[tris[ti]]
         idx.append(tris[ti])
         bary.append(barycentric(np.array(loc[:]), a, b, c))
