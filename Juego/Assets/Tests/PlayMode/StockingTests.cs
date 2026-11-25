@@ -738,6 +738,11 @@ public class StockingTests
     const float CatalogPlatesLookY = 0.40f; // armour close-up aims at the knee (m)
     const float CatalogPlatesDist = 1.0f; // and shows the whole lower leg (m)
     const float CatalogLacingLift = 0.22f; // the laced slit sits about 62 cm up (m)
+    const float CatalogSeatedAimShare = 0.6f; // seated close-up aims between the hip and the knee
+    const float CatalogSeatedDist = 0.75f; // from the outer side (m)
+    const float CatalogSeatedLift = 0.12f; // a little from above (m)
+    const float CatalogSeatedFov = 34f; // thigh and knee in frame (deg)
+    const float CatalogSeatedPlatesDist = 1.0f; // armour: knee, shin and thigh plates in frame (m)
     const float CatalogCamDist = 1.9f; // front camera distance for the catalogue sheet (m)
     const float CatalogLookY = 0.55f; // aim height above the floor: feet to waist in frame (m)
     const float CatalogFov = 36f; // vertical FOV of the catalogue sheet (deg)
@@ -892,6 +897,36 @@ public class StockingTests
             File.WriteAllBytes(Path.Combine(GalleryFolder, "unity_medias_raras_detalle_2.png"), partsSheet.EncodeToPNG());
             Object.Destroy(partsSheet);
             foreach (var t in parts) Object.Destroy(t);
+
+            // Seated (hip and knee at 90 deg): the mesh parts must bend with the leg, seen from the outer side.
+            var seated = new List<Texture2D>();
+            var ll = body.Bone("LeftLowerLeg");
+            var rl = body.Bone("RightLowerLeg");
+            var lf = body.Bone("LeftFoot");
+            var rf = body.Bone("RightFoot");
+            Quaternion lu0 = lu.localRotation, ru0 = ru.localRotation, ll0 = ll.localRotation, rl0 = rl.localRotation;
+            float hipL = PickSign(lu, ll, lrAxis, worldForward), hipR = PickSign(ru, rl, lrAxis, worldForward);
+            lu.rotation = Quaternion.AngleAxis(hipL * SitHipDeg, lrAxis) * lu.rotation;
+            ru.rotation = Quaternion.AngleAxis(hipR * SitHipDeg, lrAxis) * ru.rotation;
+            float kneeL = PickSign(ll, lf, lrAxis, -worldForward), kneeR = PickSign(rl, rf, lrAxis, -worldForward);
+            ll.rotation = Quaternion.AngleAxis(kneeL * KneeNinetyDeg, lrAxis) * ll.rotation;
+            rl.rotation = Quaternion.AngleAxis(kneeR * KneeNinetyDeg, lrAxis) * rl.rotation;
+            Vector3 kneeAt = Vector3.Lerp(ru.position, rl.position, CatalogSeatedAimShare);
+            Vector3 sideFrom = kneeAt - lrAxis * CatalogSeatedDist + Vector3.up * CatalogSeatedLift;
+            foreach (var n in new[] { "Media armada", "Medias de alas de murciélago", "Medias con volante", "Medias con ribete de piel", "Medias con correa de muslo" })
+            {
+                body.SetStocking(Named(n));
+                yield return null;
+                bool plates = Named(n).Armour; // the plates sit on the knee and shin: aim there
+                Vector3 at = plates ? rl.position : kneeAt;
+                Vector3 from = plates ? at - lrAxis * CatalogSeatedPlatesDist + Vector3.up * CatalogSeatedLift : sideFrom;
+                seated.Add(HumanBodyGalleryTests.Shot("medias_raras_sentada", from, at, CatalogSeatedFov, CatalogPanelWidth, CatalogPanelHeight, problems));
+            }
+            lu.localRotation = lu0; ru.localRotation = ru0; ll.localRotation = ll0; rl.localRotation = rl0;
+            var seatedSheet = CombineHorizontal(seated.ToArray());
+            File.WriteAllBytes(Path.Combine(GalleryFolder, "unity_medias_raras_sentada.png"), seatedSheet.EncodeToPNG());
+            Object.Destroy(seatedSheet);
+            foreach (var t in seated) Object.Destroy(t);
 
             for (int s = 0; s * CatalogPanelsPerSheet < panels.Count; s++)
             {

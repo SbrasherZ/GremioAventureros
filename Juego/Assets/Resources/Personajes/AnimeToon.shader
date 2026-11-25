@@ -347,7 +347,8 @@ Shader "Gremio/AnimeToon"
         #define STOCKING_BANDAGE_ANGLE 0.35 // bandage wrap slope (rad, 20 deg)
         #define STOCKING_BANDAGE_PITCH 0.022 // one wrap every 2.2 cm along the slope: 2.5 cm strips overlap (m)
         #define STOCKING_BANDAGE_LINE 0.0008 // dark overlap edge line (m)
-        #define STOCKING_BANDAGE_SHADE 0.82h // strip shading at its tucked-under start
+        #define STOCKING_BANDAGE_SHADE 0.7h // strip shading where it tucks under the next wrap (0.82 read flat)
+        #define STOCKING_BANDAGE_LIP 1.06h // the wrap's overlapping lip catches a little light
         #define STOCKING_BANDAGE_EDGE_DARKEN 0.35h
         #define STOCKING_BANDAGE_BOTTOM 0.08 // bandages start above the ankle (m)
         #define STOCKING_PATTERN_RIPPED 5 // StockingPattern values (HumanBody passes them as numbers)
@@ -603,7 +604,8 @@ Shader "Gremio/AnimeToon"
             float inside = saturate(min(0.5 - dq.x, 0.5 - dq.y) / qa * 2.0);
             float colour = lerp(0.5, parity, inside);
             float lineW = 0.5 * STOCKING_ARGYLE_LINE / size.x;
-            float stripe = saturate((lineW - min(dq.x, dq.y)) / qa + 0.5);
+            float lineDrawn = max(lineW, 0.75 * qa); // at least a pixel wide, fainter when widened
+            float stripe = saturate((lineDrawn - min(dq.x, dq.y)) / qa + 0.5) * (lineW / lineDrawn);
             return float2(colour, stripe);
         }
 
@@ -1504,7 +1506,8 @@ Shader "Gremio/AnimeToon"
                             }
                             else if (pattern == STOCKING_PATTERN_SEAM)
                             {
-                                half seam = (half)saturate((STOCKING_SEAM_HALF - (STOCKING_PI * r - abs(stockingUV.x))) / aaU + 0.5);
+                                float seamHalf = max(STOCKING_SEAM_HALF, 0.75 * aaU); // at least a pixel wide: far away it broke into dashes
+                                half seam = (half)(saturate((seamHalf - (STOCKING_PI * r - abs(stockingUV.x))) / aaU + 0.5) * (STOCKING_SEAM_HALF / seamHalf));
                                 knitColor *= 1.0h - (1.0h - STOCKING_SEAM_DARKEN) * seam;
                                 op = max(op, STOCKING_SEAM_OPACITY * seam);
                             }
@@ -1549,7 +1552,7 @@ Shader "Gremio/AnimeToon"
                                 float f = frac(sl / STOCKING_BANDAGE_PITCH);
                                 float fa = max((stockingUVAA.y + stockingUVAA.x) / STOCKING_BANDAGE_PITCH, 1e-4);
                                 half edge = (half)saturate((STOCKING_BANDAGE_LINE / STOCKING_BANDAGE_PITCH - f) / fa + 0.5);
-                                half shade = lerp(STOCKING_BANDAGE_SHADE, 1.0h, (half)smoothstep(0.0, 0.6, f));
+                                half shade = lerp(STOCKING_BANDAGE_SHADE, STOCKING_BANDAGE_LIP, (half)smoothstep(0.0, 0.85, f));
                                 knitColor = ss.color.rgb * shade * (1.0h - STOCKING_BANDAGE_EDGE_DARKEN * edge);
                                 op = (half)saturate((stockingUV.y - STOCKING_BANDAGE_BOTTOM) / stockingUVAA.y + 0.5);
                             }

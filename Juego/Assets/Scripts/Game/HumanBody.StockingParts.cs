@@ -31,7 +31,10 @@ public sealed partial class HumanBody
     const float FurRadius = 0.010f; // fur roll tube radius (m)
     const float FurPuff = 0.55f; // round puffs along the roll (share of its radius; smooth lumps read as a pipe)
     const float FurPuffs = 36f; // puffs round the leg
-    const float FurTuft = 0.12f; // small tufts across the roll (share of its radius)
+    const float FurTuft = 0.35f; // pointed tufts sticking out of the roll (share of its radius)
+    const float FurTufts = 90f; // tufts round the leg
+    const float FurTuftSharpness = 6f; // higher = thinner tuft points
+    const int FurSubdivide = 4; // fur columns per band edge vertex
     const int FurSegments = 10;
     const float WingSpan = 0.04f; // each bat wing reaches this far sideways from its root (m)
     const float WingRise = 0.045f; // wing tips rise this high above the root (m)
@@ -209,23 +212,33 @@ public sealed partial class HumanBody
 
     static void AppendFur(PartMesh pm, List<int> edge, List<Vector3> rp, LegMetrics m, float sideSign, float legPos)
     {
-        if (edge.Count < 3) return;
+        int n = edge.Count;
+        if (n < 3) return;
         LegAxes(m, out var up, out _, out _);
-        Vector3 Centre(int c)
+        // Sub-columns between the band's edge vertices: with one column per vertex the puffs aliased into a pipe.
+        int cols = n * FurSubdivide;
+        Vector3 Base(int k)
         {
-            Vector3 p = rp[edge[c]];
+            int c = k / FurSubdivide;
+            return Vector3.Lerp(rp[edge[c]], rp[edge[(c + 1) % n]], (float)(k % FurSubdivide) / FurSubdivide);
+        }
+        Vector3 Centre(int k)
+        {
+            Vector3 p = Base(k);
             return p + up * (FurRadius * 0.3f) + Radial(p, m, sideSign, legPos) * (FurRadius * 0.5f);
         }
-        Vector3 At(int c, int r)
+        Vector3 At(int k, int r)
         {
-            Vector3 p = rp[edge[c]];
+            Vector3 p = Base(k);
             Vector3 radial = Radial(p, m, sideSign, legPos);
             float phi = 2f * Mathf.PI * r / FurSegments;
             float theta = AngleAround(p, m, sideSign, legPos);
-            float lump = 1f + FurPuff * (Mathf.Abs(Mathf.Sin(theta * FurPuffs * 0.5f)) - 0.5f) + FurTuft * Mathf.Sin(5f * phi + theta * 31f);
-            return Centre(c) + (radial * Mathf.Cos(phi) + up * Mathf.Sin(phi)) * (FurRadius * lump);
+            float puff = FurPuff * (Mathf.Abs(Mathf.Sin(theta * FurPuffs * 0.5f)) - 0.5f);
+            float tuft = FurTuft * Mathf.Pow(Mathf.Abs(Mathf.Sin(theta * FurTufts * 0.5f + 2f * phi)), FurTuftSharpness);
+            return Centre(k) + (radial * Mathf.Cos(phi) + up * Mathf.Sin(phi)) * (FurRadius * (1f + puff + tuft));
         }
-        pm.Grid(edge.Count, FurSegments, true, At, (c, r) => At(c, r) - Centre(c), false, (c, r) => edge[c]);
+        int Anchor(int k, int r) => edge[((k + FurSubdivide / 2) / FurSubdivide) % n];
+        pm.Grid(cols, FurSegments, true, At, (k, r) => At(k, r) - Centre(k), false, Anchor);
     }
 
     // Local frame on a band vertex: x round the leg, y up, z out of the band; the emblem bends round the thigh.
