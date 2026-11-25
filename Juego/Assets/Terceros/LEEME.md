@@ -38,6 +38,12 @@ Mapas de Poly Haven a 1k que usan `soft_mat` (`armadura_peto_placas.py`) y `clot
 | 2026-11-22 | «Quatrefoil Jacquard Fabric» (colormass, Rico Cilliers): ídem | https://polyhaven.com/a/quatrefoil_jacquard_fabric | CC0 | `.../polyhaven/quatrefoil_jacquard_fabric_*_1k.jpg` | Brocado: tabardos Legendarios |
 | 2026-11-22 | «Floral Jacquard» (colormass, Rico Cilliers): ídem | https://polyhaven.com/a/floral_jacquard | CC0 | `.../polyhaven/floral_jacquard_*_1k.jpg` | Brocado oscuro: medias largas y pantimedias Raras o más (dibujo de encaje) |
 
+
+## Human Base Meshes (Blender Studio), solo referencia
+- Origen: paquete oficial `human-base-meshes-bundle-v1.4.1.zip` (~50 MB, espejo oficial `mirror.freedif.org/blender/demo/asset-bundles/human-base-meshes/`), bajado el 2026-11-23 con la aprobación del autor.
+- Licencia: CC0.
+- Uso: **solo referencia 3D** (cuerpo masculino realista `GEO-body_male_realistic` para mirar el relieve de pecho, abdomen y serrato). Vive en `herramientas/blender/descargas/human_base_meshes/` (fuera de git); nada de esto va al juego ni se exporta. Hoja: `docs/galeria/personajes/referencia_hbm_hombre.png` (`herramientas/blender/referencia_hbm.py`).
+
 ## Roslyn (Microsoft.CodeAnalysis), solo editor
 - Origen: lo instaló el botón «Install All» del paquete Unity MCP (`com.coplaydev.unity-mcp` v10.3.0) el 2026-11-24, con la aprobación del autor para dejarlo. Cinco DLL en `Juego/Assets/Plugins/Roslyn/` (Microsoft.CodeAnalysis, .CSharp, System.Collections.Immutable, System.Reflection.Metadata, System.Runtime.CompilerServices.Unsafe), unos 13 MB.
 - Licencia: MIT (Microsoft / .NET Foundation).
