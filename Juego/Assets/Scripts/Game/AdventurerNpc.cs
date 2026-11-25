@@ -635,7 +635,12 @@ public class AdventurerNpc : MonoBehaviour
 
     float SpeedFor(Vector3 first, Queue<Vector3> rest) => PaceSpeed(RemainingDistance(first, rest));
 
-    static float PaceSpeed(float remainingMetres) => GaitRules.Speed(GaitRules.Npc(remainingMetres), TrotSpeed, 1f);
+    float PaceSpeed(float remainingMetres) => GaitRules.Speed(GaitRules.Npc(remainingMetres), GearTrot, 1f);
+
+    // Its own trot: the standard one slowed by the kg of its gear (CombatRules.GearSpeed), as the Boss's in the arena; the walk
+    // stays the same for all. The escort keeps the Boss's pace instead, so the party moves together.
+    float GearTrot => TrotSpeed * CombatRules.GearSpeed(
+        Data?.MainHand != null && Adventurer.CanHold(Data.MainHand, Data.OffHand) ? new Loadout(Data.MainHand, Data.OffHand).Weight : 0f);
 
     float RemainingDistance(Vector3 first, Queue<Vector3> rest)
     {
@@ -1292,7 +1297,7 @@ public class AdventurerNpc : MonoBehaviour
             if (!AdvanceStrollTarget()) { FinishStroll(); return; }
         }
         bool late = Time.time - strollStartedAt > StrollMaxSeconds; // a long stroll in a big town: skip the remaining stops and hurry back
-        float speed = late ? TrotSpeed : PaceSpeed(RemainingStrollLegDistance());
+        float speed = late ? GearTrot : PaceSpeed(RemainingStrollLegDistance());
         transform.position = Vector3.MoveTowards(transform.position, target, speed * Time.deltaTime);
         if (transform.position != target) return;
         if (FlatDistance(target, GuildHall.EntranceCenter) < 0.05f) InTown = true;
