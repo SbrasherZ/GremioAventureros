@@ -33,6 +33,9 @@
     "falda_larga_f|peto_placas_f": {
      "cruces": 12
     },
+    "grebas_f|rodilleras_f": {
+     "cruces": 44
+    },
     "pantalon_f|peto_placas_f": {
      "cruces": 4
     }
@@ -41,16 +44,16 @@
     "falda_larga_f en peto_placas_f": {
      "n": 2,
      "mm": 2.9
+    },
+    "grebas_f en rodilleras_f": {
+     "n": 2,
+     "mm": 3.7
     }
    },
    "vuela": {
     "brazales_f": {
      "n": 2,
      "mm": 2.6
-    },
-    "grebas_f": {
-     "n": 2,
-     "mm": 3.0
     },
     "peto_placas_f": {
      "n": 2,
@@ -71,8 +74,8 @@
      "p90_mm": 194.3
     },
     "grebas_f": {
-     "p50_mm": 10.1,
-     "p90_mm": 20.6
+     "p50_mm": 10.2,
+     "p90_mm": 20.5
     },
     "hombreras_f": {
      "p50_mm": 28.2,
@@ -87,8 +90,8 @@
      "p90_mm": 31.3
     },
     "rodilleras_f": {
-     "p50_mm": 28.6,
-     "p90_mm": 43.4
+     "p50_mm": 16.3,
+     "p90_mm": 31.1
     }
    },
    "piel": {
@@ -132,6 +135,9 @@
     "falda_larga_f|peto_placas_f": {
      "cruces": 12
     },
+    "grebas_f|rodilleras_f": {
+     "cruces": 44
+    },
     "pantalon_f|peto_placas_f": {
      "cruces": 4
     }
@@ -144,16 +150,16 @@
     "falda_larga_f en peto_placas_f": {
      "n": 2,
      "mm": 2.9
+    },
+    "grebas_f en rodilleras_f": {
+     "n": 2,
+     "mm": 3.7
     }
    },
    "vuela": {
     "brazales_f": {
      "n": 2,
      "mm": 2.6
-    },
-    "grebas_f": {
-     "n": 2,
-     "mm": 3.0
     },
     "peto_placas_f": {
      "n": 2,
@@ -174,8 +180,8 @@
      "p90_mm": 194.3
     },
     "grebas_f": {
-     "p50_mm": 10.1,
-     "p90_mm": 20.6
+     "p50_mm": 10.2,
+     "p90_mm": 20.5
     },
     "hombreras_f": {
      "p50_mm": 27.9,
@@ -190,8 +196,8 @@
      "p90_mm": 31.5
     },
     "rodilleras_f": {
-     "p50_mm": 28.6,
-     "p90_mm": 43.4
+     "p50_mm": 16.3,
+     "p90_mm": 31.1
     }
    },
    "piel": {
@@ -252,6 +258,9 @@
     "falda_larga_f|peto_placas_f": {
      "cruces": 12
     },
+    "grebas_f|rodilleras_f": {
+     "cruces": 44
+    },
     "hombreras_f|peto_placas_f": {
      "cruces": 290
     },
@@ -263,6 +272,10 @@
     "falda_larga_f en peto_placas_f": {
      "n": 2,
      "mm": 2.9
+    },
+    "grebas_f en rodilleras_f": {
+     "n": 2,
+     "mm": 3.7
     },
     "hombreras_f en peto_placas_f": {
      "n": 18,
@@ -277,10 +290,6 @@
     "brazales_f": {
      "n": 2,
      "mm": 2.6
-    },
-    "grebas_f": {
-     "n": 2,
-     "mm": 3.0
     },
     "peto_placas_f": {
      "n": 2,
@@ -301,8 +310,8 @@
      "p90_mm": 194.3
     },
     "grebas_f": {
-     "p50_mm": 10.1,
-     "p90_mm": 20.6
+     "p50_mm": 10.2,
+     "p90_mm": 20.5
     },
     "hombreras_f": {
      "p50_mm": 25.6,
@@ -317,8 +326,8 @@
      "p90_mm": 31.0
     },
     "rodilleras_f": {
-     "p50_mm": 28.6,
-     "p90_mm": 43.4
+     "p50_mm": 16.3,
+     "p90_mm": 31.1
     }
    },
    "piel": {
@@ -374,6 +383,9 @@
     "falda_larga_f|peto_placas_f": {
      "cruces": 12
     },
+    "grebas_f|rodilleras_f": {
+     "cruces": 44
+    },
     "pantalon_f|peto_placas_f": {
      "cruces": 4
     }
@@ -386,16 +398,16 @@
     "falda_larga_f en peto_placas_f": {
      "n": 2,
      "mm": 2.9
+    },
+    "grebas_f en rodilleras_f": {
+     "n": 2,
+     "mm": 3.7
     }
    },
    "vuela": {
     "brazales_f": {
      "n": 2,
      "mm": 2.6
-    },
-    "grebas_f": {
-     "n": 2,
-     "mm": 3.0
     },
     "peto_placas_f": {
      "n": 2,
@@ -416,8 +428,8 @@
      "p90_mm": 194.3
     },
     "grebas_f": {
-     "p50_mm": 10.1,
-     "p90_mm": 20.6
+     "p50_mm": 10.2,
+     "p90_mm": 20.5
     },
     "hombreras_f": {
      "p50_mm": 28.2,
@@ -432,8 +444,8 @@
      "p90_mm": 31.3
     },
     "rodilleras_f": {
-     "p50_mm": 28.6,
-     "p90_mm": 43.4
+     "p50_mm": 16.3,
+     "p90_mm": 31.1
     }
    },
    "piel": {
@@ -486,6 +498,9 @@
     "falda_larga_f|peto_placas_f": {
      "cruces": 12
     },
+    "grebas_f|rodilleras_f": {
+     "cruces": 44
+    },
     "hombreras_f|peto_placas_f": {
      "cruces": 1404
     },
@@ -502,6 +517,10 @@
      "n": 2,
      "mm": 2.9
     },
+    "grebas_f en rodilleras_f": {
+     "n": 2,
+     "mm": 3.7
+    },
     "hombreras_f en peto_placas_f": {
      "n": 181,
      "mm": 3.9
@@ -515,10 +534,6 @@
     "brazales_f": {
      "n": 2,
      "mm": 2.6
-    },
-    "grebas_f": {
-     "n": 2,
-     "mm": 3.0
     },
     "peto_placas_f": {
      "n": 2,
@@ -539,8 +554,8 @@
      "p90_mm": 194.3
     },
     "grebas_f": {
-     "p50_mm": 10.1,
-     "p90_mm": 20.6
+     "p50_mm": 10.2,
+     "p90_mm": 20.5
     },
     "hombreras_f": {
      "p50_mm": 22.9,
@@ -555,8 +570,8 @@
      "p90_mm": 30.6
     },
     "rodilleras_f": {
-     "p50_mm": 28.6,
-     "p90_mm": 43.4
+     "p50_mm": 16.3,
+     "p90_mm": 31.1
     }
    },
    "piel": {
@@ -612,7 +627,7 @@
      "cruces": 40
     },
     "falda_larga_f|grebas_f": {
-     "cruces": 650
+     "cruces": 686
     },
     "falda_larga_f|pantalon_f": {
      "cruces": 46
@@ -621,7 +636,10 @@
      "cruces": 44
     },
     "falda_larga_f|rodilleras_f": {
-     "cruces": 42
+     "cruces": 26
+    },
+    "grebas_f|rodilleras_f": {
+     "cruces": 48
     },
     "pantalon_f|peto_placas_f": {
      "cruces": 6
@@ -629,7 +647,7 @@
    },
    "hundidas": {
     "falda_larga_f en grebas_f": {
-     "n": 9,
+     "n": 7,
      "mm": 3.0
     },
     "falda_larga_f en pantalon_f": {
@@ -640,9 +658,9 @@
      "n": 5,
      "mm": 3.5
     },
-    "falda_larga_f en rodilleras_f": {
-     "n": 2,
-     "mm": 2.2
+    "grebas_f en rodilleras_f": {
+     "n": 1,
+     "mm": 3.7
     },
     "peto_placas_f en pantalon_f": {
      "n": 1,
@@ -653,10 +671,6 @@
     "brazales_f": {
      "n": 2,
      "mm": 2.6
-    },
-    "grebas_f": {
-     "n": 2,
-     "mm": 3.0
     },
     "peto_placas_f": {
      "n": 2,
@@ -677,8 +691,8 @@
      "p90_mm": 216.4
     },
     "grebas_f": {
-     "p50_mm": 10.1,
-     "p90_mm": 21.0
+     "p50_mm": 10.2,
+     "p90_mm": 20.9
     },
     "hombreras_f": {
      "p50_mm": 30.0,
@@ -693,8 +707,8 @@
      "p90_mm": 31.5
     },
     "rodilleras_f": {
-     "p50_mm": 30.4,
-     "p90_mm": 43.4
+     "p50_mm": 15.7,
+     "p90_mm": 35.3
     }
    },
    "piel": {
@@ -714,17 +728,9 @@
      "mm2": 5363.9,
      "n": 5
     },
-    "LeftLowerLeg": {
-     "mm2": 1820.5,
-     "n": 2
-    },
     "Hips": {
      "mm2": 333.3,
      "n": 1
-    },
-    "RightLowerLeg": {
-     "mm2": 452.8,
-     "n": 2
     },
     "Spine": {
      "mm2": 198.1,
@@ -768,7 +774,7 @@
      "cruces": 24
     },
     "falda_larga_f|grebas_f": {
-     "cruces": 302
+     "cruces": 346
     },
     "falda_larga_f|pantalon_f": {
      "cruces": 51
@@ -777,7 +783,10 @@
      "cruces": 14
     },
     "falda_larga_f|rodilleras_f": {
-     "cruces": 21
+     "cruces": 27
+    },
+    "grebas_f|rodilleras_f": {
+     "cruces": 48
     },
     "pantalon_f|peto_placas_f": {
      "cruces": 4
@@ -785,26 +794,22 @@
    },
    "hundidas": {
     "falda_larga_f en grebas_f": {
-     "n": 8,
+     "n": 7,
      "mm": 2.4
-    },
-    "falda_larga_f en pantalon_f": {
-     "n": 2,
-     "mm": 6.7
     },
     "falda_larga_f en peto_placas_f": {
      "n": 2,
      "mm": 3.0
+    },
+    "grebas_f en rodilleras_f": {
+     "n": 2,
+     "mm": 3.7
     }
    },
    "vuela": {
     "brazales_f": {
      "n": 2,
      "mm": 2.6
-    },
-    "grebas_f": {
-     "n": 2,
-     "mm": 3.0
     },
     "peto_placas_f": {
      "n": 2,
@@ -825,8 +830,8 @@
      "p90_mm": 211.8
     },
     "grebas_f": {
-     "p50_mm": 10.1,
-     "p90_mm": 21.0
+     "p50_mm": 10.2,
+     "p90_mm": 20.9
     },
     "hombreras_f": {
      "p50_mm": 28.2,
@@ -841,8 +846,8 @@
      "p90_mm": 31.3
     },
     "rodilleras_f": {
-     "p50_mm": 30.5,
-     "p90_mm": 43.6
+     "p50_mm": 15.6,
+     "p90_mm": 34.4
     }
    },
    "piel": {
@@ -856,14 +861,6 @@
     },
     "RightShoulder": {
      "mm2": 4416.4,
-     "n": 3
-    },
-    "LeftLowerLeg": {
-     "mm2": 1759.7,
-     "n": 1
-    },
-    "RightLowerLeg": {
-     "mm2": 594.9,
      "n": 3
     },
     "Chest": {
@@ -893,8 +890,8 @@
    },
    "brazos": {
     "falda_larga_f": {
-     "n": 3,
-     "mm": 12.8
+     "n": 5,
+     "mm": 11.4
     },
     "peto_placas_f": {
      "n": 1042,
@@ -906,35 +903,35 @@
      "cruces": 40
     },
     "brazales_f|falda_larga_f": {
-     "cruces": 224
+     "cruces": 246
     },
     "brazales_f|peto_placas_f": {
      "cruces": 24
     },
-    "falda_larga_f|pantalon_f": {
-     "cruces": 18
-    },
     "falda_larga_f|peto_placas_f": {
-     "cruces": 159
+     "cruces": 183
     },
     "falda_larga_f|rodilleras_f": {
-     "cruces": 244
+     "cruces": 173
+    },
+    "grebas_f|rodilleras_f": {
+     "cruces": 60
     }
    },
    "hundidas": {
     "falda_larga_f en rodilleras_f": {
      "n": 4,
-     "mm": 2.9
+     "mm": 2.5
+    },
+    "grebas_f en rodilleras_f": {
+     "n": 2,
+     "mm": 3.7
     }
    },
    "vuela": {
     "brazales_f": {
      "n": 2,
      "mm": 2.6
-    },
-    "grebas_f": {
-     "n": 2,
-     "mm": 3.0
     },
     "peto_placas_f": {
      "n": 2,
@@ -951,12 +948,12 @@
      "p90_mm": 28.4
     },
     "falda_larga_f": {
-     "p50_mm": 91.1,
-     "p90_mm": 163.8
+     "p50_mm": 89.8,
+     "p90_mm": 166.7
     },
     "grebas_f": {
-     "p50_mm": 10.0,
-     "p90_mm": 20.6
+     "p50_mm": 10.1,
+     "p90_mm": 20.5
     },
     "hombreras_f": {
      "p50_mm": 28.2,
@@ -971,8 +968,8 @@
      "p90_mm": 31.3
     },
     "rodilleras_f": {
-     "p50_mm": 30.6,
-     "p90_mm": 42.8
+     "p50_mm": 15.6,
+     "p90_mm": 37.5
     }
    },
    "piel": {
@@ -988,14 +985,6 @@
      "mm2": 4398.5,
      "n": 3
     },
-    "RightLowerLeg": {
-     "mm2": 1686.0,
-     "n": 3
-    },
-    "LeftLowerLeg": {
-     "mm2": 1686.0,
-     "n": 3
-    },
     "Chest": {
      "mm2": 1596.6,
      "n": 6
@@ -1009,8 +998,8 @@
   "sentada": {
    "cuerpo": {
     "falda_larga_f": {
-     "n": 31,
-     "mm": 26.0
+     "n": 27,
+     "mm": 21.0
     },
     "pantalon_f": {
      "n": 10,
@@ -1019,12 +1008,16 @@
     "peto_placas_f": {
      "n": 76,
      "mm": 9.8
+    },
+    "rodilleras_f": {
+     "n": 14,
+     "mm": 4.6
     }
    },
    "brazos": {
     "falda_larga_f": {
-     "n": 83,
-     "mm": 15.6
+     "n": 60,
+     "mm": 15.4
     },
     "peto_placas_f": {
      "n": 1042,
@@ -1036,21 +1029,28 @@
      "cruces": 40
     },
     "brazales_f|falda_larga_f": {
-     "cruces": 1599
+     "cruces": 1554
     },
     "brazales_f|peto_placas_f": {
      "cruces": 24
     },
     "falda_larga_f|pantalon_f": {
-     "cruces": 359
+     "cruces": 364
     },
     "falda_larga_f|peto_placas_f": {
-     "cruces": 739
+     "cruces": 708
+    },
+    "grebas_f|rodilleras_f": {
+     "cruces": 60
     }
    },
    "hundidas": {
     "falda_larga_f en peto_placas_f": {
      "n": 10,
+     "mm": 3.7
+    },
+    "grebas_f en rodilleras_f": {
+     "n": 2,
      "mm": 3.7
     }
    },
@@ -1058,10 +1058,6 @@
     "brazales_f": {
      "n": 2,
      "mm": 2.6
-    },
-    "grebas_f": {
-     "n": 2,
-     "mm": 3.0
     },
     "peto_placas_f": {
      "n": 2,
@@ -1078,12 +1074,12 @@
      "p90_mm": 28.4
     },
     "falda_larga_f": {
-     "p50_mm": 63.4,
-     "p90_mm": 175.4
+     "p50_mm": 59.6,
+     "p90_mm": 164.8
     },
     "grebas_f": {
-     "p50_mm": 10.0,
-     "p90_mm": 20.6
+     "p50_mm": 10.1,
+     "p90_mm": 20.5
     },
     "hombreras_f": {
      "p50_mm": 28.2,
@@ -1098,8 +1094,8 @@
      "p90_mm": 31.3
     },
     "rodilleras_f": {
-     "p50_mm": 28.2,
-     "p90_mm": 38.4
+     "p50_mm": 16.3,
+     "p90_mm": 43.2
     }
    },
    "piel": {
@@ -1115,21 +1111,13 @@
      "mm2": 4408.4,
      "n": 3
     },
-    "RightLowerLeg": {
-     "mm2": 2256.6,
-     "n": 2
-    },
-    "LeftLowerLeg": {
-     "mm2": 2254.5,
-     "n": 2
-    },
     "Chest": {
      "mm2": 1611.8,
      "n": 8
     },
     "Hips": {
-     "mm2": 454.2,
-     "n": 5
+     "mm2": 184.2,
+     "n": 3
     }
    }
   }
@@ -1145,7 +1133,7 @@
    "errores": 0
   },
   "grebas_f": {
-   "errores": 3
+   "errores": 1
   },
   "hombreras_f": {
    "errores": 1
@@ -1157,8 +1145,8 @@
    "errores": 1
   },
   "rodilleras_f": {
-   "errores": 2
+   "errores": 1
   }
  },
- "fecha": "2026-11-23 01:06"
+ "fecha": "2026-11-23 15:19"
 }

@@ -48,8 +48,11 @@ T = Matrix.Translation
 
 # ------------------------------------------------------------------ patches on sn (this process only)
 
-_fingers0, _swivel0 = sn.fingers, sn.swivel
-SWW = {"Left": 1.0, "Right": 1.0}     # share of sn.swivel's elbow turn kept: 0 at the stand (FK arms exactly)
+# the originals, kept on sn so importlib.reload (MCP sessions) does not wrap the wrappers
+_fingers0 = sn.__dict__.setdefault("_orig_fingers", sn.fingers)
+_swivel0 = sn.__dict__.setdefault("_orig_swivel", sn.swivel)
+SWW = {"Left": 1.0, "Right": 1.0}
+PREV_E = {}                           # last built frame's elbow side per arm (world, square to shoulder-hand)     # share of sn.swivel's elbow turn kept: 0 at the stand (FK arms exactly)
 
 
 def fingers(rig, sd, k):
@@ -87,7 +90,7 @@ sn.fingers, sn.swivel = fingers, swivel
 
 def landmarks(rig):
     P = rig.pose.bones
-    return {b: P[b].matrix.copy() for b in ("Hips", "UpperChest")}
+    return {b: P[b].matrix.copy() for b in ("Hips", "UpperChest", "Head")}
 
 
 def stand_d(an):
@@ -99,7 +102,7 @@ def stand_d(an):
         d.update({"sh_" + s: (0, 0, 0), "fo_" + s: (0, 0, 0), "fp_" + s: (0.0,), "fy_" + s: (0.0,),
                   "kp_" + s: (0.0,), "hl_" + s: tuple(Mi @ R[sd]["palm"]),
                   "hr_" + s: deg_eul(M3i @ eul(R[sd]["ho"])), "he_" + s: tuple(M3i @ R[sd]["elbow"]),
-                  "cu_" + s: (1.0,), "sw_" + s: (0.0,)})
+                  "cu_" + s: (1.0,), "sw_" + s: (0.0,), "fx_" + s: (0.0,) * 5})
     return d
 
 
@@ -141,12 +144,31 @@ def leg(rig, s, sd, sgn, d):
     return miss
 
 
+FINGERS5 = ("Thumb", "Index", "Middle", "Ring", "Little")
+
+
+def finger_fix(rig, sd, angs):
+    """Extra curl per finger (deg, + toward the palm), shared 1 / 0.6 / 0.3 by its three joints, in the T-pose about
+    the finger's own hinge (as sn.fingers curls): a hand resting on the body takes the surface's shape."""
+    P = rig.pose.bones
+    n = Vector((0, 0, -1))
+    for fg, a in zip(FINGERS5, angs):
+        if abs(a) < 1e-3:
+            continue
+        b = [P[sd + fg + j] for j in w.JOINTS]
+        axis = (b[2].head - b[0].head).normalized().cross(n).normalized()
+        for pb, share in zip(b, (1.0, 0.6, 0.3)):
+            w.about(pb, pb.head.copy(), Matrix.Rotation(math.radians(a * share), 3, axis))
+
+
 def pose_d(rig, d, an):
     """Pose one frame; returns (arm miss, leg miss) in m."""
     P = rig.pose.bones
     pg.reset_pose(rig)
     for s, sd, _ in SD:
         fingers(rig, sd, d["cu_" + s][0])
+        if "fx_" + s in d:
+            finger_fix(rig, sd, d["fx_" + s])
     sn.arms_down(rig)
     hh = R["hips_head"]
     P["Hips"].matrix = T(hh + Vector(d["hip"])) @ eul(d["pr"]).to_4x4() @ T(-hh) @ R["hips"]
@@ -160,8 +182,33 @@ def pose_d(rig, d, an):
     for s, sd, _ in SD:
         M = P[an[s]].matrix
         SWW[sd] = d["sw_" + s][0]
-        am = max(am, sn.solve_arm(rig, sd, M @ Vector(d["hl_" + s]), M.to_3x3() @ eul(d["hr_" + s]),
-                                  M.to_3x3() @ Vector(d["he_" + s]), soft=False))
+        # in the air (In / Out) the hand is turned on its forearm by interpolated wrist angles (sn's `rel`):
+        # turned in the anchor frame the forearm went round through +-180 of supination (156 deg in a frame)
+        rel = (d["ra_" + s][0], d["aa_" + s], 0.0) if "ra_" + s in d and d["ra_" + s][0] > 1e-4 else None
+        pole = (M.to_3x3() @ Vector(d["he_" + s])).normalized()
+        if rel and sd in PREV_E:
+            # in the air the elbow keeps last frame's side: the pole going from "back" (stand) to "out" passed
+            # near the shoulder-hand line and the elbow flipped sides in a frame (70-90 deg, crossed / behind)
+            pole = pole + 2.0 * rel[0] * PREV_E[sd]
+        target = M @ Vector(d["hl_" + s])
+        am = max(am, sn.solve_arm(rig, sd, target, M.to_3x3() @ eul(d["hr_" + s]), pole, soft=False, rel=rel))
+        fk = d["fk_" + s][0] if "fk_" + s in d else 0.0
+        if fk > 1e-4:
+            # near the stand the arm is the captured FK arm, eased into the IK one by bone rotations: the IK arm
+            # differs from it by the elbow swivel (30 deg), and taking that swivel in part made the arm jump 50
+            # deg in a frame whenever the IK's elbow solution changed side
+            for b in ("UpperArm", "LowerArm", "Hand"):
+                pb = P[sd + b]
+                q0, q1 = pb.matrix_basis.to_quaternion(), R["basis"][sd + b].to_quaternion()
+                if q0.dot(q1) < 0:
+                    q1.negate()
+                pb.matrix_basis = q0.slerp(q1, fk).to_matrix().to_4x4()
+            bpy.context.view_layer.update()
+        if sn.TRACKING[0]:
+            S0 = P[sd + "UpperArm"].head
+            t = (P[sd + "Hand"].head - S0).normalized()
+            e = P[sd + "LowerArm"].head - S0
+            PREV_E[sd] = (e - t * e.dot(t)).normalized()
     return am, lm
 
 
@@ -171,6 +218,14 @@ def pose_d(rig, d, an):
 # armour) half width 0.23 at z 1.20 (m) / 0.19 at z 1.05 (f); chest front y -0.11 (m) / -0.13 at z 1.25 (f).
 
 POSTURES = {}
+# female left hand resting open on the waist, above the belt (palm, fingers, palm normal, curl), set looking at it
+# in the author's Blender: palm on the skin (-0.3 mm), fingertips 1-8 mm off, fingers over the belt. v1 (curl 0.7,
+# 1.5 cm lower, pushed out by the clearance as the fingers met the belt) floated in the air ("no al aire")
+# v3 (author: "toda la palma... queda en el aire"): fingers forward along the waist, above the belt (pointing down
+# they bridged over the belt and the palm stood 2-3 cm off); conform() and fit_rest() then lay it on the body
+# on the front of the waist, between belt (top z 1.04) and breastplate (from z 1.16), fingers to the navel: the old
+# hand on the side (0.195, 0.02, 1.08) rested on the belt, and on the base body it floated 2-3 cm (author 2026-11-24)
+WAIST = ((0.10, -0.045, 1.125), (-0.55, -0.6, -0.35), (-0.7, 0.7, 0.0), 0.3)
 
 
 def posture(sx, name, label):
@@ -200,12 +255,15 @@ def m_cruzado():
     d.update(fo_L=(0.05, 0, 0), fo_R=(-0.02, 0.0, 0), fy_L=(8.0,), fy_R=(5.0,), hip=(0.015, 0.012, -0.006),
              pr=(-2.0, 0, 0), uc=(-2.0, 0, 0), hd=(-4.0, 0, 0))
     # left forearm under, its hand tucked against the right upper arm; right forearm over it, hand on the left
-    # biceps
-    hand(d, "L", an, (-0.10, -0.15, 1.215), (-1, 0.25, 0), (0, 1, 0.2), (0.6, 0, -1), 1.1)
-    hand(d, "R", an, (0.10, -0.19, 1.26), (1, 0.3, -0.1), (0, 1, -0.3), (-0.6, 0, -1), 1.2)
-    return d, an, dict(steps="L", clear=dict(L=(0, -1, 0), R=(0, -1, 0.15)), shift=1.0,
+    # biceps. 2026-11-24, on the base body: crossed over the breastplate they floated 6-8 cm off the chest; now
+    # 3.5-4 cm nearer and cleared skin to skin (rest_on)
+    hand(d, "L", an, (-0.10, -0.115, 1.215), (-1, 0.25, 0), (0, 1, 0.2), (0.6, 0, -1), 1.1)
+    hand(d, "R", an, (0.10, -0.15, 1.26), (1, 0.3, -0.1), (0, 1, -0.3), (-0.6, 0, -1), 1.2)
+    return d, an, dict(steps="L", clear=dict(L=(0, -1, 0), R=(0, -1, 0.15)), rest_on="skin", shift=1.0,
                        gesture=(115, 50, {"hd": (-3.0, 4.0, 0), "uc": (-1.5, 0, 0)}),
-                       via=dict(L=(0.55, (0.02, -0.14, 0.03)), R=(0.6, (-0.02, -0.17, 0.05))))
+                       # half the way forward it took round the breastplate: on the skin the forearms reached
+                       # out with hands hanging (looked like a zombie, In and Out)
+                       via=dict(L=(0.55, (0.02, -0.07, 0.03)), R=(0.6, (-0.02, -0.085, 0.05))))
 
 
 @posture("m", "Jarras", "manos en la cadera")
@@ -216,26 +274,83 @@ def m_jarras():
              uc=(-4.0, 0, 0), hd=(-3.0, 0, 0))
     for s, sd, sgn in SD:
         d["sh_" + s] = (0, 0, sgn * 3.0)
-        hand(d, s, an, (sgn * 0.235, 0.04, 1.075), (-sgn * 0.05, -0.75, -1), (-sgn, 0.0, -0.1), (sgn, 0.2, 0), 1.3)
-    return d, an, dict(steps="LR", clear=dict(L=(1, 0, 0), R=(-1, 0, 0)), shift=1.0,
+        # open hand resting on the hip, on the skin (2026-11-24, base body: on the breastplate's side, x 0.265, it
+        # floated 5 cm off the bare waist; earlier the half fist 3.5 cm out floated even on the armour)
+        hand(d, s, an, (sgn * 0.175, 0.01, 1.08), (-sgn * 0.05, -0.75, -1), (-sgn, 0, -0.15), (sgn, 0.2, 0), 0.55)
+    return d, an, dict(steps="LR", shift=1.0, rest="LR", rest_on="skin",
                        gesture=(100, 50, {"uc": (-2.5, 0, 0), "sh_L": (0, -1.5, 1.5), "sh_R": (0, 1.5, -1.5),
                                           "hd": (-2.0, 0, 0)}),
                        via=dict(L=(0.5, (0.08, 0.02, 0.02)), R=(0.5, (-0.08, 0.02, 0.02))))
 
 
-@posture("m", "Cinturon", "pulgares en el cinturón")
-def m_cinturon():
+@posture("m", "Descanso", "en descanso")
+def m_descanso():
     an = dict(L="Hips", R="Hips")
     d = stand_d(an)
-    # weight on the right leg: hips over it, the left hip drops, the left knee eases, foot forward and out
-    d.update(hip=(-0.035, 0.0, -0.012), pr=(0, 5.0, -3.0), sp=(0, -3.5, 2.0), ch=(0, -1.5, 0), hd=(1.0, -1.5, 0),
-             fo_L=(0.065, -0.07, 0), fy_L=(14.0,), fp_L=(5.0,), fy_R=(6.0,))
+    d.update(fo_L=(0.08, 0, 0), fo_R=(-0.08, 0, 0), fy_L=(8.0,), fy_R=(8.0,), hip=(0, 0, -0.01),
+             uc=(-3.0, 0, 0), hd=(-3.0, 0, 0))
     for s, sd, sgn in SD:
-        hand(d, s, an, (sgn * 0.12, -0.14, 1.06), (-sgn * 0.25, -0.1, -1), (-sgn * 0.6, 0.8, 0), (sgn, 0.4, 0), 1.2)
-    return d, an, dict(steps="L", clear=dict(L=(0, -1, 0), R=(0, -1, 0)), shift=-1.0,
-                       gesture=(105, 56, {"hl_L": (0, 0.012, 0), "hl_R": (0, 0.012, 0), "hip": (-0.006, 0, 0),
-                                          "fp_L": 4.0}),
-                       via=dict(L=(0.5, (0.07, -0.05, 0.02)), R=(0.5, (-0.07, -0.05, 0.02))))
+        d["sh_" + s] = (0, 0, sgn * 2.0)
+    # parade rest: hands behind the back, palms out, the right hand in the left. The bodyguard version (hands held
+    # in front, low) does not fit this armour: the arms went 38 mm into the breastplate and the hands barely met.
+    # Author 2026-11-24 on the base body, "este está todo deforme", then "mira el brazo cómo se dobla mal": the
+    # hands cleared the breastplate 10 cm behind the back (shoulders pulled back), and the left hand reached over
+    # to the right fist palm-in: its elbow at the spine, the upper arm across the back, forearm turned 82 deg.
+    # Now both hands at the middle, palms out, mirrored, on the skin (postures are set on the base body)
+    hand(d, "L", an, (0.015, 0.17, 0.99), (-0.6, 0.0, -0.8), (0, 1, 0), (1, 0.6, -0.3), 1.0)
+    hand(d, "R", an, (-0.015, 0.185, 1.0), (0.6, 0.0, -0.8), (0, 1, 0), (-1, 0.6, -0.3), 1.3)
+    return d, an, dict(steps="LR", touch="RL", touch_on="skin", shift=1.0, back=True,
+                       gesture=(110, 48, {"uc": (-2.0, 0, 0), "hd": (-2.5, 0, 0), "sh_L": (0, 0, 1.5),
+                                          "sh_R": (0, 0, -1.5)}),
+                       via=dict(L=(0.5, (0.08, 0.06, 0)), R=(0.5, (-0.08, 0.06, 0))))
+
+
+@posture("m", "Pensativo", "pensativo")
+def m_pensativo():
+    an = dict(L="UpperChest", R="Head")
+    d = stand_d(an)
+    d.update(hip=(0.03, 0, -0.008), pr=(0, -4.0, 2.0), sp=(0, 3.0, -1.0), hd=(5.0, 4.0, 6.0),
+             fo_R=(-0.02, -0.06, 0), fy_R=(12.0,), fp_R=(4.0,), fy_L=(6.0,))
+    # left forearm across the waist holds the right elbow; the right hand at the chin
+    # set looking at it (MCP): the elbows sit in front of the breastplate (short VRoid arms: the right elbow high,
+    # the left hand under it, palm half up); first try put both elbows 38 mm into the trunk. 2026-11-24 (author: "le
+    # queda espacio y está en el aire"): the fist was 44 mm off the chin; now on it (touch, anchored to the head)
+    hand(d, "L", an, (-0.085, -0.225, 1.245), (-1, 0, -0.2), (0, 0.8, 0.6), (1, -0.7, -0.4), 1.1)
+    hand(d, "R", an, (-0.025, -0.15, 1.50), (0.05, 0.25, 1), (0, 1, -0.1), (-0.2, -1, -0.6), 1.4)
+    return d, an, dict(steps="R", clear=dict(L=(0, -1, 0)), touch="R", shift=1.0, gaze_k=0.35,
+                       look=(70, 30, 6.0, 2.0),
+                       gesture=(115, 50, {"hd": (2.0, -2.0, -4.0)}),
+                       via=dict(L=(0.5, (0, -0.08, 0)), R=(0.5, (0, -0.10, -0.05))))
+
+
+@posture("m", "Nuca", "mano en la nuca")
+def m_nuca():
+    an = dict(L="UpperChest", R="UpperChest")
+    d = stand_d(an)
+    d.update(hip=(-0.03, 0, -0.008), pr=(0, 4.0, -2.0), sp=(0, -3.0, 1.0), hd=(-3.0, -3.0, -4.0),
+             fo_L=(0.03, -0.06, 0), fy_L=(14.0,), fp_L=(4.0,), fy_R=(6.0,))
+    # the left hand behind the head, elbow up and out; the right arm hangs loose
+    hand(d, "L", an, (0.03, 0.13, 1.57), (-1, 0, 0.3), (0, -1, 0), (0.8, -0.6, 1.0), 1.0)   # elbow up, at head height
+    hand(d, "R", an, (-0.30, 0.02, 0.935), (-0.12, -0.1, -1), (1, 0.25, 0), (-0.2, 1, 0), 1.0, 0.0)
+    return d, an, dict(steps="L", clear=dict(L=(0, 1, 0.3)), hands_only=True, shift=-1.0, free="R",
+                       gesture=(105, 50, {"hd": (-3.0, 0, 3.0), "uc": (-1.5, 0, 0)}),
+                       via=dict(L=(0.5, (0.12, -0.08, 0))))
+
+
+@posture("m", "Guardia", "guardia suelta")
+def m_guardia():
+    an = dict(L="UpperChest", R="UpperChest")
+    d = stand_d(an)
+    # left foot forward, right back and out, knees soft; trunk turned right, chest back toward the front;
+    # loose fists up, the left one ahead
+    d.update(fo_L=(0.02, -0.14, 0), fo_R=(-0.06, 0.10, 0), fy_L=(-4.0,), fy_R=(28.0,), fp_R=(8.0,),
+             hip=(0.0, 0.0, -0.035), pr=(4.0, 0, -18.0), sp=(2.0, 0, 8.0), ch=(0, 0, 4.0), hd=(-4.0, 0, 6.0))
+    # set looking at it (MCP): palms in (they faced out: supination 110), fists at chin height, elbows down
+    hand(d, "L", an, (0.10, -0.30, 1.46), (0.1, -0.6, 1), (-1, 0, 0), (0.6, 0, -1), 1.8)
+    hand(d, "R", an, (-0.09, -0.19, 1.47), (-0.1, -0.6, 1), (1, 0, 0), (-0.6, 0, -1), 1.8)
+    return d, an, dict(steps="LR", shift=1.0, bounce=0.008, gaze_k=0.4,
+                       gesture=(110, 40, {"hl_L": (0, 0, -0.03), "hd": (2.0, 0, 0)}),
+                       via=dict(L=(0.5, (0.05, -0.05, 0)), R=(0.5, (-0.05, -0.05, 0))))
 
 
 @posture("f", "Dama", "manos al frente")
@@ -246,11 +361,12 @@ def f_dama():
              uc=(-1.0, 0, 0))
     d.update(sh_L=(0, 0, -4.0), sh_R=(0, 0, 4.0))       # shoulders a little forward: the hands meet in front
     # elbows held out by the pole (the full swivel brought them in front of the belly to ease the wrists)
-    hand(d, "L", an, (0.015, -0.18, 0.96), (-0.45, -0.1, -0.9), (0, 1, 0.15), (1, 0.15, -0.3), 0.9, 0.3)
-    hand(d, "R", an, (-0.02, -0.205, 0.97), (0.45, -0.1, -0.9), (0, 1, 0.15), (-1, 0.15, -0.3), 0.9, 0.3)
-    # no clearance search: the bracer tops touch the breastplate's lower edge (a few mm, metal on metal) and pushing
-    # the hands forward took them out of reach (VRoid arms are short; 24 mm short)
-    return d, an, dict(steps="R", shift=1.0,
+    # author 2026-11-24 on the base body ("se ve deforme el brazo, no entiendo qué pose es así"): the hands, set to
+    # clear the breastplate, held nothing 10 cm off the belly; now laid on the body low in front (touch). With the
+    # long skirt the fingers go 3 cm into its front flaps (Unity's Cloth has to push them)
+    hand(d, "L", an, (0.015, -0.11, 0.955), (-0.45, -0.1, -0.9), (0, 1, 0.15), (1, 0.15, -0.3), 0.9, 0.3)
+    hand(d, "R", an, (-0.02, -0.13, 0.965), (0.45, -0.1, -0.9), (0, 1, 0.15), (-1, 0.15, -0.3), 0.9, 0.3)
+    return d, an, dict(steps="R", shift=1.0, touch="LR", touch_on="trunk",
                        gesture=(112, 48, {"hd": (2.0, 5.0, 0), "cu_L": 0.2, "cu_R": 0.2}))
 
 
@@ -260,9 +376,9 @@ def f_cadera():
     d = stand_d(an)
     d.update(hip=(0.045, 0.0, -0.012), pr=(0, -6.0, 4.0), sp=(0, 4.0, -2.0), ch=(0, 2.0, -1.0), hd=(1.0, 3.0, 2.0),
              fo_R=(-0.04, -0.08, 0), fy_R=(16.0,), fp_R=(6.0,), fy_L=(6.0,))
-    hand(d, "L", an, (0.2, 0.02, 1.06), (0.05, -0.75, -1), (-1, 0, -0.1), (1, 0.5, 0), 0.7)
+    hand(d, "L", an, WAIST[0], WAIST[1], WAIST[2], (1, 0.5, 0), WAIST[3])
     hand(d, "R", an, (-0.28, 0.0, 0.93), (-0.1, -0.2, -1), (1, 0.4, 0), (-0.2, 1, 0), 1.0, 0.0)
-    return d, an, dict(steps="R", clear=dict(L=(1, 0, 0)), shift=1.0, free="R",
+    return d, an, dict(steps="R", shift=1.0, free="R", rest="L",
                        gesture=(100, 54, {"hip": (0.008, 0, 0), "pr": (0, -1.5, 0), "hd": (0, 4.0, 0)}),
                        via=dict(L=(0.5, (0.05, 0.02, 0))))
 
@@ -273,9 +389,14 @@ def f_cruzada():
     d = stand_d(an)
     d.update(hip=(-0.035, 0.0, -0.01), pr=(0, 5.0, -3.0), sp=(0, -3.0, 1.5), hd=(2.0, -4.0, -3.0),
              fo_L=(0.03, -0.06, 0), fy_L=(14.0,), fp_L=(5.0,), fy_R=(5.0,))
-    hand(d, "L", an, (-0.08, -0.145, 1.16), (-1, 0.35, 0), (0, 1, 0.2), (0.6, 0, -1), 1.0)
-    hand(d, "R", an, (0.09, -0.18, 1.19), (1, 0.4, -0.1), (0, 1, -0.3), (-0.6, 0, -1), 1.0)
-    return d, an, dict(steps="L", clear=dict(L=(0, -1, 0), R=(0, -1, 0.15)), shift=-1.0,
+    # 2026-11-24, on the base body: crossed over the breastplate the forearms floated 5 cm off the belly; now
+    # nearer and cleared skin to skin (rest_on), under the bust
+    # author 2026-11-24 ("no bajes los brazos... los dos pechos tienen que subir"): the forearms lift the big bust
+    # (BodyJiggle colliders): left arm 3 cm up, right hand 1.5 cm down, right elbow raised, so both breasts rise
+    # alike (v9 at most: 28 / 29.5 mm of push, under the 35 mm cap; preview cruzada_busto_video.py)
+    hand(d, "L", an, (-0.08, -0.11, 1.19), (-1, 0.35, 0), (0, 1, 0.2), (0.6, 0, -1), 1.0)
+    hand(d, "R", an, (0.09, -0.14, 1.17), (1, 0.4, -0.1), (0, 1, -0.3), (-0.6, 0, -0.22), 1.0)
+    return d, an, dict(steps="L", clear=dict(L=(0, -1, 0), R=(0, -1, 0.15)), rest_on="skin", shift=-1.0,
                        gesture=(110, 50, {"hd": (0, 5.0, 3.0), "cu_R": 0.3}),
                        via=dict(L=(0.5, (0, -0.07, 0.03)), R=(0.55, (0, -0.09, 0.05))))
 
@@ -286,11 +407,84 @@ def f_espalda():
     d = stand_d(an)
     d.update(sp=(3.0, 0, 0), uc=(-5.0, 0, 0), hd=(2.0, 5.0, 0), kp_L=(-5.0,), kp_R=(-5.0,),
              fo_R=(-0.005, -0.12, 0), fp_R=(22.0,), fy_R=(4.0,), hip=(0.01, 0.0, -0.004))
-    hand(d, "L", an, (0.03, 0.20, 1.0), (-0.6, 0.0, -0.8), (0, 1, 0), (1, 0.6, -0.3), 0.9)
-    hand(d, "R", an, (-0.025, 0.225, 1.005), (0.6, 0.0, -0.8), (0, 1, 0), (-1, 0.6, -0.3), 1.0)
-    return d, an, dict(steps="R", clear=dict(L=(0, 1, 0), R=(0, 1, 0)), shift=1.0, back=True,
+    # author 2026-11-24: "un brazo está más torcido que el otro hacia atrás": hands mirrored but for 1.5 cm of depth
+    # (one over the other; they were 2.5 cm and 5 mm apart) and laid on the body (touch); elbows within 6 mm of
+    # symmetric (the video's front view is 8 deg off)
+    hand(d, "L", an, (0.02, 0.17, 1.0), (-0.6, 0.0, -0.8), (0, 1, 0), (1, 0.6, -0.3), 0.9)
+    hand(d, "R", an, (-0.02, 0.185, 1.0), (0.6, 0.0, -0.8), (0, 1, 0), (-1, 0.6, -0.3), 0.9)
+    return d, an, dict(steps="R", touch="LR", touch_on="trunk", shift=1.0, back=True,
                        gesture=(108, 56, {"sp": (3.0, 0, 0), "hd": (-2.0, -4.0, 0), "fp_R": 6.0}),
                        via=dict(L=(0.5, (0.06, 0.06, 0)), R=(0.5, (-0.06, 0.06, 0))))
+
+
+@posture("f", "Jarras", "manos en las caderas")
+def f_jarras():
+    an = dict(L="Hips", R="Hips")
+    d = stand_d(an)
+    d.update(fo_R=(-0.04, -0.02, 0), fy_R=(12.0,), fy_L=(8.0,), hip=(-0.01, 0, -0.006), pr=(0, 2.0, -2.0),
+             uc=(-4.0, 0, 0), hd=(-2.0, -3.0, 0))
+    for s, sd, sgn in SD:
+        d["sh_" + s] = (0, 0, sgn * 3.0)
+        hand(d, s, an, (sgn * WAIST[0][0], WAIST[0][1], WAIST[0][2]), (sgn * WAIST[1][0], WAIST[1][1], WAIST[1][2]),
+             (sgn * WAIST[2][0], WAIST[2][1], WAIST[2][2]), (sgn, 0.5, 0), WAIST[3])
+    return d, an, dict(steps="R", shift=-1.0, rest="LR",
+                       gesture=(100, 50, {"uc": (-2.0, 0, 0), "hd": (0, 4.0, 0), "hip": (-0.006, 0, 0)}),
+                       via=dict(L=(0.5, (0.06, 0.02, 0)), R=(0.5, (-0.06, 0.02, 0))))
+
+
+@posture("f", "Coqueta", "coqueta")
+def f_coqueta():
+    an = dict(L="Hips", R="Head")
+    d = stand_d(an)
+    # ankles crossed: the right foot in front of the left, on its toe; index finger on the chin, left on the hip
+    d.update(hip=(0.03, 0, -0.01), pr=(0, -5.0, 4.0), sp=(0, 3.0, -2.0), hd=(2.0, -6.0, 4.0),
+             fo_R=(0.05, -0.095, 0), fp_R=(18.0,), fy_R=(-8.0,), kp_R=(-6.0,), fy_L=(8.0,))
+    hand(d, "L", an, WAIST[0], WAIST[1], WAIST[2], (1, 0.5, 0), WAIST[3])
+    # set looking at it (MCP): the hand was 5 cm under the chin (z 1.44, chin 1.49) and the clearance pushed it 7 cm
+    # off the breastplate; now the wrist forward (bracer 3.5 mm on the breastplate's top edge) and touch() lays it on
+    hand(d, "R", an, (-0.06, -0.11, 1.455), (0.3, 0.45, 1), (1, 0.4, 0.2), (-0.4, -1, -0.4), 1.0)
+    return d, an, dict(steps="R", touch="R", rest="L", shift=1.0, gaze_k=0.35,
+                       look=(60, 30, -8.0, 2.0),
+                       gesture=(108, 46, {"hd": (0, -3.0, 0), "hip": (0.006, 0, 0)}),
+                       via=dict(L=(0.5, (0.05, 0.02, 0)), R=(0.5, (0, -0.10, -0.05))))
+
+
+@posture("f", "Timida", "tímida")
+def f_timida():
+    an = dict(L="UpperChest", R="UpperChest")
+    d = stand_d(an)
+    # toes in, knees together, shoulders up and forward, head down; hands held together in front of the chest
+    d.update(fy_L=(-12.0,), fy_R=(-12.0,), kp_L=(-8.0,), kp_R=(-8.0,), hd=(9.0, 3.0, 0), nk=(4.0, 0, 0),
+             uc=(2.0, 0, 0), hip=(0, 0.005, -0.006))
+    for s, sd, sgn in SD:
+        d["sh_" + s] = (0, -sgn * 3.0, -sgn * 5.0)
+    # set looking at it (MCP): hands held low in front, elbows forward and close (at chest height the elbows
+    # went behind the back and the wrists bent 86 deg)
+    # author 2026-11-24 on the base body: the hands floated 10 cm off the belly (they cleared the breastplate); now
+    # held against the belly between belt (top z 1.04) and breastplate (from 1.16), touch() lays them on
+    hand(d, "L", an, (0.015, -0.13, 1.09), (-0.4, -0.3, -0.8), (-0.3, 1, 0), (0.5, -1, -0.6), 1.3, 0.2)
+    hand(d, "R", an, (-0.015, -0.15, 1.095), (0.4, -0.3, -0.8), (0.3, 1, 0), (-0.5, -1, -0.6), 1.3, 0.2)
+    return d, an, dict(steps="", touch="LR", touch_on="trunk", hands_only=True, shift=1.0,
+                       gaze_k=0.6, look=(64, 22, 9.0, -6.0),
+                       gesture=(112, 44, {"hd": (-5.0, 0, 0), "cu_L": 0.25, "cu_R": 0.25}),
+                       via=dict(L=(0.5, (0, -0.08, -0.05)), R=(0.5, (0, -0.08, -0.05))))
+
+
+@posture("f", "Pensativa", "pensativa")
+def f_pensativa():
+    an = dict(L="UpperChest", R="Head")
+    d = stand_d(an)
+    d.update(hip=(0.035, 0, -0.01), pr=(0, -5.0, 3.0), sp=(0, 3.5, -1.5), hd=(8.0, 5.0, 6.0),
+             fo_R=(-0.03, -0.07, 0), fy_R=(14.0,), fp_R=(5.0,), fy_L=(6.0,))
+    # set looking at it (MCP), author 2026-11-24 ("le queda espacio y está en el aire"): the hand was 15 cm in front
+    # of the chin; brought in with the elbow under it, the forearm went into the bust and breastplate (31-38 mm).
+    # Now as in Coqueta: index on the chin (touch), wrist forward, elbow out; the left hand holds the right elbow
+    hand(d, "R", an, (-0.04, -0.11, 1.455), (0.3, 0.45, 1), (1, 0.4, 0.2), (-0.4, -1, -0.4), 1.2)
+    hand(d, "L", an, (-0.168, -0.154, 1.219), (-1, 0.1, -0.1), (0, 0.6, 0.8), (1, -0.4, -0.6), 1.2)
+    return d, an, dict(steps="R", clear=dict(L=(0, -1, 0)), touch="R", shift=1.0, gaze_k=0.35,
+                       look=(70, 30, 6.0, 2.0),
+                       gesture=(115, 50, {"hd": (2.0, -2.0, -4.0)}),
+                       via=dict(L=(0.5, (0, -0.07, 0)), R=(0.5, (0, -0.09, -0.05))))
 
 
 # ------------------------------------------------------------------ measures
@@ -496,6 +690,320 @@ def clear_pose(rig, d, an, spec, rounds=10):
     return d
 
 
+REST_GAP = 0.001      # a resting palm and fingertips sit this far off the surface (m)
+
+
+def surface_gaps(sd):
+    """Signed distance (m, - = inside) of the palm and of each finger's two outer bones to the trunk and its armour
+    (skin on trunk bones, breastplate, belt, trousers), with the nearest point's normal for the palm."""
+    from mathutils.bvhtree import BVHTree
+    body = CTX["body"]
+    if "dom" not in CTX:
+        CTX["dom"] = rr._dominant(body)
+    dom = CTX["dom"]
+    trees = []
+    for o, fs in CTX["trunk"]:
+        pts, polys = rr._evaluated(o)
+        trees.append(BVHTree.FromPolygons(pts, polys if fs is None else [polys[i] for i in fs]))
+    co = rr._evaluated(body)[0]
+
+    def gap(names):
+        best, nb = 1.0, None
+        for i, n in enumerate(dom):
+            if n in names:
+                for t in trees:
+                    loc, nrm, _, _ = t.find_nearest(co[i], 0.1)
+                    if loc is not None:
+                        g = (co[i] - loc).dot(nrm)
+                        if g < best:
+                            best, nb = g, nrm
+        return best, nb
+    out = {"palm": gap({sd + "Hand"})}
+    for fg in FINGERS5:
+        out[fg] = gap({sd + fg + "Intermediate", sd + fg + "Distal"})[0]
+    return out
+
+
+def surface_at(p, rad=0.05):
+    """Surface under world point p: the nearest point of the trunk and its armour, and a smoothed outward normal:
+    the mean of the normals found around p (a 5 x 5 grid, `rad` wide) that face away from the body's axis. The
+    normal of the single nearest point was a plate edge on the gothic breastplate and turned the palm up."""
+    from mathutils.bvhtree import BVHTree
+    trees = []
+    for o, fs in CTX["trunk"]:
+        pts, polys = rr._evaluated(o)
+        trees.append(BVHTree.FromPolygons(pts, polys if fs is None else [polys[i] for i in fs]))
+
+    def near(q):
+        best = None
+        for t in trees:
+            loc, nrm, _, dist = t.find_nearest(q, 0.2)
+            if loc is not None and (best is None or dist < best[2]):
+                best = (loc, nrm, dist)
+        return best
+    hh = CTX["rig"].pose.bones["Hips"].head
+    radial = Vector((p.x - hh.x, p.y - hh.y, 0.0)).normalized()
+    up = Vector((0, 0, 1))
+    side = radial.cross(up).normalized()
+    acc = Vector()
+    for a in (-1, -0.5, 0, 0.5, 1):
+        for b in (-1, -0.5, 0, 0.5, 1):
+            r = near(p + side * a * rad + up * b * rad)
+            if r and r[1].dot(radial) > 0.3:
+                acc += r[1]
+    base = near(p)
+    nrm = acc.normalized() if acc.length > 1e-6 else radial
+    return base[0], nrm, base[2]
+
+
+def mirror_hand(d, an, src, dst):
+    """Hand channels of side `src` mirrored onto `dst` (the anchors are left-right symmetric at the stand): a
+    symmetric posture rests both hands alike (the breastplate is not quite symmetric and the search drifted apart)."""
+    d = dict(d)
+    S = Matrix.Diagonal((-1.0, 1.0, 1.0))
+    Ms, Md = STAND["M"][an[src]], STAND["M"][an[dst]]
+    p = Ms @ Vector(d["hl_" + src])
+    d["hl_" + dst] = tuple(Md.inverted() @ Vector((-p.x, p.y, p.z)))
+    Rw = Ms.to_3x3() @ eul(d["hr_" + src]) @ Ms.to_3x3().inverted()       # local turn in rest-world terms
+    d["hr_" + dst] = deg_eul(Md.to_3x3().inverted() @ (S @ Rw @ S) @ Md.to_3x3())
+    e = Ms.to_3x3() @ Vector(d["he_" + src])
+    d["he_" + dst] = tuple(Md.to_3x3().inverted() @ Vector((-e.x, e.y, e.z)))
+    for c in ("cu_", "sw_", "fx_"):
+        d[c + dst] = d[c + src]
+    return d
+
+
+def inner_verts(sd):
+    """Body vertices of the palm side of a hand and of its fingers (in the T-pose rest, palms down: below the
+    hand bone's height), by dominant bone: what has to lie on the body when the hand rests."""
+    key = "inner_" + sd
+    if key not in CTX:
+        body = CTX["body"]
+        if "dom" not in CTX:
+            CTX["dom"] = rr._dominant(body)
+        dom = CTX["dom"]
+        z0 = body.parent.data.bones[sd + "Hand"].head_local.z if body.parent else 0.0
+        palm, fing = [], []
+        for i, n in enumerate(dom):
+            if not n or not n.startswith(sd):
+                continue
+            co = body.data.vertices[i].co
+            if n == sd + "Hand" and co.z < z0 - 0.004:
+                palm.append(i)
+            elif n[len(sd):].startswith(FINGERS5) and not n.endswith("Proximal") and co.z < z0 - 0.002:
+                fing.append(i)
+        CTX[key] = (palm, fing)
+    return CTX[key]
+
+
+def fit_rest(rig, d, an, s, rounds=3):
+    """Lay the whole palm and the inner fingers on the body. Author 2026-11-24: "queda sobre la cintura una parte de
+    la mano, pero no toda... toda la palma excepto el antebrazo queda en el aire" (the nearest point touched, the rest
+    floated). Coordinate descent over: offset along the surface normal, palm tilt about two tangent axes (about the
+    palm centre), curl of the four fingers, thumb curl; cost = mean square gap of the palm side (fingers 0.6) plus a
+    heavy price for going more than 1 mm in."""
+    from mathutils.bvhtree import BVHTree
+    d = dict(d)
+    sd = "Left" if s == "L" else "Right"
+    P = rig.pose.bones
+    body = CTX["body"]
+    trees = []
+    pose_d(rig, d, an)
+    for o, fs in CTX["trunk"]:
+        if o is body:                                   # the skin's trunk faces only (no hand faces)
+            pts, polys = rr._evaluated(o)
+            trees.append(BVHTree.FromPolygons(pts, [polys[i] for i in fs]))
+        else:
+            pts, polys = rr._evaluated(o)
+            trees.append(BVHTree.FromPolygons(pts, polys))
+    palm_i, fing_i = inner_verts(sd)
+    hb = P[sd + "Hand"]
+    pc = hb.head + sn.dev(hb) @ R[sd]["palm_off"]
+    _, nrm, _ = surface_at(pc)
+    t1 = nrm.orthogonal().normalized()
+    t2 = nrm.cross(t1).normalized()
+    base = dict(d)
+    Mc3i = P[an[s]].matrix.to_3x3().inverted()
+    Rb = P[an[s]].matrix.to_3x3() @ eul(base["hr_" + s])
+    fx0 = list(base["fx_" + s])
+
+    def apply(x):
+        off, a1, a2, cf, ct = x
+        q = dict(base)
+        q["hl_" + s] = tuple(Vector(base["hl_" + s]) + Mc3i @ (-nrm * off))
+        Rw = Matrix.Rotation(math.radians(a1), 3, t1) @ Matrix.Rotation(math.radians(a2), 3, t2) @ Rb
+        q["hr_" + s] = deg_eul(Mc3i @ Rw)
+        q["fx_" + s] = (fx0[0] + ct,) + tuple(fx0[k] + cf for k in range(1, 5))
+        return q
+
+    def cost(x):
+        q = apply(x)
+        pose_d(rig, q, an)
+        co = rr._evaluated(body)[0]
+        tot, n = 0.0, 0
+        for idx, wgt in ((palm_i, 1.0), (fing_i, 0.6)):
+            for i in idx[::2]:
+                best = None
+                for t in trees:
+                    loc, nn, _, dist = t.find_nearest(co[i], 0.08)
+                    if loc is not None and (best is None or dist < best[1]):
+                        best = ((co[i] - loc).dot(nn), dist)
+                g = best[0] if best else 0.08
+                tot += wgt * (max(g - REST_GAP, 0.0) ** 2 + 40.0 * min(g + 0.001, 0.0) ** 2)
+                n += 1
+        return tot / max(n, 1)
+    x = [0.0, 0.0, 0.0, 0.0, 0.0]
+    steps = [0.004, 8.0, 8.0, 10.0, 10.0]
+    lims = [(-0.01, 0.06), (-45, 45), (-45, 45), (-15, 30), (-15, 30)]
+    c0 = best = cost(x)
+    for r in range(rounds):
+        for k in range(5):
+            for sign in (1, -1):
+                while True:
+                    y = list(x)
+                    y[k] = min(max(y[k] + sign * steps[k], lims[k][0]), lims[k][1])
+                    if y[k] == x[k]:
+                        break
+                    cy = cost(y)
+                    if cy < best:
+                        x, best = y, cy
+                    else:
+                        break
+        steps = [v * 0.5 for v in steps]
+    q = apply(x)
+    pose_d(rig, q, an)
+    co = rr._evaluated(body)[0]
+
+    def stats(idx):
+        gs = []
+        for i in idx:
+            g = min((((co[i] - loc).dot(nn), dist) for t in trees for loc, nn, _, dist in [t.find_nearest(co[i], 0.08)]
+                     if loc is not None), key=lambda v: v[1], default=(0.08, 0))[0]
+            gs.append(g * 1000)
+        gs.sort()
+        return "median %.1f, 90 %% under %.1f, deepest %.1f mm" % (gs[len(gs) // 2], gs[int(len(gs) * 0.9)], gs[0])
+    print("  fit_rest %s: offset %.1f mm, tilt %.0f / %.0f deg, curl %.0f, thumb %.0f; cost %.2e -> %.2e; palm %s; "
+          "fingers %s" % (sd, x[0] * 1000, x[1], x[2], x[3], x[4], c0, best, stats(palm_i), stats(fing_i)))
+    return q
+
+
+def seat_palm(rig, d, an, s):
+    """Move a hand along the surface normal until its palm sits REST_GAP off (no turn): the mirrored hand of a
+    posture that is not quite symmetric (weight on one leg) sat 7 mm off."""
+    d = dict(d)
+    sd = "Left" if s == "L" else "Right"
+    for _ in range(4):
+        pose_d(rig, d, an)
+        g, nrm = surface_gaps(sd)["palm"]
+        if nrm is None or abs(g - REST_GAP) < 0.0005:
+            break
+        d["hl_" + s] = tuple(Vector(d["hl_" + s]) + rig.pose.bones[an[s]].matrix.to_3x3().inverted() @ (-nrm * (g - REST_GAP)))
+    return d
+
+
+TOUCH_GAP = 0.001     # a finger on the face sits this far off the skin (m)
+
+
+def touch(rig, d, an, s, on="face", rounds=6):
+    """Bring hand `s` onto the face (author 2026-11-24: "apoyando la mano en el mentón o los dedos, le queda espacio
+    y está en el aire"), or with on="trunk" onto the trunk and its armour (hands held in front floated 8-12 cm off the
+    bare belly): moved straight at the surface until its nearest hand or finger point sits TOUCH_GAP off. A hand on
+    the face is anchored to `Head` so the head's live motion carries it."""
+    from mathutils.bvhtree import BVHTree
+    d = dict(d)
+    sd = "Left" if s == "L" else "Right"
+    if "dom" not in CTX:
+        CTX["dom"] = rr._dominant(CTX["body"])
+    dom = CTX["dom"]
+    hv = [i for i, n in enumerate(dom) if n and (n == sd + "Hand" or (n.startswith(sd) and n[len(sd):].startswith(FINGERS5)))]
+    for r in range(rounds):
+        pose_d(rig, d, an)
+        pts, polys = rr._evaluated(CTX["body"])
+        if on == "face":
+            if "head_faces" not in CTX:
+                CTX["head_faces"] = [k for k, pl in enumerate(polys) if all(dom[v] == "Head" for v in pl)]
+            trees = [BVHTree.FromPolygons(pts, [polys[k] for k in CTX["head_faces"]])]
+        else:
+            # on="skin": the bare trunk only (author 2026-11-24: postures are set on the base body; heavy armour
+            # will need the hand moved out in Unity)
+            trees = [BVHTree.FromPolygons(*((p_, [pl[k] for k in fs]) if fs is not None else (p_, pl)))
+                     for o, fs in CTX["trunk"] if on != "skin" or o is CTX["body"] for p_, pl in [rr._evaluated(o)]]
+        near = []                       # per hand point the nearest surface of all (a far sheet's sign is noise)
+        for i in hv:
+            hits = [(dist, (pts[i] - loc).dot(nn), nn) for t in trees
+                    for loc, nn, _, dist in [t.find_nearest(pts[i], 0.3)] if loc is not None]
+            if hits:
+                _, g_, n_ = min(hits, key=lambda v: v[0])
+                near.append((g_, n_, i))
+        g, nrm, i = min(near, key=lambda v: v[0])
+        if abs(g - TOUCH_GAP) < 0.0005:
+            break
+        d["hl_" + s] = tuple(Vector(d["hl_" + s]) + rig.pose.bones[an[s]].matrix.to_3x3().inverted() @ (-nrm * (g - TOUCH_GAP)))
+    pose_d(rig, d, an)
+    print("  touch %s: %.1f mm from the %s (%s), %d rounds" % (sd, g * 1000, on, dom[i], r + 1))
+    return d
+
+
+def conform(rig, d, an, sides):
+    """Rest each hand in `sides` on the body. Author 2026-11-24, on a hand on the hip that only looked placed: "se
+    ve apoyada pero sigue en el aire". (1) The palm is turned flat to the surface under it (palm normal = minus the
+    surface normal, the fingers' direction kept, projected on the surface), (2) moved along the normal until it sits
+    REST_GAP off, (3) the four fingers curled together (one extra angle, fx_) until the nearest one touches, the thumb
+    on its own. Finger by finger the search fanned them into a claw."""
+    d = dict(d)
+    P = rig.pose.bones
+    for s in sides:
+        sd = "Left" if s == "L" else "Right"
+        for it in range(3):
+            pose_d(rig, d, an)
+            hb = P[sd + "Hand"]
+            Dh = sn.dev(hb)
+            palm = hb.head + Dh @ R[sd]["palm_off"]
+            loc, nrm, _ = surface_at(palm)
+            # the fingers' direction of the arriving pose, laid on the surface; where it points into the body (one
+            # male hand curled into a fist) fixed: down and a little forward (fixed everywhere, fingers stood off 1-3 cm)
+            f0 = (P[sd + "MiddleProximal"].head - hb.head).normalized()
+            if abs(f0.dot(nrm)) > 0.6:
+                f0 = Vector((0.0, -0.6, -1.0)).normalized()
+            f = (f0 - nrm * f0.dot(nrm)).normalized()
+            Mc = P[an[s]].matrix
+            d["hr_" + s] = deg_eul(Mc.to_3x3().inverted() @ eul(sn.hand_eul(sd, f, -nrm)))
+            pose_d(rig, d, an)
+            g, nn = surface_gaps(sd)["palm"]
+            if nn is not None:
+                d["hl_" + s] = tuple(Vector(d["hl_" + s]) + Mc.to_3x3().inverted() @ (-nrm * (g - REST_GAP)))
+        fx = list(d.get("fx_" + s, (0.0,) * 5))
+
+        def worst(a, which):
+            for k in which:
+                fx[k] = a
+            d["fx_" + s] = tuple(fx)
+            pose_d(rig, d, an)
+            gs = surface_gaps(sd)
+            return min(gs[FINGERS5[k]] for k in which)
+        for which in ((1, 2, 3, 4), (0,)):
+            lo, hi = -8.0, 25.0                     # a natural range: beyond it the fingers became claws or fans
+            glo, ghi = worst(lo, which), worst(hi, which)
+            if (glo - REST_GAP) * (ghi - REST_GAP) > 0:
+                a = lo if abs(glo - REST_GAP) < abs(ghi - REST_GAP) else hi
+                worst(a if min(glo, ghi) >= -0.0005 else 0.0, which)
+                continue
+            for _ in range(8):
+                mid = (lo + hi) / 2
+                gm = worst(mid, which)
+                if (glo - REST_GAP) * (gm - REST_GAP) <= 0:
+                    hi, ghi = mid, gm
+                else:
+                    lo, glo = mid, gm
+            worst((lo + hi) / 2, which)
+        pose_d(rig, d, an)
+        gs = surface_gaps(sd)
+        print("  rest %s: palm %.1f mm; fingers %s mm; extra curl %s deg" % (
+            sd, gs["palm"][0] * 1000, " ".join("%s %.1f" % (f_, gs[f_] * 1000) for f_ in FINGERS5),
+            " ".join("%.0f" % a for a in d["fx_" + s])))
+    return d
+
+
 def stills(rig, sx, only=(), close=False):
     """One sheet: a row per posture (and the stand), front, 3/4, side, 3/4 from behind (close: the arms)."""
     views = [("frente", -8), ("tres_cuartos", -45), ("perfil", -90), ("atras", -150)]
@@ -542,10 +1050,43 @@ class Keys:
         self.k = sorted(merged.items())
         self.N = self.k[-1][0]
         self.ch = {n: [(f, d[n]) for f, d in self.k if n in d] for n in self.k[0][1]}
+        # hand turns go by quaternion along their arc (shortest way): interpolated as euler components the
+        # forearm spun ~330 deg about itself in the In (155 deg in one frame; the author: "robotic")
+        self.q = {}
+        for n, ks in self.ch.items():
+            if n.startswith("hr_"):
+                qs = [eul(v).to_quaternion() for _, v in ks]
+                for i in range(1, len(qs)):
+                    if qs[i].dot(qs[i - 1]) < 0:
+                        qs[i].negate()
+                cum = [0.0]
+                for i in range(1, len(qs)):
+                    cum.append(cum[-1] + qs[i - 1].rotation_difference(qs[i]).angle)
+                self.q[n] = ([f for f, _ in ks], qs, cum)
+            elif n.startswith("he_"):
+                # elbow poles too, as directions along their arc: lerped componentwise the pole from "back" to
+                # "out and down" passed along the hanging arm and the elbow flipped sides (50-90 deg in a frame)
+                vs = [Vector(v).normalized() for _, v in ks]
+                cum = [0.0]
+                for i in range(1, len(vs)):
+                    cum.append(cum[-1] + vs[i - 1].angle(vs[i], 0.0))
+                self.q[n] = ([f for f, _ in ks], vs, cum)
 
     def at(self, t):
         out = {}
         for n, ks in self.ch.items():
+            if n in self.q:
+                fr, qs, cum = self.q[n]
+                a = sn.flow(fr, cum, t)
+                i = max(k for k in range(len(cum)) if cum[k] <= a + 1e-12) if len(cum) > 1 else 0
+                i = min(i, len(qs) - 2) if len(qs) > 1 else 0
+                if len(qs) == 1:
+                    q = qs[0]
+                else:
+                    span = cum[i + 1] - cum[i]
+                    q = qs[i].slerp(qs[i + 1], (a - cum[i]) / span if span > 1e-9 else 0.0)
+                out[n] = tuple(q) if n.startswith("he_") else deg_eul(q.to_matrix())
+                continue
             fr = [f for f, _ in ks]
             out[n] = tuple(sn.flow(fr, [v[i] for _, v in ks], t) for i in range(len(ks[0][1])))
         return out
@@ -555,11 +1096,11 @@ def lerp_d(a, b, u, names=None):
     return {n: tuple(x + (y - x) * u for x, y in zip(a[n], b[n])) for n in (names or a)}
 
 
-IN_ARMS = 20          # frames the arms take into the posture (0.67 s)
+IN_ARMS = 26          # frames the arms take into the posture (0.87 s; at 20 crossing arms went 25 deg/frame)
 STEP = 12             # frames of one step: weight over (3), lift (4), carry and set down (5)
 
 
-def in_keys(S, an, spec):
+def in_keys(S, an, spec, aa=None):
     """From the stand into S: the weight goes over the other foot, each moving foot steps (lift, carry, set down,
     heel last), then the hips settle; the arms leave a little after the weight starts and arrive last; the trunk
     and head ease in over the whole take, the head a little late. spec['via']: {side: (share, rest-world offset)}
@@ -592,8 +1133,18 @@ def in_keys(S, an, spec):
     # arms: start once the weight moves, through `via`, arrive at n
     a0 = 4 if steps else 2
     for s, _, _ in SD:
-        names = ("hl_", "hr_", "he_", "cu_", "sw_")
+        names = ("hl_", "hr_", "he_", "cu_")
+        A["sw_" + s] = S["sw_" + s]              # the IK arm keeps its whole swivel; the stand comes from fk_
+        keys[0][1]["fk_" + s], keys[1][1]["fk_" + s] = (1.0,), (0.0,)
+        keys += [(a0, {"fk_" + s: (1.0,)}), (round(a0 + 0.4 * (n - a0)), {"fk_" + s: (0.0,)})]
         keys.append((a0, {c + s: A[c + s] for c in names}))
+        if aa:              # wrist angles on the forearm, stand -> posture, weighted in the air only
+            a_0, a_1 = aa[s]
+            m = 0.3 * (n - a0)
+            keys[0][1].update({"aa_" + s: a_0, "ra_" + s: (0.0,)})
+            keys[1][1].update({"aa_" + s: a_1, "ra_" + s: (0.0,)})
+            keys += [(a0, {"aa_" + s: a_0, "ra_" + s: (0.0,)}), (round(a0 + m), {"ra_" + s: (1.0,)}),
+                     (round(n - m), {"ra_" + s: (1.0,)})]
         v = spec.get("via", {}).get(s)
         if v:
             u, off = v
@@ -615,22 +1166,145 @@ def gaze_track(keys):
 
 
 def bump(t, c, wdt):
+    t = c + ((t - c + LOOP / 2) % LOOP) - LOOP / 2          # periodic: a bump near an end wraps
     u = (t - c) / wdt
     return 0.5 * (1 + math.cos(2 * math.pi * u)) if abs(u) < 0.5 else 0.0
 
 
 LAG = dict(sh=4.0, nk=2.0, hd=3.0, pr=5.0, sp=3.0, cu=8.0, ch=1.0)
+LIVE_V = [2]          # live layer version: 1 = v1 (chest, 1 cm of hips, gaze), 2 = whole body (animator's note)
 
 
 def live(S, an, spec):
+    """S + the live layer at frame t (1..LOOP+1); every term periodic in the loop.
+    v2 (an animator, 2026-11-24: "in an idle there is always a minimal movement in the whole body... some zones
+    move and others are too rigid"): the weight drives the whole body (hips 1.2 cm each way, pelvis rolls and turns
+    late, the spine takes it back in an S, lumbar, chest, upper chest and neck each later, so the shoulders tilt
+    against the hips; the free heel eases up and its knee softens), breath through the trunk (belly, chest,
+    collarbones, the arms ease out), a fore-aft sway on 3 and 5 cycles (out of step with breath 2 and weight 1),
+    hanging arms trail the trunk like pendulums, hands on the body re-settle (contact drifts a few mm, elbow opens
+    and closes), the head tilts and nods on its own besides the gaze, and one settle a loop (weight deeper, the
+    free foot turns on its ball, shoulders) on top of spec['gesture']. Cos harmonics: speeds near 0 at frame 1."""
+    if LIVE_V[0] == 1:
+        return live_v1(S, an, spec)
+    om = 2 * math.pi / LOOP
+    lk = spec.get("look", (58, 24, 11.0, -2.0))
+    side = spec.get("shift", 1.0)            # + = the weight goes first toward the left (+X)
+    k = spec.get("live", 1.0)
+    g = spec.get("gesture")
+    st = spec.get("settle", (100, 60))       # the settle: centre frame, width
+
+    def X(t):
+        return (t - 1) * om
+
+    def W(t):                                # weight, -1..1 (+ = over the `side` foot), deeper in the settle
+        x = X(t)
+        return 0.62 * math.cos(x) + 0.25 * math.cos(2 * x + 0.9) + 0.13 * math.cos(3 * x + 2.1) \
+            + 0.5 * bump(t, st[0], st[1])
+
+    def B(t):                                # breath 0..1 twice a loop, the inhale quicker
+        y = 2 * X(t)
+        return 0.5 * (1 - math.cos(y + 0.35 * math.sin(y)))
+
+    def F(t):                                # fore-aft sway, -1..1, 3 and 5 cycles
+        x = X(t)
+        return 0.65 * math.cos(3 * x + 0.5) + 0.35 * math.cos(5 * x + 1.7)
+
+    def gz(t):
+        x = X(t)
+        gb = bump(t, lk[0], lk[1])
+        return (4.5 * math.cos(x + 0.4) + 2.2 * math.cos(2 * x + 1.9) + 1.0 * math.cos(3 * x + 0.7) + lk[2] * gb,
+                1.3 * math.cos(x + 2.2) + 0.7 * math.cos(2 * x + 0.3) + 0.4 * math.cos(4 * x + 1.1) + lk[3] * gb)
+
+    def nudge(d, s_, v):                     # move a hand target by a rest-world vector (into its anchor's frame)
+        m = STAND["M"][an[s_]].to_3x3().inverted() @ Vector(v)
+        add(d, "hl_" + s_, tuple(m))
+
+    gk = spec.get("gaze_k", 1.0)
+
+    def at(t):
+        d = {n: tuple(v) for n, v in S.items()}
+        w0, wp, wy = W(t), W(t - 4), W(t - 6)
+        w_sp, w_ch, w_uc, w_nk = W(t - 7), W(t - 9), W(t - 11), W(t - 13)
+        b, bs, bn = B(t), B(t - 4), B(t - 2)
+        f0, f6 = F(t), F(t - 6)
+        # hips, pelvis
+        add(d, "hip", (side * 0.012 * k * w0, 0.006 * k * f0,
+                       -0.003 * k * w0 * w0 - spec.get("bounce", 0.0) * 0.5 * (1 - math.cos(6 * X(t)))))
+        add(d, "pr", (0.8 * k * f0, -side * 2.4 * k * wp, side * 1.5 * k * wy))
+        # spine in an S, the shoulders end tilted against the hips; the chest turns back a little
+        add(d, "sp", (-0.3 * b - 0.5 * k * f6, side * 1.5 * k * w_sp, -side * 0.6 * k * w_sp))
+        add(d, "ch", (-0.6 * B(t - LAG["ch"]), side * 0.9 * k * w_ch, -side * 0.5 * k * w_ch))
+        add(d, "uc", (-1.8 * b, side * 0.6 * k * w_uc, 0))
+        add(d, "nk", (0.6 * bn, -side * 0.7 * k * w_nk, 0))
+        for s_, sd, sgn in SD:
+            add(d, "sh_" + s_, (0, sgn * -1.4 * bs, 0))
+        # the free foot: heel eases up as the weight leaves it, and turns on its ball in the settle
+        free = "R" if side > 0 else "L"
+        fsgn = 1.0 if free == "L" else -1.0
+        off = max(0.0, k * (w0 + 0.2))       # weight over the other foot
+        add(d, "fp_" + free, 3.5 * off * off)
+        add(d, "fy_" + free, 4.0 * bump(t, st[0] + 8, st[1] * 0.6))
+        add(d, "fp_" + free, 3.0 * bump(t, st[0] + 8, st[1] * 0.6))
+        # head: gaze, plus its own tilt and nod
+        x = X(t)
+        yaw, pitch = (gk * v for v in gz(t))
+        yc = gk * gz(t - 6)[0]
+        yn, pn = (gk * v for v in gz(t - 1))
+        add(d, "hd", (0.7 * pitch + 0.3 * bn + 0.8 * math.cos(4 * x + 0.6),
+                      -side * 0.5 * k * w_nk + 1.6 * math.cos(2 * x + 2.4) + 0.7 * math.cos(5 * x + 0.2),
+                      0.7 * yaw))
+        add(d, "nk", (0.3 * pn, 0, 0.3 * yn))
+        add(d, "ch", (0, 0, 0.12 * yc))
+        # arms
+        for s_, sd, sgn in SD:
+            xa = X(t - LAG["cu"])
+            hanging = d["sw_" + s_][0] < 0.5 or s_ in spec.get("free", "")
+            if hanging and an[s_] == "UpperChest":
+                # a pendulum: trails the trunk's sideways and fore-aft motion, eases out on the inhale
+                lat = W(t) - W(t - 10)
+                nudge(d, s_, (-side * 0.010 * k * lat + sgn * 0.004 * bs, -0.008 * k * (F(t) - F(t - 8)), 0.0))
+                add(d, "cu_" + s_, 0.07 * math.cos(xa + (0.0 if s_ == "L" else 1.3)) * math.cos(2 * xa + 0.5))
+            else:
+                # on the body: the elbow opens and closes, the grip breathes; a hand that rests (spec 'rest') stays
+                # where conform() set it (drifting, it came off the waist), the others drift a few mm
+                ph = 0.0 if s_ == "L" else 2.1
+                resting = s_ in spec.get("rest", "") + spec.get("touch", "")
+                if not resting:
+                    nudge(d, s_, (0.0, 0.003 * math.cos(2 * x + ph), 0.004 * math.cos(3 * x + ph + 0.8)))
+                e = STAND["M"][an[s_]].to_3x3().inverted() @ Vector((sgn * 0.07 * math.cos(2 * x + ph + 1.2), 0, 0))
+                add(d, "he_" + s_, tuple(e))
+                add(d, "cu_" + s_, (0.01 if resting else 1.0) * (0.04 * math.cos(3 * xa + ph) + 0.02 * math.cos(5 * xa)))
+        # shoulders settle with the weight
+        for s_, sd, sgn in SD:
+            add(d, "sh_" + s_, (0, sgn * 1.2 * bump(t, st[0] + 4, st[1] * 0.7), 0))
+        if g:
+            c, wdt, delta = g
+            for n, v in delta.items():
+                lag = LAG.get(n.split("_")[0], 0.0)
+                add(d, n, tuple(xx * bump(t - lag, c, wdt) for xx in (v if hasattr(v, "__len__") else (v,))))
+        return d
+    return at
+
+
+
+
+def live_v1(S, an, spec):
     """S + the live layer at frame t (1..LOOP+1). Breath twice (inhale quicker than exhale: a phase warp), a slow
     weight shift toward spec['shift'] side and back (feet planted), pelvis roll following it and the spine
     taking it back so the head stays level, a small fore-aft sway, gaze holds with quick turns (head 70 %, neck
     30 %, the chest a little and late), fingers settling, and spec['gesture']: (frame, width, {channel: delta}).
     Every term and its speed are 0 at frame 1 (1 - cos, sin * sin, bumps away from the ends, gaze holds)."""
     om = 2 * math.pi / LOOP
-    gz = gaze_track(spec.get("gaze", [(22, 0, 0), (30, 8, -1), (66, 8, -1), (73, -3, 1.5), (100, -3, 1.5),
-                                      (106, -10, 0), (128, -10, 0), (136, 0, 0)]))
+    lk = spec.get("look", (58, 24, 11.0, -2.0))           # one glance aside: centre frame, width, yaw, pitch
+
+    def gz(t):
+        """Gaze (yaw, pitch deg): a slow wander (loop harmonics, never still) and one glance (cos bell). v1 held
+        the head still between quick turns: 2-3 dead stops a loop read as robotic (author, female)."""
+        x = (t - 1) * om
+        g = bump(t, lk[0], lk[1])
+        return (4.5 * math.sin(x + 0.4) + 2.2 * math.sin(2 * x + 1.9) + 1.0 * math.sin(3 * x + 0.7) + lk[2] * g,
+                1.3 * math.sin(x + 2.2) + 0.7 * math.sin(2 * x + 0.3) + 0.4 * math.sin(4 * x + 1.1) + lk[3] * g)
     side = spec.get("shift", 1.0)            # + = toward the left (+X)
     k = spec.get("live", 1.0)
     g = spec.get("gesture")
@@ -651,7 +1325,8 @@ def live(S, an, spec):
         d = {n: tuple(v) for n, v in S.items()}
         b, bs, bn = term("b", t), term("b", t - LAG["sh"]), term("b", t - LAG["nk"])
         wv, wp, wsp = term("w", t), term("w", t - LAG["pr"]), term("w", t - LAG["sp"])
-        add(d, "hip", (side * 0.010 * k * wv, 0.003 * k * term("f", t), -0.002 * k * wv))
+        add(d, "hip", (side * 0.010 * k * wv, 0.003 * k * term("f", t), -0.002 * k * wv
+                       - spec.get("bounce", 0.0) * 0.5 * (1 - math.cos(6 * (t - 1) * om))))
         add(d, "pr", (0, -side * 1.3 * k * wp, 0))
         add(d, "sp", (0, side * 0.8 * k * wsp, 0))
         add(d, "uc", (-1.6 * b, 0, 0))
@@ -659,9 +1334,10 @@ def live(S, an, spec):
         add(d, "nk", (0.8 * bn, -side * 0.25 * k * wsp, 0))
         for s, _, sgn in SD:
             add(d, "sh_" + s, (0, sgn * -1.1 * bs, 0))
-        yaw, pitch = gz(t)
-        yc, _ = gz(t - 6)
-        yn, pn = gz(t - 1)
+        gk = spec.get("gaze_k", 1.0)          # a hand at the chin or cheek: the head may barely turn
+        yaw, pitch = (gk * v for v in gz(t))
+        yc = gk * gz(t - 6)[0]
+        yn, pn = (gk * v for v in gz(t - 1))
         add(d, "hd", (0.7 * pitch + 0.4 * bn, 0, 0.7 * yaw))
         add(d, "nk", (0.3 * pn, 0, 0.3 * yn))
         add(d, "ch", (0, 0, 0.12 * yc))
@@ -694,6 +1370,43 @@ def build(rig, fn, n, an, label):
     print("  %s: %d frames, IK miss arm %.2f mm (frame %d), leg %.2f mm (frame %d)" % (
         label, n, worst[0] * 1000, worst[2], worst[1] * 1000, worst[3]))
     return out, worst
+
+
+ARM_B3 = ("UpperArm", "LowerArm", "Hand")
+
+
+def in_arms_fk(rig, tin, n, an, spec, first):
+    """The In: trunk, legs and fingers from the keys; each arm by key poses in FK (stand, the `via` pose solved
+    once by IK, the loop's first frame), every arm bone slerped by a monotone eased progress. IK in the air flipped
+    the elbow side or spun the forearm (50-155 deg in a frame) however the pole and swivel were blended."""
+    P = rig.pose.bones
+    keys = {}
+    for s, sd, _ in SD:
+        ks = [(1, R["basis"])]
+        v = spec.get("via", {}).get(s)
+        if v:
+            fm = 4 + round((n - 4) * v[0])
+            sn.TRACKING[0] = True                # elbow searched near the loop's (last built) solution
+            pose_d(rig, tin.at(fm), an)
+            sn.TRACKING[0] = False
+            ks.append((fm, sn.bases_of(rig)))
+        ks.append((n, first))
+        keys[sd] = ks
+    out = []
+    for f in range(1, n + 1):
+        pose_d(rig, tin.at(f), an)
+        for sd, ks in keys.items():
+            u = sn.flow([k[0] for k in ks], list(range(len(ks))), f)
+            i = min(int(u), len(ks) - 2)
+            for b in ARM_B3:
+                q0, q1 = ks[i][1][sd + b].to_quaternion(), ks[i + 1][1][sd + b].to_quaternion()
+                if q0.dot(q1) < 0:
+                    q1.negate()
+                P[sd + b].matrix_basis = q0.slerp(q1, u - i).to_matrix().to_4x4()
+        bpy.context.view_layer.update()
+        out.append(sn.bases_of(rig))
+    print("  In: %d frames, arms by FK key poses %s" % (n, {sd: [k[0] for k in ks] for sd, ks in keys.items()}))
+    return out
 
 
 def fit_hips(rig, S, an, spec):
@@ -819,16 +1532,37 @@ def video(rig, name, label, clips, back=False):
     import shutil
     tiles = os.path.join(w.OUT, "_video_" + name)
     tq = os.path.join(w.OUT, "_tq_" + name)
+    resume = "resume" in sys.argv               # keep the frames made (Blender died mid-render with other Blenders open)
     for dd in (tiles, tq):
-        shutil.rmtree(dd, ignore_errors=True)
-        os.makedirs(dd)
+        if not resume:
+            shutil.rmtree(dd, ignore_errors=True)
+        os.makedirs(dd, exist_ok=True)
     seq = ([(R["basis"], "de pie")] * PRE + [(b, "entra") for b in clips["In"]] +
            [(b, "reposo %d" % (i + 1)) for i, b in enumerate(clips["Loop"])] +
            [(b, "sale") for b in clips["Out"]] + [(R["basis"], "de pie")] * HOLD)
     views = VIEWS + ([("atras", -150)] if back else [])
+    keep = ("pelo", "hair", "cabel", "ceja", "ojo", "eye", "pesta")
+    hidden = [o for o in bpy.data.objects if o.type == "MESH" and o is not CTX["body"] and not o.hide_render
+              and not any(k in o.name.lower() for k in keep)] if "armadura" not in sys.argv else []
+    for o in hidden:
+        o.hide_render = True
+    print("video on the base body; hidden:", [o.name for o in hidden])
+    sc_ = bpy.context.scene                     # Workbench, about 10x Eevee: these videos check motion, not light
+    if "eevee" not in sys.argv:
+        sc_.render.engine = "BLENDER_WORKBENCH"
+        sc_.display.shading.light = "STUDIO"
+        sc_.display.shading.color_type = "MATERIAL"
     t0 = time.time()
+    keyed = [o for o in bpy.data.objects if o.type == "MESH" and o.data.shape_keys and any(
+        k.name[:4] in ("Sit_", "Knee") for k in o.data.shape_keys.key_blocks)]
+    print("video: Sit / Knee keys driven on", [o.name for o in keyed])
     for n, (b, lab) in enumerate(seq, 1):
+        if resume and os.path.exists(os.path.join(tiles, "f%04d.png" % n)) and not lab.startswith("reposo"):
+            continue
+        if resume and lab.startswith("reposo") and os.path.exists(os.path.join(tq, "f%04d.png" % int(lab.split()[1]))):
+            continue
         w.set_bases(rig, b)
+        fl.drive_sit_keys(rig, keyed)             # as Unity (HeavyArmour.DriveSitKeys): skirt Sit_, knee cop Knee_
         row = []
         for vl, rz in views:
             path = os.path.join(tiles, "t_%s.png" % vl)
@@ -838,14 +1572,16 @@ def video(rig, name, label, clips, back=False):
         if lab.startswith("reposo"):
             import shutil as sh_
             sh_.copy(row[1], os.path.join(tq, "f%04d.png" % int(lab.split()[1])))
+    for o in hidden:
+        o.hide_render = False
     print("video frames %d in %.0f s: %s" % (len(seq), time.time() - t0, os.path.abspath(tiles)))
 
 
-def sheet(sx):
-    """All idles of a sex side by side, 3/4, the loop (frames from each idle's _tq_ folder)."""
+def sheet(sx, names=(), tag=""):
+    """Idles of a sex side by side (all, or `names`), 3/4, the loop (frames from each idle's _tq_ folder)."""
     import shutil
-    names = [n for (s, n) in POSTURES if s == sx]
-    out = os.path.join(ANIM, "reposo_" + sx, "_hoja")
+    names = list(names) or [n for (s, n) in POSTURES if s == sx]
+    out = os.path.join(ANIM, "reposo_" + sx, "_hoja" + tag)
     shutil.rmtree(out, ignore_errors=True)
     os.makedirs(out)
     src = [os.path.join(ANIM, "reposo_" + sx, "_tq_" + n) for n in names]
@@ -858,20 +1594,42 @@ def make(rig, sx, name, args):
     p = POSTURES[(sx, name)]
     d, an, spec = p["fn"]()
     sn.SWIVEL_PREV.clear()
+    saved = CTX["trunk"], CTX["arm"], CTX.pop("sets", None)
+    if spec.get("rest_on") == "skin":   # set on the base body (author 2026-11-24): clearance and rests skin to skin
+        CTX["trunk"] = [t for t in saved[0] if t[0] is CTX["body"]]
+        CTX["arm"] = [t for t in saved[1] if t[0] is CTX["body"]]
     S = clear_pose(rig, d, an, spec)
     S = fit_hips(rig, S, an, spec)
+    rest = spec.get("rest", "")
+    S = conform(rig, S, an, "L" if rest == "LR" else rest)
+    if rest == "LR":
+        S = seat_palm(rig, mirror_hand(S, an, "L", "R"), an, "R")
+    for s_ in rest:                                   # the whole palm on the body, not one point of it
+        S = fit_rest(rig, S, an, s_)
+    CTX["trunk"], CTX["arm"] = saved[:2]
+    CTX.pop("sets", None)
+    if saved[2] is not None:
+        CTX["sets"] = saved[2]
+    for s_ in spec.get("touch", ""):
+        S = touch(rig, S, an, s_, spec.get("touch_on", "face"))
     at = live(S, an, spec)
-    tin, n_in = in_keys(at(1), an, spec)      # lagged live terms are not 0 at frame 1: end on the loop's first pose
+    pose_d(rig, at(1), an)
+    P = rig.pose.bones
+    aa = {}
+    for s, sd, _ in SD:
+        a1 = sn.arm_angles(sd, *(sn.dev(P[sd + b]) for b in ("UpperArm", "LowerArm", "Hand")))
+        aa[s] = ((0.0, -7.0, 0.0), (a1[0], a1[2], a1[3]))     # stand: supination 0, flexion -7, deviation 0
+    tin, n_in = in_keys(at(1), an, spec, aa)      # lagged live terms are not 0 at frame 1: end on the loop's first pose
     # the loop first, the elbows searched fresh at the posture (as in the stills); then the In built backwards from
     # the loop's first frame, so it ends on the loop's elbow solution (built forward from the stand it ended on
     # another one: 156 deg seam, crossed arms)
     sn.SWIVEL_PREV.clear()
+    PREV_E.clear()
     Lp, _ = build(rig, at, LOOP, an, "Loop")
     Lp, _ = build(rig, at, LOOP, an, "Loop (again, from its own end)")
     pose_d(rig, at(LOOP + 1), an)             # frame LOOP + 1 from the live layer must give frame 1 back
     spec["closure"] = sn.seam(sn.bases_of(rig), Lp[0])[0]
-    In, _ = build(rig, lambda f: tin.at(n_in + 1 - f), n_in, an, "In (built backwards)")
-    In = In[::-1]
+    In = in_arms_fk(rig, tin, n_in, an, spec, Lp[0])
     Out = In[::-1]
     clips = dict(In=In, Loop=Lp, Out=Out)
     checks(rig, name, clips, S, an, spec)
@@ -888,13 +1646,14 @@ def make(rig, sx, name, args):
               back=spec.get("back", False))
     if "export" in args:
         export(rig, acts, sx, name)
+    return clips
 
 
 if __name__ == "__main__":
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     sx = next(a for a in args if a in ("m", "f"))
-    if "hoja" in args:
-        sheet(sx)
+    if "hoja" in args:          # hoja m|f [Name ...] [tanda2]: the named idles only, into _hoja<tag>
+        sheet(sx, [a for a in args if (sx, a) in POSTURES], "_" + args[-1] if args[-1].startswith("tanda") else "")
         sys.exit(0)
     if "tira" in args:          # tira m|f Name [step] [first last]: contact sheet of the video frames, to look at
         nm = next(a for a in args if (sx, a) in POSTURES)

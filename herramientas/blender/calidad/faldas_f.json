@@ -34,21 +34,28 @@
      "cruces": 22
     },
     "grebas_f|medias_f": {
-     "cruces": 1160
+     "cruces": 702
+    },
+    "grebas_f|rodilleras_f": {
+     "cruces": 44
+    },
+    "medias_f|rodilleras_f": {
+     "cruces": 1432
     },
     "pantalon_f|peto_placas_f": {
      "cruces": 4
     }
    },
-   "hundidas": {},
+   "hundidas": {
+    "grebas_f en rodilleras_f": {
+     "n": 2,
+     "mm": 3.7
+    }
+   },
    "vuela": {
     "brazales_f": {
      "n": 2,
      "mm": 2.6
-    },
-    "grebas_f": {
-     "n": 2,
-     "mm": 3.0
     },
     "peto_placas_f": {
      "n": 2,
@@ -69,8 +76,8 @@
      "p90_mm": 71.1
     },
     "grebas_f": {
-     "p50_mm": 10.1,
-     "p90_mm": 20.6
+     "p50_mm": 10.2,
+     "p90_mm": 20.5
     },
     "hombreras_f": {
      "p50_mm": 28.2,
@@ -89,8 +96,8 @@
      "p90_mm": 31.3
     },
     "rodilleras_f": {
-     "p50_mm": 28.6,
-     "p90_mm": 43.4
+     "p50_mm": 16.3,
+     "p90_mm": 31.1
     }
    },
    "piel": {
@@ -135,7 +142,13 @@
      "cruces": 22
     },
     "grebas_f|medias_f": {
-     "cruces": 1160
+     "cruces": 702
+    },
+    "grebas_f|rodilleras_f": {
+     "cruces": 44
+    },
+    "medias_f|rodilleras_f": {
+     "cruces": 1432
     },
     "pantalon_f|peto_placas_f": {
      "cruces": 4
@@ -145,16 +158,16 @@
     "coderas_f en brazales_f": {
      "n": 4,
      "mm": 3.7
+    },
+    "grebas_f en rodilleras_f": {
+     "n": 2,
+     "mm": 3.7
     }
    },
    "vuela": {
     "brazales_f": {
      "n": 2,
      "mm": 2.6
-    },
-    "grebas_f": {
-     "n": 2,
-     "mm": 3.0
     },
     "peto_placas_f": {
      "n": 2,
@@ -175,8 +188,8 @@
      "p90_mm": 71.3
     },
     "grebas_f": {
-     "p50_mm": 10.1,
-     "p90_mm": 20.6
+     "p50_mm": 10.2,
+     "p90_mm": 20.5
     },
     "hombreras_f": {
      "p50_mm": 27.9,
@@ -195,8 +208,8 @@
      "p90_mm": 31.5
     },
     "rodilleras_f": {
-     "p50_mm": 28.6,
-     "p90_mm": 43.4
+     "p50_mm": 16.3,
+     "p90_mm": 31.1
     }
    },
    "piel": {
@@ -258,16 +271,26 @@
      "cruces": 22
     },
     "grebas_f|medias_f": {
-     "cruces": 1160
+     "cruces": 702
+    },
+    "grebas_f|rodilleras_f": {
+     "cruces": 44
     },
     "hombreras_f|peto_placas_f": {
      "cruces": 290
+    },
+    "medias_f|rodilleras_f": {
+     "cruces": 1432
     },
     "pantalon_f|peto_placas_f": {
      "cruces": 4
     }
    },
    "hundidas": {
+    "grebas_f en rodilleras_f": {
+     "n": 2,
+     "mm": 3.7
+    },
     "hombreras_f en peto_placas_f": {
      "n": 18,
      "mm": 3.4
@@ -281,10 +304,6 @@
     "brazales_f": {
      "n": 2,
      "mm": 2.6
-    },
-    "grebas_f": {
-     "n": 2,
-     "mm": 3.0
     },
     "peto_placas_f": {
      "n": 2,
@@ -305,8 +324,8 @@
      "p90_mm": 71.3
     },
     "grebas_f": {
-     "p50_mm": 10.1,
-     "p90_mm": 20.6
+     "p50_mm": 10.2,
+     "p90_mm": 20.5
     },
     "hombreras_f": {
      "p50_mm": 25.6,
@@ -325,8 +344,8 @@
      "p90_mm": 31.0
     },
     "rodilleras_f": {
-     "p50_mm": 28.6,
-     "p90_mm": 43.4
+     "p50_mm": 16.3,
+     "p90_mm": 31.1
     }
    },
    "piel": {
@@ -383,7 +402,13 @@
      "cruces": 22
     },
     "grebas_f|medias_f": {
-     "cruces": 1160
+     "cruces": 702
+    },
+    "grebas_f|rodilleras_f": {
+     "cruces": 44
+    },
+    "medias_f|rodilleras_f": {
+     "cruces": 1432
     },
     "pantalon_f|peto_placas_f": {
      "cruces": 4
@@ -393,16 +418,16 @@
     "peto_placas_f en coderas_f": {
      "n": 1,
      "mm": 2.2
+    },
+    "grebas_f en rodilleras_f": {
+     "n": 2,
+     "mm": 3.7
     }
    },
    "vuela": {
     "brazales_f": {
      "n": 2,
      "mm": 2.6
-    },
-    "grebas_f": {
-     "n": 2,
-     "mm": 3.0
     },
     "peto_placas_f": {
      "n": 2,
@@ -423,8 +448,8 @@
      "p90_mm": 71.3
     },
     "grebas_f": {
-     "p50_mm": 10.1,
-     "p90_mm": 20.6
+     "p50_mm": 10.2,
+     "p90_mm": 20.5
     },
     "hombreras_f": {
      "p50_mm": 28.2,
@@ -443,8 +468,8 @@
      "p90_mm": 31.3
     },
     "rodilleras_f": {
-     "p50_mm": 28.6,
-     "p90_mm": 43.4
+     "p50_mm": 16.3,
+     "p90_mm": 31.1
     }
    },
    "piel": {
@@ -498,10 +523,16 @@
      "cruces": 22
     },
     "grebas_f|medias_f": {
-     "cruces": 1160
+     "cruces": 702
+    },
+    "grebas_f|rodilleras_f": {
+     "cruces": 44
     },
     "hombreras_f|peto_placas_f": {
      "cruces": 1404
+    },
+    "medias_f|rodilleras_f": {
+     "cruces": 1432
     },
     "pantalon_f|peto_placas_f": {
      "cruces": 4
@@ -510,6 +541,10 @@
    "hundidas": {
     "coderas_f en brazales_f": {
      "n": 4,
+     "mm": 3.7
+    },
+    "grebas_f en rodilleras_f": {
+     "n": 2,
      "mm": 3.7
     },
     "hombreras_f en peto_placas_f": {
@@ -525,10 +560,6 @@
     "brazales_f": {
      "n": 2,
      "mm": 2.6
-    },
-    "grebas_f": {
-     "n": 2,
-     "mm": 3.0
     },
     "peto_placas_f": {
      "n": 2,
@@ -549,8 +580,8 @@
      "p90_mm": 71.3
     },
     "grebas_f": {
-     "p50_mm": 10.1,
-     "p90_mm": 20.6
+     "p50_mm": 10.2,
+     "p90_mm": 20.5
     },
     "hombreras_f": {
      "p50_mm": 22.9,
@@ -569,8 +600,8 @@
      "p90_mm": 30.6
     },
     "rodilleras_f": {
-     "p50_mm": 28.6,
-     "p90_mm": 43.4
+     "p50_mm": 16.3,
+     "p90_mm": 31.1
     }
    },
    "piel": {
@@ -632,7 +663,13 @@
      "cruces": 50
     },
     "grebas_f|medias_f": {
-     "cruces": 1210
+     "cruces": 870
+    },
+    "grebas_f|rodilleras_f": {
+     "cruces": 48
+    },
+    "medias_f|rodilleras_f": {
+     "cruces": 1448
     },
     "pantalon_f|peto_placas_f": {
      "cruces": 6
@@ -643,6 +680,10 @@
      "n": 3,
      "mm": 3.1
     },
+    "grebas_f en rodilleras_f": {
+     "n": 1,
+     "mm": 3.7
+    },
     "peto_placas_f en pantalon_f": {
      "n": 1,
      "mm": 6.8
@@ -652,10 +693,6 @@
     "brazales_f": {
      "n": 2,
      "mm": 2.6
-    },
-    "grebas_f": {
-     "n": 2,
-     "mm": 3.0
     },
     "peto_placas_f": {
      "n": 2,
@@ -676,8 +713,8 @@
      "p90_mm": 64.4
     },
     "grebas_f": {
-     "p50_mm": 10.1,
-     "p90_mm": 21.0
+     "p50_mm": 10.2,
+     "p90_mm": 20.9
     },
     "hombreras_f": {
      "p50_mm": 30.0,
@@ -696,8 +733,8 @@
      "p90_mm": 31.5
     },
     "rodilleras_f": {
-     "p50_mm": 30.4,
-     "p90_mm": 43.4
+     "p50_mm": 15.7,
+     "p90_mm": 35.3
     }
    },
    "piel": {
@@ -765,21 +802,28 @@
      "cruces": 23
     },
     "grebas_f|medias_f": {
-     "cruces": 1216
+     "cruces": 864
+    },
+    "grebas_f|rodilleras_f": {
+     "cruces": 48
+    },
+    "medias_f|rodilleras_f": {
+     "cruces": 1458
     },
     "pantalon_f|peto_placas_f": {
      "cruces": 4
     }
    },
-   "hundidas": {},
+   "hundidas": {
+    "grebas_f en rodilleras_f": {
+     "n": 2,
+     "mm": 3.7
+    }
+   },
    "vuela": {
     "brazales_f": {
      "n": 2,
      "mm": 2.6
-    },
-    "grebas_f": {
-     "n": 2,
-     "mm": 3.0
     },
     "peto_placas_f": {
      "n": 2,
@@ -800,8 +844,8 @@
      "p90_mm": 60.5
     },
     "grebas_f": {
-     "p50_mm": 10.1,
-     "p90_mm": 21.0
+     "p50_mm": 10.2,
+     "p90_mm": 20.9
     },
     "hombreras_f": {
      "p50_mm": 28.2,
@@ -820,8 +864,8 @@
      "p90_mm": 31.3
     },
     "rodilleras_f": {
-     "p50_mm": 30.5,
-     "p90_mm": 43.6
+     "p50_mm": 15.6,
+     "p90_mm": 34.4
     }
    },
    "piel": {
@@ -889,18 +933,25 @@
      "cruces": 20
     },
     "grebas_f|medias_f": {
-     "cruces": 1248
+     "cruces": 896
+    },
+    "grebas_f|rodilleras_f": {
+     "cruces": 60
+    },
+    "medias_f|rodilleras_f": {
+     "cruces": 1626
     }
    },
-   "hundidas": {},
+   "hundidas": {
+    "grebas_f en rodilleras_f": {
+     "n": 2,
+     "mm": 3.7
+    }
+   },
    "vuela": {
     "brazales_f": {
      "n": 2,
      "mm": 2.6
-    },
-    "grebas_f": {
-     "n": 2,
-     "mm": 3.0
     },
     "peto_placas_f": {
      "n": 2,
@@ -921,8 +972,8 @@
      "p90_mm": 68.4
     },
     "grebas_f": {
-     "p50_mm": 10.0,
-     "p90_mm": 20.6
+     "p50_mm": 10.1,
+     "p90_mm": 20.5
     },
     "hombreras_f": {
      "p50_mm": 28.2,
@@ -941,8 +992,8 @@
      "p90_mm": 31.3
     },
     "rodilleras_f": {
-     "p50_mm": 30.6,
-     "p90_mm": 42.8
+     "p50_mm": 15.6,
+     "p90_mm": 37.5
     }
    },
    "piel": {
@@ -981,6 +1032,10 @@
     "peto_placas_f": {
      "n": 76,
      "mm": 9.8
+    },
+    "rodilleras_f": {
+     "n": 14,
+     "mm": 4.6
     }
    },
    "brazos": {
@@ -1006,19 +1061,37 @@
     "falda_tela_f|pantalon_f": {
      "cruces": 271
     },
+    "falda_tela_f|rodilleras_f": {
+     "cruces": 4
+    },
     "grebas_f|medias_f": {
-     "cruces": 1204
+     "cruces": 958
+    },
+    "grebas_f|rodilleras_f": {
+     "cruces": 60
+    },
+    "medias_f|rodilleras_f": {
+     "cruces": 3420
     }
    },
-   "hundidas": {},
+   "hundidas": {
+    "grebas_f en rodilleras_f": {
+     "n": 2,
+     "mm": 3.7
+    },
+    "medias_f en rodilleras_f": {
+     "n": 42,
+     "mm": 2.7
+    },
+    "rodilleras_f en medias_f": {
+     "n": 2,
+     "mm": 2.7
+    }
+   },
    "vuela": {
     "brazales_f": {
      "n": 2,
      "mm": 2.6
-    },
-    "grebas_f": {
-     "n": 2,
-     "mm": 3.0
     },
     "peto_placas_f": {
      "n": 2,
@@ -1039,8 +1112,8 @@
      "p90_mm": 30.7
     },
     "grebas_f": {
-     "p50_mm": 10.0,
-     "p90_mm": 20.6
+     "p50_mm": 10.1,
+     "p90_mm": 20.5
     },
     "hombreras_f": {
      "p50_mm": 28.2,
@@ -1059,8 +1132,8 @@
      "p90_mm": 31.3
     },
     "rodilleras_f": {
-     "p50_mm": 28.2,
-     "p90_mm": 38.4
+     "p50_mm": 16.3,
+     "p90_mm": 43.2
     }
    },
    "piel": {
@@ -1098,7 +1171,7 @@
    "errores": 0
   },
   "grebas_f": {
-   "errores": 3
+   "errores": 1
   },
   "hombreras_f": {
    "errores": 1
@@ -1113,8 +1186,8 @@
    "errores": 1
   },
   "rodilleras_f": {
-   "errores": 2
+   "errores": 1
   }
  },
- "fecha": "2026-11-23 01:06"
+ "fecha": "2026-11-23 15:21"
 }

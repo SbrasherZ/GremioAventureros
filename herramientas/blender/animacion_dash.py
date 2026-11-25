@@ -165,62 +165,58 @@ def forward(sx):
 def backward(sx):
     """v2, an evasion step (v1 was a two-footed bunny hop): the hips start back first with the trunk leaning
     forward as counterweight; the right foot reaches back while the left (front) foot alone pushes; the right
-    lands first on its ball and takes a deep absorption; the left lands after, ahead of it and a little out (a
-    diagonal stance), then a small step brings it beside the right for the stand. Guard arms."""
+    lands first on its ball and takes a deep absorption; the left swings back under the hips and lands beside it
+    while the body still absorbs, with no stop on the way. Guard arms."""
     m = sx == "m"
     D = DASH_BACK[sx]
     AHB = 0.30 if m else 0.27               # rear foot lands this far behind the hips (frame 15)
     T = 0.62 if m else 0.56                 # hips back at the push foot's toe-off (frame 10)
     L15 = D - AHB
     V = (L15 - T) / 5.0
-    STAG, WIDE = (0.30, 0.07) if m else (0.26, 0.05)    # left lands this far ahead of the right, and out
-    #                                                    (4 / 2.5 cm read as feet crossing from the front)
     LEAN = 24.0 if m else 22.0
     TO = 40.0 if m else 30.0
     LAND = 18.0 if m else 22.0              # lands on the ball, toes down
     AW, AE = (38.0, 95.0) if m else (30.0, 105.0)
     c = dict(
-        # 38 frames: the closing step (24.5-29) is a real step, weight onto the right first (author 2026-11-23: in
-        # 2 frames with a 3 cm lift the leg "se pone normal de la nada")
-        N=38, TILT=0.5,
-        hx=K(1, 0.0, 20, 0.0, 24, -0.035, 28, -0.03, 31, 0.0, 38, 0.0),
+        # 34 frames. The left foot comes down straight beside the right while the body still absorbs (v2 landed it
+        # ahead and out, held it 6 frames and stepped: author 2026-11-23 "se traba ahí la pierna y luego la
+        # posiciona normal")
+        N=34, TILT=0.5,
+        hx=K(1, 0.0, 34, 0.0),
         hy=K(1, 0.0, 4, 0.06, 6, 0.15, 8, 0.15 + 0.55 * (T - 0.15), 10, T, 12, T + 2 * V, 14, T + 4 * V, 15, L15,
              16, L15 + 0.45 * AHB, 17, L15 + 0.70 * AHB, 18, L15 + 0.82 * AHB, 21, L15 + 0.88 * AHB,
-             24, L15 + 0.93 * AHB, 30, D, 38, D),
+             24, L15 + 0.93 * AHB, 28, D, 34, D),
         # low at the push (the front leg reaches 45 deg ahead), little rise in the air (planned high, the reach
         # correction dropped the take-off 16 cm and the hips rose 16 cm in the flight)
         hz=K(1, 0.0, 4, -0.05, 8, -0.13, 10, -0.20, 12.5, -0.16, 15, -0.14, 18, -0.20 if m else -0.18, 21, -0.14,
-             25, -0.08, 29, -0.04, 33, -0.01, 36, 0.0, 38, 0.0),
-        pitch=K(1, 0.0, 4, 16.0, 8, LEAN, 12, LEAN - 2, 15, LEAN - 2, 18, LEAN + 4, 22, 16.0, 27, 6.0, 31, 2.0,
-                35, 0.0, 38, 0.0),
-        yaw=K(1, 0.0, 6, -8.0, 12, -10.0, 18, -4.0, 24, 2.0, 29, 0.0, 38, 0.0),
-        roll=K(1, 0.0, 38, 0.0),
-        headk=K(1, 0.9, 38, 0.9),
+             24, -0.08, 27, -0.035, 30, -0.008, 32, 0.0, 34, 0.0),
+        pitch=K(1, 0.0, 4, 16.0, 8, LEAN, 12, LEAN - 2, 15, LEAN - 2, 18, LEAN + 4, 22, 16.0, 26, 6.0, 29, 2.0,
+                32, 0.0, 34, 0.0),
+        yaw=K(1, 0.0, 6, -8.0, 12, -10.0, 18, -4.0, 23, 1.5, 27, 0.0, 34, 0.0),
+        roll=K(1, 0.0, 34, 0.0),
+        headk=K(1, 0.9, 34, 0.9),
         # rear (right): heel up first, reaches back, lands first on its ball
-        fx_R=K(1, 0.0, 38, 0.0),
-        fy_R=K(1, 0.0, 4.5, 0.0, 6, 0.12, 9, 0.55, 12, 1.2 * D / 1.75, 14, D - 0.06, 15, D, 38, D),
-        fz_R=K(1, 0.0, 4.5, 0.0, 5.3, 0.04, 7, 0.08, 11, 0.10, 13.5, 0.05, 14.6, 0.008, 15, 0.0, 38, 0.0),
-        fp_R=K(1, 0.0, 3, 10.0, 5, 25.0, 8, 20.0, 12, LAND + 6, 15, LAND, 19, 10.0, 23, 0.0, 38, 0.0),
-        fc_R=K(1, 1.0, 4.8, 1.0, 5.4, 0.0, 14.6, 0.0, 15, 1.0, 38, 1.0),
-        ft_R=K(1, 0.0, 38, 0.0),
-        # front (left): the only push, toe-off at 10, lands ahead of the right and out, steps back beside it
-        # closing step: heel up (23-24.5), lifts 5 cm, comes back beside the right and sets down heel last (29-31)
-        fx_L=K(1, 0.0, 15, 0.0, 18, WIDE, 24.5, WIDE, 29, 0.0, 38, 0.0),
-        fy_L=K(1, 0.0, 10, 0.0, 11, 0.13, 12, 0.35, 15, 0.95 * D / 1.75, 17, D - STAG - 0.08, 18, D - STAG,
-               24.5, D - STAG, 29, D, 38, D),
-        fz_L=K(1, 0.0, 10, 0.0, 11, 0.05, 13, 0.10, 16, 0.08, 17.5, 0.012, 18, 0.0, 24.5, 0.0, 26.5, 0.05,
-               28.3, 0.012, 29, 0.0, 38, 0.0),
-        fp_L=K(1, 0.0, 4, 6.0, 8, 22.0, 10, TO, 13, 22.0, 18, LAND, 21, 8.0, 23, 8.0, 24.5, 18.0, 26.5, 10.0,
-               29, 4.0 if m else 6.0, 31, 0.0, 38, 0.0),
-        fc_L=K(1, 1.0, 10.4, 1.0, 11, 0.0, 17.6, 0.0, 18, 1.0, 24.6, 1.0, 25.4, 0.0, 28.6, 0.0, 29, 1.0, 38, 1.0),
-        ft_L=K(1, 0.0, 38, 0.0),
-        aw_L=K(1, 0.0, 4, 15.0, 8, -AW, 13, -AW - 4, 18, -AW + 6, 24, -12.0, 31, 0.0, 38, 0.0),
-        aw_R=K(1, 0.0, 4, 13.0, 8, -AW + 4, 13, -AW, 18, -AW + 10, 24, -10.0, 31, 0.0, 38, 0.0),
-        ae_L=K(1, 0.0, 4, 20.0, 8, AE, 13, AE + 5, 18, AE - 10, 26, 22.0, 33, 4.0, 38, 0.0),
-        ae_R=K(1, 0.0, 4, 20.0, 8, AE - 8, 13, AE, 18, AE - 15, 26, 22.0, 33, 4.0, 38, 0.0),
+        fx_R=K(1, 0.0, 34, 0.0),
+        fy_R=K(1, 0.0, 4.5, 0.0, 6, 0.12, 9, 0.55, 12, 1.2 * D / 1.75, 14, D - 0.06, 15, D, 34, D),
+        fz_R=K(1, 0.0, 4.5, 0.0, 5.3, 0.04, 7, 0.08, 11, 0.10, 13.5, 0.05, 14.6, 0.008, 15, 0.0, 34, 0.0),
+        fp_R=K(1, 0.0, 3, 10.0, 5, 25.0, 8, 20.0, 12, LAND + 6, 15, LAND, 19, 10.0, 23, 0.0, 34, 0.0),
+        fc_R=K(1, 1.0, 4.8, 1.0, 5.4, 0.0, 14.6, 0.0, 15, 1.0, 34, 1.0),
+        ft_R=K(1, 0.0, 34, 0.0),
+        # front (left): the only push, toe-off at 10, swings back under the hips and lands beside the right on its
+        # ball at 20.5, then the heel comes down
+        fx_L=K(1, 0.0, 34, 0.0),
+        fy_L=K(1, 0.0, 10, 0.0, 11, 0.13, 12, 0.35, 15, 0.95 * D / 1.75, 17, D - 0.22, 19, D - 0.05, 20.5, D, 34, D),
+        fz_L=K(1, 0.0, 10, 0.0, 11, 0.05, 13, 0.10, 16, 0.08, 18, 0.05, 19.6, 0.018, 20.5, 0.0, 34, 0.0),
+        fp_L=K(1, 0.0, 4, 6.0, 8, 22.0, 10, TO, 13, 22.0, 18, LAND, 20.5, LAND - 6, 23, 6.0, 26, 0.0, 34, 0.0),
+        fc_L=K(1, 1.0, 10.4, 1.0, 11, 0.0, 20.1, 0.0, 20.5, 1.0, 34, 1.0),
+        ft_L=K(1, 0.0, 34, 0.0),
+        aw_L=K(1, 0.0, 4, 15.0, 8, -AW, 13, -AW - 4, 18, -AW + 6, 23, -12.0, 28, 0.0, 34, 0.0),
+        aw_R=K(1, 0.0, 4, 13.0, 8, -AW + 4, 13, -AW, 18, -AW + 10, 23, -10.0, 28, 0.0, 34, 0.0),
+        ae_L=K(1, 0.0, 4, 20.0, 8, AE, 13, AE + 5, 18, AE - 10, 24, 22.0, 30, 4.0, 34, 0.0),
+        ae_R=K(1, 0.0, 4, 20.0, 8, AE - 8, 13, AE, 18, AE - 15, 24, 22.0, 30, 4.0, 34, 0.0),
         # out a little in the crouch: the thighs coming forward met the hanging hands (female, 12 mm)
-        ao_L=K(1, 0.0, 4, 7.0, 8, 6.0, 18, 10.0, 27, 0.0, 38, 0.0),
-        ao_R=K(1, 0.0, 4, 7.0, 8, 6.0, 18, 10.0, 27, 0.0, 38, 0.0),
+        ao_L=K(1, 0.0, 4, 7.0, 8, 6.0, 18, 10.0, 25, 0.0, 34, 0.0),
+        ao_R=K(1, 0.0, 4, 7.0, 8, 6.0, 18, 10.0, 25, 0.0, 34, 0.0),
     )
     return c
 
@@ -319,15 +315,29 @@ def pose_frame(rig, f, hz):
         fc = ch("fc_" + sd[0], f)
         miss = max(miss, w.solve_leg(rig, sd, t, th, psi, 0.5 * yaw * (1.0 - fc)))
         if ALIGN_FOOT[0]:
-            align_foot(rig, sd, th, fc)
+            # only a foot well up follows the shin: low, reaching for the floor, its world pitch keeps the toes out
+            lift = w.smooth((t.z - w.REF[sd]["ankle"].z - AIR_LIFT[0]) / AIR_LIFT[1])
+            align_foot(rig, sd, th, fc, air_weight(sd[0], f) * lift)
     MISS[f - 1] = miss
     return miss
 
 
 ALIGN_FOOT = [True]
+AIR_RAMP = 3.0      # frames over which a foot leaving the ground goes from its world pitch to following the shin
+AIR_LIFT = (0.12, 0.10)     # m, ankle rise over its standing height where that starts, and over which it is full
 
 
-def align_foot(rig, sd, th, fc):
+def air_weight(s, f):
+    """0 on the ground and near a contact, 1 once the foot is AIR_RAMP frames away from any contact."""
+    d = AIR_RAMP
+    for i in range(-int(4 * AIR_RAMP), int(4 * AIR_RAMP) + 1):
+        t = f + 0.25 * i
+        if 1 <= t <= N[0] and ch("fc_" + s, t) > 0.5:
+            d = min(d, abs(0.25 * i))
+    return w.smooth(d / AIR_RAMP)
+
+
+def align_foot(rig, sd, th, fc, u):
     """w.solve_leg pitches the foot about world X from its standing pose: right on the ground, but in the air the
     shin turns with the leg (pelvis yaw, knee hinge) and the foot did not, so it looked twisted against the leg
     (author 2026-11-23: "el pie se tuerce"). Off the ground the foot follows the knee hinge: the standing foot is
@@ -340,6 +350,12 @@ def align_foot(rig, sd, th, fc):
     # +th turns the toes down about world X; the same sense about the hinge h (h0 is world -X at rest)
     air = Matrix.Rotation(math.radians(-th), 3, h) @ h0.rotation_difference(h).to_matrix() @ w.REF[sd]["foot"]
     q = ft.matrix.to_quaternion().slerp(air.to_quaternion(), max(0.0, min(1.0, 1.0 - fc)))
+    # well off the ground the foot rides on the shin and `th` is its pitch against it (a world pitch left the
+    # trailing foot of the heel kick square under a flat shin, toes forward: author 2026-11-23 "mira los pies
+    # de atrás")
+    shin = P[sd + "LowerLeg"].matrix.to_3x3() @ w.REF[sd]["shin"].inverted()
+    rel = Matrix.Rotation(math.radians(-th), 3, h) @ shin @ w.REF[sd]["foot"]
+    q = q.slerp(rel.to_quaternion(), u)
     ft.matrix = Matrix.Translation(ft.head) @ q.to_matrix().to_4x4()
     bpy.context.view_layer.update()
 

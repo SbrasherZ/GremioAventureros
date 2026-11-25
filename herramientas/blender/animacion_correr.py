@@ -17,7 +17,7 @@ and through the functions below that replace the walk's:
   blender -b --factory-startup --python animacion_correr.py -- mvsf      (side-by-side frames, after both videos)
   blender -b --factory-startup --python animacion_correr.py -- antes     (v1 | v2 in profile, needs _video_v1)
   blender -b --factory-startup --python animacion_correr.py -- v2v3      (v2 | v3 at 3/4, needs _video_v2)
-  blender -b --factory-startup --python animacion_correr.py -- m|f pesado|ladron|luchador|arquero [...]   (STYLE)
+  blender -b --factory-startup --python animacion_correr.py -- m|f pesado|ladron|luchador|arquero|lanzador [...]
   blender -b --factory-startup --python animacion_correr.py -- estilos   (styles grid per sex, after every video)
 Writes salida/Animaciones/correr_<m|f>/ (ignored by git); videos are encoded with animacion_encode.py.
 """
@@ -78,7 +78,7 @@ SEX = dict(
 )
 
 # Class styles (author 2026-11-23), applied over SEX[sx] so the male / female difference stays: "=" sets, "+" adds,
-# "*" scales. The base run (no style) is the mages' and the healer's. Speed = TRAVEL / ST * FPS; CYCLE stays even.
+# "*" scales. The base run (no style) is for the classless (villagers, guild NPCs). Speed = TRAVEL / ST * FPS; CYCLE stays even.
 STYLE = dict(
     # warrior, knight: firm landing, little bounce, upright trunk, wider and slower, shoulders carry the swing
     pesado={"=": dict(CYCLE=22, ST=7), "*": dict(TRAVEL=0.92, DOWN=0.6, CLEAR=0.75),
@@ -86,8 +86,15 @@ STYLE = dict(
                       ROLL=3.0, ARC_IN=-4.0, SHOULDER=5.0)},   # first try (ARM -8, LEAN -7...) read like the base
     # thief: body thrown forward ("like Naruto"), low hips, quick steps, flat bounce
     # (LEAN_SPLIT: the lean bent at the waist, not the upper back; at 0.5 the breastplate stayed near upright)
-    ladron={"=": dict(CYCLE=18, ST=6, LEAN_SPLIT=0.8), "*": dict(TRAVEL=0.95, DOWN=0.7, CLEAR=0.9),
-            "+": dict(LEAN=24.0, TILT=6.0, KNEE_MIN=14.0, ARM=4.0, ELBOW=5.0, CHEST=-2.0)},   # +14: 19 deg hip-head, read as upright
+    # v3 (author on v2: "correteo de vieja"): v2's short quick steps with no bounce and tucked arms read as a
+    # shuffle. References (AnimSchool key poses; anime "Naruto run": 30-45 deg lean, arms trailing straight back):
+    # long low strides with a long flight, the fastest run of all, lean from the waist, arms trailing behind.
+    # v1 ("medio medio"): lean only, a runner's arms opened 45-53 deg by the breastplate, the base's legs
+    ladron={"=": dict(CYCLE=18, ST=5, LEAN_SPLIT=0.8), "*": dict(TRAVEL=1.1, CLEAR=1.2),
+            "+": dict(LEAN=28.0, TILT=6.0, KNEE_MIN=14.0, ARM=-30.0, ARM_BACK=45.0, ELBOW=-45.0, ELBOW_SWING=-18.0,
+                      ARC_IN=-8.0, CHEST=-8.0, SHOULDER=-5.0, YAW=-2.0),   # LEAN +14: 19 deg hip-head, read as upright
+            # male (more swing, 30 deg lean): his arm went 37-65 deg behind the trunk, the hand up to head height
+            "m+": dict(ARM_BACK=-12.0, ARM=-4.0)},
     # brawler: athletic, a sprinter's arm drive, high heel kick, more bounce
     luchador={"*": dict(TRAVEL=1.15, CLEAR=1.3, DOWN=1.35),
               "+": dict(LEAN=6.0, ARM=16.0, ELBOW_SWING=14.0, ARC_IN=-3.0, CHEST=5.0, SHOULDER=4.0),
@@ -97,7 +104,14 @@ STYLE = dict(
     arquero={"=": dict(CYCLE=18, ST=5), "*": dict(TRAVEL=0.85, DOWN=0.85, CLEAR=1.05),
              "+": dict(LEAN=2.0, ARM=-4.0)},
 )
-STYLE_ORDER = ("base", "pesado", "ladron", "luchador", "arquero")
+STYLE["lanzador"] = dict(   # sorcerer, warlock, healer: scholars, not soldiers (author 2026-11-23: one style for the three)
+    # upright, shorter and slower stride that keeps its flight, untrained: more bounce, little shoulder turn, small
+    # swing with straighter elbows, open hands, arms a little away from the body
+    {"*": dict(TRAVEL=0.85, DOWN=1.4, CLEAR=0.8),
+     "+": dict(LEAN=-6.0, TILT=-1.0, CHEST=-6.0, SHOULDER=-4.0, ARM=-12.0, ELBOW=-18.0, ELBOW_SWING=-10.0,
+               ARC_BASE=-6.0, ARC_IN=-4.0),
+     "m=": dict(FINGER_CURL=SEX["f"]["FINGER_CURL"])})
+STYLE_ORDER = ("base", "pesado", "ladron", "luchador", "arquero", "lanzador")
 
 
 # ------------------------------------------------------------------ reference pose
@@ -671,6 +685,7 @@ def setup(sx, style="base"):
         vals.update(st.get("=", {}))
         vals.update({k: vals[k] + d for k, d in st.get("+", {}).items()})
         vals.update({k: vals[k] + d for k, d in st.get(sx + "+", {}).items()})      # per-sex extra
+        vals.update(st.get(sx + "=", {}))
         vals.update({k: vals[k] * m for k, m in st.get("*", {}).items()})
         vals["ACTION"] += "_" + style.capitalize()
         vals["LABEL"] += ", " + style

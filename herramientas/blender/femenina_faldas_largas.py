@@ -498,13 +498,15 @@ REF24 = lambda st, est, kit: (st["hilo"] > 0.1 and st["plates"] == "piernas" and
 
 def build_seed(body, rig, mats, head, seed, keys):
     st, est, kit = variant(seed)
-    arch, hip = fv.archetype, fl.hip_plate
+    arch, hip, belt = fv.archetype, fl.hip_plate, fl.BELT
     fv.archetype = lambda s: kit
     fl.hip_plate = lambda *a: []
+    if st["plates"] not in ("escarcelas", "ambas"):     # only cloth tucks under the belt: it can sit closer
+        fl.BELT = dict(belt, ease=fl.BELT_CLOTH_EASE)
     try:
         objs = fv.build_kit(body, rig, mats, head, seed)
     finally:
-        fv.archetype, fl.hip_plate = arch, hip
+        fv.archetype, fl.hip_plate, fl.BELT = arch, hip, belt
     if "faldar" in objs:
         bpy.data.objects.remove(objs.pop("faldar"))
     anchor = objs.get("cinturon") or objs["peto"]

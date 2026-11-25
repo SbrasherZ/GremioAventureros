@@ -20,7 +20,10 @@ import personajes_galeria as pg  # noqa: E402
 import personajes_vroid as pv  # noqa: E402
 
 TILES = os.path.join(pv.OUT, "_tiles_vroid")
-SHEETS = ["vistas", "claves_cuerpo", "claves_cara", "combinaciones", "expresiones"]
+SHEETS = ["vistas", "claves_cuerpo", "claves_cara", "combinaciones", "expresiones", "busto"]
+BUST_ROWS = [("busto 0", {}), ("busto 50", {"Bust_Big": 0.5}), ("busto 100", {"Bust_Big": 1}),
+             ("100 + sosten", {"Bust_Big": 1, "Bust_Lift": 1}), ("0 + sosten", {"Bust_Lift": 1})]
+BUST_VIEWS = [(0, "frente"), (-45, "3/4"), (-90, "perfil")]
 EMIT = 0.25        # texture colour added as emission
 SUN = 1.4           # key light energy (pg default is brighter, for untextured bodies)
 SIDE_KEYS = ("Belly", "Glutes", "Bust", "Chest")      # read better from the side
@@ -62,6 +65,8 @@ def tiles_for(sex, title, sheets):
         snap = pg.snapshot(body, "snap")
         if kind == "body":
             args = (Vector((0, 0, 0.52 * H)), rz, 2.0 * H / 1.7 * 1.08, (380, 380))
+        elif kind == "chest":
+            args = (Vector((0, 0, 0.71 * H)), rz, 0.50 * H / 1.7, (340, 340))
         else:
             args = (Vector((0, 0, 0.895 * H)), rz, 0.30 * H / 1.7, (320, 320))
         p = pg.render_tile(snap, *args, text, os.path.join(TILES, "%s_%s.png" % (sex, name)))
@@ -93,13 +98,18 @@ def tiles_for(sex, title, sheets):
     if "expresiones" in sheets:
         out["expresiones"] = [t("ex_base", {}, 0, "head", "%s neutra" % title)] + [
             t("ex_" + k, {k: 1}, 0, "head", k) for k in EXPRESSIONS]
+    if "busto" in sheets and sex == "f":     # the bust keys with the arms down (Bust_Small is unchanged)
+        pg.pose_arms_down(rig, 1)
+        out["busto"] = [[t("bu%d_%d" % (i, j), keys, rz, "chest", "%s %s" % (lab, view))
+                         for j, (rz, view) in enumerate(BUST_VIEWS)] for i, (lab, keys) in enumerate(BUST_ROWS)]
+        pg.reset_pose(rig)
     return out
 
 
 def main():
     sheets = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else SHEETS
     os.makedirs(TILES, exist_ok=True)
-    per = {sex: tiles_for(sex, title, sheets) for sex, title in pg.SEXES}
+    per = {sex: tiles_for(sex, title, sheets) for sex, title in pg.SEXES if sheets != ["busto"] or sex == "f"}
     gal = lambda n: os.path.join(pg.GAL, "vroid_base_%s.png" % n)  # noqa: E731
     for name in ("vistas", "claves_cara", "combinaciones", "expresiones"):
         if name in sheets:
@@ -107,6 +117,8 @@ def main():
     if "claves_cuerpo" in sheets:
         for s, _ in pg.SEXES:
             pg.stitch(per[s]["claves_cuerpo"], gal("claves_cuerpo_" + s))
+    if "busto" in sheets:
+        pg.stitch(per["f"]["busto"], gal("busto_f"))
 
 
 if __name__ == "__main__":

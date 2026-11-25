@@ -87,9 +87,15 @@ BOOT_TOPS = dict(muslo=BOOT_TOP, rodilla=0.635)   # kit seed: thigh-high or knee
 # Plate belt on the hip bone (crop top and skirt kits, no belly plate): a narrow band all round over the
 # brief, a little lower at the front; the hip plates or the plate skirt hang from it, tucked under its
 # bottom edge. ease leaves room for the skirt's top lames under it (their base + thick + SEAM < ease).
-BELT = dict(z=0.975, h=0.034, dip=0.012, ease=0.009, thick=0.005,
+# Thinner (author 2026-11-23, "sacale grosor al cinto"): thick 5 -> 3 mm, its own rolled rim 5 -> 3 mm (was
+# pm.ROLL), buckle dome 6 -> 4 mm; ease stays 9 mm here (plates tuck under), BELT_CLOTH_EASE when only cloth does.
+BELT = dict(z=0.975, h=0.034, dip=0.012, ease=0.009, thick=0.003, roll=(0.003, 0.003),
             plate=None)     # front plate (seed): (half width rad, extra below, extra above, dome) or None
-BELT_PLATE = (0.30, 0.016, 0.008, 0.006)
+BELT_PLATE = (0.30, 0.016, 0.008, 0.004)
+# Measured on falda_larga_v3 (median off the skin standing / belt front in the hip crease, knees to chest):
+# 9 mm 15.4 / 19.0 (and 5 mm plates); 5 mm 10.0 / 11.5 and 6 mm 10.8 / 11.7, but the skirt top crosses the belt
+# already at rest (16 faces; 429 / 191 with the thigh at 45 deg); 7 mm 11.7 / 17.0, 0 at rest, 60 at 45 deg.
+BELT_CLOTH_EASE = 0.007     # belt off the brief when no plate tucks under it (cloth skirt kits): 9 -> 7 mm
 # hip plates under the belt: ~5 cm tall (the belt sits lower than the peto edge), wider toward the back:
 # the brief is cut away at the sides and the VRoid painted panties (top ~0.975 all round, lower at the
 # sides) showed white between the brief and plates at 62-118 deg. Centre 100, half 38 and the 2 cm dome
@@ -424,23 +430,32 @@ def belt(C, st, mats):
     """Left half of the plate belt (100 % Hips), optional front plate over it."""
     lo = lambda t: st["z"] - st["h"] / 2 - st["dip"] * max(0.0, math.cos(t)) ** 2  # noqa: E731
     hi = lambda t: lo(t) + st["h"]  # noqa: E731
-    bm, rows = ab.grid(C, 0.0, math.pi, 72, lo, hi, 4, lambda t, z, v: st["ease"])
-    pp.outward(bm, C.origin(math.pi / 2, st["z"]))
-    ab.rim(bm, rows["ends"])
-    out = [ab.obj(bm, "cinturon", mats, {"Hips": 1.0})]
-    ab.harden(out[0], st["thick"])
-    if st["plate"]:
-        tw, below, above, dome = st["plate"]
-        base = st["ease"] + st["thick"] + ab.SEAM + al.LIFT
-        bm, rows = ab.grid(C, 0.0, tw, 12, lambda t: lo(t) - below * math.cos(0.5 * math.pi * t / tw) ** 0.5,
-                           lambda t: hi(t) + above, 6,
-                           lambda t, z, v: base + dome * (1 - (t / tw) ** 2) * math.sin(math.pi * v))
-        pp.outward(bm, C.origin(0.0, st["z"]))
-        ab.rim(bm, al.seam(bm))
-        ob = ab.obj(bm, "cinturon_placa", mats, {"Hips": 1.0})
-        ab.harden(ob, st["thick"])
-        out.append(ob)
+    roll, pm.ROLL = pm.ROLL, st["roll"]
+    try:
+        bm, rows = ab.grid(C, 0.0, math.pi, 72, lo, hi, 4, lambda t, z, v: st["ease"])
+        pp.outward(bm, C.origin(math.pi / 2, st["z"]))
+        ab.rim(bm, rows["ends"])
+        out = [ab.obj(bm, "cinturon", mats, {"Hips": 1.0})]
+        ab.harden(out[0], st["thick"])
+        if st["plate"]:
+            out.append(belt_plate(C, st, lo, hi, mats))
+    finally:
+        pm.ROLL = roll
     return out
+
+
+def belt_plate(C, st, lo, hi, mats):
+    """The buckle plate over the belt's front, clearing its rolled rim."""
+    tw, below, above, dome = st["plate"]
+    base = st["ease"] + st["thick"] + ab.SEAM + st["roll"][0]
+    bm, rows = ab.grid(C, 0.0, tw, 12, lambda t: lo(t) - below * math.cos(0.5 * math.pi * t / tw) ** 0.5,
+                       lambda t: hi(t) + above, 6,
+                       lambda t, z, v: base + dome * (1 - (t / tw) ** 2) * math.sin(math.pi * v))
+    pp.outward(bm, C.origin(0.0, st["z"]))
+    ab.rim(bm, al.seam(bm))
+    ob = ab.obj(bm, "cinturon_placa", mats, {"Hips": 1.0})
+    ab.harden(ob, st["thick"])
+    return ob
 
 
 def capped(skin, cap):
