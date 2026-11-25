@@ -19,7 +19,7 @@ D:\Blender\blender.exe -b salida\Armaduras\<kit>.blend --python calidad.py -- [p
 ```
 
 - `<kit>` es el `.blend` con el esqueleto, el cuerpo VRoid y las piezas puestas (`brazos_f`, `faldas_f`, `faldas_largas_f`, `kit_f_v3`...). Sin nombres de pieza mide todas; con nombres (prefijos) mide esas y usa las demás como vecinas.
-- Poses: las de la tabla 9 del libro (abajo, T, adelante, codo, arriba, guardia, paso, y en la mujer muslo45 y sentada), con tacón y claves `Sit` como en Unity.
+- Poses: las de la tabla 9 del libro (abajo, T, adelante, codo, arriba, guardia, paso, y en la mujer muslo45 y sentada), con tacón y claves `Sit` como en Unity. Más las de extremo (`codo135`, `rodilla120`, `seiza`, `cuclillas`, desde el 2026-11-25), que solo avisan: no entran en la base ni en el veredicto. También avisa la simetría de pesos por pieza (`simetria`).
 - Sale en `salida/calidad/<kit>/`: `resumen.txt` (veredicto, regresiones, avisos), `informe.json` (todo), `piel_<pose>.png` (las 14 vistas con la piel prohibida en rojo), `articulaciones_<pose>.png` (axila, codo, cadera y rodilla izquierdas, de frente y de atrás en tres cuartos), `defectos.png` (primer plano de las manchas de piel más grandes, las islas que vuelan y los choques más hondos).
 - **Línea base**: `herramientas/blender/calidad/<kit>.json` (va al repositorio). `base` la reescribe con la corrida actual: **solo después de que el autor aprobó la pieza** (o para la primera foto de una pieza ya aprobada). Sin base, el veredicto es `SIN BASE` y valen solo los avisos.
 - **Veredicto**: `FALLA` si algo empeoró contra la base más que `TOL` (1 mm, 40 mm², 5 vértices o 10 %); el despegue falla en los dos sentidos (inflado o hundido). Código de salida 1.

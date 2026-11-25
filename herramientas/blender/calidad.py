@@ -15,7 +15,9 @@ driven as in Unity) it measures each armour / clothing mesh on the rig:
            sunk inside another's plate shell (not for single-layer cloth), depth
   vuela    islands with nothing (skin, another piece, another island) within SUPPORT: plates that "fly"
   despegue stand-off from the skin per piece (p50, p90)
-Plus blender-agent-skills qa_check.py per piece (normals, z-fighting at eps 2 mm, weights...) at rest.
+Plus blender-agent-skills qa_check.py per piece (normals, z-fighting at eps 2 mm, weights...) at rest, and
+the weight symmetry per piece (simetria, a warning). The extreme poses (EXTREME: elbow 135, knee 120, seiza,
+squat) are measured like the others but only warn: they stay out of the baseline and of the verdict.
 
 Out: salida/calidad/<kit>/informe.json, resumen.txt, piel_<pose>.png (the 12 red views),
 articulaciones_<pose>.png (armpit, elbow, hip, knee close-ups), defectos.png (close-up of every big patch
@@ -117,7 +119,42 @@ def pose_table(fem):
         table[5] = ("guardia", fb.pose_guard)
         table[7] = ("muslo45", fl.pose_sit45)
         table.append(("sentada", fl.pose_sit))
-    return pg, table
+    return pg, table + EXTREME_FNS
+
+
+# Extreme poses (book 9, from blender-character-rigging stress_poses): the animation clips reach knee 146-157 deg
+# and fists at the chin. Warnings only at first: kept out of the baseline and of the verdict.
+# shortcut: the hips are not lowered onto the floor (every measure is piece against body); lower them if a
+# floor test is ever added.
+EXTREME = ("codo135", "rodilla120", "seiza", "cuclillas")
+
+
+def pose_fists(r, k):
+    """Arms forward at shoulder height (ab.pose_forward's upper arm), forearms folded up to the chin: ~135 deg."""
+    import personajes_galeria as pg
+    for s in (1, -1):
+        pg.side(r, s, "UpperArm", (0, 0, 1), -80)
+    for sd in ("Left", "Right"):
+        pg.rotw(r, sd + "LowerArm", (1, 0, 0), -140)
+
+
+def pose_legs(r, legs, spine=0):
+    """legs: side -> (thigh forward deg, knee deg); arms down; spine leaning forward by spine deg."""
+    import personajes_galeria as pg
+    pg.pose_arms_down(r, 1.0)
+    pg.rotw(r, "Spine", (1, 0, 0), -spine)
+    for sd, (thigh, knee) in legs.items():
+        pg.rotw(r, sd + "UpperLeg", (1, 0, 0), -thigh)
+        pg.rotw(r, sd + "LowerLeg", (1, 0, 0), knee)
+
+
+EXTREME_FNS = [
+    ("codo135", pose_fists),
+    # on one knee: left foot planted (90/90), right knee down behind with the shin on the floor (knee 120)
+    ("rodilla120", lambda r, k: pose_legs(r, {"Left": (90, 90), "Right": (20, 120)})),
+    ("seiza", lambda r, k: pose_legs(r, {"Left": (90, 150), "Right": (90, 150)})),     # kneeling on the shins
+    ("cuclillas", lambda r, k: pose_legs(r, {"Left": (115, 140), "Right": (115, 140)}, spine=15)),  # deep squat
+]
 
 
 def set_pose(pg, rig, fn, fem, pieces):
@@ -215,7 +252,8 @@ def body_faces(body):
     skin, arms, bone = [], [], []
     for p in me.polygons:
         s = w[list(p.vertices)].sum(axis=0)
-        skin.append(me.materials[p.material_index].name.endswith("_SKIN"))
+        # split: a rebuilt .blend names them '..._Body_00_SKIN.002' (the gate saw no skin at all, 2026-11-25)
+        skin.append(me.materials[p.material_index].name.split(".")[0].endswith("_SKIN"))
         arms.append(s[arm].sum() / s.sum() if s.sum() else 0.0)
         bone.append(names[int(s.argmax())] if s.sum() else "?")
     return np.array(skin), np.array(arms), bone
@@ -572,6 +610,50 @@ def qa(pieces):
     return out
 
 
+SYM = {"near": 0.001, "diff": 0.1, "samples": 2000}    # book 6: mirror within 1 mm, weight off by > 0.1
+
+
+def mirror_group(name):
+    return name.replace("Left", "\0").replace("Right", "Left").replace("\0", "Right")
+
+
+def symmetry_core(co, weights, near=SYM["near"], diff=SYM["diff"], samples=SYM["samples"]):
+    """co: N x 3 rest points (x = 0 is the body's plane); weights: per vertex {group name: weight}.
+    Each sampled vertex with x > 0 against its mirror (-x, y, z): any group whose weight differs from the
+    mirror group's by more than diff. Returns the counts and the worst group."""
+    from mathutils.kdtree import KDTree
+    kd = KDTree(len(co))
+    for i, p in enumerate(co):
+        kd.insert(p, i)
+    kd.balance()
+    side = np.nonzero(np.asarray(co)[:, 0] > 0)[0]
+    side = side[np.linspace(0, len(side) - 1, min(samples, len(side))).astype(int)] if len(side) else side
+    out = {"muestra": int(len(side)), "sin_espejo": 0, "asimetricos": 0, "max": 0.0, "grupo": ""}
+    for i in side:
+        p = co[i]
+        _, j, d = kd.find((-p[0], p[1], p[2]))
+        if d > near:
+            out["sin_espejo"] += 1
+            continue
+        a, b = weights[i], {mirror_group(g): w for g, w in weights[j].items()}
+        worst = max(((abs(a.get(g, 0.0) - b.get(g, 0.0)), g) for g in set(a) | set(b)), default=(0.0, ""))
+        if worst[0] > diff:
+            out["asimetricos"] += 1
+        if worst[0] > out["max"]:
+            out["max"], out["grupo"] = round(worst[0], 3), worst[1]
+    return out
+
+
+def symmetry(ob):
+    """Weight symmetry of a piece at rest (book 6, D24): a warning, not a failure (a sash knot or a one-sided
+    slit is asymmetric by design)."""
+    names = [g.name for g in ob.vertex_groups]
+    m = ob.matrix_world
+    co = [tuple(m @ v.co) for v in ob.data.vertices]
+    weights = [{names[g.group]: g.weight for g in v.groups} for v in ob.data.vertices]
+    return symmetry_core(co, weights)
+
+
 # ------------------------------------------------------------------ main
 def selftest():
     px = np.zeros((20, 20, 4), dtype=np.float32)
@@ -589,6 +671,22 @@ def selftest():
                       {"falda": True, "peto": False, "grebas": False, "calzon": False})
     # plates are not cloth, and the waistband already crossing in T is a designed layer
     assert len(h) == 2 and "falda" in h[0] and "grebas" in h[1], h
+    # extreme poses warn but never regress
+    assert [n for n, _ in EXTREME_FNS] == list(EXTREME)
+    w, _ = compare({"poses": scored({"seiza": {"cuerpo": {"x": {"n": 900, "mm": 40.0}}}, "abajo": {"cuerpo": {}}})},
+                   {"poses": {"abajo": {"cuerpo": {}}}})
+    assert not w, w
+    # weight symmetry: a mirrored pair, a pair off by 0.3 on the thigh, a vertex with no mirror
+    assert mirror_group("LeftUpperLeg") == "RightUpperLeg" and mirror_group("RightHand") == "LeftHand"
+    s = symmetry_core([(0.1, 0, 0), (-0.1, 0, 0), (0.2, 0, 1), (-0.2, 0, 1), (0.3, 0.5, 0)],
+                      [{"LeftUpperLeg": 1.0}, {"RightUpperLeg": 1.0}, {"LeftUpperLeg": 0.8, "Hips": 0.2},
+                       {"RightUpperLeg": 0.5, "Hips": 0.2}, {"Hips": 1.0}])
+    assert (s["muestra"], s["sin_espejo"], s["asimetricos"], s["max"], s["grupo"]) == (3, 1, 1, 0.3, "LeftUpperLeg"), s
+
+
+def scored(poses):
+    """The poses that count for the baseline and the verdict (the extreme ones only warn)."""
+    return {p: r for p, r in poses.items() if p not in EXTREME}
 
 
 def cloth_through(poses, cloth):
@@ -627,6 +725,7 @@ def main():
     if "noqa" not in flags:
         pg.reset_pose(rig)
         report["qa"] = qa(meas)
+    report["simetria"] = {o.name: symmetry(o) for o in meas}
     faces = body_faces(body)
     isl = {o.name: islands(o) for o in pieces}
     cloth = {o.name: "libre" in o.data.color_attributes for o in pieces}
@@ -654,7 +753,7 @@ def main():
     base = {"poses": {p: {g: {k: v for k, v in d.items() if g == "piel" or any(o.name in k for o in meas)} for g, d in r.items()}
                       for p, r in base.get("poses", {}).items() if p in report["poses"]},
             "qa": {k: v for k, v in base.get("qa", {}).items() if k in report["qa"]}}
-    worse, better = compare({"poses": report["poses"], "qa": qa_now}, base)
+    worse, better = compare({"poses": scored(report["poses"]), "qa": qa_now}, base)
     if not have or "base" in flags:             # a new baseline replaces the old one: nothing to fail
         worse = []
     # D24: a weight on a group that names no bone does not move (the mirror's 'RightUpperLeg.001' left the right
@@ -683,20 +782,27 @@ def main():
             if v["mm2"] >= WARN["mm2"]:
                 rows.setdefault(("piel", k, "mm2"), []).append("%s %.0f" % (pose, v["mm2"]))
     warn = ["%s %s (%s): %s" % (g, k, u, " · ".join(v)) for (g, k, u), v in rows.items()]
+    for k, s in report["simetria"].items():
+        if s["asimetricos"] or s["sin_espejo"] > s["muestra"] // 2:
+            warn.append("simetria %s: %d de %d vertices con pesos asimetricos (> %.1f), peor %s %.2f; %d sin espejo"
+                        % (k, s["asimetricos"], s["muestra"], SYM["diff"], s["grupo"], s["max"], s["sin_espejo"]))
     report["avisos"] = warn
     with open(os.path.join(OUT, "informe.json"), "w", encoding="utf-8") as f:
         json.dump(report, f, ensure_ascii=False, indent=1)
     if "base" in flags:
         os.makedirs(os.path.dirname(BASE), exist_ok=True)
         with open(BASE, "w", encoding="utf-8") as f:
-            json.dump({"poses": report["poses"], "qa": qa_now, "fecha": report["fecha"]}, f, ensure_ascii=False, indent=1)
+            json.dump({"poses": scored(report["poses"]), "qa": qa_now, "fecha": report["fecha"]}, f, ensure_ascii=False,
+                      indent=1)
     verdict = ("BASE NUEVA" if "base" in flags else "FALLA (%d regresiones)" % len(worse) if worse
                else "PASA" if have else "SIN BASE")
     lines = ["Calidad %s (%s), %s, %d s: %s" % (KIT, arq, report["fecha"], report["segundos"], verdict), ""]
     lines += ["Regresiones contra calidad/%s.json:" % KIT] + ["  " + w for w in worse] + [""] if worse else []
     lines += ["Tela (D20): sin simular, esto la atraviesa; en Unity cada pieza nombrada necesita su colisionador"
               " y la prueba de la tela tiene que dar 0 adentro:"] + ["  " + h for h in report["tela"]] + [""] if report["tela"] else []
-    lines += ["Avisos (valores absolutos, con o sin base):"] + ["  " + w for w in warn] + [""]
+    ext = [p for p in EXTREME if p in report["poses"]]
+    lines += ["Avisos (valores absolutos, con o sin base; las poses de extremo %s solo avisan):" % ", ".join(ext)]
+    lines += ["  " + w for w in warn] + [""]
     for k, v in report["qa"].items():
         if isinstance(v, dict) and v["errores"]:
             lines.append("qa_check %s: %d errores: %s" % (k, v["errores"], "; ".join(v["detalle"][:3])))

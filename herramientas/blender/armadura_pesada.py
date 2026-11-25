@@ -491,7 +491,41 @@ def export(rig, objs, path):
         bake_anim=False, use_custom_props=False, use_metadata=False)
 
 
+def mesh_stats(o):
+    """Shape key names (no basis), world rest range and object scale: what the FBX must bring back."""
+    sk = o.data.shape_keys
+    ws = np.array([tuple(o.matrix_world @ v.co) for v in o.data.vertices]).reshape(-1, 3)
+    return {"keys": sorted(k.name for k in sk.key_blocks if k != sk.reference_key) if sk else [],
+            "lo": ws.min(axis=0).tolist(), "hi": ws.max(axis=0).tolist(), "scale": list(o.matrix_world.to_scale())}
+
+
+def check_stats(want, got, tol=0.001):
+    """Book 11: a lost shape key does not warn in Unity (HeavyArmour.SyncShapes copies by name), and the
+    reimported mesh must keep its size and z range at scale 1 (not 100) within tol (m)."""
+    bad = []
+    lost, extra = sorted(set(want["keys"]) - set(got["keys"])), sorted(set(got["keys"]) - set(want["keys"]))
+    if lost or extra:
+        bad.append("shape keys %d -> %d, lost %s, extra %s" % (len(want["keys"]), len(got["keys"]), lost, extra))
+    for i, ax in enumerate("xyz"):
+        if abs(want["lo"][i] - got["lo"][i]) > tol or abs(want["hi"][i] - got["hi"][i]) > tol:
+            bad.append("%s %.4f..%.4f -> %.4f..%.4f" % (ax, want["lo"][i], want["hi"][i], got["lo"][i], got["hi"][i]))
+    if any(abs(s - 1) > 1e-3 for s in got["scale"]):
+        bad.append("scale %s" % [round(s, 4) for s in got["scale"]])
+    return bad
+
+
+def selftest():
+    a = {"keys": ["Bust_Max", "Sit_L"], "lo": [-0.2, -0.1, 0.9], "hi": [0.2, 0.1, 1.4], "scale": [1, 1, 1]}
+    assert check_stats(a, dict(a)) == []
+    b = dict(a, keys=["Sit_L"], hi=[0.2, 0.1, 1.4005], scale=[100, 100, 100])
+    assert check_stats(a, b) == ["shape keys 2 -> 1, lost ['Bust_Max'], extra []", "scale [100, 100, 100]"], check_stats(a, b)
+    assert check_stats(a, dict(a, lo=[-0.2, -0.1, 0.898])) == ["z 0.9000..1.4000 -> 0.8980..1.4000"]
+
+
 def verify(path, names):
+    selftest()
+    # the pieces still in memory (as ap.export left them: turned to face +Y, like the FBX) are the reference
+    want = {n: mesh_stats(bpy.data.objects[n]) for n in names if n in bpy.data.objects}
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.fbx(filepath=path)
     meshes = [o for o in bpy.data.objects if o.type == "MESH"]
@@ -506,8 +540,14 @@ def verify(path, names):
         n = sum(len(p.vertices) - 2 for p in o.data.polygons)
         tris += n
         zs = [(o.matrix_world @ v.co).z for v in o.data.vertices]
-        print("  %-36s tris %5d  groups %2d  z %.3f..%.3f  mats %s" % (
-            o.name, n, len(o.vertex_groups), min(zs), max(zs), [m.name for m in o.data.materials]))
+        got = mesh_stats(o)
+        print("  %-36s tris %5d  groups %2d  z %.3f..%.3f  keys %d  mats %s" % (
+            o.name, n, len(o.vertex_groups), min(zs), max(zs), len(got["keys"]), [m.name for m in o.data.materials]))
+        if o.name in want:
+            bad = check_stats(want[o.name], got)
+            assert not bad, (o.name, bad)
+        else:
+            print("  %s: not in memory before the export, keys and size not compared" % o.name)
     print("verify OK:", path, "tris", tris)
 
 

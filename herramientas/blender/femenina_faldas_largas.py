@@ -531,7 +531,8 @@ def build_seed(body, rig, mats, head, seed, keys):
 # rendered. Collider sizes (Unity uses the same): sphere pairs on the bones, radius = leg skin median from the
 # bone segment + an allowance for the plates on it (CAPSULES).
 # tension 10 / bending 0.3 crumpled the ankle-length cloth round the shin like wet paper (seed 4)
-WALK_SIM = dict(frames=24, hold=12, quality=8, mass=0.2, tension=25.0, bending=2.0, air=1.0, dist=0.006, layer=0.006,
+# fps: the cloth depends on it (book 19.7); 24 is what the kit .blend files carried (factory default)
+WALK_SIM = dict(fps=24, frames=24, hold=12, quality=8, mass=0.2, tension=25.0, bending=2.0, air=1.0, dist=0.006, layer=0.006,
                 pin_span=1.0)    # pin weight 1 - libre / pin_span (walk: 1 - libre, as Unity's maxDistance)
 # Sitting (author 2026-11-22: the built path shape read as boxes / tablecloths): the same cloth run from
 # standing down onto the bench, 30 frames + 15 rest; the bench slides in from 0.6 m behind over 20 frames
@@ -615,6 +616,7 @@ def sim_cloth(layers, body, rig, fn, sk, seat=False):
     scene = bpy.context.scene
     fb.set_pose(rig, pg.pose_arms_down)
     A = {pb.name: pb.matrix_basis.copy() for pb in rig.pose.bones}
+    scene.render.fps, scene.render.fps_base = sk["fps"], 1.0     # book 19.7
     fb.set_pose(rig, fn)
     B = {pb.name: pb.matrix_basis.copy() for pb in rig.pose.bones}
     box = None
