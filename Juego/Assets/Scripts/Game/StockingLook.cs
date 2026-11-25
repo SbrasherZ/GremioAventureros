@@ -45,4 +45,13 @@ public enum StockingPattern
     TopStripes,  // two stripes just below the band (over-knee socks)
     FishnetWide, // diamond net, skin shows through the holes
     FishnetFine,
+    Ripped,      // holes and ladders, battle-worn
+    BackSeam,    // dark seam up the back
+    Gradient,    // Color at the ankle fading to Color2 at the top
+    Split,       // front Color, back Color2 (medieval mi-parti hose)
+    Damask,      // Color2 damask medallions on Color
+    Runes,       // a column of Color2 glyphs down the front
+    Argyle,      // Color / Color2 diamonds, BandColor overstripes
+    Stirrup,     // toes and heel bare
+    Bandage,     // diagonal wraps from the ankle up, no band ring (wear it on one leg)
 }

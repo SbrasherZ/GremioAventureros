@@ -250,6 +250,55 @@ Shader "Gremio/AnimeToon"
         #define STOCKING_WELT_OPACITY 0.9h // reinforced top or tights panty: denser knit
         #define STOCKING_NET_STRETCH_THIN 0.4 // share of fishnet thread width lost at full joint stretch
         #define STOCKING_NET_EDGE 0.6h // fishnet holes close up toward the silhouette edge by this much
+        #define STOCKING_PI 3.14159265
+        #define STOCKING_ONE_LEG_CUT 0.93 // one-leg tights: the bare leg keeps the panty above this leg position
+        #define STOCKING_RIP_CELL_U 0.06 // ripped: one possible hole per 6 x 8 cm cell of leg surface (m)
+        #define STOCKING_RIP_CELL_H 0.08
+        #define STOCKING_RIP_CHANCE 0.4 // share of cells with a hole
+        #define STOCKING_RIP_MIN 0.005 // hole half size range (m): 1 to 3 cm holes
+        #define STOCKING_RIP_MAX 0.015
+        #define STOCKING_RUN_MIN 0.03 // ladder (run) length range from a hole (m)
+        #define STOCKING_RUN_MAX 0.08
+        #define STOCKING_RUN_HALF 0.001 // ladder half width (m)
+        #define STOCKING_RUN_SHEER 0.65h // share of opacity a ladder loses
+        #define STOCKING_RIP_RIM 0.0015 // rolled, denser nylon edge around each hole (m)
+        #define STOCKING_RIP_WOBBLE 0.16 // irregular hole outline (share of its radius)
+        #define STOCKING_SEAM_HALF 0.00125 // back seam half width (m; 2.5 mm line)
+        #define STOCKING_SEAM_DARKEN 0.6h // seam colour = knit x this
+        #define STOCKING_SEAM_OPACITY 0.9h
+        #define STOCKING_GRADIENT_FROM 0.1 // gradient: share of the stocking height where Color starts fading
+        #define STOCKING_GRADIENT_TO 0.9 // ...and where it is all Color2
+        #define STOCKING_DAMASK_U 0.05 // damask motif cell (m), rows offset by half a cell
+        #define STOCKING_DAMASK_H 0.07
+        #define STOCKING_RUNE_COLUMN 0.03 // rune column width down the front of the leg (m)
+        #define STOCKING_RUNE_PITCH 0.04 // one glyph every 4 cm (m)
+        #define STOCKING_RUNE_W 0.012 // glyph box (m)
+        #define STOCKING_RUNE_H 0.016
+        #define STOCKING_RUNE_STROKE 0.0012 // glyph stroke width (m)
+        #define STOCKING_RUNE_RAIL 0.0008 // thin rails on both column edges (m)
+        #define STOCKING_RUNE_GLOW 1.3h // runes are a touch brighter than their colour (faint magic)
+        #define STOCKING_ARGYLE_W 0.04 // argyle diamond (m)
+        #define STOCKING_ARGYLE_H 0.06
+        #define STOCKING_ARGYLE_LINE 0.001 // argyle overstripe width (m)
+        #define STOCKING_STIRRUP_TOE 0.09 // stirrup: toes bare this far ahead of the ankle line (m)
+        #define STOCKING_STIRRUP_HEEL 0.015 // heel bare this far behind the ankle line (m)...
+        #define STOCKING_STIRRUP_HEEL_TOP 0.07 // ...and below this height (m)
+        #define STOCKING_STIRRUP_FOOT_TOP 0.12 // the toe cut only reaches this high (m)
+        #define STOCKING_BANDAGE_ANGLE 0.35 // bandage wrap slope (rad, 20 deg)
+        #define STOCKING_BANDAGE_PITCH 0.022 // one wrap every 2.2 cm along the slope: 2.5 cm strips overlap (m)
+        #define STOCKING_BANDAGE_LINE 0.0008 // dark overlap edge line (m)
+        #define STOCKING_BANDAGE_SHADE 0.82h // strip shading at its tucked-under start
+        #define STOCKING_BANDAGE_EDGE_DARKEN 0.35h
+        #define STOCKING_BANDAGE_BOTTOM 0.08 // bandages start above the ankle (m)
+        #define STOCKING_PATTERN_RIPPED 5 // StockingPattern values (HumanBody passes them as numbers)
+        #define STOCKING_PATTERN_SEAM 6
+        #define STOCKING_PATTERN_GRADIENT 7
+        #define STOCKING_PATTERN_SPLIT 8
+        #define STOCKING_PATTERN_DAMASK 9
+        #define STOCKING_PATTERN_RUNES 10
+        #define STOCKING_PATTERN_ARGYLE 11
+        #define STOCKING_PATTERN_STIRRUP 12
+        #define STOCKING_PATTERN_BANDAGE 13
         #define STOCKING_NET_FADE_FROM 0.2 // fishnet cells per pixel where the net starts fading to its average
         #define STOCKING_NET_FADE_SPAN 0.3 // ...and the span over which it fully becomes the average (no shimmer far away)
 
@@ -375,8 +424,114 @@ Shader "Gremio/AnimeToon"
 
         // Band dent and flesh roll above the band; shared by all four passes so silhouette, outline and shadow agree.
         float3 ApplyStockingDisplace(float3 positionOS, float3 normalOS, float4 paint, float3 bindPos)
+        // Whether the leg at mesh x shows its band ring (bandages have none).
+        bool StockingRingOn(float x)
         {
-            if ((int)round(paint.x) == 3 && !StockingSideOn(bindPos.x))
+            return StockingSideOn(x) && (int)round(x > 0.0 ? _StockingPatternR : _StockingPattern) != STOCKING_PATTERN_BANDAGE;
+        }
+
+        float StockingHash21(float2 p)
+        {
+            p = frac(p * float2(0.1031, 0.1030));
+            p += dot(p, p.yx + 33.33);
+            return frac((p.x + p.y) * p.x);
+        }
+
+        float StockingSegDist(float2 p, float2 a, float2 b)
+        {
+            float2 pa = p - a, ba = b - a;
+            float h = saturate(dot(pa, ba) / max(dot(ba, ba), 1e-6));
+            return length(pa - ba * h);
+        }
+
+        // Ripped: x = hole (skin), y = ladder run below or above it, z = rolled rim. uv in leg metres, aa its pixel footprint.
+        float3 StockingRips(float2 uv, float2 aa)
+        {
+            float2 cell = float2(STOCKING_RIP_CELL_U, STOCKING_RIP_CELL_H);
+            float2 id = floor(uv / cell);
+            float hole = 0.0, ladder = 0.0, rim = 0.0;
+            [unroll] for (int dy = -1; dy <= 1; dy++)
+            {
+                float2 cid = id + float2(0.0, dy);
+                if (StockingHash21(cid) < STOCKING_RIP_CHANCE)
+                {
+                    float r1 = StockingHash21(cid + 17.3), r2 = StockingHash21(cid + 41.7), r3 = StockingHash21(cid + 73.1);
+                    float2 c = (cid + float2(0.25 + 0.5 * r1, 0.25 + 0.5 * r2)) * cell;
+                    float2 rad = float2(lerp(STOCKING_RIP_MIN, STOCKING_RIP_MAX, r3), lerp(STOCKING_RIP_MIN, STOCKING_RIP_MAX, r2) * 1.3);
+                    float2 qh = (uv - c) / rad;
+                    float th = atan2(qh.y, qh.x);
+                    float e = length(qh) * (1.0 + STOCKING_RIP_WOBBLE * sin(5.0 * th + 6.2832 * r1) + 0.5 * STOCKING_RIP_WOBBLE * sin(11.0 * th + 6.2832 * r3)); // torn, not cut
+                    float px = max(aa.x / rad.x, aa.y / rad.y);
+                    hole = max(hole, saturate((1.0 - e) / px + 0.5));
+                    float rimE = STOCKING_RIP_RIM / min(rad.x, rad.y);
+                    rim = max(rim, saturate((e - 1.0) / px + 0.5) * saturate((1.0 + rimE - e) / px + 0.5));
+                    float runLen = lerp(STOCKING_RUN_MIN, STOCKING_RUN_MAX, r1);
+                    float along = (uv.y - c.y) * (r2 > 0.5 ? -1.0 : 1.0);
+                    float inRun = step(0.0, along) * saturate((runLen - along) / runLen);
+                    ladder = max(ladder, inRun * saturate((STOCKING_RUN_HALF - abs(uv.x - c.x)) / aa.x + 0.5));
+                }
+            }
+            return float3(hole, ladder, rim);
+        }
+
+        // Damask: four-petal medallion, broken ring and diamond lattice, rows offset by half a cell (1 = motif).
+        half StockingDamask(float2 uv, float2 aa)
+        {
+            float2 cell = float2(STOCKING_DAMASK_U, STOCKING_DAMASK_H);
+            float2 g = uv / cell;
+            g.x += 0.5 * abs(fmod(floor(g.y), 2.0));
+            float2 p = frac(g) - 0.5;
+            float2 sp = p * float2(1.0, cell.y / cell.x);
+            float px = max(aa.x / cell.x, aa.y / cell.x);
+            float r = length(sp);
+            float th = atan2(sp.x, sp.y);
+            float petal = 0.30 * (0.55 + 0.45 * cos(4.0 * th)) - r;
+            float ring = (cos(8.0 * th) > 0.2 ? 0.025 : -1.0) - abs(r - 0.40);
+            float lattice = 0.015 - abs(abs(p.x) + abs(p.y) - 0.5);
+            return (half)saturate(max(petal, max(ring, lattice)) / px + 0.5);
+        }
+
+        // Runes: a column down the front with one hashed glyph (four strokes on a 3 x 3 grid) every pitch, and rails.
+        half StockingRunes(float2 uv, float2 aa)
+        {
+            float halfCol = 0.5 * STOCKING_RUNE_COLUMN;
+            float id = floor(uv.y / STOCKING_RUNE_PITCH);
+            float2 p = float2(uv.x, (frac(uv.y / STOCKING_RUNE_PITCH) - 0.5) * STOCKING_RUNE_PITCH);
+            float2 box = 0.5 * float2(STOCKING_RUNE_W, STOCKING_RUNE_H);
+            float2 q = p / box;
+            float d = 1e3;
+            [unroll] for (int k = 0; k < 4; k++)
+            {
+                int a = (int)floor(StockingHash21(float2(id, k * 3.1)) * 8.999);
+                int b = (int)floor(StockingHash21(float2(id, k * 7.7 + 1.3)) * 8.999);
+                float2 A = float2(a % 3, a / 3) - 1.0;
+                float2 B = float2(b % 3, b / 3) - 1.0;
+                if (a == b) B = -A;
+                d = min(d, StockingSegDist(q, A, B));
+            }
+            float glyph = saturate((0.5 * STOCKING_RUNE_STROKE - d * box.x) / aa.x + 0.5);
+            float rails = saturate((0.5 * STOCKING_RUNE_RAIL - abs(abs(uv.x) - halfCol)) / aa.x + 0.5);
+            return (half)max(glyph * step(abs(uv.x), halfCol), rails);
+        }
+
+        // Argyle: x = which diamond colour (0 Color, 1 Color2, soft at the edges), y = thin overstripe.
+        float2 StockingArgyle(float2 uv, float2 aa)
+        {
+            float2 size = float2(STOCKING_ARGYLE_W, STOCKING_ARGYLE_H);
+            float2 g = uv / size;
+            float2 q = float2(g.x + g.y, g.x - g.y);
+            float qa = max(aa.x / size.x + aa.y / size.y, 1e-4);
+            float parity = abs(fmod(floor(q.x) + floor(q.y), 2.0));
+            float2 dq = abs(frac(q) - 0.5);
+            float inside = saturate(min(0.5 - dq.x, 0.5 - dq.y) / qa * 2.0);
+            float colour = lerp(0.5, parity, inside);
+            float lineW = 0.5 * STOCKING_ARGYLE_LINE / size.x;
+            float stripe = saturate((lineW - min(dq.x, dq.y)) / qa + 0.5);
+            return float2(colour, stripe);
+        }
+
+        {
+            if ((int)round(paint.x) == 3 && !StockingRingOn(bindPos.x))
                 return positionOS;
             int zone = (int)round(paint.x);
             StockingSide ss = StockingSideAt(bindPos.x);
@@ -630,10 +785,22 @@ Shader "Gremio/AnimeToon"
                 float2 stockingDY = ddy(stockingUV);
                 int stockingZone = (int)round(input.paintZone);
                 bool tightsTorso = _StockingWaist.x > 0.0 && stockingZone == 1 && input.paintT.x < _StockingWaist.x;
+                float2 stockingUVAA = max(fwidth(stockingUV), 1e-5);
+                float stockingFootF = dot(input.bindPos, _StockingForward.xyz);
+                float stockingFootFA = max(fwidth(stockingFootF), 1e-5);
                 bool sideOn = StockingSideOn(input.bindPos.x);
-                if (isRing && !sideOn)
-                    clip(-1.0); // band ring (and bow) of the bare leg
-                if (ss.color.a > 0.5h && !painted && sideOn && (isRing || (stockingZone == 3 && input.paintT.z < ss.top) || tightsTorso))
+                if (isRing && !StockingRingOn(input.bindPos.x))
+                    clip(-1.0); // band ring (and bow) of the bare or bandaged leg
+                bool tightsBorrow = false; // one-leg tights: the bare side keeps the panty part
+                if (_StockingWaist.x > 0.0 && !sideOn && !isRing)
+                {
+                    StockingSide other = StockingSideAt(-input.bindPos.x);
+                    tightsBorrow = other.color.a > 0.5h && (tightsTorso
+                        || (stockingZone == 3 && input.paintT.z >= min(other.weltFrom, STOCKING_ONE_LEG_CUT)));
+                    if (tightsBorrow)
+                        ss = other;
+                }
+                if (ss.color.a > 0.5h && !painted && (sideOn || tightsBorrow) && (isRing || (stockingZone == 3 && input.paintT.z < ss.top) || tightsTorso))
                 {
                     float2 legUV = stockingUV;
                     if (input.stretch.w > 1.5)
@@ -713,6 +880,69 @@ Shader "Gremio/AnimeToon"
                         albedo.rgb = lerp(albedo.rgb, knitColor, stockingOpacity);
                     }
                 }
+                        if (pattern >= STOCKING_PATTERN_RIPPED && !tightsTorso)
+                        {
+                            float r = max(stockingRadius, STOCKING_MIN_RADIUS);
+                            float aaU = stockingUVAA.x;
+                            if (pattern == STOCKING_PATTERN_RIPPED)
+                            {
+                                float3 rip = StockingRips(stockingUV, stockingUVAA);
+                                op *= 1.0h - STOCKING_RUN_SHEER * (half)rip.y;
+                                op = max(op, STOCKING_WELT_OPACITY * (half)rip.z);
+                                op = lerp(op, 0.0h, (half)rip.x);
+                            }
+                            else if (pattern == STOCKING_PATTERN_SEAM)
+                            {
+                                half seam = (half)saturate((STOCKING_SEAM_HALF - (STOCKING_PI * r - abs(stockingUV.x))) / aaU + 0.5);
+                                knitColor *= 1.0h - (1.0h - STOCKING_SEAM_DARKEN) * seam;
+                                op = max(op, STOCKING_SEAM_OPACITY * seam);
+                            }
+                            else if (pattern == STOCKING_PATTERN_GRADIENT)
+                            {
+                                float g = smoothstep(STOCKING_GRADIENT_FROM, STOCKING_GRADIENT_TO, input.paintT.z / max(min(ss.top, 1.0), 1e-3));
+                                knitColor = lerp(ss.color.rgb, ss.color2.rgb, (half)g);
+                            }
+                            else if (pattern == STOCKING_PATTERN_SPLIT)
+                            {
+                                half front = (half)saturate((0.5 * STOCKING_PI * r - abs(stockingUV.x)) / aaU + 0.5);
+                                knitColor = lerp(ss.color2.rgb, ss.color.rgb, front);
+                            }
+                            else if (pattern == STOCKING_PATTERN_DAMASK)
+                                knitColor = lerp(knitColor, ss.color2.rgb, StockingDamask(stockingUV, stockingUVAA));
+                            else if (pattern == STOCKING_PATTERN_RUNES)
+                            {
+                                half rune = StockingRunes(stockingUV, stockingUVAA);
+                                knitColor = lerp(knitColor, ss.color2.rgb * STOCKING_RUNE_GLOW, rune);
+                                op = max(op, rune);
+                            }
+                            else if (pattern == STOCKING_PATTERN_ARGYLE)
+                            {
+                                float2 arg = StockingArgyle(stockingUV, stockingUVAA);
+                                knitColor = lerp(ss.color.rgb, ss.color2.rgb, (half)arg.x);
+                                half3 lineColor = ss.bandColor.a > 0.5h ? ss.bandColor.rgb : ss.color2.rgb;
+                                knitColor = lerp(knitColor, lineColor, (half)arg.y);
+                            }
+                            else if (pattern == STOCKING_PATTERN_STIRRUP)
+                            {
+                                float4 c = input.bindPos.x > 0.0 ? _StockingLegCentreR : _StockingLegCentreL;
+                                float h = stockingUV.y;
+                                float toe = saturate((stockingFootF - (c.y + STOCKING_STIRRUP_TOE)) / stockingFootFA + 0.5)
+                                    * saturate((STOCKING_STIRRUP_FOOT_TOP - h) / stockingUVAA.y + 0.5);
+                                float heel = saturate(((c.y - STOCKING_STIRRUP_HEEL) - stockingFootF) / stockingFootFA + 0.5)
+                                    * saturate((STOCKING_STIRRUP_HEEL_TOP - h) / stockingUVAA.y + 0.5);
+                                op = lerp(op, 0.0h, (half)max(toe, heel));
+                            }
+                            else if (pattern == STOCKING_PATTERN_BANDAGE)
+                            {
+                                float sl = stockingUV.y * cos(STOCKING_BANDAGE_ANGLE) + stockingUV.x * sin(STOCKING_BANDAGE_ANGLE);
+                                float f = frac(sl / STOCKING_BANDAGE_PITCH);
+                                float fa = max((stockingUVAA.y + stockingUVAA.x) / STOCKING_BANDAGE_PITCH, 1e-4);
+                                half edge = (half)saturate((STOCKING_BANDAGE_LINE / STOCKING_BANDAGE_PITCH - f) / fa + 0.5);
+                                half shade = lerp(STOCKING_BANDAGE_SHADE, 1.0h, (half)smoothstep(0.0, 0.6, f));
+                                knitColor = ss.color.rgb * shade * (1.0h - STOCKING_BANDAGE_EDGE_DARKEN * edge);
+                                op = (half)saturate((stockingUV.y - STOCKING_BANDAGE_BOTTOM) / stockingUVAA.y + 0.5);
+                            }
+                        }
                 if (ss.garter.y > 0.0 && !painted) // belt bounds are set on both legs when either wears garters
                 {
                     half garter = 0.0h;
@@ -949,7 +1179,7 @@ Shader "Gremio/AnimeToon"
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 bool isRing = input.isRing > 0.5;
-                if (isRing && !StockingSideOn(input.bindPos.x))
+                if (isRing && !StockingRingOn(input.bindPos.x))
                     clip(-1.0);
                 if (StockingSideAt(input.bindPos.x).color.a > 0.5h && isRing && input.isRing < 1.5 && StockingIsLace((int)round(StockingSideAt(input.bindPos.x).bandStyle)))
                 {
@@ -1039,7 +1269,7 @@ Shader "Gremio/AnimeToon"
                     half alpha = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a * _Tint.a;
                     clip(alpha - _Cutoff);
                 }
-                if (input.legRing.y > 0.5 && !StockingSideOn(input.bindPos.x))
+                if (input.legRing.y > 0.5 && !StockingRingOn(input.bindPos.x))
                     clip(-1.0);
                 if (StockingSideAt(input.bindPos.x).color.a > 0.5h && input.legRing.y > 0.5 && input.legRing.y < 1.5 && StockingIsLace((int)round(StockingSideAt(input.bindPos.x).bandStyle)))
                 {
@@ -1109,7 +1339,7 @@ Shader "Gremio/AnimeToon"
                     half alpha = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a * _Tint.a;
                     clip(alpha - _Cutoff);
                 }
-                if (input.legRing.y > 0.5 && !StockingSideOn(input.bindPos.x))
+                if (input.legRing.y > 0.5 && !StockingRingOn(input.bindPos.x))
                     clip(-1.0);
                 if (StockingSideAt(input.bindPos.x).color.a > 0.5h && input.legRing.y > 0.5 && input.legRing.y < 1.5 && StockingIsLace((int)round(StockingSideAt(input.bindPos.x).bandStyle)))
                 {

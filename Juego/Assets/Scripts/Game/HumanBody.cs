@@ -751,7 +751,8 @@ public sealed partial class HumanBody : MonoBehaviour
     public void SetStocking(StockingLook look, float stretch)
     {
         ApplyStocking(look.Sides == StockingSides.RightOnly ? StockingLook.None : look,
-            look.Sides == StockingSides.LeftOnly ? StockingLook.None : look, stretch, stretch);
+            look.Sides == StockingSides.LeftOnly ? StockingLook.None : look, stretch, stretch,
+            mirrorTights: look.Sides == StockingSides.Both); // one-leg tights keep the other leg bare
         stocking = look;
     }
 
@@ -767,12 +768,12 @@ public sealed partial class HumanBody : MonoBehaviour
 
     static bool StockingIsOn(StockingLook look) => look.Color.a > StockingOnAlphaThreshold;
 
-    void ApplyStocking(StockingLook left, StockingLook right, float stretchL, float stretchR)
+    void ApplyStocking(StockingLook left, StockingLook right, float stretchL, float stretchR, bool mirrorTights = true)
     {
         left.Sides = StockingSides.Both;
         right.Sides = StockingSides.Both;
-        if (StockingIsOn(left) && left.Tights) { right = left; stretchR = stretchL; }
-        else if (StockingIsOn(right) && right.Tights) { left = right; stretchL = stretchR; }
+        if (mirrorTights && StockingIsOn(left) && left.Tights) { right = left; stretchR = stretchL; }
+        else if (mirrorTights && StockingIsOn(right) && right.Tights) { left = right; stretchL = stretchR; }
         bool onL = StockingIsOn(left), onR = StockingIsOn(right);
         stockingLeft = onL ? left : StockingLook.None;
         stockingRight = onR ? right : StockingLook.None;

@@ -729,6 +729,10 @@ public class StockingTests
     const int CatalogPanelWidth = 300; // width of each catalogue gallery panel (px)
     const int CatalogPanelHeight = 600; // height of each catalogue gallery panel (px)
     const int CatalogPanelsPerSheet = 6; // panels per catalogue gallery sheet
+    const float CatalogThighLookY = 0.55f; // rare-stocking close-ups aim at mid thigh (m)
+    const float CatalogDetailDist = 0.6f; // rare-stocking close-up camera distance (m)
+    const float CatalogFeetLookY = 0.06f; // stirrup close-up aims at the feet (m)
+    const float CatalogFeetLift = 0.15f; // ...from a little above, so the toes and heel read
     const float CatalogCamDist = 1.9f; // front camera distance for the catalogue sheet (m)
     const float CatalogLookY = 0.55f; // aim height above the floor: feet to waist in frame (m)
     const float CatalogFov = 36f; // vertical FOV of the catalogue sheet (deg)
@@ -817,6 +821,37 @@ public class StockingTests
             body.SetStocking(System.Array.Find(StockingCatalog.All, e => e.Look.Garters).Look);
             yield return null;
             panels.Add(HumanBodyGalleryTests.Shot("medias_catalogo_ligas", garterFrom, garterLook, CatalogFov, CatalogPanelWidth, CatalogPanelHeight, problems));
+
+            // Rare stockings up close: stocking and bandages, then the details that do not read from afar.
+            var details = new List<Texture2D>();
+            StockingLook Rare(StockingPattern p) => System.Array.Find(StockingCatalog.All, e => e.Look.Pattern == p).Look;
+            var thighHigh = System.Array.Find(StockingCatalog.All, e => e.Look.Pattern == StockingPattern.Plain && e.Look.Band == StockingBand.Ribbed).Look;
+            body.SetStocking(thighHigh, Rare(StockingPattern.Bandage));
+            yield return null;
+            details.Add(HumanBodyGalleryTests.Shot("medias_raras_vendas", camFrom, look, CatalogFov, CatalogPanelWidth, CatalogPanelHeight, problems));
+            Vector3 thighLook = new Vector3(ru.position.x, Stage.y + CatalogThighLookY, ru.position.z);
+            Vector3 thighFrom = thighLook + (worldForward - lrAxis * CatalogThreeQuarter).normalized * CatalogDetailDist;
+            Vector3 backFrom = thighLook + (-worldForward - lrAxis * CatalogThreeQuarter).normalized * CatalogDetailDist;
+            Vector3 feetLook = Stage + Vector3.up * CatalogFeetLookY;
+            Vector3 feetFrom = feetLook + (worldForward - lrAxis * CatalogThreeQuarter).normalized * CatalogDetailDist + Vector3.up * CatalogFeetLift;
+            var closeUps = new (StockingPattern pattern, Vector3 from, Vector3 at)[]
+            {
+                (StockingPattern.Ripped, thighFrom, thighLook),
+                (StockingPattern.BackSeam, backFrom, thighLook),
+                (StockingPattern.Runes, thighFrom, thighLook),
+                (StockingPattern.Damask, thighFrom, thighLook),
+                (StockingPattern.Stirrup, feetFrom, feetLook),
+            };
+            foreach (var (pattern, from, at) in closeUps)
+            {
+                body.SetStocking(Rare(pattern));
+                yield return null;
+                details.Add(HumanBodyGalleryTests.Shot($"medias_raras_{pattern}", from, at, CatalogCloseFov, CatalogPanelWidth, CatalogPanelHeight, problems));
+            }
+            var detailSheet = CombineHorizontal(details.ToArray());
+            File.WriteAllBytes(Path.Combine(GalleryFolder, "unity_medias_raras_detalle.png"), detailSheet.EncodeToPNG());
+            Object.Destroy(detailSheet);
+            foreach (var t in details) Object.Destroy(t);
 
             for (int s = 0; s * CatalogPanelsPerSheet < panels.Count; s++)
             {

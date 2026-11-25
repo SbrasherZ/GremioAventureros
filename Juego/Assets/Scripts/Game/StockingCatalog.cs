@@ -15,6 +15,8 @@ public static class StockingCatalog
     public const float Opaque = 1f; // wool
     public const float TightsPanty = 0.10f; // reinforced panty reach below the hip (m)
     public const float ThighHighWelt = 0.07f; // reinforced top below the band of sheer thigh-highs (m)
+    public const float BandageTop = 0.45f; // bandages wrap up to just under the knee (m)
+    public const float RunesSheer = 0.9f; // rune stockings: dense knit so the glyphs read
 
     static readonly Color Nude = new Color(0.80f, 0.62f, 0.50f, 1f);
     static readonly Color Black = new Color(0.075f, 0.075f, 0.085f, 1f);
@@ -22,6 +24,12 @@ public static class StockingCatalog
     static readonly Color SkyBlue = new Color(0.55f, 0.80f, 0.95f, 1f);
     static readonly Color Pink = new Color(0.97f, 0.58f, 0.72f, 1f);
     static readonly Color Navy = new Color(0.12f, 0.14f, 0.25f, 1f);
+    static readonly Color Plum = new Color(0.36f, 0.12f, 0.42f, 1f);
+    static readonly Color Crimson = new Color(0.55f, 0.08f, 0.12f, 1f);
+    static readonly Color Gold = new Color(0.95f, 0.75f, 0.30f, 1f);
+    static readonly Color Cream = new Color(0.93f, 0.88f, 0.76f, 1f);
+    static readonly Color DarkGrey = new Color(0.22f, 0.21f, 0.25f, 1f);
+    static readonly Color Bone = new Color(0.90f, 0.87f, 0.80f, 1f);
 
     // Saves store a type by its index here: only append, never reorder or remove.
     public static readonly (string Name, StockingLook Look)[] All =
@@ -42,5 +50,15 @@ public static class StockingCatalog
         ("Bucaneras", new StockingLook { Color = Black, Top = OverKneeLowTop, Sheer = Opaque, Band = StockingBand.Ribbed }),
         ("Medias de colegiala", new StockingLook { Color = Navy, Top = KneeSockTop, Sheer = Opaque, Band = StockingBand.Ribbed }),
         ("Medias de encaje de ondas", new StockingLook { Color = Black, Top = ThighHighTop, Sheer = SheerMedium, Band = StockingBand.LaceWave }),
+        ("Pantimedia de una pierna", new StockingLook { Color = Black, Sheer = SheerMedium, Tights = true, Welt = TightsPanty, Sides = StockingSides.LeftOnly }),
+        ("Medias rotas", new StockingLook { Color = Black, Top = ThighHighTop, Sheer = SheerMedium, Pattern = StockingPattern.Ripped }),
+        ("Medias de costura", new StockingLook { Color = Black, Top = ThighHighTop, Sheer = SheerFine, Welt = ThighHighWelt, Pattern = StockingPattern.BackSeam }),
+        ("Medias en degradé", new StockingLook { Color = Black, Color2 = Plum, Top = ThighHighTop, Sheer = SheerThick, Pattern = StockingPattern.Gradient }),
+        ("Calzas bicolor", new StockingLook { Color = Crimson, Color2 = Navy, Sheer = Opaque, Tights = true, Pattern = StockingPattern.Split }),
+        ("Medias de damasco", new StockingLook { Color = Black, Color2 = DarkGrey, Top = ThighHighTop, Sheer = SheerThick, Band = StockingBand.Lace, Pattern = StockingPattern.Damask }),
+        ("Medias de runas", new StockingLook { Color = Black, Color2 = Gold, Top = ThighHighTop, Sheer = RunesSheer, Band = StockingBand.Ribbed, Pattern = StockingPattern.Runes }),
+        ("Medias argyle", new StockingLook { Color = Navy, Color2 = Cream, BandColor = Crimson, Top = OverKneeTop, Sheer = Opaque, Band = StockingBand.Ribbed, Pattern = StockingPattern.Argyle }),
+        ("Medias de estribo", new StockingLook { Color = White, Top = ThighHighTop, Sheer = Opaque, Band = StockingBand.Ribbed, Pattern = StockingPattern.Stirrup }),
+        ("Vendas", new StockingLook { Color = Bone, Top = BandageTop, Sheer = Opaque, Pattern = StockingPattern.Bandage }),
     };
 }
