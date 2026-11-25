@@ -22,6 +22,7 @@ public partial class GuildBootstrap : MonoBehaviour
     // Where the game is saved; null means the player's file. The PlayMode tests put their own before booting.
     public static ISaveRepository Repository;
     bool confirmingNewGame;
+    bool skipNextSimFrame;
     // The guild's random source. Null (players): unseeded, as always. The PlayMode tests set a seed before booting so runs repeat.
     public static int? Seed;
     readonly System.Random rng = Seed is int seed ? new System.Random(seed) : new System.Random();
@@ -350,6 +351,7 @@ public partial class GuildBootstrap : MonoBehaviour
         else AdvanceDay(0); // a new guild (or a save from before days) starts its first day now: the Crown posts the morning's contracts
         RefreshTown();
         prevPlayerPos = player.transform.position;
+        skipNextSimFrame = true;
         // Tests run in batch mode and must not see the menu.
         if (!MainMenuShown && !Application.isBatchMode)
         {
@@ -529,6 +531,8 @@ public partial class GuildBootstrap : MonoBehaviour
         CreateReceptionists();
         AdvanceDay(0);
         RefreshTown();
+        nextTownCheck = Time.time + TownCheckSeconds;
+        skipNextSimFrame = true;
         Save();
     }
 
@@ -549,9 +553,32 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void Update()
     {
+        if (showMainMenu || showCreator)
+        {
+            var menuKeys = Keyboard.current;
+            if (showCreator)
+            {
+                if (menuKeys != null) HandleCreatorInput(menuKeys);
+                else UpdateCreatorPreview();
+            }
+            else if (menuKeys != null)
+            {
+                HandleMainMenuInput(menuKeys);
+            }
+            if (player) prevPlayerPos = player.transform.position;
+            return;
+        }
+
+        float simDt = Time.deltaTime;
+        if (skipNextSimFrame)
+        {
+            skipNextSimFrame = false;
+            simDt = 0f;
+        }
+
         RestoreEyeCamera(); // LateUpdate may have moved it behind the body for third person
         guild.BossAtShop = AtShopCounter;
-        AdvanceDay(Time.deltaTime);
+        AdvanceDay(simDt);
         UpdateParty();
         TickReceptionist();
         UpdateCounterRequests();
@@ -564,7 +591,6 @@ public partial class GuildBootstrap : MonoBehaviour
         var keyboard = Keyboard.current;
         var mouse = Mouse.current;
         if (keyboard == null || mouse == null) return;
-        if (HandleMainMenuInput(keyboard)) { prevPlayerPos = player.transform.position; return; }
         TickCounterTransition();
         if (!showPause)
         {
@@ -2271,12 +2297,13 @@ public partial class GuildBootstrap : MonoBehaviour
         Row("Meta", Goal(a));
 
         GUILayout.Space(Mathf.Round(6f * s));
+        float actionBtnH = Mathf.Round(DevTabButtonHeight * s);
         GUILayout.BeginHorizontal();
-        GUILayout.Button("Llamar", UiTheme.ButtonOff);
+        UiTheme.FitButton("Llamar", UiTheme.ButtonOff, actionBtnH);
         GUILayout.Space(colGap);
-        GUILayout.Button("Inventario", UiTheme.ButtonOff);
+        UiTheme.FitButton("Inventario", UiTheme.ButtonOff, actionBtnH);
         GUILayout.Space(colGap);
-        GUILayout.Button("Hablar", UiTheme.ButtonOff);
+        UiTheme.FitButton("Hablar", UiTheme.ButtonOff, actionBtnH);
         GUILayout.EndHorizontal();
 
         if (inspectedNpc != null && npc == inspectedNpc)
@@ -2611,12 +2638,15 @@ public partial class GuildBootstrap : MonoBehaviour
         Cursor.lockState = chatOpen ? CursorLockMode.None : CursorLockMode.Locked;
     }
 
+    const float DevTabButtonHeight = 28f;
+
     void DrawDevPanel()
     {
         float s = UiTheme.Scale;
         float top = Mathf.Round(78f * s);
         float panelW = Mathf.Min(LogPanelWidth * s, Screen.width * 0.5f);
         float maxH = Mathf.Max(160f, Screen.height - top - Mathf.Round(150f * s));
+        float tabH = Mathf.Round(DevTabButtonHeight * s);
         Color prevColor = GUI.contentColor;
 
         GUILayout.BeginArea(new Rect(10f, top, panelW, maxH));
@@ -2626,7 +2656,7 @@ public partial class GuildBootstrap : MonoBehaviour
         {
             var tab = (DevTab)i;
             GUI.contentColor = tab == devTab ? UiTheme.AccentColor : prevColor;
-            if (GUILayout.Button(DevTabNames[i], UiTheme.Button)) devTab = tab;
+            if (UiTheme.FitButton(DevTabNames[i], UiTheme.Button, tabH)) devTab = tab;
         }
         GUI.contentColor = prevColor;
         GUILayout.EndHorizontal();
@@ -2696,8 +2726,10 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void DrawLog()
     {
-        float panelW = Mathf.Min(LogPanelWidth * UiTheme.Scale, Screen.width * 0.5f);
+        float s = UiTheme.Scale;
+        float panelW = Mathf.Min(LogPanelWidth * s, Screen.width * 0.5f);
         float textW = panelW - UiTheme.Window.padding.horizontal;
+        float tabH = Mathf.Round(DevTabButtonHeight * s);
         Color prevColor = GUI.contentColor;
         GUILayout.Label("[ Registro de actividad ]", UiTheme.WindowTitle, GUILayout.Width(textW));
         GUILayout.BeginHorizontal();
@@ -2705,7 +2737,7 @@ public partial class GuildBootstrap : MonoBehaviour
         {
             var tab = (LogTab)i;
             GUI.contentColor = tab == logTab ? UiTheme.AccentColor : prevColor;
-            if (GUILayout.Button($"{LogTabNames[i]} ({activityLog.Count(tab)})", UiTheme.Button))
+            if (UiTheme.FitButton($"{LogTabNames[i]} ({activityLog.Count(tab)})", UiTheme.Button, tabH))
                 SelectLogTab(tab);
         }
         GUI.contentColor = prevColor;
@@ -2714,7 +2746,7 @@ public partial class GuildBootstrap : MonoBehaviour
         GUILayout.BeginHorizontal();
         GUILayout.Label(logActorFilter != null ? $"Filtro: {logActorFilter}" : "Filtro: todos", UiTheme.WindowSmall);
         GUI.enabled = logActorFilter != null;
-        if (GUILayout.Button("Todos", logActorFilter != null ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Width(LogAllButtonWidth * UiTheme.Scale)))
+        if (UiTheme.FitButton("Todos", logActorFilter != null ? UiTheme.Button : UiTheme.ButtonOff, Mathf.Round(LogAllButtonWidth * s), tabH))
         {
             logActorFilter = null;
             logScroll = Vector2.zero;

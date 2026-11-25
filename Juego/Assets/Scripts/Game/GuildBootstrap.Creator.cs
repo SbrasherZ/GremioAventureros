@@ -50,6 +50,7 @@ public partial class GuildBootstrap
         public int DefaultValue;
         public string[] Options;
         public Color[] Colors;
+        public bool Free; // Color: the swatches are quick picks and a ColorPicker below takes any colour (ColorCode.FreeValue)
         public CreatorSexFilter Filter;
     }
 
@@ -191,7 +192,7 @@ public partial class GuildBootstrap
 
         // Cara > Peinado
         ChoiceDef(CreatorBranch.Face, "Peinado", "hair_style", "Peinado", HairStyleOptions, CreatorHairStyleDefault),
-        ColorDef(CreatorBranch.Face, "Peinado", "hair_color", "Color de pelo", HairPalette),
+        ColorDef(CreatorBranch.Face, "Peinado", "hair_color", "Color de pelo", HairPalette, free: true),
         SliderDef(CreatorBranch.Face, "Peinado", "hair_bangs", "Largo del flequillo"),
         SliderDef(CreatorBranch.Face, "Peinado", "hair_sides", "Largo de los lados"),
         SliderDef(CreatorBranch.Face, "Peinado", "hair_back", "Largo de atrás"),
@@ -233,7 +234,7 @@ public partial class GuildBootstrap
         };
 
     static CreatorControlDef ColorDef(CreatorBranch branch, string sub, string id, string label, Color[] colors,
-        int defaultValue = 0, CreatorSexFilter filter = CreatorSexFilter.Any) =>
+        int defaultValue = 0, CreatorSexFilter filter = CreatorSexFilter.Any, bool free = false) =>
         new CreatorControlDef
         {
             Branch = branch,
@@ -243,6 +244,7 @@ public partial class GuildBootstrap
             Kind = CreatorControlKind.Color,
             DefaultValue = defaultValue,
             Colors = colors,
+            Free = free,
             Filter = filter,
         };
 
@@ -273,8 +275,23 @@ public partial class GuildBootstrap
     readonly List<string> creatorAccessories = new List<string>(HeadAccessories.CreatorMaxAccessories);
     readonly System.Random creatorRng = new System.Random();
     static Texture2D creatorWhiteTex;
+    GUIStyle creatorChoiceLabelStyle;
+    int creatorStylesVersion = -1;
+    readonly ColorPicker creatorFreePicker = new ColorPicker(); // only hair is free so far; one picker per free control when more come
 
     public bool CreatorOpen => showCreator;
+
+    GUIStyle CreatorChoiceLabelStyle()
+    {
+        if (creatorChoiceLabelStyle != null && creatorStylesVersion == UiTheme.Version)
+            return creatorChoiceLabelStyle;
+        creatorStylesVersion = UiTheme.Version;
+        creatorChoiceLabelStyle = new GUIStyle(UiTheme.WindowText)
+        {
+            alignment = TextAnchor.MiddleCenter,
+        };
+        return creatorChoiceLabelStyle;
+    }
 
     static Texture2D CreatorWhiteTex()
     {
@@ -368,7 +385,13 @@ public partial class GuildBootstrap
         creatorBody = null;
     }
 
-    static Color PaletteAt(Color[] palette, int index) => palette[Mathf.Clamp(index, 0, palette.Length - 1)];
+    // A creator colour value: a palette index, or a free colour from the picker.
+    static Color PaletteAt(Color[] palette, int index)
+    {
+        if (!ColorCode.IsFree(index)) return palette[Mathf.Clamp(index, 0, palette.Length - 1)];
+        var (r, g, b) = ColorCode.Unpack(ColorCode.RgbOfFree(index));
+        return new Color(r, g, b);
+    }
 
     void UpdateCreatorPreview()
     {
@@ -458,6 +481,7 @@ public partial class GuildBootstrap
         DestroyCreatorStage();
         if (creatorFromPause)
         {
+            RestoreWorldFromMainMenu();
             showPause = true;
             pausePage = PausePage.Main;
             Paused = true;
@@ -471,6 +495,14 @@ public partial class GuildBootstrap
         }
     }
 
+    // Test hook: confirms character creation with the given name as if clicking "Crear personaje".
+    public void ConfirmCreateCharacterForTest(string name)
+    {
+        if (!showCreator || draftLook == null) return;
+        draftLook.Name = name;
+        ConfirmCreateCharacter();
+    }
+
     void ConfirmCreateCharacter()
     {
         string trimmed = draftLook?.Name?.Trim() ?? "";
@@ -482,11 +514,13 @@ public partial class GuildBootstrap
             Female = draftLook.Female,
             Values = new Dictionary<string, int>(draftLook.Values, StringComparer.Ordinal),
         };
+        if (ColorCode.IsFree(finalLook.Get("hair_color")))
+            ColorPicker.Remember(PaletteAt(HairPalette, finalLook.Get("hair_color")));
         if (finalLook.Female)
             finalLook.Set("beard_style", 0);
 
-        if (loadedFromSave || gamePlayed)
-            NewGame();
+        // Always start a fresh guild on day 1 morning when confirming a new character, never keeping the boot guild.
+        NewGame();
 
         guild.PlayerLook = finalLook;
         SpawnPlayerBody();
@@ -541,7 +575,7 @@ public partial class GuildBootstrap
         {
             var branch = (CreatorBranch)i;
             GUI.contentColor = creatorBranch == branch ? UiTheme.AccentColor : prevColor;
-            if (GUILayout.Button(CreatorBranchNames[i], UiTheme.Button, GUILayout.Height(tabH)))
+            if (UiTheme.FitButton(CreatorBranchNames[i], UiTheme.Button, tabH))
             {
                 if (creatorBranch != branch)
                 {
@@ -564,7 +598,7 @@ public partial class GuildBootstrap
         foreach (string sub in subBranches)
         {
             GUI.contentColor = sub == creatorSubBranch ? UiTheme.AccentColor : prevColor;
-            if (GUILayout.Button(sub, UiTheme.Button, GUILayout.Height(subH)))
+            if (UiTheme.FitButton(sub, UiTheme.Button, subH))
             {
                 creatorSubBranch = sub;
                 creatorScroll = Vector2.zero;
@@ -623,10 +657,11 @@ public partial class GuildBootstrap
 
         GUILayout.Space(gap * 0.5f);
         GUILayout.Label("Tipo de ojos", UiTheme.WindowText);
+        float eyeBtnH = Mathf.Round(CreatorControlButtonHeight * s);
         GUILayout.BeginHorizontal();
         for (int i = 0; i < CreatorPresets.EyeTypeNames.Length; i++)
         {
-            if (GUILayout.Button(CreatorPresets.EyeTypeNames[i], UiTheme.Button, GUILayout.Height(Mathf.Round(CreatorControlButtonHeight * s))))
+            if (UiTheme.FitButton(CreatorPresets.EyeTypeNames[i], UiTheme.Button, eyeBtnH))
                 CreatorPresets.ApplyEyeType(draftLook, i);
         }
         GUILayout.EndHorizontal();
@@ -666,12 +701,10 @@ public partial class GuildBootstrap
 
                 GUILayout.Label(def.Label, UiTheme.WindowText);
                 GUILayout.BeginHorizontal();
-                if (GUILayout.Button("<", UiTheme.Button, GUILayout.Width(arrowW), GUILayout.Height(btnH)))
+                if (UiTheme.FitButton("<", UiTheme.Button, arrowW, btnH))
                     draftLook.Set(def.Id, (index + count - 1) % count);
-                GUILayout.FlexibleSpace();
-                GUILayout.Label(def.Options[index], UiTheme.WindowText, GUILayout.Height(btnH));
-                GUILayout.FlexibleSpace();
-                if (GUILayout.Button(">", UiTheme.Button, GUILayout.Width(arrowW), GUILayout.Height(btnH)))
+                UiTheme.FitLabel(def.Options[index], CreatorChoiceLabelStyle(), btnH);
+                if (UiTheme.FitButton(">", UiTheme.Button, arrowW, btnH))
                     draftLook.Set(def.Id, (index + 1) % count);
                 GUILayout.EndHorizontal();
                 break;
@@ -679,7 +712,7 @@ public partial class GuildBootstrap
             case CreatorControlKind.Color:
             {
                 int count = def.Colors.Length;
-                int index = Mathf.Clamp(current, 0, count - 1);
+                int index = ColorCode.IsFree(current) ? -1 : Mathf.Clamp(current, 0, count - 1);
                 float swatch = Mathf.Round(CreatorSwatchSize * s);
                 float gap = Mathf.Round(CreatorSwatchGap * s);
 
@@ -699,6 +732,13 @@ public partial class GuildBootstrap
                     }
                     GUILayout.FlexibleSpace();
                     GUILayout.EndHorizontal();
+                }
+                if (def.Free)
+                {
+                    GUILayout.Space(gap * 2f);
+                    Color picked = PaletteAt(def.Colors, current);
+                    if (creatorFreePicker.Draw(ref picked, s))
+                        draftLook.Set(def.Id, ColorCode.FreeValue(ColorCode.Pack(picked.r, picked.g, picked.b)));
                 }
                 break;
             }
@@ -763,11 +803,11 @@ public partial class GuildBootstrap
         GUILayout.Space(gap * 0.5f);
 
         GUI.contentColor = !draftLook.Female ? UiTheme.AccentColor : prevColor;
-        if (GUILayout.Button("Hombre", UiTheme.Button, GUILayout.Width(sexW), GUILayout.Height(btnH)))
+        if (UiTheme.FitButton("Hombre", UiTheme.Button, sexW, btnH))
             SwitchCreatorSex(false);
 
         GUI.contentColor = draftLook.Female ? UiTheme.AccentColor : prevColor;
-        if (GUILayout.Button("Mujer", UiTheme.Button, GUILayout.Width(sexW), GUILayout.Height(btnH)))
+        if (UiTheme.FitButton("Mujer", UiTheme.Button, sexW, btnH))
         {
             SwitchCreatorSex(true);
             var subs = SubBranchesFor(creatorBranch, true);
@@ -778,27 +818,27 @@ public partial class GuildBootstrap
 
         GUILayout.FlexibleSpace();
 
-        if (GUILayout.Button("Aleatorio", UiTheme.Button, GUILayout.Width(actW), GUILayout.Height(btnH)))
+        if (UiTheme.FitButton("Aleatorio", UiTheme.Button, actW, btnH))
             RandomizeCreatorValues();
 
         GUILayout.Space(gap * 0.5f);
-        if (GUILayout.Button("Restablecer", UiTheme.Button, GUILayout.Width(actW), GUILayout.Height(btnH)))
+        if (UiTheme.FitButton("Restablecer", UiTheme.Button, actW, btnH))
             ResetCreatorValuesToDefault();
 
         GUILayout.Space(gap * 0.5f);
-        if (GUILayout.Button("Volver", UiTheme.Button, GUILayout.Width(actW), GUILayout.Height(btnH)))
+        if (UiTheme.FitButton("Volver", UiTheme.Button, actW, btnH))
             ReturnFromCreator();
 
         GUILayout.Space(gap * 0.5f);
         bool hasName = !string.IsNullOrWhiteSpace(draftLook.Name);
         if (hasName)
         {
-            if (GUILayout.Button("Crear personaje", UiTheme.Button, GUILayout.Width(createW), GUILayout.Height(btnH)))
+            if (UiTheme.FitButton("Crear personaje", UiTheme.Button, createW, btnH))
                 ConfirmCreateCharacter();
         }
         else
         {
-            GUILayout.Button("Crear personaje", UiTheme.ButtonOff, GUILayout.Width(createW), GUILayout.Height(btnH));
+            UiTheme.FitButton("Crear personaje", UiTheme.ButtonOff, createW, btnH);
         }
 
         GUILayout.EndHorizontal();

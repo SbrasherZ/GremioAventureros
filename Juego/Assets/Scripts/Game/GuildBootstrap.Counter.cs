@@ -449,13 +449,14 @@ public partial class GuildBootstrap
 
         GUILayout.Space(colGap);
 
+        float actionBtnH = Mathf.Round(BossButtonHeight * s);
         GUILayout.BeginVertical(GUILayout.Width(actionsW));
         GUILayout.Label("Acciones", counterHeadingStyle);
         GUILayout.Space(Mathf.Round(4f * s));
-        if (GUILayout.Button("Contratos", UiTheme.NoteButton))
+        if (UiTheme.FitButton("Contratos", UiTheme.NoteButton, actionBtnH))
             openContracts = true;
         GUILayout.Space(Mathf.Round(4f * s));
-        if (GUILayout.Button("Salir (Esc / S)", UiTheme.NoteButton))
+        if (UiTheme.FitButton("Salir (Esc / S)", UiTheme.NoteButton, actionBtnH))
             exitCounter = true;
         GUILayout.EndVertical();
 
@@ -573,20 +574,21 @@ public partial class GuildBootstrap
 
         string approveLabel = req.Resisted ? "Dejarlo ir solo (E)" : "Aprobar (E)";
         string waitLabel = req.Resisted ? "Exigir compañía (R)" : "Esperar a uno más (R)";
+        float btnH = Mathf.Round(BossButtonHeight * UiTheme.Scale);
 
         GUILayout.BeginHorizontal();
         bool prevApproveEnabled = GUI.enabled;
         GUI.enabled = !belowMinParty;
-        if (GUILayout.Button(approveLabel, buttonStyle) && !belowMinParty) approve = true;
+        if (UiTheme.FitButton(approveLabel, buttonStyle, btnH) && !belowMinParty) approve = true;
         GUI.enabled = prevApproveEnabled;
         if (canWait || blockedByFormingParty)
         {
             bool prevEnabled = GUI.enabled;
             GUI.enabled = canWait;
-            if (GUILayout.Button(waitLabel, buttonStyle) && canWait) waitMore = true;
+            if (UiTheme.FitButton(waitLabel, buttonStyle, btnH) && canWait) waitMore = true;
             GUI.enabled = prevEnabled;
         }
-        if (GUILayout.Button("Rechazar (Q)", buttonStyle)) reject = true;
+        if (UiTheme.FitButton("Rechazar (Q)", buttonStyle, btnH)) reject = true;
         GUILayout.EndHorizontal();
     }
 
@@ -614,12 +616,13 @@ public partial class GuildBootstrap
         }
         GUILayout.Space(8f);
 
+        float btnH = Mathf.Round(BossButtonHeight * UiTheme.Scale);
         GUILayout.BeginHorizontal();
-        if (GUILayout.Button("Vender (E)", buttonStyle)) sell = true;
+        if (UiTheme.FitButton("Vender (E)", buttonStyle, btnH)) sell = true;
         GUI.enabled = !req.PlotNoOtherLeft;
-        if (GUILayout.Button("Que pida otra (R)", buttonStyle) && !req.PlotNoOtherLeft) another = true;
+        if (UiTheme.FitButton("Que pida otra (R)", buttonStyle, btnH) && !req.PlotNoOtherLeft) another = true;
         GUI.enabled = true;
-        if (GUILayout.Button("Cancelar (Q)", buttonStyle)) cancel = true;
+        if (UiTheme.FitButton("Cancelar (Q)", buttonStyle, btnH)) cancel = true;
         GUILayout.EndHorizontal();
     }
 }

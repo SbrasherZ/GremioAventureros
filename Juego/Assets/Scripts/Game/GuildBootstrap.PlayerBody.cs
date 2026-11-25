@@ -86,6 +86,7 @@ public partial class GuildBootstrap
 
     void LateUpdate()
     {
+        if (showMainMenu || showCreator) return;
         if (inventoryPreviewFigure) // breathes and plays the Expresividad stance; faces where the preview turned it
         {
             var t = inventoryPreviewFigure.transform;

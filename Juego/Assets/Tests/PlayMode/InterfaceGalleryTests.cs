@@ -228,6 +228,33 @@ public class CreatorPreviewGalleryTests : GuildSceneFixture
         Assert.IsTrue(GameObject.Find("CreadorEscenario") == null, "leaving the creator removes its stage");
     }
 
+    // A free hair colour (what the creator's colour picker writes) paints the preview hair; windowed runs also grab the
+    // whole screen with the picker open (Logs/screenshots/interfaz/creador_pelo_libre.png).
+    [UnityTest]
+    public IEnumerator FreeHairColourReachesThePreview()
+    {
+        Directory.CreateDirectory(Folder);
+        typeof(GuildBootstrap).GetMethod("OpenCreator", Any).Invoke(Game, new object[] { false });
+        yield return new WaitForSecondsRealtime(0.5f);
+        var draft = (AdventurersGuild.Core.CharacterLook)Field("draftLook").GetValue(Game);
+        draft.Set("hair_color", AdventurersGuild.Core.ColorCode.FreeValue(0x3FA7D6));
+        var branch = Field("creatorBranch");
+        branch.SetValue(Game, System.Enum.ToObject(branch.FieldType, 1));
+        Field("creatorSubBranch").SetValue(Game, "Peinado");
+        yield return new WaitForSecondsRealtime(1f);
+        var tint = (Color)typeof(HumanBody).GetField("hairTint", Any).GetValue(Field("creatorBody").GetValue(Game));
+        Assert.AreEqual("#3FA7D6", AdventurersGuild.Core.ColorCode.ToHex(AdventurersGuild.Core.ColorCode.Pack(tint.r, tint.g, tint.b)));
+        if (!Application.isBatchMode)
+        {
+            yield return new WaitForEndOfFrame();
+            var tex = ScreenCapture.CaptureScreenshotAsTexture();
+            File.WriteAllBytes(Path.Combine(Folder, "creador_pelo_libre.png"), tex.EncodeToPNG());
+            Object.Destroy(tex);
+        }
+        typeof(GuildBootstrap).GetMethod("ReturnFromCreator", Any).Invoke(Game, null);
+        yield return null;
+    }
+
     // Maturity 0 / 50 / 100 through the same call the creator's bar makes; body and face shots for each,
     // to compare with docs/galeria/personajes/controles_madurez.png (woman) and controles_madurez_m.png (man).
     // Also the eye type buttons and the zone caps.

@@ -31,9 +31,25 @@ public static class UiTheme
         public Color NoteButtonHover;
     }
 
+    public const int MinFitFontSize = 10;
+    public const int FitButtonMaxLines = 2;
+
+    const int FitCompactPadH = 4;
+    const int FitCompactPadV = 2;
+    const float FitMeasureEpsilon = 0.5f;
+    const float FitLineSlack = 2f;
+    const float FitPaddingHeightRatio = 0.30f;
+    const float FitPaddingWidthRatio = 0.25f;
+
     static readonly Dictionary<Color32, Texture2D> solidTextures = new();
     static readonly Dictionary<(Color32 fill, Color32 border), Texture2D> framedTextures = new();
+    static readonly Dictionary<GUIStyle, GUIStyle> fitStyleCache = new();
+    static readonly GUIContent fitContent = new();
+    static readonly GUIContent fitProbeContent = new("Ag");
+    static readonly GUIContent fitWordContent = new();
     static Texture2D whiteTex;
+    static Font fallbackFont;
+    static int fitStyleCacheVersion = -1;
 
     static int lastHeight = -1;
     static UiStyle lastStyle = (UiStyle)(-1);
@@ -61,6 +77,7 @@ public static class UiTheme
     public static int BodyFontSize => Mathf.RoundToInt(16f * Scale);
     public static int SmallFontSize => Mathf.RoundToInt(13f * Scale);
     public static int TitleFontSize => Mathf.RoundToInt(18f * Scale);
+    public static int MinScaledFitFontSize => Mathf.Max(1, Mathf.RoundToInt(MinFitFontSize * Scale));
 
     public static Color WindowBgColor { get { Ensure(); return currentPalette.WinBg; } }
     public static Color BorderColor { get { Ensure(); return currentPalette.WinBorder; } }
@@ -337,6 +354,237 @@ public static class UiTheme
             }
         }
         GUILayout.EndHorizontal();
+    }
+
+    /// <summary>
+    /// Computes the largest font size (down to <see cref="MinScaledFitFontSize"/>) that fits <paramref name="text"/>
+    /// inside (<paramref name="width"/>, <paramref name="height"/>), using a single line first and falling back to
+    /// at most <see cref="FitButtonMaxLines"/> wrapped lines.
+    /// </summary>
+    public static int FitFontSize(string text, GUIStyle baseStyle, float width, float height, out bool wordWrap)
+    {
+        Ensure();
+        GUIStyle style = PrepareFitStyle(text, baseStyle ?? button, width, height);
+        wordWrap = style.wordWrap;
+        return style.fontSize;
+    }
+
+    /// <summary>
+    /// Prepares a cached scratch style copied from <paramref name="baseStyle"/> whose font size, word wrap and
+    /// padding are adjusted so <paramref name="text"/> fits inside (<paramref name="width"/>, <paramref name="height"/>).
+    /// </summary>
+    public static GUIStyle PrepareFitStyle(string text, GUIStyle baseStyle, float width, float height)
+    {
+        Ensure();
+        GUIStyle source = baseStyle ?? button;
+        GUIStyle scratch = GetScratchStyle(source);
+
+        int baseSize = source.fontSize > 0 ? source.fontSize : BodyFontSize;
+        int minSize = Mathf.Min(baseSize, MinScaledFitFontSize);
+        RectOffset basePad = source.padding;
+
+        scratch.font = source.font != null ? source.font : GetFallbackFont();
+        scratch.fontStyle = source.fontStyle;
+        scratch.richText = source.richText;
+        scratch.alignment = source.alignment;
+        scratch.clipping = TextClipping.Clip;
+
+        if (string.IsNullOrEmpty(text) || width <= 0f || height <= 0f)
+        {
+            scratch.fontSize = baseSize;
+            scratch.wordWrap = false;
+            scratch.padding = basePad;
+            return scratch;
+        }
+
+        fitContent.text = text;
+
+        // 1. Keep base size and original padding whenever the label already fits on one line.
+        scratch.fontSize = baseSize;
+        scratch.wordWrap = false;
+        scratch.padding = basePad;
+        Vector2 baseMeasure = scratch.CalcSize(fitContent);
+        if (baseMeasure.x <= width - FitMeasureEpsilon && baseMeasure.y <= height - FitMeasureEpsilon)
+            return scratch;
+
+        // Compact padding only when the rect is tight relative to the base style's padding.
+        int compactH = Mathf.RoundToInt(FitCompactPadH * Scale);
+        int compactV = Mathf.RoundToInt(FitCompactPadV * Scale);
+        bool tightW = basePad.horizontal > width * FitPaddingWidthRatio;
+        bool tightH = basePad.vertical > height * FitPaddingHeightRatio;
+        RectOffset fitPad = (tightW || tightH)
+            ? new RectOffset(
+                tightW ? Mathf.Min(basePad.left, compactH) : basePad.left,
+                tightW ? Mathf.Min(basePad.right, compactH) : basePad.right,
+                tightH ? Mathf.Min(basePad.top, compactV) : basePad.top,
+                tightH ? Mathf.Min(basePad.bottom, compactV) : basePad.bottom)
+            : basePad;
+
+        // 2. Shrink font on a single line down to minSize.
+        scratch.padding = fitPad;
+        scratch.wordWrap = false;
+        for (int fs = baseSize; fs >= minSize; fs--)
+        {
+            scratch.fontSize = fs;
+            Vector2 sz = scratch.CalcSize(fitContent);
+            if (sz.x <= width - FitMeasureEpsilon && sz.y <= height - FitMeasureEpsilon)
+                return scratch;
+        }
+
+        // 3. Wrap across at most FitButtonMaxLines lines, choosing the largest font that fits width and height.
+        for (int fs = baseSize; fs >= minSize; fs--)
+        {
+            scratch.fontSize = fs;
+            scratch.wordWrap = false;
+            float oneLineH = Mathf.Max(1f, scratch.CalcSize(fitProbeContent).y - fitPad.vertical);
+            float maxTwoLinesH = fitPad.vertical + oneLineH * FitButtonMaxLines + FitLineSlack;
+            float maxWordW = MaxWordWidth(text, scratch);
+
+            scratch.wordWrap = true;
+            float wrappedH = scratch.CalcHeight(fitContent, width);
+            if (wrappedH <= height + FitMeasureEpsilon && wrappedH <= maxTwoLinesH && maxWordW <= width - FitMeasureEpsilon)
+                return scratch;
+        }
+
+        // 4. Floor at minSize with word wrap enabled.
+        scratch.fontSize = minSize;
+        scratch.wordWrap = true;
+        return scratch;
+    }
+
+    /// <summary>
+    /// Draws a button in <paramref name="rect"/> whose label shrinks and wraps (up to two lines) to fit without clipping.
+    /// </summary>
+    public static bool FitButton(Rect rect, string text, GUIStyle baseStyle)
+    {
+        GUIStyle style = PrepareFitStyle(text, baseStyle, rect.width, rect.height);
+        return GUI.Button(rect, text ?? string.Empty, style);
+    }
+
+    /// <summary>
+    /// Draws a fixed-size layout button whose label shrinks and wraps (up to two lines) to fit without clipping.
+    /// </summary>
+    public static bool FitButton(string text, GUIStyle baseStyle, float width, float height)
+    {
+        Ensure();
+        GUIStyle fallback = baseStyle ?? button;
+        Rect rect = GUILayoutUtility.GetRect(GUIContent.none, fallback, GUILayout.Width(width), GUILayout.Height(height));
+        if (Event.current != null && Event.current.type == EventType.Layout)
+            return GUI.Button(rect, text ?? string.Empty, fallback);
+        return FitButton(rect, text, fallback);
+    }
+
+    /// <summary>
+    /// Draws an expanding fixed-height layout button whose label shrinks and wraps (up to two lines) to fit its allocated rect.
+    /// </summary>
+    public static bool FitButton(string text, GUIStyle baseStyle, float height)
+    {
+        Ensure();
+        GUIStyle fallback = baseStyle ?? button;
+        Rect rect = GUILayoutUtility.GetRect(GUIContent.none, fallback, GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true), GUILayout.Height(height));
+        if (Event.current != null && Event.current.type == EventType.Layout)
+            return GUI.Button(rect, text ?? string.Empty, fallback);
+        return FitButton(rect, text, fallback);
+    }
+
+    /// <summary>
+    /// Draws a label in <paramref name="rect"/> whose text shrinks and wraps (up to two lines) to fit without clipping.
+    /// </summary>
+    public static void FitLabel(Rect rect, string text, GUIStyle baseStyle)
+    {
+        GUIStyle style = PrepareFitStyle(text, baseStyle ?? windowText, rect.width, rect.height);
+        GUI.Label(rect, text ?? string.Empty, style);
+    }
+
+    /// <summary>
+    /// Draws a fixed-size layout label whose text shrinks and wraps (up to two lines) to fit without clipping.
+    /// </summary>
+    public static void FitLabel(string text, GUIStyle baseStyle, float width, float height)
+    {
+        Ensure();
+        GUIStyle fallback = baseStyle ?? windowText;
+        Rect rect = GUILayoutUtility.GetRect(GUIContent.none, fallback, GUILayout.Width(width), GUILayout.Height(height));
+        if (Event.current != null && Event.current.type == EventType.Layout)
+            GUI.Label(rect, text ?? string.Empty, fallback);
+        else
+            FitLabel(rect, text, fallback);
+    }
+
+    /// <summary>
+    /// Draws an expanding fixed-height layout label whose text shrinks and wraps (up to two lines) to fit its allocated rect.
+    /// </summary>
+    public static void FitLabel(string text, GUIStyle baseStyle, float height)
+    {
+        Ensure();
+        GUIStyle fallback = baseStyle ?? windowText;
+        Rect rect = GUILayoutUtility.GetRect(GUIContent.none, fallback, GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true), GUILayout.Height(height));
+        if (Event.current != null && Event.current.type == EventType.Layout)
+            GUI.Label(rect, text ?? string.Empty, fallback);
+        else
+            FitLabel(rect, text, fallback);
+    }
+
+    static GUIStyle GetScratchStyle(GUIStyle source)
+    {
+        if (fitStyleCacheVersion != version)
+        {
+            fitStyleCache.Clear();
+            fitStyleCacheVersion = version;
+        }
+        if (!fitStyleCache.TryGetValue(source, out GUIStyle scratch))
+        {
+            scratch = new GUIStyle(source);
+            fitStyleCache[source] = scratch;
+        }
+        return scratch;
+    }
+
+    static Font GetFallbackFont()
+    {
+        if (Event.current != null && GUI.skin != null && GUI.skin.font != null)
+            return GUI.skin.font;
+        if (!fallbackFont)
+            fallbackFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        return fallbackFont;
+    }
+
+    static string StripRichText(string text)
+    {
+        if (string.IsNullOrEmpty(text) || text.IndexOf('<') < 0) return text;
+        var sb = new System.Text.StringBuilder(text.Length);
+        bool inside = false;
+        for (int i = 0; i < text.Length; i++)
+        {
+            char c = text[i];
+            if (c == '<') { inside = true; continue; }
+            if (c == '>' && inside) { inside = false; continue; }
+            if (!inside) sb.Append(c);
+        }
+        return sb.ToString();
+    }
+
+    static float MaxWordWidth(string text, GUIStyle style)
+    {
+        string plain = style.richText ? StripRichText(text) : text;
+        bool prevWrap = style.wordWrap;
+        style.wordWrap = false;
+        float maxW = 0f;
+        int start = 0;
+        for (int i = 0; i <= plain.Length; i++)
+        {
+            if (i == plain.Length || char.IsWhiteSpace(plain[i]))
+            {
+                if (i > start)
+                {
+                    fitWordContent.text = plain.Substring(start, i - start);
+                    float w = style.CalcSize(fitWordContent).x;
+                    if (w > maxW) maxW = w;
+                }
+                start = i + 1;
+            }
+        }
+        style.wordWrap = prevWrap;
+        return maxW;
     }
 
     static Palette GetPalette(UiStyle style)

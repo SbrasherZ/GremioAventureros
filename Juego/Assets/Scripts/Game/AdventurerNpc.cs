@@ -758,6 +758,7 @@ public class AdventurerNpc : MonoBehaviour
 
     void Update()
     {
+        if (GuildBootstrap.Paused || (guild != null && (guild.MainMenuOpen || guild.CreatorOpen))) return;
         Step();
         UpdateDistance();
         figure.SetInParty(state == State.Escorting);

@@ -51,7 +51,7 @@ public partial class GuildBootstrap
     {
         var prev = GUI.contentColor;
         GUI.contentColor = chosen ? UiTheme.AccentColor : Color.white;
-        bool clicked = GUI.Button(r, (chosen ? "● " : "○ ") + DisplayText.Stance(id), UiTheme.Button);
+        bool clicked = UiTheme.FitButton(r, (chosen ? "● " : "○ ") + DisplayText.Stance(id), UiTheme.Button);
         GUI.contentColor = prev;
         return clicked;
     }

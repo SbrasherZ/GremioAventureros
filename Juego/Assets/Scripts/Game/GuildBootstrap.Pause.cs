@@ -193,6 +193,7 @@ public partial class GuildBootstrap
     void OnDestroy()
     {
         GameSettings.Changed -= OnGraphicsSettingsChanged;
+        RestoreWorldFromMainMenu();
         if (cam) GraphicsApplier.ClearGuildCamera(cam.GetComponent<Camera>());
         DisposeTwitchChat();
         if (showInventoryMenu) CloseInventoryMenu();
@@ -402,12 +403,12 @@ public partial class GuildBootstrap
         GUILayout.BeginHorizontal();
         bool canPrev = tutorialPage > 0;
         GUI.enabled = canPrev;
-        if (GUILayout.Button("Anterior", canPrev ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Height(btnH))) tutorialPage--;
+        if (UiTheme.FitButton("Anterior", canPrev ? UiTheme.Button : UiTheme.ButtonOff, btnH)) tutorialPage--;
         bool canNext = tutorialPage < TutorialPages.Length - 1;
         GUI.enabled = canNext;
-        if (GUILayout.Button("Siguiente", canNext ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Height(btnH))) tutorialPage++;
+        if (UiTheme.FitButton("Siguiente", canNext ? UiTheme.Button : UiTheme.ButtonOff, btnH)) tutorialPage++;
         GUI.enabled = true;
-        if (GUILayout.Button("Volver", UiTheme.Button, GUILayout.Height(btnH))) pausePage = PausePage.Main;
+        if (UiTheme.FitButton("Volver", UiTheme.Button, btnH)) pausePage = PausePage.Main;
         GUILayout.EndHorizontal();
     }
 
@@ -440,7 +441,7 @@ public partial class GuildBootstrap
             string label = option.Mode == currentMode
                 ? $"<color=#{accentHex}>{option.Label}</color>"
                 : option.Label;
-            if (GUILayout.Button(label, UiTheme.Button, GUILayout.Height(optH)))
+            if (UiTheme.FitButton(label, UiTheme.Button, optH))
                 GameSettings.DisplayMode = option.Mode;
         }
         GUILayout.EndHorizontal();
@@ -455,7 +456,7 @@ public partial class GuildBootstrap
         GUILayout.BeginHorizontal();
         bool canStepRes = resolutions.Count > 1;
         GUI.enabled = canStepRes;
-        if (GUILayout.Button("<", canStepRes ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Width(stepW), GUILayout.Height(optH)))
+        if (UiTheme.FitButton("<", canStepRes ? UiTheme.Button : UiTheme.ButtonOff, stepW, optH))
         {
             int next = (resIndex + 1) % resolutions.Count;
             GameSettings.SetResolution(resolutions[next].Width, resolutions[next].Height);
@@ -466,7 +467,7 @@ public partial class GuildBootstrap
             : $"{Screen.width} × {Screen.height}";
         GUILayout.Label(resText, UiTheme.WindowText, GUILayout.Height(optH), GUILayout.ExpandWidth(true));
         GUI.enabled = canStepRes;
-        if (GUILayout.Button(">", canStepRes ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Width(stepW), GUILayout.Height(optH)))
+        if (UiTheme.FitButton(">", canStepRes ? UiTheme.Button : UiTheme.ButtonOff, stepW, optH))
         {
             int prev = (resIndex - 1 + resolutions.Count) % resolutions.Count;
             GameSettings.SetResolution(resolutions[prev].Width, resolutions[prev].Height);
@@ -496,7 +497,7 @@ public partial class GuildBootstrap
             string label = option.Level == currentLevel
                 ? $"<color=#{accentHex}>{option.Label}</color>"
                 : option.Label;
-            if (GUILayout.Button(label, UiTheme.Button, GUILayout.Height(optH)))
+            if (UiTheme.FitButton(label, UiTheme.Button, optH))
                 GameSettings.ApplyPreset(option.Level);
         }
         bool isCustom = currentLevel == GraphicsLevel.Custom;
@@ -504,7 +505,7 @@ public partial class GuildBootstrap
             ? $"<color=#{accentHex}>Personalizado</color>"
             : "Personalizado";
         GUI.enabled = false;
-        GUILayout.Button(customLabel, isCustom ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Height(optH));
+        UiTheme.FitButton(customLabel, isCustom ? UiTheme.Button : UiTheme.ButtonOff, optH);
         GUI.enabled = true;
         GUILayout.EndHorizontal();
 
@@ -522,7 +523,7 @@ public partial class GuildBootstrap
             string label = option.Quality == currentSunShadow
                 ? $"<color=#{accentHex}>{option.Label}</color>"
                 : option.Label;
-            if (GUILayout.Button(label, UiTheme.Button, GUILayout.Height(optH)))
+            if (UiTheme.FitButton(label, UiTheme.Button, optH))
                 GameSettings.SunShadow = option.Quality;
         }
         GUILayout.EndHorizontal();
@@ -547,7 +548,7 @@ public partial class GuildBootstrap
             string label = option.Mode == currentLampShadow
                 ? $"<color=#{accentHex}>{option.Label}</color>"
                 : option.Label;
-            if (GUILayout.Button(label, UiTheme.Button, GUILayout.Height(optH)))
+            if (UiTheme.FitButton(label, UiTheme.Button, optH))
                 GameSettings.PointLightShadows = option.Mode;
         }
         GUILayout.EndHorizontal();
@@ -562,7 +563,7 @@ public partial class GuildBootstrap
             string label = option.Quality == currentSsao
                 ? $"<color=#{accentHex}>{option.Label}</color>"
                 : option.Label;
-            if (GUILayout.Button(label, UiTheme.Button, GUILayout.Height(optH)))
+            if (UiTheme.FitButton(label, UiTheme.Button, optH))
                 GameSettings.Ssao = option.Quality;
         }
         GUILayout.EndHorizontal();
@@ -585,7 +586,7 @@ public partial class GuildBootstrap
             string label = option.Samples == currentMsaa
                 ? $"<color=#{accentHex}>{option.Label}</color>"
                 : option.Label;
-            if (GUILayout.Button(label, UiTheme.Button, GUILayout.Height(optH)))
+            if (UiTheme.FitButton(label, UiTheme.Button, optH))
                 GameSettings.MsaaSamples = option.Samples;
         }
         GUILayout.EndHorizontal();
@@ -600,7 +601,7 @@ public partial class GuildBootstrap
             string label = Mathf.Approximately(option.Metres, currentFigDist)
                 ? $"<color=#{accentHex}>{option.Label}</color>"
                 : option.Label;
-            if (GUILayout.Button(label, UiTheme.Button, GUILayout.Height(optH)))
+            if (UiTheme.FitButton(label, UiTheme.Button, optH))
                 GameSettings.FigureDistance = option.Metres;
         }
         GUILayout.EndHorizontal();
@@ -632,7 +633,7 @@ public partial class GuildBootstrap
             string label = option.Quality == currentSkin
                 ? $"<color=#{accentHex}>{option.Label}</color>"
                 : option.Label;
-            if (GUILayout.Button(label, UiTheme.Button, GUILayout.Height(optH)))
+            if (UiTheme.FitButton(label, UiTheme.Button, optH))
                 GameSettings.Skin = option.Quality;
         }
         GUILayout.EndHorizontal();
@@ -647,7 +648,7 @@ public partial class GuildBootstrap
             string label = option.Level == currentBodyPhysics
                 ? $"<color=#{accentHex}>{option.Label}</color>"
                 : option.Label;
-            if (GUILayout.Button(label, UiTheme.Button, GUILayout.Height(optH)))
+            if (UiTheme.FitButton(label, UiTheme.Button, optH))
                 GameSettings.BodyPhysics = option.Level;
         }
         GUILayout.EndHorizontal();
@@ -683,7 +684,7 @@ public partial class GuildBootstrap
             string label = option.Style == currentStyle
                 ? $"<color=#{accentHex}>{option.Label}</color>"
                 : option.Label;
-            if (GUILayout.Button(label, UiTheme.Button, GUILayout.Height(optH)))
+            if (UiTheme.FitButton(label, UiTheme.Button, optH))
                 GameSettings.Style = option.Style;
         }
         GUILayout.EndHorizontal();
@@ -705,10 +706,10 @@ public partial class GuildBootstrap
 
         GUILayout.BeginHorizontal();
         GUI.enabled = canConnect;
-        if (GUILayout.Button("Conectar", canConnect ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Height(optH)))
+        if (UiTheme.FitButton("Conectar", canConnect ? UiTheme.Button : UiTheme.ButtonOff, optH))
             ConnectTwitchChat(normalizedChannel);
         GUI.enabled = canDisconnect;
-        if (GUILayout.Button("Desconectar", canDisconnect ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Height(optH)))
+        if (UiTheme.FitButton("Desconectar", canDisconnect ? UiTheme.Button : UiTheme.ButtonOff, optH))
             DisconnectTwitchChat();
         GUI.enabled = true;
         GUILayout.EndHorizontal();
@@ -719,7 +720,7 @@ public partial class GuildBootstrap
         GUILayout.EndScrollView();
 
         GUILayout.Space(Mathf.Round(8f * s));
-        if (GUILayout.Button("Volver", UiTheme.Button, GUILayout.Height(btnH))) pausePage = PausePage.Main;
+        if (UiTheme.FitButton("Volver", UiTheme.Button, btnH)) pausePage = PausePage.Main;
     }
 
     static void DrawOptionsSectionHeading(string title, string accentHex)
@@ -733,8 +734,8 @@ public partial class GuildBootstrap
         GUILayout.BeginHorizontal();
         string onText = current ? $"<color=#{accentHex}>{onLabel}</color>" : onLabel;
         string offText = !current ? $"<color=#{accentHex}>{offLabel}</color>" : offLabel;
-        if (GUILayout.Button(onText, UiTheme.Button, GUILayout.Height(btnHeight))) setter(true);
-        if (GUILayout.Button(offText, UiTheme.Button, GUILayout.Height(btnHeight))) setter(false);
+        if (UiTheme.FitButton(onText, UiTheme.Button, btnHeight)) setter(true);
+        if (UiTheme.FitButton(offText, UiTheme.Button, btnHeight)) setter(false);
         GUILayout.EndHorizontal();
     }
 

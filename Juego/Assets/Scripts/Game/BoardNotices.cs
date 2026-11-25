@@ -16,6 +16,8 @@ public static class BoardNotices
 {
     const int TextFontSize = 48;
     const float TextCharacterSize = 0.0040f;
+    const float MinTextCharacterSize = 0.0020f;
+    const float TextHorizontalFill = 0.88f;
     const float TextLineSpacing = 1.05f;
     const float TextTopMargin = 0.036f;
     const float TextBottomMargin = 0.050f;
@@ -94,11 +96,37 @@ public static class BoardNotices
         tm.alignment = TextAlignment.Center;
         tm.color = InkColor;
         tm.text = FormatNotice(row, slot.Height);
+        FitTextWidth(tm, font, slot.Width);
 
         var textRenderer = textGo.GetComponent<MeshRenderer>();
         if (font != null) textRenderer.sharedMaterial = font.material;
         textRenderer.shadowCastingMode = ShadowCastingMode.Off;
         textRenderer.receiveShadows = false;
+    }
+
+    static void FitTextWidth(TextMesh tm, Font font, float paperWidth)
+    {
+        if (!tm || !font || string.IsNullOrEmpty(tm.text) || paperWidth <= 0f) return;
+        float maxMeters = paperWidth * CoverWidthRatio * TextHorizontalFill;
+        font.RequestCharactersInTexture(tm.text, TextFontSize, tm.fontStyle);
+        float maxLinePixels = 0f;
+        float linePixels = 0f;
+        for (int i = 0; i < tm.text.Length; i++)
+        {
+            char c = tm.text[i];
+            if (c == '\n')
+            {
+                if (linePixels > maxLinePixels) maxLinePixels = linePixels;
+                linePixels = 0f;
+                continue;
+            }
+            if (font.GetCharacterInfo(c, out CharacterInfo info, TextFontSize, tm.fontStyle))
+                linePixels += info.advance;
+        }
+        if (linePixels > maxLinePixels) maxLinePixels = linePixels;
+        float widthMeters = maxLinePixels * TextCharacterSize * 0.1f;
+        if (widthMeters > maxMeters && widthMeters > 0f)
+            tm.characterSize = Mathf.Max(MinTextCharacterSize, TextCharacterSize * (maxMeters / widthMeters));
     }
 
     static string FormatNotice(ContractRow row, float paperHeight)

@@ -93,7 +93,7 @@ public partial class GuildBootstrap
         {
             var tab = (StorageTab)i;
             GUI.contentColor = tab == storageTab ? UiTheme.AccentColor : Color.white;
-            if (GUILayout.Button(StorageTabNames[i], UiTheme.Button, GUILayout.Height(tabH)))
+            if (UiTheme.FitButton(StorageTabNames[i], UiTheme.Button, tabH))
                 storageTab = tab;
         }
         GUI.contentColor = Color.white;
@@ -107,7 +107,7 @@ public partial class GuildBootstrap
         GUILayout.BeginHorizontal();
         DrawCloseKeyHint();
         GUILayout.FlexibleSpace();
-        if (GUILayout.Button("Cerrar", UiTheme.Button, GUILayout.Width(closeW), GUILayout.Height(btnH)))
+        if (UiTheme.FitButton("Cerrar", UiTheme.Button, closeW, btnH))
             CloseStorageMenu();
         GUILayout.EndHorizontal();
         GUILayout.EndArea();
@@ -211,16 +211,16 @@ public partial class GuildBootstrap
         bool prevEnabled = GUI.enabled;
         bool canDec = offer.Price > 1;
         GUI.enabled = canDec;
-        if (GUILayout.Button("−", canDec ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Width(smallW), GUILayout.Height(btnH)))
+        if (UiTheme.FitButton("−", canDec ? UiTheme.Button : UiTheme.ButtonOff, smallW, btnH))
             AdjustSalePrice(offer, -1);
         GUI.enabled = prevEnabled;
 
         GUILayout.Label(Currency.Format(offer.Price), pauseBodyStyle, GUILayout.Width(priceW));
 
-        if (GUILayout.Button("+", UiTheme.Button, GUILayout.Width(smallW), GUILayout.Height(btnH)))
+        if (UiTheme.FitButton("+", UiTheme.Button, smallW, btnH))
             AdjustSalePrice(offer, 1);
 
-        if (GUILayout.Button("Quitar", UiTheme.Button, GUILayout.Width(takeOffW), GUILayout.Height(btnH)))
+        if (UiTheme.FitButton("Quitar", UiTheme.Button, takeOffW, btnH))
         {
             if (guild.TakeOffSale(w))
             {
@@ -246,7 +246,7 @@ public partial class GuildBootstrap
             int cost = guild.AppraisalCostOf(w);
             bool canAppraise = guild.Copper >= cost;
             GUI.enabled = canAppraise;
-            if (GUILayout.Button($"Tasar ({Currency.Format(cost)})", canAppraise ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Width(actionW), GUILayout.Height(btnH)))
+            if (UiTheme.FitButton($"Tasar ({Currency.Format(cost)})", canAppraise ? UiTheme.Button : UiTheme.ButtonOff, actionW, btnH))
             {
                 if (guild.Appraise(w, rng))
                 {
@@ -264,7 +264,7 @@ public partial class GuildBootstrap
         if (Guild.CrownBuys(w))
         {
             int crownOffer = CrownWeaponOffer(w);
-            if (GUILayout.Button($"Corona: {Currency.Format(crownOffer)}", UiTheme.Button, GUILayout.Width(actionW), GUILayout.Height(btnH)))
+            if (UiTheme.FitButton($"Corona: {Currency.Format(crownOffer)}", UiTheme.Button, actionW, btnH))
             {
                 int paid = guild.Sell(w);
                 if (paid > 0)
@@ -279,7 +279,7 @@ public partial class GuildBootstrap
         {
             bool canPutOnSale = guild.SaleList.Count < guild.SaleListCapacity;
             GUI.enabled = canPutOnSale;
-            if (GUILayout.Button("A la venta", canPutOnSale ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Width(actionW), GUILayout.Height(btnH)))
+            if (UiTheme.FitButton("A la venta", canPutOnSale ? UiTheme.Button : UiTheme.ButtonOff, actionW, btnH))
             {
                 int price = guild.SuggestedPrice(w);
                 if (guild.PutOnSale(w, price))
@@ -294,7 +294,7 @@ public partial class GuildBootstrap
         if (guild.PlayerGear.FreeCells > 0)
         {
             float toBagW = Mathf.Round(StorageToBagButtonWidth * s);
-            if (GUILayout.Button("A la mochila", UiTheme.Button, GUILayout.Width(toBagW), GUILayout.Height(btnH)))
+            if (UiTheme.FitButton("A la mochila", UiTheme.Button, toBagW, btnH))
             {
                 if (guild.Storage.Remove(w))
                 {
@@ -401,7 +401,7 @@ public partial class GuildBootstrap
                 int move = Math.Min(Math.Min(units, StorageToBagUnits), room);
                 bool prevEnabled = GUI.enabled;
                 GUI.enabled = move > 0;
-                if (GUILayout.Button("A la mochila", move > 0 ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Width(toBagW), GUILayout.Height(btnH)))
+                if (UiTheme.FitButton("A la mochila", move > 0 ? UiTheme.Button : UiTheme.ButtonOff, toBagW, btnH))
                 {
                     if (guild.TakeStock(r.Id, move))
                     {
@@ -416,7 +416,7 @@ public partial class GuildBootstrap
                 }
                 GUI.enabled = prevEnabled;
 
-                if (GUILayout.Button(UseNames[(int)use], UiTheme.Button, GUILayout.Width(useW), GUILayout.Height(btnH)))
+                if (UiTheme.FitButton(UseNames[(int)use], UiTheme.Button, useW, btnH))
                 {
                     var next = (ResourceUse)(((int)use + 1) % UseNames.Length);
                     guild.SetUse(r.Id, next);

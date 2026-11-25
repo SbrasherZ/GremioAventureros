@@ -1,10 +1,11 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// Start-of-game main menu drawn over the live guild scene before gameplay begins.
+// Start-of-game main menu drawn over an opaque themed backdrop before gameplay begins.
 public partial class GuildBootstrap
 {
-    const float MainMenuOverlayAlpha = 0.6f;
+    const int MainMenuBackdropHeight = 64;
+    const float MainMenuBackdropBorderTint = 0.10f;
     const float MainMenuTitleSize = 46f;
     const float MainMenuLeftMargin = 72f;
     const float MainMenuTopMargin = 80f;
@@ -20,6 +21,9 @@ public partial class GuildBootstrap
     const float MainMenuEdgeMargin = 16f;
     const float MainMenuSubPad = 40f;
 
+    static readonly Color MainMenuBgTopColor = new Color(0.05f, 0.12f, 0.24f, 1f);
+    static readonly Color MainMenuBgBottomColor = new Color(0.015f, 0.025f, 0.05f, 1f);
+
     public static bool MainMenuShown { get; private set; }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -28,9 +32,74 @@ public partial class GuildBootstrap
     bool showMainMenu;
     bool loadedFromSave;
     bool gamePlayed;
-    static Texture2D mainMenuOverlayTex;
+    bool worldHiddenForMainMenu;
+    CameraClearFlags savedGuildCamClearFlags;
+    Color savedGuildCamBgColor;
+    int savedGuildCamCullingMask;
+    static Texture2D mainMenuBackdropTex;
+    static int mainMenuBackdropVersion = -1;
 
     public bool MainMenuOpen => showMainMenu;
+
+    // Test hook: opens the start menu in batch-mode PlayMode tests where Start skips it.
+    public void OpenMainMenuForTest() => OpenMainMenu();
+
+    void HideWorldForMainMenu()
+    {
+        var guildCam = cam ? cam.GetComponent<Camera>() : null;
+        if (!guildCam) return;
+        if (!worldHiddenForMainMenu)
+        {
+            savedGuildCamClearFlags = guildCam.clearFlags;
+            savedGuildCamBgColor = guildCam.backgroundColor;
+            savedGuildCamCullingMask = guildCam.cullingMask;
+            worldHiddenForMainMenu = true;
+        }
+        guildCam.clearFlags = CameraClearFlags.SolidColor;
+        guildCam.backgroundColor = MainMenuBgBottomColor;
+        guildCam.cullingMask = 0;
+    }
+
+    void RestoreWorldFromMainMenu()
+    {
+        if (!worldHiddenForMainMenu) return;
+        worldHiddenForMainMenu = false;
+        var guildCam = cam ? cam.GetComponent<Camera>() : null;
+        if (!guildCam) return;
+        guildCam.clearFlags = savedGuildCamClearFlags;
+        guildCam.backgroundColor = savedGuildCamBgColor;
+        guildCam.cullingMask = savedGuildCamCullingMask;
+    }
+
+    static Texture2D MainMenuBackdropTex()
+    {
+        if (mainMenuBackdropTex && mainMenuBackdropVersion == UiTheme.Version)
+            return mainMenuBackdropTex;
+        mainMenuBackdropVersion = UiTheme.Version;
+        if (!mainMenuBackdropTex)
+        {
+            mainMenuBackdropTex = new Texture2D(1, MainMenuBackdropHeight, TextureFormat.RGBA32, false)
+            {
+                hideFlags = HideFlags.HideAndDontSave,
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+        }
+        Color border = UiTheme.BorderColor;
+        Color top = Color.Lerp(MainMenuBgTopColor, new Color(border.r, border.g, border.b, 1f), MainMenuBackdropBorderTint);
+        top.a = 1f;
+        Color bottom = MainMenuBgBottomColor;
+        bottom.a = 1f;
+        var pixels = new Color[MainMenuBackdropHeight];
+        for (int y = 0; y < MainMenuBackdropHeight; y++)
+        {
+            float t = (float)y / (MainMenuBackdropHeight - 1);
+            pixels[y] = Color.Lerp(bottom, top, t);
+        }
+        mainMenuBackdropTex.SetPixels(pixels);
+        mainMenuBackdropTex.Apply();
+        return mainMenuBackdropTex;
+    }
 
     void OpenMainMenu()
     {
@@ -42,6 +111,7 @@ public partial class GuildBootstrap
         if (Time.timeScale > 0f) savedTimeScale = Time.timeScale;
         Time.timeScale = 0f;
         confirmingNewGame = false;
+        HideWorldForMainMenu();
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
     }
@@ -54,6 +124,8 @@ public partial class GuildBootstrap
         pausePage = PausePage.Main;
         gamePlayed = true;
         Paused = false;
+        RestoreWorldFromMainMenu();
+        skipNextSimFrame = true;
         Time.timeScale = savedTimeScale > 0f ? savedTimeScale : 1f;
         Cursor.lockState = chatOpen ? CursorLockMode.None : CursorLockMode.Locked;
     }
@@ -76,8 +148,7 @@ public partial class GuildBootstrap
         if (!showMainMenu) return;
 
         float s = UiTheme.Scale;
-        GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height),
-            SolidTex(ref mainMenuOverlayTex, new Color(0f, 0f, 0f, MainMenuOverlayAlpha)));
+        GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), MainMenuBackdropTex());
 
         if (pausePage == PausePage.Tutorial || pausePage == PausePage.Options || pausePage == PausePage.ConfirmNewGame)
         {
@@ -200,13 +271,13 @@ public partial class GuildBootstrap
         GUILayout.Label("¿Empezar de cero? Se pierde la partida guardada.", UiTheme.WindowText);
         GUILayout.FlexibleSpace();
         GUILayout.BeginHorizontal();
-        if (GUILayout.Button("Sí, empezar", UiTheme.Button, GUILayout.Height(btnH)))
+        if (UiTheme.FitButton("Sí, empezar", UiTheme.Button, btnH))
         {
             pausePage = PausePage.Main;
             OpenCreator(fromPause: false);
         }
         GUILayout.Space(gap);
-        if (GUILayout.Button("No", UiTheme.Button, GUILayout.Height(btnH)))
+        if (UiTheme.FitButton("No", UiTheme.Button, btnH))
             pausePage = PausePage.Main;
         GUILayout.EndHorizontal();
     }

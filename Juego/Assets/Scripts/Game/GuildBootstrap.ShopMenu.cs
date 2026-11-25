@@ -141,7 +141,7 @@ public partial class GuildBootstrap
         GUILayout.BeginHorizontal();
         DrawCloseKeyHint();
         GUILayout.FlexibleSpace();
-        if (GUILayout.Button("Cerrar", UiTheme.Button, GUILayout.Width(closeW), GUILayout.Height(btnH)))
+        if (UiTheme.FitButton("Cerrar", UiTheme.Button, closeW, btnH))
             CloseShopMenu();
         GUILayout.EndHorizontal();
         GUILayout.EndArea();
@@ -158,7 +158,7 @@ public partial class GuildBootstrap
             && (long)unitPrice * n <= guild.Copper
             && guild.StockUnits + n <= Guild.StockCapacity;
         GUI.enabled = canBuy;
-        if (GUILayout.Button($"Comprar {n}", canBuy ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Width(buyW), GUILayout.Height(btnH)))
+        if (UiTheme.FitButton($"Comprar {n}", canBuy ? UiTheme.Button : UiTheme.ButtonOff, buyW, btnH))
             BuyFromShop(shop, r, n);
         GUI.enabled = prevEnabled;
     }

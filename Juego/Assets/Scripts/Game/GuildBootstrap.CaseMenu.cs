@@ -160,7 +160,7 @@ public partial class GuildBootstrap
             bool prevEnabled = GUI.enabled;
             bool canUpgrade = guild.Copper >= cost;
             GUI.enabled = canUpgrade;
-            if (GUILayout.Button($"Mejorar a nivel {dc.Level + 1}: {nextStalls} puestos de hasta {nextCap} ({Currency.Format(cost)})", canUpgrade ? UiTheme.Button : UiTheme.ButtonOff, GUILayout.Height(btnH)))
+            if (UiTheme.FitButton($"Mejorar a nivel {dc.Level + 1}: {nextStalls} puestos de hasta {nextCap} ({Currency.Format(cost)})", canUpgrade ? UiTheme.Button : UiTheme.ButtonOff, btnH))
                 CaseUpgrade(openCaseIndex);
             GUI.enabled = prevEnabled;
         }
@@ -172,7 +172,7 @@ public partial class GuildBootstrap
         GUILayout.Space(Mathf.Round(4f * s));
         GUILayout.BeginHorizontal();
         GUILayout.FlexibleSpace();
-        if (GUILayout.Button("Cerrar (Esc)", UiTheme.Button, GUILayout.Height(btnH)))
+        if (UiTheme.FitButton("Cerrar (Esc)", UiTheme.Button, Mathf.Round(BossCloseButtonWidth * s), btnH))
             CloseCaseMenu();
         GUILayout.EndHorizontal();
         GUILayout.EndArea();
@@ -183,6 +183,7 @@ public partial class GuildBootstrap
     {
         float s = UiTheme.Scale;
         float btnH = Mathf.Round(BossButtonHeight * s);
+        float pickW = Mathf.Round(BossCloseButtonWidth * s);
         caseMenuScroll = GUILayout.BeginScrollView(caseMenuScroll, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
         for (int i = 0; i < dc.Stalls.Count; i++)
         {
@@ -196,20 +197,28 @@ public partial class GuildBootstrap
             GUILayout.Label($"{i + 1}. {resourceLabel} · {stall.Units}/{stall.Target} · tu precio {Currency.Format(stall.Price)}{marketSuffix}", pauseBodyStyle);
 
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button(hasResource ? "Cambiar" : "Elegir", UiTheme.Button, GUILayout.Height(btnH)))
-            {
-                pickerStall = i;
-                casePickerScroll = Vector2.zero;
-            }
             if (hasResource)
             {
-                if (GUILayout.Button("Cantidad −", UiTheme.Button, GUILayout.Height(btnH))) CaseTarget(caseIndex, i, -1);
-                if (GUILayout.Button("Cantidad +", UiTheme.Button, GUILayout.Height(btnH))) CaseTarget(caseIndex, i, 1);
-                if (GUILayout.Button("Precio −", UiTheme.Button, GUILayout.Height(btnH))) CasePrice(caseIndex, i, -1);
-                if (GUILayout.Button("Precio +", UiTheme.Button, GUILayout.Height(btnH))) CasePrice(caseIndex, i, 1);
-                if (GUILayout.Button("Quitar", UiTheme.Button, GUILayout.Height(btnH))) CaseClear(caseIndex, i);
+                if (UiTheme.FitButton("Cambiar", UiTheme.Button, btnH))
+                {
+                    pickerStall = i;
+                    casePickerScroll = Vector2.zero;
+                }
+                if (UiTheme.FitButton("Cantidad −", UiTheme.Button, btnH)) CaseTarget(caseIndex, i, -1);
+                if (UiTheme.FitButton("Cantidad +", UiTheme.Button, btnH)) CaseTarget(caseIndex, i, 1);
+                if (UiTheme.FitButton("Precio −", UiTheme.Button, btnH)) CasePrice(caseIndex, i, -1);
+                if (UiTheme.FitButton("Precio +", UiTheme.Button, btnH)) CasePrice(caseIndex, i, 1);
+                if (UiTheme.FitButton("Quitar", UiTheme.Button, btnH)) CaseClear(caseIndex, i);
             }
-            GUILayout.FlexibleSpace();
+            else
+            {
+                if (UiTheme.FitButton("Elegir", UiTheme.Button, pickW, btnH))
+                {
+                    pickerStall = i;
+                    casePickerScroll = Vector2.zero;
+                }
+                GUILayout.FlexibleSpace();
+            }
             GUILayout.EndHorizontal();
             GUILayout.Space(Mathf.Round(6f * s));
         }

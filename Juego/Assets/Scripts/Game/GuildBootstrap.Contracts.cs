@@ -193,7 +193,7 @@ public partial class GuildBootstrap
         GUILayout.BeginHorizontal();
         DrawNoteCloseKeyHint();
         GUILayout.FlexibleSpace();
-        if (GUILayout.Button("Cerrar", UiTheme.NoteButton, GUILayout.Width(closeW), GUILayout.Height(btnH)))
+        if (UiTheme.FitButton("Cerrar", UiTheme.NoteButton, closeW, btnH))
             CloseContractsMenu();
         GUILayout.EndHorizontal();
         GUILayout.EndArea();
@@ -218,15 +218,15 @@ public partial class GuildBootstrap
 
         bool tear = false;
         GUILayout.BeginHorizontal();
-        GUILayout.Label($"[{row.Rank}]", contractsRowStyle, GUILayout.Width(rankW));
+        UiTheme.FitLabel($"[{row.Rank}]", contractsRowStyle, rankW, tearH);
         GUILayout.Label(title, contractsRowStyle, GUILayout.ExpandWidth(true));
-        GUILayout.Label(ContractKindLabel(row.Kind), contractsRowStyle, GUILayout.Width(kindW));
-        GUILayout.Label(Currency.Format(row.Reward), contractsRowStyle, GUILayout.Width(rewardW));
-        GUILayout.Label(timing, contractsRowStyle, GUILayout.Width(timingW));
+        UiTheme.FitLabel(ContractKindLabel(row.Kind), contractsRowStyle, kindW, tearH);
+        UiTheme.FitLabel(Currency.Format(row.Reward), contractsRowStyle, rewardW, tearH);
+        UiTheme.FitLabel(timing, contractsRowStyle, timingW, tearH);
         bool canTear = mission != null && !mission.IsAscension;
         bool prevEnabled = GUI.enabled;
         GUI.enabled = canTear;
-        if (GUILayout.Button("Romper", UiTheme.NoteButton, GUILayout.Width(tearW), GUILayout.Height(tearH)) && canTear)
+        if (UiTheme.FitButton("Romper", UiTheme.NoteButton, tearW, tearH) && canTear)
             tear = true;
         GUI.enabled = prevEnabled;
         GUILayout.EndHorizontal();
