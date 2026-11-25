@@ -34,6 +34,7 @@ public partial class GuildBootstrap
     const int CreatorSliderDefault = 50;
     const int CreatorHairStyleDefault = 1;
     const int CreatorSwatchRowLimit = 6;
+    const int CreatorMarkRandomChance = 4; // 1 in 4 chance per mark slot when randomising
 
     enum CreatorBranch { Body, Face }
     enum CreatorControlKind { Slider, Choice, Color }
@@ -105,6 +106,19 @@ public partial class GuildBootstrap
         "Ninguno", "Bajo el ojo derecho", "Bajo el ojo izquierdo",
         "Junto a la boca derecha", "Junto a la boca izquierda", "Mentón",
     };
+    static readonly string[] MarkShapeOptions =
+    {
+        "Ninguna", "Cicatriz", "Garra", "Cicatriz cosida",
+        "Estrella", "Corazón", "Luna", "Runa", "Banda tribal",
+    };
+    static readonly string[] MarkPlaceOptions =
+    {
+        "Mejilla derecha", "Mejilla izquierda", "Frente", "Ojo derecho", "Cuello",
+        "Pecho derecho", "Pecho izquierdo", "Espalda",
+        "Hombro derecho", "Hombro izquierdo", "Brazo derecho", "Brazo izquierdo",
+        "Muslo derecho", "Muslo izquierdo",
+    };
+    static readonly string[] MarkMirrorOptions = { "No", "Sí" };
     static readonly Color CreatorNoneSwatchColor = new Color(0.18f, 0.18f, 0.22f, 1f);
     static readonly string[] HairStyleOptions =
     {
@@ -162,6 +176,28 @@ public partial class GuildBootstrap
 
         // Cuerpo > Piel
         ColorDef(CreatorBranch.Body, "Piel", "skin_color", "Color de piel", SkinPalette, free: true),
+
+        // Cuerpo > Marcas (three independent scar/tattoo slots)
+        ChoiceDef(CreatorBranch.Body, "Marcas", HumanBody.Mark1ShapeLookId, "Marca 1 · Forma", MarkShapeOptions),
+        ChoiceDef(CreatorBranch.Body, "Marcas", HumanBody.Mark1PlaceLookId, "Marca 1 · Lugar", MarkPlaceOptions),
+        SliderDef(CreatorBranch.Body, "Marcas", HumanBody.Mark1SizeLookId, "Marca 1 · Tamaño", hint: "Pequeña — Grande"),
+        SliderDef(CreatorBranch.Body, "Marcas", HumanBody.Mark1RotLookId, "Marca 1 · Giro", hint: "-90° — 90°"),
+        ColorDef(CreatorBranch.Body, "Marcas", HumanBody.Mark1ColorLookId, "Marca 1 · Color", HumanBody.MarkColorPalette, hint: "Tono cicatriz"),
+        ChoiceDef(CreatorBranch.Body, "Marcas", HumanBody.Mark1MirrorLookId, "Marca 1 · Espejo", MarkMirrorOptions),
+
+        ChoiceDef(CreatorBranch.Body, "Marcas", HumanBody.Mark2ShapeLookId, "Marca 2 · Forma", MarkShapeOptions),
+        ChoiceDef(CreatorBranch.Body, "Marcas", HumanBody.Mark2PlaceLookId, "Marca 2 · Lugar", MarkPlaceOptions),
+        SliderDef(CreatorBranch.Body, "Marcas", HumanBody.Mark2SizeLookId, "Marca 2 · Tamaño", hint: "Pequeña — Grande"),
+        SliderDef(CreatorBranch.Body, "Marcas", HumanBody.Mark2RotLookId, "Marca 2 · Giro", hint: "-90° — 90°"),
+        ColorDef(CreatorBranch.Body, "Marcas", HumanBody.Mark2ColorLookId, "Marca 2 · Color", HumanBody.MarkColorPalette, hint: "Tono cicatriz"),
+        ChoiceDef(CreatorBranch.Body, "Marcas", HumanBody.Mark2MirrorLookId, "Marca 2 · Espejo", MarkMirrorOptions),
+
+        ChoiceDef(CreatorBranch.Body, "Marcas", HumanBody.Mark3ShapeLookId, "Marca 3 · Forma", MarkShapeOptions),
+        ChoiceDef(CreatorBranch.Body, "Marcas", HumanBody.Mark3PlaceLookId, "Marca 3 · Lugar", MarkPlaceOptions),
+        SliderDef(CreatorBranch.Body, "Marcas", HumanBody.Mark3SizeLookId, "Marca 3 · Tamaño", hint: "Pequeña — Grande"),
+        SliderDef(CreatorBranch.Body, "Marcas", HumanBody.Mark3RotLookId, "Marca 3 · Giro", hint: "-90° — 90°"),
+        ColorDef(CreatorBranch.Body, "Marcas", HumanBody.Mark3ColorLookId, "Marca 3 · Color", HumanBody.MarkColorPalette, hint: "Tono cicatriz"),
+        ChoiceDef(CreatorBranch.Body, "Marcas", HumanBody.Mark3MirrorLookId, "Marca 3 · Espejo", MarkMirrorOptions),
 
         // Cara > Forma
         SliderDef(CreatorBranch.Face, "Forma", "face_round", "Cara redonda"),
@@ -393,6 +429,7 @@ public partial class GuildBootstrap
         creatorCam.farClipPlane = 30f;
         creatorYaw = 0f;
         creatorZoom = 0f;
+        SetupCreatorLights();
         SpawnCreatorBody();
     }
 
@@ -409,10 +446,13 @@ public partial class GuildBootstrap
 
     void DestroyCreatorStage()
     {
+        RestoreCreatorLighting();
         if (creatorStage) Destroy(creatorStage);
         creatorStage = null;
         creatorCam = null;
         creatorBody = null;
+        creatorStagePointLight = null;
+        creatorStageDirLight = null;
     }
 
     // A creator colour value: a palette index, or a free colour from the picker.
@@ -494,13 +534,23 @@ public partial class GuildBootstrap
         {
             if (filter != null && !filter(def)) continue;
             if (!MatchesSex(def.Filter, draftLook.Female) || !seen.Add(def.Id)) continue;
-            int val = def.Kind switch
+            int val;
+            if (HumanBody.IsMarkShapeLookId(def.Id))
             {
-                CreatorControlKind.Slider => creatorRng.Next(CreatorSliderMin, CreatorSliderMax + 1),
-                CreatorControlKind.Choice => creatorRng.Next(def.Options.Length),
-                CreatorControlKind.Color => creatorRng.Next(def.Colors.Length),
-                _ => def.DefaultValue,
-            };
+                val = creatorRng.Next(CreatorMarkRandomChance) == 0
+                    ? creatorRng.Next(1, def.Options.Length)
+                    : 0;
+            }
+            else
+            {
+                val = def.Kind switch
+                {
+                    CreatorControlKind.Slider => creatorRng.Next(CreatorSliderMin, CreatorSliderMax + 1),
+                    CreatorControlKind.Choice => creatorRng.Next(def.Options.Length),
+                    CreatorControlKind.Color => creatorRng.Next(def.Colors.Length),
+                    _ => def.DefaultValue,
+                };
+            }
             draftLook.Set(def.Id, val);
         }
         if (draftLook.Female)
@@ -671,6 +721,9 @@ public partial class GuildBootstrap
         {
             if (def.Branch != creatorBranch || def.SubBranch != creatorSubBranch || !MatchesSex(def.Filter, draftLook.Female))
                 continue;
+            string markShapeId = HumanBody.MarkSlotShapeIdFor(def.Id);
+            if (markShapeId != null && draftLook.Get(markShapeId) <= 0)
+                continue;
             DrawCreatorControl(def, s);
             GUILayout.Space(gap);
         }
@@ -760,7 +813,7 @@ public partial class GuildBootstrap
 
                 GUILayout.BeginHorizontal();
                 GUILayout.Label(def.Label, UiTheme.WindowText);
-                if (index == 0 && count > 0 && def.Colors[0].a < 0.5f && !string.IsNullOrEmpty(def.Hint))
+                if (index == 0 && count > 0 && !string.IsNullOrEmpty(def.Hint))
                 {
                     GUILayout.FlexibleSpace();
                     GUILayout.Label(def.Hint, UiTheme.WindowSmall);

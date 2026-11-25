@@ -724,6 +724,7 @@ public sealed partial class HumanBody : MonoBehaviour
             eyeMaterials[i].SetColor(TintRightId, tintRight);
         }
         ApplyFacePaint(look, hairTint);
+        ApplyMarks(look, skin);
 
         hairBangsScale = EvalScale(GetSlider(look, "hair_bangs"), MinHairLength, MaxBangsLength);
         hairSidesScale = EvalScale(GetSlider(look, "hair_sides"), MinHairLength, MaxHairLength);
@@ -2055,7 +2056,8 @@ public sealed partial class HumanBody : MonoBehaviour
 
     static Mesh GetOrCreatePaintedMesh(bool female, SkinnedMeshRenderer renderer)
     {
-        if (SharedPaintedMeshes.TryGetValue(female, out var cached) && cached != null && SharedLegMetrics.ContainsKey(female))
+        if (SharedPaintedMeshes.TryGetValue(female, out var cached) && cached != null
+            && SharedLegMetrics.ContainsKey(female) && SharedMarkZones.ContainsKey(female))
             return cached;
 
         var srcMesh = renderer.sharedMesh;
@@ -2076,12 +2078,14 @@ public sealed partial class HumanBody : MonoBehaviour
                 boneIndexByName[bName] = i;
         }
 
-        Vector3 BoneMeshPos(string boneName)
+        Vector3? TryBoneMeshPos(string boneName)
         {
             if (boneIndexByName.TryGetValue(boneName, out int idx) && idx >= 0 && idx < bindposes.Length)
                 return bindposes[idx].inverse.MultiplyPoint3x4(Vector3.zero);
-            return Vector3.zero;
+            return null;
         }
+
+        Vector3 BoneMeshPos(string boneName) => TryBoneMeshPos(boneName) ?? Vector3.zero;
 
         Vector3 hipsPos = BoneMeshPos("Hips");
         Vector3 headPos = BoneMeshPos("Head");
@@ -2178,9 +2182,13 @@ public sealed partial class HumanBody : MonoBehaviour
         var legCentreL = Centres(leftLowerLeg, leftUpperLeg);
         var legCentreR = Centres(rightLowerLeg, rightUpperLeg);
         SharedLegMetrics[female] = new LegMetrics(floor, 0.5f * (leftLegSpan + rightLegSpan), up, legCentreL, legCentreR, legSubmesh, torsoSpan, fwd);
+        CacheMarkZones(female, TryBoneMeshPos);
         copy.SetUVs(3, paintUvs);
-        copy.SetUVs(4, vertices); // bind pose, for the skin noise in AnimeToon
+        copy.SetUVs(4, vertices); // bind pose, for the skin noise and marks in AnimeToon
         copy.SetUVs(5, BakeStockingStretchMasks(renderer, copy, boneTrs, boneIndexByName, isLeg));
+        var bindNormals = copy.normals;
+        if (bindNormals != null && bindNormals.Length == vCount)
+            copy.SetUVs(6, bindNormals); // bind-pose normals so skin marks stay on the facing surface
         SharedPaintedMeshes[female] = copy;
         return copy;
     }

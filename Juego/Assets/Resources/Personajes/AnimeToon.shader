@@ -100,6 +100,16 @@ Shader "Gremio/AnimeToon"
         _EyelineColor ("Eyeliner Override Color (alpha > 0.5 = on)", Color) = (0, 0, 0, 0)
         _PupilShape ("Pupil Shape (style 0..4, radius uv, 0, 0)", Vector) = (0, 0, 0, 0)
         _BrowWarp ("Brow Warp (arch, invThick, shortCut, on)", Vector) = (0, 1, 0, 0)
+        [Header(Scars and tattoos on skin)]
+        _Mark0Pos ("Mark 1 Centre and Axis (x, y, z, axisId)", Vector) = (0, 0, 0, 0)
+        _Mark0Params ("Mark 1 Params (size, rotRad, shape, mirror)", Vector) = (0, 0, 0, 0)
+        _Mark0Color ("Mark 1 Color", Color) = (0, 0, 0, 0)
+        _Mark1Pos ("Mark 2 Centre and Axis (x, y, z, axisId)", Vector) = (0, 0, 0, 0)
+        _Mark1Params ("Mark 2 Params (size, rotRad, shape, mirror)", Vector) = (0, 0, 0, 0)
+        _Mark1Color ("Mark 2 Color", Color) = (0, 0, 0, 0)
+        _Mark2Pos ("Mark 3 Centre and Axis (x, y, z, axisId)", Vector) = (0, 0, 0, 0)
+        _Mark2Params ("Mark 3 Params (size, rotRad, shape, mirror)", Vector) = (0, 0, 0, 0)
+        _Mark2Color ("Mark 3 Color", Color) = (0, 0, 0, 0)
     }
 
     SubShader
@@ -210,6 +220,15 @@ Shader "Gremio/AnimeToon"
             half4 _EyelineColor;
             float4 _PupilShape;
             float4 _BrowWarp;
+            float4 _Mark0Pos;
+            float4 _Mark0Params;
+            half4 _Mark0Color;
+            float4 _Mark1Pos;
+            float4 _Mark1Params;
+            half4 _Mark1Color;
+            float4 _Mark2Pos;
+            float4 _Mark2Params;
+            half4 _Mark2Color;
         CBUFFER_END
 
         // Global, set by GraphicsApplier: 1 on Low (or with the option off), 0 (never set) keeps the shine.
@@ -644,6 +663,8 @@ Shader "Gremio/AnimeToon"
         #define IRIS_CLIP_SOFT 0.02
         #define PUPIL_EDGE_SOFT 0.08
         #define PUPIL_COLOR half3(0.05, 0.04, 0.07)
+        #define MARK_SKIN_HUE_LOW 0.04 // texel red minus blue below this is underwear (no mark), above MARK_SKIN_HUE_HIGH full skin
+        #define MARK_SKIN_HUE_HIGH 0.10
         #define PUPIL_FILL_RADIUS 0.11 // the iris texture's own round pupil (aspect-corrected uv), covered before a shape is drawn
         #define PUPIL_FILL_SOFT 0.025
         #define PUPIL_FILL_SAMPLE 0.15 // where the plain iris colour is read, below the centre
@@ -739,6 +760,192 @@ Shader "Gremio/AnimeToon"
             if (style == 3) return PupilSdfSlit(q);
             return PupilSdfRune(q);
         }
+
+        // Skin decals (scars and tattoos) projected in bind pose (+x right, +y forward, z down).
+        // Axis ids: 0 front (+y), 1 back (-y), 2 right arm/shoulder (-z in T-pose), 3 left arm/shoulder (-z in T-pose).
+        #define MARK_NORMAL_MIN 0.12
+        #define MARK_NORMAL_MAX 0.42
+        #define MARK_DEPTH_MULT 2.5
+        #define MARK_DEPTH_MIN 0.09
+        #define MARK_DEPTH_SOFT 0.65
+        #define MARK_BOUND_SQ 4.84
+        #define MARK_AA_MIN 0.015
+        #define MARK_SCAR_LEN 0.95
+        #define MARK_SCAR_WIDTH 0.055
+        #define MARK_SCAR_BEND 0.08
+        #define MARK_SCAR_TIP_FLOOR 0.15
+        #define MARK_CLAW_SPACING 0.34
+        #define MARK_CLAW_SIDE_LEN 0.78
+        #define MARK_CLAW_MID_LEN 0.98
+        #define MARK_CLAW_SIDE_WIDTH 0.046
+        #define MARK_CLAW_MID_WIDTH 0.055
+        #define MARK_CLAW_BEND 0.10
+        #define MARK_STITCH_LEN 0.95
+        #define MARK_STITCH_WIDTH 0.048
+        #define MARK_STITCH_BEND 0.05
+        #define MARK_STITCH_PITCH 0.30
+        #define MARK_STITCH_HALF_W 0.16
+        #define MARK_STITCH_THICK 0.030
+        #define MARK_STITCH_COUNT_HALF 2.0
+        #define MARK_SCAR_RIM_WIDTH 0.06
+        #define MARK_SCAR_RIM_LIFT 1.12h
+        #define MARK_SCAR_RIM_ADD 0.04h
+        #define MARK_SCAR_RIM_STRENGTH 0.45h
+        #define MARK_SCAR_CORE_DARKEN 0.76h
+        #define MARK_SCAR_OPACITY 0.88h
+        #define MARK_HEART_SCALE 1.15
+        #define MARK_HEART_OFFSET_Y 0.06
+        #define MARK_MOON_OUTER_R 0.85
+        #define MARK_MOON_INNER_R 0.74
+        #define MARK_MOON_OFFSET float2(0.34, 0.12)
+        #define MARK_RUNE_RING_R 0.88
+        #define MARK_RUNE_RING_HALF 0.072
+        #define MARK_RUNE_DIAMOND_R 0.622
+        #define MARK_RUNE_DIAMOND_HALF 0.065
+        #define MARK_TRIBAL_HALF_LEN 1.55
+        #define MARK_TRIBAL_RAIL_Y 0.30
+        #define MARK_TRIBAL_RAIL_HALF 0.045
+        #define MARK_TRIBAL_ZIG_PERIOD 0.50
+        #define MARK_TRIBAL_ZIG_AMP 0.21
+        #define MARK_TRIBAL_ZIG_SLOPE_NORM 1.955
+        #define MARK_TRIBAL_ZIG_HALF 0.055
+        #define MARK_TATTOO_EDGE_SOFT 0.035
+        #define MARK_TATTOO_OPACITY 0.88h
+        #define MARK_TATTOO_SKIN_SHARE 0.18h
+
+        float MarkTaperedSlash(float2 q, float halfLen, float halfWidth, float bend)
+        {
+            float s = clamp(q.y / halfLen, -1.0, 1.0);
+            float curveX = bend * (1.0 - s * s);
+            float dist = length(q - float2(curveX, s * halfLen));
+            float w = halfWidth * (MARK_SCAR_TIP_FLOOR + (1.0 - MARK_SCAR_TIP_FLOOR) * (1.0 - s * s));
+            return dist - w;
+        }
+
+        float MarkSdf(int shape, float2 q)
+        {
+            if (shape == 1) // Cicatriz
+                return MarkTaperedSlash(q, MARK_SCAR_LEN, MARK_SCAR_WIDTH, MARK_SCAR_BEND);
+            if (shape == 2) // Garra: three parallel scars
+            {
+                float dL = MarkTaperedSlash(q + float2(MARK_CLAW_SPACING, 0.0), MARK_CLAW_SIDE_LEN, MARK_CLAW_SIDE_WIDTH, MARK_CLAW_BEND);
+                float dM = MarkTaperedSlash(q, MARK_CLAW_MID_LEN, MARK_CLAW_MID_WIDTH, MARK_CLAW_BEND);
+                float dR = MarkTaperedSlash(q - float2(MARK_CLAW_SPACING, 0.0), MARK_CLAW_SIDE_LEN, MARK_CLAW_SIDE_WIDTH, MARK_CLAW_BEND);
+                return min(dM, min(dL, dR));
+            }
+            if (shape == 3) // Cicatriz cosida: vertical line with cross stitches
+            {
+                float mainLine = MarkTaperedSlash(q, MARK_STITCH_LEN, MARK_STITCH_WIDTH, MARK_STITCH_BEND);
+                float sy = clamp(round(q.y / MARK_STITCH_PITCH), -MARK_STITCH_COUNT_HALF, MARK_STITCH_COUNT_HALF) * MARK_STITCH_PITCH;
+                float s = sy / MARK_STITCH_LEN;
+                float cx = MARK_STITCH_BEND * (1.0 - s * s);
+                float stitch = StockingSegDist(q, float2(cx - MARK_STITCH_HALF_W, sy), float2(cx + MARK_STITCH_HALF_W, sy)) - MARK_STITCH_THICK;
+                return min(mainLine, stitch);
+            }
+            if (shape == 4) // Estrella
+                return PupilSdfStar(q);
+            if (shape == 5) // Corazón
+                return PupilSdfHeart(q * MARK_HEART_SCALE - float2(0.0, MARK_HEART_OFFSET_Y));
+            if (shape == 6) // Luna
+            {
+                float outer = length(q) - MARK_MOON_OUTER_R;
+                float inner = length(q - MARK_MOON_OFFSET) - MARK_MOON_INNER_R;
+                return max(outer, -inner);
+            }
+            if (shape == 7) // Runa: circle with an inscribed diamond
+            {
+                float ring = abs(length(q) - MARK_RUNE_RING_R) - MARK_RUNE_RING_HALF;
+                float diamond = abs((abs(q.x) + abs(q.y)) * 0.70710678 - MARK_RUNE_DIAMOND_R) - MARK_RUNE_DIAMOND_HALF;
+                return min(ring, diamond);
+            }
+            // shape == 8: Banda tribal (horizontal zigzag band with border rails)
+            float rails = abs(abs(q.y) - MARK_TRIBAL_RAIL_Y) - MARK_TRIBAL_RAIL_HALF;
+            float zPhase = frac(q.x / MARK_TRIBAL_ZIG_PERIOD + 0.25);
+            float tri = (abs(zPhase - 0.5) * 4.0 - 1.0) * MARK_TRIBAL_ZIG_AMP;
+            float zig = abs(q.y - tri) / MARK_TRIBAL_ZIG_SLOPE_NORM - MARK_TRIBAL_ZIG_HALF;
+            return max(min(rails, zig), abs(q.x) - MARK_TRIBAL_HALF_LEN);
+        }
+
+        // Evaluates one projection of a mark slot; returns half3(coreMask, scarRimMask, scarCoreDeep).
+        half3 EvalMarkProjection(float3 p, float3 n, float markPosAA, float4 posAxis, float4 params, int shape, bool isScar)
+        {
+            float3 d = p - posAxis.xyz;
+            int axisId = (int)round(posAxis.w);
+            float u, v, depth, facing;
+            if (axisId == 1) // Back (-y)
+            {
+                u = -d.x; v = -d.z; depth = -d.y; facing = -n.y;
+            }
+            else if (axisId == 2) // Right arm / shoulder (outer face is -z in T-pose, +x when arm drops)
+            {
+                u = d.y; v = -d.x; depth = -d.z; facing = -n.z;
+            }
+            else if (axisId == 3) // Left arm / shoulder (outer face is -z in T-pose, -x when arm drops)
+            {
+                u = -d.y; v = d.x; depth = -d.z; facing = -n.z;
+            }
+            else // Front (+y)
+            {
+                u = d.x; v = -d.z; depth = d.y; facing = n.y;
+            }
+
+            half faceMask = (half)smoothstep(MARK_NORMAL_MIN, MARK_NORMAL_MAX, facing);
+            float size = max(params.x, 1e-4);
+            float maxDepth = max(size * MARK_DEPTH_MULT, MARK_DEPTH_MIN);
+            half depthMask = (half)smoothstep(maxDepth, maxDepth * MARK_DEPTH_SOFT, abs(depth));
+            half surfaceMask = faceMask * depthMask;
+            if (surfaceMask <= 0.001h)
+                return half3(0.0h, 0.0h, 0.0h);
+
+            float sRot, cRot;
+            sincos(params.y, sRot, cRot);
+            float2 q = float2(u * cRot + v * sRot, -u * sRot + v * cRot) / size;
+            if (dot(q, q) > MARK_BOUND_SQ)
+                return half3(0.0h, 0.0h, 0.0h);
+
+            float sdf = MarkSdf(shape, q);
+            float aa = max(markPosAA / size, MARK_AA_MIN);
+            if (isScar)
+            {
+                half core = (half)smoothstep(aa, -aa, sdf) * surfaceMask;
+                half rim = (half)(smoothstep(-aa, aa, sdf) * smoothstep(MARK_SCAR_RIM_WIDTH + aa, MARK_SCAR_RIM_WIDTH * 0.3, sdf)) * surfaceMask;
+                half deep = (half)smoothstep(0.0, -0.04, sdf);
+                return half3(core, rim, deep);
+            }
+            float soft = max(aa * 1.5, MARK_TATTOO_EDGE_SOFT);
+            half ink = (half)smoothstep(soft, -soft, sdf) * surfaceMask;
+            return half3(ink, 0.0h, 0.0h);
+        }
+
+        void ApplySkinMark(inout half3 albedoRgb, float3 bindPos, float3 bindNormal, float markPosAA, half skinExpose, float4 posAxis, float4 params, half4 color)
+        {
+            int shape = (int)round(params.z);
+            if (shape <= 0 || color.a < 0.001h)
+                return;
+            bool isScar = shape <= 3;
+            half3 m = EvalMarkProjection(bindPos, bindNormal, markPosAA, posAxis, params, shape, isScar);
+            if (params.w > 0.5)
+            {
+                half3 m2 = EvalMarkProjection(float3(-bindPos.x, bindPos.y, bindPos.z), float3(-bindNormal.x, bindNormal.y, bindNormal.z), markPosAA, posAxis, params, shape, isScar);
+                m.x = max(m.x, m2.x);
+                m.y = max(m.y, m2.y) * (1.0h - m.x);
+                m.z = max(m.z, m2.z);
+            }
+            if (m.x <= 0.001h && m.y <= 0.001h)
+                return;
+            if (isScar)
+            {
+                half3 raised = min(albedoRgb * MARK_SCAR_RIM_LIFT + half3(MARK_SCAR_RIM_ADD, MARK_SCAR_RIM_ADD * 0.75h, MARK_SCAR_RIM_ADD * 0.75h), half3(1.0h, 1.0h, 1.0h));
+                albedoRgb = lerp(albedoRgb, raised, m.y * MARK_SCAR_RIM_STRENGTH * skinExpose);
+                half3 scarTone = lerp(color.rgb, color.rgb * MARK_SCAR_CORE_DARKEN, m.z);
+                albedoRgb = lerp(albedoRgb, scarTone, m.x * MARK_SCAR_OPACITY * skinExpose);
+            }
+            else
+            {
+                half3 inkColor = lerp(color.rgb, color.rgb * albedoRgb, MARK_TATTOO_SKIN_SHARE);
+                albedoRgb = lerp(albedoRgb, inkColor, m.x * MARK_TATTOO_OPACITY * skinExpose);
+            }
+        }
         ENDHLSL
 
         Pass
@@ -769,8 +976,9 @@ Shader "Gremio/AnimeToon"
                 float3 normalOS : NORMAL;
                 float2 uv : TEXCOORD0;
                 float4 paint : TEXCOORD3; // zone (0 none, 1 torso, 2 arm, 3 leg), then the torso, arm and leg positions
-                float3 bindPos : TEXCOORD4; // bind-pose position (HumanBody), anchors the skin noise
+                float3 bindPos : TEXCOORD4; // bind-pose position (HumanBody), anchors the skin noise and decals
                 float4 stretch : TEXCOORD5; // stocking stretch mask (HumanBody): x knee, y hip, z ankle, w ring flag (1 ring, 0 skin)
+                float3 bindNormal : TEXCOORD6; // bind-pose normal (HumanBody), keeps skin marks on the facing side
                 half4 color : COLOR; // hair: red 0 where the angel ring is off (braids), read only with _ShineMask
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
@@ -784,7 +992,7 @@ Shader "Gremio/AnimeToon"
                 float3 paintT : TEXCOORD3;
                 nointerpolation float paintZone : TEXCOORD4; // flat: interpolated, torso to leg passed through the arm zone
                 float3 bindPos : TEXCOORD5;
-                half shineMask : TEXCOORD6;
+                half4 shineBindN : TEXCOORD6; // x shineMask (hair), yzw bind-pose normal (skin marks); packed to stay in SM 2.0
                 float4 stretch : TEXCOORD7;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
@@ -813,7 +1021,7 @@ Shader "Gremio/AnimeToon"
                 output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
                 output.paintT = input.paint.yzw;
                 output.paintZone = input.paint.x;
-                output.shineMask = _ShineMask > 0.5h ? input.color.r : 1.0h;
+                output.shineBindN = half4(_ShineMask > 0.5h ? input.color.r : 1.0h, (half3)input.bindNormal);
                 output.bindPos = input.bindPos;
                 output.stretch = float4(input.stretch.xyz, _SkinPart > 0.5h ? input.stretch.w : 0.0); // meshes without UV5 (hair) read w = 1: only skin has band rings
                 return output;
@@ -942,6 +1150,7 @@ Shader "Gremio/AnimeToon"
                 float stockingFootFA = max(fwidth(stockingFootF), 1e-5);
                 float2 stockingDX = ddx(stockingUV); // explicit gradients for the High relief sampled inside branches
                 float2 stockingDY = ddy(stockingUV);
+                float markPosAA = max(length(fwidth(input.bindPos)), 1e-4); // skin mark footprint in uniform control flow
                 int stockingZone = (int)round(input.paintZone);
                 bool tightsTorso = _StockingWaist.x > 0.0 && stockingZone == 1 && input.paintT.x < _StockingWaist.x;
                 bool sideOn = StockingSideOn(input.bindPos.x);
@@ -1180,6 +1389,19 @@ Shader "Gremio/AnimeToon"
                         albedo.rgb = lerp(albedo.rgb, FACE_MARK_COLOR, mm * FACE_MARK_OPACITY);
                     }
                 }
+                if (_SkinPart > 0.5h && !painted && (_Mark0Params.z > 0.5 || _Mark1Params.z > 0.5 || _Mark2Params.z > 0.5))
+                {
+                    float3 bindN = (float3)input.shineBindN.yzw;
+                    float bindNLen = length(bindN);
+                    half3 unmarked = albedo.rgb;
+                    bindN = bindNLen > 1e-4 ? bindN / bindNLen : float3(0.0, 1.0, 0.0);
+                    ApplySkinMark(albedo.rgb, input.bindPos, bindN, markPosAA, skinExpose, _Mark0Pos, _Mark0Params, _Mark0Color);
+                    ApplySkinMark(albedo.rgb, input.bindPos, bindN, markPosAA, skinExpose, _Mark1Pos, _Mark1Params, _Mark1Color);
+                    ApplySkinMark(albedo.rgb, input.bindPos, bindN, markPosAA, skinExpose, _Mark2Pos, _Mark2Params, _Mark2Color);
+                    // the VRoid underwear lives in the body texture: white or black, where skin is clearly redder than blue
+                    half skinness = (half)saturate((tex.r - tex.b - MARK_SKIN_HUE_LOW) / (MARK_SKIN_HUE_HIGH - MARK_SKIN_HUE_LOW));
+                    albedo.rgb = lerp(unmarked, albedo.rgb, skinness);
+                }
                 if (_EyelineColor.a > 0.5h)
                 {
                     half luma = dot(tex.rgb, half3(0.299h, 0.587h, 0.114h));
@@ -1309,7 +1531,7 @@ Shader "Gremio/AnimeToon"
                     float3 halfWS = normalize(mainLight.direction + viewWS);
                     half th = dot(shifted, halfWS);
                     half ring = pow(saturate(sqrt(1.0h - th * th)), _ShineExponent);
-                    ring = smoothstep(0.35h, 0.55h, ring) * lerp(1.0h, n2, _StrandBreak) * band * input.shineMask;
+                    ring = smoothstep(0.35h, 0.55h, ring) * lerp(1.0h, n2, _StrandBreak) * band * input.shineBindN.x;
                     color += mainLight.color * lerp(albedo.rgb, half3(1.0h, 1.0h, 1.0h), 0.7h) * ring * _ShineStrength;
 
                     half rim = pow(1.0h - saturate(dot(normalWS, viewWS)), 4.0h) * _RimStrength;
