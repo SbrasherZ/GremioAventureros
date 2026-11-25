@@ -66,7 +66,7 @@ public static class StockingCatalog
         ("Medias con ribete de piel", new StockingLook { Color = White, Top = ThighHighTop, Sheer = Opaque, Band = StockingBand.Ribbed, Trim = StockingTrim.Fur, TrimColor = Cream }),
         ("Medias con volante", new StockingLook { Color = White, Top = ThighHighTop, Sheer = SheerMedium, Trim = StockingTrim.Ruffle, TrimColor = White }),
         ("Medias con cascabel", new StockingLook { Color = Black, Top = ThighHighTop, Sheer = Opaque, Band = StockingBand.Wide, BowColor = Crimson, Bell = true }),
-        ("Media armada", new StockingLook { Color = DarkGrey, Top = ThighHighTop, Sheer = Opaque, Band = StockingBand.Ribbed, Armour = true }),
+        ("Medias de lana", new StockingLook { Color = DarkGrey, Top = ThighHighTop, Sheer = Opaque, Band = StockingBand.Ribbed }), // was the armoured stocking, now leg armour (HumanBody.SetLegPlates)
         ("Medias con correa de muslo", new StockingLook { Color = Black, Top = ThighHighTop, Sheer = SheerMedium, Strap = StockingStrap.Leather }),
     };
 }

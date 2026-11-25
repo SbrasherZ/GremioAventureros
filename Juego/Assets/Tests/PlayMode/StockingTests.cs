@@ -743,6 +743,7 @@ public class StockingTests
     const float CatalogSeatedLift = 0.12f; // a little from above (m)
     const float CatalogSeatedFov = 34f; // thigh and knee in frame (deg)
     const float CatalogSeatedPlatesDist = 1.0f; // armour: knee, shin and thigh plates in frame (m)
+    static readonly Color LegPlateSteel = new Color(0.70f, 0.72f, 0.76f, 1f);
     const float CatalogCamDist = 1.9f; // front camera distance for the catalogue sheet (m)
     const float CatalogLookY = 0.55f; // aim height above the floor: feet to waist in frame (m)
     const float CatalogFov = 36f; // vertical FOV of the catalogue sheet (deg)
@@ -799,7 +800,7 @@ public class StockingTests
                     var uv5 = new List<Vector4>();
                     body.StockingRingRenderer.sharedMesh.GetUVs(5, uv5);
                     int bowVerts = uv5.FindAll(u => Mathf.Abs(u.w - 2f) < 0.1f).Count;
-                    bool wantsParts = sl.Trim != StockingTrim.None || sl.Bell || sl.Strap != StockingStrap.None || sl.Armour;
+                    bool wantsParts = sl.Trim != StockingTrim.None || sl.Bell || sl.Strap != StockingStrap.None;
                     int partVerts = uv5.FindAll(u => u.w > 2.5f).Count;
                     if (wantsParts != (partVerts > 0)) problems.Add($"{name}: {partVerts} part vertices (trim, strap, bell, plates) in the band ring");
                     if ((sl.BowColor.a > 0.5f) != (bowVerts > 0)) problems.Add($"{name}: {bowVerts} bow vertices in the band ring");
@@ -883,16 +884,18 @@ public class StockingTests
                 ("piel", Named("Medias con ribete de piel"), partBandFrom, bandAt),
                 ("volante", Named("Medias con volante"), partBandFrom, bandAt),
                 ("cascabel", Named("Medias con cascabel"), partBandFrom, bandAt),
-                ("armada", Named("Media armada"), legFrom, legAt),
+                ("armada", Named("Medias de lana"), legFrom, legAt),
                 ("correa", Named("Medias con correa de muslo"), outerFrom, bandAt),
                 ("correa_oro", gold, outerFrom, bandAt),
             };
             foreach (var (shotName, shotLook, from, at) in partShots)
             {
                 body.SetStocking(shotLook);
+                body.SetLegPlates(shotName == "armada", LegPlateSteel); // leg armour now, worn over any stocking
                 yield return null;
                 parts.Add(HumanBodyGalleryTests.Shot($"medias_raras_{shotName}", from, at, CatalogCloseFov, CatalogPanelWidth, CatalogPanelHeight, problems));
             }
+            body.SetLegPlates(false, LegPlateSteel);
             var partsSheet = CombineHorizontal(parts.ToArray());
             File.WriteAllBytes(Path.Combine(GalleryFolder, "unity_medias_raras_detalle_2.png"), partsSheet.EncodeToPNG());
             Object.Destroy(partsSheet);
@@ -913,16 +916,26 @@ public class StockingTests
             rl.rotation = Quaternion.AngleAxis(kneeR * KneeNinetyDeg, lrAxis) * rl.rotation;
             Vector3 kneeAt = Vector3.Lerp(ru.position, rl.position, CatalogSeatedAimShare);
             Vector3 sideFrom = kneeAt - lrAxis * CatalogSeatedDist + Vector3.up * CatalogSeatedLift;
-            foreach (var n in new[] { "Media armada", "Medias de alas de murciélago", "Medias con volante", "Medias con ribete de piel", "Medias con correa de muslo" })
+            foreach (var n in new[] { "Medias de lana", "Medias de alas de murciélago", "Medias con volante", "Medias con ribete de piel", "Medias con correa de muslo" })
             {
                 body.SetStocking(Named(n));
+                bool plates = n == "Medias de lana"; // leg armour over the wool stockings: aim at the knee and shin
+                body.SetLegPlates(plates, LegPlateSteel);
                 yield return null;
-                bool plates = Named(n).Armour; // the plates sit on the knee and shin: aim there
                 Vector3 at = plates ? rl.position : kneeAt;
                 Vector3 from = plates ? at - lrAxis * CatalogSeatedPlatesDist + Vector3.up * CatalogSeatedLift : sideFrom;
                 seated.Add(HumanBodyGalleryTests.Shot("medias_raras_sentada", from, at, CatalogSeatedFov, CatalogPanelWidth, CatalogPanelHeight, problems));
             }
             lu.localRotation = lu0; ru.localRotation = ru0; ll.localRotation = ll0; rl.localRotation = rl0;
+            body.SetLegPlates(false, LegPlateSteel);
+
+            // Leg armour stands on its own: on bare legs, and gone when taken off.
+            body.SetStocking(StockingLook.None);
+            body.SetLegPlates(true, LegPlateSteel);
+            yield return null;
+            if (body.LegPlatesRenderer == null || body.LegPlatesRenderer.sharedMesh.vertexCount == 0) problems.Add("leg plates did not build on bare legs");
+            body.SetLegPlates(false, LegPlateSteel);
+            if (body.LegPlatesRenderer != null) problems.Add("leg plates stayed after taking them off");
             var seatedSheet = CombineHorizontal(seated.ToArray());
             File.WriteAllBytes(Path.Combine(GalleryFolder, "unity_medias_raras_sentada.png"), seatedSheet.EncodeToPNG());
             Object.Destroy(seatedSheet);

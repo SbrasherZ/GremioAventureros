@@ -190,6 +190,8 @@ public sealed partial class HumanBody : MonoBehaviour
     static readonly int StockingLegCentreLId = Shader.PropertyToID("_StockingLegCentreL");
     static readonly int StockingLegCentreRId = Shader.PropertyToID("_StockingLegCentreR");
     static readonly int StockingUpId = Shader.PropertyToID("_StockingUp");
+    static readonly int LegPlateColorId = Shader.PropertyToID("_LegPlateColor");
+    static readonly Dictionary<bool, Mesh> SharedLegPlateMeshes = new Dictionary<bool, Mesh>();
     static readonly int StockingForwardId = Shader.PropertyToID("_StockingForward");
     static readonly int StockingKnitMapId = Shader.PropertyToID("_StockingKnitMap");
     static readonly int StockingJerseyMapId = Shader.PropertyToID("_StockingJerseyMap");
@@ -392,6 +394,7 @@ public sealed partial class HumanBody : MonoBehaviour
     int thighsThickIndex = -1;
     int weightHeavyIndex = -1;
     readonly StockingRingSlot[] stockingRings = { new StockingRingSlot(), new StockingRingSlot() }; // [0] both legs or the left, [1] the right
+    readonly StockingRingSlot legPlates = new StockingRingSlot(); // leg armour plates (SetLegPlates)
 
     public static string CreatorHairFor(int option) =>
         option >= 0 && option < CreatorHairMap.Length ? CreatorHairMap[option] : null;
@@ -956,8 +959,7 @@ public sealed partial class HumanBody : MonoBehaviour
         mat.SetColor(ids.BowColor, look.BowColor);
         mat.SetColor(ids.TrimColor, look.TrimColor.a > StockingOnAlphaThreshold ? look.TrimColor : look.Color);
         mat.SetColor(ids.StrapColor, look.StrapColor.a > StockingOnAlphaThreshold ? look.StrapColor : DefaultStrapColor);
-        mat.SetColor(ids.MetalColor, look.MetalColor.a > StockingOnAlphaThreshold ? look.MetalColor
-            : look.Armour ? DefaultSteelColor : DefaultGoldColor);
+        mat.SetColor(ids.MetalColor, look.MetalColor.a > StockingOnAlphaThreshold ? look.MetalColor : DefaultGoldColor);
         mat.SetVector(ids.Lacing, look.Lacing
             ? new Vector4(1f, LacingStart / span, LacingLength / span, LacingPitch / span)
             : Vector4.zero);
@@ -991,6 +993,32 @@ public sealed partial class HumanBody : MonoBehaviour
         slot.Side = -1;
     }
 
+    IEnumerable<StockingRingSlot> AllRingSlots()
+    {
+        foreach (var slot in stockingRings) yield return slot;
+        yield return legPlates;
+    }
+
+    // Leg armour (the armour trousers slot): shin, knee and thigh plates of metal colour, on bare legs or over any stocking.
+    public void SetLegPlates(bool on, Color metal)
+    {
+        foreach (var mat in skinMaterials)
+            if (mat != null) mat.SetColor(LegPlateColorId, metal);
+        if (!on) { ClearStockingRing(legPlates); return; }
+        if (legPlates.Renderer != null || skinnedRenderer == null || skinnedRenderer.sharedMesh == null) return;
+        if (!SharedLegMetrics.TryGetValue(Female, out var metrics)) return;
+        if (!SharedLegPlateMeshes.TryGetValue(Female, out var mesh) || mesh == null)
+        {
+            mesh = BuildLegPlatesMesh(skinnedRenderer.sharedMesh, metrics);
+            if (mesh == null) return;
+            SharedLegPlateMeshes[Female] = mesh;
+        }
+        AttachRingRenderer(legPlates, mesh, metrics, "LegPlates");
+        SyncStockingRingBlendShapes();
+    }
+
+    public SkinnedMeshRenderer LegPlatesRenderer => legPlates.Renderer;
+
     void EnsureStockingRing(StockingRingSlot slot, int side, int topMm, float topLegPos, float bandLegPos, StockingBand band, int parts, LegMetrics metrics)
     {
         if (slot.Renderer != null && slot.Side == side && slot.TopMm == topMm && slot.Band == band && slot.Parts == parts) return;
@@ -999,7 +1027,16 @@ public sealed partial class HumanBody : MonoBehaviour
 
         var ringMesh = GetOrCreateStockingRingMesh(Female, topMm, topLegPos, bandLegPos, band, parts, side, skinnedRenderer.sharedMesh, metrics);
         if (ringMesh == null) return;
+        AttachRingRenderer(slot, ringMesh, metrics, "StockingBandRing");
+        slot.TopMm = topMm;
+        slot.Band = band;
+        slot.Parts = parts;
+        slot.Side = side;
+    }
 
+    // A skinned renderer for a ring-built mesh, on the body's bones and leg material, with its shape map.
+    void AttachRingRenderer(StockingRingSlot slot, Mesh ringMesh, LegMetrics metrics, string objectName)
+    {
         Material legMat = null;
         var bodyMats = skinnedRenderer.sharedMaterials;
         if (metrics.LegSubmesh >= 0 && metrics.LegSubmesh < bodyMats.Length)
@@ -1018,7 +1055,7 @@ public sealed partial class HumanBody : MonoBehaviour
         }
 
         var srcTr = skinnedRenderer.transform;
-        var ringGo = new GameObject("StockingBandRing") { layer = srcTr.gameObject.layer };
+        var ringGo = new GameObject(objectName) { layer = srcTr.gameObject.layer };
         ringGo.transform.SetParent(srcTr.parent != null ? srcTr.parent : transform, false);
         ringGo.transform.localPosition = srcTr.localPosition;
         ringGo.transform.localRotation = srcTr.localRotation;
@@ -1043,16 +1080,12 @@ public sealed partial class HumanBody : MonoBehaviour
 
         slot.Renderer = ringSmr;
         slot.ShapeMap = map;
-        slot.TopMm = topMm;
-        slot.Band = band;
-        slot.Parts = parts;
-        slot.Side = side;
     }
 
     void SyncStockingRingBlendShapes()
     {
         if (skinnedRenderer == null) return;
-        foreach (var slot in stockingRings)
+        foreach (var slot in AllRingSlots())
         {
             if (slot.Renderer == null || slot.ShapeMap == null) continue;
             for (int i = 0; i < slot.ShapeMap.Length; i++)
@@ -1466,12 +1499,6 @@ public sealed partial class HumanBody : MonoBehaviour
                     if (strapTop.Count > 0) AppendBuckle(metal, BestFacing(strapTop, outNormals, outer), outPositions, outNormals, metrics, strapH);
                 }
                 if (metal.Pos.Count > 0) Commit(metal, MetalRingFlag, false);
-                if (PartArmour(parts))
-                {
-                    var plates = new PartMesh();
-                    AppendPlates(plates, srcVerts, srcUv3, metrics, sideSign);
-                    if (plates.Pos.Count > 0) Commit(plates, MetalRingFlag, true);
-                }
             }
         }
 
@@ -2682,6 +2709,7 @@ public sealed partial class HumanBody : MonoBehaviour
     void OnDestroy()
     {
         DestroyStockingRing();
+        ClearStockingRing(legPlates);
         if (hairToneMesh) Destroy(hairToneMesh);
         for (int i = 0; i < ownedMaterials.Count; i++)
         {

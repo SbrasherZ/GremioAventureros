@@ -60,14 +60,15 @@ public sealed partial class HumanBody
     const float PlateKneeAt = 0.52f; // leg position where the leg centre line starts moving to the hip (as AnimeToon)
     const float PartDedupe = 0.001f; // edge vertices closer than this are one (UV seam duplicates)
 
-    // Ring parts as one number for the ring cache key: bow 1, bell 2, armour 4, trim << 3, strap << 5.
+    const float LegPlateRingFlag = 6f; // UV5.w: leg armour plates, own renderer, drawn with or without stockings (_LegPlateColor)
+
+    // Ring parts as one number for the ring cache key: bow 1, bell 2, trim << 3, strap << 5 (4 was the plates).
     static int RingPartsOf(StockingLook l) =>
-        (l.BowColor.a > StockingOnAlphaThreshold ? 1 : 0) | (l.Bell ? 2 : 0) | (l.Armour ? 4 : 0)
+        (l.BowColor.a > StockingOnAlphaThreshold ? 1 : 0) | (l.Bell ? 2 : 0)
         | ((int)l.Trim << 3) | ((int)l.Strap << 5);
 
     static bool PartBow(int parts) => (parts & 1) != 0;
     static bool PartBell(int parts) => (parts & 2) != 0;
-    static bool PartArmour(int parts) => (parts & 4) != 0;
     static StockingTrim PartTrim(int parts) => (StockingTrim)((parts >> 3) & 3);
     static StockingStrap PartStrap(int parts) => (StockingStrap)((parts >> 5) & 3);
 
@@ -297,6 +298,83 @@ public sealed partial class HumanBody
         Vector3 facing = rn[anchor].normalized;
         pm.Grid(4, 1, true, (c, r) => At(c, r, BuckleLift + BuckleThickness), (c, r) => facing, false, (c, r) => anchor);
         pm.Grid(4, 1, true, (c, r) => At(c, r, BuckleLift), (c, r) => facing, true, (c, r) => anchor);
+    }
+
+    // Both legs' armour plates as one skinned mesh: each vertex takes the skinning, leg position and shape keys of
+    // the skin vertex it was sampled from, tagged UV5.w = LegPlateRingFlag.
+    static Mesh BuildLegPlatesMesh(Mesh src, LegMetrics m)
+    {
+        var verts = src.vertices;
+        int count = verts.Length;
+        var uv0 = src.uv;
+        var tangents = src.tangents;
+        var uv3 = new List<Vector4>(count);
+        var uv4 = new List<Vector3>(count);
+        var uv5 = new List<Vector4>(count);
+        src.GetUVs(3, uv3);
+        src.GetUVs(4, uv4);
+        src.GetUVs(5, uv5);
+        var weights = src.boneWeights;
+        if (uv3.Count != count || uv4.Count != count || uv5.Count != count || weights.Length != count) return null;
+        var pm = new PartMesh();
+        AppendPlates(pm, verts, uv3, m, -1f);
+        AppendPlates(pm, verts, uv3, m, 1f);
+        if (pm.Pos.Count == 0) return null;
+        int n = pm.Pos.Count;
+        var o3 = new List<Vector4>(n);
+        var o4 = new List<Vector3>(n);
+        var o5 = new List<Vector4>(n);
+        var ow = new BoneWeight[n];
+        var o0 = uv0 != null && uv0.Length == count ? new List<Vector2>(n) : null;
+        var ot = tangents != null && tangents.Length == count ? new List<Vector4>(n) : null;
+        for (int k = 0; k < n; k++)
+        {
+            int a = pm.Anchor[k];
+            Vector4 p3 = uv3[a];
+            p3.x = 3f;
+            o3.Add(p3);
+            o4.Add(uv4[a]);
+            Vector4 p5 = uv5[a];
+            p5.w = LegPlateRingFlag;
+            o5.Add(p5);
+            ow[k] = NormalizeBoneWeight(weights[a]);
+            o0?.Add(uv0[a]);
+            ot?.Add(tangents[a]);
+        }
+        var mesh = new Mesh { name = "LegPlates", indexFormat = n > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16 };
+        mesh.SetVertices(pm.Pos);
+        mesh.SetNormals(pm.Nrm);
+        if (ot != null) mesh.SetTangents(ot);
+        if (o0 != null) mesh.SetUVs(0, o0);
+        mesh.SetUVs(3, o3);
+        mesh.SetUVs(4, o4);
+        mesh.SetUVs(5, o5);
+        mesh.boneWeights = ow;
+        mesh.bindposes = src.bindposes;
+        mesh.SetTriangles(pm.Tris, 0, true);
+        // Shape keys follow the sampled skin vertex (positions only; plates keep their own normals).
+        var dv = new Vector3[count];
+        var pd = new Vector3[n];
+        var zero = new Vector3[n];
+        for (int sh = 0; sh < src.blendShapeCount; sh++)
+        {
+            int frames = src.GetBlendShapeFrameCount(sh);
+            bool any = false;
+            for (int f = 0; f < frames && !any; f++)
+            {
+                src.GetBlendShapeFrameVertices(sh, f, dv, null, null);
+                for (int k = 0; k < n && !any; k++) any = dv[pm.Anchor[k]].sqrMagnitude > StockingBlendDeltaEpsSq;
+            }
+            if (!any) continue;
+            for (int f = 0; f < frames; f++)
+            {
+                src.GetBlendShapeFrameVertices(sh, f, dv, null, null);
+                for (int k = 0; k < n; k++) pd[k] = dv[pm.Anchor[k]];
+                mesh.AddBlendShapeFrame(src.GetBlendShapeName(sh), src.GetBlendShapeFrameWeight(sh, f), pd, zero, zero);
+            }
+        }
+        mesh.RecalculateBounds();
+        return mesh;
     }
 
     // Fills unknown entries of a line by linear interpolation between known ones (ends copy the nearest).

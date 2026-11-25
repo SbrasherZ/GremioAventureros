@@ -32,8 +32,7 @@ public struct StockingLook
     public bool Bell;         // a bell hanging from the band front
     public StockingStrap Strap; // thigh strap: leather with a buckle, or a gold armlet
     public Color StrapColor;  // leather strap colour; alpha 0 = brown
-    public Color MetalColor;  // buckle, bell, gold armlet and armour; alpha 0 = gold (steel for armour)
-    public bool Armour;       // shin, knee and thigh plates over the stocking
+    public Color MetalColor;  // buckle, bell and gold armlet; alpha 0 = gold
     public bool Lacing;       // laced slit down the outer thigh, skin between crossed cords
 }
 

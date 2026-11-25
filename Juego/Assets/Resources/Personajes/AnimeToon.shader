@@ -89,6 +89,7 @@ Shader "Gremio/AnimeToon"
         _StockingWeltFromR ("Stocking Welt From R", Float) = 10.0
         _StockingBowColorR ("Stocking Bow Color R", Color) = (0, 0, 0, 0)
         _StockingGarterR ("Stocking Garter R", Vector) = (0, 0, 0, 0)
+        _LegPlateColor ("Leg Armour Plate Color", Color) = (0.70, 0.72, 0.76, 1)
         _StockingTrimColor ("Stocking Trim Color", Color) = (0, 0, 0, 0)
         _StockingStrapColor ("Stocking Strap Color", Color) = (0, 0, 0, 0)
         _StockingMetalColor ("Stocking Metal Color", Color) = (0, 0, 0, 0)
@@ -220,6 +221,7 @@ Shader "Gremio/AnimeToon"
             float _StockingWeltFromR;
             half4 _StockingBowColorR;
             float4 _StockingGarterR;
+            half4 _LegPlateColor;
             half4 _StockingTrimColor;
             half4 _StockingStrapColor;
             half4 _StockingMetalColor;
@@ -363,6 +365,7 @@ Shader "Gremio/AnimeToon"
         #define STOCKING_PART_BOW 2 // band ring part flags (UV5.w, HumanBody): bow, strap, metal, trim
         #define STOCKING_PART_STRAP 3
         #define STOCKING_PART_METAL 4
+        #define STOCKING_PART_PLATE 6 // leg armour plates (HumanBody.SetLegPlates), not part of a stocking
         #define STOCKING_FABRIC_DARKEN 0.25h // jersey grain on strap leather and fabric trims
         #define STOCKING_METAL_RIM 0.6h // metal brightens toward grazing angles
         #define STOCKING_LACE_SLIT_HALF 0.01 // laced slit half width (m)
@@ -1394,8 +1397,16 @@ Shader "Gremio/AnimeToon"
                 int stockingZone = (int)round(input.paintZone);
                 bool tightsTorso = _StockingWaist.x > 0.0 && stockingZone == 1 && input.paintT.x < _StockingWaist.x;
                 bool sideOn = StockingSideOn(input.bindPos.x);
-                if (isRing && !StockingRingOn(input.bindPos.x))
+                bool legPlate = isRing && input.stretch.w > STOCKING_PART_PLATE - 0.5;
+                if (isRing && !legPlate && !StockingRingOn(input.bindPos.x))
                     clip(-1.0); // band ring (and bow) of the bare or bandaged leg
+                if (legPlate)
+                {
+                    // leg armour plates (their own renderer): metal colour with a grazing rim, stockings or not
+                    albedo.rgb = _LegPlateColor.rgb * (1.0h + STOCKING_METAL_RIM * (half)pow(1.0 - saturate(dot(normalWS, viewDir)), 2.0));
+                    stockingOpacity = 1.0h;
+                    isRing = false; // no stocking paint on a plate
+                }
                 bool tightsBorrow = false; // one-leg tights: the bare side keeps the panty part
                 if (_StockingWaist.x > 0.0 && !sideOn && !isRing)
                 {
@@ -1405,7 +1416,7 @@ Shader "Gremio/AnimeToon"
                     if (tightsBorrow)
                         ss = other;
                 }
-                if (ss.color.a > 0.5h && !painted && (sideOn || tightsBorrow) && (isRing || (stockingZone == 3 && input.paintT.z < ss.top) || tightsTorso))
+                if (!legPlate && ss.color.a > 0.5h && !painted && (sideOn || tightsBorrow) && (isRing || (stockingZone == 3 && input.paintT.z < ss.top) || tightsTorso))
                 {
                     float2 legUV = stockingUV;
                     if (input.stretch.w > 1.5)
@@ -1894,7 +1905,7 @@ Shader "Gremio/AnimeToon"
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 bool isRing = input.isRing > 0.5;
-                if (isRing && !StockingRingOn(input.bindPos.x))
+                if (isRing && input.isRing < STOCKING_PART_PLATE - 0.5 && !StockingRingOn(input.bindPos.x))
                     clip(-1.0);
                 if (StockingSideAt(input.bindPos.x).color.a > 0.5h && isRing && input.isRing < 1.5 && StockingIsLace((int)round(StockingSideAt(input.bindPos.x).bandStyle)))
                 {
@@ -1986,7 +1997,7 @@ Shader "Gremio/AnimeToon"
                     half alpha = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv).a * browAlpha * _Tint.a;
                     clip(alpha - _Cutoff);
                 }
-                if (input.legRing.y > 0.5 && !StockingRingOn(input.bindPos.x))
+                if (input.legRing.y > 0.5 && input.legRing.y < STOCKING_PART_PLATE - 0.5 && !StockingRingOn(input.bindPos.x))
                     clip(-1.0);
                 if (StockingSideAt(input.bindPos.x).color.a > 0.5h && input.legRing.y > 0.5 && input.legRing.y < 1.5 && StockingIsLace((int)round(StockingSideAt(input.bindPos.x).bandStyle)))
                 {
@@ -2058,7 +2069,7 @@ Shader "Gremio/AnimeToon"
                     half alpha = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv).a * browAlpha * _Tint.a;
                     clip(alpha - _Cutoff);
                 }
-                if (input.legRing.y > 0.5 && !StockingRingOn(input.bindPos.x))
+                if (input.legRing.y > 0.5 && input.legRing.y < STOCKING_PART_PLATE - 0.5 && !StockingRingOn(input.bindPos.x))
                     clip(-1.0);
                 if (StockingSideAt(input.bindPos.x).color.a > 0.5h && input.legRing.y > 0.5 && input.legRing.y < 1.5 && StockingIsLace((int)round(StockingSideAt(input.bindPos.x).bandStyle)))
                 {
