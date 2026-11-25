@@ -155,10 +155,17 @@ public sealed partial class HumanBody : MonoBehaviour
     static readonly int ShineMaskId = Shader.PropertyToID("_ShineMask");
     static readonly int SkinPartId = Shader.PropertyToID("_SkinPart");
     static readonly int FrecklesId = Shader.PropertyToID("_Freckles");
+    static readonly int TintRightId = Shader.PropertyToID("_TintRight");
+    static readonly int ShineStrengthId = Shader.PropertyToID("_ShineStrength");
+    public const float MinHairShine = 0f; // creator «Brillo del pelo» at 0: no angel ring
+    public const float MaxHairShine = 2f;
     const string OutlinePass = "SRPDefaultUnlit";
     const float SkinPartBody = 1f;
     const float SkinPartFace = 2f;
     const float FreckleChance = 0.3f;
+    public const string FrecklesLookId = "freckles";
+    public const string HairShineLookId = "hair_shine";
+    public const string EyeRightLookId = "eye_color_right";
     static readonly int SrcBlendId = Shader.PropertyToID("_SrcBlend");
     static readonly int DstBlendId = Shader.PropertyToID("_DstBlend");
     static readonly int ZWriteId = Shader.PropertyToID("_ZWrite");
@@ -358,6 +365,9 @@ public sealed partial class HumanBody : MonoBehaviour
     string hairStyle = string.Empty;
     Color hairTint = Color.white;
     float hairBangsScale = 1f;
+    float hairSideLean; // -1..1, + = the character's right side longer (creator «Lado más largo»)
+    float hairBangsLean;
+    float hairShine = 1f;
     float hairSidesScale = 1f;
     float hairBackScale = 1f;
     float hairLocksScale = 1f;
@@ -620,7 +630,7 @@ public sealed partial class HumanBody : MonoBehaviour
 
     public void Apply(CharacterLook look, Color skin, Color hair, Color eyes)
     {
-        // Creator ids with no effect yet: brow_style, hair_accessory, beard_style.
+        // Creator ids with no effect yet: brow_style, beard_style.
         zoneScales = CreatorPresets.ZoneScales(look, Female);
         Bound = Female && look != null && look.Get(BindingLookId) == 1;
         if (Female)
@@ -666,24 +676,45 @@ public sealed partial class HumanBody : MonoBehaviour
             Mathf.Clamp(skin.g / BaseSkinTone.g, 0f, 1.2f),
             Mathf.Clamp(skin.b / BaseSkinTone.b, 0f, 1.2f),
             1f);
-        // freckles for some faces, fixed by the colours so the same look always gets the same face
+        // Freckles: the creator's «Pecas» bar when the look has one; otherwise (NPC, older saves) some faces get them,
+        // fixed by the colours so the same look always gets the same face.
         float freckleRoll = Mathf.Repeat(Mathf.Sin(hair.r * 12.9898f + skin.g * 78.233f + eyes.b * 37.719f) * 43758.5453f, 1f);
+        float freckles = look != null && look.Values.ContainsKey(FrecklesLookId)
+            ? GetSlider(look, FrecklesLookId) / 100f
+            : freckleRoll < FreckleChance ? 1f : 0f;
         for (int i = 0; i < skinMaterials.Count; i++)
         {
             skinMaterials[i].SetColor(TintId, skinTint);
-            skinMaterials[i].SetFloat(FrecklesId, freckleRoll < FreckleChance ? 1f : 0f);
+            skinMaterials[i].SetFloat(FrecklesId, freckles);
         }
         hairTint = new Color(hair.r, hair.g, hair.b, 1f);
+        hairShine = EvalScale(GetSlider(look, HairShineLookId), MinHairShine, MaxHairShine);
         for (int i = 0; i < hairMaterials.Count; i++)
+        {
             hairMaterials[i].SetColor(TintId, hairTint);
+            hairMaterials[i].SetFloat(ShineStrengthId, hairShine);
+        }
         ApplyHairTone(HairToneLook.From(look));
+        // A free colour in «eye_color_right» gives the right eye its own colour (AnimeToon picks it by the side of the eye).
+        int rightEye = look != null ? look.Get(EyeRightLookId) : 0;
+        Color tintRight = Color.clear;
+        if (ColorCode.IsFree(rightEye))
+        {
+            var (er, eg, eb) = ColorCode.Unpack(ColorCode.RgbOfFree(rightEye));
+            tintRight = new Color(er, eg, eb, 1f);
+        }
         for (int i = 0; i < eyeMaterials.Count; i++)
+        {
             eyeMaterials[i].SetColor(TintId, new Color(eyes.r, eyes.g, eyes.b, 1f));
+            eyeMaterials[i].SetColor(TintRightId, tintRight);
+        }
 
         hairBangsScale = EvalScale(GetSlider(look, "hair_bangs"), MinHairLength, MaxBangsLength);
         hairSidesScale = EvalScale(GetSlider(look, "hair_sides"), MinHairLength, MaxHairLength);
         hairBackScale = EvalScale(GetSlider(look, "hair_back"), MinBackLength, MaxHairLength);
         hairLocksScale = EvalScale(GetSlider(look, "hair_locks"), MinHairLength, MaxHairLength);
+        hairSideLean = (GetSlider(look, "hair_side_lean") - 50f) / 50f;
+        hairBangsLean = (GetSlider(look, "hair_bangs_lean") - 50f) / 50f;
         ApplyHairZoneScales(hairRenderer);
         ShowBinding();
         UpdateStockingDent();
@@ -1741,6 +1772,7 @@ public sealed partial class HumanBody : MonoBehaviour
         {
             mat.SetFloat(HairShineId, 1f);
             mat.SetFloat(ShineMaskId, shineMask);
+            mat.SetFloat(ShineStrengthId, hairShine);
         }
         AttachHairSpring(smr, style);
         ApplyHairZoneScales(smr);
@@ -1921,7 +1953,7 @@ public sealed partial class HumanBody : MonoBehaviour
         if (smr == null) return;
         var spring = smr.GetComponent<HairSpring>();
         if (spring != null)
-            spring.SetZoneScales(hairBangsScale, hairSidesScale, hairBackScale, hairLocksScale);
+            spring.SetZoneScales(hairBangsScale, hairSidesScale, hairBackScale, hairLocksScale, hairSideLean, hairBangsLean);
     }
 
     void AttachHairSpring(SkinnedMeshRenderer smr, string style)

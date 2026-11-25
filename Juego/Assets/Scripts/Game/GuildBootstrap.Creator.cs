@@ -152,7 +152,7 @@ public partial class GuildBootstrap
         SliderDef(CreatorBranch.Body, "Piernas", "glutes", "Glúteos"),
 
         // Cuerpo > Piel
-        ColorDef(CreatorBranch.Body, "Piel", "skin_color", "Color de piel", SkinPalette),
+        ColorDef(CreatorBranch.Body, "Piel", "skin_color", "Color de piel", SkinPalette, free: true),
 
         // Cara > Forma
         SliderDef(CreatorBranch.Face, "Forma", "face_round", "Cara redonda"),
@@ -162,6 +162,7 @@ public partial class GuildBootstrap
         SliderDef(CreatorBranch.Face, "Forma", "chin_length", "Largo del mentón"),
         SliderDef(CreatorBranch.Face, "Forma", "chin_shape", "Forma del mentón", hint: "Punta — Ancho"),
         SliderDef(CreatorBranch.Face, "Forma", "cheekbones", "Pómulos"),
+        SliderDef(CreatorBranch.Face, "Forma", HumanBody.FrecklesLookId, "Pecas", hint: "Sin — Muchas", defaultValue: 0),
 
         // Cara > Ojos
         SliderDef(CreatorBranch.Face, "Ojos", "eye_size", "Tamaño de ojos"),
@@ -197,6 +198,9 @@ public partial class GuildBootstrap
         SliderDef(CreatorBranch.Face, "Peinado", "hair_sides", "Largo de los lados"),
         SliderDef(CreatorBranch.Face, "Peinado", "hair_back", "Largo de atrás"),
         SliderDef(CreatorBranch.Face, "Peinado", "hair_locks", "Largo de los mechones"),
+        SliderDef(CreatorBranch.Face, "Peinado", "hair_side_lean", "Lado más largo", hint: "Izquierdo — Derecho"),
+        SliderDef(CreatorBranch.Face, "Peinado", "hair_bangs_lean", "Flequillo de lado", hint: "Izquierdo — Derecho"),
+        SliderDef(CreatorBranch.Face, "Peinado", HumanBody.HairShineLookId, "Brillo del pelo", hint: "Mate — Brillante"),
         ChoiceDef(CreatorBranch.Face, "Peinado", "hair_accessory", "Adorno 1", accessoryOptions),
         ChoiceDef(CreatorBranch.Face, "Peinado", "hair_accessory_2", "Adorno 2", accessoryOptions),
 
@@ -206,7 +210,7 @@ public partial class GuildBootstrap
     }
 
     static CreatorControlDef SliderDef(CreatorBranch branch, string sub, string id, string label,
-        CreatorSexFilter filter = CreatorSexFilter.Any, string hint = null) =>
+        CreatorSexFilter filter = CreatorSexFilter.Any, string hint = null, int defaultValue = CreatorSliderDefault) =>
         new CreatorControlDef
         {
             Branch = branch,
@@ -215,7 +219,7 @@ public partial class GuildBootstrap
             Label = label,
             Hint = hint,
             Kind = CreatorControlKind.Slider,
-            DefaultValue = CreatorSliderDefault,
+            DefaultValue = defaultValue,
             Filter = filter,
         };
 
@@ -275,7 +279,7 @@ public partial class GuildBootstrap
     readonly List<string> creatorAccessories = new List<string>(HeadAccessories.CreatorMaxAccessories);
     readonly System.Random creatorRng = new System.Random();
     static Texture2D creatorWhiteTex;
-    readonly ColorPicker creatorFreePicker = new ColorPicker(); // only hair is free so far; one picker per free control when more come
+    readonly Dictionary<string, ColorPicker> creatorFreePickers = new Dictionary<string, ColorPicker>(StringComparer.Ordinal); // one per free colour control
     GUIStyle creatorChoiceLabelStyle;
     int creatorStylesVersion = -1;
 
@@ -737,10 +741,13 @@ public partial class GuildBootstrap
                 {
                     GUILayout.Space(gap * 2f);
                     Color picked = PaletteAt(def.Colors, current);
-                    if (creatorFreePicker.Draw(ref picked, s))
+                    if (!creatorFreePickers.TryGetValue(def.Id, out var picker))
+                        creatorFreePickers[def.Id] = picker = new ColorPicker();
+                    if (picker.Draw(ref picked, s))
                         draftLook.Set(def.Id, ColorCode.FreeValue(ColorCode.Pack(picked.r, picked.g, picked.b)));
                 }
                 if (def.Id == "hair_color") DrawCreatorHairTone(s);
+                if (def.Id == "eye_color") DrawCreatorOddEye(def, s);
                 break;
             }
         }
@@ -757,6 +764,52 @@ public partial class GuildBootstrap
         GUI.color = color;
         GUI.DrawTexture(inner, tex);
         GUI.color = prev;
+    }
+
+    // «Un ojo de cada color» under the eye colour: the right eye's colour is kept as a free colour (HumanBody.EyeRightLookId),
+    // so the body reads it without the creator's palette; off = the id is 0 and both eyes share «Color de ojos».
+    void DrawCreatorOddEye(CreatorControlDef def, float s)
+    {
+        float btnH = Mathf.Round(CreatorControlButtonHeight * s);
+        float gap = Mathf.Round(CreatorSwatchGap * s);
+        float swatch = Mathf.Round(CreatorSwatchSize * s);
+        int right = draftLook.Get(HumanBody.EyeRightLookId);
+        bool on = ColorCode.IsFree(right);
+        Color prev = GUI.contentColor;
+
+        GUILayout.Space(Mathf.Round(CreatorRowGap * s));
+        GUILayout.BeginHorizontal();
+        GUILayout.Label("Un ojo de cada color", UiTheme.WindowText);
+        GUILayout.FlexibleSpace();
+        GUI.contentColor = on ? UiTheme.AccentColor : prev;
+        if (UiTheme.FitButton(on ? "Sí" : "No", UiTheme.Button, Mathf.Round(CreatorArrowButtonWidth * s * 2f), btnH))
+        {
+            Color left = PaletteAt(def.Colors, draftLook.Get(def.Id));
+            draftLook.Set(HumanBody.EyeRightLookId, on ? 0 : ColorCode.FreeValue(ColorCode.Pack(left.r, left.g, left.b)));
+        }
+        GUI.contentColor = prev;
+        GUILayout.EndHorizontal();
+        if (!on) return;
+
+        GUILayout.Label("Ojo derecho", UiTheme.WindowText);
+        uint rgb = ColorCode.RgbOfFree(right);
+        for (int rowStart = 0; rowStart < def.Colors.Length; rowStart += CreatorSwatchRowLimit)
+        {
+            if (rowStart > 0) GUILayout.Space(gap);
+            GUILayout.BeginHorizontal();
+            for (int i = rowStart; i < Mathf.Min(def.Colors.Length, rowStart + CreatorSwatchRowLimit); i++)
+            {
+                if (i > rowStart) GUILayout.Space(gap);
+                Color c = def.Colors[i];
+                uint packed = ColorCode.Pack(c.r, c.g, c.b);
+                Rect r = GUILayoutUtility.GetRect(swatch, swatch, GUILayout.Width(swatch), GUILayout.Height(swatch));
+                if (GUI.Button(r, GUIContent.none, GUIStyle.none))
+                    draftLook.Set(HumanBody.EyeRightLookId, ColorCode.FreeValue(packed));
+                DrawColorSwatch(r, c, packed == rgb);
+            }
+            GUILayout.FlexibleSpace();
+            GUILayout.EndHorizontal();
+        }
     }
 
     void DrawCreatorPreviewNotice(float s, float margin, float bottomH)

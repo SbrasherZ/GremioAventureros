@@ -55,6 +55,11 @@ public sealed class HairSpring : MonoBehaviour
     const float BackOffset = 0.02f;
     const float ChinDrop = 0.04f;
     const float BangsForward = 0.03f;
+    // One side longer (creator «Lado más largo», «Flequillo de lado»): lean 1 makes the right side this much longer and the left this much shorter.
+    public const float SideLeanMax = 0.4f;
+    public const float BangsLeanMax = 0.4f;
+    const float SideLeanFullOffset = 0.04f;  // m from the head's middle where a side chain gets the whole lean
+    const float BangsLeanFullOffset = 0.05f; // wider, so the bangs grade across the forehead instead of jumping at the middle
 
     static readonly float[] UpperArmFractions = { 0f, 0.4f, 0.8f };
 
@@ -71,6 +76,7 @@ public sealed class HairSpring : MonoBehaviour
     {
         public Transform transform;
         public HairZone zone;
+        public float side; // m from the head's middle along the body's right at build time (+ = character's right)
     }
 
     struct JointData
@@ -152,15 +158,18 @@ public sealed class HairSpring : MonoBehaviour
     public HairZone ZoneOf(Transform root) =>
         root != null && rootZones != null && rootZones.TryGetValue(root, out var zone) ? zone : HairZone.Sides;
 
-    public void SetZoneScales(float bangs, float sides, float back, float locks)
+    // sideLean and bangsLean run -1..1: + makes the character's right side longer and the left shorter (sides and locks, or bangs).
+    public void SetZoneScales(float bangs, float sides, float back, float locks, float sideLean = 0f, float bangsLean = 0f)
     {
         if (chainRoots == null || joints == null) return;
 
+        var rootScales = new float[chainRoots.Length];
         for (int i = 0; i < chainRoots.Length; i++)
         {
+            rootScales[i] = ScaleForZone(chainRoots[i].zone, bangs, sides, back, locks) * LeanFactor(chainRoots[i], sideLean, bangsLean);
             var root = chainRoots[i].transform;
             if (root != null)
-                root.localScale = Vector3.one * ScaleForZone(chainRoots[i].zone, bangs, sides, back, locks);
+                root.localScale = Vector3.one * rootScales[i];
         }
 
         for (int i = 0; i < joints.Length; i++)
@@ -174,8 +183,7 @@ public sealed class HairSpring : MonoBehaviour
             }
             else
             {
-                float zoneScale = ScaleForZone(chainRoots[joint.rootIndex].zone, bangs, sides, back, locks);
-                joint.length = LeafTail * fitScale * zoneScale;
+                joint.length = LeafTail * fitScale * rootScales[joint.rootIndex];
             }
         }
 
@@ -423,7 +431,7 @@ public sealed class HairSpring : MonoBehaviour
                 var lastJoint = jointList[jointList.Count - 1];
                 Vector3 tipPos = lastJoint.transform.position + (lastJoint.transform.rotation * lastJoint.boneAxis) * lastJoint.length;
                 HairZone zone = ClassifyZone(root.position, tipPos, headPos, frameUp, frameForward);
-                rootList.Add(new ChainRootData { transform = root, zone = zone });
+                rootList.Add(new ChainRootData { transform = root, zone = zone, side = Vector3.Dot(root.position - headPos, frame.right) });
                 zoneMap[root] = zone;
             }
         }
@@ -449,6 +457,13 @@ public sealed class HairSpring : MonoBehaviour
 
         return HairZone.Sides;
     }
+
+    static float LeanFactor(ChainRootData root, float sideLean, float bangsLean) => root.zone switch
+    {
+        HairZone.Sides or HairZone.Locks => 1f + SideLeanMax * sideLean * Mathf.Clamp(root.side / SideLeanFullOffset, -1f, 1f),
+        HairZone.Bangs => 1f + BangsLeanMax * bangsLean * Mathf.Clamp(root.side / BangsLeanFullOffset, -1f, 1f),
+        _ => 1f,
+    };
 
     static float ScaleForZone(HairZone zone, float bangs, float sides, float back, float locks) => zone switch
     {
