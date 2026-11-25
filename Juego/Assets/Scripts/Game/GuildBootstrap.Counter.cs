@@ -73,7 +73,7 @@ public partial class GuildBootstrap
         player && AtCounter && Facing(GuildHall.Counter);
 
     bool CanEnterCounterMode() =>
-        !counterMode && !building && !NearGate()
+        !counterMode && BossRole && !building && !NearGate()
         && !AtBossChair && !AtMissionBoard && NearbyDisplayCase() < 0
         && NearbyShop() == null && NearbyOpenHouseDoor(out _) == null
         && inspectedNpc == null

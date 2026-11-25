@@ -6,6 +6,9 @@ Actualizado: 2026-11-19. Es el punto de partida para retomar en una conversació
 
 > **Lo que sigue (pedido del autor, 2026-11-19 a la tarde): interfaz jugable**, plan y orden en [borradores/interfaz_jugable.md](borradores/interfaz_jugable.md). Hechos a mano, sin probar en suite: botón dorado clickeable y «Partir» en el mapa del portón (`GuildBootstrap.Gate.cs`); cartel de casa por encima del cerco; figura completa hasta 80 m y silueta hasta 160 m (`AdventurerNpc.cs`, pruebas `PopulationTests` y `NightGalleryTests` ajustadas).
 
+## Modo Aventurero e «Invitar al grupo» (2026-11-25, sesión lateral, sin commit hasta probar)
+Interruptor «Jugar como: Aventurero (prueba)» en el menú de inicio; `GuildBootstrap.PlayerAdventurer.cs` (modo, doble del jugador, tablón «Tomar», invitar, recepcionista sin Jefe, salida preparada), `Core/GroupInvite.cs` y `Guild.ReviewWithoutBoss` / `EnsureAutoReceptionist` (`Guild.Day.cs`), `AdventurerNpc.PlayerAvatar`. Reglas y números en `DECISIONES.md` (fila «Modo Aventurero construido»). Pruebas escritas: EditMode `AdventurerModeTests`, PlayMode `AdventurerModeFlowTests`. Falta: encargos y paga del jugador, marcas en el suelo, probarlo a mano (ver el informe de la sesión para lo que se corrió).
+
 ## Selector de color libre (2026-11-25, chat «selector de color»)
 `Core/ColorCode.cs` (código `#RRGGBB` ↔ color, HSV ↔ RGB; prueba `ColorCodeTests` 5/5) y `Game/ColorPicker.cs` (IMGUI reusable: cuadro de tono y saturación, barra de brillo, código sincronizado, muestra, «Últimos usados» en `PlayerPrefs`). Primer uso: el color de pelo del creador (muestras como atajos y el selector abajo; `hair_color` ≥ `1 << 24` es un color libre, sin cambio de versión de guardado). Decisión del autor: se usa al fabricar (sastre, herrero) y en el creador, no en el inventario. Pendiente: la mesa del sastre con el selector para medias y ropa; pelo de dos colores con degradé. Sin probar a mano (arrastrar, escribir el código).
 

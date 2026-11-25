@@ -31,6 +31,17 @@ namespace AdventurersGuild.Core
         public readonly List<Adventurer> Left = new List<Adventurer>(); // adventurers who left the guild at dawn (low BossRelation)
     }
 
+    // Why the receptionist turned a request down when there is no Boss to hold it for.
+    public enum ReceptionReason { None, PartyTooSmall, BelowRank, TooDangerous }
+
+    public readonly struct NoBossVerdict
+    {
+        public readonly bool Approve;
+        public readonly ReceptionReason Reason;
+        public readonly Adventurer Below; // BelowRank: the member under the dungeon's tier
+        public NoBossVerdict(bool approve, ReceptionReason reason, Adventurer below) { Approve = approve; Reason = reason; Below = below; }
+    }
+
     // The receptionist's reading of a closed party request: whether she approves it and why.
     public readonly struct Verdict
     {
@@ -358,13 +369,41 @@ namespace AdventurersGuild.Core
         }
 
         // estimate: what she estimated for the dungeon (0 low, 1 average, 2 high), with the guild's precision (EstimateDifficulty).
-        public Verdict Review(IReadOnlyList<Adventurer> party, Mission m, int estimate)
+        public Verdict Review(IReadOnlyList<Adventurer> party, Mission m, int estimate) => Decide(Policy, party, m, estimate);
+
+        // ---- Adventurer mode: no Boss in the guild ---------------------------------------------------------------------
+        // The player is an ordinary adventurer (a viewer-like one, tagged with PlayerViewerId); nobody is at the counter, so the
+        // receptionist does all the Boss would do: approve, or turn the request down and say why ("go with someone else").
+        public const string PlayerViewerId = "jugador";
+        public Adventurer PlayerAdventurer => Adventurers.Find(a => a.ViewerId == PlayerViewerId);
+        public bool AdventurerMode => PlayerAdventurer != null;
+
+        // Her answer when nobody can hold the request for a Boss. "Only the Boss" has no Boss to defer to, so it reads as Cautious.
+        // requiredParty: the smallest group she accepts for this request (a dungeon with the player needs a full outing party).
+        public NoBossVerdict ReviewWithoutBoss(IReadOnlyList<Adventurer> party, Mission m, int estimate, int requiredParty = 1)
+        {
+            if (party.Count < Math.Max(m.MinParty, requiredParty)) return new NoBossVerdict(false, ReceptionReason.PartyTooSmall, null);
+            var policy = Policy == ReceptionPolicy.BossOnly ? ReceptionPolicy.Cautious : Policy;
+            var v = Decide(policy, party, m, estimate);
+            if (v.Approve) return new NoBossVerdict(true, ReceptionReason.None, null);
+            return new NoBossVerdict(false, v.Below != null ? ReceptionReason.BelowRank : ReceptionReason.TooDangerous, v.Below);
+        }
+
+        // The automatic receptionist: with no Boss to hire anyone, a free one of the lowest tier stands at a window whenever none does.
+        public bool EnsureAutoReceptionist(Random rng)
+        {
+            if (!AdventurerMode || receptionists.Count > 0) return false;
+            receptionists.Add(new ReceptionistShift(MinReceptionistTier, rng.Next(), ElapsedHours + ReceptionistShiftHours));
+            return true;
+        }
+
+        static Verdict Decide(ReceptionPolicy policy, IReadOnlyList<Adventurer> party, Mission m, int estimate)
         {
             bool high = estimate >= 2;
             Adventurer below = null;
             foreach (var a in party)
                 if (a.Rank < m.Rank) { below = a; break; }
-            bool approve = Policy switch
+            bool approve = policy switch
             {
                 ReceptionPolicy.Cautious => !high && below == null,
                 ReceptionPolicy.Trusting => !high || below == null,

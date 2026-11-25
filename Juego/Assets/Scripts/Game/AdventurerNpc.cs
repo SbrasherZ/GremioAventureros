@@ -12,8 +12,19 @@ public class AdventurerNpc : MonoBehaviour
     public enum State { Idle, ToCounter, Waiting, ToDoor, OnMission, Returning, ToHome, Home, Escorting, Chatting, Strolling, AskingPlot, Gathering, ToBoard }
     public State Current => state; // read-only, for the PlayMode tests
     public bool AtPlotSpot => state == State.AskingPlot && route.Count == 0 && transform.position == target;
-    public bool AtPartySquare => state == State.Waiting && partyWaitMode == PartyWaitMode.InSquare && route.Count == 0 && transform.position == target;
-    public bool AtCounterSpot => state == State.Waiting && partyWaitMode == PartyWaitMode.AtCounter && route.Count == 0 && transform.position == target;
+    // The player's own adventurer in adventurer mode: no body of its own, it stands where the player stands and the player walks
+    // the routes (the square, the queue); the guild's rules treat it like any other member of a group or a queue.
+    public bool PlayerAvatar { get; private set; }
+    public const float AvatarSquareArriveMetres = 3.5f; // within this of the square's centre counts as standing in the ring
+    public const float AvatarQueueArriveMetres = 1.3f;  // within this of its queue spot counts as standing in the line
+    bool NearAvatar(Vector3 p, float metres) => FlatDistance(transform.position, p) <= metres;
+
+    public bool AtPartySquare => state == State.Waiting
+        && (PlayerAvatar ? (partyWaitMode == PartyWaitMode.InSquare || partyWaitMode == PartyWaitMode.ToSquare) && NearAvatar(partySquareCenter, AvatarSquareArriveMetres)
+            : partyWaitMode == PartyWaitMode.InSquare && route.Count == 0 && transform.position == target);
+    public bool AtCounterSpot => state == State.Waiting
+        && (PlayerAvatar ? (partyWaitMode == PartyWaitMode.ToCounter || partyWaitMode == PartyWaitMode.AtCounter) && NearAvatar(CounterDestination, AvatarQueueArriveMetres)
+            : partyWaitMode == PartyWaitMode.AtCounter && route.Count == 0 && transform.position == target);
 
     public Vector3 CounterDestination
     {
@@ -722,7 +733,7 @@ public class AdventurerNpc : MonoBehaviour
 
     void UpdateDistance(bool force = false)
     {
-        if (!shown) return;
+        if (!shown || PlayerAvatar) return;
         if (!force && Time.unscaledTime < nextFarCheck) return;
         nextFarCheck = Time.unscaledTime + FarCheckInterval;
         if (!viewCam || !viewCam.isActiveAndEnabled)
@@ -756,9 +767,31 @@ public class AdventurerNpc : MonoBehaviour
             npcs[i].UpdateDistance(force: true);
     }
 
+    // Makes this NPC the player's stand-in: invisible, glued to the player, with its state only changed by the guild's rules.
+    public void MakeAvatar()
+    {
+        PlayerAvatar = true;
+        figure.Show(false);
+    }
+
+    void StepAvatar()
+    {
+        transform.position = guild.PlayerPosition;
+        InTown = false;
+        // Whatever the rules ask it to walk to (Rest, the board, home) is the player's own walking: it simply stands free.
+        if (state is not (State.Waiting or State.ToDoor or State.OnMission))
+        {
+            state = State.Idle;
+            partyWaitMode = PartyWaitMode.None;
+            route.Clear();
+            hasIdleWalk = false;
+        }
+    }
+
     void Update()
     {
         if (GuildBootstrap.Paused || (guild != null && (guild.MainMenuOpen || guild.CreatorOpen))) return;
+        if (PlayerAvatar) { StepAvatar(); return; }
         Step();
         UpdateDistance();
         figure.SetInParty(state == State.Escorting);

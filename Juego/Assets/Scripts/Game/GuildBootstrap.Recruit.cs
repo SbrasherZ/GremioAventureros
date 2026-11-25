@@ -272,11 +272,13 @@ public partial class GuildBootstrap
 
         bool reachedTarget = party.Count >= partyTarget;
         bool timedOutEarly = !partyRequiresFull && Time.time - partySince > FormingTime && party.Count >= partyMission.MinParty;
-        if (reachedTarget || timedOutEarly || Time.time - partySince > RecruitMaxSeconds)
+        float maxSeconds = recruiter.PlayerAvatar ? PlayerRecruitMaxSeconds : RecruitMaxSeconds;
+        if (reachedTarget || timedOutEarly || Time.time - partySince > maxSeconds)
         {
             FinishRecruitingToSquare(recruiter);
             return;
         }
+        if (recruiter.PlayerAvatar) return; // the player does the asking (InviteToGroup): nobody is sent chasing candidates
 
         if (chasingRecruit != null)
         {
@@ -385,7 +387,12 @@ public partial class GuildBootstrap
         : !partyMission.IsDungeon ? null
         : partyMission.Rank > recruiter.Data.Rank ? "mazmorraAlta" : "mazmorra";
 
-    string RecruitBusyReason(AdventurerNpc candidate)
+    string RecruitBusyReason(AdventurerNpc candidate, bool rankIsBusy = true) =>
+        BusyReasonFor(candidate, partyMission, party.Count > 0 && party.Count >= partyTarget, rankIsBusy);
+
+    // Why a candidate cannot go now (the codes RecruitBusyLine words), or null. full: the group is already complete;
+    // rankIsBusy: a candidate who cannot take the mission counts as busy (the NPC recruiter) rather than being left to the invite's own rank answer.
+    string BusyReasonFor(AdventurerNpc candidate, Mission mission, bool full, bool rankIsBusy)
     {
         if (GoesToBed(candidate) || candidate.Current is AdventurerNpc.State.ToHome or AdventurerNpc.State.Home)
             return "dormir";
@@ -396,13 +403,13 @@ public partial class GuildBootstrap
             return "grupo";
         if (candidate.Current is AdventurerNpc.State.Returning or AdventurerNpc.State.ToDoor)
             return "vuelve";
-        if (party.Count >= partyTarget)
+        if (full)
             return "lleno";
         bool freeState = candidate.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting
                 or AdventurerNpc.State.Gathering or AdventurerNpc.State.Strolling
             || (candidate.Current is AdventurerNpc.State.ToCounter or AdventurerNpc.State.ToBoard && !candidate.IsViewer)
             || counterQueue.Contains(candidate);
-        if (!freeState || !guild.CanAccept(candidate.Data, partyMission))
+        if (!freeState || (rankIsBusy && !guild.CanAccept(candidate.Data, mission)))
             return "grupo";
         return null;
     }
@@ -454,7 +461,7 @@ public partial class GuildBootstrap
     {
         chasingRecruit = null;
         recruitChaseDeadline = 0f;
-        if (party.Count < partyMission.MinParty)
+        if (party.Count < partyMission.MinParty || (recruiter.PlayerAvatar && party.Count < PlayerPartySize))
         {
             DisbandFormingParty(partyMission.IsAscension
                 ? "no llegó nadie más para el ascenso"

@@ -259,13 +259,15 @@ public partial class GuildBootstrap
         for (int i = 0; i < counterRequests.Count; i++)
         {
             var r = counterRequests[i];
-            if (r.Kind != CounterRequestKind.Plot && r.State == CounterRequestState.Queued && r.Party.Count > 0 && r != claimedByBoss && r.QueueWindow == windowIndex)
+            if (r.Kind != CounterRequestKind.Plot && r.State == CounterRequestState.Queued && r.Party.Count > 0 && r != claimedByBoss && r.QueueWindow == windowIndex
+                && (!r.Party[0].PlayerAvatar || r.Party[0].AtCounterSpot))
                 return r;
         }
         for (int i = 0; i < counterRequests.Count; i++)
         {
             var r = counterRequests[i];
-            if (r.Kind != CounterRequestKind.Plot && r.State == CounterRequestState.Queued && r.Party.Count > 0 && r != claimedByBoss)
+            if (r.Kind != CounterRequestKind.Plot && r.State == CounterRequestState.Queued && r.Party.Count > 0 && r != claimedByBoss
+                && (!r.Party[0].PlayerAvatar || r.Party[0].AtCounterSpot))
                 return r;
         }
         return null;
@@ -365,6 +367,7 @@ public partial class GuildBootstrap
 
     void TickReceptionist()
     {
+        if (guild.EnsureAutoReceptionist(rng)) Log("La recepcionista automática abre una ventanilla");
         SyncReceptionistWindows();
         int activeCount = Mathf.Min(ActiveWindowCount(), MaxReceptionistSlots);
         if (activeCount <= 0) return;
@@ -462,6 +465,7 @@ public partial class GuildBootstrap
 
     void ReceptionKeys(Keyboard keyboard)
     {
+        if (AdventurerMode) return; // policy and hiring are the Boss's; the automatic receptionist needs neither
         if (keyboard.hKey.wasPressedThisFrame)
         {
             guild.Policy = (ReceptionPolicy)(((int)guild.Policy + 1) % PolicyNames.Length);
@@ -554,6 +558,7 @@ public partial class GuildBootstrap
     void Review(CounterRequest req, int windowIndex)
     {
         if (req == null || req.Party.Count == 0 || req.Mission == null) return;
+        if (AdventurerMode) { ReviewWithoutBoss(req, windowIndex); return; } // nobody to hold it for
         req.WindowIndex = -1;
         req.ProcessTimer = 0f;
         req.ProcessTotal = 0f;

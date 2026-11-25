@@ -111,6 +111,7 @@ public partial class GuildBootstrap : MonoBehaviour
     // Picks HeldForBoss first, then the oldest Queued request not being processed by a receptionist.
     CounterRequest PickBossMissionRequest()
     {
+        if (AdventurerMode) return null; // no Boss: the receptionist answers everything
         CounterRequest fallback = null;
         for (int i = 0; i < counterRequests.Count; i++)
         {
@@ -430,6 +431,7 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         var routine = npc.AddComponent<AdventurerNpc>();
         routine.Init(this, adventurer);
+        AttachAvatarIfPlayer(routine);
         return routine;
     }
 
@@ -502,6 +504,8 @@ public partial class GuildBootstrap : MonoBehaviour
         CloseShopMenu();
         CloseContractsMenu();
         selectedBossAdventurer = null;
+        playerAvatar = null;
+        inviteMission = null;
         bossRequest = null;
         counterRequests.Clear();
         counterQueue.Clear();
@@ -653,12 +657,14 @@ public partial class GuildBootstrap : MonoBehaviour
 
         UpdateDisplayStand();
         PlayerViewKeys(keyboard);
+        if (keyboard.rKey.wasPressedThisFrame && !building) TryInviteLookedAt();
         if (keyboard.lKey.wasPressedThisFrame) { showReports = !showReports; showWall = showTown = false; }
         if (keyboard.mKey.wasPressedThisFrame) { showWall = !showWall; showReports = showTown = false; }
         TownKeys(keyboard);
-        if (keyboard.bKey.wasPressedThisFrame) SetBuildMode(!building);
+        if (keyboard.bKey.wasPressedThisFrame && BossRole) SetBuildMode(!building);
         if (building) Build(keyboard, mouse);
-        if (AtCounter) Serve(keyboard); // also in build mode: its keys (1-4, R, click, B) do not overlap E/Q/C
+        if (AtCounter && BossRole) Serve(keyboard); // also in build mode: its keys (1-4, R, click, B) do not overlap E/Q/C
+        else if (AtCounter && keyboard.cKey.wasPressedThisFrame && guild.SaleValue > 0) SellResourcesToCrown();
         UpdateNpcSheet(keyboard);
     }
 
@@ -673,7 +679,7 @@ public partial class GuildBootstrap : MonoBehaviour
         Vector3 look = cam.forward;
         foreach (var npc in FindObjectsByType<AdventurerNpc>())
         {
-            if (!npc || !npc.Visible || npc.Data == null) continue;
+            if (!npc || !npc.Visible || npc.Data == null || npc.PlayerAvatar) continue;
             float dist = Vector3.Distance(bossPos, npc.transform.position);
             if (dist > bestDist) continue;
             Vector3 toNpc = npc.transform.position + Vector3.up * 0.4f - camPos;
@@ -752,6 +758,7 @@ public partial class GuildBootstrap : MonoBehaviour
     void Approve(CounterRequest req, bool byBoss)
     {
         if (!CanApproveRequest(req)) return;
+        if (req.Party.Exists(n => n && n.PlayerAvatar)) { PreparePlayerOuting(req); return; }
         bool wasPrimary = req == BossMissionRequest;
         var mission = req.Mission;
         var departing = new List<AdventurerNpc>(req.Party);
@@ -1275,6 +1282,11 @@ public partial class GuildBootstrap : MonoBehaviour
     void PartyLostPatience(CounterRequest req)
     {
         if (req == null || req.Party.Count == 0) return;
+        if (req.Party[0].PlayerAvatar)
+        {
+            DisbandParty(req, "te fuiste de la fila"); // nobody ignored the player: there is no Boss to hold a grudge against
+            return;
+        }
         var members = new List<AdventurerNpc>(req.Party);
         ShowBubble(members[0], "¡Nos ignoró!");
         foreach (var npc in members) npc.Data.Grudges++;
@@ -2367,7 +2379,9 @@ public partial class GuildBootstrap : MonoBehaviour
         GUILayout.BeginArea(new Rect(0, TopHudMargin, Screen.width, TopHudAreaHeight));
         GUILayout.BeginHorizontal();
         GUILayout.FlexibleSpace();
-        string firstLine = $"{CalendarLine()} · Caja del gremio {Currency.Format(guild.Copper)}";
+        string firstLine = AdventurerMode
+            ? $"{CalendarLine()} · Tus monedas {Currency.Format(guild.PlayerAdventurer.Copper)}"
+            : $"{CalendarLine()} · Caja del gremio {Currency.Format(guild.Copper)}";
         // Fixed width: the flexible spaces that centre each line would otherwise stretch the box across the screen.
         float hudWidth = Mathf.Min(Screen.width - 20f, UiTheme.WindowText.CalcSize(new GUIContent(firstLine)).x * 1.15f + UiTheme.Window.padding.horizontal + 8f);
         GUILayout.BeginVertical(UiTheme.Window, GUILayout.Width(hudWidth));
@@ -2387,7 +2401,13 @@ public partial class GuildBootstrap : MonoBehaviour
             DrawCenteredHudLine($"Grupo en formación ({party.Count}/{partyTarget})");
             GUI.contentColor = Color.white;
         }
-        if (PreparedOuting != null)
+        if (AdventurerMode && PlayerHint() is string hint)
+        {
+            GUI.contentColor = UiTheme.WarningColor;
+            DrawCenteredHudLine(hint);
+            GUI.contentColor = Color.white;
+        }
+        else if (PreparedOuting != null)
         {
             GUI.contentColor = UiTheme.WarningColor;
             DrawCenteredHudLine($"Misión lista: {PreparedOuting.Mission.Name} · salí por el portón");
@@ -2494,6 +2514,7 @@ public partial class GuildBootstrap : MonoBehaviour
         {
             title = target.Data.Name;
             rows.Add(("E", "Ver estado"));
+            rows.Add(("R", "Invitar al grupo"));
             rows.Add((null, "Hablar"));
             rows.Add((null, "Invitar a un trago"));
             return true;

@@ -10,7 +10,7 @@ public partial class GuildBootstrap
     const float MainMenuLeftMargin = 72f;
     const float MainMenuTopMargin = 80f;
     const float MainMenuColumnWidth = 340f;
-    const float MainMenuColumnHeight = 360f;
+    const float MainMenuColumnHeight = 420f;
     const float MainMenuButtonHeight = 44f;
     const float MainMenuButtonGap = 6f;
     const float MainMenuSubTopGap = 28f;
@@ -201,6 +201,10 @@ public partial class GuildBootstrap
             else
                 OpenCreator(fromPause: false);
         }
+
+        GUILayout.Space(gap);
+        if (GUILayout.Button(NewGameAsAdventurer ? "Jugar como: Aventurero (prueba)" : "Jugar como: Jefe del gremio", UiTheme.Button, GUILayout.Height(btnH)))
+            NewGameAsAdventurer = !NewGameAsAdventurer; // read when the new character is confirmed
 
         GUILayout.Space(gap);
         if (GUILayout.Button("Tutorial", UiTheme.Button, GUILayout.Height(btnH)))

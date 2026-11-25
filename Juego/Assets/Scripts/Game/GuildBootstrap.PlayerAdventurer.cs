@@ -1,0 +1,286 @@
+using System.Collections.Generic;
+using System.Linq;
+using AdventurersGuild.Core;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using Order = AdventurerNpc.Order;
+using State = AdventurerNpc.State;
+
+// Adventurer mode: the player is an ordinary rank F adventurer instead of the Boss (a test switch on the start menu, and the
+// alpha's way to play without a Boss). There is no chair, counter mode or management: the player takes a dungeon paper from the
+// board, forms a group by inviting guild NPCs (E on one, R), walks to the square and then the queue, and the receptionist, who
+// does all the Boss would, answers. The player's adventurer is a stand-in NPC (AdventurerNpc.PlayerAvatar) that the queue,
+// the party and the counter rules treat like anyone else's; its stand-in has no body, it is wherever the player is.
+public partial class GuildBootstrap
+{
+    public const int PlayerPartySize = OutingTuning.PartySize + 1;   // the player and the arena's companions
+    const float PlayerRecruitMaxSeconds = 240f;                       // a person walks and talks slower than the NPC recruiter (RecruitMaxSeconds)
+    const float InviteHoldSeconds = 45f;                              // an NPC who said yes to the Boss waits this long for the rest
+    const float InviteBubbleSeconds = 4f;
+    const float PlayerFloorY = 1f;
+
+    public static bool NewGameAsAdventurer; // the start menu's switch; the next character created starts a game as an adventurer
+
+    AdventurerNpc playerAvatar;
+    Mission inviteMission; // the Boss's pick when inviting by E without opening the outing panel (O)
+
+    public bool AdventurerMode => guild != null && guild.AdventurerMode;
+    public Vector3 PlayerPosition => player ? player.transform.position : new Vector3(0f, PlayerFloorY, 0f);
+    public AdventurerNpc PlayerAvatarNpc => playerAvatar;
+    bool BossRole => !AdventurerMode;
+
+    // Test hooks.
+    public void StartAdventurerGameForTest(string name)
+    {
+        NewGame();
+        BecomeAdventurer(new CharacterLook { Name = name, Values = new Dictionary<string, int>() });
+        skipNextSimFrame = true;
+    }
+    public bool TakeContractForTest(Mission m) { string why = PlayerCannotTake(m); if (why == null) TakeContract(m); return why == null; }
+    public Vector3 PartySquareForTest => partySquareCenter;
+    public string PartyStageForTest => partyStage.ToString();
+    public int FormingPartyCountForTest => party.Count;
+    public int PlayerPartySizeForTest => PlayerPartySize;
+    public List<Adventurer> FormingPartyForTest => party.ConvertAll(n => n.Data);
+
+    // ---- Starting and loading ----------------------------------------------------------------------------------------
+
+    // Right after NewGame: the character from the creator becomes the guild's newest adventurer (it takes a place a guild NPC leaves).
+    void BecomeAdventurer(CharacterLook look)
+    {
+        if (guild.Adventurers.Count >= guild.Capacity)
+        {
+            var leaving = Replaceable();
+            if (leaving != null) Retire(leaving, look.Name);
+        }
+        var me = new Adventurer(look.Name)
+        {
+            Gender = look.Female ? Gender.Female : Gender.Male,
+            Class = AdventurerClass.Warrior,
+            ViewerId = Guild.PlayerViewerId,
+            Traits = guild.RollTraits(rng.Next()),
+        };
+        Guild.GiveStarterKit(me, rng);
+        guild.Adventurers.Add(me);
+        Spawn(me);
+        Log($"{me.Name} llega al gremio como aventurero de rango F", actor: me);
+    }
+
+    // Called by Spawn for every adventurer, loaded or new: the player's own one becomes the stand-in.
+    void AttachAvatarIfPlayer(AdventurerNpc npc)
+    {
+        if (npc.Data.ViewerId != Guild.PlayerViewerId) return;
+        npc.MakeAvatar();
+        npc.transform.position = PlayerPosition;
+        playerAvatar = npc;
+    }
+
+    // ---- The receptionist without a Boss -----------------------------------------------------------------------------
+
+    static string NoBossLine(NoBossVerdict v, Mission m, int required) => v.Reason switch
+    {
+        ReceptionReason.PartyTooSmall => $"Para «{m.Name}» hacen falta {System.Math.Max(m.MinParty, required)}. Andá a buscar compañeros.",
+        ReceptionReason.BelowRank => $"{v.Below?.Name ?? "Alguien"} no tiene el rango para «{m.Name}». Andá con alguien más.",
+        _ => "Eso se ve demasiado peligroso para ustedes. Andá con alguien más o elegí otro contrato.",
+    };
+
+    // The request finished processing and nobody is at the counter: she approves it under her policy or turns it down and says why.
+    void ReviewWithoutBoss(CounterRequest req, int windowIndex)
+    {
+        if (req == null || req.Party.Count == 0 || req.Mission == null) return;
+        req.WindowIndex = -1;
+        req.ProcessTimer = req.ProcessTotal = 0f;
+        req.BubbleStep = 0;
+        var fig = windowIndex >= 0 && windowIndex < receptionists.Length ? receptionists[windowIndex] : null;
+        if (fig) fig.Gesture();
+        bool withPlayer = req.Party.Exists(n => n && n.PlayerAvatar);
+        int required = withPlayer ? PlayerPartySize : 1;
+        var verdict = guild.ReviewWithoutBoss(req.Party.ConvertAll(n => n.Data), req.Mission, req.Estimate, required);
+        if (verdict.Approve)
+        {
+            Log($"Recepcionista ({PolicyNames[(int)guild.Policy]}): aprueba el grupo de {req.Party.Count} a {req.Mission.Name}");
+            Approve(req, false);
+            return;
+        }
+        string line = NoBossLine(verdict, req.Mission, required);
+        ShowReceptionistBubble(windowIndex, line);
+        Log($"Recepcionista: rechaza el grupo de {req.Party.Count} a {req.Mission.Name} — {line}");
+        if (withPlayer) ShowFloatingNote(line);
+        DisbandParty(req, line);
+    }
+
+    // ---- The board: the player takes a paper ------------------------------------------------------------------------
+
+    Mission contractTaken; // set by the board's "Tomar" button, handled once the window is drawn
+
+    string PlayerCannotTake(Mission m)
+    {
+        var me = playerAvatar;
+        if (!me) return "No encuentro tu ficha de aventurero";
+        if (m == null) return "Ese contrato ya no está";
+        if (!m.IsDungeon || m.IsAscension) return "Por ahora los aventureros solo toman mazmorras";
+        if (party.Count > 0) return party[0] == me ? "Ya estás armando un grupo" : "Se está armando otro grupo: esperá a que cierre";
+        if (counterRequests.Exists(r => r.Party.Contains(me))) return "Tu pedido ya está en el mostrador";
+        if (PreparedOuting != null || Outing.Current != null) return "Ya tenés una salida preparada";
+        if (!guild.CanAccept(me.Data, m)) return "Tu rango no alcanza para ese contrato";
+        if (!guild.Available(m) || !IsMissionTimeOpen(m)) return "Ese contrato no está disponible ahora";
+        return null;
+    }
+
+    void TakeContract(Mission m)
+    {
+        string why = PlayerCannotTake(m);
+        if (why != null) { ShowFloatingNote(why); return; }
+        var me = playerAvatar;
+        var (bread, water, spent) = guild.BuyProvisions(me.Data);
+        if (bread > 0 || water > 0) Log($"{me.Data.Name} {ProvisionsText(bread, water, spent)}", LogTab.Needs, me.Data);
+        ReserveMission(m);
+        JoinParty(me, m, PlayerPartySize);
+        partyRequiresFull = true;
+        ShowFloatingNote($"Tomaste «{m.Name}». Invitá a {PlayerPartySize - 1} aventureros con R (mirándolos), después andá a la plaza");
+    }
+
+    // The stage the player is in, as a hint for the HUD; null when there is nothing to do.
+    string PlayerHint()
+    {
+        var me = playerAvatar;
+        if (!me) return null;
+        if (PreparedOuting != null && PreparedOuting.Party != null) return $"Misión lista: {PreparedOuting.Mission.Name} · salí por el portón";
+        if (party.Count > 0 && party[0] == me)
+        {
+            float to = (partySquareCenter - PlayerPosition).magnitude;
+            return partyStage switch
+            {
+                PartyFormStage.Recruiting => $"Tu grupo ({party.Count}/{partyTarget}) para «{partyMission.Name}»: invitá con R a quien mires",
+                PartyFormStage.WalkingToSquare => $"Reuní al grupo en la plaza ({to:0} m)",
+                PartyFormStage.WalkingToCounter or PartyFormStage.AtCounter => "Hacé la fila del mostrador",
+                _ => null,
+            };
+        }
+        var req = counterRequests.Find(r => r.Party.Contains(me));
+        if (req != null)
+            return req.State == CounterRequestState.Processing ? "La recepcionista está viendo tu pedido…"
+                : me.AtCounterSpot ? $"En la fila del mostrador · te vas en {PatienceLeft(req):0} s"
+                : $"Volvé a tu puesto de la fila ({Vector3.Distance(PlayerPosition, me.CounterDestination):0} m)";
+        return null;
+    }
+
+    // ---- Talking to an NPC: invite to the group ----------------------------------------------------------------------
+
+    static string InviteRefusalLine(InviteAnswer a) => a.Refusal switch
+    {
+        InviteRefusal.Busy => RecruitBusyLine(a.BusyReason),
+        InviteRefusal.Rank => "Todavía no tengo el rango para eso.",
+        InviteRefusal.Friction => RecruitFrictionLine,
+        InviteRefusal.Disliked => "Contigo no voy, Jefe.",
+        InviteRefusal.Hungry => "Tengo hambre: primero como algo.",
+        InviteRefusal.Redundant => "Ya hay otros de lo mío en el grupo, llevá a alguien distinto.",
+        InviteRefusal.Full => "El grupo ya está completo, ¿no?",
+        _ => RecruitAcceptLine,
+    };
+
+    static string InviteAcceptLine(bool completes) => completes ? "¡Justo lo que le faltaba al grupo! Voy." : RecruitAcceptLine;
+
+    void TryInviteLookedAt()
+    {
+        if (building || inspectedNpc != null) return;
+        var npc = LookedAtNpc();
+        if (npc) InviteToGroup(npc);
+    }
+
+    // E-to-talk, "Invitar al grupo": the Boss builds the arena party (the same two the O panel picks); the player's adventurer
+    // builds the group of the paper it took. Who says yes is GroupInviteRules; once in, the group's own rules take over.
+    public void InviteToGroup(AdventurerNpc npc)
+    {
+        if (!npc || npc.Data == null || npc.PlayerAvatar || guild == null) return;
+        if (npc.IsViewer) { ShowFloatingNote($"{npc.Data.Name} es el aventurero de un espectador"); return; }
+        if (AdventurerMode) InvitePlayerGroup(npc);
+        else InviteBossGroup(npc);
+    }
+
+    void InvitePlayerGroup(AdventurerNpc npc)
+    {
+        var me = playerAvatar;
+        if (!me || party.Count == 0 || party[0] != me)
+        {
+            ShowFloatingNote("Primero tomá una mazmorra del tablón para armar tu grupo");
+            return;
+        }
+        if (partyStage != PartyFormStage.Recruiting) { ShowFloatingNote("Tu grupo ya salió a la plaza"); return; }
+        if (party.Contains(npc)) return;
+        var ctx = new InviteContext
+        {
+            Candidate = npc.Data, Inviter = me.Data, Party = party.ConvertAll(n => n.Data), PartyTarget = partyTarget,
+            BusyReason = RecruitBusyReason(npc, rankIsBusy: false),
+            CanAccept = guild.CanAccept(npc.Data, partyMission),
+            WorstAffinity = WorstPartyAffinity(npc.Data),
+        };
+        var answer = GroupInviteRules.Decide(ctx, rng);
+        ShowBubble(npc, answer.Accept ? InviteAcceptLine(GroupInviteRules.Completes(ctx)) : InviteRefusalLine(answer), InviteBubbleSeconds);
+        Log(answer.Accept ? $"{npc.Data.Name} acepta unirse a tu grupo" : $"{npc.Data.Name} rechaza tu invitación ({answer.Refusal})", actor: npc.Data);
+        if (!answer.Accept) return;
+        counterQueue.Remove(npc);
+        npc.Pending = Order.None;
+        npc.PendingRequestMessage = null;
+        JoinParty(npc, partyMission);
+    }
+
+    void InviteBossGroup(AdventurerNpc npc)
+    {
+        var mission = PreparedOuting?.Mission ?? outingMission ?? inviteMission ?? AvailableOutingMissions().FirstOrDefault();
+        if (mission == null) { ShowFloatingNote("No hay mazmorras disponibles en el tablón para armar un grupo"); return; }
+        outingPicked.RemoveAll(n => !n || n.Current is not (State.Idle or State.Chatting));
+        if (outingPicked.Contains(npc)) return;
+        if (outingPicked.Count >= OutingTuning.PartySize) { ShowFloatingNote("Tu grupo ya está completo: salí por el portón"); return; }
+        var block = OutingRules.BlockReason(npc.Data, mission, guild);
+        if (block == OutingBlock.Viewer || block == OutingBlock.UnskilledClass)
+        {
+            ShowFloatingNote($"{npc.Data.Name} no puede acompañarte ({OutingBlockText(block)})");
+            return;
+        }
+        var ctx = new InviteContext
+        {
+            Candidate = npc.Data, Inviter = null, Party = outingPicked.ConvertAll(n => n.Data), PartyTarget = OutingTuning.PartySize,
+            BusyReason = BusyReasonFor(npc, mission, full: false, rankIsBusy: false),
+            CanAccept = block == OutingBlock.None,
+            WorstAffinity = outingPicked.Count == 0 ? Guild.MaxAffinity : outingPicked.Min(n => guild.Affinity(npc.Data, n.Data)),
+            BossRelation = npc.Data.BossRelation,
+        };
+        var answer = GroupInviteRules.Decide(ctx, rng);
+        ShowBubble(npc, answer.Accept ? InviteAcceptLine(GroupInviteRules.Completes(ctx)) : InviteRefusalLine(answer), InviteBubbleSeconds);
+        Log(answer.Accept ? $"{npc.Data.Name} acepta acompañar al Jefe a «{mission.Name}»" : $"{npc.Data.Name} rechaza la invitación del Jefe ({answer.Refusal})", actor: npc.Data);
+        if (!answer.Accept) return;
+        inviteMission = outingMission = mission;
+        outingPicked.Add(npc);
+        npc.HoldFor(InviteHoldSeconds);
+        if (outingPicked.Count == OutingTuning.PartySize) ConfirmOuting();
+        else ShowFloatingNote($"{npc.Data.Name} se suma ({outingPicked.Count}/{OutingTuning.PartySize}) para «{mission.Name}»");
+    }
+
+    // ---- The approved request: the player goes out with the group ---------------------------------------------------
+
+    // The receptionist approved a group with the player in it: the others become the arena escorts, as when the Boss prepares an
+    // outing, and the player walks them to the gate.
+    void PreparePlayerOuting(CounterRequest req)
+    {
+        var mission = req.Mission;
+        var companions = req.Party.FindAll(n => n && !n.PlayerAvatar && n.Data != null);
+        counterRequests.Remove(req);
+        RefreshCounterPatienceCaps();
+        SyncActivePartySquareCenter();
+        SyncCounterQueuePositions();
+        if (companions.Count != OutingTuning.PartySize)
+        {
+            DisbandParty(req, "no eran los compañeros que pedía la salida");
+            return;
+        }
+        if (guild.IsBloodMoon) guild.EmpowerForBloodMoon(mission);
+        PreparedOuting = new Outing(mission, new[] { companions[0].Data, companions[1].Data }, rng.Next())
+        {
+            Rain = Mathf.Clamp01((float)guild.RainStrength),
+            Storm = guild.Weather == Weather.Storm,
+        };
+        for (int i = 0; i < companions.Count; i++) companions[i].StartEscort(i);
+        ShowFloatingNote($"Aprobado: «{mission.Name}» · salí por el portón con {companions[0].Data.Name} y {companions[1].Data.Name}");
+    }
+}

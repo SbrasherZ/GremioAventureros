@@ -40,7 +40,7 @@ public partial class GuildBootstrap
     {
         get
         {
-            if (!player || GuildHall.BossChairSpot == Vector3.zero) return false;
+            if (!player || AdventurerMode || GuildHall.BossChairSpot == Vector3.zero) return false; // the chair is the Boss's
             Vector3 p = player.transform.position, c = GuildHall.BossChairSpot;
             float dx = p.x - c.x, dz = p.z - c.z;
             return dx * dx + dz * dz <= BossChairReach * BossChairReach;

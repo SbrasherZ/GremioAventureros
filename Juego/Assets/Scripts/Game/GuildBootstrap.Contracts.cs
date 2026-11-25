@@ -188,7 +188,8 @@ public partial class GuildBootstrap
 
         GUILayout.Space(Mathf.Round(4f * s));
         int tearCost = Mathf.Abs(Guild.TornContractReputation);
-        GUILayout.Label($"Romper un papel cuesta {tearCost} de reputación", contractsHintStyle);
+        GUILayout.Label(AdventurerMode ? "Tomar un papel de mazmorra: después armá tu grupo y hacé la fila del mostrador"
+            : $"Romper un papel cuesta {tearCost} de reputación", contractsHintStyle);
         GUILayout.Space(Mathf.Round(6f * s));
         GUILayout.BeginHorizontal();
         DrawNoteCloseKeyHint();
@@ -199,6 +200,13 @@ public partial class GuildBootstrap
         GUILayout.EndArea();
 
         if (toTear != null) TearContractFromBoard(toTear);
+        if (contractTaken != null)
+        {
+            var taken = contractTaken;
+            contractTaken = null;
+            CloseContractsMenu();
+            TakeContract(taken);
+        }
     }
 
     bool DrawContractRow(ContractRow row, Mission mission, float s)
@@ -223,11 +231,21 @@ public partial class GuildBootstrap
         UiTheme.FitLabel(ContractKindLabel(row.Kind), contractsRowStyle, kindW, tearH);
         UiTheme.FitLabel(Currency.Format(row.Reward), contractsRowStyle, rewardW, tearH);
         UiTheme.FitLabel(timing, contractsRowStyle, timingW, tearH);
-        bool canTear = mission != null && !mission.IsAscension;
         bool prevEnabled = GUI.enabled;
-        GUI.enabled = canTear;
-        if (UiTheme.FitButton("Romper", UiTheme.NoteButton, tearW, tearH) && canTear)
-            tear = true;
+        if (AdventurerMode) // the player does not tear papers: takes one
+        {
+            bool canTake = mission != null && PlayerCannotTake(mission) == null;
+            GUI.enabled = canTake;
+            if (UiTheme.FitButton("Tomar", UiTheme.NoteButton, tearW, tearH) && canTake)
+                contractTaken = mission;
+        }
+        else
+        {
+            bool canTear = mission != null && !mission.IsAscension;
+            GUI.enabled = canTear;
+            if (UiTheme.FitButton("Romper", UiTheme.NoteButton, tearW, tearH) && canTear)
+                tear = true;
+        }
         GUI.enabled = prevEnabled;
         GUILayout.EndHorizontal();
         return tear;

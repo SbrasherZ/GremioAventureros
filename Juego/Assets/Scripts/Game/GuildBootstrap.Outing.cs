@@ -46,7 +46,7 @@ public partial class GuildBootstrap
 
     bool OutingPanelOpen(Keyboard keyboard)
     {
-        if (keyboard.oKey.wasPressedThisFrame)
+        if (keyboard.oKey.wasPressedThisFrame && BossRole)
         {
             if (showOuting) CloseOutingPanel();
             else OpenOutingPanel();
