@@ -183,3 +183,7 @@ Con Palabra Breve al máximo, el Círculo de Alivio baja de 2,5 s a unos 1,75 s:
 6. ¿El Ladrón con sigilo en la cueva aprovecha la percepción de `Senses.cs`? ¿Le damos prioridad?
 7. ¿Se exige el nivel de desbloqueo ya, o queda para después?
 8. ¿Se pone al día `HABILIDADES.md` (§2.5, §2.6) con lo que ya manda en el código?
+
+## 7. Idea del autor: «Barrera Mágica» para el Hechicero (2026-11-25, sin diseñar)
+
+El Hechicero no tiene ningún hechizo defensivo. El autor propone uno llamado **Barrera Mágica**. Falta diseñarlo con su ejemplo corto y el sí del autor. Cuidar que no se pise con la mecánica «Barrera» de la clase oculta de `clases_ocultas.md` (bloqueo sostenido con el foco que solo detiene magia).

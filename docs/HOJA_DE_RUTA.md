@@ -106,6 +106,7 @@ Diseño que todavía no existe o está solo esbozado. Conviene cerrarlo antes de
 | Castigo por muerte del jugador | propuesta | alfa |
 | Qué comparte exactamente el linaje | esbozado; razón de mundo en [MUNDO.md](MUNDO.md) | alfa de prueba |
 | Cupo para visitantes de otros gremios | abierto | alfa de prueba |
-| Si el NPC de un viewer persiste y pasa a ser suyo al comprar | abierto | alfa |
+| Si el NPC de un viewer persiste y pasa a ser suyo al comprar | decidido el 2026-11-24: persiste y pasa a ser suyo, con opción de rehacer la apariencia | alfa |
 | Arte: comprar, contratar o generar por código | abierto | alfa |
 | Dónde vender y precio final | recomendación en investigación | lanzamiento |
+| Publicidad: tráiler, capturas lindas, posts en Reddit y redes, página de tienda | pendiente (anotado el 2026-11-24). Herramienta a probar: **Claude Design** (piezas visuales, capturas con texto, material de tienda); usarlo en un chat propio cuando empiece la etapa. Ideas ya anotadas: tráiler de 30 s con el bucle y video de stream real ([borradores/direccion_arte_venta.md](borradores/direccion_arte_venta.md), [investigacion/panel_consumidores_2026-11-24.md](investigacion/panel_consumidores_2026-11-24.md)); caso real de un dev solo sin gastar en publicidad en [investigacion/caso_dragonscape_2026-11-24.md](investigacion/caso_dragonscape_2026-11-24.md) | alfa de prueba |

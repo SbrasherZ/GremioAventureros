@@ -266,7 +266,9 @@ La ropa de trabajo **ocupa las mismas ranuras que la armadura** y defiende poco;
 
 ## Fuentes
 
-Referencias del autor: `docs/investigacion/referencias_armaduras/` (pesada_1 a 5, femenina_6, 7, 9 y 10, grupo_8, busqueda_11, elfa_12 a 16).
+Referencias del autor: `docs/investigacion/referencias_armaduras/` (pesada_1 a 5, femenina_6, 7, 9 y 10, grupo_8, busqueda_11, elfa_12 a 16, femenina_17 a 30, pesada_31).
+
+- **pesada_31** (2026-11-23, el autor: "me encantaría esas variantes de armadura y casco cerrado"): dos caballeros de acero liso sobre ropa negra con capucha. Yelmo cerrado de cimera alta con visera de rejilla (agujeros cuadrados) y ranura de vista; peto liso con arista central; hombreras grandes de una pieza. Variante izquierda: escarcelas largas hasta la canilla sobre tela negra larga, cinturón doble de cuero con bolsa y botas de cuero. Variante derecha: escarcelas de lámina hasta la rodilla, grebas y rodilleras de placa redondas, capa negra larga. Pendiente de proponer como variante del kit pesado.
 
 Internet (consultado el 2026-11-21, sin descargar nada):
 - Armadura gótica y estrías: [Gothic plate armour (Wikipedia)](https://en.wikipedia.org/wiki/Gothic_plate_armour), [Maximilian armour (Wikipedia)](https://en.wikipedia.org/wiki/Maximilian_armour), [Fashion in European Armor 1500–1600 (Met)](https://www.metmuseum.org/it/essays/fashion-in-european-armor-1500-1600), [Arms and Armor in Medieval Europe (Met)](https://www.metmuseum.org/toah/hd/arms/hd_arms.htm).
