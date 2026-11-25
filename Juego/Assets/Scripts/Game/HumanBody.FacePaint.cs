@@ -16,6 +16,7 @@ public sealed partial class HumanBody
     public const string BrowStyleLookId = "brow_style";
     public const string BrowThicknessLookId = "brow_thickness";
     public const string BrowColorLookId = "brow_color";
+    public const string BeardStyleLookId = "beard_style";
 
     // Female (humano_f) mesh-space face landmarks in metres (+x right, +y forward, z down).
     const float FemaleEyeX = 0.045f;
@@ -67,6 +68,7 @@ public sealed partial class HumanBody
     const int BrowStyleThick = 3;
     const int BrowStyleShort = 4;
     const int BrowThicknessNeutral = 50;
+    const int BeardStyleMax = 6; // 0 none, 1 Sombra, 2 Perilla, 3 Bigote, 4 Candado, 5 Corta, 6 Larga
 
     static readonly int FaceEyeId = Shader.PropertyToID("_FaceEye");
     static readonly int FaceMouthId = Shader.PropertyToID("_FaceMouth");
@@ -78,6 +80,8 @@ public sealed partial class HumanBody
     static readonly int EyelineColorId = Shader.PropertyToID("_EyelineColor");
     static readonly int PupilShapeId = Shader.PropertyToID("_PupilShape");
     static readonly int BrowWarpId = Shader.PropertyToID("_BrowWarp");
+    static readonly int BeardStyleId = Shader.PropertyToID("_BeardStyle");
+    static readonly int BeardColorId = Shader.PropertyToID("_BeardColor");
 
     // Optional palettes: index 0 is Color.clear (none / default / follow hair).
     public static readonly Color[] LipstickPalette =
@@ -272,6 +276,19 @@ public sealed partial class HumanBody
             var mat = browMaterials[i];
             mat.SetColor(TintId, browTint);
             mat.SetVector(BrowWarpId, browWarp);
+        }
+    }
+
+    // Painted male beards on Face_00 skin (colour follows hair; always zero on female bodies).
+    void ApplyBeard(CharacterLook look, Color hairColor)
+    {
+        int style = !Female && look != null ? Mathf.Clamp(look.Get(BeardStyleLookId), 0, BeardStyleMax) : 0;
+        Color beardColor = style > 0 ? new Color(hairColor.r, hairColor.g, hairColor.b, 1f) : Color.clear;
+        for (int i = 0; i < faceSkinMaterials.Count; i++)
+        {
+            var mat = faceSkinMaterials[i];
+            mat.SetFloat(BeardStyleId, style);
+            mat.SetColor(BeardColorId, beardColor);
         }
     }
 }

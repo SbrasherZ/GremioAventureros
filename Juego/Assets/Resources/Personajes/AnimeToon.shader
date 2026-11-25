@@ -108,6 +108,8 @@ Shader "Gremio/AnimeToon"
         _EyelineColor ("Eyeliner Override Color (alpha > 0.5 = on)", Color) = (0, 0, 0, 0)
         _PupilShape ("Pupil Shape (style 0..4, radius uv, 0, 0)", Vector) = (0, 0, 0, 0)
         _BrowWarp ("Brow Warp (arch, invThick, shortCut, on)", Vector) = (0, 1, 0, 0)
+        _BeardStyle ("Beard Style (0 none, 1..6 styles)", Float) = 0.0
+        _BeardColor ("Beard Color", Color) = (0, 0, 0, 0)
         [Header(Scars and tattoos on skin)]
         _Mark0Pos ("Mark 1 Centre and Axis (x, y, z, axisId)", Vector) = (0, 0, 0, 0)
         _Mark0Params ("Mark 1 Params (size, rotRad, shape, mirror)", Vector) = (0, 0, 0, 0)
@@ -236,6 +238,8 @@ Shader "Gremio/AnimeToon"
             half4 _EyelineColor;
             float4 _PupilShape;
             float4 _BrowWarp;
+            half _BeardStyle;
+            half4 _BeardColor;
             float4 _Mark0Pos;
             float4 _Mark0Params;
             half4 _Mark0Color;
@@ -721,6 +725,207 @@ Shader "Gremio/AnimeToon"
         #define BROW_ARCH_PEAK 0.02
         #define BROW_ARCH_SPAN 0.16
         #define BROW_SHORT_FADE 0.025
+
+        // Male painted beard constants (mesh-space metres, +x right, +y forward, z down; relative to _FaceMouth).
+        #define BEARD_HEAD_CENTER_Y -0.010 // head axis y for front-to-ear azimuth angle (m)
+        #define BEARD_MAX_THETA 1.50 // max azimuth from midline before ear edge (~86 deg, rad)
+        #define BEARD_THETA_FADE 0.14 // soft azimuth fade approaching the ear (rad)
+        #define BEARD_EAR_MAX_X 0.076 // lateral cutoff keeping beard off the ears (m)
+        #define BEARD_EAR_FADE 0.006 // lateral fade width before the ear (m)
+        #define BEARD_NORMAL_MIN_Y -0.25 // back-facing normal fade start (excludes nape/back of head)
+        #define BEARD_NORMAL_MAX_Y 0.05 // back-facing normal fade end
+        #define BEARD_SIDE_SWEEP_START 0.82 // azimuth where the cheek line starts sweeping up to the sideburn (rad)
+        #define BEARD_SIDE_SWEEP_END 1.42 // azimuth where the sideburn reaches full height (rad)
+        #define BEARD_SIDEBURN_TOP_Z -0.036 // sideburn top above mouth centre (m; negative z is up)
+        #define BEARD_LIP_GAP_X 0.0145 // half-width of bare skin gap around the lips (m)
+        #define BEARD_LIP_GAP_Z 0.0068 // half-height of bare skin gap around the lips (m)
+        #define BEARD_STUBBLE_LIP_GAP_X 0.0135 // tighter lip cutout half-width for stubble (m)
+        #define BEARD_STUBBLE_LIP_GAP_Z 0.0058 // tighter lip cutout half-height for stubble (m)
+        #define BEARD_STUBBLE_UPPER_LIP_Z -0.0155 // stubble upper limit above mouth centre, below nose (m)
+        #define BEARD_STUBBLE_LIP_W 0.022 // half-width of the raised upper-lip stubble band (m)
+        #define BEARD_STUBBLE_CHEEK_Z -0.006 // stubble cheek line below cheekbones (m)
+        #define BEARD_STUBBLE_BOTTOM_MARGIN 0.002 // margin above faceZMax for stubble bottom fade (m)
+        #define BEARD_STUBBLE_EDGE_SOFT 0.008 // soft outer feather of the stubble region (m)
+        #define BEARD_STUBBLE_CELL 0.0020 // 3D follicle dot cell size (m, 2 mm)
+        #define BEARD_STUBBLE_DOT_R 0.34 // dot radius in cell units (~0.68 mm; stays inside cell bounds)
+        #define BEARD_STUBBLE_DOT_INNER 0.12 // dot core radius in cell units for soft antialiasing
+        #define BEARD_STUBBLE_DOT_MIN 0.65 // minimum per-dot intensity multiplier
+        #define BEARD_STUBBLE_BASE_SHARE 0.22h // faint underlying shadow share so stubble reads smoothly
+        #define BEARD_STUBBLE_FAR_AVG 0.38h // average dot density faded toward at distance to prevent shimmer
+        #define BEARD_STUBBLE_OPACITY 0.38h // peak stubble opacity
+        #define BEARD_STACHE_SPINE_W 0.0152 // moustache spine half-width (m; + tip radius = 17 mm -> 34 mm wide)
+        #define BEARD_STACHE_CENTER_Z -0.0105 // moustache centreline height above mouth centre (m)
+        #define BEARD_STACHE_DROOP 0.0055 // downward droop of moustache outer ends (m)
+        #define BEARD_STACHE_MID_R 0.0038 // moustache half-thickness at centre (m; leaves skin gap above lip)
+        #define BEARD_STACHE_TIP_R 0.0018 // moustache half-thickness at outer ends (m)
+        #define BEARD_GOATEE_HALF_W 0.011 // goatee half-width on chin (m; 22 mm wide)
+        #define BEARD_GOATEE_CENTER_Z 0.022 // goatee centre below mouth centre (m)
+        #define BEARD_GOATEE_HALF_H 0.014 // goatee half-height on chin (m; spans +8..+36 mm below mouth)
+        #define BEARD_GOATEE_TOP_TAPER 0.25 // fraction narrower just under the lower lip
+        #define BEARD_GOATEE_MIN_Y 0.018 // front-of-chin y floor so goatee stays off the neck underside (m)
+        #define BEARD_GOATEE_Y_FADE 0.010 // fade span for goatee y floor (m)
+        #define BEARD_CANDADO_TOP_X 0.0148 // mouth-corner connector x where it joins moustache (m)
+        #define BEARD_CANDADO_BOT_X 0.0102 // mouth-corner connector x where it joins goatee (m)
+        #define BEARD_CANDADO_TOP_Z -0.0055 // mouth-corner connector top z (m)
+        #define BEARD_CANDADO_BOT_Z 0.0170 // mouth-corner connector bottom z (m)
+        #define BEARD_CANDADO_BOW_X 0.0030 // outward bow around mouth corner (m)
+        #define BEARD_CANDADO_LINE_R 0.0022 // mouth-corner connector half-width (m)
+        #define BEARD_CORTA_CHEEK_Z 0.005 // short full beard cheek line below mouth and cheeks (m)
+        #define BEARD_CORTA_BOTTOM_MARGIN 0.005 // trim margin above chin/neck bottom for Corta (m)
+        #define BEARD_LARGA_CHEEK_Z 0.001 // long full beard cheek line, slightly fuller than Corta (m)
+        #define BEARD_LARGA_EXPAND 0.0010 // extra fullness on moustache and connectors for Larga (m)
+        #define BEARD_EDGE_SOFT 0.0022 // soft edge width on solid beard styles (m)
+        #define BEARD_EDGE_NOISE_FREQ 260.0 // medium border breakup noise frequency (1/m)
+        #define BEARD_EDGE_NOISE_AMP 0.0022 // medium border breakup amplitude (m)
+        #define BEARD_EDGE_FINE_FREQ 720.0 // fine wispy border noise frequency (1/m)
+        #define BEARD_EDGE_FINE_AMP 0.0010 // fine wispy border amplitude (m)
+        #define BEARD_LIP_NOISE_SHARE 0.45 // reduced border breakup along the lip gap so hair stays off lips
+        #define BEARD_STRAND_FREQ_XY 950.0 // fine hair strand frequency across x and y (1/m)
+        #define BEARD_STRAND_FREQ_Z 140.0 // hair strand frequency along z, stretched vertically (1/m)
+        #define BEARD_STRAND_CONTRAST 0.28h // strand luminance contrast around base shade
+        #define BEARD_STRAND_ALPHA_VAR 0.12h // subtle strand opacity variation
+        #define BEARD_STRAND_FADE_AA 250.0 // fades high-frequency strand contrast at distance (1/m)
+        #define BEARD_BASE_SHADE 0.86h // base luminance factor matching hair texture value
+        #define BEARD_SOLID_OPACITY 0.88h // opacity for Perilla, Bigote and Candado
+        #define BEARD_CORTA_OPACITY 0.86h // opacity for Corta (short full beard)
+        #define BEARD_LARGA_OPACITY 0.95h // denser opacity for Larga (long full beard)
+
+        float BeardStacheSdf(float ax, float mz)
+        {
+            float t = clamp(ax / BEARD_STACHE_SPINE_W, 0.0, 1.0);
+            float zMid = BEARD_STACHE_CENTER_Z + BEARD_STACHE_DROOP * t * t;
+            float r = lerp(BEARD_STACHE_MID_R, BEARD_STACHE_TIP_R, t * t);
+            return length(float2(ax - t * BEARD_STACHE_SPINE_W, mz - zMid)) - r;
+        }
+
+        float BeardGoateeSdf(float ax, float mz)
+        {
+            float vz = (mz - BEARD_GOATEE_CENTER_Z) / BEARD_GOATEE_HALF_H;
+            float localW = BEARD_GOATEE_HALF_W * (1.0 - BEARD_GOATEE_TOP_TAPER * saturate(-vz));
+            float2 q = float2(ax / localW, vz);
+            return (length(q) - 1.0) * BEARD_GOATEE_HALF_W;
+        }
+
+        float BeardCandadoConnSdf(float ax, float mz)
+        {
+            float s = clamp((mz - BEARD_CANDADO_TOP_Z) / (BEARD_CANDADO_BOT_Z - BEARD_CANDADO_TOP_Z), 0.0, 1.0);
+            float cx = lerp(BEARD_CANDADO_TOP_X, BEARD_CANDADO_BOT_X, s) + BEARD_CANDADO_BOW_X * 4.0 * s * (1.0 - s);
+            float cz = lerp(BEARD_CANDADO_TOP_Z, BEARD_CANDADO_BOT_Z, s);
+            return length(float2(ax - cx, mz - cz)) - BEARD_CANDADO_LINE_R;
+        }
+
+        float BeardLipGapSdf(float ax, float mz, float gapX, float gapZ)
+        {
+            float2 q = float2(ax / gapX, mz / gapZ);
+            return (length(q) - 1.0) * min(gapX, gapZ);
+        }
+
+        // Single 3D jittered follicle dot layer in cell units; dot stays strictly inside [R, 1 - R] so no cell clips it.
+        float BeardStubbleGrid(float3 g)
+        {
+            float3 cellId = floor(g);
+            float3 f = frac(g);
+            float3 jitter = float3(
+                SkinHash3(cellId),
+                SkinHash3(cellId + float3(17.3, 31.7, 53.1)),
+                SkinHash3(cellId + float3(71.9, 11.3, 29.7))
+            );
+            float3 dotCenter = BEARD_STUBBLE_DOT_R + (1.0 - 2.0 * BEARD_STUBBLE_DOT_R) * jitter;
+            float dist = length(f - dotCenter);
+            float tone = lerp(BEARD_STUBBLE_DOT_MIN, 1.0, SkinHash3(cellId + float3(43.1, 89.7, 13.9)));
+            return smoothstep(BEARD_STUBBLE_DOT_R, BEARD_STUBBLE_DOT_INNER, dist) * tone;
+        }
+
+        // Painted male beards on Face_00 skin (1 Sombra, 2 Perilla, 3 Bigote, 4 Candado, 5 Corta, 6 Larga).
+        void ApplyFaceBeard(inout half3 albedoRgb, float3 bindPos, float3 bindNormal, float posAA, int style, half3 beardColor)
+        {
+            float ax = abs(bindPos.x - _FaceMouth.x);
+            float mz = bindPos.z - _FaceMouth.z;
+            float chinSpan = max(_FaceBrow.w - _FaceMouth.z, 0.02);
+            float yRel = bindPos.y - BEARD_HEAD_CENTER_Y;
+            float theta = (ax + abs(yRel)) > 1e-5 ? atan2(ax, yRel) : 0.0;
+
+            float bnLen = length(bindNormal);
+            float3 bn = bnLen > 1e-4 ? bindNormal / bnLen : float3(0.0, 1.0, 0.0);
+            half frontMask = (half)(smoothstep(BEARD_MAX_THETA, BEARD_MAX_THETA - BEARD_THETA_FADE, theta)
+                * smoothstep(BEARD_EAR_MAX_X, BEARD_EAR_MAX_X - BEARD_EAR_FADE, ax)
+                * smoothstep(BEARD_NORMAL_MIN_Y, BEARD_NORMAL_MAX_Y, bn.y));
+            if (frontMask <= 0.001h)
+                return;
+
+            float sideSweep = smoothstep(BEARD_SIDE_SWEEP_START, BEARD_SIDE_SWEEP_END, theta);
+
+            if (style == 1) // Sombra: five o'clock shadow stubble dots across lower face
+            {
+                float upperLipBump = smoothstep(BEARD_STUBBLE_LIP_W, BEARD_STUBBLE_LIP_W * 0.5, ax);
+                float topZ = lerp(BEARD_STUBBLE_CHEEK_Z, BEARD_SIDEBURN_TOP_Z, sideSweep);
+                topZ = lerp(topZ, BEARD_STUBBLE_UPPER_LIP_Z, upperLipBump);
+                float bottomSdf = mz - (chinSpan - BEARD_STUBBLE_BOTTOM_MARGIN);
+                float regionSdf = max(topZ - mz, bottomSdf);
+                float lipSdf = BeardLipGapSdf(ax, mz, BEARD_STUBBLE_LIP_GAP_X, BEARD_STUBBLE_LIP_GAP_Z);
+                float sdf = max(regionSdf, -lipSdf);
+                float soft = max(BEARD_STUBBLE_EDGE_SOFT, posAA);
+                half regionMask = (half)smoothstep(soft, -soft, sdf) * frontMask;
+                if (regionMask <= 0.001h)
+                    return;
+
+                float3 g = bindPos / BEARD_STUBBLE_CELL;
+                float dots = max(BeardStubbleGrid(g), BeardStubbleGrid(g + float3(0.5, 0.5, 0.5)));
+                float farBlend = saturate((posAA - BEARD_STUBBLE_CELL * 0.25) / (BEARD_STUBBLE_CELL * 0.75));
+                half pattern = lerp((half)dots, BEARD_STUBBLE_FAR_AVG, (half)farBlend);
+                half alpha = regionMask * BEARD_STUBBLE_OPACITY * lerp(BEARD_STUBBLE_BASE_SHARE, 1.0h, pattern);
+                albedoRgb = lerp(albedoRgb, beardColor * BEARD_BASE_SHADE, alpha);
+                return;
+            }
+
+            float sdf = 1.0;
+            half opacity = BEARD_SOLID_OPACITY;
+            half chinFront = 1.0h;
+
+            if (style == 2) // Perilla: chin-only goatee
+            {
+                sdf = BeardGoateeSdf(ax, mz);
+                chinFront = (half)smoothstep(BEARD_GOATEE_MIN_Y, BEARD_GOATEE_MIN_Y + BEARD_GOATEE_Y_FADE, bindPos.y);
+            }
+            else if (style == 3) // Bigote: moustache with slight droop and upper-lip gap
+            {
+                sdf = BeardStacheSdf(ax, mz);
+            }
+            else if (style == 4) // Candado: moustache + goatee + mouth-corner connectors
+            {
+                sdf = min(min(BeardStacheSdf(ax, mz), BeardGoateeSdf(ax, mz)), BeardCandadoConnSdf(ax, mz));
+                chinFront = (half)smoothstep(BEARD_GOATEE_MIN_Y, BEARD_GOATEE_MIN_Y + BEARD_GOATEE_Y_FADE, bindPos.y);
+            }
+            else // 5 Corta, 6 Larga: full beard from ear to ear + chin + moustache
+            {
+                bool isLong = style >= 6;
+                float cheekZ = lerp(isLong ? BEARD_LARGA_CHEEK_Z : BEARD_CORTA_CHEEK_Z, BEARD_SIDEBURN_TOP_Z, sideSweep);
+                float jawSdf = cheekZ - mz;
+                if (!isLong)
+                    jawSdf = max(jawSdf, mz - (chinSpan - BEARD_CORTA_BOTTOM_MARGIN));
+                float mouthFrame = min(BeardStacheSdf(ax, mz), BeardCandadoConnSdf(ax, mz));
+                if (isLong)
+                    mouthFrame -= BEARD_LARGA_EXPAND;
+                sdf = min(jawSdf, mouthFrame);
+                opacity = isLong ? BEARD_LARGA_OPACITY : BEARD_CORTA_OPACITY;
+            }
+
+            float edgeNoise = (SkinNoise(bindPos * BEARD_EDGE_NOISE_FREQ) - 0.5) * BEARD_EDGE_NOISE_AMP
+                            + (SkinNoise(bindPos * BEARD_EDGE_FINE_FREQ + 19.7) - 0.5) * BEARD_EDGE_FINE_AMP;
+            float lipSdf = BeardLipGapSdf(ax, mz, BEARD_LIP_GAP_X, BEARD_LIP_GAP_Z);
+            float brokenSdf = max(sdf + edgeNoise, -lipSdf + edgeNoise * BEARD_LIP_NOISE_SHARE);
+            float edgeSoft = max(BEARD_EDGE_SOFT, posAA);
+            half mask = (half)smoothstep(edgeSoft, -edgeSoft, brokenSdf) * frontMask * chinFront;
+            if (mask <= 0.001h)
+                return;
+
+            float3 strandPos = float3(bindPos.x * BEARD_STRAND_FREQ_XY, bindPos.y * BEARD_STRAND_FREQ_XY, bindPos.z * BEARD_STRAND_FREQ_Z);
+            half strand = SkinNoise(strandPos) * 0.65h + SkinNoise(strandPos * 2.1 + float3(13.4, 7.1, 23.9)) * 0.35h;
+            half strandDetail = (half)saturate(1.0 - posAA * BEARD_STRAND_FADE_AA);
+            half shade = BEARD_BASE_SHADE * (1.0h + (strand - 0.5h) * BEARD_STRAND_CONTRAST * strandDetail);
+            half alpha = saturate(mask * (1.0h + (strand - 0.5h) * 2.0h * BEARD_STRAND_ALPHA_VAR * strandDetail)) * opacity;
+            albedoRgb = lerp(albedoRgb, beardColor * shade, alpha);
+        }
 
         // Warps FaceBrow UVs around each brow centre: parabolic arch along u, thickness scale along v, outer end clip.
         float2 WarpBrowUV(float2 uv, out half browAlpha)
@@ -1455,6 +1660,10 @@ Shader "Gremio/AnimeToon"
                         half mm = (half)smoothstep(_FaceMark.z, _FaceMark.z * FACE_MARK_INNER_RATIO, md);
                         albedo.rgb = lerp(albedo.rgb, FACE_MARK_COLOR, mm * FACE_MARK_OPACITY);
                     }
+                }
+                if (_SkinPart > 1.5h && !painted && _BeardStyle > 0.5h && _BeardColor.a > 0.001h)
+                {
+                    ApplyFaceBeard(albedo.rgb, input.bindPos, (float3)input.shineBindN.yzw, markPosAA, (int)round(_BeardStyle), _BeardColor.rgb);
                 }
                 if (_SkinPart > 0.5h && !painted && (_Mark0Params.z > 0.5 || _Mark1Params.z > 0.5 || _Mark2Params.z > 0.5))
                 {

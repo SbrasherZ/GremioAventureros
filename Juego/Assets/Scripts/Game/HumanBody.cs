@@ -653,7 +653,6 @@ public sealed partial class HumanBody : MonoBehaviour
 
     public void Apply(CharacterLook look, Color skin, Color hair, Color eyes)
     {
-        // Creator ids with no effect yet: beard_style.
         zoneScales = CreatorPresets.ZoneScales(look, Female);
         Bound = Female && look != null && look.Get(BindingLookId) == 1;
         if (Female)
@@ -732,6 +731,7 @@ public sealed partial class HumanBody : MonoBehaviour
             eyeMaterials[i].SetColor(TintRightId, tintRight);
         }
         ApplyFacePaint(look, hairTint);
+        ApplyBeard(look, hairTint);
         ApplyMarks(look, skin);
 
         hairBangsScale = EvalScale(GetSlider(look, "hair_bangs"), MinHairLength, MaxBangsLength);

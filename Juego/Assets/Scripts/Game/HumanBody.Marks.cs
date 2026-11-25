@@ -66,9 +66,9 @@ public sealed partial class HumanBody
     const float MarkEyeOffsetZ = 0.004f;
     const float MarkNeckHeadLerp = 0.35f;
     const float MarkNeckOffsetY = 0.050f;
-    const float MarkChestLerp = 0.65f;
+    const float MarkChestLerp = 0.45f; // from the upper chest toward the neck: above the bust, under the collarbone (on the bust it looked warped, author 2026-11-25)
     const float MarkChestSideShare = 0.42f;
-    const float MarkChestOffsetY = 0.095f;
+    const float MarkChestOffsetY = 0.07f;
     const float MarkBackLerp = 0.50f;
     const float MarkBackOffsetY = -0.095f;
     const float MarkShoulderArmLerp = 0.10f;
@@ -82,7 +82,7 @@ public sealed partial class HumanBody
     const float MarkSizeForehead = 0.026f;
     const float MarkSizeEye = 0.044f;
     const float MarkSizeNeck = 0.028f;
-    const float MarkSizeChest = 0.055f;
+    const float MarkSizeChest = 0.042f;
     const float MarkSizeBack = 0.115f;
     const float MarkSizeShoulder = 0.052f;
     const float MarkSizeArm = 0.050f;
@@ -185,7 +185,7 @@ public sealed partial class HumanBody
 
         Vector3 eyeMid = 0.5f * (rEye + lEye);
         float shoulderHalf = Mathf.Max(0.10f, Mathf.Abs(rUpperArm.x - lUpperArm.x) * 0.5f);
-        Vector3 chestMid = Vector3.Lerp(chest, upperChest, MarkChestLerp);
+        Vector3 chestMid = Vector3.Lerp(upperChest, neck, MarkChestLerp);
         Vector3 backMid = Vector3.Lerp(chest, upperChest, MarkBackLerp);
         Vector3 neckMid = Vector3.Lerp(neck, head, MarkNeckHeadLerp);
 
