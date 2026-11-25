@@ -84,6 +84,7 @@ public sealed class HairSpring : MonoBehaviour
         public Transform transform;
         public Transform parent;
         public Quaternion initialLocalRotation;
+        public Vector3 restLocalPosition; // lengthening a strand moves its joints apart along it, so the strand keeps its width
         public Vector3 boneAxis;
         public float length;
         public Vector3 prevTail;
@@ -169,7 +170,14 @@ public sealed class HairSpring : MonoBehaviour
             rootScales[i] = ScaleForZone(chainRoots[i].zone, bangs, sides, back, locks) * LeanFactor(chainRoots[i], sideLean, bangsLean);
             var root = chainRoots[i].transform;
             if (root != null)
-                root.localScale = Vector3.one * rootScales[i];
+                root.localScale = Vector3.one; // a scaled root also fattened the strand (author, 2026-11-25: «se ve muy grueso»)
+        }
+
+        for (int i = 0; i < joints.Length; i++)
+        {
+            var j = joints[i].transform;
+            if (j != null && j != chainRoots[joints[i].rootIndex].transform)
+                j.localPosition = joints[i].restLocalPosition * rootScales[joints[i].rootIndex];
         }
 
         for (int i = 0; i < joints.Length; i++)
@@ -518,6 +526,7 @@ public sealed class HairSpring : MonoBehaviour
             transform = current,
             parent = current.parent,
             initialLocalRotation = current.localRotation,
+            restLocalPosition = current.localPosition,
             boneAxis = boneAxis,
             length = length,
             groupIndex = groupIndex,

@@ -156,6 +156,20 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void ZoneScaleLengthensWithoutThickening()
+        {
+            HairZone zone = spring.ZoneOf(root);
+            spring.SetZoneScales(
+                zone == HairZone.Bangs ? 1.5f : 1f,
+                zone == HairZone.Sides ? 1.5f : 1f,
+                zone == HairZone.Back ? 1.5f : 1f,
+                zone == HairZone.Locks ? 1.5f : 1f);
+
+            Assert.AreEqual(1f, root.lossyScale.x, 1e-4f);
+            Assert.AreEqual(1f, tip.lossyScale.x, 1e-4f);
+        }
+
+        [Test]
         public void ClassifiesBackAndBangsInBodyRootFrame()
         {
             var bodyRoot = new GameObject("BodyRoot");
