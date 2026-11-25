@@ -23,6 +23,7 @@ public static class StockingCatalog
     static readonly Color Pink = new Color(0.97f, 0.58f, 0.72f, 1f);
     static readonly Color Navy = new Color(0.12f, 0.14f, 0.25f, 1f);
 
+    // Saves store a type by its index here: only append, never reorder or remove.
     public static readonly (string Name, StockingLook Look)[] All =
     {
         ("Pantimedias finas", new StockingLook { Color = Nude, Sheer = SheerFine, Tights = true, Welt = TightsPanty }),
