@@ -740,6 +740,7 @@ public partial class GuildBootstrap
                     if (creatorFreePicker.Draw(ref picked, s))
                         draftLook.Set(def.Id, ColorCode.FreeValue(ColorCode.Pack(picked.r, picked.g, picked.b)));
                 }
+                if (def.Id == "hair_color") DrawCreatorHairTone(s);
                 break;
             }
         }

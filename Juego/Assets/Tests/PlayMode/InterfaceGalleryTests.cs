@@ -255,6 +255,57 @@ public class CreatorPreviewGalleryTests : GuildSceneFixture
         yield return null;
     }
 
+    // «Dos colores»: switched on, the preview hair gets its own mesh copy whose strands run 0 (root) to 1 (tip) in uv 3,
+    // and Mechas marks some whole strands; windowed runs grab creador_pelo_dos_colores.png (red tips into black, long hair).
+    [UnityTest]
+    public IEnumerator TwoToneHairMarksTheStrands()
+    {
+        Directory.CreateDirectory(Folder);
+        typeof(GuildBootstrap).GetMethod("OpenCreator", Any).Invoke(Game, new object[] { false });
+        yield return new WaitForSecondsRealtime(0.5f);
+        var draft = (AdventurersGuild.Core.CharacterLook)Field("draftLook").GetValue(Game);
+        draft.Set("hair_style", 5); // lacio_largo
+        draft.Set("hair_color", AdventurersGuild.Core.ColorCode.FreeValue(0xC0182C));
+        draft.Set("hair_two_tone", 1);
+        draft.Set("hair_tone_style", (int)AdventurersGuild.Core.HairToneStyle.Tips);
+        var branch = Field("creatorBranch");
+        branch.SetValue(Game, System.Enum.ToObject(branch.FieldType, 1));
+        Field("creatorSubBranch").SetValue(Game, "Peinado");
+        yield return new WaitForSecondsRealtime(1f);
+
+        var hair = ((HumanBody)Field("creatorBody").GetValue(Game)).HairRenderer;
+        Assert.AreEqual(1f, hair.sharedMaterial.GetFloat("_HairToneOn"), "the hair material switches the second colour on");
+        StringAssert.EndsWith("(dos colores)", hair.sharedMesh.name, "the body tints its own copy of the hair mesh, not the asset");
+        var uvs = new System.Collections.Generic.List<Vector4>();
+        hair.sharedMesh.GetUVs(3, uvs);
+        Assert.AreEqual(hair.sharedMesh.vertexCount, uvs.Count);
+        Assert.Greater(uvs.Max(u => u.y), 0.99f, "strand tips reach 1");
+        Assert.Less(uvs.Min(u => u.y), 0.05f, "strand roots start near 0");
+        Assert.IsTrue(uvs.All(u => u.z == 1f), "Puntas marks every strand");
+        if (!Application.isBatchMode)
+        {
+            yield return new WaitForSecondsRealtime(4f); // let the editor finish compiling the toon shader variants
+            yield return new WaitForEndOfFrame();
+            var tex = ScreenCapture.CaptureScreenshotAsTexture();
+            File.WriteAllBytes(Path.Combine(Folder, "creador_pelo_dos_colores.png"), tex.EncodeToPNG());
+            Object.Destroy(tex);
+        }
+
+        draft.Set("hair_tone_style", (int)AdventurersGuild.Core.HairToneStyle.Streaks);
+        yield return null;
+        yield return null;
+        hair.sharedMesh.GetUVs(3, uvs);
+        int marked = uvs.Count(u => u.z == 1f);
+        Assert.That(marked, Is.GreaterThan(0).And.LessThan(uvs.Count), "Mechas marks some strands, not all");
+
+        draft.Set("hair_two_tone", 0);
+        yield return null;
+        yield return null;
+        Assert.AreEqual(0f, hair.sharedMaterial.GetFloat("_HairToneOn"), "switching it off goes back to one colour");
+        typeof(GuildBootstrap).GetMethod("ReturnFromCreator", Any).Invoke(Game, null);
+        yield return null;
+    }
+
     // Maturity 0 / 50 / 100 through the same call the creator's bar makes; body and face shots for each,
     // to compare with docs/galeria/personajes/controles_madurez.png (woman) and controles_madurez_m.png (man).
     // Also the eye type buttons and the zone caps.
