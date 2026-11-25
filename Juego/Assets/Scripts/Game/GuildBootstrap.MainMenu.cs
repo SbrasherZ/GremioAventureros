@@ -194,17 +194,12 @@ public partial class GuildBootstrap
         }
 
         GUILayout.Space(gap);
-        if (GUILayout.Button("Nueva partida", UiTheme.Button, GUILayout.Height(btnH)))
-        {
-            if (loadedFromSave)
-                pausePage = PausePage.ConfirmNewGame;
-            else
-                OpenCreator(fromPause: false);
-        }
+        if (GUILayout.Button("Nueva partida (Jefe)", UiTheme.Button, GUILayout.Height(btnH)))
+            StartNewGameFromMenu(adventurer: false);
 
         GUILayout.Space(gap);
-        if (GUILayout.Button(NewGameAsAdventurer ? "Jugar como: Aventurero (prueba)" : "Jugar como: Jefe del gremio", UiTheme.Button, GUILayout.Height(btnH)))
-            NewGameAsAdventurer = !NewGameAsAdventurer; // read when the new character is confirmed
+        if (GUILayout.Button("Nueva partida (Aventurero)", UiTheme.Button, GUILayout.Height(btnH)))
+            StartNewGameFromMenu(adventurer: true);
 
         GUILayout.Space(gap);
         if (GUILayout.Button("Tutorial", UiTheme.Button, GUILayout.Height(btnH)))
@@ -237,6 +232,14 @@ public partial class GuildBootstrap
         GUILayout.EndArea();
 
         DrawMainMenuVersionLabel(s);
+    }
+
+    // The chosen role is read when the character is confirmed (BecomeAdventurer); the creator opens right away, after the overwrite warning if there is a save.
+    void StartNewGameFromMenu(bool adventurer)
+    {
+        NewGameAsAdventurer = adventurer;
+        if (loadedFromSave) pausePage = PausePage.ConfirmNewGame;
+        else OpenCreator(fromPause: false);
     }
 
     void DrawMainMenuSubPage(float s)

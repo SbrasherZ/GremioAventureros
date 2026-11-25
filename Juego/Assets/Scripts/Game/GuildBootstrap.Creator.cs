@@ -605,6 +605,7 @@ public partial class GuildBootstrap
         // Always start a fresh guild on day 1 morning when confirming a new character, never keeping the boot guild.
         NewGame();
         if (NewGameAsAdventurer) BecomeAdventurer(finalLook); // before the body: the avatar stands where the player will
+        NewGameAsAdventurer = false; // the menu button chooses it again each time; a new game from the pause menu is the Boss's
 
         guild.PlayerLook = finalLook;
         SpawnPlayerBody();
