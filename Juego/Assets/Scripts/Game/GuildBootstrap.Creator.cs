@@ -355,6 +355,7 @@ public partial class GuildBootstrap
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
         BuildCreatorStage();
+        ResetCreatorTools();
     }
 
     void BuildCreatorStage()
@@ -405,6 +406,7 @@ public partial class GuildBootstrap
     void UpdateCreatorPreview()
     {
         if (!creatorStage || draftLook == null) return;
+        TrackCreatorUndo();
         if (!creatorBody || creatorBody.Female != draftLook.Female) SpawnCreatorBody();
 
         creatorBody.SetHair(HumanBody.CreatorHairFor(draftLook.Get("hair_style", CreatorHairStyleDefault)));
@@ -417,20 +419,20 @@ public partial class GuildBootstrap
 
         // Drag with the left button over the clear middle of the screen to turn the body.
         var mouse = Mouse.current;
+        float s = UiTheme.Scale;
+        float leftEdge = creatorHideUi ? 0f : Mathf.Round(CreatorMargin * s) + Mathf.Min(Mathf.Round(CreatorLeftWidth * s), Screen.width * 0.3f);
+        float rightEdge = creatorHideUi ? Screen.width : Screen.width - Mathf.Round(CreatorMargin * s) - Mathf.Min(Mathf.Round(CreatorRightWidth * s), Screen.width * 0.45f);
         if (mouse != null && mouse.leftButton.isPressed)
         {
-            float s = UiTheme.Scale;
             float x = mouse.position.ReadValue().x;
-            float leftEdge = Mathf.Round(CreatorMargin * s) + Mathf.Min(Mathf.Round(CreatorLeftWidth * s), Screen.width * 0.3f);
-            float rightEdge = Screen.width - Mathf.Round(CreatorMargin * s) - Mathf.Min(Mathf.Round(CreatorRightWidth * s), Screen.width * 0.45f);
             if (x > leftEdge && x < rightEdge)
                 creatorYaw -= mouse.delta.ReadValue().x * CreatorDragDegreesPerPixel;
         }
+        CreatorWheelZoom(mouse, leftEdge, rightEdge);
         creatorBody.transform.localRotation = Quaternion.Euler(0f, creatorYaw, 0f);
 
         // Time is stopped while the creator is open, so ease with unscaled time.
-        float zoomTarget = creatorBranch == CreatorBranch.Face ? 1f : 0f;
-        creatorZoom = Mathf.MoveTowards(creatorZoom, zoomTarget, CreatorCameraEase * Time.unscaledDeltaTime);
+        creatorZoom = Mathf.MoveTowards(creatorZoom, creatorZoomTarget, CreatorCameraEase * Time.unscaledDeltaTime);
         float h = creatorBody.Height;
         float k = Mathf.SmoothStep(0f, 1f, creatorZoom);
         float aimY = h * Mathf.Lerp(CreatorBodyAimHeight, CreatorFaceAimHeight, k);
@@ -464,11 +466,13 @@ public partial class GuildBootstrap
         draftLook.Female = female;
     }
 
-    void RandomizeCreatorValues()
+    // filter null: every control (the bottom bar's «Aleatorio»); otherwise only those it accepts (one section).
+    void RandomizeCreatorValues(Func<CreatorControlDef, bool> filter = null)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var def in CreatorControls)
         {
+            if (filter != null && !filter(def)) continue;
             if (!MatchesSex(def.Filter, draftLook.Female) || !seen.Add(def.Id)) continue;
             int val = def.Kind switch
             {
@@ -544,7 +548,10 @@ public partial class GuildBootstrap
         if (keyboard.escapeKey.wasPressedThisFrame)
             ReturnFromCreator();
         else
+        {
+            CreatorToolKeys(keyboard);
             UpdateCreatorPreview();
+        }
     }
 
     void DrawCreator()
@@ -556,6 +563,8 @@ public partial class GuildBootstrap
         float bottomH = Mathf.Round(CreatorBottomHeight * s);
         float contentMaxH = Mathf.Max(200f, Screen.height - bottomH - margin * 3f);
 
+        DrawCreatorViewBar(s, margin);
+        if (creatorHideUi) return;
         DrawCreatorLeftPanel(s, margin, contentMaxH);
         DrawCreatorRightPanel(s, margin, contentMaxH);
         DrawCreatorPreviewNotice(s, margin, bottomH);
@@ -589,6 +598,7 @@ public partial class GuildBootstrap
                 if (creatorBranch != branch)
                 {
                     creatorBranch = branch;
+                    creatorZoomTarget = branch == CreatorBranch.Face ? 1f : 0f;
                     var subs = SubBranchesFor(creatorBranch, draftLook.Female);
                     if (subs.Count > 0) creatorSubBranch = subs[0];
                     creatorScroll = Vector2.zero;
@@ -632,6 +642,7 @@ public partial class GuildBootstrap
 
         GUILayout.Label($"{CreatorBranchNames[(int)creatorBranch]} · {creatorSubBranch}", UiTheme.WindowTitle);
         GUILayout.Space(gap * 0.5f);
+        DrawCreatorSectionTools(s);
 
         DrawCreatorQuickControls(s, gap);
 
@@ -839,7 +850,7 @@ public partial class GuildBootstrap
 
     void DrawCreatorPreviewNotice(float s, float margin, float bottomH)
     {
-        var content = new GUIContent("Arrastrá con el ratón para girar");
+        var content = new GUIContent("Arrastrá para girar · rueda para acercar · Ctrl+Z deshace");
         Vector2 size = UiTheme.WindowSmall.CalcSize(content);
         float w = Mathf.Max(Mathf.Ceil(size.x) + UiTheme.Window.padding.horizontal + 8f, Mathf.Round(CreatorPreviewNoticeWidth * s));
         float h = Mathf.Max(Mathf.Ceil(size.y) + UiTheme.Window.padding.vertical + 2f, Mathf.Round(CreatorPreviewNoticeHeight * s));
