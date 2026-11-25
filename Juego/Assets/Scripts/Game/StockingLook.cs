@@ -7,6 +7,7 @@ public enum StockingBand
     Ribbed,
     Lace,
     Wide, // tall plain band (the bow stockings)
+    LaceWave, // lace band with a wave (scallop) pattern; saved by number: only append
 }
 
 // Parameters for painted stockings drawn on the skin mesh by Gremio/AnimeToon.

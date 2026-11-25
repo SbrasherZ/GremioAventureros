@@ -644,7 +644,7 @@ public class StockingTests
         Directory.CreateDirectory(GalleryFolder);
         var cleanup = new List<Object>();
         var problems = new List<string>();
-        var stylePanels = new Texture2D[3];
+        var stylePanels = new Texture2D[4];
         try
         {
             var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -695,7 +695,10 @@ public class StockingTests
             Vector3 camDir = (worldForward * StylesFrontWeight - lrAxis * StylesSideWeight + Vector3.up * StylesUpWeight).normalized;
             Vector3 camFrom = bandCenter + camDir * StylesShotDist;
 
-            var styles = new[] { StockingBand.Plain, StockingBand.Ribbed, StockingBand.Lace };
+            var styles = new[] { StockingBand.Plain, StockingBand.Ribbed, StockingBand.Lace, StockingBand.LaceWave };
+            body.SetStocking(new StockingLook { Color = TestStockingColor, Top = TestStockingTop, Sheer = HumanBody.StockingSheerBase });
+            yield return null;
+            Object.Destroy(HumanBodyGalleryTests.Shot("medias_estilo_calentar", camFrom, bandCenter, StylesShotFov, GalleryPanelWidth, GalleryPanelHeight, problems)); // the first shot of a fresh body in the editor came out empty
             for (int i = 0; i < styles.Length; i++)
             {
                 body.SetStocking(new StockingLook

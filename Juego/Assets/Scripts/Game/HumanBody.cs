@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 
 // Presentation component for the VRoid-based male and female human models.
 // Maps CharacterLook sliders and colours to blend shapes, bone scales, and Gremio/AnimeToon materials.
-public sealed class HumanBody : MonoBehaviour
+public sealed partial class HumanBody : MonoBehaviour
 {
     const string MaleModelPath = "Personajes/humano_m";
     const string FemaleModelPath = "Personajes/humano_f";
@@ -187,6 +187,9 @@ public sealed class HumanBody : MonoBehaviour
     static readonly int StockingKnitMapId = Shader.PropertyToID("_StockingKnitMap");
     static readonly int StockingJerseyMapId = Shader.PropertyToID("_StockingJerseyMap");
     static readonly int StockingLaceMapId = Shader.PropertyToID("_StockingLaceMap");
+    static readonly int StockingLace2MapId = Shader.PropertyToID("_StockingLace2Map");
+    static readonly int StockingKnitNormalId = Shader.PropertyToID("_StockingKnitNormal");
+    static readonly int StockingJerseyNormalId = Shader.PropertyToID("_StockingJerseyNormal");
     static readonly int StockingWaistId = Shader.PropertyToID("_StockingWaist");
     static readonly StockingSideIds[] StockingSideProps = { new StockingSideIds(""), new StockingSideIds("R") }; // left leg, right leg
 
@@ -218,6 +221,9 @@ public sealed class HumanBody : MonoBehaviour
     const string StockingKnitMapPath = "Personajes/medias/medias_punto";
     const string StockingJerseyMapPath = "Personajes/medias/medias_acanalado";
     const string StockingLaceMapPath = "Personajes/medias/medias_encaje";
+    const string StockingLace2MapPath = "Personajes/medias/medias_encaje_ondas";
+    const string StockingKnitNormalPath = "Personajes/medias/medias_punto_normal";
+    const string StockingJerseyNormalPath = "Personajes/medias/medias_acanalado_normal";
 
     public const float StockingSheerBase = 0.75f; // default knit opacity at rest (0..1)
     public const float StockingStretch = 0.55f; // share of opacity lost at full joint stretch (0..1)
@@ -323,6 +329,9 @@ public sealed class HumanBody : MonoBehaviour
     static Texture2D sharedStockingKnitMap;
     static Texture2D sharedStockingJerseyMap;
     static Texture2D sharedStockingLaceMap;
+    static Texture2D sharedStockingLace2Map;
+    static Texture2D sharedStockingKnitNormal;
+    static Texture2D sharedStockingJerseyNormal;
 
     enum TintSlot { None, Skin, Hair, Eyes }
 
@@ -367,7 +376,7 @@ public sealed class HumanBody : MonoBehaviour
         option >= 0 && option < CreatorHairMap.Length ? CreatorHairMap[option] : null;
 
     public static float StockingBandHeightFor(StockingBand band) =>
-        band == StockingBand.Lace ? StockingLaceBandHeight : band == StockingBand.Wide ? StockingWideBandHeight : StockingBandHeight;
+        band == StockingBand.Lace || band == StockingBand.LaceWave ? StockingLaceBandHeight : band == StockingBand.Wide ? StockingWideBandHeight : StockingBandHeight;
 
     public bool Female { get; private set; }
     public float Height => (Female ? FemaleBaseHeight : MaleBaseHeight) * heightScale;
@@ -667,6 +676,7 @@ public sealed class HumanBody : MonoBehaviour
         hairTint = new Color(hair.r, hair.g, hair.b, 1f);
         for (int i = 0; i < hairMaterials.Count; i++)
             hairMaterials[i].SetColor(TintId, hairTint);
+        ApplyHairTone(HairToneLook.From(look));
         for (int i = 0; i < eyeMaterials.Count; i++)
             eyeMaterials[i].SetColor(TintId, new Color(eyes.r, eyes.g, eyes.b, 1f));
 
@@ -822,6 +832,9 @@ public sealed class HumanBody : MonoBehaviour
             if (sharedStockingKnitMap != null) mat.SetTexture(StockingKnitMapId, sharedStockingKnitMap);
             if (sharedStockingJerseyMap != null) mat.SetTexture(StockingJerseyMapId, sharedStockingJerseyMap);
             if (sharedStockingLaceMap != null) mat.SetTexture(StockingLaceMapId, sharedStockingLaceMap);
+            if (sharedStockingLace2Map != null) mat.SetTexture(StockingLace2MapId, sharedStockingLace2Map);
+            if (sharedStockingKnitNormal != null) mat.SetTexture(StockingKnitNormalId, sharedStockingKnitNormal);
+            if (sharedStockingJerseyNormal != null) mat.SetTexture(StockingJerseyNormalId, sharedStockingJerseyNormal);
         }
 
         if (tights)
@@ -891,6 +904,9 @@ public sealed class HumanBody : MonoBehaviour
         if (sharedStockingKnitMap == null) sharedStockingKnitMap = Resources.Load<Texture2D>(StockingKnitMapPath);
         if (sharedStockingJerseyMap == null) sharedStockingJerseyMap = Resources.Load<Texture2D>(StockingJerseyMapPath);
         if (sharedStockingLaceMap == null) sharedStockingLaceMap = Resources.Load<Texture2D>(StockingLaceMapPath);
+        if (sharedStockingLace2Map == null) sharedStockingLace2Map = Resources.Load<Texture2D>(StockingLace2MapPath);
+        if (sharedStockingKnitNormal == null) sharedStockingKnitNormal = Resources.Load<Texture2D>(StockingKnitNormalPath);
+        if (sharedStockingJerseyNormal == null) sharedStockingJerseyNormal = Resources.Load<Texture2D>(StockingJerseyNormalPath);
     }
 
     void DestroyStockingRing()
@@ -2491,6 +2507,7 @@ public sealed class HumanBody : MonoBehaviour
     void OnDestroy()
     {
         DestroyStockingRing();
+        if (hairToneMesh) Destroy(hairToneMesh);
         for (int i = 0; i < ownedMaterials.Count; i++)
         {
             if (ownedMaterials[i] != null)

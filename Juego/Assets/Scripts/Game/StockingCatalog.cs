@@ -41,5 +41,6 @@ public static class StockingCatalog
         ("Bucaneras de dos rayas", new StockingLook { Color = White, Color2 = Black, Top = OverKneeTop, Sheer = Opaque, Band = StockingBand.Ribbed, Pattern = StockingPattern.TopStripes }),
         ("Bucaneras", new StockingLook { Color = Black, Top = OverKneeLowTop, Sheer = Opaque, Band = StockingBand.Ribbed }),
         ("Medias de colegiala", new StockingLook { Color = Navy, Top = KneeSockTop, Sheer = Opaque, Band = StockingBand.Ribbed }),
+        ("Medias de encaje de ondas", new StockingLook { Color = Black, Top = ThighHighTop, Sheer = SheerMedium, Band = StockingBand.LaceWave }),
     };
 }
