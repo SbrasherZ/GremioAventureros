@@ -66,8 +66,8 @@ public sealed partial class HumanBody
     const float MarkEyeOffsetZ = 0.004f;
     const float MarkNeckHeadLerp = 0.35f;
     const float MarkNeckOffsetY = 0.050f;
-    const float MarkChestLerp = 0.15f; // from the upper chest toward the neck: top of the cleavage, where a neckline shows it (author 2026-11-25)
-    const float MarkChestSideShare = 0.30f; // near the middle, beside the cleavage (0.20 made the two sides touch)
+    const float MarkChestLerp = 0.82f; // from the chest toward the upper chest: inner top of the bust beside the cleavage line (author 2026-11-25, marked on a capture)
+    const float MarkChestSideShare = 0.24f; // just beside the cleavage line (0.17 sank into it with a big bust)
     const float MarkChestOffsetY = 0.07f;
     const float MarkBackLerp = 0.50f;
     const float MarkBackOffsetY = -0.095f;
@@ -82,7 +82,9 @@ public sealed partial class HumanBody
     const float MarkSizeForehead = 0.026f;
     const float MarkSizeEye = 0.044f;
     const float MarkSizeNeck = 0.028f;
-    const float MarkSizeChest = 0.042f;
+    const float MarkSizeChest = 0.026f; // small, so the bust curve does not warp it
+    const float MarkChestBustOutX = 0.014f; // m outward at the biggest bust
+    const int MarkPlaceChestRight = 5, MarkPlaceChestLeft = 6;
     const float MarkSizeBack = 0.115f;
     const float MarkSizeShoulder = 0.052f;
     const float MarkSizeArm = 0.050f;
@@ -185,7 +187,7 @@ public sealed partial class HumanBody
 
         Vector3 eyeMid = 0.5f * (rEye + lEye);
         float shoulderHalf = Mathf.Max(0.10f, Mathf.Abs(rUpperArm.x - lUpperArm.x) * 0.5f);
-        Vector3 chestMid = Vector3.Lerp(upperChest, neck, MarkChestLerp);
+        Vector3 chestMid = Vector3.Lerp(chest, upperChest, MarkChestLerp);
         Vector3 backMid = Vector3.Lerp(chest, upperChest, MarkBackLerp);
         Vector3 neckMid = Vector3.Lerp(neck, head, MarkNeckHeadLerp);
 
@@ -264,7 +266,11 @@ public sealed partial class HumanBody
                 float rotDeg = ((GetSlider(look, MarkRotLookIds[s]) - 50f) / 50f) * MarkMaxRotationDegrees;
                 float mirror = look.Get(MarkMirrorLookIds[s]) > 0 ? 1f : 0f;
 
-                posAxis = new Vector4(zone.Centre.x, zone.Centre.y, zone.Centre.z, zone.AxisId);
+                Vector3 centre = zone.Centre;
+                // a bigger bust swells inward over the cleavage: the chest marks move out with it so they stay on the visible skin
+                if (Female && (place == MarkPlaceChestRight || place == MarkPlaceChestLeft))
+                    centre.x += Mathf.Sign(centre.x) * MarkChestBustOutX * BustBarValue / 100f;
+                posAxis = new Vector4(centre.x, centre.y, centre.z, zone.AxisId);
                 paramVec = new Vector4(size, rotDeg * Mathf.Deg2Rad, shape, mirror);
                 col = ResolveMarkColor(look.Get(MarkColorLookIds[s]), skinColor);
             }
