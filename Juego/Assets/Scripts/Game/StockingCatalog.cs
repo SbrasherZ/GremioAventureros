@@ -30,6 +30,7 @@ public static class StockingCatalog
     static readonly Color Cream = new Color(0.93f, 0.88f, 0.76f, 1f);
     static readonly Color DarkGrey = new Color(0.22f, 0.21f, 0.25f, 1f);
     static readonly Color Bone = new Color(0.90f, 0.87f, 0.80f, 1f);
+    static readonly Color NightPurple = new Color(0.12f, 0.06f, 0.16f, 1f);
 
     // Saves store a type by its index here: only append, never reorder or remove.
     public static readonly (string Name, StockingLook Look)[] All =
@@ -60,5 +61,12 @@ public static class StockingCatalog
         ("Medias argyle", new StockingLook { Color = Navy, Color2 = Cream, BandColor = Crimson, Top = OverKneeTop, Sheer = Opaque, Band = StockingBand.Ribbed, Pattern = StockingPattern.Argyle }),
         ("Medias de estribo", new StockingLook { Color = White, Top = ThighHighTop, Sheer = Opaque, Band = StockingBand.Ribbed, Pattern = StockingPattern.Stirrup }),
         ("Vendas", new StockingLook { Color = Bone, Top = BandageTop, Sheer = Opaque, Pattern = StockingPattern.Bandage }),
+        ("Medias con cordón cruzado", new StockingLook { Color = Black, Top = ThighHighTop, Sheer = SheerMedium, Lacing = true, TrimColor = Crimson }),
+        ("Medias de alas de murciélago", new StockingLook { Color = Black, Top = ThighHighTop, Sheer = SheerThick, Trim = StockingTrim.BatWings, TrimColor = NightPurple }),
+        ("Medias con ribete de piel", new StockingLook { Color = White, Top = ThighHighTop, Sheer = Opaque, Band = StockingBand.Ribbed, Trim = StockingTrim.Fur, TrimColor = Cream }),
+        ("Medias con volante", new StockingLook { Color = White, Top = ThighHighTop, Sheer = SheerMedium, Trim = StockingTrim.Ruffle, TrimColor = White }),
+        ("Medias con cascabel", new StockingLook { Color = Black, Top = ThighHighTop, Sheer = Opaque, Band = StockingBand.Wide, BowColor = Crimson, Bell = true }),
+        ("Media armada", new StockingLook { Color = DarkGrey, Top = ThighHighTop, Sheer = Opaque, Band = StockingBand.Ribbed, Armour = true }),
+        ("Medias con correa de muslo", new StockingLook { Color = Black, Top = ThighHighTop, Sheer = SheerMedium, Strap = StockingStrap.Leather }),
     };
 }

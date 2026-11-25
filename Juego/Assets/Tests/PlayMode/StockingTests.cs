@@ -733,6 +733,11 @@ public class StockingTests
     const float CatalogDetailDist = 0.6f; // rare-stocking close-up camera distance (m)
     const float CatalogFeetLookY = 0.06f; // stirrup close-up aims at the feet (m)
     const float CatalogFeetLift = 0.15f; // ...from a little above, so the toes and heel read
+    const float CatalogPartsBandDrop = 0.03f; // batch 2 close-ups aim a little under the band top (m)
+    const float CatalogPartsFrontShare = 0.4f; // outer-side camera keeps a little of the front
+    const float CatalogPlatesLookY = 0.40f; // armour close-up aims at the knee (m)
+    const float CatalogPlatesDist = 1.0f; // and shows the whole lower leg (m)
+    const float CatalogLacingLift = 0.22f; // the laced slit sits about 62 cm up (m)
     const float CatalogCamDist = 1.9f; // front camera distance for the catalogue sheet (m)
     const float CatalogLookY = 0.55f; // aim height above the floor: feet to waist in frame (m)
     const float CatalogFov = 36f; // vertical FOV of the catalogue sheet (deg)
@@ -788,7 +793,10 @@ public class StockingTests
                 {
                     var uv5 = new List<Vector4>();
                     body.StockingRingRenderer.sharedMesh.GetUVs(5, uv5);
-                    int bowVerts = uv5.FindAll(u => u.w > 1.5f).Count;
+                    int bowVerts = uv5.FindAll(u => Mathf.Abs(u.w - 2f) < 0.1f).Count;
+                    bool wantsParts = sl.Trim != StockingTrim.None || sl.Bell || sl.Strap != StockingStrap.None || sl.Armour;
+                    int partVerts = uv5.FindAll(u => u.w > 2.5f).Count;
+                    if (wantsParts != (partVerts > 0)) problems.Add($"{name}: {partVerts} part vertices (trim, strap, bell, plates) in the band ring");
                     if ((sl.BowColor.a > 0.5f) != (bowVerts > 0)) problems.Add($"{name}: {bowVerts} bow vertices in the band ring");
                 }
                 if (sl.Pattern == StockingPattern.FishnetWide && !sl.Tights)
@@ -852,6 +860,38 @@ public class StockingTests
             File.WriteAllBytes(Path.Combine(GalleryFolder, "unity_medias_raras_detalle.png"), detailSheet.EncodeToPNG());
             Object.Destroy(detailSheet);
             foreach (var t in details) Object.Destroy(t);
+
+            // Batch 2, the mesh parts, up close: outer side of the right thigh, the band, the whole leg for the plates.
+            var parts = new List<Texture2D>();
+            StockingLook Named(string n) => System.Array.Find(StockingCatalog.All, e => e.Name == n).Look;
+            Vector3 bandAt = new Vector3(ru.position.x, Stage.y + StockingCatalog.ThighHighTop - CatalogPartsBandDrop, ru.position.z);
+            Vector3 outerFrom = bandAt + (worldForward * CatalogPartsFrontShare - lrAxis).normalized * CatalogDetailDist;
+            Vector3 partBandFrom = bandAt + (worldForward - lrAxis * CatalogThreeQuarter).normalized * CatalogDetailDist;
+            Vector3 legAt = new Vector3(ru.position.x, Stage.y + CatalogPlatesLookY, ru.position.z);
+            Vector3 legFrom = legAt + (worldForward - lrAxis * CatalogThreeQuarter).normalized * CatalogPlatesDist;
+            var gold = Named("Medias con correa de muslo");
+            gold.Strap = StockingStrap.Gold;
+            var partShots = new (string name, StockingLook look, Vector3 from, Vector3 at)[]
+            {
+                ("cordon", Named("Medias con cordón cruzado"), outerFrom, legAt + Vector3.up * CatalogLacingLift),
+                ("alas", Named("Medias de alas de murciélago"), outerFrom, bandAt),
+                ("piel", Named("Medias con ribete de piel"), partBandFrom, bandAt),
+                ("volante", Named("Medias con volante"), partBandFrom, bandAt),
+                ("cascabel", Named("Medias con cascabel"), partBandFrom, bandAt),
+                ("armada", Named("Media armada"), legFrom, legAt),
+                ("correa", Named("Medias con correa de muslo"), outerFrom, bandAt),
+                ("correa_oro", gold, outerFrom, bandAt),
+            };
+            foreach (var (shotName, shotLook, from, at) in partShots)
+            {
+                body.SetStocking(shotLook);
+                yield return null;
+                parts.Add(HumanBodyGalleryTests.Shot($"medias_raras_{shotName}", from, at, CatalogCloseFov, CatalogPanelWidth, CatalogPanelHeight, problems));
+            }
+            var partsSheet = CombineHorizontal(parts.ToArray());
+            File.WriteAllBytes(Path.Combine(GalleryFolder, "unity_medias_raras_detalle_2.png"), partsSheet.EncodeToPNG());
+            Object.Destroy(partsSheet);
+            foreach (var t in parts) Object.Destroy(t);
 
             for (int s = 0; s * CatalogPanelsPerSheet < panels.Count; s++)
             {

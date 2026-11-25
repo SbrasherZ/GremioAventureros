@@ -203,7 +203,8 @@ public sealed partial class HumanBody : MonoBehaviour
     // AnimeToon's per-leg stocking properties: the left leg's carry no suffix, the right leg's end in R.
     sealed class StockingSideIds
     {
-        public readonly int Color, Top, Band, Sheer, Stretch, BandStyle, Color2, BandColor, Pattern, Stripe, Net, WeltFrom, BowColor, Garter;
+        public readonly int Color, Top, Band, Sheer, Stretch, BandStyle, Color2, BandColor, Pattern, Stripe, Net, WeltFrom, BowColor, Garter,
+            TrimColor, StrapColor, MetalColor, Lacing;
 
         public StockingSideIds(string suffix)
         {
@@ -211,6 +212,7 @@ public sealed partial class HumanBody : MonoBehaviour
             Color = Id("Color"); Top = Id("Top"); Band = Id("Band"); Sheer = Id("Sheer"); Stretch = Id("Stretch");
             BandStyle = Id("BandStyle"); Color2 = Id("Color2"); BandColor = Id("BandColor"); Pattern = Id("Pattern");
             Stripe = Id("Stripe"); Net = Id("Net"); WeltFrom = Id("WeltFrom"); BowColor = Id("BowColor"); Garter = Id("Garter");
+            TrimColor = Id("TrimColor"); StrapColor = Id("StrapColor"); MetalColor = Id("MetalColor"); Lacing = Id("Lacing");
         }
     }
 
@@ -221,7 +223,7 @@ public sealed partial class HumanBody : MonoBehaviour
         public int[] ShapeMap;
         public int TopMm = int.MinValue;
         public StockingBand Band;
-        public bool Bow;
+        public int Parts; // RingPartsOf
         public int Side = -1;
     }
 
@@ -282,6 +284,12 @@ public sealed partial class HumanBody : MonoBehaviour
     public const float GarterBeltBottom = 0.10f; // garter belt lower edge in torso position (painted trousers' waist)
     public const float GarterBeltTop = 0.20f; // garter belt upper edge in torso position (about 4.5 cm tall)
     public const float GarterStrapWidth = 0.012f; // garter strap width (m)
+    public const float LacingStart = 0.02f; // laced slit starts this far below the band (m)
+    public const float LacingLength = 0.14f; // laced slit length down the outer thigh (m)
+    public const float LacingPitch = 0.028f; // one cord crossing every 2.8 cm (m)
+    static readonly Color DefaultStrapColor = new Color(0.36f, 0.22f, 0.12f, 1f); // brown leather
+    static readonly Color DefaultGoldColor = new Color(0.95f, 0.76f, 0.30f, 1f);
+    static readonly Color DefaultSteelColor = new Color(0.70f, 0.72f, 0.76f, 1f);
     const float StockingNoWelt = 10f; // welt start past any leg position: no reinforced knit
     const float TightsLegTop = 10f; // tights paint the whole leg zone
     const float ShaderPatternFishnet = 3f; // AnimeToon _StockingPattern value for both fishnets
@@ -330,8 +338,8 @@ public sealed partial class HumanBody : MonoBehaviour
     static readonly Dictionary<bool, Material[]> SharedBaseMaterials = new Dictionary<bool, Material[]>();
     static readonly Dictionary<bool, Mesh> SharedPaintedMeshes = new Dictionary<bool, Mesh>();
     static readonly Dictionary<bool, LegMetrics> SharedLegMetrics = new Dictionary<bool, LegMetrics>();
-    static readonly Dictionary<(bool female, int topMm, StockingBand band, bool bow, int side), Mesh> SharedStockingRingMeshes =
-        new Dictionary<(bool, int, StockingBand, bool, int), Mesh>();
+    static readonly Dictionary<(bool female, int topMm, StockingBand band, int parts, int side), Mesh> SharedStockingRingMeshes =
+        new Dictionary<(bool, int, StockingBand, int, int), Mesh>();
     static readonly HashSet<string> WarnedMissingBlendShapes = new HashSet<string>(StringComparer.Ordinal);
     static Texture2D sharedStockingKnitMap;
     static Texture2D sharedStockingJerseyMap;
@@ -894,7 +902,7 @@ public sealed partial class HumanBody : MonoBehaviour
         else if (hasMetrics)
         {
             int mmL = Mathf.RoundToInt(left.Top * StockingTopMmScale), mmR = Mathf.RoundToInt(right.Top * StockingTopMmScale);
-            bool bowL = left.BowColor.a > StockingOnAlphaThreshold, bowR = right.BowColor.a > StockingOnAlphaThreshold;
+            int bowL = RingPartsOf(left), bowR = RingPartsOf(right); // bow, bell, trim, strap, armour
             if (onL && onR && mmL == mmR && left.Band == right.Band && bowL == bowR)
             {
                 EnsureStockingRing(stockingRings[0], 0, mmL, topL, StockingBandHeightFor(left.Band) / span, left.Band, bowL, metrics);
@@ -946,6 +954,13 @@ public sealed partial class HumanBody : MonoBehaviour
         mat.SetVector(ids.Net, netSize);
         mat.SetFloat(ids.WeltFrom, weltFrom);
         mat.SetColor(ids.BowColor, look.BowColor);
+        mat.SetColor(ids.TrimColor, look.TrimColor.a > StockingOnAlphaThreshold ? look.TrimColor : look.Color);
+        mat.SetColor(ids.StrapColor, look.StrapColor.a > StockingOnAlphaThreshold ? look.StrapColor : DefaultStrapColor);
+        mat.SetColor(ids.MetalColor, look.MetalColor.a > StockingOnAlphaThreshold ? look.MetalColor
+            : look.Armour ? DefaultSteelColor : DefaultGoldColor);
+        mat.SetVector(ids.Lacing, look.Lacing
+            ? new Vector4(1f, LacingStart / span, LacingLength / span, LacingPitch / span)
+            : Vector4.zero);
         mat.SetVector(ids.Garter, belt
             ? new Vector4(GarterBeltBottom, GarterBeltTop, look.Garters ? 0.5f * GarterStrapWidth : 0f, 0f)
             : Vector4.zero);
@@ -976,13 +991,13 @@ public sealed partial class HumanBody : MonoBehaviour
         slot.Side = -1;
     }
 
-    void EnsureStockingRing(StockingRingSlot slot, int side, int topMm, float topLegPos, float bandLegPos, StockingBand band, bool bow, LegMetrics metrics)
+    void EnsureStockingRing(StockingRingSlot slot, int side, int topMm, float topLegPos, float bandLegPos, StockingBand band, int parts, LegMetrics metrics)
     {
-        if (slot.Renderer != null && slot.Side == side && slot.TopMm == topMm && slot.Band == band && slot.Bow == bow) return;
+        if (slot.Renderer != null && slot.Side == side && slot.TopMm == topMm && slot.Band == band && slot.Parts == parts) return;
         ClearStockingRing(slot);
         if (skinnedRenderer == null || skinnedRenderer.sharedMesh == null) return;
 
-        var ringMesh = GetOrCreateStockingRingMesh(Female, topMm, topLegPos, bandLegPos, band, bow, side, skinnedRenderer.sharedMesh, metrics);
+        var ringMesh = GetOrCreateStockingRingMesh(Female, topMm, topLegPos, bandLegPos, band, parts, side, skinnedRenderer.sharedMesh, metrics);
         if (ringMesh == null) return;
 
         Material legMat = null;
@@ -1030,7 +1045,7 @@ public sealed partial class HumanBody : MonoBehaviour
         slot.ShapeMap = map;
         slot.TopMm = topMm;
         slot.Band = band;
-        slot.Bow = bow;
+        slot.Parts = parts;
         slot.Side = side;
     }
 
@@ -1089,16 +1104,16 @@ public sealed partial class HumanBody : MonoBehaviour
         float topLegPos,
         float bandLegPos,
         StockingBand band,
-        bool bow,
+        int parts,
         int side,
         Mesh srcMesh,
         LegMetrics metrics)
     {
-        var key = (female, topMm, band, bow, side);
+        var key = (female, topMm, band, parts, side);
         if (SharedStockingRingMeshes.TryGetValue(key, out var cached) && cached != null)
             return cached;
 
-        var built = BuildStockingRingMesh(female, topMm, topLegPos, bandLegPos, band, bow, side, srcMesh, metrics);
+        var built = BuildStockingRingMesh(female, topMm, topLegPos, bandLegPos, band, parts, side, srcMesh, metrics);
         if (built != null)
             SharedStockingRingMeshes[key] = built;
         return built;
@@ -1113,11 +1128,12 @@ public sealed partial class HumanBody : MonoBehaviour
         float topLegPos,
         float bandLegPos,
         StockingBand band,
-        bool bow,
+        int parts,
         int side,
         Mesh srcMesh,
         LegMetrics metrics)
     {
+        bool bow = PartBow(parts);
         var srcVerts = srcMesh.vertices;
         int srcCount = srcVerts.Length;
         if (srcCount == 0 || bandLegPos <= 1e-6f) return null;
@@ -1140,8 +1156,6 @@ public sealed partial class HumanBody : MonoBehaviour
 
         bool hasTangents = srcTangents != null && srcTangents.Length == srcCount;
         bool hasUv0 = srcUv0 != null && srcUv0.Length == srcCount;
-        float bandMin = topLegPos - bandLegPos;
-        float bandMax = topLegPos;
         Vector3 up = metrics.Up.sqrMagnitude > 1e-6f ? metrics.Up.normalized : Vector3.up;
 
         var outPositions = new List<Vector3>(512);
@@ -1159,6 +1173,7 @@ public sealed partial class HumanBody : MonoBehaviour
         var lipVertMap = new Dictionary<(int a, int b, byte plane, byte kind), int>(256);
         var usedSourceMask = new bool[srcCount];
         var usedSourceIndices = new List<int>(256);
+        float curFlag = 1f, curThickness = StockingBandThickness;
 
         int AddVertex(RingClipVert cv, float offset, bool overrideNormal, Vector3 lipNormal)
         {
@@ -1206,7 +1221,7 @@ public sealed partial class HumanBody : MonoBehaviour
             outUv4.Add(a == b ? srcUv4[a] : Vector3.Lerp(srcUv4[a], srcUv4[b], t));
 
             Vector4 uv5 = a == b ? srcUv5[a] : Vector4.Lerp(srcUv5[a], srcUv5[b], t);
-            uv5.w = 1f;
+            uv5.w = curFlag;
             outUv5.Add(uv5);
 
             outWeights.Add(a == b ? NormalizeBoneWeight(srcWeights[a]) : LerpBoneWeight(srcWeights[a], srcWeights[b], t));
@@ -1219,7 +1234,7 @@ public sealed partial class HumanBody : MonoBehaviour
             var k = (cv.SrcA, cv.SrcB, cv.PlaneTag);
             if (!outerVertMap.TryGetValue(k, out int idx))
             {
-                idx = AddVertex(cv, StockingBandThickness, false, Vector3.zero);
+                idx = AddVertex(cv, curThickness, false, Vector3.zero);
                 outerVertMap[k] = idx;
             }
             return idx;
@@ -1240,6 +1255,11 @@ public sealed partial class HumanBody : MonoBehaviour
         var polyB = new List<RingClipVert>(6);
         var polyIndices = new int[6];
 
+        // One clipped band of leg skin between two leg positions, offset by thickness, with closed lips.
+        void ClipBand(float bandMin, float bandMax, float flag, float thickness, byte tagBase)
+        {
+        curFlag = flag;
+        curThickness = thickness;
         for (int sub = 0; sub < srcMesh.subMeshCount; sub++)
         {
             var subTris = srcMesh.GetTriangles(sub);
@@ -1262,9 +1282,9 @@ public sealed partial class HumanBody : MonoBehaviour
                 polyA.Add(new RingClipVert(i1, i1, 0f, l1, 0));
                 polyA.Add(new RingClipVert(i2, i2, 0f, l2, 0));
 
-                ClipPolygonAgainstPlane(polyA, polyB, srcUv3, bandMin, true, 1);
+                ClipPolygonAgainstPlane(polyA, polyB, srcUv3, bandMin, true, (byte)(tagBase + 1));
                 if (polyB.Count < 3) continue;
-                ClipPolygonAgainstPlane(polyB, polyA, srcUv3, bandMax, false, 2);
+                ClipPolygonAgainstPlane(polyB, polyA, srcUv3, bandMax, false, (byte)(tagBase + 2));
                 int m = polyA.Count;
                 if (m < 3) continue;
 
@@ -1300,8 +1320,8 @@ public sealed partial class HumanBody : MonoBehaviour
                     Vector3 lipNormal = onTop ? up : -up;
                     byte outerKind = (byte)(onTop ? 0 : 2);
                     byte innerKind = (byte)(onTop ? 1 : 3);
-                    int aOut = GetOrAddLip(eA, outerKind, StockingBandThickness, lipNormal);
-                    int bOut = GetOrAddLip(eB, outerKind, StockingBandThickness, lipNormal);
+                    int aOut = GetOrAddLip(eA, outerKind, curThickness, lipNormal);
+                    int bOut = GetOrAddLip(eB, outerKind, curThickness, lipNormal);
                     if ((outPositions[bOut] - outPositions[aOut]).sqrMagnitude < 1e-12f) continue;
                     int aIn = GetOrAddLip(eA, innerKind, 0f, lipNormal);
                     int bIn = GetOrAddLip(eB, innerKind, 0f, lipNormal);
@@ -1320,7 +1340,11 @@ public sealed partial class HumanBody : MonoBehaviour
                 }
             }
         }
+        }
 
+        float bandMin = topLegPos - bandLegPos;
+        float bandMax = topLegPos;
+        ClipBand(bandMin, bandMax, 1f, StockingBandThickness, 0);
         if (outPositions.Count == 0 || outTriangles.Count == 0) return null;
 
         if (bow)
@@ -1361,9 +1385,99 @@ public sealed partial class HumanBody : MonoBehaviour
             }
         }
 
+        // Thigh strap: a second clipped band (leather or gold), above the stocking band when they would meet.
+        var strap = PartStrap(parts);
+        float span = Mathf.Max(1e-5f, metrics.Span);
+        float strapH = strap == StockingStrap.Gold ? StrapGoldHeight : StrapLeatherHeight;
+        float strapHi = StrapTop / span, strapLo = strapHi - strapH / span;
+        if (strap != StockingStrap.None)
+        {
+            if (strapHi > bandMin && strapLo < bandMax)
+            {
+                strapHi = bandMax + (StrapClearance + strapH) / span; // over-knee socks: the strap goes above their band
+                strapLo = strapHi - strapH / span;
+            }
+            ClipBand(strapLo, strapHi, strap == StockingStrap.Gold ? MetalRingFlag : StrapRingFlag,
+                strap == StockingStrap.Gold ? StrapGoldThickness : StrapLeatherThickness, 2);
+        }
+
+        void Commit(PartMesh pm, float flag, bool fromSkin)
+        {
+            int baseIdx = outPositions.Count;
+            for (int k = 0; k < pm.Pos.Count; k++)
+            {
+                int a = pm.Anchor[k];
+                outPositions.Add(pm.Pos[k]);
+                outNormals.Add(pm.Nrm[k]);
+                if (fromSkin)
+                {
+                    if (!usedSourceMask[a]) { usedSourceMask[a] = true; usedSourceIndices.Add(a); }
+                    if (hasTangents) outTangents.Add(srcTangents[a]);
+                    if (hasUv0) outUv0.Add(srcUv0[a]);
+                    Vector4 uv3 = srcUv3[a];
+                    uv3.x = 3f;
+                    outUv3.Add(uv3);
+                    outUv4.Add(srcUv4[a]);
+                    Vector4 uv5 = srcUv5[a];
+                    uv5.w = flag;
+                    outUv5.Add(uv5);
+                    outWeights.Add(NormalizeBoneWeight(srcWeights[a]));
+                    outSources.Add(new RingVertexSource(a, a, 0f, true));
+                }
+                else
+                {
+                    if (hasTangents) outTangents.Add(outTangents[a]);
+                    if (hasUv0) outUv0.Add(outUv0[a]);
+                    outUv3.Add(outUv3[a]);
+                    outUv4.Add(outUv4[a]);
+                    Vector4 uv5 = outUv5[a];
+                    uv5.w = flag;
+                    outUv5.Add(uv5);
+                    outWeights.Add(outWeights[a]);
+                    var src = outSources[a];
+                    outSources.Add(new RingVertexSource(src.SrcA, src.SrcB, src.T, true));
+                }
+            }
+            foreach (int t in pm.Tris) outTriangles.Add(baseIdx + t);
+        }
+
+        var trim = PartTrim(parts);
+        {
+            Vector3 fwd = metrics.Forward.sqrMagnitude > 1e-6f ? metrics.Forward.normalized : Vector3.forward;
+            var ringVerts = new List<int>(outerVertMap.Values);
+            foreach (float sideSign in new[] { -1f, 1f })
+            {
+                if (side != 0 && (sideSign < 0f) != (side == 1)) continue;
+                bool OnLeg(int vi) => Mathf.Sign(outPositions[vi].x) == sideSign;
+                var top = ringVerts.FindAll(vi => OnLeg(vi) && Mathf.Approximately(outUv5[vi].w, 1f) && outUv3[vi].w >= bandMax - StockingClipPlaneEpsilon);
+                var bottom = ringVerts.FindAll(vi => OnLeg(vi) && Mathf.Approximately(outUv5[vi].w, 1f) && outUv3[vi].w <= bandMin + StockingClipPlaneEpsilon);
+                Vector3 frontOuter = (fwd * BowFrontWeight + Vector3.right * (sideSign * BowSideWeight)).normalized;
+                Vector3 outer = Vector3.right * sideSign;
+                var pm = new PartMesh();
+                if (trim == StockingTrim.Ruffle) AppendRuffle(pm, OrderedEdge(top, outPositions, metrics, sideSign, bandMax), outPositions, metrics, sideSign, bandMax);
+                else if (trim == StockingTrim.Fur) AppendFur(pm, OrderedEdge(top, outPositions, metrics, sideSign, bandMax), outPositions, metrics, sideSign, bandMax);
+                else if (trim == StockingTrim.BatWings && top.Count > 0) AppendBatWings(pm, BestFacing(top, outNormals, outer), outPositions, outNormals, metrics);
+                if (pm.Pos.Count > 0) Commit(pm, TrimRingFlag, false);
+                var metal = new PartMesh();
+                if (PartBell(parts) && bottom.Count > 0) AppendBell(metal, BestFacing(bottom, outNormals, frontOuter), outPositions, outNormals, metrics);
+                if (strap == StockingStrap.Leather)
+                {
+                    var strapTop = ringVerts.FindAll(vi => OnLeg(vi) && Mathf.Approximately(outUv5[vi].w, StrapRingFlag) && outUv3[vi].w >= strapHi - StockingClipPlaneEpsilon);
+                    if (strapTop.Count > 0) AppendBuckle(metal, BestFacing(strapTop, outNormals, outer), outPositions, outNormals, metrics, strapH);
+                }
+                if (metal.Pos.Count > 0) Commit(metal, MetalRingFlag, false);
+                if (PartArmour(parts))
+                {
+                    var plates = new PartMesh();
+                    AppendPlates(plates, srcVerts, srcUv3, metrics, sideSign);
+                    if (plates.Pos.Count > 0) Commit(plates, MetalRingFlag, true);
+                }
+            }
+        }
+
         var ringMesh = new Mesh
         {
-            name = $"StockingBandRing_{(female ? "F" : "M")}_{topMm}_{band}{(bow ? "_Bow" : "")}",
+            name = $"StockingBandRing_{(female ? "F" : "M")}_{topMm}_{band}_p{parts}",
             indexFormat = outPositions.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16,
         };
         ringMesh.SetVertices(outPositions);

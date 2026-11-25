@@ -89,6 +89,14 @@ Shader "Gremio/AnimeToon"
         _StockingWeltFromR ("Stocking Welt From R", Float) = 10.0
         _StockingBowColorR ("Stocking Bow Color R", Color) = (0, 0, 0, 0)
         _StockingGarterR ("Stocking Garter R", Vector) = (0, 0, 0, 0)
+        _StockingTrimColor ("Stocking Trim Color", Color) = (0, 0, 0, 0)
+        _StockingStrapColor ("Stocking Strap Color", Color) = (0, 0, 0, 0)
+        _StockingMetalColor ("Stocking Metal Color", Color) = (0, 0, 0, 0)
+        _StockingLacing ("Stocking Lacing (on, start below band, length, pitch; leg units)", Vector) = (0, 0, 0, 0)
+        _StockingTrimColorR ("Stocking Trim Color R", Color) = (0, 0, 0, 0)
+        _StockingStrapColorR ("Stocking Strap Color R", Color) = (0, 0, 0, 0)
+        _StockingMetalColorR ("Stocking Metal Color R", Color) = (0, 0, 0, 0)
+        _StockingLacingR ("Stocking Lacing R", Vector) = (0, 0, 0, 0)
         [Header(Face paint and brows)]
         _FaceEye ("Face Eye Landmark (eyeX, eyeY, eyeZ, 0)", Vector) = (0, 0, 0, 0)
         _FaceMouth ("Face Mouth Landmark (mouthX, mouthY, mouthZ, 0)", Vector) = (0, 0, 0, 0)
@@ -210,6 +218,14 @@ Shader "Gremio/AnimeToon"
             float _StockingWeltFromR;
             half4 _StockingBowColorR;
             float4 _StockingGarterR;
+            half4 _StockingTrimColor;
+            half4 _StockingStrapColor;
+            half4 _StockingMetalColor;
+            float4 _StockingLacing;
+            half4 _StockingTrimColorR;
+            half4 _StockingStrapColorR;
+            half4 _StockingMetalColorR;
+            float4 _StockingLacingR;
             float4 _FaceEye;
             float4 _FaceMouth;
             float4 _FaceBrow;
@@ -339,6 +355,15 @@ Shader "Gremio/AnimeToon"
         #define STOCKING_PATTERN_ARGYLE 11
         #define STOCKING_PATTERN_STIRRUP 12
         #define STOCKING_PATTERN_BANDAGE 13
+        #define STOCKING_PART_BOW 2 // band ring part flags (UV5.w, HumanBody): bow, strap, metal, trim
+        #define STOCKING_PART_STRAP 3
+        #define STOCKING_PART_METAL 4
+        #define STOCKING_FABRIC_DARKEN 0.25h // jersey grain on strap leather and fabric trims
+        #define STOCKING_METAL_RIM 0.6h // metal brightens toward grazing angles
+        #define STOCKING_LACE_SLIT_HALF 0.01 // laced slit half width (m)
+        #define STOCKING_LACE_CORD_HALF 0.001 // lacing cord half width (m)
+        #define STOCKING_LACE_HEM 0.0015 // darker hem along both slit edges (m)
+        #define STOCKING_LACE_HEM_DARKEN 0.6h
         #define STOCKING_NET_STRETCH_THIN 0.4 // share of fishnet thread width lost at full joint stretch
         #define STOCKING_NET_EDGE 0.6h // fishnet holes close up toward the silhouette edge by this much
         #define STOCKING_NET_FADE_FROM 0.2 // fishnet cells per pixel where the net starts fading to its average
@@ -379,6 +404,10 @@ Shader "Gremio/AnimeToon"
             float weltFrom;
             half4 bowColor;
             float4 garter;
+            half4 trimColor;
+            half4 strapColor;
+            half4 metalColor;
+            float4 lacing;
         };
 
         // The stocking of the leg at mesh x (Left bones sit at -x).
@@ -400,6 +429,10 @@ Shader "Gremio/AnimeToon"
             s.weltFrom = right ? _StockingWeltFromR : _StockingWeltFrom;
             s.bowColor = right ? _StockingBowColorR : _StockingBowColor;
             s.garter = right ? _StockingGarterR : _StockingGarter;
+            s.trimColor = right ? _StockingTrimColorR : _StockingTrimColor;
+            s.strapColor = right ? _StockingStrapColorR : _StockingStrapColor;
+            s.metalColor = right ? _StockingMetalColorR : _StockingMetalColor;
+            s.lacing = right ? _StockingLacingR : _StockingLacing;
             return s;
         }
 
@@ -1170,8 +1203,20 @@ Shader "Gremio/AnimeToon"
                     float2 legUV = stockingUV;
                     if (input.stretch.w > 1.5)
                     {
-                        stockingOpacity = 1.0h; // ribbon bow: flat colour, lit like the band
-                        albedo.rgb = ss.bowColor.rgb;
+                        // ring parts: bow, leather strap, metal (buckle, bell, gold armlet, plates), fabric trims
+                        int part = (int)round(input.stretch.w);
+                        half3 partColor = part == STOCKING_PART_BOW ? ss.bowColor.rgb
+                            : part == STOCKING_PART_STRAP ? ss.strapColor.rgb
+                            : part == STOCKING_PART_METAL ? ss.metalColor.rgb : ss.trimColor.rgb;
+                        if (part == STOCKING_PART_METAL)
+                            partColor *= 1.0h + STOCKING_METAL_RIM * (half)pow(1.0 - saturate(dot(normalWS, viewDir)), 2.0);
+                        else if (part != STOCKING_PART_BOW && stockingDetail)
+                        {
+                            half grain = SAMPLE_TEXTURE2D(_StockingJerseyMap, sampler_StockingJerseyMap, legUV * STOCKING_JERSEY_REPEAT).r;
+                            partColor *= 1.0h - (1.0h - grain) * STOCKING_FABRIC_DARKEN;
+                        }
+                        stockingOpacity = 1.0h;
+                        albedo.rgb = partColor;
                     }
                     else if (isRing)
                     {
@@ -1302,6 +1347,28 @@ Shader "Gremio/AnimeToon"
                                 half shade = lerp(STOCKING_BANDAGE_SHADE, 1.0h, (half)smoothstep(0.0, 0.6, f));
                                 knitColor = ss.color.rgb * shade * (1.0h - STOCKING_BANDAGE_EDGE_DARKEN * edge);
                                 op = (half)saturate((stockingUV.y - STOCKING_BANDAGE_BOTTOM) / stockingUVAA.y + 0.5);
+                            }
+                        }
+                        if (ss.lacing.x > 0.5 && !tightsTorso)
+                        {
+                            // laced slit down the outer thigh: skin between crossed cords, darker hems
+                            float r = max(stockingRadius, STOCKING_MIN_RADIUS);
+                            float lx = stockingUV.x - (input.bindPos.x < 0.0 ? -1.0 : 1.0) * 0.5 * STOCKING_PI * r;
+                            float ly = (ss.top - ss.band - ss.lacing.y) - input.paintT.z;
+                            if (ly >= 0.0 && ly <= ss.lacing.z)
+                            {
+                                float aaU = stockingUVAA.x;
+                                float tri = 1.0 - 4.0 * abs(frac(ly / max(ss.lacing.w, STOCKING_MIN_WIDTH) + 0.25) - 0.5);
+                                float hw = STOCKING_LACE_SLIT_HALF;
+                                half slit = (half)saturate((hw - abs(lx)) / aaU + 0.5);
+                                float cordD = min(abs(lx - hw * tri), abs(lx + hw * tri));
+                                half cord = (half)saturate((STOCKING_LACE_CORD_HALF - cordD) / aaU + 0.5);
+                                half hem = (half)saturate((STOCKING_LACE_HEM - abs(abs(lx) - hw)) / aaU + 0.5);
+                                op = lerp(op, 0.0h, slit);
+                                knitColor *= 1.0h - (1.0h - STOCKING_LACE_HEM_DARKEN) * hem;
+                                op = max(op, hem);
+                                knitColor = lerp(knitColor, ss.trimColor.rgb, cord);
+                                op = max(op, cord);
                             }
                         }
                         stockingOpacity = saturate(op);

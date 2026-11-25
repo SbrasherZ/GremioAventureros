@@ -27,6 +27,31 @@ public struct StockingLook
     public Color BowColor;    // ribbon bow on the outer front of the band; alpha 0 = no bow
     public bool Garters;      // garter belt at the waist and two straps down to the band (lingerie set)
     public StockingSides Sides; // both legs (default) or one leg bare (single thigh-high look)
+    public StockingTrim Trim; // mesh trim on the band top: bat wings, fur roll or ruffle
+    public Color TrimColor;   // trim and lacing cord colour; alpha 0 uses Color
+    public bool Bell;         // a bell hanging from the band front
+    public StockingStrap Strap; // thigh strap: leather with a buckle, or a gold armlet
+    public Color StrapColor;  // leather strap colour; alpha 0 = brown
+    public Color MetalColor;  // buckle, bell, gold armlet and armour; alpha 0 = gold (steel for armour)
+    public bool Armour;       // shin, knee and thigh plates over the stocking
+    public bool Lacing;       // laced slit down the outer thigh, skin between crossed cords
+}
+
+// Mesh trims on a stocking band top. Saved by number once stockings are items: only append.
+public enum StockingTrim
+{
+    None,
+    BatWings,
+    Fur,
+    Ruffle,
+}
+
+// Thigh strap around the stocking. Saved by number: only append.
+public enum StockingStrap
+{
+    None,
+    Leather,
+    Gold,
 }
 
 // Which legs wear the stocking. Saved by number once stockings are items: only append.
