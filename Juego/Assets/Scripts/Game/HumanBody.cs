@@ -1867,6 +1867,7 @@ public sealed partial class HumanBody : MonoBehaviour
     void LateUpdate()
     {
         UpdateFace();
+        SyncBeardShapes();
         if (!stockingOn) return;
         UpdateStockingDent();
         UpdateStockingDrive();

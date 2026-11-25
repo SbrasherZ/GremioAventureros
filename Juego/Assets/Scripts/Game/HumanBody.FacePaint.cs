@@ -68,7 +68,12 @@ public sealed partial class HumanBody
     const int BrowStyleThick = 3;
     const int BrowStyleShort = 4;
     const int BrowThicknessNeutral = 50;
-    const int BeardStyleMax = 6; // 0 none, 1 Sombra, 2 Perilla, 3 Bigote, 4 Candado, 5 Corta, 6 Larga
+    const int BeardStyleMax = 6; // 0 none, 1 Sombra (painted), 2..6 meshes in BeardMeshes
+    const int BeardShadowStyle = 1;
+    // beard_style -> barbas/barba_<name>_m.fbx (herramientas/blender/barbas_makehuman.py); null: no mesh
+    static readonly string[] BeardMeshes = { null, null, "patillas", "bigote", "candado", "desarreglada", "vikinga" };
+    const string BeardPathFormat = "Personajes/barbas/barba_{0}_m";
+    const string BeardTexturePathFormat = "Personajes/barbas/{0}";
 
     static readonly int FaceEyeId = Shader.PropertyToID("_FaceEye");
     static readonly int FaceMouthId = Shader.PropertyToID("_FaceMouth");
@@ -279,16 +284,52 @@ public sealed partial class HumanBody
         }
     }
 
-    // Painted male beards on Face_00 skin (colour follows hair; always zero on female bodies).
+    // Male beards (colour follows hair; never on female bodies): Sombra painted on Face_00 skin, the rest MakeHuman meshes.
     void ApplyBeard(CharacterLook look, Color hairColor)
     {
         int style = !Female && look != null ? Mathf.Clamp(look.Get(BeardStyleLookId), 0, BeardStyleMax) : 0;
-        Color beardColor = style > 0 ? new Color(hairColor.r, hairColor.g, hairColor.b, 1f) : Color.clear;
+        int painted = style == BeardShadowStyle ? style : 0;
+        Color beardColor = painted > 0 ? new Color(hairColor.r, hairColor.g, hairColor.b, 1f) : Color.clear;
         for (int i = 0; i < faceSkinMaterials.Count; i++)
         {
             var mat = faceSkinMaterials[i];
-            mat.SetFloat(BeardStyleId, style);
+            mat.SetFloat(BeardStyleId, painted);
             mat.SetColor(BeardColorId, beardColor);
         }
+        SetBeardMesh(BeardMeshes[style] ?? string.Empty);
+        for (int i = 0; i < beardMaterials.Count; i++) beardMaterials[i].SetColor(TintId, hairColor);
+    }
+
+    SkinnedMeshRenderer beardRenderer;
+    string beardMesh = string.Empty;
+    int[] beardShapeMap; // beard blend shape -> body blend shape of the same name (Fcl_MTH_*, jaw...), -1 none
+    readonly System.Collections.Generic.List<Material> beardMaterials = new System.Collections.Generic.List<Material>();
+    readonly System.Collections.Generic.List<Transform> beardBoneRoots = new System.Collections.Generic.List<Transform>();
+
+    void SetBeardMesh(string name)
+    {
+        if (name == beardMesh) return;
+        beardMesh = name;
+        DestroyAttachment(beardRenderer, beardMaterials);
+        beardRenderer = null;
+        beardShapeMap = null;
+        DestroyExtraBoneRoots(beardBoneRoots);
+        if (name.Length == 0) return;
+        beardRenderer = InstantiateAndRebind(string.Format(BeardPathFormat, name), "beard", beardBoneRoots);
+        if (beardRenderer == null) return;
+        AssignCutoutToonMaterials(beardRenderer, string.Format(BeardTexturePathFormat, name), hairTint, beardMaterials);
+        var mesh = beardRenderer.sharedMesh;
+        var body = skinnedRenderer.sharedMesh;
+        beardShapeMap = new int[mesh.blendShapeCount];
+        for (int i = 0; i < beardShapeMap.Length; i++) beardShapeMap[i] = body.GetBlendShapeIndex(mesh.GetBlendShapeName(i));
+        SyncBeardShapes();
+    }
+
+    // The beard carries the face keys it sits on; every frame it takes the body's weights (gestures, moods, face sliders).
+    void SyncBeardShapes()
+    {
+        if (beardRenderer == null || beardShapeMap == null) return;
+        for (int i = 0; i < beardShapeMap.Length; i++)
+            if (beardShapeMap[i] >= 0) beardRenderer.SetBlendShapeWeight(i, skinnedRenderer.GetBlendShapeWeight(beardShapeMap[i]));
     }
 }

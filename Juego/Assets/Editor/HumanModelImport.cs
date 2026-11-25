@@ -56,5 +56,11 @@ sealed class HumanModelImport : AssetPostprocessor
             importer.importBlendShapes = false;
             importer.isReadable = true; // HeavyArmour squashes the hair under the helmet (a mesh copy)
         }
+        // Beards (barbas/barba_*.fbx): rebound like the hair, but they keep the face keys (HumanBody.SyncBeardShapes).
+        if (System.IO.Path.GetFileName(assetPath).StartsWith("barba_", StringComparison.OrdinalIgnoreCase))
+        {
+            importer.animationType = ModelImporterAnimationType.Generic;
+            importer.avatarSetup = ModelImporterAvatarSetup.NoAvatar;
+        }
     }
 }
