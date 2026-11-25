@@ -153,6 +153,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     Vector3 dodgeDir, flightDir;
     Knock flight;
     float flightAlong;
+    ScarSource knockSource;
 
     public static ArenaPlayer Create(ArenaBootstrap arena, Vector3 at, float yaw)
     {
@@ -1898,6 +1899,7 @@ public sealed class ArenaPlayer : MonoBehaviour
             flight = k;
             flightDir = away;
             flightAlong = 0;
+            knockSource = ScarRules.SourceFor(from?.Spec, a);
         }
         else if (k.Distance > 0)
         {
@@ -1914,6 +1916,18 @@ public sealed class ArenaPlayer : MonoBehaviour
         staggerLength = flight.GetUp * StatRules.Quickness(Stats);
         shake = Mathf.Max(shake, 0.3f);
         arena.Fx.Dust(transform.position + Vector3.down * 0.9f, 8);
+        TryInflictScar();
+    }
+
+    void TryInflictScar()
+    {
+        var look = ArenaBootstrap.BossLook;
+        if (look == null) return;
+        string desc = ScarRules.TryInflict(Rng, knockSource, look, out var scar);
+        if (desc == null) return;
+        ArenaBootstrap.PendingBossScars.Add(scar);
+        if (Body && Body.Figure && Body.Figure.Human) Body.Figure.Human.RefreshMarks(look);
+        Note?.Invoke($"Te quedó {desc}");
     }
 
     // 0 standing .. 1 lying, through the get-up time: down at once, up again over its end.

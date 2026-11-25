@@ -411,6 +411,22 @@ public partial class GuildBootstrap
         if (save) Save();
     }
 
+    // Applies scars rolled during the arena or an outing onto the reloaded guild.PlayerLook, then rebuilds the body and saves.
+    void CollectBossScars()
+    {
+        if (ArenaBootstrap.PendingBossScars.Count == 0) return;
+        bool applied = false;
+        if (guild?.PlayerLook != null)
+        {
+            foreach (var scar in ArenaBootstrap.PendingBossScars)
+                if (ScarRules.Apply(guild.PlayerLook, scar)) applied = true;
+        }
+        ArenaBootstrap.PendingBossScars.Clear();
+        if (!applied) return;
+        SpawnPlayerBody();
+        Save();
+    }
+
     void ApplyOutingReturn()
     {
         var ret = Outing.PendingReturn;

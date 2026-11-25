@@ -45,6 +45,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     public static StatBlock BossStats; // the Boss's stats, handed over with the gear; null outside the guild
     // Experience the Boss earned by kills since leaving the guild; the guild reboots from its save, so it collects this on the way back.
     public static int PendingBossExperience;
+    // Scars the Boss gained from knock-downs since leaving the guild; applied to guild.PlayerLook on return.
+    public static readonly List<ScarMark> PendingBossScars = new List<ScarMark>();
     public const int BossLoadout = -1;
     public int Variant { get; private set; }
     enum OutingState { None, RoomActive, RoomTransition, Won, Lost, Abandoned }

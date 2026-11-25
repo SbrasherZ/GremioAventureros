@@ -1254,6 +1254,7 @@ namespace AdventurersGuild.Core
         public const int FairStallRent = 20;
         public const double FairPrice = 0.5;
         public const int TempleOffering = 5;
+        public const int TempleCureCost = 20;
         public const double TempleBlessDeathFactor = 0.8;
 
         public static int FairStallsAt(int level) =>
@@ -1307,6 +1308,17 @@ namespace AdventurersGuild.Core
             a.Copper -= TempleOffering;
             Copper += TempleOffering;
             a.Blessed = true;
+            return true;
+        }
+
+        // Heals all battle scars (1, 2, 3, 9) on the Boss's look at a finished Temple, keeping tattoos intact.
+        public bool CureBossScars()
+        {
+            if (PlayerLook == null || !ScarRules.HasScars(PlayerLook)
+                || FinishedSiteCount(GuildSiteKind.Temple) <= 0 || Copper < TempleCureCost)
+                return false;
+            Copper -= TempleCureCost;
+            ScarRules.ClearScars(PlayerLook);
             return true;
         }
 

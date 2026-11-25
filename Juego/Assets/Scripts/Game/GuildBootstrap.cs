@@ -339,6 +339,7 @@ public partial class GuildBootstrap : MonoBehaviour
         CreateReceptionists();
         CollectBossExperience(ArenaBootstrap.PendingBossExperience);
         ArenaBootstrap.PendingBossExperience = 0;
+        CollectBossScars();
         bool returningFromOuting = Outing.PendingReturn != null;
         if (returningFromOuting)
         {
@@ -488,6 +489,8 @@ public partial class GuildBootstrap : MonoBehaviour
         ClearTown();
         guild = new Guild { Copper = StartingCopper, Story = narrative, Log = activityLog, Seed = rng.Next() };
         guild.NeedsEvent += OnNeedsEvent;
+        ArenaBootstrap.PendingBossExperience = 0;
+        ArenaBootstrap.PendingBossScars.Clear();
         BuildHall(rng.Next());
         SpawnPlayerBody(); // the new guild has no character yet: the old body goes
         if (building) Select(selected); // the preview takes the new style

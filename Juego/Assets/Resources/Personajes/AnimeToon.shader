@@ -1055,6 +1055,19 @@ Shader "Gremio/AnimeToon"
         #define MARK_TATTOO_EDGE_SOFT 0.035
         #define MARK_TATTOO_OPACITY 0.88h
         #define MARK_TATTOO_SKIN_SHARE 0.18h
+        #define MARK_BRUISE_ASPECT_X 0.90
+        #define MARK_BRUISE_ASPECT_Y 1.18
+        #define MARK_BRUISE_RADIUS 0.62
+        #define MARK_BRUISE_WOBBLE_1 0.09
+        #define MARK_BRUISE_WOBBLE_2 0.07
+        #define MARK_BRUISE_WOBBLE_3 0.04
+        #define MARK_BRUISE_SOFT 0.38
+        #define MARK_BRUISE_CORE 0.22
+        #define MARK_BRUISE_DEEP 0.35
+        #define MARK_BRUISE_OPACITY 0.62h
+        #define MARK_BRUISE_SKIN_SHARE 0.35h
+        #define MARK_BRUISE_SKIN_BOOST 1.15h
+        #define MARK_BRUISE_CORE_DARKEN 0.68h
 
         float MarkTaperedSlash(float2 q, float halfLen, float halfWidth, float bend)
         {
@@ -1101,12 +1114,21 @@ Shader "Gremio/AnimeToon"
                 float diamond = abs((abs(q.x) + abs(q.y)) * 0.70710678 - MARK_RUNE_DIAMOND_R) - MARK_RUNE_DIAMOND_HALF;
                 return min(ring, diamond);
             }
-            // shape == 8: Banda tribal (horizontal zigzag band with border rails)
-            float rails = abs(abs(q.y) - MARK_TRIBAL_RAIL_Y) - MARK_TRIBAL_RAIL_HALF;
-            float zPhase = frac(q.x / MARK_TRIBAL_ZIG_PERIOD + 0.25);
-            float tri = (abs(zPhase - 0.5) * 4.0 - 1.0) * MARK_TRIBAL_ZIG_AMP;
-            float zig = abs(q.y - tri) / MARK_TRIBAL_ZIG_SLOPE_NORM - MARK_TRIBAL_ZIG_HALF;
-            return max(min(rails, zig), abs(q.x) - MARK_TRIBAL_HALF_LEN);
+            if (shape == 8) // Banda tribal (horizontal zigzag band with border rails)
+            {
+                float rails = abs(abs(q.y) - MARK_TRIBAL_RAIL_Y) - MARK_TRIBAL_RAIL_HALF;
+                float zPhase = frac(q.x / MARK_TRIBAL_ZIG_PERIOD + 0.25);
+                float tri = (abs(zPhase - 0.5) * 4.0 - 1.0) * MARK_TRIBAL_ZIG_AMP;
+                float zig = abs(q.y - tri) / MARK_TRIBAL_ZIG_SLOPE_NORM - MARK_TRIBAL_ZIG_HALF;
+                return max(min(rails, zig), abs(q.x) - MARK_TRIBAL_HALF_LEN);
+            }
+            // shape == 9: Moretón (soft uneven bruise blotch)
+            float2 bq = float2(q.x * MARK_BRUISE_ASPECT_X, q.y * MARK_BRUISE_ASPECT_Y);
+            float bAngle = (abs(bq.x) + abs(bq.y)) > 1e-5 ? atan2(bq.y, bq.x) : 0.0;
+            float bWobble = MARK_BRUISE_WOBBLE_1 * sin(2.0 * bAngle + 0.7)
+                          + MARK_BRUISE_WOBBLE_2 * cos(3.0 * bAngle - 1.1)
+                          + MARK_BRUISE_WOBBLE_3 * sin(5.0 * bAngle + 2.3);
+            return length(bq) - (MARK_BRUISE_RADIUS + bWobble);
         }
 
         // Evaluates one projection of a mark slot; returns half3(coreMask, scarRimMask, scarCoreDeep).
@@ -1155,6 +1177,13 @@ Shader "Gremio/AnimeToon"
                 half deep = (half)smoothstep(0.0, -0.04, sdf);
                 return half3(core, rim, deep);
             }
+            if (shape == 9)
+            {
+                float bruiseSoft = max(aa, MARK_BRUISE_SOFT);
+                half blotch = (half)smoothstep(bruiseSoft, -MARK_BRUISE_CORE, sdf) * surfaceMask;
+                half deep = (half)smoothstep(0.0, -MARK_BRUISE_DEEP, sdf);
+                return half3(blotch, 0.0h, deep);
+            }
             float soft = max(aa * 1.5, MARK_TATTOO_EDGE_SOFT);
             half ink = (half)smoothstep(soft, -soft, sdf) * surfaceMask;
             return half3(ink, 0.0h, 0.0h);
@@ -1166,6 +1195,7 @@ Shader "Gremio/AnimeToon"
             if (shape <= 0 || color.a < 0.001h)
                 return;
             bool isScar = shape <= 3;
+            bool isBruise = shape == 9;
             half3 m = EvalMarkProjection(bindPos, bindNormal, markPosAA, posAxis, params, shape, isScar);
             if (params.w > 0.5)
             {
@@ -1182,6 +1212,12 @@ Shader "Gremio/AnimeToon"
                 albedoRgb = lerp(albedoRgb, raised, m.y * MARK_SCAR_RIM_STRENGTH * skinExpose);
                 half3 scarTone = lerp(color.rgb, color.rgb * MARK_SCAR_CORE_DARKEN, m.z);
                 albedoRgb = lerp(albedoRgb, scarTone, m.x * MARK_SCAR_OPACITY * skinExpose);
+            }
+            else if (isBruise)
+            {
+                half3 bruiseBase = lerp(color.rgb, color.rgb * albedoRgb * MARK_BRUISE_SKIN_BOOST, MARK_BRUISE_SKIN_SHARE);
+                half3 bruiseTone = lerp(bruiseBase, bruiseBase * MARK_BRUISE_CORE_DARKEN, m.z);
+                albedoRgb = lerp(albedoRgb, bruiseTone, m.x * MARK_BRUISE_OPACITY * skinExpose);
             }
             else
             {

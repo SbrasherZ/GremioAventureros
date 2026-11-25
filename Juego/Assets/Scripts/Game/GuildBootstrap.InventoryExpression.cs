@@ -9,6 +9,8 @@ public partial class GuildBootstrap
     const float ExpressionListShare = 0.42f; // of the page width, beside the preview
     const float ExpressionRowHeight = 24f;
     const float ExpressionHeadingHeight = 24f;
+    const float ExpressionCureButtonHeight = 28f;
+    const float ExpressionNoteHeight = 18f;
 
     void DrawInventoryExpressionPage(Rect rect)
     {
@@ -57,6 +59,40 @@ public partial class GuildBootstrap
             var r = new Rect(x + (i % 2) * (colW + pad), y + (i / 2) * rowH, colW, rowH);
             if (ExpressionChoice(r, DisplayText.FaceMood(FaceMoods.Moods[i].Id, look.Female), i == mood)) ChooseFaceMood(i);
         }
+
+        // Temple scar healing: removes battle scars (1, 2, 3, 9) and keeps tattoos.
+        int moodRows = (FaceMoods.Moods.Length + 1) / 2;
+        y += moodRows * rowH + pad;
+        float cureBtnH = Mathf.Round(ExpressionCureButtonHeight * s);
+        float noteH = Mathf.Round(ExpressionNoteHeight * s);
+        bool hasScars = ScarRules.HasScars(look);
+        bool hasTemple = guild.FinishedSiteCount(GuildSiteKind.Temple) > 0;
+        bool hasCopper = guild.Copper >= Guild.TempleCureCost;
+        bool canCure = hasScars && hasTemple && hasCopper;
+        string cureReason = !hasScars ? "Sin cicatrices que curar"
+            : !hasTemple ? "Requiere un Templo terminado"
+            : !hasCopper ? $"Faltan {Guild.TempleCureCost - guild.Copper} cobre"
+            : null;
+        bool prevEnabled = GUI.enabled;
+        GUI.enabled = prevEnabled && canCure;
+        if (UiTheme.FitButton(new Rect(x, y, w, cureBtnH), $"Curar cicatrices en el Templo ({Guild.TempleCureCost} cobre)", UiTheme.Button))
+            CureBossScars();
+        GUI.enabled = prevEnabled;
+        if (cureReason != null)
+            GUI.Label(new Rect(x, y + cureBtnH + Mathf.Round(2f * s), w, noteH), cureReason, inventoryDimNoteStyle);
+    }
+
+    // Internal (tests): heals battle scars on the Boss via the guild Temple, refreshes preview and body, and saves.
+    internal bool CureBossScars()
+    {
+        if (guild == null || !guild.CureBossScars()) return false;
+        var look = guild.PlayerLook;
+        if (inventoryPreviewFigure && inventoryPreviewFigure.Human) inventoryPreviewFigure.Human.RefreshMarks(look);
+        else inventoryPreviewDirty = true;
+        SpawnPlayerBody();
+        Save();
+        Log($"El Templo curó las cicatrices del Jefe ({Currency.Format(Guild.TempleCureCost)})");
+        return true;
     }
 
     bool ExpressionChoice(Rect r, string label, bool chosen)

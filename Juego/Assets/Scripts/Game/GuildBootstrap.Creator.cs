@@ -109,7 +109,7 @@ public partial class GuildBootstrap
     static readonly string[] MarkShapeOptions =
     {
         "Ninguna", "Cicatriz", "Garra", "Cicatriz cosida",
-        "Estrella", "Corazón", "Luna", "Runa", "Banda tribal",
+        "Estrella", "Corazón", "Luna", "Runa", "Banda tribal", "Moretón",
     };
     static readonly string[] MarkPlaceOptions =
     {

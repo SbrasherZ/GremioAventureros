@@ -8,7 +8,7 @@ using UnityEngine;
 public sealed partial class HumanBody
 {
     public const int MarkSlotCount = 3;
-    public const int MarkShapeMax = 8; // 0 none, 1 scar, 2 claw, 3 stitched, 4 star, 5 heart, 6 moon, 7 rune, 8 tribal band
+    public const int MarkShapeMax = 9; // 0 none, 1 scar, 2 claw, 3 stitched, 4 star, 5 heart, 6 moon, 7 rune, 8 tribal band, 9 bruise
     public const int MarkPlaceCount = 14;
 
     public const string Mark1ShapeLookId = "mark1_shape";
@@ -55,6 +55,10 @@ public sealed partial class HumanBody
     const float MarkScarRedAdd = 0.08f;
     const float MarkScarGreenScale = 0.54f;
     const float MarkScarBlueScale = 0.56f;
+
+    // Index 0 bruise tone (shape 9, Moretón): muted purple tinted by the character's skin colour.
+    public static readonly Color MarkBruiseColor = new Color(0.44f, 0.24f, 0.48f, 1f);
+    const float MarkBruiseSkinMix = 0.55f;
 
     // Bone-relative surface offsets in mesh-space metres (+x right, +y forward, z down) and base radii per zone.
     const float MarkCheekOffsetX = 0.008f;
@@ -224,7 +228,9 @@ public sealed partial class HumanBody
         SharedMarkZones[female] = zones;
     }
 
-    static Color ResolveMarkColor(int colorVal, Color skinColor)
+    Color appliedSkinColor = BaseSkinTone;
+
+    static Color ResolveMarkColor(int colorVal, Color skinColor, int shape)
     {
         if (ColorCode.IsFree(colorVal))
         {
@@ -234,6 +240,15 @@ public sealed partial class HumanBody
         int idx = Mathf.Clamp(colorVal, 0, MarkColorPalette.Length - 1);
         if (idx == 0)
         {
+            if (shape == ScarRules.ShapeBruise)
+            {
+                var tinted = new Color(
+                    MarkBruiseColor.r * skinColor.r,
+                    MarkBruiseColor.g * skinColor.g,
+                    MarkBruiseColor.b * skinColor.b,
+                    1f);
+                return Color.Lerp(MarkBruiseColor, tinted, MarkBruiseSkinMix);
+            }
             return new Color(
                 Mathf.Clamp01(skinColor.r * MarkScarRedScale + MarkScarRedAdd),
                 Mathf.Clamp01(skinColor.g * MarkScarGreenScale),
@@ -243,8 +258,12 @@ public sealed partial class HumanBody
         return MarkColorPalette[idx];
     }
 
+    // Re-applies only the skin marks onto the existing skin materials (e.g. a new battle scar or Temple cure).
+    public void RefreshMarks(CharacterLook look) => ApplyMarks(look, appliedSkinColor);
+
     void ApplyMarks(CharacterLook look, Color skinColor)
     {
+        appliedSkinColor = skinColor;
         if (!SharedMarkZones.TryGetValue(Female, out var zones) || zones == null)
         {
             CacheMarkZones(Female, _ => null);
@@ -272,7 +291,7 @@ public sealed partial class HumanBody
                     centre.x += Mathf.Sign(centre.x) * MarkChestBustOutX * BustBarValue / 100f;
                 posAxis = new Vector4(centre.x, centre.y, centre.z, zone.AxisId);
                 paramVec = new Vector4(size, rotDeg * Mathf.Deg2Rad, shape, mirror);
-                col = ResolveMarkColor(look.Get(MarkColorLookIds[s]), skinColor);
+                col = ResolveMarkColor(look.Get(MarkColorLookIds[s]), skinColor, shape);
             }
 
             for (int m = 0; m < skinMaterials.Count; m++)
