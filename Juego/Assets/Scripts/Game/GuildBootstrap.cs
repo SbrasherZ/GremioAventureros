@@ -603,6 +603,7 @@ public partial class GuildBootstrap : MonoBehaviour
             if (PlotNoteOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (BossMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (StorageMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
+            if (FaceGestureMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (InventoryMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (ShopMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (CaseMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
@@ -2158,6 +2159,7 @@ public partial class GuildBootstrap : MonoBehaviour
         DrawBossMenu();
         DrawStorageMenu();
         DrawInventoryMenu();
+        DrawFaceGestures();
         DrawShopMenu();
         DrawCaseMenu();
         DrawCounterBar();

@@ -334,4 +334,32 @@ public static class DisplayText
         "Rodilla" => "Una rodilla arriba",
         _ => id,
     };
+
+    // Resting faces (FaceMoods.Moods ids), in the character's gender.
+    public static string FaceMood(string id, bool female) => id switch
+    {
+        "neutral" => "Neutral",
+        "happy" => "Feliz",
+        "serious" => female ? "Seria" : "Serio",
+        "stern" => female ? "Ceñuda" : "Ceñudo", // serious leaning to angry; short to fit the Expresividad columns
+        "shy" => female ? "Tímida" : "Tímido",
+        "sad" => female ? "Deprimida" : "Deprimido",
+        "poker" => "Cara de póker",
+        "bored" => female ? "Aburrida" : "Aburrido",
+        "smug" => female ? "Presumida" : "Presumido",
+        _ => id,
+    };
+
+    // Facial gestures (FaceMoods.Gestures ids).
+    public static string FaceGesture(string id) => id switch
+    {
+        "laugh" => "Risa",
+        "smile" => "Sonrisa",
+        "sorrow" => "Tristeza",
+        "surprise" => "Asombro",
+        "anger" => "Enojo",
+        "wink" => "Guiño",
+        "pout" => "Puchero",
+        _ => id,
+    };
 }

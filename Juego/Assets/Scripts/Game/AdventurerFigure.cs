@@ -125,6 +125,8 @@ public partial class AdventurerFigure : MonoBehaviour
     public IReadOnlyList<GameObject> Held => held; // what the hands carry, for the locomotion tests to measure
 
     public void SetStance(string stance) => clips?.SetStance(stance);
+    public void SetFaceMood(int mood) { if (human != null) human.SetFaceMood(mood); }
+    public void PlayFaceGesture(int gesture) { if (human != null) human.PlayFaceGesture(gesture); }
     public void Sit() => clips?.Sit();
     public void SetSitStyle(string style) => clips?.SetSitStyle(style);
     public void Stand(bool fast) => clips?.Stand(fast);
@@ -193,6 +195,7 @@ public partial class AdventurerFigure : MonoBehaviour
     void OnDestroy() => clips?.OnDestroy();
 
     public void SetInParty(bool value) => inParty = value;
+    const int FaceSeedSalt = 0x5EED; // the face roll must not follow the stance roll
 
     // An adventurer, looking the same every time from their user id (a viewer) or their name.
     public static AdventurerFigure Create(Transform root, Adventurer a)
@@ -201,6 +204,7 @@ public partial class AdventurerFigure : MonoBehaviour
         int seed = SaveFormat.StableHash(a.ViewerId ?? a.Name);
         f.Build((Attire)(int)a.Class, seed, gender: a.Gender);
         f.clips?.SetStance(IdleStances.Pick(a.Gender == Gender.Female, a.Traits, seed));
+        f.SetFaceMood(FaceMoods.Pick(a.Traits, seed ^ FaceSeedSalt)); // resting face from the personality
         f.tagName = a.Name;
         f.tagViewer = a.ViewerId != null;
         f.Sync(a);

@@ -713,6 +713,9 @@ public sealed partial class HumanBody : MonoBehaviour
         hairSidesScale = EvalScale(GetSlider(look, "hair_sides"), MinHairLength, MaxHairLength);
         hairBackScale = EvalScale(GetSlider(look, "hair_back"), MinBackLength, MaxHairLength);
         hairLocksScale = EvalScale(GetSlider(look, "hair_locks"), MinHairLength, MaxHairLength);
+        // the look's resting face (player); NPC looks have none and keep the face SetFaceMood gave them
+        if (look != null && look.Values.ContainsKey(FaceMoods.LookId)) SetFaceMood(look.Get(FaceMoods.LookId));
+        faceDirty = true; // BlinkScale may have changed with the eyelid bar
         hairSideLean = (GetSlider(look, "hair_side_lean") - 50f) / 50f;
         hairBangsLean = (GetSlider(look, "hair_bangs_lean") - 50f) / 50f;
         ApplyHairZoneScales(hairRenderer);
@@ -1705,6 +1708,7 @@ public sealed partial class HumanBody : MonoBehaviour
 
     void LateUpdate()
     {
+        UpdateFace();
         if (!stockingOn) return;
         UpdateStockingDent();
         UpdateStockingDrive();

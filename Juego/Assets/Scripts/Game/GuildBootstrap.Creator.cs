@@ -108,6 +108,8 @@ public partial class GuildBootstrap
     // The old fixed HairAccessoryOptions list never showed anything on the VRoid body, so options now come from HeadAccessories.All.
     static readonly string[] BeardStyleOptions = { "Sin barba", "Sombra", "Perilla", "Bigote", "Candado", "Corta", "Larga" };
 
+    static string[] FaceMoodIds() => Array.ConvertAll(FaceMoods.Moods, m => m.Id);
+
     static string[] BuildHairAccessoryOptions()
     {
         var all = HeadAccessories.All;
@@ -190,6 +192,9 @@ public partial class GuildBootstrap
 
         // Cara > Orejas
         SliderDef(CreatorBranch.Face, "Orejas", "ear_size", "Tamaño de orejas"),
+
+        // Cara > Expresión: the resting face (FaceMoods); option labels follow the sex (DisplayText.FaceMood)
+        ChoiceDef(CreatorBranch.Face, "Expresión", FaceMoods.LookId, "Cara de reposo", FaceMoodIds()),
 
         // Cara > Peinado
         ChoiceDef(CreatorBranch.Face, "Peinado", "hair_style", "Peinado", HairStyleOptions, CreatorHairStyleDefault),
@@ -707,10 +712,12 @@ public partial class GuildBootstrap
                 GUILayout.BeginHorizontal();
                 if (UiTheme.FitButton("<", UiTheme.Button, arrowW, btnH))
                     draftLook.Set(def.Id, (index + count - 1) % count);
-                UiTheme.FitLabel(def.Options[index], CreatorChoiceLabelStyle(), btnH);
+                string shown = def.Id == FaceMoods.LookId ? DisplayText.FaceMood(def.Options[index], draftLook.Female) : def.Options[index];
+                UiTheme.FitLabel(shown, CreatorChoiceLabelStyle(), btnH);
                 if (UiTheme.FitButton(">", UiTheme.Button, arrowW, btnH))
                     draftLook.Set(def.Id, (index + 1) % count);
                 GUILayout.EndHorizontal();
+                if (def.Id == FaceMoods.LookId) DrawCreatorFaceGestures(s);
                 break;
             }
             case CreatorControlKind.Color:
@@ -764,6 +771,24 @@ public partial class GuildBootstrap
         GUI.color = color;
         GUI.DrawTexture(inner, tex);
         GUI.color = prev;
+    }
+
+    const int FaceGesturesPerRow = 4;
+
+    // Under the resting face: try the facial gestures on the preview (they ease back to the chosen face).
+    void DrawCreatorFaceGestures(float s)
+    {
+        float btnH = Mathf.Round(CreatorControlButtonHeight * s);
+        GUILayout.Space(Mathf.Round(CreatorRowGap * s));
+        GUILayout.Label("Probar gestos", UiTheme.WindowText);
+        for (int row = 0; row < FaceMoods.Gestures.Length; row += FaceGesturesPerRow)
+        {
+            GUILayout.BeginHorizontal();
+            for (int i = row; i < Mathf.Min(row + FaceGesturesPerRow, FaceMoods.Gestures.Length); i++)
+                if (UiTheme.FitButton(DisplayText.FaceGesture(FaceMoods.Gestures[i].Id), UiTheme.Button, btnH) && creatorBody)
+                    creatorBody.PlayFaceGesture(i);
+            GUILayout.EndHorizontal();
+        }
     }
 
     // «Un ojo de cada color» under the eye colour: the right eye's colour is kept as a free colour (HumanBody.EyeRightLookId),
