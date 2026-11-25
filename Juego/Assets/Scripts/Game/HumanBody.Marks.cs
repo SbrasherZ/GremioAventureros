@@ -66,8 +66,8 @@ public sealed partial class HumanBody
     const float MarkEyeOffsetZ = 0.004f;
     const float MarkNeckHeadLerp = 0.35f;
     const float MarkNeckOffsetY = 0.050f;
-    const float MarkChestLerp = 0.45f; // from the upper chest toward the neck: above the bust, under the collarbone (on the bust it looked warped, author 2026-11-25)
-    const float MarkChestSideShare = 0.42f;
+    const float MarkChestLerp = 0.15f; // from the upper chest toward the neck: top of the cleavage, where a neckline shows it (author 2026-11-25)
+    const float MarkChestSideShare = 0.30f; // near the middle, beside the cleavage (0.20 made the two sides touch)
     const float MarkChestOffsetY = 0.07f;
     const float MarkBackLerp = 0.50f;
     const float MarkBackOffsetY = -0.095f;
