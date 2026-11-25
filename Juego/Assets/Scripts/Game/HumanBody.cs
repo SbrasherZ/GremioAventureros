@@ -174,35 +174,46 @@ public sealed class HumanBody : MonoBehaviour
     static readonly int BootTopId = Shader.PropertyToID("_BootTop");
     static readonly int WaistId = Shader.PropertyToID("_Waist");
     static readonly int NecklineId = Shader.PropertyToID("_Neckline");
-    static readonly int StockingColorId = Shader.PropertyToID("_StockingColor");
-    static readonly int StockingTopId = Shader.PropertyToID("_StockingTop");
-    static readonly int StockingBandId = Shader.PropertyToID("_StockingBand");
-    static readonly int StockingSheerId = Shader.PropertyToID("_StockingSheer");
-    static readonly int StockingStretchId = Shader.PropertyToID("_StockingStretch");
     static readonly int StockingEdgeId = Shader.PropertyToID("_StockingEdge");
     static readonly int StockingDentId = Shader.PropertyToID("_StockingDent");
     static readonly int StockingBulgeId = Shader.PropertyToID("_StockingBulge");
     static readonly int StockingBulgeWidthId = Shader.PropertyToID("_StockingBulgeWidth");
     static readonly int StockingDriveLId = Shader.PropertyToID("_StockingDriveL");
     static readonly int StockingDriveRId = Shader.PropertyToID("_StockingDriveR");
-    static readonly int StockingBandStyleId = Shader.PropertyToID("_StockingBandStyle");
     static readonly int StockingLegCentreLId = Shader.PropertyToID("_StockingLegCentreL");
     static readonly int StockingLegCentreRId = Shader.PropertyToID("_StockingLegCentreR");
     static readonly int StockingUpId = Shader.PropertyToID("_StockingUp");
     static readonly int StockingForwardId = Shader.PropertyToID("_StockingForward");
-    static readonly int StockingSidesId = Shader.PropertyToID("_StockingSides");
-    static readonly int StockingBowColorId = Shader.PropertyToID("_StockingBowColor");
-    static readonly int StockingGarterId = Shader.PropertyToID("_StockingGarter");
     static readonly int StockingKnitMapId = Shader.PropertyToID("_StockingKnitMap");
     static readonly int StockingJerseyMapId = Shader.PropertyToID("_StockingJerseyMap");
     static readonly int StockingLaceMapId = Shader.PropertyToID("_StockingLaceMap");
-    static readonly int StockingColor2Id = Shader.PropertyToID("_StockingColor2");
-    static readonly int StockingBandColorId = Shader.PropertyToID("_StockingBandColor");
-    static readonly int StockingPatternId = Shader.PropertyToID("_StockingPattern");
-    static readonly int StockingStripeId = Shader.PropertyToID("_StockingStripe");
-    static readonly int StockingNetId = Shader.PropertyToID("_StockingNet");
-    static readonly int StockingWeltFromId = Shader.PropertyToID("_StockingWeltFrom");
     static readonly int StockingWaistId = Shader.PropertyToID("_StockingWaist");
+    static readonly StockingSideIds[] StockingSideProps = { new StockingSideIds(""), new StockingSideIds("R") }; // left leg, right leg
+
+    // AnimeToon's per-leg stocking properties: the left leg's carry no suffix, the right leg's end in R.
+    sealed class StockingSideIds
+    {
+        public readonly int Color, Top, Band, Sheer, Stretch, BandStyle, Color2, BandColor, Pattern, Stripe, Net, WeltFrom, BowColor, Garter;
+
+        public StockingSideIds(string suffix)
+        {
+            int Id(string name) => Shader.PropertyToID("_Stocking" + name + suffix);
+            Color = Id("Color"); Top = Id("Top"); Band = Id("Band"); Sheer = Id("Sheer"); Stretch = Id("Stretch");
+            BandStyle = Id("BandStyle"); Color2 = Id("Color2"); BandColor = Id("BandColor"); Pattern = Id("Pattern");
+            Stripe = Id("Stripe"); Net = Id("Net"); WeltFrom = Id("WeltFrom"); BowColor = Id("BowColor"); Garter = Id("Garter");
+        }
+    }
+
+    // A band ring renderer: both legs (side 0) or one leg (1 left, 2 right).
+    sealed class StockingRingSlot
+    {
+        public SkinnedMeshRenderer Renderer;
+        public int[] ShapeMap;
+        public int TopMm = int.MinValue;
+        public StockingBand Band;
+        public bool Bow;
+        public int Side = -1;
+    }
 
     const string StockingKnitMapPath = "Personajes/medias/medias_punto";
     const string StockingJerseyMapPath = "Personajes/medias/medias_acanalado";
@@ -252,6 +263,7 @@ public sealed class HumanBody : MonoBehaviour
     public const float StockingNetWideThread = 0.0015f; // wide fishnet thread width (m)
     public const float StockingNetFineCell = 0.008f; // fine fishnet diamond pitch (m)
     public const float StockingNetFineThread = 0.0012f; // fine fishnet thread width (m; 0.8 mm read as a faint grey film)
+    public const float StockingNetFineFar = 0.75f; // fine fishnet coverage far away (its thread average 0.37 read as pale skin, 0.6 as brown nylon)
     public const float TightsWaist = 0.14f; // tights waist edge in torso position (0 hips, 1 neck; painted trousers sit at 0.1)
     public const float TightsWaistBand = 0.02f; // tights waist band height (m)
     public const float GarterBeltBottom = 0.10f; // garter belt lower edge in torso position (painted trousers' waist)
@@ -305,8 +317,8 @@ public sealed class HumanBody : MonoBehaviour
     static readonly Dictionary<bool, Material[]> SharedBaseMaterials = new Dictionary<bool, Material[]>();
     static readonly Dictionary<bool, Mesh> SharedPaintedMeshes = new Dictionary<bool, Mesh>();
     static readonly Dictionary<bool, LegMetrics> SharedLegMetrics = new Dictionary<bool, LegMetrics>();
-    static readonly Dictionary<(bool female, int topMm, StockingBand band, bool bow), Mesh> SharedStockingRingMeshes =
-        new Dictionary<(bool, int, StockingBand, bool), Mesh>();
+    static readonly Dictionary<(bool female, int topMm, StockingBand band, bool bow, int side), Mesh> SharedStockingRingMeshes =
+        new Dictionary<(bool, int, StockingBand, bool, int), Mesh>();
     static readonly HashSet<string> WarnedMissingBlendShapes = new HashSet<string>(StringComparer.Ordinal);
     static Texture2D sharedStockingKnitMap;
     static Texture2D sharedStockingJerseyMap;
@@ -342,16 +354,14 @@ public sealed class HumanBody : MonoBehaviour
     float hairLocksScale = 1f;
     LegAngles legAngles;
     StockingLook stocking;
+    StockingLook stockingLeft;
+    StockingLook stockingRight;
     bool stockingOn;
     float stockingTopLegPos;
     float lastStockingDent = -1f;
     int thighsThickIndex = -1;
     int weightHeavyIndex = -1;
-    SkinnedMeshRenderer stockingRingRenderer;
-    int[] stockingRingShapeMap;
-    int stockingRingTopMm = int.MinValue;
-    StockingBand stockingRingBand;
-    bool stockingRingBow;
+    readonly StockingRingSlot[] stockingRings = { new StockingRingSlot(), new StockingRingSlot() }; // [0] both legs or the left, [1] the right
 
     public static string CreatorHairFor(int option) =>
         option >= 0 && option < CreatorHairMap.Length ? CreatorHairMap[option] : null;
@@ -363,9 +373,12 @@ public sealed class HumanBody : MonoBehaviour
     public float Height => (Female ? FemaleBaseHeight : MaleBaseHeight) * heightScale;
     public int MissingBlendShapeCount => missingBlendShapes.Count;
     public SkinnedMeshRenderer SkinRenderer => skinnedRenderer;
-    public SkinnedMeshRenderer StockingRingRenderer => stockingRingRenderer;
+    public SkinnedMeshRenderer StockingRingRenderer => stockingRings[0].Renderer != null ? stockingRings[0].Renderer : stockingRings[1].Renderer;
+    public SkinnedMeshRenderer StockingRingRendererRight => stockingRings[1].Renderer; // only when the legs need different rings
     public bool HasStocking => stockingOn;
-    public StockingLook Stocking => stocking;
+    public StockingLook Stocking => stocking; // as last passed to SetStocking (the left leg's when two were)
+    public StockingLook StockingLeft => stockingLeft;
+    public StockingLook StockingRight => stockingRight;
     public float StockingTopLegPos => stockingTopLegPos;
     public float LegFloor => SharedLegMetrics.TryGetValue(Female, out var m) ? m.Floor : 0f;
     public float LegSpan => SharedLegMetrics.TryGetValue(Female, out var m) ? m.Span : 1f;
@@ -722,16 +735,40 @@ public sealed class HumanBody : MonoBehaviour
         ShowBinding();
     }
 
-    public void SetStocking(StockingLook look) =>
-        SetStocking(look, look.Sheer >= StockingOpaqueFrom ? StockingOpaqueStretch : StockingStretch);
+    public void SetStocking(StockingLook look) => SetStocking(look, StretchFor(look));
 
+    // One look on both legs, or on one leg with the other bare (look.Sides).
     public void SetStocking(StockingLook look, float stretch)
     {
+        ApplyStocking(look.Sides == StockingSides.RightOnly ? StockingLook.None : look,
+            look.Sides == StockingSides.LeftOnly ? StockingLook.None : look, stretch, stretch);
         stocking = look;
-        bool on = look.Color.a > StockingOnAlphaThreshold;
-        stockingOn = on;
+    }
+
+    // A different stocking on each leg (StockingLook.None leaves that leg bare; Sides is ignored).
+    // Tights are one garment: if either leg wears tights, both legs wear them.
+    public void SetStocking(StockingLook left, StockingLook right)
+    {
+        ApplyStocking(left, right, StretchFor(left), StretchFor(right));
+        stocking = stockingLeft.Color.a > StockingOnAlphaThreshold ? stockingLeft : stockingRight;
+    }
+
+    static float StretchFor(StockingLook look) => look.Sheer >= StockingOpaqueFrom ? StockingOpaqueStretch : StockingStretch;
+
+    static bool StockingIsOn(StockingLook look) => look.Color.a > StockingOnAlphaThreshold;
+
+    void ApplyStocking(StockingLook left, StockingLook right, float stretchL, float stretchR)
+    {
+        left.Sides = StockingSides.Both;
+        right.Sides = StockingSides.Both;
+        if (StockingIsOn(left) && left.Tights) { right = left; stretchR = stretchL; }
+        else if (StockingIsOn(right) && right.Tights) { left = right; stretchL = stretchR; }
+        bool onL = StockingIsOn(left), onR = StockingIsOn(right);
+        stockingLeft = onL ? left : StockingLook.None;
+        stockingRight = onR ? right : StockingLook.None;
+        stockingOn = onL || onR;
         lastStockingDent = -1f;
-        if (!on)
+        if (!stockingOn)
         {
             stockingTopLegPos = 0f;
             DestroyStockingRing();
@@ -739,10 +776,16 @@ public sealed class HumanBody : MonoBehaviour
             {
                 var mat = skinMaterials[i];
                 if (mat == null) continue;
-                mat.SetColor(StockingColorId, Color.clear);
+                foreach (var ids in StockingSideProps)
+                {
+                    mat.SetColor(ids.Color, Color.clear);
+                    mat.SetFloat(ids.BandStyle, 0f);
+                    mat.SetColor(ids.BowColor, Color.clear);
+                    mat.SetVector(ids.Garter, Vector4.zero);
+                }
                 mat.SetFloat(StockingDentId, 0f);
                 mat.SetFloat(StockingBulgeId, 0f);
-                mat.SetFloat(StockingBandStyleId, 0f);
+                mat.SetVector(StockingWaistId, Vector4.zero);
                 mat.SetVector(StockingDriveLId, Vector4.zero);
                 mat.SetVector(StockingDriveRId, Vector4.zero);
             }
@@ -752,45 +795,23 @@ public sealed class HumanBody : MonoBehaviour
         EnsureStockingTextures();
         bool hasMetrics = SharedLegMetrics.TryGetValue(Female, out var metrics);
         float span = Mathf.Max(1e-5f, hasMetrics ? metrics.Span : LegSpan);
-        float bandHeight = StockingBandHeightFor(look.Band);
-        stockingTopLegPos = look.Tights ? TightsLegTop : look.Top / span;
-        float bandLeg = bandHeight / span;
-        float bulgeWidthLeg = StockingBulgeWidth / span;
+        float TopLegPos(StockingLook l) => l.Tights ? TightsLegTop : l.Top / span;
+        float topL = TopLegPos(left), topR = TopLegPos(right);
+        stockingTopLegPos = Mathf.Max(onL ? topL : 0f, onR ? topR : 0f);
+        bool tights = onL ? left.Tights : right.Tights;
         float torsoSpan = Mathf.Max(1e-5f, hasMetrics ? metrics.TorsoSpan : 1f);
-        var waist = look.Tights ? new Vector4(TightsWaist, TightsWaistBand / torsoSpan, StockingBulgeWidth / torsoSpan, 0f) : Vector4.zero;
-        float weltFrom = look.Welt > 0f ? (look.Tights ? 1f : stockingTopLegPos) - look.Welt / span : StockingNoWelt;
-        bool net = look.Pattern == StockingPattern.FishnetWide || look.Pattern == StockingPattern.FishnetFine;
-        var netSize = look.Pattern == StockingPattern.FishnetWide
-            ? new Vector4(StockingNetWideCell, StockingNetWideThread, 0f, 0f)
-            : new Vector4(StockingNetFineCell, StockingNetFineThread, 0f, 0f);
-        var stripe = look.Pattern == StockingPattern.Stripes
-            ? new Vector4(StockingStripePitch / span, 0f, 0f, 0f)
-            : new Vector4(0f, StockingTopStripeFirst / span, StockingTopStripeWidth / span, StockingTopStripeGap / span);
+        var waist = tights ? new Vector4(TightsWaist, TightsWaistBand / torsoSpan, StockingBulgeWidth / torsoSpan, 0f) : Vector4.zero;
+        bool belt = !tights && ((onL && left.Garters) || (onR && right.Garters));
         for (int i = 0; i < skinMaterials.Count; i++)
         {
             var mat = skinMaterials[i];
             if (mat == null) continue;
-            mat.SetColor(StockingColorId, look.Color);
-            mat.SetFloat(StockingTopId, stockingTopLegPos);
-            mat.SetFloat(StockingBandId, bandLeg);
-            mat.SetFloat(StockingSheerId, Mathf.Clamp01(look.Sheer));
-            mat.SetFloat(StockingStretchId, Mathf.Clamp01(stretch));
+            SetStockingSide(mat, StockingSideProps[0], left, onL, topL, stretchL, span, belt);
+            SetStockingSide(mat, StockingSideProps[1], right, onR, topR, stretchR, span, belt);
             mat.SetFloat(StockingEdgeId, StockingEdge);
             mat.SetFloat(StockingBulgeId, StockingBulge);
-            mat.SetFloat(StockingBulgeWidthId, bulgeWidthLeg);
-            mat.SetFloat(StockingBandStyleId, (float)look.Band);
-            mat.SetColor(StockingColor2Id, look.Color2);
-            mat.SetColor(StockingBandColorId, look.BandColor);
-            mat.SetFloat(StockingPatternId, net ? ShaderPatternFishnet : (float)look.Pattern);
-            mat.SetVector(StockingStripeId, stripe);
-            mat.SetVector(StockingNetId, netSize);
-            mat.SetFloat(StockingWeltFromId, weltFrom);
+            mat.SetFloat(StockingBulgeWidthId, StockingBulgeWidth / span);
             mat.SetVector(StockingWaistId, waist);
-            mat.SetFloat(StockingSidesId, (float)look.Sides);
-            mat.SetColor(StockingBowColorId, look.BowColor);
-            mat.SetVector(StockingGarterId, look.Garters && !look.Tights
-                ? new Vector4(GarterBeltBottom, GarterBeltTop, 0.5f * GarterStrapWidth, 0f)
-                : Vector4.zero);
             if (hasMetrics)
             {
                 mat.SetVector(StockingLegCentreLId, metrics.LegCentreL);
@@ -803,16 +824,66 @@ public sealed class HumanBody : MonoBehaviour
             if (sharedStockingLaceMap != null) mat.SetTexture(StockingLaceMapId, sharedStockingLaceMap);
         }
 
-        int topMm = Mathf.RoundToInt(look.Top * StockingTopMmScale);
-        bool bow = look.BowColor.a > StockingOnAlphaThreshold;
-        if (look.Tights)
+        if (tights)
             DestroyStockingRing(); // shortcut: tights have a painted waist band, no ring mesh; add a torso ring if it reads flat close up
-        else if (hasMetrics && (stockingRingRenderer == null || topMm != stockingRingTopMm || look.Band != stockingRingBand || bow != stockingRingBow))
-            RebuildStockingBandRing(topMm, stockingTopLegPos, bandLeg, look.Band, bow, metrics);
+        else if (hasMetrics)
+        {
+            int mmL = Mathf.RoundToInt(left.Top * StockingTopMmScale), mmR = Mathf.RoundToInt(right.Top * StockingTopMmScale);
+            bool bowL = left.BowColor.a > StockingOnAlphaThreshold, bowR = right.BowColor.a > StockingOnAlphaThreshold;
+            if (onL && onR && mmL == mmR && left.Band == right.Band && bowL == bowR)
+            {
+                EnsureStockingRing(stockingRings[0], 0, mmL, topL, StockingBandHeightFor(left.Band) / span, left.Band, bowL, metrics);
+                ClearStockingRing(stockingRings[1]);
+            }
+            else
+            {
+                if (onL) EnsureStockingRing(stockingRings[0], 1, mmL, topL, StockingBandHeightFor(left.Band) / span, left.Band, bowL, metrics);
+                else ClearStockingRing(stockingRings[0]);
+                if (onR) EnsureStockingRing(stockingRings[1], 2, mmR, topR, StockingBandHeightFor(right.Band) / span, right.Band, bowR, metrics);
+                else ClearStockingRing(stockingRings[1]);
+            }
+        }
 
         UpdateStockingDent();
         UpdateStockingDrive();
         SyncStockingRingBlendShapes();
+    }
+
+    // One leg's AnimeToon stocking properties; belt: some leg wears garters (the belt is drawn from either leg's values).
+    static void SetStockingSide(Material mat, StockingSideIds ids, StockingLook look, bool on, float topLegPos, float stretch, float span, bool belt)
+    {
+        if (!on)
+        {
+            mat.SetColor(ids.Color, Color.clear);
+            mat.SetFloat(ids.BandStyle, 0f);
+            mat.SetColor(ids.BowColor, Color.clear);
+            mat.SetVector(ids.Garter, belt ? new Vector4(GarterBeltBottom, GarterBeltTop, 0f, 0f) : Vector4.zero);
+            return;
+        }
+        float weltFrom = look.Welt > 0f ? (look.Tights ? 1f : topLegPos) - look.Welt / span : StockingNoWelt;
+        bool net = look.Pattern == StockingPattern.FishnetWide || look.Pattern == StockingPattern.FishnetFine;
+        var netSize = look.Pattern == StockingPattern.FishnetWide
+            ? new Vector4(StockingNetWideCell, StockingNetWideThread, 0f, 0f) // z 0: fades to its thread average
+            : new Vector4(StockingNetFineCell, StockingNetFineThread, StockingNetFineFar, 0f);
+        var stripe = look.Pattern == StockingPattern.Stripes
+            ? new Vector4(StockingStripePitch / span, 0f, 0f, 0f)
+            : new Vector4(0f, StockingTopStripeFirst / span, StockingTopStripeWidth / span, StockingTopStripeGap / span);
+        mat.SetColor(ids.Color, look.Color);
+        mat.SetFloat(ids.Top, topLegPos);
+        mat.SetFloat(ids.Band, StockingBandHeightFor(look.Band) / span);
+        mat.SetFloat(ids.Sheer, Mathf.Clamp01(look.Sheer));
+        mat.SetFloat(ids.Stretch, Mathf.Clamp01(stretch));
+        mat.SetFloat(ids.BandStyle, (float)look.Band);
+        mat.SetColor(ids.Color2, look.Color2);
+        mat.SetColor(ids.BandColor, look.BandColor);
+        mat.SetFloat(ids.Pattern, net ? ShaderPatternFishnet : (float)look.Pattern);
+        mat.SetVector(ids.Stripe, stripe);
+        mat.SetVector(ids.Net, netSize);
+        mat.SetFloat(ids.WeltFrom, weltFrom);
+        mat.SetColor(ids.BowColor, look.BowColor);
+        mat.SetVector(ids.Garter, belt
+            ? new Vector4(GarterBeltBottom, GarterBeltTop, look.Garters ? 0.5f * GarterStrapWidth : 0f, 0f)
+            : Vector4.zero);
     }
 
     static void EnsureStockingTextures()
@@ -824,21 +895,26 @@ public sealed class HumanBody : MonoBehaviour
 
     void DestroyStockingRing()
     {
-        if (stockingRingRenderer != null)
-        {
-            DestroyHairInstance(stockingRingRenderer.gameObject);
-            stockingRingRenderer = null;
-        }
-        stockingRingShapeMap = null;
-        stockingRingTopMm = int.MinValue;
+        foreach (var slot in stockingRings) ClearStockingRing(slot);
     }
 
-    void RebuildStockingBandRing(int topMm, float topLegPos, float bandLegPos, StockingBand band, bool bow, LegMetrics metrics)
+    void ClearStockingRing(StockingRingSlot slot)
     {
-        DestroyStockingRing();
+        if (slot.Renderer != null)
+            DestroyHairInstance(slot.Renderer.gameObject);
+        slot.Renderer = null;
+        slot.ShapeMap = null;
+        slot.TopMm = int.MinValue;
+        slot.Side = -1;
+    }
+
+    void EnsureStockingRing(StockingRingSlot slot, int side, int topMm, float topLegPos, float bandLegPos, StockingBand band, bool bow, LegMetrics metrics)
+    {
+        if (slot.Renderer != null && slot.Side == side && slot.TopMm == topMm && slot.Band == band && slot.Bow == bow) return;
+        ClearStockingRing(slot);
         if (skinnedRenderer == null || skinnedRenderer.sharedMesh == null) return;
 
-        var ringMesh = GetOrCreateStockingRingMesh(Female, topMm, topLegPos, bandLegPos, band, bow, skinnedRenderer.sharedMesh, metrics);
+        var ringMesh = GetOrCreateStockingRingMesh(Female, topMm, topLegPos, bandLegPos, band, bow, side, skinnedRenderer.sharedMesh, metrics);
         if (ringMesh == null) return;
 
         Material legMat = null;
@@ -882,21 +958,26 @@ public sealed class HumanBody : MonoBehaviour
             map[i] = blendShapeIndices.TryGetValue(shapeName, out int bodyIdx) ? bodyIdx : -1;
         }
 
-        stockingRingRenderer = ringSmr;
-        stockingRingShapeMap = map;
-        stockingRingTopMm = topMm;
-        stockingRingBand = band;
-        stockingRingBow = bow;
+        slot.Renderer = ringSmr;
+        slot.ShapeMap = map;
+        slot.TopMm = topMm;
+        slot.Band = band;
+        slot.Bow = bow;
+        slot.Side = side;
     }
 
     void SyncStockingRingBlendShapes()
     {
-        if (stockingRingRenderer == null || skinnedRenderer == null || stockingRingShapeMap == null) return;
-        for (int i = 0; i < stockingRingShapeMap.Length; i++)
+        if (skinnedRenderer == null) return;
+        foreach (var slot in stockingRings)
         {
-            int bodyIdx = stockingRingShapeMap[i];
-            if (bodyIdx >= 0)
-                stockingRingRenderer.SetBlendShapeWeight(i, skinnedRenderer.GetBlendShapeWeight(bodyIdx));
+            if (slot.Renderer == null || slot.ShapeMap == null) continue;
+            for (int i = 0; i < slot.ShapeMap.Length; i++)
+            {
+                int bodyIdx = slot.ShapeMap[i];
+                if (bodyIdx >= 0)
+                    slot.Renderer.SetBlendShapeWeight(i, skinnedRenderer.GetBlendShapeWeight(bodyIdx));
+            }
         }
     }
 
@@ -941,14 +1022,15 @@ public sealed class HumanBody : MonoBehaviour
         float bandLegPos,
         StockingBand band,
         bool bow,
+        int side,
         Mesh srcMesh,
         LegMetrics metrics)
     {
-        var key = (female, topMm, band, bow);
+        var key = (female, topMm, band, bow, side);
         if (SharedStockingRingMeshes.TryGetValue(key, out var cached) && cached != null)
             return cached;
 
-        var built = BuildStockingRingMesh(female, topMm, topLegPos, bandLegPos, band, bow, srcMesh, metrics);
+        var built = BuildStockingRingMesh(female, topMm, topLegPos, bandLegPos, band, bow, side, srcMesh, metrics);
         if (built != null)
             SharedStockingRingMeshes[key] = built;
         return built;
@@ -964,6 +1046,7 @@ public sealed class HumanBody : MonoBehaviour
         float bandLegPos,
         StockingBand band,
         bool bow,
+        int side,
         Mesh srcMesh,
         LegMetrics metrics)
     {
@@ -1100,6 +1183,8 @@ public sealed class HumanBody : MonoBehaviour
                     || Mathf.RoundToInt(srcUv3[i2].x) != 3)
                     continue;
 
+                if (side != 0 && (srcVerts[i0].x < 0f) != (side == 1))
+                    continue; // one leg's ring (Left bones sit at -x)
                 float l0 = srcUv3[i0].w, l1 = srcUv3[i1].w, l2 = srcUv3[i2].w;
                 if (Mathf.Max(l0, Mathf.Max(l1, l2)) <= bandMin || Mathf.Min(l0, Mathf.Min(l1, l2)) >= bandMax)
                     continue;
@@ -1178,6 +1263,7 @@ public sealed class HumanBody : MonoBehaviour
             float bandHalfMetres = 0.5f * bandLegPos * metrics.Span;
             foreach (float sideSign in new[] { -1f, 1f })
             {
+                if (side != 0 && (sideSign < 0f) != (side == 1)) continue;
                 Vector3 dir = (fwd * BowFrontWeight + Vector3.right * (sideSign * BowSideWeight)).normalized;
                 int anchor = -1;
                 float best = float.NegativeInfinity;

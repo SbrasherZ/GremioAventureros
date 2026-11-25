@@ -60,14 +60,28 @@ Shader "Gremio/AnimeToon"
         _StockingBandColor ("Stocking Band Color (alpha 0 = stocking color)", Color) = (0, 0, 0, 0)
         _StockingPattern ("Stocking Pattern (0 plain, 1 stripes, 2 top stripes, 3 fishnet)", Float) = 0.0
         _StockingStripe ("Stocking Stripe (pitch, first below band, width, gap; leg units)", Vector) = (0, 0, 0, 0)
-        _StockingNet ("Stocking Net (cell m, thread m)", Vector) = (0, 0, 0, 0)
+        _StockingNet ("Stocking Net (cell m, thread m, far coverage or 0 = thread average)", Vector) = (0, 0, 0, 0)
         _StockingWeltFrom ("Stocking Welt From (leg units)", Float) = 10.0
         _StockingUp ("Stocking Mesh Up", Vector) = (0, 1, 0, 0)
-        _StockingSides ("Stocking Sides (0 both, 1 left leg only, 2 right leg only)", Float) = 0.0
         _StockingBowColor ("Stocking Bow Color", Color) = (0, 0, 0, 0)
         _StockingGarter ("Stocking Garter (belt bottom, belt top in torso pos, strap half width m; 0 = none)", Vector) = (0, 0, 0, 0)
         _StockingForward ("Stocking Mesh Forward", Vector) = (0, 0, 1, 0)
         _StockingWaist ("Stocking Waist (torso pos, band, bulge width; 0 = no tights)", Vector) = (0, 0, 0, 0)
+        [Header(Right leg stocking (same meaning as the left leg above))]
+        _StockingColorR ("Stocking Color R", Color) = (0, 0, 0, 0)
+        _StockingTopR ("Stocking Top R", Float) = 0.0
+        _StockingBandR ("Stocking Band R", Float) = 0.0
+        _StockingSheerR ("Stocking Sheer R", Range(0, 1)) = 0.75
+        _StockingStretchR ("Stocking Stretch R", Range(0, 1)) = 0.55
+        _StockingBandStyleR ("Stocking Band Style R", Float) = 0.0
+        _StockingColor2R ("Stocking Stripe Color R", Color) = (0, 0, 0, 0)
+        _StockingBandColorR ("Stocking Band Color R", Color) = (0, 0, 0, 0)
+        _StockingPatternR ("Stocking Pattern R", Float) = 0.0
+        _StockingStripeR ("Stocking Stripe R", Vector) = (0, 0, 0, 0)
+        _StockingNetR ("Stocking Net R", Vector) = (0, 0, 0, 0)
+        _StockingWeltFromR ("Stocking Welt From R", Float) = 10.0
+        _StockingBowColorR ("Stocking Bow Color R", Color) = (0, 0, 0, 0)
+        _StockingGarterR ("Stocking Garter R", Vector) = (0, 0, 0, 0)
     }
 
     SubShader
@@ -145,9 +159,22 @@ Shader "Gremio/AnimeToon"
             float4 _StockingWaist;
             float4 _StockingUp;
             float4 _StockingForward;
-            half _StockingSides;
             half4 _StockingBowColor;
             float4 _StockingGarter;
+            half4 _StockingColorR;
+            float _StockingTopR;
+            float _StockingBandR;
+            half _StockingSheerR;
+            half _StockingStretchR;
+            half _StockingBandStyleR;
+            half4 _StockingColor2R;
+            half4 _StockingBandColorR;
+            half _StockingPatternR;
+            float4 _StockingStripeR;
+            float4 _StockingNetR;
+            float _StockingWeltFromR;
+            half4 _StockingBowColorR;
+            float4 _StockingGarterR;
         CBUFFER_END
 
         // Global, set by GraphicsApplier: 1 on Low (or with the option off), 0 (never set) keeps the shine.
@@ -219,17 +246,58 @@ Shader "Gremio/AnimeToon"
             return saturate((x - from) / aa + 0.5) * saturate((to - x) / aa + 0.5);
         }
 
-        // Diamond fishnet coverage (1 thread, 0 hole) from the diagonal cell coordinates ab and their pixel footprint aa
-        // (taken outside any branch: gradients inside branches blew up the d3d11 compiler); fades to the average far away.
-        half StockingNetCoverage(float2 ab, float2 aa, float strain)
+        // One leg's stocking (the left leg's properties carry no suffix, the right leg's end in R).
+        struct StockingSide
         {
-            float halfW = 0.5 * 1.41421356 * _StockingNet.y / max(_StockingNet.x, STOCKING_MIN_WIDTH);
+            half4 color;
+            float top;
+            float band;
+            half sheer;
+            half stretch;
+            half bandStyle;
+            half4 color2;
+            half4 bandColor;
+            half pattern;
+            float4 stripe;
+            float4 net;
+            float weltFrom;
+            half4 bowColor;
+            float4 garter;
+        };
+
+        // The stocking of the leg at mesh x (Left bones sit at -x).
+        StockingSide StockingSideAt(float x)
+        {
+            bool right = x > 0.0;
+            StockingSide s;
+            s.color = right ? _StockingColorR : _StockingColor;
+            s.top = right ? _StockingTopR : _StockingTop;
+            s.band = right ? _StockingBandR : _StockingBand;
+            s.sheer = right ? _StockingSheerR : _StockingSheer;
+            s.stretch = right ? _StockingStretchR : _StockingStretch;
+            s.bandStyle = right ? _StockingBandStyleR : _StockingBandStyle;
+            s.color2 = right ? _StockingColor2R : _StockingColor2;
+            s.bandColor = right ? _StockingBandColorR : _StockingBandColor;
+            s.pattern = right ? _StockingPatternR : _StockingPattern;
+            s.stripe = right ? _StockingStripeR : _StockingStripe;
+            s.net = right ? _StockingNetR : _StockingNet;
+            s.weltFrom = right ? _StockingWeltFromR : _StockingWeltFrom;
+            s.bowColor = right ? _StockingBowColorR : _StockingBowColor;
+            s.garter = right ? _StockingGarterR : _StockingGarter;
+            return s;
+        }
+
+        // Diamond fishnet coverage (1 thread, 0 hole) from the diagonal cell coordinates ab and their pixel footprint aa
+        // (taken outside any branch: gradients inside branches blew up the d3d11 compiler); fades to its far coverage.
+        half StockingNetCoverage(float2 ab, float2 aa, float strain, float4 netSize)
+        {
+            float halfW = 0.5 * 1.41421356 * netSize.y / max(netSize.x, STOCKING_MIN_WIDTH);
             halfW *= 1.0 - STOCKING_NET_STRETCH_THIN * saturate(strain);
             float2 d = 0.5 - abs(frac(ab) - 0.5);
             float2 lines = 1.0 - saturate((d - halfW) / aa + 0.5);
             half net = (half)max(lines.x, lines.y);
             float open = saturate(1.0 - 2.0 * halfW);
-            half avg = (half)(1.0 - open * open);
+            half avg = netSize.z > 0.0 ? (half)netSize.z : (half)(1.0 - open * open); // z: a darker far look (fine net)
             return lerp(net, avg, (half)saturate((max(aa.x, aa.y) - STOCKING_NET_FADE_FROM) / STOCKING_NET_FADE_SPAN));
         }
 
@@ -261,24 +329,24 @@ Shader "Gremio/AnimeToon"
             return length(relXZ);
         }
 
-        // Whether the stocking is worn on the leg at mesh x (Left bones sit at -x): both, left only or right only.
+        // Whether the leg at mesh x wears a stocking (Left bones sit at -x).
         bool StockingSideOn(float x)
         {
-            int sides = (int)round(_StockingSides);
-            return sides == 0 || ((sides == 1) == (x < 0.0));
+            return (x > 0.0 ? _StockingColorR.a : _StockingColor.a) > 0.5h;
         }
 
         // Band dent and flesh roll above the band; shared by all four passes so silhouette, outline and shadow agree.
         float3 ApplyStockingDisplace(float3 positionOS, float3 normalOS, float4 paint, float3 bindPos)
         {
-            if (_StockingColor.a <= 0.5h || ((int)round(paint.x) == 3 && !StockingSideOn(bindPos.x)))
+            if ((int)round(paint.x) == 3 && !StockingSideOn(bindPos.x))
                 return positionOS;
             int zone = (int)round(paint.x);
+            StockingSide ss = StockingSideAt(bindPos.x);
             float u, band, bulgeWidth;
             if (zone == 3)
             {
-                u = paint.w - _StockingTop;
-                band = _StockingBand;
+                u = paint.w - ss.top;
+                band = ss.band;
                 bulgeWidth = _StockingBulgeWidth;
             }
             else if (zone == 1 && _StockingWaist.x > 0.0)
@@ -506,13 +574,14 @@ Shader "Gremio/AnimeToon"
                 int skinLevel = SkinQualityLevel();
                 bool stockingDetail = skinLevel >= 1;
                 bool isRing = input.stretch.w > 0.5;
-                int bandStyle = (int)round(_StockingBandStyle);
+                StockingSide ss = StockingSideAt(input.bindPos.x);
+                int bandStyle = (int)round(ss.bandStyle);
                 half stockingOpacity = 0.0h;
                 // Stocking gradients in uniform control flow, before the stocking branch.
                 float2 stockingUV = StockingLegUV(input.bindPos, input.paintT.z);
-                float2 netAB = float2(stockingUV.x + stockingUV.y, stockingUV.x - stockingUV.y) / max(_StockingNet.x, STOCKING_MIN_WIDTH);
+                float2 netAB = float2(stockingUV.x + stockingUV.y, stockingUV.x - stockingUV.y) / max(ss.net.x, STOCKING_MIN_WIDTH);
                 float2 netAA = max(fwidth(netAB), 1e-4);
-                float stripeP = input.paintT.z / max(_StockingStripe.x, STOCKING_MIN_WIDTH);
+                float stripeP = input.paintT.z / max(ss.stripe.x, STOCKING_MIN_WIDTH);
                 float stripePA = max(fwidth(stripeP), 1e-4);
                 float stripeZA = max(fwidth(input.paintT.z), 1e-5);
                 float stockingRadius = StockingLegRadius(input.bindPos, input.paintT.z);
@@ -520,15 +589,15 @@ Shader "Gremio/AnimeToon"
                 int stockingZone = (int)round(input.paintZone);
                 bool tightsTorso = _StockingWaist.x > 0.0 && stockingZone == 1 && input.paintT.x < _StockingWaist.x;
                 bool sideOn = StockingSideOn(input.bindPos.x);
-                if (_StockingColor.a > 0.5h && isRing && !sideOn)
+                if (isRing && !sideOn)
                     clip(-1.0); // band ring (and bow) of the bare leg
-                if (_StockingColor.a > 0.5h && !painted && sideOn && (isRing || (stockingZone == 3 && input.paintT.z < _StockingTop) || tightsTorso))
+                if (ss.color.a > 0.5h && !painted && sideOn && (isRing || (stockingZone == 3 && input.paintT.z < ss.top) || tightsTorso))
                 {
                     float2 legUV = stockingUV;
                     if (input.stretch.w > 1.5)
                     {
                         stockingOpacity = 1.0h; // ribbon bow: flat colour, lit like the band
-                        albedo.rgb = _StockingBowColor.rgb;
+                        albedo.rgb = ss.bowColor.rgb;
                     }
                     else if (isRing)
                     {
@@ -537,7 +606,7 @@ Shader "Gremio/AnimeToon"
                             half laceMask = SAMPLE_TEXTURE2D(_StockingLaceMap, sampler_StockingLaceMap, legUV * STOCKING_LACE_REPEAT).r;
                             clip(laceMask - STOCKING_LACE_CUTOFF);
                         }
-                        half3 bandColor = _StockingBandColor.a > 0.5h ? _StockingBandColor.rgb : _StockingColor.rgb;
+                        half3 bandColor = ss.bandColor.a > 0.5h ? ss.bandColor.rgb : ss.color.rgb;
                         if (bandStyle == 1)
                         {
                             half rib = 0.5h + 0.5h * (half)cos(legUV.x * (STOCKING_TWO_PI / STOCKING_RIB_SPACING));
@@ -556,14 +625,14 @@ Shader "Gremio/AnimeToon"
                         bool isRight = input.bindPos.x > 0.0; // mesh space: Right bones sit at +x (HumanBody)
                         float4 drive = isRight ? _StockingDriveR : _StockingDriveL;
                         float strain = dot(input.stretch.xyz, drive.xyz);
-                        half op = _StockingSheer;
-                        op *= 1.0h - _StockingStretch * (half)saturate(strain);
+                        half op = ss.sheer;
+                        op *= 1.0h - ss.stretch * (half)saturate(strain);
                         op = lerp(op, 1.0h, (half)saturate(-strain) * STOCKING_COMPRESS_DENSITY);
                         half fresnel = pow(max(1.0h - saturate(dot(normalWS, viewDir)), STOCKING_FRESNEL_EPS), max(_StockingEdge, STOCKING_EDGE_MIN));
-                        int pattern = (int)round(_StockingPattern);
-                        bool welt = tightsTorso ? _StockingWeltFrom < 1.5 : input.paintT.z >= _StockingWeltFrom; // tights: a panty welt reaches the torso
+                        int pattern = (int)round(ss.pattern);
+                        bool welt = tightsTorso ? ss.weltFrom < 1.5 : input.paintT.z >= ss.weltFrom; // tights: a panty welt reaches the torso
                         if (pattern == 3)
-                            op = max(welt ? STOCKING_WELT_OPACITY : StockingNetCoverage(netAB, netAA, strain), fresnel * STOCKING_NET_EDGE);
+                            op = max(welt ? STOCKING_WELT_OPACITY : StockingNetCoverage(netAB, netAA, strain, ss.net), fresnel * STOCKING_NET_EDGE);
                         else
                         {
                             op = lerp(op, 1.0h, fresnel);
@@ -577,9 +646,9 @@ Shader "Gremio/AnimeToon"
                         }
                         if (tightsTorso && input.paintT.x >= _StockingWaist.x - _StockingWaist.y)
                             op = 1.0h;
-                        if (!tightsTorso && input.paintT.z >= _StockingTop - _StockingBand && bandStyle != 2)
+                        if (!tightsTorso && input.paintT.z >= ss.top - ss.band && bandStyle != 2)
                             op = 1.0h;
-                        half3 knitColor = _StockingColor.rgb;
+                        half3 knitColor = ss.color.rgb;
                         if (pattern == 1 || pattern == 2)
                         {
                             float aa = stripeZA;
@@ -592,23 +661,23 @@ Shader "Gremio/AnimeToon"
                             }
                             else
                             {
-                                float k = (_StockingTop - _StockingBand - _StockingStripe.y) - input.paintT.z;
-                                float w = _StockingStripe.z;
-                                stripe = (half)(StockingStripeBand(k, 0.0, w, aa) + StockingStripeBand(k, w + _StockingStripe.w, 2.0 * w + _StockingStripe.w, aa));
+                                float k = (ss.top - ss.band - ss.stripe.y) - input.paintT.z;
+                                float w = ss.stripe.z;
+                                stripe = (half)(StockingStripeBand(k, 0.0, w, aa) + StockingStripeBand(k, w + ss.stripe.w, 2.0 * w + ss.stripe.w, aa));
                             }
-                            knitColor = lerp(knitColor, _StockingColor2.rgb, saturate(stripe));
+                            knitColor = lerp(knitColor, ss.color2.rgb, saturate(stripe));
                         }
                         stockingOpacity = saturate(op);
                         albedo.rgb = lerp(albedo.rgb, knitColor, stockingOpacity);
                     }
                 }
-                if (_StockingColor.a > 0.5h && _StockingGarter.z > 0.0 && !painted)
+                if (ss.garter.y > 0.0 && !painted) // belt bounds are set on both legs when either wears garters
                 {
                     half garter = 0.0h;
-                    if (stockingZone == 1 && input.paintT.x >= _StockingGarter.x && input.paintT.x < _StockingGarter.y)
+                    if (stockingZone == 1 && input.paintT.x >= ss.garter.x && input.paintT.x < ss.garter.y)
                         garter = 1.0h; // belt
-                    bool strapZone = (stockingZone == 3 && input.paintT.z >= _StockingTop) || (stockingZone == 1 && input.paintT.x < _StockingGarter.x);
-                    if (strapZone && sideOn)
+                    bool strapZone = (stockingZone == 3 && input.paintT.z >= ss.top) || (stockingZone == 1 && input.paintT.x < ss.garter.x);
+                    if (strapZone && sideOn && ss.garter.z > 0.0)
                     {
                         // Two straps per leg, front and outer side, from the band top to the belt.
                         float sideAngle = (input.bindPos.x < 0.0 ? -1.0 : 1.0) * STOCKING_GARTER_SIDE_ANGLE;
@@ -616,11 +685,14 @@ Shader "Gremio/AnimeToon"
                         float front = abs(stockingUV.x);
                         float outer = abs(stockingUV.x - sideAngle * r);
                         float aaU = max(fwidthU, 1e-5);
-                        garter = max(garter, (half)saturate((_StockingGarter.z - min(front, outer)) / aaU + 0.5));
+                        garter = max(garter, (half)saturate((ss.garter.z - min(front, outer)) / aaU + 0.5));
                     }
                     if (garter > 0.0h)
                     {
-                        albedo.rgb = lerp(albedo.rgb, _StockingBandColor.a > 0.5h ? _StockingBandColor.rgb : _StockingColor.rgb, garter);
+                        StockingSide gs = ss; // the belt takes the garter leg's colour (HLSL has no ?: on structs)
+                        if (ss.garter.z <= 0.0)
+                            gs = StockingSideAt(-input.bindPos.x);
+                        albedo.rgb = lerp(albedo.rgb, gs.bandColor.a > 0.5h ? gs.bandColor.rgb : gs.color.rgb, garter);
                         stockingOpacity = max(stockingOpacity, garter);
                     }
                 }
@@ -820,17 +892,17 @@ Shader "Gremio/AnimeToon"
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 bool isRing = input.isRing > 0.5;
-                if (_StockingColor.a > 0.5h && isRing && !StockingSideOn(input.bindPos.x))
+                if (isRing && !StockingSideOn(input.bindPos.x))
                     clip(-1.0);
-                if (_StockingColor.a > 0.5h && isRing && input.isRing < 1.5 && (int)round(_StockingBandStyle) == 2)
+                if (StockingSideAt(input.bindPos.x).color.a > 0.5h && isRing && input.isRing < 1.5 && (int)round(StockingSideAt(input.bindPos.x).bandStyle) == 2)
                 {
                     float2 legUV = StockingLegUV(input.bindPos, input.legPos);
                     half laceMask = SAMPLE_TEXTURE2D(_StockingLaceMap, sampler_StockingLaceMap, legUV * STOCKING_LACE_REPEAT).r;
                     clip(laceMask - STOCKING_LACE_CUTOFF);
                 }
                 half3 skinColor = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).rgb * _Tint.rgb;
-                if (_StockingColor.a > 0.5h && (isRing || ((int)round(input.paintZone) == 3 && input.legPos < _StockingTop)))
-                    skinColor = lerp(skinColor, _StockingColor.rgb, isRing ? 1.0h : _StockingSheer);
+                if (StockingSideAt(input.bindPos.x).color.a > 0.5h && (isRing || ((int)round(input.paintZone) == 3 && input.legPos < StockingSideAt(input.bindPos.x).top)))
+                    skinColor = lerp(skinColor, StockingSideAt(input.bindPos.x).color.rgb, isRing ? 1.0h : StockingSideAt(input.bindPos.x).sheer);
                 return half4(skinColor * SKIN_OUTLINE_DARKEN, 1.0h);
             }
             ENDHLSL
@@ -910,9 +982,9 @@ Shader "Gremio/AnimeToon"
                     half alpha = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a * _Tint.a;
                     clip(alpha - _Cutoff);
                 }
-                if (_StockingColor.a > 0.5h && input.legRing.y > 0.5 && !StockingSideOn(input.bindPos.x))
+                if (input.legRing.y > 0.5 && !StockingSideOn(input.bindPos.x))
                     clip(-1.0);
-                if (_StockingColor.a > 0.5h && input.legRing.y > 0.5 && input.legRing.y < 1.5 && (int)round(_StockingBandStyle) == 2)
+                if (StockingSideAt(input.bindPos.x).color.a > 0.5h && input.legRing.y > 0.5 && input.legRing.y < 1.5 && (int)round(StockingSideAt(input.bindPos.x).bandStyle) == 2)
                 {
                     float2 legUV = StockingLegUV(input.bindPos, input.legRing.x);
                     half laceMask = SAMPLE_TEXTURE2D(_StockingLaceMap, sampler_StockingLaceMap, legUV * STOCKING_LACE_REPEAT).r;
@@ -980,9 +1052,9 @@ Shader "Gremio/AnimeToon"
                     half alpha = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a * _Tint.a;
                     clip(alpha - _Cutoff);
                 }
-                if (_StockingColor.a > 0.5h && input.legRing.y > 0.5 && !StockingSideOn(input.bindPos.x))
+                if (input.legRing.y > 0.5 && !StockingSideOn(input.bindPos.x))
                     clip(-1.0);
-                if (_StockingColor.a > 0.5h && input.legRing.y > 0.5 && input.legRing.y < 1.5 && (int)round(_StockingBandStyle) == 2)
+                if (StockingSideAt(input.bindPos.x).color.a > 0.5h && input.legRing.y > 0.5 && input.legRing.y < 1.5 && (int)round(StockingSideAt(input.bindPos.x).bandStyle) == 2)
                 {
                     float2 legUV = StockingLegUV(input.bindPos, input.legRing.x);
                     half laceMask = SAMPLE_TEXTURE2D(_StockingLaceMap, sampler_StockingLaceMap, legUV * STOCKING_LACE_REPEAT).r;

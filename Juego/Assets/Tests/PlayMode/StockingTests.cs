@@ -776,6 +776,7 @@ public class StockingTests
                 yield return null;
                 if (!body.HasStocking) problems.Add($"{name}: stocking did not turn on");
                 if (sl.Tights != (body.StockingRingRenderer == null)) problems.Add($"{name}: band ring {(sl.Tights ? "left on tights" : "missing")}");
+                if (body.StockingRingRendererRight != null) problems.Add($"{name}: the same stocking on both legs built two rings");
                 if (body.StockingRingRenderer != null)
                 {
                     var uv5 = new List<Vector4>();
@@ -836,6 +837,108 @@ public class StockingTests
             if (mat != null && mat.HasProperty("_SkinPart") && Mathf.Abs(mat.GetFloat("_SkinPart") - 1f) < 0.1f)
                 return mat;
         return null;
+    }
+
+    const float MixedNearDist = 0.9f; // close camera for the fine fishnet distance panels (m)
+    const float MixedFarDist = 6f; // far camera for the fine fishnet distance panels (m)
+    const float MixedMidDist = 3.5f; // middle camera for the fine fishnet distance panels (m)
+
+    // A different stocking on each leg: one band ring per leg holding only that leg; tights go on both legs;
+    // gallery sheet with mixed pairs and the fine fishnet near, middle and far.
+    [UnityTest, Timeout(240000)]
+    public IEnumerator MixedLegsAndFarNet()
+    {
+        Directory.CreateDirectory(GalleryFolder);
+        var cleanup = new List<Object>();
+        var problems = new List<string>();
+        var panels = new List<Texture2D>();
+        try
+        {
+            BuildStageAndLights(cleanup);
+            var holder = new GameObject("StockingMixedWoman");
+            holder.transform.position = Stage;
+            holder.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            cleanup.Add(holder);
+            var body = HumanBody.Create(holder.transform, true);
+            var neutralLook = new CharacterLook { Female = true };
+            neutralLook.Set("thighs", ThighsNeutralSlider);
+            body.Apply(neutralLook, HumanBody.BaseSkinTone, DefaultHairColor, DefaultEyeColor);
+            yield return null;
+            yield return null; // a fresh body is not drawn in its first frame after a domain reload
+
+            var lu = body.Bone("LeftUpperLeg");
+            var ru = body.Bone("RightUpperLeg");
+            Vector3 lrAxis = (lu.position - ru.position).normalized;
+            Vector3 worldForward = Vector3.ProjectOnPlane(body.Bone("LeftToes").position - body.Bone("LeftFoot").position, Vector3.up).normalized;
+            Vector3 look = Stage + Vector3.up * CatalogLookY;
+            Vector3 camDir = (worldForward - lrAxis * CatalogThreeQuarter).normalized;
+            Vector3 camFrom = look + camDir * CatalogCamDist;
+            StockingLook Find(string name) => System.Array.Find(StockingCatalog.All, e => e.Name == name).Look;
+            body.SetStocking(Find("Medias de rayas"));
+            yield return null;
+            Object.Destroy(HumanBodyGalleryTests.Shot("medias_piernas_calentar", camFrom, look, CatalogFov, CatalogPanelWidth, CatalogPanelHeight, problems));
+
+            var pink = Find("Medias de colegiala");
+            pink.Color = new Color(0.97f, 0.58f, 0.72f, 1f);
+            var pairs = new (string name, StockingLook left, StockingLook right)[]
+            {
+                ("rayas_colegiala", Find("Medias de rayas"), pink),
+                ("mono_red", Find("Medias con moño"), Find("Medias de red")),
+                ("ligas_nada", Find("Medias con ligas"), StockingLook.None),
+                ("nada_bucanera", StockingLook.None, Find("Bucaneras de dos rayas")),
+            };
+            foreach (var (name, left, right) in pairs)
+            {
+                body.SetStocking(left, right);
+                yield return null;
+                bool onL = left.Color.a > 0.5f, onR = right.Color.a > 0.5f;
+                if (body.StockingLeft.Color.a > 0.5f != onL || body.StockingRight.Color.a > 0.5f != onR)
+                    problems.Add($"{name}: worn legs do not match the request");
+                var ringL = onL ? body.StockingRingRenderer : null;
+                var ringR = onR ? (onL ? body.StockingRingRendererRight : body.StockingRingRenderer) : null;
+                if (onL) CheckOneLegRing(name + " left", ringL, -1f, left.BowColor.a > 0.5f, problems);
+                if (onR) CheckOneLegRing(name + " right", ringR, 1f, right.BowColor.a > 0.5f, problems);
+                if (!onL && !onR && body.StockingRingRenderer != null) problems.Add($"{name}: ring left on bare legs");
+                panels.Add(HumanBodyGalleryTests.Shot($"medias_piernas_{name}", camFrom, look, CatalogFov, CatalogPanelWidth, CatalogPanelHeight, problems));
+            }
+
+            // Tights are one garment: asked for on one leg, they go on both and need no ring.
+            body.SetStocking(Find("Pantimedias gruesas"), StockingLook.None);
+            yield return null;
+            if (!body.StockingLeft.Tights || !body.StockingRight.Tights) problems.Add("tights on one leg did not go on both");
+            if (body.StockingRingRenderer != null) problems.Add("tights built a band ring");
+
+            // Fine fishnet near, middle and far: it should read as a dark net far away, not pale skin.
+            body.SetStocking(Find("Medias de red"));
+            yield return null;
+            foreach (float dist in new[] { MixedNearDist, CatalogCamDist, MixedMidDist, MixedFarDist })
+                panels.Add(HumanBodyGalleryTests.Shot($"medias_piernas_red_{dist:0.0}", look + camDir * dist, look, CatalogFov,
+                    CatalogPanelWidth, CatalogPanelHeight, problems)); // same FOV: the legs shrink with distance
+
+            var sheet = CombineHorizontal(panels.ToArray());
+            File.WriteAllBytes(Path.Combine(GalleryFolder, "unity_medias_piernas.png"), sheet.EncodeToPNG());
+            Object.Destroy(sheet);
+            Assert.IsEmpty(problems, string.Join("\n", problems));
+        }
+        finally
+        {
+            foreach (var t in panels) if (t != null) Object.Destroy(t);
+            CleanupObjects(cleanup);
+        }
+    }
+
+    // A one-leg band ring: present, every vertex on that leg's side (sign of mesh x), a bow only when asked.
+    static void CheckOneLegRing(string name, SkinnedMeshRenderer ring, float sign, bool bow, List<string> problems)
+    {
+        if (ring == null || ring.sharedMesh == null) { problems.Add($"{name}: band ring missing"); return; }
+        var verts = ring.sharedMesh.vertices;
+        int wrong = 0;
+        foreach (var v in verts) if (v.x * sign < 0f) wrong++;
+        if (wrong > 0) problems.Add($"{name}: {wrong} of {verts.Length} ring vertices on the other leg");
+        var uv5 = new List<Vector4>();
+        ring.sharedMesh.GetUVs(5, uv5);
+        int bowVerts = uv5.FindAll(u => u.w > 1.5f).Count;
+        if (bow != (bowVerts > 0)) problems.Add($"{name}: {bowVerts} bow vertices");
     }
 
     static float PickSign(Transform joint, Transform child, Vector3 worldAxis, Vector3 desiredMoveDir)
