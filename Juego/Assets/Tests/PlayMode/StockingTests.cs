@@ -161,7 +161,13 @@ public class StockingTests
                     if (domBone.IndexOf("Head", System.StringComparison.OrdinalIgnoreCase) >= 0) headCount++;
                     if (zone == 2 || domBone.IndexOf("Head", System.StringComparison.OrdinalIgnoreCase) >= 0)
                     {
-                        Assert.LessOrEqual(uv5[i].magnitude, ZeroUvTolerance,
+                        Vector4 strain = uv5[i];
+                        if (zone == 2)
+                        {
+                            Assert.That(strain.x, Is.InRange(0f, 1f + ZeroUvTolerance), $"Arm vertex {i} finger weight {strain.x} out of 0..1.");
+                            strain.x = 0f; // arms carry the gloves' finger weight in x
+                        }
+                        Assert.LessOrEqual(strain.magnitude, ZeroUvTolerance,
                             $"Non-leg vertex {i} ({domBone}, zone {zone}) had non-zero UV5 {uv5[i]}.");
                     }
                 }

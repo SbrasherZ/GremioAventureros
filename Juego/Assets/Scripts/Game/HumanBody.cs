@@ -997,6 +997,7 @@ public sealed partial class HumanBody : MonoBehaviour
     {
         foreach (var slot in stockingRings) yield return slot;
         yield return legPlates;
+        foreach (var slot in gloveParts) yield return slot;
     }
 
     // Leg armour (the armour trousers slot): shin, knee and thigh plates of metal colour, on bare legs or over any stocking.
@@ -1306,6 +1307,8 @@ public sealed partial class HumanBody : MonoBehaviour
 
                 if (side != 0 && (srcVerts[i0].x < 0f) != (side == 1))
                     continue; // one leg's ring (Left bones sit at -x)
+                if ((srcVerts[i0].x < 0f) != (srcVerts[i1].x < 0f) || (srcVerts[i0].x < 0f) != (srcVerts[i2].x < 0f))
+                    continue; // a crotch triangle joining both legs: it stretched into dark spikes when the legs part (running)
                 float l0 = srcUv3[i0].w, l1 = srcUv3[i1].w, l2 = srcUv3[i2].w;
                 if (Mathf.Max(l0, Mathf.Max(l1, l2)) <= bandMin || Mathf.Min(l0, Mathf.Min(l1, l2)) >= bandMax)
                     continue;
@@ -1613,7 +1616,7 @@ public sealed partial class HumanBody : MonoBehaviour
                     nrm[a] += fn; nrm[b] += fn; nrm[c] += fn; nrm[d] += fn;
                 }
             for (int k = start; k < pos.Count; k++)
-                nrm[k] = nrm[k].sqrMagnitude > 1e-20f ? nrm[k].normalized : (back ? -nz : nz);
+                nrm[k] = nrm[k].sqrMagnitude > 1e-20f ? nrm[k] / Mathf.Sqrt(nrm[k].sqrMagnitude) : (back ? -nz : nz); // not .normalized: zero under 1e-5, and the outline pass turns a zero normal into NaN spikes
         }
 
         // Loops: pinched at the knot, widest past the middle, blunt tip; puff 0 on the outline so both sheets meet.
@@ -2199,7 +2202,7 @@ public sealed partial class HumanBody : MonoBehaviour
     static Mesh GetOrCreatePaintedMesh(bool female, SkinnedMeshRenderer renderer)
     {
         if (SharedPaintedMeshes.TryGetValue(female, out var cached) && cached != null
-            && SharedLegMetrics.ContainsKey(female) && SharedMarkZones.ContainsKey(female))
+            && SharedLegMetrics.ContainsKey(female) && SharedMarkZones.ContainsKey(female) && SharedArmMetrics.ContainsKey(female))
             return cached;
 
         var srcMesh = renderer.sharedMesh;
@@ -2273,6 +2276,8 @@ public sealed partial class HumanBody : MonoBehaviour
 
         var paintUvs = new List<Vector4>(vCount);
         var isLeg = new bool[vCount];
+        var fingerWeights = new float[vCount];
+        var middleFinger = new List<int>[] { new List<int>(), new List<int>() }; // left, right
         for (int i = 0; i < vCount; i++)
         {
             Vector3 v = vertices[i];
@@ -2287,6 +2292,7 @@ public sealed partial class HumanBody : MonoBehaviour
                 if (bw.weight3 > maxW) { maxW = bw.weight3; domIdx = bw.boneIndex3; }
                 if (domIdx >= 0 && domIdx < boneNames.Length)
                     domName = boneNames[domIdx];
+                fingerWeights[i] = FingerWeight(bw, boneNames);
             }
 
             // Every vertex carries all three positions (they are geometric, so continuous across zone seams): the zone is
@@ -2298,6 +2304,8 @@ public sealed partial class HumanBody : MonoBehaviour
             float armPos = Vector3.Dot(v - (isRight ? rightUpperArm : leftUpperArm), isRight ? rightArmDir : leftArmDir) / (isRight ? rightArmLen : leftArmLen);
             float legPos = (Vector3.Dot(v, up) - floor) / (isRight ? rightLegSpan : leftLegSpan);
             paintUvs.Add(new Vector4(zone, torsoPos, armPos, legPos));
+            if (domName.EndsWith("MiddleProximal", StringComparison.Ordinal))
+                middleFinger[isRight ? 1 : 0].Add(i);
         }
 
         int legSubmesh = -1;
@@ -2327,7 +2335,12 @@ public sealed partial class HumanBody : MonoBehaviour
         CacheMarkZones(female, TryBoneMeshPos);
         copy.SetUVs(3, paintUvs);
         copy.SetUVs(4, vertices); // bind pose, for the skin noise and marks in AnimeToon
-        copy.SetUVs(5, BakeStockingStretchMasks(renderer, copy, boneTrs, boneIndexByName, isLeg));
+        var uv5 = BakeStockingStretchMasks(renderer, copy, boneTrs, boneIndexByName, isLeg);
+        for (int i = 0; i < vCount; i++)
+            if (Mathf.RoundToInt(paintUvs[i].x) == 2)
+                uv5[i] = new Vector4(fingerWeights[i], uv5[i].y, uv5[i].z, uv5[i].w); // arm: x = finger weight (gloves)
+        copy.SetUVs(5, uv5);
+        SharedArmMetrics[female] = new ArmMetrics(BoneMeshPos, up, fwd, middleFinger);
         var bindNormals = copy.normals;
         if (bindNormals != null && bindNormals.Length == vCount)
             copy.SetUVs(6, bindNormals); // bind-pose normals so skin marks stay on the facing surface

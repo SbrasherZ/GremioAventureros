@@ -107,8 +107,9 @@ public sealed partial class HumanBody
                     Nrm[a] += fn; Nrm[b] += fn; Nrm[d] += fn; Nrm[e] += fn;
                 }
             }
+            // divide by hand: Vector3.normalized returns zero under 1e-5, and the small parts' face normals are that short
             for (int k = start; k < Pos.Count; k++)
-                Nrm[k] = Nrm[k].sqrMagnitude > 1e-20f ? Nrm[k].normalized : Vector3.up;
+                Nrm[k] = Nrm[k].sqrMagnitude > 1e-20f ? Nrm[k] / Mathf.Sqrt(Nrm[k].sqrMagnitude) : Vector3.up;
         }
 
         // A flat fan (outline around the origin of a local frame) as front and back sheets.
@@ -305,6 +306,20 @@ public sealed partial class HumanBody
     static Mesh BuildLegPlatesMesh(Mesh src, LegMetrics m)
     {
         var verts = src.vertices;
+        var uv3 = new List<Vector4>(verts.Length);
+        src.GetUVs(3, uv3);
+        if (uv3.Count != verts.Length) return null;
+        var pm = new PartMesh();
+        AppendPlates(pm, verts, uv3, m, -1f);
+        AppendPlates(pm, verts, uv3, m, 1f);
+        return SkinPartsMesh(src, "LegPlates", 3f, (pm, LegPlateRingFlag));
+    }
+
+    // Parts anchored on skin vertices as one skinned mesh: each vertex takes the skinning, paint positions and shape
+    // keys of its anchor, its zone set to zone and UV5.w to its part's flag.
+    static Mesh SkinPartsMesh(Mesh src, string name, float zone, params (PartMesh pm, float flag)[] parts)
+    {
+        var verts = src.vertices;
         int count = verts.Length;
         var uv0 = src.uv;
         var tangents = src.tangents;
@@ -316,11 +331,22 @@ public sealed partial class HumanBody
         src.GetUVs(5, uv5);
         var weights = src.boneWeights;
         if (uv3.Count != count || uv4.Count != count || uv5.Count != count || weights.Length != count) return null;
-        var pm = new PartMesh();
-        AppendPlates(pm, verts, uv3, m, -1f);
-        AppendPlates(pm, verts, uv3, m, 1f);
-        if (pm.Pos.Count == 0) return null;
-        int n = pm.Pos.Count;
+        var pos = new List<Vector3>();
+        var nrm = new List<Vector3>();
+        var tris = new List<int>();
+        var anchors = new List<int>();
+        var flags = new List<float>();
+        foreach (var (pm, flag) in parts)
+        {
+            int baseIdx = pos.Count;
+            pos.AddRange(pm.Pos);
+            nrm.AddRange(pm.Nrm);
+            anchors.AddRange(pm.Anchor);
+            foreach (int t in pm.Tris) tris.Add(baseIdx + t);
+            for (int k = 0; k < pm.Pos.Count; k++) flags.Add(flag);
+        }
+        int n = pos.Count;
+        if (n == 0) return null;
         var o3 = new List<Vector4>(n);
         var o4 = new List<Vector3>(n);
         var o5 = new List<Vector4>(n);
@@ -329,21 +355,21 @@ public sealed partial class HumanBody
         var ot = tangents != null && tangents.Length == count ? new List<Vector4>(n) : null;
         for (int k = 0; k < n; k++)
         {
-            int a = pm.Anchor[k];
+            int a = anchors[k];
             Vector4 p3 = uv3[a];
-            p3.x = 3f;
+            p3.x = zone;
             o3.Add(p3);
             o4.Add(uv4[a]);
             Vector4 p5 = uv5[a];
-            p5.w = LegPlateRingFlag;
+            p5.w = flags[k];
             o5.Add(p5);
             ow[k] = NormalizeBoneWeight(weights[a]);
             o0?.Add(uv0[a]);
             ot?.Add(tangents[a]);
         }
-        var mesh = new Mesh { name = "LegPlates", indexFormat = n > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16 };
-        mesh.SetVertices(pm.Pos);
-        mesh.SetNormals(pm.Nrm);
+        var mesh = new Mesh { name = name, indexFormat = n > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16 };
+        mesh.SetVertices(pos);
+        mesh.SetNormals(nrm);
         if (ot != null) mesh.SetTangents(ot);
         if (o0 != null) mesh.SetUVs(0, o0);
         mesh.SetUVs(3, o3);
@@ -351,8 +377,8 @@ public sealed partial class HumanBody
         mesh.SetUVs(5, o5);
         mesh.boneWeights = ow;
         mesh.bindposes = src.bindposes;
-        mesh.SetTriangles(pm.Tris, 0, true);
-        // Shape keys follow the sampled skin vertex (positions only; plates keep their own normals).
+        mesh.SetTriangles(tris, 0, true);
+        // Shape keys follow the anchor skin vertex (positions only; parts keep their own normals).
         var dv = new Vector3[count];
         var pd = new Vector3[n];
         var zero = new Vector3[n];
@@ -363,13 +389,13 @@ public sealed partial class HumanBody
             for (int f = 0; f < frames && !any; f++)
             {
                 src.GetBlendShapeFrameVertices(sh, f, dv, null, null);
-                for (int k = 0; k < n && !any; k++) any = dv[pm.Anchor[k]].sqrMagnitude > StockingBlendDeltaEpsSq;
+                for (int k = 0; k < n && !any; k++) any = dv[anchors[k]].sqrMagnitude > StockingBlendDeltaEpsSq;
             }
             if (!any) continue;
             for (int f = 0; f < frames; f++)
             {
                 src.GetBlendShapeFrameVertices(sh, f, dv, null, null);
-                for (int k = 0; k < n; k++) pd[k] = dv[pm.Anchor[k]];
+                for (int k = 0; k < n; k++) pd[k] = dv[anchors[k]];
                 mesh.AddBlendShapeFrame(src.GetBlendShapeName(sh), src.GetBlendShapeFrameWeight(sh, f), pd, zero, zero);
             }
         }

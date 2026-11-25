@@ -98,6 +98,33 @@ Shader "Gremio/AnimeToon"
         _StockingStrapColorR ("Stocking Strap Color R", Color) = (0, 0, 0, 0)
         _StockingMetalColorR ("Stocking Metal Color R", Color) = (0, 0, 0, 0)
         _StockingLacingR ("Stocking Lacing R", Vector) = (0, 0, 0, 0)
+        [Header(Civil gloves arm warmers and sleeves R is the right arm)]
+        _ArmWearColor ("ArmWearColor", Color) = (0, 0, 0, 0)
+        _ArmWearColor2 ("ArmWearColor2", Color) = (0, 0, 0, 0)
+        _ArmWearCuffColor ("ArmWearCuffColor", Color) = (0, 0, 0, 0)
+        _ArmWearBandColor ("ArmWearBandColor", Color) = (0, 0, 0, 0)
+        _ArmWearTrimColor ("ArmWearTrimColor", Color) = (0, 0, 0, 0)
+        _ArmWearMetalColor ("ArmWearMetalColor", Color) = (0, 0, 0, 0)
+        _ArmWearLeatherColor ("ArmWearLeatherColor", Color) = (0, 0, 0, 0)
+        _ArmWearShape ("Arm Wear Shape (from, to, cuff m, pattern)", Vector) = (0, 0, 0, 0)
+        _ArmWearHand ("Arm Wear Hand (mode, knuckle pos, middle finger forward, point half width)", Vector) = (0, 0, 0, 0)
+        _ArmWearNet ("Arm Wear Net (cell, thread, far, stripe pitch; m)", Vector) = (0, 0, 0, 0)
+        _ArmWearFabric ("Arm Wear Fabric (trim m, opacity, arm length m, 0)", Vector) = (0, 0, 0, 0)
+        _ArmWearColorR ("ArmWearColorR", Color) = (0, 0, 0, 0)
+        _ArmWearColor2R ("ArmWearColor2R", Color) = (0, 0, 0, 0)
+        _ArmWearCuffColorR ("ArmWearCuffColorR", Color) = (0, 0, 0, 0)
+        _ArmWearBandColorR ("ArmWearBandColorR", Color) = (0, 0, 0, 0)
+        _ArmWearTrimColorR ("ArmWearTrimColorR", Color) = (0, 0, 0, 0)
+        _ArmWearMetalColorR ("ArmWearMetalColorR", Color) = (0, 0, 0, 0)
+        _ArmWearLeatherColorR ("ArmWearLeatherColorR", Color) = (0, 0, 0, 0)
+        _ArmWearShapeR ("ArmWearShapeR", Vector) = (0, 0, 0, 0)
+        _ArmWearHandR ("ArmWearHandR", Vector) = (0, 0, 0, 0)
+        _ArmWearNetR ("ArmWearNetR", Vector) = (0, 0, 0, 0)
+        _ArmWearFabricR ("ArmWearFabricR", Vector) = (0, 0, 0, 0)
+        _ArmWearAxisL ("ArmWearAxisL (bind pose)", Vector) = (0, 0, 0, 0)
+        _ArmWearAxisR ("ArmWearAxisR (bind pose)", Vector) = (0, 0, 0, 0)
+        _ArmWearDirL ("ArmWearDirL (bind pose)", Vector) = (0, 0, 0, 0)
+        _ArmWearDirR ("ArmWearDirR (bind pose)", Vector) = (0, 0, 0, 0)
         [Header(Face paint and brows)]
         _FaceEye ("Face Eye Landmark (eyeX, eyeY, eyeZ, 0)", Vector) = (0, 0, 0, 0)
         _FaceMouth ("Face Mouth Landmark (mouthX, mouthY, mouthZ, 0)", Vector) = (0, 0, 0, 0)
@@ -230,6 +257,32 @@ Shader "Gremio/AnimeToon"
             half4 _StockingStrapColorR;
             half4 _StockingMetalColorR;
             float4 _StockingLacingR;
+            half4 _ArmWearColor;
+            half4 _ArmWearColor2;
+            half4 _ArmWearCuffColor;
+            half4 _ArmWearBandColor;
+            half4 _ArmWearTrimColor;
+            half4 _ArmWearMetalColor;
+            half4 _ArmWearLeatherColor;
+            float4 _ArmWearShape;
+            float4 _ArmWearHand;
+            float4 _ArmWearNet;
+            float4 _ArmWearFabric;
+            half4 _ArmWearColorR;
+            half4 _ArmWearColor2R;
+            half4 _ArmWearCuffColorR;
+            half4 _ArmWearBandColorR;
+            half4 _ArmWearTrimColorR;
+            half4 _ArmWearMetalColorR;
+            half4 _ArmWearLeatherColorR;
+            float4 _ArmWearShapeR;
+            float4 _ArmWearHandR;
+            float4 _ArmWearNetR;
+            float4 _ArmWearFabricR;
+            float4 _ArmWearAxisL;
+            float4 _ArmWearAxisR;
+            float4 _ArmWearDirL;
+            float4 _ArmWearDirR;
             float4 _FaceEye;
             float4 _FaceMouth;
             float4 _FaceBrow;
@@ -459,6 +512,65 @@ Shader "Gremio/AnimeToon"
         }
 
         int SkinQualityLevel() { return (int)round(2.0h + _GremioSkinQuality); }
+
+        #define ARMWEAR_PART_BAND 10 // glove mesh flags (UV5.w, HumanBody.Gloves): band, metal, trim, leather
+        #define ARMWEAR_PART_METAL 11
+        #define ARMWEAR_PART_TRIM 12
+        #define ARMWEAR_PART_LEATHER 13
+        #define ARMWEAR_DORSAL_SHARP 8.0 // back-of-hand test: bind normal against up, scaled to a soft step
+        #define ARMWEAR_LACE_SHARP 8.0h // lace mask to thread / hole
+
+        // One arm's glove (the left arm's properties carry no suffix, the right arm's end in R).
+        struct ArmWear
+        {
+            half4 color;
+            half4 color2;
+            half4 cuffColor;
+            half4 bandColor;
+            half4 trimColor;
+            half4 metalColor;
+            half4 leatherColor;
+            float4 shape;
+            float4 hand;
+            float4 net;
+            float4 fabric;
+            float4 axis;
+            float3 dir;
+        };
+
+        // The glove of the arm at mesh x (Left bones sit at -x).
+        ArmWear ArmWearAt(float x)
+        {
+            bool right = x > 0.0;
+            ArmWear a;
+            a.color = right ? _ArmWearColorR : _ArmWearColor;
+            a.color2 = right ? _ArmWearColor2R : _ArmWearColor2;
+            a.cuffColor = right ? _ArmWearCuffColorR : _ArmWearCuffColor;
+            a.bandColor = right ? _ArmWearBandColorR : _ArmWearBandColor;
+            a.trimColor = right ? _ArmWearTrimColorR : _ArmWearTrimColor;
+            a.metalColor = right ? _ArmWearMetalColorR : _ArmWearMetalColor;
+            a.leatherColor = right ? _ArmWearLeatherColorR : _ArmWearLeatherColor;
+            a.shape = right ? _ArmWearShapeR : _ArmWearShape;
+            a.hand = right ? _ArmWearHandR : _ArmWearHand;
+            a.net = right ? _ArmWearNetR : _ArmWearNet;
+            a.fabric = right ? _ArmWearFabricR : _ArmWearFabric;
+            a.axis = right ? _ArmWearAxisR : _ArmWearAxisL;
+            a.dir = (right ? _ArmWearDirR : _ArmWearDirL).xyz;
+            return a;
+        }
+
+        // Bind-pose arm coordinates: (distance round the arm, distance along it from the shoulder), in metres.
+        // The branch cut sits on the underside of the arm.
+        float2 ArmWearUV(float3 bindPos, ArmWear a)
+        {
+            float3 d = bindPos - a.axis.xyz;
+            float along = dot(d, a.dir);
+            float3 perp = d - a.dir * along;
+            float3 e1 = normalize(_StockingUp.xyz - a.dir * dot(_StockingUp.xyz, a.dir) + 1e-6);
+            float3 e2 = cross(a.dir, e1);
+            float r = max(length(perp), STOCKING_MIN_RADIUS);
+            return float2(atan2(dot(perp, e2), dot(perp, e1)) * r, along);
+        }
 
         // Two-colour hair, where along the strand the second colour takes over; mirrors Core HairTone.Ramp
         // (_HairTone: x style 0 tips, 1 roots, 2 streaks, 3 back and tails, 4 bangs; y start; z soft, 0..1).
@@ -1411,7 +1523,8 @@ Shader "Gremio/AnimeToon"
                 float3 viewDir = GetWorldSpaceNormalizeViewDir(input.positionWS);
                 int skinLevel = SkinQualityLevel();
                 bool stockingDetail = skinLevel >= 1;
-                bool isRing = input.stretch.w > 0.5;
+                bool gloveMesh = input.stretch.w > ARMWEAR_PART_BAND - 0.5;
+                bool isRing = input.stretch.w > 0.5 && !gloveMesh;
                 StockingSide ss = StockingSideAt(input.bindPos.x);
                 int bandStyle = (int)round(ss.bandStyle);
                 half stockingOpacity = 0.0h;
@@ -1430,6 +1543,16 @@ Shader "Gremio/AnimeToon"
                 float2 stockingDX = ddx(stockingUV); // explicit gradients for the High relief sampled inside branches
                 float2 stockingDY = ddy(stockingUV);
                 float markPosAA = max(length(fwidth(input.bindPos)), 1e-4); // skin mark footprint in uniform control flow
+                ArmWear aw = ArmWearAt(input.bindPos.x); // glove gradients, also in uniform control flow
+                float2 armUV = ArmWearUV(input.bindPos, aw);
+                float2 armNetAB = float2(armUV.x + armUV.y, armUV.x - armUV.y) / max(aw.net.x, STOCKING_MIN_WIDTH);
+                float2 armNetAA = max(fwidth(armNetAB), 1e-4);
+                float armStripeP = armUV.y / max(aw.net.w, STOCKING_MIN_WIDTH);
+                float armStripeAA = max(fwidth(armStripeP), 1e-4);
+                float armAlongAA = max(fwidth(armUV.y), 1e-5);
+                float fingerAA = max(fwidth(input.stretch.x), 1e-4);
+                float2 armDX = ddx(armUV);
+                float2 armDY = ddy(armUV);
                 int stockingZone = (int)round(input.paintZone);
                 bool tightsTorso = _StockingWaist.x > 0.0 && stockingZone == 1 && input.paintT.x < _StockingWaist.x;
                 bool sideOn = StockingSideOn(input.bindPos.x);
@@ -1653,6 +1776,83 @@ Shader "Gremio/AnimeToon"
                             gs = StockingSideAt(-input.bindPos.x);
                         albedo.rgb = lerp(albedo.rgb, gs.bandColor.a > 0.5h ? gs.bandColor.rgb : gs.color.rgb, garter);
                         stockingOpacity = max(stockingOpacity, garter);
+                    }
+                }
+                if (gloveMesh)
+                {
+                    // glove parts: band, metal (finger loop, hoops, buckles, studs), fabric trims, leather straps
+                    int part = (int)round(input.stretch.w);
+                    half3 pc = part == ARMWEAR_PART_METAL ? aw.metalColor.rgb : part == ARMWEAR_PART_TRIM ? aw.trimColor.rgb
+                        : part == ARMWEAR_PART_LEATHER ? aw.leatherColor.rgb : aw.bandColor.rgb;
+                    if (part == ARMWEAR_PART_METAL)
+                        pc *= 1.0h + STOCKING_METAL_RIM * (half)pow(1.0 - saturate(dot(normalWS, viewDir)), 2.0);
+                    else if (stockingDetail)
+                    {
+                        half grain = SAMPLE_TEXTURE2D_GRAD(_StockingJerseyMap, sampler_StockingJerseyMap, armUV * STOCKING_JERSEY_REPEAT,
+                            armDX * STOCKING_JERSEY_REPEAT, armDY * STOCKING_JERSEY_REPEAT).r;
+                        pc *= 1.0h - (1.0h - grain) * STOCKING_FABRIC_DARKEN;
+                    }
+                    albedo.rgb = pc;
+                    stockingOpacity = 1.0h;
+                }
+                else if (stockingZone == 2 && aw.color.a > 0.5h && !painted)
+                {
+                    // painted glove: top edge, lower edge of a sleeve, and how far over the hand
+                    float len = aw.axis.w;
+                    float armPos = input.paintT.y;
+                    int hand = (int)round(aw.hand.x);
+                    half cover = (half)saturate((armUV.y - aw.shape.x * len) / armAlongAA + 0.5);
+                    cover *= (half)saturate((aw.shape.y * len - armUV.y) / armAlongAA + 0.5);
+                    if (hand == 1)
+                        cover *= (half)saturate((0.5 - input.stretch.x) / fingerAA + 0.5);
+                    else if (hand == 3 && armPos > 1.0)
+                    {
+                        // back of the hand in a point to the middle knuckle, palm free
+                        half dorsal = (half)saturate(dot((float3)input.shineBindN.yzw, _StockingUp.xyz) * ARMWEAR_DORSAL_SHARP + 0.5);
+                        float lat = abs(dot(input.bindPos, _StockingForward.xyz) - aw.hand.z);
+                        float tip = aw.hand.y - (aw.hand.y - 1.0) * saturate(lat / max(aw.hand.w, STOCKING_MIN_WIDTH));
+                        cover *= dorsal * (half)saturate((tip * len - armUV.y) / armAlongAA + 0.5);
+                    }
+                    if (cover > 0.0h)
+                    {
+                        int armPattern = (int)round(aw.shape.w);
+                        half3 col = aw.color.rgb;
+                        half awOp = (half)aw.fabric.y;
+                        float below = armUV.y - aw.shape.x * len; // metres under the top edge
+                        if (armPattern == 1)
+                        {
+                            half stripe = (half)saturate((abs(frac(armStripeP) - 0.5) - 0.25) / armStripeAA + 0.5);
+                            col = lerp(col, aw.color2.rgb, stripe);
+                        }
+                        else if (armPattern == 2)
+                            awOp = StockingNetCoverage(armNetAB, armNetAA, 0.0, aw.net);
+                        else if (armPattern == 3)
+                        {
+                            half lace = SAMPLE_TEXTURE2D_GRAD(_StockingLaceMap, sampler_StockingLaceMap, armUV * STOCKING_LACE_REPEAT,
+                                armDX * STOCKING_LACE_REPEAT, armDY * STOCKING_LACE_REPEAT).r;
+                            awOp *= (half)saturate((lace - STOCKING_LACE_CUTOFF) * ARMWEAR_LACE_SHARP);
+                        }
+                        if (aw.shape.z > 0.0 && (below < aw.shape.z || (hand == 1 && armPos > 1.0)))
+                        {
+                            // ribbed cuff on the top edge, and over the hand of fingerless warmers
+                            half rib = 0.5h + 0.5h * (half)cos(armUV.x * (STOCKING_TWO_PI / STOCKING_RIB_SPACING));
+                            col = aw.cuffColor.rgb * (1.0h - (1.0h - rib) * STOCKING_RIB_DEPTH);
+                            awOp = 1.0h;
+                        }
+                        if (aw.fabric.x > 0.0 && (below < aw.fabric.x || (hand == 0 && aw.shape.y * len - armUV.y < aw.fabric.x)))
+                        {
+                            col = aw.color2.rgb; // trim along the edges
+                            awOp = 1.0h;
+                        }
+                        if (stockingDetail && armPattern != 2)
+                        {
+                            half grain = SAMPLE_TEXTURE2D_GRAD(_StockingJerseyMap, sampler_StockingJerseyMap, armUV * STOCKING_JERSEY_REPEAT,
+                                armDX * STOCKING_JERSEY_REPEAT, armDY * STOCKING_JERSEY_REPEAT).r;
+                            col *= 1.0h - (1.0h - grain) * STOCKING_JERSEY_DARKEN;
+                        }
+                        awOp *= cover;
+                        albedo.rgb = lerp(albedo.rgb, col, awOp);
+                        stockingOpacity = max(stockingOpacity, awOp);
                     }
                 }
                 half skinExpose = 1.0h - stockingOpacity;
