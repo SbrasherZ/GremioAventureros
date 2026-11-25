@@ -96,7 +96,7 @@ namespace AdventurersGuild.Core.Tests
             string json = SaveFormat.Write(SaveFormat.Capture(g));
             var restored = SaveFormat.Restore(SaveFormat.Read(json));
 
-            Assert.AreEqual(43, SaveFormat.Version); // bumped to 43 for the even bust bar
+            Assert.AreEqual(45, SaveFormat.Version); // 45: civil accessories (stockings, gloves)
             Assert.AreEqual(2, restored.Adventurers[0].Grudges);
             Assert.AreEqual(0, restored.Adventurers[1].Grudges);
 

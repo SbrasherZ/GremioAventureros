@@ -1,0 +1,894 @@
+using System;
+using System.Collections.Generic;
+using AdventurersGuild.Core;
+using UnityEngine;
+using UnityEngine.Animations;
+using UnityEngine.Playables;
+
+/// <summary>
+/// Plays baked Humanoid idle-stance, floor-sitting, forward walk/run and dash clips on a HumanBody via the Playables API
+/// and reports a blend Weight (0..1) so AdventurerFigure can blend them with its procedural pose.
+/// </summary>
+public sealed class FigureClips
+{
+    public enum ClipState
+    {
+        None,
+        IdleIn,
+        IdleLoop,
+        IdleOut,
+        SitDown,
+        SitLoop,
+        StandUp,
+    }
+
+    public enum DashKind { Warrior, Roll, Leap, Caster }
+    public enum DashDirection { Forward, Back, Left, Right }
+
+    public const float StillDelay = 0.6f;
+    public const float BlendTime = 0.25f;
+    public const float OutSpeed = 1.6f;
+    // shortcut: the normal clip sped up, a dedicated clip if it reads badly.
+    public const float StandUpFastSpeed = 2.5f;
+    public const float CrossFade = 0.15f;
+
+    // Locomotion: forward only, three paces (Core Gait: walk, trot, run), one take each; sideways and backward steps stay procedural.
+    public const float MinMoveSpeed = 0.2f;        // m/s on the floor
+    public const float ForwardOnly = 0.7f;         // dot of move direction and facing
+    // shortcut: the 30-frame walk cycle covers 0.9 m (heeled steps); 1.4 once the walks are re-baked at walking speed (Bitácora 47).
+    public const float WalkClipSpeed = 0.9f;
+    public const float TrotClipSpeed = GaitTuning.StandardSpeed; // m/s the Trot takes are to be baked at (Bitácora 47)
+    public const float PaceRateSpread = 0.25f;     // trot and run follow the character's speed within ±25 % of their take's own
+    public const float RunTakeMinSpeed = 5f;       // m/s: a run take baked slower than this is one of the old trot-speed ones
+    public const float RunClipSpeedMale = 3.9f;    // m/s at playback rate 1, the base run (no class style)
+    public const float RunClipSpeedFemale = 3.5f;
+    // Each class style was baked at its own speed (kit-animaciones §10b, male / female, m/s); timing every style by the base
+    // run's speed made the planted foot skate up to 3 m/s at 7 m/s.
+    static readonly Dictionary<string, (float male, float female)> RunStyleSpeeds = new Dictionary<string, (float, float)>(StringComparer.Ordinal)
+    {
+        ["Pesado"] = (3.1f, 2.8f), ["Ladron"] = (3.7f, 3.3f), ["Luchador"] = (4.5f, 4.0f), ["Arquero"] = (4.0f, 3.6f), ["Lanzador"] = (3.3f, 3.0f),
+    };
+    public static float RunClipSpeed(string runStyle, bool female) =>
+        runStyle != null && RunStyleSpeeds.TryGetValue(runStyle, out var s) ? (female ? s.female : s.male) : female ? RunClipSpeedFemale : RunClipSpeedMale;
+    // shortcut: a take standing in for another pace (the walk at 0.9 m/s, the run takes as the trot, the old slow run takes) keeps
+    // this wider range and the feet slide a little beyond it; takes baked at their pace get PaceRateSpread.
+    public const float MinPlaybackRate = 0.6f;
+    public const float MaxPlaybackRate = 1.8f;
+    public const string WalkNeutral = "Walk", WalkFeminine = "WalkFem", ArmsBow = "Bow", ArmsHeavy = "Heavy";
+
+    // Dashes: the clip is played over the game's dash duration; the game moves the character, the clip's travel is root motion.
+    public const float MinDashRate = 0.6f;
+    public const float MaxDashRate = 2.0f;
+    public const float DashBlendIn = 0.05f;   // s: a dash takes the body at once
+
+    // Take suffixes (AN_humano_<m|f>_<take>) by kind, in DashDirection order.
+    static readonly string[][] DashTakes =
+    {
+        new[] { "DashFwd", "DashBack", "DashSideL", "DashSideR" },
+        new[] { "DashRoll", "DashRollBack", "DashRollSideL", "DashRollSideR" },
+        new[] { "DashLeap", "DashSpinBack", "DashLeapSideL", "DashLeapSideR" },
+        new[] { "DashStepFwd", "DashStepBack", "DashStepSideL", "DashStepSideR" },
+    };
+    public static string DashTake(DashKind kind, DashDirection dir) => DashTakes[(int)kind][(int)dir];
+
+    // Front, back, left or right of the facing; a diagonal takes the larger axis (a tie reads as front or back).
+    public static DashDirection DirectionOf(Vector3 worldDir, Vector3 facing)
+    {
+        float forward = worldDir.x * facing.x + worldDir.z * facing.z;
+        float right = worldDir.x * facing.z - worldDir.z * facing.x;
+        if (Mathf.Abs(right) > Mathf.Abs(forward)) return right > 0f ? DashDirection.Right : DashDirection.Left;
+        return forward >= 0f ? DashDirection.Forward : DashDirection.Back;
+    }
+
+    // Stances with clips; the names live in Core so the personality pick and the clips share one list.
+    public static readonly string[] MaleStances = IdleStances.Male;
+    public static readonly string[] FemaleStances = IdleStances.Female;
+
+    const string MaleModelPath = "Personajes/humano_m";
+    const string FemaleModelPath = "Personajes/humano_f";
+    const string AnimPathPrefix = "Animaciones/AN_humano_";
+    const string AnimFolder = "Animaciones/";
+    const float InterruptInMinWeight = 0.15f;
+
+    static readonly string[] NonSyncBoneNames =
+    {
+        "Chest", "UpperChest", "Neck", "LeftToes", "RightToes",
+        "RightThumbProximal", "RightThumbIntermediate", "RightThumbDistal",
+        "RightIndexProximal", "RightIndexIntermediate", "RightIndexDistal",
+        "RightMiddleProximal", "RightMiddleIntermediate", "RightMiddleDistal",
+        "RightRingProximal", "RightRingIntermediate", "RightRingDistal",
+        "RightLittleProximal", "RightLittleIntermediate", "RightLittleDistal",
+        "LeftThumbProximal", "LeftThumbIntermediate", "LeftThumbDistal",
+        "LeftIndexProximal", "LeftIndexIntermediate", "LeftIndexDistal",
+        "LeftMiddleProximal", "LeftMiddleIntermediate", "LeftMiddleDistal",
+        "LeftRingProximal", "LeftRingIntermediate", "LeftRingDistal",
+        "LeftLittleProximal", "LeftLittleIntermediate", "LeftLittleDistal",
+    };
+
+    static readonly Dictionary<string, AnimationClip[]> ClipCache = new Dictionary<string, AnimationClip[]>(StringComparer.Ordinal);
+
+    readonly HumanBody human;
+    readonly Transform hipsBone;
+    readonly List<(Transform bone, Quaternion localRotation, bool isFinger)> restBones = new List<(Transform, Quaternion, bool)>();
+    readonly PlayableGraph graph;
+    readonly AnimationPlayableOutput output;
+    readonly AnimationMixerPlayable mixer;      // idle and sitting slots
+    readonly AnimationMixerPlayable locoMixer;  // 0 walk, 1 trot, 2 run (Gait order)
+    readonly AnimationMixerPlayable topMixer;   // 0 idle/sitting, 1 locomotion, 2 dash
+    readonly AnimationLayerMixerPlayable layerMixer; // 0 the body, 1 the arms overlay (masked)
+    AnimationClipPlayable walkPlayable, trotPlayable, runPlayable, armsPlayable;
+    AnimationClip walkClip, trotClip, runClip, armsClip;
+    bool trotStandIn;
+    readonly float[] paceWeights = { 1f, 0f, 0f }; // walk, trot, run
+    float stateWeight, locoWeight, locoPhase;
+    AnimationClipPlayable dashPlayable;
+    AnimationClip dashClip;
+    float dashWeight, dashLeft;
+    readonly AnimationClipPlayable[] slots = new AnimationClipPlayable[2];
+
+    Vector3 restHipsLocalPos;
+    bool restCaptured;
+
+    string stance;
+    string sitStyle;
+    AnimationClip activeClip;
+    float activeSpeed = 1f;
+    int activeSlot;
+    float crossfadeTimer = CrossFade;
+    float stillTimer;
+    bool isStill;
+    bool clipFinished;
+    float targetWeight;
+
+    public ClipState State { get; private set; }
+    public float Weight => Mathf.Max(Mathf.Max(stateWeight, locoWeight), Mathf.Max(dashWeight, castWeight));
+    public bool Dashing => dashPlayable.IsValid() && dashLeft > 0f;
+    public float LocomotionWeight => locoWeight;
+    public float WalkRate { get; private set; } = 1f;
+    public float TrotRate { get; private set; } = 1f;
+    public float RunRate { get; private set; } = 1f;
+    public Gait Pace { get; private set; }
+    public string WalkGait { get; private set; }
+    public string RunGait { get; private set; }
+    public string ArmsGait { get; private set; }
+    // The share of the heel pose (feet 28° toes-down, hips 5 cm up) the clips now playing carry, 0..1 of a full heel pose. Every
+    // clip is baked on the heeled women's kit: the women's own clips, and the one walk both sexes share. Only the men's run,
+    // idles, sits and dashes are flat-footed. The figure adds or removes the difference so the boots decide the pose.
+    (float state, float loco, float dash) mixShare;
+    // How much of the clip mix is walking, running or dashing (the clips whose feet go to the floor), 0..1, whatever the clips'
+    // weight against the procedural pose. Standing idles count; sitting puts other body parts on the floor.
+    public float GaitShare => Weight > 0f ? mixShare.loco + mixShare.dash + (Standing ? mixShare.state : 0f) : 0f;
+    bool Standing => State == ClipState.IdleIn || State == ClipState.IdleLoop || State == ClipState.IdleOut;
+    public float HeelContent
+    {
+        get
+        {
+            if (Weight <= 0f) return 0f;
+            float sex = human.Female ? 1f : 0f;
+            return Weight * (mixShare.state * sex + mixShare.loco * Mathf.Lerp(1f, sex, RunShare) + mixShare.dash * sex);
+        }
+    }
+    public string WalkClipName => walkClip != null ? walkClip.name : null;
+    public string RunClipName => runClip != null ? runClip.name : null;
+    public string TrotClipName => trotClip != null ? trotClip.name : null;
+    public float RunShare => 1f - paceWeights[0]; // the share of the locomotion off the walk take (trot and run)
+    public float LocoPhase => locoPhase;
+    public string Stance => stance;
+
+    // What the menu offers: Normal (no clip, the procedural idle) first, then the clip stances.
+    public static string[] StancesFor(bool female) => IdleStances.StancesFor(female);
+    public string SitStyle => sitStyle;
+
+    public FigureClips(HumanBody human)
+    {
+        this.human = human;
+        hipsBone = human.Bone("Hips");
+        if (hipsBone != null) restHipsLocalPos = hipsBone.localPosition;
+
+        var animator = human.GetComponent<Animator>();
+        if (animator == null) animator = human.gameObject.AddComponent<Animator>();
+        if (animator.avatar == null) animator.avatar = LoadAvatar(human.Female);
+        animator.applyRootMotion = false;
+        animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+
+        graph = PlayableGraph.Create("FigureClips");
+        graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
+        mixer = AnimationMixerPlayable.Create(graph, 2);
+        locoMixer = AnimationMixerPlayable.Create(graph, 3);
+        topMixer = AnimationMixerPlayable.Create(graph, 3);
+        graph.Connect(mixer, 0, topMixer, 0);
+        graph.Connect(locoMixer, 0, topMixer, 1);
+        topMixer.SetInputWeight(0, 1f);
+        layerMixer = AnimationLayerMixerPlayable.Create(graph, 3);   // 2: a skill's gesture over trunk and arms
+        graph.Connect(topMixer, 0, layerMixer, 0);
+        layerMixer.SetInputWeight(0, 1f);
+        layerMixer.SetLayerMaskFromAvatarMask(1, ArmsMask);
+        output = AnimationPlayableOutput.Create(graph, "Animation", animator);
+        output.SetSourcePlayable(layerMixer);
+        output.SetWeight(0f);
+
+        stance = StancesFor(human.Female)[0];
+        sitStyle = IdleStances.SitsFor(human.Female)[0];
+        SetGait(human.Female ? WalkFeminine : WalkNeutral, null, null);
+    }
+
+    public void SetStance(string name)
+    {
+        if (string.IsNullOrEmpty(name) || string.Equals(stance, name, StringComparison.Ordinal)) return;
+        stance = name;
+        if (State == ClipState.IdleIn || State == ClipState.IdleLoop)
+        {
+            if (TryGetIdleClips(stance, out _, out var loopClip, out _))
+            {
+                State = ClipState.IdleLoop;
+                PlayClip(loopClip, 1f, crossfade: true);
+            }
+            else BeginIdleOut(); // Normal: fade back to the procedural idle
+        }
+    }
+
+    public void Still(bool still)
+    {
+        isStill = still;
+        if (still) return;
+
+        stillTimer = 0f;
+        if (State == ClipState.IdleIn || State == ClipState.IdleLoop)
+            BeginIdleOut();
+    }
+
+    /// <summary>
+    /// Chooses the locomotion clips: walk (Walk or WalkFem), trot and run style (null for the base) and arms overlay (null, Bow or
+    /// Heavy). Missing takes stand in: the men's walk is the women's (Humanoid retargets it), the trot is the run.
+    /// </summary>
+    public void SetGait(string walk, string runStyle, string arms)
+    {
+        if (string.IsNullOrEmpty(walk)) walk = human.Female ? WalkFeminine : WalkNeutral;
+        if (walk == WalkGait && runStyle == RunGait && arms == ArmsGait) return;
+        WalkGait = walk;
+        RunGait = runStyle;
+        ArmsGait = arms;
+        string sex = human.Female ? "f" : "m";
+        string style = string.IsNullOrEmpty(runStyle) ? "" : "_" + runStyle;
+        walkClip = LoadTake($"AN_humano_{sex}_{walk}") ?? LoadTake($"AN_humano_f_{walk}");
+        runClip = LoadTake($"AN_humano_{sex}_Run{style}");
+        trotClip = LoadTake($"AN_humano_{sex}_Trot{style}");
+        trotStandIn = trotClip == null;
+        if (trotStandIn) trotClip = runClip;
+        armsClip = string.IsNullOrEmpty(arms) ? null : LoadTake($"AN_humano_{sex}_RunArms_{arms}");
+        walkPlayable = Reconnect(locoMixer, 0, walkPlayable, walkClip);
+        trotPlayable = Reconnect(locoMixer, 1, trotPlayable, trotClip);
+        runPlayable = Reconnect(locoMixer, 2, runPlayable, runClip);
+        armsPlayable = Reconnect(layerMixer, 1, armsPlayable, armsClip);
+    }
+
+    /// <summary>
+    /// Feeds the floor speed (m/s), forwardness (move direction dot facing) and pace each frame. Locomotion owns the body only
+    /// when moving forward; sideways, backward and sitting fade it out over BlendTime. A change of pace crossfades its takes
+    /// over BlendTime.
+    /// </summary>
+    public void Move(float speed, float forwardness, Gait pace, float dt)
+    {
+        if (dt <= 0f) return;
+        bool sitting = State == ClipState.SitDown || State == ClipState.SitLoop || State == ClipState.StandUp;
+        bool forward = !sitting && speed > MinMoveSpeed && forwardness > ForwardOnly && walkClip != null && runClip != null;
+        if (forward)
+        {
+            if (locoWeight <= 0f)
+            {
+                EnsureGraphActive();
+                for (int i = 0; i < paceWeights.Length; i++) paceWeights[i] = i == (int)pace ? 1f : 0f; // from standing: the pace at once
+            }
+            Pace = pace;
+            float runSpeed = RunClipSpeed(RunGait, human.Female);
+            WalkRate = Rate(speed, WalkClipSpeed, true);
+            TrotRate = Rate(speed, trotStandIn ? runSpeed : TrotClipSpeed, trotStandIn);
+            RunRate = Rate(speed, runSpeed, runSpeed < RunTakeMinSpeed);
+        }
+        locoWeight = Mathf.MoveTowards(locoWeight, forward ? 1f : 0f, BlendTime > 0f ? dt / BlendTime : 1f);
+        if (locoWeight <= 0f || walkClip == null || runClip == null) return;
+
+        float sum = 0f;
+        for (int i = 0; i < paceWeights.Length; i++)
+            sum += paceWeights[i] = Mathf.MoveTowards(paceWeights[i], i == (int)Pace ? 1f : 0f, BlendTime > 0f ? dt / BlendTime : 1f);
+        for (int i = 0; i < paceWeights.Length; i++) paceWeights[i] /= sum;
+
+        // One normalized phase for every locomotion clip, advanced at the blended cycle rate: the feet of the paces land
+        // together, so a crossfade never scissors the legs. The playables stand still and take their time from it.
+        float cyclesPerSecond = paceWeights[0] * WalkRate / walkClip.length + paceWeights[1] * TrotRate / trotClip.length
+            + paceWeights[2] * RunRate / runClip.length;
+        locoPhase = Mathf.Repeat(locoPhase + cyclesPerSecond * dt, 1f);
+        walkPlayable.SetTime(locoPhase * walkClip.length);
+        trotPlayable.SetTime(locoPhase * trotClip.length);
+        runPlayable.SetTime(locoPhase * runClip.length);
+        if (armsPlayable.IsValid()) armsPlayable.SetTime(locoPhase * armsClip.length);
+        for (int i = 0; i < paceWeights.Length; i++) locoMixer.SetInputWeight(i, paceWeights[i]);
+    }
+
+    // Playback rate of a take baked at clipSpeed: one baked at its pace follows the speed within ±PaceRateSpread.
+    static float Rate(float speed, float clipSpeed, bool standIn) => standIn
+        ? Mathf.Clamp(speed / clipSpeed, MinPlaybackRate, MaxPlaybackRate)
+        : Mathf.Clamp(speed / clipSpeed, 1f - PaceRateSpread, 1f + PaceRateSpread);
+
+    /// <summary>
+    /// Plays the dash clip of this kind and direction from its start over duration seconds (the game's dash), over idle and
+    /// locomotion; then hands the body back to them over BlendTime.
+    /// </summary>
+    public void Dash(DashKind kind, DashDirection dir, float duration)
+    {
+        if (duration <= 0f) return;
+        var clip = LoadTake($"AN_humano_{(human.Female ? "f" : "m")}_{DashTake(kind, dir)}");
+        if (clip == null) return;
+        EnsureGraphActive();
+        if (dashPlayable.IsValid())
+        {
+            graph.Disconnect(topMixer, 2);
+            dashPlayable.Destroy();
+        }
+        dashClip = clip;
+        dashLeft = duration;
+        dashPlayable = CreateClipPlayable(clip, Mathf.Clamp(clip.length / duration, MinDashRate, MaxDashRate), 0.0);
+        graph.Connect(dashPlayable, 0, topMixer, 2);
+    }
+
+    void StepDash(float dt)
+    {
+        if (!dashPlayable.IsValid()) return;
+        dashLeft -= dt;
+        if (dashPlayable.GetTime() >= dashClip.length)
+        {
+            dashPlayable.SetSpeed(0.0); // hold the ready stance it ends in
+            dashPlayable.SetTime(dashClip.length);
+        }
+        bool on = Dashing;
+        dashWeight = Mathf.MoveTowards(dashWeight, on ? 1f : 0f, dt / (on ? DashBlendIn : BlendTime));
+        if (on || dashWeight > 0f) return;
+        graph.Disconnect(topMixer, 2);
+        dashPlayable.Destroy();
+        dashPlayable = default;
+        dashClip = null;
+    }
+
+    // ---------- Caster combat stance and gestures (HABILIDADES.md, kit-animaciones §10h) ----------
+
+    public const string CombatCasterStance = "CombateCaster";   // takes live in AN_humano_<m|f>_Combate_Caster, not in an Idle_ file
+    public const float CombatStillDelay = 0.15f;                // s standing still before a fighter takes its combat stance
+    public const float CastBlendIn = 0.08f;                     // s a gesture takes to cover the trunk and arms
+    public enum CastTake { Flick, Palm, Heavy, Down }
+
+    // Frames at 30 fps of each take's markers (herramientas/blender/animacion_gestos.py GESTURES): the hand has arrived (wound),
+    // the effect lands (hit), the follow-through ends, and the length of the take.
+    static readonly (int wound, int hit, int follow, int n)[] CastMarks = { (4, 7, 10, 16), (6, 10, 14, 24), (12, 16, 21, 32), (7, 12, 18, 28) };
+    const float CastFps = 30f;
+    const float CastStrikeTime = 0.12f;    // s of the wind-up the hand takes to snap from wound to the effect
+    const float CastWindReach = 0.3f;      // s the hand takes to arrive at the wound pose; a longer wind-up holds it there
+
+    string restStance;
+    float stillDelay = StillDelay;
+    AnimationClipPlayable castPlayable;
+    AnimationClip castClip;
+    CastTake castTake;
+    float castTime, castWindup, castAfter, castWeight;
+
+    public bool Casting => castPlayable.IsValid();
+
+    // Enter or leave the caster's combat stance: the idle stance becomes the stance take, taken after a short stillness.
+    public void SetCombatStance(bool on)
+    {
+        if (on == (stance == CombatCasterStance)) return;
+        if (on)
+        {
+            restStance = stance;
+            stillDelay = CombatStillDelay;
+            SetStance(CombatCasterStance);
+        }
+        else
+        {
+            stillDelay = StillDelay;
+            SetStance(restStance ?? IdleStances.Normal);
+        }
+    }
+
+    /// <summary>
+    /// A skill's gesture over the trunk and arms: from the ready pose, the hand holds wound while the wind-up lasts (windup
+    /// seconds, the effect lands at its end) and the follow-through and settle last `after` seconds.
+    /// </summary>
+    public void Cast(CastTake take, float windup, float after)
+    {
+        if (windup <= 0f) return;
+        var clip = LoadCombatTake(Enum.GetName(typeof(CastTake), take));
+        if (clip == null) return;
+        EnsureGraphActive();
+        if (stateWeight <= 0f && locoWeight <= 0f && TryGetIdleClips(stance, out _, out var loop, out _))
+        {
+            State = ClipState.IdleLoop;     // nothing under the gesture: the stance's loop, so the legs are not the bind pose
+            targetWeight = 1f;
+            stateWeight = 1f;
+            PlayClip(loop, 1f, crossfade: false);
+        }
+        ClearCast();
+        castClip = clip;
+        castTake = take;
+        castTime = 0f;
+        castWindup = windup;
+        castAfter = Mathf.Max(0.05f, after);
+        castPlayable = CreateClipPlayable(clip, 0f, 0.0);   // its time is set each step from the game's clock
+        graph.Connect(castPlayable, 0, layerMixer, 2);
+        layerMixer.SetLayerMaskFromAvatarMask(2, UpperBodyMask);
+    }
+
+    // Clip seconds at game time t of a cast: rest → wound (held through a long wind-up) → the effect at the end of the
+    // wind-up → follow-through → the settle spread over the rest.
+    float CastClipTime(float t)
+    {
+        var m = CastMarks[(int)castTake];
+        float wound = (m.wound - 1) / CastFps, hit = (m.hit - 1) / CastFps, follow = (m.follow - 1) / CastFps, end = (m.n - 1) / CastFps;
+        float strike = Mathf.Min(CastStrikeTime, castWindup * 0.5f);
+        float woundAt = castWindup - strike;
+        float reach = Mathf.Min(woundAt, CastWindReach);
+        if (t < woundAt) return reach > 0f ? wound * Mathf.SmoothStep(0f, 1f, t / reach) : wound;
+        if (t < castWindup) return Mathf.Lerp(wound, hit, (t - woundAt) / strike);
+        float u = (t - castWindup) / castAfter;
+        return u < 0.25f ? Mathf.Lerp(hit, follow, u / 0.25f) : Mathf.Lerp(follow, end, (u - 0.25f) / 0.75f);
+    }
+
+    void StepCast(float dt)
+    {
+        if (!castPlayable.IsValid()) return;
+        castTime += dt;
+        bool on = castTime < castWindup + castAfter;
+        if (on) castPlayable.SetTime(CastClipTime(castTime));
+        castWeight = Mathf.MoveTowards(castWeight, on ? 1f : 0f, dt / (on ? CastBlendIn : BlendTime));
+        if (!on && castWeight <= 0f) ClearCast();
+    }
+
+    void ClearCast()
+    {
+        if (!castPlayable.IsValid()) return;
+        graph.Disconnect(layerMixer, 2);
+        castPlayable.Destroy();
+        castPlayable = default;
+        castClip = null;
+        castWeight = 0f;
+    }
+
+    AnimationClip LoadCombatTake(string take)
+    {
+        string sex = human.Female ? "f" : "m";
+        string suffix = $"Cast_{take}";
+        foreach (var c in LoadClips($"{AnimFolder}AN_humano_{sex}_Combate_Caster"))
+            if (c != null && c.name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) return c;
+        return null;
+    }
+
+    // How the floor sit is held (IdleStances.SitsFor); takes effect on the next Sit.
+    public void SetSitStyle(string name) => sitStyle = IdleStances.ValidSit(name, human.Female);
+
+    public void Sit()
+    {
+        if (!TryGetSittingClips(out var sitDown, out _, out _)) return;
+        EnsureGraphActive();
+        State = ClipState.SitDown;
+        targetWeight = 1f;
+        PlayClip(sitDown, 1f, crossfade: stateWeight > 0f);
+    }
+
+    public void Stand(bool fast)
+    {
+        if (State == ClipState.None) return;
+        float speed = fast ? StandUpFastSpeed : 1f;
+        if (State == ClipState.StandUp)
+        {
+            activeSpeed = speed;
+            if (slots[activeSlot].IsValid()) slots[activeSlot].SetSpeed(speed);
+            return;
+        }
+        if (State == ClipState.SitDown || State == ClipState.SitLoop)
+        {
+            if (!TryGetSittingClips(out _, out _, out var standUp)) return;
+            EnsureGraphActive();
+            State = ClipState.StandUp;
+            targetWeight = 1f;
+            PlayClip(standUp, speed, crossfade: stateWeight > 0f);
+            return;
+        }
+        if (State == ClipState.IdleIn || State == ClipState.IdleLoop)
+            BeginIdleOut();
+    }
+
+    /// <summary>
+    /// Advances clip timers, state transitions, crossfades, and blend weight by dt seconds.
+    /// </summary>
+    public void Step(float dt)
+    {
+        if (dt <= 0f) return;
+
+        if (State == ClipState.None)
+        {
+            if (isStill)
+            {
+                stillTimer += dt;
+                if (stillTimer >= stillDelay && TryGetIdleClips(stance, out var inClip, out _, out _))
+                {
+                    stillTimer = 0f;
+                    EnsureGraphActive();
+                    State = ClipState.IdleIn;
+                    targetWeight = 1f;
+                    PlayClip(inClip, 1f, crossfade: false);
+                }
+            }
+            else
+            {
+                stillTimer = 0f;
+            }
+        }
+        else
+        {
+            AdvanceCrossfade(dt);
+            AdvanceClipState();
+        }
+        StepDash(dt);
+        StepCast(dt);
+
+        if (State != ClipState.None || stateWeight > 0f)
+        {
+            float step = BlendTime > 0f ? dt / BlendTime : 1f;
+            stateWeight = Mathf.MoveTowards(stateWeight, targetWeight, step);
+            if (State == ClipState.None || (clipFinished && targetWeight <= 0f && stateWeight <= 0f && IsFinishingState()))
+                ReturnToNone();
+        }
+        ApplyMix();
+    }
+
+    // Shares the clip pose between idle/sitting and locomotion, and stops the graph once neither is left.
+    void ApplyMix()
+    {
+        if (Weight <= 0f)
+        {
+            if (State == ClipState.None && (graph.IsPlaying() || restCaptured))
+            {
+                output.SetWeight(0f);
+                if (graph.IsPlaying()) graph.Stop();
+                RestoreRestSnapshot();
+            }
+            return;
+        }
+        // The dash overrides: it takes its weight from the others, or the whole clip pose when nothing else plays.
+        float others = stateWeight + locoWeight;
+        float dashShare = others > 0f ? dashWeight : 1f;
+        float locoShare = others > 0f ? (1f - dashShare) * locoWeight / others : 0f;
+        mixShare = (others > 0f ? 1f - dashShare - locoShare : 0f, locoShare, dashShare);
+        topMixer.SetInputWeight(0, others > 0f ? 1f - dashShare - locoShare : 0f);
+        topMixer.SetInputWeight(1, locoShare);
+        topMixer.SetInputWeight(2, dashShare);
+        layerMixer.SetInputWeight(1, armsPlayable.IsValid() ? locoShare * RunShare : 0f);
+        layerMixer.SetInputWeight(2, castWeight);
+        output.SetWeight(1f);
+        if (!graph.IsPlaying()) graph.Play();
+    }
+
+    /// <summary>
+    /// Refreshes the rest snapshot of non-SyncBones transforms (e.g. after re-equipping weapons).
+    /// </summary>
+    public void RefreshRestSnapshot()
+    {
+        if (!restCaptured) return;
+        if (Weight <= 0f) { CaptureRestSnapshot(); return; }
+        for (int i = 0; i < restBones.Count; i++)
+        {
+            var entry = restBones[i];
+            if (entry.isFinger && entry.bone != null)
+                restBones[i] = (entry.bone, entry.bone.localRotation, true);
+        }
+    }
+
+    public Vector3 RestHipsLocalPosition => restHipsLocalPos;
+
+    public void OnDestroy()
+    {
+        if (graph.IsValid()) graph.Destroy();
+    }
+
+    bool IsFinishingState() => State == ClipState.IdleOut || State == ClipState.StandUp;
+
+    void BeginIdleOut()
+    {
+        if (State == ClipState.IdleIn && stateWeight < InterruptInMinWeight)
+        {
+            State = ClipState.IdleOut;
+            FreezeActiveSlot();
+            targetWeight = 0f;
+            return;
+        }
+
+        if (!TryGetIdleClips(stance, out var inClip, out _, out var outClip))
+        {
+            State = ClipState.IdleOut;
+            FreezeActiveSlot();
+            targetWeight = 0f;
+            return;
+        }
+
+        double startTime = 0.0;
+        if (State == ClipState.IdleIn && inClip != null && inClip.length > 0f && slots[activeSlot].IsValid())
+        {
+            float progress = Mathf.Clamp01((float)slots[activeSlot].GetTime() / inClip.length);
+            startTime = (1f - progress) * outClip.length;
+        }
+
+        EnsureGraphActive();
+        State = ClipState.IdleOut;
+        targetWeight = 1f;
+        PlayClip(outClip, OutSpeed, crossfade: stateWeight > 0f, startTime: startTime);
+    }
+
+    void AdvanceCrossfade(float dt)
+    {
+        if (crossfadeTimer >= CrossFade) return;
+        crossfadeTimer = Mathf.Min(CrossFade, crossfadeTimer + dt);
+        float t = CrossFade > 0f ? crossfadeTimer / CrossFade : 1f;
+        int prev = 1 - activeSlot;
+        mixer.SetInputWeight(activeSlot, t);
+        mixer.SetInputWeight(prev, 1f - t);
+        if (crossfadeTimer >= CrossFade) DisconnectSlot(prev);
+    }
+
+    void AdvanceClipState()
+    {
+        if (activeClip == null || !slots[activeSlot].IsValid()) return;
+        double time = slots[activeSlot].GetTime();
+        float length = activeClip.length;
+
+        switch (State)
+        {
+            case ClipState.IdleIn:
+                if (time >= length && TryGetIdleClips(stance, out _, out var loopClip, out _))
+                {
+                    FreezeActiveSlot();
+                    State = ClipState.IdleLoop;
+                    PlayClip(loopClip, 1f, crossfade: true);
+                }
+                break;
+
+            case ClipState.SitDown:
+                if (time >= length && TryGetSittingClips(out _, out var sitIdle, out _))
+                {
+                    FreezeActiveSlot();
+                    State = ClipState.SitLoop;
+                    PlayClip(sitIdle, 1f, crossfade: true);
+                }
+                break;
+
+            case ClipState.IdleOut:
+            case ClipState.StandUp:
+                float remaining = activeSpeed > 0f ? (float)Math.Max(0.0, length - time) / activeSpeed : 0f;
+                if (remaining <= stateWeight * BlendTime) targetWeight = 0f;
+                if (time >= length)
+                {
+                    FreezeActiveSlot();
+                    targetWeight = 0f;
+                }
+                break;
+        }
+    }
+
+    void EnsureGraphActive()
+    {
+        if (Weight <= 0f && !restCaptured) CaptureRestSnapshot();
+        output.SetWeight(1f);
+        if (!graph.IsPlaying()) graph.Play();
+    }
+
+    void ReturnToNone()
+    {
+        State = ClipState.None;
+        stateWeight = 0f;
+        targetWeight = 0f;
+        activeClip = null;
+        clipFinished = false;
+        crossfadeTimer = CrossFade;
+        DisconnectSlot(0);
+        DisconnectSlot(1);
+    }
+
+    AnimationClipPlayable Reconnect(Playable parent, int port, AnimationClipPlayable old, AnimationClip clip)
+    {
+        if (old.IsValid())
+        {
+            graph.Disconnect(parent, port);
+            old.Destroy();
+        }
+        if (clip == null) return default;
+        var playable = CreateClipPlayable(clip, 0f, locoPhase * clip.length); // time driven by Move
+        graph.Connect(playable, 0, parent, port);
+        return playable;
+    }
+
+    void PlayClip(AnimationClip clip, float speed, bool crossfade, double startTime = 0.0)
+    {
+        if (clip == null) return;
+        activeClip = clip;
+        activeSpeed = speed;
+        clipFinished = false;
+
+        if (!crossfade)
+        {
+            DisconnectSlot(0);
+            DisconnectSlot(1);
+            activeSlot = 0;
+            slots[0] = CreateClipPlayable(clip, speed, startTime);
+            graph.Connect(slots[0], 0, mixer, 0);
+            mixer.SetInputWeight(0, 1f);
+            mixer.SetInputWeight(1, 0f);
+            crossfadeTimer = CrossFade;
+            return;
+        }
+
+        int prev = activeSlot;
+        activeSlot = 1 - activeSlot;
+        DisconnectSlot(activeSlot);
+        slots[activeSlot] = CreateClipPlayable(clip, speed, startTime);
+        graph.Connect(slots[activeSlot], 0, mixer, activeSlot);
+
+        if (slots[prev].IsValid())
+        {
+            crossfadeTimer = 0f;
+            mixer.SetInputWeight(prev, 1f);
+            mixer.SetInputWeight(activeSlot, 0f);
+        }
+        else
+        {
+            crossfadeTimer = CrossFade;
+            mixer.SetInputWeight(activeSlot, 1f);
+            mixer.SetInputWeight(prev, 0f);
+        }
+    }
+
+    AnimationClipPlayable CreateClipPlayable(AnimationClip clip, float speed, double startTime)
+    {
+        var playable = AnimationClipPlayable.Create(graph, clip);
+        playable.SetSpeed(speed);
+        playable.SetTime(startTime);
+        playable.SetApplyFootIK(false);
+        return playable;
+    }
+
+    void FreezeActiveSlot()
+    {
+        clipFinished = true;
+        if (activeClip == null || !slots[activeSlot].IsValid()) return;
+        slots[activeSlot].SetSpeed(0.0);
+        slots[activeSlot].SetTime(activeClip.length);
+    }
+
+    void DisconnectSlot(int slot)
+    {
+        if (!slots[slot].IsValid()) return;
+        graph.Disconnect(mixer, slot);
+        slots[slot].Destroy();
+        slots[slot] = default;
+    }
+
+    const int FirstFingerBoneIndex = 5;
+
+    void CaptureRestSnapshot()
+    {
+        if (hipsBone != null) restHipsLocalPos = hipsBone.localPosition;
+        restBones.Clear();
+        for (int i = 0; i < NonSyncBoneNames.Length; i++)
+        {
+            var bone = human.Bone(NonSyncBoneNames[i]);
+            if (bone != null) restBones.Add((bone, bone.localRotation, i >= FirstFingerBoneIndex));
+        }
+        restCaptured = true;
+    }
+
+    void RestoreRestSnapshot()
+    {
+        if (!restCaptured) return;
+        if (hipsBone != null) hipsBone.localPosition = restHipsLocalPos;
+        for (int i = 0; i < restBones.Count; i++)
+        {
+            var (bone, rot, _) = restBones[i];
+            if (bone != null) bone.localRotation = rot;
+        }
+        restCaptured = false;
+    }
+
+    bool TryGetIdleClips(string stanceName, out AnimationClip inClip, out AnimationClip loopClip, out AnimationClip outClip)
+    {
+        inClip = null;
+        loopClip = null;
+        outClip = null;
+        if (string.IsNullOrEmpty(stanceName) || stanceName == IdleStances.Normal) return false;
+
+        string sex = human.Female ? "f" : "m";
+        var clips = LoadClips(stanceName == CombatCasterStance ? $"{AnimPathPrefix}{sex}_Combate_Caster" : $"{AnimPathPrefix}{sex}_Idle_{stanceName}");
+        string loopSuffix = $"Idle_{stanceName}";
+        for (int i = 0; i < clips.Length; i++)
+        {
+            var c = clips[i];
+            if (c == null) continue;
+            if (c.name.EndsWith("_In", StringComparison.OrdinalIgnoreCase)) inClip = c;
+            else if (c.name.EndsWith("_Out", StringComparison.OrdinalIgnoreCase)) outClip = c;
+            else if (c.name.EndsWith(loopSuffix, StringComparison.OrdinalIgnoreCase)) loopClip = c;
+        }
+        return inClip != null && loopClip != null && outClip != null;
+    }
+
+    bool TryGetSittingClips(out AnimationClip sitDown, out AnimationClip sitIdle, out AnimationClip standUp)
+    {
+        sitDown = null;
+        sitIdle = null;
+        standUp = null;
+
+        string sex = human.Female ? "f" : "m";
+        bool plain = sitStyle == IdleStances.SitsFor(human.Female)[0];
+        var clips = LoadClips($"{AnimPathPrefix}{sex}_Sentarse{(plain ? "" : "_" + sitStyle)}");
+        for (int i = 0; i < clips.Length; i++)
+        {
+            var c = clips[i];
+            if (c == null) continue;
+            if (c.name.EndsWith("SitDown", StringComparison.OrdinalIgnoreCase)) sitDown = c;
+            else if (c.name.EndsWith("SitIdle", StringComparison.OrdinalIgnoreCase)) sitIdle = c;
+            else if (c.name.EndsWith("StandUp", StringComparison.OrdinalIgnoreCase)) standUp = c;
+        }
+        return sitDown != null && sitIdle != null && standUp != null;
+    }
+
+    static AnimationClip LoadTake(string file)
+    {
+        var clips = LoadClips(AnimFolder + file);
+        for (int i = 0; i < clips.Length; i++)
+            if (clips[i] != null && clips[i].name.EndsWith(file, StringComparison.OrdinalIgnoreCase)) return clips[i];
+        return null;
+    }
+
+    static AvatarMask armsMask, upperBodyMask;
+
+    // Trunk, head, arms and fingers: a skill's gesture over whatever the legs are doing.
+    static AvatarMask UpperBodyMask
+    {
+        get
+        {
+            if (upperBodyMask != null) return upperBodyMask;
+            upperBodyMask = new AvatarMask();
+            for (var part = AvatarMaskBodyPart.Root; part < AvatarMaskBodyPart.LastBodyPart; part++)
+                upperBodyMask.SetHumanoidBodyPartActive(part, part == AvatarMaskBodyPart.Body || part == AvatarMaskBodyPart.Head
+                    || part == AvatarMaskBodyPart.LeftArm || part == AvatarMaskBodyPart.RightArm
+                    || part == AvatarMaskBodyPart.LeftFingers || part == AvatarMaskBodyPart.RightFingers);
+            return upperBodyMask;
+        }
+    }
+
+    // Arms and fingers only: the weapon grip over the run's class style.
+    static AvatarMask ArmsMask
+    {
+        get
+        {
+            if (armsMask != null) return armsMask;
+            armsMask = new AvatarMask();
+            for (var part = AvatarMaskBodyPart.Root; part < AvatarMaskBodyPart.LastBodyPart; part++)
+                armsMask.SetHumanoidBodyPartActive(part, part == AvatarMaskBodyPart.LeftArm || part == AvatarMaskBodyPart.RightArm
+                    || part == AvatarMaskBodyPart.LeftFingers || part == AvatarMaskBodyPart.RightFingers);
+            return armsMask;
+        }
+    }
+
+    static AnimationClip[] LoadClips(string resourcePath)
+    {
+        if (ClipCache.TryGetValue(resourcePath, out var cached)) return cached;
+        var loaded = Resources.LoadAll<AnimationClip>(resourcePath) ?? Array.Empty<AnimationClip>();
+        ClipCache[resourcePath] = loaded;
+        return loaded;
+    }
+
+    static Avatar LoadAvatar(bool female)
+    {
+        string path = female ? FemaleModelPath : MaleModelPath;
+        var avatar = Resources.Load<Avatar>(path);
+        if (avatar != null) return avatar;
+        var avatars = Resources.LoadAll<Avatar>(path);
+        return avatars != null && avatars.Length > 0 ? avatars[0] : null;
+    }
+}

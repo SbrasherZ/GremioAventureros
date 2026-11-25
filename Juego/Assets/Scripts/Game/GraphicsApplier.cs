@@ -123,6 +123,11 @@ public static class GraphicsApplier
         guildCamera.fieldOfView = GameSettings.EffectiveFieldOfView;
     }
 
+    public static void ApplyBodyPhysics()
+    {
+        BodyJiggle.Setting = GameSettings.BodyPhysics;
+    }
+
     public static void ApplyAll()
     {
         if (Application.isBatchMode)
@@ -145,6 +150,7 @@ public static class GraphicsApplier
         Shader.SetGlobalFloat(HairShineOffId, GameSettings.HairShine ? 0f : 1f);
         // the shader reads the raw level minus one so an unset global (0) also falls back to the Detailed look
         Shader.SetGlobalFloat(SkinQualityId, (int)GameSettings.Skin - 2);
+        ApplyBodyPhysics();
         RefreshSceneDetails();
     }
 

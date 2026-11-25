@@ -110,6 +110,25 @@ public sealed class FirstPersonRig : MonoBehaviour
         return rig;
     }
 
+    // The Boss's own body (FirstPersonBody) takes the hands' place: the sleeves and fists are hidden, the held weapons stay.
+    public Transform Hand(int i) => hands[i];
+    bool armsVisible = true;
+    public bool ArmsVisible
+    {
+        get => armsVisible;
+        set { if (armsVisible == value) return; armsVisible = value; ApplyArmsVisible(); }
+    }
+
+    void ApplyArmsVisible()
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            foreach (var r in forearms[i].GetComponentsInChildren<Renderer>(true)) r.enabled = armsVisible;
+            foreach (var r in hands[i].GetComponentsInChildren<Renderer>(true))
+                if (!held[i] || !r.transform.IsChildOf(held[i])) r.enabled = armsVisible;
+        }
+    }
+
     // Where a projectile leaves from: the arrow on the string, or the staff's head.
     public Vector3 Muzzle => loadout != null && loadout.MainProfile.Family == WeaponFamily.Bow ? hands[1].position + transform.forward * 0.05f : TipWorld(0);
 
@@ -126,6 +145,7 @@ public sealed class FirstPersonRig : MonoBehaviour
         bool bow = l.MainProfile.Family == WeaponFamily.Bow;
         Hold(l.Main, bow ? 1 : 0); // the bow sits in the left hand; the right one draws
         if (l.Off != null) Hold(l.Off, 1);
+        if (!armsVisible) ApplyArmsVisible();
     }
 
     void Hold(Weapon w, int hand)
@@ -303,8 +323,78 @@ public sealed class FirstPersonRig : MonoBehaviour
         return (hand, bow);
     }
 
+    // ---------- Caster gestures (a skill in progress with a focus or staff) ----------
+
+    // The gesture family of a recipe, from its shape: a bolt out front, a spell on the ground (raised, then brought down), a channelled
+    // beam or a heavy offering (both hands hold it out), a sweep of the hand, or a hand held out to an ally.
+    public enum Gesture { Front, Plant, Channel, Wave, Offer }
+
+    public static Gesture GestureOf(SkillRecipe r) => r.Shape switch
+    {
+        SkillShape.Ground => Gesture.Plant,
+        SkillShape.Line => Gesture.Channel,
+        SkillShape.Cone => Gesture.Wave,
+        SkillShape.Ally => Gesture.Offer,
+        _ => r.Motion == SkillMotion.Heavy ? Gesture.Channel : Gesture.Front,
+    };
+
+    // Casting hand and free hand, each wound up, at the moment of the spell, and following through.
+    static readonly Swing[] CastHand =
+    {
+        /* Front   */ new Swing(P(0.2f, -0.14f, 0.47f, V(0.1f, 1, 0.25f), V(0, 0, 1)), P(0.08f, -0.06f, 0.7f, V(-0.05f, 0.35f, 1), V(0, 0, 1)), P(0.1f, -0.12f, 0.62f, V(0, 0.5f, 1), V(0, 0, 1))),
+        /* Plant   */ new Swing(P(0.16f, 0.1f, 0.5f, V(0.05f, 1, -0.1f), V(0, 0, 1)), P(0.05f, -0.3f, 0.65f, V(-0.05f, -0.45f, 1), V(0, 0, 1)), P(0.06f, -0.34f, 0.6f, V(0, -0.2f, 1), V(0, 0, 1))),
+        /* Channel */ new Swing(P(0.1f, -0.1f, 0.5f, V(0, 0.9f, 0.5f), V(0, 0, 1)), P(0.02f, -0.04f, 0.74f, V(0, 0.1f, 1), V(0, 0, 1)), P(0.03f, -0.06f, 0.7f, V(0, 0.2f, 1), V(0, 0, 1))),
+        /* Wave    */ new Swing(P(0.4f, -0.1f, 0.5f, V(0.5f, 0.6f, 0.5f), V(0, 0, 1)), P(-0.18f, -0.12f, 0.62f, V(-0.6f, 0.4f, 0.8f), V(0, 0, 1)), P(-0.3f, -0.2f, 0.5f, V(-0.8f, 0.2f, 0.5f), V(0, 0, 1))),
+        /* Offer   */ new Swing(P(0.22f, -0.3f, 0.5f, V(0.1f, 1, 0.2f), V(0, 0, 1)), P(0.05f, -0.12f, 0.72f, V(0, 0.7f, 0.8f), V(0, 0, 1)), P(0.07f, -0.16f, 0.66f, V(0, 0.8f, 0.7f), V(0, 0, 1))),
+    };
+    static readonly Swing[] FreeHand =
+    {
+        /* Front   */ new Swing(RestFocus, P(-0.3f, -0.3f, 0.46f, V(0.05f, 1, 0.15f), V(0.2f, 0, 1)), P(-0.26f, -0.3f, 0.42f, V(0.1f, 1, 0.1f), V(0.2f, 0, 1))),
+        /* Plant   */ new Swing(P(-0.14f, 0.08f, 0.5f, V(0.05f, 1, 0.1f), V(0.2f, 0, 1)), P(-0.12f, -0.28f, 0.6f, V(0.05f, -0.4f, 1), V(0.2f, 0, 1)), P(-0.14f, -0.32f, 0.56f, V(0.05f, -0.2f, 1), V(0.2f, 0, 1))),
+        /* Channel */ new Swing(P(-0.1f, -0.12f, 0.5f, V(0, 0.9f, 0.5f), V(0.2f, 0, 1)), P(-0.04f, -0.06f, 0.7f, V(0, 0.1f, 1), V(0.2f, 0, 1)), P(-0.05f, -0.08f, 0.66f, V(0, 0.2f, 1), V(0.2f, 0, 1))),
+        /* Wave    */ new Swing(RestFocus, P(-0.3f, -0.26f, 0.45f, V(0.05f, 1, 0.1f), V(0.2f, 0, 1)), RestFocus),
+        /* Offer   */ new Swing(RestFocus, P(-0.28f, -0.3f, 0.48f, V(0.05f, 1, 0.1f), V(0.2f, 0, 1)), RestFocus),
+    };
+    const float StrikeTime = 0.12f;   // s, the last stretch of the wind-up: the hand snaps from wound up to the spell
+    const float WindReach = 0.3f;     // s the hand takes to reach the wound-up pose; a longer preparation holds it there, trembling
+    const float FollowTime = 0.15f;   // s the hand keeps moving after the spell lands, then it eases back to rest
+
+    // rest → wound up (held while the preparation lasts) → the spell exactly at SkillCast.FirstHit → follow-through → rest by the end.
+    static Pose CastPose(Swing s, Pose rest, SkillCast c)
+    {
+        float t = c.Time, hit = c.FirstHit;
+        float wound = hit - Mathf.Min(StrikeTime, hit * 0.5f);
+        float reach = Mathf.Min(wound, WindReach);
+        if (t < wound)
+        {
+            var pose = Pose.Lerp(rest, s.Wind, Ease(reach > 0 ? t / reach : 1));
+            float hold = Mathf.Max(0, t - reach);
+            float shake = 0.006f * Mathf.Clamp01(hold / 0.8f);
+            return pose.Shifted(new Vector3(Mathf.PerlinNoise(Time.time * 17, 3) - 0.5f, Mathf.PerlinNoise(5, Time.time * 17) - 0.5f, 0) * 2 * shake);
+        }
+        if (t < hit) { float u = (t - wound) / (hit - wound); return Pose.Lerp(s.Wind, s.Hit, u * u); }
+        float follow = hit + Mathf.Min(FollowTime, (c.Length - hit) * 0.5f);
+        if (t < follow) { float u = (t - hit) / (follow - hit); return Pose.Lerp(s.Hit, s.Follow, 1 - (1 - u) * (1 - u)); }
+        return Pose.Lerp(s.Follow, rest, Ease((t - follow) / Mathf.Max(1e-3f, c.Length - follow)));
+    }
+
+    (Pose, Pose) CastPoses(ArenaPlayer p)
+    {
+        var c = p.Cast;
+        int g = (int)GestureOf(c.Recipe);
+        if (loadout.MainProfile.Hands == Handedness.TwoHanded)
+        {
+            var staff = CastPose(CastHand[g], RestStaff, c);
+            return (staff, new Pose(staff.Pos - staff.Blade * 0.18f + new Vector3(-0.06f, 0, 0), staff.Blade, staff.Edge));
+        }
+        var rest = new Pose(RestStaff.Pos + OneHandLift, RestStaff.Blade, FocusEdge);
+        var hand = CastPose(CastHand[g], rest, c);
+        return (new Pose(hand.Pos, hand.Blade, FocusEdge), CastPose(FreeHand[g], RestFocus, c));
+    }
+
     (Pose, Pose) StaffPoses(ArenaPlayer p, float t)
     {
+        if (p.Cast != null && p.Current is ArenaPlayer.Action.Swing or ArenaPlayer.Action.Heavy) return CastPoses(p);
         Pose staff = RestStaff;
         if (p.Current == ArenaPlayer.Action.Swing)
             staff = t < CombatTuning.LightHitAt ? Pose.Lerp(RestStaff, ThrustStaff, Ease(t / CombatTuning.LightHitAt)) : Pose.Lerp(ThrustStaff, RestStaff, Ease((t - CombatTuning.LightHitAt) / (1 - CombatTuning.LightHitAt)));

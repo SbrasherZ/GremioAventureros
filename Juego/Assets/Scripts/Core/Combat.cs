@@ -846,6 +846,15 @@ namespace AdventurersGuild.Core
             Current = Math.Max(0f, Current - CombatTuning.KiDecayPerSecond * dt);
         }
 
+        // Meditation while resting: raises ki at RestKiPerSecond up to RestKiCap without lowering higher ki or stamping combat.
+        public void Meditate(float dt)
+        {
+            if (dt <= 0f) return;
+            float cap = Math.Min(Max, RestTuning.RestKiCap);
+            if (Current >= cap) return;
+            Current = Math.Min(cap, Current + RestTuning.RestKiPerSecond * dt);
+        }
+
         // Resets ki to starting (0 by default, or Ki Latente's starting amount); stamps lastCombat when starting > 0 and now is given.
         public void Reset(float starting = 0f, double now = double.NegativeInfinity)
         {

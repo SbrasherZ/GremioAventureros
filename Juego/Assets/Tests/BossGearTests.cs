@@ -164,8 +164,9 @@ namespace AdventurersGuild.Core.Tests
         public void FullIronPlateSetDefenceEqualsDefenceRules()
         {
             var gear = new BossGear();
-            foreach (GearSlot slot in Enum.GetValues(typeof(GearSlot)))
+            for (int i = 0; i < GearTuning.SlotCount; i++) // armour has the five body slots; Stockings and Gloves are civil only
             {
+                var slot = (GearSlot)i;
                 Assert.IsTrue(gear.TryAddToBackpack(GearItem.OfArmour(slot, Armour.Plate, Rarity.Common, (int)slot + 1)));
                 Assert.IsTrue(gear.Equip(0));
             }
@@ -174,8 +175,9 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(DefenceRules.Defence(Armour.Plate, 1, true), gear.MagicalDefence, 0.01f);
 
             var mythicCloth = new BossGear();
-            foreach (GearSlot slot in Enum.GetValues(typeof(GearSlot)))
+            for (int i = 0; i < GearTuning.SlotCount; i++) // armour has the five body slots; Stockings and Gloves are civil only
             {
+                var slot = (GearSlot)i;
                 Assert.IsTrue(mythicCloth.TryAddToBackpack(GearItem.OfArmour(slot, Armour.Cloth, Rarity.Mythic, (int)slot + 10)));
                 Assert.IsTrue(mythicCloth.Equip(0));
             }
@@ -284,7 +286,7 @@ namespace AdventurersGuild.Core.Tests
             gear.Backpack[17] = GearItem.OfGarment(GearSlot.Legs, style: 3, seed: 602);
             gear.Backpack[BossGear.BackpackSize - 1] = GearItem.OfWeapon(WeaponGenerator.Generate(WeaponFamily.Wand, 55, null, Rarity.Common));
 
-            Assert.AreEqual(43, SaveFormat.Version); // bumped to 43 for the even bust bar
+            Assert.AreEqual(45, SaveFormat.Version); // 45: civil accessories (stockings, gloves)
             var json = SaveFormat.Write(SaveFormat.Capture(g));
             var restored = SaveFormat.Restore(SaveFormat.Read(json));
             var loaded = restored.PlayerGear;

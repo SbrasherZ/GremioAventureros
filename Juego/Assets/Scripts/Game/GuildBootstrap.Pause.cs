@@ -50,6 +50,13 @@ public partial class GuildBootstrap
         (SkinQuality.Detailed, "Detallada"),
     };
 
+    static readonly (BodyJiggle.Level Level, string Label)[] BodyPhysicsOptions =
+    {
+        (BodyJiggle.Level.Off, "Apagada"),
+        (BodyJiggle.Level.Subtle, "Sutil"),
+        (BodyJiggle.Level.Anime, "Anime"),
+    };
+
     static readonly (SunShadowQuality Quality, string Label)[] SunShadowOptions =
     {
         (SunShadowQuality.Off, "No"),
@@ -627,6 +634,21 @@ public partial class GuildBootstrap
                 : option.Label;
             if (GUILayout.Button(label, UiTheme.Button, GUILayout.Height(optH)))
                 GameSettings.Skin = option.Quality;
+        }
+        GUILayout.EndHorizontal();
+
+        GUILayout.Space(rowGap);
+        GUILayout.Label("Física del cuerpo", UiTheme.WindowText);
+        GUILayout.Space(tightGap);
+        BodyJiggle.Level currentBodyPhysics = GameSettings.BodyPhysics;
+        GUILayout.BeginHorizontal();
+        foreach (var option in BodyPhysicsOptions)
+        {
+            string label = option.Level == currentBodyPhysics
+                ? $"<color=#{accentHex}>{option.Label}</color>"
+                : option.Label;
+            if (GUILayout.Button(label, UiTheme.Button, GUILayout.Height(optH)))
+                GameSettings.BodyPhysics = option.Level;
         }
         GUILayout.EndHorizontal();
 

@@ -201,6 +201,47 @@ public class ArenaGalleryTests : ArenaFixture
         Assert.IsEmpty(problems, string.Join("\n", problems));
     }
 
+    // The caster's arms through each spell gesture (wound up, the spell, following through) with every magic loadout.
+    [UnityTest, Timeout(300000)]
+    public IEnumerator CaptureCasterGestures()
+    {
+        problems.Clear();
+        Directory.CreateDirectory(Folder);
+        var goblin = SpawnInFront(Goblin(GoblinWeapon.Club, EnemyTrait.Armoured), 2.6f);
+        yield return Ready(goblin);
+        yield return Wait(0.3f);
+        Time.timeScale = 0;
+        yield return null;
+        const int W = 480, H = 300;
+        var recipes = new[] { SkillCatalog.Sorcerer[0], SkillCatalog.Sorcerer[3], SkillCatalog.Sorcerer[4], SkillCatalog.Sorcerer[1], SkillCatalog.Healer[0] };
+        for (int l = 0; l < ArenaBootstrap.LoadoutNames.Length; l++)
+        {
+            Arena.SelectLoadout(l, 0);
+            if (!Player.Loadout.IsMagic) continue;
+            Player.LookAt(goblin.Center + Vector3.up * 0.3f);
+            var sheet = new Texture2D(W * 3, H * recipes.Length, TextureFormat.RGBA32, false);
+            for (int row = 0; row < recipes.Length; row++)
+            {
+                float hit = Player.PoseForCast(recipes[row], 0);
+                float[] times = { hit - 0.15f, hit, hit + 0.15f };
+                for (int col = 0; col < 3; col++)
+                {
+                    Player.PoseForCast(recipes[row], times[col]);
+                    var cam = Player.View.transform;
+                    var tile = Render($"gesture {l} {row} {col}", cam.position, cam.position + cam.forward, Player.View.fieldOfView, W, H, null, Player.View.nearClipPlane);
+                    sheet.SetPixels(col * W, (recipes.Length - 1 - row) * H, W, H, tile.GetPixels());
+                    Object.Destroy(tile);
+                }
+            }
+            sheet.Apply();
+            File.WriteAllBytes(Path.Combine(Folder, $"12_gestos_{l + 1}_{ArenaBootstrap.LoadoutNames[l].Replace(' ', '_')}.jpg"), sheet.EncodeToJPG(88));
+            Object.Destroy(sheet);
+            Player.PoseForShot(ArenaPlayer.Action.Idle, 0, 0, 0, false);
+        }
+        Time.timeScale = 1;
+        Assert.IsEmpty(problems, string.Join("\n", problems));
+    }
+
     // ---------- Helpers ----------
 
     // Third-person shots hide the first-person arms, which would float in the air.

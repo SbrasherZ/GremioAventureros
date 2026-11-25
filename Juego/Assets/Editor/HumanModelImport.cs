@@ -14,7 +14,21 @@ sealed class HumanModelImport : AssetPostprocessor
         path.Replace('\\', '/').StartsWith(PersonajesRoot, StringComparison.OrdinalIgnoreCase) &&
         path.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase);
 
-    public override uint GetVersion() => 3; // bump when the settings below change, so the models reimport
+    public override uint GetVersion() => 4; // bump when the settings below change, so the models reimport
+
+    /// <summary>
+    /// Drops the saved bone mapping and T-pose so the importer rebuilds them from the FBX as it is now. The meta keeps
+    /// them across re-exports from Blender: a stale T-pose (its Root turned 180° against the FBX's) made the Animator write mirrored
+    /// bone positions and turned frames, and every baked clip spun the skinned torso round while the joints stayed put.
+    /// </summary>
+    public static void ClearAvatarMapping(ModelImporter importer)
+    {
+        var description = importer.humanDescription;
+        description.human = Array.Empty<UnityEngine.HumanBone>();
+        description.skeleton = Array.Empty<UnityEngine.SkeletonBone>();
+        importer.humanDescription = description;
+        importer.autoGenerateAvatarMappingIfUnspecified = true;
+    }
 
     void OnPreprocessModel()
     {
@@ -24,6 +38,8 @@ sealed class HumanModelImport : AssetPostprocessor
         importer.bakeAxisConversion = true; // Blender's Z-up skeleton arrived lying on its back without it
         importer.animationType = ModelImporterAnimationType.Human;
         importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+        if (System.IO.Path.GetFileName(assetPath).StartsWith("humano_", StringComparison.OrdinalIgnoreCase))
+            ClearAvatarMapping(importer); // the bodies only: the accessories have no human bones to map
         importer.importBlendShapes = true;
         importer.isReadable = true; // HumanBody copies the mesh at runtime to add the painted-clothes zones (UV3)
         importer.importAnimation = false;

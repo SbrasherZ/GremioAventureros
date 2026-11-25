@@ -2,8 +2,9 @@ using System;
 
 namespace AdventurersGuild.Core
 {
-    // Saved by number: only append. Used for both armour pieces and civil garments.
-    public enum GearSlot { Head, Chest, Hands, Legs, Feet }
+    // Saved by number: only append. Used for both armour pieces and civil garments. The first five are the armour slots;
+    // Stockings and Gloves are civil accessories only (no armour, no rarity).
+    public enum GearSlot { Head, Chest, Hands, Legs, Feet, Stockings, Gloves }
 
     // Saved by number: only append.
     public enum GearKind { Weapon, Armour, Garment, Resource }
@@ -11,7 +12,8 @@ namespace AdventurersGuild.Core
     // Balance constants for personal equipment pieces and the Boss's starter kit.
     public static class GearTuning
     {
-        public const int SlotCount = 5;
+        public const int SlotCount = 5; // armour slots
+        public const int CivilSlotCount = 7; // civil slots: the five above plus Stockings and Gloves
         public const int StarterWeaponSeed = 42; // SwordShape length 0.613 < 0.75: ShortSword
         public const int StackMax = 99; // units of one resource per backpack cell
 
@@ -45,6 +47,12 @@ namespace AdventurersGuild.Core
         public int Style { get; }
         public string ResourceId { get; } // Kind Resource: the narrative resource id
         public int Count { get; }         // Kind Resource: units in this stack (1 for everything else)
+        // Slot Stockings: Style is the StockingCatalog type; the crafter's colours as packed 0xRRGGBBAA (knit, stripes, band, bow;
+        // band alpha 0 = the knit colour, bow alpha 0 = no bow). Zero for everything else.
+        public uint Tint { get; }
+        public uint Tint2 { get; }
+        public uint BandTint { get; }
+        public uint BowTint { get; }
 
         // Armour rarity maps to metal tier 1..DefenceTuning.MaxTier (Common = iron = 1 .. Mythic = adamantite = 6).
         public int Tier => Kind == GearKind.Armour ? Math.Clamp((int)Rarity + 1, 1, DefenceTuning.MaxTier) : 0;
@@ -57,7 +65,8 @@ namespace AdventurersGuild.Core
             ? DefenceRules.Defence(Weight, Tier, true) * GearTuning.SlotShare(Slot)
             : 0f;
 
-        GearItem(GearKind kind, Weapon weapon, GearSlot slot, Armour weight, Rarity rarity, int seed, int style, string resourceId = null, int count = 1)
+        GearItem(GearKind kind, Weapon weapon, GearSlot slot, Armour weight, Rarity rarity, int seed, int style, string resourceId = null, int count = 1,
+            uint tint = 0, uint tint2 = 0, uint bandTint = 0, uint bowTint = 0)
         {
             Kind = kind;
             Weapon = weapon;
@@ -68,6 +77,10 @@ namespace AdventurersGuild.Core
             Style = style;
             ResourceId = resourceId;
             Count = count;
+            Tint = tint;
+            Tint2 = tint2;
+            BandTint = bandTint;
+            BowTint = bowTint;
         }
 
         public static GearItem OfWeapon(Weapon weapon)
@@ -78,7 +91,7 @@ namespace AdventurersGuild.Core
 
         public static GearItem OfArmour(GearSlot slot, Armour weight, Rarity rarity, int seed)
         {
-            if (!Enum.IsDefined(typeof(GearSlot), slot)) throw new ArgumentOutOfRangeException(nameof(slot));
+            if (!Enum.IsDefined(typeof(GearSlot), slot) || (int)slot >= GearTuning.SlotCount) throw new ArgumentOutOfRangeException(nameof(slot));
             if (!Enum.IsDefined(typeof(Armour), weight)) throw new ArgumentOutOfRangeException(nameof(weight));
             if (!Enum.IsDefined(typeof(Rarity), rarity)) throw new ArgumentOutOfRangeException(nameof(rarity));
             return new GearItem(GearKind.Armour, null, slot, weight, rarity, seed, 0);
@@ -98,6 +111,13 @@ namespace AdventurersGuild.Core
             if (style < 0) throw new ArgumentOutOfRangeException(nameof(style));
             return new GearItem(GearKind.Garment, null, slot, default, Rarity.Common, seed, style);
         }
+
+        // Stockings made by a tailor: a catalog type and the crafter's colours. A civil accessory, so no rarity.
+        public static GearItem OfStockings(int type, uint tint, uint tint2 = 0, uint bandTint = 0, uint bowTint = 0)
+        {
+            if (type < 0) throw new ArgumentOutOfRangeException(nameof(type));
+            return new GearItem(GearKind.Garment, null, GearSlot.Stockings, default, Rarity.Common, 0, type, null, 1, tint, tint2, bandTint, bowTint);
+        }
     }
 
     // The Boss's personal equipment and backpack. No class restrictions: only the hands rule (Adventurer.CanHold) applies.
@@ -111,7 +131,9 @@ namespace AdventurersGuild.Core
         public GearItem MainHand { get; internal set; }
         public GearItem OffHand { get; internal set; }
         public readonly GearItem[] Armour = new GearItem[GearTuning.SlotCount];
-        public readonly GearItem[] Civil = new GearItem[GearTuning.SlotCount];
+        public readonly GearItem[] Civil = new GearItem[GearTuning.CivilSlotCount];
+        // The player's one-leg option for the worn stockings: 0 both legs, 1 left only, 2 right only (the numbers of StockingSides).
+        public int StockingSides { get; set; }
 
         public int FreeCells
         {
@@ -284,6 +306,7 @@ namespace AdventurersGuild.Core
             if (!Enum.IsDefined(typeof(GearSlot), slot)) return false;
             var slots = civil ? Civil : Armour;
             int index = (int)slot;
+            if (index >= slots.Length) return false;
             var item = slots[index];
             if (item == null || !TryAddToBackpack(item)) return false;
             slots[index] = null;
@@ -332,6 +355,7 @@ namespace AdventurersGuild.Core
             Array.Clear(Backpack, 0, Backpack.Length);
             Array.Clear(Armour, 0, Armour.Length);
             Array.Clear(Civil, 0, Civil.Length);
+            StockingSides = 0;
         }
 
         public static BossGear Starter() => new BossGear

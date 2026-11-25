@@ -351,7 +351,7 @@ public sealed partial class ArenaBootstrap
         {
             float panelW = Mathf.Min(Mathf.Round(310f * s), w - margin * 2f);
             float innerW = panelW - UiTheme.Window.padding.horizontal;
-            string body1 = "Clic izq.: golpe (clics seguidos: cadena de 3)\nMantener clic izq.: cargar pesado, soltar: golpear\n(cargando, un giro rápido del ratón a un lado o arriba:\nel pesado sale desde ese lado)\n(ballesta de repetición: mantener = ráfaga hasta vaciar el cargador)\nArco y ballesta: clic der. mantenido tensa; tensado, clic izq.\ndispara (mantener: tiro cargado); una flecha por tensada\nClic der. mantenido: guardia (al alzarla: parry a pesados;\nno con arco ni ballesta)\nCon guardia y escudo, clic izq.: golpe de escudo\nEspacio + dirección: paso rápido (solo Espacio: atrás)\nShift mantenido: correr (gasta un poco de vigor)\nCtrl izq. mantenido: sigilo\nWASD y ratón: moverse y mirar";
+            string body1 = "Clic izq.: golpe (clics seguidos: cadena de 3)\nMantener clic izq.: cargar pesado, soltar: golpear\n(cargando, un giro rápido del ratón a un lado o arriba:\nel pesado sale desde ese lado)\n(ballesta de repetición: mantener = ráfaga hasta vaciar el cargador)\nArco y ballesta: clic der. mantenido tensa; tensado, clic izq.\ndispara (mantener: tiro cargado); una flecha por tensada\nClic der. mantenido: guardia (al alzarla: parry a pesados;\nno con arco ni ballesta)\nCon guardia y escudo, clic izq.: golpe de escudo\nEspacio + dirección: paso rápido (solo Espacio: atrás)\nShift mantenido: correr (gasta un poco de vigor)\nCtrl izq. mantenido: sigilo\nX: descansar (W: levantarse, doble W: rápido)\nWASD y ratón: moverse y mirar";
             string body2 = (SkillsAvailable ? $"1-5: habilidades de {DisplayText.Of(preset ?? AdventurerClass.Warrior)}\n" : "") + "Alt + 1-8: armas (repetir: otra versión)\n1 espada y escudo · 2 dos armas · 3 a dos manos · 4 arco\n5 bastón · 6 ballesta de repetición · 7 varita y orbe\n8 grimorio y orbe\n"
                 + (ActiveOuting != null
                     ? "E: hoguera / cofre / núcleo / pasaje / minar veta\nT: antorcha · H: controles\nTab: números\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: abandonar salida (vuelve al tablón)"
@@ -405,7 +405,8 @@ public sealed partial class ArenaBootstrap
             float alpha = 1f - Mathf.Clamp01(age / FloaterLifetime);
             floating.fontSize = Mathf.Max(10, Mathf.RoundToInt(baseFont * scale));
 
-            float fw = Mathf.Round(180f * s), fh = Mathf.Round(36f * s);
+            float fw = Mathf.Max(Mathf.Round(180f * s), Mathf.Ceil(floating.CalcSize(new GUIContent(text)).x) + Mathf.Round(16f * s));
+            float fh = Mathf.Round(36f * s);
             float sx = p.x - fw * 0.5f, sy = h - p.y - fh * 0.5f;
             GUI.color = new Color(0f, 0f, 0f, 0.85f * alpha);
             GUI.Label(new Rect(sx + 1f, sy + 1f, fw, fh), text, floating);
@@ -521,6 +522,10 @@ public sealed partial class ArenaBootstrap
             tagX += DrawStatusTag(new Vector2(tagX, tagY), $"Oculto {Player.StealthLeft:0.0}s", BuffBorderColor, s) + tagGap;
         if (Player.Sneaking)
             tagX += DrawStatusTag(new Vector2(tagX, tagY), "Sigilo", BuffBorderColor, s) + tagGap;
+        if (Player.Resting)
+            tagX += DrawStatusTag(new Vector2(tagX, tagY), "Descansando", HealthGreen, s) + tagGap;
+        if (Player.InAlert)
+            tagX += DrawStatusTag(new Vector2(tagX, tagY), "En alerta", UiTheme.WarningColor, s) + tagGap;
         if (Player.Sprinting)
             tagX += DrawStatusTag(new Vector2(tagX, tagY), "(corriendo)", UiTheme.BorderColor, s) + tagGap;
         if (Player.GodMode)
@@ -986,11 +991,6 @@ public sealed partial class ArenaBootstrap
         DrawFancyBar(barRect, CastBarId, fraction, ManaBarColor, $"{remaining:0.0} s", ticks: false, isHealth: false);
     }
 
-    static void DrawThemedFrame(Rect r, Color fill, Color border, int borderPx)
-    {
-        Color prev = GUI.color;
-        GUI.color = fill;
-        GUI.DrawTexture(r, Texture2D.whiteTexture);
     void DrawMineBar(float w, float h, float s)
     {
         if (!IsMining)
@@ -1022,6 +1022,11 @@ public sealed partial class ArenaBootstrap
         DrawFancyBar(barRect, MineBarId, fraction, MineBarColor, $"{remaining:0.0} s", ticks: false, isHealth: false);
     }
 
+    static void DrawThemedFrame(Rect r, Color fill, Color border, int borderPx)
+    {
+        Color prev = GUI.color;
+        GUI.color = fill;
+        GUI.DrawTexture(r, Texture2D.whiteTexture);
         GUI.color = border;
         float b = borderPx;
         GUI.DrawTexture(new Rect(r.x, r.y, r.width, b), Texture2D.whiteTexture);

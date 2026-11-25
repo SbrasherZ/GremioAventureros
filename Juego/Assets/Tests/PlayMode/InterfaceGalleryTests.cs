@@ -228,6 +228,73 @@ public class CreatorPreviewGalleryTests : GuildSceneFixture
         Assert.IsTrue(GameObject.Find("CreadorEscenario") == null, "leaving the creator removes its stage");
     }
 
+    // Maturity 0 / 50 / 100 through the same call the creator's bar makes; body and face shots for each,
+    // to compare with docs/galeria/personajes/controles_madurez.png (woman) and controles_madurez_m.png (man).
+    // Also the eye type buttons and the zone caps.
+    [UnityTest]
+    public IEnumerator MaturityBarMovesTheBarsAndTheBodyWoman() => MaturityScenario(true);
+
+    [UnityTest]
+    public IEnumerator MaturityBarMovesTheBarsAndTheBodyMan() => MaturityScenario(false);
+
+    IEnumerator MaturityScenario(bool female)
+    {
+        string tag = female ? "" : "_m";
+        Directory.CreateDirectory(Folder);
+        typeof(GuildBootstrap).GetMethod("OpenCreator", Any).Invoke(Game, new object[] { false });
+        var draft = (AdventurersGuild.Core.CharacterLook)Field("draftLook").GetValue(Game);
+        draft.Female = female;
+        yield return new WaitForSecondsRealtime(0.5f);
+        var cam = (Camera)Field("creatorCam").GetValue(Game);
+        var body = (HumanBody)Field("creatorBody").GetValue(Game);
+        Assert.AreEqual(female, body.Female);
+        Assert.AreEqual(0, body.MissingBlendShapeCount, "every key the creator drives exists on the model");
+        var branch = Field("creatorBranch");
+
+        foreach (int m in new[] { 0, 50, 100 })
+        {
+            AdventurersGuild.Core.CreatorPresets.MoveMaturity(draft, m, female);
+            foreach (int view in new[] { 0, 1 })
+            {
+                branch.SetValue(Game, System.Enum.ToObject(branch.FieldType, view));
+                yield return new WaitForSecondsRealtime(view == 1 ? 1f : 0.4f);
+                Grab(cam, $"creador_madurez{tag}_{m}_{(view == 0 ? "cuerpo" : "cara")}");
+            }
+            if (female)
+            {
+                Assert.AreEqual(50 + 50 * m / 100, draft.Get("hips"), 1, $"maturity {m}: hips bar sits between 50 and its preset");
+                Assert.AreEqual(m == 0 ? 0f : m == 100 ? 100f : 50f, BlendWeight(body, "Hips_Wide"), 1f, $"maturity {m}: Hips_Wide follows the bar");
+            }
+            else
+            {
+                Assert.AreEqual(50 + 22 * m / 100, draft.Get("jaw_angle"), 1, $"maturity {m}: jaw angle bar");
+                Assert.AreEqual(44f * m / 100f, BlendWeight(body, "Jaw_Angle"), 1f, $"maturity {m}: Jaw_Angle follows the bar");
+            }
+        }
+
+        AdventurersGuild.Core.CreatorPresets.ApplyEyeType(draft, 3); // rasgado
+        Assert.AreEqual(80, draft.Get("eye_length"));
+        draft.Set("eyelid", 100); draft.Set("eye_height", 0); draft.Set("eye_size", 100); draft.Set("eye_length", 100);
+        yield return new WaitForSecondsRealtime(0.5f);
+        branch.SetValue(Game, System.Enum.ToObject(branch.FieldType, 1));
+        yield return new WaitForSecondsRealtime(1f);
+        Assert.Less(BlendWeight(body, "Eyelid_Heavy") + BlendWeight(body, "Eyes_Flat"), 200f, "zone cap pulls the lid and flat eye back");
+        Assert.Less(BlendWeight(body, "Eyes_Big"), 100f, "zone cap pulls the eye size back");
+        Assert.Less(body.BlinkScale, 1f, "a heavy lid leaves less for the game's blink");
+        Grab(cam, $"creador_ojos_extremos{tag}");
+
+        typeof(GuildBootstrap).GetMethod("ReturnFromCreator", Any).Invoke(Game, null);
+        yield return null;
+    }
+
+    static float BlendWeight(HumanBody body, string key)
+    {
+        var mesh = body.SkinRenderer.sharedMesh;
+        int i = mesh.GetBlendShapeIndex(key);
+        Assert.GreaterOrEqual(i, 0, key);
+        return body.SkinRenderer.GetBlendShapeWeight(i);
+    }
+
     [UnityTest]
     public IEnumerator CreatedCharacterIsSeenInThirdPerson()
     {

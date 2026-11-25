@@ -43,8 +43,12 @@ public static class GarmentStyles
         ("Gorro rojo", new Color(0.65f, 0.16f, 0.16f)),
     };
 
+    // The stockings types are the StockingCatalog's, in its order (a pair saves its catalog index).
+    static readonly (string Name, Color Color)[] StockingStyles = System.Array.ConvertAll(StockingCatalog.All, e => (e.Name, e.Look.Color));
+
     static (string Name, Color Color)[] StylesFor(GearSlot slot) => slot switch
     {
+        GearSlot.Stockings => StockingStyles,
         GearSlot.Head => HeadStyles,
         GearSlot.Chest => ChestStyles,
         GearSlot.Hands => HandsStyles,

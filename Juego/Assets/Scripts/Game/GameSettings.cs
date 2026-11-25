@@ -167,6 +167,7 @@ public static class GameSettings
     public const string ArmourClothKey = "gremio.graficos.tela_armadura";
     public const string HairShineKey = "gremio.graficos.brillo_pelo";
     public const string SkinKey = "gremio.graficos.piel";
+    public const string BodyPhysicsKey = "gremio.graficos.fisica_cuerpo";
 
     public const string ScreenModeKey = "gremio.pantalla.modo";
     public const string ScreenWidthKey = "gremio.pantalla.ancho";
@@ -228,6 +229,9 @@ public static class GameSettings
     public const float HairDistanceLow = 8f;
     public const float HairDistanceMedium = 20f;
     public const float HairDistanceHigh = 35f;
+
+    // Body secondary-motion intensity (independent of graphics presets).
+    public const BodyJiggle.Level DefaultBodyPhysics = BodyJiggle.Level.Anime;
 
     // Guild first-person camera FOV (degrees). Matches Unity Camera's default 60 deg.
     public const float DefaultFov = 60f;
@@ -680,6 +684,29 @@ public static class GameSettings
             EnsureDetailKeysSeeded();
             PlayerPrefs.SetInt(SkinKey, (int)clamped);
             CommitIndividualChange();
+        }
+    }
+
+    public static BodyJiggle.Level BodyPhysics
+    {
+        get => (BodyJiggle.Level)Mathf.Clamp(
+            PlayerPrefs.GetInt(BodyPhysicsKey, (int)DefaultBodyPhysics),
+            (int)BodyJiggle.Level.Off,
+            (int)BodyJiggle.Level.Anime);
+        set
+        {
+            BodyJiggle.Level clamped = (BodyJiggle.Level)Mathf.Clamp(
+                (int)value,
+                (int)BodyJiggle.Level.Off,
+                (int)BodyJiggle.Level.Anime);
+            if (PlayerPrefs.HasKey(BodyPhysicsKey) && BodyPhysics == clamped) return;
+            PlayerPrefs.SetInt(BodyPhysicsKey, (int)clamped);
+            PlayerPrefs.Save();
+            if (!Application.isBatchMode)
+            {
+                GraphicsApplier.ApplyBodyPhysics();
+                Changed?.Invoke();
+            }
         }
     }
 

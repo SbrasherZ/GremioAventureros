@@ -8,6 +8,9 @@ namespace AdventurersGuild.Core
         public string Name;
         public bool Female;
         public Dictionary<string, int> Values = new Dictionary<string, int>(StringComparer.Ordinal);
+        // Expresividad: the idle stance and the floor sit the player picked (IdleStances names; null = the first of each).
+        public string IdleStance;
+        public string SitStyle;
 
         public int Get(string id, int fallback = 0)
         {

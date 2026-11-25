@@ -186,6 +186,7 @@ public partial class GuildBootstrap
             {
                 HeavyArmour.PieceFilter = null;
             }
+            inventoryPreviewFigure.ShowBossStockings(gear);
             inventoryPreviewFigure.ShowBossHands(inventoryBuiltBareHands ? null : gear?.MainHand?.Weapon,
                 inventoryBuiltBareHands ? null : gear?.OffHand?.Weapon);
         }

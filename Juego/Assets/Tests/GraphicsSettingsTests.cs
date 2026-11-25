@@ -163,5 +163,36 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsNotNull(highAdditionalShadows, "Alto RP asset must expose m_AdditionalLightShadowsSupported.");
             Assert.IsTrue(highAdditionalShadows.boolValue, "Alto must have additional-light shadows enabled.");
         }
+
+        [Test]
+        public void BodyPhysics_MissingKeyDefaultsToAnime_AndRoundTripsAllLevels()
+        {
+            bool hadKey = PlayerPrefs.HasKey(GameSettings.BodyPhysicsKey);
+            int previousValue = hadKey ? PlayerPrefs.GetInt(GameSettings.BodyPhysicsKey) : 0;
+            BodyJiggle.Level previousSetting = BodyJiggle.Setting;
+            try
+            {
+                PlayerPrefs.DeleteKey(GameSettings.BodyPhysicsKey);
+                Assert.AreEqual(BodyJiggle.Level.Anime, GameSettings.BodyPhysics);
+                GraphicsApplier.ApplyBodyPhysics();
+                Assert.AreEqual(BodyJiggle.Level.Anime, BodyJiggle.Setting);
+
+                foreach (var level in new[] { BodyJiggle.Level.Off, BodyJiggle.Level.Subtle, BodyJiggle.Level.Anime })
+                {
+                    GameSettings.BodyPhysics = level;
+                    Assert.AreEqual(level, GameSettings.BodyPhysics);
+                    Assert.AreEqual((int)level, PlayerPrefs.GetInt(GameSettings.BodyPhysicsKey));
+                    GraphicsApplier.ApplyBodyPhysics();
+                    Assert.AreEqual(level, BodyJiggle.Setting);
+                }
+            }
+            finally
+            {
+                if (hadKey) PlayerPrefs.SetInt(GameSettings.BodyPhysicsKey, previousValue);
+                else PlayerPrefs.DeleteKey(GameSettings.BodyPhysicsKey);
+                PlayerPrefs.Save();
+                BodyJiggle.Setting = previousSetting;
+            }
+        }
     }
 }

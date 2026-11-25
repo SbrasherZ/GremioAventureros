@@ -130,7 +130,8 @@ public sealed class Projectile : MonoBehaviour
                 }
                 var b = pierced ? CombatRules.Pierced(blow) : blow;
                 if (shot) b = b.Times(arena.Player.Passives.RangeFactor(Vector3.Distance(start, e.Center))); // Distancia Justa
-                e.TakeBlow(b, from - velocity.normalized * 2, true, pierce: pierce);
+                if (e.TakeBlow(b, from - velocity.normalized * 2, true, pierce: pierce) && arena.Player)
+                    arena.Player.CombatAlert.RecordCombat(Time.timeAsDouble);
                 if (blow.Area > 0) Burst(e, to, from - velocity.normalized * 2);
                 arena.Fx.HitStop(CombatTuning.HitStopLight);
                 if (pierce && !pierced) { pierced = e; return; } // on through it, for one more

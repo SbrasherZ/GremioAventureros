@@ -14,6 +14,7 @@ public sealed class ArenaEnemy : MonoBehaviour
 {
     const float SpawnTime = 0.6f, CorpseTime = 2.5f, GlintBefore = 0.25f, BlockTime = 0.9f, ParryStanceTime = 0.45f, DodgeTime = 0.3f, KnockDecay = 25;
     const float DodgeDistance = 1.7f;   // a sidestep or a step back
+    const float MinDashClipTravel = 0.3f; // m: a skill dash shorter than this (already at the foe) plays no dash clip
     const float ChargeParryHold = 1.6f; // a parry readied against a charge waits this long at most for the release
     const float ChargeOvershoot = 1;    // metres the chief's shield charge runs past where the player stood
     // How far the body leans back from a blow, in degrees at the peak (visual only; EnemyBody.Recoil).
@@ -25,6 +26,8 @@ public sealed class ArenaEnemy : MonoBehaviour
     const float WindupMargin = 0.2f;                     // metres short of StepReach where a moving wind-up stops
     const float WindupMoveFactor = 0.6f;                 // share of its pace an ordinary enemy keeps while winding up (a duelist keeps all)
     const float LostLookTurnSpeed = 120f;                // degrees per second an enemy scans while on guard at lastSeenPlayerPos
+    // Resting is sitting on the floor next to the group (author rule): a companion within this many metres of the resting player sits.
+    public const float RestGatherRadius = 3f;
     static readonly Color LostFloatingColor = new Color(1f, 0.9f, 0.55f);
 
     public EnemySpec Spec { get; private set; }
@@ -75,6 +78,8 @@ public sealed class ArenaEnemy : MonoBehaviour
     public readonly BuffSet Buffs = new BuffSet();
     public int SkillsUsed { get; private set; }
     public float LastDamageTaken { get; private set; }
+    public bool Seated { get; private set; } // a companion sitting beside the resting player
+    bool risingSlow; // stood up at normal pace while the player still rises: a later double-tap W speeds it up
     float bleedOwed; // DoT damage accumulated, shown in whole points
     float castLifePaid; // life paid on step 0 of a life-cost cast, refunded if interrupted before release
 
@@ -224,8 +229,9 @@ public sealed class ArenaEnemy : MonoBehaviour
         toPlayer.y = 0;
         float distance = toPlayer.magnitude;
         if (Spec.Species == Species.Wolf) Mind.SetPackmates(Packmates());
-        Vigor.Tick(dt, Time.timeAsDouble, State == EnemyState.Block);
-        Mana.Tick(dt, Time.timeAsDouble, false);
+        if (Ally) TickRestSit(player, dt);
+        Vigor.Tick(dt, Time.timeAsDouble, State == EnemyState.Block, RestRules.PoolFactor(Seated));
+        Mana.Tick(dt, Time.timeAsDouble, false, RestRules.PoolFactor(Seated));
         Ki.Tick(dt, Time.timeAsDouble);
         Buffs.Tick(dt);
         // Bleed hurts while moving or attacking; Burn and Poison tick every frame.
@@ -324,6 +330,39 @@ public sealed class ArenaEnemy : MonoBehaviour
         moved.y = 0;
         horizontalSpeed = dt > 0f ? moved.magnitude / dt : 0f;
         Pose(dt);
+    }
+
+    // Stands a seated companion when the player rises (at the player's pace) or at once, fast, when combat comes;
+    // a seated companion heals at the player's resting rate.
+    void TickRestSit(ArenaPlayer player, float dt)
+    {
+        bool combat = FoeAlive || State != EnemyState.Engage;
+        if (Seated && (!player || !player.Resting || combat))
+            Rise(!player || player.Resting || combat || player.LastStandUpFast);
+        else if (risingSlow && (!player || !player.StandingUp || player.LastStandUpFast))
+        {
+            if (player && player.StandingUp) body.Stand(true);
+            risingSlow = false;
+        }
+        if (Seated) Heal(RestRules.HealthRegenPerSecond(MaxHealth, false, true) * dt);
+    }
+
+    void Rise(bool fast)
+    {
+        Seated = false;
+        risingSlow = !fast;
+        body.Stand(fast);
+    }
+
+    // The follow step for an idle companion: true when it sat (or stays seated) beside the resting player.
+    bool SitBesideResting(ArenaPlayer player, float followDist)
+    {
+        if (Seated) return true;
+        if (!player.Resting || followDist > RestGatherRadius) return false;
+        Seated = true;
+        risingSlow = false;
+        body.Sit();
+        return true;
     }
 
     void Pose(float dt) => body.Pose(this, State, StateTime / Mathf.Max(stateLength, 1e-4f), dt, transform.position + Facing * 4);
@@ -937,9 +976,10 @@ public sealed class ArenaEnemy : MonoBehaviour
                 PlaceAt(rescue, player.Yaw);
                 return;
             }
+            if (SitBesideResting(player, followDist)) return;
             Turn(followDir, 360, dt);
             float followSpeed = MoveSpeed * (player.Sneaking ? SenseTuning.SneakSpeedFactor : 1f);
-            if (followDist > AllyTuning.FollowDistance) Move(followDir, followSpeed, dt);
+            if (followDist > (player.Resting ? RestGatherRadius : AllyTuning.FollowDistance)) Move(followDir, followSpeed, dt);
             return;
         }
         if (!Ally && !Dueling && lostPlayer)
@@ -1255,7 +1295,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     void EngageHealer(ArenaPlayer player, float dt)
     {
         ReleaseToken();
-        if (Passive || Statuses.Stunned) return;
+        if (Passive || Statuses.Stunned || Seated) return; // seated: no heals until it rises (TickRestSit)
 
         ArenaEnemy closestEnemy = null, clearEnemy = null;
         float closestDist = float.PositiveInfinity, clearDist = float.PositiveInfinity;
@@ -1290,9 +1330,10 @@ public sealed class ArenaEnemy : MonoBehaviour
                 PlaceAt(rescue, player.Yaw);
                 return;
             }
+            if (SitBesideResting(player, followDist)) return;
             Turn(followDir, 360, dt);
             float followSpeed = MoveSpeed * (player.Sneaking ? SenseTuning.SneakSpeedFactor : 1f);
-            if (followDist > AllyTuning.FollowDistance) Move(followDir, followSpeed, dt);
+            if (followDist > (player.Resting ? RestGatherRadius : AllyTuning.FollowDistance)) Move(followDir, followSpeed, dt);
             return;
         }
 
@@ -1768,6 +1809,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         Vigor.Spend(CombatTuning.EnemyDodgeVigor, Time.timeAsDouble);
         dodgeVelocity = dir * (DodgeDistance / DodgeTime);
         Enter(EnemyState.Dodge, DodgeTime);
+        body.Dash(dir, DodgeTime);
         if (Foe) Foe.See(PlayerMove.Dash, transform.position, Facing);
     }
 
@@ -1886,6 +1928,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         }
         float windup = Mathf.Max(0.15f, (Attack.Windup * Spec.WindupFactor + Spec.WindupShift) * PrepFactorFor(Attack) / Buffs.AttackSpeedFactor) * windupFactor;
         Enter(EnemyState.Windup, windup);
+        body.Cast(Attack, windup, Attack.Active + Attack.Recovery);
         // Self-buffs and non-damaging provokes are not strikes at the foe; a shot is seen as it leaves (Strike), not on the draw.
         if (Foe && !Attack.Ranged && !NonDamagingSkill) Foe.See(Attack.Heavy ? PlayerMove.ChargeStart : PlayerMove.Basic, transform.position, Facing);
         hitDone = false;
@@ -1898,6 +1941,9 @@ public sealed class ArenaEnemy : MonoBehaviour
             lungeFrom = transform.position;
             float dist = Attack.Dash > 0 ? Mathf.Min(Attack.Dash, Mathf.Max(0, toFoe.magnitude - StepReach(Attack))) : -Attack.Dash;
             lungeTo = arena.Clamp(transform.position + (Attack.Dash > 0 ? toFoeDir : -toFoeDir) * dist, Radius, transform.position);
+            var travel = lungeTo - lungeFrom;
+            travel.y = 0;
+            if (travel.sqrMagnitude > MinDashClipTravel * MinDashClipTravel) body.Dash(travel, windup); // MoveAlong covers it over the wind-up
         }
         bool supportGround = IsSupportAttack(Attack) && IsGroundCast;
         if (supportGround && Step == 0) landing = healGroundPoint;
@@ -2368,6 +2414,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             passives?.TookHit(Time.timeAsDouble);
             if (Spec.UsesKi) Ki.RecordCombat(Time.timeAsDouble);
             if (Ally) lastCombatNoiseAt = Time.time;
+            if (Seated) Rise(fast: true);
         }
         arena.Struck(this, b, wound, behind);
         Flash(true);

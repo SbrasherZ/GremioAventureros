@@ -326,4 +326,12 @@ public static class DisplayText
         }
         return w.ProperName != null ? $"«{w.ProperName}», {name.ToLower()}" : name;
     }
+
+    // Expresividad: idle stance and floor-sit names (IdleStances ids carry no accents).
+    public static string Stance(string id) => id switch
+    {
+        "Timida" => "Tímida",
+        "Rodilla" => "Una rodilla arriba",
+        _ => id,
+    };
 }

@@ -1,3 +1,4 @@
+using AdventurersGuild.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -9,16 +10,43 @@ public partial class GuildBootstrap
     const float ThirdPersonDistance = 2.6f; // metres behind the eye
     const float ThirdPersonLift = 0.3f;     // metres above the eye
     const float ThirdPersonWallGap = 0.2f;  // kept between the camera and a wall behind it
-    static readonly Vector3 EyeLocal = new Vector3(0, 0.7f, 0); // as Start places the camera
+    static readonly Vector3 DefaultEyeLocal = new Vector3(0, 0.7f, 0); // as Start places the camera, until the body gives the eye height
+    const float PlayerFeetBelowOrigin = 1f; // the CharacterController is 2 m tall, centred on the Jefe's origin
+    Vector3 EyeLocal = DefaultEyeLocal;
 
     AdventurerFigure playerFigure;
+    FirstPersonBody playerBody; // the head camera: the body seen from its eyes (V: the camera behind it instead)
     bool thirdPerson;
+
+    // The Boss's body as the inventory's combat view dresses it: a Knight whose plate pieces are the ones equipped, empty hands
+    // until ShowBossHands; the arena builds its own copy from this (no helmet when hideHelmet).
+    internal static AdventurerFigure BuildBossCombatFigure(Transform root, CharacterLook look, BossGear gear, bool hideHelmet = false)
+    {
+        var skin = PaletteAt(SkinPalette, look.Get("skin_color"));
+        var hair = PaletteAt(HairPalette, look.Get("hair_color"));
+        var eyes = PaletteAt(EyePalette, look.Get("eye_color"));
+        HeavyArmour.PieceFilter = piece =>
+        {
+            if (hideHelmet && piece == "casco") return false;
+            var slot = SlotForArmourPiece(piece);
+            return slot.HasValue && IsPlateEquipped(gear, slot.Value);
+        };
+        try
+        {
+            var figure = AdventurerFigure.CreatePlayer(root, Attire.Knight, look, skin, hair, eyes);
+            figure.ShowBossStockings(gear);
+            return figure;
+        }
+        finally { HeavyArmour.PieceFilter = null; }
+    }
 
     // Rebuilt whenever the look changes: on load and when a character is created. No look yet: no body, first person only.
     void SpawnPlayerBody()
     {
         if (playerFigure) Destroy(playerFigure.gameObject);
         playerFigure = null;
+        playerBody = null;
+        EyeLocal = DefaultEyeLocal;
         var look = guild.PlayerLook;
         if (look == null || !player) { thirdPerson = false; return; }
         var root = new GameObject("CuerpoJefe").transform;
@@ -27,15 +55,28 @@ public partial class GuildBootstrap
             PaletteAt(SkinPalette, look.Get("skin_color")),
             PaletteAt(HairPalette, look.Get("hair_color")),
             PaletteAt(EyePalette, look.Get("eye_color")));
+        playerFigure.ShowBossStockings(guild.PlayerGear);
         playerFigure.FaceWhileWalking = true; // steps sideways and back while facing where the player looks
-        playerFigure.Show(thirdPerson);
+        playerFigure.Show(true);
+        playerBody = FirstPersonBody.Create(playerFigure, cam, player.transform);
+        playerBody.SetActive(!thirdPerson);
+        EyeLocal = new Vector3(0, playerBody.EyeHeightAboveFeet - PlayerFeetBelowOrigin, 0);
+    }
+
+    // After the stockings change in the inventory: the walking body wears (or loses) them at once.
+    void RefreshPlayerStockings()
+    {
+        if (!playerFigure || guild == null) return;
+        var gear = guild.PlayerGear;
+        var pair = gear.Civil[(int)GearSlot.Stockings];
+        playerFigure.Human?.SetStocking(pair != null ? StockingGear.LookOf(pair, gear.StockingSides) : StockingLook.None);
     }
 
     void PlayerViewKeys(Keyboard keyboard)
     {
         if (!keyboard.vKey.wasPressedThisFrame || !playerFigure) return;
         thirdPerson = !thirdPerson;
-        playerFigure.Show(thirdPerson);
+        playerBody.SetActive(!thirdPerson);
     }
 
     void RestoreEyeCamera()
@@ -45,9 +86,14 @@ public partial class GuildBootstrap
 
     void LateUpdate()
     {
+        if (inventoryPreviewFigure) // breathes and plays the Expresividad stance; faces where the preview turned it
+        {
+            var t = inventoryPreviewFigure.transform;
+            inventoryPreviewFigure.Tick(Time.deltaTime, t.position + t.forward * 2f, false);
+        }
         if (!playerFigure || !cam) return;
+        if (!thirdPerson) return; // the head camera ticks the body itself (FirstPersonBody)
         playerFigure.Tick(Time.deltaTime, player.transform.position + player.transform.forward * 2f, false);
-        if (!thirdPerson) return;
         Vector3 eye = player.transform.TransformPoint(EyeLocal) + Vector3.up * ThirdPersonLift;
         float distance = ThirdPersonDistance;
         // The ray starts inside the player's own capsule, which a raycast does not hit.

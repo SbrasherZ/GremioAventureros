@@ -10,6 +10,7 @@ public enum Attire { Warrior, Knight, Brawler, Thief, Marksman, Sorcerer, Warloc
 // dressed by class (AdventurerFigure.Outfits.cs) and holding the adventurer's real weapons. Same seed, same person.
 // Lives on the NPC's root, which stays 1 m above the floor as the old capsule's centre did; the body hangs 1 m below it.
 // Every part is merged into one mesh per material per body part, with shared materials; nothing has a collider.
+[DefaultExecutionOrder(-10)]
 public partial class AdventurerFigure : MonoBehaviour
 {
     // Joints of the base 1.8 m figure, in metres above the floor; the whole body scales to the person's height.
@@ -30,9 +31,11 @@ public partial class AdventurerFigure : MonoBehaviour
     const float MinTilt = 32, ShieldTurn = 20; // degrees: blades carried low lean back at least this much; shields turn this far forward
     const float CombatGripAngle = 80;          // degrees a fighting goblin's mace or dagger points forward from back up the arm (90: square to it)
     const float FemaleKitArmSpread = 18;       // degrees from vertical: with less the hands go through the skirt or belly plate (book 12)
-    // Heel pose while the women's plate boots (grebas_f) are worn: herramientas/blender/salida/Armaduras/tacon_f.json.
-    const float HeelFootDeg = 28;              // the foot tips toes-down this much inside the boot...
-    const float HeelHipLift = 0.0501f;         // ...and the body rises this much (m, unscaled body) to stand on the heel
+    // The heel pose every clip made on the women's kit has baked in (the grebas_f boots, tacon_f.json): what HeelContent measures.
+    const float ClipHeelFootDeg = 28;          // the foot tips toes-down this much inside the boot...
+    const float ClipHeelHipLift = 0.0501f;     // ...and the body rises this much (m, unscaled body) to stand on the heel
+    const float HeelEpsilon = 0.001f;
+    public static bool HeelFromBoots = true; // false: the old behaviour (clips keep their baked heel pose), for the locomotion test's baseline
 
     static readonly string[] SyncBoneNames =
     {
@@ -43,6 +46,8 @@ public partial class AdventurerFigure : MonoBehaviour
 
     Transform model, body, hips, torso, head, flapFront, flapBack, tagRoot, standIn;
     HumanBody human;
+    FigureClips clips;
+    FigureClips.DashKind dashKind;
     HeavyArmour armour;
     Vector3 torsoFit = Vector3.one, torsoShift; // torsoShift: the shell centred on the body, which sits in front of the spine
     readonly Dictionary<string, Quaternion> restRel = new Dictionary<string, Quaternion>(System.StringComparer.Ordinal);
@@ -52,7 +57,9 @@ public partial class AdventurerFigure : MonoBehaviour
     readonly Transform[] upperLegBones = new Transform[2], lowerLegBones = new Transform[2], footBones = new Transform[2];
     readonly Transform[] toeBones = new Transform[2];
     readonly Quaternion[] toeRest = new Quaternion[2];
-    bool heels; // the women's plate boots: feet in the heel pose
+    // The boots this figure wears decide its heel pose (HeavyArmour.HeelBoots): 0 and 0 for flat footwear.
+    float bootHeelDeg, bootHeelLift;
+    bool heels => bootHeelDeg > 0f;
     readonly Transform[] arms = new Transform[2], legs = new Transform[2], hands = new Transform[2], handMeshes = new Transform[2]; // 0 right (main), 1 left
     readonly float[] armPose = new float[2], armSwing = new float[2], armRoll = new float[2];
     readonly List<GameObject> held = new List<GameObject>();
@@ -71,6 +78,8 @@ public partial class AdventurerFigure : MonoBehaviour
     public readonly Vector3?[] ArmOverride = new Vector3?[2];
     public float TorsoPitch, TorsoRoll; // TorsoRoll: degrees, positive tips the shoulders to the figure's left
     public bool FaceWhileWalking;
+    // The pace the mover is going at (walk, trot, run); null reads it from the speed (GaitRules.FromSpeed), which never runs.
+    public Gait? Pace;
     public float Fall; // 0 standing .. 1 lying on its back (a goblin's death)
     public Transform Hand(int i) => hands[i];
     // A woman in the plate kit (humano_f with HeavyArmour): her guard keeps the elbows out (GuardOut, ElbowFlare).
@@ -81,6 +90,7 @@ public partial class AdventurerFigure : MonoBehaviour
     // How far out (against 1 back) a bent elbow points (SolveArm's bend direction). Kit women get FemaleElbowFlare at Build.
     public float ElbowFlare = DefaultElbowFlare;
     const float DefaultElbowFlare = 0.5f;
+    const float IdleLookDeg = 5;      // degrees the procedural idle head looks around: mostly ahead
     // Measured in ArmourGalleryTests.FemaleGuardElbowsOut, breastplate vertices inside the upper arms over ready, block and
     // parry: the duel's poses 1707; 10 deg out with flare 1: 103 (best of 0-30 deg x flare 0.5-4; 15 deg / 0.5: 262).
     public const float FemaleGuardOut = 10f;
@@ -111,6 +121,76 @@ public partial class AdventurerFigure : MonoBehaviour
     public float Height { get; private set; }  // of the person, in metres
     public float Top { get; private set; }     // of the figure with its headwear, above the floor
     public Vector3 TagTop => tagRoot.position + Vector3.up * 0.22f; // where a speech bubble sits: just over the name
+    public FigureClips Clips => clips;
+    public IReadOnlyList<GameObject> Held => held; // what the hands carry, for the locomotion tests to measure
+
+    public void SetStance(string stance) => clips?.SetStance(stance);
+    public void Sit() => clips?.Sit();
+    public void SetSitStyle(string style) => clips?.SetSitStyle(style);
+    public void Stand(bool fast) => clips?.Stand(fast);
+    public void SetGait(string walk, string runStyle, string arms) => clips?.SetGait(walk, runStyle, arms);
+    // A dash or dodge the game is moving this figure through: worldDir its travel, duration its length in seconds.
+    public void Dash(Vector3 worldDir, float duration) => clips?.Dash(dashKind, FigureClips.DirectionOf(worldDir, Facing), duration);
+    // The caster's combat stance, and a skill's gesture (windup seconds, the effect lands at its end; after: follow-through and settle).
+    public void SetCombatStance(bool on)
+    {
+        clips?.SetCombatStance(on);
+        if (clips == null || hands[1] == null) return;
+        // The caster's focus opens on the left palm in combat and closes after: a grimoire or an orb (half and half, by who
+        // they are); what was held is put away meanwhile.
+        bool orbFocus = FocusOverride >= 0 ? FocusOverride == 1 : (Mathf.FloorToInt(idleSeed * 1000f) & 1) == 1;
+        if (on && !orbFocus && book == null) book = GrimoireBook.Create(hands[1], model, scale);
+        if (on && orbFocus && orb == null) orb = CasterOrb.Create(hands[1], model, scale);
+        bool was = (book != null && book.IsOpen) || (orb != null && orb.IsOpen);
+        if (was == on) return;
+        book?.SetOpen(on);
+        orb?.SetOpen(on);
+        foreach (var go in held) if (go) go.SetActive(!on);
+    }
+
+    public void Cast(FigureClips.CastTake take, float windup, float after, Element element = Element.None)
+    {
+        clips?.Cast(take, windup, after);
+        if (book != null && book.IsOpen) book.Flip(windup);
+        else if (orb != null && orb.IsOpen) orb.Charge(element, windup);
+        else return;
+        flashIn = windup;
+    }
+
+    GrimoireBook book;
+    CasterOrb orb;
+    public int FocusOverride = -1;   // -1: by seed, 0: grimoire, 1: orb (the gallery tests)
+    float flashIn = -1f;   // seconds until the spell leaves and the book flashes
+
+    // The class's dash clips: a roll for thieves, a leap for archers, a quick step for every spell class, the armed step else.
+    static FigureClips.DashKind DashKindOf(Attire attire) => attire switch
+    {
+        Attire.Thief => FigureClips.DashKind.Roll,
+        Attire.Marksman => FigureClips.DashKind.Leap,
+        Attire.Sorcerer or Attire.Warlock or Attire.Healer => FigureClips.DashKind.Caster,
+        _ => FigureClips.DashKind.Warrior, // Warrior, Knight and, until it has its own, Brawler
+    };
+
+    // The class's run style (FigureClips): heavy for the armoured, light for thieves, a caster's for every spell class.
+    static string RunStyleOf(Attire attire) => attire switch
+    {
+        Attire.Warrior or Attire.Knight => "Pesado",
+        Attire.Thief => "Ladron",
+        Attire.Brawler => "Luchador",
+        Attire.Marksman => "Arquero",
+        Attire.Sorcerer or Attire.Warlock or Attire.Healer => "Lanzador",
+        _ => null,
+    };
+
+    // The run's arms overlay for what is gripped in hand: a bow ready to shoot, or a great axe, mace or hammer carried upright.
+    string ArmsOf(Weapon main, Weapon off)
+    {
+        if (combatCarry && (main?.Family == WeaponFamily.Bow || off?.Family == WeaponFamily.Bow)) return FigureClips.ArmsBow;
+        if (main != null && main.Type is WeaponType.GreatAxe or WeaponType.GreatMace or WeaponType.GreatHammer) return FigureClips.ArmsHeavy;
+        return null;
+    }
+
+    void OnDestroy() => clips?.OnDestroy();
 
     public void SetInParty(bool value) => inParty = value;
 
@@ -118,7 +198,9 @@ public partial class AdventurerFigure : MonoBehaviour
     public static AdventurerFigure Create(Transform root, Adventurer a)
     {
         var f = root.gameObject.AddComponent<AdventurerFigure>();
-        f.Build((Attire)(int)a.Class, SaveFormat.StableHash(a.ViewerId ?? a.Name), gender: a.Gender);
+        int seed = SaveFormat.StableHash(a.ViewerId ?? a.Name);
+        f.Build((Attire)(int)a.Class, seed, gender: a.Gender);
+        f.clips?.SetStance(IdleStances.Pick(a.Gender == Gender.Female, a.Traits, seed));
         f.tagName = a.Name;
         f.tagViewer = a.ViewerId != null;
         f.Sync(a);
@@ -142,6 +224,8 @@ public partial class AdventurerFigure : MonoBehaviour
         f.customHair = hair;
         f.customEyes = eyes;
         f.Build(attire, SaveFormat.StableHash(look.Name ?? ""), skin, gender: look.Female ? Gender.Female : Gender.Male);
+        f.clips?.SetStance(IdleStances.ValidStance(look.IdleStance, look.Female)); // Expresividad
+        f.clips?.SetSitStyle(look.SitStyle);
         if (f.human != null)
         {
             var p = f.paint; // a worker's undyed linen reads as bare skin on a pale player
@@ -281,6 +365,11 @@ public partial class AdventurerFigure : MonoBehaviour
     // or a party line, where they gesture now and then.
     public void Tick(float dt, Vector3? face, bool waiting)
     {
+        if (flashIn >= 0f && (flashIn -= dt) < 0f)
+        {
+            book?.Flash(new Color(0.55f, 0.75f, 1f));
+            orb?.Flash();
+        }
         var p = transform.position;
         var step = p - lastPosition;
         lastPosition = p;
@@ -333,13 +422,14 @@ public partial class AdventurerFigure : MonoBehaviour
             g = gesture >= 1 ? 0 : Mathf.Sin(gesture * Mathf.PI);
             if (gesture >= 1) gesture = -1;
         }
-        lookYaw = Mathf.Lerp(lookYaw, still * 14 * Mathf.Sin(t * 0.31f) * Mathf.Sin(t * 0.13f + 1), dt * 2);
+        lookYaw = Mathf.Lerp(lookYaw, still * IdleLookDeg * Mathf.Sin(t * 0.31f) * Mathf.Sin(t * 0.13f + 1), dt * 2);
         torso.localRotation = Quaternion.Euler(TorsoPitch + still * 1.2f * Mathf.Sin(t * 1.7f), -swing * 0.12f, TorsoRoll + still * 1.3f * Mathf.Sin(t * 0.6f));
         head.localRotation = Quaternion.Euler(-g * 10 - TorsoPitch * 0.6f + still * 1.5f * Mathf.Sin(t * 1.7f + 0.5f), lookYaw, 0);
         for (int i = 0; i < 2; i++)
         {
             Quaternion pose;
-            if (ArmOverride[i] is Vector3 o) pose = Quaternion.Euler(o);
+            if (reachAt[i] is Vector3 reach) pose = ReachPose(i, reach);
+            else if (ArmOverride[i] is Vector3 o) pose = Quaternion.Euler(o);
             else
             {
                 float forward = armPose[i] + (i == 0 ? swing : -swing) * 0.7f * armSwing[i] + (i == 0 ? g * 62 : 0);
@@ -349,41 +439,164 @@ public partial class AdventurerFigure : MonoBehaviour
             if (Rigged) SolveArm(i, pose, dt);
             else arms[i].localRotation = pose;
         }
-        if (human != null) SyncBones();
+        if (human != null)
+        {
+            if (clips != null)
+            {
+                bool free = Fall == 0f && ArmOverride[0] == null && ArmOverride[1] == null && !Reaching; // combat poses, reaching hands and falls stay procedural
+                clips.Still(!walking && free);
+                clips.Move(walking && free ? speed : 0f, Vector3.Dot(moveDir, Facing), Pace ?? GaitRules.FromSpeed(speed), dt);
+                clips.Step(dt);
+            }
+            if (clips == null || clips.Weight <= 0f) SyncBones();
+        }
+    }
+
+    void LateUpdate()
+    {
+        if (human == null || simpleLod || !shown) return;
+        if (clips == null || clips.Weight <= 0f) return;
+        SyncBones();
+    }
+
+    static void BlendBone(Transform bone, Quaternion procedural, float w)
+    {
+        if (bone == null) return;
+        bone.rotation = w > 0f ? Quaternion.Slerp(procedural, bone.rotation, w) : procedural;
     }
 
     void SyncBones()
     {
-        model.localPosition = body.localPosition + (heels ? Vector3.up * (HeelHipLift * human.transform.localScale.y) : Vector3.zero);
+        float w = clips != null ? clips.Weight : 0f;
+        // The boots decide the heel pose, not the clips: every clip made on the women's heeled kit (and the walk both sexes share)
+        // already carries it, so only what the clip mix lacks is added, and what flat boots do not want is taken off.
+        float clipHeel = HeelFromBoots && clips != null ? clips.HeelContent : 0f;
+        float heelDeg = bootHeelDeg - ClipHeelFootDeg * clipHeel, heelLift = bootHeelLift - ClipHeelHipLift * clipHeel;
+        model.localPosition = body.localPosition + Vector3.up * (heelLift * human.transform.localScale.y);
         model.rotation = body.rotation;
 
-        if (hipsBone) hipsBone.rotation = hips.rotation * restRel["Hips"];
-        if (spineBone) spineBone.rotation = torso.rotation * restRel["Spine"];
-        if (headBone) headBone.rotation = head.rotation * restRel["Head"];
+        if (hipsBone != null && clips != null && w > 0f)
+            hipsBone.localPosition = Vector3.Lerp(clips.RestHipsLocalPosition, hipsBone.localPosition, w);
+
+        BlendBone(hipsBone, hips.rotation * restRel["Hips"], w);
+        BlendBone(spineBone, torso.rotation * restRel["Spine"], w);
+        BlendBone(headBone, head.rotation * restRel["Head"], w);
         for (int i = 0; i < 2; i++)
         {
             string side = i == 0 ? "Right" : "Left";
-            if (upperArmBones[i]) upperArmBones[i].rotation = arms[i].rotation * restRel[side + "UpperArm"];
+            BlendBone(upperArmBones[i], arms[i].rotation * restRel[side + "UpperArm"], w);
             var lowerArmProxy = Rigged ? forearms[i] : arms[i];
-            if (lowerArmBones[i]) lowerArmBones[i].rotation = lowerArmProxy.rotation * restRel[side + "LowerArm"];
-            if (handBones[i]) handBones[i].rotation = hands[i].rotation * restRel[side + "Hand"];
+            BlendBone(lowerArmBones[i], lowerArmProxy.rotation * restRel[side + "LowerArm"], w);
+            BlendBone(handBones[i], hands[i].rotation * restRel[side + "Hand"], w);
 
-            if (upperLegBones[i]) upperLegBones[i].rotation = legs[i].rotation * restRel[side + "UpperLeg"];
+            BlendBone(upperLegBones[i], legs[i].rotation * restRel[side + "UpperLeg"], w);
             var lowerLegProxy = Rigged ? knees[i] : legs[i];
-            if (lowerLegBones[i]) lowerLegBones[i].rotation = lowerLegProxy.rotation * restRel[side + "LowerLeg"];
+            BlendBone(lowerLegBones[i], lowerLegProxy.rotation * restRel[side + "LowerLeg"], w);
             var footProxy = Rigged ? feet[i] : (Rigged ? knees[i] : legs[i]);
-            if (footBones[i]) footBones[i].rotation = footProxy.rotation * restRel[side + "Foot"];
-            if (heels && footBones[i] && toeBones[i])
+            BlendBone(footBones[i], footProxy.rotation * restRel[side + "Foot"], w);
+            if (Mathf.Abs(heelDeg) > HeelEpsilon && footBones[i] && toeBones[i])
             {
                 // About the body's left-right axis: + tips the forward-pointing toes down; the toes bend back up to the floor.
-                footBones[i].rotation = Quaternion.AngleAxis(HeelFootDeg, model.right) * footBones[i].rotation;
-                toeBones[i].localRotation = toeRest[i];
-                toeBones[i].rotation = Quaternion.AngleAxis(-HeelFootDeg, model.right) * toeBones[i].rotation;
+                if (w <= 0f) toeBones[i].localRotation = toeRest[i]; // procedural: the toes start from their rest
+                footBones[i].rotation = Quaternion.AngleAxis(heelDeg, model.right) * footBones[i].rotation;
+                toeBones[i].rotation = Quaternion.AngleAxis(-heelDeg, model.right) * toeBones[i].rotation;
             }
-
+        }
+        if (w > 0f) Ground();
+        else if (!solesKnown && walk <= 0f && Fall == 0f) LearnSoles();
+        for (int i = 0; i < 2; i++)
+        {
+            string side = i == 0 ? "Right" : "Left";
             if (handBones[i])
+            {
+                if (w > 0f) hands[i].rotation = handBones[i].rotation * Quaternion.Inverse(restRel[side + "Hand"]);
+                else if (!Rigged) hands[i].localRotation = Quaternion.identity;
                 hands[i].position = handBones[i].position + hands[i].rotation * Vector3.down * PalmOffset;
+            }
             PlaceShield(i);
+        }
+        if (w > 0f) SteadyCarried(w);
+    }
+
+    // ---------- Feet on the floor under clips ----------
+    // The clips are baked on one body in one pair of boots; this figure has its own legs, soles and heels. Where each sole
+    // touches the floor is learnt from the procedural standing pose (which stands on the floor), and under a clip the body is
+    // raised as much as the lowest sole would sink, never lowered: a run's flight stays in the air.
+
+    // Per foot, on the floor at rest: under the back of the heel and under the ankle (Foot bone space), under the ball and at
+    // the tip of the toes (Toes bone space). A pointed foot stabs with the tip, a landing heel with its back edge.
+    readonly Vector3[] heelSole = new Vector3[2], heelBack = new Vector3[2], ballSole = new Vector3[2], toeTip = new Vector3[2];
+    const float HeelBackShare = 0.3f, ToeTipShare = 0.5f; // of the ankle-to-ball length, behind the ankle and ahead of the ball
+    const float HeelBootToeShare = 0.9f; // the women's plate sabaton runs further ahead: its tip sank 3 cm with 0.5 on a pointed run
+    bool solesKnown;
+    public float GroundLift { get; private set; } // m the body was raised this frame, for the tests
+
+    float FloorY => transform.position.y - RootHeight;
+
+    void LearnSoles()
+    {
+        for (int i = 0; i < 2; i++) if (!footBones[i] || !toeBones[i]) return;
+        float floor = FloorY;
+        for (int i = 0; i < 2; i++)
+        {
+            var ankle = footBones[i].position;
+            var ball = toeBones[i].position;
+            var along = new Vector3(ball.x - ankle.x, 0f, ball.z - ankle.z);
+            heelSole[i] = footBones[i].InverseTransformPoint(new Vector3(ankle.x, floor, ankle.z));
+            ballSole[i] = toeBones[i].InverseTransformPoint(new Vector3(ball.x, floor, ball.z));
+            heelBack[i] = footBones[i].InverseTransformPoint(new Vector3(ankle.x, floor, ankle.z) - along * HeelBackShare);
+            toeTip[i] = toeBones[i].InverseTransformPoint(new Vector3(ball.x, floor, ball.z) + along * (heels ? HeelBootToeShare : ToeTipShare));
+        }
+        solesKnown = true;
+    }
+
+    void Ground()
+    {
+        GroundLift = 0f;
+        if (!solesKnown) return;
+        float lowest = float.MaxValue;
+        for (int i = 0; i < 2; i++)
+        {
+            lowest = Mathf.Min(lowest, Mathf.Min(footBones[i].TransformPoint(heelSole[i]).y, footBones[i].TransformPoint(heelBack[i]).y));
+            lowest = Mathf.Min(lowest, Mathf.Min(toeBones[i].TransformPoint(ballSole[i]).y, toeBones[i].TransformPoint(toeTip[i]).y));
+        }
+        GroundLift = Mathf.Max(0f, FloorY - lowest) * clips.GaitShare;
+        if (GroundLift > 0f) model.position += Vector3.up * GroundLift;
+    }
+
+    // ---------- What the hands carry under clips ----------
+    // A clip swings the arm much more than the procedural carry it was tilted for: a blade carried low would stab the floor and
+    // a staff would lever about. Under a clip they keep their body-space carry (a blade re-tilted each frame so its tip clears
+    // the floor), turning about the grip, which stays in the fist.
+
+    struct Carried
+    {
+        public Transform T;
+        public int Hand;
+        public Vector3 Grip;     // in the weapon (metres)
+        public Quaternion Want;  // body space; for a low blade, without its tilt
+        public float Reach;      // low blade: grip to tip (metres); 0 for an upright carry
+    }
+
+    readonly List<Carried> carried = new List<Carried>();
+    const float TipClearance = 0.12f; // m the tip of a blade carried low stays above the floor (as Hold tilts it at rest)
+    const float CarryTakeOver = 4f;   // the steady carry is whole by a quarter of the clip's blend-in, before the swing reaches the floor
+
+    void SteadyCarried(float w)
+    {
+        foreach (var c in carried)
+        {
+            if (c.T == null) continue;
+            var want = c.Want;
+            if (c.Reach > 0f)
+            {
+                float handHeight = hands[c.Hand].position.y - FloorY;
+                float tilt = Mathf.Clamp(Mathf.Acos(Mathf.Clamp01((handHeight - TipClearance) / c.Reach)) * Mathf.Rad2Deg, MinTilt, 80);
+                want = Quaternion.AngleAxis(180 + tilt, Vector3.right) * c.Want;
+            }
+            var grip = c.T.TransformPoint(c.Grip);
+            c.T.rotation = Quaternion.Slerp(c.T.rotation, body.rotation * want, Mathf.Clamp01(w * CarryTakeOver));
+            c.T.position += grip - c.T.TransformPoint(c.Grip);
         }
     }
 
@@ -519,6 +732,11 @@ public partial class AdventurerFigure : MonoBehaviour
                 var bone = human.Bone(name);
                 restRel[name] = bone != null ? invModelRot * bone.rotation : Quaternion.identity;
             }
+
+            clips?.OnDestroy();
+            clips = new FigureClips(human); // starts on Normal; Create picks the adventurer's stance from their traits
+            clips.SetGait(female ? FigureClips.WalkFeminine : FigureClips.WalkNeutral, RunStyleOf(attire), null);
+            dashKind = DashKindOf(attire);
         }
 
         body = Node("Cuerpo", transform, new Vector3(0, -RootHeight, 0));
@@ -565,17 +783,18 @@ public partial class AdventurerFigure : MonoBehaviour
             human.SetHair(t.VroidHair == null ? null : customLook != null ? HumanBody.CreatorHairFor(customLook.Get("hair_style", 1)) : !human.Female && t.VroidHair == "coletas" ? "melena" : t.VroidHair); // the twin tails carry cat ears
             human.SetAccessories(t.VroidHair == null || armoured ? null : customLook != null ? HeadAccessories.FromCreator(customLook) : HeadAccessories.DefaultsFor(human.HairStyle));
         }
+        bootHeelDeg = bootHeelLift = 0f; // cloth outfits paint flat shoes
         if (armoured)
         {
             armour = HeavyArmour.Equip(human, seed);
             armour.SetClothActive(GameSettings.EffectiveArmourCloth);
-            heels = human.Female; // grebas_f is always part of the women's kit
+            (bootHeelDeg, bootHeelLift) = armour.Heel ?? (0f, 0f);
             if (human.Female) { GuardOut = FemaleGuardOut; ElbowFlare = FemaleElbowFlare; }
-            for (int i = 0; i < 2 && heels; i++)
-            {
-                toeBones[i] = human.Bone((i == 0 ? "Right" : "Left") + "Toes");
-                if (toeBones[i]) toeRest[i] = toeBones[i].localRotation;
-            }
+        }
+        for (int i = 0; i < 2 && human != null; i++) // every human: the clips' heel pose may need taking off
+        {
+            toeBones[i] = human.Bone((i == 0 ? "Right" : "Left") + "Toes");
+            if (toeBones[i]) toeRest[i] = toeBones[i].localRotation;
         }
         var hipsPart = Attach(t.Hips, hips);
         var torsoPart = Attach(t.Torso, torso);
@@ -629,6 +848,13 @@ public partial class AdventurerFigure : MonoBehaviour
         badge.GetComponent<MeshFilter>().sharedMesh = BadgeMesh;
         badge.sharedMaterial = RankFinish(Rank.F).Material;
         badge.gameObject.SetActive(attire != Attire.Receptionist && attire != Attire.Goblin && attire != Attire.Worker);
+        if (human != null) // on the chest bone, not the procedural torso, so a clip (sitting, a stance) takes it along
+        {
+            var chest = human.Bone("UpperChest");
+            if (chest == null) chest = human.Bone("Chest");
+            if (chest == null) chest = spineBone;
+            if (chest != null) badge.transform.SetParent(chest, true);
+        }
 
         Top = t.Top * scale;
         tagRoot = Node("Nombre", transform, new Vector3(0, Top - RootHeight + 0.12f, 0));
@@ -732,6 +958,7 @@ public partial class AdventurerFigure : MonoBehaviour
     {
         foreach (var go in held) if (go) Destroy(go);
         held.Clear();
+        carried.Clear();
         for (int i = 0; i < 2; i++) { heldShield[i] = null; CurlFist(i, false); }
         heldMain = main;
         heldOff = off;
@@ -743,6 +970,8 @@ public partial class AdventurerFigure : MonoBehaviour
         weaponTop = 0;
         if (main != null) Hold(main, 0);
         if (off != null) Hold(off, 1);
+        clips?.SetGait(clips.WalkGait, clips.RunGait, ArmsOf(main, off));
+        clips?.RefreshRestSnapshot();
         // The name goes over the head, or over a staff or a spear held upright beside it.
         tagRoot.localPosition = new Vector3(0, Mathf.Max(Top, weaponTop) - RootHeight + 0.12f, 0);
     }
@@ -823,6 +1052,7 @@ public partial class AdventurerFigure : MonoBehaviour
         var t = model.transform;
         Transform anchor;
         Quaternion want;   // in body space
+        float lowReach = 0f; // a blade carried low: grip to tip, for SteadyCarried
         Vector3 at, grip;  // where the grip goes (anchor space, figure units) and the grip in the weapon (metres)
         switch (carry)
         {
@@ -884,6 +1114,7 @@ public partial class AdventurerFigure : MonoBehaviour
                     // front and back, tilted at least MinTilt and enough for the tip to clear the floor.
                     grip = new Vector3(0, WeaponModel.GripCentreY(w), 0); // the middle of the leather
                     float reach = Mathf.Max(0.05f, bounds.max.y - grip.y);
+                    lowReach = reach;
                     float handHeight = scale * (ShoulderY - ArmReach * Mathf.Cos(armPose[hand] * Mathf.Deg2Rad)) - HipY * scale * (1 - legLength);
                     float tilt = Mathf.Clamp(Mathf.Acos(Mathf.Clamp01((handHeight - 0.12f) / reach)) * Mathf.Rad2Deg, MinTilt, 80);
                     want = Quaternion.AngleAxis(180 + tilt, Vector3.right) * Quaternion.AngleAxis(hand == 0 ? 90 : -90, Vector3.up);
@@ -900,6 +1131,9 @@ public partial class AdventurerFigure : MonoBehaviour
         }
         t.localScale = Vector3.one / scale;
         t.localPosition = at - t.localRotation * grip / scale;
+        if (!combatCarry && human != null && (carry == Carry.Upright || lowReach > 0f))
+            carried.Add(new Carried { T = t, Hand = hand, Grip = grip, Reach = lowReach,
+                Want = carry == Carry.Upright ? want : Quaternion.AngleAxis(hand == 0 ? 90 : -90, Vector3.up) });
         if (carry == Carry.Upright)
             foreach (var r in model.GetComponentsInChildren<Renderer>())
                 weaponTop = Mathf.Max(weaponTop, r.bounds.max.y - (transform.position.y - RootHeight));

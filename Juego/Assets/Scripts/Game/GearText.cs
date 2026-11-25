@@ -33,7 +33,7 @@ public static class GearText
     };
 
     static readonly string[] WeightNames = { "Ligera", "Media", "Pesada" };
-    static readonly string[] SlotNames = { "Cabeza", "Torso", "Manos", "Piernas", "Pies" };
+    static readonly string[] SlotNames = { "Cabeza", "Torso", "Manos", "Piernas", "Pies", "Medias", "Guantes" };
     static readonly string[] HandednessNames = { "Una mano", "Dos manos", "Mano secundaria" };
 
     public static string WeightName(Armour w)
@@ -67,7 +67,7 @@ public static class GearText
                 return $"{baseName} ({DisplayText.Of(item.Rarity)})";
             }
             case GearKind.Garment:
-                return GarmentStyles.Name(item.Slot, item.Style);
+                return item.Slot == GearSlot.Stockings ? StockingGear.Name(item.Style) : GarmentStyles.Name(item.Slot, item.Style);
             case GearKind.Resource:
                 return ResourceText.Name(guild, item);
             default:

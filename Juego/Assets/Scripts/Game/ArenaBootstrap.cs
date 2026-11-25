@@ -41,6 +41,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     // Set by the guild before it sends the Boss here: the Boss fights with their own equipment (Alt + 9 returns to it).
     // Null (tests, a bare arena): the numbered test loadouts only.
     public static BossGear BossGear;
+    public static CharacterLook BossLook; // the Boss's made character, handed over with the gear; null outside the guild (no body then)
     public static StatBlock BossStats; // the Boss's stats, handed over with the gear; null outside the guild
     // Experience the Boss earned by kills since leaving the guild; the guild reboots from its save, so it collects this on the way back.
     public static int PendingBossExperience;
@@ -123,6 +124,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         Player.Moved += m => { for (int i = 0; i < Enemies.Count; i++) if (Enemies[i]) Enemies[i].See(m); };
         Player.Note += Note;
         if (!SelectBossLoadout()) SelectLoadout(0, 0);
+        if (BossLook != null) Player.AttachBody(BossLook, BossGear);
         Cursor.lockState = CursorLockMode.Locked;
         outingStartUnscaled = Time.unscaledTime;
         if (Outing.Current != null)

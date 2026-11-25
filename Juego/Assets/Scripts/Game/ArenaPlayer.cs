@@ -14,17 +14,24 @@ using UnityEngine.InputSystem;
 // 1-5 (through the arena): skills, run from their recipes (Core/Skills.cs) by UseSkill.
 public sealed class ArenaPlayer : MonoBehaviour
 {
-    public const float Speed = 4.4f, Sensitivity = 0.1f, Radius = 0.4f, EyeHeight = 1.62f;
+    public const float Speed = GaitTuning.StandardSpeed, Sensitivity = 0.1f, Radius = 0.4f, EyeHeight = 1.62f;
     // Airborne: thrown by an enemy's blow (CombatRules.KnockOnPlayer); Down: knocked down, getting up. No input in either.
     public enum Action { Idle, Swing, Charge, Heavy, Dodge, Stagger, Dead, Airborne, Down }
     // The view when thrown or knocked down: kept gentle (the body moves, the camera only tilts a little, never spins).
     const float AirPitch = 6, DownEyeDrop = 0.9f, DownPitch = 10, DownRoll = 8; // metres, degrees
     const float DownDropShare = 0.1f, GetUpShare = 0.35f; // of the get-up time: falling to the floor, rising again
     const float Fov = 70, DrawFov = 62, FovEase = 40; // degrees; drawing a bow narrows the view, eased at FovEase degrees a second
+    public const float SitEyeDrop = 0.55f;       // metres the camera lowers while resting
+    public const float SitCameraTime = 0.8f;     // seconds for the camera to lower into a sit
+    public const float StandUpTime = 1.2f;       // seconds for a normal stand-up (one press of W)
+    public const float StandUpFastTime = 0.45f;  // seconds for a fast stand-up (double-tap W or hit while resting)
+    public const float DoubleTapWindow = 0.3f;   // seconds between two W presses to trigger fast stand-up
 
     ArenaBootstrap arena;
     CharacterController body;
     Transform cam;
+    float eyeHeight = EyeHeight; // the standing eye's height above the feet: the body's own when it has one
+    public FirstPersonBody Body { get; private set; }
     public Camera View { get; private set; }
     public FirstPersonRig Rig { get; private set; }
     public Loadout Loadout { get; private set; }
@@ -36,6 +43,13 @@ public sealed class ArenaPlayer : MonoBehaviour
     public readonly StatusSet Statuses = new StatusSet();
     public readonly BuffSet Buffs = new BuffSet();
     public readonly StatSheet Sheet = new StatSheet();
+    public readonly CombatAlert CombatAlert = new CombatAlert();
+    public bool InAlert => CombatAlert.IsAlert(Time.timeAsDouble);
+    public bool Resting { get; private set; }
+    public bool StandingUp { get; private set; }
+    public float SitWeight { get; private set; } // 0 standing .. 1 seated, for camera drop and body presentation
+    public event System.Action<bool> RestingChanged;
+    public bool LastStandUpFast { get; private set; } // the last (or current) stand-up is the fast one; companions match it
     // Keys 1-5 (ArenaPlayer.UseSkill): a class's recipes (Core/Skills.cs), the Warrior's until the arena sets another
     // (UseSkillSet). Unlock levels are enforced against Stats.Level.
     public SkillBar Skills { get; private set; } = new SkillBar(SkillCatalog.Warrior);
@@ -65,6 +79,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     public bool GodMode;       // hits land and are shown but take no health (the scripted bot)
     public bool InputEnabled = true;
     public bool Sprinting { get; private set; }
+    public bool WalkToggled { get; private set; } // Z: walk at GaitTuning.WalkSpeed instead of the standard trot; Shift still runs
     public bool Sneaking { get; private set; }
     float lastCombatNoiseAt = float.NegativeInfinity;
     public MoveNoise Noise
@@ -81,6 +96,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         }
     }
     void MarkCombatNoise() => lastCombatNoiseAt = Time.time;
+    public void MarkActionNoise() => MarkCombatNoise();
     // Critical hits: Core's rule with the randomness injected; a fixed seed so a test run repeats.
     public System.Random Rng = new System.Random(CritSeed);
     const int CritSeed = 20261117;
@@ -132,6 +148,8 @@ public sealed class ArenaPlayer : MonoBehaviour
     float pressTime, comboUntil = -1, blockStart, lastParryOpen = -10, shake, kick, assistLeft, staggerLength, lastMove, counterUntil = -1, bashReadyAt;
     int guardSeen; // "guard" moves already shown for the guard held now
     float yaw, pitch;
+    float standUpDuration = StandUpTime;
+    double lastStandTapAt = double.NegativeInfinity;
     Vector3 dodgeDir, flightDir;
     Knock flight;
     float flightAlong;
@@ -150,7 +168,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         var cam = new GameObject("Camara", typeof(Camera), typeof(AudioListener));
         p.cam = cam.transform;
         p.cam.SetParent(go.transform, false);
-        p.cam.localPosition = new Vector3(0, EyeHeight - 0.9f, 0);
+        p.cam.localPosition = new Vector3(0, p.eyeHeight - 0.9f, 0);
         p.View = cam.GetComponent<Camera>();
         p.View.nearClipPlane = 0.03f;
         p.View.fieldOfView = Fov;
@@ -164,6 +182,20 @@ public sealed class ArenaPlayer : MonoBehaviour
         Passives.Build.Changed += SyncMaxHealth;
     }
 
+    // The Boss's own body seen from the eyes (FirstPersonBody), made from its look and the plate it wears; the camera takes its eye height.
+    public void AttachBody(CharacterLook look, BossGear gear)
+    {
+        if (Body) Destroy(Body.Figure.gameObject);
+        var root = new GameObject("CuerpoJefe").transform;
+        root.SetParent(transform, false);
+        root.localPosition = new Vector3(0, AdventurerFigure.FeetBelowRoot - body.height / 2, 0); // the figure hangs 1 m below its root; the player's origin is half a body above the floor
+        var figure = GuildBootstrap.BuildBossCombatFigure(root, look, gear, hideHelmet: false);
+        figure.RigArms();
+        Body = FirstPersonBody.Create(figure, cam, transform, Rig, () => Attacking || Cast != null || Blocking || Current == Action.Charge);
+        eyeHeight = Body.EyeHeightAboveFeet;
+        if (Loadout != null) Body.OnEquip(Loadout);
+    }
+
     public void Equip(Loadout l)
     {
         Loadout = l;
@@ -171,7 +203,9 @@ public sealed class ArenaPlayer : MonoBehaviour
         Sheet.Add(HiddenStat.MagicalDefence, DefenceRules.Defence(l.Armour, l.ArmourTier, true), StatSources.ArmourSource);
         Magazine = l.MainProfile.Magazine > 0 ? new Magazine(l.MainProfile.Magazine, l.MainProfile.Reload) : null;
         Rig.Equip(l);
+        if (Body) Body.OnEquip(l);
         SyncMaxHealth();
+        EndRestImmediate();
         Reset(Action.Idle);
         ComboStep = 0;
     }
@@ -231,7 +265,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     {
         if (!Alive || amount <= 0f) return 0f;
         float before = Health;
-        Health = SkillRules.Heal(Health, MaxHealth, amount, Statuses);
+        Health = SkillRules.Heal(Health, MaxHealth, amount * Sheet.HealingReceivedFactor, Statuses);
         return Health - before;
     }
 
@@ -275,12 +309,15 @@ public sealed class ArenaPlayer : MonoBehaviour
     // The blow with this build's potency (omitted for a focus's basic attack), Fortaleza, Maldición, Concentración, Luz Severa and, if it crits, the critical multiplier.
     Blow WithStats(Blow b, bool forceCrit = false, bool basicFocus = false)
     {
-        bool crit = StatRules.RollCrit(Stats, Rng, forceCrit);
+        bool crit = StatRules.RollCrit(Stats, Rng, forceCrit, Sheet.Total(HiddenStat.CritChance));
         var weapon = b.Hand == 1 ? Loadout.Off : Loadout.Main;
+        bool magic = weapon.Traits.Damage == DamageKind.Magic;
         float critMultFactor = Passives.CritMultiplierFactor;
-        float critMult = StatRules.CritMultiplier(Stats, weapon.Traits.Damage == DamageKind.Magic, critMultFactor);
+        float critMultBonus = Sheet.Total(HiddenStat.CritMultiplier);
+        float critMult = StatRules.CritMultiplier(Stats, magic, critMultFactor, critMultBonus);
         if (crit) Note?.Invoke("¡crítico!");
-        return b.Times(StatRules.DamageFactor(Stats, weapon, crit, critMultFactor, potency: !basicFocus) * Buffs.DamageFactor * Statuses.DamageFactor * Passives.ConcentrationFactor(Time.timeAsDouble) * Passives.ElementDamageFactor(b.Element))
+        // Fortaleza and any physical or magical damage bonus come from the sheet (StatSheet.DamageFactor).
+        return b.Times(StatRules.DamageFactor(Stats, weapon, crit, critMultFactor, potency: !basicFocus, critMultBonus) * Sheet.DamageFactor(magic) * Statuses.DamageFactor * Passives.ConcentrationFactor(Time.timeAsDouble) * Passives.ElementDamageFactor(b.Element))
             .WithCrit(crit, critMult);
     }
 
@@ -300,6 +337,8 @@ public sealed class ArenaPlayer : MonoBehaviour
         Skills.Reset();
         pulses.Clear();
         Passives.Reset();
+        CombatAlert.Reset();
+        EndRestImmediate();
         Sneaking = false;
         StealthLeft = 0;
         ClearRiposte();
@@ -325,6 +364,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         held = false;
         Sprinting = false;
         Sneaking = false;
+        EndRestImmediate();
         Reset(Action.Idle, false);
         Teleport(at);
         yaw = facing;
@@ -342,6 +382,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         Ki.Reset(Passives.StartingKi, Time.timeAsDouble);
         Magazine?.Refill();
         Statuses.Clear();
+        EndRestImmediate();
     }
 
     // Aim helper for the bot and the tests: turn at once to look at a point.
@@ -349,7 +390,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     {
         var d = point - cam.position;
         yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
-        pitch = Mathf.Clamp(-Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg, -80, 80);
+        pitch = Mathf.Clamp(-Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg, -HeadLookTuning.LookUpMax, HeadLookTuning.LookDownMax);
         Apply();
     }
 
@@ -366,6 +407,19 @@ public sealed class ArenaPlayer : MonoBehaviour
         BlockWeight = blocking ? 1 : 0;
         blockStart = Time.time - 1;
         Rig.Animate(0);
+    }
+
+    // For the gallery tests: the arms `time` seconds into a skill's cast (a 0.45 s swing), with the clock frozen.
+    public float PoseForCast(SkillRecipe r, float time)
+    {
+        bool heavy = SkillRules.IsHeavy(r);
+        Reset(heavy ? Action.Heavy : Action.Swing, false);
+        Cast = new SkillCast(r, 0.45f, heavy ? CombatTuning.HeavyHitAt : CombatTuning.LightHitAt);
+        Cast.Advance(time);
+        Progress = Cast.Progress;
+        ActionTime = 1;
+        Rig.Animate(0);
+        return Cast.FirstHit;
     }
 
     void ClearRiposte()
@@ -460,6 +514,8 @@ public sealed class ArenaPlayer : MonoBehaviour
         overdraw = false;
         if (a != Action.Idle) ClearRiposte();
         if (a == Action.Dead) StealthLeft = 0;
+        if (a is Action.Dead or Action.Airborne or Action.Down) EndRestImmediate();
+        else if (a != Action.Idle && Resting) ForceFastStandUp();
         if (a != Action.Charge) { ChargeLevel = 0; ChargeProgress = 0; }
         else flick.Reset();
     }
@@ -471,9 +527,14 @@ public sealed class ArenaPlayer : MonoBehaviour
         double now = Time.timeAsDouble;
         var keyboard = Keyboard.current;
         var mouse = Mouse.current;
-        Vigor.Tick(dt, now, Blocking, Passives.RegenFactor(now));
-        Mana.Tick(dt, now, false, Loadout?.RecoveryFactor ?? 1);
-        Ki.Tick(dt, now);
+        bool alert = CombatAlert.IsAlert(now);
+        float restPool = RestRules.PoolFactor(Resting);
+        Vigor.Tick(dt, now, Blocking, Passives.RegenFactor(now) * restPool);
+        Mana.Tick(dt, now, false, (Loadout?.RecoveryFactor ?? 1f) * restPool);
+        if (Resting) Ki.Meditate(dt);
+        else Ki.Tick(dt, now);
+        if (Alive && Health > 0f)
+            Heal(RestRules.HealthRegenPerSecond(MaxHealth, alert, Resting) * dt);
         Buffs.Tick(dt);
         Sheet.Tick(dt);
         Sheet.SyncBuffs(Buffs);
@@ -498,31 +559,48 @@ public sealed class ArenaPlayer : MonoBehaviour
             }
         }
         TickPulses(dt);
-        if (Magazine != null && Magazine.Tick(dt * Sheet.ReloadSpeedFactor)) Note?.Invoke($"cargador lleno: {Magazine.Loaded} virotes");
+        // Reload speed means the same on a magazine as on a draw: the sheet, Frío and Carcaj Ligero (decision D6).
+        if (Magazine != null && Magazine.Tick(dt * Sheet.ReloadSpeedFactor * Statuses.AttackSpeedFactor * QuiverFactor)) Note?.Invoke($"cargador lleno: {Magazine.Loaded} virotes");
 
         // Statuses: burns and poison hurt; a shock stuns for an instant.
         float dot = Statuses.Tick(dt, HorizontalSpeed > 0.5f || Attacking);
-        if (dot > 0) Damage(dot * Buffs.DamageTakenFactor, null);
+        if (dot > 0) Damage(dot * Sheet.DamageTakenFactor(), null);
         if (Current == Action.Dead) { Settle(dt); return; }
 
         ActionTime += dt;
         if (Statuses.Stunned && ((Cast != null && Cast.Landed == 0) || Current == Action.Charge)) Reset(Action.Idle);
         bool stunned = Statuses.Stunned || Current is Action.Stagger or Action.Airborne or Action.Down;
         if ((Current is Action.Stagger or Action.Down) && ActionTime >= staggerLength) Reset(Action.Idle);
+        if (stunned && Resting) ForceFastStandUp();
 
         bool canRead = InputEnabled && keyboard != null && mouse != null && !stunned;
-        bool wantSneak = !stunned && (arena.PlayerSneakingForTest || (canRead && keyboard.leftCtrlKey.isPressed));
+        if (canRead) TickRestInput(keyboard, now);
+        TickRestPose(dt);
+
+        bool restLocked = Resting || StandingUp;
+        bool wantSneak = !stunned && !restLocked && (arena.PlayerSneakingForTest || (canRead && keyboard.leftCtrlKey.isPressed));
         Vector2 move = Vector2.zero;
         if (canRead)
         {
             Look(mouse);
-            move = new Vector2((keyboard.dKey.isPressed ? 1 : 0) - (keyboard.aKey.isPressed ? 1 : 0), (keyboard.wKey.isPressed ? 1 : 0) - (keyboard.sKey.isPressed ? 1 : 0));
-            Attack(mouse, now);
-            Guard(mouse);
-            if (keyboard.spaceKey.wasPressedThisFrame) Dodge(move, now);
-            Sneaking = wantSneak && Current != Action.Dodge;
-            if (Sneaking) Sprinting = false;
-            Sprint(!Sneaking && keyboard.shiftKey.isPressed && move.sqrMagnitude > 0, dt, now);
+            if (!restLocked)
+            {
+                move = new Vector2((keyboard.dKey.isPressed ? 1 : 0) - (keyboard.aKey.isPressed ? 1 : 0), (keyboard.wKey.isPressed ? 1 : 0) - (keyboard.sKey.isPressed ? 1 : 0));
+                Attack(mouse, now);
+                Guard(mouse);
+                if (keyboard.spaceKey.wasPressedThisFrame) Dodge(move, now);
+                if (keyboard.zKey.wasPressedThisFrame) WalkToggled = !WalkToggled;
+                Sneaking = wantSneak && Current != Action.Dodge;
+                if (Sneaking) Sprinting = false;
+                Sprint(!Sneaking && keyboard.shiftKey.isPressed && move.sqrMagnitude > 0, dt, now);
+            }
+            else
+            {
+                if (Blocking && riposteLeft <= 0) Blocking = false;
+                held = false;
+                Sprinting = false;
+                Sneaking = false;
+            }
         }
         else
         {
@@ -540,13 +618,117 @@ public sealed class ArenaPlayer : MonoBehaviour
         BlockWeight = Mathf.MoveTowards(BlockWeight, Blocking ? 1 : 0, dt / 0.09f);
     }
 
+    void TickRestInput(Keyboard keyboard, double now)
+    {
+        if (keyboard.xKey.wasPressedThisFrame)
+        {
+            if (Resting) BeginStandUp(fast: false);
+            else if (!StandingUp && Current == Action.Idle && !Blocking && Cast == null)
+            {
+                if (RestRules.CanRest(CombatAlert.IsAlert(now))) StartRest();
+                else Note?.Invoke("En alerta: no puedes descansar");
+            }
+            return;
+        }
+        if (keyboard.wKey.wasPressedThisFrame)
+        {
+            if (Resting)
+            {
+                BeginStandUp(fast: false);
+                lastStandTapAt = now;
+            }
+            else if (StandingUp)
+            {
+                if (now - lastStandTapAt <= DoubleTapWindow)
+                {
+                    standUpDuration = Mathf.Min(standUpDuration, StandUpFastTime);
+                    lastStandTapAt = double.NegativeInfinity;
+                    LastStandUpFast = true;
+                }
+                else
+                {
+                    lastStandTapAt = now;
+                }
+            }
+        }
+    }
+
+    void TickRestPose(float dt)
+    {
+        if (Resting)
+        {
+            SitWeight = Mathf.MoveTowards(SitWeight, 1f, dt / SitCameraTime);
+        }
+        else if (StandingUp)
+        {
+            SitWeight = Mathf.MoveTowards(SitWeight, 0f, dt / Mathf.Max(1e-4f, standUpDuration));
+            if (SitWeight <= 0f)
+            {
+                SitWeight = 0f;
+                StandingUp = false;
+            }
+        }
+    }
+
+    // Test hooks for X and W (the tests cannot press keys).
+    public void StartRestForTest() => StartRest();
+    public void StandUpForTest(bool fast) => BeginStandUp(fast);
+
+    void StartRest()
+    {
+        Resting = true;
+        StandingUp = false;
+        Sprinting = false;
+        Sneaking = false;
+        Blocking = false;
+        held = false;
+        lastStandTapAt = double.NegativeInfinity;
+        RestingChanged?.Invoke(true);
+    }
+
+    void BeginStandUp(bool fast)
+    {
+        bool wasResting = Resting;
+        Resting = false;
+        StandingUp = SitWeight > 0f;
+        standUpDuration = fast ? StandUpFastTime : StandUpTime;
+        LastStandUpFast = fast;
+        if (wasResting) RestingChanged?.Invoke(false);
+    }
+
+    void ForceFastStandUp()
+    {
+        if (Resting)
+        {
+            lastStandTapAt = double.NegativeInfinity;
+            BeginStandUp(fast: true);
+        }
+        else if (StandingUp)
+        {
+            standUpDuration = Mathf.Min(standUpDuration, StandUpFastTime);
+            lastStandTapAt = double.NegativeInfinity;
+            LastStandUpFast = true;
+        }
+    }
+
+    void EndRestImmediate()
+    {
+        bool wasResting = Resting;
+        Resting = false;
+        StandingUp = false;
+        SitWeight = 0f;
+        lastStandTapAt = double.NegativeInfinity;
+        LastStandUpFast = true;
+        if (wasResting) RestingChanged?.Invoke(false);
+    }
+
     void Look(Mouse mouse)
     {
         Vector2 turn = mouse.delta.ReadValue() * (Sensitivity * GameSettings.MouseSensitivity);
         TurnRate = turn.x / Mathf.Max(Time.unscaledDeltaTime, 1e-4f);
         PitchRate = turn.y / Mathf.Max(Time.unscaledDeltaTime, 1e-4f);
         yaw += turn.x;
-        pitch = Mathf.Clamp(pitch - turn.y, -80, 80);
+        pitch = Mathf.Clamp(pitch - turn.y, -HeadLookTuning.LookUpMax, HeadLookTuning.LookDownMax);
         if (Current == Action.Charge) flick.Add(Time.unscaledTime, turn.x, turn.y); // the heavy's side, from how fast the view moved
     }
 
@@ -623,6 +805,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         }
         if (!Loadout.IsRanged) Vigor.Spend(CombatRules.LightVigorCost(Loadout), now); // a spend of 0 would still hold back the regen
         Passives.Fought(now);
+        CombatAlert.RecordCombat(now);
         MarkCombatNoise();
         Reset(Action.Swing);
         ComboStep = step % CombatTuning.ComboLength;
@@ -644,6 +827,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         float cost = magic ? CombatRules.HeavyManaCost(Loadout, level) : CombatRules.HeavyVigorCost(Loadout, level);
         if (cost > 0) (magic ? Mana : Vigor).Spend(cost, now);
         Passives.Fought(now);
+        CombatAlert.RecordCombat(now);
         MarkCombatNoise();
         releasedArc = CombatRules.HeavyArcFor(Loadout, flick.Chosen);
         bool flicked = flick.Chosen != null && releasedArc == flick.Chosen;
@@ -763,7 +947,7 @@ public sealed class ArenaPlayer : MonoBehaviour
                 }
                 if (hitWall)
                 {
-                    float hurt = CombatRules.ImpactDamage(CombatRules.FlightSpeed(flight, ActionTime)) * Buffs.DamageTakenFactor;
+                    float hurt = CombatRules.ImpactDamage(CombatRules.FlightSpeed(flight, ActionTime)) * (1f - Sheet.Reduction(false)) * Sheet.DamageTakenFactor(); // a wall is physical damage: armour counts (D5)
                     Note?.Invoke($"contra el muro: −{hurt:0}");
                     shake = Mathf.Max(shake, 0.4f);
                     Damage(hurt, null);
@@ -837,6 +1021,7 @@ public sealed class ArenaPlayer : MonoBehaviour
             if (landed)
             {
                 EndStealth();
+                CombatAlert.RecordCombat(Time.timeAsDouble);
                 GainKi(b.Heavy ? CombatTuning.KiPerHeavy : CombatTuning.KiPerBasic, Time.timeAsDouble);
             }
         }
@@ -870,6 +1055,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         bashReadyAt = Time.time + CombatTuning.ShieldBashCooldown;
         Vigor.Spend(CombatTuning.ShieldBashVigor, now);
         Passives.Fought(now);
+        CombatAlert.RecordCombat(now);
         MarkCombatNoise();
         Rig.Jolt(0.05f);
         arena.Fx.Whoosh(0.8f);
@@ -885,7 +1071,11 @@ public sealed class ArenaPlayer : MonoBehaviour
         killedInBlow = false;
         try
         {
-            if (target.Shoved(WithStats(CombatRules.ShieldBash(Loadout)).Times(Passives.ConsumeShieldEdge(now)), knock, transform.position)) EndStealth();
+            if (target.Shoved(WithStats(CombatRules.ShieldBash(Loadout)).Times(Passives.ConsumeShieldEdge(now)), knock, transform.position))
+            {
+                EndStealth();
+                CombatAlert.RecordCombat(now);
+            }
         }
         finally { inPlayerBlow = false; }
         if (killedInBlow) { killedInBlow = false; TryVanish(); }
@@ -901,7 +1091,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     public void UseSkill(int slot)
     {
         if (!Alive || Loadout == null || slot < 0 || slot >= Skills.Slots.Length) return;
-        bool free = (Current == Action.Idle || ((Current is Action.Swing or Action.Heavy) && resolved)) && !Blocking;
+        bool free = (Current == Action.Idle || ((Current is Action.Swing or Action.Heavy) && resolved)) && !Blocking && !Resting && !StandingUp;
         if (!free || Statuses.Stunned) return;
         var r = Skills.Slots[slot];
         string name = DisplayText.Skill(r);
@@ -942,6 +1132,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         string lifeNote = lifeCost > 0f ? $", vida −{lifeCost:0.#}" : "";
         Note?.Invoke($"{name}: {resourceName} −{cost:0.#}{lifeNote}");
         Passives.Fought(now);
+        CombatAlert.RecordCombat(now);
         MarkCombatNoise();
         Sprinting = false;
         var use = Passives.BeginSkill(r, Rng);
@@ -1224,9 +1415,10 @@ public sealed class ArenaPlayer : MonoBehaviour
     {
         float baseHeal = SkillRules.HitHeal(SkillRules.BasePower(Loadout), r);
         if (baseHeal <= 0f) return 0f;
-        bool crit = StatRules.RollCrit(Stats, Rng);
+        bool crit = StatRules.RollCrit(Stats, Rng, false, Sheet.Total(HiddenStat.CritChance));
         if (crit) Note?.Invoke("¡crítico!");
-        return baseHeal * StatRules.HealFactor(Stats, crit, Passives.CritMultiplierFactor) * Passives.HealFactor * (use?.OverchargeFactor ?? 1f);
+        return baseHeal * StatRules.HealFactor(Stats, crit, Passives.CritMultiplierFactor, Sheet.Total(HiddenStat.CritMultiplier))
+            * Passives.HealFactor * Sheet.HealingDoneFactor * (use?.OverchargeFactor ?? 1f);
     }
 
     // Living companion chosen by SkillRules.PickAlly, or null when the player themself is the target.
@@ -1433,6 +1625,7 @@ public sealed class ArenaPlayer : MonoBehaviour
             if (!hit) return 0; // dodged, parried, shield-blocked or not its fight
             if (backApplied) Note?.Invoke(behind ? "por la espalda" : "desde el sigilo");
             EndStealth();
+            CombatAlert.RecordCombat(Time.timeAsDouble);
             float kiGain = r.Sum(SkillEffectKind.GainKi);
             if (kiGain > 0f) GainKi(kiGain, Time.timeAsDouble);
             float drainPercent = r.Sum(SkillEffectKind.Drain);
@@ -1583,6 +1776,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         damage *= 1f - Sheet.Reduction(a.Cast);
         Passives.Fought(Time.timeAsDouble);
         Ki.RecordCombat(Time.timeAsDouble);
+        CombatAlert.RecordCombat(Time.timeAsDouble);
         MarkCombatNoise();
         var d = origin - transform.position;
         d.y = 0;
@@ -1602,7 +1796,8 @@ public sealed class ArenaPlayer : MonoBehaviour
             costFactor: riposting ? 0f : Passives.BlockVigorFactor,
             blockReductionBonus: Passives.BlockReductionBonus);
         // Piel Curtida while swinging (a skill plays as a Swing or a Heavy), and Espalda con Espalda with a living ally near.
-        taken *= DamageTakenTuning.Clamp(Passives.DamageTakenFactor(Attacking, NearestAllyDistance()) * Buffs.DamageTakenFactor);
+        // Guardia (sheet) plus Piel Curtida and Espalda con Espalda (conditional passives) add their reductions; floor ×0.25 (D1).
+        taken *= Sheet.DamageTakenFactor(Passives.DamageTakenFactor(Attacking, NearestAllyDistance()) - 1f);
         // Sin Retroceso: a light hit that lands mid-charge leaves the charge going, and hurts more.
         bool heldCharge = result == DefenceResult.Hit && Current == Action.Charge && Passives.HoldsCharge(a.Heavy);
         if (heldCharge) taken *= Passives.SteadfastFactor;
@@ -1653,6 +1848,7 @@ public sealed class ArenaPlayer : MonoBehaviour
                 Note?.Invoke($"golpe {a.Id}: −{taken:0}");
                 break;
         }
+        if (arena) arena.CancelCaveMining(requireRelease: true, reason: "Minado interrumpido");
         bool doRiposte = riposting && result == DefenceResult.Blocked;
         var activeRiposte = riposteRecipe;
         var activeRiposteUse = riposteUse;
@@ -1662,7 +1858,11 @@ public sealed class ArenaPlayer : MonoBehaviour
             var mouse = Mouse.current;
             if (mouse == null || !mouse.rightButton.isPressed || !Loadout.CanGuard) Blocking = false;
         }
-        if (result != DefenceResult.Blocked || taken > 0) Passives.TookHit(Time.timeAsDouble);
+        if (result != DefenceResult.Blocked || taken > 0)
+        {
+            Passives.TookHit(Time.timeAsDouble);
+            ForceFastStandUp();
+        }
         if (CombatRules.Shoves(a) && result != DefenceResult.Blocked && from && !(Current is Action.Airborne or Action.Down)) KnockedBy(from, a, d);
         if (taken > 0) Damage(taken, from);
         if (doRiposte && activeRiposte != null)
@@ -1822,6 +2022,8 @@ public sealed class ArenaPlayer : MonoBehaviour
                     momentum = Mathf.Max(momentum, Passives.MomentumFactor(true, to.magnitude, Vector3.Angle(dir, to), Vector3.Angle(e.Facing, -to)));
                 }
             var velocity = dir * Speed * factor * (Sprinting ? RunFactor * momentum : 1) * (Sneaking ? SenseTuning.SneakSpeedFactor : 1f) * Statuses.SpeedFactor * Sheet.MoveSpeedFactor * Passives.SpeedFactor(Health, MaxHealth) * Passives.IronHabitMove(Loadout.WeightClass == WeightClass.Heavy) * water;
+            if (WalkToggled && !Sprinting) velocity = Vector3.ClampMagnitude(velocity, GaitTuning.WalkSpeed); // slowing effects still slow it
+            if (Body) Body.Figure.Pace = Sprinting ? Gait.Run : WalkToggled ? Gait.Walk : Gait.Trot;
             if (cave) body.Move(velocity * dt);
             else body.SimpleMove(velocity);
             DodgeShift = Vector3.zero;
@@ -1877,7 +2079,8 @@ public sealed class ArenaPlayer : MonoBehaviour
         float air = Current == Action.Airborne && flight.Airtime > 0 ? Mathf.Sin(Mathf.Clamp01(ActionTime / flight.Airtime) * Mathf.PI) : 0;
         float down = DownAmount;
         float sneakDrop = Sneaking ? CaveTuningGame.SneakCameraDrop : 0f;
-        cam.localPosition = new Vector3(0, EyeHeight - 0.9f + lift - DownEyeDrop * down - sneakDrop, 0) + DodgeShift * 0.5f;
+        float sitDrop = SitEyeDrop * SitWeight;
+        cam.localPosition = new Vector3(0, eyeHeight - 0.9f + lift - DownEyeDrop * down - sneakDrop - sitDrop, 0) + DodgeShift * 0.5f;
         float roll = Current == Action.Dodge ? -Vector3.Dot(dodgeDir, Quaternion.Euler(0, yaw, 0) * Vector3.right) * 7 * Mathf.Sin(Progress * Mathf.PI) : DownRoll * down;
         var jitter = shake > 0 ? new Vector3(Random.Range(-1f, 1f), Random.Range(-1f, 1f), 0) * shake * 2.5f : Vector3.zero;
         cam.localRotation = Quaternion.Euler(pitch - kick + jitter.y - AirPitch * air - DownPitch * down, jitter.x, roll);

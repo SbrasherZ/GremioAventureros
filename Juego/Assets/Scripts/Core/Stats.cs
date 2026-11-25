@@ -138,21 +138,22 @@ namespace AdventurersGuild.Core
         public static float Potency(StatBlock b, Weapon w) => Potency(b.E(w.Traits.Stat));
         public static float Potency(StatBlock b, Stat stat) => Potency(b.E(stat));
         // Healing scales like damage, using Wisdom for the Healer.
-        public static float HealFactor(StatBlock b, bool crit = false, float critMultFactor = 1) =>
-            Potency(b, Stat.Wisdom) * (crit ? CritMultiplier(b, true, critMultFactor) : 1);
+        public static float HealFactor(StatBlock b, bool crit = false, float critMultFactor = 1, float critMultBonus = 0) =>
+            Potency(b, Stat.Wisdom) * (crit ? CritMultiplier(b, true, critMultFactor, critMultBonus) : 1);
 
         public static float CritChance(StatBlock b, float bonus = 0) =>
             Math.Min(StatTuning.CritCap, StatTuning.CritBase + StatTuning.CritPerLuck * b.E(Stat.Luck) + bonus);
-        public static float CritMultiplier(StatBlock b, bool magic, float factor = 1) =>
-            (StatTuning.CritMultBase + StatTuning.CritMultPerPoint * b.E(magic ? Stat.Intelligence : Stat.Dexterity)) * factor;
+        // bonus: the hidden-stat sheet's flat addition (StatSheet, HiddenStat.CritMultiplier), after the passive factor.
+        public static float CritMultiplier(StatBlock b, bool magic, float factor = 1, float bonus = 0) =>
+            (StatTuning.CritMultBase + StatTuning.CritMultPerPoint * b.E(magic ? Stat.Intelligence : Stat.Dexterity)) * factor + bonus;
         // The average gain per blow from critical hits.
         public static float CritFactor(StatBlock b, bool magic) => 1 + CritChance(b) * (CritMultiplier(b, magic) - 1);
         public static bool RollCrit(StatBlock b, Random rng, bool force = false, float bonus = 0) =>
             force || rng.NextDouble() < CritChance(b, bonus);
 
         // What a blow of weapon w is multiplied by: its stat's potency (omitted when potency is false, e.g. a focus's basic attack), and the critical multiplier if it crits.
-        public static float DamageFactor(StatBlock b, Weapon w, bool crit, float critMultFactor = 1, bool potency = true) =>
-            (potency ? Potency(b, w) : 1) * (crit ? CritMultiplier(b, w.Traits.Damage == DamageKind.Magic, critMultFactor) : 1);
+        public static float DamageFactor(StatBlock b, Weapon w, bool crit, float critMultFactor = 1, bool potency = true, float critMultBonus = 0) =>
+            (potency ? Potency(b, w) : 1) * (crit ? CritMultiplier(b, w.Traits.Damage == DamageKind.Magic, critMultFactor, critMultBonus) : 1);
 
         // ---- Movement and defence ----
         // Physical attacks only: a spell's pace is the focus's.

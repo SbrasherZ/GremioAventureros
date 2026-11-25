@@ -10,7 +10,7 @@ using UnityEngine.InputSystem;
 // The viewers' chat commands live in GuildBootstrap.Chat.cs, build mode in GuildBootstrap.Build.cs.
 public partial class GuildBootstrap : MonoBehaviour
 {
-    const float Speed = 5f, Sensitivity = 0.1f, CounterReach = 3f, ShopCounterReach = 3f, BuildReach = 8f, CameraFarClip = 3000f;
+    const float Sensitivity = 0.1f, CounterReach = 3f, ShopCounterReach = 3f, BuildReach = 8f, CameraFarClip = 3000f;
     const float BossStepOffset = 0.4f; // CharacterController step: a house door step is up to 0.36 m
     const float SheetReach = 3f, SheetAngle = 25f, SheetCloseExtra = 2f, SheetWidth = 340f, SheetMargin = 14f;
     static Vector3 Circle => GuildHall.Circle;
@@ -590,19 +590,24 @@ public partial class GuildBootstrap : MonoBehaviour
         {
             Save();
             ArenaBootstrap.BossGear = guild.PlayerGear;
+            ArenaBootstrap.BossLook = guild.PlayerLook;
             ArenaBootstrap.BossStats = guild.PlayerStats;
             SceneSwitch.Load(ArenaBootstrap.SceneName, ArenaBootstrap.Boot, "Arena", "Preparando la arena…");
             return;
         }
 
         Vector2 turn = mouse.delta.ReadValue() * (Sensitivity * GameSettings.MouseSensitivity);
-        pitch = Mathf.Clamp(pitch - turn.y, -80, 80);
+        pitch = Mathf.Clamp(pitch - turn.y, -HeadLookTuning.LookUpMax, HeadLookTuning.LookDownMax);
         cam.localEulerAngles = new Vector3(pitch, 0, 0);
         player.transform.Rotate(0, turn.x, 0);
 
         float x = (keyboard.dKey.isPressed ? 1 : 0) - (keyboard.aKey.isPressed ? 1 : 0);
         float z = (keyboard.wKey.isPressed ? 1 : 0) - (keyboard.sKey.isPressed ? 1 : 0);
-        float speed = Speed * (keyboard.leftShiftKey.isPressed ? CombatRules.RunFactor(CombatTuning.PlayerBodyKg) : 1f);
+        if (keyboard.zKey.wasPressedThisFrame) walkToggled = !walkToggled;
+        BossGait = keyboard.leftShiftKey.isPressed ? Gait.Run : walkToggled ? Gait.Walk : Gait.Trot;
+        // shortcut: the guild has no stat sheet for the Boss yet, so the standard trot is the base speed and the run counts the body only.
+        float speed = GaitRules.Speed(BossGait, GaitTuning.StandardSpeed, CombatRules.RunFactor(CombatTuning.PlayerBodyKg));
+        if (playerFigure) playerFigure.Pace = BossGait;
         player.SimpleMove(player.transform.TransformDirection(new Vector3(x, 0, z).normalized) * speed);
         UpdateGate(keyboard);
         UpdateHouseDoors(keyboard);
@@ -2010,6 +2015,8 @@ public partial class GuildBootstrap : MonoBehaviour
     public IReadOnlyList<string> LogLinesForTest => log;
     public Vector3 BossPosition => player ? player.transform.position : Vector3.zero;
     public Vector3 BossForward => player ? player.transform.forward : Vector3.forward;
+    public Gait BossGait { get; private set; } = Gait.Trot;
+    bool walkToggled; // Z: walk instead of the standard trot
     public event System.Action<string> Logged;
 
     void OnNeedsEvent(Adventurer a, string text) => Log($"{a.Name} {text}", LogTab.Needs, a);

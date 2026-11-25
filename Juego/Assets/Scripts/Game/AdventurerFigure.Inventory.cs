@@ -48,7 +48,20 @@ public partial class AdventurerFigure : MonoBehaviour
             }
         }
 
+        // The default trousers would hide the stockings: with a pair on and no trousers equipped the legs are bare under them.
+        if (gear != null && gear.Civil[(int)GearSlot.Stockings] != null && gear.Civil[(int)GearSlot.Legs] == null)
+            p.Pants = Color.clear;
         human.SetOutfit(p);
+        ShowBossStockings(gear);
+    }
+
+    // Paints the worn civil stockings on the skin (under any armour). Nothing worn leaves the body as it was: a short
+    // skirt brings its own stockings.
+    public void ShowBossStockings(BossGear gear)
+    {
+        var pair = gear?.Civil[(int)GearSlot.Stockings];
+        if (human != null && pair != null)
+            human.SetStocking(StockingGear.LookOf(pair, gear.StockingSides));
     }
 
     // Rigs the limbs once (as CreateFighter does for strapped shields and fists) and shows the Boss's weapons in hand.

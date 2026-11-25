@@ -11,6 +11,13 @@ public static class HiddenStatText
         HiddenStat.AttackSpeed => "Velocidad de ataque",
         HiddenStat.MoveSpeed => "Velocidad de movimiento",
         HiddenStat.ReloadSpeed => "Velocidad de recarga",
+        HiddenStat.PhysicalDamage => "Daño físico",
+        HiddenStat.MagicalDamage => "Daño mágico",
+        HiddenStat.CritChance => "Prob. de crítico",
+        HiddenStat.CritMultiplier => "Daño crítico",
+        HiddenStat.HealingDone => "Curación hecha",
+        HiddenStat.HealingReceived => "Curación recibida",
+        HiddenStat.DamageTaken => "Daño recibido",
         _ => stat.ToString(),
     };
 
@@ -32,6 +39,18 @@ public static class HiddenStatText
                 return FormatSpeedPercent(sheet != null ? sheet.MoveSpeedFactor - 1f : 0f);
             case HiddenStat.ReloadSpeed:
                 return FormatSpeedPercent(sheet != null ? sheet.ReloadSpeedFactor - 1f : 0f);
+            case HiddenStat.CritMultiplier:
+            {
+                float bonus = sheet != null ? sheet.Total(stat) : 0f;
+                return bonus >= 0f ? $"+{bonus:0.00}×" : $"{bonus:0.00}×";
+            }
+            case HiddenStat.PhysicalDamage:
+            case HiddenStat.MagicalDamage:
+            case HiddenStat.CritChance:
+            case HiddenStat.HealingDone:
+            case HiddenStat.HealingReceived:
+            case HiddenStat.DamageTaken:
+                return FormatSpeedPercent(sheet != null ? sheet.Total(stat) : 0f);
             default:
                 return $"{(sheet != null ? sheet.Total(stat) : 0f):0.#}";
         }
@@ -59,6 +78,20 @@ public static class HiddenStatText
                 return SpeedTip("Se mueve", sheet != null ? sheet.MoveSpeedFactor - 1f : 0f);
             case HiddenStat.ReloadSpeed:
                 return SpeedTip("Recarga", sheet != null ? sheet.ReloadSpeedFactor - 1f : 0f);
+            case HiddenStat.PhysicalDamage:
+                return PercentTip("Golpes físicos", sheet, stat, "más daño", "menos daño");
+            case HiddenStat.MagicalDamage:
+                return PercentTip("Hechizos y golpes mágicos", sheet, stat, "más daño", "menos daño");
+            case HiddenStat.CritChance:
+                return PercentTip("Crítico", sheet, stat, "más probable (tope 40 %)", "menos probable");
+            case HiddenStat.CritMultiplier:
+                return $"Un crítico multiplica {Total(sheet, stat)} más";
+            case HiddenStat.HealingDone:
+                return PercentTip("Tus curaciones", sheet, stat, "curan más", "curan menos");
+            case HiddenStat.HealingReceived:
+                return PercentTip("Te curan", sheet, stat, "más", "menos");
+            case HiddenStat.DamageTaken:
+                return PercentTip("Recibes", sheet, stat, "más daño", "menos daño (tope 75 %)");
             default:
                 return $"{Name(stat)}: {Total(sheet, stat)}";
         }
@@ -68,6 +101,14 @@ public static class HiddenStatText
     {
         int pct = Mathf.RoundToInt(bonus * 100f);
         return pct >= 0 ? $"+{pct} %" : $"{pct} %";
+    }
+
+    static string PercentTip(string what, StatSheet sheet, HiddenStat stat, string more, string less)
+    {
+        int pct = Mathf.RoundToInt((sheet != null ? sheet.Total(stat) : 0f) * 100f);
+        if (pct > 0) return $"{what}: {pct} % {more}";
+        if (pct < 0) return $"{what}: {-pct} % {less}";
+        return $"{what}: sin cambios";
     }
 
     static string SpeedTip(string verb, float bonus)

@@ -161,6 +161,17 @@ public sealed class HeavyArmour : MonoBehaviour
 
     public IReadOnlyList<SkinnedMeshRenderer> Renderers => renderers;
 
+    // Footwear that stands the foot on a heel, by the piece's file name: how far the foot tips toes-down inside it (degrees) and
+    // how much the body rises (m, unscaled body), measured in Blender (grebas_f: herramientas/blender/salida/Armaduras/tacon_f.json).
+    // Every other boot or shoe is flat. A new heeled boot adds its row here and the figure walks, runs and stands on it.
+    public static readonly Dictionary<string, (float footDeg, float hipLift)> HeelBoots = new Dictionary<string, (float, float)>(StringComparer.Ordinal)
+    {
+        ["grebas_f"] = (28f, 0.0501f),
+    };
+
+    // The heel pose of the boots this kit put on, or null when they are flat (or no boots were built).
+    public (float footDeg, float hipLift)? Heel { get; private set; }
+
     // Inventory preview: while set, Equip builds only the kit pieces (names as in PieceNames) it accepts. Always cleared after use.
     public static System.Func<string, bool> PieceFilter;
 
@@ -179,6 +190,7 @@ public sealed class HeavyArmour : MonoBehaviour
         body = targetBody;
         renderers.Clear();
         cloths.Clear();
+        Heel = null;
 
         int paletteIndex = new System.Random(seed).Next(Palette.Length);
         var (mainTint, trimTint) = Palette[paletteIndex];
@@ -216,6 +228,7 @@ public sealed class HeavyArmour : MonoBehaviour
             if (Array.IndexOf(HeldBustPieces, piece) >= 0) heldBust = true;
             var instance = Instantiate(prefab, body.transform);
             instance.name = piece + suffix;
+            if (HeelBoots.TryGetValue(instance.name, out var heel)) Heel = heel;
             instance.transform.localPosition = Vector3.zero;
             instance.transform.localRotation = Quaternion.identity;
             instance.transform.localScale = Vector3.one;

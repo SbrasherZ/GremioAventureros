@@ -59,10 +59,11 @@ public class AdventurerNpc : MonoBehaviour
     public static float? FairTendChanceOverride; // test hook
     public static float? PrayChanceOverride; // test hook
 
-    const float Speed = 2.5f;
-    const float RunSpeed = 7f;
-    const float RunBeyondMetres = 25f;
-    const float StrollMaxSeconds = 150f; // past this a stroll stops pausing and runs the rest of its way
+    // They walk by default and trot to a far destination (GaitRules.Npc); they run only fleeing on a mission (the arena's Flee).
+    // shortcut: guild NPCs carry no stat sheet yet, so their trot is the base speed; their own once they get one.
+    const float Speed = GaitTuning.WalkSpeed;
+    const float TrotSpeed = GaitTuning.StandardSpeed;
+    const float StrollMaxSeconds = 150f; // past this a stroll stops pausing and trots the rest of its way
     const float StrollChance = 0.25f; // 0.35 before: with missions of hours the hall emptied (author, 2026-11-19)
     const int StrollStopsMin = 2, StrollStopsMax = 3;
     const float StrollPauseMin = 5f, StrollPauseMax = 15f;
@@ -73,8 +74,7 @@ public class AdventurerNpc : MonoBehaviour
     public const float DefaultMidLodMetres = 80f; // by how small a figure looks on screen, not by the town size (task 68 had tied it to half the town)
     const float LodHysteresisMetres = 2f, FarCheckInterval = 0.5f;
     const float GateExitBeyond = 2.5f; // past the gate arch (half-depth 1.2 m) while inside Territory.IsInsideTownBounds (+3 m)
-    const float EscortPaceSpeed = 5f;    // matches the Boss's walking speed
-    const float EscortRunSpeed = 15f;    // catch-up sprint beyond EscortCatchUpDistance
+    const float EscortRunSpeed = 15f;    // catch-up sprint beyond EscortCatchUpDistance; within it they keep the Boss's pace
     const float EscortSideOffset = 0.8f; // half-spacing for side-by-side escorts behind the Boss
     const float EscortStopEpsilon = 0.08f;
     const float EscortRadius = 0.32f;    // body radius for indoor obstacle steering
@@ -108,6 +108,7 @@ public class AdventurerNpc : MonoBehaviour
     Vector3 target;
     float wait;
     int escortSlot;
+    Gait escortPace; // the pace the figure shows while escorting; elsewhere the figure reads it from the speed
     int turnBias;
     readonly Queue<Vector3> route = new Queue<Vector3>();   // waypoints still to walk after target
     readonly Stack<Vector3> trail = new Stack<Vector3>();   // waypoints passed on the way home, walked back in reverse
@@ -619,9 +620,11 @@ public class AdventurerNpc : MonoBehaviour
     }
 
     static float WalkSeconds(float distance) =>
-        distance > RunBeyondMetres ? (distance - RunBeyondMetres) / RunSpeed + RunBeyondMetres / Speed : distance / Speed;
+        distance > GaitTuning.FarMetres ? (distance - GaitTuning.FarMetres) / TrotSpeed + GaitTuning.FarMetres / Speed : distance / Speed;
 
-    float SpeedFor(Vector3 first, Queue<Vector3> rest) => RemainingDistance(first, rest) > RunBeyondMetres ? RunSpeed : Speed;
+    float SpeedFor(Vector3 first, Queue<Vector3> rest) => PaceSpeed(RemainingDistance(first, rest));
+
+    static float PaceSpeed(float remainingMetres) => GaitRules.Speed(GaitRules.Npc(remainingMetres), TrotSpeed, 1f);
 
     float RemainingDistance(Vector3 first, Queue<Vector3> rest)
     {
@@ -769,6 +772,7 @@ public class AdventurerNpc : MonoBehaviour
             : state == State.Waiting && partyWaitMode == PartyWaitMode.InSquare && transform.position == target ? partySquareCenter
             : state == State.Waiting && partyWaitMode == PartyWaitMode.Recruiting && recruitTarget != null && transform.position == target ? recruitTarget.transform.position
             : (Vector3?)null;
+        figure.Pace = state == State.Escorting ? escortPace : null;
         figure.Tick(Time.deltaTime, face, inLine);
     }
 
@@ -1254,7 +1258,7 @@ public class AdventurerNpc : MonoBehaviour
             if (!AdvanceStrollTarget()) { FinishStroll(); return; }
         }
         bool late = Time.time - strollStartedAt > StrollMaxSeconds; // a long stroll in a big town: skip the remaining stops and hurry back
-        float speed = late || RemainingStrollLegDistance() > RunBeyondMetres ? RunSpeed : Speed;
+        float speed = late ? TrotSpeed : PaceSpeed(RemainingStrollLegDistance());
         transform.position = Vector3.MoveTowards(transform.position, target, speed * Time.deltaTime);
         if (transform.position != target) return;
         if (FlatDistance(target, GuildHall.EntranceCenter) < 0.05f) InTown = true;
@@ -1560,7 +1564,7 @@ public class AdventurerNpc : MonoBehaviour
 
         if (gatherWalkingOut)
         {
-            float speed = RemainingDistance(target, gatherRoute) > RunBeyondMetres ? RunSpeed : Speed;
+            float speed = PaceSpeed(RemainingDistance(target, gatherRoute));
             transform.position = Vector3.MoveTowards(transform.position, target, speed * Time.deltaTime);
             if (transform.position != target) return;
             if (FlatDistance(target, GuildHall.EntranceCenter) < 0.05f) InTown = true;
@@ -2116,7 +2120,10 @@ public class AdventurerNpc : MonoBehaviour
         }
 
         float distToBoss = FlatDistance(pos, bossPos);
-        float speed = distToBoss > EscortCatchUpDistance ? EscortRunSpeed : EscortPaceSpeed;
+        // shortcut: a sprint to catch up when the Boss is far ahead (a teleport, a door); running is otherwise for fleeing only.
+        escortPace = distToBoss > EscortCatchUpDistance ? Gait.Run : guild.BossGait;
+        float speed = distToBoss > EscortCatchUpDistance ? EscortRunSpeed
+            : GaitRules.Speed(escortPace, TrotSpeed, CombatRules.RunFactor(CombatTuning.PlayerBodyKg));
         float maxStep = speed * Time.deltaTime;
         if (maxStep <= 0f) return;
 

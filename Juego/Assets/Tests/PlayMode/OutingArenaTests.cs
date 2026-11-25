@@ -328,6 +328,27 @@ public class OutingArenaTests
         Assert.AreEqual(damagedHealth, Arena.Party[0].Health, 1e-4f);
     }
 
+    [UnityTest]
+    public IEnumerator CompanionSitsBesideRestingPlayerAndStandsWithHim()
+    {
+        yield return BootWithOuting(SampleOuting());
+        Assert.AreEqual(DungeonRoomKind.Entrance, Arena.CurrentRoom.Kind);
+        Assert.IsFalse(Arena.Enemies.Exists(e => e && !e.Ally && e.Alive), "no hostiles in the entrance");
+        var companion = Arena.Party[0];
+        var clips = ((GoblinBody)companion.Body).Figure.Clips;
+        Assert.IsNotNull(clips, "companion figure has clips");
+
+        Player.StartRestForTest();
+        yield return new WaitForSeconds(3f);
+        Assert.IsTrue(companion.Seated, "companion sat beside the resting player");
+        Assert.LessOrEqual(Vector3.Distance(companion.transform.position, Player.transform.position), ArenaEnemy.RestGatherRadius + 0.5f);
+        Assert.That(clips.State, Is.EqualTo(FigureClips.ClipState.SitDown).Or.EqualTo(FigureClips.ClipState.SitLoop));
+
+        Player.StandUpForTest(fast: false);
+        yield return WaitUntilUnscaled(() => clips.State is not (FigureClips.ClipState.SitDown or FigureClips.ClipState.SitLoop), 3f, "companion stands with the player");
+        Assert.IsFalse(companion.Seated);
+    }
+
     // Six whole dungeons at 3x: 400 to 560 game seconds depending on how long the party survives,
     // so 135 to 190 real seconds plus six boots. The default 180 s cap sat inside that range.
     [UnityTest, Timeout(360000)]

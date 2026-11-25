@@ -33,6 +33,12 @@ public abstract class EnemyBody : MonoBehaviour
 
     protected abstract void Build();
     public abstract void Pose(ArenaEnemy e, EnemyState s, float t, float dt, Vector3 face);
+    // A dash or dodge the game moves the body through (worldDir its travel, duration in seconds): bodies with clips play one.
+    public virtual void Dash(Vector3 worldDir, float duration) { }
+    // A caster's gesture for the attack that starts winding up now (windup seconds; after: its strike and recovery).
+    public virtual void Cast(EnemyAttack attack, float windup, float after) { }
+    public virtual void Sit() { }
+    public virtual void Stand(bool fast) { }
 
     // The red glow of an unblockable blow being wound up (null: off).
     public void Glow(Color? c)
@@ -514,6 +520,26 @@ public sealed class GoblinBody : EnemyBody
         WeaponPoint = figure.Hand(Spec.IsBoss ? 0 : 0);
     }
 
+    public override void Dash(Vector3 worldDir, float duration) => figure.Dash(worldDir, duration);
+
+    // A skilled spell caster (a focus in hand) fights in the caster's combat stance and casts with its gestures.
+    bool Caster => Spec.Duelist != null && Spec.Weapon == GoblinWeapon.Focus
+        && Spec.Duelist.Class is AdventurerClass.Sorcerer or AdventurerClass.Warlock or AdventurerClass.Healer;
+
+    public override void Cast(EnemyAttack attack, float windup, float after)
+    {
+        if (!Caster || attack == null || !(attack.Cast || attack.Id == "mana_bolt")) return;
+        var take = attack.Id == "mana_bolt" ? FigureClips.CastTake.Flick
+            : attack.Heavy ? FigureClips.CastTake.Heavy
+            : attack.Recipe is { Shape: SkillShape.Ground } ? FigureClips.CastTake.Down
+            : FigureClips.CastTake.Palm;
+        figure.Cast(take, windup, after, attack.Recipe != null && attack.Recipe.Element != Element.None ? attack.Recipe.Element : Spec.Element);
+    }
+
+    public override void Sit() => figure.Sit();
+    public override void Stand(bool fast) => figure.Stand(fast);
+    public AdventurerFigure Figure => figure;
+
     // The real weapon models a goblin carries, from its seed: a mace for a club, a spear, two daggers, a short bow;
     // the chief's mace or hammer and a shield.
     public static (Weapon main, Weapon off) Weapons(EnemySpec spec, int seed)
@@ -553,6 +579,7 @@ public sealed class GoblinBody : EnemyBody
 
     public override void Pose(ArenaEnemy e, EnemyState s, float t, float dt, Vector3 face)
     {
+        if (Caster) figure.SetCombatStance(s is EnemyState.Engage or EnemyState.Windup or EnemyState.Strike or EnemyState.Recover or EnemyState.Block or EnemyState.ParryStance);
         var (right, left, lean) = Arms(e, s, t);
         // Tired: the arms sag towards hanging, the back hunches and heaves.
         float tired = Tired(e, s);
@@ -576,6 +603,7 @@ public sealed class GoblinBody : EnemyBody
         // The chief's guard and its charge: the shield squared in front of the chest, where the player can see it is up.
         figure.ShieldFront[1] = Spec.HasShield && (s == EnemyState.Block || ((s is EnemyState.Windup or EnemyState.Strike) && e != null && e.Attack == EnemyCatalog.ShieldCharge));
         figure.Fall = s == EnemyState.Dead ? Ease(t * 3) : Downed(s, t);
+        figure.Pace = s == EnemyState.Flee ? Gait.Run : null; // on a mission a figure runs only fleeing (GaitRules.Npc)
         var d = face - transform.position;
         if (dt == 0) figure.FaceNow(Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg); // posed with the time frozen (screenshots)
         else figure.Tick(dt, face, false);

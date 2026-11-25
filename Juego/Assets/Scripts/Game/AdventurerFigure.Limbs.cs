@@ -127,7 +127,8 @@ public partial class AdventurerFigure
         var q = armSmooth[i] = Quaternion.Slerp(armSmooth[i], pose, k);
         // The hand's own turn: the pose's (then it equals q), or the one that squares a strapped shield to the front.
         // A VRoid duelist's guard points the fist forward, knuckles to the board (PlaceShield squares the board in front of it).
-        var turn = !ShieldFront[i] ? pose
+        var turn = TryReachTurn(i, out var reachedTurn) ? reachedTurn
+            : !ShieldFront[i] ? pose
             : heldShield[i] != null ? Quaternion.Euler(-ShieldGuardWrist, 0, 0) * Quaternion.Euler(0, 0, armRoll[i])
             : Quaternion.AngleAxis(180, Vector3.up) * Quaternion.Inverse(ShieldWant(i)) * ArmRest(i);
         var h = handSmooth[i] = Quaternion.Slerp(handSmooth[i], turn, k);

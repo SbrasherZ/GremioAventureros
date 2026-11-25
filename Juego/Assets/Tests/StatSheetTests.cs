@@ -227,6 +227,60 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void FortalezaAndGuardiaReachTheSheetWithTheirOldNumbers()
+        {
+            var buffs = new BuffSet();
+            var sheet = new StatSheet();
+            buffs.Apply(Buff.Might);
+            buffs.Apply(Buff.Guard);
+            sheet.SyncBuffs(buffs);
+            Assert.AreEqual(SkillTuning.MightDamage, sheet.DamageFactor(false), 1e-5f, "Fortaleza: physical blows");
+            Assert.AreEqual(SkillTuning.MightDamage, sheet.DamageFactor(true), 1e-5f, "Fortaleza: magical blows too");
+            Assert.AreEqual(SkillTuning.GuardTaken, sheet.DamageTakenFactor(), 1e-5f, "Guardia alone is the same 0.80");
+
+            buffs.Clear();
+            sheet.SyncBuffs(buffs);
+            Assert.AreEqual(1f, sheet.DamageFactor(false), 1e-5f);
+            Assert.AreEqual(1f, sheet.DamageTakenFactor(), 1e-5f);
+        }
+
+        [Test]
+        public void DamageTakenReductionsAddUpWithAQuarterFloor()
+        {
+            // Decision D1 (docs/borradores/estadisticas_ocultas.md): Guardia −20 % and Piel Curtida −10 % make −30 %, not ×0.72.
+            var sheet = new StatSheet();
+            sheet.MirrorBuff(Buff.Guard, 8f);
+            Assert.AreEqual(0.70f, sheet.DamageTakenFactor(-0.10f), 1e-5f);
+            Assert.AreEqual(0.60f, sheet.DamageTakenFactor(-0.20f), 1e-5f, "today's strongest stack: Guardia + both passives at rank 5");
+            sheet.Add(HiddenStat.DamageTaken, -0.9f, "test");
+            Assert.AreEqual(DamageTakenTuning.Floor, sheet.DamageTakenFactor(), 1e-6f);
+            Assert.Less(sheet.Total(HiddenStat.DamageTaken), 0f, "fraction stats may go below 0, unlike defence points");
+        }
+
+        [Test]
+        public void FactorStatsHaveFloorsAndHealingReceivedKeepsAQuarter()
+        {
+            var sheet = new StatSheet();
+            sheet.Add(HiddenStat.MoveSpeed, -5f, "test");
+            Assert.AreEqual(StatSheet.MinFactor, sheet.MoveSpeedFactor, 1e-6f);
+            sheet.Add(HiddenStat.HealingReceived, -5f, "test");
+            Assert.AreEqual(DamageTakenTuning.Floor, sheet.HealingReceivedFactor, 1e-6f);
+            sheet.Add(HiddenStat.HealingDone, 0.2f, "ring");
+            Assert.AreEqual(1.2f, sheet.HealingDoneFactor, 1e-5f);
+        }
+
+        [Test]
+        public void CritBonusesFromTheSheetAddOnTopOfTheBuild()
+        {
+            var stats = new StatBlock();
+            float baseChance = StatRules.CritChance(stats);
+            Assert.AreEqual(baseChance + 0.05f, StatRules.CritChance(stats, 0.05f), 1e-5f);
+            Assert.AreEqual(StatTuning.CritCap, StatRules.CritChance(stats, 5f), 1e-6f, "the cap holds");
+            float mult = StatRules.CritMultiplier(stats, false, 1.25f);
+            Assert.AreEqual(mult + 0.3f, StatRules.CritMultiplier(stats, false, 1.25f, 0.3f), 1e-5f, "added after Pulso Frío");
+        }
+
+        [Test]
         public void DamageTakenBuffsNeverGoBelowAQuarter()
         {
             Assert.AreEqual(0.8f, DamageTakenTuning.Clamp(0.8f), 1e-6f);

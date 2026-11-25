@@ -6,6 +6,11 @@ using UnityEngine.TestTools;
 
 public class FigureClipTests
 {
+    // A guild scene left in its main menu or creator freezes time (Time.timeScale 0) and, with no domain reload between runs (the
+    // Unity MCP), the clips would never advance: every test here starts with time running.
+    [SetUp]
+    public void TimeRuns() => Time.timeScale = 1f;
+
     const float Dt = 1f / 60f;
     const float WalkSpeed = 1.4f;
     const float StillTestSeconds = 2f;

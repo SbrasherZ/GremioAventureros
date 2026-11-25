@@ -105,6 +105,8 @@ namespace AdventurersGuild.Core
         public int Style;
         public string ResourceId; // Kind Resource only; missing otherwise
         public int Count;         // Kind Resource only: units in the stack
+        // Version 45, stockings (Slot Stockings; Style is the StockingCatalog type): packed 0xRRGGBBAA colours; 0 when missing.
+        public uint Tint, Tint2, BandTint, BowTint;
     }
 
     public class GearData
@@ -112,6 +114,7 @@ namespace AdventurersGuild.Core
         public List<GearItemData> Backpack;
         public GearItemData MainHand, OffHand;
         public List<GearItemData> Armour, Civil;
+        public int StockingSides; // Version 45: 0 both legs, 1 left only, 2 right only; 0 when missing
     }
 
     public class CaseData
@@ -362,7 +365,9 @@ namespace AdventurersGuild.Core
         // 43: the "Busto" bar measures the bust evenly up to a bigger maximum (BustBar); a female PlayerLook's "chest"
         //     from an older save is converted so the bust keeps its size.
         // 44: Expresividad (SaveData.PlayerIdleStance, PlayerSitStyle); older saves get Normal and the sex's first sit.
-        public const int Version = 44;
+        // 45: civil accessories (Stockings and Gloves slots after the five clothing slots: GearData.Civil has 7 entries,
+        //     GearItemData.Tint..BowTint, GearData.StockingSides); older saves load none and both legs.
+        public const int Version = 45;
         static readonly CellRect OldReception = new CellRect(-6, -4, 6, 4);
         static readonly CellRect OldClassRoom = new CellRect(-14, -4, -6, 4);
         static readonly CellRect OldBossOffice = new CellRect(6, -4, 13, 2);
@@ -944,7 +949,7 @@ namespace AdventurersGuild.Core
                 }
                 if (d.PlayerGear.Civil != null)
                 {
-                    int n = Math.Min(d.PlayerGear.Civil.Count, GearTuning.SlotCount);
+                    int n = Math.Min(d.PlayerGear.Civil.Count, GearTuning.CivilSlotCount);
                     for (int i = 0; i < n; i++)
                     {
                         var garment = Of(d.PlayerGear.Civil[i]);
@@ -952,6 +957,7 @@ namespace AdventurersGuild.Core
                             g.PlayerGear.Civil[i] = garment;
                     }
                 }
+                g.PlayerGear.StockingSides = d.PlayerGear.StockingSides is >= 0 and <= 2 ? d.PlayerGear.StockingSides : 0;
             }
             // A block that breaks the rules (hand-edited file) starts over unspent rather than giving free points.
             var stats = new StatBlock(d.PlayerLevel);
@@ -1136,6 +1142,7 @@ namespace AdventurersGuild.Core
             Style = item.Style,
             ResourceId = item.ResourceId,
             Count = item.Count,
+            Tint = item.Tint, Tint2 = item.Tint2, BandTint = item.BandTint, BowTint = item.BowTint,
         };
 
         static GearItem Of(GearItemData d)
@@ -1152,6 +1159,7 @@ namespace AdventurersGuild.Core
                     return GearItem.OfArmour(d.Slot, d.Weight, rarity, d.Seed);
                 case GearKind.Garment:
                     if (!Enum.IsDefined(typeof(GearSlot), d.Slot)) return null;
+                    if (d.Slot == GearSlot.Stockings) return GearItem.OfStockings(Math.Max(0, d.Style), d.Tint, d.Tint2, d.BandTint, d.BowTint);
                     return GearItem.OfGarment(d.Slot, Math.Max(0, d.Style), d.Seed);
                 case GearKind.Resource:
                     if (string.IsNullOrEmpty(d.ResourceId)) return null;
@@ -1167,12 +1175,9 @@ namespace AdventurersGuild.Core
             var backpack = new List<GearItemData>(BossGear.BackpackSize);
             for (int i = 0; i < BossGear.BackpackSize; i++) backpack.Add(Of(gear.Backpack[i]));
             var armour = new List<GearItemData>(GearTuning.SlotCount);
-            var civil = new List<GearItemData>(GearTuning.SlotCount);
-            for (int i = 0; i < GearTuning.SlotCount; i++)
-            {
-                armour.Add(Of(gear.Armour[i]));
-                civil.Add(Of(gear.Civil[i]));
-            }
+            var civil = new List<GearItemData>(GearTuning.CivilSlotCount);
+            for (int i = 0; i < GearTuning.SlotCount; i++) armour.Add(Of(gear.Armour[i]));
+            for (int i = 0; i < GearTuning.CivilSlotCount; i++) civil.Add(Of(gear.Civil[i]));
             return new GearData
             {
                 Backpack = backpack,
@@ -1180,6 +1185,7 @@ namespace AdventurersGuild.Core
                 OffHand = Of(gear.OffHand),
                 Armour = armour,
                 Civil = civil,
+                StockingSides = gear.StockingSides,
             };
         }
 

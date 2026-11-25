@@ -11,6 +11,13 @@ namespace AdventurersGuild.Core
         AttackSpeed, // fractions that add up (+0.15 Celeridad, +0.25 Frenesí): factor = 1 + total
         MoveSpeed,   // fractions that add up (+0.15 Celeridad): factor = 1 + total
         ReloadSpeed, // fractions that add up: a bow's or crossbow's draw and a magazine's reload; factor = 1 + total
+        PhysicalDamage,  // fractions that add up (+0.15 Fortaleza): × every physical blow, factor = 1 + total
+        MagicalDamage,   // fractions that add up (+0.15 Fortaleza): × every magical blow and spell
+        CritChance,      // fractions added to StatRules.CritChance (still capped at StatTuning.CritCap)
+        CritMultiplier,  // added to the critical multiplier after Dexterity or Intelligence and Pulso Frío
+        HealingDone,     // fractions that add up: × the heals the character casts
+        HealingReceived, // fractions that add up: × the heals the character receives, floor DamageTakenTuning.Floor
+        DamageTaken,     // fractions that add up (−0.20 Guardia): × every blow received after armour and block, floor DamageTakenTuning.Floor
     }
 
     // Standard source identifiers for StatSheet modifiers.
@@ -18,11 +25,12 @@ namespace AdventurersGuild.Core
     {
         public const string ArmourSource = "armour";
         public const string Fortify = "fortify";
-        public const string Haste = "haste", Flurry = "flurry";
+        public const string Haste = "haste", Flurry = "flurry", Might = "might", Guard = "guard";
     }
 
-    // "Damage taken" buffs and passives (Guardia, Piel Curtida, Espalda con Espalda) multiply directly, after armour and block;
-    // together they never take a blow below this share, so stacking them never makes anyone untouchable (section 4.6).
+    // "Damage taken" buffs and passives (Guardia, Piel Curtida, Espalda con Espalda) add their reductions (decision D1,
+    // docs/borradores/estadisticas_ocultas.md) and multiply the blow after armour and block; together they never take a blow
+    // below this share, so stacking them never makes anyone untouchable. Healing received has the same floor.
     public static class DamageTakenTuning
     {
         public const float Floor = 0.25f;
@@ -88,14 +96,21 @@ namespace AdventurersGuild.Core
             }
         }
 
-        // Sum of every flat amount for the stat, base 0, never below 0.
+        // Sum of every amount for the stat, base 0. Defence is points and never goes below 0; the other stats are fractions
+        // that may (a debuff), and their factors below keep them in range.
         public float Total(HiddenStat stat)
         {
             float sum = 0f;
             for (int i = 0; i < modifiers.Count; i++)
                 if (modifiers[i].Stat == stat) sum += modifiers[i].Amount;
-            return sum > 0f ? sum : 0f;
+            bool points = stat is HiddenStat.PhysicalDefence or HiddenStat.MagicalDefence;
+            return points && sum < 0f ? 0f : sum;
         }
+
+        // 1 + the stat's fractions; never below MinFactor so a stack of debuffs cannot stop or reverse a character.
+        // shortcut: one shared floor for every factor stat, give each its own if a design asks for it.
+        public const float MinFactor = 0.1f;
+        public float Factor(HiddenStat stat) => Math.Max(MinFactor, 1f + Total(stat));
 
         public float Reduction(bool magical) =>
             DefenceRules.Reduction(Total(magical ? HiddenStat.MagicalDefence : HiddenStat.PhysicalDefence));
@@ -119,38 +134,45 @@ namespace AdventurersGuild.Core
         }
 
         // Attack speed bonuses add up, then multiply the rest (Dexterity, passives, statuses) once.
-        public float AttackSpeedFactor => 1f + Total(HiddenStat.AttackSpeed);
+        public float AttackSpeedFactor => Factor(HiddenStat.AttackSpeed);
         // Same for movement: bonuses add up, then multiply the rest (sprint, sneak, statuses, passives, water) once.
-        public float MoveSpeedFactor => 1f + Total(HiddenStat.MoveSpeed);
-        public float ReloadSpeedFactor => 1f + Total(HiddenStat.ReloadSpeed);
+        public float MoveSpeedFactor => Factor(HiddenStat.MoveSpeed);
+        public float ReloadSpeedFactor => Factor(HiddenStat.ReloadSpeed);
+        public float DamageFactor(bool magical) => Factor(magical ? HiddenStat.MagicalDamage : HiddenStat.PhysicalDamage);
+        public float HealingDoneFactor => Factor(HiddenStat.HealingDone);
+        public float HealingReceivedFactor => DamageTakenTuning.Clamp(1f + Total(HiddenStat.HealingReceived));
+        // extra: the conditional reductions of the moment (Piel Curtida, Espalda con Espalda) as fractions, added to the sheet's.
+        public float DamageTakenFactor(float extra = 0f) => DamageTakenTuning.Clamp(1f + Total(HiddenStat.DamageTaken) + extra);
 
-        // BuffSet owns buff timers (enemies, passives and skills all write there); this copies the speed shares of the ones
-        // active into the sheet and drops the ones gone, so no path that grants Celeridad or Frenesí can skip the sheet.
+        // BuffSet owns buff timers (enemies, passives and skills all write there); this copies the shares of the ones active into
+        // the sheet and drops the ones gone, so no path that grants a buff (a skill, a passive, an ally) can skip the sheet.
         public void SyncBuffs(BuffSet buffs)
         {
-            foreach (var (b, source) in SpeedBuffs)
+            foreach (var share in BuffShares)
             {
-                if (buffs.Has(b)) MirrorBuff(b, buffs.Remaining(b));
-                else RemoveSource(source);
+                if (buffs.Has(share.Buff)) Add(share.Stat, share.Amount, share.Source, buffs.Remaining(share.Buff));
+                else RemoveSource(share.Source);
             }
         }
-        static readonly (Buff, string)[] SpeedBuffs = { (Buff.Haste, StatSources.Haste), (Buff.Flurry, StatSources.Flurry) };
 
-        // Mirrors a timed buff's speed shares into the sheet; other buffs add nothing here.
-        // Celeridad: attack, move and reload; Frenesí: attack and reload (both already sped the draw before the sheet).
+        // What each timed buff gives in the sheet; the numbers stay in SkillTuning.
+        static readonly (Buff Buff, string Source, HiddenStat Stat, float Amount)[] BuffShares =
+        {
+            (Buff.Haste, StatSources.Haste, HiddenStat.AttackSpeed, SkillTuning.HasteSpeed - 1f),
+            (Buff.Haste, StatSources.Haste, HiddenStat.MoveSpeed, SkillTuning.HasteSpeed - 1f),
+            (Buff.Haste, StatSources.Haste, HiddenStat.ReloadSpeed, SkillTuning.HasteSpeed - 1f),
+            (Buff.Flurry, StatSources.Flurry, HiddenStat.AttackSpeed, SkillTuning.FlurryAttackSpeed - 1f),
+            (Buff.Flurry, StatSources.Flurry, HiddenStat.ReloadSpeed, SkillTuning.FlurryAttackSpeed - 1f),
+            (Buff.Might, StatSources.Might, HiddenStat.PhysicalDamage, SkillTuning.MightDamage - 1f),
+            (Buff.Might, StatSources.Might, HiddenStat.MagicalDamage, SkillTuning.MightDamage - 1f),
+            (Buff.Guard, StatSources.Guard, HiddenStat.DamageTaken, SkillTuning.GuardTaken - 1f),
+        };
+
+        // Mirrors one timed buff's shares into the sheet for that many seconds.
         public void MirrorBuff(Buff b, float seconds)
         {
-            if (b == Buff.Haste)
-            {
-                Add(HiddenStat.AttackSpeed, SkillTuning.HasteSpeed - 1f, StatSources.Haste, seconds);
-                Add(HiddenStat.MoveSpeed, SkillTuning.HasteSpeed - 1f, StatSources.Haste, seconds);
-                Add(HiddenStat.ReloadSpeed, SkillTuning.HasteSpeed - 1f, StatSources.Haste, seconds);
-            }
-            else if (b == Buff.Flurry)
-            {
-                Add(HiddenStat.AttackSpeed, SkillTuning.FlurryAttackSpeed - 1f, StatSources.Flurry, seconds);
-                Add(HiddenStat.ReloadSpeed, SkillTuning.FlurryAttackSpeed - 1f, StatSources.Flurry, seconds);
-            }
+            foreach (var share in BuffShares)
+                if (share.Buff == b) Add(share.Stat, share.Amount, share.Source, seconds);
         }
 
         // Seconds left on that stat's modifier from the source; 0 if there is none.

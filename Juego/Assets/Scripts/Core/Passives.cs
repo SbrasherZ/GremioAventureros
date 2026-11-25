@@ -274,9 +274,10 @@ namespace AdventurersGuild.Core
         // Ritmo de Batalla: a basic swing that landed takes seconds off every skill cooldown.
         public void BasicLanded(SkillBar bar) { if (V(PassiveId.BattleRhythm) > 0) bar.Shorten(V(PassiveId.BattleRhythm)); }
 
-        // Piel Curtida (while attacking) and Espalda con Espalda (an ally within BackToBackRange): × damage taken.
+        // Piel Curtida (while attacking) and Espalda con Espalda (an ally within BackToBackRange): × damage taken. Their reductions
+        // add up, like every "damage taken" source (decision D1, docs/borradores/estadisticas_ocultas.md); the floor is DamageTakenTuning's.
         public float DamageTakenFactor(bool attacking, float allyDistance) =>
-            (attacking ? 1 - V(PassiveId.TannedHide) : 1) * (allyDistance <= PassiveTuning.BackToBackRange ? 1 - V(PassiveId.BackToBack) : 1);
+            1 - (attacking ? V(PassiveId.TannedHide) : 0) - (allyDistance <= PassiveTuning.BackToBackRange ? V(PassiveId.BackToBack) : 0);
 
         // Segundo Aliento: after a blow, at or below the threshold and off cooldown: the life to heal (0 = nothing); the vigor is SecondWindVigor.
         public float SecondWind(float health, float maxHealth, double now)
