@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using AdventurersGuild.Core;
 using UnityEngine;
 
 // Equips the modular heavy plate armour FBX kit onto a VRoid HumanBody (the _m kit on men, the _f kit on women), binding all
@@ -70,6 +71,11 @@ public sealed class HeavyArmour : MonoBehaviour
     {
         "peto_placas", "hombreras", "coderas", "brazales", "pantalon", "rodilleras", "grebas", HelmetPiece,
     };
+    // Pieces with a rigid plate over the bust: the bust spring stays off under them. A piece with cloth or leather there
+    // (even a heavy one) is not listed and leaves it on.
+    static readonly string[] RigidBustPieces = { BustBar.ClosedPlate };
+    // The half cup holds the bust from below: no up-and-down bounce, only a small quick wobble (BodyJiggle held zone).
+    static readonly string[] HeldBustPieces = { BustBar.HalfCup };
     static readonly string[] MaleClothPieces = { "faja", "faldon" };
     static readonly string[] FemaleClothPieces = { "falda_tela", "falda_larga" };
 
@@ -81,9 +87,14 @@ public sealed class HeavyArmour : MonoBehaviour
         female ? (Lower)new System.Random(seed ^ LowerSeedSalt).Next(3) : Lower.Plate;
 
     static string[] LowerPieces(Lower lower) =>
-        lower == Lower.ShortSkirt ? new[] { "falda_tela", "medias" }
+        lower == Lower.ShortSkirt ? new[] { "falda_tela" }
         : lower == Lower.LongSkirt ? new[] { "falda_larga" }
         : new[] { "faldar" };
+    public const float ShortSkirtStockingTop = 0.725f; // bind-pose height above floor of the short skirt's stockings (m, medias_f top)
+    const float StockingColorR = 0.075f; // charcoal sRGB red of the old medias_f stockings (armadura_brazos.py CLOTH['tela'])
+    const float StockingColorG = 0.075f; // charcoal sRGB green of the old medias_f stockings (armadura_brazos.py CLOTH['tela'])
+    const float StockingColorB = 0.085f; // charcoal sRGB blue of the old medias_f stockings (armadura_brazos.py CLOTH['tela'])
+    static readonly Color ShortSkirtStockingColor = new Color(StockingColorR, StockingColorG, StockingColorB, 1f); // charcoal tint for short-skirt painted stockings
     const string HelmetPiece = "casco";
     const float SkullCentreAlongNeck = 1f; // the skull centre sits one neck length above the Head joint (within 7 mm of the helmet's design centre)
     const float FemaleSkullCentreRaise = 0.021f; // book 13: measured centre z 1.575 against the rule's 1.554 (taller head above the eyes)
@@ -97,8 +108,9 @@ public sealed class HeavyArmour : MonoBehaviour
     const int RimTopDeg = 80, RimBottomDeg = -85; // scanned from the crown down in 1 deg steps: the first miss is the rim, not a bevor under it
     const int RimBisect = 8; // halvings of the last 1 deg step
     // Hair resting on the plates: spheres laid just inside the outer surface of these pieces, for HairSpring to collide with.
-    static readonly string[] HairPlatePieces = { HairSettlePiece, "hombreras" };
-    const string HairSettlePiece = "peto_placas"; // the hair settles on the torso alone (see LayHairOnPlates)
+    // The hair settles on the torso piece alone (see LayHairOnPlates): any of the women's three, by bust size.
+    static readonly string[] HairSettlePieces = { BustBar.ClosedPlate, BustBar.HalfCup, BustBar.Corset };
+    static readonly string[] HairPlatePieces = Concat(HairSettlePieces, new[] { "hombreras" });
     const float HairPlateRadius = 0.05f; // sphere radius (m); centred this far inside the surface
     const float HairPlateGap = 0.015f; // hair joints rest this far off the plate (m); the per-lock hitRadius (up to 3 cm) is not added
     const float HairPlateTop = 0.03f; // first row this far above the Neck joint (m): the gorget's top
@@ -131,12 +143,7 @@ public sealed class HeavyArmour : MonoBehaviour
     readonly List<Material> ownedMaterials = new List<Material>(); // tinted copies, freed with the armour
     Mesh tuckedHair; // the body's hair mesh squashed under the helmet, freed with the armour
     readonly List<(SkinnedMeshRenderer smr, int key, int side, bool knee)> sitKeys = new List<(SkinnedMeshRenderer, int, int, bool)>();
-    // Per side (0 Left, 1 Right): the thigh at rest (UpperLeg head to LowerLeg head) in Hips space, from the body's bind poses.
-    readonly Vector3[] thighRest = new Vector3[2];
-    Vector3 hipsAxis; // Hips' left-right axis (Hips space): the flexion turns about it
-    float flexSign = 1f; // makes forward (toward the toes) positive
-    readonly Transform[] upperLegs = new Transform[2], lowerLegs = new Transform[2], feet = new Transform[2];
-    Transform hipsBone;
+    LegAngles legAngles;
 
     public IReadOnlyList<SkinnedMeshRenderer> Renderers => renderers;
 
@@ -164,7 +171,9 @@ public sealed class HeavyArmour : MonoBehaviour
 
         bool female = body.Female;
         string suffix = female ? FemaleSuffix : MaleSuffix;
-        var pieces = female ? Concat(FemalePieceNames, LowerPieces(LowerFor(seed, true))) : PieceNames;
+        Lower lower = LowerFor(seed, female);
+        var pieces = female ? Concat(FemalePieceNames, LowerPieces(lower)) : PieceNames;
+        if (female) pieces = Array.ConvertAll(pieces, p => p == BustBar.ClosedPlate ? BustBar.TorsoPiece(body.BustBarValue, body.Bound) : p);
         var clothPieces = female ? FemaleClothPieces : MaleClothPieces;
         // Women: the skirt's leg and arm capsules are measured on the worn pieces once they are all on (below).
         var capsules = female ? Array.Empty<CapsuleCollider>() : BuildThighColliders();
@@ -175,6 +184,7 @@ public sealed class HeavyArmour : MonoBehaviour
             : BuildHipColliderPair(FaldarTopOffsetY, FaldarTopRadius, FaldarBottomOffsetY, FaldarBottomRadius);
         SkinnedMeshRenderer helmet = null;
         var plates = new List<(SkinnedMeshRenderer smr, bool settle)>();
+        bool rigidBust = false, heldBust = false;
 
         for (int i = 0; i < pieces.Length; i++)
         {
@@ -188,6 +198,8 @@ public sealed class HeavyArmour : MonoBehaviour
                 continue;
             }
 
+            if (Array.IndexOf(RigidBustPieces, piece) >= 0) rigidBust = true;
+            if (Array.IndexOf(HeldBustPieces, piece) >= 0) heldBust = true;
             var instance = Instantiate(prefab, body.transform);
             instance.name = piece + suffix;
             instance.transform.localPosition = Vector3.zero;
@@ -215,7 +227,7 @@ public sealed class HeavyArmour : MonoBehaviour
                 ApplyClothTint(smr, mainTint, trimTint, female && isClothPiece && paletteIndex == BoneWhite);
                 renderers.Add(smr);
                 if (piece == HelmetPiece) helmet = smr;
-                if (Array.IndexOf(HairPlatePieces, piece) >= 0) plates.Add((smr, piece == HairSettlePiece));
+                if (Array.IndexOf(HairPlatePieces, piece) >= 0) plates.Add((smr, Array.IndexOf(HairSettlePieces, piece) >= 0));
 
                 if (isClothPiece)
                 {
@@ -227,6 +239,12 @@ public sealed class HeavyArmour : MonoBehaviour
             DestroyNow(instance);
         }
 
+        if (body.Jiggle != null)
+        {
+            body.Jiggle.SetZoneEnabled(JiggleZone.Bust, !rigidBust && !body.Bound);
+            body.Jiggle.SetZoneHeld(JiggleZone.Bust, heldBust);
+        }
+
         if (female && cloths.Count > 0)
         {
             var baked = BakeWorn();
@@ -235,6 +253,10 @@ public sealed class HeavyArmour : MonoBehaviour
         }
         if (helmet != null) TuckHair(helmet);
         LayHairOnPlates(plates);
+        bool wearStockings = female && lower == Lower.ShortSkirt && (PieceFilter == null || PieceFilter("medias"));
+        body.SetStocking(wearStockings
+            ? new StockingLook { Color = ShortSkirtStockingColor, Top = ShortSkirtStockingTop, Sheer = HumanBody.StockingSheerBase }
+            : StockingLook.None);
         SyncShapes();
         SetupSitKeys();
         ResetCloth();
@@ -255,42 +277,13 @@ public sealed class HeavyArmour : MonoBehaviour
                 }
         }
         if (sitKeys.Count == 0) return;
-        var skin = body.SkinRenderer;
-        hipsBone = body.Bone("Hips");
-        if (skin == null || hipsBone == null || !TryBind(skin, "Hips", out var toHips))
-        {
+        legAngles = LegAngles.Create(body);
+        if (!legAngles.Valid)
             sitKeys.Clear();
-            return;
-        }
-        bool ok = true;
-        Vector3 Rest(string bone)
-        {
-            if (!TryBind(skin, bone, out var bind)) { ok = false; return Vector3.zero; }
-            return toHips.MultiplyPoint3x4(bind.inverse.MultiplyPoint3x4(Vector3.zero));
-        }
-        for (int side = 0; side < 2; side++)
-        {
-            string s = Sides[side];
-            thighRest[side] = Rest(s + "LowerLeg") - Rest(s + "UpperLeg");
-            upperLegs[side] = body.Bone(s + "UpperLeg");
-            lowerLegs[side] = body.Bone(s + "LowerLeg");
-            feet[side] = body.Bone(s + "Foot");
-            ok &= upperLegs[side] != null && lowerLegs[side] != null && feet[side] != null;
-        }
-        hipsAxis = (Rest("LeftUpperLeg") - Rest("RightUpperLeg")).normalized;
-        if (!ok) { sitKeys.Clear(); return; }
-        Vector3 forward = Rest("LeftToes") - Rest("LeftFoot"); // the toes point forward
-        if (!ok) forward = hipsBone.InverseTransformDirection(body.transform.forward); // no toe bone: the body's facing
-        flexSign = Vector3.Dot(Vector3.Cross(Vector3.ProjectOnPlane(thighRest[0], hipsAxis), forward), hipsAxis) >= 0f ? 1f : -1f;
     }
 
     // Forward flexion (deg) of a thigh (0 Left, 1 Right) in Hips space about its left-right axis: 0 at rest, 90 seated.
-    public float ThighFlex(int side)
-    {
-        if (hipsBone == null || upperLegs[side] == null) return 0f;
-        Vector3 now = hipsBone.InverseTransformVector(lowerLegs[side].position - upperLegs[side].position);
-        return flexSign * Vector3.SignedAngle(Vector3.ProjectOnPlane(thighRest[side], hipsAxis), Vector3.ProjectOnPlane(now, hipsAxis), hipsAxis);
-    }
+    public float ThighFlex(int side) => legAngles != null ? legAngles.ThighFlex(side) : 0f;
 
     // Sit_L / Sit_R from the pose now: clamp01((flex - SitFlexStart) / (SitFlexFull - SitFlexStart)); backwards counts 0.
     public void DriveSitKeys()
@@ -306,12 +299,7 @@ public sealed class HeavyArmour : MonoBehaviour
     }
 
     // Knee flexion (deg) of a leg (0 Left, 1 Right): the angle between thigh and shin, 0 straight.
-    public float KneeFlex(int side)
-    {
-        if (upperLegs[side] == null || feet[side] == null) return 0f;
-        Vector3 knee = lowerLegs[side].position;
-        return Vector3.Angle(knee - upperLegs[side].position, feet[side].position - knee);
-    }
+    public float KneeFlex(int side) => legAngles != null ? legAngles.KneeFlex(side) : 0f;
 
     void LateUpdate() => DriveSitKeys(); // after the figure (or anything else) posed the bones this frame
 
@@ -575,6 +563,15 @@ public sealed class HeavyArmour : MonoBehaviour
             if (ownedMaterials[i] != null) Destroy(ownedMaterials[i]);
         ownedMaterials.Clear();
         if (tuckedHair != null) Destroy(tuckedHair);
+        if (body != null)
+        {
+            body.SetStocking(StockingLook.None);
+            if (body.Jiggle != null)
+            {
+                body.Jiggle.SetZoneEnabled(JiggleZone.Bust, !body.Bound);
+                body.Jiggle.SetZoneHeld(JiggleZone.Bust, false);
+            }
+        }
     }
 
     Cloth SetupCloth(SkinnedMeshRenderer smr, CapsuleCollider[] capsules, ClothSphereColliderPair[] spheres, bool skirt)
@@ -815,6 +812,7 @@ public sealed class HeavyArmour : MonoBehaviour
                     smr.SetBlendShapeWeight(i, w);
             }
         }
+        body.UpdateStockingDent();
     }
 
     public void SetVisible(bool on)

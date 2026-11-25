@@ -86,7 +86,7 @@ KEYS_BODY = {
                     "calves": 0.15, "neck": 0.15},
 }
 KEYS_SEX = {
-    "f": {"Bust_Small": {"bust": -0.30}, "Bust_Big": {"bust": 0.40}},
+    "f": {"Bust_Small": {"bust": -0.30}, "Bust_Big": {"bust_big": 1.0}, "Bust_Lift": {"bust_lift": 1.0}},
     "m": {"Chest_Big": {"pecs": 0.30}},
 }
 EXTRA_SEX = {   # added to the shared keys per sex
@@ -102,6 +102,88 @@ KEYS_FACE = {
     "Face_Round": {"cheeks": 0.14, "chin": -0.35},
 }
 CHIN = 0.010                # m of chin drop at value 1 (1.70 m body)
+
+# Bust_Big (2026-11-23, docs/investigacion/busto_proporciones.md §4 and §6): not a scale about the bust centre but a
+# new mass. Each bust vertex goes, along its direction from a point behind the nipple, onto an ellipsoid set in front
+# of the chest (bigger than its base, so it overhangs the fold and passes the torso at the sides); the inner sides are
+# pressed flat against the midline (closed cleavage, never crossing); the blend fades to zero on the base edge (fold,
+# sternum, armpit, collarbone side), which stays put. Metres at 1.70 m, scaled with the height.
+BUST = dict(
+    inner=0.008,             # base edge this far from the midline
+    out=0.085, up=0.100, low=0.050,   # base radii from the nipple: toward the armpit, the collarbone, the fold
+    edge_in=0.15, edge_out=0.5, edge_up=0.6, edge_low=0.3,   # share of the base radius over which the new shape
+                             # blends into the chest, by direction: short inside (the inner side reaches the midline:
+                             # the cleavage closes), long elsewhere: above and toward the armpit it grows out of the
+                             # chest (not a ball stuck on it); short at the fold: a round underside into a crease
+    back=0.020,              # the directions are taken from this far behind the nipple (less: rounder front, more
+                             # stretched nipple)
+    back_squash=0.25,        # share kept of a backward direction (side of the torso): no crumpled skin behind
+    rx=0.082, ry=0.115, rz_up=0.085, rz_low=0.090,   # ellipsoid radii: sideways, forward, up, down (fuller below)
+    ahead=0.0,               # its centre this far in front of the sternum surface (at 2 cm the underside was a flat
+                             # shelf back to the fold; level with it, the back of the mass rests on the torso)
+    shift=0.006,             # and this far out from the nipple's line
+    sag=0.020,               # and this far below the nipple (gravity: the nipple drops, the mass rests on the fold)
+    tilt=8.0, droop=8.0,     # degrees the axis turns outward and down (big busts point a little out and down)
+    lean=0.35,               # the upper half sheared back to the chest (m back per m up): a slope, not a shelf
+                             # (0.7 sank the top inside the small rest bust: its skin stayed on top, the big one
+                             # bulged out under it like clay stuck on, with a folded seam)
+    fillet=0.008,            # m of the soft edge where the grown shape lies down on the old skin
+    rest_gap=0.002,          # where it meets the torso skin round it, it rests this far in front of it
+    side_fade=0.08,          # m over which the growth fades toward the back, on the side of the torso (3 cm left a
+                             # groove there once the mesh was dense enough to show it)
+    relax=40,
+    seam=20,                 # smoothing rounds of the finished shape along the seam with the chest                # smoothing passes of the displacement toward the armpit
+    midline=0.0015, press=0.004,   # inner sides pressed against x = midline, softly over `press`
+)
+BUST_DENSE = 1.25           # region densified before the keys (densify_bust), in base radii
+BUST_DENSE_LOW = 2.6        # and its lower radius times this: the bigger maximum hangs past the v9's region, and its
+                            # underside was made of the torso's coarse faces (flat facets, folds at the fold)
+BUST_CUTS = 2               # cuts per edge there: each face becomes (cuts + 1)^2
+BUST_PHONG = 0.0            # Phong tessellation shape factor of the new vertices (0 flat, 1 full)
+BUST_TAUBIN = 10            # Taubin smoothing rounds over the cut region (each: +0.5 then -0.53)
+# Bust_Big by solids ("method 2", 2026-11-23; masculino_musculo.py does the man's torso this way): per side one drop
+# (an ellipsoid fuller below) is a signed distance field smooth-unioned with the chest (wide above and toward the
+# armpit: it grows out of the chest, no clay stuck on; hard at the fold: a crease) and cut at the midline (closed
+# cleavage, never crossing). Each skin vertex marches out until it leaves the union, along its normal bent toward the
+# radial direction from behind the drop (the plain normal of the torso under the fold missed the underside).
+BUST_METHOD = "solids"      # "solids" or "ellipsoid" (BUST above), to compare
+SOLID = dict(
+    # v9 (2026-11-24): fitted side by side to the author's reference sculpt (a round globe, not a stretched drop)
+    shift=-0.004, ahead=-0.001, sag=0.024,   # drop centre from the nipple: out, ahead of the sternum's front, down
+    rx=0.066, ry=0.096, rz_up=0.066, rz_low=0.066,   # radii: sideways, forward, up, down (at 100 %, 1.70 m)
+    tilt=11.0, droop=28.0,   # degrees the axis turns outward and down
+    k_up=0.045, k_out=0.045, k_front=0.040, k_in=0.010, k_low=0.012,   # smooth-union radius by direction
+    midline=0.0015, mid_k=0.003, mid_soft=0.012,   # cut at the midline; the union hardens within mid_soft of it
+    back=0.050, aim=0.040,   # the radial directions come from this far behind the drop centre and this far above it
+                             # (from level, the nipple rose to the drop's upper front instead of its tip)
+    radial=0.55,             # share of the radial direction in the march (0: plain normal)
+    nblur=12,                # rounds of normal blurring before the march
+    step=0.0004, reach=0.16, blur=3,
+    taubin=12, taubin_full=0.015,   # Taubin rounds on the finished shape, full strength where it moved this far
+)
+# Bust_Lift by solids: the drop a supporting garment makes (higher, rounder, gathered in, little sag) minus the plain
+# one, both at 100 %: Big 1 + Lift 1 is the lifted solid exactly. Unity should drive it as support x Bust_Big (at Big 0
+# it would push the small bust in).
+SOLID_LIFT = dict(sag=0.006, shift=0.002, droop=0.0, tilt=5.0, rz_up=0.080, rz_low=0.074, ry=0.122, aim=0.020,
+                  k_up=0.050)
+# The creator's "Busto" bar (2026-11-24, docs/borradores/busto_barra_relevo.md): an even growth from Bust_Small to
+# Bust_Max, the v9 drop 1.3 times bigger. Each in-between is a solid of its own (the drop lerped from one fitted to
+# the rest bust to the maximum's), not a share of the maximum: skin the drop does not reach stays put. Unity blends
+# the two neighbouring keys of the chain by projection (HumanBody.BustChain). Bust_Big (v9) stays for the garments.
+BUST_MAX_OVER = dict(size=1.3, mid_k=0.016, mid_soft=0.020, mid_exp=True)   # mid_*: a round cleavage edge at 100
+BUST_REST_DROP = dict(shift=-0.0075, ahead=-0.0401, sag=0.0015, rx=0.0546, ry=0.058, rz_up=0.0659, rz_low=0.042,
+                      tilt=25.0, droop=0.4623)   # fitted to the rest bust (least squares on what Bust_Small moves)
+BUST_STEPS = (("Bust_15", 0.15), ("Bust_35", 0.35), ("Bust_55", 0.55), ("Bust_75", 0.75))   # name, share rest->max
+BUST_STEP_RADIAL = 0.8      # the in-betweens march more radially: with 0.55 belly skin climbed onto the underside
+                            # and folded there (a line under each breast at 60)
+BUST_FOLD_DEG = 25          # fold_fix smooths the skin a key folds sharper than this (degrees) ...
+BUST_FOLD_ROUNDS = 60       # ... in at most this many rounds
+BUST_NORMAL_SOFT = 0.008    # m over which VRoid's custom normals fade out under the bust keys (auto_normals_under)
+BELLY_ROUNDS = 60           # Taubin rounds along the normal over the belly under the bust (belly_smooth) ...
+BELLY_MAX = 0.003           # ... moving no vertex more than this (m)
+# Bust_Lift (the garment's support, 0..1): lifts, gathers toward the middle and fills the top. Its own base, wider
+# below than Bust_Big's, so the lifted fold stretches the skin under it smoothly.
+LIFT = dict(up=0.030, gather=0.020, fill=0.012, p=1.5, out=0.090, top=0.12, low=0.085)
 
 
 # ------------------------------------------------------------------ input
@@ -533,6 +615,631 @@ def gauss(x, mu, sig):
     return np.exp(-0.5 * ((x - mu) / sig) ** 2)
 
 
+def twins(P):
+    """Group index of each vertex among those at the same spot: VRoid splits the body into parts whose seams are
+    pairs of coincident vertices; whatever moves one of a pair must move the other alike, or the seam opens."""
+    return np.unique(np.round(P / 1e-5).astype(np.int64), axis=0, return_inverse=True)[1].ravel()
+
+
+def same_at_seams(D, g):
+    """D averaged within each group of coincident vertices (see twins)."""
+    acc = np.zeros((g.max() + 1, D.shape[1]))
+    np.add.at(acc, g, D)
+    return (acc / np.bincount(g)[:, None])[g]
+
+
+def densify_bust(obj, arm, H):
+    """The VRoid bust has ~160 vertices a side, fine at rest but faceted once Bust_Big doubles its size: cut each
+    edge of the bust faces (base region a bit enlarged) into BUST_CUTS + 1 (weights, UVs and the face
+    keys are interpolated by bmesh). Before the creator keys, so every key is built on the dense mesh."""
+    k, B = H / 1.70, BUST
+    me = obj.data
+    P = np.array([v.co for v in me.vertices])
+    x, y, z = P.T
+    front = y < arm.data.bones["UpperChest"].head_local.y
+    gi = {obj.vertex_groups[n].index for n in ("LeftUpperArm", "RightUpperArm", "LeftShoulder", "RightShoulder")}
+    armw = np.array([sum(g.weight for g in v.groups if g.group in gi) for v in me.vertices])
+    front &= armw < 0.02          # not the armpit: its irregular faces crumpled once cut
+    inside = np.zeros(len(P), bool)
+    for s in (1, -1):
+        near = (s * x > 0.03 * k) & (s * x < 0.12 * k) & (z > 1.15 * k) & (z < 1.32 * k) & front
+        i = np.flatnonzero(near)[np.argmin(y[near])]
+        du, dv = s * x - s * x[i], z - z[i]
+        u = du / np.where(du > 0, B["out"] * k, s * x[i])
+        v = dv / np.where(dv > 0, B["up"] * k, B["low"] * k * BUST_DENSE_LOW)
+        inside |= (u * u + v * v < BUST_DENSE ** 2) & front
+    return densify_region(obj, inside, BUST_CUTS)
+
+
+def nipple_tips(P, H):
+    """Per side (sign, vertex index) of the nipple: the frontmost vertex of the bust at rest."""
+    k = H / 1.70
+    tips = []
+    for s in (1, -1):
+        near = (s * P[:, 0] > 0.03 * k) & (s * P[:, 0] < 0.12 * k) & (P[:, 2] > 1.15 * k) & (P[:, 2] < 1.32 * k)
+        tips.append((s, np.flatnonzero(near)[np.argmin(P[near, 1])]))
+    return tips
+
+
+def densify_nipple(obj, H):
+    """One more cut round around each nipple (NIPPLE["dense_r"] at rest): the big bust spreads the skin about 3 times,
+    and a nipple of fixed size needs vertices there at every size. After densify_bust, before the keys."""
+    P = np.array([v.co for v in obj.data.vertices])
+    inside = np.zeros(len(P), bool)
+    for s, i in nipple_tips(P, H):
+        inside |= (np.linalg.norm(P - P[i], axis=1) < NIPPLE["dense_r"]) & (s * P[:, 0] > 0)
+    # no smoothing: the bust pass already took VRoid's ripples, and smoothing inside a fixed rim left a crease line
+    return densify_region(obj, inside, NIPPLE["dense_cuts"], taubin=0, split_rim=True)
+
+
+def nipple_smooth_normals(me, P, N, H, rounds=8):
+    """The bust keys push each vertex partly along its normal; on the rim of densify_nipple the normals are uneven
+    (cut and uncut faces meet) and a crease line showed from bar ~35. Averaged with the neighbours there."""
+    E = np.array([e.vertices[:] for e in me.edges])
+    near = np.zeros(len(P), bool)
+    for s, i in nipple_tips(P, H):
+        near |= (np.linalg.norm(P - P[i], axis=1) < NIPPLE["dense_r"] * 1.4) & (s * P[:, 0] > 0)
+    deg = np.bincount(E.ravel(), minlength=len(P)).astype(float)[:, None]
+    N = N.copy()
+    for _ in range(rounds):
+        acc = np.zeros_like(N)
+        np.add.at(acc, E[:, 0], N[E[:, 1]])
+        np.add.at(acc, E[:, 1], N[E[:, 0]])
+        avg = (N + acc) / (1 + deg)
+        N[near] = avg[near] / np.linalg.norm(avg[near], axis=1, keepdims=True)
+    return N
+
+
+def densify_region(obj, inside, cuts, taubin=BUST_TAUBIN, split_rim=False):
+    """Cuts every edge of the faces whose vertices are all inside into cuts + 1 (weights, UVs and the face keys are
+    interpolated by bmesh), then smooths the region with its rim and UV seams fixed (taubin rounds)."""
+    me = obj.data
+    P = np.array([v.co for v in me.vertices])
+    # the smooth surface the shading showed: Phong tessellation over the original triangles and vertex normals
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    from mathutils.geometry import barycentric_transform
+    me.calc_loop_triangles()
+    tris = np.array([t.vertices[:] for t in me.loop_triangles])
+    N0 = np.array([v.normal for v in me.vertices])
+    bvh = BVHTree.FromPolygons(P.tolist(), tris.tolist())
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.verts.ensure_lookup_table()
+    faces = [f for f in bm.faces if all(inside[v.index] for v in f.verts)]
+    edges = list({e for f in faces for e in f.edges if not e.is_boundary})   # a cut seam edge has no twin vertex
+    n0 = len(bm.verts)
+    # flat cuts put the new vertices on the old flat triangles (faceted, wavy shading; smooth=1 left lumps): each
+    # goes from its flat spot onto the Phong surface, in the basis and in every shape key layer alike
+    bmesh.ops.subdivide_edges(bm, edges=edges, cuts=cuts, use_grid_fill=True, smooth=0.0)
+    if split_rim:   # the faces just outside got the cut points on their edges: as n-gons they shaded a crease line
+        bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4], quad_method="BEAUTY",
+                              ngon_method="BEAUTY")
+    bm.verts.ensure_lookup_table()
+    shapes = list(bm.verts.layers.shape.values())
+    for vt in bm.verts[n0:]:
+        loc, _, ti, _ = bvh.find_nearest(vt.co)
+        c3 = tris[ti]
+        wts = barycentric_transform(loc, *(Vector(P[j]) for j in c3), Vector((1, 0, 0)), Vector((0, 1, 0)),
+                                    Vector((0, 0, 1)))
+        q = np.array(loc)
+        ph = sum(wi * (q - ((q - P[j]) @ N0[j]) * N0[j]) for wi, j in zip(wts, c3))
+        off = Vector(BUST_PHONG * (ph - q))
+        vt.co += off
+        for L in shapes:
+            vt[L] += off
+    # VRoid's bust has small ripples its custom normals hid; the cuts drop those normals, so the ripples showed
+    # (and grew into wrinkles under Bust_Big): Taubin smoothing (no shrinking) over the cut region, its rim fixed
+    vs = [vt for vt in bm.verts if vt.index >= n0 or inside[vt.index]]
+    idx = {vt.index: j for j, vt in enumerate(vs)}
+    g = twins(np.array([vt.co[:] for vt in bm.verts]))
+    seam = np.bincount(g)[g] > 1
+    # the rim and the seams stay put (a seam vertex moved apart from its twin opened a crack)
+    rim = np.array([seam[vt.index] or any(o.index not in idx for e in vt.link_edges for o in e.verts) for vt in vs])
+    nb = [[idx[o.index] for e in vt.link_edges for o in e.verts if o is not vt and o.index in idx] for vt in vs]
+    X = np.array([vt.co[:] for vt in vs])
+    X0 = X.copy()
+    for it in range(2 * taubin):
+        lap = np.array([X[n].mean(0) if n else X[j] for j, n in enumerate(nb)]) - X
+        X += (0.5 if it % 2 == 0 else -0.53) * lap * ~rim[:, None]
+    for vt, d in zip(vs, X - X0):
+        dv = Vector(d)
+        vt.co += dv
+        for L in shapes:
+            vt[L] += dv
+    n1 = len(bm.verts)
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    return dict(faces=len(faces), verts_added=n1 - n0)
+
+
+def bust_fields(me, P, w, bones, H):
+    """Bust_Big and Bust_Lift displacements at value 1 (see BUST, LIFT). Both fade to zero on the base edge, so
+    the fold, the sternum and the collarbone stay put; they are summed linearly by the shape keys."""
+    k, B, L = H / 1.70, BUST, LIFT
+    x, y, z = P.T
+    N = np.array([v.normal for v in me.vertices])
+    front = smooth((bones["UpperChest"].head_local.y - y) / (B["side_fade"] * k))
+    keep = front * (1 - np.clip(w("LeftUpperArm", "RightUpperArm"), 0, 1))
+    big, lift = np.zeros_like(P), np.zeros_like(P)
+    soft = np.zeros(len(P))
+    seam = np.zeros(len(P))
+    # the front skin of the torso round the busts, by (x, z): forward-facing vertices outside both bases
+    from mathutils.kdtree import KDTree
+    base = np.zeros(len(P), bool)
+    for s in (1, -1):
+        near = (s * x > 0.03 * k) & (s * x < 0.12 * k) & (z > 1.15 * k) & (z < 1.32 * k) & (front > 0.5)
+        i = np.flatnonzero(near)[np.argmin(y[near])]
+        du, dv = s * x - s * x[i], z - z[i]
+        u = du / np.where(du > 0, B["out"] * k, s * x[i] - B["inner"] * k)
+        v = dv / np.where(dv > 0, B["up"] * k, B["low"] * k)
+        base |= u * u + v * v < 1
+    tor = np.flatnonzero(~base & (N[:, 1] < -0.3) & (front > 0.5))
+    torso_kd = KDTree(len(tor))
+    for j, t in enumerate(tor):
+        torso_kd.insert((x[t], 0.0, z[t]), j)
+    torso_kd.balance()
+    torso_y = y[tor]
+    for s in (1, -1):
+        near = (s * x > 0.03 * k) & (s * x < 0.12 * k) & (z > 1.15 * k) & (z < 1.32 * k) & (front > 0.5)
+        i = np.flatnonzero(near)[np.argmin(y[near])]       # nipple: frontmost point of the bust (faces -Y)
+        du, dv = s * x - s * x[i], z - z[i]
+        u = du / np.where(du > 0, B["out"] * k, s * x[i] - B["inner"] * k)
+        v = dv / np.where(dv > 0, B["up"] * k, B["low"] * k)
+        r = np.sqrt(u * u + v * v)
+        cu, cv = (u / np.maximum(r, 1e-6)) ** 2, (v / np.maximum(r, 1e-6)) ** 2    # direction shares, sum 1
+        edge = cu * np.where(u < 0, B["edge_in"], B["edge_out"]) + cv * np.where(v > 0, B["edge_up"], B["edge_low"])
+        f = smooth((1 - r) / np.maximum(edge, B["edge_in"])) * keep        # at the nipple both shares are 0
+        mid = (np.abs(x) < 0.01 * k) & (np.abs(z - z[i]) < 0.015 * k) & (y < y[i] + 0.1 * k)
+        c0 = P[i] + np.array([0, B["back"] * k, 0])
+        c1 = np.array([x[i] + s * B["shift"] * k, y[mid].min() - B["ahead"] * k, z[i] - B["sag"] * k])
+        t = math.radians(B["tilt"])
+        dr = math.radians(B["droop"])
+        fwd = np.array([s * math.sin(t), -math.cos(t), 0])
+        lat = np.array([s * math.cos(t), math.sin(t), 0])
+        fwd, upv = fwd * math.cos(dr) - np.array([0, 0, math.sin(dr)]), np.array([0, 0, math.cos(dr)]) + fwd * math.sin(dr)
+        d = P - c0
+        d /= np.linalg.norm(d, axis=1)[:, None]
+        a, b, c = d @ fwd, d @ lat, d @ upv
+        a = np.where(a < 0, B["back_squash"] * a, a)   # skin behind (side of the torso) stays at the side, not behind
+        n_ = np.sqrt(a * a + b * b + c * c)              # back on the ellipsoid: unnormalised, the side fell inside
+        a, b, c = a / n_, b / n_, c / n_                 # its outline and left a groove behind the bust
+        T = (c1 + (a * B["ry"] * k)[:, None] * fwd + (b * B["rx"] * k)[:, None] * lat
+             + (c * np.where(c > 0, B["rz_up"], B["rz_low"]) * k)[:, None] * upv)
+        T[:, 1] += B["lean"] * np.clip(T[:, 2] - c1[2], 0, None)
+        # it only grows: no point goes under its own skin (the sheared top and the side sank in behind the bust),
+        # through a soft max (a hard one left a sharp edge where the top met the chest: clay stuck on)
+        dn = np.einsum("ij,ij->i", T - P, N)
+        fw = B["fillet"] * k
+        T += (fw * np.logaddexp(0, dn / fw) - dn)[:, None] * N
+        m, w_ = B["midline"] * k, B["press"] * k
+        T[:, 0] = s * (m + w_ * np.logaddexp(0, (s * T[:, 0] - m) / w_))      # soft max(s x, midline)
+        # where the mass meets the torso below and beside it, it rests on the skin instead of going through it
+        for j in np.flatnonzero(f > 0):
+            _, ti, _ = torso_kd.find((T[j, 0], 0.0, T[j, 2]))
+            T[j, 1] = min(T[j, 1], torso_y[ti] - B["rest_gap"] * k)
+        big += f[:, None] * (T - P)
+        soft = np.maximum(soft, cu * (u > 0) * (r < 1.6) * keep)   # toward the armpit only: above, it made a shelf
+        # the seam where the mass meets the chest, but not the fold below nor the cleavage where the two touch
+        seam = np.maximum(seam, 4 * f * (1 - f) * (1 - cv * (v < 0)) * (1 - cu * (u < 0) * (v < 0.3)))
+        ul = du / np.where(du > 0, L["out"] * k, s * x[i] - B["inner"] * k)
+        vl = dv / np.where(dv > 0, L["top"] * k, L["low"] * k)
+        ql = np.clip(1 - ul * ul - vl * vl, 0, None) * keep
+        Dl = np.zeros_like(P)
+        Dl[:, 0] = -s * L["gather"] * k * smooth((ul + 1) / 2) * smooth((s * x - 0.02 * k) / (0.04 * k))
+        Dl[:, 1] = -L["fill"] * k * smooth(vl / 0.6 + 0.5)
+        Dl[:, 2] = L["up"] * k
+        lift += (ql ** L["p"])[:, None] * Dl
+    # relax the displacement over the surface where the bust meets the chest toward the armpit (a valley was left
+    # there); elsewhere soft = 0
+    E = np.array([e.vertices[:] for e in me.edges])
+    cnt = np.bincount(E.ravel(), minlength=len(P))[:, None].astype(float)
+    for _ in range(B["relax"]):
+        acc = np.zeros_like(big)
+        np.add.at(acc, E[:, 0], big[E[:, 1]])
+        np.add.at(acc, E[:, 1], big[E[:, 0]])
+        big += 0.5 * soft[:, None] * (acc / np.maximum(cnt, 1) - big)
+    # a sculptor's smooth brush along the seam of the finished shape (Taubin: no shrinking): the mass grows out of
+    # the chest instead of looking stuck on it
+    for _ in range(3):                       # widen the band a little over the surface
+        acc = np.zeros(len(P))
+        np.add.at(acc, E[:, 0], seam[E[:, 1]])
+        np.add.at(acc, E[:, 1], seam[E[:, 0]])
+        seam = np.maximum(seam, acc / np.maximum(cnt[:, 0], 1))
+    Q = P + big
+    for it in range(2 * B["seam"]):
+        acc = np.zeros_like(Q)
+        np.add.at(acc, E[:, 0], Q[E[:, 1]])
+        np.add.at(acc, E[:, 1], Q[E[:, 0]])
+        Q += (0.5 if it % 2 == 0 else -0.53) * np.clip(seam, 0, 1)[:, None] * (acc / np.maximum(cnt, 1) - Q)
+    g = twins(P)
+    if BUST_METHOD == "solids":
+        big = bust_big_solids(me, P, N, keep, H)
+        lift = bust_big_solids(me, P, N, keep, H, SOLID_LIFT) - big
+    else:
+        big = Q - P
+    return same_at_seams(big, g), same_at_seams(lift, g)
+
+
+def bust_big_solids(me, P, N, keep, H, over=None, sdf=None, out=None):
+    """Bust_Big at value 1 by solids (see SOLID, changed by `over`): the skin inflated up to the union of chest and
+    drops. `sdf` (points -> signed distance) replaces the drops, e.g. a reference body (method 1, experiment).
+    `out` (a dict) receives the solid's signed distance function as out["solid"]."""
+    k, S = H / 1.70, dict(SOLID, **(over or {}))
+    sz = S.get("size", 1.0)   # the whole drop scaled (its offsets, radii and union radii): same shape, other size
+    for n in ("shift", "ahead", "sag", "rx", "ry", "rz_up", "rz_low", "k_up", "k_out", "k_front", "k_in", "k_low",
+              "back", "aim"):
+        S[n] = S[n] * sz
+    x, y, z = P.T
+    g = twins(P)
+    E = np.array([e.vertices[:] for e in me.edges])
+    deg = np.bincount(E.ravel(), minlength=len(P))[:, None]
+
+    def blur(A, rounds):
+        for _ in range(rounds):
+            acc = np.zeros_like(A)
+            np.add.at(acc, E[:, 0], A[E[:, 1]])
+            np.add.at(acc, E[:, 1], A[E[:, 0]])
+            A = 0.5 * A + 0.5 * acc / np.maximum(deg, 1)
+        return A
+
+    # the march directions: normals blurred over the surface (the bust's small VRoid ripples sent neighbouring rays
+    # across each other: folded streaks), twins alike
+    N = same_at_seams(blur(N, S["nblur"]), g)
+    N /= np.linalg.norm(N, axis=1)[:, None]
+    sides = []
+    for s in (1, -1):
+        near = (s * x > 0.03 * k) & (s * x < 0.12 * k) & (z > 1.15 * k) & (z < 1.32 * k) & (keep > 0.5)
+        i = np.flatnonzero(near)[np.argmin(y[near])]
+        mid = (np.abs(x) < 0.01 * k) & (np.abs(z - z[i]) < 0.015 * k) & (y < y[i] + 0.1 * k)
+        c = np.array([x[i] + s * S["shift"] * k, y[mid].min() - S["ahead"] * k, z[i] - S["sag"] * k])
+        t, dr = math.radians(S["tilt"]), math.radians(S["droop"])
+        fwd = np.array([s * math.sin(t), -math.cos(t), 0])
+        lat = np.array([s * math.cos(t), math.sin(t), 0])
+        fwd, upv = fwd * math.cos(dr) - np.array([0, 0, math.sin(dr)]), np.array([0, 0, math.cos(dr)]) + fwd * math.sin(dr)
+        sides.append((s, c, fwd, lat, upv))
+
+    def drop(p, s, c, fwd, lat, upv):
+        d = p - c
+        a, b, u = d @ fwd, d @ lat, d @ upv
+        a = a + S.get("lean_s", 0.0) * np.maximum(u, 0)        # the upper half sheared back: a straight upper slope
+        rl = S["rz_low"] * (1 + S.get("back_low", 0.0) * smooth(-a / (S["ry"] * k) * 1.5))   # fuller low back:
+        rxs = S["rx"] * (1 + S.get("out_back", 0.0) * smooth(-a / (S["ry"] * k) * 1.5) * (b > 0))  # outer back
+        r = np.stack([np.full(len(p), S["ry"]), rxs,                                  # its base on the chest
+                      np.where(u > 0, S["rz_up"], rl)], 1) * k                        # level, not rising back
+        q = np.stack([a, b, u], 1) / r
+        k0 = np.linalg.norm(q, axis=1)
+        k1 = np.maximum(np.linalg.norm(q / r, axis=1), 1e-9)
+        e = k0 * (k0 - 1) / k1                                   # ellipsoid distance (Quilez's bound)
+        if S.get("up_rx"):       # the upper pole: a second, flatter volume from the collarbone down, smooth-unioned
+            ru = np.array([S["up_rx"], S["up_ry"], S["up_rz"]]) * k
+            cu = c + np.array([s * S["up_dx"], -S["up_dy"], S["up_dz"]]) * k
+            qu = (p - cu) / ru
+            ku = np.linalg.norm(qu, axis=1)
+            eu = ku * (ku - 1) / np.maximum(np.linalg.norm(qu / ru, axis=1), 1e-9)
+            kb = S["up_k"] * k
+            e = np.minimum(e, eu) - np.maximum(kb - np.abs(e - eu), 0) ** 2 / (4 * kb)
+        h, w_ = S["midline"] * k - s * p[:, 0], S["mid_k"] * k   # cut by the half-space s x > midline
+        if S.get("mid_exp"):   # exponential smooth max (same depth): the polynomial one's band edge drew a line
+            kv = w_ / (4 * math.log(2))  # down the inner side, seen from below once the drops part
+            return np.maximum(e, h) + kv * np.log1p(np.exp(-np.abs(e - h) / kv))
+        return np.maximum(e, h) + np.maximum(w_ - np.abs(e - h), 0) ** 2 / (4 * w_)
+
+    def solid(p):
+        if sdf is not None:
+            h, w_ = S["midline"] * k - np.abs(p[:, 0]), S["mid_k"] * k     # cut at the midline as the drops are
+            e = sdf(p)
+            return np.maximum(e, h) + np.maximum(w_ - np.abs(e - h), 0) ** 2 / (4 * w_)
+        return np.minimum(drop(p, *sides[0]), drop(p, *sides[1]))
+
+    if out is not None:
+        out["solid"] = solid
+    # per vertex: its side's frame gives the march direction and the union radius
+    own = np.where(x >= 0, 0, 1)
+    Dir, kk = N.copy(), np.zeros(len(P))
+    for j, (s, c, fwd, lat, upv) in enumerate(sides):
+        m = own == j
+        d = P[m] - c
+        n = np.linalg.norm(d, axis=1)[:, None]
+        a, b, u = (d @ fwd) / n[:, 0], (d @ lat) / n[:, 0], (d @ upv) / n[:, 0]
+        kf, kl = S["k_front"], np.where(u > 0, S["k_up"], S["k_low"])
+        if S.get("k_back") is not None:   # behind the drop's centre the union is soft: the fold stays below, in front
+            t = smooth(0.5 - a / S.get("back_band", 0.4))     # 0 ahead of the centre, 1 behind it
+            kf = kf + (S["k_back"] - kf) * t
+            kl = np.where(u > 0, kl, kl + (S["k_back"] - kl) * t)
+        if S.get("k_upback") is not None:   # the chest above and behind the drop: a long slope from the collarbone,
+            w = S.get("upback_band", 0.3)                     # not the cap's edge (a "mushroom" in profile)
+            t = smooth(u / w) * smooth(-a / w)
+            kf = kf + (S["k_upback"] - kf) * t
+            kl = kl + (S["k_upback"] - kl) * t
+        kk[m] = (a * a * kf + b * b * np.where(b > 0, S["k_out"], S["k_in"]) + u * u * kl) * k
+        R = P[m] - (c - fwd * S["back"] * k + upv * S["aim"] * k)
+        R /= np.linalg.norm(R, axis=1)[:, None]
+        Dir[m] = (1 - S["radial"]) * N[m] + S["radial"] * R
+    # hard on the midline: the fillet dragged the sternum skin forward between the two drops (a fin)
+    kk = np.maximum(kk * smooth(np.abs(x) / (S["mid_soft"] * k)), 1e-5)
+    Dir[np.abs(x) < 1e-5] = N[np.abs(x) < 1e-5]           # on the midline: straight out
+    Dir /= np.linalg.norm(Dir, axis=1)[:, None]
+    cosn = np.maximum(np.einsum("ij,ij->i", Dir, N), 0.2)  # body distance along the ray: t over the tangent plane
+
+    def union(t, idx):
+        a, b, kv = cosn[idx] * t, solid(P[idx] + Dir[idx] * t[:, None]), kk[idx] / (4 * math.log(2))
+        # exponential smooth min (same fillet depth as the polynomial one of radius kk): no curvature step where the
+        # polynomial blend ended (a line showed there on the upper chest)
+        return np.minimum(a, b) - kv * np.log1p(np.exp(-np.abs(a - b) / kv))
+
+    idx = np.flatnonzero((keep > 0.01) & (np.abs(x) < 0.25 * k) & (z > 1.0 * k) & (z < 1.45 * k))
+    prev = union(np.zeros(len(idx)), idx)
+    idx, prev = idx[prev < 0], prev[prev < 0]
+    T, done = np.zeros(len(idx)), np.zeros(len(idx), bool)
+    st = S["step"] * k
+    for n_ in range(1, int(S["reach"] / S["step"]) + 1):
+        cur = union(np.full(len(idx), n_ * st), idx)
+        hit = ~done & (cur >= 0)
+        T[hit] = (n_ - 1) * st + np.clip(-prev / np.where(cur == prev, 1, cur - prev), 0, 1)[hit] * st
+        done |= hit
+        prev = cur
+    D = np.zeros_like(P)
+    D[idx] = Dir[idx] * T[:, None]
+    D = blur(D, S["blur"]) * keep[:, None]   # the march's step jaggies (as masculino_musculo.blur_along_edges)
+    # the small VRoid ripples rode along on the grown skin (streaks above, toward the armpit): Taubin smoothing of the
+    # finished shape (no shrinking), as strong as the vertex moved
+    wt = smooth(np.linalg.norm(D, axis=1) / (S["taubin_full"] * k))[:, None]
+    Q = P + D
+    for it in range(2 * S["taubin"]):
+        acc = np.zeros_like(Q)
+        np.add.at(acc, E[:, 0], Q[E[:, 1]])
+        np.add.at(acc, E[:, 1], Q[E[:, 0]])
+        Q += (0.5 if it % 2 == 0 else -0.53) * wt * (acc / np.maximum(deg, 1) - Q)
+    D = Q - P
+    # nothing crosses the midline: each moved vertex stays on its own side, at least `midline` off it; the shared
+    # centre line stays on it
+    sx = np.where(np.abs(x) < 1e-5, 0.0, np.sign(x))
+    moved = np.linalg.norm(D, axis=1) > 1e-6
+    D[moved, 0] = (sx * np.maximum(sx * (x + D[:, 0]), S["midline"] * k) - x)[moved]
+    return same_at_seams(D, g)
+
+
+def auto_normals_under(me, key, reach=0.001, soft=0.0):
+    """Auto normals on the corners of every vertex the shape key moves more than `reach` m: VRoid's custom normals
+    (a few degrees off the auto ones, to hide small ripples) stayed in the stretched skin of the grown bust as streaks.
+    With `soft` (m) the custom offset fades out from `reach` to `reach + soft` instead: a hard edge between auto and
+    custom normals showed as a line on the belly at rest. Returns how many corners changed."""
+    P = np.array([v.co for v in me.vertices])
+    Q = np.array([v.co for v in me.shape_keys.key_blocks[key].data])
+    lv = np.empty(len(me.loops), np.int64)
+    me.loops.foreach_get("vertex_index", lv)
+    mv = np.linalg.norm(Q - P, axis=1)[lv]
+    hit = mv > reach
+    keep = 1 - smooth((mv - reach) / soft) if soft else None
+    # the stored offset inside each corner's normal space set to (0, 0); normals_split_custom_set with zero vectors
+    # did not (it stores the basis normal, a nonzero offset that still streaked)
+    a = me.attributes["custom_normal"]
+    raw = np.empty(len(me.loops) * 2, np.int16)
+    a.data.foreach_get("value", raw)
+    raw = raw.reshape(-1, 2)
+    if keep is None:
+        raw[hit] = 0
+    else:
+        raw[hit] = np.round(raw[hit] * keep[hit][:, None]).astype(np.int16)
+    a.data.foreach_set("value", raw.ravel())
+    me.update()
+    return int(hit.sum())
+
+
+def belly_smooth(obj):
+    """The belly under the bust smoothed along the normal only (no sliding: the texture stays put), at most BELLY_MAX:
+    once densify_bust reached it and the bust keys took VRoid's custom normals away, its small ripples showed at rest.
+    Every shape key layer moves with the basis. Returns the largest move in mm."""
+    me = obj.data
+    P = np.array([v.co for v in me.vertices])
+    N = np.array([v.normal for v in me.vertices])
+    E = np.array([e.vertices[:] for e in me.edges])
+    g = twins(P)
+    x, y, z = P.T
+    w = (smooth((z - 0.98) / 0.04) * smooth((1.19 - z) / 0.04) * smooth((0.13 - np.abs(x)) / 0.03) * (y < -0.03)
+         * (np.bincount(g)[g] == 1))       # seams stay put (a seam vertex moved apart from its twin opened a crack)
+    deg = np.bincount(E.ravel(), minlength=len(P))[:, None]
+    Q = P.copy()
+    for it in range(2 * BELLY_ROUNDS):
+        acc = np.zeros_like(Q)
+        np.add.at(acc, E[:, 0], Q[E[:, 1]])
+        np.add.at(acc, E[:, 1], Q[E[:, 0]])
+        L = acc / np.maximum(deg, 1) - Q
+        Q += (0.5 if it % 2 == 0 else -0.53) * w[:, None] * np.einsum("ij,ij->i", L, N)[:, None] * N
+    D = Q - P
+    D *= np.minimum(1, BELLY_MAX / np.maximum(np.linalg.norm(D, axis=1), 1e-9))[:, None]
+    D = same_at_seams(D, g)
+    if me.shape_keys:
+        for kb in me.shape_keys.key_blocks:
+            C = np.array([v.co for v in kb.data])
+            kb.data.foreach_set("co", (C + D).ravel())
+    me.vertices.foreach_set("co", (P + D).ravel())
+    me.update()
+    return round(float(np.linalg.norm(D, axis=1).max()) * 1000, 2)
+
+
+def bust_keep(obj, arm, P):
+    """Where the bust keys may move the skin: fading toward the back on the side of the torso, none on the arms."""
+    gi = {g.name: g.index for g in obj.vertex_groups}
+    arms = (gi["LeftUpperArm"], gi["RightUpperArm"])
+    armw = np.array([sum(g.weight for g in v.groups if g.group in arms) for v in obj.data.vertices])
+    return smooth((arm.data.bones["UpperChest"].head_local.y - P[:, 1]) / BUST["side_fade"]) * (1 - np.clip(armw, 0, 1))
+
+
+def fold_fix(me, P, D, solid):
+    """Smooth only where the key folded the skin (edges sharper than BUST_FOLD_DEG that the basis does not have there,
+    off the midline, only on skin the key moves), and after each round put back on the drop's surface what the
+    smoothing pulled inside it (else a groove). The rest bust's own underside crease, carried out onto the grown
+    surface, counts as a fold (it left an arc down the inner side)."""
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    T3 = np.array([[v.index for v in f.verts][:3] for f in bm.faces])
+    EF = np.array([(e.verts[0].index, e.verts[1].index, e.link_faces[0].index, e.link_faces[1].index)
+                   for e in bm.edges if len(e.link_faces) == 2])
+    bm.free()
+    E = np.array([e.vertices[:] for e in me.edges])
+    deg = np.bincount(E.ravel(), minlength=len(P))[:, None]
+
+    def sharp(X, lim):
+        n = np.cross(X[T3[:, 1]] - X[T3[:, 0]], X[T3[:, 2]] - X[T3[:, 0]])
+        n /= np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]
+        ang = np.degrees(np.arccos(np.clip(np.einsum("ij,ij->i", n[EF[:, 2]], n[EF[:, 3]]), -1, 1)))
+        v = np.zeros(len(X), bool)
+        v[EF[ang > lim, 0]] = True
+        v[EF[ang > lim, 1]] = True
+        return v
+
+    off_mid = np.abs(P[:, 0]) > 0.012          # the cleavage line is a true crease
+    mv = np.linalg.norm(D, axis=1)
+    inside = mv > 0.001                         # never skin the key leaves alone (a growing patch reached the hips)
+    base_sharp = sharp(P, 40) & (mv < 0.005)
+    Q = P + D
+    for _ in range(BUST_FOLD_ROUNDS):
+        s = sharp(Q, BUST_FOLD_DEG) & ~base_sharp & off_mid & inside
+        if not s.any():
+            break
+        w = s.astype(float)
+        for _ in range(2):                      # the patch a little wider, still on the key's skin
+            acc = np.zeros(len(P))
+            np.add.at(acc, E[:, 0], w[E[:, 1]])
+            np.add.at(acc, E[:, 1], w[E[:, 0]])
+            w = np.maximum(w, 0.7 * acc / np.maximum(deg[:, 0], 1))
+        w *= off_mid * inside
+        acc = np.zeros_like(Q)
+        np.add.at(acc, E[:, 0], Q[E[:, 1]])
+        np.add.at(acc, E[:, 1], Q[E[:, 0]])
+        Q += (0.5 * w)[:, None] * (acc / np.maximum(deg, 1) - Q)
+        j = np.flatnonzero(w > 0)
+        for _ in range(2):
+            sv = solid(Q[j])
+            inn = sv < 0
+            if not inn.any():
+                break
+            X = Q[j[inn]]
+            G = np.stack([(solid(X + np.eye(3)[a] * 4e-4) - solid(X - np.eye(3)[a] * 4e-4)) / 8e-4 for a in range(3)], 1)
+            G /= np.maximum(np.linalg.norm(G, axis=1), 1e-9)[:, None]
+            Q[j[inn]] = X - sv[inn][:, None] * G
+    return same_at_seams(Q - P, twins(P))
+
+
+def bust_chain(obj, arm, H):
+    """Bust_Max and the in-betweens of BUST_STEPS (see BUST_MAX_OVER). Returns each key's nipple projection over the
+    sternum in mm, for HumanBody.BustChain."""
+    me = obj.data
+    P = np.array([v.co for v in me.vertices])
+    N = nipple_smooth_normals(me, P, np.array([v.normal for v in me.vertices]), H)
+    keep = bust_keep(obj, arm, P)
+    mx = dict(SOLID, **{n: v for n, v in BUST_MAX_OVER.items() if n != "size"})
+    for n in ("shift", "ahead", "sag", "rx", "ry", "rz_up", "rz_low", "k_up", "k_out", "k_front", "k_in", "k_low",
+              "back", "aim"):
+        mx[n] = SOLID[n] * BUST_MAX_OVER["size"]
+    radius = lambda p: np.mean([p[n] for n in ("rx", "ry", "rz_up", "rz_low")])
+
+    def step(w):
+        p = dict(mx, radial=BUST_STEP_RADIAL)
+        for n, v in BUST_REST_DROP.items():
+            p[n] = v + (mx[n] - v) * w
+        r = radius(p) / radius(mx)
+        for n in ("k_up", "k_out", "k_front", "k_in", "k_low", "back", "aim"):
+            p[n] = mx[n] * r
+        for n in ("mid_k", "mid_soft"):
+            p[n] = SOLID[n] + (mx[n] - SOLID[n]) * w
+        return p
+
+    proj = {}
+    for name, p in [(n, step(w)) for n, w in BUST_STEPS] + [("Bust_Max", mx)]:
+        out = {}
+        D = bust_big_solids(me, P, N, keep, H, p, out=out)
+        D = fold_fix(me, P, D, out["solid"])
+        kb = me.shape_keys.key_blocks.get(name) or obj.shape_key_add(name=name, from_mix=False)
+        kb.data.foreach_set("co", (P + D).ravel())
+        kb.value = 0.0      # a new key starts at 1 in Blender 5.2 (verify refuses keys that are on)
+        auto_normals_under(me, name, soft=BUST_NORMAL_SOFT)
+        proj[name] = round(bust_measure(P, D, D, H)["l"]["proj"] * 1000, 1)
+    return proj
+
+
+def bust_measure(P, D, Fbig, H):
+    """Numbers of a bust shape P + D (metres): per side the nipple's projection over the sternum and its drop,
+    how far the outer side passes the torso, the lowest point under the fold; between the two the smallest gap
+    and how close any vertex comes to the midline (crossing)."""
+    from mathutils.kdtree import KDTree
+    k = H / 1.70
+    Q = P + D
+    mag = np.linalg.norm(Fbig, axis=1)
+    on = mag > 0.002 * k
+    out = {}
+    sides = []
+    for s, tag in ((1, "l"), (-1, "r")):
+        m = on & (s * P[:, 0] > 1e-5)        # the shared centre line belongs to neither side
+        near = m & (s * P[:, 0] > 0.03 * k) & (s * P[:, 0] < 0.12 * k) & (P[:, 2] > 1.15 * k) & (P[:, 2] < 1.32 * k)
+        i = np.flatnonzero(near)[np.argmin(P[near, 1])]
+        mid = (np.abs(P[:, 0]) < 0.01 * k) & (np.abs(P[:, 2] - P[i, 2]) < 0.015 * k) & (P[:, 1] < P[i, 1] + 0.1)
+        ys = P[mid, 1].min()
+        band = ~on & (np.abs(P[:, 2] - P[i, 2]) < 0.01 * k)
+        out[tag] = dict(proj=ys - Q[i, 1], drop=P[i, 2] - Q[i, 2], past_torso=(s * Q[m, 0]).max() - np.abs(P[band, 0]).max(),
+                        below_fold=P[m, 2].min() - Q[m, 2].min(), midline=(s * Q[m, 0]).min())
+        sides.append(m)
+    t = KDTree(int(sides[1].sum()))
+    for j, c in enumerate(Q[sides[1]]):
+        t.insert(c, j)
+    t.balance()
+    out["gap"] = min(t.find(c)[2] for c in Q[sides[0] & (P[:, 0] < 0.05 * k)])
+    return {a: ({b: round(float(c), 4) for b, c in v.items()} if isinstance(v, dict) else round(float(v), 4))
+            for a, v in out.items()}
+
+
+# Nipple and areola in relief (author, 2026-11-24): marks through cloth garments with no bra, by intensity per garment
+# (HumanBody). One key per size of the bust chain, each built on that size's own surface; Unity weighs them like the
+# chain. Shape from measured women (Japan n=300: areola 40 mm, nipple 13 mm across, 9 mm tall; Korea n=225: 31, 10,
+# 6.5), a little under for the anime style: a short cylinder with a rounded top on a soft foot, not a cone (author:
+# "el pezón no es triangular"), on a low areola mound. The nipple keeps its size at every bust (author: "lo único que
+# aumenta es el pecho"; scaled with the bust it read as a pimple growing): with the bust's size g (0 at rest, 1 at
+# Bust_Max, by nipple projection) the areola widens up to AREOLA_GROW and the nipple up to NIPPLE_GROW, nothing taller.
+NIPPLE = dict(areola_r=0.016, areola_soft=0.005, areola_h=0.0012, nipple_r=0.0052, nipple_h=0.0045,
+              nipple_p=4.0, fillet=0.6, fillet_h=0.2, areola_grow=0.5, nipple_grow=0.2,
+              dense_r=0.030, dense_cuts=1)   # densify_nipple: Bust_Max spread the skin to 16 vertices in an areola
+NIPPLE_KEYS = {None: "Pezon", "Bust_Small": "Pezon_Small", "Bust_15": "Pezon_15", "Bust_35": "Pezon_35",
+               "Bust_55": "Pezon_55", "Bust_75": "Pezon_75", "Bust_Max": "Pezon_Max"}
+NIPPLE_REST_MM = 16.9   # nipple projection with no bust key (BustBar.RestMm)
+
+
+def nipple_keys(obj, H, proj):
+    """Adds NIPPLE_KEYS. proj: bust key -> nipple projection in mm (bust_chain). On each bust size every vertex within
+    the areola of the nipple vertex moves out along that size's vertex normal: a mound plus a rounded cylinder."""
+    me = obj.data
+    kb = me.shape_keys.key_blocks
+    P0 = np.array([v.co for v in kb[0].data])
+    tips = nipple_tips(P0, H)
+    N_ = NIPPLE
+    moved = {}
+    for src, name in NIPPLE_KEYS.items():
+        P = np.array([v.co for v in kb[src].data]) if src else P0
+        Nn = np.array(kb[src].normals_vertex_get()).reshape(-1, 3) if src else np.array([v.normal for v in me.vertices])
+        g = min(1.0, max(0.0, (proj.get(src, NIPPLE_REST_MM) - NIPPLE_REST_MM) / (proj["Bust_Max"] - NIPPLE_REST_MM)))
+        ar, nr = N_["areola_r"] * (1 + N_["areola_grow"] * g), N_["nipple_r"] * (1 + N_["nipple_grow"] * g)
+        D = np.zeros_like(P)
+        inner = 0
+        for s, i in tips:
+            r = np.linalg.norm(P - P[i], axis=1)
+            side = (s * P0[:, 0] > 0) & (r < ar)
+            t = np.clip((ar - r) / N_["areola_soft"], 0, 1)
+            h = N_["areola_h"] * t * t * (3 - 2 * t) * (0.5 + 0.5 * np.clip(1 - (r / ar) ** 2, 0, 1))
+            u = np.clip(r / nr, 0, 1)
+            h += N_["nipple_h"] * (1 - N_["fillet_h"]) * np.sqrt(1 - u ** N_["nipple_p"])   # steep side, round top
+            w = np.clip((nr * (1 + N_["fillet"]) - r) / (nr * N_["fillet"]), 0, 1)
+            h += N_["nipple_h"] * N_["fillet_h"] * w * w * (3 - 2 * w)                      # soft foot
+            D[side] += Nn[side] * h[side, None]
+            inner = max(inner, int(((r < nr) & side).sum()))
+        key = kb.get(name) or obj.shape_key_add(name=name, from_mix=False)
+        key.data.foreach_set("co", (P0 + D).ravel())     # a delta on the rest body: Unity adds it to the chain's
+        key.value = 0.0
+        moved[name] = inner                              # vertices inside one nipple: too few and it vanishes
+    return moved
+
+
 NEXT_JOINT = {"Hips": "Spine", "Spine": "Chest", "Chest": "UpperChest", "UpperChest": "Neck",
               "Neck": "Head", "Shoulder": "UpperArm", "UpperArm": "LowerArm", "LowerArm": "Hand",
               "UpperLeg": "LowerLeg", "LowerLeg": "Foot", "Bust1": "Bust2", "Bust2": None}
@@ -615,6 +1322,7 @@ def fields(obj, arm, sex, H):
             c = np.array(b1.head_local) + 0.5 * (np.array(b2.head_local) - np.array(b1.head_local))
             bust += w(s + "Bust1", s + "Bust2")[:, None] * (P - c)
         F["bust"] = bust
+        F["bust_big"], F["bust_lift"] = bust_fields(me, P, w, bones, H)
 
     # face: landmarks from the face materials
     head = np.clip(w("Head", "LeftEye", "RightEye"), 0, 1)
@@ -685,6 +1393,15 @@ def add_creator_keys(obj, arm, sex, H):
         left, right = mag[P[:, 0] > 0.001].sum(), mag[P[:, 0] < -0.001].sum()
         assert abs(left - right) <= 0.05 * max(left, right) + 1e-6, (name, left, right)
         stats[name] = round(float(mag.max()), 4)
+    if "bust_big" in F:
+        Fb, Fl = F["bust_big"], F["bust_lift"]
+        for label, D in (("big_50", 0.5 * Fb), ("big_100", Fb), ("lift_100", Fl), ("big_100_lift_100", Fb + Fl),
+                         ("big_50_lift_100", 0.5 * Fb + Fl)):
+            mz = bust_measure(P, D, Fb, H)
+            marks["bust_" + label] = mz
+            # the two never cross the midline nor touch
+            assert mz["l"]["midline"] > 0.001 and mz["r"]["midline"] > 0.001 and mz["gap"] > 0.001, (label, mz)
+        marks["bust_base"] = bust_measure(P, 0 * Fb, Fb, H)
     return stats, marks
 
 
@@ -795,8 +1512,17 @@ def generate(sex):
     socks = paint_socks(obj, arm, name, tex_dir)
     bra = paint_bra(obj, name) if sex == "f" else None
     textures = save_textures(obj, tex_dir)
+    dense = densify_bust(obj, arm, H) if sex == "f" else None
+    if sex == "f":
+        dense["nipple"] = densify_nipple(obj, H)
+    if sex == "f":
+        dense["belly_smooth_mm"] = belly_smooth(obj)
     stats, marks = add_creator_keys(obj, arm, sex, H)
-    keys = [k.name for k in obj.data.shape_keys.key_blocks]
+    if sex == "f":
+        marks["bust_auto_normal_corners"] = auto_normals_under(obj.data, "Bust_Big", soft=BUST_NORMAL_SOFT)
+        marks["bust_chain_proj_mm"] = bust_chain(obj, arm, H)
+        marks["nipple_verts"] = nipple_keys(obj, H, dict(marks["bust_chain_proj_mm"], Bust_Small=9.5))
+    keys =[k.name for k in obj.data.shape_keys.key_blocks]
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, name + ".blend"))
     fbx = os.path.join(OUT, name + ".fbx")
@@ -805,7 +1531,7 @@ def generate(sex):
     check = verify(fbx, sex, H, keys, name + "_piel", head_z)
     return dict(name=name, removed_materials=cloth, removed_bones=len(dropped_bones),
                 weights_moved=moved, noop_keys_removed=dropped_keys, foot_hole_edges=holes,
-                socks=socks, bra=bra, textures=textures, landmarks=marks, key_max_disp_m=stats,
+                socks=socks, bra=bra, bust_dense=dense, textures=textures, landmarks=marks, key_max_disp_m=stats,
                 keys=keys[1:], check=check)
 
 

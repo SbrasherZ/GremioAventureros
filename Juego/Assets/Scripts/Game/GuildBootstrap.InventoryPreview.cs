@@ -53,6 +53,10 @@ public partial class GuildBootstrap
 
     bool inventoryPreviewDirty;
     bool inventoryCivilTab;
+    // Expresividad shows the combat look with empty hands: a weapon would cut through the stances that touch the face, and
+    // the civil worker's apron is procedural and stays behind when a clip moves the body (it floats over a seated figure).
+    bool PreviewCivil => inventoryCivilTab && inventoryPage != InventoryPage.Expression;
+    bool inventoryBuiltBareHands;
     bool inventoryHideHelmet;
     bool inventoryBuiltCivilTab;
     bool inventoryDragging;
@@ -145,6 +149,7 @@ public partial class GuildBootstrap
         if (inventoryPreviewFigure != null) Destroy(inventoryPreviewFigure.gameObject);
         inventoryPreviewFigure = null;
         inventoryBuiltCivilTab = civilTab;
+        inventoryBuiltBareHands = inventoryPage == InventoryPage.Expression;
 
         if (inventoryPreviewStage == null) return;
         var look = guild?.PlayerLook;
@@ -181,7 +186,8 @@ public partial class GuildBootstrap
             {
                 HeavyArmour.PieceFilter = null;
             }
-            inventoryPreviewFigure.ShowBossHands(gear?.MainHand?.Weapon, gear?.OffHand?.Weapon);
+            inventoryPreviewFigure.ShowBossHands(inventoryBuiltBareHands ? null : gear?.MainHand?.Weapon,
+                inventoryBuiltBareHands ? null : gear?.OffHand?.Weapon);
         }
 
         inventoryPreviewFigure.transform.localRotation = Quaternion.Euler(0f, inventoryYaw, 0f);
@@ -197,7 +203,7 @@ public partial class GuildBootstrap
     static GearSlot? SlotForArmourPiece(string piece) => piece switch
     {
         "casco" => GearSlot.Head,
-        "peto_placas" or "camisa" or "hombreras" => GearSlot.Chest,
+        "peto_placas" or "peto_media_copa" or "peto_corse" or "camisa" or "hombreras" => GearSlot.Chest,
         "coderas" or "brazales" => GearSlot.Hands,
         "pantalon" or "faldar" or "faldon" or "faja" or "rodilleras" or "falda_tela" or "falda_larga" => GearSlot.Legs,
         "grebas" or "medias" => GearSlot.Feet,
@@ -286,11 +292,12 @@ public partial class GuildBootstrap
 
         if (inventoryPreviewStage == null) return;
 
-        if ((inventoryPreviewDirty || inventoryBuiltCivilTab != inventoryCivilTab) && Time.frameCount != inventoryLastRebuildFrame)
+        if ((inventoryPreviewDirty || inventoryBuiltCivilTab != PreviewCivil
+                || inventoryBuiltBareHands != (inventoryPage == InventoryPage.Expression)) && Time.frameCount != inventoryLastRebuildFrame)
         {
             inventoryPreviewDirty = false;
             inventoryLastRebuildFrame = Time.frameCount;
-            InventoryPreviewRebuild(inventoryCivilTab);
+            InventoryPreviewRebuild(PreviewCivil);
         }
 
         var evt = Event.current;
@@ -321,10 +328,12 @@ public partial class GuildBootstrap
 
         DrawSolidRect(imageRect, InventoryBackdrop);
         if (inventoryPreviewTex != null)
-            GUI.DrawTexture(imageRect, inventoryPreviewTex, ScaleMode.ScaleToFit);
+            GUI.DrawTexture(imageRect, inventoryPreviewTex, // Expresividad's tall narrow view crops the sides instead of shrinking the figure
+                inventoryPage == InventoryPage.Expression ? ScaleMode.ScaleAndCrop : ScaleMode.ScaleToFit);
         DrawRectOutline(imageRect, UiTheme.BorderColor, InventoryPreviewBorderWidth);
 
-        int count = inventoryCivilTab ? InventoryYawPresetLabels.Length : InventoryYawPresetLabels.Length + 1;
+        bool canBind = guild?.PlayerLook != null && guild.PlayerLook.Female; // the binding is hers only (DECISIONES 2026-11-24)
+        int count = InventoryYawPresetLabels.Length + (PreviewCivil ? 0 : 1) + (canBind ? 1 : 0);
         float totalGaps = btnGap * (count - 1);
         float btnW = count > 0 ? Mathf.Max(1f, (controlsRect.width - totalGaps) / count) : 0f;
         for (int i = 0; i < InventoryYawPresetLabels.Length; i++)
@@ -334,7 +343,7 @@ public partial class GuildBootstrap
                 SetInventoryYawPreset(InventoryYawPresetAngles[i]);
         }
 
-        if (!inventoryCivilTab)
+        if (!PreviewCivil)
         {
             var r = new Rect(controlsRect.x + InventoryYawPresetLabels.Length * (btnW + btnGap), controlsRect.y, btnW, btnH);
             var prevColor = GUI.contentColor;
@@ -342,9 +351,27 @@ public partial class GuildBootstrap
             if (GUI.Button(r, "Casco", InventoryPreviewButtonStyle()))
             {
                 inventoryHideHelmet = !inventoryHideHelmet;
-                InventoryPreviewRebuild(inventoryCivilTab);
+                InventoryPreviewRebuild(PreviewCivil);
                 inventoryPreviewDirty = false;
                 inventoryLastRebuildFrame = Time.frameCount;
+            }
+            GUI.contentColor = prevColor;
+        }
+
+        if (canBind)
+        {
+            var look = guild.PlayerLook;
+            bool bound = look.Get(HumanBody.BindingLookId) == 1;
+            var r = new Rect(controlsRect.x + (count - 1) * (btnW + btnGap), controlsRect.y, btnW, btnH);
+            var prevColor = GUI.contentColor;
+            GUI.contentColor = bound ? UiTheme.AccentColor : Color.white;
+            if (GUI.Button(r, "Venda", InventoryPreviewButtonStyle()))
+            {
+                look.Set(HumanBody.BindingLookId, bound ? 0 : 1);
+                InventoryPreviewRebuild(PreviewCivil);
+                inventoryPreviewDirty = false;
+                inventoryLastRebuildFrame = Time.frameCount;
+                SpawnPlayerBody();
             }
             GUI.contentColor = prevColor;
         }

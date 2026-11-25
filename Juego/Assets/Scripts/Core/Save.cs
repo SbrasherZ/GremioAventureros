@@ -69,6 +69,8 @@ namespace AdventurersGuild.Core
         public string PlayerName;
         public bool PlayerFemale;
         public List<LookValueData> PlayerLook;
+        // Version 44: Expresividad, the player's idle stance and floor sit (IdleStances names); older saves: Normal and the first sit.
+        public string PlayerIdleStance, PlayerSitStyle;
         // Version 39: the Boss's equipment and backpack; missing in older saves means the starter kit.
         public GearData PlayerGear;
         // Version 40: the Boss's level and the seven stat values (Stat order); missing in older saves means level 1, nothing spent.
@@ -359,7 +361,8 @@ namespace AdventurersGuild.Core
         // 42: adventurer BossRelation (-100..100); older saves load 0.
         // 43: the "Busto" bar measures the bust evenly up to a bigger maximum (BustBar); a female PlayerLook's "chest"
         //     from an older save is converted so the bust keeps its size.
-        public const int Version = 43;
+        // 44: Expresividad (SaveData.PlayerIdleStance, PlayerSitStyle); older saves get Normal and the sex's first sit.
+        public const int Version = 44;
         static readonly CellRect OldReception = new CellRect(-6, -4, 6, 4);
         static readonly CellRect OldClassRoom = new CellRect(-14, -4, -6, 4);
         static readonly CellRect OldBossOffice = new CellRect(6, -4, 13, 2);
@@ -533,6 +536,14 @@ namespace AdventurersGuild.Core
                     if (s != null) { s.Level = 1; s.Upgrading = false; s.UpgradeStartDay = 0; }
             if (data.Version < 39) data.PlayerGear = null;
             if (data.Version < 40) { data.PlayerLevel = StatTuning.MinLevel; data.PlayerStats = null; }
+            if (data.Version < 43 && data.PlayerFemale && data.PlayerLook != null) // the "Busto" bar's new scale: the same bust
+                foreach (var entry in data.PlayerLook)
+                    if (entry != null && entry.Id == "chest") entry.Value = BustBar.FromOldBar(entry.Value);
+            if (data.Version < 44)
+            {
+                data.PlayerIdleStance = IdleStances.Normal;
+                data.PlayerSitStyle = IdleStances.SitsFor(data.PlayerFemale)[0];
+            }
             data.Version = Version;
             return data;
         }
@@ -632,6 +643,8 @@ namespace AdventurersGuild.Core
                 PlayerLook = g.PlayerLook == null ? null : (g.PlayerLook.Values ?? new Dictionary<string, int>())
                     .Select(p => new LookValueData { Id = p.Key, Value = p.Value })
                     .OrderBy(v => v.Id, StringComparer.Ordinal).ToList(),
+                PlayerIdleStance = g.PlayerLook?.IdleStance,
+                PlayerSitStyle = g.PlayerLook?.SitStyle,
                 PlayerGear = Of(g.PlayerGear),
                 PlayerLevel = g.PlayerStats.Level,
                 PlayerExperience = g.PlayerExperience,
@@ -886,13 +899,16 @@ namespace AdventurersGuild.Core
             g.SetPlotPrice(d.PlotPrice > 0 ? d.PlotPrice : Guild.DefaultPlotPrice); // 0: a save written from code without it
             if (d.PlayerLook != null || !string.IsNullOrEmpty(d.PlayerName))
             {
-                var look = new CharacterLook { Name = d.PlayerName ?? "", Female = d.PlayerFemale };
+                var look = new CharacterLook
+                {
+                    Name = d.PlayerName ?? "", Female = d.PlayerFemale,
+                    IdleStance = IdleStances.ValidStance(d.PlayerIdleStance, d.PlayerFemale),
+                    SitStyle = IdleStances.ValidSit(d.PlayerSitStyle, d.PlayerFemale),
+                };
                 if (d.PlayerLook != null)
                     foreach (var entry in d.PlayerLook)
                         if (entry != null && !string.IsNullOrEmpty(entry.Id))
                             look.Set(entry.Id, entry.Value);
-                if (d.Version > 0 && d.Version < 43 && look.Female && look.Values.TryGetValue("chest", out int oldBust))
-                    look.Set("chest", BustBar.FromOldBar(oldBust));
                 g.PlayerLook = look;
             }
             if (d.PlayerGear != null && (d.Version == 0 || d.Version >= 39))

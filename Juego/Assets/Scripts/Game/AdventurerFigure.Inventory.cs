@@ -26,6 +26,7 @@ public partial class AdventurerFigure : MonoBehaviour
             {
                 var c = GarmentStyles.Color(GearSlot.Chest, chestItem.Style);
                 p.Shirt = c;
+                p.Nipple = GarmentStyles.Nipple(GearSlot.Chest, chestItem.Style);
                 if (paint.Sleeve.a > 0f) p.Sleeve = c;
             }
 

@@ -83,6 +83,48 @@ public sealed class HumanBody : MonoBehaviour
         "hair_bangs", "hair_sides", "hair_back", "hair_locks",
     };
 
+    // Creator bar -> (minus key below 50, plus key above 50); a null key is a one-sided bar. Both sexes.
+    static readonly (string Id, string Minus, string Plus)[] SharedKeyPairs =
+    {
+        ("weight", "Weight_Thin", "Weight_Heavy"),
+        ("shoulders", "Shoulders_Narrow", "Shoulders_Wide"),
+        ("waist", "Waist_Narrow", "Waist_Wide"),
+        ("belly", null, "Belly_Big"),
+        ("arm_thickness", "Arms_Thin", "Arms_Thick"),
+        ("hips", "Hips_Narrow", "Hips_Wide"),
+        ("thighs", "Thighs_Thin", "Thighs_Thick"),
+        ("glutes", "Glutes_Flat", "Glutes_Big"),
+        ("face_round", null, "Face_Round"),
+        ("jaw_width", null, "Jaw_Wide"),
+        ("chin_length", null, "Chin_Long"),
+        ("eye_size", null, "Eyes_Big"),
+        ("nose_width", "Nose_Small", "Nose_Big"),
+    };
+
+    // Face bars, same keys on both models (herramientas/blender/salida/madura/controles_f.json and controles_m.json).
+    static readonly (string Id, string Minus, string Plus)[] FaceKeyPairs =
+    {
+        ("eyelid", "Eyelid_Wide", "Eyelid_Heavy"),
+        ("eye_length", "Eyes_Short", "Eyes_Long"),
+        ("eye_height", "Eyes_Flat", "Eyes_Tall"),
+        ("eye_tilt", "Eyes_Tilt_Down", "Eyes_Tilt_Up"),
+        ("eye_spacing", "Eyes_Close", "Eyes_Apart"),
+        ("eye_position", "Eyes_Low", "Eyes_High"),
+        ("brow_height", "Brows_Low", "Brows_High"),
+        ("face_long", "Face_Short", "Face_Long"),
+        ("cheekbones", "Cheeks_Narrow", "Cheeks_Wide"),
+        ("chin_shape", "Chin_Pointed", "Chin_Wide"),
+        ("jaw_angle", null, "Jaw_Angle"),
+        ("mouth_width", "Mouth_Narrow", "Mouth_Wide"),
+        ("mouth_height", "Mouth_Low", "Mouth_High"),
+        ("lips_full", "Lips_Thin", "Lips_Full"),
+        ("nose_length", "Nose_Short", "Nose_Long"),
+        ("nose_height", "Nose_Low", "Nose_High"),
+        ("ear_size", "Ears_Small", "Ears_Big"),
+    };
+
+    const float EyelidHeavyBlinkBake = 0.3f; // Eyelid_Heavy already bakes Blink x 0.3 into the lid
+
     static readonly string[] CreatorHairMap =
     {
         "rapado",
@@ -132,9 +174,55 @@ public sealed class HumanBody : MonoBehaviour
     static readonly int BootTopId = Shader.PropertyToID("_BootTop");
     static readonly int WaistId = Shader.PropertyToID("_Waist");
     static readonly int NecklineId = Shader.PropertyToID("_Neckline");
+    static readonly int StockingColorId = Shader.PropertyToID("_StockingColor");
+    static readonly int StockingTopId = Shader.PropertyToID("_StockingTop");
+    static readonly int StockingBandId = Shader.PropertyToID("_StockingBand");
+    static readonly int StockingSheerId = Shader.PropertyToID("_StockingSheer");
+    static readonly int StockingStretchId = Shader.PropertyToID("_StockingStretch");
+    static readonly int StockingEdgeId = Shader.PropertyToID("_StockingEdge");
+    static readonly int StockingDentId = Shader.PropertyToID("_StockingDent");
+    static readonly int StockingBulgeId = Shader.PropertyToID("_StockingBulge");
+    static readonly int StockingBulgeWidthId = Shader.PropertyToID("_StockingBulgeWidth");
+    static readonly int StockingDriveLId = Shader.PropertyToID("_StockingDriveL");
+    static readonly int StockingDriveRId = Shader.PropertyToID("_StockingDriveR");
+
+    public const float StockingSheerBase = 0.75f; // default knit opacity at rest (0..1)
+    public const float StockingStretch = 0.55f; // share of opacity lost at full joint stretch (0..1)
+    public const float StockingEdge = 3f; // fresnel exponent thickening the silhouette edge
+    public const float StockingBand = 0.024f; // top band height in bind-pose metres (matches medias_f)
+    public const float StockingDentBase = 0.003f; // base elastic band dent depth into thigh skin (m; 1.5 mm did not read even close up)
+    public const float StockingDentThick = 0.7f; // extra dent multiplier at full Thighs_Thick or Weight_Heavy
+    public const float StockingBulge = 0.002f; // outward flesh roll height just above the band (m; 1.2 mm did not read)
+    const float StockingWeldDistance = 1e-5f; // vertices this close are one point for the strain bake (UV seam duplicates)
+    public const float StockingBulgeWidth = 0.012f; // flesh roll span above the band in bind-pose metres
+    public const float StockingDriveMax = 1.5f; // upper clamp on per-joint drive weight (caps seiza ~150 deg)
+    const float StockingKneeBakeDeg = 90f; // knee flexion baked into UV5.x (deg)
+    const float StockingHipBakeDeg = 90f; // forward hip flexion baked into UV5.y (deg)
+    const float StockingAnkleBakeDeg = 40f; // plantar ankle flexion baked into UV5.z (deg)
+    const float StockingBakeSignTestDeg = 5f; // small probe angle to pick geometric rotation sign (deg)
+    const float StockingStrainMin = -0.35f; // lower clamp on smoothed raw edge strain (back of knee compression)
+    const float StockingStrainMax = 0.35f; // upper clamp on smoothed raw edge strain
+    const float StockingStrainFull = 0.25f; // smoothed raw edge strain normalised to 1.0 on a 90 deg kneecap
+    const int StockingStrainSmoothPasses = 2; // neighbour-averaging passes over vertex strain
+    const float StockingDriveRefDeg = 90f; // joint angle whose (1 - cos) maps drive weight to 1.0 (deg)
+    const float StockingOnAlphaThreshold = 0.5f; // stocking colour alpha above this turns the layer on
+    const float StockingBlendShapeFull = 100f; // Unity blend shape weight equal to 1.0 thigh thickness
+
+    readonly struct LegMetrics
+    {
+        public readonly float Floor;
+        public readonly float Span;
+
+        public LegMetrics(float floor, float span)
+        {
+            Floor = floor;
+            Span = span;
+        }
+    }
 
     static readonly Dictionary<bool, Material[]> SharedBaseMaterials = new Dictionary<bool, Material[]>();
     static readonly Dictionary<bool, Mesh> SharedPaintedMeshes = new Dictionary<bool, Mesh>();
+    static readonly Dictionary<bool, LegMetrics> SharedLegMetrics = new Dictionary<bool, LegMetrics>();
     static readonly HashSet<string> WarnedMissingBlendShapes = new HashSet<string>(StringComparer.Ordinal);
 
     enum TintSlot { None, Skin, Hair, Eyes }
@@ -165,6 +253,13 @@ public sealed class HumanBody : MonoBehaviour
     float hairSidesScale = 1f;
     float hairBackScale = 1f;
     float hairLocksScale = 1f;
+    LegAngles legAngles;
+    StockingLook stocking;
+    bool stockingOn;
+    float stockingTopLegPos;
+    float lastStockingDent = -1f;
+    int thighsThickIndex = -1;
+    int weightHeavyIndex = -1;
 
     public static string CreatorHairFor(int option) =>
         option >= 0 && option < CreatorHairMap.Length ? CreatorHairMap[option] : null;
@@ -173,6 +268,11 @@ public sealed class HumanBody : MonoBehaviour
     public float Height => (Female ? FemaleBaseHeight : MaleBaseHeight) * heightScale;
     public int MissingBlendShapeCount => missingBlendShapes.Count;
     public SkinnedMeshRenderer SkinRenderer => skinnedRenderer;
+    public bool HasStocking => stockingOn;
+    public StockingLook Stocking => stocking;
+    public float StockingTopLegPos => stockingTopLegPos;
+    public float LegFloor => SharedLegMetrics.TryGetValue(Female, out var m) ? m.Floor : 0f;
+    public float LegSpan => SharedLegMetrics.TryGetValue(Female, out var m) ? m.Span : 1f;
 
     public Transform Bone(string boneName) => bones.TryGetValue(boneName, out var bone) ? bone : null;
 
@@ -205,6 +305,8 @@ public sealed class HumanBody : MonoBehaviour
 
         CacheBlendShapes();
         CacheBones();
+        legAngles = LegAngles.Create(this);
+        AttachJiggle();
         SetupMaterials();
         neutralFootHeight = GetLowestFootWorldY() - transform.position.y;
         ValidateCreatorBlendShapes();
@@ -213,11 +315,33 @@ public sealed class HumanBody : MonoBehaviour
     void CacheBlendShapes()
     {
         blendShapeIndices.Clear();
+        thighsThickIndex = -1;
+        weightHeavyIndex = -1;
         var mesh = skinnedRenderer.sharedMesh;
         if (mesh == null) return;
         int count = mesh.blendShapeCount;
         for (int i = 0; i < count; i++)
             blendShapeIndices[mesh.GetBlendShapeName(i)] = i;
+        if (blendShapeIndices.TryGetValue("Thighs_Thick", out int tt)) thighsThickIndex = tt;
+        if (blendShapeIndices.TryGetValue("Weight_Heavy", out int wh)) weightHeavyIndex = wh;
+    }
+
+    public BodyJiggle Jiggle { get; private set; }
+
+    // VRoid's bust bones (women only); glutes, thighs, belly and the men's chest need bones added in personajes_vroid.py.
+    void AttachJiggle()
+    {
+        var parts = new List<(Transform, Transform, JiggleZone)>();
+        foreach (var side in new[] { "Left", "Right" })
+            if (Bone(side + "Bust1") != null && Bone(side + "Bust2") != null)
+                parts.Add((Bone(side + "Bust1"), Bone(side + "Bust2"), JiggleZone.Bust));
+        if (parts.Count == 0) return;
+        Jiggle = gameObject.AddComponent<BodyJiggle>();
+        Jiggle.Init(skinnedRenderer, parts);
+        var arms = new List<(Transform, Transform, Transform)>();
+        foreach (var side in new[] { "Left", "Right" })
+            arms.Add((Bone(side + "LowerArm"), Bone(side + "Hand"), Bone(side + "MiddleProximal")));
+        Jiggle.SetArms(arms); // the forearms lift the bust (idle Cruzada)
     }
 
     void CacheBones()
@@ -356,54 +480,43 @@ public sealed class HumanBody : MonoBehaviour
         CheckBlendShape("Shoulders_Wide");
         if (Female)
         {
-            CheckBlendShape("Bust_Small");
+            foreach (var (key, _) in BustChain) CheckBlendShape(key);
             CheckBlendShape("Bust_Big");
         }
         else
         {
             CheckBlendShape("Chest_Big");
         }
-        CheckBlendShape("Waist_Narrow");
-        CheckBlendShape("Waist_Wide");
-        CheckBlendShape("Belly_Big");
-        CheckBlendShape("Arms_Thin");
-        CheckBlendShape("Arms_Thick");
-        CheckBlendShape("Hips_Narrow");
-        CheckBlendShape("Hips_Wide");
-        CheckBlendShape("Thighs_Thin");
-        CheckBlendShape("Thighs_Thick");
-        CheckBlendShape("Glutes_Flat");
-        CheckBlendShape("Glutes_Big");
-        CheckBlendShape("Face_Round");
-        CheckBlendShape("Jaw_Wide");
-        CheckBlendShape("Chin_Long");
-        CheckBlendShape("Eyes_Big");
-        CheckBlendShape("Nose_Small");
-        CheckBlendShape("Nose_Big");
+        foreach (var (_, minus, plus) in SharedKeyPairs)
+        {
+            CheckBlendShape(minus);
+            CheckBlendShape(plus);
+        }
+        foreach (var (_, minus, plus) in FaceKeyPairs)
+        {
+            CheckBlendShape(minus);
+            CheckBlendShape(plus);
+        }
     }
 
     public void Apply(CharacterLook look, Color skin, Color hair, Color eyes)
     {
-        // Creator ids ignored for now: face_long, cheekbones, eye_spacing, eye_tilt, brow_style, brow_height,
-        // nose_length, nose_height, lips_full, mouth_width, mouth_height, ear_size, hair_color,
-        // hair_accessory, beard_style.
-        ApplyPair(look, "weight", "Weight_Thin", "Weight_Heavy");
-        ApplyPair(look, "shoulders", "Shoulders_Narrow", "Shoulders_Wide");
+        // Creator ids with no effect yet: brow_style, hair_accessory, beard_style.
+        zoneScales = CreatorPresets.ZoneScales(look, Female);
+        Bound = Female && look != null && look.Get(BindingLookId) == 1;
         if (Female)
-            ApplyPair(look, "chest", "Bust_Small", "Bust_Big");
+            ApplyBust(Bound ? Mathf.Min(GetSlider(look, "chest"), BustBar.ClosedPlateMax) : GetSlider(look, "chest"));
         else
             ApplyPair(look, "chest", null, "Chest_Big");
-        ApplyPair(look, "waist", "Waist_Narrow", "Waist_Wide");
-        ApplyPair(look, "belly", null, "Belly_Big");
-        ApplyPair(look, "arm_thickness", "Arms_Thin", "Arms_Thick");
-        ApplyPair(look, "hips", "Hips_Narrow", "Hips_Wide");
-        ApplyPair(look, "thighs", "Thighs_Thin", "Thighs_Thick");
-        ApplyPair(look, "glutes", "Glutes_Flat", "Glutes_Big");
-        ApplyPair(look, "face_round", null, "Face_Round");
-        ApplyPair(look, "jaw_width", null, "Jaw_Wide");
-        ApplyPair(look, "chin_length", null, "Chin_Long");
-        ApplyPair(look, "eye_size", null, "Eyes_Big");
-        ApplyPair(look, "nose_width", "Nose_Small", "Nose_Big");
+        if (Jiggle != null)
+        {
+            Jiggle.SetSize((Female ? BustBarValue : GetSlider(look, "chest")) / 100f);
+            Jiggle.SetZoneEnabled(JiggleZone.Bust, !Bound);
+        }
+        foreach (var (id, minus, plus) in SharedKeyPairs) ApplyPair(look, id, minus, plus);
+        foreach (var (id, minus, plus) in FaceKeyPairs) ApplyPair(look, id, minus, plus);
+        // the game's blink may only close what the heavy lid has not already closed
+        BlinkScale = 1f - EyelidHeavyBlinkBake * Mathf.Clamp01((GetSlider(look, "eyelid") - 50f) / 50f) * ZoneScale("Eyelid_Heavy");
 
         heightScale = EvalScale(GetSlider(look, "height"), MinHeightScale, MaxHeightScale);
         float headScale = EvalScale(GetSlider(look, "head_size"), MinHeadScale, MaxHeadScale);
@@ -452,6 +565,36 @@ public sealed class HumanBody : MonoBehaviour
         hairBackScale = EvalScale(GetSlider(look, "hair_back"), MinBackLength, MaxHairLength);
         hairLocksScale = EvalScale(GetSlider(look, "hair_locks"), MinHairLength, MaxHairLength);
         ApplyHairZoneScales(hairRenderer);
+        ShowBinding();
+        UpdateStockingDent();
+    }
+
+    // The bust binding ("venda", femenina_venda.py): the player's own choice in the inventory, a look id (0/1) saved with
+    // PlayerLook; NPC never wear it. While on, the bust is capped at BustBar.ClosedPlateMax so the closed plate fits, its
+    // spring is off, and the cloth shows unless a painted shirt covers it (under a plate it stays inside the plate).
+    public const string BindingLookId = "venda";
+    const string BindingPath = "Armaduras/venda_f";
+    public bool Bound { get; private set; }
+    SkinnedMeshRenderer bindingRenderer;
+    bool shirtPainted; // the painted shirt lies on the skin: the binding is under it, out of sight
+    readonly List<Transform> bindingBoneRoots = new List<Transform>();
+
+    void ShowBinding()
+    {
+        if (Bound && !shirtPainted && bindingRenderer == null)
+        {
+            bindingRenderer = InstantiateAndRebind(BindingPath, "binding", bindingBoneRoots);
+            if (bindingRenderer != null) bindingRenderer.updateWhenOffscreen = true;
+        }
+        if (bindingRenderer == null) return;
+        bindingRenderer.gameObject.SetActive(Bound && !shirtPainted);
+        var src = skinnedRenderer.sharedMesh;
+        var mesh = bindingRenderer.sharedMesh;
+        for (int i = 0; i < mesh.blendShapeCount; i++)
+        {
+            int j = src.GetBlendShapeIndex(mesh.GetBlendShapeName(i));
+            if (j >= 0) bindingRenderer.SetBlendShapeWeight(i, skinnedRenderer.GetBlendShapeWeight(j));
+        }
     }
 
     public void SetOutfit(PaintedOutfit o)
@@ -475,6 +618,106 @@ public sealed class HumanBody : MonoBehaviour
             mat.SetFloat(WaistId, o.Waist);
             mat.SetFloat(NecklineId, o.Neckline);
         }
+        shirtPainted = o.Shirt.a > 0f;
+        nippleShow = shirtPainted ? Mathf.Clamp01(o.Nipple) : NippleUnderBikini;
+        ApplyNipple();
+        ShowBinding();
+    }
+
+    public void SetStocking(StockingLook look) => SetStocking(look, StockingStretch);
+
+    public void SetStocking(StockingLook look, float stretch)
+    {
+        stocking = look;
+        bool on = look.Color.a > StockingOnAlphaThreshold;
+        stockingOn = on;
+        lastStockingDent = -1f;
+        if (!on)
+        {
+            stockingTopLegPos = 0f;
+            for (int i = 0; i < skinMaterials.Count; i++)
+            {
+                var mat = skinMaterials[i];
+                if (mat == null) continue;
+                mat.SetColor(StockingColorId, Color.clear);
+                mat.SetFloat(StockingDentId, 0f);
+                mat.SetFloat(StockingBulgeId, 0f);
+                mat.SetVector(StockingDriveLId, Vector4.zero);
+                mat.SetVector(StockingDriveRId, Vector4.zero);
+            }
+            return;
+        }
+
+        float span = Mathf.Max(1e-5f, LegSpan);
+        stockingTopLegPos = look.Top / span;
+        float bandLeg = StockingBand / span;
+        float bulgeWidthLeg = StockingBulgeWidth / span;
+        for (int i = 0; i < skinMaterials.Count; i++)
+        {
+            var mat = skinMaterials[i];
+            if (mat == null) continue;
+            mat.SetColor(StockingColorId, look.Color);
+            mat.SetFloat(StockingTopId, stockingTopLegPos);
+            mat.SetFloat(StockingBandId, bandLeg);
+            mat.SetFloat(StockingSheerId, Mathf.Clamp01(look.Sheer));
+            mat.SetFloat(StockingStretchId, Mathf.Clamp01(stretch));
+            mat.SetFloat(StockingEdgeId, StockingEdge);
+            mat.SetFloat(StockingBulgeId, StockingBulge);
+            mat.SetFloat(StockingBulgeWidthId, bulgeWidthLeg);
+        }
+        UpdateStockingDent();
+        UpdateStockingDrive();
+    }
+
+    public void UpdateStockingDent()
+    {
+        if (!stockingOn) return;
+        float t = thighsThickIndex >= 0 && skinnedRenderer != null
+            ? skinnedRenderer.GetBlendShapeWeight(thighsThickIndex) / StockingBlendShapeFull : 0f;
+        float w = weightHeavyIndex >= 0 && skinnedRenderer != null
+            ? skinnedRenderer.GetBlendShapeWeight(weightHeavyIndex) / StockingBlendShapeFull : 0f;
+        float thickness = Mathf.Clamp01(Mathf.Max(t, w));
+        float dent = StockingDentBase * (1f + StockingDentThick * thickness);
+        if (Mathf.Abs(dent - lastStockingDent) <= 1e-7f) return;
+        lastStockingDent = dent;
+        for (int i = 0; i < skinMaterials.Count; i++)
+        {
+            var mat = skinMaterials[i];
+            if (mat != null) mat.SetFloat(StockingDentId, dent);
+        }
+    }
+
+    public void UpdateStockingDrive()
+    {
+        if (!stockingOn || legAngles == null || !legAngles.Valid) return;
+        float refDenom = 1f - Mathf.Cos(StockingDriveRefDeg * Mathf.Deg2Rad);
+        Vector4 DriveFor(int side)
+        {
+            float knee = Mathf.Max(0f, legAngles.KneeFlex(side));
+            float hip = Mathf.Max(0f, legAngles.ThighFlex(side)); // backward hip counts 0
+            float ankle = Mathf.Max(0f, legAngles.AnkleFlex(side)); // toes-up counts 0
+            return new Vector4(
+                Mathf.Clamp((1f - Mathf.Cos(knee * Mathf.Deg2Rad)) / refDenom, 0f, StockingDriveMax),
+                Mathf.Clamp((1f - Mathf.Cos(hip * Mathf.Deg2Rad)) / refDenom, 0f, StockingDriveMax),
+                Mathf.Clamp((1f - Mathf.Cos(ankle * Mathf.Deg2Rad)) / refDenom, 0f, StockingDriveMax),
+                0f);
+        }
+        Vector4 driveL = DriveFor(0);
+        Vector4 driveR = DriveFor(1);
+        for (int i = 0; i < skinMaterials.Count; i++)
+        {
+            var mat = skinMaterials[i];
+            if (mat == null) continue;
+            mat.SetVector(StockingDriveLId, driveL);
+            mat.SetVector(StockingDriveRId, driveR);
+        }
+    }
+
+    void LateUpdate()
+    {
+        if (!stockingOn) return;
+        UpdateStockingDent();
+        UpdateStockingDrive();
     }
 
     public SkinnedMeshRenderer HairRenderer => hairRenderer;
@@ -800,7 +1043,7 @@ public sealed class HumanBody : MonoBehaviour
 
     static Mesh GetOrCreatePaintedMesh(bool female, SkinnedMeshRenderer renderer)
     {
-        if (SharedPaintedMeshes.TryGetValue(female, out var cached) && cached != null)
+        if (SharedPaintedMeshes.TryGetValue(female, out var cached) && cached != null && SharedLegMetrics.ContainsKey(female))
             return cached;
 
         var srcMesh = renderer.sharedMesh;
@@ -869,6 +1112,7 @@ public sealed class HumanBody : MonoBehaviour
         float rightLegSpan = Mathf.Max(1e-5f, Vector3.Dot(rightUpperLeg, up) - floor);
 
         var paintUvs = new List<Vector4>(vCount);
+        var isLeg = new bool[vCount];
         for (int i = 0; i < vCount; i++)
         {
             Vector3 v = vertices[i];
@@ -888,6 +1132,7 @@ public sealed class HumanBody : MonoBehaviour
             // Every vertex carries all three positions (they are geometric, so continuous across zone seams): the zone is
             // drawn flat, and a triangle on a seam reads the position of whichever zone it got without a mixed value.
             int zone = ClassifyBoneZone(domName);
+            isLeg[i] = zone == 3;
             bool isRight = v.x > 0f; // mesh space: the Right bones sit at +x
             float torsoPos = (Vector3.Dot(v, up) - hipsUp) / torsoSpan;
             float armPos = Vector3.Dot(v - (isRight ? rightUpperArm : leftUpperArm), isRight ? rightArmDir : leftArmDir) / (isRight ? rightArmLen : leftArmLen);
@@ -895,10 +1140,203 @@ public sealed class HumanBody : MonoBehaviour
             paintUvs.Add(new Vector4(zone, torsoPos, armPos, legPos));
         }
 
+        SharedLegMetrics[female] = new LegMetrics(floor, 0.5f * (leftLegSpan + rightLegSpan));
         copy.SetUVs(3, paintUvs);
         copy.SetUVs(4, vertices); // bind pose, for the skin noise in AnimeToon
+        copy.SetUVs(5, BakeStockingStretchMasks(renderer, copy, boneTrs, boneIndexByName, isLeg));
         SharedPaintedMeshes[female] = copy;
         return copy;
+    }
+
+    // Bakes per-vertex stocking edge strain into UV5 (x knee, y hip, z ankle, w 0) once per sex.
+    // Rotation signs are chosen geometrically by probing a small turn so local bone axes are never assumed.
+    static List<Vector4> BakeStockingStretchMasks(
+        SkinnedMeshRenderer renderer,
+        Mesh mesh,
+        Transform[] boneTrs,
+        Dictionary<string, int> boneIndexByName,
+        bool[] isLeg)
+    {
+        int vCount = mesh.vertexCount;
+        var result = new List<Vector4>(vCount);
+        Transform BoneTr(string n) => boneIndexByName.TryGetValue(n, out int idx) && idx >= 0 && idx < boneTrs.Length ? boneTrs[idx] : null;
+
+        var lu = BoneTr("LeftUpperLeg");
+        var ru = BoneTr("RightUpperLeg");
+        var ll = BoneTr("LeftLowerLeg");
+        var rl = BoneTr("RightLowerLeg");
+        var lf = BoneTr("LeftFoot");
+        var rf = BoneTr("RightFoot");
+        var lt = BoneTr("LeftToes");
+        var rt = BoneTr("RightToes");
+        var hips = BoneTr("Hips");
+        var head = BoneTr("Head");
+
+        if (lu == null || ru == null || ll == null || rl == null || lf == null || rf == null)
+        {
+            for (int i = 0; i < vCount; i++) result.Add(Vector4.zero);
+            return result;
+        }
+
+        var neighbors = BuildVertexNeighbors(mesh.triangles, mesh.vertices);
+        Quaternion lu0 = lu.localRotation, ru0 = ru.localRotation;
+        Quaternion ll0 = ll.localRotation, rl0 = rl.localRotation;
+        Quaternion lf0 = lf.localRotation, rf0 = rf.localRotation;
+        var baked = new Mesh();
+        try
+        {
+            Vector3 lrAxis = (lu.position - ru.position).normalized;
+            if (lrAxis.sqrMagnitude < 1e-6f) lrAxis = Vector3.right;
+            Vector3 worldUp = head != null && hips != null ? (head.position - hips.position).normalized : Vector3.up;
+            if (worldUp.sqrMagnitude < 1e-6f) worldUp = Vector3.up;
+            Vector3 rawFwd = lt != null ? (lt.position - lf.position) : renderer.transform.forward;
+            Vector3 worldForward = Vector3.ProjectOnPlane(rawFwd, worldUp).normalized;
+            if (worldForward.sqrMagnitude < 1e-6f) worldForward = renderer.transform.forward;
+
+            renderer.BakeMesh(baked, true);
+            Vector3[] restVerts = baked.vertices;
+
+            // Knee 90 deg (shin moves backward)
+            float kneeSignL = PickBoneRotationSign(ll, lf, lrAxis, -worldForward);
+            float kneeSignR = PickBoneRotationSign(rl, rf, lrAxis, -worldForward);
+            ll.rotation = Quaternion.AngleAxis(kneeSignL * StockingKneeBakeDeg, lrAxis) * ll.rotation;
+            rl.rotation = Quaternion.AngleAxis(kneeSignR * StockingKneeBakeDeg, lrAxis) * rl.rotation;
+            renderer.BakeMesh(baked, true);
+            float[] kneeStrain = ComputeVertexStrain(restVerts, baked.vertices, neighbors, isLeg);
+            ll.localRotation = ll0;
+            rl.localRotation = rl0;
+
+            // Hip 90 deg (thigh moves forward)
+            float hipSignL = PickBoneRotationSign(lu, ll, lrAxis, worldForward);
+            float hipSignR = PickBoneRotationSign(ru, rl, lrAxis, worldForward);
+            lu.rotation = Quaternion.AngleAxis(hipSignL * StockingHipBakeDeg, lrAxis) * lu.rotation;
+            ru.rotation = Quaternion.AngleAxis(hipSignR * StockingHipBakeDeg, lrAxis) * ru.rotation;
+            renderer.BakeMesh(baked, true);
+            float[] hipStrain = ComputeVertexStrain(restVerts, baked.vertices, neighbors, isLeg);
+            lu.localRotation = lu0;
+            ru.localRotation = ru0;
+
+            // Ankle 40 deg (toes move down)
+            float[] ankleStrain;
+            if (lt != null && rt != null)
+            {
+                float ankleSignL = PickBoneRotationSign(lf, lt, lrAxis, -worldUp);
+                float ankleSignR = PickBoneRotationSign(rf, rt, lrAxis, -worldUp);
+                lf.rotation = Quaternion.AngleAxis(ankleSignL * StockingAnkleBakeDeg, lrAxis) * lf.rotation;
+                rf.rotation = Quaternion.AngleAxis(ankleSignR * StockingAnkleBakeDeg, lrAxis) * rf.rotation;
+                renderer.BakeMesh(baked, true);
+                ankleStrain = ComputeVertexStrain(restVerts, baked.vertices, neighbors, isLeg);
+                lf.localRotation = lf0;
+                rf.localRotation = rf0;
+            }
+            else
+            {
+                ankleStrain = new float[vCount];
+            }
+
+            for (int i = 0; i < vCount; i++)
+                result.Add(isLeg[i] ? new Vector4(kneeStrain[i], hipStrain[i], ankleStrain[i], 0f) : Vector4.zero);
+        }
+        finally
+        {
+            lu.localRotation = lu0;
+            ru.localRotation = ru0;
+            ll.localRotation = ll0;
+            rl.localRotation = rl0;
+            lf.localRotation = lf0;
+            rf.localRotation = rf0;
+            DestroyHairInstance(baked);
+        }
+        return result;
+    }
+
+    static float PickBoneRotationSign(Transform joint, Transform child, Vector3 worldAxis, Vector3 desiredMoveDir)
+    {
+        Quaternion saved = joint.localRotation;
+        Vector3 restChild = child.position;
+        joint.rotation = Quaternion.AngleAxis(StockingBakeSignTestDeg, worldAxis) * joint.rotation;
+        Vector3 delta = child.position - restChild;
+        joint.localRotation = saved;
+        return Vector3.Dot(delta, desiredMoveDir) >= 0f ? 1f : -1f;
+    }
+
+    // Vertices split at UV seams share one neighbour list (welded by position), or the strain jumps across the seam
+    // and shows as flat grey patches beside the kneecap.
+    static List<int>[] BuildVertexNeighbors(int[] tris, Vector3[] positions)
+    {
+        int vCount = positions.Length;
+        var canon = new int[vCount];
+        var byPos = new Dictionary<Vector3Int, int>(vCount);
+        for (int i = 0; i < vCount; i++)
+        {
+            Vector3 p = positions[i] / StockingWeldDistance;
+            var key = new Vector3Int(Mathf.RoundToInt(p.x), Mathf.RoundToInt(p.y), Mathf.RoundToInt(p.z));
+            if (!byPos.TryGetValue(key, out canon[i])) byPos[key] = canon[i] = i;
+        }
+        var neighbors = new List<int>[vCount];
+        for (int i = 0; i < vCount; i++) neighbors[i] = canon[i] == i ? new List<int>(6) : null;
+        for (int i = 0; i < vCount; i++) neighbors[i] ??= neighbors[canon[i]];
+        void Link(int u, int v)
+        {
+            u = canon[u];
+            v = canon[v];
+            if (u == v) return;
+            var list = neighbors[u];
+            if (!list.Contains(v)) list.Add(v);
+        }
+        for (int t = 0; t + 2 < tris.Length; t += 3)
+        {
+            int a = tris[t], b = tris[t + 1], c = tris[t + 2];
+            Link(a, b); Link(a, c);
+            Link(b, a); Link(b, c);
+            Link(c, a); Link(c, b);
+        }
+        return neighbors;
+    }
+
+    static float[] ComputeVertexStrain(Vector3[] restVerts, Vector3[] posedVerts, List<int>[] neighbors, bool[] isLeg)
+    {
+        int n = restVerts.Length;
+        var a = new float[n];
+        var b = new float[n];
+        for (int i = 0; i < n; i++)
+        {
+            var nb = neighbors[i];
+            float sum = 0f;
+            int count = 0;
+            Vector3 rv = restVerts[i];
+            Vector3 pv = posedVerts[i];
+            for (int k = 0; k < nb.Count; k++)
+            {
+                int j = nb[k];
+                float restLen = (restVerts[j] - rv).magnitude;
+                if (restLen <= 1e-6f) continue;
+                float posedLen = (posedVerts[j] - pv).magnitude;
+                sum += posedLen / restLen - 1f;
+                count++;
+            }
+            a[i] = count > 0 ? sum / count : 0f;
+        }
+
+        float[] src = a, dst = b;
+        for (int pass = 0; pass < StockingStrainSmoothPasses; pass++)
+        {
+            for (int i = 0; i < n; i++)
+            {
+                var nb = neighbors[i];
+                float sum = src[i];
+                for (int k = 0; k < nb.Count; k++) sum += src[nb[k]];
+                dst[i] = sum / (nb.Count + 1);
+            }
+            (src, dst) = (dst, src);
+        }
+
+        for (int i = 0; i < n; i++)
+        {
+            if (!isLeg[i]) { src[i] = 0f; continue; }
+            src[i] = Mathf.Clamp(src[i], StockingStrainMin, StockingStrainMax) / StockingStrainFull;
+        }
+        return src;
     }
 
     static int ClassifyBoneZone(string boneName)
@@ -921,14 +1359,72 @@ public sealed class HumanBody : MonoBehaviour
             ? Mathf.Lerp(min, 1f, slider / 50f)
             : Mathf.Lerp(1f, max, (slider - 50f) / 50f);
 
+    // The "Busto" bar's keys by the nipple's projection (mm, see BustBar): each bar value blends the two neighbours.
+    // null is the body with no bust key. Numbers from personajes_vroid.generate('f') (bust_chain_proj_mm).
+    static readonly (string key, float mm)[] BustChain =
+    {
+        ("Bust_Small", BustBar.SmallMm), (null, BustBar.RestMm), ("Bust_15", 34.9f), ("Bust_35", 53.5f),
+        ("Bust_55", 72.9f), ("Bust_75", 91.7f), ("Bust_Max", BustBar.MaxMm),
+    };
+
+    // The "Busto" bar last applied (HeavyArmour picks the torso piece by it, BustBar.TorsoPiece). The garments carry the
+    // same chain keys and copy the body's weights; Bust_Big (v9) stays at 0.
+    public int BustBarValue { get; private set; }
+
+    void ApplyBust(int bar)
+    {
+        float mm = BustBar.Mm(bar);
+        int i = 0;
+        while (i < BustChain.Length - 2 && mm > BustChain[i + 1].mm) i++;
+        float f = Mathf.Clamp01((mm - BustChain[i].mm) / (BustChain[i + 1].mm - BustChain[i].mm));
+        foreach (var (key, _) in BustChain)
+            if (key != null) SetBlendShape(key, 0f);
+        if (BustChain[i].key != null) SetBlendShape(BustChain[i].key, (1f - f) * 100f * ZoneScale(BustChain[i].key));
+        if (BustChain[i + 1].key != null) SetBlendShape(BustChain[i + 1].key, f * 100f * ZoneScale(BustChain[i + 1].key));
+        SetBlendShape("Bust_Big", 0f);
+        BustBarValue = bar;
+        bustPair = i;
+        bustPairShare = f;
+        ApplyNipple();
+    }
+
+    // Nipple relief (personajes_vroid.nipple_keys): one key per chain size, weighed like the chain pair, times how much
+    // the garment over it lets it show (PaintedOutfit.Nipple; the painted bikini when no top is painted). Off under
+    // the binding.
+    const float NippleUnderBikini = 0.5f;
+    int bustPair = -1;
+    float bustPairShare;
+    float nippleShow = NippleUnderBikini;
+
+    static string NippleKey(string chainKey) => chainKey == null ? "Pezon" : "Pezon" + chainKey.Substring("Bust".Length);
+
+    void ApplyNipple()
+    {
+        if (!Female || bustPair < 0) return;
+        float show = Bound ? 0f : nippleShow;
+        foreach (var (key, _) in BustChain) SetBlendShape(NippleKey(key), 0f);
+        var (a, b) = (BustChain[bustPair].key, BustChain[bustPair + 1].key);
+        SetBlendShape(NippleKey(a), (1f - bustPairShare) * show * 100f);
+        SetBlendShape(NippleKey(b), bustPairShare * show * 100f);
+    }
+
     void ApplyPair(CharacterLook look, string sliderId, string minusKey, string plusKey)
     {
         int v = GetSlider(look, sliderId);
         float minus = Mathf.Clamp01((50f - v) / 50f) * 100f;
         float plus = Mathf.Clamp01((v - 50f) / 50f) * 100f;
-        if (!string.IsNullOrEmpty(minusKey)) SetBlendShape(minusKey, minus);
-        if (!string.IsNullOrEmpty(plusKey)) SetBlendShape(plusKey, plus);
+        if (!string.IsNullOrEmpty(minusKey)) SetBlendShape(minusKey, minus * ZoneScale(minusKey));
+        if (!string.IsNullOrEmpty(plusKey)) SetBlendShape(plusKey, plus * ZoneScale(plusKey));
     }
+
+    // Pull-back from CreatorPresets.ZoneScales for keys whose sum with others would pass the zone cap.
+    Dictionary<string, float> zoneScales;
+
+    float ZoneScale(string key) =>
+        zoneScales != null && zoneScales.TryGetValue(key, out float s) ? s : 1f;
+
+    // Multiplier for the game's Blink weight: 1 minus what Eyelid_Heavy already closes, so lid + blink never pass shut.
+    public float BlinkScale { get; private set; } = 1f;
 
     void CheckBlendShape(string key)
     {

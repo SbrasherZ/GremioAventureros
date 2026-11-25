@@ -157,13 +157,19 @@ public partial class GuildBootstrap
         SliderDef(CreatorBranch.Face, "Forma", "face_round", "Cara redonda"),
         SliderDef(CreatorBranch.Face, "Forma", "face_long", "Cara larga"),
         SliderDef(CreatorBranch.Face, "Forma", "jaw_width", "Ancho de mandíbula"),
+        SliderDef(CreatorBranch.Face, "Forma", "jaw_angle", "Ángulo de mandíbula"),
         SliderDef(CreatorBranch.Face, "Forma", "chin_length", "Largo del mentón"),
+        SliderDef(CreatorBranch.Face, "Forma", "chin_shape", "Forma del mentón", hint: "Punta — Ancho"),
         SliderDef(CreatorBranch.Face, "Forma", "cheekbones", "Pómulos"),
 
         // Cara > Ojos
         SliderDef(CreatorBranch.Face, "Ojos", "eye_size", "Tamaño de ojos"),
+        SliderDef(CreatorBranch.Face, "Ojos", "eyelid", "Párpado", hint: "Abierto — Pesado"),
+        SliderDef(CreatorBranch.Face, "Ojos", "eye_length", "Largo del ojo", hint: "Redondo — Rasgado"),
+        SliderDef(CreatorBranch.Face, "Ojos", "eye_height", "Alto del ojo"),
+        SliderDef(CreatorBranch.Face, "Ojos", "eye_tilt", "Inclinación", hint: "Caída — Hacia arriba"),
         SliderDef(CreatorBranch.Face, "Ojos", "eye_spacing", "Separación"),
-        SliderDef(CreatorBranch.Face, "Ojos", "eye_tilt", "Inclinación"),
+        SliderDef(CreatorBranch.Face, "Ojos", "eye_position", "Posición del ojo", hint: "Baja — Alta"),
         ColorDef(CreatorBranch.Face, "Ojos", "eye_color", "Color de ojos", EyePalette),
 
         // Cara > Cejas
@@ -409,6 +415,21 @@ public partial class GuildBootstrap
             if (!draftLook.Values.ContainsKey(def.Id))
                 draftLook.Set(def.Id, def.DefaultValue);
         }
+        draftLook.Set(CreatorPresets.MaturityId, 0);
+        draftLook.Set("chest", ChestDefault(draftLook.Female));
+    }
+
+    // "chest" is one id for both bars: a woman starts with the smallest bust and grows it as she likes (author,
+    // 2026-11-24; 7 is the plain body, BustBar); a man's "Pecho" only grows above 50.
+    static int ChestDefault(bool female) => female ? 0 : CreatorSliderDefault;
+
+    // Switching sex moves the chest bar to the other default only if the player has not touched it.
+    void SwitchCreatorSex(bool female)
+    {
+        if (draftLook.Female == female) return;
+        if (draftLook.Get("chest", ChestDefault(draftLook.Female)) == ChestDefault(draftLook.Female))
+            draftLook.Set("chest", ChestDefault(female));
+        draftLook.Female = female;
     }
 
     void RandomizeCreatorValues()
@@ -428,6 +449,7 @@ public partial class GuildBootstrap
         }
         if (draftLook.Female)
             draftLook.Set("beard_style", 0);
+        draftLook.Set(CreatorPresets.MaturityId, 0); // random bars are not a point on the age shortcut
     }
 
     void ReturnFromCreator()
@@ -568,6 +590,8 @@ public partial class GuildBootstrap
         GUILayout.Label($"{CreatorBranchNames[(int)creatorBranch]} · {creatorSubBranch}", UiTheme.WindowTitle);
         GUILayout.Space(gap * 0.5f);
 
+        DrawCreatorQuickControls(s, gap);
+
         creatorScroll = GUILayout.BeginScrollView(creatorScroll, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
         foreach (var def in CreatorControls)
         {
@@ -581,6 +605,32 @@ public partial class GuildBootstrap
         GUILayout.EndVertical();
         UiTheme.Corners(GUILayoutUtility.GetLastRect());
         GUILayout.EndArea();
+    }
+
+    // Shortcuts above every page: the age bar (moves the other bars, which stay editable) and the eye type buttons.
+    void DrawCreatorQuickControls(float s, float gap)
+    {
+        int maturity = Mathf.Clamp(draftLook.Get(CreatorPresets.MaturityId, 0), 0, CreatorPresets.MaturityMax);
+        GUILayout.BeginHorizontal();
+        GUILayout.Label("Madurez", UiTheme.WindowText);
+        GUILayout.FlexibleSpace();
+        GUILayout.Label("Joven — Madura", UiTheme.WindowSmall);
+        GUILayout.Space(Mathf.Round(6f * s));
+        GUILayout.Label(maturity.ToString(), UiTheme.WindowSmall);
+        GUILayout.EndHorizontal();
+        int next = Mathf.Clamp(Mathf.RoundToInt(GUILayout.HorizontalSlider(maturity, 0, CreatorPresets.MaturityMax)), 0, CreatorPresets.MaturityMax);
+        if (next != maturity) CreatorPresets.MoveMaturity(draftLook, next, draftLook.Female);
+
+        GUILayout.Space(gap * 0.5f);
+        GUILayout.Label("Tipo de ojos", UiTheme.WindowText);
+        GUILayout.BeginHorizontal();
+        for (int i = 0; i < CreatorPresets.EyeTypeNames.Length; i++)
+        {
+            if (GUILayout.Button(CreatorPresets.EyeTypeNames[i], UiTheme.Button, GUILayout.Height(Mathf.Round(CreatorControlButtonHeight * s))))
+                CreatorPresets.ApplyEyeType(draftLook, i);
+        }
+        GUILayout.EndHorizontal();
+        GUILayout.Space(gap);
     }
 
     void DrawCreatorControl(CreatorControlDef def, float s)
@@ -714,12 +764,12 @@ public partial class GuildBootstrap
 
         GUI.contentColor = !draftLook.Female ? UiTheme.AccentColor : prevColor;
         if (GUILayout.Button("Hombre", UiTheme.Button, GUILayout.Width(sexW), GUILayout.Height(btnH)))
-            draftLook.Female = false;
+            SwitchCreatorSex(false);
 
         GUI.contentColor = draftLook.Female ? UiTheme.AccentColor : prevColor;
         if (GUILayout.Button("Mujer", UiTheme.Button, GUILayout.Width(sexW), GUILayout.Height(btnH)))
         {
-            draftLook.Female = true;
+            SwitchCreatorSex(true);
             var subs = SubBranchesFor(creatorBranch, true);
             if (!subs.Contains(creatorSubBranch) && subs.Count > 0)
                 creatorSubBranch = subs[0];

@@ -13,7 +13,7 @@ sealed class ArmourImport : AssetPostprocessor
     const string TexturasRoot = "Assets/Resources/Armaduras/texturas/";
     const string LitShaderName = "Universal Render Pipeline/Lit";
 
-    const uint ImporterVersion = 7; // bump when the settings below change so armour assets reimport
+    const uint ImporterVersion = 8; // bump when the settings below change so armour assets reimport
     const float FullMetallic = 1f; // multiplier over _MetallicGlossMap RGB (metallic channel)
     const float FullSmoothness = 1f; // multiplier over _MetallicGlossMap A (smoothness channel)
     const float MetallicAlphaChannel = 0f; // URP Lit smoothness source: 0 = Metallic Alpha, 1 = Albedo Alpha
@@ -55,6 +55,8 @@ sealed class ArmourImport : AssetPostprocessor
         new MaterialSpec("decor_raso",       3f, 0.8f, twoSided: true),
         new MaterialSpec("decor_borde_terciopelo", 3f, 1.2f, twoSided: true),
         new MaterialSpec("decor_terciopelo",       3f, 1.2f, twoSided: true),
+        // bust binding (femenina_venda.py): white linen with its own baked base, never tinted
+        new MaterialSpec("decor_borde_venda", 4f, 0.6f, twoSided: true),
         new MaterialSpec("decor_borde", 4f, 0.6f, twoSided: true),
         new MaterialSpec("decor",       4f, 0.6f, twoSided: true),
     };

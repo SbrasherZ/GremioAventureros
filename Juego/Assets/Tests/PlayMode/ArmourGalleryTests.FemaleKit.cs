@@ -123,6 +123,10 @@ public partial class ArmourGalleryTests
         var weights = skin.sharedMesh.boneWeights;
         var bones = skin.bones;
         var tr = skin.transform;
+        var paintUvs = new List<Vector4>();
+        skin.sharedMesh.GetUVs(3, paintUvs);
+        bool hasStocking = body.HasStocking;
+        float stockingTop = body.StockingTopLegPos;
         var knees = new[] { body.Bone("LeftLowerLeg").position, body.Bone("RightLowerLeg").position };
         int back = 0, side = 0, front = 0, total = 0, backTotal = 0;
         var byBone = new SortedDictionary<string, int>();
@@ -138,10 +142,17 @@ public partial class ArmourGalleryTests
             float dot = Vector3.Dot(n, facing.forward);
             total++;
             if (dot < -SectorDot) backTotal++;
-            var ray = new Ray(p - n * CoverRayLift, n);
             bool covered = false;
-            foreach (var col in shells)
-                if (col.Raycast(ray, out _, CoverRay + CoverRayLift)) { covered = true; break; }
+            // Behaviour change: short-skirt stockings are now painted in the skin shader rather than separate geometry,
+            // so leg-zone skin (zone 3) below the stocking top counts as covered by the stocking.
+            if (hasStocking && i < paintUvs.Count && Mathf.RoundToInt(paintUvs[i].x) == 3 && paintUvs[i].w < stockingTop)
+                covered = true;
+            if (!covered)
+            {
+                var ray = new Ray(p - n * CoverRayLift, n);
+                foreach (var col in shells)
+                    if (col.Raycast(ray, out _, CoverRay + CoverRayLift)) { covered = true; break; }
+            }
             if (covered) continue;
             if (dot > SectorDot) front++;
             else if (dot < -SectorDot)
@@ -576,7 +587,7 @@ public partial class ArmourGalleryTests
                 yield break;
             }
             SkinnedMeshRenderer peto = null;
-            foreach (var r in armour.Renderers) if (r != null && r.name.StartsWith("peto_placas")) peto = r;
+            foreach (var r in armour.Renderers) if (r != null && r.name.StartsWith("peto_")) peto = r; // closed plate, half cup or corset, by bust
             var face = Stage + Vector3.forward * GuardFaceDistance;
             yield return null;
 

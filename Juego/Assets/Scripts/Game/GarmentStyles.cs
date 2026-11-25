@@ -12,6 +12,11 @@ public static class GarmentStyles
         ("Jubón verde", new Color(0.18f, 0.42f, 0.24f)),
     };
 
+    // How much each chest garment lets the nipple show (author, 2026-11-24: shirts with and without a bra, by
+    // intensity): fine linen with no bra marks most, a padded doublet not at all. Same order as ChestStyles.
+    // A secret stat (author, 2026-11-25): never shown on screen.
+    static readonly float[] ChestNipple = { 0.8f, 0f, 0.6f, 0f };
+
     static readonly (string Name, Color Color)[] LegsStyles =
     {
         ("Pantalón pardo", new Color(0.32f, 0.23f, 0.15f)),
@@ -57,6 +62,9 @@ public static class GarmentStyles
         var list = StylesFor(slot);
         return list[WrapIndex(style, list.Length)].Name;
     }
+
+    public static float Nipple(GearSlot slot, int style) =>
+        slot == GearSlot.Chest ? ChestNipple[WrapIndex(style, ChestNipple.Length)] : 0f;
 
     public static Color Color(GearSlot slot, int style)
     {

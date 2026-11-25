@@ -20,4 +20,5 @@ public struct PaintedOutfit
     public float BootTop;
     public float Waist;
     public float Neckline;
+    public float Nipple; // 0..1: how much the painted shirt lets the nipple relief show (GarmentStyles.Nipple; 0 = a bra)
 }

@@ -7,7 +7,7 @@ weights). The section is not the male superellipse (it widened the whole armour)
 ray map of the skin, so waist and hips come out on their own, and two round cups are pushed straight
 forward on top (depth, not width): half spheres with a crisp underbust crease, a valley between them.
 Weights stay on the torso bones (never the VRoid bust spring bones, which would bend the plate);
-the female body keys (Bust_Small, Bust_Big too) are copied and smoothed along the mesh.
+the female body keys (Bust_Small, Bust_Big and the bust bar's chain) are copied and smoothed along the mesh.
 Out: salida/Armaduras/peto_placas_f.blend/.fbx, docs/galeria/personajes/femenina_peto.png.
 """
 import math
@@ -256,6 +256,39 @@ def cut_top(top, table):
     return f
 
 
+# Big-bust variants (author, 2026-11-24): a plate that copies the bust reads as metal only up to the "Busto" bar
+# ~35 (45 mm; at 40 it stretches 32 % and bends 26 deg in the cleavage, at 50 it reads as cloth). Above it the
+# game swaps the closed peto for one of these (or binds the bust, the "venda"). The top edge is a table like
+# ARMCUT_FRONT (angle from the front centre in deg -> z), taken with the min of both.
+# B half cup (bar 35-70): the plate holds the lower half of the bust, a smooth bowl that still reads as metal at 80.
+# A corset (bar 70+): the top edge runs under the lowest skin of Bust_Max at each angle (1.103-1.11 to 40 deg,
+# 1.12 at 45, 1.14 at 55-65, nothing past 70) minus ~1 cm, so the bust never reaches it; gorget and back stay,
+# the civilian top shows above.
+BUST_VARIANTS = {
+    "peto_media_copa_f": dict(top=((0, 1.205), (15, 1.228), (30, 1.238), (50, 1.25), (66, 1.245), (78, 1.235),
+                                   (90, 1.225), (100, 1.22))),
+    # author, 2026-11-24: «el metal un poco más arriba»: 5 mm under the bust instead of ~1 cm, faster up the side
+    "peto_corse_f": dict(top=((0, 1.098), (30, 1.098), (40, 1.10), (45, 1.112), (55, 1.132), (65, 1.15), (72, 1.19),
+                              (80, 1.215), (90, 1.22), (100, 1.22)), breast_v=(1.03, 1.03), lames=1),
+}
+RARITY = "Comun"            # project rule: every piece is born with its rarity
+
+
+def build_bust_variant(body_obj, rig, name, st=STYLE, keys=True):
+    """A big-bust peto (BUST_VARIANTS): fp.build with the top edge lowered by its table."""
+    global ARMCUT_FRONT
+    v = BUST_VARIANTS[name]
+    base = ARMCUT_FRONT
+    ARMCUT_FRONT = tuple((a, min(z, float(np.interp(a, [x for x, _ in base], [y for _, y in base]))))
+                         for a, z in v["top"])
+    try:
+        ob = build(body_obj, rig, dict(st, **{k: x for k, x in v.items() if k != "top"}), name=name, keys=keys)
+    finally:
+        ARMCUT_FRONT = base
+    ob["rareza"] = RARITY
+    return ob
+
+
 def plates(T, st):
     """pp.plates with the measured armhole cut on the breastplate top (the back plate is untouched)."""
     out = pp.plates(T, st)
@@ -299,17 +332,24 @@ def details(target, T, mats, st):
     return pp.to_object(bm, "detalles", mats)
 
 
-def copy_keys(ob, body_obj, rig):
-    """pa.copy_body_keys with the female keys (it lists the male ones): Surface Deform bound at rest."""
+# The "Busto" bar's chain (personajes_vroid.bust_chain; Unity HumanBody.BustChain blends two neighbours). Every
+# female piece carries them like the body, so HeavyArmour.SyncShapes copies the body's weights one to one.
+BUST_CHAIN = tuple(n for n, _ in pv.BUST_STEPS) + ("Bust_Max",)
+RIGID_ISLAND = 400          # islands up to this many verts (rivets, buckles) move whole with a bust key
+
+
+def bind_keys(ob, body_obj, names):
+    """Surface Deform bound to the body as `ob` is now, each body key applied as a shape key of `ob`. Every key
+    of `ob` must be off: apply-as-shape-key keeps the current mix (the knee's Knee_L/R left on added 37 mm to
+    every key copied onto rodilleras_f, the 'loose kneecap' of the mature-body keys)."""
     kb = body_obj.data.shape_keys.key_blocks
-    names = [k for k in list(pv.KEYS_BODY) + list(pv.KEYS_SEX["f"]) if k in kb]
-    rig.data.pose_position = "REST"
     sd = ob.modifiers.new("follow", "SURFACE_DEFORM")
     sd.target = body_obj
     with bpy.context.temp_override(object=ob, active_object=ob, selected_objects=[ob]):
         bpy.ops.object.modifier_move_to_index(modifier=sd.name, index=0)
         bpy.ops.object.surfacedeform_bind(modifier=sd.name)
-        ob.shape_key_add(name="Basis", from_mix=False)
+        if ob.data.shape_keys is None:
+            ob.shape_key_add(name="Basis", from_mix=False)
         for n in names:
             kb[n].value = 1.0
             bpy.context.view_layer.update()
@@ -318,13 +358,86 @@ def copy_keys(ob, body_obj, rig):
             k.name, k.value = n, 0.0
             kb[n].value = 0.0
         bpy.ops.object.modifier_remove(modifier=sd.name)
+
+
+def cup_lift(ob, st=STYLE):
+    """Per vertex, the forward push of this peto's own cups (FTorso.point): (n, 3), +Y takes it out."""
+    b = st["bust"]
+    co = np.array([v.co for v in ob.data.vertices])
+    lift = np.zeros_like(co)
+    lift[:, 1] = [b["lift"] * cup_shape(x, z, b) if y < pp.AXIS[1] else 0.0 for x, y, z in co]
+    return lift
+
+
+def copy_chain(ob, body_obj, rig, flat=None, names=BUST_CHAIN):
+    """The bust chain keys. `flat` (n, 3) is added to the plate while binding: the peto's cups come out
+    (cup_lift), so from Bust_15 up the plate hugs the grown bust instead of carrying a 16 mm dome whose edge
+    rode on it as a crease (Bust_15 is 18 mm over the rest bust, about the dome). Small islands move whole."""
+    names = [n for n in names if n in body_obj.data.shape_keys.key_blocks]
+    if not names:
+        return
+    rig.data.pose_position = "REST"
+    keys = ob.data.shape_keys.key_blocks if ob.data.shape_keys else []
+    saved = {k.name: k.value for k in keys}
+    for k in keys:
+        k.value = 0.0
+    co = np.array([v.co for v in ob.data.vertices])
+    if flat is not None:
+        ob.data.vertices.foreach_set("co", (co + flat).ravel())
+        if keys:
+            keys[0].data.foreach_set("co", (co + flat).ravel())
+    bind_keys(ob, body_obj, names)
+    ob.data.vertices.foreach_set("co", co.ravel())
+    keys = ob.data.shape_keys.key_blocks
+    keys[0].data.foreach_set("co", co.ravel())
+    for n, v in saved.items():
+        keys[n].value = v
+    ob.data.update()
+    rig.data.pose_position = "POSE"
+
+
+def rigid_islands(ob, names=BUST_CHAIN, most=RIGID_ISLAND):
+    """Rivets and buckles keep their shape under a bust key (their mean offset): Surface Deform stretched them."""
+    me = ob.data
+    parent = np.arange(len(me.vertices))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+    for e in me.edges:
+        a, b = find(e.vertices[0]), find(e.vertices[1])
+        if a != b:
+            parent[a] = b
+    lab = np.array([find(i) for i in range(len(parent))])
+    ids, cnt = np.unique(lab, return_counts=True)
+    kb = me.shape_keys.key_blocks
+    basis = np.array([v.co for v in kb[0].data])
+    for n in [n for n in names if n in kb]:
+        D = np.array([v.co for v in kb[n].data]) - basis
+        for i in ids[cnt <= most]:
+            m = lab == i
+            D[m] = D[m].mean(0)
+        kb[n].data.foreach_set("co", (basis + D).ravel())
+
+
+def copy_keys(ob, body_obj, rig, flat=None):
+    """pa.copy_body_keys with the female keys (it lists the male ones): Surface Deform bound at rest; then the
+    bust chain (copy_chain, `flat` for a plate with its own cups), all blurred along the mesh."""
+    kb = body_obj.data.shape_keys.key_blocks
+    names = [k for k in list(pv.KEYS_BODY) + list(pv.KEYS_SEX["f"]) if k in kb]
+    rig.data.pose_position = "REST"
+    bind_keys(ob, body_obj, names)
+    copy_chain(ob, body_obj, rig, flat)
     rig.data.pose_position = "POSE"
     smooth_keys(ob)
+    rigid_islands(ob)
 
 
-def smooth_keys(ob, rounds=KEY_SMOOTH):
-    """Blur every key's offsets along the mesh edges: a rim bound to other body faces than its plate
-    tore off it with Bust_Big (a crack along the armhole); smoothed, plate and rim move together."""
+def smooth_keys(ob, rounds=KEY_SMOOTH, names=None):
+    """Blur every key's offsets (or only `names`) along the mesh edges: a rim bound to other body faces than its
+    plate tore off it with Bust_Big (a crack along the armhole); smoothed, plate and rim move together."""
     me = ob.data
     n = len(me.vertices)
     e = np.empty(len(me.edges) * 2, dtype=np.int64)
@@ -334,6 +447,8 @@ def smooth_keys(ob, rounds=KEY_SMOOTH):
     basis = np.empty(n * 3)
     me.shape_keys.key_blocks[0].data.foreach_get("co", basis)
     for kb in me.shape_keys.key_blocks[1:]:
+        if names is not None and kb.name not in names:
+            continue
         co = np.empty(n * 3)
         kb.data.foreach_get("co", co)
         d = (co - basis).reshape(n, 3)
@@ -378,7 +493,7 @@ def build(body_obj, rig, st=STYLE, name=NAME, keys=True):
     ob.vertex_groups["UpperChest"].add([v.index for v in lone if v.co.z <= 1.36], 1.0, "REPLACE")
     assert all(sum(g.weight for g in v.groups) > 1e-4 for v in ob.data.vertices), "unweighted verts"
     if keys:
-        copy_keys(ob, body_obj, rig)
+        copy_keys(ob, body_obj, rig, flat=cup_lift(ob, st))
     print("%s: %d verts, %d tris, %d to Neck, %d to UpperChest" % (
         name, len(ob.data.vertices), sum(len(p.vertices) - 2 for p in ob.data.polygons),
         len(neck), len(lone) - len(neck)))
