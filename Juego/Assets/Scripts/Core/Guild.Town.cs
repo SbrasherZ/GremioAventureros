@@ -909,6 +909,24 @@ namespace AdventurersGuild.Core
             return true;
         }
 
+        // The player adventurer buys units from an NPC's shop sale list for PlayerGear, paying the owner from PlayerAdventurer.Copper.
+        public bool PlayerAdventurerBuysAtShop(Home shop, Resource r, int units)
+        {
+            var buyer = PlayerAdventurer;
+            if (buyer == null || shop == null || !shop.IsShop || shop.Owner == null || shop.Owner == buyer || r == null || units <= 0)
+                return false;
+            if (!shop.ShopForSale.TryGetValue(r.Id, out int available) || available < units) return false;
+            long totalLong = (long)ShopSellPrice(r) * units;
+            if (totalLong > buyer.Copper || PlayerGear.RoomFor(r.Id) < units) return false;
+            int total = (int)totalLong;
+            buyer.Copper -= total;
+            shop.Owner.Copper += total;
+            Take(shop.ShopForSale, r.Id, units);
+            PlayerGear.AddResource(r.Id, units, r.Rarity);
+            buyer.Memories.Add(MemoryKind.Purchase, shop.Owner.Name, null, Day, Feeling.Joy, MemoryWeights.Purchase);
+            return true;
+        }
+
         // With ShopBuyChance, buys one unit of a random resource from a random non-owned shop's public sale list.
         public (Adventurer owner, Resource resource, int price)? BuyAtShop(Adventurer buyer, Random rng)
         {
@@ -1311,13 +1329,24 @@ namespace AdventurersGuild.Core
             return true;
         }
 
-        // Heals all battle scars (1, 2, 3, 9) on the Boss's look at a finished Temple, keeping tattoos intact.
+        // Heals all battle scars (1, 2, 3, 9) on the player's look at a finished Temple, keeping tattoos intact.
+        // Charges the guild till in Boss mode, or PlayerAdventurer.Copper in adventurer mode.
         public bool CureBossScars()
         {
             if (PlayerLook == null || !ScarRules.HasScars(PlayerLook)
-                || FinishedSiteCount(GuildSiteKind.Temple) <= 0 || Copper < TempleCureCost)
+                || FinishedSiteCount(GuildSiteKind.Temple) <= 0)
                 return false;
-            Copper -= TempleCureCost;
+            var me = PlayerAdventurer;
+            if (me != null)
+            {
+                if (me.Copper < TempleCureCost) return false;
+                me.Copper -= TempleCureCost;
+            }
+            else
+            {
+                if (Copper < TempleCureCost) return false;
+                Copper -= TempleCureCost;
+            }
             ScarRules.ClearScars(PlayerLook);
             return true;
         }

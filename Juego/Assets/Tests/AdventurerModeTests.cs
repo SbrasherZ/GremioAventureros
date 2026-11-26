@@ -138,5 +138,217 @@ namespace AdventurersGuild.Core.Tests
             Assert.Greater(refused, accepted, "most rivals refuse");
             Assert.Greater(accepted, 0, "but a few change their mind (Guild.RivalJoins)");
         }
+
+        [Test]
+        public void SplitCopperSplitsEvenlyWithRemainderToLeaderFirst()
+        {
+            CollectionAssert.AreEqual(new[] { 134, 133, 133 }, OutingRules.SplitCopper(400, 3));
+            CollectionAssert.AreEqual(new[] { 134, 134, 133 }, OutingRules.SplitCopper(401, 3));
+            CollectionAssert.AreEqual(new[] { 50, 50 }, OutingRules.SplitCopper(100, 2));
+            CollectionAssert.AreEqual(new[] { 1, 0, 0 }, OutingRules.SplitCopper(1, 3));
+            CollectionAssert.AreEqual(new[] { 0, 0, 0 }, OutingRules.SplitCopper(0, 3));
+            CollectionAssert.AreEqual(Array.Empty<int>(), OutingRules.SplitCopper(100, 0));
+        }
+
+        [Test]
+        public void DistributeAdventurerHaulSplitsCoinsAndSendsOverflowToPersonalStorage()
+        {
+            var leader = Member("Yo");
+            var c0 = Member("Aldric");
+            var c1 = Member("Mira");
+            var gear = new BossGear();
+            var storage = new PlayerStorage();
+            // Fill every backpack cell except the last one.
+            for (int i = 0; i < BossGear.BackpackSize - 1; i++)
+                gear.Backpack[i] = GearItem.OfArmour(GearSlot.Feet, Armour.Cloth, Rarity.Common, 100 + i);
+
+            var sword = WeaponGenerator.Generate(WeaponFamily.Sword, 12, null, Rarity.Rare);
+            var bow = WeaponGenerator.Generate(WeaponFamily.Bow, 13, null, Rarity.Epic);
+            var haul = new OutingHaul { Copper = 100 };
+            haul.AddResource(Crafting.CopperOreId, GearTuning.StackMax + 15);
+            haul.AddResource("piel_lobo", 6);
+            haul.Weapons.Add(sword);
+            haul.Weapons.Add(bow);
+
+            var dist = OutingRules.DistributeAdventurerHaul(haul, leader, new[] { c0, c1 }, gear, storage);
+
+            Assert.AreEqual(34, dist.PlayerCopper);
+            CollectionAssert.AreEqual(new[] { 33, 33 }, dist.CompanionCopper);
+            Assert.AreEqual(34, leader.Copper);
+            Assert.AreEqual(33, c0.Copper);
+            Assert.AreEqual(33, c1.Copper);
+
+            // One free cell held one full stack of copper ore; the remainder, second resource and both weapons overflow safely to personal storage.
+            Assert.AreEqual(GearTuning.StackMax, gear.CountResource(Crafting.CopperOreId));
+            Assert.AreEqual(15, storage.Resources[Crafting.CopperOreId]);
+            Assert.AreEqual(6, storage.Resources["piel_lobo"]);
+            Assert.AreEqual(2, storage.Weapons.Count);
+            Assert.AreSame(sword, storage.Weapons[0]);
+            Assert.AreSame(bow, storage.Weapons[1]);
+            Assert.IsTrue(dist.AnyOverflow);
+            Assert.AreEqual(0, dist.WeaponsToBackpack.Count);
+            Assert.AreEqual(2, dist.WeaponsToStorage.Count);
+        }
+
+        [Test]
+        public void AdventurerModeOutingSettlesPlayerAsRealPartyMemberAndNeverLeaksToGuild()
+        {
+            var g = GuildWithPlayer();
+            g.Copper = 500;
+            g.Story = new NarrativeData
+            {
+                Traits = new List<Trait>(),
+                Reports = new List<ReportTemplate>(),
+                Chatter = new List<ChatterLine>(),
+                Places = new List<Place>(),
+                Enemies = new List<Enemy>(),
+                Resources = new List<Resource>
+                {
+                    new Resource { Id = Crafting.CopperOreId, Unit = "mineral de cobre", Units = "minerales de cobre", Price = 10, Rarity = Rarity.Common },
+                },
+            };
+            var player = g.PlayerAdventurer;
+            var c0 = Member("Aldric");
+            var c1 = Member("Mira", cls: AdventurerClass.Marksman);
+            g.Adventurers.Add(c0);
+            g.Adventurers.Add(c1);
+
+            var mission = new Mission("Mazmorra F", Rank.F, true, 400);
+            var outing = new Outing(mission, new[] { c0, c1 }, 7);
+            var lootWeapon = WeaponGenerator.Generate(WeaponFamily.Dagger, 21, null, Rarity.Uncommon);
+            var haul = new OutingHaul { Copper = 91, HasCore = true };
+            haul.AddResource(Crafting.CopperOreId, 7);
+            haul.Weapons.Add(lootWeapon);
+
+            var outcome = g.SettleOuting(outing, won: true, Array.Empty<Adventurer>(), new Random(5), new[] { 100, 100 });
+            int levels = g.GainPlayerExperience(BossXp.ToNextLevel(1));
+            var haulDist = g.ApplyOutingHaul(haul, won: true, outing.Party);
+            int corePaid = g.PayForCore(haul, mission, won: true);
+
+            // Contract split 3-way (134/133/133), guild keeps only its 20% commission (+80 -> 580).
+            Assert.AreEqual(MissionResult.Success, outcome.Result);
+            Assert.AreEqual(80, outcome.Profit);
+            Assert.AreEqual(580, g.Copper, "guild keeps commission only; found coins and core payment never go to guild copper");
+            Assert.AreEqual(0, g.StockUnits, "mined/found resources never go to guild stock");
+            Assert.AreEqual(0, g.Storage.Count, "found weapons never go to guild storage");
+
+            // Found coins split 3-way (31/30/30) and core payment (200) goes to player as leader.
+            Assert.AreEqual(31, haulDist.PlayerCopper);
+            Assert.AreEqual(200, corePaid);
+            Assert.AreEqual(134 + 31 + 200, player.Copper);
+            Assert.AreEqual(133 + 30, c0.Copper);
+            Assert.AreEqual(133 + 30, c1.Copper);
+
+            // Resources and weapons go into PlayerGear backpack.
+            Assert.AreEqual(7, g.PlayerGear.CountResource(Crafting.CopperOreId));
+            Assert.IsTrue(Array.Exists(g.PlayerGear.Backpack, item => item != null && item.Kind == GearKind.Weapon && ReferenceEquals(item.Weapon, lootWeapon)));
+
+            // Combat XP levels both PlayerAdventurer and PlayerStats, and affinity rises with both companions.
+            Assert.AreEqual(1, levels);
+            Assert.AreEqual(2, player.Level);
+            Assert.AreEqual(2, g.PlayerStats.Level);
+            Assert.Greater(g.Affinity(player, c0), 0);
+            Assert.Greater(g.Affinity(player, c1), 0);
+
+            // Enough XP reaches top of rank F (CanAscend == true), and winning an ascension outing raises rank to E.
+            g.GainPlayerExperience(1_000_000);
+            Assert.AreEqual(Adventurer.MaxLevel(Rank.F), player.Level);
+            Assert.IsTrue(player.CanAscend);
+            var asc = new Mission("Ascenso F", Rank.F, true, 600) { IsAscension = true };
+            g.SettleOuting(new Outing(asc, new[] { c0, c1 }, 9), won: true, Array.Empty<Adventurer>(), new Random(3));
+            Assert.AreEqual(Rank.E, player.Rank);
+            Assert.AreEqual(Adventurer.MinLevel(Rank.E), player.Level);
+            Assert.AreEqual(player.Level, g.PlayerStats.Level);
+
+            // Personal storage overflow survives save/restore round-trip without bumping save version.
+            g.PlayerStorage.AddResource(Crafting.CopperOreId, 11);
+            g.PlayerStorage.AddWeapon(WeaponGenerator.Generate(WeaponFamily.Axe, 33, null, Rarity.Rare));
+            var restored = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g))));
+            Assert.AreEqual(50, SaveFormat.Version);
+            Assert.AreEqual(11, restored.PlayerStorage.Resources[Crafting.CopperOreId]);
+            Assert.AreEqual(1, restored.PlayerStorage.Weapons.Count);
+            Assert.AreEqual(WeaponFamily.Axe, restored.PlayerStorage.Weapons[0].Family);
+        }
+
+        [Test]
+        public void AdventurerModeShopAndTempleCureChargePlayerNotGuild()
+        {
+            var g = GuildWithPlayer();
+            g.Copper = 500;
+            var player = g.PlayerAdventurer;
+            player.Copper = 100;
+            var seller = Member("Vendedor");
+            g.Adventurers.Add(seller);
+            var herb = new Resource { Id = "hierbas", Unit = "hierba", Units = "hierbas", Price = 10, Rarity = Rarity.Uncommon };
+            g.Story = new NarrativeData
+            {
+                Traits = new List<Trait>(),
+                Reports = new List<ReportTemplate>(),
+                Chatter = new List<ChatterLine>(),
+                Places = new List<Place>(),
+                Enemies = new List<Enemy>(),
+                Resources = new List<Resource> { herb },
+            };
+            var shop = new Home { Owner = seller, Plot = 0, IsShop = true };
+            shop.ShopForSale[herb.Id] = 10;
+            g.Homes.Add(shop);
+
+            int unitPrice = Guild.ShopSellPrice(herb);
+            Assert.IsTrue(g.PlayerAdventurerBuysAtShop(shop, herb, 2));
+            Assert.AreEqual(100 - unitPrice * 2, player.Copper);
+            Assert.AreEqual(unitPrice * 2, seller.Copper);
+            Assert.AreEqual(500, g.Copper, "guild copper must not be charged in adventurer mode");
+            Assert.AreEqual(0, g.StockUnits, "guild stock must not receive player purchases");
+            Assert.AreEqual(2, g.PlayerGear.CountResource(herb.Id));
+            Assert.AreEqual(8, shop.ShopForSale[herb.Id]);
+
+            // Fails when player lacks copper even though guild has plenty.
+            player.Copper = unitPrice - 1;
+            Assert.IsFalse(g.PlayerAdventurerBuysAtShop(shop, herb, 1));
+            Assert.AreEqual(500, g.Copper);
+
+            // Temple scar cure charges PlayerAdventurer.Copper in adventurer mode.
+            g.Sites[0] = new GuildSiteState { SiteId = 0, Kind = GuildSiteKind.Temple, Building = false, Level = 1 };
+            g.PlayerLook = new CharacterLook { Name = "Yo", Values = new Dictionary<string, int>() };
+            Assert.IsTrue(ScarRules.Apply(g.PlayerLook, new ScarMark(ScarRules.ShapeScar, 0, 50, 50, 0, 0)));
+            Assert.IsTrue(ScarRules.HasScars(g.PlayerLook));
+
+            player.Copper = Guild.TempleCureCost - 1;
+            Assert.IsFalse(g.CureBossScars(), "must not fall back to guild copper in adventurer mode");
+            Assert.IsTrue(ScarRules.HasScars(g.PlayerLook));
+            Assert.AreEqual(500, g.Copper);
+
+            player.Copper = Guild.TempleCureCost + 5;
+            Assert.IsTrue(g.CureBossScars());
+            Assert.IsFalse(ScarRules.HasScars(g.PlayerLook));
+            Assert.AreEqual(5, player.Copper);
+            Assert.AreEqual(500, g.Copper);
+
+            // Boss mode still charges guild.Copper.
+            var bossGuild = new Guild { Copper = Guild.TempleCureCost + 10, PlayerLook = new CharacterLook { Name = "Jefe", Values = new Dictionary<string, int>() } };
+            bossGuild.Sites[0] = new GuildSiteState { SiteId = 0, Kind = GuildSiteKind.Temple, Building = false, Level = 1 };
+            Assert.IsTrue(ScarRules.Apply(bossGuild.PlayerLook, new ScarMark(ScarRules.ShapeClaw, 1, 50, 50, 0, 0)));
+            Assert.IsTrue(bossGuild.CureBossScars());
+            Assert.AreEqual(10, bossGuild.Copper);
+            Assert.IsFalse(ScarRules.HasScars(bossGuild.PlayerLook));
+        }
+
+        [Test]
+        public void PlayerViewerIdIsExcludedFromChatViewers()
+        {
+            Assert.IsTrue(Guild.IsPlayerViewerId(Guild.PlayerViewerId));
+            Assert.IsTrue(Guild.IsPlayerViewerId("JUGADOR"));
+            Assert.IsFalse(Guild.IsPlayerViewerId("espectador_1"));
+            Assert.IsFalse(Guild.IsPlayerViewerId(null));
+
+            var player = new Adventurer("Yo") { ViewerId = Guild.PlayerViewerId };
+            var viewer = new Adventurer("Pepe") { ViewerId = "u1" };
+            var npc = new Adventurer("Aldric");
+
+            Assert.IsFalse(Guild.IsChatViewer(player));
+            Assert.IsTrue(Guild.IsChatViewer(viewer));
+            Assert.IsFalse(Guild.IsChatViewer(npc));
+            Assert.IsFalse(Guild.IsChatViewer(null));
+        }
     }
 }

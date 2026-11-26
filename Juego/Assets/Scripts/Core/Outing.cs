@@ -17,7 +17,47 @@ namespace AdventurersGuild.Core
         public const float RoomTransitionSeconds = 0.3f; // brief pause when stepping through an open gate
     }
 
-    public enum OutingBlock { None, Viewer, UnskilledClass, Rank }
+    public enum OutingBlock { None, Viewer, UnskilledClass, Rank, NoClass }
+
+    // Personal overflow storage for the player's items and resources when PlayerGear's backpack is full.
+    // Separate from Guild.Storage and Guild.Stock so adventurer-mode loot never leaks into the guild's coffers.
+    public sealed class PlayerStorage
+    {
+        public readonly List<Weapon> Weapons = new List<Weapon>();
+        public readonly Dictionary<string, int> Resources = new Dictionary<string, int>();
+
+        public bool IsEmpty => Weapons.Count == 0 && Resources.Count == 0;
+
+        public void AddResource(string id, int units)
+        {
+            if (string.IsNullOrEmpty(id) || units <= 0) return;
+            Resources[id] = (Resources.TryGetValue(id, out int had) ? had : 0) + units;
+        }
+
+        public void AddWeapon(Weapon weapon)
+        {
+            if (weapon != null) Weapons.Add(weapon);
+        }
+
+        internal void Clear()
+        {
+            Weapons.Clear();
+            Resources.Clear();
+        }
+    }
+
+    // Result of distributing an adventurer-mode outing haul between the player (leader) and companions.
+    public sealed class OutingHaulDistribution
+    {
+        public int PlayerCopper;
+        public int[] CompanionCopper = Array.Empty<int>();
+        public readonly Dictionary<string, int> ResourcesToBackpack = new Dictionary<string, int>();
+        public readonly Dictionary<string, int> ResourcesToStorage = new Dictionary<string, int>();
+        public readonly List<Weapon> WeaponsToBackpack = new List<Weapon>();
+        public readonly List<Weapon> WeaponsToStorage = new List<Weapon>();
+
+        public bool AnyOverflow => ResourcesToStorage.Count > 0 || WeaponsToStorage.Count > 0;
+    }
 
     // Loot collected on the floor during a Boss-led outing (enemy drops and opened chests).
     public sealed class OutingHaul
@@ -122,12 +162,83 @@ namespace AdventurersGuild.Core
             if (a == null || m == null || g == null) throw new ArgumentNullException();
             if (a.ViewerId != null) return OutingBlock.Viewer;
             if (Array.IndexOf(DuelRules.SkilledClasses, a.Class) < 0) return OutingBlock.UnskilledClass;
+            if (a.ClassPending) return OutingBlock.NoClass;
             if (!g.CanAccept(a, m)) return OutingBlock.Rank;
             return OutingBlock.None;
         }
 
         public static bool CanJoin(Adventurer a, Mission m, Guild g) =>
             a != null && m != null && g != null && BlockReason(a, m, g) == OutingBlock.None;
+
+        // Splits total copper evenly across count recipients; any remainder goes +1 each to the first (total % count) entries.
+        public static int[] SplitCopper(int total, int count)
+        {
+            if (count <= 0) return Array.Empty<int>();
+            var shares = new int[count];
+            if (total <= 0) return shares;
+            int baseShare = total / count;
+            int remainder = total % count;
+            for (int i = 0; i < count; i++)
+                shares[i] = baseShare + (i < remainder ? 1 : 0);
+            return shares;
+        }
+
+        // Distributes an adventurer-mode outing haul: coins split equally between the player (leader, index 0) and companions;
+        // weapons and resources go to the leader's backpack (gear), with any overflow placed in personalStorage so nothing is lost.
+        public static OutingHaulDistribution DistributeAdventurerHaul(
+            OutingHaul haul,
+            Adventurer leader,
+            IReadOnlyList<Adventurer> companions,
+            BossGear gear,
+            PlayerStorage personalStorage,
+            NarrativeData story = null)
+        {
+            int compCount = companions?.Count ?? 0;
+            var result = new OutingHaulDistribution { CompanionCopper = new int[compCount] };
+            if (haul == null || leader == null) return result;
+
+            if (haul.Copper > 0)
+            {
+                var shares = SplitCopper(haul.Copper, 1 + compCount);
+                result.PlayerCopper = shares[0];
+                leader.Copper += shares[0];
+                for (int i = 0; i < compCount; i++)
+                {
+                    result.CompanionCopper[i] = shares[i + 1];
+                    if (companions[i] != null) companions[i].Copper += shares[i + 1];
+                }
+            }
+
+            foreach (var pair in haul.Resources)
+            {
+                if (string.IsNullOrEmpty(pair.Key) || pair.Value <= 0) continue;
+                Rarity rarity = story?.FindResource(pair.Key)?.Rarity ?? Rarity.Common;
+                int toBag = gear != null ? gear.AddResource(pair.Key, pair.Value, rarity) : 0;
+                int overflow = pair.Value - toBag;
+                if (toBag > 0) Guild.Add(result.ResourcesToBackpack, pair.Key, toBag);
+                if (overflow > 0)
+                {
+                    personalStorage?.AddResource(pair.Key, overflow);
+                    Guild.Add(result.ResourcesToStorage, pair.Key, overflow);
+                }
+            }
+
+            foreach (var w in haul.Weapons)
+            {
+                if (w == null) continue;
+                if (gear != null && gear.TryAddToBackpack(GearItem.OfWeapon(w)))
+                {
+                    result.WeaponsToBackpack.Add(w);
+                }
+                else
+                {
+                    personalStorage?.AddWeapon(w);
+                    result.WeaponsToStorage.Add(w);
+                }
+            }
+
+            return result;
+        }
 
         public static Duelist Companion(Adventurer a)
         {

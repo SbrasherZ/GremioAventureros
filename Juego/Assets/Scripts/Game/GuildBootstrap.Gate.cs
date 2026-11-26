@@ -199,6 +199,7 @@ public partial class GuildBootstrap
         string dungeonTitle = hasOuting ? PreparedOuting.Mission.Name : "Mazmorra";
         string dungeonDesc = hasOuting
             ? $"Rango {PreparedOuting.Mission.Rank} · {PreparedOuting.Party[0].Name} y {PreparedOuting.Party[1].Name}"
+            : AdventurerMode ? "Tomá una mazmorra del tablón y armá tu grupo"
             : "Tu grupo no eligió misión (tecla O)";
         return new List<DestinationEntry>
         {

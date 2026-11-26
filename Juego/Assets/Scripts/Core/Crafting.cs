@@ -42,7 +42,27 @@ namespace AdventurersGuild.Core
         }
     }
 
-    // Pure ore-smelting rule (no forge UI yet; NPC smiths keep using raw ore and lingote_viejo as before).
+    public readonly struct SmeltOutcome
+    {
+        public readonly string OreId;
+        public readonly string IngotId;
+        public readonly int OreUsed;
+        public readonly int Ingots;
+        public readonly int OreLeft;
+
+        public bool Smelted => Ingots > 0;
+
+        public SmeltOutcome(string oreId, string ingotId, int oreUsed, int ingots, int oreLeft)
+        {
+            OreId = oreId;
+            IngotId = ingotId;
+            OreUsed = oreUsed;
+            Ingots = ingots;
+            OreLeft = oreLeft;
+        }
+    }
+
+    // Pure ore-smelting rules (NPC smiths keep using raw ore and lingote_viejo as before).
     public static class Crafting
     {
         public const int OrePerIngot = 5;
@@ -50,6 +70,8 @@ namespace AdventurersGuild.Core
         public const string IronOreId = "mineral_hierro";
         public const string CopperIngotId = "lingote_cobre";
         public const string IronIngotId = "lingote_hierro";
+
+        public static readonly string[] SmeltableOres = { CopperOreId, IronOreId };
 
         public static string IngotForOre(string oreId) => oreId switch
         {
@@ -66,11 +88,29 @@ namespace AdventurersGuild.Core
                 return new SmeltResult(ingotId, 0, available);
             return new SmeltResult(ingotId, available / OrePerIngot, available % OrePerIngot);
         }
+
+        // Smelts all full batches of oreId inside a resource dictionary (such as Guild.Stock) into ingots, keeping the remainder.
+        public static SmeltOutcome SmeltFrom(Dictionary<string, int> stock, string oreId)
+        {
+            if (stock == null || string.IsNullOrEmpty(oreId))
+                return new SmeltOutcome(oreId, IngotForOre(oreId), 0, 0, 0);
+            int available = stock.TryGetValue(oreId, out int units) && units > 0 ? units : 0;
+            var result = Smelt(oreId, available);
+            if (result.Ingots <= 0)
+                return new SmeltOutcome(oreId, result.IngotId, 0, 0, available);
+
+            int oreUsed = result.Ingots * OrePerIngot;
+            if (result.OreLeft > 0) stock[oreId] = result.OreLeft;
+            else stock.Remove(oreId);
+            stock[result.IngotId] = (stock.TryGetValue(result.IngotId, out int had) ? had : 0) + result.Ingots;
+            return new SmeltOutcome(oreId, result.IngotId, oreUsed, result.Ingots, result.OreLeft);
+        }
     }
 
     // Shop trades, crafting recipes, dawn production and NPC needs purchasing.
     public partial class Guild
     {
+        public SmeltOutcome SmeltStock(string oreId) => Crafting.SmeltFrom(Stock, oreId);
         public const string PotionId = "pocion_menor", AntidoteId = "antidoto", BigPackId = "mochila_grande";
         public const int CraftsPerDay = 3;
         public const double CraftMarkup = 1.5;

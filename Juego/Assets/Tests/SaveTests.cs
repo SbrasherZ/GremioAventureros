@@ -88,7 +88,7 @@ namespace AdventurersGuild.Core.Tests
             StringAssert.Contains("\"Family\":16", json);
             StringAssert.Contains("\"Family\":17", json);
             StringAssert.Contains("\"Family\":15", json);
-            Assert.AreEqual(46, SaveFormat.Version); // 46: mail armour between leather and plate
+            Assert.AreEqual(50, SaveFormat.Version); // 50: class verification
             var r = SaveFormat.Restore(SaveFormat.Read(json));
             for (int i = 0; i < g.Adventurers.Count; i++)
             {

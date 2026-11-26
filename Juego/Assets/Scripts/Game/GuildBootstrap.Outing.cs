@@ -115,6 +115,7 @@ public partial class GuildBootstrap
         OutingBlock.Viewer => "es de un espectador",
         OutingBlock.UnskilledClass => "clase sin habilidades todavía",
         OutingBlock.Rank => "rango insuficiente",
+        OutingBlock.NoClass => "sin clase todavía",
         _ => "",
     };
 
@@ -249,7 +250,7 @@ public partial class GuildBootstrap
                 {
                     var a = npc.Data;
                     var block = OutingRules.BlockReason(a, outingMission, guild);
-                    string info = $"{a.Name} · {DisplayText.Of(a.Class)} {a.Rank}·nv {a.Level}";
+                    string info = $"{a.Name} · {DisplayText.ClassOf(a)} {a.Rank}·nv {a.Level}";
                     if (block != OutingBlock.None)
                     {
                         GUI.enabled = false;
@@ -294,6 +295,7 @@ public partial class GuildBootstrap
 
     void ReleasePreparedEscorts()
     {
+        if (AdventurerMode && playerAvatar) playerAvatar.Rest();
         if (PreparedOuting?.Party == null) return;
         var allNpcs = FindObjectsByType<AdventurerNpc>();
         foreach (var member in PreparedOuting.Party)
@@ -309,6 +311,7 @@ public partial class GuildBootstrap
         var mission = PreparedOuting.Mission;
         ReleasePreparedEscorts();
         PreparedOuting = null;
+        inviteMission = null;
         ReturnMissionToBoard(mission);
         outingPicked.Clear();
         CloseOutingPanel();
@@ -348,6 +351,7 @@ public partial class GuildBootstrap
     {
         var outing = PreparedOuting;
         if (outing == null) return;
+        if (guild.ClassPending) { ShowFloatingNote("Primero verificá tu clase en el Cristal de vocación"); return; }
         CloseCounterModeImmediate();
         var mission = outing.Mission;
         if (mission == null || !IsMissionActive(mission) || !IsMissionTimeOpen(mission))
@@ -355,7 +359,9 @@ public partial class GuildBootstrap
             ReleasePreparedEscorts();
             PreparedOuting = null;
             ReturnMissionToBoard(mission);
-            ShowFloatingNote("La misión preparada ya no está disponible; elegí otra (tecla O)");
+            ShowFloatingNote(AdventurerMode
+                ? "La misión preparada ya no está disponible; tomá otra del tablón"
+                : "La misión preparada ya no está disponible; elegí otra (tecla O)");
             return;
         }
 
@@ -369,7 +375,9 @@ public partial class GuildBootstrap
                 ReleasePreparedEscorts();
                 PreparedOuting = null;
                 ReturnMissionToBoard(mission);
-                ShowFloatingNote("Los aventureros elegidos ya no están listos; elegí otra vez (tecla O)");
+                ShowFloatingNote(AdventurerMode
+                    ? "Los aventureros elegidos ya no están listos; armá otro grupo desde el tablón"
+                    : "Los aventureros elegidos ya no están listos; elegí otra vez (tecla O)");
                 return;
             }
             departing.Add(npc);
@@ -398,16 +406,28 @@ public partial class GuildBootstrap
         ArenaBootstrap.BossGear = guild.PlayerGear;
         ArenaBootstrap.BossLook = guild.PlayerLook;
         ArenaBootstrap.BossStats = guild.PlayerStats;
+        ArenaBootstrap.BossClass = guild.PlayerClass;
+        ArenaBootstrap.BossGatheringExperience = guild.ActivePlayerGatheringExperience;
         SceneSwitch.Load(ArenaBootstrap.SceneName, ArenaBootstrap.Boot, title, "Preparando la mazmorra…");
     }
 
-    // The Boss's experience (kills in the arena, the contract bonus): logs it and the level-ups; saves only when asked,
+    // The player's combat experience (kills in the arena, the contract bonus): logs it and the level-ups; saves only when asked,
     // so the contract bonus does not save in the middle of settling the outing.
     void CollectBossExperience(int amount, bool save = true)
     {
         if (amount <= 0) return;
         int levels = guild.GainPlayerExperience(amount);
-        Log($"Experiencia del Jefe: +{amount}" + (levels > 0 ? $" · ¡sube a nivel {guild.PlayerStats.Level}! ({levels * StatTuning.PointsPerLevel} puntos por repartir en Atributos)" : ""));
+        string label = AdventurerMode ? $"Experiencia de {guild.PlayerAdventurer.Name}" : "Experiencia del Jefe";
+        Log($"{label}: +{amount}" + (levels > 0 ? $" · ¡sube a nivel {guild.PlayerStats.Level}! ({levels * StatTuning.PointsPerLevel} puntos por repartir en Atributos)" : ""));
+        if (save) Save();
+    }
+
+    // Gathering experience earned mining in a cave outing; logs 'Recolección nivel N' on level up.
+    void CollectBossGatheringExperience(int amount, bool save = true)
+    {
+        if (amount <= 0) return;
+        int levels = guild.GainPlayerGatheringExperience(amount);
+        if (levels > 0) Log($"Recolección nivel {guild.PlayerGatheringLevel}");
         if (save) Save();
     }
 
@@ -475,6 +495,7 @@ public partial class GuildBootstrap
         if (ret.Abandoned)
         {
             foreach (var a in partyOut) if (a != null) a.Blessed = false;
+            if (guild.PlayerAdventurer != null) guild.PlayerAdventurer.Blessed = false;
             ReturnMissionToBoard(mission);
             AdvanceDay((float)ret.ElapsedSeconds, keep: mission);
             Log($"Salida en persona · {mission.Name} · abandonada (el contrato vuelve al tablón; se pierde el botín recogido)");
@@ -510,6 +531,9 @@ public partial class GuildBootstrap
 
         var copperBefore = new[] { first.Copper, second.Copper };
         var levelBefore = new[] { first.Level, second.Level };
+        var playerAdv = guild.PlayerAdventurer;
+        int playerCopperBefore = playerAdv?.Copper ?? 0;
+        int playerLevelBefore = playerAdv?.Level ?? 0;
         int debtBefore = guild.Debt;
         int guildRepBefore = guild.Reputation;
         var guildRankBefore = guild.Rank;
@@ -518,10 +542,19 @@ public partial class GuildBootstrap
         if (ret.Won)
         {
             returnTitle = $"¡CONTRATO CUMPLIDO! · [{mission.Rank}] {mission.Name}";
-            CollectBossExperience(BossXp.ContractBonus(mission.Rank), false);
+            int contractBonus = BossXp.ContractBonus(mission.Rank);
+            CollectBossExperience(contractBonus, false);
             Log($"Salida en persona · {mission.Name} · {DisplayText.Of(outcome.Result)} · la Corona pagó {Currency.Format(outcome.Profit + mission.Reward)}, quedan {Currency.Format(outcome.Profit)} al gremio"
                 + Withholding(debtBefore) + TavernNote(outcome));
-            int contractBonus = BossXp.ContractBonus(mission.Rank);
+            if (playerAdv != null)
+            {
+                int playerPaid = playerAdv.Copper - playerCopperBefore;
+                string playerLvlNote = playerAdv.Level > playerLevelBefore
+                    ? $" · ¡sube a nivel {playerAdv.Level}!" + (playerAdv.IsHero ? " (¡Héroe!)" : "")
+                    : "";
+                Log($"   {playerAdv.Name}: +{Currency.Format(playerPaid)} · +{contractBonus} de experiencia por contrato{playerLvlNote}", actor: playerAdv);
+                returnCompanionLines.Add($"{playerAdv.Name} (tú): volvió · +{Currency.Format(playerPaid)} · +{contractBonus} exp contrato{playerLvlNote}");
+            }
             for (int i = 0; i < partyOut.Length; i++)
             {
                 var a = partyOut[i];
@@ -550,11 +583,22 @@ public partial class GuildBootstrap
                 returnCompanionLines.Add(summaryLine);
             }
 
-            guild.ApplyOutingHaul(ret.Haul, true);
+            var haulDist = guild.ApplyOutingHaul(ret.Haul, true, partyOut);
             int haulCopper = ret.Haul?.Copper ?? 0;
-            returnHaulLines.Add($"Monedas recogidas: +{Currency.Format(haulCopper)}");
-            if (haulCopper > 0)
-                Log($"   Botín en cobre: +{Currency.Format(haulCopper)} a la caja del gremio");
+            if (AdventurerMode)
+            {
+                returnHaulLines.Add(haulCopper > 0
+                    ? $"Monedas recogidas: +{Currency.Format(haulCopper)} (tu parte: +{Currency.Format(haulDist.PlayerCopper)})"
+                    : "Monedas recogidas: +0c");
+                if (haulCopper > 0)
+                    Log($"   Botín en cobre: +{Currency.Format(haulCopper)} repartido con el grupo (tu parte +{Currency.Format(haulDist.PlayerCopper)})", actor: playerAdv);
+            }
+            else
+            {
+                returnHaulLines.Add($"Monedas recogidas: +{Currency.Format(haulCopper)}");
+                if (haulCopper > 0)
+                    Log($"   Botín en cobre: +{Currency.Format(haulCopper)} a la caja del gremio");
+            }
 
             if (ret.Haul != null && ret.Haul.Resources.Count > 0)
             {
@@ -566,8 +610,9 @@ public partial class GuildBootstrap
                     resParts.Add($"{pair.Value} {label}");
                 }
                 string joined = string.Join(", ", resParts);
-                Log($"   Recursos al almacén: {joined}");
-                returnHaulLines.Add($"Recursos: {joined}");
+                string overflowNote = AdventurerMode && haulDist.ResourcesToStorage.Count > 0 ? " (excedente al depósito personal)" : "";
+                Log(AdventurerMode ? $"   Recursos a tu mochila: {joined}{overflowNote}" : $"   Recursos al almacén: {joined}");
+                returnHaulLines.Add($"Recursos: {joined}{overflowNote}");
             }
             else
             {
@@ -580,8 +625,9 @@ public partial class GuildBootstrap
                 foreach (var w in ret.Haul.Weapons)
                     weaponParts.Add($"{DisplayText.WeaponName(w)} [{DisplayText.Of(w.Rarity)}]");
                 string joined = string.Join(", ", weaponParts);
-                Log($"   Armas al almacén: {joined}");
-                returnHaulLines.Add($"Armas: {joined}");
+                string overflowNote = AdventurerMode && haulDist.WeaponsToStorage.Count > 0 ? " (excedente al depósito personal)" : "";
+                Log(AdventurerMode ? $"   Armas a tu mochila: {joined}{overflowNote}" : $"   Armas al almacén: {joined}");
+                returnHaulLines.Add($"Armas: {joined}{overflowNote}");
             }
 
             if (ret.Haul != null && ret.Haul.HasCore)
@@ -593,8 +639,12 @@ public partial class GuildBootstrap
                 returnCrownLines.Add($"Prestigio con la Corona: +{repDelta} (total {guild.Reputation})");
                 returnCrownLines.Add($"Pago de la Corona por el contrato: {Currency.Format(crownPaid)} ({Currency.Format(outcome.Profit)} al gremio{Withholding(debtBefore)})");
                 int corePaid = guild.PayForCore(ret.Haul, mission, true);
-                Log($"   La Corona pagó {Currency.Format(corePaid)} por el núcleo");
-                returnCrownLines.Add($"Pago de la Corona por el núcleo: +{Currency.Format(corePaid)} (la mitad de los sueldos de la misión)");
+                Log(AdventurerMode
+                    ? $"   La Corona te pagó {Currency.Format(corePaid)} por el núcleo"
+                    : $"   La Corona pagó {Currency.Format(corePaid)} por el núcleo", actor: playerAdv);
+                returnCrownLines.Add(AdventurerMode
+                    ? $"Pago de la Corona por el núcleo (para ti): +{Currency.Format(corePaid)} (la mitad de los sueldos de la misión)"
+                    : $"Pago de la Corona por el núcleo: +{Currency.Format(corePaid)} (la mitad de los sueldos de la misión)");
             }
         }
         else

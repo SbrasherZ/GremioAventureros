@@ -270,6 +270,16 @@ public partial class GuildBootstrap
                 && (!r.Party[0].PlayerAvatar || r.Party[0].AtCounterSpot))
                 return r;
         }
+        if (AdventurerMode)
+        {
+            for (int i = 0; i < counterRequests.Count; i++)
+            {
+                var r = counterRequests[i];
+                if (r.Kind == CounterRequestKind.Plot && r.State == CounterRequestState.Queued && r.Party.Count > 0
+                    && r.Party[0] && r.Party[0].AtPlotSpot)
+                    return r;
+            }
+        }
         return null;
     }
 
@@ -400,7 +410,7 @@ public partial class GuildBootstrap
                 next.ProcessTotal = (float)Guild.ProcessSeconds(shift.Tier);
                 next.BubbleStep = 1;
                 if (bossRequest == next) bossRequest = null;
-                ShowReceptionistBubble(w, ReceptionistProcessLines[0]);
+                ShowReceptionistBubble(w, next.Kind == CounterRequestKind.Plot ? "A ver esa parcela..." : ReceptionistProcessLines[0]);
                 if (fig) fig.Gesture();
                 continue;
             }
@@ -554,10 +564,35 @@ public partial class GuildBootstrap
         }
     }
 
+    // The automatic receptionist finishes a plot sale in adventurer mode (where there is no Boss).
+    void ReviewPlotWithoutBoss(CounterRequest req, int windowIndex)
+    {
+        req.WindowIndex = -1;
+        req.ProcessTimer = 0f;
+        req.ProcessTotal = 0f;
+        req.BubbleStep = 0;
+        var fig = windowIndex >= 0 && windowIndex < receptionists.Length ? receptionists[windowIndex] : null;
+        if (fig) fig.Gesture();
+        var asker = req.Party.Count > 0 ? req.Party[0] : null;
+        var a = asker?.Data;
+        SellAskedPlot(req);
+        if (a != null && guild.HomeOf(a) != null)
+        {
+            ShowReceptionistBubble(windowIndex, "Parcela registrada. ¡Felicitaciones!");
+            Log($"Recepcionista: tramitó la parcela de {a.Name}", LogTab.Town, a);
+        }
+        else
+        {
+            ShowReceptionistBubble(windowIndex, "Esa parcela ya no está disponible.");
+        }
+    }
+
     // A closed request finished processing with the Boss away: she approves it under her policy, or holds it for him with her reasons.
     void Review(CounterRequest req, int windowIndex)
     {
-        if (req == null || req.Party.Count == 0 || req.Mission == null) return;
+        if (req == null || req.Party.Count == 0) return;
+        if (req.Kind == CounterRequestKind.Plot) { ReviewPlotWithoutBoss(req, windowIndex); return; }
+        if (req.Mission == null) return;
         if (AdventurerMode) { ReviewWithoutBoss(req, windowIndex); return; } // nobody to hold it for
         req.WindowIndex = -1;
         req.ProcessTimer = 0f;

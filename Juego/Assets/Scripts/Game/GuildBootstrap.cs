@@ -162,7 +162,7 @@ public partial class GuildBootstrap : MonoBehaviour
     }
 
     bool HasActiveMissionRequest => BossMissionRequest != null;
-    bool HasCounterRequest => HasActiveMissionRequest || ActivePlotRequest != null;
+    bool HasCounterRequest => BossRole && (HasActiveMissionRequest || ActivePlotRequest != null);
 
     static Vector3 Display => GuildHall.Display;
     Weapon shown; // first weapon in storage; null if it is empty
@@ -340,6 +340,8 @@ public partial class GuildBootstrap : MonoBehaviour
         CreateReceptionists();
         CollectBossExperience(ArenaBootstrap.PendingBossExperience);
         ArenaBootstrap.PendingBossExperience = 0;
+        CollectBossGatheringExperience(ArenaBootstrap.PendingBossGatheringExperience);
+        ArenaBootstrap.PendingBossGatheringExperience = 0;
         CollectBossScars();
         bool returningFromOuting = Outing.PendingReturn != null;
         if (returningFromOuting)
@@ -351,6 +353,7 @@ public partial class GuildBootstrap : MonoBehaviour
             ApplyOutingReturn();
         }
         else AdvanceDay(0); // a new guild (or a save from before days) starts its first day now: the Crown posts the morning's contracts
+        if (guild.ClassPending) PlaceAtSummoningCircle(); // quit before reaching the crystal
         RefreshTown();
         prevPlayerPos = player.transform.position;
         skipNextSimFrame = true;
@@ -389,6 +392,7 @@ public partial class GuildBootstrap : MonoBehaviour
     // Lore: every new adventurer arrives from another world through the summoning circle.
     void SummonUpToCapacity()
     {
+        if (ArrivalsOnHold) return;
         SummonPending(); // viewers waiting in the queue get the new places first
         var used = new HashSet<string>(guild.Adventurers.Select(a => a.Name), System.StringComparer.OrdinalIgnoreCase);
         while (guild.Adventurers.Count < guild.Capacity)
@@ -400,7 +404,7 @@ public partial class GuildBootstrap : MonoBehaviour
             string name = starter ?? NameGen.Make(rng, gender, used);
             used.Add(name);
             var adventurer = new Adventurer(name) { Gender = gender, Class = DuelRules.SkilledClasses[rng.Next(DuelRules.SkilledClasses.Length)], Traits = guild.RollTraits(rng.Next()) };
-            Guild.GiveStarterKit(adventurer, rng);
+            Arrive(adventurer);
             guild.Adventurers.Add(adventurer);
             Say(Spawn(adventurer, onCircle: true), "arrival", 0.5);
             Log($"{name} fue invocado desde otro mundo{TraitList(adventurer, " ({0})")}", LogTab.Town, adventurer);
@@ -478,7 +482,8 @@ public partial class GuildBootstrap : MonoBehaviour
     }
 
     // Starts over in place: the scene stays; the guild, its NPCs and its buildings go, and the hall is built anew in another style.
-    void NewGame()
+    // holdArrivals: a new Boss is alone until the tutorial lets the others in (ArrivalsOnHold).
+    void NewGame(bool holdArrivals = false)
     {
         AdventurerNpc.ClearGatherings();
         foreach (var npc in FindObjectsByType<AdventurerNpc>())
@@ -491,7 +496,10 @@ public partial class GuildBootstrap : MonoBehaviour
         ClearTown();
         guild = new Guild { Copper = StartingCopper, Story = narrative, Log = activityLog, Seed = rng.Next() };
         guild.NeedsEvent += OnNeedsEvent;
+        guild.ClassPending = holdArrivals;
         ArenaBootstrap.PendingBossExperience = 0;
+        ArenaBootstrap.BossGatheringExperience = 0;
+        ArenaBootstrap.PendingBossGatheringExperience = 0;
         ArenaBootstrap.PendingBossScars.Clear();
         BuildHall(rng.Next());
         SpawnPlayerBody(); // the new guild has no character yet: the old body goes
@@ -521,6 +529,7 @@ public partial class GuildBootstrap : MonoBehaviour
         RequestedSceneForTest = null;
         ResetGateState();
         ResetReturnSummaryState();
+        showClassMenu = false;
         Outing.Current = null;
         Outing.PendingReturn = null;
         outingPartyIndices = null;
@@ -584,7 +593,7 @@ public partial class GuildBootstrap : MonoBehaviour
         }
 
         RestoreEyeCamera(); // LateUpdate may have moved it behind the body for third person
-        guild.BossAtShop = AtShopCounter;
+        guild.BossAtShop = BossRole && AtShopCounter;
         AdvanceDay(simDt);
         UpdateParty();
         TickReceptionist();
@@ -608,6 +617,7 @@ public partial class GuildBootstrap : MonoBehaviour
             if (LogPanelOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (PartyNoteOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (PlotNoteOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
+            if (ClassMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (BossMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (StorageMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (FaceGestureMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
@@ -626,6 +636,8 @@ public partial class GuildBootstrap : MonoBehaviour
             ArenaBootstrap.BossGear = guild.PlayerGear;
             ArenaBootstrap.BossLook = guild.PlayerLook;
             ArenaBootstrap.BossStats = guild.PlayerStats;
+            ArenaBootstrap.BossClass = guild.PlayerClass;
+            ArenaBootstrap.BossGatheringExperience = guild.ActivePlayerGatheringExperience;
             SceneSwitch.Load(ArenaBootstrap.SceneName, ArenaBootstrap.Boot, "Arena", "Preparando la arena…");
             return;
         }
@@ -664,7 +676,6 @@ public partial class GuildBootstrap : MonoBehaviour
         if (keyboard.bKey.wasPressedThisFrame && BossRole) SetBuildMode(!building);
         if (building) Build(keyboard, mouse);
         if (AtCounter && BossRole) Serve(keyboard); // also in build mode: its keys (1-4, R, click, B) do not overlap E/Q/C
-        else if (AtCounter && keyboard.cKey.wasPressedThisFrame && guild.SaleValue > 0) SellResourcesToCrown();
         UpdateNpcSheet(keyboard);
     }
 
@@ -702,7 +713,7 @@ public partial class GuildBootstrap : MonoBehaviour
     void UpdateNpcSheet(Keyboard keyboard)
     {
         if (!keyboard.eKey.wasPressedThisFrame) return;
-        if (NearGate() || (AtCounter && HasCounterRequest) || AtBossChair || AtStorage || AtShopCounter || AtMissionBoard || NearbyShop() != null || NearbyOpenHouseDoor(out _) != null) return;
+        if (NearGate() || (AtCounter && HasCounterRequest) || AtBossChair || AtStorage || (BossRole && AtShopCounter) || AtMissionBoard || NearbyShop() != null || NearbyOpenHouseDoor(out _) != null) return;
         if (inspectedNpc != null) { inspectedNpc = null; return; }
         if (!building) inspectedNpc = LookedAtNpc();
     }
@@ -1499,7 +1510,10 @@ public partial class GuildBootstrap : MonoBehaviour
         if (options.Count == 0)
         {
             if (order == AdventurerNpc.Order.Party)
-                TellViewer(a, party.Count > 0 ? $"el grupo que se forma es para «{partyMission.Name}», fuera de tu alcance"
+                TellViewer(a, party.Count > 0
+                    ? (party[0] && party[0].PlayerAvatar
+                        ? "se está armando un grupo por invitación; prueba en un momento"
+                        : $"el grupo que se forma es para «{partyMission.Name}», fuera de tu alcance")
                     : guild.Board.Exists(m => m.IsDungeon && !m.IsAscension && !guild.Available(m) && guild.CanAccept(a, m)) ? $"las mazmorras nocturnas del tablón abren a las {Guild.PhaseHours[(int)DayPhase.Night]}:00; prueba !mision"
                     : guild.Board.Exists(m => m.IsDungeon && !m.IsAscension) ? $"ninguna mazmorra del tablón es para tu rango (la Corona le da hasta rango {guild.MaxDungeonRank} a este gremio)"
                     : "hoy no quedan mazmorras de la Corona en el tablón; mañana llegan más (prueba !mision)");
@@ -2179,6 +2193,8 @@ public partial class GuildBootstrap : MonoBehaviour
         DrawCaseMenu();
         DrawCounterBar();
         DrawContractsMenu();
+        DrawClassTutorial();
+        DrawClassMenu();
         DrawPauseMenu();
     }
 
@@ -2272,8 +2288,9 @@ public partial class GuildBootstrap : MonoBehaviour
         GUILayout.BeginVertical(UiTheme.Window, GUILayout.Width(width));
         GUILayout.Label($"[ Estado ] {a.Name}", UiTheme.WindowTitle);
 
-        Row("Clase", DisplayText.Of(a.Class));
+        Row("Clase", DisplayText.ClassOf(a));
         Row("Rango", $"{a.Rank} · nivel {a.Level}{(a.IsHero ? ", Héroe" : "")}");
+        Row("Recolec.", $"nivel {a.GatheringLevel}");
         string traits = TraitList(a);
         if (traits != "")
             Row("Rasgos", traits);
@@ -2315,6 +2332,12 @@ public partial class GuildBootstrap : MonoBehaviour
 
         GUILayout.Space(Mathf.Round(6f * s));
         float actionBtnH = Mathf.Round(DevTabButtonHeight * s);
+        if (npc != null && !npc.PlayerAvatar)
+        {
+            if (GUILayout.Button("Invitar al grupo", UiTheme.Button, GUILayout.Height(actionBtnH)))
+                InviteToGroup(npc);
+            GUILayout.Space(Mathf.Round(4f * s));
+        }
         GUILayout.BeginHorizontal();
         UiTheme.FitButton("Llamar", UiTheme.ButtonOff, actionBtnH);
         GUILayout.Space(colGap);
@@ -2328,6 +2351,9 @@ public partial class GuildBootstrap : MonoBehaviour
             GUILayout.Space(Mathf.Round(4f * s));
             float minKeyW = Mathf.Round(22f * s);
             float gap = Mathf.Round(5f * s);
+            var rContent = new GUIContent("R");
+            Vector2 rSize = UiTheme.KeyCap.CalcSize(rContent);
+            float rW = Mathf.Max(minKeyW, Mathf.Ceil(rSize.x) + 2f);
             var eContent = new GUIContent("E");
             Vector2 eSize = UiTheme.KeyCap.CalcSize(eContent);
             float eW = Mathf.Max(minKeyW, Mathf.Ceil(eSize.x) + 2f);
@@ -2336,9 +2362,12 @@ public partial class GuildBootstrap : MonoBehaviour
             var escContent = new GUIContent("Esc");
             Vector2 escSize = UiTheme.KeyCap.CalcSize(escContent);
             float escW = Mathf.Max(minKeyW, Mathf.Ceil(escSize.x) + 2f);
-            float rowH = Mathf.Max(Mathf.Ceil(eSize.y), Mathf.Ceil(escSize.y));
+            float rowH = Mathf.Max(Mathf.Ceil(rSize.y), Mathf.Max(Mathf.Ceil(eSize.y), Mathf.Ceil(escSize.y)));
 
             GUILayout.BeginHorizontal();
+            GUILayout.Label(rContent, UiTheme.KeyCap, GUILayout.Width(rW), GUILayout.Height(rowH));
+            GUILayout.Space(gap);
+            GUILayout.Label("invitar   ", UiTheme.WindowSmall, GUILayout.Height(rowH));
             GUILayout.Label(eContent, UiTheme.KeyCap, GUILayout.Width(eW), GUILayout.Height(rowH));
             GUILayout.Space(gap);
             GUILayout.Label(oContent, UiTheme.WindowSmall, GUILayout.Width(Mathf.Ceil(oSize.x) + 2f), GUILayout.Height(rowH));
@@ -2453,6 +2482,12 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         title = null;
         rows.Clear();
+        if (AtClassCrystal)
+        {
+            title = "Cristal de vocación";
+            rows.Add(("E", "Verificar tu clase"));
+            return true;
+        }
         if (NearGate())
         {
             title = "Portón del pueblo";
@@ -2460,7 +2495,7 @@ public partial class GuildBootstrap : MonoBehaviour
             rows.Add((null, "Hablar con la guardia"));
             return true;
         }
-        if (AtCounterFacing)
+        if (BossRole && AtCounterFacing)
         {
             title = "Mostrador";
             rows.Add(("E", "Ponerse al mostrador"));
@@ -2469,10 +2504,16 @@ public partial class GuildBootstrap : MonoBehaviour
             rows.Add((null, "Tocar la campana"));
             return true;
         }
-        if (AtStorage || AtShopCounter)
+        if (BossRole && (AtStorage || AtShopCounter))
         {
             title = "Almacén del gremio";
             rows.Add(("E", "Abrir almacén"));
+            return true;
+        }
+        if (AdventurerMode && AtStorage)
+        {
+            title = "Fundición";
+            rows.Add(("E", "Fundir minerales"));
             return true;
         }
         if (AtBossChair)
@@ -2482,7 +2523,7 @@ public partial class GuildBootstrap : MonoBehaviour
             rows.Add((null, "Descansar"));
             return true;
         }
-        if (NearbyDisplayCase() >= 0)
+        if (BossRole && NearbyDisplayCase() >= 0)
         {
             title = "Vitrina";
             rows.Add(("E", "Elegir qué vender"));
@@ -2524,7 +2565,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void DrawBottomHint()
     {
-        if (counterMode || showPartyNote || showPlotNote || showBossMenu || showStorageMenu || openShop != null || CaseMenuShown || showContractsMenu) return;
+        if (counterMode || showPartyNote || showPlotNote || showBossMenu || showStorageMenu || openShop != null || CaseMenuShown || showContractsMenu || showClassMenu) return;
         float s = UiTheme.Scale;
         if (building)
         {
@@ -2847,5 +2888,5 @@ public partial class GuildBootstrap : MonoBehaviour
         : string.Join(" + ", new[] { a.MainHand, a.OffHand }.Where(w => w != null).Select(DisplayText.WeaponName));
 
     // Short, for the 440 px panel: "Guerrero F·nv 7  Espada de hierro"; "S·nv 100 Héroe" at the level cap.
-    static string Describe(Adventurer a) => $"{DisplayText.Of(a.Class)} {a.Rank}·nv {a.Level}{(a.IsHero ? " Héroe" : "")}  {WeaponName(a)}";
+    static string Describe(Adventurer a) => $"{DisplayText.ClassOf(a)} {a.Rank}·nv {a.Level}{(a.IsHero ? " Héroe" : "")}  {WeaponName(a)}";
 }

@@ -11,6 +11,7 @@ public partial class GuildBootstrap
 
     static readonly Color XpBarTrackColor = new Color(0.05f, 0.08f, 0.13f, 0.85f);
     static readonly Color XpBarFillColor = new Color(0.46f, 0.34f, 0.78f, 0.94f);
+    static readonly Color GatherXpBarFillColor = new Color(0.76f, 0.52f, 0.22f, 0.94f);
     static readonly Color XpBarHighlightColor = new Color(1f, 1f, 1f, 0.22f);
     static readonly Color XpBarShadowColor = new Color(0f, 0f, 0f, 0.85f);
 
@@ -75,6 +76,37 @@ public partial class GuildBootstrap
         GUI.color = prev;
     }
 
+    // Draws the player's gathering level and experience bar inside the Atributos page.
+    void DrawGatheringExperienceBar(Rect rect)
+    {
+        if (guild == null || rect.width <= 2f || rect.height <= 2f) return;
+        EnsureXpBarStyles();
+
+        var (level, current, need) = GatheringRules.ProgressFromExperience(guild.ActivePlayerGatheringExperience);
+        bool atCap = level >= GatherTuning.MaxLevel;
+        float share = atCap ? 1f : (need > 0 ? Mathf.Clamp01((float)current / need) : 1f);
+        string label = atCap
+            ? $"Nivel {level} · máximo"
+            : $"Nivel {level} · {current} / {need} exp";
+
+        DrawSolidRect(rect, XpBarTrackColor);
+        float innerW = Mathf.Max(0f, (rect.width - XpBarBorderWidth * 2f) * share);
+        float innerH = Mathf.Max(0f, rect.height - XpBarBorderWidth * 2f);
+        if (innerW > 0.5f && innerH > 0.5f)
+        {
+            DrawSolidRect(new Rect(rect.x + XpBarBorderWidth, rect.y + XpBarBorderWidth, innerW, innerH), GatherXpBarFillColor);
+            DrawSolidRect(new Rect(rect.x + XpBarBorderWidth, rect.y + XpBarBorderWidth, innerW, Mathf.Max(1f, innerH / 3f)), XpBarHighlightColor);
+        }
+        DrawRectOutline(rect, UiTheme.BorderColor, XpBarBorderWidth);
+
+        Color prev = GUI.color;
+        GUI.color = XpBarShadowColor;
+        GUI.Label(new Rect(rect.x + 1f, rect.y + 1f, rect.width, rect.height), label, xpBarLabelStyle);
+        GUI.color = Color.white;
+        GUI.Label(rect, label, xpBarLabelStyle);
+        GUI.color = prev;
+    }
+
     // Thin bottom experience bar visible while playing as the Boss; hides when a full-screen or modal menu is open.
     void DrawHudExperienceBar()
     {
@@ -106,7 +138,7 @@ public partial class GuildBootstrap
         GUI.Box(rect, GUIContent.none, UiTheme.Window);
         float x = rect.x + pad, w = Mathf.Max(0f, rect.width - pad * 2f), y = rect.y + pad;
 
-        GUI.Label(new Rect(x, y, w, headerH), $"Atributos · Nivel {stats.Level}", inventoryBoxHeadingStyle);
+        GUI.Label(new Rect(x, y, w, headerH), $"Atributos · {(guild.ClassPending ? "Sin clase" : DisplayText.Of(guild.PlayerClass))} · Nivel {stats.Level}", inventoryBoxHeadingStyle);
         y += headerH + barGap * 0.5f;
         DrawBossExperienceBar(new Rect(x, y, w, barH), compact: false);
         y += barH + barGap;
@@ -133,12 +165,26 @@ public partial class GuildBootstrap
         }
 
         y += rowH * 0.5f;
+        float summaryH = rowH * 2f;
         var main = guild.PlayerGear.MainHand?.Weapon;
         string potency = main != null ? $" · potencia con el arma {StatRules.Potency(stats, main):0.00}" : "";
-        GUI.Label(new Rect(x, y, w, rect.yMax - y - pad),
+        GUI.Label(new Rect(x, y, w, summaryH),
             $"Vida {StatRules.MaxHealth(stats):0} · vigor {StatRules.MaxVigor(stats):0} · maná {StatRules.MaxMana(stats):0}\n"
             + $"Crítico {StatRules.CritChance(stats):P1} (físico ×{StatRules.CritMultiplier(stats, false):0.00}, mágico ×{StatRules.CritMultiplier(stats, true):0.00})" + potency,
             inventoryStatLeftStyle);
+
+        y += summaryH + barGap;
+        int gatherLevel = guild.PlayerGatheringLevel;
+        GUI.Label(new Rect(x, y, w, headerH), $"Recolección · Nivel {gatherLevel}", inventoryBoxHeadingStyle);
+        y += headerH + barGap * 0.5f;
+        DrawGatheringExperienceBar(new Rect(x, y, w, barH));
+        y += barH + barGap * 0.5f;
+        float mineSec = GatheringRules.MineSeconds(gatherLevel);
+        float oreBonusPct = GatheringRules.OreChanceBonus(gatherLevel) * 100f;
+        float extraOrePct = GatheringRules.ExtraOreChance(gatherLevel) * 100f;
+        GUI.Label(new Rect(x, y, w, Mathf.Max(rowH, rect.yMax - y - pad)),
+            $"Minado {mineSec:0.#} s · +{oreBonusPct:0.#} % mena · +{extraOrePct:0.#} % unidad extra",
+            inventoryDimNoteStyle);
     }
 
     // One line on what each stat gives (docs/borradores/estadisticas.md); the arena's panel C lists the full effects.

@@ -126,6 +126,7 @@ public class AdventurerNpc : MonoBehaviour
     readonly Queue<Vector3> idleRoute = new Queue<Vector3>(); // walks newly summoned NPCs from ClassRoom into Reception while Idle
     Vector3 idleTarget;
     bool hasIdleWalk;
+    const float CrystalArriveMetres = 0.15f;
     struct StrollWaypoint { public Vector3 Pos; public int PlotId; public int PauseStop; }
     readonly Queue<StrollWaypoint> strollRoute = new Queue<StrollWaypoint>();
     readonly List<GuildBootstrap.StrollStop> strollStops = new List<GuildBootstrap.StrollStop>();
@@ -189,9 +190,37 @@ public class AdventurerNpc : MonoBehaviour
             BeginIdleWalkToReception();
     }
 
+    bool toCrystal; // walking to the vocation crystal (Data.ClassPending)
+
+    // Reincarnated without a class: walk to the vocation crystal, verify there, then on into the hall.
+    void StepToCrystal()
+    {
+        Vector3 spot = GuildBootstrap.CrystalStandSpot(SaveFormat.StableHash(Data.Name));
+        if (FlatDistance(transform.position, spot) < CrystalArriveMetres)
+        {
+            if (guild.VerifyAtCrystal(this) && Data.Class == AdventurerClass.Knight) RebuildFigure(); // the Knight swaps the uniform for its kit
+            BeginIdleWalkToReception();
+        }
+        else if (!toCrystal)
+        {
+            SetIdleWalk(spot);
+            toCrystal = true;
+        }
+    }
+
+    void RebuildFigure()
+    {
+        Destroy(figure);
+        foreach (Transform child in transform) { child.gameObject.SetActive(false); Destroy(child.gameObject); }
+        figure = AdventurerFigure.Create(transform, Data);
+        figure.FaceNow(transform.eulerAngles.y);
+        SetShown(shown);
+    }
+
     void BeginIdleWalkToReception()
     {
         idleRoute.Clear();
+        toCrystal = false;
         var dest = GuildHall.RandomReceptionSpot();
         foreach (var p in GuildHall.Route(transform.position, dest)) idleRoute.Enqueue(p);
         idleRoute.Enqueue(dest);
@@ -202,6 +231,7 @@ public class AdventurerNpc : MonoBehaviour
     void ClearIdleWalk()
     {
         idleRoute.Clear();
+        toCrystal = false;
         hasIdleWalk = false;
     }
 
@@ -336,6 +366,26 @@ public class AdventurerNpc : MonoBehaviour
     // Pauses the NPC's movement and routine steps for the given duration (e.g. while replying to a recruiter).
     public void HoldFor(float seconds)
     {
+        if (seconds > holdLeft) holdLeft = seconds;
+    }
+
+    // Stops any free routine (strolling, gathering, chatting, walking to the board/counter) and holds the NPC idle
+    // while waiting for the rest of a Boss-invited outing party.
+    public void HoldForInvite(float seconds)
+    {
+        PendingRequestMessage = null;
+        partyWaitMode = PartyWaitMode.None;
+        ClearRecruitAndHold();
+        CancelChat();
+        ClearIdleWalk();
+        ClearStroll();
+        LeaveGathering();
+        justStrolled = false;
+        justGathered = false;
+        route.Clear();
+        trail.Clear();
+        state = State.Idle;
+        target = transform.position;
         if (seconds > holdLeft) holdLeft = seconds;
     }
 
@@ -510,6 +560,13 @@ public class AdventurerNpc : MonoBehaviour
         ClearIdleWalk();
         ClearStroll();
         LeaveGathering();
+        if (PlayerAvatar)
+        {
+            route.Clear();
+            trail.Clear();
+            state = State.Idle;
+            return;
+        }
         if (InTown)
         {
             GoTo(State.Returning, GuildHall.EntranceOutside);
@@ -886,6 +943,7 @@ public class AdventurerNpc : MonoBehaviour
         } // its sleep ended on the way
         if (state == State.Idle || state == State.OnMission)
         {
+            if (state == State.Idle && Data.ClassPending) StepToCrystal();
             if (state == State.Idle && hasIdleWalk)
             {
                 transform.position = Vector3.MoveTowards(transform.position, idleTarget, SpeedFor(idleTarget, idleRoute) * Time.deltaTime);
@@ -896,6 +954,7 @@ public class AdventurerNpc : MonoBehaviour
                 }
                 if (hasIdleWalk) return;
             }
+            if (state == State.Idle && Data.ClassPending) return; // the walk just ended: bed or an outing must not claim it before it verifies
             // Keep adventurers assigned to a Boss-prepared outing waiting in the hall until departure or cancellation.
             if (state == State.Idle && guild.IsPreparedForOuting(Data)) return;
             // Bedtime: idle in the hall, it goes home to sleep (never a viewer's adventurer).

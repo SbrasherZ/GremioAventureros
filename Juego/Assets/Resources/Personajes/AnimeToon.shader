@@ -148,6 +148,25 @@ Shader "Gremio/AnimeToon"
         _Mark2Pos ("Mark 3 Centre and Axis (x, y, z, axisId)", Vector) = (0, 0, 0, 0)
         _Mark2Params ("Mark 3 Params (size, rotRad, shape, mirror)", Vector) = (0, 0, 0, 0)
         _Mark2Color ("Mark 3 Color", Color) = (0, 0, 0, 0)
+        [Header(Painted underwear on body skin)]
+        _UnderOn ("Underwear On", Float) = 0.0
+        _UnderColor ("Underwear Color", Color) = (0.08, 0.08, 0.09, 1)
+        _UnderColor2 ("Underwear Pattern Color", Color) = (0, 0, 0, 0)
+        _UnderTrimColor ("Underwear Trim Color", Color) = (0, 0, 0, 0)
+        _UnderOverlayColor ("Underwear Overlay Color", Color) = (0, 0, 0, 0)
+        _UnderMetrics0 ("Underwear Metrics 0 (crotchH, hipCentreF, hipHalfW, neckH)", Vector) = (0, 0, 0.16, 0.55)
+        _UnderMetrics1 ("Underwear Metrics 1 (nippleS, nippleH, nippleF, 0)", Vector) = (0.09, 0.40, 0.14, 0)
+        _UnderStyle ("Underwear Style (fabric, pattern, trim, bandWidth)", Vector) = (0, 0, 0, 0)
+        _UnderBottom0 ("Underwear Bottom 0 (waistF, waistB, sideH, legDrop)", Vector) = (0.13, 0.15, 0.11, 0)
+        _UnderBottom1 ("Underwear Bottom 1 (gussetF, gussetB, taperF, taperB)", Vector) = (0.24, 0.36, 0.6, 0.9)
+        _UnderBottom2 ("Underwear Bottom 2 (curveF, curveB, hasBottom, 0)", Vector) = (1.4, 1.1, 1, 0)
+        _UnderTop0 ("Underwear Top 0 (topStyle, cupRadius, cupLower, cupUpper)", Vector) = (0, 0.078, 0.85, 0.85)
+        _UnderTop1 ("Underwear Top 1 (cupDepth, topBandW, strapW, strapOffset)", Vector) = (0.11, 0.022, 0.012, 0)
+        _UnderTop2 ("Underwear Top 2 (halter, neckF, neckB, armholeU)", Vector) = (0, 0.05, 0.02, 0.76)
+        _UnderTop3 ("Underwear Top 3 (nameTag, frontFlap, flapH, corsetLow)", Vector) = (0, 0, 0.07, 0.14)
+        _UnderOverlay ("Underwear Overlay (fabric, hem, split, 0)", Vector) = (4, -0.02, 0.55, 0)
+        [NoScaleOffset] _UnderLaceMap ("Underwear Floral Lace Mask", 2D) = "white" {}
+        [NoScaleOffset] _UnderSatinNormal ("Underwear Satin Normal (High)", 2D) = "bump" {}
     }
 
     SubShader
@@ -173,6 +192,8 @@ Shader "Gremio/AnimeToon"
         TEXTURE2D(_StockingLace2Map); // these three share the samplers above (fewer sampler slots)
         TEXTURE2D(_StockingKnitNormal);
         TEXTURE2D(_StockingJerseyNormal);
+        TEXTURE2D(_UnderLaceMap); // shares sampler_StockingLaceMap
+        TEXTURE2D(_UnderSatinNormal); // shares sampler_StockingKnitMap
 
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
@@ -304,6 +325,22 @@ Shader "Gremio/AnimeToon"
             float4 _Mark2Pos;
             float4 _Mark2Params;
             half4 _Mark2Color;
+            half _UnderOn;
+            half4 _UnderColor;
+            half4 _UnderColor2;
+            half4 _UnderTrimColor;
+            half4 _UnderOverlayColor;
+            float4 _UnderMetrics0;
+            float4 _UnderMetrics1;
+            float4 _UnderStyle;
+            float4 _UnderBottom0;
+            float4 _UnderBottom1;
+            float4 _UnderBottom2;
+            float4 _UnderTop0;
+            float4 _UnderTop1;
+            float4 _UnderTop2;
+            float4 _UnderTop3;
+            float4 _UnderOverlay;
         CBUFFER_END
 
         // Global, set by GraphicsApplier: 1 on Low (or with the option off), 0 (never set) keeps the shine.
@@ -1337,6 +1374,338 @@ Shader "Gremio/AnimeToon"
                 albedoRgb = lerp(albedoRgb, inkColor, m.x * MARK_TATTOO_OPACITY * skinExpose);
             }
         }
+        // Painted underwear constants (bind-pose metres, frame from _StockingUp / _StockingForward).
+        #define UNDER_FABRIC_KNIT 0
+        #define UNDER_FABRIC_SATIN 1
+        #define UNDER_FABRIC_LACE 2
+        #define UNDER_FABRIC_NYLON 3
+        #define UNDER_FABRIC_TULLE 4
+        #define UNDER_FABRIC_LINEN 5
+        #define UNDER_PATTERN_STRIPES 1
+        #define UNDER_PATTERN_DOTS 2
+        #define UNDER_TRIM_NONE 0
+        #define UNDER_TRIM_ELASTIC 1
+        #define UNDER_TRIM_LACE 2
+        #define UNDER_TRIM_PICOT 3
+        #define UNDER_TRIM_CORD 4
+        #define UNDER_TOP_NONE 0
+        #define UNDER_TOP_CUPS 1
+        #define UNDER_TOP_TRIANGLE 2
+        #define UNDER_TOP_BANDEAU 3
+        #define UNDER_TOP_SARASHI 4
+        #define UNDER_TOP_CORSET 5
+        #define UNDER_TOP_SUIT 6
+        #define UNDER_BACK_SPAN 0.03 // front-to-back transition half-span in f (m)
+        #define UNDER_SLOPE_EPS 0.001 // 1 mm finite-difference step for leg opening slope (m)
+        #define UNDER_HALTER_NECK_S 0.03 // halter strap lateral position at neck height (m)
+        #define UNDER_HALTER_NAPE_DROP 0.025 // halter nape tie drop below neck height (m)
+        #define UNDER_RACER_BACK_S 0.025 // racerback strap lateral position on the back (m)
+        #define UNDER_ARMHOLE_DROP 0.02 // suit armhole lower edge below nipple height (m)
+        #define UNDER_SLINGSHOT_ARMHOLE_MAX 0.20 // ArmholeU below this tapers straps into the slingshot V
+        #define UNDER_SUIT_SCOOP_LIFT 0.03 // gentle U-scoop rise from centre neckline to straps (m)
+        #define UNDER_CORSET_DIP 0.016 // sweetheart centre dip on the front corset band (m)
+        #define UNDER_CORSET_DIP_WIDTH 0.04 // sweetheart dip lateral Gaussian width (m)
+        #define UNDER_CORSET_BONE_PITCH 0.045 // corset vertical boning seam spacing (m)
+        #define UNDER_CORSET_BONE_HALF 0.0012 // corset boning seam half-width (m)
+        #define UNDER_CORSET_BONE_DARK 0.24h // corset boning seam darkening share
+        #define UNDER_CORSET_LACE_HALF 0.018 // corset back lacing slit half-width (m)
+        #define UNDER_CORSET_LACE_PITCH 0.022 // corset back criss-cross lacing pitch (m)
+        #define UNDER_CORSET_CORD_HALF 0.0014 // corset back lacing cord half-width (m)
+        #define UNDER_CORSET_HEM_HALF 0.0020 // corset back slit hem half-width (m)
+        #define UNDER_CORSET_HEM_DARK 0.30h // corset back slit hem darkening share
+        #define UNDER_SARASHI_WRAP_PITCH 0.035 // sarashi diagonal wrap strip pitch (m)
+        #define UNDER_SARASHI_ANGLE 0.28 // sarashi wrap tilt angle (rad, ~16 deg)
+        #define UNDER_SARASHI_LINE 0.0012 // sarashi overlap seam line width (m)
+        #define UNDER_SARASHI_SHADE 0.80h // sarashi strip shadow where it tucks under the next wrap
+        #define UNDER_SARASHI_LIP 1.04h // sarashi wrap lip catch light
+        #define UNDER_SARASHI_LINE_DARK 0.28h // sarashi overlap line darkening
+        #define UNDER_NAMETAG_W 0.10 // school swimsuit chest name patch width (m)
+        #define UNDER_NAMETAG_H 0.055 // school swimsuit chest name patch height (m)
+        #define UNDER_NAMETAG_Y_OFFSET 0.038 // name patch centre height above nipple line (m)
+        #define UNDER_NAMETAG_BORDER 0.002 // name patch stitched border width (m)
+        #define UNDER_NAMETAG_COLOR half3(0.95h, 0.95h, 0.93h) // white name patch cloth
+        #define UNDER_NAMETAG_BORDER_DARK 0.22h // subtle border darkening so white-on-white reads
+        #define UNDER_FLAP_SEAM_HALF 0.0012 // old school swimsuit flap seam half-width (m)
+        #define UNDER_FLAP_SHADOW_H 0.008 // flap drop shadow height below the seam (m)
+        #define UNDER_FLAP_SHADOW_DARK 0.26h // flap shadow darkening share
+        #define UNDER_STRIPE_PITCH 0.008 // shimapan horizontal stripe period (m, 8 mm)
+        #define UNDER_DOT_PITCH 0.012 // polka dot grid pitch (m, 12 mm)
+        #define UNDER_DOT_RADIUS 0.22 // polka dot radius in cell units
+        #define UNDER_LACE_REPEAT 0.10 // floral lace tile size (m)
+        #define UNDER_LACE_CUTOFF 0.30h // floral lace thread threshold (0.5 and 0.42 left too little thread: black lace read brown)
+        #define UNDER_LACE_TRIM_REPEAT 0.05 // floral lace tile on lace trims (m)
+        #define UNDER_LACE_TEX_SIZE 1024.0 // encaje_floral texels per tile
+        #define UNDER_LACE_FAR_GAIN 2.0h // far lace coverage per unit of the mipped mask
+        #define UNDER_LACE_GROUND_TINT 0.55h // lace tulle ground tint toward Color (0.25 and 0.40 read brown on black lace)
+        #define UNDER_LACE_NET_ADD 0.20h // extra tint on hex net lines inside lace ground
+        #define UNDER_LACE_GROUND_BLOCK 0.45h // skin blocking of tulle ground between lace threads
+        #define UNDER_TULLE_DARK 0.20h // skin darkening under tulle / lace ground
+        #define UNDER_TULLE_OPACITY 0.45h // base tulle sheer opacity
+        #define UNDER_TULLE_NET_ADD 0.25h // extra opacity on tulle hex net lines
+        #define UNDER_TULLE_FRESNEL 0.30h // extra tulle opacity at grazing angles
+        #define UNDER_HEX_CELL 0.0012 // 1.2 mm hexagonal tulle net cell size (m)
+        #define UNDER_HEX_THREAD_RATIO 0.09 // hex net half-thread width in cell units
+        #define UNDER_HEX_FADE_FROM 0.20 // hex cells per pixel where net starts fading to average
+        #define UNDER_HEX_FADE_SPAN 0.30 // span over which hex net fades to its far average
+        #define UNDER_HEX_FAR_AVG 0.33h // far-distance average coverage of the hex net
+        #define UNDER_SCALLOP_PITCH 0.018 // scalloped edge lobe period (m, 18 mm)
+        #define UNDER_SCALLOP_DEPTH 0.005 // scalloped edge lobe depth (m, 5 mm)
+        #define UNDER_EYELASH_LEN 0.002 // eyelash fringe length beyond scallop lobe (m, 2 mm)
+        #define UNDER_EYELASH_PITCH 0.0018 // eyelash thread pitch along scalloped edge (m)
+        #define UNDER_EYELASH_OPACITY 0.72h // eyelash fringe peak opacity
+        #define UNDER_ELASTIC_RIB_PITCH 0.003 // elastic band rib spacing along edge (m)
+        #define UNDER_ELASTIC_RIB_DEPTH 0.18h // elastic band rib valley darkening
+        #define UNDER_STITCH_GAP 0.0025 // twin-needle stitch spacing (m)
+        #define UNDER_STITCH_PITCH 0.004 // twin-needle dash period along edge (m)
+        #define UNDER_STITCH_HALF 0.0005 // twin-needle stitch half-width (m)
+        #define UNDER_STITCH_DARK 0.22h // twin-needle stitch contrast
+        #define UNDER_PICOT_PITCH 0.006 // picot loop spacing outside edge (m)
+        #define UNDER_PICOT_RADIUS 0.0022 // picot dot radius outside edge (m)
+        #define UNDER_CORD_LIGHT 0.22h // rolled cord highlight along band middle
+        #define UNDER_CORD_EDGE_DARK 0.20h // rolled cord edge shading
+        #define UNDER_CREASE_DARK 0.28h // skin darkening at elastic edge crease
+        #define UNDER_TOP_CREASE_SHARE 0.2h // share of the crease at top-part edges (cups, straps)
+        #define UNDER_FABRIC_SHADE_COLOR half3(0.70h, 0.70h, 0.78h) // toon shade under fabric (the skin one is pink)
+        #define UNDER_CREASE_WIDTH 0.0015 // elastic crease Gaussian width (m, 1.5 mm)
+        #define UNDER_SWELL_LIGHT 0.06h // skin swell highlight outside elastic edge
+        #define UNDER_SWELL_OFFSET 0.004 // swell highlight centre outside edge (m, 4 mm)
+        #define UNDER_SWELL_WIDTH 0.004 // swell highlight Gaussian width (m, 4 mm)
+        #define UNDER_TRIPLANAR_SHARPNESS 4.0 // power on the bind-normal weights of the three relief charts
+        #define UNDER_KNIT_REPEAT 45.0 // knit normal map tile frequency per metre
+        #define UNDER_KNIT_NORMAL_STRENGTH 0.55h // knit normal relief on High
+        #define UNDER_SATIN_REPEAT 35.0 // satin weave normal map tile frequency per metre
+        #define UNDER_SATIN_NORMAL_STRENGTH 0.45h // satin weave normal relief on High
+        #define UNDER_LINEN_REPEAT 22.0 // linen coarse weave normal tile frequency per metre
+        #define UNDER_LINEN_NORMAL_STRENGTH 0.65h // linen normal relief on High
+        #define UNDER_LINEN_NOISE_FREQ 140.0 // subtle off-white weave variation frequency (1/m)
+        #define UNDER_LINEN_VAR 0.08h // linen colour variation share
+        #define UNDER_NYLON_NORMAL_STRENGTH 0.20h // subtle micro-relief on nylon
+        #define UNDER_LACE_NORMAL_STRENGTH 0.35h // thread micro-relief on floral lace
+        #define UNDER_ELASTIC_NORMAL_STRENGTH 0.60h // ribbed elastic normal relief on High
+        #define UNDER_KNIT_SPEC_POWER 26.0h // knit soft specular exponent
+        #define UNDER_KNIT_SPEC_STRENGTH 0.20h // knit soft specular strength
+        #define UNDER_KNIT_SHEEN 0.12h // knit grazing sheen strength
+        #define UNDER_SATIN_ANISO_POWER 8.0h // satin anisotropic weave sheen exponent
+        #define UNDER_SATIN_ANISO_STRENGTH 0.28h // satin broad weave sheen strength
+        #define UNDER_SATIN_SPEC_POWER 40.0h // satin tight specular exponent (60 gave hard plastic spots)
+        #define UNDER_SATIN_SPEC_STRENGTH 0.18h // satin tight specular strength (0.45 read as plastic)
+        #define UNDER_NYLON_SPEC_POWER 70.0h // nylon strong tight specular exponent
+        #define UNDER_NYLON_SPEC_STRENGTH 0.80h // nylon strong tight specular strength
+        #define UNDER_NYLON_WIDE_POWER 12.0h // nylon wide soft specular exponent
+        #define UNDER_NYLON_WIDE_STRENGTH 0.22h // nylon wide soft specular strength
+        #define UNDER_NYLON_RIM 0.24h // nylon grazing rim strength
+        #define UNDER_TULLE_SHEEN 0.10h // sheer tulle soft grazing sheen
+
+        // 1.2 mm hexagonal mesh net (1 on thread, 0 in hole), fading to its average with pixel footprint uvAA.
+        half UnderHexNet(float2 uv, float2 uvAA)
+        {
+            float2 r = float2(1.0, 1.7320508);
+            float2 h = r * 0.5;
+            float2 p = uv / UNDER_HEX_CELL;
+            float2 ga = (p - r * floor(p / r)) - h;
+            float2 p2 = p - h;
+            float2 gb = (p2 - r * floor(p2 / r)) - h;
+            float2 gv = dot(ga, ga) < dot(gb, gb) ? ga : gb;
+            float2 av = abs(gv);
+            float hexD = max(av.x, dot(av, float2(0.5, 0.8660254)));
+            float distToLine = 0.5 - hexD;
+            float px = max(uvAA.x, uvAA.y) / UNDER_HEX_CELL;
+            half lineMask = (half)(1.0 - saturate((distToLine - UNDER_HEX_THREAD_RATIO) / max(px, 1e-4) + 0.5));
+            half fade = (half)saturate((px - UNDER_HEX_FADE_FROM) / UNDER_HEX_FADE_SPAN);
+            return lerp(lineMask, UNDER_HEX_FAR_AVG, fade);
+        }
+
+        float UnderLegEdge(float u, float gusset, float sideH, float curve, float legDrop)
+        {
+            float t = saturate((u - gusset) / max(1.0 - gusset, 1e-4));
+            float p = t > 1e-6 ? pow(t, max(curve, 0.05)) : 0.0;
+            return sideH * p - legDrop;
+        }
+
+        float UnderBottomLegSdf(float as, float h, float backT, float hipHalfW)
+        {
+            float sideH = _UnderBottom0.z;
+            float legDrop = _UnderBottom0.w;
+            float gusset = clamp(lerp(_UnderBottom1.x, _UnderBottom1.y, backT)
+                + max(h, 0.0) * lerp(_UnderBottom1.z, _UnderBottom1.w, backT), 0.01, 0.95);
+            float curve = max(lerp(_UnderBottom2.x, _UnderBottom2.y, backT), 0.05);
+            float u0 = as / hipHalfW;
+            float u1 = (as + UNDER_SLOPE_EPS) / hipHalfW;
+            float e0 = UnderLegEdge(u0, gusset, sideH, curve, legDrop);
+            float e1 = UnderLegEdge(u1, gusset, sideH, curve, legDrop);
+            float slope = (e1 - e0) / UNDER_SLOPE_EPS;
+            float dLeg = (h - e0) / sqrt(1.0 + slope * slope);
+            if (u0 <= gusset && sideH > 1e-4 && h > -legDrop)
+            {
+                float ht = saturate((h + legDrop) / sideH);
+                float uAtH = gusset + (1.0 - gusset) * (ht > 1e-6 ? pow(ht, 1.0 / curve) : 0.0);
+                float dx = (uAtH - u0) * hipHalfW;
+                dLeg = min(h + legDrop, dx);
+            }
+            return dLeg;
+        }
+
+        float UnderCupSdf(float as, float h, float f)
+        {
+            float nipS = _UnderMetrics1.x;
+            float nipH = _UnderMetrics1.y;
+            float nipF = _UnderMetrics1.z;
+            float rx = max(_UnderTop0.y, 1e-4);
+            float dh = h - nipH;
+            float ry = max(rx * (dh >= 0.0 ? _UnderTop0.w : _UnderTop0.z), 1e-4);
+            float ds = as - nipS;
+            float2 q = float2(ds / rx, dh / ry);
+            float ell = length(q);
+            float gLen = length(float2(ds / (rx * rx), dh / (ry * ry)));
+            float dCup = ell > 0.05 ? (1.0 - ell) / max(gLen, 1e-4) : min(rx, ry);
+            float dDepth = f - (nipF - _UnderTop1.x);
+            return min(dCup, dDepth);
+        }
+
+        float UnderStrapSdf(float as, float h, float f, float backT, float frontAttachH, float backAttachH, bool isSuit)
+        {
+            float strapW = _UnderTop1.z;
+            if (strapW <= 1e-4)
+                return -10.0;
+            float neckH = _UnderMetrics0.w;
+            float nipS = _UnderMetrics1.x;
+            float nipH = _UnderMetrics1.y;
+            float baseS = nipS + _UnderTop1.w;
+            bool halter = _UnderTop2.x > 0.5;
+            float strapS = baseS;
+            float cosSlope = 1.0;
+
+            if (isSuit && _UnderTop2.w < UNDER_SLINGSHOT_ARMHOLE_MAX)
+            {
+                float hipHalfW = max(_UnderMetrics0.z, 1e-4);
+                float crotchS = lerp(_UnderBottom1.x, _UnderBottom1.y, backT) * hipHalfW * 0.5;
+                float tV = saturate(h / max(nipH, 0.1));
+                strapS = lerp(crotchS, baseS, tV);
+                float dx = baseS - crotchS;
+                float dy = max(nipH, 0.1);
+                cosSlope = h < nipH ? dy / sqrt(dx * dx + dy * dy) : 1.0;
+            }
+            else if (isSuit && halter)
+            {
+                float tBack = saturate((neckH - h) / max(neckH - backAttachH, 0.05));
+                float backS = lerp(baseS, UNDER_RACER_BACK_S, tBack);
+                strapS = lerp(baseS, backS, backT);
+                float dx = (UNDER_RACER_BACK_S - baseS) * backT;
+                float dy = max(neckH - backAttachH, 0.05);
+                cosSlope = dy / sqrt(dx * dx + dy * dy);
+            }
+            else if (halter)
+            {
+                float tHalt = saturate((h - frontAttachH) / max(neckH - frontAttachH, 0.05));
+                strapS = lerp(baseS, UNDER_HALTER_NECK_S, tHalt);
+                float dx = UNDER_HALTER_NECK_S - baseS;
+                float dy = max(neckH - frontAttachH, 0.05);
+                cosSlope = dy / sqrt(dx * dx + dy * dy);
+                float minH = lerp(frontAttachH, neckH - UNDER_HALTER_NAPE_DROP, backT);
+                float dLine = min((0.5 * strapW - abs(as - strapS)) * cosSlope, h - minH);
+                float dNape = min(0.5 * strapW - abs(h - (neckH - UNDER_HALTER_NAPE_DROP)),
+                    (UNDER_HALTER_NECK_S + 0.5 * strapW) - as);
+                dNape = min(dNape, -f);
+                return max(dLine, dNape);
+            }
+
+            float minH = lerp(frontAttachH, backAttachH, backT);
+            return min((0.5 * strapW - abs(as - strapS)) * cosSlope, h - minH);
+        }
+
+        // Signed distances in metres (d > 0 inside): returns (combined base d, overlay d) plus bottom and top parts.
+        float2 UnderShapeSdf(float as, float h, float f, float backT, out float dBottomOut, out float dTopOut)
+        {
+            float hipHalfW = max(_UnderMetrics0.z, 1e-4);
+            float u = as / hipHalfW;
+            float nipS = _UnderMetrics1.x;
+            float nipH = _UnderMetrics1.y;
+            float nipF = _UnderMetrics1.z;
+            int topStyle = (int)round(_UnderTop0.x);
+
+            float dLeg = UnderBottomLegSdf(as, h, backT, hipHalfW);
+            float dWaist = lerp(_UnderBottom0.x, _UnderBottom0.y, backT) - h;
+            bool hasBottom = _UnderBottom2.z > 0.5;
+            dBottomOut = hasBottom ? (topStyle == UNDER_TOP_SUIT ? dLeg : min(dLeg, dWaist)) : -10.0;
+            dTopOut = -10.0;
+
+            if (topStyle == UNDER_TOP_CUPS)
+            {
+                float dCup = UnderCupSdf(as, h, f);
+                float hBand = nipH - _UnderTop0.y * _UnderTop0.z;
+                float dBand = _UnderTop1.y > 1e-4 ? (0.5 * _UnderTop1.y - abs(h - (hBand + 0.5 * _UnderTop1.y))) : -10.0;
+                float frontAttach = nipH + _UnderTop0.y * _UnderTop0.w * 0.45;
+                float dStrap = UnderStrapSdf(as, h, f, backT, frontAttach, hBand, false);
+                dTopOut = max(max(dCup, dBand), dStrap);
+            }
+            else if (topStyle == UNDER_TOP_TRIANGLE)
+            {
+                float rx = max(_UnderTop0.y, 1e-4);
+                float hBot = rx * _UnderTop0.z;
+                float hTop = rx * _UnderTop0.w;
+                float2 triP = float2(abs(as - nipS), h - nipH);
+                float2 triN = normalize(float2(-(hTop + hBot), -rx));
+                float dTri = min(triP.y + hBot, dot(triP - float2(0.0, hTop), triN));
+                dTri = min(dTri, f - (nipF - _UnderTop1.x));
+                float hBand = nipH - hBot;
+                float dBand = _UnderTop1.y > 1e-4 ? (0.5 * _UnderTop1.y - abs(h - (hBand + 0.5 * _UnderTop1.y))) : -10.0;
+                float frontAttach = nipH + hTop - 0.006;
+                float dStrap = UnderStrapSdf(as, h, f, backT, frontAttach, hBand, false);
+                dTopOut = max(max(dTri, dBand), dStrap);
+            }
+            else if (topStyle == UNDER_TOP_BANDEAU || topStyle == UNDER_TOP_SARASHI)
+            {
+                float lo = nipH - _UnderTop0.y * _UnderTop0.z;
+                float hi = nipH + _UnderTop0.y * _UnderTop0.w;
+                float mid = 0.5 * (lo + hi);
+                float halfH = 0.5 * (hi - lo);
+                dTopOut = halfH - abs(h - mid);
+                if (_UnderTop1.z > 1e-4)
+                    dTopOut = max(dTopOut, UnderStrapSdf(as, h, f, backT, hi - 0.008, lo, false));
+            }
+            else if (topStyle == UNDER_TOP_CORSET)
+            {
+                float dCup = UnderCupSdf(as, h, f);
+                float dipArg = as / UNDER_CORSET_DIP_WIDTH;
+                float dip = (1.0 - backT) * UNDER_CORSET_DIP * exp(-dipArg * dipArg);
+                float hTopLine = nipH + _UnderTop0.y * _UnderTop0.w * 0.15 - dip;
+                float dBand = min(h - _UnderTop3.w, hTopLine - h);
+                float frontAttach = nipH + _UnderTop0.y * _UnderTop0.w * 0.45;
+                float dStrap = UnderStrapSdf(as, h, f, backT, frontAttach, hTopLine - 0.02, false);
+                dTopOut = max(max(dBand, dCup), dStrap);
+            }
+            else if (topStyle == UNDER_TOP_SUIT)
+            {
+                float strapS = nipS + _UnderTop1.w;
+                float scoopT = saturate(as / max(strapS, 0.05));
+                bool isSlingshot = _UnderTop2.w < UNDER_SLINGSHOT_ARMHOLE_MAX;
+                float scoop = isSlingshot ? 0.0 : UNDER_SUIT_SCOOP_LIFT * scoopT * scoopT;
+                float neckLine = nipH + lerp(_UnderTop2.y, _UnderTop2.z, backT) + scoop;
+                float dNeck = neckLine - h;
+                float armCutH = nipH - UNDER_ARMHOLE_DROP;
+                float dArmhole = max(_UnderTop2.w * hipHalfW - as, armCutH - h);
+                float dSuitBody = min(dLeg, min(dNeck, dArmhole));
+                float frontAttach = isSlingshot ? 0.08 : min(nipH + _UnderTop2.y, nipH - 0.01);
+                float backAttach = isSlingshot ? 0.08 : min(nipH + _UnderTop2.z, nipH - 0.01);
+                float dStrap = UnderStrapSdf(as, h, f, backT, frontAttach, backAttach, true);
+                dBottomOut = dSuitBody;
+                dTopOut = max(dSuitBody, dStrap);
+            }
+
+            float dOver = -10.0;
+            if (_UnderOverlayColor.a > 0.01h)
+            {
+                float bandH = nipH - _UnderTop0.y * _UnderTop0.z;
+                float hemH = _UnderOverlay.y;
+                float dOverH = min(bandH - h, h - hemH);
+                float splitT = saturate((bandH - h) / max(bandH - hemH, 0.05));
+                float splitU = _UnderOverlay.z * splitT;
+                float dSplit = (u - splitU) * hipHalfW;
+                dOver = min(dOverH, lerp(dSplit, 1.0, backT));
+            }
+
+            return float2(max(dBottomOut, dTopOut), dOver);
+        }
         ENDHLSL
 
         Pass
@@ -1419,6 +1788,25 @@ Shader "Gremio/AnimeToon"
             }
 
             half Gauss(float x) { return exp(-x * x); }
+
+            // Floral lace threads: a sharp cut up close; once a texel is smaller than a pixel the mipped mask is its
+            // average (about a third), which the cut dropped to bare ground, so far lace fades to its coverage instead.
+            half UnderLaceThreads(half laceVal, float2 uvAA, float repeatM)
+            {
+                half sharp = (half)smoothstep(UNDER_LACE_CUTOFF - 0.05h, UNDER_LACE_CUTOFF + 0.05h, laceVal);
+                half far = (half)saturate(max(uvAA.x, uvAA.y) / repeatM * UNDER_LACE_TEX_SIZE - 1.0);
+                return lerp(sharp, saturate(laceVal * UNDER_LACE_FAR_GAIN), far);
+            }
+
+            // Underwear fabric relief: 0 knit, 1 satin, 2 elastic rib, 3 linen (the knit map at its own repeat).
+            half4 UnderNormalSample(int kind, float2 uv, float2 dx, float2 dy)
+            {
+                if (kind == 1)
+                    return SAMPLE_TEXTURE2D_GRAD(_UnderSatinNormal, sampler_StockingKnitMap, uv, dx, dy);
+                if (kind == 2)
+                    return SAMPLE_TEXTURE2D_GRAD(_StockingJerseyNormal, sampler_StockingJerseyMap, uv, dx, dy);
+                return SAMPLE_TEXTURE2D_GRAD(_StockingKnitNormal, sampler_StockingKnitMap, uv, dx, dy);
+            }
 
             // Anime flush on elbows, knuckles and knees (from the painted-mesh positions) and on the cheeks (VRoid face UVs).
             half SkinBlush(float zone, float3 t, float2 uv)
@@ -1553,10 +1941,330 @@ Shader "Gremio/AnimeToon"
                 float fingerAA = max(fwidth(input.stretch.x), 1e-4);
                 float2 armDX = ddx(armUV);
                 float2 armDY = ddy(armUV);
+                // Underwear coordinates, SDF and gradients in uniform control flow, before the underwear branch.
+                float3 underSide = cross(_StockingUp.xyz, _StockingForward.xyz);
+                float underH = dot(input.bindPos, _StockingUp.xyz) - _UnderMetrics0.x;
+                float underS = dot(input.bindPos, underSide);
+                float underF = dot(input.bindPos, _StockingForward.xyz) - _UnderMetrics0.y;
+                float underBackT = smoothstep(-UNDER_BACK_SPAN, UNDER_BACK_SPAN, -underF);
+                float2 underUV = float2(underS, underH);
+                float2 underDX = ddx(underUV);
+                float2 underDY = ddy(underUV);
+                float2 underUVAA = max(fwidth(underUV), 1e-5);
+                // triplanar charts for the fabric relief: the front (s, h) chart alone smeared into swirls where the
+                // bust turns to the sides and up; weights from the bind-pose normal
+                float3 underBindN = (float3)input.shineBindN.yzw;
+                underBindN = underBindN / max(length(underBindN), 1e-4);
+                float3 underTriW = pow(abs(float3(dot(underBindN, _StockingForward.xyz), dot(underBindN, underSide), dot(underBindN, _StockingUp.xyz))), UNDER_TRIPLANAR_SHARPNESS);
+                underTriW /= max(underTriW.x + underTriW.y + underTriW.z, 1e-5);
+                float2 underUVSide = float2(underF, underH);
+                float2 underUVTop = float2(underS, underF);
+                float2 underDXSide = ddx(underUVSide);
+                float2 underDYSide = ddy(underUVSide);
+                float2 underDXTop = ddx(underUVTop);
+                float2 underDYTop = ddy(underUVTop);
+                float underBottomD = -10.0;
+                float underTopD = -10.0;
+                float2 underSdfs = UnderShapeSdf(abs(underS), underH, underF, underBackT, underBottomD, underTopD);
+                float underD = underSdfs.x;
+                float underOverD = underSdfs.y;
+                float underDAA = max(fwidth(underD), 1e-5);
+                float underOverDAA = max(fwidth(underOverD), 1e-5);
+                half underOpacity = 0.0h;
+                half underSkinBlock = 0.0h;
+                int underActiveFabric = UNDER_FABRIC_KNIT;
+                half underNormalScale = 0.0h;
+                int underNormalKind = 0; // 0 knit, 1 satin, 2 elastic rib, 3 linen
                 int stockingZone = (int)round(input.paintZone);
                 bool tightsTorso = _StockingWaist.x > 0.0 && stockingZone == 1 && input.paintT.x < _StockingWaist.x;
                 bool sideOn = StockingSideOn(input.bindPos.x);
                 bool legPlate = isRing && input.stretch.w > STOCKING_PART_PLATE - 0.5;
+                if (_UnderOn > 0.5h && _SkinPart > 0.5h && _SkinPart < 1.5h && !painted && !isRing && !gloveMesh && !legPlate && (stockingZone == 1 || stockingZone == 3))
+                {
+                    float uD = stockingZone == 1 ? underD : underBottomD;
+                    int uFabric = (int)round(_UnderStyle.x);
+                    int uPattern = (int)round(_UnderStyle.y);
+                    int uTrim = (int)round(_UnderStyle.z);
+                    float uBandW = _UnderStyle.w;
+                    int uTopStyle = (int)round(_UnderTop0.x);
+                    half3 skinRgb = albedo.rgb;
+                    float hipHalfW = max(_UnderMetrics0.z, 1e-4);
+                    float torsoArc = (abs(underS) + abs(underF)) > 1e-5 ? atan2(abs(underS), underF) * hipHalfW : 0.0;
+                    float edgeArc = torsoArc + underH * 0.6;
+                    float scPhase = frac(edgeArc / UNDER_SCALLOP_PITCH);
+                    float scX = scPhase * 2.0 - 1.0;
+                    float scLobe = sqrt(max(0.0, 1.0 - scX * scX));
+                    bool scallopedEdge = (uFabric == UNDER_FABRIC_LACE) || (uTrim == UNDER_TRIM_LACE && uBandW > 1e-4);
+                    float dOuter = scallopedEdge ? uD + scLobe * UNDER_SCALLOP_DEPTH : uD;
+                    half cover = (half)saturate(dOuter / underDAA + 0.5);
+
+                    half3 baseCol = _UnderColor.rgb;
+                    if (uPattern == UNDER_PATTERN_STRIPES)
+                    {
+                        float sp = frac(underH / UNDER_STRIPE_PITCH);
+                        float spAA = max(underUVAA.y / UNDER_STRIPE_PITCH, 1e-4);
+                        half stripe = (half)saturate(StockingStripeBand(sp, 0.0, 0.5, spAA) + StockingStripeBand(sp, 1.0, 1.5, spAA));
+                        stripe = lerp(stripe, 0.5h, (half)saturate((spAA - 0.35) / 0.35));
+                        baseCol = lerp(baseCol, _UnderColor2.rgb, stripe);
+                    }
+                    else if (uPattern == UNDER_PATTERN_DOTS)
+                    {
+                        float2 dg = underUV / UNDER_DOT_PITCH;
+                        dg.x += 0.5 * abs(fmod(floor(dg.y), 2.0));
+                        float2 dp = frac(dg) - 0.5;
+                        float dotAA = max(max(underUVAA.x, underUVAA.y) / UNDER_DOT_PITCH, 1e-4);
+                        half dotMask = (half)saturate((UNDER_DOT_RADIUS - length(dp)) / dotAA + 0.5);
+                        baseCol = lerp(baseCol, _UnderColor2.rgb, dotMask);
+                    }
+
+                    // Special top garment details: sarashi diagonal wraps, corset boning + back lacing, suit flap + name tag.
+                    half corsetSlit = 0.0h;
+                    half corsetCord = 0.0h;
+                    if (stockingZone == 1 && uTopStyle == UNDER_TOP_SARASHI && underTopD > -underDAA)
+                    {
+                        float wrapArc = (abs(underS) + abs(underF)) > 1e-5 ? atan2(underS, underF) * hipHalfW : 0.0;
+                        float sl = underH * cos(UNDER_SARASHI_ANGLE) + wrapArc * sin(UNDER_SARASHI_ANGLE);
+                        float wf = frac(sl / UNDER_SARASHI_WRAP_PITCH);
+                        float wAA = max((underUVAA.y + underUVAA.x) / UNDER_SARASHI_WRAP_PITCH, 1e-4);
+                        half wLine = (half)saturate((UNDER_SARASHI_LINE / UNDER_SARASHI_WRAP_PITCH - wf) / wAA + 0.5);
+                        half wShade = lerp(UNDER_SARASHI_SHADE, UNDER_SARASHI_LIP, (half)smoothstep(0.0, 0.85, wf));
+                        baseCol = baseCol * wShade * (1.0h - UNDER_SARASHI_LINE_DARK * wLine);
+                    }
+                    else if (stockingZone == 1 && uTopStyle == UNDER_TOP_CORSET && underTopD > -underDAA)
+                    {
+                        float bonePhase = abs(frac(torsoArc / UNDER_CORSET_BONE_PITCH + 0.5) - 0.5) * UNDER_CORSET_BONE_PITCH;
+                        float boneAA = max(underUVAA.x, 1e-4);
+                        half boneLine = (half)saturate((UNDER_CORSET_BONE_HALF - bonePhase) / boneAA + 0.5);
+                        if (underF < 0.0 && underH > _UnderTop3.w + 0.01 && abs(underS) < UNDER_CORSET_LACE_HALF + UNDER_CORSET_HEM_HALF * 2.0)
+                        {
+                            float ax = abs(underS);
+                            float ly = underH - _UnderTop3.w;
+                            float tri = 1.0 - 4.0 * abs(frac(ly / UNDER_CORSET_LACE_PITCH + 0.25) - 0.5);
+                            corsetSlit = (half)saturate((UNDER_CORSET_LACE_HALF - ax) / boneAA + 0.5);
+                            float cordD = min(abs(underS - UNDER_CORSET_LACE_HALF * tri), abs(underS + UNDER_CORSET_LACE_HALF * tri));
+                            corsetCord = (half)saturate((UNDER_CORSET_CORD_HALF - cordD) / boneAA + 0.5) * corsetSlit;
+                            half hem = (half)saturate((UNDER_CORSET_HEM_HALF - abs(ax - UNDER_CORSET_LACE_HALF)) / boneAA + 0.5);
+                            baseCol *= 1.0h - UNDER_CORSET_HEM_DARK * hem;
+                            boneLine = 0.0h;
+                        }
+                        baseCol *= 1.0h - UNDER_CORSET_BONE_DARK * boneLine;
+                    }
+                    else if (uTopStyle == UNDER_TOP_SUIT && underF > 0.0 && uD > -underDAA)
+                    {
+                        if (_UnderTop3.y > 0.5) // FrontFlap
+                        {
+                            float dhFlap = underH - _UnderTop3.z;
+                            half seam = (half)saturate((UNDER_FLAP_SEAM_HALF - abs(dhFlap)) / underUVAA.y + 0.5);
+                            half shadow = dhFlap < 0.0 ? (half)saturate(1.0 + dhFlap / UNDER_FLAP_SHADOW_H) : 0.0h;
+                            baseCol *= 1.0h - UNDER_FLAP_SHADOW_DARK * max(seam, shadow * shadow);
+                        }
+                        if (_UnderTop3.x > 0.5) // NameTag
+                        {
+                            float tagY = _UnderMetrics1.y + UNDER_NAMETAG_Y_OFFSET;
+                            float dTag = min(0.5 * UNDER_NAMETAG_W - abs(underS), 0.5 * UNDER_NAMETAG_H - abs(underH - tagY));
+                            float tagAA = max(max(underUVAA.x, underUVAA.y), 1e-4);
+                            half tagMask = (half)saturate(dTag / tagAA + 0.5);
+                            half tagBorder = (half)(saturate((UNDER_NAMETAG_BORDER - dTag) / tagAA + 0.5) * tagMask);
+                            half3 tagCol = UNDER_NAMETAG_COLOR * (1.0h - UNDER_NAMETAG_BORDER_DARK * tagBorder);
+                            baseCol = lerp(baseCol, tagCol, tagMask);
+                        }
+                    }
+
+                    half3 underCol = baseCol;
+                    half baseOp = 0.0h;
+                    half baseSkinBlk = 0.0h;
+                    int baseNormalKind = 0;
+                    half baseNormalScale = 0.0h;
+
+                    if (cover > 0.0h)
+                    {
+                        if (uFabric == UNDER_FABRIC_KNIT)
+                        {
+                            baseOp = cover;
+                            baseSkinBlk = cover;
+                            baseNormalKind = 0;
+                            baseNormalScale = UNDER_KNIT_NORMAL_STRENGTH * cover;
+                        }
+                        else if (uFabric == UNDER_FABRIC_SATIN)
+                        {
+                            baseOp = cover;
+                            baseSkinBlk = cover;
+                            baseNormalKind = 1;
+                            baseNormalScale = UNDER_SATIN_NORMAL_STRENGTH * cover;
+                        }
+                        else if (uFabric == UNDER_FABRIC_LACE)
+                        {
+                            half laceVal = SAMPLE_TEXTURE2D_GRAD(_UnderLaceMap, sampler_StockingLaceMap,
+                                underUV / UNDER_LACE_REPEAT, underDX / UNDER_LACE_REPEAT, underDY / UNDER_LACE_REPEAT).r;
+                            half threadMask = UnderLaceThreads(laceVal, underUVAA, UNDER_LACE_REPEAT);
+                            half net = UnderHexNet(underUV, underUVAA);
+                            half3 ground = lerp(skinRgb * (1.0h - UNDER_TULLE_DARK), baseCol, UNDER_LACE_GROUND_TINT + net * UNDER_LACE_NET_ADD);
+                            half3 threadCol = baseCol * (0.92h + 0.16h * laceVal);
+                            underCol = lerp(ground, threadCol, threadMask);
+                            baseOp = cover;
+                            baseSkinBlk = lerp(UNDER_LACE_GROUND_BLOCK + net * 0.20h, 1.0h, threadMask) * cover;
+                            baseNormalKind = 0;
+                            baseNormalScale = UNDER_LACE_NORMAL_STRENGTH * threadMask * cover;
+                        }
+                        else if (uFabric == UNDER_FABRIC_NYLON)
+                        {
+                            baseOp = cover;
+                            baseSkinBlk = cover;
+                            baseNormalKind = 0;
+                            baseNormalScale = UNDER_NYLON_NORMAL_STRENGTH * cover;
+                        }
+                        else if (uFabric == UNDER_FABRIC_TULLE)
+                        {
+                            half net = UnderHexNet(underUV, underUVAA);
+                            half fresnel = pow(max(1.0h - saturate(dot(normalWS, viewDir)), STOCKING_FRESNEL_EPS), 2.5h);
+                            baseOp = saturate(UNDER_TULLE_OPACITY + UNDER_TULLE_NET_ADD * net + UNDER_TULLE_FRESNEL * fresnel) * cover;
+                            baseSkinBlk = baseOp;
+                        }
+                        else // UNDER_FABRIC_LINEN
+                        {
+                            half weave = SkinNoise(input.bindPos * UNDER_LINEN_NOISE_FREQ);
+                            underCol = baseCol * (1.0h + (weave - 0.5h) * UNDER_LINEN_VAR);
+                            baseOp = cover;
+                            baseSkinBlk = cover;
+                            baseNormalKind = 3;
+                            baseNormalScale = UNDER_LINEN_NORMAL_STRENGTH * cover;
+                        }
+
+                        // Edge trims on 0 < d < BandWidth.
+                        if (uTrim != UNDER_TRIM_NONE && uBandW > 1e-4)
+                        {
+                            half3 trimCol = _UnderTrimColor.rgb;
+                            half inBand = (half)saturate((uBandW - uD) / underDAA + 0.5) * cover;
+                            if (uTrim == UNDER_TRIM_ELASTIC && inBand > 0.0h)
+                            {
+                                half rib = 0.5h + 0.5h * (half)cos(edgeArc * (STOCKING_TWO_PI / UNDER_ELASTIC_RIB_PITCH));
+                                half3 elCol = trimCol * (1.0h - (1.0h - rib) * UNDER_ELASTIC_RIB_DEPTH);
+                                float s1 = abs(uD - uBandW);
+                                float s2 = abs(uD - (uBandW - UNDER_STITCH_GAP));
+                                float dash = smoothstep(0.35, 0.55, frac(edgeArc / UNDER_STITCH_PITCH));
+                                half stitch = (half)(saturate((UNDER_STITCH_HALF - min(s1, s2)) / underDAA + 0.5) * dash);
+                                elCol *= 1.0h - UNDER_STITCH_DARK * stitch;
+                                underCol = lerp(underCol, elCol, inBand);
+                                baseOp = max(baseOp, inBand);
+                                baseSkinBlk = max(baseSkinBlk, inBand);
+                                if (inBand > 0.5h)
+                                {
+                                    baseNormalKind = 2;
+                                    baseNormalScale = UNDER_ELASTIC_NORMAL_STRENGTH * inBand;
+                                }
+                            }
+                            else if (uTrim == UNDER_TRIM_LACE && inBand > 0.0h)
+                            {
+                                // the floral lace, finer: the stockings' geometric lace read as a checkerboard on a narrow band
+                                half lMask = SAMPLE_TEXTURE2D_GRAD(_UnderLaceMap, sampler_StockingLaceMap,
+                                    underUV / UNDER_LACE_TRIM_REPEAT, underDX / UNDER_LACE_TRIM_REPEAT, underDY / UNDER_LACE_TRIM_REPEAT).r;
+                                half lThread = UnderLaceThreads(lMask, underUVAA, UNDER_LACE_TRIM_REPEAT);
+                                half3 laceBandCol = lerp(skinRgb, trimCol, lThread);
+                                underCol = lerp(underCol, laceBandCol, inBand);
+                                baseOp = lerp(baseOp, cover, inBand);
+                                baseSkinBlk = lerp(baseSkinBlk, lThread * cover, inBand);
+                            }
+                            else if (uTrim == UNDER_TRIM_PICOT && inBand > 0.0h)
+                            {
+                                underCol = lerp(underCol, trimCol, inBand);
+                                baseOp = max(baseOp, inBand);
+                                baseSkinBlk = max(baseSkinBlk, inBand);
+                            }
+                            else if (uTrim == UNDER_TRIM_CORD && inBand > 0.0h)
+                            {
+                                float cordT = saturate(uD / max(uBandW, 1e-4));
+                                float cyl = max(0.0, 1.0 - (2.0 * cordT - 1.0) * (2.0 * cordT - 1.0));
+                                half3 cordCol = trimCol * (1.0h - UNDER_CORD_EDGE_DARK * (1.0h - (half)cyl)) + half3(UNDER_CORD_LIGHT, UNDER_CORD_LIGHT, UNDER_CORD_LIGHT) * (half)(cyl * cyl);
+                                underCol = lerp(underCol, cordCol, inBand);
+                                baseOp = max(baseOp, inBand);
+                                baseSkinBlk = max(baseSkinBlk, inBand);
+                            }
+                        }
+
+                        if (corsetSlit > 0.0h)
+                        {
+                            baseOp = lerp(baseOp, 0.0h, corsetSlit);
+                            baseSkinBlk = lerp(baseSkinBlk, 0.0h, corsetSlit);
+                            underCol = lerp(underCol, _UnderTrimColor.rgb, corsetCord);
+                            baseOp = max(baseOp, corsetCord);
+                            baseSkinBlk = max(baseSkinBlk, corsetCord);
+                        }
+
+                        albedo.rgb = lerp(skinRgb, underCol, baseOp);
+                        underOpacity = baseOp;
+                        underSkinBlock = baseSkinBlk;
+                        underActiveFabric = uFabric;
+                        underNormalKind = baseNormalKind;
+                        underNormalScale = baseNormalScale;
+                    }
+
+                    // Features just outside the garment edge: lace eyelash fringe, picot loops, or elastic skin crease + swell.
+                    if (uFabric == UNDER_FABRIC_LACE && dOuter <= underDAA && dOuter > -UNDER_EYELASH_LEN - underDAA)
+                    {
+                        float lashT = saturate(-dOuter / UNDER_EYELASH_LEN);
+                        float lashWave = 0.5 + 0.5 * cos(edgeArc * (STOCKING_TWO_PI / UNDER_EYELASH_PITCH));
+                        float lashFade = saturate(1.0 - max(underUVAA.x, underUVAA.y) / UNDER_EYELASH_PITCH);
+                        half lashBand = (half)(saturate(-dOuter / underDAA + 0.5) * saturate((dOuter + UNDER_EYELASH_LEN) / underDAA + 0.5));
+                        half lashShape = (half)lerp(0.35, smoothstep(0.35 + 0.35 * lashT, 0.55 + 0.35 * lashT, lashWave), lashFade);
+                        half lashA = lashBand * lashShape * (1.0h - (half)lashT) * UNDER_EYELASH_OPACITY * (1.0h - cover);
+                        albedo.rgb = lerp(albedo.rgb, baseCol, lashA);
+                        underSkinBlock = max(underSkinBlock, lashA);
+                    }
+                    if (uTrim == UNDER_TRIM_PICOT && uD < underDAA && uD > -UNDER_PICOT_RADIUS * 2.5 - underDAA)
+                    {
+                        float pArc = (frac(edgeArc / UNDER_PICOT_PITCH) - 0.5) * UNDER_PICOT_PITCH;
+                        float pDist = length(float2(pArc, uD + UNDER_PICOT_RADIUS));
+                        half picot = (half)saturate((UNDER_PICOT_RADIUS - pDist) / underDAA + 0.5) * (1.0h - cover);
+                        albedo.rgb = lerp(albedo.rgb, _UnderTrimColor.rgb, picot);
+                        underOpacity = max(underOpacity, picot);
+                        underSkinBlock = max(underSkinBlock, picot);
+                    }
+                    bool hasCrease = (uFabric != UNDER_FABRIC_LACE && uFabric != UNDER_FABRIC_TULLE)
+                        && (uTrim == UNDER_TRIM_ELASTIC || uTrim == UNDER_TRIM_CORD
+                            || (uTrim == UNDER_TRIM_NONE && (uFabric == UNDER_FABRIC_KNIT || uFabric == UNDER_FABRIC_SATIN || uFabric == UNDER_FABRIC_NYLON)));
+                    if (hasCrease && uD < underDAA && uD > -0.025)
+                    {
+                        float cArg = min(uD, 0.0) / UNDER_CREASE_WIDTH;
+                        float sArg = (min(uD, 0.0) + UNDER_SWELL_OFFSET) / UNDER_SWELL_WIDTH;
+                        half outside = 1.0h - baseOp;
+                        // cup edges barely press: a full crease drew a dark ring around each cup
+                        half creaseShare = underTopD > underBottomD ? UNDER_TOP_CREASE_SHARE : 1.0h;
+                        half crease = UNDER_CREASE_DARK * creaseShare * (half)exp(-cArg * cArg) * outside;
+                        half swell = UNDER_SWELL_LIGHT * (half)exp(-sArg * sArg) * outside;
+                        albedo.rgb = albedo.rgb * (1.0h - crease) + half3(swell, swell * 0.94h, swell * 0.90h) * (0.5h + 0.5h * albedo.rgb);
+                    }
+
+                    // Sheer overlay (babydoll, negligee) drawn over both the bottom garment and the skin.
+                    if (_UnderOverlayColor.a > 0.01h)
+                    {
+                        half overCover = (half)saturate(underOverD / underOverDAA + 0.5);
+                        if (overCover > 0.0h)
+                        {
+                            int oFabric = (int)round(_UnderOverlay.x);
+                            half3 oCol = _UnderOverlayColor.rgb;
+                            half oOp = overCover;
+                            if (oFabric == UNDER_FABRIC_TULLE)
+                            {
+                                half oNet = UnderHexNet(underUV, underUVAA);
+                                half oFresnel = pow(max(1.0h - saturate(dot(normalWS, viewDir)), STOCKING_FRESNEL_EPS), 2.5h);
+                                oOp = saturate(UNDER_TULLE_OPACITY + UNDER_TULLE_NET_ADD * oNet + UNDER_TULLE_FRESNEL * oFresnel) * overCover;
+                            }
+                            else if (oFabric == UNDER_FABRIC_LACE)
+                            {
+                                half oLace = SAMPLE_TEXTURE2D_GRAD(_UnderLaceMap, sampler_StockingLaceMap,
+                                    underUV / UNDER_LACE_REPEAT, underDX / UNDER_LACE_REPEAT, underDY / UNDER_LACE_REPEAT).r;
+                                half oNet = UnderHexNet(underUV, underUVAA);
+                                half oThread = (half)smoothstep(UNDER_LACE_CUTOFF - 0.05h, UNDER_LACE_CUTOFF + 0.05h, oLace);
+                                oOp = lerp(UNDER_LACE_GROUND_TINT + oNet * UNDER_LACE_NET_ADD, 1.0h, oThread) * overCover;
+                            }
+                            albedo.rgb = lerp(albedo.rgb, oCol, oOp);
+                            underSkinBlock = max(underSkinBlock, oOp);
+                            if (oOp > underOpacity)
+                                underActiveFabric = oFabric;
+                            underOpacity = max(underOpacity, oOp);
+                        }
+                    }
+                }
                 if (isRing && !legPlate && !StockingRingOn(input.bindPos.x))
                     clip(-1.0); // band ring (and bow) of the bare or bandaged leg
                 if (legPlate)
@@ -1855,7 +2563,7 @@ Shader "Gremio/AnimeToon"
                         stockingOpacity = max(stockingOpacity, awOp);
                     }
                 }
-                half skinExpose = 1.0h - stockingOpacity;
+                half skinExpose = saturate(1.0h - max(stockingOpacity, underSkinBlock));
 
                 bool skin = _SkinPart > 0.5h && skinLevel >= 1;
                 bool skinHigh = skin && skinLevel >= 2;
@@ -1971,6 +2679,8 @@ Shader "Gremio/AnimeToon"
                 if (skin)
                 {
                     shadeColor = SKIN_SHADE_COLOR;
+                    // fabric over the skin shades neutral: the pink skin shade turned white satin into skin colour
+                    shadeColor = lerp(shadeColor, UNDER_FABRIC_SHADE_COLOR, underOpacity * (1.0h - stockingOpacity));
                     if (skinHigh)
                     {
                         softness = max(softness, SKIN_SOFTNESS_HIGH);
@@ -2002,6 +2712,20 @@ Shader "Gremio/AnimeToon"
                     float3 aroundWS = normalize(cross(upWS, normalWS) + 1e-5);
                     float3 alongWS = cross(normalWS, aroundWS);
                     normalWS = normalize(aroundWS * n.x + alongWS * n.y + normalWS * n.z);
+                }
+
+                if (skinHigh && underNormalScale > 0.01h && stockingOpacity < 0.95h)
+                {
+                    float uRep = underNormalKind == 1 ? UNDER_SATIN_REPEAT : underNormalKind == 2 ? STOCKING_JERSEY_REPEAT : underNormalKind == 3 ? UNDER_LINEN_REPEAT : UNDER_KNIT_REPEAT;
+                    half uScale = underNormalScale * (1.0h - stockingOpacity);
+                    half3 uNF = UnpackNormalScale(UnderNormalSample(underNormalKind, underUV * uRep, underDX * uRep, underDY * uRep), uScale);
+                    half3 uNS = UnpackNormalScale(UnderNormalSample(underNormalKind, underUVSide * uRep, underDXSide * uRep, underDYSide * uRep), uScale);
+                    half3 uNT = UnpackNormalScale(UnderNormalSample(underNormalKind, underUVTop * uRep, underDXTop * uRep, underDYTop * uRep), uScale);
+                    half3 uN = normalize(half3(uNF.xy * (half)underTriW.x + uNS.xy * (half)underTriW.y + uNT.xy * (half)underTriW.z, 1.0h));
+                    float3 uUpWS = normalize(TransformObjectToWorldDir(_StockingUp.xyz));
+                    float3 uAroundWS = normalize(cross(uUpWS, normalWS) + 1e-5);
+                    float3 uAlongWS = cross(normalWS, uAroundWS);
+                    normalWS = normalize(uAroundWS * uN.x + uAlongWS * uN.y + normalWS * uN.z);
                 }
 
                 half ndotl = dot(normalWS, mainLight.direction);
@@ -2039,6 +2763,43 @@ Shader "Gremio/AnimeToon"
                     half ndotv = max(saturate(dot(normalWS, viewDir)), STOCKING_FRESNEL_EPS);
                     half stockingSheen = pow(ndotv, STOCKING_SHEEN_POWER) * saturate(ndotl * 0.5h + 0.5h);
                     color += mainLight.color * (STOCKING_SHEEN_STRENGTH * stockingSheen * stockingOpacity);
+                }
+
+                if (stockingDetail && underOpacity > 0.01h && stockingOpacity < 0.99h)
+                {
+                    half uVis = underOpacity * (1.0h - stockingOpacity);
+                    half uNdotV = max(saturate(dot(normalWS, viewDir)), STOCKING_FRESNEL_EPS);
+                    float3 uHalf = normalize(mainLight.direction + viewDir);
+                    half uNdotH = max((half)saturate(dot(normalWS, uHalf)), STOCKING_FRESNEL_EPS);
+                    half uLit = saturate(ndotl * 0.5h + 0.5h) * (0.35h + 0.65h * band);
+                    if (underActiveFabric == UNDER_FABRIC_KNIT)
+                    {
+                        half spec = pow(uNdotH, UNDER_KNIT_SPEC_POWER) * UNDER_KNIT_SPEC_STRENGTH * band;
+                        half sheen = pow(uNdotV, STOCKING_SHEEN_POWER) * UNDER_KNIT_SHEEN * uLit;
+                        color += mainLight.color * ((spec + sheen) * uVis);
+                    }
+                    else if (underActiveFabric == UNDER_FABRIC_SATIN)
+                    {
+                        float3 uUpWS = normalize(TransformObjectToWorldDir(_StockingUp.xyz));
+                        float3 uTangent = normalize(cross(uUpWS, normalWS) + 1e-5);
+                        half th = abs((half)dot(uTangent, uHalf));
+                        half aniso = pow(max(1.0h - th, STOCKING_FRESNEL_EPS), UNDER_SATIN_ANISO_POWER) * UNDER_SATIN_ANISO_STRENGTH * uLit;
+                        half tight = pow(uNdotH, UNDER_SATIN_SPEC_POWER) * UNDER_SATIN_SPEC_STRENGTH * band;
+                        half3 sheenTint = lerp(albedo.rgb, half3(1.0h, 1.0h, 1.0h), 0.55h);
+                        color += mainLight.color * (sheenTint * aniso + tight) * uVis;
+                    }
+                    else if (underActiveFabric == UNDER_FABRIC_NYLON)
+                    {
+                        half tight = pow(uNdotH, UNDER_NYLON_SPEC_POWER) * UNDER_NYLON_SPEC_STRENGTH * band;
+                        half wide = pow(uNdotH, UNDER_NYLON_WIDE_POWER) * UNDER_NYLON_WIDE_STRENGTH * uLit;
+                        half rim = pow(max(1.0h - uNdotV, STOCKING_FRESNEL_EPS), 3.0h) * UNDER_NYLON_RIM * uLit;
+                        color += mainLight.color * (tight + wide + albedo.rgb * rim) * uVis;
+                    }
+                    else if (underActiveFabric == UNDER_FABRIC_TULLE || underActiveFabric == UNDER_FABRIC_LACE)
+                    {
+                        half sheen = pow(max(1.0h - uNdotV, STOCKING_FRESNEL_EPS), 2.5h) * UNDER_TULLE_SHEEN * uLit;
+                        color += mainLight.color * (sheen * uVis);
+                    }
                 }
 
                 if (hairShine)

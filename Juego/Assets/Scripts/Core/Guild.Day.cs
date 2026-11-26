@@ -375,6 +375,8 @@ namespace AdventurersGuild.Core
         // The player is an ordinary adventurer (a viewer-like one, tagged with PlayerViewerId); nobody is at the counter, so the
         // receptionist does all the Boss would do: approve, or turn the request down and say why ("go with someone else").
         public const string PlayerViewerId = "jugador";
+        public static bool IsPlayerViewerId(string userId) => string.Equals(userId, PlayerViewerId, StringComparison.OrdinalIgnoreCase);
+        public static bool IsChatViewer(Adventurer a) => a != null && a.ViewerId != null && !IsPlayerViewerId(a.ViewerId);
         public Adventurer PlayerAdventurer => Adventurers.Find(a => a.ViewerId == PlayerViewerId);
         public bool AdventurerMode => PlayerAdventurer != null;
 

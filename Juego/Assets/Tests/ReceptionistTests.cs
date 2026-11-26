@@ -224,7 +224,7 @@ namespace AdventurersGuild.Core.Tests
 
             string json = SaveFormat.Write(SaveFormat.Capture(g));
             var data = SaveFormat.Read(json);
-            Assert.AreEqual(46, SaveFormat.Version); // 46: mail armour between leather and plate
+            Assert.AreEqual(50, SaveFormat.Version); // 50: class verification
             Assert.AreEqual(SaveFormat.Version, data.Version);
 
             var loaded = SaveFormat.Restore(data);

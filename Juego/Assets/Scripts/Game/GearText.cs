@@ -67,7 +67,9 @@ public static class GearText
                 return $"{baseName} ({DisplayText.Of(item.Rarity)})";
             }
             case GearKind.Garment:
-                return item.Slot == GearSlot.Stockings ? StockingGear.Name(item.Style) : GarmentStyles.Name(item.Slot, item.Style);
+                if (item.Slot == GearSlot.Stockings) return StockingGear.Name(item.Style);
+                if (item.Slot == GearSlot.Gloves) return GloveGear.Name(item.Style);
+                return GarmentStyles.Name(item.Slot, item.Style);
             case GearKind.Resource:
                 return ResourceText.Name(guild, item);
             default:

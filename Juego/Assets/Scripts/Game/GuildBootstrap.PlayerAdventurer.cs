@@ -122,6 +122,7 @@ public partial class GuildBootstrap
         if (party.Count > 0) return party[0] == me ? "Ya estás armando un grupo" : "Se está armando otro grupo: esperá a que cierre";
         if (counterRequests.Exists(r => r.Party.Contains(me))) return "Tu pedido ya está en el mostrador";
         if (PreparedOuting != null || Outing.Current != null) return "Ya tenés una salida preparada";
+        if (me.Data.ClassPending) return "Primero verificá tu clase en el Cristal de vocación";
         if (!guild.CanAccept(me.Data, m)) return "Tu rango no alcanza para ese contrato";
         if (!guild.Available(m) || !IsMissionTimeOpen(m)) return "Ese contrato no está disponible ahora";
         return null;
@@ -183,8 +184,8 @@ public partial class GuildBootstrap
 
     void TryInviteLookedAt()
     {
-        if (building || inspectedNpc != null) return;
-        var npc = LookedAtNpc();
+        if (building) return;
+        var npc = inspectedNpc != null ? inspectedNpc : LookedAtNpc();
         if (npc) InviteToGroup(npc);
     }
 
@@ -227,9 +228,25 @@ public partial class GuildBootstrap
 
     void InviteBossGroup(AdventurerNpc npc)
     {
-        var mission = PreparedOuting?.Mission ?? outingMission ?? inviteMission ?? AvailableOutingMissions().FirstOrDefault();
-        if (mission == null) { ShowFloatingNote("No hay mazmorras disponibles en el tablón para armar un grupo"); return; }
-        outingPicked.RemoveAll(n => !n || n.Current is not (State.Idle or State.Chatting));
+        if (PreparedOuting != null)
+        {
+            ShowFloatingNote("Ya tenés una salida preparada: salí por el portón o cancelala con O");
+            return;
+        }
+        var available = AvailableOutingMissions();
+        Mission mission = outingMission != null && available.Contains(outingMission) ? outingMission
+            : inviteMission != null && available.Contains(inviteMission) ? inviteMission
+            : available.FirstOrDefault();
+        if (mission == null)
+        {
+            outingMission = inviteMission = null;
+            outingPicked.Clear();
+            ShowFloatingNote("No hay mazmorras disponibles en el tablón para armar un grupo");
+            return;
+        }
+        if (mission != outingMission)
+            outingMission = mission;
+        outingPicked.RemoveAll(n => !n || n.Current is not (State.Idle or State.Chatting) || !OutingRules.CanJoin(n.Data, mission, guild));
         if (outingPicked.Contains(npc)) return;
         if (outingPicked.Count >= OutingTuning.PartySize) { ShowFloatingNote("Tu grupo ya está completo: salí por el portón"); return; }
         var block = OutingRules.BlockReason(npc.Data, mission, guild);
@@ -251,8 +268,11 @@ public partial class GuildBootstrap
         Log(answer.Accept ? $"{npc.Data.Name} acepta acompañar al Jefe a «{mission.Name}»" : $"{npc.Data.Name} rechaza la invitación del Jefe ({answer.Refusal})", actor: npc.Data);
         if (!answer.Accept) return;
         inviteMission = outingMission = mission;
+        counterQueue.Remove(npc);
+        npc.Pending = Order.None;
+        npc.PendingRequestMessage = null;
+        npc.HoldForInvite(InviteHoldSeconds);
         outingPicked.Add(npc);
-        npc.HoldFor(InviteHoldSeconds);
         if (outingPicked.Count == OutingTuning.PartySize) ConfirmOuting();
         else ShowFloatingNote($"{npc.Data.Name} se suma ({outingPicked.Count}/{OutingTuning.PartySize}) para «{mission.Name}»");
     }
@@ -274,6 +294,7 @@ public partial class GuildBootstrap
             DisbandParty(req, "no eran los compañeros que pedía la salida");
             return;
         }
+        if (playerAvatar) playerAvatar.Rest();
         if (guild.IsBloodMoon) guild.EmpowerForBloodMoon(mission);
         PreparedOuting = new Outing(mission, new[] { companions[0].Data, companions[1].Data }, rng.Next())
         {

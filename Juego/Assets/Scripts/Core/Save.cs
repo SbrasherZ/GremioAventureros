@@ -73,10 +73,16 @@ namespace AdventurersGuild.Core
         public string PlayerIdleStance, PlayerSitStyle;
         // Version 39: the Boss's equipment and backpack; missing in older saves means the starter kit.
         public GearData PlayerGear;
+        // Personal overflow storage (weapons and resources that did not fit in PlayerGear's backpack); missing in older saves means empty.
+        public List<WeaponData> PlayerStorageWeapons;
+        public List<StockData> PlayerStorageResources;
         // Version 40: the Boss's level and the seven stat values (Stat order); missing in older saves means level 1, nothing spent.
         public int PlayerLevel = StatTuning.MinLevel;
         public List<int> PlayerStats;
         public int PlayerExperience; // also version 40: experience toward the next level (0 when missing)
+        public int PlayerGatheringExperience; // version 49: total gathering experience (0 when missing)
+        public bool ClassPending;         // version 50: the player has not verified a class yet (false when missing)
+        public AdventurerClass BossClass; // version 50: the class the Boss verified (Warrior when missing)
         [IgnoreDataMember]
         public bool NeedsSaleListMigration;
     }
@@ -107,6 +113,8 @@ namespace AdventurersGuild.Core
         public int Count;         // Kind Resource only: units in the stack
         // Version 45, stockings (Slot Stockings; Style is the StockingCatalog type): packed 0xRRGGBBAA colours; 0 when missing.
         public uint Tint, Tint2, BandTint, BowTint;
+        // Version 48, gloves (Slot Gloves; Style is the GloveCatalog type): Tint, Tint2 and BandTint above plus these four; 0 when missing.
+        public uint CuffTint, TrimTint, MetalTint, LeatherTint;
     }
 
     public class GearData
@@ -115,6 +123,8 @@ namespace AdventurersGuild.Core
         public GearItemData MainHand, OffHand;
         public List<GearItemData> Armour, Civil;
         public int StockingSides; // Version 45: 0 both legs, 1 left only, 2 right only; 0 when missing
+        public int GloveSides; // Version 48: the same for the gloves
+        public bool TopTuckedIn; // Version 47: the uniform top tucked in; false (worn over) when missing
     }
 
     public class CaseData
@@ -230,6 +240,8 @@ namespace AdventurersGuild.Core
         public bool BigPack;           // missing before version 24: false
         public List<MemoryData> Memories; // missing before version 32: empty
         public int BossRelation;          // missing before version 42: 0
+        public int GatheringExperience;   // missing before version 49: 0
+        public bool ClassPending;         // missing before version 50: false
     }
 
     public class MemoryData
@@ -368,7 +380,11 @@ namespace AdventurersGuild.Core
         // 45: civil accessories (Stockings and Gloves slots after the five clothing slots: GearData.Civil has 7 entries,
         //     GearItemData.Tint..BowTint, GearData.StockingSides); older saves load none and both legs.
         // 46: Mail armour between Leather and Plate (Armour enum); an older save's Plate pieces (2) move to Plate's new place.
-        public const int Version = 46;
+        // 47: the uniform top's look option (GearData.TopTuckedIn); older saves wear it over the skirt or trousers.
+        // 48: glove items (Slot Gloves; GearItemData.CuffTint..LeatherTint, GearData.GloveSides); older saves load none and both arms.
+        // 49: gathering experience (SaveData.PlayerGatheringExperience, AdventurerData.GatheringExperience); older saves load 0 (level 1).
+        // 50: class verification (SaveData.ClassPending, BossClass, AdventurerData.ClassPending); older saves are verified, the Boss a Warrior.
+        public const int Version = 50;
         static readonly CellRect OldReception = new CellRect(-6, -4, 6, 4);
         static readonly CellRect OldClassRoom = new CellRect(-14, -4, -6, 4);
         static readonly CellRect OldBossOffice = new CellRect(6, -4, 13, 2);
@@ -409,6 +425,8 @@ namespace AdventurersGuild.Core
                 if (data.Version < 27) a.Gender = NameGen.StartingGender(a.Name) ?? NameGen.GuessGender(a.Name);
                 if (data.Version < 32) a.Memories = null;
                 if (data.Version < 42) a.BossRelation = 0;
+                if (data.Version < 49) a.GatheringExperience = 0;
+                if (data.Version < 50) a.ClassPending = false;
                 if (!Enum.IsDefined(typeof(AdventurerClass), a.Class)) throw new SerializationException($"Unknown class {(int)a.Class}");
                 if (!Enum.IsDefined(typeof(Gender), a.Gender)) throw new SerializationException($"Unknown gender {(int)a.Gender}");
             }
@@ -429,6 +447,8 @@ namespace AdventurersGuild.Core
                 foreach (var item in data.PlayerGear.Backpack ?? new List<GearItemData>())
                     if (item?.Weapon != null) weapons.Add(item.Weapon);
             }
+            if (data.PlayerStorageWeapons != null)
+                weapons.AddRange(data.PlayerStorageWeapons);
             foreach (var w in weapons)
             {
                 if (w == null) continue;
@@ -557,6 +577,8 @@ namespace AdventurersGuild.Core
                 data.PlayerIdleStance = IdleStances.Normal;
                 data.PlayerSitStyle = IdleStances.SitsFor(data.PlayerFemale)[0];
             }
+            if (data.Version < 49) data.PlayerGatheringExperience = 0;
+            if (data.Version < 50) { data.ClassPending = false; data.BossClass = AdventurerClass.Warrior; }
             data.Version = Version;
             return data;
         }
@@ -621,6 +643,7 @@ namespace AdventurersGuild.Core
                 Adventurers = g.Adventurers.ConvertAll(a => new AdventurerData
                 {
                     Name = a.Name, Gender = a.Gender, Class = a.Class, Rank = a.Rank, Level = a.Level, Experience = a.Experience,
+                    GatheringExperience = a.GatheringExperience, ClassPending = a.ClassPending,
                     AscensionCooldown = a.AscensionCooldown, Grudges = a.Grudges, BossRelation = a.BossRelation, Copper = a.Copper, Gear = a.Gear,
                     Weapon = Of(a.MainHand), OffHand = Of(a.OffHand), ViewerId = a.ViewerId,
                     Traits = a.Traits == null ? null : new List<string>(a.Traits), Tent = a.Tent, Pack = Of(a.Pack),
@@ -659,8 +682,12 @@ namespace AdventurersGuild.Core
                 PlayerIdleStance = g.PlayerLook?.IdleStance,
                 PlayerSitStyle = g.PlayerLook?.SitStyle,
                 PlayerGear = Of(g.PlayerGear),
+                PlayerStorageWeapons = g.PlayerStorage.Weapons.Count > 0 ? g.PlayerStorage.Weapons.ConvertAll(Of) : null,
+                PlayerStorageResources = g.PlayerStorage.Resources.Count > 0 ? Of(g.PlayerStorage.Resources) : null,
                 PlayerLevel = g.PlayerStats.Level,
                 PlayerExperience = g.PlayerExperience,
+                PlayerGatheringExperience = g.PlayerGatheringExperience,
+                ClassPending = g.ClassPending, BossClass = g.BossClass,
                 PlayerStats = Enumerable.Range(0, StatBlock.Count).Select(i => g.PlayerStats[(Stat)i]).ToList(),
                 Homes = g.Homes.ConvertAll(h => new HomeData
                 {
@@ -762,7 +789,9 @@ namespace AdventurersGuild.Core
                 var adventurer = new Adventurer(a.Name ?? "?", a.Rank)
                 {
                     Gender = a.Gender, Class = a.Class, Level = Math.Clamp(a.Level, Adventurer.MinLevel(a.Rank), Adventurer.MaxLevel(a.Rank)),
-                    Experience = a.Experience, AscensionCooldown = Math.Max(0, a.AscensionCooldown), Grudges = Math.Max(0, a.Grudges),
+                    Experience = a.Experience, GatheringExperience = Math.Clamp(a.GatheringExperience, 0, GatheringRules.MaxExperience),
+                    ClassPending = a.ClassPending,
+                    AscensionCooldown = Math.Max(0, a.AscensionCooldown), Grudges = Math.Max(0, a.Grudges),
                     BossRelation = Math.Clamp(a.BossRelation, -Guild.MaxBossRelation, Guild.MaxBossRelation), Copper = a.Copper, Gear = a.Gear,
                     MainHand = Of(a.Weapon), OffHand = Of(a.OffHand), ViewerId = a.ViewerId,
                     Traits = a.Traits?.FindAll(id => !string.IsNullOrEmpty(id)), Tent = a.Tent >= 0 ? a.Tent : null,
@@ -966,7 +995,15 @@ namespace AdventurersGuild.Core
                     }
                 }
                 g.PlayerGear.StockingSides = d.PlayerGear.StockingSides is >= 0 and <= 2 ? d.PlayerGear.StockingSides : 0;
+                g.PlayerGear.GloveSides = d.PlayerGear.GloveSides is >= 0 and <= 2 ? d.PlayerGear.GloveSides : 0;
+                g.PlayerGear.TopTuckedIn = d.PlayerGear.TopTuckedIn; // missing (older than 47): false, worn over
             }
+            foreach (var w in d.PlayerStorageWeapons ?? new List<WeaponData>())
+            {
+                var restoredWeapon = Of(w);
+                if (restoredWeapon != null) g.PlayerStorage.Weapons.Add(restoredWeapon);
+            }
+            Units(d.PlayerStorageResources, g.PlayerStorage.Resources);
             // A block that breaks the rules (hand-edited file) starts over unspent rather than giving free points.
             var stats = new StatBlock(d.PlayerLevel);
             if (d.PlayerStats != null && d.PlayerStats.Count == StatBlock.Count)
@@ -976,6 +1013,9 @@ namespace AdventurersGuild.Core
             }
             g.PlayerStats = stats;
             g.PlayerExperience = stats.Level >= BossXp.MaxLevel ? 0 : Math.Clamp(d.PlayerExperience, 0, BossXp.ToNextLevel(stats.Level) - 1);
+            g.PlayerGatheringExperience = Math.Clamp(d.PlayerGatheringExperience, 0, GatheringRules.MaxExperience);
+            g.ClassPending = d.ClassPending;
+            g.BossClass = Enum.IsDefined(typeof(AdventurerClass), d.BossClass) ? d.BossClass : AdventurerClass.Warrior;
             if (d.BusinessPlots != null)
                 foreach (int id in d.BusinessPlots)
                     if (id >= 0) g.SetPlotUse(id, true);
@@ -1151,6 +1191,7 @@ namespace AdventurersGuild.Core
             ResourceId = item.ResourceId,
             Count = item.Count,
             Tint = item.Tint, Tint2 = item.Tint2, BandTint = item.BandTint, BowTint = item.BowTint,
+            CuffTint = item.CuffTint, TrimTint = item.TrimTint, MetalTint = item.MetalTint, LeatherTint = item.LeatherTint,
         };
 
         static GearItem Of(GearItemData d)
@@ -1168,6 +1209,7 @@ namespace AdventurersGuild.Core
                 case GearKind.Garment:
                     if (!Enum.IsDefined(typeof(GearSlot), d.Slot)) return null;
                     if (d.Slot == GearSlot.Stockings) return GearItem.OfStockings(Math.Max(0, d.Style), d.Tint, d.Tint2, d.BandTint, d.BowTint);
+                    if (d.Slot == GearSlot.Gloves) return GearItem.OfGloves(Math.Max(0, d.Style), d.Tint, d.Tint2, d.BandTint, d.CuffTint, d.TrimTint, d.MetalTint, d.LeatherTint);
                     return GearItem.OfGarment(d.Slot, Math.Max(0, d.Style), d.Seed);
                 case GearKind.Resource:
                     if (string.IsNullOrEmpty(d.ResourceId)) return null;
@@ -1194,6 +1236,8 @@ namespace AdventurersGuild.Core
                 Armour = armour,
                 Civil = civil,
                 StockingSides = gear.StockingSides,
+                GloveSides = gear.GloveSides,
+                TopTuckedIn = gear.TopTuckedIn,
             };
         }
 

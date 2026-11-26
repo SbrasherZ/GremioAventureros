@@ -176,6 +176,7 @@ public partial class AdventurerFigure
         public Vector3 FrontPivot, BackPivot;
         public float LegSwing = 1, ChestFront, BackZ, BadgeZ, Top = 1.84f, ArmSpread = 6;
         public bool Vroid, Armoured;
+        public bool Bare; // 3D civil garments instead of the class outfit: no paint, no pieces (hair and beard stay)
         public PaintedOutfit Paint;
         readonly Look L;
         readonly System.Random R;
@@ -231,6 +232,7 @@ public partial class AdventurerFigure
         {
             if (a == Attire.Goblin) GoblinFace();
             else if (!Vroid) Face();
+            if (!Bare)
             switch (a)
             {
                 case Attire.Goblin: Goblin(); break;

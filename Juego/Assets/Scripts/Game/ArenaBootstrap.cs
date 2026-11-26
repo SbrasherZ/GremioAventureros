@@ -43,8 +43,12 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     public static BossGear BossGear;
     public static CharacterLook BossLook; // the Boss's made character, handed over with the gear; null outside the guild (no body then)
     public static StatBlock BossStats; // the Boss's stats, handed over with the gear; null outside the guild
+    public static AdventurerClass? BossClass; // the class verified at the guild's crystal, handed over with the stats
     // Experience the Boss earned by kills since leaving the guild; the guild reboots from its save, so it collects this on the way back.
     public static int PendingBossExperience;
+    // Gathering experience handed over from the guild and what the player earned mining in this outing.
+    public static int BossGatheringExperience;
+    public static int PendingBossGatheringExperience;
     // Scars the Boss gained from knock-downs since leaving the guild; applied to guild.PlayerLook on return.
     public static readonly List<ScarMark> PendingBossScars = new List<ScarMark>();
     public const int BossLoadout = -1;
@@ -352,8 +356,10 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         if (BossGear == null || BossGear.ToLoadout() == null) return false;
         if (BossStats != null)
         {
-            preset = null;
+            preset = BossClass;
             BuildName = "tu personaje";
+            Player.Passives.Build.SetClass(preset ?? AdventurerClass.Warrior);
+            if (SkillSet != null) Player.UseSkillSet(SkillSet);
             Player.SetStats(BossStats.Copy()); // before the gear: SetStats refills health to the new maximum
         }
         Player.EquipBoss(BossGear);
@@ -489,6 +495,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         OutingPlan = outing.Plan ?? OutingRules.PlanFor(outing, narrative);
         Debug.Log(OutingPlan.Describe());
         OutingHaul = new OutingHaul();
+        sessionGatheringExperience = 0;
         OutingRoomIndex = 0;
         outingState = OutingState.RoomActive;
         outingFallen.Clear();

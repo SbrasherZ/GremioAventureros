@@ -102,10 +102,17 @@ public partial class GuildBootstrap
         GUILayout.BeginArea(area, pauseBoxStyle);
         GUILayout.Label($"[ Tienda de {openShop.Owner.Name} ]", pauseTitleStyle);
         GUILayout.Space(Mathf.Round(6f * s));
-        // The shop's own storage is private: only what it puts on sale shows. The line is the guild's, where purchases go.
-        GUILayout.Label($"Caja del gremio: {Currency.Format(guild.Copper)} · almacén del gremio: {guild.StockUnits}/{Guild.StockCapacity}", pauseHeadingStyle);
-        if (guild.StockUnits >= Guild.StockCapacity)
-            GUILayout.Label("El almacén del gremio está lleno: vendé a la Corona (C en el mostrador) para poder comprar.", pauseBodyStyle);
+        // The shop's own storage is private: only what it puts on sale shows.
+        if (AdventurerMode)
+        {
+            GUILayout.Label($"Tus monedas: {Currency.Format(guild.PlayerAdventurer.Copper)} · huecos libres en mochila: {guild.PlayerGear.FreeCells}/{BossGear.BackpackSize}", pauseHeadingStyle);
+        }
+        else
+        {
+            GUILayout.Label($"Caja del gremio: {Currency.Format(guild.Copper)} · almacén del gremio: {guild.StockUnits}/{Guild.StockCapacity}", pauseHeadingStyle);
+            if (guild.StockUnits >= Guild.StockCapacity)
+                GUILayout.Label("El almacén del gremio está lleno: vendé a la Corona (C en el mostrador) para poder comprar.", pauseBodyStyle);
+        }
         GUILayout.Space(Mathf.Round(8f * s));
 
         var items = new List<(Resource res, int units)>();
@@ -154,9 +161,14 @@ public partial class GuildBootstrap
         float buyW = Mathf.Round(ShopBuyButtonWidth * s);
         float btnH = Mathf.Round(BossButtonHeight * s);
         bool prevEnabled = GUI.enabled;
-        bool canBuy = unitsInStock >= n
-            && (long)unitPrice * n <= guild.Copper
-            && guild.StockUnits + n <= Guild.StockCapacity;
+        bool canBuy = AdventurerMode
+            ? unitsInStock >= n
+                && shop.Owner != guild.PlayerAdventurer
+                && (long)unitPrice * n <= guild.PlayerAdventurer.Copper
+                && guild.PlayerGear.RoomFor(r.Id) >= n
+            : unitsInStock >= n
+                && (long)unitPrice * n <= guild.Copper
+                && guild.StockUnits + n <= Guild.StockCapacity;
         GUI.enabled = canBuy;
         if (UiTheme.FitButton($"Comprar {n}", canBuy ? UiTheme.Button : UiTheme.ButtonOff, buyW, btnH))
             BuyFromShop(shop, r, n);
@@ -168,6 +180,13 @@ public partial class GuildBootstrap
         if (shop == null || shop.Owner == null || r == null) return;
         string ownerName = shop.Owner.Name;
         int totalPrice = Guild.ShopSellPrice(r) * n;
+        if (AdventurerMode)
+        {
+            if (!guild.PlayerAdventurerBuysAtShop(shop, r, n)) return;
+            Log($"{guild.PlayerAdventurer.Name} compró {n} {(n == 1 ? r.Unit : r.Units)} a {ownerName} por {Currency.Format(totalPrice)}", LogTab.Sales, guild.PlayerAdventurer);
+            Save();
+            return;
+        }
         if (!guild.BossBuysAtShop(shop, r, n)) return;
         Log($"La caja compró {n} {(n == 1 ? r.Unit : r.Units)} a {ownerName} por {Currency.Format(totalPrice)}", LogTab.Sales);
         Save();

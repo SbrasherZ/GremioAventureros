@@ -50,6 +50,74 @@ public static class DisplayText
     public static string Of(MissionResult r) => ResultNames[(int)r];
     public static string Of(Building b) => BuildingNames[(int)b];
     public static string Of(AdventurerClass c) => ClassNames[(int)c];
+    public static string ClassOf(Adventurer a) => a.ClassPending ? "Sin clase" : Of(a.Class);
+
+    // The class menu at the vocation crystal, in AdventurerClass order.
+    static readonly string[] ClassWeaponLines =
+    {
+        "Espada (también katana, hacha, maza, lanza o estoque)", "Espada y escudo (también maza o lanza)", "Guanteletes", "Dagas (también estoque)",
+        "Arco (también ballestas)", "Bastón (también varita, grimorio u orbe)", "Foco oscuro (también bastón, grimorio, daga ritual u orbe)",
+        "Maza (también símbolo sagrado, bastón u orbe)",
+    };
+    static readonly string[] ClassRoleLines =
+    {
+        "Daño cuerpo a cuerpo: abre manadas y golpea fuerte. Usa vigor.",
+        "El muro: atrae a los enemigos, aguanta y los aturde. Usa vigor.",
+        "Se mete, corta los ataques del enemigo y sale. Junta ki pegando.",
+        "Elige a su presa: sigilo y golpes por la espalda. Usa vigor.",
+        "Daño constante desde lejos y control de la distancia. Usa vigor.",
+        "Magia en área: fuerte, frágil y lento de preparar. Usa maná.",
+        "Desgasta: maldice, envenena y roba vida. Usa maná.",
+        "Sostiene al grupo: cura y quita estados. Usa maná.",
+    };
+    public static string ClassWeapon(AdventurerClass c) => ClassWeaponLines[(int)c];
+    public static string ClassRole(AdventurerClass c) => ClassRoleLines[(int)c];
+
+    // One short line per base skill, without numbers (those live in Core/Skills.cs and change with balance).
+    public static string SkillBlurb(SkillRecipe r) => r.Id switch
+    {
+        "wide_slash" => "Barrido frontal que alcanza a todos los de adelante.",
+        "shoulder_charge" => "Embestís hacia adelante y empujás al enemigo.",
+        "war_cry" => "Por unos segundos pegás más fuerte y más rápido.",
+        "breaker" => "Golpe vertical lento y enorme.",
+        "steel_whirl" => "Dos giros que golpean todo alrededor.",
+        "challenge" => "Los enemigos cercanos pasan a atacarte a vos.",
+        "iron_stance" => "Por unos segundos recibís menos daño.",
+        "shield_slam" => "Cargás con el escudo, empujás y aturdís.",
+        "iron_stomp" => "Pisotón que daña, empuja y aturde alrededor.",
+        "shield_riposte" => "Si te golpean a tiempo, devolvés el golpe y aturdís.",
+        "knuckle_burst" => "Tres golpes rápidos sin costo que cargan ki.",
+        "fleeting_step" => "Atravesás sin recibir daño y después atacás más rápido.",
+        "rift_palm" => "Palmada fuerte que manda lejos al enemigo.",
+        "low_sweep" => "Patada circular que daña y frena alrededor.",
+        "fist_path" => "Golpe en línea que daña y empuja a toda la fila.",
+        "double_stab" => "Dos puñaladas, mejores por la espalda.",
+        "thrown_dagger" => "Lanzás una daga a distancia.",
+        "smoke_veil" => "Salto atrás, sigilo y más velocidad.",
+        "advantage_leap" => "Aparecés a la espalda del objetivo y golpeás.",
+        "ambush" => "Tu golpe más fuerte, enorme por la espalda.",
+        "volley_burst" => "Tres flechas seguidas que salen solas.",
+        "arrow_fan" => "Flechas en abanico, como una escopeta.",
+        "twin_bolts" => "Dos flechas que siguen al objetivo.",
+        "fall_back" => "Saltás hacia atrás disparando.",
+        "feather_downpour" => "Lluvia de flechas sobre un punto.",
+        "magic_darts" => "Tres dardos de maná que persiguen.",
+        "mana_wave" => "Onda frontal que daña y empuja.",
+        "focus_spark" => "Disparo del elemento de tu foco, con su estado.",
+        "arcane_orb" => "Explosión preparada sobre un punto.",
+        "mana_beam" => "Rayo largo que atraviesa a todos en línea.",
+        "soothing_touch" => "Cura a un aliado, o a vos.",
+        "dawn_spark" => "Proyectil de luz para atacar de lejos.",
+        "serene_mantle" => "Le quita estados a un aliado y lo protege.",
+        "relief_circle" => "Círculo que cura a todos los que estén dentro.",
+        "swift_succour" => "Cura grande al instante, para emergencias.",
+        "umbral_bolt" => "Proyectil oscuro que persigue.",
+        "dusk_mark" => "Maldice al objetivo.",
+        "vital_sip" => "Daña y te cura con la vida robada.",
+        "penumbra_pool" => "Charco que daña, frena y envenena.",
+        "blood_price" => "Pagás con tu vida un golpe enorme que maldice.",
+        _ => "",
+    };
     public static string Of(Season s) => SeasonNames[(int)s];
     public static string Of(ContractKind k) => ContractKindNames[(int)k];
     public static string Of(Weather w) => WeatherNames[(int)w];

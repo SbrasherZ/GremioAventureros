@@ -392,6 +392,7 @@ public partial class GuildBootstrap
 
     public void OpenCreator(bool fromPause)
     {
+        if (fromPause) NewGameAsAdventurer = false;
         showCreator = true;
         creatorFromPause = fromPause;
         if (fromPause)
@@ -560,6 +561,7 @@ public partial class GuildBootstrap
 
     void ReturnFromCreator()
     {
+        NewGameAsAdventurer = false;
         showCreator = false;
         DestroyCreatorStage();
         if (creatorFromPause)
@@ -603,8 +605,10 @@ public partial class GuildBootstrap
             finalLook.Set("beard_style", 0);
 
         // Always start a fresh guild on day 1 morning when confirming a new character, never keeping the boot guild.
-        NewGame();
+        NewGame(holdArrivals: !NewGameAsAdventurer); // an adventurer joins a guild that already has people
+        PlaceAtSummoningCircle(); // where the reincarnated arrive
         if (NewGameAsAdventurer) BecomeAdventurer(finalLook); // before the body: the avatar stands where the player will
+        guild.AwaitClassChoice(); // no class and empty hands until the vocation crystal
         NewGameAsAdventurer = false; // the menu button chooses it again each time; a new game from the pause menu is the Boss's
 
         guild.PlayerLook = finalLook;

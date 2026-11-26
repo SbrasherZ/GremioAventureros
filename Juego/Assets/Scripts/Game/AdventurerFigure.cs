@@ -202,7 +202,10 @@ public partial class AdventurerFigure : MonoBehaviour
     {
         var f = root.gameObject.AddComponent<AdventurerFigure>();
         int seed = SaveFormat.StableHash(a.ViewerId ?? a.Name);
-        f.Build((Attire)(int)a.Class, seed, gender: a.Gender);
+        // The reincarnated arrive in the school uniform (author, 2026-11-25); the Knight keeps his plate kit (armour rules).
+        var shownClass = a.ClassPending ? AdventurerClass.Warrior : a.Class; // no class yet: nothing gives it away
+        if (shownClass != AdventurerClass.Knight) f.civil = SchoolUniform(a.Gender == Gender.Female, new System.Random(seed ^ TuckSeedSalt).Next(2) == 0);
+        f.Build((Attire)(int)shownClass, seed, gender: a.Gender);
         f.clips?.SetStance(IdleStances.Pick(a.Gender == Gender.Female, a.Traits, seed));
         f.SetFaceMood(FaceMoods.Pick(a.Traits, seed ^ FaceSeedSalt)); // resting face from the personality
         f.tagName = a.Name;
@@ -221,16 +224,18 @@ public partial class AdventurerFigure : MonoBehaviour
     }
 
     // The player's own character, as made in the character creator: its sliders, skin, hair and eye colours instead of a seed's.
-    public static AdventurerFigure CreatePlayer(Transform root, Attire attire, CharacterLook look, Color skin, Color hair, Color eyes)
+    // civil: 3D civil garments worn instead of the attire's outfit (the inventory's Civil preview).
+    public static AdventurerFigure CreatePlayer(Transform root, Attire attire, CharacterLook look, Color skin, Color hair, Color eyes, string[] civil = null)
     {
         var f = root.gameObject.AddComponent<AdventurerFigure>();
+        f.civil = civil;
         f.customLook = look;
         f.customHair = hair;
         f.customEyes = eyes;
         f.Build(attire, SaveFormat.StableHash(look.Name ?? ""), skin, gender: look.Female ? Gender.Female : Gender.Male);
         f.clips?.SetStance(IdleStances.ValidStance(look.IdleStance, look.Female)); // Expresividad
         f.clips?.SetSitStyle(look.SitStyle);
-        if (f.human != null)
+        if (f.human != null && civil == null)
         {
             var p = f.paint; // a worker's undyed linen reads as bare skin on a pale player
             p.Shirt = PlayerShirt;
@@ -240,6 +245,17 @@ public partial class AdventurerFigure : MonoBehaviour
         return f;
     }
 
+    const int TuckSeedSalt = 0x7AC4; // its own roll: about half the uniforms are worn tucked in
+
+    // The school uniform's three pieces (GarmentStyles.Piece names), the top tucked in or worn over the skirt or trousers.
+    public static string[] SchoolUniform(bool female, bool tuckedIn) => new[]
+    {
+        GarmentStyles.Piece(GearSlot.Chest, GarmentStyles.UniformTop, female) + (tuckedIn ? GarmentStyles.TuckedSuffix : ""),
+        GarmentStyles.Piece(GearSlot.Legs, female ? GarmentStyles.UniformSkirt : GarmentStyles.UniformTrousers, female),
+        GarmentStyles.Piece(GearSlot.Feet, GarmentStyles.UniformShoes, female),
+    };
+
+    string[] civil; // set before Build: 3D civil garments worn instead of the class's painted outfit and pieces
     CharacterLook customLook; // set by CreatePlayer before Build
     Color customHair, customEyes;
     PaintedOutfit paint;      // as the tailor left it, for CreatePlayer to recolour
@@ -538,6 +554,9 @@ public partial class AdventurerFigure : MonoBehaviour
     };
     static readonly (float lean, float runLean, float elbows, float armsBack) HeavyGait = (-4f, -4f, 16f, 0f); // upright, elbows out round the plate
     const float FemaleElbows = -5f, FemaleSway = 6f, WalkLeanShare = 0.5f;
+    // A woman in a Cloth skirt walks with the elbows out instead of in: on the captured takes the hands swept the skirt
+    // (up to 5 particles inside a hand in 330 of 433 frames, book 19); FemaleKitArmSpread only reaches the procedural pose.
+    const float SkirtElbows = 12f;
 
     // The weight class of what this figure wears and holds (Loadout.WeightClass): Equip guesses it from the weapons as combat
     // does; the Boss's body takes its real loadout.
@@ -549,7 +568,7 @@ public partial class AdventurerFigure : MonoBehaviour
         var g = Load == WeightClass.Heavy ? HeavyGait : clips.RunGait != null && ClassGait.TryGetValue(clips.RunGait, out var c) ? c : default;
         bool running = clips.Pace == Gait.Run;
         float lean = running ? g.runLean : clips.Pace == Gait.Walk ? g.lean * WalkLeanShare : g.lean;
-        float elbows = g.elbows + (human.Female ? FemaleElbows : 0f);
+        float elbows = g.elbows + (!human.Female ? 0f : armour != null && armour.HasCloth ? SkirtElbows : FemaleElbows);
         float armsBack = running ? g.armsBack : 0f;
         float sway = human.Female ? -FemaleSway * Mathf.Sin(2f * Mathf.PI * clips.LocoPhase) : 0f; // the captured takes start on the left foot: the right hip drops first
         if (sway != 0f)
@@ -822,8 +841,9 @@ public partial class AdventurerFigure : MonoBehaviour
             }
         }
 
-        bool armoured = attire == Attire.Knight && human != null;
-        var t = new Tailor(look) { Vroid = human != null, Armoured = armoured };
+        bool uniformed = civil != null && civil.Length > 0 && human != null;
+        bool armoured = attire == Attire.Knight && human != null && !uniformed;
+        var t = new Tailor(look) { Vroid = human != null, Armoured = armoured, Bare = uniformed };
         t.Dress(attire);
         if (human != null)
         {
@@ -839,6 +859,12 @@ public partial class AdventurerFigure : MonoBehaviour
             armour.SetClothActive(GameSettings.EffectiveArmourCloth);
             (bootHeelDeg, bootHeelLift) = armour.Heel ?? (0f, 0f);
             if (human.Female) { GuardOut = FemaleGuardOut; ElbowFlare = FemaleElbowFlare; }
+        }
+        else if (uniformed)
+        {
+            armour = HeavyArmour.Equip(human, seed, civil, kit: false);
+            armour.SetClothActive(GameSettings.EffectiveArmourCloth);
+            if (human.Female) { GuardOut = FemaleGuardOut; ElbowFlare = FemaleElbowFlare; } // the hands clear the skirt, as the kit's
         }
         for (int i = 0; i < 2 && human != null; i++) // every human: the clips' heel pose may need taking off
         {
@@ -913,7 +939,7 @@ public partial class AdventurerFigure : MonoBehaviour
         tagRoot = Node("Nombre", transform, new Vector3(0, Top - RootHeight + 0.12f, 0));
         yaw = targetYaw = transform.eulerAngles.y;
         lastPosition = transform.position;
-        float armSpread = armoured && human.Female ? FemaleKitArmSpread : t.ArmSpread;
+        float armSpread = (armoured || uniformed) && human.Female ? FemaleKitArmSpread : t.ArmSpread; // the uniform skirt and vest hem too
         for (int i = 0; i < 2; i++) armRoll[i] = (i == 0 ? 1 : -1) * armSpread;
         Pose(0, null);
         Pose(1, null);

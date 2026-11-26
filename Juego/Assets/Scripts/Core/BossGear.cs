@@ -53,6 +53,12 @@ namespace AdventurersGuild.Core
         public uint Tint2 { get; }
         public uint BandTint { get; }
         public uint BowTint { get; }
+        // Slot Gloves: Style is the GloveCatalog type; Tint, Tint2 and BandTint are fabric, stripes/trim and band, and these four
+        // complete the seven glove colours (cuff, ruffle/wings, metal, leather). Alpha 0 = the catalog's default. Zero otherwise.
+        public uint CuffTint { get; }
+        public uint TrimTint { get; }
+        public uint MetalTint { get; }
+        public uint LeatherTint { get; }
 
         // Armour rarity maps to metal tier 1..DefenceTuning.MaxTier (Common = iron = 1 .. Mythic = adamantite = 6).
         public int Tier => Kind == GearKind.Armour ? Math.Clamp((int)Rarity + 1, 1, DefenceTuning.MaxTier) : 0;
@@ -66,7 +72,8 @@ namespace AdventurersGuild.Core
             : 0f;
 
         GearItem(GearKind kind, Weapon weapon, GearSlot slot, Armour weight, Rarity rarity, int seed, int style, string resourceId = null, int count = 1,
-            uint tint = 0, uint tint2 = 0, uint bandTint = 0, uint bowTint = 0)
+            uint tint = 0, uint tint2 = 0, uint bandTint = 0, uint bowTint = 0,
+            uint cuffTint = 0, uint trimTint = 0, uint metalTint = 0, uint leatherTint = 0)
         {
             Kind = kind;
             Weapon = weapon;
@@ -81,6 +88,10 @@ namespace AdventurersGuild.Core
             Tint2 = tint2;
             BandTint = bandTint;
             BowTint = bowTint;
+            CuffTint = cuffTint;
+            TrimTint = trimTint;
+            MetalTint = metalTint;
+            LeatherTint = leatherTint;
         }
 
         public static GearItem OfWeapon(Weapon weapon)
@@ -118,6 +129,13 @@ namespace AdventurersGuild.Core
             if (type < 0) throw new ArgumentOutOfRangeException(nameof(type));
             return new GearItem(GearKind.Garment, null, GearSlot.Stockings, default, Rarity.Common, 0, type, null, 1, tint, tint2, bandTint, bowTint);
         }
+
+        // Gloves, arm warmers or sleeves made by a tailor: a catalog type and the crafter's seven colours. A civil accessory, so no rarity.
+        public static GearItem OfGloves(int type, uint tint, uint tint2 = 0, uint bandTint = 0, uint cuffTint = 0, uint trimTint = 0, uint metalTint = 0, uint leatherTint = 0)
+        {
+            if (type < 0) throw new ArgumentOutOfRangeException(nameof(type));
+            return new GearItem(GearKind.Garment, null, GearSlot.Gloves, default, Rarity.Common, 0, type, null, 1, tint, tint2, bandTint, 0, cuffTint, trimTint, metalTint, leatherTint);
+        }
     }
 
     // The Boss's personal equipment and backpack. No class restrictions: only the hands rule (Adventurer.CanHold) applies.
@@ -134,6 +152,10 @@ namespace AdventurersGuild.Core
         public readonly GearItem[] Civil = new GearItem[GearTuning.CivilSlotCount];
         // The player's one-leg option for the worn stockings: 0 both legs, 1 left only, 2 right only (the numbers of StockingSides).
         public int StockingSides { get; set; }
+        // The same option for the worn gloves: 0 both arms, 1 left only, 2 right only.
+        public int GloveSides { get; set; }
+        // The uniform top's look option: tucked into the skirt or trousers (true) or worn over them.
+        public bool TopTuckedIn { get; set; }
 
         public int FreeCells
         {
@@ -209,6 +231,81 @@ namespace AdventurersGuild.Core
             if (cell == null || cell.Kind != GearKind.Resource || cell.Count < count) return false;
             Backpack[backpackIndex] = cell.Count == count ? null : GearItem.OfResource(cell.ResourceId, cell.Count - count, cell.Rarity);
             return true;
+        }
+
+        // Total units of resourceId across all backpack cells.
+        public int CountResource(string resourceId)
+        {
+            if (string.IsNullOrEmpty(resourceId)) return 0;
+            int total = 0;
+            for (int i = 0; i < Backpack.Length; i++)
+            {
+                var cell = Backpack[i];
+                if (cell != null && cell.Kind == GearKind.Resource && cell.ResourceId == resourceId)
+                    total += cell.Count;
+            }
+            return total;
+        }
+
+        // Removes count units of resourceId across backpack stacks atomically (draining from the end first).
+        public bool RemoveResourceUnits(string resourceId, int count)
+        {
+            if (string.IsNullOrEmpty(resourceId) || count < 1 || CountResource(resourceId) < count) return false;
+            int left = count;
+            for (int i = Backpack.Length - 1; i >= 0 && left > 0; i--)
+            {
+                var cell = Backpack[i];
+                if (cell == null || cell.Kind != GearKind.Resource || cell.ResourceId != resourceId) continue;
+                int take = Math.Min(left, cell.Count);
+                Backpack[i] = cell.Count == take ? null : GearItem.OfResource(cell.ResourceId, cell.Count - take, cell.Rarity);
+                left -= take;
+            }
+            return true;
+        }
+
+        int CountCellsFreedByRemoving(string resourceId, int takeUnits)
+        {
+            int left = takeUnits;
+            int freed = 0;
+            for (int i = Backpack.Length - 1; i >= 0 && left > 0; i--)
+            {
+                var cell = Backpack[i];
+                if (cell == null || cell.Kind != GearKind.Resource || cell.ResourceId != resourceId) continue;
+                if (left >= cell.Count) { left -= cell.Count; freed++; }
+                else break;
+            }
+            return freed;
+        }
+
+        // How many ingots can currently be smelted from oreId in the backpack without overflowing cells.
+        public int MaxSmeltableIngots(string oreId)
+        {
+            int available = CountResource(oreId);
+            var plan = Crafting.Smelt(oreId, available);
+            if (plan.Ingots <= 0) return 0;
+            int baseIngotRoom = RoomFor(plan.IngotId);
+            for (int ingots = plan.Ingots; ingots >= 1; ingots--)
+            {
+                int freed = CountCellsFreedByRemoving(oreId, ingots * Crafting.OrePerIngot);
+                if (ingots <= baseIngotRoom + freed * GearTuning.StackMax)
+                    return ingots;
+            }
+            return 0;
+        }
+
+        // Smelts oreId stacks inside the backpack into ingots using Crafting.Smelt; never loses ore if the backpack has no room.
+        public SmeltOutcome SmeltOre(string oreId, Rarity ingotRarity = Rarity.Common)
+        {
+            int available = CountResource(oreId);
+            string ingotId = Crafting.IngotForOre(oreId);
+            int ingots = MaxSmeltableIngots(oreId);
+            if (ingots <= 0)
+                return new SmeltOutcome(oreId, ingotId, 0, 0, available);
+
+            int oreUsed = ingots * Crafting.OrePerIngot;
+            RemoveResourceUnits(oreId, oreUsed);
+            AddResource(ingotId, ingots, ingotRarity);
+            return new SmeltOutcome(oreId, ingotId, oreUsed, ingots, available - oreUsed);
         }
 
         public bool TryAddToBackpack(GearItem item)
@@ -356,6 +453,8 @@ namespace AdventurersGuild.Core
             Array.Clear(Armour, 0, Armour.Length);
             Array.Clear(Civil, 0, Civil.Length);
             StockingSides = 0;
+            GloveSides = 0;
+            TopTuckedIn = false;
         }
 
         public static BossGear Starter() => new BossGear

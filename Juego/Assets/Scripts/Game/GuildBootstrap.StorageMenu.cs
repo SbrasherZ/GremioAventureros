@@ -17,16 +17,19 @@ public partial class GuildBootstrap
     const float StorageResourceToBagButtonWidth = StorageToBagButtonWidth;
     const int StorageToBagUnits = 10;
     const float StorageUseButtonWidth = 104f;
+    const float StorageSmeltButtonWidth = 176f;
     const double SalePriceStepShare = 0.1;
 
-    enum StorageTab { Weapons, Resources }
+    enum StorageTab { Weapons, Resources, Smelting }
 
-    static readonly string[] StorageTabNames = { "Armas", "Recursos" };
+    static readonly string[] StorageTabNames = { "Armas", "Recursos", "Fundición" };
 
     bool showStorageMenu;
     StorageTab storageTab = StorageTab.Weapons;
     Vector2 storageWeaponsScroll;
     Vector2 storageResourcesScroll;
+    Vector2 storageSmeltingScroll;
+    string smeltFeedback;
 
     bool StorageMenuOpen(Keyboard keyboard)
     {
@@ -37,10 +40,13 @@ public partial class GuildBootstrap
             return true;
         }
 
-        if (!building && !NearGate() && !(AtCounter && HasCounterRequest) && !AtCounterFacing && !AtBossChair
-            && (AtStorage || AtShopCounter) && keyboard.eKey.wasPressedThisFrame)
+        bool canOpenBossStorage = BossRole && (AtStorage || AtShopCounter);
+        bool canOpenAdventurerSmelt = AdventurerMode && AtStorage;
+        if (!building && !NearGate() && !(AtCounter && HasCounterRequest) && !(BossRole && AtCounterFacing) && !AtBossChair
+            && (canOpenBossStorage || canOpenAdventurerSmelt) && keyboard.eKey.wasPressedThisFrame)
         {
-            if (AtShopCounter) storageTab = StorageTab.Weapons;
+            if (AdventurerMode) storageTab = StorageTab.Smelting;
+            else if (AtShopCounter) storageTab = StorageTab.Weapons;
             OpenStorageMenu();
             return true;
         }
@@ -53,6 +59,8 @@ public partial class GuildBootstrap
         showStorageMenu = true;
         storageWeaponsScroll = Vector2.zero;
         storageResourcesScroll = Vector2.zero;
+        storageSmeltingScroll = Vector2.zero;
+        smeltFeedback = null;
         showReports = showWall = showTown = showLog = false;
         inspectedNpc = null;
         confirmingNewGame = false;
@@ -85,23 +93,34 @@ public partial class GuildBootstrap
         int hoveredResourceUnits = 0;
 
         GUILayout.BeginArea(area, pauseBoxStyle);
-        GUILayout.Label("[ Almacén del gremio ]", pauseTitleStyle);
-        GUILayout.Space(Mathf.Round(6f * s));
-
-        GUILayout.BeginHorizontal();
-        for (int i = 0; i < StorageTabNames.Length; i++)
+        if (AdventurerMode)
         {
-            var tab = (StorageTab)i;
-            GUI.contentColor = tab == storageTab ? UiTheme.AccentColor : Color.white;
-            if (UiTheme.FitButton(StorageTabNames[i], UiTheme.Button, tabH))
-                storageTab = tab;
+            storageTab = StorageTab.Smelting;
+            GUILayout.Label("[ Fundición ]", pauseTitleStyle);
+            GUILayout.Space(Mathf.Round(8f * s));
+            DrawStorageSmeltingTab();
         }
-        GUI.contentColor = Color.white;
-        GUILayout.EndHorizontal();
-        GUILayout.Space(Mathf.Round(8f * s));
+        else
+        {
+            GUILayout.Label("[ Almacén del gremio ]", pauseTitleStyle);
+            GUILayout.Space(Mathf.Round(6f * s));
 
-        if (storageTab == StorageTab.Weapons) DrawStorageWeaponsTab();
-        else DrawStorageResourcesTab(area, storageMousePos, ref hoveredResource, ref hoveredResourceUnits);
+            GUILayout.BeginHorizontal();
+            for (int i = 0; i < StorageTabNames.Length; i++)
+            {
+                var tab = (StorageTab)i;
+                GUI.contentColor = tab == storageTab ? UiTheme.AccentColor : Color.white;
+                if (UiTheme.FitButton(StorageTabNames[i], UiTheme.Button, tabH))
+                    storageTab = tab;
+            }
+            GUI.contentColor = Color.white;
+            GUILayout.EndHorizontal();
+            GUILayout.Space(Mathf.Round(8f * s));
+
+            if (storageTab == StorageTab.Weapons) DrawStorageWeaponsTab();
+            else if (storageTab == StorageTab.Resources) DrawStorageResourcesTab(area, storageMousePos, ref hoveredResource, ref hoveredResourceUnits);
+            else DrawStorageSmeltingTab();
+        }
 
         GUILayout.Space(Mathf.Round(6f * s));
         GUILayout.BeginHorizontal();
@@ -458,5 +477,118 @@ public partial class GuildBootstrap
             GUILayout.Space(Mathf.Round(4f * s));
             GUILayout.Label("El stock actual está reservado para las vitrinas.", pauseBodyStyle);
         }
+    }
+
+    static string SmeltButtonLabel(int ingots) =>
+        ingots == 1 ? "Fundir (1 lingote)" : $"Fundir ({ingots} lingotes)";
+
+    static string SmeltResultMessage(SmeltOutcome outcome) =>
+        outcome.Ingots == 1
+            ? $"Fundiste {outcome.OreUsed} minerales en 1 lingote"
+            : $"Fundiste {outcome.OreUsed} minerales en {outcome.Ingots} lingotes";
+
+    string SmeltResourceLabel(string resourceId)
+    {
+        var r = narrative?.FindResource(resourceId);
+        if (r != null && !string.IsNullOrEmpty(r.Units)) return Capital(r.Units);
+        return resourceId ?? "";
+    }
+
+    void DrawStorageSmeltingTab()
+    {
+        float s = UiTheme.Scale;
+        float btnH = Mathf.Round(BossButtonHeight * s);
+        float smeltBtnW = Mathf.Round(StorageSmeltButtonWidth * s);
+
+        GUILayout.Label($"Fundición · {Crafting.OrePerIngot} minerales por lingote (el sobrante se conserva)", pauseHeadingStyle);
+        if (!string.IsNullOrEmpty(smeltFeedback))
+        {
+            Color prevColor = GUI.contentColor;
+            GUI.contentColor = UiTheme.AccentColor;
+            GUILayout.Label(smeltFeedback, pauseBodyStyle);
+            GUI.contentColor = prevColor;
+        }
+        GUILayout.Space(Mathf.Round(6f * s));
+
+        storageSmeltingScroll = GUILayout.BeginScrollView(storageSmeltingScroll, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
+
+        if (BossRole)
+        {
+            GUILayout.Label("Almacén del gremio", pauseHeadingStyle);
+            GUILayout.Space(Mathf.Round(4f * s));
+            for (int i = 0; i < Crafting.SmeltableOres.Length; i++)
+            {
+                string oreId = Crafting.SmeltableOres[i];
+                int oreUnits = guild.Stock.TryGetValue(oreId, out int n) ? n : 0;
+                var plan = Crafting.Smelt(oreId, oreUnits);
+                int ingotUnits = guild.Stock.TryGetValue(plan.IngotId, out int ing) ? ing : 0;
+
+                GUILayout.BeginHorizontal();
+                string lackNote = oreUnits > 0 && plan.Ingots == 0 ? $" · faltan {Crafting.OrePerIngot - oreUnits}" : "";
+                GUILayout.Label(
+                    $"{SmeltResourceLabel(oreId)} · ×{oreUnits} → {SmeltResourceLabel(plan.IngotId)} (×{ingotUnits}){lackNote}",
+                    pauseBodyStyle, GUILayout.ExpandWidth(true));
+
+                bool prevEnabled = GUI.enabled;
+                bool canSmelt = plan.Ingots > 0;
+                GUI.enabled = canSmelt;
+                if (UiTheme.FitButton(SmeltButtonLabel(plan.Ingots), canSmelt ? UiTheme.Button : UiTheme.ButtonOff, smeltBtnW, btnH))
+                {
+                    var outcome = guild.SmeltStock(oreId);
+                    if (outcome.Smelted)
+                    {
+                        smeltFeedback = SmeltResultMessage(outcome);
+                        Log(smeltFeedback, LogTab.Sales);
+                        Save();
+                    }
+                }
+                GUI.enabled = prevEnabled;
+                GUILayout.EndHorizontal();
+                GUILayout.Space(Mathf.Round(4f * s));
+            }
+
+            GUILayout.Space(Mathf.Round(8f * s));
+        }
+        GUILayout.Label("Mochila", pauseHeadingStyle);
+        GUILayout.Space(Mathf.Round(4f * s));
+        for (int i = 0; i < Crafting.SmeltableOres.Length; i++)
+        {
+            string oreId = Crafting.SmeltableOres[i];
+            int oreUnits = guild.PlayerGear.CountResource(oreId);
+            string ingotId = Crafting.IngotForOre(oreId);
+            int ingotUnits = guild.PlayerGear.CountResource(ingotId);
+            int smeltable = guild.PlayerGear.MaxSmeltableIngots(oreId);
+            bool fullBag = oreUnits >= Crafting.OrePerIngot && smeltable == 0;
+
+            GUILayout.BeginHorizontal();
+            string note = fullBag
+                ? " · mochila llena"
+                : oreUnits > 0 && oreUnits < Crafting.OrePerIngot
+                    ? $" · faltan {Crafting.OrePerIngot - oreUnits}"
+                    : "";
+            GUILayout.Label(
+                $"{SmeltResourceLabel(oreId)} · ×{oreUnits} → {SmeltResourceLabel(ingotId)} (×{ingotUnits}){note}",
+                pauseBodyStyle, GUILayout.ExpandWidth(true));
+
+            bool prevEnabled = GUI.enabled;
+            bool canSmelt = smeltable > 0;
+            GUI.enabled = canSmelt;
+            if (UiTheme.FitButton(SmeltButtonLabel(smeltable), canSmelt ? UiTheme.Button : UiTheme.ButtonOff, smeltBtnW, btnH))
+            {
+                Rarity ingotRarity = narrative?.FindResource(ingotId)?.Rarity ?? Rarity.Common;
+                var outcome = guild.PlayerGear.SmeltOre(oreId, ingotRarity);
+                if (outcome.Smelted)
+                {
+                    smeltFeedback = SmeltResultMessage(outcome);
+                    Log(smeltFeedback, LogTab.Sales);
+                    Save();
+                }
+            }
+            GUI.enabled = prevEnabled;
+            GUILayout.EndHorizontal();
+            GUILayout.Space(Mathf.Round(4f * s));
+        }
+
+        GUILayout.EndScrollView();
     }
 }

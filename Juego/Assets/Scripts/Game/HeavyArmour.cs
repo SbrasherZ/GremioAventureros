@@ -78,7 +78,17 @@ public sealed class HeavyArmour : MonoBehaviour
     // The half cup holds the bust from below: no up-and-down bounce, only a small quick wobble (BodyJiggle held zone).
     static readonly string[] HeldBustPieces = { BustBar.HalfCup };
     static readonly string[] MaleClothPieces = { "faja", "faldon" };
-    static readonly string[] FemaleClothPieces = { "falda_tela", "falda_larga" };
+    static readonly string[] FemaleClothPieces = { "falda_tela", "falda_larga", UniformSkirtPiece };
+
+    // Civil 3D garments (the school uniform, GarmentStyles.Piece) worn with or instead of the kit; never tinted from the
+    // palette. The skirt is the uniform's own navy twill with a light trim (uniforme_falda_f.py: at.PALETTE "azul marino").
+    const string UniformSkirtPiece = "uniforme_falda";
+    // The uniform skirt is held to the body (no Cloth swing) where the top covers it, from this far above the top's hem
+    // (m): hidden under the vest it has nothing to show, and the forearms of a hands-on-hips stance pushed it out through
+    // the vest; the tucked-in top stays inside it.
+    const float UniformSkirtPinOverHem = 0.01f;
+    static readonly Color UniformNavy = new Color(0.09f, 0.11f, 0.24f);
+    static readonly Color UniformTrim = new Color(0.85f, 0.85f, 0.85f);
 
     // A woman's lower body: the belly plate, a short pleated cloth skirt with stockings, or a long open cloth skirt.
     public enum Lower { Plate, ShortSkirt, LongSkirt }
@@ -158,8 +168,10 @@ public sealed class HeavyArmour : MonoBehaviour
     Mesh tuckedHair; // the body's hair mesh squashed under the helmet, freed with the armour
     readonly List<(SkinnedMeshRenderer smr, int key, int side, bool knee)> sitKeys = new List<(SkinnedMeshRenderer, int, int, bool)>();
     LegAngles legAngles;
+    bool civilTop; // the uniform top is on: it set the body's nipple show (given back when the pieces go)
 
     public IReadOnlyList<SkinnedMeshRenderer> Renderers => renderers;
+    public bool HasCloth => cloths.Count > 0; // a skirt, sash or tassets hanging on Cloth
 
     // Footwear that stands the foot on a heel, by the piece's file name: how far the foot tips toes-down inside it (degrees) and
     // how much the body rises (m, unscaled body), measured in Blender (grebas_f: herramientas/blender/salida/Armaduras/tacon_f.json).
@@ -175,17 +187,22 @@ public sealed class HeavyArmour : MonoBehaviour
     // Inventory preview: while set, Equip builds only the kit pieces (names as in PieceNames) it accepts. Always cleared after use.
     public static System.Func<string, bool> PieceFilter;
 
-    public static HeavyArmour Equip(HumanBody body, int seed)
+    // Inventory preview: civil garments (GarmentStyles.Piece names) Equip adds to the kit where no armour covers them.
+    // Always cleared after use, like PieceFilter.
+    public static string[] CivilPieces;
+
+    // civil: 3D civil garments put on with the kit (null: CivilPieces); kit false: those alone, no armour piece.
+    public static HeavyArmour Equip(HumanBody body, int seed, string[] civil = null, bool kit = true)
     {
         if (body == null) throw new ArgumentNullException(nameof(body));
 
         var armour = body.GetComponent<HeavyArmour>();
         if (armour == null) armour = body.gameObject.AddComponent<HeavyArmour>();
-        armour.Build(body, seed);
+        armour.Build(body, seed, civil ?? CivilPieces ?? Array.Empty<string>(), kit);
         return armour;
     }
 
-    void Build(HumanBody targetBody, int seed)
+    void Build(HumanBody targetBody, int seed, string[] civil, bool kit)
     {
         body = targetBody;
         renderers.Clear();
@@ -198,24 +215,29 @@ public sealed class HeavyArmour : MonoBehaviour
         bool female = body.Female;
         string suffix = female ? FemaleSuffix : MaleSuffix;
         Lower lower = LowerFor(seed, female);
-        var pieces = female ? Concat(FemalePieceNames, LowerPieces(lower)) : PieceNames;
+        var pieces = !kit ? Array.Empty<string>() : female ? Concat(FemalePieceNames, LowerPieces(lower)) : PieceNames;
         if (female) pieces = Array.ConvertAll(pieces, p => p == BustBar.ClosedPlate ? BustBar.TorsoPiece(body.BustBarValue, body.Bound) : p);
+        int kitCount = pieces.Length;
+        pieces = Concat(pieces, civil);
         var clothPieces = female ? FemaleClothPieces : MaleClothPieces;
         // Women: the skirt's leg and arm capsules are measured on the worn pieces once they are all on (below).
-        var capsules = female ? Array.Empty<CapsuleCollider>() : BuildThighColliders();
+        var capsules = female || !kit ? Array.Empty<CapsuleCollider>() : BuildThighColliders();
         // No hip cone on the skirts: round spheres of the hip's half width stick out of the waist front and back and pushed the
         // pinned top band off its place (gaps under the breastplate); the backstop (SkirtBackstop) keeps the cloth off the hips.
-        var spheres = female
+        var spheres = female || !kit
             ? Array.Empty<ClothSphereColliderPair>()
             : BuildHipColliderPair(FaldarTopOffsetY, FaldarTopRadius, FaldarBottomOffsetY, FaldarBottomRadius);
         SkinnedMeshRenderer helmet = null;
+        string civilTopName = GarmentStyles.Piece(GearSlot.Chest, GarmentStyles.UniformTop, female);
+        float topHem = float.PositiveInfinity; // the uniform top's lowest point, body space at bind (pieces come top first)
         var plates = new List<(SkinnedMeshRenderer smr, bool settle)>();
         bool rigidBust = false, heldBust = false;
 
         for (int i = 0; i < pieces.Length; i++)
         {
             string piece = pieces[i];
-            if (PieceFilter != null && !PieceFilter(piece)) continue;
+            bool civilPiece = i >= kitCount;
+            if (!civilPiece && PieceFilter != null && !PieceFilter(piece)) continue;
             string path = ResourcePrefix + piece + suffix;
             var prefab = Resources.Load<GameObject>(path);
             if (prefab == null)
@@ -251,14 +273,17 @@ public sealed class HeavyArmour : MonoBehaviour
                 rt.localScale = relScale;
 
                 smr.updateWhenOffscreen = true;
-                ApplyClothTint(smr, mainTint, trimTint, female && isClothPiece && paletteIndex == BoneWhite);
+                if (piece == UniformSkirtPiece) ApplyClothTint(smr, UniformNavy, UniformTrim);
+                else if (!civilPiece) ApplyClothTint(smr, mainTint, trimTint, female && isClothPiece && paletteIndex == BoneWhite);
                 renderers.Add(smr);
                 if (piece == HelmetPiece) helmet = smr;
+                if (piece.StartsWith(civilTopName, StringComparison.Ordinal)) topHem = Mathf.Min(topHem, LowestBind(smr));
                 if (Array.IndexOf(HairPlatePieces, piece) >= 0) plates.Add((smr, Array.IndexOf(HairSettlePieces, piece) >= 0));
 
                 if (isClothPiece)
                 {
-                    var cloth = SetupCloth(smr, capsules, spheres, female);
+                    bool uniformSkirt = piece == UniformSkirtPiece;
+                    var cloth = SetupCloth(smr, capsules, spheres, female, uniformSkirt ? topHem + UniformSkirtPinOverHem : float.PositiveInfinity);
                     if (cloth != null) cloths.Add(cloth);
                 }
             }
@@ -280,7 +305,7 @@ public sealed class HeavyArmour : MonoBehaviour
         }
         if (helmet != null) TuckHair(helmet);
         LayHairOnPlates(plates);
-        bool wearStockings = female && lower == Lower.ShortSkirt && (PieceFilter == null || PieceFilter("medias"));
+        bool wearStockings = kit && female && lower == Lower.ShortSkirt && (PieceFilter == null || PieceFilter("medias"));
         body.SetStocking(wearStockings
             ? new StockingLook
             {
@@ -290,6 +315,10 @@ public sealed class HeavyArmour : MonoBehaviour
                 Band = StockingBandFor(seed),
             }
             : StockingLook.None);
+        // The uniform top marks the nipple with its own share (a secret stat): set on the body before the pieces copy its keys.
+        string top = GarmentStyles.Piece(GearSlot.Chest, GarmentStyles.UniformTop, female);
+        civilTop = Array.Exists(civil, p => p.StartsWith(top, StringComparison.Ordinal));
+        if (civilTop) body.SetNippleShow(GarmentStyles.Nipple(GearSlot.Chest, GarmentStyles.UniformTop));
         SyncShapes();
         SetupSitKeys();
         ResetCloth();
@@ -599,6 +628,7 @@ public sealed class HeavyArmour : MonoBehaviour
         if (body != null)
         {
             body.SetStocking(StockingLook.None);
+            if (civilTop) body.SetNippleShow(null);
             if (body.Jiggle != null)
             {
                 body.Jiggle.SetZoneEnabled(JiggleZone.Bust, !body.Bound);
@@ -607,7 +637,18 @@ public sealed class HeavyArmour : MonoBehaviour
         }
     }
 
-    Cloth SetupCloth(SkinnedMeshRenderer smr, CapsuleCollider[] capsules, ClothSphereColliderPair[] spheres, bool skirt)
+    // The lowest mesh vertex in body space (unscaled bind: the mesh is not skinned here).
+    float LowestBind(SkinnedMeshRenderer smr)
+    {
+        float lo = float.PositiveInfinity;
+        if (smr.sharedMesh == null) return lo;
+        foreach (var v in smr.sharedMesh.vertices) lo = Mathf.Min(lo, body.transform.InverseTransformPoint(smr.transform.TransformPoint(v)).y);
+        return lo;
+    }
+
+    // pinAbove: mesh vertices higher than this (body space, bind) stay on the body (libre 0).
+    Cloth SetupCloth(SkinnedMeshRenderer smr, CapsuleCollider[] capsules, ClothSphereColliderPair[] spheres, bool skirt,
+        float pinAbove = float.PositiveInfinity)
     {
         var mesh = smr.sharedMesh;
         if (mesh == null) return null;
@@ -620,6 +661,7 @@ public sealed class HeavyArmour : MonoBehaviour
         for (int i = 0; i < meshVerts.Length; i++)
         {
             float libre = i < meshColors.Length ? Mathf.Clamp01(meshColors[i].r) : 0f;
+            if (pinAbove < float.PositiveInfinity && body.transform.InverseTransformPoint(smr.transform.TransformPoint(meshVerts[i])).y > pinAbove) libre = 0f;
             var key = QuantizePosition(meshVerts[i]);
             if (!libreByPos.TryGetValue(key, out float prev) || libre > prev)
                 libreByPos[key] = libre;

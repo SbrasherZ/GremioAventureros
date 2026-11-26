@@ -24,6 +24,16 @@ namespace AdventurersGuild.Core
         // Gathering level 100 adds these to the base rates (linear from level 1): a better chance of ore and of one extra unit.
         public const double OreChanceBonusAtMax = 0.20;
         public const double ExtraOreChanceAtMax = 0.50;
+
+        // Gathering experience per successfully mined vein cell by ore tier.
+        public const int CoalOreXp = 4;
+        public const int CopperOreXp = 5;
+        public const int IronOreXp = 8;
+
+        // Linear gathering level curve (level 1 -> 2 costs XpFirstLevel, each subsequent level adds XpLevelStep).
+        // Total 1 -> 100 is 21,384 XP (~8 hours of mining across levels as MineSeconds speeds up from 12 s to 5 s).
+        public const int XpFirstLevel = 20;
+        public const int XpLevelStep = 4;
     }
 
     public readonly struct MineDrop
@@ -61,6 +71,67 @@ namespace AdventurersGuild.Core
 
         public static float MineSeconds(int gatheringLevel) =>
             GatherTuning.MineSeconds + (GatherTuning.MineSecondsAtMax - GatherTuning.MineSeconds) * LevelShare(gatheringLevel);
+
+        public static float OreChanceBonus(int gatheringLevel) =>
+            (float)(GatherTuning.OreChanceBonusAtMax * LevelShare(gatheringLevel));
+
+        public static float ExtraOreChance(int gatheringLevel) =>
+            (float)(GatherTuning.ExtraOreChanceAtMax * LevelShare(gatheringLevel));
+
+        public static int XpForOre(CaveOre ore) => ore switch
+        {
+            CaveOre.Copper => GatherTuning.CopperOreXp,
+            CaveOre.Coal => GatherTuning.CoalOreXp,
+            CaveOre.Iron => GatherTuning.IronOreXp,
+            _ => 0,
+        };
+
+        // Experience required to advance from level to level + 1; 0 at or above GatherTuning.MaxLevel.
+        public static int ExperienceToNextLevel(int level)
+        {
+            if (level >= GatherTuning.MaxLevel) return 0;
+            int clamped = level < GatherTuning.MinLevel ? GatherTuning.MinLevel : level;
+            return GatherTuning.XpFirstLevel + GatherTuning.XpLevelStep * (clamped - GatherTuning.MinLevel);
+        }
+
+        // Cumulative experience required to reach level (0 at MinLevel, MaxExperience at MaxLevel).
+        public static int ExperienceForLevel(int level)
+        {
+            int clamped = level < GatherTuning.MinLevel
+                ? GatherTuning.MinLevel
+                : level > GatherTuning.MaxLevel
+                    ? GatherTuning.MaxLevel
+                    : level;
+            int steps = clamped - GatherTuning.MinLevel;
+            return steps * GatherTuning.XpFirstLevel + GatherTuning.XpLevelStep * steps * (steps - 1) / 2;
+        }
+
+        public static int MaxExperience => ExperienceForLevel(GatherTuning.MaxLevel);
+
+        public static int LevelFromExperience(int totalExperience)
+        {
+            if (totalExperience <= 0) return GatherTuning.MinLevel;
+            if (totalExperience >= MaxExperience) return GatherTuning.MaxLevel;
+            int level = GatherTuning.MinLevel;
+            int remaining = totalExperience;
+            while (level < GatherTuning.MaxLevel)
+            {
+                int need = ExperienceToNextLevel(level);
+                if (remaining < need) break;
+                remaining -= need;
+                level++;
+            }
+            return level;
+        }
+
+        public static (int level, int current, int toNext) ProgressFromExperience(int totalExperience)
+        {
+            int clamped = totalExperience <= 0 ? 0 : totalExperience >= MaxExperience ? MaxExperience : totalExperience;
+            int level = LevelFromExperience(clamped);
+            if (level >= GatherTuning.MaxLevel) return (GatherTuning.MaxLevel, 0, 0);
+            int into = clamped - ExperienceForLevel(level);
+            return (level, into, ExperienceToNextLevel(level));
+        }
 
         // One rng.NextDouble() per drop roll (plus one for the extra ore unit when ore dropped); if both rolls miss,
         // gives FallbackStoneUnits of Guild.StoneId. The gathering level raises the ore chance and the extra-unit chance.

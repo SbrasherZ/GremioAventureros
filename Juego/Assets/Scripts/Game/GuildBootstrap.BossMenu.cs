@@ -231,7 +231,7 @@ public partial class GuildBootstrap
             {
                 npcByData.TryGetValue(a, out var npc);
                 string marker = AdventurerLocationMarker(npc);
-                string line = $"{a.Name} · {DisplayText.Of(a.Class)} · {a.Rank}·nv {a.Level} · {marker}";
+                string line = $"{a.Name} · {DisplayText.ClassOf(a)} · {a.Rank}·nv {a.Level} · {marker}";
                 GUI.contentColor = a == selectedBossAdventurer ? UiTheme.AccentColor : Color.white;
                 if (GUILayout.Button(line, bossListItemStyle))
                     selectedBossAdventurer = a;

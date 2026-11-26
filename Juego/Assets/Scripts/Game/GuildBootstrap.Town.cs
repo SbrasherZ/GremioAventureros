@@ -248,7 +248,7 @@ public partial class GuildBootstrap
     void UpdateHouseDoors(Keyboard keyboard)
     {
         if (keyboard == null || !keyboard.eKey.wasPressedThisFrame) return;
-        if (building || NearGate() || (AtCounter && HasCounterRequest) || AtBossChair || AtStorage || AtShopCounter) return;
+        if (building || NearGate() || (AtCounter && HasCounterRequest) || AtBossChair || AtStorage || (BossRole && AtShopCounter)) return;
         if (NearestTownInteractable(out _, out var doorHome) != TownInteractableKind.HouseDoor) return;
         if (!houseDoors.TryGetValue(doorHome, out var state)) return;
         if (state.TargetOpen)
@@ -507,10 +507,11 @@ public partial class GuildBootstrap
                 req.PlotArrived = true;
                 ShowPlotBubble(req);
             }
-            else if (Time.time >= req.NextBubbleAt)
+            else if (req.State != CounterRequestState.Processing && Time.time >= req.NextBubbleAt)
             {
                 ShowPlotBubble(req);
             }
+            if (req.State == CounterRequestState.Processing) continue;
             req.QueueWait += Time.deltaTime;
             if (req.QueueWait >= req.PatienceCap)
             {

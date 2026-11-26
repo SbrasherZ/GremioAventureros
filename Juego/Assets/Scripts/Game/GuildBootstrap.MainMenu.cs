@@ -27,7 +27,11 @@ public partial class GuildBootstrap
     public static bool MainMenuShown { get; private set; }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetMainMenuState() => MainMenuShown = false;
+    static void ResetMainMenuState()
+    {
+        MainMenuShown = false;
+        NewGameAsAdventurer = false;
+    }
 
     bool showMainMenu;
     bool loadedFromSave;
@@ -139,7 +143,10 @@ public partial class GuildBootstrap
         }
         if (!showMainMenu) return false;
         if (keyboard.escapeKey.wasPressedThisFrame && pausePage != PausePage.Main)
+        {
+            if (pausePage == PausePage.ConfirmNewGame) NewGameAsAdventurer = false;
             pausePage = PausePage.Main;
+        }
         return true;
     }
 
@@ -285,7 +292,10 @@ public partial class GuildBootstrap
         }
         GUILayout.Space(gap);
         if (UiTheme.FitButton("No", UiTheme.Button, btnH))
+        {
+            NewGameAsAdventurer = false;
             pausePage = PausePage.Main;
+        }
         GUILayout.EndHorizontal();
     }
 

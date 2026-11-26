@@ -963,6 +963,60 @@ public class StockingTests
         }
     }
 
+    const string FirstMenEntry = "Calcetines tobilleros"; // the men's socks and hose start here in the catalog
+
+    // The men's socks and hose on a man: each turns on and keeps its ring or tights; one gallery sheet.
+    [UnityTest, Timeout(120000)]
+    public IEnumerator MenSocksGallerySheet()
+    {
+        Directory.CreateDirectory(GalleryFolder);
+        var cleanup = new List<Object>();
+        var problems = new List<string>();
+        var panels = new List<Texture2D>();
+        try
+        {
+            BuildStageAndLights(cleanup);
+            var holder = new GameObject("StockingCatalogMan");
+            holder.transform.position = Stage;
+            holder.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            cleanup.Add(holder);
+            var body = HumanBody.Create(holder.transform, false);
+            body.Apply(new CharacterLook { Female = false }, HumanBody.BaseSkinTone, DefaultHairColor, DefaultEyeColor);
+            yield return null;
+            yield return null;
+
+            var lu = body.Bone("LeftUpperLeg");
+            var ru = body.Bone("RightUpperLeg");
+            Vector3 lrAxis = (lu.position - ru.position).normalized;
+            Vector3 worldForward = Vector3.ProjectOnPlane(body.Bone("LeftToes").position - body.Bone("LeftFoot").position, Vector3.up).normalized;
+            Vector3 look = Stage + Vector3.up * CatalogLookY;
+            Vector3 camFrom = look + (worldForward - lrAxis * CatalogThreeQuarter).normalized * CatalogCamDist;
+            int first = System.Array.FindIndex(StockingCatalog.All, e => e.Name == FirstMenEntry);
+            Assert.GreaterOrEqual(first, 0, "the men's socks are missing from the catalog");
+            body.SetStocking(StockingCatalog.All[first].Look);
+            yield return null;
+            Object.Destroy(HumanBodyGalleryTests.Shot("medias_hombre_calentar", camFrom, look, CatalogFov, CatalogPanelWidth, CatalogPanelHeight, problems));
+            for (int i = first; i < StockingCatalog.All.Length; i++)
+            {
+                var (name, sl) = StockingCatalog.All[i];
+                body.SetStocking(sl);
+                yield return null;
+                if (!body.HasStocking) problems.Add($"{name}: stocking did not turn on");
+                if (sl.Tights != (body.StockingRingRenderer == null)) problems.Add($"{name}: band ring {(sl.Tights ? "left on tights" : "missing")}");
+                panels.Add(HumanBodyGalleryTests.Shot($"medias_hombre_{i}", camFrom, look, CatalogFov, CatalogPanelWidth, CatalogPanelHeight, problems));
+            }
+            var sheet = CombineHorizontal(panels.ToArray());
+            File.WriteAllBytes(Path.Combine(GalleryFolder, "unity_medias_hombre.png"), sheet.EncodeToPNG());
+            Object.Destroy(sheet);
+            Assert.IsEmpty(problems, string.Join("\n", problems));
+        }
+        finally
+        {
+            foreach (var t in panels) if (t != null) Object.Destroy(t);
+            CleanupObjects(cleanup);
+        }
+    }
+
     const float HairShotLift = 0.08f; // camera height above the head bone for the hair check (m)
     const float HairShotDist = 0.7f; // hair check camera distance in front of the head (m)
     const float HairShotFov = 30f; // hair check field of view (deg)

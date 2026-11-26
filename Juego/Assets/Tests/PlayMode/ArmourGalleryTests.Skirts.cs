@@ -48,10 +48,15 @@ public partial class ArmourGalleryTests
     static readonly Vector3 SkirtSideCam = new Vector3(0f, 1.0f, -3.4f); // her right side
     static readonly Vector3 SkirtThreeQuarterCam = new Vector3(2.5f, 1.25f, -2.4f);
 
-    static readonly (HeavyArmour.Lower lower, string file)[] SkirtCases =
+    // uniform: the school uniform's skirt on a reincarnated adventurer (no kit); Lower is then only the label.
+    static readonly (HeavyArmour.Lower lower, string file, bool uniform)[] SkirtCases =
     {
-        (HeavyArmour.Lower.ShortSkirt, "unity_falda_corta_movimiento.png"),
-        (HeavyArmour.Lower.LongSkirt, "unity_falda_larga_movimiento.png"),
+        (HeavyArmour.Lower.ShortSkirt, "unity_falda_corta_movimiento.png", false),
+        (HeavyArmour.Lower.LongSkirt, "unity_falda_larga_movimiento.png", false),
+    };
+    static readonly (HeavyArmour.Lower lower, string file, bool uniform)[] UniformSkirtCases =
+    {
+        (HeavyArmour.Lower.ShortSkirt, "unity_uniforme_falda_movimiento.png", true),
     };
 
     sealed class PhaseCount
@@ -100,7 +105,13 @@ public partial class ArmourGalleryTests
     };
 
     [UnityTest, Timeout(1800000)] // 144 fps measures every frame: about 2.4 x the frames of 60
-    public IEnumerator SkirtsClearLegsWalkingRunningDashing()
+    public IEnumerator SkirtsClearLegsWalkingRunningDashing() => SkirtsClearLegs(SkirtCases, "faldas_cuadros.csv");
+
+    // The school uniform's pleated skirt (book 19: every new hanging garment passes this).
+    [UnityTest, Timeout(1800000)]
+    public IEnumerator UniformSkirtClearsLegsWalkingRunningDashing() => SkirtsClearLegs(UniformSkirtCases, "uniforme_falda_cuadros.csv");
+
+    IEnumerator SkirtsClearLegs((HeavyArmour.Lower lower, string file, bool uniform)[] cases, string framesFile)
     {
         Directory.CreateDirectory(Folder);
         Directory.CreateDirectory(GalleryFolder);
@@ -111,6 +122,8 @@ public partial class ArmourGalleryTests
         float projectStep = Time.fixedDeltaTime;
         var projectMode = Physics.simulationMode;
 
+        float projectTimeScale = Time.timeScale;
+        Time.timeScale = 1f; // the guild scene open in the editor pauses at its main menu
         try
         {
             BuildStageAndLights(cleanup);
@@ -136,17 +149,19 @@ public partial class ArmourGalleryTests
                 Time.captureDeltaTime = frameDt;
                 string physics = $"physics step = frame, {1f / frameDt:0} fps";
 
-                foreach (var (lower, file) in SkirtCases)
+                foreach (var (lower, file, uniform) in cases)
                 {
                     int seed = -1;
-                    for (int s = 1; s < SkirtSeedSearch && seed < 0; s += 2) // odd seeds: female staff figures
+                    for (int s = 1; s < SkirtSeedSearch && seed < 0 && !uniform; s += 2) // odd seeds: female staff figures
                         if (HeavyArmour.LowerFor(s, true) == lower) seed = s;
-                    if (seed < 0) { problems.Add($"{lower}: no seed found"); continue; }
+                    if (seed < 0 && !uniform) { problems.Add($"{lower}: no seed found"); continue; }
 
-                    var rootGo = new GameObject($"Caballera_{lower}");
+                    var rootGo = new GameObject(uniform ? "Alumna" : $"Caballera_{lower}");
                     rootGo.transform.SetPositionAndRotation(Stage + new Vector3(SkirtStartX, KnightRootHeight, 0f), Quaternion.Euler(0f, WalkInitialYaw, 0f));
                     cleanup.Add(rootGo);
-                    var figure = AdventurerFigure.CreateStaff(rootGo.transform, Attire.Knight, seed, "Caballera");
+                    var figure = uniform
+                        ? AdventurerFigure.Create(rootGo.transform, new Adventurer("Alumna", Rank.F) { Class = AdventurerClass.Warrior, Gender = Gender.Female })
+                        : AdventurerFigure.CreateStaff(rootGo.transform, Attire.Knight, seed, "Caballera");
                     var body = rootGo.GetComponentInChildren<HumanBody>();
                     var armour = rootGo.GetComponentInChildren<HeavyArmour>();
                     if (body == null || !body.Female || armour == null)
@@ -160,7 +175,7 @@ public partial class ArmourGalleryTests
                     var cloths = armour.GetComponentsInChildren<Cloth>(true);
                     if (cloths.Length != 1) { problems.Add($"{lower}: expected 1 Cloth, found {cloths.Length}."); Object.Destroy(rootGo); continue; }
                     var cloth = cloths[0];
-                    string want = lower == HeavyArmour.Lower.ShortSkirt ? "falda_tela" : "falda_larga";
+                    string want = uniform ? "uniforme_falda" : lower == HeavyArmour.Lower.ShortSkirt ? "falda_tela" : "falda_larga";
                     if (!cloth.name.StartsWith(want)) problems.Add($"{lower}: Cloth on '{cloth.name}', expected {want}.");
                     var allCaps = cloth.capsuleColliders;
                     var capsules = System.Array.FindAll(allCaps, c => c.name.Contains("Thigh") || c.name.Contains("Shin"));
@@ -294,11 +309,12 @@ public partial class ArmourGalleryTests
             }
 
             Debug.Log(report.ToString());
-            File.WriteAllText(Path.Combine(Folder, "faldas_cuadros.csv"), frames.ToString());
+            File.WriteAllText(Path.Combine(Folder, framesFile), frames.ToString());
             Assert.IsEmpty(problems, string.Join("\n", problems) + "\n" + report);
         }
         finally
         {
+            Time.timeScale = projectTimeScale;
             Time.fixedDeltaTime = projectStep;
             Physics.simulationMode = projectMode;
             Time.captureDeltaTime = 0f;

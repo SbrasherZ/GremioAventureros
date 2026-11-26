@@ -30,6 +30,7 @@ public abstract class GuildSceneFixture
         // mission durations. Frame times still vary from run to run, so long runs drift, but no longer from the seeds.
         Random.InitState(20261117);
         GuildBootstrap.Seed = 20261117;
+        GuildBootstrap.NpcsArriveVerified = true; // the walk to the vocation crystal has its own test (ClassCrystalFlowTests)
 
         // In batch mode there is no focused Game view: let device input reach the player loop anyway.
         savedSettings = InputSystem.settings;
@@ -77,6 +78,7 @@ public abstract class GuildSceneFixture
     {
         Time.timeScale = 1;
         GuildBootstrap.Seed = null;
+        GuildBootstrap.NpcsArriveVerified = false;
         InputSystem.RemoveDevice(Keys);
         InputSystem.RemoveDevice(Pointer);
         InputSystem.settings = savedSettings;

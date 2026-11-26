@@ -67,11 +67,12 @@ public partial class GuildBootstrap
         float noteH = Mathf.Round(ExpressionNoteHeight * s);
         bool hasScars = ScarRules.HasScars(look);
         bool hasTemple = guild.FinishedSiteCount(GuildSiteKind.Temple) > 0;
-        bool hasCopper = guild.Copper >= Guild.TempleCureCost;
+        int payerCopper = AdventurerMode ? guild.PlayerAdventurer.Copper : guild.Copper;
+        bool hasCopper = payerCopper >= Guild.TempleCureCost;
         bool canCure = hasScars && hasTemple && hasCopper;
         string cureReason = !hasScars ? "Sin cicatrices que curar"
             : !hasTemple ? "Requiere un Templo terminado"
-            : !hasCopper ? $"Faltan {Guild.TempleCureCost - guild.Copper} cobre"
+            : !hasCopper ? $"Faltan {Guild.TempleCureCost - payerCopper} cobre"
             : null;
         bool prevEnabled = GUI.enabled;
         GUI.enabled = prevEnabled && canCure;
@@ -82,7 +83,7 @@ public partial class GuildBootstrap
             GUI.Label(new Rect(x, y + cureBtnH + Mathf.Round(2f * s), w, noteH), cureReason, inventoryDimNoteStyle);
     }
 
-    // Internal (tests): heals battle scars on the Boss via the guild Temple, refreshes preview and body, and saves.
+    // Internal (tests): heals battle scars on the player via the guild Temple, refreshes preview and body, and saves.
     internal bool CureBossScars()
     {
         if (guild == null || !guild.CureBossScars()) return false;
@@ -91,7 +92,9 @@ public partial class GuildBootstrap
         else inventoryPreviewDirty = true;
         SpawnPlayerBody();
         Save();
-        Log($"El Templo curó las cicatrices del Jefe ({Currency.Format(Guild.TempleCureCost)})");
+        Log(AdventurerMode
+            ? $"El Templo curó las cicatrices de {guild.PlayerAdventurer.Name} ({Currency.Format(Guild.TempleCureCost)})"
+            : $"El Templo curó las cicatrices del Jefe ({Currency.Format(Guild.TempleCureCost)})");
         return true;
     }
 

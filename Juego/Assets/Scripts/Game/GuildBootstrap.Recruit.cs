@@ -27,6 +27,7 @@ public partial class GuildBootstrap
     static string RecruitBusyLine(string reason) => reason switch
     {
         "dormir" => "Me voy a dormir, mañana será.",
+        "clase" => "Primero tengo que verificar mi clase.",
         "salida" => "Ya tengo una salida con el Jefe.",
         "grupo" => "Ya estoy con otro grupo.",
         "vuelve" => "Recién vuelvo, dame un rato.",
@@ -128,6 +129,7 @@ public partial class GuildBootstrap
     bool CanJoinFormingParty(AdventurerNpc npc, Mission m, AdventurerNpc.Order order)
     {
         if (party.Count == 0) return true;
+        if (party[0] && party[0].PlayerAvatar) return false; // only InvitePlayerGroup adds members to the player's party
         if (m != partyMission || party.Count >= partyTarget) return false;
         if (partyStage is not (PartyFormStage.WalkingToSquare or PartyFormStage.Recruiting or PartyFormStage.AtCounter))
             return false;
@@ -139,6 +141,7 @@ public partial class GuildBootstrap
     bool CanJoinFormingAscension(AdventurerNpc npc, Adventurer a)
     {
         if (party.Count == 0 || partyMission == null) return false;
+        if (party[0] && party[0].PlayerAvatar) return false;
         if (!partyMission.IsAscension || partyMission.Rank != a.Rank) return false;
         if (partyStage is not (PartyFormStage.WalkingToSquare or PartyFormStage.Recruiting)) return false;
         if (party.Count >= partyTarget || party.Contains(npc) || HasFrictionWithParty(a)) return false;
@@ -394,6 +397,7 @@ public partial class GuildBootstrap
     // rankIsBusy: a candidate who cannot take the mission counts as busy (the NPC recruiter) rather than being left to the invite's own rank answer.
     string BusyReasonFor(AdventurerNpc candidate, Mission mission, bool full, bool rankIsBusy)
     {
+        if (candidate.Data.ClassPending) return "clase";
         if (GoesToBed(candidate) || candidate.Current is AdventurerNpc.State.ToHome or AdventurerNpc.State.Home)
             return "dormir";
         if (IsPreparedForOuting(candidate.Data) || candidate.Current == AdventurerNpc.State.Escorting)

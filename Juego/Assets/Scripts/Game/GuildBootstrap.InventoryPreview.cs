@@ -166,7 +166,8 @@ public partial class GuildBootstrap
 
         if (civilTab)
         {
-            inventoryPreviewFigure = AdventurerFigure.CreatePlayer(root, Attire.Worker, look, skin, hair, eyes);
+            var civil = AdventurerFigure.CivilPieces(gear, look.Female);
+            inventoryPreviewFigure = AdventurerFigure.CreatePlayer(root, Attire.Worker, look, skin, hair, eyes, civil.Length > 0 ? civil : null);
             inventoryPreviewFigure.ShowBossCivil(gear);
         }
         else
@@ -178,6 +179,8 @@ public partial class GuildBootstrap
                 var slot = SlotForArmourPiece(piece);
                 return slot.HasValue && IsPlateEquipped(gear, slot.Value);
             };
+            // The 3D civil clothes show where no armour covers them (armour rules over civil clothes, author 2026-11-25).
+            HeavyArmour.CivilPieces = AdventurerFigure.CivilPieces(gear, look.Female, slot => !IsPlateEquipped(gear, slot));
             try
             {
                 inventoryPreviewFigure = AdventurerFigure.CreatePlayer(root, Attire.Knight, look, skin, hair, eyes);
@@ -185,8 +188,9 @@ public partial class GuildBootstrap
             finally
             {
                 HeavyArmour.PieceFilter = null;
+                HeavyArmour.CivilPieces = null;
             }
-            inventoryPreviewFigure.ShowBossStockings(gear);
+            inventoryPreviewFigure.ShowBossAccessories(gear);
             inventoryPreviewFigure.ShowBossHands(inventoryBuiltBareHands ? null : gear?.MainHand?.Weapon,
                 inventoryBuiltBareHands ? null : gear?.OffHand?.Weapon);
         }

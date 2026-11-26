@@ -61,6 +61,9 @@ Bajadas con la aprobación del autor («suma todo»). Originales en `herramienta
 | 2026-11-25 | «Jersey Melange» y «Cotton Jersey» (Poly Haven) en 2k: desplazamiento y normal OpenGL, PNG | https://polyhaven.com/a/jersey_melange, https://polyhaven.com/a/cotton_jersey | CC0 | `.../medias_2026-11-25/polyhaven_2k/`; `medias_punto.png` y `medias_acanalado.png` rehechas en 2k, `medias_punto_normal.jpg` y `medias_acanalado_normal.jpg` (con `herramientas/medias_mascaras.py`) | Punto y banda más finos y relieve con luz en gráficos altos (autor: «Las dos (a y b)») |
 | 2026-11-25 | «Fabric Lace 049» (3dtextures.me, Joao Paulo): opacidad y normal, 1024 px (carpeta de Google Drive enlazada en la página) | https://3dtextures.me/2026/04/07/fabric-lace-049-free-seamless-pbr-texture/ | CC0: la página dice «CC0 (Public Domain)» | `.../medias_2026-11-25/3dtextures_lace049/`; `medias_encaje_ondas.png` (de la opacidad) | Banda de encaje de ondas (`StockingBand.LaceWave`, tipo «Medias de encaje de ondas») |
 
+## Ropa interior (2026-11-25)
+Sin descargas nuevas: `Resources/Personajes/ropa_interior/encaje_floral.png` sale del color de «Floral Jacquard» (Poly Haven, CC0, ver la tabla del kit de armaduras) con el contraste cortado entre los percentiles 58 y 80, y `raso_normal.jpg` es la normal OpenGL de «Crepe Satin» (Poly Haven, CC0). Se reusan las normales y el encaje de las medias.
+
 ## Animaciones de caminar, trotar y correr (2026-11-25)
 Bajadas con la aprobación del autor («mejor agarremos animaciones ya hechas… probalo»). El zip original queda fuera de git; en Unity solo el FBX de Unity con movimiento de raíz.
 

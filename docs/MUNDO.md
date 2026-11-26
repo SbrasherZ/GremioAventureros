@@ -91,9 +91,11 @@ Cada reino impone sus reglas y el gremio las acepta. Ninguno es mejor que otro: 
 | Marhold | 5 % | Préstamos 2 puntos más baratos |
 | Liga de Ondar | 3 % (y préstamos 3 puntos más caros) | La carreta de mercaderes llega lunes y viernes |
 | Selvarda | 5 % | Pociones y antídotos un 20 % más baratos |
-| Ascuria | 8 % | Margen del gremio por contrato de 25 % en vez de 20 % |
+| Ascuria | 8 % | Margen del gremio por contrato de 15 % en vez de 10 % (cambiado el 2026-11-21) |
 
 Además, lo que un reino produce más es más barato para sus gremios. Números a afinar.
+
+**Esta tabla está por cambiar** (2026-11-25, ver `DECISIONES.md` «Reinos, segunda versión»): Corvenna y Ondar ya tienen pro y contra nuevos; Marhold, Selvarda y Ascuria, sin aprobar.
 
 ### Por qué pelean
 Las guerras son eventos de temporada. Cada par de reinos vecinos tiene un motivo fijo:

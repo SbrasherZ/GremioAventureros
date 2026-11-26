@@ -19,14 +19,31 @@ namespace AdventurersGuild.Core
         public int Debt;
         public CharacterLook PlayerLook;
         public readonly BossGear PlayerGear = BossGear.Starter();
+        public readonly PlayerStorage PlayerStorage = new PlayerStorage();
         // The Boss's stats like any character's: level 1 with the creation points unspent; how they level up is not decided yet.
         public StatBlock PlayerStats = new StatBlock();
         public int PlayerExperience; // toward the next level; 0 at the top level
+        public int PlayerGatheringExperience; // total gathering experience for the Boss (in adventurer mode, PlayerAdventurer holds it)
 
-        // Adds experience and levels the Boss up (each level gives its points through StatRules.PointsAt). Returns the levels gained.
+        public int ActivePlayerGatheringExperience => PlayerAdventurer?.GatheringExperience ?? PlayerGatheringExperience;
+        public int PlayerGatheringLevel => GatheringRules.LevelFromExperience(ActivePlayerGatheringExperience);
+
+        // Adds experience and levels the player up (each level gives its points through StatRules.PointsAt).
+        // In adventurer mode, progression goes through PlayerAdventurer (capped at MaxLevel(Rank) until ascension) and syncs PlayerStats.
+        // Returns the levels gained.
         public int GainPlayerExperience(int amount)
         {
             if (amount <= 0) return 0;
+            var me = PlayerAdventurer;
+            if (me != null)
+            {
+                int advBefore = me.Level;
+                me.GainExperience(amount);
+                PlayerExperience = me.Experience;
+                if (me.Level > PlayerStats.Level)
+                    PlayerStats.SetLevel(me.Level);
+                return me.Level - advBefore;
+            }
             int before = PlayerStats.Level;
             PlayerExperience += amount;
             while (PlayerStats.Level < BossXp.MaxLevel && PlayerExperience >= BossXp.ToNextLevel(PlayerStats.Level))
@@ -36,6 +53,20 @@ namespace AdventurersGuild.Core
             }
             if (PlayerStats.Level >= BossXp.MaxLevel) PlayerExperience = 0;
             return PlayerStats.Level - before;
+        }
+
+        // Adds gathering experience to the active player character (PlayerAdventurer in adventurer mode, otherwise the Boss).
+        // Returns gathering levels gained.
+        public int GainPlayerGatheringExperience(int amount)
+        {
+            if (amount <= 0) return 0;
+            var me = PlayerAdventurer;
+            if (me != null) return me.GainGatheringExperience(amount);
+            int before = GatheringRules.LevelFromExperience(PlayerGatheringExperience);
+            long next = (long)PlayerGatheringExperience + amount;
+            int maxXp = GatheringRules.MaxExperience;
+            PlayerGatheringExperience = next >= maxXp ? maxXp : (int)next;
+            return GatheringRules.LevelFromExperience(PlayerGatheringExperience) - before;
         }
         public readonly List<Adventurer> Adventurers = new List<Adventurer>();
         public readonly List<Mission> Board = new List<Mission>();
@@ -117,8 +148,8 @@ namespace AdventurersGuild.Core
         public double Commission => Math.Min(0.4, 0.2 + 0.05 * BuiltCount(Building.Tavern));
 
         // Any mission accepts its own rank, one below and one above. An ascension, only those ready to ascend from its rank.
-        public bool CanAccept(Adventurer a, Mission m) =>
-            m.IsAscension ? a.CanAscend && a.Rank == m.Rank : m.Personal || m.Gathers != null || Math.Abs((int)a.Rank - (int)m.Rank) <= 1; // anyone may gather wood or stone or go on a personal trip
+        public bool CanAccept(Adventurer a, Mission m) => !a.ClassPending && // no class, no contract of any kind
+            (m.IsAscension ? a.CanAscend && a.Rank == m.Rank : m.Personal || m.Gathers != null || Math.Abs((int)a.Rank - (int)m.Rank) <= 1); // anyone may gather wood or stone or go on a personal trip
 
         public const double ForestTripMinHours = 2, ForestTripMaxHours = 4;
         public const double GatherMinHours = 3, GatherMaxHours = 5;
@@ -365,7 +396,8 @@ namespace AdventurersGuild.Core
             return o;
         }
 
-        // Settles a Boss-led outing: reuses Pay (money only), DistributeLoot, relationship, preference and reputation rules.
+        // Settles a Boss-led or adventurer-led outing: reuses Pay (money only), DistributeLoot, relationship, preference and reputation rules.
+        // In adventurer mode, PlayerAdventurer is included as a real party member (index 0) for contract split, relations, memories and ascension.
         // Each companion keeps their kill experience (companionExperience, aligned with outing.Party; null = zeros) and standing
         // companions also receive BossXp.ContractBonus on victory. Fallen companions still receive their reward share on victory,
         // but get no contract bonus or loot roll; loss loses no gear.
@@ -376,13 +408,27 @@ namespace AdventurersGuild.Core
                 throw new InvalidOperationException("Invalid outing");
             if (rng == null) throw new ArgumentNullException(nameof(rng));
 
-            var party = outing.Party;
+            var companions = outing.Party;
+            var me = PlayerAdventurer;
+            Adventurer[] settlementParty;
+            if (me != null && Array.IndexOf(companions, me) < 0)
+            {
+                settlementParty = new Adventurer[companions.Length + 1];
+                settlementParty[0] = me;
+                Array.Copy(companions, 0, settlementParty, 1, companions.Length);
+            }
+            else
+            {
+                settlementParty = companions;
+            }
+
             var m = outing.Mission;
             var o = new Outcome();
-            foreach (var a in party)
+            foreach (var a in settlementParty)
             {
+                if (a == null) continue;
                 Finished(a);
-                if (a != null) a.Blessed = false;
+                a.Blessed = false;
             }
 
             bool IsFallen(Adventurer a)
@@ -396,10 +442,20 @@ namespace AdventurersGuild.Core
             if (won)
             {
                 o.Result = MissionResult.Success;
-                Pay(party, m, o, _ => false);
-                foreach (var a in party)
+                Pay(settlementParty, m, o, _ => false);
+                if (m.IsAscension)
                 {
-                    if (IsFallen(a)) continue;
+                    foreach (var a in settlementParty)
+                        if (a != null) a.Ascend();
+                    if (me != null)
+                    {
+                        PlayerStats.SetLevel(me.Level);
+                        PlayerExperience = me.Experience;
+                    }
+                }
+                foreach (var a in companions)
+                {
+                    if (a == null || a == me || IsFallen(a)) continue;
                     var weapon = DistributeLoot(a, m, rng, o);
                     if (weapon != null) o.Found[a] = weapon;
                 }
@@ -407,52 +463,63 @@ namespace AdventurersGuild.Core
             else
             {
                 o.Result = MissionResult.Failure;
+                if (m.IsAscension)
+                    foreach (var a in settlementParty)
+                        if (a != null) a.AscensionCooldown = AscensionCooldownMissions;
             }
 
             int bonus = won ? BossXp.ContractBonus(m.Rank) : 0;
-            for (int i = 0; i < party.Length; i++)
+            for (int i = 0; i < companions.Length; i++)
             {
-                var a = party[i];
-                if (a == null) continue;
+                var a = companions[i];
+                if (a == null || a == me) continue;
                 int killXp = companionExperience != null && i < companionExperience.Length ? Math.Max(0, companionExperience[i]) : 0;
                 int gained = killXp + (!IsFallen(a) ? bonus : 0);
                 if (gained > 0) a.GainExperience(gained);
             }
 
-            RecordOutcome(party, m, o);
-            foreach (var a in party)
+            RecordOutcome(settlementParty, m, o);
+            foreach (var a in companions)
             {
-                if (a == null) continue;
-                a.Memories.Add(MemoryKind.OutingWithBoss, Memory.BossId, m.Name, Day, Feeling.Pride, MemoryWeights.OutingWithBoss);
+                if (a == null || a == me) continue;
+                if (me == null)
+                    a.Memories.Add(MemoryKind.OutingWithBoss, Memory.BossId, m.Name, Day, Feeling.Pride, MemoryWeights.OutingWithBoss);
                 if (IsFallen(a))
-                    a.Memories.Add(MemoryKind.NearDeath, CompanionName(a, party) ?? Memory.BossId, m.Name, Day, Feeling.Fear, MemoryWeights.NearDeath);
+                    a.Memories.Add(MemoryKind.NearDeath, CompanionName(a, settlementParty) ?? Memory.BossId, m.Name, Day, Feeling.Fear, MemoryWeights.NearDeath);
             }
             return o;
         }
 
-        // Applies the haul brought back from a won Boss-led outing: copper to the till, resources to stock, and weapons to storage.
+        // Applies the haul brought back from a won outing.
+        // Boss mode: copper to the till, resources to guild Stock, weapons to guild Storage.
+        // Adventurer mode: coins split equally with companions; weapons and resources go to PlayerGear backpack, overflow to PlayerStorage.
         // A lost or abandoned outing applies nothing.
-        public void ApplyOutingHaul(OutingHaul haul, bool won)
+        public OutingHaulDistribution ApplyOutingHaul(OutingHaul haul, bool won, IReadOnlyList<Adventurer> companions = null)
         {
-            if (!won || haul == null) return;
+            if (!won || haul == null) return new OutingHaulDistribution();
+            if (AdventurerMode)
+                return OutingRules.DistributeAdventurerHaul(haul, PlayerAdventurer, companions, PlayerGear, PlayerStorage, Story);
             if (haul.Copper > 0) Copper += haul.Copper;
             foreach (var pair in haul.Resources)
                 if (!string.IsNullOrEmpty(pair.Key) && pair.Value > 0)
                     Add(Stock, pair.Key, pair.Value);
             foreach (var w in haul.Weapons)
                 if (w != null) Storage.Add(w);
+            return new OutingHaulDistribution();
         }
 
         public const double CoreRewardShare = 0.5; // the Crown pays this share of the mission's wages for a delivered core
 
         public static int CorePayment(Mission m) => (int)(m.Reward * CoreRewardShare);
 
-        // The Crown's own payment for the dungeon core brought back from a won outing; goes straight to the till.
+        // The Crown's own payment for the dungeon core brought back from a won outing: to the till in Boss mode, or to PlayerAdventurer in adventurer mode.
         public int PayForCore(OutingHaul haul, Mission m, bool won)
         {
             if (!won || haul == null || !haul.HasCore || m == null) return 0;
             int paid = CorePayment(m);
-            Copper += paid;
+            var me = PlayerAdventurer;
+            if (me != null) me.Copper += paid;
+            else Copper += paid;
             return paid;
         }
 
@@ -507,9 +574,10 @@ namespace AdventurersGuild.Core
             int collected = CollectFromCrown(contract, (contract - m.Reward) / 2);
             Copper -= m.Reward;
             o.Profit = collected - m.Reward;
+            var shares = OutingRules.SplitCopper(m.Reward, party.Count);
             for (int i = 0; i < party.Count; i++)
             {
-                int share = m.Reward / party.Count + (i < m.Reward % party.Count ? 1 : 0);
+                int share = shares[i];
                 party[i].Copper += share;
                 if (getsExperience == null || getsExperience(party[i]))
                     party[i].GainExperience(ExperienceFor(party[i], m));

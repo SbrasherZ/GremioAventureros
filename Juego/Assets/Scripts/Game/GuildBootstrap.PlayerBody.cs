@@ -34,7 +34,7 @@ public partial class GuildBootstrap
         try
         {
             var figure = AdventurerFigure.CreatePlayer(root, Attire.Knight, look, skin, hair, eyes);
-            figure.ShowBossStockings(gear);
+            figure.ShowBossAccessories(gear);
             return figure;
         }
         finally { HeavyArmour.PieceFilter = null; }
@@ -55,7 +55,7 @@ public partial class GuildBootstrap
             PaletteAt(SkinPalette, look.Get("skin_color")),
             PaletteAt(HairPalette, look.Get("hair_color")),
             PaletteAt(EyePalette, look.Get("eye_color")));
-        playerFigure.ShowBossStockings(guild.PlayerGear);
+        playerFigure.ShowBossAccessories(guild.PlayerGear);
         playerFigure.FaceWhileWalking = true; // steps sideways and back while facing where the player looks
         playerFigure.Show(true);
         playerBody = FirstPersonBody.Create(playerFigure, cam, player.transform);
@@ -63,13 +63,15 @@ public partial class GuildBootstrap
         EyeLocal = new Vector3(0, playerBody.EyeHeightAboveFeet - PlayerFeetBelowOrigin, 0);
     }
 
-    // After the stockings change in the inventory: the walking body wears (or loses) them at once.
-    void RefreshPlayerStockings()
+    // After the stockings or gloves change in the inventory: the walking body wears (or loses) them at once.
+    void RefreshPlayerAccessories()
     {
         if (!playerFigure || guild == null) return;
         var gear = guild.PlayerGear;
         var pair = gear.Civil[(int)GearSlot.Stockings];
         playerFigure.Human?.SetStocking(pair != null ? StockingGear.LookOf(pair, gear.StockingSides) : StockingLook.None);
+        var gloves = gear.Civil[(int)GearSlot.Gloves];
+        playerFigure.Human?.SetGloves(gloves != null ? GloveGear.LookOf(gloves, gear.GloveSides) : GloveLook.None);
     }
 
     void PlayerViewKeys(Keyboard keyboard)

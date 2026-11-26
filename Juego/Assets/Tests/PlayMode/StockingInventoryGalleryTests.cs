@@ -14,6 +14,8 @@ public class StockingInventoryGalleryTests : GuildSceneFixture
     const BindingFlags Any = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance;
     // Catalog indices: finas, de muslo, con ligas, con moño, de red, de rayas, bucaneras de dos rayas, de colegiala, pantimedias de red.
     static readonly int[] Types = { 4, 5, 7, 8, 9, 11, 12, 14, 2 };
+    // Glove catalog indices: striped warmers, fishnet, long with rings, leather fingerless, gold trim, ruffle, sleeves, wings, lace.
+    static readonly int[] GloveTypes = { 0, 1, 2, 3, 4, 5, 6, 8, 9 };
 
     [UnityTest, Timeout(300000)]
     public IEnumerator CaptureCivilTabWithStockings()
@@ -55,6 +57,27 @@ public class StockingInventoryGalleryTests : GuildSceneFixture
             }
             typeof(GuildBootstrap).GetMethod("ChooseStockingSides", Any).Invoke(Game, new object[] { 0 });
 
+            // Gloves on top of the stockings: every catalog type, then one arm only.
+            foreach (int type in GloveTypes)
+            {
+                WearGloves(gear, GloveGear.FromCatalog(type));
+                yield return new WaitForSecondsRealtime(0.7f);
+                var body = GameObject.Find("InventarioFigura").GetComponentInChildren<HumanBody>();
+                Assert.IsTrue(body.GloveLeft.Color.a > 0.5f && body.GloveRight.Color.a > 0.5f, $"glove {type} is painted on both arms");
+                yield return Shot($"guantes_{sex}_tipo{type:00}");
+            }
+            WearGloves(gear, GloveGear.FromCatalog(2));
+            foreach (int sides in new[] { 1, 2 })
+            {
+                typeof(GuildBootstrap).GetMethod("ChooseGloveSides", Any).Invoke(Game, new object[] { sides });
+                yield return new WaitForSecondsRealtime(0.7f);
+                var body = GameObject.Find("InventarioFigura").GetComponentInChildren<HumanBody>();
+                Assert.AreEqual(sides == 1, body.GloveLeft.Color.a > 0.5f, "the left arm wears it only with Izq.");
+                Assert.AreEqual(sides == 2, body.GloveRight.Color.a > 0.5f, "the right arm wears it only with Der.");
+                yield return Shot($"guantes_{sex}_lado{sides}");
+            }
+            typeof(GuildBootstrap).GetMethod("ChooseGloveSides", Any).Invoke(Game, new object[] { 0 });
+
             // Under armour: the combat tab with a plate set on top of the stockings.
             Field("inventoryCivilTab").SetValue(Game, false);
             Call("GiveTestGear");
@@ -64,6 +87,8 @@ public class StockingInventoryGalleryTests : GuildSceneFixture
             Call("CloseInventoryMenu");
             gear.Civil[(int)GearSlot.Stockings] = null;
             gear.StockingSides = 0;
+            gear.Civil[(int)GearSlot.Gloves] = null;
+            gear.GloveSides = 0;
             yield return null;
         }
     }
@@ -71,6 +96,12 @@ public class StockingInventoryGalleryTests : GuildSceneFixture
     void Wear(BossGear gear, GearItem pair)
     {
         gear.Civil[(int)GearSlot.Stockings] = pair;
+        Field("inventoryPreviewDirty").SetValue(Game, true);
+    }
+
+    void WearGloves(BossGear gear, GearItem pair)
+    {
+        gear.Civil[(int)GearSlot.Gloves] = pair;
         Field("inventoryPreviewDirty").SetValue(Game, true);
     }
 

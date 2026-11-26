@@ -97,6 +97,7 @@ public partial class GuildBootstrap
 
     static readonly string[] InventoryModeNames = { "Combate", "Civil" };
     static readonly string[] InventorySidesLabels = { "Ambas", "Izq.", "Der." }; // the numbers of StockingSides
+    static readonly string[] InventoryTuckLabels = { "Afuera", "Dentro" }; // BossGear.TopTuckedIn false, true
     static readonly string[] InventoryPageLabels = { "Personaje", "Atributos", "Expresividad", "Clan", "Casa", "Montura", "Mascota" };
     static readonly GearSlot[] InventoryGearSlots = { GearSlot.Head, GearSlot.Chest, GearSlot.Hands, GearSlot.Legs, GearSlot.Feet };
     // Accessory slots have no item kinds yet; shown disabled as placeholders with their note in the hover tooltip.
@@ -156,7 +157,7 @@ public partial class GuildBootstrap
             return true;
         }
 
-        if (guild != null && !building && !counterMode && !AtCounterFacing && !(AtCounter && HasCounterRequest)
+        if (guild != null && !building && !counterMode && !(BossRole && AtCounterFacing) && !(AtCounter && HasCounterRequest)
             && openShop == null && !CaseMenuShown && !showContractsMenu
             && keyboard.tabKey.wasPressedThisFrame)
         {
@@ -664,7 +665,7 @@ public partial class GuildBootstrap
         float s = UiTheme.Scale;
         float sidesW = Mathf.Round(InventorySidesButtonWidth * s);
         float groupGap = Mathf.Round(InventoryAccessoryPairGap * s);
-        float totalW = slotSize + colGap + sidesW + groupGap + slotSize;
+        float totalW = slotSize + colGap + sidesW + groupGap + slotSize + colGap + sidesW + groupGap + sidesW;
         float x = middleX + Mathf.Floor((middleW - totalW) * 0.5f);
 
         var stockingsRect = new Rect(x, y, slotSize, slotSize);
@@ -672,32 +673,67 @@ public partial class GuildBootstrap
                 InventoryClickKind.CivilSlot, (int)GearSlot.Stockings, mousePos, ref hoveredItem, ref hoveredTextTip))
             TryUnequipSlot(GearSlot.Stockings, true);
 
-        DrawStockingSidesOption(new Rect(stockingsRect.xMax + colGap, y, sidesW, slotSize), gear, mousePos, ref hoveredTextTip);
+        DrawSidesOption(new Rect(stockingsRect.xMax + colGap, y, sidesW, slotSize), gear.Civil[(int)GearSlot.Stockings] != null, gear.StockingSides, ChooseStockingSides,
+            "Qué piernas llevan las medias: ambas, solo la izquierda o solo la derecha", "Ponte unas medias para elegir las piernas", mousePos, ref hoveredTextTip);
 
         var glovesRect = new Rect(x + slotSize + colGap + sidesW + groupGap, y, slotSize, slotSize);
         if (DrawEquippedSlotButton(glovesRect, GearText.SlotName(GearSlot.Gloves), gear.Civil[(int)GearSlot.Gloves],
                 InventoryClickKind.CivilSlot, (int)GearSlot.Gloves, mousePos, ref hoveredItem, ref hoveredTextTip))
             TryUnequipSlot(GearSlot.Gloves, true);
+
+        DrawSidesOption(new Rect(glovesRect.xMax + colGap, y, sidesW, slotSize), gear.Civil[(int)GearSlot.Gloves] != null, gear.GloveSides, ChooseGloveSides,
+            "Qué brazos llevan los guantes: ambos, solo el izquierdo o solo el derecho", "Ponte unos guantes para elegir los brazos", mousePos, ref hoveredTextTip);
+
+        DrawTopTuckOption(new Rect(glovesRect.xMax + colGap + sidesW + groupGap, y, sidesW, slotSize), gear, mousePos, ref hoveredTextTip);
     }
 
-    // Three small buttons (both legs, left only, right only); dim and inert while no stockings are worn.
-    void DrawStockingSidesOption(Rect rect, BossGear gear, Vector2 mousePos, ref string hoveredTextTip)
+    // The uniform top worn over the skirt or trousers, or tucked in (a look option of the same item); dim without one.
+    void DrawTopTuckOption(Rect rect, BossGear gear, Vector2 mousePos, ref string hoveredTextTip)
     {
-        bool worn = gear.Civil[(int)GearSlot.Stockings] != null;
+        var top = gear.Civil[(int)GearSlot.Chest];
+        bool worn = top != null && top.Kind == GearKind.Garment && top.Style == GarmentStyles.UniformTop;
+        float gap = Mathf.Round(InventorySmallGap * UiTheme.Scale * 0.5f);
+        float h = Mathf.Floor((rect.height - gap * (InventoryTuckLabels.Length - 1)) / InventoryTuckLabels.Length);
+        var prev = GUI.contentColor;
+        for (int i = 0; i < InventoryTuckLabels.Length; i++)
+        {
+            var r = new Rect(rect.x, rect.y + i * (h + gap), rect.width, h);
+            bool chosen = worn && gear.TopTuckedIn == (i == 1);
+            GUI.contentColor = chosen ? UiTheme.AccentColor : (worn ? Color.white : InventoryDimColor);
+            if (GUI.Button(r, InventoryTuckLabels[i], inventoryTinyButtonStyle) && worn)
+                ChooseTopTuckedIn(i == 1);
+        }
+        GUI.contentColor = prev;
+        if (rect.Contains(mousePos))
+            hoveredTextTip = worn ? "La parte de arriba del uniforme: por fuera o metida en la falda o el pantalón" : "Ponte la parte de arriba del uniforme para elegir cómo llevarla";
+    }
+
+    // Internal (tests): the uniform top tucked in or not; the preview wears it at once.
+    internal void ChooseTopTuckedIn(bool tuckedIn)
+    {
+        if (guild == null) return;
+        guild.PlayerGear.TopTuckedIn = tuckedIn;
+        inventoryPreviewDirty = true;
+        Save();
+    }
+
+    // Three small buttons (both sides, left only, right only) for the stockings or the gloves; dim and inert while none are worn.
+    void DrawSidesOption(Rect rect, bool worn, int current, System.Action<int> choose, string tipWorn, string tipBare, Vector2 mousePos, ref string hoveredTextTip)
+    {
         float gap = Mathf.Round(InventorySmallGap * UiTheme.Scale * 0.5f);
         float h = Mathf.Floor((rect.height - gap * (InventorySidesLabels.Length - 1)) / InventorySidesLabels.Length);
         var prev = GUI.contentColor;
         for (int i = 0; i < InventorySidesLabels.Length; i++)
         {
             var r = new Rect(rect.x, rect.y + i * (h + gap), rect.width, h);
-            bool chosen = worn && gear.StockingSides == i;
+            bool chosen = worn && current == i;
             GUI.contentColor = chosen ? UiTheme.AccentColor : (worn ? Color.white : InventoryDimColor);
             if (GUI.Button(r, InventorySidesLabels[i], inventoryTinyButtonStyle) && worn)
-                ChooseStockingSides(i);
+                choose(i);
         }
         GUI.contentColor = prev;
         if (rect.Contains(mousePos))
-            hoveredTextTip = worn ? "Qué piernas llevan las medias: ambas, solo la izquierda o solo la derecha" : "Ponte unas medias para elegir las piernas";
+            hoveredTextTip = worn ? tipWorn : tipBare;
     }
 
     // Internal (tests): the one-leg option of the worn stockings; the preview and the walking body wear it at once.
@@ -706,7 +742,17 @@ public partial class GuildBootstrap
         if (guild == null || sides < 0 || sides >= InventorySidesLabels.Length) return;
         guild.PlayerGear.StockingSides = sides;
         inventoryPreviewDirty = true;
-        RefreshPlayerStockings();
+        RefreshPlayerAccessories();
+        Save();
+    }
+
+    // Internal (tests): the one-arm option of the worn gloves.
+    internal void ChooseGloveSides(int sides)
+    {
+        if (guild == null || sides < 0 || sides >= InventorySidesLabels.Length) return;
+        guild.PlayerGear.GloveSides = sides;
+        inventoryPreviewDirty = true;
+        RefreshPlayerAccessories();
         Save();
     }
 
@@ -880,7 +926,9 @@ public partial class GuildBootstrap
         {
             var prev = GUI.contentColor;
             GUI.contentColor = UiTheme.AccentColor;
-            DrawStatRow(new Rect(rightX, ry, colW, rowH), "Caja", Currency.Format(guild.Copper));
+            DrawStatRow(new Rect(rightX, ry, colW, rowH),
+                AdventurerMode ? "Monedas" : "Caja",
+                Currency.Format(AdventurerMode ? guild.PlayerAdventurer.Copper : guild.Copper));
             GUI.contentColor = prev;
         }
     }
@@ -937,12 +985,14 @@ public partial class GuildBootstrap
         var selectedItem = selectedBackpackIndex >= 0 && selectedBackpackIndex < BossGear.BackpackSize
             ? gear.Backpack[selectedBackpackIndex]
             : null;
-        bool canStoreWeapon = selectedItem != null
+        bool canStoreWeapon = BossRole
+            && selectedItem != null
             && selectedItem.Kind == GearKind.Weapon
             && selectedItem.Weapon != null
             && (AtStorage || AtShopCounter)
             && guild.Storage.Count < Guild.WeaponStorageCapacity;
-        bool canStoreResource = selectedItem != null
+        bool canStoreResource = BossRole
+            && selectedItem != null
             && selectedItem.Kind == GearKind.Resource
             && selectedItem.Count > 0
             && (AtStorage || AtShopCounter)
@@ -1826,7 +1876,7 @@ public partial class GuildBootstrap
             if (selectedBackpackIndex == index && gear.Backpack[index] == null)
                 selectedBackpackIndex = -1;
             inventoryPreviewDirty = true;
-            RefreshPlayerStockings();
+            RefreshPlayerAccessories();
             Save();
         }
         else
@@ -1840,7 +1890,7 @@ public partial class GuildBootstrap
         if (guild.PlayerGear.Unequip(slot, civil))
         {
             inventoryPreviewDirty = true;
-            RefreshPlayerStockings();
+            RefreshPlayerAccessories();
             Save();
         }
         else
@@ -1864,6 +1914,7 @@ public partial class GuildBootstrap
 
     void MoveSelectedWeaponToStorage()
     {
+        if (!BossRole) return;
         var gear = guild.PlayerGear;
         if (selectedBackpackIndex < 0 || selectedBackpackIndex >= BossGear.BackpackSize) return;
         var item = gear.Backpack[selectedBackpackIndex];
@@ -1879,6 +1930,7 @@ public partial class GuildBootstrap
 
     void MoveSelectedResourceToStorage()
     {
+        if (!BossRole) return;
         var gear = guild.PlayerGear;
         if (selectedBackpackIndex < 0 || selectedBackpackIndex >= BossGear.BackpackSize) return;
         var item = gear.Backpack[selectedBackpackIndex];
@@ -1992,6 +2044,8 @@ public partial class GuildBootstrap
         }
 
         // Stockings first (every catalog type, in its own colours): they come out of the bag before the clothes.
+        for (int type = GloveCatalog.All.Length - 1; type >= 0; type--)
+            garments.Insert(0, (GearSlot.Gloves, type));
         for (int type = StockingCatalog.All.Length - 1; type >= 0; type--)
             garments.Insert(0, (GearSlot.Stockings, type));
 
@@ -2013,7 +2067,7 @@ public partial class GuildBootstrap
             if (gi < garments.Count)
             {
                 var g = garments[gi++];
-                specs.Add(g.slot == GearSlot.Stockings ? () => StockingGear.FromCatalog(g.style) : () => GearItem.OfGarment(g.slot, g.style, rng.Next()));
+                specs.Add(g.slot == GearSlot.Stockings ? () => StockingGear.FromCatalog(g.style) : g.slot == GearSlot.Gloves ? () => GloveGear.FromCatalog(g.style) : () => GearItem.OfGarment(g.slot, g.style, rng.Next()));
             }
         }
 

@@ -241,5 +241,195 @@ namespace AdventurersGuild.Core.Tests
             var outing = new Outing();
             Assert.IsTrue(outing.HasPickaxe);
         }
+
+        [Test]
+        public void GatheringXpCurveIsMonotonicAndCapsAtMaxLevel()
+        {
+            Assert.AreEqual(GatherTuning.XpFirstLevel, GatheringRules.ExperienceToNextLevel(GatherTuning.MinLevel));
+            Assert.AreEqual(0, GatheringRules.ExperienceForLevel(GatherTuning.MinLevel));
+
+            for (int lv = GatherTuning.MinLevel; lv < GatherTuning.MaxLevel - 1; lv++)
+            {
+                int cur = GatheringRules.ExperienceToNextLevel(lv);
+                int next = GatheringRules.ExperienceToNextLevel(lv + 1);
+                Assert.Greater(cur, 0, $"Level {lv} must need positive XP");
+                Assert.Greater(next, cur, $"Curve must be strictly monotonic from level {lv} to {lv + 1}");
+            }
+
+            for (int lv = GatherTuning.MinLevel; lv < GatherTuning.MaxLevel; lv++)
+            {
+                Assert.AreEqual(
+                    GatheringRules.ExperienceToNextLevel(lv),
+                    GatheringRules.ExperienceForLevel(lv + 1) - GatheringRules.ExperienceForLevel(lv),
+                    $"Cumulative XP delta must match ExperienceToNextLevel at level {lv}");
+            }
+
+            Assert.AreEqual(0, GatheringRules.ExperienceToNextLevel(GatherTuning.MaxLevel));
+            Assert.AreEqual(0, GatheringRules.ExperienceToNextLevel(GatherTuning.MaxLevel + 10));
+            Assert.AreEqual(GatheringRules.ExperienceForLevel(GatherTuning.MaxLevel), GatheringRules.MaxExperience);
+            Assert.Greater(GatheringRules.MaxExperience, 0);
+
+            Assert.AreEqual(0, GatheringRules.XpForOre(CaveOre.None));
+            Assert.AreEqual(GatherTuning.CoalOreXp, GatheringRules.XpForOre(CaveOre.Coal));
+            Assert.AreEqual(GatherTuning.CopperOreXp, GatheringRules.XpForOre(CaveOre.Copper));
+            Assert.AreEqual(GatherTuning.IronOreXp, GatheringRules.XpForOre(CaveOre.Iron));
+            Assert.Greater(GatherTuning.IronOreXp, GatherTuning.CopperOreXp);
+            Assert.Greater(GatherTuning.CoalOreXp, 0);
+        }
+
+        [Test]
+        public void GatheringLevelFromExperienceProgressAndCap()
+        {
+            Assert.AreEqual(GatherTuning.MinLevel, GatheringRules.LevelFromExperience(-50));
+            Assert.AreEqual(GatherTuning.MinLevel, GatheringRules.LevelFromExperience(0));
+
+            for (int lv = GatherTuning.MinLevel; lv <= GatherTuning.MaxLevel; lv++)
+            {
+                int threshold = GatheringRules.ExperienceForLevel(lv);
+                Assert.AreEqual(lv, GatheringRules.LevelFromExperience(threshold), $"Threshold for level {lv}");
+                if (lv > GatherTuning.MinLevel)
+                    Assert.AreEqual(lv - 1, GatheringRules.LevelFromExperience(threshold - 1), $"Just below level {lv}");
+            }
+
+            Assert.AreEqual(GatherTuning.MaxLevel, GatheringRules.LevelFromExperience(GatheringRules.MaxExperience + 500000));
+
+            Assert.AreEqual((GatherTuning.MinLevel, 0, GatherTuning.XpFirstLevel), GatheringRules.ProgressFromExperience(0));
+            Assert.AreEqual((2, 5, GatherTuning.XpFirstLevel + GatherTuning.XpLevelStep),
+                GatheringRules.ProgressFromExperience(GatherTuning.XpFirstLevel + 5));
+            Assert.AreEqual((GatherTuning.MaxLevel, 0, 0), GatheringRules.ProgressFromExperience(GatheringRules.MaxExperience));
+            Assert.AreEqual((GatherTuning.MaxLevel, 0, 0), GatheringRules.ProgressFromExperience(GatheringRules.MaxExperience + 999));
+
+            // Gathering experience is independent of combat level and routes to PlayerAdventurer in adventurer mode.
+            var bossGuild = new Guild();
+            int gainedBoss = bossGuild.GainPlayerGatheringExperience(GatheringRules.ExperienceForLevel(5));
+            Assert.AreEqual(4, gainedBoss);
+            Assert.AreEqual(5, bossGuild.PlayerGatheringLevel);
+            Assert.AreEqual(StatTuning.MinLevel, bossGuild.PlayerStats.Level, "Combat level must stay unchanged");
+
+            var advGuild = new Guild();
+            var playerAdv = new Adventurer("Mina") { ViewerId = Guild.PlayerViewerId };
+            advGuild.Adventurers.Add(playerAdv);
+            int gainedAdv = advGuild.GainPlayerGatheringExperience(GatheringRules.MaxExperience + 1000);
+            Assert.AreEqual(GatherTuning.MaxLevel - GatherTuning.MinLevel, gainedAdv);
+            Assert.AreEqual(GatherTuning.MaxLevel, advGuild.PlayerGatheringLevel);
+            Assert.AreEqual(GatheringRules.MaxExperience, playerAdv.GatheringExperience);
+            Assert.AreEqual(0, advGuild.PlayerGatheringExperience);
+            Assert.AreEqual(1, playerAdv.Level, "Adventurer combat level must stay unchanged");
+        }
+
+        [Test]
+        public void GatheringExperienceSaveRoundTripAndOldSaveMigration()
+        {
+            var g = new Guild();
+            g.GainPlayerGatheringExperience(GatheringRules.ExperienceForLevel(12) + 7);
+            var a = new Adventurer("Bran");
+            a.GainGatheringExperience(GatheringRules.ExperienceForLevel(25) + 11);
+            g.Adventurers.Add(a);
+
+            string json = SaveFormat.Write(SaveFormat.Capture(g));
+            var restored = SaveFormat.Restore(SaveFormat.Read(json));
+
+            Assert.AreEqual(g.PlayerGatheringExperience, restored.PlayerGatheringExperience);
+            Assert.AreEqual(12, restored.PlayerGatheringLevel);
+            Assert.AreEqual(a.GatheringExperience, restored.Adventurers[0].GatheringExperience);
+            Assert.AreEqual(25, restored.Adventurers[0].GatheringLevel);
+
+            // Clamping on hand-edited out-of-range values.
+            var clampedData = SaveFormat.Capture(g);
+            clampedData.PlayerGatheringExperience = GatheringRules.MaxExperience + 9999;
+            clampedData.Adventurers[0].GatheringExperience = -40;
+            var clamped = SaveFormat.Restore(clampedData);
+            Assert.AreEqual(GatheringRules.MaxExperience, clamped.PlayerGatheringExperience);
+            Assert.AreEqual(GatherTuning.MaxLevel, clamped.PlayerGatheringLevel);
+            Assert.AreEqual(0, clamped.Adventurers[0].GatheringExperience);
+            Assert.AreEqual(GatherTuning.MinLevel, clamped.Adventurers[0].GatheringLevel);
+
+            // Pre-v49 save migrates missing gathering fields safely to 0 (level 1).
+            const string v48 = "{\"Version\":48,\"Adventurers\":[{\"Name\":\"Aldric\",\"Rank\":0,\"Level\":1}]}";
+            var oldData = SaveFormat.Read(v48);
+            Assert.AreEqual(SaveFormat.Version, oldData.Version);
+            var migrated = SaveFormat.Restore(oldData);
+            Assert.AreEqual(0, migrated.PlayerGatheringExperience);
+            Assert.AreEqual(GatherTuning.MinLevel, migrated.PlayerGatheringLevel);
+            Assert.AreEqual(0, migrated.Adventurers[0].GatheringExperience);
+            Assert.AreEqual(GatherTuning.MinLevel, migrated.Adventurers[0].GatheringLevel);
+        }
+
+        [Test]
+        public void SmeltStockTurnsOreIntoIngotsAndKeepsRemainder()
+        {
+            var g = new Guild();
+            g.Stock[Crafting.CopperOreId] = 13;
+            g.Stock[Crafting.IronOreId] = 4;
+            g.Stock[Guild.StoneId] = 10;
+
+            var copper = g.SmeltStock(Crafting.CopperOreId);
+            Assert.IsTrue(copper.Smelted);
+            Assert.AreEqual(Crafting.CopperOreId, copper.OreId);
+            Assert.AreEqual(Crafting.CopperIngotId, copper.IngotId);
+            Assert.AreEqual(10, copper.OreUsed);
+            Assert.AreEqual(2, copper.Ingots);
+            Assert.AreEqual(3, copper.OreLeft);
+            Assert.AreEqual(3, g.Stock[Crafting.CopperOreId]);
+            Assert.AreEqual(2, g.Stock[Crafting.CopperIngotId]);
+
+            // Exact multiple removes the ore key cleanly.
+            g.Stock[Crafting.CopperOreId] += 2;
+            var exact = g.SmeltStock(Crafting.CopperOreId);
+            Assert.IsTrue(exact.Smelted);
+            Assert.AreEqual(5, exact.OreUsed);
+            Assert.AreEqual(1, exact.Ingots);
+            Assert.AreEqual(0, exact.OreLeft);
+            Assert.IsFalse(g.Stock.ContainsKey(Crafting.CopperOreId));
+            Assert.AreEqual(3, g.Stock[Crafting.CopperIngotId]);
+
+            // Below threshold or non-smeltable leaves stock untouched.
+            var tooLittle = g.SmeltStock(Crafting.IronOreId);
+            Assert.IsFalse(tooLittle.Smelted);
+            Assert.AreEqual(0, tooLittle.Ingots);
+            Assert.AreEqual(4, g.Stock[Crafting.IronOreId]);
+            Assert.IsFalse(g.Stock.ContainsKey(Crafting.IronIngotId));
+
+            var stone = g.SmeltStock(Guild.StoneId);
+            Assert.IsFalse(stone.Smelted);
+            Assert.AreEqual(10, g.Stock[Guild.StoneId]);
+        }
+
+        [Test]
+        public void BossGearSmeltOreHandlesRemainderAndFullBackpackSafely()
+        {
+            var gear = new BossGear();
+            Assert.AreEqual(12, gear.AddResource(Crafting.IronOreId, 12, Rarity.Uncommon));
+
+            var iron = gear.SmeltOre(Crafting.IronOreId, Rarity.Uncommon);
+            Assert.IsTrue(iron.Smelted);
+            Assert.AreEqual(10, iron.OreUsed);
+            Assert.AreEqual(2, iron.Ingots);
+            Assert.AreEqual(2, iron.OreLeft);
+            Assert.AreEqual(2, gear.CountResource(Crafting.IronOreId));
+            Assert.AreEqual(2, gear.CountResource(Crafting.IronIngotId));
+
+            // Full backpack with remainder (6 ore -> 1 left + 1 ingot needs 2 cells): refuses without losing ore.
+            var fullGear = new BossGear();
+            for (int i = 0; i < BossGear.BackpackSize - 1; i++)
+                fullGear.Backpack[i] = GearItem.OfWeapon(WeaponGenerator.Generate(WeaponFamily.Dagger, 100 + i, null, Rarity.Common));
+            fullGear.Backpack[BossGear.BackpackSize - 1] = GearItem.OfResource(Crafting.CopperOreId, 6, Rarity.Common);
+
+            Assert.AreEqual(0, fullGear.MaxSmeltableIngots(Crafting.CopperOreId));
+            var blocked = fullGear.SmeltOre(Crafting.CopperOreId, Rarity.Common);
+            Assert.IsFalse(blocked.Smelted);
+            Assert.AreEqual(6, fullGear.CountResource(Crafting.CopperOreId));
+            Assert.AreEqual(0, fullGear.CountResource(Crafting.CopperIngotId));
+
+            // Full backpack with exact multiple (5 ore): draining frees the cell for the ingot.
+            fullGear.Backpack[BossGear.BackpackSize - 1] = GearItem.OfResource(Crafting.CopperOreId, 5, Rarity.Common);
+            Assert.AreEqual(1, fullGear.MaxSmeltableIngots(Crafting.CopperOreId));
+            var ok = fullGear.SmeltOre(Crafting.CopperOreId, Rarity.Common);
+            Assert.IsTrue(ok.Smelted);
+            Assert.AreEqual(5, ok.OreUsed);
+            Assert.AreEqual(1, ok.Ingots);
+            Assert.AreEqual(0, fullGear.CountResource(Crafting.CopperOreId));
+            Assert.AreEqual(1, fullGear.CountResource(Crafting.CopperIngotId));
+        }
     }
 }

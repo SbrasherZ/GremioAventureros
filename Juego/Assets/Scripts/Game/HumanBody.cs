@@ -199,6 +199,8 @@ public sealed partial class HumanBody : MonoBehaviour
     static readonly int StockingLace2MapId = Shader.PropertyToID("_StockingLace2Map");
     static readonly int StockingKnitNormalId = Shader.PropertyToID("_StockingKnitNormal");
     static readonly int StockingJerseyNormalId = Shader.PropertyToID("_StockingJerseyNormal");
+    static readonly int UnderLaceMapId = Shader.PropertyToID("_UnderLaceMap");
+    static readonly int UnderSatinNormalId = Shader.PropertyToID("_UnderSatinNormal");
     static readonly int StockingWaistId = Shader.PropertyToID("_StockingWaist");
     static readonly StockingSideIds[] StockingSideProps = { new StockingSideIds(""), new StockingSideIds("R") }; // left leg, right leg
 
@@ -235,6 +237,8 @@ public sealed partial class HumanBody : MonoBehaviour
     const string StockingLace2MapPath = "Personajes/medias/medias_encaje_ondas";
     const string StockingKnitNormalPath = "Personajes/medias/medias_punto_normal";
     const string StockingJerseyNormalPath = "Personajes/medias/medias_acanalado_normal";
+    const string UnderLaceMapPath = "Personajes/ropa_interior/encaje_floral";
+    const string UnderSatinNormalPath = "Personajes/ropa_interior/raso_normal";
 
     public const float StockingSheerBase = 0.75f; // default knit opacity at rest (0..1)
     public const float StockingStretch = 0.55f; // share of opacity lost at full joint stretch (0..1)
@@ -349,6 +353,8 @@ public sealed partial class HumanBody : MonoBehaviour
     static Texture2D sharedStockingLace2Map;
     static Texture2D sharedStockingKnitNormal;
     static Texture2D sharedStockingJerseyNormal;
+    static Texture2D sharedUnderLaceMap;
+    static Texture2D sharedUnderSatinNormal;
 
     enum TintSlot { None, Skin, Hair, Eyes, Brow, Eyeline }
 
@@ -450,6 +456,7 @@ public sealed partial class HumanBody : MonoBehaviour
         legAngles = LegAngles.Create(this);
         AttachJiggle();
         SetupMaterials();
+        SetUnderwear(null);
         neutralFootHeight = GetLowestFootWorldY() - transform.position.y;
         ValidateCreatorBlendShapes();
     }
@@ -802,7 +809,8 @@ public sealed partial class HumanBody : MonoBehaviour
             mat.SetFloat(NecklineId, o.Neckline);
         }
         shirtPainted = o.Shirt.a > 0f;
-        nippleShow = shirtPainted ? Mathf.Clamp01(o.Nipple) : NippleUnderBikini;
+        paintedNipple = Mathf.Clamp01(o.Nipple);
+        nippleShow = garmentNipple is float g ? Mathf.Clamp01(g) : shirtPainted ? paintedNipple : NippleUnderBikini;
         ApplyNipple();
         ShowBinding();
     }
@@ -898,6 +906,8 @@ public sealed partial class HumanBody : MonoBehaviour
             if (sharedStockingLace2Map != null) mat.SetTexture(StockingLace2MapId, sharedStockingLace2Map);
             if (sharedStockingKnitNormal != null) mat.SetTexture(StockingKnitNormalId, sharedStockingKnitNormal);
             if (sharedStockingJerseyNormal != null) mat.SetTexture(StockingJerseyNormalId, sharedStockingJerseyNormal);
+            if (sharedUnderLaceMap != null) mat.SetTexture(UnderLaceMapId, sharedUnderLaceMap);
+            if (sharedUnderSatinNormal != null) mat.SetTexture(UnderSatinNormalId, sharedUnderSatinNormal);
         }
 
         if (tights)
@@ -976,6 +986,8 @@ public sealed partial class HumanBody : MonoBehaviour
         if (sharedStockingLace2Map == null) sharedStockingLace2Map = Resources.Load<Texture2D>(StockingLace2MapPath);
         if (sharedStockingKnitNormal == null) sharedStockingKnitNormal = Resources.Load<Texture2D>(StockingKnitNormalPath);
         if (sharedStockingJerseyNormal == null) sharedStockingJerseyNormal = Resources.Load<Texture2D>(StockingJerseyNormalPath);
+        if (sharedUnderLaceMap == null) sharedUnderLaceMap = Resources.Load<Texture2D>(UnderLaceMapPath);
+        if (sharedUnderSatinNormal == null) sharedUnderSatinNormal = Resources.Load<Texture2D>(UnderSatinNormalPath);
     }
 
     void DestroyStockingRing()
@@ -2617,6 +2629,17 @@ public sealed partial class HumanBody : MonoBehaviour
     int bustPair = -1;
     float bustPairShare;
     float nippleShow = NippleUnderBikini;
+
+    // A 3D garment over the bust (the uniform top) carries the same Pezon keys: how much it lets show (GarmentStyles.Nipple),
+    // kept over any later SetOutfit; null gives it back to the painted shirt. Set before the garment copies the body's keys.
+    float? garmentNipple;
+    public void SetNippleShow(float? show)
+    {
+        garmentNipple = show;
+        nippleShow = show is float f ? Mathf.Clamp01(f) : shirtPainted ? paintedNipple : NippleUnderBikini;
+        ApplyNipple();
+    }
+    float paintedNipple;
 
     static string NippleKey(string chainKey) => chainKey == null ? "Pezon" : "Pezon" + chainKey.Substring("Bust".Length);
 

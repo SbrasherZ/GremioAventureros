@@ -10,25 +10,47 @@ public static class GarmentStyles
         ("Jubón azul del gremio", new Color(0.2f, 0.3f, 0.55f)),
         ("Camisa roja", new Color(0.62f, 0.16f, 0.16f)),
         ("Jubón verde", new Color(0.18f, 0.42f, 0.24f)),
+        ("Parte de arriba del uniforme", new Color(0.09f, 0.11f, 0.24f)), // UniformTop: a 3D piece, not paint
     };
 
     // How much each chest garment lets the nipple show (author, 2026-11-24: shirts with and without a bra, by
     // intensity): fine linen with no bra marks most, a padded doublet not at all. Same order as ChestStyles.
     // A secret stat (author, 2026-11-25): never shown on screen.
-    static readonly float[] ChestNipple = { 0.8f, 0f, 0.6f, 0f };
+    static readonly float[] ChestNipple = { 0.8f, 0f, 0.6f, 0f, 0.3f }; // the uniform top: uniforme_f.py PEZON
 
     static readonly (string Name, Color Color)[] LegsStyles =
     {
         ("Pantalón pardo", new Color(0.32f, 0.23f, 0.15f)),
         ("Pantalón negro", new Color(0.14f, 0.14f, 0.16f)),
         ("Pantalón gris", new Color(0.42f, 0.43f, 0.46f)),
+        ("Falda tableada del uniforme", new Color(0.09f, 0.11f, 0.24f)), // UniformSkirt
+        ("Pantalón del uniforme", new Color(0.16f, 0.16f, 0.18f)), // UniformTrousers
     };
 
     static readonly (string Name, Color Color)[] FeetStyles =
     {
         ("Botas de cuero", new Color(0.30f, 0.18f, 0.10f)),
         ("Botas negras", new Color(0.12f, 0.12f, 0.14f)),
+        ("Mocasines del uniforme", new Color(0.12f, 0.08f, 0.06f)), // UniformShoes
     };
+
+    // The school uniform (author, 2026-11-25): the reincarnated's starting clothes, 3D pieces (HeavyArmour civil pieces)
+    // instead of paint. Style numbers in the lists above; saved by number, so the lists only grow at the end.
+    public const int UniformTop = 4, UniformSkirt = 3, UniformTrousers = 4, UniformShoes = 2;
+
+    // The 3D piece (Resources/Armaduras/<piece>_f|_m) a civil garment wears, or null when it is painted on the skin.
+    // shortcut: each sex has one uniform lower piece, so the skirt on a man shows his trousers (and back); a male skirt
+    // or female trousers would add their own rows here.
+    public static string Piece(GearSlot slot, int style, bool female) => slot switch
+    {
+        GearSlot.Chest when style == UniformTop => "uniforme_arriba",
+        GearSlot.Legs when style == UniformSkirt || style == UniformTrousers => female ? "uniforme_falda" : "uniforme_pantalon",
+        GearSlot.Feet when style == UniformShoes => "uniforme_zapatos",
+        _ => null,
+    };
+
+    // The uniform top tucked into the skirt or trousers (a look option of the same item, author 2026-11-25).
+    public const string TuckedSuffix = "_dentro";
 
     static readonly (string Name, Color Color)[] HandsStyles =
     {
@@ -46,9 +68,12 @@ public static class GarmentStyles
     // The stockings types are the StockingCatalog's, in its order (a pair saves its catalog index).
     static readonly (string Name, Color Color)[] StockingStyles = System.Array.ConvertAll(StockingCatalog.All, e => (e.Name, e.Look.Color));
 
+    static readonly (string Name, Color Color)[] GloveStyles = System.Array.ConvertAll(GloveCatalog.All, e => (e.Name, e.Look.Color));
+
     static (string Name, Color Color)[] StylesFor(GearSlot slot) => slot switch
     {
         GearSlot.Stockings => StockingStyles,
+        GearSlot.Gloves => GloveStyles,
         GearSlot.Head => HeadStyles,
         GearSlot.Chest => ChestStyles,
         GearSlot.Hands => HandsStyles,

@@ -17,6 +17,11 @@ public static class StockingCatalog
     public const float ThighHighWelt = 0.07f; // reinforced top below the band of sheer thigh-highs (m)
     public const float BandageTop = 0.45f; // bandages wrap up to just under the knee (m)
     public const float RunesSheer = 0.9f; // rune stockings: dense knit so the glyphs read
+    // Men's socks and hose (the male bind pose is taller: these heights are measured on the male leg)
+    public const float AnkleSockTop = 0.13f; // ankle sock, just over the ankle bone (m)
+    public const float CrewSockTop = 0.27f; // crew sock, mid calf (m)
+    public const float MaleKneeTop = 0.48f; // wool hose tied just under the male knee (m)
+    public const float MaleHoseTop = 0.80f; // separate hose up to the top of the male thigh, pointed to the belt (m)
 
     static readonly Color Nude = new Color(0.80f, 0.62f, 0.50f, 1f);
     static readonly Color Black = new Color(0.075f, 0.075f, 0.085f, 1f);
@@ -31,6 +36,9 @@ public static class StockingCatalog
     static readonly Color DarkGrey = new Color(0.22f, 0.21f, 0.25f, 1f);
     static readonly Color Bone = new Color(0.90f, 0.87f, 0.80f, 1f);
     static readonly Color NightPurple = new Color(0.12f, 0.06f, 0.16f, 1f);
+    static readonly Color Flax = new Color(0.80f, 0.74f, 0.60f, 1f); // undyed linen
+    static readonly Color WoolBrown = new Color(0.36f, 0.25f, 0.17f, 1f);
+    static readonly Color Moss = new Color(0.27f, 0.33f, 0.20f, 1f);
 
     // Saves store a type by its index here: only append, never reorder or remove.
     public static readonly (string Name, StockingLook Look)[] All =
@@ -68,5 +76,12 @@ public static class StockingCatalog
         ("Medias con cascabel", new StockingLook { Color = Black, Top = ThighHighTop, Sheer = Opaque, Band = StockingBand.Wide, BowColor = Crimson, Bell = true }),
         ("Medias de lana", new StockingLook { Color = DarkGrey, Top = ThighHighTop, Sheer = Opaque, Band = StockingBand.Ribbed }), // was the armoured stocking, now leg armour (HumanBody.SetLegPlates)
         ("Medias con correa de muslo", new StockingLook { Color = Black, Top = ThighHighTop, Sheer = SheerMedium, Strap = StockingStrap.Leather }),
+        // Men's socks and medieval hose (2026-11-25): opaque wool or linen, plainer than the women's
+        ("Calcetines tobilleros", new StockingLook { Color = White, Top = AnkleSockTop, Sheer = Opaque, Band = StockingBand.Ribbed }),
+        ("Calcetines de caña", new StockingLook { Color = DarkGrey, Top = CrewSockTop, Sheer = Opaque, Band = StockingBand.Ribbed }),
+        ("Medias de lana con liga", new StockingLook { Color = Moss, Top = MaleKneeTop, Sheer = Opaque, Band = StockingBand.Wide, BandColor = Crimson, BowColor = Crimson }), // the bow reads as the tied garter
+        ("Calzas de lino", new StockingLook { Color = Flax, Sheer = Opaque, Tights = true, Welt = TightsPanty }),
+        ("Calzas sueltas al cinto", new StockingLook { Color = WoolBrown, Top = MaleHoseTop, Sheer = Opaque, Garters = true }), // garter straps = the points tied to the belt
+        ("Polainas de vendas", new StockingLook { Color = WoolBrown, Top = MaleKneeTop, Sheer = Opaque, Pattern = StockingPattern.Bandage }), // winingas, wrapped from the ankle to the knee
     };
 }

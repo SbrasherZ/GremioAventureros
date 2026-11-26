@@ -85,7 +85,7 @@ public partial class GuildBootstrap
             return true;
         }
 
-        if (!building && !NearGate() && !(AtCounter && HasCounterRequest) && !AtBossChair
+        if (BossRole && !building && !NearGate() && !(AtCounter && HasCounterRequest) && !AtBossChair
             && !AtStorage && !AtShopCounter
             && openShop == null && !showStorageMenu && !showBossMenu
             && !showPlotNote && !showPartyNote

@@ -13,7 +13,7 @@ sealed class ArmourImport : AssetPostprocessor
     const string TexturasRoot = "Assets/Resources/Armaduras/texturas/";
     const string LitShaderName = "Universal Render Pipeline/Lit";
 
-    const uint ImporterVersion = 8; // bump when the settings below change so armour assets reimport
+    const uint ImporterVersion = 9; // bump when the settings below change so armour assets reimport
     const float FullMetallic = 1f; // multiplier over _MetallicGlossMap RGB (metallic channel)
     const float FullSmoothness = 1f; // multiplier over _MetallicGlossMap A (smoothness channel)
     const float MetallicAlphaChannel = 0f; // URP Lit smoothness source: 0 = Metallic Alpha, 1 = Albedo Alpha
@@ -55,6 +55,17 @@ sealed class ArmourImport : AssetPostprocessor
         new MaterialSpec("decor_raso",       3f, 0.8f, twoSided: true),
         new MaterialSpec("decor_borde_terciopelo", 3f, 1.2f, twoSided: true),
         new MaterialSpec("decor_terciopelo",       3f, 1.2f, twoSided: true),
+        // wool twill (FABRICS["sarga"]): roughness-only denim scan, the tint comes from the skirt's colour
+        new MaterialSpec("decor_borde_sarga", 2.5f, 1.4f, twoSided: true),
+        new MaterialSpec("decor_sarga",       2.5f, 1.4f, twoSided: true),
+        // school uniform (uniforme_f.py, uniforme_pantalon_m.py, uniforme_zapatos_f.py): colour baked into each base map
+        new MaterialSpec("uniforme_chaleco_rib",   40f, 1.0f),
+        new MaterialSpec("uniforme_chaleco",        6f, 1.2f),
+        new MaterialSpec("uniforme_camisa",         5f, 1.0f),
+        new MaterialSpec("uniforme_mono",           3f, 0.8f),
+        new MaterialSpec("uniforme_pantalon",     2.5f, 1.0f),
+        new MaterialSpec("uniforme_zapatos_suela",  4f, 1.0f),
+        new MaterialSpec("uniforme_zapatos",        4f, 1.0f),
         // bust binding (femenina_venda.py): white linen with its own baked base, never tinted
         new MaterialSpec("decor_borde_venda", 4f, 0.6f, twoSided: true),
         new MaterialSpec("decor_borde", 4f, 0.6f, twoSided: true),

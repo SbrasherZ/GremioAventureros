@@ -79,13 +79,13 @@ public partial class GuildBootstrap
     void OnChat(string userId, string userName, string text)
     {
         var command = ChatCommands.Parse(text, out string argument);
-        if (command == ChatCommand.None || string.IsNullOrEmpty(userId)) return; // ordinary chat and unknown commands: silence
+        if (command == ChatCommand.None || string.IsNullOrEmpty(userId) || Guild.IsPlayerViewerId(userId)) return; // ordinary chat, unknown commands and the player's reserved id: silence
         if (lastCommand.TryGetValue(userId, out float last) && Time.time - last < CommandCooldown) return;
         lastCommand[userId] = Time.time;
 
         string name = ChatCommands.SanitizeName(userName);
         if (name == "") name = "Anónimo";
-        var npc = System.Array.Find(FindObjectsByType<AdventurerNpc>(), n => n.Data.ViewerId == userId);
+        var npc = System.Array.Find(FindObjectsByType<AdventurerNpc>(), n => n && !n.PlayerAvatar && n.Data.ViewerId == userId);
         if (command == ChatCommand.Summon) Summon(userId, name, argument, npc);
         else if (npc == null)
             Reply(name, pendingSummons.Exists(p => p.userId == userId) ? "sigues en la cola de invocación" : "primero invoca a tu aventurero con !invocar [clase]");
@@ -147,7 +147,8 @@ public partial class GuildBootstrap
         pendingSummons.Add((userId, name, type ?? DuelRules.SkilledClasses[rng.Next(DuelRules.SkilledClasses.Length)], note));
         SummonPending();
         int place = pendingSummons.FindIndex(p => p.userId == userId);
-        if (place >= 0) Reply(name, $"el gremio está lleno: estás en la cola (puesto {place + 1}) y entrarás cuando un aventurero quede libre");
+        if (place >= 0) Reply(name, ArrivalsOnHold ? $"el gremio todavía no abre: estás en la cola (puesto {place + 1})"
+            : $"el gremio está lleno: estás en la cola (puesto {place + 1}) y entrarás cuando un aventurero quede libre");
     }
 
     bool FullOfViewers => guild.Adventurers.Count >= guild.Capacity && guild.Adventurers.TrueForAll(a => a.ViewerId != null);
@@ -155,7 +156,7 @@ public partial class GuildBootstrap
     // In order: into a free place, or one of the guild's own NPCs retires to make room. Never above the capacity.
     void SummonPending()
     {
-        while (pendingSummons.Count > 0)
+        while (pendingSummons.Count > 0 && !ArrivalsOnHold)
         {
             var (userId, name, type, note) = pendingSummons[0];
             if (guild.Adventurers.Count >= guild.Capacity)
@@ -169,11 +170,12 @@ public partial class GuildBootstrap
             // Traits from the user id: the same viewer always gets the same personality.
             var gender = rng.Next(2) == 0 ? Gender.Male : Gender.Female;
             var adventurer = new Adventurer(name) { Gender = gender, Class = type, ViewerId = userId, Traits = guild.RollTraits(SaveFormat.StableHash(userId)) };
-            Guild.GiveStarterKit(adventurer, rng);
+            Arrive(adventurer);
             guild.Adventurers.Add(adventurer);
             Say(Spawn(adventurer, onCircle: true), "arrival");
             Log($"{name} fue invocado desde el chat{TraitList(adventurer, " ({0})")}", actor: adventurer);
-            Reply(name, $"llegaste al gremio: {DisplayText.Of(type)} de rango F, nivel 1{TraitList(adventurer, " ({0})")}. Usa !mision o !grupo{note}");
+            string next = adventurer.ClassPending ? "Vas al Cristal de vocación a verificar tu clase; después usa" : "Usa";
+            Reply(name, $"llegaste al gremio: {DisplayText.Of(type)} de rango F, nivel 1{TraitList(adventurer, " ({0})")}. {next} !mision o !grupo{note}");
             Save();
         }
     }
@@ -208,7 +210,7 @@ public partial class GuildBootstrap
     }
 
     string Status(AdventurerNpc n) =>
-        $"ya tienes a {n.Data.Name}: {DisplayText.Of(n.Data.Class)} de rango {n.Data.Rank}, nivel {n.Data.Level}{(n.Data.IsHero ? ", Héroe" : "")}"
+        $"ya tienes a {n.Data.Name}: {DisplayText.ClassOf(n.Data)} de rango {n.Data.Rank}, nivel {n.Data.Level}{(n.Data.IsHero ? ", Héroe" : "")}"
         + $"{TraitList(n.Data, " ({0})")}; {Doing(n)}; tiene {Currency.Format(n.Data.Copper)}; {HomeStatus(n.Data)}";
 
     static string Doing(AdventurerNpc n) => n.Current switch
@@ -242,7 +244,7 @@ public partial class GuildBootstrap
 
     void TellViewer(Adventurer a, string text)
     {
-        if (a.ViewerId != null) Reply(a.Name, text);
+        if (Guild.IsChatViewer(a)) Reply(a.Name, text);
     }
 
     void Reply(string name, string text) => ChatSource.Reply($"@{name} {text}");

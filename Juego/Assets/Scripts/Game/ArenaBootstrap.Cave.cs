@@ -55,8 +55,9 @@ public sealed partial class ArenaBootstrap
     public IReadOnlyList<GameObject> CaveFeatureVisualsForTest => caveFeatureVisuals;
     public GameObject CaveRootForTest => caveRoot;
     public IReadOnlyList<GameObject> CaveRockPropsForTest => caveRockPropRoots;
-    // No player gathering level exists yet; defaults to GatherTuning.MinLevel (1).
-    public int PlayerGatheringLevel => GatherTuning.MinLevel;
+    // Real gathering level and experience: handed over from the guild plus what was earned mining in this outing.
+    public int PlayerGatheringExperience => BossGatheringExperience + sessionGatheringExperience;
+    public int PlayerGatheringLevel => GatheringRules.LevelFromExperience(PlayerGatheringExperience);
     public bool IsMining => miningVeinCell != null;
     public float MineProgress => miningVeinCell != null && mineDuration > 0f ? Mathf.Clamp01(mineHoldTime / mineDuration) : 0f;
     public float MineRemainingSeconds => miningVeinCell != null ? Mathf.Max(0f, mineDuration - mineHoldTime) : 0f;
@@ -84,6 +85,7 @@ public sealed partial class ArenaBootstrap
     float mineHoldTime, mineDuration, nextPickSoundAt;
     bool mineNeedsRelease;
     int mineSwingsCompleted;
+    int sessionGatheringExperience;
     Material[] caveFloorMats;
     Material caveWaterMat, caveWallMat, caveCeilMat;
 
@@ -151,6 +153,7 @@ public sealed partial class ArenaBootstrap
         nextPickSoundAt = 0f;
         mineNeedsRelease = false;
         mineSwingsCompleted = 0;
+        sessionGatheringExperience = 0;
         caveProps.Clear();
         caveVeinCells.Clear();
         caveFeatureVisuals.Clear();
@@ -1638,11 +1641,27 @@ public sealed partial class ArenaBootstrap
         ReplaceVeinWithRubble(entry);
         if (Fx) Fx.Pick(entry.WallSpot);
 
+        int levelBefore = PlayerGatheringLevel;
+        int gatherXp = GatheringRules.XpForOre(entry.Vein.Ore);
+        if (gatherXp > 0)
+        {
+            sessionGatheringExperience += gatherXp;
+            if (ActiveOuting != null) PendingBossGatheringExperience += gatherXp;
+        }
+        int levelAfter = PlayerGatheringLevel;
+
         string summary = FormatMineDropNote(drop);
         if (!string.IsNullOrEmpty(summary))
         {
             Floating(entry.WallSpot + Vector3.up * 0.35f, summary, CaveTuningGame.MineDropFloaterColor);
             Note($"Minado: {summary}");
+        }
+        if (levelAfter > levelBefore)
+        {
+            string levelUpLine = $"Recolección nivel {levelAfter}";
+            Note(levelUpLine);
+            Floating(entry.WallSpot + Vector3.up * 0.7f, levelUpLine, UiTheme.AccentColor);
+            Banner(levelUpLine, 2.5f);
         }
         CancelCaveMining(requireRelease: true);
     }

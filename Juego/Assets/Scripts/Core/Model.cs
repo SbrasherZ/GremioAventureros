@@ -32,9 +32,11 @@ namespace AdventurersGuild.Core
         public string Name;
         public Gender Gender;
         public AdventurerClass Class;
+        public bool ClassPending; // reincarnated and not yet verified at the vocation crystal (Guild.VerifyClass)
         public Rank Rank;      // rises only through the ascension mission
         public int Level;      // rises with experience, within the levels of the current rank
         public int Experience; // toward the next level
+        public int GatheringExperience; // total gathering experience (separate from combat level; GatherTuning.MinLevel..MaxLevel)
         public int AscensionCooldown; // missions left to finish before trying the ascension again
         public int Grudges;    // ignored at the counter: leaves the guild at Guild.GrudgesToLeave
         public int BossRelation; // relationship with the Boss (-100..100; positive = likes the Boss)
@@ -99,6 +101,19 @@ namespace AdventurersGuild.Core
                 Level++;
             }
             if (Level >= MaxLevel(Rank)) Experience = 0;
+        }
+
+        public int GatheringLevel => GatheringRules.LevelFromExperience(GatheringExperience);
+
+        // Adds gathering experience up to GatheringRules.MaxExperience. Returns levels gained.
+        public int GainGatheringExperience(int amount)
+        {
+            if (amount <= 0) return 0;
+            int before = GatheringLevel;
+            long next = (long)GatheringExperience + amount;
+            int maxXp = GatheringRules.MaxExperience;
+            GatheringExperience = next >= maxXp ? maxXp : (int)next;
+            return GatheringLevel - before;
         }
 
         internal void Ascend()

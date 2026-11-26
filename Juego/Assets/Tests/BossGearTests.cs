@@ -286,10 +286,14 @@ namespace AdventurersGuild.Core.Tests
             gear.Backpack[17] = GearItem.OfGarment(GearSlot.Legs, style: 3, seed: 602);
             gear.Backpack[BossGear.BackpackSize - 1] = GearItem.OfWeapon(WeaponGenerator.Generate(WeaponFamily.Wand, 55, null, Rarity.Common));
 
-            Assert.AreEqual(46, SaveFormat.Version); // 46: mail armour between leather and plate
+            gear.TopTuckedIn = true;
+            Assert.AreEqual(50, SaveFormat.Version); // 50: class verification
             var json = SaveFormat.Write(SaveFormat.Capture(g));
             var restored = SaveFormat.Restore(SaveFormat.Read(json));
             var loaded = restored.PlayerGear;
+            Assert.IsTrue(loaded.TopTuckedIn);
+            // A version 46 save has no TopTuckedIn: the top is worn over.
+            Assert.IsFalse(SaveFormat.Restore(SaveFormat.Read(json.Replace("\"TopTuckedIn\":true", "\"TopTuckedIn_old\":true"))).PlayerGear.TopTuckedIn);
 
             AssertSameItem(gear.MainHand, loaded.MainHand);
             AssertSameItem(gear.OffHand, loaded.OffHand);
