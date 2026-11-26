@@ -125,8 +125,9 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         ProceduralMesh.PruneDead();
         CombatFx.PruneDead();
         if (Camera.main) Destroy(Camera.main.gameObject);
-        bool caveOuting = Outing.Current != null && OutingUsesCave;
-        if (!caveOuting) BuildYard();
+        bool forestOuting = IsForestOuting(Outing.Current);
+        bool caveOuting = Outing.Current != null && OutingUsesCave && !forestOuting;
+        if (!caveOuting && !forestOuting) BuildYard();
         Fx = CombatFx.Create(transform);
         Player = ArenaPlayer.Create(this, PlayerStart, 0);
         Player.Moved += m => { for (int i = 0; i < Enemies.Count; i++) if (Enemies[i]) Enemies[i].See(m); };
@@ -163,7 +164,11 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         {
             if (outingState == OutingState.RoomActive)
             {
-                if (Cave != null && OutingUsesCave)
+                if (InForestOuting)
+                {
+                    UpdateForestOuting();
+                }
+                else if (Cave != null && OutingUsesCave)
                 {
                     UpdateCaveOuting();
                 }
@@ -209,7 +214,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             {
                 EnterOutingRoom(OutingRoomIndex + 1);
             }
-            else if ((outingState == OutingState.Won || outingState == OutingState.Lost) && Time.unscaledTime >= nextOutingStepAt)
+            else if (!InForestOuting && (outingState == OutingState.Won || outingState == OutingState.Lost) && Time.unscaledTime >= nextOutingStepAt)
             {
                 FinishOutingAndReturn();
                 return;
@@ -253,6 +258,11 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             if (!k[LoadoutKeys[i]].wasPressedThisFrame) continue;
             if (alt) SelectLoadout(i, i == LoadoutIndex ? Variant + 1 : 0);
             else if (i < Player.Skills.Slots.Length && SkillsAvailable && Player.InputEnabled) Player.UseSkill(i);
+        }
+        if ((!inOuting || InForestOuting) && k.jKey.wasPressedThisFrame)
+        {
+            StartForestTestOuting(rng.Next(1, int.MaxValue));
+            return;
         }
         if (k.tabKey.wasPressedThisFrame) ShowNumbers = !ShowNumbers;
         if (k.cKey.wasPressedThisFrame) ToggleBuildPanel();
@@ -494,8 +504,16 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     {
         ActiveOuting = outing;
         narrative = LoadNarrative();
-        OutingPlan = outing.Plan ?? OutingRules.PlanFor(outing, narrative);
-        Debug.Log(OutingPlan.Describe());
+        bool forest = IsForestOuting(outing);
+        if (forest)
+        {
+            OutingPlan = null;
+        }
+        else
+        {
+            OutingPlan = outing.Plan ?? OutingRules.PlanFor(outing, narrative);
+            Debug.Log(OutingPlan.Describe());
+        }
         OutingHaul = new OutingHaul();
         sessionGatheringExperience = 0;
         OutingRoomIndex = 0;
@@ -504,10 +522,11 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         outingCompanions.Clear();
         var members = outing.Party ?? Array.Empty<Adventurer>();
         outingCompanionExperience = new int[members.Length];
-        if (!OutingUsesCave)
+        if (!forest && !OutingUsesCave)
         {
             Cave = null;
             ClearCaveVisualsAndState();
+            ClearForestVisualsAndState();
             EnsureOutingGate();
         }
 
@@ -529,7 +548,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             DismissParty();
         }
 
-        if (OutingUsesCave) BeginCaveOuting(outing);
+        if (forest) BeginForestOuting(outing);
+        else if (OutingUsesCave) BeginCaveOuting(outing);
         else EnterOutingRoom(0);
     }
 
@@ -825,6 +845,13 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
 
     void AbandonOuting()
     {
+        if (InForestOuting || ActiveOuting?.Errand != null)
+        {
+            if (outingState != OutingState.Won && outingState != OutingState.Lost)
+                outingState = OutingState.Abandoned;
+            FinishOutingAndReturn();
+            return;
+        }
         if (outingState == OutingState.Won || outingState == OutingState.Lost)
         {
             FinishOutingAndReturn();
@@ -839,6 +866,12 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
 
     void FinishOutingAndReturn()
     {
+        if (InForestOuting || ActiveOuting?.Errand != null)
+        {
+            Outing.PendingReturn = null;
+            if (!StayInArenaOnReturnForTest) ToGuild();
+            return;
+        }
         var haul = outingState == OutingState.Won ? OutingHaul : new OutingHaul();
         Outing.PendingReturn = new OutingReturn(
             ActiveOuting,
@@ -894,15 +927,15 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         int xp = e.Spec.XpFor(ActiveKingdom);
         WaveXp += xp;
         TotalXp += xp;
-        // Only a dungeon outing counts: the practice arena (K) is for testing (author, 2026-11-24).
-        if (BossStats != null && ActiveOuting != null) PendingBossExperience += xp; // shortcut: no x0.5 / x1.3 for a mission a rank below / above (enemigos.md 6.2)
-        if (ActiveOuting?.Party != null)
+        // Only a dungeon outing counts: the practice arena (K) and test forest errands do not settle in the guild.
+        if (BossStats != null && ActiveOuting != null && !InForestOuting) PendingBossExperience += xp; // shortcut: no x0.5 / x1.3 for a mission a rank below / above (enemigos.md 6.2)
+        if (ActiveOuting?.Party != null && !InForestOuting)
             for (int i = 0; i < ActiveOuting.Party.Length && i < outingCompanionExperience.Length; i++)
                 if (ActiveOuting.Party[i] != null && !outingFallen.Contains(ActiveOuting.Party[i]))
                     outingCompanionExperience[i] += xp;
         Floating(e, $"+{xp} exp", new Color(0.6f, 1f, 0.6f));
         Note($"{e.Name} derrotado: +{xp} de experiencia");
-        if (ActiveOuting != null)
+        if (ActiveOuting != null && !InForestOuting && OutingPlan != null)
         {
             var dropRng = new System.Random(unchecked(ActiveOuting.Seed * 7919 + Kills));
             if (DungeonLoot.Drop(e.Spec, OutingPlan, narrative, dropRng) is { } drop)
@@ -923,6 +956,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
                 child.ChamberId = e.ChamberId;
             }
         if (e.Spec.Species == Species.Slime && e.Spec.Element != Element.None) Puddle(e.transform.position, e.Spec.Element, e.Spec.Small ? 0.8f : 1.3f);
+        OnForestEnemyKilled(e);
         EnemyKilled?.Invoke(e);
     }
 
@@ -954,6 +988,11 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         if (ActiveOuting != null)
         {
             if (outingState is OutingState.Won or OutingState.Lost or OutingState.Abandoned) return;
+            if (InForestOuting)
+            {
+                FinishForestOuting(groupFell: true);
+                return;
+            }
             outingState = OutingState.Lost;
             nextOutingStepAt = Time.unscaledTime + OutingTuning.ReturnDelaySeconds;
             Banner("Derrota", OutingTuning.ReturnDelaySeconds);

@@ -172,7 +172,7 @@ public sealed class Projectile : MonoBehaviour
             }
         }
         if (age > life || to.y < 0 || !arena.Inside(to, -0.5f)
-            || (arena.Cave != null && !arena.Inside((from + to) * 0.5f, -0.5f))) Destroy(gameObject);
+            || (arena.Cave != null && !arena.HasClearSight(from, to))) Destroy(gameObject);
     }
 
     // A grimoire's spell bursts where it lands: everyone else within its area takes a share (a copy of the list: a kill may spawn more).

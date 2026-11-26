@@ -114,6 +114,7 @@ namespace AdventurersGuild.Core
         public Adventurer[] Party;
         public int Seed;
         public DungeonPlan Plan;
+        public Errand Errand;
         public float Rain;
         public bool Storm;
         public KingdomId Kingdom = KingdomId.None;

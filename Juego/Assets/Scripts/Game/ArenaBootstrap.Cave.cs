@@ -207,7 +207,7 @@ public sealed partial class ArenaBootstrap
 
     public void TogglePlayerTorch()
     {
-        if (Cave == null) return;
+        if (Cave == null || (InForestOuting && !ForestIsNight)) return;
         PlayerTorchLit = !PlayerTorchLit;
         if (playerTorchLight) playerTorchLight.enabled = PlayerTorchLit;
         Note(PlayerTorchLit ? "Antorcha encendida" : "Antorcha apagada");
@@ -224,16 +224,16 @@ public sealed partial class ArenaBootstrap
 
     public bool IsLitByTorchOrCampfire(Vector3 worldPos)
     {
-        if (Cave == null) return true;
+        if (Cave == null || (InForestOuting && !ForestIsNight)) return true;
         if (PlayerTorchLit && Player && FlatDistance(Player.transform.position, worldPos) <= CaveTuningGame.TorchRange
-            && HasClearLine(Player.transform.position, worldPos))
+            && HasClearSight(Player.transform.position, worldPos))
             return true;
         for (int i = 0; i < companionTorches.Count; i++)
         {
             var (ally, light, _) = companionTorches[i];
             if (ally && ally.Alive && light && light.enabled
                 && FlatDistance(ally.transform.position, worldPos) <= CaveTuningGame.CompanionTorchRange
-                && HasClearLine(ally.transform.position, worldPos))
+                && HasClearSight(ally.transform.position, worldPos))
                 return true;
         }
         for (int i = 0; i < caveProps.Count; i++)
@@ -241,7 +241,7 @@ public sealed partial class ArenaBootstrap
             var p = caveProps[i];
             if (p.CampfireLight && p.CampfireLight.enabled && p.CampfireLight.intensity > 0f
                 && FlatDistance(p.Position, worldPos) <= p.CampfireLight.range
-                && HasClearLine(p.Position, worldPos))
+                && HasClearSight(p.Position, worldPos))
                 return true;
         }
         return false;
@@ -249,7 +249,7 @@ public sealed partial class ArenaBootstrap
 
     public float SightLightFactorAt(Vector3 targetPos, bool carriesLitTorch)
     {
-        if (Cave == null || CaveFullyLitForTest) return 1f;
+        if (Cave == null || CaveFullyLitForTest || (InForestOuting && !ForestIsNight)) return 1f;
         if (carriesLitTorch || IsLitByTorchOrCampfire(targetPos)) return 1f;
         return SenseTuning.DarkSightFactor;
     }
@@ -1145,6 +1145,8 @@ public sealed partial class ArenaBootstrap
     static bool InsideCave(CaveMap cave, float wx, float wz, float margin)
     {
         var (cx, cz) = cave.WorldToCell(wx, wz);
+        // Projectiles query with negative margin and may fly over deep water or fences (SeeOver cells).
+        if (margin < 0f) return !cave.BlocksSight(cx, cz);
         if (!cave.Walkable(cx, cz)) return false;
         if (margin <= 0f) return true;
 
@@ -1233,6 +1235,9 @@ public sealed partial class ArenaBootstrap
     public bool HasClearLine(Vector3 from, Vector3 to) =>
         Cave == null || CaveNav.ClearLine(Cave, from.x, from.z, to.x, to.z);
 
+    public bool HasClearSight(Vector3 from, Vector3 to) =>
+        Cave == null || CaveNav.ClearSight(Cave, from.x, from.z, to.x, to.z);
+
     public float WaterFactorAt(Vector3 position)
     {
         if (Cave == null) return 1f;
@@ -1305,7 +1310,7 @@ public sealed partial class ArenaBootstrap
         {
             var other = Enemies[i];
             if (!other || other == caller || !other.Alive || other.Ally || !other.Dormant) continue;
-            bool clearLine = HasClearLine(caller.transform.position, other.transform.position);
+            bool clearLine = HasClearSight(caller.transform.position, other.transform.position);
             float maxRange = profile.CallRange * (clearLine ? 1f : SenseTuning.RockDampening);
             float dist = FlatDistance(caller.transform.position, other.transform.position);
             if (dist > maxRange) continue;
@@ -1549,6 +1554,7 @@ public sealed partial class ArenaBootstrap
 
     public void CancelCaveMining(bool requireRelease = false, string reason = null)
     {
+        CancelForestPickup(requireRelease);
         bool wasMining = miningVeinCell != null;
         miningVeinCell = null;
         mineHoldTime = 0f;

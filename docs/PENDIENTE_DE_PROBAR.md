@@ -181,3 +181,10 @@ EditMode completo: 856 en verde, 1 omitida (incluye recolección, fundición, ar
 - **Archivos**: `Core/Errands.cs`, `Core/Forest.cs`, `Resources/Encargos/*.json`, `herramientas/bosque/`.
 - **Qué revisar a ojo**: la imagen `docs/galeria/encargos_bosque.png` y los carteles con nombres de lugar.
 - **Números nuevos**: `ZoneReuseChance` 0,5, `MaxZones` 6, peso por defecto 10 (carpa dorada 2, paga ×2); los del bosque están en `ForestTuning` (mapa 100 × 100 m, campamento a 70 m o más caminando, 3 a 5 manchones de bosque profundo, entre 22 % y 65 % transitable).
+
+## Encargos, tanda 3: bosque caminable (compilada y probada; falta jugarlo a mano)
+
+- **Cómo probar**: desde el gremio K (arena) y **J**. Mantener E para juntar, E en la entrada para volver, J otro encargo, K salir.
+- **Qué revisar a ojo**: moverse entre árboles sin trabarse, combate entre troncos, flechas sobre agua y cercas, carteles y objetivos del HUD, noche con antorcha (el escudo se ve muy iluminado), panel de resultado.
+- **Sabido**: no se cobra ni se guarda; sin límite de tiempo; con el panel de resultado abierto el combate sigue.
+- **Números nuevos**: `ErrandRunTuning` (enemigos ×0,7 solo, ×0,85 de a dos, ×1 de a tres; bandidos nivel 3, pericia 25; 3 unidades por punto; E 2,5 s; vuelta a 4 m); `ForestGameTuning` (compañeros nivel 1; vuelta habilitada a los 10 s; sol 1,65 con sombra 0,7; niebla de día 55 a 155 m; troncos 0,36 y pinos 0,33 de radio; copa de pino desde 2,4 m; franja exterior de pinos 21 m cada 3 celdas; la vista inicial busca hasta 25 m libres).

@@ -1,0 +1,777 @@
+using System;
+using System.Collections.Generic;
+using AdventurersGuild.Core;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
+
+// Walkable forest errand outing in the Arena scene: reuses Cave navigation/clamping/dormancy/companions while
+// skipping dungeon-only plan, meshes, veins, secrets and props. Test entry via J or StartForestTestOuting(seed).
+public sealed partial class ArenaBootstrap
+{
+    const string ForestBiomeName = "forest";
+    const string PickupBarId = "player.pickup";
+    static readonly string[] PlaceTagPriority = { "farm", "river", "path", "stream", "clearing", "trees" };
+
+    static ErrandLibrary errandLibrary;
+    static readonly List<ErrandZone> sessionErrandZones = new List<ErrandZone>();
+
+    public ForestMap ForestMap { get; private set; }
+    public ErrandRun ForestRun { get; private set; }
+    public ErrandOutcome ForestOutcome { get; private set; }
+    public bool InForestOuting => ForestMap != null && IsForestOuting(ActiveOuting);
+    public bool ForestIsNight => ActiveOuting?.Errand?.Night ?? false;
+    public string ForestZonePlace { get; private set; }
+    public Vector3 ForestEntranceWorld => forestEntranceWorld;
+    public int ForestSpawnedEnemyCount { get; private set; }
+    public GameObject ForestRootForTest => forestRoot;
+    public bool IsTakingPickup => activePickupIndex >= 0;
+    public float PickupProgress => activePickupIndex >= 0 ? Mathf.Clamp01(pickupHoldTime / ErrandRunTuning.PickupHoldSeconds) : 0f;
+    public float PickupRemainingSeconds => activePickupIndex >= 0 ? Mathf.Max(0f, ErrandRunTuning.PickupHoldSeconds - pickupHoldTime) : 0f;
+
+    GameObject forestRoot;
+    GameObject[] forestPickupVisuals = Array.Empty<GameObject>();
+    readonly Dictionary<ArenaEnemy, ErrandSpot> forestEnemySpots = new Dictionary<ArenaEnemy, ErrandSpot>();
+    Vector3 forestEntranceWorld;
+    bool forestLeftEntrance;
+    int activePickupIndex = -1;
+    Vector3 pickupStartPos;
+    float pickupHoldTime;
+    bool pickupNeedsRelease;
+
+    static bool IsForestOuting(Outing o) =>
+        o?.Errand != null && string.Equals(o.Errand.Biome, ForestBiomeName, StringComparison.OrdinalIgnoreCase);
+
+    static ErrandLibrary GetErrandLibrary()
+    {
+        if (errandLibrary != null) return errandLibrary;
+        var assets = Resources.LoadAll<TextAsset>("Encargos");
+        if (assets == null || assets.Length == 0)
+            throw new InvalidOperationException("No errand JSON assets found under Resources/Encargos.");
+        Array.Sort(assets, (a, b) => string.Compare(a.name, b.name, StringComparison.Ordinal));
+        var jsons = new string[assets.Length];
+        for (int i = 0; i < assets.Length; i++) jsons[i] = assets[i].text;
+        return errandLibrary = ErrandLibrary.Parse(jsons);
+    }
+
+    public static void ResetForestTestZonesForTest() => sessionErrandZones.Clear();
+
+    public static Outing BuildForestTestOuting(int seed, List<ErrandZone> zones = null)
+    {
+        var lib = GetErrandLibrary();
+        var targetZones = zones ?? sessionErrandZones;
+        Errand errand = null;
+
+        for (int attempt = 0; attempt < ForestGameTuning.MaxRollAttempts; attempt++)
+        {
+            int rollSeed = unchecked(seed + attempt * ForestGameTuning.RollSeedStep);
+            var probeZones = CloneZones(targetZones);
+            var trial = lib.Roll(Rank.F, rollSeed, probeZones);
+            if (trial != null && string.Equals(trial.Biome, ForestBiomeName, StringComparison.OrdinalIgnoreCase))
+            {
+                errand = lib.Roll(Rank.F, rollSeed, targetZones);
+                break;
+            }
+        }
+
+        if (errand == null)
+        {
+            for (int i = 0; i < lib.Templates.Count; i++)
+            {
+                var tpl = lib.Templates[i];
+                if (!tpl.Allows(Rank.F)) continue;
+                var maps = lib.CompatibleMaps(tpl.Id);
+                for (int m = 0; m < maps.Count; m++)
+                {
+                    if (!string.Equals(maps[m].Biome, ForestBiomeName, StringComparison.OrdinalIgnoreCase)) continue;
+                    errand = lib.Generate(tpl.Id, Rank.F, seed, targetZones);
+                    break;
+                }
+                if (errand != null) break;
+            }
+        }
+        if (errand == null)
+            throw new InvalidOperationException("No rank F forest errand template available.");
+
+        var warrior = new Adventurer("Bram", Rank.F) { Class = AdventurerClass.Warrior, Level = ForestGameTuning.TestCompanionLevel };
+        var marksman = new Adventurer("Lira", Rank.F) { Class = AdventurerClass.Marksman, Level = ForestGameTuning.TestCompanionLevel };
+        var mission = new Mission(errand.Title, errand.Rank, false, errand.Reward, 1.0) { Night = errand.Night };
+        return new Outing(mission, new[] { warrior, marksman }, seed) { Errand = errand };
+    }
+
+    // Rolls a forest errand, builds a temporary party and mission, and reloads the Arena scene cleanly like the guild does.
+    public static void StartForestTestOuting(int seed)
+    {
+        var outing = BuildForestTestOuting(seed, sessionErrandZones);
+        Time.timeScale = 1f;
+        Outing.Current = outing;
+        Outing.PendingReturn = null;
+        string title = string.IsNullOrWhiteSpace(outing.Errand?.Title) ? "Encargo de bosque" : outing.Errand.Title;
+        SceneSwitch.Load(SceneName, Boot, title, "Preparando el bosque…");
+    }
+
+    static List<ErrandZone> CloneZones(List<ErrandZone> source)
+    {
+        var copy = new List<ErrandZone>(source.Count);
+        for (int i = 0; i < source.Count; i++)
+        {
+            var z = source[i];
+            if (z == null) continue;
+            copy.Add(new ErrandZone { Id = z.Id, Seed = z.Seed, Uses = z.Uses, Root = z.Root, MapId = z.MapId, Distance = z.Distance });
+        }
+        return copy;
+    }
+
+    void ClearForestVisualsAndState()
+    {
+        if (forestRoot) Destroy(forestRoot);
+        forestRoot = null;
+        forestPickupVisuals = Array.Empty<GameObject>();
+        forestEnemySpots.Clear();
+        ForestMap = null;
+        ForestRun = null;
+        ForestOutcome = null;
+        ForestZonePlace = null;
+        ForestSpawnedEnemyCount = 0;
+        forestEntranceWorld = Vector3.zero;
+        forestLeftEntrance = false;
+        activePickupIndex = -1;
+        pickupHoldTime = 0f;
+        pickupNeedsRelease = false;
+    }
+
+    void BeginForestOuting(Outing outing)
+    {
+        ClearCaveVisualsAndState();
+        ClearForestVisualsAndState();
+        ControlsHelpOpen = false;
+        OutingPlan = null;
+
+        var errand = outing.Errand;
+        var lib = GetErrandLibrary();
+        ErrandRunRules.ScaleToParty(errand, 1 + Party.Length);
+
+        var errandMap = lib.FindMap(errand.Zone?.MapId ?? errand.MapId);
+        int terrainSeed = errand.Zone != null ? errand.Zone.Seed : errand.Seed;
+        ForestMap = ForestGenerator.Generate(errandMap?.Provides, terrainSeed);
+        Cave = ForestMap.Nav;
+        ForestRun = new ErrandRun(errand, ForestMap, outing.Seed);
+        ForestZonePlace = ResolveZonePlaceName(lib, errandMap, errand.Zone);
+
+        forestRoot = ForestVisuals.Build(ForestMap, errand, ForestRun, out forestPickupVisuals);
+        SetupForestLighting(errand.Night);
+
+        var entrances = ForestMap.SpotsOf(ForestSpotKind.Entrance);
+        var entCell = entrances.Count > 0 ? (entrances[0].X, entrances[0].Z) : Cave.Entrance;
+        var (ex, ez) = Cave.CellToWorld(entCell.X, entCell.Z);
+        forestEntranceWorld = new Vector3(ex, 0f, ez);
+
+        float yaw = OpenestYaw(forestEntranceWorld);
+        var facing = Quaternion.Euler(0f, yaw, 0f);
+        Player.PlaceAt(Clamp(forestEntranceWorld, ArenaPlayer.Radius), yaw);
+        int livingCount = 0;
+        for (int i = 0; i < Party.Length; i++)
+            if (Party[i] && Party[i].Alive) livingCount++;
+        int livingIndex = 0;
+        for (int i = 0; i < Party.Length; i++)
+        {
+            var c = Party[i];
+            if (!c) continue;
+            if (c.Alive)
+            {
+                // Behind the player, so the first view of the forest is clear.
+                var spot = Clamp(CompanionSpot(forestEntranceWorld, facing * Vector3.right, facing * Vector3.back, livingIndex++, livingCount), 0.6f);
+                c.PlaceAt(spot, yaw);
+            }
+            else c.gameObject.SetActive(false);
+        }
+
+        if (errand.Night) SetupCaveTorches(outing.Seed);
+        SpawnForestEnemies(errand, outing.Seed);
+
+        OutingGateOpen = false;
+        outingState = OutingState.RoomActive;
+        Banner($"{errand.Title}\n— {errand.SignerName}", ForestGameTuning.StartBannerSeconds);
+        Note(errand.Body);
+    }
+
+    // Looks down the longest free line in the northern half circle; ties go to the smallest turn.
+    float OpenestYaw(Vector3 from)
+    {
+        float best = 0f;
+        int bestLength = -1;
+        for (int turn = 0; turn <= 90; turn += 15)
+            for (int side = 1; side >= -1; side -= 2)
+            {
+                var dir = Quaternion.Euler(0f, turn * side, 0f) * Vector3.forward;
+                int length = 0;
+                while (length < ForestGameTuning.EntranceLookMetres
+                       && CaveNav.ClearLine(Cave, from.x, from.z, from.x + dir.x * (length + 1), from.z + dir.z * (length + 1)))
+                    length++;
+                if (length > bestLength) { bestLength = length; best = turn * side; }
+            }
+        return best;
+    }
+
+    void SetupForestLighting(bool night)
+    {
+        Light dirLight = null;
+        foreach (var l in FindObjectsByType<Light>())
+            if (l.type == LightType.Directional) { dirLight = l; break; }
+        if (!dirLight)
+        {
+            dirLight = new GameObject(night ? "Luna" : "Sol").AddComponent<Light>();
+            dirLight.type = LightType.Directional;
+        }
+        dirLight.enabled = true;
+
+        if (night)
+        {
+            dirLight.transform.rotation = Quaternion.Euler(ForestGameTuning.NightMoonPitch, ForestGameTuning.NightMoonYaw, 0f);
+            dirLight.intensity = ForestGameTuning.NightMoonIntensity;
+            dirLight.color = ForestGameTuning.NightMoonColor;
+            dirLight.shadows = LightShadows.None;
+
+            RenderSettings.ambientMode = AmbientMode.Flat;
+            RenderSettings.ambientLight = ForestGameTuning.NightAmbientColor;
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogColor = ForestGameTuning.NightFogColor;
+            RenderSettings.fogDensity = ForestGameTuning.NightFogDensity;
+
+            if (Player && Player.View)
+            {
+                Player.View.clearFlags = CameraClearFlags.SolidColor;
+                Player.View.backgroundColor = ForestGameTuning.NightSkyColor;
+            }
+        }
+        else
+        {
+            dirLight.transform.rotation = Quaternion.Euler(ForestGameTuning.DaySunPitch, ForestGameTuning.DaySunYaw, 0f);
+            dirLight.intensity = ForestGameTuning.DaySunIntensity;
+            dirLight.color = ForestGameTuning.DaySunColor;
+            dirLight.shadows = LightShadows.Soft;
+            dirLight.shadowStrength = ForestGameTuning.DaySunShadowStrength;
+
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = ForestGameTuning.DayAmbientSky;
+            RenderSettings.ambientEquatorColor = ForestGameTuning.DayAmbientEquator;
+            RenderSettings.ambientGroundColor = ForestGameTuning.DayAmbientGround;
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogColor = ForestGameTuning.DayFogColor;
+            RenderSettings.fogStartDistance = ForestGameTuning.DayFogStart;
+            RenderSettings.fogEndDistance = ForestGameTuning.DayFogEnd;
+
+            if (Player && Player.View)
+            {
+                Player.View.clearFlags = CameraClearFlags.SolidColor;
+                Player.View.backgroundColor = ForestGameTuning.DaySkyColor;
+            }
+        }
+
+        yardSun = dirLight;
+        yardSunBaseIntensity = dirLight.intensity;
+        yardSunBaseColor = dirLight.color;
+    }
+
+    void SpawnForestEnemies(Errand errand, int seed)
+    {
+        var specs = ErrandEncounters.Specs(errand, seed);
+        ForestSpawnedEnemyCount = 0;
+        if (specs.Count == 0) return;
+
+        var patrolSpots = ForestMap.SpotsOf(ForestSpotKind.Patrol);
+        var campSpots = ForestMap.SpotsOf(ForestSpotKind.Camp);
+        var spotRng = new System.Random(unchecked(seed * 419 + 37));
+
+        var candidatesBySpot = new Dictionary<(int X, int Z), List<Vector3>>();
+        var usedBySpot = new Dictionary<(int X, int Z), List<Vector3>>();
+        var chamberBySpot = new Dictionary<(int X, int Z), int>();
+
+        List<Vector3> CandidatesFor(ForestSpot spot, out int chamberId)
+        {
+            var key = (spot.X, spot.Z);
+            if (candidatesBySpot.TryGetValue(key, out var cached))
+            {
+                chamberId = chamberBySpot[key];
+                return cached;
+            }
+            chamberId = ResolveChamberIdForSpot(spot);
+            chamberBySpot[key] = chamberId;
+
+            var openCells = new List<Vector3>();
+            var edgeCells = new List<Vector3>();
+            for (int z = 0; z < Cave.Height; z++)
+                for (int x = 0; x < Cave.Width; x++)
+                {
+                    if (!Cave.Walkable(x, z)) continue;
+                    if (chamberId >= 0 ? Cave.ChamberAt(x, z) != chamberId
+                        : (x - spot.X) * (x - spot.X) + (z - spot.Z) * (z - spot.Z) > ForestGameTuning.EnemyFallbackSearchRadius * ForestGameTuning.EnemyFallbackSearchRadius)
+                        continue;
+                    var (wx, wz) = Cave.CellToWorld(x, z);
+                    var p = new Vector3(wx, 0f, wz);
+                    bool interior = Cave.Walkable(x - 1, z) && Cave.Walkable(x + 1, z) && Cave.Walkable(x, z - 1) && Cave.Walkable(x, z + 1);
+                    if (interior) openCells.Add(p);
+                    else edgeCells.Add(p);
+                }
+
+            Shuffle(openCells, spotRng);
+            Shuffle(edgeCells, spotRng);
+            var list = new List<Vector3>(openCells.Count + edgeCells.Count);
+            list.AddRange(openCells);
+            list.AddRange(edgeCells);
+            candidatesBySpot[key] = list;
+            usedBySpot[key] = new List<Vector3>();
+            return list;
+        }
+
+        int patrolToggle = 0;
+        for (int i = 0; i < specs.Count; i++)
+        {
+            var (spec, errandSpot) = specs[i];
+            ForestSpot target = errandSpot == ErrandSpot.Patrol
+                ? (patrolSpots.Count > 0 ? patrolSpots[patrolToggle++ % patrolSpots.Count] : (campSpots.Count > 0 ? campSpots[0] : null))
+                : (campSpots.Count > 0 ? campSpots[0] : (patrolSpots.Count > 0 ? patrolSpots[0] : null));
+            if (target == null) continue;
+
+            var candidates = CandidatesFor(target, out int chamberId);
+            var used = usedBySpot[(target.X, target.Z)];
+            var (cx, cz) = Cave.CellToWorld(target.X, target.Z);
+            var fallback = Clamp(new Vector3(cx, 0f, cz), 0.6f);
+            var pos = PickForestEnemySpot(candidates, used) ?? fallback;
+            used.Add(pos);
+
+            float yaw = (float)(spotRng.NextDouble() * 360.0);
+            var enemy = Spawn(spec, pos, yaw: yaw);
+            enemy.SetDormant(chamberId);
+            forestEnemySpots[enemy] = errandSpot;
+            ForestSpawnedEnemyCount++;
+        }
+    }
+
+    int ResolveChamberIdForSpot(ForestSpot spot)
+    {
+        int cid = Cave.ChamberAt(spot.X, spot.Z);
+        if (cid >= 0) return cid;
+        int bestId = -1;
+        int bestSq = int.MaxValue;
+        for (int i = 0; i < Cave.Chambers.Count; i++)
+        {
+            var ch = Cave.Chambers[i];
+            int dx = ch.X - spot.X, dz = ch.Z - spot.Z;
+            int sq = dx * dx + dz * dz;
+            if (sq < bestSq) { bestSq = sq; bestId = ch.Id; }
+        }
+        return bestId;
+    }
+
+    static Vector3? PickForestEnemySpot(List<Vector3> candidates, List<Vector3> used) =>
+        PickCaveEnemySpot(candidates, used, CaveTuningGame.MinEnemySpawnSpread)
+        ?? PickCaveEnemySpot(candidates, used, ForestGameTuning.EnemySpawnSpreadFallbackMid)
+        ?? PickCaveEnemySpot(candidates, used, ForestGameTuning.EnemySpawnSpreadFallbackMin);
+
+    void UpdateForestOuting()
+    {
+        if (!InForestOuting || Cave == null) return;
+
+        if (ForestIsNight)
+        {
+            if (playerTorchLight)
+            {
+                playerTorchLight.enabled = PlayerTorchLit;
+                if (PlayerTorchLit)
+                    playerTorchLight.intensity = CaveTuningGame.TorchIntensity * TorchFlicker(playerTorchPhase);
+            }
+            for (int i = 0; i < companionTorches.Count; i++)
+            {
+                var (ally, light, phase) = companionTorches[i];
+                if (!light) continue;
+                bool on = ally && ally.Alive && ally.gameObject.activeSelf;
+                light.enabled = on;
+                if (on) light.intensity = CaveTuningGame.CompanionTorchIntensity * TorchFlicker(phase);
+            }
+        }
+
+        if (!Player || !Player.Alive) { CancelForestPickup(); return; }
+
+        float distToEntrance = FlatDistance(Player.transform.position, forestEntranceWorld);
+        if (distToEntrance > ErrandRunTuning.ReturnRadiusMetres)
+            forestLeftEntrance = true;
+
+        var k = Keyboard.current;
+        if (k == null || !Player.InputEnabled || outingState != OutingState.RoomActive)
+        {
+            CancelForestPickup();
+            if (k == null || !k.eKey.isPressed) pickupNeedsRelease = false;
+            return;
+        }
+
+        if (!k.eKey.isPressed) pickupNeedsRelease = false;
+
+        int nearPickup = NearestForestPickup();
+        if (nearPickup >= 0 || activePickupIndex >= 0)
+        {
+            UpdateForestPickupHold(k, nearPickup);
+            return;
+        }
+
+        if (CanReturnAtForestEntrance() && !pickupNeedsRelease && k.eKey.wasPressedThisFrame)
+            FinishForestOuting(groupFell: false);
+    }
+
+    bool CanReturnAtForestEntrance()
+    {
+        if (!InForestOuting || outingState != OutingState.RoomActive || !Player || !Player.Alive) return false;
+        if (FlatDistance(Player.transform.position, forestEntranceWorld) > ErrandRunTuning.ReturnRadiusMetres) return false;
+        return forestLeftEntrance || (Time.unscaledTime - outingStartUnscaled) >= ForestGameTuning.ReturnUnlockSeconds;
+    }
+
+    int NearestForestPickup()
+    {
+        if (ForestRun == null || !Player) return -1;
+        int best = -1;
+        float bestDist = ForestGameTuning.PickupInteractRange;
+        var p = Player.transform.position;
+        var pickups = ForestRun.Pickups;
+        for (int i = 0; i < pickups.Count; i++)
+        {
+            var pk = pickups[i];
+            if (pk.Taken) continue;
+            var (wx, wz) = Cave.CellToWorld(pk.Position.X, pk.Position.Z);
+            float d = FlatDistance(p, new Vector3(wx, 0f, wz));
+            if (d <= bestDist) { bestDist = d; best = i; }
+        }
+        return best;
+    }
+
+    void UpdateForestPickupHold(Keyboard k, int nearPickup)
+    {
+        if (!k.eKey.isPressed)
+        {
+            if (activePickupIndex >= 0) CancelForestPickup();
+            return;
+        }
+        if (pickupNeedsRelease) return;
+        if (Player.Current != ArenaPlayer.Action.Idle || Player.Cast != null)
+        {
+            CancelForestPickup(requireRelease: true);
+            return;
+        }
+
+        if (activePickupIndex < 0)
+        {
+            if (nearPickup < 0) return;
+            activePickupIndex = nearPickup;
+            pickupStartPos = Player.transform.position;
+            pickupHoldTime = 0f;
+        }
+
+        if (activePickupIndex >= ForestRun.Pickups.Count || ForestRun.Pickups[activePickupIndex].Taken)
+        {
+            CancelForestPickup();
+            return;
+        }
+
+        var pk = ForestRun.Pickups[activePickupIndex];
+        var (wx, wz) = Cave.CellToWorld(pk.Position.X, pk.Position.Z);
+        if (FlatDistance(Player.transform.position, pickupStartPos) > ForestGameTuning.PickupCancelMoveDistance
+            || FlatDistance(Player.transform.position, new Vector3(wx, 0f, wz)) > ForestGameTuning.PickupInteractRange)
+        {
+            CancelForestPickup(requireRelease: true);
+            return;
+        }
+
+        pickupHoldTime += Time.deltaTime;
+        if (pickupHoldTime >= ErrandRunTuning.PickupHoldSeconds)
+            CompleteForestPickup(activePickupIndex);
+    }
+
+    public void CancelForestPickup(bool requireRelease = false)
+    {
+        activePickupIndex = -1;
+        pickupHoldTime = 0f;
+        if (requireRelease) pickupNeedsRelease = true;
+    }
+
+    bool CompleteForestPickup(int index)
+    {
+        if (ForestRun == null || index < 0 || index >= ForestRun.Pickups.Count) return false;
+        var pk = ForestRun.Pickups[index];
+        if (!ForestRun.Take(index)) return false;
+
+        if (index < forestPickupVisuals.Length && forestPickupVisuals[index])
+        {
+            Destroy(forestPickupVisuals[index]);
+            forestPickupVisuals[index] = null;
+        }
+
+        string desc = FormatItemCount(pk.ItemId, pk.Units);
+        var (wx, wz) = Cave.CellToWorld(pk.Position.X, pk.Position.Z);
+        Floating(new Vector3(wx, 0.8f, wz), $"+{desc}", ForestGameTuning.PickupBarColor);
+        Note($"{(IsGatherItem(pk.ItemId) ? "Juntado" : "Recogido")}: {desc}");
+        CancelForestPickup(requireRelease: true);
+        return true;
+    }
+
+    void OnForestEnemyKilled(ArenaEnemy e)
+    {
+        if (!InForestOuting || ForestRun == null || e == null) return;
+        if (forestEnemySpots.Remove(e, out var spot))
+            ForestRun.EnemyDown(spot);
+    }
+
+    void FinishForestOuting(bool groupFell)
+    {
+        if (!InForestOuting || ForestRun == null || ForestOutcome != null) return;
+        CancelForestPickup();
+        ForestOutcome = ForestRun.Evaluate(groupFell, expired: false);
+        outingState = ForestOutcome.Result == ErrandResult.Failed ? OutingState.Lost : OutingState.Won;
+        if (Player) Player.InputEnabled = false;
+        Cursor.lockState = CursorLockMode.None;
+        Note($"Encargo terminado: {ResultWordTitle(ForestOutcome.Result)} · Paga: {Currency.Format(ForestOutcome.Pay)} (de prueba, no se cobra)");
+    }
+
+    // ---------- Forest HUD and Result Panel ----------
+
+    void DrawForestHud(float w, float h, float s, out float topRightBottom)
+    {
+        var errand = ActiveOuting.Errand;
+        float dist = Player ? FlatDistance(Player.transform.position, forestEntranceWorld) : 0f;
+        string header = string.IsNullOrEmpty(ForestZonePlace)
+            ? errand.Title
+            : $"{errand.Title} · {ForestZonePlace}";
+        topRightBottom = DrawTopRightLine(header, w, s);
+
+        string goalsLine = FormatForestGoalsInline();
+        string progressText = string.IsNullOrEmpty(goalsLine)
+            ? $"Entrada a {dist:0} m"
+            : $"{goalsLine} · Entrada a {dist:0} m";
+        topRightBottom = DrawTopRightLine(progressText, w, s, topRightBottom + Mathf.Round(4f * s));
+
+        if (outingState != OutingState.RoomActive || ForestOutcome != null || IsTakingPickup) return;
+
+        int nearPickup = NearestForestPickup();
+        if (nearPickup >= 0)
+        {
+            var pk = ForestRun.Pickups[nearPickup];
+            string prompt = IsGatherItem(pk.ItemId) ? "Mantén E para juntar" : "Mantén E para recoger";
+            DrawInteractPrompt(w, h, s, prompt);
+        }
+        else if (CanReturnAtForestEntrance())
+        {
+            var preview = ForestRun.Evaluate(groupFell: false, expired: false);
+            DrawInteractPrompt(w, h, s, $"E: volver al gremio (así: {ResultWordLower(preview.Result)})");
+        }
+    }
+
+    void DrawPickupBar(float w, float h, float s)
+    {
+        if (!InForestOuting || !IsTakingPickup || activePickupIndex >= ForestRun.Pickups.Count)
+        {
+            shownBars.Remove(PickupBarId);
+            return;
+        }
+        var pk = ForestRun.Pickups[activePickupIndex];
+        float fraction = PickupProgress;
+        float remaining = PickupRemainingSeconds;
+
+        float labelW = Mathf.Round(CastLabelWidth * s);
+        float labelH = Mathf.Round(CastLabelHeight * s);
+        float barW = Mathf.Round(CastBarWidth * s);
+        float barH = Mathf.Round(CastBarHeight * s);
+        float labelY = h * 0.5f + Mathf.Round(CastBarOffsetY * s);
+        float barY = labelY + labelH + Mathf.Round(CastLabelGap * s);
+
+        string verb = IsGatherItem(pk.ItemId) ? "Juntando…" : "Recogiendo…";
+        string title = $"{verb} {ItemShortName(pk.ItemId)}";
+        var labelRect = new Rect(w * 0.5f - labelW * 0.5f, labelY, labelW, labelH);
+        Color prev = GUI.color;
+        GUI.color = new Color(0f, 0f, 0f, 0.85f);
+        GUI.Label(new Rect(labelRect.x + 1f, labelRect.y + 1f, labelRect.width, labelRect.height), title, centred);
+        GUI.color = UiTheme.TextColor;
+        GUI.Label(labelRect, title, centred);
+        GUI.color = prev;
+
+        shownBars[PickupBarId] = fraction;
+        var barRect = new Rect(w * 0.5f - barW * 0.5f, barY, barW, barH);
+        DrawFancyBar(barRect, PickupBarId, fraction, ForestGameTuning.PickupBarColor, $"{remaining:0.0} s", ticks: false, isHealth: false);
+    }
+
+    void DrawForestResultPanel(float w, float h, float s)
+    {
+        if (!InForestOuting || ForestOutcome == null || ForestRun == null) return;
+        var errand = ForestRun.Errand;
+        var done = ForestRun.Done;
+
+        float panelW = Mathf.Min(Mathf.Round(ForestGameTuning.ResultPanelWidth * s), w - Mathf.Round(40f * s));
+        float pad = Mathf.Round(ForestGameTuning.ResultPanelPadding * s);
+        float innerW = panelW - pad * 2f;
+        float gap = Mathf.Round(ForestGameTuning.ResultLineGap * s);
+
+        var goalLines = new List<string>(errand.Goals.Count);
+        for (int i = 0; i < errand.Goals.Count; i++)
+            goalLines.Add($"{GoalLabelSpanish(errand.Goals[i])}: {done[i]}/{errand.Goals[i].Count}");
+
+        string resultLabel = ResultWordTitle(ForestOutcome.Result);
+        string payLine = $"Paga: {Currency.Format(ForestOutcome.Pay)} (de prueba, no se cobra)";
+        const string footerLine = "J: otro encargo · K: volver";
+
+        float titleH = Mathf.Ceil(UiTheme.WindowTitle.CalcHeight(new GUIContent(errand.Title), innerW));
+        float resH = Mathf.Ceil(big.CalcHeight(new GUIContent(resultLabel), innerW));
+        float goalsH = 0f;
+        for (int i = 0; i < goalLines.Count; i++)
+            goalsH += Mathf.Ceil(UiTheme.WindowText.CalcHeight(new GUIContent(goalLines[i]), innerW)) + gap * 0.5f;
+        float payH = Mathf.Ceil(UiTheme.WindowText.CalcHeight(new GUIContent(payLine), innerW));
+        float footH = Mathf.Ceil(UiTheme.WindowSmall.CalcHeight(new GUIContent(footerLine), innerW));
+
+        float panelH = pad * 2f + titleH + resH + goalsH + payH + footH + gap * 5f;
+        var panelRect = new Rect(w * 0.5f - panelW * 0.5f, h * 0.5f - panelH * 0.5f, panelW, panelH);
+
+        GUI.Box(panelRect, GUIContent.none, UiTheme.Window);
+        UiTheme.Corners(panelRect);
+
+        float y = panelRect.y + pad;
+        Color prev = GUI.color;
+
+        GUI.color = UiTheme.TextColor;
+        GUI.Label(new Rect(panelRect.x + pad, y, innerW, titleH), errand.Title, UiTheme.WindowTitle);
+        y += titleH + gap;
+
+        GUI.color = ForestOutcome.Result switch
+        {
+            ErrandResult.Completed => ForestGameTuning.ResultCompletedColor,
+            ErrandResult.Partial => ForestGameTuning.ResultPartialColor,
+            _ => ForestGameTuning.ResultFailedColor,
+        };
+        GUI.Label(new Rect(panelRect.x + pad, y, innerW, resH), resultLabel, big);
+        y += resH + gap * 1.5f;
+
+        GUI.color = UiTheme.TextColor;
+        for (int i = 0; i < goalLines.Count; i++)
+        {
+            float lh = Mathf.Ceil(UiTheme.WindowText.CalcHeight(new GUIContent(goalLines[i]), innerW));
+            GUI.Label(new Rect(panelRect.x + pad, y, innerW, lh), goalLines[i], UiTheme.WindowText);
+            y += lh + gap * 0.5f;
+        }
+        y += gap;
+
+        GUI.color = UiTheme.AccentColor;
+        GUI.Label(new Rect(panelRect.x + pad, y, innerW, payH), payLine, UiTheme.WindowText);
+        y += payH + gap * 1.5f;
+
+        GUI.color = UiTheme.TextColor;
+        GUI.Label(new Rect(panelRect.x + pad, y, innerW, footH), footerLine, centred);
+        GUI.color = prev;
+    }
+
+    // ---------- Spanish text helpers ----------
+
+    static string ResolveZonePlaceName(ErrandLibrary lib, ErrandMap map, ErrandZone zone)
+    {
+        if (zone == null || string.IsNullOrWhiteSpace(zone.Root)) return "";
+        if (map?.Provides != null)
+        {
+            for (int p = 0; p < PlaceTagPriority.Length; p++)
+            {
+                string tag = PlaceTagPriority[p];
+                bool hasTag = false;
+                for (int i = 0; i < map.Provides.Count; i++)
+                    if (string.Equals(map.Provides[i], tag, StringComparison.OrdinalIgnoreCase)) { hasTag = true; break; }
+                if (!hasTag) continue;
+                var place = lib.FindPlace(tag);
+                if (place != null) return Capitalize(place.Name.Replace("{root}", zone.Root));
+            }
+        }
+        return zone.Root;
+    }
+
+    string FormatForestGoalsInline()
+    {
+        if (ForestRun?.Errand?.Goals == null || ForestRun.Errand.Goals.Count == 0) return "";
+        var done = ForestRun.Done;
+        var parts = new List<string>(ForestRun.Errand.Goals.Count);
+        for (int i = 0; i < ForestRun.Errand.Goals.Count; i++)
+        {
+            var g = ForestRun.Errand.Goals[i];
+            parts.Add($"{GoalLabelSpanish(g)} {done[i]}/{g.Count}");
+        }
+        return string.Join(" · ", parts);
+    }
+
+    static string GoalLabelSpanish(ErrandGoal goal)
+    {
+        if (goal == null) return "";
+        if (goal.Kind == ErrandGoalKind.Clear)
+            return goal.Spot == ErrandSpot.Camp ? "Campamento" : "Patrulla";
+        var obj = GetErrandLibrary().FindObject(goal.ItemId);
+        if (obj == null) return goal.ItemId ?? "";
+        return Capitalize(goal.Count == 1 ? obj.One : obj.Many);
+    }
+
+    static string FormatItemCount(string itemId, int units)
+    {
+        var obj = GetErrandLibrary().FindObject(itemId);
+        if (obj == null) return $"{units} {itemId}";
+        return $"{units} {(units == 1 ? obj.One : obj.Many)}";
+    }
+
+    static string ItemShortName(string itemId)
+    {
+        var obj = GetErrandLibrary().FindObject(itemId);
+        return obj != null ? obj.One : (itemId ?? "objeto");
+    }
+
+    static bool IsGatherItem(string itemId)
+    {
+        if (string.IsNullOrEmpty(itemId)) return false;
+        return string.Equals(itemId, "hierbas", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(itemId, "madera", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(itemId, "piedra", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(itemId, "pez_rio", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(itemId, "carpa_dorada", StringComparison.OrdinalIgnoreCase);
+    }
+
+    static string ResultWordLower(ErrandResult r) => r switch
+    {
+        ErrandResult.Completed => "cumplida",
+        ErrandResult.Partial => "parcial",
+        _ => "fallida",
+    };
+
+    static string ResultWordTitle(ErrandResult r) => r switch
+    {
+        ErrandResult.Completed => "Cumplida",
+        ErrandResult.Partial => "Parcial",
+        _ => "Fallida",
+    };
+
+    static string Capitalize(string text) =>
+        string.IsNullOrEmpty(text) ? "" : char.ToUpperInvariant(text[0]) + text.Substring(1);
+
+    // ---------- Test helpers ----------
+
+    public bool TakeForestPickupForTest(int pickupIndex) => CompleteForestPickup(pickupIndex);
+
+    public void TakeAllForestPickupsForTest()
+    {
+        if (!InForestOuting || ForestRun == null) return;
+        for (int i = 0; i < ForestRun.Pickups.Count; i++)
+            if (!ForestRun.Pickups[i].Taken) CompleteForestPickup(i);
+    }
+
+    public void KillAllForestEnemiesForTest()
+    {
+        if (!InForestOuting) return;
+        for (int pass = 0; pass < 16 && Enemies.Exists(e => e && !e.Ally && e.Alive); pass++)
+            foreach (var e in Enemies.ToArray())
+                if (e && !e.Ally && e.Alive) e.KillForTest();
+    }
+
+    public ErrandOutcome ReturnFromForestForTest()
+    {
+        if (!InForestOuting) return null;
+        if (ForestOutcome == null) FinishForestOuting(groupFell: false);
+        return ForestOutcome;
+    }
+}

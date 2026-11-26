@@ -1,0 +1,235 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using AdventurersGuild.Core;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
+using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
+using Random = UnityEngine.Random;
+
+public class ForestOutingTests
+{
+    static readonly string ForestScreenshotFolder =
+        Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "screenshots", "forest"));
+
+    ArenaBootstrap Arena;
+    ArenaPlayer Player;
+    Keyboard Keys;
+    Mouse Pointer;
+    InputSettings savedSettings, testSettings;
+
+    [UnitySetUp]
+    public IEnumerator SetUp()
+    {
+        Time.timeScale = 1f;
+        ArenaBootstrap.OutingUsesCave = true;
+        ArenaBootstrap.CaveFullyLitForTest = false;
+        ArenaBootstrap.ResetForestTestZonesForTest();
+        Random.InitState(20261126);
+        Outing.Current = null;
+        Outing.PendingReturn = null;
+        savedSettings = InputSystem.settings;
+        testSettings = Object.Instantiate(savedSettings);
+        testSettings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+        testSettings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+        InputSystem.settings = testSettings;
+        Keys = InputSystem.AddDevice<Keyboard>();
+        Pointer = InputSystem.AddDevice<Mouse>();
+        Keys.MakeCurrent();
+        Pointer.MakeCurrent();
+        yield return null;
+    }
+
+    [UnityTearDown]
+    public IEnumerator TearDown()
+    {
+        ArenaBootstrap.OutingUsesCave = true;
+        ArenaBootstrap.CaveFullyLitForTest = false;
+        ArenaBootstrap.ResetForestTestZonesForTest();
+        RenderSettings.fog = false;
+        Outing.Current = null;
+        Outing.PendingReturn = null;
+        Time.timeScale = 1f;
+        if (Arena) Object.Destroy(Arena.gameObject);
+        foreach (var screen in Object.FindObjectsByType<LoadingScreen>())
+            Object.Destroy(screen.gameObject);
+        InputSystem.RemoveDevice(Keys);
+        InputSystem.RemoveDevice(Pointer);
+        InputSystem.settings = savedSettings;
+        Object.Destroy(testSettings);
+        yield return null;
+    }
+
+    IEnumerator BootForestTestOuting(int seed)
+    {
+        var previous = Arena;
+        ArenaBootstrap.StartForestTestOuting(seed);
+        yield return null;
+
+        float until = Time.unscaledTime + 10f;
+        while (true)
+        {
+            var current = Object.FindAnyObjectByType<ArenaBootstrap>();
+            if (current && current != previous && current.InForestOuting && current.Player && current.ForestRootForTest)
+            {
+                Arena = current;
+                break;
+            }
+            if (Time.unscaledTime > until) Assert.Fail($"timed out waiting for forest outing (seed {seed}) to boot");
+            yield return null;
+        }
+        yield return null;
+        Player = Arena.Player;
+        Arena.Fx.HitStopEnabled = false;
+        Arena.StayInArenaOnReturnForTest = true;
+    }
+
+    static int FindDaySeed(Predicate<Errand> match)
+    {
+        for (int seed = 1; seed <= 250; seed++)
+        {
+            var probe = ArenaBootstrap.BuildForestTestOuting(seed, new List<ErrandZone>());
+            if (probe?.Errand != null && !probe.Errand.Night && match(probe.Errand))
+                return seed;
+        }
+        Assert.Fail("no forest test seed matched predicate");
+        return 1;
+    }
+
+    static bool IsWalkable(CaveMap nav, Vector3 pos)
+    {
+        var (cx, cz) = nav.WorldToCell(pos.x, pos.z);
+        return nav.Walkable(cx, cz);
+    }
+
+    [UnityTest]
+    public IEnumerator ForestTestOutingCompletesWhenClearedAndFailsOnImmediateReturn()
+    {
+        int seed = FindDaySeed(e =>
+            e.Enemies != null && e.Enemies.Sum(g => g.Count) > 0
+            && e.Goals != null && e.Goals.Any(g => g.Kind == ErrandGoalKind.Bring));
+
+        // Expected scaled enemy count for the fixed seed and 3-member party (player + 2 companions).
+        var probe = ArenaBootstrap.BuildForestTestOuting(seed, new List<ErrandZone>());
+        ErrandRunRules.ScaleToParty(probe.Errand, 1 + (probe.Party?.Length ?? 0));
+        int expectedEnemies = ErrandEncounters.Specs(probe.Errand, probe.Seed).Count;
+
+        // First run: verify nav, entrance, scaled walkable enemies, complete all objectives and return -> Completed.
+        ArenaBootstrap.ResetForestTestZonesForTest();
+        yield return BootForestTestOuting(seed);
+
+        Assert.IsNotNull(Arena.Cave, "Arena.Cave must not be null in a forest outing");
+        Assert.AreSame(Arena.ForestMap.Nav, Arena.Cave, "Arena.Cave must equal ForestMap.Nav");
+        Assert.IsNull(Arena.OutingPlan, "OutingPlan must be null in a forest outing");
+
+        Assert.IsTrue(IsWalkable(Arena.Cave, Player.transform.position), "player starts on a walkable cell");
+        Assert.LessOrEqual(
+            Vector2.Distance(
+                new Vector2(Player.transform.position.x, Player.transform.position.z),
+                new Vector2(Arena.ForestEntranceWorld.x, Arena.ForestEntranceWorld.z)),
+            2f, "player starts at the forest entrance");
+
+        var hostiles = Arena.Enemies.Where(e => e && !e.Ally && e.Alive).ToList();
+        Assert.AreEqual(expectedEnemies, Arena.ForestSpawnedEnemyCount, "spawned forest enemies match scaled count");
+        Assert.AreEqual(expectedEnemies, hostiles.Count, "live hostiles match scaled count");
+        foreach (var enemy in hostiles)
+            Assert.IsTrue(IsWalkable(Arena.Cave, enemy.transform.position), $"{enemy.Name} stands on a walkable cell");
+
+        Arena.TakeAllForestPickupsForTest();
+        Arena.KillAllForestEnemiesForTest();
+        yield return null;
+
+        var completed = Arena.ReturnFromForestForTest();
+        Assert.IsNotNull(completed, "returning from forest yields an outcome");
+        Assert.AreEqual(ErrandResult.Completed, completed.Result, "all pickups taken and enemies killed gives Completed");
+        Assert.IsNull(Outing.PendingReturn, "test forest outing must not set Outing.PendingReturn");
+
+        // Second run: returning immediately yields Failed.
+        yield return BootForestTestOuting(seed);
+        var failed = Arena.ReturnFromForestForTest();
+        Assert.IsNotNull(failed, "immediate return yields an outcome");
+        Assert.AreEqual(ErrandResult.Failed, failed.Result, "returning immediately gives Failed");
+        Assert.IsNull(Outing.PendingReturn, "failed forest outing must not set Outing.PendingReturn");
+    }
+
+    [UnityTest]
+    public IEnumerator CaptureForestEntranceAndTopDownOverview()
+    {
+        int seed = FindDaySeed(_ => true);
+        ArenaBootstrap.ResetForestTestZonesForTest();
+        yield return BootForestTestOuting(seed);
+        Player.GodMode = true;
+        Assert.IsFalse(Arena.ForestIsNight, "screenshot run must be a daytime errand with sun");
+
+        Directory.CreateDirectory(ForestScreenshotFolder);
+        var nav = Arena.Cave;
+
+        // 1. First-person view at the entrance looking north with the sun.
+        Vector3 fpFrom = Arena.ForestEntranceWorld + Vector3.up * ArenaPlayer.EyeHeight;
+        Vector3 fpLookAt = fpFrom + Vector3.forward * 14f - Vector3.up * 0.2f;
+        yield return null;
+        Capture("bosque_entrada", fpFrom, fpLookAt, 68f, ForestGameTuning.DaySkyColor);
+
+        // 2. High top-down overview of the whole 100x100 forest map (fog temporarily off for clear altitude view).
+        var (midX, midZ) = nav.CellToWorld(nav.Width / 2, nav.Height / 2);
+        Vector3 topFrom = new Vector3(midX, 118f, midZ - 12f);
+        Vector3 topLookAt = new Vector3(midX, 0f, midZ);
+        bool prevFog = RenderSettings.fog;
+        try
+        {
+            RenderSettings.fog = false;
+            yield return null;
+            Capture("bosque_desde_arriba", topFrom, topLookAt, 52f, ForestGameTuning.DaySkyColor);
+        }
+        finally
+        {
+            RenderSettings.fog = prevFog;
+        }
+
+        string entrancePath = Path.Combine(ForestScreenshotFolder, "bosque_entrada.png");
+        string overviewPath = Path.Combine(ForestScreenshotFolder, "bosque_desde_arriba.png");
+        Assert.IsTrue(File.Exists(entrancePath) && new FileInfo(entrancePath).Length > 0, "bosque_entrada.png exists");
+        Assert.IsTrue(File.Exists(overviewPath) && new FileInfo(overviewPath).Length > 0, "bosque_desde_arriba.png exists");
+    }
+
+    static void Capture(string name, Vector3 from, Vector3 lookAt, float fov, Color background)
+    {
+        var image = Render(from, lookAt, fov, 1600, 900, 500f, background);
+        string path = Path.Combine(ForestScreenshotFolder, name + ".png");
+        File.WriteAllBytes(path, image.EncodeToPNG());
+        Object.Destroy(image);
+        Debug.Log($"[QA] forest: {path}");
+    }
+
+    static Texture2D Render(Vector3 from, Vector3 lookAt, float fov, int width, int height, float far, Color background)
+    {
+        var cam = new GameObject("QA camera").AddComponent<Camera>();
+        cam.enabled = false;
+        cam.fieldOfView = fov;
+        cam.farClipPlane = far;
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = background;
+        cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(lookAt - from));
+        var rt = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+
+        var request = new RenderPipeline.StandardRequest { destination = rt };
+        if (RenderPipeline.SupportsRenderRequest(cam, request)) RenderPipeline.SubmitRenderRequest(cam, request);
+        else { cam.targetTexture = rt; cam.Render(); }
+
+        var image = new Texture2D(rt.width, rt.height, TextureFormat.RGBA32, false);
+        RenderTexture.active = rt;
+        image.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+        image.Apply();
+        RenderTexture.active = null;
+
+        rt.Release();
+        Object.Destroy(rt);
+        Object.Destroy(cam.gameObject);
+        return image;
+    }
+}

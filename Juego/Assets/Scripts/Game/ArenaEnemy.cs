@@ -575,9 +575,9 @@ public sealed class ArenaEnemy : MonoBehaviour
             if (arena.Player && arena.Player.HiddenFrom(FlatDistance(transform.position, arena.Player.transform.position)))
                 return Awareness.Calm;
             if (!AlertedByPlayer)
-                return Foe == null && arena.Player && arena.Player.Alive && HasClearLineToFoe() ? Awareness.Alert : Awareness.Calm;
+                return Foe == null && arena.Player && arena.Player.Alive && HasClearSightToFoe() ? Awareness.Alert : Awareness.Calm;
             if (arena.Cave == null || Foe == null) return Awareness.Alert;
-            return arena.Player && arena.Player.Alive && arena.HasClearLine(transform.position, arena.Player.transform.position)
+            return arena.Player && arena.Player.Alive && arena.HasClearSight(transform.position, arena.Player.transform.position)
                 ? Awareness.Alert
                 : Awareness.Calm;
         }
@@ -603,7 +603,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             toTarget.y = 0;
             float dist = toTarget.magnitude;
             float angle = dist > 1e-4f ? Vector3.Angle(Facing, toTarget) : 0f;
-            bool clearLine = arena.HasClearLine(transform.position, targetPos);
+            bool clearLine = arena.HasClearSight(transform.position, targetPos);
             float light = arena.SightLightFactorAt(targetPos, targetTorchLit);
             float sight = SenseRules.SightStimulus(profile, Mind.Pericia, dist, angle, clearLine, targetSneaking, light);
             float sound = SenseRules.SoundStimulus(profile, Mind.Pericia, NoiseRules.Radius(targetNoise), dist, clearLine);
@@ -736,7 +736,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     }
 
     bool WithinWakeSight(Vector3 targetPos) =>
-        FlatDistance(transform.position, targetPos) <= CaveTuningGame.WakeRange && arena.HasClearLine(transform.position, targetPos);
+        FlatDistance(transform.position, targetPos) <= CaveTuningGame.WakeRange && arena.HasClearSight(transform.position, targetPos);
 
     public void OnStealthEnded()
     {
@@ -910,6 +910,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     float MoveSpeed => Spec.MoveSpeed * Buffs.SpeedFactor * Statuses.SpeedFactor * Mathf.Lerp(1, TiredMoveFactor, Tiredness) * arena.WaterFactorAt(transform.position);
 
     bool HasClearLineToFoe() => arena.HasClearLine(transform.position, FoePosition);
+    bool HasClearSightToFoe() => arena.HasClearSight(transform.position, FoePosition);
 
     Vector3 FlowOrDirectDir(Vector3 toTarget, float distance, ArenaEnemy flowTarget, bool clearLine, out bool hasFlowStep)
     {
@@ -1011,13 +1012,15 @@ public sealed class ArenaEnemy : MonoBehaviour
             return;
         }
         bool clearLine = HasClearLineToFoe();
+        bool clearSight = HasClearSightToFoe();
         var (dir, side) = MovementBasis(toPlayer, distance, clearLine);
-        Turn(clearLine ? toPlayer : dir, 360, dt);
+        Turn(clearSight ? toPlayer : dir, 360, dt);
         if (!FoeAlive || Passive || Statuses.Stunned) { ReleaseToken(); return; }
         float speed = MoveSpeed;
 
-        // When rock blocks the line of sight, never attack or shoot through rock: only move along the flow path.
-        if (!clearLine)
+        // When obstacles block engagement (sight for shooters, walkable path for melee), follow the flow path.
+        bool canEngage = Spec.Shoots ? clearSight : clearLine;
+        if (!canEngage)
         {
             ReleaseToken();
             if (Mood != VigorMood.Spent) Move(dir, Mood == VigorMood.Rest ? speed * 0.7f : speed, dt);
@@ -1305,7 +1308,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             if (!e || !e.Alive || e.Ally || e.Dueling || e.Dormant) continue;
             float d = FlatDistance(transform.position, e.transform.position);
             if (d < closestDist) { closestDist = d; closestEnemy = e; }
-            if (d < clearDist && arena.HasClearLine(transform.position, e.transform.position))
+            if (d < clearDist && arena.HasClearSight(transform.position, e.transform.position))
             {
                 clearDist = d;
                 clearEnemy = e;
@@ -1406,7 +1409,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (player && player.Alive)
         {
             float d = FlatDistance(transform.position, player.transform.position);
-            bool clear = arena.HasClearLine(transform.position, player.transform.position);
+            bool clear = arena.HasClearSight(transform.position, player.transform.position);
             float share = player.MaxHealth > 0f ? player.Health / player.MaxHealth : 0f;
             allyList.Add(new HealerAlly(true, share, d, clear, player.Statuses.Any, player.Buffs.Has(Buff.Bless),
                 player.transform.position.x, player.transform.position.z));
@@ -1418,7 +1421,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             if (!e || !e.Alive || !e.Ally) continue;
             bool self = e == this;
             float d = self ? 0f : FlatDistance(transform.position, e.transform.position);
-            bool clear = self || arena.HasClearLine(transform.position, e.transform.position);
+            bool clear = self || arena.HasClearSight(transform.position, e.transform.position);
             float share = e.MaxHealth > 0f ? e.Health / e.MaxHealth : 0f;
             allyList.Add(new HealerAlly(true, share, d, clear, e.Statuses.Any, e.Buffs.Has(Buff.Bless),
                 e.transform.position.x, e.transform.position.z));
@@ -2130,7 +2133,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         {
             if (!e || !e.Alive || e.Ally || e.Dormant) continue;
             if (FlatDistance(transform.position, e.transform.position) - e.Radius <= Attack.Radius
-                && arena.HasClearLine(transform.position, e.transform.position)) // a wall stops the challenge
+                && arena.HasClearSight(transform.position, e.transform.position)) // a wall stops the challenge
                 e.Provoke(this, Attack.Provoke, passives?.CommandSeconds ?? 0f);
         }
     }

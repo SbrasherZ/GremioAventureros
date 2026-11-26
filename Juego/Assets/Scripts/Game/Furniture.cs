@@ -41,7 +41,8 @@ public sealed class FurnitureStyle
 
     public static FurnitureStyle FromSeed(int seed)
     {
-        if (Cache.TryGetValue(seed, out var s)) return s;
+        // Domain reload is off in this project: a cached style can outlive its materials between play sessions.
+        if (Cache.TryGetValue(seed, out var s) && s.Wood.Material) return s;
         var r = new System.Random(seed);
         int wood = r.Next(Woods.Length), dark = (wood + 1 + r.Next(Woods.Length - 1)) % Woods.Length;
         int dye = r.Next(Dyes.Length), dye2 = (dye + 1 + r.Next(Dyes.Length - 1)) % Dyes.Length;
