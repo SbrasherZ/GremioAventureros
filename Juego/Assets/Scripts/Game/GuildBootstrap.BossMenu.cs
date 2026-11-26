@@ -73,6 +73,7 @@ public partial class GuildBootstrap
         confirmingNewGame = false;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
+        NotifyTutorialBossDeskOpened();
     }
 
     void CloseBossMenu()

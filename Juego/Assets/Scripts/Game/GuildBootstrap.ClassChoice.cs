@@ -39,9 +39,10 @@ public partial class GuildBootstrap
 
     // ---- Arriving ----------------------------------------------------------------------------------------------------
 
-    // Nobody else reincarnates while a new Boss has not got that far in the tutorial. Today the tutorial ends at the crystal.
-    // shortcut: tied to the class; the tutorial with the kingdom's adviser will move this to its own saved step.
-    bool ArrivalsOnHold => guild.ClassPending && !guild.AdventurerMode;
+    // Nobody else reincarnates while a new Boss is still before step 6 of the advisor tutorial.
+    // Under SkipTutorialForTest (used by existing PlayMode fixtures), falls back to holding until ClassPending clears.
+    bool ArrivalsOnHold => !guild.AdventurerMode
+        && (!guild.TutorialAllowsArrivals || (SkipTutorialForTest && guild.ClassPending));
 
     void Arrive(Adventurer a)
     {
@@ -135,7 +136,8 @@ public partial class GuildBootstrap
         showClassMenu = false;
         Cursor.lockState = chatOpen ? CursorLockMode.None : CursorLockMode.Locked;
         if (guild.ClassPending) return;
-        SummonUpToCapacity(); // the others start arriving
+        NotifyTutorialClassVerified();
+        SummonUpToCapacity(); // the others start arriving once arrivals are released
         ShowFloatingNote($"Clase verificada: {DisplayText.Of(guild.PlayerClass)}. Tu arma ya está en tu equipo (Tab).");
         Save();
     }
@@ -159,7 +161,7 @@ public partial class GuildBootstrap
 
     void DrawClassTutorial()
     {
-        if (guild == null || !guild.ClassPending || !player || showClassMenu || showPause || showInventoryMenu || showBossMenu
+        if (guild == null || !guild.ClassPending || BossTutorialActive || !player || showClassMenu || showPause || showInventoryMenu || showBossMenu
             || showStorageMenu || openShop != null || MapOpen || ReturnSummaryOpen) return;
         EnsureClassStyles();
         float s = UiTheme.Scale;

@@ -31,6 +31,7 @@ public abstract class GuildSceneFixture
         Random.InitState(20261117);
         GuildBootstrap.Seed = 20261117;
         GuildBootstrap.NpcsArriveVerified = true; // the walk to the vocation crystal has its own test (ClassCrystalFlowTests)
+        GuildBootstrap.SkipTutorialForTest = true; // existing PlayMode tests boot or verify class without the advisor dialogue blocking them
 
         // In batch mode there is no focused Game view: let device input reach the player loop anyway.
         savedSettings = InputSystem.settings;
@@ -79,6 +80,7 @@ public abstract class GuildSceneFixture
         Time.timeScale = 1;
         GuildBootstrap.Seed = null;
         GuildBootstrap.NpcsArriveVerified = false;
+        GuildBootstrap.SkipTutorialForTest = false;
         InputSystem.RemoveDevice(Keys);
         InputSystem.RemoveDevice(Pointer);
         InputSystem.settings = savedSettings;

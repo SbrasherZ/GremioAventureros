@@ -203,10 +203,12 @@ public partial class GuildBootstrap
 
     void SetBuildMode(bool active)
     {
+        bool changed = building != active;
         building = active;
         if (ghost) Destroy(ghost);
         if (marker) Destroy(marker);
         if (active) Select(selected);
+        if (changed) NotifyTutorialBuildModeChanged(active);
     }
 
     void Select(int entry)

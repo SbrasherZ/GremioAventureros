@@ -76,7 +76,7 @@ public partial class GuildBootstrap
     void StartNewWorld(CharacterLook finalLook, bool adventurer, KingdomId kingdom, string guildName)
     {
         // Always start a fresh guild on day 1 morning when confirming a new character, never keeping the boot guild.
-        NewGame(holdArrivals: !adventurer, kingdom: kingdom, guildName: guildName); // an adventurer joins a guild that already has people
+        NewGame(holdArrivals: !adventurer, kingdom: kingdom, guildName: guildName, startBossTutorial: !adventurer && !SkipTutorialForTest); // an adventurer joins a guild that already has people
         PlaceAtSummoningCircle(); // where the reincarnated arrive
         if (adventurer) BecomeAdventurer(finalLook); // before the body: the avatar stands where the player will
         guild.AwaitClassChoice(); // no class and empty hands until the vocation crystal

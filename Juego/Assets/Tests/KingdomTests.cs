@@ -721,7 +721,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void KingdomAndGuildNameSurviveSaveRoundTripAndOldSavesMigrateToNoneAndDefaultName()
         {
-            Assert.AreEqual(51, SaveFormat.Version);
+            Assert.AreEqual(52, SaveFormat.Version); // 52: Boss tutorial progress
 
             foreach (var info in Kingdoms.Playable)
             {

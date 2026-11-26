@@ -31,6 +31,7 @@ public partial class GuildBootstrap
     {
         MainMenuShown = false;
         NewGameAsAdventurer = false;
+        SkipTutorialForTest = false;
     }
 
     bool showMainMenu;

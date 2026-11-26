@@ -197,6 +197,7 @@ public partial class GuildBootstrap
         if (cam) GraphicsApplier.ClearGuildCamera(cam.GetComponent<Camera>());
         DisposeTwitchChat();
         if (showInventoryMenu) CloseInventoryMenu();
+        DestroyTutorialPortrait();
         if (showPause) ClosePauseMenu();
         Paused = false;
     }
@@ -285,7 +286,7 @@ public partial class GuildBootstrap
             PausePage.Tutorial => PauseTutorialHeight,
             PausePage.Options => PauseOptionsHeight,
             PausePage.ConfirmNewGame => PauseConfirmHeight,
-            _ => PauseMainHeight,
+            _ => BossTutorialActive ? PauseMainHeight + PauseButtonHeight + 8f : PauseMainHeight,
         };
         float desiredWidth = pausePage == PausePage.Options ? PauseOptionsWidth : PauseWindowWidth;
         float width = Mathf.Min(Mathf.Round(desiredWidth * s), Screen.width - 40f);
@@ -325,6 +326,12 @@ public partial class GuildBootstrap
         {
             tutorialPage = 0;
             pausePage = PausePage.Tutorial;
+        }
+        if (BossTutorialActive)
+        {
+            GUILayout.Space(gap);
+            if (GUILayout.Button("Saltar tutorial", UiTheme.Button, GUILayout.Height(btnH)))
+                OpenTutorialSkipConfirmFromPause();
         }
         GUILayout.Space(gap);
         if (GUILayout.Button("Opciones", UiTheme.Button, GUILayout.Height(btnH)))

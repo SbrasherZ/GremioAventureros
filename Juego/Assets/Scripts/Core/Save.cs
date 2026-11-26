@@ -85,6 +85,9 @@ namespace AdventurersGuild.Core
         public AdventurerClass BossClass; // version 50: the class the Boss verified (Warrior when missing)
         public KingdomId Kingdom;         // version 51: chosen kingdom (KingdomId.None when missing)
         public string GuildName;          // version 51: guild name (Guild.DefaultGuildName when missing)
+        public TutorialStep TutorialStep; // version 52: Boss tutorial step (Done for saves < 52)
+        public bool TutorialGoldGranted;  // version 52: whether StartingCopper was already granted (true for saves < 52)
+        public bool TutorialBuildOpened;  // version 52: whether build mode was opened during TutorialStep.BuildMode
         [IgnoreDataMember]
         public bool NeedsSaleListMigration;
     }
@@ -387,7 +390,8 @@ namespace AdventurersGuild.Core
         // 49: gathering experience (SaveData.PlayerGatheringExperience, AdventurerData.GatheringExperience); older saves load 0 (level 1).
         // 50: class verification (SaveData.ClassPending, BossClass, AdventurerData.ClassPending); older saves are verified, the Boss a Warrior.
         // 51: guild kingdom and name (SaveData.Kingdom, GuildName); older saves load KingdomId.None and Guild.DefaultGuildName.
-        public const int Version = 51;
+        // 52: Boss tutorial progress (SaveData.TutorialStep, TutorialGoldGranted, TutorialBuildOpened); older saves load as Done with gold granted.
+        public const int Version = 52;
         static readonly CellRect OldReception = new CellRect(-6, -4, 6, 4);
         static readonly CellRect OldClassRoom = new CellRect(-14, -4, -6, 4);
         static readonly CellRect OldBossOffice = new CellRect(6, -4, 13, 2);
@@ -583,6 +587,7 @@ namespace AdventurersGuild.Core
             if (data.Version < 49) data.PlayerGatheringExperience = 0;
             if (data.Version < 50) { data.ClassPending = false; data.BossClass = AdventurerClass.Warrior; }
             if (data.Version < 51) { data.Kingdom = KingdomId.None; data.GuildName = null; }
+            if (data.Version < 52) { data.TutorialStep = TutorialStep.Done; data.TutorialGoldGranted = true; data.TutorialBuildOpened = false; }
             data.Version = Version;
             return data;
         }
@@ -693,6 +698,9 @@ namespace AdventurersGuild.Core
                 PlayerGatheringExperience = g.PlayerGatheringExperience,
                 ClassPending = g.ClassPending, BossClass = g.BossClass,
                 Kingdom = g.Kingdom, GuildName = g.Name,
+                TutorialStep = g.Tutorial.Step,
+                TutorialGoldGranted = g.Tutorial.GoldGranted,
+                TutorialBuildOpened = g.Tutorial.BuildModeOpened,
                 PlayerStats = Enumerable.Range(0, StatBlock.Count).Select(i => g.PlayerStats[(Stat)i]).ToList(),
                 Homes = g.Homes.ConvertAll(h => new HomeData
                 {
@@ -1023,6 +1031,7 @@ namespace AdventurersGuild.Core
             g.BossClass = Enum.IsDefined(typeof(AdventurerClass), d.BossClass) ? d.BossClass : AdventurerClass.Warrior;
             g.Kingdom = Enum.IsDefined(typeof(KingdomId), d.Kingdom) ? d.Kingdom : KingdomId.None;
             g.Name = Guild.NormalizeName(d.GuildName);
+            g.Tutorial.Restore(d.TutorialStep, d.TutorialGoldGranted, d.TutorialBuildOpened);
             if (d.BusinessPlots != null)
                 foreach (int id in d.BusinessPlots)
                     if (id >= 0) g.SetPlotUse(id, true);

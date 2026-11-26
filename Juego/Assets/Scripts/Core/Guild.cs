@@ -14,12 +14,27 @@ namespace AdventurersGuild.Core
     // Traits, relationships, the guild's own rank and its wall of deeds live in Guild.Story.cs.
     public partial class Guild
     {
+        public const int StartingCopper = 500; // 5 silver handed over by the advisor in Boss tutorial step 5
         public const string DefaultGuildName = "Gremio de Aventureros";
         public const int MaxGuildNameLength = 28;
         public const KingdomId AdventurerTestKingdom = KingdomId.Corvenna;
 
         public KingdomId Kingdom = KingdomId.None;
         public string Name = DefaultGuildName;
+        public readonly BossTutorial Tutorial = new BossTutorial();
+
+        public bool TutorialAllowsArrivals => Tutorial.AllowsArrivals;
+
+        // Starts a new Boss game at the beginning of the advisor tutorial with 0 copper (StartingCopper arrives in step 5).
+        public void StartBossTutorial()
+        {
+            Copper = 0;
+            Tutorial.Start();
+        }
+
+        public bool AdvanceTutorial(TutorialEvent ev) => Tutorial.Advance(ev, ref Copper);
+
+        public bool SkipTutorial() => Tutorial.Skip(ref Copper);
 
         public static string NormalizeName(string name)
         {

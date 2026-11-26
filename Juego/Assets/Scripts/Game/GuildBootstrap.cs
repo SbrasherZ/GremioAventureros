@@ -16,7 +16,6 @@ public partial class GuildBootstrap : MonoBehaviour
     static Vector3 Circle => GuildHall.Circle;
     static readonly string[] Names = { "Aldric", "Mira", "Tobias", "Sen", "Kaede", "Haruto", "Lyra", "Dorian", "Yuki", "Bram", "Elise", "Ren" };
 
-    const int StartingCopper = 500;
     Guild guild;
     int lastCapacity;
     // Where the game is saved; null means the player's file. The PlayMode tests put their own before booting.
@@ -243,7 +242,7 @@ public partial class GuildBootstrap : MonoBehaviour
         narrator = new Narrator(narrative);
         guild = SaveFormat.Load(Repository, Debug.LogWarning, out var save, narrative);
         loadedFromSave = guild != null;
-        if (guild == null) guild = new Guild { Copper = StartingCopper, Seed = rng.Next() };
+        if (guild == null) guild = new Guild { Copper = Guild.StartingCopper, Seed = rng.Next() };
         else
         {
             Log("Partida cargada");
@@ -354,6 +353,7 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         else AdvanceDay(0); // a new guild (or a save from before days) starts its first day now: the Crown posts the morning's contracts
         if (guild.ClassPending) PlaceAtSummoningCircle(); // quit before reaching the crystal
+        SyncTutorialAfterLoad();
         RefreshTown();
         prevPlayerPos = player.transform.position;
         skipNextSimFrame = true;
@@ -483,7 +483,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     // Starts over in place: the scene stays; the guild, its NPCs and its buildings go, and the hall is built anew in another style.
     // holdArrivals: a new Boss is alone until the tutorial lets the others in (ArrivalsOnHold).
-    void NewGame(bool holdArrivals = false, KingdomId kingdom = KingdomId.None, string guildName = null)
+    void NewGame(bool holdArrivals = false, KingdomId kingdom = KingdomId.None, string guildName = null, bool startBossTutorial = false)
     {
         AdventurerNpc.ClearGatherings();
         foreach (var npc in FindObjectsByType<AdventurerNpc>())
@@ -496,7 +496,7 @@ public partial class GuildBootstrap : MonoBehaviour
         ClearTown();
         guild = new Guild
         {
-            Copper = StartingCopper,
+            Copper = startBossTutorial ? 0 : Guild.StartingCopper,
             Story = narrative,
             Log = activityLog,
             Seed = rng.Next(),
@@ -505,6 +505,8 @@ public partial class GuildBootstrap : MonoBehaviour
         };
         guild.NeedsEvent += OnNeedsEvent;
         guild.ClassPending = holdArrivals;
+        if (startBossTutorial) guild.StartBossTutorial();
+        ResetTutorialState(startBossTutorial);
         ArenaBootstrap.BossKingdom = kingdom;
         ArenaBootstrap.PendingBossExperience = 0;
         ArenaBootstrap.BossGatheringExperience = 0;
@@ -641,6 +643,7 @@ public partial class GuildBootstrap : MonoBehaviour
             if (CaseMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (ContractsMenuOpen(keyboard, mouse)) { SyncCounterCursor(); prevPlayerPos = player.transform.position; return; }
             if (CounterModeOpen(keyboard, mouse)) { prevPlayerPos = player.transform.position; return; }
+            if (TutorialDialogueOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
         }
         CloseStaleNpcSheet();
         if (PauseMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
@@ -2211,6 +2214,7 @@ public partial class GuildBootstrap : MonoBehaviour
         DrawContractsMenu();
         DrawClassTutorial();
         DrawClassMenu();
+        DrawBossTutorial();
         DrawPauseMenu();
     }
 
@@ -2586,7 +2590,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void DrawBottomHint()
     {
-        if (counterMode || showPartyNote || showPlotNote || showBossMenu || showStorageMenu || openShop != null || CaseMenuShown || showContractsMenu || showClassMenu) return;
+        if (counterMode || showPartyNote || showPlotNote || showBossMenu || showStorageMenu || openShop != null || CaseMenuShown || showContractsMenu || showClassMenu || TutorialDialogueShown) return;
         float s = UiTheme.Scale;
         if (building)
         {
