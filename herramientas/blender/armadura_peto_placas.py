@@ -519,6 +519,8 @@ def world_uv(ob):
     while me.uv_layers:
         me.uv_layers.remove(me.uv_layers[0])
     me.uv_layers.new(name="UVMap")
+    for o in bpy.context.selected_objects:      # edit mode takes every selected mesh: a garment still selected
+        o.select_set(False)                     # after a join had its UVs (rune bands too) projected again
     bpy.context.view_layer.objects.active = ob
     ob.select_set(True)
     bpy.ops.object.mode_set(mode="EDIT")
