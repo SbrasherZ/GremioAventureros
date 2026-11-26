@@ -761,10 +761,7 @@ namespace AdventurersGuild.Core
                 (main != null && a.CanWield(main) ? main.Damage : 0) + OffHandShare * (off != null && a.CanWield(off) ? off.Damage : 0);
             var best = (a.MainHand, a.OffHand);
             double bestScore = Score(a.MainHand, a.OffHand);
-            var options = new List<Weapon>();
-            foreach (var w in pool) // a weapon outside the class's own is never taken up, only kept
-                if (w != null && (w == a.MainHand || w == a.OffHand || System.Linq.Enumerable.Contains(ClassWeapons.Of(a.Class), w.Family))) options.Add(w);
-            options.Add(null); // an empty hand is always an option
+            var options = new List<Weapon>(pool) { null }; // an empty hand is always an option
             foreach (var main in options)
                 foreach (var off in options)
                 {
