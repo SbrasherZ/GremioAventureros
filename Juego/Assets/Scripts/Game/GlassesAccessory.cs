@@ -13,7 +13,7 @@ public sealed class GlassesAccessory : MonoBehaviour
     public const float MinEyeSpan = 0.072f;               // clamp lower bound for measured inter-eye distance (m)
     public const float MaxEyeSpan = 0.110f;               // clamp upper bound for measured inter-eye distance (m)
     public const float LensWidthToEyeSpan = 0.72f;        // lens width as a share of inter-eye distance (leaves ~0.34 for nose bridge)
-    public const float LensHeightToWidth = 0.62f;         // slim rectangular secretary-style lens height-to-width ratio
+    public const float LensHeightToWidth = 0.76f;         // slim rectangular secretary-style lens height-to-width ratio
     public const float MinBridgeWidth = 0.012f;           // minimum bridge span between inner rims (m)
     public const float FrameThickness = 0.0026f;          // rim bar width/height (m)
     public const float FrameDepth = 0.0034f;              // front-to-back rim depth (m)
@@ -25,7 +25,7 @@ public sealed class GlassesAccessory : MonoBehaviour
     public const float TempleDropLength = 0.026f;         // angled ear-hook tip length behind the ear (m)
     public const float TempleDropAngleDeg = 42f;          // downward bend of the ear-hook tip (deg)
     public const float ForwardOffsetFromEyes = 0.092f;    // forward clearance from eye bone centres over lashes/nose bridge (m)
-    public const float VerticalOffsetFromEyes = -0.002f;  // subtle vertical seat relative to eye bone centres (m)
+    public const float VerticalOffsetFromEyes = 0.001f;    // lens centre on the drawn eye centre (m)
 
     public const float DefaultFrameMetallic = 0.50f;
     public const float DefaultFrameSmoothness = 0.72f;

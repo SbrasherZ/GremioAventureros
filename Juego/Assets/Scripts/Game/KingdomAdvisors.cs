@@ -6,6 +6,14 @@ using UnityEngine;
 // For now every kingdom shares Consejera Elisa so the other four advisors can be swapped in here later.
 public static class KingdomAdvisors
 {
+    const int MatureShare = 80;          // creator maturity bar, 0..100
+    const int LipstickCherryRed = 4;     // index in HumanBody.LipstickPalette
+    const int LipstickStrength = 85;
+    const int EyeshadowBurgundy = 8;     // index in HumanBody.EyeshadowPalette
+    const int EyelinerJetBlack = 1;      // index in HumanBody.EyelinerPalette
+    const int Blush = 24;
+    const int MarkByLeftOfMouth = 4;     // creator beauty mark option
+
     public sealed class AdvisorProfile
     {
         public string Name;
@@ -49,6 +57,16 @@ public static class KingdomAdvisors
             look.Set(HumanBody.HairShineLookId, 38);
             look.Set(HumanBody.FrecklesLookId, 0);
             look.Set(FaceMoods.LookId, FaceMoods.IndexOf(FaceMoodId));
+            // Grown-up office make-up (author: more made up, more mature).
+            CreatorPresets.MoveMaturity(look, MatureShare, Female);
+            look.Set(HumanBody.LipstickColorLookId, LipstickCherryRed);
+            look.Set("mouth_width", 60);
+            look.Set("lips_full", 72);
+            look.Set(HumanBody.LipstickStrengthLookId, LipstickStrength);
+            look.Set(HumanBody.EyeshadowColorLookId, EyeshadowBurgundy);
+            look.Set(HumanBody.EyelinerColorLookId, EyelinerJetBlack);
+            look.Set(HumanBody.BlushLookId, Blush);
+            look.Set(HumanBody.BeautyMarkLookId, MarkByLeftOfMouth);
             return look;
         }
 

@@ -10,7 +10,7 @@ public partial class GuildBootstrap
     const float TutorialPortraitStageX = 120f;
     const float TutorialPortraitStageY = 1000f;
     const float TutorialPortraitStageZ = 0f;
-    const int TutorialPortraitTexSize = 320;
+    const int TutorialPortraitTexSize = 512;
     const int TutorialPortraitTexDepth = 24;
     const float TutorialPortraitFov = 24f;
     const float TutorialPortraitNear = 0.05f;
@@ -18,6 +18,7 @@ public partial class GuildBootstrap
     const float TutorialPortraitYawDeg = 14f;
     const float TutorialPortraitCamDist = 0.98f;
     const float TutorialPortraitAimBelowEyes = 0.045f;
+    const string TutorialBowMaterialPrefix = "uniforme_mono";
     const float TutorialPortraitCamLift = 0.02f;
     const float TutorialPortraitAimChestToHead = 0.72f;
     const float TutorialPortraitFallbackAimY = 1.50f;
@@ -325,6 +326,7 @@ public partial class GuildBootstrap
         {
             var outfit = HeavyArmour.Equip(tutorialPortraitBody, 0, outfitPieces, kit: false);
             outfit.SetClothActive(false);
+            HideTutorialBow();
         }
 
         if (profile.HasGlasses)
@@ -361,6 +363,27 @@ public partial class GuildBootstrap
         tutorialPortraitCam.transform.localRotation = Quaternion.LookRotation(lookTarget - camLocalPos, Vector3.up);
     }
 
+    readonly System.Collections.Generic.List<Material> tutorialPortraitMaterials = new System.Collections.Generic.List<Material>();
+
+    // The author wants her without the school bow: its material slot is swapped for the invisible one, on this body only.
+    void HideTutorialBow()
+    {
+        var invisible = new Material(Resources.Load<Shader>("Personajes/EmptySlot")) { name = "EmptySlot" };
+        tutorialPortraitMaterials.Add(invisible);
+        foreach (var smr in tutorialPortraitBody.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+        {
+            var mats = smr.sharedMaterials;
+            bool changed = false;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                if (mats[i] == null || !mats[i].name.StartsWith(TutorialBowMaterialPrefix, System.StringComparison.OrdinalIgnoreCase)) continue;
+                mats[i] = invisible;
+                changed = true;
+            }
+            if (changed) smr.sharedMaterials = mats;
+        }
+    }
+
     void CreateTutorialPortraitLight(string lightName, Vector3 localPos, Color color, float range, float intensity)
     {
         var light = new GameObject(lightName).AddComponent<Light>();
@@ -387,6 +410,8 @@ public partial class GuildBootstrap
             tutorialPortraitStage = null;
         }
         tutorialPortraitBody = null;
+        foreach (var material in tutorialPortraitMaterials) if (material) Destroy(material);
+        tutorialPortraitMaterials.Clear();
         tutorialPortraitKingdom = (KingdomId)(-1);
 
         if (tutorialPortraitTex != null)
