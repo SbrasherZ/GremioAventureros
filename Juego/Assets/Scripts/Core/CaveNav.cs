@@ -124,7 +124,22 @@ namespace AdventurersGuild.Core
         /// <summary>
         /// True when a straight walk between two world points stays on walkable cells (sampled every half cell).
         /// </summary>
-        public static bool ClearLine(CaveMap map, float fromX, float fromZ, float toX, float toZ)
+        public static bool ClearLine(CaveMap map, float fromX, float fromZ, float toX, float toZ) =>
+            ClearSegment(map, fromX, fromZ, toX, toZ, sightOnly: false);
+
+        /// <summary>
+        /// True when a straight sightline between two world points hits no sight-blocking cell (sampled every half cell).
+        /// </summary>
+        public static bool ClearSight(CaveMap map, (float X, float Z) from, (float X, float Z) to) =>
+            ClearSight(map, from.X, from.Z, to.X, to.Z);
+
+        /// <summary>
+        /// True when a straight sightline between two world points hits no sight-blocking cell (sampled every half cell).
+        /// </summary>
+        public static bool ClearSight(CaveMap map, float fromX, float fromZ, float toX, float toZ) =>
+            ClearSegment(map, fromX, fromZ, toX, toZ, sightOnly: true);
+
+        static bool ClearSegment(CaveMap map, float fromX, float fromZ, float toX, float toZ, bool sightOnly)
         {
             if (map == null) throw new ArgumentNullException(nameof(map));
             float dx = toX - fromX;
@@ -134,7 +149,7 @@ namespace AdventurersGuild.Core
             if (dist <= 1e-5f)
             {
                 var (cx, cz) = map.WorldToCell(fromX, fromZ);
-                return map.Walkable(cx, cz);
+                return sightOnly ? !map.BlocksSight(cx, cz) : map.Walkable(cx, cz);
             }
 
             int steps = Math.Max(1, (int)Math.Ceiling(dist / step));
@@ -144,7 +159,7 @@ namespace AdventurersGuild.Core
                 float sx = fromX + dx * t;
                 float sz = fromZ + dz * t;
                 var (cx, cz) = map.WorldToCell(sx, sz);
-                if (!map.Walkable(cx, cz)) return false;
+                if (sightOnly ? map.BlocksSight(cx, cz) : !map.Walkable(cx, cz)) return false;
             }
             return true;
         }

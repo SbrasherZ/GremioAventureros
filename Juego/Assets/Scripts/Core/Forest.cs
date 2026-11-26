@@ -140,7 +140,7 @@ namespace AdventurersGuild.Core
             {
                 Seed = publicSeed, Width = w, Height = h, CellSize = ForestTuning.CellSize,
                 Cells = new CaveCell[total], Biomes = new CaveBiome[total], ChamberGrid = chamberGrid,
-                Heights = new float[total], EntranceFacing = (0, 1), HasStream = tags.Stream || tags.River
+                Heights = new float[total], SeeOver = new bool[total], EntranceFacing = (0, 1), HasStream = tags.Stream || tags.River
             };
             var map = new ForestMap { Seed = publicSeed, Nav = nav, Ground = ground };
 
@@ -1317,7 +1317,9 @@ namespace AdventurersGuild.Core
                 {
                     int idx = z * w + x;
                     if (x < b || x >= w - b || z < b || z >= h - b) { ground[idx] = ForestGround.Thicket; nav.ChamberGrid[idx] = -1; }
-                    var cell = GroundToCell(ground[idx]); nav.Cells[idx] = cell;
+                    var g = ground[idx];
+                    var cell = GroundToCell(g); nav.Cells[idx] = cell;
+                    if (nav.SeeOver != null) nav.SeeOver[idx] = g == ForestGround.Deep || g == ForestGround.Fence;
                     if (cell == CaveCell.Rock) nav.ChamberGrid[idx] = -1;
                 }
         }

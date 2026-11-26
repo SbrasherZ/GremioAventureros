@@ -138,6 +138,7 @@ namespace AdventurersGuild.Core
         public CaveBiome[] Biomes;
         public int[] ChamberGrid;
         public float[] Heights;
+        public bool[] SeeOver;
         public readonly List<CaveChamber> Chambers = new List<CaveChamber>();
         public readonly List<CavePassage> Passages = new List<CavePassage>();
         public readonly List<CaveVein> Veins = new List<CaveVein>();
@@ -156,6 +157,14 @@ namespace AdventurersGuild.Core
         public CaveBiome Biome(int x, int z) => InBounds(x, z) ? Biomes[z * Width + x] : CaveBiome.Bare;
 
         public bool Walkable(int x, int z) => Cell(x, z) != CaveCell.Rock;
+
+        public bool BlocksSight(int x, int z)
+        {
+            if (!InBounds(x, z)) return true;
+            int idx = z * Width + x;
+            if (Cells[idx] != CaveCell.Rock) return false;
+            return SeeOver == null || idx >= SeeOver.Length || !SeeOver[idx];
+        }
 
         public int ChamberAt(int x, int z) => InBounds(x, z) ? ChamberGrid[z * Width + x] : -1;
 

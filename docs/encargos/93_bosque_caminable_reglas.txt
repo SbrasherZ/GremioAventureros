@@ -1,0 +1,29 @@
+Task 93: pure rules needed to play a forest errand. No Unity code.
+
+Work alone: do not start subagents; read and edit the files yourself before you finish. Do NOT run any shell command, Unity, tests, git add or git commit.
+
+Read: CLAUDE.md (technical rules), Juego/Assets/Scripts/Core/Errands.cs, the top part of Core/Forest.cs (types, ForestTuning, Generate), the class CaveMap in Core/Cave.cs (lines 120-220), Core/CaveNav.cs, the classes EnemySpec in Core/Enemies.cs and Duelist (search Core for class Duelist and DuelRules), and Tests/ErrandTests.cs.
+
+You may create Core/ErrandRun.cs and Tests/ErrandRunTests.cs, and make small edits in Core/Cave.cs (only CaveMap), Core/CaveNav.cs and Core/Forest.cs (only to fill the new array). Do not write .meta files.
+
+1. SEE OVER LOW OBSTACLES
+CaveMap gets bool[] SeeOver (null for caves) and a method BlocksSight(x, z): a cell blocks sight when it is not walkable and not marked SeeOver. Add CaveNav.ClearSight(map, fromX, fromZ, toX, toZ), the same sampling as ClearLine but using BlocksSight, so eyes and arrows cross deep water and fences while walking still cannot. ClearLine keeps its current behaviour. The forest generator marks SeeOver true for Deep and Fence ground.
+
+2. SCALE TO THE PARTY
+ErrandRules.ScaleToParty(Errand errand, int partySize) (it may live in ErrandRun.cs as a partial or a separate static class if that is cleaner): multiplies every enemy group count by SoloEnemyFactor 0.7 for 1, PairEnemyFactor 0.85 for 2 and 1.0 for 3 or more, rounding to nearest, at least 1 per group, and recalculates the count of every clear goal from the scaled groups. It must not change bring goals or pay. Calling it modifies the errand once; named constants.
+
+3. ENEMY SPECS
+ErrandEncounters.Specs(Errand errand, int seed) returns a list of (EnemySpec Spec, ErrandSpot Spot), one per enemy, deterministic: Goblin gives Species.Goblin with a weapon picked among the goblin weapons used by the dungeon director (never the shaman for rank F), Wolf gives Species.Wolf, Slime gives Species.Slime, Bandit gives a human duelist enemy exactly like the arena builds companions (Species.Goblin with a Duelist and the weapon from DuelRules.Style), random class among DuelRules.SkilledClasses, level BanditLevel 3, Pericia BanditPericia 25, without active skills if the Duelist type allows it. Every spec gets its own Seed.
+
+4. ERRAND PROGRESS
+sealed class ErrandRun, built from an Errand, a ForestMap and a seed:
+- Pickups: for every bring goal, a list of pickup points chosen deterministically from the forest spots of the right kind: hierbas uses Herb, madera uses Wood, piedra uses Stone, pez_rio and carpa_dorada use Fish, every other object uses Item; if the map has no spot of that kind use Item spots. For recover errands with camp enemies, prefer the Item spots nearest to the camp. Each pickup has Position (cell X, Z), ItemId, Units and Taken. Units per pickup: GatherUnitsPerSpot 3 for hierbas, madera, piedra and the minerals, 1 for everything else; create just enough pickups to cover the goal count (the last one may hold fewer units). If the map has fewer spots than needed, put the remaining units into the existing pickups so the goal is always reachable. Two pickups never share a cell.
+- bool Take(int pickupIndex): marks it taken and adds its units to that goal, false if already taken or out of range.
+- void EnemyDown(ErrandSpot spot): adds one to the clear goal of that spot, if any.
+- int[] Done (one entry per errand goal, clamped to the goal count).
+- ErrandOutcome Evaluate(bool groupFell, bool expired) using ErrandRules.Evaluate.
+- Constants for hold seconds: PickupHoldSeconds 2.5, ReturnRadiusMetres 4.
+
+TESTS (class ErrandRunTests; load the real library like ErrandTests): for every template whose map biome is forest, seeds 0..99 (skip cave results): every bring goal can be completed by taking all pickups (Done equals counts), all pickups walkable and distinct, clearing all enemies completes the clear goals, Evaluate is Completed after both. ScaleToParty examples (camp 5 solo gives 4, pair gives 4, trio 5; group of 1 stays 1; clear goal follows). Specs count equals the enemy total, bandits have a Duelist. ClearSight true and ClearLine false across a synthetic map with one SeeOver cell; both false across a normal rock cell.
+
+Keep it compact (ErrandRun.cs under 220 lines). REPORT briefly what you did.
