@@ -132,8 +132,9 @@ namespace AdventurersGuild.Core
     {
         static readonly WeaponFamily[][] ByClass = // same order as AdventurerClass
         {
-            // Warrior. Strength (Berserker, Gladiator): axes, hammers, greatswords, spear. Technique (Swordsman, Samurai): swords, katana, rapier.
-            new[] { WeaponFamily.Sword, WeaponFamily.Katana, WeaponFamily.Axe, WeaponFamily.Mace, WeaponFamily.Spear, WeaponFamily.Rapier },
+            // Warrior: every melee family, shield included; no magic and no bows or crossbows (author, 2026-11-25). The first one is the starter.
+            new[] { WeaponFamily.Sword, WeaponFamily.Katana, WeaponFamily.Axe, WeaponFamily.Mace, WeaponFamily.Spear, WeaponFamily.Rapier,
+                WeaponFamily.Dagger, WeaponFamily.Gauntlets, WeaponFamily.Shield },
             // Knight. Shield (Templar, Royal Guard) and Oath (Paladin, Dark Knight): sword, mace or spear, with a shield.
             new[] { WeaponFamily.Sword, WeaponFamily.Mace, WeaponFamily.Spear, WeaponFamily.Shield },
             // Brawler. Discipline (Monk, Spirit Fist) and Instinct (Pugilist, Beast Fighter, who favours claws): fists.

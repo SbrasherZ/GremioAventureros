@@ -55,7 +55,7 @@ public static class DisplayText
     // The class menu at the vocation crystal, in AdventurerClass order.
     static readonly string[] ClassWeaponLines =
     {
-        "Espada (también katana, hacha, maza, lanza o estoque)", "Espada y escudo (también maza o lanza)", "Guanteletes", "Dagas (también estoque)",
+        "Todas las de cuerpo a cuerpo: espadas, dagas, hachas, martillos, lanzas, guanteletes y escudo", "Espada y escudo (también maza o lanza)", "Guanteletes", "Dagas (también estoque)",
         "Arco (también ballestas)", "Bastón (también varita, grimorio u orbe)", "Foco oscuro (también bastón, grimorio, daga ritual u orbe)",
         "Maza (también símbolo sagrado, bastón u orbe)",
     };
@@ -70,6 +70,19 @@ public static class DisplayText
         "Desgasta: maldice, envenena y roba vida. Usa maná.",
         "Sostiene al grupo: cura y quita estados. Usa maná.",
     };
+    // What the class is, told before the first stat points.
+    static readonly string[] ClassAboutLines =
+    {
+        "El Guerrero domina todas las armas cuerpo a cuerpo. Se mete entre los enemigos y los castiga, pesado y fuerte o ligero y rápido, como quieras.",
+        "El Caballero es el muro del grupo: con su escudo atrae a los enemigos y aguanta los golpes para que los demás peguen.",
+        "El Luchador pelea con los puños. Junta ki golpeando y lo gasta en técnicas que cortan los ataques del enemigo.",
+        "El Ladrón espera su momento: se esconde, aparece por la espalda y termina con su presa. Es ágil, pero aguanta poco.",
+        "El Tirador pelea de lejos con arco o ballesta y mantiene a raya a todo lo que intenta acercarse.",
+        "El Hechicero manda sobre la magia: daña a varios a la vez, pero es frágil y sus hechizos fuertes tardan en prepararse.",
+        "El Brujo hace tratos con la oscuridad: maldice, envenena y roba vida. Algún hechizo lo paga con su propia sangre.",
+        "El Sanador mantiene vivo al grupo: cura, quita estados y, si hace falta, ataca con luz.",
+    };
+    public static string ClassAbout(AdventurerClass c) => ClassAboutLines[(int)c];
     public static string ClassWeapon(AdventurerClass c) => ClassWeaponLines[(int)c];
     public static string ClassRole(AdventurerClass c) => ClassRoleLines[(int)c];
 

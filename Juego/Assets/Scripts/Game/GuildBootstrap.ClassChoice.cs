@@ -14,7 +14,7 @@ public partial class GuildBootstrap
     const float CrystalMarkerHeight = 1.85f;     // metres over the floor
     const float ClassTutorialTop = 92f, ClassTutorialWidth = 640f;
     const float ClassMenuWidth = 1080f, ClassMenuHeight = 680f, ClassListWidth = 210f, ClassListButtonHeight = 46f;
-    const float ClassConfirmWidth = 520f, ClassConfirmHeight = 220f, ClassStatsWidth = 720f, ClassStatsHeight = 600f;
+    const float ClassConfirmWidth = 520f, ClassConfirmHeight = 220f, ClassStatsWidth = 720f, ClassStatsHeight = 680f;
 
     // Test switch (as ResistCompanyOverride): true makes NPCs and viewers arrive already verified and armed, for tests about other things.
     public static bool NpcsArriveVerified;
@@ -283,9 +283,12 @@ public partial class GuildBootstrap
         var stats = guild.PlayerStats;
         float gap = 8f * s;
         UiTheme.FitLabel(new Rect(r.x, r.y, r.width, 28f * s), $"[ Tus primeros puntos ] {DisplayText.Of(guild.PlayerClass)}", UiTheme.WindowTitle);
-        UiTheme.FitLabel(new Rect(r.x, r.y + 34f * s, r.width, 26f * s), $"Quedan {stats.Unspent} puntos · máximo por estadística {stats.Cap}", classAccentStyle);
+        GUI.Label(new Rect(r.x, r.y + 30f * s, r.width, 48f * s), DisplayText.ClassAbout(guild.PlayerClass), classTextStyle); // two lines at full size
         var (first, second) = ClassGuide.Advice[(int)guild.PlayerClass];
-        float y = r.y + 66f * s, footer = 90f * s;
+        UiTheme.FitLabel(new Rect(r.x, r.y + 80f * s, r.width, 24f * s),
+            $"Recomendado: 1.º {StatList(first)} · 2.º {StatList(second)}. Es solo un consejo: repartí como quieras.", classTextStyle);
+        UiTheme.FitLabel(new Rect(r.x, r.y + 108f * s, r.width, 26f * s), $"Quedan {stats.Unspent} puntos · máximo por estadística {stats.Cap}", classAccentStyle);
+        float y = r.y + 140f * s, footer = 90f * s;
         float rowH = (r.yMax - footer - y) / StatBlock.Count;
         float nameW = 140f * s, tagW = 42f * s, btn = Mathf.Min(34f * s, rowH - 4f * s), valueW = 44f * s;
         for (int i = 0; i < StatBlock.Count; i++, y += rowH)

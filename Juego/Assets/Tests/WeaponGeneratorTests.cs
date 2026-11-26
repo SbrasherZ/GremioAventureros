@@ -203,7 +203,11 @@ namespace AdventurersGuild.Core.Tests
         public void TheNewFamiliesGoToTheirClasses()
         {
             Assert.IsTrue(ClassWeapons.CanWield(AdventurerClass.Marksman, WeaponFamily.RepeatingCrossbow));
-            Assert.IsTrue(ClassWeapons.CanWield(AdventurerClass.Warrior, WeaponFamily.Rapier), "the swordsman's rapier");
+            // The Warrior wields every melee family, and no magic or ranged one.
+            foreach (var f in new[] { WeaponFamily.Sword, WeaponFamily.Katana, WeaponFamily.Rapier, WeaponFamily.Dagger, WeaponFamily.Axe, WeaponFamily.Mace, WeaponFamily.Spear, WeaponFamily.Gauntlets, WeaponFamily.Shield })
+                Assert.IsTrue(ClassWeapons.CanWield(AdventurerClass.Warrior, f), f.ToString());
+            foreach (var f in new[] { WeaponFamily.Bow, WeaponFamily.Crossbow, WeaponFamily.Staff, WeaponFamily.Wand, WeaponFamily.DarkFocus, WeaponFamily.HolySymbol })
+                Assert.IsFalse(ClassWeapons.CanWield(AdventurerClass.Warrior, f), f.ToString());
             foreach (var c in new[] { AdventurerClass.Sorcerer, AdventurerClass.Warlock })
             {
                 Assert.IsTrue(ClassWeapons.CanWield(c, WeaponFamily.Grimoire), c.ToString());
