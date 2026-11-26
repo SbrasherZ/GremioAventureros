@@ -51,11 +51,10 @@ public partial class GuildBootstrap
         if (look == null || !player) { thirdPerson = false; return; }
         var root = new GameObject("CuerpoJefe").transform;
         root.SetParent(player.transform, false); // the figure hangs 1 m below its root, as the CharacterController's centre sits
-        playerFigure = AdventurerFigure.CreatePlayer(root, Attire.Worker, look,
+        playerFigure = AdventurerFigure.CreateBoss(root, look,
             PaletteAt(SkinPalette, look.Get("skin_color")),
             PaletteAt(HairPalette, look.Get("hair_color")),
-            PaletteAt(EyePalette, look.Get("eye_color")));
-        playerFigure.ShowBossAccessories(guild.PlayerGear);
+            PaletteAt(EyePalette, look.Get("eye_color")), guild.PlayerGear);
         playerFigure.FaceWhileWalking = true; // steps sideways and back while facing where the player looks
         playerFigure.Show(true);
         playerBody = FirstPersonBody.Create(playerFigure, cam, player.transform);
@@ -63,15 +62,10 @@ public partial class GuildBootstrap
         EyeLocal = new Vector3(0, playerBody.EyeHeightAboveFeet - PlayerFeetBelowOrigin, 0);
     }
 
-    // After the stockings or gloves change in the inventory: the walking body wears (or loses) them at once.
-    void RefreshPlayerAccessories()
+    // After the civil clothes change in the inventory: the walking body is dressed again at once (3D pieces go on at Build).
+    void RefreshPlayerClothes()
     {
-        if (!playerFigure || guild == null) return;
-        var gear = guild.PlayerGear;
-        var pair = gear.Civil[(int)GearSlot.Stockings];
-        playerFigure.Human?.SetStocking(pair != null ? StockingGear.LookOf(pair, gear.StockingSides) : StockingLook.None);
-        var gloves = gear.Civil[(int)GearSlot.Gloves];
-        playerFigure.Human?.SetGloves(gloves != null ? GloveGear.LookOf(gloves, gear.GloveSides) : GloveLook.None);
+        if (playerFigure && guild != null) SpawnPlayerBody();
     }
 
     void PlayerViewKeys(Keyboard keyboard)

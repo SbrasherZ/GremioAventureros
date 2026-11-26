@@ -268,7 +268,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void SaveRoundTripKeepsBossRelationAndVersion41LoadsZero()
         {
-            Assert.AreEqual(52, SaveFormat.Version); // 52: Boss tutorial progress
+            Assert.AreEqual(53, SaveFormat.Version); // 53: the Boss clothes are garments
 
             var g = new Guild();
             g.Adventurers.Add(new Adventurer("Ana") { BossRelation = -65 });

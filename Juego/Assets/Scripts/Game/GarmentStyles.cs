@@ -11,12 +11,13 @@ public static class GarmentStyles
         ("Camisa roja", new Color(0.62f, 0.16f, 0.16f)),
         ("Jubón verde", new Color(0.18f, 0.42f, 0.24f)),
         ("Parte de arriba del uniforme", new Color(0.09f, 0.11f, 0.24f)), // UniformTop: a 3D piece, not paint
+        ("Camisa de trabajador", new Color(0.2f, 0.3f, 0.55f)), // GearTuning.BossShirtStyle: the guild's blue
     };
 
     // How much each chest garment lets the nipple show (author, 2026-11-24: shirts with and without a bra, by
     // intensity): fine linen with no bra marks most, a padded doublet not at all. Same order as ChestStyles.
     // A secret stat (author, 2026-11-25): never shown on screen.
-    static readonly float[] ChestNipple = { 0.8f, 0f, 0.6f, 0f, 0.3f }; // the uniform top: uniforme_f.py PEZON
+    static readonly float[] ChestNipple = { 0.8f, 0f, 0.6f, 0f, 0.3f, 0f }; // the uniform top: uniforme_f.py PEZON
 
     static readonly (string Name, Color Color)[] LegsStyles =
     {
@@ -25,6 +26,7 @@ public static class GarmentStyles
         ("Pantalón gris", new Color(0.42f, 0.43f, 0.46f)),
         ("Falda tableada del uniforme", new Color(0.09f, 0.11f, 0.24f)), // UniformSkirt
         ("Pantalón del uniforme", new Color(0.16f, 0.16f, 0.18f)), // UniformTrousers
+        ("Pantalón de trabajador", new Color(0.30f, 0.21f, 0.14f)), // GearTuning.BossTrousersStyle
     };
 
     static readonly (string Name, Color Color)[] FeetStyles =
@@ -32,6 +34,7 @@ public static class GarmentStyles
         ("Botas de cuero", new Color(0.30f, 0.18f, 0.10f)),
         ("Botas negras", new Color(0.12f, 0.12f, 0.14f)),
         ("Mocasines del uniforme", new Color(0.12f, 0.08f, 0.06f)), // UniformShoes
+        ("Botas de trabajador", new Color(0.24f, 0.14f, 0.08f)), // GearTuning.BossBootsStyle
     };
 
     // The school uniform (author, 2026-11-25): the reincarnated's starting clothes, 3D pieces (HeavyArmour civil pieces)

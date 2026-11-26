@@ -714,6 +714,7 @@ public partial class GuildBootstrap
         if (guild == null) return;
         guild.PlayerGear.TopTuckedIn = tuckedIn;
         inventoryPreviewDirty = true;
+        RefreshPlayerClothes();
         Save();
     }
 
@@ -742,7 +743,7 @@ public partial class GuildBootstrap
         if (guild == null || sides < 0 || sides >= InventorySidesLabels.Length) return;
         guild.PlayerGear.StockingSides = sides;
         inventoryPreviewDirty = true;
-        RefreshPlayerAccessories();
+        RefreshPlayerClothes();
         Save();
     }
 
@@ -752,7 +753,7 @@ public partial class GuildBootstrap
         if (guild == null || sides < 0 || sides >= InventorySidesLabels.Length) return;
         guild.PlayerGear.GloveSides = sides;
         inventoryPreviewDirty = true;
-        RefreshPlayerAccessories();
+        RefreshPlayerClothes();
         Save();
     }
 
@@ -1876,7 +1877,7 @@ public partial class GuildBootstrap
             if (selectedBackpackIndex == index && gear.Backpack[index] == null)
                 selectedBackpackIndex = -1;
             inventoryPreviewDirty = true;
-            RefreshPlayerAccessories();
+            RefreshPlayerClothes();
             Save();
         }
         else
@@ -1890,7 +1891,7 @@ public partial class GuildBootstrap
         if (guild.PlayerGear.Unequip(slot, civil))
         {
             inventoryPreviewDirty = true;
-            RefreshPlayerAccessories();
+            RefreshPlayerClothes();
             Save();
         }
         else

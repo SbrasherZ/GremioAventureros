@@ -39,7 +39,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsNull(gear.OffHand);
             Assert.AreEqual(BossGear.BackpackSize, gear.FreeCells);
             Assert.IsTrue(gear.Armour.All(x => x == null));
-            Assert.IsTrue(gear.Civil.All(x => x == null));
+            Assert.AreEqual(BossGear.BossClothes().Length, gear.Civil.Count(x => x != null)); // shirt, trousers and boots
             Assert.AreEqual(0f, gear.PhysicalDefence);
             Assert.AreEqual(0f, gear.MagicalDefence);
 
@@ -287,7 +287,7 @@ namespace AdventurersGuild.Core.Tests
             gear.Backpack[BossGear.BackpackSize - 1] = GearItem.OfWeapon(WeaponGenerator.Generate(WeaponFamily.Wand, 55, null, Rarity.Common));
 
             gear.TopTuckedIn = true;
-            Assert.AreEqual(52, SaveFormat.Version); // 52: Boss tutorial progress
+            Assert.AreEqual(53, SaveFormat.Version); // 53: the Boss clothes are garments
             var json = SaveFormat.Write(SaveFormat.Capture(g));
             var restored = SaveFormat.Restore(SaveFormat.Read(json));
             var loaded = restored.PlayerGear;
@@ -324,7 +324,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsNull(guild.PlayerGear.OffHand);
             Assert.AreEqual(BossGear.BackpackSize, guild.PlayerGear.FreeCells);
             Assert.IsTrue(guild.PlayerGear.Armour.All(x => x == null));
-            Assert.IsTrue(guild.PlayerGear.Civil.All(x => x == null));
+            Assert.AreEqual(BossGear.BossClothes().Length, guild.PlayerGear.Civil.Count(x => x != null)); // shirt, trousers and boots
 
             var v38Data = new SaveData { Version = 38, Copper = 100, PlayerGear = null };
             var fromDto = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(v38Data)));

@@ -14,6 +14,8 @@ namespace AdventurersGuild.Core
     {
         public const int SlotCount = 5; // armour slots
         public const int CivilSlotCount = 7; // civil slots: the five above plus Stockings and Gloves
+        // The guild master's own work clothes: their style numbers in the presentation's civil garment lists (GarmentStyles).
+        public const int BossShirtStyle = 5, BossTrousersStyle = 5, BossBootsStyle = 3;
         public const int StarterWeaponSeed = 42; // SwordShape length 0.613 < 0.75: ShortSword
         public const int StackMax = 99; // units of one resource per backpack cell
 
@@ -457,9 +459,22 @@ namespace AdventurersGuild.Core
             TopTuckedIn = false;
         }
 
-        public static BossGear Starter() => new BossGear
+        // Shirt, trousers and boots: separate garments the Boss starts with and may take off or swap (author, 2026-11-26).
+        public static GearItem[] BossClothes() => new[]
         {
-            MainHand = GearItem.OfWeapon(WeaponGenerator.Generate(WeaponFamily.Sword, GearTuning.StarterWeaponSeed, null, Rarity.Common)),
+            GearItem.OfGarment(GearSlot.Chest, GearTuning.BossShirtStyle, 0),
+            GearItem.OfGarment(GearSlot.Legs, GearTuning.BossTrousersStyle, 0),
+            GearItem.OfGarment(GearSlot.Feet, GearTuning.BossBootsStyle, 0),
         };
+
+        public static BossGear Starter()
+        {
+            var gear = new BossGear
+            {
+                MainHand = GearItem.OfWeapon(WeaponGenerator.Generate(WeaponFamily.Sword, GearTuning.StarterWeaponSeed, null, Rarity.Common)),
+            };
+            foreach (var garment in BossClothes()) gear.Civil[(int)garment.Slot] = garment;
+            return gear;
+        }
     }
 }

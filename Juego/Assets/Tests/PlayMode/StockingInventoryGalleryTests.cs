@@ -31,12 +31,16 @@ public class StockingInventoryGalleryTests : GuildSceneFixture
             Call("SpawnPlayerBody");
             var gear = Game.Guild.PlayerGear;
             string sex = female ? "mujer" : "hombre";
+            foreach (var garment in BossGear.BossClothes()) gear.Civil[(int)garment.Slot] = garment;
 
+            Time.timeScale = 1f; // the booted scene is paused: a Cloth skirt built at time 0 is not drawn
             Call("OpenInventoryMenu");
             Field("inventoryCivilTab").SetValue(Game, true);
             for (int i = 0; i < 20; i++) yield return null;
             yield return new WaitForSecondsRealtime(1.5f);
             Assert.IsNotNull(GameObject.Find("InventarioFigura"), "the preview builds the Boss's figure");
+            yield return Shot($"ropa_{sex}_puesta");
+            gear.Civil[(int)GearSlot.Legs] = null; // trousers cover stockings: off for the stocking and glove shots
             yield return Shot($"medias_{sex}_sin_medias");
 
             foreach (int type in Types)
@@ -84,7 +88,36 @@ public class StockingInventoryGalleryTests : GuildSceneFixture
             yield return new WaitForSecondsRealtime(1.0f);
             yield return Shot($"medias_{sex}_combate");
 
+            // Undressed, in the school uniform, and the walking body seen from behind.
+            Field("inventoryCivilTab").SetValue(Game, true);
+            System.Array.Clear(gear.Civil, 0, gear.Civil.Length);
+            Field("inventoryPreviewDirty").SetValue(Game, true);
+            yield return new WaitForSecondsRealtime(0.7f);
+            yield return Shot($"ropa_{sex}_nada");
+            gear.Civil[(int)GearSlot.Chest] = GearItem.OfGarment(GearSlot.Chest, GarmentStyles.UniformTop, 0);
+            gear.Civil[(int)GearSlot.Legs] = GearItem.OfGarment(GearSlot.Legs, female ? GarmentStyles.UniformSkirt : GarmentStyles.UniformTrousers, 0);
+            gear.Civil[(int)GearSlot.Feet] = GearItem.OfGarment(GearSlot.Feet, GarmentStyles.UniformShoes, 0);
+            Field("inventoryPreviewDirty").SetValue(Game, true);
+            yield return new WaitForSecondsRealtime(0.7f);
+            yield return Shot($"ropa_{sex}_uniforme");
             Call("CloseInventoryMenu");
+            var controller = (CharacterController)Field("player").GetValue(Game); // away from the wall behind the spawn point
+            controller.enabled = false;
+            controller.transform.position += controller.transform.forward * 4f;
+            controller.enabled = true;
+            Field("thirdPerson").SetValue(Game, true);
+            foreach (var worn in new[] { "uniforme", "jefe" })
+            {
+                if (worn == "jefe")
+                {
+                    System.Array.Clear(gear.Civil, 0, gear.Civil.Length);
+                    foreach (var garment in BossGear.BossClothes()) gear.Civil[(int)garment.Slot] = garment;
+                }
+                Call("RefreshPlayerClothes");
+                yield return new WaitForSecondsRealtime(1.0f);
+                yield return Shot($"ropa_{sex}_caminando_{worn}");
+            }
+            Field("thirdPerson").SetValue(Game, false);
             gear.Civil[(int)GearSlot.Stockings] = null;
             gear.StockingSides = 0;
             gear.Civil[(int)GearSlot.Gloves] = null;

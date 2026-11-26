@@ -391,7 +391,8 @@ namespace AdventurersGuild.Core
         // 50: class verification (SaveData.ClassPending, BossClass, AdventurerData.ClassPending); older saves are verified, the Boss a Warrior.
         // 51: guild kingdom and name (SaveData.Kingdom, GuildName); older saves load KingdomId.None and Guild.DefaultGuildName.
         // 52: Boss tutorial progress (SaveData.TutorialStep, TutorialGoldGranted, TutorialBuildOpened); older saves load as Done with gold granted.
-        public const int Version = 52;
+        // 53: the Boss's work clothes are garments; an older save gets them in its empty chest, legs and feet civil slots.
+        public const int Version = 53;
         static readonly CellRect OldReception = new CellRect(-6, -4, 6, 4);
         static readonly CellRect OldClassRoom = new CellRect(-14, -4, -6, 4);
         static readonly CellRect OldBossOffice = new CellRect(6, -4, 13, 2);
@@ -588,6 +589,12 @@ namespace AdventurersGuild.Core
             if (data.Version < 50) { data.ClassPending = false; data.BossClass = AdventurerClass.Warrior; }
             if (data.Version < 51) { data.Kingdom = KingdomId.None; data.GuildName = null; }
             if (data.Version < 52) { data.TutorialStep = TutorialStep.Done; data.TutorialGoldGranted = true; data.TutorialBuildOpened = false; }
+            if (data.Version < 53 && data.PlayerGear != null)
+            {
+                var civil = data.PlayerGear.Civil ??= new List<GearItemData>();
+                while (civil.Count < GearTuning.CivilSlotCount) civil.Add(null);
+                foreach (var garment in BossGear.BossClothes()) civil[(int)garment.Slot] ??= Of(garment);
+            }
             data.Version = Version;
             return data;
         }

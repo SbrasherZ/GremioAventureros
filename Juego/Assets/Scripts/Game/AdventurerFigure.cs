@@ -224,24 +224,35 @@ public partial class AdventurerFigure : MonoBehaviour
     }
 
     // The player's own character, as made in the character creator: its sliders, skin, hair and eye colours instead of a seed's.
-    // civil: 3D civil garments worn instead of the attire's outfit (the inventory's Civil preview).
-    public static AdventurerFigure CreatePlayer(Transform root, Attire attire, CharacterLook look, Color skin, Color hair, Color eyes, string[] civil = null)
+    // civil: 3D civil garments worn instead of the attire's outfit.
+    public static AdventurerFigure CreatePlayer(Transform root, Attire attire, CharacterLook look, Color skin, Color hair, Color eyes, string[] civil = null,
+        bool bossClothes = false)
     {
         var f = root.gameObject.AddComponent<AdventurerFigure>();
         f.civil = civil;
+        f.bossClothes = bossClothes;
         f.customLook = look;
         f.customHair = hair;
         f.customEyes = eyes;
         f.Build(attire, SaveFormat.StableHash(look.Name ?? ""), skin, gender: look.Female ? Gender.Female : Gender.Male);
         f.clips?.SetStance(IdleStances.ValidStance(look.IdleStance, look.Female)); // Expresividad
         f.clips?.SetSitStyle(look.SitStyle);
-        if (f.human != null && civil == null)
+        if (f.human != null && civil == null && !bossClothes)
         {
             var p = f.paint; // a worker's undyed linen reads as bare skin on a pale player
             p.Shirt = PlayerShirt;
             if (p.Sleeve.a > 0f) p.Sleeve = PlayerShirt;
             f.human.SetOutfit(p);
         }
+        return f;
+    }
+
+    // The Boss in his civil clothes: only what BossGear.Civil holds, down to the underwear when nothing is worn.
+    public static AdventurerFigure CreateBoss(Transform root, CharacterLook look, Color skin, Color hair, Color eyes, BossGear gear)
+    {
+        var worn = CivilPieces(gear, look.Female);
+        var f = CreatePlayer(root, Attire.Worker, look, skin, hair, eyes, worn.Length > 0 ? worn : null, bossClothes: true);
+        f.ShowBossCivil(gear);
         return f;
     }
 
@@ -256,6 +267,7 @@ public partial class AdventurerFigure : MonoBehaviour
     };
 
     string[] civil; // set before Build: 3D civil garments worn instead of the class's painted outfit and pieces
+    bool bossClothes; // set before Build: the painted zones come from the Boss's garments (ShowBossCivil)
     CharacterLook customLook; // set by CreatePlayer before Build
     Color customHair, customEyes;
     PaintedOutfit paint;      // as the tailor left it, for CreatePlayer to recolour
@@ -843,7 +855,7 @@ public partial class AdventurerFigure : MonoBehaviour
 
         bool uniformed = civil != null && civil.Length > 0 && human != null;
         bool armoured = attire == Attire.Knight && human != null && !uniformed;
-        var t = new Tailor(look) { Vroid = human != null, Armoured = armoured, Bare = uniformed };
+        var t = new Tailor(look) { Vroid = human != null, Armoured = armoured, Bare = uniformed && !bossClothes, PaintOnly = bossClothes };
         t.Dress(attire);
         if (human != null)
         {

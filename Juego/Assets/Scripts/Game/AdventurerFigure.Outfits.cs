@@ -177,6 +177,7 @@ public partial class AdventurerFigure
         public float LegSwing = 1, ChestFront, BackZ, BadgeZ, Top = 1.84f, ArmSpread = 6;
         public bool Vroid, Armoured;
         public bool Bare; // 3D civil garments instead of the class outfit: no paint, no pieces (hair and beard stay)
+        public bool PaintOnly; // the Boss: the worker's painted zones alone (his garments colour them), no belt and no apron
         public PaintedOutfit Paint;
         readonly Look L;
         readonly System.Random R;
@@ -569,6 +570,7 @@ public partial class AdventurerFigure
             Pelvis(pants);
             Legs(pants, boots, 0.28f);
             Arms(shirt, 0.55f, null, 1f, 0, null);
+            if (PaintOnly) return;
             Belt(apron, 1.0f, 0.045f, null);
             Torso.Beam(apron, new Vector3(0, 1.37f, ChestFront + 0.005f), new Vector3(0, 1.01f, WaistFront() + 0.01f), 0.21f * W, 0.012f);
             for (int s = -1; s <= 1; s += 2)

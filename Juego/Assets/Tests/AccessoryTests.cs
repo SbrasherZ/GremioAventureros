@@ -110,6 +110,33 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void TheBossStartsInHisOwnClothesAndTakingThemOffIsSaved()
+        {
+            var g = new Guild();
+            var civil = g.PlayerGear.Civil;
+            Assert.AreEqual(GearTuning.BossShirtStyle, civil[(int)GearSlot.Chest].Style);
+            Assert.AreEqual(GearTuning.BossTrousersStyle, civil[(int)GearSlot.Legs].Style);
+            Assert.AreEqual(GearTuning.BossBootsStyle, civil[(int)GearSlot.Feet].Style);
+
+            foreach (var slot in new[] { GearSlot.Chest, GearSlot.Legs, GearSlot.Feet })
+                Assert.IsTrue(g.PlayerGear.Unequip(slot, true));
+            var loaded = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g)))).PlayerGear;
+            Assert.IsTrue(loaded.Civil.All(x => x == null), "a current save keeps the Boss undressed");
+            Assert.AreEqual(3, loaded.Backpack.Count(x => x != null && x.Kind == GearKind.Garment));
+        }
+
+        [Test]
+        public void AnOlderSaveGetsTheBossClothesOnlyInItsEmptySlots()
+        {
+            const string json = "{\"Version\":52,\"PlayerGear\":{\"Backpack\":[],\"Armour\":[],\"Civil\":[null,{\"Kind\":2,\"Slot\":1,\"Style\":1,\"Seed\":7},null,null,null,null,null]}}";
+            var civil = SaveFormat.Restore(SaveFormat.Read(json)).PlayerGear.Civil;
+            Assert.AreEqual(1, civil[(int)GearSlot.Chest].Style, "the worn shirt stays");
+            Assert.AreEqual(GearTuning.BossTrousersStyle, civil[(int)GearSlot.Legs].Style);
+            Assert.AreEqual(GearTuning.BossBootsStyle, civil[(int)GearSlot.Feet].Style);
+            Assert.IsNull(civil[(int)GearSlot.Head]);
+        }
+
+        [Test]
         public void AnOutOfRangeSidesValueFallsBackToBothLegs()
         {
             var g = new Guild();

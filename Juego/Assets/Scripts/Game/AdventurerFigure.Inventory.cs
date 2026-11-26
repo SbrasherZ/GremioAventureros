@@ -28,53 +28,47 @@ public partial class AdventurerFigure : MonoBehaviour
     }
 
 
-    // Repaints the Boss's civil clothes from BossGear.Civil on top of the base outfit; empty slots keep defaults.
+    // Paints the Boss's civil clothes from BossGear.Civil; an empty slot shows nothing (down to the underwear). 3D pieces
+    // are worn at Build and leave their painted zone clear.
     public void ShowBossCivil(BossGear gear)
     {
         if (human == null) return;
 
-        // Replicate CreatePlayer's default guild-blue shirt so an equipped Chest garment overrides it cleanly (none under a 3D top).
         var p = paint;
-        if (civil == null || !System.Array.Exists(civil, c => c.StartsWith(GarmentStyles.Piece(GearSlot.Chest, GarmentStyles.UniformTop, human.Female))))
-        {
-            p.Shirt = PlayerShirt;
-            if (p.Sleeve.a > 0f) p.Sleeve = PlayerShirt;
-        }
+        p.Shirt = p.Sleeve = p.Pants = p.Boots = p.Gloves = p.Cuffs = Color.clear;
+        p.Nipple = 0f;
 
         if (gear != null)
         {
-            bool Painted(GearItem item, GearSlot slot) =>
-                item != null && item.Kind == GearKind.Garment && GarmentStyles.Piece(slot, item.Style, human.Female) == null; // 3D pieces: worn at Build
-            var chestItem = gear.Civil[(int)GearSlot.Chest];
-            if (Painted(chestItem, GearSlot.Chest))
+            GearItem Painted(GearSlot slot)
             {
-                var c = GarmentStyles.Color(GearSlot.Chest, chestItem.Style);
-                p.Shirt = c;
-                p.Nipple = GarmentStyles.Nipple(GearSlot.Chest, chestItem.Style);
-                if (paint.Sleeve.a > 0f) p.Sleeve = c;
+                var item = gear.Civil[(int)slot];
+                return item != null && item.Kind == GearKind.Garment && GarmentStyles.Piece(slot, item.Style, human.Female) == null ? item : null;
+            }
+            var chest = Painted(GearSlot.Chest);
+            if (chest != null)
+            {
+                p.Shirt = p.Sleeve = GarmentStyles.Color(GearSlot.Chest, chest.Style);
+                p.Nipple = GarmentStyles.Nipple(GearSlot.Chest, chest.Style);
             }
 
-            var legsItem = gear.Civil[(int)GearSlot.Legs];
-            if (Painted(legsItem, GearSlot.Legs))
-                p.Pants = GarmentStyles.Color(GearSlot.Legs, legsItem.Style);
+            var legs = Painted(GearSlot.Legs);
+            if (legs != null) p.Pants = GarmentStyles.Color(GearSlot.Legs, legs.Style);
 
-            var feetItem = gear.Civil[(int)GearSlot.Feet];
-            if (Painted(feetItem, GearSlot.Feet))
-                p.Boots = GarmentStyles.Color(GearSlot.Feet, feetItem.Style);
+            var feet = Painted(GearSlot.Feet);
+            if (feet != null) p.Boots = GarmentStyles.Color(GearSlot.Feet, feet.Style);
 
-            var handsItem = gear.Civil[(int)GearSlot.Hands];
-            if (handsItem != null && handsItem.Kind == GearKind.Garment)
+            var hands = Painted(GearSlot.Hands);
+            if (hands != null)
             {
-                var c = GarmentStyles.Color(GearSlot.Hands, handsItem.Style);
-                p.Gloves = c;
-                p.Cuffs = c;
+                p.Gloves = p.Cuffs = GarmentStyles.Color(GearSlot.Hands, hands.Style);
                 if (p.CuffFrom <= 0f) p.CuffFrom = BossGloveCuffFrom;
             }
         }
 
-        // The default trousers would hide the stockings: with a pair on and no trousers equipped the legs are bare under them.
-        if (gear != null && gear.Civil[(int)GearSlot.Stockings] != null && gear.Civil[(int)GearSlot.Legs] == null)
-            p.Pants = Color.clear;
+        // The painted sleeves would cover the gloves and leave their top band floating: they end where the gloves begin.
+        var gloves = gear?.Civil[(int)GearSlot.Gloves];
+        if (gloves != null) p.SleeveTo = Mathf.Min(p.SleeveTo, GloveGear.LookOf(gloves, gear.GloveSides).From);
         human.SetOutfit(p);
         ShowBossAccessories(gear);
     }

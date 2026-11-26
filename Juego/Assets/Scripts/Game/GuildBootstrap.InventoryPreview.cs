@@ -166,9 +166,7 @@ public partial class GuildBootstrap
 
         if (civilTab)
         {
-            var civil = AdventurerFigure.CivilPieces(gear, look.Female);
-            inventoryPreviewFigure = AdventurerFigure.CreatePlayer(root, Attire.Worker, look, skin, hair, eyes, civil.Length > 0 ? civil : null);
-            inventoryPreviewFigure.ShowBossCivil(gear);
+            inventoryPreviewFigure = AdventurerFigure.CreateBoss(root, look, skin, hair, eyes, gear);
         }
         else
         {
