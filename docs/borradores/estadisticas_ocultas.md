@@ -127,7 +127,7 @@ La ficha diría «Daño físico +25 % (Fortaleza 15 %, Anillo 10 %)».
 |---|---|---|
 | D1 | **Daño recibido**: ¿los bufos y pasivas de «−x % de daño recibido» se **suman** (Guardia −20 % y Piel Curtida −10 % = −30 %) o se **multiplican** (×0,72, como hoy)? | **Sumar**, con el mismo piso ×0,25. Es lo que dicen las cartas y es la misma regla que todas las demás. Cambia poco: con todo apilado hoy, ×0,65 pasa a ×0,60. |
 | D2 | Construir el **Grupo A** ya (daño físico y mágico, crítico, curación hecha y recibida, daño recibido) | **Sí.** No cambia números salvo D1. |
-| D3 | **Topes al final** de cada estadística (§5.2): Mano Rápida y Lengua Ágil dejan de pasar el 1,8; Desliz deja de pasar 0,30 s; correr queda entre 1,1 y 1,8 | **Sí.** Son los únicos números que bajan; afecta a Tirador, lanzadores y Ladrón con esas pasivas al máximo. |
+| D3 | **Topes al final** de cada estadística (§5.2): Mano Rápida y Lengua Ágil dejan de pasar el 1,8; Desliz deja de pasar 0,30 s; correr queda entre 1,1 y 1,8 | **Rechazada (autor, 2026-11-26)**: sin topes nuevos; si una clase se rompe al jugar, se baja el % de la pasiva, no se pone tope. |
 | D4 | **Enemigos con la misma ficha** (defensa, velocidades, Frío en sus ataques, resistencia a estados) | **Sí**, junto con la tanda de armadura de enemigos. |
 | D5 | El **golpe contra la pared** pasa por la defensa física | **Sí.** |
 | D6 | El **cargador** lo frena el Frío y lo acelera Carcaj Ligero, como el tensado | **Sí**, para que «recarga» signifique lo mismo en arco y ballesta. |
@@ -137,7 +137,7 @@ La ficha diría «Daño físico +25 % (Fortaleza 15 %, Anillo 10 %)».
 ## 8. Orden de construcción propuesto
 
 1. **D1 + D2** (Grupo A) en la ficha, solo jugador. Fortaleza pasa por la ficha igual que Celeridad.
-2. **D3, D5, D6** (arreglos chicos de topes y recarga).
+2. **D5, D6** (golpe contra la pared y recarga). D3 rechazada.
 3. **D4**: enemigos con ficha, junto con la armadura de enemigos.
 4. **Grupo B** con la tanda de recursos.
 5. **D8**, con el chat de habilidades.
