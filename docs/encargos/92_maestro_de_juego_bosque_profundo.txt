@@ -1,0 +1,20 @@
+Task 92: trees where you walk, and deep woods you can walk into.
+
+Do NOT run any shell command. Do NOT run Unity, dotnet, tests, git add or git commit.
+
+Read: docs/encargos/90 and 91 (forest spec and fixes), Juego/Assets/Scripts/Core/Forest.cs, Juego/Assets/Tests/ForestTests.cs, herramientas/bosque/Program.cs and LEEME.md, and Juego/Assets/Scripts/Core/CaveNav.cs.
+
+You may edit only: Forest.cs, ForestTests.cs, Program.cs, LEEME.md (in herramientas/bosque).
+
+AUTHOR FEEDBACK (translated): the trees that limit the map are fine, but there must also be trees in the places where you walk, so it does not look weird, and there must be places that are all trees, the feeling of going deep into the forest.
+
+CHANGES
+1. Lone trees in open ground: besides the cover clumps of task 91, single trunks spread over grass clearings and glades, about one per 25 to 35 open cells, and trees very close to the sides of trails so the trails pass between trunks. A trunk is one Thicket cell with a Tree or Pine prop. Never on Trail, Path, Bridge, water, Field or Fence cells, nor within 2 cells of a spot or crossing.
+2. New ForestGround.Woods, added at the end of the enum: walkable (Floor) forest floor with trunks standing inside it. Make 3 to 5 deep woods patches per map, each of roughly 150 to 400 cells, grown from open ground or trail edges into what was solid thicket. Inside a patch, trunks (Thicket cells with Tree or Pine props) are spread jittered so that about 15 to 25 percent of the patch is trunk, with passages at least 2 cells wide between most trunks, never closed pockets: every Woods cell is reachable from the entrance (turn unreachable ones back into Thicket). Patches never cover water, road, farm, the border or the camp clearing. At least one patch lies between the entrance and the camp so that it offers an alternative covered route or a detour.
+3. The outer solid forest stays as the limit of the map.
+4. Walkable bounds: update the maximum walkable share to 0.65 and keep the minimum. Resource spots may be placed in Woods; herbs should favour Woods when it exists.
+5. Previewer: Woods in a mid dark green clearly different from solid thicket and from grass, with each trunk visible as a dark dot; trees drawn larger so a wooded area reads as wooded. Update the legend.
+
+TESTS: for every forest recipe and seeds 0..199: at least 150 Woods cells in total; every walkable cell of ground Woods reachable from the entrance with the same no corner cutting rule; trunk share inside the Woods neighbourhood between sensible bounds that you define as constants; at least 20 trunks standing in grass or woods (a Thicket cell whose 8 neighbours include at least 6 walkable cells) per map; all earlier guarantees still hold.
+
+All new numbers in ForestTuning. Keep determinism and keep the code compact. REPORT briefly what changed and any ambiguity.

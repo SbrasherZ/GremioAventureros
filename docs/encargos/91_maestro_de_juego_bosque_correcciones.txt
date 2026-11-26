@@ -1,0 +1,20 @@
+Task 91: fix the look of the procedural forest after reviewing its previews.
+
+Do NOT run any shell command. Do NOT run Unity, dotnet, tests, git add or git commit.
+
+Read: docs/encargos/90_maestro_de_juego_mapa_de_bosque.txt (original spec), Juego/Assets/Scripts/Core/Forest.cs, Juego/Assets/Tests/ForestTests.cs, herramientas/bosque/Program.cs and LEEME.md. Two lines of Forest.cs were already corrected by hand to keep tuple element names (side and farmSpot); keep them.
+
+You may edit only those four files (Forest.cs, ForestTests.cs, Program.cs, LEEME.md).
+
+WHAT IS WRONG IN THE PREVIEWS
+1. The dirt road of bosque_granja runs into the stream and stops, while the bridge sits somewhere else on a trail. A road must cross water on the bridge.
+2. The open ground is a few huge empty grass blobs. It does not read as a forest: trails cannot be told apart from clearings and there is nothing inside the open areas to hide behind.
+
+FIXES
+1. When the path tag is present, every place where the road meets water is a real crossing on the road itself: a bridge when the bridge tag is present, otherwise a ford. The water curve is flattened there so the deck spans it cleanly, and the main route uses that same bridge (do not add a second bridge on the same water unless the route really needs it). The Bridge spot of that water is on the road. Test: for every recipe with path and seeds 0..199, a 4-neighbour flood fill over cells that are Path, Bridge or (ford) Shallow, starting at the entrance, reaches a road cell next to the north border.
+2. Add ForestGround.Trail at the end of the enum: the footpaths between clearings and to the side clearing are Trail ground (walkable Floor), about 2 to 3 wide, drawn over the grass so the route is visible, never overwriting Path, Bridge, water or Field.
+3. Smaller open areas: target walkable share 0.22 to 0.28, glade expansion radius 3 to 5. The camp, patrol, entrance and side clearings keep their radius and stay recognisable as separate places joined by trails.
+4. Cover inside open ground: scatter solid clumps (single trunks and 2x2 or 3x3 groups) as Thicket cells with Tree, Pine, Bush or Rock props, roughly one clump per 50 to 70 open cells, in clearings and glades. Never on Trail, Path, Bridge, water, Field or Fence cells, never within 2 cells of any spot or of a crossing, never within 5 cells of the camp centre or 3 of other clearing centres, and never cutting connectivity: all spots stay reachable and all existing guarantees and minimum counts still hold. Test: every forest recipe and seeds 0..199 has at least 8 thicket cells inside the camp and patrol clearing radii combined.
+5. Previewer: a clear color for Trail, different from the road; update the legend in LEEME.md.
+
+Keep determinism and all existing tests valid (change an expectation only if this task changes the behaviour, and say so). All new numbers go in ForestTuning. Keep the code compact. REPORT briefly what changed.

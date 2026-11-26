@@ -174,3 +174,10 @@ EditMode completo: 856 en verde, 1 omitida (incluye recolección, fundición, ar
 - **Archivos**: `Core/Errands.cs`, `Resources/Encargos/*.json`, `Tests/ErrandTests.cs`.
 - **Qué revisar a ojo**: el texto de los 36 carteles (los escribió Neon; se corrigieron 6).
 - **Números nuevos** (`ErrandTuning`): `BaseReward` 200, distancia ×1 / ×1,3 / ×1,8, horas 3 / 6 / 12, `PartialThreshold` 0,5, redondeo a 10; `Pay` por encargo: slimes y peces 0,9; goblins del granero y madera y piedra 1,1; mineral y carga del mercader 1,2; reliquia 1,3; el resto 1.
+
+## Encargos, tanda 2: zonas con nombre y mapa de bosque (compilada y probada en reglas)
+
+- **Estado**: compilada; `ErrandTests` y `ForestTests` 16/16. No se juega.
+- **Archivos**: `Core/Errands.cs`, `Core/Forest.cs`, `Resources/Encargos/*.json`, `herramientas/bosque/`.
+- **Qué revisar a ojo**: la imagen `docs/galeria/encargos_bosque.png` y los carteles con nombres de lugar.
+- **Números nuevos**: `ZoneReuseChance` 0,5, `MaxZones` 6, peso por defecto 10 (carpa dorada 2, paga ×2); los del bosque están en `ForestTuning` (mapa 100 × 100 m, campamento a 70 m o más caminando, 3 a 5 manchones de bosque profundo, entre 22 % y 65 % transitable).

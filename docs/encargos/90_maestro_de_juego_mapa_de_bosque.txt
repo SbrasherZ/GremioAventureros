@@ -1,0 +1,58 @@
+Task 90: procedural forest map, pure rules, plus a PNG previewer. No Unity scene code.
+
+Do NOT run any shell command. Do NOT run Unity, dotnet, tests, git add or git commit. Only read and create or edit the files listed.
+
+Read first: CLAUDE.md (technical rules), Juego/Assets/Scripts/Core/Errands.cs, the class CaveMap, CaveChamber and the enum CaveCell in Juego/Assets/Scripts/Core/Cave.cs (lines 1-200), Juego/Assets/Scripts/Core/CaveNav.cs, Juego/Assets/Resources/Encargos/biblioteca.json, and herramientas/cueva/ (cueva.csproj, PngWriter.cs, the first 150 lines of Program.cs).
+
+You may create: Juego/Assets/Scripts/Core/Forest.cs, Juego/Assets/Tests/ForestTests.cs, herramientas/bosque/bosque.csproj, herramientas/bosque/Program.cs, herramientas/bosque/LEEME.md (Spanish, short). You may not edit existing files. Do not write .meta files.
+
+GOAL
+An errand happens in a forest built from its zone: the same zone seed and tags always give the same terrain. The Unity layer (a later task) will draw it with code-built meshes and reuse the cave outing movement, sight and pathfinding, which work on CaveMap. So the forest carries a CaveMap for navigation plus its own layers for drawing.
+
+API (namespace AdventurersGuild.Core, no Unity)
+- enum ForestGround : byte {Grass, Thicket, Path, Shallow, Deep, Bridge, Field, Building, Fence}.
+- enum ForestPropKind {Tree, Pine, Bush, Rock, House, FencePost}. class ForestProp {ForestPropKind Kind; int X, Z; float Scale; float Turn (degrees)}.
+- enum ForestSpotKind {Entrance, Camp, Patrol, Farm, Bridge, Clearing, Herb, Wood, Stone, Fish, Item}. class ForestSpot {ForestSpotKind Kind; int X, Z}.
+- sealed class ForestMap {int Seed; CaveMap Nav; ForestGround[] Ground; List<ForestProp> Props; List<ForestSpot> Spots; helpers At(x, z) and SpotsOf(kind)}.
+- static ForestGenerator.Generate(IReadOnlyList<string> provides, int seed). Tags: path, river, stream, bridge, farm, clearing, trees, herbs, rocks. Unknown tags are ignored. A bridge tag without river or stream adds a stream.
+- static class ForestTuning with a named constant for every number below.
+
+NAVIGATION MAP
+Nav is a fully filled CaveMap: Width, Height, CellSize 1, Cells, Biomes (Bare), ChamberGrid (-1 outside chambers), Heights (zeros), Entrance, EntranceFacing (pointing north into the map), and Chambers for every clearing (entrance clearing Kind Entrance, camp Kind Combat, patrol clearings Kind Combat, side clearing Kind Safe; PlanRoom -1; the Id equals the index in the list). Cells: Thicket, Deep, Building and Fence are Rock; Shallow is Water; Grass, Path, Bridge and Field are Floor.
+
+LAYOUT
+- 100 x 100 cells, a border of 3 blocked cells. z = 0 is the south edge.
+- Entrance clearing, radius 6, at the south, near the middle of x.
+- Camp clearing, radius 9, in the north (centre z at least 75), x random between 20 and 80. Walking distance from the entrance at least 70 cells.
+- Two patrol clearings, radius 5 to 7, between them, linked by winding trails about 3 cells wide: entrance, first, second, camp. Trails must look organic, not straight lines or right angles.
+- Clearing outlines irregular, not perfect circles.
+- path tag: a dirt road (Path ground, 3 wide) winding from the entrance to the north edge; the camp centre stays at least 14 cells away from it and has its own trail.
+- river tag: a deep river 4 to 5 wide meandering from west to east between z 35 and 65. It blocks movement except at crossings: a bridge if the bridge tag is present, and always one shallow ford 3 wide.
+- stream tag: a shallow walkable stream 2 wide crossing from side to side; with the bridge tag the main route crosses it on a bridge.
+- A bridge is a deck of Bridge cells at least 3 wide that really spans the water where the main route crosses it, with one Bridge spot on it.
+- farm tag: next to the entrance clearing, a field of about 14 x 10 cells surrounded by a fence with a gap of 3, plus a blocked house footprint of about 6 x 5 cells beside it, with one House prop, FencePost props along the fence and one Farm spot inside the field.
+- clearing tag: one extra side clearing off a trail, a dead end, with one Clearing spot.
+- Everything else is dense forest (Thicket). Tree and Pine props stand on blocked thicket cells, jittered, about one per 4 blocked cells, denser next to open ground so the walls read as forest; some Bush and Rock props along edges. Props never block a walkable cell logically.
+- Walkable cells between 20 and 55 percent of the map.
+
+SPOTS (all on walkable cells reachable from the entrance, no two resource spots closer than 2 cells)
+- Entrance, Camp, two Patrol (clearing centres).
+- herbs tag: at least 20 Herb spots at the edges of clearings and trails.
+- trees tag: at least 20 Wood spots, walkable cells touching thicket.
+- rocks tag: at least 20 Stone spots, each with a Rock prop on an adjacent blocked cell.
+- river tag: at least 12 Fish spots, walkable cells touching deep water.
+- always at least 8 Item spots, at least 30 cells walking distance from the entrance, several of them around the camp.
+
+GUARANTEES
+Connectivity is guaranteed (final repair or retry with another derived seed, never an unreachable spot) and generation is deterministic for equal tags and seed. Keep the code compact, under about 500 lines. No abstractions beyond this.
+
+TESTS (NUnit, namespace AdventurersGuild.Core.Tests, class ForestTests)
+- load the real errand library from Application.dataPath/Resources/Encargos like ErrandTests does; for every map recipe with Biome forest and seeds 0..199: every spot walkable and reachable from the entrance (flood fill using Nav.Walkable and no corner cutting), spot minimum counts per tag, walkable share inside bounds, camp distance, ground and Nav cells consistent, border blocked.
+- river maps: without its bridge and ford cells the camp would be unreachable is NOT required, but every Deep cell is not walkable and at least one Bridge spot exists when the tag is present, with Bridge ground under it and water on both sides along the flow axis.
+- farm maps: one House prop, a Farm spot, fence cells present.
+- determinism: same seed twice gives equal Ground, Props and Spots; two different seeds differ.
+
+PREVIEWER
+herramientas/bosque: console project like cueva.csproj, compiling the Core sources and linking ..\cueva\PngWriter.cs. It loads the errand JSON files, and for every forest recipe renders seeds 1, 2 and 3 as PNG in herramientas/bosque/salida, 8 pixels per cell, north up: distinct colors per ground (thicket dark green, grass light green, path brown, shallow light blue, deep dark blue, bridge wood tan, field yellow, building red brown, fence dark brown), tree and pine props as darker dots, rocks gray, bushes, and clear marks for spots (entrance white square, camp red square, patrol orange, farm yellow, bridge outlined, resource spots small colored dots). Also writes salida/bosques.txt with spot counts per image. LEEME.md has the legend and the command dotnet run --project herramientas/bosque.
+
+REPORT briefly at the end: files created and any rule you could not follow or decided.
