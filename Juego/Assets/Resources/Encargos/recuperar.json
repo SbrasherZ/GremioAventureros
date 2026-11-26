@@ -1,0 +1,114 @@
+{
+  "Errands": [
+    {
+      "Id": "carga_mercader",
+      "Type": "recover",
+      "Ranks": "F",
+      "Night": false,
+      "Signers": ["mercader_bren"],
+      "Needs": ["path"],
+      "Distances": ["medium", "far"],
+      "Pay": 1.2,
+      "Enemies": [
+        { "Species": "bandit", "At": "patrol", "Min": 1, "Max": 2 },
+        { "Species": "bandit", "At": "camp", "Min": 3, "Max": 5 }
+      ],
+      "Goals": [
+        { "Do": "bring", "Item": "carga_robada", "Min": 2, "Max": 4 },
+        { "Do": "clear", "Target": "camp" }
+      ],
+      "Titles": [
+        "Mercancía robada en la ruta",
+        "Recuperar fardos de la caravana",
+        "Asalto al carro del mercader"
+      ],
+      "Bodies": [
+        "Unos bandidos me cortaron el paso en el camino y se llevaron parte de mi mercadería hacia su refugio. Despejen su campamento y tráiganme {carga_robada} intactos.",
+        "Logré escapar con el carro vacío, pero los ladrones siguen acampados a poca distancia con mis géneros. Acaben con ellos y recuperen {carga_robada}.",
+        "Si pierdo este envío no podré abrir puesto en la próxima plaza. Busquen la guarida de los bandidos junto al sendero, límpienla y devuelvan {carga_robada}."
+      ]
+    },
+    {
+      "Id": "caja_perdida",
+      "Type": "recover",
+      "Ranks": "F",
+      "Night": false,
+      "Signers": ["carpintero_gaston"],
+      "Needs": ["clearing"],
+      "Distances": ["near", "medium"],
+      "Pay": 1.0,
+      "Enemies": [
+        { "Species": "goblin", "At": "patrol", "Min": 1, "Max": 2 },
+        { "Species": "goblin", "At": "camp", "Min": 2, "Max": 4 }
+      ],
+      "Goals": [
+        { "Do": "bring", "Item": "caja_herramientas", "Min": 1, "Max": 1 }
+      ],
+      "Titles": [
+        "Caja de herramientas extraviada",
+        "Goblins con mis herramientas",
+        "Recuperar equipo de trabajo"
+      ],
+      "Bodies": [
+        "Mientras cortaba tablas en el claro, un grupo de goblins aprovechó un descuido y cargó con mi equipo. Necesito recuperar mi caja de herramientas para seguir trabajando.",
+        "Sin mis sierras ni formones el taller queda parado por completo. Sigan el rastro de los goblins por el bosque y devuélvanme la caja de herramientas.",
+        "Esas criaturas chillonas se llevaron el arcón con todas mis llaves y martillos hacia su madriguera. Tráiganlo de vuelta antes de que rompan algo."
+      ]
+    },
+    {
+      "Id": "reliquia_cueva",
+      "Type": "recover",
+      "Ranks": "F",
+      "Night": false,
+      "Signers": ["familia_ortiz", "nieto_mateo"],
+      "Needs": ["cave"],
+      "Distances": ["medium", "far"],
+      "Pay": 1.3,
+      "Enemies": [
+        { "Species": "goblin", "At": "patrol", "Min": 1, "Max": 2 },
+        { "Species": "goblin", "At": "camp", "Min": 3, "Max": 5 }
+      ],
+      "Goals": [
+        { "Do": "bring", "Item": "reliquia_familiar", "Min": 1, "Max": 1 },
+        { "Do": "clear", "Target": "camp" }
+      ],
+      "Titles": [
+        "Reliquia llevada a la cueva",
+        "Recuerdo familiar en manos goblins",
+        "Rescatar herencia subterránea"
+      ],
+      "Bodies": [
+        "Unos goblins entraron al patio al anochecer y escaparon hacia la cueva con un objeto que pasa de generación en generación. Limpien su campamento adentro y recuperen nuestra reliquia.",
+        "Para cualquiera parece un adorno viejo, pero guarda toda la historia de la familia. Entren a la cueva, saquen a los goblins de su rincón y devuélvannos la reliquia.",
+        "Los vecinos vieron a las criaturas meterse en la boca de piedra cargando nuestro recuerdo más preciado. Despejen su escondite y tráiganlo a salvo."
+      ]
+    },
+    {
+      "Id": "barriles_camino",
+      "Type": "recover",
+      "Ranks": "F",
+      "Night": false,
+      "Signers": ["mercader_bren"],
+      "Needs": ["path"],
+      "Distances": ["near", "medium"],
+      "Pay": 1.0,
+      "Enemies": [
+        { "Species": "wolf", "At": "patrol", "Min": 1, "Max": 2 },
+        { "Species": "wolf", "At": "camp", "Min": 2, "Max": 4 }
+      ],
+      "Goals": [
+        { "Do": "bring", "Item": "barril_cerveza", "Min": 2, "Max": 4 }
+      ],
+      "Titles": [
+        "Barriles caídos en el camino",
+        "Carga de cerveza rodeada de lobos",
+        "Rescatar barriles del sendero"
+      ],
+      "Bodies": [
+        "Se partió un eje del carro en plena curva y la carga rodó hacia la cuneta mientras se acercaban lobos hambrientos. Vayan al camino y traigan {barril_cerveza} antes de que se echen a perder.",
+        "Tuve que soltar parte del cargamento para salir rápido cuando una manada apareció entre los árboles. Necesito recuperar {barril_cerveza} que quedaron junto al sendero.",
+        "La taberna espera esta entrega desde temprano, pero los lobos no dejan acercarse al tramo donde volcó la carreta. Retiren {barril_cerveza} con cuidado y llévenlos al gremio."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,113 @@
+{
+  "Errands": [
+    {
+      "Id": "goblins_granero",
+      "Type": "hunt",
+      "Ranks": "F",
+      "Night": true,
+      "Signers": ["familia_ortiz"],
+      "Needs": ["farm"],
+      "Distances": ["near", "medium"],
+      "Pay": 1.1,
+      "Enemies": [
+        { "Species": "goblin", "At": "patrol", "Min": 2, "Max": 2 },
+        { "Species": "goblin", "At": "camp", "Min": 4, "Max": 5 }
+      ],
+      "Goals": [
+        { "Do": "clear", "Target": "camp" },
+        { "Do": "bring", "Item": "saco_grano", "Min": 2, "Max": 4 }
+      ],
+      "Titles": [
+        "Goblins en el granero de noche",
+        "Ladrones verdes en la cosecha",
+        "Saqueo nocturno en la granja"
+      ],
+      "Bodies": [
+        "Al caer el sol los goblins se cuelan por el cercado y se llevan la reserva del granero. Despejen su campamento en la arboleda y devuelvan {saco_grano} antes de que arruinen toda la temporada.",
+        "Ya van noches seguidas en que esas alimañas vacían el galpón mientras todos duermen. Necesitamos que limpien su escondite y traigan de vuelta {saco_grano}.",
+        "Seguimos el rastro de espigas hasta un claro donde acampan los goblins tras cada robo nocturno. Saquen a toda la banda de ahí y recuperen {saco_grano} para la granja."
+      ]
+    },
+    {
+      "Id": "bandidos_camino",
+      "Type": "hunt",
+      "Ranks": "F",
+      "Night": false,
+      "Signers": ["guardia_pueblo"],
+      "Needs": ["path"],
+      "Distances": ["near", "medium", "far"],
+      "Pay": 1.0,
+      "Enemies": [
+        { "Species": "bandit", "At": "patrol", "Min": 1, "Max": 2 },
+        { "Species": "bandit", "At": "camp", "Min": 3, "Max": 5 }
+      ],
+      "Goals": [
+        { "Do": "clear", "Target": "camp" }
+      ],
+      "Titles": [
+        "Bandidos en el camino a la ciudad",
+        "Asaltantes junto a la ruta",
+        "Despejar campamento de salteadores"
+      ],
+      "Bodies": [
+        "Varios viajeros reportaron hombres armados cobrando paso en el camino principal hacia la ciudad. La Guardia solicita aventureros para desalojar el campamento de esos bandidos.",
+        "Una cuadrilla de salteadores montó fogata a un costado de la calzada y detiene carretas a plena luz del día. Acaben con su puesto para restablecer el tránsito seguro.",
+        "El paso hacia la ciudad lleva jornadas bloqueado por delincuentes que se ocultan entre los matorrales. Desmantelen su campamento cuanto antes."
+      ]
+    },
+    {
+      "Id": "lobos_granja",
+      "Type": "hunt",
+      "Ranks": "F",
+      "Night": false,
+      "Signers": ["familia_ortiz", "molinero_tomas"],
+      "Needs": ["farm"],
+      "Distances": ["near", "medium"],
+      "Pay": 1.0,
+      "Enemies": [
+        { "Species": "wolf", "At": "patrol", "Min": 1, "Max": 2 },
+        { "Species": "wolf", "At": "camp", "Min": 3, "Max": 5 }
+      ],
+      "Goals": [
+        { "Do": "clear", "Target": "camp" }
+      ],
+      "Titles": [
+        "Lobos rondando los cultivos",
+        "Manada cerca de la granja",
+        "Guarida de lobos junto al sendero"
+      ],
+      "Bodies": [
+        "Una manada de lobos merodea los campos y obliga a suspender las faenas desde el amanecer. Busquen su guarida en la linde del bosque y despejen la zona.",
+        "Nadie se anima a cruzar con carretas hacia el molino porque los lobos salen de los arbustos apenas cae la tarde. Hace falta limpiar su cubil para trabajar en paz.",
+        "Los aullidos se oyen cada vez más cerca de las casas y ya aparecieron huellas junto a los surcos. Encuentren su guarida y ahuyenten a la manada de una vez."
+      ]
+    },
+    {
+      "Id": "slimes_arroyo",
+      "Type": "hunt",
+      "Ranks": "F",
+      "Night": false,
+      "Signers": ["pescador_lorenzo", "herbolaria_marta"],
+      "Needs": ["stream"],
+      "Distances": ["near", "medium"],
+      "Pay": 0.9,
+      "Enemies": [
+        { "Species": "slime", "At": "patrol", "Min": 1, "Max": 2 },
+        { "Species": "slime", "At": "camp", "Min": 3, "Max": 6 }
+      ],
+      "Goals": [
+        { "Do": "clear", "Target": "camp" }
+      ],
+      "Titles": [
+        "Plaga de slimes en el arroyo",
+        "Limpiar el recodo del agua",
+        "Slimes invadiendo la orilla"
+      ],
+      "Bodies": [
+        "El arroyo se llenó de slimes gelatinosos que enturbian el agua y arruinan toda la ribera. Acaben con el nido que formaron corriente arriba.",
+        "No se puede bajar a la orilla sin tropezar con esas masas pegajosas que corroen redes y botas. Hace falta limpiar el punto donde se juntan junto al cauce.",
+        "Desde las últimas lluvias los slimes se multiplicaron en el remanso del arroyo. Eliminen el foco principal antes de que bajen hacia el pueblo."
+      ]
+    }
+  ]
+}

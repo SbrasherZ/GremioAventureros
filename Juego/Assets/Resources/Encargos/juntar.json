@@ -1,0 +1,104 @@
+{
+  "Errands": [
+    {
+      "Id": "hierbas_abuelo",
+      "Type": "gather",
+      "Ranks": "F",
+      "Night": false,
+      "Signers": ["nieto_mateo"],
+      "Needs": [],
+      "Distances": ["near", "medium"],
+      "Enemies": [],
+      "Goals": [
+        { "Do": "bring", "Item": "hierbas", "Min": 4, "Max": 6 }
+      ],
+      "Titles": [
+        "Hierbas curativas para mi abuelo",
+        "Infusión urgente para don Rodrigo",
+        "Búsqueda de plantas medicinales"
+      ],
+      "Bodies": [
+        "Mi abuelo lleva días con fiebre alta y se nos terminaron las hojas para su té. Por favor, consigan {hierbas} frescas en el monte lo más pronto posible.",
+        "La herbolaria me anotó qué brotes alivian la tos de mi abuelo, pero no puedo dejarlo solo en casa. Necesito que alguien recoja {hierbas} y los entregue en el gremio.",
+        "El frío empeoró el malestar de don Rodrigo y las compresas ya no alcanzan. Si traen {hierbas} antes del anochecer, podremos prepararle el remedio."
+      ]
+    },
+    {
+      "Id": "madera_piedra_casa",
+      "Type": "gather",
+      "Ranks": "F",
+      "Night": false,
+      "Signers": ["carpintero_gaston", "familia_ortiz"],
+      "Needs": [],
+      "Distances": ["near", "medium"],
+      "Pay": 1.1,
+      "Enemies": [
+        { "Species": "wolf", "At": "patrol", "Min": 1, "Max": 2 }
+      ],
+      "Goals": [
+        { "Do": "bring", "Item": "madera", "Min": 8, "Max": 12 },
+        { "Do": "bring", "Item": "piedra", "Min": 8, "Max": 12 }
+      ],
+      "Titles": [
+        "Materiales para reparar una casa",
+        "Madera y piedra tras la tormenta",
+        "Refuerzo de techo y muros"
+      ],
+      "Bodies": [
+        "El vendaval arrancó vigas y aflojó los cimientos de la vivienda, así que urge levantar los arreglos antes de otra lluvia. Hacen falta {madera} y {piedra} del bosque.",
+        "Tenemos listas las herramientas de albañilería, pero nos quedamos sin material para cerrar la pared dañada. Reúnan {madera} junto con {piedra} y cuiden los senderos.",
+        "Para rehacer el tejado y apuntalar los muros necesitamos carga firme de buena calidad. Traigan {madera} y {piedra} sin demora."
+      ]
+    },
+    {
+      "Id": "peces_rio",
+      "Type": "gather",
+      "Ranks": "F",
+      "Night": false,
+      "Signers": ["pescador_lorenzo"],
+      "Needs": [],
+      "Distances": ["near", "medium"],
+      "Pay": 0.9,
+      "Enemies": [],
+      "Goals": [
+        { "Do": "bring", "Item": "pez_rio", "Min": 4, "Max": 4 }
+      ],
+      "Titles": [
+        "Pesca fresca del río",
+        "Encargo de peces de ribera",
+        "Cesta vacía en el muelle"
+      ],
+      "Bodies": [
+        "Me torcí la muñeca arreglando la barca y no puedo lanzar la caña hasta la próxima semana. Necesito que pesquen {pez_rio} en la corriente grande para cumplir con el mercado.",
+        "La red se rompió contra unas ramas hundidas y perdí toda la jornada de pesca. Quien pueda acercarme {pez_rio} frescos me salva el día.",
+        "En el tramo ancho del río pican bien al mediodía, pero hoy tengo el brazo vendado. Por favor, consigan {pez_rio} antes de que cierre el puesto."
+      ]
+    },
+    {
+      "Id": "mineral_cueva",
+      "Type": "gather",
+      "Ranks": "F",
+      "Night": false,
+      "Signers": ["mercader_bren", "carpintero_gaston"],
+      "Needs": ["cave"],
+      "Distances": ["medium", "far"],
+      "Pay": 1.2,
+      "Enemies": [
+        { "Species": "slime", "At": "patrol", "Min": 1, "Max": 2 }
+      ],
+      "Goals": [
+        { "Do": "bring", "Item": "mineral_cobre", "Min": 4, "Max": 6 }
+      ],
+      "Titles": [
+        "Extracción de cobre en la cueva",
+        "Vetas de mineral subterráneo",
+        "Pedido de cobre bruto"
+      ],
+      "Bodies": [
+        "Las vetas más accesibles de la cueva todavía guardan buen metal, pero la humedad atrae slimes a la entrada. Extraigan {mineral_cobre} para fundir piezas nuevas.",
+        "Necesito reponer existencia de metal para los pedidos de esta semana y los hornos ya están listos. Entren a la galería cercana y traigan {mineral_cobre}.",
+        "El herrero prometió trabajar con todo el cobre que logremos acercarle esta semana. Piquen {mineral_cobre} de las paredes de la cueva con precaución."
+      ]
+    }
+  ]
+}

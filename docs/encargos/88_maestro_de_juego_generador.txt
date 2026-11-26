@@ -1,0 +1,54 @@
+Task 88: errand generator and results (the Game Master, step 1). Pure rules plus data, no Unity scene code.
+
+Do NOT run any shell command. Do NOT run Unity, tests, git add or git commit. Only read and create files.
+
+Read first: CLAUDE.md (technical rules), Juego/Assets/Scripts/Core/Narrative.cs lines 1-95 (how JSON data is parsed with DataContractJsonSerializer), Juego/Assets/Scripts/Core/Model.cs (Rank), and Juego/Assets/Tests/DeathTests.cs lines 1-30 (how tests read files under Application.dataPath).
+
+You may only create these files (all new, do not modify any existing file, do not write .meta files):
+1. Juego/Assets/Scripts/Core/Errands.cs
+2. Juego/Assets/Resources/Encargos/biblioteca.json  (signers, objects, maps)
+3. Juego/Assets/Resources/Encargos/cazar.json
+4. Juego/Assets/Resources/Encargos/juntar.json
+5. Juego/Assets/Resources/Encargos/recuperar.json
+6. Juego/Assets/Tests/ErrandTests.cs
+
+CONTEXT
+Townspeople, merchants, the Guard and families post errands on the guild board. A rule-based Game Master (no language model, injected seed) turns a written template into a concrete errand: who asks, which compatible map, how many enemies and objects, how far, the pay and the poster text. Writers must be able to add templates, signers, maps and objects by editing JSON only. Core must stay free of Unity (it must be able to run on a server). Code and comments in English; every on-screen string in the JSON in Spanish with correct accents, UTF-8 without BOM. This task does not touch Guild, Mission, saves or the Game layer.
+
+CORE API (namespace AdventurersGuild.Core)
+- enums ErrandType {Hunt, Gather, Recover}, ErrandDistance {Near, Medium, Far}, ErrandResult {Completed, Partial, Failed}, ErrandSpecies {Slime, Goblin, Wolf, Bandit}, ErrandSpot {Patrol, Camp}, ErrandGoalKind {Clear, Bring}.
+- static class ErrandTuning with named constants: BaseReward = 200 (copper; multiplied by (int)rank + 1), distance pay factors Near 1.0, Medium 1.3, Far 1.8, round trip game hours Near 3, Medium 6, Far 12, PartialThreshold = 0.5, reward rounded to the nearest 10.
+- reward = round to 10 of BaseReward * ((int)rank + 1) * distance factor * template Pay.
+- ErrandLibrary.Parse(IEnumerable<string> jsons): each json file may contain any of the arrays Signers, Objects, Maps, Errands; all files are merged. Use DataContractJsonSerializer like Narrative.cs, strip a leading BOM, remember that field initializers do not run during deserialization. Parse validates and throws ArgumentException naming the offending id for: missing or duplicated ids; unknown type, species, spot, goal, distance or rank strings (enum strings are case-insensitive but numbers are rejected); unknown signer or object id; template without signers, titles, bodies, goals, ranks or distances; enemy group with Min < 1 or Max < Min; bring goal with Min < 1 or Max < Min; clear goal whose Target spot has no enemy group; two bring goals for the same item; Pay <= 0 (missing Pay means 1); a text placeholder that is not the item id of one of the template bring goals; a template with no compatible map.
+- A map is compatible with a template when its Provides tags contain every tag in the template Needs plus every tag in the Needs of every object used by its bring goals. That is how river fish can never be asked on a map without a river.
+- Public read access to the parsed templates, signers, objects and maps.
+- ErrandLibrary.Generate(string templateId, Rank rank, int seed) returns an Errand: TemplateId, Seed, Type, Rank, Night, Distance (picked from the template list), MapId, Biome (from a compatible map picked at random), SignerId, SignerName, Title, Body (one variant each), enemy groups with species, spot and rolled count, goals with kind, spot or item id and rolled count (for a clear goal the count is the total enemies in that spot), Reward, Hours. Throw ArgumentException if the template does not allow that rank. Same arguments give exactly the same errand (use new Random(seed) and a fixed draw order). Ranges are inclusive.
+- ErrandLibrary.Roll(Rank rank, int seed) picks a template that allows the rank (deterministic) and generates it; returns null when none allows it.
+- Text placeholders: {item_id} in a title or body is replaced by the rolled count plus the object name, One when the count is 1, Many otherwise, for example 3 sacos de grano.
+- static ErrandRules.Evaluate(Errand errand, IReadOnlyList<int> done, bool groupFell, bool expired) returns an ErrandOutcome {Result, Progress 0..1, Pay}. done[i] is how many were cleared or delivered for goal i, clamped to 0..count; a wrong length throws. Progress = average over goals of done/count. groupFell or expired: Failed, pay 0. All goals complete: Completed, pay = Reward. Else progress >= PartialThreshold: Partial, pay = (int)Math.Round(Reward * progress). Else Failed, pay 0. Compare so that exactly one half counts as Partial despite floating point.
+- Keep the code short. No abstractions beyond this. Suggested size of Errands.cs: under 350 lines.
+
+JSON FORMAT (PascalCase keys, double quotes, standard JSON, no comments)
+Signers: Id, Name (shown as the signature, for example Familia Ortiz, de la granja).
+Objects: Id, One, Many, Rarity (integer, 0 = common), Needs (array of map tags, may be empty).
+Maps: Id, Biome (forest or cave), Provides (array of tags).
+Errands: Id, Type (hunt, gather, recover), Ranks (letters such as F or FE), Night (bool), Signers (ids), Needs (tags), Distances (near, medium, far), Pay (optional number), Enemies (array of Species, At = patrol or camp, Min, Max; may be empty for gathering), Goals (array of: Do = clear with Target = patrol or camp; or Do = bring with Item, Min, Max), Titles (3 strings), Bodies (3 strings).
+
+CONTENT (rank F only, Ranks F)
+- 8 signers: farm family, miller, village herbalist, a grandchild asking for a sick grandparent, travelling merchant, the town Guard, a fisher, a woodcutter or carpenter. Invent names that sound medieval fantasy in Spanish.
+- Maps: 3 forest recipes and 1 short cave. Tags available: path, stream, river, farm, clearing, trees, herbs, rocks, cave, ore. The farm forest provides path, farm, stream, trees, clearing; a river forest provides river, stream, trees, herbs, rocks, clearing; a road forest provides path, trees, rocks, herbs, clearing; the cave provides cave, rocks, ore. Fish need river. Herbs need herbs. Wood needs trees. Stone needs rocks. Ore needs ore.
+- Objects (ids): hierbas, madera, piedra, pez_rio, mineral_cobre, mineral_hierro, saco_grano, carga_robada, caja_herramientas, reliquia_familiar, barril_cerveza, paquete_cartas. All rarity 0 except mineral_hierro rarity 1. Quest objects need no tag.
+- 4 hunt templates: goblins stealing grain at night (id goblins_granero, farm; clear camp and bring saco_grano 2-4; 2 goblins patrol, 4-5 camp), bandits on the city road (Guard, species bandit, path), wolves near the farm (species wolf, den is the camp spot), slimes in a cave or by a stream. Keep camp counts between 2 and 6.
+- 4 gather templates: medicinal herbs for a grandparent, wood and stone to repair a house (two bring goals, 10 each as Min and Max around 8-12), 4 river fish, copper or iron ore from the cave. Some have a small optional patrol group, goals are only bring.
+- 4 recover templates: stolen cargo of a merchant (bandits at camp), lost toolbox (goblins), family relic taken by goblins into a cave, beer barrels lost on the road with wolves around. Goals are bring, some also clear.
+- Every title and body must read like a short note pinned on a board by that kind of person, neutral Latin American Spanish, 1 to 3 sentences per body, no repeated sentences between templates, no mention of pay (the poster shows it separately) and no cattle or animals to rescue (there is no model yet). Bodies of templates with bring goals should use the placeholders for quantities. Never write a number by hand that a placeholder should provide. Signers listed in a template must make sense for its text.
+
+TESTS (NUnit, namespace AdventurersGuild.Core.Tests, class ErrandTests, load every *.json under Application.dataPath/Resources/Encargos)
+- the real library parses; at least 4 templates of each type, at least 8 signers, unique ids, every template has 3 titles and 3 bodies.
+- for every template, every allowed rank and seeds 0..299: the same seed gives an equal errand; no curly brace left in title or body; counts inside the template ranges; the chosen map provides every need; reward > 0 and hours match the distance; every distance and every compatible map shows up at least once across the seeds.
+- a synthetic library where an object needs river and the only map is a desert without river makes Parse throw naming the template.
+- Parse throws for an unknown signer and for a placeholder that is not a bring goal.
+- reward example: rank F, Medium distance, Pay 1 gives 260; Far gives 360.
+- Evaluate: all done = Completed with full pay; goals (clear 4, bring 2) with done (4, 0) = Partial with half pay; done (1, 0) = Failed pay 0; groupFell and expired = Failed pay 0 even if all done; done above count is clamped; wrong length throws.
+
+REPORT at the end, briefly: files created, any rule above you could not follow, and anything ambiguous you decided.

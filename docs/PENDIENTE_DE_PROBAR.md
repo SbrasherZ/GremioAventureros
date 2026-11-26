@@ -167,3 +167,10 @@ EditMode completo: 856 en verde, 1 omitida (incluye recolección, fundición, ar
   - En el paso 3 (`BossDesk`), abrir la Oficina del Jefe avanza el estado inmediatamente a `BuildMode` y el diálogo del paso 4 aparece al cerrar la oficina para no tapar las pestañas mientras el jugador las mira; confirmar si se prefiere así o un aviso inmediato dentro de la oficina.
   - Al saltar el tutorial en paso 1 o 2 (antes de verificar clase en el cristal), los NPCs se liberan y se entregan las `5p`, pero el Jefe conserva `ClassPending = true` y sigue viendo el aviso del cristal hasta elegir su clase.
   - Para Elisa se eligió el uniforme 3D femenino metido dentro de la falda (`AdventurerFigure.SchoolUniform(true, tuckedIn: true)`: camisa blanca con cuello, chaleco azul marino y moño) porque es la prenda 3D más formal existente y encaja limpia en un plano de busto; reemplazar cuando exista ropa de oficina.
+
+## Encargos, tanda 1: generador y resultados (compilada y probada en reglas)
+
+- **Estado**: compilada; `ErrandTests` 7/7. No se ve jugando.
+- **Archivos**: `Core/Errands.cs`, `Resources/Encargos/*.json`, `Tests/ErrandTests.cs`.
+- **Qué revisar a ojo**: el texto de los 36 carteles (los escribió Neon; se corrigieron 6).
+- **Números nuevos** (`ErrandTuning`): `BaseReward` 200, distancia ×1 / ×1,3 / ×1,8, horas 3 / 6 / 12, `PartialThreshold` 0,5, redondeo a 10; `Pay` por encargo: slimes y peces 0,9; goblins del granero y madera y piedra 1,1; mineral y carga del mercader 1,2; reliquia 1,3; el resto 1.

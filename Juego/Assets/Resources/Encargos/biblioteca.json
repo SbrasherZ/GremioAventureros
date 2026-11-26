@@ -1,0 +1,32 @@
+{
+  "Signers": [
+    { "Id": "familia_ortiz", "Name": "Familia Ortiz, de la granja" },
+    { "Id": "molinero_tomas", "Name": "Tomás del Molino" },
+    { "Id": "herbolaria_marta", "Name": "Marta, herbolaria del pueblo" },
+    { "Id": "nieto_mateo", "Name": "Mateo, nieto de don Rodrigo" },
+    { "Id": "mercader_bren", "Name": "Bren Alcaraz, mercader ambulante" },
+    { "Id": "guardia_pueblo", "Name": "Guardia del Pueblo" },
+    { "Id": "pescador_lorenzo", "Name": "Lorenzo, pescador de la ribera" },
+    { "Id": "carpintero_gaston", "Name": "Gastón, carpintero del taller" }
+  ],
+  "Objects": [
+    { "Id": "hierbas", "One": "manojo de hierbas", "Many": "manojos de hierbas", "Rarity": 0, "Needs": ["herbs"] },
+    { "Id": "madera", "One": "tronco de madera", "Many": "troncos de madera", "Rarity": 0, "Needs": ["trees"] },
+    { "Id": "piedra", "One": "bloque de piedra", "Many": "bloques de piedra", "Rarity": 0, "Needs": ["rocks"] },
+    { "Id": "pez_rio", "One": "pez de río", "Many": "peces de río", "Rarity": 0, "Needs": ["river"] },
+    { "Id": "mineral_cobre", "One": "trozo de mineral de cobre", "Many": "trozos de mineral de cobre", "Rarity": 0, "Needs": ["ore"] },
+    { "Id": "mineral_hierro", "One": "trozo de mineral de hierro", "Many": "trozos de mineral de hierro", "Rarity": 1, "Needs": ["ore"] },
+    { "Id": "saco_grano", "One": "saco de grano", "Many": "sacos de grano", "Rarity": 0, "Needs": [] },
+    { "Id": "carga_robada", "One": "fardo de carga", "Many": "fardos de carga", "Rarity": 0, "Needs": [] },
+    { "Id": "caja_herramientas", "One": "caja de herramientas", "Many": "cajas de herramientas", "Rarity": 0, "Needs": [] },
+    { "Id": "reliquia_familiar", "One": "reliquia familiar", "Many": "reliquias familiares", "Rarity": 0, "Needs": [] },
+    { "Id": "barril_cerveza", "One": "barril de cerveza", "Many": "barriles de cerveza", "Rarity": 0, "Needs": [] },
+    { "Id": "paquete_cartas", "One": "paquete de cartas", "Many": "paquetes de cartas", "Rarity": 0, "Needs": [] }
+  ],
+  "Maps": [
+    { "Id": "bosque_granja", "Biome": "forest", "Provides": ["path", "farm", "stream", "trees", "clearing"] },
+    { "Id": "bosque_rio", "Biome": "forest", "Provides": ["river", "stream", "trees", "herbs", "rocks", "clearing"] },
+    { "Id": "bosque_camino", "Biome": "forest", "Provides": ["path", "trees", "rocks", "herbs", "clearing"] },
+    { "Id": "cueva_corta", "Biome": "cave", "Provides": ["cave", "rocks", "ore"] }
+  ]
+}
