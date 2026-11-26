@@ -82,7 +82,30 @@ WIZARD_SHEETS = (
     ((-0.050, 1.538), -0.004, 1.0, 0.92, (0.29, 0.64)),
     ((-0.056, 1.546), -0.010, 0.9, 0.62, (0.31, 0.66)),
 )
-WIZARD_UV_V = (0.678, 0.326)    # texture v at the top (ragged start of the band) and bottom (strand tips)
+WIZARD_UV_V = (0.63, 0.326)     # texture v at the top (dense: the ragged start left a bare window under the chin,
+                                # author) and bottom (strand tips)
+WIZARD_CHIN_SHEET = ((-0.060, 1.568), -0.014, 0.92, 0.7, (0.30, 0.68))  # over the chin: no bare window under it
+# Full wizard beard (author's drawing 2026-11-25: cheeks up to the nose, moustache, no gap): cheek strands and a
+# drooping moustache, build frame (+x either side). Mouth corners x 0.022-0.029, upper lip z 1.583, nose tip z 1.605.
+CHEEK_QUAD = ((0.024, 1.555), (0.060, 1.570), (0.068, 1.612), (0.026, 1.592))  # (x, z): inner/outer bottom, outer/inner top
+CHEEK_GRID = (8, 10)
+CHEEK_UV = (0.5, 0.66, 0.69, 0.40)  # u inner, outer, v top, bottom: the strand band (the flaps looked like netting)
+MOUSTACHE_QUAD = ((0.0, 1.583), (0.030, 1.579), (0.026, 1.594), (0.0, 1.598))  # upper lip, nose to lip line
+MOUSTACHE_GRID = (6, 5)
+MOUSTACHE_UV = (0.5, 0.68, 0.69, 0.50)
+DROOP_ROOT_X = (0.012, 0.030)   # m: droop roots along the lip line, toward the corner
+DROOP_ROOT_Z = 1.585            # m: just over the lip line (1.583)
+DROOP_OUT = 0.010               # m: how far out the strands sweep over the corner
+DROOP_CORNER_Z = 1.576          # m
+DROOP_END_X, DROOP_END_SCALE = 0.016, 0.6  # m: end x = root x * scale + this, along the beard
+DROOP_END_Z = 1.548             # m
+MOUSTACHE_OFF = 0.004           # m: droop root off the lip skin
+MOUSTACHE_LIFT = 0.004          # m: more off the skin toward the end (over the cheek strands)
+DROOP_GRID = (6, 10)
+DROOP_UV = (0.33, 0.66, 0.678, 0.326)
+UNDERLIP_QUAD = ((0.0, 1.552), (0.026, 1.556), (0.026, 1.570), (0.0, 1.569))  # under the lower lip (bottom 1.571)
+UNDERLIP_GRID = (5, 4)
+UNDERLIP_UV = (0.5, 0.68, 0.69, 0.45)
 
 
 def smooth(a, b, x):
@@ -150,7 +173,7 @@ def add_wizard_sheets(obj, body):
     anchor = bm.verts.layers.float_vector["anchor"]
     ty, tz = WIZARD_TIP
     inv = body.matrix_world.inverted()
-    for (ry, rz), dy, length, width, (u0, u1) in WIZARD_SHEETS:
+    for (ry, rz), dy, length, width, (u0, u1) in WIZARD_SHEETS + (WIZARD_CHIN_SHEET,):
         grid, roots = [], []
         for j in range(nv + 1):
             v = j / nv * length
@@ -177,13 +200,85 @@ def add_wizard_sheets(obj, body):
                 bv[anchor] = root
                 row.append(bv)
             grid.append(row)
-        for j in range(nv):
-            for i in range(nu):
-                f = bm.faces.new((grid[j][i], grid[j + 1][i], grid[j + 1][i + 1], grid[j][i + 1]))
-                for loop, (a, b) in zip(f.loops, ((i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j))):
-                    loop[uv].uv = (u0 + (u1 - u0) * a / nu, WIZARD_UV_V[0] + (WIZARD_UV_V[1] - WIZARD_UV_V[0]) * b / nv)
+        grid_faces(bm, uv, grid, (u0, u1) + WIZARD_UV_V)
+    for side in (1, -1):
+        add_cheek(bm, uv, anchor, body, side)
+        patch_strands(bm, uv, anchor, body, side, UNDERLIP_QUAD, UNDERLIP_GRID, UNDERLIP_UV, SKIN_OFFSET * 2)
+        add_moustache(bm, uv, anchor, body, side)
     bm.to_mesh(me)
     bm.free()
+
+
+def grid_faces(bm, uv, grid, rect):
+    """Quads over a grid of verts (rows down, columns across), UVs spread over rect (u0, u1, v_top, v_bottom)."""
+    u0, u1, v0, v1 = rect
+    nv, nu = len(grid) - 1, len(grid[0]) - 1
+    for j in range(nv):
+        for i in range(nu):
+            f = bm.faces.new((grid[j][i], grid[j + 1][i], grid[j + 1][i + 1], grid[j][i + 1]))
+            for loop, (a, b) in zip(f.loops, ((i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j))):
+                loop[uv].uv = (u0 + (u1 - u0) * a / nu, v0 + (v1 - v0) * b / nv)
+
+
+def on_skin(body, x, z, off):
+    """The face skin seen from the front at (x, z), off metres out (build frame); nearest skin where the ray misses."""
+    inv, mw = body.matrix_world.inverted(), body.matrix_world
+    hit, loc, nor, _ = body.ray_cast(inv @ Vector((x, -0.3, z)), (0, 1, 0))
+    if not hit:
+        _, loc, nor, _ = body.closest_point_on_mesh(inv @ Vector((x, -0.02, z)))
+    return mw @ loc + (mw.to_3x3() @ nor).normalized() * off
+
+
+def add_cheek(bm, uv, anchor, body, side):
+    """Strands lying on the cheek, from the jaw up to the nose (author's drawing): the beard is full, no bare cheek."""
+    patch_strands(bm, uv, anchor, body, side, CHEEK_QUAD, CHEEK_GRID, CHEEK_UV, SKIN_OFFSET * 2)
+
+
+def add_moustache(bm, uv, anchor, body, side):
+    """A wizard moustache: strands lying on the upper lip (nose to lip line), and from the lip at the mouth corner
+    a droop falling along the beard. The droop is anchored at its root on the upper lip: it moves with it."""
+    patch_strands(bm, uv, anchor, body, side, MOUSTACHE_QUAD, MOUSTACHE_GRID, MOUSTACHE_UV, SKIN_OFFSET * 2)
+    nu, nv = DROOP_GRID
+    roots = [on_skin(body, side * (DROOP_ROOT_X[0] + (DROOP_ROOT_X[1] - DROOP_ROOT_X[0]) * i / nu), DROOP_ROOT_Z,
+                     MOUSTACHE_OFF) for i in range(nu + 1)]
+    grid = []
+    for j in range(nv + 1):
+        t = j / nv
+        row = []
+        for i, r in enumerate(roots):
+            # quadratic Bezier in (x, z): root -> out over the mouth corner -> down along the beard
+            x = (1 - t) ** 2 * abs(r.x) + 2 * t * (1 - t) * (abs(r.x) + DROOP_OUT) + t * t * (abs(r.x) * DROOP_END_SCALE + DROOP_END_X)
+            z = (1 - t) ** 2 * r.z + 2 * t * (1 - t) * DROOP_CORNER_Z + t * t * DROOP_END_Z
+            p = r if j == 0 else on_skin(body, side * x, z, MOUSTACHE_OFF + MOUSTACHE_LIFT * t)
+            bv = bm.verts.new(p)
+            bv[anchor] = r
+            row.append(bv)
+        grid.append(row)
+    grid_faces(bm, uv, grid, DROOP_UV)
+
+
+def patch_strands(bm, uv, anchor, body, side, quad, size, rect, off):
+    """Strands lying on the skin over quad ((x, z) inner/outer bottom, outer/inner top, build frame, side +-1),
+    anchored where they lie so they follow the face keys. Texture rect mirrored on the right side so halves meet."""
+    nu, nv = size
+    (xb0, zb0), (xb1, zb1), (xt1, zt1), (xt0, zt0) = quad
+    grid = []
+    for j in range(nv + 1):
+        t = j / nv  # 0 top, 1 bottom
+        row = []
+        for i in range(nu + 1):
+            s = i / nu  # 0 inner, 1 outer
+            x = (1 - t) * (xt0 + (xt1 - xt0) * s) + t * (xb0 + (xb1 - xb0) * s)
+            z = (1 - t) * (zt0 + (zt1 - zt0) * s) + t * (zb0 + (zb1 - zb0) * s)
+            p = on_skin(body, side * x, z, off)
+            bv = bm.verts.new(p)
+            bv[anchor] = p
+            row.append(bv)
+        grid.append(row)
+    u_in, u_out, v0, v1 = rect
+    if side < 0:
+        u_in, u_out = 1 - u_in, 1 - u_out
+    grid_faces(bm, uv, grid, (u_in, u_out, v0, v1))
 
 
 def correct(style, obj):
