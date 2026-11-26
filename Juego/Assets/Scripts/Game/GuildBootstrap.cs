@@ -301,7 +301,7 @@ public partial class GuildBootstrap : MonoBehaviour
                 else
                 {
                     Destroy(candidate);
-                    guild.Copper += Catalog[entry].cost;
+                    guild.Copper += CostOf(entry);
                     refunded++;
                     continue;
                 }
@@ -483,7 +483,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     // Starts over in place: the scene stays; the guild, its NPCs and its buildings go, and the hall is built anew in another style.
     // holdArrivals: a new Boss is alone until the tutorial lets the others in (ArrivalsOnHold).
-    void NewGame(bool holdArrivals = false)
+    void NewGame(bool holdArrivals = false, KingdomId kingdom = KingdomId.None, string guildName = null)
     {
         AdventurerNpc.ClearGatherings();
         foreach (var npc in FindObjectsByType<AdventurerNpc>())
@@ -494,9 +494,18 @@ public partial class GuildBootstrap : MonoBehaviour
         foreach (var p in placed) Destroy(p.piece);
         placed.Clear();
         ClearTown();
-        guild = new Guild { Copper = StartingCopper, Story = narrative, Log = activityLog, Seed = rng.Next() };
+        guild = new Guild
+        {
+            Copper = StartingCopper,
+            Story = narrative,
+            Log = activityLog,
+            Seed = rng.Next(),
+            Kingdom = kingdom,
+            Name = Guild.NormalizeName(guildName),
+        };
         guild.NeedsEvent += OnNeedsEvent;
         guild.ClassPending = holdArrivals;
+        ArenaBootstrap.BossKingdom = kingdom;
         ArenaBootstrap.PendingBossExperience = 0;
         ArenaBootstrap.BossGatheringExperience = 0;
         ArenaBootstrap.PendingBossGatheringExperience = 0;
@@ -530,6 +539,8 @@ public partial class GuildBootstrap : MonoBehaviour
         ResetGateState();
         ResetReturnSummaryState();
         showClassMenu = false;
+        showKingdomMenu = false;
+        pendingBossLook = null;
         Outing.Current = null;
         Outing.PendingReturn = null;
         outingPartyIndices = null;
@@ -569,13 +580,17 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void Update()
     {
-        if (showMainMenu || showCreator)
+        if (showMainMenu || showCreator || showKingdomMenu)
         {
             var menuKeys = Keyboard.current;
             if (showCreator)
             {
                 if (menuKeys != null) HandleCreatorInput(menuKeys);
                 else UpdateCreatorPreview();
+            }
+            else if (showKingdomMenu)
+            {
+                if (menuKeys != null) HandleKingdomMenuInput(menuKeys);
             }
             else if (menuKeys != null)
             {
@@ -637,6 +652,7 @@ public partial class GuildBootstrap : MonoBehaviour
             ArenaBootstrap.BossLook = guild.PlayerLook;
             ArenaBootstrap.BossStats = guild.PlayerStats;
             ArenaBootstrap.BossClass = guild.PlayerClass;
+            ArenaBootstrap.BossKingdom = guild.Kingdom;
             ArenaBootstrap.BossGatheringExperience = guild.ActivePlayerGatheringExperience;
             SceneSwitch.Load(ArenaBootstrap.SceneName, ArenaBootstrap.Boot, "Arena", "Preparando la arena…");
             return;
@@ -1590,8 +1606,7 @@ public partial class GuildBootstrap : MonoBehaviour
         if (mission == null)
         {
             // Priced like a dungeon of its difficulty; not posted by the Crown, the guild asks for the contract.
-            mission = new Mission($"Misión de ascenso de rango {a.Rank}", a.Rank, true,
-                (int)(400 * ((int)a.Rank + 1) * Guild.AscensionDifficulty * guild.RewardMultiplier), Guild.AscensionDifficulty) { IsAscension = true };
+            mission = guild.Ascension(a.Rank, $"Misión de ascenso de rango {a.Rank}");
             guild.Board.Add(mission);
         }
         ReserveMission(mission);
@@ -2111,10 +2126,11 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void OnGUI()
     {
-        if (showMainMenu || showCreator)
+        if (showMainMenu || showCreator || showKingdomMenu)
         {
             GUI.depth = PauseGuiDepth;
             if (showCreator) DrawCreator();
+            else if (showKingdomMenu) DrawKingdomMenu();
             else DrawMainMenu();
             return;
         }
@@ -2408,12 +2424,17 @@ public partial class GuildBootstrap : MonoBehaviour
         GUILayout.BeginArea(new Rect(0, TopHudMargin, Screen.width, TopHudAreaHeight));
         GUILayout.BeginHorizontal();
         GUILayout.FlexibleSpace();
+        string guildTitle = string.IsNullOrWhiteSpace(guild?.Name) ? Guild.DefaultGuildName : guild.Name;
+        string accentHex = ColorUtility.ToHtmlStringRGB(UiTheme.AccentColor);
         string firstLine = AdventurerMode
             ? $"{CalendarLine()} · Tus monedas {Currency.Format(guild.PlayerAdventurer.Copper)}"
             : $"{CalendarLine()} · Caja del gremio {Currency.Format(guild.Copper)}";
         // Fixed width: the flexible spaces that centre each line would otherwise stretch the box across the screen.
-        float hudWidth = Mathf.Min(Screen.width - 20f, UiTheme.WindowText.CalcSize(new GUIContent(firstLine)).x * 1.15f + UiTheme.Window.padding.horizontal + 8f);
+        float titleWidth = UiTheme.WindowText.CalcSize(new GUIContent(guildTitle)).x;
+        float firstLineWidth = UiTheme.WindowText.CalcSize(new GUIContent(firstLine)).x;
+        float hudWidth = Mathf.Min(Screen.width - 20f, Mathf.Max(titleWidth, firstLineWidth) * 1.15f + UiTheme.Window.padding.horizontal + 8f);
         GUILayout.BeginVertical(UiTheme.Window, GUILayout.Width(hudWidth));
+        DrawCenteredHudLine($"<color=#{accentHex}><b>{guildTitle}</b></color>");
         DrawCenteredHudLine(firstLine);
         var missionReq = BossMissionRequest ?? FirstProcessingMissionRequest();
         if (missionReq != null)
@@ -2745,7 +2766,7 @@ public partial class GuildBootstrap : MonoBehaviour
         GUILayout.Label($"Caja: {Currency.Format(guild.Copper)}   Deuda: {Currency.Format(guild.Debt)}"
             + (guild.StockValue > 0 ? $"   Recursos: {guild.StockUnits} (≈{Currency.Format(guild.StockValue)} hoy)" : ""), UiTheme.WindowText, GUILayout.Width(textW));
         GUILayout.Label($"Cupo {guild.Adventurers.Count}/{guild.Capacity}   Tasación {guild.Precision:P0}   Margen Corona {guild.Commission:P0}   Recompensas x{guild.RewardMultiplier:0.0}", UiTheme.WindowText, GUILayout.Width(textW));
-        GUILayout.Label($"Gremio de rango {guild.Rank} · reputación {guild.Reputation}"
+        GUILayout.Label($"{guild.Name} ({Kingdoms.Of(guild.Kingdom).Name}) · rango {guild.Rank} · reputación {guild.Reputation}"
             + (guild.Rank < Rank.S ? $"/{guild.NextRankReputation} para {guild.Rank + 1}" : "") + $" · mazmorras hasta {guild.MaxDungeonRank}", UiTheme.WindowText, GUILayout.Width(textW));
         int night = guild.OpenNightContracts; // shown as closed by day: nobody can take them until night
         GUILayout.Label($"Día {guild.Day} · {Clock(guild.Hour)} ({PhaseNames[(int)guild.Phase]}) · contratos abiertos: {guild.OpenContracts}"

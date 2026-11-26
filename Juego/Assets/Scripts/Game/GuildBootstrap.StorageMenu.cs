@@ -102,7 +102,7 @@ public partial class GuildBootstrap
         }
         else
         {
-            GUILayout.Label("[ Almacén del gremio ]", pauseTitleStyle);
+            GUILayout.Label($"[ Almacén · {guild.Name} ]", pauseTitleStyle);
             GUILayout.Space(Mathf.Round(6f * s));
 
             GUILayout.BeginHorizontal();
@@ -369,11 +369,7 @@ public partial class GuildBootstrap
             Log($"Falta dinero para tasar ({Currency.Format(guild.AppraisalCostOf(firstUnpaid))})", LogTab.Sales);
     }
 
-    int CrownWeaponOffer(Weapon w)
-    {
-        double share = w.AppraisedValue != null ? Guild.CrownAppraisedShare : Guild.CrownUnappraisedShare;
-        return (int)Math.Round(w.Value * guild.PriceIndex * share);
-    }
+    int CrownWeaponOffer(Weapon w) => guild.CrownOffer(w);
 
     void AdjustSalePrice(SaleOffer offer, int direction)
     {

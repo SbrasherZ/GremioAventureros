@@ -109,6 +109,8 @@ public partial class GuildBootstrap
     {
         showMainMenu = true;
         showCreator = false;
+        showKingdomMenu = false;
+        pendingBossLook = null;
         pausePage = PausePage.Main;
         tutorialPage = 0;
         Paused = true;
@@ -124,6 +126,8 @@ public partial class GuildBootstrap
     {
         showMainMenu = false;
         showCreator = false;
+        showKingdomMenu = false;
+        pendingBossLook = null;
         showPause = false;
         pausePage = PausePage.Main;
         gamePlayed = true;

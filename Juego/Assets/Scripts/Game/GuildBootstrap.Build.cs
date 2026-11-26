@@ -37,7 +37,9 @@ public partial class GuildBootstrap
     };
 
     static string NameOf(int entry) => Catalog[entry].building is Building b ? DisplayText.Of(b) : Furniture.Names[(int)Catalog[entry].model];
-    static int CostOf(int entry) => Catalog[entry].building is Building b ? Guild.Cost(b) : Catalog[entry].cost;
+    int CostOf(int entry) => Catalog[entry].building is Building b
+        ? (guild != null ? guild.CostOf(b) : Guild.Cost(b))
+        : (guild != null ? guild.DecorationCost(Catalog[entry].cost) : Catalog[entry].cost);
     static float WidthOf(int entry) => Catalog[entry].building == Building.ShopCounter ? Furniture.ShopCounterLength : 0;
 
     readonly List<(int entry, int seed, GameObject piece)> placed = new List<(int, int, GameObject)>();
@@ -290,7 +292,7 @@ public partial class GuildBootstrap
                 : $"No cabe ahí: {NameOf(selected)} pisaría otra pieza, la pared o un paso que debe quedar libre");
             return;
         }
-        bool paid = entry.building is Building b ? guild.Build(b) : guild.Spend(entry.cost);
+        bool paid = entry.building is Building b ? guild.Build(b) : guild.Spend(CostOf(selected));
         if (!paid) { Log($"Falta dinero para {NameOf(selected)} ({Currency.Format(CostOf(selected))})"); return; }
 
         Place(selected, ghost.transform.position, ghost.transform.rotation, ghostSeed);
@@ -321,7 +323,7 @@ public partial class GuildBootstrap
             string mark = isSelected ? ">" : "  ";
             GUI.contentColor = isSelected ? UiTheme.AccentColor : prevColor;
             GUILayout.Label(Catalog[i].building is Building b
-                ? $"{mark} {(i < 4 ? $"{i + 1}." : "  ")} {DisplayText.Of(b)} ({Currency.Format(Guild.Cost(b))}, tienes {guild.BuiltCount(b)}): {Catalog[i].effect}"
+                ? $"{mark} {(i < 4 ? $"{i + 1}." : "  ")} {DisplayText.Of(b)} ({Currency.Format(CostOf(i))}, tienes {guild.BuiltCount(b)}): {Catalog[i].effect}"
                 : $"{mark}     {NameOf(i)} ({Currency.Format(CostOf(i))}): decoración", UiTheme.WindowText, GUILayout.Width(textW));
         }
         GUI.contentColor = prevColor;

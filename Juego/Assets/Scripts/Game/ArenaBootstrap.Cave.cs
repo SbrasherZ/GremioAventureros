@@ -1631,7 +1631,7 @@ public sealed partial class ArenaBootstrap
         }
         int seed = unchecked((ActiveOuting?.Seed ?? 1) * 7919 ^ (entry.VeinIndex * 397) ^ (entry.CellX * 31) ^ (entry.CellZ * 17) ^ (++mineSwingsCompleted * 101));
         var mineRng = new System.Random(seed);
-        if (!GatheringRules.TryMineCell(entry.Vein, entry.CellX, entry.CellZ, mineRng, out var drop, PlayerGatheringLevel))
+        if (!GatheringRules.TryMineCell(entry.Vein, entry.CellX, entry.CellZ, mineRng, out var drop, PlayerGatheringLevel, ActiveKingdom))
         {
             CancelCaveMining(requireRelease: true);
             return;

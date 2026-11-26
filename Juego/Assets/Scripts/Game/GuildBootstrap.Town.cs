@@ -1428,7 +1428,7 @@ public partial class GuildBootstrap
         float panelW = Mathf.Min(460f * UiTheme.Scale, Screen.width * 0.42f);
         float textW = panelW - UiTheme.Window.padding.horizontal;
         int sold = guild.Homes.Count(h => !h.ForSale), plots = territory ? territory.Plots.Count : 0;
-        GUILayout.Label("[ Poblado ]", UiTheme.WindowTitle, GUILayout.Width(textW));
+        GUILayout.Label($"[ Poblado · {guild.Name} ]", UiTheme.WindowTitle, GUILayout.Width(textW));
         var aimed = LookedAtFreePlot();
         if (aimed != null)
         {

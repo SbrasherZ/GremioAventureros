@@ -158,7 +158,19 @@ namespace AdventurersGuild.Core
             int value = ResourceValue;
             foreach (var pair in Stock)
                 if (which(pair.Key) && Story.FindResource(pair.Key) is Resource r) value += pair.Value * PriceToday(r);
-            return value;
+            return Kingdoms.ApplySalePrice(Kingdom, value);
+        }
+
+        // Job drops are one or two units, so per-drop rounding would cancel the kingdom's wood penalty: the lost fraction
+        // adds up and takes a whole unit once it reaches one. shortcut: not saved, at most one unit forgiven per load.
+        double woodShortfall;
+
+        int ReduceWoodDrop(int units)
+        {
+            woodShortfall += units * (1.0 - Kingdoms.Of(Kingdom).WoodYieldMultiplier);
+            int lost = Math.Min(units, (int)(woodShortfall + 1e-9));
+            woodShortfall -= lost;
+            return units - lost;
         }
 
         // What a mission brings back: from its place and enemy (the place's resource gets half when both have one). A party
@@ -174,6 +186,7 @@ namespace AdventurersGuild.Core
                     for (int i = 0; i < partySize; i++)
                         units += rng.Next(GatherHaulMin, GatherHaulMax + 1);
                     if (result != MissionResult.Success) units /= 2;
+                    if (r.Id == WoodId) units = Kingdoms.ApplyWoodUnits(Kingdom, units);
                     if (units > 0) h.Items.Add((r, units));
                 }
                 return h;
@@ -190,8 +203,11 @@ namespace AdventurersGuild.Core
             if (fromPlace != null && fromPlace.Crafted) fromPlace = null;
             if (fromEnemy != null && fromEnemy.Crafted) fromEnemy = null;
             int placeUnits = fromPlace == null ? 0 : fromEnemy == null ? unitsTotal : unitsTotal / 2;
+            int enemyUnits = unitsTotal - placeUnits;
+            if (fromPlace != null && fromPlace.Id == WoodId) placeUnits = ReduceWoodDrop(placeUnits);
+            if (fromEnemy != null && fromEnemy.Id == WoodId) enemyUnits = ReduceWoodDrop(enemyUnits);
             if (fromPlace != null && placeUnits > 0) h.Items.Add((fromPlace, placeUnits));
-            if (fromEnemy != null && unitsTotal - placeUnits > 0) h.Items.Add((fromEnemy, unitsTotal - placeUnits));
+            if (fromEnemy != null && enemyUnits > 0) h.Items.Add((fromEnemy, enemyUnits));
             return h;
         }
 
@@ -228,8 +244,9 @@ namespace AdventurersGuild.Core
                     if (r == null || r.Crafted || UseOf(id) == ResourceUse.NotBought) h.NotBought |= r != null;
                     else
                     {
-                        int price = BuyPrice(r), fit = Math.Max(0, StockCapacity - StockUnits);
-                        buy = Math.Min(Math.Min(n, fit), Copper / price);
+                        int price = a == PlayerAdventurer ? Kingdoms.ApplySalePrice(Kingdom, BuyPrice(r)) : BuyPrice(r);
+                        int fit = Math.Max(0, StockCapacity - StockUnits);
+                        buy = price > 0 ? Math.Min(Math.Min(n, fit), Copper / price) : 0;
                         h.Full |= fit < n;
                         h.NoMoney |= buy < Math.Min(n, fit);
                         if (buy > 0)
@@ -305,6 +322,7 @@ namespace AdventurersGuild.Core
                     int sell = Math.Min(excess, a.Pack[id]);
                     if (sell <= 0) continue;
                     int merchantPay = r != null ? (int)(sell * PriceToday(r) * MerchantPrice) : 0;
+                    if (a == PlayerAdventurer) merchantPay = Kingdoms.ApplySalePrice(Kingdom, merchantPay);
                     a.Copper += merchantPay;
                     ResourcesToMerchantToday += sell;
                     ResourceMerchantPaidToday += merchantPay;
@@ -435,6 +453,7 @@ namespace AdventurersGuild.Core
                     var r = Story.FindResource(id);
                     if (r != null && r.Crafted) continue;
                     int pay = r != null ? (int)(sell * PriceToday(r) * MerchantPrice) : 0;
+                    if (a == PlayerAdventurer) pay = Kingdoms.ApplySalePrice(Kingdom, pay);
                     a.Copper += pay;
                     dawn.MerchantPaid += pay;
                     dawn.MerchantUnits += sell;
@@ -473,6 +492,7 @@ namespace AdventurersGuild.Core
         public static readonly int[] CaseStallsByLevel = { 5, 7, 10 };
         public static readonly int[] CaseStockByLevel = { 15, 25, 40 };
         public static int CaseUpgradeCost(int level) => Cost(Building.DisplayCase) * 2 * level; // shortcut: placeholder price
+        public int CaseUpgradeCostOf(int level) => Kingdoms.ApplyBuildingCost(Kingdom, CaseUpgradeCost(level));
         public const int SuppliesPerDay = 3, DefaultShopMarkup = 25;
         public const int AcceptedMarkupMin = 15, AcceptedMarkupSpread = 45; // what an adventurer accepts: 15-60 %, divided by their thrift
 
@@ -561,7 +581,7 @@ namespace AdventurersGuild.Core
             if (c < 0 || c >= Cases.Count) return false;
             var dc = Cases[c];
             if (dc.Level >= CaseStallsByLevel.Length) return false;
-            int cost = CaseUpgradeCost(dc.Level);
+            int cost = CaseUpgradeCostOf(dc.Level);
             if (Copper < cost) return false;
             Copper -= cost;
             dc.Level++;
@@ -617,8 +637,9 @@ namespace AdventurersGuild.Core
             foreach (var (stall, r, _, _) in candidates)
             {
                 int maxPrice = PriceToday(r) * (100 + accepted) / 100;
-                if (stall.Price > maxPrice || a.Copper < stall.Price) continue;
-                price = stall.Price;
+                int effectivePrice = Kingdoms.ApplySalePrice(Kingdom, stall.Price);
+                if (stall.Price > maxPrice || effectivePrice <= 0 || a.Copper < effectivePrice) continue;
+                price = effectivePrice;
                 a.Copper -= price;
                 Copper += price;
                 ShopIncomeToday += price;
@@ -944,8 +965,9 @@ namespace AdventurersGuild.Core
             if (shops.Count == 0 || rng.NextDouble() >= ShopBuyChance) return null;
             var (shop, itemsList) = shops[rng.Next(shops.Count)];
             var res = itemsList[rng.Next(itemsList.Count)];
-            int price = ShopSellPrice(res);
-            if (buyer.Copper < price) return null;
+            int basePrice = ShopSellPrice(res);
+            int price = shop.Owner == PlayerAdventurer ? Kingdoms.ApplySalePrice(Kingdom, basePrice) : basePrice;
+            if (price <= 0 || buyer.Copper < price) return null;
             buyer.Copper -= price;
             shop.Owner.Copper += price;
             Take(shop.ShopForSale, res.Id, 1);
@@ -1051,9 +1073,11 @@ namespace AdventurersGuild.Core
                     var (sWood, sStone) = MaterialsNeeded(seller);
                     int keep = id == WoodId ? sWood : sStone;
                     int avail = Math.Max(0, Owned(seller, id) - keep);
-                    int units = Math.Min(Math.Min(need, avail), a.Copper / r.Price);
+                    int unitPrice = seller == PlayerAdventurer ? Kingdoms.ApplySalePrice(Kingdom, r.Price) : r.Price;
+                    if (unitPrice <= 0) continue;
+                    int units = Math.Min(Math.Min(need, avail), a.Copper / unitPrice);
                     if (units <= 0) continue;
-                    int pay = units * r.Price;
+                    int pay = units * unitPrice;
                     a.Copper -= pay;
                     seller.Copper += pay;
                     int fromPack = Math.Min(units, PackCount(seller, id));
@@ -1070,7 +1094,7 @@ namespace AdventurersGuild.Core
             {
                 if (need <= 0 || !Stock.TryGetValue(id, out int inStock) || inStock <= 0) return;
                 if (!(Story.FindResource(id) is Resource r)) return;
-                int price = DefaultStallPrice(r);
+                int price = Kingdoms.ApplySalePrice(Kingdom, DefaultStallPrice(r));
                 if (price <= 0) return;
                 int units = Math.Min(Math.Min(need, inStock), a.Copper / price);
                 if (units <= 0) return;
@@ -1215,7 +1239,7 @@ namespace AdventurersGuild.Core
             bool shop = IsBusiness(plot.Id);
             var (wood, stone) = GuildBuildMaterials(plot.District, shop);
             double factor = shop ? TownTuning.PriceFactor(plot.District, true) : plot.PriceFactor;
-            int workers = GuildBuildWorkerStages * WorkerFee(factor);
+            int workers = Kingdoms.ApplyBuildingCost(Kingdom, GuildBuildWorkerStages * WorkerFee(factor));
             return (wood, stone, workers, GuildBuildDays);
         }
 
@@ -1402,6 +1426,18 @@ namespace AdventurersGuild.Core
             _ => (0, 0, null, 0, 0, 0),
         };
 
+        public (int wood, int stone, string extraId, int extraCount, int copper, int days) SiteCostOf(GuildSiteKind kind)
+        {
+            var (wood, stone, extraId, extraCount, copper, days) = SiteCost(kind);
+            return (wood, stone, extraId, extraCount, Kingdoms.ApplyBuildingCost(Kingdom, copper), days);
+        }
+
+        public (int wood, int stone, string extraId, int extraCount, int copper, int days) FairUpgradeCostOf(int toLevel)
+        {
+            var (wood, stone, extraId, extraCount, copper, days) = FairUpgradeCost(toLevel);
+            return (wood, stone, extraId, extraCount, Kingdoms.ApplyBuildingCost(Kingdom, copper), days);
+        }
+
         (List<(string id, int units)> resources, int copper) MissingForCost((int wood, int stone, string extraId, int extraCount, int copper, int days) cost)
         {
             var (wood, stone, extraId, extraCount, copper, _) = cost;
@@ -1420,14 +1456,14 @@ namespace AdventurersGuild.Core
         }
 
         public (List<(string id, int units)> resources, int copper) MissingForSite(GuildSiteKind kind) =>
-            MissingForCost(SiteCost(kind));
+            MissingForCost(SiteCostOf(kind));
 
         public (List<(string id, int units)> resources, int copper) MissingForFairUpgrade(int siteId)
         {
             if (!Sites.TryGetValue(siteId, out var site) || site == null || site.Kind != GuildSiteKind.Fair
                 || site.Building || site.Upgrading || site.Level < 1 || site.Level >= FairMaxLevel)
                 return (new List<(string id, int units)>(), 0);
-            return MissingForCost(FairUpgradeCost(site.Level + 1));
+            return MissingForCost(FairUpgradeCostOf(site.Level + 1));
         }
 
         void PaySiteCost((int wood, int stone, string extraId, int extraCount, int copper, int days) cost)
@@ -1446,7 +1482,7 @@ namespace AdventurersGuild.Core
             var (missingResources, missingCopper) = MissingForSite(kind);
             if (missingResources.Count > 0 || missingCopper > 0)
                 return false;
-            PaySiteCost(SiteCost(kind));
+            PaySiteCost(SiteCostOf(kind));
             Sites[siteId] = new GuildSiteState
             {
                 SiteId = siteId,
@@ -1466,7 +1502,7 @@ namespace AdventurersGuild.Core
             var (missingResources, missingCopper) = MissingForFairUpgrade(siteId);
             if (missingResources.Count > 0 || missingCopper > 0)
                 return false;
-            PaySiteCost(FairUpgradeCost(site.Level + 1));
+            PaySiteCost(FairUpgradeCostOf(site.Level + 1));
             site.Upgrading = true;
             site.UpgradeStartDay = GameDays;
             return true;
@@ -1492,11 +1528,31 @@ namespace AdventurersGuild.Core
                 extraCount / SiteDemolishRefundDivisor, copper / SiteDemolishRefundDivisor);
         }
 
+        public (int wood, int stone, string extraId, int extraCount, int copper) SiteDemolishRefundOf(GuildSiteState site)
+        {
+            if (site == null) return (0, 0, null, 0, 0);
+            var (wood, stone, extraId, extraCount, copper, _) = SiteCostOf(site.Kind);
+            if (site.Kind == GuildSiteKind.Fair && !site.Building)
+            {
+                int paidToLevel = Math.Min(FairMaxLevel, Math.Clamp(site.Level, 1, FairMaxLevel) + (site.Upgrading ? 1 : 0));
+                for (int level = 2; level <= paidToLevel; level++)
+                {
+                    var up = FairUpgradeCostOf(level);
+                    wood += up.wood;
+                    stone += up.stone;
+                    extraCount += up.extraCount;
+                    copper += up.copper;
+                }
+            }
+            return (wood / SiteDemolishRefundDivisor, stone / SiteDemolishRefundDivisor, extraId,
+                extraCount / SiteDemolishRefundDivisor, copper / SiteDemolishRefundDivisor);
+        }
+
         public bool DemolishSite(int siteId)
         {
             if (!Sites.TryGetValue(siteId, out var site)) return false;
             Sites.Remove(siteId);
-            var (refundWood, refundStone, extraId, refundExtra, refundCopper) = SiteDemolishRefund(site);
+            var (refundWood, refundStone, extraId, refundExtra, refundCopper) = SiteDemolishRefundOf(site);
             Copper += refundCopper;
             if (refundWood > 0) Add(Stock, WoodId, refundWood);
             if (refundStone > 0) Add(Stock, StoneId, refundStone);

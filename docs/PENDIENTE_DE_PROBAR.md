@@ -101,3 +101,41 @@ Formato de cada tanda: título, estado (escrita / compilada / probada), archivos
   - **Depósito personal (`PlayerStorage`)**: hoy guarda de forma segura (y persistente en el guardado) las armas y recursos que desbordan la mochila al volver de una mazmorra en modo Aventurero para que nunca se pierdan ni vayan al gremio, pero aún no existe una UI para retirarlos a la mochila cuando se hagan huecos.
   - **Ascenso del jugador en modo Aventurero**: `GainPlayerExperience` y `SettleOuting` ya permiten que `PlayerAdventurer` llegue a `MaxLevel(Rank)` (`CanAscend == true`) y ascienda si completa una misión `IsAscension`, pero `PlayerCannotTake` en `GuildBootstrap.PlayerAdventurer.cs` sigue restringiendo el tablón a mazmorras comunes (`!m.IsDungeon || m.IsAscension`); confirmar si se quiere habilitar tomar misiones de ascenso del tablón en la siguiente tanda.
   - **Cursor en `DrawNpcSheet` (#10)**: al abrir la ficha con `E` el cursor sigue bloqueado para poder moverse/cerrar al alejarse, así que el botón «Invitar al grupo» es clicable cuando el cursor está libre (p. ej. en la Oficina del Jefe) y en la ficha en primera persona funciona de inmediato con `R` (mostrado en el pie de la ficha).
+
+## Reinos: menú y efectos (escrito, sin compilar ni probar)
+- **Archivos tocados / creados**:
+  - `Juego/Assets/Scripts/Core/Guild.cs` — `DefaultGuildName`, `MaxGuildNameLength`, `AdventurerTestKingdom`, `Kingdom`, `Name`, `NormalizeName`, `CostOf`, `DecorationCost`, `Build`/`Refund`, `ExperienceFor`, `OutingContractBonus`, `SettleOuting`, `Pay`, `StashLeftover`, `CrownOffer`, `Sell`, `BuyWeapon`.
+  - `Juego/Assets/Scripts/Core/Guild.Day.cs` — `IsMerchantHereToday`, `DailyJobCount`, `DailyDungeonCount`, `Job`, `Dungeon`, `Ascension`, compuerta del mercader al amanecer.
+  - `Juego/Assets/Scripts/Core/Guild.Story.cs` — `LoanInterest` con `Kingdoms.ApplyLoanRate`.
+  - `Juego/Assets/Scripts/Core/Guild.Town.cs` — `ValueOf` (`StockValue`/`SaleValue`/`SellResources`), `Gather` (madera en Marhold), `SellPack`/`MerchantBuysPacks`/`BuyAtShop`/`BuyMaterials` (ventas del jugador/gremio en Ondar), `CaseUpgradeCostOf`/`UpgradeCase`, `BuySupplies`, `GuildBuildCost`, `SiteCostOf`/`FairUpgradeCostOf`/`SiteDemolishRefundOf` y `StartSite`/`StartFairUpgrade`/`DemolishSite`.
+  - `Juego/Assets/Scripts/Core/Crafting.cs` — `TryCraft` (compra de insumos al stock del gremio) y `BuyNeeds` (si vende una tienda de `PlayerAdventurer`).
+  - `Juego/Assets/Scripts/Core/Gathering.cs` — parámetro opcional `KingdomId kingdom = KingdomId.None` en `RollDrop` y `TryMineCell`.
+  - `Juego/Assets/Scripts/Core/Enemies.cs` — `EnemySpec.MaxHealthFor(KingdomId)` y `EnemySpec.XpFor(KingdomId)`.
+  - `Juego/Assets/Scripts/Core/Outing.cs` — campo `Outing.Kingdom`.
+  - `Juego/Assets/Scripts/Core/Save.cs` — `SaveFormat.Version = 51`, `SaveData.Kingdom`, `SaveData.GuildName`, captura, restauración y migración `< 51` a `KingdomId.None` y `Guild.DefaultGuildName`.
+  - `Juego/Assets/Scripts/Game/GuildBootstrap.KingdomChoice.cs` (nuevo) — menú estilizado (`UiTheme`) de nombre del gremio y elección de reino tras el creador (solo Jefe) y botón «Reencarnar».
+  - `Juego/Assets/Scripts/Game/GuildBootstrap.Creator.cs`, `GuildBootstrap.MainMenu.cs`, `GuildBootstrap.Counter.cs`, `GuildBootstrap.PlayerAdventurer.cs`, `GuildBootstrap.cs` — pausa/congelamiento mientras el menú está abierto, salto en modo Aventurero (`Corvenna`), nombre del gremio en HUD/paneles, `Ascension` y propagación de `BossKingdom`.
+  - `Juego/Assets/Scripts/Game/GuildBootstrap.BossMenu.cs`, `GuildBootstrap.StorageMenu.cs`, `GuildBootstrap.InventoryHouse.cs`, `GuildBootstrap.Town.cs` — título del gremio y bloque de reino (capital, impuesto, ventaja y desventaja) en la pestaña «Gremio».
+  - `Juego/Assets/Scripts/Game/GuildBootstrap.Build.cs`, `GuildBootstrap.CaseMenu.cs`, `GuildBootstrap.TownMap.cs` — precios mostrados, cobrados y reembolsos alineados con Selvarda; oferta de la Corona en armas alineada con Ondar.
+  - `Juego/Assets/Scripts/Game/GuildBootstrap.Outing.cs`, `ArenaBootstrap.cs`, `ArenaBootstrap.Cave.cs`, `ArenaEnemy.cs` — `Outing.Kingdom`, `ArenaBootstrap.BossKingdom`/`ActiveKingdom`, vida enemiga, XP de muertes, bono de contrato y probabilidad de mineral en cueva.
+  - `Juego/Assets/Tests/KingdomTests.cs`, `SaveTests.cs`, `ContractWaveTests.cs` — tests de Core para todas las reglas cableadas (`None` sin cambios y cada reino alterado), ida y vuelta v51, migración `< 51` y actualización de la versión esperada a 51.
+- **Constantes nuevas**:
+  - `Guild.DefaultGuildName = "Gremio de Aventureros"`
+  - `Guild.MaxGuildNameLength = 28`
+  - `Guild.AdventurerTestKingdom = KingdomId.Corvenna`
+  - UI del menú de reino (`GuildBootstrap.KingdomChoice.cs`): `KingdomMenuWidth = 940f`, `KingdomMenuHeight = 580f`, `KingdomListWidth = 220f`, `KingdomListButtonHeight = 46f`, `KingdomNameLabelWidth = 170f`, `KingdomNameFieldHeight = 34f`, `KingdomConfirmButtonWidth = 200f`, `KingdomBackButtonWidth = 130f`, `KingdomFooterButtonHeight = 44f`.
+- **Qué probar a mano y con tests**:
+  - Compilar Unity y correr todos los EditMode tests (`KingdomTests`, `SaveTests`, `ContractWaveTests`, `GuildTests`, `TownTests`, `GatherTests`, `CraftingTests`, `ClassChoiceTests`, `OutingTests`) y PlayMode (`MainMenuCreatorFlowTests`, `ClassCrystalFlowTests`).
+  - Nueva partida (Jefe): confirmar creador → verificar que el mundo sigue oculto y el reloj congelado mientras se ve el menú de nombre y reino; probar los 5 reinos (capital, descripción, impuesto de venta, ventaja, desventaja y «(próximamente)» en turistas de Ondar), probar «Volver» al creador sin perder sliders, borrar el nombre para ver «Reencarnar» desactivado, escribir un nombre y pulsar «Reencarnar» → comprobar aparición en el círculo de invocación y tutorial del cristal.
+  - Nueva partida (Aventurero): confirmar creador → salta el menú de reino y arranca directo en `Corvenna`.
+  - Verificar nombre del gremio en HUD superior, Oficina del Jefe, Almacén, Poblado (`I`), F3 y pestaña «Casa» del inventario (`Tab`), y el bloque de reino en Oficina del Jefe → «Gremio».
+  - Guardar, cerrar y recargar (v51): conserva reino y nombre; cargar una partida v50 o anterior: carga `Sin reino` y «Gremio de Aventureros» con reglas base.
+  - Probar efectos visibles por reino: Corvenna (más contratos en tablón y recompensas 15 % menores), Selvarda (precios de B, mejora de vitrina, solares y obras en parcelas 20 % menores; demolición devuelve la mitad de lo pagado), Ondar (préstamo a 23 % / 615 c en rango F, oferta de Corona en almacén y recursos 10 % menor, mercader solo lunes y viernes), Marhold (menos madera al recolectar y más mineral al picar vetas), Ascuria (enemigos con 10 % más vida y +15 % de XP de combate).
+- **Dudas**:
+  - En Ondar, la penalización de ventas (`ApplySalePrice`) no se aplicó a la venta de parcelas (`BuyPlot`/`BuyShopPlot`/`BuyResale`) porque el Jefe ya fija el precio de la parcela; confirmar si debe quedar así o alcanzar también parcelas/reventas.
+  - En Ascuria, el +15 % de XP de combate aplica a muertes en arena, contratos/mazmorras simuladas (no recolección) y bono de contrato, y no al campo de entrenamiento (`ApplyTraining`/`ResolveSpar`); confirmar si entrenar cuenta como combate.
+  - `ConfirmCreateCharacterForTest` sigue confirmando automáticamente el paso de reino para no romper `MainMenuCreatorFlowTests` ni `ClassCrystalFlowTests`; para testear el menú de reino detenido se añadió `ConfirmCreatorOnlyForTest`.
+  - Si un gremio ya existente con muebles colocados cambiara de reino (hoy imposible salvo edición manual), `CostOf` reembolsaría al valor del reino actual.
+
+## Prueba automática del 2026-11-25 (coordinador, Unity en batch)
+EditMode completo: 856 en verde, 1 omitida (incluye recolección, fundición, arreglos del modo Aventurero y reinos). PlayMode: `MainMenuCreatorFlowTests`, `ClassCrystalFlowTests`, `AdventurerModeFlowTests`, `SoloCompanyTests`, `GuildGateTests` y `GuildHallTests` en verde. Corregido: la madera de Marhold no bajaba en cantidades chicas; nueve pruebas esperaban guardado 50 (ahora 51); la prueba de aprobación de la recepcionista dependía del azar de la tasación. **Falta todo lo manual**: jugar cada punto de arriba.

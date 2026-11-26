@@ -32,7 +32,7 @@ public partial class GuildBootstrap
     // Test hooks.
     public void StartAdventurerGameForTest(string name)
     {
-        NewGame();
+        NewGame(kingdom: Guild.AdventurerTestKingdom);
         BecomeAdventurer(new CharacterLook { Name = name, Values = new Dictionary<string, int>() });
         skipNextSimFrame = true;
     }
@@ -300,6 +300,7 @@ public partial class GuildBootstrap
         {
             Rain = Mathf.Clamp01((float)guild.RainStrength),
             Storm = guild.Weather == Weather.Storm,
+            Kingdom = guild.Kingdom,
         };
         for (int i = 0; i < companions.Count; i++) companions[i].StartEscort(i);
         ShowFloatingNote($"Aprobado: «{mission.Name}» · salí por el portón con {companions[0].Data.Name} y {companions[1].Data.Name}");

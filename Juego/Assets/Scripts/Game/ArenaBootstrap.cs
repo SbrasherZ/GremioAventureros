@@ -44,6 +44,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     public static CharacterLook BossLook; // the Boss's made character, handed over with the gear; null outside the guild (no body then)
     public static StatBlock BossStats; // the Boss's stats, handed over with the gear; null outside the guild
     public static AdventurerClass? BossClass; // the class verified at the guild's crystal, handed over with the stats
+    public static KingdomId BossKingdom = KingdomId.None; // the guild's kingdom, handed over for enemy health, combat XP and ore chance
     // Experience the Boss earned by kills since leaving the guild; the guild reboots from its save, so it collects this on the way back.
     public static int PendingBossExperience;
     // Gathering experience handed over from the guild and what the player earned mining in this outing.
@@ -56,6 +57,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     enum OutingState { None, RoomActive, RoomTransition, Won, Lost, Abandoned }
 
     public Outing ActiveOuting { get; private set; }
+    public KingdomId ActiveKingdom => ActiveOuting != null ? ActiveOuting.Kingdom : BossKingdom;
     public DungeonPlan OutingPlan { get; private set; }
     public int OutingRoomIndex { get; private set; }
     public int OutingRoomCount => OutingPlan?.Rooms.Count ?? 0;
@@ -889,16 +891,17 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             return;
         }
         Kills++;
-        WaveXp += e.Spec.Xp;
-        TotalXp += e.Spec.Xp;
+        int xp = e.Spec.XpFor(ActiveKingdom);
+        WaveXp += xp;
+        TotalXp += xp;
         // Only a dungeon outing counts: the practice arena (K) is for testing (author, 2026-11-24).
-        if (BossStats != null && ActiveOuting != null) PendingBossExperience += e.Spec.Xp; // shortcut: no x0.5 / x1.3 for a mission a rank below / above (enemigos.md 6.2)
+        if (BossStats != null && ActiveOuting != null) PendingBossExperience += xp; // shortcut: no x0.5 / x1.3 for a mission a rank below / above (enemigos.md 6.2)
         if (ActiveOuting?.Party != null)
             for (int i = 0; i < ActiveOuting.Party.Length && i < outingCompanionExperience.Length; i++)
                 if (ActiveOuting.Party[i] != null && !outingFallen.Contains(ActiveOuting.Party[i]))
-                    outingCompanionExperience[i] += e.Spec.Xp;
-        Floating(e, $"+{e.Spec.Xp} exp", new Color(0.6f, 1f, 0.6f));
-        Note($"{e.Name} derrotado: +{e.Spec.Xp} de experiencia");
+                    outingCompanionExperience[i] += xp;
+        Floating(e, $"+{xp} exp", new Color(0.6f, 1f, 0.6f));
+        Note($"{e.Name} derrotado: +{xp} de experiencia");
         if (ActiveOuting != null)
         {
             var dropRng = new System.Random(unchecked(ActiveOuting.Seed * 7919 + Kills));

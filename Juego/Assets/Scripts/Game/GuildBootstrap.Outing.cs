@@ -340,6 +340,7 @@ public partial class GuildBootstrap
         {
             Rain = Mathf.Clamp01((float)guild.RainStrength),
             Storm = guild.Weather == Weather.Storm,
+            Kingdom = guild.Kingdom,
         };
         for (int i = 0; i < outingPicked.Count; i++)
             outingPicked[i].StartEscort(i);
@@ -407,6 +408,7 @@ public partial class GuildBootstrap
         ArenaBootstrap.BossLook = guild.PlayerLook;
         ArenaBootstrap.BossStats = guild.PlayerStats;
         ArenaBootstrap.BossClass = guild.PlayerClass;
+        ArenaBootstrap.BossKingdom = guild.Kingdom;
         ArenaBootstrap.BossGatheringExperience = guild.ActivePlayerGatheringExperience;
         SceneSwitch.Load(ArenaBootstrap.SceneName, ArenaBootstrap.Boot, title, "Preparando la mazmorra…");
     }
@@ -542,7 +544,7 @@ public partial class GuildBootstrap
         if (ret.Won)
         {
             returnTitle = $"¡CONTRATO CUMPLIDO! · [{mission.Rank}] {mission.Name}";
-            int contractBonus = BossXp.ContractBonus(mission.Rank);
+            int contractBonus = guild.OutingContractBonus(mission.Rank);
             CollectBossExperience(contractBonus, false);
             Log($"Salida en persona · {mission.Name} · {DisplayText.Of(outcome.Result)} · la Corona pagó {Currency.Format(outcome.Profit + mission.Reward)}, quedan {Currency.Format(outcome.Profit)} al gremio"
                 + Withholding(debtBefore) + TavernNote(outcome));

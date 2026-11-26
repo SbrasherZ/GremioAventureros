@@ -156,7 +156,7 @@ public partial class GuildBootstrap
         {
             int nextStalls = Guild.CaseStallsByLevel[dc.Level];
             int nextCap = Guild.CaseStockByLevel[dc.Level];
-            int cost = Guild.CaseUpgradeCost(dc.Level);
+            int cost = guild.CaseUpgradeCostOf(dc.Level);
             bool prevEnabled = GUI.enabled;
             bool canUpgrade = guild.Copper >= cost;
             GUI.enabled = canUpgrade;

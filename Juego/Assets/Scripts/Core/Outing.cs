@@ -116,6 +116,7 @@ namespace AdventurersGuild.Core
         public DungeonPlan Plan;
         public float Rain;
         public bool Storm;
+        public KingdomId Kingdom = KingdomId.None;
         // True for every outing for now; becomes an equipment item once Boss tools exist.
         public bool HasPickaxe = true;
 

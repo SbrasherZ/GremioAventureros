@@ -393,6 +393,8 @@ public partial class GuildBootstrap
     public void OpenCreator(bool fromPause)
     {
         if (fromPause) NewGameAsAdventurer = false;
+        showKingdomMenu = false;
+        pendingBossLook = null;
         showCreator = true;
         creatorFromPause = fromPause;
         if (fromPause)
@@ -580,8 +582,17 @@ public partial class GuildBootstrap
         }
     }
 
-    // Test hook: confirms character creation with the given name as if clicking "Crear personaje".
+    // Test hook: confirms character creation with the given name as if clicking "Crear personaje" and (for Boss) "Reencarnar".
     public void ConfirmCreateCharacterForTest(string name)
+    {
+        if (!showCreator || draftLook == null) return;
+        draftLook.Name = name;
+        ConfirmCreateCharacter();
+        if (showKingdomMenu) ConfirmKingdomChoice();
+    }
+
+    // Test hook: confirms only the character creator step so tests can inspect the Boss kingdom menu before reincarnating.
+    public void ConfirmCreatorOnlyForTest(string name)
     {
         if (!showCreator || draftLook == null) return;
         draftLook.Name = name;
@@ -604,19 +615,17 @@ public partial class GuildBootstrap
         if (finalLook.Female)
             finalLook.Set("beard_style", 0);
 
-        // Always start a fresh guild on day 1 morning when confirming a new character, never keeping the boot guild.
-        NewGame(holdArrivals: !NewGameAsAdventurer); // an adventurer joins a guild that already has people
-        PlaceAtSummoningCircle(); // where the reincarnated arrive
-        if (NewGameAsAdventurer) BecomeAdventurer(finalLook); // before the body: the avatar stands where the player will
-        guild.AwaitClassChoice(); // no class and empty hands until the vocation crystal
-        NewGameAsAdventurer = false; // the menu button chooses it again each time; a new game from the pause menu is the Boss's
+        // Adventurer mode skips the kingdom menu and joins the test-mode guild's kingdom directly.
+        if (NewGameAsAdventurer)
+        {
+            StartNewWorld(finalLook, adventurer: true, kingdom: Guild.AdventurerTestKingdom, guildName: Guild.DefaultGuildName);
+            return;
+        }
 
-        guild.PlayerLook = finalLook;
-        SpawnPlayerBody();
-        loadedFromSave = true;
+        // Boss mode opens the name and kingdom menu while keeping the world hidden and simulation frozen.
+        showCreator = false;
         DestroyCreatorStage();
-        CloseMainMenuAndResume();
-        Save();
+        OpenKingdomMenu(finalLook);
     }
 
     void HandleCreatorInput(Keyboard keyboard)

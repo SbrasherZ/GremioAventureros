@@ -655,9 +655,9 @@ public partial class GuildBootstrap
         return string.Join(" · ", parts);
     }
 
-    string SiteCostText(GuildSiteKind kind) => FormatSiteCost(Guild.SiteCost(kind));
+    string SiteCostText(GuildSiteKind kind) => FormatSiteCost(guild.SiteCostOf(kind));
 
-    string FairUpgradeCostText(int toLevel) => FormatSiteCost(Guild.FairUpgradeCost(toLevel));
+    string FairUpgradeCostText(int toLevel) => FormatSiteCost(guild.FairUpgradeCostOf(toLevel));
 
     string FormatMissing((List<(string id, int units)> resources, int copper) missing, out bool anyMissing)
     {
@@ -680,7 +680,7 @@ public partial class GuildBootstrap
 
     string SiteRefundText(GuildSiteState site)
     {
-        var (refundWood, refundStone, extraId, refundExtra, refundCopper) = Guild.SiteDemolishRefund(site);
+        var (refundWood, refundStone, extraId, refundExtra, refundCopper) = guild.SiteDemolishRefundOf(site);
         var parts = new List<string>(4);
         if (refundWood > 0) parts.Add(FormatSiteResource(Guild.WoodId, refundWood));
         if (refundStone > 0) parts.Add(FormatSiteResource(Guild.StoneId, refundStone));

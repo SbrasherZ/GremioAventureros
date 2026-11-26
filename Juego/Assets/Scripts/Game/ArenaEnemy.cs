@@ -137,7 +137,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         e.yaw = yaw;
         e.rng = new System.Random(spec.Seed);
         if (spec.PassiveBuild is { } build) e.passives = new PassiveCombat(build);
-        e.MaxHealth = e.Health = spec.MaxHealth;
+        e.MaxHealth = e.Health = ally ? spec.MaxHealth : spec.MaxHealthFor(arena != null ? arena.ActiveKingdom : KingdomId.None);
         e.poise = new Poise(spec.PoiseMax);
         e.Vigor = new Vigor(spec.MaxVigor);
         e.Mana = new Vigor(spec.MaxMana) { Regen = spec.ManaRegen };

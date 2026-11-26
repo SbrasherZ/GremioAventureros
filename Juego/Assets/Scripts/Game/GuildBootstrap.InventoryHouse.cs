@@ -89,6 +89,7 @@ public partial class GuildBootstrap
         DrawRectOutline(imageRect, UiTheme.BorderColor, InventoryHouseBorderWidth);
 
         var captionRect = new Rect(rect.x + pad, imageRect.yMax + gap, availW, captionH);
-        GUI.Label(captionRect, "Tu gremio", inventoryCenteredHeadingStyle);
+        string houseTitle = string.IsNullOrWhiteSpace(guild?.Name) ? "Tu gremio" : guild.Name;
+        GUI.Label(captionRect, houseTitle, inventoryCenteredHeadingStyle);
     }
 }

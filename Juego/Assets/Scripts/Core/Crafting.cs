@@ -270,7 +270,7 @@ namespace AdventurersGuild.Core
                 {
                     int inGuild = Stock.TryGetValue(id, out int g) ? g : 0;
                     if (inGuild < missing) return false;
-                    buyCost += missing * DefaultStallPrice(inputRes);
+                    buyCost += missing * Kingdoms.ApplySalePrice(Kingdom, DefaultStallPrice(inputRes));
                 }
                 fromDepositTotal += fromDeposit;
                 plan.Add((id, fromDeposit, missing));
@@ -310,12 +310,14 @@ namespace AdventurersGuild.Core
             bool TryBuyOne(string id)
             {
                 if (!(Story?.FindResource(id) is Resource r)) return false;
-                int price = ShopSellPrice(r);
-                if (price <= 0 || buyer.Copper < price || !CanComfortablyPay(buyer, price)) return false;
+                int basePrice = ShopSellPrice(r);
+                if (basePrice <= 0) return false;
                 foreach (var h in Homes)
                 {
                     if (!h.IsShop || h.Owner == null || h.Owner == buyer) continue;
                     if (!h.ShopForSale.TryGetValue(id, out int avail) || avail <= 0) continue;
+                    int price = h.Owner == PlayerAdventurer ? Kingdoms.ApplySalePrice(Kingdom, basePrice) : basePrice;
+                    if (price <= 0 || buyer.Copper < price || !CanComfortablyPay(buyer, price)) continue;
                     buyer.Copper -= price;
                     h.Owner.Copper += price;
                     Take(h.ShopForSale, id, 1);

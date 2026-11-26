@@ -142,7 +142,7 @@ public partial class GuildBootstrap
         var area = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
 
         GUILayout.BeginArea(area, pauseBoxStyle);
-        GUILayout.Label("[ Oficina del Jefe ]", pauseTitleStyle);
+        GUILayout.Label($"[ {guild.Name} · Oficina del Jefe ]", pauseTitleStyle);
         GUILayout.Space(Mathf.Round(8f * s));
 
         GUILayout.BeginHorizontal();
@@ -365,6 +365,18 @@ public partial class GuildBootstrap
         float btnH = Mathf.Round(BossButtonHeight * s);
 
         GUILayout.BeginVertical(GUILayout.ExpandHeight(true));
+        var kingdom = Kingdoms.Of(guild.Kingdom);
+        int saleTaxPercent = Mathf.RoundToInt((float)(kingdom.SaleTax * 100.0));
+        string kingdomLine = guild.Kingdom == KingdomId.None
+            ? $"{guild.Name} · Reino: {kingdom.Name}"
+            : $"{guild.Name} · Reino: {kingdom.Name} (capital: {kingdom.Capital}) · impuesto de venta {saleTaxPercent} %";
+        GUILayout.Label(kingdomLine, pauseHeadingStyle);
+        if (guild.Kingdom != KingdomId.None)
+        {
+            GUILayout.Label($"Ventaja: {kingdom.ProText}", pauseBodyStyle);
+            GUILayout.Label($"Desventaja: {kingdom.ConText}", pauseBodyStyle);
+        }
+        GUILayout.Space(Mathf.Round(4f * s));
         GUILayout.Label($"Rango {guild.Rank} · reputación {guild.Reputation}"
             + (guild.Rank < Rank.S
                 ? $"/{guild.NextRankReputation} (faltan {Math.Max(0, guild.NextRankReputation - guild.Reputation)} para {guild.Rank + 1})"

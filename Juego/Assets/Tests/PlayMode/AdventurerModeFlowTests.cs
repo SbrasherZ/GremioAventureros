@@ -20,12 +20,12 @@ public class AdventurerModeFlowTests : GuildSceneFixture
         yield return null;
     }
 
-    Mission PostDungeon()
+    Mission PostDungeon(double difficulty = 0.8)
     {
         var guild = Game.Guild;
         guild.Board.Clear();
         guild.Reserved.Clear();
-        var m = guild.Dungeon(Rank.F, 0.8, "Mazmorra de prueba");
+        var m = guild.Dungeon(Rank.F, difficulty, "Mazmorra de prueba");
         m.PostedDay = guild.Day;
         guild.DayTime = Guild.TimeAt(12);
         guild.Board.Add(m);
@@ -100,7 +100,10 @@ public class AdventurerModeFlowTests : GuildSceneFixture
     {
         yield return StartMode();
         Game.Guild.Policy = ReceptionPolicy.BossOnly;
-        var m = PostDungeon();
+        // A perfect appraisal: otherwise the lowest-tier receptionist misreads the difficulty at random and refuses a safe dungeon.
+        Game.Guild.Copper = 100000;
+        for (int i = 0; i < 4; i++) Assert.IsTrue(Game.Guild.Build(Building.AppraisalCrystal));
+        var m = PostDungeon(0.1); // low difficulty: a cautious receptionist rightly refuses a dangerous one
         Assert.IsTrue(Game.TakeContractForTest(m));
         FillGroup(Rank.F);
 

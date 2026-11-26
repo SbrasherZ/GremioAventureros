@@ -164,6 +164,10 @@ namespace AdventurersGuild.Core
 
         public float MaxHealth => Duelist != null ? StatRules.MaxHealth(Duelist.Stats) : Data.Health * (Has(EnemyTrait.Agile) ? 0.8f : 1) * (Has(EnemyTrait.Armoured) ? 1.4f : 1)
             * (Has(EnemyTrait.Brutish) ? 1.4f : 1) * (Small ? 0.35f : 1) * (Elite != EliteKind.None ? EliteTuning.HealthFactor : 1) * Empower;
+
+        // Enemy max health scaled for the kingdom (Ascuria +10 %); duelists are adventurers, never dungeon monsters.
+        public float MaxHealthFor(KingdomId kingdom) =>
+            Duelist != null ? MaxHealth : Kingdoms.ApplyEnemyHealth(kingdom, MaxHealth);
         // A duelist's poise grows with its potency, as its foe's blows do (both are of one level).
         public float PoiseMax => Duelist != null ? Data.Poise * DamageFactor : Data.Poise * (Has(EnemyTrait.Armoured) ? 1.5f : 1) * (Has(EnemyTrait.Brutish) ? 1.5f : 1) * (Small ? 0.5f : 1)
             * (Elite != EliteKind.None ? EliteTuning.PoiseFactor : 1);
@@ -258,6 +262,8 @@ namespace AdventurersGuild.Core
                 return Elite != EliteKind.None ? baseXp * EliteTuning.XpFactor : baseXp;
             }
         }
+
+        public int XpFor(KingdomId kingdom) => Kingdoms.ApplyCombatXp(kingdom, Xp);
 
         public IEnumerable<Feature> Features()
         {

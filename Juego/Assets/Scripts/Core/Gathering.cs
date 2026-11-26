@@ -134,8 +134,9 @@ namespace AdventurersGuild.Core
         }
 
         // One rng.NextDouble() per drop roll (plus one for the extra ore unit when ore dropped); if both rolls miss,
-        // gives FallbackStoneUnits of Guild.StoneId. The gathering level raises the ore chance and the extra-unit chance.
-        public static MineDrop RollDrop(CaveVein vein, Random rng, int gatheringLevel = GatherTuning.MinLevel)
+        // gives FallbackStoneUnits of Guild.StoneId. The gathering level raises the ore chance and the extra-unit chance;
+        // the kingdom modifies the resulting ore chance (Marhold higher, Selvarda lower).
+        public static MineDrop RollDrop(CaveVein vein, Random rng, int gatheringLevel = GatherTuning.MinLevel, KingdomId kingdom = KingdomId.None)
         {
             if (vein == null) throw new ArgumentNullException(nameof(vein));
             if (rng == null) throw new ArgumentNullException(nameof(rng));
@@ -146,7 +147,8 @@ namespace AdventurersGuild.Core
                 : CaveGenerator.ResourceIdFor(vein.Ore);
 
             float share = LevelShare(gatheringLevel);
-            int oreUnits = rng.NextDouble() < GatherTuning.OreDropChance + GatherTuning.OreChanceBonusAtMax * share
+            double oreChance = Kingdoms.ApplyOreChance(kingdom, GatherTuning.OreDropChance + GatherTuning.OreChanceBonusAtMax * share);
+            int oreUnits = rng.NextDouble() < oreChance
                 ? rng.Next(GatherTuning.OreMin, GatherTuning.OreMax + 1)
                 : 0;
             if (oreUnits > 0 && rng.NextDouble() < GatherTuning.ExtraOreChanceAtMax * share) oreUnits++;
@@ -164,7 +166,7 @@ namespace AdventurersGuild.Core
                 stoneUnits);
         }
 
-        public static bool TryMineCell(CaveVein vein, int x, int z, Random rng, out MineDrop drop, int gatheringLevel = GatherTuning.MinLevel)
+        public static bool TryMineCell(CaveVein vein, int x, int z, Random rng, out MineDrop drop, int gatheringLevel = GatherTuning.MinLevel, KingdomId kingdom = KingdomId.None)
         {
             drop = default;
             if (vein == null || rng == null || vein.Ore == CaveOre.None) return false;
@@ -181,16 +183,16 @@ namespace AdventurersGuild.Core
             if (!inVein || vein.IsCellMined(x, z)) return false;
 
             vein.MinedCells.Add((x, z));
-            drop = RollDrop(vein, rng, gatheringLevel);
+            drop = RollDrop(vein, rng, gatheringLevel, kingdom);
             return true;
         }
 
-        public static bool TryMineCell(CaveVein vein, int cellIndex, Random rng, out MineDrop drop, int gatheringLevel = GatherTuning.MinLevel)
+        public static bool TryMineCell(CaveVein vein, int cellIndex, Random rng, out MineDrop drop, int gatheringLevel = GatherTuning.MinLevel, KingdomId kingdom = KingdomId.None)
         {
             drop = default;
             if (vein == null || cellIndex < 0 || cellIndex >= vein.Cells.Count) return false;
             var (x, z) = vein.Cells[cellIndex];
-            return TryMineCell(vein, x, z, rng, out drop, gatheringLevel);
+            return TryMineCell(vein, x, z, rng, out drop, gatheringLevel, kingdom);
         }
     }
 }

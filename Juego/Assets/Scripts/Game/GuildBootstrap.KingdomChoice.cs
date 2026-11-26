@@ -1,0 +1,214 @@
+using AdventurersGuild.Core;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+// Boss new-game step between the character creator and reincarnation (author, 2026-11-25):
+// lets the Boss name their guild and choose one of the five kingdoms (capital, description, sale tax, pro and con)
+// while the world stays hidden and paused. Adventurer mode skips this menu and joins the guild's kingdom directly.
+public partial class GuildBootstrap
+{
+    const float KingdomMenuWidth = 940f;
+    const float KingdomMenuHeight = 580f;
+    const float KingdomListWidth = 220f;
+    const float KingdomListButtonHeight = 46f;
+    const float KingdomNameLabelWidth = 170f;
+    const float KingdomNameFieldHeight = 34f;
+    const float KingdomConfirmButtonWidth = 200f;
+    const float KingdomBackButtonWidth = 130f;
+    const float KingdomFooterButtonHeight = 44f;
+
+    bool showKingdomMenu;
+    CharacterLook pendingBossLook;
+    KingdomId kingdomPick = KingdomId.Corvenna;
+    string draftGuildName = Guild.DefaultGuildName;
+
+    public bool KingdomMenuShown => showKingdomMenu;
+
+    // Test hooks for the Boss name and kingdom menu.
+    public void SelectKingdomForTest(KingdomId kingdom)
+    {
+        if (Kingdoms.IsPlayable(kingdom)) kingdomPick = kingdom;
+    }
+
+    public void SetGuildNameForTest(string name) =>
+        draftGuildName = name ?? "";
+
+    public void ConfirmKingdomForTest() => ConfirmKingdomChoice();
+
+    void OpenKingdomMenu(CharacterLook look)
+    {
+        pendingBossLook = look;
+        showKingdomMenu = true;
+        kingdomPick = Kingdoms.IsPlayable(kingdomPick) ? kingdomPick : KingdomId.Corvenna;
+        if (string.IsNullOrWhiteSpace(draftGuildName))
+            draftGuildName = Guild.DefaultGuildName;
+        Paused = true;
+        if (Time.timeScale > 0f) savedTimeScale = Time.timeScale;
+        Time.timeScale = 0f;
+        HideWorldForMainMenu();
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+    }
+
+    void ReturnFromKingdomMenuToCreator()
+    {
+        showKingdomMenu = false;
+        showCreator = true;
+        if (pendingBossLook != null && draftLook == null)
+            draftLook = pendingBossLook;
+        BuildCreatorStage();
+    }
+
+    void ConfirmKingdomChoice()
+    {
+        if (!showKingdomMenu || pendingBossLook == null) return;
+        string trimmed = draftGuildName?.Trim() ?? "";
+        if (trimmed.Length == 0) return;
+
+        var look = pendingBossLook;
+        var chosenKingdom = Kingdoms.IsPlayable(kingdomPick) ? kingdomPick : KingdomId.Corvenna;
+        string finalGuildName = Guild.NormalizeName(trimmed);
+        showKingdomMenu = false;
+        pendingBossLook = null;
+        StartNewWorld(look, adventurer: false, kingdom: chosenKingdom, guildName: finalGuildName);
+    }
+
+    void StartNewWorld(CharacterLook finalLook, bool adventurer, KingdomId kingdom, string guildName)
+    {
+        // Always start a fresh guild on day 1 morning when confirming a new character, never keeping the boot guild.
+        NewGame(holdArrivals: !adventurer, kingdom: kingdom, guildName: guildName); // an adventurer joins a guild that already has people
+        PlaceAtSummoningCircle(); // where the reincarnated arrive
+        if (adventurer) BecomeAdventurer(finalLook); // before the body: the avatar stands where the player will
+        guild.AwaitClassChoice(); // no class and empty hands until the vocation crystal
+        NewGameAsAdventurer = false; // the menu button chooses it again each time; a new game from the pause menu is the Boss's
+
+        guild.PlayerLook = finalLook;
+        SpawnPlayerBody();
+        loadedFromSave = true;
+        DestroyCreatorStage();
+        CloseMainMenuAndResume();
+        Save();
+    }
+
+    void HandleKingdomMenuInput(Keyboard keyboard)
+    {
+        if (keyboard.escapeKey.wasPressedThisFrame)
+            ReturnFromKingdomMenuToCreator();
+    }
+
+    void DrawKingdomMenu()
+    {
+        if (!showKingdomMenu) return;
+        EnsureClassStyles();
+
+        GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), MainMenuBackdropTex());
+
+        float s = UiTheme.Scale;
+        float w = Mathf.Min(KingdomMenuWidth * s, Screen.width - 32f);
+        float h = Mathf.Min(KingdomMenuHeight * s, Screen.height - 32f);
+        var window = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
+        GUI.Box(window, GUIContent.none, UiTheme.Window);
+        GUI.Box(window, GUIContent.none, UiTheme.Window); // twice: same legibility treatment as the class menu
+        UiTheme.Corners(window);
+
+        float pad = 18f * s;
+        float gap = 8f * s;
+        var r = new Rect(window.x + pad, window.y + pad, w - pad * 2f, h - pad * 2f);
+
+        UiTheme.FitLabel(new Rect(r.x, r.y, r.width, 28f * s), "[ Fundación del gremio ] Elegí nombre y reino", UiTheme.WindowTitle);
+        UiTheme.FitLabel(new Rect(r.x, r.y + 30f * s, r.width, 22f * s),
+            "Tu gremio nacerá en el reino que elijas y seguirá sus leyes, impuestos y ventajas.", classSmallStyle);
+
+        // Guild name row.
+        float nameY = r.y + 60f * s;
+        float nameH = KingdomNameFieldHeight * s;
+        float nameLabelW = Mathf.Min(KingdomNameLabelWidth * s, r.width * 0.34f);
+        UiTheme.FitLabel(new Rect(r.x, nameY, nameLabelW, nameH), "Nombre del gremio", classAccentStyle);
+        float fieldX = r.x + nameLabelW + gap;
+        float fieldW = Mathf.Max(120f, r.xMax - fieldX);
+        string editedName = GUI.TextField(new Rect(fieldX, nameY, fieldW, nameH), draftGuildName ?? "", Guild.MaxGuildNameLength, UiTheme.Window);
+        if (editedName != draftGuildName)
+            draftGuildName = editedName.Length > Guild.MaxGuildNameLength ? editedName.Substring(0, Guild.MaxGuildNameLength) : editedName;
+
+        // Body: left kingdom list, right selected kingdom details.
+        float bodyTop = nameY + nameH + 14f * s;
+        float footerH = KingdomFooterButtonHeight * s;
+        float bodyBottom = r.yMax - footerH - 12f * s;
+        float bodyH = Mathf.Max(180f, bodyBottom - bodyTop);
+
+        var playable = Kingdoms.Playable;
+        float listW = Mathf.Min(KingdomListWidth * s, r.width * 0.32f);
+        float buttonH = Mathf.Min(KingdomListButtonHeight * s, (bodyH - gap * (playable.Count - 1)) / playable.Count);
+        for (int i = 0; i < playable.Count; i++)
+        {
+            var entry = playable[i];
+            var buttonRect = new Rect(r.x, bodyTop + i * (buttonH + gap), listW, buttonH);
+            bool selected = entry.Id == kingdomPick;
+            if (selected) DrawSolidRect(buttonRect, ClassHighlight(0.35f));
+            if (UiTheme.FitButton(buttonRect, entry.Name, UiTheme.Button)) kingdomPick = entry.Id;
+            if (selected) DrawRectOutline(buttonRect, UiTheme.AccentColor, 2f);
+        }
+
+        var info = Kingdoms.Of(kingdomPick);
+        float dx = r.x + listW + 20f * s;
+        float dw = Mathf.Max(160f, r.xMax - dx);
+        float y = bodyTop;
+
+        UiTheme.FitLabel(new Rect(dx, y, dw, 38f * s), info.Name, classNameStyle);
+        y += 40f * s;
+
+        int saleTaxPercent = Mathf.RoundToInt((float)(info.SaleTax * 100.0));
+        UiTheme.FitLabel(new Rect(dx, y, dw, 24f * s), $"Capital: {info.Capital}   ·   Impuesto de venta: {saleTaxPercent} %", classAccentStyle);
+        y += 28f * s;
+
+        float descH = Mathf.Min(64f * s, Mathf.Max(42f * s, (bodyBottom - y) * 0.30f));
+        UiTheme.FitLabel(new Rect(dx, y, dw, descH), info.Description, classTextStyle);
+        y += descH + gap;
+
+        float cardsAvail = Mathf.Max(90f, bodyBottom - y);
+        float cardH = (cardsAvail - gap) * 0.5f;
+
+        // Pro card.
+        var proRect = new Rect(dx, y, dw, cardH);
+        DrawSolidRect(proRect, ClassHighlight(0.16f));
+        DrawRectOutline(proRect, UiTheme.BorderColor, 1f);
+        UiTheme.FitLabel(new Rect(dx + gap, proRect.y + 4f * s, dw - gap * 2f, 22f * s), "Ventaja", classAccentStyle);
+        UiTheme.FitLabel(new Rect(dx + gap, proRect.y + 26f * s, dw - gap * 2f, Mathf.Max(20f, proRect.height - 30f * s)), info.ProText, classTextStyle);
+
+        // Con card.
+        var conRect = new Rect(dx, proRect.yMax + gap, dw, cardH);
+        Color conTint = UiTheme.WarningColor;
+        conTint.a = 0.14f;
+        DrawSolidRect(conRect, conTint);
+        DrawRectOutline(conRect, UiTheme.BorderColor, 1f);
+        UiTheme.FitLabel(new Rect(dx + gap, conRect.y + 4f * s, dw - gap * 2f, 22f * s), "Desventaja", classAccentStyle);
+        UiTheme.FitLabel(new Rect(dx + gap, conRect.y + 26f * s, dw - gap * 2f, Mathf.Max(20f, conRect.height - 30f * s)), info.ConText, classTextStyle);
+
+        // Footer: back button, hint and "Reencarnar" button.
+        float footerY = r.yMax - footerH;
+        float backW = Mathf.Min(KingdomBackButtonWidth * s, r.width * 0.25f);
+        float confirmW = Mathf.Min(KingdomConfirmButtonWidth * s, r.width * 0.35f);
+        if (UiTheme.FitButton(new Rect(r.x, footerY, backW, footerH), "Volver", UiTheme.Button))
+            ReturnFromKingdomMenuToCreator();
+
+        bool hasGuildName = !string.IsNullOrWhiteSpace(draftGuildName);
+        float hintX = r.x + backW + gap;
+        float hintW = Mathf.Max(0f, r.xMax - confirmW - gap - hintX);
+        if (hintW > 40f)
+        {
+            string hintText = hasGuildName ? "Esc: volver al creador de personaje" : "Escribí un nombre para el gremio";
+            UiTheme.FitLabel(new Rect(hintX, footerY, hintW, footerH), hintText, classSmallStyle);
+        }
+
+        var confirmRect = new Rect(r.xMax - confirmW, footerY, confirmW, footerH);
+        if (hasGuildName)
+        {
+            if (UiTheme.FitButton(confirmRect, "Reencarnar", UiTheme.Button))
+                ConfirmKingdomChoice();
+        }
+        else
+        {
+            UiTheme.FitButton(confirmRect, "Reencarnar", UiTheme.ButtonOff);
+        }
+    }
+}

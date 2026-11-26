@@ -229,7 +229,7 @@ public partial class GuildBootstrap
         CloseContractsMenu();
         SyncCounterQueuePositions();
         if (player) player.enabled = true;
-        if (!showPause && !showMainMenu && !showCreator)
+        if (!showPause && !showMainMenu && !showCreator && !showKingdomMenu)
             Cursor.lockState = chatOpen ? CursorLockMode.None : CursorLockMode.Locked;
     }
 
@@ -289,7 +289,7 @@ public partial class GuildBootstrap
 
     void SyncCounterCursor()
     {
-        if (!CounterModeActive || showPause || showMainMenu || showCreator) return;
+        if (!CounterModeActive || showPause || showMainMenu || showCreator || showKingdomMenu) return;
         if (showOuting || showLog || chatOpen || ReturnSummaryOpen || MapOpen || showContractsMenu) return;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;

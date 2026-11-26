@@ -503,7 +503,7 @@ namespace AdventurersGuild.Core
         static readonly int[] LoanByRank = { 500, 1000, 2000, 4000, 8000, 16000, 32000 };
         static readonly int[] LoanInterestByRank = { 20, 18, 15, 12, 10, 10, 10 }; // percent of the loan, fixed
         public int Loan => LoanByRank[(int)Rank];
-        public int LoanInterest => LoanInterestByRank[(int)Rank];
+        public int LoanInterest => Kingdoms.ApplyLoanRate(Kingdom, LoanInterestByRank[(int)Rank]);
         public int DebtPerLoan => Loan * (100 + LoanInterest) / 100;
         public int NextRankReputation => Rank == Rank.S ? RankThresholds[(int)Rank.S] : RankThresholds[(int)Rank + 1];
 

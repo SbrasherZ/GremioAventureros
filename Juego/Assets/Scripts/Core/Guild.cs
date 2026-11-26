@@ -14,6 +14,20 @@ namespace AdventurersGuild.Core
     // Traits, relationships, the guild's own rank and its wall of deeds live in Guild.Story.cs.
     public partial class Guild
     {
+        public const string DefaultGuildName = "Gremio de Aventureros";
+        public const int MaxGuildNameLength = 28;
+        public const KingdomId AdventurerTestKingdom = KingdomId.Corvenna;
+
+        public KingdomId Kingdom = KingdomId.None;
+        public string Name = DefaultGuildName;
+
+        public static string NormalizeName(string name)
+        {
+            string trimmed = name?.Trim() ?? "";
+            if (trimmed.Length == 0) return DefaultGuildName;
+            return trimmed.Length > MaxGuildNameLength ? trimmed.Substring(0, MaxGuildNameLength) : trimmed;
+        }
+
         public int Copper;
         public int ResourceValue; // loose value of resources from before they had names (older saves); sold with the stock (Guild.Town.cs)
         public int Debt;
@@ -87,12 +101,16 @@ namespace AdventurersGuild.Core
             _ => 400, // Tavern
         };
 
+        public int CostOf(Building b) => Kingdoms.ApplyBuildingCost(Kingdom, Cost(b));
+        public int DecorationCost(int baseCost) => Kingdoms.ApplyBuildingCost(Kingdom, baseCost);
+
         public int BuiltCount(Building b) => built[(int)b];
 
         public bool Build(Building b)
         {
-            if (Copper < Cost(b)) return false;
-            Copper -= Cost(b);
+            int cost = CostOf(b);
+            if (Copper < cost) return false;
+            Copper -= cost;
             built[(int)b]++;
             if (b == Building.DisplayCase) Cases.Add(NewDisplayCase());
             return true;
@@ -113,7 +131,7 @@ namespace AdventurersGuild.Core
                         Add(Stock, stall.Resource, stall.Units);
             }
             built[(int)b]--;
-            Copper += Cost(b);
+            Copper += CostOf(b);
             if (b == Building.ShopCounter || b == Building.DisplayCase)
             {
                 int cap = SaleListCapacity;
@@ -271,13 +289,17 @@ namespace AdventurersGuild.Core
         // Per member, not split: full for a mission of their rank, half one below, one and a half one above.
         static readonly double[] ExperienceByRelativeTier = { 0.5, 1, 1.5 };
 
-        public static int ExperienceFor(Adventurer a, Mission m)
+        public static int ExperienceFor(Adventurer a, Mission m, KingdomId kingdom = KingdomId.None)
         {
             if (m.Personal) return 0;
             double share = m.IsDungeon ? 1.0 : m.Gathers != null ? GatherTripShare : JobShare;
             double relative = ExperienceByRelativeTier[Math.Clamp((int)m.Rank - (int)a.Rank + 1, 0, 2)];
-            return (int)(BossXp.MissionExperience(m.Rank) * share * relative);
+            int baseXp = (int)(BossXp.MissionExperience(m.Rank) * share * relative);
+            // Gathering trips are not combat; jobs and dungeons are combat missions.
+            return m.Gathers != null ? baseXp : Kingdoms.ApplyCombatXp(kingdom, baseXp);
         }
+
+        public int OutingContractBonus(Rank rank) => Kingdoms.ApplyCombatXp(Kingdom, BossXp.ContractBonus(rank));
 
         // Takes a mission off the board while a party forms for it.
         public bool Reserve(Mission m)
@@ -468,7 +490,7 @@ namespace AdventurersGuild.Core
                         if (a != null) a.AscensionCooldown = AscensionCooldownMissions;
             }
 
-            int bonus = won ? BossXp.ContractBonus(m.Rank) : 0;
+            int bonus = won ? OutingContractBonus(m.Rank) : 0;
             for (int i = 0; i < companions.Length; i++)
             {
                 var a = companions[i];
@@ -580,7 +602,7 @@ namespace AdventurersGuild.Core
                 int share = shares[i];
                 party[i].Copper += share;
                 if (getsExperience == null || getsExperience(party[i]))
-                    party[i].GainExperience(ExperienceFor(party[i], m));
+                    party[i].GainExperience(ExperienceFor(party[i], m, Kingdom));
                 SpendAtTavern(party[i], share, o);
             }
         }
@@ -689,7 +711,9 @@ namespace AdventurersGuild.Core
             if (a == null || w == null) return;
             var shop = ShopOf(a);
             var home = HomeOf(a);
+            bool isPlayer = a == PlayerAdventurer;
             int offer = (int)Math.Round(w.Value * WeaponBuyShare / 100.0);
+            if (isPlayer) offer = Kingdoms.ApplySalePrice(Kingdom, offer);
             if (shop != null && shop.Weapons.Count < ShopDepositWeapons)
                 shop.Weapons.Add(w);
             else if (w.Rarity >= WeaponBuyMinRarity
@@ -707,6 +731,7 @@ namespace AdventurersGuild.Core
             else if (!TryRecycleWeapon(a, w))
             {
                 int merchantPay = (int)Math.Round(w.Value * MerchantWeaponShare);
+                if (isPlayer) merchantPay = Kingdoms.ApplySalePrice(Kingdom, merchantPay);
                 a.Copper += merchantPay;
                 WeaponsToMerchantToday++;
                 WeaponMerchantPaidToday += merchantPay;
@@ -765,12 +790,21 @@ namespace AdventurersGuild.Core
         // The Crown buys Rare or better for its armies; cheap weapons it has no use for stay in storage.
         public static bool CrownBuys(Weapon w) => w != null && w.Rarity >= Rarity.Rare;
 
+        // What the Crown pays for a Rare+ weapon: CrownAppraisedShare if appraised, CrownUnappraisedShare otherwise,
+        // scaled by the kingdom's player-sale multiplier (Ondar pays less).
+        public int CrownOffer(Weapon s)
+        {
+            if (!CrownBuys(s)) return 0;
+            double share = s.AppraisedValue != null ? CrownAppraisedShare : CrownUnappraisedShare;
+            int basePay = (int)Math.Round(s.Value * PriceIndex * share);
+            return Kingdoms.ApplySalePrice(Kingdom, basePay);
+        }
+
         // At CrownAppraisedShare if appraised, CrownUnappraisedShare otherwise.
         public int Sell(Weapon s)
         {
             if (!CrownBuys(s) || !Storage.Remove(s)) return 0;
-            double share = s.AppraisedValue != null ? CrownAppraisedShare : CrownUnappraisedShare;
-            int payment = (int)Math.Round(s.Value * PriceIndex * share);
+            int payment = CrownOffer(s);
             Copper += payment;
             return payment;
         }
@@ -853,12 +887,14 @@ namespace AdventurersGuild.Core
 
             if (bestWeapon == null) return null;
 
-            int tax = (int)Math.Round(bestPrice * SaleTax);
-            int net = bestPrice - tax;
-            buyer.Copper -= bestPrice;
+            Adventurer seller = bestShop?.Owner;
+            bool playerOrGuildSeller = seller == null || seller == PlayerAdventurer;
+            int effectivePrice = playerOrGuildSeller ? Kingdoms.ApplySalePrice(Kingdom, bestPrice) : bestPrice;
+            int tax = Kingdoms.ApplySaleTax(Kingdom, effectivePrice);
+            int net = effectivePrice - tax;
+            buyer.Copper -= effectivePrice;
             WeaponsSoldToday++;
             SaleTaxToday += tax;
-            Adventurer seller = bestShop?.Owner;
             if (seller == null)
             {
                 SaleList.Remove(bestOffer);
@@ -877,7 +913,7 @@ namespace AdventurersGuild.Core
             buyer.Memories.Add(MemoryKind.Purchase, seller?.Name ?? Memory.BossId, null, Day, Feeling.Joy, MemoryWeights.Purchase);
             if (oldMain != null && oldMain != bestMain && oldMain != bestOff) StashLeftover(buyer, oldMain);
             if (oldOff != null && oldOff != bestMain && oldOff != bestOff) StashLeftover(buyer, oldOff);
-            return (bestWeapon, seller, bestPrice);
+            return (bestWeapon, seller, effectivePrice);
         }
 
         // The Crown pays amount; with debt it withholds 25 % (no more than withholdingCap) until it is paid off.

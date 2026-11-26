@@ -142,7 +142,7 @@ namespace AdventurersGuild.Core
             }
             ExpireReceptionists();
             FinishBuilding(dawn);
-            MerchantBuysPacks(dawn);
+            if (IsMerchantHereToday) MerchantBuysPacks(dawn);
             foreach (var a in Adventurers)
             {
                 a.SuppliesToday = 0;
@@ -186,8 +186,12 @@ namespace AdventurersGuild.Core
             ContractWeightF, ContractWeightE, ContractWeightD, ContractWeightC, ContractWeightB, ContractWeightA, ContractWeightS,
         };
 
-        public int DailyJobCount => DailyJobs + (int)Rank;
-        public int DailyDungeonCount => DailyDungeons + (int)Rank + BuiltCount(Building.MissionBoard);
+        // Pre-kingdom saves (KingdomId.None) keep the legacy daily merchant; playable kingdoms follow Kingdoms.IsMerchantDay
+        // (Monday only, or Monday and Friday in Liga de Ondar).
+        public bool IsMerchantHereToday => Kingdom == KingdomId.None || Kingdoms.IsMerchantDay(Kingdom, Weekday);
+
+        public int DailyJobCount => Kingdoms.ApplyContractsPerWave(Kingdom, DailyJobs + (int)Rank);
+        public int DailyDungeonCount => Kingdoms.ApplyContractsPerWave(Kingdom, DailyDungeons + (int)Rank + BuiltCount(Building.MissionBoard));
 
         public static int WaveShare(int total, int wave) =>
             total <= 0 || wave < 0 || wave >= ContractWaves ? 0 : total / ContractWaves + (wave < total % ContractWaves ? 1 : 0);
@@ -296,7 +300,7 @@ namespace AdventurersGuild.Core
         // A night contract pays NightReward more. Its Difficulty stays the scout's reading within the tier (what the receptionist
         // estimates); the night's own danger is known to all and applied on top (SuccessChance).
         public Mission Job(Rank tier, string name, bool night = false) =>
-            new Mission(name, tier, false, (int)(100 * ((int)tier + 1) * RewardMultiplier * (night ? NightReward : 1))) { Night = night };
+            new Mission(name, tier, false, Kingdoms.ApplyContractPay(Kingdom, (int)(100 * ((int)tier + 1) * RewardMultiplier * (night ? NightReward : 1)))) { Night = night };
 
         public Mission Gathering(Rank tier, string resourceId, string name)
         {
@@ -320,7 +324,14 @@ namespace AdventurersGuild.Core
         public Mission Dungeon(Rank tier, double difficulty, string name, bool night = false)
         {
             double scaled = difficulty * DangerOf(tier);
-            return new Mission(name, tier, true, (int)(400 * ((int)tier + 1) * scaled * RewardMultiplier * (night ? NightReward : 1)), scaled) { Night = night };
+            int baseReward = (int)(400 * ((int)tier + 1) * scaled * RewardMultiplier * (night ? NightReward : 1));
+            return new Mission(name, tier, true, Kingdoms.ApplyContractPay(Kingdom, baseReward), scaled) { Night = night };
+        }
+
+        public Mission Ascension(Rank tier, string name)
+        {
+            int baseReward = (int)(400 * ((int)tier + 1) * AscensionDifficulty * RewardMultiplier);
+            return new Mission(name, tier, true, Kingdoms.ApplyContractPay(Kingdom, baseReward), AscensionDifficulty) { IsAscension = true };
         }
 
         // ---- Sleep --------------------------------------------------------------------------------------------------------

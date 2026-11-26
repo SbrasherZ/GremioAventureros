@@ -83,6 +83,8 @@ namespace AdventurersGuild.Core
         public int PlayerGatheringExperience; // version 49: total gathering experience (0 when missing)
         public bool ClassPending;         // version 50: the player has not verified a class yet (false when missing)
         public AdventurerClass BossClass; // version 50: the class the Boss verified (Warrior when missing)
+        public KingdomId Kingdom;         // version 51: chosen kingdom (KingdomId.None when missing)
+        public string GuildName;          // version 51: guild name (Guild.DefaultGuildName when missing)
         [IgnoreDataMember]
         public bool NeedsSaleListMigration;
     }
@@ -384,7 +386,8 @@ namespace AdventurersGuild.Core
         // 48: glove items (Slot Gloves; GearItemData.CuffTint..LeatherTint, GearData.GloveSides); older saves load none and both arms.
         // 49: gathering experience (SaveData.PlayerGatheringExperience, AdventurerData.GatheringExperience); older saves load 0 (level 1).
         // 50: class verification (SaveData.ClassPending, BossClass, AdventurerData.ClassPending); older saves are verified, the Boss a Warrior.
-        public const int Version = 50;
+        // 51: guild kingdom and name (SaveData.Kingdom, GuildName); older saves load KingdomId.None and Guild.DefaultGuildName.
+        public const int Version = 51;
         static readonly CellRect OldReception = new CellRect(-6, -4, 6, 4);
         static readonly CellRect OldClassRoom = new CellRect(-14, -4, -6, 4);
         static readonly CellRect OldBossOffice = new CellRect(6, -4, 13, 2);
@@ -579,6 +582,7 @@ namespace AdventurersGuild.Core
             }
             if (data.Version < 49) data.PlayerGatheringExperience = 0;
             if (data.Version < 50) { data.ClassPending = false; data.BossClass = AdventurerClass.Warrior; }
+            if (data.Version < 51) { data.Kingdom = KingdomId.None; data.GuildName = null; }
             data.Version = Version;
             return data;
         }
@@ -688,6 +692,7 @@ namespace AdventurersGuild.Core
                 PlayerExperience = g.PlayerExperience,
                 PlayerGatheringExperience = g.PlayerGatheringExperience,
                 ClassPending = g.ClassPending, BossClass = g.BossClass,
+                Kingdom = g.Kingdom, GuildName = g.Name,
                 PlayerStats = Enumerable.Range(0, StatBlock.Count).Select(i => g.PlayerStats[(Stat)i]).ToList(),
                 Homes = g.Homes.ConvertAll(h => new HomeData
                 {
@@ -1016,6 +1021,8 @@ namespace AdventurersGuild.Core
             g.PlayerGatheringExperience = Math.Clamp(d.PlayerGatheringExperience, 0, GatheringRules.MaxExperience);
             g.ClassPending = d.ClassPending;
             g.BossClass = Enum.IsDefined(typeof(AdventurerClass), d.BossClass) ? d.BossClass : AdventurerClass.Warrior;
+            g.Kingdom = Enum.IsDefined(typeof(KingdomId), d.Kingdom) ? d.Kingdom : KingdomId.None;
+            g.Name = Guild.NormalizeName(d.GuildName);
             if (d.BusinessPlots != null)
                 foreach (int id in d.BusinessPlots)
                     if (id >= 0) g.SetPlotUse(id, true);
