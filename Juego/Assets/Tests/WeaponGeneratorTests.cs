@@ -203,10 +203,12 @@ namespace AdventurersGuild.Core.Tests
         public void TheNewFamiliesGoToTheirClasses()
         {
             Assert.IsTrue(ClassWeapons.CanWield(AdventurerClass.Marksman, WeaponFamily.RepeatingCrossbow));
-            // The Warrior wields every melee family, and no magic or ranged one.
-            foreach (var f in new[] { WeaponFamily.Sword, WeaponFamily.Katana, WeaponFamily.Rapier, WeaponFamily.Dagger, WeaponFamily.Axe, WeaponFamily.Mace, WeaponFamily.Spear, WeaponFamily.Gauntlets, WeaponFamily.Shield })
+            // The Warrior wields every melee family, may hold a bow or crossbow without making it its own, and no magic one.
+            foreach (var f in new[] { WeaponFamily.Sword, WeaponFamily.Katana, WeaponFamily.Rapier, WeaponFamily.Dagger, WeaponFamily.Axe, WeaponFamily.Mace, WeaponFamily.Spear, WeaponFamily.Gauntlets, WeaponFamily.Shield, WeaponFamily.Bow, WeaponFamily.Crossbow })
                 Assert.IsTrue(ClassWeapons.CanWield(AdventurerClass.Warrior, f), f.ToString());
-            foreach (var f in new[] { WeaponFamily.Bow, WeaponFamily.Crossbow, WeaponFamily.Staff, WeaponFamily.Wand, WeaponFamily.DarkFocus, WeaponFamily.HolySymbol })
+            foreach (var f in new[] { WeaponFamily.Bow, WeaponFamily.Crossbow })
+                CollectionAssert.DoesNotContain(ClassWeapons.Of(AdventurerClass.Warrior), f);
+            foreach (var f in new[] { WeaponFamily.Staff, WeaponFamily.Wand, WeaponFamily.DarkFocus, WeaponFamily.HolySymbol })
                 Assert.IsFalse(ClassWeapons.CanWield(AdventurerClass.Warrior, f), f.ToString());
             foreach (var c in new[] { AdventurerClass.Sorcerer, AdventurerClass.Warlock })
             {
@@ -354,7 +356,8 @@ namespace AdventurersGuild.Core.Tests
                 var families = ClassWeapons.Of(c);
                 Assert.IsNotEmpty(families, c.ToString());
                 used.UnionWith(families);
-                foreach (var f in Families) Assert.AreEqual(families.Contains(f), ClassWeapons.CanWield(c, f));
+                foreach (var f in Families)
+                    Assert.AreEqual(families.Contains(f) || (c == AdventurerClass.Warrior && f is WeaponFamily.Bow or WeaponFamily.Crossbow), ClassWeapons.CanWield(c, f), $"{c} {f}");
                 bool mainHand = families.Any(f => Enumerable.Range(0, 100).Any(seed => WeaponGenerator.Generate(f, seed).Hands != Handedness.OffHandOnly));
                 Assert.IsTrue(mainHand, $"{c} has nothing to hold in the main hand");
             }
