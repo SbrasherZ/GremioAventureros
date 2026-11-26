@@ -19,8 +19,9 @@ namespace AdventurersGuild.Core
     public static class ErrandTuning
     {
         public const int BaseReward = 200, NearHours = 3, MediumHours = 6, FarHours = 12, RewardRounding = 10;
+        public const int DefaultWeight = 10, MaxZones = 6;
         public const double NearPayFactor = 1.0, MediumPayFactor = 1.3, FarPayFactor = 1.8;
-        public const double PartialThreshold = 0.5, ProgressEpsilon = 1e-9;
+        public const double PartialThreshold = 0.5, ProgressEpsilon = 1e-9, ZoneReuseChance = 0.5;
 
         public static double DistanceFactor(ErrandDistance d) =>
             d == ErrandDistance.Near ? NearPayFactor : d == ErrandDistance.Medium ? MediumPayFactor : FarPayFactor;
@@ -38,6 +39,8 @@ namespace AdventurersGuild.Core
     public class ErrandSigner { public string Id, Name; }
     public class ErrandObject { public string Id, One, Many; public int Rarity; public IReadOnlyList<string> Needs; }
     public class ErrandMap { public string Id, Biome; public IReadOnlyList<string> Provides; }
+    public class ErrandPlace { public string Tag, Name; }
+    public class ErrandZone { public int Id, Seed, Uses; public string Root, MapId; public ErrandDistance Distance; }
     public class ErrandEnemyDef { public ErrandSpecies Species; public ErrandSpot At; public int Min, Max; }
     public class ErrandGoalDef { public ErrandGoalKind Kind; public ErrandSpot Target; public string Item; public int Min, Max; }
     public class ErrandEnemyGroup { public ErrandSpecies Species; public ErrandSpot Spot; public int Count; }
@@ -53,6 +56,7 @@ namespace AdventurersGuild.Core
         public IReadOnlyList<string> Signers, Needs, Titles, Bodies;
         public IReadOnlyList<ErrandDistance> Distances;
         public double Pay;
+        public int Weight;
         public IReadOnlyList<ErrandEnemyDef> Enemies;
         public IReadOnlyList<ErrandGoalDef> Goals;
         public bool Allows(Rank rank) => Ranks.Contains(rank);
@@ -66,6 +70,7 @@ namespace AdventurersGuild.Core
         public Rank Rank;
         public bool Night;
         public ErrandDistance Distance;
+        public ErrandZone Zone;
         public IReadOnlyList<ErrandEnemyGroup> Enemies;
         public IReadOnlyList<ErrandGoal> Goals;
     }
@@ -106,11 +111,14 @@ namespace AdventurersGuild.Core
             [DataMember] public List<SignerDto> Signers;
             [DataMember] public List<ObjectDto> Objects;
             [DataMember] public List<MapDto> Maps;
+            [DataMember] public List<string> Roots;
+            [DataMember] public List<PlaceDto> Places;
             [DataMember] public List<TemplateDto> Errands;
         }
         [DataContract] class SignerDto { [DataMember] public string Id; [DataMember] public string Name; }
         [DataContract] class ObjectDto { [DataMember] public string Id; [DataMember] public string One; [DataMember] public string Many; [DataMember] public int Rarity; [DataMember] public List<string> Needs; }
         [DataContract] class MapDto { [DataMember] public string Id; [DataMember] public string Biome; [DataMember] public List<string> Provides; }
+        [DataContract] class PlaceDto { [DataMember] public string Tag; [DataMember] public string Name; }
         [DataContract] class EnemyDto { [DataMember] public string Species; [DataMember] public string At; [DataMember] public int Min; [DataMember] public int Max; }
         [DataContract] class GoalDto { [DataMember] public string Do; [DataMember] public string Target; [DataMember] public string Item; [DataMember] public int Min; [DataMember] public int Max; }
         [DataContract] class TemplateDto
@@ -118,7 +126,7 @@ namespace AdventurersGuild.Core
             [DataMember] public string Id; [DataMember] public string Type; [DataMember] public string Ranks;
             [DataMember] public bool Night;
             [DataMember] public List<string> Signers; [DataMember] public List<string> Needs; [DataMember] public List<string> Distances;
-            [DataMember] public double? Pay;
+            [DataMember] public double? Pay; [DataMember] public int? Weight;
             [DataMember] public List<EnemyDto> Enemies; [DataMember] public List<GoalDto> Goals;
             [DataMember] public List<string> Titles; [DataMember] public List<string> Bodies;
         }
@@ -129,23 +137,29 @@ namespace AdventurersGuild.Core
         readonly Dictionary<string, ErrandSigner> signersById;
         readonly Dictionary<string, ErrandObject> objectsById;
         readonly Dictionary<string, ErrandMap> mapsById;
+        readonly Dictionary<string, ErrandPlace> placesByTag;
         readonly Dictionary<string, ErrandTemplate> templatesById;
         readonly Dictionary<string, List<ErrandMap>> compatibleMapsById;
+        readonly List<string> rootList;
         readonly List<ErrandTemplate> templateList;
 
         public IReadOnlyList<ErrandSigner> Signers { get; }
         public IReadOnlyList<ErrandObject> Objects { get; }
         public IReadOnlyList<ErrandMap> Maps { get; }
+        public IReadOnlyList<string> Roots => rootList;
+        public IReadOnlyList<ErrandPlace> Places { get; }
         public IReadOnlyList<ErrandTemplate> Templates => templateList;
 
         ErrandLibrary(
             List<ErrandSigner> signers, List<ErrandObject> objects, List<ErrandMap> maps,
+            List<string> roots, List<ErrandPlace> places,
             List<ErrandTemplate> templates, Dictionary<string, List<ErrandMap>> compatible)
         {
-            Signers = signers; Objects = objects; Maps = maps; templateList = templates;
+            Signers = signers; Objects = objects; Maps = maps; rootList = roots; Places = places; templateList = templates;
             signersById = signers.ToDictionary(s => s.Id);
             objectsById = objects.ToDictionary(o => o.Id);
             mapsById = maps.ToDictionary(m => m.Id);
+            placesByTag = places.ToDictionary(p => p.Tag, StringComparer.OrdinalIgnoreCase);
             templatesById = templates.ToDictionary(t => t.Id);
             compatibleMapsById = compatible;
         }
@@ -153,6 +167,7 @@ namespace AdventurersGuild.Core
         public ErrandSigner FindSigner(string id) => id != null && signersById.TryGetValue(id, out var v) ? v : null;
         public ErrandObject FindObject(string id) => id != null && objectsById.TryGetValue(id, out var v) ? v : null;
         public ErrandMap FindMap(string id) => id != null && mapsById.TryGetValue(id, out var v) ? v : null;
+        public ErrandPlace FindPlace(string tag) => tag != null && placesByTag.TryGetValue(tag, out var v) ? v : null;
         public ErrandTemplate FindTemplate(string id) => id != null && templatesById.TryGetValue(id, out var v) ? v : null;
         public IReadOnlyList<ErrandMap> CompatibleMaps(string templateId) =>
             templateId != null && compatibleMapsById.TryGetValue(templateId, out var list) ? list : Array.Empty<ErrandMap>();
@@ -164,6 +179,8 @@ namespace AdventurersGuild.Core
             var rawSigners = new List<SignerDto>();
             var rawObjects = new List<ObjectDto>();
             var rawMaps = new List<MapDto>();
+            var rawRoots = new List<string>();
+            var rawPlaces = new List<PlaceDto>();
             var rawTemplates = new List<TemplateDto>();
 
             foreach (string json in jsons)
@@ -175,6 +192,8 @@ namespace AdventurersGuild.Core
                 if (dto.Signers != null) rawSigners.AddRange(dto.Signers);
                 if (dto.Objects != null) rawObjects.AddRange(dto.Objects);
                 if (dto.Maps != null) rawMaps.AddRange(dto.Maps);
+                if (dto.Roots != null) rawRoots.AddRange(dto.Roots);
+                if (dto.Places != null) rawPlaces.AddRange(dto.Places);
                 if (dto.Errands != null) rawTemplates.AddRange(dto.Errands);
             }
 
@@ -207,27 +226,62 @@ namespace AdventurersGuild.Core
                 maps.Add(new ErrandMap { Id = id, Biome = m.Biome, Provides = CleanTags(m.Provides, id) });
             }
 
+            var roots = new List<string>();
+            var rootSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string r in rawRoots)
+            {
+                string root = RequireUnique(r, "root", rootSet.Contains);
+                rootSet.Add(root);
+                roots.Add(root);
+            }
+
+            var places = new List<ErrandPlace>();
+            var placeMap = new Dictionary<string, ErrandPlace>(StringComparer.OrdinalIgnoreCase);
+            foreach (var p in rawPlaces)
+            {
+                string tag = RequireUnique(p?.Tag, "place", placeMap.ContainsKey);
+                if (string.IsNullOrWhiteSpace(p.Name) || !p.Name.Contains("{root}"))
+                    throw new ArgumentException($"Place '{tag}' Name must contain '{{root}}'.");
+                places.Add(placeMap[tag] = new ErrandPlace { Tag = tag, Name = p.Name });
+            }
+
             var templates = new List<ErrandTemplate>();
             var compatible = new Dictionary<string, List<ErrandMap>>();
             foreach (var t in rawTemplates)
             {
                 string id = RequireUnique(t?.Id, "errand", compatible.ContainsKey);
-                var parsed = ParseTemplate(t, signerMap, objectMap);
+                var parsed = ParseTemplate(t, signerMap, objectMap, placeMap);
                 var reqTags = new HashSet<string>(parsed.Needs, StringComparer.OrdinalIgnoreCase);
                 foreach (var g in parsed.Goals)
                     if (g.Kind == ErrandGoalKind.Bring)
                         foreach (string tag in objectMap[g.Item].Needs) reqTags.Add(tag);
 
-                var matching = maps.FindAll(m => reqTags.All(tag => m.Provides.Contains(tag, StringComparer.OrdinalIgnoreCase)));
+                var matching = maps.FindAll(m => ProvidesAll(m, reqTags));
                 if (matching.Count == 0) throw new ArgumentException($"Errand '{id}' has no compatible map.");
+
+                foreach (string title in parsed.Titles)
+                    foreach (string body in parsed.Bodies)
+                    {
+                        var pairTags = new HashSet<string>(reqTags, StringComparer.OrdinalIgnoreCase);
+                        foreach (string tag in MentionedPlaceTags(title)) pairTags.Add(tag);
+                        foreach (string tag in MentionedPlaceTags(body)) pairTags.Add(tag);
+                        if (!matching.Any(m => ProvidesAll(m, pairTags)))
+                            throw new ArgumentException($"Errand '{id}' has a title/body combination with no compatible map.");
+                    }
+
                 templates.Add(parsed);
                 compatible[id] = matching;
             }
 
-            return new ErrandLibrary(signers, objects, maps, templates, compatible);
+            if (templates.Count > 0 && roots.Count == 0)
+                throw new ArgumentException($"Errand '{templates[0].Id}' cannot be used because no roots are defined.");
+
+            return new ErrandLibrary(signers, objects, maps, roots, places, templates, compatible);
         }
 
-        static ErrandTemplate ParseTemplate(TemplateDto t, Dictionary<string, ErrandSigner> signers, Dictionary<string, ErrandObject> objects)
+        static ErrandTemplate ParseTemplate(
+            TemplateDto t, Dictionary<string, ErrandSigner> signers,
+            Dictionary<string, ErrandObject> objects, Dictionary<string, ErrandPlace> places)
         {
             string id = t.Id;
             var type = ParseEnum<ErrandType>(t.Type, id, "type");
@@ -245,6 +299,9 @@ namespace AdventurersGuild.Core
 
             double pay = t.Pay ?? 1.0;
             if (double.IsNaN(pay) || double.IsInfinity(pay) || pay <= 0) throw new ArgumentException($"Errand '{id}' has invalid Pay {pay}.");
+
+            int weight = t.Weight ?? ErrandTuning.DefaultWeight;
+            if (weight < 1) throw new ArgumentException($"Errand '{id}' has invalid Weight {weight}.");
 
             var enemies = new List<ErrandEnemyDef>();
             var occupiedSpots = new HashSet<ErrandSpot>();
@@ -283,13 +340,15 @@ namespace AdventurersGuild.Core
             return new ErrandTemplate
             {
                 Id = id, Type = type, Ranks = ranks, Night = t.Night, Signers = new List<string>(t.Signers),
-                Needs = CleanTags(t.Needs, id), Distances = distances, Pay = pay, Enemies = enemies, Goals = goals,
-                Titles = ValidateTexts(t.Titles, id, "titles", bringItems),
-                Bodies = ValidateTexts(t.Bodies, id, "bodies", bringItems)
+                Needs = CleanTags(t.Needs, id), Distances = distances, Pay = pay, Weight = weight, Enemies = enemies, Goals = goals,
+                Titles = ValidateTexts(t.Titles, id, "titles", bringItems, places),
+                Bodies = ValidateTexts(t.Bodies, id, "bodies", bringItems, places)
             };
         }
 
-        static List<string> ValidateTexts(List<string> texts, string id, string field, HashSet<string> bringItems)
+        static List<string> ValidateTexts(
+            List<string> texts, string id, string field,
+            HashSet<string> bringItems, Dictionary<string, ErrandPlace> places)
         {
             if (texts == null || texts.Count == 0) throw new ArgumentException($"Errand '{id}' has no {field}.");
             var result = new List<string>(texts.Count);
@@ -297,14 +356,41 @@ namespace AdventurersGuild.Core
             {
                 if (string.IsNullOrWhiteSpace(text)) throw new ArgumentException($"Errand '{id}' has an empty entry in {field}.");
                 foreach (Match m in PlaceholderPattern.Matches(text))
-                    if (!bringItems.Contains(m.Groups[1].Value))
-                        throw new ArgumentException($"Errand '{id}' uses unknown placeholder '{{{m.Groups[1].Value}}}' in {field}.");
+                {
+                    string key = m.Groups[1].Value;
+                    if (key.StartsWith("@", StringComparison.Ordinal))
+                    {
+                        string tag = key.Substring(1);
+                        if (!string.Equals(tag, "zone", StringComparison.OrdinalIgnoreCase) &&
+                            (string.IsNullOrWhiteSpace(tag) || !places.ContainsKey(tag)))
+                            throw new ArgumentException($"Errand '{id}' uses unknown place placeholder '{{{key}}}' in {field}.");
+                    }
+                    else if (!bringItems.Contains(key))
+                        throw new ArgumentException($"Errand '{id}' uses unknown placeholder '{{{key}}}' in {field}.");
+                }
                 string stripped = PlaceholderPattern.Replace(text, "");
                 if (stripped.IndexOf('{') >= 0 || stripped.IndexOf('}') >= 0) throw new ArgumentException($"Errand '{id}' has an unmatched brace in {field}.");
                 result.Add(text);
             }
             return result;
         }
+
+        static IEnumerable<string> MentionedPlaceTags(string text)
+        {
+            foreach (Match m in PlaceholderPattern.Matches(text))
+            {
+                string key = m.Groups[1].Value;
+                if (key.Length > 1 && key[0] == '@')
+                {
+                    string tag = key.Substring(1);
+                    if (!string.Equals(tag, "zone", StringComparison.OrdinalIgnoreCase))
+                        yield return tag;
+                }
+            }
+        }
+
+        static bool ProvidesAll(ErrandMap map, IEnumerable<string> tags) =>
+            tags.All(tag => map.Provides.Contains(tag, StringComparer.OrdinalIgnoreCase));
 
         static string RequireUnique(string id, string kind, Predicate<string> exists)
         {
@@ -332,19 +418,51 @@ namespace AdventurersGuild.Core
             throw new ArgumentException($"Invalid {kind} '{raw}' in '{id}'.");
         }
 
-        public Errand Generate(string templateId, Rank rank, int seed)
+        public Errand Generate(string templateId, Rank rank, int seed, List<ErrandZone> zones = null)
         {
             if (string.IsNullOrWhiteSpace(templateId) || !templatesById.TryGetValue(templateId, out var t))
                 throw new ArgumentException($"Unknown errand template '{templateId}'.");
             if (!t.Allows(rank)) throw new ArgumentException($"Errand '{templateId}' does not allow rank {rank}.");
 
+            var zoneList = zones ?? new List<ErrandZone>();
             var rng = new Random(seed);
-            var distance = t.Distances[rng.Next(t.Distances.Count)];
-            var compatible = compatibleMapsById[t.Id];
-            var map = compatible[rng.Next(compatible.Count)];
-            var signer = signersById[t.Signers[rng.Next(t.Signers.Count)]];
             string titleRaw = t.Titles[rng.Next(t.Titles.Count)];
             string bodyRaw = t.Bodies[rng.Next(t.Bodies.Count)];
+
+            var extraTags = new HashSet<string>(MentionedPlaceTags(titleRaw).Concat(MentionedPlaceTags(bodyRaw)), StringComparer.OrdinalIgnoreCase);
+            var compatible = extraTags.Count == 0
+                ? compatibleMapsById[t.Id]
+                : compatibleMapsById[t.Id].FindAll(m => ProvidesAll(m, extraTags));
+            var compatibleIds = new HashSet<string>(compatible.Select(m => m.Id));
+            var usable = zoneList.FindAll(z => z != null && compatibleIds.Contains(z.MapId) && t.Distances.Contains(z.Distance));
+
+            ErrandZone zone;
+            bool reuse = usable.Count > 0 && (zoneList.Count >= ErrandTuning.MaxZones || rng.NextDouble() < ErrandTuning.ZoneReuseChance);
+            if (reuse)
+            {
+                zone = usable[rng.Next(usable.Count)];
+            }
+            else
+            {
+                var chosenMap = compatible[rng.Next(compatible.Count)];
+                var chosenDistance = t.Distances[rng.Next(t.Distances.Count)];
+                int terrainSeed = rng.Next();
+                var usedRoots = new HashSet<string>(zoneList.Where(z => z != null && z.Root != null).Select(z => z.Root), StringComparer.OrdinalIgnoreCase);
+                var unusedRoots = rootList.FindAll(r => !usedRoots.Contains(r));
+                var rootPool = unusedRoots.Count > 0 ? unusedRoots : rootList;
+                string root = rootPool[rng.Next(rootPool.Count)];
+                int nextId = zoneList.Count == 0 ? 1 : zoneList.Max(z => z != null ? z.Id : 0) + 1;
+                zone = new ErrandZone
+                {
+                    Id = nextId, Root = root, MapId = chosenMap.Id,
+                    Seed = terrainSeed, Distance = chosenDistance, Uses = 0
+                };
+                zoneList.Add(zone);
+            }
+            zone.Uses++;
+
+            var map = mapsById[zone.MapId];
+            var signer = signersById[t.Signers[rng.Next(t.Signers.Count)]];
 
             var enemies = t.Enemies.Select(e => new ErrandEnemyGroup { Species = e.Species, Spot = e.At, Count = rng.Next(e.Min, e.Max + 1) }).ToList();
             var goals = new List<ErrandGoal>(t.Goals.Count);
@@ -363,29 +481,45 @@ namespace AdventurersGuild.Core
 
             return new Errand
             {
-                TemplateId = t.Id, Seed = seed, Type = t.Type, Rank = rank, Night = t.Night, Distance = distance,
-                MapId = map.Id, Biome = map.Biome, SignerId = signer.Id, SignerName = signer.Name,
-                Title = Expand(titleRaw, bringCounts), Body = Expand(bodyRaw, bringCounts),
+                TemplateId = t.Id, Seed = seed, Type = t.Type, Rank = rank, Night = t.Night,
+                Distance = zone.Distance, Zone = zone, MapId = zone.MapId, Biome = map.Biome,
+                SignerId = signer.Id, SignerName = signer.Name,
+                Title = Expand(titleRaw, bringCounts, zone), Body = Expand(bodyRaw, bringCounts, zone),
                 Enemies = enemies, Goals = goals,
-                Reward = ErrandTuning.RewardFor(rank, distance, t.Pay),
-                Hours = ErrandTuning.DistanceHours(distance)
+                Reward = ErrandTuning.RewardFor(rank, zone.Distance, t.Pay),
+                Hours = ErrandTuning.DistanceHours(zone.Distance)
             };
         }
 
-        public Errand Roll(Rank rank, int seed)
+        public Errand Roll(Rank rank, int seed, List<ErrandZone> zones = null)
         {
             var eligible = templateList.FindAll(t => t.Allows(rank));
             if (eligible.Count == 0) return null;
             var rng = new Random(seed);
-            var picked = eligible[rng.Next(eligible.Count)];
-            return Generate(picked.Id, rank, rng.Next());
+            int totalWeight = eligible.Sum(t => t.Weight);
+            int roll = rng.Next(totalWeight);
+            ErrandTemplate picked = eligible[eligible.Count - 1];
+            foreach (var t in eligible)
+            {
+                if (roll < t.Weight) { picked = t; break; }
+                roll -= t.Weight;
+            }
+            return Generate(picked.Id, rank, rng.Next(), zones);
         }
 
-        string Expand(string text, Dictionary<string, int> bringCounts) =>
+        string Expand(string text, Dictionary<string, int> bringCounts, ErrandZone zone) =>
             PlaceholderPattern.Replace(text, m =>
             {
-                int count = bringCounts[m.Groups[1].Value];
-                var obj = objectsById[m.Groups[1].Value];
+                string key = m.Groups[1].Value;
+                if (key.Length > 0 && key[0] == '@')
+                {
+                    string tag = key.Substring(1);
+                    if (string.Equals(tag, "zone", StringComparison.OrdinalIgnoreCase))
+                        return zone.Root;
+                    return placesByTag[tag].Name.Replace("{root}", zone.Root);
+                }
+                int count = bringCounts[key];
+                var obj = objectsById[key];
                 return $"{count} {(count == 1 ? obj.One : obj.Many)}";
             });
     }

@@ -28,8 +28,21 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(lib.Maps.Count, lib.Maps.Select(m => m.Id).Distinct().Count());
             Assert.AreEqual(lib.Templates.Count, lib.Templates.Select(t => t.Id).Distinct().Count());
 
+            Assert.GreaterOrEqual(lib.Roots.Count, 30);
+            Assert.AreEqual(lib.Roots.Count, lib.Roots.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+            foreach (string tag in new[] { "river", "stream", "bridge", "path", "farm", "clearing", "trees", "cave" })
+                Assert.IsNotNull(lib.FindPlace(tag), $"Missing place entry for '{tag}'");
+
+            var carpObj = lib.FindObject("carpa_dorada");
+            Assert.IsNotNull(carpObj);
+            Assert.AreEqual(4, carpObj.Rarity);
+            var carpTpl = lib.FindTemplate("carpa_dorada");
+            Assert.IsNotNull(carpTpl);
+            Assert.AreEqual(2, carpTpl.Weight);
+            Assert.AreEqual(2.0, carpTpl.Pay, 1e-9);
+
             Assert.GreaterOrEqual(lib.Templates.Count(t => t.Type == ErrandType.Hunt), 4);
-            Assert.GreaterOrEqual(lib.Templates.Count(t => t.Type == ErrandType.Gather), 4);
+            Assert.GreaterOrEqual(lib.Templates.Count(t => t.Type == ErrandType.Gather), 5);
             Assert.GreaterOrEqual(lib.Templates.Count(t => t.Type == ErrandType.Recover), 4);
 
             foreach (var t in lib.Templates)
@@ -49,11 +62,7 @@ namespace AdventurersGuild.Core.Tests
                 var compatibleMaps = lib.CompatibleMaps(t.Id);
                 Assert.IsNotEmpty(compatibleMaps, $"Template '{t.Id}' has no compatible maps");
 
-                var requiredTags = new HashSet<string>(t.Needs, StringComparer.OrdinalIgnoreCase);
-                foreach (var g in t.Goals)
-                    if (g.Kind == ErrandGoalKind.Bring)
-                        foreach (string tag in lib.FindObject(g.Item).Needs)
-                            requiredTags.Add(tag);
+                var requiredTags = RequiredTagsFor(lib, t);
 
                 foreach (var rank in t.Ranks)
                 {
@@ -66,8 +75,11 @@ namespace AdventurersGuild.Core.Tests
                         var b = lib.Generate(t.Id, rank, seed);
 
                         AssertErrandsEqual(a, b);
-                        Assert.IsFalse(a.Title.Contains("{") || a.Title.Contains("}"), $"Unresolved brace in title of '{t.Id}'");
-                        Assert.IsFalse(a.Body.Contains("{") || a.Body.Contains("}"), $"Unresolved brace in body of '{t.Id}'");
+                        AssertNoPlaceholdersLeft(a, t.Id);
+
+                        Assert.IsNotNull(a.Zone);
+                        Assert.AreEqual(a.Zone.MapId, a.MapId);
+                        Assert.AreEqual(a.Zone.Distance, a.Distance);
 
                         Assert.AreEqual(t.Enemies.Count, a.Enemies.Count);
                         for (int i = 0; i < t.Enemies.Count; i++)
@@ -119,12 +131,298 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void RealLibraryGeneratesValidSharedZonesPerTemplate()
+        {
+            var lib = RealLibrary();
+
+            foreach (var t in lib.Templates)
+            {
+                var requiredTags = RequiredTagsFor(lib, t);
+                var zones = new List<ErrandZone>();
+                int generated = 0;
+                bool sawCreate = false, sawReuse = false;
+
+                foreach (var rank in t.Ranks)
+                {
+                    for (int seed = 0; seed < 300; seed++)
+                    {
+                        int before = zones.Count;
+                        var e = lib.Generate(t.Id, rank, seed, zones);
+                        generated++;
+                        if (zones.Count > before) sawCreate = true;
+                        else sawReuse = true;
+
+                        AssertNoPlaceholdersLeft(e, t.Id);
+                        Assert.IsNotNull(e.Zone);
+                        Assert.AreEqual(e.Zone.MapId, e.MapId);
+                        Assert.AreEqual(e.Zone.Distance, e.Distance);
+
+                        var map = lib.FindMap(e.Zone.MapId);
+                        Assert.IsNotNull(map);
+                        Assert.AreEqual(map.Biome, e.Biome);
+                        foreach (string tag in requiredTags)
+                            Assert.IsTrue(map.Provides.Contains(tag, StringComparer.OrdinalIgnoreCase),
+                                $"Zone map '{map.Id}' missing tag '{tag}' for '{t.Id}'");
+                    }
+                }
+
+                Assert.IsTrue(sawCreate, $"Template '{t.Id}' never created a zone");
+                Assert.IsTrue(sawReuse, $"Template '{t.Id}' never reused a zone");
+                Assert.AreEqual(zones.Count, zones.Select(z => z.Id).Distinct().Count(), $"Duplicate zone Ids for '{t.Id}'");
+                Assert.AreEqual(zones.Count, zones.Select(z => z.Root).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
+                    $"Duplicate zone roots for '{t.Id}'");
+                Assert.AreEqual(generated, zones.Sum(z => z.Uses), $"Zone Uses mismatch for '{t.Id}'");
+            }
+        }
+
+        [Test]
+        public void ZoneReuseKeepsNameMapSeedAndDistance()
+        {
+            var lib = RealLibrary();
+            var zones = new List<ErrandZone>();
+            var snapshots = new Dictionary<int, ErrandZone>();
+            bool reused = false;
+
+            for (int seed = 0; seed < 100 && !reused; seed++)
+            {
+                int before = zones.Count;
+                var e = lib.Generate("goblins_granero", Rank.F, seed, zones);
+                if (zones.Count > before)
+                {
+                    snapshots[e.Zone.Id] = CloneZone(e.Zone);
+                }
+                else
+                {
+                    reused = true;
+                    var original = snapshots[e.Zone.Id];
+                    Assert.AreEqual(original.Root, e.Zone.Root);
+                    Assert.AreEqual(original.MapId, e.Zone.MapId);
+                    Assert.AreEqual(original.Seed, e.Zone.Seed);
+                    Assert.AreEqual(original.Distance, e.Zone.Distance);
+                    Assert.AreEqual(original.MapId, e.MapId);
+                    Assert.AreEqual(original.Distance, e.Distance);
+                    Assert.Greater(e.Zone.Uses, original.Uses);
+                }
+            }
+
+            Assert.IsTrue(reused, "Expected at least one zone reuse within 100 seeds");
+        }
+
+        [Test]
+        public void MaxZonesUsableForcesReuse()
+        {
+            string json = @"{
+              'Signers': [{ 'Id': 's1', 'Name': 'Vecino' }],
+              'Objects': [{ 'Id': 'lena', 'One': 'leño', 'Many': 'leños', 'Rarity': 0, 'Needs': [] }],
+              'Maps': [{ 'Id': 'm1', 'Biome': 'forest', 'Provides': ['trees'] }],
+              'Roots': ['Sauce', 'Fresno', 'Aliso', 'Bruma', 'Cardo', 'Espino', 'Roble'],
+              'Places': [{ 'Tag': 'trees', 'Name': 'bosque de {root}' }],
+              'Errands': [{
+                'Id': 't1',
+                'Type': 'gather',
+                'Ranks': 'F',
+                'Signers': ['s1'],
+                'Needs': ['trees'],
+                'Distances': ['near'],
+                'Goals': [{ 'Do': 'bring', 'Item': 'lena', 'Min': 1, 'Max': 2 }],
+                'Titles': ['Leña del {@trees}'],
+                'Bodies': ['Trae {lena} de {@zone}.']
+              }]
+            }".Replace('\'', '"');
+
+            var lib = ErrandLibrary.Parse(new[] { json });
+            var zones = new List<ErrandZone>();
+            for (int i = 0; i < ErrandTuning.MaxZones; i++)
+                zones.Add(new ErrandZone { Id = i + 1, Root = lib.Roots[i], MapId = "m1", Seed = 100 + i, Distance = ErrandDistance.Near, Uses = 1 });
+
+            for (int seed = 0; seed < 50; seed++)
+            {
+                var e = lib.Generate("t1", Rank.F, seed, zones);
+                Assert.AreEqual(ErrandTuning.MaxZones, zones.Count);
+                Assert.IsTrue(zones.Any(z => z.Id == e.Zone.Id));
+            }
+            Assert.AreEqual(ErrandTuning.MaxZones + 50, zones.Sum(z => z.Uses));
+        }
+
+        [Test]
+        public void SyntheticPlaceTagsFilterMapsAndValidateInParse()
+        {
+            string bridgeJson = @"{
+              'Signers': [{ 'Id': 's1', 'Name': 'Vecino' }],
+              'Objects': [{ 'Id': 'saco', 'One': 'saco', 'Many': 'sacos', 'Rarity': 0, 'Needs': [] }],
+              'Maps': [
+                { 'Id': 'm_plain', 'Biome': 'forest', 'Provides': ['path'] },
+                { 'Id': 'm_bridge', 'Biome': 'forest', 'Provides': ['path', 'bridge'] }
+              ],
+              'Roots': ['Sauce', 'Fresno'],
+              'Places': [{ 'Tag': 'bridge', 'Name': 'puente de {root}' }],
+              'Errands': [{
+                'Id': 't_bridge',
+                'Type': 'gather',
+                'Ranks': 'F',
+                'Signers': ['s1'],
+                'Needs': ['path'],
+                'Distances': ['near'],
+                'Goals': [{ 'Do': 'bring', 'Item': 'saco', 'Min': 1, 'Max': 1 }],
+                'Titles': ['Aviso'],
+                'Bodies': ['Cruza el {@bridge} y trae {saco}.']
+              }]
+            }".Replace('\'', '"');
+
+            var bridgeLib = ErrandLibrary.Parse(new[] { bridgeJson });
+            Assert.AreEqual(2, bridgeLib.CompatibleMaps("t_bridge").Count);
+
+            var zonesWithPlain = new List<ErrandZone>
+            {
+                new ErrandZone { Id = 1, Root = "Sauce", MapId = "m_plain", Seed = 7, Distance = ErrandDistance.Near, Uses = 1 }
+            };
+            for (int seed = 0; seed < 100; seed++)
+            {
+                var a = bridgeLib.Generate("t_bridge", Rank.F, seed);
+                Assert.AreEqual("m_bridge", a.MapId);
+                StringAssert.Contains("puente de ", a.Body);
+
+                var b = bridgeLib.Generate("t_bridge", Rank.F, seed, zonesWithPlain);
+                Assert.AreEqual("m_bridge", b.MapId);
+            }
+
+            string incompatibleCombo = @"{
+              'Signers': [{ 'Id': 's1', 'Name': 'Vecino' }],
+              'Objects': [{ 'Id': 'saco', 'One': 'saco', 'Many': 'sacos', 'Rarity': 0, 'Needs': [] }],
+              'Maps': [
+                { 'Id': 'm_bridge', 'Biome': 'forest', 'Provides': ['bridge'] },
+                { 'Id': 'm_cave', 'Biome': 'cave', 'Provides': ['cave'] }
+              ],
+              'Roots': ['Sauce'],
+              'Places': [
+                { 'Tag': 'bridge', 'Name': 'puente de {root}' },
+                { 'Tag': 'cave', 'Name': 'cueva de {root}' }
+              ],
+              'Errands': [{
+                'Id': 't_imposible',
+                'Type': 'gather',
+                'Ranks': 'F',
+                'Signers': ['s1'],
+                'Needs': [],
+                'Distances': ['near'],
+                'Goals': [{ 'Do': 'bring', 'Item': 'saco', 'Min': 1, 'Max': 1 }],
+                'Titles': ['En el {@bridge}', 'Simple'],
+                'Bodies': ['Entra a la {@cave} por {saco}.', 'Trae {saco}.']
+              }]
+            }".Replace('\'', '"');
+
+            var exCombo = Assert.Throws<ArgumentException>(() => ErrandLibrary.Parse(new[] { incompatibleCombo }));
+            StringAssert.Contains("t_imposible", exCombo.Message);
+
+            string unknownPlace = @"{
+              'Signers': [{ 'Id': 's1', 'Name': 'Vecino' }],
+              'Objects': [{ 'Id': 'saco', 'One': 'saco', 'Many': 'sacos', 'Rarity': 0, 'Needs': [] }],
+              'Maps': [{ 'Id': 'm1', 'Biome': 'forest', 'Provides': ['path'] }],
+              'Roots': ['Sauce'],
+              'Places': [{ 'Tag': 'path', 'Name': 'camino de {root}' }],
+              'Errands': [{
+                'Id': 't_volcan',
+                'Type': 'gather',
+                'Ranks': 'F',
+                'Signers': ['s1'],
+                'Needs': [],
+                'Distances': ['near'],
+                'Goals': [{ 'Do': 'bring', 'Item': 'saco', 'Min': 1, 'Max': 1 }],
+                'Titles': ['Aviso'],
+                'Bodies': ['Cerca del {@volcano} hay {saco}.']
+              }]
+            }".Replace('\'', '"');
+
+            var exVolcano = Assert.Throws<ArgumentException>(() => ErrandLibrary.Parse(new[] { unknownPlace }));
+            StringAssert.Contains("t_volcan", exVolcano.Message);
+
+            string badWeight = @"{
+              'Signers': [{ 'Id': 's1', 'Name': 'Vecino' }],
+              'Objects': [{ 'Id': 'saco', 'One': 'saco', 'Many': 'sacos', 'Rarity': 0, 'Needs': [] }],
+              'Maps': [{ 'Id': 'm1', 'Biome': 'forest', 'Provides': [] }],
+              'Roots': ['Sauce'],
+              'Errands': [{
+                'Id': 't_peso_cero',
+                'Type': 'gather',
+                'Ranks': 'F',
+                'Signers': ['s1'],
+                'Distances': ['near'],
+                'Weight': 0,
+                'Goals': [{ 'Do': 'bring', 'Item': 'saco', 'Min': 1, 'Max': 1 }],
+                'Titles': ['Aviso'],
+                'Bodies': ['Trae {saco}.']
+              }]
+            }".Replace('\'', '"');
+
+            var exWeight = Assert.Throws<ArgumentException>(() => ErrandLibrary.Parse(new[] { badWeight }));
+            StringAssert.Contains("t_peso_cero", exWeight.Message);
+
+            string placeWithoutRoot = @"{
+              'Signers': [{ 'Id': 's1', 'Name': 'Vecino' }],
+              'Objects': [{ 'Id': 'saco', 'One': 'saco', 'Many': 'sacos', 'Rarity': 0, 'Needs': [] }],
+              'Maps': [{ 'Id': 'm1', 'Biome': 'forest', 'Provides': [] }],
+              'Roots': ['Sauce'],
+              'Places': [{ 'Tag': 'bridge', 'Name': 'puente viejo' }],
+              'Errands': []
+            }".Replace('\'', '"');
+
+            var exPlace = Assert.Throws<ArgumentException>(() => ErrandLibrary.Parse(new[] { placeWithoutRoot }));
+            StringAssert.Contains("bridge", exPlace.Message);
+
+            string noRoots = @"{
+              'Signers': [{ 'Id': 's1', 'Name': 'Vecino' }],
+              'Objects': [{ 'Id': 'saco', 'One': 'saco', 'Many': 'sacos', 'Rarity': 0, 'Needs': [] }],
+              'Maps': [{ 'Id': 'm1', 'Biome': 'forest', 'Provides': [] }],
+              'Errands': [{
+                'Id': 't_sin_raices',
+                'Type': 'gather',
+                'Ranks': 'F',
+                'Signers': ['s1'],
+                'Distances': ['near'],
+                'Goals': [{ 'Do': 'bring', 'Item': 'saco', 'Min': 1, 'Max': 1 }],
+                'Titles': ['Aviso'],
+                'Bodies': ['Trae {saco}.']
+              }]
+            }".Replace('\'', '"');
+
+            var exNoRoots = Assert.Throws<ArgumentException>(() => ErrandLibrary.Parse(new[] { noRoots }));
+            StringAssert.Contains("t_sin_raices", exNoRoots.Message);
+        }
+
+        [Test]
+        public void DeterminismWithEqualZoneLists()
+        {
+            var lib = RealLibrary();
+            var initial = new[]
+            {
+                new ErrandZone { Id = 1, Root = "Sauce", MapId = "bosque_granja", Seed = 42, Distance = ErrandDistance.Near, Uses = 2 },
+                new ErrandZone { Id = 2, Root = "Vado Gris", MapId = "bosque_rio", Seed = 99, Distance = ErrandDistance.Medium, Uses = 1 }
+            };
+            var zonesA = initial.Select(CloneZone).ToList();
+            var zonesB = initial.Select(CloneZone).ToList();
+
+            for (int seed = 0; seed < 20; seed++)
+            {
+                var a = seed % 2 == 0
+                    ? lib.Generate("goblins_granero", Rank.F, seed, zonesA)
+                    : lib.Roll(Rank.F, seed, zonesA);
+                var b = seed % 2 == 0
+                    ? lib.Generate("goblins_granero", Rank.F, seed, zonesB)
+                    : lib.Roll(Rank.F, seed, zonesB);
+
+                AssertErrandsEqual(a, b);
+                AssertZoneListsEqual(zonesA, zonesB);
+            }
+        }
+
+        [Test]
         public void ParseThrowsWhenNoMapProvidesObjectNeeds()
         {
             string json = @"{
               'Signers': [{ 'Id': 's1', 'Name': 'Pescador' }],
               'Objects': [{ 'Id': 'pez', 'One': 'pez', 'Many': 'peces', 'Rarity': 0, 'Needs': ['river'] }],
               'Maps': [{ 'Id': 'desierto', 'Biome': 'desert', 'Provides': ['sand'] }],
+              'Roots': ['Sauce'],
               'Errands': [{
                 'Id': 'pescar_en_arena',
                 'Type': 'gather',
@@ -149,6 +447,7 @@ namespace AdventurersGuild.Core.Tests
               'Signers': [{ 'Id': 's1', 'Name': 'Vecino' }],
               'Objects': [{ 'Id': 'lena', 'One': 'leño', 'Many': 'leños', 'Rarity': 0, 'Needs': [] }],
               'Maps': [{ 'Id': 'm1', 'Biome': 'forest', 'Provides': [] }],
+              'Roots': ['Sauce'],
               'Errands': [{
                 'Id': 'encargo_firmante_malo',
                 'Type': 'gather',
@@ -172,6 +471,7 @@ namespace AdventurersGuild.Core.Tests
                 { 'Id': 'otro', 'One': 'otro', 'Many': 'otros', 'Rarity': 0, 'Needs': [] }
               ],
               'Maps': [{ 'Id': 'm1', 'Biome': 'forest', 'Provides': [] }],
+              'Roots': ['Sauce'],
               'Errands': [{
                 'Id': 'encargo_hueco_malo',
                 'Type': 'gather',
@@ -196,6 +496,7 @@ namespace AdventurersGuild.Core.Tests
               'Signers': [{ 'Id': 's1', 'Name': 'Vecino' }],
               'Objects': [{ 'Id': 'lena', 'One': 'leño', 'Many': 'leños', 'Rarity': 0, 'Needs': [] }],
               'Maps': [{ 'Id': 'm1', 'Biome': 'forest', 'Provides': [] }],
+              'Roots': ['Sauce'],
               'Errands': [{
                 'Id': 'encargo_num',
                 'Type': '0',
@@ -216,6 +517,7 @@ namespace AdventurersGuild.Core.Tests
               'Signers': [{ 'Id': 's1', 'Name': 'Vecino' }],
               'Objects': [{ 'Id': 'lena', 'One': 'leño', 'Many': 'leños', 'Rarity': 0, 'Needs': [] }],
               'Maps': [{ 'Id': 'm1', 'Biome': 'forest', 'Provides': [] }],
+              'Roots': ['Sauce'],
               'Errands': [{
                 'Id': 'encargo_paga_cero',
                 'Type': 'gather',
@@ -244,6 +546,7 @@ namespace AdventurersGuild.Core.Tests
               'Signers': [{ 'Id': 's1', 'Name': 'Vecino' }],
               'Objects': [{ 'Id': 'saco', 'One': 'saco de grano', 'Many': 'sacos de grano', 'Rarity': 0, 'Needs': [] }],
               'Maps': [{ 'Id': 'm1', 'Biome': 'forest', 'Provides': [] }],
+              'Roots': ['Sauce'],
               'Errands': [
                 {
                   'Id': 'med',
@@ -329,6 +632,45 @@ namespace AdventurersGuild.Core.Tests
             Assert.Throws<ArgumentException>(() => ErrandRules.Evaluate(errand, new[] { 4, 2, 1 }, false, false));
         }
 
+        static HashSet<string> RequiredTagsFor(ErrandLibrary lib, ErrandTemplate t)
+        {
+            var required = new HashSet<string>(t.Needs, StringComparer.OrdinalIgnoreCase);
+            foreach (var g in t.Goals)
+                if (g.Kind == ErrandGoalKind.Bring)
+                    foreach (string tag in lib.FindObject(g.Item).Needs)
+                        required.Add(tag);
+            return required;
+        }
+
+        static void AssertNoPlaceholdersLeft(Errand e, string templateId)
+        {
+            Assert.IsFalse(e.Title.Contains("{") || e.Title.Contains("}") || e.Title.Contains("@"),
+                $"Unresolved placeholder in title of '{templateId}': {e.Title}");
+            Assert.IsFalse(e.Body.Contains("{") || e.Body.Contains("}") || e.Body.Contains("@"),
+                $"Unresolved placeholder in body of '{templateId}': {e.Body}");
+        }
+
+        static ErrandZone CloneZone(ErrandZone z) =>
+            new ErrandZone { Id = z.Id, Root = z.Root, MapId = z.MapId, Seed = z.Seed, Distance = z.Distance, Uses = z.Uses };
+
+        static void AssertZonesEqual(ErrandZone a, ErrandZone b)
+        {
+            Assert.AreEqual(a == null, b == null);
+            if (a == null) return;
+            Assert.AreEqual(a.Id, b.Id);
+            Assert.AreEqual(a.Root, b.Root);
+            Assert.AreEqual(a.MapId, b.MapId);
+            Assert.AreEqual(a.Seed, b.Seed);
+            Assert.AreEqual(a.Distance, b.Distance);
+            Assert.AreEqual(a.Uses, b.Uses);
+        }
+
+        static void AssertZoneListsEqual(IReadOnlyList<ErrandZone> a, IReadOnlyList<ErrandZone> b)
+        {
+            Assert.AreEqual(a.Count, b.Count);
+            for (int i = 0; i < a.Count; i++) AssertZonesEqual(a[i], b[i]);
+        }
+
         static void AssertErrandsEqual(Errand a, Errand b)
         {
             Assert.AreEqual(a.TemplateId, b.TemplateId);
@@ -339,6 +681,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(a.Distance, b.Distance);
             Assert.AreEqual(a.MapId, b.MapId);
             Assert.AreEqual(a.Biome, b.Biome);
+            AssertZonesEqual(a.Zone, b.Zone);
             Assert.AreEqual(a.SignerId, b.SignerId);
             Assert.AreEqual(a.SignerName, b.SignerName);
             Assert.AreEqual(a.Title, b.Title);

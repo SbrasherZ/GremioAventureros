@@ -14,6 +14,7 @@
     { "Id": "madera", "One": "tronco de madera", "Many": "troncos de madera", "Rarity": 0, "Needs": ["trees"] },
     { "Id": "piedra", "One": "bloque de piedra", "Many": "bloques de piedra", "Rarity": 0, "Needs": ["rocks"] },
     { "Id": "pez_rio", "One": "pez de río", "Many": "peces de río", "Rarity": 0, "Needs": ["river"] },
+    { "Id": "carpa_dorada", "One": "carpa dorada", "Many": "carpas doradas", "Rarity": 4, "Needs": ["river"] },
     { "Id": "mineral_cobre", "One": "trozo de mineral de cobre", "Many": "trozos de mineral de cobre", "Rarity": 0, "Needs": ["ore"] },
     { "Id": "mineral_hierro", "One": "trozo de mineral de hierro", "Many": "trozos de mineral de hierro", "Rarity": 1, "Needs": ["ore"] },
     { "Id": "saco_grano", "One": "saco de grano", "Many": "sacos de grano", "Rarity": 0, "Needs": [] },
@@ -24,8 +25,8 @@
     { "Id": "paquete_cartas", "One": "paquete de cartas", "Many": "paquetes de cartas", "Rarity": 0, "Needs": [] }
   ],
   "Maps": [
-    { "Id": "bosque_granja", "Biome": "forest", "Provides": ["path", "farm", "stream", "trees", "clearing"] },
-    { "Id": "bosque_rio", "Biome": "forest", "Provides": ["river", "stream", "trees", "herbs", "rocks", "clearing"] },
+    { "Id": "bosque_granja", "Biome": "forest", "Provides": ["path", "farm", "stream", "bridge", "trees", "clearing"] },
+    { "Id": "bosque_rio", "Biome": "forest", "Provides": ["river", "stream", "bridge", "trees", "herbs", "rocks", "clearing"] },
     { "Id": "bosque_camino", "Biome": "forest", "Provides": ["path", "trees", "rocks", "herbs", "clearing"] },
     { "Id": "cueva_corta", "Biome": "cave", "Provides": ["cave", "rocks", "ore"] }
   ]

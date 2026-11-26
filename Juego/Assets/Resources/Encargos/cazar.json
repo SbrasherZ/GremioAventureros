@@ -20,12 +20,12 @@
       "Titles": [
         "Goblins en el granero de noche",
         "Ladrones verdes en la cosecha",
-        "Saqueo nocturno en la granja"
+        "Saqueo nocturno en las {@farm}"
       ],
       "Bodies": [
-        "Al caer el sol los goblins se cuelan por el cercado y se llevan la reserva del granero. Despejen su campamento en la arboleda y devuelvan {saco_grano} antes de que arruinen toda la temporada.",
+        "Al caer el sol los goblins cruzan el {@bridge} de noche, se cuelan por el cercado y se llevan la reserva del granero. Despejen su campamento en la arboleda y devuelvan {saco_grano} antes de que arruinen toda la temporada.",
         "Ya van noches seguidas en que esas alimañas vacían el galpón mientras todos duermen. Necesitamos que limpien su escondite y traigan de vuelta {saco_grano}.",
-        "Seguimos el rastro de espigas hasta un claro donde acampan los goblins tras cada robo nocturno. Saquen a toda la banda de ahí y recuperen {saco_grano} para la granja."
+        "Seguimos el rastro de espigas hasta el {@clearing}, donde acampan los goblins tras cada robo nocturno. Saquen a toda la banda de ahí y recuperen {saco_grano} para la granja."
       ]
     },
     {
@@ -45,13 +45,13 @@
         { "Do": "clear", "Target": "camp" }
       ],
       "Titles": [
-        "Bandidos en el camino a la ciudad",
+        "Bandidos en el {@path}",
         "Asaltantes junto a la ruta",
         "Despejar campamento de salteadores"
       ],
       "Bodies": [
-        "Varios viajeros reportaron hombres armados cobrando paso en el camino principal hacia la ciudad. La Guardia solicita aventureros para desalojar el campamento de esos bandidos.",
-        "Una cuadrilla de salteadores montó fogata a un costado de la calzada y detiene carretas a plena luz del día. Acaben con su puesto para restablecer el tránsito seguro.",
+        "Varios viajeros reportaron hombres armados cobrando paso en el {@path}. La Guardia solicita aventureros para desalojar el campamento de esos bandidos.",
+        "Una cuadrilla de salteadores montó fogata a un costado de la calzada cerca de {@zone} y detiene carretas a plena luz del día. Acaben con su puesto para restablecer el tránsito seguro.",
         "El paso hacia la ciudad lleva jornadas bloqueado por delincuentes que se ocultan entre los matorrales. Desmantelen su campamento cuanto antes."
       ]
     },
@@ -73,12 +73,12 @@
       ],
       "Titles": [
         "Lobos rondando los cultivos",
-        "Manada cerca de la granja",
+        "Manada cerca de las {@farm}",
         "Guarida de lobos junto al sendero"
       ],
       "Bodies": [
-        "Una manada de lobos merodea los campos y obliga a suspender las faenas desde el amanecer. Busquen su guarida en la linde del bosque y despejen la zona.",
-        "Nadie se anima a cruzar con carretas hacia el molino porque los lobos salen de los arbustos apenas cae la tarde. Hace falta limpiar su cubil para trabajar en paz.",
+        "Una manada de lobos merodea los campos y obliga a suspender las faenas desde el amanecer. Busquen su guarida en la linde del {@trees} y despejen la zona.",
+        "Nadie se anima a cruzar el {@bridge} con carretas hacia el molino porque los lobos salen de los arbustos apenas cae la tarde. Hace falta limpiar su cubil para trabajar en paz.",
         "Los aullidos se oyen cada vez más cerca de las casas y ya aparecieron huellas junto a los surcos. Encuentren su guarida y ahuyenten a la manada de una vez."
       ]
     },
@@ -99,14 +99,14 @@
         { "Do": "clear", "Target": "camp" }
       ],
       "Titles": [
-        "Plaga de slimes en el arroyo",
+        "Plaga de slimes en el {@stream}",
         "Limpiar el recodo del agua",
         "Slimes invadiendo la orilla"
       ],
       "Bodies": [
-        "El arroyo se llenó de slimes gelatinosos que enturbian el agua y arruinan toda la ribera. Acaben con el nido que formaron corriente arriba.",
+        "El {@stream} se llenó de slimes gelatinosos que enturbian el agua y arruinan toda la ribera. Acaben con el nido que formaron corriente arriba.",
         "No se puede bajar a la orilla sin tropezar con esas masas pegajosas que corroen redes y botas. Hace falta limpiar el punto donde se juntan junto al cauce.",
-        "Desde las últimas lluvias los slimes se multiplicaron en el remanso del arroyo. Eliminen el foco principal antes de que bajen hacia el pueblo."
+        "Desde las últimas lluvias los slimes se multiplicaron bajo el {@bridge} y en el remanso. Eliminen el foco principal antes de que bajen hacia el pueblo."
       ]
     }
   ]

@@ -15,11 +15,11 @@
       "Titles": [
         "Hierbas curativas para mi abuelo",
         "Infusión urgente para don Rodrigo",
-        "Búsqueda de plantas medicinales"
+        "Plantas medicinales del {@trees}"
       ],
       "Bodies": [
-        "Mi abuelo lleva días con fiebre alta y se nos terminaron las hojas para su té. Por favor, consigan {hierbas} frescas en el monte lo más pronto posible.",
-        "La herbolaria me anotó qué brotes alivian la tos de mi abuelo, pero no puedo dejarlo solo en casa. Necesito que alguien recoja {hierbas} y los entregue en el gremio.",
+        "Mi abuelo lleva días con fiebre alta y se nos terminaron las hojas para su té. Por favor, consigan {hierbas} frescas en el {@trees} lo más pronto posible.",
+        "La herbolaria me anotó qué brotes alivian la tos de mi abuelo y me dijo que crecen en el {@clearing}, pero no puedo dejarlo solo en casa. Necesito que alguien recoja {hierbas} y los entregue en el gremio.",
         "El frío empeoró el malestar de don Rodrigo y las compresas ya no alcanzan. Si traen {hierbas} antes del anochecer, podremos prepararle el remedio."
       ]
     },
@@ -41,12 +41,12 @@
       ],
       "Titles": [
         "Materiales para reparar una casa",
-        "Madera y piedra tras la tormenta",
+        "Madera y piedra del {@trees}",
         "Refuerzo de techo y muros"
       ],
       "Bodies": [
-        "El vendaval arrancó vigas y aflojó los cimientos de la vivienda, así que urge levantar los arreglos antes de otra lluvia. Hacen falta {madera} y {piedra} del bosque.",
-        "Tenemos listas las herramientas de albañilería, pero nos quedamos sin material para cerrar la pared dañada. Reúnan {madera} junto con {piedra} y cuiden los senderos.",
+        "El vendaval arrancó vigas y aflojó los cimientos de la vivienda, así que urge levantar los arreglos antes de otra lluvia. Hacen falta {madera} y {piedra} del {@trees}.",
+        "Tenemos listas las herramientas de albañilería, pero nos quedamos sin material para cerrar la pared dañada. Reúnan {madera} junto con {piedra} por la zona de {@zone} y cuiden los senderos.",
         "Para rehacer el tejado y apuntalar los muros necesitamos carga firme de buena calidad. Traigan {madera} y {piedra} sin demora."
       ]
     },
@@ -64,14 +64,14 @@
         { "Do": "bring", "Item": "pez_rio", "Min": 4, "Max": 4 }
       ],
       "Titles": [
-        "Pesca fresca del río",
+        "Pesca fresca del {@river}",
         "Encargo de peces de ribera",
         "Cesta vacía en el muelle"
       ],
       "Bodies": [
-        "Me torcí la muñeca arreglando la barca y no puedo lanzar la caña hasta la próxima semana. Necesito que pesquen {pez_rio} en la corriente grande para cumplir con el mercado.",
+        "Me torcí la muñeca arreglando la barca y no puedo lanzar la caña hasta la próxima semana. Necesito que pesquen {pez_rio} en el {@river} para cumplir con el mercado.",
         "La red se rompió contra unas ramas hundidas y perdí toda la jornada de pesca. Quien pueda acercarme {pez_rio} frescos me salva el día.",
-        "En el tramo ancho del río pican bien al mediodía, pero hoy tengo el brazo vendado. Por favor, consigan {pez_rio} antes de que cierre el puesto."
+        "Cerca del {@bridge} pican bien al mediodía, pero hoy tengo el brazo vendado. Por favor, consigan {pez_rio} antes de que cierre el puesto."
       ]
     },
     {
@@ -90,14 +90,39 @@
         { "Do": "bring", "Item": "mineral_cobre", "Min": 4, "Max": 6 }
       ],
       "Titles": [
-        "Extracción de cobre en la cueva",
+        "Extracción de cobre en la {@cave}",
         "Vetas de mineral subterráneo",
         "Pedido de cobre bruto"
       ],
       "Bodies": [
-        "Las vetas más accesibles de la cueva todavía guardan buen metal, pero la humedad atrae slimes a la entrada. Extraigan {mineral_cobre} para fundir piezas nuevas.",
+        "Las vetas más accesibles de la {@cave} todavía guardan buen metal, pero la humedad atrae slimes a la entrada. Extraigan {mineral_cobre} para fundir piezas nuevas.",
         "Necesito reponer existencia de metal para los pedidos de esta semana y los hornos ya están listos. Entren a la galería cercana y traigan {mineral_cobre}.",
-        "El herrero prometió trabajar con todo el cobre que logremos acercarle esta semana. Piquen {mineral_cobre} de las paredes de la cueva con precaución."
+        "El herrero prometió trabajar con todo el cobre que logremos acercarle de {@zone} esta semana. Piquen {mineral_cobre} de las paredes de la cueva con precaución."
+      ]
+    },
+    {
+      "Id": "carpa_dorada",
+      "Type": "gather",
+      "Ranks": "F",
+      "Night": false,
+      "Signers": ["pescador_lorenzo", "mercader_bren"],
+      "Needs": [],
+      "Distances": ["medium", "far"],
+      "Pay": 2.0,
+      "Weight": 2,
+      "Enemies": [],
+      "Goals": [
+        { "Do": "bring", "Item": "carpa_dorada", "Min": 1, "Max": 1 }
+      ],
+      "Titles": [
+        "La carpa dorada del {@river}",
+        "Un pez de leyenda en las aguas profundas",
+        "Recompensa por la carpa dorada"
+      ],
+      "Bodies": [
+        "Cuentan los viejos de la ribera que en el {@river} nada una carpa de escamas brillantes como el oro, y esta semana volvieron a verla saltar al amanecer. Quien logre pescar la carpa dorada y traerla entera recibirá una paga generosa.",
+        "Llevo años escuchando historias sobre la carpa dorada del {@river} y por fin apareció un comprador dispuesto a pagarla a peso de plata. Busquen los remansos hondos y consigan la carpa dorada sin maltratar sus escamas.",
+        "Nadie creía que siguiera viva, pero un viajero juró ver el destello dorado bajo la corriente hace dos tardes. Si tienen paciencia con la caña, pesquen la carpa dorada y entréguenla en el gremio."
       ]
     }
   ]

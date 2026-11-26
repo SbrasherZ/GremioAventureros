@@ -1,0 +1,39 @@
+Task 89: named zones for errands. Pure rules plus data.
+
+Do NOT run any shell command. Do NOT run Unity, tests, git add or git commit. Only read and edit the files listed.
+
+Read first: CLAUDE.md (technical rules), docs/guia_maestro_de_juego.md, Juego/Assets/Scripts/Core/Errands.cs, Juego/Assets/Tests/ErrandTests.cs and the JSON files under Juego/Assets/Resources/Encargos/.
+
+You may edit: Core/Errands.cs, Tests/ErrandTests.cs, the JSON files under Resources/Encargos (you may add one new file lugares.json there) and docs/guia_maestro_de_juego.md. Do not write .meta files. Do not touch anything else.
+
+GOAL (author, translated): posters may invent names of bridges, rivers and places. Names are reused sometimes but logically: if one errand names the bridge of X and another the river X, it is the same area, written the same way. Later a spot with several errands becomes a well known place. The forest map of an errand will be built from the zone, so a zone must always look the same.
+
+RULES
+- New class ErrandZone: int Id (1, 2, 3 and so on in creation order), string Root (the proper name, for example Sauce), string MapId, int Seed (terrain seed, fixed for life), ErrandDistance Distance (fixed for life), int Uses (errands generated there).
+- Library JSON may contain two more arrays: Roots (strings, at least 30 invented Spanish medieval fantasy place names, one or two words, such as Sauce, Vado Gris, Piedra Alta; each must read well after río, puente de and cueva de) and Places (Tag, Name where Name contains {root}). Places for these tags: river = río {root}, stream = arroyo {root}, bridge = puente de {root}, path = camino de {root}, farm = granjas de {root}, clearing = claro de {root}, trees = bosque de {root}, cave = cueva de {root}.
+- Poster placeholders: {@tag} expands to the place name of the zone, without article (the writer types the article and the contraction: el {@bridge}, al {@bridge}, del {@river}, las {@farm}). {@zone} expands to the root alone. Object placeholders {item_id} keep working as before.
+- A tag mentioned as {@tag} in the chosen title or body is required from the map, in addition to the template Needs and the object needs. This guarantees that a named bridge exists on the map.
+- Generate(string templateId, Rank rank, int seed, List<ErrandZone> zones = null). Draw order with new Random(seed): title, body, then the zone, then signer, enemies and goal counts. Required tags = template Needs + needs of its bring objects + tags mentioned in the chosen title and body. A known zone is usable when its map provides all required tags and its Distance is one of the template Distances. If there are usable zones, reuse one of them (picked at random) with probability ErrandTuning.ZoneReuseChance = 0.5, or always when zones.Count >= ErrandTuning.MaxZones = 6. Otherwise create a new zone: random compatible map, random distance from the template, new Random-drawn terrain seed, a root not used by any zone in the list (if all roots are used, any root), Id = highest Id + 1. The new zone is appended to the list. The zone of the errand gets Uses + 1. A null list behaves like an empty list that is discarded afterwards.
+- Errand gets a field Zone (ErrandZone). Errand.MapId, Biome and Distance come from the zone.
+- Roll(Rank rank, int seed, List<ErrandZone> zones = null) passes the list through. Templates get an optional Weight (integer, default 10, must be at least 1) used by Roll to pick.
+- Parse validation, throwing ArgumentException naming the offending id: missing or duplicated root or place tag; place Name without {root}; no roots while there are templates; {@tag} without a Places entry (except {@zone}); Weight below 1; and EVERY combination of one title and one body of a template must have at least one compatible map.
+- CompatibleMaps(templateId) keeps returning the maps compatible with template Needs and object needs (without text mentions).
+- Same arguments and an equal zone list give an equal errand and an equal resulting list.
+
+DATA
+- Add tag bridge to the maps bosque_granja and bosque_rio.
+- Rewrite posters so that about two of the three bodies and one of the three titles of each template name a place with {@tag} or {@zone}, only with places that make sense for that template (a template about the cave may use {@cave} or {@zone}). The other texts stay as they are. Different kinds of signers keep their own voice. Neutral Latin American Spanish with correct accents and correct articles (la {@cave}, el {@stream}, las {@farm}).
+- In the goblins grain errand one body says the goblins cross the {@bridge} at night.
+- Add object carpa_dorada (One carpa dorada, Many carpas doradas, Rarity 4, Needs river) and a gather template carpa_dorada: signer the fisher or the merchant, bring exactly 1, distances medium and far, Pay 2.0, Weight 2, three titles and three bodies about the legendary golden carp of the {@river}. Do not use the object placeholder for a single legendary item if it reads badly (write la carpa dorada).
+
+TESTS (update the existing ones and add)
+- real library: at least 30 unique roots; every template, every rank, seeds 0..299, with one shared zone list per template: no curly brace and no @ left in title or body; the zone map provides every tag required (template, objects); errand MapId and Distance equal the zone; zone Ids and roots are unique; both reuse and creation happen; Uses adds up to the number of errands.
+- reuse keeps name, map, seed and distance: generate twice on the same list with seeds until a zone is reused and compare.
+- with MaxZones usable zones the next errand reuses one.
+- synthetic library: a body with {@bridge} never lands on a map without bridge; a variant combination with no compatible map makes Parse throw naming the template; {@volcano} throws.
+- determinism with two equal zone lists.
+- the existing exact text examples still hold.
+
+Update docs/guia_maestro_de_juego.md (Spanish, short): zones, place placeholders with the article rule, Roots, Places and Weight.
+
+Keep the code short, no abstractions beyond this. REPORT briefly at the end: what changed and any ambiguity you decided.
