@@ -164,6 +164,8 @@ namespace AdventurersGuild.Core
                 if (r.Mission.IsAscension) return Pick("ascension", null, s, r, rng) ?? Pick("success", null, s, r, rng);
                 return (o.Chance < CloseCall ? Pick("success_close", null, s, r, rng) : null) ?? Pick("success", null, s, r, rng);
             }
+            if (o.Result == MissionResult.Partial)
+                return Pick("partial", null, s, r, rng) ?? PartialFallback(r, lead);
             if (o.Result == MissionResult.Defeat && r.Lost.Count > 0)
             {
                 var (who, weapon) = r.Lost[rng.Next(r.Lost.Count)];
@@ -304,9 +306,15 @@ namespace AdventurersGuild.Core
             return Fill(pick.Text, slots);
         }
 
+        static string PartialFallback(MissionReport r, Adventurer lead) =>
+            r.Party.Count > 1
+                ? $"{Names(r.Party)} cumplieron parte del encargo «{r.Mission.Name}» y cobraron su parte."
+                : $"{lead.Name} cumplió parte del encargo «{r.Mission.Name}» y cobró su parte.";
+
         static string Key(MissionResult result) => result switch
         {
             MissionResult.Success => "success",
+            MissionResult.Partial => "partial",
             MissionResult.Failure => "failure",
             _ => "defeat",
         };

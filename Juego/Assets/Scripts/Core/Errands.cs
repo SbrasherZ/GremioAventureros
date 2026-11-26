@@ -18,7 +18,7 @@ namespace AdventurersGuild.Core
 
     public static class ErrandTuning
     {
-        public const int BaseReward = 200, NearHours = 3, MediumHours = 6, FarHours = 12, RewardRounding = 10;
+        public const int BaseReward = 100, NearHours = 3, MediumHours = 6, FarHours = 12, RewardRounding = 10;
         public const int DefaultWeight = 10, MaxZones = 6;
         public const double NearPayFactor = 1.0, MediumPayFactor = 1.3, FarPayFactor = 1.8;
         public const double PartialThreshold = 0.5, ProgressEpsilon = 1e-9, ZoneReuseChance = 0.5;
@@ -491,9 +491,9 @@ namespace AdventurersGuild.Core
             };
         }
 
-        public Errand Roll(Rank rank, int seed, List<ErrandZone> zones = null)
+        public Errand Roll(Rank rank, int seed, List<ErrandZone> zones = null, Func<ErrandTemplate, bool> filter = null)
         {
-            var eligible = templateList.FindAll(t => t.Allows(rank));
+            var eligible = templateList.FindAll(t => t.Allows(rank) && (filter == null || filter(t)));
             if (eligible.Count == 0) return null;
             var rng = new Random(seed);
             int totalWeight = eligible.Sum(t => t.Weight);

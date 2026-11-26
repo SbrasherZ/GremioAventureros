@@ -463,6 +463,7 @@ namespace AdventurersGuild.Core
 
         void Relate(IReadOnlyList<Adventurer> party, Mission m, Outcome o)
         {
+            if (o.Result == MissionResult.Partial) return;
             int shared = o.Result == MissionResult.Success ? (m.IsAscension ? AffinityAscension : AffinitySuccess)
                 : o.Result == MissionResult.Failure ? AffinityFailure : AffinityDefeat;
             for (int i = 0; i < party.Count; i++)
@@ -511,6 +512,7 @@ namespace AdventurersGuild.Core
         {
             MissionResult.Success => ReputationPerTier * ((int)m.Rank + 1) * (m.IsDungeon ? DungeonReputation : 1)
                 + (m.IsAscension ? AscensionReputation * ((int)m.Rank + 1) : 0),
+            MissionResult.Partial => 0,
             MissionResult.Failure => FailureReputation,
             _ => DefeatReputation,
         };

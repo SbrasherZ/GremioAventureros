@@ -400,14 +400,25 @@ namespace AdventurersGuild.Core
             {
                 Pay(party, m, o);
                 if (m.IsAscension) foreach (var a in party) a.Ascend();
+                o.Result = MissionResult.Success;
+            }
+            else if (m.Errand != null && roll - o.Chance < ErrandBoardTuning.NpcPartialMargin)
+            {
+                double progress = ErrandBoardTuning.NpcPartialMin
+                    + rng.NextDouble() * (ErrandBoardTuning.NpcPartialMax - ErrandBoardTuning.NpcPartialMin);
+                int paid = (int)Math.Round(m.Reward * progress);
+                PayAmount(party, m, o, paid, progress);
+                o.Result = MissionResult.Partial;
             }
             else
+            {
                 foreach (var a in party)
                 {
                     if (m.IsAscension) a.AscensionCooldown = AscensionCooldownMissions;
                     if (Defeat(a, party, m, rng, o)) o.Defeated.Add(a);
                 }
-            o.Result = success ? MissionResult.Success : o.Defeated.Count > 0 ? MissionResult.Defeat : MissionResult.Failure;
+                o.Result = o.Defeated.Count > 0 ? MissionResult.Defeat : MissionResult.Failure;
+            }
             RecordOutcome(party, m, o);
             if (m.IsDungeon && o.Defeated.Count > 0)
                 foreach (var a in o.Defeated)
@@ -575,7 +586,7 @@ namespace AdventurersGuild.Core
                     int weight = m.Rank > a.Rank ? MemoryWeights.MissionWonAboveRank : MemoryWeights.MissionWon;
                     a.Memories.Add(MemoryKind.MissionWon, other, m.Name, Day, Feeling.Pride, weight);
                 }
-                else
+                else if (o.Result == MissionResult.Failure || o.Result == MissionResult.Defeat)
                 {
                     a.Memories.Add(MemoryKind.MissionLost, other, m.Name, Day, Feeling.Shame, MemoryWeights.MissionLost);
                 }
@@ -604,20 +615,28 @@ namespace AdventurersGuild.Core
         static void Finished(Adventurer a) { if (a.AscensionCooldown > 0) a.AscensionCooldown--; }
 
         // The Crown pays the contract (reward + Commission); the reward is split evenly and the guild keeps the rest.
-        void Pay(IReadOnlyList<Adventurer> party, Mission m, Outcome o, Func<Adventurer, bool> getsExperience = null)
+        void Pay(IReadOnlyList<Adventurer> party, Mission m, Outcome o, Func<Adventurer, bool> getsExperience = null) =>
+            PayAmount(party, m, o, m.Reward, ErrandBoardTuning.FullProgress, getsExperience);
+
+        void PayAmount(IReadOnlyList<Adventurer> party, Mission m, Outcome o, int paid, double xpScale, Func<Adventurer, bool> getsExperience = null)
         {
-            int contract = (int)Math.Round(m.Reward * (1 + Commission));
+            int contract = (int)Math.Round(paid * (1 + Commission));
             // The debt withholding is at most half the guild's share: adventurers are paid in full and the till does not go down.
-            int collected = CollectFromCrown(contract, (contract - m.Reward) / 2);
-            Copper -= m.Reward;
-            o.Profit = collected - m.Reward;
-            var shares = OutingRules.SplitCopper(m.Reward, party.Count);
+            int collected = CollectFromCrown(contract, (contract - paid) / 2);
+            Copper -= paid;
+            o.Profit = collected - paid;
+            var shares = OutingRules.SplitCopper(paid, party.Count);
             for (int i = 0; i < party.Count; i++)
             {
                 int share = shares[i];
                 party[i].Copper += share;
                 if (getsExperience == null || getsExperience(party[i]))
-                    party[i].GainExperience(ExperienceFor(party[i], m, Kingdom));
+                {
+                    int xp = xpScale >= ErrandBoardTuning.FullProgress
+                        ? ExperienceFor(party[i], m, Kingdom)
+                        : (int)Math.Round(ExperienceFor(party[i], m, Kingdom) * xpScale);
+                    party[i].GainExperience(xp);
+                }
                 SpendAtTavern(party[i], share, o);
             }
         }

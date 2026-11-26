@@ -141,7 +141,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void SaveRoundTripKeepsTutorialProgressAndPreV52LoadsAsDone()
         {
-            Assert.AreEqual(53, SaveFormat.Version); // 53: the Boss clothes are garments
+            Assert.AreEqual(54, SaveFormat.Version); // 54: board errands and reusable errand zones
 
             // Save mid-tutorial during BuildMode after opening build mode (with 0 copper, gold not granted yet).
             var g = new Guild();

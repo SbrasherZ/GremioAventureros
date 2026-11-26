@@ -124,6 +124,52 @@
         "Llevo años escuchando historias sobre la carpa dorada del {@river} y por fin apareció un comprador dispuesto a pagarla a peso de plata. Busquen los remansos hondos y consigan la carpa dorada sin maltratar sus escamas.",
         "Nadie creía que siguiera viva, pero un viajero juró ver el destello dorado bajo la corriente hace dos tardes. Si tienen paciencia con la caña, pesquen la carpa dorada y entréguenla en el gremio."
       ]
+    },
+    {
+      "Id": "acopio_madera",
+      "Type": "gather",
+      "Ranks": "F",
+      "Night": false,
+      "Signers": ["carpintero_gaston", "familia_ortiz"],
+      "Needs": [],
+      "Distances": ["near", "medium"],
+      "Enemies": [],
+      "Goals": [
+        { "Do": "bring", "Item": "madera", "Min": 10, "Max": 10 }
+      ],
+      "Titles": [
+        "Leña y troncos para el taller",
+        "Acopio de madera del {@trees}",
+        "Carga de troncos frescos"
+      ],
+      "Bodies": [
+        "Se agotaron las reservas del patio y tenemos varios encargos esperando corte. Necesitamos {madera} bien firmes del {@trees} cuanto antes.",
+        "Los tablones que quedaban se fueron en reparaciones de la semana y el depósito quedó vacío. Traigan {madera} de la zona de {@zone} para volver al trabajo.",
+        "Con la humedad se arruinaron los últimos rollizos y urge reponer madera sana. Quien consiga {madera} por el {@clearing} cobrará al entregar."
+      ]
+    },
+    {
+      "Id": "acopio_piedra",
+      "Type": "gather",
+      "Ranks": "F",
+      "Night": false,
+      "Signers": ["familia_ortiz", "molinero_tomas"],
+      "Needs": [],
+      "Distances": ["near", "medium"],
+      "Enemies": [],
+      "Goals": [
+        { "Do": "bring", "Item": "piedra", "Min": 10, "Max": 10 }
+      ],
+      "Titles": [
+        "Piedra firme para los muros",
+        "Acopio de bloques en {@zone}",
+        "Carga de piedra para obra"
+      ],
+      "Bodies": [
+        "Los cimientos cedieron con las últimas lluvias y hace falta piedra buena para asegurarlos. Necesitamos {piedra} traídos desde {@zone}.",
+        "Tenemos la argamasa lista para reforzar el muro antes del mal tiempo, pero nos quedamos sin material. Quien entregue {piedra} en el gremio cobrará al instante.",
+        "El carro ya está despejado para recibir carga y terminar los arreglos de la obra. Reúnan {piedra} por los alrededores de {@zone} y acérquenlos hoy."
+      ]
     }
   ]
 }

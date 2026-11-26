@@ -254,6 +254,7 @@ public partial class GuildBootstrap : MonoBehaviour
             lastWeather = guild.Day > 0 && guild.WeatherToday != null ? guild.Weather : (Weather?)null;
         }
         guild.Story = narrative;
+        guild.Errands = ArenaBootstrap.GetErrandLibrary();
         guild.Log = activityLog;
         guild.NeedsEvent += OnNeedsEvent;
         guild.EnsureTraits(); // older saves: from each one's user id or name
@@ -498,6 +499,7 @@ public partial class GuildBootstrap : MonoBehaviour
         {
             Copper = startBossTutorial ? 0 : Guild.StartingCopper,
             Story = narrative,
+            Errands = ArenaBootstrap.GetErrandLibrary(),
             Log = activityLog,
             Seed = rng.Next(),
             Kingdom = kingdom,
@@ -1503,7 +1505,7 @@ public partial class GuildBootstrap : MonoBehaviour
         // them a job of their own rank (not a contract: it never expires), unless a mandatory-party job cannot form right now.
         if (!canJoinCurrent && !guild.Board.Exists(Takeable) && order != AdventurerNpc.Order.Party
             && (party.Count == 0 || a.Rank < Mission.GroupJobMandatoryRank))
-            guild.Board.Add(guild.Job(a.Rank, ContractName(a.Rank, false)));
+            guild.Board.Add(guild.Job(a.Rank, ContractName(a.Rank, false), rng: rng));
 
         var options = guild.Board.FindAll(Takeable);
         if (canJoinCurrent && !options.Contains(partyMission))
@@ -1645,8 +1647,10 @@ public partial class GuildBootstrap : MonoBehaviour
         bool died = outcome.Dead.Contains(a);
         int memberEarned = a.Copper - memberCopperBefore;
         int profit = guild.Copper - copperBefore - outcome.Tavern; // before the loot, which also moves the till
-        string payment = !m.Personal && result == MissionResult.Success
-            ? $" · la Corona pagó {Currency.Format(profit + m.Reward)}, quedan {Currency.Format(profit)} al gremio" + Withholding(debtBefore) + TavernNote(outcome)
+        bool paidOut = !m.Personal && (result == MissionResult.Success || result == MissionResult.Partial);
+        int crownTotal = profit + memberEarned + outcome.Tavern;
+        string payment = paidOut
+            ? $" · la Corona pagó {Currency.Format(crownTotal)}, quedan {Currency.Format(profit)} al gremio" + Withholding(debtBefore) + TavernNote(outcome)
             : "";
         var found = !m.Personal && result == MissionResult.Success ? guild.DistributeLoot(a, m, rng, outcome) : null;
         var haul = died ? new Haul() : guild.Gather(m, 1, result, rng);
@@ -1696,21 +1700,26 @@ public partial class GuildBootstrap : MonoBehaviour
         var report = new MissionReport { Mission = m, Party = data, Outcome = outcome };
         var earned = new int[data.Count];
         string text = $"Grupo de {data.Count} · {m.Name} · {DisplayText.Of(result)}";
-        if (result == MissionResult.Success)
+        if (result == MissionResult.Success || result == MissionResult.Partial)
         {
             if (!m.Personal)
             {
                 int profit = guild.Copper - tillBefore - outcome.Tavern; // before the loot, which also moves the till
-                text += $" · la Corona pagó {Currency.Format(profit + m.Reward)}, quedan {Currency.Format(profit)} al gremio" + Withholding(debtBefore) + TavernNote(outcome);
+                int partyPaid = outcome.Tavern;
                 var details = new List<string>();
                 for (int i = 0; i < data.Count; i++)
                 {
                     earned[i] = data[i].Copper - copperBefore[i];
+                    partyPaid += earned[i];
                     string line = $"{data[i].Name} +{Currency.Format(earned[i])}"; // measured before their loot
-                    found[i] = guild.DistributeLoot(data[i], m, rng, outcome);
-                    if (found[i] != null) report.Found.Add((data[i], DisplayText.WeaponName(found[i]), found[i].Rarity, DisplayText.Of(found[i].Rarity)));
+                    if (result == MissionResult.Success)
+                    {
+                        found[i] = guild.DistributeLoot(data[i], m, rng, outcome);
+                        if (found[i] != null) report.Found.Add((data[i], DisplayText.WeaponName(found[i]), found[i].Rarity, DisplayText.Of(found[i].Rarity)));
+                    }
                     details.Add(found[i] != null ? $"{line} y halló {DisplayText.WeaponName(found[i])} [{DisplayText.Of(found[i].Rarity)}]" : line);
                 }
+                text += $" · la Corona pagó {Currency.Format(profit + partyPaid)}, quedan {Currency.Format(profit)} al gremio" + Withholding(debtBefore) + TavernNote(outcome);
                 text += " · " + string.Join(", ", details);
             }
         }

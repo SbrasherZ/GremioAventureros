@@ -111,8 +111,8 @@ public class ViewerChatTests : GuildSceneFixture
         chat.Send("Ana", "!grupo");
         yield return Wait(0.5f);
         StringAssert.EndsWith("espera a que termine", LastReplyTo("Ana"));
-        // Any job of her rank: since task 20 the board also has the Crown's gathering jobs (Recolectar madera / piedra).
-        string Result(string name) => RepliesTo(name).FirstOrDefault(r => Regex.IsMatch(r, "«(Encargo de rango F|Recolectar madera|Recolectar piedra)»: (Exito|Fracaso|Derrota)"));
+        // Any job of her rank: rank F board jobs are errands since task 95, so the title varies and the result may be partial.
+        string Result(string name) => RepliesTo(name).FirstOrDefault(r => Regex.IsMatch(r, "«[^»]+»: (Exito|Fracaso|Derrota|Parcial)"));
         // Every job goes through the counter note (2026-11-21): the Boss approves the requests while she is out.
         yield return Until(() => Result("Ana") != null, 420, "Ana's job result", approve: true);
         // Expectation changed on purpose: one F job gives 141 exp (JobShare 0.25 of 565) and a gathering trip 56 (GatherTripShare 0.1);

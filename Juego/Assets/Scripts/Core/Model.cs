@@ -5,7 +5,7 @@ namespace AdventurersGuild.Core
 {
     public enum Rank { F, E, D, C, B, A, S }
 
-    public enum MissionResult { Success, Failure, Defeat }
+    public enum MissionResult { Success, Failure, Defeat, Partial }
 
     public enum Building { Table, MissionBoard, AppraisalCrystal, Tavern, DisplayCase, ShopCounter }
 
@@ -140,6 +140,7 @@ namespace AdventurersGuild.Core
         public bool BloodMoon;     // empowered by a Blood Moon: harder and better paid
         public string Gathers;     // resource id for a gathering job; null otherwise
         public bool Personal;      // true for a personal trip (e.g. forest gathering): never on the board, unpaid
+        public Errand Errand;      // generated errand for rank F non-dungeon board jobs when Guild.Errands is set; null otherwise
 
         public int MinParty => IsAscension ? 2
             : (!IsDungeon && Gathers == null && !Personal && Rank >= GroupJobMandatoryRank) ? 2 : 1;

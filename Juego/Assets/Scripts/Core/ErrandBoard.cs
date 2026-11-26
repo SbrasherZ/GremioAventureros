@@ -1,0 +1,211 @@
+using System;
+using System.Collections.Generic;
+
+namespace AdventurersGuild.Core
+{
+    // Pure tuning and resource-mapping rules for generated rank F board errands.
+    public static class ErrandBoardTuning
+    {
+        public const string WoodGatherTemplateId = "acopio_madera";
+        public const string StoneGatherTemplateId = "acopio_piedra";
+        public const string HerbsResourceId = "hierbas";
+
+        public const double NpcPartialMargin = 0.20;
+        public const double NpcPartialMin = 0.5;
+        public const double NpcPartialMax = 0.8;
+
+        public const int MinPartySize = 1;
+        public const int MaxPartySize = 3;
+
+        public const double FullProgress = 1.0;
+        public const double ZeroProgress = 0.0;
+
+        // Maps errand item ids to Guild resource ids in Story.
+        public static readonly IReadOnlyDictionary<string, string> ItemToResource = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["madera"] = Guild.WoodId,
+            ["piedra"] = Guild.StoneId,
+            ["hierbas"] = HerbsResourceId,
+            ["mineral_cobre"] = Crafting.CopperOreId,
+            ["mineral_hierro"] = Crafting.IronOreId,
+        };
+
+        public static bool IsDailyGatherTemplate(string templateId) =>
+            string.Equals(templateId, WoodGatherTemplateId, StringComparison.Ordinal)
+            || string.Equals(templateId, StoneGatherTemplateId, StringComparison.Ordinal);
+
+        public static string DailyGatherTemplateFor(string resourceId) =>
+            string.Equals(resourceId, Guild.WoodId, StringComparison.Ordinal) ? WoodGatherTemplateId
+            : string.Equals(resourceId, Guild.StoneId, StringComparison.Ordinal) ? StoneGatherTemplateId
+            : null;
+
+        public static string ResourceIdFor(string itemId) =>
+            string.IsNullOrEmpty(itemId) ? null
+            : ItemToResource.TryGetValue(itemId, out string mapped) ? mapped : itemId;
+
+        // Delivery rule: requested units are delivered to the client and disappear; surplus belongs to the adventurers.
+        // On Failed nothing is delivered and survivors keep what they gathered; if the whole group fell everything is lost.
+        public static Dictionary<string, int> ComputeSurplus(
+            Errand errand,
+            IReadOnlyDictionary<string, int> gathered,
+            ErrandResult result,
+            bool groupFell)
+        {
+            var surplus = new Dictionary<string, int>(StringComparer.Ordinal);
+            if (groupFell || gathered == null || gathered.Count == 0) return surplus;
+
+            foreach (var pair in gathered)
+                if (!string.IsNullOrEmpty(pair.Key) && pair.Value > 0)
+                    surplus[pair.Key] = pair.Value;
+
+            if (result != ErrandResult.Failed && errand?.Goals != null)
+            {
+                for (int i = 0; i < errand.Goals.Count; i++)
+                {
+                    var goal = errand.Goals[i];
+                    if (goal == null || goal.Kind != ErrandGoalKind.Bring || string.IsNullOrEmpty(goal.ItemId) || goal.Count <= 0)
+                        continue;
+                    if (!surplus.TryGetValue(goal.ItemId, out int have)) continue;
+                    int left = have - goal.Count;
+                    if (left > 0) surplus[goal.ItemId] = left;
+                    else surplus.Remove(goal.ItemId);
+                }
+            }
+
+            return surplus;
+        }
+    }
+
+    // Board errand generation and settlement rules on Guild.
+    public partial class Guild
+    {
+        // Optional errand library (not saved, injected like Story). When null, board contracts keep legacy behaviour.
+        public ErrandLibrary Errands;
+        // Reusable errand zones shared across generated errands; saved with the guild.
+        public readonly List<ErrandZone> ErrandZones = new List<ErrandZone>();
+
+        internal int ErrandReward(Errand errand, bool night) =>
+            Kingdoms.ApplyContractPay(Kingdom, (int)(errand.Reward * RewardMultiplier * (night ? NightReward : 1)));
+
+        internal Errand RollBoardErrand(Rank tier, bool night, Random rng)
+        {
+            if (Errands == null || tier != Rank.F || rng == null) return null;
+            Func<ErrandTemplate, bool> filter = night
+                ? t => t.Type == ErrandType.Hunt && !ErrandBoardTuning.IsDailyGatherTemplate(t.Id)
+                : t => !t.Night && !ErrandBoardTuning.IsDailyGatherTemplate(t.Id);
+            var errand = Errands.Roll(tier, rng.Next(), ErrandZones, filter);
+            if (errand != null && night) errand.Night = true;
+            return errand;
+        }
+
+        internal Errand GenerateDailyGatherErrand(Rank tier, string resourceId, Random rng)
+        {
+            if (Errands == null || tier != Rank.F || rng == null) return null;
+            string templateId = ErrandBoardTuning.DailyGatherTemplateFor(resourceId);
+            if (templateId == null) return null;
+            var template = Errands.FindTemplate(templateId);
+            if (template == null || !template.Allows(tier)) return null;
+            return Errands.Generate(templateId, tier, rng.Next(), ErrandZones);
+        }
+
+        // Settles a played errand for a party of 1 to 3 (player included).
+        // Pay scales with progress (full on Completed, 0 on Failed), split via OutingRules.SplitCopper with guild margin on top.
+        // Surplus maps through ErrandBoardTuning.ItemToResource and is handed in via HandIn among survivors for real Story resources.
+        // No gear loss and no death roll.
+        public Outcome SettleErrand(
+            IReadOnlyList<Adventurer> party,
+            Mission mission,
+            ErrandOutcome errandOutcome,
+            IReadOnlyList<Adventurer> fallen,
+            IReadOnlyDictionary<string, int> surplus,
+            Random rng)
+        {
+            if (party == null) throw new ArgumentNullException(nameof(party));
+            if (party.Count < ErrandBoardTuning.MinPartySize || party.Count > ErrandBoardTuning.MaxPartySize)
+                throw new ArgumentException($"Errand party must have between {ErrandBoardTuning.MinPartySize} and {ErrandBoardTuning.MaxPartySize} members.", nameof(party));
+            for (int i = 0; i < party.Count; i++)
+                if (party[i] == null) throw new ArgumentException("Errand party contains a null member.", nameof(party));
+            if (mission == null) throw new ArgumentNullException(nameof(mission));
+            if (errandOutcome == null) throw new ArgumentNullException(nameof(errandOutcome));
+            if (rng == null) throw new ArgumentNullException(nameof(rng));
+
+            for (int i = 0; i < party.Count; i++)
+            {
+                Finished(party[i]);
+                party[i].Blessed = false;
+            }
+
+            var o = new Outcome();
+            switch (errandOutcome.Result)
+            {
+                case ErrandResult.Completed:
+                    o.Result = MissionResult.Success;
+                    PayAmount(party, mission, o, mission.Reward, ErrandBoardTuning.FullProgress);
+                    break;
+                case ErrandResult.Partial:
+                {
+                    double progress = Math.Clamp(errandOutcome.Progress, ErrandBoardTuning.ZeroProgress, ErrandBoardTuning.FullProgress);
+                    int paid = (int)Math.Round(mission.Reward * progress);
+                    o.Result = MissionResult.Partial;
+                    PayAmount(party, mission, o, paid, progress);
+                    break;
+                }
+                default:
+                    o.Result = MissionResult.Failure;
+                    break;
+            }
+
+            var me = PlayerAdventurer;
+            if (me != null)
+            {
+                for (int i = 0; i < party.Count; i++)
+                    if (ReferenceEquals(party[i], me))
+                    {
+                        if (me.Level > PlayerStats.Level) PlayerStats.SetLevel(me.Level);
+                        PlayerExperience = me.Experience;
+                        break;
+                    }
+            }
+
+            var survivors = new List<Adventurer>(party.Count);
+            for (int i = 0; i < party.Count; i++)
+                if (!IsInList(party[i], fallen)) survivors.Add(party[i]);
+
+            if (survivors.Count > 0 && surplus != null && surplus.Count > 0)
+            {
+                var mapped = new SortedDictionary<string, int>(StringComparer.Ordinal);
+                foreach (var pair in surplus)
+                {
+                    if (string.IsNullOrEmpty(pair.Key) || pair.Value <= 0) continue;
+                    string resourceId = ErrandBoardTuning.ResourceIdFor(pair.Key);
+                    if (string.IsNullOrEmpty(resourceId) || Story?.FindResource(resourceId) == null) continue;
+                    mapped[resourceId] = (mapped.TryGetValue(resourceId, out int had) ? had : 0) + pair.Value;
+                }
+
+                if (mapped.Count > 0)
+                {
+                    var haul = new Haul();
+                    foreach (var pair in mapped)
+                    {
+                        var resource = Story.FindResource(pair.Key);
+                        if (resource != null && pair.Value > 0)
+                            haul.Items.Add((resource, pair.Value));
+                    }
+                    if (haul.Items.Count > 0)
+                        HandIn(haul, survivors);
+                }
+            }
+
+            RecordOutcome(party, mission, o);
+            return o;
+        }
+
+        static bool IsInList(Adventurer candidate, IReadOnlyList<Adventurer> list)
+        {
+            if (list == null) return false;
+            for (int i = 0; i < list.Count; i++)
+                if (ReferenceEquals(list[i], candidate)) return true;
+            return false;
+        }
+    }
+}

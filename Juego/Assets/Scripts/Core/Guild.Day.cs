@@ -242,7 +242,7 @@ namespace AdventurersGuild.Core
             var tier = RollContractRank(dungeon, rng);
             var m = dungeon
                 ? Dungeon(tier, Mission.MinDifficulty + (Mission.MaxDifficulty - Mission.MinDifficulty) * rng.NextDouble(), name(tier, true, night), night)
-                : Job(tier, name(tier, false, night), night);
+                : Job(tier, name(tier, false, night), night, rng);
             m.PostedDay = Day;
             Board.Add(m);
             LastPosted.Add(m);
@@ -266,7 +266,7 @@ namespace AdventurersGuild.Core
             for (int i = 0; i < DailyGatherJobs; i++)
             {
                 string resourceId = i % 2 == 0 ? WoodId : StoneId;
-                var m = Gathering(Rank.F, resourceId, gatherName?.Invoke(resourceId) ?? resourceId);
+                var m = Gathering(Rank.F, resourceId, gatherName?.Invoke(resourceId) ?? resourceId, rng);
                 m.PostedDay = Day;
                 Board.Add(m);
                 LastPosted.Add(m);
@@ -299,11 +299,19 @@ namespace AdventurersGuild.Core
         // average reward of 400 gives a 480 contract: the party earns the same and the guild 80c; with one Tavern (25 %) it matches.
         // A night contract pays NightReward more. Its Difficulty stays the scout's reading within the tier (what the receptionist
         // estimates); the night's own danger is known to all and applied on top (SuccessChance).
-        public Mission Job(Rank tier, string name, bool night = false) =>
-            new Mission(name, tier, false, Kingdoms.ApplyContractPay(Kingdom, (int)(100 * ((int)tier + 1) * RewardMultiplier * (night ? NightReward : 1)))) { Night = night };
-
-        public Mission Gathering(Rank tier, string resourceId, string name)
+        public Mission Job(Rank tier, string name, bool night = false, Random rng = null)
         {
+            var errand = RollBoardErrand(tier, night, rng);
+            if (errand != null)
+                return new Mission(errand.Title, tier, false, ErrandReward(errand, night)) { Night = night, Errand = errand };
+            return new Mission(name, tier, false, Kingdoms.ApplyContractPay(Kingdom, (int)(100 * ((int)tier + 1) * RewardMultiplier * (night ? NightReward : 1)))) { Night = night };
+        }
+
+        public Mission Gathering(Rank tier, string resourceId, string name, Random rng = null)
+        {
+            var errand = GenerateDailyGatherErrand(tier, resourceId, rng);
+            if (errand != null)
+                return new Mission(errand.Title, tier, false, ErrandReward(errand, false)) { Gathers = resourceId, Errand = errand };
             var m = Job(tier, name);
             m.Gathers = resourceId;
             return m;

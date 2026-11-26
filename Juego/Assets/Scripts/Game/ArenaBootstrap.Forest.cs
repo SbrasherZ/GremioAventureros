@@ -42,7 +42,7 @@ public sealed partial class ArenaBootstrap
     static bool IsForestOuting(Outing o) =>
         o?.Errand != null && string.Equals(o.Errand.Biome, ForestBiomeName, StringComparison.OrdinalIgnoreCase);
 
-    static ErrandLibrary GetErrandLibrary()
+    public static ErrandLibrary GetErrandLibrary()
     {
         if (errandLibrary != null) return errandLibrary;
         var assets = Resources.LoadAll<TextAsset>("Encargos");

@@ -721,7 +721,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void KingdomAndGuildNameSurviveSaveRoundTripAndOldSavesMigrateToNoneAndDefaultName()
         {
-            Assert.AreEqual(53, SaveFormat.Version); // 53: the Boss clothes are garments
+            Assert.AreEqual(54, SaveFormat.Version); // 54: board errands and reusable errand zones
 
             foreach (var info in Kingdoms.Playable)
             {

@@ -88,6 +88,7 @@ namespace AdventurersGuild.Core
         public TutorialStep TutorialStep; // version 52: Boss tutorial step (Done for saves < 52)
         public bool TutorialGoldGranted;  // version 52: whether StartingCopper was already granted (true for saves < 52)
         public bool TutorialBuildOpened;  // version 52: whether build mode was opened during TutorialStep.BuildMode
+        public List<ErrandZoneData> ErrandZones; // version 54: reusable errand zones; missing before version 54: none
         [IgnoreDataMember]
         public bool NeedsSaleListMigration;
     }
@@ -273,6 +274,41 @@ namespace AdventurersGuild.Core
         public int? AppraisedValue;
     }
 
+    public class ErrandZoneData
+    {
+        public int Id, Seed, Uses;
+        public string Root, MapId;
+        public ErrandDistance Distance;
+    }
+
+    public class ErrandEnemyGroupData
+    {
+        public ErrandSpecies Species;
+        public ErrandSpot Spot;
+        public int Count;
+    }
+
+    public class ErrandGoalData
+    {
+        public ErrandGoalKind Kind;
+        public ErrandSpot Spot;
+        public string ItemId;
+        public int Count;
+    }
+
+    public class ErrandData
+    {
+        public string TemplateId, MapId, Biome, SignerId, SignerName, Title, Body;
+        public int Seed, Reward, Hours;
+        public ErrandType Type;
+        public Rank Rank;
+        public bool Night;
+        public ErrandDistance Distance;
+        public int ZoneId; // 0 when no zone is attached
+        public List<ErrandEnemyGroupData> Enemies;
+        public List<ErrandGoalData> Goals;
+    }
+
     public class MissionData
     {
         public string Name;
@@ -286,6 +322,7 @@ namespace AdventurersGuild.Core
         public bool BloodMoon; // empowered by a Blood Moon; missing before version 18: false
         public string Gathers; // resource id for a gathering job; missing before version 14: null
         public bool Personal;  // personal trip (never on the board, unpaid); missing in older saves: false
+        public ErrandData Errand; // generated errand; missing before version 54: null
     }
 
     public class PlacementData
@@ -392,7 +429,8 @@ namespace AdventurersGuild.Core
         // 51: guild kingdom and name (SaveData.Kingdom, GuildName); older saves load KingdomId.None and Guild.DefaultGuildName.
         // 52: Boss tutorial progress (SaveData.TutorialStep, TutorialGoldGranted, TutorialBuildOpened); older saves load as Done with gold granted.
         // 53: the Boss's work clothes are garments; an older save gets them in its empty chest, legs and feet civil slots.
-        public const int Version = 53;
+        // 54: board errands (MissionData.Errand) and reusable errand zones (SaveData.ErrandZones); older saves load none.
+        public const int Version = 54;
         static readonly CellRect OldReception = new CellRect(-6, -4, 6, 4);
         static readonly CellRect OldClassRoom = new CellRect(-14, -4, -6, 4);
         static readonly CellRect OldBossOffice = new CellRect(6, -4, 13, 2);
@@ -595,6 +633,14 @@ namespace AdventurersGuild.Core
                 while (civil.Count < GearTuning.CivilSlotCount) civil.Add(null);
                 foreach (var garment in BossGear.BossClothes()) civil[(int)garment.Slot] ??= Of(garment);
             }
+            if (data.Version < 54)
+            {
+                data.ErrandZones = null;
+                foreach (var m in data.Board ?? new List<MissionData>())
+                    if (m != null) m.Errand = null;
+                foreach (var aw in data.Away ?? new List<AwayData>())
+                    if (aw?.Mission != null) aw.Mission.Errand = null;
+            }
             data.Version = Version;
             return data;
         }
@@ -673,6 +719,7 @@ namespace AdventurersGuild.Core
                     }),
                 }),
                 Board = g.Board.ConvertAll(Of),
+                ErrandZones = g.ErrandZones.ConvertAll(Of),
                 Away = new List<AwayData>(),
                 Storage = g.Storage.ConvertAll(Of),
                 SaleList = g.SaleList.ConvertAll(o => new SaleOfferData { Weapon = Of(o.Weapon), Price = o.Price }),
@@ -846,15 +893,31 @@ namespace AdventurersGuild.Core
                 adventurer.GainExperience(0); // levels up any banked experience (version 1) and empties it at the top level
                 g.Adventurers.Add(adventurer);
             }
+            var zonesById = new Dictionary<int, ErrandZone>();
+            foreach (var zd in d.ErrandZones ?? new List<ErrandZoneData>())
+            {
+                if (zd == null || zd.Id <= 0 || zonesById.ContainsKey(zd.Id)) continue;
+                var zone = new ErrandZone
+                {
+                    Id = zd.Id,
+                    Seed = zd.Seed,
+                    Uses = Math.Max(0, zd.Uses),
+                    Root = zd.Root ?? "",
+                    MapId = zd.MapId ?? "",
+                    Distance = Enum.IsDefined(typeof(ErrandDistance), zd.Distance) ? zd.Distance : ErrandDistance.Near,
+                };
+                g.ErrandZones.Add(zone);
+                zonesById[zone.Id] = zone;
+            }
             foreach (var m in d.Board ?? new List<MissionData>())
-                if (m != null) g.Board.Add(Of(m));
+                if (m != null) g.Board.Add(Of(m, zonesById));
             var awayAssigned = new HashSet<Adventurer>();
             foreach (var aw in d.Away ?? new List<AwayData>())
             {
                 if (aw?.Mission == null || aw.Members == null) continue;
                 var party = new AwayParty
                 {
-                    Mission = Of(aw.Mission),
+                    Mission = Of(aw.Mission, zonesById),
                     RemainingSeconds = double.IsNaN(aw.RemainingSeconds) || double.IsInfinity(aw.RemainingSeconds) ? 0 : Math.Max(0, aw.RemainingSeconds),
                 };
                 foreach (int idx in aw.Members)
@@ -1264,11 +1327,106 @@ namespace AdventurersGuild.Core
             };
         }
 
-        static MissionData Of(Mission m) =>
-            new MissionData { Name = m.Name, Rank = m.Rank, IsDungeon = m.IsDungeon, Reward = m.Reward, Difficulty = m.Difficulty, IsAscension = m.IsAscension, PostedDay = m.PostedDay, Night = m.Night, BloodMoon = m.BloodMoon, Gathers = m.Gathers, Personal = m.Personal };
+        static ErrandZoneData Of(ErrandZone z) => z == null ? null : new ErrandZoneData
+        {
+            Id = z.Id,
+            Seed = z.Seed,
+            Uses = z.Uses,
+            Root = z.Root,
+            MapId = z.MapId,
+            Distance = z.Distance,
+        };
 
-        static Mission Of(MissionData m) =>
+        static ErrandData Of(Errand e)
+        {
+            if (e == null) return null;
+            var enemies = new List<ErrandEnemyGroupData>(e.Enemies?.Count ?? 0);
+            if (e.Enemies != null)
+                for (int i = 0; i < e.Enemies.Count; i++)
+                {
+                    var g = e.Enemies[i];
+                    if (g != null) enemies.Add(new ErrandEnemyGroupData { Species = g.Species, Spot = g.Spot, Count = g.Count });
+                }
+            var goals = new List<ErrandGoalData>(e.Goals?.Count ?? 0);
+            if (e.Goals != null)
+                for (int i = 0; i < e.Goals.Count; i++)
+                {
+                    var g = e.Goals[i];
+                    if (g != null) goals.Add(new ErrandGoalData { Kind = g.Kind, Spot = g.Spot, ItemId = g.ItemId, Count = g.Count });
+                }
+            return new ErrandData
+            {
+                TemplateId = e.TemplateId,
+                MapId = e.MapId,
+                Biome = e.Biome,
+                SignerId = e.SignerId,
+                SignerName = e.SignerName,
+                Title = e.Title,
+                Body = e.Body,
+                Seed = e.Seed,
+                Reward = e.Reward,
+                Hours = e.Hours,
+                Type = e.Type,
+                Rank = e.Rank,
+                Night = e.Night,
+                Distance = e.Distance,
+                ZoneId = e.Zone?.Id ?? 0,
+                Enemies = enemies,
+                Goals = goals,
+            };
+        }
+
+        static Errand Of(ErrandData ed, Dictionary<int, ErrandZone> zonesById)
+        {
+            if (ed == null) return null;
+            var enemies = new List<ErrandEnemyGroup>(ed.Enemies?.Count ?? 0);
+            if (ed.Enemies != null)
+                for (int i = 0; i < ed.Enemies.Count; i++)
+                {
+                    var g = ed.Enemies[i];
+                    if (g == null || !Enum.IsDefined(typeof(ErrandSpecies), g.Species) || !Enum.IsDefined(typeof(ErrandSpot), g.Spot))
+                        continue;
+                    enemies.Add(new ErrandEnemyGroup { Species = g.Species, Spot = g.Spot, Count = Math.Max(0, g.Count) });
+                }
+            var goals = new List<ErrandGoal>(ed.Goals?.Count ?? 0);
+            if (ed.Goals != null)
+                for (int i = 0; i < ed.Goals.Count; i++)
+                {
+                    var g = ed.Goals[i];
+                    if (g == null || !Enum.IsDefined(typeof(ErrandGoalKind), g.Kind) || !Enum.IsDefined(typeof(ErrandSpot), g.Spot))
+                        continue;
+                    goals.Add(new ErrandGoal { Kind = g.Kind, Spot = g.Spot, ItemId = g.ItemId, Count = Math.Max(0, g.Count) });
+                }
+            ErrandZone zone = null;
+            if (ed.ZoneId > 0 && zonesById != null)
+                zonesById.TryGetValue(ed.ZoneId, out zone);
+            return new Errand
+            {
+                TemplateId = ed.TemplateId,
+                MapId = ed.MapId,
+                Biome = ed.Biome,
+                SignerId = ed.SignerId,
+                SignerName = ed.SignerName,
+                Title = ed.Title,
+                Body = ed.Body,
+                Seed = ed.Seed,
+                Reward = Math.Max(0, ed.Reward),
+                Hours = Math.Max(0, ed.Hours),
+                Type = Enum.IsDefined(typeof(ErrandType), ed.Type) ? ed.Type : ErrandType.Gather,
+                Rank = Enum.IsDefined(typeof(Rank), ed.Rank) ? ed.Rank : Rank.F,
+                Night = ed.Night,
+                Distance = Enum.IsDefined(typeof(ErrandDistance), ed.Distance) ? ed.Distance : ErrandDistance.Near,
+                Zone = zone,
+                Enemies = enemies,
+                Goals = goals,
+            };
+        }
+
+        static MissionData Of(Mission m) =>
+            new MissionData { Name = m.Name, Rank = m.Rank, IsDungeon = m.IsDungeon, Reward = m.Reward, Difficulty = m.Difficulty, IsAscension = m.IsAscension, PostedDay = m.PostedDay, Night = m.Night, BloodMoon = m.BloodMoon, Gathers = m.Gathers, Personal = m.Personal, Errand = Of(m.Errand) };
+
+        static Mission Of(MissionData m, Dictionary<int, ErrandZone> zonesById = null) =>
             new Mission(m.Name ?? "?", m.Rank, m.IsDungeon, m.Reward, m.Difficulty == 0 ? 1 : m.Difficulty)
-                { IsAscension = m.IsAscension, PostedDay = Math.Max(0, m.PostedDay), Night = m.Night, BloodMoon = m.BloodMoon, Gathers = m.Gathers, Personal = m.Personal };
+                { IsAscension = m.IsAscension, PostedDay = Math.Max(0, m.PostedDay), Night = m.Night, BloodMoon = m.BloodMoon, Gathers = m.Gathers, Personal = m.Personal, Errand = Of(m.Errand, zonesById) };
     }
 }

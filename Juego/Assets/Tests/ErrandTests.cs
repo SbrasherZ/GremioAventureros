@@ -539,8 +539,8 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void RewardMatchesTuningExamples()
         {
-            Assert.AreEqual(260, ErrandTuning.RewardFor(Rank.F, ErrandDistance.Medium, 1.0));
-            Assert.AreEqual(360, ErrandTuning.RewardFor(Rank.F, ErrandDistance.Far, 1.0));
+            Assert.AreEqual(130, ErrandTuning.RewardFor(Rank.F, ErrandDistance.Medium, 1.0));
+            Assert.AreEqual(180, ErrandTuning.RewardFor(Rank.F, ErrandDistance.Far, 1.0));
 
             string json = @"{
               'Signers': [{ 'Id': 's1', 'Name': 'Vecino' }],
@@ -576,9 +576,9 @@ namespace AdventurersGuild.Core.Tests
             var med = lib.Generate("med", Rank.F, 1);
             var far = lib.Generate("far", Rank.F, 1);
 
-            Assert.AreEqual(260, med.Reward);
+            Assert.AreEqual(130, med.Reward);
             Assert.AreEqual("Trae 1 saco de grano.", med.Body);
-            Assert.AreEqual(360, far.Reward);
+            Assert.AreEqual(180, far.Reward);
             Assert.AreEqual("Trae 3 sacos de grano.", far.Body);
 
             Assert.Throws<ArgumentException>(() => lib.Generate("med", Rank.E, 1));
