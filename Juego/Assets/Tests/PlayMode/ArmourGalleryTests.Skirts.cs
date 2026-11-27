@@ -48,7 +48,8 @@ public partial class ArmourGalleryTests
     static readonly Vector3 SkirtSideCam = new Vector3(0f, 1.0f, -3.4f); // her right side
     static readonly Vector3 SkirtThreeQuarterCam = new Vector3(2.5f, 1.25f, -2.4f);
 
-    // uniform: the school uniform's skirt on a reincarnated adventurer (no kit); Lower is then only the label.
+    // uniform: the school uniform's skirt on a reincarnated adventurer (no kit); robe: the mage tunic over the civil shoes (and
+    // the uniform trousers on a man) on the player's body of that sex. Lower is then only the label.
     static readonly (HeavyArmour.Lower lower, string file, bool uniform)[] SkirtCases =
     {
         (HeavyArmour.Lower.ShortSkirt, "unity_falda_corta_movimiento.png", false),
@@ -58,11 +59,17 @@ public partial class ArmourGalleryTests
     {
         (HeavyArmour.Lower.ShortSkirt, "unity_uniforme_falda_movimiento.png", true),
     };
+    static readonly (HeavyArmour.Lower lower, string file, bool uniform)[] RobeCases =
+    {
+        (HeavyArmour.Lower.LongSkirt, "unity_tunica_f_movimiento.png", true),
+        (HeavyArmour.Lower.Plate, "unity_tunica_m_movimiento.png", true),
+    };
+    static bool IsRobe(string file) => file.StartsWith("unity_tunica");
 
     sealed class PhaseCount
     {
         public int Frames, MaxA, MaxB, FramesWithB, MaxHand, FramesWithHand, MaxPoke, MaxTorn, MaxFolds, StandOffFrames;
-        public string Worst = "", WorstTorn = "";
+        public string Worst = "", WorstTorn = "", WorstSkin = "";
         public long SumA, SumB, SumPoke, SumTorn, SumFolds;
         public float SumStandOff, MaxStretch;
         public void Add(int a, int b, int hand, int poke, int torn, int folds, float stretch, float standOff)
@@ -91,7 +98,7 @@ public partial class ArmourGalleryTests
     // triangle triplets and pairs of triangles sharing an edge.
     sealed class ClothTopology
     {
-        public int[] EdgeA, EdgeB, Tris, ParticleOf;
+        public int[] EdgeA, EdgeB, Tris, ParticleOf, IslandSize; // IslandSize: particles in each particle's connected piece
         public float[] Rest;
         public List<(int, int)> Neighbours = new List<(int, int)>();
         public int Components, RestFolds, Mapped, MeshVertices;
@@ -110,6 +117,10 @@ public partial class ArmourGalleryTests
     // The school uniform's pleated skirt (book 19: every new hanging garment passes this).
     [UnityTest, Timeout(1800000)]
     public IEnumerator UniformSkirtClearsLegsWalkingRunningDashing() => SkirtsClearLegs(UniformSkirtCases, "uniforme_falda_cuadros.csv");
+
+    // The Common mage tunic, woman (LongSkirt label) and man (Plate label): skirt and bell sleeves on Cloth.
+    [UnityTest, Timeout(1800000)]
+    public IEnumerator MageRobeClearsLegsWalkingRunningDashing() => SkirtsClearLegs(RobeCases, "tunica_cuadros.csv");
 
     IEnumerator SkirtsClearLegs((HeavyArmour.Lower lower, string file, bool uniform)[] cases, string framesFile)
     {
@@ -156,15 +167,21 @@ public partial class ArmourGalleryTests
                         if (HeavyArmour.LowerFor(s, true) == lower) seed = s;
                     if (seed < 0 && !uniform) { problems.Add($"{lower}: no seed found"); continue; }
 
-                    var rootGo = new GameObject(uniform ? "Alumna" : $"Caballera_{lower}");
+                    bool robe = IsRobe(file), robeMale = robe && lower == HeavyArmour.Lower.Plate;
+                    var rootGo = new GameObject(robe ? "Maga" : uniform ? "Alumna" : $"Caballera_{lower}");
                     rootGo.transform.SetPositionAndRotation(Stage + new Vector3(SkirtStartX, KnightRootHeight, 0f), Quaternion.Euler(0f, WalkInitialYaw, 0f));
                     cleanup.Add(rootGo);
-                    var figure = uniform
+                    var figure = robe
+                        ? AdventurerFigure.CreatePlayer(rootGo.transform, Attire.Sorcerer,
+                            new CharacterLook { Name = "Maga", Female = !robeMale, Values = new Dictionary<string, int> { { "height", 50 } } },
+                            UniformSkin, UniformHair, UniformEyes,
+                            robeMale ? new[] { HeavyArmour.RobePiece, "uniforme_pantalon", "uniforme_zapatos" } : new[] { HeavyArmour.RobePiece, "uniforme_zapatos" })
+                        : uniform
                         ? AdventurerFigure.Create(rootGo.transform, new Adventurer("Alumna", Rank.F) { Class = AdventurerClass.Warrior, Gender = Gender.Female })
                         : AdventurerFigure.CreateStaff(rootGo.transform, Attire.Knight, seed, "Caballera");
                     var body = rootGo.GetComponentInChildren<HumanBody>();
                     var armour = rootGo.GetComponentInChildren<HeavyArmour>();
-                    if (body == null || !body.Female || armour == null)
+                    if (body == null || body.Female == robeMale || armour == null)
                     {
                         problems.Add($"{lower} seed {seed}: no female body with HeavyArmour.");
                         Object.Destroy(rootGo);
@@ -175,7 +192,7 @@ public partial class ArmourGalleryTests
                     var cloths = armour.GetComponentsInChildren<Cloth>(true);
                     if (cloths.Length != 1) { problems.Add($"{lower}: expected 1 Cloth, found {cloths.Length}."); Object.Destroy(rootGo); continue; }
                     var cloth = cloths[0];
-                    string want = uniform ? "uniforme_falda" : lower == HeavyArmour.Lower.ShortSkirt ? "falda_tela" : "falda_larga";
+                    string want = robe ? HeavyArmour.RobePiece : uniform ? "uniforme_falda" : lower == HeavyArmour.Lower.ShortSkirt ? "falda_tela" : "falda_larga";
                     if (!cloth.name.StartsWith(want)) problems.Add($"{lower}: Cloth on '{cloth.name}', expected {want}.");
                     var allCaps = cloth.capsuleColliders;
                     var capsules = System.Array.FindAll(allCaps, c => c.name.Contains("Thigh") || c.name.Contains("Shin"));
@@ -218,14 +235,17 @@ public partial class ArmourGalleryTests
                         for (int i = 0; i < cv.Length; i++) world[i] = toWorld(cloth, cv[i]);
                         CountInside(world, capsules, out int a, out int b, out float standOff);
                         CountInside(world, armCaps, out _, out int hand, out _);
-                        if (hand > 0 && handTraces < SkirtTraces) { handTraces++; report.AppendLine($"[Skirt] {physics} {lower} hands {Breakdown(world, cloth.coefficients, armCaps, label)}"); }
+                        if (hand > 0 && handTraces < SkirtTraces) { handTraces++; report.AppendLine($"[Skirt] {physics} {lower} hands {Breakdown(world, cloth.coefficients, armCaps, label, topo)}"); }
                         history.Add((world, Snapshot(capsules), label));
                         if (history.Count > SkirtTraceFrames) history.RemoveAt(0);
                         if (b > 0 && traces < SkirtTraces) { traces++; report.AppendLine($"[Skirt] {physics} {lower} trace {Trace(history, capsules)}"); }
-                        int poke = SkinThrough(world, body.SkinRenderer, bakedSkin);
+                        var pokedSkin = new List<int>();
+                        var pokes = SkinThroughList(world, body.SkinRenderer, bakedSkin, pokedSkin);
+                        int poke = pokes.Count;
                         ShapeOf(world, topo, out int torn, out int folds, out float stretch);
                         string key = stale ? phase + " (cloth not stepped)" : phase;
-                        if (b > counts[key].MaxB) counts[key].Worst = Breakdown(world, cloth.coefficients, capsules, label);
+                        if (b > counts[key].MaxB) counts[key].Worst = Breakdown(world, cloth.coefficients, capsules, label, topo);
+                        if (poke > counts[key].MaxPoke) counts[key].WorstSkin = SkinWhere(world, pokes, cloth.coefficients, body.Bone("Hips"), label) + " skin bones " + SkinBones(body.SkinRenderer, pokedSkin);
                         if (torn > counts[key].MaxTorn) counts[key].WorstTorn = TornWhere(world, topo, cloth.coefficients, body.Bone("Hips"), label);
                         counts[key].Add(a, b, hand, poke, torn, folds, stretch, standOff);
                         frames.AppendLine($"{Mathf.RoundToInt(1f / frameDt)} fps;{lower};{label};{a};{b};{(stale ? 1 : 0)};{poke};{torn};{folds}");
@@ -247,6 +267,18 @@ public partial class ArmourGalleryTests
                             {
                                 toWorld = ProveClothSpace(cloth, problems, report);
                                 report.AppendLine($"[Skirt] {physics} {lower} {RestDiagnosis(cloth, toWorld, topo, body.SkinRenderer, bakedSkin)}");
+                                // Where the pinned band ends and the hip joints are (Hips-local cm): room for a hip collider.
+                                var hipsT = body.Bone("Hips");
+                                float lowPin = float.PositiveInfinity, highFree = float.NegativeInfinity;
+                                var cw = cloth.vertices;
+                                var co = cloth.coefficients;
+                                for (int i = 0; i < cw.Length; i++)
+                                {
+                                    float y = hipsT.InverseTransformPoint(toWorld(cloth, cw[i])).y;
+                                    if (co[i].maxDistance <= 0f) lowPin = Mathf.Min(lowPin, y); else highFree = Mathf.Max(highFree, y);
+                                }
+                                var lj = hipsT.InverseTransformPoint(body.Bone("LeftUpperLeg").position);
+                                report.AppendLine($"[Skirt] {physics} {lower} hip room: lowest pinned particle {lowPin * 100f:0.0} cm, highest free {highFree * 100f:0.0}, left hip joint {lj * 100f}");
                             }
                             if (phase != null && toWorld != null) Measure(phase, $"{phase} t={t:0.000}", stale);
                             float gap = Mathf.Abs(Vector3.Dot(left.position - right.position, Vector3.right));
@@ -287,7 +319,7 @@ public partial class ArmourGalleryTests
                         yield return Phase("dash", 0f, SkirtPostDashSeconds, -1);
                     }
 
-                    foreach (var kv in counts) report.AppendLine($"[Skirt] {physics} {lower} {kv.Key}: {kv.Value}; worst B frame {kv.Value.Worst}; worst torn frame {kv.Value.WorstTorn}");
+                    foreach (var kv in counts) report.AppendLine($"[Skirt] {physics} {lower} {kv.Key}: {kv.Value}; worst B frame {kv.Value.Worst}; worst torn frame {kv.Value.WorstTorn}; worst skin frame {kv.Value.WorstSkin}");
                     if (game)
                     {
                         var sheet = Grid(shots, 3, 3);
@@ -399,6 +431,10 @@ public partial class ArmourGalleryTests
         var used = new HashSet<int>(tris);
         foreach (int p in used) roots.Add(Find(p));
         topo.Components = roots.Count;
+        var size = new Dictionary<int, int>();
+        foreach (int p in used) { int r = Find(p); size[r] = size.TryGetValue(r, out int n) ? n + 1 : 1; }
+        topo.IslandSize = new int[init.Length];
+        foreach (int p in used) topo.IslandSize[p] = size[Find(p)];
         topo.ParticleOf = particle;
         topo.Tris = tris.ToArray();
         topo.EdgeA = ea.ToArray();
@@ -524,7 +560,7 @@ public partial class ArmourGalleryTests
     // Cloth vertices behind the body's skin: nearest skin vertex (baked this frame) and its normal say which side.
     static int SkinThrough(Vector3[] world, SkinnedMeshRenderer skin, Mesh baked) => SkinThroughList(world, skin, baked).Count;
 
-    static List<int> SkinThroughList(Vector3[] world, SkinnedMeshRenderer skin, Mesh baked)
+    static List<int> SkinThroughList(Vector3[] world, SkinnedMeshRenderer skin, Mesh baked, List<int> skinVertex = null)
     {
         skin.BakeMesh(baked, true);
         var sv = baked.vertices;
@@ -562,7 +598,11 @@ public partial class ArmourGalleryTests
                                 float d = (pos[i] - p).sqrMagnitude;
                                 if (d < bestD) { bestD = d; best = i; }
                             }
-            if (best >= 0 && Vector3.Dot(p - pos[best], tr.rotation * sn[best]) < -SkirtSkinPokeDepth) through.Add(w);
+            if (best >= 0 && Vector3.Dot(p - pos[best], tr.rotation * sn[best]) < -SkirtSkinPokeDepth)
+            {
+                through.Add(w);
+                skinVertex?.Add(best);
+            }
         }
         return through;
     }
@@ -667,7 +707,7 @@ public partial class ArmourGalleryTests
             float k = Mathf.Max(Mathf.Abs(s.x), Mathf.Abs(s.z));
             float half = Mathf.Max(0f, (cap.height * 0.5f - cap.radius) * Mathf.Abs(s.y));
             var centre = t.TransformPoint(cap.center);
-            float leg = cap.radius - HeavyArmour.SkirtLegMargin; // the real limb (skin or the plate over it, measured): the collider less its margin
+            float leg = cap.GetComponentInParent<HeavyArmour>().LimbRadius(cap); // the real limb (skin or the plate over it, measured): the collider less its margin
             segs[c] = (centre - t.up * half, centre + t.up * half, cap.radius * k, leg * k, cap.name);
         }
         return segs;
@@ -678,6 +718,40 @@ public partial class ArmourGalleryTests
         var d = p1 - p0;
         u = Mathf.Clamp01(Vector3.Dot(p - p0, d) / Mathf.Max(1e-8f, d.sqrMagnitude));
         return Vector3.Distance(p, p0 + d * u);
+    }
+
+    // Which bone weighs most on the skin vertices the cloth went behind.
+    static string SkinBones(SkinnedMeshRenderer skin, List<int> verts)
+    {
+        var weights = skin.sharedMesh.boneWeights;
+        var count = new Dictionary<string, int>();
+        foreach (int v in verts)
+        {
+            string bone = skin.bones[weights[v].boneIndex0].name;
+            count[bone] = count.TryGetValue(bone, out int n) ? n + 1 : 1;
+        }
+        var parts = new List<string>();
+        foreach (var kv in count) parts.Add($"{kv.Key} {kv.Value}");
+        return "[" + string.Join(", ", parts) + "]";
+    }
+
+    // Cloth particles behind the skin in one frame: how far each may move (maxDistance) and where (as TornWhere).
+    static string SkinWhere(Vector3[] world, List<int> ids, ClothSkinningCoefficient[] coeffs, Transform hips, string label)
+    {
+        var bands = new SortedDictionary<string, int>();
+        var reach = new List<float>();
+        foreach (int i in ids)
+        {
+            reach.Add(coeffs[i].maxDistance);
+            var local = hips.InverseTransformPoint(world[i]);
+            int y = Mathf.FloorToInt(local.y / 0.1f) * 10;
+            string key = $"{y,4}..{y + 10} {(local.z >= 0f ? "z+" : "z-")}{(local.x >= 0f ? "x+" : "x-")}";
+            bands[key] = bands.TryGetValue(key, out int n) ? n + 1 : 1;
+        }
+        reach.Sort();
+        var parts = new List<string>();
+        foreach (var kv in bands) parts.Add($"{kv.Key}: {kv.Value}");
+        return $"{label}: {ids.Count}, maxDistance median {(reach.Count > 0 ? reach[reach.Count / 2] * 1000f : 0f):0} mm; by Hips-local cm [{string.Join(", ", parts)}]";
     }
 
     // Torn edges of one frame: how free their ends are, and where (cm below/above Hips; front or back, left or right of it).
@@ -725,7 +799,7 @@ public partial class ArmourGalleryTests
             float worst = 0f;
             for (int c = 0; c < capsules.Length; c++)
             {
-                float leg = capsules[c].radius - HeavyArmour.SkirtLegMargin;
+                float leg = capsules[c].GetComponentInParent<HeavyArmour>().LimbRadius(capsules[c]);
                 float depth = leg - SkirtInnerShrink - SegmentDistance(now.world[i], now.caps[c].p0, now.caps[c].p1, out _);
                 if (depth > worst) { worst = depth; which = c; }
             }
@@ -754,7 +828,7 @@ public partial class ArmourGalleryTests
     }
 
     // B vertices of one frame: pinned or not, which capsule, how deep, how far each may move.
-    static string Breakdown(Vector3[] world, ClothSkinningCoefficient[] coeffs, CapsuleCollider[] capsules, string label)
+    static string Breakdown(Vector3[] world, ClothSkinningCoefficient[] coeffs, CapsuleCollider[] capsules, string label, ClothTopology topo = null)
     {
         var segs = LegSegments(capsules);
         var byCapsule = new Dictionary<string, int>();
@@ -767,7 +841,7 @@ public partial class ArmourGalleryTests
             foreach (var (p0, p1, _, leg, name) in segs)
             {
                 float depth = leg - SkirtInnerShrink - SegmentDistance(world[i], p0, p1, out float u);
-                if (depth > inB) { inB = depth; which = $"{name} u={(u < 0.01f ? "top" : u > 0.99f ? "bottom" : "mid")}"; }
+                if (depth > inB) { inB = depth; which = $"{name} u={(u < 0.01f ? "top" : u > 0.99f ? "bottom" : "mid")}" + (topo != null ? $" piece of {topo.IslandSize[i]}" : ""); }
             }
             if (inB <= 0f) continue;
             b++;

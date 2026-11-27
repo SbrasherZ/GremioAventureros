@@ -25,6 +25,9 @@ public partial class ArmourGalleryTests
         ("hombre_afuera", false, 50, false, false),
         ("hombre_dentro", false, 50, true, false),
         ("aventurera_nueva", true, 50, false, true),
+        ("tunica_mujer_busto0", true, 0, false, false),
+        ("tunica_mujer_busto100", true, 100, false, false),
+        ("tunica_hombre", false, 50, false, false),
     };
 
     [UnityTest, Timeout(600000)]
@@ -47,13 +50,15 @@ public partial class ArmourGalleryTests
                 rootGo.transform.SetPositionAndRotation(Stage + new Vector3(0f, KnightRootHeight, 0f), Quaternion.Euler(0f, WalkInitialYaw, 0f));
                 cleanup.Add(rootGo);
                 AdventurerFigure figure;
+                bool robeCase = label.StartsWith("tunica");
                 if (adventurer)
                     figure = AdventurerFigure.Create(rootGo.transform, new Adventurer("Alumna nueva", Rank.F) { Class = AdventurerClass.Sorcerer, Gender = Gender.Female });
                 else
                 {
                     var look = new CharacterLook { Name = "Uniforme " + label, Female = female, Values = new Dictionary<string, int> { { "chest", chest }, { "height", 50 } } };
                     figure = AdventurerFigure.CreatePlayer(rootGo.transform, Attire.Warrior, look, UniformSkin, UniformHair, UniformEyes,
-                        AdventurerFigure.SchoolUniform(female, tucked));
+                        robeCase ? (female ? new[] { HeavyArmour.RobePiece, "uniforme_zapatos" } : new[] { HeavyArmour.RobePiece, "uniforme_pantalon", "uniforme_zapatos" })
+                        : AdventurerFigure.SchoolUniform(female, tucked));
                 }
                 var body = rootGo.GetComponentInChildren<HumanBody>();
                 var worn = rootGo.GetComponentInChildren<HeavyArmour>();
@@ -64,10 +69,14 @@ public partial class ArmourGalleryTests
                 var names = new List<string>();
                 foreach (var r in worn.Renderers) names.Add(r.name);
                 string sx = female ? "_f" : "_m";
-                if (worn.Renderers.Count != 3) problems.Add($"{label}: {worn.Renderers.Count} pieces ({string.Join(", ", names)}), expected 3.");
-                if (!adventurer && !names.Contains("uniforme_arriba" + (tucked ? "_dentro" : "") + sx)) problems.Add($"{label}: top missing ({string.Join(", ", names)}).");
+                // the tunic hides the civil top and, on a woman, the skirt; it is two renderers: what hangs (Cloth) and its fitted part
+                int pieces = robeCase ? (female ? 3 : 4) : 3;
+                if (worn.Renderers.Count != pieces) problems.Add($"{label}: {worn.Renderers.Count} pieces ({string.Join(", ", names)}), expected {pieces}.");
+                string topName = robeCase ? HeavyArmour.RobePiece + sx : "uniforme_arriba" + (tucked ? "_dentro" : "") + sx;
+                if (!adventurer && !names.Contains(topName)) problems.Add($"{label}: {topName} missing ({string.Join(", ", names)}).");
                 int clothCount = rootGo.GetComponentsInChildren<Cloth>(true).Length;
-                if (clothCount != (female ? 1 : 0)) problems.Add($"{label}: {clothCount} Cloth, expected {(female ? 1 : 0)}.");
+                int wantCloth = female || robeCase ? 1 : 0;
+                if (clothCount != wantCloth) problems.Add($"{label}: {clothCount} Cloth, expected {wantCloth}.");
                 if (female && chest == 100)
                 {
                     // The top's nipple key follows the body's, at the uniform's share of the full key.
@@ -146,11 +155,16 @@ public partial class ArmourGalleryTests
                 yield return null;
             }
 
-            var sheet = Grid(shots, 3, UniformCases.Length);
-            string path = Path.Combine(Folder, "unity_uniforme.png");
-            File.WriteAllBytes(path, sheet.EncodeToPNG());
-            File.Copy(path, Path.Combine(GalleryFolder, "unity_uniforme.png"), true);
-            Object.Destroy(sheet);
+            // Two sheets (uniform, tunic): one tall texture of every row was tens of MB on the GPU, where Unity has been crashing.
+            int robeRows = System.Array.FindAll(UniformCases, c => c.label.StartsWith("tunica")).Length, uniformRows = UniformCases.Length - robeRows;
+            foreach (var (file, from, rows) in new[] { ("unity_uniforme.png", 0, uniformRows), ("unity_tunica.png", uniformRows, robeRows) })
+            {
+                var sheet = Grid(shots[(from * 3)..((from + rows) * 3)], 3, rows);
+                string path = Path.Combine(Folder, file);
+                File.WriteAllBytes(path, sheet.EncodeToPNG());
+                File.Copy(path, Path.Combine(GalleryFolder, file), true);
+                Object.Destroy(sheet);
+            }
             Assert.IsEmpty(problems, string.Join("\n", problems));
         }
         finally

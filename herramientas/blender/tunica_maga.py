@@ -130,7 +130,7 @@ F_BASE = (0.13, 0.72, None, "campana", False, True, True, False, False, False, "
 # Male (author 2026-11-25, refs Rudeus of Mushoku Tensei, Heiter of Frieren: straight, broad shoulders, no skin): to
 # mid-shin, little flare, closed with slits or open at the front from the waist (trousers show, not legs), narrower
 # bells, trim down the front, a leather belt with pouches or a cord, a brooch. Heights are humano_m's.
-MALE = dict(back_weld=0.05, hem_z=0.30, flare=0.07, gores=6, gore_amp=0.015, nipple=0.0, colour=(0.28, 0.24, 0.20))
+MALE = dict(cenido=0.0, back_weld=0.05, hem_z=0.30, flare=0.07, gores=6, gore_amp=0.015, nipple=0.0, colour=(0.28, 0.24, 0.20))
 MALE_SLEEVE = dict(r_out=0.085, shape=1.4, length=0.31)
 MALE_ROBES = [(0.28, 0.24, 0.20), (0.16, 0.17, 0.20), (0.24, 0.27, 0.30), (0.20, 0.25, 0.20), (0.30, 0.18, 0.17),
               (0.34, 0.33, 0.31)]

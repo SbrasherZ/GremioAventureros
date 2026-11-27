@@ -13,7 +13,7 @@ sealed class ArmourImport : AssetPostprocessor
     const string TexturasRoot = "Assets/Resources/Armaduras/texturas/";
     const string LitShaderName = "Universal Render Pipeline/Lit";
 
-    const uint ImporterVersion = 9; // bump when the settings below change so armour assets reimport
+    const uint ImporterVersion = 10; // bump when the settings below change so armour assets reimport
     const float FullMetallic = 1f; // multiplier over _MetallicGlossMap RGB (metallic channel)
     const float FullSmoothness = 1f; // multiplier over _MetallicGlossMap A (smoothness channel)
     const float MetallicAlphaChannel = 0f; // URP Lit smoothness source: 0 = Metallic Alpha, 1 = Albedo Alpha
@@ -55,6 +55,12 @@ sealed class ArmourImport : AssetPostprocessor
         new MaterialSpec("decor_raso",       3f, 0.8f, twoSided: true),
         new MaterialSpec("decor_borde_terciopelo", 3f, 1.2f, twoSided: true),
         new MaterialSpec("decor_terciopelo",       3f, 1.2f, twoSided: true),
+        // mage tunic (tunica_maga.py): herringbone wool with its colour baked into the base maps, trims and cord
+        new MaterialSpec("decor_tunica_lana_ribete", 3f, 0.8f, twoSided: true),
+        new MaterialSpec("decor_tunica_lana_cordon", 3f, 0.8f, twoSided: true),
+        new MaterialSpec("decor_tunica_lana_estola", 3f, 0.8f, twoSided: true),
+        new MaterialSpec("decor_tunica_lana_faja",   3f, 0.8f, twoSided: true),
+        new MaterialSpec("decor_tunica_lana",        2f, 2.4f, twoSided: true),
         // wool twill (FABRICS["sarga"]): roughness-only denim scan, the tint comes from the skirt's colour
         new MaterialSpec("decor_borde_sarga", 2.5f, 1.4f, twoSided: true),
         new MaterialSpec("decor_sarga",       2.5f, 1.4f, twoSided: true),

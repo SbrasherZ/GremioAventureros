@@ -23,6 +23,9 @@ public sealed class HeavyArmour : MonoBehaviour
     const float BendingStiffness = 0.5f; // moderate fold resistance for heavy woven linen panels
     const float ClothDamping = 0.25f; // settles swinging tails and skirt panels quickly after a step
     const float ClothFriction = 0.5f; // collider surface friction against the thighs and faulds
+    const float RobeMaxDistance = 0.4f; // the mage robe's free hem swing (m): its slit panels hang from the hips and the legs push them (front leg the front panel, back leg the back one); with the skirts' 0.15 the panels followed each thigh's half and read as sewn. The author chose 0.4 over 0.25 (2026-11-26) knowing a sprinting knee lifts the skirt to mid-thigh; 0.25 hangs to the knee but lets 2-12 particles into the legs
+    const float RobeSolverFrequency = 960f; // Hz: hem particles riding a stepping leg sank 12-37 mm in at 480; the robe's Cloth is ~5,000 particles (fitted part off it), so this costs about half the 480 Hz of the whole robe
+    const float RobeReachPower = 1.5f; // the robe swing is RobeMaxDistance x libre^this: the top keeps the skirts' ~1.5 cm (with libre x 0.4 it sagged 4 cm and opened a gap under the bodice at a run), the knee gets 11-22 cm
     const float WorldVelocityScale = 0.25f; // fraction of character translation velocity imparted to the hanging cloth
     const float WorldAccelerationScale = 0.4f; // fraction of character acceleration imparted to the hanging cloth
     const float WindAccelX = 0.15f; // steady world-space breeze X component (m/s^2)
@@ -39,6 +42,10 @@ public sealed class HeavyArmour : MonoBehaviour
     const float FaldarBottomOffsetY = -0.10f; // vertical offset below Hips for FaldarBottom sphere collider (m)
 
     // Women's cloth skirts (book 18, measured in Blender on humano_f with its walk simulation).
+    static readonly string[] RobeBeltMaterials = { "cordon", "cuero", "faja" }; // tunica_maga.py belts: woman's cord, man's leather, the sash
+    const float RobeBeltFreeGap = 0.005f; // m under the belt where the robe's skirt moves (author: «a 5 mm del cinturón que la tela se mueva»)
+    const float RobeBeltLibre = 0.18f; // libre there at least: 0.4 x 0.18^1.5 = 3 cm of swing just under the belt, the Blender ramp below
+    const float RobeLegMargin = 0.025f; // the mage robe's (loose): hem particles riding a stepping leg sank 12-37 mm into the limb with 0.01 at 960 Hz (10-22 with this; 0.035 left 1-2 and pushed 37-42 pinned particles off their place)
     public const float SkirtLegMargin = 0.01f; // extra capsule radius: with none, 1-2 long-skirt vertices slipped >1 cm into a leg in 2 frames at a run or dash
     const float SkirtMaxDistance = 0.15f; // free (libre = 1) hem vertices swing at most this far from their skinned place (m)
     const float SkirtSolverFrequency = 480f; // Hz: a running or dashing shin sweeps 275-420 mm per 60 fps frame; at 240 Hz that is about its 72 mm radius per solver step and a hem particle on its leading side ended inside it
@@ -77,8 +84,13 @@ public sealed class HeavyArmour : MonoBehaviour
     static readonly string[] RigidBustPieces = { BustBar.ClosedPlate };
     // The half cup holds the bust from below: no up-and-down bounce, only a small quick wobble (BodyJiggle held zone).
     static readonly string[] HeldBustPieces = { BustBar.HalfCup };
-    static readonly string[] MaleClothPieces = { "faja", "faldon" };
-    static readonly string[] FemaleClothPieces = { "falda_tela", "falda_larga", UniformSkirtPiece };
+    static readonly string[] MaleClothPieces = { "faja", "faldon", RobePiece };
+    static readonly string[] FemaleClothPieces = { "falda_tela", "falda_larga", UniformSkirtPiece, RobePiece };
+
+    // The Common mage tunic (tunica_maga.py, seed 0 of each sex for now): Cloth light armour over the civil clothes, its skirt
+    // and bell sleeves on the skirts' recipe (book 19) for both sexes; colour baked into its maps (no palette tint yet).
+    public const string RobePiece = "tunica_maga";
+    const float RobeNipple = 0.3f; // tunica_maga.py BASE["nipple"]: a secret stat, as the uniform top's
 
     // Civil 3D garments (the school uniform, GarmentStyles.Piece) worn with or instead of the kit; never tinted from the
     // palette. The skirt is the uniform's own navy twill with a light trim (uniforme_falda_f.py: at.PALETTE "azul marino").
@@ -163,6 +175,12 @@ public sealed class HeavyArmour : MonoBehaviour
 
     HumanBody body;
     readonly List<SkinnedMeshRenderer> renderers = new List<SkinnedMeshRenderer>();
+    readonly HashSet<SkinnedMeshRenderer> softRenderers = new HashSet<SkinnedMeshRenderer>(); // civil cloth pieces (not plates)
+    readonly Dictionary<CapsuleCollider, float> limbRadii = new Dictionary<CapsuleCollider, float>(); // measured capsule -> the limb under it (no margin)
+
+    // The real limb a measured cloth capsule stands for (skin, or the plate over it), without the capsule's margin.
+    public float LimbRadius(CapsuleCollider capsule) => limbRadii.TryGetValue(capsule, out float r) ? r : capsule.radius - SkirtLegMargin;
+    readonly HashSet<SkinnedMeshRenderer> fittedParts = new HashSet<SkinnedMeshRenderer>(); // the robe's part off the Cloth: not a plate either
     readonly List<Cloth> cloths = new List<Cloth>();
     readonly List<Material> ownedMaterials = new List<Material>(); // tinted copies, freed with the armour
     Mesh tuckedHair; // the body's hair mesh squashed under the helmet, freed with the armour
@@ -206,6 +224,9 @@ public sealed class HeavyArmour : MonoBehaviour
     {
         body = targetBody;
         renderers.Clear();
+        softRenderers.Clear();
+        fittedParts.Clear();
+        limbRadii.Clear();
         cloths.Clear();
         Heel = null;
 
@@ -230,6 +251,7 @@ public sealed class HeavyArmour : MonoBehaviour
         SkinnedMeshRenderer helmet = null;
         string civilTopName = GarmentStyles.Piece(GearSlot.Chest, GarmentStyles.UniformTop, female);
         float topHem = float.PositiveInfinity; // the uniform top's lowest point, body space at bind (pieces come top first)
+        bool robeWorn = false;
         var plates = new List<(SkinnedMeshRenderer smr, bool settle)>();
         bool rigidBust = false, heldBust = false;
 
@@ -276,6 +298,7 @@ public sealed class HeavyArmour : MonoBehaviour
                 if (piece == UniformSkirtPiece) ApplyClothTint(smr, UniformNavy, UniformTrim);
                 else if (!civilPiece) ApplyClothTint(smr, mainTint, trimTint, female && isClothPiece && paletteIndex == BoneWhite);
                 renderers.Add(smr);
+                if (civilPiece) softRenderers.Add(smr);
                 if (piece == HelmetPiece) helmet = smr;
                 if (piece.StartsWith(civilTopName, StringComparison.Ordinal)) topHem = Mathf.Min(topHem, LowestBind(smr));
                 if (Array.IndexOf(HairPlatePieces, piece) >= 0) plates.Add((smr, Array.IndexOf(HairSettlePieces, piece) >= 0));
@@ -283,7 +306,16 @@ public sealed class HeavyArmour : MonoBehaviour
                 if (isClothPiece)
                 {
                     bool uniformSkirt = piece == UniformSkirtPiece;
-                    var cloth = SetupCloth(smr, capsules, spheres, female, uniformSkirt ? topHem + UniformSkirtPinOverHem : float.PositiveInfinity);
+                    if (piece == RobePiece)
+                    {
+                        var fitted = SplitFitted(smr);
+                        renderers.Add(fitted);
+                        fittedParts.Add(fitted);
+                    }
+                    bool robe = piece == RobePiece;
+                    var cloth = SetupCloth(smr, capsules, spheres, female || robe, uniformSkirt ? topHem + UniformSkirtPinOverHem : float.PositiveInfinity,
+                        robe ? RobeMaxDistance : SkirtMaxDistance, robe ? RobeReachPower : 1f, robe ? RobeSolverFrequency : SkirtSolverFrequency);
+                    if (piece == RobePiece) robeWorn = true;
                     if (cloth != null) cloths.Add(cloth);
                 }
             }
@@ -297,10 +329,11 @@ public sealed class HeavyArmour : MonoBehaviour
             body.Jiggle.SetZoneHeld(JiggleZone.Bust, heldBust);
         }
 
-        if (female && cloths.Count > 0)
+        if ((female || robeWorn) && cloths.Count > 0)
         {
             var baked = BakeWorn();
-            var all = Concat(BuildSkirtLegColliders(baked), BuildSkirtArmColliders(baked));
+            float margin = robeWorn ? RobeLegMargin : SkirtLegMargin;
+            var all = Concat(BuildSkirtLegColliders(baked, margin), BuildSkirtArmColliders(baked, margin));
             foreach (var cloth in cloths) cloth.capsuleColliders = all;
         }
         if (helmet != null) TuckHair(helmet);
@@ -317,8 +350,8 @@ public sealed class HeavyArmour : MonoBehaviour
             : StockingLook.None);
         // The uniform top marks the nipple with its own share (a secret stat): set on the body before the pieces copy its keys.
         string top = GarmentStyles.Piece(GearSlot.Chest, GarmentStyles.UniformTop, female);
-        civilTop = Array.Exists(civil, p => p.StartsWith(top, StringComparison.Ordinal));
-        if (civilTop) body.SetNippleShow(GarmentStyles.Nipple(GearSlot.Chest, GarmentStyles.UniformTop));
+        civilTop = Array.Exists(civil, p => p.StartsWith(top, StringComparison.Ordinal)) || robeWorn;
+        if (civilTop) body.SetNippleShow(robeWorn ? RobeNipple : GarmentStyles.Nipple(GearSlot.Chest, GarmentStyles.UniformTop));
         SyncShapes();
         SetupSitKeys();
         ResetCloth();
@@ -648,7 +681,7 @@ public sealed class HeavyArmour : MonoBehaviour
 
     // pinAbove: mesh vertices higher than this (body space, bind) stay on the body (libre 0).
     Cloth SetupCloth(SkinnedMeshRenderer smr, CapsuleCollider[] capsules, ClothSphereColliderPair[] spheres, bool skirt,
-        float pinAbove = float.PositiveInfinity)
+        float pinAbove = float.PositiveInfinity, float reach = SkirtMaxDistance, float reachPower = 1f, float solverFrequency = SkirtSolverFrequency)
     {
         var mesh = smr.sharedMesh;
         if (mesh == null) return null;
@@ -675,7 +708,7 @@ public sealed class HeavyArmour : MonoBehaviour
             if (!libreByPos.TryGetValue(QuantizePosition(pos), out float libre))
                 libre = FindNearestLibre(pos, meshVerts, meshColors);
 
-            coeffs[i].maxDistance = libre * (skirt ? SkirtMaxDistance : ClothMaxDistance);
+            coeffs[i].maxDistance = skirt ? Mathf.Pow(libre, reachPower) * reach : libre * ClothMaxDistance;
             if (skirt) coeffs[i].collisionSphereDistance = SkirtBackstop;
         }
         cloth.coefficients = coeffs;
@@ -689,7 +722,7 @@ public sealed class HeavyArmour : MonoBehaviour
         if (skirt)
         {
             cloth.useContinuousCollision = 1f; // a float in Unity's API: 1 turns it on
-            cloth.clothSolverFrequency = SkirtSolverFrequency;
+            cloth.clothSolverFrequency = solverFrequency;
         }
         cloth.externalAcceleration = WindAcceleration;
         cloth.randomAcceleration = WindGust;
@@ -697,6 +730,152 @@ public sealed class HeavyArmour : MonoBehaviour
         cloth.sphereColliders = spheres;
         return cloth;
     }
+
+    // The robe's fitted part (libre 0: bodice, collar, upper sleeves, the cord's knot; ~3/4 of its vertices) goes on a plain
+    // skinned mesh and only what hangs on the Cloth (with the pinned row it hangs from): the leg and hand capsules pushed
+    // pinned bodice particles off their place (holes at the belly, the man's robe opened at the waist) and the solver
+    // stepped 21,000 particles. One split per source mesh, shared by every robe worn.
+    static readonly Dictionary<Mesh, (Mesh hanging, Mesh fitted)> SplitMeshes = new Dictionary<Mesh, (Mesh, Mesh)>();
+
+    SkinnedMeshRenderer SplitFitted(SkinnedMeshRenderer smr)
+    {
+        var src = smr.sharedMesh;
+        // statics outlive play sessions (no domain reload) but the meshes made at run time do not
+        if (!SplitMeshes.TryGetValue(src, out var parts) || parts.hanging == null || parts.fitted == null)
+        {
+            var verts = src.vertices;
+            var colors = src.colors;
+            var libre = new float[verts.Length];
+            var y = new float[verts.Length]; // body space at bind
+            for (int i = 0; i < verts.Length; i++)
+            {
+                libre[i] = i < colors.Length ? colors[i].r : 0f;
+                y[i] = body.transform.InverseTransformPoint(smr.transform.TransformPoint(verts[i])).y;
+            }
+            // The belt parts what stays from what hangs (author, 2026-11-26): fixed from the belt's middle up, moving from
+            // RobeBeltFreeGap under it, a smooth step between hidden by the belt. Pinned cloth in the Cloth was shoved off the
+            // body by the hand and thigh capsules (holes at the belly and lower back), and the man's free waist rose over his belt.
+            var belt = new bool[verts.Length];
+            float beltLo = float.PositiveInfinity, beltHi = float.NegativeInfinity;
+            var mats = smr.sharedMaterials;
+            for (int sub = 0; sub < src.subMeshCount && sub < mats.Length; sub++)
+            {
+                if (mats[sub] == null || !Array.Exists(RobeBeltMaterials, m => mats[sub].name.Contains(m))) continue;
+                foreach (int v in src.GetTriangles(sub))
+                {
+                    belt[v] = true;
+                    if (libre[v] > 0f) continue; // a cord's hanging tassels
+                    beltLo = Mathf.Min(beltLo, y[v]);
+                    beltHi = Mathf.Max(beltHi, y[v]);
+                }
+            }
+            if (beltLo < beltHi)
+            {
+                float pinAbove = 0.5f * (beltLo + beltHi), freeBelow = beltLo - RobeBeltFreeGap;
+                var weights = src.boneWeights;
+                for (int i = 0; i < verts.Length; i++)
+                {
+                    if (belt[i] || IsArmBone(smr.bones[weights[i].boneIndex0])) continue; // the sleeves keep swinging
+                    libre[i] = y[i] > pinAbove ? 0f
+                        : Mathf.Max(libre[i], RobeBeltLibre * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(pinAbove, freeBelow, y[i])));
+                }
+            }
+            var libreByPos = new Dictionary<Vector3Int, float>(verts.Length); // welded as Cloth welds (SetupCloth)
+            for (int i = 0; i < verts.Length; i++)
+            {
+                var key = QuantizePosition(verts[i]);
+                if (!libreByPos.TryGetValue(key, out float prev) || libre[i] > prev) libreByPos[key] = libre[i];
+            }
+            bool Free(int v) => libreByPos[QuantizePosition(verts[v])] > 0f;
+            var hanging = new List<int>[src.subMeshCount];
+            var fitted = new List<int>[src.subMeshCount];
+            for (int sub = 0; sub < src.subMeshCount; sub++)
+            {
+                hanging[sub] = new List<int>();
+                fitted[sub] = new List<int>();
+                var tris = src.GetTriangles(sub);
+                for (int k = 0; k < tris.Length; k += 3)
+                {
+                    var to = Free(tris[k]) || Free(tris[k + 1]) || Free(tris[k + 2]) ? hanging[sub] : fitted[sub];
+                    to.Add(tris[k]); to.Add(tris[k + 1]); to.Add(tris[k + 2]);
+                }
+            }
+            var hangingColors = (Color[])colors.Clone(); // the Cloth reads libre from the vertex colour (SetupCloth)
+            for (int i = 0; i < hangingColors.Length; i++) hangingColors[i].r = libre[i];
+            parts = (SubMesh(src, hanging, "_tela", hangingColors), SubMesh(src, fitted, "_fijo"));
+            SplitMeshes[src] = parts;
+        }
+        smr.sharedMesh = parts.hanging;
+
+        var go = new GameObject(smr.name + "_fijo") { layer = smr.gameObject.layer };
+        var t = go.transform;
+        t.SetParent(smr.transform.parent, false);
+        t.localPosition = smr.transform.localPosition;
+        t.localRotation = smr.transform.localRotation;
+        t.localScale = smr.transform.localScale;
+        var part = go.AddComponent<SkinnedMeshRenderer>();
+        part.bones = smr.bones;
+        part.rootBone = smr.rootBone;
+        part.sharedMesh = parts.fitted;
+        part.sharedMaterials = smr.sharedMaterials;
+        part.shadowCastingMode = smr.shadowCastingMode;
+        part.receiveShadows = smr.receiveShadows;
+        part.updateWhenOffscreen = true;
+        return part;
+    }
+
+    // The triangles given (per submesh) of src as a mesh of their own: every vertex channel, weights and blend shape kept.
+    static Mesh SubMesh(Mesh src, List<int>[] tris, string suffix, Color[] colors = null)
+    {
+        var index = new Dictionary<int, int>();
+        var order = new List<int>();
+        foreach (var list in tris)
+            foreach (int v in list)
+                if (!index.ContainsKey(v)) { index[v] = order.Count; order.Add(v); }
+        T[] Pick<T>(T[] all)
+        {
+            var picked = new T[order.Count];
+            for (int i = 0; i < picked.Length; i++) picked[i] = all[order[i]];
+            return picked;
+        }
+
+        var mesh = new Mesh
+        {
+            name = src.name + suffix,
+            indexFormat = order.Count > ushort.MaxValue ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16,
+        };
+        mesh.vertices = Pick(src.vertices);
+        if (src.normals.Length > 0) mesh.normals = Pick(src.normals);
+        if (src.tangents.Length > 0) mesh.tangents = Pick(src.tangents);
+        colors ??= src.colors;
+        if (colors.Length > 0) mesh.colors = Pick(colors);
+        var uvs = new List<Vector4>();
+        for (int ch = 0; ch < 8; ch++)
+        {
+            src.GetUVs(ch, uvs);
+            if (uvs.Count > 0) mesh.SetUVs(ch, Pick(uvs.ToArray()));
+        }
+        mesh.boneWeights = Pick(src.boneWeights);
+        mesh.bindposes = src.bindposes;
+        mesh.subMeshCount = tris.Length;
+        for (int sub = 0; sub < tris.Length; sub++)
+            mesh.SetTriangles(tris[sub].ConvertAll(v => index[v]), sub);
+        var dv = new Vector3[src.vertexCount];
+        var dn = new Vector3[src.vertexCount];
+        var dt = new Vector3[src.vertexCount];
+        for (int shape = 0; shape < src.blendShapeCount; shape++)
+            for (int frame = 0; frame < src.GetBlendShapeFrameCount(shape); frame++)
+            {
+                src.GetBlendShapeFrameVertices(shape, frame, dv, dn, dt);
+                mesh.AddBlendShapeFrame(src.GetBlendShapeName(shape), src.GetBlendShapeFrameWeight(shape, frame), Pick(dv), Pick(dn), Pick(dt));
+            }
+        mesh.RecalculateBounds();
+        return mesh;
+    }
+
+    static bool IsArmBone(Transform bone) =>
+        bone != null && (bone.name.Contains("Shoulder") || bone.name.Contains("Arm") || bone.name.Contains("Hand")
+            || bone.name.Contains("Thumb") || bone.name.Contains("Index") || bone.name.Contains("Middle") || bone.name.Contains("Ring") || bone.name.Contains("Little"));
 
     static Vector3Int QuantizePosition(Vector3 p) =>
         new Vector3Int(
@@ -733,13 +912,13 @@ public sealed class HeavyArmour : MonoBehaviour
     // Thigh and shin per leg (a long skirt reaches the shins), measured as the arms' on the skin and the plates worn over it:
     // the cuisse and knee cop on the thigh, the greave and lower knee lames on the shin (the author, 2026-11-23: the cloth
     // collides with the skin, the armour and the civilian clothes).
-    CapsuleCollider[] BuildSkirtLegColliders(List<(Vector3[] world, BoneWeight[] weights, Transform[] bones)> baked)
+    CapsuleCollider[] BuildSkirtLegColliders(List<(Vector3[] world, BoneWeight[] weights, Transform[] bones, float quantile)> baked, float margin)
     {
         var list = new List<CapsuleCollider>(4);
         foreach (var side in Sides)
         {
-            AddMeasuredCapsule(list, baked, side + "UpperLeg", side + "LowerLeg", side + "ThighCollider", b => b == side + "UpperLeg");
-            AddMeasuredCapsule(list, baked, side + "LowerLeg", side + "Foot", side + "ShinCollider", b => b == side + "LowerLeg");
+            AddMeasuredCapsule(list, baked, side + "UpperLeg", side + "LowerLeg", side + "ThighCollider", margin, b => b == side + "UpperLeg");
+            AddMeasuredCapsule(list, baked, side + "LowerLeg", side + "Foot", side + "ShinCollider", margin, b => b == side + "LowerLeg");
         }
         return list.ToArray();
     }
@@ -747,25 +926,25 @@ public sealed class HeavyArmour : MonoBehaviour
     // Forearm (LowerArm to Hand) and hand (Hand to the middle finger's second joint) per side, so the hands at the sides and
     // swinging never go through the skirts (book 19). Radius as the legs': what the cloth touches, measured on this body in its
     // pose now: the median distance of the skin (or of a plate over it, the bracer) from the bone segment, + SkirtLegMargin.
-    CapsuleCollider[] BuildSkirtArmColliders(List<(Vector3[] world, BoneWeight[] weights, Transform[] bones)> baked)
+    CapsuleCollider[] BuildSkirtArmColliders(List<(Vector3[] world, BoneWeight[] weights, Transform[] bones, float quantile)> baked, float margin)
     {
         var list = new List<CapsuleCollider>(4);
         foreach (var side in Sides)
         {
-            AddMeasuredCapsule(list, baked, side + "LowerArm", side + "Hand", side + "ForearmCollider", b => b == side + "LowerArm");
-            AddMeasuredCapsule(list, baked, side + "Hand", side + "MiddleIntermediate", side + "HandCollider",
+            AddMeasuredCapsule(list, baked, side + "LowerArm", side + "Hand", side + "ForearmCollider", margin, b => b == side + "LowerArm");
+            AddMeasuredCapsule(list, baked, side + "Hand", side + "MiddleIntermediate", side + "HandCollider", margin,
                 b => b == side + "Hand" || (b.StartsWith(side) && (b.Contains("Thumb") || b.Contains("Index") || b.Contains("Middle") || b.Contains("Ring") || b.Contains("Little"))));
         }
         return list.ToArray();
     }
 
     // The skin (first) and every piece that is not cloth, baked in the pose now, in world space, with their weights and bones.
-    List<(Vector3[] world, BoneWeight[] weights, Transform[] bones)> BakeWorn()
+    List<(Vector3[] world, BoneWeight[] weights, Transform[] bones, float quantile)> BakeWorn()
     {
-        var baked = new List<(Vector3[] world, BoneWeight[] weights, Transform[] bones)>();
+        var baked = new List<(Vector3[] world, BoneWeight[] weights, Transform[] bones, float quantile)>();
         var mesh = new Mesh();
         var skins = new List<SkinnedMeshRenderer> { body.SkinRenderer };
-        foreach (var r in renderers) if (r != null && r.GetComponent<Cloth>() == null) skins.Add(r);
+        foreach (var r in renderers) if (r != null && r.GetComponent<Cloth>() == null && !fittedParts.Contains(r)) skins.Add(r);
         foreach (var smr in skins)
         {
             if (smr == null || smr.sharedMesh == null) continue;
@@ -773,14 +952,18 @@ public sealed class HeavyArmour : MonoBehaviour
             var v = mesh.vertices;
             var tr = smr.transform;
             for (int i = 0; i < v.Length; i++) v[i] = tr.position + tr.rotation * v[i];
-            baked.Add((v, smr.sharedMesh.boneWeights, smr.bones));
+            // The skin and civil cloth (trousers) by their median: a trouser leg flares at its hem and with the plates'
+            // quantile the mage robe's shin capsule came out 100 mm, wider than the robe over it (it bunched at the hips).
+            // Tried the plates' quantile for the skin again (2026-11-26): kit skirts no better, the man's hands worse.
+            float q = smr == body.SkinRenderer || softRenderers.Contains(smr) ? 0.5f : PlateRadiusQuantile;
+            baked.Add((v, smr.sharedMesh.boneWeights, smr.bones, q));
         }
         DestroyNow(mesh);
         return baked;
     }
 
-    void AddMeasuredCapsule(List<CapsuleCollider> list, List<(Vector3[] world, BoneWeight[] weights, Transform[] bones)> baked,
-        string fromBone, string toBone, string colliderName, Func<string, bool> onPart)
+    void AddMeasuredCapsule(List<CapsuleCollider> list, List<(Vector3[] world, BoneWeight[] weights, Transform[] bones, float quantile)> baked,
+        string fromBone, string toBone, string colliderName, float margin, Func<string, bool> onPart)
     {
         var from = body.Bone(fromBone);
         var to = body.Bone(toBone);
@@ -789,7 +972,7 @@ public sealed class HeavyArmour : MonoBehaviour
         float radius = 0f;
         for (int m = 0; m < baked.Count; m++)
         {
-            var (world, weights, bones) = baked[m];
+            var (world, weights, bones, quantile) = baked[m];
             var dist = new List<float>();
             for (int i = 0; i < world.Length && i < weights.Length; i++)
             {
@@ -800,20 +983,21 @@ public sealed class HeavyArmour : MonoBehaviour
             }
             if (dist.Count == 0 || (m > 0 && dist.Count < ArmPlateMinVertices)) continue; // m 0 is the skin
             dist.Sort();
-            radius = Mathf.Max(radius, dist[m == 0 ? dist.Count / 2 : (int)(dist.Count * PlateRadiusQuantile)]);
+            radius = Mathf.Max(radius, dist[(int)(dist.Count * quantile)]);
         }
         if (radius <= 0f) return;
-        AddLegCapsule(list, fromBone, toBone, colliderName, radius + SkirtLegMargin);
+        var capsule = AddLegCapsule(list, fromBone, toBone, colliderName, radius + margin);
+        if (capsule != null) limbRadii[capsule] = radius;
     }
 
     static readonly string[] Sides = { "Left", "Right" };
 
     // A capsule from one joint to the next, child of the first.
-    void AddLegCapsule(List<CapsuleCollider> list, string fromBone, string toBone, string colliderName, float radius)
+    CapsuleCollider AddLegCapsule(List<CapsuleCollider> list, string fromBone, string toBone, string colliderName, float radius)
     {
         var from = body.Bone(fromBone);
         var to = body.Bone(toBone);
-        if (from == null || to == null) return;
+        if (from == null || to == null) return null;
 
         var go = new GameObject(colliderName);
         go.layer = IgnoreRaycastLayer;
@@ -833,6 +1017,7 @@ public sealed class HeavyArmour : MonoBehaviour
         capsule.radius = radius;
         capsule.height = segmentLength + 2f * radius;
         list.Add(capsule);
+        return capsule;
     }
 
     ClothSphereColliderPair[] BuildHipColliderPair(float topOffsetY, float topRadius, float bottomOffsetY, float bottomRadius)
