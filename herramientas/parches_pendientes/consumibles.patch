@@ -1,0 +1,1709 @@
+diff --git a/Juego/Assets/Resources/Narrativa.json b/Juego/Assets/Resources/Narrativa.json
+index 941d0b9..b3bb263 100644
+--- a/Juego/Assets/Resources/Narrativa.json
++++ b/Juego/Assets/Resources/Narrativa.json
+@@ -126,6 +126,8 @@
+     { "Id": "esencia_sombra", "Unit": "frasco de esencia de sombra", "Units": "frascos de esencia de sombra", "Price": 110, "Rarity": 4 },
+     { "Id": "pocion_menor", "Unit": "frasco de poción menor", "Units": "frascos de poción menor", "Price": 45, "Rarity": 0, "Crafted": true },
+     { "Id": "antidoto", "Unit": "antídoto", "Units": "antídotos", "Price": 75, "Rarity": 1, "Crafted": true },
++    { "Id": "pocion_mana_menor", "Unit": "frasco de poción menor de maná", "Units": "frascos de poción menor de maná", "Price": 39, "Rarity": 1, "Crafted": true },
++    { "Id": "pocion_vigor_menor", "Unit": "frasco de poción menor de vigor", "Units": "frascos de poción menor de vigor", "Price": 51, "Rarity": 0, "Crafted": true },
+     { "Id": "mochila_grande", "Unit": "mochila grande", "Units": "mochilas grandes", "Price": 110, "Rarity": 1, "Crafted": true },
+     { "Id": "lingote_cobre", "Unit": "lingote de cobre", "Units": "lingotes de cobre", "Price": 75, "Rarity": 0, "Crafted": true },
+     { "Id": "lingote_hierro", "Unit": "lingote de hierro", "Units": "lingotes de hierro", "Price": 105, "Rarity": 1, "Crafted": true },
+diff --git a/Juego/Assets/Scripts/Core/BossGear.cs b/Juego/Assets/Scripts/Core/BossGear.cs
+index a23d243..f5073d3 100644
+--- a/Juego/Assets/Scripts/Core/BossGear.cs
++++ b/Juego/Assets/Scripts/Core/BossGear.cs
+@@ -158,6 +158,8 @@ namespace AdventurersGuild.Core
+         public int GloveSides { get; set; }
+         // The uniform top's look option: tucked into the skirt or trousers (true) or worn over them.
+         public bool TopTuckedIn { get; set; }
++        // The item slots of the action bar (keys 6-9): ids of consumables in this backpack.
++        public readonly QuickBar QuickBar = new QuickBar();
+ 
+         public int FreeCells
+         {
+@@ -457,6 +459,7 @@ namespace AdventurersGuild.Core
+             StockingSides = 0;
+             GloveSides = 0;
+             TopTuckedIn = false;
++            QuickBar.ClearAll();
+         }
+ 
+         // Shirt, trousers and boots: separate garments the Boss starts with and may take off or swap (author, 2026-11-26).
+diff --git a/Juego/Assets/Scripts/Core/Combat.cs b/Juego/Assets/Scripts/Core/Combat.cs
+index 03b1389..2f057b9 100644
+--- a/Juego/Assets/Scripts/Core/Combat.cs
++++ b/Juego/Assets/Scripts/Core/Combat.cs
+@@ -999,6 +999,17 @@ namespace AdventurersGuild.Core
+             return (Status)best;
+         }
+ 
++        // Removes this one status (an antidote on Poison); false when it was not active.
++        public bool Remove(Status s)
++        {
++            int i = (int)s;
++            if (left[i] <= 0f) return false;
++            left[i] = 0f;
++            stacks[i] = 0;
++            if (s == Status.Curse) curseBonus = 0f;
++            return true;
++        }
++
+         public bool Has(Status s) => left[(int)s] > 0;
+         public float Remaining(Status s) => left[(int)s];
+         public int Stacks(Status s) => left[(int)s] > 0 ? stacks[(int)s] : 0;
+diff --git a/Juego/Assets/Scripts/Core/Consumables.cs b/Juego/Assets/Scripts/Core/Consumables.cs
+new file mode 100644
+index 0000000..0c563fa
+--- /dev/null
++++ b/Juego/Assets/Scripts/Core/Consumables.cs
+@@ -0,0 +1,252 @@
++using System;
++using System.Collections.Generic;
++
++namespace AdventurersGuild.Core
++{
++    public enum ConsumableKind { HealthPotion, ManaPotion, VigorPotion, Antidote, Food, Water }
++
++    // Why a consumable cannot be started right now.
++    public enum ConsumableBlock { None, Unknown, NoneCarried, Busy, PotionCooldown }
++
++    // Every number of drinking and eating by hand. Mana and vigor amounts stay in PotionRules, hunger and thirst in NeedsTuning.
++    public static class ConsumableTuning
++    {
++        public const float PotionUseSeconds = 1.5f;       // seconds to drink any potion
++        public const float PotionCooldownSeconds = 10f;   // shared by health, mana and vigor potions, counted from the last gulp
++        public const float MinorHealthShare = 0.35f;      // share of max health a minor potion restores
++        public const float MinorHealthSeconds = 4f;       // seconds over which it restores it
++        public const float AntidoteUseSeconds = 1.5f;     // seconds to drink an antidote (no shared cooldown)
++        public const float BreadUseSeconds = 4f;          // seconds to eat a loaf
++        public const float BreadHealthShare = 0.05f;      // share of max health a loaf restores
++        public const float BreadHealSeconds = 10f;        // seconds over which it restores it
++        public const float CanteenUseSeconds = 2.5f;      // seconds to drink a canteen
++        public const float CompanionDrinkBelow = 0.4f;    // health share under which a companion drinks one of its potions
++    }
++
++    // One row of the consumable table. Immutable.
++    public sealed class ConsumableDef
++    {
++        public readonly string Id;            // the narrative resource id of the item
++        public readonly ConsumableKind Kind;
++        public readonly float UseSeconds;     // time with the item at the mouth before it takes effect and is spent
++        public readonly float HealthShare;    // share of max health restored
++        public readonly float HealSeconds;    // over this long (0: at once)
++        public readonly double Hunger, Thirst; // points of the 0-100 needs restored
++        public readonly string LeavesId;      // what stays in the pack afterwards (the empty canteen), or null
++        public readonly bool MoveWhileUsing;  // walking allowed while using, at walk speed
++        public readonly bool StaggerInterrupts; // a stagger cuts the use short; the item is not spent
++
++        public bool SharesPotionCooldown => Kind is ConsumableKind.HealthPotion or ConsumableKind.ManaPotion or ConsumableKind.VigorPotion;
++        public bool IsDrink => Kind != ConsumableKind.Food;
++
++        public ConsumableDef(string id, ConsumableKind kind, float useSeconds, float healthShare = 0f, float healSeconds = 0f,
++            double hunger = 0, double thirst = 0, string leavesId = null, bool moveWhileUsing = true, bool staggerInterrupts = true)
++        {
++            Id = id;
++            Kind = kind;
++            UseSeconds = useSeconds;
++            HealthShare = healthShare;
++            HealSeconds = healSeconds;
++            Hunger = hunger;
++            Thirst = thirst;
++            LeavesId = leavesId;
++            MoveWhileUsing = moveWhileUsing;
++            StaggerInterrupts = staggerInterrupts;
++        }
++    }
++
++    public static class Consumables
++    {
++        public static readonly IReadOnlyList<ConsumableDef> All = Array.AsReadOnly(new[]
++        {
++            new ConsumableDef(Guild.PotionId, ConsumableKind.HealthPotion, ConsumableTuning.PotionUseSeconds,
++                ConsumableTuning.MinorHealthShare, ConsumableTuning.MinorHealthSeconds),
++            new ConsumableDef(Guild.ManaPotionId, ConsumableKind.ManaPotion, ConsumableTuning.PotionUseSeconds),
++            new ConsumableDef(Guild.VigorPotionId, ConsumableKind.VigorPotion, ConsumableTuning.PotionUseSeconds),
++            new ConsumableDef(Guild.AntidoteId, ConsumableKind.Antidote, ConsumableTuning.AntidoteUseSeconds),
++            new ConsumableDef(NeedsTuning.BreadId, ConsumableKind.Food, ConsumableTuning.BreadUseSeconds,
++                ConsumableTuning.BreadHealthShare, ConsumableTuning.BreadHealSeconds, hunger: NeedsTuning.BreadRestores),
++            new ConsumableDef(ShowcaseTuning.FullCanteenId, ConsumableKind.Water, ConsumableTuning.CanteenUseSeconds,
++                thirst: NeedsTuning.WaterRestores, leavesId: ShowcaseTuning.CanteenId),
++        });
++
++        public static ConsumableDef Find(string id)
++        {
++            if (string.IsNullOrEmpty(id)) return null;
++            for (int i = 0; i < All.Count; i++)
++                if (All[i].Id == id) return All[i];
++            return null;
++        }
++
++        // The strongest health potion carried (the dedicated key drinks this one), or null.
++        public static ConsumableDef BestHealthPotion(Func<string, int> carried)
++        {
++            ConsumableDef best = null;
++            if (carried == null) return null;
++            for (int i = 0; i < All.Count; i++)
++            {
++                var d = All[i];
++                if (d.Kind != ConsumableKind.HealthPotion || carried(d.Id) <= 0) continue;
++                if (best == null || d.HealthShare > best.HealthShare) best = d;
++            }
++            return best;
++        }
++    }
++
++    // The item being used by one character, and the potion cooldown. Time comes in through Tick: no clock of its own.
++    public sealed class ConsumableUse
++    {
++        public ConsumableDef Current { get; private set; }
++        public float Elapsed { get; private set; }
++        public float PotionCooldownLeft { get; private set; }
++        public bool Active => Current != null;
++        public float Progress => Current == null ? 0f : Current.UseSeconds <= 0f ? 1f : Math.Min(1f, Elapsed / Current.UseSeconds);
++
++        public ConsumableBlock CanStart(ConsumableDef def, int carried)
++        {
++            if (def == null) return ConsumableBlock.Unknown;
++            if (carried <= 0) return ConsumableBlock.NoneCarried;
++            if (Current != null) return ConsumableBlock.Busy;
++            if (def.SharesPotionCooldown && PotionCooldownLeft > 0f) return ConsumableBlock.PotionCooldown;
++            return ConsumableBlock.None;
++        }
++
++        public ConsumableBlock Start(ConsumableDef def, int carried)
++        {
++            var block = CanStart(def, carried);
++            if (block != ConsumableBlock.None) return block;
++            Current = def;
++            Elapsed = 0f;
++            return ConsumableBlock.None;
++        }
++
++        // Advances the use and the cooldown; returns the item whose use just finished (the caller spends it and applies it), else null.
++        public ConsumableDef Tick(float dt)
++        {
++            if (dt <= 0f) return null;
++            if (PotionCooldownLeft > 0f) PotionCooldownLeft = Math.Max(0f, PotionCooldownLeft - dt);
++            if (Current == null) return null;
++            Elapsed += dt;
++            if (Elapsed < Current.UseSeconds) return null;
++            var done = Current;
++            Current = null;
++            Elapsed = 0f;
++            if (done.SharesPotionCooldown) PotionCooldownLeft = ConsumableTuning.PotionCooldownSeconds;
++            return done;
++        }
++
++        // Cut short (a stagger, an attack, a menu): nothing is spent and no cooldown starts. False when nothing was in use.
++        public bool Interrupt()
++        {
++            if (Current == null) return false;
++            Current = null;
++            Elapsed = 0f;
++            return true;
++        }
++    }
++
++    // Health trickling in after a potion or a meal. A new dose joins what is left and spreads the total over its own time.
++    public sealed class HealOverTime
++    {
++        public float Left { get; private set; }
++        float rate;
++
++        public void Add(float total, float seconds)
++        {
++            if (total <= 0f) return;
++            Left += total;
++            rate = seconds > 0f ? Left / seconds : float.PositiveInfinity;
++        }
++
++        // Health to restore this step.
++        public float Tick(float dt)
++        {
++            if (Left <= 0f || dt <= 0f) return 0f;
++            float step = Math.Min(Left, float.IsPositiveInfinity(rate) ? Left : rate * dt);
++            Left -= step;
++            return step;
++        }
++
++        public void Clear() { Left = 0f; rate = 0f; }
++    }
++
++    public static class ConsumableRules
++    {
++        // Takes one unit out of the pack; a canteen leaves its empty one (to the overflow when the pack has no cell for it).
++        public static bool Spend(ConsumableDef def, BossGear gear, PlayerStorage overflow = null)
++        {
++            if (def == null || gear == null || !gear.RemoveResourceUnits(def.Id, 1)) return false;
++            if (def.LeavesId != null && gear.AddResource(def.LeavesId, 1) == 0) overflow?.AddResource(def.LeavesId, 1);
++            return true;
++        }
++
++        // Hunger and thirst of whoever ate or drank (the Boss has none: null does nothing).
++        public static void ApplyNeeds(ConsumableDef def, Adventurer a)
++        {
++            if (def == null || a == null) return;
++            if (def.Hunger > 0) a.Hunger = Math.Min(NeedsTuning.Full, a.Hunger + def.Hunger);
++            if (def.Thirst > 0) a.Thirst = Math.Min(NeedsTuning.Full, a.Thirst + def.Thirst);
++        }
++
++        // The immediate effects on mana, vigor and statuses; returns what was gained (1 for a cured poison).
++        public static float ApplyPools(ConsumableDef def, Vigor mana, Vigor skillVigor, StatusSet statuses)
++        {
++            if (def == null) return 0f;
++            switch (def.Kind)
++            {
++                case ConsumableKind.ManaPotion: return PotionRules.ApplyMana(mana);
++                case ConsumableKind.VigorPotion: return PotionRules.ApplyVigor(skillVigor);
++                case ConsumableKind.Antidote: return statuses != null && statuses.Remove(Status.Poison) ? 1f : 0f;
++                default: return 0f;
++            }
++        }
++
++        // Health the item restores in total, to feed HealOverTime (or to heal at once when HealSeconds is 0).
++        public static float HealthTotal(ConsumableDef def, float maxHealth) =>
++            def == null || maxHealth <= 0f ? 0f : maxHealth * def.HealthShare;
++    }
++
++    // The item slots of the action bar (keys 6-9): item ids, counted against the real pack when drawn. Saved with the gear.
++    public sealed class QuickBar
++    {
++        public const int Size = 4;
++        readonly string[] slots = new string[Size];
++
++        public string this[int slot] => slot >= 0 && slot < Size ? slots[slot] : null;
++
++        // Only consumables go on the bar; an item already on it moves to the new slot.
++        public bool Assign(int slot, string itemId)
++        {
++            if (slot < 0 || slot >= Size || Consumables.Find(itemId) == null) return false;
++            for (int i = 0; i < Size; i++)
++                if (slots[i] == itemId) slots[i] = null;
++            slots[slot] = itemId;
++            return true;
++        }
++
++        public void Clear(int slot)
++        {
++            if (slot >= 0 && slot < Size) slots[slot] = null;
++        }
++
++        public void ClearAll() => Array.Clear(slots, 0, Size);
++
++        public bool Swap(int a, int b)
++        {
++            if (a < 0 || a >= Size || b < 0 || b >= Size || a == b) return false;
++            (slots[a], slots[b]) = (slots[b], slots[a]);
++            return true;
++        }
++
++        public string[] ToArray() => (string[])slots.Clone();
++
++        // From a save or a hand-over: unknown ids and repeats are dropped.
++        public void Load(IReadOnlyList<string> ids)
++        {
++            ClearAll();
++            if (ids == null) return;
++            for (int i = 0; i < Size && i < ids.Count; i++)
++                if (ids[i] != null && Array.IndexOf(slots, ids[i]) < 0) Assign(i, ids[i]);
++        }
++    }
++}
+diff --git a/Juego/Assets/Scripts/Core/Crafting.cs b/Juego/Assets/Scripts/Core/Crafting.cs
+index 8087f91..26ee6cb 100644
+--- a/Juego/Assets/Scripts/Core/Crafting.cs
++++ b/Juego/Assets/Scripts/Core/Crafting.cs
+@@ -112,6 +112,7 @@ namespace AdventurersGuild.Core
+     {
+         public SmeltOutcome SmeltStock(string oreId) => Crafting.SmeltFrom(Stock, oreId);
+         public const string PotionId = "pocion_menor", AntidoteId = "antidoto", BigPackId = "mochila_grande";
++        public const string ManaPotionId = "pocion_mana_menor", VigorPotionId = "pocion_vigor_menor";
+         public const int CraftsPerDay = 3;
+         public const double CraftMarkup = 1.5;
+         public const int CarryPotions = 2;
+@@ -130,7 +131,9 @@ namespace AdventurersGuild.Core
+         public static readonly CraftRecipe BigPackRecipe = new CraftRecipe(Trade.Tanner, BigPackId, ("piel_lobo", 2), ("seda_arana", 1));
+         public static readonly CraftRecipe ForgeCommon = new CraftRecipe(Trade.Smith, Rarity.Common, ("mineral_hierro", 3), ("carbon", 2));
+         public static readonly CraftRecipe ForgeUncommon = new CraftRecipe(Trade.Smith, Rarity.Uncommon, ("lingote_viejo", 4), ("colmillo_ogro", 2), ("carbon", 2));
+-        public static readonly IReadOnlyList<CraftRecipe> Recipes = Array.AsReadOnly(new[] { MinorPotionRecipe, AntidoteRecipe, BigPackRecipe, ForgeCommon, ForgeUncommon });
++        public static readonly CraftRecipe MinorManaPotionRecipe = new CraftRecipe(Trade.Apothecary, ManaPotionId, ("chispa_fatua", 1), ("hierbas", 1));
++        public static readonly CraftRecipe MinorVigorPotionRecipe = new CraftRecipe(Trade.Apothecary, VigorPotionId, ("ala_murcielago", 2), ("hierbas", 1));
++        public static readonly IReadOnlyList<CraftRecipe> Recipes = Array.AsReadOnly(new[] { MinorPotionRecipe, AntidoteRecipe, MinorManaPotionRecipe, MinorVigorPotionRecipe, BigPackRecipe, ForgeCommon, ForgeUncommon });
+ 
+         public static Trade TradeOf(string ownerName) => (Trade)(SaveFormat.StableHash(ownerName) % 3);
+ 
+diff --git a/Juego/Assets/Scripts/Core/Save.cs b/Juego/Assets/Scripts/Core/Save.cs
+index 9e0e13a..2cac8f5 100644
+--- a/Juego/Assets/Scripts/Core/Save.cs
++++ b/Juego/Assets/Scripts/Core/Save.cs
+@@ -135,6 +135,7 @@ namespace AdventurersGuild.Core
+         public int StockingSides; // Version 45: 0 both legs, 1 left only, 2 right only; 0 when missing
+         public int GloveSides; // Version 48: the same for the gloves
+         public bool TopTuckedIn; // Version 47: the uniform top tucked in; false (worn over) when missing
++        public List<string> QuickBar; // Version 62: item ids of the action bar's item slots (null: an empty slot); empty when missing
+     }
+ 
+     public class CaseData
+@@ -458,7 +459,8 @@ namespace AdventurersGuild.Core
+         // 61: cooking and main-job experience (AdventurerData.Wheat, MainJobExperience, SaveData.PlayerMainJobExperience);
+         //     older saves start Wheat at 0, unlocked main jobs at their level's base experience (0 for level 1), and move
+         //     the player character's Bread into PlayerGear (on Restore).
+-        public const int Version = 61;
++        // 62: the action bar's item slots (GearData.QuickBar); older saves start with an empty bar.
++        public const int Version = 62;
+         const int OldDisplayCaseMaxLevel = 3;
+         static int OldDisplayCaseUpgradeCost(int level) => Guild.Cost(Building.DisplayCase) * 2 * level;
+         static readonly CellRect OldReception = new CellRect(-6, -4, 6, 4);
+@@ -772,6 +774,7 @@ namespace AdventurersGuild.Core
+                 foreach (var a in data.Adventurers ?? new List<AdventurerData>())
+                     if (a != null) { a.Wheat = 0; a.MainJobExperience = null; }
+             }
++            if (data.Version < 62 && data.PlayerGear != null) data.PlayerGear.QuickBar = null;
+             data.Version = Version;
+             return data;
+         }
+@@ -1202,6 +1205,7 @@ namespace AdventurersGuild.Core
+                 g.PlayerGear.StockingSides = d.PlayerGear.StockingSides is >= 0 and <= 2 ? d.PlayerGear.StockingSides : 0;
+                 g.PlayerGear.GloveSides = d.PlayerGear.GloveSides is >= 0 and <= 2 ? d.PlayerGear.GloveSides : 0;
+                 g.PlayerGear.TopTuckedIn = d.PlayerGear.TopTuckedIn; // missing (older than 47): false, worn over
++                g.PlayerGear.QuickBar.Load(d.PlayerGear.QuickBar); // missing (older than 62): empty
+             }
+             foreach (var w in d.PlayerStorageWeapons ?? new List<WeaponData>())
+             {
+@@ -1462,6 +1466,7 @@ namespace AdventurersGuild.Core
+                 StockingSides = gear.StockingSides,
+                 GloveSides = gear.GloveSides,
+                 TopTuckedIn = gear.TopTuckedIn,
++                QuickBar = new List<string>(gear.QuickBar.ToArray()),
+             };
+         }
+ 
+diff --git a/Juego/Assets/Scripts/Game/ArenaBootstrap.Hud.cs b/Juego/Assets/Scripts/Game/ArenaBootstrap.Hud.cs
+index 9b516fc..05496f7 100644
+--- a/Juego/Assets/Scripts/Game/ArenaBootstrap.Hud.cs
++++ b/Juego/Assets/Scripts/Game/ArenaBootstrap.Hud.cs
+@@ -185,6 +185,7 @@ public sealed partial class ArenaBootstrap
+ 
+         DrawPlayerFrame(h, s);
+         SkillSlots(w, h);
++        DrawQuickBar();
+ 
+         // The room or wave, the haul, the experience, the deaths.
+         int alive = 0;
+diff --git a/Juego/Assets/Scripts/Game/ArenaBootstrap.QuickBar.cs b/Juego/Assets/Scripts/Game/ArenaBootstrap.QuickBar.cs
+new file mode 100644
+index 0000000..376d2a6
+--- /dev/null
++++ b/Juego/Assets/Scripts/Game/ArenaBootstrap.QuickBar.cs
+@@ -0,0 +1,123 @@
++using System.Collections.Generic;
++using AdventurersGuild.Core;
++using UnityEngine;
++using UnityEngine.InputSystem;
++
++// The action bar's item slots in the arena and in every outing (yard, cave, forest, crypt share this HUD): keys 6-9 use the item
++// of a slot, Q drinks the best health potion carried. The pack is the Boss's own (BossGear), handed over by the guild; the guild
++// boots again from its save on the way back, so what was used up here is handed back to it (Pending...).
++// Companions with potions drink one when low on health, by the same rule.
++public sealed partial class ArenaBootstrap
++{
++    // Item ids used up since leaving the guild, one entry per unit; the guild takes them out of the saved pack on return.
++    public static readonly List<string> PendingConsumed = new List<string>();
++    // The item slots as rearranged here (null: untouched).
++    public static string[] PendingQuickBar;
++    // Potions each companion drank, by name.
++    public static readonly Dictionary<string, int> PendingCompanionPotions = new Dictionary<string, int>();
++
++    public static void ClearConsumableHandover()
++    {
++        PendingConsumed.Clear();
++        PendingQuickBar = null;
++        PendingCompanionPotions.Clear();
++    }
++
++    sealed class CompanionDrink
++    {
++        public readonly ConsumableUse Use = new ConsumableUse();
++        public readonly HealOverTime Heal = new HealOverTime();
++    }
++
++    readonly QuickBarHud quickBarHud = new QuickBarHud();
++    readonly Dictionary<ArenaEnemy, CompanionDrink> companionDrinks = new Dictionary<ArenaEnemy, CompanionDrink>();
++    NarrativeData quickStory; // item names and rarities; the arena has no narrative of its own outside an outing
++    ArenaPlayer quickBarPlayer;
++    float nextConsumableSound;
++
++    NarrativeData QuickStory => quickStory ??= LoadNarrative();
++
++    static int Carried(string itemId) => BossGear?.CountResource(itemId) ?? 0;
++
++    // Starts using the item from the Boss's pack and tells the player why not when it cannot be.
++    public ConsumableBlock UseQuickItem(string itemId)
++    {
++        if (Player == null) return ConsumableBlock.Unknown;
++        var block = Player.UseConsumable(itemId);
++        string text = block switch
++        {
++            ConsumableBlock.NoneCarried => $"No te queda: {QuickBarHud.Name(QuickStory, itemId)}",
++            ConsumableBlock.PotionCooldown => $"Poción lista en {Player.Consumable.PotionCooldownLeft:0.0} s",
++            ConsumableBlock.Busy => "Ahora no",
++            _ => null,
++        };
++        if (text != null) Floating(Player.transform.position + Player.Forward * 1.2f + Vector3.up * 0.4f, text, UiTheme.WarningColor);
++        return block;
++    }
++
++    void QuickBarKeys(Keyboard k)
++    {
++        if (BossGear == null || Player == null || !Player.InputEnabled || BuildPanelOpen) return;
++        string id = QuickBarHud.Pressed(k, BossGear.QuickBar, Carried, healthKey: true);
++        if (id != null) UseQuickItem(id);
++    }
++
++    void TickConsumables(float dt)
++    {
++        if (Player != null)
++        {
++            if (quickBarPlayer != Player)
++            {
++                quickBarPlayer = Player;
++                Player.ConsumableEnded += OnConsumableEnded;
++            }
++            ConsumableSound.Tick(Player.Consumable, ref nextConsumableSound, Player.View.transform.position);
++        }
++        TickCompanionPotions(dt);
++    }
++
++    void OnConsumableEnded(ConsumableDef def, bool used)
++    {
++        if (!used) Floating(Player.transform.position + Player.Forward * 1.2f + Vector3.up * 0.4f, "Interrumpido", UiTheme.WarningColor);
++    }
++
++    void DrawQuickBar()
++    {
++        if (BossGear == null || Player == null || Duelists != null) return;
++        if (quickBarHud.Draw(BossGear.QuickBar, Carried, QuickStory, Player.Consumable, true, out string clicked))
++            PendingQuickBar = BossGear.QuickBar.ToArray();
++        if (clicked != null && Player.InputEnabled) UseQuickItem(clicked);
++        quickBarHud.DrawCastBar(Player.Consumable, QuickStory);
++    }
++
++    // A companion under CompanionDrinkBelow of its health drinks one of the potions it carries (Adventurer.Potions): the same use
++    // time, shared cooldown and heal over time as the player's; knocked down or staggered mid-gulp, the potion is kept.
++    // shortcut: no arm pose and it keeps fighting while it drinks; upgrade when third-person bodies get a drinking pose.
++    void TickCompanionPotions(float dt)
++    {
++        if (outingCompanions.Count == 0) return;
++        var potion = Consumables.Find(Guild.PotionId);
++        foreach (var pair in outingCompanions)
++        {
++            var e = pair.Key;
++            var adv = pair.Value;
++            if (!e || adv == null) continue;
++            if (!companionDrinks.TryGetValue(e, out var drink))
++            {
++                if (adv.Potions <= 0) continue;
++                companionDrinks[e] = drink = new CompanionDrink();
++            }
++            if (!e.Alive) { drink.Use.Interrupt(); drink.Heal.Clear(); continue; }
++            float healed = drink.Heal.Tick(dt);
++            if (healed > 0f) e.Heal(healed);
++            if (e.Downed || e.State == EnemyState.Stagger) drink.Use.Interrupt();
++            else if (!drink.Use.Active && e.Health < e.MaxHealth * ConsumableTuning.CompanionDrinkBelow
++                && drink.Use.Start(potion, adv.Potions) == ConsumableBlock.None)
++                Floating(e, "bebe una poción", HealthGreen);
++            if (drink.Use.Tick(dt) == null || adv.Potions <= 0) continue;
++            adv.Potions--;
++            if (IsGuildOuting) PendingCompanionPotions[adv.Name] = (PendingCompanionPotions.TryGetValue(adv.Name, out int drunk) ? drunk : 0) + 1;
++            drink.Heal.Add(ConsumableRules.HealthTotal(potion, e.MaxHealth), potion.HealSeconds);
++        }
++    }
++}
+diff --git a/Juego/Assets/Scripts/Game/ArenaBootstrap.cs b/Juego/Assets/Scripts/Game/ArenaBootstrap.cs
+index 8be7377..4e8ffbc 100644
+--- a/Juego/Assets/Scripts/Game/ArenaBootstrap.cs
++++ b/Juego/Assets/Scripts/Game/ArenaBootstrap.cs
+@@ -74,6 +74,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
+         Outing.Current = null;
+         Outing.PendingReturn = null;
+         ClearCryptHandover();
++        ClearConsumableHandover();
+     }
+ 
+     public const int BossLoadout = -1;
+@@ -269,6 +270,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
+                 Banner($"¡Oleada superada!  +{WaveXp} de experiencia", 4);
+             }
+         }
++        TickConsumables(Time.deltaTime);
+         Keys(Keyboard.current);
+         Floaters();
+     }
+@@ -310,6 +312,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
+             StartCryptTestOuting(nextRarity, rng.Next(1, int.MaxValue));
+             return;
+         }
++        QuickBarKeys(k);
+         if (k.tabKey.wasPressedThisFrame) ShowNumbers = !ShowNumbers;
+         if (k.cKey.wasPressedThisFrame) ToggleBuildPanel();
+         if (k.hKey.wasPressedThisFrame) ControlsHelpOpen = !ControlsHelpOpen;
+diff --git a/Juego/Assets/Scripts/Game/ArenaPlayer.Consumables.cs b/Juego/Assets/Scripts/Game/ArenaPlayer.Consumables.cs
+new file mode 100644
+index 0000000..c41cdd7
+--- /dev/null
++++ b/Juego/Assets/Scripts/Game/ArenaPlayer.Consumables.cs
+@@ -0,0 +1,72 @@
++using AdventurersGuild.Core;
++using UnityEngine;
++
++// Drinking and eating by hand in a fight (Core/Consumables.cs): the item goes to the mouth for its use time, with the player
++// walking at most at walk speed; a stagger, a throw, an attack, a guard, a dodge or a skill cuts it short and the item is not
++// spent. Done, one unit leaves the Boss's pack (ArenaBootstrap.BossGear) and its effect is applied; health trickles in.
++public sealed partial class ArenaPlayer
++{
++    public readonly ConsumableUse Consumable = new ConsumableUse();
++    readonly HealOverTime consumableHeal = new HealOverTime();
++
++    public bool UsingConsumable => Consumable.Active;
++    public float ConsumableHealLeft => consumableHeal.Left;
++    public event System.Action<ConsumableDef, bool> ConsumableEnded; // the item, and whether it was used up (false: cut short, kept)
++
++    // Starts using one unit of the item from the Boss's pack; says why not otherwise.
++    public ConsumableBlock UseConsumable(string itemId)
++    {
++        var def = Consumables.Find(itemId);
++        var gear = ArenaBootstrap.BossGear;
++        if (def == null || gear == null) return ConsumableBlock.Unknown;
++        if (!Alive || Current != Action.Idle || Cast != null || Blocking || arena.Dragged) return ConsumableBlock.Busy;
++        var block = Consumable.Start(def, gear.CountResource(def.Id));
++        if (block == ConsumableBlock.None) Note?.Invoke($"usando {def.Id} ({def.UseSeconds:0.#} s)");
++        return block;
++    }
++
++    // Test hook: a blow's worth of damage with nobody behind it.
++    public void HurtForTest(float amount) => Damage(amount, null);
++
++    void TickConsumable(float dt)
++    {
++        if (!Alive) consumableHeal.Clear();
++        else
++        {
++            float healed = consumableHeal.Tick(dt);
++            if (healed > 0f) Heal(healed);
++        }
++
++        if (Consumable.Active)
++        {
++            bool knocked = Statuses.Stunned || Current is Action.Stagger or Action.Airborne or Action.Down;
++            bool acting = Current is not (Action.Idle or Action.Stagger or Action.Airborne or Action.Down) || Cast != null || Blocking || arena.Dragged;
++            if (acting || (knocked && Consumable.Current.StaggerInterrupts))
++            {
++                var cut = Consumable.Current;
++                Consumable.Interrupt();
++                Note?.Invoke($"{cut.Id}: uso cortado, no se gasta");
++                ConsumableEnded?.Invoke(cut, false);
++            }
++        }
++
++        var done = Consumable.Tick(dt);
++        if (done != null) FinishConsumable(done);
++    }
++
++    void FinishConsumable(ConsumableDef def)
++    {
++        var gear = ArenaBootstrap.BossGear;
++        if (gear == null || !ConsumableRules.Spend(def, gear)) return; // the pack changed meanwhile: nothing to apply
++        ArenaBootstrap.PendingConsumed.Add(def.Id); // the guild boots from its save: it takes the unit out again there
++        float health = ConsumableRules.HealthTotal(def, MaxHealth);
++        if (health > 0f)
++        {
++            if (def.HealSeconds > 0f) consumableHeal.Add(health, def.HealSeconds);
++            else Heal(health);
++        }
++        float gained = ConsumableRules.ApplyPools(def, Mana, SkillVigor, Statuses);
++        Note?.Invoke($"{def.Id}: +{health:0.#} vida en {def.HealSeconds:0.#} s, efecto {gained:0.#}");
++        ConsumableEnded?.Invoke(def, true);
++    }
++}
+diff --git a/Juego/Assets/Scripts/Game/ArenaPlayer.cs b/Juego/Assets/Scripts/Game/ArenaPlayer.cs
+index 3d31206..26c8df1 100644
+--- a/Juego/Assets/Scripts/Game/ArenaPlayer.cs
++++ b/Juego/Assets/Scripts/Game/ArenaPlayer.cs
+@@ -12,7 +12,7 @@ using UnityEngine.InputSystem;
+ // Shift held: run, for a little vigor per second. Guard or a step while charging cancels the heavy: a feint. What enemies can see is announced through Moved.
+ // Health, vigor, mana, damage, critical hits, shoves and resistances come from the character's stats (Stats, StatRules).
+ // 1-5 (through the arena): skills, run from their recipes (Core/Skills.cs) by UseSkill.
+-public sealed class ArenaPlayer : MonoBehaviour
++public sealed partial class ArenaPlayer : MonoBehaviour
+ {
+     public const float Speed = GaitTuning.StandardSpeed, Sensitivity = 0.1f, Radius = 0.4f, EyeHeight = 1.62f;
+     // Airborne: thrown by an enemy's blow (CombatRules.KnockOnPlayer); Down: knocked down, getting up. No input in either.
+@@ -597,6 +597,7 @@ public sealed class ArenaPlayer : MonoBehaviour
+             }
+         }
+         TickPulses(dt);
++        TickConsumable(dt);
+         // Reload speed means the same on a magazine as on a draw: the sheet, Frío and Carcaj Ligero (decision D6).
+         if (Magazine != null && Magazine.Tick(dt * Sheet.ReloadSpeedFactor * Statuses.AttackSpeedFactor * QuiverFactor)) Note?.Invoke($"cargador lleno: {Magazine.Loaded} virotes");
+ 
+@@ -2087,7 +2088,7 @@ public sealed class ArenaPlayer : MonoBehaviour
+                     momentum = Mathf.Max(momentum, Passives.MomentumFactor(true, to.magnitude, Vector3.Angle(dir, to), Vector3.Angle(e.Facing, -to)));
+                 }
+             var velocity = dir * Speed * GearSpeed * factor * (Sprinting ? RunFactor * momentum : 1) * (Sneaking ? SenseTuning.SneakSpeedFactor : 1f) * Statuses.SpeedFactor * Sheet.MoveSpeedFactor * Passives.SpeedFactor(Health, MaxHealth) * Passives.IronHabitMove(Loadout.WeightClass == WeightClass.Heavy) * water * (arena.Dragged ? OutingTuning.DragSpeedFactor : 1f);
+-            if (WalkToggled && !Sprinting) velocity = Vector3.ClampMagnitude(velocity, GaitTuning.WalkSpeed); // slowing effects still slow it
++            if (UsingConsumable || (WalkToggled && !Sprinting)) velocity = Vector3.ClampMagnitude(velocity, GaitTuning.WalkSpeed); // slowing effects still slow it
+             if (Body) Body.Figure.Pace = Sprinting ? Gait.Run : WalkToggled ? Gait.Walk : Gait.Trot;
+             if (cave) body.Move(velocity * dt);
+             else body.SimpleMove(velocity);
+diff --git a/Juego/Assets/Scripts/Game/FirstPersonRig.Consumables.cs b/Juego/Assets/Scripts/Game/FirstPersonRig.Consumables.cs
+new file mode 100644
+index 0000000..eb083cc
+--- /dev/null
++++ b/Juego/Assets/Scripts/Game/FirstPersonRig.Consumables.cs
+@@ -0,0 +1,90 @@
++using AdventurersGuild.Core;
++using UnityEngine;
++
++// Drinking and eating in first person: the left hand lets go of what it holds (shield, off-hand weapon, bow: hidden meanwhile),
++// brings a bottle or canteen to the mouth and tips it, or takes a loaf to the mouth bite after bite. The right hand keeps its weapon.
++// One call from Animate after the hands are placed: it places the left hand again, blended in and out over ConsumableBlend seconds.
++public sealed partial class FirstPersonRig
++{
++    const float ConsumableBlend = 0.25f; // s to raise the hand and to lower it
++    const float TipFrom = 0.15f, TipOver = 0.3f; // share of the use at which the bottle starts to tip, and how long the tipping takes
++    const float GulpBob = 0.006f;        // m the bottle bobs with each gulp
++    const float GulpRate = 2.3f;         // gulps per second (ConsumableSound plays about this many)
++    const float BiteRate = 1.2f;         // bites per second
++
++    // Bottle upright in front of the chest, then at the mouth with its neck tipped back toward the face.
++    static readonly Pose SipHold = P(-0.15f, -0.21f, 0.36f, V(0.1f, 1f, 0.1f), V(0.3f, 0, 1));
++    static readonly Pose SipTip = P(-0.07f, -0.12f, 0.24f, V(0.35f, 0.45f, -0.85f), V(0.3f, 0.6f, 0.4f));
++    // A loaf held below the chin, and at the mouth.
++    static readonly Pose BiteHold = P(-0.13f, -0.22f, 0.33f, V(0.2f, 0.9f, -0.2f), V(0.3f, 0, 1));
++    static readonly Pose BiteMouth = P(-0.06f, -0.13f, 0.22f, V(0.3f, 0.7f, -0.6f), V(0.3f, 0.3f, 0.8f));
++
++    static readonly Color HealthGlass = new Color(0.76f, 0.14f, 0.16f), ManaGlass = new Color(0.2f, 0.4f, 0.9f), VigorGlass = new Color(0.9f, 0.68f, 0.15f),
++        AntidoteGlass = new Color(0.16f, 0.62f, 0.28f), Cork = new Color(0.55f, 0.4f, 0.24f), CanteenLeather = new Color(0.36f, 0.24f, 0.14f),
++        CanteenCap = new Color(0.6f, 0.6f, 0.62f), Crust = new Color(0.72f, 0.5f, 0.25f);
++
++    Transform consumableProp;
++    ConsumableKind consumablePropKind;
++
++    void PoseConsumable(ArenaPlayer p, Pose left, Vector3 shift)
++    {
++        var use = p.Consumable;
++        if (!use.Active)
++        {
++            if (consumableProp && consumableProp.gameObject.activeSelf) consumableProp.gameObject.SetActive(false);
++            if (held[1] && !held[1].gameObject.activeSelf) held[1].gameObject.SetActive(true);
++            return;
++        }
++
++        var def = use.Current;
++        float t = use.Elapsed, total = Mathf.Max(def.UseSeconds, 1e-3f);
++        Pose pose;
++        if (def.IsDrink)
++        {
++            float tip = Ease((t / total - TipFrom) / TipOver);
++            pose = Pose.Lerp(SipHold, SipTip, tip).Shifted(new Vector3(0, GulpBob * tip * Mathf.Sin(t * GulpRate * 2f * Mathf.PI), 0));
++        }
++        else pose = Pose.Lerp(BiteHold, BiteMouth, Mathf.Abs(Mathf.Sin(t * BiteRate * Mathf.PI)));
++        float weight = Ease(t / ConsumableBlend) * Ease((total - t) / ConsumableBlend);
++        Place(1, Pose.Lerp(left, pose, weight).Shifted(shift));
++
++        if (held[1] && held[1].gameObject.activeSelf) held[1].gameObject.SetActive(false);
++        if (!consumableProp || consumablePropKind != def.Kind)
++        {
++            if (consumableProp) Destroy(consumableProp.gameObject);
++            consumableProp = ConsumableProp(def.Kind);
++            consumablePropKind = def.Kind;
++        }
++        if (!consumableProp.gameObject.activeSelf) consumableProp.gameObject.SetActive(true);
++        // Beside the fist rather than under it: the fist's renderers go off when the Boss's own arms show (ApplyArmsVisible).
++        consumableProp.localPosition = hands[1].localPosition;
++        consumableProp.localRotation = hands[1].localRotation;
++    }
++
++    // The thing in the hand, its length along +y like a weapon's grip: a corked bottle, a leather canteen or a loaf.
++    Transform ConsumableProp(ConsumableKind kind)
++    {
++        var k = new FurnitureKit(0, null);
++        switch (kind)
++        {
++            case ConsumableKind.Food:
++                k.Ball(Furniture.Plain(Crust, 0, 0.15f), new Vector3(0, 0.05f, 0), new Vector3(0.09f, 0.14f, 0.07f));
++                break;
++            case ConsumableKind.Water:
++                k.Ball(Furniture.Plain(CanteenLeather, 0, 0.3f), new Vector3(0, 0.03f, 0), new Vector3(0.1f, 0.13f, 0.055f));
++                k.Rod(Furniture.Plain(CanteenCap, 0.6f, 0.5f), new Vector3(0, 0.09f, 0), new Vector3(0, 0.12f, 0), 0.012f);
++                break;
++            default:
++                Color glass = kind == ConsumableKind.ManaPotion ? ManaGlass : kind == ConsumableKind.VigorPotion ? VigorGlass
++                    : kind == ConsumableKind.Antidote ? AntidoteGlass : HealthGlass;
++                k.Rod(Furniture.Plain(glass, 0, 0.8f), new Vector3(0, -0.02f, 0), new Vector3(0, 0.055f, 0), 0.024f);
++                k.Rod(Furniture.Plain(glass, 0, 0.8f), new Vector3(0, 0.055f, 0), new Vector3(0, 0.1f, 0), 0.009f);
++                k.Ball(Furniture.Plain(Cork), new Vector3(0, 0.105f, 0), new Vector3(0.02f, 0.02f, 0.02f));
++                break;
++        }
++        var go = k.Build("Consumible");
++        go.transform.SetParent(transform, false);
++        NoShadows(go);
++        return go.transform;
++    }
++}
+diff --git a/Juego/Assets/Scripts/Game/FirstPersonRig.cs b/Juego/Assets/Scripts/Game/FirstPersonRig.cs
+index 021f1fd..6969ee7 100644
+--- a/Juego/Assets/Scripts/Game/FirstPersonRig.cs
++++ b/Juego/Assets/Scripts/Game/FirstPersonRig.cs
+@@ -6,7 +6,7 @@ using UnityEngine;
+ // weapon points, its y; kept exact) and Edge (where its cutting edge and the knuckles face). A swing is three keys: wound up,
+ // the moment of the blow, the follow-through; the blow lands exactly at the middle key.
+ // The forearm is drawn from a fixed point below the screen corner to the hand, so the arms always come from the bottom.
+-public sealed class FirstPersonRig : MonoBehaviour
++public sealed partial class FirstPersonRig : MonoBehaviour
+ {
+     struct Pose
+     {
+@@ -194,6 +194,7 @@ public sealed class FirstPersonRig : MonoBehaviour
+         var shift = bob + lag + new Vector3(0, -jolt, -jolt * 0.6f) + p.DodgeShift;
+         Place(0, right.Shifted(shift));
+         Place(1, left.Shifted(shift));
++        PoseConsumable(p, left, shift);
+ 
+         // The charge shows as a growing glow at the weapon's tip.
+         bool charging = p.Current == ArenaPlayer.Action.Charge;
+diff --git a/Juego/Assets/Scripts/Game/GuildBootstrap.Inventory.cs b/Juego/Assets/Scripts/Game/GuildBootstrap.Inventory.cs
+index 55c1915..4d41e8e 100644
+--- a/Juego/Assets/Scripts/Game/GuildBootstrap.Inventory.cs
++++ b/Juego/Assets/Scripts/Game/GuildBootstrap.Inventory.cs
+@@ -1140,6 +1140,7 @@ public partial class GuildBootstrap
+     void DrawBackpackCell(Rect rect, int index, GearItem item, Vector2 mousePos, ref GearItem hoveredItem, ref bool hoveredFromBackpack, ref Vector2 hoveredTipPos)
+     {
+         var evt = Event.current;
++        QuickBarDragSource(rect, item);
+         if (item != null && evt != null && evt.type == EventType.MouseDown && evt.button == 1 && rect.Contains(evt.mousePosition))
+         {
+             if (item.Kind == GearKind.Resource)
+diff --git a/Juego/Assets/Scripts/Game/GuildBootstrap.QuickBar.cs b/Juego/Assets/Scripts/Game/GuildBootstrap.QuickBar.cs
+new file mode 100644
+index 0000000..5e4cc03
+--- /dev/null
++++ b/Juego/Assets/Scripts/Game/GuildBootstrap.QuickBar.cs
+@@ -0,0 +1,94 @@
++using AdventurersGuild.Core;
++using UnityEngine;
++using UnityEngine.InputSystem;
++
++// The action bar's item slots in the guild and the town: bread and canteens are eaten and drunk by hand with keys 6-9 (potions are
++// for the fight). Items are dragged onto the bar from the inventory's backpack. What the arena used up is taken out of the saved
++// pack on the way back (CollectOutingConsumables).
++// shortcut: no arm pose in the guild (its first-person body has no hand rig); upgrade with FirstPersonBody reach targets.
++public partial class GuildBootstrap
++{
++    readonly QuickBarHud quickBarHud = new QuickBarHud();
++    readonly ConsumableUse quickUse = new ConsumableUse();
++    float nextQuickSound;
++    int quickTickFrame;
++
++    bool QuickItemInUse => quickUse.Active;
++
++    // The arena and the outings run on a pack handed over by reference while the guild boots again from its save: the units used
++    // up there leave the saved pack here (a canteen leaves its empty one, bread and water count for hunger and thirst), the bar
++    // keeps the order it was given there, and each companion loses the potions it drank.
++    void CollectOutingConsumables()
++    {
++        bool any = ArenaBootstrap.PendingConsumed.Count > 0 || ArenaBootstrap.PendingQuickBar != null || ArenaBootstrap.PendingCompanionPotions.Count > 0;
++        if (!any || guild == null) return;
++        foreach (var id in ArenaBootstrap.PendingConsumed)
++        {
++            var def = Consumables.Find(id);
++            if (ConsumableRules.Spend(def, guild.PlayerGear, guild.PlayerStorage)) ConsumableRules.ApplyNeeds(def, guild.PlayerAdventurer);
++        }
++        if (ArenaBootstrap.PendingQuickBar != null) guild.PlayerGear.QuickBar.Load(ArenaBootstrap.PendingQuickBar);
++        var me = guild.PlayerAdventurer;
++        foreach (var pair in ArenaBootstrap.PendingCompanionPotions)
++        {
++            var a = guild.Adventurers.Find(x => x != me && x.Name == pair.Key);
++            if (a != null) a.Potions = Mathf.Max(0, a.Potions - pair.Value);
++        }
++        ArenaBootstrap.ClearConsumableHandover();
++        Save();
++    }
++
++    // Each frame the player walks free (no panel has the keys): the slot keys, and the item at the mouth.
++    void QuickBarUpdate(Keyboard keyboard)
++    {
++        quickTickFrame = Time.frameCount;
++        if (guild == null) return;
++        if (building || playerCooking) CancelQuickItem();
++        else
++        {
++            string id = QuickBarHud.Pressed(keyboard, guild.PlayerGear.QuickBar, guild.PlayerGear.CountResource, healthKey: false);
++            if (id != null) UseQuickItem(id);
++        }
++        if (cam) ConsumableSound.Tick(quickUse, ref nextQuickSound, cam.position);
++        var done = quickUse.Tick(Time.deltaTime);
++        if (done == null || !ConsumableRules.Spend(done, guild.PlayerGear, guild.PlayerStorage)) return;
++        ConsumableRules.ApplyNeeds(done, guild.PlayerAdventurer);
++        ShowFloatingNote($"{(done.IsDrink ? "Bebiste" : "Comiste")}: {QuickBarHud.Name(narrative, done.Id)}");
++    }
++
++    void UseQuickItem(string itemId)
++    {
++        var def = Consumables.Find(itemId);
++        if (def == null) return;
++        if (def.Kind is not (ConsumableKind.Food or ConsumableKind.Water))
++        {
++            ShowFloatingNote("Las pociones se guardan para la salida.");
++            return;
++        }
++        if (quickUse.Start(def, guild.PlayerGear.CountResource(itemId)) == ConsumableBlock.NoneCarried)
++            ShowFloatingNote($"No te queda: {QuickBarHud.Name(narrative, itemId)}");
++    }
++
++    void CancelQuickItem()
++    {
++        if (quickUse.Interrupt()) ShowFloatingNote("Interrumpido: no se gastó.");
++    }
++
++    // A press on a backpack cell holding a consumable starts dragging it toward the bar; the cell keeps its own click.
++    void QuickBarDragSource(Rect rect, GearItem item)
++    {
++        var evt = Event.current;
++        if (item != null && item.Kind == GearKind.Resource && evt != null && evt.type == EventType.MouseDown && evt.button == 0 && rect.Contains(evt.mousePosition))
++            quickBarHud.BeginDrag(item.ResourceId);
++    }
++
++    void DrawQuickBar()
++    {
++        if (guild == null) return;
++        if (Time.frameCount - quickTickFrame > 1) CancelQuickItem(); // a panel took the keys: the hand comes down, nothing is spent
++        if (showPause || counterMode || showPartyNote || showPlotNote || showBossMenu || showStorageMenu || showShowcaseMenu || openShop != null
++            || showContractsMenu || showClassMenu || TutorialDialogueShown || MapOpen || ReturnSummaryOpen) return;
++        quickBarHud.Draw(guild.PlayerGear.QuickBar, guild.PlayerGear.CountResource, narrative, quickUse, false, out _);
++        quickBarHud.DrawCastBar(quickUse, narrative);
++    }
++}
+diff --git a/Juego/Assets/Scripts/Game/GuildBootstrap.cs b/Juego/Assets/Scripts/Game/GuildBootstrap.cs
+index b154121..a5530d2 100644
+--- a/Juego/Assets/Scripts/Game/GuildBootstrap.cs
++++ b/Juego/Assets/Scripts/Game/GuildBootstrap.cs
+@@ -361,6 +361,7 @@ public partial class GuildBootstrap : MonoBehaviour
+         CollectBossWoodcuttingExperience(ArenaBootstrap.PendingBossWoodcuttingExperience);
+         ArenaBootstrap.PendingBossWoodcuttingExperience = 0;
+         CollectBossScars();
++        CollectOutingConsumables();
+         bool returningFromOuting = Outing.PendingReturn != null;
+         if (returningFromOuting)
+         {
+@@ -549,6 +550,7 @@ public partial class GuildBootstrap : MonoBehaviour
+         ArenaBootstrap.BossWoodcuttingExperience = 0;
+         ArenaBootstrap.PendingBossWoodcuttingExperience = 0;
+         ArenaBootstrap.PendingBossScars.Clear();
++        ArenaBootstrap.ClearConsumableHandover();
+         BuildHall(rng.Next());
+         EnsureShopCounterPlaced(new List<Rect>(hallTaken));
+         SpawnPlayerBody(); // the new guild has no character yet: the old body goes
+@@ -702,6 +704,7 @@ public partial class GuildBootstrap : MonoBehaviour
+         if (PauseMenuOpen(keyboard)) { CancelPlayerCooking(); prevPlayerPos = player.transform.position; return; }
+         PlayerInviteKeys(keyboard);
+         ReceptionKeys(keyboard);
++        QuickBarUpdate(keyboard);
+         if (keyboard.kKey.wasPressedThisFrame) // to the combat arena; the guild is saved and boots again from it on the way back
+         {
+             CancelPlayerCooking();
+@@ -726,6 +729,7 @@ public partial class GuildBootstrap : MonoBehaviour
+         float z = (keyboard.wKey.isPressed ? 1 : 0) - (keyboard.sKey.isPressed ? 1 : 0);
+         if (keyboard.zKey.wasPressedThisFrame) walkToggled = !walkToggled;
+         BossGait = keyboard.leftShiftKey.isPressed ? Gait.Run : walkToggled ? Gait.Walk : Gait.Trot;
++        if (QuickItemInUse) BossGait = Gait.Walk; // eating or drinking: at a walk
+         // shortcut: the guild has no stat sheet for the Boss yet, so the standard trot is the base speed and the run counts the body only.
+         float speed = GaitRules.Speed(BossGait, GaitTuning.StandardSpeed, CombatRules.RunFactor(CombatTuning.PlayerBodyKg));
+         if (playerFigure) playerFigure.Pace = BossGait;
+@@ -2639,6 +2643,7 @@ public partial class GuildBootstrap : MonoBehaviour
+         DrawStorageMenu();
+         DrawShowcaseMenu();
+         DrawInventoryMenu();
++        DrawQuickBar();
+         DrawFaceGestures();
+         DrawShopMenu();
+         DrawCounterBar();
+diff --git a/Juego/Assets/Scripts/Game/QuickBarHud.cs b/Juego/Assets/Scripts/Game/QuickBarHud.cs
+new file mode 100644
+index 0000000..126bb51
+--- /dev/null
++++ b/Juego/Assets/Scripts/Game/QuickBarHud.cs
+@@ -0,0 +1,260 @@
++using System;
++using AdventurersGuild.Core;
++using UnityEngine;
++using UnityEngine.InputSystem;
++
++// The item slots of the action bar (QuickBar), drawn the same in the guild and in the arena: to the right of the five skill
++// diamonds, keys 6-9, and in a fight one more slot for the best health potion carried (Q). Items are dragged from the
++// inventory's backpack onto a slot and between slots; right click empties a slot; a click with a free cursor uses the item.
++// Also the small centred bar shown while an item is at the mouth.
++public sealed class QuickBarHud
++{
++    public const Key HealthKey = Key.Q;
++    public static readonly Key[] SlotKeys = { Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9 };
++
++    // Unscaled pixels.
++    const float SlotSize = 44f, SlotGap = 8f;
++    const float BarOffsetX = 196f;     // from the screen centre to the first slot: past the fifth skill diamond
++    const float BarBottom = 82f;       // from the screen bottom to the slots' top
++    const float KeyCapWidth = 22f, KeyCapHeight = 18f, KeyCapGap = 3f;
++    const float ProgressHeight = 5f;
++    const float CastWidth = 220f, CastHeight = 12f, CastLabelHeight = 20f;
++    const float CastOffsetY = 96f;     // below the crosshair
++    const float EmptyAlpha = 0.35f;    // a slot whose item ran out
++    const int HealthSlot = -1, NoSlot = -2, FromPack = -3;
++
++    static readonly Color CooldownShade = new Color(0f, 0f, 0f, 0.68f);
++    static readonly Color CastFill = new Color(0.18f, 0.75f, 0.44f);
++
++    string dragId;
++    int dragFrom = NoSlot;
++    readonly GearItem[] icons = new GearItem[QuickBar.Size + 2]; // the health slot, the item slots, the dragged one
++    GUIStyle label;
++    int labelFont = -1;
++
++    public bool Dragging => dragId != null;
++
++    // A backpack cell was pressed: its item follows the cursor until the button is let go.
++    public void BeginDrag(string itemId)
++    {
++        if (Consumables.Find(itemId) == null) return;
++        dragId = itemId;
++        dragFrom = FromPack;
++    }
++
++    // The item whose key went down this frame, or null: 6-9 for the slots, and with healthKey the best health potion carried
++    // (the plain minor potion when none is carried, so the caller can say so).
++    public static string Pressed(Keyboard k, QuickBar bar, Func<string, int> carried, bool healthKey)
++    {
++        if (k == null || bar == null || k.altKey.isPressed) return null;
++        for (int i = 0; i < SlotKeys.Length; i++)
++            if (k[SlotKeys[i]].wasPressedThisFrame && bar[i] != null) return bar[i];
++        if (healthKey && k[HealthKey].wasPressedThisFrame) return Consumables.BestHealthPotion(carried)?.Id ?? Guild.PotionId;
++        return null;
++    }
++
++    public static string Name(NarrativeData story, string itemId)
++    {
++        string unit = story?.FindResource(itemId)?.Unit;
++        if (string.IsNullOrEmpty(unit)) return itemId ?? "";
++        return char.ToUpperInvariant(unit[0]) + unit.Substring(1);
++    }
++
++    // Draws the bar and handles its mouse. True when a slot changed; clicked is the item of a slot pressed and let go on it.
++    public bool Draw(QuickBar bar, Func<string, int> carried, NarrativeData story, ConsumableUse use, bool healthSlot, out string clicked)
++    {
++        clicked = null;
++        var evt = Event.current;
++        if (bar == null || carried == null || evt == null) return false;
++        float s = UiTheme.Scale;
++        EnsureStyle(s);
++        float size = Mathf.Round(SlotSize * s), gap = Mathf.Round(SlotGap * s);
++        float x0 = Screen.width * 0.5f + Mathf.Round(BarOffsetX * s);
++        float y = Screen.height - Mathf.Round(BarBottom * s);
++        bool changed = false;
++        int hover = NoSlot;
++        int first = healthSlot ? HealthSlot : 0;
++        for (int i = first; i < QuickBar.Size; i++)
++        {
++            var r = new Rect(x0 + (i - first) * (size + gap), y, size, size);
++            string id = i == HealthSlot ? Consumables.BestHealthPotion(carried)?.Id : bar[i];
++            DrawSlot(r, i, id, id != null ? carried(id) : 0, i == HealthSlot ? "Q" : (i + 6).ToString(), story, use, s);
++            if (!r.Contains(evt.mousePosition)) continue;
++            hover = i;
++            if (evt.type != EventType.MouseDown) continue;
++            if (evt.button == 1 && i >= 0)
++            {
++                bar.Clear(i);
++                changed = true;
++                evt.Use();
++            }
++            else if (evt.button == 0 && id != null)
++            {
++                dragId = id;
++                dragFrom = i;
++                evt.Use();
++            }
++        }
++
++        // rawType: the backpack cell that started the drag owns the release and has already used the event.
++        if (dragId != null && evt.rawType == EventType.MouseUp && evt.button == 0)
++        {
++            if (hover != NoSlot && hover == dragFrom) clicked = dragId;
++            else if (hover >= 0 && dragFrom >= 0) changed |= bar.Swap(dragFrom, hover);
++            else if (hover >= 0) changed |= bar.Assign(hover, dragId);
++            dragId = null;
++            dragFrom = NoSlot;
++        }
++        if (dragId != null && evt.type == EventType.Repaint)
++        {
++            // The release was never seen (the panel closed under the cursor): drop the drag.
++            if (Mouse.current != null && !Mouse.current.leftButton.isPressed) { dragId = null; dragFrom = NoSlot; }
++            else
++            {
++                var item = IconFor(icons.Length - 1, dragId, story);
++                var at = evt.mousePosition;
++                GearIcons.Draw(new Rect(at.x - size * 0.5f, at.y - size * 0.5f, size, size), item, GearText.OutlineColor(item), Name(story, dragId));
++            }
++        }
++        return changed;
++    }
++
++    // "Bebiendo… / Comiendo…" with the item's name over a thin bar, centred under the crosshair.
++    public void DrawCastBar(ConsumableUse use, NarrativeData story)
++    {
++        if (use == null || !use.Active) return;
++        float s = UiTheme.Scale;
++        EnsureStyle(s);
++        float bw = Mathf.Round(CastWidth * s), bh = Mathf.Round(CastHeight * s), lh = Mathf.Round(CastLabelHeight * s);
++        float x = Screen.width * 0.5f - bw * 0.5f, y = Screen.height * 0.5f + Mathf.Round(CastOffsetY * s);
++        var def = use.Current;
++        string title = $"{(def.IsDrink ? "Bebiendo" : "Comiendo")}… {Name(story, def.Id)}";
++        var titleRect = new Rect(x - bw * 0.5f, y - lh - 2f, bw * 2f, lh);
++        Text(new Rect(titleRect.x + 1f, titleRect.y + 1f, titleRect.width, titleRect.height), title, new Color(0f, 0f, 0f, 0.85f), TextAnchor.MiddleCenter);
++        Text(titleRect, title, UiTheme.TextColor, TextAnchor.MiddleCenter);
++        var bar = new Rect(x, y, bw, bh);
++        Solid(bar, UiTheme.WindowBgColor);
++        Solid(new Rect(bar.x + 1f, bar.y + 1f, Mathf.Max(0f, (bar.width - 2f) * use.Progress), Mathf.Max(0f, bar.height - 2f)), CastFill);
++        Frame(bar, UiTheme.BorderColor);
++        Text(new Rect(bar.xMax + Mathf.Round(6f * s), bar.y - 4f, Mathf.Round(60f * s), bar.height + 8f),
++            $"{Mathf.Max(0f, def.UseSeconds - use.Elapsed):0.0} s", UiTheme.TextColor, TextAnchor.MiddleLeft);
++    }
++
++    void DrawSlot(Rect r, int slot, string id, int count, string keyText, NarrativeData story, ConsumableUse use, float s)
++    {
++        Solid(r, UiTheme.WindowBgColor);
++        var def = Consumables.Find(id);
++        if (def != null)
++        {
++            var item = IconFor(slot - HealthSlot, id, story);
++            var prev = GUI.color;
++            GUI.color = new Color(1f, 1f, 1f, count > 0 ? 1f : EmptyAlpha);
++            GearIcons.Draw(r, item, GearText.OutlineColor(item), Name(story, id));
++            GUI.color = prev;
++            if (use != null && def.SharesPotionCooldown && use.PotionCooldownLeft > 0f)
++            {
++                float share = Mathf.Clamp01(use.PotionCooldownLeft / ConsumableTuning.PotionCooldownSeconds);
++                Solid(new Rect(r.x, r.y, r.width, r.height * share), CooldownShade);
++                Text(r, $"{use.PotionCooldownLeft:0.0}", UiTheme.WarningColor, TextAnchor.MiddleCenter);
++            }
++            if (use != null && use.Current == def)
++            {
++                float ph = Mathf.Round(ProgressHeight * s);
++                Solid(new Rect(r.x, r.yMax - ph, r.width * use.Progress, ph), UiTheme.AccentColor);
++            }
++            Text(new Rect(r.x, r.y, r.width - 3f, r.height - 1f), $"x{count}", count > 0 ? Color.white : UiTheme.WarningColor, TextAnchor.LowerRight);
++        }
++        else Frame(r, UiTheme.BorderColor);
++
++        float kw = Mathf.Round(KeyCapWidth * s), kh = Mathf.Round(KeyCapHeight * s);
++        var key = new Rect(r.center.x - kw * 0.5f, r.yMax + Mathf.Round(KeyCapGap * s), kw, kh);
++        Solid(key, UiTheme.WindowBgColor);
++        Frame(key, UiTheme.BorderColor);
++        Text(key, keyText, UiTheme.AccentColor, TextAnchor.MiddleCenter);
++    }
++
++    // One stack of the item, only to hand GearIcons its id and rarity; kept while the slot holds the same item.
++    GearItem IconFor(int cache, string id, NarrativeData story)
++    {
++        var item = icons[cache];
++        if (item == null || item.ResourceId != id)
++            icons[cache] = item = GearItem.OfResource(id, 1, story?.FindResource(id)?.Rarity ?? Rarity.Common);
++        return item;
++    }
++
++    void EnsureStyle(float s)
++    {
++        int font = Mathf.RoundToInt(11f * s);
++        if (label != null && labelFont == font) return;
++        labelFont = font;
++        label = new GUIStyle(GUI.skin.label) { fontSize = font, fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Overflow, padding = new RectOffset(0, 0, 0, 0) };
++        label.normal.textColor = label.hover.textColor = label.active.textColor = label.focused.textColor = Color.white;
++    }
++
++    void Text(Rect r, string text, Color colour, TextAnchor anchor)
++    {
++        var prev = GUI.color;
++        GUI.color = colour;
++        label.alignment = anchor;
++        GUI.Label(r, text, label);
++        GUI.color = prev;
++    }
++
++    static void Solid(Rect r, Color colour)
++    {
++        var prev = GUI.color;
++        GUI.color = colour;
++        GUI.DrawTexture(r, Texture2D.whiteTexture);
++        GUI.color = prev;
++    }
++
++    static void Frame(Rect r, Color colour)
++    {
++        Solid(new Rect(r.x, r.y, r.width, 1f), colour);
++        Solid(new Rect(r.x, r.yMax - 1f, r.width, 1f), colour);
++        Solid(new Rect(r.x, r.y, 1f, r.height), colour);
++        Solid(new Rect(r.xMax - 1f, r.y, 1f, r.height), colour);
++    }
++}
++
++// Gulps and crunches made from sine blips and noise, like CombatFx's own sounds: no audio files.
++public static class ConsumableSound
++{
++    const int Rate = 22050;
++    const float Length = 1.3f;   // seconds of one clip; a longer use plays it again
++    const float Volume = 0.55f;
++    const int Beats = 3;         // gulps or bites per clip
++    static AudioClip gulp, crunch;
++
++    // Call every frame with the character's use: plays the clip when the use starts and again each Length seconds of it.
++    public static void Tick(ConsumableUse use, ref float nextAt, Vector3 at)
++    {
++        if (use == null || !use.Active) { nextAt = 0f; return; }
++        if (use.Elapsed < nextAt) return;
++        nextAt = use.Elapsed + Length;
++        AudioSource.PlayClipAtPoint(use.Current.IsDrink ? Gulp : Crunch, at, Volume);
++    }
++
++    static AudioClip Gulp => gulp ? gulp : gulp = Make("gulp", (t, beat, noise) =>
++        Mathf.Sin(2f * Mathf.PI * (300f - 420f * beat) * beat) * Mathf.Min(1f, beat * 60f) * Mathf.Exp(-beat * 16f) * 0.6f);
++
++    static AudioClip Crunch => crunch ? crunch : crunch = Make("crunch", (t, beat, noise) =>
++        noise * Mathf.Exp(-beat * 22f) * 0.5f + Mathf.Sin(2f * Mathf.PI * 140f * beat) * Mathf.Exp(-beat * 30f) * 0.25f);
++
++    // wave(time, time since the current beat began, white noise in -1..1).
++    static AudioClip Make(string name, Func<float, float, float, float> wave)
++    {
++        int n = (int)(Rate * Length);
++        var data = new float[n];
++        var rng = new System.Random(7);
++        float beatLength = Length / Beats;
++        for (int i = 0; i < n; i++)
++        {
++            float t = i / (float)Rate;
++            data[i] = Mathf.Clamp(wave(t, t % beatLength, (float)rng.NextDouble() * 2f - 1f), -1f, 1f);
++        }
++        var clip = AudioClip.Create(name, n, 1, Rate, false);
++        clip.SetData(data, 0);
++        return clip;
++    }
++}
+diff --git a/Juego/Assets/Tests/AdventurerModeTests.cs b/Juego/Assets/Tests/AdventurerModeTests.cs
+index fe4dd8f..df42c0e 100644
+--- a/Juego/Assets/Tests/AdventurerModeTests.cs
++++ b/Juego/Assets/Tests/AdventurerModeTests.cs
+@@ -264,7 +264,7 @@ namespace AdventurersGuild.Core.Tests
+             g.PlayerStorage.AddResource(Crafting.CopperOreId, 11);
+             g.PlayerStorage.AddWeapon(WeaponGenerator.Generate(WeaponFamily.Axe, 33, null, Rarity.Rare));
+             var restored = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g))));
+-            Assert.AreEqual(61, SaveFormat.Version); // 61: cooking (Wheat, main job experience)
++            Assert.AreEqual(62, SaveFormat.Version); // 62: quick bar (GearData.QuickBar)
+             Assert.AreEqual(11, restored.PlayerStorage.Resources[Crafting.CopperOreId]);
+             Assert.AreEqual(1, restored.PlayerStorage.Weapons.Count);
+             Assert.AreEqual(WeaponFamily.Axe, restored.PlayerStorage.Weapons[0].Family);
+diff --git a/Juego/Assets/Tests/BossGearTests.cs b/Juego/Assets/Tests/BossGearTests.cs
+index 66095b6..1b06dc9 100644
+--- a/Juego/Assets/Tests/BossGearTests.cs
++++ b/Juego/Assets/Tests/BossGearTests.cs
+@@ -287,7 +287,7 @@ namespace AdventurersGuild.Core.Tests
+             gear.Backpack[BossGear.BackpackSize - 1] = GearItem.OfWeapon(WeaponGenerator.Generate(WeaponFamily.Wand, 55, null, Rarity.Common));
+ 
+             gear.TopTuckedIn = true;
+-            Assert.AreEqual(61, SaveFormat.Version); // 61: cooking (Wheat, main job experience)
++            Assert.AreEqual(62, SaveFormat.Version); // 62: quick bar (GearData.QuickBar)
+             var json = SaveFormat.Write(SaveFormat.Capture(g));
+             var restored = SaveFormat.Restore(SaveFormat.Read(json));
+             var loaded = restored.PlayerGear;
+diff --git a/Juego/Assets/Tests/BossRelationTests.cs b/Juego/Assets/Tests/BossRelationTests.cs
+index ac9b1c2..9cb6cf4 100644
+--- a/Juego/Assets/Tests/BossRelationTests.cs
++++ b/Juego/Assets/Tests/BossRelationTests.cs
+@@ -268,7 +268,7 @@ namespace AdventurersGuild.Core.Tests
+         [Test]
+         public void SaveRoundTripKeepsBossRelationAndVersion41LoadsZero()
+         {
+-            Assert.AreEqual(61, SaveFormat.Version); // 61: cooking (Wheat, main job experience)
++            Assert.AreEqual(62, SaveFormat.Version); // 62: quick bar (GearData.QuickBar)
+ 
+             var g = new Guild();
+             g.Adventurers.Add(new Adventurer("Ana") { BossRelation = -65 });
+diff --git a/Juego/Assets/Tests/ConsumableTests.cs b/Juego/Assets/Tests/ConsumableTests.cs
+new file mode 100644
+index 0000000..ac05a33
+--- /dev/null
++++ b/Juego/Assets/Tests/ConsumableTests.cs
+@@ -0,0 +1,233 @@
++using System.IO;
++using NUnit.Framework;
++using UnityEngine;
++
++namespace AdventurersGuild.Core.Tests
++{
++    // Drinking and eating by hand: use time, interruption, the shared potion cooldown, heal over time, the canteen swap,
++    // the action bar's item slots and their place in the save.
++    public class ConsumableTests
++    {
++        static ConsumableDef Potion => Consumables.Find(Guild.PotionId);
++        static ConsumableDef Bread => Consumables.Find(NeedsTuning.BreadId);
++        static ConsumableDef Canteen => Consumables.Find(ShowcaseTuning.FullCanteenId);
++
++        [Test]
++        public void EveryConsumableIsARealItemWithItsNumbers()
++        {
++            var data = NarrativeData.Parse(File.ReadAllText(Path.Combine(Application.dataPath, "Resources", "Narrativa.json")));
++            foreach (var def in Consumables.All)
++            {
++                Assert.IsNotNull(data.FindResource(def.Id), def.Id);
++                Assert.Greater(def.UseSeconds, 0f, def.Id);
++                Assert.IsTrue(def.MoveWhileUsing && def.StaggerInterrupts, def.Id);
++            }
++            Assert.AreEqual(ConsumableTuning.PotionUseSeconds, Potion.UseSeconds);
++            Assert.AreEqual(ConsumableTuning.MinorHealthShare, Potion.HealthShare);
++            Assert.AreEqual(ConsumableTuning.MinorHealthSeconds, Potion.HealSeconds);
++            Assert.AreEqual(ConsumableTuning.BreadUseSeconds, Bread.UseSeconds);
++            Assert.AreEqual(NeedsTuning.BreadRestores, Bread.Hunger);
++            Assert.AreEqual(ConsumableTuning.CanteenUseSeconds, Canteen.UseSeconds);
++            Assert.AreEqual(NeedsTuning.WaterRestores, Canteen.Thirst);
++            Assert.AreEqual(ShowcaseTuning.CanteenId, Canteen.LeavesId);
++            Assert.IsNull(Consumables.Find("piedra"));
++            Assert.IsNull(Consumables.Find(null));
++        }
++
++        [Test]
++        public void AUseTakesItsSecondsAndOnlyThenIsDone()
++        {
++            var use = new ConsumableUse();
++            Assert.AreEqual(ConsumableBlock.Unknown, use.Start(null, 3));
++            Assert.AreEqual(ConsumableBlock.NoneCarried, use.Start(Potion, 0));
++            Assert.AreEqual(ConsumableBlock.None, use.Start(Potion, 1));
++            Assert.IsTrue(use.Active);
++            Assert.AreEqual(ConsumableBlock.Busy, use.Start(Bread, 1), "one thing at the mouth at a time");
++
++            Assert.IsNull(use.Tick(ConsumableTuning.PotionUseSeconds * 0.5f));
++            Assert.AreEqual(0.5f, use.Progress, 1e-4f);
++            Assert.AreSame(Potion, use.Tick(ConsumableTuning.PotionUseSeconds * 0.5f + 0.01f));
++            Assert.IsFalse(use.Active);
++            Assert.AreEqual(0f, use.Progress);
++        }
++
++        [Test]
++        public void AnInterruptedUseKeepsTheItemAndStartsNoCooldown()
++        {
++            var gear = new BossGear();
++            gear.AddResource(Guild.PotionId, 2);
++            var use = new ConsumableUse();
++            use.Start(Potion, gear.CountResource(Guild.PotionId));
++            use.Tick(ConsumableTuning.PotionUseSeconds * 0.9f);
++            Assert.IsTrue(use.Interrupt());
++            Assert.IsFalse(use.Interrupt(), "nothing left to cut short");
++            Assert.IsNull(use.Tick(1f), "the cut use never finishes");
++            Assert.AreEqual(2, gear.CountResource(Guild.PotionId), "only a finished use spends the item");
++            Assert.AreEqual(0f, use.PotionCooldownLeft);
++            Assert.AreEqual(ConsumableBlock.None, use.Start(Potion, 2), "it can be drunk again at once");
++        }
++
++        [Test]
++        public void PotionsShareOneCooldownAndFoodDoesNot()
++        {
++            var use = new ConsumableUse();
++            var mana = Consumables.Find(Guild.ManaPotionId);
++            var vigor = Consumables.Find(Guild.VigorPotionId);
++            use.Start(Potion, 1);
++            Assert.AreSame(Potion, use.Tick(ConsumableTuning.PotionUseSeconds));
++            Assert.AreEqual(ConsumableTuning.PotionCooldownSeconds, use.PotionCooldownLeft);
++            Assert.AreEqual(ConsumableBlock.PotionCooldown, use.CanStart(Potion, 1));
++            Assert.AreEqual(ConsumableBlock.PotionCooldown, use.CanStart(mana, 1));
++            Assert.AreEqual(ConsumableBlock.PotionCooldown, use.CanStart(vigor, 1));
++            Assert.AreEqual(ConsumableBlock.None, use.CanStart(Consumables.Find(Guild.AntidoteId), 1));
++            Assert.AreEqual(ConsumableBlock.None, use.CanStart(Bread, 1));
++            Assert.AreEqual(ConsumableBlock.None, use.CanStart(Canteen, 1));
++
++            use.Tick(ConsumableTuning.PotionCooldownSeconds - 0.5f);
++            Assert.AreEqual(ConsumableBlock.PotionCooldown, use.CanStart(mana, 1));
++            use.Tick(0.5f);
++            Assert.AreEqual(ConsumableBlock.None, use.CanStart(mana, 1));
++
++            // Bread starts no potion cooldown.
++            use.Start(Bread, 1);
++            Assert.AreSame(Bread, use.Tick(ConsumableTuning.BreadUseSeconds));
++            Assert.AreEqual(0f, use.PotionCooldownLeft);
++        }
++
++        [Test]
++        public void AMinorPotionHealsItsShareOverItsSeconds()
++        {
++            const float maxHealth = 200f;
++            float total = ConsumableRules.HealthTotal(Potion, maxHealth);
++            Assert.AreEqual(maxHealth * ConsumableTuning.MinorHealthShare, total, 1e-4f);
++
++            var heal = new HealOverTime();
++            heal.Add(total, Potion.HealSeconds);
++            float healed = 0f;
++            for (int i = 0; i < 20; i++) healed += heal.Tick(ConsumableTuning.MinorHealthSeconds / 40f); // half the time
++            Assert.AreEqual(total * 0.5f, healed, 0.01f, "half the health at half the time");
++            for (int i = 0; i < 40; i++) healed += heal.Tick(ConsumableTuning.MinorHealthSeconds / 40f);
++            Assert.AreEqual(total, healed, 0.01f, "never more than the potion holds");
++            Assert.AreEqual(0f, heal.Left, 1e-4f);
++            Assert.AreEqual(0f, heal.Tick(1f));
++
++            // No time: all at once.
++            heal.Add(30f, 0f);
++            Assert.AreEqual(30f, heal.Tick(0.01f), 1e-4f);
++        }
++
++        [Test]
++        public void DrinkingACanteenLeavesItEmptyInThePack()
++        {
++            var gear = new BossGear();
++            var storage = new PlayerStorage();
++            gear.AddResource(ShowcaseTuning.FullCanteenId, 2);
++            Assert.IsTrue(ConsumableRules.Spend(Canteen, gear, storage));
++            Assert.AreEqual(1, gear.CountResource(ShowcaseTuning.FullCanteenId));
++            Assert.AreEqual(1, gear.CountResource(ShowcaseTuning.CanteenId));
++
++            // A pack with no cell for the empty one: it goes to the personal storage, never lost.
++            var full = new BossGear();
++            full.AddResource(ShowcaseTuning.FullCanteenId, 2);
++            for (int i = 0; i < BossGear.BackpackSize; i++)
++                if (full.Backpack[i] == null) full.Backpack[i] = GearItem.OfResource("piedra", GearTuning.StackMax);
++            Assert.IsTrue(ConsumableRules.Spend(Canteen, full, storage));
++            Assert.AreEqual(0, full.CountResource(ShowcaseTuning.CanteenId));
++            Assert.AreEqual(1, storage.Resources[ShowcaseTuning.CanteenId]);
++
++            Assert.IsFalse(ConsumableRules.Spend(Canteen, new BossGear(), storage), "none carried: nothing happens");
++            Assert.IsTrue(ConsumableRules.Spend(Potion, WithOne(Guild.PotionId)), "a potion leaves nothing behind");
++        }
++
++        static BossGear WithOne(string id)
++        {
++            var gear = new BossGear();
++            gear.AddResource(id, 1);
++            return gear;
++        }
++
++        [Test]
++        public void BreadAndWaterRestoreTheNeedsAndPotionsThePools()
++        {
++            var a = new Adventurer("Lyra") { Hunger = 30, Thirst = 80 };
++            ConsumableRules.ApplyNeeds(Bread, a);
++            ConsumableRules.ApplyNeeds(Canteen, a);
++            Assert.AreEqual(30 + NeedsTuning.BreadRestores, a.Hunger, 1e-9);
++            Assert.AreEqual(NeedsTuning.Full, a.Thirst, 1e-9, "capped at full");
++            ConsumableRules.ApplyNeeds(Bread, null); // the Boss has no needs
++
++            var mana = new Vigor(100f);
++            var vigor = new Vigor(100f);
++            mana.Spend(90f, 0);
++            vigor.Spend(90f, 0);
++            var statuses = new StatusSet();
++            statuses.Apply(Status.Poison);
++            statuses.Apply(Status.Burn);
++
++            Assert.AreEqual(100f * PotionRules.ManaShare, ConsumableRules.ApplyPools(Consumables.Find(Guild.ManaPotionId), mana, vigor, statuses), 1e-4f);
++            Assert.AreEqual(10f + 100f * PotionRules.ManaShare, mana.Current, 1e-4f);
++            Assert.AreEqual(10f, vigor.Current, 1e-4f, "a mana potion leaves the vigor alone");
++            Assert.AreEqual(PotionRules.VigorAmount, ConsumableRules.ApplyPools(Consumables.Find(Guild.VigorPotionId), mana, vigor, statuses), 1e-4f);
++
++            var antidote = Consumables.Find(Guild.AntidoteId);
++            Assert.AreEqual(1f, ConsumableRules.ApplyPools(antidote, mana, vigor, statuses));
++            Assert.IsFalse(statuses.Has(Status.Poison));
++            Assert.IsTrue(statuses.Has(Status.Burn), "an antidote cures poison only");
++            Assert.AreEqual(0f, ConsumableRules.ApplyPools(antidote, mana, vigor, statuses), "no poison: nothing to cure");
++        }
++
++        [Test]
++        public void TheBarHoldsConsumablesOnlyAndEachOnce()
++        {
++            var bar = new QuickBar();
++            Assert.IsFalse(bar.Assign(0, "piedra"), "not something to eat or drink");
++            Assert.IsFalse(bar.Assign(QuickBar.Size, Guild.PotionId));
++            Assert.IsTrue(bar.Assign(0, Guild.PotionId));
++            Assert.IsTrue(bar.Assign(1, NeedsTuning.BreadId));
++            Assert.IsTrue(bar.Assign(3, Guild.PotionId), "dropped on another slot it moves there");
++            CollectionAssert.AreEqual(new[] { null, NeedsTuning.BreadId, null, Guild.PotionId }, bar.ToArray());
++
++            Assert.IsTrue(bar.Swap(1, 3));
++            Assert.IsFalse(bar.Swap(1, 1));
++            CollectionAssert.AreEqual(new[] { null, Guild.PotionId, null, NeedsTuning.BreadId }, bar.ToArray());
++            bar.Clear(1);
++            Assert.IsNull(bar[1]);
++            Assert.IsNull(bar[-1]);
++
++            // The dedicated key drinks the best health potion carried.
++            var gear = new BossGear();
++            Assert.IsNull(Consumables.BestHealthPotion(gear.CountResource));
++            gear.AddResource(Guild.ManaPotionId, 1);
++            Assert.IsNull(Consumables.BestHealthPotion(gear.CountResource), "a mana potion is not a health potion");
++            gear.AddResource(Guild.PotionId, 1);
++            Assert.AreSame(Potion, Consumables.BestHealthPotion(gear.CountResource));
++        }
++
++        [Test]
++        public void TheBarIsSavedAndOlderSavesStartWithItEmpty()
++        {
++            Assert.AreEqual(62, SaveFormat.Version); // 62: quick bar (GearData.QuickBar)
++            var g = new Guild();
++            g.PlayerGear.AddResource(NeedsTuning.BreadId, 2);
++            g.PlayerGear.QuickBar.Assign(1, NeedsTuning.BreadId);
++            g.PlayerGear.QuickBar.Assign(3, Guild.PotionId);
++            var data = SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g)));
++            Assert.AreEqual(SaveFormat.Version, data.Version);
++            var r = SaveFormat.Restore(data);
++            CollectionAssert.AreEqual(new[] { null, NeedsTuning.BreadId, null, Guild.PotionId }, r.PlayerGear.QuickBar.ToArray());
++
++            // An id the table no longer knows is dropped, the rest stay in their slots.
++            data.PlayerGear.QuickBar[1] = "piedra";
++            CollectionAssert.AreEqual(new[] { null, null, null, Guild.PotionId }, SaveFormat.Restore(data).PlayerGear.QuickBar.ToArray());
++
++            // 61: no bar in the save (whatever sits in that field is not trusted): empty.
++            string v61 = "{\"Version\":61,\"Adventurers\":[{\"Name\":\"Ana\"}],"
++                + "\"PlayerGear\":{\"Backpack\":[{\"Kind\":3,\"ResourceId\":\"pan\",\"Count\":2}],\"QuickBar\":[\"pan\"]}}";
++            var oldData = SaveFormat.Read(v61);
++            Assert.AreEqual(SaveFormat.Version, oldData.Version);
++            var old = SaveFormat.Restore(oldData);
++            CollectionAssert.AreEqual(new string[QuickBar.Size], old.PlayerGear.QuickBar.ToArray());
++            Assert.AreEqual(2, old.PlayerGear.CountResource(NeedsTuning.BreadId));
++        }
++    }
++}
+diff --git a/Juego/Assets/Tests/ContractWaveTests.cs b/Juego/Assets/Tests/ContractWaveTests.cs
+index 20dab6c..9083108 100644
+--- a/Juego/Assets/Tests/ContractWaveTests.cs
++++ b/Juego/Assets/Tests/ContractWaveTests.cs
+@@ -298,7 +298,7 @@ namespace AdventurersGuild.Core.Tests
+         [Test]
+         public void SaveRoundTripReturnsReservedMissionToBoardWithoutVersionBump()
+         {
+-            Assert.AreEqual(61, SaveFormat.Version); // 61: cooking (Wheat, main job experience)
++            Assert.AreEqual(62, SaveFormat.Version); // 62: quick bar (GearData.QuickBar)
+             var g = new Guild { Day = 2, DayTime = Guild.HourSeconds * 4 };
+             var onBoard = g.Job(Rank.F, "En tablón");
+             onBoard.PostedDay = 2;
+diff --git a/Juego/Assets/Tests/ErrandBoardTests.cs b/Juego/Assets/Tests/ErrandBoardTests.cs
+index 5561e9c..4063bbe 100644
+--- a/Juego/Assets/Tests/ErrandBoardTests.cs
++++ b/Juego/Assets/Tests/ErrandBoardTests.cs
+@@ -379,7 +379,7 @@ namespace AdventurersGuild.Core.Tests
+         [Test]
+         public void SaveRoundTripPreservesBoardReservedAndAwayErrandsAndZonesAndLoadsV53WithoutErrands()
+         {
+-            Assert.AreEqual(61, SaveFormat.Version); // 61: cooking (Wheat, main job experience)
++            Assert.AreEqual(62, SaveFormat.Version); // 62: quick bar (GearData.QuickBar)
+ 
+             var lib = RealLibrary();
+             var g = new Guild { Day = 2, DayTime = Guild.HourSeconds * 3, Errands = lib };
+diff --git a/Juego/Assets/Tests/GatherTests.cs b/Juego/Assets/Tests/GatherTests.cs
+index f08ebae..d2dc56a 100644
+--- a/Juego/Assets/Tests/GatherTests.cs
++++ b/Juego/Assets/Tests/GatherTests.cs
+@@ -462,7 +462,7 @@ namespace AdventurersGuild.Core.Tests
+ 
+             string json = SaveFormat.Write(SaveFormat.Capture(g));
+             var read = SaveFormat.Read(json);
+-            Assert.AreEqual(61, SaveFormat.Version); // 61: cooking (Wheat, main job experience)
++            Assert.AreEqual(62, SaveFormat.Version); // 62: quick bar (GearData.QuickBar)
+             Assert.AreEqual(SaveFormat.Version, read.Version);
+             var restored = SaveFormat.Restore(read);
+ 
+diff --git a/Juego/Assets/Tests/GuildSiteTests.cs b/Juego/Assets/Tests/GuildSiteTests.cs
+index 9e04e42..7067240 100644
+--- a/Juego/Assets/Tests/GuildSiteTests.cs
++++ b/Juego/Assets/Tests/GuildSiteTests.cs
+@@ -193,7 +193,7 @@ namespace AdventurersGuild.Core.Tests
+             Assert.IsTrue(g.Sites[2].Building);
+ 
+             var data = SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g)));
+-            Assert.AreEqual(61, SaveFormat.Version); // 61: cooking (Wheat, main job experience)
++            Assert.AreEqual(62, SaveFormat.Version); // 62: quick bar (GearData.QuickBar)
+             Assert.AreEqual(SaveFormat.Version, data.Version);
+             var restored = SaveFormat.Restore(data);
+             restored.SetSiteCount(plan.GuildSites.Count);
+@@ -410,7 +410,7 @@ namespace AdventurersGuild.Core.Tests
+             g.Advance(Guild.DaySeconds, new Random(20), (r, dn, n) => "Contrato");
+ 
+             var data = SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g)));
+-            Assert.AreEqual(61, SaveFormat.Version); // 61: cooking (Wheat, main job experience)
++            Assert.AreEqual(62, SaveFormat.Version); // 62: quick bar (GearData.QuickBar)
+             Assert.AreEqual(SaveFormat.Version, data.Version);
+             var restored = SaveFormat.Restore(data, RealData());
+ 
+@@ -846,7 +846,7 @@ namespace AdventurersGuild.Core.Tests
+             g.Sites[2] = new GuildSiteState { SiteId = 2, Kind = GuildSiteKind.Park, Building = false, Level = 1 };
+ 
+             var data = SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g)));
+-            Assert.AreEqual(61, SaveFormat.Version); // 61: cooking (Wheat, main job experience)
++            Assert.AreEqual(62, SaveFormat.Version); // 62: quick bar (GearData.QuickBar)
+             var restored = SaveFormat.Restore(data);
+ 
+             Assert.AreEqual((2, true), (restored.Sites[0].Level, restored.Sites[0].Upgrading));
+diff --git a/Juego/Assets/Tests/KingdomTests.cs b/Juego/Assets/Tests/KingdomTests.cs
+index f9b00b9..3a97816 100644
+--- a/Juego/Assets/Tests/KingdomTests.cs
++++ b/Juego/Assets/Tests/KingdomTests.cs
+@@ -706,7 +706,7 @@ namespace AdventurersGuild.Core.Tests
+         [Test]
+         public void KingdomAndGuildNameSurviveSaveRoundTripAndOldSavesMigrateToNoneAndDefaultName()
+         {
+-            Assert.AreEqual(61, SaveFormat.Version); // 61: cooking (Wheat, main job experience)
++            Assert.AreEqual(62, SaveFormat.Version); // 62: quick bar (GearData.QuickBar)
+ 
+             foreach (var info in Kingdoms.Playable)
+             {
+diff --git a/Juego/Assets/Tests/MemoryTests.cs b/Juego/Assets/Tests/MemoryTests.cs
+index 2cbc8d7..4200ad3 100644
+--- a/Juego/Assets/Tests/MemoryTests.cs
++++ b/Juego/Assets/Tests/MemoryTests.cs
+@@ -178,7 +178,7 @@ namespace AdventurersGuild.Core.Tests
+             g.Adventurers.Add(ana);
+ 
+             var data = SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g)));
+-            Assert.AreEqual(61, SaveFormat.Version); // 61: cooking (Wheat, main job experience)
++            Assert.AreEqual(62, SaveFormat.Version); // 62: quick bar (GearData.QuickBar)
+             Assert.AreEqual(SaveFormat.Version, data.Version);
+             var loaded = SaveFormat.Restore(data);
+ 
+diff --git a/Juego/Assets/Tests/PlayMode/QuickBarTests.cs b/Juego/Assets/Tests/PlayMode/QuickBarTests.cs
+new file mode 100644
+index 0000000..3c745af
+--- /dev/null
++++ b/Juego/Assets/Tests/PlayMode/QuickBarTests.cs
+@@ -0,0 +1,56 @@
++using System.Collections;
++using AdventurersGuild.Core;
++using NUnit.Framework;
++using UnityEngine.InputSystem;
++using UnityEngine.TestTools;
++
++// The action bar's item slots in a fight: key 6 drinks the potion of the first slot from the Boss's own pack.
++public class QuickBarTests : ArenaFixture
++{
++    [UnityTest]
++    public IEnumerator APotionOnTheBarIsDrunkWithItsKeyHealsAndIsSpent()
++    {
++        var gear = BossGear.Starter();
++        gear.AddResource(Guild.PotionId, 2);
++        Assert.IsTrue(gear.QuickBar.Assign(0, Guild.PotionId));
++        ArenaBootstrap.BossGear = gear;
++        try
++        {
++            Player.HurtForTest(Player.MaxHealth * 0.6f);
++            yield return null;
++            Assert.IsTrue(Player.Alive);
++
++            // An attack cuts the gulp short: the potion stays in the pack and no cooldown starts.
++            yield return Press(Key.Digit6);
++            Assert.IsTrue(Player.UsingConsumable, "key 6 starts drinking the item of the first slot");
++            yield return Click();
++            yield return null;
++            Assert.IsFalse(Player.UsingConsumable, "attacking cancels the use");
++            Assert.AreEqual(2, gear.CountResource(Guild.PotionId), "an interrupted use does not spend the item");
++            Assert.AreEqual(0f, Player.Consumable.PotionCooldownLeft);
++            yield return WaitUntil(() => Player.Current == ArenaPlayer.Action.Idle, 4f, "the swing to end");
++
++            float before = Player.Health;
++            yield return Press(Key.Digit6);
++            Assert.IsTrue(Player.UsingConsumable);
++            Assert.AreEqual(2, gear.CountResource(Guild.PotionId), "not spent until the use time is over");
++            yield return WaitUntil(() => !Player.UsingConsumable, ConsumableTuning.PotionUseSeconds + 1f, "the potion to be drunk");
++            Assert.AreEqual(1, gear.CountResource(Guild.PotionId), "one potion left the pack");
++            Assert.Greater(Player.Consumable.PotionCooldownLeft, 0f, "the shared potion cooldown runs");
++            Assert.Contains(Guild.PotionId, ArenaBootstrap.PendingConsumed, "the guild is told what was used up");
++
++            yield return Wait(ConsumableTuning.MinorHealthSeconds + 0.5f);
++            Assert.Greater(Player.Health, before + Player.MaxHealth * (ConsumableTuning.MinorHealthShare - 0.05f), "the potion healed its share over its seconds");
++
++            // In cooldown the key does nothing.
++            yield return Press(Key.Digit6);
++            Assert.IsFalse(Player.UsingConsumable);
++            Assert.AreEqual(1, gear.CountResource(Guild.PotionId));
++        }
++        finally
++        {
++            ArenaBootstrap.BossGear = null;
++            ArenaBootstrap.ClearConsumableHandover();
++        }
++    }
++}
+diff --git a/Juego/Assets/Tests/ReceptionTests.cs b/Juego/Assets/Tests/ReceptionTests.cs
+index 38dd907..d0a4842 100644
+--- a/Juego/Assets/Tests/ReceptionTests.cs
++++ b/Juego/Assets/Tests/ReceptionTests.cs
+@@ -96,7 +96,7 @@ namespace AdventurersGuild.Core.Tests
+             string json = SaveFormat.Write(SaveFormat.Capture(g));
+             var restored = SaveFormat.Restore(SaveFormat.Read(json));
+ 
+-            Assert.AreEqual(61, SaveFormat.Version); // 61: cooking (Wheat, main job experience)
++            Assert.AreEqual(62, SaveFormat.Version); // 62: quick bar (GearData.QuickBar)
+             Assert.AreEqual(2, restored.Adventurers[0].Grudges);
+             Assert.AreEqual(0, restored.Adventurers[1].Grudges);
+ 
+diff --git a/Juego/Assets/Tests/ReceptionistTests.cs b/Juego/Assets/Tests/ReceptionistTests.cs
+index c7ab05f..ade0d30 100644
+--- a/Juego/Assets/Tests/ReceptionistTests.cs
++++ b/Juego/Assets/Tests/ReceptionistTests.cs
+@@ -224,7 +224,7 @@ namespace AdventurersGuild.Core.Tests
+ 
+             string json = SaveFormat.Write(SaveFormat.Capture(g));
+             var data = SaveFormat.Read(json);
+-            Assert.AreEqual(61, SaveFormat.Version); // 61: cooking (Wheat, main job experience)
++            Assert.AreEqual(62, SaveFormat.Version); // 62: quick bar (GearData.QuickBar)
+             Assert.AreEqual(SaveFormat.Version, data.Version);
+ 
+             var loaded = SaveFormat.Restore(data);
+diff --git a/Juego/Assets/Tests/SaveTests.cs b/Juego/Assets/Tests/SaveTests.cs
+index 31323f1..07b2b8f 100644
+--- a/Juego/Assets/Tests/SaveTests.cs
++++ b/Juego/Assets/Tests/SaveTests.cs
+@@ -88,7 +88,7 @@ namespace AdventurersGuild.Core.Tests
+             StringAssert.Contains("\"Family\":16", json);
+             StringAssert.Contains("\"Family\":17", json);
+             StringAssert.Contains("\"Family\":15", json);
+-            Assert.AreEqual(61, SaveFormat.Version); // 61: cooking (Wheat, main job experience)
++            Assert.AreEqual(62, SaveFormat.Version); // 62: quick bar (GearData.QuickBar)
+             var r = SaveFormat.Restore(SaveFormat.Read(json));
+             for (int i = 0; i < g.Adventurers.Count; i++)
+             {
+diff --git a/Juego/Assets/Tests/ShowcaseTests.cs b/Juego/Assets/Tests/ShowcaseTests.cs
+index c8833e8..b3d2103 100644
+--- a/Juego/Assets/Tests/ShowcaseTests.cs
++++ b/Juego/Assets/Tests/ShowcaseTests.cs
+@@ -52,7 +52,7 @@ namespace AdventurersGuild.Core.Tests
+             // 1) Old save with 0 counters: no refund, count becomes 1, ignores legacy ShopkeeperHired.
+             const string v56None = "{\"Version\":56,\"Copper\":250,\"Built\":[0,0,0,0,0,0],\"ShopkeeperHired\":true}";
+             var dNone = SaveFormat.Read(v56None);
+-            Assert.AreEqual(61, SaveFormat.Version);
++            Assert.AreEqual(62, SaveFormat.Version); // 62: quick bar (GearData.QuickBar)
+             Assert.AreEqual(SaveFormat.Version, dNone.Version);
+             var gNone = SaveFormat.Restore(dNone);
+             Assert.AreEqual(250, gNone.Copper);
+@@ -398,7 +398,7 @@ namespace AdventurersGuild.Core.Tests
+ 
+             string json = SaveFormat.Write(SaveFormat.Capture(g));
+             var read = SaveFormat.Read(json);
+-            Assert.AreEqual(61, SaveFormat.Version);
++            Assert.AreEqual(62, SaveFormat.Version); // 62: quick bar (GearData.QuickBar)
+             Assert.AreEqual(SaveFormat.Version, read.Version);
+             var restored = SaveFormat.Restore(read);
+ 
+diff --git a/Juego/Assets/Tests/TutorialTests.cs b/Juego/Assets/Tests/TutorialTests.cs
+index 9dc2df4..0681932 100644
+--- a/Juego/Assets/Tests/TutorialTests.cs
++++ b/Juego/Assets/Tests/TutorialTests.cs
+@@ -141,7 +141,7 @@ namespace AdventurersGuild.Core.Tests
+         [Test]
+         public void SaveRoundTripKeepsTutorialProgressAndPreV52LoadsAsDone()
+         {
+-            Assert.AreEqual(61, SaveFormat.Version); // 61: cooking (Wheat, main job experience)
++            Assert.AreEqual(62, SaveFormat.Version); // 62: quick bar (GearData.QuickBar)
+ 
+             // Save mid-tutorial during BuildMode after opening build mode (with 0 copper, gold not granted yet).
+             var g = new Guild();
