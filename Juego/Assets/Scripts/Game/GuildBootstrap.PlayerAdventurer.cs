@@ -18,11 +18,22 @@ public partial class GuildBootstrap
     const float InviteHoldSeconds = 45f;                              // an NPC who said yes to the Boss waits this long for the rest
     const float InviteBubbleSeconds = 4f;
     const float PlayerFloorY = 1f;
+    public const double PlayerInviteChance = 1.0;   // chance that an NPC leader recruiting for a dungeon asks the player (rolled once per forming group)
+    public const float PlayerInviteAnswerSeconds = 20f; // the invitation box waits this long for an answer; none counts as a refusal
+    public const float PlayerSquareWaitSeconds = 120f;  // an NPC led group with the player waits this long on the square for him before it disbands
 
     public static bool NewGameAsAdventurer; // the start menu's switch; the next character created starts a game as an adventurer
 
     AdventurerNpc playerAvatar;
     Mission inviteMission; // the Boss's pick when inviting by E without opening the outing panel (O)
+    bool partyLedByPlayer;          // the forming group's first member is the player's avatar (it never hands the lead to him)
+    bool playerAskedByGroup;        // this forming group already asked the player (it never asks twice)
+    int playerInviteRoll;           // 0 not rolled yet for this group, 1 it will ask, 2 it will not
+    bool playerInviteOpen;          // the invitation box is on screen
+    float playerInviteUntil;
+    int playerInviteAnswer;         // a click on the box (1 accept, -1 reject), handled in Update
+    int playerInviteCount;          // invitations shown so far (tests)
+    float playerSquareWaitSince = -1f; // Time.time since the NPC members stood on the square waiting for the player
 
     public bool AdventurerMode => guild != null && guild.AdventurerMode;
     public Vector3 PlayerPosition => player ? player.transform.position : new Vector3(0f, PlayerFloorY, 0f);
@@ -42,6 +53,11 @@ public partial class GuildBootstrap
     public int FormingPartyCountForTest => party.Count;
     public int PlayerPartySizeForTest => PlayerPartySize;
     public List<Adventurer> FormingPartyForTest => party.ConvertAll(n => n.Data);
+    public bool PlayerInviteOpenForTest => playerInviteOpen;
+    public int PlayerInviteCountForTest => playerInviteCount;
+    public bool PlayerInFormingPartyForTest => PlayerInParty;
+    public void StartNpcDungeonGroupForTest(AdventurerNpc leader, Mission m) { ReserveMission(m); JoinParty(leader, m); }
+    public void AnswerPlayerInviteForTest(bool accept) => AnswerPlayerInvite(accept);
 
     // ---- Starting and loading ----------------------------------------------------------------------------------------
 
@@ -121,8 +137,16 @@ public partial class GuildBootstrap
         bool playableErrand = ErrandBoardTuning.IsPlayableErrand(m);
         if ((!m.IsDungeon || m.IsAscension) && !playableErrand)
             return "Solo podés tomar mazmorras o encargos de bosque de rango F";
-        if (party.Count > 0) return party[0] == me ? "Ya estás armando un grupo" : "Se está armando otro grupo: esperá a que cierre";
-        if (counterRequests.Exists(r => r.Party.Contains(me))) return "Tu pedido ya está en el mostrador";
+        if (party.Count > 0)
+        {
+            if (party[0] == me) return "Ya estás armando un grupo";
+            return party.Contains(me) ? $"Ya estás en el grupo de {party[0].Data.Name}" : "Se está armando otro grupo: esperá a que cierre";
+        }
+        if (counterRequests.Exists(r => r.Party.Contains(me)))
+        {
+            var other = counterRequests.Find(r => r.Party.Contains(me)).Party[0];
+            return other == me ? "Tu pedido ya está en el mostrador" : $"Ya estás en el grupo de {other.Data.Name}";
+        }
         if (PreparedOuting != null || Outing.Current != null) return "Ya tenés una salida preparada";
         if (me.Data.ClassPending) return "Primero verificá tu clase en el Cristal de vocación";
         if (!guild.CanAccept(me.Data, m)) return "Tu rango no alcanza para ese contrato";
@@ -166,7 +190,20 @@ public partial class GuildBootstrap
                 _ => null,
             };
         }
+        if (party.Count > 0 && party.Contains(me))
+        {
+            // a member of an NPC's group: the leader asks for the permission, the player only has to be on the square
+            string leaderName = party[0].Data.Name;
+            return partyStage switch
+            {
+                PartyFormStage.Recruiting => $"Vas con el grupo de {leaderName} para «{partyMission.Name}» ({party.Count}/{partyTarget})",
+                PartyFormStage.WalkingToSquare => $"Andá a la plaza ({(partySquareCenter - PlayerPosition).magnitude:0} m)",
+                PartyFormStage.WalkingToCounter or PartyFormStage.AtCounter => $"{leaderName} está pidiendo permiso",
+                _ => null,
+            };
+        }
         var req = counterRequests.Find(r => r.Party.Contains(me));
+        if (req != null && req.Party[0] != me) return $"{req.Party[0].Data.Name} está pidiendo permiso";
         if (req != null)
             return req.State == CounterRequestState.Processing ? "La recepcionista está viendo tu pedido…"
                 : me.AtCounterSpot ? $"En la fila del mostrador · te vas en {PatienceLeft(req):0} s"
@@ -210,6 +247,11 @@ public partial class GuildBootstrap
     void InvitePlayerGroup(AdventurerNpc npc)
     {
         var me = playerAvatar;
+        if (me && party.Count > 0 && party[0] != me && party.Contains(me))
+        {
+            ShowFloatingNote($"Ya estás en el grupo de {party[0].Data.Name}");
+            return;
+        }
         if (!me || party.Count == 0 || party[0] != me)
         {
             ShowFloatingNote("Primero tomá un contrato del tablón para armar tu grupo");
@@ -283,6 +325,140 @@ public partial class GuildBootstrap
         outingPicked.Add(npc);
         if (outingPicked.Count == OutingTuning.PartySize) ConfirmOuting();
         else ShowFloatingNote($"{npc.Data.Name} se suma ({outingPicked.Count}/{OutingTuning.PartySize}) para «{mission.Name}»");
+    }
+
+    // ---- An NPC leader invites the player -----------------------------------------------------------------------------
+
+    bool PlayerInParty => playerAvatar && party.Contains(playerAvatar);
+
+    static float FlatMetresBetween(Vector3 a, Vector3 b) => Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z));
+
+    void ResetPlayerInviteState()
+    {
+        playerInviteOpen = false;
+        playerAskedByGroup = false;
+        playerInviteRoll = 0;
+        playerInviteAnswer = 0;
+        partyLedByPlayer = false;
+        playerSquareWaitSince = -1f;
+    }
+
+    // Whether the forming group may ask the player to join it right now. alreadyAsked: the check made again on his answer, when the
+    // group's own "asked" mark (set the moment the box opened) must not count against him. An unreachable player is not marked as asked.
+    bool PlayerInviteEligible(bool alreadyAsked = false)
+    {
+        var me = playerAvatar;
+        if (!AdventurerMode || !me || me.Data == null || me.Data.ClassPending) return false;
+        if (party.Count == 0 || partyMission == null || partyStage != PartyFormStage.Recruiting) return false;
+        if (party[0] == me || party.Contains(me)) return false;
+        if (!partyMission.IsDungeon || partyMission.IsAscension || ErrandBoardTuning.IsPlayableErrand(partyMission)) return false;
+        if (party.Count > PlayerPartySize - 1) return false;
+        if (!guild.CanAccept(me.Data, partyMission)) return false;
+        if (PreparedOuting != null || Outing.Current != null) return false;
+        if (counterRequests.Exists(r => r.Party.Contains(me))) return false;
+        if (playerAskedByGroup && !alreadyAsked) return false;
+        return ReachableForRecruit(PlayerPosition);
+    }
+
+    // The chance is rolled once per forming group, the first time the group could ask.
+    bool PlayerInviteWanted()
+    {
+        if (playerInviteRoll == 0) playerInviteRoll = rng.NextDouble() < PlayerInviteChance ? 1 : 2;
+        return playerInviteRoll == 1;
+    }
+
+    void OpenPlayerInvite()
+    {
+        var leader = party[0];
+        playerAskedByGroup = true;
+        playerInviteOpen = true;
+        playerInviteAnswer = 0;
+        playerInviteUntil = Time.time + PlayerInviteAnswerSeconds;
+        playerInviteCount++;
+        chasingRecruit = null;
+        leader.ApproachForRecruit(null);
+        ShowBubble(leader, $"Me falta gente para «{partyMission.Name}». ¿Venís?", InviteBubbleSeconds);
+        Log($"{leader.Data.Name} invita a {playerAvatar.Data.Name} a «{partyMission.Name}»", actor: leader.Data);
+    }
+
+    void UpdatePlayerInvite()
+    {
+        if (!PlayerInviteEligible(alreadyAsked: true)) { playerInviteOpen = false; return; } // the group or the player changed: nothing to answer
+        if (Time.time >= playerInviteUntil) AnswerPlayerInvite(false);
+    }
+
+    void AnswerPlayerInvite(bool accept)
+    {
+        if (!playerInviteOpen) return;
+        playerInviteOpen = false;
+        playerInviteAnswer = 0;
+        var leader = party.Count > 0 ? party[0] : null;
+        var me = playerAvatar;
+        if (!accept)
+        {
+            if (leader) ShowBubble(leader, "Otra vez será.", InviteBubbleSeconds);
+            Log($"{me?.Data?.Name ?? "El jugador"} no se suma al grupo de {leader?.Data?.Name}", actor: me?.Data);
+            return;
+        }
+        if (!leader || !PlayerInviteEligible(alreadyAsked: true))
+        {
+            ShowFloatingNote("Ese grupo ya no puede llevarte");
+            return;
+        }
+        var (bread, water, spent) = guild.BuyProvisions(me.Data);
+        if (bread > 0 || water > 0) Log($"{me.Data.Name} {ProvisionsText(bread, water, spent)}", LogTab.Needs, me.Data);
+        counterQueue.Remove(me);
+        me.Pending = Order.None;
+        me.PendingRequestMessage = null;
+        partyTarget = PlayerPartySize;
+        partyRequiresFull = true;
+        partySince = Time.time;
+        JoinParty(me, partyMission);
+        Log($"{me.Data.Name} se suma al grupo de {leader.Data.Name} para «{partyMission.Name}»", actor: me.Data);
+        ShowFloatingNote($"Te sumaste al grupo de {leader.Data.Name}. Cuando esté completo, andá a la plaza");
+    }
+
+    // F and X answer the box; it is only reached when no menu or panel took the frame, and never in build mode.
+    void PlayerInviteKeys(Keyboard keyboard)
+    {
+        int answer = playerInviteAnswer;
+        playerInviteAnswer = 0;
+        if (!AdventurerMode || !playerInviteOpen) return;
+        if (!building)
+        {
+            if (keyboard.fKey.wasPressedThisFrame) answer = 1;
+            else if (keyboard.xKey.wasPressedThisFrame) answer = -1;
+        }
+        if (answer != 0) AnswerPlayerInvite(answer > 0);
+    }
+
+    void DrawPlayerInviteBox()
+    {
+        if (!playerInviteOpen || party.Count == 0 || partyMission == null || !party[0]) return;
+        float s = UiTheme.Scale;
+        string text = $"{party[0].Data.Name} te invita a «{partyMission.Name}» (rango {partyMission.Rank}) · F: Aceptar · X: Rechazar · {Mathf.CeilToInt(Mathf.Max(0f, playerInviteUntil - Time.time))} s";
+        float width = Mathf.Min(Screen.width - 20f, Mathf.Round(640f * s));
+        var rect = new Rect((Screen.width - width) / 2f, Mathf.Max(topHudBottomY, 0f) + 8f, width, Mathf.Round(120f * s));
+        GUILayout.BeginArea(rect);
+        GUILayout.BeginVertical(UiTheme.Window);
+        GUILayout.Label(text, UiTheme.WindowText);
+        GUILayout.BeginHorizontal();
+        float buttonHeight = Mathf.Round(32f * s);
+        if (GUILayout.Button("Aceptar", UiTheme.Button, GUILayout.Height(buttonHeight))) playerInviteAnswer = 1;
+        if (GUILayout.Button("Rechazar", UiTheme.Button, GUILayout.Height(buttonHeight))) playerInviteAnswer = -1;
+        GUILayout.EndHorizontal();
+        GUILayout.EndVertical();
+        GUILayout.EndArea();
+    }
+
+    // Walking to the square in an NPC's group: when everybody else is there and the player never comes, the group gives up.
+    void CheckPlayerSquareWait()
+    {
+        if (partyLedByPlayer || !PlayerInParty) return;
+        if (!party.TrueForAll(n => n.PlayerAvatar || n.AtPartySquare)) { playerSquareWaitSince = -1f; return; }
+        if (playerSquareWaitSince < 0f) { playerSquareWaitSince = Time.time; return; }
+        if (Time.time - playerSquareWaitSince > PlayerSquareWaitSeconds)
+            DisbandFormingParty("no llegaste a la plaza");
     }
 
     // ---- The approved request: the player goes out with the group ---------------------------------------------------

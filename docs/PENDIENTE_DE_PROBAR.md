@@ -259,3 +259,9 @@ EditMode completo: 856 en verde, 1 omitida (incluye recolección, fundición, ar
 - **Archivos**: `Core/Guild.cs`, `Guild.Town.cs`, `Guild.Day.cs`, `Save.cs` (guardado 59), `Weapon.cs`; `Game/GuildBootstrap*.cs`, `GearText.cs`, `DisplayText.cs`.
 - **Qué probar jugando**: cargar una partida con vitrinas (vuelve la plata, la mercadería queda listada); E en el mostrador: poner un recurso «En venta», cambiar su precio, «Poner armas a la venta»; con un arma Rara sin tasar, ver que no muestra efectos y que «A la venta» está apagado; tasarla; como Aventurero comprar recursos y un arma. No se abrió ninguna pantalla a mano.
 - **Números**: lista de venta de armas 40 (era 10 más 5 por vitrina); precio inicial de un recurso listado el del día más 25 %; cada − o + mueve 5 % del precio del día (mínimo 1 c); ventana 840 × 540.
+
+## Invitación de un NPC al aventurero, tanda 106 (2026-11-27, probada en pruebas; falta jugarla a mano)
+
+- **Cómo probar**: partida de Aventurero, estar en el salón o la plaza mientras un NPC arma grupo para una mazmorra de tu rango; **F** acepta, **X** rechaza. Al aceptar: esperar a que el grupo esté completo, ir a la plaza, el líder pide el permiso y salir por el portón.
+- **Probado**: PlayMode `AdventurerModeFlowTests`, `ErrandBoardFlowTests` y `GuildGateTests` 26/26; EditMode `AdventurerModeTests` 12/12; en el editor, el cartel y el aviso de que te sumaste mirados en pantalla.
+- **Sin probar**: cuánto tarda en aparecer en una partida normal, el clic en los botones, que el líder deje el grupo, no llegar a la plaza y que se cansen en la fila.

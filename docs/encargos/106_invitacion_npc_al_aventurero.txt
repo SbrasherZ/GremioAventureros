@@ -1,4 +1,6 @@
-Task 106: an NPC forming a dungeon group invites the player adventurer. Work alone: do not open subagents, do not run terminal commands, do not run Unity, tests or git add/commit. Code, comments and identifiers in English; on-screen text in Spanish.
+Task 106: an NPC forming a dungeon group invites the player adventurer. Work alone: do not open subagents. Do not run any shell command at all (use only your own file reading, search and editing tools: headless mode denies other commands and the run is lost), do not run Unity or tests, no git add or commit. The tree holds uncommitted work of other sessions: edit only what this task needs, never revert or reformat anything else, keep each file's line endings and UTF-8 accents. Code, comments and identifiers in English; on-screen text in Spanish.
+
+Playable forest errands (ErrandBoardTuning.IsPlayableErrand) are a newer player path where the player leads, alone or with companions: leave it as it is; invitations are only for dungeons.
 
 Read CLAUDE.md. Read whole: Game/GuildBootstrap.PlayerAdventurer.cs, Game/GuildBootstrap.Recruit.cs, Tests/PlayMode/AdventurerModeFlowTests.cs. Read the needed parts of Game/GuildBootstrap.cs (RequestMission, JoinParty callers, CloseParty, DisbandFormingParty, PartyLostPatience, LeaveGuild, HUD drawing, key handling) and Game/AdventurerNpc.cs (MakeAvatar, StepAvatar, AtPartySquare, Visible, IsViewer). Other tasks changed these files recently: work on what is there now.
 

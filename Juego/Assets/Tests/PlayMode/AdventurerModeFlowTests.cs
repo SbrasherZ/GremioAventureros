@@ -173,4 +173,101 @@ public class AdventurerModeFlowTests : GuildSceneFixture
         Assert.AreEqual(m, Game.PreparedOuting.Mission);
         yield return null;
     }
+
+    // ---- An NPC leader forming a dungeon group invites the player ----------------------------------------------------
+
+    AdventurerNpc groupLeader;
+    Mission groupMission;
+
+    // A perfect appraisal and fed rank F guild NPCs, then the first of them starts a group for a safe dungeon (the player is not in it).
+    IEnumerator StartNpcDungeonGroup()
+    {
+        yield return StartMode();
+        Game.Guild.Policy = ReceptionPolicy.BossOnly;
+        Game.Guild.Copper = 100000;
+        for (int i = 0; i < 4; i++) Assert.IsTrue(Game.Guild.Build(Building.AppraisalCrystal));
+        groupMission = PostDungeon(0.1);
+        var classes = new[] { AdventurerClass.Healer, AdventurerClass.Sorcerer, AdventurerClass.Thief, AdventurerClass.Marksman };
+        int c = 0;
+        foreach (var n in Npcs().Where(n => !n.IsViewer))
+        {
+            n.Data.Hunger = n.Data.Thirst = NeedsTuning.Full;
+            n.Data.Rank = Rank.F;
+            n.Data.Level = Adventurer.MinLevel(Rank.F);
+            n.Data.Class = classes[c++ % classes.Length];
+        }
+        groupLeader = Npcs().First(n => !n.IsViewer);
+        Game.StartNpcDungeonGroupForTest(groupLeader, groupMission);
+        Assert.AreEqual(1, Game.FormingPartyCountForTest);
+    }
+
+    IEnumerator WaitForPlayerInvite()
+    {
+        Time.timeScale = 4f;
+        float until = Time.realtimeSinceStartup + 60f;
+        while (!Game.PlayerInviteOpenForTest && Time.realtimeSinceStartup < until) yield return null;
+        Assert.IsTrue(Game.PlayerInviteOpenForTest, "the leader walked to the player and the box opened: " + string.Join(" | ", Log.TakeLast(8)));
+        Assert.AreEqual(1, Game.PlayerInviteCountForTest);
+    }
+
+    // The group keeps recruiting without the player and never asks him a second time.
+    IEnumerator AssertGroupNeverAsksAgain()
+    {
+        Assert.IsFalse(Game.PlayerInFormingPartyForTest);
+        float until = Time.realtimeSinceStartup + 40f;
+        while (Game.PartyStageForTest == "Recruiting" && Time.realtimeSinceStartup < until)
+        {
+            Assert.IsFalse(Game.PlayerInviteOpenForTest, "the group asked the player twice");
+            Assert.IsFalse(Game.PlayerInFormingPartyForTest);
+            yield return null;
+        }
+        Assert.AreEqual(1, Game.PlayerInviteCountForTest, "one invitation per group");
+        Assert.IsFalse(Game.PlayerInFormingPartyForTest);
+    }
+
+    [UnityTest, Timeout(120000)]
+    public IEnumerator AcceptingAnNpcGroupInvitationLeadsToAPreparedOutingWithTheLeader()
+    {
+        yield return StartNpcDungeonGroup();
+        yield return WaitForPlayerInvite();
+        yield return Press(Key.F);
+        Assert.IsFalse(Game.PlayerInviteOpenForTest);
+        Assert.IsTrue(Game.PlayerInFormingPartyForTest, "the player joined the leader's group: " + string.Join(" | ", Log.TakeLast(8)));
+        Assert.IsTrue(Game.FormingPartyForTest.Contains(Game.Guild.PlayerAdventurer));
+
+        float until = Time.realtimeSinceStartup + 90f;
+        while (Game.PreparedOuting == null && Time.realtimeSinceStartup < until)
+        {
+            // The player only walks to the square; the leader asks for the permission at the counter.
+            if (Game.PartyStageForTest == "WalkingToSquare") PutBossAt(Game.PartySquareForTest);
+            yield return null;
+        }
+        Assert.IsNotNull(Game.PreparedOuting, "the receptionist approved and the outing is ready at the gate: " + string.Join(" | ", Log.TakeLast(8)));
+        Assert.AreEqual(groupMission, Game.PreparedOuting.Mission);
+        Assert.AreEqual(2, Game.PreparedOuting.Party.Length, "the leader and one more NPC go with the player");
+        Assert.IsTrue(Game.PreparedOuting.Party.Contains(groupLeader.Data));
+    }
+
+    [UnityTest, Timeout(120000)]
+    public IEnumerator RejectingAnNpcGroupInvitationNeverAsksAgainForThatGroup()
+    {
+        yield return StartNpcDungeonGroup();
+        yield return WaitForPlayerInvite();
+        yield return Press(Key.X);
+        Assert.IsFalse(Game.PlayerInviteOpenForTest);
+        yield return AssertGroupNeverAsksAgain();
+    }
+
+    [UnityTest, Timeout(120000)]
+    public IEnumerator NoAnswerToAnNpcGroupInvitationCountsAsRejecting()
+    {
+        yield return StartNpcDungeonGroup();
+        yield return WaitForPlayerInvite();
+        float asked = Time.time;
+        float until = Time.realtimeSinceStartup + 60f;
+        while (Game.PlayerInviteOpenForTest && Time.realtimeSinceStartup < until) yield return null;
+        Assert.IsFalse(Game.PlayerInviteOpenForTest, "the box closed by itself");
+        Assert.GreaterOrEqual(Time.time - asked, GuildBootstrap.PlayerInviteAnswerSeconds - 1f, "it waited for the answer");
+        yield return AssertGroupNeverAsksAgain();
+    }
 }

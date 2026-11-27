@@ -111,6 +111,7 @@ public partial class GuildBootstrap
         nextRecruitAskTime = recruitReplyAt = recruitChaseDeadline = 0f;
         pendingRecruit = chasingRecruit = null;
         recruitAsked.Clear();
+        ResetPlayerInviteState();
         SyncActivePartySquareCenter();
         if (returnMission) ReturnMissionToBoard(mission);
     }
@@ -213,6 +214,8 @@ public partial class GuildBootstrap
             nextRecruitAskTime = recruitReplyAt = recruitChaseDeadline = 0f;
             pendingRecruit = chasingRecruit = null;
             recruitAsked.Clear();
+            ResetPlayerInviteState();
+            partyLedByPlayer = npc.PlayerAvatar;
             party.Add(npc);
             npc.ApproachForRecruit(null);
             Log($"{npc.Data.Name} arma un grupo para {mission.Name}", actor: npc.Data);
@@ -235,6 +238,11 @@ public partial class GuildBootstrap
             ResetPartyState();
             return;
         }
+        if (!partyLedByPlayer && party[0].PlayerAvatar) // the NPC leader is gone: the player never becomes leader by accident
+        {
+            DisbandFormingParty("el líder dejó el grupo");
+            return;
+        }
 
         if (partyStage == PartyFormStage.AtCounter)
         {
@@ -255,7 +263,8 @@ public partial class GuildBootstrap
 
         if (partyStage == PartyFormStage.WalkingToSquare)
         {
-            if (!party.TrueForAll(n => n.AtPartySquare)) return;
+            if (!party.TrueForAll(n => n.AtPartySquare)) { CheckPlayerSquareWait(); return; }
+            playerSquareWaitSince = -1f;
             if (party.Count >= partyMission.MinParty) SendPartyToCounter();
             else DisbandFormingParty(partyMission.IsAscension
                 ? "no llegó nadie más para el ascenso"
@@ -273,10 +282,15 @@ public partial class GuildBootstrap
         }
 
         if (pendingRecruit != null) return;
+        if (playerInviteOpen)
+        {
+            UpdatePlayerInvite();
+            if (playerInviteOpen) return; // the group does not time out while the player thinks
+        }
 
         bool reachedTarget = party.Count >= partyTarget;
         bool timedOutEarly = !partyRequiresFull && Time.time - partySince > FormingTime && party.Count >= partyMission.MinParty;
-        float maxSeconds = recruiter.PlayerAvatar ? PlayerRecruitMaxSeconds : RecruitMaxSeconds;
+        float maxSeconds = PlayerInParty ? PlayerRecruitMaxSeconds : RecruitMaxSeconds;
         // An errand has no full-party rule: walking into the square means the player leaves with whoever came.
         bool playerReady = recruiter.PlayerAvatar && ErrandBoardTuning.IsPlayableErrand(partyMission)
             && Vector2.Distance(new Vector2(PlayerPosition.x, PlayerPosition.z), new Vector2(partySquareCenter.x, partySquareCenter.z))
@@ -290,12 +304,15 @@ public partial class GuildBootstrap
 
         if (chasingRecruit != null)
         {
-            bool invalid = !chasingRecruit || chasingRecruit.Data == null || !chasingRecruit.Visible
-                || !guild.Adventurers.Contains(chasingRecruit.Data) || party.Contains(chasingRecruit)
-                || recruitAsked.Contains(chasingRecruit);
+            bool chasingPlayer = chasingRecruit.PlayerAvatar;
+            bool invalid = chasingPlayer ? !PlayerInviteEligible()
+                : !chasingRecruit || chasingRecruit.Data == null || !chasingRecruit.Visible
+                    || !guild.Adventurers.Contains(chasingRecruit.Data) || party.Contains(chasingRecruit)
+                    || recruitAsked.Contains(chasingRecruit);
             if (invalid || Time.time >= recruitChaseDeadline)
             {
-                if (chasingRecruit && !party.Contains(chasingRecruit))
+                // a chase that runs out of time never marks the player as asked: the group's own time limit ends it
+                if (chasingRecruit && !chasingPlayer && !party.Contains(chasingRecruit))
                     recruitAsked.Add(chasingRecruit);
                 chasingRecruit = null;
             }
@@ -303,7 +320,7 @@ public partial class GuildBootstrap
 
         if (chasingRecruit == null)
         {
-            var next = NextRecruitCandidate();
+            var next = PlayerInviteEligible() && PlayerInviteWanted() ? playerAvatar : NextRecruitCandidate();
             if (next != null)
             {
                 chasingRecruit = next;
@@ -320,6 +337,12 @@ public partial class GuildBootstrap
             }
         }
 
+        if (chasingRecruit.PlayerAvatar)
+        {
+            if (FlatMetresBetween(recruiter.transform.position, chasingRecruit.transform.position) <= RecruitAskDistance)
+                OpenPlayerInvite();
+            return;
+        }
         if (Vector3.Distance(recruiter.transform.position, chasingRecruit.transform.position) <= RecruitAskDistance
             && Time.time >= nextRecruitAskTime)
         {
@@ -471,11 +494,11 @@ public partial class GuildBootstrap
     {
         chasingRecruit = null;
         recruitChaseDeadline = 0f;
-        if (party.Count < partyMission.MinParty || (recruiter.PlayerAvatar && party.Count < PlayerPartySize && !ErrandBoardTuning.IsPlayableErrand(partyMission)))
+        if (party.Count < partyMission.MinParty || (PlayerInParty && party.Count < PlayerPartySize && !ErrandBoardTuning.IsPlayableErrand(partyMission)))
         {
             DisbandFormingParty(partyMission.IsAscension
                 ? "no llegó nadie más para el ascenso"
-                : "nadie se sumó para el encargo");
+                : PlayerInParty ? "nadie más se sumó al grupo" : "nadie se sumó para el encargo");
             return;
         }
         if (party.Count < partyTarget && partySizeBeforeOneMore > 0 && party.Count == partySizeBeforeOneMore)
@@ -544,6 +567,11 @@ public partial class GuildBootstrap
         bool wasLeader = party.Count > 0 && party[0] == npc;
         if (party.Remove(npc))
         {
+            if (party.Count > 0 && !partyLedByPlayer && party[0].PlayerAvatar)
+            {
+                DisbandFormingParty("el líder dejó el grupo"); // the player never becomes leader by accident
+                return;
+            }
             if (party.Count == 0)
             {
                 ResetPartyState();

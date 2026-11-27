@@ -86,6 +86,7 @@ public partial class GuildBootstrap : MonoBehaviour
         public int BubbleStep;        // tracks progress speech bubbles during processing
         public string HeldReason;     // non-null when State == HeldForBoss
         public bool Resisted;         // solo dungeon NPC resisted looking for company; transient (not saved)
+        public bool LedByPlayer;      // the player's avatar was the leader when the request closed (an NPC leader losing its place never hands it over)
         public Vector3 SquareCenter;
         public float SquareBaseAngle;
         // Plot-specific:
@@ -673,6 +674,7 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         CloseStaleNpcSheet();
         if (PauseMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
+        PlayerInviteKeys(keyboard);
         ReceptionKeys(keyboard);
         if (keyboard.kKey.wasPressedThisFrame) // to the combat arena; the guild is saved and boots again from it on the way back
         {
@@ -1225,6 +1227,7 @@ public partial class GuildBootstrap : MonoBehaviour
             ? CounterRequestKind.Party
             : CounterRequestKind.SoloJob;
         var req = EnqueueCounterRequest(kind, partyMission, party, partySquareCenter, partySquareBaseAngle, partyQueueWindow);
+        req.LedByPlayer = partyLedByPlayer;
         ResetPartyState(returnMission: false);
         SyncCounterQueuePositions();
         Log($"Grupo de {req.Party.Count} pide permiso para {req.Mission.Name}");
@@ -1359,6 +1362,7 @@ public partial class GuildBootstrap : MonoBehaviour
     void DisbandFormingParty(string reason)
     {
         if (party.Count == 0) { ResetPartyState(); return; }
+        if (party.Exists(n => n && n.PlayerAvatar)) ShowFloatingNote($"El grupo se disolvió: {reason}");
         foreach (var npc in party)
         {
             if (!npc) continue;
@@ -1426,9 +1430,10 @@ public partial class GuildBootstrap : MonoBehaviour
     void PartyLostPatience(CounterRequest req)
     {
         if (req == null || req.Party.Count == 0) return;
-        if (req.Party[0].PlayerAvatar)
+        if (req.Party.Exists(n => n && n.PlayerAvatar))
         {
-            DisbandParty(req, "te fuiste de la fila"); // nobody ignored the player: there is no Boss to hold a grudge against
+            // nobody ignored the player: there is no Boss to hold a grudge against
+            DisbandParty(req, req.Party[0].PlayerAvatar ? "te fuiste de la fila" : $"{req.Party[0].Data.Name} se cansó de esperar en la fila");
             return;
         }
         var members = new List<AdventurerNpc>(req.Party);
@@ -1486,6 +1491,12 @@ public partial class GuildBootstrap : MonoBehaviour
             var req = counterRequests[i];
             if (req.Kind == CounterRequestKind.Plot) continue;
             req.Party.RemoveAll(n => !n || n.Data == null || !guild.Adventurers.Contains(n.Data));
+            if (req.Party.Count > 0 && !req.LedByPlayer && req.Party[0].PlayerAvatar)
+            {
+                DisbandParty(req, "el líder dejó el grupo"); // the player never becomes leader by accident
+                ShowFloatingNote("El líder del grupo se fue: el grupo se disolvió");
+                continue;
+            }
             if (req.Party.Count == 0)
             {
                 bool wasPrimary = req == primary;
@@ -1562,6 +1573,12 @@ public partial class GuildBootstrap : MonoBehaviour
             bool wasPrimary = req == BossMissionRequest;
             bool wasLeader = req.Party.Count > 0 && req.Party[0] == npc;
             req.Party.Remove(npc);
+            if (req.Party.Count > 0 && !req.LedByPlayer && req.Party[0].PlayerAvatar)
+            {
+                DisbandParty(req, "el líder dejó el grupo"); // the player never becomes leader by accident
+                ShowFloatingNote("El líder del grupo se fue: el grupo se disolvió");
+                continue;
+            }
             if (req.Party.Count == 0)
             {
                 counterRequests.RemoveAt(i);
@@ -2827,6 +2844,7 @@ public partial class GuildBootstrap : MonoBehaviour
         GUILayout.FlexibleSpace();
         GUILayout.EndHorizontal();
         GUILayout.EndArea();
+        DrawPlayerInviteBox();
     }
 
     static void DrawCenteredHudLine(string text, float maxWidth)
