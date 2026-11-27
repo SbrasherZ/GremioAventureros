@@ -79,3 +79,5 @@ Bajada con la aprobación del autor («Si, descargalo y veamos como queda») des
 |---|---|---|---|---|---|
 | 2026-11-26 | Mixamo «Getting Up» (*Getting Up From Back*), FBX for Unity, sin personaje, 30 fps | https://www.mixamo.com | Términos de Mixamo (uso comercial libre sin regalías: https://helpx.adobe.com/au/creative-cloud/faq/mixamo-faq.html) | `Resources/Animaciones/MX_GetUpBack.fbx` (original: `Descargas/animaciones Mixamo/levantarse.fbx`); importación en `Editor/AnimationImport.cs` | Levantarse de compañeros y rivales humanos |
 
+
+Sin descargas nuevas (2026-11-27): `Resources/Personajes/ropa_interior/{punto,nylon}_detalle.png` salen del relieve 2k de «Jersey Melange» y «Cotton Jersey»; `{raso,lino}_detalle.png`, `lino_normal.jpg` y el `raso_normal.jpg` en 2k, de «Crepe Satin» y «Rough Linen» 2k (todos Poly Haven, CC0). Los arma `herramientas/ropa_interior_texturas.py`.

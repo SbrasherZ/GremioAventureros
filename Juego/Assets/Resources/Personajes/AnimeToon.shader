@@ -166,7 +166,8 @@ Shader "Gremio/AnimeToon"
         _UnderTop3 ("Underwear Top 3 (nameTag, frontFlap, flapH, corsetLow)", Vector) = (0, 0, 0.07, 0.14)
         _UnderOverlay ("Underwear Overlay (fabric, hem, split, 0)", Vector) = (4, -0.02, 0.55, 0)
         [NoScaleOffset] _UnderLaceMap ("Underwear Floral Lace Mask", 2D) = "white" {}
-        [NoScaleOffset] _UnderSatinNormal ("Underwear Satin Normal (High)", 2D) = "bump" {}
+        [NoScaleOffset] _UnderNormalMap ("Underwear Fabric Normal (High)", 2D) = "bump" {}
+        [NoScaleOffset] _UnderDetailMap ("Underwear Fabric Weave (R colour, G roughness)", 2D) = "gray" {}
     }
 
     SubShader
@@ -193,7 +194,8 @@ Shader "Gremio/AnimeToon"
         TEXTURE2D(_StockingKnitNormal);
         TEXTURE2D(_StockingJerseyNormal);
         TEXTURE2D(_UnderLaceMap); // shares sampler_StockingLaceMap
-        TEXTURE2D(_UnderSatinNormal); // shares sampler_StockingKnitMap
+        TEXTURE2D(_UnderNormalMap); // these two share sampler_StockingKnitMap
+        TEXTURE2D(_UnderDetailMap);
 
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
@@ -1472,26 +1474,34 @@ Shader "Gremio/AnimeToon"
         #define UNDER_SWELL_OFFSET 0.004 // swell highlight centre outside edge (m, 4 mm)
         #define UNDER_SWELL_WIDTH 0.004 // swell highlight Gaussian width (m, 4 mm)
         #define UNDER_TRIPLANAR_SHARPNESS 4.0 // power on the bind-normal weights of the three relief charts
-        #define UNDER_KNIT_REPEAT 45.0 // knit normal map tile frequency per metre
-        #define UNDER_KNIT_NORMAL_STRENGTH 0.55h // knit normal relief on High
-        #define UNDER_SATIN_REPEAT 35.0 // satin weave normal map tile frequency per metre
-        #define UNDER_SATIN_NORMAL_STRENGTH 0.45h // satin weave normal relief on High
-        #define UNDER_LINEN_REPEAT 22.0 // linen coarse weave normal tile frequency per metre
-        #define UNDER_LINEN_NORMAL_STRENGTH 0.65h // linen normal relief on High
-        #define UNDER_LINEN_NOISE_FREQ 140.0 // subtle off-white weave variation frequency (1/m)
-        #define UNDER_LINEN_VAR 0.08h // linen colour variation share
-        #define UNDER_NYLON_NORMAL_STRENGTH 0.20h // subtle micro-relief on nylon
+        #define UNDER_KNIT_REPEAT 14.0 // knit weave tiles per metre (45 left the threads under a pixel: flat plasticine)
+        #define UNDER_KNIT_NORMAL_STRENGTH 0.85h // knit normal relief on High
+        #define UNDER_SATIN_REPEAT 10.0 // satin weave tiles per metre
+        #define UNDER_SATIN_NORMAL_STRENGTH 0.60h // satin weave normal relief on High
+        #define UNDER_LINEN_REPEAT 8.0 // linen weave tiles per metre
+        #define UNDER_LINEN_NORMAL_STRENGTH 0.90h // linen normal relief on High
+        #define UNDER_NYLON_REPEAT 18.0 // nylon fine knit tiles per metre
+        #define UNDER_MACRO_REPEAT 0.27 // second, wider sample of the weave (share of its repeat): mottling seen from afar
+        #define UNDER_MACRO_SHARE 0.6h // strength of the wide sample against the fine one
+        #define UNDER_KNIT_WEAVE 0.55h // weave light and shade on the fabric colour, per fabric
+        #define UNDER_SATIN_WEAVE 0.55h
+        #define UNDER_LACE_WEAVE 0.25h
+        #define UNDER_NYLON_WEAVE 0.55h
+        #define UNDER_LINEN_WEAVE 0.60h
+        #define UNDER_WEAVE_LIFT 0.10h // added light share of the weave: a multiplied weave vanishes on black cloth
+        #define UNDER_ROUGH_SPEC 1.4h // how far the roughness map swings the highlight
+        #define UNDER_NYLON_NORMAL_STRENGTH 0.55h // subtle micro-relief on nylon
         #define UNDER_LACE_NORMAL_STRENGTH 0.35h // thread micro-relief on floral lace
         #define UNDER_ELASTIC_NORMAL_STRENGTH 0.60h // ribbed elastic normal relief on High
         #define UNDER_KNIT_SPEC_POWER 26.0h // knit soft specular exponent
-        #define UNDER_KNIT_SPEC_STRENGTH 0.20h // knit soft specular strength
-        #define UNDER_KNIT_SHEEN 0.12h // knit grazing sheen strength
+        #define UNDER_KNIT_SPEC_STRENGTH 0.08h // knit soft specular strength
+        #define UNDER_KNIT_SHEEN 0.07h // knit grazing sheen strength
         #define UNDER_SATIN_ANISO_POWER 8.0h // satin anisotropic weave sheen exponent
         #define UNDER_SATIN_ANISO_STRENGTH 0.28h // satin broad weave sheen strength
         #define UNDER_SATIN_SPEC_POWER 40.0h // satin tight specular exponent (60 gave hard plastic spots)
         #define UNDER_SATIN_SPEC_STRENGTH 0.18h // satin tight specular strength (0.45 read as plastic)
         #define UNDER_NYLON_SPEC_POWER 70.0h // nylon strong tight specular exponent
-        #define UNDER_NYLON_SPEC_STRENGTH 0.80h // nylon strong tight specular strength
+        #define UNDER_NYLON_SPEC_STRENGTH 0.40h // nylon strong tight specular strength
         #define UNDER_NYLON_WIDE_POWER 12.0h // nylon wide soft specular exponent
         #define UNDER_NYLON_WIDE_STRENGTH 0.22h // nylon wide soft specular strength
         #define UNDER_NYLON_RIM 0.24h // nylon grazing rim strength
@@ -1799,14 +1809,21 @@ Shader "Gremio/AnimeToon"
                 return lerp(sharp, saturate(laceVal * UNDER_LACE_FAR_GAIN), far);
             }
 
-            // Underwear fabric relief: 0 knit, 1 satin, 2 elastic rib, 3 linen (the knit map at its own repeat).
+            // Underwear fabric relief: kind 2 is the elastic rib, any other the worn fabric's own map.
             half4 UnderNormalSample(int kind, float2 uv, float2 dx, float2 dy)
             {
-                if (kind == 1)
-                    return SAMPLE_TEXTURE2D_GRAD(_UnderSatinNormal, sampler_StockingKnitMap, uv, dx, dy);
                 if (kind == 2)
                     return SAMPLE_TEXTURE2D_GRAD(_StockingJerseyNormal, sampler_StockingJerseyMap, uv, dx, dy);
-                return SAMPLE_TEXTURE2D_GRAD(_StockingKnitNormal, sampler_StockingKnitMap, uv, dx, dy);
+                return SAMPLE_TEXTURE2D_GRAD(_UnderNormalMap, sampler_StockingKnitMap, uv, dx, dy);
+            }
+
+            // The fabric's weave (x light and shade, y roughness, both around 0.5) on the same three charts as the relief.
+            half2 UnderWeaveSample(float repeat, float3 tri, float2 uvF, float2 dxF, float2 dyF,
+                float2 uvS, float2 dxS, float2 dyS, float2 uvT, float2 dxT, float2 dyT)
+            {
+                return SAMPLE_TEXTURE2D_GRAD(_UnderDetailMap, sampler_StockingKnitMap, uvF * repeat, dxF * repeat, dyF * repeat).rg * (half)tri.x
+                    + SAMPLE_TEXTURE2D_GRAD(_UnderDetailMap, sampler_StockingKnitMap, uvS * repeat, dxS * repeat, dyS * repeat).rg * (half)tri.y
+                    + SAMPLE_TEXTURE2D_GRAD(_UnderDetailMap, sampler_StockingKnitMap, uvT * repeat, dxT * repeat, dyT * repeat).rg * (half)tri.z;
             }
 
             // Anime flush on elbows, knuckles and knees (from the painted-mesh positions) and on the cheeks (VRoid face UVs).
@@ -1975,7 +1992,8 @@ Shader "Gremio/AnimeToon"
                 half underSkinBlock = 0.0h;
                 int underActiveFabric = UNDER_FABRIC_KNIT;
                 half underNormalScale = 0.0h;
-                int underNormalKind = 0; // 0 knit, 1 satin, 2 elastic rib, 3 linen
+                int underNormalKind = 0; // 0 knit, 1 satin, 2 elastic rib, 3 linen, 4 nylon
+                half underSpecScale = 1.0h; // from the fabric's roughness map
                 int stockingZone = (int)round(input.paintZone);
                 bool tightsTorso = _StockingWaist.x > 0.0 && stockingZone == 1 && input.paintT.x < _StockingWaist.x;
                 bool sideOn = StockingSideOn(input.bindPos.x);
@@ -2111,7 +2129,7 @@ Shader "Gremio/AnimeToon"
                         {
                             baseOp = cover;
                             baseSkinBlk = cover;
-                            baseNormalKind = 0;
+                            baseNormalKind = 4;
                             baseNormalScale = UNDER_NYLON_NORMAL_STRENGTH * cover;
                         }
                         else if (uFabric == UNDER_FABRIC_TULLE)
@@ -2123,12 +2141,25 @@ Shader "Gremio/AnimeToon"
                         }
                         else // UNDER_FABRIC_LINEN
                         {
-                            half weave = SkinNoise(input.bindPos * UNDER_LINEN_NOISE_FREQ);
-                            underCol = baseCol * (1.0h + (weave - 0.5h) * UNDER_LINEN_VAR);
                             baseOp = cover;
                             baseSkinBlk = cover;
                             baseNormalKind = 3;
                             baseNormalScale = UNDER_LINEN_NORMAL_STRENGTH * cover;
+                        }
+
+                        if (uFabric != UNDER_FABRIC_TULLE)
+                        {
+                            float wRep = uFabric == UNDER_FABRIC_SATIN ? UNDER_SATIN_REPEAT : uFabric == UNDER_FABRIC_NYLON ? UNDER_NYLON_REPEAT
+                                : uFabric == UNDER_FABRIC_LINEN ? UNDER_LINEN_REPEAT : UNDER_KNIT_REPEAT;
+                            half wAmount = uFabric == UNDER_FABRIC_SATIN ? UNDER_SATIN_WEAVE : uFabric == UNDER_FABRIC_NYLON ? UNDER_NYLON_WEAVE
+                                : uFabric == UNDER_FABRIC_LINEN ? UNDER_LINEN_WEAVE : uFabric == UNDER_FABRIC_LACE ? UNDER_LACE_WEAVE : UNDER_KNIT_WEAVE;
+                            half2 fine = UnderWeaveSample(wRep, underTriW, underUV, underDX, underDY,
+                                underUVSide, underDXSide, underDYSide, underUVTop, underDXTop, underDYTop);
+                            half2 wide = UnderWeaveSample(wRep * UNDER_MACRO_REPEAT, underTriW, underUV, underDX, underDY,
+                                underUVSide, underDXSide, underDYSide, underUVTop, underDXTop, underDYTop);
+                            half shade = (fine.x - 0.5h + (wide.x - 0.5h) * UNDER_MACRO_SHARE) * wAmount;
+                            underCol = saturate(underCol * (1.0h + shade * 2.0h) + shade * UNDER_WEAVE_LIFT);
+                            underSpecScale = saturate(1.0h + (0.5h - fine.y) * UNDER_ROUGH_SPEC * 2.0h);
                         }
 
                         // Edge trims on 0 < d < BandWidth.
@@ -2718,7 +2749,8 @@ Shader "Gremio/AnimeToon"
 
                 if (skinHigh && underNormalScale > 0.01h && stockingOpacity < 0.95h)
                 {
-                    float uRep = underNormalKind == 1 ? UNDER_SATIN_REPEAT : underNormalKind == 2 ? STOCKING_JERSEY_REPEAT : underNormalKind == 3 ? UNDER_LINEN_REPEAT : UNDER_KNIT_REPEAT;
+                    float uRep = underNormalKind == 1 ? UNDER_SATIN_REPEAT : underNormalKind == 2 ? STOCKING_JERSEY_REPEAT : underNormalKind == 3 ? UNDER_LINEN_REPEAT
+                        : underNormalKind == 4 ? UNDER_NYLON_REPEAT : UNDER_KNIT_REPEAT;
                     half uScale = underNormalScale * (1.0h - stockingOpacity);
                     half3 uNF = UnpackNormalScale(UnderNormalSample(underNormalKind, underUV * uRep, underDX * uRep, underDY * uRep), uScale);
                     half3 uNS = UnpackNormalScale(UnderNormalSample(underNormalKind, underUVSide * uRep, underDXSide * uRep, underDYSide * uRep), uScale);
@@ -2778,7 +2810,7 @@ Shader "Gremio/AnimeToon"
                     {
                         half spec = pow(uNdotH, UNDER_KNIT_SPEC_POWER) * UNDER_KNIT_SPEC_STRENGTH * band;
                         half sheen = pow(uNdotV, STOCKING_SHEEN_POWER) * UNDER_KNIT_SHEEN * uLit;
-                        color += mainLight.color * ((spec + sheen) * uVis);
+                        color += mainLight.color * ((spec + sheen) * underSpecScale * uVis);
                     }
                     else if (underActiveFabric == UNDER_FABRIC_SATIN)
                     {
@@ -2788,14 +2820,14 @@ Shader "Gremio/AnimeToon"
                         half aniso = pow(max(1.0h - th, STOCKING_FRESNEL_EPS), UNDER_SATIN_ANISO_POWER) * UNDER_SATIN_ANISO_STRENGTH * uLit;
                         half tight = pow(uNdotH, UNDER_SATIN_SPEC_POWER) * UNDER_SATIN_SPEC_STRENGTH * band;
                         half3 sheenTint = lerp(albedo.rgb, half3(1.0h, 1.0h, 1.0h), 0.55h);
-                        color += mainLight.color * (sheenTint * aniso + tight) * uVis;
+                        color += mainLight.color * (sheenTint * aniso + tight) * underSpecScale * uVis;
                     }
                     else if (underActiveFabric == UNDER_FABRIC_NYLON)
                     {
                         half tight = pow(uNdotH, UNDER_NYLON_SPEC_POWER) * UNDER_NYLON_SPEC_STRENGTH * band;
                         half wide = pow(uNdotH, UNDER_NYLON_WIDE_POWER) * UNDER_NYLON_WIDE_STRENGTH * uLit;
                         half rim = pow(max(1.0h - uNdotV, STOCKING_FRESNEL_EPS), 3.0h) * UNDER_NYLON_RIM * uLit;
-                        color += mainLight.color * (tight + wide + albedo.rgb * rim) * uVis;
+                        color += mainLight.color * ((tight + wide) * underSpecScale + albedo.rgb * rim) * uVis;
                     }
                     else if (underActiveFabric == UNDER_FABRIC_TULLE || underActiveFabric == UNDER_FABRIC_LACE)
                     {

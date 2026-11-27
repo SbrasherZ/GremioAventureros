@@ -359,11 +359,13 @@ public sealed class HeavyArmour : MonoBehaviour
         string top = GarmentStyles.Piece(GearSlot.Chest, GarmentStyles.UniformTop, female);
         civilTop = Array.Exists(civil, p => p.StartsWith(top, StringComparison.Ordinal)) || robeWorn;
         if (civilTop) body.SetNippleShow(robeWorn ? RobeNipple : GarmentStyles.Nipple(GearSlot.Chest, GarmentStyles.UniformTop));
-        if (Array.IndexOf(civil, GarmentStyles.Piece(GearSlot.Chest, GearTuning.BossShirtStyle, female)) >= 0)
+        bool workTunic = Array.IndexOf(civil, GarmentStyles.Piece(GearSlot.Chest, GearTuning.BossShirtStyle, female)) >= 0;
+        if (workTunic)
         {
             civilTop = true; // the thick work tunic shows nothing
             body.SetNippleShow(0f);
         }
+        body.SetUnderStrapsHidden(workTunic); // its wide neck would show the painted shoulder straps
         SyncShapes();
         SetupSitKeys();
         ResetCloth();
@@ -728,6 +730,7 @@ public sealed class HeavyArmour : MonoBehaviour
         {
             body.SetStocking(StockingLook.None);
             if (civilTop) body.SetNippleShow(null);
+            body.SetUnderStrapsHidden(false);
             if (body.Jiggle != null)
             {
                 body.Jiggle.SetZoneEnabled(JiggleZone.Bust, !body.Bound);

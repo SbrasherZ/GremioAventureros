@@ -76,6 +76,40 @@ public sealed partial class HumanBody
     public float UnderwearBustSupport;
     public UnderwearMetrics MeasuredUnderwearMetrics => GetOrMeasureUnderwearMetrics();
 
+    static readonly int UnderDetailMapId = Shader.PropertyToID("_UnderDetailMap");
+    static readonly int UnderNormalMapId = Shader.PropertyToID("_UnderNormalMap");
+
+    // 2K maps of each fabric (herramientas/ropa_interior_texturas.py); the lace threads and the tulle net use the knit's.
+    static (Texture2D Detail, Texture2D Normal) Weave(UnderFabric fabric)
+    {
+        var (detail, normal) = fabric switch
+        {
+            UnderFabric.Satin => ("ropa_interior/raso_detalle", "ropa_interior/raso_normal"),
+            UnderFabric.Linen => ("ropa_interior/lino_detalle", "ropa_interior/lino_normal"),
+            UnderFabric.Nylon => ("ropa_interior/nylon_detalle", "medias/medias_acanalado_normal"),
+            _ => ("ropa_interior/punto_detalle", "medias/medias_punto_normal"),
+        };
+        return (Resources.Load<Texture2D>("Personajes/" + detail), Resources.Load<Texture2D>("Personajes/" + normal));
+    }
+
+    bool underStrapsHidden;
+
+    // Hides the painted shoulder straps under a 3D top whose neck would show them; kept over a later SetUnderwear.
+    public void SetUnderStrapsHidden(bool hidden)
+    {
+        if (underStrapsHidden == hidden) return;
+        underStrapsHidden = hidden;
+        foreach (var mat in skinMaterials)
+        {
+            if (mat == null || Mathf.Abs(mat.GetFloat(SkinPartId) - SkinPartBody) >= 0.1f) continue;
+            Vector4 top = mat.GetVector(UnderTop1Id);
+            top.z = StrapWidthShown(Underwear);
+            mat.SetVector(UnderTop1Id, top);
+        }
+    }
+
+    float StrapWidthShown(UnderwearLook look) => underStrapsHidden || look == null ? 0f : look.StrapWidth;
+
     UnderwearMetrics GetOrMeasureUnderwearMetrics()
     {
         if (SharedUnderwearMetrics.TryGetValue(Female, out var cached))
@@ -235,10 +269,13 @@ public sealed partial class HumanBody
         Vector4 bottom1 = new Vector4(src.GussetFront, src.GussetBack, src.TaperFront, src.TaperBack);
         Vector4 bottom2 = new Vector4(src.CurveFront, src.CurveBack, src.HasBottom ? 1f : 0f, 0f);
         Vector4 top0 = new Vector4((float)topStyle, src.CupRadius, src.CupLower, src.CupUpper);
-        Vector4 top1 = new Vector4(src.CupDepth, src.TopBandWidth, src.StrapWidth, src.StrapOffset);
+        Vector4 top1 = new Vector4(src.CupDepth, src.TopBandWidth, StrapWidthShown(src), src.StrapOffset);
         Vector4 top2 = new Vector4(src.Halter ? 1f : 0f, src.NeckFront, src.NeckBack, src.ArmholeU);
         Vector4 top3 = new Vector4(src.NameTag ? 1f : 0f, src.FrontFlap ? 1f : 0f, src.FlapHeight, src.CorsetLow);
         Vector4 overlay = new Vector4((float)src.OverlayFabric, src.OverlayHem, src.OverlaySplit, 0f);
+
+        var weave = Weave(src.Fabric);
+        SetNippleShow(garmentNipple); // the painted top underneath changed
 
         for (int i = 0; i < skinMaterials.Count; i++)
         {
@@ -272,7 +309,8 @@ public sealed partial class HumanBody
             if (sharedStockingKnitNormal != null) mat.SetTexture(StockingKnitNormalId, sharedStockingKnitNormal);
             if (sharedStockingJerseyNormal != null) mat.SetTexture(StockingJerseyNormalId, sharedStockingJerseyNormal);
             if (sharedUnderLaceMap != null) mat.SetTexture(UnderLaceMapId, sharedUnderLaceMap);
-            if (sharedUnderSatinNormal != null) mat.SetTexture(UnderSatinNormalId, sharedUnderSatinNormal);
+            mat.SetTexture(UnderDetailMapId, weave.Detail);
+            mat.SetTexture(UnderNormalMapId, weave.Normal);
         }
     }
 }
