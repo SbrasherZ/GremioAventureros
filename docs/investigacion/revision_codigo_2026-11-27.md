@@ -1,6 +1,6 @@
 # Revisión del código que nadie jugó (2026-11-27)
 
-Chat `revision`. Alcance: `docs/PENDIENTE_DE_PROBAR.md` y los commits desde el 2026-11-25. Primera pasada con dos corridas de `agy` (Neon, solo lectura; la de reglas cortó por tiempo en su hallazgo 8), cada hallazgo comprobado después en el código. Ordenado por gravedad.
+Chat `revision`. Alcance: `docs/PENDIENTE_DE_PROBAR.md` y los commits desde el 2026-11-25. Primera pasada con dos corridas de `agy` (Neon, solo lectura; la de reglas cortó por tiempo en su hallazgo 8), cada hallazgo comprobado después en el código. Ordenado por gravedad. **Sin revisar** (llegaron después de la primera pasada): guardado 56 (`a129fa8`), vitrina del mostrador y guardado 57 (`4bf3e34`), cripta caminable (`7a75f88`), `54498cc` y `f633186`.
 
 ## Arreglados (confirmados)
 
