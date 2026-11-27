@@ -206,3 +206,21 @@ EditMode completo: 856 en verde, 1 omitida (incluye recolección, fundición, ar
 - **Sabido**: la fogata es la fija de la sala segura (craftearla es otra tarea); no hay hechizo de revivir (espera al Clérigo); solo el jugador arrastra; el bosque de encargos no tiene fogata; el Jefe y el aventurero del jugador no mueren; nadie pierde ya armas por una derrota, así que los NPC compran menos armas y no usan las de repuesto de casa; las frases de «perdió su arma» y las hazañas de pérdida ya no salen.
 - **Robo (probado el 2026-11-26: EditMode 898, 897 en verde y 1 omitida; `GuildGateTests` 13 de 13)**: perder una salida con los dos compañeros caídos y mirar en el resumen «Te robaron…»; `Guild.TheftShare` 0,1 (una pila de la mochila o las monedas, redondeado hacia arriba).
 - **Números nuevos**: `OutingTuning.ReviveHealthShare` 0,2 (antes `SafeReviveHealthShare` 0,5), `CampfireWakeSeconds` 30, `DragSpeedFactor` 0,4, `DragDistance` 1,2 m, `DragGrabAngle` 70 grados, alcance de F y de la fogata `InteractRange` 2,5 m (soltar solo si una pared lo deja a 3,75 m), `Guild.InjuryDays` 2, `Guild.DownedBonusShare` 0,5, botón de modo 200 px.
+
+## Recursos separados: Resistencia, Vigor, Maná y pociones (2026-11-27, chat de recursos, commit 9614204)
+
+- **Estado**: compilada y probada. EditMode 926: 925 en verde, 1 omitida. PlayMode `ArenaTests`, `ArenaBossGearTests`, `OutingArenaTests`, `OutingCaveTests`, `ForestOutingTests` y `GuildGateTests`: 85 de 85. Después se tocó solo el color de la barra de Vigor y el ancho del costo (compila y captura `galeria/combate/hud_recursos.png`, Guerrero a 1920×1080). **Sin probar**: nada jugado a mano; el resto de PlayMode; el HUD de lanzadores, Luchador y Tirador con ballesta de repetición; otras resoluciones.
+- **Ya estaba construido** (2026-11-24): Alerta 5 s, vida 0,5 %/s (0,15 % en Alerta), Descansar (X) ×2.
+- **Archivos**: `Core/Stats.cs`, `Combat.cs`, `Skills.cs`, `Enemies.cs`, `Rest.cs`, `StatSheet.cs`; `Game/ArenaPlayer.cs`, `ArenaEnemy.cs`, `ArenaBootstrap.Hud.cs`, `ArenaBootstrap.Stats.cs`, `DisplayText.cs`, `HiddenStatText.cs`, `GuildBootstrap.ClassChoice.cs`, `GuildBootstrap.InventoryStats.cs`; pruebas (`ResourceTests.cs` nuevo). Sin cambio de guardado.
+- **Qué probar jugando (K)**: barra naranja (Resistencia) y violeta (Vigor) en Guerrero, Caballero, Ladrón y Tirador; cuánto aguanta cada uno spameando habilidades y cómo se siente el 4/s; quedarse sin Resistencia con arco y ballesta; Hechicero, Brujo y Sanador sin maná en una pelea larga, y descansar (X) después; botones de poción en el panel C; compañeros lanzadores (¿se quedan secos?); Segundo Aliento (ahora da Vigor).
+- **En el código** `Vigor` es la Resistencia y `SkillVigor` es el Vigor.
+- **Números** (antes → ahora):
+  - Resistencia: máximo 80 + 2·CON → **100 + 1 por nivel**; regeneración 40 + 0,2·CON → **42/s fija** tras 0,8 s.
+  - Vigor (nuevo): **100**; **4/s** tras **1,5 s** sin gastar; **×2 fuera de Alerta**; descansando ×2 más (16/s).
+  - Maná: máximo 80 + 2·INT → **150 + 2·INT + 1,5 por nivel**; regeneración 10 + 0,25·SAB → **0,5 + 0,02·SAB/s en Alerta** y **2 + 0,05·SAB/s fuera**; descansando ×2.
+  - Costos de Vigor ×2,5: Guerrero 15/15/15/25/40 → **40/40/40/60/100**; Caballero 10/10/20/25/15 → **25/25/50/60/40**; Ladrón 10/10/10/20/25 → **25/25/25/50/60**; Tirador 20/20/15/15/30 → **50/50/40/40/75**. Maná y Ki sin cambios. La pausa extra de 1,5 s tras una habilidad queda solo para el maná.
+  - Flecha 0 → **6** de Resistencia; virote de repetición 0 → **2**; igual el tiro cargado; sin Resistencia no se dispara. Enemigos y compañeros disparan gratis.
+  - Pociones: maná **40 %** del máximo; vigor **+50** (`PotionRules`).
+  - Segundo Aliento: sus 50 van al Vigor. Respiro sigue sobre la Resistencia.
+  - Estadísticas ocultas del grupo B (sin ninguna fuente todavía): vida, resistencia, vigor y maná máximos, las tres regeneraciones, costo y enfriamiento. Sin topes nuevos.
+  - HUD: barra de Vigor violeta (0,68, 0,42, 0,95); ancho del costo 44 px.
