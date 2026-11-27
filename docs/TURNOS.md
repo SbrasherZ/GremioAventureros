@@ -52,4 +52,5 @@ Descargar assets, comprar, crear cuentas, borrar o pisar trabajo ajeno, `git res
 - No commitear los cambios de `Juego/Assets/Settings/` ni `ProjectSettings.asset` que dejó el build del 2026-11-27.
 - Disco E: con poco espacio (24 GB libres antes del build): revisar antes de renders o builds; borrar solo archivos propios y temporales.
 - Si Unity o Blender se cuelgan, avisar al coordinador.
+- Desde el reinicio de las 05:02 del 2026-11-27 el puente MCP de Unity escucha en el puerto **6401** (antes 6400). Si el editor pasa de unos 5 GB, avisar para reiniciarlo entre dos turnos.
 - Tokens: código con `agy`; subagentes baratos para lo mecánico. Si tu chat está muy largo, dejar el relevo en `ESTADO.md` y avisar al coordinador. Con el límite semanal en 95 %, cerrar y dejar todo anotado.
