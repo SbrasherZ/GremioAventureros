@@ -17,3 +17,9 @@ Construido (commit 9614204): Resistencia, Vigor, maná nuevo, costos ×2,5, flec
 2. **Mover el mostrador.** Ahora es fijo y gratis; en construcción, elegirlo y hacer clic lo mueve. ¿Está bien? Recomendación: sí.
 3. **Precios de la tanda 2.** Libro de Cocinero 2 p, cantimplora 40 c, recursos a 2,5 veces el precio del día (trigo 10 c), cantimploras hasta 3; 1 de cada 4 NPC quiere ser cocinero y compra el libro si tiene el doble del precio. ¿Sirven? Recomendación: dejarlos y ajustar jugando.
 4. **Lingotes en la vitrina.** «Recursos» vende todo menos lo fabricado, así que los lingotes y las pociones no están. ¿Querés los lingotes también? Recomendación: no por ahora; así el herrero tendrá a quién venderle.
+
+## streamer (2026-11-27)
+1. **Sonido mínimo.** ¿Aprobás las 5 descargas CC0 de `docs/borradores/sonido_minimo.md`? Dos músicas tienen la licencia sin verificar: hay que abrir la página antes de bajar. Recomendación: bajar primero los dos paquetes de Kenney y el de hechizos, y elegir música de oído.
+2. **Metas de sesión** (`docs/borradores/metas_de_sesion.md`): ¿sale sola en orden y el Jefe la puede saltear, premio chico en monedas y se guarda entre directos? Recomendación: sí a las tres.
+3. **Espectador quitado.** Hoy puede volver a `!invocar` al reiniciar el juego. ¿Debe quedar vetado para siempre (se guarda en la partida, con un comando para perdonar)? Recomendación: sí.
+4. **Fila del mostrador.** La paciencia crece con la posición: quien entró tercero aguanta 6 min aunque ya esté primero, y la fila espera detrás si estás en el mostrador sin contestar. ¿Al llegar primero le quedan como mucho 2 min? Recomendación: sí.
