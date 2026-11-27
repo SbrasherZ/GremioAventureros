@@ -186,6 +186,22 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void SomeoneAgainstTheFenceFindsTheGateOnTheOtherSideOfTheYard()
+        {
+            // As the training ground: 4.7 m to each side, the 2.4 m gate to the east; the walker starts against the west side.
+            SpotFree yard = (x, z, r) =>
+            {
+                float dx = System.Math.Abs(x), dz = System.Math.Abs(z);
+                bool onFence = System.Math.Max(dx, dz) < 4.8f + r && System.Math.Max(dx, dz) > 4.6f - r;
+                return !onFence || (x > 0f && dz < 1.2f - r);
+            };
+            var run = new Run();
+            run.Walk(-5.1f, 0.1f, -2.8f, 0.4f);
+            Assert.IsTrue(run.For(25f, yard));
+            Assert.AreEqual(0, run.Ghosted);
+        }
+
+        [Test]
         public void APointOfPassageSomebodyIsWalkingOverIsPassedWithoutCircling()
         {
             var walker = At(0f, -2f);
@@ -202,6 +218,7 @@ namespace AdventurersGuild.Core.Tests
                 other.Z = 0f;
             }
             Assert.Less(t, 2f);
+            Assert.GreaterOrEqual(walker.Z, -CrowdTuning.WaypointShort - 0.01f); // not counted before getting there
         }
 
         [Test]

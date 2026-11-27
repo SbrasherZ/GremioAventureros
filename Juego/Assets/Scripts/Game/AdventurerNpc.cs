@@ -1727,7 +1727,8 @@ public class AdventurerNpc : MonoBehaviour
 
         if (gatherWalkingOut)
         {
-            float speed = PaceSpeed(RemainingDistance(target, gatherRoute));
+            // How far it still is counts to the gathering itself, not just to the door: a far one is trotted to from the start.
+            float speed = PaceSpeed(RemainingDistance(target, gatherRoute) + FlatDistance(GuildHall.EntranceOutside, gatherGroup.Center));
             if (!StepTo(target, speed, false)) return;
             if (FlatDistance(target, GuildHall.EntranceCenter) < 0.05f) InTown = true;
             if (gatherRoute.Count > 0)
@@ -1741,7 +1742,7 @@ public class AdventurerNpc : MonoBehaviour
         }
 
         target = GatherSlotFor(gatherGroup, this);
-        if (StepTo(target, Speed)) gatherArrived = true;
+        if (StepTo(target, PaceSpeed(FlatDistance(transform.position, target)))) gatherArrived = true; // trots there while far
         if (!gatherArrived) return;
         if (gatherGroup.Venue == GatherVenue.Well)
         {

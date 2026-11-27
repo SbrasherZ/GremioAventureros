@@ -136,6 +136,9 @@ public partial class GuildBootstrap
         if (partyStage is not (PartyFormStage.WalkingToSquare or PartyFormStage.Recruiting or PartyFormStage.AtCounter))
             return false;
         if (party.Contains(npc) || HasFrictionWithParty(npc.Data)) return false;
+        // While the leader walks to the player or waits for its answer, the player's place in the group is kept.
+        bool askingPlayer = playerInviteOpen || (chasingRecruit && chasingRecruit.PlayerAvatar);
+        if (askingPlayer && party.Count >= PlayerPartySize - 1) return false;
         if (order != AdventurerNpc.Order.Party && recruitAsked.Contains(npc)) return false;
         return true;
     }

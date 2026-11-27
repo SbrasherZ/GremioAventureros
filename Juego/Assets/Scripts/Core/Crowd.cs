@@ -21,7 +21,8 @@ namespace AdventurersGuild.Core
         public const float MaxSubStep = 0.2f;    // metres: a long frame never jumps over a body or a wall
         public const float LookAhead = 0.5f;
         public const float SettleRadius = 1.0f;  // a taken destination counts as reached this close to it
-        public const float WaypointReach = 0.65f; // a point of passage counts as passed this close to it, taken or not
+        public const float WaypointReach = 0.8f; // a point of passage is also passed level with it, this far to a side
+        public const float WaypointShort = 0.1f; // never counted as passed more than this before it (a doorway is a boundary)
         public const float DetourReach = 0.3f;
         public const float Doorstep = 3.0f;      // a destination inside an object (a house, a tent) opens the objects this close to it
         public const float ReplanSeconds = 1.0f;
@@ -32,9 +33,12 @@ namespace AdventurersGuild.Core
         public const float GhostSeconds = 1.2f;
         public const float LateFactor = 3f;      // a leg that takes this many times its straight walk, plus the grace, ghosts too
         public const float LateGraceSeconds = 10f;
+        public const float DetourFactor = 1.5f;  // time allowed over a planned way round, plus the same grace
         public const float PathCell = 0.3f;
         public const float PathMargin = 7f;      // metres around the box of start and goal that the path may use
         public const int PathMaxCells = 12000;
+        public const float WidePathMargin = 16f; // second try when that finds no way: a gate on the far side of a yard
+        public const int WidePathMaxCells = 30000;
         public const float PathGreed = 1.3f;    // over 1, long ways cost far fewer cells and may be up to this much longer
     }
 
@@ -143,7 +147,7 @@ namespace AdventurersGuild.Core
         static readonly float[] Angles = { 0f, 25f, -25f, 50f, -50f, 80f, -80f, 110f, -110f };
 
         readonly List<(float X, float Z)> path = new List<(float X, float Z)>();
-        float goalX, goalZ, planX, planZ, replanIn, windowTime, windowX, windowZ, legTime, legBudget, ghostLeft;
+        float legX, legZ, goalX, goalZ, planX, planZ, replanIn, windowTime, windowX, windowZ, legTime, legBudget, ghostLeft;
         int blockedWindows, legGhosts;
         bool hasGoal, needPlan;
 
@@ -162,8 +166,9 @@ namespace AdventurersGuild.Core
             goalZ = tz;
             float left = Distance(body.X, body.Z, tx, tz);
             if (left <= 1e-4f) return Arrive(body, tx, tz, holdRank);
-            // Passing by is enough for a point of passage: insisting on it while somebody walks over it means circling.
-            if (!final ? left <= CrowdTuning.WaypointReach : left <= CrowdTuning.SettleRadius && Taken(body, tx, tz, holdRank, others))
+            // Passing beside is enough for a point of passage: insisting on it while somebody walks over it means circling.
+            if (final ? left <= CrowdTuning.SettleRadius && Taken(body, tx, tz, holdRank, others)
+                : left <= CrowdTuning.WaypointReach && Level(body, tx, tz))
             {
                 Stand(body, holdRank);
                 return true;
@@ -188,8 +193,19 @@ namespace AdventurersGuild.Core
                 needPlan = false;
                 replanIn = CrowdTuning.ReplanSeconds;
                 path.Clear();
-                if (!startBlocked && !GridPath.Clear(body.X, body.Z, tx, tz, radius, Open))
-                    GridPath.Find(body.X, body.Z, tx, tz, radius, Open, path);
+                if (!startBlocked && !GridPath.Clear(body.X, body.Z, tx, tz, radius, Open)
+                    && GridPath.Find(body.X, body.Z, tx, tz, radius, Open, path))
+                {
+                    // A way round is longer than the straight walk the time allowed was reckoned on.
+                    float way = 0f, fx = body.X, fz = body.Z;
+                    foreach (var (px, pz) in path)
+                    {
+                        way += Distance(fx, fz, px, pz);
+                        (fx, fz) = (px, pz);
+                    }
+                    way += Distance(fx, fz, tx, tz);
+                    legBudget = Math.Max(legBudget, legTime + way / speed * CrowdTuning.DetourFactor + CrowdTuning.LateGraceSeconds);
+                }
                 planX = tx;
                 planZ = tz;
             }
@@ -241,6 +257,8 @@ namespace AdventurersGuild.Core
         {
             hasGoal = true;
             needPlan = true;
+            legX = body.X;
+            legZ = body.Z;
             replanIn = 0f;
             path.Clear();
             windowTime = legTime = 0f;
@@ -248,6 +266,14 @@ namespace AdventurersGuild.Core
             windowZ = body.Z;
             blockedWindows = legGhosts = 0;
             legBudget = Distance(body.X, body.Z, tx, tz) / Math.Max(0.1f, speed) * CrowdTuning.LateFactor + CrowdTuning.LateGraceSeconds;
+        }
+
+        // Come as far along the leg as the point itself.
+        bool Level(CrowdBody body, float tx, float tz)
+        {
+            float length = Distance(legX, legZ, tx, tz);
+            return length < 1e-3f
+                || ((body.X - legX) * (tx - legX) + (body.Z - legZ) * (tz - legZ)) / length >= length - CrowdTuning.WaypointShort;
         }
 
         // Blocked: first plan again and shove, then pass through for a moment.
@@ -384,12 +410,17 @@ namespace AdventurersGuild.Core
         }
 
         /// <summary>Fills result with the points to pass through before the goal; false (and empty) when no way was found.</summary>
-        public static bool Find(float ax, float az, float bx, float bz, float radius, SpotFree free, List<(float X, float Z)> result)
+        public static bool Find(float ax, float az, float bx, float bz, float radius, SpotFree free, List<(float X, float Z)> result) =>
+            Search(ax, az, bx, bz, radius, free, result, CrowdTuning.PathMargin, CrowdTuning.PathMaxCells)
+            || Search(ax, az, bx, bz, radius, free, result, CrowdTuning.WidePathMargin, CrowdTuning.WidePathMaxCells);
+
+        static bool Search(float ax, float az, float bx, float bz, float radius, SpotFree free, List<(float X, float Z)> result,
+            float metres, int maxCells)
         {
             result.Clear();
             const float Cell = CrowdTuning.PathCell;
             int gx = (int)Math.Round((bx - ax) / Cell), gz = (int)Math.Round((bz - az) / Cell);
-            int margin = (int)(CrowdTuning.PathMargin / Cell);
+            int margin = (int)(metres / Cell);
             int minX = Math.Min(0, gx) - margin, maxX = Math.Max(0, gx) + margin;
             int minZ = Math.Min(0, gz) - margin, maxZ = Math.Max(0, gz) + margin;
 
@@ -410,7 +441,7 @@ namespace AdventurersGuild.Core
 
             Push(heap, (Estimate(0, 0), 0, 0));
             int visited = 0;
-            while (heap.Count > 0 && visited++ < CrowdTuning.PathMaxCells)
+            while (heap.Count > 0 && visited++ < maxCells)
             {
                 var (score, x, z) = Pop(heap);
                 if (score > cost[(x, z)] + Estimate(x, z) + 1e-3f) continue; // an older, worse entry
