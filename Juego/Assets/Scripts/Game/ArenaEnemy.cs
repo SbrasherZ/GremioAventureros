@@ -386,6 +386,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     {
         Interrupt();
         ReleaseToken();
+        if (Seated || risingSlow) { Seated = risingSlow = false; body.Stand(true); } // fell while sitting
         Health = MaxHealth;
         Vigor.Refill();
         SkillVigor.Refill();

@@ -151,6 +151,7 @@ namespace AdventurersGuild.Core
                 if (removeIndex < 0 || removeIndex >= Cases.Count) return false;
                 var removed = Cases[removeIndex];
                 Cases.RemoveAt(removeIndex);
+                for (int level = 1; level < removed.Level; level++) Copper += CaseUpgradeCostOf(level);
                 foreach (var stall in removed.Stalls)
                     if (stall.Units > 0 && !string.IsNullOrEmpty(stall.Resource))
                         Add(Stock, stall.Resource, stall.Units);

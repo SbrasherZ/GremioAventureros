@@ -398,6 +398,7 @@ public partial class GuildBootstrap
         if (fromPause) NewGameAsAdventurer = false;
         showKingdomMenu = false;
         pendingBossLook = null;
+        draftHardcore = false; // an abandoned creation must not leave the next guild in hardcore
         showCreator = true;
         creatorFromPause = fromPause;
         if (fromPause)

@@ -432,7 +432,7 @@ public sealed class CombatFx : MonoBehaviour
     static readonly System.Collections.Generic.Dictionary<(Color, Color), Material> Clear = new System.Collections.Generic.Dictionary<(Color, Color), Material>();
 
     // URP Lit set to alpha-blended transparency (slimes' gel, the markers' fill). Shared by colour.
-    // shortcut: in a player build the transparent Lit variant may be stripped if no saved material uses it; then add one to the project.
+    // A player build keeps this variant thanks to the materials in Resources/VariantesShader: a new run-time keyword set needs one there.
     public static Material Transparent(Color c, Color glow)
     {
         if (Clear.TryGetValue((c, glow), out var m) && m) return m;

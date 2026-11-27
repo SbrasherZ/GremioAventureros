@@ -56,6 +56,12 @@ sealed class HumanModelImport : AssetPostprocessor
             importer.importBlendShapes = false;
             importer.isReadable = true; // HeavyArmour squashes the hair under the helmet (a mesh copy)
         }
+        // Head accessories (adornos/*.fbx): rebound by bone name too; some carry no legs, so a Humanoid avatar fails on them.
+        if (assetPath.Replace('\\', '/').StartsWith(PersonajesRoot + "adornos/", StringComparison.OrdinalIgnoreCase))
+        {
+            importer.animationType = ModelImporterAnimationType.Generic;
+            importer.avatarSetup = ModelImporterAvatarSetup.NoAvatar;
+        }
         // Beards (barbas/barba_*.fbx): rebound like the hair, but they keep the face keys (HumanBody.SyncBeardShapes).
         if (System.IO.Path.GetFileName(assetPath).StartsWith("barba_", StringComparison.OrdinalIgnoreCase))
         {

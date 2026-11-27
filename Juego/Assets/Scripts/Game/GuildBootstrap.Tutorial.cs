@@ -175,7 +175,6 @@ public partial class GuildBootstrap
         if (TutorialOverlaysClear)
         {
             Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
         }
         Save();
     }
@@ -238,8 +237,7 @@ public partial class GuildBootstrap
     void RestoreGameplayCursorAfterTutorialDialogue()
     {
         if (!TutorialOverlaysClear) return;
-        Cursor.lockState = CursorLockMode.Locked;
-        Cursor.visible = false;
+        Cursor.lockState = CursorLockMode.Locked; // locked already hides it; menus only unlock
     }
 
     // ---- Input handling ----------------------------------------------------------------------------------------------

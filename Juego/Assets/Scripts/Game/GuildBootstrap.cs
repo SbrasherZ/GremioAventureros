@@ -642,6 +642,8 @@ public partial class GuildBootstrap : MonoBehaviour
         TickCounterTransition();
         if (!showPause)
         {
+            // the skip-tutorial confirmation is modal: nothing opens under it
+            if (tutorialSkipConfirm && TutorialDialogueOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (ChatPanelOpen(keyboard)) { prevPlayerPos = player.transform.position; return; } // typing in the simulated chat: no walking, looking or game keys
             if (ReturnSummaryPanelOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (MapPanelOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
@@ -1504,7 +1506,7 @@ public partial class GuildBootstrap : MonoBehaviour
         if (bread > 0 || water > 0) Log($"{a.Name} {ProvisionsText(bread, water, spent)}", LogTab.Needs, a);
         var order = npc.Pending;
         npc.Pending = AdventurerNpc.Order.None;
-        if (order != AdventurerNpc.Order.Mission && a.CanAscend && TryAscension(npc)) return;
+        if (order != AdventurerNpc.Order.Mission && a.CanAscend && !guild.IsInjured(a) && TryAscension(npc)) return;
         // Takeable right now: a mission that needs the forming-party slot (dungeon, mandatory-party job, or the mission
         // already forming) only if it starts a party or joins the one still forming for it; a night contract only at night
         // (by day it waits on the board, and never leaves anyone without work). Ascensions only via TryAscension.
@@ -1517,7 +1519,8 @@ public partial class GuildBootstrap : MonoBehaviour
         bool canJoinCurrent = party.Count > 0 && partyMission != null && Takeable(partyMission);
         // Dungeons come only from the Crown's daily contracts; jobs never run out: with nothing they can take, the guild finds
         // them a job of their own rank (not a contract: it never expires), unless a mandatory-party job cannot form right now.
-        if (!canJoinCurrent && !guild.Board.Exists(Takeable) && order != AdventurerNpc.Order.Party
+        // Never for the badly hurt: nothing is takeable for them, so the papers would pile up.
+        if (!canJoinCurrent && !guild.IsInjured(a) && !guild.Board.Exists(Takeable) && order != AdventurerNpc.Order.Party
             && (party.Count == 0 || a.Rank < Mission.GroupJobMandatoryRank))
             guild.Board.Add(guild.Job(a.Rank, ContractName(a.Rank, false), rng: rng));
 
@@ -1544,7 +1547,9 @@ public partial class GuildBootstrap : MonoBehaviour
         // or a rank C+ adventurer when another party is forming and no solo mission fits.
         if (options.Count == 0)
         {
-            if (order == AdventurerNpc.Order.Party)
+            if (order != AdventurerNpc.Order.None && guild.IsInjured(a))
+                TellViewer(a, "todavía no se recupera de sus heridas graves");
+            else if (order == AdventurerNpc.Order.Party)
                 TellViewer(a, party.Count > 0
                     ? (party[0] && party[0].PlayerAvatar
                         ? "se está armando un grupo por invitación; prueba en un momento"
@@ -1615,7 +1620,7 @@ public partial class GuildBootstrap : MonoBehaviour
             return true;
         }
         // A viewer's adventurer is never called over: it counts only if its viewer already sent it to the board/counter for a party.
-        var partners = System.Array.FindAll(FindObjectsByType<AdventurerNpc>(), n => n != npc && n.Data.CanAscend && n.Data.Rank == a.Rank
+        var partners = System.Array.FindAll(FindObjectsByType<AdventurerNpc>(), n => n != npc && n.Data.CanAscend && !guild.IsInjured(n.Data) && n.Data.Rank == a.Rank
             && guild.Affinity(a, n.Data) > Guild.FrictionAffinity
             && (n.IsViewer ? (n.Current is AdventurerNpc.State.ToCounter or AdventurerNpc.State.ToBoard) && n.Pending == AdventurerNpc.Order.Party
                 : n.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting or AdventurerNpc.State.ToCounter or AdventurerNpc.State.ToBoard or AdventurerNpc.State.Gathering or AdventurerNpc.State.Strolling));
