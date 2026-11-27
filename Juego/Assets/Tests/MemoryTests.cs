@@ -178,7 +178,7 @@ namespace AdventurersGuild.Core.Tests
             g.Adventurers.Add(ana);
 
             var data = SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g)));
-            Assert.AreEqual(58, SaveFormat.Version); // 58: original chat name of renamed viewer adventurers
+            Assert.AreEqual(59, SaveFormat.Version); // 59: resource listings replace DisplayCase
             Assert.AreEqual(SaveFormat.Version, data.Version);
             var loaded = SaveFormat.Restore(data);
 

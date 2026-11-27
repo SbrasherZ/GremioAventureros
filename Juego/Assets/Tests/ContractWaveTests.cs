@@ -298,7 +298,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void SaveRoundTripReturnsReservedMissionToBoardWithoutVersionBump()
         {
-            Assert.AreEqual(58, SaveFormat.Version); // 58: original chat name of renamed viewer adventurers
+            Assert.AreEqual(59, SaveFormat.Version); // 59: resource listings replace display cases
             var g = new Guild { Day = 2, DayTime = Guild.HourSeconds * 4 };
             var onBoard = g.Job(Rank.F, "En tablón");
             onBoard.PostedDay = 2;

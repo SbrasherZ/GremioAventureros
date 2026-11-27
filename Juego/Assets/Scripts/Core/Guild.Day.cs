@@ -143,10 +143,14 @@ namespace AdventurersGuild.Core
                 a.SuppliesToday = 0;
                 a.Memories.Forget(Day);
             }
-            RestockShop();
             MeltAtSmiths(dawn);
             CraftAtShops(dawn, rng);
-            foreach (var h in Homes) if (h.IsShop && h.Owner != null) RefillSaleList(h);
+            foreach (var h in Homes)
+                if (h.IsShop && h.Owner != null)
+                {
+                    RefillSaleList(h);
+                    AppraiseShopWeapons(h, rng);
+                }
             CollectShopRent(dawn);
             ExpireContracts(dawn, keep);
             PostContracts(dawn, rng, name, gatherName, posted);

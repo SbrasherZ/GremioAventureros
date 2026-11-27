@@ -404,7 +404,7 @@ public static class DisplayText
     {
         var (noun, feminine, plural) = TypeNames[(int)w.Type];
         string name = $"{noun} de {MaterialNames[w.Material].ToLower()}";
-        if (w.NameEffect is int effect)
+        if (!Weapon.HasHiddenMagic(w) && w.NameEffect is int effect)
         {
             string suffix = EffectSuffixes[effect];
             if (suffix.EndsWith("*")) suffix = suffix.TrimEnd('*') + (feminine ? "a" : "o");

@@ -131,44 +131,21 @@ namespace AdventurersGuild.Core
 
         public bool Build(Building b)
         {
-            if (b == Building.ShopCounter && built[(int)b] > 0) return false;
+            if (b == Building.DisplayCase || (b == Building.ShopCounter && built[(int)b] > 0)) return false;
             int cost = CostOf(b);
             if (Copper < cost) return false;
             Copper -= cost;
             built[(int)b]++;
-            if (b == Building.DisplayCase) Cases.Add(NewDisplayCase());
             return true;
         }
 
-        // Refunds a building that no longer fits and removes its rule effect; a display case returns its stalls' units to Stock.
-        public bool Refund(Building b, int index = -1)
+        // Refunds a building that no longer fits and removes its rule effect.
+        public bool Refund(Building b)
         {
-            if (b == Building.ShopCounter) return false;
+            if (b == Building.ShopCounter || b == Building.DisplayCase) return false;
             if (built[(int)b] <= 0) return false;
-            if (b == Building.DisplayCase)
-            {
-                int removeIndex = index == -1 ? Cases.Count - 1 : index;
-                if (removeIndex < 0 || removeIndex >= Cases.Count) return false;
-                var removed = Cases[removeIndex];
-                Cases.RemoveAt(removeIndex);
-                for (int level = 1; level < removed.Level; level++) Copper += CaseUpgradeCostOf(level);
-                foreach (var stall in removed.Stalls)
-                    if (stall.Units > 0 && !string.IsNullOrEmpty(stall.Resource))
-                        Add(Stock, stall.Resource, stall.Units);
-            }
             built[(int)b]--;
             Copper += CostOf(b);
-            if (b == Building.DisplayCase)
-            {
-                int cap = SaleListCapacity;
-                while (SaleList.Count > cap)
-                {
-                    int last = SaleList.Count - 1;
-                    var w = SaleList[last]?.Weapon;
-                    SaleList.RemoveAt(last);
-                    if (w != null) Storage.Add(w);
-                }
-            }
             return true;
         }
 
@@ -771,11 +748,7 @@ namespace AdventurersGuild.Core
         public const int DefaultWeaponBuyShare = 25, MinWeaponBuyShare = 10, MaxWeaponBuyShare = 60, WeaponBuyShareStep = 5;
         public const Rarity DefaultWeaponBuyMinRarity = Rarity.Uncommon;
         public const int WeaponStorageCapacity = 40;
-        public const int CounterSaleSlots = 10;
-        public const int CaseSaleSlots = 5;
-        public int SaleListCapacity => BuiltCount(Building.ShopCounter) > 0
-            ? CounterSaleSlots * BuiltCount(Building.ShopCounter) + CaseSaleSlots * BuiltCount(Building.DisplayCase)
-            : 0;
+        public int SaleListCapacity => WeaponStorageCapacity;
         public bool BossAtShop; // set each frame by Game; not saved
         public bool GuildShopOpen => BossAtShop || ReceptionistHired;
         public const int HomeSpareWeapons = 2, ShopDepositWeapons = 6;
@@ -828,12 +801,27 @@ namespace AdventurersGuild.Core
             if (main != a.MainHand || off != a.OffHand) a.Equip(main, off);
             foreach (var leftover in held)
                 if (leftover != null && leftover != main && leftover != off)
-                    StashLeftover(a, leftover);
+                    StashLeftover(a, leftover, rng);
             return found;
         }
 
+        // An NPC shop pays the guild to appraise its Rare+ weapons as soon as the owner can afford it; until then they
+        // are not offered to buyers.
+        void AppraiseShopWeapons(Home shop, Random rng)
+        {
+            foreach (var w in shop.Weapons)
+            {
+                if (!Weapon.HasHiddenMagic(w)) continue;
+                int cost = AppraisalCostOf(w);
+                if (shop.Owner.Copper < cost) continue;
+                shop.Owner.Copper -= cost;
+                Copper += cost;
+                RollAppraisal(w, rng);
+            }
+        }
+
         // Routes an unequipped weapon: shop deposit, guild rules, home spare, smith recycling, or travelling merchant.
-        public void StashLeftover(Adventurer a, Weapon w)
+        public void StashLeftover(Adventurer a, Weapon w, Random rng = null)
         {
             if (a == null || w == null) return;
             var shop = ShopOf(a);
@@ -842,7 +830,10 @@ namespace AdventurersGuild.Core
             int offer = (int)Math.Round(w.Value * WeaponBuyShare / 100.0);
             if (isPlayer) offer = Kingdoms.ApplySalePrice(Kingdom, offer);
             if (shop != null && shop.Weapons.Count < ShopDepositWeapons)
+            {
                 shop.Weapons.Add(w);
+                if (rng != null) AppraiseShopWeapons(shop, rng); // without one, the next dawn does it
+            }
             else if (w.Rarity >= WeaponBuyMinRarity
                 && (BuyTopWeapons || w.Rarity < Rarity.Legendary)
                 && Storage.Count < WeaponStorageCapacity
@@ -902,15 +893,52 @@ namespace AdventurersGuild.Core
         public int AppraisalCostOf(Weapon w) =>
             w == null ? AppraisalCost : Math.Max(AppraisalCost, (int)Math.Round(AppraisalShare * MarketValue(w)));
 
+        void RollAppraisal(Weapon s, Random rng)
+        {
+            double error = (1 - Precision) * 0.5 * (rng.NextDouble() * 2 - 1);
+            s.AppraisedValue = Math.Max(1, (int)(MarketValue(s) * (1 + error)));
+        }
+
         // The appraiser charges and gives an approximate market value; the maximum error goes down with the guild's precision.
         public bool Appraise(Weapon s, Random rng)
         {
-            if (s == null || s.AppraisedValue != null) return false;
+            if (s == null || s.AppraisedValue != null || rng == null) return false;
             int cost = AppraisalCostOf(s);
             if (Copper < cost) return false;
             Copper -= cost;
-            double error = (1 - Precision) * 0.5 * (rng.NextDouble() * 2 - 1);
-            s.AppraisedValue = (int)(MarketValue(s) * (1 + error));
+            RollAppraisal(s, rng);
+            return true;
+        }
+
+        bool OwnsPlayerWeapon(Weapon w)
+        {
+            if (w == null) return false;
+            if (PlayerGear.MainHand?.Weapon == w || PlayerGear.OffHand?.Weapon == w) return true;
+            for (int i = 0; i < PlayerGear.Backpack.Length; i++)
+                if (PlayerGear.Backpack[i]?.Kind == GearKind.Weapon && PlayerGear.Backpack[i].Weapon == w)
+                    return true;
+            return false;
+        }
+
+        // Appraises an unappraised weapon carried by the player (hands or backpack).
+        // Adventurer mode: paid from own Copper into the till, needs GuildShopOpen. Boss mode: paid from the till.
+        public bool AppraisePlayerWeapon(Weapon w, Random rng)
+        {
+            if (w == null || w.AppraisedValue != null || rng == null || !OwnsPlayerWeapon(w)) return false;
+            int cost = AppraisalCostOf(w);
+            if (AdventurerMode)
+            {
+                var me = PlayerAdventurer;
+                if (me == null || !GuildShopOpen || me.Copper < cost) return false;
+                me.Copper -= cost;
+                Copper += cost;
+            }
+            else
+            {
+                if (Copper < cost) return false;
+                Copper -= cost;
+            }
+            RollAppraisal(w, rng);
             return true;
         }
 
@@ -938,7 +966,7 @@ namespace AdventurersGuild.Core
 
         public bool PutOnSale(Weapon w, int price)
         {
-            if (w == null || price < 1 || SaleList.Count >= SaleListCapacity || !Storage.Remove(w)) return false;
+            if (w == null || price < 1 || Weapon.HasHiddenMagic(w) || SaleList.Count >= SaleListCapacity || !Storage.Remove(w)) return false;
             SaleList.Add(new SaleOffer { Weapon = w, Price = price });
             return true;
         }
@@ -950,6 +978,34 @@ namespace AdventurersGuild.Core
             if (idx < 0) return false;
             SaleList.RemoveAt(idx);
             Storage.Add(w);
+            return true;
+        }
+
+        public int GuildWeaponPlayerPrice(SaleOffer offer) =>
+            offer?.Weapon != null && offer.Price >= 1 && !Weapon.HasHiddenMagic(offer.Weapon)
+                ? Kingdoms.ApplySalePrice(Kingdom, offer.Price)
+                : 0;
+
+        // Adventurer mode: buys a weapon from the guild SaleList into PlayerGear's backpack.
+        public bool BuyGuildWeapon(Weapon w)
+        {
+            var me = PlayerAdventurer;
+            if (me == null || !GuildShopOpen || w == null || Weapon.HasHiddenMagic(w)) return false;
+            int idx = SaleList.FindIndex(o => o?.Weapon == w);
+            if (idx < 0) return false;
+            var offer = SaleList[idx];
+            if (offer.Price < 1 || PlayerGear.FreeCells <= 0) return false;
+            int effectivePrice = Kingdoms.ApplySalePrice(Kingdom, offer.Price);
+            if (effectivePrice <= 0 || me.Copper < effectivePrice) return false;
+            if (!PlayerGear.TryAddToBackpack(GearItem.OfWeapon(w))) return false;
+            int tax = Kingdoms.ApplySaleTax(Kingdom, effectivePrice);
+            int net = effectivePrice - tax;
+            me.Copper -= effectivePrice;
+            Copper += net;
+            WeaponsSoldToday++;
+            WeaponSalesToday += net;
+            SaleTaxToday += tax;
+            SaleList.RemoveAt(idx);
             return true;
         }
 
@@ -979,7 +1035,8 @@ namespace AdventurersGuild.Core
         {
             if (buyer == null || rng == null) return null;
             // Roll only when something is offered, so a town without shops keeps the same random sequence as before.
-            bool anyOffer = (GuildShopOpen && SaleList.Count > 0) || Homes.Exists(h => h.IsShop && h.Owner != null && h.Owner != buyer && h.Weapons.Count > 0);
+            bool anyOffer = (GuildShopOpen && SaleList.Exists(o => o?.Weapon != null && !Weapon.HasHiddenMagic(o.Weapon)))
+                || Homes.Exists(h => h.IsShop && h.Owner != null && h.Owner != buyer && h.Weapons.Exists(w => !Weapon.HasHiddenMagic(w)));
             if (!anyOffer || rng.NextDouble() >= WeaponBuyChance) return null;
 
             SaleOffer bestOffer = null;
@@ -991,7 +1048,7 @@ namespace AdventurersGuild.Core
 
             void Consider(Weapon w, int price, SaleOffer offer, Home shop)
             {
-                if (w == null || price < 1 || !buyer.CanWield(w) || !CanComfortablyPay(buyer, price)) return;
+                if (w == null || Weapon.HasHiddenMagic(w) || price < 1 || !buyer.CanWield(w) || !CanComfortablyPay(buyer, price)) return;
                 double believed = BelievedValue(w);
                 if (believed <= 0) return;
                 double ratio = price / believed;
@@ -1038,8 +1095,8 @@ namespace AdventurersGuild.Core
             var oldOff = buyer.OffHand;
             buyer.Equip(bestMain, bestOff);
             buyer.Memories.Add(MemoryKind.Purchase, seller?.Name ?? Memory.BossId, null, Day, Feeling.Joy, MemoryWeights.Purchase);
-            if (oldMain != null && oldMain != bestMain && oldMain != bestOff) StashLeftover(buyer, oldMain);
-            if (oldOff != null && oldOff != bestMain && oldOff != bestOff) StashLeftover(buyer, oldOff);
+            if (oldMain != null && oldMain != bestMain && oldMain != bestOff) StashLeftover(buyer, oldMain, rng);
+            if (oldOff != null && oldOff != bestMain && oldOff != bestOff) StashLeftover(buyer, oldOff, rng);
             return (bestWeapon, seller, effectivePrice);
         }
 

@@ -269,10 +269,11 @@ public partial class GuildBootstrap : MonoBehaviour
         SpawnPlayerBody();
         ghostSeed = rng.Next();
         var taken = new List<Rect>(hallTaken);
-        int refunded = 0, displayCaseIndex = 0;
+        int refunded = 0;
         bool hasShopCounter = false;
         foreach (var p in save?.Placements ?? new List<PlacementData>())
         {
+            if (p.Piece == null && p.Type == Building.DisplayCase) continue; // retired in v59: dropped without further refund
             int entry = p.Piece == null ? System.Array.FindIndex(Catalog, c => c.building == p.Type)
                 : System.Array.FindIndex(Catalog, c => c.building == null && c.model.ToString() == p.Piece);
             if (entry < 0) { Debug.LogWarning($"Unknown piece in the save, left out: {p.Piece}"); continue; }
@@ -301,7 +302,7 @@ public partial class GuildBootstrap : MonoBehaviour
                     else if (!isShopCounter)
                     {
                         Destroy(candidate);
-                        guild.Refund(b, b == Building.DisplayCase ? displayCaseIndex : -1);
+                        guild.Refund(b);
                         refunded++;
                         continue;
                     }
@@ -315,7 +316,6 @@ public partial class GuildBootstrap : MonoBehaviour
                 }
             }
             if (isShopCounter) hasShopCounter = true;
-            if (Catalog[entry].building == Building.DisplayCase) displayCaseIndex++;
             placed.Add((entry, p.Seed, candidate));
             if (takesFloor) taken.Add(fp);
         }
@@ -667,7 +667,6 @@ public partial class GuildBootstrap : MonoBehaviour
             if (FaceGestureMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (InventoryMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (ShopMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
-            if (CaseMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (ContractsMenuOpen(keyboard, mouse)) { SyncCounterCursor(); prevPlayerPos = player.transform.position; return; }
             if (CounterModeOpen(keyboard, mouse)) { prevPlayerPos = player.transform.position; return; }
             if (TutorialDialogueOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
@@ -2006,13 +2005,13 @@ public partial class GuildBootstrap : MonoBehaviour
         : $" · traen {h.Describe()}" + (h.Bought > 0 ? $"; el gremio les compra {h.Bought} por {Currency.Format(h.Paid)}" : "")
             + (h.Kept > 0 ? $"; se quedan con {h.Kept} ({(h.NoMoney ? "la caja no alcanza" : h.Full ? "el almacén está lleno" : "el Jefe no los compra")})" : "");
 
-    // The guild's own NPCs buy a unit as supplies at the display cases after a mission (viewers' adventurers do not).
+    // The guild's own NPCs buy a unit as supplies at the Shop Counter after a mission (viewers' adventurers do not).
     string Supplies(IEnumerable<Adventurer> party)
     {
         var bought = new List<string>();
         foreach (var a in party)
             if (a.ViewerId == null && guild.BuySupplies(a, out int paid) is Resource r) bought.Add($"{a.Name} ({r.Unit}, {Currency.Format(paid)})");
-        return bought.Count == 0 ? "" : " · compran en la vitrina: " + string.Join(", ", bought);
+        return bought.Count == 0 ? "" : " · compran en el mostrador: " + string.Join(", ", bought);
     }
 
     // After a mission, each guild NPC in the party may buy a resource from a shop and a weapon from the guild or another NPC's shop.
@@ -2441,7 +2440,6 @@ public partial class GuildBootstrap : MonoBehaviour
         DrawInventoryMenu();
         DrawFaceGestures();
         DrawShopMenu();
-        DrawCaseMenu();
         DrawCounterBar();
         DrawContractsMenu();
         DrawClassTutorial();
@@ -2511,7 +2509,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void DrawNpcSheet()
     {
-        if (inspectedNpc == null || counterMode || showPause || showPartyNote || showPlotNote || showBossMenu || showStorageMenu || showShowcaseMenu || openShop != null || CaseMenuShown || showContractsMenu) return;
+        if (inspectedNpc == null || counterMode || showPause || showPartyNote || showPlotNote || showBossMenu || showStorageMenu || showShowcaseMenu || openShop != null || showContractsMenu) return;
         float s = UiTheme.Scale;
         float width = Mathf.Min(Mathf.Round((NpcSheetBaseWidth + 20f) * s), Screen.width - 28f);
         float areaH = Mathf.Max(120f, Screen.height - 32f);
@@ -2913,12 +2911,6 @@ public partial class GuildBootstrap : MonoBehaviour
             rows.Add((null, "Descansar"));
             return true;
         }
-        if (BossRole && NearbyDisplayCase() >= 0)
-        {
-            title = "Vitrina";
-            rows.Add(("E", "Elegir qué vender"));
-            return true;
-        }
         if (AtMissionBoard)
         {
             title = "Tablón de contratos";
@@ -2955,7 +2947,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void DrawBottomHint()
     {
-        if (counterMode || showPartyNote || showPlotNote || showBossMenu || showStorageMenu || showShowcaseMenu || openShop != null || CaseMenuShown || showContractsMenu || showClassMenu || TutorialDialogueShown || MapOpen || ReturnSummaryOpen) return;
+        if (counterMode || showPartyNote || showPlotNote || showBossMenu || showStorageMenu || showShowcaseMenu || openShop != null || showContractsMenu || showClassMenu || TutorialDialogueShown || MapOpen || ReturnSummaryOpen) return;
         float s = UiTheme.Scale;
         if (building)
         {

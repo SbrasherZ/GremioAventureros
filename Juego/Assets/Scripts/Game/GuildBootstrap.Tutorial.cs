@@ -76,7 +76,7 @@ public partial class GuildBootstrap
     bool TutorialOverlaysClear =>
         !showMainMenu && !showCreator && !showKingdomMenu && !showPause
         && !showClassMenu && !showBossMenu && !showStorageMenu && !showShowcaseMenu && !showInventoryMenu
-        && openShop == null && !CaseMenuShown && !showContractsMenu && !counterMode
+        && openShop == null && !showContractsMenu && !counterMode
         && !showPartyNote && !showPlotNote && !MapOpen && !ReturnSummaryOpen && !chatOpen;
 
     bool TutorialDialogueVisible => BossTutorialActive && tutorialDialogueOpen && TutorialOverlaysClear;
@@ -450,7 +450,7 @@ public partial class GuildBootstrap
             case TutorialStep.BuildMode:
                 return new[]
                 {
-                    "Esa es tu oficina. También podés equipar y ampliar el salón: más mesas traen más aventureros, los tablones suben recompensas y las vitrinas abren comercio.",
+                    "Esa es tu oficina. También podés equipar y ampliar el salón: más mesas traen más aventureros, los tablones suben recompensas y en el mostrador vendés lo que junta el gremio.",
                     "Probá el modo construcción ahora: apretá B para abrirlo, recorré las piezas con la rueda o 1–4 y volvé a apretar B para salir. Todavía no hace falta gastar nada.",
                 };
 

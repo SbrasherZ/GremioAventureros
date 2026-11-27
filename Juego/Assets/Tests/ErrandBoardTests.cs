@@ -377,7 +377,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void SaveRoundTripPreservesBoardReservedAndAwayErrandsAndZonesAndLoadsV53WithoutErrands()
         {
-            Assert.AreEqual(58, SaveFormat.Version); // 58: original chat name of renamed viewer adventurers
+            Assert.AreEqual(59, SaveFormat.Version); // 59: resource listings replace DisplayCase
 
             var lib = RealLibrary();
             var g = new Guild { Day = 2, DayTime = Guild.HourSeconds * 3, Errands = lib };

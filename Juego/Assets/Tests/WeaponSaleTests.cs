@@ -48,7 +48,7 @@ namespace AdventurersGuild.Core.Tests
 
             for (int i = 1; i < g.SaleListCapacity; i++)
             {
-                var w = WeaponGenerator.Generate(WeaponFamily.Sword, i + 10);
+                var w = WeaponGenerator.Generate(WeaponFamily.Sword, i + 10, null, Rarity.Common); // Rare+ needs appraisal
                 g.Storage.Add(w);
                 Assert.IsTrue(g.PutOnSale(w, 40 + i));
             }
@@ -132,21 +132,31 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
-        public void UnappraisedRareAtMedianIsTooDearButAppraisedAtAppraisalSells()
+        public void RareOrBetterRequiresAppraisalToPutOnSaleWhileCommonAndUncommonDoNot()
         {
             var g = new Guild { BossAtShop = true };
+            var common = WeaponGenerator.Generate(WeaponFamily.Sword, 5, null, Rarity.Common);
+            var uncommon = WeaponGenerator.Generate(WeaponFamily.Sword, 6, null, Rarity.Uncommon);
             var rare = WeaponGenerator.Generate(WeaponFamily.Sword, 7, null, Rarity.Rare);
+            var epic = WeaponGenerator.Generate(WeaponFamily.Axe, 8, null, Rarity.Epic);
             int median = (int)Math.Round(WeaponValue.RarityMedian(Rarity.Rare));
-            g.Storage.Add(rare);
-            Assert.IsTrue(g.PutOnSale(rare, median));
+            g.Storage.AddRange(new[] { common, uncommon, rare, epic });
+
+            Assert.IsTrue(g.PutOnSale(common, 50));
+            Assert.IsTrue(g.PutOnSale(uncommon, 200));
+            Assert.IsFalse(g.PutOnSale(rare, median), "unappraised Rare cannot be put on sale");
+            Assert.IsFalse(g.PutOnSale(epic, median), "unappraised Epic cannot be put on sale");
+            Assert.IsTrue(g.Storage.Contains(rare));
+            Assert.IsTrue(g.Storage.Contains(epic));
+
+            // The Crown still buys unappraised Rare+ weapons at the lower share.
+            int crownOffer = g.CrownOffer(epic);
+            Assert.Greater(crownOffer, 0);
+            Assert.AreEqual(crownOffer, g.Sell(epic));
 
             var warrior = new Adventurer("Aldric") { Class = AdventurerClass.Warrior, Copper = 100000 };
             g.Adventurers.Add(warrior);
 
-            // Unappraised Rare is believed at 0.5 * median, so median price is ratio 2.0 > 1.2.
-            Assert.IsNull(TryBuy(g, warrior, 100));
-
-            Assert.IsTrue(g.TakeOffSale(rare));
             rare.AppraisedValue = median;
             Assert.IsTrue(g.PutOnSale(rare, rare.AppraisedValue.Value));
 
@@ -273,41 +283,117 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
-        public void OneCounterAndTwoCasesGiveTwentyCapacity()
+        public void SaleListCapacityMatchesWeaponStorageAndDisplayCaseCannotBeBuiltOrRefunded()
         {
             var g = new Guild { Copper = 2 * Guild.Cost(Building.DisplayCase) };
-            Assert.AreEqual(Guild.CounterSaleSlots, g.SaleListCapacity);
-            Assert.IsTrue(g.Build(Building.DisplayCase));
-            Assert.IsTrue(g.Build(Building.DisplayCase));
-            Assert.AreEqual(20, g.SaleListCapacity);
+            Assert.AreEqual(Guild.WeaponStorageCapacity, g.SaleListCapacity);
+            Assert.IsFalse(g.Build(Building.DisplayCase));
+            Assert.AreEqual(0, g.BuiltCount(Building.DisplayCase));
+            Assert.AreEqual(2 * Guild.Cost(Building.DisplayCase), g.Copper);
+            Assert.IsFalse(g.Refund(Building.DisplayCase));
+            Assert.IsFalse(g.Refund(Building.ShopCounter), "permanent shop counter cannot be refunded");
+            Assert.AreEqual(1, g.BuiltCount(Building.ShopCounter));
         }
 
         [Test]
-        public void RefundingCaseReturnsExcessLastFirstAndCounterCannotBeRefunded()
+        public void NpcShopAutoAppraisesRareOrBetterOnDepositAndHidesUnpaidOnesUntilAppraised()
         {
-            var g = new Guild { Copper = Guild.Cost(Building.DisplayCase) };
-            Assert.IsTrue(g.Build(Building.DisplayCase));
-            Assert.AreEqual(15, g.SaleListCapacity);
+            var g = new Guild { Copper = 500 };
+            var richOwner = new Adventurer("Mira") { Class = AdventurerClass.Warrior, Copper = 10000 };
+            var brokeOwner = new Adventurer("Bram") { Class = AdventurerClass.Warrior, Copper = 0 };
+            var buyer = new Adventurer("Aldric") { Class = AdventurerClass.Warrior, Copper = 500000 };
+            g.Adventurers.AddRange(new[] { richOwner, brokeOwner, buyer });
 
-            var weapons = new Weapon[15];
-            for (int i = 0; i < 15; i++)
-            {
-                weapons[i] = WeaponGenerator.Generate(WeaponFamily.Sword, i + 1);
-                g.Storage.Add(weapons[i]);
-                Assert.IsTrue(g.PutOnSale(weapons[i], 50 + i));
-            }
+            var richShop = new Home { Owner = richOwner, Plot = 0, IsShop = true };
+            var brokeShop = new Home { Owner = brokeOwner, Plot = 1, IsShop = true };
+            g.Homes.AddRange(new[] { richShop, brokeShop });
 
-            Assert.IsTrue(g.Refund(Building.DisplayCase));
-            Assert.AreEqual(10, g.SaleListCapacity);
-            Assert.AreEqual(10, g.SaleList.Count);
-            Assert.AreEqual(5, g.Storage.Count);
-            for (int i = 0; i < 5; i++)
-                Assert.AreSame(weapons[14 - i], g.Storage[i], "last offers go back to Storage first");
+            // Rich NPC puts an unappraised Rare weapon into its shop: pays guild AppraisalCostOf and weapon becomes appraised.
+            var richSword = StrongSword(24, Rarity.Rare);
+            int richCost = g.AppraisalCostOf(richSword);
+            g.StashLeftover(richOwner, richSword, new Random(3));
+            Assert.IsTrue(richShop.Weapons.Contains(richSword));
+            Assert.IsNotNull(richSword.AppraisedValue, "NPC shop auto-appraises Rare+ weapon when owner can pay");
+            Assert.AreEqual(10000 - richCost, richOwner.Copper);
+            Assert.AreEqual(500 + richCost, g.Copper, "guild till receives appraisal fee");
 
-            Assert.IsFalse(g.Refund(Building.ShopCounter), "permanent shop counter cannot be refunded");
-            Assert.AreEqual(1, g.BuiltCount(Building.ShopCounter));
-            Assert.AreEqual(10, g.SaleListCapacity);
-            Assert.AreEqual(10, g.SaleList.Count);
+            // Broke NPC puts an unappraised Epic weapon into its shop: stays unappraised and buyers skip it.
+            var brokeSword = StrongSword(35, Rarity.Epic);
+            int tillBeforeBroke = g.Copper;
+            g.StashLeftover(brokeOwner, brokeSword, new Random(4));
+            Assert.IsTrue(brokeShop.Weapons.Contains(brokeSword));
+            Assert.IsNull(brokeSword.AppraisedValue);
+            Assert.AreEqual(0, brokeOwner.Copper);
+            Assert.AreEqual(tillBeforeBroke, g.Copper);
+
+            // Buyer buys the appraised weapon from richShop, never the unappraised Epic from brokeShop (even though Epic has higher damage).
+            var sale = TryBuy(g, buyer, 100);
+            Assert.IsTrue(sale.HasValue);
+            Assert.AreSame(richSword, sale.Value.weapon);
+            Assert.AreSame(richOwner, sale.Value.seller);
+            Assert.IsTrue(brokeShop.Weapons.Contains(brokeSword));
+
+            // With only brokeShop's unappraised Epic left, BuyWeapon skips it until appraised.
+            Assert.IsNull(TryBuy(g, buyer, 100));
+            brokeOwner.Copper = 100000;
+            g.Advance(Guild.DaySeconds, new Random(5), (r, d, n) => "Contrato");
+            Assert.IsNotNull(brokeSword.AppraisedValue, "the next dawn appraises it once the owner can pay");
+            var secondSale = TryBuy(g, buyer, 100);
+            Assert.IsTrue(secondSale.HasValue);
+            Assert.AreSame(brokeSword, secondSale.Value.weapon);
+            Assert.AreSame(brokeOwner, secondSale.Value.seller);
+        }
+
+        [Test]
+        public void HiddenMagicHelperHidesNameSuffixAndEffectsUntilAppraisedForRareOrBetter()
+        {
+            var common = WeaponGenerator.Generate(WeaponFamily.Sword, 1, null, Rarity.Common);
+            var uncommon = WeaponGenerator.Generate(WeaponFamily.Sword, 2, null, Rarity.Uncommon);
+            var rare = WeaponGenerator.Generate(WeaponFamily.Sword, 3, null, Rarity.Rare);
+            var legendary = WeaponGenerator.Generate(WeaponFamily.Sword, 4, null, Rarity.Legendary);
+
+            Assert.IsFalse(Weapon.HasHiddenMagic(null));
+            Assert.IsFalse(Weapon.HasHiddenMagic(common));
+            Assert.IsFalse(Weapon.HasHiddenMagic(uncommon));
+            Assert.IsTrue(Weapon.HasHiddenMagic(rare));
+            Assert.IsTrue(Weapon.HasHiddenMagic(legendary));
+
+            // Uncommon is not hidden: shows effect suffix and effect line even without appraisal.
+            string uncommonName = DisplayText.WeaponName(uncommon);
+            var uncommonLines = GearText.PassiveLines(GearItem.OfWeapon(uncommon));
+            Assert.GreaterOrEqual(uncommonLines.Count, 1);
+            Assert.IsFalse(uncommonLines.Exists(l => l.text == GearText.HiddenMagicText));
+
+            // Unappraised Rare hides both its effect suffix in the name and its magic lines.
+            string rareHiddenName = DisplayText.WeaponName(rare);
+            var rareHiddenLines = GearText.PassiveLines(GearItem.OfWeapon(rare));
+            Assert.AreEqual(1, rareHiddenLines.Count);
+            Assert.AreEqual(GearText.HiddenMagicText, rareHiddenLines[0].text);
+
+            // Once appraised, Rare reveals its effect suffix and its effects.
+            rare.AppraisedValue = 1500;
+            Assert.IsFalse(Weapon.HasHiddenMagic(rare));
+            string rareAppraisedName = DisplayText.WeaponName(rare);
+            Assert.Greater(rareAppraisedName.Length, rareHiddenName.Length, "appraising reveals the effect suffix");
+            StringAssert.StartsWith(rareHiddenName, rareAppraisedName);
+            var rareAppraisedLines = GearText.PassiveLines(GearItem.OfWeapon(rare));
+            Assert.GreaterOrEqual(rareAppraisedLines.Count, rare.Effects.Count);
+            Assert.IsFalse(rareAppraisedLines.Exists(l => l.text == GearText.HiddenMagicText));
+
+            // Unappraised Legendary keeps its proper name without suffix and hides effects/passive/active until appraised.
+            string legHiddenName = DisplayText.WeaponName(legendary);
+            StringAssert.Contains(legendary.ProperName, legHiddenName);
+            var legHiddenLines = GearText.WeaponMagicLines(legendary);
+            Assert.AreEqual(1, legHiddenLines.Count);
+            Assert.AreEqual(GearText.HiddenMagicText, legHiddenLines[0].text);
+
+            legendary.AppraisedValue = 50000;
+            string legAppraisedName = DisplayText.WeaponName(legendary);
+            Assert.Greater(legAppraisedName.Length, legHiddenName.Length);
+            var legAppraisedLines = GearText.WeaponMagicLines(legendary);
+            Assert.IsTrue(legAppraisedLines.Exists(l => l.text.StartsWith("Pasiva:")));
+            Assert.IsFalse(legAppraisedLines.Exists(l => l.text == GearText.HiddenMagicText));
+            Assert.IsNotEmpty(uncommonName);
         }
 
         [Test]

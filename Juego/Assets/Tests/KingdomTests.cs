@@ -441,7 +441,7 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
-        public void WiredSelvardaDiscountsBuildingsCasesSitesAndGuildWorksWithNonInflatingRefunds()
+        public void WiredSelvardaDiscountsBuildingsSitesAndGuildWorksWithNonInflatingRefunds()
         {
             var none = new Guild { Kingdom = KingdomId.None, Copper = 100000 };
             var selvarda = new Guild { Kingdom = KingdomId.Selvarda, Copper = 100000 };
@@ -457,19 +457,10 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(32, selvarda.DecorationCost(40));
 
             int beforeBuild = selvarda.Copper;
-            Assert.IsTrue(selvarda.Build(Building.DisplayCase));
-            Assert.AreEqual(beforeBuild - selvarda.CostOf(Building.DisplayCase), selvarda.Copper);
-            Assert.IsTrue(selvarda.Refund(Building.DisplayCase, 0));
+            Assert.IsTrue(selvarda.Build(Building.Table));
+            Assert.AreEqual(beforeBuild - selvarda.CostOf(Building.Table), selvarda.Copper);
+            Assert.IsTrue(selvarda.Refund(Building.Table));
             Assert.AreEqual(beforeBuild, selvarda.Copper, "refund must return exactly what was paid, never more");
-
-            // Display case upgrade.
-            Assert.IsTrue(none.Build(Building.DisplayCase));
-            Assert.IsTrue(selvarda.Build(Building.DisplayCase));
-            Assert.AreEqual(Guild.CaseUpgradeCost(1), none.CaseUpgradeCostOf(1));
-            Assert.AreEqual(Kingdoms.ApplyBuildingCost(KingdomId.Selvarda, Guild.CaseUpgradeCost(1)), selvarda.CaseUpgradeCostOf(1));
-            int beforeUpgrade = selvarda.Copper;
-            Assert.IsTrue(selvarda.UpgradeCase(0));
-            Assert.AreEqual(beforeUpgrade - selvarda.CaseUpgradeCostOf(1), selvarda.Copper);
 
             // Guild build works on town plots.
             var plan = TownPlan.Generate(1);
@@ -597,16 +588,12 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(900, saleOndar.Value.price, "guild SaleList sale pays 10 % less in Ondar");
             Assert.AreEqual(900 - Kingdoms.ApplySaleTax(KingdomId.Ondar, 900), ondar.WeaponSalesToday);
 
-            // 4) Guild DisplayCase supplies sale.
-            Assert.IsTrue(none.Build(Building.DisplayCase));
-            Assert.IsTrue(ondar.Build(Building.DisplayCase));
+            // 4) Guild counter listing supplies sale.
             none.Stock["piel_lobo"] = 5;
             ondar.Stock["piel_lobo"] = 5;
-            Assert.IsTrue(none.SetStall(0, 0, "piel_lobo"));
-            Assert.IsTrue(ondar.SetStall(0, 0, "piel_lobo"));
             int peltPrice = none.PriceToday(story.FindResource("piel_lobo"));
-            Assert.IsTrue(none.SetStallPrice(0, 0, peltPrice));
-            Assert.IsTrue(ondar.SetStallPrice(0, 0, peltPrice));
+            Assert.IsTrue(none.ListResource("piel_lobo", peltPrice));
+            Assert.IsTrue(ondar.ListResource("piel_lobo", peltPrice));
             Assert.IsNotNull(none.BuySupplies(buyerNone, out int supNone));
             Assert.IsNotNull(ondar.BuySupplies(buyerOndar, out int supOndar));
             Assert.AreEqual(peltPrice, supNone);
@@ -719,7 +706,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void KingdomAndGuildNameSurviveSaveRoundTripAndOldSavesMigrateToNoneAndDefaultName()
         {
-            Assert.AreEqual(58, SaveFormat.Version); // 58: original chat name of renamed viewer adventurers
+            Assert.AreEqual(59, SaveFormat.Version); // 59: resource listings replace DisplayCase
 
             foreach (var info in Kingdoms.Playable)
             {

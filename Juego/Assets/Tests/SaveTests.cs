@@ -88,7 +88,7 @@ namespace AdventurersGuild.Core.Tests
             StringAssert.Contains("\"Family\":16", json);
             StringAssert.Contains("\"Family\":17", json);
             StringAssert.Contains("\"Family\":15", json);
-            Assert.AreEqual(58, SaveFormat.Version); // 58: original chat name of renamed viewer adventurers
+            Assert.AreEqual(59, SaveFormat.Version); // 59: resource listings replace DisplayCase
             var r = SaveFormat.Restore(SaveFormat.Read(json));
             for (int i = 0; i < g.Adventurers.Count; i++)
             {
@@ -479,6 +479,7 @@ namespace AdventurersGuild.Core.Tests
             g.Adventurers.Add(ana);
             g.Storage.Add(Appraised(WeaponFamily.Sword, 3, Rarity.Rare, 330));
             g.SaleList.Add(new SaleOffer { Weapon = Appraised(WeaponFamily.Axe, 4, Rarity.Epic, 440), Price = 500 });
+            g.SaleList.Add(new SaleOffer { Weapon = Appraised(WeaponFamily.Sword, 7, Rarity.Uncommon, 180), Price = 200 });
             var shop = new Home { Owner = ana, Plot = 0, IsShop = true };
             shop.Weapons.Add(Appraised(WeaponFamily.Mace, 5, Rarity.Legendary, 550));
             shop.Scrap.Add(Appraised(WeaponFamily.Spear, 6, Rarity.Common, 660));
@@ -490,6 +491,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(220, v38.Adventurers[0].OffHand.AppraisedValue);
             Assert.AreEqual(330, v38.Storage[0].AppraisedValue);
             Assert.AreEqual(440, v38.SaleList[0].Weapon.AppraisedValue);
+            Assert.AreEqual(180, v38.SaleList[1].Weapon.AppraisedValue);
             Assert.AreEqual(550, v38.Homes[0].Weapons[0].AppraisedValue);
             Assert.AreEqual(660, v38.Homes[0].Scrap[0].AppraisedValue);
 
@@ -497,7 +499,10 @@ namespace AdventurersGuild.Core.Tests
             var v37 = SaveFormat.Restore(SaveFormat.Read(v37Json));
             Assert.IsNull(v37.Adventurers[0].MainHand.AppraisedValue);
             Assert.IsNull(v37.Adventurers[0].OffHand.AppraisedValue);
+            Assert.AreEqual(2, v37.Storage.Count, "v59 migration returns the cleared-appraisal Epic from SaleList to Storage");
             Assert.IsNull(v37.Storage[0].AppraisedValue);
+            Assert.IsNull(v37.Storage[1].AppraisedValue);
+            Assert.AreEqual(1, v37.SaleList.Count, "Uncommon stays on SaleList with cleared appraisal");
             Assert.IsNull(v37.SaleList[0].Weapon.AppraisedValue);
             Assert.IsNull(v37.Homes[0].Weapons[0].AppraisedValue);
             Assert.IsNull(v37.Homes[0].Scrap[0].AppraisedValue);

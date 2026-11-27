@@ -192,6 +192,9 @@ namespace AdventurersGuild.Core
         public int EstimatedValue;    // raw power score; the player does not see it
         public int? AppraisedValue;   // what the appraiser said; null if nobody appraised it
         public int Value => WeaponValue.Base(this);
+
+        // True while a Rare or better weapon has not been appraised: its magic still works in combat, but screens hide it.
+        public static bool HasHiddenMagic(Weapon w) => w != null && w.Rarity >= Rarity.Rare && w.AppraisedValue == null;
     }
 
     // Economic value of a weapon in copper: rarity power x drop rarity x clamped quality against the rarity's raw median.

@@ -158,7 +158,7 @@ public partial class GuildBootstrap
         }
 
         if (guild != null && !building && !counterMode && !(BossRole && AtCounterFacing) && !(AtCounter && HasCounterRequest)
-            && openShop == null && !CaseMenuShown && !showContractsMenu && !showShowcaseMenu
+            && openShop == null && !showContractsMenu && !showShowcaseMenu
             && keyboard.tabKey.wasPressedThisFrame)
         {
             OpenInventoryMenu();
@@ -1090,6 +1090,14 @@ public partial class GuildBootstrap
                 if (y >= bottom) break;
                 float lineH = inventoryTipBodyStyle.CalcHeight(new GUIContent(statLine), w);
                 GUI.Label(new Rect(x, y, w, Mathf.Min(lineH, bottom - y)), statLine, inventoryTipBodyStyle);
+                y += lineH + 1f;
+            }
+            var magicLines = GearText.PassiveLines(item);
+            for (int i = 0; i < magicLines.Count && y < bottom; i++)
+            {
+                GUI.contentColor = GearText.PassiveColor(magicLines[i].tier);
+                float lineH = inventoryTipBodyStyle.CalcHeight(new GUIContent(magicLines[i].text), w);
+                GUI.Label(new Rect(x, y, w, Mathf.Min(lineH, bottom - y)), magicLines[i].text, inventoryTipBodyStyle);
                 y += lineH + 1f;
             }
         }

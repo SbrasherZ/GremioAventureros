@@ -315,7 +315,7 @@ public partial class GuildBootstrap
         if (guild.StockUnits > 0 && guild.SaleValue <= 0)
         {
             GUILayout.Space(Mathf.Round(4f * s));
-            GUILayout.Label("El stock actual está reservado para las vitrinas.", pauseBodyStyle);
+            GUILayout.Label("El stock actual está a la venta en el Mostrador.", pauseBodyStyle);
         }
 
         GUILayout.Space(Mathf.Round(12f * s));
@@ -524,20 +524,22 @@ public partial class GuildBootstrap
             foreach (var r in rows)
             {
                 int units = guild.Stock.TryGetValue(r.Id, out int n) ? n : 0;
-                int inShop = guild.ShopUnitsOf(r.Id);
                 int price = guild.PriceToday(r);
                 ResourceUse use = guild.UseOf(r.Id);
 
                 GUILayout.BeginHorizontal();
-                string shopSuffix = inShop > 0 ? $" (+{inShop} en vitrina)" : "";
-                GUILayout.Label($"{Capital(r.Units)} · ×{units}{shopSuffix} · {Currency.Format(price)} c/u", pauseBodyStyle, GUILayout.ExpandWidth(true));
-                if (UiTheme.FitButton(UseNames[(int)use], UiTheme.Button, useW, btnH))
+                GUILayout.Label($"{Capital(r.Units)} · ×{units} · {Currency.Format(price)} c/u", pauseBodyStyle, GUILayout.ExpandWidth(true));
+                bool prevEnabled = GUI.enabled;
+                bool canToggle = use != ResourceUse.Shop;
+                GUI.enabled = canToggle;
+                if (UiTheme.FitButton(UseNames[(int)use], canToggle ? UiTheme.Button : UiTheme.ButtonOff, useW, btnH) && canToggle)
                 {
-                    var next = (ResourceUse)(((int)use + 1) % UseNames.Length);
+                    var next = use == ResourceUse.Crown ? ResourceUse.NotBought : ResourceUse.Crown;
                     guild.SetUse(r.Id, next);
                     Log($"{Capital(r.Units)}: {UseNames[(int)next]}", LogTab.Sales);
                     Save();
                 }
+                GUI.enabled = prevEnabled;
                 GUILayout.EndHorizontal();
                 GUILayout.Space(Mathf.Round(4f * s));
             }

@@ -297,11 +297,12 @@ public partial class GuildBootstrap
             }
         }
 
+        bool needsAppraisal = Weapon.HasHiddenMagic(w);
         if (guild.SaleListCapacity > 0)
         {
-            bool canPutOnSale = guild.SaleList.Count < guild.SaleListCapacity;
+            bool canPutOnSale = !needsAppraisal && guild.SaleList.Count < guild.SaleListCapacity;
             GUI.enabled = canPutOnSale;
-            if (UiTheme.FitButton("A la venta", canPutOnSale ? UiTheme.Button : UiTheme.ButtonOff, actionW, btnH))
+            if (UiTheme.FitButton("A la venta", canPutOnSale ? UiTheme.Button : UiTheme.ButtonOff, actionW, btnH) && canPutOnSale)
             {
                 int price = guild.SuggestedPrice(w);
                 if (guild.PutOnSale(w, price))
@@ -334,6 +335,12 @@ public partial class GuildBootstrap
         }
 
         GUILayout.EndHorizontal();
+        if (needsAppraisal)
+        {
+            GUI.contentColor = UiTheme.WarningColor;
+            GUILayout.Label("Tasala primero", UiTheme.WindowSmall);
+            GUI.contentColor = Color.white;
+        }
     }
 
     void DrawWeaponRowInfo(Weapon w)
@@ -346,6 +353,13 @@ public partial class GuildBootstrap
             ? $"Tasado ≈{Currency.Format(w.AppraisedValue.Value)}"
             : "Sin tasar";
         GUILayout.Label($"{DisplayText.Of(w.Rarity)} · {DisplayText.MetalOf(w.Rarity)} · Daño {w.Damage} · {appraised}", pauseBodyStyle);
+        var magicLines = GearText.WeaponMagicLines(w);
+        for (int i = 0; i < magicLines.Count; i++)
+        {
+            GUI.contentColor = GearText.PassiveColor(magicLines[i].tier);
+            GUILayout.Label(magicLines[i].text, UiTheme.WindowSmall);
+        }
+        GUI.contentColor = Color.white;
         GUILayout.EndVertical();
     }
 
@@ -407,13 +421,11 @@ public partial class GuildBootstrap
             foreach (var r in rows)
             {
                 int units = guild.Stock.TryGetValue(r.Id, out int n) ? n : 0;
-                int inShop = guild.ShopUnitsOf(r.Id);
                 int price = guild.PriceToday(r);
                 ResourceUse use = guild.UseOf(r.Id);
 
                 GUILayout.BeginHorizontal();
-                string shopSuffix = inShop > 0 ? $" (+{inShop} en vitrina)" : "";
-                GUILayout.Label($"{Capital(r.Units)} · ×{units}{shopSuffix} · {Currency.Format(price)} c/u", pauseBodyStyle, GUILayout.ExpandWidth(true));
+                GUILayout.Label($"{Capital(r.Units)} · ×{units} · {Currency.Format(price)} c/u", pauseBodyStyle, GUILayout.ExpandWidth(true));
 
                 int room = guild.PlayerGear.RoomFor(r.Id);
                 int move = Math.Min(Math.Min(units, StorageToBagUnits), room);
@@ -432,15 +444,16 @@ public partial class GuildBootstrap
                         }
                     }
                 }
-                GUI.enabled = prevEnabled;
-
-                if (UiTheme.FitButton(UseNames[(int)use], UiTheme.Button, useW, btnH))
+                bool canToggleUse = use != ResourceUse.Shop;
+                GUI.enabled = canToggleUse;
+                if (UiTheme.FitButton(UseNames[(int)use], canToggleUse ? UiTheme.Button : UiTheme.ButtonOff, useW, btnH) && canToggleUse)
                 {
-                    var next = (ResourceUse)(((int)use + 1) % UseNames.Length);
+                    var next = use == ResourceUse.Crown ? ResourceUse.NotBought : ResourceUse.Crown;
                     guild.SetUse(r.Id, next);
                     Log($"{Capital(r.Units)}: {UseNames[(int)next]}", LogTab.Sales);
                     Save();
                 }
+                GUI.enabled = prevEnabled;
                 GUILayout.EndHorizontal();
 
                 Rect rowRect = GUILayoutUtility.GetLastRect();
@@ -474,7 +487,7 @@ public partial class GuildBootstrap
         else if (guild.StockUnits > 0)
         {
             GUILayout.Space(Mathf.Round(4f * s));
-            GUILayout.Label("El stock actual está reservado para las vitrinas.", pauseBodyStyle);
+            GUILayout.Label("El stock actual está a la venta en el Mostrador.", pauseBodyStyle);
         }
     }
 

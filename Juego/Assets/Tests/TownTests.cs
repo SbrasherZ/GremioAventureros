@@ -146,111 +146,96 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsTrue(ana.Pack.Count == 0 && iris.Pack.Count == 0, "nothing piles up");
         }
 
-        // Display cases hold per-stall resources, stock targets and unit prices per level, refilled at dawn; adventurers buy a unit
-        // at a time as supplies, at most SuppliesPerDay each and only when the stall price fits their accepted markup. C sells the rest.
+        // Resource listings sell directly from Stock at the Boss's unit price while the guild shop is open, exclude listed
+        // resources from Crown sales, and respect SuppliesPerDay, AcceptedMarkup, most-units-first tie-breaking and Goods rejection.
         [Test]
-        public void TheDisplayCasesSellOverTimeWithinTheirCapacityAndTheLocalDemand()
+        public void ListedResourcesSellFromStockExcludeCrownAndRespectShopOpenAndDemand()
         {
             var g = new Guild { Story = RealData(), Seed = 1, Day = 1, Copper = 2000 };
             var pelt = g.Story.FindResource("piel_lobo");
             var gel = g.Story.FindResource("gel_slime");
-            g.Stock["piel_lobo"] = 80;
+            var bone = g.Story.FindResource("hueso_antiguo");
+            g.Stock["piel_lobo"] = 15;
             g.Stock["gel_slime"] = 10;
 
             g.SetUse("piel_lobo", ResourceUse.Shop);
             Assert.AreEqual(ResourceUse.Crown, g.UseOf("piel_lobo"), "SetUse with Shop is ignored");
-            Assert.AreEqual(0, g.ShopUnits, "no case built: nothing on display");
-            Assert.IsFalse(g.SetStall(0, 0, "piel_lobo"), "invalid case index");
+            Assert.IsFalse(g.ListResource(null));
+            Assert.IsFalse(g.ListResource("piel_lobo", 0), "price must be at least 1");
+            Assert.IsFalse(g.ListResource(ShowcaseTuning.CookBookId), "Goods items cannot be listed");
+            Assert.IsFalse(g.ListResource(ShowcaseTuning.CanteenId), "Goods items cannot be listed");
+            Assert.IsFalse(g.SetListingPrice("piel_lobo", 10), "cannot change price of unlisted resource");
 
-            Assert.IsTrue(g.Build(Building.DisplayCase));
-            Assert.AreEqual(1, g.Cases.Count);
-            Assert.AreEqual((1, Guild.CaseStallsByLevel[0]), (g.Cases[0].Level, g.Cases[0].Stalls.Count));
-            Assert.AreEqual(Guild.CaseStallsByLevel[0] * Guild.CaseStockByLevel[0], g.ShopCapacity);
-            Assert.IsFalse(g.SetStall(0, Guild.CaseStallsByLevel[0], "piel_lobo"), "invalid stall index");
-
-            Assert.IsTrue(g.SetStall(0, 0, "piel_lobo"));
-            int cap1 = Guild.CaseStockByLevel[0];
-            var stall0 = g.Cases[0].Stalls[0];
-            Assert.AreEqual(("piel_lobo", cap1, cap1, g.DefaultStallPrice(pelt)), (stall0.Resource, stall0.Target, stall0.Units, stall0.Price));
-            Assert.AreEqual(80 - cap1, g.Stock["piel_lobo"], "SetStall fills at once from Stock up to the level cap");
+            // Listing uses DefaultStallPrice by default and excludes the resource from Crown sales.
+            Assert.IsTrue(g.ListResource("piel_lobo"));
+            Assert.IsTrue(g.IsListed("piel_lobo"));
+            Assert.AreEqual(g.DefaultStallPrice(pelt), g.ListingPrice("piel_lobo"));
             Assert.AreEqual(ResourceUse.Shop, g.UseOf("piel_lobo"));
+            Assert.AreEqual(15, g.Stock["piel_lobo"], "listing sells directly from Stock with no separate stall units");
 
-            // SetStallTarget returns excess units to Stock and fills up to the clamped target.
-            Assert.IsTrue(g.SetStallTarget(0, 0, 5));
-            Assert.AreEqual((5, 5, 80 - 5), (stall0.Target, stall0.Units, g.Stock["piel_lobo"]));
-            Assert.IsTrue(g.SetStallTarget(0, 0, 999));
-            Assert.AreEqual((cap1, cap1, 80 - cap1), (stall0.Target, stall0.Units, g.Stock["piel_lobo"]));
-
-            // The Crown still buys the stock, except what is held in display stalls.
             int sale = 10 * g.PriceToday(gel);
             Assert.AreEqual((sale, sale), (g.SaleValue, g.SellResources()));
-            Assert.AreEqual(80 - cap1, g.Stock["piel_lobo"]);
+            Assert.AreEqual(15, g.Stock["piel_lobo"], "listed resource is not sold to the Crown");
             Assert.IsFalse(g.Stock.ContainsKey("gel_slime"));
 
             var crowd = Enumerable.Range(0, 12).Select(i => new Adventurer($"Cliente {i}") { Copper = 1000, Traits = new List<string>() }).ToList();
             g.Adventurers.AddRange(crowd);
-            // Stall price above every adventurer's accepted markup prevents purchases.
-            Assert.IsTrue(g.SetStallPrice(0, 0, g.PriceToday(pelt) * 10));
+            int unitPrice = g.PriceToday(pelt);
+            Assert.IsTrue(g.SetListingPrice("piel_lobo", unitPrice));
+            Assert.IsFalse(g.SetListingPrice("piel_lobo", 0), "price must stay at least 1");
+
+            // Closed guild shop prevents BuySupplies.
+            Assert.IsFalse(g.GuildShopOpen);
+            Assert.IsNull(g.BuySupplies(crowd[0], out int closedPrice));
+            Assert.AreEqual(0, closedPrice);
+            Assert.AreEqual(15, g.Stock["piel_lobo"]);
+
+            // Open shop: price above every adventurer's accepted markup still prevents purchases.
+            g.BossAtShop = true;
+            Assert.IsTrue(g.SetListingPrice("piel_lobo", g.PriceToday(pelt) * 10));
             Assert.IsNull(g.BuySupplies(crowd[0], out int refusedPrice));
             Assert.AreEqual(0, refusedPrice);
-            Assert.AreEqual(cap1, stall0.Units);
+            Assert.AreEqual(15, g.Stock["piel_lobo"]);
 
-            // At today's base price (0 % markup), everyone accepts it and pays the stall price.
-            int unitPrice = g.PriceToday(pelt);
-            Assert.IsTrue(g.SetStallPrice(0, 0, unitPrice));
+            // At today's base price (0 % markup), everyone accepts it and buys from Stock until Stock is exhausted.
+            Assert.IsTrue(g.SetListingPrice("piel_lobo", unitPrice));
             int till = g.Copper, total = till + crowd.Sum(a => a.Copper);
-            void Trips() { for (int trip = 0; trip < 5; trip++) foreach (var a in crowd) g.BuySupplies(a, out _); }
-            Trips();
+            for (int trip = 0; trip < 5; trip++)
+                foreach (var a in crowd) g.BuySupplies(a, out _);
             Assert.IsTrue(crowd.TrueForAll(a => a.SuppliesToday <= Guild.SuppliesPerDay), "at most SuppliesPerDay each a day");
-            Assert.AreEqual(0, g.ShopUnits, $"{crowd.Count * Guild.SuppliesPerDay} wanted, one stall held {cap1}: the stall stock is the limit");
-            Assert.AreEqual((cap1 * unitPrice, cap1 * unitPrice), (g.Copper - till, g.ShopIncomeToday));
+            Assert.IsFalse(g.Stock.ContainsKey("piel_lobo"), "Stock is the limit");
+            Assert.AreEqual((15 * unitPrice, 15 * unitPrice), (g.Copper - till, g.ShopIncomeToday));
             Assert.AreEqual(total, g.Copper + crowd.Sum(a => a.Copper), "a transfer: no money made or lost");
-            Assert.AreEqual(80 - cap1, g.Stock["piel_lobo"], "the case is not refilled until dawn");
+            Assert.IsTrue(crowd[0].Memories.Entries.Exists(m => m.Kind == MemoryKind.Purchase && m.Other == Memory.BossId));
 
-            // UpgradeCase requires enough copper, adds stalls, and leaves existing targets untouched.
-            Assert.IsTrue(g.SetStallTarget(0, 0, 10));
-            int savedCopper = g.Copper;
-            g.Copper = Guild.CaseUpgradeCost(1) - 1;
-            Assert.IsFalse(g.UpgradeCase(0), "cannot upgrade without copper");
-            g.Copper = savedCopper + Guild.CaseUpgradeCost(1);
-            Assert.IsTrue(g.UpgradeCase(0));
-            Assert.AreEqual(savedCopper, g.Copper);
-            Assert.AreEqual((2, Guild.CaseStallsByLevel[1]), (g.Cases[0].Level, g.Cases[0].Stalls.Count));
-            Assert.AreEqual(10, stall0.Target, "upgrading does not alter existing stall targets");
-            Assert.AreEqual(Guild.CaseStallsByLevel[1] * Guild.CaseStockByLevel[1], g.ShopCapacity);
-
-            Assert.IsTrue(g.Build(Building.DisplayCase));
-            Assert.IsTrue(g.SetStall(1, 0, "piel_lobo"));
-            Assert.IsTrue(g.SetStallPrice(1, 0, unitPrice));
-
-            // Dawn calls RestockShop in case then stall order and resets SuppliesToday and ShopIncomeToday.
+            // Dawn resets SuppliesToday and ShopIncomeToday.
             g.Advance(Guild.DaySeconds, new Random(1), (r, d, n) => "Contrato");
-            Assert.AreEqual((10, cap1, 0), (stall0.Units, g.Cases[1].Stalls[0].Units, g.ShopIncomeToday));
-            Assert.AreEqual(80 - cap1 - 10 - cap1, g.Stock["piel_lobo"]);
+            Assert.AreEqual(0, g.ShopIncomeToday);
+            Assert.IsTrue(crowd.TrueForAll(a => a.SuppliesToday == 0));
 
-            // BuySupplies picks the stall with the most units (case 1 stall 0 has 15 vs case 0 stall 0 with 10) and returns the paid price.
-            var bought = g.BuySupplies(crowd[0], out int paid);
-            Assert.AreEqual((pelt, unitPrice), (bought, paid));
-            Assert.AreEqual(cap1 - 1, g.Cases[1].Stalls[0].Units);
+            // Picks most units in Stock first, then ordinal id tie-break.
+            g.Stock["piel_lobo"] = 4;
+            g.Stock["hueso_antiguo"] = 6;
+            Assert.IsTrue(g.SetListingPrice("piel_lobo", g.PriceToday(pelt)));
+            Assert.IsTrue(g.ListResource("hueso_antiguo", g.PriceToday(bone)));
+            Assert.AreEqual(bone, g.BuySupplies(crowd[0], out int paidBone));
+            Assert.AreEqual(g.PriceToday(bone), paidBone);
+            Assert.AreEqual(5, g.Stock["hueso_antiguo"]);
 
-            // Clearing a stall returns its units to Stock; Refund removes the chosen case and returns its units too.
-            int beforeClear = g.Stock["piel_lobo"];
-            Assert.IsTrue(g.SetStall(0, 0, null));
-            Assert.IsNull(stall0.Resource);
-            Assert.AreEqual((0, 0, beforeClear + 10), (stall0.Target, stall0.Units, g.Stock["piel_lobo"]));
+            g.Stock["piel_lobo"] = 5; // tied 5 vs 5: "hueso_antiguo" < "piel_lobo"
+            Assert.AreEqual(bone, g.BuySupplies(crowd[0], out _));
+            Assert.AreEqual(4, g.Stock["hueso_antiguo"]);
 
-            int beforeRefund = g.Stock["piel_lobo"];
-            Assert.IsTrue(g.Refund(Building.DisplayCase, 1));
-            Assert.AreEqual(1, g.Cases.Count);
-            Assert.AreEqual(1, g.BuiltCount(Building.DisplayCase));
-            Assert.AreEqual(beforeRefund + cap1 - 1, g.Stock["piel_lobo"]);
+            // Unlisting returns UseOf to Crown.
+            Assert.IsTrue(g.UnlistResource("hueso_antiguo"));
+            Assert.IsFalse(g.IsListed("hueso_antiguo"));
+            Assert.AreEqual(ResourceUse.Crown, g.UseOf("hueso_antiguo"));
 
             // AcceptedMarkup and broke check.
             var plain = new Adventurer("Gus") { Traits = new List<string>() };
             var greedy = new Adventurer("Gus") { Traits = new List<string> { "greedy" } };
             Assert.That(g.AcceptedMarkup(plain), Is.InRange(Guild.AcceptedMarkupMin, Guild.AcceptedMarkupMin + Guild.AcceptedMarkupSpread));
             Assert.Less(g.AcceptedMarkup(greedy), g.AcceptedMarkup(plain));
-            Assert.IsTrue(g.SetStall(0, 0, "piel_lobo"));
             var broke = new Adventurer("Sin blanca") { Traits = new List<string>() };
             Assert.IsNull(g.BuySupplies(broke, out int brokePaid), "no money, no sale");
             Assert.AreEqual(0, brokePaid);
@@ -700,31 +685,24 @@ namespace AdventurersGuild.Core.Tests
             a.Pack[Guild.WoodId] = Guild.HouseWood;
             a.Pack[Guild.StoneId] = Guild.HouseStone;
             Assert.IsTrue(g.StartBuilding(a));
-            // Version 8 / 33: the buying price, what each resource is for, per-case display stalls and what adventurers carry.
-            g.Copper += 2 * Guild.Cost(Building.DisplayCase) + Guild.CaseUpgradeCost(1);
-            Assert.IsTrue(g.Build(Building.DisplayCase));
-            Assert.IsTrue(g.Build(Building.DisplayCase));
-            Assert.IsTrue(g.UpgradeCase(0));
+            // Version 59: buying price, uses, counter listings and adventurer packs survive a save round-trip.
             g.SetBuyShare(70);
             g.SetUse("gel_slime", ResourceUse.NotBought);
             g.Stock["hueso_antiguo"] = 9;
-            Assert.IsTrue(g.SetStall(0, 1, "hueso_antiguo"));
-            Assert.IsTrue(g.SetStallTarget(0, 1, 7));
-            Assert.IsTrue(g.SetStallPrice(0, 1, 42));
-            Assert.IsTrue(g.SetStall(1, 0, "piel_lobo"));
+            Assert.IsTrue(g.ListResource("hueso_antiguo", 42));
+            Assert.IsTrue(g.ListResource("piel_lobo"));
+            int peltListingPrice = g.ListingPrice("piel_lobo");
             b.Pack["esporas"] = 2;
-            var r = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g))));
+            var r = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g))), RealData());
             CollectionAssert.AreEquivalent(g.Stock, r.Stock);
             Assert.AreEqual((1234, 17000), (r.Seed, r.PlotPrice));
             Assert.AreEqual(70, r.BuyShare);
             CollectionAssert.AreEquivalent(g.Uses, r.Uses);
-            Assert.AreEqual(2, r.Cases.Count);
-            Assert.AreEqual((2, Guild.CaseStallsByLevel[1]), (r.Cases[0].Level, r.Cases[0].Stalls.Count));
-            Assert.AreEqual((1, Guild.CaseStallsByLevel[0]), (r.Cases[1].Level, r.Cases[1].Stalls.Count));
-            var rStall = r.Cases[0].Stalls[1];
-            Assert.AreEqual(("hueso_antiguo", 7, 7, 42), (rStall.Resource, rStall.Target, rStall.Units, rStall.Price));
-            Assert.AreEqual(("piel_lobo", Guild.CaseStockByLevel[0], g.Cases[1].Stalls[0].Units, g.Cases[1].Stalls[0].Price),
-                (r.Cases[1].Stalls[0].Resource, r.Cases[1].Stalls[0].Target, r.Cases[1].Stalls[0].Units, r.Cases[1].Stalls[0].Price));
+            Assert.AreEqual(2, r.Listings.Count);
+            Assert.AreEqual(42, r.ListingPrice("hueso_antiguo"));
+            Assert.AreEqual(peltListingPrice, r.ListingPrice("piel_lobo"));
+            Assert.AreEqual(ResourceUse.Shop, r.UseOf("hueso_antiguo"));
+            Assert.AreEqual(ResourceUse.Shop, r.UseOf("piel_lobo"));
             CollectionAssert.AreEquivalent(b.Pack, r.Adventurers[1].Pack);
             Assert.IsEmpty(r.Adventurers[0].Pack);
             var h = r.Homes.Single();
@@ -737,23 +715,23 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsNull(old.Adventurers[0].Tent, "pitched on loading");
             Assert.AreEqual(40, old.SellResources());
 
-            // Version 7: the guild's stock stays the guild's, marked for the Crown; the default price; nothing on display.
+            // Version 7: the guild's stock stays the guild's, marked for the Crown; the default price; no listings.
             var v7 = SaveFormat.Restore(SaveFormat.Read("{\"Version\":7,\"Stock\":[{\"Id\":\"piel_lobo\",\"Units\":12}],\"Adventurers\":[{\"Name\":\"Ana\"}]}"));
             v7.Story = RealData();
-            Assert.AreEqual((12, ResourceUse.Crown, Guild.DefaultBuyShare, 0), (v7.Stock["piel_lobo"], v7.UseOf("piel_lobo"), v7.BuyShare, v7.ShopUnits));
+            Assert.AreEqual((12, ResourceUse.Crown, Guild.DefaultBuyShare, 0), (v7.Stock["piel_lobo"], v7.UseOf("piel_lobo"), v7.BuyShare, v7.Listings.Count));
             Assert.AreEqual(12 * v7.PriceToday(v7.Story.FindResource("piel_lobo")), v7.SellResources());
             Assert.IsEmpty(v7.Adventurers[0].Pack);
 
-            // Version 32 migration: old Shop units return to Stock, Shop uses become Crown, built cases start level 1 with empty stalls.
-            var v32 = SaveFormat.Restore(SaveFormat.Read("{\"Version\":32,\"Built\":[0,0,0,0,2,0],\"ShopMarkup\":40,"
+            // Version 32 migration: old Shop units return to Stock, Shop uses become Crown, built DisplayCases are refunded and count set to 0.
+            var v32 = SaveFormat.Restore(SaveFormat.Read("{\"Version\":32,\"Copper\":10,\"Built\":[0,0,0,0,2,0],\"ShopMarkup\":40,"
                 + "\"Stock\":[{\"Id\":\"piel_lobo\",\"Units\":5}],\"Shop\":[{\"Id\":\"piel_lobo\",\"Units\":7}],"
                 + "\"Uses\":[{\"Id\":\"piel_lobo\",\"Use\":1},{\"Id\":\"gel_slime\",\"Use\":2}]}"));
             Assert.AreEqual(12, v32.Stock["piel_lobo"]);
             Assert.AreEqual(ResourceUse.Crown, v32.UseOf("piel_lobo"));
             Assert.AreEqual(ResourceUse.NotBought, v32.UseOf("gel_slime"));
-            Assert.AreEqual(2, v32.Cases.Count);
-            Assert.IsTrue(v32.Cases.TrueForAll(c => c.Level == 1 && c.Stalls.Count == Guild.CaseStallsByLevel[0] && c.Stalls.TrueForAll(s => s.Resource == null && s.Units == 0)));
-            Assert.AreEqual(0, v32.ShopUnits);
+            Assert.AreEqual(0, v32.BuiltCount(Building.DisplayCase));
+            Assert.AreEqual(10 + 2 * Guild.Cost(Building.DisplayCase), v32.Copper);
+            Assert.IsEmpty(v32.Listings);
 
             // Hand-edited nonsense: homes without an owner or on a plot twice are dropped; a price out of bounds is clamped.
             var odd = SaveFormat.Restore(SaveFormat.Read("{\"Version\":7,\"PlotPrice\":999999,\"Adventurers\":[{\"Name\":\"A\"},{\"Name\":\"B\"}],"

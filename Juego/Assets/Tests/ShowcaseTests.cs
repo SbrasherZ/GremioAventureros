@@ -34,7 +34,7 @@ namespace AdventurersGuild.Core.Tests
         {
             var g = new Guild { Copper = Guild.ShopCounterCost * 3 };
             Assert.AreEqual(1, g.BuiltCount(Building.ShopCounter));
-            Assert.AreEqual(Guild.CounterSaleSlots, g.SaleListCapacity);
+            Assert.AreEqual(Guild.WeaponStorageCapacity, g.SaleListCapacity);
             Assert.IsFalse(g.GuildShopOpen, "closed until Boss is at counter or a receptionist is hired");
 
             Assert.IsFalse(g.Build(Building.ShopCounter));
@@ -52,7 +52,7 @@ namespace AdventurersGuild.Core.Tests
             // 1) Old save with 0 counters: no refund, count becomes 1, ignores legacy ShopkeeperHired.
             const string v56None = "{\"Version\":56,\"Copper\":250,\"Built\":[0,0,0,0,0,0],\"ShopkeeperHired\":true}";
             var dNone = SaveFormat.Read(v56None);
-            Assert.AreEqual(58, SaveFormat.Version);
+            Assert.AreEqual(59, SaveFormat.Version);
             Assert.AreEqual(SaveFormat.Version, dNone.Version);
             var gNone = SaveFormat.Restore(dNone);
             Assert.AreEqual(250, gNone.Copper);
@@ -361,7 +361,7 @@ namespace AdventurersGuild.Core.Tests
 
             string json = SaveFormat.Write(SaveFormat.Capture(g));
             var read = SaveFormat.Read(json);
-            Assert.AreEqual(58, SaveFormat.Version);
+            Assert.AreEqual(59, SaveFormat.Version);
             Assert.AreEqual(SaveFormat.Version, read.Version);
             var restored = SaveFormat.Restore(read);
 
@@ -391,6 +391,243 @@ namespace AdventurersGuild.Core.Tests
                 Assert.AreEqual(0, migrated.BossMainJobLevel((MainJob)i));
                 Assert.AreEqual(0, migrated.Adventurers[0].MainJobLevel((MainJob)i));
             }
+        }
+
+        [Test]
+        public void AdventurerBuysListedResourcesAtomicallyThroughSalePriceIntoPlayerGear()
+        {
+            // Boss mode cannot use BuyListedResource.
+            var boss = NewGuildWithRealData(copper: 500);
+            boss.BossAtShop = true;
+            boss.Stock["piel_lobo"] = 10;
+            Assert.IsTrue(boss.ListResource("piel_lobo", 20));
+            Assert.IsFalse(boss.BuyListedResource("piel_lobo", 1));
+
+            // Closed shop blocks adventurer purchase.
+            var closed = AdventurerGuild(guildCopper: 50, playerCopper: 500, open: false);
+            closed.Stock["piel_lobo"] = 10;
+            Assert.IsTrue(closed.ListResource("piel_lobo", 20));
+            Assert.IsFalse(closed.BuyListedResource("piel_lobo", 1));
+            Assert.AreEqual(500, closed.PlayerAdventurer.Copper);
+            Assert.AreEqual(10, closed.Stock["piel_lobo"]);
+
+            // Open shop in Ondar applies Kingdoms.ApplySalePrice, all-or-nothing on stock, copper and backpack room.
+            var g = AdventurerGuild(guildCopper: 100, playerCopper: 200, kingdom: KingdomId.Ondar, open: true);
+            var me = g.PlayerAdventurer;
+            g.Stock["piel_lobo"] = 8;
+            Assert.IsTrue(g.ListResource("piel_lobo", 50));
+            int expectedUnit = Kingdoms.ApplySalePrice(KingdomId.Ondar, 50); // 45
+            Assert.AreEqual(expectedUnit, g.ListedResourcePlayerPrice("piel_lobo"));
+
+            // Not enough stock -> atomic failure.
+            Assert.IsFalse(g.BuyListedResource("piel_lobo", 9));
+            Assert.AreEqual((8, 200, 100, 0), (g.Stock["piel_lobo"], me.Copper, g.Copper, g.PlayerGear.CountResource("piel_lobo")));
+
+            // Not enough copper -> atomic failure (5 * 45 = 225 > 200).
+            Assert.IsFalse(g.BuyListedResource("piel_lobo", 5));
+            Assert.AreEqual((8, 200, 100, 0), (g.Stock["piel_lobo"], me.Copper, g.Copper, g.PlayerGear.CountResource("piel_lobo")));
+
+            // Valid purchase of 4 units (4 * 45 = 180).
+            Assert.IsTrue(g.BuyListedResource("piel_lobo", 4));
+            Assert.AreEqual((4, 200 - 4 * expectedUnit, 100 + 4 * expectedUnit, 4 * expectedUnit, 4),
+                (g.Stock["piel_lobo"], me.Copper, g.Copper, g.ShopIncomeToday, g.PlayerGear.CountResource("piel_lobo")));
+
+            // Full backpack -> atomic failure even with enough stock and copper.
+            me.Copper = 1000;
+            for (int i = 0; i < BossGear.BackpackSize; i++)
+                if (g.PlayerGear.Backpack[i] == null)
+                    g.PlayerGear.Backpack[i] = GearItem.OfResource("piedra", GearTuning.StackMax);
+            // Fill the remaining piel_lobo stack to max too.
+            g.PlayerGear.AddResource("piel_lobo", GearTuning.StackMax - 4);
+            Assert.AreEqual(0, g.PlayerGear.RoomFor("piel_lobo"));
+            Assert.IsFalse(g.BuyListedResource("piel_lobo", 1));
+            Assert.AreEqual((4, 1000), (g.Stock["piel_lobo"], me.Copper));
+        }
+
+        [Test]
+        public void AdventurerBuysGuildWeaponWithSalePriceAndTaxIntoBackpack()
+        {
+            var g = AdventurerGuild(guildCopper: 200, playerCopper: 5000, kingdom: KingdomId.Ondar, open: false);
+            var me = g.PlayerAdventurer;
+            var sword = WeaponGenerator.Generate(WeaponFamily.Sword, 12, null, Rarity.Rare);
+            sword.AppraisedValue = 1000;
+            g.Storage.Add(sword);
+            Assert.IsTrue(g.PutOnSale(sword, 1000));
+
+            // Closed shop blocks purchase.
+            Assert.IsFalse(g.BuyGuildWeapon(sword));
+            Assert.AreEqual(1, g.SaleList.Count);
+
+            // Open shop: applies Ondar sale price and sale tax.
+            g.BossAtShop = true;
+            int expectedPrice = Kingdoms.ApplySalePrice(KingdomId.Ondar, 1000); // 900
+            int expectedTax = Kingdoms.ApplySaleTax(KingdomId.Ondar, expectedPrice);
+            int expectedNet = expectedPrice - expectedTax;
+            Assert.AreEqual(expectedPrice, g.GuildWeaponPlayerPrice(g.SaleList[0]));
+
+            // Full backpack blocks purchase.
+            for (int i = 0; i < BossGear.BackpackSize; i++)
+                g.PlayerGear.Backpack[i] = GearItem.OfResource("piedra", 1);
+            Assert.IsFalse(g.BuyGuildWeapon(sword));
+            g.PlayerGear.Backpack[0] = null;
+
+            // Insufficient copper blocks purchase.
+            me.Copper = expectedPrice - 1;
+            Assert.IsFalse(g.BuyGuildWeapon(sword));
+
+            // Valid purchase moves weapon to backpack, charges player, credits till minus tax.
+            me.Copper = 5000;
+            Assert.IsTrue(g.BuyGuildWeapon(sword));
+            Assert.AreEqual(0, g.SaleList.Count);
+            Assert.AreSame(sword, g.PlayerGear.Backpack[0].Weapon);
+            Assert.AreEqual(5000 - expectedPrice, me.Copper);
+            Assert.AreEqual(200 + expectedNet, g.Copper);
+            Assert.AreEqual((1, expectedNet, expectedTax), (g.WeaponsSoldToday, g.WeaponSalesToday, g.SaleTaxToday));
+        }
+
+        [Test]
+        public void PlayerAppraisesOwnWeaponsInBothModesFromHandsAndBackpack()
+        {
+            // Boss mode: paid from guild till, works even while GuildShopOpen is false.
+            var boss = NewGuildWithRealData(copper: 50000);
+            var mainRare = WeaponGenerator.Generate(WeaponFamily.Sword, 21, null, Rarity.Rare);
+            var bagEpic = WeaponGenerator.Generate(WeaponFamily.Axe, 22, null, Rarity.Epic);
+            var foreign = WeaponGenerator.Generate(WeaponFamily.Bow, 23, null, Rarity.Rare);
+            Assert.IsTrue(boss.PlayerGear.TryAddToBackpack(GearItem.OfWeapon(mainRare)));
+            Assert.IsTrue(boss.PlayerGear.Equip(0));
+            Assert.AreSame(mainRare, boss.PlayerGear.MainHand.Weapon);
+            Assert.IsTrue(boss.PlayerGear.TryAddToBackpack(GearItem.OfWeapon(bagEpic)));
+
+            Assert.IsFalse(boss.GuildShopOpen);
+            Assert.IsFalse(boss.AppraisePlayerWeapon(foreign, new Random(1)), "must own the weapon");
+
+            int costMain = boss.AppraisalCostOf(mainRare);
+            Assert.IsTrue(boss.AppraisePlayerWeapon(mainRare, new Random(2)));
+            Assert.IsNotNull(mainRare.AppraisedValue);
+            Assert.AreEqual(50000 - costMain, boss.Copper);
+            Assert.IsFalse(boss.AppraisePlayerWeapon(mainRare, new Random(3)), "already appraised");
+
+            int copperBeforeBag = boss.Copper;
+            int costBag = boss.AppraisalCostOf(bagEpic);
+            Assert.IsTrue(boss.AppraisePlayerWeapon(bagEpic, new Random(4)));
+            Assert.IsNotNull(bagEpic.AppraisedValue);
+            Assert.AreEqual(copperBeforeBag - costBag, boss.Copper);
+
+            // Adventurer mode: paid from own Copper into till, requires GuildShopOpen.
+            var adv = AdventurerGuild(guildCopper: 100, playerCopper: 50000, open: false);
+            var me = adv.PlayerAdventurer;
+            var offRare = WeaponGenerator.Generate(WeaponFamily.Shield, 24, null, Rarity.Rare);
+            var advBag = WeaponGenerator.Generate(WeaponFamily.Dagger, 25, null, Rarity.Rare);
+            Assert.IsTrue(adv.PlayerGear.TryAddToBackpack(GearItem.OfWeapon(offRare)));
+            Assert.IsTrue(adv.PlayerGear.Equip(0));
+            Assert.AreSame(offRare, adv.PlayerGear.OffHand.Weapon);
+            Assert.IsTrue(adv.PlayerGear.TryAddToBackpack(GearItem.OfWeapon(advBag)));
+
+            Assert.IsFalse(adv.AppraisePlayerWeapon(offRare, new Random(5)), "closed shop blocks adventurer appraisal");
+            Assert.IsNull(offRare.AppraisedValue);
+
+            adv.BossAtShop = true;
+            int costOff = adv.AppraisalCostOf(offRare);
+            me.Copper = costOff - 1;
+            Assert.IsFalse(adv.AppraisePlayerWeapon(offRare, new Random(5)), "not enough adventurer copper");
+
+            me.Copper = 50000;
+            Assert.IsTrue(adv.AppraisePlayerWeapon(offRare, new Random(6)));
+            Assert.IsNotNull(offRare.AppraisedValue);
+            Assert.AreEqual(50000 - costOff, me.Copper);
+            Assert.AreEqual(100 + costOff, adv.Copper, "till receives adventurer appraisal payment");
+
+            int costAdvBag = adv.AppraisalCostOf(advBag);
+            int meBefore = me.Copper, tillBefore = adv.Copper;
+            Assert.IsTrue(adv.AppraisePlayerWeapon(advBag, new Random(7)));
+            Assert.IsNotNull(advBag.AppraisedValue);
+            Assert.AreEqual(meBefore - costAdvBag, me.Copper);
+            Assert.AreEqual(tillBefore + costAdvBag, adv.Copper);
+        }
+
+        [Test]
+        public void MigrationFromVersion58RefundsDisplayCasesMigratesStallsDropsPlacementsAndReturnsUnappraisedSaleList()
+        {
+            var rareUnappraised = WeaponGenerator.Generate(WeaponFamily.Sword, 31, 31, Rarity.Rare);
+            var rareAppraised = WeaponGenerator.Generate(WeaponFamily.Sword, 32, 32, Rarity.Rare);
+            rareAppraised.AppraisedValue = 2500;
+            var uncommonUnappraised = WeaponGenerator.Generate(WeaponFamily.Bow, 33, 33, Rarity.Uncommon);
+
+            // Helper to build a v58 SaveData JSON with 2 built display cases (level 2 and level 3), overlapping stalls,
+            // placements (1 DisplayCase + 1 Table), and mixed SaleList entries.
+            string BuildV58Json(KingdomId kingdom)
+            {
+                var d = new SaveData
+                {
+                    Version = 58,
+                    Kingdom = kingdom,
+                    Copper = 1000,
+                    Built = new[] { 1, 0, 0, 0, 2, 1 },
+                    Stock = new List<StockData> { new StockData { Id = "piel_lobo", Units = 3 } },
+                    Cases = new List<CaseData>
+                    {
+                        new CaseData
+                        {
+                            Level = 2,
+                            Stalls = new List<StallData>
+                            {
+                                new StallData { Resource = "piel_lobo", Target = 15, Units = 6, Price = 18 },
+                                new StallData { Resource = "hueso_antiguo", Target = 10, Units = 4, Price = 25 },
+                            },
+                        },
+                        new CaseData
+                        {
+                            Level = 3,
+                            Stalls = new List<StallData>
+                            {
+                                new StallData { Resource = "piel_lobo", Target = 20, Units = 5, Price = 99 }, // second stall for same resource: units return, first price wins
+                            },
+                        },
+                    },
+                    Placements = new List<PlacementData>
+                    {
+                        new PlacementData { Type = Building.DisplayCase, X = 1f, Y = 0f, Z = 1f, Yaw = 0f, Seed = 10 },
+                        new PlacementData { Type = Building.Table, X = 3f, Y = 0f, Z = 2f, Yaw = 90f, Seed = 11 },
+                    },
+                    SaleList = new List<SaleOfferData>
+                    {
+                        new SaleOfferData { Weapon = new WeaponData { Family = rareUnappraised.Family, BlueprintSeed = rareUnappraised.BlueprintSeed, ValueSeed = rareUnappraised.ValueSeed, Rarity = rareUnappraised.Rarity, AppraisedValue = null }, Price = 2000 },
+                        new SaleOfferData { Weapon = new WeaponData { Family = rareAppraised.Family, BlueprintSeed = rareAppraised.BlueprintSeed, ValueSeed = rareAppraised.ValueSeed, Rarity = rareAppraised.Rarity, AppraisedValue = 2500 }, Price = 3000 },
+                        new SaleOfferData { Weapon = new WeaponData { Family = uncommonUnappraised.Family, BlueprintSeed = uncommonUnappraised.BlueprintSeed, ValueSeed = uncommonUnappraised.ValueSeed, Rarity = uncommonUnappraised.Rarity, AppraisedValue = null }, Price = 400 },
+                    },
+                };
+                return SaveFormat.Write(d);
+            }
+
+            // 1) Default kingdom: case 0 (L2) refunds 200 + 400 = 600; case 1 (L3) refunds 200 + 400 + 800 = 1400; total = 2000.
+            var readDefault = SaveFormat.Read(BuildV58Json(KingdomId.None));
+            Assert.AreEqual(SaveFormat.Version, readDefault.Version);
+            Assert.AreEqual(1, readDefault.Placements.Count, "DisplayCase placement dropped, Table kept");
+            Assert.AreEqual(Building.Table, readDefault.Placements[0].Type);
+            var gDefault = SaveFormat.Restore(readDefault, RealData());
+            Assert.AreEqual(1000 + 2000, gDefault.Copper);
+            Assert.AreEqual(0, gDefault.BuiltCount(Building.DisplayCase));
+            Assert.AreEqual(1, gDefault.BuiltCount(Building.Table));
+            Assert.AreEqual(3 + 6 + 5, gDefault.Stock["piel_lobo"], "all stall units returned to Stock");
+            Assert.AreEqual(4, gDefault.Stock["hueso_antiguo"]);
+            Assert.AreEqual(18, gDefault.ListingPrice("piel_lobo"), "first stall price wins per resource");
+            Assert.AreEqual(25, gDefault.ListingPrice("hueso_antiguo"));
+            Assert.AreEqual(1, gDefault.Storage.Count, "unappraised Rare moved back to Storage");
+            Assert.AreEqual(Rarity.Rare, gDefault.Storage[0].Rarity);
+            Assert.IsNull(gDefault.Storage[0].AppraisedValue);
+            Assert.AreEqual(2, gDefault.SaleList.Count, "appraised Rare and unappraised Uncommon stay on SaleList");
+            Assert.AreEqual(2500, gDefault.SaleList[0].Weapon.AppraisedValue);
+            Assert.AreEqual(Rarity.Uncommon, gDefault.SaleList[1].Weapon.Rarity);
+
+            // 2) Selvarda: refund uses kingdom-discounted build and upgrade costs.
+            int baseDiscount = Kingdoms.ApplyBuildingCost(KingdomId.Selvarda, Guild.Cost(Building.DisplayCase));
+            int up1Discount = Kingdoms.ApplyBuildingCost(KingdomId.Selvarda, Guild.Cost(Building.DisplayCase) * 2 * 1);
+            int up2Discount = Kingdoms.ApplyBuildingCost(KingdomId.Selvarda, Guild.Cost(Building.DisplayCase) * 2 * 2);
+            int expectedSelvardaRefund = (baseDiscount + up1Discount) + (baseDiscount + up1Discount + up2Discount);
+            var gSelvarda = SaveFormat.Restore(SaveFormat.Read(BuildV58Json(KingdomId.Selvarda)), RealData());
+            Assert.AreEqual(1000 + expectedSelvardaRefund, gSelvarda.Copper);
+            Assert.Less(expectedSelvardaRefund, 2000);
+            Assert.AreEqual(0, gSelvarda.BuiltCount(Building.DisplayCase));
         }
     }
 }

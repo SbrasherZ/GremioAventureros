@@ -588,7 +588,7 @@ public partial class GuildBootstrap
         if (!(currentNotice is ViewerNotice notice)) return;
         if (showPause || showMainMenu || showCreator || showKingdomMenu
             || showBossMenu || showStorageMenu || showInventoryMenu
-            || openShop != null || CaseMenuShown || showContractsMenu
+            || openShop != null || showContractsMenu
             || showClassMenu || ReturnSummaryOpen || MapOpen)
             return;
 

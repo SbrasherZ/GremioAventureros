@@ -64,26 +64,12 @@ namespace AdventurersGuild.Core
         public bool Finished => Stage >= HomeStage.Cottage; // a roof: they sleep here instead of in their tent
     }
 
-    // What the guild does with a resource it is offered: buys it to sell to the Crown (C at the counter), is placed in a
-    // display case stall (derived, never stored), or does not buy it.
+    // What the guild does with a resource it is offered: buys it to sell to the Crown (C at the counter), lists it for sale
+    // at the guild counter (derived from Listings, never stored in Uses), or does not buy it.
     public enum ResourceUse { Crown, Shop, NotBought }
 
-    public class CaseStall
-    {
-        public string Resource; // null = empty
-        public int Target;
-        public int Units;
-        public int Price;
-    }
-
-    public class DisplayCaseState
-    {
-        public int Level = 1;
-        public readonly List<CaseStall> Stalls = new List<CaseStall>();
-    }
-
-    // Resources: the adventurers bring them back and sell them to the guild, which sells them to the Crown or in its own display
-    // cases. And the town: plots the guild sells and the houses built on them.
+    // Resources: the adventurers bring them back and sell them to the guild, which sells them to the Crown or lists them at
+    // the Shop Counter. And the town: plots the guild sells and the houses built on them.
     public partial class Guild
     {
         // ---- Named resources -------------------------------------------------------------------------------------------
@@ -106,7 +92,7 @@ namespace AdventurersGuild.Core
         public readonly Dictionary<string, ResourceUse> Uses = new Dictionary<string, ResourceUse>(); // missing: Crown
         public int Seed; // the market's: same seed and day, same prices
         public int BuyShare = DefaultBuyShare;
-        // Since dawn: what the Crown paid for resources, what plots and building fees brought, what the display cases sold,
+        // Since dawn: what the Crown paid for resources, what plots and building fees brought, what the Shop Counter sold,
         // what the guild paid adventurers for their resources, and what overflowing packs sold directly to the merchant.
         public int ResourceIncomeToday, TownIncomeToday, ShopIncomeToday, PaidForResourcesToday;
         public int ResourcesToMerchantToday, ResourceMerchantPaidToday;
@@ -115,11 +101,7 @@ namespace AdventurersGuild.Core
         public int StockUnits => Stock.Values.Sum();
         public ResourceUse UseOf(string id)
         {
-            if (!string.IsNullOrEmpty(id))
-                foreach (var dc in Cases)
-                    foreach (var stall in dc.Stalls)
-                        if (stall.Resource == id)
-                            return ResourceUse.Shop;
+            if (!string.IsNullOrEmpty(id) && Listings.ContainsKey(id)) return ResourceUse.Shop;
             return Uses.TryGetValue(id, out var u) && u == ResourceUse.NotBought ? ResourceUse.NotBought : ResourceUse.Crown;
         }
         public int BuyPrice(Resource r) => Math.Max(1, PriceToday(r) * BuyShare / 100);
@@ -491,173 +473,106 @@ namespace AdventurersGuild.Core
             return collected;
         }
 
-        // ---- The guild's display cases --------------------------------------------------------------------------------------
-        // Each Display Case has stalls determined by its level (1..3); each stall holds one resource, a stock target and a unit
-        // price set by the Boss, filled from Stock when assigned and at dawn.
+        // ---- The guild's resource listings at the Shop Counter ---------------------------------------------------------------
+        // Listed resources sell directly from guild Stock at the Boss's unit price (>= 1) and are excluded from Crown sales.
         // shortcut: placeholder demand until crafting trades exist. Real demand will come from the crafters who need the materials;
-        // until then the guild's own NPCs buy a unit as "supplies" after a mission, at most SuppliesPerDay a day each, and only
-        // while the stall price does not exceed what they accept (AcceptedMarkup: from their name and their thrift).
-        public static readonly int[] CaseStallsByLevel = { 5, 7, 10 };
-        public static readonly int[] CaseStockByLevel = { 15, 25, 40 };
-        public static int CaseUpgradeCost(int level) => Cost(Building.DisplayCase) * 2 * level; // shortcut: placeholder price
-        public int CaseUpgradeCostOf(int level) => Kingdoms.ApplyBuildingCost(Kingdom, CaseUpgradeCost(level));
+        // until then the guild's own NPCs buy a unit as "supplies" after a mission, at most SuppliesPerDay a day each, while the
+        // guild shop is open and the listing price does not exceed what they accept (AcceptedMarkup: from their name and thrift).
         public const int SuppliesPerDay = 3, DefaultShopMarkup = 25;
         public const int AcceptedMarkupMin = 15, AcceptedMarkupSpread = 45; // what an adventurer accepts: 15-60 %, divided by their thrift
 
-        public readonly List<DisplayCaseState> Cases = new List<DisplayCaseState>();
-
-        internal static int CaseStockCap(int level) => CaseStockByLevel[Math.Clamp(level, 1, CaseStockByLevel.Length) - 1];
-
-        internal static DisplayCaseState NewDisplayCase()
-        {
-            var dc = new DisplayCaseState { Level = 1 };
-            for (int i = 0; i < CaseStallsByLevel[0]; i++) dc.Stalls.Add(new CaseStall());
-            return dc;
-        }
-
-        public int ShopCapacity => Cases.Sum(c => c.Stalls.Count * CaseStockCap(c.Level));
-        public int ShopUnits => Cases.Sum(c => c.Stalls.Sum(s => s.Units));
-
-        public int ShopUnitsOf(string id)
-        {
-            if (string.IsNullOrEmpty(id)) return 0;
-            int total = 0;
-            foreach (var dc in Cases)
-                foreach (var stall in dc.Stalls)
-                    if (stall.Resource == id)
-                        total += stall.Units;
-            return total;
-        }
+        public readonly Dictionary<string, int> Listings = new Dictionary<string, int>(); // resource id -> unit price (>= 1)
 
         public int DefaultStallPrice(Resource r) => r == null ? 1 : Math.Max(1, PriceToday(r) * (100 + DefaultShopMarkup) / 100);
         public int AcceptedMarkup(Adventurer a) => (int)((AcceptedMarkupMin + SaveFormat.StableHash(a.ViewerId ?? a.Name) % (AcceptedMarkupSpread + 1)) / Thrift(a));
 
-        bool TryGetStall(int c, int s, out DisplayCaseState dc, out CaseStall stall)
+        public bool IsListed(string id) => !string.IsNullOrEmpty(id) && Listings.ContainsKey(id);
+        public int ListingPrice(string id) => !string.IsNullOrEmpty(id) && Listings.TryGetValue(id, out int p) ? p : 0;
+
+        public bool ListResource(string id, int? price = null)
         {
-            if (c < 0 || c >= Cases.Count) { dc = null; stall = null; return false; }
-            dc = Cases[c];
-            if (s < 0 || s >= dc.Stalls.Count) { stall = null; return false; }
-            stall = dc.Stalls[s];
+            if (string.IsNullOrEmpty(id)) return false;
+            var r = Story?.FindResource(id);
+            if (IsGoods(r)) return false;
+            if (price.HasValue && price.Value < 1) return false;
+            Listings[id] = price ?? DefaultStallPrice(r);
             return true;
         }
 
-        public bool SetStall(int c, int s, string id)
+        public bool SetListingPrice(string id, int price)
         {
-            if (!TryGetStall(c, s, out var dc, out var stall)) return false;
-            if (stall.Units > 0 && !string.IsNullOrEmpty(stall.Resource))
-                Add(Stock, stall.Resource, stall.Units);
-            stall.Units = 0;
-            if (string.IsNullOrEmpty(id))
-            {
-                stall.Resource = null;
-                stall.Target = 0;
-                stall.Price = 0;
-                return true;
-            }
-            stall.Resource = id;
-            stall.Target = CaseStockCap(dc.Level);
-            stall.Price = DefaultStallPrice(Story?.FindResource(id));
-            Fill(stall);
+            if (string.IsNullOrEmpty(id) || price < 1 || !Listings.ContainsKey(id)) return false;
+            Listings[id] = price;
             return true;
         }
 
-        public bool SetStallTarget(int c, int s, int target)
-        {
-            if (!TryGetStall(c, s, out var dc, out var stall)) return false;
-            int cap = CaseStockCap(dc.Level);
-            stall.Target = Math.Clamp(target, 0, cap);
-            if (stall.Units > stall.Target)
-            {
-                int excess = stall.Units - stall.Target;
-                stall.Units = stall.Target;
-                if (!string.IsNullOrEmpty(stall.Resource))
-                    Add(Stock, stall.Resource, excess);
-            }
-            Fill(stall);
-            return true;
-        }
+        public bool UnlistResource(string id) => !string.IsNullOrEmpty(id) && Listings.Remove(id);
 
-        public bool SetStallPrice(int c, int s, int copper)
-        {
-            if (!TryGetStall(c, s, out _, out var stall)) return false;
-            stall.Price = Math.Max(1, copper);
-            return true;
-        }
+        public int ListedResourcePlayerPrice(string id) =>
+            !string.IsNullOrEmpty(id) && Listings.TryGetValue(id, out int rawPrice) && rawPrice >= 1
+                ? Kingdoms.ApplySalePrice(Kingdom, rawPrice)
+                : 0;
 
-        public bool UpgradeCase(int c)
-        {
-            if (c < 0 || c >= Cases.Count) return false;
-            var dc = Cases[c];
-            if (dc.Level >= CaseStallsByLevel.Length) return false;
-            int cost = CaseUpgradeCostOf(dc.Level);
-            if (Copper < cost) return false;
-            Copper -= cost;
-            dc.Level++;
-            int count = CaseStallsByLevel[dc.Level - 1];
-            while (dc.Stalls.Count < count) dc.Stalls.Add(new CaseStall());
-            return true;
-        }
-
-        void Fill(CaseStall stall)
-        {
-            if (stall == null || string.IsNullOrEmpty(stall.Resource)) return;
-            int need = stall.Target - stall.Units;
-            if (need <= 0 || !Stock.TryGetValue(stall.Resource, out int have) || have <= 0) return;
-            int move = Math.Min(have, need);
-            Take(Stock, stall.Resource, move);
-            stall.Units += move;
-        }
-
-        public void RestockShop()
-        {
-            foreach (var dc in Cases)
-                foreach (var stall in dc.Stalls)
-                    Fill(stall);
-        }
-
-        // One unit from the stall with the most units (ties broken by resource id, case index, stall index) that the adventurer
-        // accepts and can afford; money from them to the till, and the unit is used up. Null when they buy nothing.
+        // One unit from the listed resource with the most units in Stock (ties broken by resource id) that the adventurer
+        // accepts and can afford, while the guild shop is open; money from them to the till, and the unit is taken from Stock.
         public Resource BuySupplies(Adventurer a, out int price)
         {
             price = 0;
-            if (a == null || a.SuppliesToday >= SuppliesPerDay) return null;
-            var candidates = new List<(CaseStall stall, Resource r, int c, int s)>();
-            for (int c = 0; c < Cases.Count; c++)
+            if (a == null || !GuildShopOpen || a.SuppliesToday >= SuppliesPerDay) return null;
+            var candidates = new List<(string id, int units, int listingPrice, Resource r)>();
+            foreach (var pair in Listings)
             {
-                var stalls = Cases[c].Stalls;
-                for (int s = 0; s < stalls.Count; s++)
-                {
-                    var stall = stalls[s];
-                    if (stall.Units > 0 && !string.IsNullOrEmpty(stall.Resource) && Story?.FindResource(stall.Resource) is Resource r)
-                        candidates.Add((stall, r, c, s));
-                }
+                if (pair.Value < 1 || string.IsNullOrEmpty(pair.Key)) continue;
+                if (!Stock.TryGetValue(pair.Key, out int units) || units <= 0) continue;
+                if (Story?.FindResource(pair.Key) is Resource r && !IsGoods(r))
+                    candidates.Add((pair.Key, units, pair.Value, r));
             }
             candidates.Sort((x, y) =>
             {
-                int cmp = y.stall.Units.CompareTo(x.stall.Units);
-                if (cmp != 0) return cmp;
-                cmp = string.CompareOrdinal(x.stall.Resource, y.stall.Resource);
-                if (cmp != 0) return cmp;
-                cmp = x.c.CompareTo(y.c);
-                return cmp != 0 ? cmp : x.s.CompareTo(y.s);
+                int cmp = y.units.CompareTo(x.units);
+                return cmp != 0 ? cmp : string.CompareOrdinal(x.id, y.id);
             });
             int accepted = AcceptedMarkup(a);
-            foreach (var (stall, r, _, _) in candidates)
+            foreach (var (id, _, listingPrice, r) in candidates)
             {
                 int maxPrice = PriceToday(r) * (100 + accepted) / 100;
-                int effectivePrice = Kingdoms.ApplySalePrice(Kingdom, stall.Price);
-                if (stall.Price > maxPrice || effectivePrice <= 0 || a.Copper < effectivePrice) continue;
+                int effectivePrice = Kingdoms.ApplySalePrice(Kingdom, listingPrice);
+                if (listingPrice > maxPrice || effectivePrice <= 0 || a.Copper < effectivePrice) continue;
                 price = effectivePrice;
                 a.Copper -= price;
                 Copper += price;
                 ShopIncomeToday += price;
                 a.SuppliesToday++;
-                stall.Units--;
+                Take(Stock, id, 1);
                 a.Memories.Add(MemoryKind.Purchase, Memory.BossId, null, Day, Feeling.Joy, MemoryWeights.Purchase);
                 return r;
             }
             return null;
         }
+
+        // Adventurer mode: buys units of a guild-listed resource from Stock into PlayerGear. All or nothing.
+        public bool BuyListedResource(string id, int units)
+        {
+            var me = PlayerAdventurer;
+            if (me == null || !GuildShopOpen || string.IsNullOrEmpty(id) || units <= 0) return false;
+            if (!Listings.TryGetValue(id, out int rawPrice) || rawPrice < 1) return false;
+            var r = Story?.FindResource(id);
+            if (IsGoods(r)) return false;
+            if (!Stock.TryGetValue(id, out int have) || have < units) return false;
+            if (PlayerGear.RoomFor(id) < units) return false;
+            int unitPrice = Kingdoms.ApplySalePrice(Kingdom, rawPrice);
+            long totalLong = (long)unitPrice * units;
+            if (unitPrice <= 0 || totalLong > int.MaxValue || me.Copper < totalLong) return false;
+            if (PlayerGear.AddResource(id, units, r?.Rarity ?? Rarity.Common) != units) return false;
+            Take(Stock, id, units);
+            int total = (int)totalLong;
+            me.Copper -= total;
+            Copper += total;
+            ShopIncomeToday += total;
+            return true;
+        }
+
+        public bool BuyListedResource(Resource r, int units) => r != null && BuyListedResource(r.Id, units);
 
         // ---- Plots and houses ------------------------------------------------------------------------------------------
         // The Boss sets the plot price within the bounds. Foundation, Frame and Cottage are built by the guild's workers: they

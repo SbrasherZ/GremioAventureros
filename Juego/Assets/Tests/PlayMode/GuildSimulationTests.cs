@@ -459,8 +459,8 @@ public class GuildSimulationTests : GuildSceneFixture
         var inFlight = Npcs().Where(n => n.Mission != null).Select(n => n.Mission).Distinct().ToList();
         // The town too: the stock, the plot price, homes, and each one's tent pitch.
         static string Units(Dictionary<string, int> units) => string.Join(",", units.OrderBy(p => p.Key).Select(p => $"{p.Key}={p.Value}"));
-        static string Cases(Guild g) => string.Join(",", g.Cases.Select(c => $"L{c.Level}[" + string.Join(";", c.Stalls.Select(s => $"{s.Resource}:{s.Units}/{s.Target}@{s.Price}")) + "]"));
-        static string Town(Guild g) => $"price {g.PlotPrice}; buy {g.BuyShare}%; stock " + Units(g.Stock) + "; cases " + Cases(g)
+        static string Listings(Guild g) => string.Join(",", g.Listings.OrderBy(p => p.Key).Select(p => $"{p.Key}@{p.Value}"));
+        static string Town(Guild g) => $"price {g.PlotPrice}; buy {g.BuyShare}%; stock " + Units(g.Stock) + "; listings " + Listings(g)
             + "; uses " + string.Join(",", g.Uses.OrderBy(p => p.Key).Select(p => $"{p.Key}={p.Value}")) + "; packs " + string.Join(",", g.Adventurers.Select(a => Units(a.Pack)))
             + "; homes " + string.Join(",", g.Homes.Select(h => $"{(h.Owner?.Name ?? "en venta")}@{h.Plot}:{h.Stage}{(h.Building ? "+" : "")}#{h.Seed}"))
             + "; tents " + string.Join(",", g.Adventurers.Select(a => $"{a.Name}:{a.Tent}"));

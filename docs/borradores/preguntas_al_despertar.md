@@ -17,6 +17,9 @@ Construido (commit 9614204): Resistencia, Vigor, maná nuevo, costos ×2,5, flec
 2. **Mover el mostrador.** Ahora es fijo y gratis; en construcción, elegirlo y hacer clic lo mueve. ¿Está bien? Recomendación: sí.
 3. **Precios de la tanda 2.** Libro de Cocinero 2 p, cantimplora 40 c, recursos a 2,5 veces el precio del día (trigo 10 c), cantimploras hasta 3; 1 de cada 4 NPC quiere ser cocinero y compra el libro si tiene el doble del precio. ¿Sirven? Recomendación: dejarlos y ajustar jugando.
 4. **Lingotes en la vitrina.** «Recursos» vende todo menos lo fabricado, así que los lingotes y las pociones no están. ¿Querés los lingotes también? Recomendación: no por ahora; así el herrero tendrá a quién venderle.
+5. **Efectos ocultos (tanda 3).** Oculto los efectos y el sufijo del nombre solo en armas Raras o mejores sin tasar (las Poco comunes se ven). Los colores del modelo no cambian. ¿Así? Recomendación: sí.
+6. **Vender sin tasar a la Corona.** La Corona sigue comprando armas sin tasar a menor precio (regla vieja); la tasación obligatoria vale para el mostrador y las tiendas de NPC, que la pagan solos al gremio. ¿La Corona también debería exigirla? Recomendación: no.
+7. **Armaduras en el mostrador.** Pediste vender también armaduras, pero el almacén del gremio todavía solo guarda armas, así que no hay qué poner. Recomendación: sumarlas cuando las armaduras sean un objeto de almacén.
 
 ## streamer (2026-11-27)
 1. **Sonido mínimo.** ¿Aprobás las 5 descargas CC0 de `docs/borradores/sonido_minimo.md`? Dos músicas tienen la licencia sin verificar: hay que abrir la página antes de bajar. Recomendación: bajar primero los dos paquetes de Kenney y el de hechizos, y elegir música de oído.

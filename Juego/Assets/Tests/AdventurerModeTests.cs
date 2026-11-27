@@ -264,7 +264,7 @@ namespace AdventurersGuild.Core.Tests
             g.PlayerStorage.AddResource(Crafting.CopperOreId, 11);
             g.PlayerStorage.AddWeapon(WeaponGenerator.Generate(WeaponFamily.Axe, 33, null, Rarity.Rare));
             var restored = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g))));
-            Assert.AreEqual(58, SaveFormat.Version); // 58: original chat name of renamed viewer adventurers
+            Assert.AreEqual(59, SaveFormat.Version); // 59: resource listings replace DisplayCase
             Assert.AreEqual(11, restored.PlayerStorage.Resources[Crafting.CopperOreId]);
             Assert.AreEqual(1, restored.PlayerStorage.Weapons.Count);
             Assert.AreEqual(WeaponFamily.Axe, restored.PlayerStorage.Weapons[0].Family);

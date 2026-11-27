@@ -58,8 +58,6 @@ public class InterfaceGalleryTests : GuildSceneFixture
             if (shop != null) { Set("openShop", shop); yield return Shot(p + "15_tienda"); Shut(); }
             else Debug.Log("[QA] interfaz: no shop yet");
 
-            Set("openCaseIndex", 0); yield return Shot(p + "17_vitrina"); Shut();
-
             // The bottom "E: …" hint at the gate and at the Boss's chair.
             PutBossAt(new Vector3(GuildHall.EntranceCenter.x, 1.1f, GuildHall.EntranceCenter.z - 1.5f));
             yield return Shot(p + "18_hint_entrada");
@@ -118,7 +116,6 @@ public class InterfaceGalleryTests : GuildSceneFixture
             Set(f, false);
         Set("inspectedNpc", null);
         Set("openShop", null);
-        Set("openCaseIndex", -1);
         Call("SetBuildMode", false);
         Call("ClosePauseMenu");
         var map = typeof(GuildBootstrap).GetProperty("MapOpen", Any);

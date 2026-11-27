@@ -169,26 +169,40 @@ public static class GearText
         }
     }
 
-    public static List<(string text, PassiveTier tier)> PassiveLines(GearItem item)
+    public const string HiddenMagicText = "Efectos mágicos sin identificar (hace falta tasarla)";
+
+    public static List<(string text, PassiveTier tier)> WeaponMagicLines(Weapon w)
     {
         var lines = new List<(string text, PassiveTier tier)>();
-        if (item == null) return lines;
-        if (item.Kind == GearKind.Weapon && item.Weapon != null)
+        if (w == null) return lines;
+        if (Weapon.HasHiddenMagic(w))
         {
-            int scale = (int)item.Weapon.Rarity + 1;
-            foreach (var (type, value) in item.Weapon.Effects)
-            {
-                if (type < 0 || type >= WeaponGenerator.EffectCount) continue;
-                int roll = scale > 0 ? value / scale : value;
-                PassiveTier tier = roll <= PassiveLowMaxRoll
-                    ? PassiveTier.Low
-                    : roll <= PassiveGoodMaxRoll ? PassiveTier.Good : PassiveTier.Great;
-                lines.Add(($"+{value} % {DisplayText.Effect(type)}", tier));
-            }
+            lines.Add((HiddenMagicText, PassiveTier.Low));
             return lines;
         }
-        // shortcut: armour passives do not exist yet
+        int scale = (int)w.Rarity + 1;
+        foreach (var (type, value) in w.Effects)
+        {
+            if (type < 0 || type >= WeaponGenerator.EffectCount) continue;
+            int roll = scale > 0 ? value / scale : value;
+            PassiveTier tier = roll <= PassiveLowMaxRoll
+                ? PassiveTier.Low
+                : roll <= PassiveGoodMaxRoll ? PassiveTier.Good : PassiveTier.Great;
+            lines.Add(($"+{value} % {DisplayText.Effect(type)}", tier));
+        }
+        if (w.Passive is int passive && passive >= 0 && passive < WeaponGenerator.PassiveCount)
+            lines.Add(($"Pasiva: {DisplayText.Passive(passive)}", PassiveTier.Great));
+        if (w.Active is int active && active >= 0 && active < WeaponGenerator.ActiveCount)
+            lines.Add(($"Activa: {DisplayText.Active(active)}", PassiveTier.Great));
         return lines;
+    }
+
+    public static List<(string text, PassiveTier tier)> PassiveLines(GearItem item)
+    {
+        if (item != null && item.Kind == GearKind.Weapon)
+            return WeaponMagicLines(item.Weapon);
+        // shortcut: armour passives do not exist yet
+        return new List<(string text, PassiveTier tier)>();
     }
 
     public static Color PassiveColor(PassiveTier tier) => tier switch

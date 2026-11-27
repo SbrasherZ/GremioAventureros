@@ -1,0 +1,32 @@
+Work alone, no subagents. Read CLAUDE.md. Unity 6 project in Juego/. Do NOT run Unity or tests, do not run any shell command at all (use only your own file reading, search and editing tools, since headless mode denies other commands and the run is lost), do NOT run git add or git commit. The tree holds uncommitted work of other sessions: edit only what this task needs, never revert or reformat anything else, keep each file's line endings and UTF-8 accents.
+
+TASK: the permanent Shop Counter sells the guild storage, Rare or better weapons must be appraised, and the buildable Display Case disappears. Save version goes up by one (read the current SaveFormat.Version first).
+
+Read first, whole: Core/Showcase.cs, Game/GuildBootstrap.ShowcaseMenu.cs (both from the previous batch), Game/GuildBootstrap.CaseMenu.cs, Game/GuildBootstrap.StorageMenu.cs. Also: Core/Guild.Town.cs (Stock, UseOf, SellStock and whatever sells to the Crown, display case section, DisplayCaseState, BuySupplies, AcceptedMarkup, NPC house shops and their weapon deposits), Core/Guild.cs (Refund, appraisal, SaleList, BuyWeapon), Core/Save.cs, Core/BossGear.cs, Game/GearText.cs and wherever a weapon name or its effects are shown, Game/Furniture caseSigns users, Game/GuildBootstrap.cs placement load, Game/GuildBootstrap.Build.cs, Game/GuildBootstrap.Town.cs (resource panel). Search every use of Cases, DisplayCase, SaleListCapacity, CaseSaleSlots.
+
+A. RESOURCE LISTINGS (replace display case stalls)
+1. The guild keeps a listing per resource: id and unit price set by the Boss (at least 1). A listed resource is sold from the guild Stock itself (no separate stall units) and is not sold to the Crown while listed (UseOf returns Shop for it). Default price when listing = DefaultStallPrice (keep that rule). Methods: ListResource, SetListingPrice, UnlistResource. Goods items cannot be listed.
+2. BuySupplies keeps its rules (SuppliesPerDay, AcceptedMarkup, memory, ShopIncomeToday) but picks from the listings with units in Stock (most units first, then id), and only while GuildShopOpen.
+3. The player adventurer can buy units of a listed resource into PlayerGear: pays the listing price (through Kingdoms.ApplySalePrice) from own copper into the till, needs GuildShopOpen, stock and backpack room; all or nothing.
+
+B. WEAPONS
+4. SaleListCapacity becomes WeaponStorageCapacity (no limit from buildings). Remove CaseSaleSlots and CounterSaleSlots.
+5. Rule: a weapon of rarity Rare or better needs AppraisedValue to be put on sale at the guild counter (PutOnSale returns false). NPC house shops: when an NPC puts such a weapon in its shop, it pays the guild the appraisal cost (till receives it) and the weapon becomes appraised; if it cannot pay, that weapon is not offered to buyers until appraised. The Crown keeps buying unappraised weapons at the current lower share (do not change that).
+6. The player adventurer can buy a weapon from the guild SaleList at its price (through Kingdoms.ApplySalePrice, minus the existing sale tax to the Crown as in BuyWeapon, rest to the till), needs GuildShopOpen, enough copper and a free backpack cell.
+7. Player appraisal: the player can appraise own unappraised weapons (backpack or hands) at the counter: cost AppraisalCostOf. Adventurer mode: paid from own copper into the till, needs GuildShopOpen. Boss mode: same as the existing storage appraisal (paid from the till).
+8. Hidden magic: while a Rare or better weapon is unappraised, its effects, passive and active still work in combat but every screen shows instead Efectos mágicos sin identificar (hace falta tasarla), and its name shows no effect suffix. One helper decides it; use it everywhere the name or the effects are shown (tooltips, inventory, storage, shop windows, logs, arena panels). Colours of the 3D model stay.
+
+C. REMOVE THE DISPLAY CASE
+9. Keep the enum value Building.DisplayCase (save indices) but nothing can build it: remove it from the build catalog (keep the other keys working), remove CaseMenu, case upgrades, stall methods, RestockShop and case signs that read guild cases (the furniture model code may stay unused if removing it breaks other tests).
+10. Save migration for older saves: for each built display case refund to the till its build cost plus every upgrade cost paid for its level (kingdom discount applied as it was when paid); stall units go back to Stock; each stall resource becomes a listing with the stall price (first one wins per resource); the case placements are dropped without any further refund; count set to 0. SaleList entries that are Rare or better and unappraised go back to Storage.
+
+D. SCREEN (Spanish), inside the Mostrador de Tienda window
+11. New tab Del gremio. For the adventurer: listed resources with units in stock (Comprar, x10) and weapons on sale (Comprar) showing name, price and approximate value. For the Boss: every Stock resource with its approximate value today, a button En venta / Quitar and minus and plus price buttons; weapons on sale with their approximate value and the existing take off and price controls, and a button Poner armas a la venta that opens the existing storage weapons tab (replace the old Armas en venta button).
+12. New tab Tasación: the player unappraised Rare or better weapons with cost and a Tasar button; empty text No tenés armas para tasar.
+13. Storage weapons tab: the put on sale button of an unappraised Rare or better weapon is disabled with the reason Tasala primero.
+14. The resource panel line about Vitrinas now tells how many resources are listed and that they are managed at the Mostrador.
+15. Tabs must fit in one row at 1280x720 (shrink or wrap text with UiTheme.FitButton) and every button label must show whole (use UiTheme.FitButton for row buttons). Since the last batch the interface has a text size option (UiTheme.Scale includes GameSettings.UiScale, minimum 1.0): the window must also stay usable and unclipped at 1280x720 with the largest option.
+
+TESTS: remove tests of the removed display case behaviour and cover the same rules on listings instead (supplies buying, Crown exclusion, save round trip). New tests: appraisal required, NPC shop auto appraisal, adventurer buying listed resources and weapons, player appraisal in both modes, migration from the previous version (refunds, units, listings, sale list), hidden name suffix helper. Update version numbers in existing tests.
+
+Final report, short: files changed, tests removed and why, anything you could not do, every number added or changed.

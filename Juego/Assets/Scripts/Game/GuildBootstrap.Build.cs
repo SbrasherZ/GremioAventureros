@@ -31,7 +31,6 @@ public partial class GuildBootstrap
         (FurnitureType.Chandelier, null, 60, null),
         (FurnitureType.Hearth, null, 120, null),
         // Last, so the keys and the order of the four buildings above stay as they were.
-        (FurnitureType.DisplayCase, Building.DisplayCase, 0, $"vende recursos a los aventureros en {Guild.CaseStallsByLevel[0]} puestos de hasta {Guild.CaseStockByLevel[0]} (E en la vitrina) y +{Guild.CaseSaleSlots} armas en la tienda"),
         (FurnitureType.Counter, Building.ShopCounter, 0, "mueve el mostrador existente gratis (no se compra otro)"),
         (FurnitureType.ManaLamp, null, ManaLampCost, null),
     };
@@ -109,7 +108,6 @@ public partial class GuildBootstrap
             shownNoticeKey = null;
             shownNoticeHour = -1;
         }
-        shownCaseUnits = null;
         BuildSquare(); // the square outside the door, in the same style
         BuildRoadAndGate(townPlan);
         if (HasTerritory()) territory.BindGuild(seed, guild);
@@ -121,16 +119,13 @@ public partial class GuildBootstrap
         nextLampScan = 0f; // register any new light on the next frame so day/night scaling applies immediately
     }
 
-    // Mission boards carry one paper notice per contract of the Crown still open; display cases show the goods on sale.
-    GameObject Make(int entry, Vector3 position, Quaternion rotation, int seed, int goods = 0, IReadOnlyList<string> caseSigns = null)
+    // Mission boards carry one paper notice per contract of the Crown still open.
+    GameObject Make(int entry, Vector3 position, Quaternion rotation, int seed)
     {
         var model = Catalog[entry].model;
-        if (model == FurnitureType.DisplayCase && caseSigns == null)
-            caseSigns = CaseSigns(placed.Count(p => Catalog[p.entry].model == FurnitureType.DisplayCase));
         var piece = Furniture.Create(model, seed, style,
-            notices: model == FurnitureType.MissionBoard ? (guild?.OpenContracts ?? -1) : model == FurnitureType.DisplayCase ? goods : -1,
-            width: WidthOf(entry),
-            caseSigns: caseSigns);
+            notices: model == FurnitureType.MissionBoard ? (guild?.OpenContracts ?? -1) : -1,
+            width: WidthOf(entry));
         piece.name = NameOf(entry);
         if (Furniture.TakesFloor(model)) Furniture.AddCollider(piece);
         if (model == FurnitureType.MissionBoard && guild != null)
@@ -139,27 +134,9 @@ public partial class GuildBootstrap
         return piece;
     }
 
-    IReadOnlyList<string> CaseSigns(int caseIndex)
-    {
-        if (guild == null || caseIndex < 0 || caseIndex >= guild.Cases.Count) return null;
-        var stalls = guild.Cases[caseIndex].Stalls;
-        var ids = new string[stalls.Count];
-        for (int i = 0; i < stalls.Count; i++) ids[i] = stalls[i].Resource;
-        return ids;
-    }
-
-    string CaseKey(int caseIndex)
-    {
-        if (guild == null || caseIndex < 0 || caseIndex >= guild.Cases.Count) return "0:";
-        var stalls = guild.Cases[caseIndex].Stalls;
-        return $"{stalls.Sum(s => s.Units)}:{stalls.Count}:{string.Join(",", stalls.Select(s => s.Resource ?? ""))}";
-    }
-
     int shownNotices = -1;
     int shownNoticeHour = -1;
     string shownNoticeKey;
-    int[] shownCaseUnits;
-    string[] shownCaseKeys;
 
     static int NoticeHourStamp(Guild g) => g.Day * 24 + (int)(g.DayTime / Guild.HourSeconds);
 
@@ -175,8 +152,7 @@ public partial class GuildBootstrap
         return sb.ToString();
     }
 
-    // Rebuilt only when what they show changes: the open contracts (count or hourly key), or any display case's
-    // total units, stall resources, stall count, or the number of placed cases.
+    // Rebuilt only when the open contracts (count or hourly key) change.
     void RefreshBoards()
     {
         if (guild == null) return;
@@ -193,35 +169,18 @@ public partial class GuildBootstrap
                 shownNoticeKey = key;
                 GuildHall.RefreshHallBoard(hall, style, open);
                 BoardNotices.Attach(GuildHall.HallBoard, rows);
-                Rebuild(FurnitureType.MissionBoard, () => 0);
+                Rebuild(FurnitureType.MissionBoard);
             }
         }
-        int placedCases = placed.Count(p => Catalog[p.entry].model == FurnitureType.DisplayCase);
-        bool changed = shownCaseUnits == null || shownCaseUnits.Length != placedCases || shownCaseKeys == null || shownCaseKeys.Length != placedCases;
-        if (!changed)
-            for (int n = 0; n < placedCases; n++)
-                if (shownCaseKeys[n] != CaseKey(n)) { changed = true; break; }
-        if (!changed) return;
-        shownCaseUnits = new int[placedCases];
-        shownCaseKeys = new string[placedCases];
-        for (int n = 0; n < placedCases; n++)
-        {
-            shownCaseUnits[n] = n < guild.Cases.Count ? guild.Cases[n].Stalls.Sum(s => s.Units) : 0;
-            shownCaseKeys[n] = CaseKey(n);
-        }
-        int goodsIdx = 0, signsIdx = 0;
-        Rebuild(FurnitureType.DisplayCase,
-            () => Mathf.Min(goodsIdx < shownCaseUnits.Length ? shownCaseUnits[goodsIdx++] : 0, Furniture.CaseSlots),
-            () => CaseSigns(signsIdx++));
     }
 
-    void Rebuild(FurnitureType model, System.Func<int> goods, System.Func<IReadOnlyList<string>> caseSigns = null)
+    void Rebuild(FurnitureType model)
     {
         for (int i = 0; i < placed.Count; i++)
         {
             var (entry, seed, piece) = placed[i];
             if (Catalog[entry].model != model) continue;
-            placed[i] = (entry, seed, Make(entry, piece.transform.position, piece.transform.rotation, seed, goods(), caseSigns?.Invoke()));
+            placed[i] = (entry, seed, Make(entry, piece.transform.position, piece.transform.rotation, seed));
             Destroy(piece);
         }
     }

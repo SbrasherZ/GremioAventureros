@@ -6,17 +6,6 @@ namespace AdventurersGuild.Core.Tests
 {
     public class ReviewFixTests
     {
-        [Test]
-        public void RefundingAnUpgradedDisplayCaseReturnsTheUpgradesToo()
-        {
-            var g = new Guild { Kingdom = KingdomId.Selvarda, Copper = 100000 };
-            Assert.IsTrue(g.Build(Building.DisplayCase));
-            Assert.IsTrue(g.UpgradeCase(0));
-            Assert.IsTrue(g.UpgradeCase(0));
-            Assert.IsTrue(g.Refund(Building.DisplayCase, 0));
-            Assert.AreEqual(100000, g.Copper);
-        }
-
         // A player build only compiles the keyword sets some included material uses; these are the ones set at run time.
         [TestCase("Universal Render Pipeline/Lit", "_EMISSION")]
         [TestCase("Universal Render Pipeline/Lit", "_SURFACE_TYPE_TRANSPARENT")]

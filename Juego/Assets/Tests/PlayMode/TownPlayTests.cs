@@ -28,12 +28,6 @@ public class TownPlayTests : GuildSceneFixture
         }
     }
 
-    // Three notches back from the first catalogue entry: the mana lamp and the shop counter come after the display case.
-    IEnumerator ScrollToDisplayCase()
-    {
-        for (int i = 0; i < 3; i++) yield return Scroll(120);
-    }
-
     // Sends a chat line and waits out the per-viewer cooldown.
     IEnumerator Say(string user, string text)
     {
@@ -273,72 +267,51 @@ public class TownPlayTests : GuildSceneFixture
         Assert.IsNull(guild.HomeOf(buyer), "still no home after an hour");
     }
 
-    // The Boss builds a display case, sets the buying price and the markup and puts wolf pelts on sale from the I panel; the
-    // guild's adventurers buy them over time within the case's capacity and their daily demand; C sells the rest of the stock;
-    // all of it survives a reboot.
+    // The Boss lists wolf pelts for sale at the Shop Counter; the guild's adventurers buy them from Stock over time
+    // within their daily demand while the shop is open; C sells the rest of the stock; listings survive a reboot.
     [UnityTest, Timeout(300000)]
-    public IEnumerator TheBossOpensADisplayCaseAndTheAdventurersBuyFromItOverTime()
+    public IEnumerator TheBossListsAResourceAndAdventurersBuyItFromTheCounterOverTime()
     {
         var guild = Game.Guild;
         guild.Copper = 2000;
         guild.Stock["piel_lobo"] = 60;
         guild.Stock["gel_slime"] = 5;
-        PutBossAt(new Vector3(3.0f, 1.1f, -3.0f));
-        yield return Look(new Vector2(0, -450));
-        yield return Press(Key.B);
-        yield return ScrollToDisplayCase();
-        yield return Click();
-        yield return Press(Key.B);
-        Assert.AreEqual(1, guild.BuiltCount(Building.DisplayCase), "the click did not build a display case");
-        Assert.AreEqual(2000 - Guild.Cost(Building.DisplayCase), guild.Copper);
-        Assert.AreEqual(0, guild.ShopUnits, "nothing is in a stall yet");
 
-        Assert.IsTrue(guild.SetStall(0, 0, "piel_lobo"));
+        Assert.IsTrue(guild.ListResource("piel_lobo"));
         Assert.AreEqual(ResourceUse.Shop, guild.UseOf("piel_lobo"));
         Assert.AreEqual(ResourceUse.Crown, guild.UseOf("gel_slime"));
-        int cap = Guild.CaseStockByLevel[0];
-        Assert.AreEqual((cap, 60 - cap), (guild.ShopUnitsOf("piel_lobo"), guild.Stock["piel_lobo"]), "the case filled at once");
-        yield return null;
-        string full = Fingerprint(GameObject.Find(DisplayText.Of(Building.DisplayCase)));
+        Assert.AreEqual(60, guild.Stock["piel_lobo"], "listing sells directly from Stock");
 
-        // Time passes: the NPCs buy supplies after their missions, never more than the case holds or their daily demand.
-        // Every job goes through the counter (2026-11-21): with the Boss away, the receptionist approves them.
+        // Time passes: the NPCs buy supplies after their missions while the guild shop is open.
         Assert.IsTrue(guild.HireReceptionist(0, new System.Random(1)));
         guild.Policy = ReceptionPolicy.Trusting; // a request she holds for the Boss blocks the counter line for minutes
         PutBossAt(GuildHall.EntranceOutside + new Vector3(0, 1.1f, -10f)); // out on the square: near the counter she leaves it to him
         Time.timeScale = TimeScale;
-        int least = guild.ShopUnits;
         yield return Until(() =>
         {
-            Assert.LessOrEqual(guild.ShopUnits, guild.ShopCapacity, "more on display than the cases hold");
             Assert.IsTrue(guild.Adventurers.TrueForAll(a => a.SuppliesToday <= Guild.SuppliesPerDay), "someone bought more than the daily demand");
-            least = Mathf.Min(least, guild.ShopUnits);
-            return guild.ShopUnits <= cap - 4;
-        }, 900, "the adventurers to buy from the case");
+            int have = guild.Stock.TryGetValue("piel_lobo", out int u) ? u : 0;
+            return have <= 60 - 4;
+        }, 900, "the adventurers to buy listed supplies from the counter");
         Time.timeScale = 0;
         yield return null;
         yield return null;
         Assert.Greater(guild.ShopIncomeToday, 0);
-        Assert.IsTrue(Log.Any(l => l.Contains("compran en la vitrina")), "the sales are told in the log");
-        Assert.AreNotEqual(full, Fingerprint(GameObject.Find(DisplayText.Of(Building.DisplayCase))), "the case shows fewer goods as they sell");
-        Debug.Log("[QA] shop: " + string.Join(" | ", Log.Where(l => l.Contains("compran en la vitrina")).Take(6)));
+        Assert.IsTrue(Log.Any(l => l.Contains("compran en el mostrador")), "the sales are told in the log");
+        Debug.Log("[QA] shop: " + string.Join(" | ", Log.Where(l => l.Contains("compran en el mostrador")).Take(6)));
 
-        // C at the counter: the Crown buys the rest of the stock, but not what is kept for the case.
+        // C at the counter: the Crown buys the rest of the stock, but not what is listed at the counter.
         PutBossAt(AtCounter);
         int kept = guild.Stock.TryGetValue("piel_lobo", out int n) ? n : 0;
         yield return Press(Key.C);
         Assert.IsTrue(guild.Stock.Keys.All(id => guild.UseOf(id) == ResourceUse.Shop), "C left something meant for the Crown: " + string.Join(",", guild.Stock.Keys));
-        Assert.AreEqual(kept, guild.Stock.TryGetValue("piel_lobo", out n) ? n : 0, "C sold what is kept for the case");
+        Assert.AreEqual(kept, guild.Stock.TryGetValue("piel_lobo", out n) ? n : 0, "C sold what is listed at the counter");
 
-        var stall = guild.Cases[0].Stalls[0];
-        var saved = (guild.BuyShare, guild.Cases[0].Level, stall.Resource, stall.Target, stall.Units, stall.Price, guild.UseOf("piel_lobo"), guild.ShopUnits, guild.StockUnits);
+        var saved = (guild.BuyShare, guild.ListingPrice("piel_lobo"), guild.UseOf("piel_lobo"), guild.StockUnits);
         Game.Save();
         yield return BootScene();
         var back = Game.Guild;
-        var backStall = back.Cases[0].Stalls[0];
-        Assert.AreEqual(saved, (back.BuyShare, back.Cases[0].Level, backStall.Resource, backStall.Target, backStall.Units, backStall.Price, back.UseOf("piel_lobo"), back.ShopUnits, back.StockUnits));
-        yield return null;
-        Assert.IsNotNull(GameObject.Find(DisplayText.Of(Building.DisplayCase)), "the case is back in the hall");
+        Assert.AreEqual(saved, (back.BuyShare, back.ListingPrice("piel_lobo"), back.UseOf("piel_lobo"), back.StockUnits));
         Time.timeScale = 1;
     }
 
@@ -707,44 +680,6 @@ public class TownPlayTests : GuildSceneFixture
         Assert.AreEqual(stoneCost, guild.Stock[Guild.StoneId], "stone stock must go down by GuildBuildCost");
 
         Assert.IsFalse(Game.BuildOnSelectedPlot(), "a second BuildOnSelectedPlot on the same plot must fail");
-    }
-
-    [UnityTest, Timeout(60000)]
-    public IEnumerator BossCanOpenDisplayCaseMenuChooseStallAndRaisePrice()
-    {
-        var guild = Game.Guild;
-        guild.Copper = 2000;
-        guild.Stock["piel_lobo"] = 30;
-        PutBossAt(new Vector3(3.0f, 1.1f, -3.0f));
-        yield return Look(new Vector2(0, -450));
-        yield return Press(Key.B);
-        yield return ScrollToDisplayCase();
-        yield return Click();
-        yield return Press(Key.B);
-        Assert.AreEqual(1, guild.BuiltCount(Building.DisplayCase), "the click did not build a display case");
-
-        var caseObj = GameObject.Find(DisplayText.Of(Building.DisplayCase));
-        Assert.IsNotNull(caseObj, "built display case must exist in the scene");
-        PutBossAt(caseObj.transform.position + new Vector3(0f, 1.1f, -1.2f));
-        yield return null;
-
-        yield return Press(Key.E);
-        Assert.IsTrue(Game.CaseMenuShown, "E near a display case must open its menu");
-        Assert.AreEqual(0, Game.OpenCaseIndex);
-
-        Game.CaseChoose(0, 0, "piel_lobo");
-        var stall = guild.Cases[0].Stalls[0];
-        Assert.AreEqual("piel_lobo", stall.Resource);
-        Assert.AreEqual(Guild.CaseStockByLevel[0], stall.Units, "stall must fill from stock up to level cap");
-        Assert.AreEqual(30 - Guild.CaseStockByLevel[0], guild.Stock["piel_lobo"]);
-
-        int beforePrice = stall.Price;
-        Game.CasePrice(0, 0, +1);
-        Assert.Greater(stall.Price, beforePrice, "CasePrice(+1) must raise the stall price");
-
-        yield return Press(Key.Escape);
-        Assert.IsFalse(Game.CaseMenuShown, "Escape must close the display case menu");
-        Assert.AreEqual(-1, Game.OpenCaseIndex);
     }
 
     [UnityTest, Timeout(60000)]
