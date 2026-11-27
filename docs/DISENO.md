@@ -261,6 +261,9 @@ Es un solo juego con dos licencias: la de Jefe desbloquea la gestión.
 - **Código de gremio**: cada gremio tiene un código para entrar y es público o privado (solo con código). Quien entra con el código queda como miembro y recibe un distintivo de ese gremio.
 - **Cola de entrada**: el cupo del gremio crece con sus mejoras; la cola avanza cuando los grupos parten.
 
+### Colisiones y paso entre la gente
+En el prototipo (2026-11-27): nadie atraviesa a nadie. Aventureros, recepcionistas, el Jefe, compañeros y enemigos ocupan un círculo en el piso; al caminar esquivan por su derecha, rodean muebles, paredes, cercas, el pozo y las fogatas, y si el lugar al que iban está ocupado se paran al lado. El que está en su puesto de la fila no se mueve por quien pasa. Si alguien queda tapado en una puerta o pasillo, empuja; como último recurso pasa un segundo a través, para que nadie quede trabado. En la arena el jugador empuja a compañeros y enemigos; contra una pared, el que no avanza es el jugador. Un slime todavía cae encima, y Paso Fugaz atraviesa.
+
 ## Presentación
 - Primera persona 3D.
 - Estilo estilizado: ni realista ni low poly. Prioridad en animaciones y efectos agradables.

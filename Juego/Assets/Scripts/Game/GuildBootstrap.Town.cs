@@ -102,6 +102,7 @@ public partial class GuildBootstrap
         square = Furniture.Square(style, GuildHall.EntranceCenter);
         plazaCampfire = Furniture.Campfire(style);
         plazaCampfire.transform.position = Furniture.PlazaCampfireSpot(GuildHall.EntranceCenter);
+        Furniture.AddSolid(plazaCampfire, Vector3.zero, Furniture.CampfireSolidMetres, Furniture.CampfireSolidMetres);
         plazaCampfire.transform.SetParent(square.transform, true);
     }
 
@@ -725,6 +726,7 @@ public partial class GuildBootstrap
             {
                 campCampfire = Furniture.Campfire(style);
                 campCampfire.transform.position = fireAt;
+                Furniture.AddSolid(campCampfire, Vector3.zero, Furniture.CampfireSolidMetres, Furniture.CampfireSolidMetres);
             }
         }
 

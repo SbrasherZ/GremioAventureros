@@ -154,6 +154,9 @@ public sealed class ArenaEnemy : MonoBehaviour
         e.body = EnemyBody.Create(go.transform, spec);
         e.Radius = e.body.Radius;
         e.Height = e.body.Height;
+        // Floor space: none while dead, in the air or pouncing on someone (a slime lands on you).
+        CrowdMember.Add(go, e.Radius).Presence = () => e.Alive && e.State != EnemyState.Airborne
+            && !(e.State == EnemyState.Strike && e.Attack != null && e.Attack.Id == "hop");
         e.marker = CombatFx.Marker(go.transform);
         e.glint = CombatFx.Glint(go.transform, CombatFx.Warn);
         if (ally)
@@ -339,6 +342,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         var p = transform.position;
         p = arena.Clamp(p, Radius, prevPos);
         p.y = 0;
+        p = CrowdMember.Slide(prevPos, p, Radius); // furniture and props
         transform.position = p;
         var moved = p - prevPos;
         moved.y = 0;

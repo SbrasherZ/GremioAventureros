@@ -1633,7 +1633,27 @@ public static partial class Furniture
             k.Box(s.Metal, at + new Vector3(0, 2.08f, -0.4f), new Vector3(0.18f, 0.03f, 0.18f));
         }
 
-        return k.Build("Plaza");
+        var square = k.Build("Plaza");
+        // What stands on the square is solid, for the Boss and for those who walk it.
+        AddSolid(square, WellSpot(entranceCenter), 1.9f, 1.9f);
+        AddSolid(square, new Vector3(5.6f, 0, plazaCenterZ - 0.4f), 1.6f, 0.7f);
+        AddSolid(square, new Vector3(7.3f, 0, plazaCenterZ + 0.8f), 0.8f, 0.8f);
+        AddSolid(square, new Vector3(7.6f, 0, plazaCenterZ - 0.4f), 0.65f, 0.65f);
+        AddSolid(square, new Vector3(-5.5f, 0, plazaCenterZ + 2.9f), 1.6f, 0.55f);
+        AddSolid(square, new Vector3(-3.2f, 0, plazaCenterZ - 2.4f), 1.1f, 1.45f);
+        foreach (var at in new[] { new Vector3(-9.2f, 0, plazaCenterZ + 0.2f), new Vector3(9.2f, 0, plazaCenterZ + 0.2f), new Vector3(-8.6f, 0, plazaCenterZ - 4.4f), new Vector3(8.6f, 0, plazaCenterZ - 4.4f), new Vector3(-(roadHalf + 0.45f), 0, plazaCenterZ - 5.4f) })
+            AddSolid(square, at, 0.2f, 0.2f);
+        return square;
+    }
+
+    public const float CampfireSolidMetres = 0.9f;
+
+    // A waist-high invisible box on a piece that stays at the origin or has no rotation (at is relative to it).
+    public static void AddSolid(GameObject piece, Vector3 at, float width, float depth)
+    {
+        var box = piece.AddComponent<BoxCollider>();
+        box.center = at + Up * 0.6f;
+        box.size = new Vector3(width, 1.2f, depth);
     }
 
     // Main road signpost: a dark post with wooden arrow arms along the road toward the guild, the gate and the camp.

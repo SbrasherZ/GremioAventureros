@@ -229,6 +229,7 @@ public partial class GuildBootstrap : MonoBehaviour
         var body = new GameObject("Jefe");
         body.transform.position = new Vector3(0, 1.1f, 0);
         player = body.AddComponent<CharacterController>();
+        CrowdMember.Add(body, CrowdTuning.BossRadius, CrowdTuning.PlayerRank);
         player.stepOffset = BossStepOffset;
         cam = new GameObject("Camara", typeof(Camera), typeof(AudioListener)).transform;
         cam.SetParent(body.transform, false);
@@ -437,7 +438,7 @@ public partial class GuildBootstrap : MonoBehaviour
     }
 
     // The NPC's root stays 1 m over the floor, where the old capsule's centre was; its figure hangs from it (AdventurerFigure).
-    // Moved by transform and with no collider anywhere: a collider would make the Boss's CharacterController get shoved.
+    // Moved by transform and with no collider: its floor space is a CrowdMember, which parts it from the Boss and the others.
     AdventurerNpc Spawn(Adventurer adventurer, bool onCircle = false)
     {
         var npc = new GameObject(adventurer.Name);

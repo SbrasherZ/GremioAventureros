@@ -168,6 +168,9 @@ public sealed class ArenaPlayer : MonoBehaviour
         p.body = go.AddComponent<CharacterController>();
         p.body.height = 1.8f;
         p.body.radius = Radius;
+        // Enemies and companions give way to the player; Paso Fugaz goes through them.
+        CrowdMember.Add(go, Radius, CrowdTuning.SpotRank).Presence = () => p.Alive
+            && !(p.Current == Action.Dodge && p.skillDodgeDistance > 0f);
         var cam = new GameObject("Camara", typeof(Camera), typeof(AudioListener));
         p.cam = cam.transform;
         p.cam.SetParent(go.transform, false);

@@ -5,13 +5,12 @@ using UnityEngine;
 // Routine of an adventurer NPC: rests in Reception, goes to the counter, leaves on the mission, comes back; at its own
 // bedtime walks out to its tent or house and comes back when it wakes. Walks inside the building always route through doors
 // using GuildHall.Route (BFS on the room/door graph).
-// shortcut: walks in straight lines between door waypoints and passes through furniture (except when escorting indoors);
-// use NavMesh once the guild has real art and obstacles.
+// Walking goes through Core's Walker (StepTo): around furniture and other characters, never overlapping anyone (CrowdMember).
 public class AdventurerNpc : MonoBehaviour
 {
     public enum State { Idle, ToCounter, Waiting, ToDoor, OnMission, Returning, ToHome, Home, Escorting, Chatting, Strolling, AskingPlot, Gathering, ToBoard }
     public State Current => state; // read-only, for the PlayMode tests
-    public bool AtPlotSpot => state == State.AskingPlot && route.Count == 0 && transform.position == target;
+    public bool AtPlotSpot => state == State.AskingPlot && route.Count == 0 && At(target);
     // The player's own adventurer in adventurer mode: no body of its own, it stands where the player stands and the player walks
     // the routes (the square, the queue); the guild's rules treat it like any other member of a group or a queue.
     public bool PlayerAvatar { get; private set; }
@@ -21,10 +20,10 @@ public class AdventurerNpc : MonoBehaviour
 
     public bool AtPartySquare => state == State.Waiting
         && (PlayerAvatar ? (partyWaitMode == PartyWaitMode.InSquare || partyWaitMode == PartyWaitMode.ToSquare) && NearAvatar(partySquareCenter, AvatarSquareArriveMetres)
-            : partyWaitMode == PartyWaitMode.InSquare && route.Count == 0 && transform.position == target);
+            : partyWaitMode == PartyWaitMode.InSquare && route.Count == 0 && At(target));
     public bool AtCounterSpot => state == State.Waiting
         && (PlayerAvatar ? (partyWaitMode == PartyWaitMode.ToCounter || partyWaitMode == PartyWaitMode.AtCounter) && NearAvatar(CounterDestination, AvatarQueueArriveMetres)
-            : partyWaitMode == PartyWaitMode.AtCounter && route.Count == 0 && transform.position == target);
+            : partyWaitMode == PartyWaitMode.AtCounter && route.Count == 0 && At(target));
 
     public Vector3 CounterDestination
     {
@@ -91,8 +90,7 @@ public class AdventurerNpc : MonoBehaviour
     const float EscortRunSpeed = 15f;    // catch-up sprint beyond EscortCatchUpDistance; within it they keep the Boss's pace
     const float EscortSideOffset = 0.8f; // half-spacing for side-by-side escorts behind the Boss
     const float EscortStopEpsilon = 0.08f;
-    const float EscortRadius = 0.32f;    // body radius for indoor obstacle steering
-    const float EscortLookAhead = 0.45f;
+    const float EscortRadius = 0.32f;    // body radius for the escort's spot beside the Boss
     const float ChatMeetDistance = 1.2f, ChatSideDistance = 0.9f, ChatCheckInterval = 1f;
     const float ChatWeightNormal = 1f, ChatWeightFriend = 2f, ChatWeightRival = 0.5f;
     const float CoupleChatCooldown = 45f;
@@ -101,7 +99,6 @@ public class AdventurerNpc : MonoBehaviour
     const float RecruitEntranceHalfWidth = 1.2f;
     const float GateDirectSouthOffset = 1.5f; // south of the hall front so plaza/road NPCs head straight for the gate
     const float BoardWalkTimeoutSeconds = 60f; // safety fallback so an unreachable board spot never stalls an NPC
-    static readonly float[] SteerAngles = { 25f, 50f, 75f, 105f, 135f };
 
     public Adventurer Data;
     public Mission Mission;
@@ -123,7 +120,9 @@ public class AdventurerNpc : MonoBehaviour
     float wait;
     int escortSlot;
     Gait escortPace; // the pace the figure shows while escorting; elsewhere the figure reads it from the speed
-    int turnBias;
+    CrowdMember crowd;
+    readonly Walker walker = new Walker();
+    Vector3? besideSpot; // the destination it counts as reached from beside it, because someone else stands on it
     readonly Queue<Vector3> route = new Queue<Vector3>();   // waypoints still to walk after target
     readonly Stack<Vector3> trail = new Stack<Vector3>();   // waypoints passed on the way home, walked back in reverse
     readonly Queue<Vector3> idleRoute = new Queue<Vector3>(); // walks newly summoned NPCs from ClassRoom into Reception while Idle
@@ -186,6 +185,8 @@ public class AdventurerNpc : MonoBehaviour
         this.guild = guild;
         Data = data;
         wait = Random.Range(2f, 8f);
+        crowd = CrowdMember.Add(gameObject);
+        crowd.Presence = () => shown && !PlayerAvatar;
         figure = AdventurerFigure.Create(transform, data);
         figure.FaceNow(SaveFormat.StableHash(data.Name) % 360); // no draw from Random: the tests' walks stay as they were
         nextFarCheck = Time.unscaledTime + ((SaveFormat.StableHash(data.Name) & 0x7fffffff) % 500) * 0.001f;
@@ -199,7 +200,7 @@ public class AdventurerNpc : MonoBehaviour
     void StepToCrystal()
     {
         Vector3 spot = GuildBootstrap.CrystalStandSpot(SaveFormat.StableHash(Data.Name));
-        if (FlatDistance(transform.position, spot) < CrystalArriveMetres)
+        if (FlatDistance(transform.position, spot) < CrystalArriveMetres || At(spot)) // there, or beside whoever stands on it
         {
             if (guild.VerifyAtCrystal(this) && Data.Class == AdventurerClass.Knight) RebuildFigure(); // the Knight swaps the uniform for its kit
             BeginIdleWalkToReception();
@@ -621,7 +622,6 @@ public class AdventurerNpc : MonoBehaviour
         justStrolled = false;
         justGathered = false;
         escortSlot = slot;
-        turnBias = 0;
         route.Clear();
         trail.Clear();
         if (state == State.Home) SetShown(true);
@@ -635,7 +635,6 @@ public class AdventurerNpc : MonoBehaviour
         ClearIdleWalk();
         ClearStroll();
         LeaveGathering();
-        turnBias = 0;
         if (GuildHall.IsInBuilding(transform.position))
         {
             InTown = false;
@@ -858,19 +857,25 @@ public class AdventurerNpc : MonoBehaviour
     {
         if (GuildBootstrap.Paused || (guild != null && (guild.MainMenuOpen || guild.CreatorOpen))) return;
         if (PlayerAvatar) { StepAvatar(); return; }
+        crowd.Body.Moving = false;
         Step();
+        if (!crowd.Body.Moving) // standing: whoever is on its own spot holds it against those passing by
+        {
+            crowd.Body.Ghost = false;
+            crowd.Body.Rank = At(target) ? HoldRank() : CrowdTuning.IdleRank;
+        }
         UpdateDistance();
         figure.SetInParty(state == State.Escorting);
         figure.Sync(Data); // rank plate and weapons in hand follow ascensions and loot
-        bool inLine = ((state == State.Waiting && partyWaitMode == PartyWaitMode.AtCounter) || state == State.AskingPlot) && transform.position == target;
+        bool inLine = ((state == State.Waiting && partyWaitMode == PartyWaitMode.AtCounter) || state == State.AskingPlot) && At(target);
         Vector3? face = inLine ? new Vector3(transform.position.x, 1f, GuildHall.Counter.z)
             : state == State.Escorting ? EscortFacingTarget()
             : state == State.Chatting && chatPartner != null ? chatPartner.transform.position
             : state == State.Strolling && strollPause > 0f ? strollFaceTarget
-            : state == State.Gathering && gatherGroup != null && !gatherWalkingOut && transform.position == target
+            : state == State.Gathering && gatherGroup != null && !gatherWalkingOut && At(target)
                 ? (HasFixedSpot(gatherGroup.Venue) ? gatherGroup.FaceTarget : gatherGroup.Center)
-            : state == State.Waiting && partyWaitMode == PartyWaitMode.InSquare && transform.position == target ? partySquareCenter
-            : state == State.Waiting && partyWaitMode == PartyWaitMode.Recruiting && recruitTarget != null && transform.position == target ? recruitTarget.transform.position
+            : state == State.Waiting && partyWaitMode == PartyWaitMode.InSquare && At(target) ? partySquareCenter
+            : state == State.Waiting && partyWaitMode == PartyWaitMode.Recruiting && recruitTarget != null && At(target) ? recruitTarget.transform.position
             : (Vector3?)null;
         figure.Pace = state == State.Escorting ? escortPace : null;
         figure.Tick(Time.deltaTime, face, inLine);
@@ -950,8 +955,7 @@ public class AdventurerNpc : MonoBehaviour
             if (state == State.Idle && Data.ClassPending) StepToCrystal();
             if (state == State.Idle && hasIdleWalk)
             {
-                transform.position = Vector3.MoveTowards(transform.position, idleTarget, SpeedFor(idleTarget, idleRoute) * Time.deltaTime);
-                if (transform.position == idleTarget)
+                if (StepTo(idleTarget, SpeedFor(idleTarget, idleRoute), idleRoute.Count == 0))
                 {
                     if (idleRoute.Count > 0) idleTarget = idleRoute.Dequeue();
                     else ClearIdleWalk();
@@ -1029,8 +1033,7 @@ public class AdventurerNpc : MonoBehaviour
             target = PartyRingSlot();
         else if (state == State.Waiting && partyWaitMode == PartyWaitMode.Recruiting)
             UpdateRecruitTarget();
-        transform.position = Vector3.MoveTowards(transform.position, target, SpeedFor(target, route) * Time.deltaTime);
-        if (transform.position != target) return;
+        if (!StepTo(target, SpeedFor(target, route), route.Count == 0)) return;
         if (FlatDistance(target, GuildHall.EntranceCenter) < 0.05f)
             InTown = state == State.ToHome
                 || (state == State.ToDoor && guild != null && guild.HasGate)
@@ -1362,8 +1365,7 @@ public class AdventurerNpc : MonoBehaviour
         }
         bool late = Time.time - strollStartedAt > StrollMaxSeconds; // a long stroll in a big town: skip the remaining stops and hurry back
         float speed = late ? GearTrot : PaceSpeed(RemainingStrollLegDistance());
-        transform.position = Vector3.MoveTowards(transform.position, target, speed * Time.deltaTime);
-        if (transform.position != target) return;
+        if (!StepTo(target, speed, strollPauseStop >= 0 || strollRoute.Count == 0)) return;
         if (FlatDistance(target, GuildHall.EntranceCenter) < 0.05f) InTown = true;
         if (strollPauseStop >= 0 && late) strollPauseStop = -1;
         if (strollPauseStop >= 0)
@@ -1687,8 +1689,7 @@ public class AdventurerNpc : MonoBehaviour
         if (gatherWalkingOut)
         {
             float speed = PaceSpeed(RemainingDistance(target, gatherRoute));
-            transform.position = Vector3.MoveTowards(transform.position, target, speed * Time.deltaTime);
-            if (transform.position != target) return;
+            if (!StepTo(target, speed, false)) return;
             if (FlatDistance(target, GuildHall.EntranceCenter) < 0.05f) InTown = true;
             if (gatherRoute.Count > 0)
             {
@@ -1701,10 +1702,7 @@ public class AdventurerNpc : MonoBehaviour
         }
 
         target = GatherSlotFor(gatherGroup, this);
-        if (transform.position != target)
-            transform.position = Vector3.MoveTowards(transform.position, target, Speed * Time.deltaTime);
-        if (!gatherArrived && transform.position == target)
-            gatherArrived = true;
+        if (StepTo(target, Speed)) gatherArrived = true;
         if (!gatherArrived) return;
         if (gatherGroup.Venue == GatherVenue.Well)
         {
@@ -2085,12 +2083,8 @@ public class AdventurerNpc : MonoBehaviour
             GoHome();
             return;
         }
-        if (transform.position != target)
-        {
-            transform.position = Vector3.MoveTowards(transform.position, target, Speed * Time.deltaTime);
-            return;
-        }
-        if (!chatLeader || chatPartner.transform.position != chatPartner.target) return;
+        if (!StepTo(target, Speed)) return;
+        if (!chatLeader || !chatPartner.At(chatPartner.target)) return;
 
         chatTimeLeft -= Time.deltaTime;
         chatLineTimer -= Time.deltaTime;
@@ -2197,10 +2191,8 @@ public class AdventurerNpc : MonoBehaviour
         int bossNode = GuildHall.NodeAt(bossPos);
 
         Vector3 navTarget;
-        bool useIndoorSteering;
         if (npcNode != GuildPlan.Outside && bossNode != GuildPlan.Outside)
         {
-            useIndoorSteering = true;
             if (npcNode == bossNode)
             {
                 navTarget = ResolveIndoorEscortTarget(GuildHall.RoomAt(pos), bossPos, idealSpot, fwd, right);
@@ -2213,7 +2205,6 @@ public class AdventurerNpc : MonoBehaviour
         }
         else if (npcNode != GuildPlan.Outside && bossNode == GuildPlan.Outside)
         {
-            useIndoorSteering = true;
             var doors = GuildHall.Route(pos, GuildHall.EntranceOutside);
             var ent = GuildHall.EntranceCenter;
             if (doors.Count > 1)
@@ -2225,7 +2216,6 @@ public class AdventurerNpc : MonoBehaviour
         }
         else if (npcNode == GuildPlan.Outside && bossNode != GuildPlan.Outside)
         {
-            useIndoorSteering = false;
             var b = GuildHall.PlanBounds;
             var ent = GuildHall.EntranceCenter;
             var threshold = new Vector3(ent.x, 1f, ent.z - 1.4f);
@@ -2247,7 +2237,6 @@ public class AdventurerNpc : MonoBehaviour
         }
         else
         {
-            useIndoorSteering = false;
             navTarget = idealSpot;
         }
 
@@ -2256,13 +2245,8 @@ public class AdventurerNpc : MonoBehaviour
         escortPace = distToBoss > EscortCatchUpDistance ? Gait.Run : guild.BossGait;
         float speed = distToBoss > EscortCatchUpDistance ? EscortRunSpeed
             : GaitRules.Speed(escortPace, TrotSpeed, CombatRules.RunFactor(CombatTuning.PlayerBodyKg));
-        float maxStep = speed * Time.deltaTime;
-        if (maxStep <= 0f) return;
-
-        if (useIndoorSteering)
-            MoveWithIndoorSteering(navTarget, maxStep);
-        else if (FlatDistance(pos, navTarget) > EscortStopEpsilon)
-            transform.position = Vector3.MoveTowards(pos, navTarget, maxStep);
+        // Between rooms it shoves past whoever stands in a doorway: the Boss does not wait.
+        if (FlatDistance(pos, navTarget) > EscortStopEpsilon) StepTo(navTarget, speed, true, npcNode != bossNode);
     }
 
     // Close to a door, aim past it; standing exactly on its centre, head for what comes after it (else the target is where we are).
@@ -2290,6 +2274,31 @@ public class AdventurerNpc : MonoBehaviour
         if (fwd.sqrMagnitude < 0.001f) fwd = Vector3.forward;
         return transform.position + fwd.normalized * 2f;
     }
+
+    // Walks towards a point through the crowd and around objects. True once there, or beside it when someone else stands on it.
+    // final is false for a point of passage; shove pushes aside even those standing in the way.
+    bool StepTo(Vector3 to, float speed, bool final = true, bool shove = false)
+    {
+        var body = crowd.Body;
+        var p = transform.position;
+        body.X = p.x;
+        body.Z = p.z;
+        bool there = walker.Step(body, to.x, to.z, final, shove ? CrowdTuning.ShoveRank : HoldRank(), speed, Time.deltaTime,
+            CrowdMember.Bodies, CrowdMember.Free);
+        bool exact = there && body.X == to.x && body.Z == to.z;
+        p = exact ? to : new Vector3(body.X, Mathf.MoveTowards(p.y, to.y, speed * Time.deltaTime), body.Z);
+        transform.position = p;
+        besideSpot = there && final && !exact ? to : (Vector3?)null;
+        return there;
+    }
+
+    bool At(Vector3 spot) => transform.position == spot
+        || (besideSpot == spot && FlatDistance(transform.position, spot) <= CrowdTuning.SettleRadius + 0.05f);
+
+    // A place in a line or in front of the board is its own: nobody keeps it from them by standing there.
+    int HoldRank() => state is State.ToBoard or State.ToCounter or State.AskingPlot
+        || (state == State.Waiting && partyWaitMode is PartyWaitMode.ToCounter or PartyWaitMode.AtCounter)
+        ? CrowdTuning.SpotRank : CrowdTuning.IdleRank;
 
     static float FlatDistance(Vector3 a, Vector3 b)
     {
@@ -2326,89 +2335,5 @@ public class AdventurerNpc : MonoBehaviour
         return ClampInsideRoom(bossPos, room);
     }
 
-    void MoveWithIndoorSteering(Vector3 navTarget, float maxStep)
-    {
-        Vector3 pos = DepenetrateIndoors(transform.position, maxStep);
-        Vector3 toTarget = navTarget - pos;
-        toTarget.y = 0f;
-        float dist = toTarget.magnitude;
-        if (dist <= EscortStopEpsilon)
-        {
-            transform.position = pos;
-            return;
-        }
-
-        float step = Mathf.Min(maxStep, dist);
-        Vector3 desiredDir = toTarget / dist;
-        float probe = Mathf.Max(step, EscortLookAhead);
-        if (!BlockedIndoors(pos + desiredDir * step) && !BlockedIndoors(pos + desiredDir * probe))
-        {
-            transform.position = pos + desiredDir * step;
-            turnBias = 0;
-            return;
-        }
-
-        int bias = turnBias != 0 ? turnBias : (escortSlot == 0 ? -1 : 1);
-        for (int pass = 0; pass < 2; pass++)
-        {
-            bool checkLookAhead = pass == 0;
-            for (int i = 0; i < SteerAngles.Length; i++)
-            {
-                for (int s = 0; s < 2; s++)
-                {
-                    int sign = s == 0 ? bias : -bias;
-                    Vector3 dir = Quaternion.Euler(0f, sign * SteerAngles[i], 0f) * desiredDir;
-                    Vector3 next = pos + dir * step;
-                    if (BlockedIndoors(next)) continue;
-                    if (checkLookAhead && BlockedIndoors(pos + dir * probe)) continue;
-                    transform.position = next;
-                    turnBias = sign;
-                    return;
-                }
-            }
-        }
-        transform.position = pos;
-    }
-
-    static bool IsIgnoredObstacle(Collider c) =>
-        c == null || c.isTrigger || c is not BoxCollider || c.GetComponent<CharacterController>() != null
-        || c.bounds.max.y <= 0.12f || c.bounds.min.y >= 1.85f;
-
-    static bool BlockedIndoors(Vector3 at)
-    {
-        Vector3 low = new Vector3(at.x, 0.45f, at.z);
-        Vector3 high = new Vector3(at.x, 1.55f, at.z);
-        var hits = Physics.OverlapCapsule(low, high, EscortRadius, ~0, QueryTriggerInteraction.Ignore);
-        for (int i = 0; i < hits.Length; i++)
-            if (!IsIgnoredObstacle(hits[i])) return true;
-        return false;
-    }
-
-    static Vector3 DepenetrateIndoors(Vector3 pos, float maxPush)
-    {
-        Vector3 low = new Vector3(pos.x, 0.45f, pos.z);
-        Vector3 high = new Vector3(pos.x, 1.55f, pos.z);
-        var hits = Physics.OverlapCapsule(low, high, EscortRadius, ~0, QueryTriggerInteraction.Ignore);
-        Vector3 push = Vector3.zero;
-        for (int i = 0; i < hits.Length; i++)
-        {
-            var c = hits[i];
-            if (IsIgnoredObstacle(c)) continue;
-            Vector3 closest = c.ClosestPoint(pos);
-            Vector3 away = pos - closest;
-            away.y = 0f;
-            float d = away.magnitude;
-            if (d > 0.0001f && d < EscortRadius)
-                push += (away / d) * (EscortRadius - d);
-            else if (d <= 0.0001f)
-            {
-                Vector3 fromCenter = pos - c.bounds.center;
-                fromCenter.y = 0f;
-                push += (fromCenter.sqrMagnitude > 0.0001f ? fromCenter.normalized : Vector3.forward) * EscortRadius;
-            }
-        }
-        if (push.sqrMagnitude > 0f)
-            pos += Vector3.ClampMagnitude(push, Mathf.Max(maxPush, EscortRadius));
-        return pos;
-    }
+    static bool BlockedIndoors(Vector3 at) => !CrowdMember.Free(at.x, at.z, EscortRadius);
 }

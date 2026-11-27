@@ -710,6 +710,7 @@ public partial class GuildBootstrap
         doorwayBlocker.center = new Vector3(0f, GateHeight * 0.5f, 0f);
         doorwayBlocker.size = new Vector3(GateWidth, GateHeight, 0.6f);
         doorwayBlocker.enabled = false;
+        CrowdMember.Passable.Add(doorwayBlocker); // adventurers come and go through the gate
 
         leftDoorPivot = BuildGateDoorLeaf(root.transform, s, -1);
         rightDoorPivot = BuildGateDoorLeaf(root.transform, s, 1);
@@ -933,6 +934,7 @@ public partial class GuildBootstrap
         leafMesh.transform.SetParent(pivot, false);
 
         var col = pivot.gameObject.AddComponent<BoxCollider>();
+        CrowdMember.Passable.Add(col);
         col.center = new Vector3(dir * halfW * 0.5f, GateHeight * 0.5f, 0f);
         col.size = new Vector3(halfW, GateHeight, 0.36f);
 

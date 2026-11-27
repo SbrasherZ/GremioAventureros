@@ -251,6 +251,7 @@ public sealed partial class ArenaBootstrap
     {
         ClearRoomProp();
         (roomProp, campfireLight) = BuildCampfireProp(Vector3.zero);
+        Furniture.AddCollider(roomProp);
     }
 
     static (GameObject root, Light light) BuildCampfireProp(Vector3 at)
@@ -283,6 +284,7 @@ public sealed partial class ArenaBootstrap
     {
         ClearRoomProp();
         (roomProp, chestLid) = BuildChestProp(Vector3.zero, rarity);
+        Furniture.AddCollider(roomProp);
     }
 
     static (GameObject root, Transform lid) BuildChestProp(Vector3 at, Rarity rarity)
@@ -317,6 +319,7 @@ public sealed partial class ArenaBootstrap
     {
         ClearRoomProp();
         (roomProp, coreOrb) = BuildCoreProp(Vector3.zero);
+        Furniture.AddCollider(roomProp);
     }
 
     static (GameObject root, Transform orb) BuildCoreProp(Vector3 at)

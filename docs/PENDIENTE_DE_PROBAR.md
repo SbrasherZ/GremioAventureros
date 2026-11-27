@@ -4,6 +4,13 @@ Registro del chat coordinador (desde 2026-11-25). Cada tanda la programa `agy` (
 
 Formato de cada tanda: título, estado (escrita / compilada / probada), archivos, qué probar y cómo, números nuevos.
 
+## Colisiones y esquive (2026-11-27, chat «colisiones»; probado solo con pruebas automáticas)
+- **Estado**: compilado y con fixtures en verde; sin jugar a mano.
+- **Qué mirar**: gremio lleno de noche (que nadie se meta dentro de otro ni quede temblando en una puerta), caminar contra un aventurero con el Jefe (se corre; contra una pared te frena), la fila del mostrador, la escolta cruzando puertas, grupos en la plaza, el campo de entrenamiento (ahora se entra por la puerta de la cerca), el pozo y las fogatas (ahora son sólidos también para el Jefe).
+- **Arena**: acorralar a un compañero en un pasillo de cueva sin salida (antes se superponían; ahora el jugador no avanza y puede volver), golpe de escudo y combos con varios enemigos juntos.
+- **No cubierto**: los objetos de cueva, bosque y cripta frenan solo si su casilla es de roca (no se revisó pieza por pieza); los árboles sueltos del pueblo sin caja siguen atravesándose; en el patio de la arena un enemigo que viene justo de frente contra un barril puede quedarse contra él; el animado puede verse raro cuando alguien es empujado.
+- **Números nuevos** (`CrowdTuning`): cuerpo 0,28 m, contra objetos 0,24, Jefe 0,35; prioridades 1/2/3/4/100; separación 8 pasadas; paso máximo 0,2 m; mira 0,5 m adelante; destino ocupado 1,0 m; punto de paso 0,65 m; desvío 0,3 m; destino dentro de un objeto 3,0 m; replanear cada 1 s o si el destino se mueve 0,5 m; trabado: menos de 0,25 m en 1,5 s, atraviesa a la 3.ª ventana durante 1,2 s, o si el tramo tarda más de 3 veces lo normal + 10 s; camino: casilla 0,3 m, margen 7 m, 12.000 casillas, preferencia por lo directo 1,3. Cajas nuevas de la plaza: pozo 1,9×1,9, avisos 1,6×0,7, cajón 0,8, barril 0,65, bancos 1,6×0,55 y 1,1×1,45, faroles 0,2, fogatas 0,9.
+
 ## Recolección: nivel, experiencia y fundición (escrita, sin compilar ni probar)
 
 - **Estado**: escrita (sin compilar ni probar).

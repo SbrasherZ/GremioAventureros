@@ -193,6 +193,9 @@ public partial class GuildBootstrap
         var go = new GameObject(goName);
         go.transform.position = spot;
         var figure = AdventurerFigure.CreateStaff(go.transform, Attire.Receptionist, seed, "Recepcionista");
+        var place = CrowdMember.Add(go);
+        place.Body.Fixed = true; // she stands behind her window: the others go round her
+        place.Presence = () => figure && figure.Visible;
         figure.FaceNow(180);
         return figure;
     }

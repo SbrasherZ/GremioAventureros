@@ -144,6 +144,10 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
 
     internal static void Boot() => new GameObject("Arena").AddComponent<ArenaBootstrap>();
 
+    // Whoever gets pushed by another character stays on the floor: inside the walls, off the rock.
+    void OnEnable() => CrowdMember.Walls = (x, z, radius) => Inside(new Vector3(x, 0f, z), radius);
+    void OnDisable() => CrowdMember.Walls = null;
+
     void Start()
     {
         PruneCaveStaticCaches();
