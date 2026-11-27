@@ -345,7 +345,9 @@ public partial class GuildBootstrap : MonoBehaviour
         guild.Away.Clear();
         SummonUpToCapacity();
         CreateReceptionists();
-        CollectBossExperience(ArenaBootstrap.PendingBossExperience);
+        int outingKillExperience = ArenaBootstrap.PendingBossExperience;
+        int levelBeforeReturn = guild.PlayerAdventurer?.Level ?? 0;
+        CollectBossExperience(outingKillExperience);
         ArenaBootstrap.PendingBossExperience = 0;
         CollectBossGatheringExperience(ArenaBootstrap.PendingBossGatheringExperience);
         ArenaBootstrap.PendingBossGatheringExperience = 0;
@@ -357,7 +359,7 @@ public partial class GuildBootstrap : MonoBehaviour
             player.enabled = false;
             player.transform.SetPositionAndRotation(new Vector3(0f, 1.1f, GateDoorwayCentre.z + GateReturnOffsetZ), Quaternion.identity);
             player.enabled = true;
-            ApplyOutingReturn();
+            ApplyOutingReturn(outingKillExperience, levelBeforeReturn);
         }
         else AdvanceDay(0); // a new guild (or a save from before days) starts its first day now: the Crown posts the morning's contracts
         if (guild.ClassPending) PlaceAtSummoningCircle(); // quit before reaching the crystal
@@ -2662,7 +2664,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void DrawBottomHint()
     {
-        if (counterMode || showPartyNote || showPlotNote || showBossMenu || showStorageMenu || showShowcaseMenu || openShop != null || CaseMenuShown || showContractsMenu || showClassMenu || TutorialDialogueShown) return;
+        if (counterMode || showPartyNote || showPlotNote || showBossMenu || showStorageMenu || showShowcaseMenu || openShop != null || CaseMenuShown || showContractsMenu || showClassMenu || TutorialDialogueShown || MapOpen || ReturnSummaryOpen) return;
         float s = UiTheme.Scale;
         if (building)
         {

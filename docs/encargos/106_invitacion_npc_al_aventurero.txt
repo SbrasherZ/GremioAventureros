@@ -1,4 +1,4 @@
-Task 105: an NPC forming a dungeon group invites the player adventurer. Work alone: do not open subagents, do not run terminal commands, do not run Unity, tests or git add/commit. Code, comments and identifiers in English; on-screen text in Spanish.
+Task 106: an NPC forming a dungeon group invites the player adventurer. Work alone: do not open subagents, do not run terminal commands, do not run Unity, tests or git add/commit. Code, comments and identifiers in English; on-screen text in Spanish.
 
 Read CLAUDE.md. Read whole: Game/GuildBootstrap.PlayerAdventurer.cs, Game/GuildBootstrap.Recruit.cs, Tests/PlayMode/AdventurerModeFlowTests.cs. Read the needed parts of Game/GuildBootstrap.cs (RequestMission, JoinParty callers, CloseParty, DisbandFormingParty, PartyLostPatience, LeaveGuild, HUD drawing, key handling) and Game/AdventurerNpc.cs (MakeAvatar, StepAvatar, AtPartySquare, Visible, IsViewer). Other tasks changed these files recently: work on what is there now.
 

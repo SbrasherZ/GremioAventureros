@@ -410,6 +410,7 @@ public partial class GuildBootstrap
         ArenaBootstrap.BossStats = guild.PlayerStats;
         ArenaBootstrap.BossClass = guild.PlayerClass;
         ArenaBootstrap.BossKingdom = guild.Kingdom;
+        ArenaBootstrap.BossPlateName = AdventurerMode ? guild.PlayerAdventurer.Name : null;
         ArenaBootstrap.BossGatheringExperience = guild.ActivePlayerJobExperience(GatherJob.Miner);
         SceneSwitch.Load(ArenaBootstrap.SceneName, ArenaBootstrap.Boot, title, "Preparando la mazmorra…");
     }
@@ -451,7 +452,8 @@ public partial class GuildBootstrap
         Save();
     }
 
-    void ApplyOutingReturn()
+    // playerKillExperience and playerLevelBefore describe the player before the kills were collected, for the summary line.
+    void ApplyOutingReturn(int playerKillExperience, int playerLevelBefore)
     {
         var ret = Outing.PendingReturn;
         Outing.PendingReturn = null;
@@ -543,7 +545,6 @@ public partial class GuildBootstrap
         var levelBefore = new[] { first.Level, second.Level };
         var playerAdv = guild.PlayerAdventurer;
         int playerCopperBefore = playerAdv?.Copper ?? 0;
-        int playerLevelBefore = playerAdv?.Level ?? 0;
         int debtBefore = guild.Debt;
         int guildRepBefore = guild.Reputation;
         var guildRankBefore = guild.Rank;
@@ -563,7 +564,7 @@ public partial class GuildBootstrap
                     ? $" · ¡sube a nivel {playerAdv.Level}!" + (playerAdv.IsHero ? " (¡Héroe!)" : "")
                     : "";
                 Log($"   {playerAdv.Name}: +{Currency.Format(playerPaid)} · +{contractBonus} de experiencia por contrato{playerLvlNote}", actor: playerAdv);
-                returnCompanionLines.Add($"{playerAdv.Name} (tú): volvió · +{Currency.Format(playerPaid)} · +{contractBonus} exp contrato{playerLvlNote}");
+                returnCompanionLines.Add($"{playerAdv.Name} (tú): volvió · +{Currency.Format(playerPaid)} · +{playerKillExperience + contractBonus} exp{playerLvlNote}");
             }
             for (int i = 0; i < partyOut.Length; i++)
             {

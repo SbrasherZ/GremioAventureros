@@ -498,9 +498,9 @@ public sealed partial class ArenaBootstrap
 
         float barsX = medalRect.xMax + Mathf.Round(10f * s);
 
-        // Slanted name plate: "Jefe del gremio · <class>"
+        // Slanted name plate: "<adventurer or Jefe del gremio> · <class>"
         var plateRect = new Rect(barsX, frameTop, barW, plateH);
-        DrawSlantedPlate(plateRect, $"Jefe del gremio · {className}");
+        DrawSlantedPlate(plateRect, $"{BossPlateName ?? "Jefe del gremio"} · {className}");
 
         // Health bar (red/yellow/green by shown fraction, ticks, label "<cur>/<max>")
         var hpRect = new Rect(barsX, plateRect.yMax + rowGap, barW, hpH);

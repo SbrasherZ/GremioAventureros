@@ -45,6 +45,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     public static StatBlock BossStats; // the Boss's stats, handed over with the gear; null outside the guild
     public static AdventurerClass? BossClass; // the class verified at the guild's crystal, handed over with the stats
     public static KingdomId BossKingdom = KingdomId.None; // the guild's kingdom, handed over for enemy health, combat XP and ore chance
+    public static string BossPlateName; // the player adventurer's name for the HUD plate; null for the Boss
     // Experience the Boss earned by kills since leaving the guild; the guild reboots from its save, so it collects this on the way back.
     public static int PendingBossExperience;
     // Carry Miner experience handed over from the guild and earned mining in this outing.
@@ -63,6 +64,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         BossStats = null;
         BossClass = null;
         BossKingdom = KingdomId.None;
+        BossPlateName = null;
         BossGatheringExperience = PendingBossExperience = PendingBossGatheringExperience = 0;
         PendingBossScars.Clear();
         Outing.Current = null;
