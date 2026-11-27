@@ -30,6 +30,12 @@ public partial class GuildBootstrap
     const float ChatPanelBottomOffset = 50f;
     const float ChatSendButtonWidth = 76f;
     const float ChatInputHeight = 30f;
+    public const float NoticeSeconds = 5f;
+    public const int MaxWaitingNotices = 6;
+    const float NoticeFontScale = 1.35f;
+    const float NoticeMaxWidth = 680f;
+    const float NoticeGapBelowHud = 8f;
+    const float NoticeSideMargin = 16f;
     public const int MaxPendingSummons = 5;
     const string GuildFull = "el gremio está lleno de aventureros del chat: el Jefe necesita construir más mesas";
     readonly Dictionary<string, float> lastCommand = new Dictionary<string, float>();
@@ -40,6 +46,28 @@ public partial class GuildBootstrap
     GUIStyle twitchFeedStyle;
     int twitchFeedStyleVersion = -1;
     Vector2 chatScroll;
+
+    struct ViewerNotice
+    {
+        public string Text;
+        public bool IsDeath;
+        public Adventurer Subject;
+    }
+
+    ViewerNotice? currentNotice;
+    float currentNoticeUntil;
+    readonly List<ViewerNotice> noticeQueue = new List<ViewerNotice>(MaxWaitingNotices);
+    GUIStyle viewerNoticeStyle;
+    int viewerNoticeStyleVersion = -1;
+
+    public string CurrentViewerNotice
+    {
+        get
+        {
+            AdvanceViewerNotice();
+            return currentNotice?.Text;
+        }
+    }
 
     static IChatSource CreateDefaultChatSource()
     {
@@ -248,6 +276,7 @@ public partial class GuildBootstrap
         if (found != null) text += $"; halló {DisplayText.WeaponName(found)} [{DisplayText.Of(found.Rarity)}]";
         if (story != null) text += $". {story}";
         TellViewer(a, text);
+        EnqueueViewerReturnNotice(a, m, result, levelBefore, rankBefore);
     }
 
     void TellViewer(Adventurer a, string text)
@@ -256,6 +285,134 @@ public partial class GuildBootstrap
     }
 
     void Reply(string name, string text) => ChatSource.Reply($"@{name} {text}");
+
+    static string NoticeResultText(MissionResult result) => result switch
+    {
+        MissionResult.Success => "Éxito",
+        MissionResult.Partial => "Parcial",
+        MissionResult.Defeat => "Derrota",
+        _ => "Fracaso",
+    };
+
+    void EnqueueViewerReturnNotice(Adventurer a, Mission m, MissionResult result, int levelBefore, Rank rankBefore)
+    {
+        if (!Guild.IsChatViewer(a) || m == null) return;
+        string text = $"{a.Name} volvió: {NoticeResultText(result)} · «{m.Name}»";
+        if (a.Rank > rankBefore) text += $" · asciende a rango {a.Rank}";
+        else if (a.Level > levelBefore) text += $" · subió a nivel {a.Level}" + (a.IsHero ? " (¡Héroe!)" : "");
+        EnqueueViewerNotice(a, text, isDeath: false);
+    }
+
+    void EnqueueViewerDeathNotice(Adventurer a, Mission m)
+    {
+        if (!Guild.IsChatViewer(a) || m == null) return;
+        EnqueueViewerNotice(a, $"{a.Name} murió en «{m.Name}»", isDeath: true);
+    }
+
+    void EnqueueViewerNotice(Adventurer subject, string text, bool isDeath)
+    {
+        if (!Guild.IsChatViewer(subject) || string.IsNullOrEmpty(text)) return;
+        AdvanceViewerNotice();
+        var item = new ViewerNotice { Subject = subject, Text = text, IsDeath = isDeath };
+        if (currentNotice == null)
+        {
+            currentNotice = item;
+            currentNoticeUntil = Time.unscaledTime + NoticeSeconds;
+            return;
+        }
+        if (isDeath)
+        {
+            int insertAt = 0;
+            while (insertAt < noticeQueue.Count && noticeQueue[insertAt].IsDeath) insertAt++;
+            if (noticeQueue.Count >= MaxWaitingNotices)
+            {
+                int dropIdx = insertAt < noticeQueue.Count ? insertAt : 0;
+                noticeQueue.RemoveAt(dropIdx);
+                if (dropIdx < insertAt) insertAt--;
+            }
+            noticeQueue.Insert(insertAt, item);
+        }
+        else
+        {
+            if (noticeQueue.Count >= MaxWaitingNotices)
+            {
+                int dropIdx = noticeQueue.FindIndex(n => !n.IsDeath);
+                if (dropIdx < 0) return; // queue full of death notices: keep them
+                noticeQueue.RemoveAt(dropIdx);
+            }
+            noticeQueue.Add(item);
+        }
+    }
+
+    void AdvanceViewerNotice()
+    {
+        if (currentNotice != null && Time.unscaledTime >= currentNoticeUntil)
+        {
+            if (noticeQueue.Count > 0)
+            {
+                currentNotice = noticeQueue[0];
+                noticeQueue.RemoveAt(0);
+                currentNoticeUntil = Time.unscaledTime + NoticeSeconds;
+            }
+            else
+            {
+                currentNotice = null;
+            }
+        }
+    }
+
+    void ClearViewerNotices()
+    {
+        currentNotice = null;
+        noticeQueue.Clear();
+    }
+
+    void EnsureViewerNoticeStyle()
+    {
+        if (viewerNoticeStyle != null && viewerNoticeStyleVersion == UiTheme.Version) return;
+        viewerNoticeStyleVersion = UiTheme.Version;
+        viewerNoticeStyle = new GUIStyle(UiTheme.WindowTitle)
+        {
+            alignment = TextAnchor.MiddleCenter,
+            fontSize = Mathf.RoundToInt(UiTheme.TitleFontSize * NoticeFontScale),
+            wordWrap = true,
+            richText = false,
+        };
+    }
+
+    void DrawViewerNotice()
+    {
+        AdvanceViewerNotice();
+        if (!(currentNotice is ViewerNotice notice)) return;
+        if (showPause || showMainMenu || showCreator || showKingdomMenu
+            || showBossMenu || showStorageMenu || showInventoryMenu
+            || openShop != null || CaseMenuShown || showContractsMenu
+            || showClassMenu || ReturnSummaryOpen || MapOpen)
+            return;
+
+        EnsureViewerNoticeStyle();
+        float s = UiTheme.Scale;
+        var content = new GUIContent(notice.Text);
+        float maxW = Mathf.Min(Mathf.Round(NoticeMaxWidth * s), Screen.width - NoticeSideMargin * 2f);
+        int padH = UiTheme.Window.padding.horizontal;
+        int padV = UiTheme.Window.padding.vertical;
+        Vector2 singleSize = viewerNoticeStyle.CalcSize(content);
+        float boxW = Mathf.Clamp(Mathf.Ceil(singleSize.x) + padH + Mathf.Round(16f * s), Mathf.Min(maxW, Mathf.Round(240f * s)), maxW);
+        float textW = Mathf.Max(60f, boxW - padH);
+        float textH = viewerNoticeStyle.CalcHeight(content, textW);
+        float boxH = Mathf.Min(Mathf.Ceil(textH) + padV, Screen.height * 0.3f);
+        float topY = (topHudBottomY > 0f ? topHudBottomY : TopHudMargin + Mathf.Round(72f * s)) + Mathf.Round(NoticeGapBelowHud * s);
+        float y = Mathf.Clamp(topY, NoticeSideMargin, Mathf.Max(NoticeSideMargin, Screen.height - boxH - NoticeSideMargin));
+        var boxRect = new Rect((Screen.width - boxW) * 0.5f, y, boxW, boxH);
+
+        GUI.Box(boxRect, GUIContent.none, UiTheme.Window);
+        Color prevColor = GUI.contentColor;
+        GUI.contentColor = notice.IsDeath ? UiTheme.WarningColor : UiTheme.AccentColor;
+        var inner = new Rect(boxRect.x + UiTheme.Window.padding.left, boxRect.y + UiTheme.Window.padding.top, textW, Mathf.Max(16f, boxRect.height - padV));
+        GUI.Label(inner, content, viewerNoticeStyle);
+        GUI.contentColor = prevColor;
+        UiTheme.Corners(boxRect);
+    }
 
     // F2: the simulated chat for manual testing. While open the cursor is free for the text field and the game ignores keys and mouse.
     bool chatOpen, focusChat;

@@ -539,6 +539,7 @@ public partial class GuildBootstrap : MonoBehaviour
         CloseShopMenu();
         CloseContractsMenu();
         selectedBossAdventurer = null;
+        ClearViewerNotices();
         playerAvatar = null;
         inviteMission = null;
         bossRequest = null;
@@ -634,6 +635,7 @@ public partial class GuildBootstrap : MonoBehaviour
         UpdatePlotRequest();
         SyncCounterQueuePositions();
         UpdateChat();
+        AdvanceViewerNotice();
         UpdateLight();
         RefreshBoards();
         UpdateTown();
@@ -1803,6 +1805,7 @@ public partial class GuildBootstrap : MonoBehaviour
             if (home != null)
                 Log($"La parcela {home.Plot + 1}{DistrictSuffix(home.Plot)} de {a.Name} vuelve al gremio y queda en venta por {Currency.Format(ResalePriceFor(home))}", LogTab.Town, a);
             TellViewer(a, $"murió en «{m.Name}»" + (story != null ? $". {story}" : "") + "; puedes volver a invocar con !invocar");
+            EnqueueViewerDeathNotice(a, m);
             CleanupAndDestroyNpc(deadNpc);
         }
         SummonUpToCapacity();
@@ -2215,6 +2218,7 @@ public partial class GuildBootstrap : MonoBehaviour
         EnsureHudStyles();
         DrawBubbles();
         DrawTopHud();
+        DrawViewerNotice();
         DrawHudExperienceBar();
 
         float s = UiTheme.Scale;
