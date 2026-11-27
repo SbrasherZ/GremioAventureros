@@ -106,7 +106,14 @@ def trim(ob, edges, colour):
 
 # trims, stole, placket, collar band and cord: Poly Haven satin with its sheen (author 2026-11-25: the plain linen
 # read matte and dull); the scan's gold would tint, so roughness only (femenina_faldas.FABRICS["raso"])
-TRIM_FABRIC = dict(src="crepe_satin", rep=3.0, nor=0.8, mix=0.25, rough=(0.22, 0.45))
+# the satin scan is nearly flat and read as plastic (coordinator 2026-11-27): the linen's weave, contrasted
+TRIM_FABRIC = dict(src="rough_linen", rep=4.0, nor=1.5, mix=0.4, grain=2.5, rough=(0.35, 0.70))
+# garments' leather (the armour keeps pp.SOFT["cuero"]): contrasted pores, no emission (it flattened the grain)
+LEATHER = dict(pp.SOFT["cuero"], grain=5.0, mix=0.75, nor=2.0, rep=3.0, rough=(0.30, 0.80), emit=0.0)
+
+
+def leather_mat():
+    return pp.pbr_mat("cuero_ropa", LEATHER)
 TRIM_SHEEN = 0.25
 
 
@@ -213,12 +220,14 @@ def brooch_geometry(Q, anchor):
     return V + p, F
 
 
-def _child(ob, name, geo, weights_of, libre, mat, uv=None, join=True):
-    """Builds the child for the garment's basis and every shape key (geo(Q) -> V), then joins it into ob. `uv`: one
-    (u, v) per vertex for its own UVs (rune bands), else the join leaves them at 0."""
+def _child(ob, name, geo, weights_of, libre, mat, uv=None, join=True, keyed=False, smooth=True):
+    """Builds the child for the garment's basis and every shape key (geo(Q) -> V; keyed: geo(Q, key name)), then joins
+    it into ob. `uv`: one (u, v) per vertex for its own UVs (rune bands), else a joined child gets UVs in metres (at 0
+    it showed one flat texel: plasticine)."""
     kb = ob.data.shape_keys.key_blocks
     Qs = {k.name: np.array([v.co for v in k.data]) for k in kb}
-    V0, F = geo(Qs[kb[0].name])[:2]
+    at_key = (lambda n: geo(Qs[n], n)) if keyed else (lambda n: geo(Qs[n]))
+    V0, F = at_key(kb[0].name)[:2]
     me = bpy.data.meshes.new(name)
     me.from_pydata(V0.tolist(), [], F)
     bm = bmesh.new()        # outward normals (the stole's box came out with flipped faces: dark patches)
@@ -237,7 +246,7 @@ def _child(ob, name, geo, weights_of, libre, mat, uv=None, join=True):
     c.shape_key_add(name=kb[0].name, from_mix=False)
     for k in kb[1:]:
         s = c.shape_key_add(name=k.name, from_mix=False)
-        s.data.foreach_set("co", geo(Qs[k.name])[0].ravel())
+        s.data.foreach_set("co", at_key(k.name)[0].ravel())
         s.value = 0.0
     for vg in ob.vertex_groups:
         c.vertex_groups.new(name=vg.name)
@@ -250,7 +259,10 @@ def _child(ob, name, geo, weights_of, libre, mat, uv=None, join=True):
         d.color = (x, x, x, 1.0)
     me.materials.append(mat)
     for p in me.polygons:
-        p.use_smooth = True
+        p.use_smooth = smooth
+    if join and uv is None and ob.data.uv_layers:
+        pp.world_uv(c)
+        me.uv_layers[0].name = ob.data.uv_layers[0].name
     if not join:      # a piece of its own on the same rig (same keys and weights as the garment around it)
         c.parent = ob.parent
         c.modifiers.new("Armature", "ARMATURE").object = ob.parent
@@ -379,7 +391,7 @@ def sash(ob, colour):
 def belt(ob):
     n = len(belt_geometry(np.array([v.co for v in ob.data.shape_keys.key_blocks[0].data]))[0])
     _child(ob, ob.name + "_cinturon", belt_geometry,
-           lambda V: _weights_near(ob, V, share=np.ones(len(V))), np.zeros(n), pp.soft_mat("cuero"))
+           lambda V: _weights_near(ob, V, share=np.ones(len(V))), np.zeros(n), leather_mat())
 
 
 # ------------------------------------------------------------------ corset and clasp (Uncommon mage, female)
@@ -389,32 +401,50 @@ CORSE = dict(z=0.995, h=0.13, t=0.005, gap=0.004, n=120, rows=9,
              lace=dict(half=0.03, rows=5, w=0.006, out=0.0015))    # m between eyelet columns / 2, crosses, ribbon
 
 
-def corset_geometry(Q, b):
-    """The corset follows the body row by row (one section for its whole height read as a tin can): outer and
-    inner skins `t` apart and their top and bottom rims."""
+def _wrap(Q, ts, zs, gap, t, xmax=0.35, closed=True, levels=7):
+    """A band wrapped on the garment: heights zs (rows, angles or 1), outer and inner skins `t` apart at `gap` over the
+    garment's section (hull) at each point's own height, rims, and end caps when open."""
     ax = np.array(pp.AXIS)
-    ts = np.linspace(-math.pi, math.pi, b["n"], endpoint=False)
-    zs = np.linspace(b["z"] - b["h"] / 2, b["z"] + b["h"] / 2, b["rows"])
-    n = b["n"]
+    zs = np.broadcast_to(zs, (len(zs), len(ts)))
+    gap = np.broadcast_to(gap, zs.shape)
+    lv = np.linspace(zs.min(), zs.max(), levels)
+    table = None
+    n, rows = len(ts), len(zs)
     rings = []
-    for z in zs:
-        R = _section(Q, z, ts, xmax=b.get("xmax", 0.35)) + b["gap"]
-        for dt in (b["t"], 0.0):
-            rings.append(np.c_[ax[0] + (R + dt) * np.sin(ts), ax[1] - (R + dt) * np.cos(ts), np.full_like(ts, z)])
+    for j, z in enumerate(zs):
+        if np.ptp(z) == 0:
+            R = _section(Q, z[0], ts, xmax=xmax)
+        else:       # a slanted band: the hull between a few levels
+            if table is None:
+                table = np.array([_section(Q, v, ts, xmax=xmax) for v in lv])
+            R = np.array([np.interp(z[k], lv, table[:, k]) for k in range(n)])
+        R = R + gap[j]
+        for dt in (t, 0.0):
+            rings.append(np.c_[ax[0] + (R + dt) * np.sin(ts), ax[1] - (R + dt) * np.cos(ts), z])
     V = np.vstack(rings)        # ring 2j: outer at row j, 2j + 1: inner
     F = []
-    for j in range(len(zs) - 1):
+    span = range(n if closed else n - 1)
+    for j in range(rows - 1):
         o0, o1, i0, i1 = 2 * j * n, 2 * (j + 1) * n, (2 * j + 1) * n, (2 * j + 3) * n
-        for k in range(n):
+        for k in span:
             k1 = (k + 1) % n
             F.append((o0 + k, o0 + k1, o1 + k1, o1 + k))
             F.append((i0 + k, i1 + k, i1 + k1, i0 + k1))
-    for o, i, flip in ((0, n, False), (2 * (len(zs) - 1) * n, (2 * len(zs) - 1) * n, True)):
-        for k in range(n):
+        for k in () if closed else (0, n - 1):
+            F.append((o0 + k, o1 + k, i1 + k, i0 + k))
+    for o, i, flip in ((0, n, False), (2 * (rows - 1) * n, (2 * rows - 1) * n, True)):
+        for k in span:
             k1 = (k + 1) % n
             f = (o + k, i + k, i + k1, o + k1)
             F.append(f[::-1] if flip else f)
     return V, F
+
+
+def corset_geometry(Q, b):
+    """The corset follows the body row by row (one section for its whole height read as a tin can)."""
+    ts = np.linspace(-math.pi, math.pi, b["n"], endpoint=False)
+    zs = np.linspace(b["z"] - b["h"] / 2, b["z"] + b["h"] / 2, b["rows"])
+    return _wrap(Q, ts, zs[:, None], b["gap"], b["t"], b.get("xmax", 0.35))
 
 
 def corset_lace_geometry(Q, b):
@@ -441,17 +471,276 @@ def corset_lace_geometry(Q, b):
     return np.array(V), F
 
 
-def corset(ob, colour, lace_colour):
+def corset(ob, colour, lace_colour, dims=None):
     """The leather corset round the waist (over the opening: it closes the coat there) and its laces in the trim
-    colour (`colour` is unused: leather like the refs; a gold band read as a tin)."""
-    b = dict(CORSE, z=CORSE["z"] * tb.ZK)
+    colour (`colour` is unused: leather like the refs; a gold band read as a tin). `dims` over CORSE (z at ZK 1)."""
+    b = dict(CORSE, **(dims or {}))
+    b["z"] *= tb.ZK
     P = np.array([v.co for v in ob.data.shape_keys.key_blocks[0].data])
+    n0 = len(P)         # the laces are measured on the garment without the corset (on it they floated 9 mm off)
     share = lambda V: _weights_near(ob, V, share=np.ones(len(V)))
     n = len(corset_geometry(P, b)[0])
-    _child(ob, ob.name + "_corse", lambda Q: corset_geometry(Q, b), share, np.zeros(n), pp.soft_mat("cuero"))
+    _child(ob, ob.name + "_corse", lambda Q: corset_geometry(Q, b), share, np.zeros(n), leather_mat())
     n = len(corset_lace_geometry(P, b)[0])
-    _child(ob, ob.name + "_cordones", lambda Q: corset_lace_geometry(Q, b), share, np.zeros(n),
+    _child(ob, ob.name + "_cordones", lambda Q: corset_lace_geometry(Q[:n0], b), share, np.zeros(n),
            trim_mat(ob, lace_colour, "cordon"))
+
+
+# ------------------------------------------------------------------ waist styles by seed (author 2026-11-27: more belt
+# styles, options for every garment and rarity; no band is the garment's own choice). Heights at ZK 1 (humano_f).
+WAISTS = ("corse", "broches", "hebilla", "doble", "anudada", "cadena")
+UNDERBUST = dict(z=1.055, h=0.05, rows=5, lace=dict(half=0.02, rows=2, w=0.005, out=0.0015))    # laced; 10 cm: too wide
+BROCHES = dict(z=1.0525, h=0.055, rows=5, n_br=3, half=0.019, disc=0.0068, bar=0.0055, depth=0.004)    # top 1.08: bust
+HEBILLA = dict(z=0.95, h=0.038, t=0.004, gap=0.003, n=120, buckle=(0.062, 0.054), frame=0.008, depth=0.006,
+               tail=0.62, keeper=(0.44, 0.52))                   # tail and keeper: rad from the front
+DOBLE = dict(z=0.955, h=0.022, t=0.0035, gap=0.003, n=120, tilt=0.030, over=0.0012, buckle=(0.034, 0.032),
+             frame=0.0055, depth=0.0045, at=0.42)                # at: each buckle, rad off the front
+ANUDADA = dict(z=0.975, h=0.066, t=0.003, gap=0.004, n=120, rows=13, fold=0.0028, knot_t=0.62,
+               knot=(0.068, 0.036, 0.052), tails=((-0.07, 0.30), (0.10, 0.23)), tail_w=(0.030, 0.058), tail_rows=18)
+CADENA = dict(z=0.990, drop=0.075, span=1.15, gap=0.002, r=0.0021, links=62, n=240, gem=0.017, bezel=0.0022)
+GOLD, SILVER = (0.83, 0.64, 0.30), (0.76, 0.78, 0.82)
+
+
+def metal_mat(ob, colour, part):
+    """Polished metal on the 2k steel scan, tinted (one slot per part: Unity tints each)."""
+    name = ob.data.materials[0].name + "_" + part
+    return bpy.data.materials.get(name) or pp.pbr_mat(      # scratched: polished flat boxes read as paint
+        name, dict(pp.SOFT["acero_borde"], col=colour, grain=5.0, mix=0.45, nor=2.0, rough=(0.15, 0.65)))
+
+
+def _merge(parts):
+    """[(V, F), ...] -> one (V, F)."""
+    V, F, off = [], [], 0
+    for v, f in parts:
+        V.append(np.asarray(v))
+        F += [tuple(off + i for i in p) for p in f]
+        off += len(v)
+    return np.vstack(V), F
+
+
+def _point(Q, t, z, gap):
+    """Point `gap` over the garment's section at angle t (0 = front) and height z, and the outward direction."""
+    ax = np.array(pp.AXIS)
+    ts = np.linspace(-math.pi, math.pi, 120, endpoint=False)
+    r = float(np.interp(t, ts, _section(Q, z, ts), period=2 * math.pi)) + gap
+    out = np.array([math.sin(t), -math.cos(t), 0.0])
+    return np.array([ax[0], ax[1], z]) + r * out, out
+
+
+def _solid(bm):
+    """A bmesh primitive as (vertices, faces); frees it."""
+    S = np.array([v.co for v in bm.verts])
+    F = [tuple(v.index for v in p.verts) for p in bm.faces]
+    bm.free()
+    return S, F
+
+
+def _buckle(Q, b, t, z, gap):
+    """A rectangular frame and its prong lying on a band whose outer face is `gap` over the garment: boxes."""
+    (w, h), f, d = b["buckle"], b["frame"], b["depth"]
+    c, out = _point(Q, t, z, gap + d / 2)
+    side = np.cross([0.0, 0.0, 1.0], out)
+    up = np.array([0.0, 0.0, 1.0])
+    boxes = [(c + s * (w - f) / 2 * side, (f, h, d)) for s in (-1, 1)]
+    boxes += [(c + s * (h - f) / 2 * up, (w - 2 * f, f, d)) for s in (-1, 1)]
+    boxes.append((c + out * d * 0.35 + side * w * 0.12, (w * 0.62, f * 0.6, d * 0.7)))    # prong
+    return [_box(p, out, size) for p, size in boxes]
+
+
+def hebilla_geometry(Q, b):
+    return _merge(_buckle(Q, b, 0.0, b["z"], b["gap"] + b["t"] * 1.7 + 0.0012))     # over the strap end
+
+
+def buckle_belt_geometry(Q, b):
+    """Leather part of the buckled belt: band, the strap end past the buckle and its keeper loop."""
+    ts = np.linspace(-math.pi, math.pi, b["n"], endpoint=False)
+    z = np.linspace(-0.5, 0.5, 3)[:, None]
+    tail = np.linspace(0.0, b["tail"], 24)
+    keep = np.linspace(*b["keeper"], 6)
+    g1 = b["gap"] + b["t"]
+    return _merge([_wrap(Q, ts, b["z"] + z * b["h"], b["gap"], b["t"]),
+                   _wrap(Q, tail, b["z"] + z * (b["h"] * 0.82 * np.minimum(1.0, (b["tail"] - tail) / 0.09 + 0.35)),
+                         g1 + 0.0004, b["t"] * 0.7, closed=False),
+                   _wrap(Q, keep, b["z"] + z * b["h"] * 1.14, g1 + b["t"] * 0.7 + 0.0008, b["t"] * 0.6, closed=False)])
+
+
+def double_belt_geometry(Q, b):
+    """Two thin belts tilted opposite ways, crossing at the front and the back."""
+    ts = np.linspace(-math.pi, math.pi, b["n"], endpoint=False)
+    z = np.linspace(-0.5, 0.5, 3)[:, None] * b["h"]
+    return _merge([_wrap(Q, ts, b["z"] + z + s * b["tilt"] * np.sin(ts), b["gap"] + k * (b["t"] + b["over"]), b["t"])
+                   for k, s in enumerate((1, -1))])
+
+
+def double_buckle_geometry(Q, b):
+    parts = []
+    for k, s in enumerate((1, -1)):
+        t = s * b["at"]
+        parts += _buckle(Q, b, t, b["z"] + s * b["tilt"] * math.sin(t), b["gap"] + k * (b["t"] + b["over"]) + b["t"])
+    return _merge(parts)
+
+
+def knot_sash_geometry(Q, b):
+    """A wide silk sash with horizontal folds, a knot at the front left and two tails (single layer, Cloth). Returns
+    V, F and the share down the tails (0 band and knot)."""
+    ts = np.linspace(-math.pi, math.pi, b["n"], endpoint=False)
+    f = np.linspace(0.0, 1.0, b["rows"])[:, None]
+    # three soft folds that wander round the waist, pinched at the knot
+    pinch = 1 - 0.28 * np.exp(-((ts - b["knot_t"]) / 0.35) ** 2)
+    z = b["z"] + (f - 0.5) * b["h"] * pinch
+    ripple = b["fold"] * (0.5 - 0.5 * np.cos(f * 6 * math.pi + 0.9 * np.sin(2 * ts))) * np.sin(f * math.pi) ** 0.3
+    parts = [_wrap(Q, ts, z, b["gap"] + ripple, b["t"])]
+    share = [np.zeros(len(parts[0][0]))]
+    kw, kd, kh = b["knot"]
+    c, out = _point(Q, b["knot_t"], b["z"], b["gap"] + b["t"] + kd * 0.22)
+    side = np.cross([0.0, 0.0, 1.0], out)
+    for tilt, k in ((0.55, 1.0), (-0.7, 0.78)):     # two crossed lumps with creases
+        bm = bmesh.new()
+        bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=10, radius=0.5)
+        S, F = _solid(bm)
+        S *= (1 + 0.12 * np.sin(13 * S[:, 2] + 7 * S[:, 0]))[:, None]
+        x, y, h = S[:, 0] * kw * k, S[:, 1] * kd * k, S[:, 2] * kh * 0.72 * k
+        ca, sa = math.cos(tilt), math.sin(tilt)
+        parts.append((c + np.outer(x * ca - h * sa, side) + np.outer(y, out) + np.outer(x * sa + h * ca, [0, 0, 1.0]), F))
+        share.append(np.zeros(len(S)))
+    n = b["tail_rows"]
+    for i, (dt, length) in enumerate(b["tails"]):
+        V = []
+        for j in range(n + 1):
+            u = j / n
+            z0 = b["z"] - 0.012 - u * length * tb.ZK
+            tc = b["knot_t"] + dt * (0.35 + 0.65 * u)
+            w = b["tail_w"][0] + (b["tail_w"][1] - b["tail_w"][0]) * u
+            rad = float(np.linalg.norm(_point(Q, tc, z0, 0.0)[0][:2] - np.array(pp.AXIS)))
+            for e in (-1.0, -0.5, 0.0, 0.5, 1.0):
+                te = tc + e * w / 2 / max(rad, 0.05)
+                lift = 0.0045 + 0.003 * i + u * 0.005 * (1 + math.cos(2 * math.pi * e + i))     # tube folds
+                end = 0.028 * (e + 1) / 2 * max(0.0, (j - n + 4) / 4)      # slanted cut, over 4 rows
+                V.append(_point(Q, te, z0 + end, b["gap"] + b["t"] + lift)[0])
+        F = [(5 * j + k, 5 * j + k + 1, 5 * j + k + 6, 5 * j + k + 5) for j in range(n) for k in range(4)]
+        parts.append((np.array(V), F))
+        share.append(np.repeat(np.linspace(0.0, 1.0, n + 1), 5))
+    V, F = _merge(parts)
+    return V, F, np.concatenate(share)
+
+
+def gem_centre(Q, b):
+    """Under the point of the chain's V, and the outward direction."""
+    z = b["z"] - b["drop"] - b["gem"] * 1.22 - b["r"]
+    return _point(Q, 0.0, z, b["gap"] + b["r"] * 2 + 0.003)
+
+
+def chain_geometry(Q, b):
+    """Gold links (a fixed count on every key) along a closed path, level round the back and dipping in a V at the
+    front, and the bezel round the gem under the V."""
+    ax = np.array(pp.AXIS)
+    ts = np.linspace(-math.pi, math.pi, b["n"], endpoint=False)
+    z = b["z"] - b["drop"] * np.maximum(0.0, 1 - np.abs(ts) / b["span"])
+    lv = np.linspace(z.min(), z.max(), 9)
+    table = np.array([_section(Q, v, ts) for v in lv])
+    # half a link's width over the gap: the flat links stay out of the cloth
+    r = np.array([np.interp(z[k], lv, table[:, k]) for k in range(len(ts))]) + b["gap"] + b["r"] * 3.6
+    P = np.c_[ax[0] + r * np.sin(ts), ax[1] - r * np.cos(ts), z]
+    loop = np.vstack([P, P[:1]])
+    d = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(loop, axis=0), axis=1))]
+
+    def along(s):
+        return np.array([np.interp(s % d[-1], d, loop[:, k]) for k in range(3)])
+    step = d[-1] / b["links"]
+    ang = np.linspace(0, 2 * math.pi, 11)[:-1]
+    parts = []
+    for i in range(b["links"]):
+        p = along(i * step)
+        T = along((i + 0.5) * step) - along((i - 0.5) * step)
+        T /= max(np.linalg.norm(T), 1e-9)
+        out = p[:2] - ax
+        out = np.r_[out / np.linalg.norm(out), 0.0]
+        up = np.cross(out, T)
+        up /= max(np.linalg.norm(up), 1e-9)
+        wide = up if i % 2 == 0 else out
+        ring = np.array([p + step * 0.68 * math.cos(a) * T + b["r"] * 2.6 * math.sin(a) * wide for a in ang])
+        parts.append((_tube(ring, b["r"], 6, ring - p), _tube_faces(len(ang), 6, True, 0)))
+    g, out = gem_centre(Q, b)
+    side = np.cross([0.0, 0.0, 1.0], out)
+    ang = np.linspace(0, 2 * math.pi, 25)[:-1]
+    ring = np.array([g + b["gem"] * 0.80 * math.cos(a) * side + np.array([0, 0, b["gem"] * 1.22 * math.sin(a)])
+                     for a in ang])
+    parts.append((_tube(ring, b["bezel"], 8, ring - g), _tube_faces(len(ang), 8, True, 0)))
+    return _merge(parts)
+
+
+def gem_geometry(Q, b):
+    """A faceted oval stone in the bezel."""
+    g, out = gem_centre(Q, b)
+    side = np.cross([0.0, 0.0, 1.0], out)
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=b["gem"])
+    S, F = _solid(bm)
+    return g + np.outer(S[:, 0] * 0.74, side) + np.outer(S[:, 1] * 0.5, out) + np.outer(S[:, 2] * 1.14, [0, 0, 1.0]), F
+
+
+def clasps_geometry(Q, b):
+    """The metal clasps down the front of the leather corset: a disc each side joined by a bar."""
+    parts = []
+    gap = b["gap"] + b["t"] + b["depth"] / 2
+    for z in np.linspace(b["z"] - b["h"] / 2 + 0.0105, b["z"] + b["h"] / 2 - 0.0105, b["n_br"]):
+        mid, out = _point(Q, 0.0, z, gap)
+        t = b["half"] / max(float(np.linalg.norm(mid[:2] - np.array(pp.AXIS))), 0.05)
+        for s in (-1, 1):
+            c, o = _point(Q, s * t, z, gap)
+            side = np.cross([0.0, 0.0, 1.0], o)
+            bm = bmesh.new()
+            bmesh.ops.create_cone(bm, cap_ends=True, segments=16, radius1=b["disc"], radius2=b["disc"] * 0.7,
+                                  depth=b["depth"])
+            S, F = _solid(bm)
+            parts.append((c + np.outer(S[:, 0], side) + np.outer(S[:, 1], [0, 0, 1.0]) + np.outer(S[:, 2], o), F))
+        parts.append(_box(mid + out * b["depth"] * 0.2, out, (2 * b["half"], b["bar"], b["depth"])))
+    return _merge(parts)
+
+
+def waist(ob, style, colour, trim, metal=GOLD):
+    """One of WAISTS on any garment. colour: the silk sash and the gem; trim: the laces; metal: buckles and clasps
+    (the chain is always gold)."""
+    P = np.array([v.co for v in ob.data.shape_keys.key_blocks[0].data])
+
+    def hips(V):
+        return _weights_near(ob, V, share=np.ones(len(V)))
+
+    def dims(d):
+        return dict(d, z=d["z"] * tb.ZK)
+
+    def add(name, geo, b, mat, smooth=False, weights=hips, libre=None):
+        n = len(geo(P, b)[0])
+        # measured on the garment without this style's own parts (a buckle over its belt floated a belt higher)
+        _child(ob, ob.name + "_" + name, lambda Q: geo(Q[:len(P)], b)[:2], weights,
+               np.zeros(n) if libre is None else libre, mat, smooth=smooth)
+
+    if style == "corse":
+        corset(ob, colour, trim, UNDERBUST)
+    elif style == "broches":
+        b = dims(dict(CORSE, **BROCHES))
+        add("corse", corset_geometry, b, leather_mat(), smooth=True)
+        add("broches", clasps_geometry, b, metal_mat(ob, metal, "broches"))
+    elif style == "hebilla":
+        b = dims(HEBILLA)
+        add("cinturon", buckle_belt_geometry, b, leather_mat(), smooth=True)
+        add("hebilla", hebilla_geometry, b, metal_mat(ob, metal, "hebilla"))
+    elif style == "doble":
+        b = dims(DOBLE)
+        add("cinturones", double_belt_geometry, b, leather_mat(), smooth=True)
+        add("hebillas", double_buckle_geometry, b, metal_mat(ob, metal, "hebilla"))
+    elif style == "anudada":
+        b = dims(ANUDADA)
+        s = knot_sash_geometry(P, b)[2]
+        add("faja", knot_sash_geometry, b, trim_mat(ob, colour, "faja"), smooth=True,
+            weights=lambda V: _weights_near(ob, V, share=1 - tb.smoothstep(0.0, 0.5, s)),
+            libre=tb.smoothstep(0.15, 1.0, s))
+    elif style == "cadena":
+        b = dims(CADENA)
+        add("cadena", chain_geometry, b, metal_mat(ob, GOLD, "cadena"), smooth=True)
+        add("gema", gem_geometry, b, metal_mat(ob, colour, "gema"))
+    else:
+        raise ValueError(style)
 
 
 CLASP = dict(z=1.37, r=0.02, h=0.005, gem=0.009, out=0.004, bar=0.005)   # round clasp, gem, bar edge to edge (z 1.30 sat at the bust and floated before the cleavage in profile)

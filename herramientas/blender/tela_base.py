@@ -535,12 +535,15 @@ def bell(bm, loop, G0, E, u, sl):
     r0 = np.linalg.norm(perp, axis=1)
     dirs = perp / r0[:, None]
     rt = r0 + sl["r_in"] + np.maximum(0.0, sl["r_out"] - r0 - sl["r_in"]) * ((1 + np.cos(a)) / 2) ** sl["outer"]
+    # a hanging point (Rare archmage): the underside (a = pi) runs on past the cuff, (m longer, sharpness)
+    ext, pw = sl.get("point", (0.0, 1.0))
+    length = sl["length"] + ext * ((1 - np.cos(a)) / 2) ** pw
     bm.verts.ensure_lookup_table()
     prev = [bm.verts[int(i)] for i in loop]
     P, par, fr = [], [], []
     for k in range(1, sl["rows"] + 1):
         f = k / sl["rows"]
-        s = (D @ u) * (1 - f) + sl["length"] * f
+        s = (D @ u) * (1 - f) + length * f
         r = r0 + (rt - r0) * f ** sl["shape"]
         Q = E + np.outer(s, u) + dirs * r[:, None]
         row = [bm.verts.new(q) for q in Q]

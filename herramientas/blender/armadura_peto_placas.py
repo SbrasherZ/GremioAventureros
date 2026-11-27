@@ -458,7 +458,11 @@ def unity_maps(name, s):
     rough, size = _pixels("%s_rough_%s.jpg" % (s["src"], _res(s["src"])), False)
     r = s["rough"][0] + (s["rough"][1] - s["rough"][0]) * rough[..., 0]
     A = np.array([comun.srgb_to_linear(c) for c in s["col"]], np.float32)
-    if s["alb"]:
+    if s.get("grain"):      # the scan's detail round mid grey, x grain: the colour stays and the weave or pores read
+        g = (_pixels("%s_albedo_%s.jpg" % (s["src"], _res(s["src"])), True)[0][..., :3].mean(2) if s["alb"]
+             else rough[..., 0])
+        B = np.repeat(np.clip(0.5 + (g - g.mean()) * s["grain"], 0, 1)[..., None], 3, axis=2)
+    elif s["alb"]:
         alb, _ = _pixels("%s_albedo_%s.jpg" % (s["src"], _res(s["src"])), True)
         B = np.where(alb[..., :3] <= 0.04045, alb[..., :3] / 12.92, ((alb[..., :3] + 0.055) / 1.055) ** 2.4)
     else:     # scratches: glossy streaks lighten the steel a little
