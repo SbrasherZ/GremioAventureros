@@ -50,6 +50,13 @@ Cada secundario tiene su propio nivel (`Core/Gathering.cs`, guardado 56).
 
 Cada tanda trae su parte de la IA de los NPC.
 
+## Relevo para las tandas 4 y 5 (2026-11-27, chat «oficios»; commits a129fa8, 4bf3e34, 3ebeb77)
+Plan aprobado por el autor; encadenar sin esperar «sigue» (`TURNOS.md`, turno `oficios`).
+
+- **Tanda 4**: el pozo de la plaza llena las cantimploras vacías; beber da 50 de sed (de 100) y deja la cantimplora vacía; fogatas en el área de campamentos y en la plaza central; la recepción deja de vender agua. IA de NPC: con sed, beber o ir a llenar al pozo; comprar cantimplora en el Mostrador si no tiene.
+- **Tanda 5**: profesión Cocinero hace pan en una fogata (1 trigo, unos 6 s, 10 de experiencia, misma curva 1 a 100); precio de referencia del pan 30 c; venta mano a mano (ofrecer y buscar) o en tienda de comida en parcela propia; cada reencarnado llega con 2 panes y 1 cantimplora llena; 2 NPC cocineros desde el principio; recién entonces sacar el pan infinito. IA de NPC: comer (buscar cocinero; si tiene el libro, comprar trigo y cocinar), elegir misiones que den el material que necesita, fabricar para subir su profesión, comprar en el Mostrador y vender (tienda propia u ofrecer). Un NPC tiene una sola profesión principal; el jugador, las que quiera.
+- **Programar**: encargo en `docs/encargos/` (modelo: `110_oficios_almacen_y_tasacion.txt`) con Neon según `PROCESO_COORDINADOR.md`; el encargo prohíbe correr comandos de consola. Guardado actual: 59. Cupo de Gemini a las 16:00 UTC del 27: semanal 21 %, de 5 horas 7 % (se repone 17:36 UTC).
+
 ## Servicios
 | Servicio | Cómo gana | Cupo por jugadores activos | Qué pide construir |
 |---|---|---|---|
