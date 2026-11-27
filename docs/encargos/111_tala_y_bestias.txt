@@ -1,0 +1,24 @@
+Task 111: fell any tree on the forest errand map; the noise may bring wolves. Work alone: do not open subagents, do not run terminal commands, do not run Unity, tests or git add/commit. Code, comments and identifiers in English; on-screen text in Spanish. The current directory is a copy holding only the code and CLAUDE.md: read and edit files here, with these relative paths (all under Juego/Assets), and never use paths outside this directory. Paths below omit "Juego/Assets/Scripts/" for Core and Game and "Juego/Assets/" for Tests.
+
+Read CLAUDE.md. Read whole: Game/ArenaBootstrap.Forest.cs, Core/ErrandRun.cs, Core/Gathering.cs. Read the needed parts of: Core/Forest.cs (ForestMap, props, ground), Game/ForestVisuals.cs (how trees are drawn and how props are batched), Game/ArenaBootstrap.Cave.cs (mining: hold E, cancel rules, noise that alerts enemies, gathering experience), Game/ArenaBootstrap.cs (static player data, combat Alert state, enemy spawning), Game/GuildBootstrap.cs and Game/GuildBootstrap.Outing.cs (how Miner experience goes in and out of an outing).
+
+Rules, in a new pure file Core/Felling.cs (injected randomness, every number a named constant):
+1. Seconds to fell one tree: 20 at Woodcutter level 1, 8 at level 100, linear.
+2. One tree gives 3 units of "madera".
+3. After each felled tree, chance to attract wolves: 0.35, plus 0.10 for each earlier tree of the current streak. The streak resets after 60 s without finishing a tree.
+4. When it triggers: 1 or 2 wolves, spawned 25 to 40 m from the tree on a walkable cell that can reach the player, already searching toward the tree. At most 4 noise wolves alive at once; the cap also limits how many a trigger spawns. Dead noise wolves free their place, so the forest never runs out.
+5. Woodcutter experience for the player: 10 per tree.
+
+In the arena:
+6. Holding E next to a standing tree (Tree or Pine prop), when no errand pickup and no other E action is in range, fells it. Show the same kind of progress and prompt as pickups ("Mantén E para talar"). The player is assumed to carry an axe (add Outing.HasAxe = true, mirroring HasPickaxe). Moving, taking damage or releasing E cancels. While in combat Alert it cannot start and shows why.
+7. Strikes make noise that nearby enemies hear, like mining.
+8. A felled tree is replaced by a stump and cannot be felled again. Navigation stays unchanged (mark it with a "shortcut:" comment). Trees that were batched into combined meshes must still disappear individually without rebuilding the whole forest if possible; keep draw calls reasonable.
+9. Felled units are added to what the run gathered, so goals asking for wood advance and the surplus settles through the existing return flow. Reuse ErrandRun for this with a pure method; do not add a second inventory.
+10. Noise wolves count for kill experience like any enemy but never advance Clear goals.
+11. Woodcutter experience goes in and out exactly like Miner experience (static field, pending field, collected by the guild on return, saved by the existing job experience; no save format change expected). Test errands (J) give felling and wolves but no persistent experience.
+
+Tests: EditMode fixture FellingTests (seconds, chance and streak reset, cap, the run counts felled wood). PlayMode: add to Tests/PlayMode/ForestOutingTests one test that fells a tree through a test hook, checks stump, gathered wood, and that forcing the wolf roll spawns wolves up to the cap.
+
+Out of scope: bags, inventory, new items, new enemies, other biomes, terrain height, companions felling.
+
+You may edit only: Core/Felling.cs (new), Core/ErrandRun.cs, Core/Outing.cs, Game/ArenaBootstrap.cs, Game/ArenaBootstrap.Forest.cs, Game/ForestVisuals.cs, Game/GuildBootstrap.cs, Game/GuildBootstrap.Outing.cs, Game/DisplayText.cs, Tests/FellingTests.cs (new), Tests/PlayMode/ForestOutingTests.cs. Search every caller after changing a signature. Final report: short, files changed, numbers added, anything you could not do.

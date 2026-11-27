@@ -51,6 +51,9 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     // Carry Miner experience handed over from the guild and earned mining in this outing.
     public static int BossGatheringExperience;
     public static int PendingBossGatheringExperience;
+    // Carry Woodcutter experience handed over from the guild and earned felling in this outing.
+    public static int BossWoodcuttingExperience;
+    public static int PendingBossWoodcuttingExperience;
     // Scars the Boss gained from knock-downs since leaving the guild; applied to guild.PlayerLook on return.
     public static readonly List<ScarMark> PendingBossScars = new List<ScarMark>();
 
@@ -66,6 +69,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         BossKingdom = KingdomId.None;
         BossPlateName = null;
         BossGatheringExperience = PendingBossExperience = PendingBossGatheringExperience = 0;
+        BossWoodcuttingExperience = PendingBossWoodcuttingExperience = 0;
         PendingBossScars.Clear();
         Outing.Current = null;
         Outing.PendingReturn = null;
@@ -561,6 +565,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         }
         OutingHaul = new OutingHaul();
         sessionGatheringExperience = 0;
+        sessionWoodcuttingExperience = 0;
         OutingRoomIndex = 0;
         outingState = OutingState.RoomActive;
         outingFallen.Clear();

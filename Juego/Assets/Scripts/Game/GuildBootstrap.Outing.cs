@@ -529,6 +529,7 @@ public partial class GuildBootstrap
         ArenaBootstrap.BossKingdom = guild.Kingdom;
         ArenaBootstrap.BossPlateName = AdventurerMode ? guild.PlayerAdventurer.Name : null;
         ArenaBootstrap.BossGatheringExperience = guild.ActivePlayerJobExperience(GatherJob.Miner);
+        ArenaBootstrap.BossWoodcuttingExperience = guild.ActivePlayerJobExperience(GatherJob.Woodcutter);
         SceneSwitch.Load(ArenaBootstrap.SceneName, ArenaBootstrap.Boot, title, isErrand ? "Preparando el bosque…" : "Preparando la mazmorra…");
     }
 
@@ -549,6 +550,15 @@ public partial class GuildBootstrap
         if (amount <= 0) return;
         int levels = guild.GainPlayerJobExperience(GatherJob.Miner, amount);
         if (levels > 0) Log($"Minero nivel {guild.PlayerJobLevel(GatherJob.Miner)}");
+        if (save) Save();
+    }
+
+    // Woodcutter experience earned felling trees in a forest outing; logs 'Leñador nivel N' on level up.
+    void CollectBossWoodcuttingExperience(int amount, bool save = true)
+    {
+        if (amount <= 0) return;
+        int levels = guild.GainPlayerJobExperience(GatherJob.Woodcutter, amount);
+        if (levels > 0) Log($"{DisplayText.Of(GatherJob.Woodcutter)} nivel {guild.PlayerJobLevel(GatherJob.Woodcutter)}");
         if (save) Save();
     }
 

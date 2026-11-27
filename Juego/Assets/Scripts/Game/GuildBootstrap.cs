@@ -356,6 +356,8 @@ public partial class GuildBootstrap : MonoBehaviour
         ArenaBootstrap.PendingBossExperience = 0;
         CollectBossGatheringExperience(ArenaBootstrap.PendingBossGatheringExperience);
         ArenaBootstrap.PendingBossGatheringExperience = 0;
+        CollectBossWoodcuttingExperience(ArenaBootstrap.PendingBossWoodcuttingExperience);
+        ArenaBootstrap.PendingBossWoodcuttingExperience = 0;
         CollectBossScars();
         bool returningFromOuting = Outing.PendingReturn != null;
         if (returningFromOuting)
@@ -529,6 +531,8 @@ public partial class GuildBootstrap : MonoBehaviour
         ArenaBootstrap.PendingBossExperience = 0;
         ArenaBootstrap.BossGatheringExperience = 0;
         ArenaBootstrap.PendingBossGatheringExperience = 0;
+        ArenaBootstrap.BossWoodcuttingExperience = 0;
+        ArenaBootstrap.PendingBossWoodcuttingExperience = 0;
         ArenaBootstrap.PendingBossScars.Clear();
         BuildHall(rng.Next());
         EnsureShopCounterPlaced(new List<Rect>(hallTaken));
@@ -685,6 +689,7 @@ public partial class GuildBootstrap : MonoBehaviour
             ArenaBootstrap.BossClass = guild.PlayerClass;
             ArenaBootstrap.BossKingdom = guild.Kingdom;
             ArenaBootstrap.BossGatheringExperience = guild.ActivePlayerJobExperience(GatherJob.Miner);
+            ArenaBootstrap.BossWoodcuttingExperience = guild.ActivePlayerJobExperience(GatherJob.Woodcutter);
             SceneSwitch.Load(ArenaBootstrap.SceneName, ArenaBootstrap.Boot, "Arena", "Preparando la arena…");
             return;
         }

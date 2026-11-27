@@ -147,6 +147,7 @@ namespace AdventurersGuild.Core
     public sealed class ErrandRun
     {
         readonly List<ErrandPickup> pickups = new List<ErrandPickup>();
+        readonly Dictionary<string, int> extraGathered = new Dictionary<string, int>(StringComparer.Ordinal);
         readonly int[] done;
 
         public Errand Errand { get; }
@@ -213,9 +214,31 @@ namespace AdventurersGuild.Core
                     AddProgress(i, 1);
         }
 
+        // Records extra gathered units (e.g. felled wood), advancing matching Bring goals and adding to GatheredUnits().
+        public bool AddGathered(string itemId, int units)
+        {
+            if (string.IsNullOrEmpty(itemId) || units <= 0) return false;
+            extraGathered[itemId] = (extraGathered.TryGetValue(itemId, out int had) ? had : 0) + units;
+            if (Errand.Goals != null)
+            {
+                int remaining = units;
+                for (int i = 0; i < Errand.Goals.Count && remaining > 0; i++)
+                {
+                    var goal = Errand.Goals[i];
+                    if (goal == null || goal.Kind != ErrandGoalKind.Bring || !Eq(goal.ItemId, itemId)) continue;
+                    int need = goal.Count - done[i];
+                    if (need <= 0) continue;
+                    int applied = Math.Min(need, remaining);
+                    AddProgress(i, applied);
+                    remaining -= applied;
+                }
+            }
+            return true;
+        }
+
         public ErrandOutcome Evaluate(bool groupFell, bool expired) => ErrandRules.Evaluate(Errand, done, groupFell, expired);
 
-        // Sums units gathered per item id across all taken pickups.
+        // Sums units gathered per item id across all taken pickups and extra gathered resources.
         public Dictionary<string, int> GatheredUnits()
         {
             var totals = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -224,6 +247,11 @@ namespace AdventurersGuild.Core
                 var pk = pickups[i];
                 if (pk == null || !pk.Taken || string.IsNullOrEmpty(pk.ItemId) || pk.Units <= 0) continue;
                 totals[pk.ItemId] = (totals.TryGetValue(pk.ItemId, out int had) ? had : 0) + pk.Units;
+            }
+            foreach (var pair in extraGathered)
+            {
+                if (string.IsNullOrEmpty(pair.Key) || pair.Value <= 0) continue;
+                totals[pair.Key] = (totals.TryGetValue(pair.Key, out int had) ? had : 0) + pair.Value;
             }
             return totals;
         }

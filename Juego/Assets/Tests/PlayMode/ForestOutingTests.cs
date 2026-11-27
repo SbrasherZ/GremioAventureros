@@ -29,6 +29,8 @@ public class ForestOutingTests
         Time.timeScale = 1f;
         ArenaBootstrap.OutingUsesCave = true;
         ArenaBootstrap.CaveFullyLitForTest = false;
+        ArenaBootstrap.BossWoodcuttingExperience = 0;
+        ArenaBootstrap.PendingBossWoodcuttingExperience = 0;
         ArenaBootstrap.ResetForestTestZonesForTest();
         Random.InitState(20261126);
         Outing.Current = null;
@@ -50,6 +52,8 @@ public class ForestOutingTests
     {
         ArenaBootstrap.OutingUsesCave = true;
         ArenaBootstrap.CaveFullyLitForTest = false;
+        ArenaBootstrap.BossWoodcuttingExperience = 0;
+        ArenaBootstrap.PendingBossWoodcuttingExperience = 0;
         ArenaBootstrap.ResetForestTestZonesForTest();
         RenderSettings.fog = false;
         Outing.Current = null;
@@ -155,6 +159,106 @@ public class ForestOutingTests
         Assert.IsNotNull(failed, "immediate return yields an outcome");
         Assert.AreEqual(ErrandResult.Failed, failed.Result, "returning immediately gives Failed");
         Assert.IsNull(Outing.PendingReturn, "failed forest outing must not set Outing.PendingReturn");
+    }
+
+    static int TotalTrianglesIn(GameObject root)
+    {
+        if (!root) return 0;
+        int total = 0;
+        foreach (var mf in root.GetComponentsInChildren<MeshFilter>())
+            if (mf && mf.sharedMesh) total += mf.sharedMesh.triangles.Length / 3;
+        return total;
+    }
+
+    [UnityTest]
+    public IEnumerator FellingTreeLeavesStumpGathersWoodAndSpawnsNoiseWolvesUpToCap()
+    {
+        int seed = FindDaySeed(e => e.Enemies != null && e.Enemies.Sum(g => g.Count) > 0);
+        ArenaBootstrap.ResetForestTestZonesForTest();
+        yield return BootForestTestOuting(seed);
+        Player.GodMode = true;
+
+        Assert.IsTrue(Arena.ActiveOuting.HasAxe, "forest outing assumes the player carries an axe");
+
+        var standingTrees = new List<int>();
+        for (int i = 0; i < Arena.ForestMap.Props.Count; i++)
+            if (FellingRules.IsFellable(Arena.ForestMap.Props[i]) && Arena.Cave.InBounds(Arena.ForestMap.Props[i].X, Arena.ForestMap.Props[i].Z))
+                standingTrees.Add(i);
+        Assert.GreaterOrEqual(standingTrees.Count, 8, "forest map must have plenty of standing trees");
+
+        int firstTree = standingTrees[0];
+        var firstChunkBefore = Arena.TreeChunkObjectForTest(firstTree);
+        Assert.IsNotNull(firstChunkBefore, "standing tree must belong to a tree chunk mesh");
+        int firstChunkTrisBefore = TotalTrianglesIn(firstChunkBefore);
+
+        int otherChunkTree = -1;
+        for (int i = 1; i < standingTrees.Count; i++)
+        {
+            if (Arena.TreeChunkObjectForTest(standingTrees[i]) != firstChunkBefore)
+            {
+                otherChunkTree = standingTrees[i];
+                break;
+            }
+        }
+        Assert.GreaterOrEqual(otherChunkTree, 0, "expected a standing tree in another chunk");
+        var otherChunkBefore = Arena.TreeChunkObjectForTest(otherChunkTree);
+
+        Arena.ForceFellingWolfRollForTest = true;
+        Assert.IsTrue(Arena.FellForestTreeForTest(firstTree), "felling a standing tree must succeed");
+
+        // Stump replaced the tree in data and chunk mesh without rebuilding other chunks, and cannot be felled again.
+        Assert.AreEqual(ForestPropKind.TreeStump, Arena.ForestMap.Props[firstTree].Kind, "felled tree prop becomes a stump");
+        Assert.IsTrue(Arena.IsTreeFelledForTest(firstTree), "tree visuals must record tree as felled");
+        Assert.IsFalse(Arena.FellForestTreeForTest(firstTree), "a felled tree cannot be felled again");
+        var firstChunkAfter = Arena.TreeChunkObjectForTest(firstTree);
+        Assert.IsNotNull(firstChunkAfter, "tree chunk still renders remaining trees and the new stump");
+        Assert.Less(TotalTrianglesIn(firstChunkAfter), firstChunkTrisBefore, "replacing a tree with a stump reduces chunk triangle count");
+        Assert.AreSame(otherChunkBefore, Arena.TreeChunkObjectForTest(otherChunkTree), "other tree chunks must not be rebuilt");
+
+        // Gathered wood counted by ErrandRun; test outing gives no persistent woodcutter experience.
+        var gatheredAfterFirst = Arena.ForestRun.GatheredUnits();
+        Assert.IsTrue(gatheredAfterFirst.TryGetValue(FellingTuning.WoodItemId, out int woodCount));
+        Assert.AreEqual(FellingTuning.WoodUnitsPerTree, woodCount, "one felled tree yields 3 madera");
+        Assert.AreEqual(0, ArenaBootstrap.PendingBossWoodcuttingExperience, "test errand must not award persistent woodcutter XP");
+
+        // Forced wolf roll spawned 1 or 2 walkable, searching wolves 25..40 m from the felled tree.
+        var firstWolves = Arena.GetAliveForestNoiseWolvesForTest();
+        Assert.That(firstWolves.Count, Is.InRange(FellingTuning.MinWolvesPerTrigger, FellingTuning.MaxWolvesPerTrigger));
+        var (tx, tz) = Arena.Cave.CellToWorld(Arena.ForestMap.Props[firstTree].X, Arena.ForestMap.Props[firstTree].Z);
+        var treeWorld = new Vector3(tx, 0f, tz);
+        foreach (var wolf in firstWolves)
+        {
+            Assert.AreEqual(Species.Wolf, wolf.Spec.Species);
+            Assert.IsTrue(wolf.Alive);
+            Assert.IsTrue(IsWalkable(Arena.Cave, wolf.transform.position), "noise wolf must spawn on a walkable cell");
+            Assert.IsTrue(wolf.Dormant && wolf.CurrentAwareness == Awareness.Suspicious, "noise wolf must spawn already searching");
+            float dist = Vector2.Distance(
+                new Vector2(wolf.transform.position.x, wolf.transform.position.z),
+                new Vector2(treeWorld.x, treeWorld.z));
+            Assert.That(dist, Is.InRange(FellingTuning.WolfSpawnMinMetres - 0.6f, FellingTuning.WolfSpawnMaxMetres + 0.6f));
+        }
+
+        // Fell additional trees with forced wolf roll to reach the cap of 4 and confirm it never exceeds 4.
+        int felled = 1;
+        for (int i = 1; i < standingTrees.Count && felled < 6; i++)
+        {
+            Assert.IsTrue(Arena.FellForestTreeForTest(standingTrees[i]));
+            felled++;
+            Assert.LessOrEqual(Arena.AliveForestNoiseWolfCount, FellingTuning.MaxAliveNoiseWolves, "noise wolves must never exceed the cap");
+        }
+        Assert.AreEqual(FellingTuning.MaxAliveNoiseWolves, Arena.AliveForestNoiseWolfCount, "forced rolls must fill up to the cap of 4");
+        Assert.AreEqual(felled * FellingTuning.WoodUnitsPerTree, Arena.ForestRun.GatheredUnits()[FellingTuning.WoodItemId]);
+
+        // Killing a noise wolf frees a slot without advancing Clear goals; the next forced roll refills up to the cap.
+        var doneBeforeKill = Arena.ForestRun.Done;
+        var wolvesAtCap = Arena.GetAliveForestNoiseWolvesForTest();
+        wolvesAtCap[0].KillForTest();
+        yield return null;
+        Assert.AreEqual(FellingTuning.MaxAliveNoiseWolves - 1, Arena.AliveForestNoiseWolfCount, "dead noise wolf must free its cap slot");
+        CollectionAssert.AreEqual(doneBeforeKill, Arena.ForestRun.Done, "killing a noise wolf must never advance Clear goals");
+
+        Assert.IsTrue(Arena.FellForestTreeForTest(standingTrees[felled]));
+        Assert.AreEqual(FellingTuning.MaxAliveNoiseWolves, Arena.AliveForestNoiseWolfCount, "freed slot allows spawning back up to the cap");
     }
 
     [UnityTest]

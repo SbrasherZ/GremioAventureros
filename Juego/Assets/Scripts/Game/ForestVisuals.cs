@@ -18,6 +18,10 @@ public static class ForestGameTuning
     public const float ReturnUnlockSeconds = 10f;
     public const float PickupInteractRange = 2.5f;
     public const float PickupCancelMoveDistance = 0.35f;
+    public const float FellInteractRange = 2.5f;
+    public const float FellCancelMoveDistance = 0.35f;
+    public const float AxeSwingIntervalSeconds = 0.75f;
+    public const float WolfSearchArriveRadius = 2.5f;
     public const float StartBannerSeconds = 4f;
     public const float EnemySpawnSpreadFallbackMid = 1.1f;
     public const float EnemySpawnSpreadFallbackMin = 0.2f;
@@ -49,6 +53,7 @@ public static class ForestGameTuning
 
     // HUD and result panel
     public static readonly Color PickupBarColor = new Color(0.32f, 0.72f, 0.38f);
+    public static readonly Color FellBarColor = new Color(0.74f, 0.52f, 0.26f);
     public static readonly Color ResultCompletedColor = new Color(0.28f, 0.84f, 0.46f);
     public static readonly Color ResultPartialColor = new Color(0.94f, 0.76f, 0.22f);
     public static readonly Color ResultFailedColor = new Color(0.88f, 0.28f, 0.26f);
@@ -774,7 +779,7 @@ public static class ForestGameTuning
 }
 
 // Frees per-forest dynamically allocated meshes, textures and materials when the forest root is destroyed.
-sealed class OwnedForestResources : MonoBehaviour
+internal sealed class OwnedForestResources : MonoBehaviour
 {
     public readonly List<Object> Assets = new List<Object>();
 
@@ -783,6 +788,158 @@ sealed class OwnedForestResources : MonoBehaviour
         for (int i = 0; i < Assets.Count; i++)
             if (Assets[i]) Destroy(Assets[i]);
         Assets.Clear();
+    }
+}
+
+// Manages per-chunk combined meshes for fellable standing trees (Tree and Pine props) so any single tree can be
+// replaced by a stump by rebuilding only its 20x20 chunk without rebuilding the rest of the forest.
+public sealed class ForestTreeVisuals
+{
+    sealed class Entry
+    {
+        public int PropIndex;
+        public ForestProp Prop;
+        public bool IsPine;
+        public bool Felled;
+    }
+
+    readonly ForestMap map;
+    readonly ForestVisuals.Palette pal;
+    readonly OwnedForestResources owned;
+    readonly Transform treesRoot;
+    readonly int chunksX, chunksZ, chunkSize;
+    readonly List<Entry>[] chunkTrees;
+    readonly GameObject[] chunkObjects;
+    readonly List<Mesh>[] chunkMeshes;
+    readonly Dictionary<int, (int chunkIdx, int entryIdx)> byPropIndex = new Dictionary<int, (int, int)>();
+
+    internal ForestTreeVisuals(ForestMap map, ForestVisuals.Palette pal, OwnedForestResources owned, Transform root, int chunksX, int chunksZ, int chunkSize)
+    {
+        this.map = map;
+        this.pal = pal;
+        this.owned = owned;
+        this.chunksX = chunksX;
+        this.chunksZ = chunksZ;
+        this.chunkSize = chunkSize;
+        int total = chunksX * chunksZ;
+        chunkTrees = new List<Entry>[total];
+        chunkObjects = new GameObject[total];
+        chunkMeshes = new List<Mesh>[total];
+
+        var go = new GameObject("Arboles");
+        go.transform.SetParent(root, false);
+        treesRoot = go.transform;
+    }
+
+    internal void Register(int propIndex, ForestProp prop)
+    {
+        int cx = Mathf.Clamp(prop.X / chunkSize, 0, chunksX - 1);
+        int cz = Mathf.Clamp(prop.Z / chunkSize, 0, chunksZ - 1);
+        int cIdx = cz * chunksX + cx;
+        var list = chunkTrees[cIdx] ?? (chunkTrees[cIdx] = new List<Entry>());
+        int entryIdx = list.Count;
+        list.Add(new Entry
+        {
+            PropIndex = propIndex,
+            Prop = prop,
+            IsPine = prop.Kind == ForestPropKind.Pine,
+            Felled = false,
+        });
+        byPropIndex[propIndex] = (cIdx, entryIdx);
+    }
+
+    internal void BuildAllChunks()
+    {
+        for (int cIdx = 0; cIdx < chunkTrees.Length; cIdx++)
+            if (chunkTrees[cIdx] != null && chunkTrees[cIdx].Count > 0)
+                RebuildChunk(cIdx);
+    }
+
+    public bool IsFelled(int propIndex)
+    {
+        if (!byPropIndex.TryGetValue(propIndex, out var loc)) return false;
+        return chunkTrees[loc.chunkIdx][loc.entryIdx].Felled;
+    }
+
+    public GameObject ChunkObjectForProp(int propIndex)
+    {
+        if (!byPropIndex.TryGetValue(propIndex, out var loc)) return null;
+        return chunkObjects[loc.chunkIdx];
+    }
+
+    // Marks the tree felled, swaps its prop kind to TreeStump, and rebuilds only its chunk's combined tree/stump meshes.
+    public bool FellTree(int propIndex)
+    {
+        if (!byPropIndex.TryGetValue(propIndex, out var loc)) return false;
+        var entry = chunkTrees[loc.chunkIdx][loc.entryIdx];
+        if (entry.Felled || !FellingRules.IsFellable(entry.Prop)) return false;
+
+        entry.Felled = true;
+        entry.Prop.Kind = ForestPropKind.TreeStump;
+        RebuildChunk(loc.chunkIdx);
+        return true;
+    }
+
+    void RebuildChunk(int cIdx)
+    {
+        if (chunkObjects[cIdx])
+        {
+            Object.Destroy(chunkObjects[cIdx]);
+            chunkObjects[cIdx] = null;
+        }
+        var oldMeshes = chunkMeshes[cIdx];
+        if (oldMeshes != null)
+        {
+            for (int i = 0; i < oldMeshes.Count; i++)
+            {
+                if (!oldMeshes[i]) continue;
+                owned?.Assets.Remove(oldMeshes[i]);
+                Object.Destroy(oldMeshes[i]);
+            }
+            oldMeshes.Clear();
+        }
+        else
+        {
+            oldMeshes = chunkMeshes[cIdx] = new List<Mesh>();
+        }
+
+        var list = chunkTrees[cIdx];
+        if (list == null || list.Count == 0 || !treesRoot) return;
+
+        var dict = new Dictionary<Material, MeshBuilder>();
+        MeshBuilder Get(Material mat)
+        {
+            if (!dict.TryGetValue(mat, out var mb)) dict[mat] = mb = new MeshBuilder();
+            return mb;
+        }
+
+        var nav = map.Nav;
+        for (int i = 0; i < list.Count; i++)
+        {
+            var e = list[i];
+            if (e.Felled)
+                ForestVisuals.AddTreeStump(nav, e.Prop, map.Seed, pal, Get, e.IsPine ? pal.PineTrunk : pal.Trunk);
+            else if (e.IsPine)
+                ForestVisuals.AddPine(nav, e.Prop, map.Seed, pal, Get);
+            else
+                ForestVisuals.AddTree(nav, e.Prop, map.Seed, pal, Get);
+        }
+
+        int cx = cIdx % chunksX;
+        int cz = cIdx / chunksX;
+        var chunkGo = new GameObject($"Arboles_{cx}_{cz}");
+        chunkGo.transform.SetParent(treesRoot, false);
+
+        int partIdx = 0;
+        foreach (var pair in dict)
+        {
+            if (pair.Value.VertexCount == 0) continue;
+            var mesh = pair.Value.Build($"ArbolesMalla_{cx}_{cz}_{partIdx}", flat: false);
+            oldMeshes.Add(mesh);
+            owned?.Assets.Add(mesh);
+            ForestVisuals.AttachMesh($"ArbolesMalla_{cx}_{cz}_{partIdx++}", mesh, pair.Key, ShadowCastingMode.On, chunkGo.transform);
+        }
+        chunkObjects[cIdx] = chunkGo;
     }
 }
 
@@ -796,7 +953,7 @@ public static class ForestVisuals
     static readonly (int dx, int dz)[] Dir4 = { (1, 0), (-1, 0), (0, 1), (0, -1) };
     static readonly (int dx, int dz)[] Dir8 = { (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1) };
 
-    struct Palette
+    internal struct Palette
     {
         public FurnitureStyle Style;
         public Material Trunk, PineTrunk, RockA, RockB, Undergrowth;
@@ -808,7 +965,10 @@ public static class ForestVisuals
         public Material ShallowWater, DeepWater;
     }
 
-    public static GameObject Build(ForestMap map, Errand errand, ErrandRun run, out GameObject[] pickupVisuals)
+    public static GameObject Build(ForestMap map, Errand errand, ErrandRun run, out GameObject[] pickupVisuals) =>
+        Build(map, errand, run, out pickupVisuals, out _);
+
+    public static GameObject Build(ForestMap map, Errand errand, ErrandRun run, out GameObject[] pickupVisuals, out ForestTreeVisuals treeVisuals)
     {
         Init();
         var root = new GameObject("Bosque");
@@ -817,7 +977,7 @@ public static class ForestVisuals
         var charredFootprints = FindCharredFootprints(map);
 
         BuildGroundAndSkirt(map, charredFootprints, root.transform, owned);
-        BuildChunkedGeometry(map, charredFootprints, palette, root.transform, owned);
+        treeVisuals = BuildChunkedGeometry(map, charredFootprints, palette, root.transform, owned);
         pickupVisuals = BuildPickups(map, run, palette.Style, root.transform);
         return root;
     }
@@ -1169,7 +1329,7 @@ public static class ForestVisuals
 
     // ---------- Chunked static geometry: water, bridges, fences, house, props, undergrowth ----------
 
-    static void BuildChunkedGeometry(ForestMap map, List<CharredFootprint> charredFootprints, Palette pal, Transform root, OwnedForestResources owned)
+    static ForestTreeVisuals BuildChunkedGeometry(ForestMap map, List<CharredFootprint> charredFootprints, Palette pal, Transform root, OwnedForestResources owned)
     {
         var nav = map.Nav;
         int w = nav.Width, h = nav.Height, cs = ForestGameTuning.ChunkSize;
@@ -1177,6 +1337,7 @@ public static class ForestVisuals
 
         var chunkBuckets = new Dictionary<Material, MeshBuilder>[chunksX * chunksZ];
         var chunkWater = new (MeshBuilder shallow, MeshBuilder deep)[chunksX * chunksZ];
+        var treeVisuals = new ForestTreeVisuals(map, pal, owned, root, chunksX, chunksZ, cs);
 
         MeshBuilder Bucket(int gx, int gz, Material mat)
         {
@@ -1237,10 +1398,8 @@ public static class ForestVisuals
             switch (prop.Kind)
             {
                 case ForestPropKind.Tree:
-                    AddTree(nav, prop, map.Seed, pal, get);
-                    break;
                 case ForestPropKind.Pine:
-                    AddPine(nav, prop, map.Seed, pal, get);
+                    treeVisuals.Register(i, prop);
                     break;
                 case ForestPropKind.Bush:
                     AddBush(nav, prop, map.Seed, pal, get);
@@ -1466,6 +1625,9 @@ public static class ForestVisuals
                     }
                 }
             }
+
+        treeVisuals.BuildAllChunks();
+        return treeVisuals;
     }
 
     static void AddWaterQuad(ForestMap map, int x, int z, float y, MeshBuilder mb)
@@ -4941,7 +5103,7 @@ public static class ForestVisuals
     }
 
     // Walkable cut tree stump with flared roots and pale flat sawn top.
-    static void AddTreeStump(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    internal static void AddTreeStump(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket, Material barkMat = null)
     {
         var (wx, wz) = nav.CellToWorld(prop.X, prop.Z);
         float baseY = Relief.GroundHeight(nav, wx, wz);
@@ -4950,7 +5112,7 @@ public static class ForestVisuals
             Hash01(prop.X * 59 + prop.Z * 37, mapSeed));
         float yaw = Hash01(prop.X * 19 + prop.Z * 67, mapSeed) * Mathf.PI * 2f;
 
-        var barkMb = bucket(pal.Trunk);
+        var barkMb = bucket(barkMat ? barkMat : pal.Trunk);
         var cutMb = bucket(pal.CutWood);
         AddTaperedPrism(barkMb, origin, ForestGameTuning.StumpBaseRadius, ForestGameTuning.StumpTopRadius, h, ForestGameTuning.PoiLogSides, yaw);
         AddTaperedPrism(cutMb, origin + Vector3.up * (h - 0.02f), ForestGameTuning.StumpTopRadius * 0.92f, ForestGameTuning.StumpTopRadius * 0.92f, 0.03f, ForestGameTuning.PoiLogSides, yaw);
@@ -5211,7 +5373,7 @@ public static class ForestVisuals
 
     // ---------- Trees, pines, bushes, rocks and undergrowth ----------
 
-    static void AddTree(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    internal static void AddTree(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
     {
         var (wx, wz) = nav.CellToWorld(prop.X, prop.Z);
         float s = prop.Scale;
@@ -5237,7 +5399,7 @@ public static class ForestVisuals
         AddFacetedBlob(crownMb, new Vector3(wx - cos * 0.48f * s, trunkH + crownH * 0.08f, wz - sin * 0.48f * s), crownR * 0.68f, crownH * 0.62f, 6, 2, yawRad + 1.05f);
     }
 
-    static void AddPine(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    internal static void AddPine(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
     {
         var (wx, wz) = nav.CellToWorld(prop.X, prop.Z);
         float s = prop.Scale;

@@ -11,6 +11,7 @@ public sealed partial class ArenaBootstrap
 {
     const string ForestBiomeName = "forest";
     const string PickupBarId = "player.pickup";
+    const string FellBarId = "player.fell";
     static readonly string[] PlaceTagPriority = { "fort", "farm", "river", "path", "stream", "clearing", "trees" };
     static readonly (int dx, int dz)[] ForestDir8 =
     {
@@ -33,10 +34,23 @@ public sealed partial class ArenaBootstrap
     public bool IsTakingPickup => activePickupIndex >= 0;
     public float PickupProgress => activePickupIndex >= 0 ? Mathf.Clamp01(pickupHoldTime / ErrandRunTuning.PickupHoldSeconds) : 0f;
     public float PickupRemainingSeconds => activePickupIndex >= 0 ? Mathf.Max(0f, ErrandRunTuning.PickupHoldSeconds - pickupHoldTime) : 0f;
+    // Real Woodcutter level and experience: handed over from the guild plus what was earned felling in this outing.
+    public int PlayerWoodcuttingExperience => BossWoodcuttingExperience + sessionWoodcuttingExperience;
+    public int PlayerWoodcuttingLevel => GatheringRules.LevelFromExperience(PlayerWoodcuttingExperience);
+    public bool IsFelling => activeFellPropIndex >= 0;
+    public float FellProgress => activeFellPropIndex >= 0 && fellDuration > 0f ? Mathf.Clamp01(fellHoldTime / fellDuration) : 0f;
+    public float FellRemainingSeconds => activeFellPropIndex >= 0 ? Mathf.Max(0f, fellDuration - fellHoldTime) : 0f;
+    public int FelledTreeCount => felledTreeCount;
+    public int AliveForestNoiseWolfCount => CountAliveNoiseWolves();
+    public bool ForceFellingWolfRollForTest;
 
     GameObject forestRoot;
+    ForestTreeVisuals forestTreeVisuals;
     GameObject[] forestPickupVisuals = Array.Empty<GameObject>();
     readonly Dictionary<ArenaEnemy, ErrandSpot> forestEnemySpots = new Dictionary<ArenaEnemy, ErrandSpot>();
+    readonly HashSet<ArenaEnemy> forestNoiseWolves = new HashSet<ArenaEnemy>();
+    readonly Dictionary<ArenaEnemy, Vector3> forestNoiseWolfTargets = new Dictionary<ArenaEnemy, Vector3>();
+    readonly FellingStreak forestFellStreak = new FellingStreak();
     Vector3 forestEntranceWorld;
     bool forestLeftEntrance;
     bool forestGroupFell;
@@ -44,6 +58,13 @@ public sealed partial class ArenaBootstrap
     Vector3 pickupStartPos;
     float pickupHoldTime;
     bool pickupNeedsRelease;
+    int activeFellPropIndex = -1;
+    Vector3 fellStartPos;
+    Vector3 fellTreeWorld;
+    float fellHoldTime, fellDuration, nextAxeSoundAt;
+    bool fellNeedsRelease;
+    int felledTreeCount;
+    int sessionWoodcuttingExperience;
 
     static bool IsForestOuting(Outing o) =>
         o?.Errand != null && string.Equals(o.Errand.Biome, ForestBiomeName, StringComparison.OrdinalIgnoreCase);
@@ -136,8 +157,12 @@ public sealed partial class ArenaBootstrap
     {
         if (forestRoot) Destroy(forestRoot);
         forestRoot = null;
+        forestTreeVisuals = null;
         forestPickupVisuals = Array.Empty<GameObject>();
         forestEnemySpots.Clear();
+        forestNoiseWolves.Clear();
+        forestNoiseWolfTargets.Clear();
+        forestFellStreak.Reset();
         ForestMap = null;
         ForestRun = null;
         ForestOutcome = null;
@@ -149,6 +174,14 @@ public sealed partial class ArenaBootstrap
         activePickupIndex = -1;
         pickupHoldTime = 0f;
         pickupNeedsRelease = false;
+        activeFellPropIndex = -1;
+        fellHoldTime = 0f;
+        fellDuration = 0f;
+        nextAxeSoundAt = 0f;
+        fellNeedsRelease = false;
+        felledTreeCount = 0;
+        sessionWoodcuttingExperience = 0;
+        ForceFellingWolfRollForTest = false;
         ResetForestCryptState();
     }
 
@@ -170,7 +203,7 @@ public sealed partial class ArenaBootstrap
         ForestRun = new ErrandRun(errand, ForestMap, outing.Seed);
         ForestZonePlace = ResolveZonePlaceName(lib, errandMap, errand.Zone);
 
-        forestRoot = ForestVisuals.Build(ForestMap, errand, ForestRun, out forestPickupVisuals);
+        forestRoot = ForestVisuals.Build(ForestMap, errand, ForestRun, out forestPickupVisuals, out forestTreeVisuals);
         SetupForestLighting(errand.Night);
 
         var entrances = ForestMap.SpotsOf(ForestSpotKind.Entrance);
@@ -449,6 +482,8 @@ public sealed partial class ArenaBootstrap
 
         if (!Player || !Player.Alive) { CancelForestPickup(); return; }
 
+        UpdateForestNoiseWolves();
+
         float distToEntrance = FlatDistance(Player.transform.position, forestEntranceWorld);
         if (distToEntrance > ErrandRunTuning.ReturnRadiusMetres)
             forestLeftEntrance = true;
@@ -457,27 +492,37 @@ public sealed partial class ArenaBootstrap
         if (k == null || !Player.InputEnabled || outingState != OutingState.RoomActive)
         {
             CancelForestPickup();
-            if (k == null || !k.eKey.isPressed) pickupNeedsRelease = false;
+            if (k == null || !k.eKey.isPressed) { pickupNeedsRelease = false; fellNeedsRelease = false; }
             return;
         }
 
-        if (!k.eKey.isPressed) pickupNeedsRelease = false;
+        if (!k.eKey.isPressed) { pickupNeedsRelease = false; fellNeedsRelease = false; }
 
         int nearPickup = NearestForestPickup();
         if (nearPickup >= 0 || activePickupIndex >= 0)
         {
+            CancelForestFelling();
             UpdateForestPickupHold(k, nearPickup);
             return;
         }
 
-        if (CanEnterForestCrypt() && !pickupNeedsRelease && k.eKey.wasPressedThisFrame)
+        if (CanEnterForestCrypt())
         {
-            BeginEnterCryptFromForest();
+            CancelForestFelling();
+            if (!pickupNeedsRelease && !fellNeedsRelease && k.eKey.wasPressedThisFrame)
+                BeginEnterCryptFromForest();
             return;
         }
 
-        if (CanReturnAtForestEntrance() && !pickupNeedsRelease && k.eKey.wasPressedThisFrame)
-            FinishForestOuting(groupFell: false);
+        if (CanReturnAtForestEntrance())
+        {
+            CancelForestFelling();
+            if (!pickupNeedsRelease && !fellNeedsRelease && k.eKey.wasPressedThisFrame)
+                FinishForestOuting(groupFell: false);
+            return;
+        }
+
+        UpdateForestFelling(k);
     }
 
     bool CanReturnAtForestEntrance()
@@ -552,6 +597,275 @@ public sealed partial class ArenaBootstrap
         activePickupIndex = -1;
         pickupHoldTime = 0f;
         if (requireRelease) pickupNeedsRelease = true;
+        if (activeFellPropIndex >= 0)
+            CancelForestFelling(requireRelease, requireRelease ? "Tala interrumpida" : null);
+        else if (requireRelease)
+            fellNeedsRelease = true;
+    }
+
+    public void CancelForestFelling(bool requireRelease = false, string reason = null)
+    {
+        bool wasFelling = activeFellPropIndex >= 0;
+        activeFellPropIndex = -1;
+        fellHoldTime = 0f;
+        fellDuration = 0f;
+        nextAxeSoundAt = 0f;
+        if (requireRelease) fellNeedsRelease = true;
+        if (wasFelling && !string.IsNullOrEmpty(reason)) Note(reason);
+    }
+
+    bool InForestCombatAlert =>
+        (Player && !RestRules.CanCraftOrGather(Player.InAlert)) || HighestPlayerPerception == Awareness.Alert;
+
+    int NearestFellableTree()
+    {
+        if (ForestMap == null || Cave == null || !Player) return -1;
+        int best = -1;
+        float range = ForestGameTuning.FellInteractRange;
+        float bestDist = range;
+        var p = Player.transform.position;
+        var props = ForestMap.Props;
+        for (int i = 0; i < props.Count; i++)
+        {
+            var prop = props[i];
+            if (!FellingRules.IsFellable(prop) || !Cave.InBounds(prop.X, prop.Z)) continue;
+            var (wx, wz) = Cave.CellToWorld(prop.X, prop.Z);
+            if (Mathf.Abs(wx - p.x) > range || Mathf.Abs(wz - p.z) > range) continue;
+            float d = FlatDistance(p, new Vector3(wx, 0f, wz));
+            if (d > bestDist) continue;
+            if (!HasReachableAdjacentCell(p, prop.X, prop.Z)) continue;
+            bestDist = d;
+            best = i;
+        }
+        return best;
+    }
+
+    bool HasReachableAdjacentCell(Vector3 fromWorld, int cellX, int cellZ)
+    {
+        for (int d = 0; d < ForestDir8.Length; d++)
+        {
+            int nx = cellX + ForestDir8[d].dx;
+            int nz = cellZ + ForestDir8[d].dz;
+            if (!Cave.Walkable(nx, nz)) continue;
+            var (nwx, nwz) = Cave.CellToWorld(nx, nz);
+            if (HasClearLine(fromWorld, new Vector3(nwx, 0f, nwz))) return true;
+        }
+        return false;
+    }
+
+    // Companions do not fell trees; only the player holds E to chop standing trees.
+    void UpdateForestFelling(Keyboard k)
+    {
+        if (!k.eKey.isPressed)
+        {
+            if (activeFellPropIndex >= 0) CancelForestFelling();
+            return;
+        }
+        if (fellNeedsRelease || pickupNeedsRelease) return;
+
+        if (ActiveOuting != null && !ActiveOuting.HasAxe)
+        {
+            CancelForestFelling();
+            if (k.eKey.wasPressedThisFrame && NearestFellableTree() >= 0)
+            {
+                Note("Necesitas un hacha");
+                Floating(Player.transform.position + Player.Forward * 1.1f + Vector3.up * 0.4f, "Necesitas un hacha", UiTheme.WarningColor);
+            }
+            return;
+        }
+
+        if (Player.Current != ArenaPlayer.Action.Idle || Player.Cast != null)
+        {
+            CancelForestFelling(requireRelease: true);
+            return;
+        }
+
+        if (activeFellPropIndex < 0)
+        {
+            int target = NearestFellableTree();
+            if (target < 0) return;
+            if (InForestCombatAlert)
+            {
+                if (k.eKey.wasPressedThisFrame)
+                {
+                    Note("En alerta: no puedes talar");
+                    Floating(Player.transform.position + Player.Forward * 1.1f + Vector3.up * 0.4f, "En alerta: no puedes talar", UiTheme.WarningColor);
+                }
+                return;
+            }
+            var prop = ForestMap.Props[target];
+            var (wx, wz) = Cave.CellToWorld(prop.X, prop.Z);
+            activeFellPropIndex = target;
+            fellStartPos = Player.transform.position;
+            fellTreeWorld = new Vector3(wx, 0f, wz);
+            fellHoldTime = 0f;
+            fellDuration = FellingRules.FellSeconds(PlayerWoodcuttingLevel);
+            nextAxeSoundAt = Time.time;
+        }
+
+        if (activeFellPropIndex >= ForestMap.Props.Count || !FellingRules.IsFellable(ForestMap.Props[activeFellPropIndex]))
+        {
+            CancelForestFelling();
+            return;
+        }
+
+        if (FlatDistance(Player.transform.position, fellStartPos) > ForestGameTuning.FellCancelMoveDistance
+            || FlatDistance(Player.transform.position, fellTreeWorld) > ForestGameTuning.FellInteractRange)
+        {
+            CancelForestFelling(requireRelease: true, reason: "Tala cancelada");
+            return;
+        }
+
+        // Felling strikes are loud enough for nearby hostiles to hear, like mining.
+        Player.MarkActionNoise();
+        if (Time.time >= nextAxeSoundAt)
+        {
+            if (Fx)
+            {
+                Vector3 dir = Player.transform.position - fellTreeWorld;
+                dir.y = 0f;
+                dir = dir.sqrMagnitude > 1e-4f ? dir.normalized : Vector3.up;
+                Fx.Impact(fellTreeWorld + Vector3.up * 0.9f, dir, heavy: false, slime: false, Element.None);
+            }
+            nextAxeSoundAt = Time.time + ForestGameTuning.AxeSwingIntervalSeconds;
+        }
+
+        fellHoldTime += Time.deltaTime;
+        if (fellHoldTime >= fellDuration)
+            CompleteForestFelling(activeFellPropIndex);
+    }
+
+    bool CompleteForestFelling(int propIndex)
+    {
+        if (!InForestOuting || ForestMap == null || ForestRun == null || Cave == null) return false;
+        if (propIndex < 0 || propIndex >= ForestMap.Props.Count) return false;
+        var prop = ForestMap.Props[propIndex];
+        if (!FellingRules.IsFellable(prop)) return false;
+
+        var (wx, wz) = Cave.CellToWorld(prop.X, prop.Z);
+        var treeWorld = new Vector3(wx, 0f, wz);
+
+        // shortcut: felled tree cell stays non-walkable in ForestMap.Nav (stump blocks movement like the trunk did).
+        if (forestTreeVisuals != null)
+        {
+            if (!forestTreeVisuals.FellTree(propIndex)) return false;
+        }
+        else
+        {
+            prop.Kind = ForestPropKind.TreeStump;
+        }
+        felledTreeCount++;
+
+        if (Fx)
+        {
+            Vector3 dir = Player ? Player.transform.position - treeWorld : Vector3.up;
+            dir.y = 0f;
+            dir = dir.sqrMagnitude > 1e-4f ? dir.normalized : Vector3.up;
+            Fx.Impact(treeWorld + Vector3.up * 0.8f, dir, heavy: true, slime: false, Element.None);
+            Fx.Dust(treeWorld, 10);
+        }
+
+        ForestRun.AddGathered(FellingTuning.WoodItemId, FellingTuning.WoodUnitsPerTree);
+        string desc = FormatItemCount(FellingTuning.WoodItemId, FellingTuning.WoodUnitsPerTree);
+        Floating(treeWorld + Vector3.up * 0.8f, $"+{desc}", ForestGameTuning.FellBarColor);
+        Note($"Talado: {desc}");
+
+        bool isTest = ActiveOuting == null || ActiveOuting.IsTest;
+        if (!isTest)
+        {
+            int levelBefore = PlayerWoodcuttingLevel;
+            int woodXp = FellingTuning.WoodcutterXpPerTree;
+            if (woodXp > 0)
+            {
+                sessionWoodcuttingExperience += woodXp;
+                PendingBossWoodcuttingExperience += woodXp;
+            }
+            int levelAfter = PlayerWoodcuttingLevel;
+            if (levelAfter > levelBefore)
+            {
+                string levelUpLine = $"{DisplayText.Of(GatherJob.Woodcutter)} nivel {levelAfter}";
+                Note(levelUpLine);
+                Floating(treeWorld + Vector3.up * 1.15f, levelUpLine, UiTheme.AccentColor);
+                Banner(levelUpLine, 2.5f);
+            }
+        }
+
+        TrySpawnFellingNoiseWolves(prop.X, prop.Z, treeWorld);
+        CancelForestFelling(requireRelease: true);
+        return true;
+    }
+
+    int CountAliveNoiseWolves()
+    {
+        forestNoiseWolves.RemoveWhere(e => !e || !e.Alive);
+        return forestNoiseWolves.Count;
+    }
+
+    void TrySpawnFellingNoiseWolves(int treeX, int treeZ, Vector3 treeWorld)
+    {
+        int earlier = forestFellStreak.RecordFell(Time.timeAsDouble);
+        int aliveWolves = CountAliveNoiseWolves();
+        int seed = unchecked((ActiveOuting?.Seed ?? 1) * 7919 ^ (treeX * 193) ^ (treeZ * 389) ^ (felledTreeCount * 101));
+        var wolfRng = new System.Random(seed);
+
+        int toSpawn = FellingRules.RollWolfSpawnCount(earlier, aliveWolves, wolfRng, forceTrigger: ForceFellingWolfRollForTest);
+        if (toSpawn <= 0 || !Player) return;
+
+        var playerCell = Cave.WorldToCell(Player.transform.position.x, Player.transform.position.z);
+        var fireCells = new HashSet<(int X, int Z)>();
+        for (int i = 0; i < ForestMap.Props.Count; i++)
+            if (SiteCatalog.IsFireProp(ForestMap.Props[i].Kind))
+                fireCells.Add((ForestMap.Props[i].X, ForestMap.Props[i].Z));
+
+        var cells = FellingRules.PickWolfSpawnCells(Cave, (treeX, treeZ), playerCell, toSpawn, wolfRng, fireCells);
+        if (cells.Count == 0) return;
+
+        var searchCell = Cave.NearestWalkable(treeX, treeZ, 2);
+        Vector3 searchPos = searchCell.HasValue
+            ? new Vector3(Cave.CellToWorld(searchCell.Value.X, searchCell.Value.Z).X, 0f, Cave.CellToWorld(searchCell.Value.X, searchCell.Value.Z).Z)
+            : treeWorld;
+
+        int spawned = 0;
+        for (int i = 0; i < cells.Count; i++)
+        {
+            var (cx, cz) = cells[i];
+            var (wx, wz) = Cave.CellToWorld(cx, cz);
+            var spawnPos = new Vector3(wx, 0f, wz);
+            var toTree = searchPos - spawnPos;
+            float yaw = toTree.sqrMagnitude > 1e-4f ? Mathf.Atan2(toTree.x, toTree.z) * Mathf.Rad2Deg : 0f;
+            var spec = FellingRules.CreateWolfSpec(wolfRng);
+            var wolf = Spawn(spec, spawnPos, yaw: yaw);
+            wolf.SetDormant(Cave.ChamberAt(cx, cz));
+            wolf.ReceiveAlarm(searchPos, immediateAlert: false, fromPlayer: false);
+            forestNoiseWolves.Add(wolf);
+            forestNoiseWolfTargets[wolf] = searchPos;
+            spawned++;
+        }
+
+        if (spawned > 0)
+            Note(spawned == 1 ? "El ruido atrajo a un lobo" : $"El ruido atrajo a {spawned} lobos");
+    }
+
+    void UpdateForestNoiseWolves()
+    {
+        if (forestNoiseWolfTargets.Count == 0) return;
+        List<ArenaEnemy> done = null;
+        foreach (var pair in forestNoiseWolfTargets)
+        {
+            var wolf = pair.Key;
+            var target = pair.Value;
+            if (!wolf || !wolf.Alive || !wolf.Dormant || FlatDistance(wolf.transform.position, target) <= ForestGameTuning.WolfSearchArriveRadius)
+            {
+                done ??= new List<ArenaEnemy>();
+                done.Add(wolf);
+                continue;
+            }
+            if (wolf.AlertLevel < SenseTuning.AlarmSuspicion)
+                wolf.ReceiveAlarm(target, immediateAlert: false, fromPlayer: false);
+        }
+        if (done != null)
+            for (int i = 0; i < done.Count; i++)
+                forestNoiseWolfTargets.Remove(done[i]);
     }
 
     bool CompleteForestPickup(int index)
@@ -577,6 +891,8 @@ public sealed partial class ArenaBootstrap
     void OnForestEnemyKilled(ArenaEnemy e)
     {
         if (!InForestOuting || ForestRun == null || e == null) return;
+        forestNoiseWolves.Remove(e);
+        forestNoiseWolfTargets.Remove(e);
         if (forestEnemySpots.Remove(e, out var spot))
             ForestRun.EnemyDown(spot);
     }
@@ -619,7 +935,7 @@ public sealed partial class ArenaBootstrap
             : $"{goalsLine} · Entrada a {dist:0} m";
         topRightBottom = DrawTopRightLine(progressText, w, s, topRightBottom + Mathf.Round(4f * s));
 
-        if (outingState != OutingState.RoomActive || ForestOutcome != null || IsTakingPickup) return;
+        if (outingState != OutingState.RoomActive || ForestOutcome != null || IsTakingPickup || IsFelling) return;
 
         int nearPickup = NearestForestPickup();
         if (nearPickup >= 0)
@@ -637,6 +953,15 @@ public sealed partial class ArenaBootstrap
             var preview = ForestRun.Evaluate(groupFell: false, expired: false);
             DrawInteractPrompt(w, h, s, $"E: volver al gremio (así: {ResultWordLower(preview.Result)})");
         }
+        else if (NearestFellableTree() >= 0)
+        {
+            string prompt = ActiveOuting != null && !ActiveOuting.HasAxe
+                ? "Necesitas un hacha"
+                : InForestCombatAlert
+                    ? "En alerta: no puedes talar"
+                    : "Mantén E para talar";
+            DrawInteractPrompt(w, h, s, prompt);
+        }
     }
 
     void DrawPickupBar(float w, float h, float s)
@@ -644,8 +969,10 @@ public sealed partial class ArenaBootstrap
         if (!InForestOuting || !IsTakingPickup || activePickupIndex >= ForestRun.Pickups.Count)
         {
             shownBars.Remove(PickupBarId);
+            DrawFellBar(w, h, s);
             return;
         }
+        shownBars.Remove(FellBarId);
         var pk = ForestRun.Pickups[activePickupIndex];
         float fraction = PickupProgress;
         float remaining = PickupRemainingSeconds;
@@ -670,6 +997,39 @@ public sealed partial class ArenaBootstrap
         shownBars[PickupBarId] = fraction;
         var barRect = new Rect(w * 0.5f - barW * 0.5f, barY, barW, barH);
         DrawFancyBar(barRect, PickupBarId, fraction, ForestGameTuning.PickupBarColor, $"{remaining:0.0} s", ticks: false, isHealth: false);
+    }
+
+    void DrawFellBar(float w, float h, float s)
+    {
+        if (!InForestOuting || !IsFelling || ForestMap == null || activeFellPropIndex >= ForestMap.Props.Count)
+        {
+            shownBars.Remove(FellBarId);
+            return;
+        }
+        var prop = ForestMap.Props[activeFellPropIndex];
+        float fraction = FellProgress;
+        float remaining = FellRemainingSeconds;
+
+        float labelW = Mathf.Round(CastLabelWidth * s);
+        float labelH = Mathf.Round(CastLabelHeight * s);
+        float barW = Mathf.Round(CastBarWidth * s);
+        float barH = Mathf.Round(CastBarHeight * s);
+        float labelY = h * 0.5f + Mathf.Round(CastBarOffsetY * s);
+        float barY = labelY + labelH + Mathf.Round(CastLabelGap * s);
+
+        string treeWord = prop.Kind == ForestPropKind.Pine ? "pino" : "árbol";
+        string title = $"Talando… {treeWord}";
+        var labelRect = new Rect(w * 0.5f - labelW * 0.5f, labelY, labelW, labelH);
+        Color prev = GUI.color;
+        GUI.color = new Color(0f, 0f, 0f, 0.85f);
+        GUI.Label(new Rect(labelRect.x + 1f, labelRect.y + 1f, labelRect.width, labelRect.height), title, centred);
+        GUI.color = UiTheme.TextColor;
+        GUI.Label(labelRect, title, centred);
+        GUI.color = prev;
+
+        shownBars[FellBarId] = fraction;
+        var barRect = new Rect(w * 0.5f - barW * 0.5f, barY, barW, barH);
+        DrawFancyBar(barRect, FellBarId, fraction, ForestGameTuning.FellBarColor, $"{remaining:0.0} s", ticks: false, isHealth: false);
     }
 
     void DrawForestResultPanel(float w, float h, float s)
@@ -831,6 +1191,18 @@ public sealed partial class ArenaBootstrap
     // ---------- Test helpers ----------
 
     public bool TakeForestPickupForTest(int pickupIndex) => CompleteForestPickup(pickupIndex);
+
+    public bool FellForestTreeForTest(int propIndex) => CompleteForestFelling(propIndex);
+
+    public bool IsTreeFelledForTest(int propIndex) => forestTreeVisuals != null && forestTreeVisuals.IsFelled(propIndex);
+
+    public GameObject TreeChunkObjectForTest(int propIndex) => forestTreeVisuals?.ChunkObjectForProp(propIndex);
+
+    public List<ArenaEnemy> GetAliveForestNoiseWolvesForTest()
+    {
+        CountAliveNoiseWolves();
+        return new List<ArenaEnemy>(forestNoiseWolves);
+    }
 
     public void TakeAllForestPickupsForTest()
     {
