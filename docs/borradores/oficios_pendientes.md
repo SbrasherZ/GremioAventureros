@@ -45,8 +45,8 @@ Cada secundario tiene su propio nivel (`Core/Gathering.cs`, guardado 56).
 1. **Hecha**: un nivel por secundario y migración de partidas.
 2. **Hecha**: Mostrador de Tienda con pestañas (libros, recursos, cantimploras) y profesión Cocinero desbloqueable.
 3. **Hecha**: vender lo del almacén y tasación obligatoria; sin vitrina construible.
-4. Pozo de la plaza, cantimploras y fogatas.
-5. Cocinero: pan, venta mano a mano, tienda de comida; recién ahí sacar el pan infinito.
+4. **Hecha**: pozo de la plaza, cantimploras y fogatas.
+5. **Hecha**: Cocinero (pan, venta mano a mano, tienda de comida) y sin pan infinito.
 
 Cada tanda trae su parte de la IA de los NPC.
 
@@ -78,3 +78,6 @@ Ideas de la sesión para más servicios, **sin aprobar**: posadero (descanso y f
 
 ## Ojo
 Taberna, recepcionista jugador, guardias contra jugadores y cupos necesitan el modo en línea. En un jugador se pueden hacer antes: libros, niveles por oficio, recolección, fabricar y la versión NPC de los servicios.
+
+## Pedido nuevo sin construir (2026-11-27): compras y ventas en la fila
+El Jefe recibe en la fila, además de misiones y encargos, pedidos de compra y de venta, con Aceptar o Rechazar. Enfoque propuesto, esperando su sí: «Tobias quiere comprar 3 fardos de trigo por 18 c» y «Kaede quiere venderte 5 de madera por 20 c»; con recepcionista contratada los atiende ella.

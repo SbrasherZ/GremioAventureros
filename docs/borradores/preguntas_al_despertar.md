@@ -29,3 +29,11 @@ Construido (commit 9614204): Resistencia, Vigor, maná nuevo, costos ×2,5, flec
 
 ## civil (2026-11-27)
 1. **¿Bajo los 2K que faltan del punto?** «Jersey Melange» y «Cotton Jersey» (Poly Haven, CC0): color y rugosidad 2k. Hoy salen del relieve 2K. Recomendación: solo si de cerca no te convence. Hoja: `docs/galeria/personajes/ropa_interior_antes_despues.png`.
+
+## oficios, tandas 4 y 5 (2026-11-27)
+0. **Sin recepcionista no hay pan (importante).** Una partida nueva no tiene recepcionista: con vos lejos del Mostrador la tienda está cerrada, el cocinero NPC no compra trigo y, si tiene plata, tampoco va a buscarlo; los NPC comen sus 2 panes y después pasan hambre. Probé mandarlo a las granjas con la tienda cerrada: funciona, pero llena la fila de pedidos y rompía 3 pruebas, así que lo deshice. Recomendación: tu pedido de compras en la fila (punto 5) lo resuelve; si querés algo antes, que el cocinero vaya a las granjas solo cuando no haya nadie en la fila.
+1. **Cocinero que ya tenía tienda de otra cosa.** Conserva su rubro y nunca pone pan en venta (solo mano a mano). ¿La tienda debería pasar a «Comida»? Recomendación: sí cuando aprende Cocinero.
+2. **Cocinar antes que las misiones.** El cocinero NPC con menos de 6 panes y trigo va a la fogata antes que al tablón; con tienda puede repetir hasta llenarla (15). ¿Está bien? Recomendación: dejarlo y mirarlo jugando; si sale poco de misión, que cocine una vez por día.
+3. **La caja ya no cobra el pan.** Esa entrada desaparece (el gremio gana solo el margen del trigo y de las cantimploras). ¿Querés un impuesto chico a las ventas? Recomendación: no por ahora.
+4. **Cantimplora vacía con la mochila llena.** Va al depósito personal, que hoy no tiene pantalla. Recomendación: sumar esa pantalla cuando se haga el inventario chico.
+5. **Compras y ventas en la fila (tu pedido).** ¿Así: «Tobias quiere comprar 3 fardos de trigo por 18 c» · Aceptar / Rechazar, y «Kaede quiere venderte 5 de madera por 20 c» · Aceptar / Rechazar? ¿Con recepcionista contratada los atiende sola? Recomendación: sí a las dos, con el precio de la lista (sin regateo).
