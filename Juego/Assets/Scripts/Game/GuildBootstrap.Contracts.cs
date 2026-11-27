@@ -20,7 +20,10 @@ public partial class GuildBootstrap
 
     bool showContractsMenu;
     Vector2 contractsMenuScroll;
-    GUIStyle contractsHeaderStyle, contractsRowStyle, contractsHintStyle;
+    Mission selectedBoardMission;
+    Mission hoveredBoardMission;
+    Mission pendingHoverBoardMission;
+    GUIStyle contractsHeaderStyle, contractsRowStyle, contractsHintStyle, contractsPosterTitleStyle;
     int contractsStylesVersion = -1;
 
     public bool ContractsMenuShown => showContractsMenu;
@@ -108,6 +111,7 @@ public partial class GuildBootstrap
         if (showContractsMenu) return;
         showContractsMenu = true;
         contractsMenuScroll = Vector2.zero;
+        selectedBoardMission = hoveredBoardMission = pendingHoverBoardMission = null;
         showReports = showWall = showTown = showLog = false;
         inspectedNpc = null;
         confirmingNewGame = false;
@@ -119,6 +123,7 @@ public partial class GuildBootstrap
     {
         if (!showContractsMenu) return;
         showContractsMenu = false;
+        selectedBoardMission = hoveredBoardMission = pendingHoverBoardMission = null;
         Cursor.lockState = chatOpen ? CursorLockMode.None : CursorLockMode.Locked;
     }
 
@@ -140,6 +145,10 @@ public partial class GuildBootstrap
         };
         contractsHintStyle.normal.textColor = contractsHintStyle.hover.textColor =
             contractsHintStyle.active.textColor = contractsHintStyle.focused.textColor = mutedInk;
+        contractsPosterTitleStyle = new GUIStyle(UiTheme.NoteText)
+        {
+            fontStyle = FontStyle.Bold,
+        };
     }
 
     void DrawContractsMenu()
@@ -158,6 +167,14 @@ public partial class GuildBootstrap
         int expiringToday = 0;
         foreach (var r in rows)
             if (r.DaysLeft <= 1) expiringToday++;
+
+        if (selectedBoardMission != null && !guild.Board.Contains(selectedBoardMission))
+            selectedBoardMission = null;
+        if (hoveredBoardMission != null && !guild.Board.Contains(hoveredBoardMission))
+            hoveredBoardMission = null;
+        Mission previewMission = hoveredBoardMission ?? selectedBoardMission;
+        if (Event.current.type == EventType.Repaint)
+            pendingHoverBoardMission = null;
 
         GUILayout.BeginArea(area, UiTheme.NoteBox);
         GUILayout.Label("Tablón de contratos", UiTheme.NoteTitle);
@@ -186,9 +203,21 @@ public partial class GuildBootstrap
             GUILayout.EndScrollView();
         }
 
+        if (previewMission?.Errand is Errand previewErrand)
+        {
+            GUILayout.Space(Mathf.Round(6f * s));
+            GUILayout.BeginVertical(UiTheme.NoteBox);
+            GUILayout.Label(previewErrand.Title ?? "", contractsPosterTitleStyle);
+            if (!string.IsNullOrWhiteSpace(previewErrand.Body))
+                GUILayout.Label(previewErrand.Body, contractsRowStyle);
+            if (!string.IsNullOrWhiteSpace(previewErrand.SignerName))
+                GUILayout.Label($"— {previewErrand.SignerName}", contractsHintStyle);
+            GUILayout.EndVertical();
+        }
+
         GUILayout.Space(Mathf.Round(4f * s));
         int tearCost = Mathf.Abs(Guild.TornContractReputation);
-        GUILayout.Label(AdventurerMode ? "Tomar un papel de mazmorra: después armá tu grupo y hacé la fila del mostrador"
+        GUILayout.Label(AdventurerMode ? "Tomar una mazmorra o encargo de bosque: después armá tu grupo y hacé la fila del mostrador"
             : $"Romper un papel cuesta {tearCost} de reputación", contractsHintStyle);
         GUILayout.Space(Mathf.Round(6f * s));
         GUILayout.BeginHorizontal();
@@ -198,6 +227,9 @@ public partial class GuildBootstrap
             CloseContractsMenu();
         GUILayout.EndHorizontal();
         GUILayout.EndArea();
+
+        if (Event.current.type == EventType.Repaint)
+            hoveredBoardMission = pendingHoverBoardMission;
 
         if (toTear != null) TearContractFromBoard(toTear);
         if (contractTaken != null)
@@ -248,6 +280,15 @@ public partial class GuildBootstrap
         }
         GUI.enabled = prevEnabled;
         GUILayout.EndHorizontal();
+
+        if (mission != null && mission.Errand != null)
+        {
+            Rect rowRect = GUILayoutUtility.GetLastRect();
+            if (Event.current.type == EventType.Repaint && rowRect.Contains(Event.current.mousePosition))
+                pendingHoverBoardMission = mission;
+            else if (Event.current.type == EventType.MouseDown && Event.current.button == 0 && rowRect.Contains(Event.current.mousePosition))
+                selectedBoardMission = mission;
+        }
         return tear;
     }
 

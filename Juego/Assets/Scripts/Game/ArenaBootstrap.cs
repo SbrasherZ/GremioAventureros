@@ -91,6 +91,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     public bool OutingWon => outingState == OutingState.Won;
     public bool OutingLost => outingState == OutingState.Lost;
     public bool OutingEnded => outingState is OutingState.Won or OutingState.Lost or OutingState.Abandoned;
+    bool IsGuildOuting => ActiveOuting != null && !ActiveOuting.IsTest && !InStandaloneCrypt;
     public IReadOnlyList<Adventurer> OutingFallen => outingFallen;
     public Awareness HighestPlayerPerception
     {
@@ -245,7 +246,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             {
                 EnterOutingRoom(OutingRoomIndex + 1);
             }
-            else if (!InForestOuting && !InCrypt && (outingState == OutingState.Won || outingState == OutingState.Lost) && Time.unscaledTime >= nextOutingStepAt)
+            else if ((!InForestOuting || (ActiveOuting != null && !ActiveOuting.IsTest)) && !InCrypt && (outingState == OutingState.Won || outingState == OutingState.Lost) && Time.unscaledTime >= nextOutingStepAt)
             {
                 FinishOutingAndReturn();
                 return;
@@ -290,7 +291,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             if (alt) SelectLoadout(i, i == LoadoutIndex ? Variant + 1 : 0);
             else if (i < Player.Skills.Slots.Length && SkillsAvailable && Player.InputEnabled && !Dragged) Player.UseSkill(i);
         }
-        if ((!inOuting || InForestOuting) && k.jKey.wasPressedThisFrame)
+        if ((!inOuting || (InForestOuting && ActiveOuting.IsTest)) && k.jKey.wasPressedThisFrame)
         {
             StartForestTestOuting(rng.Next(1, int.MaxValue));
             return;
@@ -306,6 +307,12 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         if (k.hKey.wasPressedThisFrame) ControlsHelpOpen = !ControlsHelpOpen;
         if (Cave != null && k.tKey.wasPressedThisFrame) TogglePlayerTorch();
         if (k.escapeKey.wasPressedThisFrame && !BuildPanelOpen) Cursor.lockState = Cursor.lockState == CursorLockMode.Locked ? CursorLockMode.None : CursorLockMode.Locked;
+        if (InForestOuting && ActiveOuting != null && !ActiveOuting.IsTest && ForestOutcome != null
+            && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame))
+        {
+            FinishOutingAndReturn();
+            return;
+        }
         if (k.kKey.wasPressedThisFrame)
         {
             if (inOuting) AbandonOuting();
@@ -876,9 +883,11 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         }
     }
 
+    public void AbandonOutingForTest() => AbandonOuting();
+
     void AbandonOuting()
     {
-        if (InForestOuting || InCrypt || ActiveOuting?.Errand != null)
+        if (ActiveOuting == null || ActiveOuting.IsTest || InStandaloneCrypt)
         {
             cryptFadePhase = CryptFadePhase.None;
             cryptTransitionKind = CryptTransitionKind.None;
@@ -893,6 +902,9 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             return;
         }
         if (outingState == OutingState.Abandoned) return;
+        cryptFadePhase = CryptFadePhase.None;
+        cryptTransitionKind = CryptTransitionKind.None;
+        CancelForestPickup();
         outingState = OutingState.Abandoned;
         Banner("Salida abandonada: el contrato vuelve al tablón", 2);
         Note("Salida abandonada: el contrato vuelve al tablón");
@@ -901,9 +913,33 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
 
     void FinishOutingAndReturn()
     {
-        if (InForestOuting || InCrypt || ActiveOuting?.Errand != null)
+        nextOutingStepAt = float.PositiveInfinity;
+        if (ActiveOuting == null || ActiveOuting.IsTest || InStandaloneCrypt)
         {
             Outing.PendingReturn = null;
+            if (!StayInArenaOnReturnForTest) ToGuild();
+            return;
+        }
+        bool abandoned = outingState == OutingState.Abandoned;
+        double elapsed = Math.Max(0, Time.unscaledTime - outingStartUnscaled);
+        if (ActiveOuting.Errand != null)
+        {
+            var outcome = abandoned ? null : ForestOutcome;
+            var gathered = abandoned ? null : ForestRun?.GatheredUnits();
+            var done = abandoned ? null : ForestRun?.Done;
+            bool won = !abandoned && outcome != null && outcome.Result != ErrandResult.Failed;
+            Outing.PendingReturn = new OutingReturn(
+                ActiveOuting,
+                won,
+                abandoned,
+                outingFallen.ToArray(),
+                elapsed,
+                new OutingHaul(),
+                outingCompanionExperience,
+                outcome,
+                gathered,
+                done,
+                forestGroupFell);
             if (!StayInArenaOnReturnForTest) ToGuild();
             return;
         }
@@ -911,9 +947,9 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         Outing.PendingReturn = new OutingReturn(
             ActiveOuting,
             outingState == OutingState.Won,
-            outingState == OutingState.Abandoned,
+            abandoned,
             outingFallen.ToArray(),
-            Math.Max(0, Time.unscaledTime - outingStartUnscaled),
+            elapsed,
             haul,
             outingCompanionExperience);
         if (!StayInArenaOnReturnForTest) ToGuild();
@@ -962,15 +998,15 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         int xp = e.Spec.XpFor(ActiveKingdom);
         WaveXp += xp;
         TotalXp += xp;
-        // Only a dungeon outing counts: the practice arena (K), test crypts and test forest errands do not settle in the guild.
-        if (BossStats != null && ActiveOuting != null && !InForestOuting && !InCrypt) PendingBossExperience += xp; // shortcut: no x0.5 / x1.3 for a mission a rank below / above (enemigos.md 6.2)
-        if (ActiveOuting?.Party != null && !InForestOuting && !InCrypt)
+        // Guild outings (dungeons and board errands) award kill XP; the practice arena, test crypts and test forest errands do not.
+        if (BossStats != null && IsGuildOuting) PendingBossExperience += xp; // shortcut: no x0.5 / x1.3 for a mission a rank below / above (enemigos.md 6.2)
+        if (IsGuildOuting && ActiveOuting.Party != null)
             for (int i = 0; i < ActiveOuting.Party.Length && i < outingCompanionExperience.Length; i++)
                 if (ActiveOuting.Party[i] != null && !outingFallen.Contains(ActiveOuting.Party[i]))
                     outingCompanionExperience[i] += xp;
         Floating(e, $"+{xp} exp", new Color(0.6f, 1f, 0.6f));
         Note($"{e.Name} derrotado: +{xp} de experiencia");
-        if (ActiveOuting != null && !InForestOuting && !InCrypt && OutingPlan != null)
+        if (IsGuildOuting && !InForestOuting && !InCrypt && OutingPlan != null)
         {
             var dropRng = new System.Random(unchecked(ActiveOuting.Seed * 7919 + Kills));
             if (DungeonLoot.Drop(e.Spec, OutingPlan, narrative, dropRng) is { } drop)

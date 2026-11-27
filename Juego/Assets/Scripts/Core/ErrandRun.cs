@@ -12,9 +12,64 @@ namespace AdventurersGuild.Core
         public const float PickupHoldSeconds = 2.5f, ReturnRadiusMetres = 4f;
     }
 
-    // Party scaling for an errand before building enemies and tracking progress.
+    // Party scaling and cloning for an errand before building enemies and tracking progress.
     public static class ErrandRunRules
     {
+        // Deep-copies an Errand (including Zone, Enemies and Goals) so ScaleToParty never mutates the saved board mission.
+        public static Errand Copy(Errand source)
+        {
+            if (source == null) return null;
+
+            ErrandZone zoneCopy = source.Zone == null ? null : new ErrandZone
+            {
+                Id = source.Zone.Id,
+                Seed = source.Zone.Seed,
+                Uses = source.Zone.Uses,
+                Root = source.Zone.Root,
+                MapId = source.Zone.MapId,
+                Distance = source.Zone.Distance,
+            };
+
+            var enemiesCopy = new List<ErrandEnemyGroup>(source.Enemies?.Count ?? 0);
+            if (source.Enemies != null)
+                for (int i = 0; i < source.Enemies.Count; i++)
+                {
+                    var g = source.Enemies[i];
+                    if (g != null)
+                        enemiesCopy.Add(new ErrandEnemyGroup { Species = g.Species, Spot = g.Spot, Count = g.Count });
+                }
+
+            var goalsCopy = new List<ErrandGoal>(source.Goals?.Count ?? 0);
+            if (source.Goals != null)
+                for (int i = 0; i < source.Goals.Count; i++)
+                {
+                    var g = source.Goals[i];
+                    if (g != null)
+                        goalsCopy.Add(new ErrandGoal { Kind = g.Kind, Spot = g.Spot, ItemId = g.ItemId, Count = g.Count });
+                }
+
+            return new Errand
+            {
+                TemplateId = source.TemplateId,
+                MapId = source.MapId,
+                Biome = source.Biome,
+                SignerId = source.SignerId,
+                SignerName = source.SignerName,
+                Title = source.Title,
+                Body = source.Body,
+                Seed = source.Seed,
+                Reward = source.Reward,
+                Hours = source.Hours,
+                Type = source.Type,
+                Rank = source.Rank,
+                Night = source.Night,
+                Distance = source.Distance,
+                Zone = zoneCopy,
+                Enemies = enemiesCopy,
+                Goals = goalsCopy,
+            };
+        }
+
         public static void ScaleToParty(Errand errand, int partySize)
         {
             if (errand == null) throw new ArgumentNullException(nameof(errand));
@@ -159,6 +214,19 @@ namespace AdventurersGuild.Core
         }
 
         public ErrandOutcome Evaluate(bool groupFell, bool expired) => ErrandRules.Evaluate(Errand, done, groupFell, expired);
+
+        // Sums units gathered per item id across all taken pickups.
+        public Dictionary<string, int> GatheredUnits()
+        {
+            var totals = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (int i = 0; i < pickups.Count; i++)
+            {
+                var pk = pickups[i];
+                if (pk == null || !pk.Taken || string.IsNullOrEmpty(pk.ItemId) || pk.Units <= 0) continue;
+                totals[pk.ItemId] = (totals.TryGetValue(pk.ItemId, out int had) ? had : 0) + pk.Units;
+            }
+            return totals;
+        }
 
         void AddProgress(int goalIndex, int amount)
         {

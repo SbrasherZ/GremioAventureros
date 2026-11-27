@@ -119,6 +119,7 @@ namespace AdventurersGuild.Core
         public int Seed;
         public DungeonPlan Plan;
         public Errand Errand;
+        public bool IsTest;
         public float Rain;
         public bool Storm;
         public KingdomId Kingdom = KingdomId.None;
@@ -145,8 +146,23 @@ namespace AdventurersGuild.Core
         public readonly double ElapsedSeconds;
         public readonly OutingHaul Haul;
         public readonly int[] CompanionExperience;
+        public readonly ErrandOutcome ErrandOutcome;
+        public readonly Dictionary<string, int> ErrandGathered;
+        public readonly int[] ErrandDone;
+        public readonly bool GroupFell;
 
-        public OutingReturn(Outing outing, bool won, bool abandoned, Adventurer[] fallen, double elapsedSeconds, OutingHaul haul = null, int[] companionExperience = null)
+        public OutingReturn(
+            Outing outing,
+            bool won,
+            bool abandoned,
+            Adventurer[] fallen,
+            double elapsedSeconds,
+            OutingHaul haul = null,
+            int[] companionExperience = null,
+            ErrandOutcome errandOutcome = null,
+            IReadOnlyDictionary<string, int> errandGathered = null,
+            int[] errandDone = null,
+            bool groupFell = false)
         {
             Outing = outing;
             Won = won;
@@ -158,6 +174,12 @@ namespace AdventurersGuild.Core
             CompanionExperience = new int[slots];
             if (companionExperience != null)
                 Array.Copy(companionExperience, CompanionExperience, Math.Min(slots, companionExperience.Length));
+            ErrandOutcome = errandOutcome;
+            ErrandGathered = errandGathered != null
+                ? new Dictionary<string, int>(errandGathered, StringComparer.Ordinal)
+                : new Dictionary<string, int>(StringComparer.Ordinal);
+            ErrandDone = errandDone != null ? (int[])errandDone.Clone() : Array.Empty<int>();
+            GroupFell = groupFell;
         }
     }
 

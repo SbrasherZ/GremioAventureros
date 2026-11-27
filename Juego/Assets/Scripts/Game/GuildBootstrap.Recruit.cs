@@ -277,7 +277,11 @@ public partial class GuildBootstrap
         bool reachedTarget = party.Count >= partyTarget;
         bool timedOutEarly = !partyRequiresFull && Time.time - partySince > FormingTime && party.Count >= partyMission.MinParty;
         float maxSeconds = recruiter.PlayerAvatar ? PlayerRecruitMaxSeconds : RecruitMaxSeconds;
-        if (reachedTarget || timedOutEarly || Time.time - partySince > maxSeconds)
+        // An errand has no full-party rule: walking into the square means the player leaves with whoever came.
+        bool playerReady = recruiter.PlayerAvatar && ErrandBoardTuning.IsPlayableErrand(partyMission)
+            && Vector2.Distance(new Vector2(PlayerPosition.x, PlayerPosition.z), new Vector2(partySquareCenter.x, partySquareCenter.z))
+                <= AdventurerNpc.AvatarSquareArriveMetres;
+        if (reachedTarget || timedOutEarly || playerReady || Time.time - partySince > maxSeconds)
         {
             FinishRecruitingToSquare(recruiter);
             return;
@@ -467,7 +471,7 @@ public partial class GuildBootstrap
     {
         chasingRecruit = null;
         recruitChaseDeadline = 0f;
-        if (party.Count < partyMission.MinParty || (recruiter.PlayerAvatar && party.Count < PlayerPartySize))
+        if (party.Count < partyMission.MinParty || (recruiter.PlayerAvatar && party.Count < PlayerPartySize && !ErrandBoardTuning.IsPlayableErrand(partyMission)))
         {
             DisbandFormingParty(partyMission.IsAscension
                 ? "no llegó nadie más para el ascenso"

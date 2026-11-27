@@ -94,7 +94,7 @@ public partial class GuildBootstrap
         var fig = windowIndex >= 0 && windowIndex < receptionists.Length ? receptionists[windowIndex] : null;
         if (fig) fig.Gesture();
         bool withPlayer = req.Party.Exists(n => n && n.PlayerAvatar);
-        int required = withPlayer ? PlayerPartySize : 1;
+        int required = withPlayer && !ErrandBoardTuning.IsPlayableErrand(req.Mission) ? PlayerPartySize : 1;
         var verdict = guild.ReviewWithoutBoss(req.Party.ConvertAll(n => n.Data), req.Mission, req.Estimate, required);
         if (verdict.Approve)
         {
@@ -118,7 +118,9 @@ public partial class GuildBootstrap
         var me = playerAvatar;
         if (!me) return "No encuentro tu ficha de aventurero";
         if (m == null) return "Ese contrato ya no está";
-        if (!m.IsDungeon || m.IsAscension) return "Por ahora los aventureros solo toman mazmorras";
+        bool playableErrand = ErrandBoardTuning.IsPlayableErrand(m);
+        if ((!m.IsDungeon || m.IsAscension) && !playableErrand)
+            return "Solo podés tomar mazmorras o encargos de bosque de rango F";
         if (party.Count > 0) return party[0] == me ? "Ya estás armando un grupo" : "Se está armando otro grupo: esperá a que cierre";
         if (counterRequests.Exists(r => r.Party.Contains(me))) return "Tu pedido ya está en el mostrador";
         if (PreparedOuting != null || Outing.Current != null) return "Ya tenés una salida preparada";
@@ -135,10 +137,13 @@ public partial class GuildBootstrap
         var me = playerAvatar;
         var (bread, water, spent) = guild.BuyProvisions(me.Data);
         if (bread > 0 || water > 0) Log($"{me.Data.Name} {ProvisionsText(bread, water, spent)}", LogTab.Needs, me.Data);
+        bool playableErrand = ErrandBoardTuning.IsPlayableErrand(m);
         ReserveMission(m);
         JoinParty(me, m, PlayerPartySize);
         partyRequiresFull = true;
-        ShowFloatingNote($"Tomaste «{m.Name}». Invitá a {PlayerPartySize - 1} aventureros con R (mirándolos), después andá a la plaza");
+        ShowFloatingNote(playableErrand
+            ? $"Tomaste «{m.Name}». Podés salir solo o invitar hasta {PlayerPartySize - 1} aventureros con R; después andá a la plaza"
+            : $"Tomaste «{m.Name}». Invitá a {PlayerPartySize - 1} aventureros con R (mirándolos), después andá a la plaza");
     }
 
     // The stage the player is in, as a hint for the HUD; null when there is nothing to do.
@@ -150,9 +155,12 @@ public partial class GuildBootstrap
         if (party.Count > 0 && party[0] == me)
         {
             float to = (partySquareCenter - PlayerPosition).magnitude;
+            bool isErrand = ErrandBoardTuning.IsPlayableErrand(partyMission);
             return partyStage switch
             {
-                PartyFormStage.Recruiting => $"Tu grupo ({party.Count}/{partyTarget}) para «{partyMission.Name}»: invitá con R a quien mires",
+                PartyFormStage.Recruiting => isErrand
+                    ? $"Tu grupo ({party.Count}/{partyTarget}) para «{partyMission.Name}»: invitá con R o andá a la plaza ({to:0} m)"
+                    : $"Tu grupo ({party.Count}/{partyTarget}) para «{partyMission.Name}»: invitá con R a quien mires",
                 PartyFormStage.WalkingToSquare => $"Reuní al grupo en la plaza ({to:0} m)",
                 PartyFormStage.WalkingToCounter or PartyFormStage.AtCounter => "Hacé la fila del mostrador",
                 _ => null,
@@ -204,7 +212,7 @@ public partial class GuildBootstrap
         var me = playerAvatar;
         if (!me || party.Count == 0 || party[0] != me)
         {
-            ShowFloatingNote("Primero tomá una mazmorra del tablón para armar tu grupo");
+            ShowFloatingNote("Primero tomá un contrato del tablón para armar tu grupo");
             return;
         }
         if (partyStage != PartyFormStage.Recruiting) { ShowFloatingNote("Tu grupo ya salió a la plaza"); return; }
@@ -289,20 +297,20 @@ public partial class GuildBootstrap
         RefreshCounterPatienceCaps();
         SyncActivePartySquareCenter();
         SyncCounterQueuePositions();
-        if (companions.Count != OutingTuning.PartySize)
+        bool playableErrand = ErrandBoardTuning.IsPlayableErrand(mission);
+        if (playableErrand ? companions.Count > OutingTuning.PartySize : companions.Count != OutingTuning.PartySize)
         {
             DisbandParty(req, "no eran los compañeros que pedía la salida");
             return;
         }
         if (playerAvatar) playerAvatar.Rest();
         if (guild.IsBloodMoon) guild.EmpowerForBloodMoon(mission);
-        PreparedOuting = new Outing(mission, new[] { companions[0].Data, companions[1].Data }, rng.Next())
-        {
-            Rain = Mathf.Clamp01((float)guild.RainStrength),
-            Storm = guild.Weather == Weather.Storm,
-            Kingdom = guild.Kingdom,
-        };
+        var companionData = companions.ConvertAll(c => c.Data).ToArray();
+        PreparedOuting = BuildGuildOuting(mission, companionData);
         for (int i = 0; i < companions.Count; i++) companions[i].StartEscort(i);
-        ShowFloatingNote($"Aprobado: «{mission.Name}» · salí por el portón con {companions[0].Data.Name} y {companions[1].Data.Name}");
+        string groupSuffix = companions.Count == 0
+            ? ""
+            : $" con {FormatPartyNames(companionData)}";
+        ShowFloatingNote($"Aprobado: «{mission.Name}» · salí por el portón{groupSuffix}");
     }
 }

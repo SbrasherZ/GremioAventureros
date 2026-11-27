@@ -1,6 +1,6 @@
 Task 96: take a board errand, play it on the forest map, get paid (Unity side). Work alone: do not open subagents, do not run terminal commands, do not run Unity, tests or git add/commit. Code, comments and identifiers in English; on-screen text in Spanish.
 
-Precondition: the "unconscious and revive" changes (save version 55) are committed. If git shows them uncommitted, stop and say so.
+The save format is at version 58 or later; if you must add saved fields, bump it and migrate old saves. Uncommitted changes in files outside your list belong to other sessions: do not touch them.
 
 Read CLAUDE.md. Read whole: Game/ArenaBootstrap.Forest.cs, Game/ArenaBootstrap.Downed.cs, Game/GuildBootstrap.Outing.cs, Game/GuildBootstrap.Contracts.cs, Core/ErrandBoard.cs, Core/ErrandRun.cs, Core/Outing.cs. Read the needed parts of: Game/GuildBootstrap.PlayerAdventurer.cs, Game/ArenaBootstrap.cs (outing start, AbandonOuting, FinishOutingAndReturn, fallen and companion experience), Core/Guild.cs (Reserve to ClaimOutingDead, SettleOuting, Pay, PayAmount), Game/GuildBootstrap.cs (outingPartyIndices, ApplyOutingReturn callers, party forming).
 

@@ -1885,7 +1885,9 @@ public partial class GuildBootstrap : MonoBehaviour
         {
             var a = deadNpc.Data;
             var home = guild.HomeOf(a);
-            Log($"{a.Name} murió en {m.Name}; la mazmorra de rango {m.Rank} ahora es más peligrosa (x{guild.DangerOf(m.Rank):0.00})", LogTab.Deaths, a);
+            Log(m.IsDungeon
+                ? $"{a.Name} murió en {m.Name}; la mazmorra de rango {m.Rank} ahora es más peligrosa (x{guild.DangerOf(m.Rank):0.00})"
+                : $"{a.Name} murió en {m.Name}", LogTab.Deaths, a);
             guild.Bury(a, $"{a.Name} murió en «{m.Name}»");
             if (home != null)
                 Log($"La parcela {home.Plot + 1}{DistrictSuffix(home.Plot)} de {a.Name} vuelve al gremio y queda en venta por {Currency.Format(ResalePriceFor(home))}", LogTab.Town, a);

@@ -9,6 +9,7 @@ namespace AdventurersGuild.Core
         public const string WoodGatherTemplateId = "acopio_madera";
         public const string StoneGatherTemplateId = "acopio_piedra";
         public const string HerbsResourceId = "hierbas";
+        public const string ForestBiome = "forest";
 
         public const double NpcPartialMargin = 0.20;
         public const double NpcPartialMin = 0.5;
@@ -19,6 +20,22 @@ namespace AdventurersGuild.Core
 
         public const double FullProgress = 1.0;
         public const double ZeroProgress = 0.0;
+
+        // Playable errand: rank F non-dungeon, non-ascension, non-personal board mission with a forest Errand.
+        public static bool IsPlayableErrand(Mission m) =>
+            m != null && !m.IsDungeon && !m.IsAscension && !m.Personal
+            && m.Rank == Rank.F && m.Errand != null
+            && string.Equals(m.Errand.Biome, ForestBiome, StringComparison.OrdinalIgnoreCase);
+
+        // Guild clock seconds that pass for a played errand: the longer of real time played and errand.Hours.
+        public static double ElapsedOutingSeconds(Errand errand, double realSecondsPlayed)
+        {
+            double played = double.IsNaN(realSecondsPlayed) || double.IsInfinity(realSecondsPlayed)
+                ? 0.0
+                : Math.Max(0.0, realSecondsPlayed);
+            double errandSeconds = errand != null && errand.Hours > 0 ? errand.Hours * Guild.HourSeconds : 0.0;
+            return Math.Max(played, errandSeconds);
+        }
 
         // Maps errand item ids to Guild resource ids in Story.
         public static readonly IReadOnlyDictionary<string, string> ItemToResource = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -129,25 +146,30 @@ namespace AdventurersGuild.Core
             if (errandOutcome == null) throw new ArgumentNullException(nameof(errandOutcome));
             if (rng == null) throw new ArgumentNullException(nameof(rng));
 
-            for (int i = 0; i < party.Count; i++)
+            var o = new Outcome();
+            o.Dead.AddRange(ClaimOutingDead(mission, fallen));
+            IReadOnlyList<Adventurer> livingParty = o.Dead.Count > 0
+                ? ExcludeFromList(party, o.Dead)
+                : party;
+
+            for (int i = 0; i < livingParty.Count; i++)
             {
-                Finished(party[i]);
-                party[i].Blessed = false;
+                Finished(livingParty[i]);
+                livingParty[i].Blessed = false;
             }
 
-            var o = new Outcome();
             switch (errandOutcome.Result)
             {
                 case ErrandResult.Completed:
                     o.Result = MissionResult.Success;
-                    PayAmount(party, mission, o, mission.Reward, ErrandBoardTuning.FullProgress);
+                    PayAmount(livingParty, mission, o, mission.Reward, ErrandBoardTuning.FullProgress);
                     break;
                 case ErrandResult.Partial:
                 {
                     double progress = Math.Clamp(errandOutcome.Progress, ErrandBoardTuning.ZeroProgress, ErrandBoardTuning.FullProgress);
                     int paid = (int)Math.Round(mission.Reward * progress);
                     o.Result = MissionResult.Partial;
-                    PayAmount(party, mission, o, paid, progress);
+                    PayAmount(livingParty, mission, o, paid, progress);
                     break;
                 }
                 default:
@@ -158,8 +180,8 @@ namespace AdventurersGuild.Core
             var me = PlayerAdventurer;
             if (me != null)
             {
-                for (int i = 0; i < party.Count; i++)
-                    if (ReferenceEquals(party[i], me))
+                for (int i = 0; i < livingParty.Count; i++)
+                    if (ReferenceEquals(livingParty[i], me))
                     {
                         if (me.Level > PlayerStats.Level) PlayerStats.SetLevel(me.Level);
                         PlayerExperience = me.Experience;
@@ -167,9 +189,9 @@ namespace AdventurersGuild.Core
                     }
             }
 
-            var survivors = new List<Adventurer>(party.Count);
-            for (int i = 0; i < party.Count; i++)
-                if (!IsInList(party[i], fallen)) survivors.Add(party[i]);
+            var survivors = new List<Adventurer>(livingParty.Count);
+            for (int i = 0; i < livingParty.Count; i++)
+                if (!IsInList(livingParty[i], fallen)) survivors.Add(livingParty[i]);
 
             if (survivors.Count > 0 && surplus != null && surplus.Count > 0)
             {
@@ -196,8 +218,16 @@ namespace AdventurersGuild.Core
                 }
             }
 
-            RecordOutcome(party, mission, o);
+            RecordOutcome(livingParty, mission, o);
             return o;
+        }
+
+        static List<Adventurer> ExcludeFromList(IReadOnlyList<Adventurer> source, IReadOnlyList<Adventurer> excluded)
+        {
+            var kept = new List<Adventurer>(source.Count);
+            for (int i = 0; i < source.Count; i++)
+                if (!IsInList(source[i], excluded)) kept.Add(source[i]);
+            return kept;
         }
 
         static bool IsInList(Adventurer candidate, IReadOnlyList<Adventurer> list)

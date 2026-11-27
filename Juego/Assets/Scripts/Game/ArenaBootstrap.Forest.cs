@@ -39,6 +39,7 @@ public sealed partial class ArenaBootstrap
     readonly Dictionary<ArenaEnemy, ErrandSpot> forestEnemySpots = new Dictionary<ArenaEnemy, ErrandSpot>();
     Vector3 forestEntranceWorld;
     bool forestLeftEntrance;
+    bool forestGroupFell;
     int activePickupIndex = -1;
     Vector3 pickupStartPos;
     float pickupHoldTime;
@@ -105,7 +106,7 @@ public sealed partial class ArenaBootstrap
         var warrior = new Adventurer("Bram", Rank.F) { Class = AdventurerClass.Warrior, Level = ForestGameTuning.TestCompanionLevel };
         var marksman = new Adventurer("Lira", Rank.F) { Class = AdventurerClass.Marksman, Level = ForestGameTuning.TestCompanionLevel };
         var mission = new Mission(errand.Title, errand.Rank, false, errand.Reward, 1.0) { Night = errand.Night };
-        return new Outing(mission, new[] { warrior, marksman }, seed) { Errand = errand };
+        return new Outing(mission, new[] { warrior, marksman }, seed) { Errand = errand, IsTest = true };
     }
 
     // Rolls a forest errand, builds a temporary party and mission, and reloads the Arena scene cleanly like the guild does.
@@ -144,6 +145,7 @@ public sealed partial class ArenaBootstrap
         ForestSpawnedEnemyCount = 0;
         forestEntranceWorld = Vector3.zero;
         forestLeftEntrance = false;
+        forestGroupFell = false;
         activePickupIndex = -1;
         pickupHoldTime = 0f;
         pickupNeedsRelease = false;
@@ -583,11 +585,21 @@ public sealed partial class ArenaBootstrap
     {
         if (!InForestOuting || ForestRun == null || ForestOutcome != null) return;
         CancelForestPickup();
+        forestGroupFell = groupFell;
         ForestOutcome = ForestRun.Evaluate(groupFell, expired: false);
         outingState = ForestOutcome.Result == ErrandResult.Failed ? OutingState.Lost : OutingState.Won;
         if (Player) Player.InputEnabled = false;
         Cursor.lockState = CursorLockMode.None;
-        Note($"Encargo terminado: {ResultWordTitle(ForestOutcome.Result)} · Paga: {Currency.Format(ForestOutcome.Pay)} (de prueba, no se cobra)");
+        bool isTest = ActiveOuting == null || ActiveOuting.IsTest;
+        if (!isTest)
+        {
+            nextOutingStepAt = Time.unscaledTime + OutingTuning.ReturnDelaySeconds;
+            Note($"Encargo terminado: {ResultWordTitle(ForestOutcome.Result)} · Paga: {Currency.Format(ForestOutcome.Pay)}");
+        }
+        else
+        {
+            Note($"Encargo terminado: {ResultWordTitle(ForestOutcome.Result)} · Paga: {Currency.Format(ForestOutcome.Pay)} (de prueba, no se cobra)");
+        }
     }
 
     // ---------- Forest HUD and Result Panel ----------
@@ -675,9 +687,12 @@ public sealed partial class ArenaBootstrap
         for (int i = 0; i < errand.Goals.Count; i++)
             goalLines.Add($"{GoalLabelSpanish(errand.Goals[i])}: {done[i]}/{errand.Goals[i].Count}");
 
+        bool isTest = ActiveOuting == null || ActiveOuting.IsTest;
         string resultLabel = ResultWordTitle(ForestOutcome.Result);
-        string payLine = $"Paga: {Currency.Format(ForestOutcome.Pay)} (de prueba, no se cobra)";
-        const string footerLine = "J: otro encargo · K: volver";
+        string payLine = isTest
+            ? $"Paga: {Currency.Format(ForestOutcome.Pay)} (de prueba, no se cobra)"
+            : $"Paga: {Currency.Format(ForestOutcome.Pay)}";
+        string footerLine = isTest ? "J: otro encargo · K: volver" : "Enter / K: volver al gremio";
 
         float titleH = Mathf.Ceil(UiTheme.WindowTitle.CalcHeight(new GUIContent(errand.Title), innerW));
         float resH = Mathf.Ceil(big.CalcHeight(new GUIContent(resultLabel), innerW));
@@ -760,6 +775,8 @@ public sealed partial class ArenaBootstrap
         }
         return string.Join(" · ", parts);
     }
+
+    public static string ErrandGoalLabel(ErrandGoal goal) => GoalLabelSpanish(goal);
 
     static string GoalLabelSpanish(ErrandGoal goal)
     {

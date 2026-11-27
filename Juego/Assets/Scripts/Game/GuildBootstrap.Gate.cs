@@ -195,10 +195,10 @@ public partial class GuildBootstrap
     List<DestinationEntry> BuildDestinations()
     {
         // Keep destinations as a small list of entries (id, title, description, available) so real destinations plug in later.
-        bool hasOuting = PreparedOuting != null && PreparedOuting.Mission != null && PreparedOuting.Party != null && PreparedOuting.Party.Length >= 2;
+        bool hasOuting = PreparedOuting != null && PreparedOuting.Mission != null && PreparedOuting.Party != null && HasValidOutingPartyCount(PreparedOuting.Mission, PreparedOuting.Party.Length);
         string dungeonTitle = hasOuting ? PreparedOuting.Mission.Name : "Mazmorra";
         string dungeonDesc = hasOuting
-            ? $"Rango {PreparedOuting.Mission.Rank} · {PreparedOuting.Party[0].Name} y {PreparedOuting.Party[1].Name}"
+            ? $"Rango {PreparedOuting.Mission.Rank} · {FormatPartyNames(PreparedOuting.Party)}"
             : AdventurerMode ? "Tomá una mazmorra del tablón y armá tu grupo"
             : "Tu grupo no eligió misión (tecla O)";
         return new List<DestinationEntry>

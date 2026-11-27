@@ -104,6 +104,8 @@ public class GuildGateTests : GuildSceneFixture
         // Open the O panel, move down past the contracts to pick two idle eligible adventurers, and confirm with Enter.
         int missionRows = Game.Guild.Board.Count(m => m.IsDungeon && !m.IsAscension && Game.Guild.Available(m));
         Assert.Greater(missionRows, 0, "expected at least one daytime dungeon contract on day 1");
+        // Playable errands are listed below the dungeons, so the cursor walks past them too.
+        missionRows += Game.Guild.Board.Count(m => ErrandBoardTuning.IsPlayableErrand(m) && Game.Guild.Available(m));
 
         yield return Press(Key.O);
         for (int i = 0; i < missionRows; i++) yield return Press(Key.DownArrow);
