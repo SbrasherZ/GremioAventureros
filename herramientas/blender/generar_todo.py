@@ -17,7 +17,7 @@ import bpy  # noqa: E402
 
 import comun  # noqa: E402
 
-GROUPS = ["recursos_comida", "recursos_materiales", "recursos_monstruo", "objetos"]
+GROUPS = ["recursos_comida", "recursos_materiales", "recursos_monstruo", "objetos", "recursos_extra"]
 OUT = os.path.join(DIR, "salida")
 
 

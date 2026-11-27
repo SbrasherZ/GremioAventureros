@@ -8,6 +8,6 @@ Orden:
 3. `vfx.patch` — efecto por habilidad y por elemento, golpes por familia de arma. Compiló fuera de Unity (`compilar_fuera_de_unity.py`). Pruebas: PlayMode `ArenaSkillFxGalleryTests`, `ArenaTests`.
 4. `consumibles.patch` — pociones, comer y beber con tiempo de uso, barra rápida (teclas 6-9, Q = mejor poción de vida), guardado **62** (si otro chat tomó 62, renumerar). Sin compilar. Pruebas: EditMode `ConsumableTests`, `CraftingTests`, `SaveTests`, `NeedsTests`, `BossGearTests`; PlayMode `QuickBarTests`. Números propuestos en `ConsumableTuning`, sin el sí del autor.
 5. `clips.patch` — tomas de ataque reales en tercera persona (Quaternius UAL1 y UAL2, CC0) para duelistas y compañeros. **Después de `vfx.patch`** (sin él no compila). Antes copiar `herramientas/blender/descargas/clips_staging/Juego/` sobre `Juego/` (UAL2, 24 MB). Reimporta UAL1: commitear su `.meta`. Pruebas: PlayMode `CombatClipGalleryTests`, `FigureClipTests`. Compiló fuera de Unity; nada visto.
-6. (cuando llegue) `iconos.patch`.
+6. `iconos.patch` — iconos renderizados de 40 objetos (hoja `docs/galeria/iconos_objetos.png`) y `GearIcons.Of`. Antes copiar `herramientas/blender/descargas/iconos_staging/Juego/` sobre `Juego/` (42 PNG y 52 FBX). Armas y armaduras siguen con letra. Sin compilar. Los ids de las pociones nuevas de `consumibles.patch` son `pocion_mana_menor` y `pocion_vigor_menor`: renombrar `pocion_mana.png` y `pocion_vigor.png`.
 
 Si un parche no entra porque otro chat tocó el archivo: `git apply --3way`.

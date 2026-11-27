@@ -1,0 +1,63 @@
+diff --git a/Juego/Assets/Scripts/Game/GearIcons.cs b/Juego/Assets/Scripts/Game/GearIcons.cs
+index 813fff4..e71611e 100644
+--- a/Juego/Assets/Scripts/Game/GearIcons.cs
++++ b/Juego/Assets/Scripts/Game/GearIcons.cs
+@@ -1,3 +1,4 @@
++using System.Collections.Generic;
+ using AdventurersGuild.Core;
+ using UnityEngine;
+ 
+@@ -15,10 +16,18 @@ public static class GearIcons
+     static GUIStyle glyphStyle;
+     static int glyphStyleVersion = -1;
+ 
+-    // Single place where item icons plug in later, keyed by weapon type, armour slot and weight, or garment style.
++    const string IconFolder = "Iconos/";
++    static readonly Dictionary<string, Texture2D> iconCache = new Dictionary<string, Texture2D>();
++
++    // Item icon from Resources/Iconos/<resource id>.png (rendered from the item's 3D model); null when the item has none yet,
++    // which keeps the letter placeholder. Weapons and armour are generated gear without per-type icons yet.
+     public static Texture2D Of(GearItem item)
+     {
+-        return null;
++        if (item == null || item.Kind != GearKind.Resource || string.IsNullOrEmpty(item.ResourceId)) return null;
++        if (iconCache.TryGetValue(item.ResourceId, out Texture2D cached)) return cached;
++        Texture2D icon = Resources.Load<Texture2D>(IconFolder + item.ResourceId);
++        iconCache[item.ResourceId] = icon;
++        return icon;
+     }
+ 
+     // Draws the item's icon inside rect (or a dim letter placeholder while no icon art exists), framed by its rarity colour.
+diff --git a/Juego/Assets/Editor/IconImport.cs b/Juego/Assets/Editor/IconImport.cs
+new file mode 100644
+index 0000000..a6da9a2
+--- /dev/null
++++ b/Juego/Assets/Editor/IconImport.cs
+@@ -0,0 +1,27 @@
++using UnityEditor;
++using UnityEngine;
++
++/// <summary>
++/// Imports Resources/Iconos PNGs as uncompressed, mip-less, alpha-preserving UI textures (no compression artefacts on the icons).
++/// </summary>
++sealed class IconImport : AssetPostprocessor
++{
++    const string IconosRoot = "Assets/Resources/Iconos/";
++
++    void OnPreprocessTexture()
++    {
++        if (!assetPath.Replace('\', '/').StartsWith(IconosRoot, System.StringComparison.Ordinal)) return;
++
++        var importer = (TextureImporter)assetImporter;
++        importer.textureType = TextureImporterType.Default;
++        importer.alphaSource = TextureImporterAlphaSource.FromInput;
++        importer.alphaIsTransparency = true;
++        importer.sRGBTexture = true;
++        importer.mipmapEnabled = false;
++        importer.filterMode = FilterMode.Bilinear;
++        importer.wrapMode = TextureWrapMode.Clamp;
++        importer.npotScale = TextureImporterNPOTScale.None;
++        importer.textureCompression = TextureImporterCompression.Uncompressed;
++        importer.maxTextureSize = 256;
++    }
++}
