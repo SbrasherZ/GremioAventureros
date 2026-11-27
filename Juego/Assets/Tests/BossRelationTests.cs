@@ -268,7 +268,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void SaveRoundTripKeepsBossRelationAndVersion41LoadsZero()
         {
-            Assert.AreEqual(60, SaveFormat.Version); // 60: canteens (EmptyCanteens)
+            Assert.AreEqual(61, SaveFormat.Version); // 61: cooking (Wheat, main job experience)
 
             var g = new Guild();
             g.Adventurers.Add(new Adventurer("Ana") { BossRelation = -65 });

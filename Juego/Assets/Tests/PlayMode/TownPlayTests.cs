@@ -705,6 +705,9 @@ public class TownPlayTests : GuildSceneFixture
         Assert.AreEqual(0, Game.VisibleWorkers, "workers must be removed after Building becomes false and RefreshTown runs");
     }
 
+    // A cook baking at a campfire (or anyone at the well) is in the Gathering state too, but is not in a social gathering.
+    static bool Socialising(AdventurerNpc n) => n.Current == State.Gathering && !n.OnWellTrip && !n.OnCampfireTrip;
+
     [UnityTest, Timeout(120000)]
     public IEnumerator GuildNpcsGatherOnTheSquareInClearAfternoonWeatherAndLeaveOnTime()
     {
@@ -727,12 +730,12 @@ public class TownPlayTests : GuildSceneFixture
             yield return Until(() =>
             {
                 if (Game.GatheringCount < 2) return false;
-                var current = Npcs().Where(n => n.Current == State.Gathering).ToArray();
+                var current = Npcs().Where(Socialising).ToArray();
                 return current.All(n => n.GatherCenter is Vector3 c
                     && Vector2.Distance(new Vector2(n.transform.position.x, n.transform.position.z), new Vector2(c.x, c.z)) <= 3f);
             }, 60f, "at least 2 NPCs gathering within 3 m of their group centre");
 
-            gatherers = Npcs().Where(n => n.Current == State.Gathering).ToArray();
+            gatherers = Npcs().Where(Socialising).ToArray();
             Assert.GreaterOrEqual(gatherers.Length, 2, "expected at least 2 gathering NPCs");
             Assert.AreEqual(gatherers.Length, Game.GatheringCount);
 
@@ -754,7 +757,7 @@ public class TownPlayTests : GuildSceneFixture
                 Assert.LessOrEqual(kv.Value, AdventurerNpc.GatherMaxSize, $"group at {kv.Key} exceeded max size");
 
             AdventurerNpc.GatherChanceOverride = null;
-            yield return Until(() => gatherers.All(n => !n || n.Current != State.Gathering),
+            yield return Until(() => gatherers.All(n => !n || !Socialising(n)),
                 AdventurerNpc.GatherStayMax + 30f, "gathering NPCs to leave within GatherStayMax plus walk");
         }
         finally
@@ -790,20 +793,20 @@ public class TownPlayTests : GuildSceneFixture
             yield return Until(() =>
             {
                 if (Game.GatheringCount < 2) return false;
-                var current = Npcs().Where(n => n.Current == State.Gathering).ToArray();
+                var current = Npcs().Where(Socialising).ToArray();
                 return current.Any(n => n.GatherCenter is Vector3 c
                     && Vector2.Distance(new Vector2(c.x, c.z), new Vector2(parkCenter.x, parkCenter.z)) <= 6f
                     && Vector2.Distance(new Vector2(n.transform.position.x, n.transform.position.z), new Vector2(c.x, c.z)) <= 3f);
             }, 60f, "at least one gathering group within 6 m of the park centre");
 
-            gatherers = Npcs().Where(n => n.Current == State.Gathering).ToArray();
+            gatherers = Npcs().Where(Socialising).ToArray();
             Assert.GreaterOrEqual(gatherers.Length, 2, "expected at least 2 gathering NPCs");
             Assert.IsTrue(gatherers.Any(n => n.GatherCenter is Vector3 c
                 && Vector2.Distance(new Vector2(c.x, c.z), new Vector2(parkCenter.x, parkCenter.z)) <= 6f),
                 $"expected at least one gathering centre within 6 m of park centre {parkCenter}");
 
             AdventurerNpc.GatherChanceOverride = null;
-            yield return Until(() => gatherers.All(n => !n || n.Current != State.Gathering),
+            yield return Until(() => gatherers.All(n => !n || !Socialising(n)),
                 AdventurerNpc.GatherStayMax + 30f, "gathering NPCs to leave within GatherStayMax plus walk");
         }
         finally
@@ -876,6 +879,7 @@ public class TownPlayTests : GuildSceneFixture
         var pelt = guild.Story.FindResource("piel_lobo");
         Assert.IsNotNull(pelt);
         guild.SetUse(pelt.Id, ResourceUse.NotBought);
+        vendor.Data.Bread = NeedsTuning.CookStockBread; // a cook with nothing to bake goes to its stall
         vendor.Data.Pack[pelt.Id] = Guild.PackCapacity + 10;
         guild.SellPack(vendor.Data);
         Assert.IsTrue(guild.RentsStallToday(vendor.Data), "SellPack with excess must make the NPC a fair renter today");
@@ -926,6 +930,7 @@ public class TownPlayTests : GuildSceneFixture
             npc.Data.Blessed = false;
             npc.Data.Copper = npc == pilgrim ? Guild.TempleOffering * 4 : 0;
         }
+        pilgrim.Data.Bread = NeedsTuning.CookStockBread; // a cook would buy wheat (and pay the till) instead of praying
         int copperBefore = guild.Copper;
 
         try

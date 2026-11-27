@@ -45,8 +45,9 @@ public class AdventurerNpc : MonoBehaviour
     }
     public int StrollPlotId => state == State.Strolling ? strollActivePlotId : -1;
     public Vector3? GatherCenter => state == State.Gathering && gatherGroup != null ? gatherGroup.Center : (Vector3?)null; // read-only, for the PlayMode tests
-    // Going to the well to fill its canteens: it walks like a gathering of one, but is not counted as one.
+    // Going to the well to fill its canteens or to a campfire to bake bread: walks like a gathering of one, not counted as one.
     public bool OnWellTrip => state == State.Gathering && gatherGroup != null && gatherGroup.Venue == GatherVenue.Well;
+    public bool OnCampfireTrip => state == State.Gathering && gatherGroup != null && gatherGroup.Venue == GatherVenue.Campfire;
     public enum Order { None, Mission, Party }
 
     public const float EscortDistance = 2.5f;
@@ -67,6 +68,7 @@ public class AdventurerNpc : MonoBehaviour
     public const float GatherParkChance = 0.5f, GatherParkRadius = 3f;
     public const int GatherParkTries = 12;
     public const float WellStandEast = 1.5f, WellStandJitter = 0.6f; // where it stands to fill: east of the well, shifted in z
+    public const float CampfireStandRadius = 1.35f; // where a cook stands around a campfire while baking
     public static float? GatherChanceOverride; // test hook
     public static float? TrainChanceOverride; // test hook
     public static float? FairTendChanceOverride; // test hook
@@ -137,7 +139,7 @@ public class AdventurerNpc : MonoBehaviour
     float strollPause;
     Vector3? strollFaceTarget;
     bool strollBought, justStrolled, justGathered, headingToEntrance;
-    enum GatherVenue { Plaza, Park, Training, Fair, Temple, Well }
+    enum GatherVenue { Plaza, Park, Training, Fair, Temple, Well, Campfire }
     sealed class GatherGroup
     {
         public Vector3 Center;
@@ -169,6 +171,8 @@ public class AdventurerNpc : MonoBehaviour
     readonly Queue<Vector3> gatherRoute = new Queue<Vector3>();
     float gatherStayLeft;
     bool gatherWalkingOut, gatherArrived;
+    float cookTimer;
+    int cookBaked;
     AdventurerNpc chatPartner;
     bool chatLeader;
     ChatTone chatTone;
@@ -265,8 +269,9 @@ public class AdventurerNpc : MonoBehaviour
         return new Vector3(GuildHall.EntranceCenter.x + 3.5f, 1f, Furniture.PlazaCenterZ(GuildHall.EntranceCenter));
     }
 
-    public void LeaveGathering()
+    public void LeaveGathering(bool finishCook = true)
     {
+        bool wasCampfire = gatherGroup != null && gatherGroup.Venue == GatherVenue.Campfire;
         if (gatherGroup != null)
         {
             gatherGroup.Members.Remove(this);
@@ -274,6 +279,14 @@ public class AdventurerNpc : MonoBehaviour
             if (gatherGroup.LastListener == this) gatherGroup.LastListener = null;
             if (gatherGroup.Members.Count == 0) gatherGroups.Remove(gatherGroup);
             gatherGroup = null;
+        }
+        if (wasCampfire)
+        {
+            int baked = cookBaked;
+            cookBaked = 0;
+            cookTimer = 0f;
+            if (finishCook && guild != null && Data != null)
+                guild.FinishNpcCooking(Data, baked);
         }
         gatherRoute.Clear();
         gatherWalkingOut = false;
@@ -884,7 +897,7 @@ public class AdventurerNpc : MonoBehaviour
     void OnDestroy()
     {
         CancelChat();
-        LeaveGathering();
+        LeaveGathering(finishCook: false);
     }
 
     void Step()
@@ -977,7 +990,10 @@ public class AdventurerNpc : MonoBehaviour
             if (state == State.Idle)
             {
                 if (TryStartWellTrip()) return;
-                if (IsViewer) return; // waits in the hall for its viewer's next command
+                if (Data.Hunger < NeedsTuning.EatBelow && Data.Bread <= 0)
+                    guild?.TryBuyBreadForNpc(Data);
+                if (IsViewer) { ResetIdleWait(); return; } // waits in the hall for its viewer's next command, looking for food and water now and then
+                if (TryStartCookTrip()) return;
                 bool canOutingIdle = !justStrolled && !justGathered && guild != null && !IsViewer
                     && !guild.IsPreparedForOuting(Data) && !guild.GoesToBed(this);
                 float fairChance = FairTendChanceOverride ?? FairTendChance;
@@ -1455,6 +1471,29 @@ public class AdventurerNpc : MonoBehaviour
         return true;
     }
 
+    // Cook NPC below CookStockBread: buys wheat if needed, then walks to the nearer campfire to bake bread.
+    bool TryStartCookTrip()
+    {
+        var g = guild?.Guild;
+        if (g == null || Data == null || IsViewer || guild.IsPreparedForOuting(Data) || guild.GoesToBed(this)) return false;
+        if (Data.MainJobLevel(MainJob.Cook) <= 0 || Data.Bread >= NeedsTuning.CookStockBread) return false;
+        if (Data.Wheat <= 0) guild.TryBuyWheatForNpc(Data);
+        if (Data.Wheat < NeedsTuning.WheatPerBread) return false;
+        Vector3 fire = guild.NearestCampfireSpot(transform.position);
+        float angle = Random.Range(0f, Mathf.PI * 2f);
+        var group = new GatherGroup
+        {
+            Center = new Vector3(fire.x + Mathf.Cos(angle) * CampfireStandRadius, 1f, fire.z + Mathf.Sin(angle) * CampfireStandRadius),
+            FaceTarget = new Vector3(fire.x, 1f, fire.z),
+            Venue = GatherVenue.Campfire,
+        };
+        cookTimer = 0f;
+        cookBaked = 0;
+        gatherGroups.Add(group);
+        BeginGathering(group);
+        return true;
+    }
+
     bool TryStartTemple()
     {
         var g = guild?.Guild;
@@ -1684,7 +1723,7 @@ public class AdventurerNpc : MonoBehaviour
     {
         if (gatherGroup == null) { FinishGathering(); return; }
         if (guild != null && guild.GoesToBed(this)) { GoHome(); return; }
-        if (IsRainOrStorm() && gatherGroup.Venue != GatherVenue.Well) { FinishGathering(); return; } // thirst does not wait
+        if (IsRainOrStorm() && gatherGroup.Venue != GatherVenue.Well && gatherGroup.Venue != GatherVenue.Campfire) { FinishGathering(); return; } // thirst and cooking do not wait
 
         if (gatherWalkingOut)
         {
@@ -1708,6 +1747,24 @@ public class AdventurerNpc : MonoBehaviour
         {
             guild.FillCanteensAtWell(Data);
             FinishGathering();
+            return;
+        }
+        if (gatherGroup.Venue == GatherVenue.Campfire)
+        {
+            var g = guild?.Guild;
+            if (g == null || Data.Bread >= NeedsTuning.CookStockBread || Data.Wheat < NeedsTuning.WheatPerBread)
+            {
+                FinishGathering();
+                return;
+            }
+            cookTimer += Time.deltaTime;
+            while (cookTimer >= (float)NeedsTuning.CookSeconds && Data.Bread < NeedsTuning.CookStockBread && g.Cook(Data))
+            {
+                cookTimer -= (float)NeedsTuning.CookSeconds;
+                cookBaked++;
+            }
+            if (Data.Bread >= NeedsTuning.CookStockBread || Data.Wheat < NeedsTuning.WheatPerBread)
+                FinishGathering();
             return;
         }
 
@@ -1804,8 +1861,8 @@ public class AdventurerNpc : MonoBehaviour
         return RingSlot(partySquareCenter, partySquareBaseAngle, index, count);
     }
 
-    // One person on its own spot, facing FaceTarget (a stall, the altar, the well); the other venues are rings.
-    static bool HasFixedSpot(GatherVenue venue) => venue is GatherVenue.Fair or GatherVenue.Temple or GatherVenue.Well;
+    // One person on its own spot, facing FaceTarget (a stall, the altar, the well, a campfire); the other venues are rings.
+    static bool HasFixedSpot(GatherVenue venue) => venue is GatherVenue.Fair or GatherVenue.Temple or GatherVenue.Well or GatherVenue.Campfire;
 
     static Vector3 GatherSlotFor(GatherGroup group, AdventurerNpc member) =>
         HasFixedSpot(group.Venue)
@@ -1875,7 +1932,7 @@ public class AdventurerNpc : MonoBehaviour
                 {
                     for (int i = 0; i < gatherGroups.Count; i++)
                     {
-                        if (gatherGroups[i].Venue != GatherVenue.Well && FlatDistance(p, gatherGroups[i].Center) < GatherSpotSpacing)
+                        if (gatherGroups[i].Venue != GatherVenue.Well && gatherGroups[i].Venue != GatherVenue.Campfire && FlatDistance(p, gatherGroups[i].Center) < GatherSpotSpacing)
                         {
                             farEnough = false;
                             break;

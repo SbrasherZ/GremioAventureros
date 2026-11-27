@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace AdventurersGuild.Core
 {
-    public enum Trade { Apothecary, Tanner, Smith }
+    public enum Trade { Apothecary, Tanner, Smith, Food }
 
     public sealed class CraftRecipe
     {
@@ -133,6 +133,10 @@ namespace AdventurersGuild.Core
         public static readonly IReadOnlyList<CraftRecipe> Recipes = Array.AsReadOnly(new[] { MinorPotionRecipe, AntidoteRecipe, BigPackRecipe, ForgeCommon, ForgeUncommon });
 
         public static Trade TradeOf(string ownerName) => (Trade)(SaveFormat.StableHash(ownerName) % 3);
+
+        // An NPC cook opens a food shop; everyone else (the player's character too) keeps the trade of their name.
+        public static Trade TradeOf(Adventurer owner) =>
+            owner?.PrimaryMainJob == MainJob.Cook && !IsPlayerViewerId(owner.ViewerId) ? Trade.Food : TradeOf(owner?.Name);
 
         static bool IsOwnInput(Home shop, string id)
         {

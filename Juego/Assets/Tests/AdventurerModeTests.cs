@@ -264,7 +264,7 @@ namespace AdventurersGuild.Core.Tests
             g.PlayerStorage.AddResource(Crafting.CopperOreId, 11);
             g.PlayerStorage.AddWeapon(WeaponGenerator.Generate(WeaponFamily.Axe, 33, null, Rarity.Rare));
             var restored = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g))));
-            Assert.AreEqual(60, SaveFormat.Version); // 60: canteens (EmptyCanteens)
+            Assert.AreEqual(61, SaveFormat.Version); // 61: cooking (Wheat, main job experience)
             Assert.AreEqual(11, restored.PlayerStorage.Resources[Crafting.CopperOreId]);
             Assert.AreEqual(1, restored.PlayerStorage.Weapons.Count);
             Assert.AreEqual(WeaponFamily.Axe, restored.PlayerStorage.Weapons[0].Family);

@@ -42,6 +42,7 @@ namespace AdventurersGuild.Core
     public partial class Guild
     {
         internal readonly int[] playerMainJobs = new int[ShowcaseTuning.MainJobCount]; // per MainJob for the Boss (in adventurer mode, PlayerAdventurer holds it); internal: SaveFormat reads and restores it
+        internal readonly int[] playerMainJobExperience = new int[ShowcaseTuning.MainJobCount]; // per MainJob experience for the Boss (0 while locked); internal: SaveFormat reads and restores it
 
         public int BossMainJobLevel(MainJob job)
         {
@@ -49,7 +50,39 @@ namespace AdventurersGuild.Core
             return index >= 0 && index < playerMainJobs.Length ? playerMainJobs[index] : 0;
         }
 
+        public int BossMainJobExperience(MainJob job)
+        {
+            int index = (int)job;
+            return index >= 0 && index < playerMainJobExperience.Length && playerMainJobs[index] > 0 ? playerMainJobExperience[index] : 0;
+        }
+
         public int PlayerMainJobLevel(MainJob job) => PlayerAdventurer?.MainJobLevel(job) ?? BossMainJobLevel(job);
+
+        public int PlayerMainJobExperience(MainJob job) => PlayerAdventurer?.MainJobExperience(job) ?? BossMainJobExperience(job);
+
+        public int GainPlayerMainJobExperience(MainJob job, int amount)
+        {
+            if (PlayerAdventurer is Adventurer me) return me.GainMainJobExperience(job, amount);
+            int index = (int)job;
+            if (amount <= 0 || index < 0 || index >= playerMainJobs.Length || playerMainJobs[index] <= 0) return 0;
+            int before = playerMainJobs[index];
+            long next = (long)playerMainJobExperience[index] + amount;
+            int maxXp = GatheringRules.MaxExperience;
+            playerMainJobExperience[index] = next >= maxXp ? maxXp : (int)next;
+            playerMainJobs[index] = GatheringRules.LevelFromExperience(playerMainJobExperience[index]);
+            return playerMainJobs[index] - before;
+        }
+
+        public void SetBossMainJobLevel(MainJob job, int level)
+        {
+            int index = (int)job;
+            if (index < 0 || index >= playerMainJobs.Length) return;
+            int clamped = Math.Clamp(level, 0, ShowcaseTuning.MaxMainJobLevel);
+            playerMainJobs[index] = clamped;
+            if (clamped == 0) playerMainJobExperience[index] = 0;
+            else if (GatheringRules.LevelFromExperience(playerMainJobExperience[index]) != clamped)
+                playerMainJobExperience[index] = GatheringRules.ExperienceForLevel(clamped);
+        }
 
         public static bool IsGoods(Resource r) => r != null && !string.IsNullOrEmpty(r.Goods);
 
@@ -168,7 +201,7 @@ namespace AdventurersGuild.Core
             if (!PlayerGear.RemoveResourceUnits(resourceId, 1)) return false;
             var me = PlayerAdventurer;
             if (me != null) me.SetMainJobLevel(job, 1);
-            else playerMainJobs[(int)job] = 1;
+            else SetBossMainJobLevel(job, 1);
             learned = job;
             return true;
         }

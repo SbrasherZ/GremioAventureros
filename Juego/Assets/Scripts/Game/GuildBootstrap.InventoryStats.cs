@@ -220,7 +220,10 @@ public partial class GuildBootstrap
             var job = (MainJob)i;
             int level = guild.PlayerMainJobLevel(job);
             if (level > 0)
-                learned.Add($"{DisplayText.Of(job)} nivel {level}");
+            {
+                var (_, cur, need) = GatheringRules.ProgressFromExperience(guild.PlayerMainJobExperience(job));
+                learned.Add(need > 0 ? $"{DisplayText.Of(job)} nivel {level} ({cur}/{need})" : $"{DisplayText.Of(job)} nivel {level} (máx.)");
+            }
         }
         return learned.Count > 0
             ? "Oficios principales: " + string.Join(", ", learned)

@@ -168,7 +168,7 @@ public partial class GuildBootstrap
                 && guild.PlayerGear.RoomFor(r.Id) >= n
             : unitsInStock >= n
                 && (long)unitPrice * n <= guild.Copper
-                && guild.StockUnits + n <= Guild.StockCapacity;
+                && (Guild.IsGoods(r) ? guild.PlayerGear.RoomFor(r.Id) >= n : guild.StockUnits + n <= Guild.StockCapacity);
         GUI.enabled = canBuy;
         if (UiTheme.FitButton($"Comprar {n}", canBuy ? UiTheme.Button : UiTheme.ButtonOff, buyW, btnH))
             BuyFromShop(shop, r, n);

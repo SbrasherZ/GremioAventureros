@@ -25,7 +25,12 @@ public partial class GuildBootstrap
         : dungeon ? $"Limpiar mazmorra de rango {tier}" : $"Encargo de rango {tier}";
 
     static string GatherName(string resourceId) => resourceId == Guild.WoodId ? "Recolectar madera" : "Recolectar piedra";
-    static string ForestTripName(string resourceId) => resourceId == Guild.WoodId ? "Ir al bosque por madera" : "Ir al bosque por piedra";
+    static string ForestTripName(string resourceId) => resourceId switch
+    {
+        Guild.WoodId => "Ir al bosque por madera",
+        NeedsTuning.WheatId => "Ir a las granjas por trigo",
+        _ => "Ir al bosque por piedra",
+    };
 
     int bloodMoonWarnedDay, bloodMoonStartedDay;
     Weather? lastWeather;

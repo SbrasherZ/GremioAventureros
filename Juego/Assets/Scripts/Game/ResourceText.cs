@@ -56,6 +56,8 @@ public static class ResourceText
                 lines.Add("Para llevar agua; se llena en el pozo de la plaza.");
             else if (resourceId == ShowcaseTuning.FullCanteenId)
                 lines.Add($"Beberla da {NeedsTuning.WaterRestores} de sed y queda vacía.");
+            else if (resourceId == NeedsTuning.BreadId)
+                lines.Add($"Comerlo da {NeedsTuning.BreadRestores} de hambre.");
             return lines;
         }
 

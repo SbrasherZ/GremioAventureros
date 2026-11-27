@@ -38,6 +38,7 @@ namespace AdventurersGuild.Core
         public int Experience; // toward the next level
         internal readonly int[] jobExperience = new int[GatherTuning.JobCount]; // per GatherJob, by enum index; internal: SaveFormat reads and restores it
         internal readonly int[] mainJobLevels = new int[ShowcaseTuning.MainJobCount]; // per MainJob, by enum index (0 = locked); internal: SaveFormat reads and restores it
+        internal readonly int[] mainJobExperience = new int[ShowcaseTuning.MainJobCount]; // per MainJob, by enum index (0 while locked); internal: SaveFormat reads and restores it
         public int AscensionCooldown; // missions left to finish before trying the ascension again
         public int InjuredUntilDay;   // badly hurt: no missions before this guild day (Guild.IsInjured)
         public int Grudges;    // ignored at the counter: leaves the guild at Guild.GrudgesToLeave
@@ -55,8 +56,8 @@ namespace AdventurersGuild.Core
         public int SuppliesToday;
         // Survival needs: 100 = sated, 0 = starving; food pack kept separate from Pack so the dawn merchant never takes it.
         public double Hunger = NeedsTuning.Full, Thirst = NeedsTuning.Full, Social = NeedsTuning.Full;
-        // Water: full canteens, EmptyCanteens: the drunk ones. The player's own character keeps both at 0 (backpack items).
-        public int Bread, Water, EmptyCanteens;
+        // Water: full canteens, EmptyCanteens: the drunk ones. The player's own character keeps bread and canteens in PlayerGear.
+        public int Bread, Water, EmptyCanteens, Wheat;
         public int Potions, Antidotes; // crafted consumables carried apart from the pack
         public bool BigPack;
         // shortcut: blessing is not saved, save it if players notice.
@@ -133,6 +134,25 @@ namespace AdventurersGuild.Core
             return index >= 0 && index < mainJobLevels.Length ? mainJobLevels[index] : 0;
         }
 
+        public int MainJobExperience(MainJob job)
+        {
+            int index = (int)job;
+            return index >= 0 && index < mainJobExperience.Length && mainJobLevels[index] > 0 ? mainJobExperience[index] : 0;
+        }
+
+        // Adds experience to an unlocked principal job on the GatheringRules curve (1..100). Locked (level 0) ignores it. Returns levels gained.
+        public int GainMainJobExperience(MainJob job, int amount)
+        {
+            int index = (int)job;
+            if (amount <= 0 || index < 0 || index >= mainJobLevels.Length || mainJobLevels[index] <= 0) return 0;
+            int before = mainJobLevels[index];
+            long next = (long)mainJobExperience[index] + amount;
+            int maxXp = GatheringRules.MaxExperience;
+            mainJobExperience[index] = next >= maxXp ? maxXp : (int)next;
+            mainJobLevels[index] = GatheringRules.LevelFromExperience(mainJobExperience[index]);
+            return mainJobLevels[index] - before;
+        }
+
         public bool HasMainJob
         {
             get
@@ -157,7 +177,11 @@ namespace AdventurersGuild.Core
         {
             int index = (int)job;
             if (index < 0 || index >= mainJobLevels.Length) return;
-            mainJobLevels[index] = Math.Clamp(level, 0, ShowcaseTuning.MaxMainJobLevel);
+            int clamped = Math.Clamp(level, 0, ShowcaseTuning.MaxMainJobLevel);
+            mainJobLevels[index] = clamped;
+            if (clamped == 0) mainJobExperience[index] = 0;
+            else if (GatheringRules.LevelFromExperience(mainJobExperience[index]) != clamped)
+                mainJobExperience[index] = GatheringRules.ExperienceForLevel(clamped);
         }
 
         internal void Ascend()

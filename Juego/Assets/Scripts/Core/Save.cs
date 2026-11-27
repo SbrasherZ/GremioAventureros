@@ -83,6 +83,7 @@ namespace AdventurersGuild.Core
         public int PlayerGatheringExperience; // pre-version 56; migrated to PlayerJobExperience[Miner] on load
         public int[] PlayerJobExperience; // version 56: per GatherJob experience for the Boss (by enum index)
         public int[] PlayerMainJobs;      // version 57: per MainJob levels for the Boss (by enum index; 0 = locked)
+        public int[] PlayerMainJobExperience; // version 61: per MainJob experience for the Boss (by enum index)
         public bool ClassPending;         // version 50: the player has not verified a class yet (false when missing)
         public AdventurerClass BossClass; // version 50: the class the Boss verified (Warrior when missing)
         public KingdomId Kingdom;         // version 51: chosen kingdom (KingdomId.None when missing)
@@ -247,6 +248,7 @@ namespace AdventurersGuild.Core
         public double Hunger, Thirst; // missing before version 11: NeedsTuning.Full
         public int Bread, Water;      // missing before version 11: 0
         public int EmptyCanteens;     // missing before version 60: 0
+        public int Wheat;             // missing before version 61: 0
         public double Social;         // missing before version 12: NeedsTuning.Full
         public int Grudges;           // missing before version 17: 0
         public int Potions, Antidotes; // missing before version 24: 0
@@ -256,6 +258,7 @@ namespace AdventurersGuild.Core
         public int GatheringExperience;   // pre-version 56; migrated to JobExperience[Miner] on load
         public int[] JobExperience;       // version 56: per GatherJob experience (by enum index)
         public int[] MainJobs;            // version 57: per MainJob levels (by enum index; 0 = locked)
+        public int[] MainJobExperience;   // version 61: per MainJob experience (by enum index)
         public bool ClassPending;         // missing before version 50: false
         public int InjuredUntilDay;       // missing before version 55: 0 (healthy)
     }
@@ -452,7 +455,10 @@ namespace AdventurersGuild.Core
         //     unappraised Rare+ SaleList weapons to Storage.
         // 60: canteens (AdventurerData.EmptyCanteens); older saves keep Water as full canteens up to the carry limit, and the
         //     player's own character moves its into the backpack (on Restore).
-        public const int Version = 60;
+        // 61: cooking and main-job experience (AdventurerData.Wheat, MainJobExperience, SaveData.PlayerMainJobExperience);
+        //     older saves start Wheat at 0, unlocked main jobs at their level's base experience (0 for level 1), and move
+        //     the player character's Bread into PlayerGear (on Restore).
+        public const int Version = 61;
         const int OldDisplayCaseMaxLevel = 3;
         static int OldDisplayCaseUpgradeCost(int level) => Guild.Cost(Building.DisplayCase) * 2 * level;
         static readonly CellRect OldReception = new CellRect(-6, -4, 6, 4);
@@ -760,6 +766,12 @@ namespace AdventurersGuild.Core
                     data.SaleList = kept;
                 }
             }
+            if (data.Version < 61)
+            {
+                data.PlayerMainJobExperience = null;
+                foreach (var a in data.Adventurers ?? new List<AdventurerData>())
+                    if (a != null) { a.Wheat = 0; a.MainJobExperience = null; }
+            }
             data.Version = Version;
             return data;
         }
@@ -824,11 +836,11 @@ namespace AdventurersGuild.Core
                 Adventurers = g.Adventurers.ConvertAll(a => new AdventurerData
                 {
                     Name = a.Name, Gender = a.Gender, Class = a.Class, Rank = a.Rank, Level = a.Level, Experience = a.Experience,
-                    JobExperience = (int[])a.jobExperience.Clone(), MainJobs = (int[])a.mainJobLevels.Clone(), ClassPending = a.ClassPending, InjuredUntilDay = a.InjuredUntilDay,
+                    JobExperience = (int[])a.jobExperience.Clone(), MainJobs = (int[])a.mainJobLevels.Clone(), MainJobExperience = (int[])a.mainJobExperience.Clone(), ClassPending = a.ClassPending, InjuredUntilDay = a.InjuredUntilDay,
                     AscensionCooldown = a.AscensionCooldown, Grudges = a.Grudges, BossRelation = a.BossRelation, Copper = a.Copper, Gear = a.Gear,
                     Weapon = Of(a.MainHand), OffHand = Of(a.OffHand), ViewerId = a.ViewerId, ChatName = a.ChatName,
                     Traits = a.Traits == null ? null : new List<string>(a.Traits), Tent = a.Tent, Pack = Of(a.Pack),
-                    Hunger = a.Hunger, Thirst = a.Thirst, Bread = a.Bread, Water = a.Water, EmptyCanteens = a.EmptyCanteens, Social = a.Social,
+                    Hunger = a.Hunger, Thirst = a.Thirst, Bread = a.Bread, Water = a.Water, EmptyCanteens = a.EmptyCanteens, Wheat = a.Wheat, Social = a.Social,
                     Potions = a.Potions, Antidotes = a.Antidotes, BigPack = a.BigPack,
                     Memories = a.Memories?.Entries.ConvertAll(m => new MemoryData
                     {
@@ -869,6 +881,7 @@ namespace AdventurersGuild.Core
                 PlayerExperience = g.PlayerExperience,
                 PlayerJobExperience = (int[])g.playerJobExperience.Clone(),
                 PlayerMainJobs = (int[])g.playerMainJobs.Clone(),
+                PlayerMainJobExperience = (int[])g.playerMainJobExperience.Clone(),
                 ClassPending = g.ClassPending, BossClass = g.BossClass,
                 Kingdom = g.Kingdom, GuildName = g.Name, Hardcore = g.Hardcore,
                 TutorialStep = g.Tutorial.Step,
@@ -965,12 +978,33 @@ namespace AdventurersGuild.Core
                 target[i] = Math.Clamp(source[i], 0, maxXp);
         }
 
-        static void RestoreMainJobs(int[] source, int[] target)
+        static void RestoreMainJobs(int[] levels, int[] experience, int[] targetLevels, int[] targetExperience)
         {
-            if (source == null || target == null) return;
-            int count = Math.Min(source.Length, target.Length);
+            if (targetLevels == null || targetExperience == null) return;
+            int maxXp = GatheringRules.MaxExperience;
+            int count = targetLevels.Length;
             for (int i = 0; i < count; i++)
-                target[i] = Math.Clamp(source[i], 0, ShowcaseTuning.MaxMainJobLevel);
+            {
+                int level = levels != null && i < levels.Length
+                    ? Math.Clamp(levels[i], 0, ShowcaseTuning.MaxMainJobLevel)
+                    : 0;
+                if (level <= 0)
+                {
+                    targetLevels[i] = 0;
+                    targetExperience[i] = 0;
+                    continue;
+                }
+                if (experience != null && i < experience.Length && (experience[i] > 0 || level == 1))
+                {
+                    targetExperience[i] = Math.Clamp(experience[i], 0, maxXp);
+                    targetLevels[i] = GatheringRules.LevelFromExperience(targetExperience[i]);
+                }
+                else
+                {
+                    targetLevels[i] = level;
+                    targetExperience[i] = GatheringRules.ExperienceForLevel(level);
+                }
+            }
         }
 
         public static Guild Restore(SaveData d, NarrativeData story = null)
@@ -998,13 +1032,14 @@ namespace AdventurersGuild.Core
                     Bread = Math.Max(0, a.Bread),
                     Water = Math.Max(0, a.Water),
                     EmptyCanteens = Math.Max(0, a.EmptyCanteens),
+                    Wheat = Math.Max(0, a.Wheat),
                     Potions = Math.Max(0, a.Potions),
                     Antidotes = Math.Max(0, a.Antidotes),
                     BigPack = a.BigPack,
                     InjuredUntilDay = Math.Max(0, a.InjuredUntilDay),
                 };
                 RestoreJobExperience(a.JobExperience, adventurer.jobExperience);
-                RestoreMainJobs(a.MainJobs, adventurer.mainJobLevels);
+                RestoreMainJobs(a.MainJobs, a.MainJobExperience, adventurer.mainJobLevels, adventurer.mainJobExperience);
                 Units(a.Pack, adventurer.Pack);
                 foreach (var md in a.Memories ?? new List<MemoryData>())
                 {
@@ -1174,12 +1209,19 @@ namespace AdventurersGuild.Core
                 if (restoredWeapon != null) g.PlayerStorage.Weapons.Add(restoredWeapon);
             }
             Units(d.PlayerStorageResources, g.PlayerStorage.Resources);
-            // The player's own character carries canteens in the backpack: Water of a save older than 60 moves there, as far
-            // as the carry limit and the room allow.
-            if (g.PlayerAdventurer is Adventurer me && me.Water > 0)
+            // The player's own character carries canteens and bread in the backpack: Water (< 60) and Bread (< 61) move there as room allows.
+            if (g.PlayerAdventurer is Adventurer me)
             {
-                g.PlayerGear.AddResource(ShowcaseTuning.FullCanteenId, Math.Min(me.Water, ShowcaseTuning.CanteenCarry - g.PlayerCanteens()));
-                me.Water = 0;
+                if (me.Water > 0)
+                {
+                    g.PlayerGear.AddResource(ShowcaseTuning.FullCanteenId, Math.Min(me.Water, ShowcaseTuning.CanteenCarry - g.PlayerCanteens()));
+                    me.Water = 0;
+                }
+                if (me.Bread > 0)
+                {
+                    g.PlayerGear.AddResource(NeedsTuning.BreadId, me.Bread);
+                    me.Bread = 0;
+                }
             }
             // A block that breaks the rules (hand-edited file) starts over unspent rather than giving free points.
             var stats = new StatBlock(d.PlayerLevel);
@@ -1191,7 +1233,7 @@ namespace AdventurersGuild.Core
             g.PlayerStats = stats;
             g.PlayerExperience = stats.Level >= BossXp.MaxLevel ? 0 : Math.Clamp(d.PlayerExperience, 0, BossXp.ToNextLevel(stats.Level) - 1);
             RestoreJobExperience(d.PlayerJobExperience, g.playerJobExperience);
-            RestoreMainJobs(d.PlayerMainJobs, g.playerMainJobs);
+            RestoreMainJobs(d.PlayerMainJobs, d.PlayerMainJobExperience, g.playerMainJobs, g.playerMainJobExperience);
             g.ClassPending = d.ClassPending;
             g.BossClass = Enum.IsDefined(typeof(AdventurerClass), d.BossClass) ? d.BossClass : AdventurerClass.Warrior;
             g.Kingdom = Enum.IsDefined(typeof(KingdomId), d.Kingdom) ? d.Kingdom : KingdomId.None;

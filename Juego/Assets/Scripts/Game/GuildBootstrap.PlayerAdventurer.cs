@@ -78,7 +78,7 @@ public partial class GuildBootstrap
         };
         Guild.GiveStarterKit(me, rng);
         guild.Adventurers.Add(me);
-        guild.GiveArrivalCanteen(me); // after Add: it goes to the player's backpack
+        guild.GiveArrivalKit(me); // after Add: it goes to the player's backpack
         Spawn(me);
         Log($"{me.Name} llega al gremio como aventurero de rango F", actor: me);
     }
@@ -160,8 +160,6 @@ public partial class GuildBootstrap
         string why = PlayerCannotTake(m);
         if (why != null) { ShowFloatingNote(why); return; }
         var me = playerAvatar;
-        var (bread, spent) = guild.BuyProvisions(me.Data);
-        if (bread > 0) Log($"{me.Data.Name} {ProvisionsText(bread, spent)}", LogTab.Needs, me.Data);
         bool playableErrand = ErrandBoardTuning.IsPlayableErrand(m);
         ReserveMission(m);
         JoinParty(me, m, PlayerPartySize);
@@ -443,8 +441,6 @@ public partial class GuildBootstrap
             ShowFloatingNote("Ese grupo ya no puede llevarte");
             return;
         }
-        var (bread, spent) = guild.BuyProvisions(me.Data);
-        if (bread > 0) Log($"{me.Data.Name} {ProvisionsText(bread, spent)}", LogTab.Needs, me.Data);
         counterQueue.Remove(me);
         me.Pending = Order.None;
         me.PendingRequestMessage = null;

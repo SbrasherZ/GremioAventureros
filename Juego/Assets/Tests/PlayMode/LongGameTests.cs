@@ -77,6 +77,9 @@ public class LongGameTests : GuildSceneFixture
             // As the Boss would with T: a few plots for business, so merchants can open shops (tasks 21 and 25).
             foreach (var p in Territory.Plots.Where(p => !p.Occupied).Reverse().Take(BusinessPlotsMarked)) guild.SetPlotUse(p.PlanId, true);
             Game.RefreshTown();
+            // No reception bread since task 113, and this game has no receptionist, so the counter that sells wheat stays shut:
+            // the cooks start with a stocked pantry, then bake and sell as the game does.
+            foreach (var cook in guild.Adventurers.Where(a => a.MainJobLevel(MainJob.Cook) > 0)) cook.Wheat = 60;
             double startGameSeconds = GameSeconds(guild);
             double targetGameSeconds = startGameSeconds + SimulationDays * Guild.DaySeconds;
 
@@ -100,7 +103,7 @@ public class LongGameTests : GuildSceneFixture
                 for (; logRead < Log.Count; logRead++)
                 {
                     string line = Log[logRead];
-                    if (line.Contains("compra") && line.Contains("pan")) sawBreadPurchase = true;
+                    if (line.Contains(" compró ") && (line.Contains(" pan a ") || line.Contains(" panes a "))) sawBreadPurchase = true; // from a cook or a shop
                     if (line.Contains("compró la parcela")) sawPlotPurchase = true;
                     if (line.Contains(" murió en ")) deaths++;
                 }
@@ -223,7 +226,7 @@ public class LongGameTests : GuildSceneFixture
             if (guild.Adventurers.Count <= Guild.StartPopulation)
                 Problem($"population {guild.Adventurers.Count} did not grow above {Guild.StartPopulation}");
             if (!sawBreadPurchase)
-                Problem("no log line with 'compra' and 'pan' (food purchase)");
+                Problem("no log line with 'compró ... pan(es) a' (food purchase)");
             // Author, 2026-11-19: missions last hours or days (task 64) and the town grows slowly on purpose; plots and houses by
             // day 5 are reported, no longer required.
             string roster = string.Join(", ", guild.Adventurers.Select(a => $"{a.Name} ({a.Rank}, {a.Copper}c)"));
@@ -330,6 +333,7 @@ public class LongGameTests : GuildSceneFixture
             "IsShop", "ShopStock",              // v15 (HomeData)
             "Chest", "ShopForSale",             // v21 (HomeData)
             "EmptyCanteens",                    // v60 (AdventurerData)
+            "Wheat", "MainJobExperience", "PlayerMainJobExperience", // v61 (AdventurerData, SaveData)
         };
         if (targetVersion < 10)
             drop.Add("BusinessPlots");          // v10 (SaveData)

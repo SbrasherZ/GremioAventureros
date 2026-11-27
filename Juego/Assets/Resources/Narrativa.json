@@ -132,7 +132,8 @@
     { "Id": "trigo", "Unit": "fardo de trigo", "Units": "fardos de trigo", "Price": 4, "Rarity": 0, "Trivial": true },
     { "Id": "libro_cocinero", "Unit": "Libro de Cocinero Principiante", "Units": "libros de Cocinero Principiante", "Price": 100, "Rarity": 0, "Crafted": true, "Goods": "libro" },
     { "Id": "cantimplora", "Unit": "cantimplora vacía", "Units": "cantimploras vacías", "Price": 20, "Rarity": 0, "Crafted": true, "Goods": "utensilio" },
-    { "Id": "cantimplora_llena", "Unit": "cantimplora llena", "Units": "cantimploras llenas", "Price": 20, "Rarity": 0, "Crafted": true, "Goods": "agua" }
+    { "Id": "cantimplora_llena", "Unit": "cantimplora llena", "Units": "cantimploras llenas", "Price": 20, "Rarity": 0, "Crafted": true, "Goods": "agua" },
+    { "Id": "pan", "Unit": "pan", "Units": "panes", "Price": 20, "Rarity": 0, "Crafted": true, "Goods": "comida" }
   ],
   "Reports": [    { "Id": "EX01", "Situation": "success", "Text": "{G} volvieron de {M} sin un rasguño y con el contrato cumplido." },
     { "Id": "EX02", "Situation": "success", "Kind": "dungeon", "Party": "group", "Text": "{M} quedó sellada. {A} trae el informe; los demás traen hambre." },
@@ -288,7 +289,7 @@
     { "Id": "RA29", "Situation": "trait", "Moment": "curious", "Results": "success", "Text": "{A} tocó la palanca que nadie debía tocar. Se abrió la sala secreta." },
     { "Id": "RA30", "Situation": "trait", "Moment": "curious", "Text": "{A} tocó la palanca que nadie debía tocar. Se abrió el piso." },
     { "Id": "RA31", "Situation": "trait", "Moment": "distrustful", "Text": "{A} no abrió el cofre. Bien hecho: tenía dientes." },
-    { "Id": "RA32", "Situation": "trait", "Moment": "distrustful", "Text": "{A} revisó el pan del vendedor del gremio por si estaba envenenado. Estaba duro, nada más." },
+    { "Id": "RA32", "Situation": "trait", "Moment": "distrustful", "Text": "{A} revisó el pan del cocinero por si estaba envenenado. Estaba duro, nada más." },
     { "Id": "RA33", "Situation": "trait", "Moment": "generous", "Party": "group", "Text": "{A} repartió sus pociones antes de la sala del jefe. Se quedó sin ninguna y con amigos nuevos." },
     { "Id": "RA34", "Situation": "trait", "Moment": "generous", "Results": "success", "Text": "{A} pagó la ronda en la taberna con la paga entera. El tabernero le tiene mucho cariño." },
     { "Id": "RA35", "Situation": "trait", "Moment": "clumsy", "Text": "{A} pisó la placa de presión. Las dos placas de presión." },

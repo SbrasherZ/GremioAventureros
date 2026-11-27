@@ -996,6 +996,7 @@ public partial class GuildBootstrap
             && selectedItem != null
             && selectedItem.Kind == GearKind.Resource
             && selectedItem.Count > 0
+            && !Guild.IsGoods(guild.Story?.FindResource(selectedItem.ResourceId))
             && (AtStorage || AtShopCounter)
             && guild.StockUnits < Guild.StockCapacity;
 

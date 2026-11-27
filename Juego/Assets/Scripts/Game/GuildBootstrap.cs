@@ -350,6 +350,7 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         guild.Away.Clear();
         SummonUpToCapacity();
+        EnsureNpcCooksAndLog();
         CreateReceptionists();
         int outingKillExperience = ArenaBootstrap.PendingBossExperience;
         int levelBeforeReturn = guild.PlayerAdventurer?.Level ?? 0;
@@ -427,7 +428,20 @@ public partial class GuildBootstrap : MonoBehaviour
             Say(Spawn(adventurer, onCircle: true), "arrival", 0.5);
             Log($"{name} fue invocado desde otro mundo{TraitList(adventurer, " ({0})")}", LogTab.Town, adventurer);
         }
+        EnsureNpcCooksAndLog();
         lastCapacity = guild.Capacity;
+    }
+
+    void EnsureNpcCooksAndLog()
+    {
+        if (guild == null) return;
+        var promoted = new List<Adventurer>();
+        if (guild.EnsureNpcCooks(promoted) <= 0) return;
+        for (int i = 0; i < promoted.Count; i++)
+        {
+            var cook = promoted[i];
+            Log($"{cook.Name} se hace {DisplayText.Gendered(cook, "cocinero", "cocinera")}", LogTab.Town, cook);
+        }
     }
 
     // "Cobarde, Glotón" in the given format, or nothing for someone without traits.
@@ -547,6 +561,7 @@ public partial class GuildBootstrap : MonoBehaviour
         CloseInventoryMenu();
         CloseShopMenu();
         CloseContractsMenu();
+        CancelPlayerCooking();
         selectedBossAdventurer = null;
         inspectedNpc = null;
         ClearModerationUiState();
@@ -612,6 +627,7 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         if (showMainMenu || showCreator || showKingdomMenu)
         {
+            CancelPlayerCooking();
             var menuKeys = Keyboard.current;
             if (showCreator)
             {
@@ -657,32 +673,38 @@ public partial class GuildBootstrap : MonoBehaviour
         if (!showPause)
         {
             // the skip-tutorial confirmation is modal: nothing opens under it
-            if (tutorialSkipConfirm && TutorialDialogueOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
-            if (ChatPanelOpen(keyboard)) { prevPlayerPos = player.transform.position; return; } // typing in the simulated chat: no walking, looking or game keys
-            if (RenameInputOpen(keyboard)) { prevPlayerPos = player.transform.position; return; } // typing a viewer's new name: no walking, looking or game keys
-            if (ReturnSummaryPanelOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
-            if (MapPanelOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
-            if (OutingPanelOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
-            if (LogPanelOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
-            if (PartyNoteOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
-            if (PlotNoteOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
-            if (ClassMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
-            if (BossMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
-            if (ShowcaseMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
-            if (StorageMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
-            if (FaceGestureMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
-            if (InventoryMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
-            if (ShopMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
-            if (ContractsMenuOpen(keyboard, mouse)) { SyncCounterCursor(); prevPlayerPos = player.transform.position; return; }
-            if (CounterModeOpen(keyboard, mouse)) { prevPlayerPos = player.transform.position; return; }
-            if (TutorialDialogueOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
+            if ((tutorialSkipConfirm && TutorialDialogueOpen(keyboard))
+                || ChatPanelOpen(keyboard) // typing in the simulated chat: no walking, looking or game keys
+                || RenameInputOpen(keyboard) // typing a viewer's new name: no walking, looking or game keys
+                || ReturnSummaryPanelOpen(keyboard)
+                || MapPanelOpen(keyboard)
+                || OutingPanelOpen(keyboard)
+                || LogPanelOpen(keyboard)
+                || PartyNoteOpen(keyboard)
+                || PlotNoteOpen(keyboard)
+                || ClassMenuOpen(keyboard)
+                || BossMenuOpen(keyboard)
+                || ShowcaseMenuOpen(keyboard)
+                || StorageMenuOpen(keyboard)
+                || FaceGestureMenuOpen(keyboard)
+                || InventoryMenuOpen(keyboard)
+                || ShopMenuOpen(keyboard))
+            {
+                CancelPlayerCooking();
+                prevPlayerPos = player.transform.position;
+                return;
+            }
+            if (ContractsMenuOpen(keyboard, mouse)) { CancelPlayerCooking(); SyncCounterCursor(); prevPlayerPos = player.transform.position; return; }
+            if (CounterModeOpen(keyboard, mouse)) { CancelPlayerCooking(); prevPlayerPos = player.transform.position; return; }
+            if (TutorialDialogueOpen(keyboard)) { CancelPlayerCooking(); prevPlayerPos = player.transform.position; return; }
         }
         CloseStaleNpcSheet();
-        if (PauseMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
+        if (PauseMenuOpen(keyboard)) { CancelPlayerCooking(); prevPlayerPos = player.transform.position; return; }
         PlayerInviteKeys(keyboard);
         ReceptionKeys(keyboard);
         if (keyboard.kKey.wasPressedThisFrame) // to the combat arena; the guild is saved and boots again from it on the way back
         {
+            CancelPlayerCooking();
             Save();
             ArenaBootstrap.BossGear = guild.PlayerGear;
             ArenaBootstrap.BossLook = guild.PlayerLook;
@@ -711,6 +733,7 @@ public partial class GuildBootstrap : MonoBehaviour
         UpdateGate(keyboard);
         UpdateHouseDoors(keyboard);
         UpdateWell(keyboard);
+        UpdateCampfire(keyboard);
         prevPlayerPos = player.transform.position;
 
         if (HandleNpcSheetModerationKeys(keyboard))
@@ -777,7 +800,7 @@ public partial class GuildBootstrap : MonoBehaviour
     void UpdateNpcSheet(Keyboard keyboard)
     {
         if (!keyboard.eKey.wasPressedThisFrame) return;
-        if (NearGate() || (AtCounter && HasCounterRequest) || AtBossChair || AtStorage || AtShopCounter || AtMissionBoard || AtWell || NearbyShop() != null || NearbyOpenHouseDoor(out _) != null) return;
+        if (NearGate() || (AtCounter && HasCounterRequest) || AtBossChair || AtStorage || AtShopCounter || AtMissionBoard || AtWell || AtCampfire || NearbyShop() != null || NearbyOpenHouseDoor(out _) != null) return;
         if (inspectedNpc != null)
         {
             inspectedNpc = null;
@@ -1613,8 +1636,7 @@ public partial class GuildBootstrap : MonoBehaviour
     public void RequestMission(AdventurerNpc npc)
     {
         var a = npc.Data;
-        var (bread, spent) = guild.BuyProvisions(a);
-        if (bread > 0) Log($"{a.Name} {ProvisionsText(bread, spent)}", LogTab.Needs, a);
+        TryBuyBreadForNpc(a);
         var order = npc.Pending;
         npc.Pending = AdventurerNpc.Order.None;
         if (order != AdventurerNpc.Order.Mission && a.CanAscend && !guild.IsInjured(a) && TryAscension(npc)) return;
@@ -1652,6 +1674,18 @@ public partial class GuildBootstrap : MonoBehaviour
                     gather.Add(guild.ForestTrip(id, ForestTripName(id)));
                 }
                 options = gather;
+            }
+            else if (a.MainJobLevel(MainJob.Cook) > 0 && a.Wheat <= 0)
+            {
+                var wheatRes = guild.Story?.FindResource(NeedsTuning.WheatId);
+                int wheatPrice = wheatRes != null ? guild.ShowcasePrice(wheatRes) : 0;
+                if (wheatPrice > 0 && a.Copper < wheatPrice)
+                {
+                    var gather = options.FindAll(m => m.Gathers == NeedsTuning.WheatId);
+                    if (gather.Count == 0)
+                        gather.Add(guild.ForestTrip(NeedsTuning.WheatId, ForestTripName(NeedsTuning.WheatId)));
+                    options = gather;
+                }
             }
         }
         // Empty only for a viewer's party order when no dungeon fits or another party is under way,
@@ -2107,6 +2141,119 @@ public partial class GuildBootstrap : MonoBehaviour
             : "No tenés cantimploras: se compran en el Mostrador de Tienda.");
     }
 
+    // ---------- Bread trade and campfires ----------
+
+    const float CampfireReach = 2.5f; // metres from either campfire to cook or stay cooking
+    bool playerCooking;
+    float playerCookTimer;
+    Vector3 playerCookSpot;
+
+    static float FlatDistSq(Vector3 a, Vector3 b)
+    {
+        float dx = a.x - b.x, dz = a.z - b.z;
+        return dx * dx + dz * dz;
+    }
+
+    public Vector3 NearestCampfireSpot(Vector3 from)
+    {
+        Vector3 plaza = Furniture.PlazaCampfireSpot(GuildHall.EntranceCenter);
+        if (territory && territory.Plan != null)
+        {
+            Vector3 camp = new Vector3((float)territory.Plan.CampfireSpot.X, 0f, (float)territory.Plan.CampfireSpot.Z);
+            if (FlatDistSq(from, camp) < FlatDistSq(from, plaza)) return camp;
+        }
+        return plaza;
+    }
+
+    bool AtCampfire => player && FlatDistSq(player.transform.position, NearestCampfireSpot(player.transform.position)) <= CampfireReach * CampfireReach;
+
+    IEnumerable<Adventurer> PresentAdventurersInGuild()
+    {
+        var npcs = FindObjectsByType<AdventurerNpc>();
+        for (int i = 0; i < npcs.Length; i++)
+        {
+            var n = npcs[i];
+            if (n && n.Visible && !n.PlayerAvatar && n.Data != null && n.Current != AdventurerNpc.State.OnMission)
+                yield return n.Data;
+        }
+    }
+
+    internal void TryBuyBreadForNpc(Adventurer buyer)
+    {
+        if (guild == null || buyer == null) return;
+        foreach (var (seller, bought, spent) in guild.TryBuyBread(buyer, PresentAdventurersInGuild()))
+            Log($"{buyer.Name} compró {bought} {(bought == 1 ? "pan" : "panes")} a {seller.Name} por {Currency.Format(spent)}", LogTab.Needs, buyer);
+    }
+
+    internal bool TryBuyWheatForNpc(Adventurer cook)
+    {
+        if (guild == null || cook == null) return false;
+        if (!guild.TryBuyWheat(cook, out int bought, out int spent)) return false;
+        Log($"{cook.Name} compró {bought} {(bought == 1 ? "fardo de trigo" : "fardos de trigo")} en el mostrador por {Currency.Format(spent)}", LogTab.Sales, cook);
+        return true;
+    }
+
+    internal void FinishNpcCooking(Adventurer cook, int baked)
+    {
+        if (guild == null || cook == null) return;
+        guild.StockFoodShop(cook);
+        if (baked > 0)
+            Log($"{cook.Name} horneó {baked} {(baked == 1 ? "pan" : "panes")} en la fogata", LogTab.Needs, cook);
+    }
+
+    // Why the player cannot bake a loaf right now; null when they can.
+    string CookBlocker() =>
+        guild.PlayerMainJobLevel(MainJob.Cook) <= 0 ? "Necesitás el Libro de Cocinero Principiante."
+        : guild.PlayerGear.CountResource(NeedsTuning.WheatId) < NeedsTuning.WheatPerBread ? "Necesitás un fardo de trigo."
+        : guild.CanCook(guild.PlayerAdventurer) ? null : "Sin espacio en la mochila.";
+
+    void CancelPlayerCooking()
+    {
+        if (!playerCooking) return;
+        playerCooking = false;
+        playerCookTimer = 0f;
+        if (floatingNote == "Cocinando...") gateNoteUntil = 0f;
+    }
+
+    void UpdateCampfire(Keyboard keyboard)
+    {
+        if (building) { CancelPlayerCooking(); return; }
+        if (playerCooking)
+        {
+            if (!player || FlatDistSq(player.transform.position, playerCookSpot) > CampfireReach * CampfireReach)
+            {
+                CancelPlayerCooking();
+                return;
+            }
+            playerCookTimer += Time.deltaTime;
+            floatingNote = "Cocinando...";
+            gateNoteUntil = Time.unscaledTime + 0.25f;
+            if (playerCookTimer >= (float)NeedsTuning.CookSeconds)
+            {
+                playerCooking = false;
+                playerCookTimer = 0f;
+                if (guild.Cook(guild.PlayerAdventurer))
+                {
+                    ShowFloatingNote("Horneaste un pan.");
+                    Save();
+                }
+                else ShowFloatingNote(CookBlocker()); // the wheat or the room went while baking
+            }
+            return;
+        }
+        if (!keyboard.eKey.wasPressedThisFrame || !AtCampfire) return;
+        if (CookBlocker() is string blocker)
+        {
+            ShowFloatingNote(blocker);
+            return;
+        }
+        playerCooking = true;
+        playerCookTimer = 0f;
+        playerCookSpot = NearestCampfireSpot(player.transform.position);
+        floatingNote = "Cocinando...";
+        gateNoteUntil = Time.unscaledTime + 0.25f;
+    }
+
     // The narrated report (null if the data had nothing that fits: the plain line above is then all there is), the wall of
     // deeds, a line someone says on the way back in, and the guild's promotion if this mission earned it.
     string Narrate(MissionReport r, IList<AdventurerNpc> npcs, IList<int> levelBefore, IList<Rank> rankBefore, Rank guildRankBefore)
@@ -2324,7 +2471,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     // Read-only view for the PlayMode tests.
     public Guild Guild => guild;
-    public int GatheringCount => FindObjectsByType<AdventurerNpc>().Count(n => n.Current == AdventurerNpc.State.Gathering && !n.OnWellTrip);
+    public int GatheringCount => FindObjectsByType<AdventurerNpc>().Count(n => n.Current == AdventurerNpc.State.Gathering && !n.OnWellTrip && !n.OnCampfireTrip);
     public int PartySize => BossMissionRequest is CounterRequest req ? req.Party.Count : party.Count;
     public int CounterQueueCount
     {
@@ -2357,9 +2504,6 @@ public partial class GuildBootstrap : MonoBehaviour
     public event System.Action<string> Logged;
 
     void OnNeedsEvent(Adventurer a, string text) => Log($"{a.Name} {text}", LogTab.Needs, a);
-
-    static string ProvisionsText(int bread, int spent) =>
-        $"compra {(bread == 1 ? "1 pan" : $"{bread} panes")} por {Currency.Format(spent)}";
 
     void Log(string line, LogTab tab = LogTab.Adventures, Adventurer actor = null)
     {
@@ -2641,10 +2785,13 @@ public partial class GuildBootstrap : MonoBehaviour
             Row("Rasgos", traits);
         Row("Plata", Currency.Format(a.Copper));
 
-        bool isPlayer = a == guild.PlayerAdventurer; // its canteens are in the backpack
+        bool isPlayer = a == guild.PlayerAdventurer; // its canteens and bread are in the backpack
+        int breadCount = isPlayer ? guild.PlayerGear.CountResource(NeedsTuning.BreadId) : a.Bread;
         int fullCanteens = isPlayer ? guild.PlayerGear.CountResource(ShowcaseTuning.FullCanteenId) : a.Water;
         int emptyCanteens = isPlayer ? guild.PlayerGear.CountResource(ShowcaseTuning.CanteenId) : a.EmptyCanteens;
-        var carry = new List<string> { WeaponName(a), $"panes {a.Bread}", $"cantimploras {fullCanteens} llenas, {emptyCanteens} vacías", $"pociones {a.Potions}", $"antídotos {a.Antidotes}" };
+        var carry = new List<string> { WeaponName(a), $"panes {breadCount}", $"cantimploras {fullCanteens} llenas, {emptyCanteens} vacías", $"pociones {a.Potions}", $"antídotos {a.Antidotes}" };
+        if (a.MainJobLevel(MainJob.Cook) > 0)
+            carry.Add($"trigo {(isPlayer ? guild.PlayerGear.CountResource(NeedsTuning.WheatId) : a.Wheat)}");
         if (a.BigPack) carry.Add("mochila grande");
         foreach (var pair in a.Pack)
         {
@@ -2682,9 +2829,46 @@ public partial class GuildBootstrap : MonoBehaviour
         float actionBtnH = Mathf.Round(DevTabButtonHeight * s);
         if (npc != null && !npc.PlayerAvatar)
         {
-            if (GUILayout.Button("Invitar al grupo", UiTheme.Button, GUILayout.Height(actionBtnH)))
+            if (UiTheme.FitButton("Invitar al grupo", UiTheme.Button, actionBtnH))
                 InviteToGroup(npc);
             GUILayout.Space(Mathf.Round(4f * s));
+            string breadPriceText = Currency.Format(NeedsTuning.BreadPrice);
+            // Hand to hand, so only from the card in the world. Both are decided before either button changes the bread (IMGUI layout).
+            bool offerShown = !showBossMenu && !isPlayer && guild.PlayerGear.CountResource(NeedsTuning.BreadId) > 0;
+            bool buyShown = !showBossMenu && AdventurerMode && !isPlayer && a.MainJobLevel(MainJob.Cook) > 0 && a.Bread > NeedsTuning.CookKeepBread;
+            if (offerShown)
+            {
+                bool canOffer = a.Bread < NeedsTuning.CarryBread && a.Copper >= NeedsTuning.BreadPrice;
+                string offerLabel = canOffer
+                    ? $"Ofrecer pan ({breadPriceText})"
+                    : $"Ofrecer pan ({breadPriceText} · {(a.Bread >= NeedsTuning.CarryBread ? "ya lleva" : "sin cobre")})";
+                bool prevEnabled = GUI.enabled;
+                GUI.enabled = canOffer;
+                if (UiTheme.FitButton(offerLabel, canOffer ? UiTheme.Button : UiTheme.ButtonOff, actionBtnH) && guild.PlayerOffersBread(a))
+                {
+                    string seller = AdventurerMode ? $"a {guild.PlayerAdventurer.Name}" : "al gremio";
+                    Log($"{a.Name} compró 1 pan {seller} por {breadPriceText}", LogTab.Sales, a);
+                    Save();
+                }
+                GUI.enabled = prevEnabled;
+                GUILayout.Space(Mathf.Round(4f * s));
+            }
+            if (buyShown)
+            {
+                bool canBuy = guild.PlayerAdventurer.Copper >= NeedsTuning.BreadPrice && guild.PlayerGear.RoomFor(NeedsTuning.BreadId) >= 1;
+                string buyLabel = canBuy
+                    ? $"Comprar pan ({breadPriceText})"
+                    : $"Comprar pan ({breadPriceText} · {(guild.PlayerAdventurer.Copper < NeedsTuning.BreadPrice ? "sin cobre" : "sin espacio")})";
+                bool prevEnabled = GUI.enabled;
+                GUI.enabled = canBuy;
+                if (UiTheme.FitButton(buyLabel, canBuy ? UiTheme.Button : UiTheme.ButtonOff, actionBtnH) && guild.PlayerAsksBread(a))
+                {
+                    Log($"{guild.PlayerAdventurer.Name} compró 1 pan a {a.Name} por {breadPriceText}", LogTab.Sales, guild.PlayerAdventurer);
+                    Save();
+                }
+                GUI.enabled = prevEnabled;
+                GUILayout.Space(Mathf.Round(4f * s));
+            }
         }
         GUILayout.BeginHorizontal();
         UiTheme.FitButton("Llamar", UiTheme.ButtonOff, actionBtnH);
@@ -2998,6 +3182,12 @@ public partial class GuildBootstrap : MonoBehaviour
         {
             title = "Pozo de la plaza";
             rows.Add(("E", "Llenar cantimploras"));
+            return true;
+        }
+        if (AtCampfire)
+        {
+            title = "Fogata";
+            rows.Add(("E", "Cocinar pan"));
             return true;
         }
         if (inspectedNpc == null && LookedAtNpc() is AdventurerNpc target)

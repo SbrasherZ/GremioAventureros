@@ -265,7 +265,7 @@ namespace AdventurersGuild.Core
             return true;
         }
 
-        int CountCellsFreedByRemoving(string resourceId, int takeUnits)
+        internal int CountCellsFreedByRemoving(string resourceId, int takeUnits)
         {
             int left = takeUnits;
             int freed = 0;

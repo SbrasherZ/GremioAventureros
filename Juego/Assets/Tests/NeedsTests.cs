@@ -78,33 +78,6 @@ namespace AdventurersGuild.Core.Tests
             Assert.LessOrEqual(a.Thirst, NeedsTuning.Full);
         }
 
-        [Test]
-        public void BuyProvisionsSellsOnlyBreadUpToLimitWithinCopperAndPaysTill()
-        {
-            var g = new Guild { Copper = 100 };
-
-            // Full buyer: carries 0, has enough for 3 bread (90c). No water is sold at the reception.
-            var rich = new Adventurer("Tobias") { Copper = 200 };
-            var (b1, s1) = g.BuyProvisions(rich);
-            Assert.AreEqual((NeedsTuning.CarryBread, NeedsTuning.CarryBread * NeedsTuning.BreadPrice), (b1, s1));
-            Assert.AreEqual((NeedsTuning.CarryBread, 0, 0, 200 - s1), (rich.Bread, rich.Water, rich.EmptyCanteens, rich.Copper));
-            Assert.AreEqual(100 + s1, g.Copper);
-            Assert.AreEqual(s1, g.ShopIncomeToday);
-
-            // Does not buy when already at or above BuyBelow.
-            var stocked = new Adventurer("Sen") { Bread = NeedsTuning.BuyBelow, Copper = 500 };
-            Assert.AreEqual((0, 0), g.BuyProvisions(stocked));
-            Assert.AreEqual((NeedsTuning.BuyBelow, 0, 500), (stocked.Bread, stocked.Water, stocked.Copper));
-
-            // Tight on copper: 70c buys 2 bread (60c).
-            var poor = new Adventurer("Kaede") { Copper = 70 };
-            var (b2, s2) = g.BuyProvisions(poor);
-            Assert.AreEqual((2, 60), (b2, s2));
-            Assert.AreEqual((2, 0, 10), (poor.Bread, poor.Water, poor.Copper));
-            Assert.AreEqual(100 + s1 + 60, g.Copper);
-            Assert.AreEqual(s1 + 60, g.ShopIncomeToday);
-        }
-
         static Guild WithPlayer(out Adventurer me)
         {
             var g = new Guild();
@@ -191,16 +164,17 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
-        public void NewcomersArriveWithAFullCanteen()
+        public void NewcomersArriveWithAFullCanteenAndBread()
         {
             var g = WithPlayer(out var me);
-            g.GiveArrivalCanteen(me);
+            g.GiveArrivalKit(me);
             Assert.AreEqual((0, NeedsTuning.ArrivalCanteens), Backpack(g));
-            Assert.AreEqual(0, me.Water);
+            Assert.AreEqual(NeedsTuning.ArrivalBread, g.PlayerGear.CountResource(NeedsTuning.BreadId));
+            Assert.AreEqual((0, 0), (me.Water, me.Bread));
 
             var npc = new Adventurer("Mira");
-            g.GiveArrivalCanteen(npc);
-            Assert.AreEqual((NeedsTuning.ArrivalCanteens, 0), (npc.Water, npc.EmptyCanteens));
+            g.GiveArrivalKit(npc);
+            Assert.AreEqual((NeedsTuning.ArrivalCanteens, 0, NeedsTuning.ArrivalBread), (npc.Water, npc.EmptyCanteens, npc.Bread));
         }
 
         [Test]

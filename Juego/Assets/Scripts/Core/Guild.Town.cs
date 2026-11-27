@@ -139,7 +139,7 @@ namespace AdventurersGuild.Core
         {
             int value = ResourceValue;
             foreach (var pair in Stock)
-                if (which(pair.Key) && Story.FindResource(pair.Key) is Resource r) value += pair.Value * PriceToday(r);
+                if (which(pair.Key) && Story.FindResource(pair.Key) is Resource r && !IsGoods(r)) value += pair.Value * PriceToday(r);
             return Kingdoms.ApplySalePrice(Kingdom, value);
         }
 
@@ -217,6 +217,13 @@ namespace AdventurersGuild.Core
         public int SellPack(Adventurer a, Haul h = null)
         {
             h ??= new Haul();
+            if (a == null) return 0;
+            if (a != PlayerAdventurer && a.MainJobLevel(MainJob.Cook) > 0
+                && a.Pack.TryGetValue(NeedsTuning.WheatId, out int wheatUnits) && wheatUnits > 0)
+            {
+                a.Wheat += wheatUnits;
+                a.Pack.Remove(NeedsTuning.WheatId);
+            }
             int paid = 0;
             var (woodNeed, stoneNeed) = MaterialsNeeded(a);
             var home = HomeOf(a);
@@ -461,7 +468,7 @@ namespace AdventurersGuild.Core
             var order = ActiveCrownOrder;
             int delivered = 0;
             foreach (var id in Stock.Keys.ToList())
-                if (Story.FindResource(id) != null && UseOf(id) != ResourceUse.Shop)
+                if (Story.FindResource(id) is Resource r && !IsGoods(r) && UseOf(id) != ResourceUse.Shop)
                 {
                     if (order != null && id == order.ResourceId) delivered += Stock[id];
                     Stock.Remove(id);
@@ -796,7 +803,7 @@ namespace AdventurersGuild.Core
             a.Copper -= paid;
             Copper += paid;
             TownIncomeToday += paid;
-            Homes.Add(new Home { Owner = a, Plot = plot, Stage = HomeStage.Plot, Seed = seed, IsShop = true, Trade = TradeOf(a.Name), Owed = price - paid });
+            Homes.Add(new Home { Owner = a, Plot = plot, Stage = HomeStage.Plot, Seed = seed, IsShop = true, Trade = TradeOf(a), Owed = price - paid });
             return true;
         }
 
@@ -838,18 +845,20 @@ namespace AdventurersGuild.Core
             }
         }
 
-        // The Boss buys units from an NPC's shop sale list for the guild's Stock, paying the owner from the guild's Copper.
+        // The Boss buys units from an NPC's shop sale list, paying the owner from the guild's Copper (goods go to PlayerGear, resources to Stock).
         public bool BossBuysAtShop(Home shop, Resource r, int units)
         {
             if (shop == null || !shop.IsShop || shop.Owner == null || r == null || units <= 0) return false;
             if (!shop.ShopForSale.TryGetValue(r.Id, out int available) || available < units) return false;
             long totalLong = (long)ShopSellPrice(r) * units;
-            if (totalLong > Copper || StockUnits + units > StockCapacity) return false;
+            bool toBackpack = IsGoods(r);
+            if (totalLong > Copper || (toBackpack ? PlayerGear.RoomFor(r.Id) < units : StockUnits + units > StockCapacity)) return false;
             int total = (int)totalLong;
             Copper -= total;
             shop.Owner.Copper += total;
             Take(shop.ShopForSale, r.Id, units);
-            Add(Stock, r.Id, units);
+            if (toBackpack) PlayerGear.AddResource(r.Id, units, r.Rarity);
+            else Add(Stock, r.Id, units);
             return true;
         }
 
@@ -929,7 +938,7 @@ namespace AdventurersGuild.Core
             Copper += paid;
             TownIncomeToday += paid;
             h.Owner = a;
-            h.Trade = TradeOf(a.Name);
+            h.Trade = TradeOf(a);
             h.Owed = price - paid;
             h.ForSale = false;
             return true;

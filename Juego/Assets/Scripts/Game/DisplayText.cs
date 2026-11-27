@@ -362,7 +362,7 @@ public static class DisplayText
         return "";
     }
 
-    static readonly string[] TradeNames = { "Botica", "Curtiduría", "Herrería" }; // Trade order
+    static readonly string[] TradeNames = { "Botica", "Curtiduría", "Herrería", "Comida" }; // Trade order
     public static string Of(Trade t) => TradeNames[(int)t];
 
     static readonly string[] DistrictNames = { "barrio noble", "barrio medio", "barrio del borde" }; // District order
