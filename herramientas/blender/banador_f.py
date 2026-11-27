@@ -47,6 +47,7 @@ LIFT_Z = (0.03, 0.09)    # m over the crotch: hull lift off at the first height,
 LIFT_TOP = 0.03      # m over the nipple line the lift fades out by LIFT_TOP more (straps lie on the skin)
 FACE_EASE = 0.0007    # m: the middle of every cloth triangle stays this far over the skin
 FACE_ROUNDS = 4
+UNFOLD_DOT = 0.5     # neighbour triangles' normals closer than this (60 degrees) are a crease to smooth
 UNFOLD_ROUNDS = 12   # (tela_base's basis angle on the bridge, tried here, folded a seam where the bridge meets the
                      # bust at bar 100: 283 pairs; without it, 0-1)
 SMOOTH = 4           # rounds of neighbour mean over the whole cloth before it is put back over the skin
@@ -76,7 +77,10 @@ KNIT = dict(src="rough_linen", rep=14.0, nor=0.9, mix=0.45, grain=2.5, rough=(0.
 # UnderwearCatalog numbers (School*)
 SCHOOL = dict(side=0.09, gus=(0.26, 0.42), taper=(0.60, 1.00), curve=(1.50, 1.20), neck=(0.08, 0.02), arm_u=0.80,
               strap_w=0.028, strap_off=0.0)
-TAG_SMOOTH = 40      # rounds along the patch outline, corners fixed
+TAG_UP = 0.0008      # m the patch stands over the cloth it is laid on
+TAG_NU, TAG_NV = 21, 10     # patch grid
+TAG_NECK = 0.008     # m the patch's top stays under the front neckline
+TAG_MIN_SCALE = 0.5
 TAG = dict(w=0.10, h=0.045, dz=0.035, col=(0.93, 0.93, 0.94))    # name patch: size, centre over the nipple line
 SUITS = {
     "escolar": dict(name="banador_escolar_f", cut=SCHOOL, col=SCHOOL_NAVY, tag=True, flap=False),
@@ -311,7 +315,7 @@ def smooth_border(skin, rows, tris):
 # ------------------------------------------------------------------ the cloth for one body shape
 
 class Cloth:
-    def __init__(self, skin, M, rows, tris, tagged=None):
+    def __init__(self, skin, M, rows, tris):
         self.skin, self.M, self.T = skin, M, tris
         self.n = len(rows)
         self.S = sparse(rows, self.n)
@@ -331,22 +335,6 @@ class Cloth:
                 k = (min(e), max(e))
                 cnt[k] = cnt.get(k, 0) + 1
         self.hem_edges = [k for k, c in cnt.items() if c == 1]
-        # the name patch's outline: edges between patch and swimsuit triangles (kept straight in every shape)
-        side = {}
-        for f, (a, b, c) in enumerate(tris):
-            for e in ((a, b), (b, c), (c, a)):
-                side.setdefault((min(e), max(e)), set()).add(bool(tagged[f]) if tagged is not None else False)
-        tag_e = np.array([k for k, v in side.items() if len(v) == 2]).reshape(-1, 2)
-        self.ti = np.concatenate([tag_e[:, 0], tag_e[:, 1]]) if len(tag_e) else np.zeros(0, int)
-        self.tj = np.concatenate([tag_e[:, 1], tag_e[:, 0]]) if len(tag_e) else np.zeros(0, int)
-        self.tag_fix = np.zeros(self.n, bool)     # the patch's 4 corners stay put while its sides are straightened
-        if len(tag_e):
-            B = mix(self.S, skin.P0, self.n)
-            ov = np.unique(tag_e)
-            zc = M["crotch"] + M["nipH"] + TAG["dz"]
-            for cx in (-TAG["w"] / 2, TAG["w"] / 2):
-                for cz in (zc - TAG["h"] / 2, zc + TAG["h"] / 2):
-                    self.tag_fix[ov[np.argmin(np.hypot(B[ov, 0] - cx, B[ov, 2] - cz))]] = True
         self.border = np.zeros(self.n, bool)
         self.border[[v for e in self.hem_edges for v in e]] = True
         keep = np.zeros(len(skin.P0), bool)
@@ -368,6 +356,7 @@ class Cloth:
             Q = P[E[m, 0], :2] + (P[E[m, 1], :2] - P[E[m, 0], :2]) * u[:, None]
             R[i] = fvd.hull_radius(Q - ax, self.ts)
         R[~np.isfinite(R)] = 0
+        self.H = R.copy()    # the section hulls alone: the horizontal bridges (lift_h)
         # vertical closing per column with a disc of BRIDGE_V: dilate then erode in the (z, r) plane
         k = int(BRIDGE_V / DZ)
         off = np.arange(-k, k + 1)
@@ -439,6 +428,18 @@ class Cloth:
         push[idx] = np.hypot(nz - z, nr - r)
         return G, push
 
+    def lift_h(self, G):
+        """Cloth under its section's hull goes straight out to it, level (the bridges between the breasts and over the
+        cleft stay taut sheets)."""
+        ax = np.array(pp.AXIS)
+        r_h, share = self.lift_r(self.H, G)
+        d = G[:, :2] - ax
+        rc = np.linalg.norm(d, axis=1)
+        push = np.maximum(r_h + EASE - rc, 0) * share
+        G = G.copy()
+        G[:, :2] += d / np.maximum(rc, 1e-9)[:, None] * push[:, None]
+        return G
+
     def relax_on_surface(self, G, idx, Rm):
         """Even out the lifted cloth inside the lifted surface: neighbour means of its parameters (angle round the
         axis, height), then the radius from the surface. A fold-free spread with the unlifted cloth as a fixed rim (3D
@@ -495,27 +496,18 @@ class Cloth:
         for _ in range(SMOOTH):
             mean = np.stack([np.bincount(self.ei, G[self.ej, c], self.n) for c in range(3)], 1) / self.deg[:, None]
             G[inner] += 0.5 * (mean[inner] - G[inner])
+        # every smoothing sags the bridge into the cleavage (the V and groove under the patch, author 2026-11-27): back
+        # out level onto the section hulls after each (the full lift here folded the under-bust curtain: 456 pairs)
+        G = self.lift_h(G)
         G = self.out_of_skin(G, P, tree)
         G = self.unfold(G, P, tree)
-        G = self.straight_tag(G)
+        G = self.lift_h(G)
         return G, push
 
-    def straight_tag(self, G):
-        """Relax the name patch's outline along itself (the bust-100 spread left it ragged)."""
-        if not len(self.ti):
-            return G
-        idx = np.unique(self.ti)
-        idx = idx[~self.tag_fix[idx]]
-        deg = np.bincount(self.ti, minlength=self.n).astype(float)
-        G = G.copy()
-        for _ in range(TAG_SMOOTH):
-            m = np.stack([np.bincount(self.ti, G[self.tj, c], self.n) for c in range(3)], 1) / np.maximum(deg, 1)[:, None]
-            G[idx] += 0.5 * (m[idx] - G[idx])
-        return G
-
-    def unfold(self, G, P, tree=None):
-        """Triangle pairs folded over each other (the seam where the cloth leaves the big bust for the curtain under it):
-        smooth them and two rings round them in 3D, then back over the skin."""
+    def unfold(self, G, P, tree=None, keep=None, dot=None):
+        """Triangle pairs folded over each other or creased sharply (UNFOLD_DOT; the seams where the cloth leaves the big
+        bust for the bridge and the curtain read as thin light lines, author 2026-11-27): smooth them and two rings round
+        them in 3D, back out level onto the section hulls and over the skin. `keep`: vertices left alone (the patch)."""
         if not hasattr(self, "pairs"):
             E = {}
             for f, (a, b, c) in enumerate(self.T):
@@ -526,7 +518,7 @@ class Cloth:
         for _ in range(UNFOLD_ROUNDS):
             n = np.cross(G[T[:, 1]] - G[T[:, 0]], G[T[:, 2]] - G[T[:, 0]])
             n /= np.maximum(np.linalg.norm(n, axis=1), 1e-15)[:, None]
-            bad = self.pairs[(n[self.pairs[:, 0]] * n[self.pairs[:, 1]]).sum(1) < 0]
+            bad = self.pairs[(n[self.pairs[:, 0]] * n[self.pairs[:, 1]]).sum(1) < (UNFOLD_DOT if dot is None else dot)]
             if not len(bad):
                 break
             m = np.zeros(self.n, bool)
@@ -534,10 +526,13 @@ class Cloth:
             for _ in range(2):
                 m[self.ej[m[self.ei]]] = True
             m &= ~self.border
+            if keep is not None:
+                m[keep] = False
             idx = np.where(m)[0]
             for _ in range(10):
                 mean = np.stack([np.bincount(self.ei, G[self.ej, c], self.n) for c in range(3)], 1) / self.deg[:, None]
                 G[idx] += 0.5 * (mean[idx] - G[idx])
+            G = self.lift_h(G)
             G = self.out_of_skin(G, P, tree, sub=idx)
         return G
 
@@ -610,7 +605,7 @@ def hem_offset(cl, G, Nn):
     return out
 
 
-def set_weights(ob, cl, skin, bidx, samples):
+def set_weights(ob, cl, skin, bidx, samples, patch=()):
     """Each cloth vertex takes the weights of the skin under it on the WEIGHT_KEYS shapes (averaged).
     From its source skin alone, the cloth that a bust-100 bridge laid over the armhole kept the bust bones while the
     skin under it follows the arm: arms down, that skin came through (author, 2026-11-27; 145 spots)."""
@@ -621,7 +616,8 @@ def set_weights(ob, cl, skin, bidx, samples):
             loc, _, k, _ = bvh.find_nearest(Vector(g))
             tri = skin.T[k]
             W[i] += (skin.Wb[tri] * bary_of(P, tri, np.array(loc))[:, None]).sum(0)
-    Wv = np.vstack([W, W[bidx]]) / len(samples)
+    W /= len(samples)
+    Wv = np.vstack([W, W[bidx]] + ([np.array([(W[t] * b[:, None]).sum(0) for t, b in patch])] if len(patch) else []))
     me = ob.data
     for g in skin.groups:
         ob.vertex_groups.new(name=g)
@@ -648,67 +644,32 @@ def bary_of(P, tri, q):
     return np.array((1 - y - z, y, z))
 
 
-def cut_by(rows, tris, f, only, Q):
-    """Split the triangles that `only` accepts along f = 0, keeping both sides (new vertices mix the rows; their
-    positions Q are mixed the same way)."""
-    rows = list(rows)
-    f = list(f)
-    Q = list(Q)
-    made = {}
-
-    def cross(a, b):
-        k = (min(a, b), max(a, b))
-        if k not in made:
-            t = f[a] / (f[a] - f[b])
-            r = {}
-            for s_, w in rows[a].items():
-                r[s_] = r.get(s_, 0.0) + (1 - t) * w
-            for s_, w in rows[b].items():
-                r[s_] = r.get(s_, 0.0) + t * w
-            made[k] = len(rows)
-            rows.append(r)
-            f.append(0.0)
-            Q.append(Q[a] * (1 - t) + Q[b] * t)
-        return made[k]
-    out = []
-    for tri in tris:
-        if not only(tri) or all(f[v] >= 0 for v in tri) or all(f[v] <= 0 for v in tri):
-            out.append(tuple(tri))
-            continue
-        pos, neg = [], []
-        for k in range(3):
-            a, b = tri[k], tri[(k + 1) % 3]
-            if f[a] >= 0:
-                pos.append(a)
-            if f[a] <= 0:
-                neg.append(a)
-            if (f[a] > 0 > f[b]) or (f[a] < 0 < f[b]):
-                c = cross(a, b)
-                pos.append(c)
-                neg.append(c)
-        for poly in (pos, neg):
-            for k in range(1, len(poly) - 1):
-                if len({poly[0], poly[k], poly[k + 1]}) == 3:
-                    out.append((poly[0], poly[k], poly[k + 1]))
-    return rows, np.array(out), np.array(Q)
-
-
-def tag_cut(skin, rows, tris, M):
-    """The white name patch is the cloth itself, cut along a rectangle on the chest and given its own material: a patch
-    laid over the cloth broke into strips on the bust-100 bridge and sank under it with the arms down (author, 2026-11-27).
-    Cut on the settled basis cloth, not on the skin: the sternum's bridge moves the cloth and bent a skin-cut outline."""
-    zc = M["crotch"] + M["nipH"] + TAG["dz"]
-    lines = (lambda B: B[:, 0] + TAG["w"] / 2, lambda B: TAG["w"] / 2 - B[:, 0],
-             lambda B: B[:, 2] - (zc - TAG["h"] / 2), lambda B: (zc + TAG["h"] / 2) - B[:, 2])
-    Q = Cloth(skin, M, rows, tris).shape(skin.P0)[0]
-    for fn in lines:
-        front = Q[:, 1] < pp.AXIS[1]
-        rows, tris, Q = cut_by(rows, tris, fn(Q), lambda t: front[list(t)].all(), Q)
-    C = Q[tris].mean(1)
-    inside = C[:, 1] < pp.AXIS[1]
-    for fn in lines:
-        inside &= fn(C) > 0
-    return rows, tris, inside
+def patch_place(G, cl, zc0):
+    """The white name patch: a separate grid laid over the cloth shape G as a rigid rectangle, upright and facing front,
+    centred on x = 0 at TAG["dz"] over this shape's nipple line (never higher than in the basis), TAG_UP over the
+    cloth, shrunk evenly if the neckline comes down to it (author, 2026-11-27: a sewn patch does not stretch; «más derecho
+    y más al centro del busto»). Cut into the cloth and moved there, it dragged the cloth round it into a crease arc.
+    Returns the points and, for each, the cloth triangle and barycentrics it sits on (its weights)."""
+    M = cl.M
+    h = G[:, 2] - M["crotch"]
+    chest = (~cl.border) & (np.abs(G[:, 0]) > 0.03) & (np.abs(G[:, 0]) < 0.15) & (h > 0.25) & (h < M["neck"])
+    nip_z = G[chest][np.argmin(G[chest, 1]), 2]
+    zc = min(zc0, nip_z + TAG["dz"])
+    neck = cl.border & (G[:, 1] < pp.AXIS[1]) & (np.abs(G[:, 0]) < TAG["w"] / 2) & (h > M["nipH"] - 0.05)
+    scale = 1.0
+    if neck.any():
+        scale = float(np.clip((G[neck, 2].min() - TAG_NECK - zc) / (TAG["h"] / 2), TAG_MIN_SCALE, 1.0))
+    bvh = BVHTree.FromPolygons([tuple(p) for p in G], [tuple(t) for t in cl.T])
+    pts, on = [], []
+    for j in range(TAG_NV):
+        for i in range(TAG_NU):
+            x = (i / (TAG_NU - 1) - 0.5) * TAG["w"] * scale
+            z = zc + (j / (TAG_NV - 1) - 0.5) * TAG["h"] * scale
+            hit, hn, k, _ = bvh.ray_cast(Vector((x, -0.5, z)), Vector((0, 1, 0)))
+            assert hit is not None, (x, z)
+            pts.append(np.array(hit) + np.array(hn) * TAG_UP)
+            on.append((cl.T[k], bary_of(G, cl.T[k], np.array(hit))))
+    return np.array(pts), on
 
 
 # ------------------------------------------------------------------ build
@@ -724,10 +685,7 @@ def build(body, rig, spec, keys=True):
     rows, tris = clip(skin, d)
     rows, tris = split(rows, tris)
     rows = smooth_border(skin, rows, tris)
-    tagged = np.zeros(len(tris), bool)
-    if spec.get("tag"):
-        rows, tris, tagged = tag_cut(skin, rows, tris, M)
-    cl = Cloth(skin, M, rows, tris, tagged)
+    cl = Cloth(skin, M, rows, tris)
     print("tela: %d vertices, %d triangulos, %d aristas de borde" % (cl.n, len(tris), len(cl.hem_edges)))
     kb = body.data.shape_keys.key_blocks
     P0 = skin.P0
@@ -741,18 +699,28 @@ def build(body, rig, spec, keys=True):
     bidx = np.where(cl.border)[0]
     wall = {v: cl.n + i for i, v in enumerate(bidx)}
 
+    zc0 = M["crotch"] + M["nipH"] + TAG["dz"]
+    tag0 = cl.n + len(bidx)
+
     def full(G, N):
-        return np.vstack([G + hemd, G[bidx] - N[bidx] * (EASE - 0.0001)])
+        parts = [G + hemd, G[bidx] - N[bidx] * (EASE - 0.0001)]
+        if spec.get("tag"):
+            parts.append(patch_place(G, cl, zc0)[0])
+        return np.vstack(parts)
     me = bpy.data.meshes.new(spec["name"])
     bm = bmesh.new()
     V = [bm.verts.new(p) for p in full(G0, N0)]
-    for (a, b, c), t in zip(tris, tagged):
-        bm.faces.new((V[a], V[b], V[c])).material_index = int(t)
+    for a, b, c in tris:
+        bm.faces.new((V[a], V[b], V[c]))
     for a, b in cl.hem_edges:
         try:
             bm.faces.new((V[a], V[b], V[wall[b]], V[wall[a]]))
         except ValueError:
             pass
+    for j in range(TAG_NV - 1 if spec.get("tag") else 0):
+        for i in range(TAG_NU - 1):
+            a = tag0 + j * TAG_NU + i
+            bm.faces.new((V[a], V[a + 1], V[a + TAG_NU + 1], V[a + TAG_NU])).material_index = 1
     bm.to_mesh(me)
     bm.free()
     ob = bpy.data.objects.new(spec["name"], me)
@@ -793,7 +761,7 @@ def build(body, rig, spec, keys=True):
         if not any(n == k.name for k in (ob.data.shape_keys.key_blocks if ob.data.shape_keys else [])):
             P = np.array([v.co for v in kb[n].data])
             samples.append((P, cl.shape(P)[0]))
-    set_weights(ob, cl, skin, bidx, samples)
+    set_weights(ob, cl, skin, bidx, samples, patch_place(G0, cl, zc0)[1] if spec.get("tag") else [])
     return ob, cl, M
 
 
