@@ -53,7 +53,9 @@ public static class ResourceText
             if (resourceId == ShowcaseTuning.CookBookId)
                 lines.Add("Para desbloquear la profesión de Cocinero; doble clic para leerlo.");
             else if (resourceId == ShowcaseTuning.CanteenId)
-                lines.Add("Para llevar agua.");
+                lines.Add("Para llevar agua; se llena en el pozo de la plaza.");
+            else if (resourceId == ShowcaseTuning.FullCanteenId)
+                lines.Add($"Beberla da {NeedsTuning.WaterRestores} de sed y queda vacía.");
             return lines;
         }
 

@@ -88,7 +88,7 @@ namespace AdventurersGuild.Core.Tests
             StringAssert.Contains("\"Family\":16", json);
             StringAssert.Contains("\"Family\":17", json);
             StringAssert.Contains("\"Family\":15", json);
-            Assert.AreEqual(59, SaveFormat.Version); // 59: resource listings replace DisplayCase
+            Assert.AreEqual(60, SaveFormat.Version); // 60: canteens (EmptyCanteens)
             var r = SaveFormat.Restore(SaveFormat.Read(json));
             for (int i = 0; i < g.Adventurers.Count; i++)
             {

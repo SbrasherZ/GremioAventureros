@@ -400,6 +400,17 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void CampfireSpotIsClearOfEveryTent()
+        {
+            foreach (int seed in AllSeeds())
+            {
+                var plan = TownPlan.Generate(seed);
+                for (int i = 0; i < plan.TentCapacity; i++)
+                    Assert.GreaterOrEqual(plan.CampfireSpot.DistanceTo(plan.TentSpot(i)), 4.0, $"seed {seed}: campfire too close to tent {i}");
+            }
+        }
+
+        [Test]
         public void CampTentsStayInCampSectorAndStreetsExcludePlotsPlazaAndCamp()
         {
             foreach (int seed in new[] { 1, 5, 12, 25 })

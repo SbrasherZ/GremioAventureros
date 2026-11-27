@@ -246,6 +246,7 @@ namespace AdventurersGuild.Core
         public List<StockData> Pack; // resources they carry; missing before version 8: none
         public double Hunger, Thirst; // missing before version 11: NeedsTuning.Full
         public int Bread, Water;      // missing before version 11: 0
+        public int EmptyCanteens;     // missing before version 60: 0
         public double Social;         // missing before version 12: NeedsTuning.Full
         public int Grudges;           // missing before version 17: 0
         public int Potions, Antidotes; // missing before version 24: 0
@@ -449,7 +450,9 @@ namespace AdventurersGuild.Core
         // 59: resource listings replace buildable Display Cases (SaveData.Listings); older saves refund display cases and
         //     upgrades, return stall units to Stock, convert stalls to listings, drop DisplayCase placements, and return
         //     unappraised Rare+ SaleList weapons to Storage.
-        public const int Version = 59;
+        // 60: canteens (AdventurerData.EmptyCanteens); older saves keep Water as full canteens up to the carry limit, and the
+        //     player's own character moves its into the backpack (on Restore).
+        public const int Version = 60;
         const int OldDisplayCaseMaxLevel = 3;
         static int OldDisplayCaseUpgradeCost(int level) => Guild.Cost(Building.DisplayCase) * 2 * level;
         static readonly CellRect OldReception = new CellRect(-6, -4, 6, 4);
@@ -494,6 +497,7 @@ namespace AdventurersGuild.Core
                 if (data.Version < 42) a.BossRelation = 0;
                 if (data.Version < 49) a.GatheringExperience = 0;
                 if (data.Version < 50) a.ClassPending = false;
+                if (data.Version < 60) { a.Water = Math.Min(a.Water, ShowcaseTuning.CanteenCarry); a.EmptyCanteens = 0; }
                 if (!Enum.IsDefined(typeof(AdventurerClass), a.Class)) throw new SerializationException($"Unknown class {(int)a.Class}");
                 if (!Enum.IsDefined(typeof(Gender), a.Gender)) throw new SerializationException($"Unknown gender {(int)a.Gender}");
             }
@@ -824,7 +828,7 @@ namespace AdventurersGuild.Core
                     AscensionCooldown = a.AscensionCooldown, Grudges = a.Grudges, BossRelation = a.BossRelation, Copper = a.Copper, Gear = a.Gear,
                     Weapon = Of(a.MainHand), OffHand = Of(a.OffHand), ViewerId = a.ViewerId, ChatName = a.ChatName,
                     Traits = a.Traits == null ? null : new List<string>(a.Traits), Tent = a.Tent, Pack = Of(a.Pack),
-                    Hunger = a.Hunger, Thirst = a.Thirst, Bread = a.Bread, Water = a.Water, Social = a.Social,
+                    Hunger = a.Hunger, Thirst = a.Thirst, Bread = a.Bread, Water = a.Water, EmptyCanteens = a.EmptyCanteens, Social = a.Social,
                     Potions = a.Potions, Antidotes = a.Antidotes, BigPack = a.BigPack,
                     Memories = a.Memories?.Entries.ConvertAll(m => new MemoryData
                     {
@@ -993,6 +997,7 @@ namespace AdventurersGuild.Core
                     Social = double.IsNaN(a.Social) ? NeedsTuning.Full : Math.Clamp(a.Social, 0, NeedsTuning.Full),
                     Bread = Math.Max(0, a.Bread),
                     Water = Math.Max(0, a.Water),
+                    EmptyCanteens = Math.Max(0, a.EmptyCanteens),
                     Potions = Math.Max(0, a.Potions),
                     Antidotes = Math.Max(0, a.Antidotes),
                     BigPack = a.BigPack,
@@ -1169,6 +1174,13 @@ namespace AdventurersGuild.Core
                 if (restoredWeapon != null) g.PlayerStorage.Weapons.Add(restoredWeapon);
             }
             Units(d.PlayerStorageResources, g.PlayerStorage.Resources);
+            // The player's own character carries canteens in the backpack: Water of a save older than 60 moves there, as far
+            // as the carry limit and the room allow.
+            if (g.PlayerAdventurer is Adventurer me && me.Water > 0)
+            {
+                g.PlayerGear.AddResource(ShowcaseTuning.FullCanteenId, Math.Min(me.Water, ShowcaseTuning.CanteenCarry - g.PlayerCanteens()));
+                me.Water = 0;
+            }
             // A block that breaks the rules (hand-edited file) starts over unspent rather than giving free points.
             var stats = new StatBlock(d.PlayerLevel);
             if (d.PlayerStats != null && d.PlayerStats.Count == StatBlock.Count)

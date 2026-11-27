@@ -329,6 +329,7 @@ public class LongGameTests : GuildSceneFixture
             "Gathers",                          // v14 (MissionData)
             "IsShop", "ShopStock",              // v15 (HomeData)
             "Chest", "ShopForSale",             // v21 (HomeData)
+            "EmptyCanteens",                    // v60 (AdventurerData)
         };
         if (targetVersion < 10)
             drop.Add("BusinessPlots");          // v10 (SaveData)

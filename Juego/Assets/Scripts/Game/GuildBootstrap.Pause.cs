@@ -161,7 +161,7 @@ public partial class GuildBootstrap
             Title = "Otros",
             Entries = new[]
             {
-                "E: acción con lo que tengas cerca (portón, mostrador, almacén, sillón del Jefe, tienda, puerta, aventurero)",
+                "E: acción con lo que tengas cerca (portón, mostrador, almacén, sillón del Jefe, tienda, puerta, pozo, aventurero)",
                 "E: continuar el resumen de vuelta",
                 "Enter: elegir destino en el mapa o confirmar en paneles",
                 "N (dos veces): partida nueva (otra tecla cancela)",

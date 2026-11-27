@@ -178,7 +178,7 @@ namespace AdventurersGuild.Core.Tests
             g.Adventurers.Add(ana);
 
             var data = SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g)));
-            Assert.AreEqual(59, SaveFormat.Version); // 59: resource listings replace DisplayCase
+            Assert.AreEqual(60, SaveFormat.Version); // 60: canteens (EmptyCanteens)
             Assert.AreEqual(SaveFormat.Version, data.Version);
             var loaded = SaveFormat.Restore(data);
 

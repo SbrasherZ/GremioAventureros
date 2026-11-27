@@ -131,7 +131,8 @@
     { "Id": "lingote_hierro", "Unit": "lingote de hierro", "Units": "lingotes de hierro", "Price": 105, "Rarity": 1, "Crafted": true },
     { "Id": "trigo", "Unit": "fardo de trigo", "Units": "fardos de trigo", "Price": 4, "Rarity": 0, "Trivial": true },
     { "Id": "libro_cocinero", "Unit": "Libro de Cocinero Principiante", "Units": "libros de Cocinero Principiante", "Price": 100, "Rarity": 0, "Crafted": true, "Goods": "libro" },
-    { "Id": "cantimplora", "Unit": "cantimplora vacía", "Units": "cantimploras vacías", "Price": 20, "Rarity": 0, "Crafted": true, "Goods": "utensilio" }
+    { "Id": "cantimplora", "Unit": "cantimplora vacía", "Units": "cantimploras vacías", "Price": 20, "Rarity": 0, "Crafted": true, "Goods": "utensilio" },
+    { "Id": "cantimplora_llena", "Unit": "cantimplora llena", "Units": "cantimploras llenas", "Price": 20, "Rarity": 0, "Crafted": true, "Goods": "agua" }
   ],
   "Reports": [    { "Id": "EX01", "Situation": "success", "Text": "{G} volvieron de {M} sin un rasguño y con el contrato cumplido." },
     { "Id": "EX02", "Situation": "success", "Kind": "dungeon", "Party": "group", "Text": "{M} quedó sellada. {A} trae el informe; los demás traen hambre." },

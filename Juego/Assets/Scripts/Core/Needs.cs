@@ -7,10 +7,11 @@ namespace AdventurersGuild.Core
         public const double Full = 100;
         public const double HungerPerHour = 4, ThirstPerHour = 6; // per game hour (Guild.HourSeconds)
         public const double EatBelow = 50, DrinkBelow = 50;
-        public const double BreadRestores = 40, WaterRestores = 45;
-        public const int BreadPrice = 30, WaterPrice = 10; // copper
-        public const int CarryBread = 3, CarryWater = 3;
-        public const int BuyBelow = 2; // restock when carrying fewer than this
+        public const double BreadRestores = 40, WaterRestores = 50;
+        public const int BreadPrice = 30; // copper
+        public const int CarryBread = 3; // canteens: ShowcaseTuning.CanteenCarry
+        public const int ArrivalCanteens = 1; // full canteens a newcomer brings
+        public const int BuyBelow = 2; // restock bread when carrying fewer than this
         public const double StarvingPower = 0.8;
         public const Rarity BreadRarity = Rarity.Common, WaterRarity = Rarity.Common;
         public const double SocialPerHour = 5;
@@ -33,10 +34,15 @@ namespace AdventurersGuild.Core
             double hungerLoss = hours * NeedsTuning.HungerPerHour;
             double thirstLoss = hours * NeedsTuning.ThirstPerHour;
             double socialLoss = hours * NeedsTuning.SocialPerHour;
+            var player = PlayerAdventurer;
             foreach (var a in Adventurers)
             {
                 AdvanceNeed(a, ref a.Hunger, ref a.Bread, hungerLoss, NeedsTuning.EatBelow, NeedsTuning.BreadRestores, "come pan", "pasa hambre");
-                AdvanceNeed(a, ref a.Thirst, ref a.Water, thirstLoss, NeedsTuning.DrinkBelow, NeedsTuning.WaterRestores, "bebe agua", "pasa sed");
+                // The player's own character carries its canteens in the backpack, an NPC in its counters.
+                int full = a == player ? PlayerGear.CountResource(ShowcaseTuning.FullCanteenId) : a.Water;
+                int had = full;
+                AdvanceNeed(a, ref a.Thirst, ref full, thirstLoss, NeedsTuning.DrinkBelow, NeedsTuning.WaterRestores, "bebe agua", "pasa sed");
+                if (full < had) EmptyOneCanteen(a);
                 a.Social = Math.Max(0, a.Social - socialLoss);
             }
         }
@@ -57,20 +63,65 @@ namespace AdventurersGuild.Core
             }
         }
 
-        // Unlimited stock at the reception: restocks below BuyBelow up to CarryBread / CarryWater, as far as Copper pays.
-        public (int bread, int water, int spent) BuyProvisions(Adventurer a)
+        void EmptyOneCanteen(Adventurer a)
         {
-            if (a == null) return (0, 0, 0);
+            if (a != PlayerAdventurer)
+            {
+                a.Water--;
+                a.EmptyCanteens++;
+                return;
+            }
+            PlayerGear.RemoveResourceUnits(ShowcaseTuning.FullCanteenId, 1); // first, so a freed cell can take the empty one
+            // A full backpack whose stack of full canteens survives has no cell for it: to the personal overflow, never lost.
+            if (PlayerGear.AddResource(ShowcaseTuning.CanteenId, 1) == 0) PlayerStorage.AddResource(ShowcaseTuning.CanteenId, 1);
+        }
+
+        // Canteens in the player's backpack (the Boss's or the player's own character's), empty and full: the carry limit counts both.
+        public int PlayerCanteens() =>
+            PlayerGear.CountResource(ShowcaseTuning.CanteenId) + PlayerGear.CountResource(ShowcaseTuning.FullCanteenId);
+
+        // A thirsty NPC with nothing left to drink and something to fill.
+        public bool NeedsWellTrip(Adventurer a) =>
+            a != null && a != PlayerAdventurer && a.Thirst < NeedsTuning.DrinkBelow && a.Water <= 0 && a.EmptyCanteens > 0;
+
+        // At the well: every empty canteen becomes a full one; returns how many. null is the Boss (his backpack, like the player's).
+        public int FillCanteens(Adventurer a)
+        {
+            if (a != null && a != PlayerAdventurer)
+            {
+                int carried = a.EmptyCanteens;
+                a.Water += carried;
+                a.EmptyCanteens = 0;
+                return carried;
+            }
+            int empty = PlayerGear.CountResource(ShowcaseTuning.CanteenId);
+            if (!PlayerGear.RemoveResourceUnits(ShowcaseTuning.CanteenId, empty)) return 0; // false with none
+            PlayerGear.AddResource(ShowcaseTuning.FullCanteenId, empty); // fits: at least one cell has just been freed
+            return empty;
+        }
+
+        public void GiveArrivalCanteen(Adventurer a)
+        {
+            if (a == null) return;
+            if (a == PlayerAdventurer)
+                PlayerGear.AddResource(ShowcaseTuning.FullCanteenId,
+                    Math.Min(NeedsTuning.ArrivalCanteens, ShowcaseTuning.CanteenCarry - PlayerCanteens()));
+            else a.Water = NeedsTuning.ArrivalCanteens;
+        }
+
+        // Unlimited bread at the reception: restocks below BuyBelow up to CarryBread, as far as Copper pays.
+        public (int bread, int spent) BuyProvisions(Adventurer a)
+        {
+            if (a == null) return (0, 0);
             int bread = BuyProvision(ref a.Bread, NeedsTuning.BuyBelow, NeedsTuning.CarryBread, NeedsTuning.BreadPrice, ref a.Copper);
-            int water = BuyProvision(ref a.Water, NeedsTuning.BuyBelow, NeedsTuning.CarryWater, NeedsTuning.WaterPrice, ref a.Copper);
-            int spent = bread * NeedsTuning.BreadPrice + water * NeedsTuning.WaterPrice;
+            int spent = bread * NeedsTuning.BreadPrice;
             if (spent > 0)
             {
                 Copper += spent;
                 ShopIncomeToday += spent;
                 a.Memories.Add(MemoryKind.Purchase, Memory.BossId, null, Day, Feeling.Joy, MemoryWeights.Purchase);
             }
-            return (bread, water, spent);
+            return (bread, spent);
         }
 
         static int BuyProvision(ref int stock, int buyBelow, int carryLimit, int price, ref int copper)

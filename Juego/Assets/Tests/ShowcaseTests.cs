@@ -52,7 +52,7 @@ namespace AdventurersGuild.Core.Tests
             // 1) Old save with 0 counters: no refund, count becomes 1, ignores legacy ShopkeeperHired.
             const string v56None = "{\"Version\":56,\"Copper\":250,\"Built\":[0,0,0,0,0,0],\"ShopkeeperHired\":true}";
             var dNone = SaveFormat.Read(v56None);
-            Assert.AreEqual(59, SaveFormat.Version);
+            Assert.AreEqual(60, SaveFormat.Version);
             Assert.AreEqual(SaveFormat.Version, dNone.Version);
             var gNone = SaveFormat.Restore(dNone);
             Assert.AreEqual(250, gNone.Copper);
@@ -96,6 +96,10 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual((ShowcaseTuning.GoodsBook, true, 100), (book.Goods, book.Crafted, book.Price));
             Assert.IsNotNull(canteen);
             Assert.AreEqual((ShowcaseTuning.GoodsUtensil, true, 20), (canteen.Goods, canteen.Crafted, canteen.Price));
+            var fullCanteen = g.Story.FindResource(ShowcaseTuning.FullCanteenId);
+            Assert.AreEqual(("agua", true, 20, Rarity.Common), (fullCanteen.Goods, fullCanteen.Crafted, fullCanteen.Price, fullCanteen.Rarity));
+            Assert.IsFalse(g.IsSoldInShowcase(fullCanteen));
+            Assert.IsFalse(g.ListResource(ShowcaseTuning.FullCanteenId));
 
             var resItems = g.ShowcaseItems(ShowcaseTab.Resources);
             var bookItems = g.ShowcaseItems(ShowcaseTab.Books);
@@ -192,6 +196,38 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(ShowcaseTuning.CanteenCarry, g.PlayerGear.CountResource(ShowcaseTuning.CanteenId));
             Assert.IsFalse(g.BuyFromShowcase(canteen, 1));
             Assert.AreEqual(1000 - ShowcaseTuning.CanteenCarry * ShowcaseTuning.CanteenCrownCost, g.Copper);
+
+            // Full canteens count towards the limit too.
+            Assert.AreEqual(ShowcaseTuning.CanteenCarry, g.FillCanteens(null));
+            Assert.IsFalse(g.BuyFromShowcase(canteen, 1));
+            Assert.IsTrue(g.PlayerGear.RemoveResourceUnits(ShowcaseTuning.FullCanteenId, 1));
+            Assert.IsTrue(g.BuyFromShowcase(canteen, 1));
+        }
+
+        [Test]
+        public void NpcTryBuyCanteenRespectsEligibilityOpenShopMoneyAndMemory()
+        {
+            var g = NewGuildWithRealData(copper: 100);
+            int price = g.ShowcasePrice(g.Story.FindResource(ShowcaseTuning.CanteenId));
+            var npc = new Adventurer("Mira") { Copper = price };
+            Assert.IsFalse(g.TryBuyCanteen(npc), "closed shop");
+
+            g.BossAtShop = true;
+            Assert.IsFalse(g.TryBuyCanteen(null));
+            var me = new Adventurer("Jugador") { ViewerId = Guild.PlayerViewerId, Copper = price };
+            g.Adventurers.Add(me);
+            Assert.IsFalse(g.TryBuyCanteen(me), "the player buys at the counter window");
+            Assert.IsFalse(g.TryBuyCanteen(new Adventurer("Llena") { Copper = price, Water = 1 }));
+            Assert.IsFalse(g.TryBuyCanteen(new Adventurer("Vacia") { Copper = price, EmptyCanteens = 1 }));
+            Assert.IsFalse(g.TryBuyCanteen(new Adventurer("Pobre") { Copper = price - 1 }));
+            Assert.AreEqual((100, 0), (g.Copper, g.ShopIncomeToday));
+
+            Assert.IsTrue(g.TryBuyCanteen(npc, out int paid));
+            Assert.AreEqual(price, paid);
+            Assert.AreEqual((0, 0, 1), (npc.Copper, npc.Water, npc.EmptyCanteens));
+            int margin = price - ShowcaseTuning.CanteenCrownCost;
+            Assert.AreEqual((100 + margin, margin), (g.Copper, g.ShopIncomeToday));
+            Assert.IsTrue(npc.Memories.Entries.Exists(m => m.Kind == MemoryKind.Purchase && m.Other == Memory.BossId));
         }
 
         [Test]
@@ -224,6 +260,7 @@ namespace AdventurersGuild.Core.Tests
             var goodsIds = new HashSet<string>(story.Resources.Where(Guild.IsGoods).Select(r => r.Id), StringComparer.Ordinal);
             Assert.IsTrue(goodsIds.Contains(ShowcaseTuning.CookBookId));
             Assert.IsTrue(goodsIds.Contains(ShowcaseTuning.CanteenId));
+            Assert.IsTrue(goodsIds.Contains(ShowcaseTuning.FullCanteenId));
 
             var table = DungeonLoot.Table(story);
             foreach (var row in table)
@@ -361,7 +398,7 @@ namespace AdventurersGuild.Core.Tests
 
             string json = SaveFormat.Write(SaveFormat.Capture(g));
             var read = SaveFormat.Read(json);
-            Assert.AreEqual(59, SaveFormat.Version);
+            Assert.AreEqual(60, SaveFormat.Version);
             Assert.AreEqual(SaveFormat.Version, read.Version);
             var restored = SaveFormat.Restore(read);
 

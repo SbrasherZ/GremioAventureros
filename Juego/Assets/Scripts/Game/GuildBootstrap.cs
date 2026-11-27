@@ -704,6 +704,7 @@ public partial class GuildBootstrap : MonoBehaviour
         player.SimpleMove(player.transform.TransformDirection(new Vector3(x, 0, z).normalized) * speed);
         UpdateGate(keyboard);
         UpdateHouseDoors(keyboard);
+        UpdateWell(keyboard);
         prevPlayerPos = player.transform.position;
 
         if (HandleNpcSheetModerationKeys(keyboard))
@@ -770,7 +771,7 @@ public partial class GuildBootstrap : MonoBehaviour
     void UpdateNpcSheet(Keyboard keyboard)
     {
         if (!keyboard.eKey.wasPressedThisFrame) return;
-        if (NearGate() || (AtCounter && HasCounterRequest) || AtBossChair || AtStorage || AtShopCounter || AtMissionBoard || NearbyShop() != null || NearbyOpenHouseDoor(out _) != null) return;
+        if (NearGate() || (AtCounter && HasCounterRequest) || AtBossChair || AtStorage || AtShopCounter || AtMissionBoard || AtWell || NearbyShop() != null || NearbyOpenHouseDoor(out _) != null) return;
         if (inspectedNpc != null)
         {
             inspectedNpc = null;
@@ -1606,8 +1607,8 @@ public partial class GuildBootstrap : MonoBehaviour
     public void RequestMission(AdventurerNpc npc)
     {
         var a = npc.Data;
-        var (bread, water, spent) = guild.BuyProvisions(a);
-        if (bread > 0 || water > 0) Log($"{a.Name} {ProvisionsText(bread, water, spent)}", LogTab.Needs, a);
+        var (bread, spent) = guild.BuyProvisions(a);
+        if (bread > 0) Log($"{a.Name} {ProvisionsText(bread, spent)}", LogTab.Needs, a);
         var order = npc.Pending;
         npc.Pending = AdventurerNpc.Order.None;
         if (order != AdventurerNpc.Order.Mission && a.CanAscend && !guild.IsInjured(a) && TryAscension(npc)) return;
@@ -1878,7 +1879,7 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         if (t.ResourceId == null) return Currency.Format(t.Copper);
         if (t.ResourceId == Guild.BreadItem) return $"{t.Units} {(t.Units == 1 ? "pan" : "panes")}";
-        if (t.ResourceId == Guild.WaterItem) return $"{t.Units} {(t.Units == 1 ? "agua" : "aguas")}";
+        if (t.ResourceId == Guild.WaterItem) return $"{t.Units} {(t.Units == 1 ? "cantimplora llena" : "cantimploras llenas")}";
         var res = narrative?.FindResource(t.ResourceId);
         return $"{t.Units} {(res == null ? t.ResourceId : t.Units == 1 ? res.Unit : res.Units)}";
     }
@@ -2060,6 +2061,44 @@ public partial class GuildBootstrap : MonoBehaviour
         }
         if (guild.TryBuyJobBook(a, out int bookPrice))
             Log($"{a.Name} compró el Libro de Cocinero Principiante en el mostrador por {Currency.Format(bookPrice)} y aprendió Cocinero (nivel 1)", LogTab.Sales, a);
+        BuyCanteen(a);
+    }
+
+    // An NPC with no canteen buys one at the counter, if it can (Guild.TryBuyCanteen).
+    public void BuyCanteen(Adventurer a)
+    {
+        if (guild.TryBuyCanteen(a, out int price))
+            Log($"{a.Name} compró una cantimplora en el mostrador por {Currency.Format(price)}", LogTab.Sales, a);
+    }
+
+    // An NPC at the well (AdventurerNpc's well trip).
+    public void FillCanteensAtWell(Adventurer a)
+    {
+        int filled = guild.FillCanteens(a);
+        if (filled > 0)
+            Log($"{a.Name} llenó {(filled == 1 ? "su cantimplora" : "sus cantimploras")} en el pozo", LogTab.Needs, a);
+    }
+
+    // ---------- The player at the square's well ----------
+
+    const float WellReach = 2.2f; // metres from the well's centre
+    bool AtWell
+    {
+        get
+        {
+            if (!player) return false;
+            Vector3 d = player.transform.position - Furniture.WellSpot(GuildHall.EntranceCenter);
+            return d.x * d.x + d.z * d.z <= WellReach * WellReach;
+        }
+    }
+
+    void UpdateWell(Keyboard keyboard)
+    {
+        if (building || !keyboard.eKey.wasPressedThisFrame || !AtWell) return;
+        int filled = guild.FillCanteens(guild.PlayerAdventurer); // null: the Boss
+        ShowFloatingNote(filled > 0 ? $"Llenaste {filled} {(filled == 1 ? "cantimplora" : "cantimploras")}"
+            : guild.PlayerCanteens() > 0 ? "No tenés cantimploras vacías."
+            : "No tenés cantimploras: se compran en el Mostrador de Tienda.");
     }
 
     // The narrated report (null if the data had nothing that fits: the plain line above is then all there is), the wall of
@@ -2279,7 +2318,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     // Read-only view for the PlayMode tests.
     public Guild Guild => guild;
-    public int GatheringCount => FindObjectsByType<AdventurerNpc>().Count(n => n.Current == AdventurerNpc.State.Gathering);
+    public int GatheringCount => FindObjectsByType<AdventurerNpc>().Count(n => n.Current == AdventurerNpc.State.Gathering && !n.OnWellTrip);
     public int PartySize => BossMissionRequest is CounterRequest req ? req.Party.Count : party.Count;
     public int CounterQueueCount
     {
@@ -2313,13 +2352,8 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void OnNeedsEvent(Adventurer a, string text) => Log($"{a.Name} {text}", LogTab.Needs, a);
 
-    static string ProvisionsText(int bread, int water, int spent)
-    {
-        var parts = new List<string>(2);
-        if (bread > 0) parts.Add(bread == 1 ? "1 pan" : $"{bread} panes");
-        if (water > 0) parts.Add(water == 1 ? "1 agua" : $"{water} aguas");
-        return $"compra {string.Join(" y ", parts)} por {Currency.Format(spent)}";
-    }
+    static string ProvisionsText(int bread, int spent) =>
+        $"compra {(bread == 1 ? "1 pan" : $"{bread} panes")} por {Currency.Format(spent)}";
 
     void Log(string line, LogTab tab = LogTab.Adventures, Adventurer actor = null)
     {
@@ -2601,7 +2635,10 @@ public partial class GuildBootstrap : MonoBehaviour
             Row("Rasgos", traits);
         Row("Plata", Currency.Format(a.Copper));
 
-        var carry = new List<string> { WeaponName(a), $"panes {a.Bread}", $"aguas {a.Water}", $"pociones {a.Potions}", $"antídotos {a.Antidotes}" };
+        bool isPlayer = a == guild.PlayerAdventurer; // its canteens are in the backpack
+        int fullCanteens = isPlayer ? guild.PlayerGear.CountResource(ShowcaseTuning.FullCanteenId) : a.Water;
+        int emptyCanteens = isPlayer ? guild.PlayerGear.CountResource(ShowcaseTuning.CanteenId) : a.EmptyCanteens;
+        var carry = new List<string> { WeaponName(a), $"panes {a.Bread}", $"cantimploras {fullCanteens} llenas, {emptyCanteens} vacías", $"pociones {a.Potions}", $"antídotos {a.Antidotes}" };
         if (a.BigPack) carry.Add("mochila grande");
         foreach (var pair in a.Pack)
         {
@@ -2950,6 +2987,12 @@ public partial class GuildBootstrap : MonoBehaviour
                 rows.Add((null, "Espiar por la ventana"));
                 rows.Add((null, "Cerrar con llave"));
                 return true;
+        }
+        if (AtWell)
+        {
+            title = "Pozo de la plaza";
+            rows.Add(("E", "Llenar cantimploras"));
+            return true;
         }
         if (inspectedNpc == null && LookedAtNpc() is AdventurerNpc target)
         {

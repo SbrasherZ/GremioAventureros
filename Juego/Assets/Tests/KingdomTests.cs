@@ -706,7 +706,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void KingdomAndGuildNameSurviveSaveRoundTripAndOldSavesMigrateToNoneAndDefaultName()
         {
-            Assert.AreEqual(59, SaveFormat.Version); // 59: resource listings replace DisplayCase
+            Assert.AreEqual(60, SaveFormat.Version); // 60: canteens (EmptyCanteens)
 
             foreach (var info in Kingdoms.Playable)
             {

@@ -48,6 +48,9 @@ public partial class GuildBootstrap
     const double PlotAskCooldownDays = 2.0, PlotTimeoutCooldownDays = 1.0;
     Territory territory;
     GameObject square;
+    GameObject plazaCampfire, campCampfire; // the plaza's goes with the square; the camp's with the town
+    public GameObject PlazaCampfire => plazaCampfire; // read-only, for the PlayMode tests
+    public GameObject CampCampfire => campCampfire;
     readonly Dictionary<Adventurer, (GameObject tent, int pitch)> tents = new Dictionary<Adventurer, (GameObject, int)>();
     readonly Dictionary<Home, (GameObject house, HomeStage stage, bool building, int seed)> houses = new Dictionary<Home, (GameObject, HomeStage, bool, int)>();
     readonly Dictionary<Home, Adventurer> houseOwners = new Dictionary<Home, Adventurer>();
@@ -97,6 +100,9 @@ public partial class GuildBootstrap
     {
         if (square) Destroy(square);
         square = Furniture.Square(style, GuildHall.EntranceCenter);
+        plazaCampfire = Furniture.Campfire(style);
+        plazaCampfire.transform.position = Furniture.PlazaCampfireSpot(GuildHall.EntranceCenter);
+        plazaCampfire.transform.SetParent(square.transform, true);
     }
 
     void UpdateTown()
@@ -711,6 +717,15 @@ public partial class GuildBootstrap
                 if (!guild.Adventurers.Contains(a) || a.Tent != tents[a].pitch) { Destroy(tents[a].tent); tents.Remove(a); }
             foreach (var a in guild.Adventurers)
                 if (a.Tent is int pitch && !tents.ContainsKey(a)) tents[a] = (PitchTent(a, pitch), pitch);
+
+            var spot = territory.Plan.CampfireSpot;
+            var fireAt = new Vector3((float)spot.X, 0f, (float)spot.Z);
+            if (campCampfire && campCampfire.transform.position != fireAt) { Destroy(campCampfire); campCampfire = null; } // another town plan
+            if (!campCampfire)
+            {
+                campCampfire = Furniture.Campfire(style);
+                campCampfire.transform.position = fireAt;
+            }
         }
 
         bool changed = false;
@@ -1224,6 +1239,8 @@ public partial class GuildBootstrap
         foreach (var (tent, _) in tents.Values) Destroy(tent);
         foreach (var (house, _, _, _) in houses.Values) Destroy(house);
         tents.Clear();
+        if (campCampfire) Destroy(campCampfire);
+        campCampfire = null;
         houses.Clear();
         houseOwners.Clear();
         openHouses.Clear();

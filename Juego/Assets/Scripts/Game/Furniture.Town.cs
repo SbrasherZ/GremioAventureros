@@ -1470,18 +1470,7 @@ public static partial class Furniture
             k.Ball(Tinted(Leather, Grain, 0.3f, 0.2f), new Vector3(-0.85f, 0.25f, -1.15f), new Vector3(0.38f, 0.5f, 0.3f));
             k.Box(s.Metal, new Vector3(-0.85f, 0.32f, -1.31f), new Vector3(0.2f, 0.04f, 0.02f));
         }
-        if (k.Chance(0.3f))
-        {
-            var at = new Vector3(0.75f, 0, -1.15f);
-            for (int i = 0; i < 7; i++)
-            {
-                float an = i * Mathf.PI * 2 / 7;
-                k.Ball(s.Stone, at + new Vector3(Mathf.Cos(an) * 0.24f, 0.05f, Mathf.Sin(an) * 0.24f), new Vector3(0.14f, 0.1f, 0.12f));
-            }
-            k.Beam(s.DarkWood, at + new Vector3(-0.16f, 0.06f, -0.05f), at + new Vector3(0.16f, 0.06f, 0.05f), 0.07f, 0.07f);
-            k.Beam(s.DarkWood, at + new Vector3(-0.05f, 0.1f, 0.16f), at + new Vector3(0.05f, 0.1f, -0.16f), 0.07f, 0.07f);
-            Fire(k, at + Up * 0.08f, 0.07f, 3);
-        }
+        if (k.Chance(0.3f)) CampfireAt(k, new Vector3(0.75f, 0, -1.15f));
         else if (k.Chance(0.4f))
         {
             var at = new Vector3(0.8f, 0, -1.25f);
@@ -1497,6 +1486,30 @@ public static partial class Furniture
     }
 
     static void Peg(FurnitureKit k, Vector3 at) => k.Box(k.S.DarkWood, at + Up * 0.04f, new Vector3(0.03f, 0.1f, 0.03f));
+
+    // A ring of stones, two crossed logs and the flames.
+    static void CampfireAt(FurnitureKit k, Vector3 at)
+    {
+        for (int i = 0; i < 7; i++)
+        {
+            float an = i * Mathf.PI * 2 / 7;
+            k.Ball(k.S.Stone, at + new Vector3(Mathf.Cos(an) * 0.24f, 0.05f, Mathf.Sin(an) * 0.24f), new Vector3(0.14f, 0.1f, 0.12f));
+        }
+        k.Beam(k.S.DarkWood, at + new Vector3(-0.16f, 0.06f, -0.05f), at + new Vector3(0.16f, 0.06f, 0.05f), 0.07f, 0.07f);
+        k.Beam(k.S.DarkWood, at + new Vector3(-0.05f, 0.1f, 0.16f), at + new Vector3(0.05f, 0.1f, -0.16f), 0.07f, 0.07f);
+        Fire(k, at + Up * 0.08f, 0.07f, 3);
+    }
+
+    const float CampfireLightHeight = 0.5f, CampfireLightRange = 6f, CampfireLightIntensity = 1.5f;
+
+    // A campfire standing on its own (the square's and the camp's), origin on the ground: one warm light, no collider.
+    public static GameObject Campfire(FurnitureStyle style)
+    {
+        var k = new FurnitureKit(4244, style);
+        CampfireAt(k, Vector3.zero);
+        k.Light(Up * CampfireLightHeight, WarmLight, CampfireLightRange, CampfireLightIntensity);
+        return k.Build("Fogata");
+    }
 
     const float YardSignHeight = 1.75f; // over the hedge of a house with a yard (Cottage and up)
 
@@ -1544,6 +1557,11 @@ public static partial class Furniture
 
     // ---------- The square ----------
 
+    // Where the square and what other code walks to or keeps clear of stand, for a guild whose door is at entranceCenter.
+    public static float PlazaCenterZ(Vector3 entranceCenter) => -19.2f + (entranceCenter.z + 10f); // old doorway sat at z = -10
+    public static Vector3 WellSpot(Vector3 entranceCenter) => new Vector3(-5.5f, 0f, PlazaCenterZ(entranceCenter) + 1.8f);
+    public static Vector3 PlazaCampfireSpot(Vector3 entranceCenter) => new Vector3(4.0f, 0f, PlazaCenterZ(entranceCenter) + 2.6f);
+
     // Cobbles from the guild's door through the square, a well, a notice post, benches and lantern posts;
     // the main road begins at the square's south kerb. One object, one mesh per material.
     public static GameObject Square(FurnitureStyle style) => Square(style, new Vector3(-0.5f, 0f, -4f));
@@ -1555,8 +1573,7 @@ public static partial class Furniture
         var cobbles = Tinted(Color.Lerp(s.Stone.Material.color, new Color(0.55f, 0.55f, 0.55f), 0.5f), Masonry, 0.9f, 0.1f);
         var kerb = Tinted(Color.Lerp(s.Stone.Material.color, Color.black, 0.25f), Masonry, 1.5f, 0.1f);
         float doorX = entranceCenter.x, doorZ = entranceCenter.z;
-        float shiftZ = doorZ + 10f; // old doorway sat at z = -10
-        float plazaCenterZ = -19.2f + shiftZ;
+        float plazaCenterZ = PlazaCenterZ(entranceCenter);
         float plazaNorthZ = plazaCenterZ + 5.0f;
         float plazaSouthZ = plazaCenterZ - 5.0f;
         float walkStartZ = doorZ - 0.35f;
@@ -1574,7 +1591,7 @@ public static partial class Furniture
             k.Box(kerb, new Vector3(side * (9.1f + roadHalf) / 2, -0.02f, plazaSouthZ + 0.05f), new Vector3(9.1f - roadHalf, 0.14f, 0.2f));
 
         // The well, off the path to the left (clear of StreetRow = -14).
-        k.Push(new Vector3(-5.5f, 0, plazaCenterZ + 1.8f), 15);
+        k.Push(WellSpot(entranceCenter), 15);
         k.Shape(s.Stone, k.Temp(Lathe(new[] { V(0.95f, 0), V(0.95f, 0.75f), V(1.02f, 0.8f), V(1.02f, 0.9f), V(0.78f, 0.9f), V(0.78f, 0.2f) }, 16)), Vector3.zero);
         k.Shape(k.S.Soot, k.Temp(Lathe(new[] { V(0.78f, 0.55f), V(0.78f, 0.56f) }, 16)), Vector3.zero);
         foreach (float x in new[] { -0.95f, 0.95f }) k.Box(s.DarkWood, new Vector3(x, 1.05f, 0), new Vector3(0.14f, 2.1f, 0.14f));

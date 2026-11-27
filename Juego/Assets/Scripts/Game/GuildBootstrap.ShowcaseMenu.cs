@@ -73,8 +73,7 @@ public partial class GuildBootstrap
         if (guild == null || r == null || units <= 0) return "No disponible";
         if (AdventurerMode && !guild.GuildShopOpen)
             return "Tienda cerrada (sin recepcionista)";
-        if (r.Id == ShowcaseTuning.CanteenId
-            && guild.PlayerGear.CountResource(ShowcaseTuning.CanteenId) + units > ShowcaseTuning.CanteenCarry)
+        if (r.Id == ShowcaseTuning.CanteenId && guild.PlayerCanteens() + units > ShowcaseTuning.CanteenCarry)
             return $"Máximo {ShowcaseTuning.CanteenCarry} cantimploras en la mochila";
         if (guild.PlayerGear.RoomFor(r.Id) < units)
             return "Sin espacio en la mochila";
@@ -564,7 +563,7 @@ public partial class GuildBootstrap
             bool canBuy10 = showBulk && reason10 == null;
             string label = !string.IsNullOrEmpty(r.Unit) ? Capital(r.Unit) : ResourceText.Name(guild, r.Id);
             if (r.Id == ShowcaseTuning.CanteenId)
-                label += $" ({guild.PlayerGear.CountResource(ShowcaseTuning.CanteenId)}/{ShowcaseTuning.CanteenCarry})";
+                label += $" ({guild.PlayerCanteens()}/{ShowcaseTuning.CanteenCarry})";
 
             GUILayout.BeginHorizontal();
             GUILayout.Label(label, pauseBodyStyle, GUILayout.ExpandWidth(true));

@@ -46,6 +46,8 @@ public class AdventurerNpc : MonoBehaviour
     }
     public int StrollPlotId => state == State.Strolling ? strollActivePlotId : -1;
     public Vector3? GatherCenter => state == State.Gathering && gatherGroup != null ? gatherGroup.Center : (Vector3?)null; // read-only, for the PlayMode tests
+    // Going to the well to fill its canteens: it walks like a gathering of one, but is not counted as one.
+    public bool OnWellTrip => state == State.Gathering && gatherGroup != null && gatherGroup.Venue == GatherVenue.Well;
     public enum Order { None, Mission, Party }
 
     public const float EscortDistance = 2.5f;
@@ -65,6 +67,7 @@ public class AdventurerNpc : MonoBehaviour
     public const float PrayStayMin = 30f, PrayStayMax = 60f;
     public const float GatherParkChance = 0.5f, GatherParkRadius = 3f;
     public const int GatherParkTries = 12;
+    public const float WellStandEast = 1.5f, WellStandJitter = 0.6f; // where it stands to fill: east of the well, shifted in z
     public static float? GatherChanceOverride; // test hook
     public static float? TrainChanceOverride; // test hook
     public static float? FairTendChanceOverride; // test hook
@@ -135,7 +138,7 @@ public class AdventurerNpc : MonoBehaviour
     float strollPause;
     Vector3? strollFaceTarget;
     bool strollBought, justStrolled, justGathered, headingToEntrance;
-    enum GatherVenue { Plaza, Park, Training, Fair, Temple }
+    enum GatherVenue { Plaza, Park, Training, Fair, Temple, Well }
     sealed class GatherGroup
     {
         public Vector3 Center;
@@ -258,7 +261,7 @@ public class AdventurerNpc : MonoBehaviour
     {
         if (TryPickSquareSpot(out Vector3 center, checkSpacing: true)) return center;
         if (TryPickSquareSpot(out center, checkSpacing: false)) return center;
-        return new Vector3(GuildHall.EntranceCenter.x + 3.5f, 1f, -19.2f + GuildHall.EntranceCenter.z + 10f);
+        return new Vector3(GuildHall.EntranceCenter.x + 3.5f, 1f, Furniture.PlazaCenterZ(GuildHall.EntranceCenter));
     }
 
     public void LeaveGathering()
@@ -865,7 +868,7 @@ public class AdventurerNpc : MonoBehaviour
             : state == State.Chatting && chatPartner != null ? chatPartner.transform.position
             : state == State.Strolling && strollPause > 0f ? strollFaceTarget
             : state == State.Gathering && gatherGroup != null && !gatherWalkingOut && transform.position == target
-                ? (gatherGroup.Venue == GatherVenue.Fair || gatherGroup.Venue == GatherVenue.Temple ? gatherGroup.FaceTarget : gatherGroup.Center)
+                ? (HasFixedSpot(gatherGroup.Venue) ? gatherGroup.FaceTarget : gatherGroup.Center)
             : state == State.Waiting && partyWaitMode == PartyWaitMode.InSquare && transform.position == target ? partySquareCenter
             : state == State.Waiting && partyWaitMode == PartyWaitMode.Recruiting && recruitTarget != null && transform.position == target ? recruitTarget.transform.position
             : (Vector3?)null;
@@ -960,8 +963,7 @@ public class AdventurerNpc : MonoBehaviour
             if (state == State.Idle && guild.IsPreparedForOuting(Data)) return;
             // Bedtime: idle in the hall, it goes home to sleep (never a viewer's adventurer).
             if (state == State.Idle && !hasIdleWalk && guild.GoesToBed(this)) { GoHome(); return; }
-            if (state == State.Idle && IsViewer) return; // waits in the hall for its viewer's next command
-            if (state == State.Idle && !hasIdleWalk && Time.time >= nextChatCheck)
+            if (state == State.Idle && !IsViewer && !hasIdleWalk && Time.time >= nextChatCheck)
             {
                 nextChatCheck = Time.time + ChatCheckInterval;
                 if (TryStartChat()) return;
@@ -970,6 +972,8 @@ public class AdventurerNpc : MonoBehaviour
             if (wait > 0) return;
             if (state == State.Idle)
             {
+                if (TryStartWellTrip()) return;
+                if (IsViewer) return; // waits in the hall for its viewer's next command
                 bool canOutingIdle = !justStrolled && !justGathered && guild != null && !IsViewer
                     && !guild.IsPreparedForOuting(Data) && !guild.GoesToBed(this);
                 float fairChance = FairTendChanceOverride ?? FairTendChance;
@@ -1430,6 +1434,25 @@ public class AdventurerNpc : MonoBehaviour
         }
     }
 
+    // Thirsty with no full canteen: buys one at the counter if it carries none, and walks to the well to fill what it has.
+    bool TryStartWellTrip()
+    {
+        var g = guild?.Guild;
+        if (g == null || Data.Thirst >= NeedsTuning.DrinkBelow || Data.Water > 0) return false;
+        guild.BuyCanteen(Data);
+        if (!g.NeedsWellTrip(Data)) return false;
+        Vector3 well = Furniture.WellSpot(GuildHall.EntranceCenter);
+        var group = new GatherGroup
+        {
+            Center = new Vector3(well.x + WellStandEast, 1f, well.z + Random.Range(-WellStandJitter, WellStandJitter)),
+            FaceTarget = new Vector3(well.x, 1f, well.z),
+            Venue = GatherVenue.Well,
+        };
+        gatherGroups.Add(group);
+        BeginGathering(group);
+        return true;
+    }
+
     bool TryStartTemple()
     {
         var g = guild?.Guild;
@@ -1562,7 +1585,7 @@ public class AdventurerNpc : MonoBehaviour
         bool anyParkGroup = false;
         foreach (var group in gatherGroups)
         {
-            if (group.Venue == GatherVenue.Training || group.Venue == GatherVenue.Fair || group.Venue == GatherVenue.Temple) continue;
+            if (group.Venue == GatherVenue.Training || HasFixedSpot(group.Venue)) continue;
             nonTrainingGroups++;
             if (group.Venue == GatherVenue.Park) anyParkGroup = true;
             if (group.Members.Count >= GatherMaxSize) continue;
@@ -1659,7 +1682,7 @@ public class AdventurerNpc : MonoBehaviour
     {
         if (gatherGroup == null) { FinishGathering(); return; }
         if (guild != null && guild.GoesToBed(this)) { GoHome(); return; }
-        if (IsRainOrStorm()) { FinishGathering(); return; }
+        if (IsRainOrStorm() && gatherGroup.Venue != GatherVenue.Well) { FinishGathering(); return; } // thirst does not wait
 
         if (gatherWalkingOut)
         {
@@ -1683,6 +1706,12 @@ public class AdventurerNpc : MonoBehaviour
         if (!gatherArrived && transform.position == target)
             gatherArrived = true;
         if (!gatherArrived) return;
+        if (gatherGroup.Venue == GatherVenue.Well)
+        {
+            guild.FillCanteensAtWell(Data);
+            FinishGathering();
+            return;
+        }
 
         // First arrived member advances the group's speech timer so it ticks once per group per frame.
         AdventurerNpc driver = null;
@@ -1777,8 +1806,11 @@ public class AdventurerNpc : MonoBehaviour
         return RingSlot(partySquareCenter, partySquareBaseAngle, index, count);
     }
 
+    // One person on its own spot, facing FaceTarget (a stall, the altar, the well); the other venues are rings.
+    static bool HasFixedSpot(GatherVenue venue) => venue is GatherVenue.Fair or GatherVenue.Temple or GatherVenue.Well;
+
     static Vector3 GatherSlotFor(GatherGroup group, AdventurerNpc member) =>
-        group.Venue == GatherVenue.Fair || group.Venue == GatherVenue.Temple
+        HasFixedSpot(group.Venue)
             ? group.Center
             : RingSlot(group.Center, group.BaseAngle, group.Members.IndexOf(member), group.Members.Count);
 
@@ -1816,14 +1848,13 @@ public class AdventurerNpc : MonoBehaviour
         guild.SayConversationTurn(speaker, group.Conv, group.Turn++, listener, group.ConvData);
     }
 
-    // shortcut: the square's size and its well, benches and lamps are copied from Furniture.Square by hand; if that layout changes,
-    // update these numbers (or have Furniture.Square expose its obstacles).
+    // shortcut: the square's size and its benches and lamps are copied from Furniture.Square by hand; if that layout changes,
+    // update these numbers (or have Furniture.Square expose its obstacles, as it does the well and the campfire).
     static bool TryPickSquareSpot(out Vector3 center, bool checkSpacing = true)
     {
         Vector3 door = GuildHall.EntranceCenter;
         float doorX = door.x, doorZ = door.z;
-        float shiftZ = doorZ + 10f;
-        float plazaCenterZ = -19.2f + shiftZ;
+        float plazaCenterZ = Furniture.PlazaCenterZ(door);
         float plazaNorthZ = plazaCenterZ + 5.0f;
         float plazaSouthZ = plazaCenterZ - 5.0f;
         float roadHalf = GuildBootstrap.MainRoadWidth * 0.5f;
@@ -1846,7 +1877,7 @@ public class AdventurerNpc : MonoBehaviour
                 {
                     for (int i = 0; i < gatherGroups.Count; i++)
                     {
-                        if (FlatDistance(p, gatherGroups[i].Center) < GatherSpotSpacing)
+                        if (gatherGroups[i].Venue != GatherVenue.Well && FlatDistance(p, gatherGroups[i].Center) < GatherSpotSpacing)
                         {
                             farEnough = false;
                             break;
@@ -1903,7 +1934,9 @@ public class AdventurerNpc : MonoBehaviour
         Vector2 pt = new Vector2(p.x, p.z);
         if (DistancePointToSegment2D(pt, new Vector2(doorX, plazaNorthZ), new Vector2(0f, plazaSouthZ)) < 1.7f + GatherRingRadius + 0.1f)
             return false;
-        if (Vector2.Distance(pt, new Vector2(-5.5f, plazaCenterZ + 1.8f)) < 2.6f) return false;
+        Vector3 well = Furniture.WellSpot(GuildHall.EntranceCenter), fire = Furniture.PlazaCampfireSpot(GuildHall.EntranceCenter);
+        if (Vector2.Distance(pt, new Vector2(well.x, well.z)) < 2.6f) return false;
+        if (Vector2.Distance(pt, new Vector2(fire.x, fire.z)) < 2.2f) return false;
         if (Vector2.Distance(pt, new Vector2(-5.5f, plazaCenterZ + 2.9f)) < 2.2f) return false;
         if (Vector2.Distance(pt, new Vector2(-3.2f, plazaCenterZ - 2.4f)) < 2.2f) return false;
         if (Vector2.Distance(pt, new Vector2(5.6f, plazaCenterZ - 0.4f)) < 2.2f) return false;

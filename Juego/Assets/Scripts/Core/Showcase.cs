@@ -32,7 +32,8 @@ namespace AdventurersGuild.Core
         public const int CookWishPercent = 25;
         public const int NpcBookComfort = 2;
         public const string CookBookId = "libro_cocinero";
-        public const string CanteenId = "cantimplora";
+        public const string CanteenId = "cantimplora"; // empty
+        public const string FullCanteenId = "cantimplora_llena"; // Goods "agua": never sold, listed or looted
         public const string GoodsBook = "libro";
         public const string GoodsUtensil = "utensilio";
     }
@@ -115,8 +116,7 @@ namespace AdventurersGuild.Core
         public bool BuyFromShowcase(Resource resource, int units)
         {
             if (resource == null || units <= 0 || !IsSoldInShowcase(resource)) return false;
-            if (resource.Id == ShowcaseTuning.CanteenId
-                && PlayerGear.CountResource(ShowcaseTuning.CanteenId) + units > ShowcaseTuning.CanteenCarry)
+            if (resource.Id == ShowcaseTuning.CanteenId && PlayerCanteens() + units > ShowcaseTuning.CanteenCarry)
                 return false;
             if (PlayerGear.RoomFor(resource.Id) < units) return false;
 
@@ -194,6 +194,26 @@ namespace AdventurersGuild.Core
             Copper += margin;
             ShopIncomeToday += margin;
             adventurer.SetMainJobLevel(MainJob.Cook, 1);
+            adventurer.Memories.Add(MemoryKind.Purchase, Memory.BossId, null, Day, Feeling.Joy, MemoryWeights.Purchase);
+            price = salePrice;
+            return true;
+        }
+
+        // An NPC (a viewer's too) with no canteen at all buys an empty one at the guild counter when open and it can pay.
+        public bool TryBuyCanteen(Adventurer adventurer) => TryBuyCanteen(adventurer, out _);
+
+        public bool TryBuyCanteen(Adventurer adventurer, out int price)
+        {
+            price = 0;
+            if (adventurer == null || adventurer == PlayerAdventurer) return false;
+            if (!GuildShopOpen || adventurer.Water > 0 || adventurer.EmptyCanteens > 0) return false;
+            int salePrice = ShowcasePrice(Story?.FindResource(ShowcaseTuning.CanteenId));
+            if (salePrice <= 0 || adventurer.Copper < salePrice) return false;
+            int margin = salePrice - ShowcaseTuning.CanteenCrownCost;
+            adventurer.Copper -= salePrice;
+            Copper += margin;
+            ShopIncomeToday += margin;
+            adventurer.EmptyCanteens++;
             adventurer.Memories.Add(MemoryKind.Purchase, Memory.BossId, null, Day, Feeling.Joy, MemoryWeights.Purchase);
             price = salePrice;
             return true;

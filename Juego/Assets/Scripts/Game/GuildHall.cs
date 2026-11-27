@@ -136,7 +136,7 @@ public static class GuildHall
     public const float OutdoorRoadVerge = 4f;
     public const float OutdoorEntranceClearWidth = 2.5f;
 
-    static float PlazaCenterZ() => -19.2f + (EntranceCenter.z + 10f);
+    static float PlazaCenterZ() => Furniture.PlazaCenterZ(EntranceCenter);
 
     public static Rect SquareRect()
     {
@@ -207,8 +207,10 @@ public static class GuildHall
             }
         }
 
-        // (c) Must not overlap fixed props built inside Furniture.Square (well, benches, notice post, crates, barrel, posts).
-        if (CenteredRect(-5.5f, cz + 1.8f, 1.35f, 1.35f).Overlaps(footprint)) return false; // well
+        // (c) Must not overlap the square's fixed props (well, campfire, benches, notice post, crates, barrel, posts).
+        Vector3 well = Furniture.WellSpot(EntranceCenter), fire = Furniture.PlazaCampfireSpot(EntranceCenter);
+        if (CenteredRect(well.x, well.z, 1.35f, 1.35f).Overlaps(footprint)) return false; // well
+        if (CenteredRect(fire.x, fire.z, 0.35f, 0.35f).Overlaps(footprint)) return false; // campfire
         if (CenteredRect(-5.5f, cz + 2.9f, 0.90f, 0.40f).Overlaps(footprint)) return false; // north bench
         if (CenteredRect(-3.2f, cz - 2.4f, 0.70f, 0.85f).Overlaps(footprint)) return false; // south bench
         if (CenteredRect(5.6f, cz - 0.4f, 1.10f, 0.65f).Overlaps(footprint)) return false;  // notice post

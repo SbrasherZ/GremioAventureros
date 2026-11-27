@@ -48,6 +48,7 @@ public partial class GuildBootstrap
     {
         if (NpcsArriveVerified) Guild.GiveStarterKit(a, rng);
         else Guild.Reincarnate(a);
+        guild.GiveArrivalCanteen(a);
     }
 
     public static Vector3 CrystalStandSpot(int seed)

@@ -278,6 +278,7 @@ namespace AdventurersGuild.Core
         public IReadOnlyList<TownPlot> Plots => plots;
         public IReadOnlyList<Point2> TentSpots => tentSpots;
         public int TentCapacity => tentSpots.Count;
+        public Point2 CampfireSpot { get; }
         public double CampInnerBaseRadius => campInnerBaseRadius;
         public double CampOuterBaseRadius => campOuterBaseRadius;
         public static double BandStartRadius(int band) => BandBaseStart(band);
@@ -317,6 +318,7 @@ namespace AdventurersGuild.Core
             this.plots = plots;
             plotsInSaleOrder = plots.OrderByDescending(p => p.PriceFactor).ThenBy(p => p.Id).ToList();
             this.tentSpots = tentSpots;
+            CampfireSpot = FindCampfireSpot(tentSpots, mainAvenue);
             this.bandPlotCounts = bandPlotCounts;
             this.wobble3Amp = wobble3Amp;
             this.wobble3Phase = wobble3Phase;
@@ -1139,6 +1141,25 @@ namespace AdventurersGuild.Core
             }
 
             return tents;
+        }
+
+        // The centre of the first cell of the pitch grid (in list order) whose four corners are tent spots; without one, half a
+        // spacing from the first spot towards the avenue.
+        static Point2 FindCampfireSpot(List<Point2> tents, Avenue mainAvenue)
+        {
+            if (tents.Count == 0) return default;
+            double mainRad = mainAvenue.AngleDegrees * DegToRad;
+            var along = new Point2(Math.Cos(mainRad), Math.Sin(mainRad)) * TownTuning.CampTentSpacing;
+            var side = new Point2(-along.Z, along.X);
+            Point2 AwayFromAvenue(Point2 p) => side * Math.Sign(p.X * side.X + p.Z * side.Z);
+            bool Pitched(Point2 p) => tents.Exists(t => t.DistanceTo(p) < 0.01);
+            foreach (var spot in tents)
+            {
+                var away = AwayFromAvenue(spot);
+                if (Pitched(spot + along) && Pitched(spot + away) && Pitched(spot + along + away))
+                    return spot + (along + away) * 0.5;
+            }
+            return tents[0] - AwayFromAvenue(tents[0]) * 0.5;
         }
 
         static Point2 PolarPoint(double radius, double angleDegrees)
