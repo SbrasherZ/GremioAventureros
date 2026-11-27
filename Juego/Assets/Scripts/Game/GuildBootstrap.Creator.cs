@@ -319,6 +319,7 @@ public partial class GuildBootstrap
     const float CreatorStageHeight = 1000f;
     const float CreatorPreviewFov = 30f;
     const float CreatorBodyDistance = 4.4f;
+    const float CreatorFramedHeight = 1.70f; // body height CreatorBodyDistance frames with room to spare
     const float CreatorFaceDistance = 0.95f;
     const float CreatorBodyAimHeight = 0.5f;  // fraction of the body's height
     const float CreatorFaceAimHeight = 0.93f;
@@ -494,7 +495,7 @@ public partial class GuildBootstrap
         float h = creatorBody.Height;
         float k = Mathf.SmoothStep(0f, 1f, creatorZoom);
         float aimY = h * Mathf.Lerp(CreatorBodyAimHeight, CreatorFaceAimHeight, k);
-        float distance = Mathf.Lerp(CreatorBodyDistance, CreatorFaceDistance, k);
+        float distance = Mathf.Lerp(CreatorBodyDistance * h / CreatorFramedHeight, CreatorFaceDistance, k); // tall bodies step the camera back
         creatorCam.transform.localPosition = new Vector3(0f, aimY, distance);
         creatorCam.transform.localRotation = Quaternion.LookRotation(Vector3.back);
     }

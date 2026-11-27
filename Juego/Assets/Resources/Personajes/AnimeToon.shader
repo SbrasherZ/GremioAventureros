@@ -858,7 +858,8 @@ Shader "Gremio/AnimeToon"
         #define MARK_SKIN_HUE_HIGH 0.10
         #define PUPIL_FILL_RADIUS 0.11 // the iris texture's own round pupil (aspect-corrected uv), covered before a shape is drawn
         #define PUPIL_FILL_SOFT 0.025
-        #define PUPIL_FILL_SAMPLE 0.15 // where the plain iris colour is read, below the centre
+        #define PUPIL_SHAPE_SHADE 0.15h // the shape is the iris colour this dark
+        #define PUPIL_FILL_GREY half3(0.11, 0.105, 0.15) // iris colour around the pupil before the eye tint (EyeIris_00 reads 0.20, 0.19, 0.27 in sRGB; this matches it on screen)
         #define PUPIL_OPACITY 0.92h
         #define PUPIL_HEART_SCALE 0.72
         #define PUPIL_HEART_OFFSET_Y 0.56
@@ -2649,7 +2650,7 @@ Shader "Gremio/AnimeToon"
                     if (irisDist < IRIS_CLIP_RADIUS)
                     {
                         // cover the texture's round pupil with the iris's own colour, so a dark shape reads on it
-                        half3 ring = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, float2(irisU, IRIS_UV_Y - PUPIL_FILL_SAMPLE)).rgb;
+                        half3 ring = PUPIL_FILL_GREY; // the iris texture around the pupil is this flat grey before the eye colour tints it
                         half3 eyeTint = (_TintRight.a > 0.5h && input.bindPos.x > 0.0) ? _TintRight.rgb : _Tint.rgb;
                         half fill = (half)smoothstep(PUPIL_FILL_RADIUS, PUPIL_FILL_RADIUS - PUPIL_FILL_SOFT, irisDist);
                         albedo.rgb = lerp(albedo.rgb, ring * eyeTint, fill);
@@ -2657,7 +2658,8 @@ Shader "Gremio/AnimeToon"
                         float sdf = PupilSdf((int)round(_PupilShape.x), q);
                         half irisMask = (half)smoothstep(IRIS_CLIP_RADIUS, IRIS_CLIP_RADIUS - IRIS_CLIP_SOFT, irisDist);
                         half pupilMask = (half)smoothstep(PUPIL_EDGE_SOFT, -PUPIL_EDGE_SOFT, sdf) * irisMask;
-                        albedo.rgb = lerp(albedo.rgb, PUPIL_COLOR, pupilMask * PUPIL_OPACITY);
+                        albedo.rgb = lerp(albedo.rgb, ring * eyeTint * PUPIL_SHAPE_SHADE, pupilMask * PUPIL_OPACITY); // a fixed near-black rendered lilac on the iris
+                        albedo.a = max(albedo.a, pupilMask); // the iris blends over the eye white: a see-through shape read grey
                     }
                 }
 
