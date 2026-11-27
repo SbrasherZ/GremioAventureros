@@ -13,7 +13,10 @@ public class GuildSimulationTests : GuildSceneFixture
 {
     // A whole day and night (24 real minutes) and a quarter of the next morning.
     const float TimeScale = 20f, SimulatedSeconds = 30 * 60f;
-    const float MaxSecondsInOneState = 280f; // longest legit: Waiting = 12 s forming + 30 s tier-0 review + 180 s held with the Boss away + 30 s next review + walking; asleep at home is apart
+    const float MaxSecondsInOneState = 280f; // asleep at home is apart
+    // Patience grows with the place in the line (Guild.QueuePatienceCap): the third request, left unanswered on purpose below,
+    // may have joined third and keep that patience (360 s) while the line waits behind it; plus forming and walking.
+    static readonly float MaxSecondsInLine = (float)Guild.QueuePatienceCap(2, Guild.CounterPatienceSeconds) + 60f;
     // The longest the hall may go without one of the guild's adventurers in it. 30 s before they walked to the gate for every
     // mission (task 14): each outing now keeps them out of the hall a minute or more, so 90 s and half an adventurer on average.
     const float MaxEmptyHall = 90f, MinHallAverage = 0.3f; // 0.3 since gathering jobs (task 20) send more of them out
@@ -289,7 +292,8 @@ public class GuildSimulationTests : GuildSceneFixture
             wasNight = guild.IsNight;
             foreach (var pair in last)
             {
-                float limit = pair.Value.state == State.OnMission ? (float)(Guild.AscensionMaxHours * Guild.HourSeconds) : MaxSecondsInOneState;
+                float limit = pair.Value.state == State.OnMission ? (float)(Guild.AscensionMaxHours * Guild.HourSeconds)
+                    : pair.Value.state == State.Waiting ? MaxSecondsInLine : MaxSecondsInOneState;
                 if (pair.Key && Time.time - pair.Value.since > limit) // the dead are destroyed (task 19)
                     Problem($"{pair.Key.name} stuck in {pair.Value.state} for {Time.time - pair.Value.since:0}s ({pair.Key.MoveDebug})");
             }
@@ -310,7 +314,7 @@ public class GuildSimulationTests : GuildSceneFixture
 
         int partyResolved = Log.Count(l => Regex.IsMatch(l, @"^Grupo de \d+ · "));
         int approved = Log.Count(l => l.StartsWith("Aprobado:"));
-        var results = Log.Select(l => Regex.Match(l, @" · (Exito|Fracaso|Derrota)")).Where(m => m.Success)
+        var results = Log.Select(l => Regex.Match(l, @" · (Exito|Fracaso|Derrota|Parcial)")).Where(m => m.Success)
             .GroupBy(m => m.Groups[1].Value).Select(g => $"{g.Key}={g.Count()}");
         Debug.Log($"[QA] summary: requests={requests} approved={approved} partyResolved={partyResolved} turnedAway={turnedAway} "
             + $"results: {string.Join(" ", results)} minCopper={minCopper} finalCopper={guild.Copper} "
@@ -321,7 +325,8 @@ public class GuildSimulationTests : GuildSceneFixture
         if (approved != approvedByUs) Problem($"the Boss pressed E {approvedByUs} times but {approved} parties were approved");
         int stillOut = Npcs().Where(n => n.Party != null).Select(n => n.Party).Distinct().Count();
         // Since 2026-11-21 solo jobs go through the note too: their results read "Name · Mission · Result" and they travel without a party.
-        int soloResolved = Log.Count(l => !l.StartsWith("Grupo de") && Regex.IsMatch(l, @"^[^·]+ · [^·]+ · (Exito|Fracaso|Derrota)"));
+        // Errands (task 95) may also end "Parcial".
+        int soloResolved = Log.Count(l => !l.StartsWith("Grupo de") && Regex.IsMatch(l, @"^[^·]+ · [^·]+ · (Exito|Fracaso|Derrota|Parcial)"));
         int soloOut = Npcs().Count(n => n.Party == null && n.Current is State.ToDoor or State.OnMission);
         if (approved + herApprovals != partyResolved + stillOut + soloResolved + soloOut)
             Problem($"{approved} requests approved by the Boss and {herApprovals} by the receptionist, but {partyResolved} parties and {soloResolved} solo jobs resolved, {stillOut} parties and {soloOut} solo still out");
