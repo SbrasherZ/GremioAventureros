@@ -29,6 +29,7 @@ Construido (commit 9614204): Resistencia, Vigor, maná nuevo, costos ×2,5, flec
 
 ## civil (2026-11-27)
 1. **¿Bajo los 2K que faltan del punto?** «Jersey Melange» y «Cotton Jersey» (Poly Haven, CC0): color y rugosidad 2k. Hoy salen del relieve 2K. Recomendación: solo si de cerca no te convence. Hoja: `docs/galeria/personajes/ropa_interior_antes_despues.png`.
+2. **¿Armo los guantes largos de la maga Raro?** (pedido que pasó el chat «mago-raro»: las mangas sueltas salen del vestido, «que sea guantes»). Propuesta: guante de ópera de seda con la mano entera, desde donde empiezan los guantes largos, con puño de encaje arriba y ribete dorado, como tipo nuevo de `GloveCatalog` (ranura de guantes). Referencia: las mangas con puño de encaje de las versiones viejas en `docs/galeria/personajes/vestido_maga_variantes.png`. Recomendación: sí.
 
 ## oficios, tandas 4 y 5 (2026-11-27)
 0. **Sin recepcionista no hay pan (importante).** Una partida nueva no tiene recepcionista: con vos lejos del Mostrador la tienda está cerrada, el cocinero NPC no compra trigo y, si tiene plata, tampoco va a buscarlo; los NPC comen sus 2 panes y después pasan hambre. Probé mandarlo a las granjas con la tienda cerrada: funciona, pero llena la fila de pedidos y rompía 3 pruebas, así que lo deshice. Recomendación: tu pedido de compras en la fila (punto 5) lo resuelve; si querés algo antes, que el cocinero vaya a las granjas solo cuando no haya nadie en la fila.

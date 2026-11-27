@@ -65,7 +65,12 @@ POCKET_HALF = 18                        # px of 1400 each side of a slit painted
 # woman, arms down: the front underside of each sleeve sinks into the side of her chest and the skin shows through.
 # What is nearer the torso skin than `ease` there (posed z and |x| inside the box, front) goes out, `rounds` times
 PIT = dict(z=(1.15, 1.34), x=0.17, ease=0.008, rounds=3, spread=3)
-BELT = dict(z=1.0, pouches=(2.35, -2.35))     # at the waist (x ZK), the pouches behind the hanging hands (rad)
+BELT = dict(z=1.0 if MALE else 1.05, pouches=(2.35, -2.35))  # at the waist (x ZK), pouches behind the hands (rad)
+# a belt cinches (author 2026-11-27: "el cinto no hace su trabajo de cinto"): the cloth goes in to `slack` over the
+# skin along the band (+-`half`), blousing back out over `up` above it and `down` below; `gathers` folds of `fold` m
+CINCH = dict(slack=0.017, half=0.024, up=0.13, down=0.17, gathers=26, fold=0.004, hips=0.92, over=0.007)
+# the trousers worn under it, built before this: the cinched cloth stays `over` outside them (they showed through)
+UNDER = "uniforme_pantalon_m" if MALE else "pantalon_corto_f"
 # woman: heights of the torso hull that grows with the bust, how fast the cloth may take in under it (m per m of
 # height: it falls from the tip), the fade under the neck, the least distance over the grown hull and smoothing
 BUST = dict(z=(0.90, 1.36), fall=0.35, fade=(1.30, 1.36), ease=0.006, spread=4)
@@ -142,7 +147,8 @@ def bust_keys(body, ob):
         b = R[z0 + 1, t0] * (1 - ft) + R[z0 + 1, t1] * ft
         return a * (1 - fz) + b * fz
 
-    fade = (G[:, 2] > zs[0]) * (1 - tb.smoothstep(BUST["fade"][0], BUST["fade"][1], G[:, 2])) * torso
+    zb = BELT["z"] * tb.ZK     # the belt holds the cloth: the bust's fall ends on it (it stuck out under it as a tongue)
+    fade = tb.smoothstep(zb, zb + 0.09, G[:, 2]) * (1 - tb.smoothstep(BUST["fade"][0], BUST["fade"][1], G[:, 2])) * torso
     nbr = [[] for _ in G]
     for e in ob.data.edges:
         a, b = e.vertices
@@ -162,6 +168,69 @@ def bust_keys(body, ob):
         k.data.foreach_set("co", Q.ravel())
         k.value = 0.0
         print("busto %-10s: la tela sale hasta %.0f mm" % (n, 1000 * out.max()))
+
+
+def under_points():
+    """Points and edges of the trousers; opens their file, so call it before the body is opened."""
+    bpy.ops.wm.open_mainfile(filepath=os.path.join(ap.OUT, UNDER + ".blend"))
+    o = bpy.data.objects[UNDER]
+    return (np.array([o.matrix_world @ p.co for p in o.data.shape_keys.key_blocks[0].data]),
+            np.array([e.vertices[:] for e in o.data.edges]))
+
+
+def cinch(body, ob, under, key=None):
+    """The cloth under and around the belt, drawn in to the body of that shape (base, or the bust size `key`), with
+    small gathers either side of the band. Only ever inward but for the folds."""
+    zb = BELT["z"] * tb.ZK
+    kb = body.data.shape_keys.key_blocks
+    P = np.array([v.co for v in kb[key or 0].data])
+    limb = {g.index for g in body.vertex_groups if any(k in g.name for k in fvd.LIMB)}
+    keep = np.array([sum(x.weight for x in v.groups if x.group in limb) < 0.5 for v in body.data.vertices])
+    keep &= np.abs(P[:, 0]) < tb.ARM_X
+    E = np.array([e.vertices[:] for e in body.data.edges])
+    # no torso section under the hips (x ZK): lower cloth takes the hips' one
+    zs = np.arange(max(zb - CINCH["down"] - 0.02, CINCH["hips"] * tb.ZK), zb + CINCH["up"] + 0.02, tb.ROW_DZ)
+    ts = np.linspace(-np.pi, np.pi, tb.NT, endpoint=False)
+    R = fvd.section_map(P, keep, zs, ts, E)
+
+    data = ob.data.shape_keys.key_blocks[key].data if key else ob.data.vertices
+    G = np.array([v.co for v in data])
+    ax = np.array(pp.AXIS)
+    xy = G[:, :2] - ax
+    r = np.linalg.norm(xy, axis=1)
+    u = xy / np.maximum(r, 1e-6)[:, None]
+    t = np.arctan2(xy[:, 0], -xy[:, 1])
+    arm = {g.index for g in ob.vertex_groups if any(k in g.name for k in tb.al.ARM_BONES)}
+    torso = np.array([sum(x.weight for x in v.groups if x.group in arm) < 0.5 for v in ob.data.vertices])
+    ti = ((t - ts[0]) / (ts[1] - ts[0])) % tb.NT
+    t0, ft = ti.astype(int), ti - ti.astype(int)
+    t1 = (t0 + 1) % tb.NT
+
+    def at(R, z):
+        zi = np.clip((G[:, 2] - z[0]) / tb.ROW_DZ, 0, len(z) - 1.001)
+        z0, fz = zi.astype(int), zi - zi.astype(int)
+        return (R[z0, t0] * (1 - ft) + R[z0, t1] * ft) * (1 - fz) + (R[z0 + 1, t0] * (1 - ft) + R[z0 + 1, t1] * ft) * fz
+
+    Pu, Eu = under
+    zu = np.arange(zb - CINCH["down"] - 0.02, zb + CINCH["up"] + 0.02, tb.ROW_DZ)
+    Ru = np.zeros((len(zu), len(ts)))
+    worn = zu < Pu[:, 2].max() - 0.003      # above the waistband there is nothing under the cloth but skin
+    Ru[worn] = fvd.section_map(Pu, np.ones(len(Pu), bool), zu[worn], ts, Eu)
+    floor = np.maximum(at(R, zs) + CINCH["slack"], at(Ru, zu) + CINCH["over"])
+
+    dz = G[:, 2] - zb
+    span = np.where(dz > 0, CINCH["up"], CINCH["down"])
+    w = (1 - tb.smoothstep(CINCH["half"], span, np.abs(dz))) * torso
+    loose = np.maximum(0.0, r - floor)
+    # folds only where there is cloth to gather, just off the band
+    off = np.clip((np.abs(dz) - CINCH["half"]) / 0.02, 0.0, 1.0) * w
+    fold = CINCH["fold"] * np.sin(CINCH["gathers"] * t + 40.0 * dz) * off * np.clip(loose / 0.02, 0.0, 1.0)
+    new = r - w * loose + fold
+    Q = G.copy()
+    Q[:, :2] = ax + u * new[:, None]
+    data.foreach_set("co", Q.ravel())
+    ob.data.update()
+    print("cinto %-10s: la tela entra hasta %.0f mm" % (key or "base", 1000 * (w * loose).max()))
 
 
 def sew_armholes(g):
@@ -260,7 +329,7 @@ def clear_armpits(body, rig, ob, key=None):
     pg.reset_pose(rig)
 
 
-def build(body, rig):
+def build(body, rig, under):
     g = tb.import_source(rig, back_weld=0.0)[0]
     strip(g)
     sew_armholes(g)
@@ -334,6 +403,7 @@ def build(body, rig):
     ob.modifiers.new("Armature", "ARMATURE").object = rig
     if not MALE:
         clear_armpits(body, rig, ob)
+    cinch(body, ob, under)  # before the keys are made: they start from the cinched cloth
     skip = set(tb.CHAIN) | set(pv.NIPPLE_KEYS.values()) | {"Bust_Big", "Bust_Lift"}
     keys = [k.name for k in kb[1:] if k.name not in skip]
     tb.bary_keys(ob, body, keys)
@@ -342,6 +412,7 @@ def build(body, rig):
         bust_keys(body, ob)
         for n in tb.CHAIN[1:]:      # the small bust hides under the loose cloth
             clear_armpits(body, rig, ob, n)
+            cinch(body, ob, under, n)   # the bust's fall pushed the waist out again
     ob["rareza"] = tb.RARITY
     ob["pezon"] = 0.0
     print("%s: %d verts, %d faces, %d keys" % (NAME, len(me.vertices), len(me.polygons), len(me.shape_keys.key_blocks)))
@@ -547,8 +618,9 @@ def sheet(body, rig, ob):
 if __name__ == "__main__":
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     sys.stdout.reconfigure(line_buffering=True)
+    under = under_points()
     body, rig = pg.open_sex(tb.SEX)
-    ob = build(body, rig)
+    ob = build(body, rig, under)
     finish(ob)
     leather_belt(ob)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ap.OUT, NAME + ".blend"))
