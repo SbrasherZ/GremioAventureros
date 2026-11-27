@@ -717,7 +717,7 @@ public partial class GuildBootstrap
 
     void ApplyLightingGraphics(bool forceScan)
     {
-        if (Application.isBatchMode) return;
+        if (GameSettings.UnderTest) return;
         if (forceScan || !sun) ScanSunAndLamps(force: forceScan);
 
         LightShadows activeShadow = GameSettings.SoftShadows ? LightShadows.Soft : LightShadows.Hard;

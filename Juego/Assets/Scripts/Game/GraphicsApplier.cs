@@ -105,7 +105,7 @@ public static class GraphicsApplier
     public static void SetGuildCamera(Camera cam)
     {
         guildCamera = cam;
-        if (Application.isBatchMode || cam == null) return;
+        if (GameSettings.UnderTest || cam == null) return;
         ApplyCameraFov();
         var cameraData = cam.GetUniversalAdditionalCameraData();
         if (cameraData != null)
@@ -119,7 +119,7 @@ public static class GraphicsApplier
 
     public static void ApplyCameraFov()
     {
-        if (Application.isBatchMode || guildCamera == null) return;
+        if (GameSettings.UnderTest || guildCamera == null) return;
         guildCamera.fieldOfView = GameSettings.EffectiveFieldOfView;
     }
 
@@ -130,7 +130,7 @@ public static class GraphicsApplier
 
     public static void ApplyAll()
     {
-        if (Application.isBatchMode)
+        if (GameSettings.UnderTest)
         {
             EnsureBatchModeQualityLevel();
             return;

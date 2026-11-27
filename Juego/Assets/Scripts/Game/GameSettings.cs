@@ -702,7 +702,7 @@ public static class GameSettings
             if (PlayerPrefs.HasKey(BodyPhysicsKey) && BodyPhysics == clamped) return;
             PlayerPrefs.SetInt(BodyPhysicsKey, (int)clamped);
             PlayerPrefs.Save();
-            if (!Application.isBatchMode)
+            if (!GameSettings.UnderTest)
             {
                 GraphicsApplier.ApplyBodyPhysics();
                 Changed?.Invoke();
@@ -774,7 +774,7 @@ public static class GameSettings
             if (PlayerPrefs.HasKey(FovKey) && Mathf.Approximately(FieldOfView, clamped)) return;
             PlayerPrefs.SetFloat(FovKey, clamped);
             PlayerPrefs.Save();
-            if (!Application.isBatchMode)
+            if (!GameSettings.UnderTest)
             {
                 GraphicsApplier.ApplyCameraFov();
                 Changed?.Invoke();
@@ -782,18 +782,25 @@ public static class GameSettings
         }
     }
 
-    // Batch-mode-safe effective getters so PlayMode tests keep their baseline look and frame times.
+    // PlayMode tests, in batch mode or in the open editor, must not depend on the player's preferences or see the menu.
+    public static bool UnderTest => Application.isBatchMode || testRunner;
+    static bool testRunner;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void DetectTestRun() => testRunner = GameObject.Find("Code-based tests runner");
+
+    // Test-safe effective getters so PlayMode tests keep their baseline look and frame times.
     public static float EffectiveFigureDistance =>
-        Application.isBatchMode ? AdventurerNpc.DefaultMidLodMetres : FigureDistance;
+        GameSettings.UnderTest ? AdventurerNpc.DefaultMidLodMetres : FigureDistance;
 
     public static float EffectiveHairPhysicsDistance =>
-        Application.isBatchMode ? HairSpring.SimulateDistance : HairPhysicsDistance;
+        GameSettings.UnderTest ? HairSpring.SimulateDistance : HairPhysicsDistance;
 
     public static bool EffectiveArmourCloth =>
-        Application.isBatchMode ? true : ArmourCloth;
+        GameSettings.UnderTest ? true : ArmourCloth;
 
     public static float EffectiveFieldOfView =>
-        Application.isBatchMode ? DefaultFov : FieldOfView;
+        GameSettings.UnderTest ? DefaultFov : FieldOfView;
 
     public static int SunShadowResolution => SunShadowResolutionFor(SunShadow);
     public static int SunShadowCascades => SunShadowCascadesFor(SunShadow);
@@ -832,7 +839,7 @@ public static class GameSettings
     /// </summary>
     public static void Apply()
     {
-        if (Application.isBatchMode)
+        if (GameSettings.UnderTest)
         {
             GraphicsApplier.EnsureBatchModeQualityLevel();
             return;
@@ -844,7 +851,7 @@ public static class GameSettings
 
     static void ApplyGraphics()
     {
-        if (Application.isBatchMode)
+        if (GameSettings.UnderTest)
         {
             GraphicsApplier.EnsureBatchModeQualityLevel();
             return;
@@ -859,7 +866,7 @@ public static class GameSettings
 
     static void ApplyScreen(bool userInitiated)
     {
-        if (Application.isBatchMode) return;
+        if (GameSettings.UnderTest) return;
         QualitySettings.vSyncCount = VSync ? 1 : 0;
         // Cloth (armour skirts) only moves on physics steps: one step per displayed frame, or a leg crosses a stale skirt.
         // shortcut: matches the refresh rate, so with VSync off or a frame drop some frames still get 0 or 2 steps.

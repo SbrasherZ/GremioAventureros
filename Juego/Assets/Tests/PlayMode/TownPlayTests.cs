@@ -28,6 +28,12 @@ public class TownPlayTests : GuildSceneFixture
         }
     }
 
+    // Three notches back from the first catalogue entry: the mana lamp and the shop counter come after the display case.
+    IEnumerator ScrollToDisplayCase()
+    {
+        for (int i = 0; i < 3; i++) yield return Scroll(120);
+    }
+
     // Sends a chat line and waits out the per-viewer cooldown.
     IEnumerator Say(string user, string text)
     {
@@ -48,7 +54,7 @@ public class TownPlayTests : GuildSceneFixture
         Assert.IsNotNull(Game.TentOf(ana.Data), "every adventurer has a tent");
 
         yield return Say("Ana", "!parcela");
-        StringAssert.Contains($"una parcela en el barrio del borde cuesta {Currency.Format(Guild.DefaultPlotPrice)} y tienes 0c", LastReplyTo("Ana"));
+        StringAssert.Contains($"una parcela en el barrio del borde cuesta {Currency.Format(Guild.DefaultPlotPrice)} y tienes {Currency.Format(Guild.StarterCopper)}", LastReplyTo("Ana"));
         ana.Data.Copper = 60000;
         int noblePrice = guild.PriceFor(TownTuning.NoblePriceFactor);
         yield return Say("Ana", "!parcela");
@@ -280,8 +286,7 @@ public class TownPlayTests : GuildSceneFixture
         PutBossAt(new Vector3(3.0f, 1.1f, -3.0f));
         yield return Look(new Vector2(0, -450));
         yield return Press(Key.B);
-        yield return Scroll(120);
-        yield return Scroll(120); // two notches back from the first entry: the display case (the shop counter is last)
+        yield return ScrollToDisplayCase();
         yield return Click();
         yield return Press(Key.B);
         Assert.AreEqual(1, guild.BuiltCount(Building.DisplayCase), "the click did not build a display case");
@@ -713,8 +718,7 @@ public class TownPlayTests : GuildSceneFixture
         PutBossAt(new Vector3(3.0f, 1.1f, -3.0f));
         yield return Look(new Vector2(0, -450));
         yield return Press(Key.B);
-        yield return Scroll(120);
-        yield return Scroll(120);
+        yield return ScrollToDisplayCase();
         yield return Click();
         yield return Press(Key.B);
         Assert.AreEqual(1, guild.BuiltCount(Building.DisplayCase), "the click did not build a display case");

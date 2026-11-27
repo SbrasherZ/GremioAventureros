@@ -353,7 +353,7 @@ public sealed class HairSpring : MonoBehaviour
         }
 
         var cam = Camera.main;
-        if (cam == null && !Application.isBatchMode) cam = GraphicsApplier.GuildCamera;
+        if (cam == null && !GameSettings.UnderTest) cam = GraphicsApplier.GuildCamera;
         if (cam != null)
         {
             Vector3 headPos = trackedHead != null ? trackedHead.position : transform.position;

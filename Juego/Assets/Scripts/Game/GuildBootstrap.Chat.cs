@@ -35,7 +35,7 @@ public partial class GuildBootstrap
 
     static IChatSource CreateDefaultChatSource()
     {
-        if (Application.isBatchMode || GameObject.Find("Code-based tests runner") != null)
+        if (GameSettings.UnderTest)
             return new SimulatedChat();
         string channel = GameSettings.TwitchChannel;
         return string.IsNullOrEmpty(channel) ? (IChatSource)new SimulatedChat() : new TwitchChat(channel);

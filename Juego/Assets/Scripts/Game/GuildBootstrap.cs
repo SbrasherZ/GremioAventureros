@@ -358,8 +358,8 @@ public partial class GuildBootstrap : MonoBehaviour
         RefreshTown();
         prevPlayerPos = player.transform.position;
         skipNextSimFrame = true;
-        // Tests run in batch mode and must not see the menu.
-        if (!MainMenuShown && !Application.isBatchMode)
+        // Tests must not see the menu: it freezes the world.
+        if (!MainMenuShown && !GameSettings.UnderTest)
         {
             MainMenuShown = true;
             OpenMainMenu();
