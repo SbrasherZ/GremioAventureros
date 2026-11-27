@@ -242,6 +242,22 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
+        public void SettleErrandForTheBossAlonePaysTheGuildAndStoresTheSurplus()
+        {
+            var g = new Guild { Copper = 500, Story = RealStory() };
+            var outcome = g.SettleErrand(
+                new Adventurer[0],
+                new Mission("Encargo del Jefe", Rank.F, false, 100),
+                new ErrandOutcome { Result = ErrandResult.Completed, Progress = 1.0, Pay = 100 },
+                new Adventurer[0],
+                new Dictionary<string, int> { ["hierbas"] = 4 },
+                new Random(14));
+            Assert.Greater(outcome.Profit, 0);
+            Assert.AreEqual(500 + outcome.Profit, g.Copper);
+            Assert.AreEqual(4, g.Stock.TryGetValue(ErrandBoardTuning.HerbsResourceId, out int herbs) ? herbs : 0);
+        }
+
+        [Test]
         public void OutingIsTestDefaultsFalseAndOutingReturnStoresErrandFields()
         {
             var mission = new Mission("Encargo F", Rank.F, false, 100);

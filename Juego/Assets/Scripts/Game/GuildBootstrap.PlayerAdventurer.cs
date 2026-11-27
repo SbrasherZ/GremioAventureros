@@ -281,7 +281,7 @@ public partial class GuildBootstrap
     {
         if (PreparedOuting != null)
         {
-            ShowFloatingNote("Ya tenés una salida preparada: salí por el portón o cancelala con O");
+            JoinPreparedErrand(npc);
             return;
         }
         var available = AvailableOutingMissions();
@@ -326,6 +326,43 @@ public partial class GuildBootstrap
         outingPicked.Add(npc);
         if (outingPicked.Count == OutingTuning.PartySize) ConfirmOuting();
         else ShowFloatingNote($"{npc.Data.Name} se suma ({outingPicked.Count}/{OutingTuning.PartySize}) para «{mission.Name}»");
+    }
+
+    // An errand already taken still has room: whoever says yes follows the Boss to the gate.
+    void JoinPreparedErrand(AdventurerNpc npc)
+    {
+        var mission = PreparedOuting.Mission;
+        var members = PreparedOuting.Party ?? System.Array.Empty<Adventurer>();
+        if (!ErrandBoardTuning.IsPlayableErrand(mission) || members.Length >= OutingTuning.PartySize)
+        {
+            ShowFloatingNote("Ya tenés una salida preparada: salí por el portón o cancelala con O");
+            return;
+        }
+        if (IsPreparedForOuting(npc.Data)) return;
+        var block = OutingRules.BlockReason(npc.Data, mission, guild);
+        if (block == OutingBlock.Viewer || block == OutingBlock.UnskilledClass)
+        {
+            ShowFloatingNote($"{npc.Data.Name} no puede acompañarte ({OutingBlockText(block)})");
+            return;
+        }
+        var ctx = new InviteContext
+        {
+            Candidate = npc.Data, Inviter = null, Party = members.ToList(), PartyTarget = OutingTuning.PartySize,
+            BusyReason = BusyReasonFor(npc, mission, full: false, rankIsBusy: false),
+            CanAccept = block == OutingBlock.None,
+            WorstAffinity = members.Length == 0 ? Guild.MaxAffinity : members.Min(a => guild.Affinity(npc.Data, a)),
+            BossRelation = npc.Data.BossRelation,
+        };
+        var answer = GroupInviteRules.Decide(ctx, rng);
+        ShowBubble(npc, answer.Accept ? InviteAcceptLine(GroupInviteRules.Completes(ctx)) : InviteRefusalLine(answer), InviteBubbleSeconds);
+        Log(answer.Accept ? $"{npc.Data.Name} acepta acompañar al Jefe a «{mission.Name}»" : $"{npc.Data.Name} rechaza la invitación del Jefe ({answer.Refusal})", actor: npc.Data);
+        if (!answer.Accept) return;
+        counterQueue.Remove(npc);
+        npc.Pending = Order.None;
+        npc.PendingRequestMessage = null;
+        PreparedOuting = BuildGuildOuting(mission, members.Append(npc.Data).ToArray());
+        npc.StartEscort(members.Length);
+        ShowFloatingNote($"{npc.Data.Name} se suma ({members.Length + 1}/{OutingTuning.PartySize}) para «{mission.Name}»");
     }
 
     // ---- An NPC leader invites the player -----------------------------------------------------------------------------

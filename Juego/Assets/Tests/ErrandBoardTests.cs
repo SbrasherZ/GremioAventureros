@@ -236,8 +236,10 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreSame(failSword, f1.MainHand, "errands never lose gear");
             Assert.IsTrue(f1.Memories.Entries.Any(m => m.Kind == MemoryKind.MissionLost));
 
-            // Party size must be 1..3.
-            Assert.Throws<ArgumentException>(() => gFail.SettleErrand(Array.Empty<Adventurer>(), mission,
+            // Party size must be 1..3; only the Boss (no player adventurer) may settle an empty one.
+            var gPlayer = new Guild();
+            gPlayer.Adventurers.Add(new Adventurer("Yo") { ViewerId = Guild.PlayerViewerId });
+            Assert.Throws<ArgumentException>(() => gPlayer.SettleErrand(Array.Empty<Adventurer>(), mission,
                 new ErrandOutcome { Result = ErrandResult.Completed, Progress = 1.0 }, null, null, new Random(1)));
             Assert.Throws<ArgumentException>(() => gFail.SettleErrand(
                 new[] { new Adventurer("A"), new Adventurer("B"), new Adventurer("C"), new Adventurer("D") },

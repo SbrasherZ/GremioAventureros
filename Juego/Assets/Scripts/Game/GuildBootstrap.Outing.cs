@@ -48,11 +48,10 @@ public partial class GuildBootstrap
         ConfirmOuting();
     }
 
-    static int MinOutingCompanions(Mission m, bool adventurerMode) =>
-        ErrandBoardTuning.IsPlayableErrand(m) ? (adventurerMode ? 0 : 1) : OutingTuning.PartySize;
-
-    bool HasValidOutingPartyCount(Mission m, int companionCount) =>
-        m != null && companionCount >= MinOutingCompanions(m, AdventurerMode) && companionCount <= OutingTuning.PartySize;
+    // An errand can be done alone; a dungeon takes its full party.
+    static bool HasValidOutingPartyCount(Mission m, int companionCount) =>
+        m != null && companionCount >= (ErrandBoardTuning.IsPlayableErrand(m) ? 0 : OutingTuning.PartySize)
+        && companionCount <= OutingTuning.PartySize;
 
     static string FormatPartyNames(Adventurer[] members)
     {
@@ -350,7 +349,7 @@ public partial class GuildBootstrap
 
             GUILayout.Space(6);
             string pickPrompt = ErrandBoardTuning.IsPlayableErrand(outingMission)
-                ? $"Aventureros en el salón (elige 1 o {OutingTuning.PartySize}: {outingPicked.Count}/{OutingTuning.PartySize}):"
+                ? $"Aventureros en el salón (hasta {OutingTuning.PartySize}: {outingPicked.Count}/{OutingTuning.PartySize}):"
                 : $"Aventureros en el salón (elige {OutingTuning.PartySize}: {outingPicked.Count}/{OutingTuning.PartySize}):";
             GUILayout.Label(pickPrompt, UiTheme.WindowText, GUILayout.Width(textW - 20f));
             if (idle.Count == 0)
@@ -503,10 +502,12 @@ public partial class GuildBootstrap
         bool isErrand = ErrandBoardTuning.IsPlayableErrand(mission);
         DisbandMissionRequests(mission, isErrand ? "el Jefe tomó el encargo" : "el Jefe tomó la mazmorra");
 
-        var authorizer = departing.Count > 0 ? departing[0].Data : guild.PlayerAdventurer;
-        if (authorizer != null) guild.Authorize(authorizer, mission);
-        else guild.Board.Remove(mission);
-        guild.ReleaseReserved(mission);
+        // With nobody to carry it, the paper stays reserved, so a save made mid-errand still has it.
+        if (departing.Count > 0)
+        {
+            guild.Authorize(departing[0].Data, mission);
+            guild.ReleaseReserved(mission);
+        }
         RefreshBoards();
         // Escorts are assumed to follow through the gate with the Boss; no waiting for stragglers.
         // Depart sets npc.Mission so Save() writes mission back into data.Board as in-flight: quitting mid-fight equals abandoning.
@@ -911,9 +912,8 @@ public partial class GuildBootstrap
         }
 
         var surplus = ErrandBoardTuning.ComputeSurplus(errand, ret.ErrandGathered, errandOutcome.Result, ret.GroupFell);
-        var outcome = settlementParty.Count > 0
-            ? guild.SettleErrand(settlementParty, mission, errandOutcome, fallen, surplus, rng)
-            : new Outcome { Result = MissionResult.Failure };
+        bool bossAlone = settlementParty.Count == 0;
+        var outcome = guild.SettleErrand(settlementParty, mission, errandOutcome, fallen, surplus, rng);
 
         int KillXp(int slot) => ret.CompanionExperience != null && slot < ret.CompanionExperience.Length
             ? Math.Max(0, ret.CompanionExperience[slot])
@@ -967,9 +967,10 @@ public partial class GuildBootstrap
             Log($"   {playerAdv.Name}: +{Currency.Format(playerPaid)} · +{playerTotalXp} de experiencia{playerLvlNote}", actor: playerAdv);
             returnCompanionLines.Add($"{playerAdv.Name} (tú): +{Currency.Format(playerPaid)} · +{playerTotalXp} exp{playerLvlNote}");
         }
-        else if (playerKillExperience > 0)
+        else if (playerKillExperience > 0 || bossAlone)
         {
-            returnCompanionLines.Add($"Jefe: +{playerKillExperience} exp");
+            string earned = bossAlone ? $" · el gremio cobra {Currency.Format(outcome.Profit)}" : "";
+            returnCompanionLines.Add($"Jefe: +{playerKillExperience} exp{earned}");
         }
 
         for (int i = 0; i < partyOut.Length; i++)
@@ -994,7 +995,7 @@ public partial class GuildBootstrap
 
         var survivors = livingParty.FindAll(a => !fallen.Contains(a));
         var handedParts = new List<string>();
-        if (survivors.Count > 0 && surplus.Count > 0)
+        if ((survivors.Count > 0 || bossAlone) && surplus.Count > 0)
         {
             var mapped = new SortedDictionary<string, int>(StringComparer.Ordinal);
             foreach (var pair in surplus)
@@ -1014,8 +1015,9 @@ public partial class GuildBootstrap
         if (handedParts.Count > 0)
         {
             string joined = string.Join(", ", handedParts);
-            Log($"   Sobrante entregado al grupo: {joined}");
-            returnHaulLines.Add($"Entregado al grupo: {joined}");
+            string to = bossAlone ? "al almacén" : "al grupo";
+            Log($"   Sobrante entregado {to}: {joined}");
+            returnHaulLines.Add($"Entregado {to}: {joined}");
         }
         else if (ret.GroupFell)
         {

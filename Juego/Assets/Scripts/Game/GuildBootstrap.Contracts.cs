@@ -37,6 +37,29 @@ public partial class GuildBootstrap
         return true;
     }
 
+    // The Boss takes a paper and needs no counter: an errand is ready to leave at once, alone or with whoever joins;
+    // a dungeon opens the outing panel to choose its two companions.
+    public bool TakeContractAsBoss(Mission mission)
+    {
+        if (!BossRole || mission == null) return false;
+        int row = AvailableOutingMissions().IndexOf(mission);
+        if (row < 0) return false;
+        CloseContractsMenu();
+        if (ErrandBoardTuning.IsPlayableErrand(mission))
+        {
+            outingMission = mission;
+            outingPicked.Clear();
+            ConfirmOuting();
+            ShowFloatingNote($"Tomaste «{mission.Name}»: salí por el portón, o antes sumá hasta {OutingTuning.PartySize} hablando con ellos");
+            return true;
+        }
+        OpenOutingPanel();
+        SelectOutingMission(mission);
+        inviteMission = mission;
+        outingCursor = row;
+        return true;
+    }
+
     static ContractKind ContractKindOf(Mission m) =>
         m.IsAscension ? ContractKind.Ascension
         : m.IsDungeon ? ContractKind.Dungeon
@@ -217,7 +240,7 @@ public partial class GuildBootstrap
         GUILayout.Space(Mathf.Round(4f * s));
         int tearCost = Mathf.Abs(Guild.TornContractReputation);
         GUILayout.Label(AdventurerMode ? "Tomar una mazmorra o encargo de bosque: después armá tu grupo y hacé la fila del mostrador"
-            : $"Romper un papel cuesta {tearCost} de reputación", contractsHintStyle);
+            : $"Tomar: salís solo o con compañía · Romper un papel cuesta {tearCost} de reputación", contractsHintStyle);
         GUILayout.Space(Mathf.Round(6f * s));
         GUILayout.BeginHorizontal();
         DrawNoteCloseKeyHint();
@@ -235,8 +258,12 @@ public partial class GuildBootstrap
         {
             var taken = contractTaken;
             contractTaken = null;
-            CloseContractsMenu();
-            TakeContract(taken);
+            if (AdventurerMode)
+            {
+                CloseContractsMenu();
+                TakeContract(taken);
+            }
+            else TakeContractAsBoss(taken);
         }
     }
 
@@ -263,14 +290,11 @@ public partial class GuildBootstrap
         UiTheme.FitLabel(Currency.Format(row.Reward), contractsRowStyle, rewardW, tearH);
         UiTheme.FitLabel(timing, contractsRowStyle, timingW, tearH);
         bool prevEnabled = GUI.enabled;
-        if (AdventurerMode) // the player does not tear papers: takes one
-        {
-            bool canTake = mission != null && PlayerCannotTake(mission) == null;
-            GUI.enabled = canTake;
-            if (UiTheme.FitButton("Tomar", UiTheme.NoteButton, tearW, tearH) && canTake)
-                contractTaken = mission;
-        }
-        else
+        bool canTake = mission != null && (AdventurerMode ? PlayerCannotTake(mission) == null : AvailableOutingMissions().Contains(mission));
+        GUI.enabled = canTake;
+        if (UiTheme.FitButton("Tomar", UiTheme.NoteButton, tearW, tearH) && canTake)
+            contractTaken = mission;
+        if (!AdventurerMode) // the player's adventurer does not tear papers
         {
             bool canTear = mission != null && !mission.IsAscension;
             GUI.enabled = canTear;

@@ -206,6 +206,56 @@ public class ErrandBoardFlowTests : GuildSceneFixture
             "guild clock must advance by at least errand.Hours");
     }
 
+    [UnityTest, Timeout(60000)]
+    public IEnumerator BossTakesAPaperFromTheBoardAndRecruitsBeforeLeaving()
+    {
+        var mission = PostDayForestErrand();
+        Assert.IsTrue(Game.TakeContractAsBoss(mission));
+        Assert.IsNotNull(Game.PreparedOuting, "the errand is ready to leave at once, no counter");
+        Assert.AreEqual(0, Game.PreparedOuting.Party.Length);
+        yield return null;
+
+        foreach (var n in Npcs().Where(n => n && !n.IsViewer && n.Current is AdventurerNpc.State.Idle or AdventurerNpc.State.Chatting))
+        {
+            n.Data.Hunger = n.Data.Thirst = NeedsTuning.Full;
+            n.Data.Class = AdventurerClass.Warrior;
+            n.Data.BossRelation = 100;
+            if (Game.PreparedOuting.Party.Length < 1) Game.InviteToGroup(n);
+        }
+        Assert.AreEqual(1, Game.PreparedOuting.Party.Length, "someone free joins: " + string.Join(" | ", Log.TakeLast(8)));
+        Assert.AreSame(mission, Game.PreparedOuting.Mission);
+        // Let the recruit start escorting; ending on the invite itself froze the editor on the next test's scene load.
+        for (int f = 0; f < 30; f++) yield return null;
+    }
+
+    [UnityTest, Timeout(120000)]
+    public IEnumerator BossAloneLeavesFromTheGateAndTheGuildGetsPaid()
+    {
+        var mission = PostDayForestErrand();
+        int seed = mission.Errand.Seed;
+        Assert.IsTrue(Game.TakeContractAsBoss(mission));
+        int copperBefore = Game.Guild.Copper;
+        var previousGuild = Game;
+
+        Game.CrossGateForTest();
+        Assert.IsTrue(Game.MapOpen);
+        yield return Press(Key.Enter);
+        yield return WaitForArenaForest();
+        Assert.AreEqual(0, arena.Party.Length);
+
+        arena.TakeAllForestPickupsForTest();
+        arena.KillAllForestEnemiesForTest();
+        yield return null;
+        Assert.AreEqual(ErrandResult.Completed, arena.ReturnFromForestForTest().Result);
+        yield return Press(Key.Enter);
+        yield return WaitForGuildReload(previousGuild);
+
+        StringAssert.Contains("¡ENCARGO CUMPLIDO!", Game.ReturnSummaryText);
+        Assert.Greater(Game.Guild.Copper, copperBefore);
+        Assert.IsFalse(Game.Guild.Board.Any(m => m.Errand != null && m.Errand.Seed == seed));
+        Assert.IsEmpty(Game.Guild.Reserved);
+    }
+
     [UnityTest, Timeout(120000)]
     public IEnumerator AbandoningForestErrandReturnsContractToBoard()
     {

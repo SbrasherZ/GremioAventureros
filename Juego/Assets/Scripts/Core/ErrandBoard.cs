@@ -125,7 +125,7 @@ namespace AdventurersGuild.Core
             return Errands.Generate(templateId, tier, rng.Next(), ErrandZones);
         }
 
-        // Settles a played errand for a party of 1 to 3 (player included).
+        // Settles a played errand for a party of 1 to 3 (player included), or an empty one when the Boss went alone.
         // Pay scales with progress (full on Completed, 0 on Failed), split via OutingRules.SplitCopper with guild margin on top.
         // Surplus maps through ErrandBoardTuning.ItemToResource and is handed in via HandIn among survivors for real Story resources.
         // No gear loss and no death roll.
@@ -138,7 +138,8 @@ namespace AdventurersGuild.Core
             Random rng)
         {
             if (party == null) throw new ArgumentNullException(nameof(party));
-            if (party.Count < ErrandBoardTuning.MinPartySize || party.Count > ErrandBoardTuning.MaxPartySize)
+            bool tooFew = party.Count < ErrandBoardTuning.MinPartySize && !(party.Count == 0 && PlayerAdventurer == null);
+            if (tooFew || party.Count > ErrandBoardTuning.MaxPartySize)
                 throw new ArgumentException($"Errand party must have between {ErrandBoardTuning.MinPartySize} and {ErrandBoardTuning.MaxPartySize} members.", nameof(party));
             for (int i = 0; i < party.Count; i++)
                 if (party[i] == null) throw new ArgumentException("Errand party contains a null member.", nameof(party));
@@ -193,7 +194,8 @@ namespace AdventurersGuild.Core
             for (int i = 0; i < livingParty.Count; i++)
                 if (!IsInList(livingParty[i], fallen)) survivors.Add(livingParty[i]);
 
-            if (survivors.Count > 0 && surplus != null && surplus.Count > 0)
+            bool bossAlone = party.Count == 0;
+            if ((survivors.Count > 0 || bossAlone) && surplus != null && surplus.Count > 0)
             {
                 var mapped = new SortedDictionary<string, int>(StringComparer.Ordinal);
                 foreach (var pair in surplus)
@@ -204,7 +206,11 @@ namespace AdventurersGuild.Core
                     mapped[resourceId] = (mapped.TryGetValue(resourceId, out int had) ? had : 0) + pair.Value;
                 }
 
-                if (mapped.Count > 0)
+                if (bossAlone)
+                {
+                    foreach (var pair in mapped) Add(Stock, pair.Key, pair.Value); // the Boss alone: it goes to the guild store
+                }
+                else if (mapped.Count > 0)
                 {
                     var haul = new Haul();
                     foreach (var pair in mapped)
