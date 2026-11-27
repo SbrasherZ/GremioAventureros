@@ -16,6 +16,7 @@ Inventario hecho (qué falta, de más a menos visible): iconos (toda ranura mues
 4. Iconos renderizados de los modelos, modelos que faltan, `GearIcons.Of`.
 5. Armadura ligera de cuero (mujer, luego hombre) en Blender; después media (cuero + placas), malla y tela ligera de asesino.
 **Después**: pociones, comer y beber con animación, tiempo de uso y barra rápida con arrastre (toca `ArenaPlayer`, va tras la tanda 1); conectar las armaduras nuevas en Unity (`ArmourImport`, `HeavyArmour`, inventario); ropa civil 3D que falta; clips de Mixamo o CC0 para los golpes en tercera persona; sonido. Cupo: Gemini de `agy` al 8 % semanal hasta el 3-12, por eso el código va con subagentes Claude.
+**Pendiente, para más tarde (pedido del autor por el coordinador)**: corregir las 18 pruebas de juego fallidas de la suite del 2026-11-27 (tabla en [pruebas_2026-11-27.md](pruebas_2026-11-27.md)): 6 que pueden notarse jugando (pelo de atrás en el creador ×2, NPC que se mueve con el creador abierto, venta en el Mostrador, brazos cruzados y busto, rebote con peto de placas), 6 de ropa y armaduras (faldas y túnica, clave de sentado, tacón, aro de la media, codos en guardia) y 6 que parecen de la propia prueba (`CrowdPlayTests` ×3, `FirstPersonBodyGalleryTests` ×2, `ViewerChatTests`). Causas sin investigar. No debilitar pruebas.
 **Nada de esto está aplicado ni probado todavía.**
 
 ## Colisiones (2026-11-27, chat «colisiones»)
