@@ -137,15 +137,10 @@ public sealed partial class ArenaBootstrap
     void ClearCaveVisualsAndState()
     {
         if (caveRoot) Destroy(caveRoot);
-        if (playerTorchRoot) Destroy(playerTorchRoot);
-        for (int i = 0; i < companionTorches.Count; i++)
-            if (companionTorches[i].light) Destroy(companionTorches[i].light.gameObject);
+        ClearCaveTorches();
         if (Fx && Fx.CaveAmbiencePlaying) Fx.StopCaveAmbience();
         caveRoot = null;
         caveVeinsRoot = null;
-        playerTorchRoot = null;
-        playerTorchLight = null;
-        PlayerTorchLit = false;
         secretHoldTime = 0f;
         miningVeinCell = null;
         mineHoldTime = 0f;
@@ -161,7 +156,6 @@ public sealed partial class ArenaBootstrap
         caveRockCullEntries.Clear();
         caveWallLayout = null;
         secretDoorVisuals.Clear();
-        companionTorches.Clear();
         dripEmitters.Clear();
         caveChunks.Clear();
         targetFlows.Clear();
@@ -169,8 +163,25 @@ public sealed partial class ArenaBootstrap
         playerFlow = null;
     }
 
+    void ClearCaveTorches()
+    {
+        if (playerTorchLight) playerTorchLight.enabled = false;
+        if (playerTorchRoot) Destroy(playerTorchRoot);
+        for (int i = 0; i < companionTorches.Count; i++)
+            if (companionTorches[i].light)
+            {
+                companionTorches[i].light.enabled = false;
+                Destroy(companionTorches[i].light.gameObject);
+            }
+        playerTorchRoot = null;
+        playerTorchLight = null;
+        PlayerTorchLit = false;
+        companionTorches.Clear();
+    }
+
     void SetupCaveTorches(int seed)
     {
+        ClearCaveTorches();
         PlayerTorchLit = true;
         playerTorchPhase = (seed & 0xff) * 0.13f;
         playerTorchRoot = new GameObject("AntorchaJugador");
@@ -244,6 +255,8 @@ public sealed partial class ArenaBootstrap
                 && HasClearSight(p.Position, worldPos))
                 return true;
         }
+        if (IsLitByCryptLight(worldPos))
+            return true;
         return false;
     }
 
@@ -1379,7 +1392,7 @@ public sealed partial class ArenaBootstrap
         return bestIdx;
     }
 
-    public bool OpenSecretForTest(int secretIndex) => OpenCaveSecret(secretIndex);
+    public bool OpenSecretForTest(int secretIndex) => InCrypt ? OpenCryptSecret(secretIndex) : OpenCaveSecret(secretIndex);
 
     bool OpenCaveSecret(int secretIndex)
     {

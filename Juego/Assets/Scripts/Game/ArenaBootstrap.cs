@@ -67,6 +67,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         PendingBossScars.Clear();
         Outing.Current = null;
         Outing.PendingReturn = null;
+        ClearCryptHandover();
     }
 
     public const int BossLoadout = -1;
@@ -143,8 +144,9 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         CombatFx.PruneDead();
         if (Camera.main) Destroy(Camera.main.gameObject);
         bool forestOuting = IsForestOuting(Outing.Current);
-        bool caveOuting = Outing.Current != null && OutingUsesCave && !forestOuting;
-        if (!caveOuting && !forestOuting) BuildYard();
+        bool cryptOuting = HasPendingCryptTest;
+        bool caveOuting = Outing.Current != null && OutingUsesCave && !forestOuting && !cryptOuting;
+        if (!caveOuting && !forestOuting && !cryptOuting) BuildYard();
         Fx = CombatFx.Create(transform);
         Player = ArenaPlayer.Create(this, PlayerStart, 0);
         Player.Moved += m => { for (int i = 0; i < Enemies.Count; i++) if (Enemies[i]) Enemies[i].See(m); };
@@ -153,7 +155,11 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         if (BossLook != null) Player.AttachBody(BossLook, BossGear);
         Cursor.lockState = CursorLockMode.Locked;
         outingStartUnscaled = Time.unscaledTime;
-        if (Outing.Current != null)
+        if (HasPendingCryptTest)
+        {
+            BeginPendingCryptTest();
+        }
+        else if (Outing.Current != null)
         {
             var outing = Outing.Current;
             Outing.Current = null;
@@ -163,7 +169,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         {
             StartWave(WaveKind.OneSlime);
         }
-        if (!caveOuting)
+        if (!caveOuting && !cryptOuting)
         {
             rainFx = RainFx.Create(transform);
             UpdateYardRain();
@@ -179,10 +185,15 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         UpdatePuddles();
         if (ActiveOuting != null)
         {
+            UpdateCryptFade();
             if (outingState == OutingState.RoomActive)
             {
                 UpdateDowned(Keyboard.current);
-                if (InForestOuting)
+                if (InCrypt)
+                {
+                    UpdateCryptOuting();
+                }
+                else if (InForestOuting)
                 {
                     UpdateForestOuting();
                 }
@@ -232,7 +243,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             {
                 EnterOutingRoom(OutingRoomIndex + 1);
             }
-            else if (!InForestOuting && (outingState == OutingState.Won || outingState == OutingState.Lost) && Time.unscaledTime >= nextOutingStepAt)
+            else if (!InForestOuting && !InCrypt && (outingState == OutingState.Won || outingState == OutingState.Lost) && Time.unscaledTime >= nextOutingStepAt)
             {
                 FinishOutingAndReturn();
                 return;
@@ -280,6 +291,12 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         if ((!inOuting || InForestOuting) && k.jKey.wasPressedThisFrame)
         {
             StartForestTestOuting(rng.Next(1, int.MaxValue));
+            return;
+        }
+        if ((!inOuting || InCrypt) && k.lKey.wasPressedThisFrame)
+        {
+            Rarity nextRarity = InCrypt ? NextTestCryptRarity(CryptMap.Rarity) : Rarity.Common;
+            StartCryptTestOuting(nextRarity, rng.Next(1, int.MaxValue));
             return;
         }
         if (k.tabKey.wasPressedThisFrame) ShowNumbers = !ShowNumbers;
@@ -507,6 +524,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     void UpdateYardRain()
     {
         if (!rainFx) return;
+        if (InCrypt) { rainFx.Set(0f, false, false); return; }
         float rain = ActiveOuting != null ? Mathf.Clamp01(ActiveOuting.Rain) : 0f;
         bool storm = ActiveOuting != null && ActiveOuting.Storm;
         rainFx.Set(rain, storm, false);
@@ -547,6 +565,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             Cave = null;
             ClearCaveVisualsAndState();
             ClearForestVisualsAndState();
+            ClearCryptVisualsAndState();
             EnsureOutingGate();
         }
 
@@ -857,8 +876,10 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
 
     void AbandonOuting()
     {
-        if (InForestOuting || ActiveOuting?.Errand != null)
+        if (InForestOuting || InCrypt || ActiveOuting?.Errand != null)
         {
+            cryptFadePhase = CryptFadePhase.None;
+            cryptTransitionKind = CryptTransitionKind.None;
             if (outingState != OutingState.Won && outingState != OutingState.Lost)
                 outingState = OutingState.Abandoned;
             FinishOutingAndReturn();
@@ -878,7 +899,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
 
     void FinishOutingAndReturn()
     {
-        if (InForestOuting || ActiveOuting?.Errand != null)
+        if (InForestOuting || InCrypt || ActiveOuting?.Errand != null)
         {
             Outing.PendingReturn = null;
             if (!StayInArenaOnReturnForTest) ToGuild();
@@ -939,15 +960,15 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         int xp = e.Spec.XpFor(ActiveKingdom);
         WaveXp += xp;
         TotalXp += xp;
-        // Only a dungeon outing counts: the practice arena (K) and test forest errands do not settle in the guild.
-        if (BossStats != null && ActiveOuting != null && !InForestOuting) PendingBossExperience += xp; // shortcut: no x0.5 / x1.3 for a mission a rank below / above (enemigos.md 6.2)
-        if (ActiveOuting?.Party != null && !InForestOuting)
+        // Only a dungeon outing counts: the practice arena (K), test crypts and test forest errands do not settle in the guild.
+        if (BossStats != null && ActiveOuting != null && !InForestOuting && !InCrypt) PendingBossExperience += xp; // shortcut: no x0.5 / x1.3 for a mission a rank below / above (enemigos.md 6.2)
+        if (ActiveOuting?.Party != null && !InForestOuting && !InCrypt)
             for (int i = 0; i < ActiveOuting.Party.Length && i < outingCompanionExperience.Length; i++)
                 if (ActiveOuting.Party[i] != null && !outingFallen.Contains(ActiveOuting.Party[i]))
                     outingCompanionExperience[i] += xp;
         Floating(e, $"+{xp} exp", new Color(0.6f, 1f, 0.6f));
         Note($"{e.Name} derrotado: +{xp} de experiencia");
-        if (ActiveOuting != null && !InForestOuting && OutingPlan != null)
+        if (ActiveOuting != null && !InForestOuting && !InCrypt && OutingPlan != null)
         {
             var dropRng = new System.Random(unchecked(ActiveOuting.Seed * 7919 + Kills));
             if (DungeonLoot.Drop(e.Spec, OutingPlan, narrative, dropRng) is { } drop)
@@ -1000,9 +1021,17 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         if (ActiveOuting != null)
         {
             if (outingState is OutingState.Won or OutingState.Lost or OutingState.Abandoned) return;
-            if (InForestOuting)
+            if (InForestOuting || (InCrypt && HasSuspendedForest))
             {
+                if (InCrypt) ExitCryptToForestImmediate();
                 FinishForestOuting(groupFell: true);
+                return;
+            }
+            if (InCrypt)
+            {
+                outingState = OutingState.Lost;
+                Banner("Derrota", OutingTuning.ReturnDelaySeconds);
+                Note("Derrota");
                 return;
             }
             outingState = OutingState.Lost;

@@ -3177,7 +3177,7 @@ public static class ForestVisuals
         }
     }
 
-    static void AddBeam(MeshBuilder mb, Vector3 p0, Vector3 p1, float width, float height, float uvTile)
+    internal static void AddBeam(MeshBuilder mb, Vector3 p0, Vector3 p1, float width, float height, float uvTile)
     {
         Vector3 delta = p1 - p0;
         float len = delta.magnitude;
@@ -5133,7 +5133,7 @@ public static class ForestVisuals
     }
 
     // Arbitrary-axis tapered cylinder helper for horizontal logs, cabin walls, woodpiles, and tipped barrels.
-    static void AddCylinder(MeshBuilder mb, Vector3 p0, Vector3 p1, float r0, float r1, int sides, bool capEnds)
+    internal static void AddCylinder(MeshBuilder mb, Vector3 p0, Vector3 p1, float r0, float r1, int sides, bool capEnds)
     {
         Vector3 delta = p1 - p0;
         float len = delta.magnitude;
@@ -5184,7 +5184,7 @@ public static class ForestVisuals
         else mb.Tri(ia, ib, ic);
     }
 
-    static void AddTaperedPrism(MeshBuilder mb, Vector3 baseCentre, float rBottom, float rTop, float height, int sides, float yawRad)
+    internal static void AddTaperedPrism(MeshBuilder mb, Vector3 baseCentre, float rBottom, float rTop, float height, int sides, float yawRad)
     {
         Vector3 topCentre = baseCentre + Vector3.up * height;
         for (int s = 0; s < sides; s++)
@@ -5490,7 +5490,7 @@ public static class ForestVisuals
         }
     }
 
-    static void AddCone(MeshBuilder mb, Vector3 baseCentre, float radius, float height, int sides, float yawRad)
+    internal static void AddCone(MeshBuilder mb, Vector3 baseCentre, float radius, float height, int sides, float yawRad)
     {
         Vector3 tip = baseCentre + Vector3.up * height;
         for (int s = 0; s < sides; s++)
@@ -5514,7 +5514,7 @@ public static class ForestVisuals
     }
 
     // Faceted organic dome/boulder: rings=2 -> 4*sides tris; rings=3 -> 6*sides tris.
-    static void AddFacetedBlob(MeshBuilder mb, Vector3 centre, float radiusXZ, float heightY, int sides, int rings, float yawRad)
+    internal static void AddFacetedBlob(MeshBuilder mb, Vector3 centre, float radiusXZ, float heightY, int sides, int rings, float yawRad)
     {
         float halfH = heightY * 0.5f;
         Vector3 bot = centre + Vector3.down * halfH;
@@ -5568,7 +5568,7 @@ public static class ForestVisuals
         }
     }
 
-    static void AddBox(MeshBuilder mb, Vector3 center, Vector3 dirX, Vector3 dirZ, Vector3 dirY, float sx, float sy, float sz, float uvTile)
+    internal static void AddBox(MeshBuilder mb, Vector3 center, Vector3 dirX, Vector3 dirZ, Vector3 dirY, float sx, float sy, float sz, float uvTile)
     {
         Vector3 hx = dirX * (sx * 0.5f), hy = dirY * (sy * 0.5f), hz = dirZ * (sz * 0.5f);
         void Face(Vector3 normal, Vector3 a, Vector3 b, Vector3 c, Vector3 d, float uSpan, float vSpan)
@@ -5591,7 +5591,7 @@ public static class ForestVisuals
         Face(dirX, p100, p110, p111, p101, sz, sy);
     }
 
-    static void AttachMesh(string name, Mesh mesh, Material mat, ShadowCastingMode shadows, Transform parent)
+    internal static void AttachMesh(string name, Mesh mesh, Material mat, ShadowCastingMode shadows, Transform parent)
     {
         var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
         go.transform.SetParent(parent, false);
@@ -5618,7 +5618,7 @@ public static class ForestVisuals
         return false;
     }
 
-    static float Hash01(int a, int b)
+    internal static float Hash01(int a, int b)
     {
         unchecked
         {

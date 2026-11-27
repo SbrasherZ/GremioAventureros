@@ -152,6 +152,7 @@ public sealed partial class ArenaBootstrap
             GUI.color = new Color(0, 0, 0, t * 0.85f);
             GUI.DrawTexture(new Rect(0, 0, w, h), Texture2D.whiteTexture);
         }
+        DrawCryptFade(w, h);
         GUI.color = Color.white;
 
         EnemyBars();
@@ -193,6 +194,10 @@ public sealed partial class ArenaBootstrap
 
         float topRightBottom = 0f;
         if (Duelists != null) DuelHud(w);
+        else if (InCrypt)
+        {
+            DrawCryptHud(w, h, s, out topRightBottom);
+        }
         else if (InForestOuting)
         {
             DrawForestHud(w, h, s, out topRightBottom);
@@ -267,7 +272,7 @@ public sealed partial class ArenaBootstrap
 
         if (Duelists == null && ActiveOuting != null) DrawDownedPrompt(w, h, s);
 
-        if (Duelists == null && ActiveOuting != null && !InForestOuting)
+        if (Duelists == null && ActiveOuting != null && !InForestOuting && !InCrypt)
         {
             float xpY = topRightBottom > 0f ? topRightBottom + Mathf.Round(4f * s) : Mathf.Round(10f * s);
             topRightBottom = DrawTopRightLine($"+{PendingBossExperience} exp en esta salida", w, s, xpY);
@@ -354,11 +359,15 @@ public sealed partial class ArenaBootstrap
         float topY = Mathf.Max(Mathf.Round(42f * s), topRightBottom + Mathf.Round(6f * s));
         if (Cave != null)
         {
-            var caveContent = new GUIContent(InForestOuting
-                ? (ForestIsNight
-                    ? "T: antorcha · E: recoger / volver · Ctrl: sigilo · J: otro encargo · H: controles · K: volver"
-                    : "E: recoger / volver · Ctrl: sigilo · J: otro encargo · H: controles · K: volver")
-                : "T: antorcha · E: interactuar · Ctrl: sigilo · H: controles · K: abandonar");
+            var caveContent = new GUIContent(InCrypt
+                ? (InStandaloneCrypt
+                    ? "T: antorcha · E: subir / secreto · Ctrl: sigilo · L: otra cripta · H: controles · K: volver"
+                    : "T: antorcha · E: subir / secreto · Ctrl: sigilo · H: controles · K: volver")
+                : InForestOuting
+                    ? (ForestIsNight
+                        ? "T: antorcha · E: recoger / cripta / volver · Ctrl: sigilo · J: otro encargo · H: controles · K: volver"
+                        : "E: recoger / cripta / volver · Ctrl: sigilo · J: otro encargo · H: controles · K: volver")
+                    : "T: antorcha · E: interactuar · Ctrl: sigilo · H: controles · K: abandonar");
             Vector2 cSize = UiTheme.WindowSmall.CalcSize(caveContent);
             float padH = Mathf.Round(8f * s), padV = Mathf.Round(3f * s);
             float cw = Mathf.Ceil(cSize.x) + padH * 2f, ch = Mathf.Ceil(cSize.y) + padV * 2f;
@@ -374,11 +383,13 @@ public sealed partial class ArenaBootstrap
             float innerW = panelW - UiTheme.Window.padding.horizontal;
             string body1 = "Clic izq.: golpe (clics seguidos: cadena de 3)\nMantener clic izq.: cargar pesado, soltar: golpear\n(cargando, un giro rápido del ratón a un lado o arriba:\nel pesado sale desde ese lado)\n(ballesta de repetición: mantener = ráfaga hasta vaciar el cargador)\nArco y ballesta: clic der. mantenido tensa; tensado, clic izq.\ndispara (mantener: tiro cargado); una flecha por tensada\nClic der. mantenido: guardia (al alzarla: parry a pesados;\nno con arco ni ballesta)\nCon guardia y escudo, clic izq.: golpe de escudo\nEspacio + dirección: paso rápido (solo Espacio: atrás)\nShift mantenido: correr (gasta un poco de resistencia)\nCtrl izq. mantenido: sigilo\nX: descansar (W: levantarse, doble W: rápido)\nF: arrastrar a un compañero caído (junto a una fogata despierta)\nWASD y ratón: moverse y mirar";
             string body2 = (SkillsAvailable ? $"1-5: habilidades de {DisplayText.Of(preset ?? AdventurerClass.Warrior)}\n" : "") + "Alt + 1-8: armas (repetir: otra versión)\n1 espada y escudo · 2 dos armas · 3 a dos manos · 4 arco\n5 bastón · 6 ballesta de repetición · 7 varita y orbe\n8 grimorio y orbe\n"
-                + (InForestOuting
-                    ? "E: juntar / recoger objeto · volver al gremio en la entrada\nJ: encargo de bosque (prueba)" + (ForestIsNight ? " · T: antorcha" : "") + "\nH: controles · Tab: números\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio"
-                    : ActiveOuting != null
-                        ? "E: hoguera / cofre / núcleo / pasaje / minar veta\nT: antorcha · H: controles\nTab: números\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: abandonar salida (vuelve al tablón)"
-                        : "F1 un slime · F2 tres slimes · F3 goblins\nF4 lobos · F5 mixta · G mixta nueva · F6 jefe · F7 chamán\nR: reiniciar oleada · Tab: números · H: controles\nV: duelo de aventureros (repetir: otro)\nB: Duelo con habilidades (repetir: otro)\nP: aliados · J: encargo de bosque (prueba)\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio");
+                + (InCrypt
+                    ? "E: subir por la escalera / abrir pasaje secreto\nT: antorcha" + (InStandaloneCrypt ? " · L: otra cripta (siguiente rareza)" : "") + "\nH: controles · Tab: números\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio"
+                    : InForestOuting
+                        ? "E: juntar / recoger · bajar en el mausoleo · volver al gremio\nJ: encargo de bosque (prueba)" + (ForestIsNight ? " · T: antorcha" : "") + "\nH: controles · Tab: números\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio"
+                        : ActiveOuting != null
+                            ? "E: hoguera / cofre / núcleo / pasaje / minar veta\nT: antorcha · H: controles\nTab: números\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: abandonar salida (vuelve al tablón)"
+                            : "F1 un slime · F2 tres slimes · F3 goblins\nF4 lobos · F5 mixta · G mixta nueva · F6 jefe · F7 chamán\nR: reiniciar oleada · Tab: números · H: controles\nV: duelo de aventureros (repetir: otro)\nB: Duelo con habilidades (repetir: otro)\nP: aliados · J: encargo de bosque · L: cripta (prueba)\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio");
 
             float titleH = UiTheme.WindowTitle.CalcHeight(new GUIContent("[ Controles ]"), innerW);
             float subH = UiTheme.WindowSmall.CalcHeight(new GUIContent("ARENA DE COMBATE (prototipo)"), innerW);

@@ -24,7 +24,7 @@ public sealed partial class ArenaBootstrap
     public ForestMap ForestMap { get; private set; }
     public ErrandRun ForestRun { get; private set; }
     public ErrandOutcome ForestOutcome { get; private set; }
-    public bool InForestOuting => ForestMap != null && IsForestOuting(ActiveOuting);
+    public bool InForestOuting => !InCrypt && ForestMap != null && IsForestOuting(ActiveOuting);
     public bool ForestIsNight => ActiveOuting?.Errand?.Night ?? false;
     public string ForestZonePlace { get; private set; }
     public Vector3 ForestEntranceWorld => forestEntranceWorld;
@@ -59,7 +59,11 @@ public sealed partial class ArenaBootstrap
         return errandLibrary = ErrandLibrary.Parse(jsons);
     }
 
-    public static void ResetForestTestZonesForTest() => sessionErrandZones.Clear();
+    public static void ResetForestTestZonesForTest()
+    {
+        sessionErrandZones.Clear();
+        openedCryptSecretsByZoneSeed.Clear();
+    }
 
     public static Outing BuildForestTestOuting(int seed, List<ErrandZone> zones = null)
     {
@@ -143,6 +147,7 @@ public sealed partial class ArenaBootstrap
         activePickupIndex = -1;
         pickupHoldTime = 0f;
         pickupNeedsRelease = false;
+        ResetForestCryptState();
     }
 
     void BeginForestOuting(Outing outing)
@@ -193,6 +198,7 @@ public sealed partial class ArenaBootstrap
 
         if (errand.Night) SetupCaveTorches(outing.Seed);
         SpawnForestEnemies(errand, outing.Seed);
+        DetectForestMausoleumEntrance();
 
         OutingGateOpen = false;
         outingState = OutingState.RoomActive;
@@ -462,6 +468,12 @@ public sealed partial class ArenaBootstrap
             return;
         }
 
+        if (CanEnterForestCrypt() && !pickupNeedsRelease && k.eKey.wasPressedThisFrame)
+        {
+            BeginEnterCryptFromForest();
+            return;
+        }
+
         if (CanReturnAtForestEntrance() && !pickupNeedsRelease && k.eKey.wasPressedThisFrame)
             FinishForestOuting(groupFell: false);
     }
@@ -603,6 +615,10 @@ public sealed partial class ArenaBootstrap
             var pk = ForestRun.Pickups[nearPickup];
             string prompt = IsGatherItem(pk.ItemId) ? "Mantén E para juntar" : "Mantén E para recoger";
             DrawInteractPrompt(w, h, s, prompt);
+        }
+        else if (CanEnterForestCrypt())
+        {
+            DrawInteractPrompt(w, h, s, "E: bajar a la cripta");
         }
         else if (CanReturnAtForestEntrance())
         {

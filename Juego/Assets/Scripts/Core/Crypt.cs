@@ -412,6 +412,33 @@ namespace AdventurersGuild.Core
         public const double PreferOutwardBonus = 2.0;
         public const double DirectionJitterBase = 0.50;
 
+        // Zone-seeded crypt rarity weights (sum = 100) and seed salts
+        public const int RarityWeightCommon = 50;
+        public const int RarityWeightUncommon = 28;
+        public const int RarityWeightRare = 14;
+        public const int RarityWeightEpic = 6;
+        public const int RarityWeightLegendary = 2;
+        public const int ZoneRaritySeedSalt = 6131;
+        public const int ZoneCryptSeedSalt = 104729;
+
+        public static Rarity RollRarityFromSeed(int seed)
+        {
+            int total = RarityWeightCommon + RarityWeightUncommon + RarityWeightRare + RarityWeightEpic + RarityWeightLegendary;
+            var rng = new Random(unchecked(seed * RetrySeedStep + ZoneRaritySeedSalt));
+            int roll = rng.Next(total);
+            if (roll < RarityWeightCommon) return Rarity.Common;
+            roll -= RarityWeightCommon;
+            if (roll < RarityWeightUncommon) return Rarity.Uncommon;
+            roll -= RarityWeightUncommon;
+            if (roll < RarityWeightRare) return Rarity.Rare;
+            roll -= RarityWeightRare;
+            if (roll < RarityWeightEpic) return Rarity.Epic;
+            return Rarity.Legendary;
+        }
+
+        public static int DeriveCryptSeed(int zoneSeed) =>
+            unchecked(zoneSeed * RetrySeedStep ^ ZoneCryptSeedSalt);
+
         public static Rarity EffectiveRarity(Rarity rarity) =>
             rarity == Rarity.Mythic ? Rarity.Legendary : rarity;
 
