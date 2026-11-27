@@ -70,7 +70,9 @@ public sealed class ArenaEnemy : MonoBehaviour
     bool NeedsToken => !Ally && (Dueling || Foe == null);
     public EnemyBody Body => body;
     public EnemyMind Mind { get; private set; }
+    // Vigor is stamina in code (shown as "resistencia"); SkillVigor is spent by Vigor-resource skills (shown as "vigor").
     public Vigor Vigor { get; private set; }
+    public Vigor SkillVigor { get; private set; }
     public Vigor Mana { get; private set; }
     public Ki Ki { get; private set; }
     public VigorMood Mood => Mind.Mood;
@@ -144,6 +146,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         e.MaxHealth = e.Health = ally ? spec.MaxHealth : spec.MaxHealthFor(arena != null ? arena.ActiveKingdom : KingdomId.None);
         e.poise = new Poise(spec.PoiseMax);
         e.Vigor = new Vigor(spec.MaxVigor);
+        e.SkillVigor = new Vigor(CombatTuning.SkillVigorMax) { Regen = CombatTuning.SkillVigorRegen, Delay = CombatTuning.SkillVigorRegenDelay };
         e.Mana = new Vigor(spec.MaxMana) { Regen = spec.ManaRegen };
         e.Ki = new Ki(spec.MaxKi);
         e.comboReadyAt = new double[spec.Combos.Length];
@@ -234,12 +237,19 @@ public sealed class ArenaEnemy : MonoBehaviour
         float distance = toPlayer.magnitude;
         if (Spec.Species == Species.Wolf) Mind.SetPackmates(Packmates());
         if (Ally) TickRestSit(player, dt);
-        Vigor.Tick(dt, Time.timeAsDouble, State == EnemyState.Block, RestRules.PoolFactor(Seated));
-        Mana.Tick(dt, Time.timeAsDouble, false, RestRules.PoolFactor(Seated));
-        Ki.Tick(dt, Time.timeAsDouble);
+        double now = Time.timeAsDouble;
+        float restPool = RestRules.PoolFactor(Seated);
+        bool engaged = !Dormant && State is EnemyState.Engage or EnemyState.Windup or EnemyState.Strike or EnemyState.Recover or EnemyState.Dodge or EnemyState.Flee;
+        bool inCombat = engaged && (!Ally || FoeAlive || State != EnemyState.Engage);
+        Vigor.Tick(dt, now, State == EnemyState.Block, restPool);
+        SkillVigor.Tick(dt, now, false, (inCombat ? 1f : CombatTuning.SkillVigorIdleFactor) * restPool);
+        if (Spec.Duelist is { Skilled: true, Caster: true })
+            Mana.Regen = StatRules.ManaRegen(Spec.Duelist.Stats, inCombat);
+        Mana.Tick(dt, now, false, restPool);
+        Ki.Tick(dt, now);
         Buffs.Tick(dt);
         // Bleed hurts while moving or attacking; Burn and Poison tick every frame.
-        bleedOwed += Statuses.Tick(dt, !Dormant && State is EnemyState.Engage or EnemyState.Windup or EnemyState.Strike or EnemyState.Recover or EnemyState.Dodge or EnemyState.Flee);
+        bleedOwed += Statuses.Tick(dt, engaged);
         if (bleedOwed >= 1 || (bleedOwed > 0 && !Statuses.Any))
         {
             float owed = bleedOwed;
@@ -378,6 +388,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         ReleaseToken();
         Health = MaxHealth;
         Vigor.Refill();
+        SkillVigor.Refill();
         Mana.Refill();
         Ki.Reset();
         Statuses.Clear();
@@ -446,11 +457,12 @@ public sealed class ArenaEnemy : MonoBehaviour
         Pose(0);
     }
 
-    // Rests a living companion at a Safe room's campfire: full health, vigor and mana.
+    // Rests a living companion at a Safe room's campfire: full health, stamina, vigor and mana.
     public void RestHeal()
     {
         Health = MaxHealth;
         Vigor.Refill();
+        SkillVigor.Refill();
         Mana.Refill();
         Ki.Reset();
         Statuses.Clear();
@@ -1165,7 +1177,7 @@ public sealed class ArenaEnemy : MonoBehaviour
 
         FillSkillReadyAt(SkillCatalog.Knight, knightReadyAt);
         int level = Spec.Duelist.Stats?.Level ?? StatTuning.MinLevel;
-        var situation = new KnightSituation(Vigor.Current, level, Time.timeAsDouble, knightReadyAt,
+        var situation = new KnightSituation(SkillVigor.Current, level, Time.timeAsDouble, knightReadyAt,
             enemies.ToArray(), foeDistance, foeClearLine: true, hasGuard: Buffs.Has(Buff.Guard));
         var decision = KnightRules.Decide(in situation);
         if (!decision.HasAction) return false;
@@ -1260,7 +1272,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     {
         FillSkillReadyAt(SkillCatalog.Thief, thiefReadyAt);
         int level = Spec.Duelist.Stats?.Level ?? StatTuning.MinLevel;
-        var situation = new ThiefSituation(Vigor.Current, level, Time.timeAsDouble, thiefReadyAt,
+        var situation = new ThiefSituation(SkillVigor.Current, level, Time.timeAsDouble, thiefReadyAt,
             foeAlive: FoeAlive, foeDistance: foeDistance, foeClearLine: true,
             foeTargetingThief: foeTargetingThief, behindFoe: behindFoe, hidden: false);
         var decision = ThiefRules.Decide(in situation);
@@ -1825,7 +1837,7 @@ public sealed class ArenaEnemy : MonoBehaviour
 
     bool Afford(EnemyAttack a)
     {
-        if (Vigor.Current < CombatRules.EnemyVigorCost(a) || Mana.Current < a.Mana || Ki.Current < a.KiCost) return false;
+        if (Vigor.Current < CombatRules.EnemyVigorCost(a) || SkillVigor.Current < a.VigorCost || Mana.Current < a.Mana || Ki.Current < a.KiCost) return false;
         if (a.LifeShare > 0f)
         {
             float lifeCost = MaxHealth * a.LifeShare;
@@ -1919,7 +1931,8 @@ public sealed class ArenaEnemy : MonoBehaviour
         Attack = combo[Step];
         if (Ally && Attack.Damage > 0) lastCombatNoiseAt = Time.time;
         float cost = CombatRules.EnemyVigorCost(Attack);
-        if (cost > 0) Vigor.Spend(cost, Time.timeAsDouble); // a free shot does not hold back the regeneration
+        if (cost > 0) Vigor.Spend(cost, Time.timeAsDouble); // a free shot or recipe skill does not hold back stamina regeneration
+        if (Attack.VigorCost > 0) SkillVigor.Spend(Attack.VigorCost, Time.timeAsDouble);
         if (Attack.Mana > 0) Mana.Spend(Attack.Mana, Time.timeAsDouble);
         if (Attack.KiCost > 0) Ki.Spend(Attack.KiCost, Time.timeAsDouble);
         else if (Spec.UsesKi && Attack.Recipe is { Resource: SkillResource.Ki }) Ki.RecordCombat(Time.timeAsDouble);
@@ -2700,7 +2713,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     {
         if (State != EnemyState.Windup || Step != 0 || Attack is not { Cast: true }) return;
         if (Attack.Mana > 0) Mana.Gain(Attack.Mana);
-        if (Attack.VigorCost > 0) Vigor.Gain(Attack.VigorCost);
+        if (Attack.VigorCost > 0) SkillVigor.Gain(Attack.VigorCost);
         if (Attack.KiCost > 0) Ki.Gain(Attack.KiCost);
         if (castLifePaid > 0f)
         {

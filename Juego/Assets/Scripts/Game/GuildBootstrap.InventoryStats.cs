@@ -169,7 +169,7 @@ public partial class GuildBootstrap
         var main = guild.PlayerGear.MainHand?.Weapon;
         string potency = main != null ? $" · potencia con el arma {StatRules.Potency(stats, main):0.00}" : "";
         GUI.Label(new Rect(x, y, w, summaryH),
-            $"Vida {StatRules.MaxHealth(stats):0} · vigor {StatRules.MaxVigor(stats):0} · maná {StatRules.MaxMana(stats):0}\n"
+            $"Vida {StatRules.MaxHealth(stats):0} · resistencia {StatRules.MaxStamina(stats):0} · maná {StatRules.MaxMana(stats):0}\n"
             + $"Crítico {StatRules.CritChance(stats):P1} (físico ×{StatRules.CritMultiplier(stats, false):0.00}, mágico ×{StatRules.CritMultiplier(stats, true):0.00})" + potency,
             inventoryStatLeftStyle);
 
@@ -196,7 +196,7 @@ public partial class GuildBootstrap
             case Stat.Dexterity: return "Destreza: velocidad de ataque, paso rápido, correr y crítico físico.";
             case Stat.Intelligence: return "Inteligencia: maná y daño de hechizos.";
             case Stat.Wisdom: return "Sabiduría: recuperación de maná, curación y resistencia a estados.";
-            case Stat.Constitution: return "Constitución: vida, vigor, aplomo y resistencia a estados.";
+            case Stat.Constitution: return "Constitución: vida, aplomo y resistencia a estados.";
             case Stat.Charisma: return "Carisma: aún no da nada en combate.";
             default: return "Suerte: probabilidad de crítico.";
         }

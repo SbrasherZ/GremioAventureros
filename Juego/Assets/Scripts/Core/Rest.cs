@@ -42,4 +42,27 @@ namespace AdventurersGuild.Core
 
         public static float PoolFactor(bool resting) => resting ? RestTuning.RestFactor : 1f;
     }
+
+    // Instant resource recovery potions (docs/borradores/estadisticas_y_danio.md section 5).
+    public static class PotionRules
+    {
+        public const float ManaShare = 0.4f;  // share of max mana restored immediately
+        public const float VigorAmount = 50f; // flat SkillVigor points restored immediately
+
+        public static float ApplyMana(Vigor mana)
+        {
+            if (mana == null || mana.Max <= 0f) return 0f;
+            float before = mana.Current;
+            mana.Gain(mana.Max * ManaShare);
+            return mana.Current - before;
+        }
+
+        public static float ApplyVigor(Vigor skillVigor)
+        {
+            if (skillVigor == null || skillVigor.Max <= 0f) return 0f;
+            float before = skillVigor.Current;
+            skillVigor.Gain(VigorAmount);
+            return skillVigor.Current - before;
+        }
+    }
 }

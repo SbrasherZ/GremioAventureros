@@ -101,7 +101,7 @@ namespace AdventurersGuild.Core.Tests
         {
             var m = SkillCatalog.Marksman;
             CollectionAssert.AreEqual(new[] { 1, 4, 8, 12, 15 }, System.Array.ConvertAll(m, r => r.Level));
-            CollectionAssert.AreEqual(new[] { 20f, 20, 15, 15, 30 }, System.Array.ConvertAll(m, r => r.Cost));
+            CollectionAssert.AreEqual(new[] { 50f, 50, 40, 40, 75 }, System.Array.ConvertAll(m, r => r.Cost));
             CollectionAssert.AreEqual(new[] { 12f, 14, 14, 20, 60 }, System.Array.ConvertAll(m, r => r.Cooldown));
             CollectionAssert.AreEqual(new[] { 0f, 0.3f, 0.3f, 0, 0.8f }, System.Array.ConvertAll(m, r => r.Prep));
             foreach (var r in m) Assert.IsTrue(SkillRules.Shoots(r), $"{r.Id} needs a bow or crossbow");
@@ -454,7 +454,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreSame(SkillCatalog.Knight, knight);
             Assert.AreEqual(5, knight.Length);
             CollectionAssert.AreEqual(new[] { 1, 4, 8, 12, 15 }, System.Array.ConvertAll(knight, r => r.Level));
-            CollectionAssert.AreEqual(new[] { 10f, 10f, 20f, 25f, 15f }, System.Array.ConvertAll(knight, r => r.Cost));
+            CollectionAssert.AreEqual(new[] { 25f, 25f, 50f, 60f, 40f }, System.Array.ConvertAll(knight, r => r.Cost));
             CollectionAssert.AreEqual(new[] { 12f, 24f, 20f, 30f, 45f }, System.Array.ConvertAll(knight, r => r.Cooldown));
 
             foreach (var r in knight)
@@ -585,7 +585,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreSame(SkillCatalog.Thief, thief);
             Assert.AreEqual(5, thief.Length);
             CollectionAssert.AreEqual(new[] { 1, 4, 8, 12, 15 }, System.Array.ConvertAll(thief, r => r.Level));
-            CollectionAssert.AreEqual(new[] { 10f, 10f, 10f, 20f, 25f }, System.Array.ConvertAll(thief, r => r.Cost));
+            CollectionAssert.AreEqual(new[] { 25f, 25f, 25f, 50f, 60f }, System.Array.ConvertAll(thief, r => r.Cost));
             CollectionAssert.AreEqual(new[] { 5f, 8f, 24f, 24f, 45f }, System.Array.ConvertAll(thief, r => r.Cooldown));
             CollectionAssert.AreEqual(new[] { 0f, 0f, 0f, 0f, 0.4f }, System.Array.ConvertAll(thief, r => r.Prep));
 
@@ -1174,7 +1174,7 @@ namespace AdventurersGuild.Core.Tests
             var healerSpec = new EnemySpec { Species = Species.Goblin, Weapon = DuelRules.Style(healerDuelist), Duelist = healerDuelist, Seed = 1 };
             Assert.AreEqual(GoblinWeapon.Focus, healerSpec.Weapon);
             Assert.AreEqual(StatRules.MaxMana(healerDuelist.Stats), healerSpec.MaxMana, 1e-4f);
-            Assert.AreEqual(StatRules.ManaRegen(healerDuelist.Stats), healerSpec.ManaRegen, 1e-4f);
+            Assert.AreEqual(StatRules.ManaRegen(healerDuelist.Stats, inCombat: true), healerSpec.ManaRegen, 1e-4f);
             Assert.AreEqual(HealerTuning.PreferredRange, healerSpec.PreferredRange, 1e-4f);
         }
 
@@ -1352,11 +1352,11 @@ namespace AdventurersGuild.Core.Tests
             lv4Ready[KnightRules.IronStanceSlot] = 30;
             Assert.IsFalse(KnightRules.Decide(new KnightSituation(100f, 4, 10, lv4Ready, enemies, 5f)).HasAction);
 
-            // Vigor gating: 20 vigor cannot pay iron_stomp (25) -> falls through to shield_slam (20).
+            // Vigor gating: 50 vigor cannot pay iron_stomp (60) -> falls through to shield_slam (50).
             var vigorReady = AllReady(SkillCatalog.Knight.Length);
             vigorReady[KnightRules.ChallengeSlot] = 30;
             vigorReady[KnightRules.IronStanceSlot] = 30;
-            Assert.AreEqual("shield_slam", KnightRules.Decide(new KnightSituation(20f, 15, 10, vigorReady, enemies, 5f)).Recipe.Id);
+            Assert.AreEqual("shield_slam", KnightRules.Decide(new KnightSituation(50f, 15, 10, vigorReady, enemies, 5f)).Recipe.Id);
         }
 
         [Test]
@@ -1465,9 +1465,9 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsFalse(ThiefRules.Decide(new ThiefSituation(100f, 15, 10, ready, foeAlive: false, foeDistance: 1.4f, behindFoe: true)).HasAction);
             Assert.IsFalse(ThiefRules.Decide(new ThiefSituation(100f, 15, 10, ready, foeAlive: true, foeDistance: 1.4f, foeClearLine: false, behindFoe: true)).HasAction);
 
-            // Level and vigor gating: 15 vigor cannot afford ambush (25) -> double_stab (10); cannot afford advantage_leap (20) -> thrown_dagger (10).
-            Assert.AreEqual("double_stab", ThiefRules.Decide(new ThiefSituation(15f, 15, 10, ready, foeAlive: true, foeDistance: 1.4f, behindFoe: true)).Recipe.Id);
-            Assert.AreEqual("thrown_dagger", ThiefRules.Decide(new ThiefSituation(15f, 15, 10, ready, foeAlive: true, foeDistance: 6f, foeTargetingThief: false)).Recipe.Id);
+            // Level and vigor gating: 40 vigor cannot afford ambush (60) -> double_stab (25); cannot afford advantage_leap (50) -> thrown_dagger (25).
+            Assert.AreEqual("double_stab", ThiefRules.Decide(new ThiefSituation(40f, 15, 10, ready, foeAlive: true, foeDistance: 1.4f, behindFoe: true)).Recipe.Id);
+            Assert.AreEqual("thrown_dagger", ThiefRules.Decide(new ThiefSituation(40f, 15, 10, ready, foeAlive: true, foeDistance: 6f, foeTargetingThief: false)).Recipe.Id);
             Assert.AreEqual("thrown_dagger", ThiefRules.Decide(new ThiefSituation(100f, 8, 10, ready, foeAlive: true, foeDistance: 6f, foeTargetingThief: false)).Recipe.Id);
         }
 
@@ -1886,7 +1886,7 @@ namespace AdventurersGuild.Core.Tests
             var spec = new EnemySpec { Species = Species.Goblin, Weapon = DuelRules.Style(duelist), Duelist = duelist, Seed = 1 };
             Assert.AreEqual(GoblinWeapon.Focus, spec.Weapon);
             Assert.AreEqual(StatRules.MaxMana(duelist.Stats), spec.MaxMana, 1e-4f);
-            Assert.AreEqual(StatRules.ManaRegen(duelist.Stats), spec.ManaRegen, 1e-4f);
+            Assert.AreEqual(StatRules.ManaRegen(duelist.Stats, inCombat: true), spec.ManaRegen, 1e-4f);
 
             var buffs = new BuffSet();
             var priceStep = EnemyCatalog.FromRecipe(price, DuelTuning.WarlockSkillPower)[0];

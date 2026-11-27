@@ -27,7 +27,9 @@ public sealed partial class ArenaBootstrap
     static readonly Color HealthGreen = new Color(0.18f, 0.75f, 0.44f);
     static readonly Color HealthYellow = new Color(0.90f, 0.71f, 0.13f);
     static readonly Color HealthRed = new Color(0.84f, 0.23f, 0.23f);
+    // VigorBarColor is stamina ("resistencia" on screen); SkillVigorBarColor is skill vigor ("vigor" on screen).
     static readonly Color VigorBarColor = new Color(1f, 0.55f, 0.12f); // fixed orange: never mistaken for the green, yellow or red health
+    static readonly Color SkillVigorBarColor = new Color(0.68f, 0.42f, 0.95f); // violet for SkillVigor ("vigor"): apart from health, stamina and mana
     static readonly Color ManaBarColor = new Color(0.25f, 0.45f, 0.90f);
     static readonly Color MineBarColor = new Color(0.84f, 0.56f, 0.24f);
     static readonly Color KiBarColor = new Color(0.95f, 0.85f, 0.45f); // pale gold for the Brawler's ki
@@ -370,7 +372,7 @@ public sealed partial class ArenaBootstrap
         {
             float panelW = Mathf.Min(Mathf.Round(310f * s), w - margin * 2f);
             float innerW = panelW - UiTheme.Window.padding.horizontal;
-            string body1 = "Clic izq.: golpe (clics seguidos: cadena de 3)\nMantener clic izq.: cargar pesado, soltar: golpear\n(cargando, un giro rápido del ratón a un lado o arriba:\nel pesado sale desde ese lado)\n(ballesta de repetición: mantener = ráfaga hasta vaciar el cargador)\nArco y ballesta: clic der. mantenido tensa; tensado, clic izq.\ndispara (mantener: tiro cargado); una flecha por tensada\nClic der. mantenido: guardia (al alzarla: parry a pesados;\nno con arco ni ballesta)\nCon guardia y escudo, clic izq.: golpe de escudo\nEspacio + dirección: paso rápido (solo Espacio: atrás)\nShift mantenido: correr (gasta un poco de vigor)\nCtrl izq. mantenido: sigilo\nX: descansar (W: levantarse, doble W: rápido)\nF: arrastrar a un compañero caído (junto a una fogata despierta)\nWASD y ratón: moverse y mirar";
+            string body1 = "Clic izq.: golpe (clics seguidos: cadena de 3)\nMantener clic izq.: cargar pesado, soltar: golpear\n(cargando, un giro rápido del ratón a un lado o arriba:\nel pesado sale desde ese lado)\n(ballesta de repetición: mantener = ráfaga hasta vaciar el cargador)\nArco y ballesta: clic der. mantenido tensa; tensado, clic izq.\ndispara (mantener: tiro cargado); una flecha por tensada\nClic der. mantenido: guardia (al alzarla: parry a pesados;\nno con arco ni ballesta)\nCon guardia y escudo, clic izq.: golpe de escudo\nEspacio + dirección: paso rápido (solo Espacio: atrás)\nShift mantenido: correr (gasta un poco de resistencia)\nCtrl izq. mantenido: sigilo\nX: descansar (W: levantarse, doble W: rápido)\nF: arrastrar a un compañero caído (junto a una fogata despierta)\nWASD y ratón: moverse y mirar";
             string body2 = (SkillsAvailable ? $"1-5: habilidades de {DisplayText.Of(preset ?? AdventurerClass.Warrior)}\n" : "") + "Alt + 1-8: armas (repetir: otra versión)\n1 espada y escudo · 2 dos armas · 3 a dos manos · 4 arco\n5 bastón · 6 ballesta de repetición · 7 varita y orbe\n8 grimorio y orbe\n"
                 + (InForestOuting
                     ? "E: juntar / recoger objeto · volver al gremio en la entrada\nJ: encargo de bosque (prueba)" + (ForestIsNight ? " · T: antorcha" : "") + "\nH: controles · Tab: números\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio"
@@ -450,7 +452,22 @@ public sealed partial class ArenaBootstrap
         float tagsH = Mathf.Round(18f * s);
         float bottomMargin = Mathf.Round(10f * s);
 
-        float frameTop = h - bottomMargin - tagsH - Mathf.Round(4f * s) - (medalSize + nvH);
+        var l = Player.Loadout;
+        float barW = Mathf.Round(210f * s);
+        float plateH = Mathf.Round(17f * s);
+        float hpH = Mathf.Round(15f * s);
+        float vigH = Mathf.Round(10f * s);
+        float resH = Mathf.Round(10f * s);
+        float rowGap = Mathf.Round(3f * s);
+
+        bool showSkillVigor = SkillsAvailable && HasSkillResource(Player.Skills, SkillResource.Vigor);
+        bool showMana = l.IsMagic || (SkillsAvailable && HasSkillResource(Player.Skills, SkillResource.Mana));
+        bool showKi = preset == AdventurerClass.Brawler || (SkillsAvailable && HasSkillResource(Player.Skills, SkillResource.Ki));
+        bool showMag = Player.Magazine != null;
+        int extraBars = (showSkillVigor ? 1 : 0) + (showMana ? 1 : 0) + (showKi ? 1 : 0) + (showMag ? 1 : 0);
+        float barsTotalH = plateH + rowGap + hpH + rowGap + vigH + extraBars * (rowGap + resH);
+
+        float frameTop = h - bottomMargin - tagsH - Mathf.Round(4f * s) - Mathf.Max(medalSize + nvH, barsTotalH);
         var medalRect = new Rect(marginX, frameTop, medalSize, medalSize);
         GUI.color = Color.white;
         GUI.DrawTexture(medalRect, medallionTex);
@@ -469,12 +486,6 @@ public sealed partial class ArenaBootstrap
         GUI.color = Color.white;
 
         float barsX = medalRect.xMax + Mathf.Round(10f * s);
-        float barW = Mathf.Round(210f * s);
-        float plateH = Mathf.Round(17f * s);
-        float hpH = Mathf.Round(15f * s);
-        float vigH = Mathf.Round(10f * s);
-        float resH = Mathf.Round(10f * s);
-        float rowGap = Mathf.Round(3f * s);
 
         // Slanted name plate: "Jefe del gremio · <class>"
         var plateRect = new Rect(barsX, frameTop, barW, plateH);
@@ -484,26 +495,26 @@ public sealed partial class ArenaBootstrap
         var hpRect = new Rect(barsX, plateRect.yMax + rowGap, barW, hpH);
         DrawFancyBar(hpRect, "player.hp", Player.Health / Player.MaxHealth, HealthRed, $"{Mathf.Max(0f, Player.Health):0}/{Player.MaxHealth:0}", ticks: true);
 
-        // Vigor bar thinner (green, label only when not full)
+        // Stamina bar (Vigor in code, "resistencia" on screen; label only when not full)
         var vigRect = new Rect(barsX, hpRect.yMax + rowGap, barW, vigH);
         string vigLabel = Player.Vigor.Current < Player.Vigor.Max - 0.5f ? $"{Player.Vigor.Current:0}/{Player.Vigor.Max:0}" : null;
-        DrawFancyBar(vigRect, "player.vigor", Player.Vigor.Current / Player.Vigor.Max, VigorBarColor, vigLabel, ticks: false, isHealth: false);
+        float vigFrac = Player.Vigor.Max > 0f ? Player.Vigor.Current / Player.Vigor.Max : 0f;
+        DrawFancyBar(vigRect, "player.vigor", vigFrac, VigorBarColor, vigLabel, ticks: false, isHealth: false);
 
-        // Mana or magazine bar when they exist
-        var l = Player.Loadout;
         float afterBarsY = vigRect.yMax;
-        if (Player.Magazine is Magazine mag)
+        // SkillVigor bar ("vigor" on screen): only when the skill bar has Vigor-resource skills; coexists with magazine.
+        if (showSkillVigor)
         {
-            var magRect = new Rect(barsX, vigRect.yMax + rowGap, barW, resH);
-            string bolts = mag.Reloading ? $"Recargando {mag.ReloadLeft:0.0}s" : $"{mag.Loaded}/{mag.Size}";
-            float magFrac = mag.Reloading ? 1f - mag.ReloadLeft / mag.ReloadTime : mag.Loaded / (float)mag.Size;
-            DrawFancyBar(magRect, "player.mag", magFrac, MagazineBarColor, bolts, ticks: false, isHealth: false);
-            afterBarsY = magRect.yMax;
+            var skillVigRect = new Rect(barsX, afterBarsY + rowGap, barW, resH);
+            float skillVigFrac = Player.SkillVigor.Max > 0f ? Player.SkillVigor.Current / Player.SkillVigor.Max : 0f;
+            DrawFancyBar(skillVigRect, "player.skillvigor", skillVigFrac, SkillVigorBarColor, $"{Player.SkillVigor.Current:0}/{Player.SkillVigor.Max:0}", ticks: false, isHealth: false);
+            afterBarsY = skillVigRect.yMax;
         }
-        else if (l.IsMagic || (SkillsAvailable && Player.Skills.Slots.Length > 0 && Player.Skills.Slots[0].Resource == SkillResource.Mana))
+        if (showMana)
         {
-            var manaRect = new Rect(barsX, vigRect.yMax + rowGap, barW, resH);
-            DrawFancyBar(manaRect, "player.mana", Player.Mana.Current / Player.Mana.Max, ManaBarColor, $"{Player.Mana.Current:0}/{Player.Mana.Max:0}", ticks: false, isHealth: false);
+            var manaRect = new Rect(barsX, afterBarsY + rowGap, barW, resH);
+            float manaFrac = Player.Mana.Max > 0f ? Player.Mana.Current / Player.Mana.Max : 0f;
+            DrawFancyBar(manaRect, "player.mana", manaFrac, ManaBarColor, $"{Player.Mana.Current:0}/{Player.Mana.Max:0}", ticks: false, isHealth: false);
             if (l.IsMagic && l.SpellBoost > 0)
             {
                 GUI.color = UiTheme.TextColor;
@@ -514,11 +525,20 @@ public sealed partial class ArenaBootstrap
             afterBarsY = manaRect.yMax;
         }
         // Ki bar: visible only for a Brawler.
-        if (preset == AdventurerClass.Brawler || (SkillsAvailable && Player.Skills.Slots.Length > 0 && Player.Skills.Slots[0].Resource == SkillResource.Ki))
+        if (showKi)
         {
             var kiRect = new Rect(barsX, afterBarsY + rowGap, barW, resH);
             DrawFancyBar(kiRect, "player.ki", Player.Ki.Current / Player.Ki.Max, KiBarColor, $"{Player.Ki.Current:0}/{Player.Ki.Max:0}", ticks: false, isHealth: false);
             afterBarsY = kiRect.yMax;
+        }
+        // Magazine bar for a repeating crossbow: coexists with vigor/mana/ki bars.
+        if (Player.Magazine is Magazine mag)
+        {
+            var magRect = new Rect(barsX, afterBarsY + rowGap, barW, resH);
+            string bolts = mag.Reloading ? $"Recargando {mag.ReloadLeft:0.0}s" : $"{mag.Loaded}/{mag.Size}";
+            float magFrac = mag.Reloading ? 1f - mag.ReloadLeft / mag.ReloadTime : mag.Loaded / (float)mag.Size;
+            DrawFancyBar(magRect, "player.mag", magFrac, MagazineBarColor, bolts, ticks: false, isHealth: false);
+            afterBarsY = magRect.yMax;
         }
 
         // Player statuses, buffs, Sigilo, (corriendo) and (invulnerable) as small framed tags under the frame.
@@ -551,6 +571,14 @@ public sealed partial class ArenaBootstrap
             tagX += DrawStatusTag(new Vector2(tagX, tagY), "(corriendo)", UiTheme.BorderColor, s) + tagGap;
         if (Player.GodMode)
             DrawStatusTag(new Vector2(tagX, tagY), "(invulnerable)", UiTheme.WarningColor, s);
+    }
+
+    static bool HasSkillResource(SkillBar bar, SkillResource resource)
+    {
+        if (bar == null) return false;
+        for (int i = 0; i < bar.Slots.Length; i++)
+            if (bar.Slots[i].Resource == resource) return true;
+        return false;
     }
 
     static string ClassGlyph(AdventurerClass c) => c switch
@@ -661,7 +689,7 @@ public sealed partial class ArenaBootstrap
             bool ki = recipe.Resource == SkillResource.Ki;
             bool canPayLife = SkillRules.CanPayLife(recipe, Player.Health, Player.MaxHealth);
             bool affordable = canPayLife && (ki ? Player.Ki.Current >= recipe.Cost
-                : (mana ? Player.Mana.Current : Player.Vigor.Current) >= recipe.Cost);
+                : (mana ? Player.Mana.Current : Player.SkillVigor.Current) >= recipe.Cost);
             bool ready = unlocked && left <= 0f && affordable;
 
             float cx = startCx + i * step;
@@ -706,8 +734,8 @@ public sealed partial class ArenaBootstrap
             Color costCol = hasLifeCost ? new Color(1f, 0.55f, 0.55f, dim)
                 : ki ? new Color(KiBarColor.r, KiBarColor.g, KiBarColor.b, dim)
                 : mana ? new Color(0.55f, 0.78f, 1f, dim)
-                : new Color(0.55f, 0.92f, 0.55f, dim);
-            float costW = Mathf.Round((hasLifeCost ? 86f : ki ? 36f : 24f) * s);
+                : new Color(SkillVigorBarColor.r, SkillVigorBarColor.g, SkillVigorBarColor.b, dim);
+            float costW = Mathf.Round((hasLifeCost ? 86f : 44f) * s); // fits "100" and "60 ki" on one line
             var costRect = new Rect(hasLifeCost ? cx - costW * 0.5f : cx + side * 0.22f, cy - side * 0.70f, costW, Mathf.Round(14f * s));
             GUI.color = new Color(0f, 0f, 0f, 0.85f * dim);
             GUI.Label(new Rect(costRect.x + 1f, costRect.y + 1f, costRect.width, costRect.height), costText, pillTextStyle);
@@ -859,7 +887,7 @@ public sealed partial class ArenaBootstrap
             : $"lee: {DisplayText.Of(m.LastRead)}" + (m.LastRead != Habit.None && !m.LastCorrect ? " (falla)" : "");
         return $"{nearest.Name} · {read}"
             + (m.LastResponse != EnemyResponse.None ? $" → {DisplayText.Of(m.LastResponse)}" : "") + $" · pericia {m.Pericia}"
-            + $" · vigor {nearest.Vigor.Current:0}/{nearest.Vigor.Max:0}" + (m.Mood == VigorMood.Spent ? " agotado" : m.Mood == VigorMood.Rest ? " recupera" : "")
+            + $" · resistencia {nearest.Vigor.Current:0}/{nearest.Vigor.Max:0}" + (m.Mood == VigorMood.Spent ? " agotado" : m.Mood == VigorMood.Rest ? " recupera" : "")
             + $" · {nearest.Spec.Weight:0} kg";
     }
 

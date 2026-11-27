@@ -265,7 +265,7 @@ public partial class GuildBootstrap
         string shares = string.Join(" · ", StatTuning.ClassShares[(int)classPick].Select(p => $"{DisplayText.Of(p.stat)} {sample[p.stat]}"));
         UiTheme.FitLabel(new Rect(x, y, w, 40f * s),
             $"De partida: las siete en {StatTuning.StatStart} y {StatRules.PointsAt(stats.Level)} puntos para repartir (tope {stats.Cap}). "
-            + $"Reparto típico: {shares} (vida {StatRules.MaxHealth(sample):0} · vigor {StatRules.MaxVigor(sample):0} · maná {StatRules.MaxMana(sample):0}).", classSmallStyle);
+            + $"Reparto típico: {shares} (vida {StatRules.MaxHealth(sample):0} · resistencia {StatRules.MaxStamina(sample):0} · maná {StatRules.MaxMana(sample):0}).", classSmallStyle);
         float chooseW = Mathf.Min(260f * s, w);
         if (UiTheme.FitButton(new Rect(r.xMax - chooseW, r.yMax - 44f * s, chooseW, 44f * s), "Elegir esta clase", UiTheme.Button)) classPage = ClassPage.Confirm;
         UiTheme.FitLabel(new Rect(x, r.yMax - 34f * s, w - chooseW - gap, 24f * s), "Esc: pensarlo un rato más", classSmallStyle);
@@ -315,7 +315,7 @@ public partial class GuildBootstrap
         }
         y = r.yMax - footer + 6f * s;
         UiTheme.FitLabel(new Rect(r.x, y, r.width, 24f * s),
-            $"Vida {StatRules.MaxHealth(stats):0} · vigor {StatRules.MaxVigor(stats):0} · maná {StatRules.MaxMana(stats):0}", classTextStyle);
+            $"Vida {StatRules.MaxHealth(stats):0} · resistencia {StatRules.MaxStamina(stats):0} · maná {StatRules.MaxMana(stats):0}", classTextStyle);
         float doneW = 200f * s;
         UiTheme.FitLabel(new Rect(r.x, r.yMax - 44f * s, r.width - doneW - gap, 44f * s),
             "Los puntos que sobren se reparten después en Atributos (Tab).", classSmallStyle);

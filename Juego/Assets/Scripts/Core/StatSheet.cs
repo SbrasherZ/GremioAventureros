@@ -18,6 +18,15 @@ namespace AdventurersGuild.Core
         HealingDone,     // fractions that add up: × the heals the character casts
         HealingReceived, // fractions that add up: × the heals the character receives, floor DamageTakenTuning.Floor
         DamageTaken,     // fractions that add up (−0.20 Guardia): × every blow received after armour and block, floor DamageTakenTuning.Floor
+        MaxHealth,       // fractions that add up: × max health, read through StatSheet.Factor
+        MaxStamina,      // fractions that add up: × max stamina ("resistencia"), read through StatSheet.Factor
+        MaxSkillVigor,   // fractions that add up: × max skill vigor ("vigor"), read through StatSheet.Factor
+        MaxMana,         // fractions that add up: × max mana, read through StatSheet.Factor
+        StaminaRegen,    // fractions that add up: × stamina ("resistencia") recovery, read through StatSheet.Factor
+        SkillVigorRegen, // fractions that add up: × skill vigor ("vigor") recovery, read through StatSheet.Factor
+        ManaRegen,       // fractions that add up: × mana recovery, read through StatSheet.Factor
+        SkillCost,       // fractions that add up: × skill resource cost, read through StatSheet.Factor
+        SkillCooldown,   // fractions that add up: × skill cooldown, read through StatSheet.Factor
     }
 
     // Standard source identifiers for StatSheet modifiers.

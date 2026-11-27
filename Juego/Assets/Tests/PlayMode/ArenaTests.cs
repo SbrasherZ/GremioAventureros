@@ -483,15 +483,16 @@ public class ArenaTests : ArenaFixture
         var goblin = SpawnInFront(Goblin(GoblinWeapon.Club), 1.8f);
         yield return Ready(goblin);
         Assert.IsTrue(Arena.SkillsAvailable, "no class chosen: the Warrior's skills are there");
-        float before = goblin.Health, vigor = Player.Vigor.Current;
+        float before = goblin.Health, skillVigor = Player.SkillVigor.Current, stamina = Player.Vigor.Current;
         yield return Press(Key.Digit1);
         yield return WaitUntil(() => goblin.Health < before, 1.5f, "Tajo Ancho lands");
-        Assert.AreEqual(vigor - SkillCatalog.Warrior[0].Cost, Player.Vigor.Current, 0.5f, "paid its vigor");
+        Assert.AreEqual(skillVigor - SkillCatalog.Warrior[0].Cost, Player.SkillVigor.Current, 0.5f, "paid its SkillVigor");
+        Assert.AreEqual(stamina, Player.Vigor.Current, 0.01f, "skills never spend stamina");
         yield return WaitUntil(() => Player.Current == ArenaPlayer.Action.Idle, 2, "the slash ends");
-        float spent = Player.Vigor.Current;
+        float spent = Player.SkillVigor.Current;
         yield return Press(Key.Digit1);
         Assert.Greater(Player.Skills.CooldownLeft(0, Time.timeAsDouble), 0, "on cooldown");
-        Assert.GreaterOrEqual(Player.Vigor.Current, spent - 0.01f, "refused: nothing paid");
+        Assert.GreaterOrEqual(Player.SkillVigor.Current, spent - 0.01f, "refused: nothing paid");
         Assert.AreEqual(ArenaPlayer.Action.Idle, Player.Current);
     }
 
@@ -505,11 +506,12 @@ public class ArenaTests : ArenaFixture
         Assert.AreSame(SkillCatalog.Marksman, Player.Skills.Slots);
         var goblin = SpawnInFront(Goblin(GoblinWeapon.Club), 1.8f);
         yield return Ready(goblin);
-        float before = goblin.Health, vigor = Player.Vigor.Current;
+        float before = goblin.Health, skillVigor = Player.SkillVigor.Current, stamina = Player.Vigor.Current;
         int hits = Player.Hits;
         yield return Press(Key.Digit2);
         yield return WaitUntil(() => goblin.Health < before, 2, "the fan lands: " + string.Join(" | ", Arena.Notes));
-        Assert.AreEqual(vigor - SkillCatalog.Marksman[1].Cost, Player.Vigor.Current, 0.5f, "paid its vigor");
+        Assert.AreEqual(skillVigor - SkillCatalog.Marksman[1].Cost, Player.SkillVigor.Current, 0.5f, "paid its SkillVigor");
+        Assert.AreEqual(stamina, Player.Vigor.Current, 0.01f, "skills never spend stamina");
         yield return Wait(1);
         Assert.GreaterOrEqual(Player.Hits, hits + 1, "at least one arrow of the fan landed");
     }

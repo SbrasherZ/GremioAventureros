@@ -41,10 +41,10 @@ namespace AdventurersGuild.Core.Tests
         {
             var b = StatBlock.Reference();
             Assert.AreEqual(100, StatRules.MaxHealth(b), 1e-3);
-            Assert.AreEqual(100, StatRules.MaxVigor(b), 1e-3);
-            Assert.AreEqual(CombatTuning.VigorRegen, StatRules.VigorRegen(b), 1e-3);
-            Assert.AreEqual(100, StatRules.MaxMana(b), 1e-3);
-            Assert.AreEqual(12.5f, StatRules.ManaRegen(b), 1e-4, "the draft's 12.5; today's was 0.3 of vigor's 42, 12.6");
+            Assert.AreEqual(100, StatRules.MaxStamina(b), 1e-3);
+            Assert.AreEqual(170, StatRules.MaxMana(b), 1e-3);
+            Assert.AreEqual(0.7f, StatRules.ManaRegen(b, inCombat: true), 1e-4);
+            Assert.AreEqual(2.5f, StatRules.ManaRegen(b, inCombat: false), 1e-4);
             Assert.AreEqual(1, StatRules.Potency(b.E(Stat.Strength)), 1e-4);
             Assert.AreEqual(1, StatRules.AttackSpeedFactor(b), 1e-4);
             Assert.AreEqual(1, StatRules.Quickness(b), 1e-4);
@@ -133,7 +133,7 @@ namespace AdventurersGuild.Core.Tests
                 float Spend(int level)
                 {
                     var b = StatRules.Suggested(c, level);
-                    return (StatRules.MaxMana(b) + FightSeconds * StatRules.ManaRegen(b)) * StatRules.Potency(b.E(MainStat(c)));
+                    return (StatRules.MaxMana(b) + FightSeconds * StatRules.ManaRegen(b, inCombat: true)) * StatRules.Potency(b.E(MainStat(c)));
                 }
                 TestContext.WriteLine($"{c}: " + string.Join(" | ", Levels.Select(l => $"{l}: {Spend(l):0} (×{Spend(l) / Spend(1):0.00})")));
                 Assert.LessOrEqual(Spend(10) / Spend(1), CasterTenRatioMax, $"{c}");

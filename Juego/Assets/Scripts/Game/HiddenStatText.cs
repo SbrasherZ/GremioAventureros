@@ -18,6 +18,15 @@ public static class HiddenStatText
         HiddenStat.HealingDone => "Curación hecha",
         HiddenStat.HealingReceived => "Curación recibida",
         HiddenStat.DamageTaken => "Daño recibido",
+        HiddenStat.MaxHealth => "Vida máxima",
+        HiddenStat.MaxStamina => "Resistencia máxima",
+        HiddenStat.MaxSkillVigor => "Vigor máximo",
+        HiddenStat.MaxMana => "Maná máximo",
+        HiddenStat.StaminaRegen => "Regen. de resistencia",
+        HiddenStat.SkillVigorRegen => "Regen. de vigor",
+        HiddenStat.ManaRegen => "Regen. de maná",
+        HiddenStat.SkillCost => "Costo de habilidades",
+        HiddenStat.SkillCooldown => "Enfriamiento de habilidades",
         _ => stat.ToString(),
     };
 
@@ -50,6 +59,15 @@ public static class HiddenStatText
             case HiddenStat.HealingDone:
             case HiddenStat.HealingReceived:
             case HiddenStat.DamageTaken:
+            case HiddenStat.MaxHealth:
+            case HiddenStat.MaxStamina:
+            case HiddenStat.MaxSkillVigor:
+            case HiddenStat.MaxMana:
+            case HiddenStat.StaminaRegen:
+            case HiddenStat.SkillVigorRegen:
+            case HiddenStat.ManaRegen:
+            case HiddenStat.SkillCost:
+            case HiddenStat.SkillCooldown:
                 return FormatSpeedPercent(sheet != null ? sheet.Total(stat) : 0f);
             default:
                 return $"{(sheet != null ? sheet.Total(stat) : 0f):0.#}";
@@ -92,6 +110,24 @@ public static class HiddenStatText
                 return PercentTip("Te curan", sheet, stat, "más", "menos");
             case HiddenStat.DamageTaken:
                 return PercentTip("Recibes", sheet, stat, "más daño", "menos daño (tope 75 %)");
+            case HiddenStat.MaxHealth:
+                return PercentTip("Vida máxima", sheet, stat, "más", "menos");
+            case HiddenStat.MaxStamina:
+                return PercentTip("Resistencia máxima", sheet, stat, "más", "menos");
+            case HiddenStat.MaxSkillVigor:
+                return PercentTip("Vigor máximo", sheet, stat, "más", "menos");
+            case HiddenStat.MaxMana:
+                return PercentTip("Maná máximo", sheet, stat, "más", "menos");
+            case HiddenStat.StaminaRegen:
+                return PercentTip("Regeneración de resistencia", sheet, stat, "más rápida", "más lenta");
+            case HiddenStat.SkillVigorRegen:
+                return PercentTip("Regeneración de vigor", sheet, stat, "más rápida", "más lenta");
+            case HiddenStat.ManaRegen:
+                return PercentTip("Regeneración de maná", sheet, stat, "más rápida", "más lenta");
+            case HiddenStat.SkillCost:
+                return PercentTip("Costo de habilidades", sheet, stat, "más caro", "más barato");
+            case HiddenStat.SkillCooldown:
+                return PercentTip("Enfriamiento de habilidades", sheet, stat, "más largo", "más corto");
             default:
                 return $"{Name(stat)}: {Total(sheet, stat)}";
         }

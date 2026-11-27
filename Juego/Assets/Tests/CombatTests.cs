@@ -702,8 +702,8 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(repeater.MainProfile.Damage * repeater.Main.Traits.Power, bolt.Damage, 1e-4);
             Assert.Less(bolt.Damage, repeater.MainProfile.Damage * 0.6f, "a light bolt");
             Assert.Less(bolt.Reach, CombatRules.Light(crossbow, 0).Reach);
-            Assert.AreEqual(0, CombatRules.LightVigorCost(repeater), "shooting costs no vigor");
-            Assert.AreEqual(0, CombatRules.LightVigorCost(crossbow));
+            Assert.AreEqual(CombatTuning.BoltVigor, CombatRules.LightVigorCost(repeater), "a magazine bolt costs BoltVigor");
+            Assert.AreEqual(CombatTuning.ArrowVigor, CombatRules.LightVigorCost(crossbow));
 
             var m = new Magazine(repeater.MainProfile.Magazine, repeater.MainProfile.Reload);
             for (int i = 0; i < m.Size; i++) Assert.IsTrue(m.Fire(), $"bolt {i + 1}");
@@ -782,17 +782,18 @@ namespace AdventurersGuild.Core.Tests
         // ---------- Ranged and magic resources ----------
 
         [Test]
-        public void ShootingIsFreeButASingleShotReloadsLonger()
+        public void ArrowsCostStaminaAndASingleShotReloadsLonger()
         {
             var bow = new Loadout(Find(WeaponFamily.Bow, w => w.Effects.Count == 0));
-            Assert.AreEqual(0, CombatRules.LightVigorCost(bow));
-            Assert.AreEqual(0, CombatRules.HeavyVigorCost(bow, 3));
+            Assert.AreEqual(CombatTuning.ArrowVigor, CombatRules.LightVigorCost(bow));
+            Assert.AreEqual(CombatTuning.ArrowVigor, CombatRules.HeavyVigorCost(bow, 3));
             Assert.AreEqual(0, CombatRules.HeavyManaCost(bow, 3), "a bow has no mana to spend");
             Assert.AreEqual(CombatTuning.LightSwingTime / bow.Speed * CombatTuning.RangedShotTimeFactor, CombatRules.SwingTime(bow), 1e-5);
             Assert.AreEqual(CombatTuning.HeavySwingTime / bow.Speed * CombatTuning.RangedShotTimeFactor, CombatRules.HeavyTime(bow), 1e-5);
             var repeater = new Loadout(Plain(WeaponFamily.RepeatingCrossbow));
+            Assert.AreEqual(CombatTuning.BoltVigor, CombatRules.LightVigorCost(repeater));
             Assert.AreEqual(CombatTuning.LightSwingTime / repeater.Speed, CombatRules.SwingTime(repeater), 1e-5, "a magazine pays with its own reload");
-            // Melee still pays vigor.
+            // Melee still pays stamina.
             Assert.AreEqual(CombatTuning.LightVigor, CombatRules.LightVigorCost(new Loadout(Sword, Shield)), 1e-4);
         }
 

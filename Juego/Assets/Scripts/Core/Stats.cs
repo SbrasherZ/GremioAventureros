@@ -15,11 +15,12 @@ namespace AdventurersGuild.Core
         public const int ReferenceStat = 10;                     // the arena's average adventurer
 
         // ---- Resources ----
+        // In code, the stamina pool stays named Vigor (attacks, dodge, sprint, block, shield bash); on screen it is "resistencia".
         public const float HealthBase = 70, HealthPerCon = 3, HealthPerLevel = 1;
-        public const float VigorBase = 80, VigorPerCon = 2;
-        public const float VigorRegenBase = 40, VigorRegenPerCon = 0.2f;
-        public const float ManaBase = 80, ManaPerInt = 2;
-        public const float ManaRegenBase = 10, ManaRegenPerWis = 0.25f;
+        public const float StaminaBase = 100, StaminaPerLevel = 1;
+        public const float ManaBase = 150, ManaPerInt = 2, ManaPerLevel = 1.5f;
+        public const float ManaRegenCombatBase = 0.5f, ManaRegenCombatPerWis = 0.02f;
+        public const float ManaRegenIdleBase = 2f, ManaRegenIdlePerWis = 0.05f;
 
         // ---- Damage and critical hits ----
         public const float PotencyBase = 0.7f, PotencyPerPoint = 0.03f;
@@ -127,10 +128,13 @@ namespace AdventurersGuild.Core
         // ---- Resources ----
         public static float MaxHealth(StatBlock b) =>
             StatTuning.HealthBase + StatTuning.HealthPerCon * b.E(Stat.Constitution) + StatTuning.HealthPerLevel * (b.Level - 1);
-        public static float MaxVigor(StatBlock b) => StatTuning.VigorBase + StatTuning.VigorPerCon * b.E(Stat.Constitution);
-        public static float VigorRegen(StatBlock b) => StatTuning.VigorRegenBase + StatTuning.VigorRegenPerCon * b.E(Stat.Constitution);
-        public static float MaxMana(StatBlock b) => StatTuning.ManaBase + StatTuning.ManaPerInt * b.E(Stat.Intelligence);
-        public static float ManaRegen(StatBlock b) => StatTuning.ManaRegenBase + StatTuning.ManaRegenPerWis * b.E(Stat.Wisdom);
+        public static float MaxStamina(StatBlock b) =>
+            StatTuning.StaminaBase + StatTuning.StaminaPerLevel * (b.Level - 1);
+        public static float MaxMana(StatBlock b) =>
+            StatTuning.ManaBase + StatTuning.ManaPerInt * b.E(Stat.Intelligence) + StatTuning.ManaPerLevel * (b.Level - 1);
+        public static float ManaRegen(StatBlock b, bool inCombat) => inCombat
+            ? StatTuning.ManaRegenCombatBase + StatTuning.ManaRegenCombatPerWis * b.E(Stat.Wisdom)
+            : StatTuning.ManaRegenIdleBase + StatTuning.ManaRegenIdlePerWis * b.E(Stat.Wisdom);
 
         // ---- Damage ----
         public static float Potency(float effective) => StatTuning.PotencyBase + StatTuning.PotencyPerPoint * effective;

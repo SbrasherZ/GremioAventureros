@@ -131,7 +131,7 @@ namespace AdventurersGuild.Core.Tests
             var (a, _) = DuelRules.Roll(new Random(7));
             var spec = new EnemySpec { Species = Species.Goblin, Weapon = DuelRules.Style(a.Class), Duelist = a, Seed = 7 };
             Assert.AreEqual(StatRules.MaxHealth(a.Stats), spec.MaxHealth);
-            Assert.AreEqual(StatRules.MaxVigor(a.Stats), spec.MaxVigor);
+            Assert.AreEqual(StatRules.MaxStamina(a.Stats), spec.MaxVigor);
             Assert.AreEqual(StatRules.Potency(a.Stats.E(a.MainStat)), spec.DamageFactor);
             Assert.IsTrue(spec.CanDodge);
             Assert.AreEqual(a.Class == AdventurerClass.Knight, spec.HasShield);
@@ -155,7 +155,7 @@ namespace AdventurersGuild.Core.Tests
                     {
                         Assert.AreEqual(GoblinWeapon.Focus, spec.Weapon);
                         Assert.AreEqual(StatRules.MaxMana(d.Stats), spec.MaxMana);
-                        Assert.AreEqual(StatRules.ManaRegen(d.Stats), spec.ManaRegen);
+                        Assert.AreEqual(StatRules.ManaRegen(d.Stats, inCombat: true), spec.ManaRegen);
                     }
                     else
                     {

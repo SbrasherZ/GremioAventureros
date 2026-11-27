@@ -37,8 +37,10 @@ public sealed class ArenaPlayer : MonoBehaviour
     public Loadout Loadout { get; private set; }
     public Magazine Magazine { get; private set; } // the bolts of a repeating crossbow; null for everything else
     public StatBlock Stats { get; private set; } = StatBlock.Reference();
+    // Vigor is stamina in code (shown on screen as "resistencia"); SkillVigor is the skill resource (shown as "vigor").
     public Vigor Vigor { get; private set; }
-    public Vigor Mana { get; private set; } // spent only with a magic focus in the main hand
+    public Vigor SkillVigor { get; private set; }
+    public Vigor Mana { get; private set; } // spent by magic skills and charged focus spells
     public Ki Ki { get; private set; } = new Ki(); // Brawler's combat resource: 0 at fight start, gained on hits and parries
     public readonly StatusSet Statuses = new StatusSet();
     public readonly BuffSet Buffs = new BuffSet();
@@ -75,7 +77,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     float kiAtCast;
     public float Health { get; private set; }
     bool ShieldOrHeavy => Loadout != null && (Loadout.HasShield || Loadout.WeightClass == WeightClass.Heavy);
-    public float MaxHealth => StatRules.MaxHealth(Stats) * Passives.MaxHealthFactor(ShieldOrHeavy);
+    public float MaxHealth => StatRules.MaxHealth(Stats) * Passives.MaxHealthFactor(ShieldOrHeavy) * Sheet.Factor(HiddenStat.MaxHealth);
     public bool GodMode;       // hits land and are shown but take no health (the scripted bot)
     public bool InputEnabled = true;
     public bool Sprinting { get; private set; }
@@ -224,15 +226,24 @@ public sealed class ArenaPlayer : MonoBehaviour
         return true;
     }
 
-    // A new build: health, vigor and mana from it, all full; ki starts at 0.
+    // A new build: health, stamina (Vigor), SkillVigor and mana from it, all full; ki starts at StartingKi.
     public void SetStats(StatBlock stats)
     {
         Stats = stats;
-        Vigor = new Vigor(StatRules.MaxVigor(stats)) { Regen = StatRules.VigorRegen(stats) };
-        Mana = new Vigor(StatRules.MaxMana(stats)) { Regen = StatRules.ManaRegen(stats) };
+        Vigor = new Vigor(StatRules.MaxStamina(stats) * Sheet.Factor(HiddenStat.MaxStamina)) { Regen = CombatTuning.VigorRegen };
+        SkillVigor = new Vigor(CombatTuning.SkillVigorMax * Sheet.Factor(HiddenStat.MaxSkillVigor)) { Regen = CombatTuning.SkillVigorRegen, Delay = CombatTuning.SkillVigorRegenDelay };
+        Mana = new Vigor(StatRules.MaxMana(stats) * Sheet.Factor(HiddenStat.MaxMana)) { Regen = StatRules.ManaRegen(stats, InAlert) };
         Ki.Reset(Passives.StartingKi, Time.timeAsDouble);
         lastMaxHealth = MaxHealth;
         Health = lastMaxHealth;
+    }
+
+    void SyncPoolMaxes()
+    {
+        SyncMaxHealth();
+        Vigor.SetMax(StatRules.MaxStamina(Stats) * Sheet.Factor(HiddenStat.MaxStamina));
+        SkillVigor.SetMax(CombatTuning.SkillVigorMax * Sheet.Factor(HiddenStat.MaxSkillVigor));
+        Mana.SetMax(StatRules.MaxMana(Stats) * Sheet.Factor(HiddenStat.MaxMana));
     }
 
     // Keeps current health at the same share of MaxHealth when equipment or passives change it, without exceeding MaxHealth or killing a living player.
@@ -292,6 +303,22 @@ public sealed class ArenaPlayer : MonoBehaviour
         Note?.Invoke($"Fortificación +{FortifyTuning.Defence:0} de defensa {seconds:0.#} s");
     }
 
+    public float DrinkManaPotion()
+    {
+        if (!Alive || Mana == null) return 0f;
+        float gained = PotionRules.ApplyMana(Mana);
+        Note?.Invoke($"Poción de maná: +{gained:0.#} maná ({Mana.Current:0}/{Mana.Max:0})");
+        return gained;
+    }
+
+    public float DrinkVigorPotion()
+    {
+        if (!Alive || SkillVigor == null) return 0f;
+        float gained = PotionRules.ApplyVigor(SkillVigor);
+        Note?.Invoke($"Poción de vigor: +{gained:0.#} vigor ({SkillVigor.Current:0}/{SkillVigor.Max:0})");
+        return gained;
+    }
+
     // A timed buff on the player: BuffSet keeps its timer; the sheet copies its hidden-stat share at once (and every frame in
     // Update, which also catches buffs written straight into Buffs, like Reflejos' Celeridad).
     public void Grant(Buff b, float? seconds = null)
@@ -325,16 +352,18 @@ public sealed class ArenaPlayer : MonoBehaviour
     // Back to full, at a spot, for a new wave.
     public void Restore(Vector3 at, float facing)
     {
-        lastMaxHealth = MaxHealth;
-        Health = lastMaxHealth;
-        Vigor.Refill();
-        Mana.Refill();
-        Ki.Reset(Passives.StartingKi, Time.timeAsDouble);
-        Magazine?.Refill();
         Statuses.Clear();
         Buffs.Clear();
         Sheet.RemoveSource(StatSources.Fortify);
         Sheet.SyncBuffs(Buffs);
+        SyncPoolMaxes();
+        lastMaxHealth = MaxHealth;
+        Health = lastMaxHealth;
+        Vigor.Refill();
+        SkillVigor.Refill();
+        Mana.Refill();
+        Ki.Reset(Passives.StartingKi, Time.timeAsDouble);
+        Magazine?.Refill();
         Skills.Reset();
         pulses.Clear();
         Passives.Reset();
@@ -373,12 +402,14 @@ public sealed class ArenaPlayer : MonoBehaviour
         Apply();
     }
 
-    // Rests at a Safe room's campfire: full health, vigor and mana.
+    // Rests at a Safe room's campfire: full health, stamina, vigor and mana.
     public void Rest()
     {
+        SyncPoolMaxes();
         lastMaxHealth = MaxHealth;
         Health = lastMaxHealth;
         Vigor.Refill();
+        SkillVigor.Refill();
         Mana.Refill();
         Ki.Reset(Passives.StartingKi, Time.timeAsDouble);
         Magazine?.Refill();
@@ -497,7 +528,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         if (refund && a != Action.Dead && Cast != null && Cast.Landed == 0 && castSlot >= 0)
         {
             float hp = Health;
-            Skills.Refund(castSlot, Vigor, ref hp, MaxHealth, Mana, Ki);
+            Skills.Refund(castSlot, SkillVigor, ref hp, MaxHealth, Mana, Ki);
             Health = hp;
             Note?.Invoke($"{DisplayText.Skill(Cast.Recipe)}: casteo cortado, se puede volver a lanzar");
         }
@@ -530,15 +561,18 @@ public sealed class ArenaPlayer : MonoBehaviour
         var mouse = Mouse.current;
         bool alert = CombatAlert.IsAlert(now);
         float restPool = RestRules.PoolFactor(Resting);
-        Vigor.Tick(dt, now, Blocking, Passives.RegenFactor(now) * restPool);
-        Mana.Tick(dt, now, false, (Loadout?.RecoveryFactor ?? 1f) * restPool);
+        Buffs.Tick(dt);
+        Sheet.Tick(dt);
+        Sheet.SyncBuffs(Buffs);
+        SyncPoolMaxes();
+        Vigor.Tick(dt, now, Blocking, Passives.RegenFactor(now) * restPool * Sheet.Factor(HiddenStat.StaminaRegen));
+        SkillVigor.Tick(dt, now, false, (alert ? 1f : CombatTuning.SkillVigorIdleFactor) * restPool * Sheet.Factor(HiddenStat.SkillVigorRegen));
+        Mana.Regen = StatRules.ManaRegen(Stats, alert);
+        Mana.Tick(dt, now, false, (Loadout?.RecoveryFactor ?? 1f) * restPool * Sheet.Factor(HiddenStat.ManaRegen));
         if (Resting) Ki.Meditate(dt);
         else Ki.Tick(dt, now);
         if (Alive && Health > 0f)
             Heal(RestRules.HealthRegenPerSecond(MaxHealth, alert, Resting) * dt);
-        Buffs.Tick(dt);
-        Sheet.Tick(dt);
-        Sheet.SyncBuffs(Buffs);
         if (StealthLeft > 0)
         {
             StealthLeft = Mathf.Max(0, StealthLeft - dt);
@@ -798,6 +832,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     void Loose(double now)
     {
         arrowSpent = true;
+        if (!CanSwing) { Reset(Action.Idle); Note?.Invoke("sin resistencia"); return; }
         bool charged = ChargeLevel > 0;
         if (charged) Release(now);
         else StartSwing(0, now);
@@ -807,13 +842,14 @@ public sealed class ArenaPlayer : MonoBehaviour
 
     void StartSwing(int step, double now)
     {
-        if (!CanSwing) { Note?.Invoke("sin vigor"); return; }
+        if (!CanSwing) { Note?.Invoke("sin resistencia"); return; }
         if (Magazine != null)
         {
             if (!Magazine.Fire()) return; // reloading: the click is lost
             if (Magazine.Reloading) Note?.Invoke($"cargador vacío: recargando ({Magazine.ReloadTime:0.0} s)");
         }
-        if (!Loadout.IsRanged) Vigor.Spend(CombatRules.LightVigorCost(Loadout), now); // a spend of 0 would still hold back the regen
+        float cost = CombatRules.LightVigorCost(Loadout);
+        if (cost > 0) Vigor.Spend(cost, now); // a spend of 0 (magic focus) must not hold back regeneration
         Passives.Fought(now);
         CombatAlert.RecordCombat(now);
         MarkCombatNoise();
@@ -832,7 +868,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     void Release(double now)
     {
         bool magic = Loadout.IsMagic;
-        if (magic ? !Mana.CanAct : !CanSwing) { Reset(Action.Idle); Note?.Invoke(magic ? "sin maná para el hechizo cargado" : "sin vigor para el pesado"); return; }
+        if (magic ? !Mana.CanAct : !CanSwing) { Reset(Action.Idle); Note?.Invoke(magic ? "sin maná para el hechizo cargado" : "sin resistencia para el pesado"); return; }
         int level = Mathf.Max(1, ChargeLevel);
         float cost = magic ? CombatRules.HeavyManaCost(Loadout, level) : CombatRules.HeavyVigorCost(Loadout, level);
         if (cost > 0) (magic ? Mana : Vigor).Spend(cost, now);
@@ -851,7 +887,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         Swung?.Invoke(pendingBlow.Hand, true);
         Moved?.Invoke(PlayerMove.Heavy);
         AimAssist(pendingBlow.Reach);
-        Note?.Invoke($"pesado nivel {level}: {(magic ? "maná" : "vigor")} −{cost:0}" + (flicked ? $" · {DisplayText.Of(releasedArc)}" : ""));
+        Note?.Invoke($"pesado nivel {level}: {(magic ? "maná" : "resistencia")} −{cost:0}" + (flicked ? $" · {DisplayText.Of(releasedArc)}" : ""));
         arena.Fx.Whoosh(0.7f);
     }
 
@@ -1061,7 +1097,8 @@ public sealed class ArenaPlayer : MonoBehaviour
     // Guard up with a shield, a left click: a weak blow that shoves the enemy in front, by weight; one too heavy sends the player back.
     void ShieldBash(double now)
     {
-        if (Time.time < bashReadyAt || !Vigor.CanAct) return;
+        if (Time.time < bashReadyAt) return;
+        if (!Vigor.CanAct) { Note?.Invoke("sin resistencia"); return; }
         bashReadyAt = Time.time + CombatTuning.ShieldBashCooldown;
         Vigor.Spend(CombatTuning.ShieldBashVigor, now);
         Passives.Fought(now);
@@ -1122,13 +1159,14 @@ public sealed class ArenaPlayer : MonoBehaviour
         ArenaEnemy target = r.Has(SkillEffectKind.Homing) ? MarkFor(r) : null;
         if (r.Sum(SkillEffectKind.Homing) > 0 && !target) { Note?.Invoke($"{name}: sin objetivo a la vista"); return; }
         double now = Time.timeAsDouble;
-        float costFactor = CombatRules.SkillCostFactor(Loadout, r, Passives.SkillCostFactor(r));
+        float costFactor = CombatRules.SkillCostFactor(Loadout, r, Passives.SkillCostFactor(r)) * Sheet.Factor(HiddenStat.SkillCost);
+        float cooldownFactor = Passives.SkillCooldownFactor(r) * Sheet.Factor(HiddenStat.SkillCooldown);
         float cost = r.Cost * costFactor;
         float hp = Health;
         kiAtCast = Ki.Current; // Puño Cargado reads the ki held when the cast starts, before the skill pays its own ki
         float lifeCostFactor = Passives.SkillLifeCostFactor(r);
         float lifeCost = SkillRules.LifeCost(r, MaxHealth, lifeCostFactor);
-        switch (Skills.Use(slot, Vigor, now, ref hp, MaxHealth, Mana, Stats.Level, Passives.SkillCooldownFactor(r), Passives.SkillCooldownReduction(r), costFactor, Ki, lifeCostFactor))
+        switch (Skills.Use(slot, SkillVigor, now, ref hp, MaxHealth, Mana, Stats.Level, cooldownFactor, Passives.SkillCooldownReduction(r), costFactor, Ki, lifeCostFactor))
         {
             case SkillRefusal.Locked: Note?.Invoke($"Desbloqueas {name} en el nivel {r.Level}"); return;
             case SkillRefusal.Cooldown: Note?.Invoke($"{name}: lista en {Skills.CooldownLeft(slot, now):0.0} s"); return;
@@ -1671,8 +1709,8 @@ public sealed class ArenaPlayer : MonoBehaviour
         return 1;
     }
 
-    // A shot or a focus's basic attack needs no vigor.
-    bool CanSwing => Loadout.IsRanged || Vigor.CanAct;
+    // A magic focus's basic attack needs no stamina; melee swings and physical shots (bow, crossbow) need Vigor.CanAct.
+    bool CanSwing => Loadout.IsMagic || Vigor.CanAct;
 
     // Melee only: a slight turn towards the nearest enemy in front when a blow starts.
     void AimAssist(float reach)
@@ -1724,7 +1762,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         TryCounterstep(now);
         Moved?.Invoke(PlayerMove.Dash);
         arena.Fx.Whoosh(0.6f);
-        Note?.Invoke($"esquiva: vigor −{cost:0}");
+        Note?.Invoke($"esquiva: resistencia −{cost:0}");
     }
 
     // Contrapaso: grants ki when dodging while a hostile targeting the player is in the last CounterstepWindow s of its wind-up.
@@ -1754,7 +1792,7 @@ public sealed class ArenaPlayer : MonoBehaviour
     void Sprint(bool want, float dt, double now)
     {
         bool can = want && Current == Action.Idle && !Blocking && Vigor.CanAct;
-        if (want && !can && !Sprinting && !Vigor.CanAct && Current == Action.Idle) Note?.Invoke("sin vigor para correr");
+        if (want && !can && !Sprinting && !Vigor.CanAct && Current == Action.Idle) Note?.Invoke("sin resistencia para correr");
         Sprinting = can;
         if (Sprinting) Vigor.Spend(CombatTuning.SprintVigorPerSecond * dt, now);
     }
@@ -1829,7 +1867,7 @@ public sealed class ArenaPlayer : MonoBehaviour
                 arena.Fx.Block(Rig.TipWorld(Loadout.HasShield ? 1 : 0));
                 Rig.Jolt(0.03f);
                 Push(-d.normalized * 0.15f);
-                Note?.Invoke($"bloqueo: {damage:0} → {taken:0} · vigor {Vigor.Current:0}" + (facesBlow ? "" : $" · guardia mal orientada (venía {DisplayText.Incoming(a.Arc)})"));
+                Note?.Invoke($"bloqueo: {damage:0} → {taken:0} · resistencia {Vigor.Current:0}" + (facesBlow ? "" : $" · guardia mal orientada (venía {DisplayText.Incoming(a.Arc)})"));
                 break;
             case DefenceResult.GuardBroken:
                 arena.Fx.Block(Rig.TipWorld(Loadout.HasShield ? 1 : 0));
@@ -1976,7 +2014,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         if (heal > 0)
         {
             Health = Mathf.Min(MaxHealth, Health + heal);
-            Vigor.Gain(PassiveTuning.SecondWindVigor);
+            SkillVigor.Gain(PassiveTuning.SecondWindVigor);
             Note?.Invoke($"Segundo Aliento: +{heal:0} vida, +{PassiveTuning.SecondWindVigor:0} vigor");
         }
         if (Health <= 0 && Current != Action.Dead)

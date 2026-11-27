@@ -132,6 +132,10 @@ public sealed partial class ArenaBootstrap
             + $"{DefenceRules.Reduction(withoutFortify) * 100f:0.#} % → {DefenceRules.Reduction(withoutFortify + FortifyTuning.Defence) * 100f:0.#} %"
             + (fortifyLeft > 0 ? $" · activa {fortifyLeft:0.0} s" : "");
         if (GUILayout.Button(fortifyText)) Player.Fortify();
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button($"Poción de maná (+{PotionRules.ManaShare * 100f:0} %)")) Player.DrinkManaPotion();
+        if (GUILayout.Button($"Poción de vigor (+{PotionRules.VigorAmount:0})")) Player.DrinkVigorPotion();
+        GUILayout.EndHorizontal();
         GUILayout.EndArea();
         PassivePanel(h);
     }
@@ -203,13 +207,15 @@ public sealed partial class ArenaBootstrap
             : "";
         string conditionals = FormatConditionalPassives(passives?.Build);
 
-        return $"Vida {summary.MaxHealth:0}{healthNote} · vigor {StatRules.MaxVigor(s):0} (+{StatRules.VigorRegen(s):0.#}/s) · maná {StatRules.MaxMana(s):0} (+{StatRules.ManaRegen(s) * l.RecoveryFactor:0.#}/s)\n"
+        float manaCombat = StatRules.ManaRegen(s, true) * l.RecoveryFactor;
+        float manaIdle = StatRules.ManaRegen(s, false) * l.RecoveryFactor;
+        return $"Vida {summary.MaxHealth:0}{healthNote} · resistencia {StatRules.MaxStamina(s):0} (+{CombatTuning.VigorRegen:0}/s) · vigor {CombatTuning.SkillVigorMax:0} (+{CombatTuning.SkillVigorRegen:0}/s, fuera de combate ×{CombatTuning.SkillVigorIdleFactor:0}) · maná {StatRules.MaxMana(s):0} (+{manaCombat:0.##}/s en combate, +{manaIdle:0.##}/s fuera)\n"
             + $"Daño ({DisplayText.Of(main.Traits.Stat)} ×{summary.Potency:0.00}): básico {summary.BasicDamage:0.#}{basicNote} · pesado a carga {CombatTuning.ChargeLevels} {summary.HeavyDamage:0.#}{heavyNote}\n"
             + $"Crítico {summary.CritChance:P1} × {summary.CritMultiplier:0.00}{critNote}\n"
             + $"Defensa: física {FormatDefence(l, sheet, false)} · mágica {FormatDefence(l, sheet, true)}\n"
             + $"Velocidad: ataque {summary.AttackSpeed:0.00} ({string.Join(", ", atkSources)}) · andar {summary.WalkSpeed:0.0} m/s · correr {summary.RunSpeed:0.0} m/s{FormatParenSources(moveSources)}\n"
-            + $"Paso rápido {summary.DodgeDistance:0.0} m{FormatParenSources(dodgeSources)} · vigor {summary.DodgeVigor:0.#}{dodgeVigorNote} · invulnerable {summary.DodgeInvulnerable:0.00} s{invulnNote}\n"
-            + $"Aplomo {summary.Poise:0} ({string.Join(", ", poiseDetails)}) · bloqueo: vigor ×{summary.BlockVigor:0.00}{FormatParenSources(blockSources)}\n"
+            + $"Paso rápido {summary.DodgeDistance:0.0} m{FormatParenSources(dodgeSources)} · resistencia {summary.DodgeVigor:0.#}{dodgeVigorNote} · invulnerable {summary.DodgeInvulnerable:0.00} s{invulnNote}\n"
+            + $"Aplomo {summary.Poise:0} ({string.Join(", ", poiseDetails)}) · bloqueo: resistencia ×{summary.BlockVigor:0.00}{FormatParenSources(blockSources)}\n"
             + $"Empuje del pesado {push:0}: {shoves}\n"
             + $"Estados más cortos: {DisplayText.Of(Status.Poison)} −{summary.PoisonResist:P0} · {DisplayText.Of(Status.Shock)} −{summary.ShockResist:P0}{statusNote}"
             + (conditionals.Length > 0 ? $"\ncondicional: {conditionals}" : "");
@@ -267,7 +273,7 @@ public sealed partial class ArenaBootstrap
         AddPct(PassiveId.SternLight, "+{0} % daño de luz ({1})");
         AddPct(PassiveId.Opportunist, "+{0} % daño a derribados/aturdidos ({1})");
         AddPct(PassiveId.FirstStrike, "+{0} % primer golpe ({1})");
-        AddPct(PassiveId.Breather, $"+{{0}} % regen. vigor tras {PassiveTuning.BreatherDelay:0} s ({{1}})");
+        AddPct(PassiveId.Breather, $"+{{0}} % regen. resistencia tras {PassiveTuning.BreatherDelay:0} s ({{1}})");
         AddPct(PassiveId.Triage, $"+{{0}} % curación <{PassiveTuning.TriageThreshold * 100f:0} % vida ({{1}})");
         return string.Join(" · ", notes);
     }

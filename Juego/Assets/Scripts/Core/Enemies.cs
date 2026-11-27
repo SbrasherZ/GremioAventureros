@@ -171,14 +171,18 @@ namespace AdventurersGuild.Core
         // A duelist's poise grows with its potency, as its foe's blows do (both are of one level).
         public float PoiseMax => Duelist != null ? Data.Poise * DamageFactor : Data.Poise * (Has(EnemyTrait.Armoured) ? 1.5f : 1) * (Has(EnemyTrait.Brutish) ? 1.5f : 1) * (Small ? 0.5f : 1)
             * (Elite != EliteKind.None ? EliteTuning.PoiseFactor : 1);
-        public float MaxVigor => Duelist != null ? StatRules.MaxVigor(Duelist.Stats) : Data.Vigor * Size; // a bigger body has more breath
-        // The cheapest first step of its combos: with less vigor than this it can start no attack (EnemyMind.Pace).
+        public float MaxVigor => Duelist != null ? StatRules.MaxStamina(Duelist.Stats) : Data.Vigor * Size; // a bigger body has more breath
+        // The cheapest first step of its non-recipe combos: with less stamina than this it can start no basic attack (EnemyMind.Pace).
         public float OpenerVigor
         {
             get
             {
                 float min = float.MaxValue;
-                foreach (var c in Combos) min = Math.Min(min, CombatRules.EnemyVigorCost(c[0]));
+                foreach (var c in Combos)
+                {
+                    if (c.Length == 0 || c[0].Recipe != null) continue;
+                    min = Math.Min(min, CombatRules.EnemyVigorCost(c[0]));
+                }
                 return min == float.MaxValue ? 0 : min;
             }
         }
@@ -204,7 +208,7 @@ namespace AdventurersGuild.Core
         public bool Shoots => Weapon is GoblinWeapon.Bow or GoblinWeapon.Focus;
         public float MaxMana => Duelist is { Skilled: true, Caster: true } ? StatRules.MaxMana(Duelist.Stats)
             : Weapon == GoblinWeapon.Focus ? ShamanTuning.Mana : 0;
-        public float ManaRegen => Duelist is { Skilled: true, Caster: true } ? StatRules.ManaRegen(Duelist.Stats)
+        public float ManaRegen => Duelist is { Skilled: true, Caster: true } ? StatRules.ManaRegen(Duelist.Stats, inCombat: true)
             : Weapon == GoblinWeapon.Focus ? ShamanTuning.ManaRegen : 0;
         public bool UsesKi => Duelist is { Skilled: true, Class: AdventurerClass.Brawler };
         public float MaxKi => UsesKi ? CombatTuning.KiMax : 0f;

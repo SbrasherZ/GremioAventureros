@@ -275,8 +275,8 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(6f, charge[0].Dash, 1e-4f);
             Assert.IsTrue(charge[0].Knockback);
             Assert.AreEqual(35f, charge[0].Power, 1e-4f);
-            Assert.AreEqual(15f, charge[0].VigorCost, 1e-4f);
-            Assert.AreEqual(15f, CombatRules.EnemyVigorCost(charge[0]), 1e-4f);
+            Assert.AreEqual(40f, charge[0].VigorCost, 1e-4f);
+            Assert.AreEqual(0f, CombatRules.EnemyVigorCost(charge[0]), 1e-4f, "recipe skills spend SkillVigor, not stamina");
             Assert.AreEqual(0f, charge[0].Mana, 1e-4f);
 
             var cry = EnemyCatalog.FromRecipe(Find(SkillCatalog.Warrior, "war_cry"), DuelTuning.WarriorSkillPower);
@@ -290,7 +290,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(2, whirl.Length);
             Assert.AreEqual(3f, whirl[0].Radius, 1e-4f);
             Assert.AreEqual(3f, whirl[1].Radius, 1e-4f);
-            Assert.AreEqual(40f, whirl[0].VigorCost, 1e-4f);
+            Assert.AreEqual(100f, whirl[0].VigorCost, 1e-4f);
             Assert.AreEqual(0f, whirl[1].VigorCost, 1e-4f);
 
             var breaker = EnemyCatalog.FromRecipe(Find(SkillCatalog.Warrior, "breaker"), DuelTuning.WarriorSkillPower);
@@ -312,7 +312,7 @@ namespace AdventurersGuild.Core.Tests
 
             var downpour = EnemyCatalog.FromRecipe(Find(SkillCatalog.Marksman, "feather_downpour"), DuelTuning.MarksmanSkillPower);
             Assert.AreEqual(3, downpour.Length);
-            Assert.AreEqual(30f, downpour[0].VigorCost, 1e-4f);
+            Assert.AreEqual(75f, downpour[0].VigorCost, 1e-4f);
             for (int i = 1; i < downpour.Length; i++)
             {
                 Assert.AreEqual(1f, downpour[i].Windup, 1e-4f);

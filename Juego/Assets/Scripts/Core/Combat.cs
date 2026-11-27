@@ -54,12 +54,18 @@ namespace AdventurersGuild.Core
     public static class CombatTuning
     {
         // ---- Resources ----
-        public const float VigorRegen = 42;             // enemies' pace (the player's: StatRules.VigorRegen), per second once VigorRegenDelay has passed since the last spend
+        // In code, Vigor is stamina (shown on screen as "resistencia"); SkillVigor is the skill pool (shown as "vigor").
+        public const float VigorRegen = 42;             // stamina per second once VigorRegenDelay has passed since the last spend
         public const float VigorRegenDelay = 0.8f;
-        public const float BlockingRegenFactor = 0.3f;  // while the guard is up, vigor comes back this much slower
+        public const float SkillVigorMax = 100f;        // fixed SkillVigor pool for Vigor-resource skills
+        public const float SkillVigorRegen = 4f;        // SkillVigor per second in combat once SkillVigorRegenDelay has passed
+        public const float SkillVigorRegenDelay = 1.5f; // seconds after last SkillVigor spend before regeneration resumes
+        public const float SkillVigorIdleFactor = 2f;   // SkillVigor regeneration multiplier out of combat
+        public const float BlockingRegenFactor = 0.3f;  // while the guard is up, stamina comes back this much slower
         public const float LightVigor = 11, HeavyVigor = 20, HeavyVigorPerLevel = 6, DodgeVigor = 18;
+        public const float ArrowVigor = 6, BoltVigor = 2; // player stamina per arrow (bow/single-shot crossbow) or bolt (magazine)
         public const float TwoHandedVigorFactor = 1.35f; // a two-handed weapon costs more to swing
-        // Shooting costs no vigor (bows and crossbows are limited by their reload instead); a magic focus spends mana, not vigor.
+        // Bows and crossbows spend ArrowVigor / BoltVigor per shot; a magic focus's basic attack is free and its charged spell spends mana.
         public const float RangedShotTimeFactor = 1.4f; // a single-shot bow or crossbow takes this much longer per shot: the free shot's price
         // The player draws a bow or single-shot crossbow before each arrow (CombatRules.DrawTime): DrawBase seconds at attack
         // speed 1, never under DrawFloor. What a draw looses (plain or over-drawn) hits DrawnShotDamage times harder for the slow pace.
@@ -425,9 +431,15 @@ namespace AdventurersGuild.Core
         public static float ChargeProgress(float held, float speed) =>
             Math.Clamp((held - CombatTuning.HoldThreshold) * speed / CombatTuning.ChargeTime, 0, 1);
 
-        // Shooting and casting a focus's own attack cost no vigor; skills will.
-        public static float LightVigorCost(Loadout l) => l.IsRanged ? 0 : CombatTuning.LightVigor * l.VigorFactor;
-        public static float HeavyVigorCost(Loadout l, int level) => l.IsRanged ? 0 : HeavyBase(level) * l.VigorFactor;
+        // Physical shots spend stamina per arrow or bolt (same whether plain or charged); a magic focus's basic attack is free.
+        public static float LightVigorCost(Loadout l) =>
+            l.IsMagic ? 0
+            : l.IsRanged ? (l.MainProfile.Magazine > 0 ? CombatTuning.BoltVigor : CombatTuning.ArrowVigor)
+            : CombatTuning.LightVigor * l.VigorFactor;
+        public static float HeavyVigorCost(Loadout l, int level) =>
+            l.IsMagic ? 0
+            : l.IsRanged ? (l.MainProfile.Magazine > 0 ? CombatTuning.BoltVigor : CombatTuning.ArrowVigor)
+            : HeavyBase(level) * l.VigorFactor;
         // A focus's basic attack is free; its charged spell spends mana, priced like a heavy blow's vigor.
         public static float HeavyManaCost(Loadout l, int level) => l.IsMagic ? SkillManaCost(l, HeavyBase(level)) : 0;
         static float HeavyBase(int level) => CombatTuning.HeavyVigor + CombatTuning.HeavyVigorPerLevel * (level - 1);
@@ -707,10 +719,10 @@ namespace AdventurersGuild.Core
         public static (float reduction, float vigorPerDamage) EnemyGuard(EnemySpec e) =>
             (1 - CombatTuning.EnemyGuardFactor, e.HasShield ? CombatTuning.ShieldVigorPerDamage : CombatTuning.WeaponVigorPerDamage);
 
-        // What one step of an enemy's combo costs to start. Shots and non-vigor casts spend no vigor; a vigor skill spends VigorCost on step 0.
+        // Stamina cost of one step of an enemy's combo. Plain shots and all recipe skills spend no stamina (vigor skills spend VigorCost on SkillVigor).
         public static float EnemyVigorCost(EnemyAttack a)
         {
-            if (a.Recipe != null) return a.Recipe.Resource == SkillResource.Vigor ? a.VigorCost : 0;
+            if (a.Recipe != null) return 0;
             return a == EnemyCatalog.ShieldCharge ? CombatTuning.ShieldChargeVigor : a.Ranged || a.Cast ? 0 : a.Heavy ? CombatTuning.EnemyHeavyVigor : CombatTuning.EnemyLightVigor;
         }
 
@@ -792,30 +804,38 @@ namespace AdventurersGuild.Core
         }
     }
 
-    // Stamina: spent by attacks, dodges and blocked hits; comes back after a short pause. The same pool, slower, is a mage's mana.
+    // Stamina (Vigor in code, "resistencia" on screen): spent by attacks, shots, dodges and blocked hits; comes back after Delay.
+    // The same pool class also backs SkillVigor ("vigor" on screen) and mana.
     public sealed class Vigor
     {
-        public readonly float Max;
-        public float Regen = CombatTuning.VigorRegen; // per second at recovery 1 (the player's: StatRules.VigorRegen, ManaRegen)
+        public float Max { get; private set; }
+        public float Regen = CombatTuning.VigorRegen; // per second at recovery 1
+        public float Delay = CombatTuning.VigorRegenDelay;
         public float Current { get; private set; }
         double lastSpend = double.NegativeInfinity;
 
-        public Vigor(float max) { Max = max; Current = max; }
+        public Vigor(float max) { Max = Math.Max(0f, max); Current = Max; }
 
-        public bool CanAct => Current > 0; // any vigor left lets an action start, even one that costs more (it then empties it)
+        public void SetMax(float max)
+        {
+            Max = Math.Max(0f, max);
+            if (Current > Max) Current = Max;
+        }
+
+        public bool CanAct => Current > 0; // any stamina left lets an action start, even one that costs more (it then empties it)
         public void Spend(float amount, double now)
         {
             Current = Math.Max(0, Current - amount);
             lastSpend = now;
         }
-        // recovery: a pace multiplier (mana: Loadout.RecoveryFactor, which an orb in the off hand raises).
+        // recovery: a pace multiplier (mana: Loadout.RecoveryFactor, rest factor, out-of-combat factor, hidden stats).
         public void Tick(float dt, double now, bool blocking, float recovery = 1)
         {
-            if (now - lastSpend < CombatTuning.VigorRegenDelay) return;
+            if (now - lastSpend < Delay) return;
             Current = Math.Min(Max, Current + Regen * recovery * (blocking ? CombatTuning.BlockingRegenFactor : 1) * dt);
         }
         public void Refill() { Current = Max; lastSpend = double.NegativeInfinity; }
-        public void Gain(float amount) => Current = Math.Min(Max, Current + amount);
+        public void Gain(float amount) { if (amount > 0f) Current = Math.Min(Max, Current + amount); }
     }
 
     // Brawler's combat resource: starts at 0, fills on landing blows and successful parries, and decays after a pause out of combat.
