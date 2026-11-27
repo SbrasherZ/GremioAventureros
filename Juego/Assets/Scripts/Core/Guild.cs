@@ -110,7 +110,7 @@ namespace AdventurersGuild.Core
         public readonly List<Mission> Reserved = new List<Mission>(); // papers taken off the board while a party forms; transient (saved back onto Board)
         public readonly List<AwayParty> Away = new List<AwayParty>();
         public ActivityLog Log; // optional activity log; when set, Core rules (such as boss-relation departures) append entries
-        internal readonly int[] built = new int[6]; // per Building; internal: SaveFormat reads and restores it
+        internal readonly int[] built = { 0, 0, 0, 0, 0, 1 }; // per Building (every guild starts with 1 permanent ShopCounter); internal: SaveFormat reads and restores it
 
         public const int ShopCounterCost = 1500; // shortcut: placeholder price
 
@@ -131,6 +131,7 @@ namespace AdventurersGuild.Core
 
         public bool Build(Building b)
         {
+            if (b == Building.ShopCounter && built[(int)b] > 0) return false;
             int cost = CostOf(b);
             if (Copper < cost) return false;
             Copper -= cost;
@@ -142,6 +143,7 @@ namespace AdventurersGuild.Core
         // Refunds a building that no longer fits and removes its rule effect; a display case returns its stalls' units to Stock.
         public bool Refund(Building b, int index = -1)
         {
+            if (b == Building.ShopCounter) return false;
             if (built[(int)b] <= 0) return false;
             if (b == Building.DisplayCase)
             {
@@ -155,7 +157,7 @@ namespace AdventurersGuild.Core
             }
             built[(int)b]--;
             Copper += CostOf(b);
-            if (b == Building.ShopCounter || b == Building.DisplayCase)
+            if (b == Building.DisplayCase)
             {
                 int cap = SaleListCapacity;
                 while (SaleList.Count > cap)
@@ -166,8 +168,6 @@ namespace AdventurersGuild.Core
                     if (w != null) Storage.Add(w);
                 }
             }
-            if (b == Building.ShopCounter && BuiltCount(Building.ShopCounter) == 0)
-                DismissShopkeeper();
             return true;
         }
 
@@ -776,7 +776,7 @@ namespace AdventurersGuild.Core
             ? CounterSaleSlots * BuiltCount(Building.ShopCounter) + CaseSaleSlots * BuiltCount(Building.DisplayCase)
             : 0;
         public bool BossAtShop; // set each frame by Game; not saved
-        public bool GuildShopOpen => SaleListCapacity > 0 && (ShopkeeperHired || BossAtShop);
+        public bool GuildShopOpen => BossAtShop || ReceptionistHired;
         public const int HomeSpareWeapons = 2, ShopDepositWeapons = 6;
         public const int WeaponAskMin = 10, WeaponAskSpread = 20;
         public const double MerchantWeaponShare = 0.15; // 0.10 left NPCs too poor to buy a plot in the one-day simulation

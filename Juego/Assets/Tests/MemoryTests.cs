@@ -178,7 +178,7 @@ namespace AdventurersGuild.Core.Tests
             g.Adventurers.Add(ana);
 
             var data = SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g)));
-            Assert.AreEqual(56, SaveFormat.Version); // 56: per-job secondary skills
+            Assert.AreEqual(57, SaveFormat.Version); // 57: permanent ShopCounter, showcase goods and principal jobs
             Assert.AreEqual(SaveFormat.Version, data.Version);
             var loaded = SaveFormat.Restore(data);
 

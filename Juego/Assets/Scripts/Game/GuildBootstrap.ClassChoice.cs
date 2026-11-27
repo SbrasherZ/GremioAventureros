@@ -162,7 +162,7 @@ public partial class GuildBootstrap
     void DrawClassTutorial()
     {
         if (guild == null || !guild.ClassPending || BossTutorialActive || !player || showClassMenu || showPause || showInventoryMenu || showBossMenu
-            || showStorageMenu || openShop != null || MapOpen || ReturnSummaryOpen) return;
+            || showStorageMenu || showShowcaseMenu || openShop != null || MapOpen || ReturnSummaryOpen) return;
         EnsureClassStyles();
         float s = UiTheme.Scale;
         float w = Mathf.Min(ClassTutorialWidth * s, Screen.width - 40f), h = 86f * s, pad = 12f * s;

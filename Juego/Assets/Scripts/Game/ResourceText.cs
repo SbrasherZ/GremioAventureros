@@ -47,6 +47,16 @@ public static class ResourceText
         var lines = new List<string>();
         if (guild == null || string.IsNullOrEmpty(resourceId)) return lines;
 
+        var r = guild.Story?.FindResource(resourceId);
+        if (r != null && Guild.IsGoods(r))
+        {
+            if (resourceId == ShowcaseTuning.CookBookId)
+                lines.Add("Para desbloquear la profesión de Cocinero; doble clic para leerlo.");
+            else if (resourceId == ShowcaseTuning.CanteenId)
+                lines.Add("Para llevar agua.");
+            return lines;
+        }
+
         switch (guild.UseOf(resourceId))
         {
             case ResourceUse.Crown:
@@ -68,7 +78,6 @@ public static class ResourceText
             lines.Add($"Se usa para fabricar: {product} ({trade})");
         }
 
-        var r = guild.Story?.FindResource(resourceId);
         if (r != null && r.Crafted)
             lines.Add("Se fabrica en un taller");
 

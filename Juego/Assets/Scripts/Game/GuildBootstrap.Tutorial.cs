@@ -75,7 +75,7 @@ public partial class GuildBootstrap
 
     bool TutorialOverlaysClear =>
         !showMainMenu && !showCreator && !showKingdomMenu && !showPause
-        && !showClassMenu && !showBossMenu && !showStorageMenu && !showInventoryMenu
+        && !showClassMenu && !showBossMenu && !showStorageMenu && !showShowcaseMenu && !showInventoryMenu
         && openShop == null && !CaseMenuShown && !showContractsMenu && !counterMode
         && !showPartyNote && !showPlotNote && !MapOpen && !ReturnSummaryOpen && !chatOpen;
 

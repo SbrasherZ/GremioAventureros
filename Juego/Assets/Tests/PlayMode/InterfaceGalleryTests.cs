@@ -114,7 +114,7 @@ public class InterfaceGalleryTests : GuildSceneFixture
 
     void Shut()
     {
-        foreach (var f in new[] { "showReports", "showWall", "showTown", "showLog", "showOuting", "showBossMenu", "showStorageMenu", "chatOpen", "confirmingNewGame" })
+        foreach (var f in new[] { "showReports", "showWall", "showTown", "showLog", "showOuting", "showBossMenu", "showStorageMenu", "showShowcaseMenu", "chatOpen", "confirmingNewGame" })
             Set(f, false);
         Set("inspectedNpc", null);
         Set("openShop", null);

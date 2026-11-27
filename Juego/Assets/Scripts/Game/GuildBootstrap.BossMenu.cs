@@ -450,16 +450,6 @@ public partial class GuildBootstrap
             GUILayout.Space(Mathf.Round(3f * s));
         }
 
-        if (guild.BuiltCount(Building.ShopCounter) > 0)
-        {
-            GUILayout.Space(Mathf.Round(6f * s));
-            string shopkeeperLabel = guild.ShopkeeperHired
-                ? "Despedir tendero"
-                : $"Contratar tendero ({Guild.ShopkeeperWage} c por día)";
-            if (UiTheme.FitButton(shopkeeperLabel, UiTheme.Button, btnH))
-                ToggleShopkeeper();
-        }
-
         GUILayout.Space(Mathf.Round(10f * s));
         GUILayout.Label("Paneles del gremio", pauseHeadingStyle);
         GUILayout.Space(Mathf.Round(4f * s));

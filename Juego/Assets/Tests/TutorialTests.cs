@@ -141,7 +141,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void SaveRoundTripKeepsTutorialProgressAndPreV52LoadsAsDone()
         {
-            Assert.AreEqual(56, SaveFormat.Version); // 56: per-job secondary skills
+            Assert.AreEqual(57, SaveFormat.Version); // 57: permanent ShopCounter, showcase goods and principal jobs
 
             // Save mid-tutorial during BuildMode after opening build mode (with 0 copper, gold not granted yet).
             var g = new Guild();

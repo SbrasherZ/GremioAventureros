@@ -30,8 +30,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void PutOnSaleAndTakeOffSaleMoveWeaponsAndRespectCapacity()
         {
-            var g = new Guild { Copper = Guild.ShopCounterCost };
-            Assert.IsTrue(g.Build(Building.ShopCounter));
+            var g = new Guild();
             var outside = WeaponGenerator.Generate(WeaponFamily.Sword, 1);
 
             Assert.IsFalse(g.PutOnSale(null, 50));
@@ -82,8 +81,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void NpcBuysBetterWieldableWeaponAtFairPriceAndPaysTillMinusTax()
         {
-            var g = new Guild { Copper = Guild.ShopCounterCost + 100, BossAtShop = true };
-            Assert.IsTrue(g.Build(Building.ShopCounter));
+            var g = new Guild { Copper = 100, BossAtShop = true };
             g.Advance(0, new Random(1), (r, d, n) => "M");
 
             var staff = WeaponGenerator.Generate(WeaponFamily.Staff, 2, null, Rarity.Common);
@@ -120,8 +118,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void NpcNeverBuysAboveDearBandOfBelievedValue()
         {
-            var g = new Guild { Copper = Guild.ShopCounterCost, BossAtShop = true };
-            Assert.IsTrue(g.Build(Building.ShopCounter));
+            var g = new Guild { BossAtShop = true };
             var sword = WeaponGenerator.Generate(WeaponFamily.Sword, 4, null, Rarity.Common);
             sword.AppraisedValue = 100;
             g.Storage.Add(sword);
@@ -137,8 +134,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void UnappraisedRareAtMedianIsTooDearButAppraisedAtAppraisalSells()
         {
-            var g = new Guild { Copper = Guild.ShopCounterCost, BossAtShop = true };
-            Assert.IsTrue(g.Build(Building.ShopCounter));
+            var g = new Guild { BossAtShop = true };
             var rare = WeaponGenerator.Generate(WeaponFamily.Sword, 7, null, Rarity.Rare);
             int median = (int)Math.Round(WeaponValue.RarityMedian(Rarity.Rare));
             g.Storage.Add(rare);
@@ -195,8 +191,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void DroppedWeaponGoesThroughStashLeftover()
         {
-            var g = new Guild { Copper = Guild.ShopCounterCost, BossAtShop = true };
-            Assert.IsTrue(g.Build(Building.ShopCounter));
+            var g = new Guild { BossAtShop = true };
             var buyer = new Adventurer("Aldric") { Class = AdventurerClass.Warrior, Copper = 50000 };
             g.Adventurers.Add(buyer);
             var home = new Home { Owner = buyer, Plot = 0, Stage = HomeStage.Cottage };
@@ -224,8 +219,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void PicksBiggestDamageGainAndBreaksTiesByCheaperPrice()
         {
-            var g = new Guild { Copper = Guild.ShopCounterCost, BossAtShop = true };
-            Assert.IsTrue(g.Build(Building.ShopCounter));
+            var g = new Guild { BossAtShop = true };
             var buyer = new Adventurer("Aldric") { Class = AdventurerClass.Warrior, Copper = 50000 };
             g.Adventurers.Add(buyer);
 
@@ -249,9 +243,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void SaleListSurvivesSaveRoundTripAndOlderSaveLoadsEmpty()
         {
-            var g = new Guild { Copper = Guild.ShopCounterCost };
-            Assert.IsTrue(g.Build(Building.ShopCounter));
-            Assert.IsTrue(g.HireShopkeeper());
+            var g = new Guild();
             var appraised = WeaponGenerator.Generate(WeaponFamily.Sword, 15, 4, Rarity.Rare);
             appraised.AppraisedValue = 3200;
             var plain = WeaponGenerator.Generate(WeaponFamily.Bow, 16, 5, Rarity.Uncommon);
@@ -263,7 +255,6 @@ namespace AdventurersGuild.Core.Tests
             string json = SaveFormat.Write(SaveFormat.Capture(g));
             var restored = SaveFormat.Restore(SaveFormat.Read(json));
 
-            Assert.IsTrue(restored.ShopkeeperHired);
             Assert.AreEqual(1, restored.BuiltCount(Building.ShopCounter));
             Assert.AreEqual(2, restored.SaleList.Count);
             Assert.AreEqual(3500, restored.SaleList[0].Price);
@@ -278,45 +269,24 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(SaveFormat.Version, oldData.Version);
             var oldGuild = SaveFormat.Restore(oldData);
             Assert.AreEqual(0, oldGuild.SaleList.Count);
-            Assert.IsFalse(oldGuild.ShopkeeperHired);
-            Assert.AreEqual(0, oldGuild.BuiltCount(Building.ShopCounter));
-        }
-
-        [Test]
-        public void WithoutCounterPutOnSaleAndHireFailAndCasesGiveZeroCapacity()
-        {
-            var g = new Guild { Copper = 2 * Guild.Cost(Building.DisplayCase) };
-            var sword = WeaponGenerator.Generate(WeaponFamily.Sword, 1);
-            g.Storage.Add(sword);
-
-            Assert.AreEqual(0, g.SaleListCapacity);
-            Assert.IsFalse(g.PutOnSale(sword, 50));
-            Assert.IsFalse(g.HireShopkeeper());
-            Assert.AreEqual(1, g.Storage.Count);
-
-            Assert.IsTrue(g.Build(Building.DisplayCase));
-            Assert.IsTrue(g.Build(Building.DisplayCase));
-            Assert.AreEqual(0, g.SaleListCapacity, "display cases alone do not open the weapon sale list");
-            Assert.IsFalse(g.PutOnSale(sword, 50));
+            Assert.AreEqual(1, oldGuild.BuiltCount(Building.ShopCounter));
         }
 
         [Test]
         public void OneCounterAndTwoCasesGiveTwentyCapacity()
         {
-            var g = new Guild { Copper = Guild.ShopCounterCost + 2 * Guild.Cost(Building.DisplayCase) };
-            Assert.IsTrue(g.Build(Building.ShopCounter));
+            var g = new Guild { Copper = 2 * Guild.Cost(Building.DisplayCase) };
+            Assert.AreEqual(Guild.CounterSaleSlots, g.SaleListCapacity);
             Assert.IsTrue(g.Build(Building.DisplayCase));
             Assert.IsTrue(g.Build(Building.DisplayCase));
             Assert.AreEqual(20, g.SaleListCapacity);
         }
 
         [Test]
-        public void RefundingCounterOrCaseReturnsExcessLastFirstAndLastCounterDismissesShopkeeper()
+        public void RefundingCaseReturnsExcessLastFirstAndCounterCannotBeRefunded()
         {
-            var g = new Guild { Copper = 2 * Guild.ShopCounterCost + Guild.Cost(Building.DisplayCase) };
-            Assert.IsTrue(g.Build(Building.ShopCounter));
+            var g = new Guild { Copper = Guild.Cost(Building.DisplayCase) };
             Assert.IsTrue(g.Build(Building.DisplayCase));
-            Assert.IsTrue(g.HireShopkeeper());
             Assert.AreEqual(15, g.SaleListCapacity);
 
             var weapons = new Weapon[15];
@@ -331,27 +301,19 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(10, g.SaleListCapacity);
             Assert.AreEqual(10, g.SaleList.Count);
             Assert.AreEqual(5, g.Storage.Count);
-            Assert.IsTrue(g.ShopkeeperHired, "shopkeeper stays while a counter remains");
             for (int i = 0; i < 5; i++)
                 Assert.AreSame(weapons[14 - i], g.Storage[i], "last offers go back to Storage first");
 
-            Assert.IsTrue(g.Build(Building.ShopCounter));
-            Assert.AreEqual(20, g.SaleListCapacity);
-            Assert.IsTrue(g.Refund(Building.ShopCounter));
-            Assert.IsTrue(g.ShopkeeperHired, "refunding one of two counters keeps the shopkeeper");
-
-            Assert.IsTrue(g.Refund(Building.ShopCounter));
-            Assert.AreEqual(0, g.SaleListCapacity);
-            Assert.AreEqual(0, g.SaleList.Count);
-            Assert.AreEqual(15, g.Storage.Count);
-            Assert.IsFalse(g.ShopkeeperHired, "refunding the last counter dismisses the shopkeeper");
+            Assert.IsFalse(g.Refund(Building.ShopCounter), "permanent shop counter cannot be refunded");
+            Assert.AreEqual(1, g.BuiltCount(Building.ShopCounter));
+            Assert.AreEqual(10, g.SaleListCapacity);
+            Assert.AreEqual(10, g.SaleList.Count);
         }
 
         [Test]
         public void ClosedGuildShopSkipsGuildListButStillBuysFromNpcShop()
         {
-            var g = new Guild { Copper = Guild.ShopCounterCost };
-            Assert.IsTrue(g.Build(Building.ShopCounter));
+            var g = new Guild();
             Assert.IsFalse(g.GuildShopOpen);
 
             var guildSword = StrongSword(20, Rarity.Rare);
@@ -379,10 +341,9 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
-        public void BossAtShopOrHiredShopkeeperAllowsBuyingFromGuildShop()
+        public void BossAtShopOrReceptionistAllowsBuyingFromGuildShop()
         {
-            var g = new Guild { Copper = Guild.ShopCounterCost };
-            Assert.IsTrue(g.Build(Building.ShopCounter));
+            var g = new Guild { Copper = Guild.ReceptionistPrice(0) };
 
             var first = WeaponGenerator.Generate(WeaponFamily.Sword, 1, null, Rarity.Common);
             first.Damage = 20;
@@ -410,34 +371,12 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsFalse(g.GuildShopOpen);
             Assert.IsNull(TryBuy(g, buyer, 100));
 
-            Assert.IsTrue(g.HireShopkeeper());
+            Assert.IsTrue(g.HireReceptionist(0, new Random(1)));
             Assert.IsTrue(g.GuildShopOpen);
-            var keeperSale = TryBuy(g, buyer, 100);
-            Assert.IsTrue(keeperSale.HasValue);
-            Assert.AreSame(second, keeperSale.Value.weapon);
-            Assert.IsNull(keeperSale.Value.seller);
-        }
-
-        [Test]
-        public void ShopkeeperIsPaidAtDawnAndQuitsWhenTillIsShort()
-        {
-            var rng = new Random(1);
-            static string Name(Rank r, bool d, bool n) => "M";
-            var g = new Guild { Copper = Guild.ShopCounterCost + Guild.ShopkeeperWage + 10 };
-            Assert.IsTrue(g.Build(Building.ShopCounter));
-            Assert.IsTrue(g.HireShopkeeper());
-
-            var day1 = g.Advance(0, rng, Name);
-            Assert.AreEqual((0, false, true), (day1.ShopkeeperWage, day1.ShopkeeperQuit, g.ShopkeeperHired), "nothing paid on the first dawn");
-
-            var day2 = g.Advance(Guild.DaySeconds, rng, Name);
-            Assert.AreEqual((Guild.ShopkeeperWage, false, true, 10), (day2.ShopkeeperWage, day2.ShopkeeperQuit, g.ShopkeeperHired, g.Copper));
-
-            var day3 = g.Advance(Guild.DaySeconds, rng, Name);
-            Assert.AreEqual((0, true, false, 10), (day3.ShopkeeperWage, day3.ShopkeeperQuit, g.ShopkeeperHired, g.Copper), "quits without putting till into the red");
-
-            var day4 = g.Advance(Guild.DaySeconds, rng, Name);
-            Assert.AreEqual((0, false, false, 10), (day4.ShopkeeperWage, day4.ShopkeeperQuit, g.ShopkeeperHired, g.Copper));
+            var receptionistSale = TryBuy(g, buyer, 100);
+            Assert.IsTrue(receptionistSale.HasValue);
+            Assert.AreSame(second, receptionistSale.Value.weapon);
+            Assert.IsNull(receptionistSale.Value.seller);
         }
     }
 }

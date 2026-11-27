@@ -19,8 +19,6 @@ namespace AdventurersGuild.Core
         public bool NewSeason;
         public readonly List<Mission> Posted = new List<Mission>(); // the Crown's batch for the day, already on the board
         public int Expired, Reputation;  // contracts left unfinished past their last day, and the reputation they cost
-        public int ShopkeeperWage;       // paid to the shopkeeper for the day that ended (0: none)
-        public bool ShopkeeperQuit;      // the till could not pay him and he left
         public readonly List<Home> Built = new List<Home>(); // houses whose paid stage or upgrade finished
         public readonly List<GuildSiteState> SitesBuilt = new List<GuildSiteState>(); // guild esplanade sites whose build finished
         public int MerchantUnits, MerchantPaid; // what the travelling merchant bought from the adventurers' own packs
@@ -136,10 +134,7 @@ namespace AdventurersGuild.Core
             ResourceIncomeToday = TownIncomeToday = ShopIncomeToday = PaidForResourcesToday = WeaponsToMerchantToday = WeaponMerchantPaidToday = ResourcesToMerchantToday = ResourceMerchantPaidToday = WeaponsSoldToday = WeaponSalesToday = SaleTaxToday = FairSoldToday = FairPaidToday = FairRentToday = 0;
             fairRentersToday.Clear();
             if (Day > 1)
-            {
-                PayShopkeeper(dawn);
                 UpdateBossRelations(dawn, rng);
-            }
             ExpireReceptionists();
             FinishBuilding(dawn);
             if (IsMerchantHereToday) MerchantBuysPacks(dawn);
@@ -356,36 +351,6 @@ namespace AdventurersGuild.Core
 
         // ---- The receptionist ---------------------------------------------------------------------------------------------
         public ReceptionPolicy Policy;
-
-        // ---- The shopkeeper -----------------------------------------------------------------------------------------------
-        // shortcut: placeholder daily wage, paid at each dawn.
-        public const int ShopkeeperWage = 50;
-        public bool ShopkeeperHired;
-
-        public bool HireShopkeeper()
-        {
-            if (BuiltCount(Building.ShopCounter) <= 0) return false;
-            ShopkeeperHired = true;
-            return true;
-        }
-
-        public void DismissShopkeeper() => ShopkeeperHired = false;
-
-        // Paid at dawn for the day that ended. The till never goes into the red: if it cannot pay, he leaves.
-        void PayShopkeeper(Dawn dawn)
-        {
-            if (!ShopkeeperHired) return;
-            if (Copper >= ShopkeeperWage)
-            {
-                Copper -= ShopkeeperWage;
-                dawn.ShopkeeperWage = ShopkeeperWage;
-            }
-            else
-            {
-                ShopkeeperHired = false;
-                dawn.ShopkeeperQuit = true;
-            }
-        }
 
         // estimate: what she estimated for the dungeon (0 low, 1 average, 2 high), with the guild's precision (EstimateDifficulty).
         public Verdict Review(IReadOnlyList<Adventurer> party, Mission m, int estimate) => Decide(Policy, party, m, estimate);

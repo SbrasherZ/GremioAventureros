@@ -158,7 +158,7 @@ public partial class GuildBootstrap
         }
 
         if (guild != null && !building && !counterMode && !(BossRole && AtCounterFacing) && !(AtCounter && HasCounterRequest)
-            && openShop == null && !CaseMenuShown && !showContractsMenu
+            && openShop == null && !CaseMenuShown && !showContractsMenu && !showShowcaseMenu
             && keyboard.tabKey.wasPressedThisFrame)
         {
             OpenInventoryMenu();
@@ -1136,6 +1136,8 @@ public partial class GuildBootstrap
             if (item.Kind == GearKind.Resource)
             {
                 selectedBackpackIndex = index;
+                if (Guild.JobForBook(item.ResourceId).HasValue)
+                    TryReadJobBookFromBackpack(index);
             }
             else
             {
@@ -1151,8 +1153,15 @@ public partial class GuildBootstrap
             if (item != null)
             {
                 selectedBackpackIndex = index;
-                if (item.Kind != GearKind.Resource && RegisterInventoryClick(InventoryClickKind.Backpack, index))
+                if (item.Kind == GearKind.Resource)
+                {
+                    if (Guild.JobForBook(item.ResourceId).HasValue && RegisterInventoryClick(InventoryClickKind.Backpack, index))
+                        TryReadJobBookFromBackpack(index);
+                }
+                else if (RegisterInventoryClick(InventoryClickKind.Backpack, index))
+                {
                     TryEquipFromBackpack(index, false);
+                }
             }
             else
             {
@@ -1883,6 +1892,28 @@ public partial class GuildBootstrap
         else
         {
             ShowInventoryError("La mochila está llena");
+        }
+    }
+
+    void TryReadJobBookFromBackpack(int index)
+    {
+        var gear = guild.PlayerGear;
+        if (index < 0 || index >= BossGear.BackpackSize) return;
+        var item = gear.Backpack[index];
+        if (item == null || item.Kind != GearKind.Resource) return;
+        var maybeJob = Guild.JobForBook(item.ResourceId);
+        if (!maybeJob.HasValue) return;
+        if (guild.PlayerMainJobLevel(maybeJob.Value) > 0)
+        {
+            ShowInventoryError($"Ya sabés {DisplayText.Of(maybeJob.Value)}");
+            return;
+        }
+        if (guild.ReadJobBook(item.ResourceId, out var learned))
+        {
+            if (selectedBackpackIndex == index && gear.Backpack[index] == null)
+                selectedBackpackIndex = -1;
+            Log($"Aprendiste {DisplayText.Of(learned)} (nivel 1)", LogTab.Adventures);
+            Save();
         }
     }
 

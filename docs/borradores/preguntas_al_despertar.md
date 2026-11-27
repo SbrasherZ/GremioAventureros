@@ -11,3 +11,9 @@ Construido (commit 9614204): Resistencia, Vigor, maná nuevo, costos ×2,5, flec
 5. **Flechas.** Sin Resistencia no se puede disparar; enemigos y compañeros disparan gratis. Recomendación: dejarlo.
 6. **Piso de costo y enfriamiento.** La tabla vieja proponía −50 %; no se puso (dijiste sin topes). Hoy nada los baja desde la ficha. Recomendación: decidirlo cuando exista el primer anillo.
 7. **Vida que regenera** (0,5 %/s, 0,15 % en Alerta): seguían «a confirmar». ¿Quedan?
+
+## oficios (2026-11-27)
+1. **Especular con la vitrina.** Como la Corona vende recursos sin límite, el Jefe podría comprar barato y vender caro cuando un evento sube el precio. En la tanda 2 solo bloqueo el recurso que la Corona está encargando. ¿Alcanza? Recomendación: sí por ahora (la mochila limita cuánto se acumula); si se abusa, poner un cupo diario.
+2. **Mover el mostrador.** Ahora es fijo y gratis; en construcción, elegirlo y hacer clic lo mueve. ¿Está bien? Recomendación: sí.
+3. **Precios de la tanda 2.** Libro de Cocinero 2 p, cantimplora 40 c, recursos a 2,5 veces el precio del día (trigo 10 c), cantimploras hasta 3; 1 de cada 4 NPC quiere ser cocinero y compra el libro si tiene el doble del precio. ¿Sirven? Recomendación: dejarlos y ajustar jugando.
+4. **Lingotes en la vitrina.** «Recursos» vende todo menos lo fabricado, así que los lingotes y las pociones no están. ¿Querés los lingotes también? Recomendación: no por ahora; así el herrero tendrá a quién venderle.

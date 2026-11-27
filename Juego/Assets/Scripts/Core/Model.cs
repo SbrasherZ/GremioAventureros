@@ -37,6 +37,7 @@ namespace AdventurersGuild.Core
         public int Level;      // rises with experience, within the levels of the current rank
         public int Experience; // toward the next level
         internal readonly int[] jobExperience = new int[GatherTuning.JobCount]; // per GatherJob, by enum index; internal: SaveFormat reads and restores it
+        internal readonly int[] mainJobLevels = new int[ShowcaseTuning.MainJobCount]; // per MainJob, by enum index (0 = locked); internal: SaveFormat reads and restores it
         public int AscensionCooldown; // missions left to finish before trying the ascension again
         public int InjuredUntilDay;   // badly hurt: no missions before this guild day (Guild.IsInjured)
         public int Grudges;    // ignored at the counter: leaves the guild at Guild.GrudgesToLeave
@@ -122,6 +123,39 @@ namespace AdventurersGuild.Core
             int maxXp = GatheringRules.MaxExperience;
             jobExperience[index] = next >= maxXp ? maxXp : (int)next;
             return GatheringRules.LevelFromExperience(jobExperience[index]) - before;
+        }
+
+        public int MainJobLevel(MainJob job)
+        {
+            int index = (int)job;
+            return index >= 0 && index < mainJobLevels.Length ? mainJobLevels[index] : 0;
+        }
+
+        public bool HasMainJob
+        {
+            get
+            {
+                for (int i = 0; i < mainJobLevels.Length; i++)
+                    if (mainJobLevels[i] > 0) return true;
+                return false;
+            }
+        }
+
+        public MainJob? PrimaryMainJob
+        {
+            get
+            {
+                for (int i = 0; i < mainJobLevels.Length; i++)
+                    if (mainJobLevels[i] > 0) return (MainJob)i;
+                return null;
+            }
+        }
+
+        public void SetMainJobLevel(MainJob job, int level)
+        {
+            int index = (int)job;
+            if (index < 0 || index >= mainJobLevels.Length) return;
+            mainJobLevels[index] = Math.Clamp(level, 0, ShowcaseTuning.MaxMainJobLevel);
         }
 
         internal void Ascend()

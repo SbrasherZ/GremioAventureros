@@ -62,14 +62,14 @@ namespace AdventurersGuild.Core
                 var countsByRarity = new Dictionary<Rarity, int>();
                 foreach (var r in story.Resources)
                 {
-                    if (r == null || r.Trivial || r.Crafted || string.IsNullOrEmpty(r.Id)) continue;
+                    if (r == null || r.Trivial || r.Crafted || !string.IsNullOrEmpty(r.Goods) || string.IsNullOrEmpty(r.Id)) continue;
                     countsByRarity.TryGetValue(r.Rarity, out int count);
                     countsByRarity[r.Rarity] = count + 1;
                 }
 
                 foreach (var r in story.Resources)
                 {
-                    if (r == null || r.Trivial || r.Crafted || string.IsNullOrEmpty(r.Id)) continue;
+                    if (r == null || r.Trivial || r.Crafted || !string.IsNullOrEmpty(r.Goods) || string.IsNullOrEmpty(r.Id)) continue;
                     rows.Add(new ChestEntry
                     {
                         Kind = ChestEntryKind.Resource,

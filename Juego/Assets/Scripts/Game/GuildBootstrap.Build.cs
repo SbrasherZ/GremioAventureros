@@ -32,7 +32,7 @@ public partial class GuildBootstrap
         (FurnitureType.Hearth, null, 120, null),
         // Last, so the keys and the order of the four buildings above stay as they were.
         (FurnitureType.DisplayCase, Building.DisplayCase, 0, $"vende recursos a los aventureros en {Guild.CaseStallsByLevel[0]} puestos de hasta {Guild.CaseStockByLevel[0]} (E en la vitrina) y +{Guild.CaseSaleSlots} armas en la tienda"),
-        (FurnitureType.Counter, Building.ShopCounter, 0, $"abre la tienda del gremio: {Guild.CounterSaleSlots} armas a la venta, +{Guild.CaseSaleSlots} por vitrina"),
+        (FurnitureType.Counter, Building.ShopCounter, 0, "mueve el mostrador existente gratis (no se compra otro)"),
         (FurnitureType.ManaLamp, null, ManaLampCost, null),
     };
 
@@ -41,6 +41,31 @@ public partial class GuildBootstrap
         ? (guild != null ? guild.CostOf(b) : Guild.Cost(b))
         : (guild != null ? guild.DecorationCost(Catalog[entry].cost) : Catalog[entry].cost);
     static float WidthOf(int entry) => Catalog[entry].building == Building.ShopCounter ? Furniture.ShopCounterLength : 0;
+
+    static Vector3 ShopCounterDefaultSpot() => new Vector3(GuildHall.Counter.x + 4.5f, 0f, GuildHall.Counter.z);
+
+    void EnsureShopCounterPlaced(List<Rect> taken)
+    {
+        int entry = System.Array.FindIndex(Catalog, c => c.building == Building.ShopCounter);
+        if (entry < 0) return;
+        for (int i = 0; i < placed.Count; i++)
+            if (Catalog[placed[i].entry].building == Building.ShopCounter && placed[i].piece) return;
+
+        int seed = rng != null ? rng.Next() : hallSeed;
+        var desired = ShopCounterDefaultSpot();
+        var rot = Quaternion.identity; // front (-z) faces south into Reception
+        var candidate = Make(entry, desired, rot, seed);
+        var fp = Furniture.Footprint(candidate);
+        if (!GuildHall.Fits(fp, taken)
+            && GuildHall.TryNearestFreeSpot(candidate, desired, takesFloor: true, taken, out var spot, out var freeRot))
+        {
+            candidate.transform.SetPositionAndRotation(spot, freeRot);
+            fp = Furniture.Footprint(candidate);
+        }
+        placed.Add((entry, seed, candidate));
+        taken.Add(fp);
+        nextLampScan = 0f;
+    }
 
     readonly List<(int entry, int seed, GameObject piece)> placed = new List<(int, int, GameObject)>();
     readonly List<Rect> hallTaken = new List<Rect>(); // floor the hall's own furniture covers
@@ -239,8 +264,12 @@ public partial class GuildBootstrap
         if (!Furniture.TakesFloor(model)) return GuildHall.Inside(footprint); // rugs and chandeliers go under or over
         var p = player.transform.position;
         var taken = new List<Rect>(hallTaken) { Rect.MinMaxRect(p.x - 0.45f, p.z - 0.45f, p.x + 0.45f, p.z + 0.45f) };
+        bool movingShopCounter = Catalog[entry].building == Building.ShopCounter;
         foreach (var q in placed)
+        {
+            if (movingShopCounter && Catalog[q.entry].building == Building.ShopCounter) continue;
             if (Furniture.TakesFloor(Catalog[q.entry].model)) taken.Add(Furniture.Footprint(q.piece));
+        }
         return GuildHall.Fits(footprint, taken);
     }
 
@@ -294,6 +323,17 @@ public partial class GuildBootstrap
                 : $"No cabe ahí: {NameOf(selected)} pisaría otra pieza, la pared o un paso que debe quedar libre");
             return;
         }
+        if (entry.building == Building.ShopCounter)
+        {
+            int existing = placed.FindIndex(q => Catalog[q.entry].building == Building.ShopCounter && q.piece);
+            if (existing >= 0)
+                placed[existing].piece.transform.SetPositionAndRotation(ghost.transform.position, ghost.transform.rotation);
+            else
+                Place(selected, ghost.transform.position, ghost.transform.rotation, ghostSeed);
+            Log($"Movido: {NameOf(selected)}");
+            Save();
+            return;
+        }
         bool paid = entry.building is Building b ? guild.Build(b) : guild.Spend(CostOf(selected));
         if (!paid) { Log($"Falta dinero para {NameOf(selected)} ({Currency.Format(CostOf(selected))})"); return; }
 
@@ -325,7 +365,9 @@ public partial class GuildBootstrap
             string mark = isSelected ? ">" : "  ";
             GUI.contentColor = isSelected ? UiTheme.AccentColor : prevColor;
             GUILayout.Label(Catalog[i].building is Building b
-                ? $"{mark} {(i < 4 ? $"{i + 1}." : "  ")} {DisplayText.Of(b)} ({Currency.Format(CostOf(i))}, tienes {guild.BuiltCount(b)}): {Catalog[i].effect}"
+                ? (b == Building.ShopCounter
+                    ? $"{mark}     {DisplayText.Of(b)} (mover gratis): {Catalog[i].effect}"
+                    : $"{mark} {(i < 4 ? $"{i + 1}." : "  ")} {DisplayText.Of(b)} ({Currency.Format(CostOf(i))}, tienes {guild.BuiltCount(b)}): {Catalog[i].effect}")
                 : $"{mark}     {NameOf(i)} ({Currency.Format(CostOf(i))}): decoración", UiTheme.WindowText, GUILayout.Width(textW));
         }
         GUI.contentColor = prevColor;

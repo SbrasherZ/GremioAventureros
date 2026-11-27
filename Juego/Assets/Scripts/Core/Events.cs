@@ -53,7 +53,7 @@ namespace AdventurersGuild.Core
             foreach (var id in dropped.OrderBy(id => id, StringComparer.Ordinal))
             {
                 var r = Story.FindResource(id);
-                if (r != null && !r.Crafted && !r.Trivial) candidates.Add(r);
+                if (r != null && !r.Crafted && !r.Trivial && string.IsNullOrEmpty(r.Goods)) candidates.Add(r);
             }
             return candidates;
         }

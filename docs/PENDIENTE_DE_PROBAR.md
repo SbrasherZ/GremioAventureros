@@ -230,3 +230,9 @@ EditMode completo: 856 en verde, 1 omitida (incluye recolección, fundición, ar
 - **Archivos**: `Core/Gathering.cs`, `Model.cs`, `Guild.cs`, `Guild.Town.cs`, `Save.cs`; `Game/DisplayText.cs`, `GuildBootstrap*.cs`, `ArenaBootstrap*.cs`.
 - **Qué probar jugando**: cargar una partida vieja (el nivel de recolección pasa a Minero); minar en la cueva y ver el aviso «Minero nivel N»; después de unos días, ficha de un NPC (fila «Oficios»).
 - **Números nuevos**: 2 de experiencia por unidad traída por un NPC (`GatherTuning.XpPerHauledUnit`); curva sin cambios.
+
+## Oficios, tanda 2: Mostrador de Tienda y libro de Cocinero (2026-11-27, probada en pruebas)
+- **Estado**: compilada y probada. EditMode completo 937: 932 en verde, 1 omitida y 4 en rojo por la recepcionista mal contratada en las pruebas; corregidas, `ShowcaseTests` y `WeaponSaleTests` 24 de 24. PlayMode `SaveLoadTests`, `TownPlayTests` y `GuildSimulationTests`: 31 de 32; roja `GuildRunsADayAndANightAndTheLoopKeepsMoving` (trabados en la fila), ya en rojo desde el 26 (`ESTADO.md`). Mostrador, sus tres pestañas, su lugar y la página «Atributos» revisados en captura a 1280×720.
+- **Archivos**: nuevos `Core/Showcase.cs`, `Game/GuildBootstrap.ShowcaseMenu.cs`, `Tests/ShowcaseTests.cs`; cambios en `Core/` (guardado 57) y `GuildBootstrap*.cs`; `Narrativa.json` (trigo, libro, cantimplora).
+- **Qué probar jugando**: cargar una partida con mostrador comprado (devuelve su costo) y una sin él (aparece al lado de recepción); en construcción, moverlo; E en el mostrador como Jefe y como Aventurero; comprar y leer el libro (doble clic en la mochila); «Armas en venta».
+- **Números nuevos**: libro 1 p de costo y 2 p de venta; cantimplora 20 c y 40 c, hasta 3; recursos a 125 % del precio del día de costo y el doble de venta; trigo 4 c base; 25 % de los NPC quiere cocinar y compra con el doble del precio.

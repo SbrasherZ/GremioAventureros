@@ -377,7 +377,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void SaveRoundTripPreservesBoardReservedAndAwayErrandsAndZonesAndLoadsV53WithoutErrands()
         {
-            Assert.AreEqual(56, SaveFormat.Version); // 56: per-job secondary skills
+            Assert.AreEqual(57, SaveFormat.Version); // 57: permanent ShopCounter, showcase goods and principal jobs
 
             var lib = RealLibrary();
             var g = new Guild { Day = 2, DayTime = Guild.HourSeconds * 3, Errands = lib };

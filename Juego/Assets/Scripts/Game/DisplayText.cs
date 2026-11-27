@@ -15,6 +15,7 @@ public static class DisplayText
     static readonly string[] WeekdayNames = { "lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo" };
     static readonly string[] ClassNames = { "Guerrero", "Caballero", "Luchador", "Ladrón", "Tirador", "Hechicero", "Brujo", "Sanador" }; // same order as AdventurerClass
     static readonly string[] GatherJobNames = { "Minero", "Leñador", "Desollador", "Herborista", "Granjero", "Cazador", "Pescador" }; // same order as GatherJob
+    static readonly string[] MainJobNames = { "Herrero", "Curtidor", "Sastre", "Cocinero", "Carpintero", "Alquimista", "Constructor" }; // same order as MainJob
 
     // Same order as WeaponType, with the grammatical gender and number the suffixes agree with.
     static readonly (string name, bool feminine, bool plural)[] TypeNames =
@@ -52,6 +53,7 @@ public static class DisplayText
     public static string Of(Building b) => BuildingNames[(int)b];
     public static string Of(AdventurerClass c) => ClassNames[(int)c];
     public static string Of(GatherJob j) => GatherJobNames[(int)j];
+    public static string Of(MainJob j) => MainJobNames[(int)j];
     public static string ClassOf(Adventurer a) => a.ClassPending ? "Sin clase" : Of(a.Class);
 
     // The class menu at the vocation crystal, in AdventurerClass order.

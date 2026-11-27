@@ -200,8 +200,8 @@ namespace AdventurersGuild.Core
             int unitsTotal = (int)expected + (rng.NextDouble() < expected - (int)expected ? 1 : 0);
             var fromPlace = Story.FindResource(h.Place?.Drop);
             var fromEnemy = Story.FindResource(h.Enemy?.Drop);
-            if (fromPlace != null && fromPlace.Crafted) fromPlace = null;
-            if (fromEnemy != null && fromEnemy.Crafted) fromEnemy = null;
+            if (fromPlace != null && (fromPlace.Crafted || !string.IsNullOrEmpty(fromPlace.Goods))) fromPlace = null;
+            if (fromEnemy != null && (fromEnemy.Crafted || !string.IsNullOrEmpty(fromEnemy.Goods))) fromEnemy = null;
             int placeUnits = fromPlace == null ? 0 : fromEnemy == null ? unitsTotal : unitsTotal / 2;
             int enemyUnits = unitsTotal - placeUnits;
             if (fromPlace != null && fromPlace.Id == WoodId) placeUnits = ReduceWoodDrop(placeUnits);
@@ -249,7 +249,7 @@ namespace AdventurersGuild.Core
                 var r = Story.FindResource(id);
                 if (n > 0)
                 {
-                    if (r == null || r.Crafted || UseOf(id) == ResourceUse.NotBought) h.NotBought |= r != null;
+                    if (r == null || r.Crafted || !string.IsNullOrEmpty(r.Goods) || UseOf(id) == ResourceUse.NotBought) h.NotBought |= r != null;
                     else
                     {
                         int price = a == PlayerAdventurer ? Kingdoms.ApplySalePrice(Kingdom, BuyPrice(r)) : BuyPrice(r);
@@ -326,7 +326,7 @@ namespace AdventurersGuild.Core
                 {
                     if (excess <= 0) break;
                     var r = Story.FindResource(id);
-                    if (r != null && r.Crafted) continue;
+                    if (r != null && (r.Crafted || !string.IsNullOrEmpty(r.Goods))) continue;
                     int sell = Math.Min(excess, a.Pack[id]);
                     if (sell <= 0) continue;
                     int merchantPay = r != null ? (int)(sell * PriceToday(r) * MerchantPrice) : 0;
@@ -459,7 +459,7 @@ namespace AdventurersGuild.Core
                     int sell = Math.Max(0, owned - keep);
                     if (sell == 0) continue;
                     var r = Story.FindResource(id);
-                    if (r != null && r.Crafted) continue;
+                    if (r != null && (r.Crafted || !string.IsNullOrEmpty(r.Goods))) continue;
                     int pay = r != null ? (int)(sell * PriceToday(r) * MerchantPrice) : 0;
                     if (a == PlayerAdventurer) pay = Kingdoms.ApplySalePrice(Kingdom, pay);
                     a.Copper += pay;
@@ -966,7 +966,7 @@ namespace AdventurersGuild.Core
                 if (!h.IsShop || h.Owner == null || h.Owner == buyer) continue;
                 var items = new List<Resource>();
                 foreach (var pair in h.ShopForSale.OrderBy(p => p.Key, StringComparer.Ordinal))
-                    if (pair.Value > 0 && Story.FindResource(pair.Key) is Resource r && !r.Crafted)
+                    if (pair.Value > 0 && Story.FindResource(pair.Key) is Resource r && !r.Crafted && string.IsNullOrEmpty(r.Goods))
                         items.Add(r);
                 if (items.Count > 0) shops.Add((h, items));
             }

@@ -266,11 +266,14 @@ public partial class GuildBootstrap : MonoBehaviour
         ghostSeed = rng.Next();
         var taken = new List<Rect>(hallTaken);
         int refunded = 0, displayCaseIndex = 0;
+        bool hasShopCounter = false;
         foreach (var p in save?.Placements ?? new List<PlacementData>())
         {
             int entry = p.Piece == null ? System.Array.FindIndex(Catalog, c => c.building == p.Type)
                 : System.Array.FindIndex(Catalog, c => c.building == null && c.model.ToString() == p.Piece);
             if (entry < 0) { Debug.LogWarning($"Unknown piece in the save, left out: {p.Piece}"); continue; }
+            bool isShopCounter = Catalog[entry].building == Building.ShopCounter;
+            if (isShopCounter && hasShopCounter) continue;
             var model = Catalog[entry].model;
             bool takesFloor = Furniture.TakesFloor(model);
             var pos = new Vector3(p.X, p.Y, p.Z);
@@ -284,13 +287,14 @@ public partial class GuildBootstrap : MonoBehaviour
             {
                 if (Catalog[entry].building is Building b)
                 {
-                    if (GuildHall.TryNearestFreeSpot(candidate, pos, takesFloor, taken, out var movedPos, out var movedRot))
+                    if (GuildHall.TryNearestFreeSpot(candidate, pos, takesFloor, taken, out var movedPos, out var movedRot)
+                        || (isShopCounter && GuildHall.TryNearestFreeSpot(candidate, ShopCounterDefaultSpot(), takesFloor, taken, out movedPos, out movedRot)))
                     {
                         candidate.transform.SetPositionAndRotation(movedPos, movedRot);
                         fp = Furniture.Footprint(candidate);
                         fits = true;
                     }
-                    else
+                    else if (!isShopCounter)
                     {
                         Destroy(candidate);
                         guild.Refund(b, b == Building.DisplayCase ? displayCaseIndex : -1);
@@ -306,10 +310,13 @@ public partial class GuildBootstrap : MonoBehaviour
                     continue;
                 }
             }
+            if (isShopCounter) hasShopCounter = true;
             if (Catalog[entry].building == Building.DisplayCase) displayCaseIndex++;
             placed.Add((entry, p.Seed, candidate));
             if (takesFloor) taken.Add(fp);
         }
+        if (!hasShopCounter)
+            EnsureShopCounterPlaced(taken);
         if (refunded > 0)
             Log(refunded == 1 ? "Se devolvió 1 pieza que no cabía en el nuevo edificio y se reembolsó su costo"
                 : $"Se devolvieron {refunded} piezas que no cabían en el nuevo edificio y se reembolsó su costo");
@@ -517,12 +524,14 @@ public partial class GuildBootstrap : MonoBehaviour
         ArenaBootstrap.PendingBossGatheringExperience = 0;
         ArenaBootstrap.PendingBossScars.Clear();
         BuildHall(rng.Next());
+        EnsureShopCounterPlaced(new List<Rect>(hallTaken));
         SpawnPlayerBody(); // the new guild has no character yet: the old body goes
         if (building) Select(selected); // the preview takes the new style
         ClosePartyNote();
         CloseCounterModeImmediate();
         CloseBossMenu();
         CloseStorageMenu();
+        CloseShowcaseMenu();
         CloseInventoryMenu();
         CloseShopMenu();
         CloseContractsMenu();
@@ -640,6 +649,7 @@ public partial class GuildBootstrap : MonoBehaviour
             if (PlotNoteOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (ClassMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (BossMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
+            if (ShowcaseMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (StorageMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (FaceGestureMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (InventoryMenuOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
@@ -736,7 +746,7 @@ public partial class GuildBootstrap : MonoBehaviour
     void UpdateNpcSheet(Keyboard keyboard)
     {
         if (!keyboard.eKey.wasPressedThisFrame) return;
-        if (NearGate() || (AtCounter && HasCounterRequest) || AtBossChair || AtStorage || (BossRole && AtShopCounter) || AtMissionBoard || NearbyShop() != null || NearbyOpenHouseDoor(out _) != null) return;
+        if (NearGate() || (AtCounter && HasCounterRequest) || AtBossChair || AtStorage || AtShopCounter || AtMissionBoard || NearbyShop() != null || NearbyOpenHouseDoor(out _) != null) return;
         if (inspectedNpc != null) { inspectedNpc = null; return; }
         if (!building) inspectedNpc = LookedAtNpc();
     }
@@ -1867,6 +1877,8 @@ public partial class GuildBootstrap : MonoBehaviour
             string from = seller == null ? "el gremio" : seller.Name;
             Log($"{a.Name} compró {DisplayText.WeaponName(w)} a {from} por {Currency.Format(price)}", LogTab.Sales, a);
         }
+        if (guild.TryBuyJobBook(a, out int bookPrice))
+            Log($"{a.Name} compró el Libro de Cocinero Principiante en el mostrador por {Currency.Format(bookPrice)} y aprendió Cocinero (nivel 1)", LogTab.Sales, a);
     }
 
     // The narrated report (null if the data had nothing that fits: the plain line above is then all there is), the wall of
@@ -2231,6 +2243,7 @@ public partial class GuildBootstrap : MonoBehaviour
         DrawPlotNote();
         DrawBossMenu();
         DrawStorageMenu();
+        DrawShowcaseMenu();
         DrawInventoryMenu();
         DrawFaceGestures();
         DrawShopMenu();
@@ -2298,7 +2311,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void DrawNpcSheet()
     {
-        if (inspectedNpc == null || counterMode || showPause || showPartyNote || showPlotNote || showBossMenu || showStorageMenu || openShop != null || CaseMenuShown || showContractsMenu) return;
+        if (inspectedNpc == null || counterMode || showPause || showPartyNote || showPlotNote || showBossMenu || showStorageMenu || showShowcaseMenu || openShop != null || CaseMenuShown || showContractsMenu) return;
         float width = Mathf.Min(380f * UiTheme.Scale, Screen.width - 28f);
         GUILayout.BeginArea(new Rect(Screen.width - width - SheetMargin, 0f, width, Screen.height - 32f));
         GUILayout.BeginVertical();
@@ -2320,6 +2333,19 @@ public partial class GuildBootstrap : MonoBehaviour
                 trained.Add($"{DisplayText.Of(job)} nivel {level}");
         }
         return trained.Count > 0 ? string.Join(", ", trained) : "Todos nivel 1";
+    }
+
+    static string FormatAdventurerMainJobs(Adventurer a)
+    {
+        var learned = new List<string>();
+        for (int i = 0; i < ShowcaseTuning.MainJobCount; i++)
+        {
+            var job = (MainJob)i;
+            int level = a.MainJobLevel(job);
+            if (level > 0)
+                learned.Add($"{DisplayText.Of(job)} nivel {level}");
+        }
+        return string.Join(", ", learned);
     }
 
     // Reused by the right-side NPC card and the Boss menu; npc may be null for adventurers away or offline.
@@ -2349,6 +2375,8 @@ public partial class GuildBootstrap : MonoBehaviour
         Row("Clase", DisplayText.ClassOf(a));
         Row("Rango", $"{a.Rank} · nivel {a.Level}{(a.IsHero ? ", Héroe" : "")}");
         Row("Oficios", FormatAdventurerJobs(a));
+        if (a.HasMainJob)
+            Row("Profesión", FormatAdventurerMainJobs(a));
         string traits = TraitList(a);
         if (traits != "")
             Row("Rasgos", traits);
@@ -2567,10 +2595,16 @@ public partial class GuildBootstrap : MonoBehaviour
             rows.Add((null, "Tocar la campana"));
             return true;
         }
-        if (BossRole && (AtStorage || AtShopCounter))
+        if (BossRole && AtStorage)
         {
             title = "Almacén del gremio";
             rows.Add(("E", "Abrir almacén"));
+            return true;
+        }
+        if (AtShopCounter)
+        {
+            title = "Mostrador de Tienda";
+            rows.Add(("E", "Abrir mostrador"));
             return true;
         }
         if (AdventurerMode && AtStorage)
@@ -2628,7 +2662,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void DrawBottomHint()
     {
-        if (counterMode || showPartyNote || showPlotNote || showBossMenu || showStorageMenu || openShop != null || CaseMenuShown || showContractsMenu || showClassMenu || TutorialDialogueShown) return;
+        if (counterMode || showPartyNote || showPlotNote || showBossMenu || showStorageMenu || showShowcaseMenu || openShop != null || CaseMenuShown || showContractsMenu || showClassMenu || TutorialDialogueShown) return;
         float s = UiTheme.Scale;
         if (building)
         {

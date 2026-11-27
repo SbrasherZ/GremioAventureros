@@ -40,17 +40,22 @@ public partial class GuildBootstrap
             return true;
         }
 
-        bool canOpenBossStorage = BossRole && (AtStorage || AtShopCounter);
+        bool canOpenBossStorage = BossRole && AtStorage;
         bool canOpenAdventurerSmelt = AdventurerMode && AtStorage;
         if (!building && !NearGate() && !(AtCounter && HasCounterRequest) && !(BossRole && AtCounterFacing) && !AtBossChair
             && (canOpenBossStorage || canOpenAdventurerSmelt) && keyboard.eKey.wasPressedThisFrame)
         {
             if (AdventurerMode) storageTab = StorageTab.Smelting;
-            else if (AtShopCounter) storageTab = StorageTab.Weapons;
             OpenStorageMenu();
             return true;
         }
         return false;
+    }
+
+    void OpenStorageWeaponsTab()
+    {
+        storageTab = StorageTab.Weapons;
+        OpenStorageMenu();
     }
 
     void OpenStorageMenu()
@@ -149,11 +154,9 @@ public partial class GuildBootstrap
         GUILayout.Label(
             $"Almacén {guild.Storage.Count}/{Guild.WeaponStorageCapacity} · a la venta {guild.SaleList.Count}/{guild.SaleListCapacity} · caja {Currency.Format(guild.Copper)}",
             pauseHeadingStyle);
-        string shopLine = guild.SaleListCapacity == 0
-            ? "Sin tienda: construí un Mostrador de tienda (B) para vender armas"
-            : guild.GuildShopOpen
-                ? $"Tienda abierta ({(guild.ShopkeeperHired ? "tendero" : "Jefe en el mostrador")})"
-                : "Tienda cerrada (nadie atiende)";
+        string shopLine = guild.GuildShopOpen
+            ? $"Tienda abierta ({(guild.BossAtShop ? "Jefe en el mostrador" : "recepcionista")})"
+            : "Tienda cerrada (nadie atiende)";
         GUILayout.Label(shopLine, pauseBodyStyle);
 
         int unappraised = 0;

@@ -50,8 +50,6 @@ public partial class GuildBootstrap
             int dungeons = dawn.Posted.Count(m => m.IsDungeon), night = dawn.Posted.Count(m => m.Night);
             string line = $"Amanece el día {dawn.Day}: la Corona trae {dawn.Posted.Count} contratos ({dawn.Posted.Count - dungeons} encargos, {dungeons} mazmorras; {night} nocturnos)";
             if (dawn.Expired > 0) line += $" · vencieron {dawn.Expired} sin cumplir ({dawn.Reputation} de reputación)";
-            if (dawn.ShopkeeperWage > 0) line += $" · jornal del tendero: {Currency.Format(dawn.ShopkeeperWage)}";
-            if (dawn.ShopkeeperQuit) line += " · el tendero se fue: la caja no alcanzaba para su jornal";
             if (dawn.MerchantUnits > 0) line += $" · el mercader ambulante les compró a los aventureros {dawn.MerchantUnits} recursos por {Currency.Format(dawn.MerchantPaid)}";
             if (dawn.Crafted > 0) line += $" · las tiendas fabricaron {dawn.Crafted} productos";
             if (dawn.Recycled > 0) line += $" · la herrería fundió {dawn.Recycled} {(dawn.Recycled == 1 ? "arma" : "armas")}";
@@ -536,20 +534,6 @@ public partial class GuildBootstrap
             ? $"Despediste a {ReceptionistTierName(tier)} (ventanilla {index + 1})"
             : "Despediste a la recepcionista: las solicitudes esperan al Jefe");
         SyncReceptionistWindows();
-        Save();
-    }
-
-    void ToggleShopkeeper()
-    {
-        if (guild.ShopkeeperHired)
-        {
-            guild.DismissShopkeeper();
-            Log("Despediste al tendero: la tienda solo abre cuando estás en el mostrador", LogTab.Sales);
-        }
-        else if (guild.HireShopkeeper())
-        {
-            Log($"Contrataste un tendero (jornal de {Currency.Format(Guild.ShopkeeperWage)} al amanecer)", LogTab.Sales);
-        }
         Save();
     }
 

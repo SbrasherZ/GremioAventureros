@@ -34,8 +34,6 @@ namespace AdventurersGuild.Core
         public ReceptionPolicy Policy;
         // Version 36: hired receptionist shifts; missing before version 36.
         public List<ReceptionistData> Receptionists;
-        // Shopkeeper: missing in older saves means false (not hired).
-        public bool? ShopkeeperHired;
         // Version 7: named resources in stock, the market's seed, the plot price and the adventurers' homes.
         public List<StockData> Stock;
         public int MarketSeed;
@@ -82,6 +80,7 @@ namespace AdventurersGuild.Core
         public int PlayerExperience; // also version 40: experience toward the next level (0 when missing)
         public int PlayerGatheringExperience; // pre-version 56; migrated to PlayerJobExperience[Miner] on load
         public int[] PlayerJobExperience; // version 56: per GatherJob experience for the Boss (by enum index)
+        public int[] PlayerMainJobs;      // version 57: per MainJob levels for the Boss (by enum index; 0 = locked)
         public bool ClassPending;         // version 50: the player has not verified a class yet (false when missing)
         public AdventurerClass BossClass; // version 50: the class the Boss verified (Warrior when missing)
         public KingdomId Kingdom;         // version 51: chosen kingdom (KingdomId.None when missing)
@@ -250,6 +249,7 @@ namespace AdventurersGuild.Core
         public int BossRelation;          // missing before version 42: 0
         public int GatheringExperience;   // pre-version 56; migrated to JobExperience[Miner] on load
         public int[] JobExperience;       // version 56: per GatherJob experience (by enum index)
+        public int[] MainJobs;            // version 57: per MainJob levels (by enum index; 0 = locked)
         public bool ClassPending;         // missing before version 50: false
         public int InjuredUntilDay;       // missing before version 55: 0 (healthy)
     }
@@ -438,7 +438,9 @@ namespace AdventurersGuild.Core
         //     a normal guild with everyone healthy.
         // 56: per-job secondary skills (SaveData.PlayerJobExperience, AdventurerData.JobExperience); older saves move the old
         //     gathering experience into Miner and start the other jobs at 0.
-        public const int Version = 56;
+        // 57: permanent ShopCounter (old counters refunded on load and count set to 1), shopkeeper removed, and principal job
+        //     levels (SaveData.PlayerMainJobs, AdventurerData.MainJobs); older saves start all principal jobs at 0.
+        public const int Version = 57;
         static readonly CellRect OldReception = new CellRect(-6, -4, 6, 4);
         static readonly CellRect OldClassRoom = new CellRect(-14, -4, -6, 4);
         static readonly CellRect OldBossOffice = new CellRect(6, -4, 13, 2);
@@ -668,6 +670,21 @@ namespace AdventurersGuild.Core
                     a.GatheringExperience = 0;
                 }
             }
+            if (data.Version < 57)
+            {
+                int counterIdx = (int)Building.ShopCounter;
+                int oldCounters = data.Built != null && data.Built.Length > counterIdx ? Math.Max(0, data.Built[counterIdx]) : 0;
+                if (oldCounters > 0)
+                    data.Copper += oldCounters * Kingdoms.ApplyBuildingCost(data.Kingdom, Guild.Cost(Building.ShopCounter));
+                int builtLen = Math.Max(data.Built?.Length ?? 0, counterIdx + 1);
+                var rebuilt = new int[builtLen];
+                if (data.Built != null) Array.Copy(data.Built, rebuilt, data.Built.Length);
+                rebuilt[counterIdx] = 1;
+                data.Built = rebuilt;
+                data.PlayerMainJobs = null;
+                foreach (var a in data.Adventurers ?? new List<AdventurerData>())
+                    if (a != null) a.MainJobs = null;
+            }
             data.Version = Version;
             return data;
         }
@@ -732,7 +749,7 @@ namespace AdventurersGuild.Core
                 Adventurers = g.Adventurers.ConvertAll(a => new AdventurerData
                 {
                     Name = a.Name, Gender = a.Gender, Class = a.Class, Rank = a.Rank, Level = a.Level, Experience = a.Experience,
-                    JobExperience = (int[])a.jobExperience.Clone(), ClassPending = a.ClassPending, InjuredUntilDay = a.InjuredUntilDay,
+                    JobExperience = (int[])a.jobExperience.Clone(), MainJobs = (int[])a.mainJobLevels.Clone(), ClassPending = a.ClassPending, InjuredUntilDay = a.InjuredUntilDay,
                     AscensionCooldown = a.AscensionCooldown, Grudges = a.Grudges, BossRelation = a.BossRelation, Copper = a.Copper, Gear = a.Gear,
                     Weapon = Of(a.MainHand), OffHand = Of(a.OffHand), ViewerId = a.ViewerId,
                     Traits = a.Traits == null ? null : new List<string>(a.Traits), Tent = a.Tent, Pack = Of(a.Pack),
@@ -761,7 +778,6 @@ namespace AdventurersGuild.Core
                     Seed = r.Seed,
                     ShiftEnd = r.ShiftEnd,
                 }).ToList(),
-                ShopkeeperHired = g.ShopkeeperHired,
                 Stock = Of(g.Stock),
                 MarketSeed = g.Seed, PlotPrice = g.PlotPrice,
                 PlayerName = g.PlayerLook?.Name,
@@ -777,6 +793,7 @@ namespace AdventurersGuild.Core
                 PlayerLevel = g.PlayerStats.Level,
                 PlayerExperience = g.PlayerExperience,
                 PlayerJobExperience = (int[])g.playerJobExperience.Clone(),
+                PlayerMainJobs = (int[])g.playerMainJobs.Clone(),
                 ClassPending = g.ClassPending, BossClass = g.BossClass,
                 Kingdom = g.Kingdom, GuildName = g.Name, Hardcore = g.Hardcore,
                 TutorialStep = g.Tutorial.Step,
@@ -882,11 +899,20 @@ namespace AdventurersGuild.Core
                 target[i] = Math.Clamp(source[i], 0, maxXp);
         }
 
+        static void RestoreMainJobs(int[] source, int[] target)
+        {
+            if (source == null || target == null) return;
+            int count = Math.Min(source.Length, target.Length);
+            for (int i = 0; i < count; i++)
+                target[i] = Math.Clamp(source[i], 0, ShowcaseTuning.MaxMainJobLevel);
+        }
+
         public static Guild Restore(SaveData d, NarrativeData story = null)
         {
             var g = new Guild { Copper = d.Copper, Debt = d.Debt, ResourceValue = d.ResourceValue };
             if (story != null) g.Story = story;
             if (d.Built != null) Array.Copy(d.Built, g.built, Math.Min(d.Built.Length, g.built.Length));
+            g.built[(int)Building.ShopCounter] = 1;
             foreach (var a in d.Adventurers ?? new List<AdventurerData>())
             {
                 var adventurer = new Adventurer(a.Name ?? "?", a.Rank)
@@ -909,6 +935,7 @@ namespace AdventurersGuild.Core
                     InjuredUntilDay = Math.Max(0, a.InjuredUntilDay),
                 };
                 RestoreJobExperience(a.JobExperience, adventurer.jobExperience);
+                RestoreMainJobs(a.MainJobs, adventurer.mainJobLevels);
                 Units(a.Pack, adventurer.Pack);
                 foreach (var md in a.Memories ?? new List<MemoryData>())
                 {
@@ -969,7 +996,6 @@ namespace AdventurersGuild.Core
             // A clock the save cannot back (only a hand-edited one) is pulled into the day; an unknown policy is the cautious one.
             g.Day = Math.Max(0, d.Day);
             g.DayTime = double.IsNaN(d.DayTime) ? 0 : Math.Clamp(d.DayTime, 0, Guild.DaySeconds * 0.99);
-            g.ShopkeeperHired = (d.ShopkeeperHired ?? false) && g.BuiltCount(Building.ShopCounter) > 0;
             g.Policy = Enum.IsDefined(typeof(ReceptionPolicy), d.Policy) ? d.Policy : ReceptionPolicy.Cautious;
             foreach (var s in d.Storage ?? new List<WeaponData>()) g.Storage.Add(Of(s));
             foreach (var o in d.SaleList ?? new List<SaleOfferData>())
@@ -1135,6 +1161,7 @@ namespace AdventurersGuild.Core
             g.PlayerStats = stats;
             g.PlayerExperience = stats.Level >= BossXp.MaxLevel ? 0 : Math.Clamp(d.PlayerExperience, 0, BossXp.ToNextLevel(stats.Level) - 1);
             RestoreJobExperience(d.PlayerJobExperience, g.playerJobExperience);
+            RestoreMainJobs(d.PlayerMainJobs, g.playerMainJobs);
             g.ClassPending = d.ClassPending;
             g.BossClass = Enum.IsDefined(typeof(AdventurerClass), d.BossClass) ? d.BossClass : AdventurerClass.Warrior;
             g.Kingdom = Enum.IsDefined(typeof(KingdomId), d.Kingdom) ? d.Kingdom : KingdomId.None;

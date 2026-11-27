@@ -108,7 +108,7 @@ public partial class GuildBootstrap
     // Thin bottom experience bar visible while playing as the Boss; hides when a full-screen or modal menu is open.
     void DrawHudExperienceBar()
     {
-        if (guild == null || showPause || showInventoryMenu || showBossMenu || showStorageMenu
+        if (guild == null || showPause || showInventoryMenu || showBossMenu || showStorageMenu || showShowcaseMenu
             || openShop != null || CaseMenuShown || showContractsMenu
             || showPartyNote || showPlotNote || counterMode || ReturnSummaryOpen || MapOpen)
             return;
@@ -177,7 +177,7 @@ public partial class GuildBootstrap
 
         float jobGap = Mathf.Round(InventoryJobRowGap * s);
         float noteH = Mathf.Round(InventoryInfoRowHeight * s);
-        float availForJobs = rect.yMax - pad - noteH - barGap - y;
+        float availForJobs = rect.yMax - pad - (noteH * 2f + jobGap) - barGap - y;
         float jobRowH = Mathf.Min(Mathf.Round(InventoryJobRowHeight * s),
             Mathf.Floor((availForJobs - jobGap * (GatherTuning.JobCount - 1)) / GatherTuning.JobCount));
         jobRowH = Mathf.Max(Mathf.Round(InventoryJobMinRowHeight * s), jobRowH);
@@ -203,9 +203,28 @@ public partial class GuildBootstrap
         float mineSec = GatheringRules.MineSeconds(minerLevel);
         float oreBonusPct = GatheringRules.OreChanceBonus(minerLevel) * 100f;
         float extraOrePct = GatheringRules.ExtraOreChance(minerLevel) * 100f;
-        GUI.Label(new Rect(x, y, w, Mathf.Max(noteH, rect.yMax - y - pad)),
+        GUI.Label(new Rect(x, y, w, noteH),
             $"Minado {mineSec:0.#} s · +{oreBonusPct:0.#} % mena · +{extraOrePct:0.#} % unidad extra",
             inventoryDimNoteStyle);
+        y += noteH + jobGap;
+        GUI.Label(new Rect(x, y, w, Mathf.Max(noteH, rect.yMax - y - pad)),
+            FormatPlayerMainJobs(),
+            inventoryDimNoteStyle);
+    }
+
+    string FormatPlayerMainJobs()
+    {
+        var learned = new System.Collections.Generic.List<string>();
+        for (int i = 0; i < ShowcaseTuning.MainJobCount; i++)
+        {
+            var job = (MainJob)i;
+            int level = guild.PlayerMainJobLevel(job);
+            if (level > 0)
+                learned.Add($"{DisplayText.Of(job)} nivel {level}");
+        }
+        return learned.Count > 0
+            ? "Oficios principales: " + string.Join(", ", learned)
+            : "Oficios principales: ninguno (conseguí un libro de principiante en el Mostrador)";
     }
 
     // One line on what each stat gives (docs/borradores/estadisticas.md); the arena's panel C lists the full effects.

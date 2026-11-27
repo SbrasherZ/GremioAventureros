@@ -42,7 +42,7 @@ public class SaveLoadTests : GuildSceneFixture
         string before = Snapshot(guild);
         Game.Save();
         var placements = Placements(Saves.Json);
-        Assert.AreEqual(2, SaveFormat.Read(Saves.Json).Placements.Count);
+        Assert.AreEqual(3, SaveFormat.Read(Saves.Json).Placements.Count);
         Debug.Log($"[QA] saved {Saves.Json.Length} chars, {awayBefore.Count} adventurers away on missions");
 
         yield return BootScene();
@@ -131,6 +131,6 @@ public class SaveLoadTests : GuildSceneFixture
         Assert.AreEqual(515, Game.Guild.Copper, "out-of-bounds decoration cost (15) must be refunded");
         Assert.IsTrue(Game.LogLinesForTest.Any(l => l.Contains("1 pieza") && l.Contains("reembols")), "Spanish refund log line expected");
         Game.Save();
-        Assert.AreEqual(1, SaveFormat.Read(Saves.Json).Placements.Count, "only the moved table remains saved");
+        Assert.AreEqual(2, SaveFormat.Read(Saves.Json).Placements.Count, "permanent shop counter and moved table remain saved");
     }
 }

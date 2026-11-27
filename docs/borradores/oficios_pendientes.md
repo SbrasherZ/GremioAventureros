@@ -43,7 +43,7 @@ Cada secundario tiene su propio nivel (`Core/Gathering.cs`, guardado 56).
 
 ## Tandas aprobadas (2026-11-27)
 1. **Hecha**: un nivel por secundario y migración de partidas.
-2. Mostrador de Tienda con pestañas: libros, recursos, cantimploras.
+2. **Hecha**: Mostrador de Tienda con pestañas (libros, recursos, cantimploras) y profesión Cocinero desbloqueable.
 3. Vender lo del almacén y tasación obligatoria; sacar la vitrina construible.
 4. Pozo de la plaza, cantimploras y fogatas.
 5. Cocinero: pan, venta mano a mano, tienda de comida; recién ahí sacar el pan infinito.

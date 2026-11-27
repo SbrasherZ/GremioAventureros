@@ -575,8 +575,6 @@ namespace AdventurersGuild.Core.Tests
             Assert.Less(ondar.CrownOffer(wOndar), none.CrownOffer(wNone));
 
             // 3) Guild SaleList weapon sale to NPC.
-            Assert.IsTrue(none.Build(Building.ShopCounter));
-            Assert.IsTrue(ondar.Build(Building.ShopCounter));
             none.BossAtShop = ondar.BossAtShop = true;
             var sNone = WeaponGenerator.Generate(WeaponFamily.Sword, 12, 12, Rarity.Rare);
             var sOndar = WeaponGenerator.Generate(WeaponFamily.Sword, 12, 12, Rarity.Rare);
@@ -721,7 +719,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void KingdomAndGuildNameSurviveSaveRoundTripAndOldSavesMigrateToNoneAndDefaultName()
         {
-            Assert.AreEqual(56, SaveFormat.Version); // 56: per-job secondary skills
+            Assert.AreEqual(57, SaveFormat.Version); // 57: permanent ShopCounter, showcase goods and principal jobs
 
             foreach (var info in Kingdoms.Playable)
             {
