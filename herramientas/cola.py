@@ -18,9 +18,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent / "Juego" / "Logs" / "cola"
 RESOURCES = ("unity", "blender")
-DEFAULT_MINUTES = 60
+# short Unity turns: only apply, compile, test and commit; code is written outside Juego/
+DEFAULT_MINUTES = {"unity": 15, "blender": 45}
+MAX_MINUTES = {"unity": 20, "blender": 60}
 POLL_SECONDS = 15
 DEAD_WAITER_SECONDS = 180  # a waiter touches its ticket every poll
+
+
+def turn_minutes(resource, asked=None):
+    return min(DEFAULT_MINUTES[resource] if asked is None else asked, MAX_MINUTES[resource])
 
 
 def holder(folder):
@@ -105,6 +111,7 @@ def status(root=ROOT):
 
 
 def self_check():
+    assert turn_minutes("unity") == 15 and turn_minutes("unity", 90) == 20 and turn_minutes("blender", 5) == 5
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
         take("unity", "a", 1, root, 0.01)
@@ -130,7 +137,7 @@ def main(args):
         print(__doc__)
         return 2
     action, resource, who = args[:3]
-    minutes = float(args[3]) if len(args) == 4 else DEFAULT_MINUTES
+    minutes = turn_minutes(resource, float(args[3]) if len(args) == 4 else None)
     if action == "tomar":
         take(resource, who, minutes)
         print(f"turno de {resource} para {who} ({minutes:.0f} min)")
