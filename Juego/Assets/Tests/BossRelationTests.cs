@@ -268,7 +268,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void SaveRoundTripKeepsBossRelationAndVersion41LoadsZero()
         {
-            Assert.AreEqual(57, SaveFormat.Version); // 57: permanent ShopCounter, showcase goods and principal jobs
+            Assert.AreEqual(58, SaveFormat.Version); // 58: original chat name of renamed viewer adventurers
 
             var g = new Guild();
             g.Adventurers.Add(new Adventurer("Ana") { BossRelation = -65 });

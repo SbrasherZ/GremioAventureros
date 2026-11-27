@@ -63,8 +63,9 @@ public partial class GuildBootstrap
         if (!leader || string.IsNullOrEmpty(leader.PendingRequestMessage)) return;
         string text = leader.PendingRequestMessage;
         leader.PendingRequestMessage = null;
+        if (!GameSettings.ViewerBalloons) return;
         Color? tint = !string.IsNullOrEmpty(leader.Data?.ViewerId) ? ViewerBubbleColor(leader.Data.ViewerId) : (Color?)null;
-        ShowBubble(leader, text, RequestBubbleSeconds, tint, BalloonBubbleWidth);
+        ShowBubble(leader, text, RequestBubbleSeconds, tint, BalloonBubbleWidth, viewerBalloon: true);
     }
 
     bool CounterModeActive => counterMode && counterTransition != CounterTransition.Exiting;

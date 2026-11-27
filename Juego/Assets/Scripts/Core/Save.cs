@@ -236,6 +236,7 @@ namespace AdventurersGuild.Core
         public WeaponData Weapon;  // main hand; the name single-weapon saves used, so their weapon lands there
         public WeaponData OffHand; // null (and missing before version 4): empty
         public string ViewerId; // null (and missing in older saves): one of the guild's own NPCs
+        public string ChatName; // missing before version 58: null (not renamed)
         public List<string> Traits; // trait ids; missing before version 6: given from the user id or name (Guild.EnsureTraits)
         public int? Tent;           // their pitch in the camp; missing before version 7: given one on loading
         public List<StockData> Pack; // resources they carry; missing before version 8: none
@@ -440,7 +441,8 @@ namespace AdventurersGuild.Core
         //     gathering experience into Miner and start the other jobs at 0.
         // 57: permanent ShopCounter (old counters refunded on load and count set to 1), shopkeeper removed, and principal job
         //     levels (SaveData.PlayerMainJobs, AdventurerData.MainJobs); older saves start all principal jobs at 0.
-        public const int Version = 57;
+        // 58: original chat name for renamed viewer adventurers (AdventurerData.ChatName); older saves load null.
+        public const int Version = 58;
         static readonly CellRect OldReception = new CellRect(-6, -4, 6, 4);
         static readonly CellRect OldClassRoom = new CellRect(-14, -4, -6, 4);
         static readonly CellRect OldBossOffice = new CellRect(6, -4, 13, 2);
@@ -685,6 +687,9 @@ namespace AdventurersGuild.Core
                 foreach (var a in data.Adventurers ?? new List<AdventurerData>())
                     if (a != null) a.MainJobs = null;
             }
+            if (data.Version < 58)
+                foreach (var a in data.Adventurers ?? new List<AdventurerData>())
+                    if (a != null) a.ChatName = null;
             data.Version = Version;
             return data;
         }
@@ -751,7 +756,7 @@ namespace AdventurersGuild.Core
                     Name = a.Name, Gender = a.Gender, Class = a.Class, Rank = a.Rank, Level = a.Level, Experience = a.Experience,
                     JobExperience = (int[])a.jobExperience.Clone(), MainJobs = (int[])a.mainJobLevels.Clone(), ClassPending = a.ClassPending, InjuredUntilDay = a.InjuredUntilDay,
                     AscensionCooldown = a.AscensionCooldown, Grudges = a.Grudges, BossRelation = a.BossRelation, Copper = a.Copper, Gear = a.Gear,
-                    Weapon = Of(a.MainHand), OffHand = Of(a.OffHand), ViewerId = a.ViewerId,
+                    Weapon = Of(a.MainHand), OffHand = Of(a.OffHand), ViewerId = a.ViewerId, ChatName = a.ChatName,
                     Traits = a.Traits == null ? null : new List<string>(a.Traits), Tent = a.Tent, Pack = Of(a.Pack),
                     Hunger = a.Hunger, Thirst = a.Thirst, Bread = a.Bread, Water = a.Water, Social = a.Social,
                     Potions = a.Potions, Antidotes = a.Antidotes, BigPack = a.BigPack,
@@ -923,6 +928,7 @@ namespace AdventurersGuild.Core
                     AscensionCooldown = Math.Max(0, a.AscensionCooldown), Grudges = Math.Max(0, a.Grudges),
                     BossRelation = Math.Clamp(a.BossRelation, -Guild.MaxBossRelation, Guild.MaxBossRelation), Copper = a.Copper, Gear = a.Gear,
                     MainHand = Of(a.Weapon), OffHand = Of(a.OffHand), ViewerId = a.ViewerId,
+                    ChatName = string.IsNullOrEmpty(a.ChatName) ? null : a.ChatName,
                     Traits = a.Traits?.FindAll(id => !string.IsNullOrEmpty(id)), Tent = a.Tent >= 0 ? a.Tent : null,
                     Hunger = double.IsNaN(a.Hunger) ? NeedsTuning.Full : Math.Clamp(a.Hunger, 0, NeedsTuning.Full),
                     Thirst = double.IsNaN(a.Thirst) ? NeedsTuning.Full : Math.Clamp(a.Thirst, 0, NeedsTuning.Full),

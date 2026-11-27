@@ -146,5 +146,33 @@ namespace AdventurersGuild.Core.Tests
             foreach (string raw in invalid)
                 Assert.IsNull(TwitchIrc.NormalizeChannel(raw), raw ?? "<null>");
         }
+
+        [Test]
+        public void TryParsePrivmsgDetectsModeratorsAndBroadcasterFromTags()
+        {
+            string modTag = "@badges=subscriber/12;display-name=ModAna;mod=1;user-id=101 :modana!modana@modana.tmi.twitch.tv PRIVMSG #canal :!globos off";
+            Assert.IsTrue(TwitchIrc.TryParsePrivmsg(modTag, out string id, out string name, out string text, out bool isMod));
+            Assert.AreEqual(("101", "ModAna", "!globos off", true), (id, name, text, isMod));
+
+            string broadcasterBadge = "@badges=broadcaster/1,subscriber/0;display-name=Streamer;mod=0;user-id=202 :streamer!streamer@streamer.tmi.twitch.tv PRIVMSG #canal :!quitar @troll";
+            Assert.IsTrue(TwitchIrc.TryParsePrivmsg(broadcasterBadge, out id, out name, out text, out isMod));
+            Assert.AreEqual(("202", "Streamer", "!quitar @troll", true), (id, name, text, isMod));
+
+            string modBadge = "@badges=vip/1,moderator/1;display-name=Juez;mod=0;user-id=303 :juez!juez@juez.tmi.twitch.tv PRIVMSG #canal :!renombrar @troll Pepe";
+            Assert.IsTrue(TwitchIrc.TryParsePrivmsg(modBadge, out id, out name, out text, out isMod));
+            Assert.AreEqual(("303", "Juez", "!renombrar @troll Pepe", true), (id, name, text, isMod));
+
+            string regularViewer = "@badges=subscriber/6,vip/1;display-name=Juan;mod=0;user-id=404 :juan!juan@juan.tmi.twitch.tv PRIVMSG #canal :!globos off";
+            Assert.IsTrue(TwitchIrc.TryParsePrivmsg(regularViewer, out _, out _, out _, out isMod));
+            Assert.IsFalse(isMod);
+
+            string fakeBadgePrefix = "@badges=notbroadcaster/1,supermoderator/1;mod=0;user-id=405 :fake!fake@fake.tmi.twitch.tv PRIVMSG #canal :!globos off";
+            Assert.IsTrue(TwitchIrc.TryParsePrivmsg(fakeBadgePrefix, out _, out _, out _, out isMod));
+            Assert.IsFalse(isMod);
+
+            string untagged = ":ana!ana@ana.tmi.twitch.tv PRIVMSG #canal :hola";
+            Assert.IsTrue(TwitchIrc.TryParsePrivmsg(untagged, out _, out _, out _, out isMod));
+            Assert.IsFalse(isMod);
+        }
     }
 }

@@ -7,17 +7,23 @@ public interface IChatSource
 {
     bool TryRead(out (string userId, string userName, string text) message);
     void Reply(string text);
+    bool IsModerator(string userId);
 }
 
 // Chat typed by the developer in the F2 panel or fed by the tests. The user id is the lower-cased name.
 public class SimulatedChat : IChatSource
 {
     public const string DefaultUser = "prueba";
+    const string PanelBossUser = "jefe";
+    const string PanelModUser = "mod";
     const int MaxLines = 100;
     readonly Queue<(string, string, string)> incoming = new Queue<(string, string, string)>();
+    public readonly HashSet<string> Moderators = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
     public readonly List<string> Lines = new List<string>(); // what viewers said and what the guild answered, for the panel
     // shortcut: unbounded, for the tests; the simulated chat only lives in development sessions.
     public readonly List<string> Replies = new List<string>();
+
+    public bool IsModerator(string userId) => !string.IsNullOrEmpty(userId) && Moderators.Contains(userId);
 
     public void Send(string userName, string text)
     {
@@ -26,12 +32,17 @@ public class SimulatedChat : IChatSource
     }
 
     // "pepe: !invocar guerrero" speaks as pepe; a line without a user before the colon speaks as DefaultUser.
+    // Lines typed from "jefe" or "mod" in the F2 panel count as channel moderators.
     public void SendLine(string line)
     {
         int colon = line.IndexOf(':');
         string user = colon > 0 ? line.Substring(0, colon).Trim() : "";
         bool named = user.Length > 0 && !user.StartsWith("!");
-        Send(named ? user : DefaultUser, (named ? line.Substring(colon + 1) : line).Trim());
+        string sender = named ? user : DefaultUser;
+        if (named && (sender.Equals(PanelBossUser, System.StringComparison.OrdinalIgnoreCase)
+            || sender.Equals(PanelModUser, System.StringComparison.OrdinalIgnoreCase)))
+            Moderators.Add(sender.ToLowerInvariant());
+        Send(sender, (named ? line.Substring(colon + 1) : line).Trim());
     }
 
     public bool TryRead(out (string userId, string userName, string text) message) => incoming.TryDequeue(out message);

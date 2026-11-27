@@ -178,7 +178,7 @@ namespace AdventurersGuild.Core.Tests
             g.Adventurers.Add(ana);
 
             var data = SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g)));
-            Assert.AreEqual(57, SaveFormat.Version); // 57: permanent ShopCounter, showcase goods and principal jobs
+            Assert.AreEqual(58, SaveFormat.Version); // 58: original chat name of renamed viewer adventurers
             Assert.AreEqual(SaveFormat.Version, data.Version);
             var loaded = SaveFormat.Restore(data);
 

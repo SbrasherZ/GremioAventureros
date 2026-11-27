@@ -226,7 +226,7 @@ public partial class GuildBootstrap
         }
 
         if (!keyboard.escapeKey.wasPressedThisFrame) return false;
-        if (inspectedNpc != null) { inspectedNpc = null; return true; }
+        if (inspectedNpc != null) { inspectedNpc = null; ClearModerationUiState(); return true; }
         if (building) { SetBuildMode(false); return true; }
         if (showReports) { showReports = false; return true; }
         if (showWall) { showWall = false; return true; }
@@ -742,6 +742,10 @@ public partial class GuildBootstrap
 
         GUILayout.Space(tightGap);
         GUILayout.Label(TwitchStatusLine(), UiTheme.WindowSmall);
+
+        GUILayout.Space(rowGap);
+        DrawOptionsToggleRow("Globos de los espectadores (!globo)", GameSettings.ViewerBalloons, "Activados", "Desactivados", accentHex, optH,
+            SetViewerBalloons);
 
         GUILayout.EndScrollView();
 

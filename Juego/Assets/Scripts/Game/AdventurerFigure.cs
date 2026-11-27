@@ -340,10 +340,10 @@ public partial class AdventurerFigure : MonoBehaviour
         return f;
     }
 
-    // Follows the adventurer: rank badge, name tag and the weapons in hand, rebuilt only when they change (loot, defeat, party).
+    // Follows the adventurer: rank badge, name tag and the weapons in hand, rebuilt only when they change (loot, defeat, party, rename).
     public void Sync(Adventurer a)
     {
-        bool rebuildTag = badgeRank != a.Rank || tagInParty != inParty;
+        bool rebuildTag = badgeRank != a.Rank || tagInParty != inParty || tagName != a.Name;
         if (badgeRank != a.Rank)
         {
             badgeRank = a.Rank;
@@ -351,6 +351,7 @@ public partial class AdventurerFigure : MonoBehaviour
         }
         if (rebuildTag)
         {
+            tagName = a.Name;
             tagInParty = inParty;
             if (nameTag) Destroy(nameTag.gameObject);
             nameTag = NameTag.Create(tagRoot, tagName, a.Rank.ToString(), tagViewer ? NameTag.ViewerColor : NameTag.GuildColor, inParty ? "en tu grupo" : null);

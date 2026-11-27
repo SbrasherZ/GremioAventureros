@@ -462,7 +462,7 @@ namespace AdventurersGuild.Core.Tests
 
             string json = SaveFormat.Write(SaveFormat.Capture(g));
             var read = SaveFormat.Read(json);
-            Assert.AreEqual(57, SaveFormat.Version); // 57: permanent ShopCounter, showcase goods and principal jobs
+            Assert.AreEqual(58, SaveFormat.Version); // 58: original chat name of renamed viewer adventurers
             Assert.AreEqual(SaveFormat.Version, read.Version);
             var restored = SaveFormat.Restore(read);
 

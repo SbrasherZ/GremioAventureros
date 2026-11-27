@@ -91,5 +91,44 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsNull(BalloonText.Clean("visita ejemplo.com"));
             Assert.IsNull(BalloonText.Clean("únete a discord.gg/abc"));
         }
+
+        [Test]
+        public void ModeratorCommandsParseArgumentsAndHelpers()
+        {
+            Assert.AreEqual((ChatCommand.Remove, "@Ana"), Parse("!quitar @Ana"));
+            Assert.AreEqual((ChatCommand.Remove, "Sir Ana"), Parse("  !QUITAR   Sir   Ana "));
+            Assert.AreEqual((ChatCommand.Remove, (string)null), Parse("!quitar"));
+
+            Assert.AreEqual((ChatCommand.Rename, "@Ana Nuevo Nombre"), Parse("!renombrar @Ana Nuevo Nombre"));
+            Assert.AreEqual((ChatCommand.Rename, "bruno Caballero"), Parse("!RENOMBRAR bruno Caballero"));
+            Assert.AreEqual((ChatCommand.Rename, (string)null), Parse("!renombrar"));
+
+            Assert.AreEqual((ChatCommand.Balloons, "off"), Parse("!globos off"));
+            Assert.AreEqual((ChatCommand.Balloons, "on"), Parse("!GLOBOS on"));
+            Assert.AreEqual((ChatCommand.Balloons, "apagar"), Parse("!globos apagar"));
+            Assert.AreEqual((ChatCommand.Balloons, "encender"), Parse("!globos encender"));
+
+            Assert.IsTrue(ChatCommands.IsModeratorCommand(ChatCommand.Remove));
+            Assert.IsTrue(ChatCommands.IsModeratorCommand(ChatCommand.Rename));
+            Assert.IsTrue(ChatCommands.IsModeratorCommand(ChatCommand.Balloons));
+            Assert.IsFalse(ChatCommands.IsModeratorCommand(ChatCommand.Summon));
+            Assert.IsFalse(ChatCommands.IsModeratorCommand(ChatCommand.Balloon));
+
+            Assert.AreEqual(true, ChatCommands.ParseBalloonsToggle("on"));
+            Assert.AreEqual(true, ChatCommands.ParseBalloonsToggle("ENCENDER"));
+            Assert.AreEqual(false, ChatCommands.ParseBalloonsToggle("off"));
+            Assert.AreEqual(false, ChatCommands.ParseBalloonsToggle("Apagar"));
+            Assert.IsNull(ChatCommands.ParseBalloonsToggle("talvez"));
+            Assert.IsNull(ChatCommands.ParseBalloonsToggle(null));
+
+            Assert.IsTrue(ChatCommands.TrySplitRename("@Ana Sir Ana", out string target, out string newName));
+            Assert.AreEqual(("@Ana", "Sir Ana"), (target, newName));
+            Assert.IsFalse(ChatCommands.TrySplitRename("@Ana", out _, out _));
+            Assert.IsFalse(ChatCommands.TrySplitRename("   ", out _, out _));
+
+            Assert.AreEqual("jose", ChatCommands.NormalizeTargetName("@José"));
+            Assert.AreEqual("ana", ChatCommands.NormalizeTargetName("  @ANA  "));
+            Assert.AreEqual("ana", ChatCommands.NormalizeTargetName("ana"));
+        }
     }
 }

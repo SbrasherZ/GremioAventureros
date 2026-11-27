@@ -547,10 +547,14 @@ public partial class GuildBootstrap
             else if (partyStage == PartyFormStage.Recruiting)
             {
                 chasingRecruit = null;
+                if (wasLeader && party[0]) party[0].ApproachForRecruit(null);
             }
-            else if (wasLeader && partyStage is PartyFormStage.WalkingToCounter or PartyFormStage.AtCounter)
+            else if (partyStage is PartyFormStage.WalkingToCounter or PartyFormStage.AtCounter)
             {
-                SyncCounterQueuePositions();
+                if (partyMission != null && party.Count < partyMission.MinParty)
+                    DisbandFormingParty("faltan miembros para la misión");
+                else if (wasLeader)
+                    SyncCounterQueuePositions();
             }
         }
     }

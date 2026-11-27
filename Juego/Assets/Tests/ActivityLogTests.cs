@@ -81,5 +81,49 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(0, log.Count(LogTab.Town));
             Assert.AreEqual(0, log.Count(LogTab.Sales));
         }
+
+        [Test]
+        public void ReplaceNameUpdatesActorAndWholeWordsOnly()
+        {
+            var log = new ActivityLog();
+            log.Add(LogTab.Adventures, 1, 8.0, "Ana", "Ana salió a la mazmorra");
+            log.Add(LogTab.Social, 1, 9.0, "Anabel", "Anabel charla con Ana y Mariana");
+            log.Add(LogTab.Deaths, 1, 10.0, "Ana", "Ana: «hola», dice Ana_2");
+
+            log.ReplaceName("Ana", "Lucía");
+
+            var adv = log.Entries(LogTab.Adventures);
+            Assert.AreEqual("Lucía", adv[0].Actor);
+            Assert.AreEqual("Lucía salió a la mazmorra", adv[0].Text);
+
+            var social = log.Entries(LogTab.Social);
+            Assert.AreEqual("Anabel", social[0].Actor, "actor whose name only starts with oldName must not change");
+            Assert.AreEqual("Anabel charla con Lucía y Mariana", social[0].Text, "substrings inside other words must stay untouched");
+
+            var deaths = log.Entries(LogTab.Deaths);
+            Assert.AreEqual("Lucía", deaths[0].Actor);
+            Assert.AreEqual("Lucía: «hola», dice Ana_2", deaths[0].Text, "underscore-connected identifiers must not be partially replaced");
+
+            Assert.AreEqual("Lucía", ActivityLog.ReplaceWholeWord("Ana", "Ana", "Lucía"));
+            Assert.AreEqual("Banana", ActivityLog.ReplaceWholeWord("Banana", "Ana", "Lucía"));
+            Assert.IsTrue(ActivityLog.ContainsWholeWord("Hola, Lucía!", "Lucía"));
+            Assert.IsFalse(ActivityLog.ContainsWholeWord("Anabel llegó", "Ana"));
+        }
+    
+        [Test]
+        public void ScrubbingANameCleansMemoriesAndDeeds()
+        {
+            var g = new Guild();
+            var ana = new Adventurer("Ana");
+            g.Adventurers.Add(ana);
+            ana.Memories.Add(MemoryKind.FriendDied, "Malo", null, 1, Feeling.Affection, 5).ToldTo.Add("Malo");
+            g.Deeds.Add(new Deed { Text = "Malo venció al jefe; Malote miraba" });
+            g.ScrubName("Malo", "Bueno");
+            Assert.AreEqual(("Bueno", "Bueno"), (ana.Memories.Entries[0].Other, ana.Memories.Entries[0].ToldTo[0]));
+            Assert.AreEqual("Bueno venció al jefe; Malote miraba", g.Deeds[0].Text);
+            g.ScrubName("Bueno", null, "un aventurero");
+            Assert.IsEmpty(ana.Memories.Entries);
+            Assert.AreEqual("un aventurero venció al jefe; Malote miraba", g.Deeds[0].Text);
+        }
     }
 }

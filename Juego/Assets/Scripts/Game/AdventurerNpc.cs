@@ -261,12 +261,13 @@ public class AdventurerNpc : MonoBehaviour
         return new Vector3(GuildHall.EntranceCenter.x + 3.5f, 1f, -19.2f + GuildHall.EntranceCenter.z + 10f);
     }
 
-    void LeaveGathering()
+    public void LeaveGathering()
     {
         if (gatherGroup != null)
         {
             gatherGroup.Members.Remove(this);
             if (gatherGroup.LastSpeaker == this) gatherGroup.LastSpeaker = null;
+            if (gatherGroup.LastListener == this) gatherGroup.LastListener = null;
             if (gatherGroup.Members.Count == 0) gatherGroups.Remove(gatherGroup);
             gatherGroup = null;
         }

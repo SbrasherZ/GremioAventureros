@@ -40,6 +40,7 @@ public partial class GuildBootstrap
     const string GuildFull = "el gremio está lleno de aventureros del chat: el Jefe necesita construir más mesas";
     readonly Dictionary<string, float> lastCommand = new Dictionary<string, float>();
     readonly Dictionary<string, float> lastBalloon = new Dictionary<string, float>();
+    readonly HashSet<string> bannedViewerIds = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
     readonly List<(string userId, string name, AdventurerClass type, string note)> pendingSummons = new List<(string, string, AdventurerClass, string)>();
     readonly List<string> twitchVisibleReplies = new List<string>(MaxVisibleReplies);
     static Texture2D twitchFeedBgTex;
@@ -116,6 +117,16 @@ public partial class GuildBootstrap
     {
         var command = ChatCommands.Parse(text, out string argument);
         if (command == ChatCommand.None || string.IsNullOrEmpty(userId) || Guild.IsPlayerViewerId(userId)) return; // ordinary chat, unknown commands and the player's reserved id: silence
+
+        if (ChatCommands.IsModeratorCommand(command))
+        {
+            if (!ChatSource.IsModerator(userId)) return; // non-moderators ignored silently
+            string modName = ChatCommands.SanitizeName(userName);
+            if (modName == "") modName = "Moderador";
+            HandleModeratorCommand(modName, command, argument);
+            return; // skips per-user cooldown and needs no adventurer of their own
+        }
+
         if (lastCommand.TryGetValue(userId, out float last) && Time.time - last < CommandCooldown) return;
         lastCommand[userId] = Time.time;
 
@@ -137,21 +148,185 @@ public partial class GuildBootstrap
         }
     }
 
+    void HandleModeratorCommand(string modName, ChatCommand command, string argument)
+    {
+        if (command == ChatCommand.Balloons)
+        {
+            bool? toggle = ChatCommands.ParseBalloonsToggle(argument);
+            if (toggle is bool enabled)
+            {
+                SetViewerBalloons(enabled);
+                Reply(modName, enabled ? "globos encendidos" : "globos apagados");
+            }
+            else
+            {
+                Reply(modName, "usa !globos on o !globos off");
+            }
+            return;
+        }
+
+        if (command == ChatCommand.Remove)
+        {
+            var target = FindChatViewerByTarget(argument);
+            if (target == null)
+            {
+                Reply(modName, "no encuentro a ese aventurero");
+                return;
+            }
+            RemoveViewerFromGuild(target);
+            Reply(modName, "aventurero quitado del gremio");
+            return;
+        }
+
+        if (command == ChatCommand.Rename)
+        {
+            if (!ChatCommands.TrySplitRename(argument, out string targetRaw, out string newNameRaw))
+            {
+                Reply(modName, "usa !renombrar @nombre nuevo nombre");
+                return;
+            }
+            var target = FindChatViewerByTarget(targetRaw);
+            if (target == null)
+            {
+                Reply(modName, "no encuentro a ese aventurero");
+                return;
+            }
+            if (TryRenameViewer(target, newNameRaw, out string error))
+                Reply(modName, $"ahora se llama {target.Name}");
+            else
+                Reply(modName, error);
+        }
+    }
+
+    Adventurer FindChatViewerByTarget(string rawTarget)
+    {
+        string key = ChatCommands.NormalizeTargetName(rawTarget);
+        if (string.IsNullOrEmpty(key) || guild == null) return null;
+        for (int i = 0; i < guild.Adventurers.Count; i++)
+        {
+            var a = guild.Adventurers[i];
+            if (!Guild.IsChatViewer(a)) continue;
+            if (ChatCommands.NormalizeTargetName(a.Name) == key) return a;
+            if (!string.IsNullOrEmpty(a.ChatName) && ChatCommands.NormalizeTargetName(a.ChatName) == key) return a;
+        }
+        return null;
+    }
+
+    void SetViewerBalloons(bool enabled)
+    {
+        GameSettings.ViewerBalloons = enabled;
+        if (!enabled) ClearViewerBalloons();
+    }
+
+    void ClearViewerBalloons()
+    {
+        bubbles.RemoveAll(b => b.viewerBalloon);
+    }
+
+    void RemoveViewerFromGuild(Adventurer a)
+    {
+        if (a == null || !Guild.IsChatViewer(a)) return;
+        string userId = a.ViewerId;
+        string removedName = a.Name;
+        string removedChatName = a.ChatName;
+        if (!string.IsNullOrEmpty(userId))
+        {
+            bannedViewerIds.Add(userId);
+            pendingSummons.RemoveAll(p => string.Equals(p.userId, userId, System.StringComparison.OrdinalIgnoreCase));
+        }
+        if (selectedBossAdventurer == a) selectedBossAdventurer = null;
+        if (renamingAdventurer == a) CloseRenameInput();
+        if (confirmRemoveAdventurer == a) confirmRemoveAdventurer = null;
+        if (string.Equals(logActorFilter, removedName, System.StringComparison.Ordinal)) logActorFilter = null;
+
+        var npc = System.Array.Find(FindObjectsByType<AdventurerNpc>(), n => n && n.Data == a);
+        RemoveAdventurerNpc(a, npc, depositWeapons: false, walkOut: false, alreadyRemovedFromGuild: false);
+
+        logToasts.RemoveAll(t =>
+            ActivityLog.ContainsWholeWord(t.text, removedName)
+            || (!string.IsNullOrEmpty(removedChatName) && ActivityLog.ContainsWholeWord(t.text, removedChatName)));
+        RemoveNoticesForViewer(a);
+        ScrubName(removedName, null);
+        if (!string.IsNullOrEmpty(removedChatName)) ScrubName(removedChatName, null);
+        Log("El Jefe quitó a un aventurero del chat");
+        SummonUpToCapacity();
+        RefreshTown();
+        Save();
+    }
+
+    bool TryRenameViewer(Adventurer a, string rawName, out string error)
+    {
+        error = null;
+        if (a == null || !Guild.IsChatViewer(a)) { error = "no se puede renombrar a ese aventurero"; return false; }
+        string clean = ChatCommands.SanitizeName(rawName);
+        if (string.IsNullOrEmpty(clean) || BalloonText.Clean(clean) == null)
+        {
+            error = "nombre no válido";
+            return false;
+        }
+        if (guild.Adventurers.Exists(other => string.Equals(other.Name, clean, System.StringComparison.OrdinalIgnoreCase)))
+        {
+            error = "ese nombre ya está en uso";
+            return false;
+        }
+
+        string oldName = a.Name;
+        if (a.ChatName == null) a.ChatName = oldName;
+        a.Name = clean;
+
+        var npc = System.Array.Find(FindObjectsByType<AdventurerNpc>(), n => n && n.Data == a);
+        if (npc) npc.gameObject.name = clean;
+
+        ScrubName(oldName, clean);
+        // The tent and the house signs carry the name: drop them so the town builds them again.
+        if (tents.TryGetValue(a, out var tent)) { Destroy(tent.tent); tents.Remove(a); }
+        foreach (var h in guild.Homes)
+            if (h.Owner == a) houseOwners.Remove(h);
+        RefreshTown();
+        UpdateNoticesOnRename(oldName, clean);
+        Log($"El Jefe renombró a un aventurero a {clean}");
+        Save();
+        return true;
+    }
+
+    const string RemovedNameText = "un aventurero";
+
+    // Takes a name off everything on screen and everything the guild remembers; newName null: the adventurer is gone.
+    void ScrubName(string oldName, string newName)
+    {
+        string shown = newName ?? RemovedNameText;
+        guild.ScrubName(oldName, newName, RemovedNameText);
+        activityLog.ReplaceName(oldName, shown);
+        if (string.Equals(logActorFilter, oldName, System.StringComparison.Ordinal)) logActorFilter = newName;
+        for (int i = 0; i < log.Count; i++)
+            log[i] = ActivityLog.ReplaceWholeWord(log[i], oldName, shown);
+        for (int i = 0; i < logToasts.Count; i++)
+            logToasts[i] = (ActivityLog.ReplaceWholeWord(logToasts[i].text, oldName, shown), logToasts[i].until);
+        for (int i = 0; i < reports.Count; i++)
+            reports[i] = ActivityLog.ReplaceWholeWord(reports[i], oldName, shown);
+    }
+
     void Request(string name, string argument, AdventurerNpc npc)
     {
+        bool balloonsOn = GameSettings.ViewerBalloons;
         bool hadArgument = !string.IsNullOrWhiteSpace(argument);
-        string clean = hadArgument ? BalloonText.Clean(argument) : null;
+        string clean = balloonsOn && hadArgument ? BalloonText.Clean(argument) : null;
         npc.Command(Order.Party);
         npc.PendingRequestMessage = clean;
-        string reply = hadArgument && clean == null
+        string reply = balloonsOn && hadArgument && clean == null
             ? "va al tablón a hacer su pedido (tu mensaje no se pudo mostrar)"
             : "va al tablón a hacer su pedido";
         Reply(name, reply);
-        if (clean != null) Log($"{name} pide una mazmorra: «{clean}»", actor: npc.Data);
+        if (clean != null) Log($"{npc.Data.Name} pide una mazmorra: «{clean}»", actor: npc.Data);
     }
 
     void Balloon(string userId, string name, string argument, AdventurerNpc npc)
     {
+        if (!GameSettings.ViewerBalloons)
+        {
+            Reply(name, "los globos están apagados");
+            return;
+        }
         if (lastBalloon.TryGetValue(userId, out float last) && Time.time - last < BalloonText.CooldownSeconds)
         {
             int wait = Mathf.Max(1, Mathf.CeilToInt(BalloonText.CooldownSeconds - (Time.time - last)));
@@ -165,12 +340,13 @@ public partial class GuildBootstrap
             return;
         }
         lastBalloon[userId] = Time.time;
-        ShowBubble(npc, clean, BalloonSeconds, ViewerBubbleColor(userId), BalloonBubbleWidth);
-        Log($"{name} dice: «{clean}»", actor: npc.Data);
+        ShowBubble(npc, clean, BalloonSeconds, ViewerBubbleColor(userId), BalloonBubbleWidth, viewerBalloon: true);
+        Log($"{npc.Data.Name} dice: «{clean}»", actor: npc.Data);
     }
 
     void Summon(string userId, string name, string argument, AdventurerNpc existing)
     {
+        if (bannedViewerIds.Contains(userId)) { Reply(name, "el Jefe te quitó del gremio"); return; }
         if (existing != null) { Reply(name, Status(existing)); return; }
         if (pendingSummons.Exists(p => p.userId == userId)) { Reply(name, "ya estás en la cola de invocación"); return; }
         if (FullOfViewers) { Reply(name, GuildFull); return; }
@@ -229,17 +405,11 @@ public partial class GuildBootstrap
     // The retiring NPC leaves its weapons in the guild storage (the Boss can sell them) and takes its own copper home.
     void Retire(AdventurerNpc npc, string newcomer)
     {
+        if (!npc) return;
         var a = npc.Data;
-        OnNpcRemovedFromParty(npc);
-        RemoveNpcFromCounterRequests(npc);
-        guild.Adventurers.Remove(a);
-        guild.Forget(a);
-        guild.ReleaseHome(a); // the plot goes back to the guild; the town drops the tent and the house on its next check
         var left = new List<Weapon>();
         foreach (var w in new[] { a.MainHand, a.OffHand }) if (w != null) left.Add(w);
-        guild.Storage.AddRange(left);
-        npc.gameObject.SetActive(false); // out of FindObjectsByType from now on
-        Destroy(npc.gameObject);
+        RemoveAdventurerNpc(a, npc, depositWeapons: true, walkOut: false, alreadyRemovedFromGuild: false);
         Log($"{a.Name} vuelve a su mundo para dejar sitio a {newcomer}"
             + (left.Count > 0 ? $"; deja {string.Join(" y ", left.ConvertAll(DisplayText.WeaponName))} en el almacén" : "")
             + (a.Copper > 0 ? $"; se lleva sus {Currency.Format(a.Copper)}" : ""), actor: a);
@@ -270,6 +440,7 @@ public partial class GuildBootstrap
     // One message per return: the result, whatever changed for them, and the narrated report when there is one.
     void ReportToViewer(Adventurer a, Mission m, MissionResult result, int levelBefore, Rank rankBefore, Weapon found, string story)
     {
+        if (!Guild.IsChatViewer(a)) return;
         string text = $"«{m.Name}»: {DisplayText.Of(result)}";
         if (a.Rank > rankBefore) text += $"; asciende a rango {a.Rank}";
         else if (a.Level > levelBefore) text += $"; sube a nivel {a.Level}" + (a.IsHero ? ": ¡ahora es Héroe!" : "");
@@ -281,7 +452,7 @@ public partial class GuildBootstrap
 
     void TellViewer(Adventurer a, string text)
     {
-        if (Guild.IsChatViewer(a)) Reply(a.Name, text);
+        if (Guild.IsChatViewer(a)) Reply(a.ChatName ?? a.Name, text);
     }
 
     void Reply(string name, string text) => ChatSource.Reply($"@{name} {text}");
@@ -365,6 +536,37 @@ public partial class GuildBootstrap
     {
         currentNotice = null;
         noticeQueue.Clear();
+    }
+
+    void RemoveNoticesForViewer(Adventurer a)
+    {
+        if (a == null) return;
+        noticeQueue.RemoveAll(n => n.Subject == a);
+        if (currentNotice is ViewerNotice active && active.Subject == a)
+        {
+            currentNotice = null;
+            if (noticeQueue.Count > 0)
+            {
+                currentNotice = noticeQueue[0];
+                noticeQueue.RemoveAt(0);
+                currentNoticeUntil = Time.unscaledTime + NoticeSeconds;
+            }
+        }
+    }
+
+    void UpdateNoticesOnRename(string oldName, string newName)
+    {
+        if (currentNotice is ViewerNotice active)
+        {
+            active.Text = ActivityLog.ReplaceWholeWord(active.Text, oldName, newName);
+            currentNotice = active;
+        }
+        for (int i = 0; i < noticeQueue.Count; i++)
+        {
+            var n = noticeQueue[i];
+            n.Text = ActivityLog.ReplaceWholeWord(n.Text, oldName, newName);
+            noticeQueue[i] = n;
+        }
     }
 
     void EnsureViewerNoticeStyle()

@@ -31,11 +31,19 @@ namespace AdventurersGuild.Core
         /// Parses a Twitch IRC PRIVMSG line (with optional IRCv3 tags) into viewer id, display name and text.
         /// Returns false for every other IRC line, malformed input, or lines exceeding <see cref="MaxLineLength"/>.
         /// </summary>
-        public static bool TryParsePrivmsg(string line, out string userId, out string userName, out string text)
+        public static bool TryParsePrivmsg(string line, out string userId, out string userName, out string text) =>
+            TryParsePrivmsg(line, out userId, out userName, out text, out _);
+
+        /// <summary>
+        /// Parses a Twitch IRC PRIVMSG line (with optional IRCv3 tags) into viewer id, display name, text, and
+        /// whether the sender is a channel moderator or the broadcaster (from mod=1 or badges tags).
+        /// </summary>
+        public static bool TryParsePrivmsg(string line, out string userId, out string userName, out string text, out bool isModerator)
         {
             userId = null;
             userName = null;
             text = null;
+            isModerator = false;
 
             if (string.IsNullOrEmpty(line)) return false;
             string raw = line.TrimEnd('\r', '\n');
@@ -44,13 +52,14 @@ namespace AdventurersGuild.Core
             int pos = 0;
             string tagUserId = null;
             string tagDisplayName = null;
+            bool tagIsModerator = false;
 
             // Optional IRCv3 tags block: @key=value;key2=value2
             if (raw[pos] == '@')
             {
                 int space = raw.IndexOf(' ', pos + 1);
                 if (space <= pos + 1) return false;
-                ParseTags(raw, pos + 1, space, out tagUserId, out tagDisplayName);
+                ParseTags(raw, pos + 1, space, out tagUserId, out tagDisplayName, out tagIsModerator);
                 pos = SkipSpaces(raw, space + 1);
                 if (pos >= raw.Length) return false;
             }
@@ -88,6 +97,7 @@ namespace AdventurersGuild.Core
             userId = resolvedId;
             userName = resolvedName;
             text = body;
+            isModerator = tagIsModerator;
             return true;
         }
 
@@ -181,10 +191,11 @@ namespace AdventurersGuild.Core
             return s;
         }
 
-        static void ParseTags(string raw, int start, int end, out string userId, out string displayName)
+        static void ParseTags(string raw, int start, int end, out string userId, out string displayName, out bool isModerator)
         {
             userId = null;
             displayName = null;
+            isModerator = false;
 
             int pos = start;
             while (pos < end)
@@ -201,10 +212,33 @@ namespace AdventurersGuild.Core
                         userId = valLen > 0 ? UnescapeTagValue(raw, valStart, valLen) : null;
                     else if (EqualsSlice(raw, pos, keyLen, "display-name"))
                         displayName = valLen > 0 ? UnescapeTagValue(raw, valStart, valLen) : null;
+                    else if (EqualsSlice(raw, pos, keyLen, "mod"))
+                        isModerator |= valLen == 1 && raw[valStart] == '1';
+                    else if (EqualsSlice(raw, pos, keyLen, "badges") && valLen > 0)
+                        isModerator |= HasModeratorBadge(raw, valStart, valLen);
                 }
                 pos = entryEnd + 1;
             }
         }
+
+        static bool HasModeratorBadge(string raw, int start, int length)
+        {
+            int end = start + length;
+            int pos = start;
+            while (pos < end)
+            {
+                int comma = raw.IndexOf(',', pos, end - pos);
+                int itemEnd = comma < 0 ? end : comma;
+                int itemLen = itemEnd - pos;
+                if (StartsWithSlice(raw, pos, itemLen, "broadcaster/") || StartsWithSlice(raw, pos, itemLen, "moderator/"))
+                    return true;
+                pos = itemEnd + 1;
+            }
+            return false;
+        }
+
+        static bool StartsWithSlice(string raw, int start, int length, string prefix) =>
+            length >= prefix.Length && string.CompareOrdinal(raw, start, prefix, 0, prefix.Length) == 0;
 
         static string UnescapeTagValue(string raw, int start, int length)
         {

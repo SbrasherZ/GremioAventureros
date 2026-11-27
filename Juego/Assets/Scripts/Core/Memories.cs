@@ -240,4 +240,30 @@ namespace AdventurersGuild.Core
             }
         }
     }
+
+    public partial class Guild
+    {
+        // A moderator renamed someone (newName) or removed them (newName null: the memories about them go, and the wall of
+        // deeds calls them deedName). Nothing the guild remembers may keep a name that was taken down.
+        public void ScrubName(string oldName, string newName, string deedName = null)
+        {
+            if (string.IsNullOrEmpty(oldName)) return;
+            foreach (var a in Adventurers)
+            {
+                if (a.Memories == null) continue;
+                if (newName == null) a.Memories.Entries.RemoveAll(m => m.Other == oldName || m.HeardFrom == oldName);
+                foreach (var m in a.Memories.Entries)
+                {
+                    if (m.Other == oldName) m.Other = newName;
+                    if (m.HeardFrom == oldName) m.HeardFrom = newName;
+                    if (newName == null) m.ToldTo?.RemoveAll(n => n == oldName);
+                    else
+                        for (int i = 0; i < (m.ToldTo?.Count ?? 0); i++)
+                            if (m.ToldTo[i] == oldName) m.ToldTo[i] = newName;
+                }
+            }
+            foreach (var deed in Deeds)
+                if (deed?.Text != null) deed.Text = ActivityLog.ReplaceWholeWord(deed.Text, oldName, newName ?? deedName);
+        }
+    }
 }

@@ -44,6 +44,8 @@ public sealed class TwitchChat : IChatSource, IDisposable
     readonly bool useTls;
     readonly ConcurrentQueue<(string userId, string userName, string text)> incoming =
         new ConcurrentQueue<(string userId, string userName, string text)>();
+    readonly ConcurrentDictionary<string, bool> moderators =
+        new ConcurrentDictionary<string, bool>(StringComparer.Ordinal);
     readonly object clientLock = new object();
     readonly ManualResetEventSlim stopSignal = new ManualResetEventSlim(false);
     readonly Thread worker;
@@ -78,6 +80,9 @@ public sealed class TwitchChat : IChatSource, IDisposable
 
     public bool TryRead(out (string userId, string userName, string text) message) =>
         incoming.TryDequeue(out message);
+
+    public bool IsModerator(string userId) =>
+        !string.IsNullOrEmpty(userId) && moderators.TryGetValue(userId, out bool isMod) && isMod;
 
     public void Reply(string text)
     {
@@ -166,8 +171,11 @@ public sealed class TwitchChat : IChatSource, IDisposable
                         if (TwitchIrc.IsReconnect(line))
                             break;
 
-                        if (TwitchIrc.TryParsePrivmsg(line, out string userId, out string userName, out string text))
+                        if (TwitchIrc.TryParsePrivmsg(line, out string userId, out string userName, out string text, out bool isMod))
+                        {
+                            moderators[userId] = isMod;
                             EnqueueMessage(userId, userName, text);
+                        }
                     }
                 }
 

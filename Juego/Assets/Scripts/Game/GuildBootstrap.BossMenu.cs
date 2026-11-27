@@ -80,6 +80,7 @@ public partial class GuildBootstrap
     {
         if (!showBossMenu) return;
         showBossMenu = false;
+        ClearModerationUiState();
         Cursor.lockState = chatOpen ? CursorLockMode.None : CursorLockMode.Locked;
     }
 
@@ -235,7 +236,10 @@ public partial class GuildBootstrap
                 string line = $"{a.Name} · {DisplayText.ClassOf(a)} · {a.Rank}·nv {a.Level} · {marker}";
                 GUI.contentColor = a == selectedBossAdventurer ? UiTheme.AccentColor : Color.white;
                 if (GUILayout.Button(line, bossListItemStyle))
+                {
+                    if (selectedBossAdventurer != a) ClearModerationUiState();
                     selectedBossAdventurer = a;
+                }
             }
             GUI.contentColor = Color.white;
         }

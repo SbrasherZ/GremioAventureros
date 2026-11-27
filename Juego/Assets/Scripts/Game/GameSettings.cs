@@ -153,6 +153,7 @@ public static class GameSettings
     public const string StyleKey = "gremio.estilo";
     public const string UiScaleKey = "gremio.interfaz.escala";
     public const string TwitchChannelKey = "gremio.twitch";
+    public const string ViewerBalloonsKey = "gremio.twitch.globos";
 
     public const string GraphicsLevelKey = "gremio.graficos.nivel";
     public const string SunShadowKey = "gremio.graficos.sombras_sol";
@@ -490,6 +491,17 @@ public static class GameSettings
             string normalized = TwitchIrc.NormalizeChannel(value) ?? "";
             if (PlayerPrefs.HasKey(TwitchChannelKey) && PlayerPrefs.GetString(TwitchChannelKey, "") == normalized) return;
             PlayerPrefs.SetString(TwitchChannelKey, normalized);
+            PlayerPrefs.Save();
+        }
+    }
+
+    public static bool ViewerBalloons
+    {
+        get => PlayerPrefs.GetInt(ViewerBalloonsKey, DefaultViewerBalloons ? 1 : 0) != 0;
+        set
+        {
+            if (PlayerPrefs.HasKey(ViewerBalloonsKey) && ViewerBalloons == value) return;
+            PlayerPrefs.SetInt(ViewerBalloonsKey, value ? 1 : 0);
             PlayerPrefs.Save();
         }
     }

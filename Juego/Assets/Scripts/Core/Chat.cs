@@ -4,7 +4,7 @@ using System.Text;
 
 namespace AdventurersGuild.Core
 {
-    public enum ChatCommand { None, Summon, Mission, Party, Plot, Style, Balloon, Request }
+    public enum ChatCommand { None, Summon, Mission, Party, Plot, Style, Balloon, Request, Remove, Rename, Balloons }
 
     // Viewer commands from the stream chat. The words are what Spanish-speaking viewers type (input, not display text),
     // compared without case or accents: "!Misión" and "!mision" are the same command.
@@ -21,10 +21,13 @@ namespace AdventurersGuild.Core
             ("estilo", ChatCommand.Style), ("fachada", ChatCommand.Style),
             ("globo", ChatCommand.Balloon), ("dime", ChatCommand.Balloon), ("habla", ChatCommand.Balloon),
             ("pedido", ChatCommand.Request), ("solicitud", ChatCommand.Request), ("pedir", ChatCommand.Request),
+            ("quitar", ChatCommand.Remove),
+            ("renombrar", ChatCommand.Rename),
+            ("globos", ChatCommand.Balloons),
         };
         static readonly string[] ClassWords = { "guerrero", "caballero", "luchador", "ladron", "tirador", "hechicero", "brujo", "sanador" }; // AdventurerClass order
 
-        // "!invocar Guerrero" → Summon with argument "Guerrero". Balloon and Request take the whole rest of the message; anything else → None.
+        // "!invocar Guerrero" → Summon with argument "Guerrero". Balloon, Request, Remove and Rename take the whole rest of the message; anything else → None.
         public static ChatCommand Parse(string text, out string argument)
         {
             argument = null;
@@ -35,11 +38,46 @@ namespace AdventurersGuild.Core
                 if (w == word)
                 {
                     argument = parts.Length <= 1 ? null
-                        : command is ChatCommand.Balloon or ChatCommand.Request ? string.Join(" ", parts, 1, parts.Length - 1)
+                        : command is ChatCommand.Balloon or ChatCommand.Request or ChatCommand.Remove or ChatCommand.Rename
+                            ? string.Join(" ", parts, 1, parts.Length - 1)
                         : parts[1];
                     return command;
                 }
             return ChatCommand.None;
+        }
+
+        public static bool IsModeratorCommand(ChatCommand command) =>
+            command is ChatCommand.Remove or ChatCommand.Rename or ChatCommand.Balloons;
+
+        public static bool? ParseBalloonsToggle(string argument) => Fold((argument ?? "").Trim()) switch
+        {
+            "on" or "encender" => true,
+            "off" or "apagar" => false,
+            _ => (bool?)null,
+        };
+
+        // Splits "@target new name" into target and newName; returns false if either part is missing.
+        public static bool TrySplitRename(string argument, out string target, out string newName)
+        {
+            target = null;
+            newName = null;
+            if (string.IsNullOrWhiteSpace(argument)) return false;
+            string trimmed = argument.Trim();
+            int split = -1;
+            for (int i = 0; i < trimmed.Length; i++)
+                if (char.IsWhiteSpace(trimmed[i])) { split = i; break; }
+            if (split <= 0) return false;
+            target = trimmed.Substring(0, split);
+            newName = trimmed.Substring(split + 1).Trim();
+            return target.Length > 0 && newName.Length > 0;
+        }
+
+        // Normalizes a target name for lookup: trims, strips a leading '@', collapses spaces, and removes case and accents.
+        public static string NormalizeTargetName(string raw)
+        {
+            string s = StripAndCollapse(raw);
+            if (s.Length > 0 && s[0] == '@') s = s.Substring(1).TrimStart();
+            return Fold(s);
         }
 
         public static AdventurerClass? ParseClass(string word)

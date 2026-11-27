@@ -719,7 +719,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void KingdomAndGuildNameSurviveSaveRoundTripAndOldSavesMigrateToNoneAndDefaultName()
         {
-            Assert.AreEqual(57, SaveFormat.Version); // 57: permanent ShopCounter, showcase goods and principal jobs
+            Assert.AreEqual(58, SaveFormat.Version); // 58: original chat name of renamed viewer adventurers
 
             foreach (var info in Kingdoms.Playable)
             {

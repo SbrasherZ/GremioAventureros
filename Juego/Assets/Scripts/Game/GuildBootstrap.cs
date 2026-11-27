@@ -101,6 +101,9 @@ public partial class GuildBootstrap : MonoBehaviour
     Mission partyMission;
     bool showPartyNote;
     AdventurerNpc inspectedNpc;
+    Adventurer renamingAdventurer, confirmRemoveAdventurer;
+    string renameInput = "", renameError;
+    bool focusRename;
     float topHudBottomY;
     float partySince; // Time.time when the first one joined the forming party
 
@@ -539,6 +542,8 @@ public partial class GuildBootstrap : MonoBehaviour
         CloseShopMenu();
         CloseContractsMenu();
         selectedBossAdventurer = null;
+        inspectedNpc = null;
+        ClearModerationUiState();
         ClearViewerNotices();
         playerAvatar = null;
         inviteMission = null;
@@ -648,6 +653,7 @@ public partial class GuildBootstrap : MonoBehaviour
             // the skip-tutorial confirmation is modal: nothing opens under it
             if (tutorialSkipConfirm && TutorialDialogueOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (ChatPanelOpen(keyboard)) { prevPlayerPos = player.transform.position; return; } // typing in the simulated chat: no walking, looking or game keys
+            if (RenameInputOpen(keyboard)) { prevPlayerPos = player.transform.position; return; } // typing a viewer's new name: no walking, looking or game keys
             if (ReturnSummaryPanelOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (MapPanelOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
             if (OutingPanelOpen(keyboard)) { prevPlayerPos = player.transform.position; return; }
@@ -699,6 +705,13 @@ public partial class GuildBootstrap : MonoBehaviour
         UpdateHouseDoors(keyboard);
         prevPlayerPos = player.transform.position;
 
+        if (HandleNpcSheetModerationKeys(keyboard))
+        {
+            UpdateDisplayStand();
+            UpdateNpcSheet(keyboard);
+            return;
+        }
+
         // N twice starts over; any other key in between cancels.
         if (keyboard.nKey.wasPressedThisFrame)
         {
@@ -747,15 +760,96 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         if (inspectedNpc == null) { inspectedNpc = null; return; }
         if (!inspectedNpc.Visible || Vector3.Distance(player.transform.position, inspectedNpc.transform.position) > SheetReach + SheetCloseExtra)
+        {
             inspectedNpc = null;
+            if (!showBossMenu) ClearModerationUiState();
+        }
     }
 
     void UpdateNpcSheet(Keyboard keyboard)
     {
         if (!keyboard.eKey.wasPressedThisFrame) return;
         if (NearGate() || (AtCounter && HasCounterRequest) || AtBossChair || AtStorage || AtShopCounter || AtMissionBoard || NearbyShop() != null || NearbyOpenHouseDoor(out _) != null) return;
-        if (inspectedNpc != null) { inspectedNpc = null; return; }
-        if (!building) inspectedNpc = LookedAtNpc();
+        if (inspectedNpc != null)
+        {
+            inspectedNpc = null;
+            ClearModerationUiState();
+            return;
+        }
+        if (!building)
+        {
+            inspectedNpc = LookedAtNpc();
+            ClearModerationUiState();
+        }
+    }
+
+    void StartRenameViewer(Adventurer a)
+    {
+        if (a == null || !BossRole || !Guild.IsChatViewer(a)) return;
+        renamingAdventurer = a;
+        renameInput = a.Name ?? "";
+        renameError = null;
+        focusRename = true;
+        confirmRemoveAdventurer = null;
+        confirmingNewGame = false;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+    }
+
+    void CloseRenameInput()
+    {
+        bool wasOpen = renamingAdventurer != null;
+        renamingAdventurer = null;
+        renameInput = "";
+        renameError = null;
+        focusRename = false;
+        if (wasOpen && !showBossMenu && !showPause && !chatOpen && !showLog && !showPartyNote && !showPlotNote && !counterMode && !ReturnSummaryOpen && !MapOpen && !showOuting)
+            Cursor.lockState = CursorLockMode.Locked;
+    }
+
+    void ClearModerationUiState()
+    {
+        CloseRenameInput();
+        confirmRemoveAdventurer = null;
+    }
+
+    bool RenameInputOpen(Keyboard keyboard)
+    {
+        if (renamingAdventurer == null) return false;
+        if (guild == null || !guild.Adventurers.Contains(renamingAdventurer))
+        {
+            CloseRenameInput();
+            return false;
+        }
+        if (keyboard.escapeKey.wasPressedThisFrame)
+            CloseRenameInput();
+        return true;
+    }
+
+    bool HandleNpcSheetModerationKeys(Keyboard keyboard)
+    {
+        if (inspectedNpc == null || !BossRole || !Guild.IsChatViewer(inspectedNpc.Data)) return false;
+        if (keyboard.nKey.wasPressedThisFrame)
+        {
+            StartRenameViewer(inspectedNpc.Data);
+            return true;
+        }
+        if (keyboard.xKey.wasPressedThisFrame)
+        {
+            confirmingNewGame = false;
+            if (confirmRemoveAdventurer == inspectedNpc.Data)
+            {
+                var toRemove = inspectedNpc.Data;
+                confirmRemoveAdventurer = null;
+                RemoveViewerFromGuild(toRemove);
+            }
+            else
+            {
+                confirmRemoveAdventurer = inspectedNpc.Data;
+            }
+            return true;
+        }
+        return false;
     }
 
     void SellResourcesToCrown()
@@ -1360,22 +1454,9 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         if (!npc) return;
         var a = npc.Data;
-        OnNpcRemovedFromParty(npc);
-        RemoveNpcFromCounterRequests(npc);
-        guild.Adventurers.Remove(a);
-        guild.Forget(a);
-        guild.ReleaseHome(a);
-        outingPicked.Remove(npc);
-        if (IsPreparedForOuting(a))
-        {
-            var preparedMission = PreparedOuting.Mission;
-            ReleasePreparedEscorts();
-            PreparedOuting = null;
-            ReturnMissionToBoard(preparedMission);
-        }
+        RemoveAdventurerNpc(a, npc, depositWeapons: false, walkOut: true, alreadyRemovedFromGuild: false);
         Log($"{a.Name} deja el gremio harto de esperar", actor: a);
         TellViewer(a, "deja el gremio harto de esperar");
-        npc.LeaveGuild();
     }
 
     void UpdateParty()
@@ -1490,6 +1571,10 @@ public partial class GuildBootstrap : MonoBehaviour
                 RefreshCounterPatienceCaps();
                 if (wasPrimary && BossMissionRequest == null) ClosePartyNote();
                 SyncActivePartySquareCenter();
+            }
+            else if (req.Mission != null && req.Party.Count < req.Mission.MinParty)
+            {
+                DisbandParty(req, "faltan miembros para la misión");
             }
             else if (wasLeader)
             {
@@ -1815,28 +1900,95 @@ public partial class GuildBootstrap : MonoBehaviour
     void CleanupAndDestroyNpc(AdventurerNpc npc)
     {
         if (!npc) return;
-        if (inspectedNpc == npc) inspectedNpc = null;
-        OnNpcRemovedFromParty(npc);
-        RemoveNpcFromCounterRequests(npc);
-        counterQueue.Remove(npc);
-        outingPicked.Remove(npc);
-        if (npc.Party != null)
+        RemoveAdventurerNpc(npc.Data, npc, depositWeapons: false, walkOut: false, alreadyRemovedFromGuild: true);
+    }
+
+    // Shared cleanup for removing an adventurer in any state (Retire, LeaveGuild, BuryDead, dawn departure, moderation).
+    void RemoveAdventurerNpc(Adventurer a, AdventurerNpc npc, bool depositWeapons, bool walkOut, bool alreadyRemovedFromGuild)
+    {
+        if (npc != null)
         {
-            npc.Party.Remove(npc);
+            if (inspectedNpc == npc)
+            {
+                inspectedNpc = null;
+                if (!showBossMenu) ClearModerationUiState();
+            }
+            OnNpcRemovedFromParty(npc);
+            RemoveNpcFromCounterRequests(npc);
+            counterQueue.Remove(npc);
+            outingPicked.Remove(npc);
+
+            var awayMission = npc.Mission;
+            var awayParty = npc.Party;
             npc.Party = null;
+            npc.Mission = null;
+            if (awayParty != null)
+            {
+                awayParty.Remove(npc);
+                awayParty.RemoveAll(m => !m);
+                if (!alreadyRemovedFromGuild && awayMission != null && awayParty.Count < awayMission.MinParty)
+                {
+                    var remaining = new List<AdventurerNpc>(awayParty);
+                    awayParty.Clear();
+                    foreach (var other in remaining)
+                    {
+                        other.Party = null;
+                        other.Mission = null;
+                        if (other.Current == AdventurerNpc.State.OnMission) other.Return();
+                        else other.Rest();
+                    }
+                    if (!awayMission.Personal && !guild.Board.Contains(awayMission))
+                    {
+                        guild.Board.Add(awayMission);
+                        RefreshBoards();
+                    }
+                }
+            }
+            else if (!alreadyRemovedFromGuild && awayMission != null && !awayMission.Personal && !guild.Board.Contains(awayMission))
+            {
+                guild.Board.Add(awayMission);
+                RefreshBoards();
+            }
+
+            bubbles.RemoveAll(b => b.npc == npc);
+            npc.CancelChat();
+            npc.LeaveGathering();
         }
-        npc.Mission = null;
-        if (IsPreparedForOuting(npc.Data))
+
+        if (a != null)
         {
-            var preparedMission = PreparedOuting.Mission;
-            ReleasePreparedEscorts();
-            PreparedOuting = null;
-            ReturnMissionToBoard(preparedMission);
+            if (selectedBossAdventurer == a) selectedBossAdventurer = null;
+            if (renamingAdventurer == a) CloseRenameInput();
+            if (confirmRemoveAdventurer == a) confirmRemoveAdventurer = null;
+            plotAskCooldownUntil.Remove(a);
+            if (IsPreparedForOuting(a))
+            {
+                var preparedMission = PreparedOuting.Mission;
+                ReleasePreparedEscorts();
+                PreparedOuting = null;
+                ReturnMissionToBoard(preparedMission);
+            }
+            if (depositWeapons)
+            {
+                if (a.MainHand != null) guild.Storage.Add(a.MainHand);
+                if (a.OffHand != null) guild.Storage.Add(a.OffHand);
+            }
+            if (!alreadyRemovedFromGuild)
+                guild.Depart(a);
         }
-        bubbles.RemoveAll(b => b.npc == npc);
-        npc.CancelChat();
-        npc.gameObject.SetActive(false);
-        Destroy(npc.gameObject);
+
+        if (npc != null)
+        {
+            if (walkOut)
+            {
+                npc.LeaveGuild();
+            }
+            else
+            {
+                npc.gameObject.SetActive(false);
+                Destroy(npc.gameObject);
+            }
+        }
     }
 
     string Withholding(int debtBefore)
@@ -1957,7 +2109,7 @@ public partial class GuildBootstrap : MonoBehaviour
     const float BalloonTintSaturation = 0.45f, BalloonTintValue = 1f;
     const int BalloonHueBuckets = 360;
     float nextChatter;
-    readonly List<(AdventurerNpc npc, string text, float until, Color tint, float width)> bubbles = new List<(AdventurerNpc, string, float, Color, float)>();
+    readonly List<(AdventurerNpc npc, string text, float until, Color tint, float width, bool viewerBalloon)> bubbles = new List<(AdventurerNpc, string, float, Color, float, bool)>();
     readonly List<(Vector3 world, string text, float until)> doorBubbles = new List<(Vector3, string, float)>();
 
     public string LastKnockAnswer { get; private set; }
@@ -1978,11 +2130,11 @@ public partial class GuildBootstrap : MonoBehaviour
         return Color.HSVToRGB(hue, BalloonTintSaturation, BalloonTintValue);
     }
 
-    void ShowBubble(AdventurerNpc npc, string line, float duration = BubbleTime, Color? tint = null, float width = BubbleWidth)
+    void ShowBubble(AdventurerNpc npc, string line, float duration = BubbleTime, Color? tint = null, float width = BubbleWidth, bool viewerBalloon = false)
     {
         if (npc == null || string.IsNullOrEmpty(line)) return;
         bubbles.RemoveAll(b => b.npc == npc);
-        bubbles.Add((npc, line, Time.time + duration, tint ?? Color.white, width));
+        bubbles.Add((npc, line, Time.time + duration, tint ?? Color.white, width, viewerBalloon));
     }
 
     void ShowDoorBubble(Vector3 world, string line, float duration = BubbleTime)
@@ -2482,6 +2634,61 @@ public partial class GuildBootstrap : MonoBehaviour
         UiTheme.FitButton("Hablar", UiTheme.ButtonOff, actionBtnH);
         GUILayout.EndHorizontal();
 
+        bool canModerate = BossRole && Guild.IsChatViewer(a);
+        bool doRemove = false;
+        if (canModerate)
+        {
+            GUILayout.Space(Mathf.Round(6f * s));
+            if (renamingAdventurer == a)
+            {
+                var e = Event.current;
+                bool enter = e.type == EventType.KeyDown
+                    && (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter)
+                    && GUI.GetNameOfFocusedControl() == "rename_viewer";
+                float inputH = Mathf.Round(RenameInputHeight * s);
+                GUI.SetNextControlName("rename_viewer");
+                renameInput = GUILayout.TextField(renameInput ?? "", ChatCommands.MaxNameLength, UiTheme.Window, GUILayout.Height(inputH));
+                if (focusRename) { GUI.FocusControl("rename_viewer"); focusRename = false; }
+                GUILayout.Space(Mathf.Round(3f * s));
+                GUILayout.BeginHorizontal();
+                bool accept = UiTheme.FitButton("Aceptar", UiTheme.Button, actionBtnH);
+                GUILayout.Space(colGap);
+                bool cancelRename = UiTheme.FitButton("Cancelar", UiTheme.Button, actionBtnH);
+                GUILayout.EndHorizontal();
+                if (!string.IsNullOrEmpty(renameError))
+                {
+                    Color prevCol = GUI.contentColor;
+                    GUI.contentColor = UiTheme.WarningColor;
+                    GUILayout.Label(renameError, UiTheme.WindowSmall);
+                    GUI.contentColor = prevCol;
+                }
+                if (cancelRename) CloseRenameInput();
+                else if (accept || enter)
+                {
+                    if (TryRenameViewer(a, renameInput, out string err)) CloseRenameInput();
+                    else renameError = err;
+                }
+                if (enter) e.Use();
+            }
+            else
+            {
+                GUILayout.BeginHorizontal();
+                if (UiTheme.FitButton("Renombrar", UiTheme.Button, actionBtnH))
+                    StartRenameViewer(a);
+                GUILayout.Space(colGap);
+                bool confirming = confirmRemoveAdventurer == a;
+                Color prevCol = GUI.contentColor;
+                if (confirming) GUI.contentColor = UiTheme.WarningColor;
+                if (UiTheme.FitButton(confirming ? "Confirmar quitar" : "Quitar del gremio", UiTheme.Button, actionBtnH))
+                {
+                    if (confirming) doRemove = true;
+                    else confirmRemoveAdventurer = a;
+                }
+                GUI.contentColor = prevCol;
+                GUILayout.EndHorizontal();
+            }
+        }
+
         if (inspectedNpc != null && npc == inspectedNpc)
         {
             GUILayout.Space(Mathf.Round(4f * s));
@@ -2512,9 +2719,35 @@ public partial class GuildBootstrap : MonoBehaviour
             GUILayout.Space(gap);
             GUILayout.Label("cerrar", UiTheme.WindowSmall, GUILayout.Height(rowH));
             GUILayout.EndHorizontal();
+
+            if (canModerate)
+            {
+                GUILayout.Space(Mathf.Round(3f * s));
+                var nContent = new GUIContent("N");
+                Vector2 nSize = UiTheme.KeyCap.CalcSize(nContent);
+                float nW = Mathf.Max(minKeyW, Mathf.Ceil(nSize.x) + 2f);
+                var xContent = new GUIContent("X");
+                Vector2 xSize = UiTheme.KeyCap.CalcSize(xContent);
+                float xW = Mathf.Max(minKeyW, Mathf.Ceil(xSize.x) + 2f);
+                float modRowH = Mathf.Max(Mathf.Ceil(nSize.y), Mathf.Ceil(xSize.y));
+                GUILayout.BeginHorizontal();
+                GUILayout.Label(nContent, UiTheme.KeyCap, GUILayout.Width(nW), GUILayout.Height(modRowH));
+                GUILayout.Space(gap);
+                GUILayout.Label("renombrar   ", UiTheme.WindowSmall, GUILayout.Height(modRowH));
+                GUILayout.Label(xContent, UiTheme.KeyCap, GUILayout.Width(xW), GUILayout.Height(modRowH));
+                GUILayout.Space(gap);
+                GUILayout.Label(confirmRemoveAdventurer == a ? "confirmar quitar" : "quitar", UiTheme.WindowSmall, GUILayout.Height(modRowH));
+                GUILayout.EndHorizontal();
+            }
         }
         GUILayout.EndVertical();
         UiTheme.Corners(GUILayoutUtility.GetLastRect());
+
+        if (doRemove)
+        {
+            confirmRemoveAdventurer = null;
+            RemoveViewerFromGuild(a);
+        }
     }
 
     string Goal(Adventurer a)
@@ -3027,7 +3260,7 @@ public partial class GuildBootstrap : MonoBehaviour
         float s = UiTheme.Scale;
         float maxW = Mathf.Max(80f, Screen.width - BubbleScreenMargin * 2f);
         Color prevColor = GUI.color;
-        foreach (var (npc, text, _, tint, width) in bubbles)
+        foreach (var (npc, text, _, tint, width, _) in bubbles)
         {
             if (!npc.Visible) continue;
             Vector3 p = view.WorldToScreenPoint(npc.BubbleAnchor); // just over the name tag

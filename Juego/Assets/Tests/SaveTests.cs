@@ -88,7 +88,7 @@ namespace AdventurersGuild.Core.Tests
             StringAssert.Contains("\"Family\":16", json);
             StringAssert.Contains("\"Family\":17", json);
             StringAssert.Contains("\"Family\":15", json);
-            Assert.AreEqual(57, SaveFormat.Version); // 57: permanent ShopCounter, showcase goods and principal jobs
+            Assert.AreEqual(58, SaveFormat.Version); // 58: original chat name of renamed viewer adventurers
             var r = SaveFormat.Restore(SaveFormat.Read(json));
             for (int i = 0; i < g.Adventurers.Count; i++)
             {
@@ -501,6 +501,30 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsNull(v37.SaleList[0].Weapon.AppraisedValue);
             Assert.IsNull(v37.Homes[0].Weapons[0].AppraisedValue);
             Assert.IsNull(v37.Homes[0].Scrap[0].AppraisedValue);
+        }
+
+        [Test]
+        public void ChatNameRoundTripsAndVersion55MigratesToNull()
+        {
+            var g = new Guild();
+            var renamed = new Adventurer("Caballero") { ViewerId = "12345", ChatName = "OrigViewer" };
+            var unrenamed = new Adventurer("Ana") { ViewerId = "67890" };
+            var guildNpc = new Adventurer("Aldric");
+            g.Adventurers.AddRange(new[] { renamed, unrenamed, guildNpc });
+
+            string json = SaveFormat.Write(SaveFormat.Capture(g));
+            var loaded = SaveFormat.Restore(SaveFormat.Read(json));
+            Assert.AreEqual(("Caballero", "12345", "OrigViewer"), (loaded.Adventurers[0].Name, loaded.Adventurers[0].ViewerId, loaded.Adventurers[0].ChatName));
+            Assert.AreEqual(("Ana", "67890", (string)null), (loaded.Adventurers[1].Name, loaded.Adventurers[1].ViewerId, loaded.Adventurers[1].ChatName));
+            Assert.IsNull(loaded.Adventurers[2].ChatName);
+
+            const string v55 = "{\"Version\":55,\"Adventurers\":[{\"Name\":\"Ana\",\"ViewerId\":\"67890\"}]}";
+            var data = SaveFormat.Read(v55);
+            Assert.AreEqual(SaveFormat.Version, data.Version);
+            var migrated = SaveFormat.Restore(data);
+            Assert.AreEqual("Ana", migrated.Adventurers[0].Name);
+            Assert.AreEqual("67890", migrated.Adventurers[0].ViewerId);
+            Assert.IsNull(migrated.Adventurers[0].ChatName);
         }
     }
 }
