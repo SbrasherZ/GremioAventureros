@@ -1381,7 +1381,7 @@ public partial class GuildBootstrap
         var ray = new Ray(cam.position, cam.forward);
         if (Physics.Raycast(ray, out var hit, PlotPaintReach))
             foreach (var pair in houses)
-                if (pair.Value.house == hit.collider.gameObject)
+                if (pair.Value.house && hit.collider.transform.IsChildOf(pair.Value.house.transform)) // an open house's door has its own collider
                     return pair.Key.IsShop ? null : pair.Key;
         var plot = LookedAtPlot();
         return plot != null ? guild.Homes.Find(h => h.Plot == plot.PlanId && !h.IsShop) : null;

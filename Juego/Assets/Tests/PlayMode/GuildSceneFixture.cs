@@ -22,6 +22,10 @@ public abstract class GuildSceneFixture
     protected Keyboard Keys;
     protected Mouse Pointer;
     InputSettings savedSettings, testSettings;
+    // One slow frame at timeScale 20 would otherwise jump 6.7 game seconds (the default 0.333 s cap), past any tolerance,
+    // and then owe hundreds of physics steps: cap a frame at 1 game second at that speed.
+    const float MaxTestFrameSeconds = 0.05f;
+    float savedMaxDelta;
 
     [UnitySetUp]
     public IEnumerator LoadGuild()
@@ -32,6 +36,9 @@ public abstract class GuildSceneFixture
         GuildBootstrap.Seed = 20261117;
         GuildBootstrap.NpcsArriveVerified = true; // the walk to the vocation crystal has its own test (ClassCrystalFlowTests)
         GuildBootstrap.SkipTutorialForTest = true; // existing PlayMode tests boot or verify class without the advisor dialogue blocking them
+
+        savedMaxDelta = Time.maximumDeltaTime;
+        Time.maximumDeltaTime = MaxTestFrameSeconds;
 
         // In batch mode there is no focused Game view: let device input reach the player loop anyway.
         savedSettings = InputSystem.settings;
@@ -79,6 +86,7 @@ public abstract class GuildSceneFixture
     public IEnumerator Restore()
     {
         Time.timeScale = 1;
+        Time.maximumDeltaTime = savedMaxDelta;
         ArenaBootstrap.ClearHandover(); // this guild's Boss must not reach the next arena test
         GuildBootstrap.Seed = null;
         GuildBootstrap.NpcsArriveVerified = false;

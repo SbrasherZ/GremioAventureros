@@ -14,6 +14,8 @@ using State = AdventurerNpc.State;
 public class ViewerChatTests : GuildSceneFixture
 {
     const float TimeScale = 20f, Cooldown = 3.5f; // a little over the game's per-viewer cooldown
+    // Hall to town gate is some 260 m: about 75 game seconds since NPCs walk the last 25 m (paces of 2026-11-25).
+    const float GateWalkSeconds = 120f;
     SimulatedChat chat;
     bool eHeld;
 
@@ -121,7 +123,7 @@ public class ViewerChatTests : GuildSceneFixture
         Assert.AreEqual(1, ana.Data.Level, "one F job must not level up from level 1");
         if (Result("Ana").Contains("Exito"))
             Assert.Greater(ana.Data.Experience, 0, "a successful job still grants experience");
-        yield return Until(() => ana.Current == State.Idle, 60, "Ana back in the hall");
+        yield return Until(() => ana.Current == State.Idle, GateWalkSeconds, "Ana back in the hall");
         yield return Wait(15, () => Assert.AreEqual(State.Idle, ana.Current, "Ana left again on her own"));
 
         // !grupo: the three go to the counter and into a party; the Boss approves every request; each hears how it went.
@@ -372,7 +374,7 @@ public class ViewerChatTests : GuildSceneFixture
         Assert.IsTrue(Game.PartyNoteShown);
         yield return Press(Key.E);
         yield return Until(() => partyViewers.All(v => v.Current == State.ToDoor), 5f, "all three members to start walking to the gate");
-        yield return Until(() => partyViewers.All(v => v.Current == State.OnMission), 60f, "all three members to reach the gate and start the mission");
+        yield return Until(() => partyViewers.All(v => v.Current == State.OnMission), GateWalkSeconds, "all three members to reach the gate and start the mission");
         Time.timeScale = 1;
     }
 

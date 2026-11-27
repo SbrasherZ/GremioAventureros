@@ -185,7 +185,7 @@ public class TownPlayTests : GuildSceneFixture
     {
         var save = new SaveData
         {
-            Version = SaveFormat.Version, Copper = 500, Day = 1, DayTime = Guild.TimeAt(Guild.BedHour(new Adventurer("Vecino 0")) + 0.1),
+            Version = SaveFormat.Version, TutorialStep = TutorialStep.Done, Copper = 500, Day = 1, DayTime = Guild.TimeAt(Guild.BedHour(new Adventurer("Vecino 0")) + 0.1),
             Adventurers = Enumerable.Range(0, 8).Select(i => new AdventurerData { Name = $"Vecino {i}", Class = (AdventurerClass)i, Level = 1 }).ToList(),
             Homes = new List<HomeData> { new HomeData { Owner = 0, Plot = 2, Stage = HomeStage.Cottage, Seed = 5 }, new HomeData { Owner = 1, Plot = 0, Stage = HomeStage.Frame, Seed = 6 } },
         };
@@ -211,7 +211,7 @@ public class TownPlayTests : GuildSceneFixture
         const int Savings = 500000; // far above any plot at the default price, whatever the district and the buyer's thrift
         var save = new SaveData
         {
-            Version = SaveFormat.Version, Copper = 500, Day = 1, DayTime = Guild.TimeAt(Guild.BedHour(new Adventurer("Vecino 0")) + 11), // awake: sleep lasts at most about 10.5 h
+            Version = SaveFormat.Version, TutorialStep = TutorialStep.Done, Copper = 500, Day = 1, DayTime = Guild.TimeAt(Guild.BedHour(new Adventurer("Vecino 0")) + 11), // awake: sleep lasts at most about 10.5 h
             Adventurers = Enumerable.Range(0, 8).Select(i => new AdventurerData { Name = $"Vecino {i}", Class = (AdventurerClass)i, Level = 1, Copper = i == 0 ? Savings : 0 }).ToList(),
         };
         Saves.Json = SaveFormat.Write(save);
@@ -243,7 +243,7 @@ public class TownPlayTests : GuildSceneFixture
         const int Savings = 500000;
         var save = new SaveData
         {
-            Version = SaveFormat.Version, Copper = 500, Day = 1, DayTime = Guild.TimeAt(Guild.BedHour(new Adventurer("Vecino 0")) + 11), // awake: sleep lasts at most about 10.5 h
+            Version = SaveFormat.Version, TutorialStep = TutorialStep.Done, Copper = 500, Day = 1, DayTime = Guild.TimeAt(Guild.BedHour(new Adventurer("Vecino 0")) + 11), // awake: sleep lasts at most about 10.5 h
             Adventurers = Enumerable.Range(0, 8).Select(i => new AdventurerData { Name = $"Vecino {i}", Class = (AdventurerClass)i, Level = 1, Copper = i == 0 ? Savings : 0 }).ToList(),
         };
         Saves.Json = SaveFormat.Write(save);
@@ -426,7 +426,7 @@ public class TownPlayTests : GuildSceneFixture
 
         var save = new SaveData
         {
-            Version = SaveFormat.Version,
+            Version = SaveFormat.Version, TutorialStep = TutorialStep.Done,
             Copper = 500,
             HallSeed = 17,
             Adventurers = Enumerable.Range(0, homes.Count).Select(i => new AdventurerData { Name = $"Casa{i}", Class = (AdventurerClass)(i % 8), Level = 1 }).ToList(),
@@ -467,7 +467,7 @@ public class TownPlayTests : GuildSceneFixture
     {
         var save = new SaveData
         {
-            Version = SaveFormat.Version,
+            Version = SaveFormat.Version, TutorialStep = TutorialStep.Done,
             Copper = 500,
             HallSeed = 20261117,
             Day = 1,
@@ -752,7 +752,7 @@ public class TownPlayTests : GuildSceneFixture
     {
         var save = new SaveData
         {
-            Version = SaveFormat.Version,
+            Version = SaveFormat.Version, TutorialStep = TutorialStep.Done,
             Copper = 500,
             Day = 1,
             Adventurers = Enumerable.Range(0, 8).Select(i => new AdventurerData { Name = $"Vecino {i}", Class = (AdventurerClass)i, Level = 1 }).ToList(),
@@ -1021,7 +1021,7 @@ public class TownPlayTests : GuildSceneFixture
     {
         var save = new SaveData
         {
-            Version = SaveFormat.Version,
+            Version = SaveFormat.Version, TutorialStep = TutorialStep.Done,
             Copper = 500,
             Day = 1,
             Adventurers = Enumerable.Range(0, 8).Select(i => new AdventurerData { Name = $"Vecino {i}", Class = (AdventurerClass)i, Level = 1 }).ToList(),
@@ -1037,6 +1037,7 @@ public class TownPlayTests : GuildSceneFixture
 
         PutBossAt(plot.Center + plot.FacingDirection * 10f + Vector3.up * 1.1f);
         yield return Until(() => Game.IsHouseOpen(home), 5f, "cottage to open when Boss is 10 m in front");
+        yield return null; // the solid house it replaces is destroyed at the end of that frame
 
         var house = Game.Houses[home].house;
         var L = Furniture.Layout(home.Seed, home.Stage, plot.District);
@@ -1064,7 +1065,7 @@ public class TownPlayTests : GuildSceneFixture
     {
         var save = new SaveData
         {
-            Version = SaveFormat.Version,
+            Version = SaveFormat.Version, TutorialStep = TutorialStep.Done,
             Copper = 500,
             Day = 1,
             Adventurers = Enumerable.Range(0, 8).Select(i => new AdventurerData { Name = $"Vecino {i}", Class = (AdventurerClass)i, Level = 1 }).ToList(),
