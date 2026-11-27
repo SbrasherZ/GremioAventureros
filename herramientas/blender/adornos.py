@@ -277,6 +277,27 @@ def _child(ob, name, geo, weights_of, libre, mat, uv=None, join=True, keyed=Fals
     print("%s: %d vertices unidos (%s)" % (name, len(V0), r))
 
 
+def fill_uvs(ob):
+    """UVs for the faces left without (joined children get (0, 0) everywhere: their 2K maps read as one flat colour;
+    author 2026-11-27 «ponles las texturas … a todo»): a box projection by position, one UV unit per metre like
+    pp.world_uv, along the face's dominant normal axis. Faces with UVs of their own (rune and lace bands) stay."""
+    me = ob.data
+    uv = me.uv_layers.active.data
+    P = np.array([v.co for v in me.shape_keys.key_blocks[0].data]) if me.shape_keys else \
+        np.array([v.co for v in me.vertices])
+    n = 0
+    for p in me.polygons:
+        q = [uv[i].uv for i in p.loop_indices]
+        if max(abs(a.x - q[0].x) + abs(a.y - q[0].y) for a in q) > 1e-7:
+            continue
+        ax = int(np.argmax(np.abs(p.normal)))
+        keep = [k for k in range(3) if k != ax]
+        for li, vi in zip(p.loop_indices, p.vertices):
+            uv[li].uv = (P[vi, keep[0]], P[vi, keep[1]])
+        n += 1
+    print("UV por posición: %d caras" % n)
+
+
 def _weights_near(ob, V, share=None):
     """Weights of the nearest garment vertex (basis), max 4 bones; `share` of Hips on top (0..1 per vertex)."""
     P = np.array([v.co for v in ob.data.shape_keys.key_blocks[0].data])
@@ -1215,6 +1236,15 @@ def _hood_down_outer(Q, nf):
             k = j * h["nu"] + i
             V[k, :2] = ax + (V[k, :2] - ax) * (1 + a * math.sin(h["folds"] * p))
     return V, nv
+
+
+def thread_mat(ob, colour):
+    """The trim slot as metal thread on the scratched 2k steel (author 2026-11-27, «ponles las texturas para que se vea
+    más bonito»: gold trims as dyed linen read as flat plastic). Call before the first trim of a Rare or better piece;
+    trim_mat then returns it."""
+    name = ob.data.materials[0].name + "_ribete"
+    return bpy.data.materials.get(name) or pp.pbr_mat(
+        name, dict(pp.SOFT["acero_borde"], col=colour, grain=5.0, mix=0.5, nor=2.2, rough=(0.25, 0.6)))
 
 
 def trim_mat_of(me, colour):

@@ -1019,6 +1019,7 @@ def decorate(deco, seed=0):
         if deco["neck"] != "alto":
             hold_neckline(ob, body)
             faces_out(ob, body)
+        adornos.thread_mat(ob, deco["trim_colour"])       # metal thread trims (as linen they read flat)
         adornos.trim(ob, ("ruedo",), deco["trim_colour"])
         rune_hem(ob, deco["rune_ground"], deco["trim_colour"])
         if deco["sleeve"] == "manga":
@@ -1032,6 +1033,7 @@ def decorate(deco, seed=0):
         if deco["book"]:
             book(ob, deco["trim_colour"])
         body_piece(ob, body)
+        adornos.fill_uvs(ob)          # the joined pieces had no UVs: their 2K maps read flat
         ob["semilla"], ob["variantes"] = seed % seeds(), seeds()
         ob["colores"] = ",".join(m.name for m in ob.data.materials)
         ob["rareza"] = "Raro"
