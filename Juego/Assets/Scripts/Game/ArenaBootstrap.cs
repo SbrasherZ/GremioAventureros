@@ -47,7 +47,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     public static KingdomId BossKingdom = KingdomId.None; // the guild's kingdom, handed over for enemy health, combat XP and ore chance
     // Experience the Boss earned by kills since leaving the guild; the guild reboots from its save, so it collects this on the way back.
     public static int PendingBossExperience;
-    // Gathering experience handed over from the guild and what the player earned mining in this outing.
+    // Carry Miner experience handed over from the guild and earned mining in this outing.
     public static int BossGatheringExperience;
     public static int PendingBossGatheringExperience;
     // Scars the Boss gained from knock-downs since leaving the guild; applied to guild.PlayerLook on return.

@@ -224,7 +224,7 @@ namespace AdventurersGuild.Core.Tests
 
             string json = SaveFormat.Write(SaveFormat.Capture(g));
             var data = SaveFormat.Read(json);
-            Assert.AreEqual(55, SaveFormat.Version); // 55: hardcore guilds and badly hurt adventurers
+            Assert.AreEqual(56, SaveFormat.Version); // 56: per-job secondary skills
             Assert.AreEqual(SaveFormat.Version, data.Version);
 
             var loaded = SaveFormat.Restore(data);

@@ -410,7 +410,7 @@ public partial class GuildBootstrap
         ArenaBootstrap.BossStats = guild.PlayerStats;
         ArenaBootstrap.BossClass = guild.PlayerClass;
         ArenaBootstrap.BossKingdom = guild.Kingdom;
-        ArenaBootstrap.BossGatheringExperience = guild.ActivePlayerGatheringExperience;
+        ArenaBootstrap.BossGatheringExperience = guild.ActivePlayerJobExperience(GatherJob.Miner);
         SceneSwitch.Load(ArenaBootstrap.SceneName, ArenaBootstrap.Boot, title, "Preparando la mazmorra…");
     }
 
@@ -425,12 +425,12 @@ public partial class GuildBootstrap
         if (save) Save();
     }
 
-    // Gathering experience earned mining in a cave outing; logs 'Recolección nivel N' on level up.
+    // Miner experience earned mining in a cave outing; logs 'Minero nivel N' on level up.
     void CollectBossGatheringExperience(int amount, bool save = true)
     {
         if (amount <= 0) return;
-        int levels = guild.GainPlayerGatheringExperience(amount);
-        if (levels > 0) Log($"Recolección nivel {guild.PlayerGatheringLevel}");
+        int levels = guild.GainPlayerJobExperience(GatherJob.Miner, amount);
+        if (levels > 0) Log($"Minero nivel {guild.PlayerJobLevel(GatherJob.Miner)}");
         if (save) Save();
     }
 

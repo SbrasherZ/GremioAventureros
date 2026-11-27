@@ -53,10 +53,16 @@ namespace AdventurersGuild.Core
         // The Boss's stats like any character's: level 1 with the creation points unspent; how they level up is not decided yet.
         public StatBlock PlayerStats = new StatBlock();
         public int PlayerExperience; // toward the next level; 0 at the top level
-        public int PlayerGatheringExperience; // total gathering experience for the Boss (in adventurer mode, PlayerAdventurer holds it)
+        internal readonly int[] playerJobExperience = new int[GatherTuning.JobCount]; // per GatherJob for the Boss (in adventurer mode, PlayerAdventurer holds it); internal: SaveFormat reads and restores it
 
-        public int ActivePlayerGatheringExperience => PlayerAdventurer?.GatheringExperience ?? PlayerGatheringExperience;
-        public int PlayerGatheringLevel => GatheringRules.LevelFromExperience(ActivePlayerGatheringExperience);
+        public int BossJobExperience(GatherJob job)
+        {
+            int index = (int)job;
+            return index >= 0 && index < playerJobExperience.Length ? playerJobExperience[index] : 0;
+        }
+
+        public int ActivePlayerJobExperience(GatherJob job) => PlayerAdventurer?.JobExperience(job) ?? BossJobExperience(job);
+        public int PlayerJobLevel(GatherJob job) => GatheringRules.LevelFromExperience(ActivePlayerJobExperience(job));
 
         // Adds experience and levels the player up (each level gives its points through StatRules.PointsAt).
         // In adventurer mode, progression goes through PlayerAdventurer (capped at MaxLevel(Rank) until ascension) and syncs PlayerStats.
@@ -85,18 +91,19 @@ namespace AdventurersGuild.Core
             return PlayerStats.Level - before;
         }
 
-        // Adds gathering experience to the active player character (PlayerAdventurer in adventurer mode, otherwise the Boss).
-        // Returns gathering levels gained.
-        public int GainPlayerGatheringExperience(int amount)
+        // Adds secondary job experience to the active player character (PlayerAdventurer in adventurer mode, otherwise the Boss).
+        // Returns job levels gained.
+        public int GainPlayerJobExperience(GatherJob job, int amount)
         {
-            if (amount <= 0) return 0;
+            int index = (int)job;
+            if (amount <= 0 || index < 0 || index >= playerJobExperience.Length) return 0;
             var me = PlayerAdventurer;
-            if (me != null) return me.GainGatheringExperience(amount);
-            int before = GatheringRules.LevelFromExperience(PlayerGatheringExperience);
-            long next = (long)PlayerGatheringExperience + amount;
+            if (me != null) return me.GainJobExperience(job, amount);
+            int before = GatheringRules.LevelFromExperience(playerJobExperience[index]);
+            long next = (long)playerJobExperience[index] + amount;
             int maxXp = GatheringRules.MaxExperience;
-            PlayerGatheringExperience = next >= maxXp ? maxXp : (int)next;
-            return GatheringRules.LevelFromExperience(PlayerGatheringExperience) - before;
+            playerJobExperience[index] = next >= maxXp ? maxXp : (int)next;
+            return GatheringRules.LevelFromExperience(playerJobExperience[index]) - before;
         }
         public readonly List<Adventurer> Adventurers = new List<Adventurer>();
         public readonly List<Mission> Board = new List<Mission>();

@@ -6,6 +6,8 @@ public partial class GuildBootstrap
 {
     const float InventoryStatsPageRowHeight = 26f, InventoryStatsPageButtonSize = 24f, InventoryStatsPageValueWidth = 70f;
     const float InventoryStatsXpBarHeight = 22f;
+    const float InventoryJobRowHeight = 18f, InventoryJobMinRowHeight = 12f, InventoryJobRowGap = 2f, InventoryJobBarHeight = 15f;
+    const float InventoryJobNameWidth = 96f, InventoryJobLevelWidth = 54f;
     const float HudXpBarWidth = 360f, HudXpBarHeight = 18f, HudXpBarBottomMargin = 6f, HudXpBarSideMargin = 16f;
     const float XpBarBorderWidth = 1f;
 
@@ -76,18 +78,14 @@ public partial class GuildBootstrap
         GUI.color = prev;
     }
 
-    // Draws the player's gathering level and experience bar inside the Atributos page.
-    void DrawGatheringExperienceBar(Rect rect)
+    // Draws one thin secondary job experience bar inside the Atributos page.
+    void DrawJobExperienceBar(Rect rect, int current, int need, bool atCap)
     {
-        if (guild == null || rect.width <= 2f || rect.height <= 2f) return;
+        if (rect.width <= 2f || rect.height <= 2f) return;
         EnsureXpBarStyles();
 
-        var (level, current, need) = GatheringRules.ProgressFromExperience(guild.ActivePlayerGatheringExperience);
-        bool atCap = level >= GatherTuning.MaxLevel;
         float share = atCap ? 1f : (need > 0 ? Mathf.Clamp01((float)current / need) : 1f);
-        string label = atCap
-            ? $"Nivel {level} · máximo"
-            : $"Nivel {level} · {current} / {need} exp";
+        string label = atCap ? "máximo" : $"{current} / {need}";
 
         DrawSolidRect(rect, XpBarTrackColor);
         float innerW = Mathf.Max(0f, (rect.width - XpBarBorderWidth * 2f) * share);
@@ -101,9 +99,9 @@ public partial class GuildBootstrap
 
         Color prev = GUI.color;
         GUI.color = XpBarShadowColor;
-        GUI.Label(new Rect(rect.x + 1f, rect.y + 1f, rect.width, rect.height), label, xpBarLabelStyle);
+        GUI.Label(new Rect(rect.x + 1f, rect.y + 1f, rect.width, rect.height), label, xpBarHudLabelStyle);
         GUI.color = Color.white;
-        GUI.Label(rect, label, xpBarLabelStyle);
+        GUI.Label(rect, label, xpBarHudLabelStyle);
         GUI.color = prev;
     }
 
@@ -174,15 +172,38 @@ public partial class GuildBootstrap
             inventoryStatLeftStyle);
 
         y += summaryH + barGap;
-        int gatherLevel = guild.PlayerGatheringLevel;
-        GUI.Label(new Rect(x, y, w, headerH), $"Recolección · Nivel {gatherLevel}", inventoryBoxHeadingStyle);
+        GUI.Label(new Rect(x, y, w, headerH), "Oficios secundarios", inventoryBoxHeadingStyle);
         y += headerH + barGap * 0.5f;
-        DrawGatheringExperienceBar(new Rect(x, y, w, barH));
-        y += barH + barGap * 0.5f;
-        float mineSec = GatheringRules.MineSeconds(gatherLevel);
-        float oreBonusPct = GatheringRules.OreChanceBonus(gatherLevel) * 100f;
-        float extraOrePct = GatheringRules.ExtraOreChance(gatherLevel) * 100f;
-        GUI.Label(new Rect(x, y, w, Mathf.Max(rowH, rect.yMax - y - pad)),
+
+        float jobGap = Mathf.Round(InventoryJobRowGap * s);
+        float noteH = Mathf.Round(InventoryInfoRowHeight * s);
+        float availForJobs = rect.yMax - pad - noteH - barGap - y;
+        float jobRowH = Mathf.Min(Mathf.Round(InventoryJobRowHeight * s),
+            Mathf.Floor((availForJobs - jobGap * (GatherTuning.JobCount - 1)) / GatherTuning.JobCount));
+        jobRowH = Mathf.Max(Mathf.Round(InventoryJobMinRowHeight * s), jobRowH);
+        float jobBarH = Mathf.Min(jobRowH, Mathf.Round(InventoryJobBarHeight * s));
+        float nameW = Mathf.Round(InventoryJobNameWidth * s);
+        float levelW = Mathf.Round(InventoryJobLevelWidth * s);
+        float jobBarW = Mathf.Max(0f, w - nameW - levelW - barGap * 2f);
+
+        for (int i = 0; i < GatherTuning.JobCount; i++)
+        {
+            var job = (GatherJob)i;
+            var (jobLevel, current, need) = GatheringRules.ProgressFromExperience(guild.ActivePlayerJobExperience(job));
+            bool atCap = jobLevel >= GatherTuning.MaxLevel;
+            GUI.Label(new Rect(x, y, nameW, jobRowH), DisplayText.Of(job), inventoryStatLeftStyle);
+            GUI.Label(new Rect(x + nameW + barGap, y, levelW, jobRowH), $"Nv. {jobLevel}", inventoryStatRightStyle);
+            float barY = y + (jobRowH - jobBarH) * 0.5f;
+            DrawJobExperienceBar(new Rect(x + nameW + levelW + barGap * 2f, barY, jobBarW, jobBarH), current, need, atCap);
+            y += jobRowH + jobGap;
+        }
+
+        y += barGap - jobGap;
+        int minerLevel = guild.PlayerJobLevel(GatherJob.Miner);
+        float mineSec = GatheringRules.MineSeconds(minerLevel);
+        float oreBonusPct = GatheringRules.OreChanceBonus(minerLevel) * 100f;
+        float extraOrePct = GatheringRules.ExtraOreChance(minerLevel) * 100f;
+        GUI.Label(new Rect(x, y, w, Mathf.Max(noteH, rect.yMax - y - pad)),
             $"Minado {mineSec:0.#} s · +{oreBonusPct:0.#} % mena · +{extraOrePct:0.#} % unidad extra",
             inventoryDimNoteStyle);
     }

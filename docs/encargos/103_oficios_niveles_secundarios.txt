@@ -1,4 +1,4 @@
-Work alone, no subagents. Read CLAUDE.md. Unity 6 project in Juego/. Do NOT run Unity or tests, do NOT run git add or git commit. The tree holds uncommitted work of other sessions: edit only what this task needs, never revert or reformat anything else, keep each file's line endings and UTF-8 accents.
+Work alone, no subagents. Read CLAUDE.md. Unity 6 project in Juego/. Do NOT run Unity or tests, do NOT run git add or git commit. The tree holds uncommitted work of other sessions: do not run any shell command at all (use only your own file reading, search and editing tools, since headless mode denies other commands and the run is lost), edit only what this task needs, never revert or reformat anything else, keep each file's line endings and UTF-8 accents.
 
 TASK: replace the single gathering level with one level per secondary job (save version 56).
 

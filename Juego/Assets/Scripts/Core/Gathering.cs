@@ -2,8 +2,13 @@ using System;
 
 namespace AdventurersGuild.Core
 {
+    // Secondary jobs, stored by index in saves: append only.
+    public enum GatherJob { Miner, Woodcutter, Skinner, Herbalist, Farmer, Hunter, Fisher }
+
     public static class GatherTuning
     {
+        public const int JobCount = 7;
+
         // Slow on purpose (author, 2026-11-24): a vein takes 10 to 15 s at the start; the gathering level only shortens it
         // and raises the yield, it never unlocks anything.
         public const float MineSeconds = 12f;        // seconds holding E to mine one vein cell at gathering level 1
@@ -29,6 +34,9 @@ namespace AdventurersGuild.Core
         public const int CoalOreXp = 4;
         public const int CopperOreXp = 5;
         public const int IronOreXp = 8;
+
+        // Secondary job experience per unit dealt to an adventurer in Guild.HandIn.
+        public const int XpPerHauledUnit = 2;
 
         // Linear gathering level curve (level 1 -> 2 costs XpFirstLevel, each subsequent level adds XpLevelStep).
         // Total 1 -> 100 is 21,384 XP (~8 hours of mining across levels as MineSeconds speeds up from 12 s to 5 s).
@@ -84,6 +92,16 @@ namespace AdventurersGuild.Core
             CaveOre.Coal => GatherTuning.CoalOreXp,
             CaveOre.Iron => GatherTuning.IronOreXp,
             _ => 0,
+        };
+
+        // Maps a hauled resource id to the secondary job that gains experience for it, or null when none applies.
+        public static GatherJob? JobForResource(string resourceId) => resourceId switch
+        {
+            "madera_roble" => GatherJob.Woodcutter,
+            "piedra" or "carbon" or "mineral_cobre" or "mineral_hierro" => GatherJob.Miner,
+            "piel_lobo" or "escama_pantano" or "escama_guiverno" => GatherJob.Skinner,
+            "hierbas" or "hierba_cienaga" or "flor_lunar" => GatherJob.Herbalist,
+            _ => null,
         };
 
         // Experience required to advance from level to level + 1; 0 at or above GatherTuning.MaxLevel.

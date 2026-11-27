@@ -124,7 +124,7 @@ public sealed partial class ArenaBootstrap
         GUILayout.Label(FormatStatsSummary(s, l, Player.Sheet, Player.Passives, ArenaPlayer.Speed), small);
         var (gatherLv, gatherCur, gatherNeed) = GatheringRules.ProgressFromExperience(PlayerGatheringExperience);
         string gatherProgress = gatherNeed > 0 ? $"{gatherCur}/{gatherNeed} exp" : "máximo";
-        GUILayout.Label($"Recolección: nivel {gatherLv} ({gatherProgress} · minado {GatheringRules.MineSeconds(gatherLv):0.#} s)", small);
+        GUILayout.Label($"Minero: nivel {gatherLv} ({gatherProgress} · minado {GatheringRules.MineSeconds(gatherLv):0.#} s)", small);
         // Trial button for Fortificación: the label shows its real effect on this armour (the "dummy" rule, section 4.6).
         float fortifyLeft = Player.Sheet.Remaining(HiddenStat.PhysicalDefence, StatSources.Fortify);
         float withoutFortify = Player.Sheet.Total(HiddenStat.PhysicalDefence) - (fortifyLeft > 0 ? FortifyTuning.Defence : 0);

@@ -721,7 +721,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void KingdomAndGuildNameSurviveSaveRoundTripAndOldSavesMigrateToNoneAndDefaultName()
         {
-            Assert.AreEqual(55, SaveFormat.Version); // 55: hardcore guilds and badly hurt adventurers
+            Assert.AreEqual(56, SaveFormat.Version); // 56: per-job secondary skills
 
             foreach (var info in Kingdoms.Playable)
             {

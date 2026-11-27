@@ -299,60 +299,237 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual((GatherTuning.MaxLevel, 0, 0), GatheringRules.ProgressFromExperience(GatheringRules.MaxExperience));
             Assert.AreEqual((GatherTuning.MaxLevel, 0, 0), GatheringRules.ProgressFromExperience(GatheringRules.MaxExperience + 999));
 
-            // Gathering experience is independent of combat level and routes to PlayerAdventurer in adventurer mode.
+            // Secondary job experience is independent of combat level and routes to PlayerAdventurer in adventurer mode.
             var bossGuild = new Guild();
-            int gainedBoss = bossGuild.GainPlayerGatheringExperience(GatheringRules.ExperienceForLevel(5));
+            int gainedBoss = bossGuild.GainPlayerJobExperience(GatherJob.Miner, GatheringRules.ExperienceForLevel(5));
             Assert.AreEqual(4, gainedBoss);
-            Assert.AreEqual(5, bossGuild.PlayerGatheringLevel);
+            Assert.AreEqual(5, bossGuild.PlayerJobLevel(GatherJob.Miner));
+            Assert.AreEqual(0, bossGuild.GainPlayerJobExperience(GatherJob.Miner, 0));
+            Assert.AreEqual(0, bossGuild.GainPlayerJobExperience(GatherJob.Miner, -10));
             Assert.AreEqual(StatTuning.MinLevel, bossGuild.PlayerStats.Level, "Combat level must stay unchanged");
 
             var advGuild = new Guild();
             var playerAdv = new Adventurer("Mina") { ViewerId = Guild.PlayerViewerId };
             advGuild.Adventurers.Add(playerAdv);
-            int gainedAdv = advGuild.GainPlayerGatheringExperience(GatheringRules.MaxExperience + 1000);
+            int gainedAdv = advGuild.GainPlayerJobExperience(GatherJob.Miner, GatheringRules.MaxExperience + 1000);
             Assert.AreEqual(GatherTuning.MaxLevel - GatherTuning.MinLevel, gainedAdv);
-            Assert.AreEqual(GatherTuning.MaxLevel, advGuild.PlayerGatheringLevel);
-            Assert.AreEqual(GatheringRules.MaxExperience, playerAdv.GatheringExperience);
-            Assert.AreEqual(0, advGuild.PlayerGatheringExperience);
+            Assert.AreEqual(GatherTuning.MaxLevel, advGuild.PlayerJobLevel(GatherJob.Miner));
+            Assert.AreEqual(GatheringRules.MaxExperience, playerAdv.JobExperience(GatherJob.Miner));
+            Assert.AreEqual(0, advGuild.BossJobExperience(GatherJob.Miner));
             Assert.AreEqual(1, playerAdv.Level, "Adventurer combat level must stay unchanged");
+        }
+
+        [Test]
+        public void SecondaryJobsLevelIndependently()
+        {
+            var jobs = (GatherJob[])Enum.GetValues(typeof(GatherJob));
+            Assert.AreEqual(GatherTuning.JobCount, jobs.Length);
+            Assert.AreEqual(7, GatherTuning.JobCount);
+
+            var adv = new Adventurer("Bran");
+            var g = new Guild();
+            foreach (var job in jobs)
+            {
+                Assert.AreEqual(0, adv.JobExperience(job));
+                Assert.AreEqual(GatherTuning.MinLevel, adv.JobLevel(job));
+                Assert.AreEqual(0, g.ActivePlayerJobExperience(job));
+                Assert.AreEqual(GatherTuning.MinLevel, g.PlayerJobLevel(job));
+            }
+
+            // Advancing one job leaves every other job untouched, on both Adventurer and Guild.
+            for (int i = 0; i < jobs.Length; i++)
+            {
+                var target = jobs[i];
+                int targetLevel = 2 + i * 3;
+                int xp = GatheringRules.ExperienceForLevel(targetLevel) + i;
+                int gainedAdv = adv.GainJobExperience(target, xp);
+                int gainedBoss = g.GainPlayerJobExperience(target, xp);
+                Assert.AreEqual(targetLevel - GatherTuning.MinLevel, gainedAdv);
+                Assert.AreEqual(targetLevel - GatherTuning.MinLevel, gainedBoss);
+
+                for (int j = 0; j < jobs.Length; j++)
+                {
+                    if (j <= i)
+                    {
+                        int expectedLevel = 2 + j * 3;
+                        int expectedXp = GatheringRules.ExperienceForLevel(expectedLevel) + j;
+                        Assert.AreEqual(expectedXp, adv.JobExperience(jobs[j]));
+                        Assert.AreEqual(expectedLevel, adv.JobLevel(jobs[j]));
+                        Assert.AreEqual(expectedXp, g.ActivePlayerJobExperience(jobs[j]));
+                        Assert.AreEqual(expectedLevel, g.PlayerJobLevel(jobs[j]));
+                    }
+                    else
+                    {
+                        Assert.AreEqual(0, adv.JobExperience(jobs[j]), $"{jobs[j]} must stay at 0");
+                        Assert.AreEqual(GatherTuning.MinLevel, adv.JobLevel(jobs[j]), $"{jobs[j]} must stay at level 1");
+                        Assert.AreEqual(0, g.ActivePlayerJobExperience(jobs[j]), $"Boss {jobs[j]} must stay at 0");
+                        Assert.AreEqual(GatherTuning.MinLevel, g.PlayerJobLevel(jobs[j]), $"Boss {jobs[j]} must stay at level 1");
+                    }
+                }
+            }
+
+            // Amounts <= 0 are ignored and XP caps at GatheringRules.MaxExperience.
+            Assert.AreEqual(0, adv.GainJobExperience(GatherJob.Fisher, 0));
+            Assert.AreEqual(0, adv.GainJobExperience(GatherJob.Fisher, -50));
+            adv.GainJobExperience(GatherJob.Fisher, GatheringRules.MaxExperience + 5000);
+            Assert.AreEqual(GatheringRules.MaxExperience, adv.JobExperience(GatherJob.Fisher));
+            Assert.AreEqual(GatherTuning.MaxLevel, adv.JobLevel(GatherJob.Fisher));
+        }
+
+        [Test]
+        public void HandInGrantsJobExperienceByResourceAndAdventurerAndIgnoresUnmappedIds()
+        {
+            Assert.AreEqual(2, GatherTuning.XpPerHauledUnit);
+
+            Assert.AreEqual(GatherJob.Woodcutter, GatheringRules.JobForResource("madera_roble"));
+            foreach (string id in new[] { "piedra", "carbon", "mineral_cobre", "mineral_hierro" })
+                Assert.AreEqual(GatherJob.Miner, GatheringRules.JobForResource(id), id);
+            foreach (string id in new[] { "piel_lobo", "escama_pantano", "escama_guiverno" })
+                Assert.AreEqual(GatherJob.Skinner, GatheringRules.JobForResource(id), id);
+            foreach (string id in new[] { "hierbas", "hierba_cienaga", "flor_lunar" })
+                Assert.AreEqual(GatherJob.Herbalist, GatheringRules.JobForResource(id), id);
+            foreach (string id in new[] { "gel_slime", "seda_arana", "lingote_cobre", "", null })
+                Assert.IsNull(GatheringRules.JobForResource(id), id ?? "null");
+
+            var story = RealData();
+            var g = new Guild { Story = story, Copper = 10000 };
+            var a = new Adventurer("Ana");
+            var b = new Adventurer("Bram");
+            g.Adventurers.AddRange(new[] { a, b });
+
+            var wood = story.FindResource("madera_roble");
+            var stone = story.FindResource("piedra");
+            var pelt = story.FindResource("piel_lobo");
+            var herbs = story.FindResource("hierbas");
+            var gel = story.FindResource("gel_slime");
+            Assert.IsNotNull(wood);
+            Assert.IsNotNull(stone);
+            Assert.IsNotNull(pelt);
+            Assert.IsNotNull(herbs);
+            Assert.IsNotNull(gel);
+
+            // Round-robin dealing across [a, b]:
+            // 3 wood  -> a gets 2 (indices 0,2), b gets 1 (index 1)
+            // 2 stone -> b gets 1 (index 3), a gets 1 (index 4)
+            // 1 pelt  -> b gets 1 (index 5)
+            // 2 herbs -> a gets 1 (index 6), b gets 1 (index 7)
+            // 4 gel   -> unmapped, gives nothing to either adventurer
+            var haul = new Haul();
+            haul.Items.Add((wood, 3));
+            haul.Items.Add((stone, 2));
+            haul.Items.Add((pelt, 1));
+            haul.Items.Add((herbs, 2));
+            haul.Items.Add((gel, 4));
+
+            g.HandIn(haul, new[] { a, b });
+
+            Assert.AreEqual(2 * GatherTuning.XpPerHauledUnit, a.JobExperience(GatherJob.Woodcutter));
+            Assert.AreEqual(1 * GatherTuning.XpPerHauledUnit, b.JobExperience(GatherJob.Woodcutter));
+            Assert.AreEqual(1 * GatherTuning.XpPerHauledUnit, a.JobExperience(GatherJob.Miner));
+            Assert.AreEqual(1 * GatherTuning.XpPerHauledUnit, b.JobExperience(GatherJob.Miner));
+            Assert.AreEqual(0, a.JobExperience(GatherJob.Skinner));
+            Assert.AreEqual(1 * GatherTuning.XpPerHauledUnit, b.JobExperience(GatherJob.Skinner));
+            Assert.AreEqual(1 * GatherTuning.XpPerHauledUnit, a.JobExperience(GatherJob.Herbalist));
+            Assert.AreEqual(1 * GatherTuning.XpPerHauledUnit, b.JobExperience(GatherJob.Herbalist));
+
+            foreach (var unused in new[] { GatherJob.Farmer, GatherJob.Hunter, GatherJob.Fisher })
+            {
+                Assert.AreEqual(0, a.JobExperience(unused));
+                Assert.AreEqual(0, b.JobExperience(unused));
+            }
+
+            // An unmapped-only haul gives zero experience in every job.
+            var c = new Adventurer("Ciro");
+            var unmappedHaul = new Haul();
+            unmappedHaul.Items.Add((gel, 5));
+            g.HandIn(unmappedHaul, new[] { c });
+            foreach (GatherJob job in Enum.GetValues(typeof(GatherJob)))
+                Assert.AreEqual(0, c.JobExperience(job));
         }
 
         [Test]
         public void GatheringExperienceSaveRoundTripAndOldSaveMigration()
         {
+            var jobs = (GatherJob[])Enum.GetValues(typeof(GatherJob));
             var g = new Guild();
-            g.GainPlayerGatheringExperience(GatheringRules.ExperienceForLevel(12) + 7);
             var a = new Adventurer("Bran");
-            a.GainGatheringExperience(GatheringRules.ExperienceForLevel(25) + 11);
+            for (int i = 0; i < jobs.Length; i++)
+            {
+                g.GainPlayerJobExperience(jobs[i], GatheringRules.ExperienceForLevel(2 + i * 4) + i + 1);
+                a.GainJobExperience(jobs[i], GatheringRules.ExperienceForLevel(3 + i * 5) + i * 2);
+            }
             g.Adventurers.Add(a);
 
             string json = SaveFormat.Write(SaveFormat.Capture(g));
-            var restored = SaveFormat.Restore(SaveFormat.Read(json));
+            var read = SaveFormat.Read(json);
+            Assert.AreEqual(56, SaveFormat.Version);
+            Assert.AreEqual(SaveFormat.Version, read.Version);
+            var restored = SaveFormat.Restore(read);
 
-            Assert.AreEqual(g.PlayerGatheringExperience, restored.PlayerGatheringExperience);
-            Assert.AreEqual(12, restored.PlayerGatheringLevel);
-            Assert.AreEqual(a.GatheringExperience, restored.Adventurers[0].GatheringExperience);
-            Assert.AreEqual(25, restored.Adventurers[0].GatheringLevel);
+            foreach (var job in jobs)
+            {
+                Assert.AreEqual(g.ActivePlayerJobExperience(job), restored.ActivePlayerJobExperience(job), $"Boss {job}");
+                Assert.AreEqual(g.PlayerJobLevel(job), restored.PlayerJobLevel(job), $"Boss level {job}");
+                Assert.AreEqual(a.JobExperience(job), restored.Adventurers[0].JobExperience(job), $"Adv {job}");
+                Assert.AreEqual(a.JobLevel(job), restored.Adventurers[0].JobLevel(job), $"Adv level {job}");
+            }
 
-            // Clamping on hand-edited out-of-range values.
-            var clampedData = SaveFormat.Capture(g);
-            clampedData.PlayerGatheringExperience = GatheringRules.MaxExperience + 9999;
-            clampedData.Adventurers[0].GatheringExperience = -40;
-            var clamped = SaveFormat.Restore(clampedData);
-            Assert.AreEqual(GatheringRules.MaxExperience, clamped.PlayerGatheringExperience);
-            Assert.AreEqual(GatherTuning.MaxLevel, clamped.PlayerGatheringLevel);
-            Assert.AreEqual(0, clamped.Adventurers[0].GatheringExperience);
-            Assert.AreEqual(GatherTuning.MinLevel, clamped.Adventurers[0].GatheringLevel);
+            // Clamping on out-of-range values and tolerance for null, shorter and longer arrays.
+            var edgeData = SaveFormat.Capture(g);
+            edgeData.PlayerJobExperience = new[] { GatheringRules.MaxExperience + 9999, -40, 55 }; // shorter + out-of-range
+            edgeData.Adventurers[0].JobExperience = null; // null
+            var longerAdv = new AdventurerData
+            {
+                Name = "Largo",
+                Rank = Rank.F,
+                Level = 1,
+                JobExperience = new[] { 10, 20, 30, 40, 50, 60, 70, 80, 90 }, // longer than JobCount
+            };
+            edgeData.Adventurers.Add(longerAdv);
 
-            // Pre-v49 save migrates missing gathering fields safely to 0 (level 1).
+            var edge = SaveFormat.Restore(edgeData);
+            Assert.AreEqual(GatheringRules.MaxExperience, edge.ActivePlayerJobExperience(GatherJob.Miner));
+            Assert.AreEqual(GatherTuning.MaxLevel, edge.PlayerJobLevel(GatherJob.Miner));
+            Assert.AreEqual(0, edge.ActivePlayerJobExperience(GatherJob.Woodcutter));
+            Assert.AreEqual(55, edge.ActivePlayerJobExperience(GatherJob.Skinner));
+            Assert.AreEqual(0, edge.ActivePlayerJobExperience(GatherJob.Herbalist));
+            foreach (var job in jobs)
+                Assert.AreEqual(0, edge.Adventurers[0].JobExperience(job), $"null array restores 0 for {job}");
+            for (int i = 0; i < jobs.Length; i++)
+                Assert.AreEqual((i + 1) * 10, edge.Adventurers[1].JobExperience(jobs[i]), $"longer array keeps valid index {i}");
+
+            // Version 55 save moves PlayerGatheringExperience and AdventurerData.GatheringExperience into Miner, other jobs 0.
+            int bossMinerXp = GatheringRules.ExperienceForLevel(12) + 7;
+            int advMinerXp = GatheringRules.ExperienceForLevel(25) + 11;
+            string v55 = $"{{\"Version\":55,\"PlayerGatheringExperience\":{bossMinerXp},\"Adventurers\":[{{\"Name\":\"Bran\",\"Rank\":0,\"Level\":1,\"GatheringExperience\":{advMinerXp}}}]}}";
+            var v55Data = SaveFormat.Read(v55);
+            Assert.AreEqual(SaveFormat.Version, v55Data.Version);
+            var fromV55 = SaveFormat.Restore(v55Data);
+            Assert.AreEqual(bossMinerXp, fromV55.ActivePlayerJobExperience(GatherJob.Miner));
+            Assert.AreEqual(12, fromV55.PlayerJobLevel(GatherJob.Miner));
+            Assert.AreEqual(advMinerXp, fromV55.Adventurers[0].JobExperience(GatherJob.Miner));
+            Assert.AreEqual(25, fromV55.Adventurers[0].JobLevel(GatherJob.Miner));
+            foreach (var job in jobs)
+            {
+                if (job == GatherJob.Miner) continue;
+                Assert.AreEqual(0, fromV55.ActivePlayerJobExperience(job), $"v55 Boss {job} must be 0");
+                Assert.AreEqual(GatherTuning.MinLevel, fromV55.PlayerJobLevel(job), $"v55 Boss {job} must be level 1");
+                Assert.AreEqual(0, fromV55.Adventurers[0].JobExperience(job), $"v55 Adv {job} must be 0");
+                Assert.AreEqual(GatherTuning.MinLevel, fromV55.Adventurers[0].JobLevel(job), $"v55 Adv {job} must be level 1");
+            }
+
+            // Pre-v49 save migrates missing gathering fields safely to 0 (level 1) in all jobs.
             const string v48 = "{\"Version\":48,\"Adventurers\":[{\"Name\":\"Aldric\",\"Rank\":0,\"Level\":1}]}";
             var oldData = SaveFormat.Read(v48);
             Assert.AreEqual(SaveFormat.Version, oldData.Version);
             var migrated = SaveFormat.Restore(oldData);
-            Assert.AreEqual(0, migrated.PlayerGatheringExperience);
-            Assert.AreEqual(GatherTuning.MinLevel, migrated.PlayerGatheringLevel);
-            Assert.AreEqual(0, migrated.Adventurers[0].GatheringExperience);
-            Assert.AreEqual(GatherTuning.MinLevel, migrated.Adventurers[0].GatheringLevel);
+            foreach (var job in jobs)
+            {
+                Assert.AreEqual(0, migrated.ActivePlayerJobExperience(job));
+                Assert.AreEqual(GatherTuning.MinLevel, migrated.PlayerJobLevel(job));
+                Assert.AreEqual(0, migrated.Adventurers[0].JobExperience(job));
+                Assert.AreEqual(GatherTuning.MinLevel, migrated.Adventurers[0].JobLevel(job));
+            }
         }
 
         [Test]

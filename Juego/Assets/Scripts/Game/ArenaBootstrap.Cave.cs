@@ -1664,7 +1664,7 @@ public sealed partial class ArenaBootstrap
         }
         if (levelAfter > levelBefore)
         {
-            string levelUpLine = $"Recolección nivel {levelAfter}";
+            string levelUpLine = $"Minero nivel {levelAfter}";
             Note(levelUpLine);
             Floating(entry.WallSpot + Vector3.up * 0.7f, levelUpLine, UiTheme.AccentColor);
             Banner(levelUpLine, 2.5f);

@@ -224,3 +224,9 @@ EditMode completo: 856 en verde, 1 omitida (incluye recolección, fundición, ar
   - Segundo Aliento: sus 50 van al Vigor. Respiro sigue sobre la Resistencia.
   - Estadísticas ocultas del grupo B (sin ninguna fuente todavía): vida, resistencia, vigor y maná máximos, las tres regeneraciones, costo y enfriamiento. Sin topes nuevos.
   - HUD: barra de Vigor violeta (0,68, 0,42, 0,95); ancho del costo 44 px.
+
+## Oficios, tanda 1: un nivel por trabajo secundario (2026-11-27, probada en pruebas)
+- **Estado**: compilada y probada. EditMode 928: 927 en verde, 1 omitida. Página «Atributos» (1280×720 y 1920×1080) y ficha del NPC (1280×720) revisadas en captura. PlayMode `OutingCaveTests` y `OutingArenaTests`: 36 de 36.
+- **Archivos**: `Core/Gathering.cs`, `Model.cs`, `Guild.cs`, `Guild.Town.cs`, `Save.cs`; `Game/DisplayText.cs`, `GuildBootstrap*.cs`, `ArenaBootstrap*.cs`.
+- **Qué probar jugando**: cargar una partida vieja (el nivel de recolección pasa a Minero); minar en la cueva y ver el aviso «Minero nivel N»; después de unos días, ficha de un NPC (fila «Oficios»).
+- **Números nuevos**: 2 de experiencia por unidad traída por un NPC (`GatherTuning.XpPerHauledUnit`); curva sin cambios.

@@ -36,7 +36,7 @@ namespace AdventurersGuild.Core
         public Rank Rank;      // rises only through the ascension mission
         public int Level;      // rises with experience, within the levels of the current rank
         public int Experience; // toward the next level
-        public int GatheringExperience; // total gathering experience (separate from combat level; GatherTuning.MinLevel..MaxLevel)
+        internal readonly int[] jobExperience = new int[GatherTuning.JobCount]; // per GatherJob, by enum index; internal: SaveFormat reads and restores it
         public int AscensionCooldown; // missions left to finish before trying the ascension again
         public int InjuredUntilDay;   // badly hurt: no missions before this guild day (Guild.IsInjured)
         public int Grudges;    // ignored at the counter: leaves the guild at Guild.GrudgesToLeave
@@ -104,17 +104,24 @@ namespace AdventurersGuild.Core
             if (Level >= MaxLevel(Rank)) Experience = 0;
         }
 
-        public int GatheringLevel => GatheringRules.LevelFromExperience(GatheringExperience);
-
-        // Adds gathering experience up to GatheringRules.MaxExperience. Returns levels gained.
-        public int GainGatheringExperience(int amount)
+        public int JobExperience(GatherJob job)
         {
-            if (amount <= 0) return 0;
-            int before = GatheringLevel;
-            long next = (long)GatheringExperience + amount;
+            int index = (int)job;
+            return index >= 0 && index < jobExperience.Length ? jobExperience[index] : 0;
+        }
+
+        public int JobLevel(GatherJob job) => GatheringRules.LevelFromExperience(JobExperience(job));
+
+        // Adds experience to one secondary job up to GatheringRules.MaxExperience. Returns levels gained.
+        public int GainJobExperience(GatherJob job, int amount)
+        {
+            int index = (int)job;
+            if (amount <= 0 || index < 0 || index >= jobExperience.Length) return 0;
+            int before = GatheringRules.LevelFromExperience(jobExperience[index]);
+            long next = (long)jobExperience[index] + amount;
             int maxXp = GatheringRules.MaxExperience;
-            GatheringExperience = next >= maxXp ? maxXp : (int)next;
-            return GatheringLevel - before;
+            jobExperience[index] = next >= maxXp ? maxXp : (int)next;
+            return GatheringRules.LevelFromExperience(jobExperience[index]) - before;
         }
 
         internal void Ascend()

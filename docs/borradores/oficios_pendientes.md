@@ -39,7 +39,16 @@ Pedido del autor (2026-11-27): programar las funciones de cada oficio, servicio 
 | Granjero | Trigo y cultivos (patios o granjas del gremio) | Campos en los mapas, sin trigo |
 | Cazador, pescador | Carne, peces | Puntos de pesca |
 
-Hoy hay **un solo nivel de recolección** (`Core/Gathering.cs`): hay que separarlo por oficio y migrar las partidas.
+Cada secundario tiene su propio nivel (`Core/Gathering.cs`, guardado 56).
+
+## Tandas aprobadas (2026-11-27)
+1. **Hecha**: un nivel por secundario y migración de partidas.
+2. Mostrador de Tienda con pestañas: libros, recursos, cantimploras.
+3. Vender lo del almacén y tasación obligatoria; sacar la vitrina construible.
+4. Pozo de la plaza, cantimploras y fogatas.
+5. Cocinero: pan, venta mano a mano, tienda de comida; recién ahí sacar el pan infinito.
+
+Cada tanda trae su parte de la IA de los NPC.
 
 ## Servicios
 | Servicio | Cómo gana | Cupo por jugadores activos | Qué pide construir |

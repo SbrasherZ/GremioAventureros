@@ -660,7 +660,7 @@ public partial class GuildBootstrap : MonoBehaviour
             ArenaBootstrap.BossStats = guild.PlayerStats;
             ArenaBootstrap.BossClass = guild.PlayerClass;
             ArenaBootstrap.BossKingdom = guild.Kingdom;
-            ArenaBootstrap.BossGatheringExperience = guild.ActivePlayerGatheringExperience;
+            ArenaBootstrap.BossGatheringExperience = guild.ActivePlayerJobExperience(GatherJob.Miner);
             SceneSwitch.Load(ArenaBootstrap.SceneName, ArenaBootstrap.Boot, "Arena", "Preparando la arena…");
             return;
         }
@@ -2309,6 +2309,19 @@ public partial class GuildBootstrap : MonoBehaviour
         GUILayout.EndArea();
     }
 
+    static string FormatAdventurerJobs(Adventurer a)
+    {
+        var trained = new List<string>();
+        for (int i = 0; i < GatherTuning.JobCount; i++)
+        {
+            var job = (GatherJob)i;
+            int level = a.JobLevel(job);
+            if (level > GatherTuning.MinLevel)
+                trained.Add($"{DisplayText.Of(job)} nivel {level}");
+        }
+        return trained.Count > 0 ? string.Join(", ", trained) : "Todos nivel 1";
+    }
+
     // Reused by the right-side NPC card and the Boss menu; npc may be null for adventurers away or offline.
     void DrawAdventurerSheet(Adventurer a, AdventurerNpc npc)
     {
@@ -2335,7 +2348,7 @@ public partial class GuildBootstrap : MonoBehaviour
 
         Row("Clase", DisplayText.ClassOf(a));
         Row("Rango", $"{a.Rank} · nivel {a.Level}{(a.IsHero ? ", Héroe" : "")}");
-        Row("Recolec.", $"nivel {a.GatheringLevel}");
+        Row("Oficios", FormatAdventurerJobs(a));
         string traits = TraitList(a);
         if (traits != "")
             Row("Rasgos", traits);

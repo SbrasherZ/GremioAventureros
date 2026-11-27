@@ -217,7 +217,15 @@ namespace AdventurersGuild.Core
         {
             int next = 0;
             foreach (var (r, n) in h.Items)
-                for (int i = 0; i < n; i++, next++) Add(party[next % party.Count].Pack, r.Id, 1);
+            {
+                var job = GatheringRules.JobForResource(r.Id);
+                for (int i = 0; i < n; i++, next++)
+                {
+                    var adv = party[next % party.Count];
+                    Add(adv.Pack, r.Id, 1);
+                    if (job is GatherJob j) adv.GainJobExperience(j, GatherTuning.XpPerHauledUnit);
+                }
+            }
             foreach (var a in party) SellPack(a, h);
         }
 

@@ -11,6 +11,9 @@ Actualizado: 2026-11-19. Es el punto de partida para retomar en una conversació
 **Commit**: solo los archivos propios de la sesión; quedan sin commit sus partes en `tela_base.py` (mezclado con la túnica y el uniforme), `DECISIONES.md`, `DISENO.md`, `ESTADO.md` y `kit-armaduras/SKILL.md`.
 **Sigue (autor, 2026-11-26)**: **mago Raro con más fan service para las lanzadoras** (mostrar antes el enfoque con un ejemplo corto); ideas guardadas para Raro y arriba: puños de encaje, borlas, franja ancha de runas, lazo grande, bolsita o libro encadenado. Exportar las bases a Unity espera el recorte en Unity del chat de la túnica.
 
+## Oficios (2026-11-27, chat «oficios»)
+Diseño aprobado y tandas en [borradores/oficios_pendientes.md](borradores/oficios_pendientes.md). **Tanda 1 hecha**: un nivel por trabajo secundario (guardado 56), página «Oficios secundarios» en Atributos y fila «Oficios» en la ficha del NPC; lo traído por NPC da 2 de experiencia por unidad. **Sigue**: tanda 2 (Mostrador de Tienda con pestañas «Recursos» y «Libros de trabajo», cantimploras). Qué falta probar: `PENDIENTE_DE_PROBAR.md`.
+
 ## Traspaso del chat coordinador (2026-11-26)
 El chat coordinador se llenó (autor: «creá un nuevo subchat, este se llenó ya»). El nuevo sigue su trabajo: coordinar chats, delegar código a Neon (`agy`, `gemini-4-neon-high`), revisar, commitear con rutas explícitas, anotar decisiones y responder corto en español. Pedido vigente (2026-11-25): «todo lo que sea programable»; lo construido sin probar se anota en [PENDIENTE_DE_PROBAR.md](PENDIENTE_DE_PROBAR.md) y se prueba junto cuando Unity esté libre, devolviendo a Neon lo que haga falta.
 - **Hoy (commiteado)**: modo Aventurero e invitar al grupo, cristal de clase, recolección con niveles y fundición, 11 arreglos del Aventurero, reinos con menú de elección, tutorial del Jefe con la consejera Elisa (aprobada: «queda así»), ropa del Jefe y guantes (`bf28ea6`, sin push), encargos tanda 1 y zonas (`6557d88`).
