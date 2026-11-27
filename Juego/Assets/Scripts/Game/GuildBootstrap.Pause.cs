@@ -29,6 +29,13 @@ public partial class GuildBootstrap
         (UiStyle.Ledger, "Libro de cuentas"),
     };
 
+    static readonly (float Scale, string Label)[] UiScaleOptions =
+    {
+        (GameSettings.UiScaleNormal, "Normal"),
+        (GameSettings.UiScaleLarge, "Grande"),
+        (GameSettings.UiScaleExtraLarge, "Muy grande"),
+    };
+
     static readonly (FullScreenMode Mode, string Label)[] DisplayModeOptions =
     {
         (FullScreenMode.ExclusiveFullScreen, "Pantalla completa"),
@@ -695,8 +702,20 @@ public partial class GuildBootstrap
                 GameSettings.Style = option.Style;
         }
         GUILayout.EndHorizontal();
+        GUILayout.Space(rowGap);
+        GUILayout.Label("Tamaño del texto", UiTheme.WindowText);
         GUILayout.Space(tightGap);
-        GUILayout.Label("El tamaño del HUD se podrá cambiar más adelante.", UiTheme.WindowSmall);
+        float currentUiScale = GameSettings.UiScale;
+        GUILayout.BeginHorizontal();
+        foreach (var option in UiScaleOptions)
+        {
+            string label = Mathf.Approximately(option.Scale, currentUiScale)
+                ? $"<color=#{accentHex}>{option.Label}</color>"
+                : option.Label;
+            if (UiTheme.FitButton(label, UiTheme.Button, optH))
+                GameSettings.UiScale = option.Scale;
+        }
+        GUILayout.EndHorizontal();
 
         // --- Twitch ---
         GUILayout.Space(sectionGap);

@@ -51,8 +51,13 @@ public static class UiTheme
     static Font fallbackFont;
     static int fitStyleCacheVersion = -1;
 
+    const float ReferenceScreenHeight = 900f;
+    const float MinScreenScale = 1.0f;
+    const float MaxScreenScale = 1.6f;
+
     static int lastHeight = -1;
     static UiStyle lastStyle = (UiStyle)(-1);
+    static float lastUiScale = -1f;
     static bool dirty = true;
     static bool builtWithSkin;
     static int version;
@@ -72,7 +77,8 @@ public static class UiTheme
     static GUIStyle noteText;
     static GUIStyle noteButton;
 
-    public static float Scale => Mathf.Clamp(Screen.height / 900f, 0.85f, 1.6f);
+    public static float Scale =>
+        Mathf.Clamp(Screen.height / ReferenceScreenHeight, MinScreenScale, MaxScreenScale) * GameSettings.EffectiveUiScale;
 
     public static int BodyFontSize => Mathf.RoundToInt(16f * Scale);
     public static int SmallFontSize => Mathf.RoundToInt(13f * Scale);
@@ -115,17 +121,19 @@ public static class UiTheme
     {
         UiStyle style = GameSettings.Style;
         int h = Screen.height;
+        float uiScale = GameSettings.EffectiveUiScale;
         bool inOnGui = Event.current != null;
-        if (!dirty && h == lastHeight && style == lastStyle && window != null && (!inOnGui || builtWithSkin))
+        if (!dirty && h == lastHeight && style == lastStyle && Mathf.Approximately(uiScale, lastUiScale) && window != null && (!inOnGui || builtWithSkin))
             return;
 
-        Build(style, h, inOnGui);
+        Build(style, h, uiScale, inOnGui);
     }
 
-    static void Build(UiStyle style, int screenHeight, bool inOnGui)
+    static void Build(UiStyle style, int screenHeight, float uiScale, bool inOnGui)
     {
         lastStyle = style;
         lastHeight = screenHeight;
+        lastUiScale = uiScale;
         dirty = false;
         builtWithSkin = inOnGui;
         version++;

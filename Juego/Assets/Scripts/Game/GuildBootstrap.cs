@@ -44,7 +44,7 @@ public partial class GuildBootstrap : MonoBehaviour
     static readonly string[] DevTabNames = { "Números", "Aventureros", "Registro" };
     LogTab logTab = LogTab.Adventures;
     string logActorFilter;
-    Vector2 logScroll, adventurerScroll, leftPanelScroll;
+    Vector2 logScroll, adventurerScroll, leftPanelScroll, numbersScroll, npcSheetScroll, partyNoteScroll;
     static readonly string[] LogTabNames = { "Aventuras", "Comida y bebida", "Social", "Muertes", "Ventas", "Poblado" };
     string banner; // promotion of the guild, shown for a few seconds
     float bannerUntil;
@@ -101,6 +101,7 @@ public partial class GuildBootstrap : MonoBehaviour
     Mission partyMission;
     bool showPartyNote;
     AdventurerNpc inspectedNpc;
+    float topHudBottomY;
     float partySince; // Time.time when the first one joined the forming party
 
     static bool IsClaimableByBoss(CounterRequest r) =>
@@ -1949,7 +1950,7 @@ public partial class GuildBootstrap : MonoBehaviour
     }
 
     // Hall chatter: a short line over an adventurer's head, now and then (one at a time, at least ChatterGap apart).
-    const float ChatterGap = 6f, BubbleTime = 4f, BubbleWidth = 220f, BalloonBubbleWidth = 280f;
+    const float ChatterGap = 6f, BubbleTime = 4f, BubbleWidth = 220f, BalloonBubbleWidth = 280f, BubbleScreenMargin = 8f;
     const float BalloonTintSaturation = 0.45f, BalloonTintValue = 1f;
     const int BalloonHueBuckets = 360;
     float nextChatter;
@@ -2165,11 +2166,40 @@ public partial class GuildBootstrap : MonoBehaviour
     const float DevPanelMaxHeightRatio = 0.7f;
     const float TopHudMargin = 8, TopHudAreaHeight = 140, HintBottomMargin = 14;
     const float ConfirmBoxWidth = 420, ConfirmBoxHeight = 72;
+    const float BannerBaseWidth = 520f, BannerMinHeight = 80f, BannerTopMargin = 40f;
+    const float FloatingNoteBaseWidth = 480f, FloatingNoteMinHeight = 56f;
+    const float NpcSheetBaseWidth = 380f, NpcSheetLabelWidth = 72f, RenameInputHeight = 30f;
+    const float ActionPromptBaseWidth = 260f, ActionPromptMinRoom = 220f;
     const float ToastWidth = 400, ToastAreaHeight = 120, PauseHintWidth = 110, PauseHintHeight = 20;
-    const int LogFontSize = 15, ToastFontSize = 12, PauseHintFontSize = 11;
+    const int LogFontSize = 15, ToastFontSize = 12, PauseHintFontSize = 11, BubbleBaseFontSize = 14, BannerBaseFontSize = 20, NoteHintBaseFontSize = 11;
     static Texture2D hudBoxTex, noteBoxTex, noteButtonTex, noteButtonHoverTex;
     GUIStyle wrap, bubble, bannerStyle, logStyle, logActorStyle, hudBoxStyle, hudLineStyle, toastStyle, pauseHintStyle, hintStyle;
     GUIStyle noteBoxStyle, noteTitleStyle, noteHeadingStyle, noteTextStyle, noteButtonStyle, noteHintStyle;
+    int hudStylesVersion = -1, noteStylesVersion = -1;
+
+    void EnsureHudStyles()
+    {
+        if (wrap != null && hudStylesVersion == UiTheme.Version) return;
+        hudStylesVersion = UiTheme.Version;
+        float s = UiTheme.Scale;
+        int padH = Mathf.RoundToInt(12f * s);
+        int padV = Mathf.RoundToInt(5f * s);
+        int bubblePadH = Mathf.RoundToInt(6f * s);
+        int bubblePadV = Mathf.RoundToInt(4f * s);
+
+        wrap = new GUIStyle(GUI.skin.label) { wordWrap = true, fontSize = UiTheme.BodyFontSize };
+        bubble = new GUIStyle(GUI.skin.box) { wordWrap = true, alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(BubbleBaseFontSize * s), padding = new RectOffset(bubblePadH, bubblePadH, bubblePadV, bubblePadV) };
+        bannerStyle = new GUIStyle(GUI.skin.box) { wordWrap = true, alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(BannerBaseFontSize * s), fontStyle = FontStyle.Bold, padding = new RectOffset(padH, padH, padV, padV) };
+        logStyle = new GUIStyle(GUI.skin.label) { wordWrap = true, fontSize = Mathf.RoundToInt(LogFontSize * s) };
+        logActorStyle = new GUIStyle(GUI.skin.label) { fontSize = UiTheme.BodyFontSize, fontStyle = FontStyle.Bold };
+        logActorStyle.normal.textColor = new Color(1f, 0.86f, 0.35f);
+        logActorStyle.hover.textColor = Color.white;
+        hudBoxStyle = new GUIStyle(GUI.skin.box) { wordWrap = true, alignment = TextAnchor.MiddleCenter, fontSize = UiTheme.BodyFontSize, padding = new RectOffset(padH, padH, padV, padV) };
+        hudBoxStyle.normal.background = SolidTex(ref hudBoxTex, new Color(0.06f, 0.06f, 0.08f, 0.72f));
+        hudLineStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, wordWrap = true, richText = true, fontSize = UiTheme.BodyFontSize, padding = new RectOffset(0, 0, 1, 1) };
+        toastStyle = new GUIStyle(GUI.skin.label) { wordWrap = true, fontSize = Mathf.RoundToInt(ToastFontSize * s), padding = new RectOffset(0, 0, 1, 1) };
+        pauseHintStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleRight, fontSize = Mathf.RoundToInt(PauseHintFontSize * s) };
+    }
 
     void OnGUI()
     {
@@ -2182,31 +2212,18 @@ public partial class GuildBootstrap : MonoBehaviour
             return;
         }
         if (showPause) GUI.depth = PauseGuiDepth;
-        if (wrap == null)
-        {
-            wrap = new GUIStyle(GUI.skin.label) { wordWrap = true };
-            bubble = new GUIStyle(GUI.skin.box) { wordWrap = true, alignment = TextAnchor.MiddleCenter };
-            bannerStyle = new GUIStyle(GUI.skin.box) { wordWrap = true, alignment = TextAnchor.MiddleCenter, fontSize = 20, fontStyle = FontStyle.Bold };
-            logStyle = new GUIStyle(GUI.skin.label) { wordWrap = true, fontSize = LogFontSize };
-            logActorStyle = new GUIStyle(GUI.skin.label) { fontSize = LogFontSize, fontStyle = FontStyle.Bold };
-            logActorStyle.normal.textColor = new Color(1f, 0.86f, 0.35f);
-            logActorStyle.hover.textColor = Color.white;
-            hudBoxStyle = new GUIStyle(GUI.skin.box) { wordWrap = true, alignment = TextAnchor.MiddleCenter, padding = new RectOffset(12, 12, 5, 5) };
-            hudBoxStyle.normal.background = SolidTex(ref hudBoxTex, new Color(0.06f, 0.06f, 0.08f, 0.72f));
-            hudLineStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, wordWrap = true, richText = true, padding = new RectOffset(0, 0, 1, 1) };
-            toastStyle = new GUIStyle(GUI.skin.label) { wordWrap = true, fontSize = ToastFontSize, padding = new RectOffset(0, 0, 1, 1) };
-            pauseHintStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleRight, fontSize = PauseHintFontSize };
-        }
+        EnsureHudStyles();
         DrawBubbles();
         DrawTopHud();
         DrawHudExperienceBar();
 
+        float s = UiTheme.Scale;
         if (building || showOuting || showReports || showWall || showTown)
         {
-            float s = UiTheme.Scale;
-            float top = Mathf.Round(78f * s);
+            float top = Mathf.Min(Mathf.Round(78f * s), Screen.height * 0.16f);
+            float bottomReserve = Mathf.Min(Mathf.Round(150f * s), Screen.height * 0.22f);
             float panelW = Mathf.Min(460f * s, Screen.width * 0.42f);
-            float maxH = Mathf.Max(160f, Screen.height - top - Mathf.Round(150f * s));
+            float maxH = Mathf.Max(160f, Screen.height - top - bottomReserve);
             GUILayout.BeginArea(new Rect(10f, top, panelW, maxH));
             GUILayout.BeginVertical(UiTheme.Window, GUILayout.Width(panelW));
             leftPanelScroll = GUILayout.BeginScrollView(leftPanelScroll);
@@ -2228,16 +2245,28 @@ public partial class GuildBootstrap : MonoBehaviour
 
         if (confirmingNewGame)
         {
+            const string confirmText = "¿Empezar una partida nueva? Se pierde la actual.\nN: confirmar   cualquier otra tecla: cancelar";
+            float cw = Mathf.Min(Mathf.Round(ConfirmBoxWidth * s), Screen.width - 24f);
+            float ch = Mathf.Min(Mathf.Max(Mathf.Round(ConfirmBoxHeight * s), hudBoxStyle.CalcHeight(new GUIContent(confirmText), cw) + hudBoxStyle.padding.vertical), Screen.height - 24f);
             GUI.contentColor = Color.yellow;
-            GUI.Label(new Rect((Screen.width - ConfirmBoxWidth) * 0.5f, (Screen.height - ConfirmBoxHeight) * 0.5f, ConfirmBoxWidth, ConfirmBoxHeight),
-                "¿Empezar una partida nueva? Se pierde la actual.\nN: confirmar   cualquier otra tecla: cancelar", hudBoxStyle);
+            GUI.Label(new Rect((Screen.width - cw) * 0.5f, (Screen.height - ch) * 0.5f, cw, ch), confirmText, hudBoxStyle);
             GUI.contentColor = Color.white;
         }
 
         if (banner != null && Time.unscaledTime < bannerUntil)
-            GUI.Label(new Rect(Screen.width / 2f - 260, 40, 520, 80), banner, bannerStyle);
+        {
+            float bw = Mathf.Min(Mathf.Round(BannerBaseWidth * s), Screen.width - 24f);
+            float bh = Mathf.Min(Mathf.Max(Mathf.Round(BannerMinHeight * s), bannerStyle.CalcHeight(new GUIContent(banner), bw) + bannerStyle.padding.vertical), Screen.height * 0.35f);
+            float by = Mathf.Clamp(Mathf.Round(BannerTopMargin * s), 8f, Mathf.Max(8f, Screen.height - bh - 8f));
+            GUI.Label(new Rect((Screen.width - bw) * 0.5f, by, bw, bh), banner, bannerStyle);
+        }
         if (FloatingNote != null)
-            GUI.Label(new Rect(Screen.width / 2f - 240, Screen.height * 0.22f, 480, 56), FloatingNote, bubble);
+        {
+            float fw = Mathf.Min(Mathf.Round(FloatingNoteBaseWidth * s), Screen.width - 24f);
+            float fh = Mathf.Min(Mathf.Max(Mathf.Round(FloatingNoteMinHeight * s), bubble.CalcHeight(new GUIContent(FloatingNote), fw) + bubble.padding.vertical), Screen.height * 0.3f);
+            float fy = Mathf.Clamp(Screen.height * 0.22f, 8f, Mathf.Max(8f, Screen.height - fh - 8f));
+            GUI.Label(new Rect((Screen.width - fw) * 0.5f, fy, fw, fh), FloatingNote, bubble);
+        }
 
         DrawNpcSheet();
         DrawLogToasts();
@@ -2265,20 +2294,22 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void EnsurePartyNoteStyles()
     {
-        if (noteBoxStyle != null) return;
+        if (noteBoxStyle != null && noteStylesVersion == UiTheme.Version) return;
+        noteStylesVersion = UiTheme.Version;
+        float s = UiTheme.Scale;
         var ink = new Color(0.24f, 0.15f, 0.08f, 1f);
         var mutedInk = new Color(0.42f, 0.30f, 0.18f, 1f);
-        noteBoxStyle = new GUIStyle(GUI.skin.box) { padding = new RectOffset(18, 18, 14, 14) };
+        noteBoxStyle = new GUIStyle(GUI.skin.box) { padding = new RectOffset(Mathf.RoundToInt(18f * s), Mathf.RoundToInt(18f * s), Mathf.RoundToInt(14f * s), Mathf.RoundToInt(14f * s)) };
         noteBoxStyle.normal.background = SolidTex(ref noteBoxTex, new Color(0.94f, 0.89f, 0.77f, 0.98f));
-        noteTitleStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 18, fontStyle = FontStyle.Bold, wordWrap = true };
+        noteTitleStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = UiTheme.TitleFontSize, fontStyle = FontStyle.Bold, wordWrap = true };
         noteTitleStyle.normal.textColor = noteTitleStyle.hover.textColor = noteTitleStyle.active.textColor = noteTitleStyle.focused.textColor = ink; // the skin's light hover colour made the text vanish on parchment
-        noteHeadingStyle = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, wordWrap = true };
+        noteHeadingStyle = new GUIStyle(GUI.skin.label) { fontSize = UiTheme.BodyFontSize, fontStyle = FontStyle.Bold, wordWrap = true };
         noteHeadingStyle.normal.textColor = noteHeadingStyle.hover.textColor = noteHeadingStyle.active.textColor = noteHeadingStyle.focused.textColor = ink; // the skin's light hover colour made the text vanish on parchment
-        noteTextStyle = new GUIStyle(GUI.skin.label) { wordWrap = true };
+        noteTextStyle = new GUIStyle(GUI.skin.label) { fontSize = UiTheme.BodyFontSize, wordWrap = true };
         noteTextStyle.normal.textColor = noteTextStyle.hover.textColor = noteTextStyle.active.textColor = noteTextStyle.focused.textColor = ink; // the skin's light hover colour made the text vanish on parchment
-        noteHintStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 11, wordWrap = true };
+        noteHintStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(NoteHintBaseFontSize * s), wordWrap = true };
         noteHintStyle.normal.textColor = noteHintStyle.hover.textColor = noteHintStyle.active.textColor = noteHintStyle.focused.textColor = mutedInk; // the skin's light hover colour made the text vanish on parchment
-        noteButtonStyle = new GUIStyle(GUI.skin.button) { fontStyle = FontStyle.Bold, padding = new RectOffset(10, 10, 6, 6) };
+        noteButtonStyle = new GUIStyle(GUI.skin.button) { fontSize = UiTheme.BodyFontSize, fontStyle = FontStyle.Bold, padding = new RectOffset(Mathf.RoundToInt(10f * s), Mathf.RoundToInt(10f * s), Mathf.RoundToInt(6f * s), Mathf.RoundToInt(6f * s)) };
         noteButtonStyle.normal.background = SolidTex(ref noteButtonTex, new Color(0.84f, 0.75f, 0.58f, 1f));
         noteButtonStyle.hover.background = SolidTex(ref noteButtonHoverTex, new Color(0.77f, 0.66f, 0.48f, 1f));
         noteButtonStyle.active.background = noteButtonStyle.hover.background;
@@ -2293,17 +2324,21 @@ public partial class GuildBootstrap : MonoBehaviour
         if (!showPartyNote || req == null || req.Party.Count == 0 || req.Mission == null) return;
         EnsurePartyNoteStyles();
 
-        float width = Mathf.Min(PartyNoteWidth, Screen.width - 40f);
+        float s = UiTheme.Scale;
+        float width = Mathf.Min(Mathf.Round(PartyNoteWidth * s), Screen.width - 40f);
+        float maxH = Screen.height - 40f;
         GUILayout.BeginArea(new Rect(0f, 0f, Screen.width, Screen.height));
         GUILayout.BeginVertical();
         GUILayout.FlexibleSpace();
         GUILayout.BeginHorizontal();
         GUILayout.FlexibleSpace();
-        GUILayout.BeginVertical(noteBoxStyle, GUILayout.Width(width));
+        GUILayout.BeginVertical(noteBoxStyle, GUILayout.Width(width), GUILayout.MaxHeight(maxH));
+        partyNoteScroll = GUILayout.BeginScrollView(partyNoteScroll);
         DrawPartyRequestContent(req, noteTitleStyle, noteHeadingStyle, noteTextStyle, noteButtonStyle,
             out bool approve, out bool waitMore, out bool reject);
-        GUILayout.Space(4f);
+        GUILayout.Space(Mathf.Round(4f * s));
         GUILayout.Label("Esc: cerrar sin decidir", noteHintStyle);
+        GUILayout.EndScrollView();
         GUILayout.EndVertical();
         GUILayout.FlexibleSpace();
         GUILayout.EndHorizontal();
@@ -2319,11 +2354,15 @@ public partial class GuildBootstrap : MonoBehaviour
     void DrawNpcSheet()
     {
         if (inspectedNpc == null || counterMode || showPause || showPartyNote || showPlotNote || showBossMenu || showStorageMenu || showShowcaseMenu || openShop != null || CaseMenuShown || showContractsMenu) return;
-        float width = Mathf.Min(380f * UiTheme.Scale, Screen.width - 28f);
-        GUILayout.BeginArea(new Rect(Screen.width - width - SheetMargin, 0f, width, Screen.height - 32f));
+        float s = UiTheme.Scale;
+        float width = Mathf.Min(Mathf.Round((NpcSheetBaseWidth + 20f) * s), Screen.width - 28f);
+        float areaH = Mathf.Max(120f, Screen.height - 32f);
+        GUILayout.BeginArea(new Rect(Screen.width - width - SheetMargin, 16f, width, areaH));
         GUILayout.BeginVertical();
         GUILayout.FlexibleSpace();
+        npcSheetScroll = GUILayout.BeginScrollView(npcSheetScroll, GUILayout.MaxHeight(areaH));
         DrawAdventurerSheet(inspectedNpc.Data, inspectedNpc);
+        GUILayout.EndScrollView();
         GUILayout.FlexibleSpace();
         GUILayout.EndVertical();
         GUILayout.EndArea();
@@ -2360,9 +2399,9 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         if (a == null) return;
         float s = UiTheme.Scale;
-        float width = Mathf.Min(380f * s, Screen.width - 28f);
-        if (showBossMenu) width = Mathf.Min(width, SheetWidth);
-        float labelWidth = Mathf.Round(64f * s);
+        float width = Mathf.Min(Mathf.Round(NpcSheetBaseWidth * s), Screen.width - 28f);
+        if (showBossMenu) width = Mathf.Min(width, Mathf.Round(SheetWidth * s));
+        float labelWidth = Mathf.Round(NpcSheetLabelWidth * s);
         float colGap = Mathf.Round(6f * s);
         float valueWidth = Mathf.Max(80f, width - UiTheme.Window.padding.horizontal - labelWidth - colGap - 4f);
         string accentHex = ColorUtility.ToHtmlStringRGB(UiTheme.AccentColor);
@@ -2498,7 +2537,9 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void DrawTopHud()
     {
-        GUILayout.BeginArea(new Rect(0, TopHudMargin, Screen.width, TopHudAreaHeight));
+        float s = UiTheme.Scale;
+        float topAreaH = Mathf.Min(Mathf.Round(TopHudAreaHeight * s), Screen.height * 0.42f);
+        GUILayout.BeginArea(new Rect(0, TopHudMargin, Screen.width, topAreaH));
         GUILayout.BeginHorizontal();
         GUILayout.FlexibleSpace();
         string guildTitle = string.IsNullOrWhiteSpace(guild?.Name) ? Guild.DefaultGuildName : guild.Name;
@@ -2510,50 +2551,55 @@ public partial class GuildBootstrap : MonoBehaviour
         float titleWidth = UiTheme.WindowText.CalcSize(new GUIContent(guildTitle)).x;
         float firstLineWidth = UiTheme.WindowText.CalcSize(new GUIContent(firstLine)).x;
         float hudWidth = Mathf.Min(Screen.width - 20f, Mathf.Max(titleWidth, firstLineWidth) * 1.15f + UiTheme.Window.padding.horizontal + 8f);
+        float maxLineW = Mathf.Max(80f, hudWidth - UiTheme.Window.padding.horizontal);
         GUILayout.BeginVertical(UiTheme.Window, GUILayout.Width(hudWidth));
-        DrawCenteredHudLine($"<color=#{accentHex}><b>{guildTitle}</b></color>");
-        DrawCenteredHudLine(firstLine);
+        DrawCenteredHudLine($"<color=#{accentHex}><b>{guildTitle}</b></color>", maxLineW);
+        DrawCenteredHudLine(firstLine, maxLineW);
         var missionReq = BossMissionRequest ?? FirstProcessingMissionRequest();
         if (missionReq != null)
         {
             GUI.contentColor = UiTheme.WarningColor;
             DrawCenteredHudLine(missionReq.State == CounterRequestState.Processing
                 ? $"Mostrador: grupo de {missionReq.Party.Count} · en trámite ({Mathf.Max(0f, missionReq.ProcessTotal - missionReq.ProcessTimer):0} s)"
-                : $"Mostrador: grupo de {missionReq.Party.Count} · se va en {PatienceLeft(missionReq):0} s");
+                : $"Mostrador: grupo de {missionReq.Party.Count} · se va en {PatienceLeft(missionReq):0} s", maxLineW);
             GUI.contentColor = Color.white;
         }
         else if (party.Count > 0)
         {
             GUI.contentColor = UiTheme.WarningColor;
-            DrawCenteredHudLine($"Grupo en formación ({party.Count}/{partyTarget})");
+            DrawCenteredHudLine($"Grupo en formación ({party.Count}/{partyTarget})", maxLineW);
             GUI.contentColor = Color.white;
         }
         if (AdventurerMode && PlayerHint() is string hint)
         {
             GUI.contentColor = UiTheme.WarningColor;
-            DrawCenteredHudLine(hint);
+            DrawCenteredHudLine(hint, maxLineW);
             GUI.contentColor = Color.white;
         }
         else if (PreparedOuting != null)
         {
             GUI.contentColor = UiTheme.WarningColor;
-            DrawCenteredHudLine($"Misión lista: {PreparedOuting.Mission.Name} · salí por el portón");
+            DrawCenteredHudLine($"Misión lista: {PreparedOuting.Mission.Name} · salí por el portón", maxLineW);
             GUI.contentColor = Color.white;
         }
         GUILayout.EndVertical();
-        UiTheme.Corners(GUILayoutUtility.GetLastRect());
+        Rect hudRect = GUILayoutUtility.GetLastRect();
+        if (Event.current.type == EventType.Repaint && hudRect.height > 1f)
+            topHudBottomY = TopHudMargin + hudRect.yMax;
+        UiTheme.Corners(hudRect);
         GUILayout.FlexibleSpace();
         GUILayout.EndHorizontal();
         GUILayout.EndArea();
     }
 
-    static void DrawCenteredHudLine(string text)
+    static void DrawCenteredHudLine(string text, float maxWidth)
     {
         var content = new GUIContent(text);
         Vector2 size = UiTheme.WindowText.CalcSize(content);
+        float w = Mathf.Min(Mathf.Ceil(size.x) + 2f, maxWidth);
         GUILayout.BeginHorizontal();
         GUILayout.FlexibleSpace();
-        GUILayout.Label(content, UiTheme.WindowText, GUILayout.Width(Mathf.Ceil(size.x) + 2f));
+        GUILayout.Label(content, UiTheme.WindowText, GUILayout.Width(w));
         GUILayout.FlexibleSpace();
         GUILayout.EndHorizontal();
     }
@@ -2562,8 +2608,9 @@ public partial class GuildBootstrap : MonoBehaviour
     {
         logToasts.RemoveAll(t => Time.unscaledTime >= t.until);
         if (logToasts.Count == 0) return;
-        float width = Mathf.Min(420f * UiTheme.Scale, Screen.width * 0.4f);
-        float areaHeight = Mathf.Max(ToastAreaHeight, 220f * UiTheme.Scale);
+        float s = UiTheme.Scale;
+        float width = Mathf.Min(420f * s, Screen.width * 0.4f);
+        float areaHeight = Mathf.Min(Mathf.Max(ToastAreaHeight, 220f * s), Screen.height * 0.45f);
         GUILayout.BeginArea(new Rect(10f, Screen.height - areaHeight - 10f, width, areaHeight));
         GUILayout.FlexibleSpace();
         GUILayout.BeginVertical(UiTheme.Window, GUILayout.Width(width));
@@ -2690,13 +2737,14 @@ public partial class GuildBootstrap : MonoBehaviour
         }
 
         if (!ActionTarget(out string title, actionRows)) return;
-        float x = Screen.width * 0.5f + 40f * s;
-        float y = Screen.height * 0.5f + 70f * s; // below the crosshair, so it never covers what the Boss looks at
-        float width = Mathf.Round(260f * s);
+        float width = Mathf.Min(Mathf.Round(ActionPromptBaseWidth * s), Screen.width - 20f);
+        float x = Mathf.Clamp(Screen.width * 0.5f + 40f * s, 10f, Mathf.Max(10f, Screen.width - width - 10f));
+        float minRoom = Mathf.Min(Mathf.Round(ActionPromptMinRoom * s), Screen.height * 0.45f);
+        float y = Mathf.Clamp(Screen.height * 0.5f + 70f * s, 10f, Mathf.Max(10f, Screen.height - minRoom)); // below the crosshair, clamped inside screen
         float minKeyW = Mathf.Round(22f * s);
         float keyGap = Mathf.Round(6f * s);
 
-        GUILayout.BeginArea(new Rect(x, y, width, Mathf.Max(60f, Screen.height - y)));
+        GUILayout.BeginArea(new Rect(x, y, width, Mathf.Max(60f, Screen.height - y - 8f)));
         GUILayout.BeginVertical(UiTheme.Window, GUILayout.Width(width));
         GUILayout.Label($"[ Acción ] {title}", UiTheme.WindowTitle);
         Color prevColor = GUI.contentColor;
@@ -2814,9 +2862,10 @@ public partial class GuildBootstrap : MonoBehaviour
     void DrawDevPanel()
     {
         float s = UiTheme.Scale;
-        float top = Mathf.Round(78f * s);
+        float top = Mathf.Min(Mathf.Round(78f * s), Screen.height * 0.16f);
+        float bottomReserve = Mathf.Min(Mathf.Round(150f * s), Screen.height * 0.22f);
         float panelW = Mathf.Min(LogPanelWidth * s, Screen.width * 0.5f);
-        float maxH = Mathf.Max(160f, Screen.height - top - Mathf.Round(150f * s));
+        float maxH = Mathf.Max(160f, Screen.height - top - bottomReserve);
         float tabH = Mathf.Round(DevTabButtonHeight * s);
         Color prevColor = GUI.contentColor;
 
@@ -2844,8 +2893,10 @@ public partial class GuildBootstrap : MonoBehaviour
 
     void DrawNumbersTab()
     {
-        float panelW = Mathf.Min(LogPanelWidth * UiTheme.Scale, Screen.width * 0.5f);
-        float textW = panelW - UiTheme.Window.padding.horizontal;
+        float s = UiTheme.Scale;
+        float panelW = Mathf.Min(LogPanelWidth * s, Screen.width * 0.5f);
+        float textW = panelW - UiTheme.Window.padding.horizontal - Mathf.Round(LogScrollGutter * s);
+        numbersScroll = GUILayout.BeginScrollView(numbersScroll);
         GUILayout.Label($"Caja: {Currency.Format(guild.Copper)}   Deuda: {Currency.Format(guild.Debt)}"
             + (guild.StockValue > 0 ? $"   Recursos: {guild.StockUnits} (≈{Currency.Format(guild.StockValue)} hoy)" : ""), UiTheme.WindowText, GUILayout.Width(textW));
         GUILayout.Label($"Cupo {guild.Adventurers.Count}/{guild.Capacity}   Tasación {guild.Precision:P0}   Margen Corona {guild.Commission:P0}   Recompensas x{guild.RewardMultiplier:0.0}", UiTheme.WindowText, GUILayout.Width(textW));
@@ -2859,15 +2910,18 @@ public partial class GuildBootstrap : MonoBehaviour
             : $"Sin recepcionista · J contratar ({Currency.Format(Guild.ReceptionistPrice(0))})", UiTheme.WindowText, GUILayout.Width(textW));
         GUILayout.Space(6);
         if (GUILayout.Button("Dar equipo de prueba", UiTheme.Button)) GiveTestGear();
+        GUILayout.EndScrollView();
     }
 
     void DrawAdventurersTab()
     {
-        float panelW = Mathf.Min(LogPanelWidth * UiTheme.Scale, Screen.width * 0.5f);
+        float s = UiTheme.Scale;
+        float panelW = Mathf.Min(LogPanelWidth * s, Screen.width * 0.5f);
         float textW = panelW - UiTheme.Window.padding.horizontal;
+        float gutter = Mathf.Round(LogScrollGutter * s);
         adventurerScroll = GUILayout.BeginScrollView(adventurerScroll);
         foreach (var a in guild.Adventurers)
-            GUILayout.Label($"{a.Name}  {Describe(a)}{TraitList(a, " · {0}")} · hambre {Mathf.RoundToInt((float)a.Hunger)}% sed {Mathf.RoundToInt((float)a.Thirst)}% social {Mathf.RoundToInt((float)a.Social)}%", UiTheme.WindowText, GUILayout.Width(textW - LogScrollGutter));
+            GUILayout.Label($"{a.Name}  {Describe(a)}{TraitList(a, " · {0}")} · hambre {Mathf.RoundToInt((float)a.Hunger)}% sed {Mathf.RoundToInt((float)a.Thirst)}% social {Mathf.RoundToInt((float)a.Social)}%", UiTheme.WindowText, GUILayout.Width(textW - gutter));
         GUILayout.EndScrollView();
 
         var missionReq = BossMissionRequest ?? FirstProcessingMissionRequest();
@@ -2926,10 +2980,11 @@ public partial class GuildBootstrap : MonoBehaviour
         GUILayout.EndHorizontal();
 
         var entries = activityLog.Entries(logTab, logActorFilter);
+        float gutter = Mathf.Round(LogScrollGutter * s);
         logScroll = GUILayout.BeginScrollView(logScroll);
         if (entries.Count == 0)
         {
-            GUILayout.Label("No hay entradas todavía.", UiTheme.WindowText, GUILayout.Width(textW - LogScrollGutter));
+            GUILayout.Label("No hay entradas todavía.", UiTheme.WindowText, GUILayout.Width(textW - gutter));
         }
         else
         {
@@ -2951,7 +3006,7 @@ public partial class GuildBootstrap : MonoBehaviour
                 }
                 else
                 {
-                    GUILayout.Label($"{stamp} {entry.Text}", UiTheme.WindowText, GUILayout.Width(textW - LogScrollGutter));
+                    GUILayout.Label($"{stamp} {entry.Text}", UiTheme.WindowText, GUILayout.Width(textW - gutter));
                 }
             }
         }
@@ -2965,6 +3020,8 @@ public partial class GuildBootstrap : MonoBehaviour
         doorBubbles.RemoveAll(b => Time.time > b.until);
         var view = cam ? cam.GetComponent<Camera>() : null;
         if (view == null) return;
+        float s = UiTheme.Scale;
+        float maxW = Mathf.Max(80f, Screen.width - BubbleScreenMargin * 2f);
         Color prevColor = GUI.color;
         foreach (var (npc, text, _, tint, width) in bubbles)
         {
@@ -2972,18 +3029,24 @@ public partial class GuildBootstrap : MonoBehaviour
             Vector3 p = view.WorldToScreenPoint(npc.BubbleAnchor); // just over the name tag
             if (p.z <= 0 || p.z > 25) continue;
             GUI.color = tint == Color.white ? prevColor : tint;
-            float height = bubble.CalcHeight(new GUIContent(text), width);
-            GUI.Label(new Rect(p.x - width / 2, Screen.height - p.y - height, width, height), text, bubble);
+            float scaledW = Mathf.Min(Mathf.Round(width * s), maxW);
+            float height = bubble.CalcHeight(new GUIContent(text), scaledW);
+            float bx = Mathf.Clamp(p.x - scaledW * 0.5f, BubbleScreenMargin, Mathf.Max(BubbleScreenMargin, Screen.width - scaledW - BubbleScreenMargin));
+            float by = Mathf.Clamp(Screen.height - p.y - height, BubbleScreenMargin, Mathf.Max(BubbleScreenMargin, Screen.height - height - BubbleScreenMargin));
+            GUI.Label(new Rect(bx, by, scaledW, height), text, bubble);
         }
         GUI.color = prevColor;
+        float scaledDoorW = Mathf.Min(Mathf.Round(BubbleWidth * s), maxW);
         foreach (var (world, text, _) in doorBubbles)
         {
             Vector3 p = view.WorldToScreenPoint(world);
             if (p.z <= 0 || p.z > 25) continue;
-            float height = bubble.CalcHeight(new GUIContent(text), BubbleWidth);
-            GUI.Label(new Rect(p.x - BubbleWidth / 2, Screen.height - p.y - height, BubbleWidth, height), text, bubble);
+            float height = bubble.CalcHeight(new GUIContent(text), scaledDoorW);
+            float bx = Mathf.Clamp(p.x - scaledDoorW * 0.5f, BubbleScreenMargin, Mathf.Max(BubbleScreenMargin, Screen.width - scaledDoorW - BubbleScreenMargin));
+            float by = Mathf.Clamp(Screen.height - p.y - height, BubbleScreenMargin, Mathf.Max(BubbleScreenMargin, Screen.height - height - BubbleScreenMargin));
+            GUI.Label(new Rect(bx, by, scaledDoorW, height), text, bubble);
         }
-        DrawReceptionistOverlay(view, BubbleWidth);
+        DrawReceptionistOverlay(view, scaledDoorW);
     }
 
     // Both hands when the off hand is used: "Daga de hierro + Daga de acero".

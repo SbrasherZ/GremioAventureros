@@ -151,6 +151,7 @@ public static class GameSettings
     public const string VolumeKey = "gremio.volume";
     public const string SensitivityKey = "gremio.sensibilidad";
     public const string StyleKey = "gremio.estilo";
+    public const string UiScaleKey = "gremio.interfaz.escala";
     public const string TwitchChannelKey = "gremio.twitch";
 
     public const string GraphicsLevelKey = "gremio.graficos.nivel";
@@ -184,6 +185,13 @@ public static class GameSettings
     public const float MaxSensitivity = 3f;
 
     public const UiStyle DefaultStyle = UiStyle.Isekai;
+
+    public const float UiScaleNormal = 1.0f;
+    public const float UiScaleLarge = 1.25f;
+    public const float UiScaleExtraLarge = 1.5f;
+    public const float DefaultUiScale = UiScaleNormal;
+
+    public const bool DefaultViewerBalloons = true;
 
     // First-run VRAM thresholds (MB) for suggesting Low / Medium / High on PC GPUs.
     // Accounts for drivers reporting slightly below nominal 4 GB (~3900 MB) and 6 GB (~5900 MB).
@@ -483,6 +491,21 @@ public static class GameSettings
             if (PlayerPrefs.HasKey(TwitchChannelKey) && PlayerPrefs.GetString(TwitchChannelKey, "") == normalized) return;
             PlayerPrefs.SetString(TwitchChannelKey, normalized);
             PlayerPrefs.Save();
+        }
+    }
+
+    public static float UiScale
+    {
+        get => SanitizeUiScale(PlayerPrefs.GetFloat(UiScaleKey, DefaultUiScale));
+        set
+        {
+            float sanitized = SanitizeUiScale(value);
+            if (!PlayerPrefs.HasKey(UiScaleKey) || !Mathf.Approximately(UiScale, sanitized))
+            {
+                PlayerPrefs.SetFloat(UiScaleKey, sanitized);
+                PlayerPrefs.Save();
+            }
+            UiTheme.Rebuild();
         }
     }
 
@@ -802,6 +825,9 @@ public static class GameSettings
     public static float EffectiveFieldOfView =>
         GameSettings.UnderTest ? DefaultFov : FieldOfView;
 
+    public static float EffectiveUiScale =>
+        UnderTest ? DefaultUiScale : UiScale;
+
     public static int SunShadowResolution => SunShadowResolutionFor(SunShadow);
     public static int SunShadowCascades => SunShadowCascadesFor(SunShadow);
     public static int AdditionalLightShadowAtlasResolution => AdditionalShadowAtlasFor(PointLightShadows);
@@ -929,6 +955,16 @@ public static class GameSettings
         if (dLow <= dMed && dLow <= dHigh) return FigureDistanceLow;
         if (dMed <= dHigh) return FigureDistanceMedium;
         return FigureDistanceHigh;
+    }
+
+    static float SanitizeUiScale(float scale)
+    {
+        float dNormal = Mathf.Abs(scale - UiScaleNormal);
+        float dLarge = Mathf.Abs(scale - UiScaleLarge);
+        float dExtra = Mathf.Abs(scale - UiScaleExtraLarge);
+        if (dNormal <= dLarge && dNormal <= dExtra) return UiScaleNormal;
+        if (dLarge <= dExtra) return UiScaleLarge;
+        return UiScaleExtraLarge;
     }
 
     static FullScreenMode SanitizeDisplayMode(FullScreenMode mode) => mode switch

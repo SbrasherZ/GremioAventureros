@@ -446,28 +446,34 @@ public partial class GuildBootstrap
             Vector3 p = view.WorldToScreenPoint(fig.TagTop);
             if (p.z <= 0f || p.z > 25f) continue;
 
+            float s = UiTheme.Scale;
             float baseY = Screen.height - p.y;
             if (processing != null && processing.ProcessTotal > 0f)
             {
+                float barW = Mathf.Round(ReceptionistBarWidth * s);
+                float barH = Mathf.Round(ReceptionistBarHeight * s);
+                float barGap = Mathf.Round(ReceptionistBarGap * s);
                 float progress = Mathf.Clamp01(processing.ProcessTimer / processing.ProcessTotal);
-                float barX = p.x - ReceptionistBarWidth * 0.5f;
-                float barY = baseY - ReceptionistBarHeight - ReceptionistBarGap;
-                GUI.DrawTexture(new Rect(barX, barY, ReceptionistBarWidth, ReceptionistBarHeight),
+                float barX = p.x - barW * 0.5f;
+                float barY = baseY - barH - barGap;
+                GUI.DrawTexture(new Rect(barX, barY, barW, barH),
                     SolidTex(ref receptionistBarBgTex, ReceptionistBarBgColor));
-                float innerW = Mathf.Max(0f, (ReceptionistBarWidth - ReceptionistBarBorder * 2f) * progress);
-                float innerH = Mathf.Max(0f, ReceptionistBarHeight - ReceptionistBarBorder * 2f);
+                float innerW = Mathf.Max(0f, (barW - ReceptionistBarBorder * 2f) * progress);
+                float innerH = Mathf.Max(0f, barH - ReceptionistBarBorder * 2f);
                 if (innerW > 0f)
                 {
                     GUI.DrawTexture(new Rect(barX + ReceptionistBarBorder, barY + ReceptionistBarBorder, innerW, innerH),
                         SolidTex(ref receptionistBarFillTex, ReceptionistBarFillColor));
                 }
-                baseY = barY - ReceptionistBubbleBarGap;
+                baseY = barY - Mathf.Round(ReceptionistBubbleBarGap * s);
             }
 
             if (hasBubble)
             {
                 float height = bubble.CalcHeight(new GUIContent(bubbleText), bubbleWidth);
-                GUI.Label(new Rect(p.x - bubbleWidth * 0.5f, baseY - height, bubbleWidth, height), bubbleText, bubble);
+                float bx = Mathf.Clamp(p.x - bubbleWidth * 0.5f, BubbleScreenMargin, Mathf.Max(BubbleScreenMargin, Screen.width - bubbleWidth - BubbleScreenMargin));
+                float by = Mathf.Clamp(baseY - height, BubbleScreenMargin, Mathf.Max(BubbleScreenMargin, Screen.height - height - BubbleScreenMargin));
+                GUI.Label(new Rect(bx, by, bubbleWidth, height), bubbleText, bubble);
             }
         }
     }

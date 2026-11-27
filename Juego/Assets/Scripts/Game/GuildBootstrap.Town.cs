@@ -606,6 +606,8 @@ public partial class GuildBootstrap
         asker.Rest();
     }
 
+    Vector2 plotNoteScroll;
+
     void DrawPlotNote()
     {
         var req = ActivePlotRequest;
@@ -614,16 +616,20 @@ public partial class GuildBootstrap
         if (plot == null) return;
         EnsurePartyNoteStyles();
 
-        float width = Mathf.Min(PartyNoteWidth, Screen.width - 40f);
+        float s = UiTheme.Scale;
+        float width = Mathf.Min(Mathf.Round(PartyNoteWidth * s), Screen.width - 40f);
+        float maxH = Screen.height - 40f;
         GUILayout.BeginArea(new Rect(0f, 0f, Screen.width, Screen.height));
         GUILayout.BeginVertical();
         GUILayout.FlexibleSpace();
         GUILayout.BeginHorizontal();
         GUILayout.FlexibleSpace();
-        GUILayout.BeginVertical(noteBoxStyle, GUILayout.Width(width));
+        GUILayout.BeginVertical(noteBoxStyle, GUILayout.Width(width), GUILayout.MaxHeight(maxH));
+        plotNoteScroll = GUILayout.BeginScrollView(plotNoteScroll);
         DrawPlotRequestContent(req, noteTitleStyle, noteTextStyle, noteButtonStyle, out bool sell, out bool another, out bool cancel);
-        GUILayout.Space(4f);
+        GUILayout.Space(Mathf.Round(4f * s));
         GUILayout.Label("Esc: cerrar sin decidir", noteHintStyle);
+        GUILayout.EndScrollView();
         GUILayout.EndVertical();
         GUILayout.FlexibleSpace();
         GUILayout.EndHorizontal();

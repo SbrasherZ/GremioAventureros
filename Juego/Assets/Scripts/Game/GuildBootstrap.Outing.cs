@@ -770,15 +770,21 @@ public partial class GuildBootstrap
         return true;
     }
 
+    const float ReturnSummaryBaseWidth = 560f, ReturnSummaryBaseHeight = 520f, ReturnSummaryButtonHeight = 34f;
+    const float SummaryTitleBaseFont = 19f, SummarySectionBaseFont = 14f, CrownTitleBaseFont = 15f;
     GUIStyle summaryTitleStyle, summarySectionStyle, crownBlockStyle, crownTitleStyle;
+    int summaryStylesVersion = -1;
+    Vector2 returnSummaryScroll;
 
     void EnsureSummaryStyles()
     {
-        if (summaryTitleStyle != null) return;
-        summaryTitleStyle = new GUIStyle(GUI.skin.label) { fontSize = 19, fontStyle = FontStyle.Bold, wordWrap = true };
-        summarySectionStyle = new GUIStyle(GUI.skin.label) { fontSize = 14, fontStyle = FontStyle.Bold, wordWrap = true };
-        crownBlockStyle = new GUIStyle(GUI.skin.box);
-        crownTitleStyle = new GUIStyle(GUI.skin.label) { fontSize = 15, fontStyle = FontStyle.Bold, wordWrap = true };
+        if (summaryTitleStyle != null && summaryStylesVersion == UiTheme.Version) return;
+        summaryStylesVersion = UiTheme.Version;
+        float s = UiTheme.Scale;
+        summaryTitleStyle = new GUIStyle(UiTheme.WindowTitle) { fontSize = Mathf.RoundToInt(SummaryTitleBaseFont * s), fontStyle = FontStyle.Bold, wordWrap = true };
+        summarySectionStyle = new GUIStyle(UiTheme.WindowText) { fontSize = Mathf.RoundToInt(SummarySectionBaseFont * s), fontStyle = FontStyle.Bold, wordWrap = true };
+        crownBlockStyle = new GUIStyle(UiTheme.Window);
+        crownTitleStyle = new GUIStyle(UiTheme.WindowText) { fontSize = Mathf.RoundToInt(CrownTitleBaseFont * s), fontStyle = FontStyle.Bold, wordWrap = true };
         crownTitleStyle.normal.textColor = new Color(1f, 0.86f, 0.35f);
     }
 
@@ -787,36 +793,40 @@ public partial class GuildBootstrap
         if (!ReturnSummaryOpen) return;
         EnsureSummaryStyles();
 
-        float w = Mathf.Min(560f, Screen.width - 40f);
-        float h = Mathf.Min(520f, Screen.height - 60f);
+        float s = UiTheme.Scale;
+        float w = Mathf.Min(Mathf.Round(ReturnSummaryBaseWidth * s), Screen.width - 40f);
+        float h = Mathf.Min(Mathf.Round(ReturnSummaryBaseHeight * s), Screen.height - 40f);
         Rect area = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
-        GUILayout.BeginArea(area, GUI.skin.box);
-        GUILayout.Space(6f);
+        GUILayout.BeginArea(area, UiTheme.Window);
+        GUILayout.Space(Mathf.Round(6f * s));
         GUILayout.Label(returnTitle ?? "", summaryTitleStyle);
-        GUILayout.Space(8f);
+        GUILayout.Space(Mathf.Round(8f * s));
 
+        returnSummaryScroll = GUILayout.BeginScrollView(returnSummaryScroll, GUILayout.ExpandHeight(true));
         GUILayout.Label("Grupo", summarySectionStyle);
         foreach (var line in returnCompanionLines)
-            GUILayout.Label("  " + line, wrap);
+            GUILayout.Label("  " + line, UiTheme.WindowText);
 
-        GUILayout.Space(8f);
+        GUILayout.Space(Mathf.Round(8f * s));
         GUILayout.Label("Botín traído", summarySectionStyle);
         foreach (var line in returnHaulLines)
-            GUILayout.Label("  " + line, wrap);
+            GUILayout.Label("  " + line, UiTheme.WindowText);
 
         if (ReturnSummaryHasCrownBlock)
         {
-            GUILayout.Space(10f);
+            GUILayout.Space(Mathf.Round(10f * s));
             GUILayout.BeginVertical(crownBlockStyle);
             GUILayout.Label("Núcleo entregado a la Corona", crownTitleStyle);
             foreach (var line in returnCrownLines)
-                GUILayout.Label("  " + line, wrap);
+                GUILayout.Label("  " + line, UiTheme.WindowText);
             GUILayout.EndVertical();
         }
+        GUILayout.EndScrollView();
 
-        GUILayout.FlexibleSpace();
-        if (GUILayout.Button("Continuar (Enter / E)", GUILayout.Height(34f)))
+        GUILayout.Space(Mathf.Round(6f * s));
+        if (UiTheme.FitButton("Continuar (Enter / E)", UiTheme.Button, Mathf.Round(ReturnSummaryButtonHeight * s)))
             CloseReturnSummary();
         GUILayout.EndArea();
+        UiTheme.Corners(area);
     }
 }

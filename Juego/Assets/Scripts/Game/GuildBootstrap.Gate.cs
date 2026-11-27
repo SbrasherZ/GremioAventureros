@@ -280,27 +280,32 @@ public partial class GuildBootstrap
         return slot;
     }
 
+    int mapStylesVersion = -1;
+    Vector2 mapListScroll;
+
     void EnsureMapStyles()
     {
-        if (mapTitleStyle != null) return;
+        if (mapTitleStyle != null && mapStylesVersion == UiTheme.Version) return;
+        mapStylesVersion = UiTheme.Version;
+        float s = UiTheme.Scale;
         Color ink = new Color(0.18f, 0.12f, 0.08f);
         Color mutedInk = new Color(0.42f, 0.36f, 0.28f);
-        mapTitleStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 26, fontStyle = FontStyle.Bold };
+        mapTitleStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(26f * s), fontStyle = FontStyle.Bold };
         mapTitleStyle.normal.textColor = ink;
-        mapLargeTitleStyle = new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold, wordWrap = true };
+        mapLargeTitleStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(20f * s), fontStyle = FontStyle.Bold, wordWrap = true };
         mapLargeTitleStyle.normal.textColor = ink;
-        mapLargeDescStyle = new GUIStyle(GUI.skin.label) { fontSize = 15, wordWrap = true };
+        mapLargeDescStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(15f * s), wordWrap = true };
         mapLargeDescStyle.normal.textColor = ink;
-        mapCardTitleStyle = new GUIStyle(GUI.skin.label) { fontSize = 14, fontStyle = FontStyle.Bold, wordWrap = true };
+        mapCardTitleStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(14f * s), fontStyle = FontStyle.Bold, wordWrap = true };
         mapCardTitleStyle.normal.textColor = mutedInk;
-        mapMutedStyle = new GUIStyle(GUI.skin.label) { fontSize = 13, fontStyle = FontStyle.Italic, wordWrap = true };
+        mapMutedStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(13f * s), fontStyle = FontStyle.Italic, wordWrap = true };
         mapMutedStyle.normal.textColor = mutedInk;
-        mapTownStyle = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleCenter, fontSize = 13, fontStyle = FontStyle.Bold };
+        mapTownStyle = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(13f * s), fontStyle = FontStyle.Bold };
         mapTownStyle.normal.background = SolidTex(ref mapTownTex, new Color(0.76f, 0.63f, 0.41f, 1f));
         mapTownStyle.normal.textColor = ink;
-        mapMarkerStyle = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleCenter, fontSize = 12, wordWrap = true };
+        mapMarkerStyle = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(12f * s), wordWrap = true };
         mapMarkerStyle.normal.textColor = ink;
-        mapActiveMarkerStyle = new GUIStyle(GUI.skin.button) { alignment = TextAnchor.MiddleCenter, fontSize = 13, fontStyle = FontStyle.Bold, wordWrap = true };
+        mapActiveMarkerStyle = new GUIStyle(GUI.skin.button) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(13f * s), fontStyle = FontStyle.Bold, wordWrap = true };
         mapActiveMarkerStyle.normal.background = SolidTex(ref mapActiveTex, new Color(0.96f, 0.78f, 0.30f, 1f));
         mapActiveMarkerStyle.hover.background = mapActiveMarkerStyle.active.background = SolidTex(ref mapActiveHoverTex, new Color(1f, 0.88f, 0.48f, 1f));
         mapActiveMarkerStyle.normal.textColor = mapActiveMarkerStyle.hover.textColor = mapActiveMarkerStyle.active.textColor = ink;
@@ -358,8 +363,9 @@ public partial class GuildBootstrap
         var otherTown = destinations[1];
         var nearbyForest = destinations[2];
 
+        float s = UiTheme.Scale;
         GUILayout.BeginArea(new Rect(inner.x + 24f, inner.y + 18f, inner.width - 48f, inner.height - 36f));
-        GUILayout.Label("[ Destinos ]", mapTitleStyle, GUILayout.Height(36f));
+        GUILayout.Label("[ Destinos ]", mapTitleStyle, GUILayout.Height(Mathf.Round(36f * s)));
         GUILayout.Space(8f);
 
         // Drawn map area with the town at the centre and the three destinations around it.
@@ -373,10 +379,13 @@ public partial class GuildBootstrap
         Vector2 townPos = new Vector2(canvas.x + canvas.width * 0.80f, canvas.y + canvas.height * 0.30f);
         Vector2 forestPos = new Vector2(canvas.x + canvas.width * 0.77f, canvas.y + canvas.height * 0.76f);
 
-        Rect guildTownRect = new Rect(centre.x - 75f, centre.y - 20f, 150f, 40f);
-        Rect dungeonMarker = new Rect(dungeonPos.x - 115f, dungeonPos.y - 30f, 230f, 60f);
-        Rect townMarker = new Rect(townPos.x - 95f, townPos.y - 24f, 190f, 48f);
-        Rect forestMarker = new Rect(forestPos.x - 95f, forestPos.y - 24f, 190f, 48f);
+        float townW = Mathf.Min(Mathf.Round(150f * s), canvas.width * 0.28f), townH = Mathf.Min(Mathf.Round(40f * s), canvas.height * 0.32f);
+        float dngW = Mathf.Min(Mathf.Round(230f * s), canvas.width * 0.38f), dngH = Mathf.Min(Mathf.Round(60f * s), canvas.height * 0.45f);
+        float mrkW = Mathf.Min(Mathf.Round(190f * s), canvas.width * 0.32f), mrkH = Mathf.Min(Mathf.Round(48f * s), canvas.height * 0.38f);
+        Rect guildTownRect = new Rect(centre.x - townW * 0.5f, centre.y - townH * 0.5f, townW, townH);
+        Rect dungeonMarker = new Rect(Mathf.Max(canvas.x + 6f, dungeonPos.x - dngW * 0.5f), Mathf.Max(canvas.y + 6f, dungeonPos.y - dngH * 0.5f), dngW, dngH);
+        Rect townMarker = new Rect(Mathf.Min(canvas.xMax - mrkW - 6f, townPos.x - mrkW * 0.5f), Mathf.Max(canvas.y + 6f, townPos.y - mrkH * 0.5f), mrkW, mrkH);
+        Rect forestMarker = new Rect(Mathf.Min(canvas.xMax - mrkW - 6f, forestPos.x - mrkW * 0.5f), Mathf.Min(canvas.yMax - mrkH - 6f, forestPos.y - mrkH * 0.5f), mrkW, mrkH);
 
         DrawMapLine(guildTownRect, dungeonMarker, road, 4f);
         DrawMapLine(guildTownRect, townMarker, road, 2f);
@@ -406,29 +415,34 @@ public partial class GuildBootstrap
         GUI.backgroundColor = prevBg;
         GUI.contentColor = prevContent;
 
-        GUILayout.Space(12f);
+        GUILayout.Space(Mathf.Round(10f * s));
+        mapListScroll = GUILayout.BeginScrollView(mapListScroll, GUILayout.ExpandHeight(true));
 
         // First and LARGE: the prepared outing's dungeon (or notice that no mission was chosen).
-        Rect dungeonCardRect = GUILayoutUtility.GetRect(inner.width - 48f, 128f, GUILayout.ExpandWidth(true), GUILayout.Height(128f));
+        float dngCardH = Mathf.Round(128f * s);
+        float dngBtnH = Mathf.Round(36f * s);
+        float dngBtnW = Mathf.Round(200f * s);
+        Rect dungeonCardRect = GUILayoutUtility.GetRect(inner.width - 72f, dngCardH, GUILayout.ExpandWidth(true), GUILayout.Height(dngCardH));
         GUI.DrawTexture(dungeonCardRect, border);
         GUI.DrawTexture(new Rect(dungeonCardRect.x + 2f, dungeonCardRect.y + 2f, dungeonCardRect.width - 4f, dungeonCardRect.height - 4f),
             dungeon.Available ? card : cardDisabled);
         // Plain GUI calls on the card's rect: a GUILayout area inside a GetRect rect lost its contents (no Partir button).
         float cx = dungeonCardRect.x + 16f, cw = dungeonCardRect.width - 32f;
-        GUI.Label(new Rect(cx, dungeonCardRect.y + 10f, cw, 28f), dungeon.Title, mapLargeTitleStyle);
-        GUI.Label(new Rect(cx, dungeonCardRect.y + 40f, cw, 36f), dungeon.Description, mapLargeDescStyle);
+        GUI.Label(new Rect(cx, dungeonCardRect.y + Mathf.Round(8f * s), cw, Mathf.Round(28f * s)), dungeon.Title, mapLargeTitleStyle);
+        GUI.Label(new Rect(cx, dungeonCardRect.y + Mathf.Round(38f * s), cw, Mathf.Round(38f * s)), dungeon.Description, mapLargeDescStyle);
         bool prevEnabled = GUI.enabled;
         GUI.enabled = dungeon.Available;
-        if (GUI.Button(new Rect(cx, dungeonCardRect.yMax - 48f, 200f, 36f), "Partir (Enter)"))
+        if (UiTheme.FitButton(new Rect(cx, dungeonCardRect.yMax - dngBtnH - Mathf.Round(10f * s), dngBtnW, dngBtnH), "Partir (Enter)", UiTheme.NoteButton))
             ChooseDestination(dungeon.Id);
         GUI.enabled = prevEnabled;
 
-        GUILayout.Space(10f);
+        GUILayout.Space(Mathf.Round(8f * s));
 
         // Secondary greyed-out destinations.
+        float secRowH = Mathf.Round(56f * s);
         foreach (var entry in new[] { otherTown, nearbyForest })
         {
-            Rect rowRect = GUILayoutUtility.GetRect(inner.width - 48f, 56f, GUILayout.ExpandWidth(true), GUILayout.Height(56f));
+            Rect rowRect = GUILayoutUtility.GetRect(inner.width - 72f, secRowH, GUILayout.ExpandWidth(true), GUILayout.Height(secRowH));
             GUI.DrawTexture(rowRect, border);
             GUI.DrawTexture(new Rect(rowRect.x + 1f, rowRect.y + 1f, rowRect.width - 2f, rowRect.height - 2f), cardDisabled);
             GUI.enabled = false;
@@ -437,11 +451,12 @@ public partial class GuildBootstrap
             GUI.enabled = prevEnabled;
             GUILayout.Space(6f);
         }
+        GUILayout.EndScrollView();
 
-        GUILayout.FlexibleSpace();
+        GUILayout.Space(Mathf.Round(6f * s));
         GUILayout.BeginHorizontal();
         GUILayout.FlexibleSpace();
-        if (GUILayout.Button("Volver (Esc)", GUILayout.Width(180f), GUILayout.Height(36f)))
+        if (UiTheme.FitButton("Volver (Esc)", UiTheme.NoteButton, Mathf.Round(180f * s), Mathf.Round(36f * s)))
             CloseMap();
         GUILayout.FlexibleSpace();
         GUILayout.EndHorizontal();

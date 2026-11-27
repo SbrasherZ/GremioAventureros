@@ -20,9 +20,16 @@ public partial class GuildBootstrap
     const float TwitchFeedMargin = 10f;
     const float TwitchFeedWidth = 420f;
     const float TwitchFeedHeight = 160f;
+    const float TwitchFeedMaxHeightShare = 0.35f;
     const float TwitchFeedToastOffset = 135f;
     const float TwitchFeedBgAlpha = 0.45f;
     const float TwitchFeedTextAlpha = 0.88f;
+    const float ChatPanelBaseWidth = 370f;
+    const float ChatPanelBaseHeight = 320f;
+    const float ChatPanelMargin = 10f;
+    const float ChatPanelBottomOffset = 50f;
+    const float ChatSendButtonWidth = 76f;
+    const float ChatInputHeight = 30f;
     public const int MaxPendingSummons = 5;
     const string GuildFull = "el gremio está lleno de aventureros del chat: el Jefe necesita construir más mesas";
     readonly Dictionary<string, float> lastCommand = new Dictionary<string, float>();
@@ -32,6 +39,7 @@ public partial class GuildBootstrap
     static Texture2D twitchFeedBgTex;
     GUIStyle twitchFeedStyle;
     int twitchFeedStyleVersion = -1;
+    Vector2 chatScroll;
 
     static IChatSource CreateDefaultChatSource()
     {
@@ -268,18 +276,31 @@ public partial class GuildBootstrap
     void DrawChatPanel()
     {
         if (!chatOpen || !(ChatSource is SimulatedChat chat)) return;
-        GUILayout.BeginArea(new Rect(Screen.width - 380, 350, 370, 320), GUI.skin.box);
-        GUILayout.Label("CHAT SIMULADO (F2: cerrar)\nEscribe «usuario: !comando», p. ej. «pepe: !invocar guerrero».\nComandos: !invocar [clase], !mision, !grupo, !pedido, !parcela, !estilo, !globo");
-        for (int i = Mathf.Max(0, chat.Lines.Count - 8); i < chat.Lines.Count; i++) GUILayout.Label(chat.Lines[i]);
-        GUILayout.FlexibleSpace();
+        float s = UiTheme.Scale;
+        float w = Mathf.Min(Mathf.Round(ChatPanelBaseWidth * s), Screen.width - ChatPanelMargin * 2f);
+        float h = Mathf.Min(Mathf.Round(ChatPanelBaseHeight * s), Screen.height - ChatPanelMargin * 2f);
+        float x = Mathf.Max(ChatPanelMargin, Screen.width - w - ChatPanelMargin);
+        float y = Mathf.Clamp(Screen.height - h - Mathf.Round(ChatPanelBottomOffset * s), ChatPanelMargin, Mathf.Max(ChatPanelMargin, Screen.height - h - ChatPanelMargin));
+        float sendW = Mathf.Round(ChatSendButtonWidth * s);
+        float inputH = Mathf.Round(ChatInputHeight * s);
+        var area = new Rect(x, y, w, h);
+
+        GUILayout.BeginArea(area, UiTheme.Window);
+        GUILayout.Label("CHAT SIMULADO (F2: cerrar)", UiTheme.WindowTitle);
+        GUILayout.Label("Escribe «usuario: !comando», p. ej. «pepe: !invocar guerrero» (jefe/mod = moderador).\nComandos: !invocar, !mision, !grupo, !pedido, !parcela, !estilo, !globo, !quitar, !renombrar, !globos", UiTheme.WindowSmall);
+        chatScroll = GUILayout.BeginScrollView(chatScroll, GUILayout.ExpandHeight(true));
+        for (int i = Mathf.Max(0, chat.Lines.Count - 20); i < chat.Lines.Count; i++)
+            GUILayout.Label(chat.Lines[i], UiTheme.WindowSmall);
+        GUILayout.EndScrollView();
         var e = Event.current;
         bool enter = e.type == EventType.KeyDown && (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) && GUI.GetNameOfFocusedControl() == "chat";
         GUILayout.BeginHorizontal();
         GUI.SetNextControlName("chat");
-        chatInput = GUILayout.TextField(chatInput, 200);
-        bool send = GUILayout.Button("Enviar", GUILayout.Width(70));
+        chatInput = GUILayout.TextField(chatInput, 200, UiTheme.Window, GUILayout.Height(inputH));
+        bool send = UiTheme.FitButton("Enviar", UiTheme.Button, sendW, inputH);
         GUILayout.EndHorizontal();
         GUILayout.EndArea();
+        UiTheme.Corners(area);
         if (focusChat) { GUI.FocusControl("chat"); focusChat = false; }
         if ((enter || send) && chatInput.Trim() != "") chat.SendLine(chatInput);
         if (enter || send) chatInput = "";
@@ -325,9 +346,10 @@ public partial class GuildBootstrap
         EnsureTwitchFeedStyle();
         float s = UiTheme.Scale;
         float width = Mathf.Min(TwitchFeedWidth * s, Screen.width * 0.42f);
-        float height = Mathf.Round(TwitchFeedHeight * s);
-        float bottomOffset = TwitchFeedMargin + (logToasts.Count > 0 ? Mathf.Round(TwitchFeedToastOffset * s) : 0f);
-        GUILayout.BeginArea(new Rect(TwitchFeedMargin, Screen.height - height - bottomOffset, width, height));
+        float height = Mathf.Min(Mathf.Round(TwitchFeedHeight * s), Screen.height * TwitchFeedMaxHeightShare);
+        float bottomOffset = TwitchFeedMargin + (logToasts.Count > 0 ? Mathf.Min(Mathf.Round(TwitchFeedToastOffset * s), Screen.height * 0.35f) : 0f);
+        float y = Mathf.Max(TwitchFeedMargin, Screen.height - height - bottomOffset);
+        GUILayout.BeginArea(new Rect(TwitchFeedMargin, y, width, height));
         GUILayout.FlexibleSpace();
         foreach (string line in twitchVisibleReplies)
             GUILayout.Label(line, twitchFeedStyle);
