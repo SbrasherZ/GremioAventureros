@@ -148,6 +148,7 @@ namespace AdventurersGuild.Core
         public (int X, int Z) EntranceFacing;
         public int CoreChamberId;
         public bool HasStream;
+        public bool Relief;
         public int Repairs;
 
         public bool InBounds(int x, int z) => x >= 0 && x < Width && z >= 0 && z < Height;

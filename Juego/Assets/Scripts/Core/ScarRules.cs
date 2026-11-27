@@ -53,6 +53,9 @@ namespace AdventurersGuild.Core
         public static readonly string[] RotLookIds = { "mark1_rot", "mark2_rot", "mark3_rot" };
         public static readonly string[] ColorLookIds = { "mark1_color", "mark2_color", "mark3_color" };
         public static readonly string[] MirrorLookIds = { "mark1_mirror", "mark2_mirror", "mark3_mirror" };
+        // Day (+1, so 0 means none) a bruise from a fight appeared; such bruises fade on their own after BruiseDays.
+        public static readonly string[] DayLookIds = { "mark1_day", "mark2_day", "mark3_day" };
+        public const int BruiseDays = 5;
 
         // Same order as HumanBody mark zones (0..13), phrased with preposition for player-facing notes.
         static readonly string[] PlacePhrases =
@@ -179,6 +182,32 @@ namespace AdventurersGuild.Core
             TryInflict(rng, source, look, out _);
 
         // Removes all scar shapes (1, 2, 3, 9) while keeping tattoos (4..8). Returns how many slots were cleared.
+        // Gives today's day to fight bruises that have none yet (called when the guild takes the Boss's new marks).
+        // A bruise picked in the creator is never stamped, so it stays until the player changes it.
+        public static void StampBruises(CharacterLook look, int day)
+        {
+            if (look == null) return;
+            for (int s = 0; s < SlotCount; s++)
+                if (look.Get(ShapeLookIds[s]) == ShapeBruise && look.Get(DayLookIds[s]) <= 0)
+                    look.Set(DayLookIds[s], day + 1);
+        }
+
+        // At dawn: stamped bruises at least BruiseDays old are gone. True when one faded.
+        public static bool FadeBruises(CharacterLook look, int day)
+        {
+            if (look == null) return false;
+            bool faded = false;
+            for (int s = 0; s < SlotCount; s++)
+            {
+                int stamp = look.Get(DayLookIds[s]);
+                if (look.Get(ShapeLookIds[s]) != ShapeBruise || stamp <= 0 || day - (stamp - 1) < BruiseDays) continue;
+                look.Set(ShapeLookIds[s], ShapeNone);
+                look.Values?.Remove(DayLookIds[s]);
+                faded = true;
+            }
+            return faded;
+        }
+
         public static int ClearScars(CharacterLook look)
         {
             if (look == null) return 0;
@@ -192,6 +221,7 @@ namespace AdventurersGuild.Core
                 look.Values?.Remove(RotLookIds[s]);
                 look.Values?.Remove(ColorLookIds[s]);
                 look.Values?.Remove(MirrorLookIds[s]);
+                look.Values?.Remove(DayLookIds[s]);
                 cleared++;
             }
             return cleared;

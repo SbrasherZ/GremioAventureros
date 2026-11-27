@@ -575,7 +575,8 @@ public sealed class ArenaPlayer : MonoBehaviour
         if (stunned && Resting) ForceFastStandUp();
 
         bool canRead = InputEnabled && keyboard != null && mouse != null && !stunned;
-        if (canRead) TickRestInput(keyboard, now);
+        bool dragging = arena.Dragged; // both hands on an unconscious companion: no attacks, guard, dodge, sneak or sprint
+        if (canRead && !dragging) TickRestInput(keyboard, now);
         TickRestPose(dt);
 
         bool restLocked = Resting || StandingUp;
@@ -587,13 +588,21 @@ public sealed class ArenaPlayer : MonoBehaviour
             if (!restLocked)
             {
                 move = new Vector2((keyboard.dKey.isPressed ? 1 : 0) - (keyboard.aKey.isPressed ? 1 : 0), (keyboard.wKey.isPressed ? 1 : 0) - (keyboard.sKey.isPressed ? 1 : 0));
-                Attack(mouse, now);
-                Guard(mouse);
-                if (keyboard.spaceKey.wasPressedThisFrame) Dodge(move, now);
+                if (!dragging)
+                {
+                    Attack(mouse, now);
+                    Guard(mouse);
+                    if (keyboard.spaceKey.wasPressedThisFrame) Dodge(move, now);
+                }
+                else
+                {
+                    Blocking = false;
+                    held = false;
+                }
                 if (keyboard.zKey.wasPressedThisFrame) WalkToggled = !WalkToggled;
-                Sneaking = wantSneak && Current != Action.Dodge;
-                if (Sneaking) Sprinting = false;
-                Sprint(!Sneaking && keyboard.shiftKey.isPressed && move.sqrMagnitude > 0, dt, now);
+                Sneaking = !dragging && wantSneak && Current != Action.Dodge;
+                if (dragging || Sneaking) Sprinting = false;
+                Sprint(!dragging && !Sneaking && keyboard.shiftKey.isPressed && move.sqrMagnitude > 0, dt, now);
             }
             else
             {
@@ -1961,7 +1970,7 @@ public sealed class ArenaPlayer : MonoBehaviour
         if (arena.Spectate && arena.ActiveOuting != null) return;
         if (!GodMode) Health = Mathf.Max(0, Health - amount);
         shake = Mathf.Max(shake, Mathf.Clamp(amount / 25f, 0.15f, 0.6f));
-        if (from) { Rig.Jolt(0.04f); arena.Fx.Hurt(); }
+        if (from) { Rig.Jolt(0.04f); arena.Fx.Hurt(); arena.DropDragged(); } // a blow breaks the grip; poison and burns do not
         arena.Hurt(amount);
         float heal = Passives.SecondWind(Health, MaxHealth, Time.timeAsDouble);
         if (heal > 0)
@@ -2036,7 +2045,7 @@ public sealed class ArenaPlayer : MonoBehaviour
                     to.y = 0;
                     momentum = Mathf.Max(momentum, Passives.MomentumFactor(true, to.magnitude, Vector3.Angle(dir, to), Vector3.Angle(e.Facing, -to)));
                 }
-            var velocity = dir * Speed * GearSpeed * factor * (Sprinting ? RunFactor * momentum : 1) * (Sneaking ? SenseTuning.SneakSpeedFactor : 1f) * Statuses.SpeedFactor * Sheet.MoveSpeedFactor * Passives.SpeedFactor(Health, MaxHealth) * Passives.IronHabitMove(Loadout.WeightClass == WeightClass.Heavy) * water;
+            var velocity = dir * Speed * GearSpeed * factor * (Sprinting ? RunFactor * momentum : 1) * (Sneaking ? SenseTuning.SneakSpeedFactor : 1f) * Statuses.SpeedFactor * Sheet.MoveSpeedFactor * Passives.SpeedFactor(Health, MaxHealth) * Passives.IronHabitMove(Loadout.WeightClass == WeightClass.Heavy) * water * (arena.Dragged ? OutingTuning.DragSpeedFactor : 1f);
             if (WalkToggled && !Sprinting) velocity = Vector3.ClampMagnitude(velocity, GaitTuning.WalkSpeed); // slowing effects still slow it
             if (Body) Body.Figure.Pace = Sprinting ? Gait.Run : WalkToggled ? Gait.Walk : Gait.Trot;
             if (cave) body.Move(velocity * dt);

@@ -11,7 +11,12 @@ public sealed partial class ArenaBootstrap
 {
     const string ForestBiomeName = "forest";
     const string PickupBarId = "player.pickup";
-    static readonly string[] PlaceTagPriority = { "farm", "river", "path", "stream", "clearing", "trees" };
+    static readonly string[] PlaceTagPriority = { "fort", "farm", "river", "path", "stream", "clearing", "trees" };
+    static readonly (int dx, int dz)[] ForestDir8 =
+    {
+        (1, 0), (-1, 0), (0, 1), (0, -1),
+        (1, 1), (1, -1), (-1, 1), (-1, -1),
+    };
 
     static ErrandLibrary errandLibrary;
     static readonly List<ErrandZone> sessionErrandZones = new List<ErrandZone>();
@@ -288,6 +293,10 @@ public sealed partial class ArenaBootstrap
         var candidatesBySpot = new Dictionary<(int X, int Z), List<Vector3>>();
         var usedBySpot = new Dictionary<(int X, int Z), List<Vector3>>();
         var chamberBySpot = new Dictionary<(int X, int Z), int>();
+        var fireCells = new HashSet<(int X, int Z)>();
+        for (int i = 0; i < ForestMap.Props.Count; i++)
+            if (SiteCatalog.IsFireProp(ForestMap.Props[i].Kind))
+                fireCells.Add((ForestMap.Props[i].X, ForestMap.Props[i].Z));
 
         List<Vector3> CandidatesFor(ForestSpot spot, out int chamberId)
         {
@@ -300,21 +309,58 @@ public sealed partial class ArenaBootstrap
             chamberId = ResolveChamberIdForSpot(spot);
             chamberBySpot[key] = chamberId;
 
+            float fallbackSq = ForestGameTuning.EnemyFallbackSearchRadius * ForestGameTuning.EnemyFallbackSearchRadius;
+            int region = chamberId; // an out parameter cannot be captured by the local function
+            bool InSpotRegion(int x, int z) =>
+                region >= 0 ? Cave.ChamberAt(x, z) == region
+                    : (x - spot.X) * (x - spot.X) + (z - spot.Z) * (z - spot.Z) <= fallbackSq;
+
             var openCells = new List<Vector3>();
             var edgeCells = new List<Vector3>();
-            for (int z = 0; z < Cave.Height; z++)
-                for (int x = 0; x < Cave.Width; x++)
+
+            // Flood-fill from the spot inside its chamber so enemies never spawn in sealed corners or inside walls.
+            var visited = new HashSet<(int X, int Z)>();
+            var queue = new Queue<(int X, int Z)>();
+            if (Cave.Walkable(spot.X, spot.Z) && InSpotRegion(spot.X, spot.Z))
+            {
+                visited.Add((spot.X, spot.Z));
+                queue.Enqueue((spot.X, spot.Z));
+            }
+            while (queue.Count > 0)
+            {
+                var (cx, cz) = queue.Dequeue();
+                if (!fireCells.Contains((cx, cz)))
                 {
-                    if (!Cave.Walkable(x, z)) continue;
-                    if (chamberId >= 0 ? Cave.ChamberAt(x, z) != chamberId
-                        : (x - spot.X) * (x - spot.X) + (z - spot.Z) * (z - spot.Z) > ForestGameTuning.EnemyFallbackSearchRadius * ForestGameTuning.EnemyFallbackSearchRadius)
-                        continue;
-                    var (wx, wz) = Cave.CellToWorld(x, z);
+                    var (wx, wz) = Cave.CellToWorld(cx, cz);
                     var p = new Vector3(wx, 0f, wz);
-                    bool interior = Cave.Walkable(x - 1, z) && Cave.Walkable(x + 1, z) && Cave.Walkable(x, z - 1) && Cave.Walkable(x, z + 1);
+                    bool interior = Cave.Walkable(cx - 1, cz) && Cave.Walkable(cx + 1, cz) && Cave.Walkable(cx, cz - 1) && Cave.Walkable(cx, cz + 1);
                     if (interior) openCells.Add(p);
                     else edgeCells.Add(p);
                 }
+
+                for (int d = 0; d < ForestDir8.Length; d++)
+                {
+                    int dx = ForestDir8[d].dx, dz = ForestDir8[d].dz;
+                    int nx = cx + dx, nz = cz + dz;
+                    if (!Cave.Walkable(nx, nz) || !InSpotRegion(nx, nz)) continue;
+                    if (dx != 0 && dz != 0 && (!Cave.Walkable(cx + dx, cz) || !Cave.Walkable(cx, cz + dz))) continue;
+                    if (visited.Add((nx, nz))) queue.Enqueue((nx, nz));
+                }
+            }
+
+            if (openCells.Count == 0 && edgeCells.Count == 0)
+            {
+                for (int z = 0; z < Cave.Height; z++)
+                    for (int x = 0; x < Cave.Width; x++)
+                    {
+                        if (!Cave.Walkable(x, z) || !InSpotRegion(x, z) || fireCells.Contains((x, z))) continue;
+                        var (wx, wz) = Cave.CellToWorld(x, z);
+                        var p = new Vector3(wx, 0f, wz);
+                        bool interior = Cave.Walkable(x - 1, z) && Cave.Walkable(x + 1, z) && Cave.Walkable(x, z - 1) && Cave.Walkable(x, z + 1);
+                        if (interior) openCells.Add(p);
+                        else edgeCells.Add(p);
+                    }
+            }
 
             Shuffle(openCells, spotRng);
             Shuffle(edgeCells, spotRng);

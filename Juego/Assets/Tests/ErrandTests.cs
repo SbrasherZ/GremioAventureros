@@ -30,8 +30,15 @@ namespace AdventurersGuild.Core.Tests
 
             Assert.GreaterOrEqual(lib.Roots.Count, 30);
             Assert.AreEqual(lib.Roots.Count, lib.Roots.Distinct(StringComparer.OrdinalIgnoreCase).Count());
-            foreach (string tag in new[] { "river", "stream", "bridge", "path", "farm", "clearing", "trees", "cave" })
+            foreach (string tag in new[] { "river", "stream", "bridge", "path", "farm", "clearing", "trees", "fort", "cave" })
                 Assert.IsNotNull(lib.FindPlace(tag), $"Missing place entry for '{tag}'");
+            Assert.AreEqual("fuerte de {root}", lib.FindPlace("fort").Name);
+            var fortMap = lib.FindMap("bosque_fortaleza");
+            Assert.IsNotNull(fortMap, "Missing bosque_fortaleza map recipe");
+            Assert.AreEqual("forest", fortMap.Biome);
+            foreach (string tag in new[] { "path", "trees", "rocks", "clearing", "fort" })
+                Assert.IsTrue(fortMap.Provides.Contains(tag, StringComparer.OrdinalIgnoreCase),
+                    $"bosque_fortaleza missing tag '{tag}'");
 
             var carpObj = lib.FindObject("carpa_dorada");
             Assert.IsNotNull(carpObj);

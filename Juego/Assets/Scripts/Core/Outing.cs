@@ -10,14 +10,18 @@ namespace AdventurersGuild.Core
         public const int PericiaPerRank = 5;
         public const float WaveBreakSeconds = 4f;
         public const float ReturnDelaySeconds = 3f;
-        public const float SafeReviveHealthShare = 0.5f; // share of max health restored when reviving a fallen companion at a Safe room
+        public const float ReviveHealthShare = 0.2f;     // share of max health an unconscious companion wakes up with
+        public const float CampfireWakeSeconds = 30f;    // seconds beside a campfire (within InteractRange) before they wake up
+        public const float DragSpeedFactor = 0.4f;       // share of the player's pace while dragging someone
+        public const float DragDistance = 1.2f;          // metres the dragged body trails behind the player
+        public const float DragGrabAngle = 70f;          // degrees off the view direction within which the body can be grabbed
         public const float CoreTakeSeconds = 3f;         // seconds holding E to take the dungeon core
         public const float InteractRange = 2.5f;         // metres within which E interacts with a room prop
         public const float GateEnterRange = 1.5f;        // metres within which walking into an open gate enters the next room
         public const float RoomTransitionSeconds = 0.3f; // brief pause when stepping through an open gate
     }
 
-    public enum OutingBlock { None, Viewer, UnskilledClass, Rank, NoClass }
+    public enum OutingBlock { None, Viewer, UnskilledClass, Rank, NoClass, Injured }
 
     // Personal overflow storage for the player's items and resources when PlayerGear's backpack is full.
     // Separate from Guild.Storage and Guild.Stock so adventurer-mode loot never leaks into the guild's coffers.
@@ -165,6 +169,7 @@ namespace AdventurersGuild.Core
             if (a.ViewerId != null) return OutingBlock.Viewer;
             if (Array.IndexOf(DuelRules.SkilledClasses, a.Class) < 0) return OutingBlock.UnskilledClass;
             if (a.ClassPending) return OutingBlock.NoClass;
+            if (g.IsInjured(a)) return OutingBlock.Injured;
             if (!g.CanAccept(a, m)) return OutingBlock.Rank;
             return OutingBlock.None;
         }

@@ -1,0 +1,22 @@
+Task 96: take a board errand, play it on the forest map, get paid (Unity side). Work alone: do not open subagents, do not run terminal commands, do not run Unity, tests or git add/commit. Code, comments and identifiers in English; on-screen text in Spanish.
+
+Precondition: the "unconscious and revive" changes (save version 55) are committed. If git shows them uncommitted, stop and say so.
+
+Read CLAUDE.md. Read whole: Game/ArenaBootstrap.Forest.cs, Game/ArenaBootstrap.Downed.cs, Game/GuildBootstrap.Outing.cs, Game/GuildBootstrap.Contracts.cs, Core/ErrandBoard.cs, Core/ErrandRun.cs, Core/Outing.cs. Read the needed parts of: Game/GuildBootstrap.PlayerAdventurer.cs, Game/ArenaBootstrap.cs (outing start, AbandonOuting, FinishOutingAndReturn, fallen and companion experience), Core/Guild.cs (Reserve to ClaimOutingDead, SettleOuting, Pay, PayAmount), Game/GuildBootstrap.cs (outingPartyIndices, ApplyOutingReturn callers, party forming).
+
+1. Playable errand = rank F board mission with an Errand whose Biome is "forest". Put the check in one named method in Core. Other biomes stay NPC only.
+2. Boss mode: the O panel lists dungeons as today plus a second group "Encargos:" with the playable errands. Row text: rank, title, reward, distance in Spanish, night mark. Dungeons keep exactly 2 companions; errands accept 1 or 2.
+3. Adventurer mode: the board "Tomar" button also works for playable errands, following the dungeon flow (take, invite, square, counter, gate). For an errand the group may be the player plus 0, 1 or 2 companions: no full party required. Dungeons unchanged. For a non playable errand the button stays disabled.
+4. Seeing the poster: in the board window and in the O panel, the selected or hovered errand shows signer and body text.
+5. Start: the guild builds an Outing with Errand = mission.Errand (a copy, so ErrandRunRules.ScaleToParty never changes the saved mission). The J test errand in the arena keeps working as today (no pay, no save): tell both apart with an explicit flag on Outing, not by guessing.
+6. Return: ArenaBootstrap fills OutingReturn with the ErrandOutcome, the units gathered per item (add a pure method on ErrandRun that sums taken pickups), fallen and companion kill experience. Abandoning an errand returns the contract to the board, like a dungeon.
+7. Guild side: ApplyOutingReturn handles errands with any party size from 0 to 2 companions (today it assumes exactly 2). Surplus through ErrandBoardTuning.ComputeSurplus, settlement through Guild.SettleErrand (party = companions, plus the player's adventurer in adventurer mode). Apply the same hardcore rule SettleOuting applies through ClaimOutingDead: the dead are left out of the settlement and buried. Remove the mission from the board and from Reserved on Completed, Partial and Failed.
+8. Time that passes = the longer of the real time played and errand.Hours converted to the same unit AdvanceDay takes. Named method, one place.
+9. Return summary: title "¡ENCARGO CUMPLIDO!", "ENCARGO A MEDIAS" or "ENCARGO FALLIDO", goals done/total, pay per member, surplus handed to the party, experience.
+10. The arena result panel stops saying "de prueba, no se cobra" for guild errands.
+
+Out of scope: tree felling, extra gather spots, bags, small inventory, new biomes, terrain height.
+
+Tests: PlayMode fixture ErrandBoardFlowTests (new): Boss mode takes a forest errand with one companion, plays it with the existing arena test helpers, returns, and the test checks pay, board and day advance; abandon returns the contract; adventurer mode goes alone. EditMode tests for the new pure methods.
+
+You may edit only: Core/ErrandBoard.cs, Core/ErrandRun.cs, Core/Outing.cs, Core/Guild.cs, Game/GuildBootstrap.cs, Game/GuildBootstrap.Outing.cs, Game/GuildBootstrap.PlayerAdventurer.cs, Game/GuildBootstrap.Contracts.cs, Game/ArenaBootstrap.cs, Game/ArenaBootstrap.Forest.cs, Game/DisplayText.cs and the new test files. Search every caller after changing a signature. Final report: short, files changed, numbers added, anything you could not do.

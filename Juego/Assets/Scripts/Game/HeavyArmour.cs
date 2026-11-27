@@ -62,8 +62,12 @@ public sealed class HeavyArmour : MonoBehaviour
     public const float SitFlexStart = 35f; // deg: walking and the guard (up to ~32) keep the keys at 0 (book 18)
     public const float SitFlexFull = 90f; // deg: seated, the key at 1
     // Knee_L / Knee_R (rodilleras_f): the knee cop turning rigidly at this knee flexion instead of sinking into the joint
-    // (linear skinning at 0.5/0.5); driven by (1 - cos flex) / (1 - cos KneeKeyFlex) as femenina_piernas.py KNEE_KEY.
-    public const float KneeKeyFlex = 90f;
+    // (linear skinning at 0.5/0.5), and past it the lames sliding further under it (kneeling); driven by KneeKeyWeight
+    // as femenina_piernas.py joint_key_value. Must match KNEE_KEY of the rodilleras_f.fbx in Resources (120 since 2026-11-26).
+    public const float KneeKeyFlex = 120f;
+    public const float KneeKeyMaxFlex = 165f; // deg: the weight stops growing here (sec blows up at 180); femenina_piernas JOINT_KEY_MAX_FLEX
+    // Elbow_L / Elbow_R (coderas_f): the same for the elbow cop, made at this elbow flexion (femenina_piernas.py ELBOW_KEY).
+    public const float ElbowKeyFlex = 110f;
     const float BlendShapeFull = 100f; // Unity blend shape weight of a whole key
 
     static readonly Vector3 WindAcceleration = new Vector3(WindAccelX, WindAccelY, WindAccelZ); // steady world-space wind acceleration
@@ -184,7 +188,10 @@ public sealed class HeavyArmour : MonoBehaviour
     readonly List<Cloth> cloths = new List<Cloth>();
     readonly List<Material> ownedMaterials = new List<Material>(); // tinted copies, freed with the armour
     Mesh tuckedHair; // the body's hair mesh squashed under the helmet, freed with the armour
-    readonly List<(SkinnedMeshRenderer smr, int key, int side, bool knee)> sitKeys = new List<(SkinnedMeshRenderer, int, int, bool)>();
+    // kind: 0 Sit_, 1 Knee_, 2 Elbow_ (JointKeyPrefixes)
+    readonly List<(SkinnedMeshRenderer smr, int key, int side, int kind)> sitKeys = new List<(SkinnedMeshRenderer, int, int, int)>();
+    static readonly string[] JointKeyPrefixes = { "Sit_", "Knee_", "Elbow_" };
+    readonly Transform[,] armBones = new Transform[2, 3]; // per side: UpperArm, LowerArm, Hand
     LegAngles legAngles;
     bool civilTop; // the uniform top is on: it set the body's nipple show (given back when the pieces go)
 
@@ -352,12 +359,18 @@ public sealed class HeavyArmour : MonoBehaviour
         string top = GarmentStyles.Piece(GearSlot.Chest, GarmentStyles.UniformTop, female);
         civilTop = Array.Exists(civil, p => p.StartsWith(top, StringComparison.Ordinal)) || robeWorn;
         if (civilTop) body.SetNippleShow(robeWorn ? RobeNipple : GarmentStyles.Nipple(GearSlot.Chest, GarmentStyles.UniformTop));
+        if (Array.IndexOf(civil, GarmentStyles.Piece(GearSlot.Chest, GearTuning.BossShirtStyle, female)) >= 0)
+        {
+            civilTop = true; // the thick work tunic shows nothing
+            body.SetNippleShow(0f);
+        }
         SyncShapes();
         SetupSitKeys();
         ResetCloth();
     }
 
-    // Sit_L / Sit_R on the pieces, and the rest thighs and axes in Hips space (bind poses: no assumption about axes).
+    // Sit_, Knee_ and Elbow_ keys on the pieces, the arm bones, and the rest thighs and axes in Hips space (bind poses: no
+    // assumption about axes).
     void SetupSitKeys()
     {
         sitKeys.Clear();
@@ -365,32 +378,64 @@ public sealed class HeavyArmour : MonoBehaviour
         {
             if (smr == null || smr.sharedMesh == null) continue;
             for (int side = 0; side < 2; side++)
-                foreach (bool knee in new[] { false, true })
+                for (int kind = 0; kind < JointKeyPrefixes.Length; kind++)
                 {
-                    int key = smr.sharedMesh.GetBlendShapeIndex((knee ? "Knee_" : "Sit_") + (side == 0 ? "L" : "R"));
-                    if (key >= 0) sitKeys.Add((smr, key, side, knee));
+                    int key = smr.sharedMesh.GetBlendShapeIndex(JointKeyPrefixes[kind] + (side == 0 ? "L" : "R"));
+                    if (key >= 0) sitKeys.Add((smr, key, side, kind));
                 }
         }
         if (sitKeys.Count == 0) return;
+        for (int side = 0; side < 2; side++)
+            for (int b = 0; b < 3; b++)
+                armBones[side, b] = body != null ? body.Bone((side == 0 ? "Left" : "Right") + ArmBoneNames[b]) : null;
         legAngles = LegAngles.Create(body);
         if (!legAngles.Valid)
-            sitKeys.Clear();
+            sitKeys.RemoveAll(k => k.kind != 2);
     }
 
     // Forward flexion (deg) of a thigh (0 Left, 1 Right) in Hips space about its left-right axis: 0 at rest, 90 seated.
     public float ThighFlex(int side) => legAngles != null ? legAngles.ThighFlex(side) : 0f;
 
     // Sit_L / Sit_R from the pose now: clamp01((flex - SitFlexStart) / (SitFlexFull - SitFlexStart)); backwards counts 0.
+    // Knee_ and Elbow_ from the knee and elbow flexion (KneeKeyWeight, ElbowKeyWeight).
     public void DriveSitKeys()
     {
         if (sitKeys.Count == 0) return;
         float l = Mathf.Clamp01((ThighFlex(0) - SitFlexStart) / (SitFlexFull - SitFlexStart));
         float r = Mathf.Clamp01((ThighFlex(1) - SitFlexStart) / (SitFlexFull - SitFlexStart));
-        float full = 1f - Mathf.Cos(KneeKeyFlex * Mathf.Deg2Rad);
-        float kl = Mathf.Clamp01((1f - Mathf.Cos(KneeFlex(0) * Mathf.Deg2Rad)) / full);
-        float kr = Mathf.Clamp01((1f - Mathf.Cos(KneeFlex(1) * Mathf.Deg2Rad)) / full);
-        foreach (var (smr, key, side, knee) in sitKeys)
-            if (smr != null) smr.SetBlendShapeWeight(key, (knee ? (side == 0 ? kl : kr) : (side == 0 ? l : r)) * BlendShapeFull);
+        float kl = KneeKeyWeight(KneeFlex(0));
+        float kr = KneeKeyWeight(KneeFlex(1));
+        float el = ElbowKeyWeight(ElbowFlex(0));
+        float er = ElbowKeyWeight(ElbowFlex(1));
+        foreach (var (smr, key, side, kind) in sitKeys)
+        {
+            if (smr == null) continue;
+            float w = kind == 0 ? (side == 0 ? l : r) : kind == 1 ? (side == 0 ? kl : kr) : (side == 0 ? el : er);
+            smr.SetBlendShapeWeight(key, w * BlendShapeFull);
+        }
+    }
+
+    static readonly string[] ArmBoneNames = { "UpperArm", "LowerArm", "Hand" };
+
+    // Elbow flexion (deg) of an arm (0 Left, 1 Right): the angle between upper arm and forearm, 0 straight (T pose).
+    public float ElbowFlex(int side)
+    {
+        Transform u = armBones[side, 0], e = armBones[side, 1], h = armBones[side, 2];
+        if (u == null || e == null || h == null) return 0f;
+        return Vector3.Angle(e.position - u.position, h.position - e.position);
+    }
+
+    public static float ElbowKeyWeight(float flex) => JointKeyWeight(flex, ElbowKeyFlex);
+
+    // Knee_ key value (1 = the whole key, over 1 past KneeKeyFlex) at this knee flexion (deg): a 50/50 vertex under linear
+    // skinning lands at cos(flex / 2) of its distance off the knee axis; the key scales that distance by sec(KneeKeyFlex / 2) - 1,
+    // so (sec(flex / 2) - 1) / (sec(KneeKeyFlex / 2) - 1) keeps the cop rigid at any flexion. Seiza (157): about 4.
+    public static float KneeKeyWeight(float flex) => JointKeyWeight(flex, KneeKeyFlex);
+
+    static float JointKeyWeight(float flex, float keyFlex)
+    {
+        float half = Mathf.Clamp(flex, 0f, KneeKeyMaxFlex) * 0.5f * Mathf.Deg2Rad;
+        return (1f / Mathf.Cos(half) - 1f) / (1f / Mathf.Cos(keyFlex * 0.5f * Mathf.Deg2Rad) - 1f);
     }
 
     // Knee flexion (deg) of a leg (0 Left, 1 Right): the angle between thigh and shin, 0 straight.
@@ -650,6 +695,27 @@ public sealed class HeavyArmour : MonoBehaviour
             changed = true;
         }
         if (changed) smr.sharedMaterials = mats;
+    }
+
+    // Sets the base colour of the worn materials named `material`..., on copies (the imported ones stay).
+    public void Dye(string material, Color colour)
+    {
+        foreach (var smr in renderers)
+        {
+            if (smr == null) continue;
+            var mats = smr.sharedMaterials;
+            bool changed = false;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                if (mats[i] == null || !mats[i].name.StartsWith(material, StringComparison.OrdinalIgnoreCase)) continue;
+                var copy = new Material(mats[i]) { name = mats[i].name };
+                copy.SetColor(BaseColorId, colour);
+                ownedMaterials.Add(copy);
+                mats[i] = copy;
+                changed = true;
+            }
+            if (changed) smr.sharedMaterials = mats;
+        }
     }
 
     void OnDestroy()

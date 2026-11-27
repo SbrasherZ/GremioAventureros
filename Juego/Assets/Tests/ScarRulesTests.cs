@@ -171,5 +171,31 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(Guild.TempleCureCost, g.Copper);
             Assert.AreEqual(6, g.PlayerLook.Get("mark2_shape"));
         }
+    
+        [Test]
+        public void FightBruiseFadesAfterBruiseDaysButPickedOneStays()
+        {
+            var look = new CharacterLook();
+            look.Set("mark1_shape", ScarRules.ShapeBruise); // from a fight
+            look.Set("mark2_shape", ScarRules.ShapeClaw);
+            ScarRules.StampBruises(look, 10);
+            look.Set("mark3_shape", ScarRules.ShapeBruise); // picked in the creator afterwards: never stamped
+
+            Assert.IsFalse(ScarRules.FadeBruises(look, 10 + ScarRules.BruiseDays - 1));
+            Assert.AreEqual(ScarRules.ShapeBruise, look.Get("mark1_shape"));
+            Assert.IsTrue(ScarRules.FadeBruises(look, 10 + ScarRules.BruiseDays));
+            Assert.AreEqual(ScarRules.ShapeNone, look.Get("mark1_shape"));
+            Assert.AreEqual(ScarRules.ShapeClaw, look.Get("mark2_shape"));
+            Assert.AreEqual(ScarRules.ShapeBruise, look.Get("mark3_shape"));
+        }
+
+        [Test]
+        public void HeightBarSpansTheRaceRange()
+        {
+            Assert.AreEqual(1.50f, RaceHeights.Metres(Race.Human, 1.80f, 0), 1e-4f);
+            Assert.AreEqual(1.80f, RaceHeights.Metres(Race.Human, 1.80f, 50), 1e-4f);
+            Assert.AreEqual(1.85f, RaceHeights.Metres(Race.Human, 1.70f, 100), 1e-4f);
+            Assert.Less(RaceHeights.Range(Race.Dwarf).Max, RaceHeights.Range(Race.Human).Min);
+        }
     }
 }

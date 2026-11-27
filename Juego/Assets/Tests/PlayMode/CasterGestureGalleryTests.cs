@@ -45,6 +45,40 @@ public class CasterGestureGalleryTests
         Assert.IsEmpty(problems, string.Join("\n", problems));
     }
 
+    // A gesture covers only the trunk and arms: whatever lets go of the stance under it, the body must not sink to its hips.
+    [UnityTest]
+    public IEnumerator CastingInAFightingPoseKeepsTheBodyStanding()
+    {
+        var a = new Adventurer("Caster", Rank.C) { Class = AdventurerClass.Sorcerer, Gender = Gender.Female };
+        var go = new GameObject("Caster");
+        go.transform.position = Stage;
+        var figure = AdventurerFigure.Create(go.transform, a);
+        Time.captureDeltaTime = Dt;
+        try
+        {
+            figure.FaceNow(0f);
+            figure.SetCombatStance(true);
+            for (int i = 0; i < 150; i++) { figure.Tick(Dt, null, false); yield return null; }
+            var hips = go.GetComponentInChildren<Animator>().GetBoneTransform(HumanBodyBones.Hips);
+            figure.Cast(FigureClips.CastTake.Palm, 0.8f, 0.5f, Element.Fire);
+            figure.ArmOverride[0] = new Vector3(-35f, 0f, 14f); // not "free" any more, as in a fight: the stance is released
+            float lowest = float.MaxValue;
+            for (int i = 0; i < 240; i++)
+            {
+                figure.Tick(Dt, null, false);
+                yield return null;
+                lowest = Mathf.Min(lowest, hips.position.y - Stage.y);
+            }
+            // The figure's origin is about a metre above its soles: standing hips sit near it, sunk ones a metre lower.
+            Assert.Greater(lowest, -0.5f, "the hips stay up through the whole gesture and its fade");
+        }
+        finally
+        {
+            Time.captureDeltaTime = 0f;
+            Object.Destroy(go);
+        }
+    }
+
     IEnumerator CaptureCast(Gender gender, FigureClips.CastTake take, int focus)
     {
         var a = new Adventurer("Caster", Rank.C) { Class = AdventurerClass.Sorcerer, Gender = gender };

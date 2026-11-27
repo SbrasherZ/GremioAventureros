@@ -1,0 +1,32 @@
+Task 97: terrain relief and the meadow map, pure rules in Core only. Work alone: do not open subagents, do not run terminal commands, do not run Unity, tests or git add/commit. Code, comments and identifiers in English.
+
+Read CLAUDE.md. Read whole: Juego/Assets/Scripts/Core/CaveNav.cs, Juego/Assets/Scripts/Core/Forest.cs, Juego/Assets/Scripts/Core/ErrandRun.cs, herramientas/bosque/Program.cs. Read in Core/Cave.cs only the CaveMap class and its helpers (HeightAt, WorldToCell, CellToWorld).
+
+Goal: outdoor maps get hills. Gentle slopes are walked, steep ones are cliffs, and a crest hides what is behind it. The first map using it is a large meadow. Unity presentation is a later task: change nothing in Game.
+
+1. CaveMap gets one bool field Relief, false by default. Only maps with real terrain height set it. Caves and the current forest keep it false and must behave exactly as today.
+2. New file Core/Relief.cs:
+ - Seeded smooth value noise height field written into CaveMap.Heights, with named profile constants (amplitude in metres, hill wavelength in cells, octaves).
+ - Flattening of given cells (water, buildings, paths) with a smooth blend into the surrounding ground. Water is level: it never runs uphill.
+ - Guarantee: between any two 8-neighbour walkable cells the height difference is at most MaxWalkStep 0.5 metres for straight neighbours and 0.7 for diagonal ones.
+ - Cliffs: a cliff cell is not walkable (CaveCell.Rock in Nav, new ground value) and has SeeOver true.
+ - GroundHeight(map, worldX, worldZ): bilinear interpolation between cell centres, 0 when Relief is false. Unity will use it to place everything on the ground.
+3. CaveNav.ClearSight: when map.Relief is true the sightline goes from ground plus EyeHeight 1.6 at the first point to ground plus TargetHeight 1.2 at the second, and is blocked when the interpolated ground at any sample is above that line. With Relief false the result is identical to today. ClearLine does not change.
+4. New method CaveNav.CanSpot(forestMap, observer, target): ClearSight, and in addition a target standing in tall grass is only seen within TallGrassSpotRange 6 metres. Observer to target order matters; document it.
+5. ForestGround gets two values appended at the end: TallGrass (walkable) and Cliff (not walkable). Check every switch over ForestGround (also in Game/ForestVisuals.cs, read only) and report any that would need handling; fix only those in files you may edit.
+6. New file Core/Meadow.cs: MeadowGenerator.Generate(provides, seed) returns a ForestMap with Relief true. Reuse ForestMap, ForestSpot, ForestProp and, where it is simple, make the needed ForestGenerator helpers internal instead of copying them.
+ - Size 140 by 140 cells of 1 metre, closed border.
+ - Mostly open: walkable share at least 75 percent. Rolling hills with a height range of 6 to 10 metres between the lowest and highest walkable cell.
+ - 2 to 4 cliff bands (bluffs), each one leaving a way up so nothing is sealed off.
+ - Tall grass patches covering 12 to 20 percent of the walkable cells, with at least one patch within 20 cells of the enemy camp that offers a hidden approach to it.
+ - Entrance near the south edge, enemy camp in a hollow in the north with walking distance from the entrance of at least 100 cells, two patrol spots in between, at least one of them visible from higher ground.
+ - Tags handled: path, stream (shallow water in a valley, with a ford), farm (a farmhouse with fenced field on flat ground, usable as a mill later), ruins (a few broken stone walls on a hilltop, Building cells), clearing, herbs, rocks. Unknown tags are ignored.
+ - A few lone trees and rock clusters, much sparser than the forest. Pines are not used here.
+ - Spots: Entrance, Camp, Patrol, Farm, Clearing, Herb, Stone, Wood, Fish when there is a stream, Item, with at least the same minimum counts the forest guarantees for each kind it places.
+ - Deterministic for the same provides and seed, with validation and retry like the forest generator. Every spot reachable from the entrance.
+7. herramientas/bosque/Program.cs: also render meadow previews (tag set path, stream, farm, ruins, clearing, herbs, rocks, seeds 1 2 3) as pradera_N.png with hill shading, a contour line every 1 metre, distinct colours for tall grass and cliff, plus a summary text line with height range, walkable share and camp distance.
+8. All numbers are named constants.
+
+Tests: new Juego/Assets/Tests/ReliefTests.cs (EditMode, NUnit, same namespace style as ForestTests): over 60 seeds the meadow keeps walkable share, height range, step limits, tall grass share, camp distance and spot reachability; determinism; a hand built map where a crest blocks sight between two low points and standing on the crest sees both; a map with Relief false gives the same ClearSight as before; CanSpot hides a target in tall grass beyond range and sees it within range; GroundHeight interpolation.
+
+You may edit only: Juego/Assets/Scripts/Core/Relief.cs, Core/Meadow.cs, Core/CaveNav.cs, Core/Forest.cs, Core/Cave.cs (only the new field), herramientas/bosque/Program.cs, Juego/Assets/Tests/ReliefTests.cs. Never edit any other file: other sessions have uncommitted work in the repository. Search every caller after changing a signature. Final report: short, files changed, numbers added, anything you could not do.

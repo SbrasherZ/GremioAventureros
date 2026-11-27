@@ -1,3 +1,4 @@
+using System.Linq;
 using AdventurersGuild.Core;
 using UnityEngine;
 
@@ -178,7 +179,12 @@ public partial class GuildBootstrap
                 return slot.HasValue && IsPlateEquipped(gear, slot.Value);
             };
             // The 3D civil clothes show where no armour covers them (armour rules over civil clothes, author 2026-11-25).
-            HeavyArmour.CivilPieces = AdventurerFigure.CivilPieces(gear, look.Female, slot => !IsPlateEquipped(gear, slot));
+            // A cloth chest piece is the mage tunic for now: it covers the civil top and, on a woman, the skirt (Cloth under Cloth
+            // has no recipe yet); trousers, stockings and shoes show through its slits.
+            bool robe = gear?.Armour[(int)GearSlot.Chest] is GearItem chest && chest.Kind == GearKind.Armour && chest.Weight == Armour.Cloth;
+            var civil = AdventurerFigure.CivilPieces(gear, look.Female, slot => !IsPlateEquipped(gear, slot)
+                && !(robe && (slot == GearSlot.Chest || (look.Female && slot == GearSlot.Legs))));
+            HeavyArmour.CivilPieces = robe ? civil.Append(HeavyArmour.RobePiece).ToArray() : civil;
             try
             {
                 inventoryPreviewFigure = AdventurerFigure.CreatePlayer(root, Attire.Knight, look, skin, hair, eyes);

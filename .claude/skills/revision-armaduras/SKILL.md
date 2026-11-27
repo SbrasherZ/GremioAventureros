@@ -91,7 +91,7 @@ Cada fila es una corrección real del autor (o del coordinador) del libro §12 y
 
 | Kit | Fecha de la base | Qué cubre |
 |---|---|---|
-| `brazos_f` | 2026-11-23 | kit femenino completo con calzón y placa de vientre |
+| `brazos_f` | 2026-11-25 | kit femenino completo con calzón y placa de vientre; coderas con láminas bajo la copa y `Elbow_L/R` (aprobadas) |
 | `faldas_f` | 2026-11-23 | kit femenino con falda corta de tela y medias |
 | `faldas_largas_f` | 2026-11-23 | kit femenino con falda larga (sin enagua ni escarcelas) |
 

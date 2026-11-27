@@ -38,6 +38,7 @@ namespace AdventurersGuild.Core
         public int Experience; // toward the next level
         public int GatheringExperience; // total gathering experience (separate from combat level; GatherTuning.MinLevel..MaxLevel)
         public int AscensionCooldown; // missions left to finish before trying the ascension again
+        public int InjuredUntilDay;   // badly hurt: no missions before this guild day (Guild.IsInjured)
         public int Grudges;    // ignored at the counter: leaves the guild at Guild.GrudgesToLeave
         public int BossRelation; // relationship with the Boss (-100..100; positive = likes the Boss)
         public int Copper;

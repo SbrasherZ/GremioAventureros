@@ -10,7 +10,7 @@ using UnityEngine.Rendering;
 public partial class GuildBootstrap
 {
     const float CreatorViewBarWidth = 500f;
-    const float CreatorViewBarHeight = 82f;
+    const float CreatorViewBarHeight = 114f;
     const float CreatorWheelStep = 0.12f;       // of the body-to-face zoom per wheel notch
     const float CreatorUndoMergeSeconds = 0.6f; // edits closer than this (a slider drag) are one undo step
     const int CreatorUndoMax = 60;
@@ -338,6 +338,9 @@ public partial class GuildBootstrap
         }
         GUI.contentColor = prevColor;
         GUILayout.EndHorizontal();
+
+        GUILayout.Space(Mathf.Round(gap * 0.5f));
+        DrawCreatorOutfitPoseRow(btnH, gap);
 
         GUILayout.EndVertical();
         UiTheme.Corners(GUILayoutUtility.GetLastRect());

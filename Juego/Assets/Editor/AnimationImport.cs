@@ -9,6 +9,7 @@ sealed class AnimationImport : AssetPostprocessor
 {
     const string AnimacionesRoot = "Assets/Resources/Animaciones/";
     const uint ImporterVersion = 6;
+    const float GetUpTurn = -172f; // degrees about the vertical
     static readonly string[] LocomotionLoopSuffixes = { "_Walk", "_WalkFem", "_Run", "_RunArms_Bow", "_RunArms_Heavy" };
 
     static string NormalizePath(string path) =>
@@ -85,6 +86,11 @@ sealed class AnimationImport : AssetPostprocessor
             clip.keepOriginalOrientation = true;
             clip.keepOriginalPositionY = true;
             clip.keepOriginalPositionXZ = !dash;
+            // Mixamo names every take "mixamo.com": the file's name tells them apart.
+            string file = System.IO.Path.GetFileNameWithoutExtension(assetPath);
+            if (file.StartsWith("MX_", StringComparison.Ordinal)) clip.name = file;
+            // Turned so it starts lying the way the death take ends (head away from where the figure faced).
+            if (file == "MX_GetUpBack") clip.rotationOffset = GetUpTurn;
         }
         importer.clipAnimations = clips;
     }

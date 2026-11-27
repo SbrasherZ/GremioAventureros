@@ -144,6 +144,75 @@ Decisiones anotadas en `DECISIONES.md` con fecha 2026-11-24. En corto:
 - **No se votan las parcelas**: no se le niega a alguien que juntó la plata.
 - NPC de relleno opcional con «(NPC)» en el nombre; idea de grabar cada mazmorra para tener el clip listo.
 
+## Prueba simulada con un streamer y el prototipo actual (2026-11-27)
+
+**Supuesto:** el prototipo como está hoy en la carpeta, más lo que está en curso (tablón con encargos en Unity, inconsciente y revivir, túnica de mago en Unity). Lo que hay según `ESTADO.md` y el código:
+- chat real de Twitch solo de lectura, con las respuestas en pantalla;
+- 7 comandos: `!invocar` con clase, `!mision`, `!grupo`, `!parcela`, `!estilo`, `!globo` y `!pedido`;
+- tutorial del Jefe con Elisa, elección de reino, creador de personaje y cristal de clase;
+- gremio con mostrador y tablón, recepcionista NPC, NPC con charlas, reclutamiento y rasgos;
+- cueva con combate y salida del Jefe con NPC, y bosque de encargos;
+- pueblo con parcelas, casas, vitrina y feria, mapa de la ciudad;
+- guardado y opciones gráficas.
+
+Sin música, con pocos sonidos. La mayor parte está sin probar a mano.
+
+**Streamer simulado:** Tomás, de Argentina, unos 150 viewers, variedad y rol, 3 horas de stream. Unos 40 escriben comandos, 100 miran y 10 dicen que comprarían.
+
+### Cómo va el stream
+
+| Momento | Qué pasa | Cómo reaccionan |
+|---|---|---|
+| 0 a 15 min | Creador de personaje, reino, tutorial de Elisa | Al chat le gusta el creador: pide sliders y «hacelo como yo». Elisa cae bien. Tomás lee rápido los textos del tutorial |
+| 15 a 40 min | Abre el gremio, conecta el chat, llueven `!invocar` | **El mejor momento.** Aparecen nombres dorados en el círculo y cada uno se busca: «¡ahí estoy, soy la ladrona!». `!globo` hace reír mucho, aunque también trae alguna grosería |
+| 40 a 80 min | Mostrador: aprobar grupos, salidas, partes al volver | Tomás lee partes en voz alta y el chat festeja las muertes. Pero la recepcionista tarda y a veces los aventureros se quedan quietos junto al mostrador: «¿se trabó?» |
+| 80 a 130 min | Tomás sale a la cueva con 3 viewers reclutados | **Segundo pico.** El combate en primera persona con NPC que llevan nombres del chat es contenido. «¡No dejes morir a @juan!». Se queja de que no tiene sonido de golpes fuertes ni música |
+| 130 a 170 min | Pueblo: `!parcela`, casas, mapa | Los que compraron parcela piden ver su casa. Tomás no sabe dónde está cada una. El ritmo baja |
+| Cierre | Guarda la partida | «Lo juego de nuevo la semana que viene si arreglan lo del mostrador» |
+
+### Opinión del streamer
+
+**Le gusta**
+- Que su chat se vuelva gente dentro del juego, con nombre, clase y personalidad. Es la idea que vende.
+- Los partes narrados y los globos: le dan algo que leer y algo de qué reírse.
+- Salir de aventura con viewers. Es lo que más se ve y lo que más retiene.
+- El creador de personaje y lo bien que se ven los personajes de cerca, comparado con otros juegos de stream que son 2D o low poly.
+
+**No le gusta**
+1. **Cosas trabadas.** Aventureros quietos junto al mostrador, la recepcionista que tarda. En vivo, cada traba es un «se rompió» en el chat. Es lo que más le hace dudar de seguir.
+2. **Silencio.** Sin música ni ambiente, tiene que llenar él todo el audio.
+3. **Menús técnicos.** Los paneles son de prototipo, con letra chica para el stream; no se leen en 720p.
+4. **No sabe qué hacer después.** Sin metas claras para la sesión (por ejemplo «llegá a rango E hoy»), el stream se dispersa a partir de la hora y media.
+5. **Moderación.** Un nombre o un `!globo` ofensivo y no tiene cómo borrarlo rápido.
+
+**Veredicto:** «Lo pruebo otra vez si no se traba. Tiene algo que no vi en otro juego, pero todavía es una demo».
+
+### Opinión de los viewers
+
+**Los que escriben comandos (40)**
+- Les gusta: ver su nombre aparecer, que su NPC pelee al lado del streamer, `!globo`, que su NPC vuelva vivo o muerto.
+- No les gusta: no saber qué pasa con su personaje cuando el streamer no lo mira; que algunos comandos no hagan nada visible; escribir `!invocar` y que tarde.
+- Frase: «Me encantó que Tomás me llevó a la cueva. Después no supe si seguía vivo».
+
+**Los que solo miran (100)**
+- Les gusta la cueva y las muertes; se aburren en el mostrador y en el mapa.
+- Frase: «Cuando entra a la cueva se pone bueno; el resto es Excel».
+
+**Los que comprarían (10)**
+- Preguntan cuándo podrán jugar ellos. Al saber que todavía no, la mitad pierde interés por esta vez.
+- Frase: «Lo quiero jugar yo, no ver a otro gestionarlo».
+
+### Qué arreglar antes de una prueba real (orden sugerido)
+
+1. **Nada se traba**: las pruebas PlayMode en rojo del 2026-11-26 (aventureros trabados en Waiting, recepcionista lenta, globo de chat). Una hora sin trabas es la condición mínima.
+2. **Moderación mínima**: borrar o renombrar a alguien y apagar `!globo`, desde una tecla del Jefe.
+3. **Letra grande para stream**: escala de la interfaz o un ajuste de tamaño de texto.
+4. **Sonido mínimo**: música de gremio y de cueva, golpes, aviso de que volvió un grupo.
+5. **Metas de sesión**: objetivos cortos que el chat pueda seguir (ascender a rango E, primera casa, limpiar una mazmorra).
+6. **Ver a su NPC**: lo de la extensión llega con la red. Mientras tanto, un aviso en pantalla cuando el NPC de alguien vuelve o muere.
+
+**Con lo que ya hay alcanza para:** invocar, la cueva con viewers, los partes, los globos y el creador. Son el corazón de la prueba y ya existen.
+
 ## Conversión simulada
 
 De 55 solo comandos, 7 compran seguro y 17 tal vez. Sube a 19 seguros si su NPC pasa a ser suyo al comprar. Es una corazonada del panel para decidir qué probar primero, no una proyección: se confirma recién con los dos o tres streamers de la alfa de prueba.

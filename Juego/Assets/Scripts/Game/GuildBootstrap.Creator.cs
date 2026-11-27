@@ -127,6 +127,7 @@ public partial class GuildBootstrap
         "Flequillo", "Alborotado", "Lisa a la cintura", "Melena suelta", "Suelto con colitas", "Corona trenzada"
     };
     // The old fixed HairAccessoryOptions list never showed anything on the VRoid body, so options now come from HeadAccessories.All.
+    static readonly string[] FangOptions = { "Sin colmillos", "Arriba", "Abajo", "Arriba y abajo", "Grandes arriba", "Grandes, arriba y abajo" }; // HumanBody.FangKeys order
     static readonly string[] BeardStyleOptions = { "Sin barba", "Sombra", "Patillas y mentón", "Bigote", "Candado", "Desarreglada", "Vikinga", "Larga de mago" };
 
     static string[] FaceMoodIds() => Array.ConvertAll(FaceMoods.Moods, m => m.Id);
@@ -236,6 +237,7 @@ public partial class GuildBootstrap
         SliderDef(CreatorBranch.Face, "Boca", "lips_full", "Grosor de labios"),
         SliderDef(CreatorBranch.Face, "Boca", "mouth_width", "Ancho de boca"),
         SliderDef(CreatorBranch.Face, "Boca", "mouth_height", "Altura de boca"),
+        ChoiceDef(CreatorBranch.Face, "Boca", HumanBody.FangsLookId, "Colmillos", FangOptions),
 
         // Cara > Orejas
         SliderDef(CreatorBranch.Face, "Orejas", "ear_size", "Tamaño de orejas"),
@@ -413,6 +415,7 @@ public partial class GuildBootstrap
         confirmingNewGame = false;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
+        ResetCreatorOutfitAndPose();
         BuildCreatorStage();
         ResetCreatorTools();
     }
@@ -436,16 +439,7 @@ public partial class GuildBootstrap
         SpawnCreatorBody();
     }
 
-    void SpawnCreatorBody()
-    {
-        if (creatorBody) Destroy(creatorBody.gameObject);
-        creatorBody = HumanBody.Create(creatorStage.transform, draftLook.Female);
-        // The model comes in T pose (faces +Z, right arm along +X): lower both arms to the sides.
-        var right = creatorBody.Bone("RightUpperArm");
-        var left = creatorBody.Bone("LeftUpperArm");
-        if (right) right.rotation = Quaternion.AngleAxis(-CreatorArmDropDegrees, Vector3.forward) * right.rotation;
-        if (left) left.rotation = Quaternion.AngleAxis(CreatorArmDropDegrees, Vector3.forward) * left.rotation;
-    }
+    void SpawnCreatorBody() => BuildCreatorFigure();
 
     void DestroyCreatorStage()
     {
@@ -454,6 +448,7 @@ public partial class GuildBootstrap
         creatorStage = null;
         creatorCam = null;
         creatorBody = null;
+        creatorFigure = null;
         creatorStagePointLight = null;
         creatorStageDirLight = null;
     }
@@ -470,7 +465,7 @@ public partial class GuildBootstrap
     {
         if (!creatorStage || draftLook == null) return;
         TrackCreatorUndo();
-        if (!creatorBody || creatorBody.Female != draftLook.Female) SpawnCreatorBody();
+        if (CreatorNeedsRebuild()) SpawnCreatorBody();
 
         creatorBody.SetHair(HumanBody.CreatorHairFor(draftLook.Get("hair_style", CreatorHairStyleDefault)));
         HeadAccessories.FromCreator(draftLook, creatorAccessories);
@@ -492,7 +487,7 @@ public partial class GuildBootstrap
                 creatorYaw -= mouse.delta.ReadValue().x * CreatorDragDegreesPerPixel;
         }
         CreatorWheelZoom(mouse, leftEdge, rightEdge);
-        creatorBody.transform.localRotation = Quaternion.Euler(0f, creatorYaw, 0f);
+        StepCreatorFigure();
 
         // Time is stopped while the creator is open, so ease with unscaled time.
         creatorZoom = Mathf.MoveTowards(creatorZoom, creatorZoomTarget, CreatorCameraEase * Time.unscaledDeltaTime);
@@ -653,6 +648,7 @@ public partial class GuildBootstrap
         DrawCreatorLeftPanel(s, margin, contentMaxH);
         DrawCreatorRightPanel(s, margin, contentMaxH);
         DrawCreatorPreviewNotice(s, margin, bottomH);
+        DrawCreatorDesigns(s, margin, bottomH);
         DrawCreatorBottomBar(s, margin, bottomH);
     }
 
@@ -1011,6 +1007,10 @@ public partial class GuildBootstrap
 
         GUILayout.FlexibleSpace();
 
+        GUI.contentColor = showCreatorDesigns ? UiTheme.AccentColor : prevColor;
+        if (UiTheme.FitButton("Diseños", UiTheme.Button, actW, btnH)) showCreatorDesigns = !showCreatorDesigns;
+        GUI.contentColor = prevColor;
+        GUILayout.Space(gap * 0.5f);
         if (UiTheme.FitButton("Aleatorio", UiTheme.Button, actW, btnH))
             RandomizeCreatorValues();
 

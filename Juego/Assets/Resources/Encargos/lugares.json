@@ -45,6 +45,7 @@
     { "Tag": "farm", "Name": "granjas de {root}" },
     { "Tag": "clearing", "Name": "claro de {root}" },
     { "Tag": "trees", "Name": "bosque de {root}" },
+    { "Tag": "fort", "Name": "fuerte de {root}" },
     { "Tag": "cave", "Name": "cueva de {root}" }
   ]
 }

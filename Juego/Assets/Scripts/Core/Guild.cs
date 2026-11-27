@@ -20,6 +20,7 @@ namespace AdventurersGuild.Core
         public const KingdomId AdventurerTestKingdom = KingdomId.Corvenna;
 
         public KingdomId Kingdom = KingdomId.None;
+        public bool Hardcore; // chosen when the guild is founded, never changed afterwards; death is for good only against monsters
         public string Name = DefaultGuildName;
         public readonly BossTutorial Tutorial = new BossTutorial();
 
@@ -181,7 +182,10 @@ namespace AdventurersGuild.Core
         public double Commission => Math.Min(0.4, 0.2 + 0.05 * BuiltCount(Building.Tavern));
 
         // Any mission accepts its own rank, one below and one above. An ascension, only those ready to ascend from its rank.
+        public bool IsInjured(Adventurer a) => a != null && Day < a.InjuredUntilDay;
+
         public bool CanAccept(Adventurer a, Mission m) => !a.ClassPending && // no class, no contract of any kind
+            (m.Personal || !IsInjured(a)) && // badly hurt: only personal trips until they heal
             (m.IsAscension ? a.CanAscend && a.Rank == m.Rank : m.Personal || m.Gathers != null || Math.Abs((int)a.Rank - (int)m.Rank) <= 1); // anyone may gather wood or stone or go on a personal trip
 
         public const double ForestTripMinHours = 2, ForestTripMaxHours = 4;
@@ -226,13 +230,17 @@ namespace AdventurersGuild.Core
         public const double RankScale = 5;        // each rank is worth five of the previous one: two ranks up is nearly impossible
         public const double DamagePerUnit = 8;    // every 8 weapon damage adds what the unarmed member is worth
         public const double SuccessPerUnit = 0.2; // chance of an unarmed member against a dungeon of their rank
-        public const double DefeatPerRank = 0.5;  // on failure, chance of losing gear per rank the mission is above them
+        public const double DefeatPerRank = 0.5;  // on failure, chance of being defeated per rank the mission is above them
         public const double DefeatFloor = 0.25;   // minimum defeat weight in Risk so same-rank dungeons show some fall risk
         public const double DeathChance = 0.15;   // chance each defeated member dies in a dungeon
         public const double AppraisalSpread = 0.5; // max error at precision 0 when appraising party risk
         public const int GrudgesToLeave = 3;      // counter ignores before an adventurer leaves the guild for good
         public const double DeathDangerStep = 0.15; // difficulty multiplier added to that dungeon tier per death
         public const double MaxDungeonDanger = 2.0;
+        public const int InjuryDays = 2;             // normal mode: days without missions after what would have been a death
+        public const double DownedBonusShare = 0.5;  // share of the contract experience for whoever ends an outing unconscious
+        public const double TheftShare = 0.1;        // share (rounded up) of one stack, or of the coins, taken from the unconscious
+        public const string BreadItem = "bread", WaterItem = "water"; // Theft ids of the food pack
 
         public readonly Dictionary<Rank, double> DungeonDanger = new Dictionary<Rank, double>();
         public double DangerOf(Rank tier) => DungeonDanger.TryGetValue(tier, out double danger) ? danger : 1.0;
@@ -274,7 +282,7 @@ namespace AdventurersGuild.Core
             return Math.Clamp(1 - Math.Pow(1 - SuccessPerUnit, power / difficulty), 0.05, 0.95);
         }
 
-        // Unappraised party odds before traits: success, falling (losing gear) and dying.
+        // Unappraised party odds before traits: success, falling (defeated and robbed) and the grave outcome.
         public static (double success, double fall, double death) Risk(IReadOnlyList<Adventurer> party, Mission m)
         {
             if (party == null || party.Count == 0 || m == null) return (0, 0, 0);
@@ -356,7 +364,8 @@ namespace AdventurersGuild.Core
             return Run(new[] { a }, m, SuccessChance(a, m), rng);
         }
 
-        // Party mission (dungeon, ascension, job, gathering or personal trip). On failure, each member rolls their defeat separately;
+        // Party mission (dungeon, ascension, job, gathering or personal trip). On failure, each member rolls their defeat separately
+        // (and whoever is defeated is robbed);
         // Defeat if any of them suffered it. An ascension raises every member one rank on success; on failure nobody ascends and each waits the cooldown.
         public Outcome Resolve(IReadOnlyList<Adventurer> party, Mission m, Random rng)
         {
@@ -430,25 +439,106 @@ namespace AdventurersGuild.Core
                         o.AntidotesUsed++;
                     }
                     double deathChance = DefeatDeathChance(usedAntidote, a.Blessed);
-                    if (rng.NextDouble() < deathChance)
+                    bool grave = rng.NextDouble() < deathChance;
+                    if (grave && Hardcore)
                     {
                         o.Dead.Add(a);
-                        DungeonDanger[m.Rank] = Math.Min(MaxDungeonDanger, DangerOf(m.Rank) + DeathDangerStep);
+                        RaiseDanger(m.Rank);
+                        continue;
                     }
-                    else
+                    if (grave)
                     {
-                        a.Memories.Add(MemoryKind.NearDeath, CompanionName(a, party), m.Name, Day, Feeling.Fear, MemoryWeights.NearDeath);
+                        Injure(a);
+                        o.Injured.Add(a);
                     }
+                    a.Memories.Add(MemoryKind.NearDeath, CompanionName(a, party), m.Name, Day, Feeling.Fear, MemoryWeights.NearDeath);
                 }
+            foreach (var a in o.Defeated) // after the death rolls, so an antidote is used before it can be stolen
+                if (!o.Dead.Contains(a)) Rob(a, rng, o);
             foreach (var a in party) if (a != null) a.Blessed = false;
             return o;
         }
 
+        static int Share(int amount) => (int)Math.Ceiling(amount * TheftShare - 1e-9);
+
+        // Whoever is left unconscious is robbed before somebody brings them back: part of one random stack they carry, or part of
+        // their coins (even odds when they have both). What they wear and wield is never touched.
+        void Rob(Adventurer a, Random rng, Outcome o)
+        {
+            var stacks = new List<(string id, int units, Action<int> take)>();
+            var ids = new List<string>(a.Pack.Keys);
+            ids.Sort(StringComparer.Ordinal);
+            foreach (var id in ids) stacks.Add((id, a.Pack[id], n => Take(a.Pack, id, n)));
+            stacks.Add((PotionId, a.Potions, n => a.Potions -= n));
+            stacks.Add((AntidoteId, a.Antidotes, n => a.Antidotes -= n));
+            stacks.Add((BreadItem, a.Bread, n => a.Bread -= n));
+            stacks.Add((WaterItem, a.Water, n => a.Water -= n));
+            stacks.RemoveAll(s => s.units <= 0);
+            if (a.Copper > 0 && (stacks.Count == 0 || rng.Next(2) == 0))
+            {
+                int coins = Share(a.Copper);
+                a.Copper -= coins;
+                o.Stolen.Add(new Theft(a, null, 0, coins));
+                return;
+            }
+            if (stacks.Count == 0) return;
+            var stack = stacks[rng.Next(stacks.Count)];
+            int taken = Share(stack.units);
+            stack.take(taken);
+            o.Stolen.Add(new Theft(a, stack.id, taken, 0));
+        }
+
+        // The same for the player's character: a resource stack of the backpack, or coins from their own purse. The Boss carries
+        // no purse (the money is the guild's till).
+        void RobPlayer(Random rng, Outcome o)
+        {
+            var me = PlayerAdventurer;
+            var cells = new List<int>();
+            for (int i = 0; i < PlayerGear.Backpack.Length; i++)
+                if (PlayerGear.Backpack[i]?.Kind == GearKind.Resource) cells.Add(i);
+            if (me != null && me.Copper > 0 && (cells.Count == 0 || rng.Next(2) == 0))
+            {
+                int coins = Share(me.Copper);
+                me.Copper -= coins;
+                o.Stolen.Add(new Theft(me, null, 0, coins));
+                return;
+            }
+            if (cells.Count == 0) return;
+            int cell = cells[rng.Next(cells.Count)];
+            var item = PlayerGear.Backpack[cell];
+            int taken = Share(item.Count);
+            PlayerGear.RemoveResource(cell, taken);
+            o.Stolen.Add(new Theft(me, item.ResourceId, taken, 0));
+        }
+
+        void RaiseDanger(Rank tier) => DungeonDanger[tier] = Math.Min(MaxDungeonDanger, DangerOf(tier) + DeathDangerStep);
+
+        void Injure(Adventurer a) => a.InjuredUntilDay = Day + InjuryDays;
+
+        public int OutingBonus(Rank rank, bool down) =>
+            down ? (int)(OutingContractBonus(rank) * DownedBonusShare) : OutingContractBonus(rank);
+
+        // Hardcore only: whoever is still unconscious when the outing ends dies; the player's own character never does.
+        // Call once per outing (SettleOuting does; an abandoned outing calls it itself). The caller buries them.
+        public List<Adventurer> ClaimOutingDead(Mission m, IReadOnlyList<Adventurer> fallen)
+        {
+            var dead = new List<Adventurer>();
+            if (!Hardcore || m == null || fallen == null) return dead;
+            foreach (var a in fallen)
+            {
+                if (a == null || a == PlayerAdventurer || dead.Contains(a)) continue;
+                dead.Add(a);
+                if (m.IsDungeon) RaiseDanger(m.Rank);
+            }
+            return dead;
+        }
+
         // Settles a Boss-led or adventurer-led outing: reuses Pay (money only), DistributeLoot, relationship, preference and reputation rules.
         // In adventurer mode, PlayerAdventurer is included as a real party member (index 0) for contract split, relations, memories and ascension.
-        // Each companion keeps their kill experience (companionExperience, aligned with outing.Party; null = zeros) and standing
-        // companions also receive BossXp.ContractBonus on victory. Fallen companions still receive their reward share on victory,
-        // but get no contract bonus or loot roll; loss loses no gear.
+        // Each companion keeps their kill experience (companionExperience, aligned with outing.Party; null = zeros). fallen holds
+        // those still unconscious at the end: on victory they get their reward share, DownedBonusShare of the contract experience
+        // and no loot roll. In hardcore they die instead (Outcome.Dead) and the pay is split among the living. Loss loses no gear;
+        // if it left everyone unconscious, each is robbed of a little (Outcome.Stolen).
         public Outcome SettleOuting(Outing outing, bool won, IReadOnlyList<Adventurer> fallen, Random rng, int[] companionExperience = null)
         {
             if (outing == null) throw new ArgumentNullException(nameof(outing));
@@ -472,6 +562,8 @@ namespace AdventurersGuild.Core
 
             var m = outing.Mission;
             var o = new Outcome();
+            o.Dead.AddRange(ClaimOutingDead(m, fallen));
+            if (o.Dead.Count > 0) settlementParty = Array.FindAll(settlementParty, a => !o.Dead.Contains(a));
             foreach (var a in settlementParty)
             {
                 if (a == null) continue;
@@ -516,20 +608,27 @@ namespace AdventurersGuild.Core
                         if (a != null) a.AscensionCooldown = AscensionCooldownMissions;
             }
 
-            int bonus = won ? OutingContractBonus(m.Rank) : 0;
             for (int i = 0; i < companions.Length; i++)
             {
                 var a = companions[i];
-                if (a == null || a == me) continue;
+                if (a == null || a == me || o.Dead.Contains(a)) continue;
                 int killXp = companionExperience != null && i < companionExperience.Length ? Math.Max(0, companionExperience[i]) : 0;
-                int gained = killXp + (!IsFallen(a) ? bonus : 0);
+                int gained = killXp + (won ? OutingBonus(m.Rank, IsFallen(a)) : 0);
                 if (gained > 0) a.GainExperience(gained);
+            }
+
+            // Nobody left standing to bring them back (the player fell too): whoever lies there is robbed.
+            if (!won && Array.TrueForAll(companions, a => a == me || IsFallen(a)))
+            {
+                foreach (var a in companions)
+                    if (a != null && a != me && !o.Dead.Contains(a)) Rob(a, rng, o);
+                RobPlayer(rng, o);
             }
 
             RecordOutcome(settlementParty, m, o);
             foreach (var a in companions)
             {
-                if (a == null || a == me) continue;
+                if (a == null || a == me || o.Dead.Contains(a)) continue;
                 if (me == null)
                     a.Memories.Add(MemoryKind.OutingWithBoss, Memory.BossId, m.Name, Day, Feeling.Pride, MemoryWeights.OutingWithBoss);
                 if (IsFallen(a))
@@ -623,8 +722,9 @@ namespace AdventurersGuild.Core
             int contract = (int)Math.Round(paid * (1 + Commission));
             // The debt withholding is at most half the guild's share: adventurers are paid in full and the till does not go down.
             int collected = CollectFromCrown(contract, (contract - paid) / 2);
-            Copper -= paid;
-            o.Profit = collected - paid;
+            int wages = party.Count > 0 ? paid : 0; // nobody left alive to pay: the guild keeps it all
+            Copper -= wages;
+            o.Profit = collected - wages;
             var shares = OutingRules.SplitCopper(paid, party.Count);
             for (int i = 0; i < party.Count; i++)
             {
@@ -641,8 +741,8 @@ namespace AdventurersGuild.Core
             }
         }
 
-        // Only a mission above their rank can cost them their gear, and more so the higher it is. Traits and a friend in the party
-        // scale that chance; when the scaling is what kept their gear, the outcome says who saved them.
+        // Only a mission above their rank can leave them beaten on the floor (and robbed, see Rob), and more so the higher it is.
+        // Traits and a friend in the party scale that chance; when the scaling is what spared them, the outcome says who did it.
         bool Defeat(Adventurer a, IReadOnlyList<Adventurer> party, Mission m, Random rng, Outcome o)
         {
             double chance = DefeatPerRank * ((int)m.Rank - (int)a.Rank);
@@ -652,21 +752,6 @@ namespace AdventurersGuild.Core
             {
                 if (roll < chance && saver != null) { saver.Decisive = true; o.Moments.Add(saver); }
                 return false;
-            }
-            a.Gear = 0;
-            a.MainHand = a.OffHand = null;
-            a.Pack.Clear();
-            // they walk home and pick up their spares
-            var home = HomeOf(a);
-            if (home != null && home.Weapons.Count > 0)
-            {
-                var (main, off) = BestHands(a, home.Weapons);
-                if (main != null || off != null)
-                {
-                    a.Equip(main, off);
-                    if (main != null) home.Weapons.Remove(main);
-                    if (off != null) home.Weapons.Remove(off);
-                }
             }
             return true;
         }

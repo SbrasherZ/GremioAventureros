@@ -3,11 +3,21 @@ using System.Collections.Generic;
 
 namespace AdventurersGuild.Core
 {
-    public enum ForestGround : byte { Grass, Thicket, Path, Shallow, Deep, Bridge, Field, Building, Fence, Trail, Woods }
-    public enum ForestPropKind { Tree, Pine, Bush, Rock, House, FencePost }
+    public enum ForestGround : byte { Grass, Thicket, Path, Shallow, Deep, Bridge, Field, Building, Fence, Trail, Woods, TallGrass, Cliff }
+    public enum ForestPropKind
+    {
+        Tree, Pine, Bush, Rock, House, FencePost, Barn, Stable, Mill, Cottage, Well, Shed, WallPiece, StandingStone,
+        FortWall, FortTower, CollapsedTower, RuinedKeep, Rubble,
+        Palisade, Tent, Lookout, CrateStack, Campfire,
+        Bonfire, GoblinHut, SpikedStakes, BoneTotem,
+        CaveOutcrop, Boulder, Bones,
+        Mausoleum, BrokenColumn, Grave, Altar,
+        LogCabin, DryingRack, Woodpile, WoodShed, CharcoalMound, LeanTo, WaysideShrine, WreckedWagon, Watchtower,
+        ColdCampfire, FelledTrunk, TreeStump, ChoppingBlock, CharcoalSacks, FlowerBed, BrokenWheel, CargoCrate, CargoBarrel,
+    }
     public enum ForestSpotKind { Entrance, Camp, Patrol, Farm, Bridge, Clearing, Herb, Wood, Stone, Fish, Item }
 
-    public class ForestProp { public ForestPropKind Kind; public int X, Z; public float Scale, Turn; }
+    public class ForestProp { public ForestPropKind Kind; public int X, Z; public float Scale, Turn; public int Width = 1, Depth = 1; public bool Charred; }
     public class ForestSpot { public ForestSpotKind Kind; public int X, Z; }
 
     public sealed class ForestMap
@@ -17,9 +27,13 @@ namespace AdventurersGuild.Core
         public ForestGround[] Ground;
         public List<ForestProp> Props = new List<ForestProp>();
         public List<ForestSpot> Spots = new List<ForestSpot>();
+        public FarmSiteKind? FarmSite;
+        public RuinsSiteKind? RuinsSite;
+        public LairSiteKind? LairSite;
+        public ClearingSiteKind? ClearingSite;
 
         public ForestGround At(int x, int z) =>
-            Nav != null && Nav.InBounds(x, z) ? Ground[z * Nav.Width + x] : ForestGround.Thicket;
+            Nav != null && Ground != null && Nav.InBounds(x, z) ? Ground[z * Nav.Width + x] : ForestGround.Thicket;
 
         public List<ForestSpot> SpotsOf(ForestSpotKind kind)
         {
@@ -35,10 +49,14 @@ namespace AdventurersGuild.Core
         public const float CellSize = 1f;
         public const int EntranceRadius = 6, EntranceMinX = 45, EntranceMaxX = 55, EntranceMinZ = 11, EntranceMaxZ = 12;
         public const int CampRadius = 9, CampMinX = 20, CampMaxX = 80, CampMinZ = 83, CampMaxZ = 85, CampRequiredMinZ = 75, MinCampDistance = 70;
+        public const int LairMinZ = 74, LairStreamMinZ = 76, PathLairClearance = 3, LairFlankLaneWidth = 2;
+        public const int GladeLairPad = 4, WoodsLairPad = 2, CoverLairPad = 2, LoneTreeLairPad = 2, SideClearingLairPad = 3;
         public const int PatrolMinRadius = 5, PatrolMaxRadius = 7, PatrolTightMaxRadius = 6;
         public const int PatrolLeftMinX = 20, PatrolLeftMaxX = 40, PatrolRightMinX = 60, PatrolRightMaxX = 80;
         public const int Patrol1MinZ = 28, Patrol1MaxZ = 33, Patrol1RiverMaxZ = 29, Patrol2MinZ = 60, Patrol2MaxZ = 65, Patrol2RiverMaxZ = 62;
-        public const int SideClearingRadius = 5, SideOffsetMin = 18, SideOffsetMax = 24, SideMinMargin = 14, SideMinZ = 27;
+        public const int SideClearingRadius = 5, SideClearingPoiRadius = 7, SideClearingPoiPad = 2, SideClearingTrialCount = 6, SideClearingFallbackStep = 2;
+        public const int SideClearingCoverPad = 1, SideClearingPathPad = 2, SideClearingSpotPad = 2;
+        public const int SideOffsetMin = 18, SideOffsetMax = 24, SideMinMargin = 14, SideMinZ = 27;
         public const float ClearingNoiseA1 = 0.09f, ClearingNoiseA2 = 0.05f, ClearingNoiseA3 = 0.02f;
         public const float TrailRadius = 1.15f, PathRadius = 1.45f, CurveStep = 0.5f;
         public const float TrailWobbleMin = 3f, TrailWobbleMax = 10f, TrailWobbleRatio = 0.16f, TrailRippleRatio = 0.06f;
@@ -53,7 +71,7 @@ namespace AdventurersGuild.Core
         public const float BankGrassRadius = 2.0f;
         public const int BankGrassStep = 3, BankMinX = 10, BankMaxX = 90, BankAnchorSpan = 24;
         public const double BankOuterChance = 0.72;
-        public const int FarmFieldWidth = 14, FarmFieldHeight = 10, FarmHouseWidth = 6, FarmHouseHeight = 5, FarmGapWidth = 3, FarmClearingOffset = 9, FarmBaseZ = 6, FarmHouseGap = 2, FencePostStep = 2;
+        public const int FarmFieldWidth = 14, FarmFieldHeight = 10, FarmHouseWidth = 6, FarmHouseHeight = 5, FarmGapWidth = 3, FarmClearingOffset = 9, FarmBaseZ = 5, FarmMaxZ = 25, FarmEntranceGap = 8, FarmZJitterMax = 2, FarmHouseGap = 2, FencePostStep = 2;
         public const float HouseTurnWest = 90f, HouseTurnEast = 270f;
         public const float MinWalkableShare = 0.20f, MaxWalkableShare = 0.65f, TargetMinWalkableShare = 0.22f, TargetMaxWalkableShare = 0.28f;
         public const int GladeMinRadius = 3, GladeMaxRadius = 5, GladeWaterMargin = 2, GladeSideMargin = 11, GladeFarmPad = 4;
@@ -90,17 +108,22 @@ namespace AdventurersGuild.Core
     // Pure procedural forest generator producing a CaveMap for navigation alongside ground, prop and spot layers.
     public static class ForestGenerator
     {
-        static readonly (int dx, int dz)[] Dir4 = { (1, 0), (-1, 0), (0, 1), (0, -1) };
-        static readonly (int dx, int dz)[] Dir8 = { (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1) };
-        struct Tags { public bool Path, River, Stream, Bridge, Farm, Clearing, Trees, Herbs, Rocks; }
+        internal static readonly (int dx, int dz)[] Dir4 = { (1, 0), (-1, 0), (0, 1), (0, -1) };
+        internal static readonly (int dx, int dz)[] Dir8 = { (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1) };
+        struct Tags { public bool Path, River, Stream, Bridge, Farm, Clearing, Trees, Herbs, Rocks, Fort; }
 
-        public static ForestMap Generate(IReadOnlyList<string> provides, int seed)
+        public static ForestMap Generate(IReadOnlyList<string> provides, int seed) =>
+            Generate(provides, seed, null, null, null);
+
+        public static ForestMap Generate(IReadOnlyList<string> provides, int seed, FarmSiteKind? farmSiteOverride,
+            LairSiteKind? lairSiteOverride = null, ClearingSiteKind? clearingSiteOverride = null)
         {
             var tags = ParseTags(provides);
             ForestMap last = null;
             for (int attempt = 0; attempt < ForestTuning.MaxAttempts; attempt++)
             {
-                last = BuildOnce(tags, seed, unchecked(seed + attempt * ForestTuning.RetrySeedStep), out bool valid);
+                last = BuildOnce(tags, seed, unchecked(seed + attempt * ForestTuning.RetrySeedStep),
+                    farmSiteOverride, lairSiteOverride, clearingSiteOverride, out bool valid);
                 if (valid) return last;
             }
             return last;
@@ -123,12 +146,14 @@ namespace AdventurersGuild.Core
                 else if (Eq(tag, "trees")) t.Trees = true;
                 else if (Eq(tag, "herbs")) t.Herbs = true;
                 else if (Eq(tag, "rocks")) t.Rocks = true;
+                else if (Eq(tag, "fort")) t.Fort = true;
             }
             if (t.Bridge && !t.River && !t.Stream) t.Stream = true;
             return t;
         }
 
-        static ForestMap BuildOnce(Tags tags, int publicSeed, int rngSeed, out bool valid)
+        static ForestMap BuildOnce(Tags tags, int publicSeed, int rngSeed, FarmSiteKind? farmSiteOverride,
+            LairSiteKind? lairSiteOverride, ClearingSiteKind? clearingSiteOverride, out bool valid)
         {
             int w = ForestTuning.Width, h = ForestTuning.Height, total = w * h;
             var rng = new Random(rngSeed);
@@ -158,7 +183,25 @@ namespace AdventurersGuild.Core
             nav.Entrance = (entX, entZ);
 
             int rNorth = rng.Next(ForestTuning.RiverMinNorthHalf, ForestTuning.RiverMaxNorthHalf + 1);
-            var pathPts = tags.Path ? BuildPathCurve(rng, entX, entZ, campX, campZ) : null;
+            var lairKind = SiteCatalog.PickLairSite(publicSeed, tags.Fort, lairSiteOverride);
+            map.LairSite = lairKind;
+            bool tightLairHeight = tags.River && tags.Stream;
+            var lairPlan = SiteCatalog.BuildLairSite(lairKind, large: false, tightHeight: tightLairHeight,
+                mirrorX: campX < ForestTuning.PathMidSplit, rng);
+            int lairMinAllowedX = ForestTuning.Border + 1;
+            int lairMaxAllowedX = w - ForestTuning.Border - 1 - lairPlan.Width;
+            int lairOriginX = Clamp(campX - lairPlan.FarmSpotX, lairMinAllowedX, lairMaxAllowedX);
+            int lairMinAllowedZ = tightLairHeight ? ForestTuning.LairStreamMinZ : ForestTuning.LairMinZ;
+            int lairMaxAllowedZ = tightLairHeight
+                ? (h - ForestTuning.Border - lairPlan.Height)
+                : (h - ForestTuning.Border - 1 - lairPlan.Height);
+            int lairOriginZ = Clamp(campZ - lairPlan.FarmSpotZ, lairMinAllowedZ, lairMaxAllowedZ);
+            int lMinX = lairOriginX, lMaxX = lairOriginX + lairPlan.Width - 1;
+            int lMinZ = lairOriginZ, lMaxZ = lairOriginZ + lairPlan.Height - 1;
+            campX = lairOriginX + lairPlan.FarmSpotX;
+            campZ = lairOriginZ + lairPlan.FarmSpotZ;
+
+            var pathPts = tags.Path ? BuildPathCurve(rng, entX, entZ, campX, campZ, lMinX, lMaxX, lMinZ, lMaxZ) : null;
             int[] riverZ = tags.River ? BuildWaterCurve(rng, ForestTuning.RiverBaseMinZ, ForestTuning.RiverBaseMaxZ, ForestTuning.RiverWaveAmp, ForestTuning.RiverWaveFreq) : null;
             int[] streamZ = tags.Stream ? BuildWaterCurve(rng, tags.River ? ForestTuning.StreamWithRiverMinZ : ForestTuning.StreamAloneMinZ,
                 tags.River ? ForestTuning.StreamWithRiverMaxZ : ForestTuning.StreamAloneMaxZ, tags.River ? ForestTuning.StreamTightWaveAmp : ForestTuning.StreamWaveAmp, ForestTuning.StreamWaveFreq) : null;
@@ -168,7 +211,7 @@ namespace AdventurersGuild.Core
             {
                 if (tags.Path)
                 {
-                    int rRoadX = FindWaterCrossingX(pathPts, riverZ, campX, campZ);
+                    int rRoadX = FindWaterCrossingX(pathPts, riverZ, campX, campZ, lMinX, lMaxX, lMinZ);
                     FlattenWaterCurve(riverZ, rRoadX);
                     StraightenCurveAtCrossing(pathPts, rRoadX, riverZ[rRoadX], ForestTuning.RiverSouthHalf, rNorth);
                     if (tags.Bridge) { rBridgeX = rRoadX; fordX = PickSeparatedFordX(rng, rBridgeX); }
@@ -185,7 +228,7 @@ namespace AdventurersGuild.Core
             {
                 if (tags.Path)
                 {
-                    sRoadX = FindWaterCrossingX(pathPts, streamZ, campX, campZ);
+                    sRoadX = FindWaterCrossingX(pathPts, streamZ, campX, campZ, lMinX, lMaxX, lMinZ);
                     FlattenWaterCurve(streamZ, sRoadX);
                     StraightenCurveAtCrossing(pathPts, sRoadX, streamZ[sRoadX], ForestTuning.StreamSouthHalf, ForestTuning.StreamNorthHalf);
                     if (tags.Bridge) sBridgeX = sRoadX;
@@ -199,11 +242,23 @@ namespace AdventurersGuild.Core
                 }
             }
 
-            // 2. Main clearings and organic trails routed through bridge/ford approaches.
+            // 2. Main clearings, camp stronghold chamber, and organic trails routed through crossings and lair openings.
             AddClearing(nav, ground, rng, entX, entZ, ForestTuning.EntranceRadius, DungeonRoomKind.Entrance, true, false);
             AddClearing(nav, ground, rng, p1X, p1Z, p1R, DungeonRoomKind.Combat, true, false);
             AddClearing(nav, ground, rng, p2X, p2Z, p2R, DungeonRoomKind.Combat, true, false);
-            nav.CoreChamberId = AddClearing(nav, ground, rng, campX, campZ, ForestTuning.CampRadius, DungeonRoomKind.Combat, true, false).Id;
+            var campChamber = new CaveChamber
+            {
+                Id = nav.Chambers.Count,
+                Kind = DungeonRoomKind.Combat,
+                PlanRoom = -1,
+                X = campX,
+                Z = campZ,
+                Radius = lairPlan.CampRadius > 0 ? lairPlan.CampRadius : ForestTuning.CampRadius,
+                OnSpine = true,
+                DeadEnd = false,
+            };
+            nav.Chambers.Add(campChamber);
+            nav.CoreChamberId = campChamber.Id;
 
             int rSouthOff = ForestTuning.RiverSouthHalf + 2, rNorthOff = rNorth + 2;
             CarveTrail(ground, rng, entX, entZ, p1X, p1Z, riverZ, -rSouthOff, false);
@@ -221,23 +276,40 @@ namespace AdventurersGuild.Core
             }
             else CarveTrail(ground, rng, p1X, p1Z, p2X, p2Z, null, 0, false);
 
+            var mainEntry = lairPlan.Entries.Count > 0 ? lairPlan.Entries[0] : (X: lairPlan.FarmSpotX, Z: 0);
+            int gateTargetX = lairOriginX + mainEntry.X;
+            int gateTargetZ = Math.Max(ForestTuning.Border + 1, lMinZ - 1);
             if (tags.River && tags.Stream && tags.Bridge)
             {
                 CarveTrail(ground, rng, p2X, p2Z, sBridgeX, streamZ[sBridgeX] - ForestTuning.StreamSouthHalf - 2, riverZ, rNorthOff, true);
-                CarveTrail(ground, rng, sBridgeX, streamZ[sBridgeX] + ForestTuning.StreamNorthHalf + 2, campX, campZ, riverZ, rNorthOff, true);
+                CarveTrail(ground, rng, sBridgeX, streamZ[sBridgeX] + ForestTuning.StreamNorthHalf + 2, gateTargetX, gateTargetZ, riverZ, rNorthOff, true);
             }
-            else CarveTrail(ground, rng, p2X, p2Z, campX, campZ, riverZ, rNorthOff, true);
+            else CarveTrail(ground, rng, p2X, p2Z, gateTargetX, gateTargetZ, riverZ, rNorthOff, true);
 
-            // 3. Side clearing, farm, dirt road, riverbanks, glades, water and crossings.
-            (int X, int Z) side = tags.Clearing ? PlaceSideClearing(nav, ground, rng, p1X, p1Z, p2X, p2Z, entX, entZ, campX, campZ, riverZ, rNorth, streamZ, pathPts) : (-100, -100);
+            CarveLairApproaches(ground, lairPlan, lairOriginX, lairOriginZ, lMinX, lMaxX, lMinZ, tightLairHeight ? streamZ : null);
+
+            // 3. Farm site, lair stronghold, side clearing, dirt road, riverbanks, glades, water and crossings.
+            var propOccupied = new bool[total];
             int fMinX = -100, fMaxX = -100, fMinZ = -100, fMaxZ = -100;
-            (int X, int Z) farmSpot = tags.Farm ? BuildFarm(ground, map.Props, rng, entX, p1X, out fMinX, out fMaxX, out fMinZ, out fMaxZ) : (0, 0);
+            (int X, int Z) farmSpot = tags.Farm
+                ? PlaceFarmSite(map, ground, propOccupied, rng, entX, p1X, publicSeed, farmSiteOverride, out fMinX, out fMaxX, out fMinZ, out fMaxZ)
+                : (0, 0);
+            SiteCatalog.StampSite(lairPlan, ground, w, h, ForestTuning.Border, map.Props, propOccupied, rng,
+                lairOriginX, lairOriginZ, approachTargetX: -1, clearThicketOnly: false);
+
+            int cMinX = -100, cMaxX = -100, cMinZ = -100, cMaxZ = -100;
+            (int X, int Z) side = tags.Clearing
+                ? PlaceSideClearing(map, nav, ground, propOccupied, rng, publicSeed, clearingSiteOverride,
+                    p1X, p1Z, p2X, p2Z, entX, entZ, campX, campZ, riverZ, rNorth, streamZ, pathPts,
+                    fMinX, fMaxX, fMinZ, fMaxZ, lMinX, lMaxX, lMinZ, lMaxZ,
+                    out cMinX, out cMaxX, out cMinZ, out cMaxZ)
+                : (-100, -100);
             if (tags.Path) StampPolyline(ground, pathPts, ForestTuning.PathRadius, ForestGround.Path, false);
 
             if (tags.River) CarveRiverbankGrass(ground, rng, riverZ, rNorth, tags.Bridge ? rBridgeX : fordX, fordX);
             int targetWalk = Math.Min((int)(total * ForestTuning.TargetMaxWalkableShare),
                 (int)(total * Lerp(rng, ForestTuning.TargetMinWalkableShare, ForestTuning.TargetMaxWalkableShare)) + ForestTuning.CoverWalkableBudget);
-            ExpandGlades(ground, nav, null, rng, targetWalk, riverZ, rNorth, streamZ, side, fMinX, fMaxX, fMinZ, fMaxZ);
+            ExpandGlades(ground, nav, null, rng, targetWalk, riverZ, rNorth, streamZ, side, fMinX, fMaxX, fMinZ, fMaxZ, lMinX, lMaxX, lMinZ, lMaxZ);
 
             if (tags.River) CarveWaterBand(ground, riverZ, ForestTuning.RiverSouthHalf, rNorth, ForestGround.Deep);
             if (tags.Stream) CarveWaterBand(ground, streamZ, ForestTuning.StreamSouthHalf, ForestTuning.StreamNorthHalf, ForestGround.Shallow);
@@ -259,14 +331,20 @@ namespace AdventurersGuild.Core
 
             // 4. Border, Nav sync, reachability flow, post-water glade top-up and deep woods patches.
             EnforceBorderAndSync(ground, nav);
+            SiteCatalog.StampLairChamberInterior(lairPlan, nav, lairOriginX, lairOriginZ, nav.CoreChamberId);
             var flow = new CaveFlow(nav, entX, entZ, total);
             int minTarget = (int)(total * ForestTuning.TargetMinWalkableShare) + ForestTuning.CoverWalkableBudget;
-            if (CountWalkable(nav) < minTarget) { ExpandGlades(ground, nav, flow, rng, minTarget, riverZ, rNorth, streamZ, side, fMinX, fMaxX, fMinZ, fMaxZ); EnforceBorderAndSync(ground, nav); flow = new CaveFlow(nav, entX, entZ, total); }
+            if (CountWalkable(nav) < minTarget)
+            {
+                ExpandGlades(ground, nav, flow, rng, minTarget, riverZ, rNorth, streamZ, side, fMinX, fMaxX, fMinZ, fMaxZ, lMinX, lMaxX, lMinZ, lMaxZ);
+                EnforceBorderAndSync(ground, nav);
+                SiteCatalog.StampLairChamberInterior(lairPlan, nav, lairOriginX, lairOriginZ, nav.CoreChamberId);
+                flow = new CaveFlow(nav, entX, entZ, total);
+            }
 
-            var propOccupied = new bool[total];
-            for (int i = 0; i < map.Props.Count; i++) propOccupied[map.Props[i].Z * w + map.Props[i].X] = true;
-            GrowDeepWoods(map, flow, rng, propOccupied, campX, campZ, entX, entZ, fMinX, fMaxX, fMinZ, fMaxZ);
+            GrowDeepWoods(map, flow, rng, propOccupied, campX, campZ, entX, entZ, fMinX, fMaxX, fMinZ, fMaxZ, lMinX, lMaxX, lMinZ, lMaxZ);
             EnforceBorderAndSync(ground, nav);
+            SiteCatalog.StampLairChamberInterior(lairPlan, nav, lairOriginX, lairOriginZ, nav.CoreChamberId);
             flow = new CaveFlow(nav, entX, entZ, total);
             PruneUnreachableWoods(map, flow);
 
@@ -287,16 +365,17 @@ namespace AdventurersGuild.Core
             if (tags.Rocks) PlaceTouchingSpots(map, flow, rng, landmarks, usedRes, ForestSpotKind.Stone, ForestTuning.TargetStone, ForestGround.Thicket, false, propOccupied);
             if (tags.Herbs) PlaceHerbSpots(map, flow, rng, landmarks, usedRes);
             if (tags.Trees) PlaceTouchingSpots(map, flow, rng, landmarks, usedRes, ForestSpotKind.Wood, ForestTuning.TargetWood, ForestGround.Thicket, false, null);
-            PlaceItemSpots(map, flow, rng, landmarks, usedRes, campX, campZ);
+            PlaceItemSpots(map, flow, rng, landmarks, usedRes, propOccupied, campX, campZ);
 
-            ScatterCover(map, rng, propOccupied, crossingCells, fMinX, fMaxX, fMinZ, fMaxZ);
-            ScatterLoneTrees(map, rng, propOccupied, crossingCells, fMinX, fMaxX, fMinZ, fMaxZ);
+            ScatterCover(map, rng, propOccupied, crossingCells, fMinX, fMaxX, fMinZ, fMaxZ, lMinX, lMaxX, lMinZ, lMaxZ, cMinX, cMaxX, cMinZ, cMaxZ);
+            ScatterLoneTrees(map, rng, propOccupied, crossingCells, fMinX, fMaxX, fMinZ, fMaxZ, lMinX, lMaxX, lMinZ, lMaxZ, cMinX, cMaxX, cMinZ, cMaxZ);
             EnforceBorderAndSync(ground, nav);
+            SiteCatalog.StampLairChamberInterior(lairPlan, nav, lairOriginX, lairOriginZ, nav.CoreChamberId);
             flow = new CaveFlow(nav, entX, entZ, total);
             PruneUnreachableWoods(map, flow);
             PopulateForestProps(map, rng, propOccupied);
 
-            valid = Validate(map, tags, flow, campX, campZ);
+            valid = Validate(map, tags, flow, campX, campZ, fMinX, fMaxX, fMinZ, fMaxZ);
             return map;
         }
 
@@ -361,12 +440,69 @@ namespace AdventurersGuild.Core
             }
         }
 
-        static List<(float X, float Z)> BuildPathCurve(Random rng, int entX, int entZ, int campX, int campZ)
+        static void CarveLairApproaches(ForestGround[] ground, SitePlan plan, int originX, int originZ,
+            int lMinX, int lMaxX, int lMinZ, int[] streamZ)
+        {
+            int w = ForestTuning.Width, h = ForestTuning.Height, b = ForestTuning.Border;
+            void ClearThicket(int x, int z)
+            {
+                if (x < b || x >= w - b || z < b || z >= h - b) return;
+                if (streamZ != null && z <= streamZ[x] + ForestTuning.StreamNorthHalf) return;
+                int idx = z * w + x;
+                if (ground[idx] == ForestGround.Thicket) ground[idx] = ForestGround.Grass;
+            }
+
+            // Clear walkable threshold just south of the primary south opening.
+            var mainEntry = plan.Entries.Count > 0 ? plan.Entries[0] : (X: plan.FarmSpotX, Z: 0);
+            int gateX = originX + mainEntry.X;
+            int southZ = lMinZ - 1;
+            for (int dx = -2; dx <= 2; dx++)
+            {
+                ClearThicket(gateX + dx, southZ);
+                ClearThicket(gateX + dx, southZ - 1);
+            }
+
+            // For enclosed/multi-entry lairs, carve a flanking grass lane outside the south edge and up to the side breach.
+            for (int i = 1; i < plan.Entries.Count; i++)
+            {
+                var e = plan.Entries[i];
+                bool onWest = e.X == 0;
+                bool onEast = e.X == plan.Width - 1;
+                if (!onWest && !onEast) continue;
+
+                int sideSign = onWest ? -1 : 1;
+                int breachWorldX = originX + e.X;
+                int breachWorldZ = originZ + e.Z;
+                int laneX0 = Clamp(breachWorldX + sideSign, b, w - b - 1);
+                int laneX1 = Clamp(breachWorldX + sideSign * ForestTuning.LairFlankLaneWidth, b, w - b - 1);
+                int minLaneX = Math.Min(laneX0, laneX1);
+                int maxLaneX = Math.Max(laneX0, laneX1);
+
+                // Horizontal connector just south of the lair from main gate threshold to the side corner.
+                int xStart = Math.Min(gateX, minLaneX);
+                int xEnd = Math.Max(gateX, maxLaneX);
+                for (int x = xStart; x <= xEnd; x++)
+                {
+                    ClearThicket(x, southZ);
+                    ClearThicket(x, southZ - 1);
+                }
+
+                // Vertical lane along the outside of the breach wall up past the breach opening.
+                for (int z = southZ; z <= Math.Min(h - b - 1, breachWorldZ + 2); z++)
+                    for (int x = minLaneX; x <= maxLaneX; x++)
+                        ClearThicket(x, z);
+            }
+        }
+
+        static List<(float X, float Z)> BuildPathCurve(Random rng, int entX, int entZ, int campX, int campZ,
+            int lMinX, int lMaxX, int lMinZ, int lMaxZ)
         {
             int topZ = ForestTuning.Height - ForestTuning.Border - 1, bendZ = entZ + ForestTuning.PathStartStraight;
+            int minEastX = Math.Max(Math.Max(campX + ForestTuning.PathSideOffset, ForestTuning.PathBandFar), lMaxX + ForestTuning.PathLairClearance + 1);
+            int maxWestX = Math.Min(Math.Min(campX - ForestTuning.PathSideOffset, ForestTuning.PathBandNear), lMinX - ForestTuning.PathLairClearance - 1);
             int topX = campX < ForestTuning.PathMidSplit
-                ? rng.Next(Math.Max(campX + ForestTuning.PathSideOffset, ForestTuning.PathBandFar), ForestTuning.Width - ForestTuning.PathSideMargin)
-                : rng.Next(ForestTuning.PathSideMargin, Math.Min(campX - ForestTuning.PathSideOffset, ForestTuning.PathBandNear) + 1);
+                ? rng.Next(Math.Min(minEastX, ForestTuning.Width - ForestTuning.PathSideMargin - 1), ForestTuning.Width - ForestTuning.PathSideMargin)
+                : rng.Next(ForestTuning.PathSideMargin, Math.Max(ForestTuning.PathSideMargin, maxWestX) + 1);
             float amp = rng.Next(3, 8) * (rng.Next(2) == 0 ? 1f : -1f), ph = (float)(rng.NextDouble() * Math.PI * 2);
             var pts = new List<(float X, float Z)>();
             for (int z = entZ; z <= bendZ; z++) pts.Add((entX, z));
@@ -381,12 +517,18 @@ namespace AdventurersGuild.Core
                     float needX = (float)Math.Sqrt(Math.Max(0f, ForestTuning.PathCampClearance * ForestTuning.PathCampClearance - cdz * cdz));
                     px = campX < ForestTuning.PathMidSplit ? Math.Max(px, campX + needX) : Math.Min(px, campX - needX);
                 }
+                if (pz >= lMinZ - ForestTuning.PathLairClearance && pz <= lMaxZ + ForestTuning.PathLairClearance)
+                {
+                    px = campX < ForestTuning.PathMidSplit
+                        ? Math.Max(px, lMaxX + ForestTuning.PathLairClearance)
+                        : Math.Min(px, lMinX - ForestTuning.PathLairClearance);
+                }
                 pts.Add((ClampF(px, ForestTuning.Border + 2, ForestTuning.Width - ForestTuning.Border - 3), pz));
             }
             return pts;
         }
 
-        static int FindWaterCrossingX(List<(float X, float Z)> pts, int[] curveZ, int campX, int campZ)
+        static int FindWaterCrossingX(List<(float X, float Z)> pts, int[] curveZ, int campX, int campZ, int lMinX, int lMaxX, int lMinZ)
         {
             float best = float.MaxValue; int bestX = ForestTuning.Width / 2;
             for (int i = 0; i < pts.Count; i++)
@@ -395,10 +537,13 @@ namespace AdventurersGuild.Core
                 float d = Math.Abs(pts[i].Z - curveZ[xi]);
                 if (d < best) { best = d; bestX = xi; }
             }
-            if (Math.Abs(curveZ[bestX] - campZ) <= ForestTuning.MinCampPathDistance + ForestTuning.PathCrossingCampCheckPad)
+            if (Math.Abs(curveZ[bestX] - campZ) <= ForestTuning.MinCampPathDistance + ForestTuning.PathCrossingCampCheckPad
+                || curveZ[bestX] >= lMinZ - ForestTuning.PathCrossingCampCheckPad)
             {
                 int need = ForestTuning.MinCampPathDistance + ForestTuning.PathCrossingCampPad;
-                bestX = campX < ForestTuning.PathMidSplit ? Math.Max(bestX, campX + need) : Math.Min(bestX, campX - need);
+                bestX = campX < ForestTuning.PathMidSplit
+                    ? Math.Max(bestX, Math.Max(campX + need, lMaxX + ForestTuning.PathLairClearance + 1))
+                    : Math.Min(bestX, Math.Min(campX - need, lMinX - ForestTuning.PathLairClearance - 1));
             }
             return Clamp(bestX, ForestTuning.PathCrossingMinX, ForestTuning.PathCrossingMaxX);
         }
@@ -478,57 +623,174 @@ namespace AdventurersGuild.Core
             }
         }
 
-        static (int X, int Z) BuildFarm(ForestGround[] ground, List<ForestProp> props, Random rng, int entX, int p1X, out int minX, out int maxX, out int minZ, out int maxZ)
+        static (int X, int Z) PlaceFarmSite(ForestMap map, ForestGround[] ground, bool[] propOccupied, Random rng,
+            int entX, int p1X, int publicSeed, FarmSiteKind? farmSiteOverride,
+            out int minX, out int maxX, out int minZ, out int maxZ)
         {
-            int w = ForestTuning.Width, side = p1X < entX ? 1 : -1;
-            int fenceW = ForestTuning.FarmFieldWidth + 2, fenceH = ForestTuning.FarmFieldHeight + 2, fz0 = ForestTuning.FarmBaseZ, fz1 = fz0 + fenceH - 1;
-            int fx0 = side < 0 ? entX - ForestTuning.FarmClearingOffset - fenceW + 1 : entX + ForestTuning.FarmClearingOffset, fx1 = fx0 + fenceW - 1;
-            int hx0 = side < 0 ? fx0 - ForestTuning.FarmHouseGap - ForestTuning.FarmHouseWidth + 1 : fx1 + ForestTuning.FarmHouseGap, hx1 = hx0 + ForestTuning.FarmHouseWidth - 1;
-            int hz0 = fz0 + 2, hz1 = hz0 + ForestTuning.FarmHouseHeight - 1;
-            minX = Math.Min(fx0, hx0) - 1; maxX = Math.Max(fx1, hx1) + 1; minZ = fz0 - 1; maxZ = fz1 + 1;
+            int w = ForestTuning.Width, h = ForestTuning.Height, b = ForestTuning.Border;
+            var farmKind = SiteCatalog.PickFarmSite(publicSeed, farmSiteOverride);
+            map.FarmSite = farmKind;
 
-            for (int z = minZ; z <= maxZ; z++) for (int x = minX; x <= maxX; x++) if (ground[z * w + x] == ForestGround.Thicket) ground[z * w + x] = ForestGround.Grass;
-            int gateX = side < 0 ? fx1 : fx0, gapZ0 = fz0 + (fenceH - ForestTuning.FarmGapWidth) / 2, gapZ1 = gapZ0 + ForestTuning.FarmGapWidth - 1;
-            for (int z = fz0; z <= fz1; z++)
-                for (int x = fx0; x <= fx1; x++)
-                {
-                    bool edge = x == fx0 || x == fx1 || z == fz0 || z == fz1;
-                    if (x == gateX && z >= gapZ0 && z <= gapZ1) ground[z * w + x] = ForestGround.Grass;
-                    else if (edge)
-                    {
-                        ground[z * w + x] = ForestGround.Fence;
-                        if (((x == fx0 || x == fx1) && (z == fz0 || z == fz1)) || (x == gateX && (z == gapZ0 - 1 || z == gapZ1 + 1)) || (x + z) % ForestTuning.FencePostStep == 0)
-                            props.Add(new ForestProp { Kind = ForestPropKind.FencePost, X = x, Z = z, Scale = Lerp(rng, ForestTuning.FencePostMinScale, ForestTuning.FencePostMaxScale), Turn = (float)(rng.NextDouble() * ForestTuning.FullTurnDegrees) });
-                    }
-                    else ground[z * w + x] = ForestGround.Field;
-                }
-            for (int z = gapZ0; z <= gapZ1; z++) for (int x = Math.Min(gateX, entX); x <= Math.Max(gateX, entX); x++) if (ground[z * w + x] == ForestGround.Thicket) ground[z * w + x] = ForestGround.Grass;
-            for (int z = hz0; z <= hz1; z++) for (int x = hx0; x <= hx1; x++) ground[z * w + x] = ForestGround.Building;
-            props.Add(new ForestProp { Kind = ForestPropKind.House, X = (hx0 + hx1) / 2, Z = (hz0 + hz1) / 2, Scale = 1f, Turn = side < 0 ? ForestTuning.HouseTurnWest : ForestTuning.HouseTurnEast });
-            return ((fx0 + fx1) / 2, (fz0 + fz1) / 2);
+            int side = p1X < entX ? 1 : -1;
+            var plan = SiteCatalog.BuildFarmSite(farmKind, large: false, mirrorX: side < 0, rng);
+
+            int minOriginX = b + 1;
+            int maxOriginX = w - b - 1 - plan.Width;
+            int rawOriginX = side < 0
+                ? entX - ForestTuning.FarmEntranceGap - plan.Width + 1
+                : entX + ForestTuning.FarmEntranceGap;
+            int originX = Clamp(rawOriginX, minOriginX, maxOriginX);
+
+            int maxSlackZ = Math.Max(0, ForestTuning.FarmMaxZ - ForestTuning.FarmBaseZ - plan.Height + 1);
+            int originZ = ForestTuning.FarmBaseZ + rng.Next(0, Math.Min(ForestTuning.FarmZJitterMax, maxSlackZ) + 1);
+
+            minX = originX;
+            maxX = originX + plan.Width - 1;
+            minZ = originZ;
+            maxZ = originZ + plan.Height - 1;
+
+            return SiteCatalog.StampSite(plan, ground, w, h, b, map.Props, propOccupied, rng, originX, originZ, entX, clearThicketOnly: true);
         }
 
-        static (int X, int Z) PlaceSideClearing(CaveMap nav, ForestGround[] ground, Random rng,
-            int p1X, int p1Z, int p2X, int p2Z, int entX, int entZ, int campX, int campZ, int[] riverZ, int rNorth, int[] streamZ, List<(float X, float Z)> pathPts)
+        static (int X, int Z) PlaceSideClearing(ForestMap map, CaveMap nav, ForestGround[] ground, bool[] propOccupied,
+            Random rng, int publicSeed, ClearingSiteKind? clearingSiteOverride,
+            int p1X, int p1Z, int p2X, int p2Z, int entX, int entZ, int campX, int campZ, int[] riverZ, int rNorth, int[] streamZ, List<(float X, float Z)> pathPts,
+            int fMinX, int fMaxX, int fMinZ, int fMaxZ, int lMinX, int lMaxX, int lMinZ, int lMaxZ,
+            out int cMinX, out int cMaxX, out int cMinZ, out int cMaxZ)
         {
-            int bestX = p1X < ForestTuning.PathMidSplit ? p1X + ForestTuning.SideOffsetMin : p1X - ForestTuning.SideOffsetMin, bestZ = p1Z, bestHost = 0;
+            var clearingKind = SiteCatalog.PickClearingSite(publicSeed, clearingSiteOverride);
+            map.ClearingSite = clearingKind;
+            var plan = SiteCatalog.BuildClearingSite(clearingKind, rng);
+            int halfW = plan.Width / 2;
+            int halfH = plan.Height / 2;
+            int clearingRadius = Math.Max(ForestTuning.SideClearingRadius, ForestTuning.SideClearingPoiRadius);
+
+            int bestX = -1, bestZ = -1, bestHost = 0;
             float bestScore = -1e9f;
             var hosts = new[] { (X: p1X, Z: p1Z), (X: p2X, Z: p2Z) };
+
+            void TryCandidate(int cx, int cz, int h)
+            {
+                if (!CanPlaceSideClearingPoi(cx, cz, halfW, halfH, h == 0, entX, entZ, campX, campZ, p1X, p1Z, p2X, p2Z,
+                    riverZ, rNorth, streamZ, pathPts, fMinX, fMaxX, fMinZ, fMaxZ, lMinX, lMaxX, lMinZ, lMaxZ))
+                    return;
+                float score = Math.Min(Math.Min(Dist(cx, cz, entX, entZ), Dist(cx, cz, campX, campZ)), Dist(cx, cz, hosts[1 - h].X, hosts[1 - h].Z));
+                if (pathPts != null)
+                    for (int i = 0; i < pathPts.Count; i += 4)
+                        score = Math.Min(score, Dist(cx, cz, pathPts[i].X, pathPts[i].Z));
+                if (score > bestScore) { bestScore = score; bestX = cx; bestZ = cz; bestHost = h; }
+            }
+
             for (int h = 0; h < 2; h++)
                 for (int dir = -1; dir <= 1; dir += 2)
-                    for (int k = 0; k < 3; k++)
+                    for (int k = 0; k < ForestTuning.SideClearingTrialCount; k++)
                     {
-                        int cx = hosts[h].X + dir * rng.Next(ForestTuning.SideOffsetMin, ForestTuning.SideOffsetMax + 1), cz = hosts[h].Z + rng.Next(-3, 4);
-                        if (cx < ForestTuning.SideMinMargin || cx > ForestTuning.Width - ForestTuning.SideMinMargin || cz < ForestTuning.SideMinZ || cz > ForestTuning.Patrol2MaxZ + 2) continue;
-                        if (riverZ != null && ((h == 0 && cz > riverZ[cx] - ForestTuning.RiverSouthHalf - ForestTuning.SideClearingRadius - 3) || (h == 1 && cz < riverZ[cx] + rNorth + ForestTuning.SideClearingRadius + 3))) continue;
-                        if (streamZ != null && Math.Abs(cz - streamZ[cx]) < ForestTuning.SideClearingRadius + 3) continue;
-                        float score = Math.Min(Math.Min(Dist(cx, cz, entX, entZ), Dist(cx, cz, campX, campZ)), Dist(cx, cz, hosts[1 - h].X, hosts[1 - h].Z));
-                        if (pathPts != null) for (int i = 0; i < pathPts.Count; i += 4) score = Math.Min(score, Dist(cx, cz, pathPts[i].X, pathPts[i].Z));
-                        if (score > bestScore) { bestScore = score; bestX = cx; bestZ = cz; bestHost = h; }
+                        int cx = hosts[h].X + dir * rng.Next(ForestTuning.SideOffsetMin, ForestTuning.SideOffsetMax + 1);
+                        int cz = hosts[h].Z + rng.Next(-3, 4);
+                        TryCandidate(cx, cz, h);
                     }
-            AddClearing(nav, ground, rng, bestX, bestZ, ForestTuning.SideClearingRadius, DungeonRoomKind.Safe, false, true);
+
+            if (bestX < 0)
+            {
+                int minX = ForestTuning.Border + halfW + ForestTuning.SideClearingPoiPad;
+                int maxX = ForestTuning.Width - ForestTuning.Border - 1 - halfW - ForestTuning.SideClearingPoiPad;
+                int minZ = ForestTuning.Border + halfH + ForestTuning.SideClearingPoiPad;
+                int maxZ = ForestTuning.Height - ForestTuning.Border - 1 - halfH - ForestTuning.SideClearingPoiPad;
+                for (int cz = minZ; cz <= maxZ; cz += ForestTuning.SideClearingFallbackStep)
+                    for (int cx = minX; cx <= maxX; cx += ForestTuning.SideClearingFallbackStep)
+                    {
+                        int h = riverZ != null ? (cz < riverZ[cx] ? 0 : 1)
+                            : (Dist(cx, cz, p1X, p1Z) <= Dist(cx, cz, p2X, p2Z) ? 0 : 1);
+                        TryCandidate(cx, cz, h);
+                    }
+            }
+
+            if (bestX < 0)
+            {
+                bestX = Clamp(p1X < ForestTuning.PathMidSplit ? p1X + ForestTuning.SideOffsetMin : p1X - ForestTuning.SideOffsetMin,
+                    ForestTuning.Border + halfW + 1, ForestTuning.Width - ForestTuning.Border - 2 - halfW);
+                bestZ = Clamp(p1Z, ForestTuning.Border + halfH + 1, ForestTuning.Height - ForestTuning.Border - 2 - halfH);
+                bestHost = 0;
+            }
+
+            AddClearing(nav, ground, rng, bestX, bestZ, clearingRadius, DungeonRoomKind.Safe, false, true);
             CarveTrail(ground, rng, hosts[bestHost].X, hosts[bestHost].Z, bestX, bestZ, riverZ, bestHost == 0 ? -(ForestTuning.RiverSouthHalf + 2) : (rNorth + 2), bestHost == 1);
-            return (bestX, bestZ);
+
+            int originX = Clamp(bestX - halfW, ForestTuning.Border + 1, ForestTuning.Width - ForestTuning.Border - 1 - plan.Width);
+            int originZ = Clamp(bestZ - halfH, ForestTuning.Border + 1, ForestTuning.Height - ForestTuning.Border - 1 - plan.Height);
+            cMinX = originX;
+            cMaxX = originX + plan.Width - 1;
+            cMinZ = originZ;
+            cMaxZ = originZ + plan.Height - 1;
+
+            return SiteCatalog.StampSite(plan, ground, ForestTuning.Width, ForestTuning.Height, ForestTuning.Border,
+                map.Props, propOccupied, rng, originX, originZ, approachTargetX: -1, clearThicketOnly: true);
+        }
+
+        static bool CanPlaceSideClearingPoi(int cx, int cz, int halfW, int halfH, bool southHost,
+            int entX, int entZ, int campX, int campZ, int p1X, int p1Z, int p2X, int p2Z,
+            int[] riverZ, int rNorth, int[] streamZ, List<(float X, float Z)> pathPts,
+            int fMinX, int fMaxX, int fMinZ, int fMaxZ, int lMinX, int lMaxX, int lMinZ, int lMaxZ)
+        {
+            int w = ForestTuning.Width, h = ForestTuning.Height, b = ForestTuning.Border;
+            int pad = ForestTuning.SideClearingPoiPad;
+            int x0 = cx - halfW, x1 = cx + halfW;
+            int z0 = cz - halfH, z1 = cz + halfH;
+            if (x0 < b + pad || x1 > w - b - 1 - pad || z0 < b + pad || z1 > h - b - 1 - pad) return false;
+
+            if (fMaxX >= 0 && x1 >= fMinX - pad && x0 <= fMaxX + pad && z1 >= fMinZ - pad && z0 <= fMaxZ + pad) return false;
+            int lPad = ForestTuning.SideClearingLairPad;
+            if (x1 >= lMinX - lPad && x0 <= lMaxX + lPad && z1 >= lMinZ - lPad && z0 <= lMaxZ + lPad) return false;
+
+            int sp = ForestTuning.SideClearingSpotPad;
+            if (entX >= x0 - sp && entX <= x1 + sp && entZ >= z0 - sp && entZ <= z1 + sp) return false;
+            if (campX >= x0 - sp && campX <= x1 + sp && campZ >= z0 - sp && campZ <= z1 + sp) return false;
+            if (p1X >= x0 - sp && p1X <= x1 + sp && p1Z >= z0 - sp && p1Z <= z1 + sp) return false;
+            if (p2X >= x0 - sp && p2X <= x1 + sp && p2Z >= z0 - sp && p2Z <= z1 + sp) return false;
+
+            int wx0 = Math.Max(0, x0 - 1), wx1 = Math.Min(w - 1, x1 + 1);
+            if (riverZ != null)
+            {
+                for (int x = wx0; x <= wx1; x++)
+                {
+                    if (southHost)
+                    {
+                        if (z1 > riverZ[x] - ForestTuning.RiverSouthHalf - pad) return false;
+                    }
+                    else
+                    {
+                        if (z0 < riverZ[x] + rNorth + pad) return false;
+                    }
+                }
+            }
+            if (streamZ != null)
+            {
+                bool southOfStream = cz < streamZ[cx];
+                for (int x = wx0; x <= wx1; x++)
+                {
+                    if (southOfStream)
+                    {
+                        if (z1 > streamZ[x] - ForestTuning.StreamSouthHalf - pad) return false;
+                    }
+                    else
+                    {
+                        if (z0 < streamZ[x] + ForestTuning.StreamNorthHalf + pad) return false;
+                    }
+                }
+            }
+            if (pathPts != null)
+            {
+                float minDist = ForestTuning.PathRadius + ForestTuning.SideClearingPathPad;
+                float minDistSq = minDist * minDist;
+                for (int i = 0; i < pathPts.Count; i++)
+                {
+                    float px = pathPts[i].X, pz = pathPts[i].Z;
+                    float dx = px < x0 ? x0 - px : (px > x1 ? px - x1 : 0f);
+                    float dz = pz < z0 ? z0 - pz : (pz > z1 ? pz - z1 : 0f);
+                    if (dx * dx + dz * dz < minDistSq) return false;
+                }
+            }
+            return true;
         }
 
         static void CarveRiverbankGrass(ForestGround[] ground, Random rng, int[] riverZ, int rNorth, int anchorA, int anchorB)
@@ -543,7 +805,8 @@ namespace AdventurersGuild.Core
         }
 
         static void ExpandGlades(ForestGround[] ground, CaveMap nav, CaveFlow flow, Random rng, int targetWalkable,
-            int[] riverZ, int rNorth, int[] streamZ, (int X, int Z) side, int fMinX, int fMaxX, int fMinZ, int fMaxZ)
+            int[] riverZ, int rNorth, int[] streamZ, (int X, int Z) side, int fMinX, int fMaxX, int fMinZ, int fMaxZ,
+            int lMinX, int lMaxX, int lMinZ, int lMaxZ)
         {
             int w = ForestTuning.Width, h = ForestTuning.Height, walkable = CountGroundWalkable(ground);
             var centers = new List<(int X, int Z)>();
@@ -571,17 +834,19 @@ namespace AdventurersGuild.Core
                     int r = rng.Next(ForestTuning.GladeMinRadius, ForestTuning.GladeMaxRadius + 1);
                     int gx = pass < 2 ? ax + dx * ForestTuning.GladeOffset : ax, gz = pass < 2 ? az + dz * ForestTuning.GladeOffset : az;
                     if (gx < ForestTuning.Border + 4 || gx >= w - ForestTuning.Border - 4 || gz < ForestTuning.Border + 4 || gz >= h - ForestTuning.Border - 4) continue;
-                    if (!Spaced(centers, gx, gz, spacingSq) || GladeBlocked(gx, gz, riverZ, rNorth, streamZ, side, fMinX, fMaxX, fMinZ, fMaxZ)) continue;
-                    if (pass < 2 && (GladeBlocked(ax + dx, az + dz, riverZ, rNorth, streamZ, side, fMinX, fMaxX, fMinZ, fMaxZ) || TooCloseToClearing(nav, gx, gz, r + (pass == 0 ? 1 : 0)))) continue;
+                    if (!Spaced(centers, gx, gz, spacingSq) || GladeBlocked(gx, gz, riverZ, rNorth, streamZ, side, fMinX, fMaxX, fMinZ, fMaxZ, lMinX, lMaxX, lMinZ, lMaxZ)) continue;
+                    if (pass < 2 && (GladeBlocked(ax + dx, az + dz, riverZ, rNorth, streamZ, side, fMinX, fMaxX, fMinZ, fMaxZ, lMinX, lMaxX, lMinZ, lMaxZ) || TooCloseToClearing(nav, gx, gz, r + (pass == 0 ? 1 : 0)))) continue;
                     int added = CarveOrganicBlob(ground, null, -1, rng, gx, gz, r, true, riverZ, rNorth, streamZ, side);
                     if (added > 0) { walkable += added; centers.Add((gx, gz)); }
                 }
             }
         }
 
-        static bool GladeBlocked(int x, int z, int[] riverZ, int rNorth, int[] streamZ, (int X, int Z) side, int fMinX, int fMaxX, int fMinZ, int fMaxZ)
+        static bool GladeBlocked(int x, int z, int[] riverZ, int rNorth, int[] streamZ, (int X, int Z) side,
+            int fMinX, int fMaxX, int fMinZ, int fMaxZ, int lMinX, int lMaxX, int lMinZ, int lMaxZ)
         {
             if (fMaxX >= 0 && x >= fMinX - ForestTuning.GladeFarmPad && x <= fMaxX + ForestTuning.GladeFarmPad && z >= fMinZ - ForestTuning.GladeFarmPad && z <= fMaxZ + ForestTuning.GladeFarmPad) return true;
+            if (x >= lMinX - ForestTuning.GladeLairPad && x <= lMaxX + ForestTuning.GladeLairPad && z >= lMinZ - ForestTuning.GladeLairPad && z <= lMaxZ + ForestTuning.GladeLairPad) return true;
             if (side.X >= 0 && Dist(x, z, side.X, side.Z) < ForestTuning.GladeSideMargin) return true;
             if (riverZ != null && z >= riverZ[x] - ForestTuning.RiverSouthHalf - 4 && z <= riverZ[x] + rNorth + 4) return true;
             if (streamZ != null && Math.Abs(z - streamZ[x]) <= 4) return true;
@@ -600,7 +865,8 @@ namespace AdventurersGuild.Core
         }
 
         static void GrowDeepWoods(ForestMap map, CaveFlow flow, Random rng, bool[] propOccupied,
-            int campX, int campZ, int entX, int entZ, int fMinX, int fMaxX, int fMinZ, int fMaxZ)
+            int campX, int campZ, int entX, int entZ, int fMinX, int fMaxX, int fMinZ, int fMaxZ,
+            int lMinX, int lMaxX, int lMinZ, int lMaxZ)
         {
             int w = ForestTuning.Width, h = ForestTuning.Height, total = w * h, margin = ForestTuning.WoodsBorderMargin;
             var ground = map.Ground;
@@ -613,6 +879,8 @@ namespace AdventurersGuild.Core
                     if (ground[idx] != ForestGround.Thicket) continue;
                     if (fMaxX >= 0 && x >= fMinX - ForestTuning.WoodsFarmPad && x <= fMaxX + ForestTuning.WoodsFarmPad
                         && z >= fMinZ - ForestTuning.WoodsFarmPad && z <= fMaxZ + ForestTuning.WoodsFarmPad) continue;
+                    if (x >= lMinX - ForestTuning.WoodsLairPad && x <= lMaxX + ForestTuning.WoodsLairPad
+                        && z >= lMinZ - ForestTuning.WoodsLairPad && z <= lMaxZ + ForestTuning.WoodsLairPad) continue;
                     if ((x - campX) * (x - campX) + (z - campZ) * (z - campZ) <= campLimSq) continue;
                     if (TouchesGround(ground, x, z, ForestGround.Deep)) continue;
                     canWoods[idx] = true;
@@ -910,25 +1178,35 @@ namespace AdventurersGuild.Core
             PickSpacedSpots(map, cands, rng, used, kind, target, rockOccupied);
         }
 
-        static void PlaceItemSpots(ForestMap map, CaveFlow flow, Random rng, HashSet<int> landmarks, List<(int X, int Z)> used, int campX, int campZ)
+        static void PlaceItemSpots(ForestMap map, CaveFlow flow, Random rng, HashSet<int> landmarks, List<(int X, int Z)> used,
+            bool[] propOccupied, int campX, int campZ)
         {
             int w = map.Nav.Width, h = map.Nav.Height;
-            float campMaxSq = (ForestTuning.CampRadius + ForestTuning.CampItemRadiusPad) * (ForestTuning.CampRadius + ForestTuning.CampItemRadiusPad);
-            var campCands = new List<(int X, int Z)>(); var farCands = new List<(int X, int Z)>();
+            int campChamberId = map.Nav.CoreChamberId;
+            var campCands = new List<(int X, int Z)>();
+            var farCands = new List<(int X, int Z)>();
             for (int z = ForestTuning.Border; z < h - ForestTuning.Border; z++)
                 for (int x = ForestTuning.Border; x < w - ForestTuning.Border; x++)
                 {
                     int idx = z * w + x; var g = map.Ground[idx];
                     if (flow.DistanceAt(x, z) < ForestTuning.MinItemDistance || landmarks.Contains(idx) || g == ForestGround.Bridge || g == ForestGround.Field || g == ForestGround.Shallow) continue;
-                    if ((x - campX) * (x - campX) + (z - campZ) * (z - campZ) <= campMaxSq) campCands.Add((x, z)); else farCands.Add((x, z));
+                    if (campChamberId >= 0 && map.Nav.ChamberAt(x, z) == campChamberId)
+                    {
+                        if (!propOccupied[idx]) campCands.Add((x, z));
+                    }
+                    else
+                    {
+                        farCands.Add((x, z));
+                    }
                 }
             int placedCamp = PickSpacedSpots(map, campCands, rng, used, ForestSpotKind.Item, ForestTuning.CampItemCount, null);
             PickSpacedSpots(map, farCands, rng, used, ForestSpotKind.Item, Math.Max(0, ForestTuning.TargetItems - placedCamp), null);
         }
 
-        static int PickSpacedSpots(ForestMap map, List<(int X, int Z)> cands, Random rng, List<(int X, int Z)> used, ForestSpotKind kind, int target, bool[] rockOccupied)
+        internal static int PickSpacedSpots(ForestMap map, List<(int X, int Z)> cands, Random rng, List<(int X, int Z)> used, ForestSpotKind kind, int target, bool[] rockOccupied)
         {
             Shuffle(cands, rng);
+            int w = map.Nav.Width, h = map.Nav.Height;
             int placed = 0;
             int[] spacings = { ForestTuning.PreferredResourceSpacing, ForestTuning.MinResourceSpacing };
             for (int p = 0; p < spacings.Length && placed < target; p++)
@@ -938,8 +1216,8 @@ namespace AdventurersGuild.Core
                     if (!Spaced(used, cx, cz, spacings[p] * spacings[p])) continue;
                     if (rockOccupied != null)
                     {
-                        if (!FindFreeAdjacentThicket(map.Ground, rockOccupied, cx, cz, out int rx, out int rz)) continue;
-                        AddProp(map.Props, rockOccupied, rng, rx, rz, ForestPropKind.Rock, ForestTuning.RockMinScale, ForestTuning.RockMaxScale);
+                        if (!FindFreeAdjacentThicket(map.Ground, w, h, rockOccupied, cx, cz, out int rx, out int rz)) continue;
+                        AddProp(map.Props, rockOccupied, w, rng, rx, rz, ForestPropKind.Rock, ForestTuning.RockMinScale, ForestTuning.RockMaxScale);
                     }
                     map.Spots.Add(new ForestSpot { Kind = kind, X = cx, Z = cz });
                     used.Add((cx, cz)); placed++;
@@ -947,15 +1225,23 @@ namespace AdventurersGuild.Core
             return placed;
         }
 
-        static void ScatterCover(ForestMap map, Random rng, bool[] propOccupied, List<(int X, int Z)> crossings, int fMinX, int fMaxX, int fMinZ, int fMaxZ)
+        static void ScatterCover(ForestMap map, Random rng, bool[] propOccupied, List<(int X, int Z)> crossings,
+            int fMinX, int fMaxX, int fMinZ, int fMaxZ, int lMinX, int lMaxX, int lMinZ, int lMaxZ,
+            int cMinX, int cMaxX, int cMinZ, int cMaxZ)
         {
             int w = map.Nav.Width, h = map.Nav.Height, total = w * h;
             var blocked = new bool[total];
+            int lPad = ForestTuning.CoverLairPad;
+            int cPad = ForestTuning.SideClearingCoverPad;
             for (int z = 0; z < h; z++)
                 for (int x = 0; x < w; x++)
                 {
                     int idx = z * w + x;
-                    if (map.Ground[idx] != ForestGround.Grass || (fMaxX >= 0 && x >= fMinX && x <= fMaxX && z >= fMinZ && z <= fMaxZ)) blocked[idx] = true;
+                    if (map.Ground[idx] != ForestGround.Grass
+                        || (fMaxX >= 0 && x >= fMinX && x <= fMaxX && z >= fMinZ && z <= fMaxZ)
+                        || (x >= lMinX - lPad && x <= lMaxX + lPad && z >= lMinZ - lPad && z <= lMaxZ + 1)
+                        || (cMaxX >= 0 && x >= cMinX - cPad && x <= cMaxX + cPad && z >= cMinZ - cPad && z <= cMaxZ + cPad))
+                        blocked[idx] = true;
                 }
             for (int i = 0; i < map.Spots.Count; i++) MarkDiskBlocked(blocked, map.Spots[i].X, map.Spots[i].Z, ForestTuning.CoverSpotClearance);
             for (int i = 0; i < crossings.Count; i++) MarkDiskBlocked(blocked, crossings[i].X, crossings[i].Z, ForestTuning.CoverCrossingClearance);
@@ -995,15 +1281,23 @@ namespace AdventurersGuild.Core
                     ref placedClumps, ref combatClumps, ref combatCoverCells, targetClumps, int.MaxValue, false);
         }
 
-        static void ScatterLoneTrees(ForestMap map, Random rng, bool[] propOccupied, List<(int X, int Z)> crossings, int fMinX, int fMaxX, int fMinZ, int fMaxZ)
+        static void ScatterLoneTrees(ForestMap map, Random rng, bool[] propOccupied, List<(int X, int Z)> crossings,
+            int fMinX, int fMaxX, int fMinZ, int fMaxZ, int lMinX, int lMaxX, int lMinZ, int lMaxZ,
+            int cMinX, int cMaxX, int cMinZ, int cMaxZ)
         {
             int w = map.Nav.Width, h = map.Nav.Height, total = w * h;
             var blocked = new bool[total];
+            int lPad = ForestTuning.LoneTreeLairPad;
+            int cPad = ForestTuning.SideClearingCoverPad;
             for (int z = 0; z < h; z++)
                 for (int x = 0; x < w; x++)
                 {
                     int idx = z * w + x;
-                    if (map.Ground[idx] != ForestGround.Grass || (fMaxX >= 0 && x >= fMinX && x <= fMaxX && z >= fMinZ && z <= fMaxZ)) blocked[idx] = true;
+                    if (map.Ground[idx] != ForestGround.Grass
+                        || (fMaxX >= 0 && x >= fMinX && x <= fMaxX && z >= fMinZ && z <= fMaxZ)
+                        || (x >= lMinX - lPad && x <= lMaxX + lPad && z >= lMinZ - lPad && z <= lMaxZ + 1)
+                        || (cMaxX >= 0 && x >= cMinX - cPad && x <= cMaxX + cPad && z >= cMinZ - cPad && z <= cMaxZ + cPad))
+                        blocked[idx] = true;
                 }
             for (int i = 0; i < map.Spots.Count; i++) MarkDiskBlocked(blocked, map.Spots[i].X, map.Spots[i].Z, ForestTuning.LoneTreeSpotClearance);
             for (int i = 0; i < crossings.Count; i++) MarkDiskBlocked(blocked, crossings[i].X, crossings[i].Z, ForestTuning.LoneTreeCrossingClearance);
@@ -1104,7 +1398,7 @@ namespace AdventurersGuild.Core
             return true;
         }
 
-        static bool IsClumpRingSafe(CaveMap nav, int x0, int z0, int size, bool requireAllWalkable)
+        internal static bool IsClumpRingSafe(CaveMap nav, int x0, int z0, int size, bool requireAllWalkable)
         {
             int loX = x0 - 1, hiX = x0 + size, loZ = z0 - 1, hiZ = z0 + size;
             int walkable = 0, transitions = 0;
@@ -1197,13 +1491,16 @@ namespace AdventurersGuild.Core
                 }
         }
 
-        static void AddProp(List<ForestProp> props, bool[] occupied, Random rng, int x, int z, ForestPropKind kind, float minScale, float maxScale)
+        static void AddProp(List<ForestProp> props, bool[] occupied, Random rng, int x, int z, ForestPropKind kind, float minScale, float maxScale) =>
+            AddProp(props, occupied, ForestTuning.Width, rng, x, z, kind, minScale, maxScale);
+
+        internal static void AddProp(List<ForestProp> props, bool[] occupied, int width, Random rng, int x, int z, ForestPropKind kind, float minScale, float maxScale)
         {
-            occupied[z * ForestTuning.Width + x] = true;
+            occupied[z * width + x] = true;
             props.Add(new ForestProp { Kind = kind, X = x, Z = z, Scale = Lerp(rng, minScale, maxScale), Turn = (float)(rng.NextDouble() * ForestTuning.FullTurnDegrees) });
         }
 
-        static bool Validate(ForestMap map, Tags tags, CaveFlow flow, int campX, int campZ)
+        static bool Validate(ForestMap map, Tags tags, CaveFlow flow, int campX, int campZ, int fMinX, int fMaxX, int fMinZ, int fMaxZ)
         {
             int w = map.Nav.Width, h = map.Nav.Height;
             float share = CountWalkable(map.Nav) / (float)(w * h);
@@ -1219,6 +1516,30 @@ namespace AdventurersGuild.Core
             if ((tags.Herbs && map.SpotsOf(ForestSpotKind.Herb).Count < ForestTuning.MinHerbs) || (tags.Trees && map.SpotsOf(ForestSpotKind.Wood).Count < ForestTuning.MinWood)
                 || (tags.Rocks && map.SpotsOf(ForestSpotKind.Stone).Count < ForestTuning.MinStone) || (tags.River && map.SpotsOf(ForestSpotKind.Fish).Count < ForestTuning.MinFish)
                 || map.SpotsOf(ForestSpotKind.Item).Count < ForestTuning.MinItems || (tags.Farm && map.SpotsOf(ForestSpotKind.Farm).Count < 1) || (tags.Clearing && map.SpotsOf(ForestSpotKind.Clearing).Count < 1)) return false;
+            if (tags.Farm)
+            {
+                var farmSpots = map.SpotsOf(ForestSpotKind.Farm);
+                if (farmSpots.Count < 1 || map.At(farmSpots[0].X, farmSpots[0].Z) != ForestGround.Field) return false;
+                if (fMaxX >= 0)
+                    for (int z = fMinZ; z <= fMaxZ; z++)
+                        for (int x = fMinX; x <= fMaxX; x++)
+                            if (map.Nav.Walkable(x, z) && flow.DistanceAt(x, z) < 0) return false;
+            }
+            if (!SiteCatalog.BuildingPropsMatchGrid(map)) return false;
+            for (int i = 0; i < map.Props.Count; i++)
+                if (SiteCatalog.HasDoor(map.Props[i].Kind))
+                {
+                    var door = SiteCatalog.DoorCell(map.Props[i]);
+                    if (!map.Nav.Walkable(door.X, door.Z) || flow.DistanceAt(door.X, door.Z) < 0) return false;
+                }
+            if (map.Nav.ChamberAt(campX, campZ) != map.Nav.CoreChamberId) return false;
+            if (SiteCatalog.CountOpenCampCells(map) < SiteTuning.MinLairOpenInteriorCells) return false;
+            int campItems = 0;
+            var itemSpots = map.SpotsOf(ForestSpotKind.Item);
+            for (int i = 0; i < itemSpots.Count; i++)
+                if (map.Nav.ChamberAt(itemSpots[i].X, itemSpots[i].Z) == map.Nav.CoreChamberId) campItems++;
+            if (campItems < ForestTuning.CampItemCount) return false;
+            if (!SiteCatalog.HasAtLeastTwoWaysIntoLair(map, campX, campZ)) return false;
             if (tags.Bridge)
             {
                 var bridges = map.SpotsOf(ForestSpotKind.Bridge);
@@ -1232,7 +1553,7 @@ namespace AdventurersGuild.Core
             if (trunkShare < ForestTuning.MinWoodsTrunkShare || trunkShare > ForestTuning.MaxWoodsTrunkShare) return false;
             for (int z = 0; z < h; z++)
                 for (int x = 0; x < w; x++)
-                    if (map.Ground[z * w + x] == ForestGround.Woods && flow.DistanceAt(x, z) < 0) return false;
+                    if (map.Nav.Walkable(x, z) && flow.DistanceAt(x, z) < 0) return false;
             return true;
         }
 
@@ -1309,23 +1630,28 @@ namespace AdventurersGuild.Core
             return (lg == ForestGround.Deep || lg == ForestGround.Shallow) && (rg == ForestGround.Deep || rg == ForestGround.Shallow);
         }
 
-        static void EnforceBorderAndSync(ForestGround[] ground, CaveMap nav)
+        static void EnforceBorderAndSync(ForestGround[] ground, CaveMap nav) =>
+            EnforceBorderAndSync(ground, nav, ForestTuning.Border);
+
+        internal static void EnforceBorderAndSync(ForestGround[] ground, CaveMap nav, int border)
         {
-            int w = ForestTuning.Width, h = ForestTuning.Height, b = ForestTuning.Border;
+            int w = nav.Width, h = nav.Height;
             for (int z = 0; z < h; z++)
                 for (int x = 0; x < w; x++)
                 {
                     int idx = z * w + x;
-                    if (x < b || x >= w - b || z < b || z >= h - b) { ground[idx] = ForestGround.Thicket; nav.ChamberGrid[idx] = -1; }
+                    if (x < border || x >= w - border || z < border || z >= h - border) { ground[idx] = ForestGround.Thicket; nav.ChamberGrid[idx] = -1; }
                     var g = ground[idx];
                     var cell = GroundToCell(g); nav.Cells[idx] = cell;
-                    if (nav.SeeOver != null) nav.SeeOver[idx] = g == ForestGround.Deep || g == ForestGround.Fence;
+                    if (nav.SeeOver != null) nav.SeeOver[idx] = IsSeeOverGround(g);
                     if (cell == CaveCell.Rock) nav.ChamberGrid[idx] = -1;
                 }
         }
 
-        static CaveCell GroundToCell(ForestGround g) => g == ForestGround.Shallow ? CaveCell.Water :
-            (g == ForestGround.Grass || g == ForestGround.Path || g == ForestGround.Bridge || g == ForestGround.Field || g == ForestGround.Trail || g == ForestGround.Woods) ? CaveCell.Floor : CaveCell.Rock;
+        internal static bool IsSeeOverGround(ForestGround g) => g == ForestGround.Deep || g == ForestGround.Fence || g == ForestGround.Cliff;
+
+        internal static CaveCell GroundToCell(ForestGround g) => g == ForestGround.Shallow ? CaveCell.Water :
+            (g == ForestGround.Grass || g == ForestGround.Path || g == ForestGround.Bridge || g == ForestGround.Field || g == ForestGround.Trail || g == ForestGround.Woods || g == ForestGround.TallGrass) ? CaveCell.Floor : CaveCell.Rock;
 
         static void StampTrailDisk(ForestGround[] ground, float cx, float cz, float r)
         {
@@ -1341,10 +1667,13 @@ namespace AdventurersGuild.Core
                 }
         }
 
-        static void StampPolyline(ForestGround[] ground, List<(float X, float Z)> pts, float radius, ForestGround fill, bool thicketOnly)
+        static void StampPolyline(ForestGround[] ground, List<(float X, float Z)> pts, float radius, ForestGround fill, bool thicketOnly) =>
+            StampPolyline(ground, ForestTuning.Width, ForestTuning.Height, ForestTuning.Border, pts, radius, fill, thicketOnly);
+
+        internal static void StampPolyline(ForestGround[] ground, int w, int h, int border, List<(float X, float Z)> pts, float radius, ForestGround fill, bool thicketOnly)
         {
             if (pts == null || pts.Count == 0) return;
-            StampDisk(ground, pts[0].X, pts[0].Z, radius, fill, thicketOnly);
+            StampDisk(ground, w, h, border, pts[0].X, pts[0].Z, radius, fill, thicketOnly);
             for (int i = 1; i < pts.Count; i++)
             {
                 float ax = pts[i - 1].X, az = pts[i - 1].Z, bx = pts[i].X, bz = pts[i].Z;
@@ -1352,42 +1681,50 @@ namespace AdventurersGuild.Core
                 for (int s = 1; s <= steps; s++)
                 {
                     float t = s / (float)steps;
-                    StampDisk(ground, ax + (bx - ax) * t, az + (bz - az) * t, radius, fill, thicketOnly);
+                    StampDisk(ground, w, h, border, ax + (bx - ax) * t, az + (bz - az) * t, radius, fill, thicketOnly);
                 }
             }
         }
 
-        static void StampDisk(ForestGround[] ground, float cx, float cz, float r, ForestGround fill, bool thicketOnly)
+        static void StampDisk(ForestGround[] ground, float cx, float cz, float r, ForestGround fill, bool thicketOnly) =>
+            StampDisk(ground, ForestTuning.Width, ForestTuning.Height, ForestTuning.Border, cx, cz, r, fill, thicketOnly);
+
+        internal static void StampDisk(ForestGround[] ground, int w, int h, int border, float cx, float cz, float r, ForestGround fill, bool thicketOnly)
         {
-            int w = ForestTuning.Width, h = ForestTuning.Height;
-            int x0 = Math.Max(ForestTuning.Border, (int)Math.Floor(cx - r)), x1 = Math.Min(w - ForestTuning.Border - 1, (int)Math.Ceiling(cx + r));
-            int z0 = Math.Max(ForestTuning.Border, (int)Math.Floor(cz - r)), z1 = Math.Min(h - ForestTuning.Border - 1, (int)Math.Ceiling(cz + r));
+            int x0 = Math.Max(border, (int)Math.Floor(cx - r)), x1 = Math.Min(w - border - 1, (int)Math.Ceiling(cx + r));
+            int z0 = Math.Max(border, (int)Math.Floor(cz - r)), z1 = Math.Min(h - border - 1, (int)Math.Ceiling(cz + r));
             float r2 = r * r;
             for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++)
                 if ((x - cx) * (x - cx) + (z - cz) * (z - cz) <= r2 && (!thicketOnly || ground[z * w + x] == ForestGround.Thicket)) ground[z * w + x] = fill;
         }
 
-        static bool TouchesGround(ForestGround[] ground, int x, int z, ForestGround target)
+        static bool TouchesGround(ForestGround[] ground, int x, int z, ForestGround target) =>
+            TouchesGround(ground, ForestTuning.Width, ForestTuning.Height, x, z, target);
+
+        internal static bool TouchesGround(ForestGround[] ground, int w, int h, int x, int z, ForestGround target)
         {
-            for (int i = 0; i < Dir4.Length; i++) { int nx = x + Dir4[i].dx, nz = z + Dir4[i].dz; if (nx >= 0 && nx < ForestTuning.Width && nz >= 0 && nz < ForestTuning.Height && ground[nz * ForestTuning.Width + nx] == target) return true; }
+            for (int i = 0; i < Dir4.Length; i++) { int nx = x + Dir4[i].dx, nz = z + Dir4[i].dz; if (nx >= 0 && nx < w && nz >= 0 && nz < h && ground[nz * w + nx] == target) return true; }
             return false;
         }
 
-        static bool FindFreeAdjacentThicket(ForestGround[] ground, bool[] occupied, int x, int z, out int rx, out int rz)
+        static bool FindFreeAdjacentThicket(ForestGround[] ground, bool[] occupied, int x, int z, out int rx, out int rz) =>
+            FindFreeAdjacentThicket(ground, ForestTuning.Width, ForestTuning.Height, occupied, x, z, out rx, out rz);
+
+        internal static bool FindFreeAdjacentThicket(ForestGround[] ground, int w, int h, bool[] occupied, int x, int z, out int rx, out int rz)
         {
-            for (int i = 0; i < Dir4.Length; i++) { int nx = x + Dir4[i].dx, nz = z + Dir4[i].dz; if (nx >= 0 && nx < ForestTuning.Width && nz >= 0 && nz < ForestTuning.Height && ground[nz * ForestTuning.Width + nx] == ForestGround.Thicket && !occupied[nz * ForestTuning.Width + nx]) { rx = nx; rz = nz; return true; } }
+            for (int i = 0; i < Dir4.Length; i++) { int nx = x + Dir4[i].dx, nz = z + Dir4[i].dz; if (nx >= 0 && nx < w && nz >= 0 && nz < h && ground[nz * w + nx] == ForestGround.Thicket && !occupied[nz * w + nx]) { rx = nx; rz = nz; return true; } }
             rx = rz = -1; return false;
         }
 
-        static bool Spaced(List<(int X, int Z)> used, int x, int z, int minSq) { for (int i = 0; i < used.Count; i++) { int dx = used[i].X - x, dz = used[i].Z - z; if (dx * dx + dz * dz < minSq) return false; } return true; }
-        static int CountWalkable(CaveMap nav) { int n = 0; for (int i = 0; i < nav.Cells.Length; i++) if (nav.Cells[i] != CaveCell.Rock) n++; return n; }
+        internal static bool Spaced(List<(int X, int Z)> used, int x, int z, int minSq) { for (int i = 0; i < used.Count; i++) { int dx = used[i].X - x, dz = used[i].Z - z; if (dx * dx + dz * dz < minSq) return false; } return true; }
+        internal static int CountWalkable(CaveMap nav) { int n = 0; for (int i = 0; i < nav.Cells.Length; i++) if (nav.Cells[i] != CaveCell.Rock) n++; return n; }
         static int CountOpenWalkable(ForestMap map) { int n = 0; for (int i = 0; i < map.Nav.Cells.Length; i++) if (map.Nav.Cells[i] != CaveCell.Rock && map.Ground[i] != ForestGround.Woods) n++; return n; }
         static int CountGroundWalkable(ForestGround[] ground) { int n = 0; for (int i = 0; i < ground.Length; i++) if (GroundToCell(ground[i]) != CaveCell.Rock) n++; return n; }
-        static void Shuffle<T>(List<T> list, Random rng) { for (int i = list.Count - 1; i > 0; i--) { int j = rng.Next(i + 1); var t = list[i]; list[i] = list[j]; list[j] = t; } }
-        static bool Eq(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
-        static int Clamp(int v, int lo, int hi) => v < lo ? lo : v > hi ? hi : v;
-        static float ClampF(float v, float lo, float hi) => v < lo ? lo : v > hi ? hi : v;
-        static float Dist(float ax, float az, float bx, float bz) => (float)Math.Sqrt((ax - bx) * (ax - bx) + (az - bz) * (az - bz));
-        static float Lerp(Random rng, float a, float b) => a + (float)rng.NextDouble() * (b - a);
+        internal static void Shuffle<T>(List<T> list, Random rng) { for (int i = list.Count - 1; i > 0; i--) { int j = rng.Next(i + 1); var t = list[i]; list[i] = list[j]; list[j] = t; } }
+        internal static bool Eq(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+        internal static int Clamp(int v, int lo, int hi) => v < lo ? lo : v > hi ? hi : v;
+        internal static float ClampF(float v, float lo, float hi) => v < lo ? lo : v > hi ? hi : v;
+        internal static float Dist(float ax, float az, float bx, float bz) => (float)Math.Sqrt((ax - bx) * (ax - bx) + (az - bz) * (az - bz));
+        internal static float Lerp(Random rng, float a, float b) => a + (float)rng.NextDouble() * (b - a);
     }
 }

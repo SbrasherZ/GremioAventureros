@@ -157,6 +157,13 @@ RODILLERA = dict(gk.RODILLERA,
                  shares=dict(up=0.0, cop=0.5, down=(1.0, 1.0)),
                  turn=50,                      # deg the cop turns against its lames seated (45) + margin: the top lame
                                                # and the first lower one reach this far under it, round the knee axis
+                 # seiza (knee 157-160, 2026-11-26): the cop turns 80 against its lames; reaching that far at rest they
+                 # would show below the cop's other edge. So the Knee_ keys also slide the top lame and the first lower
+                 # one further under the cop: built again reaching deep_turn, the difference goes into the key, full at
+                 # KNEE_KEY['deep'] (knee_keys extra)
+                 deep_turn=(85, 70),           # (top lame, first lower one): measured on the seiza slice; more on the
+                                               # lower one runs it out past the cop's bottom edge
+                 deep_axis_min=0.003,          # and on the sides too (axis_min left a mail wedge on the inner side)
                  axis_min=0.012,               # m from the bending axis: nearer (the sides) the plates barely slide
                  seam=0.0015,                  # air between stacked lames (book 4.4 SEAM is 3.5 mm): four layers
                                                # (lower lames, top lame, cop) at 5 mm steps keep the cop at 0.019
@@ -255,7 +262,7 @@ def brief(body, rig, st, name, keys):
     ob.shape_key_clear()
     gi = {g.name: g.index for g in body.vertex_groups}
     want = {gi[n] for n in al.LEG_SKIN + ("Spine",) if n in gi}
-    skin = next(i for i, m in enumerate(me.materials) if m and m.name.endswith(ab.BODY_SKIN_MAT))
+    skin = ab.skin_slot(me)
     ok = [sum(g.weight for g in v.groups if g.group in want) > 0.5 for v in me.vertices]
     bm = bmesh.new()
     bm.from_mesh(me)
@@ -530,7 +537,7 @@ def plate_skirt(C, edge, st, mats, skin):
 
 # ------------------------------------------------------------------ knee (bare leg): cup, thigh wrap, greave, mail
 
-def knee(T, Kc, s_top, st, mats):
+def knee(T, Kc, s_top, st, mats, deep=False):
     """Articulated knee on gotica_piernas.cop_geom (plain): cop over one lame above and two below that lie as scales,
     each one layer under the plate above it (book 4.4 by offset, not campana), with LowerLeg shares stepping a
     quarter each so neighbours overlap at 0-110 deg; then the boot's thigh wrap under the top lame (cuisse())."""
@@ -544,25 +551,25 @@ def knee(T, Kc, s_top, st, mats):
     nd = len(g["downs"])
     base = e + (nd + 1) * step                          # the cop, over the top lame, over the lower lames
     top, bot = g["top"], g["bot"]
-    turn = math.radians(st["turn"])
+    turn, turn_dn = (math.radians(a) for a in (st["deep_turn"] if deep else (st["turn"],) * 2))
 
-    def reach(t, s_edge, sign):
+    def reach(t, s_edge, sign, turn):
         """s the lame must reach under the cop edge s_edge so it still covers after the cop turns st['turn'] about
         the knee axis (the cop goes down the thigh's lame, up the shin's); None near the axis (sides, back)."""
         d = (Kc.r(t, 0.0) + base) * math.cos(t)       # off the bending axis (~X through the knee) at its height
-        if d < st["axis_min"]:
+        if d < st["deep_axis_min" if deep else "axis_min"]:
             return None
         return d * math.tan(max(-1.3, min(1.3, math.atan2(s_edge, d) - sign * turn)))
     lo0, hi0, ed0 = g["ups"][0]
     hi1, ed1 = g["downs"][0][1], g["downs"][0][2]
 
     def up_lo(t):           # never past the cop's other edge (it would show below it)
-        r = reach(t, top(t), 1)
-        return lo0(t) if r is None else min(lo0(t), max(r, bot(t) + 0.006))
+        r = reach(t, top(t), 1, turn)
+        return lo0(t) if r is None else min(lo0(t), r if deep else max(r, bot(t) + 0.006))
 
     def down_hi(t):
-        r = reach(t, bot(t), -1)
-        return hi1(t) if r is None else max(hi1(t), min(r, top(t) - 0.006))
+        r = reach(t, bot(t), -1, turn_dn)
+        return hi1(t) if r is None else max(hi1(t), r if deep else min(r, top(t) - 0.006))
     g["ups"][0] = (up_lo, g["ups"][0][1], ed0)
     g["downs"][0] = (g["downs"][0][0], down_hi, ed1)
     out, rv = [], bmesh.new()
@@ -606,30 +613,58 @@ def knee(T, Kc, s_top, st, mats):
     return out
 
 
-KNEE_KEY = dict(flex=90.0)  # Knee_L / Knee_R hold this knee flexion (deg); driven by (1 - cos flex) / (1 - cos KNEE_KEY)
+KNEE_KEY = dict(flex=120.0, deep=160.0)  # Knee_L / Knee_R hold this knee flexion (deg); driven by joint_key_value (exact for the 50/50
+# cop). 120, not 90 (2026-11-26): Blender caps a key's value at 10 and seiza (157-160) needs 9.6-11.5 of a 90 key; of a
+# 120 key 4.0-4.8, up to 6.7 at JOINT_KEY_MAX_FLEX. HeavyArmour.KneeKeyFlex must match the rodilleras_f.fbx in the game.
+# deep: the flexion at which the lames' slide under the cop (RODILLERA deep_turn) is full.
+# Elbow_L / Elbow_R (coderas_f): the same for the elbow cop, driven the same way. 110: the hug and guard poses
+# (measured 109-112 in taiiku-zuwari); the arms bend about -Z (left) / +Z (right) in rest space (forearm forward).
+ELBOW_KEY = dict(flex=110.0)
+# prefix: (upper bone, lower bone, flexion end bone, KEY dict, rest bending axis per side)
+# Past the key's flexion the value goes over 1 (seiza: 4.0 on the knee). Capped here (sec blows up at 180).
+JOINT_KEY_MAX_FLEX = 165.0
 
 
-def knee_keys(ob, rig, skip_mat="malla"):
-    """Knee_L / Knee_R: at KNEE_KEY['flex'] a vertex shared by thigh and shin (the cop) turns rigidly by its shin
-    share about the knee instead of the linear blend, which pulls it toward the joint (to 71 % at 0.5, 90 deg) and
-    under the lames it covers. Offsets solved through the blend (as ab.unpose). The mail (skip_mat) bends as skin."""
-    from mathutils import Matrix as Mx
+def joint_key_value(flex, key_flex):
+    """Value of a Knee_ / Elbow_ key at this flexion (deg). A 50/50 vertex under linear skinning lands at cos(flex / 2)
+    of its distance off the bending axis, turned by flex / 2; the key scales that distance by sec(key / 2) - 1, so
+    (sec(flex / 2) - 1) / (sec(key / 2) - 1) puts it back exactly, at any flexion. (The old (1 - cos) rule clamped at
+    1 left the cop at 28 % of its radius in seiza: it sank and showed the mail.) Same formula in HeavyArmour."""
+    f = math.radians(min(max(flex, 0.0), JOINT_KEY_MAX_FLEX)) / 2
+    return (1 / math.cos(f) - 1) / (1 / math.cos(math.radians(key_flex) / 2) - 1)
+
+
+JOINT_KEYS = {"Knee_": ("UpperLeg", "LowerLeg", "Foot", KNEE_KEY, {"Left": "X", "Right": "X"}),
+              "Elbow_": ("UpperArm", "LowerArm", "Hand", ELBOW_KEY, {"Left": (0, 0, -1), "Right": (0, 0, 1)})}
+
+
+def knee_keys(ob, rig, skip_mat="malla", prefix="Knee_", extra=None):
+    """Knee_L / Knee_R (or Elbow_L / Elbow_R, JOINT_KEYS): at KEY['flex'] a vertex shared by the two bones (the cop)
+    turns rigidly by its lower share about the joint instead of the linear blend, which pulls it toward the joint
+    (to 71 % at 0.5, 90 deg) and under the lames it covers. Offsets solved through the blend (as ab.unpose). The
+    mail (skip_mat) bends as skin. extra: rest offsets (n x 3) of the first n vertices at jk['deep'] (the lames sliding
+    further under the cop), added to the key of their side scaled to its value there."""
+    from mathutils import Matrix as Mx, Vector as Vx
+    upper, lower, _, jk, axes = JOINT_KEYS[prefix]
     me = ob.data
     if not me.shape_keys:
         ob.shape_key_add(name="Basis", from_mix=False)
     skip = {i for i, m in enumerate(me.materials) if m and m.name.startswith(skip_mat)}
     bad = {v for p in me.polygons if p.material_index in skip for v in p.vertices}
     gi = {g.name: g.index for g in ob.vertex_groups}
-    a = math.radians(KNEE_KEY["flex"])
-    R = Mx.Rotation(a, 3, "X")          # the shin's turn against the thigh (pose_sit: +90 about X; the foot goes back)
+    a = math.radians(jk["flex"])
     one = Mx.Identity(3)
     moved = 0
     for sd in ("Left", "Right"):
-        key = ob.shape_key_add(name="Knee_" + sd[0], from_mix=False)
-        u, lw = gi.get(sd + "UpperLeg"), gi.get(sd + "LowerLeg")
+        ax = axes[sd] if isinstance(axes[sd], str) else Vx(axes[sd])
+        R = Mx.Rotation(a, 3, ax)       # the lower bone's turn against the upper (knee: pose_sit +90 about X)
+        key = ob.shape_key_add(name=prefix + sd[0], from_mix=False)
+        key.value = 0.0
+        key.slider_max = joint_key_value(JOINT_KEY_MAX_FLEX, jk["flex"])   # driven past 1 (joint_key_value)
+        u, lw = gi.get(sd + upper), gi.get(sd + lower)
         if u is None or lw is None:
             continue
-        k = rig.data.bones[sd + "LowerLeg"].head_local
+        k = rig.data.bones[sd + lower].head_local
         for v in me.vertices:
             if v.index in bad:
                 continue
@@ -639,16 +674,22 @@ def knee_keys(ob, rig, skip_mat="malla"):
                 continue
             rel = me.shape_keys.reference_key.data[v.index].co - k
             lbs = (1 - w) * rel + w * (R @ rel)
-            tgt = Mx.Rotation(w * a, 3, "X") @ rel
+            tgt = Mx.Rotation(w * a, 3, ax) @ rel
             key.data[v.index].co = key.data[v.index].co + ((1 - w) * one + w * R).inverted() @ (tgt - lbs)
             moved += 1
-    print("knee keys: %d verts" % moved)
+        if extra is not None:
+            sc = 1 / joint_key_value(jk["deep"], jk["flex"])
+            ref = me.shape_keys.reference_key.data
+            for i, dv in enumerate(extra):
+                if (dv[0] or dv[1] or dv[2]) and (ref[i].co.x > 0) == (sd == "Left"):
+                    key.data[i].co = key.data[i].co + Vx(dv) * sc
+    print("%s keys: %d verts" % (prefix, moved))
 
 
-def knee_flex(rig, side):
-    """Knee flexion (deg) now: angle between thigh and shin, as HeavyArmour.KneeFlex."""
+def knee_flex(rig, side, prefix="Knee_"):
+    """Knee (or elbow) flexion (deg) now: angle between the upper and lower bones, as HeavyArmour.KneeFlex."""
     p = rig.pose.bones
-    h, k, f = (rig.matrix_world @ p[side + n].head for n in ("UpperLeg", "LowerLeg", "Foot"))
+    h, k, f = (rig.matrix_world @ p[side + n].head for n in JOINT_KEYS[prefix][:3])
     return math.degrees((k - h).angle(f - k, 0.0))
 
 
@@ -768,7 +809,7 @@ def mail(body, st, plates, knee_xy):
     ob.shape_key_clear()
     gi = {g.name: g.index for g in body.vertex_groups}
     want = {gi[sd + b] for sd in ("Left", "Right") for b in ("UpperLeg", "LowerLeg")}
-    skin = next(i for i, m in enumerate(me.materials) if m and m.name.endswith(ab.BODY_SKIN_MAT))
+    skin = ab.skin_slot(me)
     ok = [sum(g.weight for g in v.groups if g.group in want) > 0.5 for v in me.vertices]
     bm = bmesh.new()
     bm.from_mesh(me)
@@ -926,15 +967,17 @@ def thigh_flex(rig, side):
 
 def drive_sit_keys(rig, objs):
     """Set Sit_L / Sit_R and Knee_L / Knee_R from the current pose, as Unity will."""
-    full = 1 - math.cos(math.radians(KNEE_KEY["flex"]))
     for o in objs:
         kb = o.data.shape_keys.key_blocks if o.data.shape_keys else {}
         for sd in ("Left", "Right"):
             if "Sit_" + sd[0] in kb:
                 f = (thigh_flex(rig, sd) - SIT_FLEX[0]) / (SIT_FLEX[1] - SIT_FLEX[0])
                 kb["Sit_" + sd[0]].value = min(1.0, max(0.0, f))
-            if "Knee_" + sd[0] in kb:
-                kb["Knee_" + sd[0]].value = min(1.0, (1 - math.cos(math.radians(knee_flex(rig, sd)))) / full)
+            for px, j in JOINT_KEYS.items():
+                if px + sd[0] in kb:
+                    v = joint_key_value(knee_flex(rig, sd, px), j[3]["flex"])
+                    kb[px + sd[0]].slider_max = max(kb[px + sd[0]].slider_max, v)   # files keyed before: max 1
+                    kb[px + sd[0]].value = v
 
 
 def bare_body(body):
@@ -1160,6 +1203,11 @@ def build(body, peto, rig, mats, keys=True, kit=None):
     # thigh wrap: its top on the boot top line
     s_top = al.s_of(T, BOOT_TOPS[kit["boots"]] if kit else BOOT_TOP) - RODILLERA["top_tuck"]
     rod = fin(knee(T, Kc, s_top, RODILLERA, mats), "rodilleras")
+    deep = fin(knee(T, Kc, s_top, RODILLERA, mats, deep=True), "rodilleras_hondo")    # same topology, lames reaching on
+    slide = np.array([b.co - a.co for a, b in zip(rod.data.vertices, deep.data.vertices)])
+    assert len(deep.data.vertices) == len(rod.data.vertices)
+    bpy.data.objects.remove(deep)
+    print("knee: deep slide on %d verts, up to %.4f m" % ((np.abs(slide).sum(1) > 1e-6).sum(), np.linalg.norm(slide, axis=1).max()))
     bt = al.boot(body, BOTA, mats)
     shoe_on_foot(bt)
     F = al.foot_cover(rig, [body, bt])
@@ -1173,7 +1221,7 @@ def build(body, peto, rig, mats, keys=True, kit=None):
                 fp.copy_keys(out[k], body, rig)
     if "falda" in out:      # after the body keys: copy_keys adds its own Basis
         sit_keys(out["falda"], body, rig, dict(SKIRT, **kit["skirt"]))
-    knee_keys(out["rodilleras"], rig)
+    knee_keys(out["rodilleras"], rig, extra=slide)     # rod's vertices come first in the join with the mail
     for o in [peto] + list(out.values()):     # a vertex with no weight stays put when the hips move
         lone = sum(1 for v in o.data.vertices if sum(g.weight for g in v.groups) < 1e-4)
         assert lone == 0, "%s: %d unweighted verts" % (o.name, lone)

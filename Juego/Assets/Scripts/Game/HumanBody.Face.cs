@@ -79,4 +79,30 @@ public sealed partial class HumanBody
         System.Array.Clear(weights, 0, weights.Length);
         foreach (var (k, w) in face.Keys) weights[System.Array.IndexOf(faceKeys, k)] = w;
     }
+
+    // Fangs (creator «Colmillos», look id "fangs"): VRoid keys, hidden behind closed lips, seen in a laugh or a gasp.
+    public const string FangsLookId = "fangs";
+    static readonly string[][] FangKeys =
+    {
+        new string[0],                                  // Sin colmillos
+        new[] { "Fcl_HA_Fung1_Up" },                    // Arriba
+        new[] { "Fcl_HA_Fung1_Low" },                   // Abajo
+        new[] { "Fcl_HA_Fung1" },                       // Arriba y abajo
+        new[] { "Fcl_HA_Fung2_Up" },                    // Grandes arriba
+        new[] { "Fcl_HA_Fung2" },                       // Grandes, arriba y abajo
+    };
+    static readonly string[] AllFangKeys =
+        { "Fcl_HA_Fung1", "Fcl_HA_Fung1_Up", "Fcl_HA_Fung1_Low", "Fcl_HA_Fung2", "Fcl_HA_Fung2_Up", "Fcl_HA_Fung2_Low" };
+
+    void ApplyFangs(CharacterLook look)
+    {
+        if (skinnedRenderer == null) return;
+        var mesh = skinnedRenderer.sharedMesh;
+        int choice = look != null ? Mathf.Clamp(look.Get(FangsLookId), 0, FangKeys.Length - 1) : 0;
+        foreach (var key in AllFangKeys)
+        {
+            int idx = mesh.GetBlendShapeIndex(key);
+            if (idx >= 0) skinnedRenderer.SetBlendShapeWeight(idx, System.Array.IndexOf(FangKeys[choice], key) >= 0 ? 100f : 0f);
+        }
+    }
 }

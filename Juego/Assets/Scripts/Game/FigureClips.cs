@@ -6,7 +6,7 @@ using UnityEngine.Animations;
 using UnityEngine.Playables;
 
 /// <summary>
-/// Plays baked Humanoid idle-stance, floor-sitting, forward walk/run and dash clips on a HumanBody via the Playables API
+/// Plays baked Humanoid idle-stance, floor-sitting, forward walk/run, dash and fall clips on a HumanBody via the Playables API
 /// and reports a blend Weight (0..1) so AdventurerFigure can blend them with its procedural pose.
 /// </summary>
 public sealed class FigureClips
@@ -59,6 +59,19 @@ public sealed class FigureClips
     public const float MinPlaybackRate = 0.6f;
     public const float MaxPlaybackRate = 1.8f;
     public const string WalkNeutral = "Walk", WalkFeminine = "WalkFem", ArmsBow = "Bow", ArmsHeavy = "Heavy";
+
+    // Falls: the same library's death take, scrubbed by how far down the figure is; a knockdown plays only its drop. Getting
+    // up is a take of its own (Mixamo "Getting Up From Back", Terceros/LEEME.md; turned at import to start lying the same way).
+    public const string CapturedDeath = "UAL_Death01";
+    const string GetUpPath = "Animaciones/MX_GetUpBack";
+    public const float FallBlendShare = 0.12f;
+    public const float KnockFrom = 0.55f, KnockTo = 1.7f;  // s of the death take a knockdown plays: knees giving way to flat
+    public const float RiseFrom = 2.35f, RiseTo = 6f;      // s of the get-up take: from stirring to standing on guard
+    public const float RiseBlendShare = 0.15f;             // of the rise: lying, from the death pose into the get-up's
+    public const float RiseOutShare = 0.12f;               // of the rise: standing, back to the figure's own pose
+    // Where the two takes put the body (avatar units, +z the way the figure faced), measured on both bodies: the knockdown's
+    // fall is carried forward and the get-up back, so they join lying and the figure stands up on its own spot.
+    static readonly Vector3 KnockShift = new Vector3(0.14f, 0f, 0.6f), RiseShift = new Vector3(0.15f, 0f, -0.455f);
 
     // Dashes: the clip is played over the game's dash duration; the game moves the character, the clip's travel is root motion.
     public const float MinDashRate = 0.6f;
@@ -119,7 +132,7 @@ public sealed class FigureClips
     readonly AnimationPlayableOutput output;
     readonly AnimationMixerPlayable mixer;      // idle and sitting slots
     readonly AnimationMixerPlayable locoMixer;  // 0 walk, 1 trot, 2 run (Gait order)
-    readonly AnimationMixerPlayable topMixer;   // 0 idle/sitting, 1 locomotion, 2 dash
+    readonly AnimationMixerPlayable topMixer;   // 0 idle/sitting, 1 locomotion, 2 dash, 3 fall, 4 getting up
     readonly AnimationLayerMixerPlayable layerMixer; // 0 the body, 1 the arms overlay (masked)
     AnimationClipPlayable walkPlayable, trotPlayable, runPlayable, armsPlayable;
     AnimationClip walkClip, trotClip, runClip, armsClip;
@@ -130,6 +143,9 @@ public sealed class FigureClips
     AnimationClipPlayable dashPlayable;
     AnimationClip dashClip;
     float dashWeight, dashLeft;
+    AnimationClipPlayable fallPlayable, risePlayable;
+    readonly AnimationClip fallClip, riseClip;
+    float fallWeight, riseShare;
     readonly AnimationClipPlayable[] slots = new AnimationClipPlayable[2];
 
     Vector3 restHipsLocalPos;
@@ -147,9 +163,13 @@ public sealed class FigureClips
     float targetWeight;
 
     public ClipState State { get; private set; }
-    public float Weight => Mathf.Max(Mathf.Max(stateWeight, locoWeight), Mathf.Max(dashWeight, castWeight));
+    public float Weight => Mathf.Max(Mathf.Max(Mathf.Max(stateWeight, locoWeight), Mathf.Max(dashWeight, castWeight)), fallWeight);
+    public float FallLength => fallClip != null ? fallClip.length : 0f; // s of the fall take; 0: no take
+    public bool Falling => fallPlayable.IsValid();
+    public float FallWeight => fallWeight;
+    public Vector3 FallOffset { get; private set; } // how far the body is moved from its spot, avatar units in its facing
     public bool Dashing => dashPlayable.IsValid() && dashLeft > 0f;
-    public float LocomotionWeight => locoWeight;
+    public float LocomotionWeight => locoWeight * (1f - fallWeight);
     public float WalkRate { get; private set; } = 1f;
     public float TrotRate { get; private set; } = 1f;
     public float RunRate { get; private set; } = 1f;
@@ -201,7 +221,7 @@ public sealed class FigureClips
         graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
         mixer = AnimationMixerPlayable.Create(graph, 2);
         locoMixer = AnimationMixerPlayable.Create(graph, 3);
-        topMixer = AnimationMixerPlayable.Create(graph, 3);
+        topMixer = AnimationMixerPlayable.Create(graph, 5);
         graph.Connect(mixer, 0, topMixer, 0);
         graph.Connect(locoMixer, 0, topMixer, 1);
         topMixer.SetInputWeight(0, 1f);
@@ -216,6 +236,9 @@ public sealed class FigureClips
         stance = StancesFor(human.Female)[0];
         sitStyle = IdleStances.SitsFor(human.Female)[0];
         SetGait(human.Female ? WalkFeminine : WalkNeutral, null, null);
+        fallClip = CapturedTake(CapturedDeath);
+        var rises = LoadClips(GetUpPath);
+        riseClip = rises.Length > 0 ? rises[0] : null;
     }
 
     public void SetStance(string name)
@@ -233,10 +256,94 @@ public sealed class FigureClips
         }
     }
 
+    // Unscaled time for previews where Time.timeScale is 0 (the character creator).
+    public void SetUnscaledTime(bool unscaled)
+    {
+        if (graph.IsValid())
+            graph.SetTimeUpdateMode(unscaled ? DirectorUpdateMode.UnscaledGameTime : DirectorUpdateMode.GameTime);
+    }
+
+    // Overrides how long standing still waits before entering an idle stance clip (0 in the character creator preview).
+    public void SetStillDelay(float seconds) => stillDelay = Mathf.Max(0f, seconds);
+
+    // Stops any active clip immediately and restores non-synced bones to their rest snapshot (e.g. creator still pose).
+    public void ResetToRest()
+    {
+        if (!graph.IsValid()) return;
+        ReturnToNone();
+        locoWeight = 0f;
+        dashWeight = 0f;
+        if (dashPlayable.IsValid())
+        {
+            graph.Disconnect(topMixer, 2);
+            dashPlayable.Destroy();
+            dashPlayable = default;
+            dashClip = null;
+        }
+        ClearCast();
+        ClearFall();
+        stillTimer = 0f;
+        isStill = false;
+        ApplyMix();
+    }
+
+    // How far down the figure is: 0 standing, 1 lying. knockdown: it will get up again (rise 0..1) where it stood; a death
+    // plays the whole take. Takes effect at once, also with time frozen.
+    public void SetFall(float down, bool knockdown = false, float rise = 0f)
+    {
+        if (fallClip == null || !graph.IsValid()) return;
+        if (riseClip == null) { down *= 1f - rise; rise = 0f; } // no get-up take: the fall rewound
+        if (down <= 0f || rise >= 1f)
+        {
+            if (!Falling) return;
+            ClearFall();
+            ApplyMix();
+            return;
+        }
+        if (!Falling)
+        {
+            EnsureGraphActive();
+            ClearCast();
+            fallPlayable = CreateClipPlayable(fallClip, 0f, 0.0); // its time follows `down`
+            graph.Connect(fallPlayable, 0, topMixer, 3);
+            if (riseClip != null)
+            {
+                risePlayable = CreateClipPlayable(riseClip, 0f, RiseFrom);
+                graph.Connect(risePlayable, 0, topMixer, 4);
+            }
+        }
+        down = Mathf.Clamp01(down);
+        fallPlayable.SetTime(knockdown ? Mathf.Lerp(KnockFrom, KnockTo, down) : down * fallClip.length);
+        if (risePlayable.IsValid()) risePlayable.SetTime(Mathf.Lerp(RiseFrom, RiseTo, rise));
+        riseShare = Mathf.SmoothStep(0f, 1f, rise / RiseBlendShare);
+        fallWeight = Mathf.SmoothStep(0f, 1f, down / FallBlendShare)
+            * (1f - Mathf.SmoothStep(0f, 1f, (rise - (1f - RiseOutShare)) / RiseOutShare));
+        FallOffset = knockdown
+            ? Vector3.Lerp(KnockShift * Mathf.SmoothStep(0f, 1f, down), RiseShift, riseShare) * fallWeight
+            : Vector3.zero;
+        ApplyMix();
+    }
+
+    void ClearFall()
+    {
+        fallWeight = riseShare = 0f;
+        FallOffset = Vector3.zero;
+        if (risePlayable.IsValid())
+        {
+            graph.Disconnect(topMixer, 4);
+            risePlayable.Destroy();
+            risePlayable = default;
+        }
+        if (!fallPlayable.IsValid()) return;
+        graph.Disconnect(topMixer, 3);
+        fallPlayable.Destroy();
+        fallPlayable = default;
+    }
+
     public void Still(bool still)
     {
         isStill = still;
-        if (still) return;
+        if (still || Casting) return; // a gesture covers only the trunk and arms: the stance under it stays until it ends
 
         stillTimer = 0f;
         if (State == ClipState.IdleIn || State == ClipState.IdleLoop)
@@ -421,13 +528,7 @@ public sealed class FigureClips
         var clip = LoadCombatTake(Enum.GetName(typeof(CastTake), take));
         if (clip == null) return;
         EnsureGraphActive();
-        if (stateWeight <= 0f && locoWeight <= 0f && TryGetIdleClips(stance, out _, out var loop, out _))
-        {
-            State = ClipState.IdleLoop;     // nothing under the gesture: the stance's loop, so the legs are not the bind pose
-            targetWeight = 1f;
-            stateWeight = 1f;
-            PlayClip(loop, 1f, crossfade: false);
-        }
+        HoldCastBase();
         ClearCast();
         castClip = clip;
         castTake = take;
@@ -454,9 +555,22 @@ public sealed class FigureClips
         return u < 0.25f ? Mathf.Lerp(hit, follow, u / 0.25f) : Mathf.Lerp(follow, end, (u - 0.25f) / 0.75f);
     }
 
+    // Nothing under a gesture (never started, fading out, or a walk that stopped): the stance's loop, or the legs take the
+    // bind pose and the body sinks to its hips.
+    void HoldCastBase()
+    {
+        bool bare = locoWeight <= 0f && dashWeight <= 0f && (stateWeight <= 0f || State == ClipState.IdleOut);
+        if (!bare || !TryGetIdleClips(stance, out _, out var loop, out _)) return;
+        State = ClipState.IdleLoop;
+        targetWeight = 1f;
+        stateWeight = 1f;
+        PlayClip(loop, 1f, crossfade: false);
+    }
+
     void StepCast(float dt)
     {
         if (!castPlayable.IsValid()) return;
+        HoldCastBase();
         castTime += dt;
         bool on = castTime < castWindup + castAfter;
         if (on) castPlayable.SetTime(CastClipTime(castTime));
@@ -575,15 +689,21 @@ public sealed class FigureClips
             }
             return;
         }
-        // The dash overrides: it takes its weight from the others, or the whole clip pose when nothing else plays.
+        // The dash overrides: it takes its weight from the others, or the whole clip pose when nothing else plays. A fall
+        // overrides them all the same way.
         float others = stateWeight + locoWeight;
-        float dashShare = others > 0f ? dashWeight : 1f;
+        float dashShare = others > 0f ? dashWeight : dashWeight > 0f ? 1f : 0f;
         float locoShare = others > 0f ? (1f - dashShare) * locoWeight / others : 0f;
-        mixShare = (others > 0f ? 1f - dashShare - locoShare : 0f, locoShare, dashShare);
-        topMixer.SetInputWeight(0, others > 0f ? 1f - dashShare - locoShare : 0f);
-        topMixer.SetInputWeight(1, locoShare);
-        topMixer.SetInputWeight(2, dashShare);
-        layerMixer.SetInputWeight(1, armsPlayable.IsValid() ? locoShare * RunShare : 0f);
+        float stateShare = others > 0f ? 1f - dashShare - locoShare : 0f;
+        float fallShare = others + dashWeight > 0f ? fallWeight : fallWeight > 0f ? 1f : 0f;
+        float rest = 1f - fallShare;
+        mixShare = (stateShare * rest, locoShare * rest, dashShare * rest);
+        topMixer.SetInputWeight(0, mixShare.state);
+        topMixer.SetInputWeight(1, mixShare.loco);
+        topMixer.SetInputWeight(2, mixShare.dash);
+        topMixer.SetInputWeight(3, fallShare * (1f - riseShare));
+        topMixer.SetInputWeight(4, fallShare * riseShare);
+        layerMixer.SetInputWeight(1, armsPlayable.IsValid() ? mixShare.loco * RunShare : 0f);
         layerMixer.SetInputWeight(2, castWeight);
         output.SetWeight(1f);
         if (!graph.IsPlaying()) graph.Play();

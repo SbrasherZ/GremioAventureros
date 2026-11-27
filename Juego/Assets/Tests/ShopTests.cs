@@ -515,7 +515,7 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
-        public void DefeatClearsPackWhileKeepingChestAndShop()
+        public void DefeatTakesOnlyFromWhatTheyCarryKeepingChestAndShop()
         {
             var plan = TownPlan.Generate(11);
             var g = new Guild { Story = RealData() };
@@ -535,17 +535,18 @@ namespace AdventurersGuild.Core.Tests
             shop.ShopStock["gel_slime"] = 5;
             shop.ShopForSale["esporas"] = 3;
 
-            var hard = g.Dungeon(Rank.E, Mission.MaxDifficulty, "Abismo"); // one rank above: the highest Ana may take, and the only kind that can cost gear
-            bool defeated = false;
-            for (int seed = 0; seed < 500 && !defeated; seed++)
+            var hard = g.Dungeon(Rank.E, Mission.MaxDifficulty, "Abismo"); // one rank above: the highest Ana may take, and the only kind that can defeat her
+            Outcome defeat = null;
+            for (int seed = 0; seed < 500 && defeat == null; seed++)
             {
                 ana.Gear = 100;
                 ana.Pack["piel_lobo"] = 4;
-                if (g.ResolveAlone(ana, hard, new Random(seed)).Result == MissionResult.Defeat)
-                    defeated = true;
+                var o = g.ResolveAlone(ana, hard, new Random(seed));
+                if (o.Result == MissionResult.Defeat) defeat = o;
             }
-            Assert.IsTrue(defeated);
-            Assert.IsEmpty(ana.Pack);
+            Assert.IsNotNull(defeat);
+            var theft = defeat.Stolen.Single();
+            Assert.AreEqual(theft.ResourceId == "piel_lobo" ? 3 : 4, ana.Pack["piel_lobo"]);
             Assert.AreEqual(6, home.Chest[Guild.WoodId]);
             Assert.AreEqual(5, shop.ShopStock["gel_slime"]);
             Assert.AreEqual(3, shop.ShopForSale["esporas"]);

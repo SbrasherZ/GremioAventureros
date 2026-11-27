@@ -262,6 +262,42 @@ public class OutingArenaTests
     }
 
     [UnityTest]
+    public IEnumerator DraggedCompanionWakesAtTheCampfireWithAFifthOfItsHealth()
+    {
+        int seed = FindSeedWith(p => p.Rooms.Exists(r => r.Kind == DungeonRoomKind.Safe));
+        yield return BootWithOuting(SampleOuting(seed));
+        while (Arena.CurrentRoom.Kind != DungeonRoomKind.Safe)
+        {
+            Arena.ClearRoomForTest();
+            Arena.EnterNextRoomForTest();
+        }
+
+        var ally = Arena.Party[0];
+        ally.KillForTest();
+        Assert.AreEqual(1, Arena.OutingFallen.Count);
+
+        Arena.InteractForTest(); // resting heals the living; it does not lift anyone from afar
+        Assert.IsFalse(ally.Alive);
+        ally.DragTo(new Vector3(0f, 0f, 8f));
+        Arena.TickWakingForTest(OutingTuning.CampfireWakeSeconds);
+        Assert.IsFalse(ally.Alive, "too far from the fire");
+
+        // The fire is at the origin; the player stands beside it with the body in front.
+        Player.PlaceAt(new Vector3(0f, 0f, -1.5f), 0);
+        yield return null;
+        ally.DragTo(Player.transform.position + Player.Forward * 1.5f);
+        Arena.ToggleDrag();
+        Assert.AreSame(ally, Arena.Dragged);
+        yield return null;
+
+        Arena.TickWakingForTest(OutingTuning.CampfireWakeSeconds);
+        Assert.IsTrue(ally.Alive);
+        Assert.AreEqual(ally.MaxHealth * OutingTuning.ReviveHealthShare, ally.Health, 1e-2f);
+        Assert.IsNull(Arena.Dragged);
+        Assert.IsEmpty(Arena.OutingFallen, "back on their feet: earns again and does not return unconscious");
+    }
+
+    [UnityTest]
     public IEnumerator CombatRoomGateIsClosedWhileHostileLivesAndOpenAfterClearRoomForTest()
     {
         yield return BootWithOuting(SampleOuting());

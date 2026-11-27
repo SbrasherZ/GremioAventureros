@@ -328,14 +328,36 @@ namespace AdventurersGuild.Core.Tests
 
             if (HasTag(provides, "farm"))
             {
-                Assert.AreEqual(1, map.Props.Count(p => p.Kind == ForestPropKind.House), $"{ctx}: Expected one House prop");
-                Assert.GreaterOrEqual(map.SpotsOf(ForestSpotKind.Farm).Count, 1, $"{ctx}: Expected Farm spot");
+                Assert.IsTrue(map.FarmSite.HasValue, $"{ctx}: Expected FarmSite to be set");
+                Assert.GreaterOrEqual(map.Props.Count(p => SiteCatalog.IsBuildingProp(p.Kind)), 1, $"{ctx}: Expected building props on farm map");
+                var farmSpots = map.SpotsOf(ForestSpotKind.Farm);
+                Assert.GreaterOrEqual(farmSpots.Count, 1, $"{ctx}: Expected Farm spot");
+                Assert.AreEqual(ForestGround.Field, map.At(farmSpots[0].X, farmSpots[0].Z), $"{ctx}: Farm spot must lie inside a Field cell");
                 Assert.IsTrue(hasFence, $"{ctx}: Expected Fence cells");
                 Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.FencePost), $"{ctx}: Expected FencePost props");
             }
 
+            Assert.IsTrue(map.LairSite.HasValue, $"{ctx}: Expected LairSite to be set");
+            if (HasTag(provides, "fort"))
+                Assert.AreEqual(LairSiteKind.StoneFort, map.LairSite.Value, $"{ctx}: Tag 'fort' must force StoneFort");
+            AssertBuildingPropsMatchGrid(map, ForestTuning.Border, dist, ctx);
+            Assert.AreEqual(nav.CoreChamberId, nav.ChamberAt(camp.X, camp.Z), $"{ctx}: Camp spot must lie inside camp chamber");
+            Assert.GreaterOrEqual(SiteCatalog.CountOpenCampCells(map), SiteTuning.MinLairOpenInteriorCells,
+                $"{ctx}: Not enough open camp cells inside stronghold ({map.LairSite})");
+            Assert.IsTrue(SiteCatalog.HasAtLeastTwoWaysIntoLair(map, camp.X, camp.Z),
+                $"{ctx}: Stronghold {map.LairSite} must have at least two ways in");
+            foreach (var p in map.Props)
+                if (SiteCatalog.IsWalkableLairProp(p.Kind) || SiteCatalog.IsWalkableClearingProp(p.Kind))
+                {
+                    Assert.IsTrue(nav.Walkable(p.X, p.Z), $"{ctx}: Walkable site prop {p.Kind} at ({p.X},{p.Z}) must stay walkable");
+                    Assert.IsFalse(nav.BlocksSight(p.X, p.Z), $"{ctx}: Walkable site prop {p.Kind} must not block sight");
+                }
+
             if (hasClearing)
+            {
+                Assert.IsTrue(map.ClearingSite.HasValue, $"{ctx}: Expected ClearingSite to be set");
                 Assert.GreaterOrEqual(map.SpotsOf(ForestSpotKind.Clearing).Count, 1, $"{ctx}: Expected Clearing spot");
+            }
 
             var items = map.SpotsOf(ForestSpotKind.Item);
             Assert.GreaterOrEqual(items.Count, ForestTuning.MinItems, ctx);
@@ -405,6 +427,341 @@ namespace AdventurersGuild.Core.Tests
             }
         }
 
+        static void AssertBuildingPropsMatchGrid(ForestMap map, int border, int[] dist, string ctx)
+        {
+            var nav = map.Nav;
+            int w = nav.Width, h = nav.Height;
+            var covered = new HashSet<(int X, int Z)>();
+            int buildingProps = 0;
+
+            for (int i = 0; i < map.Props.Count; i++)
+            {
+                var p = map.Props[i];
+                if (!SiteCatalog.IsBuildingProp(p.Kind)) continue;
+                buildingProps++;
+
+                Assert.GreaterOrEqual(p.Width, 1, $"{ctx}: Building prop {p.Kind} must have positive Width");
+                Assert.GreaterOrEqual(p.Depth, 1, $"{ctx}: Building prop {p.Kind} must have positive Depth");
+                SiteCatalog.PropBounds(p, out int minX, out int maxX, out int minZ, out int maxZ);
+                Assert.AreEqual(p.Width, maxX - minX + 1, $"{ctx}: Width mismatch for {p.Kind}");
+                Assert.AreEqual(p.Depth, maxZ - minZ + 1, $"{ctx}: Depth mismatch for {p.Kind}");
+                Assert.GreaterOrEqual(minX, border, $"{ctx}: Building {p.Kind} clips west border");
+                Assert.Less(maxX, w - border, $"{ctx}: Building {p.Kind} clips east border");
+                Assert.GreaterOrEqual(minZ, border, $"{ctx}: Building {p.Kind} clips south border");
+                Assert.Less(maxZ, h - border, $"{ctx}: Building {p.Kind} clips north border");
+
+                for (int z = minZ; z <= maxZ; z++)
+                    for (int x = minX; x <= maxX; x++)
+                    {
+                        Assert.AreEqual(ForestGround.Building, map.At(x, z),
+                            $"{ctx}: Building {p.Kind} cell ({x},{z}) is {map.At(x, z)}, expected Building");
+                        Assert.IsFalse(nav.Walkable(x, z), $"{ctx}: Building {p.Kind} cell ({x},{z}) must not be walkable");
+                        Assert.IsTrue(nav.BlocksSight(x, z), $"{ctx}: Building {p.Kind} cell ({x},{z}) must block sight");
+                        Assert.IsTrue(covered.Add((x, z)), $"{ctx}: Overlapping building prop cell ({x},{z})");
+                    }
+
+                if (SiteCatalog.HasDoor(p.Kind))
+                {
+                    var door = SiteCatalog.DoorCell(p);
+                    Assert.IsTrue(nav.Walkable(door.X, door.Z), $"{ctx}: Door of {p.Kind} at ({door.X},{door.Z}) is not walkable");
+                    if (dist != null)
+                        Assert.GreaterOrEqual(dist[door.Z * w + door.X], 0, $"{ctx}: Door of {p.Kind} at ({door.X},{door.Z}) is unreachable");
+                }
+            }
+
+            Assert.Greater(buildingProps, 0, $"{ctx}: Expected at least one building prop");
+            Assert.AreEqual(CountBuildingCells(map), covered.Count, $"{ctx}: Every Building cell must belong to a building prop");
+        }
+
+        static int CountBuildingCells(ForestMap map)
+        {
+            int count = 0;
+            for (int i = 0; i < map.Ground.Length; i++)
+                if (map.Ground[i] == ForestGround.Building) count++;
+            return count;
+        }
+
+        static int CountFarmBuildingCells(ForestMap map)
+        {
+            int count = 0;
+            for (int i = 0; i < map.Props.Count; i++)
+            {
+                var p = map.Props[i];
+                if (SiteCatalog.IsFarmBuildingProp(p.Kind, p.Charred))
+                    count += p.Width * p.Depth;
+            }
+            return count;
+        }
+
+        [Test]
+        public void AllFarmSitesAppearInForestOver100SeedsAndKeepAllSiteGuarantees()
+        {
+            const int seedCount = 100;
+            const int forcedSeeds = 10;
+            const int minManorToSmallholdingRatio = 4;
+            var farmTags = new[] { "farm", "path" };
+            var seen = new Dictionary<FarmSiteKind, int>();
+
+            for (int seed = 0; seed < seedCount; seed++)
+            {
+                var map = ForestGenerator.Generate(farmTags, seed);
+                string ctx = $"forest_site_dist seed={seed}";
+                AssertForestInvariants(map, farmTags, seed, "forest_site_dist");
+                Assert.IsTrue(map.FarmSite.HasValue, ctx);
+
+                var kind = map.FarmSite.Value;
+                seen[kind] = seen.TryGetValue(kind, out int n) ? n + 1 : 1;
+
+                // Every walkable cell on a road+farm forest must be reachable from the entrance.
+                var dist = FloodFillNoCornerCutting(map.Nav);
+                int w = map.Nav.Width, h = map.Nav.Height;
+                for (int z = 0; z < h; z++)
+                    for (int x = 0; x < w; x++)
+                        if (map.Nav.Walkable(x, z))
+                            Assert.GreaterOrEqual(dist[z * w + x], 0, $"{ctx} ({kind}): Walkable cell ({x},{z}) unreachable");
+            }
+
+            foreach (FarmSiteKind kind in Enum.GetValues(typeof(FarmSiteKind)))
+                Assert.IsTrue(seen.TryGetValue(kind, out int count) && count > 0,
+                    $"Farm site {kind} never appeared in forest across {seedCount} seeds");
+
+            // Check every forced farm site explicitly, including ManorFarm >= 4x Smallholding building cells.
+            for (int seed = 0; seed < forcedSeeds; seed++)
+            {
+                var small = ForestGenerator.Generate(farmTags, seed, FarmSiteKind.Smallholding);
+                var manor = ForestGenerator.Generate(farmTags, seed, FarmSiteKind.ManorFarm);
+                int smallCells = CountFarmBuildingCells(small);
+                int manorCells = CountFarmBuildingCells(manor);
+                Assert.GreaterOrEqual(manorCells, smallCells * minManorToSmallholdingRatio,
+                    $"seed={seed}: Forest ManorFarm ({manorCells}) must cover at least {minManorToSmallholdingRatio}x Smallholding ({smallCells}) building cells");
+
+                foreach (FarmSiteKind kind in Enum.GetValues(typeof(FarmSiteKind)))
+                {
+                    var map = ForestGenerator.Generate(farmTags, seed, kind);
+                    string ctx = $"forest_forced_{kind} seed={seed}";
+                    Assert.AreEqual(kind, map.FarmSite, ctx);
+                    AssertForestInvariants(map, farmTags, seed, ctx);
+
+                    var dist = FloodFillNoCornerCutting(map.Nav);
+                    int w = map.Nav.Width, h = map.Nav.Height;
+                    for (int z = 0; z < h; z++)
+                        for (int x = 0; x < w; x++)
+                            if (map.Nav.Walkable(x, z))
+                                Assert.GreaterOrEqual(dist[z * w + x], 0, $"{ctx}: Walkable cell ({x},{z}) unreachable");
+
+                    if (kind == FarmSiteKind.Hamlet)
+                    {
+                        int cottages = map.Props.Count(p => p.Kind == ForestPropKind.Cottage);
+                        Assert.That(cottages, Is.InRange(SiteTuning.HamletMinCottages, SiteTuning.HamletMaxCottages), ctx);
+                        Assert.AreEqual(1, map.Props.Count(p => p.Kind == ForestPropKind.Well), ctx);
+                    }
+                    else if (kind == FarmSiteKind.Mill)
+                    {
+                        Assert.AreEqual(1, map.Props.Count(p => p.Kind == ForestPropKind.Mill), ctx);
+                        Assert.AreEqual(1, map.Props.Count(p => p.Kind == ForestPropKind.House), ctx);
+                        Assert.AreEqual(1, map.Props.Count(p => p.Kind == ForestPropKind.Shed), ctx);
+                    }
+                    else if (kind == FarmSiteKind.BurntFarm)
+                    {
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.WallPiece && p.Charred), ctx);
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void AllLairSitesAppearInForestOver100SeedsAndKeepLairGuarantees()
+        {
+            const int seedCount = 100;
+            const int fortSeedCount = 30;
+            const int forcedSeeds = 10;
+            var baseTags = new[] { "path", "trees", "rocks", "clearing" };
+            var fortTags = new[] { "path", "trees", "rocks", "clearing", "fort" };
+            var seen = new Dictionary<LairSiteKind, int>();
+
+            for (int seed = 0; seed < seedCount; seed++)
+            {
+                var map = ForestGenerator.Generate(baseTags, seed);
+                string ctx = $"forest_lair_dist seed={seed}";
+                AssertForestInvariants(map, baseTags, seed, "forest_lair_dist");
+                Assert.IsTrue(map.LairSite.HasValue, ctx);
+                var kind = map.LairSite.Value;
+                seen[kind] = seen.TryGetValue(kind, out int n) ? n + 1 : 1;
+            }
+
+            foreach (LairSiteKind kind in Enum.GetValues(typeof(LairSiteKind)))
+                Assert.IsTrue(seen.TryGetValue(kind, out int count) && count > 0,
+                    $"Lair site {kind} never appeared in forest across {seedCount} seeds");
+
+            for (int seed = 0; seed < fortSeedCount; seed++)
+            {
+                var fortMap = ForestGenerator.Generate(fortTags, seed);
+                Assert.AreEqual(LairSiteKind.StoneFort, fortMap.LairSite, $"seed={seed}: fort tag must force StoneFort");
+                AssertForestInvariants(fortMap, fortTags, seed, "forest_fort_tag");
+            }
+
+            foreach (LairSiteKind kind in Enum.GetValues(typeof(LairSiteKind)))
+            {
+                for (int seed = 0; seed < forcedSeeds; seed++)
+                {
+                    var map = ForestGenerator.Generate(baseTags, seed, null, kind);
+                    string ctx = $"forest_lair_{kind} seed={seed}";
+                    Assert.AreEqual(kind, map.LairSite, ctx);
+                    AssertForestInvariants(map, baseTags, seed, ctx);
+
+                    var dist = FloodFillNoCornerCutting(map.Nav);
+                    int w = map.Nav.Width, h = map.Nav.Height;
+                    for (int z = 0; z < h; z++)
+                        for (int x = 0; x < w; x++)
+                            if (map.Nav.Walkable(x, z))
+                                Assert.GreaterOrEqual(dist[z * w + x], 0, $"{ctx}: Walkable cell ({x},{z}) unreachable");
+
+                    var camp = map.SpotsOf(ForestSpotKind.Camp)[0];
+                    Assert.IsTrue(map.Nav.Walkable(camp.X, camp.Z), $"{ctx}: Camp spot must be walkable");
+                    Assert.GreaterOrEqual(dist[camp.Z * w + camp.X], 0, $"{ctx}: Camp spot must be reachable");
+                    Assert.GreaterOrEqual(SiteCatalog.CountOpenCampCells(map), SiteTuning.MinLairOpenInteriorCells, ctx);
+
+                    if (kind == LairSiteKind.StoneFort)
+                    {
+                        Assert.IsTrue(SiteCatalog.HasAtLeastTwoWaysIntoLair(map, camp.X, camp.Z), ctx);
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.FortWall), ctx);
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.RuinedKeep), ctx);
+                        int towers = map.Props.Count(p => p.Kind == ForestPropKind.FortTower || p.Kind == ForestPropKind.CollapsedTower);
+                        Assert.That(towers, Is.InRange(SiteTuning.FortMinTowers, SiteTuning.FortMaxTowers), ctx);
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.Rubble), ctx);
+                    }
+                    else if (kind == LairSiteKind.BanditCamp)
+                    {
+                        Assert.IsTrue(SiteCatalog.HasAtLeastTwoWaysIntoLair(map, camp.X, camp.Z), ctx);
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.Palisade), ctx);
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.Tent), ctx);
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.Lookout), ctx);
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.CrateStack), ctx);
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.Campfire), ctx);
+                    }
+                    else if (kind == LairSiteKind.GoblinCamp)
+                    {
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.GoblinHut), ctx);
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.SpikedStakes), ctx);
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.BoneTotem), ctx);
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.Bonfire), ctx);
+                    }
+                    else if (kind == LairSiteKind.BeastDen)
+                    {
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.CaveOutcrop), ctx);
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.Boulder), ctx);
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.Bones), ctx);
+                    }
+                    else if (kind == LairSiteKind.OldCrypt)
+                    {
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.Mausoleum), ctx);
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.BrokenColumn), ctx);
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.Altar), ctx);
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.Grave), ctx);
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void AllClearingSitesAppearInForestOver120SeedsAndKeepGuarantees()
+        {
+            const int seedCount = 120;
+            const int forcedSeeds = 10;
+            const int minWoodcutterWoodpiles = 2;
+            var clearingTags = new[] { "path", "trees", "rocks", "clearing" };
+            var seen = new Dictionary<ClearingSiteKind, int>();
+
+            for (int seed = 0; seed < seedCount; seed++)
+            {
+                var map = ForestGenerator.Generate(clearingTags, seed);
+                string ctx = $"forest_clearing_dist seed={seed}";
+                AssertForestInvariants(map, clearingTags, seed, "forest_clearing_dist");
+                Assert.IsTrue(map.ClearingSite.HasValue, ctx);
+
+                var kind = map.ClearingSite.Value;
+                seen[kind] = seen.TryGetValue(kind, out int n) ? n + 1 : 1;
+
+                var nav = map.Nav;
+                var dist = FloodFillNoCornerCutting(nav);
+                int w = nav.Width, h = nav.Height;
+                for (int z = 0; z < h; z++)
+                    for (int x = 0; x < w; x++)
+                        if (nav.Walkable(x, z))
+                            Assert.GreaterOrEqual(dist[z * w + x], 0, $"{ctx} ({kind}): Walkable cell ({x},{z}) unreachable");
+
+                var spot = map.SpotsOf(ForestSpotKind.Clearing)[0];
+                Assert.IsTrue(nav.Walkable(spot.X, spot.Z), $"{ctx} ({kind}): Clearing spot must be walkable");
+                Assert.GreaterOrEqual(dist[spot.Z * w + spot.X], 0, $"{ctx} ({kind}): Clearing spot must be reachable");
+            }
+
+            foreach (ClearingSiteKind kind in Enum.GetValues(typeof(ClearingSiteKind)))
+                Assert.IsTrue(seen.TryGetValue(kind, out int count) && count > 0,
+                    $"Clearing site {kind} never appeared in forest across {seedCount} seeds");
+
+            foreach (ClearingSiteKind kind in Enum.GetValues(typeof(ClearingSiteKind)))
+            {
+                for (int seed = 0; seed < forcedSeeds; seed++)
+                {
+                    var map = ForestGenerator.Generate(clearingTags, seed, null, null, kind);
+                    string ctx = $"forest_clearing_{kind} seed={seed}";
+                    Assert.AreEqual(kind, map.ClearingSite, ctx);
+                    AssertForestInvariants(map, clearingTags, seed, ctx);
+
+                    var nav = map.Nav;
+                    var dist = FloodFillNoCornerCutting(nav);
+                    int w = nav.Width, h = nav.Height;
+                    for (int z = 0; z < h; z++)
+                        for (int x = 0; x < w; x++)
+                            if (nav.Walkable(x, z))
+                                Assert.GreaterOrEqual(dist[z * w + x], 0, $"{ctx}: Walkable cell ({x},{z}) unreachable");
+
+                    var spot = map.SpotsOf(ForestSpotKind.Clearing)[0];
+                    Assert.IsTrue(nav.Walkable(spot.X, spot.Z), $"{ctx}: Clearing spot must be walkable");
+                    Assert.GreaterOrEqual(dist[spot.Z * w + spot.X], 0, $"{ctx}: Clearing spot must be reachable");
+
+                    if (kind == ClearingSiteKind.HunterCabin)
+                    {
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.LogCabin), ctx);
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.DryingRack), ctx);
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.Woodpile), ctx);
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.ColdCampfire), ctx);
+                    }
+                    else if (kind == ClearingSiteKind.WoodcutterYard)
+                    {
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.WoodShed), ctx);
+                        Assert.GreaterOrEqual(map.Props.Count(p => p.Kind == ForestPropKind.Woodpile), minWoodcutterWoodpiles, ctx);
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.FelledTrunk), ctx);
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.TreeStump), ctx);
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.ChoppingBlock), ctx);
+                    }
+                    else if (kind == ClearingSiteKind.CharcoalBurner)
+                    {
+                        int mounds = map.Props.Count(p => p.Kind == ForestPropKind.CharcoalMound);
+                        Assert.That(mounds, Is.InRange(SiteTuning.CharcoalMinMounds, SiteTuning.CharcoalMaxMounds), ctx);
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.LeanTo), ctx);
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.CharcoalSacks), ctx);
+                    }
+                    else if (kind == ClearingSiteKind.WaysideShrine)
+                    {
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.WaysideShrine), ctx);
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.FlowerBed), ctx);
+                    }
+                    else if (kind == ClearingSiteKind.WreckedWagon)
+                    {
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.WreckedWagon), ctx);
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.BrokenWheel), ctx);
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.CargoCrate), ctx);
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.CargoBarrel), ctx);
+                    }
+                    else if (kind == ClearingSiteKind.Watchtower)
+                    {
+                        Assert.IsTrue(map.Props.Any(p => p.Kind == ForestPropKind.Watchtower), ctx);
+                    }
+                }
+            }
+        }
+
         [Test]
         public void DeterminismMatchesEqualSeedsAndDiffersAcrossSeeds()
         {
@@ -413,6 +770,9 @@ namespace AdventurersGuild.Core.Tests
             var b = ForestGenerator.Generate(tags, 42);
             var c = ForestGenerator.Generate(tags, 43);
 
+            Assert.AreEqual(a.FarmSite, b.FarmSite);
+            Assert.AreEqual(a.LairSite, b.LairSite);
+            Assert.AreEqual(a.ClearingSite, b.ClearingSite);
             Assert.AreEqual(a.Ground, b.Ground);
             Assert.AreEqual(a.Props.Count, b.Props.Count);
             for (int i = 0; i < a.Props.Count; i++)
@@ -420,6 +780,9 @@ namespace AdventurersGuild.Core.Tests
                 Assert.AreEqual(a.Props[i].Kind, b.Props[i].Kind);
                 Assert.AreEqual(a.Props[i].X, b.Props[i].X);
                 Assert.AreEqual(a.Props[i].Z, b.Props[i].Z);
+                Assert.AreEqual(a.Props[i].Width, b.Props[i].Width);
+                Assert.AreEqual(a.Props[i].Depth, b.Props[i].Depth);
+                Assert.AreEqual(a.Props[i].Charred, b.Props[i].Charred);
                 Assert.AreEqual(a.Props[i].Scale, b.Props[i].Scale, 1e-6f);
                 Assert.AreEqual(a.Props[i].Turn, b.Props[i].Turn, 1e-6f);
             }

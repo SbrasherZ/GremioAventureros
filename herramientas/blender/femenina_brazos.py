@@ -72,6 +72,10 @@ CODERA = dict(
     dome=0.009,
     lames_up=1, lames_down=1,
     lame_h=0.018, tuck=0.014, overlap=0.009, flare=0.009,
+    # bent elbow (author 2026-11-25, taiiku-zuwari: "super separadas"): the first lames reach under the cop what it
+    # turns against them (half the flexion: 55 at the 110 deg Elbow key + margin) so no gap opens at the elbow point;
+    # thinner lames stacked 1.5 mm apart (the rodillera's numbers) keep the cop 2.5 mm nearer the arm than before
+    turn=60, axis_min=0.012, lame_thick=0.0035, seam=0.0015,
 )
 # Vambrace: slim (ease 0.005 against the male 0.007, plate 4 mm), no keel or flutes, small point toward
 # the elbow, no cuff, one strap. Span scaled to the measured forearm in build().
@@ -129,6 +133,7 @@ def build(body, peto, rig, mats, keys=True):
     if keys:
         for o in out.values():
             fp.copy_keys(o, body, rig)
+    fl.knee_keys(out["coderas"], rig, prefix="Elbow_")    # after the body keys (copy_keys adds its own Basis)
     for o in out.values():
         lone = sum(1 for v in o.data.vertices if sum(g.weight for g in v.groups) < 1e-4)
         assert lone == 0, "%s: %d unweighted verts" % (o.name, lone)

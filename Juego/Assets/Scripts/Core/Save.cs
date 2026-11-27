@@ -85,6 +85,7 @@ namespace AdventurersGuild.Core
         public AdventurerClass BossClass; // version 50: the class the Boss verified (Warrior when missing)
         public KingdomId Kingdom;         // version 51: chosen kingdom (KingdomId.None when missing)
         public string GuildName;          // version 51: guild name (Guild.DefaultGuildName when missing)
+        public bool Hardcore;             // version 55: chosen at the founding (false when missing)
         public TutorialStep TutorialStep; // version 52: Boss tutorial step (Done for saves < 52)
         public bool TutorialGoldGranted;  // version 52: whether StartingCopper was already granted (true for saves < 52)
         public bool TutorialBuildOpened;  // version 52: whether build mode was opened during TutorialStep.BuildMode
@@ -248,6 +249,7 @@ namespace AdventurersGuild.Core
         public int BossRelation;          // missing before version 42: 0
         public int GatheringExperience;   // missing before version 49: 0
         public bool ClassPending;         // missing before version 50: false
+        public int InjuredUntilDay;       // missing before version 55: 0 (healthy)
     }
 
     public class MemoryData
@@ -430,7 +432,9 @@ namespace AdventurersGuild.Core
         // 52: Boss tutorial progress (SaveData.TutorialStep, TutorialGoldGranted, TutorialBuildOpened); older saves load as Done with gold granted.
         // 53: the Boss's work clothes are garments; an older save gets them in its empty chest, legs and feet civil slots.
         // 54: board errands (MissionData.Errand) and reusable errand zones (SaveData.ErrandZones); older saves load none.
-        public const int Version = 54;
+        // 55: hardcore guilds (SaveData.Hardcore) and badly hurt adventurers (AdventurerData.InjuredUntilDay); older saves load
+        //     a normal guild with everyone healthy.
+        public const int Version = 55;
         static readonly CellRect OldReception = new CellRect(-6, -4, 6, 4);
         static readonly CellRect OldClassRoom = new CellRect(-14, -4, -6, 4);
         static readonly CellRect OldBossOffice = new CellRect(6, -4, 13, 2);
@@ -641,6 +645,12 @@ namespace AdventurersGuild.Core
                 foreach (var aw in data.Away ?? new List<AwayData>())
                     if (aw?.Mission != null) aw.Mission.Errand = null;
             }
+            if (data.Version < 55)
+            {
+                data.Hardcore = false;
+                foreach (var a in data.Adventurers ?? new List<AdventurerData>())
+                    if (a != null) a.InjuredUntilDay = 0;
+            }
             data.Version = Version;
             return data;
         }
@@ -705,7 +715,7 @@ namespace AdventurersGuild.Core
                 Adventurers = g.Adventurers.ConvertAll(a => new AdventurerData
                 {
                     Name = a.Name, Gender = a.Gender, Class = a.Class, Rank = a.Rank, Level = a.Level, Experience = a.Experience,
-                    GatheringExperience = a.GatheringExperience, ClassPending = a.ClassPending,
+                    GatheringExperience = a.GatheringExperience, ClassPending = a.ClassPending, InjuredUntilDay = a.InjuredUntilDay,
                     AscensionCooldown = a.AscensionCooldown, Grudges = a.Grudges, BossRelation = a.BossRelation, Copper = a.Copper, Gear = a.Gear,
                     Weapon = Of(a.MainHand), OffHand = Of(a.OffHand), ViewerId = a.ViewerId,
                     Traits = a.Traits == null ? null : new List<string>(a.Traits), Tent = a.Tent, Pack = Of(a.Pack),
@@ -751,7 +761,7 @@ namespace AdventurersGuild.Core
                 PlayerExperience = g.PlayerExperience,
                 PlayerGatheringExperience = g.PlayerGatheringExperience,
                 ClassPending = g.ClassPending, BossClass = g.BossClass,
-                Kingdom = g.Kingdom, GuildName = g.Name,
+                Kingdom = g.Kingdom, GuildName = g.Name, Hardcore = g.Hardcore,
                 TutorialStep = g.Tutorial.Step,
                 TutorialGoldGranted = g.Tutorial.GoldGranted,
                 TutorialBuildOpened = g.Tutorial.BuildModeOpened,
@@ -870,6 +880,7 @@ namespace AdventurersGuild.Core
                     Potions = Math.Max(0, a.Potions),
                     Antidotes = Math.Max(0, a.Antidotes),
                     BigPack = a.BigPack,
+                    InjuredUntilDay = Math.Max(0, a.InjuredUntilDay),
                 };
                 Units(a.Pack, adventurer.Pack);
                 foreach (var md in a.Memories ?? new List<MemoryData>())
@@ -1101,6 +1112,7 @@ namespace AdventurersGuild.Core
             g.BossClass = Enum.IsDefined(typeof(AdventurerClass), d.BossClass) ? d.BossClass : AdventurerClass.Warrior;
             g.Kingdom = Enum.IsDefined(typeof(KingdomId), d.Kingdom) ? d.Kingdom : KingdomId.None;
             g.Name = Guild.NormalizeName(d.GuildName);
+            g.Hardcore = d.Hardcore;
             g.Tutorial.Restore(d.TutorialStep, d.TutorialGoldGranted, d.TutorialBuildOpened);
             if (d.BusinessPlots != null)
                 foreach (int id in d.BusinessPlots)

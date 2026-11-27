@@ -332,6 +332,22 @@ public partial class AdventurerFigure
         float rise = Vector3.Dot(anchor - fist, up);
         var back = fist + up * rise + n * (a + b * rise); // on the board's back line, level with the board's middle
         t.SetPositionAndRotation(back + nl * (ShieldBackFace + ShieldGap) - rot * shieldGrip[i], rot);
+        if (clips != null && clips.Falling) LayShield(t, box, along, fist);
+    }
+
+    // Falling, the board ends flat on the floor by the fist, face up: upright beside the forearm it stood half buried.
+    const float ShieldDropAside = 0.15f; // m further from the hips than the fist
+    void LayShield(Transform t, Bounds box, Vector3 along, Vector3 fist)
+    {
+        float k = LyingShare(0.25f, 0.6f) * (1f - Risen(0f, 0.35f)); // back on the arm as it gets up
+        if (k <= 0f) return;
+        var head = Vector3.ProjectOnPlane(along, Vector3.up);
+        var flat = Quaternion.LookRotation(Vector3.down, head.sqrMagnitude > 1e-4f ? head.normalized : body.forward);
+        var from = t.TransformPoint(box.center);
+        var aside = Vector3.ProjectOnPlane(fist - hipsBone.position, Vector3.up).normalized * ShieldDropAside;
+        var to = new Vector3(fist.x + aside.x, FloorY + box.extents.z * t.lossyScale.z, fist.z + aside.z);
+        t.rotation = Quaternion.Slerp(t.rotation, flat, k);
+        t.position += Vector3.Lerp(from, to, k) - t.TransformPoint(box.center);
     }
 
     // Feet from the gait phase in the body's own frame; returns how far forward each thigh points (degrees), and sets the body's

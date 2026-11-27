@@ -58,13 +58,15 @@ for _s in ("Left", "Right"):
     CHILD.update({_s + "Shoulder": _s + "UpperArm", _s + "UpperArm": _s + "LowerArm", _s + "LowerArm": _s + "Hand",
                   _s + "UpperLeg": _s + "LowerLeg", _s + "LowerLeg": _s + "Foot"})
 
+HIP_RAMP = (0.02, -0.06)   # m from the hip joint: above the first the skirt keeps the skin's weights, under the second the legs'
 ST = dict(
     ease=0.003,         # least distance over the skin
     cenido=0.0,         # m/m the cut may take in under the bust (0 = shift dress, straight from the bust)
     folds=0.0008,       # small fold noise on the fitted part
     loose=0.012,        # room of the cut over the body hull (radial; ~7.5 cm of circumference)
-    follow=0.6,         # share of the leg the skirt's side columns follow at the hem
-    centre=0.35,        # rad: around the front and back centre the skirt hangs from Hips
+    follow=(0.9, 0.8),  # own thigh share of the skirt, front / back (femenina_faldas: Unity Cloth clears the legs)
+    centre=0.35,        # rad: around the front and back centre the skirt fades to Hips
+    ramp=0.12,          # m under the skirt top over which the waist weights go to Hips and the legs
     subdiv=2,           # subdivision levels of the fitted part (the bust chain needs density)
     skirt_subdiv=1,     # of the skirt (Cloth simulates every vertex)
     colour=(0.86, 0.84, 0.80),
@@ -102,6 +104,7 @@ SEAM_MAX_M = 1.32       # humano_m: the aligned hem rises to 1.25 at the back ce
 SEAM_MAX = 1.16         # the bodice hem loop is the bodice boundary under this height (sleeves and neck are higher)
 SEAM_PIN = (0.01, 0.04)  # m from a sleeve: the bodice pinned fully / not at all in the drape (armhole seam)
 MAX_BONES = 4
+SLEEVELESS_X = 0.20      # m: past this |x| (T pose) everything is sleeve
 ARMHOLE = 0.03          # m from the bodice over which a sleeve's weights come from it
 NECK_F, NECK_M = 1.399, 1.495   # Neck head heights of humano_f and humano_m (book §3)
 ARM_X_M = 0.18          # humano_m: wider torso
@@ -218,7 +221,7 @@ def import_source(rig, back_weld=None):
 
     me = src.data
     tops = {i for i, m in enumerate(me.materials) if m and SRC_MAT in m.name}
-    skin_i = {i for i, m in enumerate(me.materials) if m and m.name.endswith("SKIN")}
+    skin_i = {i for i, m in enumerate(me.materials) if m and m.name.split(".")[0].endswith("SKIN")}   # ".001" when the scene has it
     used = np.zeros(len(me.vertices), bool)
     for p in me.polygons:
         if p.material_index in tops | skin_i:
@@ -274,12 +277,13 @@ def split_skirt(g, st):
     bm.faces.ensure_lookup_table()
     zmin = [min(v.co.z for i in c for v in bm.faces[i].verts) for c in isl]
     bm.free()
-    skirt = isl[min((i for i in range(len(isl)) if len(isl[i]) > 100), key=lambda i: zmin[i])]
+    # st["skirt"] False: a top alone (school vest), every island is the fitted part
+    skirt = isl[min((i for i in range(len(isl)) if len(isl[i]) > 100), key=lambda i: zmin[i])] if st.get("skirt", True) else []
     parts = []
     # the waist tie and its bow stay out of the base: they cinch the cloth (a variant detail)
-    fit_faces = set().union(*[set(c) for c in isl if c is not skirt and len(c) >= TIE_FACES])
-    for name, faces, lv in (("fit", fit_faces, st["subdiv"]),
-                            ("skirt", set(skirt), st["skirt_subdiv"])):
+    fit_faces = set().union(*[set(c) for c in isl if c is not skirt and len(c) >= st.get("tie_faces", TIE_FACES)])
+    todo = [("fit", fit_faces, st["subdiv"])] + ([("skirt", set(skirt), st["skirt_subdiv"])] if skirt else [])
+    for name, faces, lv in todo:
         o = g.copy()
         o.data = g.data.copy()
         bpy.context.scene.collection.objects.link(o)
@@ -323,7 +327,7 @@ def split_skirt(g, st):
             o.data = me
         parts.append(o)
     bpy.data.objects.remove(g)
-    return parts
+    return parts if skirt else parts + [None]
 
 
 def bodice_hem(fit):
@@ -401,19 +405,32 @@ def long_skirt(skirt, st):
     seam = []
     # panels between the cuts: the sides (open under slit_z) and, with front_open, the front centre (a robe open
     # from the waist down); each panel's edge columns meet the next panel's and are welded above the opening
-    cuts = [(-math.pi / 2, st["slit_z"]), (math.pi / 2, st["slit_z"])]
+    st_ = st.get("slit_t", math.pi / 2)       # slits' angle off the front (Rare dress: forward, the legs show)
+    cuts = [(-st_, st["slit_z"]), (st_, st["slit_z"])]
     if st.get("front_open"):
         cuts.insert(1, (0.0, st["front_open"]))
     cuts.append((cuts[0][0] + 2 * math.pi, cuts[0][1]))
     for (t0, z_a), (t1, z_b) in zip(cuts, cuts[1:]):
         n = max(2, round(st["skirt_cols"] * (t1 - t0) / (2 * math.pi)))
-        ts = np.linspace(t0, t1, n + 1)
+        ts = ts0 = np.linspace(t0, t1, n + 1)
         r0 = np.interp(ts, ta, tr, period=2 * math.pi)
         # hem per column: hem_front (a shorter front, the back to the ankle) fades out toward the sides
         hem = st["hem_z"] + (st.get("hem_front", st["hem_z"]) - st["hem_z"]) * np.maximum(0.0, np.cos(ts)) ** 1.5
+        if st.get("hem_points"):        # a hem cut in points (Rare dress): (points round, m deep)
+            k, dp = st["hem_points"]
+            hem = hem - dp * np.abs((ts * k / (2 * math.pi)) % 1.0 * 2 - 1)
         rows = []
         for f in np.linspace(0.0, 1.0, nr + 1):
             z = z0 - f * (z0 - hem)
+            if st.get("front_gap") and 0.0 in (t0, t1):
+                # an opening that widens down the front (Rare dress, vestido_maga.py): the panel's columns squeeze
+                # back from the front edge, so the edge is a clean column (cutting faces left steps along it)
+                w0, sp = st["front_gap"]
+                a = (z < st["front_open"]) * np.maximum(0.0, w0 + sp * (st["front_open"] - z)) \
+                    / (np.interp(0.0, ta, tr) + st["flare"] * (z0 - z))
+                a = np.minimum(a, 0.85 * math.pi / 2)     # half width (m) over the front radius, short of the side cut
+                ts = t0 + (ts0 - t0) * (a + t0) / t0 if t1 == 0.0 else t1 - (t1 - ts0) * (t1 - a) / t1
+                r0 = np.interp(ts, ta, tr, period=2 * math.pi)
             # gored skirt: n panels sewn wider at the hem than at the top give the sim its folds (a smooth cone is
             # already at rest and stays a smooth tube)
             g = st["gore_amp"] * f ** 1.5 * np.cos(st["gores"] * ts)
@@ -432,6 +449,22 @@ def long_skirt(skirt, st):
     bm.free()
     print("falda larga: %d filas, %d paneles, ruedo %.2f (frente %.2f), tajos desde %.2f, abierta al frente desde %s"
           % (nr, len(cuts) - 1, st["hem_z"], st.get("hem_front", st["hem_z"]), st["slit_z"], st.get("front_open")))
+
+
+def sleeveless(fit, share):
+    """No sleeves (a tank top): faces whose vertices all weigh more than `share` on the source arm bones go. A plane
+    cut would not do: at the shoulder joint's x the bust and the ribs are still there."""
+    arm = {g.index for g in fit.vertex_groups if any(k in g.name for k in ("UpperArm", "LowerArm", "Hand"))}
+    w = np.array([sum(x.weight for x in v.groups if x.group in arm) for v in fit.data.vertices])
+    bm = bmesh.new()
+    bm.from_mesh(fit.data)
+    # and anything past the shoulder in the T pose: the cuff ruffles weigh on secondary bones and were left floating
+    drop = [f for f in bm.faces if all(w[v.index] > share or abs(v.co.x) > SLEEVELESS_X for v in f.verts)]
+    bmesh.ops.delete(bm, geom=drop, context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bm.to_mesh(fit.data)
+    bm.free()
+    print("sin mangas: %d caras fuera" % len(drop))
 
 
 def keyhole(fit, kh):
@@ -455,14 +488,16 @@ def keyhole(fit, kh):
 
 
 def cut_sleeves(fit, rig, sl):
-    """Cuts the fitted sleeves straight across sl['cut'] m past the elbow (bisect_plane). Returns per side (cut loop
-    vertex indices of fit, plane point, forearm axis, side)."""
+    """Cuts the fitted sleeves straight across sl['cut'] m past the head of sl['bone'] (LowerArm: the elbow, for bell
+    sleeves; UpperArm: a short sleeve) with bisect_plane. Returns per side (cut loop vertex indices of fit, plane point,
+    arm axis, side)."""
     bm = bmesh.new()
     bm.from_mesh(fit.data)
     planes = []
     for side in ("Left", "Right"):
-        a = np.array(rig.matrix_world @ rig.data.bones[side + "LowerArm"].head_local)
-        b = np.array(rig.matrix_world @ rig.data.bones[side + "Hand"].head_local)
+        bone = sl.get("bone", "LowerArm")
+        a = np.array(rig.matrix_world @ rig.data.bones[side + bone].head_local)
+        b = np.array(rig.matrix_world @ rig.data.bones[side + {"LowerArm": "Hand", "UpperArm": "LowerArm"}[bone]].head_local)
         u = (b - a) / np.linalg.norm(b - a)
         E = a + u * sl["cut"]
         bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=E, plane_no=u,
@@ -554,6 +589,28 @@ def bary_bind(Q, P, T):
     return tri, bary, d
 
 
+def bary_keys(ob, body, names, reach=None):
+    """Creator keys by the skin under each garment vertex (its bound triangle's displacement), in place of Surface
+    Deform: on VRoid bodies its bind warns "concave polygons" and leaves part of the garment unbound, so the key does
+    not move it (school vest, 2026-11-25: Weight_Heavy pushed the skin 35 mm through 7.500 vertices). Adds or
+    overwrites `names` on ob; ob's basis is the rest shape."""
+    kb = body.data.shape_keys.key_blocks
+    P0 = np.array([v.co for v in kb[0].data])
+    body.data.calc_loop_triangles()
+    T = np.array([t.vertices[:] for t in body.data.loop_triangles])
+    if not ob.data.shape_keys:
+        ob.shape_key_add(name="Basis", from_mix=False)
+    okb = ob.data.shape_keys.key_blocks
+    G = np.array([v.co for v in okb[0].data])
+    tri, bary, _ = bary_bind(G, P0, T)
+    for n in names:
+        D = np.array([v.co for v in kb[n].data]) - P0
+        k = okb.get(n) or ob.shape_key_add(name=n, from_mix=False)
+        k.data.foreach_set("co", (G + (D[tri] * bary[:, :, None]).sum(1)).ravel())
+        k.value = 0.0
+    print("claves por la piel de abajo: %d" % len(names))
+
+
 class Dress:
     """Garment positions for any body shape PB: fitted part on the skin (offset over the interpolated normal) plus the
     bust bridge; the skirt stays where the basis put it."""
@@ -574,6 +631,8 @@ class Dress:
         self.fold = np.array([noise.noise(Vector((x * 30, y * 30, z * 30))) for x, y, z in S0])
         barm = {g.index for g in body.vertex_groups if any(k in g.name for k in fvd.LIMB)}
         armw = self.weight_of(body, barm)
+        if st.get("fit_sleeves"):        # long sleeves close to the arm (the blouse's are puffed)
+            self.off = np.where(armw > 0.5, np.minimum(self.off, st["fit_sleeves"]), self.off)
         self.push = (np.abs(S0[:, 0]) < ARM_X) & (armw < 0.5)
         z = S0[:, 2]
         self.fade = smoothstep(PUSH_Z[0], PUSH_Z[1], z) * (1 - smoothstep(PUSH_Z[2], PUSH_Z[3], z))
@@ -727,6 +786,8 @@ SEAM = []      # [bodice hem loop, skirt top loop] vertex indices of the last bu
 def seam_step(Q):
     """Across the bodice-skirt seam of points Q, each hem vertex against the skirt top ring interpolated at its angle:
     (max |radial step|, p90, least height of the hem over the top: < 0 = the seam folds over, angle of the max)."""
+    if not SEAM:        # a top without skirt
+        return 0.0, 0.0, 0.0, 0.0
     ax = np.array(pp.AXIS)
     hem, top = (np.array(x) for x in SEAM)
     ang = lambda P: np.arctan2(P[:, 0] - ax[0], -(P[:, 1] - ax[1]))  # noqa: E731
@@ -795,35 +856,11 @@ def drape(ob, body, X0, pin, keys, sk=SIM):
 
 # ------------------------------------------------------------------ build
 
-def build(body, rig, st=ST, keys=True):
-    """keys=False: only the basis drape (quick looks)."""
-    g, srcP, srcT = import_source(rig, st.get("back_weld"))
-    fit, skirt = split_skirt(g, st)
-    if st.get("keyhole"):           # before the sleeve cut: deleting faces renumbers the cut loops
-        keyhole(fit, st["keyhole"])
-    cuts = cut_sleeves(fit, rig, st["sleeve"]) if "sleeve" in st else []
-    hem = bodice_hem(fit)
-    zb = min(fit.data.vertices[i].co.z for i in hem)
-    bms = bmesh.new()
-    bms.from_mesh(skirt.data)
-    bmesh.ops.delete(bms, geom=[f for f in bms.faces if max(v.co.z for v in f.verts) > zb - 0.002], context="FACES")
-    bmesh.ops.delete(bms, geom=[v for v in bms.verts if not v.link_faces], context="VERTS")
-    bms.to_mesh(skirt.data)
-    bms.free()
-    if "hem_z" in st:
-        long_skirt(skirt, st)
-    kb = body.data.shape_keys.key_blocks
-    P0 = np.array([v.co for v in kb[0].data])
-    fitP = np.array([v.co for v in fit.data.vertices])
-    _, _, srcd = bary_bind(fitP, srcP, srcT)       # height over the source skin
-    print("distancia sobre la piel de origen (mm): p10 %.1f p50 %.1f p90 %.1f" % tuple(np.percentile(srcd, [10, 50, 90]) * 1000))
-    dress = Dress(body, st, fitP, srcd, np.array([e.vertices[:] for e in fit.data.edges]), hem)
-    K = np.array([v.co for v in skirt.data.vertices])
-    dress.set_hem(K)
-    G0 = dress(P0)
-    # skirt: aligned shape, pushed out of the body (ease) where it sinks in
-    bme = body.data
+def fit_skirt(dress, skirt, K, G0, P0, st):
+    """The skirt: aligned shape pushed out of the body (ease) where it sinks in, on the straight fall, its top under
+    the bodice hem."""
     T = dress.T
+    hem = dress.hem
     ktri, kbary, sd = bary_bind(K, P0, T)
     NB = vnormals(P0, T)
     n = (NB[ktri] * kbary[:, :, None]).sum(1)
@@ -834,33 +871,102 @@ def build(body, rig, st=ST, keys=True):
     # back and the seam folded into a light lip); the drop fades out down the skirt
     ax = np.array(pp.AXIS)
     ang = lambda P: np.arctan2(P[:, 0] - ax[0], -(P[:, 1] - ax[1]))  # noqa: E731
-    H, Tp = G0[hem], K[dress.top]
+    H, Tp = G0[np.where(hem)[0]], K[dress.top]
     o = np.argsort(ang(Tp))
     dz = H[:, 2] - np.interp(ang(H), ang(Tp)[o], Tp[o, 2], period=2 * math.pi)
     drop = max(0.0, SEAM_GAP - dz.min())
     if drop:
         K[:, 2] -= drop * (1 - smoothstep(0.0, SEAM_DROP_FADE, K[:, 2].max() - K[:, 2]))
         print("falda bajada %.1f mm bajo el ruedo del cuerpo" % (drop * 1000))
+    return K
+
+
+def skirt_weights(K, BW, P0, T, gi, st, zhip=None):
+    """Skirt weights from the waist above it, the side columns going to the legs down; and the share down (s)."""
+    ztop, zhem = K[:, 2].max(), K[:, 2].min()
+    # near the top, the weights of the skin under each vertex (as the fitted part): with the waist ring's weights all the
+    # way down the ramp, the hips and lower belly went through the robe's barely free top rows at a run in Unity
+    ttri, tbary, _ = bary_bind(K, P0, T)
+    Wt = (BW[ttri] * tbary[:, :, None]).sum(1)
+    ax = np.array(pp.AXIS)
+    t = np.arctan2(K[:, 0] - ax[0], -(K[:, 1] - ax[1]))
+    if "hem_front" in st:     # a shorter front: the share down its own column
+        zhem = st["hem_z"] + (st["hem_front"] - st["hem_z"]) * np.maximum(0.0, np.cos(t)) ** 1.5
+    s = np.clip((ztop - K[:, 2]) / (ztop - zhem), 0.0, 1.0)
+    # the kit skirts' recipe (femenina_faldas.skirt_ring): under the top ramp the skirt hangs from Hips and its own
+    # thigh, fading to Hips only at the front and back centre. With the waist weights (Spine and Chest 0.4-0.6) all
+    # the way down and the legs only at the sides, the skinned place of the front stayed behind a stepping knee and
+    # the Unity Cloth (maxDistance = libre x 0.15) could not follow: the leg went through the skirt.
+    r = smoothstep(0.0, st["ramp"], ztop - K[:, 2])
+    if zhip is not None:
+        # above the hip joint the skin is Hips and Spine: cloth there following a thigh turned back into the belly as the
+        # knee rose (and the buttock as the leg went back) and the skin showed through the robe in Unity
+        r = np.minimum(r, smoothstep(zhip + HIP_RAMP[0], zhip + HIP_RAMP[1], K[:, 2]))
+    side = np.minimum(np.abs(t), math.pi - np.abs(t))
+    ff, fb = st["follow"]
+    fw = (1 + np.cos(t)) / 2
+    f = (ff * fw + fb * (1 - fw)) * smoothstep(0.0, st["centre"], side)
+    Ws = Wt * (1 - r)[:, None]
+    Ws[:, gi["Hips"]] += r * (1 - f)
+    Ws[t > 0, gi["LeftUpperLeg"]] += (r * f)[t > 0]
+    Ws[t <= 0, gi["RightUpperLeg"]] += (r * f)[t <= 0]
+    return Ws, s
+
+
+def build(body, rig, st=ST, keys=True):
+    """keys=False: only the basis drape (quick looks)."""
+    g, srcP, srcT = import_source(rig, st.get("back_weld"))
+    fit, skirt = split_skirt(g, st)
+    if st.get("keyhole"):           # before the sleeve cut: deleting faces renumbers the cut loops
+        keyhole(fit, st["keyhole"])
+    if st.get("sleeveless"):
+        sleeveless(fit, st["sleeveless"])
+    cuts = cut_sleeves(fit, rig, st["sleeve"]) if "sleeve" in st else []
+    hem = bodice_hem(fit) if skirt else []
+    if skirt:
+        zb = min(fit.data.vertices[i].co.z for i in hem)
+        bms = bmesh.new()
+        bms.from_mesh(skirt.data)
+        bmesh.ops.delete(bms, geom=[f for f in bms.faces if max(v.co.z for v in f.verts) > zb - 0.002], context="FACES")
+        bmesh.ops.delete(bms, geom=[v for v in bms.verts if not v.link_faces], context="VERTS")
+        bms.to_mesh(skirt.data)
+        bms.free()
+    if skirt and "hem_z" in st:
+        long_skirt(skirt, st)
+    kb = body.data.shape_keys.key_blocks
+    P0 = np.array([v.co for v in kb[0].data])
+    fitP = np.array([v.co for v in fit.data.vertices])
+    _, _, srcd = bary_bind(fitP, srcP, srcT)       # height over the source skin
+    print("distancia sobre la piel de origen (mm): p10 %.1f p50 %.1f p90 %.1f" % tuple(np.percentile(srcd, [10, 50, 90]) * 1000))
+    dress = Dress(body, st, fitP, srcd, np.array([e.vertices[:] for e in fit.data.edges]), hem)
+    K = np.array([v.co for v in skirt.data.vertices]) if skirt else np.zeros((0, 3))
+    dress.set_hem(K if skirt else fitP)     # no skirt: the hull rows reach the top's own hem
+    G0 = dress(P0)
+    bme = body.data
+    T = dress.T
+    if skirt:
+        K = fit_skirt(dress, skirt, K, G0, P0, st)
     # one mesh: fitted part then skirt
     nf = len(fit.data.vertices)
     lab = islands(nf, np.array([e.vertices[:] for e in fit.data.edges]))
     bm = bmesh.new()
     bm.from_mesh(fit.data)
-    off = len(bm.verts)
-    bm.verts.ensure_lookup_table()
-    for v in skirt.data.vertices:
-        bm.verts.new(v.co)
-    bm.verts.ensure_lookup_table()
-    for p in skirt.data.polygons:
-        bm.faces.new([bm.verts[off + i] for i in p.vertices])
-    ktop = max(K[:, 2])
-    top = [off + i for i in skirt_top(skirt, ktop)]
-    zip_loops(bm, hem, top, np.vstack([G0, K]))
-    SEAM[:] = [hem, top]
+    SEAM[:] = []
+    if skirt:
+        off = len(bm.verts)
+        bm.verts.ensure_lookup_table()
+        for v in skirt.data.vertices:
+            bm.verts.new(v.co)
+        bm.verts.ensure_lookup_table()
+        for p in skirt.data.polygons:
+            bm.faces.new([bm.verts[off + i] for i in p.vertices])
+        top = [off + i for i in skirt_top(skirt, max(K[:, 2]))]
+        zip_loops(bm, hem, top, np.vstack([G0, K]))
+        SEAM[:] = [hem, top]
     # bell sleeves after the skirt: constant on every key (the bust moves nothing that far out)
     nc0 = len(bm.verts)
     C, cpar, cfr, cside = np.zeros((0, 3)), np.zeros(0, int), np.zeros(0), []
-    for loop, E, u, side in cuts:
+    for loop, E, u, side in cuts if st.get("sleeve", {}).get("rows") else ():     # rows 0: a short sleeve, no bell
         Q, par, fr = bell(bm, loop, G0, E, u, st["sleeve"])
         C, cpar, cfr = np.vstack([C, Q]), np.concatenate([cpar, par]), np.concatenate([cfr, fr])
         cside += [side] * len(Q)
@@ -872,7 +978,7 @@ def build(body, rig, st=ST, keys=True):
     bm.free()
     G = np.vstack([G0, K, C])      # the cut on the basis body (drape() below makes the shape)
     me.vertices.foreach_set("co", G.ravel())
-    for o in (fit, skirt):
+    for o in (fit, skirt) if skirt else (fit,):
         bpy.data.objects.remove(o)
     ob = bpy.data.objects.new(NAME, me)
     bpy.context.scene.collection.objects.link(ob)
@@ -886,22 +992,10 @@ def build(body, rig, st=ST, keys=True):
             BW[v.index, x.group] = x.weight
     W = np.zeros((len(G), BW.shape[1]))
     W[:nf] = (BW[dress.tri] * dress.bary[:, :, None]).sum(1)
-    ztop, zhem = K[:, 2].max(), K[:, 2].min()
-    top = K.copy()
-    top[:, 2] = ztop
-    ttri, tbary, _ = bary_bind(top, P0, T)
-    Wt = (BW[ttri] * tbary[:, :, None]).sum(1)
-    ax = np.array(pp.AXIS)
-    t = np.arctan2(K[:, 0] - ax[0], -(K[:, 1] - ax[1]))
-    if "hem_front" in st:     # a shorter front: the share down its own column
-        zhem = st["hem_z"] + (st["hem_front"] - st["hem_z"]) * np.maximum(0.0, np.cos(t)) ** 1.5
-    s = np.clip((ztop - K[:, 2]) / (ztop - zhem), 0.0, 1.0)
-    f = st["follow"] * s * smoothstep(math.sin(st["centre"]), 1.0, np.abs(np.sin(t)))
     gi = {vg.name: vg.index for vg in body.vertex_groups}
-    Ws = Wt * (1 - f)[:, None]
-    Ws[t > 0, gi["LeftUpperLeg"]] += f[t > 0]
-    Ws[t <= 0, gi["RightUpperLeg"]] += f[t <= 0]
-    W[nf:nc0] = Ws
+    if len(K):
+        zhip = np.array(rig.matrix_world @ rig.data.bones["LeftUpperLeg"].head_local)[2]
+        W[nf:nc0], s = skirt_weights(K, BW, P0, T, gi, st, zhip)
     W /= np.maximum(W.sum(1), 1e-9)[:, None]
     # the drape of the cut on the basis body: pinned neck and shoulder yoke and sleeves, the rest hangs
     armc = [vg.index for vg in body.vertex_groups if any(k in vg.name for k in al.ARM_BONES)]
@@ -947,7 +1041,8 @@ def build(body, rig, st=ST, keys=True):
     W[:nf] = (BW[dtri] * dbary[:, :, None]).sum(1)
     # libre: 0 on the fitted part, 0 -> 1 down the skirt (top 8 % pinned)
     lib = np.zeros(len(G))
-    lib[nf:nc0] = smoothstep(0.08, 1.0, s)
+    if len(K):
+        lib[nf:nc0] = smoothstep(0.08, 1.0, s)
     if len(C):
         lib[nc0:] = smoothstep(st["sleeve"]["free"], 1.0, cfr)
     ca = me.color_attributes.new(at.FREE_ATTR, "FLOAT_COLOR", "POINT")
@@ -955,19 +1050,32 @@ def build(body, rig, st=ST, keys=True):
         dd.color = (x, x, x, 1.0)
     me.color_attributes.active_color = ca
     me.color_attributes.render_color_index = me.color_attributes.find(at.FREE_ATTR)
-    me.materials.append(pp.pbr_mat("decor_tela_base", dict(at.DECOR_BORDE, col=st["colour"], emit=0.0, **st["fabric"]), sheen=at.SHEEN))
+    me.materials.append(pp.pbr_mat(st.get("mat", "decor_tela_base"), dict(at.DECOR_BORDE, col=st["colour"], emit=0.0,
+                                                                          **st["fabric"]), sheen=at.SHEEN))
     for p in me.polygons:
         p.use_smooth = True
         p.material_index = 0      # the source's slot indices (a trim material appended later took a whole panel)
     pp.world_uv(ob)
     ob.parent = rig
     ob.modifiers.new("Armature", "ARMATURE").object = rig
-    # keys: creator keys by Surface Deform; the bust chain and the nipple rebuilt with the body on each key
+    # keys: each creator key is the cut on that key's body minus the cut on the basis body, added to the draped basis:
+    # the fitted part and the bust bridge follow the hull as the bust keys do (Surface Deform left the mage tunic
+    # unbound: 2,725 vertices 31 mm inside with Weight_Heavy at 1; bary_keys still left the bridge under the bust
+    # 35 mm inside). The bust chain and the nipple are rebuilt with the body on each key further down.
     rebuilt = set(CHAIN) | set(pv.NIPPLE_KEYS.values())
     names = [k.name for k in kb[1:] if k.name not in rebuilt and k.name not in ("Bust_Big", "Bust_Lift")]
-    rig.data.pose_position = "REST"
-    fp.bind_keys(ob, body, names)
-    rig.data.pose_position = "POSE"
+    if not ob.data.shape_keys:
+        ob.shape_key_add(name="Basis", from_mix=False)
+
+    def whole(PB):
+        Gb = dress(PB)
+        return np.vstack([Gb, dress.skirt(K, Gb) if len(K) else K, C])
+    cut0 = whole(P0)
+    for n in names:
+        k = ob.shape_key_add(name=n, from_mix=False)
+        k.data.foreach_set("co", (G + whole(np.array([v.co for v in kb[n].data])) - cut0).ravel())
+        k.value = 0.0
+    print("claves del creador por el corte: %d" % len(names))
     fp.smooth_keys(ob, names=names)
     if not ob.data.shape_keys:
         ob.shape_key_add(name="Basis", from_mix=False)
@@ -980,7 +1088,7 @@ def build(body, rig, st=ST, keys=True):
     full = {None: G}
     for nm in CHAIN if keys else ():
         Gk = dress(np.array([v.co for v in kb[nm].data]))
-        cut[nm] = np.vstack([Gk, dress.skirt(K, Gk), C])
+        cut[nm] = np.vstack([Gk, dress.skirt(K, Gk) if len(K) else K, C])
         full[nm] = out_of_skin(drape(ob, body, cut[nm], pin, {nm: 1.0}), np.array([v.co for v in kb[nm].data]))
         put(nm, full[nm])
     for src, nm in pv.NIPPLE_KEYS.items() if keys else ():
@@ -991,7 +1099,7 @@ def build(body, rig, st=ST, keys=True):
         PN = PB + dN
         on = {nm: 1.0} if src is None else {src: 1.0, nm: 1.0}
         Gk = dress(PN)
-        X = out_of_skin(drape(ob, body, np.vstack([Gk, dress.skirt(K, Gk), C]), pin, on), PN)
+        X = out_of_skin(drape(ob, body, np.vstack([Gk, dress.skirt(K, Gk) if len(K) else K, C]), pin, on), PN)
         # the nipple run's difference only around the nipple (elsewhere it is the run's own noise)
         moved = PN[np.linalg.norm(dN, axis=1) > 1e-4]
         near = KDTree(len(moved))
@@ -1176,7 +1284,7 @@ def main(args):
         bpy.ops.wm.open_mainfile(filepath=path)
         ob = bpy.data.objects[NAME]
         body = next(o for o in bpy.data.objects if o.type == "MESH" and o is not ob and o.data.shape_keys
-                    and "Bust_Max" in o.data.shape_keys.key_blocks)
+                    and "Weight_Heavy" in o.data.shape_keys.key_blocks)   # both bodies (humano_m has no Bust_Max)
         sheet(body, ob.parent, ob)
         return
     body, rig = pg.open_sex(SEX)

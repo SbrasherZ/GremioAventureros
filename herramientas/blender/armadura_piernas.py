@@ -237,7 +237,7 @@ def pants(body, rig, st, name, keys):
     ob.shape_key_clear()
     gi = {g.name: g.index for g in body.vertex_groups}
     want = {gi[n] for n in LEG_SKIN}
-    skin = next(i for i, m in enumerate(me.materials) if m and m.name.endswith(ab.BODY_SKIN_MAT))
+    skin = ab.skin_slot(me)
     ok = [sum(g.weight for g in v.groups if g.group in want) > 0.5 for v in me.vertices]
     bm = bmesh.new()
     bm.from_mesh(me)
@@ -290,7 +290,7 @@ def boot(body, st, mats):
     ob = bpy.data.objects.new("bota", me)
     bpy.context.scene.collection.objects.link(ob)
     ob.shape_key_clear()
-    skin = next(i for i, m in enumerate(me.materials) if m and m.name.endswith(ab.BODY_SKIN_MAT))
+    skin = ab.skin_slot(me)
     bm = bmesh.new()
     bm.from_mesh(me)
     bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index != skin

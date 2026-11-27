@@ -544,7 +544,7 @@ public partial class GuildBootstrap
             durationText = days == 1 ? "vuelven en 1 día" : $"vuelven en {days} días";
         }
         GUILayout.Label($"Tiempo: {durationText}", textStyle);
-        GUILayout.Label($"Riesgo (tasación {Mathf.RoundToInt((float)(guild.Precision * 100))} %): éxito ~{Mathf.RoundToInt((float)(req.Risk.success * 100))} % · caer ~{Mathf.RoundToInt((float)(req.Risk.fall * 100))} % · morir ~{Mathf.RoundToInt((float)(req.Risk.death * 100))} %", textStyle);
+        GUILayout.Label($"Riesgo (tasación {Mathf.RoundToInt((float)(guild.Precision * 100))} %): éxito ~{Mathf.RoundToInt((float)(req.Risk.success * 100))} % · caer ~{Mathf.RoundToInt((float)(req.Risk.fall * 100))} % · {(guild.Hardcore ? "morir" : "herida grave")} ~{Mathf.RoundToInt((float)(req.Risk.death * 100))} %", textStyle);
         int leaderRelation = req.Party[0].Data?.BossRelation ?? 0;
         if (leaderRelation != 0)
             GUILayout.Label($"Relación con el Jefe: {leaderRelation}", textStyle);

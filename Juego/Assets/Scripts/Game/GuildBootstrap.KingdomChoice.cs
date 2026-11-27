@@ -3,7 +3,8 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 // Boss new-game step between the character creator and reincarnation (author, 2026-11-25):
-// lets the Boss name their guild and choose one of the five kingdoms (capital, description, sale tax, pro and con)
+// lets the Boss name their guild, choose the mode (normal or hardcore, fixed for good) and one of the five kingdoms
+// (capital, description, sale tax, pro and con)
 // while the world stays hidden and paused. Adventurer mode skips this menu and joins the guild's kingdom directly.
 public partial class GuildBootstrap
 {
@@ -13,6 +14,7 @@ public partial class GuildBootstrap
     const float KingdomListButtonHeight = 46f;
     const float KingdomNameLabelWidth = 170f;
     const float KingdomNameFieldHeight = 34f;
+    const float KingdomModeButtonWidth = 200f;
     const float KingdomConfirmButtonWidth = 200f;
     const float KingdomBackButtonWidth = 130f;
     const float KingdomFooterButtonHeight = 44f;
@@ -21,6 +23,7 @@ public partial class GuildBootstrap
     CharacterLook pendingBossLook;
     KingdomId kingdomPick = KingdomId.Corvenna;
     string draftGuildName = Guild.DefaultGuildName;
+    bool draftHardcore;
 
     public bool KingdomMenuShown => showKingdomMenu;
 
@@ -32,6 +35,8 @@ public partial class GuildBootstrap
 
     public void SetGuildNameForTest(string name) =>
         draftGuildName = name ?? "";
+
+    public void SelectHardcoreForTest(bool hardcore) => draftHardcore = hardcore;
 
     public void ConfirmKingdomForTest() => ConfirmKingdomChoice();
 
@@ -70,13 +75,16 @@ public partial class GuildBootstrap
         string finalGuildName = Guild.NormalizeName(trimmed);
         showKingdomMenu = false;
         pendingBossLook = null;
-        StartNewWorld(look, adventurer: false, kingdom: chosenKingdom, guildName: finalGuildName);
+        bool hardcore = draftHardcore;
+        draftHardcore = false;
+        StartNewWorld(look, adventurer: false, kingdom: chosenKingdom, guildName: finalGuildName, hardcore: hardcore);
     }
 
-    void StartNewWorld(CharacterLook finalLook, bool adventurer, KingdomId kingdom, string guildName)
+    void StartNewWorld(CharacterLook finalLook, bool adventurer, KingdomId kingdom, string guildName, bool hardcore = false)
     {
         // Always start a fresh guild on day 1 morning when confirming a new character, never keeping the boot guild.
-        NewGame(holdArrivals: !adventurer, kingdom: kingdom, guildName: guildName, startBossTutorial: !adventurer && !SkipTutorialForTest); // an adventurer joins a guild that already has people
+        NewGame(holdArrivals: !adventurer, kingdom: kingdom, guildName: guildName, startBossTutorial: !adventurer && !SkipTutorialForTest, // an adventurer joins a guild that already has people
+            hardcore: hardcore);
         PlaceAtSummoningCircle(); // where the reincarnated arrive
         if (adventurer) BecomeAdventurer(finalLook); // before the body: the avatar stands where the player will
         guild.AwaitClassChoice(); // no class and empty hands until the vocation crystal
@@ -125,7 +133,10 @@ public partial class GuildBootstrap
         float nameLabelW = Mathf.Min(KingdomNameLabelWidth * s, r.width * 0.34f);
         UiTheme.FitLabel(new Rect(r.x, nameY, nameLabelW, nameH), "Nombre del gremio", classAccentStyle);
         float fieldX = r.x + nameLabelW + gap;
-        float fieldW = Mathf.Max(120f, r.xMax - fieldX);
+        float modeW = Mathf.Min(KingdomModeButtonWidth * s, r.width * 0.28f);
+        float fieldW = Mathf.Max(120f, r.xMax - fieldX - modeW - gap);
+        if (UiTheme.FitButton(new Rect(r.xMax - modeW, nameY, modeW, nameH), draftHardcore ? "Modo: Hardcore" : "Modo: Normal", UiTheme.Button))
+            draftHardcore = !draftHardcore;
         string editedName = GUI.TextField(new Rect(fieldX, nameY, fieldW, nameH), draftGuildName ?? "", Guild.MaxGuildNameLength, UiTheme.Window);
         if (editedName != draftGuildName)
             draftGuildName = editedName.Length > Guild.MaxGuildNameLength ? editedName.Substring(0, Guild.MaxGuildNameLength) : editedName;
@@ -196,7 +207,10 @@ public partial class GuildBootstrap
         float hintW = Mathf.Max(0f, r.xMax - confirmW - gap - hintX);
         if (hintW > 40f)
         {
-            string hintText = hasGuildName ? "Esc: volver al creador de personaje" : "Escribí un nombre para el gremio";
+            string modeText = draftHardcore
+                ? "Hardcore: quien caiga en combate puede morir para siempre."
+                : "Normal: nadie muere para siempre.";
+            string hintText = hasGuildName ? $"{modeText} El modo no se puede cambiar." : "Escribí un nombre para el gremio";
             UiTheme.FitLabel(new Rect(hintX, footerY, hintW, footerH), hintText, classSmallStyle);
         }
 

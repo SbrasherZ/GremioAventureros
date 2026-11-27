@@ -18,7 +18,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void DeathRateAmongDefeatedIsNearFifteenPercentAndRespectsGuards()
         {
-            var g = new Guild();
+            var g = new Guild { Hardcore = true };
             var rng = new Random(2026);
             int defeated = 0, dead = 0;
 
@@ -61,7 +61,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void DungeonDangerRisesPerDeathCapsAtMaxAndMultipliesLaterDungeonsOfThatTier()
         {
-            var g = new Guild { Rank = Rank.E };
+            var g = new Guild { Rank = Rank.E, Hardcore = true }; // only hardcore guilds lose people
             Assert.AreEqual(1.0, g.DangerOf(Rank.E), 1e-9);
             Assert.AreEqual(1.0, g.DangerOf(Rank.F), 1e-9);
 
@@ -237,7 +237,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(Guild.DeathChance * Guild.TempleBlessDeathFactor, Guild.DefeatDeathChance(false, true), 1e-12);
             Assert.AreEqual(Guild.DeathChance * Guild.AntidoteDeathFactor * Guild.TempleBlessDeathFactor, Guild.DefeatDeathChance(true, true), 1e-12);
 
-            var g = new Guild();
+            var g = new Guild { Hardcore = true };
             var rng = new Random(20261122);
             int defeated = 0, dead = 0;
             for (int i = 0; i < 20000 && defeated < 4000; i++)
@@ -297,6 +297,119 @@ namespace AdventurersGuild.Core.Tests
             var outing = new Outing(new Mission("Mazmorra F", Rank.F, true, 400, 1.0), outParty, 5);
             g.SettleOuting(outing, won: true, fallen: Array.Empty<Adventurer>(), new Random(5), null);
             Assert.IsTrue(outParty.All(m => !m.Blessed), "Boss-led outing clears Blessed on every member");
+        }
+
+        [Test]
+        public void WhoeverIsDefeatedIsRobbedOfATenthOfOneStackOrOfTheirCoins()
+        {
+            var g = new Guild();
+            int coinThefts = 0, stackThefts = 0;
+            for (int seed = 0; seed < 400; seed++)
+            {
+                var a = new Adventurer("Ana", Rank.F) { Copper = 301 };
+                a.Pack["hierbas"] = 25;
+                var sword = WeaponGenerator.Generate(WeaponFamily.Sword, 3, null, Rarity.Rare);
+                a.Equip(sword);
+                var o = g.ResolveAlone(a, new Mission("Mazmorra E", Rank.E, true, 800, 1.0), new Random(seed));
+                if (!o.Defeated.Contains(a)) { Assert.IsEmpty(o.Stolen); continue; }
+                Assert.AreSame(sword, a.MainHand);
+                var t = o.Stolen.Single();
+                if (t.ResourceId == null)
+                {
+                    coinThefts++;
+                    Assert.AreEqual((31, 270, 25), (t.Copper, a.Copper, a.Pack["hierbas"]));
+                }
+                else
+                {
+                    stackThefts++;
+                    Assert.AreEqual((3, 301, 22), (t.Units, a.Copper, a.Pack["hierbas"]));
+                }
+            }
+            Assert.Greater(coinThefts, 0);
+            Assert.Greater(stackThefts, 0);
+        }
+
+        [Test]
+        public void LostOutingRobsOnlyWhenNobodyIsLeftStanding()
+        {
+            var g = new Guild { Copper = 500 };
+            var a = new Adventurer("Aldric", Rank.F) { Copper = 100 };
+            var b = new Adventurer("Mira", Rank.F) { Copper = 100 };
+            g.PlayerGear.AddResource("hierbas", 20);
+            var m = new Mission("Mazmorra F", Rank.F, true, 400);
+
+            var carried = g.SettleOuting(new Outing(m, new[] { a, b }, 1), false, new[] { a }, new Random(1), null);
+            Assert.IsEmpty(carried.Stolen, "someone is still standing and brings them back");
+
+            var wiped = g.SettleOuting(new Outing(m, new[] { a, b }, 2), false, new[] { a, b }, new Random(1), null);
+            Assert.AreEqual(3, wiped.Stolen.Count);
+            Assert.AreEqual((90, 90), (a.Copper, b.Copper));
+            Assert.AreEqual(18, g.PlayerGear.CountResource("hierbas"), "the Boss loses part of a stack, never the till");
+            Assert.AreEqual(500, g.Copper);
+        }
+
+        [Test]
+        public void NormalGuildInjuresInsteadOfKillingAndTheyRestTwoDays()
+        {
+            var g = new Guild();
+            var rng = new Random(2026);
+            var job = new Mission("Encargo F", Rank.F, false, 100);
+            for (int i = 0; i < 2000; i++)
+            {
+                var a = new Adventurer($"N{i}", Rank.F);
+                var o = g.ResolveAlone(a, new Mission("Mazmorra E", Rank.E, true, 800, 1.0), rng);
+                Assert.IsEmpty(o.Dead, "a normal guild never loses anyone");
+                if (o.Injured.Count == 0) continue;
+                Assert.AreEqual(g.Day + Guild.InjuryDays, a.InjuredUntilDay);
+                Assert.IsFalse(g.CanAccept(a, job));
+                Assert.IsTrue(g.CanAccept(a, g.ForestTrip(Guild.WoodId, "Bosque")), "personal trips stay open");
+                Assert.AreEqual(1.0, g.DangerOf(Rank.E), 1e-9, "the dungeon only grows harder when people die");
+                a.InjuredUntilDay = g.Day;
+                Assert.IsTrue(g.CanAccept(a, job), "healed on the day it says");
+                return;
+            }
+            Assert.Fail("nobody was injured in 2000 hard dungeons");
+        }
+
+        [Test]
+        public void HardcoreOutingKillsTheUnconsciousAndPaysOnlyTheLiving()
+        {
+            var g = new Guild { Copper = 1000, Hardcore = true };
+            var standing = new Adventurer("Aldric", Rank.F) { Class = AdventurerClass.Warrior };
+            var down = new Adventurer("Mira", Rank.F) { Class = AdventurerClass.Marksman };
+            var m = new Mission("Mazmorra F", Rank.F, true, 400);
+
+            var o = g.SettleOuting(new Outing(m, new[] { standing, down }, 1), true, new[] { down }, new Random(5), new[] { 10, 30 });
+
+            CollectionAssert.AreEqual(new[] { down }, o.Dead);
+            Assert.AreEqual((0, 0), (down.Copper, down.Experience));
+            Assert.GreaterOrEqual(standing.Copper, 400);
+            Assert.AreEqual(1.0 + Guild.DeathDangerStep, g.DangerOf(Rank.F), 1e-9);
+
+            // A lost outing kills the unconscious too, and a win with nobody left alive pays nobody.
+            var other = new Adventurer("Tilo", Rank.F);
+            var second = new Adventurer("Brana", Rank.F);
+            var lost = g.SettleOuting(new Outing(m, new[] { other, second }, 2), false, new[] { other }, new Random(1), null);
+            CollectionAssert.AreEqual(new[] { other }, lost.Dead);
+            int till = g.Copper;
+            var wiped = g.SettleOuting(new Outing(m, new[] { second, new Adventurer("Kael", Rank.F) }, 3), true,
+                new[] { second }, new Random(2), null);
+            Assert.AreEqual(1, wiped.Dead.Count);
+            Assert.Greater(g.Copper, till);
+        }
+
+        [Test]
+        public void HardcoreAndInjurySurviveTheSaveAndOlderSavesAreNormal()
+        {
+            var g = new Guild { Hardcore = true };
+            g.Adventurers.Add(new Adventurer("Mira") { InjuredUntilDay = 7 });
+            var restored = SaveFormat.Restore(SaveFormat.Read(SaveFormat.Write(SaveFormat.Capture(g))));
+            Assert.IsTrue(restored.Hardcore);
+            Assert.AreEqual(7, restored.Adventurers[0].InjuredUntilDay);
+
+            var old = SaveFormat.Restore(SaveFormat.Read("{\"Version\":54,\"Adventurers\":[{\"Name\":\"Ana\"}]}"));
+            Assert.IsFalse(old.Hardcore);
+            Assert.AreEqual(0, old.Adventurers[0].InjuredUntilDay);
         }
     }
 }

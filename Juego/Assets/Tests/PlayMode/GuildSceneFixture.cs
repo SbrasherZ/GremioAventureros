@@ -44,6 +44,7 @@ public abstract class GuildSceneFixture
         Keys.MakeCurrent();
         Pointer.MakeCurrent();
 
+        ArenaBootstrap.ClearHandover(); // nothing an arena test left for the guild to collect
         Saves = new MemorySaveRepository(); // every test starts from a fresh guild and never touches the player's save
         GuildBootstrap.Repository = Saves;
         yield return BootScene();
@@ -78,6 +79,7 @@ public abstract class GuildSceneFixture
     public IEnumerator Restore()
     {
         Time.timeScale = 1;
+        ArenaBootstrap.ClearHandover(); // this guild's Boss must not reach the next arena test
         GuildBootstrap.Seed = null;
         GuildBootstrap.NpcsArriveVerified = false;
         GuildBootstrap.SkipTutorialForTest = false;

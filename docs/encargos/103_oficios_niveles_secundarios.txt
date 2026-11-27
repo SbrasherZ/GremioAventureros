@@ -1,0 +1,22 @@
+Work alone, no subagents. Read CLAUDE.md. Unity 6 project in Juego/. Do NOT run Unity or tests, do NOT run git add or git commit. The tree holds uncommitted work of other sessions: edit only what this task needs, never revert or reformat anything else, keep each file's line endings and UTF-8 accents.
+
+TASK: replace the single gathering level with one level per secondary job (save version 56).
+
+Read: Juego/Assets/Scripts/Core/Gathering.cs (whole); every use of GatheringExperience, GatheringLevel, GainGatheringExperience, GainPlayerGatheringExperience, PlayerGatheringExperience, BossGatheringExperience in Juego/Assets (grep); Core/Guild.Town.cs methods Gather, HandIn, SellPack; Core/Save.cs version history and migration blocks; Tests/GatherTests.cs.
+
+CORE (pure, no Unity):
+1. In Gathering.cs add enum GatherJob { Miner, Woodcutter, Skinner, Herbalist, Farmer, Hunter, Fisher } (stored by index in saves: append only) and the count. All jobs start at level 1 and share the existing curve in GatheringRules (levels 1 to 100). Do not change any existing number.
+2. Adventurer (Model.cs): replace GatheringExperience / GatheringLevel / GainGatheringExperience by a per-job int array with JobExperience(job), JobLevel(job), GainJobExperience(job, amount) returning levels gained, capped at GatheringRules.MaxExperience, ignoring amounts of 0 or less.
+3. Guild (Guild.cs): same for the player: ActivePlayerJobExperience(job), PlayerJobLevel(job), GainPlayerJobExperience(job, amount). As today, it goes to PlayerAdventurer in adventurer mode and to the Boss otherwise.
+4. Mining keeps using the Miner level (MineSeconds, ore chances). No other job gets an effect yet.
+5. Hauled resources give job experience: new constant GatherTuning.XpPerHauledUnit = 2. In Guild.HandIn each unit dealt to an adventurer gives that adventurer XpPerHauledUnit in the matching job. Mapping (one pure function, resource id to job or none): madera_roble -> Woodcutter; piedra, carbon, mineral_cobre, mineral_hierro -> Miner; piel_lobo, escama_pantano, escama_guiverno -> Skinner; hierbas, hierba_cienaga, flor_lunar -> Herbalist; anything else gives nothing. Do not add experience anywhere else (cave mining already has its own).
+6. Save.cs: version 56. New fields for per-job experience for the Boss and for each adventurer; keep the old GatheringExperience DTO fields only to read old saves. Saves below 56 move the old value to Miner, other jobs 0. Restore clamps to 0..MaxExperience and tolerates a null, shorter or longer array. Add the version comment line like the others.
+
+GAME (screen text in Spanish):
+7. DisplayText.cs: job names Minero, Leñador, Desollador, Herborista, Granjero, Cazador, Pescador.
+8. Replace every on-screen Recolección level: GuildBootstrap.InventoryStats.cs shows a section Oficios secundarios with one compact row per job (name, level, thin experience bar with current / needed) fitting inside the existing panel at the current UiTheme.Scale; keep the mining line (seconds, ore bonus) under it. The NPC detail row in GuildBootstrap.cs shows the jobs above level 1 (or Todos nivel 1). The arena stats label and the level-up messages say Minero.
+9. The arena static BossGatheringExperience / PendingBossGatheringExperience carry Miner experience; keep their names, add a one-line comment.
+
+TESTS: update Tests/GatherTests.cs (and any other broken caller) to the new API. Add tests: each job levels on its own; HandIn gives experience to the right job and adventurer and nothing for unmapped ids; a version 55 save with gathering experience restores as Miner for Boss and adventurers; round trip of all jobs.
+
+Final report, short: files changed, anything you could not do, every number added.

@@ -274,6 +274,11 @@ TORSO_ARMS = ("Hips", "Spine", "Chest", "UpperChest") + tuple(
 BODY_SKIN_MAT = "Body_00_SKIN"   # VRoid body material (the face and eyes are other materials)
 
 
+def skin_slot(me):
+    """Index of the VRoid body skin material; a rebuilt .blend names it '..._Body_00_SKIN.002' (2026-11-24 peto)."""
+    return next(i for i, m in enumerate(me.materials) if m and m.name.split(".")[0].endswith(BODY_SKIN_MAT))
+
+
 def cloth_mat(name):
     """Dark linen: Poly Haven weave on world-scale UVs (see pp.pbr_mat), sheen at grazing angles so it
     reads as fabric next to the steel."""
@@ -290,7 +295,7 @@ def shirt(body, rig, st, name, keys):
     gi = {g.name: g.index for g in body.vertex_groups}
     want = {gi[n] for n in TORSO_ARMS}
     head = {gi[n] for n in ("Neck", "Head")}
-    skin = next(i for i, m in enumerate(me.materials) if m and m.name.endswith(BODY_SKIN_MAT))
+    skin = skin_slot(me)
 
     def keep(v):
         w = sum(g.weight for g in v.groups if g.group in want)

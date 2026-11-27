@@ -116,6 +116,7 @@ public partial class GuildBootstrap
         OutingBlock.UnskilledClass => "clase sin habilidades todavía",
         OutingBlock.Rank => "rango insuficiente",
         OutingBlock.NoClass => "sin clase todavía",
+        OutingBlock.Injured => "con heridas graves",
         _ => "",
     };
 
@@ -444,6 +445,7 @@ public partial class GuildBootstrap
                 if (ScarRules.Apply(guild.PlayerLook, scar)) applied = true;
         }
         ArenaBootstrap.PendingBossScars.Clear();
+        ScarRules.StampBruises(guild?.PlayerLook, guild?.Day ?? 0); // also the ones the arena already wrote into this same look
         if (!applied) return;
         SpawnPlayerBody();
         Save();
@@ -486,7 +488,9 @@ public partial class GuildBootstrap
             else if (ReferenceEquals(f, ret.Outing.Party[1])) fallen.Add(second);
         }
 
-        PlaceReturnSurvivors(partyOut, fallen);
+        // The unconscious walk back with the group; in hardcore whoever nobody revived is dead (the guild buries them below).
+        var dead = guild.Hardcore ? new List<Adventurer>(fallen) : new List<Adventurer>();
+        PlaceReturnParty(partyOut, dead);
         returnCompanionLines.Clear();
         returnHaulLines.Clear();
         returnCrownLines.Clear();
@@ -500,6 +504,7 @@ public partial class GuildBootstrap
             if (guild.PlayerAdventurer != null) guild.PlayerAdventurer.Blessed = false;
             ReturnMissionToBoard(mission);
             AdvanceDay((float)ret.ElapsedSeconds, keep: mission);
+            guild.ClaimOutingDead(mission, fallen); // a settled outing does this inside SettleOuting
             Log($"Salida en persona · {mission.Name} · abandonada (el contrato vuelve al tablón; se pierde el botín recogido)");
             returnTitle = $"SALIDA ABANDONADA · [{mission.Rank}] {mission.Name}";
             for (int i = 0; i < partyOut.Length; i++)
@@ -509,10 +514,12 @@ public partial class GuildBootstrap
                 int killXp = KillXp(i);
                 if (killXp > 0) a.GainExperience(killXp);
                 string lvlNote = a.Level > prevLevel ? $" · ¡sube a nivel {a.Level}!" + (a.IsHero ? " (¡Héroe!)" : "") : "";
-                if (fallen.Contains(a))
+                if (dead.Contains(a))
+                    returnCompanionLines.Add($"{a.Name}: murió en combate");
+                else if (fallen.Contains(a))
                 {
-                    Log($"   {a.Name}: cayó en combate · +{killXp} exp de antes de caer{lvlNote}", actor: a);
-                    returnCompanionLines.Add($"{a.Name}: cayó en combate · +{killXp} exp de antes de caer · sin paga{lvlNote}");
+                    Log($"   {a.Name}: volvió inconsciente · +{killXp} exp de antes de caer{lvlNote}", actor: a);
+                    returnCompanionLines.Add($"{a.Name}: volvió inconsciente · +{killXp} exp de antes de caer · sin paga{lvlNote}");
                 }
                 else
                 {
@@ -521,6 +528,7 @@ public partial class GuildBootstrap
                 }
             }
             returnHaulLines.Add("El contrato vuelve al tablón; se pierde el botín recogido.");
+            BuryOutingDead(dead, mission);
             OpenReturnSummary();
             Save();
             return;
@@ -563,10 +571,16 @@ public partial class GuildBootstrap
                 int paid = a.Copper - copperBefore[i];
                 int killXp = KillXp(i);
                 string lvlNote = a.Level > levelBefore[i] ? $" · ¡sube a nivel {a.Level}!" + (a.IsHero ? " (¡Héroe!)" : "") : "";
+                if (dead.Contains(a))
+                {
+                    returnCompanionLines.Add($"{a.Name}: murió en combate");
+                    continue;
+                }
                 if (fallen.Contains(a))
                 {
-                    Log($"   {a.Name}: cayó en combate · +{killXp} exp de antes de caer (+{Currency.Format(paid)}){lvlNote}", actor: a);
-                    returnCompanionLines.Add($"{a.Name}: cayó en combate · +{killXp} exp de antes de caer · +{Currency.Format(paid)}{lvlNote}");
+                    int downXp = killXp + guild.OutingBonus(mission.Rank, down: true);
+                    Log($"   {a.Name}: volvió inconsciente · +{Currency.Format(paid)} · +{downXp} de experiencia{lvlNote}", actor: a);
+                    returnCompanionLines.Add($"{a.Name}: volvió inconsciente · +{Currency.Format(paid)} · +{downXp} exp{lvlNote}");
                     continue;
                 }
                 int xp = killXp + contractBonus;
@@ -585,7 +599,7 @@ public partial class GuildBootstrap
                 returnCompanionLines.Add(summaryLine);
             }
 
-            var haulDist = guild.ApplyOutingHaul(ret.Haul, true, partyOut);
+            var haulDist = guild.ApplyOutingHaul(ret.Haul, true, Array.FindAll(partyOut, a => !dead.Contains(a)));
             int haulCopper = ret.Haul?.Copper ?? 0;
             if (AdventurerMode)
             {
@@ -659,10 +673,12 @@ public partial class GuildBootstrap
                 bool isFallen = fallen.Contains(a);
                 int killXp = KillXp(i);
                 string lvlNote = a.Level > levelBefore[i] ? $" · ¡sube a nivel {a.Level}!" + (a.IsHero ? " (¡Héroe!)" : "") : "";
-                if (isFallen)
+                if (dead.Contains(a))
+                    returnCompanionLines.Add($"{a.Name}: murió en combate");
+                else if (isFallen)
                 {
-                    Log($"   {a.Name}: cayó en combate · +{killXp} exp de antes de caer{lvlNote}", actor: a);
-                    returnCompanionLines.Add($"{a.Name}: cayó en combate · +{killXp} exp de antes de caer · sin paga{lvlNote}");
+                    Log($"   {a.Name}: volvió inconsciente · +{killXp} exp de antes de caer{lvlNote}", actor: a);
+                    returnCompanionLines.Add($"{a.Name}: volvió inconsciente · +{killXp} exp de antes de caer · sin paga{lvlNote}");
                 }
                 else
                 {
@@ -671,20 +687,35 @@ public partial class GuildBootstrap
                 }
             }
             returnHaulLines.Add("Sin paga ni botín; se pierde el botín recogido.");
+            foreach (var t in outcome.Stolen)
+            {
+                bool mine = t.Who == null || t.Who == playerAdv;
+                string line = mine ? $"Te robaron {TheftText(t)}" : $"A {t.Who.Name} le robaron {TheftText(t)}";
+                Log("   " + line, actor: t.Who);
+                returnHaulLines.Add(line);
+            }
         }
 
+        BuryOutingDead(dead, mission);
         if (guild.Rank > guildRankBefore) Promote();
         OpenReturnSummary();
         Save();
     }
 
-    void PlaceReturnSurvivors(Adventurer[] partyOut, List<Adventurer> fallen)
+    void BuryOutingDead(List<Adventurer> dead, Mission mission)
+    {
+        if (dead.Count == 0) return;
+        var allNpcs = FindObjectsByType<AdventurerNpc>();
+        BuryDead(dead.ConvertAll(a => Array.Find(allNpcs, n => n && n.Data == a)).FindAll(n => n), mission, null);
+    }
+
+    void PlaceReturnParty(Adventurer[] partyOut, List<Adventurer> dead)
     {
         var allNpcs = FindObjectsByType<AdventurerNpc>();
         int slot = 0;
         foreach (var member in partyOut)
         {
-            if (fallen.Contains(member)) continue;
+            if (dead.Contains(member)) continue;
             var npc = Array.Find(allNpcs, n => n && n.Data == member);
             if (!npc) continue;
             float side = slot == 0 ? -1.2f : 1.2f;

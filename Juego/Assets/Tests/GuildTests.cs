@@ -482,7 +482,7 @@ namespace AdventurersGuild.Core.Tests
                 if (g.Resolve(daring, higher, new Random(seed)) == MissionResult.Defeat)
                 {
                     anyDefeat = true;
-                    Assert.AreEqual(0, daring.Gear);
+                    Assert.AreEqual(1, daring.Gear, "a defeat never takes what they wield");
                 }
             }
             Assert.IsTrue(anyDefeat);
@@ -552,7 +552,7 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
-        public void PartyFailurePaysNothingAndEachCanLoseTheirWeapon()
+        public void PartyFailurePaysNothingAndTheDefeatedKeepTheirWeapon()
         {
             int rookieDefeated = 0;
             for (int seed = 0; seed < 200; seed++)
@@ -565,9 +565,9 @@ namespace AdventurersGuild.Core.Tests
                 Assert.AreEqual(500, g.Copper);
                 Assert.AreEqual(0, veteran.Copper + rookie.Copper);
                 Assert.IsNotNull(veteran.MainHand); // the dungeon is their rank
-                Assert.AreEqual(defeated.Contains(rookie), rookie.MainHand == null);
+                Assert.IsNotNull(rookie.MainHand);
                 Assert.AreEqual(defeated.Count > 0 ? MissionResult.Defeat : MissionResult.Failure, result);
-                if (rookie.MainHand == null) rookieDefeated++;
+                if (defeated.Contains(rookie)) rookieDefeated++;
             }
             Assert.Greater(rookieDefeated, 0);
         }
@@ -931,33 +931,6 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(merchantPay, a.Copper);
         }
 
-        [Test]
-        public void DefeatedAdventurerRearmsFromHomeSpares()
-        {
-            var g = new Guild();
-            var a = new Adventurer("Ana") { Class = AdventurerClass.Sorcerer, Rank = Rank.F };
-            var equipped = WeaponGenerator.Generate(WeaponFamily.Staff, 1, null, Rarity.Common);
-            var spare = WeaponGenerator.Generate(WeaponFamily.Staff, 2, null, Rarity.Uncommon);
-            a.Equip(equipped);
-            var home = new Home { Owner = a, Plot = 0, Stage = HomeStage.Cottage };
-            home.Weapons.Add(spare);
-            g.Adventurers.Add(a);
-            g.Homes.Add(home);
-
-            var dungeon = new Mission("Mazmorra", Rank.E, true, 1000); // one rank above Ana: the only kind that can cost gear
-            bool defeatedOnce = false;
-            for (int seed = 1; seed <= 50; seed++)
-            {
-                var (result, _) = g.Resolve(new[] { a }, dungeon, new Random(seed));
-                if (result != MissionResult.Defeat) continue;
-                defeatedOnce = true;
-                Assert.AreSame(spare, a.MainHand);
-                Assert.IsNull(a.OffHand);
-                Assert.AreEqual(0, home.Weapons.Count);
-                break;
-            }
-            Assert.IsTrue(defeatedOnce);
-        }
 
         [Test]
         public void HomeWeaponsSurviveSaveRoundTrip()
@@ -1166,7 +1139,7 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
-        public void FallenCompanionOnWonOutingKeepsPreFallExperienceAndMoneyShareWithoutBonus()
+        public void FallenCompanionOnWonOutingKeepsPreFallExperienceAndMoneyShareWithHalfBonus()
         {
             var g = new Guild { Copper = 1000 };
             var standing = new Adventurer("Aldric", Rank.F) { Class = AdventurerClass.Warrior };
@@ -1178,8 +1151,8 @@ namespace AdventurersGuild.Core.Tests
 
             // Standing: 495 + 100 bonus = 595 -> level 2 with 30 left (565 to level 2; was 180 + 100 = 280 -> (2, 30)).
             Assert.AreEqual((2, 30), (standing.Level, standing.Experience));
-            // Fallen: 95 earned before falling, no contract bonus, keeps full reward share (200) and gets no loot roll.
-            Assert.AreEqual((1, 95), (fallen.Level, fallen.Experience));
+            // Fallen: 95 earned before falling plus half the contract bonus (50), full reward share (200) and no loot roll.
+            Assert.AreEqual((1, 145), (fallen.Level, fallen.Experience));
             Assert.AreEqual(200, fallen.Copper);
             Assert.IsFalse(outcome.Found.ContainsKey(fallen));
         }

@@ -13,7 +13,7 @@ sealed class ArmourImport : AssetPostprocessor
     const string TexturasRoot = "Assets/Resources/Armaduras/texturas/";
     const string LitShaderName = "Universal Render Pipeline/Lit";
 
-    const uint ImporterVersion = 10; // bump when the settings below change so armour assets reimport
+    const uint ImporterVersion = 11; // bump when the settings below change so armour assets reimport
     const float FullMetallic = 1f; // multiplier over _MetallicGlossMap RGB (metallic channel)
     const float FullSmoothness = 1f; // multiplier over _MetallicGlossMap A (smoothness channel)
     const float MetallicAlphaChannel = 0f; // URP Lit smoothness source: 0 = Metallic Alpha, 1 = Albedo Alpha
@@ -72,6 +72,8 @@ sealed class ArmourImport : AssetPostprocessor
         new MaterialSpec("uniforme_pantalon",     2.5f, 1.0f),
         new MaterialSpec("uniforme_zapatos_suela",  4f, 1.0f),
         new MaterialSpec("uniforme_zapatos",        4f, 1.0f),
+        // work tunic (ropa_tunica_trabajo_m.py): VRoid's painted map in grey on its own UVs, dyed by the garment
+        new MaterialSpec("ropa_tunica_trabajo",     1f, 0f, twoSided: true),
         // bust binding (femenina_venda.py): white linen with its own baked base, never tinted
         new MaterialSpec("decor_borde_venda", 4f, 0.6f, twoSided: true),
         new MaterialSpec("decor_borde", 4f, 0.6f, twoSided: true),

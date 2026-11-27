@@ -26,8 +26,10 @@
   ],
   "Maps": [
     { "Id": "bosque_granja", "Biome": "forest", "Provides": ["path", "farm", "stream", "bridge", "trees", "clearing"] },
-    { "Id": "bosque_rio", "Biome": "forest", "Provides": ["river", "stream", "bridge", "trees", "herbs", "rocks", "clearing"] },
+    { "Id": "bosque_labranza", "Biome": "forest", "Provides": ["path", "farm", "trees", "clearing"] },
+    { "Id": "bosque_rio", "Biome": "forest","Provides": ["river", "stream", "bridge", "trees", "herbs", "rocks", "clearing"] },
     { "Id": "bosque_camino", "Biome": "forest", "Provides": ["path", "trees", "rocks", "herbs", "clearing"] },
+    { "Id": "bosque_fortaleza", "Biome": "forest", "Provides": ["path", "trees", "rocks", "clearing", "fort"] },
     { "Id": "cueva_corta", "Biome": "cave", "Provides": ["cave", "rocks", "ore"] }
   ]
 }

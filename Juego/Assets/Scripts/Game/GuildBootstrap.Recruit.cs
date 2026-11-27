@@ -28,6 +28,7 @@ public partial class GuildBootstrap
     {
         "dormir" => "Me voy a dormir, mañana será.",
         "clase" => "Primero tengo que verificar mi clase.",
+        "herido" => "Todavía no me recupero de las heridas.",
         "salida" => "Ya tengo una salida con el Jefe.",
         "grupo" => "Ya estoy con otro grupo.",
         "vuelve" => "Recién vuelvo, dame un rato.",
@@ -398,6 +399,7 @@ public partial class GuildBootstrap
     string BusyReasonFor(AdventurerNpc candidate, Mission mission, bool full, bool rankIsBusy)
     {
         if (candidate.Data.ClassPending) return "clase";
+        if (guild.IsInjured(candidate.Data) && mission is not { Personal: true }) return "herido";
         if (GoesToBed(candidate) || candidate.Current is AdventurerNpc.State.ToHome or AdventurerNpc.State.Home)
             return "dormir";
         if (IsPreparedForOuting(candidate.Data) || candidate.Current == AdventurerNpc.State.Escorting)

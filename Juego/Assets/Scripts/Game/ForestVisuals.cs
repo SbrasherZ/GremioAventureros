@@ -110,12 +110,262 @@ public static class ForestGameTuning
     public const float FenceRailHeight = 0.09f;
     public const float FenceRailThick = 0.07f;
 
+    public const float MinBuildingFootprint = 0.40f;
     public const float HousePlinthHeight = 0.30f;
     public const float HouseWallHeight = 2.55f;
+    public const float CottageWallHeight = 2.25f;
+    public const float ManorWallHeight = 4.60f;
+    public const int ManorHouseMinSpan = 10;
     public const float HouseRoofPitchDeg = 36f;
     public const float HouseRoofOverhang = 0.35f;
     public const float HouseRoofThickness = 0.14f;
     public const float HouseInset = 0.30f;
+    public const float HousePlinthPad = 0.14f;
+    public const float HouseDoorWidth = 1.02f;
+    public const float HouseDoorHeight = 2.00f;
+    public const float ManorDoorWidth = 1.50f;
+    public const float ManorDoorHeight = 2.25f;
+    public const float HouseWindowWidth = 0.72f;
+    public const float HouseWindowHeight = 0.82f;
+    public const float HouseWindowRowY = 1.35f;
+    public const float ManorUpperWindowOffsetY = 1.15f;
+    public const float HouseWindowSpacing = 2.60f;
+    public const float HouseStudSpacing = 2.50f;
+    public const float HouseDoorClearance = 1.15f;
+    public const float ManorUpperFloorRatio = 0.50f;
+
+    public const float BarnInset = 0.24f;
+    public const float BarnWallHeight = 3.55f;
+    public const float BarnRoofPitchDeg = 40f;
+    public const float BarnRoofOverhang = 0.45f;
+    public const float BarnDoorMaxWidth = 3.00f;
+    public const float BarnDoorWidthRatio = 0.42f;
+    public const float BarnDoorHeight = 2.80f;
+
+    public const float StableInset = 0.20f;
+    public const float StableBaseHeight = 0.14f;
+    public const float StableBackWallHeight = 2.00f;
+    public const float StableFrontHeight = 2.65f;
+    public const float StableWallThick = 0.22f;
+    public const float StablePostSpacing = 2.20f;
+    public const float StablePostSize = 0.18f;
+    public const float StableStallRailY = 0.95f;
+    public const float StableRoofOverhang = 0.30f;
+
+    public const int MillSides = 10;
+    public const float MillInset = 0.16f;
+    public const float MillPlinthHeight = 0.42f;
+    public const float MillStoneTierHeight = 2.85f;
+    public const float MillPlasterTierHeight = 4.10f;
+    public const float MillBaseRadiusRatio = 0.94f;
+    public const float MillMidRadiusRatio = 0.78f;
+    public const float MillTopRadiusRatio = 0.62f;
+    public const float MillRoofHeight = 2.75f;
+    public const float MillRoofOverhang = 0.45f;
+    public const float MillAxleY = 6.10f;
+    public const float MillAxleStickOut = 0.60f;
+    public const float MillSailLength = 3.70f;
+    public const float MillSailWidth = 0.78f;
+    public const float MillSailStartAngleDeg = 45f;
+    public const float MillSailStepAngleDeg = 90f;
+    public const int MillSailSlats = 5;
+    public const int MillSailCount = 4;
+
+    public const int WellRingSegments = 8;
+    public const float WellInset = 0.10f;
+    public const float WellApronHeight = 0.12f;
+    public const float WellOuterRadiusRatio = 0.42f;
+    public const float WellInnerRadiusRatio = 0.27f;
+    public const float WellRimHeight = 0.95f;
+    public const float WellWaterY = 0.42f;
+    public const float WellPostHeight = 2.15f;
+    public const float WellPostSize = 0.14f;
+    public const float WellWindlassY = 1.48f;
+    public const float WellRoofPitchDeg = 34f;
+    public const float WellRoofOverhang = 0.22f;
+
+    public const float ShedInset = 0.22f;
+    public const float ShedPlinthHeight = 0.18f;
+    public const float ShedBackHeight = 2.00f;
+    public const float ShedFrontHeight = 2.48f;
+    public const float ShedDoorWidth = 0.92f;
+    public const float ShedDoorHeight = 1.82f;
+    public const float ShedRoofOverhang = 0.26f;
+
+    public const float WallInset = 0.08f;
+    public const float WallMinHeight = 1.05f;
+    public const float WallMaxHeight = 2.35f;
+    public const float CharredWallMinHeight = 0.90f;
+    public const float CharredWallMaxHeight = 2.15f;
+    public const float WallCourseHeight = 0.68f;
+    public const float WallMinCourseHeight = 0.14f;
+    public const float WallCourseShrink = 0.04f;
+    public const float WallMinBlockSpan = 0.45f;
+    public const float WallJitterXZ = 0.05f;
+    public const float CharredTimberChance = 0.62f;
+    public const float StandingStoneMinHeight = 2.35f;
+    public const float StandingStoneMaxHeight = 3.75f;
+    public const float StandingStoneBaseFill = 0.86f;
+    public const float StandingStoneTopTaper = 0.62f;
+    public const float StandingStoneCollarHeight = 0.20f;
+    public const float StandingStoneCollarBottomRatio = 1.12f;
+    public const float StandingStoneCollarTopRatio = 1.02f;
+    public const int StandingStoneSides = 6;
+
+    public static readonly Color CharredStoneColor = new Color(0.20f, 0.18f, 0.17f);
+    public static readonly Color CharredWoodColor = new Color(0.14f, 0.11f, 0.09f);
+    public static readonly Color WellWaterColor = new Color(0.10f, 0.26f, 0.38f);
+
+    // Burnt farm ruins: thin continuous sooty plaster walls, low stone base, timber framing, rafters, rubble and ash
+    public static readonly Color CharredPlasterColor = new Color(0.30f, 0.26f, 0.22f);
+    public static readonly Color CharredStoneBaseColor = new Color(0.41f, 0.38f, 0.34f);
+    public static readonly Color CharredAshColorA = new Color(0.23f, 0.22f, 0.20f);
+    public static readonly Color CharredAshColorB = new Color(0.35f, 0.32f, 0.29f);
+    public const float CharredPlasterSmoothness = 0.06f;
+    public const float CharredStoneBaseSmoothness = 0.08f;
+
+    public const float CharredAshNoiseFreqCoarse = 0.32f;
+    public const float CharredAshNoiseFreqFine = 0.85f;
+    public const float CharredAshCoarseWeight = 0.60f;
+    public const float CharredAshInnerMin = 0.68f;
+    public const float CharredAshInnerMax = 0.90f;
+    public const float CharredAshOuterBleedCells = 0.65f;
+    public const float CharredAshEdgeMin = 0.32f;
+    public const float CharredAshEdgeMax = 0.62f;
+
+    public const int CharredClusterMaxAxisGap = 4;
+    public const int CharredClusterMaxManhattanGap = 5;
+    public const int CharredMinFootprintSpan = 3;
+    public const int CharredMinRoofSpan = 5;
+
+    public const float CharredWallThickness = 0.34f;
+    public const float CharredStoneBaseThickness = 0.42f;
+    public const float CharredStoneBaseHeight = 0.44f;
+    public const float CharredStoneBaseJitter = 0.06f;
+    public const float CharredMinStoneBaseHeight = 0.18f;
+    public const float CharredMinPlasterLip = 0.08f;
+    public const float CharredWallBottomSink = 0.06f;
+    public const float CharredWallGapMargin = 0.10f;
+    public const float CharredCornerReturnMargin = 0.06f;
+    public const float CharredMinStripLength = 0.05f;
+    public const int CharredWallSubSegsPerCell = 3;
+    public const float CharredWallKneeHeight = 0.58f;
+    public const float CharredHouseFullHeight = 2.45f;
+    public const float CharredBarnFullHeight = 2.80f;
+    public const float CharredCornerHeightDecay = 0.42f;
+    public const float CharredWallWaveFreq = 0.35f;
+    public const float CharredWallCornerWeight = 0.78f;
+    public const float CharredWallWaveWeight = 0.34f;
+    public const float CharredWallWaveBias = 0.10f;
+    public const float CharredCornerMinRatio = 0.88f;
+    public const float CharredGableCornerMinRatio = 0.95f;
+    public const float CharredCornerProximityRadius = 0.65f;
+    public const float CharredEndCrumbleSpan = 1.15f;
+    public const float CharredEndMinHeightRatio = 0.24f;
+    public const float CharredWallJaggedAmp = 0.14f;
+    public const float CharredCornerJaggedScale = 0.30f;
+    public const float CharredCornerReturnEndRatio = 0.66f;
+    public const float CharredWallUvTile = 0.55f;
+    public const float CharredStoneUvTile = 0.65f;
+    public const float CharredWoodUvTile = 0.80f;
+    public const float CharredNoiseOffsetSpan = 500f;
+
+    public const float CharredCornerPostSize = 0.38f;
+    public const float CharredCornerPostMinOvershoot = 0.16f;
+    public const float CharredCornerPostMaxOvershoot = 0.36f;
+    public const float CharredGablePostOvershoot = 0.14f;
+    public const float CharredCornerLeanChance = 0.28f;
+    public const float CharredCornerLeanMaxDeg = 5.5f;
+    public const float CharredEndPostWidth = 0.22f;
+    public const float CharredEndPostDepth = 0.36f;
+    public const float CharredLeaningPostSize = 0.22f;
+    public const float CharredEndPostInset = 0.22f;
+    public const float CharredEndPostMinOvershoot = 0.22f;
+    public const float CharredEndPostMaxOvershoot = 0.62f;
+    public const float CharredEndPostLeanChance = 0.55f;
+    public const float CharredPostLeanMinDeg = 7f;
+    public const float CharredPostLeanMaxDeg = 15f;
+    public const int CharredStudMinRunCells = 4;
+    public const float CharredStudWidth = 0.18f;
+    public const float CharredStudDepth = 0.38f;
+    public const float CharredStudOvershoot = 0.22f;
+    public const float CharredTopBeamWidth = 0.16f;
+    public const float CharredTopBeamHeight = 0.18f;
+    public const float CharredWallPlateMinHeight = 1.75f;
+    public const float CharredWallPlateSpanCells = 2.15f;
+    public const float CharredWallPlateChance = 0.72f;
+    public const float CharredWallPlateDrop = 0.10f;
+    public const float CharredOverheadBeamMinY = 2.15f;
+    public const float CharredOverheadBeamMinSpan = 2.20f;
+    public const float CharredOverheadBeamMaxSpan = 7.40f;
+    public const int CharredMaxOverheadBeams = 2;
+    public const float CharredOverheadBeamSag = 0.12f;
+
+    public const float CharredRoofPitchDeg = 36f;
+    public const int CharredRafterMinCount = 2;
+    public const int CharredRafterMaxCount = 3;
+    public const float CharredRafterBaySpacing = 1.25f;
+    public const float CharredRafterWidth = 0.14f;
+    public const float CharredRafterDepth = 0.16f;
+    public const float CharredRafterOverhang = 0.28f;
+    public const float CharredRafterBrokenMinRatio = 0.70f;
+    public const float CharredRafterBrokenMaxRatio = 0.90f;
+    public const float CharredCollarTieRatio = 0.46f;
+    public const float CharredRidgeBeamSize = 0.16f;
+    public const float CharredRidgeOverhang = 0.22f;
+    public const float CharredRidgeMinStub = 0.45f;
+    public const float CharredRidgeMaxStub = 0.85f;
+    public const float CharredPurlinSize = 0.09f;
+    public const float CharredPurlinSlopeRatio = 0.52f;
+    public const float CharredPurlinMinStub = 0.25f;
+    public const float CharredPurlinMaxStub = 0.70f;
+
+    public const float CharredInteriorMarginCells = 0.82f;
+    public const float CharredFallenBeamCenterMarginCells = 1.25f;
+    public const int CharredFallenBeamMinCount = 4;
+    public const int CharredFallenBeamMaxCount = 7;
+    public const float CharredFallenBeamMinLen = 1.35f;
+    public const float CharredFallenBeamMaxLen = 2.55f;
+    public const float CharredFallenBeamThickness = 0.12f;
+    public const float CharredFallenBeamHeight = 0.11f;
+    public const float CharredFallenBeamMaxTiltDeg = 3.5f;
+    public const int CharredRubbleMinCount = 12;
+    public const int CharredRubbleMaxCount = 20;
+    public const float CharredRubbleMinSize = 0.24f;
+    public const float CharredRubbleMaxSize = 0.56f;
+    public const float CharredRubbleMinHeight = 0.07f;
+    public const float CharredRubbleMaxHeight = 0.15f;
+    public const float CharredRubbleMaxTiltDeg = 7f;
+    public const float CharredRubbleSink = 0.02f;
+    public const float CharredRubbleWoodChance = 0.22f;
+    public const float CharredRubbleStoneChance = 0.52f;
+    public const float CharredRubbleWallBandOffsetMin = 0.45f;
+    public const float CharredRubbleWallBandOffsetMax = 1.05f;
+    public const float CharredRubbleWallBandChance = 0.55f;
+
+    public const float CharredAshFineOffsetScaleX = 1.3f;
+    public const float CharredAshFineOffsetScaleZ = 1.9f;
+    public const int CharredNoiseSaltX = 197;
+    public const int CharredNoiseSaltZ = 313;
+    public const int CharredGableCornerScoreWeight = 100;
+    public const int CharredGableEdgeScoreWeight = 10;
+    public const int CharredGableAdjacentCheckCells = 3;
+    public const float CharredNoEndDistance = 100f;
+    public const float CharredLeanInwardWeight = 0.75f;
+    public const float CharredLeanBackWeight = 0.65f;
+    public const float CharredWallPlateTiltDrop = 0.08f;
+    public const int CharredWallPlateMinRunCells = 3;
+    public const float CharredOverheadAxisTolerance = 0.35f;
+    public const float CharredCollarCrossMinHeight = 0.10f;
+    public const float CharredRibbonMinSliceHeight = 0.01f;
+    public const float CharredBeamMinLength = 0.02f;
+    public const float CharredBeamUpDotLimit = 0.95f;
+    public const float CharredRafterEndTrim = 0.16f;
+    public const float CharredRubbleWoodDepthScale = 0.38f;
+    public const float CharredRubbleWoodLenScale = 1.65f;
+    public const float CharredFullCircleDeg = 360f;
+    public const float CharredHalfCircleDeg = 180f;
+    public const int CharredLargeFootprintArea = 65;
 
     // Trees, pines, bushes, rocks and undergrowth (crowns kept <= 100 triangles each)
     public const int TrunkSides = 6;
@@ -165,6 +415,362 @@ public static class ForestGameTuning
     public static readonly Color BundleClothColor = new Color(0.56f, 0.36f, 0.24f);
     public static readonly Color ParcelPaperColor = new Color(0.92f, 0.86f, 0.70f);
     public static readonly Color WaxSealColor = new Color(0.74f, 0.14f, 0.12f);
+
+    // Enemy stronghold lair palette and lighting constants
+    public static readonly Color TentClothColorA = new Color(0.68f, 0.58f, 0.40f);
+    public static readonly Color TentClothColorB = new Color(0.52f, 0.48f, 0.34f);
+    public static readonly Color HideClothColor = new Color(0.46f, 0.34f, 0.22f);
+    public static readonly Color BoneColor = new Color(0.84f, 0.80f, 0.70f);
+    public static readonly Color CaveDarkColor = new Color(0.05f, 0.05f, 0.06f);
+    public static readonly Color EmberColor = new Color(0.88f, 0.30f, 0.06f);
+    public static readonly Color EmberEmissionColor = new Color(0.95f, 0.32f, 0.05f);
+    public static readonly Color FlameColor = new Color(1.00f, 0.68f, 0.14f);
+    public static readonly Color FlameEmissionColor = new Color(1.00f, 0.58f, 0.10f);
+    public static readonly Color CampfireLightColor = new Color(1.00f, 0.66f, 0.28f);
+    public static readonly Color GraveEarthColor = new Color(0.32f, 0.25f, 0.17f);
+
+    public const float CampfireLightHeight = 0.85f;
+    public const float CampfireLightRange = 8.5f;
+    public const float CampfireLightIntensity = 1.75f;
+    public const float BonfireLightHeight = 1.25f;
+    public const float BonfireLightRange = 11.5f;
+    public const float BonfireLightIntensity = 2.45f;
+
+    // Stone fort (curtain walls, gate piers + broken arch, corner towers, collapsed towers, ruined keep, rubble)
+    public const float FortWallInset = 0.04f;
+    public const float FortWallPlinthHeight = 0.45f;
+    public const float FortWallMinHeight = 2.40f;
+    public const float FortWallMaxHeight = 3.10f;
+    public const float FortWallEndDropRatio = 0.55f;
+    public const float FortWallMerlonWidth = 0.52f;
+    public const float FortWallMerlonHeight = 0.55f;
+    public const float FortWallMerlonDepth = 0.42f;
+    public const float FortWallMerlonChance = 0.62f;
+    public const float FortWallUvTile = 0.55f;
+
+    public const int FortGatePierMinSpan = 2;
+    public const int FortGateMaxArchGapCells = 6;
+    public const float FortGatePierInset = 0.06f;
+    public const float FortGatePierPlinthHeight = 0.70f;
+    public const float FortGatePierPlinthPad = 0.24f;
+    public const float FortGatePierMinHeight = 4.55f;
+    public const float FortGatePierMaxHeight = 5.15f;
+    public const float FortGatePierBeltRatio = 0.58f;
+    public const float FortGatePierBeltHeight = 0.20f;
+    public const float FortGatePierBeltPad = 0.14f;
+    public const float FortGatePierMerlonSize = 0.48f;
+    public const float FortGatePierMerlonHeight = 0.56f;
+    public const float FortGateImpostY = 3.02f;
+    public const float FortGateImpostHeight = 0.26f;
+    public const float FortGateImpostOverhang = 0.28f;
+    public const float FortGateArchSpringY = 3.15f;
+    public const float FortGateArchRise = 1.42f;
+    public const float FortGateArchThick = 0.52f;
+    public const float FortGateArchDepth = 0.96f;
+    public const int FortGateArchSegments = 9;
+    public const int FortGateArchBrokenIndex = 5;
+    public const float FortGateSpandrelDepth = 0.74f;
+    public const float FortGateSpandrelWidthRatio = 0.34f;
+    public const float FortGateSpandrelMaxWidth = 0.68f;
+    public const float FortGateSpandrelHeightRatio = 0.44f;
+    public const float FortGateSpandrelCenterYRatio = 1.04f;
+    public const float FortGateSpandrelRightHeightScale = 0.88f;
+
+    public const float FortTowerInset = 0.08f;
+    public const float FortTowerPlinthHeight = 0.85f;
+    public const float FortTowerPlinthLowerRatio = 0.58f;
+    public const float FortTowerPlinthPadLower = 0.36f;
+    public const float FortTowerPlinthPadUpper = 0.18f;
+    public const float FortTowerMinHeight = 5.80f;
+    public const float FortTowerMaxHeight = 6.70f;
+    public const float FortTowerWallThick = 0.58f;
+    public const float FortTowerBeltYRatio = 0.52f;
+    public const float FortTowerBeltHeight = 0.22f;
+    public const float FortTowerBeltPad = 0.16f;
+    public const float FortTowerCorbelHeight = 0.24f;
+    public const float FortTowerCorbelPad = 0.18f;
+    public const float FortTowerBrokenSideDrop = 1.55f;
+    public const float FortTowerMinParapetH = 0.30f;
+    public const float FortTowerMerlonSize = 0.60f;
+    public const float FortTowerMerlonHeight = 0.72f;
+    public const float FortTowerMerlonSkipChance = 0.28f;
+    public const float FortTowerSlitWidth = 0.22f;
+    public const float FortTowerSlitHeight = 1.15f;
+    public const float FortTowerSlitFramePad = 0.10f;
+    public const float FortTowerLowerSlitYRatio = 0.30f;
+    public const float FortTowerUpperSlitYRatio = 0.74f;
+
+    public const float CollapsedTowerPlinthHeight = 0.60f;
+    public const float CollapsedTowerMinWallH = 0.55f;
+    public const float CollapsedTowerMaxWallH = 1.55f;
+    public const int CollapsedTowerRubblePieces = 14;
+    public const float CollapsedTowerHeapCenterH = 1.22f;
+    public const float CollapsedTowerRubbleInset = 0.22f;
+
+    public const float RuinedKeepInset = 0.12f;
+    public const float RuinedKeepPlinthHeight = 0.75f;
+    public const float RuinedKeepMinHeight = 8.40f;
+    public const float RuinedKeepMaxHeight = 9.40f;
+    public const float RuinedKeepSolidRatio = 0.74f;
+    public const float RuinedKeepBeltRatio = 0.48f;
+    public const float RuinedKeepBeltHeight = 0.24f;
+    public const float RuinedKeepWallThick = 0.66f;
+    public const float RuinedKeepDoorWidth = 1.60f;
+    public const float RuinedKeepDoorHeight = 2.45f;
+    public const float RuinedKeepButtressSize = 0.68f;
+    public const float RuinedKeepBeamWidth = 0.24f;
+
+    public const int RubbleMinPieces = 4;
+    public const int RubbleMaxPieces = 6;
+    public const float RubbleSpreadRadius = 0.36f;
+    public const float RubbleMinSize = 0.18f;
+    public const float RubbleMaxSize = 0.38f;
+    public const float RubbleMinHeight = 0.08f;
+    public const float RubbleMaxHeight = 0.24f;
+    public const float RubbleMaxTiltDeg = 18f;
+
+    // Bandit camp (palisade, tents, lookout, crate stacks, campfire)
+    public const int PalisadeLogsPerCell = 3;
+    public const float PalisadeLogRadius = 0.155f;
+    public const float PalisadeMinHeight = 2.25f;
+    public const float PalisadeMaxHeight = 2.75f;
+    public const float PalisadeTipHeight = 0.36f;
+    public const int PalisadeLogSides = 6;
+    public const float PalisadeRailLowY = 0.85f;
+    public const float PalisadeRailHighY = 1.80f;
+    public const float PalisadeRailThick = 0.13f;
+
+    public const float TentInset = 0.18f;
+    public const float TentRidgeHeight = 1.95f;
+    public const float TentEaveHeight = 0.22f;
+    public const float TentClothThick = 0.09f;
+    public const float TentPoleSize = 0.12f;
+    public const float TentDoorWidthRatio = 0.38f;
+    public const float TentDoorHeightRatio = 0.72f;
+
+    public const float LookoutInset = 0.20f;
+    public const float LookoutDeckY = 2.55f;
+    public const float LookoutDeckThick = 0.16f;
+    public const float LookoutPostHeight = 3.85f;
+    public const float LookoutPostSize = 0.22f;
+    public const float LookoutRailHeight = 0.92f;
+    public const float LookoutRailThick = 0.10f;
+    public const int LookoutLadderRungs = 6;
+    public const float LookoutLadderWidth = 0.58f;
+
+    public const float CrateInset = 0.18f;
+    public const float CrateBaseSize = 0.78f;
+    public const float CrateSmallSize = 0.56f;
+    public const float CrateTrimThick = 0.06f;
+    public const float BarrelRadius = 0.28f;
+    public const float BarrelHeight = 0.76f;
+    public const int BarrelSides = 8;
+
+    public const int CampfireStones = 8;
+    public const float CampfireRingRadius = 0.38f;
+    public const float CampfireStoneRadius = 0.10f;
+    public const float CampfireLogLength = 0.62f;
+    public const float CampfireLogWidth = 0.10f;
+    public const float CampfireFlameRadius = 0.18f;
+    public const float CampfireFlameHeight = 0.56f;
+    public const float BonfireScaleMultiplier = 1.38f;
+    public const float BonfireFlameHeight = 0.92f;
+
+    // Goblin camp (crooked huts, spiked stakes, bone totems)
+    public const float GoblinHutInset = 0.18f;
+    public const float GoblinHutHeight = 2.25f;
+    public const float GoblinHutPoleRadius = 0.08f;
+    public const int GoblinHutSides = 7;
+    public const float GoblinHutConeHeightRatio = 0.92f;
+    public const float GoblinHutSkirtHeightRatio = 0.48f;
+    public const float GoblinHutSkirtBaseRatio = 1.03f;
+    public const float GoblinHutSkirtTopRatio = 0.62f;
+    public const float GoblinHutDoorHeightRatio = 0.45f;
+    public const float GoblinHutDoorHeight = 1.08f;
+    public const float GoblinHutDoorWidth = 0.80f;
+    public const float GoblinHutDoorDepth = 0.18f;
+    public const float GoblinHutDoorFlushOut = 0.025f;
+
+    public const int SpikedStakesCount = 4;
+    public const float SpikedStakeRadius = 0.065f;
+    public const float SpikedStakeMinLen = 0.75f;
+    public const float SpikedStakeMaxLen = 1.05f;
+    public const float SpikedStakeLeanDeg = 34f;
+    public const float SpikedStakeTipHeight = 0.22f;
+
+    public const float BoneTotemHeight = 2.25f;
+    public const float BoneTotemPoleThick = 0.11f;
+    public const float BoneTotemCrossY = 1.65f;
+    public const float BoneTotemCrossSpan = 0.82f;
+    public const float BoneTotemSkullRadius = 0.16f;
+
+    // Beast den (cave outcrop, boulders, bones)
+    public const float CaveOutcropInset = 0.08f;
+    public const float CaveOutcropHeight = 3.80f;
+    public const float CaveMouthWidthRatio = 0.44f;
+    public const float CaveMouthHeight = 2.25f;
+    public const float CaveMouthDepthRatio = 0.42f;
+    public const float BoulderInset = 0.08f;
+    public const float BoulderMinHeight = 1.25f;
+    public const float BoulderMaxHeight = 2.15f;
+    public const int BonesScatterCount = 5;
+    public const float BoneMinLen = 0.26f;
+    public const float BoneMaxLen = 0.46f;
+    public const float BoneThick = 0.045f;
+
+    // Old crypt (mausoleum, broken columns, graves, altar)
+    public const float MausoleumInset = 0.14f;
+    public const float MausoleumPlinthHeight = 0.36f;
+    public const float MausoleumWallHeight = 2.85f;
+    public const float MausoleumRoofPitchDeg = 28f;
+    public const float MausoleumDoorWidth = 1.28f;
+    public const float MausoleumDoorHeight = 2.10f;
+    public const float MausoleumPilasterWidth = 0.28f;
+
+    public const float BrokenColumnMinHeight = 1.15f;
+    public const float BrokenColumnMaxHeight = 2.75f;
+    public const float BrokenColumnPlinthHeight = 0.26f;
+    public const float BrokenColumnRadius = 0.30f;
+    public const int BrokenColumnSides = 8;
+
+    public const float GraveMoundWidth = 0.56f;
+    public const float GraveMoundLength = 0.86f;
+    public const float GraveMoundHeight = 0.14f;
+    public const float GraveStoneWidth = 0.44f;
+    public const float GraveStoneMinHeight = 0.64f;
+    public const float GraveStoneMaxHeight = 0.92f;
+    public const float GraveStoneThick = 0.11f;
+
+    public const float AltarInset = 0.12f;
+    public const float AltarDaisHeight = 0.22f;
+    public const float AltarLegHeight = 0.72f;
+    public const float AltarSlabHeight = 0.18f;
+
+    // Clearing points of interest (log cabin, woodcutter yard, charcoal burner, wayside shrine, wrecked wagon, watchtower)
+    public const int PoiLogSides = 6;
+    public const float PoiUvWood = 0.70f;
+    public const float PoiUvStone = 0.55f;
+
+    public const float LogCabinInset = 0.24f;
+    public const float LogCabinPlinthHeight = 0.26f;
+    public const float LogCabinLogRadius = 0.155f;
+    public const int LogCabinLogCourses = 7;
+    public const float LogCabinCornerOverhang = 0.22f;
+    public const float LogCabinRoofPitchDeg = 35f;
+    public const float LogCabinRoofOverhang = 0.36f;
+    public const float LogCabinDoorWidth = 0.94f;
+    public const float LogCabinDoorHeight = 1.82f;
+    public const float LogCabinWindowSize = 0.64f;
+    public const float LogCabinChimneySize = 0.54f;
+
+    public const float DryingRackInset = 0.14f;
+    public const float DryingRackHeight = 1.92f;
+    public const float DryingRackPostRadius = 0.065f;
+    public const float DryingRackLowRailY = 0.38f;
+    public const float DryingRackHideThick = 0.05f;
+    public const float DryingRackBraceSpan = 0.36f;
+
+    public const float WoodpileInset = 0.12f;
+    public const float WoodpileHeight = 1.22f;
+    public const float WoodpileStakeHeight = 1.38f;
+    public const float WoodpileStakeRadius = 0.055f;
+    public const float WoodpileLogRadius = 0.115f;
+    public const float WoodpileCoverThick = 0.08f;
+
+    public const float WoodShedInset = 0.20f;
+    public const float WoodShedPlinthHeight = 0.16f;
+    public const float WoodShedBackHeight = 2.05f;
+    public const float WoodShedFrontHeight = 2.68f;
+    public const float WoodShedPostSize = 0.17f;
+    public const float WoodShedDoorWidth = 1.08f;
+    public const float WoodShedDoorHeight = 1.92f;
+    public const float WoodShedRoofOverhang = 0.32f;
+
+    public const float CharcoalMoundInset = 0.08f;
+    public const float CharcoalMoundMinHeight = 1.68f;
+    public const float CharcoalMoundMaxHeight = 2.08f;
+    public const int CharcoalMoundSides = 8;
+    public const int CharcoalMoundStakes = 10;
+    public const float CharcoalMoundStakeHeight = 0.54f;
+    public const float CharcoalMoundVentRadius = 0.22f;
+
+    public const float LeanToInset = 0.18f;
+    public const float LeanToBackHeight = 1.08f;
+    public const float LeanToFrontHeight = 2.18f;
+    public const float LeanToPostRadius = 0.08f;
+    public const float LeanToRoofOverhang = 0.28f;
+    public const float LeanToBenchHeight = 0.56f;
+
+    public const float ShrineInset = 0.14f;
+    public const float ShrineStepsDepthRatio = 0.34f;
+    public const int ShrineStepCount = 3;
+    public const float ShrineDaisHeight = 0.54f;
+    public const float ShrineWallHeight = 2.10f;
+    public const float ShrineWallThick = 0.28f;
+    public const float ShrinePillarSize = 0.26f;
+    public const float ShrineRoofPitchDeg = 32f;
+    public const float ShrineRoofOverhang = 0.24f;
+    public const float ShrineStatuePedestalH = 0.42f;
+    public const float ShrineStatueBodyH = 0.92f;
+    public const float ShrineStatueHeadR = 0.15f;
+
+    public const float WagonInset = 0.14f;
+    public const float WagonTiltDeg = 27f;
+    public const float WagonBedHeight = 0.62f;
+    public const float WagonSideHeight = 0.58f;
+    public const float WagonHoopHeight = 1.12f;
+    public const float WagonWheelRadius = 0.46f;
+    public const int WagonWheelSpokes = 6;
+    public const float WagonShaftLength = 1.05f;
+
+    public const float WatchtowerInset = 0.18f;
+    public const float WatchtowerFootingH = 0.44f;
+    public const float WatchtowerFootingSize = 0.46f;
+    public const float WatchtowerDeckY = 4.15f;
+    public const float WatchtowerDeckThick = 0.18f;
+    public const float WatchtowerPostHeight = 5.65f;
+    public const float WatchtowerPostSize = 0.24f;
+    public const float WatchtowerBraceThick = 0.11f;
+    public const float WatchtowerRailHeight = 0.98f;
+    public const float WatchtowerRailThick = 0.10f;
+    public const float WatchtowerRoofPitchDeg = 32f;
+    public const float WatchtowerRoofOverhang = 0.38f;
+    public const float WatchtowerLadderWidth = 0.62f;
+    public const float WatchtowerLadderFootOut = 0.58f;
+    public const int WatchtowerLadderRungs = 10;
+
+    public const float FelledTrunkMinLen = 1.02f;
+    public const float FelledTrunkMaxLen = 1.32f;
+    public const float FelledTrunkRadius = 0.155f;
+    public const float StumpMinHeight = 0.38f;
+    public const float StumpMaxHeight = 0.54f;
+    public const float StumpBaseRadius = 0.31f;
+    public const float StumpTopRadius = 0.24f;
+    public const float ChoppingBlockHeight = 0.66f;
+    public const float ChoppingBlockRadius = 0.30f;
+    public const float AxeHandleLen = 0.64f;
+    public const float AxeHandleThick = 0.048f;
+    public const float AxeBladeLen = 0.22f;
+    public const float AxeBladeHeight = 0.13f;
+    public const float AxeBladeThick = 0.036f;
+
+    public const int CharcoalSackCount = 3;
+    public const float CharcoalSackRadius = 0.20f;
+    public const float CharcoalSackHeight = 0.44f;
+
+    public const int FlowerClusterCount = 6;
+    public const float FlowerSpreadRadius = 0.34f;
+    public const float FlowerStemHeight = 0.28f;
+    public const float FlowerBudRadius = 0.075f;
+
+    public const float BrokenWheelRadius = 0.44f;
+    public const float BrokenWheelRimThick = 0.065f;
+    public const int BrokenWheelSegments = 8;
+    public const float CargoCrateSize = 0.56f;
+    public const float CargoCrateTrim = 0.045f;
+    public const float CargoBarrelRadius = 0.24f;
+    public const float CargoBarrelHeight = 0.64f;
+    public const float CargoBarrelHoopThick = 0.045f;
 }
 
 // Frees per-forest dynamically allocated meshes, textures and materials when the forest root is destroyed.
@@ -196,6 +802,9 @@ public static class ForestVisuals
         public Material Trunk, PineTrunk, RockA, RockB, Undergrowth;
         public Material[] TreeLeaves, PineLeaves, Bushes;
         public Material Planks, DarkWood, Plaster, Stone, Roof, Window;
+        public Material CharredStone, CharredWood, CharredPlaster, CharredStoneBase, WellWater;
+        public Material TentClothA, TentClothB, Hide, Bone, CaveDark, Ember, Flame, GraveEarth;
+        public Material CutWood, SackCloth, Iron, FlowerYellow, FlowerRed, Ash;
         public Material ShallowWater, DeepWater;
     }
 
@@ -205,9 +814,10 @@ public static class ForestVisuals
         var root = new GameObject("Bosque");
         var owned = root.AddComponent<OwnedForestResources>();
         var palette = CreatePalette(map.Seed, errand != null && errand.Night, owned);
+        var charredFootprints = FindCharredFootprints(map);
 
-        BuildGroundAndSkirt(map, root.transform, owned);
-        BuildChunkedGeometry(map, palette, root.transform, owned);
+        BuildGroundAndSkirt(map, charredFootprints, root.transform, owned);
+        BuildChunkedGeometry(map, charredFootprints, palette, root.transform, owned);
         pickupVisuals = BuildPickups(map, run, palette.Style, root.transform);
         return root;
     }
@@ -254,6 +864,25 @@ public static class ForestVisuals
             Stone = style.Stone.Material,
             Roof = style.Roof.Material,
             Window = (night ? Furniture.WindowLit : Furniture.WindowDark).Material,
+            CharredStone = MaterialFor(ForestGameTuning.CharredStoneColor, 0f, Color.black, false, Furniture.Plaster, 0.06f),
+            CharredWood = MaterialFor(ForestGameTuning.CharredWoodColor, 0f, Color.black, false, Furniture.Grain, 0.06f),
+            CharredPlaster = MaterialFor(ForestGameTuning.CharredPlasterColor, 0f, Color.black, false, Furniture.Plaster, ForestGameTuning.CharredPlasterSmoothness),
+            CharredStoneBase = MaterialFor(ForestGameTuning.CharredStoneBaseColor, 0f, Color.black, false, Furniture.Plaster, ForestGameTuning.CharredStoneBaseSmoothness),
+            WellWater = Mat(ForestGameTuning.WellWaterColor, 0.85f),
+            TentClothA = MaterialFor(ForestGameTuning.TentClothColorA, 0f, Color.black, false, Furniture.Weave, 0.08f),
+            TentClothB = MaterialFor(ForestGameTuning.TentClothColorB, 0f, Color.black, false, Furniture.Weave, 0.08f),
+            Hide = MaterialFor(ForestGameTuning.HideClothColor, 0f, Color.black, false, Furniture.Weave, 0.12f),
+            Bone = Mat(ForestGameTuning.BoneColor, 0.28f),
+            CaveDark = Mat(ForestGameTuning.CaveDarkColor, 0.02f),
+            Ember = MaterialFor(ForestGameTuning.EmberColor, 0f, ForestGameTuning.EmberEmissionColor, false, null, 0.10f),
+            Flame = MaterialFor(ForestGameTuning.FlameColor, 0f, ForestGameTuning.FlameEmissionColor, false, null, 0.10f),
+            GraveEarth = Mat(ForestGameTuning.GraveEarthColor, 0.06f),
+            CutWood = MaterialFor(ForestGameTuning.CutWoodEndColor, 0f, Color.black, false, Furniture.Grain, 0.16f),
+            SackCloth = MaterialFor(ForestGameTuning.SackClothColor, 0f, Color.black, false, Furniture.Weave, 0.08f),
+            Iron = style.Metal.Material,
+            FlowerYellow = Mat(ForestGameTuning.HerbFlowerColor, 0.25f),
+            FlowerRed = Mat(ForestGameTuning.WaxSealColor, 0.25f),
+            Ash = Mat(ForestGameTuning.CharredAshColorA, 0.05f),
             ShallowWater = WaterMat(ForestGameTuning.ShallowWaterColor),
             DeepWater = WaterMat(ForestGameTuning.DeepWaterColor),
         };
@@ -261,7 +890,7 @@ public static class ForestVisuals
 
     // ---------- Ground chunks + outer margin skirt ----------
 
-    static void BuildGroundAndSkirt(ForestMap map, Transform root, OwnedForestResources owned)
+    static void BuildGroundAndSkirt(ForestMap map, List<CharredFootprint> charredFootprints, Transform root, OwnedForestResources owned)
     {
         var groundRoot = new GameObject("Suelo");
         groundRoot.transform.SetParent(root, false);
@@ -278,14 +907,14 @@ public static class ForestVisuals
             for (int cx0 = 0; cx0 < w; cx0 += cs)
             {
                 int cx1 = Math.Min(w, cx0 + cs);
-                BuildGroundChunk(map, cx0, cz0, cx1, cz1, noiseOx, noiseOz, groundRoot.transform, owned);
+                BuildGroundChunk(map, charredFootprints, cx0, cz0, cx1, cz1, noiseOx, noiseOz, groundRoot.transform, owned);
             }
         }
 
         BuildOuterSkirt(nav, noiseOx, noiseOz, groundRoot.transform, owned);
     }
 
-    static void BuildGroundChunk(ForestMap map, int cx0, int cz0, int cx1, int cz1, float ox, float oz, Transform parent, OwnedForestResources owned)
+    static void BuildGroundChunk(ForestMap map, List<CharredFootprint> charredFootprints, int cx0, int cz0, int cx1, int cz1, float ox, float oz, Transform parent, OwnedForestResources owned)
     {
         var nav = map.Nav;
         int cw = cx1 - cx0, ch = cz1 - cz0;
@@ -325,7 +954,7 @@ public static class ForestVisuals
             for (int px = 0; px < tw; px++)
             {
                 float fx = cx0 + px / (float)tpc;
-                pixels[pz * tw + px] = SampleGroundColor(map, fx, fz, ox, oz);
+                pixels[pz * tw + px] = SampleGroundColor(map, charredFootprints, fx, fz, ox, oz);
             }
         }
         var tex = new Texture2D(tw, th, TextureFormat.RGBA32, true)
@@ -401,7 +1030,7 @@ public static class ForestVisuals
         return 0f;
     }
 
-    static Color SampleGroundColor(ForestMap map, float fx, float fz, float ox, float oz)
+    static Color SampleGroundColor(ForestMap map, List<CharredFootprint> charredFootprints, float fx, float fz, float ox, float oz)
     {
         int cx = Mathf.Clamp(Mathf.FloorToInt(fx), 0, map.Nav.Width - 1);
         int cz = Mathf.Clamp(Mathf.FloorToInt(fz), 0, map.Nav.Height - 1);
@@ -450,7 +1079,7 @@ public static class ForestVisuals
 
         Color col = BaseColor(centreG);
         if (centreG == ForestGround.Field || centreG == ForestGround.Building || centreG == ForestGround.Deep)
-            return col;
+            return ApplyCharredAshTint(col, BaseColor(ForestGround.Grass), centreG, charredFootprints, fx, fz, ox, oz);
 
         // Soft organic edge blend across neighbouring ground cells.
         float fracX = fx - cx, fracZ = fz - cz;
@@ -479,12 +1108,68 @@ public static class ForestVisuals
             if (nb != centreG && nb != ForestGround.Field && nb != ForestGround.Building)
                 col = Color.Lerp(col, BaseColor(nb), (fracZ - (1f - blendR)) / (2f * blendR));
         }
-        return col;
+        return ApplyCharredAshTint(col, BaseColor(ForestGround.Grass), centreG, charredFootprints, fx, fz, ox, oz);
+    }
+
+    static Color ApplyCharredAshTint(Color col, Color grassCol, ForestGround centreG, List<CharredFootprint> footprints, float fx, float fz, float ox, float oz)
+    {
+        if (footprints == null || footprints.Count == 0) return col;
+        float bleed = ForestGameTuning.CharredAshOuterBleedCells;
+        float bestSd = float.MaxValue;
+        bool insideCharredCell = false;
+
+        for (int i = 0; i < footprints.Count; i++)
+        {
+            var fp = footprints[i];
+            if (fp.SpanX < ForestGameTuning.CharredMinFootprintSpan || fp.SpanZ < ForestGameTuning.CharredMinFootprintSpan)
+                continue;
+            float minX = fp.MinX + 0.5f, maxX = fp.MaxX + 0.5f;
+            float minZ = fp.MinZ + 0.5f, maxZ = fp.MaxZ + 0.5f;
+            if (fx < minX - bleed || fx > maxX + bleed || fz < minZ - bleed || fz > maxZ + bleed)
+                continue;
+
+            float dx = Mathf.Max(minX - fx, fx - maxX);
+            float dz = Mathf.Max(minZ - fz, fz - maxZ);
+            float sd = (dx > 0f || dz > 0f)
+                ? Mathf.Sqrt(Mathf.Max(0f, dx) * Mathf.Max(0f, dx) + Mathf.Max(0f, dz) * Mathf.Max(0f, dz))
+                : Mathf.Max(dx, dz);
+            if (sd < bestSd)
+            {
+                bestSd = sd;
+                if (centreG == ForestGround.Building && fp.Cells.Contains((Mathf.FloorToInt(fx), Mathf.FloorToInt(fz))))
+                    insideCharredCell = true;
+            }
+        }
+
+        if (bestSd >= bleed) return col;
+
+        float nCoarse = Mathf.PerlinNoise(fx * ForestGameTuning.CharredAshNoiseFreqCoarse + ox, fz * ForestGameTuning.CharredAshNoiseFreqCoarse + oz);
+        float nFine = Mathf.PerlinNoise(
+            fx * ForestGameTuning.CharredAshNoiseFreqFine + ox * ForestGameTuning.CharredAshFineOffsetScaleX,
+            fz * ForestGameTuning.CharredAshNoiseFreqFine + oz * ForestGameTuning.CharredAshFineOffsetScaleZ);
+        float ashNoise = nCoarse * ForestGameTuning.CharredAshCoarseWeight + nFine * (1f - ForestGameTuning.CharredAshCoarseWeight);
+        Color ashCol = Color.Lerp(ForestGameTuning.CharredAshColorA, ForestGameTuning.CharredAshColorB, ashNoise);
+
+        if (insideCharredCell && bestSd > 0f)
+            col = grassCol;
+
+        float ashBlend;
+        if (bestSd <= 0f)
+        {
+            ashBlend = Mathf.Lerp(ForestGameTuning.CharredAshInnerMin, ForestGameTuning.CharredAshInnerMax, ashNoise);
+        }
+        else
+        {
+            float t = 1f - bestSd / bleed;
+            t = t * t * (3f - 2f * t);
+            ashBlend = t * Mathf.Lerp(ForestGameTuning.CharredAshEdgeMin, ForestGameTuning.CharredAshEdgeMax, ashNoise);
+        }
+        return Color.Lerp(col, ashCol, ashBlend);
     }
 
     // ---------- Chunked static geometry: water, bridges, fences, house, props, undergrowth ----------
 
-    static void BuildChunkedGeometry(ForestMap map, Palette pal, Transform root, OwnedForestResources owned)
+    static void BuildChunkedGeometry(ForestMap map, List<CharredFootprint> charredFootprints, Palette pal, Transform root, OwnedForestResources owned)
     {
         var nav = map.Nav;
         int w = nav.Width, h = nav.Height, cs = ForestGameTuning.ChunkSize;
@@ -541,7 +1226,9 @@ public static class ForestVisuals
                     AddUndergrowth(nav, x, z, map.Seed, pal, m => Bucket(x, z, m));
             }
 
-        // 2. Props (trees, pines, bushes, rocks, fence posts, farmhouse).
+        // 2. Props (trees, pines, bushes, rocks, fence posts, buildings, enemy lair structures, and clearing POIs).
+        Transform firesRoot = null;
+        var gatePiers = new List<ForestProp>();
         for (int i = 0; i < map.Props.Count; i++)
         {
             var prop = map.Props[i];
@@ -565,10 +1252,168 @@ public static class ForestVisuals
                     AddFencePost(nav, prop, pal, get);
                     break;
                 case ForestPropKind.House:
-                    AddFarmHouse(map, prop, pal, get);
+                case ForestPropKind.Cottage:
+                    AddHouse(nav, prop, pal, get);
+                    break;
+                case ForestPropKind.Barn:
+                    AddBarn(nav, prop, pal, get);
+                    break;
+                case ForestPropKind.Stable:
+                    AddStable(nav, prop, pal, get);
+                    break;
+                case ForestPropKind.Mill:
+                    AddMill(nav, prop, pal, get);
+                    break;
+                case ForestPropKind.Well:
+                    AddWell(nav, prop, pal, get);
+                    break;
+                case ForestPropKind.Shed:
+                    AddShed(nav, prop, pal, get);
+                    break;
+                case ForestPropKind.WallPiece:
+                    if (!prop.Charred)
+                        AddWallPiece(nav, prop, map.Seed, pal, get);
+                    break;
+                case ForestPropKind.StandingStone:
+                    AddStandingStone(nav, prop, map.Seed, pal, get);
+                    break;
+                case ForestPropKind.FortWall:
+                    if (prop.Width >= ForestGameTuning.FortGatePierMinSpan && prop.Depth >= ForestGameTuning.FortGatePierMinSpan)
+                    {
+                        AddFortGatePier(nav, prop, map.Seed, pal, get);
+                        gatePiers.Add(prop);
+                    }
+                    else
+                    {
+                        AddFortWall(nav, prop, map.Seed, pal, get);
+                    }
+                    break;
+                case ForestPropKind.FortTower:
+                    AddFortTower(nav, prop, map.Seed, pal, get);
+                    break;
+                case ForestPropKind.CollapsedTower:
+                    AddCollapsedTower(nav, prop, map.Seed, pal, get);
+                    break;
+                case ForestPropKind.RuinedKeep:
+                    AddRuinedKeep(nav, prop, map.Seed, pal, get);
+                    break;
+                case ForestPropKind.Rubble:
+                    AddRubble(nav, prop, map.Seed, pal, get);
+                    break;
+                case ForestPropKind.Palisade:
+                    AddPalisade(nav, prop, map.Seed, pal, get);
+                    break;
+                case ForestPropKind.Tent:
+                    AddTent(nav, prop, map.Seed, pal, get);
+                    break;
+                case ForestPropKind.Lookout:
+                    AddLookout(nav, prop, pal, get);
+                    break;
+                case ForestPropKind.CrateStack:
+                    AddCrateStack(nav, prop, map.Seed, pal, get);
+                    break;
+                case ForestPropKind.Campfire:
+                case ForestPropKind.Bonfire:
+                    if (firesRoot == null)
+                    {
+                        var fireGo = new GameObject("Fogatas");
+                        fireGo.transform.SetParent(root, false);
+                        firesRoot = fireGo.transform;
+                    }
+                    AddFirePit(nav, prop, map.Seed, pal, get, firesRoot);
+                    break;
+                case ForestPropKind.GoblinHut:
+                    AddGoblinHut(nav, prop, map.Seed, pal, get);
+                    break;
+                case ForestPropKind.SpikedStakes:
+                    AddSpikedStakes(nav, prop, map.Seed, pal, get);
+                    break;
+                case ForestPropKind.BoneTotem:
+                    AddBoneTotem(nav, prop, map.Seed, pal, get);
+                    break;
+                case ForestPropKind.CaveOutcrop:
+                    AddCaveOutcrop(nav, prop, map.Seed, pal, get);
+                    break;
+                case ForestPropKind.Boulder:
+                    AddBoulder(nav, prop, map.Seed, pal, get);
+                    break;
+                case ForestPropKind.Bones:
+                    AddBones(nav, prop, map.Seed, pal, get);
+                    break;
+                case ForestPropKind.Mausoleum:
+                    AddMausoleum(nav, prop, map.Seed, pal, get);
+                    break;
+                case ForestPropKind.BrokenColumn:
+                    AddBrokenColumn(nav, prop, map.Seed, pal, get);
+                    break;
+                case ForestPropKind.Grave:
+                    AddGrave(nav, prop, map.Seed, pal, get);
+                    break;
+                case ForestPropKind.Altar:
+                    AddAltar(nav, prop, pal, get);
+                    break;
+                case ForestPropKind.LogCabin:
+                    AddLogCabin(nav, prop, map.Seed, pal, get);
+                    break;
+                case ForestPropKind.DryingRack:
+                    AddDryingRack(nav, prop, pal, get);
+                    break;
+                case ForestPropKind.Woodpile:
+                    AddWoodpile(nav, prop, map.Seed, pal, get);
+                    break;
+                case ForestPropKind.WoodShed:
+                    AddWoodShed(nav, prop, pal, get);
+                    break;
+                case ForestPropKind.CharcoalMound:
+                    AddCharcoalMound(nav, prop, map.Seed, pal, get);
+                    break;
+                case ForestPropKind.LeanTo:
+                    AddLeanTo(nav, prop, pal, get);
+                    break;
+                case ForestPropKind.WaysideShrine:
+                    AddWaysideShrine(nav, prop, pal, get);
+                    break;
+                case ForestPropKind.WreckedWagon:
+                    AddWreckedWagon(nav, prop, pal, get);
+                    break;
+                case ForestPropKind.Watchtower:
+                    AddWatchtower(nav, prop, pal, get);
+                    break;
+                case ForestPropKind.ColdCampfire:
+                    AddColdCampfire(nav, prop, map.Seed, pal, get);
+                    break;
+                case ForestPropKind.FelledTrunk:
+                    AddFelledTrunk(nav, prop, map.Seed, pal, get);
+                    break;
+                case ForestPropKind.TreeStump:
+                    AddTreeStump(nav, prop, map.Seed, pal, get);
+                    break;
+                case ForestPropKind.ChoppingBlock:
+                    AddChoppingBlock(nav, prop, map.Seed, pal, get);
+                    break;
+                case ForestPropKind.CharcoalSacks:
+                    AddCharcoalSacks(nav, prop, map.Seed, pal, get);
+                    break;
+                case ForestPropKind.FlowerBed:
+                    AddFlowerBed(nav, prop, map.Seed, pal, get);
+                    break;
+                case ForestPropKind.BrokenWheel:
+                    AddBrokenWheel(nav, prop, map.Seed, pal, get);
+                    break;
+                case ForestPropKind.CargoCrate:
+                    AddCargoCrate(nav, prop, map.Seed, pal, get);
+                    break;
+                case ForestPropKind.CargoBarrel:
+                    AddCargoBarrel(nav, prop, map.Seed, pal, get);
                     break;
             }
         }
+
+        if (gatePiers.Count >= 2)
+            BuildFortGateArches(nav, gatePiers, map.Seed, pal, Bucket);
+
+        if (charredFootprints.Count > 0)
+            BuildCharredRuins(nav, charredFootprints, map.Seed, pal, Bucket);
 
         // A band of pines outside the map hides the bare skirt on the horizon.
         int band = Mathf.RoundToInt(ForestGameTuning.OuterTreeBandMetres / nav.CellSize);
@@ -724,41 +1569,44 @@ public static class ForestVisuals
         AddBox(mb, new Vector3(wx, h * 0.5f, wz), Vector3.right, Vector3.forward, Vector3.up, w, h, w, 0.8f);
     }
 
-    // Simple timber-and-plaster farmhouse with stone plinth, pitched roof and door facing prop.Turn.
-    static void AddFarmHouse(ForestMap map, ForestProp prop, Palette pal, Func<Material, MeshBuilder> bucket)
-    {
-        var nav = map.Nav;
-        int minX = prop.X, maxX = prop.X, minZ = prop.Z, maxZ = prop.Z;
-        for (int z = Math.Max(0, prop.Z - 5); z <= Math.Min(nav.Height - 1, prop.Z + 5); z++)
-            for (int x = Math.Max(0, prop.X - 5); x <= Math.Min(nav.Width - 1, prop.X + 5); x++)
-            {
-                if (map.At(x, z) != ForestGround.Building) continue;
-                if (x < minX) minX = x;
-                if (x > maxX) maxX = x;
-                if (z < minZ) minZ = z;
-                if (z > maxZ) maxZ = z;
-            }
+    // ---------- Procedural site buildings (reading size and facing directly from ForestProp) ----------
 
+    static void GetPropFrame(CaveMap nav, ForestProp prop, float inset,
+        out Vector3 origin, out Vector3 right, out Vector3 forward, out Quaternion rot, out float localW, out float localD)
+    {
+        SiteCatalog.PropBounds(prop, out int minX, out int maxX, out int minZ, out int maxZ);
         var (wMinX, wMinZ) = nav.CellToWorld(minX, minZ);
         var (wMaxX, wMaxZ) = nav.CellToWorld(maxX, maxZ);
         float cx = (wMinX + wMaxX) * 0.5f;
         float cz = (wMinZ + wMaxZ) * 0.5f;
-        float spanX = (maxX - minX + 1) * nav.CellSize - ForestGameTuning.HouseInset;
-        float spanZ = (maxZ - minZ + 1) * nav.CellSize - ForestGameTuning.HouseInset;
+        float baseY = Relief.GroundHeight(nav, cx, cz);
+        origin = new Vector3(cx, baseY, cz);
 
-        // Rotate house frame by prop.Turn so local +Z faces toward the farm field.
-        Quaternion rot = Quaternion.Euler(0f, prop.Turn, 0f);
-        Vector3 right = rot * Vector3.right;
-        Vector3 forward = rot * Vector3.forward;
+        float spanX = Mathf.Max(ForestGameTuning.MinBuildingFootprint, (maxX - minX + 1) * nav.CellSize - inset);
+        float spanZ = Mathf.Max(ForestGameTuning.MinBuildingFootprint, (maxZ - minZ + 1) * nav.CellSize - inset);
+
+        rot = Quaternion.Euler(0f, prop.Turn, 0f);
+        right = rot * Vector3.right;
+        forward = rot * Vector3.forward;
         bool rotatedQuarter = Mathf.Abs(forward.x) > 0.5f;
-        float houseW = rotatedQuarter ? spanZ : spanX;
-        float houseD = rotatedQuarter ? spanX : spanZ;
-        float halfW = houseW * 0.5f, halfD = houseD * 0.5f;
+        localW = rotatedQuarter ? spanZ : spanX;
+        localD = rotatedQuarter ? spanX : spanZ;
+    }
 
-        Vector3 ToWorld(float lx, float ly, float lz) => new Vector3(cx, 0f, cz) + right * lx + Vector3.up * ly + forward * lz;
+    // Timber-and-plaster farmhouse generalised to cottages, regular houses, and two-story manor houses.
+    static void AddHouse(CaveMap nav, ForestProp prop, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, ForestGameTuning.HouseInset,
+            out Vector3 origin, out Vector3 right, out Vector3 forward, out Quaternion rot, out float houseW, out float houseD);
+        float halfW = houseW * 0.5f, halfD = houseD * 0.5f;
+        Vector3 ToWorld(float lx, float ly, float lz) => origin + right * lx + Vector3.up * ly + forward * lz;
+
+        bool isManor = prop.Kind == ForestPropKind.House && Math.Max(prop.Width, prop.Depth) >= ForestGameTuning.ManorHouseMinSpan;
+        bool isCottage = prop.Kind == ForestPropKind.Cottage;
 
         float plinthH = ForestGameTuning.HousePlinthHeight;
-        float wallH = ForestGameTuning.HouseWallHeight;
+        float wallH = isManor ? ForestGameTuning.ManorWallHeight
+            : (isCottage ? ForestGameTuning.CottageWallHeight : ForestGameTuning.HouseWallHeight);
         float wallTop = plinthH + wallH;
 
         var stoneMb = bucket(pal.Stone);
@@ -768,39 +1616,89 @@ public static class ForestVisuals
         var plankMb = bucket(pal.Planks);
         var winMb = bucket(pal.Window);
 
+        float doorW = isManor ? ForestGameTuning.ManorDoorWidth : ForestGameTuning.HouseDoorWidth;
+        float doorH = isManor ? ForestGameTuning.ManorDoorHeight : ForestGameTuning.HouseDoorHeight;
+
         // Stone plinth and doorway step.
-        AddBox(stoneMb, ToWorld(0f, plinthH * 0.5f, 0f), right, forward, Vector3.up, houseW + 0.14f, plinthH, houseD + 0.14f, 0.5f);
-        AddBox(stoneMb, ToWorld(0f, plinthH * 0.45f, halfD + 0.24f), right, forward, Vector3.up, 1.35f, plinthH * 0.9f, 0.42f, 0.5f);
+        AddBox(stoneMb, ToWorld(0f, plinthH * 0.5f, 0f), right, forward, Vector3.up,
+            houseW + ForestGameTuning.HousePlinthPad, plinthH, houseD + ForestGameTuning.HousePlinthPad, 0.5f);
+        AddBox(stoneMb, ToWorld(0f, plinthH * 0.45f, halfD + 0.24f), right, forward, Vector3.up,
+            doorW + 0.34f, plinthH * 0.9f, 0.42f, 0.5f);
 
         // Plaster main walls.
         AddBox(plasterMb, ToWorld(0f, plinthH + wallH * 0.5f, 0f), right, forward, Vector3.up, houseW, wallH, houseD, 0.5f);
 
-        // Timber corner posts, sill/eave plates, and side studs.
+        // Timber corner posts, sill/eave plates, optional mid-story belt, and spaced wall studs.
         foreach (float sx in new[] { -1f, 1f })
             foreach (float sz in new[] { -1f, 1f })
                 AddBox(frameMb, ToWorld(sx * (halfW - 0.06f), plinthH + wallH * 0.5f, sz * (halfD - 0.06f)), right, forward, Vector3.up,
                     0.20f, wallH, 0.20f, 0.8f);
         AddBox(frameMb, ToWorld(0f, plinthH + 0.08f, 0f), right, forward, Vector3.up, houseW + 0.06f, 0.16f, houseD + 0.06f, 0.8f);
         AddBox(frameMb, ToWorld(0f, wallTop - 0.08f, 0f), right, forward, Vector3.up, houseW + 0.06f, 0.18f, houseD + 0.06f, 0.8f);
-        foreach (float sx in new[] { -1f, 1f })
-            AddBox(frameMb, ToWorld(sx * (halfW + 0.01f), plinthH + wallH * 0.5f, 0f), right, forward, Vector3.up, 0.08f, wallH, 0.16f, 0.8f);
+        if (isManor)
+            AddBox(frameMb, ToWorld(0f, plinthH + wallH * ForestGameTuning.ManorUpperFloorRatio, 0f), right, forward, Vector3.up,
+                houseW + 0.08f, 0.18f, houseD + 0.08f, 0.8f);
+
+        int frontBays = Math.Max(1, Mathf.FloorToInt(houseW / ForestGameTuning.HouseStudSpacing));
+        for (int b = 1; b < frontBays; b++)
+        {
+            float lx = -halfW + houseW * b / frontBays;
+            if (Mathf.Abs(lx) > doorW * 0.65f)
+                AddBox(frameMb, ToWorld(lx, plinthH + wallH * 0.5f, halfD + 0.01f), right, forward, Vector3.up, 0.14f, wallH, 0.08f, 0.8f);
+            AddBox(frameMb, ToWorld(lx, plinthH + wallH * 0.5f, -halfD - 0.01f), right, forward, Vector3.up, 0.14f, wallH, 0.08f, 0.8f);
+        }
+        int sideBays = Math.Max(2, Mathf.FloorToInt(houseD / ForestGameTuning.HouseStudSpacing));
+        for (int b = 1; b < sideBays; b++)
+        {
+            float lz = -halfD + houseD * b / sideBays;
+            foreach (float sx in new[] { -1f, 1f })
+                AddBox(frameMb, ToWorld(sx * (halfW + 0.01f), plinthH + wallH * 0.5f, lz), right, forward, Vector3.up, 0.08f, wallH, 0.16f, 0.8f);
+        }
 
         // Framed wooden door on the front (+Z) face.
-        AddBox(plankMb, ToWorld(0f, plinthH + 1.0f, halfD + 0.02f), right, forward, Vector3.up, 1.02f, 2.0f, 0.08f, 0.6f);
-        foreach (float sx in new[] { -0.56f, 0.56f })
-            AddBox(frameMb, ToWorld(sx, plinthH + 1.02f, halfD + 0.04f), right, forward, Vector3.up, 0.12f, 2.04f, 0.12f, 0.8f);
-        AddBox(frameMb, ToWorld(0f, plinthH + 2.08f, halfD + 0.04f), right, forward, Vector3.up, 1.32f, 0.14f, 0.14f, 0.8f);
+        AddBox(plankMb, ToWorld(0f, plinthH + doorH * 0.5f, halfD + 0.02f), right, forward, Vector3.up, doorW, doorH, 0.08f, 0.6f);
+        foreach (float sx in new[] { -(doorW * 0.5f + 0.05f), doorW * 0.5f + 0.05f })
+            AddBox(frameMb, ToWorld(sx, plinthH + doorH * 0.5f + 0.02f, halfD + 0.04f), right, forward, Vector3.up, 0.12f, doorH + 0.04f, 0.12f, 0.8f);
+        AddBox(frameMb, ToWorld(0f, plinthH + doorH + 0.08f, halfD + 0.04f), right, forward, Vector3.up, doorW + 0.30f, 0.14f, 0.14f, 0.8f);
+        if (isManor)
+            AddBox(frameMb, ToWorld(0f, plinthH + doorH * 0.5f, halfD + 0.04f), right, forward, Vector3.up, 0.10f, doorH, 0.08f, 0.8f);
 
-        // Windows on front and side walls.
-        foreach (float sx in new[] { -halfW * 0.58f, halfW * 0.58f })
+        // Windows along front, rear, and side walls (two rows for manor houses, one row for regular/cottages).
+        float[] winRows = isManor
+            ? new[] { plinthH + ForestGameTuning.HouseWindowRowY, plinthH + wallH * ForestGameTuning.ManorUpperFloorRatio + ForestGameTuning.ManorUpperWindowOffsetY }
+            : new[] { plinthH + Mathf.Min(ForestGameTuning.HouseWindowRowY, wallH * 0.54f) };
+
+        int frontWinCount = Math.Max(2, Mathf.FloorToInt(houseW / ForestGameTuning.HouseWindowSpacing));
+        int sideWinCount = Math.Max(1, Mathf.FloorToInt(houseD / ForestGameTuning.HouseWindowSpacing));
+        float winW = ForestGameTuning.HouseWindowWidth;
+        float winH = ForestGameTuning.HouseWindowHeight;
+
+        for (int r = 0; r < winRows.Length; r++)
         {
-            AddBox(winMb, ToWorld(sx, plinthH + 1.35f, halfD + 0.02f), right, forward, Vector3.up, 0.72f, 0.82f, 0.06f, 1f);
-            AddBox(frameMb, ToWorld(sx, plinthH + 0.90f, halfD + 0.05f), right, forward, Vector3.up, 0.88f, 0.10f, 0.12f, 0.8f);
-        }
-        foreach (float side in new[] { -1f, 1f })
-        {
-            AddBox(winMb, ToWorld(side * (halfW + 0.02f), plinthH + 1.35f, -0.5f), right, forward, Vector3.up, 0.06f, 0.82f, 0.76f, 1f);
-            AddBox(frameMb, ToWorld(side * (halfW + 0.05f), plinthH + 0.90f, -0.5f), right, forward, Vector3.up, 0.12f, 0.10f, 0.92f, 0.8f);
+            float wy = winRows[r];
+            for (int wIdx = 0; wIdx < frontWinCount; wIdx++)
+            {
+                float lx = -halfW + (wIdx + 0.5f) * (houseW / frontWinCount);
+                if (r == 0 && Mathf.Abs(lx) < doorW * 0.5f + ForestGameTuning.HouseDoorClearance * 0.55f) continue;
+                if (Mathf.Abs(lx) + winW * 0.6f > halfW - 0.12f) continue;
+                AddBox(winMb, ToWorld(lx, wy, halfD + 0.02f), right, forward, Vector3.up, winW, winH, 0.06f, 1f);
+                AddBox(frameMb, ToWorld(lx, wy - winH * 0.5f - 0.04f, halfD + 0.05f), right, forward, Vector3.up, winW + 0.16f, 0.10f, 0.12f, 0.8f);
+            }
+            for (int wIdx = 0; wIdx < frontWinCount; wIdx++)
+            {
+                float lx = -halfW + (wIdx + 0.5f) * (houseW / frontWinCount);
+                if (Mathf.Abs(lx) + winW * 0.6f > halfW - 0.12f) continue;
+                AddBox(winMb, ToWorld(lx, wy, -halfD - 0.02f), right, forward, Vector3.up, winW, winH, 0.06f, 1f);
+                AddBox(frameMb, ToWorld(lx, wy - winH * 0.5f - 0.04f, -halfD - 0.05f), right, forward, Vector3.up, winW + 0.16f, 0.10f, 0.12f, 0.8f);
+            }
+            foreach (float side in new[] { -1f, 1f })
+                for (int wIdx = 0; wIdx < sideWinCount; wIdx++)
+                {
+                    float lz = -halfD + (wIdx + 0.5f) * (houseD / sideWinCount);
+                    if (Mathf.Abs(lz) + winW * 0.6f > halfD - 0.12f) continue;
+                    AddBox(winMb, ToWorld(side * (halfW + 0.02f), wy, lz), right, forward, Vector3.up, 0.06f, winH, winW, 1f);
+                    AddBox(frameMb, ToWorld(side * (halfW + 0.05f), wy - winH * 0.5f - 0.04f, lz), right, forward, Vector3.up, 0.12f, 0.10f, winW + 0.16f, 0.8f);
+                }
         }
 
         // Pitched shingle roof along local X (gables on left/right, slopes toward front/back).
@@ -825,21 +1723,3490 @@ public static class ForestVisuals
 
         // Triangular plaster gables on the two end walls.
         foreach (float side in new[] { -1f, 1f })
+            AddGableTriangle(plasterMb, ToWorld(side * halfW, wallTop, -halfD), ToWorld(side * halfW, wallTop, halfD),
+                ToWorld(side * halfW, wallTop + rise, 0f), right * side, side > 0f, houseD, rise);
+
+        // Stone chimney(s) rising through the rear slope.
+        if (isManor)
         {
-            Vector3 n = right * side;
-            Vector3 pA = ToWorld(side * halfW, wallTop, -halfD);
-            Vector3 pB = ToWorld(side * halfW, wallTop, halfD);
-            Vector3 pC = ToWorld(side * halfW, wallTop + rise, 0f);
-            int ia = plasterMb.Add(pA, new Vector2(0f, 0f), n);
-            int ib = plasterMb.Add(pB, new Vector2(houseD * 0.5f, 0f), n);
-            int ic = plasterMb.Add(pC, new Vector2(houseD * 0.25f, rise * 0.5f), n);
-            if (side > 0f) plasterMb.Tri(ia, ic, ib);
-            else plasterMb.Tri(ia, ib, ic);
+            foreach (float sx in new[] { -halfW * 0.56f, halfW * 0.56f })
+                AddBox(stoneMb, ToWorld(sx, wallTop + rise * 0.68f, -halfD * 0.32f), right, forward, Vector3.up,
+                    0.70f, rise * 1.15f + 0.65f, 0.70f, 0.5f);
+        }
+        else
+        {
+            AddBox(stoneMb, ToWorld(halfW * 0.52f, wallTop + rise * 0.65f, -halfD * 0.35f), right, forward, Vector3.up,
+                0.55f, rise * 1.15f + 0.5f, 0.55f, 0.5f);
+        }
+    }
+
+    // Timber barn with plank walls, tall double doors, and a big steep pitched roof.
+    static void AddBarn(CaveMap nav, ForestProp prop, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, ForestGameTuning.BarnInset,
+            out Vector3 origin, out Vector3 right, out Vector3 forward, out Quaternion rot, out float barnW, out float barnD);
+        float halfW = barnW * 0.5f, halfD = barnD * 0.5f;
+        Vector3 ToWorld(float lx, float ly, float lz) => origin + right * lx + Vector3.up * ly + forward * lz;
+
+        float plinthH = ForestGameTuning.HousePlinthHeight;
+        float wallH = ForestGameTuning.BarnWallHeight;
+        float wallTop = plinthH + wallH;
+
+        var stoneMb = bucket(pal.Stone);
+        var plankMb = bucket(pal.Planks);
+        var frameMb = bucket(pal.DarkWood);
+        var roofMb = bucket(pal.Roof);
+
+        // Stone foundation and plank main body.
+        AddBox(stoneMb, ToWorld(0f, plinthH * 0.5f, 0f), right, forward, Vector3.up, barnW + 0.14f, plinthH, barnD + 0.14f, 0.5f);
+        AddBox(plankMb, ToWorld(0f, plinthH + wallH * 0.5f, 0f), right, forward, Vector3.up, barnW, wallH, barnD, 0.5f);
+
+        // Heavy dark-wood corner posts, horizontal timber rails, and side buttress posts.
+        foreach (float sx in new[] { -1f, 1f })
+            foreach (float sz in new[] { -1f, 1f })
+                AddBox(frameMb, ToWorld(sx * (halfW - 0.06f), plinthH + wallH * 0.5f, sz * (halfD - 0.06f)), right, forward, Vector3.up,
+                    0.24f, wallH, 0.24f, 0.8f);
+        AddBox(frameMb, ToWorld(0f, plinthH + 0.10f, 0f), right, forward, Vector3.up, barnW + 0.08f, 0.18f, barnD + 0.08f, 0.8f);
+        AddBox(frameMb, ToWorld(0f, wallTop - 0.10f, 0f), right, forward, Vector3.up, barnW + 0.08f, 0.20f, barnD + 0.08f, 0.8f);
+        int bays = Math.Max(2, Mathf.FloorToInt(barnW / ForestGameTuning.HouseStudSpacing));
+        for (int b = 1; b < bays; b++)
+        {
+            float lx = -halfW + barnW * b / bays;
+            AddBox(frameMb, ToWorld(lx, plinthH + wallH * 0.5f, -halfD - 0.02f), right, forward, Vector3.up, 0.18f, wallH, 0.10f, 0.8f);
+        }
+        int sideBays = Math.Max(2, Mathf.FloorToInt(barnD / ForestGameTuning.HouseStudSpacing));
+        for (int b = 1; b < sideBays; b++)
+        {
+            float lz = -halfD + barnD * b / sideBays;
+            foreach (float sx in new[] { -1f, 1f })
+                AddBox(frameMb, ToWorld(sx * (halfW + 0.02f), plinthH + wallH * 0.5f, lz), right, forward, Vector3.up, 0.10f, wallH, 0.18f, 0.8f);
         }
 
-        // Small stone chimney rising through the rear slope.
-        AddBox(stoneMb, ToWorld(halfW * 0.52f, wallTop + rise * 0.65f, -halfD * 0.35f), right, forward, Vector3.up,
-            0.55f, rise * 1.15f + 0.5f, 0.55f, 0.5f);
+        // Tall double barn doors on the front (+Z) face with frame and cross-bracing.
+        float doorW = Mathf.Min(ForestGameTuning.BarnDoorMaxWidth, barnW * ForestGameTuning.BarnDoorWidthRatio);
+        float doorH = ForestGameTuning.BarnDoorHeight;
+        float leafW = doorW * 0.5f - 0.04f;
+        foreach (float side in new[] { -1f, 1f })
+        {
+            float lx = side * (leafW * 0.5f + 0.03f);
+            AddBox(plankMb, ToWorld(lx, plinthH + doorH * 0.5f, halfD + 0.04f), right, forward, Vector3.up, leafW, doorH, 0.10f, 0.6f);
+            AddBox(frameMb, ToWorld(lx, plinthH + doorH * 0.5f, halfD + 0.09f), right, forward, Vector3.up, leafW - 0.08f, 0.12f, 0.06f, 0.8f);
+            AddBox(frameMb, ToWorld(lx, plinthH + 0.22f, halfD + 0.09f), right, forward, Vector3.up, leafW - 0.08f, 0.12f, 0.06f, 0.8f);
+            AddBox(frameMb, ToWorld(lx, plinthH + doorH - 0.22f, halfD + 0.09f), right, forward, Vector3.up, leafW - 0.08f, 0.12f, 0.06f, 0.8f);
+        }
+        foreach (float sx in new[] { -(doorW * 0.5f + 0.08f), doorW * 0.5f + 0.08f })
+            AddBox(frameMb, ToWorld(sx, plinthH + doorH * 0.5f + 0.04f, halfD + 0.06f), right, forward, Vector3.up, 0.16f, doorH + 0.08f, 0.16f, 0.8f);
+        AddBox(frameMb, ToWorld(0f, plinthH + doorH + 0.10f, halfD + 0.06f), right, forward, Vector3.up, doorW + 0.36f, 0.18f, 0.18f, 0.8f);
+        AddBox(frameMb, ToWorld(0f, plinthH + doorH * 0.5f, halfD + 0.08f), right, forward, Vector3.up, 0.10f, doorH, 0.10f, 0.8f);
+
+        // Big steep pitched roof with generous overhang and plank gables.
+        float pitch = ForestGameTuning.BarnRoofPitchDeg;
+        float rad = pitch * Mathf.Deg2Rad;
+        float over = ForestGameTuning.BarnRoofOverhang;
+        float thick = ForestGameTuning.HouseRoofThickness;
+        float rise = halfD * Mathf.Tan(rad);
+        float slopeLen = (halfD + over) / Mathf.Cos(rad);
+        float ridgeLen = barnW + over * 2f;
+
+        foreach (float side in new[] { -1f, 1f })
+        {
+            Quaternion slopeRot = rot * Quaternion.Euler(side * pitch, 0f, 0f);
+            Vector3 sx = slopeRot * Vector3.right;
+            Vector3 sy = slopeRot * Vector3.up;
+            Vector3 sz = slopeRot * Vector3.forward;
+            Vector3 mid = ToWorld(0f, wallTop + (rise - over * Mathf.Tan(rad)) * 0.5f, side * (halfD + over) * 0.5f) + sy * (thick * 0.5f);
+            AddBox(roofMb, mid, sx, sz, sy, ridgeLen, thick, slopeLen, 0.5f);
+        }
+        AddBox(roofMb, ToWorld(0f, wallTop + rise + thick * 0.7f, 0f), right, forward, Vector3.up, ridgeLen + 0.08f, 0.16f, 0.34f, 0.5f);
+
+        foreach (float side in new[] { -1f, 1f })
+            AddGableTriangle(plankMb, ToWorld(side * halfW, wallTop, -halfD), ToWorld(side * halfW, wallTop, halfD),
+                ToWorld(side * halfW, wallTop + rise, 0f), right * side, side > 0f, barnD, rise);
+    }
+
+    // Low open-front wooden stable with posts, stall dividers, and a sloped lean-to roof.
+    static void AddStable(CaveMap nav, ForestProp prop, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, ForestGameTuning.StableInset,
+            out Vector3 origin, out Vector3 right, out Vector3 forward, out Quaternion rot, out float stableW, out float stableD);
+        float halfW = stableW * 0.5f, halfD = stableD * 0.5f;
+        Vector3 ToWorld(float lx, float ly, float lz) => origin + right * lx + Vector3.up * ly + forward * lz;
+
+        float baseH = ForestGameTuning.StableBaseHeight;
+        float backH = ForestGameTuning.StableBackWallHeight;
+        float frontH = ForestGameTuning.StableFrontHeight;
+        float wt = ForestGameTuning.StableWallThick;
+        float postSz = ForestGameTuning.StablePostSize;
+
+        var stoneMb = bucket(pal.Stone);
+        var plankMb = bucket(pal.Planks);
+        var frameMb = bucket(pal.DarkWood);
+        var roofMb = bucket(pal.Roof);
+
+        // Cobble pad, solid back wall (-Z), and side walls (+/-X).
+        AddBox(stoneMb, ToWorld(0f, baseH * 0.5f, 0f), right, forward, Vector3.up, stableW, baseH, stableD, 0.5f);
+        AddBox(plankMb, ToWorld(0f, baseH + backH * 0.5f, -halfD + wt * 0.5f), right, forward, Vector3.up, stableW, backH, wt, 0.6f);
+        float midWallH = (backH + frontH) * 0.5f;
+        foreach (float side in new[] { -1f, 1f })
+            AddBox(plankMb, ToWorld(side * (halfW - wt * 0.5f), baseH + midWallH * 0.5f, 0f), right, forward, Vector3.up, wt, midWallH, stableD, 0.6f);
+
+        // Open front (+Z) row of timber posts, eave beam, and interior half-height stall dividers.
+        int bays = Math.Max(2, Mathf.RoundToInt(stableW / ForestGameTuning.StablePostSpacing));
+        for (int i = 0; i <= bays; i++)
+        {
+            float lx = -halfW + postSz * 0.5f + (stableW - postSz) * i / bays;
+            AddBox(frameMb, ToWorld(lx, baseH + frontH * 0.5f, halfD - postSz * 0.5f), right, forward, Vector3.up, postSz, frontH, postSz, 0.8f);
+            if (i > 0 && i < bays)
+            {
+                AddBox(frameMb, ToWorld(lx, baseH + ForestGameTuning.StableStallRailY * 0.5f, -0.15f), right, forward, Vector3.up,
+                    0.10f, ForestGameTuning.StableStallRailY, stableD - wt - postSz, 0.8f);
+            }
+        }
+        AddBox(frameMb, ToWorld(0f, baseH + frontH - 0.10f, halfD - postSz * 0.5f), right, forward, Vector3.up, stableW, 0.18f, postSz + 0.04f, 0.8f);
+        AddBox(frameMb, ToWorld(0f, baseH + backH - 0.10f, -halfD + wt * 0.5f), right, forward, Vector3.up, stableW, 0.16f, wt + 0.04f, 0.8f);
+
+        // Single-slope lean-to roof higher at the open front (+Z) sloping down to the back (-Z).
+        float over = ForestGameTuning.StableRoofOverhang;
+        float pitchRad = Mathf.Atan2(frontH - backH, stableD);
+        float pitchDeg = pitchRad * Mathf.Rad2Deg;
+        float slopeLen = (stableD + over * 2f) / Mathf.Cos(pitchRad);
+        Quaternion slopeRot = rot * Quaternion.Euler(-pitchDeg, 0f, 0f);
+        Vector3 sx = slopeRot * Vector3.right;
+        Vector3 sy = slopeRot * Vector3.up;
+        Vector3 sz = slopeRot * Vector3.forward;
+        Vector3 roofMid = ToWorld(0f, baseH + midWallH + ForestGameTuning.HouseRoofThickness * 0.5f, 0f);
+        AddBox(roofMb, roofMid, sx, sz, sy, stableW + over * 2f, ForestGameTuning.HouseRoofThickness, slopeLen, 0.5f);
+    }
+
+    // Tapered stone-and-plaster windmill tower with conical roof and four wooden sails.
+    static void AddMill(CaveMap nav, ForestProp prop, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, ForestGameTuning.MillInset,
+            out Vector3 origin, out Vector3 right, out Vector3 forward, out _, out float millW, out float millD);
+        float radius = Mathf.Min(millW, millD) * 0.5f;
+        float yawRad = prop.Turn * Mathf.Deg2Rad;
+        Vector3 ToWorld(float lx, float ly, float lz) => origin + right * lx + Vector3.up * ly + forward * lz;
+
+        float plinthH = ForestGameTuning.MillPlinthHeight;
+        float stoneH = ForestGameTuning.MillStoneTierHeight;
+        float plasterH = ForestGameTuning.MillPlasterTierHeight;
+        float rPlinth = radius;
+        float rBase = radius * ForestGameTuning.MillBaseRadiusRatio;
+        float rMid = radius * ForestGameTuning.MillMidRadiusRatio;
+        float rTop = radius * ForestGameTuning.MillTopRadiusRatio;
+        int sides = ForestGameTuning.MillSides;
+
+        var stoneMb = bucket(pal.Stone);
+        var plasterMb = bucket(pal.Plaster);
+        var frameMb = bucket(pal.DarkWood);
+        var plankMb = bucket(pal.Planks);
+        var roofMb = bucket(pal.Roof);
+        var winMb = bucket(pal.Window);
+
+        // Stone base plinth, lower tapered stone tier, upper tapered plaster tier, and timber rings.
+        AddTaperedPrism(stoneMb, origin, rPlinth, rPlinth * 0.96f, plinthH, sides, yawRad);
+        AddTaperedPrism(stoneMb, origin + Vector3.up * plinthH, rBase, rMid, stoneH, sides, yawRad);
+        float midY = plinthH + stoneH;
+        AddTaperedPrism(plasterMb, origin + Vector3.up * midY, rMid, rTop, plasterH, sides, yawRad);
+        AddTaperedPrism(frameMb, origin + Vector3.up * (midY - 0.10f), rMid + 0.08f, rMid + 0.08f, 0.20f, sides, yawRad);
+        float eaveY = midY + plasterH;
+        AddTaperedPrism(frameMb, origin + Vector3.up * (eaveY - 0.14f), rTop + 0.10f, rTop + 0.10f, 0.22f, sides, yawRad);
+
+        // Conical shingled roof and wooden finial.
+        AddCone(roofMb, origin + Vector3.up * (eaveY - 0.05f), rTop + ForestGameTuning.MillRoofOverhang,
+            ForestGameTuning.MillRoofHeight, sides, yawRad);
+        AddBox(frameMb, ToWorld(0f, eaveY + ForestGameTuning.MillRoofHeight + 0.22f, 0f), right, forward, Vector3.up, 0.16f, 0.55f, 0.16f, 0.8f);
+
+        // Ground doorway on front (+Z) face and upper tower windows.
+        AddBox(stoneMb, ToWorld(0f, plinthH * 0.5f, rBase + 0.16f), right, forward, Vector3.up, 1.35f, plinthH, 0.45f, 0.5f);
+        AddBox(plankMb, ToWorld(0f, plinthH + 0.98f, rBase - 0.06f), right, forward, Vector3.up, 0.96f, 1.96f, 0.24f, 0.6f);
+        AddBox(frameMb, ToWorld(0f, plinthH + 2.02f, rBase - 0.04f), right, forward, Vector3.up, 1.20f, 0.14f, 0.28f, 0.8f);
+        foreach (float side in new[] { -1f, 1f })
+            AddBox(winMb, ToWorld(side * (rMid * 0.92f), midY + plasterH * 0.42f, 0f), right, forward, Vector3.up, 0.14f, 0.72f, 0.56f, 1f);
+
+        // Wooden hub axle and four angled wooden lattice sails on the front (+Z) face.
+        float axleY = ForestGameTuning.MillAxleY;
+        float axleZ = rTop + ForestGameTuning.MillAxleStickOut;
+        AddBox(frameMb, ToWorld(0f, axleY, axleZ * 0.55f), right, forward, Vector3.up, 0.34f, 0.34f, axleZ + 0.35f, 0.8f);
+        AddBox(frameMb, ToWorld(0f, axleY, axleZ), right, forward, Vector3.up, 0.46f, 0.46f, 0.34f, 0.8f);
+
+        float sailLen = ForestGameTuning.MillSailLength;
+        float sailW = ForestGameTuning.MillSailWidth;
+        int slats = ForestGameTuning.MillSailSlats;
+        for (int s = 0; s < ForestGameTuning.MillSailCount; s++)
+        {
+            float ang = (ForestGameTuning.MillSailStartAngleDeg + s * ForestGameTuning.MillSailStepAngleDeg) * Mathf.Deg2Rad;
+            Vector3 armDir = (right * Mathf.Cos(ang) + Vector3.up * Mathf.Sin(ang)).normalized;
+            Vector3 latDir = (-right * Mathf.Sin(ang) + Vector3.up * Mathf.Cos(ang)).normalized;
+            Vector3 hubPos = ToWorld(0f, axleY, axleZ + 0.08f);
+
+            // Main spar.
+            AddBox(frameMb, hubPos + armDir * (sailLen * 0.5f), armDir, forward, latDir, sailLen, 0.12f, 0.12f, 0.8f);
+            // Outer lattice rail.
+            float latticeStart = sailLen * 0.24f;
+            float latticeSpan = sailLen - latticeStart;
+            AddBox(plankMb, hubPos + armDir * (latticeStart + latticeSpan * 0.5f) + latDir * (sailW * 0.85f),
+                armDir, forward, latDir, latticeSpan, 0.07f, 0.06f, 0.8f);
+            // Cross slats.
+            for (int k = 0; k < slats; k++)
+            {
+                float d = latticeStart + latticeSpan * (k + 0.5f) / slats;
+                AddBox(plankMb, hubPos + armDir * d + latDir * (sailW * 0.45f),
+                    armDir, forward, latDir, 0.14f, sailW * 0.85f, 0.05f, 0.8f);
+            }
+        }
+    }
+
+    // Stone-ring village well with water recess, two timber posts, windlass, and small pitched roof.
+    static void AddWell(CaveMap nav, ForestProp prop, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, ForestGameTuning.WellInset,
+            out Vector3 origin, out Vector3 right, out Vector3 forward, out Quaternion rot, out float wellW, out float wellD);
+        float span = Mathf.Min(wellW, wellD);
+        Vector3 ToWorld(float lx, float ly, float lz) => origin + right * lx + Vector3.up * ly + forward * lz;
+
+        var stoneMb = bucket(pal.Stone);
+        var frameMb = bucket(pal.DarkWood);
+        var plankMb = bucket(pal.Planks);
+        var roofMb = bucket(pal.Roof);
+        var waterMb = bucket(pal.WellWater);
+
+        float apronH = ForestGameTuning.WellApronHeight;
+        AddBox(stoneMb, ToWorld(0f, apronH * 0.5f, 0f), right, forward, Vector3.up, wellW, apronH, wellD, 0.5f);
+
+        // Octagonal stone ring built from thick wall blocks around a water core.
+        float outerR = span * ForestGameTuning.WellOuterRadiusRatio;
+        float innerR = span * ForestGameTuning.WellInnerRadiusRatio;
+        float midR = (outerR + innerR) * 0.5f;
+        float rimThick = outerR - innerR;
+        float rimH = ForestGameTuning.WellRimHeight;
+        int segs = ForestGameTuning.WellRingSegments;
+        float segLen = 2f * outerR * Mathf.Sin(Mathf.PI / segs) + 0.05f;
+        for (int s = 0; s < segs; s++)
+        {
+            float ang = 2f * Mathf.PI * s / segs;
+            Vector3 radial = right * Mathf.Cos(ang) + forward * Mathf.Sin(ang);
+            Vector3 tangent = -right * Mathf.Sin(ang) + forward * Mathf.Cos(ang);
+            AddBox(stoneMb, origin + radial * midR + Vector3.up * (apronH + rimH * 0.5f),
+                radial, tangent, Vector3.up, rimThick, rimH, segLen, 0.6f);
+        }
+        AddTaperedPrism(waterMb, origin + Vector3.up * apronH, innerR + 0.04f, innerR + 0.04f,
+            ForestGameTuning.WellWaterY, segs, 0f);
+
+        // Two posts, windlass roller, and small pitched roof.
+        float postX = outerR - ForestGameTuning.WellPostSize * 0.4f;
+        float postH = ForestGameTuning.WellPostHeight;
+        foreach (float side in new[] { -1f, 1f })
+            AddBox(frameMb, ToWorld(side * postX, apronH + postH * 0.5f, 0f), right, forward, Vector3.up,
+                ForestGameTuning.WellPostSize, postH, ForestGameTuning.WellPostSize, 0.8f);
+        AddBox(plankMb, ToWorld(0f, apronH + ForestGameTuning.WellWindlassY, 0f), right, forward, Vector3.up,
+            postX * 2f, 0.14f, 0.14f, 0.8f);
+
+        float roofBaseY = apronH + postH;
+        float halfSpan = outerR + ForestGameTuning.WellRoofOverhang;
+        float pitch = ForestGameTuning.WellRoofPitchDeg;
+        float rad = pitch * Mathf.Deg2Rad;
+        float rise = halfSpan * Mathf.Tan(rad);
+        float slopeLen = halfSpan / Mathf.Cos(rad);
+        float ridgeLen = (postX + ForestGameTuning.WellRoofOverhang) * 2f;
+        foreach (float side in new[] { -1f, 1f })
+        {
+            Quaternion slopeRot = rot * Quaternion.Euler(side * pitch, 0f, 0f);
+            Vector3 sx = slopeRot * Vector3.right;
+            Vector3 sy = slopeRot * Vector3.up;
+            Vector3 sz = slopeRot * Vector3.forward;
+            Vector3 mid = ToWorld(0f, roofBaseY + rise * 0.5f, side * halfSpan * 0.5f) + sy * 0.05f;
+            AddBox(roofMb, mid, sx, sz, sy, ridgeLen, 0.10f, slopeLen, 0.5f);
+        }
+        AddBox(frameMb, ToWorld(0f, roofBaseY + rise + 0.06f, 0f), right, forward, Vector3.up, ridgeLen + 0.04f, 0.12f, 0.18f, 0.8f);
+    }
+
+    // Small plank hut with sloped shed roof and front wooden door.
+    static void AddShed(CaveMap nav, ForestProp prop, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, ForestGameTuning.ShedInset,
+            out Vector3 origin, out Vector3 right, out Vector3 forward, out Quaternion rot, out float shedW, out float shedD);
+        float halfW = shedW * 0.5f, halfD = shedD * 0.5f;
+        Vector3 ToWorld(float lx, float ly, float lz) => origin + right * lx + Vector3.up * ly + forward * lz;
+
+        float plinthH = ForestGameTuning.ShedPlinthHeight;
+        float backH = ForestGameTuning.ShedBackHeight;
+        float frontH = ForestGameTuning.ShedFrontHeight;
+        float avgH = (backH + frontH) * 0.5f;
+
+        var stoneMb = bucket(pal.Stone);
+        var plankMb = bucket(pal.Planks);
+        var frameMb = bucket(pal.DarkWood);
+        var roofMb = bucket(pal.Roof);
+
+        AddBox(stoneMb, ToWorld(0f, plinthH * 0.5f, 0f), right, forward, Vector3.up, shedW + 0.08f, plinthH, shedD + 0.08f, 0.5f);
+        AddBox(plankMb, ToWorld(0f, plinthH + backH * 0.5f, 0f), right, forward, Vector3.up, shedW, backH, shedD, 0.6f);
+        // Front fascia strip and side roof-slope wedges up to higher front eave.
+        float diffH = frontH - backH;
+        AddBox(plankMb, ToWorld(0f, plinthH + backH + diffH * 0.5f, halfD - 0.10f), right, forward, Vector3.up, shedW, diffH, 0.20f, 0.6f);
+        foreach (float side in new[] { -1f, 1f })
+            AddGableTriangle(plankMb, ToWorld(side * halfW, plinthH + backH, -halfD), ToWorld(side * halfW, plinthH + backH, halfD),
+                ToWorld(side * halfW, plinthH + frontH, halfD), right * side, side > 0f, shedD, diffH);
+
+        foreach (float sx in new[] { -1f, 1f })
+            foreach (float sz in new[] { -1f, 1f })
+            {
+                float h = sz > 0f ? frontH : backH;
+                AddBox(frameMb, ToWorld(sx * (halfW - 0.05f), plinthH + h * 0.5f, sz * (halfD - 0.05f)), right, forward, Vector3.up, 0.16f, h, 0.16f, 0.8f);
+            }
+
+        // Front door.
+        float doorW = ForestGameTuning.ShedDoorWidth;
+        float doorH = ForestGameTuning.ShedDoorHeight;
+        AddBox(frameMb, ToWorld(0f, plinthH + doorH * 0.5f, halfD + 0.03f), right, forward, Vector3.up, doorW, doorH, 0.08f, 0.6f);
+        AddBox(plankMb, ToWorld(0f, plinthH + doorH * 0.5f, halfD + 0.05f), right, forward, Vector3.up, doorW - 0.14f, doorH - 0.12f, 0.05f, 0.6f);
+
+        // Sloped shed roof.
+        float over = ForestGameTuning.ShedRoofOverhang;
+        float pitchRad = Mathf.Atan2(diffH, shedD);
+        float slopeLen = (shedD + over * 2f) / Mathf.Cos(pitchRad);
+        Quaternion slopeRot = rot * Quaternion.Euler(-pitchRad * Mathf.Rad2Deg, 0f, 0f);
+        Vector3 sx2 = slopeRot * Vector3.right;
+        Vector3 sy2 = slopeRot * Vector3.up;
+        Vector3 sz2 = slopeRot * Vector3.forward;
+        AddBox(roofMb, ToWorld(0f, plinthH + avgH + ForestGameTuning.HouseRoofThickness * 0.5f, 0f),
+            sx2, sz2, sy2, shedW + over * 2f, ForestGameTuning.HouseRoofThickness, slopeLen, 0.5f);
+    }
+
+    // Irregular stone wall piece (ruins or charred broken farm walls of varied height matching blocked cells).
+    static void AddWallPiece(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        SiteCatalog.PropBounds(prop, out int minX, out int maxX, out int minZ, out int maxZ);
+        float cell = nav.CellSize;
+        float minH = prop.Charred ? ForestGameTuning.CharredWallMinHeight : ForestGameTuning.WallMinHeight;
+        float maxH = prop.Charred ? ForestGameTuning.CharredWallMaxHeight : ForestGameTuning.WallMaxHeight;
+
+        for (int gz = minZ; gz <= maxZ; gz++)
+            for (int gx = minX; gx <= maxX; gx++)
+            {
+                var (wx, wz) = nav.CellToWorld(gx, gz);
+                float baseY = Relief.GroundHeight(nav, wx, wz);
+                float hRand = Hash01(gx * 73 + gz * 37, mapSeed);
+                bool isEnd = (minX != maxX && (gx == minX || gx == maxX)) || (minZ != maxZ && (gz == minZ || gz == maxZ));
+                float colH = Mathf.Lerp(minH, maxH, isEnd ? hRand * 0.65f : hRand);
+
+                float y = baseY;
+                int course = 0;
+                while (y < baseY + colH)
+                {
+                    float ch = Mathf.Min(ForestGameTuning.WallCourseHeight, baseY + colH - y);
+                    if (ch < ForestGameTuning.WallMinCourseHeight) break;
+                    float jx = (Hash01(gx * 19 + course * 53, mapSeed + gz) - 0.5f) * 2f * ForestGameTuning.WallJitterXZ;
+                    float jz = (Hash01(gz * 29 + course * 41, mapSeed + gx) - 0.5f) * 2f * ForestGameTuning.WallJitterXZ;
+                    float shrink = course * ForestGameTuning.WallCourseShrink;
+                    float bw = Mathf.Max(ForestGameTuning.WallMinBlockSpan, cell - ForestGameTuning.WallInset - shrink);
+                    float bd = Mathf.Max(ForestGameTuning.WallMinBlockSpan, cell - ForestGameTuning.WallInset - shrink);
+
+                    Material mat;
+                    if (prop.Charred)
+                        mat = course > 0 || hRand > 0.45f ? pal.CharredStone : pal.Stone;
+                    else
+                        mat = ((gx + gz + course + mapSeed) % 3) == 0 ? pal.Stone : (((gx + course) & 1) == 0 ? pal.RockA : pal.RockB);
+
+                    AddBox(bucket(mat), new Vector3(wx + jx, y + ch * 0.5f, wz + jz), Vector3.right, Vector3.forward, Vector3.up, bw, ch, bd, 0.6f);
+                    y += ch;
+                    course++;
+                }
+
+                // Occasional charred timber stub atop broken burnt farm walls.
+                if (prop.Charred && Hash01(gx * 101 + gz * 17, mapSeed) > ForestGameTuning.CharredTimberChance)
+                    AddBox(bucket(pal.CharredWood), new Vector3(wx, y + 0.16f, wz), Vector3.right, Vector3.forward, Vector3.up,
+                        0.22f, 0.36f, 0.22f, 0.8f);
+            }
+    }
+
+    // ---------- Burnt farm charred ruins (thin continuous walls, posts, beams, house rafters, interior debris) ----------
+
+    struct CharredSegment
+    {
+        public int MinX, MaxX, MinZ, MaxZ;
+        public SiteFacing Facing;
+    }
+
+    sealed class CharredFootprint
+    {
+        public int MinX, MaxX, MinZ, MaxZ;
+        public int SpanX, SpanZ;
+        public bool IsHouse;
+        public bool RidgeAlongX;
+        public int GableSide; // -1 for min end, +1 for max end, 0 if no gable roof
+        public readonly HashSet<(int x, int z)> Cells = new HashSet<(int x, int z)>();
+        public readonly Dictionary<(int x, int z), SiteFacing> CellFacing = new Dictionary<(int x, int z), SiteFacing>();
+    }
+
+    struct CharredTallPoint
+    {
+        public int Gx, Gz;
+        public Vector3 Top;
+        public bool IsGableCorner;
+    }
+
+    struct CharredBeamCandidate
+    {
+        public Vector3 A, B;
+        public float Length;
+        public int MidGx, MidGz;
+    }
+
+    static List<CharredFootprint> FindCharredFootprints(ForestMap map)
+    {
+        var result = new List<CharredFootprint>();
+        var segments = new List<CharredSegment>();
+        var nav = map.Nav;
+
+        for (int i = 0; i < map.Props.Count; i++)
+        {
+            var prop = map.Props[i];
+            if (prop.Kind != ForestPropKind.WallPiece || !prop.Charred) continue;
+            if (!nav.InBounds(prop.X, prop.Z)) continue;
+            SiteCatalog.PropBounds(prop, out int minX, out int maxX, out int minZ, out int maxZ);
+            segments.Add(new CharredSegment
+            {
+                MinX = minX,
+                MaxX = maxX,
+                MinZ = minZ,
+                MaxZ = maxZ,
+                Facing = SiteCatalog.TurnToFacing(prop.Turn),
+            });
+        }
+
+        if (segments.Count == 0) return result;
+
+        var visited = new bool[segments.Count];
+        var queue = new Queue<int>();
+        for (int i = 0; i < segments.Count; i++)
+        {
+            if (visited[i]) continue;
+            visited[i] = true;
+            queue.Enqueue(i);
+
+            var fp = new CharredFootprint
+            {
+                MinX = int.MaxValue,
+                MaxX = int.MinValue,
+                MinZ = int.MaxValue,
+                MaxZ = int.MinValue,
+            };
+
+            while (queue.Count > 0)
+            {
+                int curIdx = queue.Dequeue();
+                var seg = segments[curIdx];
+                if (seg.MinX < fp.MinX) fp.MinX = seg.MinX;
+                if (seg.MaxX > fp.MaxX) fp.MaxX = seg.MaxX;
+                if (seg.MinZ < fp.MinZ) fp.MinZ = seg.MinZ;
+                if (seg.MaxZ > fp.MaxZ) fp.MaxZ = seg.MaxZ;
+
+                for (int gz = seg.MinZ; gz <= seg.MaxZ; gz++)
+                    for (int gx = seg.MinX; gx <= seg.MaxX; gx++)
+                    {
+                        fp.Cells.Add((gx, gz));
+                        fp.CellFacing[(gx, gz)] = seg.Facing;
+                    }
+
+                for (int j = 0; j < segments.Count; j++)
+                {
+                    if (visited[j]) continue;
+                    if (!AreCharredSegmentsLinked(seg, segments[j])) continue;
+                    visited[j] = true;
+                    queue.Enqueue(j);
+                }
+            }
+
+            fp.SpanX = fp.MaxX - fp.MinX + 1;
+            fp.SpanZ = fp.MaxZ - fp.MinZ + 1;
+            result.Add(fp);
+        }
+
+        // Identify the house footprint (smaller qualifying building footprint gets the burnt gable rafters).
+        int houseIdx = -1;
+        int smallestArea = int.MaxValue;
+        for (int i = 0; i < result.Count; i++)
+        {
+            var fp = result[i];
+            if (fp.SpanX < ForestGameTuning.CharredMinRoofSpan || fp.SpanZ < ForestGameTuning.CharredMinRoofSpan)
+                continue;
+            int area = fp.SpanX * fp.SpanZ;
+            if (area < smallestArea)
+            {
+                smallestArea = area;
+                houseIdx = i;
+            }
+        }
+
+        if (houseIdx >= 0)
+        {
+            var house = result[houseIdx];
+            house.IsHouse = true;
+            house.RidgeAlongX = house.SpanX >= house.SpanZ;
+            house.GableSide = ChooseTallerGableSide(house, map.Seed);
+        }
+
+        return result;
+    }
+
+    static bool AreCharredSegmentsLinked(CharredSegment a, CharredSegment b)
+    {
+        int dxGap = Math.Max(0, Math.Max(a.MinX - b.MaxX, b.MinX - a.MaxX));
+        int dzGap = Math.Max(0, Math.Max(a.MinZ - b.MaxZ, b.MinZ - a.MaxZ));
+        if (dxGap + dzGap <= 1) return true;
+        if (dxGap > ForestGameTuning.CharredClusterMaxAxisGap || dzGap > ForestGameTuning.CharredClusterMaxAxisGap)
+            return false;
+        if (dxGap + dzGap > ForestGameTuning.CharredClusterMaxManhattanGap)
+            return false;
+        return IsOnInwardSide(a, b) && IsOnInwardSide(b, a);
+    }
+
+    static bool IsOnInwardSide(CharredSegment wall, CharredSegment other)
+    {
+        switch (wall.Facing)
+        {
+            case SiteFacing.North: return other.MinZ >= wall.MinZ;
+            case SiteFacing.South: return other.MaxZ <= wall.MaxZ;
+            case SiteFacing.East: return other.MinX >= wall.MinX;
+            default: return other.MaxX <= wall.MaxX;
+        }
+    }
+
+    static int ChooseTallerGableSide(CharredFootprint fp, int mapSeed)
+    {
+        int scoreMin = ScoreGableEnd(fp, -1);
+        int scoreMax = ScoreGableEnd(fp, 1);
+        if (scoreMin != scoreMax) return scoreMin > scoreMax ? -1 : 1;
+        return Hash01(fp.MinX * 43 + fp.MinZ * 29, mapSeed) < 0.5f ? -1 : 1;
+    }
+
+    static int ScoreGableEnd(CharredFootprint fp, int side)
+    {
+        int corners = 0, edgeCells = 0, adjacentCells = 0;
+        int checkSteps = ForestGameTuning.CharredGableAdjacentCheckCells;
+        if (fp.RidgeAlongX)
+        {
+            int gx = side < 0 ? fp.MinX : fp.MaxX;
+            int step = side < 0 ? 1 : -1;
+            if (fp.Cells.Contains((gx, fp.MinZ))) corners++;
+            if (fp.Cells.Contains((gx, fp.MaxZ))) corners++;
+            for (int gz = fp.MinZ; gz <= fp.MaxZ; gz++)
+                if (fp.Cells.Contains((gx, gz))) edgeCells++;
+            for (int k = 1; k <= checkSteps; k++)
+            {
+                if (fp.Cells.Contains((gx + step * k, fp.MinZ))) adjacentCells++;
+                if (fp.Cells.Contains((gx + step * k, fp.MaxZ))) adjacentCells++;
+            }
+        }
+        else
+        {
+            int gz = side < 0 ? fp.MinZ : fp.MaxZ;
+            int step = side < 0 ? 1 : -1;
+            if (fp.Cells.Contains((fp.MinX, gz))) corners++;
+            if (fp.Cells.Contains((fp.MaxX, gz))) corners++;
+            for (int gx = fp.MinX; gx <= fp.MaxX; gx++)
+                if (fp.Cells.Contains((gx, gz))) edgeCells++;
+            for (int k = 1; k <= checkSteps; k++)
+            {
+                if (fp.Cells.Contains((fp.MinX, gz + step * k))) adjacentCells++;
+                if (fp.Cells.Contains((fp.MaxX, gz + step * k))) adjacentCells++;
+            }
+        }
+        return corners * ForestGameTuning.CharredGableCornerScoreWeight
+            + edgeCells * ForestGameTuning.CharredGableEdgeScoreWeight
+            + adjacentCells;
+    }
+
+    static void BuildCharredRuins(CaveMap nav, List<CharredFootprint> footprints, int mapSeed, Palette pal, Func<int, int, Material, MeshBuilder> bucket)
+    {
+        float noiseOx = Hash01(mapSeed, ForestGameTuning.CharredNoiseSaltX) * ForestGameTuning.CharredNoiseOffsetSpan;
+        float noiseOz = Hash01(mapSeed, ForestGameTuning.CharredNoiseSaltZ) * ForestGameTuning.CharredNoiseOffsetSpan;
+
+        for (int i = 0; i < footprints.Count; i++)
+        {
+            var fp = footprints[i];
+            var tallPoints = new List<CharredTallPoint>();
+            AddCharredFootprintWalls(nav, fp, mapSeed, noiseOx, noiseOz, pal, bucket, tallPoints);
+            if (fp.IsHouse && fp.GableSide != 0)
+                AddCharredHouseRoof(nav, fp, mapSeed, noiseOx, noiseOz, pal, bucket);
+            AddCharredOverheadBeams(nav, fp, mapSeed, pal, bucket, tallPoints);
+            if (fp.SpanX >= ForestGameTuning.CharredMinFootprintSpan && fp.SpanZ >= ForestGameTuning.CharredMinFootprintSpan)
+                AddCharredInteriorDebris(nav, fp, mapSeed, pal, bucket);
+        }
+    }
+
+    static void AddCharredFootprintWalls(CaveMap nav, CharredFootprint fp, int mapSeed, float noiseOx, float noiseOz,
+        Palette pal, Func<int, int, Material, MeshBuilder> bucket, List<CharredTallPoint> tallPoints)
+    {
+        float cell = nav.CellSize;
+        float halfCell = cell * 0.5f;
+        float halfPlaster = ForestGameTuning.CharredWallThickness * 0.5f;
+        float halfStone = ForestGameTuning.CharredStoneBaseThickness * 0.5f;
+        float stoneButtInset = halfStone - halfPlaster;
+        float gapMargin = ForestGameTuning.CharredWallGapMargin;
+
+        var (minWx, minWz) = nav.CellToWorld(fp.MinX, fp.MinZ);
+        var (maxWx, maxWz) = nav.CellToWorld(fp.MaxX, fp.MaxZ);
+        Vector3 fpCenter = new Vector3((minWx + maxWx) * 0.5f, 0f, (minWz + maxWz) * 0.5f);
+
+        // 1. Continuous horizontal runs along X.
+        for (int gz = fp.MinZ; gz <= fp.MaxZ; gz++)
+        {
+            int gx = fp.MinX;
+            while (gx <= fp.MaxX)
+            {
+                if (!fp.Cells.Contains((gx, gz))) { gx++; continue; }
+                int x0 = gx;
+                while (gx + 1 <= fp.MaxX && fp.Cells.Contains((gx + 1, gz))) gx++;
+                int x1 = gx;
+                gx++;
+
+                if (x1 == x0) continue;
+
+                bool startIsCorner = HasVerticalNeighbor(fp, x0, gz) || IsFootprintCorner(fp, x0, gz);
+                bool endIsCorner = HasVerticalNeighbor(fp, x1, gz) || IsFootprintCorner(fp, x1, gz);
+                var (wx0, wz) = nav.CellToWorld(x0, gz);
+                var (wx1, _) = nav.CellToWorld(x1, gz);
+                float startW = startIsCorner ? wx0 - halfPlaster : wx0 - halfCell + gapMargin;
+                float endW = endIsCorner ? wx1 + halfPlaster : wx1 + halfCell - gapMargin;
+
+                AddCharredRun(nav, fp, true, x0, x1, gz, startW, endW, wz, startIsCorner, endIsCorner,
+                    startIsCorner ? -stoneButtInset : 0f, endIsCorner ? -stoneButtInset : 0f,
+                    fpCenter, mapSeed, noiseOx, noiseOz, pal, bucket, tallPoints);
+            }
+        }
+
+        // 2. Continuous vertical runs along Z (split at cells shared with horizontal runs to avoid corner overlap).
+        for (int gx = fp.MinX; gx <= fp.MaxX; gx++)
+        {
+            int gz = fp.MinZ;
+            while (gz <= fp.MaxZ)
+            {
+                if (!fp.Cells.Contains((gx, gz))) { gz++; continue; }
+                int z0 = gz;
+                while (gz + 1 <= fp.MaxZ && fp.Cells.Contains((gx, gz + 1))) gz++;
+                int z1 = gz;
+                gz++;
+
+                if (z1 == z0) continue;
+
+                int segStart = z0;
+                for (int z = z0 + 1; z <= z1; z++)
+                {
+                    bool splitHere = z == z1 || HasHorizontalNeighbor(fp, gx, z);
+                    if (!splitHere) continue;
+
+                    bool startTouchesH = HasHorizontalNeighbor(fp, gx, segStart);
+                    bool endTouchesH = HasHorizontalNeighbor(fp, gx, z);
+                    bool startIsFpCorner = IsFootprintCorner(fp, gx, segStart);
+                    bool endIsFpCorner = IsFootprintCorner(fp, gx, z);
+                    bool startIsCorner = startTouchesH || startIsFpCorner;
+                    bool endIsCorner = endTouchesH || endIsFpCorner;
+
+                    var (wx, wzA) = nav.CellToWorld(gx, segStart);
+                    var (_, wzB) = nav.CellToWorld(gx, z);
+                    float startW = startTouchesH ? wzA + halfPlaster : (startIsFpCorner ? wzA - halfPlaster : wzA - halfCell + gapMargin);
+                    float endW = endTouchesH ? wzB - halfPlaster : (endIsFpCorner ? wzB + halfPlaster : wzB + halfCell - gapMargin);
+
+                    if (endW - startW > ForestGameTuning.CharredMinStripLength)
+                    {
+                        float sStart = startTouchesH ? stoneButtInset : (startIsFpCorner ? -stoneButtInset : 0f);
+                        float sEnd = endTouchesH ? stoneButtInset : (endIsFpCorner ? -stoneButtInset : 0f);
+                        AddCharredRun(nav, fp, false, segStart, z, gx, startW, endW, wx, startIsCorner, endIsCorner,
+                            sStart, sEnd, fpCenter, mapSeed, noiseOx, noiseOz, pal, bucket, tallPoints);
+                    }
+                    segStart = z;
+                }
+            }
+        }
+
+        // 3. Isolated single-cell charred walls (if any lack orthogonal wall neighbors).
+        for (int gz = fp.MinZ; gz <= fp.MaxZ; gz++)
+            for (int gx = fp.MinX; gx <= fp.MaxX; gx++)
+            {
+                if (!fp.Cells.Contains((gx, gz))) continue;
+                if (HasHorizontalNeighbor(fp, gx, gz) || HasVerticalNeighbor(fp, gx, gz)) continue;
+
+                SiteFacing face = fp.CellFacing.TryGetValue((gx, gz), out var f) ? f : SiteFacing.North;
+                bool runAlongX = face == SiteFacing.North || face == SiteFacing.South;
+                var (wx, wz) = nav.CellToWorld(gx, gz);
+                float startW = (runAlongX ? wx : wz) - halfCell + gapMargin;
+                float endW = (runAlongX ? wx : wz) + halfCell - gapMargin;
+                AddCharredRun(nav, fp, runAlongX, runAlongX ? gx : gz, runAlongX ? gx : gz, runAlongX ? gz : gx,
+                    startW, endW, runAlongX ? wz : wx, false, false, 0f, 0f, fpCenter, mapSeed, noiseOx, noiseOz, pal, bucket, tallPoints);
+            }
+
+        // 4. Corner timber posts and short broken corner-return masonry turns staying inside corner cells.
+        for (int gz = fp.MinZ; gz <= fp.MaxZ; gz++)
+            for (int gx = fp.MinX; gx <= fp.MaxX; gx++)
+            {
+                if (!fp.Cells.Contains((gx, gz))) continue;
+                bool isStructCorner = HasHorizontalNeighbor(fp, gx, gz) && HasVerticalNeighbor(fp, gx, gz);
+                bool isFpCorner = IsFootprintCorner(fp, gx, gz);
+                if (!isStructCorner && !isFpCorner) continue;
+
+                var (wx, wz) = nav.CellToWorld(gx, gz);
+                float baseY = Relief.GroundHeight(nav, wx, wz);
+                float cornerH = SampleCharredWallHeight(fp, gx, gz, ForestGameTuning.CharredNoEndDistance, mapSeed, noiseOx, noiseOz);
+                bool isGableCorner = IsHouseGableCorner(fp, gx, gz);
+
+                float hPost = Hash01(gx * 89 + gz * 53, mapSeed);
+                float overshoot = isGableCorner
+                    ? ForestGameTuning.CharredGablePostOvershoot
+                    : Mathf.Lerp(ForestGameTuning.CharredCornerPostMinOvershoot, ForestGameTuning.CharredCornerPostMaxOvershoot, hPost);
+                float postH = cornerH + overshoot;
+                Vector3 postBase = new Vector3(wx, baseY - ForestGameTuning.CharredWallBottomSink, wz);
+                Vector3 postTop = new Vector3(wx, baseY + postH, wz);
+
+                if (!isGableCorner && !isStructCorner && Hash01(gx * 67 + gz * 103, mapSeed) < ForestGameTuning.CharredCornerLeanChance)
+                {
+                    Vector3 inward = new Vector3(fpCenter.x - wx, 0f, fpCenter.z - wz);
+                    if (inward.sqrMagnitude > ForestGameTuning.CharredMinStripLength)
+                    {
+                        inward.Normalize();
+                        float leanDeg = Mathf.Lerp(ForestGameTuning.CharredCornerLeanMaxDeg * 0.5f,
+                            ForestGameTuning.CharredCornerLeanMaxDeg, Hash01(gx * 131 + gz * 23, mapSeed));
+                        float leanRad = leanDeg * Mathf.Deg2Rad;
+                        postTop = postBase + (Vector3.up * Mathf.Cos(leanRad) + inward * Mathf.Sin(leanRad)) * (postH + ForestGameTuning.CharredWallBottomSink);
+                    }
+                }
+
+                float postSz = ForestGameTuning.CharredCornerPostSize;
+                AddBeam(bucket(gx, gz, pal.CharredWood), postBase, postTop, postSz, postSz, ForestGameTuning.CharredWoodUvTile);
+
+                if (cornerH >= ForestGameTuning.CharredOverheadBeamMinY)
+                {
+                    tallPoints.Add(new CharredTallPoint
+                    {
+                        Gx = gx,
+                        Gz = gz,
+                        Top = new Vector3(wx, baseY + cornerH, wz),
+                        IsGableCorner = isGableCorner,
+                    });
+                }
+
+                // Broken corner return turning along the missing perpendicular perimeter edge, staying strictly inside this corner cell.
+                if (isFpCorner && !isStructCorner)
+                {
+                    float returnLen = halfCell - halfPlaster - ForestGameTuning.CharredCornerReturnMargin;
+                    if (returnLen > ForestGameTuning.CharredMinStripLength)
+                    {
+                        int dirX = gx == fp.MinX ? 1 : -1;
+                        int dirZ = gz == fp.MinZ ? 1 : -1;
+                        if (!fp.Cells.Contains((gx + dirX, gz)))
+                            AddCharredCornerReturn(nav, fp, gx, gz, new Vector3(dirX, 0f, 0f), cornerH, returnLen,
+                                stoneButtInset, mapSeed, pal, bucket);
+                        if (!fp.Cells.Contains((gx, gz + dirZ)))
+                            AddCharredCornerReturn(nav, fp, gx, gz, new Vector3(0f, 0f, dirZ), cornerH, returnLen,
+                                stoneButtInset, mapSeed, pal, bucket);
+                    }
+                }
+            }
+    }
+
+    static void AddCharredRun(CaveMap nav, CharredFootprint fp, bool alongX, int c0, int c1, int fixedCoord,
+        float startW, float endW, float fixedW, bool startIsCorner, bool endIsCorner,
+        float stoneStartInset, float stoneEndInset, Vector3 fpCenter, int mapSeed, float noiseOx, float noiseOz,
+        Palette pal, Func<int, int, Material, MeshBuilder> bucket, List<CharredTallPoint> tallPoints)
+    {
+        float length = endW - startW;
+        if (length <= ForestGameTuning.CharredMinStripLength) return;
+
+        float cell = nav.CellSize;
+        int subSegs = Math.Max(2, Mathf.RoundToInt((length / cell) * ForestGameTuning.CharredWallSubSegsPerCell));
+        int stations = subSegs + 1;
+        var wallH = new float[stations];
+        var stoneH = new float[stations];
+        var groundY = new float[stations];
+
+        var (refW0, refWFixed) = alongX ? nav.CellToWorld(c0, fixedCoord) : nav.CellToWorld(fixedCoord, c0);
+        float cellOriginW = alongX ? refW0 : refWFixed;
+
+        for (int i = 0; i < stations; i++)
+        {
+            float t = i / (float)subSegs;
+            float wPos = Mathf.Lerp(startW, endW, t);
+            float wx = alongX ? wPos : fixedW;
+            float wz = alongX ? fixedW : wPos;
+            float gridAlong = c0 + (wPos - cellOriginW) / cell;
+            float gxF = alongX ? gridAlong : fixedCoord;
+            float gzF = alongX ? fixedCoord : gridAlong;
+
+            float dStart = startIsCorner ? ForestGameTuning.CharredNoEndDistance : (wPos - startW) / cell;
+            float dEnd = endIsCorner ? ForestGameTuning.CharredNoEndDistance : (endW - wPos) / cell;
+            float distToFreeEnd = Mathf.Min(dStart, dEnd);
+
+            groundY[i] = Relief.GroundHeight(nav, wx, wz);
+            wallH[i] = SampleCharredWallHeight(fp, gxF, gzF, distToFreeEnd, mapSeed, noiseOx, noiseOz);
+            stoneH[i] = SampleCharredStoneHeight(gxF, gzF, wallH[i], mapSeed);
+        }
+
+        int midCell = (c0 + c1) / 2;
+        int midGx = alongX ? midCell : fixedCoord;
+        int midGz = alongX ? fixedCoord : midCell;
+        Vector3 startPos = alongX ? new Vector3(startW, 0f, fixedW) : new Vector3(fixedW, 0f, startW);
+        Vector3 runDir = alongX ? Vector3.right : Vector3.forward;
+
+        AddBrokenWallStrip(
+            bucket(midGx, midGz, pal.CharredStoneBase),
+            bucket(midGx, midGz, pal.CharredPlaster),
+            startPos, runDir, length, groundY, wallH, stoneH,
+            stoneStartInset, stoneEndInset, !startIsCorner || stoneStartInset <= 0f, !endIsCorner || stoneEndInset <= 0f);
+
+        var woodMb = bucket(midGx, midGz, pal.CharredWood);
+
+        // End timber posts at free broken ends (some leaning inward and away from the walkable gap).
+        if (!startIsCorner)
+        {
+            float postW = Mathf.Min(endW, startW + ForestGameTuning.CharredEndPostInset);
+            float pWx = alongX ? postW : fixedW;
+            float pWz = alongX ? fixedW : postW;
+            int pGx = alongX ? c0 : fixedCoord;
+            int pGz = alongX ? fixedCoord : c0;
+            AddCharredEndPost(woodMb, nav, pGx, pGz, pWx, pWz, -runDir, fpCenter, wallH[0], mapSeed);
+        }
+        if (!endIsCorner && c1 > c0)
+        {
+            float postW = Mathf.Max(startW, endW - ForestGameTuning.CharredEndPostInset);
+            float pWx = alongX ? postW : fixedW;
+            float pWz = alongX ? fixedW : postW;
+            int pGx = alongX ? c1 : fixedCoord;
+            int pGz = alongX ? fixedCoord : c1;
+            AddCharredEndPost(woodMb, nav, pGx, pGz, pWx, pWz, runDir, fpCenter, wallH[stations - 1], mapSeed);
+        }
+
+        // Intermediate charred framing stud on longer runs (also provides a tall anchor point).
+        int runCells = c1 - c0 + 1;
+        if (runCells >= ForestGameTuning.CharredStudMinRunCells)
+        {
+            int studCell = startIsCorner ? c0 + 2 : (endIsCorner ? c1 - 2 : (c0 + c1) / 2);
+            int sGx = alongX ? studCell : fixedCoord;
+            int sGz = alongX ? fixedCoord : studCell;
+            var (sWx, sWz) = nav.CellToWorld(sGx, sGz);
+            float sBaseY = Relief.GroundHeight(nav, sWx, sWz);
+            float sWallH = SampleCharredWallHeight(fp, sGx, sGz, ForestGameTuning.CharredNoEndDistance, mapSeed, noiseOx, noiseOz);
+            float studH = sWallH + ForestGameTuning.CharredStudOvershoot;
+            Vector3 studCenter = new Vector3(sWx, sBaseY + studH * 0.5f, sWz);
+            Vector3 acrossDir = Vector3.Cross(runDir, Vector3.up).normalized;
+            AddBox(woodMb, studCenter, runDir, acrossDir, Vector3.up,
+                ForestGameTuning.CharredStudWidth, studH, ForestGameTuning.CharredStudDepth, ForestGameTuning.CharredWoodUvTile);
+
+            if (sWallH >= ForestGameTuning.CharredOverheadBeamMinY)
+            {
+                tallPoints.Add(new CharredTallPoint
+                {
+                    Gx = sGx,
+                    Gz = sGz,
+                    Top = new Vector3(sWx, sBaseY + sWallH, sWz),
+                    IsGableCorner = false,
+                });
+            }
+        }
+
+        // Surviving wall-plate top beam along the taller portion of a standing wall run.
+        if (runCells >= ForestGameTuning.CharredWallPlateMinRunCells)
+        {
+            float h0 = wallH[0];
+            float h1 = wallH[stations - 1];
+            float tallH = Mathf.Max(h0, h1);
+            if (tallH >= ForestGameTuning.CharredWallPlateMinHeight
+                && Hash01(midGx * 59 + midGz * 97, mapSeed) < ForestGameTuning.CharredWallPlateChance)
+            {
+                bool fromStart = h0 >= h1;
+                float span = Mathf.Min(length - ForestGameTuning.CharredEndPostInset, ForestGameTuning.CharredWallPlateSpanCells * cell);
+                if (span > cell)
+                {
+                    float wA = fromStart ? startW : endW;
+                    float wB = fromStart ? startW + span : endW - span;
+                    float idxBF = Mathf.Clamp01((wB - startW) / length) * subSegs;
+                    int idxB = Mathf.Clamp(Mathf.RoundToInt(idxBF), 0, stations - 1);
+                    int idxA = fromStart ? 0 : stations - 1;
+                    float yA = groundY[idxA] + wallH[idxA] - ForestGameTuning.CharredWallPlateDrop;
+                    float yB = groundY[idxB] + Mathf.Max(wallH[idxB], wallH[idxA] - ForestGameTuning.CharredWallPlateTiltDrop) - ForestGameTuning.CharredWallPlateDrop;
+                    Vector3 pA = alongX ? new Vector3(wA, yA, fixedW) : new Vector3(fixedW, yA, wA);
+                    Vector3 pB = alongX ? new Vector3(wB, yB, fixedW) : new Vector3(fixedW, yB, wB);
+                    AddBeam(woodMb, pA, pB, ForestGameTuning.CharredTopBeamWidth, ForestGameTuning.CharredTopBeamHeight, ForestGameTuning.CharredWoodUvTile);
+                }
+            }
+        }
+    }
+
+    static void AddCharredEndPost(MeshBuilder woodMb, CaveMap nav, int gx, int gz, float wx, float wz,
+        Vector3 gapDir, Vector3 fpCenter, float wallTopH, int mapSeed)
+    {
+        float baseY = Relief.GroundHeight(nav, wx, wz);
+        float hOvershoot = Hash01(gx * 71 + gz * 109, mapSeed);
+        float postH = wallTopH + Mathf.Lerp(ForestGameTuning.CharredEndPostMinOvershoot, ForestGameTuning.CharredEndPostMaxOvershoot, hOvershoot);
+        Vector3 postBase = new Vector3(wx, baseY - ForestGameTuning.CharredWallBottomSink, wz);
+
+        bool leans = Hash01(gx * 137 + gz * 43, mapSeed) < ForestGameTuning.CharredEndPostLeanChance;
+        if (leans)
+        {
+            Vector3 toInterior = new Vector3(fpCenter.x - wx, 0f, fpCenter.z - wz);
+            Vector3 perpInward = toInterior - gapDir * Vector3.Dot(toInterior, gapDir);
+            if (perpInward.sqrMagnitude > ForestGameTuning.CharredMinStripLength) perpInward.Normalize();
+            else perpInward = Vector3.Cross(Vector3.up, gapDir).normalized;
+
+            // Lean inward toward the ruined interior and back along the wall so it never enters the walkable gap.
+            Vector3 leanDir = (perpInward * ForestGameTuning.CharredLeanInwardWeight - gapDir * ForestGameTuning.CharredLeanBackWeight).normalized;
+            float leanDeg = Mathf.Lerp(ForestGameTuning.CharredPostLeanMinDeg, ForestGameTuning.CharredPostLeanMaxDeg,
+                Hash01(gx * 47 + gz * 163, mapSeed));
+            float leanRad = leanDeg * Mathf.Deg2Rad;
+            float totalLen = postH + ForestGameTuning.CharredWallBottomSink;
+            Vector3 postTop = postBase + (Vector3.up * Mathf.Cos(leanRad) + leanDir * Mathf.Sin(leanRad)) * totalLen;
+            AddBeam(woodMb, postBase, postTop, ForestGameTuning.CharredLeaningPostSize, ForestGameTuning.CharredLeaningPostSize, ForestGameTuning.CharredWoodUvTile);
+        }
+        else
+        {
+            Vector3 acrossDir = Vector3.Cross(gapDir, Vector3.up).normalized;
+            Vector3 center = new Vector3(wx, baseY + postH * 0.5f, wz);
+            AddBox(woodMb, center, gapDir, acrossDir, Vector3.up,
+                ForestGameTuning.CharredEndPostWidth, postH, ForestGameTuning.CharredEndPostDepth, ForestGameTuning.CharredWoodUvTile);
+        }
+    }
+
+    static void AddCharredCornerReturn(CaveMap nav, CharredFootprint fp, int gx, int gz, Vector3 dir, float cornerH,
+        float returnLen, float stoneButtInset, int mapSeed, Palette pal, Func<int, int, Material, MeshBuilder> bucket)
+    {
+        var (wx, wz) = nav.CellToWorld(gx, gz);
+        float halfPlaster = ForestGameTuning.CharredWallThickness * 0.5f;
+        Vector3 startPos = new Vector3(wx, 0f, wz) + dir * halfPlaster;
+
+        const int subSegs = 2;
+        var groundY = new float[subSegs + 1];
+        var wallH = new float[subSegs + 1];
+        var stoneH = new float[subSegs + 1];
+        float endH = Mathf.Max(ForestGameTuning.CharredWallKneeHeight, cornerH * ForestGameTuning.CharredCornerReturnEndRatio);
+        float midJag = (Hash01(gx * 151 + gz * 61 + (int)(dir.x * 7 + dir.z * 13), mapSeed) - 0.5f) * 2f * ForestGameTuning.CharredWallJaggedAmp;
+
+        for (int i = 0; i <= subSegs; i++)
+        {
+            float t = i / (float)subSegs;
+            Vector3 p = startPos + dir * (returnLen * t);
+            groundY[i] = Relief.GroundHeight(nav, p.x, p.z);
+            float h = Mathf.Lerp(cornerH, endH, t) + (i == 1 ? midJag : 0f);
+            wallH[i] = Mathf.Max(ForestGameTuning.CharredWallKneeHeight, h);
+            stoneH[i] = SampleCharredStoneHeight(gx + dir.x * t, gz + dir.z * t, wallH[i], mapSeed);
+        }
+
+        AddBrokenWallStrip(
+            bucket(gx, gz, pal.CharredStoneBase),
+            bucket(gx, gz, pal.CharredPlaster),
+            startPos, dir, returnLen, groundY, wallH, stoneH, stoneButtInset, 0f, false, true);
+    }
+
+    static void AddBrokenWallStrip(MeshBuilder stoneMb, MeshBuilder plasterMb, Vector3 startPos, Vector3 runDir,
+        float length, float[] groundY, float[] wallH, float[] stoneH,
+        float stoneStartInset, float stoneEndInset, bool capStart, bool capEnd)
+    {
+        int subSegs = wallH.Length - 1;
+        if (subSegs < 1 || length <= ForestGameTuning.CharredMinStripLength) return;
+
+        // Low stone base layer (slightly thicker plinth with clean butt insets at junctions).
+        float stoneLen = length - stoneStartInset - stoneEndInset;
+        if (stoneLen > ForestGameTuning.CharredMinStripLength)
+        {
+            var stoneBot = new float[wallH.Length];
+            var stoneTop = new float[wallH.Length];
+            for (int i = 0; i < wallH.Length; i++)
+            {
+                stoneBot[i] = groundY[i] - ForestGameTuning.CharredWallBottomSink;
+                stoneTop[i] = groundY[i] + stoneH[i];
+            }
+            AddWallRibbonLayer(stoneMb, startPos + runDir * stoneStartInset, runDir, stoneLen,
+                stoneBot, stoneTop, ForestGameTuning.CharredStoneBaseThickness * 0.5f,
+                ForestGameTuning.CharredStoneUvTile, capStart, capEnd);
+        }
+
+        // Upper sooty plaster layer with continuous sloped jagged top edge.
+        var plasterBot = new float[wallH.Length];
+        var plasterTop = new float[wallH.Length];
+        for (int i = 0; i < wallH.Length; i++)
+        {
+            plasterBot[i] = groundY[i] + stoneH[i];
+            plasterTop[i] = groundY[i] + wallH[i];
+        }
+        AddWallRibbonLayer(plasterMb, startPos, runDir, length,
+            plasterBot, plasterTop, ForestGameTuning.CharredWallThickness * 0.5f,
+            ForestGameTuning.CharredWallUvTile, capStart, capEnd);
+    }
+
+    static void AddWallRibbonLayer(MeshBuilder mb, Vector3 startPos, Vector3 runDir, float length,
+        float[] yBot, float[] yTop, float halfThick, float uvTile, bool capStart, bool capEnd)
+    {
+        int subSegs = yTop.Length - 1;
+        float step = length / subSegs;
+        Vector3 sideDir = Vector3.Cross(Vector3.up, runDir).normalized;
+        Vector3 sideOff = sideDir * halfThick;
+
+        for (int i = 0; i < subSegs; i++)
+        {
+            float yb0 = yBot[i];
+            float yt0 = Mathf.Max(yb0, yTop[i]);
+            float yb1 = yBot[i + 1];
+            float yt1 = Mathf.Max(yb1, yTop[i + 1]);
+            if (yt0 - yb0 < ForestGameTuning.CharredRibbonMinSliceHeight && yt1 - yb1 < ForestGameTuning.CharredRibbonMinSliceHeight)
+                continue;
+
+            float u0 = i * step;
+            float u1 = (i + 1) * step;
+            Vector3 p0 = startPos + runDir * u0;
+            Vector3 p1 = startPos + runDir * u1;
+
+            Vector3 a0 = new Vector3(p0.x + sideOff.x, yb0, p0.z + sideOff.z);
+            Vector3 a1 = new Vector3(p0.x + sideOff.x, yt0, p0.z + sideOff.z);
+            Vector3 b1 = new Vector3(p1.x + sideOff.x, yt1, p1.z + sideOff.z);
+            Vector3 b0 = new Vector3(p1.x + sideOff.x, yb1, p1.z + sideOff.z);
+
+            Vector3 d0 = new Vector3(p0.x - sideOff.x, yb0, p0.z - sideOff.z);
+            Vector3 d1 = new Vector3(p0.x - sideOff.x, yt0, p0.z - sideOff.z);
+            Vector3 c1 = new Vector3(p1.x - sideOff.x, yt1, p1.z - sideOff.z);
+            Vector3 c0 = new Vector3(p1.x - sideOff.x, yb1, p1.z - sideOff.z);
+
+            // +side face
+            mb.Quad(
+                mb.Add(a0, new Vector2(u0 * uvTile, yb0 * uvTile), sideDir),
+                mb.Add(a1, new Vector2(u0 * uvTile, yt0 * uvTile), sideDir),
+                mb.Add(b1, new Vector2(u1 * uvTile, yt1 * uvTile), sideDir),
+                mb.Add(b0, new Vector2(u1 * uvTile, yb1 * uvTile), sideDir));
+
+            // -side face
+            mb.Quad(
+                mb.Add(c0, new Vector2(u1 * uvTile, yb1 * uvTile), -sideDir),
+                mb.Add(c1, new Vector2(u1 * uvTile, yt1 * uvTile), -sideDir),
+                mb.Add(d1, new Vector2(u0 * uvTile, yt0 * uvTile), -sideDir),
+                mb.Add(d0, new Vector2(u0 * uvTile, yb0 * uvTile), -sideDir));
+
+            // Sloped broken top cap
+            Vector3 topNormal = Vector3.Cross(d1 - a1, c1 - a1).normalized;
+            if (topNormal.sqrMagnitude < ForestGameTuning.CharredRibbonMinSliceHeight) topNormal = Vector3.up;
+            mb.Quad(
+                mb.Add(a1, new Vector2(u0 * uvTile, 0f), topNormal),
+                mb.Add(d1, new Vector2(u0 * uvTile, halfThick * 2f * uvTile), topNormal),
+                mb.Add(c1, new Vector2(u1 * uvTile, halfThick * 2f * uvTile), topNormal),
+                mb.Add(b1, new Vector2(u1 * uvTile, 0f), topNormal));
+
+            // Start and end caps
+            if (i == 0 && capStart && yt0 - yb0 >= ForestGameTuning.CharredRibbonMinSliceHeight)
+            {
+                mb.Quad(
+                    mb.Add(d0, new Vector2(0f, yb0 * uvTile), -runDir),
+                    mb.Add(d1, new Vector2(0f, yt0 * uvTile), -runDir),
+                    mb.Add(a1, new Vector2(halfThick * 2f * uvTile, yt0 * uvTile), -runDir),
+                    mb.Add(a0, new Vector2(halfThick * 2f * uvTile, yb0 * uvTile), -runDir));
+            }
+            if (i == subSegs - 1 && capEnd && yt1 - yb1 >= ForestGameTuning.CharredRibbonMinSliceHeight)
+            {
+                mb.Quad(
+                    mb.Add(b0, new Vector2(0f, yb1 * uvTile), runDir),
+                    mb.Add(b1, new Vector2(0f, yt1 * uvTile), runDir),
+                    mb.Add(c1, new Vector2(halfThick * 2f * uvTile, yt1 * uvTile), runDir),
+                    mb.Add(c0, new Vector2(halfThick * 2f * uvTile, yb1 * uvTile), runDir));
+            }
+        }
+    }
+
+    static float SampleCharredWallHeight(CharredFootprint fp, float gxF, float gzF, float distToFreeEnd,
+        int mapSeed, float noiseOx, float noiseOz)
+    {
+        float dMinMin = Dist2D(gxF, gzF, fp.MinX, fp.MinZ);
+        float dMinMax = Dist2D(gxF, gzF, fp.MinX, fp.MaxZ);
+        float dMaxMin = Dist2D(gxF, gzF, fp.MaxX, fp.MinZ);
+        float dMaxMax = Dist2D(gxF, gzF, fp.MaxX, fp.MaxZ);
+        float dCorner = Mathf.Min(Mathf.Min(dMinMin, dMinMax), Mathf.Min(dMaxMin, dMaxMax));
+
+        float cornerWeight = Mathf.Exp(-dCorner * ForestGameTuning.CharredCornerHeightDecay);
+        float wave = Mathf.PerlinNoise(
+            gxF * ForestGameTuning.CharredWallWaveFreq + noiseOx,
+            gzF * ForestGameTuning.CharredWallWaveFreq + noiseOz);
+
+        float blend = Mathf.Clamp01(cornerWeight * ForestGameTuning.CharredWallCornerWeight
+            + wave * ForestGameTuning.CharredWallWaveWeight
+            - ForestGameTuning.CharredWallWaveBias);
+
+        // Keep corners tallest (and gable corners on the house high enough for the rafter triangle).
+        if (dCorner < ForestGameTuning.CharredCornerProximityRadius)
+        {
+            float cornerFloor = IsNearHouseGableCorner(fp, gxF, gzF)
+                ? ForestGameTuning.CharredGableCornerMinRatio
+                : ForestGameTuning.CharredCornerMinRatio;
+            float prox = 1f - dCorner / ForestGameTuning.CharredCornerProximityRadius;
+            blend = Mathf.Max(blend, Mathf.Lerp(blend, cornerFloor, prox));
+        }
+
+        // Crumble free broken wall ends down smoothly toward knee height.
+        if (distToFreeEnd < ForestGameTuning.CharredEndCrumbleSpan && dCorner > ForestGameTuning.CharredCornerProximityRadius)
+        {
+            float endT = Mathf.Clamp01(distToFreeEnd / ForestGameTuning.CharredEndCrumbleSpan);
+            blend *= Mathf.Lerp(ForestGameTuning.CharredEndMinHeightRatio, 1f, endT);
+        }
+
+        float maxH = fp.IsHouse ? ForestGameTuning.CharredHouseFullHeight : ForestGameTuning.CharredBarnFullHeight;
+        float minH = ForestGameTuning.CharredWallKneeHeight;
+        float h = Mathf.Lerp(minH, maxH, blend);
+
+        // High-frequency jagged masonry break along the top edge.
+        int qx = Mathf.RoundToInt(gxF * ForestGameTuning.CharredWallSubSegsPerCell);
+        int qz = Mathf.RoundToInt(gzF * ForestGameTuning.CharredWallSubSegsPerCell);
+        float jagScale = Mathf.Lerp(ForestGameTuning.CharredCornerJaggedScale, 1f, Mathf.Clamp01(dCorner));
+        float jag = (Hash01(qx * 73 + qz * 127, mapSeed) - 0.5f) * 2f * ForestGameTuning.CharredWallJaggedAmp * jagScale;
+
+        return Mathf.Clamp(h + jag, minH, maxH);
+    }
+
+    static float SampleCharredStoneHeight(float gxF, float gzF, float wallH, int mapSeed)
+    {
+        int qx = Mathf.RoundToInt(gxF * ForestGameTuning.CharredWallSubSegsPerCell);
+        int qz = Mathf.RoundToInt(gzF * ForestGameTuning.CharredWallSubSegsPerCell);
+        float jitter = (Hash01(qx * 41 + qz * 83, mapSeed) - 0.5f) * 2f * ForestGameTuning.CharredStoneBaseJitter;
+        float raw = ForestGameTuning.CharredStoneBaseHeight + jitter;
+        float cap = Mathf.Max(ForestGameTuning.CharredMinStoneBaseHeight, wallH - ForestGameTuning.CharredMinPlasterLip);
+        return Mathf.Clamp(raw, ForestGameTuning.CharredMinStoneBaseHeight, cap);
+    }
+
+    static void AddCharredHouseRoof(CaveMap nav, CharredFootprint fp, int mapSeed, float noiseOx, float noiseOz,
+        Palette pal, Func<int, int, Material, MeshBuilder> bucket)
+    {
+        int gableCoord = fp.RidgeAlongX
+            ? (fp.GableSide < 0 ? fp.MinX : fp.MaxX)
+            : (fp.GableSide < 0 ? fp.MinZ : fp.MaxZ);
+        int eaveCellA = fp.RidgeAlongX ? fp.MinZ : fp.MinX;
+        int eaveCellB = fp.RidgeAlongX ? fp.MaxZ : fp.MaxX;
+
+        int cornerAGx = fp.RidgeAlongX ? gableCoord : eaveCellA;
+        int cornerAGz = fp.RidgeAlongX ? eaveCellA : gableCoord;
+        int cornerBGx = fp.RidgeAlongX ? gableCoord : eaveCellB;
+        int cornerBGz = fp.RidgeAlongX ? eaveCellB : gableCoord;
+
+        var (ax, az) = nav.CellToWorld(cornerAGx, cornerAGz);
+        var (bx, bz) = nav.CellToWorld(cornerBGx, cornerBGz);
+        float baseYA = Relief.GroundHeight(nav, ax, az);
+        float baseYB = Relief.GroundHeight(nav, bx, bz);
+        float hA = SampleCharredWallHeight(fp, cornerAGx, cornerAGz, ForestGameTuning.CharredNoEndDistance, mapSeed, noiseOx, noiseOz);
+        float hB = SampleCharredWallHeight(fp, cornerBGx, cornerBGz, ForestGameTuning.CharredNoEndDistance, mapSeed, noiseOx, noiseOz);
+        float eaveY = (baseYA + hA + baseYB + hB) * 0.5f;
+
+        Vector3 gableMid = new Vector3((ax + bx) * 0.5f, 0f, (az + bz) * 0.5f);
+        Vector3 spanVec = new Vector3(bx - ax, 0f, bz - az);
+        float halfSpan = spanVec.magnitude * 0.5f;
+        if (halfSpan <= ForestGameTuning.CharredMinStripLength) return;
+        Vector3 spanDir = spanVec / (halfSpan * 2f);
+        Vector3 ridgeDir = fp.RidgeAlongX
+            ? new Vector3(fp.GableSide < 0 ? 1f : -1f, 0f, 0f)
+            : new Vector3(0f, 0f, fp.GableSide < 0 ? 1f : -1f);
+
+        float rise = halfSpan * Mathf.Tan(ForestGameTuning.CharredRoofPitchDeg * Mathf.Deg2Rad);
+        float ridgeY = eaveY + rise;
+        int rafterCount = Hash01(fp.MinX * 97 + fp.MinZ * 53, mapSeed) < 0.5f
+            ? ForestGameTuning.CharredRafterMinCount
+            : ForestGameTuning.CharredRafterMaxCount;
+
+        int bucketGx = (cornerAGx + cornerBGx) / 2;
+        int bucketGz = (cornerAGz + cornerBGz) / 2;
+        var woodMb = bucket(bucketGx, bucketGz, pal.CharredWood);
+
+        float rw = ForestGameTuning.CharredRafterWidth;
+        float rd = ForestGameTuning.CharredRafterDepth;
+        float uv = ForestGameTuning.CharredWoodUvTile;
+
+        for (int r = 0; r < rafterCount; r++)
+        {
+            float d = r * ForestGameTuning.CharredRafterBaySpacing;
+            Vector3 bayOrigin = gableMid + ridgeDir * d;
+            Vector3 eaveA = bayOrigin - spanDir * halfSpan + Vector3.up * eaveY;
+            Vector3 eaveB = bayOrigin + spanDir * halfSpan + Vector3.up * eaveY;
+            Vector3 peak = bayOrigin + Vector3.up * ridgeY;
+
+            Vector3 slopeA = (eaveA - peak).normalized;
+            Vector3 slopeB = (eaveB - peak).normalized;
+            float slopeLen = Vector3.Distance(peak, eaveA);
+
+            bool hasWallA = HasWallNearEave(nav, fp, eaveA);
+            bool hasWallB = HasWallNearEave(nav, fp, eaveB);
+
+            Vector3 footA = eaveA + slopeA * ForestGameTuning.CharredRafterOverhang;
+            Vector3 footB = eaveB + slopeB * ForestGameTuning.CharredRafterOverhang;
+
+            if (r == rafterCount - 1 && r >= ForestGameTuning.CharredRafterMinCount)
+            {
+                // Third rafter pair can have one fire-shortened leg on the unsupported side while keeping a clear triangle.
+                float breakFrac = Mathf.Lerp(ForestGameTuning.CharredRafterBrokenMinRatio, ForestGameTuning.CharredRafterBrokenMaxRatio,
+                    Hash01(fp.MinX * 23 + r * 41, mapSeed));
+                if (!hasWallA && hasWallB) footA = peak + slopeA * (slopeLen * breakFrac);
+                else if (!hasWallB && hasWallA) footB = peak + slopeB * (slopeLen * breakFrac);
+            }
+            else if (r > 0)
+            {
+                if (!hasWallA) footA = eaveA - slopeA * ForestGameTuning.CharredRafterEndTrim;
+                if (!hasWallB) footB = eaveB - slopeB * ForestGameTuning.CharredRafterEndTrim;
+            }
+
+            AddBeam(woodMb, peak, footA, rw, rd, uv);
+            AddBeam(woodMb, peak, footB, rw, rd, uv);
+
+            // Collar tie across the A-frame triangle.
+            Vector3 colA = Vector3.Lerp(eaveA, peak, ForestGameTuning.CharredCollarTieRatio);
+            Vector3 colB = Vector3.Lerp(eaveB, peak, ForestGameTuning.CharredCollarTieRatio);
+            AddBeam(woodMb, colA, colB, rw, rw, uv);
+
+            // Gable end gets the main horizontal tie beam between the two tall corners plus a king post.
+            if (r == 0)
+            {
+                AddBeam(woodMb, eaveA, eaveB, ForestGameTuning.CharredTopBeamWidth, ForestGameTuning.CharredTopBeamHeight, uv);
+                Vector3 colMid = (colA + colB) * 0.5f;
+                if (peak.y - colMid.y > ForestGameTuning.CharredCollarCrossMinHeight)
+                    AddBeam(woodMb, colMid, peak, rw, rw, uv);
+            }
+        }
+
+        // Charred ridge pole tying the rafter peaks together and snapping off into the burnt interior.
+        float lastBay = (rafterCount - 1) * ForestGameTuning.CharredRafterBaySpacing;
+        float ridgeStub = Mathf.Lerp(ForestGameTuning.CharredRidgeMinStub, ForestGameTuning.CharredRidgeMaxStub,
+            Hash01(fp.MinX * 61 + fp.MinZ * 79, mapSeed));
+        Vector3 ridgeStart = gableMid - ridgeDir * ForestGameTuning.CharredRidgeOverhang + Vector3.up * ridgeY;
+        Vector3 ridgeEnd = gableMid + ridgeDir * (lastBay + ridgeStub) + Vector3.up * ridgeY;
+        AddBeam(woodMb, ridgeStart, ridgeEnd, ForestGameTuning.CharredRidgeBeamSize, ForestGameTuning.CharredRidgeBeamSize, uv);
+
+        // Two surviving longitudinal roof purlins tying the bare rafters together.
+        for (int side = -1; side <= 1; side += 2)
+        {
+            Vector3 gableEave = gableMid + spanDir * (side * halfSpan) + Vector3.up * eaveY;
+            Vector3 gablePeak = gableMid + Vector3.up * ridgeY;
+            Vector3 purlinOrigin = Vector3.Lerp(gableEave, gablePeak, ForestGameTuning.CharredPurlinSlopeRatio);
+            float stub = Mathf.Lerp(ForestGameTuning.CharredPurlinMinStub, ForestGameTuning.CharredPurlinMaxStub,
+                Hash01(fp.MinX * 19 + side * 37 + fp.MinZ * 83, mapSeed));
+            Vector3 pStart = purlinOrigin - ridgeDir * (ForestGameTuning.CharredRidgeOverhang * 0.5f);
+            Vector3 pEnd = purlinOrigin + ridgeDir * (lastBay + stub);
+            AddBeam(woodMb, pStart, pEnd, ForestGameTuning.CharredPurlinSize, ForestGameTuning.CharredPurlinSize, uv);
+        }
+
+        // Surviving charred eave plate along any standing side wall supporting the rafter bays.
+        for (int side = -1; side <= 1; side += 2)
+        {
+            Vector3 bayEndEave = gableMid + ridgeDir * lastBay + spanDir * (side * halfSpan) + Vector3.up * eaveY;
+            if (!HasWallNearEave(nav, fp, bayEndEave)) continue;
+            Vector3 eStart = gableMid + spanDir * (side * halfSpan) + Vector3.up * eaveY;
+            AddBeam(woodMb, eStart, bayEndEave, ForestGameTuning.CharredTopBeamWidth, ForestGameTuning.CharredTopBeamHeight, uv);
+        }
+    }
+
+    static bool HasWallNearEave(CaveMap nav, CharredFootprint fp, Vector3 worldPos)
+    {
+        float cell = nav.CellSize;
+        var (minWx, minWz) = nav.CellToWorld(fp.MinX, fp.MinZ);
+        int gx = fp.MinX + Mathf.RoundToInt((worldPos.x - minWx) / cell);
+        int gz = fp.MinZ + Mathf.RoundToInt((worldPos.z - minWz) / cell);
+        return fp.Cells.Contains((gx, gz));
+    }
+
+    static void AddCharredOverheadBeams(CaveMap nav, CharredFootprint fp, int mapSeed, Palette pal,
+        Func<int, int, Material, MeshBuilder> bucket, List<CharredTallPoint> tallPoints)
+    {
+        if (tallPoints.Count < 2) return;
+
+        var candidates = new List<CharredBeamCandidate>();
+        for (int i = 0; i < tallPoints.Count; i++)
+        {
+            var a = tallPoints[i];
+            for (int j = i + 1; j < tallPoints.Count; j++)
+            {
+                var b = tallPoints[j];
+                // Do not duplicate the house's gable tie beam.
+                if (a.IsGableCorner && b.IsGableCorner) continue;
+
+                float dx = Mathf.Abs(a.Top.x - b.Top.x);
+                float dz = Mathf.Abs(a.Top.z - b.Top.z);
+                if (dx > ForestGameTuning.CharredOverheadAxisTolerance && dz > ForestGameTuning.CharredOverheadAxisTolerance)
+                    continue;
+
+                float dist = Vector3.Distance(a.Top, b.Top);
+                if (dist < ForestGameTuning.CharredOverheadBeamMinSpan || dist > ForestGameTuning.CharredOverheadBeamMaxSpan)
+                    continue;
+
+                int midGx = (a.Gx + b.Gx) / 2;
+                int midGz = (a.Gz + b.Gz) / 2;
+                // Prefer spanning between separated tall points (across a broken gap or across the room).
+                if (fp.Cells.Contains((midGx, midGz))) continue;
+
+                candidates.Add(new CharredBeamCandidate
+                {
+                    A = a.Top,
+                    B = b.Top,
+                    Length = dist,
+                    MidGx = midGx,
+                    MidGz = midGz,
+                });
+            }
+        }
+
+        if (candidates.Count == 0) return;
+        candidates.Sort((u, v) => u.Length.CompareTo(v.Length));
+
+        int maxBeams = fp.IsHouse ? 1 : ForestGameTuning.CharredMaxOverheadBeams;
+        int placed = 0;
+        for (int i = 0; i < candidates.Count && placed < maxBeams; i++)
+        {
+            var c = candidates[i];
+            float sagA = Hash01(c.MidGx * 47 + c.MidGz * 23 + i, mapSeed) * ForestGameTuning.CharredOverheadBeamSag;
+            float sagB = Hash01(c.MidGx * 89 + c.MidGz * 61 + i, mapSeed) * ForestGameTuning.CharredOverheadBeamSag;
+            Vector3 pA = c.A - Vector3.up * (ForestGameTuning.CharredWallPlateDrop + sagA);
+            Vector3 pB = c.B - Vector3.up * (ForestGameTuning.CharredWallPlateDrop + sagB);
+            AddBeam(bucket(c.MidGx, c.MidGz, pal.CharredWood), pA, pB,
+                ForestGameTuning.CharredTopBeamWidth, ForestGameTuning.CharredTopBeamHeight, ForestGameTuning.CharredWoodUvTile);
+            placed++;
+        }
+    }
+
+    static void AddCharredInteriorDebris(CaveMap nav, CharredFootprint fp, int mapSeed, Palette pal,
+        Func<int, int, Material, MeshBuilder> bucket)
+    {
+        float cell = nav.CellSize;
+        var (minWx, minWz) = nav.CellToWorld(fp.MinX, fp.MinZ);
+        var (maxWx, maxWz) = nav.CellToWorld(fp.MaxX, fp.MaxZ);
+
+        float margin = ForestGameTuning.CharredInteriorMarginCells * cell;
+        float xLo = minWx + margin;
+        float xHi = maxWx - margin;
+        float zLo = minWz + margin;
+        float zHi = maxWz - margin;
+        if (xHi <= xLo || zHi <= zLo) return;
+
+        float centerMargin = ForestGameTuning.CharredFallenBeamCenterMarginCells * cell;
+        float bxLo = Mathf.Min(xHi, minWx + centerMargin);
+        float bxHi = Mathf.Max(xLo, maxWx - centerMargin);
+        float bzLo = Mathf.Min(zHi, minWz + centerMargin);
+        float bzHi = Mathf.Max(zLo, maxWz - centerMargin);
+
+        int midGx = (fp.MinX + fp.MaxX) / 2;
+        int midGz = (fp.MinZ + fp.MaxZ) / 2;
+        var woodMb = bucket(midGx, midGz, pal.CharredWood);
+        var stoneMb = bucket(midGx, midGz, pal.CharredStoneBase);
+        var plasterMb = bucket(midGx, midGz, pal.CharredPlaster);
+
+        int area = fp.SpanX * fp.SpanZ;
+        int extra = area >= ForestGameTuning.CharredLargeFootprintArea ? 1 : 0;
+
+        // 1. Fallen charred beams lying flat/barely tilted on the ash floor, low enough to walk over visually.
+        int beamRange = ForestGameTuning.CharredFallenBeamMaxCount - ForestGameTuning.CharredFallenBeamMinCount;
+        int beamCount = ForestGameTuning.CharredFallenBeamMinCount + extra
+            + Mathf.RoundToInt(Hash01(fp.MinX * 37 + fp.MinZ * 71, mapSeed) * Math.Max(0, beamRange - extra));
+
+        for (int i = 0; i < beamCount; i++)
+        {
+            int key = fp.MinX * 131 + fp.MinZ * 257 + i * 53;
+            float cx = Mathf.Lerp(bxLo, bxHi, Hash01(key + 11, mapSeed));
+            float cz = Mathf.Lerp(bzLo, bzHi, Hash01(key + 29, mapSeed));
+            float len = Mathf.Lerp(ForestGameTuning.CharredFallenBeamMinLen, ForestGameTuning.CharredFallenBeamMaxLen, Hash01(key + 47, mapSeed));
+            float yaw = Hash01(key + 73, mapSeed) * ForestGameTuning.CharredHalfCircleDeg * Mathf.Deg2Rad;
+            Vector3 dir = new Vector3(Mathf.Cos(yaw), 0f, Mathf.Sin(yaw));
+
+            float x0 = Mathf.Clamp(cx - dir.x * (len * 0.5f), xLo, xHi);
+            float z0 = Mathf.Clamp(cz - dir.z * (len * 0.5f), zLo, zHi);
+            float x1 = Mathf.Clamp(cx + dir.x * (len * 0.5f), xLo, xHi);
+            float z1 = Mathf.Clamp(cz + dir.z * (len * 0.5f), zLo, zHi);
+
+            float g0 = Relief.GroundHeight(nav, x0, z0);
+            float g1 = Relief.GroundHeight(nav, x1, z1);
+            float halfH = ForestGameTuning.CharredFallenBeamHeight * 0.5f;
+            float horizLen = Dist2D(x0, z0, x1, z1);
+            if (horizLen < ForestGameTuning.CharredWallThickness) continue;
+            float lift = Mathf.Tan(Hash01(key + 97, mapSeed) * ForestGameTuning.CharredFallenBeamMaxTiltDeg * Mathf.Deg2Rad) * horizLen;
+            bool liftEnd = Hash01(key + 113, mapSeed) < 0.5f;
+
+            Vector3 p0 = new Vector3(x0, g0 + halfH - ForestGameTuning.CharredRubbleSink + (liftEnd ? 0f : lift), z0);
+            Vector3 p1 = new Vector3(x1, g1 + halfH - ForestGameTuning.CharredRubbleSink + (liftEnd ? lift : 0f), z1);
+            AddBeam(woodMb, p0, p1, ForestGameTuning.CharredFallenBeamThickness, ForestGameTuning.CharredFallenBeamHeight, ForestGameTuning.CharredWoodUvTile);
+        }
+
+        // Collect wall cells deterministically so half the rubble clusters near crumbled wall bases.
+        var wallCells = new List<(int x, int z)>();
+        for (int gz = fp.MinZ; gz <= fp.MaxZ; gz++)
+            for (int gx = fp.MinX; gx <= fp.MaxX; gx++)
+                if (fp.Cells.Contains((gx, gz))) wallCells.Add((gx, gz));
+
+        Vector3 fpCenter = new Vector3((minWx + maxWx) * 0.5f, 0f, (minWz + maxWz) * 0.5f);
+        int rubbleRange = ForestGameTuning.CharredRubbleMaxCount - ForestGameTuning.CharredRubbleMinCount;
+        int rubbleCount = ForestGameTuning.CharredRubbleMinCount + extra * 2
+            + Mathf.RoundToInt(Hash01(fp.MinX * 83 + fp.MinZ * 41, mapSeed) * Math.Max(0, rubbleRange - extra * 2));
+
+        // 2. Low stone, sooty plaster, and charred wood rubble scattered inside the footprint.
+        for (int i = 0; i < rubbleCount; i++)
+        {
+            int key = fp.MinX * 193 + fp.MinZ * 311 + i * 67;
+            float rx, rz;
+            if (wallCells.Count > 0 && Hash01(key + 5, mapSeed) < ForestGameTuning.CharredRubbleWallBandChance)
+            {
+                var wc = wallCells[Math.Abs(key) % wallCells.Count];
+                var (wx, wz) = nav.CellToWorld(wc.x, wc.z);
+                Vector3 toCenter = new Vector3(fpCenter.x - wx, 0f, fpCenter.z - wz);
+                if (toCenter.sqrMagnitude > ForestGameTuning.CharredMinStripLength) toCenter.Normalize();
+                float off = Mathf.Lerp(ForestGameTuning.CharredRubbleWallBandOffsetMin, ForestGameTuning.CharredRubbleWallBandOffsetMax,
+                    Hash01(key + 17, mapSeed));
+                rx = Mathf.Clamp(wx + toCenter.x * off, xLo, xHi);
+                rz = Mathf.Clamp(wz + toCenter.z * off, zLo, zHi);
+            }
+            else
+            {
+                rx = Mathf.Lerp(xLo, xHi, Hash01(key + 23, mapSeed));
+                rz = Mathf.Lerp(zLo, zHi, Hash01(key + 31, mapSeed));
+            }
+
+            float matRoll = Hash01(key + 43, mapSeed);
+            bool isWoodSplinter = matRoll < ForestGameTuning.CharredRubbleWoodChance;
+            MeshBuilder mb = isWoodSplinter
+                ? woodMb
+                : (matRoll < ForestGameTuning.CharredRubbleWoodChance + ForestGameTuning.CharredRubbleStoneChance ? stoneMb : plasterMb);
+
+            float sx = Mathf.Lerp(ForestGameTuning.CharredRubbleMinSize, ForestGameTuning.CharredRubbleMaxSize, Hash01(key + 59, mapSeed));
+            float sz = Mathf.Lerp(ForestGameTuning.CharredRubbleMinSize, ForestGameTuning.CharredRubbleMaxSize, Hash01(key + 71, mapSeed));
+            float sy = Mathf.Lerp(ForestGameTuning.CharredRubbleMinHeight, ForestGameTuning.CharredRubbleMaxHeight, Hash01(key + 89, mapSeed));
+            if (isWoodSplinter)
+            {
+                sx *= ForestGameTuning.CharredRubbleWoodLenScale;
+                sz *= ForestGameTuning.CharredRubbleWoodDepthScale;
+            }
+
+            float yaw = Hash01(key + 101, mapSeed) * ForestGameTuning.CharredFullCircleDeg;
+            float pitch = (Hash01(key + 107, mapSeed) - 0.5f) * 2f * ForestGameTuning.CharredRubbleMaxTiltDeg;
+            float roll = (Hash01(key + 113, mapSeed) - 0.5f) * 2f * ForestGameTuning.CharredRubbleMaxTiltDeg;
+            Quaternion q = Quaternion.Euler(pitch, yaw, roll);
+            float gy = Relief.GroundHeight(nav, rx, rz);
+            Vector3 center = new Vector3(rx, gy + sy * 0.5f - ForestGameTuning.CharredRubbleSink, rz);
+            AddBox(mb, center, q * Vector3.right, q * Vector3.forward, q * Vector3.up, sx, sy, sz, ForestGameTuning.CharredStoneUvTile);
+        }
+    }
+
+    static void AddBeam(MeshBuilder mb, Vector3 p0, Vector3 p1, float width, float height, float uvTile)
+    {
+        Vector3 delta = p1 - p0;
+        float len = delta.magnitude;
+        if (len < ForestGameTuning.CharredBeamMinLength) return;
+        Vector3 fwd = delta / len;
+        Vector3 refUp = Mathf.Abs(Vector3.Dot(fwd, Vector3.up)) > ForestGameTuning.CharredBeamUpDotLimit ? Vector3.right : Vector3.up;
+        Vector3 right = Vector3.Cross(refUp, fwd).normalized;
+        Vector3 up = Vector3.Cross(fwd, right).normalized;
+        AddBox(mb, (p0 + p1) * 0.5f, right, fwd, up, width, height, len, uvTile);
+    }
+
+    static bool HasHorizontalNeighbor(CharredFootprint fp, int gx, int gz) =>
+        fp.Cells.Contains((gx - 1, gz)) || fp.Cells.Contains((gx + 1, gz));
+
+    static bool HasVerticalNeighbor(CharredFootprint fp, int gx, int gz) =>
+        fp.Cells.Contains((gx, gz - 1)) || fp.Cells.Contains((gx, gz + 1));
+
+    static bool IsFootprintCorner(CharredFootprint fp, int gx, int gz) =>
+        fp.SpanX >= ForestGameTuning.CharredMinFootprintSpan
+        && fp.SpanZ >= ForestGameTuning.CharredMinFootprintSpan
+        && (gx == fp.MinX || gx == fp.MaxX)
+        && (gz == fp.MinZ || gz == fp.MaxZ);
+
+    static bool IsHouseGableCorner(CharredFootprint fp, int gx, int gz)
+    {
+        if (!fp.IsHouse || fp.GableSide == 0) return false;
+        if (fp.RidgeAlongX)
+        {
+            int gableX = fp.GableSide < 0 ? fp.MinX : fp.MaxX;
+            return gx == gableX && (gz == fp.MinZ || gz == fp.MaxZ);
+        }
+        int gableZ = fp.GableSide < 0 ? fp.MinZ : fp.MaxZ;
+        return gz == gableZ && (gx == fp.MinX || gx == fp.MaxX);
+    }
+
+    static bool IsNearHouseGableCorner(CharredFootprint fp, float gxF, float gzF)
+    {
+        if (!fp.IsHouse || fp.GableSide == 0) return false;
+        float rad = ForestGameTuning.CharredCornerProximityRadius;
+        if (fp.RidgeAlongX)
+        {
+            int gableX = fp.GableSide < 0 ? fp.MinX : fp.MaxX;
+            return Dist2D(gxF, gzF, gableX, fp.MinZ) < rad || Dist2D(gxF, gzF, gableX, fp.MaxZ) < rad;
+        }
+        int gableZ = fp.GableSide < 0 ? fp.MinZ : fp.MaxZ;
+        return Dist2D(gxF, gzF, fp.MinX, gableZ) < rad || Dist2D(gxF, gzF, fp.MaxX, gableZ) < rad;
+    }
+
+    static float Dist2D(float ax, float az, float bx, float bz)
+    {
+        float dx = ax - bx, dz = az - bz;
+        return Mathf.Sqrt(dx * dx + dz * dz);
+    }
+
+    // Irregular standing stone monolith matching its blocked cell footprint.
+    static void AddStandingStone(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, ForestGameTuning.WallInset,
+            out Vector3 origin, out Vector3 right, out Vector3 forward, out _, out float w, out float d);
+        float hRand = Hash01(prop.X * 61 + prop.Z * 83, mapSeed);
+        float stoneH = Mathf.Lerp(ForestGameTuning.StandingStoneMinHeight, ForestGameTuning.StandingStoneMaxHeight, hRand);
+        float rBase = Mathf.Min(w, d) * 0.5f * ForestGameTuning.StandingStoneBaseFill;
+        float rTop = rBase * ForestGameTuning.StandingStoneTopTaper;
+        float yawRad = Hash01(prop.X * 13 + prop.Z * 47, mapSeed) * Mathf.PI * 2f;
+
+        var mat = ((prop.X + prop.Z + mapSeed) & 1) == 0 ? pal.RockA : pal.RockB;
+        AddTaperedPrism(bucket(pal.Stone), origin, rBase * ForestGameTuning.StandingStoneCollarBottomRatio,
+            rBase * ForestGameTuning.StandingStoneCollarTopRatio, ForestGameTuning.StandingStoneCollarHeight,
+            ForestGameTuning.StandingStoneSides, yawRad + 0.4f);
+        AddTaperedPrism(bucket(mat), origin + Vector3.up * (ForestGameTuning.StandingStoneCollarHeight * 0.7f),
+            rBase, rTop, stoneH, ForestGameTuning.StandingStoneSides, yawRad);
+    }
+
+    // ---------- Procedural enemy stronghold lair structures and props ----------
+
+    // Ruined stone curtain wall matching blocked cells, crumbling lower at free ends with broken merlons.
+    static void AddFortWall(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        SiteCatalog.PropBounds(prop, out int minX, out int maxX, out int minZ, out int maxZ);
+        float cell = nav.CellSize;
+        float uv = ForestGameTuning.FortWallUvTile;
+        float span = cell - ForestGameTuning.FortWallInset;
+        var stoneMb = bucket(pal.Stone);
+        var rockAMb = bucket(pal.RockA);
+        var rockBMb = bucket(pal.RockB);
+
+        bool alongX = (maxX - minX) >= (maxZ - minZ);
+        for (int gz = minZ; gz <= maxZ; gz++)
+            for (int gx = minX; gx <= maxX; gx++)
+            {
+                var (wx, wz) = nav.CellToWorld(gx, gz);
+                float baseY = Relief.GroundHeight(nav, wx, wz);
+                float hRand = Hash01(gx * 59 + gz * 83, mapSeed);
+                bool isEnd = (minX != maxX && (gx == minX || gx == maxX)) || (minZ != maxZ && (gz == minZ || gz == maxZ));
+                float rawH = Mathf.Lerp(ForestGameTuning.FortWallMinHeight, ForestGameTuning.FortWallMaxHeight, hRand);
+                float wallH = isEnd ? rawH * Mathf.Lerp(ForestGameTuning.FortWallEndDropRatio, 1f, hRand) : rawH;
+                float plinthH = ForestGameTuning.FortWallPlinthHeight;
+
+                AddBox(rockBMb, new Vector3(wx, baseY + plinthH * 0.5f, wz), Vector3.right, Vector3.forward, Vector3.up,
+                    cell, plinthH, cell, uv);
+                var bodyMb = ((gx + gz + mapSeed) % 3) == 0 ? rockAMb : stoneMb;
+                AddBox(bodyMb, new Vector3(wx, baseY + plinthH + (wallH - plinthH) * 0.5f, wz), Vector3.right, Vector3.forward, Vector3.up,
+                    span, wallH - plinthH, span, uv);
+
+                // Intermittent surviving battlement merlons along taller runs for a broken castle silhouette.
+                if (!isEnd && Hash01(gx * 97 + gz * 41, mapSeed) < ForestGameTuning.FortWallMerlonChance)
+                {
+                    float mw = alongX ? ForestGameTuning.FortWallMerlonWidth : ForestGameTuning.FortWallMerlonDepth;
+                    float md = alongX ? ForestGameTuning.FortWallMerlonDepth : ForestGameTuning.FortWallMerlonWidth;
+                    float mh = ForestGameTuning.FortWallMerlonHeight * Mathf.Lerp(0.65f, 1.05f, Hash01(gx * 23 + gz * 67, mapSeed));
+                    AddBox(stoneMb, new Vector3(wx, baseY + wallH + mh * 0.5f, wz), Vector3.right, Vector3.forward, Vector3.up,
+                        mw, mh, md, uv);
+                }
+            }
+    }
+
+    // Tall gatehouse pier flanking the main stone fort gate (2x2 footprint, taller than curtain wall with footing and crown).
+    static void AddFortGatePier(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, ForestGameTuning.FortGatePierInset,
+            out Vector3 origin, out Vector3 right, out Vector3 forward, out _, out float w, out float d);
+        float halfW = w * 0.5f, halfD = d * 0.5f;
+        Vector3 ToWorld(float lx, float ly, float lz) => origin + right * lx + Vector3.up * ly + forward * lz;
+
+        float hRand = Hash01(prop.X * 67 + prop.Z * 53, mapSeed);
+        float plinthH = ForestGameTuning.FortGatePierPlinthHeight;
+        float pierH = Mathf.Lerp(ForestGameTuning.FortGatePierMinHeight, ForestGameTuning.FortGatePierMaxHeight, hRand);
+        float uv = ForestGameTuning.FortWallUvTile;
+
+        var stoneMb = bucket(pal.Stone);
+        var rockAMb = bucket(pal.RockA);
+        var rockBMb = bucket(pal.RockB);
+        var darkMb = bucket(pal.CaveDark);
+
+        // Stepped stone footing, main gate tower shaft, horizontal belt course, and upper parapet cap.
+        AddBox(rockBMb, ToWorld(0f, plinthH * 0.5f, 0f), right, forward, Vector3.up,
+            w + ForestGameTuning.FortGatePierPlinthPad, plinthH, d + ForestGameTuning.FortGatePierPlinthPad, uv);
+        AddBox(stoneMb, ToWorld(0f, plinthH + pierH * 0.5f, 0f), right, forward, Vector3.up, w, pierH, d, uv);
+
+        float beltY = plinthH + pierH * ForestGameTuning.FortGatePierBeltRatio;
+        AddBox(rockAMb, ToWorld(0f, beltY, 0f), right, forward, Vector3.up,
+            w + ForestGameTuning.FortGatePierBeltPad, ForestGameTuning.FortGatePierBeltHeight, d + ForestGameTuning.FortGatePierBeltPad, uv);
+        float topY = plinthH + pierH;
+        AddBox(rockBMb, ToWorld(0f, topY - ForestGameTuning.FortGatePierBeltHeight * 0.5f, 0f), right, forward, Vector3.up,
+            w + ForestGameTuning.FortGatePierBeltPad, ForestGameTuning.FortGatePierBeltHeight, d + ForestGameTuning.FortGatePierBeltPad, uv);
+
+        // Corner merlons around the top of the gate pier.
+        float ms = ForestGameTuning.FortGatePierMerlonSize;
+        float mh = ForestGameTuning.FortGatePierMerlonHeight;
+        foreach (float sx in new[] { -1f, 1f })
+            foreach (float sz in new[] { -1f, 1f })
+                AddBox(stoneMb, ToWorld(sx * (halfW - ms * 0.45f), topY + mh * 0.5f, sz * (halfD - ms * 0.45f)),
+                    right, forward, Vector3.up, ms, mh, ms, uv);
+
+        // Narrow front (+Z, outer approach) arrow slit framed with dark stone.
+        float slitY = plinthH + pierH * 0.72f;
+        AddBox(darkMb, ToWorld(0f, slitY, halfD + 0.02f), right, forward, Vector3.up,
+            ForestGameTuning.FortTowerSlitWidth, ForestGameTuning.FortTowerSlitHeight * 0.82f, 0.08f, uv);
+    }
+
+    // Matches paired 2x2 fort gate piers and spans a broken overhead stone arch high enough to walk under with no new blocked cells.
+    static void BuildFortGateArches(CaveMap nav, List<ForestProp> piers, int mapSeed, Palette pal,
+        Func<int, int, Material, MeshBuilder> bucket)
+    {
+        var used = new bool[piers.Count];
+        for (int i = 0; i < piers.Count; i++)
+        {
+            if (used[i]) continue;
+            SiteCatalog.PropBounds(piers[i], out int aMinX, out int aMaxX, out int aMinZ, out int aMaxZ);
+            for (int j = i + 1; j < piers.Count; j++)
+            {
+                if (used[j]) continue;
+                SiteCatalog.PropBounds(piers[j], out int bMinX, out int bMaxX, out int bMinZ, out int bMaxZ);
+                if (aMinZ != bMinZ || aMaxZ != bMaxZ) continue;
+                int leftMaxX = aMaxX < bMinX ? aMaxX : bMaxX;
+                int rightMinX = aMaxX < bMinX ? bMinX : aMinX;
+                int gapCells = rightMinX - leftMaxX - 1;
+                if (gapCells <= 0 || gapCells > ForestGameTuning.FortGateMaxArchGapCells) continue;
+
+                used[i] = true;
+                used[j] = true;
+                int midGx = (leftMaxX + rightMinX) / 2;
+                int midGz = (aMinZ + aMaxZ) / 2;
+                AddFortGateArch(nav, leftMaxX, rightMinX, aMinZ, aMaxZ, mapSeed, pal, m => bucket(midGx, midGz, m));
+                break;
+            }
+        }
+    }
+
+    static void AddFortGateArch(CaveMap nav, int leftPierMaxX, int rightPierMinX, int pierMinZ, int pierMaxZ,
+        int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        float halfCell = nav.CellSize * 0.5f;
+        float insetHalf = ForestGameTuning.FortGatePierInset * 0.5f;
+        var (lWx, z0W) = nav.CellToWorld(leftPierMaxX, pierMinZ);
+        var (rWx, z1W) = nav.CellToWorld(rightPierMinX, pierMaxZ);
+        float leftFaceX = lWx + halfCell - insetHalf;
+        float rightFaceX = rWx - halfCell + insetHalf;
+        float span = rightFaceX - leftFaceX;
+        if (span <= 0.5f) return;
+
+        float midX = (leftFaceX + rightFaceX) * 0.5f;
+        float midZ = (z0W + z1W) * 0.5f;
+        float baseY = Relief.GroundHeight(nav, midX, midZ);
+        float halfSpan = span * 0.5f;
+        float uv = ForestGameTuning.FortWallUvTile;
+
+        var stoneMb = bucket(pal.Stone);
+        var rockAMb = bucket(pal.RockA);
+        var rockBMb = bucket(pal.RockB);
+
+        // Heavy projecting stone imposts on both inner pier faces where the arch springs.
+        float impOver = ForestGameTuning.FortGateImpostOverhang;
+        float impH = ForestGameTuning.FortGateImpostHeight;
+        float impY = baseY + ForestGameTuning.FortGateImpostY;
+        float archD = ForestGameTuning.FortGateArchDepth;
+        AddBox(rockBMb, new Vector3(leftFaceX + impOver * 0.5f, impY, midZ), Vector3.right, Vector3.forward, Vector3.up,
+            impOver + 0.14f, impH, archD + 0.18f, uv);
+        AddBox(rockBMb, new Vector3(rightFaceX - impOver * 0.5f, impY, midZ), Vector3.right, Vector3.forward, Vector3.up,
+            impOver + 0.14f, impH, archD + 0.18f, uv);
+
+        // Curved stone voussoirs rising from springline with a dramatic broken gap near the crown.
+        int segs = ForestGameTuning.FortGateArchSegments;
+        int breakIdx = ((leftPierMaxX + pierMinZ + mapSeed) & 1) == 0
+            ? ForestGameTuning.FortGateArchBrokenIndex
+            : segs - 1 - ForestGameTuning.FortGateArchBrokenIndex;
+        float springY = baseY + ForestGameTuning.FortGateArchSpringY;
+        float rise = ForestGameTuning.FortGateArchRise;
+        float thick = ForestGameTuning.FortGateArchThick;
+
+        Vector3 ArchPoint(float ang) =>
+            new Vector3(midX + halfSpan * Mathf.Cos(ang), springY + rise * Mathf.Sin(ang), midZ);
+
+        for (int s = 0; s < segs; s++)
+        {
+            if (s == breakIdx) continue;
+            float a0 = Mathf.PI * (1f - s / (float)segs);
+            float a1 = Mathf.PI * (1f - (s + 1) / (float)segs);
+            Vector3 p0 = ArchPoint(a0);
+            Vector3 p1 = ArchPoint(a1);
+            Vector3 chord = p1 - p0;
+            float segLen = chord.magnitude;
+            if (segLen < 0.05f) continue;
+            Vector3 tangent = chord / segLen;
+            Vector3 radialOut = new Vector3(-tangent.y, tangent.x, 0f).normalized;
+            if (radialOut.y < 0f && Mathf.Abs(tangent.x) > 0.2f) radialOut = -radialOut;
+
+            bool nearBreak = s == breakIdx - 1 || s == breakIdx + 1;
+            float segThick = nearBreak ? thick * 0.84f : thick;
+            Vector3 center = (p0 + p1) * 0.5f + radialOut * (segThick * 0.5f);
+            var mb = (s & 1) == 0 ? stoneMb : rockAMb;
+            AddBox(mb, center, tangent, Vector3.forward, radialOut, segLen + 0.08f, segThick, archD, uv);
+        }
+
+        // Broken masonry spandrel shoulders sitting above both arch haunches and tying them into the gate piers.
+        float spandrelD = ForestGameTuning.FortGateSpandrelDepth;
+        float spandrelW = Mathf.Min(halfSpan * ForestGameTuning.FortGateSpandrelWidthRatio, ForestGameTuning.FortGateSpandrelMaxWidth);
+        float spandrelH = rise * ForestGameTuning.FortGateSpandrelHeightRatio;
+        float spandrelY = springY + rise * ForestGameTuning.FortGateSpandrelCenterYRatio;
+        float rightSpandrelH = spandrelH * ForestGameTuning.FortGateSpandrelRightHeightScale;
+        AddBox(rockAMb, new Vector3(leftFaceX + spandrelW * 0.45f, spandrelY, midZ), Vector3.right, Vector3.forward, Vector3.up,
+            spandrelW, spandrelH, spandrelD, uv);
+        AddBox(stoneMb, new Vector3(rightFaceX - spandrelW * 0.45f, spandrelY - (spandrelH - rightSpandrelH) * 0.5f, midZ), Vector3.right, Vector3.forward, Vector3.up,
+            spandrelW, rightSpandrelH, spandrelD, uv);
+    }
+
+    // Tall weathered stone corner tower (~2x curtain wall height) with stepped footing, belt course, arrow slits, and broken crown.
+    static void AddFortTower(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, ForestGameTuning.FortTowerInset,
+            out Vector3 origin, out Vector3 right, out Vector3 forward, out _, out float w, out float d);
+        float halfW = w * 0.5f, halfD = d * 0.5f;
+        Vector3 ToWorld(float lx, float ly, float lz) => origin + right * lx + Vector3.up * ly + forward * lz;
+
+        float hRand = Hash01(prop.X * 73 + prop.Z * 43, mapSeed);
+        float plinthH = ForestGameTuning.FortTowerPlinthHeight;
+        float lowerPlinthH = plinthH * ForestGameTuning.FortTowerPlinthLowerRatio;
+        float upperPlinthH = plinthH - lowerPlinthH;
+        float towerH = Mathf.Lerp(ForestGameTuning.FortTowerMinHeight, ForestGameTuning.FortTowerMaxHeight, hRand);
+        float wt = ForestGameTuning.FortTowerWallThick;
+        float uv = ForestGameTuning.FortWallUvTile;
+
+        var stoneMb = bucket(pal.Stone);
+        var rockAMb = bucket(pal.RockA);
+        var rockBMb = bucket(pal.RockB);
+        var darkMb = bucket(pal.CaveDark);
+        var woodMb = bucket(pal.DarkWood);
+
+        // Two-tier stepped footing wider than the shaft so the tower clearly reads as its own structure.
+        AddBox(rockBMb, ToWorld(0f, lowerPlinthH * 0.5f, 0f), right, forward, Vector3.up,
+            w + ForestGameTuning.FortTowerPlinthPadLower, lowerPlinthH, d + ForestGameTuning.FortTowerPlinthPadLower, uv);
+        AddBox(rockAMb, ToWorld(0f, lowerPlinthH + upperPlinthH * 0.5f, 0f), right, forward, Vector3.up,
+            w + ForestGameTuning.FortTowerPlinthPadUpper, upperPlinthH, d + ForestGameTuning.FortTowerPlinthPadUpper, uv);
+
+        // Tall solid tower shaft, mid-height stone stringcourse, and corbelled crown ledge.
+        float coreH = towerH - ForestGameTuning.FortTowerBrokenSideDrop;
+        AddBox(stoneMb, ToWorld(0f, plinthH + coreH * 0.5f, 0f), right, forward, Vector3.up, w, coreH, d, uv);
+        float beltY = plinthH + coreH * ForestGameTuning.FortTowerBeltYRatio;
+        AddBox(rockBMb, ToWorld(0f, beltY, 0f), right, forward, Vector3.up,
+            w + ForestGameTuning.FortTowerBeltPad, ForestGameTuning.FortTowerBeltHeight, d + ForestGameTuning.FortTowerBeltPad, uv);
+        float upperBase = plinthH + coreH;
+        AddBox(rockBMb, ToWorld(0f, upperBase - ForestGameTuning.FortTowerCorbelHeight * 0.5f, 0f), right, forward, Vector3.up,
+            w + ForestGameTuning.FortTowerCorbelPad, ForestGameTuning.FortTowerCorbelHeight, d + ForestGameTuning.FortTowerCorbelPad, uv);
+
+        // Dark recessed crown deck visible from above so the broken top reads as a hollow tower crown.
+        AddBox(rockBMb, ToWorld(0f, upperBase + 0.04f, 0f), right, forward, Vector3.up,
+            Mathf.Max(0.4f, w - wt * 1.9f), 0.08f, Mathf.Max(0.4f, d - wt * 1.9f), uv);
+
+        // Four upper parapet wall sides of uneven ruined heights forming a broken crown.
+        float[] sideDrops =
+        {
+            0f,
+            ForestGameTuning.FortTowerBrokenSideDrop * 0.42f,
+            ForestGameTuning.FortTowerBrokenSideDrop * 0.82f,
+            ForestGameTuning.FortTowerBrokenSideDrop * 0.24f,
+        };
+        int shift = Math.Abs(prop.X * 7 + prop.Z * 13 + mapSeed) % 4;
+        float minPar = ForestGameTuning.FortTowerMinParapetH;
+        float hFront = Mathf.Max(minPar, ForestGameTuning.FortTowerBrokenSideDrop - sideDrops[shift]);
+        float hBack = Mathf.Max(minPar, ForestGameTuning.FortTowerBrokenSideDrop - sideDrops[(shift + 2) % 4]);
+        float hLeft = Mathf.Max(minPar, ForestGameTuning.FortTowerBrokenSideDrop - sideDrops[(shift + 1) % 4]);
+        float hRight = Mathf.Max(minPar, ForestGameTuning.FortTowerBrokenSideDrop - sideDrops[(shift + 3) % 4]);
+
+        AddBox(rockAMb, ToWorld(0f, upperBase + hFront * 0.5f, halfD - wt * 0.5f), right, forward, Vector3.up, w, hFront, wt, uv);
+        AddBox(rockAMb, ToWorld(0f, upperBase + hBack * 0.5f, -halfD + wt * 0.5f), right, forward, Vector3.up, w, hBack, wt, uv);
+        AddBox(stoneMb, ToWorld(-halfW + wt * 0.5f, upperBase + hLeft * 0.5f, 0f), right, forward, Vector3.up, wt, hLeft, d - wt * 2f, uv);
+        AddBox(stoneMb, ToWorld(halfW - wt * 0.5f, upperBase + hRight * 0.5f, 0f), right, forward, Vector3.up, wt, hRight, d - wt * 2f, uv);
+
+        // Heavy surviving corner merlons on the broken crown.
+        float ms = ForestGameTuning.FortTowerMerlonSize;
+        float mh = ForestGameTuning.FortTowerMerlonHeight;
+        foreach (float sx in new[] { -1f, 1f })
+            foreach (float sz in new[] { -1f, 1f })
+            {
+                if (Hash01(prop.X * 19 + (int)(sx * 31) + (int)(sz * 53), mapSeed) < ForestGameTuning.FortTowerMerlonSkipChance) continue;
+                float cornerY = upperBase + Mathf.Max(sz > 0f ? hFront : hBack, sx > 0f ? hRight : hLeft);
+                AddBox(stoneMb, ToWorld(sx * (halfW - ms * 0.45f), cornerY + mh * 0.5f, sz * (halfD - ms * 0.45f)),
+                    right, forward, Vector3.up, ms, mh, ms, uv);
+            }
+
+        // Framed arrow slits on all four faces (upper and lower tiers) plus snapped timber beam in the broken crown.
+        float slitUpperY = plinthH + coreH * ForestGameTuning.FortTowerUpperSlitYRatio;
+        float slitLowerY = plinthH + coreH * ForestGameTuning.FortTowerLowerSlitYRatio;
+        float sw = ForestGameTuning.FortTowerSlitWidth;
+        float sh = ForestGameTuning.FortTowerSlitHeight;
+        float sp = ForestGameTuning.FortTowerSlitFramePad;
+        foreach (float sz in new[] { -1f, 1f })
+        {
+            float sy = sz > 0f ? slitUpperY : slitLowerY;
+            AddBox(rockBMb, ToWorld(0f, sy, sz * (halfD + 0.01f)), right, forward, Vector3.up, sw + sp * 2f, sh + sp * 2f, 0.06f, uv);
+            AddBox(darkMb, ToWorld(0f, sy, sz * (halfD + 0.03f)), right, forward, Vector3.up, sw, sh, 0.08f, uv);
+        }
+        foreach (float sx in new[] { -1f, 1f })
+        {
+            float sy = sx > 0f ? slitUpperY : slitLowerY;
+            AddBox(rockBMb, ToWorld(sx * (halfW + 0.01f), sy, 0f), right, forward, Vector3.up, 0.06f, sh + sp * 2f, sw + sp * 2f, uv);
+            AddBox(darkMb, ToWorld(sx * (halfW + 0.03f), sy, 0f), right, forward, Vector3.up, 0.08f, sh, sw, uv);
+        }
+        AddBeam(woodMb, ToWorld(-halfW * 0.45f, upperBase + 0.22f, -halfD * 0.22f),
+            ToWorld(halfW * 0.62f, upperBase + 0.42f, halfD * 0.26f), 0.18f, 0.18f, 0.8f);
+    }
+
+    // Collapsed corner tower ruin: clearly low jagged wall stumps with a prominent rubble heap inside its blocked cells.
+    static void AddCollapsedTower(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, ForestGameTuning.FortTowerInset,
+            out Vector3 origin, out Vector3 right, out Vector3 forward, out _, out float w, out float d);
+        float halfW = w * 0.5f, halfD = d * 0.5f;
+        Vector3 ToWorld(float lx, float ly, float lz) => origin + right * lx + Vector3.up * ly + forward * lz;
+
+        float plinthH = ForestGameTuning.CollapsedTowerPlinthHeight;
+        float wt = ForestGameTuning.FortTowerWallThick;
+        float uv = ForestGameTuning.FortWallUvTile;
+
+        var stoneMb = bucket(pal.Stone);
+        var rockAMb = bucket(pal.RockA);
+        var rockBMb = bucket(pal.RockB);
+        var woodMb = bucket(pal.DarkWood);
+
+        // Low heavy tower footing outlining the collapsed square footprint.
+        AddBox(rockBMb, ToWorld(0f, plinthH * 0.5f, 0f), right, forward, Vector3.up, w + 0.14f, plinthH, d + 0.14f, uv);
+
+        // Four low uneven crumbled wall stubs (visibly shorter than the curtain wall).
+        float WallH(int salt) => Mathf.Lerp(ForestGameTuning.CollapsedTowerMinWallH, ForestGameTuning.CollapsedTowerMaxWallH,
+            Hash01(prop.X * 47 + prop.Z * 89 + salt * 29, mapSeed));
+        float hN = WallH(1), hS = WallH(2) * 0.52f, hW = WallH(3) * 0.88f, hE = WallH(4) * 0.65f;
+
+        AddBox(stoneMb, ToWorld(-halfW * 0.12f, plinthH + hN * 0.5f, halfD - wt * 0.5f), right, forward, Vector3.up, w * 0.74f, hN, wt, uv);
+        AddBox(rockAMb, ToWorld(-halfW * 0.26f, plinthH + hS * 0.5f, -halfD + wt * 0.5f), right, forward, Vector3.up, w * 0.48f, hS, wt, uv);
+        AddBox(rockAMb, ToWorld(-halfW + wt * 0.5f, plinthH + hW * 0.5f, halfD * 0.08f), right, forward, Vector3.up, wt, hW, d * 0.78f, uv);
+        AddBox(stoneMb, ToWorld(halfW - wt * 0.5f, plinthH + hE * 0.5f, halfD * 0.20f), right, forward, Vector3.up, wt, hE, d * 0.52f, uv);
+
+        // Stepped central mound of fallen masonry blocks staying strictly inside the blocked footprint.
+        float innerHalfW = Mathf.Max(0.35f, halfW - ForestGameTuning.CollapsedTowerRubbleInset);
+        float innerHalfD = Mathf.Max(0.35f, halfD - ForestGameTuning.CollapsedTowerRubbleInset);
+        AddFacetedBlob(rockBMb, ToWorld(0f, plinthH + ForestGameTuning.CollapsedTowerHeapCenterH * 0.42f, 0f),
+            Mathf.Min(innerHalfW, innerHalfD) * 0.84f, ForestGameTuning.CollapsedTowerHeapCenterH, 7, 2, prop.X * 0.5f);
+
+        for (int i = 0; i < ForestGameTuning.CollapsedTowerRubblePieces; i++)
+        {
+            int key = prop.X * 71 + prop.Z * 103 + i * 37;
+            float fracX = (Hash01(key + 3, mapSeed) - 0.5f) * 2f;
+            float fracZ = (Hash01(key + 11, mapSeed) - 0.5f) * 2f;
+            float rx = fracX * (innerHalfW - 0.26f);
+            float rz = fracZ * (innerHalfD - 0.26f);
+            float radial = Mathf.Clamp01(Mathf.Sqrt(fracX * fracX + fracZ * fracZ));
+            float sz = Mathf.Lerp(0.34f, 0.68f, Hash01(key + 19, mapSeed));
+            float sh = Mathf.Lerp(0.24f, 0.52f, Hash01(key + 29, mapSeed));
+            float moundLift = (1f - radial) * ForestGameTuning.CollapsedTowerHeapCenterH * 0.65f;
+            float yaw = Hash01(key + 41, mapSeed) * ForestGameTuning.CharredFullCircleDeg;
+            float tilt = (Hash01(key + 53, mapSeed) - 0.5f) * 24f;
+            Quaternion q = Quaternion.Euler(tilt, yaw, -tilt * 0.5f);
+            var mb = (i % 3 == 0) ? stoneMb : ((i & 1) == 0 ? rockAMb : rockBMb);
+            AddBox(mb, ToWorld(rx, plinthH + moundLift + sh * 0.42f, rz),
+                q * right, q * forward, q * Vector3.up, sz, sh, sz * 0.84f, uv);
+        }
+        AddBeam(woodMb, ToWorld(-innerHalfW * 0.55f, plinthH + 0.16f, -innerHalfD * 0.40f),
+            ToWorld(innerHalfW * 0.48f, plinthH + ForestGameTuning.CollapsedTowerHeapCenterH + 0.24f, innerHalfD * 0.35f), 0.18f, 0.16f, 0.8f);
+    }
+
+    // Ruined stone fort keep — the tallest piece in the fort — with stepped plinth, belt course, tall buttresses, and broken crown.
+    static void AddRuinedKeep(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, ForestGameTuning.RuinedKeepInset,
+            out Vector3 origin, out Vector3 right, out Vector3 forward, out _, out float w, out float d);
+        float halfW = w * 0.5f, halfD = d * 0.5f;
+        Vector3 ToWorld(float lx, float ly, float lz) => origin + right * lx + Vector3.up * ly + forward * lz;
+
+        float plinthH = ForestGameTuning.RuinedKeepPlinthHeight;
+        float wallH = Mathf.Lerp(ForestGameTuning.RuinedKeepMinHeight, ForestGameTuning.RuinedKeepMaxHeight,
+            Hash01(prop.X * 53 + prop.Z * 97, mapSeed));
+        float wt = ForestGameTuning.RuinedKeepWallThick;
+        float uv = ForestGameTuning.FortWallUvTile;
+
+        var stoneMb = bucket(pal.Stone);
+        var rockAMb = bucket(pal.RockA);
+        var rockBMb = bucket(pal.RockB);
+        var darkMb = bucket(pal.CaveDark);
+        var woodMb = bucket(pal.DarkWood);
+
+        // Two-tier stepped stone plinth and tall main keep massif.
+        AddBox(rockBMb, ToWorld(0f, plinthH * 0.32f, 0f), right, forward, Vector3.up, w + 0.42f, plinthH * 0.64f, d + 0.42f, uv);
+        AddBox(rockAMb, ToWorld(0f, plinthH * 0.82f, 0f), right, forward, Vector3.up, w + 0.20f, plinthH * 0.36f, d + 0.20f, uv);
+        float solidH = wallH * ForestGameTuning.RuinedKeepSolidRatio;
+        AddBox(stoneMb, ToWorld(0f, plinthH + solidH * 0.5f, 0f), right, forward, Vector3.up, w, solidH, d, uv);
+
+        // Mid-height stone stringcourse separating lower and upper stories.
+        float beltY = plinthH + solidH * ForestGameTuning.RuinedKeepBeltRatio;
+        AddBox(rockBMb, ToWorld(0f, beltY, 0f), right, forward, Vector3.up, w + 0.20f, ForestGameTuning.RuinedKeepBeltHeight, d + 0.20f, uv);
+
+        // Heavy corner buttress turrets rising into broken pinnacles.
+        float bs = ForestGameTuning.RuinedKeepButtressSize;
+        foreach (float sx in new[] { -1f, 1f })
+            foreach (float sz in new[] { -1f, 1f })
+            {
+                float bh = wallH * Mathf.Lerp(0.84f, 1.06f, Hash01(prop.X * 17 + (int)(sx * 43) + (int)(sz * 71), mapSeed));
+                AddBox(rockAMb, ToWorld(sx * (halfW - bs * 0.32f), plinthH + bh * 0.5f, sz * (halfD - bs * 0.32f)),
+                    right, forward, Vector3.up, bs, bh, bs, uv);
+            }
+
+        // Broken upper parapet wall segments creating a dramatic jagged keep crown.
+        float topBase = plinthH + solidH;
+        float remH = wallH - solidH;
+        AddBox(rockBMb, ToWorld(0f, topBase + 0.04f, 0f), right, forward, Vector3.up,
+            Mathf.Max(0.5f, w - wt * 2f), 0.08f, Mathf.Max(0.5f, d - wt * 2f), uv);
+        AddBox(rockAMb, ToWorld(-halfW * 0.22f, topBase + remH * 0.50f, halfD - wt * 0.5f), right, forward, Vector3.up, w * 0.56f, remH, wt, uv);
+        AddBox(stoneMb, ToWorld(halfW * 0.25f, topBase + remH * 0.32f, -halfD + wt * 0.5f), right, forward, Vector3.up, w * 0.50f, remH * 0.64f, wt, uv);
+        AddBox(stoneMb, ToWorld(-halfW + wt * 0.5f, topBase + remH * 0.46f, 0f), right, forward, Vector3.up, wt, remH * 0.92f, d, uv);
+        AddBox(rockAMb, ToWorld(halfW - wt * 0.5f, topBase + remH * 0.28f, -halfD * 0.16f), right, forward, Vector3.up, wt, remH * 0.56f, d * 0.68f, uv);
+
+        // Recessed dark ruined doorway on the front (+Z) face with stone threshold, jambs, and lintel.
+        float doorW = ForestGameTuning.RuinedKeepDoorWidth;
+        float doorH = ForestGameTuning.RuinedKeepDoorHeight;
+        AddBox(rockBMb, ToWorld(0f, plinthH * 0.5f, halfD + 0.24f), right, forward, Vector3.up, doorW + 0.56f, plinthH, 0.48f, uv);
+        AddBox(darkMb, ToWorld(0f, plinthH + doorH * 0.5f, halfD + 0.02f), right, forward, Vector3.up, doorW, doorH, 0.12f, uv);
+        foreach (float sx in new[] { -(doorW * 0.5f + 0.12f), doorW * 0.5f + 0.12f })
+            AddBox(rockBMb, ToWorld(sx, plinthH + doorH * 0.5f, halfD + 0.06f), right, forward, Vector3.up, 0.24f, doorH + 0.10f, 0.20f, uv);
+        AddBox(rockAMb, ToWorld(0f, plinthH + doorH + 0.18f, halfD + 0.08f), right, forward, Vector3.up, doorW + 0.56f, 0.34f, 0.28f, uv);
+
+        // Two tiers of narrow dark arrow slits and snapped dark-wood roof/floor beams across the broken top.
+        float slitY1 = plinthH + solidH * 0.36f;
+        float slitY2 = plinthH + solidH * 0.74f;
+        foreach (float sx in new[] { -halfW * 0.58f, halfW * 0.58f })
+        {
+            AddBox(darkMb, ToWorld(sx, slitY1, halfD + 0.02f), right, forward, Vector3.up,
+                ForestGameTuning.FortTowerSlitWidth, ForestGameTuning.FortTowerSlitHeight, 0.08f, uv);
+            AddBox(darkMb, ToWorld(sx, slitY2, halfD + 0.02f), right, forward, Vector3.up,
+                ForestGameTuning.FortTowerSlitWidth, ForestGameTuning.FortTowerSlitHeight, 0.08f, uv);
+        }
+        AddBox(darkMb, ToWorld(0f, slitY2, halfD + 0.02f), right, forward, Vector3.up,
+            ForestGameTuning.FortTowerSlitWidth * 1.2f, ForestGameTuning.FortTowerSlitHeight * 1.1f, 0.08f, uv);
+        AddBeam(woodMb, ToWorld(-halfW + 0.2f, topBase + 0.18f, -halfD * 0.25f),
+            ToWorld(halfW * 0.42f, topBase + 0.32f, -halfD * 0.15f), ForestGameTuning.RuinedKeepBeamWidth, ForestGameTuning.RuinedKeepBeamWidth, 0.8f);
+        AddBeam(woodMb, ToWorld(-halfW * 0.35f, topBase + 0.22f, halfD * 0.20f),
+            ToWorld(halfW - 0.2f, topBase + 0.08f, halfD * 0.28f), ForestGameTuning.RuinedKeepBeamWidth, ForestGameTuning.RuinedKeepBeamWidth, 0.8f);
+    }
+
+    // Low walkable stone rubble scatter inside ruins and beside breaches.
+    static void AddRubble(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        var (wx, wz) = nav.CellToWorld(prop.X, prop.Z);
+        float baseY = Relief.GroundHeight(nav, wx, wz);
+        int range = ForestGameTuning.RubbleMaxPieces - ForestGameTuning.RubbleMinPieces;
+        int count = ForestGameTuning.RubbleMinPieces + Math.Abs(prop.X * 17 + prop.Z * 31 + mapSeed) % (range + 1);
+        var stoneMb = bucket(pal.Stone);
+        var rockAMb = bucket(pal.RockA);
+        var rockBMb = bucket(pal.RockB);
+
+        for (int i = 0; i < count; i++)
+        {
+            int key = prop.X * 131 + prop.Z * 211 + i * 53;
+            float ang = Hash01(key + 5, mapSeed) * Mathf.PI * 2f;
+            float dist = Hash01(key + 13, mapSeed) * ForestGameTuning.RubbleSpreadRadius;
+            float sx = Mathf.Lerp(ForestGameTuning.RubbleMinSize, ForestGameTuning.RubbleMaxSize, Hash01(key + 23, mapSeed));
+            float sz = Mathf.Lerp(ForestGameTuning.RubbleMinSize, ForestGameTuning.RubbleMaxSize, Hash01(key + 37, mapSeed));
+            float sy = Mathf.Lerp(ForestGameTuning.RubbleMinHeight, ForestGameTuning.RubbleMaxHeight, Hash01(key + 47, mapSeed));
+            float yaw = Hash01(key + 59, mapSeed) * ForestGameTuning.CharredFullCircleDeg;
+            float tilt = (Hash01(key + 71, mapSeed) - 0.5f) * 2f * ForestGameTuning.RubbleMaxTiltDeg;
+            Quaternion q = Quaternion.Euler(tilt, yaw, -tilt * 0.5f);
+            var mb = (i % 3 == 0) ? stoneMb : ((i & 1) == 0 ? rockAMb : rockBMb);
+            AddBox(mb, new Vector3(wx + Mathf.Cos(ang) * dist, baseY + sy * 0.45f, wz + Mathf.Sin(ang) * dist),
+                q * Vector3.right, q * Vector3.forward, q * Vector3.up, sx, sy, sz, ForestGameTuning.FortWallUvTile);
+        }
+    }
+
+    // Defensive wooden palisade wall of sharpened vertical timber logs with horizontal cross-rails.
+    static void AddPalisade(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        SiteCatalog.PropBounds(prop, out int minX, out int maxX, out int minZ, out int maxZ);
+        float cell = nav.CellSize;
+        bool alongX = (maxX - minX) >= (maxZ - minZ);
+        var logMb = bucket(pal.Trunk);
+        var railMb = bucket(pal.DarkWood);
+        int perCell = ForestGameTuning.PalisadeLogsPerCell;
+        float step = cell / perCell;
+
+        for (int gz = minZ; gz <= maxZ; gz++)
+            for (int gx = minX; gx <= maxX; gx++)
+            {
+                var (wx, wz) = nav.CellToWorld(gx, gz);
+                float baseY = Relief.GroundHeight(nav, wx, wz);
+                for (int k = 0; k < perCell; k++)
+                {
+                    float offset = -cell * 0.5f + (k + 0.5f) * step;
+                    int key = gx * 97 + gz * 61 + k * 19;
+                    float jitter = (Hash01(key + 7, mapSeed) - 0.5f) * 0.08f;
+                    float lx = alongX ? wx + offset : wx + jitter;
+                    float lz = alongX ? wz + jitter : wz + offset;
+                    float h = Mathf.Lerp(ForestGameTuning.PalisadeMinHeight, ForestGameTuning.PalisadeMaxHeight, Hash01(key + 23, mapSeed));
+                    float r = ForestGameTuning.PalisadeLogRadius;
+                    float yaw = Hash01(key + 41, mapSeed) * Mathf.PI * 2f;
+                    AddTaperedPrism(logMb, new Vector3(lx, baseY, lz), r, r * 0.92f, h, ForestGameTuning.PalisadeLogSides, yaw);
+                    AddCone(logMb, new Vector3(lx, baseY + h, lz), r * 0.94f, ForestGameTuning.PalisadeTipHeight, ForestGameTuning.PalisadeLogSides, yaw);
+                }
+
+                float rw = alongX ? cell : ForestGameTuning.PalisadeRailThick;
+                float rd = alongX ? ForestGameTuning.PalisadeRailThick : cell;
+                AddBox(railMb, new Vector3(wx, baseY + ForestGameTuning.PalisadeRailLowY, wz), Vector3.right, Vector3.forward, Vector3.up,
+                    rw, ForestGameTuning.PalisadeRailThick, rd, 0.8f);
+                AddBox(railMb, new Vector3(wx, baseY + ForestGameTuning.PalisadeRailHighY, wz), Vector3.right, Vector3.forward, Vector3.up,
+                    rw, ForestGameTuning.PalisadeRailThick, rd, 0.8f);
+            }
+    }
+
+    // Pitched canvas ridge tent with wooden poles and dark parted front flap facing prop.Turn.
+    static void AddTent(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, ForestGameTuning.TentInset,
+            out Vector3 origin, out Vector3 right, out Vector3 forward, out Quaternion rot, out float w, out float d);
+        float halfW = w * 0.5f, halfD = d * 0.5f;
+        Vector3 ToWorld(float lx, float ly, float lz) => origin + right * lx + Vector3.up * ly + forward * lz;
+
+        float ridgeH = ForestGameTuning.TentRidgeHeight;
+        float eaveH = ForestGameTuning.TentEaveHeight;
+        float rise = ridgeH - eaveH;
+        float pitchRad = Mathf.Atan2(rise, halfW);
+        float pitchDeg = pitchRad * Mathf.Rad2Deg;
+        float slopeLen = Mathf.Sqrt(halfW * halfW + rise * rise);
+
+        var clothMat = ((prop.X + prop.Z + mapSeed) & 1) == 0 ? pal.TentClothA : pal.TentClothB;
+        var clothMb = bucket(clothMat);
+        var woodMb = bucket(pal.DarkWood);
+        var darkMb = bucket(pal.CaveDark);
+
+        // Two canvas tent slopes pitching down to +/-X (ridge runs front-to-back along Z).
+        foreach (float side in new[] { -1f, 1f })
+        {
+            Quaternion slopeRot = rot * Quaternion.Euler(0f, 0f, -side * pitchDeg);
+            Vector3 sx = slopeRot * Vector3.right;
+            Vector3 sy = slopeRot * Vector3.up;
+            Vector3 sz = slopeRot * Vector3.forward;
+            Vector3 mid = ToWorld(side * halfW * 0.5f, eaveH + rise * 0.5f, 0f);
+            AddBox(clothMb, mid, sx, sz, sy, slopeLen, ForestGameTuning.TentClothThick, d, 0.6f);
+        }
+
+        // Rear closed canvas triangle, front tent flap triangles, and dark open entrance recess.
+        AddGableTriangle(clothMb, ToWorld(-halfW, eaveH, -halfD), ToWorld(halfW, eaveH, -halfD),
+            ToWorld(0f, ridgeH, -halfD), -forward, false, w, rise);
+        AddGableTriangle(clothMb, ToWorld(-halfW, eaveH, halfD), ToWorld(halfW, eaveH, halfD),
+            ToWorld(0f, ridgeH, halfD), forward, true, w, rise);
+        float doorW = w * ForestGameTuning.TentDoorWidthRatio;
+        float doorH = ridgeH * ForestGameTuning.TentDoorHeightRatio;
+        AddBox(darkMb, ToWorld(0f, doorH * 0.5f, halfD + 0.02f), right, forward, Vector3.up, doorW, doorH, 0.08f, 0.5f);
+
+        // Ridge pole and front/rear upright timber poles.
+        float ps = ForestGameTuning.TentPoleSize;
+        AddBox(woodMb, ToWorld(0f, ridgeH + ps * 0.35f, 0f), right, forward, Vector3.up, ps, ps, d + 0.28f, 0.8f);
+        AddBox(woodMb, ToWorld(0f, ridgeH * 0.5f, halfD + 0.04f), right, forward, Vector3.up, ps, ridgeH + 0.12f, ps, 0.8f);
+        AddBox(woodMb, ToWorld(0f, ridgeH * 0.5f, -halfD - 0.04f), right, forward, Vector3.up, ps, ridgeH + 0.12f, ps, 0.8f);
+    }
+
+    // Elevated plank lookout tower with four corner posts, cross-bracing, deck parapet, and ladder.
+    static void AddLookout(CaveMap nav, ForestProp prop, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, ForestGameTuning.LookoutInset,
+            out Vector3 origin, out Vector3 right, out Vector3 forward, out _, out float w, out float d);
+        float halfW = w * 0.5f, halfD = d * 0.5f;
+        Vector3 ToWorld(float lx, float ly, float lz) => origin + right * lx + Vector3.up * ly + forward * lz;
+
+        float deckY = ForestGameTuning.LookoutDeckY;
+        float postH = ForestGameTuning.LookoutPostHeight;
+        float ps = ForestGameTuning.LookoutPostSize;
+        float railH = ForestGameTuning.LookoutRailHeight;
+        float rt = ForestGameTuning.LookoutRailThick;
+
+        var woodMb = bucket(pal.DarkWood);
+        var plankMb = bucket(pal.Planks);
+
+        // Four corner timber posts and cross-braces.
+        foreach (float sx in new[] { -1f, 1f })
+            foreach (float sz in new[] { -1f, 1f })
+                AddBox(woodMb, ToWorld(sx * (halfW - ps * 0.5f), postH * 0.5f, sz * (halfD - ps * 0.5f)),
+                    right, forward, Vector3.up, ps, postH, ps, 0.8f);
+
+        AddBeam(woodMb, ToWorld(-halfW + ps, 0.2f, -halfD + ps), ToWorld(halfW - ps, deckY - 0.2f, -halfD + ps), rt, rt, 0.8f);
+        AddBeam(woodMb, ToWorld(halfW - ps, 0.2f, -halfD + ps), ToWorld(-halfW + ps, deckY - 0.2f, -halfD + ps), rt, rt, 0.8f);
+        AddBeam(woodMb, ToWorld(-halfW + ps, 0.2f, -halfD + ps), ToWorld(-halfW + ps, deckY - 0.2f, halfD - ps), rt, rt, 0.8f);
+        AddBeam(woodMb, ToWorld(halfW - ps, 0.2f, halfD - ps), ToWorld(halfW - ps, deckY - 0.2f, -halfD + ps), rt, rt, 0.8f);
+
+        // Plank deck platform and chest-high parapet rails.
+        AddBox(plankMb, ToWorld(0f, deckY, 0f), right, forward, Vector3.up, w + 0.16f, ForestGameTuning.LookoutDeckThick, d + 0.16f, 0.6f);
+        float railMidY = deckY + railH * 0.5f;
+        AddBox(plankMb, ToWorld(0f, railMidY, halfD), right, forward, Vector3.up, w, railH * 0.65f, rt, 0.6f);
+        AddBox(plankMb, ToWorld(0f, railMidY, -halfD), right, forward, Vector3.up, w, railH * 0.65f, rt, 0.6f);
+        AddBox(plankMb, ToWorld(-halfW, railMidY, 0f), right, forward, Vector3.up, rt, railH * 0.65f, d, 0.6f);
+        AddBox(plankMb, ToWorld(halfW, railMidY, 0f), right, forward, Vector3.up, rt, railH * 0.65f, d, 0.6f);
+
+        // Top plank canopy on the four posts.
+        AddBox(plankMb, ToWorld(0f, postH + 0.08f, 0f), right, forward, Vector3.up, w + 0.30f, 0.14f, d + 0.30f, 0.6f);
+
+        // Front ladder climbing up to the platform.
+        float ladHalf = ForestGameTuning.LookoutLadderWidth * 0.5f;
+        Vector3 footL = ToWorld(-ladHalf, 0f, halfD + 0.42f);
+        Vector3 topL = ToWorld(-ladHalf, deckY + 0.10f, halfD + 0.04f);
+        Vector3 footR = ToWorld(ladHalf, 0f, halfD + 0.42f);
+        Vector3 topR = ToWorld(ladHalf, deckY + 0.10f, halfD + 0.04f);
+        AddBeam(woodMb, footL, topL, 0.09f, 0.09f, 0.8f);
+        AddBeam(woodMb, footR, topR, 0.09f, 0.09f, 0.8f);
+        for (int r = 1; r <= ForestGameTuning.LookoutLadderRungs; r++)
+        {
+            float t = r / (float)(ForestGameTuning.LookoutLadderRungs + 1);
+            AddBeam(plankMb, Vector3.Lerp(footL, topL, t), Vector3.Lerp(footR, topR, t), 0.07f, 0.07f, 0.8f);
+        }
+    }
+
+    // Stacked supply crates and wooden barrel filling the prop footprint.
+    static void AddCrateStack(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        SiteCatalog.PropBounds(prop, out int minX, out int maxX, out int minZ, out int maxZ);
+        var plankMb = bucket(pal.Planks);
+        var trimMb = bucket(pal.DarkWood);
+        float cs = ForestGameTuning.CrateBaseSize;
+        float small = ForestGameTuning.CrateSmallSize;
+        float tr = ForestGameTuning.CrateTrimThick;
+
+        for (int gz = minZ; gz <= maxZ; gz++)
+            for (int gx = minX; gx <= maxX; gx++)
+            {
+                var (wx, wz) = nav.CellToWorld(gx, gz);
+                float baseY = Relief.GroundHeight(nav, wx, wz);
+                int key = gx * 79 + gz * 43;
+                bool barrel = ((gx + gz + mapSeed) & 1) == 1 && (minX != maxX || minZ != maxZ);
+                if (barrel)
+                {
+                    AddTaperedPrism(plankMb, new Vector3(wx - 0.14f, baseY, wz), ForestGameTuning.BarrelRadius,
+                        ForestGameTuning.BarrelRadius * 0.92f, ForestGameTuning.BarrelHeight, ForestGameTuning.BarrelSides, 0.2f);
+                    AddTaperedPrism(trimMb, new Vector3(wx - 0.14f, baseY + 0.18f, wz), ForestGameTuning.BarrelRadius + 0.02f,
+                        ForestGameTuning.BarrelRadius + 0.02f, 0.07f, ForestGameTuning.BarrelSides, 0.2f);
+                    AddTaperedPrism(trimMb, new Vector3(wx - 0.14f, baseY + 0.56f, wz), ForestGameTuning.BarrelRadius + 0.01f,
+                        ForestGameTuning.BarrelRadius + 0.01f, 0.07f, ForestGameTuning.BarrelSides, 0.2f);
+                    AddBox(plankMb, new Vector3(wx + 0.24f, baseY + small * 0.5f, wz + 0.12f), Vector3.right, Vector3.forward, Vector3.up, small, small, small, 0.7f);
+                }
+                else
+                {
+                    float yaw = (Hash01(key + 11, mapSeed) - 0.5f) * 26f;
+                    Quaternion q = Quaternion.Euler(0f, yaw, 0f);
+                    Vector3 rx = q * Vector3.right, rz = q * Vector3.forward;
+                    AddBox(plankMb, new Vector3(wx, baseY + cs * 0.5f, wz), rx, rz, Vector3.up, cs, cs, cs, 0.6f);
+                    AddBox(trimMb, new Vector3(wx, baseY + cs - tr * 0.5f, wz), rx, rz, Vector3.up, cs + 0.03f, tr, cs + 0.03f, 0.8f);
+                    AddBox(trimMb, new Vector3(wx, baseY + tr * 0.5f, wz), rx, rz, Vector3.up, cs + 0.03f, tr, cs + 0.03f, 0.8f);
+                    if (Hash01(key + 29, mapSeed) > 0.35f)
+                    {
+                        Quaternion q2 = Quaternion.Euler(0f, yaw + 18f, 0f);
+                        AddBox(plankMb, new Vector3(wx + 0.04f, baseY + cs + small * 0.5f, wz - 0.04f),
+                            q2 * Vector3.right, q2 * Vector3.forward, Vector3.up, small, small, small, 0.7f);
+                    }
+                }
+            }
+    }
+
+    // Lit walkable campfire or larger goblin bonfire with stone ring, crossed logs, glowing flames, and warm point light.
+    static void AddFirePit(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket, Transform firesRoot)
+    {
+        bool isBonfire = prop.Kind == ForestPropKind.Bonfire;
+        float scale = (isBonfire ? ForestGameTuning.BonfireScaleMultiplier : 1f) * (prop.Scale > 0f ? prop.Scale : 1f);
+        var (wx, wz) = nav.CellToWorld(prop.X, prop.Z);
+        float baseY = Relief.GroundHeight(nav, wx, wz);
+        Vector3 center = new Vector3(wx, baseY, wz);
+
+        var stoneMb = bucket(pal.RockA);
+        var logMb = bucket(pal.CharredWood);
+        var emberMb = bucket(pal.Ember);
+        var flameMb = bucket(pal.Flame);
+
+        // Ring of stones around the fire pit.
+        float ringR = ForestGameTuning.CampfireRingRadius * scale;
+        float stoneR = ForestGameTuning.CampfireStoneRadius * scale;
+        for (int s = 0; s < ForestGameTuning.CampfireStones; s++)
+        {
+            float a = 2f * Mathf.PI * s / ForestGameTuning.CampfireStones;
+            Vector3 sp = center + new Vector3(Mathf.Cos(a) * ringR, stoneR * 0.65f, Mathf.Sin(a) * ringR);
+            AddFacetedBlob(stoneMb, sp, stoneR, stoneR * 1.15f, 5, 2, a);
+        }
+
+        // Crossed firewood logs (stacked into a pyre for bonfires).
+        float logLen = ForestGameTuning.CampfireLogLength * scale;
+        float logW = ForestGameTuning.CampfireLogWidth * scale;
+        int logCount = isBonfire ? 6 : 4;
+        for (int i = 0; i < logCount; i++)
+        {
+            float a = i * (Mathf.PI / logCount) + Hash01(prop.X * 19 + i * 37, mapSeed) * 0.25f;
+            Vector3 dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+            float lift = isBonfire ? 0.34f * scale : 0.14f * scale;
+            Vector3 p0 = center - dir * (logLen * 0.5f) + Vector3.up * (logW * 0.5f);
+            Vector3 p1 = center + dir * (logLen * 0.22f) + Vector3.up * lift;
+            AddBeam(logMb, p0, p1, logW, logW, 0.8f);
+        }
+
+        // Glowing ember mound and layered bright flame cones.
+        AddFacetedBlob(emberMb, center + Vector3.up * (0.10f * scale), ringR * 0.68f, 0.20f * scale, 6, 2, 0f);
+        float flameR = ForestGameTuning.CampfireFlameRadius * scale;
+        float flameH = isBonfire ? ForestGameTuning.BonfireFlameHeight : ForestGameTuning.CampfireFlameHeight;
+        AddCone(flameMb, center + Vector3.up * (0.12f * scale), flameR, flameH, 5, 0.2f);
+        AddCone(flameMb, center + new Vector3(0.08f * scale, 0.10f * scale, 0.06f * scale), flameR * 0.68f, flameH * 0.78f, 5, 1.1f);
+        AddCone(emberMb, center + new Vector3(-0.07f * scale, 0.10f * scale, -0.05f * scale), flameR * 0.64f, flameH * 0.72f, 5, 2.3f);
+
+        // Small warm point light illuminating the camp.
+        var lightGo = new GameObject(isBonfire ? "LuzHoguera" : "LuzFogata");
+        lightGo.transform.SetParent(firesRoot, false);
+        lightGo.transform.position = new Vector3(wx, baseY + (isBonfire ? ForestGameTuning.BonfireLightHeight : ForestGameTuning.CampfireLightHeight), wz);
+        var light = lightGo.AddComponent<Light>();
+        light.type = LightType.Point;
+        light.color = ForestGameTuning.CampfireLightColor;
+        light.range = isBonfire ? ForestGameTuning.BonfireLightRange : ForestGameTuning.CampfireLightRange;
+        light.intensity = isBonfire ? ForestGameTuning.BonfireLightIntensity : ForestGameTuning.CampfireLightIntensity;
+        light.shadows = LightShadows.None;
+    }
+
+    // Crooked goblin hut of protruding dark branches and patched hides with flush sloped front entrance.
+    static void AddGoblinHut(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, ForestGameTuning.GoblinHutInset,
+            out Vector3 origin, out Vector3 right, out Vector3 forward, out _, out float w, out float d);
+        Vector3 ToWorld(float lx, float ly, float lz) => origin + right * lx + Vector3.up * ly + forward * lz;
+
+        int sides = ForestGameTuning.GoblinHutSides;
+        float radius = Mathf.Min(w, d) * 0.48f;
+        float h = ForestGameTuning.GoblinHutHeight * Mathf.Lerp(0.88f, 1.14f, Hash01(prop.X * 67 + prop.Z * 29, mapSeed));
+        float leanX = (Hash01(prop.X * 41 + prop.Z * 13, mapSeed) - 0.5f) * 0.34f;
+        float leanZ = (Hash01(prop.X * 17 + prop.Z * 83, mapSeed) - 0.5f) * 0.30f;
+        Vector3 apex = ToWorld(leanX, h, leanZ);
+
+        var hideMb = bucket(pal.Hide);
+        var clothMb = bucket(pal.TentClothB);
+        var branchMb = bucket(pal.DarkWood);
+        var darkMb = bucket(pal.CaveDark);
+        var boneMb = bucket(pal.Bone);
+
+        // Align a flat face of both the hide cone and lower skirt directly with +forward so the entrance sits flush.
+        float faceYaw = Mathf.Atan2(forward.z, forward.x) - Mathf.PI / sides;
+        float coneH = h * ForestGameTuning.GoblinHutConeHeightRatio;
+        float skirtH = h * ForestGameTuning.GoblinHutSkirtHeightRatio;
+        float skirtBotR = radius * ForestGameTuning.GoblinHutSkirtBaseRatio;
+        float skirtTopR = radius * ForestGameTuning.GoblinHutSkirtTopRatio;
+        AddCone(hideMb, origin, radius, coneH, sides, faceYaw);
+        AddTaperedPrism(clothMb, origin, skirtBotR, skirtTopR, skirtH, sides, faceYaw);
+
+        // Crooked branch poles radiating up and sticking past the apex.
+        for (int s = 0; s < sides; s++)
+        {
+            float a = faceYaw + 2f * Mathf.PI * s / sides;
+            Vector3 foot = origin + new Vector3(Mathf.Cos(a) * (radius + 0.05f), 0f, Mathf.Sin(a) * (radius + 0.05f));
+            Vector3 tip = apex + (apex - foot).normalized * (0.42f + Hash01(prop.X * 23 + s * 31, mapSeed) * 0.35f);
+            AddBeam(branchMb, foot, tip, ForestGameTuning.GoblinHutPoleRadius, ForestGameTuning.GoblinHutPoleRadius, 0.8f);
+        }
+
+        // Flush tilted dark entrance panel hugging the exact flat front skirt slope, framed by branch jambs and bone lintel.
+        float apothemScale = Mathf.Cos(Mathf.PI / sides);
+        float doorH = Mathf.Min(ForestGameTuning.GoblinHutDoorHeight, h * ForestGameTuning.GoblinHutDoorHeightRatio);
+        float doorW = Mathf.Min(ForestGameTuning.GoblinHutDoorWidth, 2f * skirtTopR * Mathf.Sin(Mathf.PI / sides) * 0.96f);
+        float zBot = skirtBotR * apothemScale;
+        float topFrac = Mathf.Clamp01(doorH / skirtH);
+        float zTop = Mathf.Lerp(skirtBotR, skirtTopR, topFrac) * apothemScale;
+
+        Vector3 botCenter = ToWorld(0f, 0f, zBot);
+        Vector3 topCenter = ToWorld(0f, doorH, zTop);
+        Vector3 upSlope = (topCenter - botCenter).normalized;
+        Vector3 outNormal = Vector3.Cross(right, upSlope).normalized;
+        float slopeLen = Vector3.Distance(botCenter, topCenter);
+        float doorDepth = ForestGameTuning.GoblinHutDoorDepth;
+
+        Vector3 panelCenter = (botCenter + topCenter) * 0.5f - outNormal * (doorDepth * 0.5f - ForestGameTuning.GoblinHutDoorFlushOut);
+        AddBox(darkMb, panelCenter, right, outNormal, upSlope, doorW, slopeLen, doorDepth, 0.5f);
+
+        float jambOff = ForestGameTuning.GoblinHutDoorFlushOut + 0.02f;
+        Vector3 leftBot = botCenter - right * (doorW * 0.52f) + outNormal * jambOff;
+        Vector3 leftTop = topCenter - right * (doorW * 0.42f) + upSlope * 0.08f + outNormal * jambOff;
+        Vector3 rightBot = botCenter + right * (doorW * 0.52f) + outNormal * jambOff;
+        Vector3 rightTop = topCenter + right * (doorW * 0.42f) + upSlope * 0.08f + outNormal * jambOff;
+        AddBeam(branchMb, leftBot, leftTop, 0.09f, 0.09f, 0.8f);
+        AddBeam(branchMb, rightBot, rightTop, 0.09f, 0.09f, 0.8f);
+        AddBeam(boneMb, topCenter - right * (doorW * 0.46f) + upSlope * 0.06f + outNormal * (jambOff + 0.02f),
+            topCenter + right * (doorW * 0.46f) + upSlope * 0.10f + outNormal * (jambOff + 0.02f), 0.06f, 0.06f, 0.8f);
+    }
+
+    // Walkable cluster of angled sharpened wooden stakes facing outward.
+    static void AddSpikedStakes(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, 0f, out Vector3 origin, out Vector3 right, out Vector3 forward, out _, out _, out _);
+        var woodMb = bucket(pal.DarkWood);
+        var tipMb = bucket(pal.Planks);
+        float leanRad = ForestGameTuning.SpikedStakeLeanDeg * Mathf.Deg2Rad;
+        int count = ForestGameTuning.SpikedStakesCount;
+
+        for (int i = 0; i < count; i++)
+        {
+            int key = prop.X * 67 + prop.Z * 109 + i * 29;
+            float lx = -0.32f + 0.64f * i / Mathf.Max(1, count - 1);
+            float lz = (Hash01(key + 7, mapSeed) - 0.5f) * 0.26f;
+            float len = Mathf.Lerp(ForestGameTuning.SpikedStakeMinLen, ForestGameTuning.SpikedStakeMaxLen, Hash01(key + 19, mapSeed));
+            Vector3 dir = (Vector3.up * Mathf.Cos(leanRad) + forward * Mathf.Sin(leanRad)).normalized;
+            Vector3 foot = origin + right * lx + forward * lz;
+            Vector3 shaftTop = foot + dir * (len - ForestGameTuning.SpikedStakeTipHeight);
+            Vector3 tipEnd = foot + dir * len;
+            AddBeam(woodMb, foot, shaftTop, ForestGameTuning.SpikedStakeRadius * 2f, ForestGameTuning.SpikedStakeRadius * 2f, 0.8f);
+            AddBeam(tipMb, shaftTop, tipEnd, ForestGameTuning.SpikedStakeRadius * 1.1f, ForestGameTuning.SpikedStakeRadius * 1.1f, 0.8f);
+        }
+        // Horizontal lashing crossbar near base.
+        AddBeam(woodMb, origin - right * 0.36f + Vector3.up * 0.26f, origin + right * 0.36f + Vector3.up * 0.28f, 0.07f, 0.07f, 0.8f);
+    }
+
+    // Walkable goblin bone totem: crooked pole, crossbar, hanging bones, and bleached skull.
+    static void AddBoneTotem(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, 0f, out Vector3 origin, out Vector3 right, out Vector3 forward, out _, out _, out _);
+        var woodMb = bucket(pal.DarkWood);
+        var boneMb = bucket(pal.Bone);
+
+        float h = ForestGameTuning.BoneTotemHeight * Mathf.Lerp(0.88f, 1.12f, Hash01(prop.X * 53 + prop.Z * 37, mapSeed));
+        float lean = (Hash01(prop.X * 29 + prop.Z * 71, mapSeed) - 0.5f) * 0.18f;
+        Vector3 top = origin + Vector3.up * h + right * lean;
+        AddBeam(woodMb, origin, top, ForestGameTuning.BoneTotemPoleThick, ForestGameTuning.BoneTotemPoleThick, 0.8f);
+
+        float cy = ForestGameTuning.BoneTotemCrossY;
+        float halfSpan = ForestGameTuning.BoneTotemCrossSpan * 0.5f;
+        Vector3 crossL = origin + Vector3.up * (cy - 0.06f) - right * halfSpan;
+        Vector3 crossR = origin + Vector3.up * (cy + 0.06f) + right * halfSpan;
+        AddBeam(woodMb, crossL, crossR, 0.08f, 0.08f, 0.8f);
+
+        // Bleached skull mounted near top and dangling bone charms from the crossbar.
+        AddFacetedBlob(boneMb, origin + Vector3.up * (cy + 0.24f) + forward * 0.10f,
+            ForestGameTuning.BoneTotemSkullRadius, ForestGameTuning.BoneTotemSkullRadius * 1.25f, 6, 2, 0f);
+        AddBeam(boneMb, crossL + right * 0.12f, crossL + right * 0.12f + Vector3.down * 0.34f, 0.045f, 0.045f, 0.8f);
+        AddBeam(boneMb, crossR - right * 0.12f, crossR - right * 0.12f + Vector3.down * 0.38f, 0.045f, 0.045f, 0.8f);
+    }
+
+    // Large rocky beast-den outcrop with a dark recessed cave mouth on the front (+Z) face.
+    static void AddCaveOutcrop(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, ForestGameTuning.CaveOutcropInset,
+            out Vector3 origin, out Vector3 right, out Vector3 forward, out _, out float w, out float d);
+        float halfW = w * 0.5f, halfD = d * 0.5f;
+        Vector3 ToWorld(float lx, float ly, float lz) => origin + right * lx + Vector3.up * ly + forward * lz;
+
+        float h = ForestGameTuning.CaveOutcropHeight;
+        float mouthW = w * ForestGameTuning.CaveMouthWidthRatio;
+        float mouthH = ForestGameTuning.CaveMouthHeight;
+        float mouthD = d * ForestGameTuning.CaveMouthDepthRatio;
+        float sideW = (w - mouthW) * 0.5f;
+
+        var rockAMb = bucket(pal.RockA);
+        var rockBMb = bucket(pal.RockB);
+        var darkMb = bucket(pal.CaveDark);
+
+        // Solid craggy rear rock cliff massif.
+        float rearD = d - mouthD;
+        AddBox(rockBMb, ToWorld(0f, h * 0.42f, -halfD + rearD * 0.5f), right, forward, Vector3.up, w * 0.94f, h * 0.84f, rearD, 0.45f);
+        AddFacetedBlob(rockAMb, ToWorld(0f, h * 0.72f, -halfD * 0.25f), halfW * 0.88f, h * 0.62f, 7, 3, 0.3f);
+        AddFacetedBlob(rockBMb, ToWorld(-halfW * 0.48f, h * 0.54f, -halfD * 0.18f), halfW * 0.58f, h * 0.78f, 6, 2, 1.1f);
+        AddFacetedBlob(rockAMb, ToWorld(halfW * 0.50f, h * 0.52f, -halfD * 0.12f), halfW * 0.56f, h * 0.74f, 6, 2, 2.0f);
+
+        // Flanking front rock buttresses and overhanging brow crags framing the dark cave mouth.
+        foreach (float side in new[] { -1f, 1f })
+        {
+            float bx = side * (mouthW * 0.5f + sideW * 0.5f);
+            AddBox(side < 0f ? rockAMb : rockBMb, ToWorld(bx, mouthH * 0.56f, halfD - mouthD * 0.5f),
+                right, forward, Vector3.up, sideW, mouthH * 1.12f, mouthD, 0.45f);
+            AddFacetedBlob(side < 0f ? rockBMb : rockAMb, ToWorld(bx, mouthH * 0.45f, halfD - mouthD * 0.35f),
+                sideW * 0.68f, mouthH * 0.95f, 6, 2, side + Hash01(prop.X * 19, mapSeed));
+        }
+
+        // Overhanging rock arch/lintel above the cave mouth and pitch-dark interior void.
+        float browH = h - mouthH;
+        AddBox(rockAMb, ToWorld(0f, mouthH + browH * 0.38f, halfD - mouthD * 0.45f), right, forward, Vector3.up,
+            mouthW + sideW * 0.9f, browH * 0.76f, mouthD * 1.05f, 0.45f);
+        AddFacetedBlob(rockBMb, ToWorld(0f, mouthH + browH * 0.52f, halfD - mouthD * 0.40f),
+            mouthW * 0.72f, browH * 0.85f, 6, 2, 0.7f);
+        AddBox(darkMb, ToWorld(0f, mouthH * 0.5f, halfD - mouthD * 0.72f), right, forward, Vector3.up,
+            mouthW + 0.08f, mouthH + 0.04f, mouthD * 0.65f, 0.5f);
+    }
+
+    // Craggy multi-cell or single-cell blocking boulder mass for beast dens.
+    static void AddBoulder(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, ForestGameTuning.BoulderInset,
+            out Vector3 origin, out Vector3 right, out Vector3 forward, out _, out float w, out float d);
+        float h = Mathf.Lerp(ForestGameTuning.BoulderMinHeight, ForestGameTuning.BoulderMaxHeight,
+            Hash01(prop.X * 43 + prop.Z * 67, mapSeed));
+        var mbA = bucket(((prop.X + prop.Z + mapSeed) & 1) == 0 ? pal.RockA : pal.RockB);
+        var mbB = bucket(((prop.X + prop.Z + mapSeed) & 1) == 0 ? pal.RockB : pal.RockA);
+        float yaw = prop.Turn * Mathf.Deg2Rad;
+
+        float mainR = Mathf.Max(w, d) * 0.46f;
+        AddFacetedBlob(mbA, origin + Vector3.up * (h * 0.42f), mainR, h * 0.88f, 6, 3, yaw);
+        AddFacetedBlob(mbB, origin + right * (w * 0.22f) + Vector3.up * (h * 0.30f), mainR * 0.68f, h * 0.64f, 6, 2, yaw + 0.9f);
+        if (prop.Width > 1 || prop.Depth > 1)
+            AddFacetedBlob(mbA, origin - forward * (d * 0.20f) + Vector3.up * (h * 0.34f), mainR * 0.62f, h * 0.70f, 5, 2, yaw + 1.8f);
+    }
+
+    // Walkable scatter of bleached bones and weathered skull.
+    static void AddBones(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        var (wx, wz) = nav.CellToWorld(prop.X, prop.Z);
+        float baseY = Relief.GroundHeight(nav, wx, wz);
+        var boneMb = bucket(pal.Bone);
+
+        for (int i = 0; i < ForestGameTuning.BonesScatterCount; i++)
+        {
+            int key = prop.X * 89 + prop.Z * 137 + i * 41;
+            float ang = Hash01(key + 5, mapSeed) * Mathf.PI * 2f;
+            float len = Mathf.Lerp(ForestGameTuning.BoneMinLen, ForestGameTuning.BoneMaxLen, Hash01(key + 13, mapSeed));
+            float ox = (Hash01(key + 23, mapSeed) - 0.5f) * 0.46f;
+            float oz = (Hash01(key + 31, mapSeed) - 0.5f) * 0.46f;
+            Vector3 dir = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang));
+            Vector3 p0 = new Vector3(wx + ox, baseY + 0.04f, wz + oz) - dir * (len * 0.5f);
+            Vector3 p1 = new Vector3(wx + ox, baseY + 0.04f, wz + oz) + dir * (len * 0.5f);
+            AddBeam(boneMb, p0, p1, ForestGameTuning.BoneThick, ForestGameTuning.BoneThick, 0.8f);
+            AddFacetedBlob(boneMb, p0, ForestGameTuning.BoneThick * 1.1f, ForestGameTuning.BoneThick * 1.1f, 5, 2, ang);
+            AddFacetedBlob(boneMb, p1, ForestGameTuning.BoneThick * 1.1f, ForestGameTuning.BoneThick * 1.1f, 5, 2, ang);
+        }
+        AddFacetedBlob(boneMb, new Vector3(wx + 0.08f, baseY + 0.09f, wz - 0.06f), 0.13f, 0.14f, 6, 2, prop.Turn * Mathf.Deg2Rad);
+    }
+
+    // Small weathered stone mausoleum with stepped plinth, pilasters, recessed tomb doorway, and pitched stone roof.
+    static void AddMausoleum(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, ForestGameTuning.MausoleumInset,
+            out Vector3 origin, out Vector3 right, out Vector3 forward, out Quaternion rot, out float w, out float d);
+        float halfW = w * 0.5f, halfD = d * 0.5f;
+        Vector3 ToWorld(float lx, float ly, float lz) => origin + right * lx + Vector3.up * ly + forward * lz;
+
+        float plinthH = ForestGameTuning.MausoleumPlinthHeight;
+        float wallH = ForestGameTuning.MausoleumWallHeight;
+        float wallTop = plinthH + wallH;
+        float uv = ForestGameTuning.FortWallUvTile;
+
+        var stoneMb = bucket(pal.Stone);
+        var rockAMb = bucket(pal.RockA);
+        var rockBMb = bucket(pal.RockB);
+        var darkMb = bucket(pal.CaveDark);
+
+        // Two-step stone base plinth and main ashlar crypt chamber.
+        AddBox(rockBMb, ToWorld(0f, plinthH * 0.30f, 0f), right, forward, Vector3.up, w + 0.34f, plinthH * 0.60f, d + 0.34f, uv);
+        AddBox(rockAMb, ToWorld(0f, plinthH * 0.80f, 0f), right, forward, Vector3.up, w + 0.14f, plinthH * 0.40f, d + 0.14f, uv);
+        AddBox(stoneMb, ToWorld(0f, plinthH + wallH * 0.5f, 0f), right, forward, Vector3.up, w, wallH, d, uv);
+
+        // Corner pilasters and heavy stone cornice.
+        float pw = ForestGameTuning.MausoleumPilasterWidth;
+        foreach (float sx in new[] { -1f, 1f })
+            foreach (float sz in new[] { -1f, 1f })
+                AddBox(rockAMb, ToWorld(sx * (halfW - pw * 0.35f), plinthH + wallH * 0.5f, sz * (halfD - pw * 0.35f)),
+                    right, forward, Vector3.up, pw, wallH, pw, uv);
+        AddBox(rockBMb, ToWorld(0f, wallTop + 0.08f, 0f), right, forward, Vector3.up, w + 0.24f, 0.20f, d + 0.24f, uv);
+
+        // Recessed dark tomb door on the front (+Z) face with carved stone lintel and side jambs.
+        float doorW = ForestGameTuning.MausoleumDoorWidth;
+        float doorH = ForestGameTuning.MausoleumDoorHeight;
+        AddBox(darkMb, ToWorld(0f, plinthH + doorH * 0.5f, halfD + 0.02f), right, forward, Vector3.up, doorW, doorH, 0.10f, uv);
+        foreach (float sx in new[] { -(doorW * 0.5f + 0.10f), doorW * 0.5f + 0.10f })
+            AddBox(rockBMb, ToWorld(sx, plinthH + doorH * 0.5f, halfD + 0.06f), right, forward, Vector3.up, 0.20f, doorH + 0.08f, 0.18f, uv);
+        AddBox(rockBMb, ToWorld(0f, plinthH + doorH + 0.14f, halfD + 0.08f), right, forward, Vector3.up, doorW + 0.62f, 0.24f, 0.24f, uv);
+
+        // Pitched heavy stone-slab roof with front/back stone pediments.
+        float pitch = ForestGameTuning.MausoleumRoofPitchDeg;
+        float rad = pitch * Mathf.Deg2Rad;
+        float rise = halfW * Mathf.Tan(rad);
+        float slopeLen = (halfW + 0.22f) / Mathf.Cos(rad);
+        float ridgeLen = d + 0.32f;
+        foreach (float side in new[] { -1f, 1f })
+        {
+            Quaternion slopeRot = rot * Quaternion.Euler(0f, 0f, -side * pitch);
+            Vector3 sx = slopeRot * Vector3.right;
+            Vector3 sy = slopeRot * Vector3.up;
+            Vector3 sz = slopeRot * Vector3.forward;
+            Vector3 mid = ToWorld(side * (halfW + 0.10f) * 0.5f, wallTop + 0.16f + rise * 0.5f, 0f);
+            AddBox(rockBMb, mid, sx, sz, sy, slopeLen, 0.20f, ridgeLen, uv);
+        }
+        AddGableTriangle(stoneMb, ToWorld(-halfW, wallTop + 0.16f, halfD), ToWorld(halfW, wallTop + 0.16f, halfD),
+            ToWorld(0f, wallTop + 0.16f + rise, halfD), forward, true, w, rise);
+        AddGableTriangle(stoneMb, ToWorld(-halfW, wallTop + 0.16f, -halfD), ToWorld(halfW, wallTop + 0.16f, -halfD),
+            ToWorld(0f, wallTop + 0.16f + rise, -halfD), -forward, false, w, rise);
+    }
+
+    // Weathered broken octagonal stone column stump with base plinth and optional fallen drum.
+    static void AddBrokenColumn(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, ForestGameTuning.WallInset,
+            out Vector3 origin, out Vector3 right, out Vector3 forward, out _, out _, out _);
+        float plinthH = ForestGameTuning.BrokenColumnPlinthHeight;
+        float colH = Mathf.Lerp(ForestGameTuning.BrokenColumnMinHeight, ForestGameTuning.BrokenColumnMaxHeight,
+            Hash01(prop.X * 61 + prop.Z * 97, mapSeed));
+        float r = ForestGameTuning.BrokenColumnRadius;
+        float uv = ForestGameTuning.FortWallUvTile;
+
+        var stoneMb = bucket(pal.Stone);
+        var rockAMb = bucket(pal.RockA);
+
+        AddBox(rockAMb, origin + Vector3.up * (plinthH * 0.5f), right, forward, Vector3.up, r * 2.5f, plinthH, r * 2.5f, uv);
+        AddTaperedPrism(stoneMb, origin + Vector3.up * plinthH, r, r * 0.88f, colH, ForestGameTuning.BrokenColumnSides, 0.2f);
+        // Jagged broken top stone chip.
+        Quaternion tilt = Quaternion.Euler(14f, Hash01(prop.X * 17 + prop.Z * 43, mapSeed) * 360f, -10f);
+        AddBox(rockAMb, origin + Vector3.up * (plinthH + colH + 0.04f),
+            tilt * Vector3.right, tilt * Vector3.forward, tilt * Vector3.up, r * 1.15f, 0.22f, r * 0.95f, uv);
+    }
+
+    // Walkable weathered grave mound with tilted stone headstone.
+    static void AddGrave(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, 0f, out Vector3 origin, out Vector3 right, out Vector3 forward, out Quaternion rot, out _, out _);
+        var earthMb = bucket(pal.GraveEarth);
+        var stoneMb = bucket(((prop.X + prop.Z + mapSeed) & 1) == 0 ? pal.Stone : pal.RockA);
+
+        // Low earthen burial mound.
+        AddBox(earthMb, origin + Vector3.up * (ForestGameTuning.GraveMoundHeight * 0.5f), right, forward, Vector3.up,
+            ForestGameTuning.GraveMoundWidth, ForestGameTuning.GraveMoundHeight, ForestGameTuning.GraveMoundLength, 0.8f);
+
+        // Slightly leaning weathered stone headstone at the head (-Z) end of the grave.
+        float h = Mathf.Lerp(ForestGameTuning.GraveStoneMinHeight, ForestGameTuning.GraveStoneMaxHeight,
+            Hash01(prop.X * 73 + prop.Z * 29, mapSeed));
+        float leanDeg = (Hash01(prop.X * 37 + prop.Z * 59, mapSeed) - 0.5f) * 14f;
+        Quaternion q = rot * Quaternion.Euler(leanDeg * 0.6f, 0f, leanDeg);
+        Vector3 headBase = origin - forward * (ForestGameTuning.GraveMoundLength * 0.44f);
+        AddBox(stoneMb, headBase + Vector3.up * (h * 0.5f), q * Vector3.right, q * Vector3.forward, q * Vector3.up,
+            ForestGameTuning.GraveStoneWidth, h, ForestGameTuning.GraveStoneThick, ForestGameTuning.FortWallUvTile);
+    }
+
+    // Carved stone crypt altar with stepped dais, twin pedestals, thick slab, and ritual offering bowl.
+    static void AddAltar(CaveMap nav, ForestProp prop, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, ForestGameTuning.AltarInset,
+            out Vector3 origin, out Vector3 right, out Vector3 forward, out _, out float w, out float d);
+        Vector3 ToWorld(float lx, float ly, float lz) => origin + right * lx + Vector3.up * ly + forward * lz;
+
+        float daisH = ForestGameTuning.AltarDaisHeight;
+        float legH = ForestGameTuning.AltarLegHeight;
+        float slabH = ForestGameTuning.AltarSlabHeight;
+        float uv = ForestGameTuning.FortWallUvTile;
+
+        var stoneMb = bucket(pal.Stone);
+        var rockAMb = bucket(pal.RockA);
+        var rockBMb = bucket(pal.RockB);
+        var boneMb = bucket(pal.Bone);
+
+        AddBox(rockBMb, ToWorld(0f, daisH * 0.5f, 0f), right, forward, Vector3.up, w + 0.14f, daisH, d + 0.14f, uv);
+        foreach (float sx in new[] { -w * 0.28f, w * 0.28f })
+            AddBox(rockAMb, ToWorld(sx, daisH + legH * 0.5f, 0f), right, forward, Vector3.up, w * 0.24f, legH, d * 0.68f, uv);
+        float topY = daisH + legH + slabH * 0.5f;
+        AddBox(stoneMb, ToWorld(0f, topY, 0f), right, forward, Vector3.up, w, slabH, d * 0.92f, uv);
+        AddFacetedBlob(boneMb, ToWorld(0f, daisH + legH + slabH + 0.08f, 0f), 0.14f, 0.14f, 6, 2, 0f);
+    }
+
+    // ---------- Procedural clearing point of interest structures and walkable scatter ----------
+
+    // Hunter's notched log cabin with interlocking corner log ends, pitched shingle roof, chimney, and front door.
+    static void AddLogCabin(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, ForestGameTuning.LogCabinInset,
+            out Vector3 origin, out Vector3 right, out Vector3 forward, out Quaternion rot, out float w, out float d);
+        float halfW = w * 0.5f, halfD = d * 0.5f;
+        Vector3 ToWorld(float lx, float ly, float lz) => origin + right * lx + Vector3.up * ly + forward * lz;
+
+        float plinthH = ForestGameTuning.LogCabinPlinthHeight;
+        float logR = ForestGameTuning.LogCabinLogRadius;
+        float logStep = logR * 1.82f;
+        int courses = ForestGameTuning.LogCabinLogCourses;
+        float wallH = courses * logStep;
+        float wallTop = plinthH + wallH;
+        float over = ForestGameTuning.LogCabinCornerOverhang;
+        int sides = ForestGameTuning.PoiLogSides;
+
+        var stoneMb = bucket(pal.Stone);
+        var rockMb = bucket(pal.RockA);
+        var logMb = bucket(pal.Trunk);
+        var cutMb = bucket(pal.CutWood);
+        var darkMb = bucket(pal.DarkWood);
+        var plankMb = bucket(pal.Planks);
+        var roofMb = bucket(pal.Roof);
+        var winMb = bucket(pal.Window);
+
+        // Low stone foundation and solid dark-wood interior wall core behind the notched log courses.
+        AddBox(stoneMb, ToWorld(0f, plinthH * 0.5f, 0f), right, forward, Vector3.up,
+            w + 0.16f, plinthH, d + 0.16f, ForestGameTuning.PoiUvStone);
+        AddBox(darkMb, ToWorld(0f, plinthH + wallH * 0.5f, 0f), right, forward, Vector3.up,
+            w - logR * 0.7f, wallH - 0.06f, d - logR * 0.7f, ForestGameTuning.PoiUvWood);
+
+        // Interlocking horizontal logs along front/back and left/right walls with pale cut end faces.
+        for (int c = 0; c < courses; c++)
+        {
+            float y = plinthH + logR + c * logStep;
+            foreach (float sz in new[] { -1f, 1f })
+            {
+                Vector3 a = ToWorld(-halfW - over, y, sz * (halfD - logR));
+                Vector3 b = ToWorld(halfW + over, y, sz * (halfD - logR));
+                AddCylinder(logMb, a, b, logR, logR, sides, false);
+                AddCylinder(cutMb, a - right * 0.02f, a + right * 0.02f, logR * 0.90f, logR * 0.90f, sides, true);
+                AddCylinder(cutMb, b - right * 0.02f, b + right * 0.02f, logR * 0.90f, logR * 0.90f, sides, true);
+            }
+            float ySide = y + logStep * 0.45f;
+            if (ySide < wallTop)
+            {
+                foreach (float sx in new[] { -1f, 1f })
+                {
+                    Vector3 a = ToWorld(sx * (halfW - logR), ySide, -halfD - over);
+                    Vector3 b = ToWorld(sx * (halfW - logR), ySide, halfD + over);
+                    AddCylinder(logMb, a, b, logR, logR, sides, false);
+                    AddCylinder(cutMb, a - forward * 0.02f, a + forward * 0.02f, logR * 0.90f, logR * 0.90f, sides, true);
+                    AddCylinder(cutMb, b - forward * 0.02f, b + forward * 0.02f, logR * 0.90f, logR * 0.90f, sides, true);
+                }
+            }
+        }
+
+        // Front framed wooden door (+Z) and small side window.
+        float doorW = ForestGameTuning.LogCabinDoorWidth;
+        float doorH = ForestGameTuning.LogCabinDoorHeight;
+        AddBox(stoneMb, ToWorld(0f, plinthH * 0.45f, halfD + 0.18f), right, forward, Vector3.up, doorW + 0.30f, plinthH * 0.9f, 0.36f, ForestGameTuning.PoiUvStone);
+        AddBox(plankMb, ToWorld(0f, plinthH + doorH * 0.5f, halfD + 0.02f), right, forward, Vector3.up, doorW, doorH, 0.10f, ForestGameTuning.PoiUvWood);
+        foreach (float sx in new[] { -(doorW * 0.5f + 0.06f), doorW * 0.5f + 0.06f })
+            AddBox(darkMb, ToWorld(sx, plinthH + doorH * 0.5f, halfD + 0.05f), right, forward, Vector3.up, 0.12f, doorH + 0.06f, 0.12f, ForestGameTuning.PoiUvWood);
+        AddBox(darkMb, ToWorld(0f, plinthH + doorH + 0.08f, halfD + 0.05f), right, forward, Vector3.up, doorW + 0.28f, 0.14f, 0.14f, ForestGameTuning.PoiUvWood);
+
+        float winSz = ForestGameTuning.LogCabinWindowSize;
+        float winY = plinthH + wallH * 0.55f;
+        AddBox(winMb, ToWorld(halfW + 0.03f, winY, 0f), right, forward, Vector3.up, 0.08f, winSz, winSz, 1f);
+        AddBox(darkMb, ToWorld(halfW + 0.05f, winY - winSz * 0.5f - 0.04f, 0f), right, forward, Vector3.up, 0.12f, 0.09f, winSz + 0.16f, ForestGameTuning.PoiUvWood);
+
+        // Pitched shingle roof with log gables and rustic stone chimney on the rear slope.
+        float pitch = ForestGameTuning.LogCabinRoofPitchDeg;
+        float rad = pitch * Mathf.Deg2Rad;
+        float rOver = ForestGameTuning.LogCabinRoofOverhang;
+        float thick = ForestGameTuning.HouseRoofThickness;
+        float rise = halfD * Mathf.Tan(rad);
+        float slopeLen = (halfD + rOver) / Mathf.Cos(rad);
+        float ridgeLen = w + rOver * 2f;
+
+        foreach (float side in new[] { -1f, 1f })
+        {
+            Quaternion slopeRot = rot * Quaternion.Euler(side * pitch, 0f, 0f);
+            Vector3 sx = slopeRot * Vector3.right;
+            Vector3 sy = slopeRot * Vector3.up;
+            Vector3 sz = slopeRot * Vector3.forward;
+            Vector3 mid = ToWorld(0f, wallTop + (rise - rOver * Mathf.Tan(rad)) * 0.5f, side * (halfD + rOver) * 0.5f) + sy * (thick * 0.5f);
+            AddBox(roofMb, mid, sx, sz, sy, ridgeLen, thick, slopeLen, 0.5f);
+        }
+        AddCylinder(darkMb, ToWorld(-ridgeLen * 0.52f, wallTop + rise + thick * 0.55f, 0f),
+            ToWorld(ridgeLen * 0.52f, wallTop + rise + thick * 0.55f, 0f), 0.11f, 0.11f, sides, true);
+
+        foreach (float side in new[] { -1f, 1f })
+            AddGableTriangle(logMb, ToWorld(side * (halfW - logR * 0.5f), wallTop, -halfD),
+                ToWorld(side * (halfW - logR * 0.5f), wallTop, halfD),
+                ToWorld(side * (halfW - logR * 0.5f), wallTop + rise, 0f), right * side, side > 0f, d, rise);
+
+        float ch = ForestGameTuning.LogCabinChimneySize;
+        float chSide = ((prop.X + mapSeed) & 1) == 0 ? 1f : -1f;
+        AddBox(rockMb, ToWorld(chSide * halfW * 0.48f, wallTop + rise * 0.65f, -halfD * 0.36f), right, forward, Vector3.up,
+            ch, rise * 1.15f + 0.58f, ch, ForestGameTuning.PoiUvStone);
+    }
+
+    // Wooden hunter's hide drying rack with braced timber posts and stretched pelts.
+    static void AddDryingRack(CaveMap nav, ForestProp prop, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, ForestGameTuning.DryingRackInset,
+            out Vector3 origin, out Vector3 right, out Vector3 forward, out _, out float w, out _);
+        float halfW = w * 0.5f;
+        Vector3 ToWorld(float lx, float ly, float lz) => origin + right * lx + Vector3.up * ly + forward * lz;
+
+        float h = ForestGameTuning.DryingRackHeight;
+        float pr = ForestGameTuning.DryingRackPostRadius;
+        float lowY = ForestGameTuning.DryingRackLowRailY;
+        float brace = ForestGameTuning.DryingRackBraceSpan;
+        int sides = ForestGameTuning.PoiLogSides;
+
+        var poleMb = bucket(pal.Trunk);
+        var darkMb = bucket(pal.DarkWood);
+        var hideAMb = bucket(pal.Hide);
+        var hideBMb = bucket(pal.TentClothA);
+
+        // Two braced upright timber posts and upper/lower horizontal crossbars.
+        float postX = halfW - pr * 1.8f;
+        foreach (float sx in new[] { -1f, 1f })
+        {
+            float px = sx * postX;
+            AddCylinder(poleMb, ToWorld(px, 0f, 0f), ToWorld(px, h + 0.10f, 0f), pr * 1.15f, pr, sides, true);
+            AddCylinder(darkMb, ToWorld(px, 0f, -brace), ToWorld(px, h * 0.45f, 0f), pr * 0.78f, pr * 0.72f, sides, true);
+            AddCylinder(darkMb, ToWorld(px, 0f, brace), ToWorld(px, h * 0.45f, 0f), pr * 0.78f, pr * 0.72f, sides, true);
+        }
+        AddCylinder(poleMb, ToWorld(-halfW, h, 0f), ToWorld(halfW, h, 0f), pr, pr, sides, true);
+        AddCylinder(darkMb, ToWorld(-postX, lowY, 0f), ToWorld(postX, lowY, 0f), pr * 0.85f, pr * 0.85f, sides, true);
+
+        // Two stretched tanned hides suspended between upper and lower rails.
+        float hideSpan = postX * 1.76f;
+        float hideW = hideSpan * 0.45f;
+        float hideH = (h - lowY) * 0.82f;
+        float hideY = (h + lowY) * 0.5f;
+        float ht = ForestGameTuning.DryingRackHideThick;
+        AddBox(hideAMb, ToWorld(-hideSpan * 0.25f, hideY, 0.02f), right, forward, Vector3.up, hideW, hideH, ht, 0.6f);
+        AddBox(hideBMb, ToWorld(hideSpan * 0.25f, hideY - 0.04f, -0.02f), right, forward, Vector3.up, hideW * 0.92f, hideH * 0.90f, ht, 0.6f);
+        // Lashing cords connecting hides to rails.
+        foreach (float hx in new[] { -hideSpan * 0.42f, -hideSpan * 0.08f, hideSpan * 0.08f, hideSpan * 0.42f })
+        {
+            AddBeam(darkMb, ToWorld(hx, hideY + hideH * 0.48f, 0f), ToWorld(hx, h, 0f), 0.03f, 0.03f, 0.8f);
+            AddBeam(darkMb, ToWorld(hx, lowY, 0f), ToWorld(hx, hideY - hideH * 0.48f, 0f), 0.03f, 0.03f, 0.8f);
+        }
+    }
+
+    // Stacked row of cut firewood logs between end retaining stakes, scaling cleanly to short (2x1) or long (3x1/4x1) piles.
+    static void AddWoodpile(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, ForestGameTuning.WoodpileInset,
+            out Vector3 origin, out Vector3 right, out Vector3 forward, out _, out float w, out float d);
+        // Always orient the long log stack along the longer local axis so firewood runs crosswise.
+        Vector3 along = w >= d ? right : forward;
+        Vector3 across = w >= d ? forward : -right;
+        float len = Mathf.Max(w, d);
+        float thick = Mathf.Min(w, d);
+        float halfLen = len * 0.5f;
+        float halfThick = thick * 0.5f;
+        Vector3 ToLocal(float a, float y, float c) => origin + along * a + Vector3.up * y + across * c;
+
+        float pileH = ForestGameTuning.WoodpileHeight;
+        float stakeH = ForestGameTuning.WoodpileStakeHeight;
+        float stakeR = ForestGameTuning.WoodpileStakeRadius;
+        float logR = ForestGameTuning.WoodpileLogRadius;
+        int sides = ForestGameTuning.PoiLogSides;
+
+        var barkMb = bucket(pal.Trunk);
+        var cutMb = bucket(pal.CutWood);
+        var darkMb = bucket(pal.DarkWood);
+        var plankMb = bucket(pal.Planks);
+
+        // Retaining pairs of upright stakes at both ends of the woodpile.
+        foreach (float end in new[] { -1f, 1f })
+            foreach (float side in new[] { -1f, 1f })
+            {
+                Vector3 foot = ToLocal(end * (halfLen - stakeR * 1.4f), 0f, side * (halfThick * 0.62f));
+                AddCylinder(darkMb, foot, foot + Vector3.up * stakeH, stakeR, stakeR * 0.85f, sides, true);
+            }
+
+        // Stacked courses of horizontal cut firewood billets with pale cut ends showing on both long faces.
+        float innerLen = Mathf.Max(0.4f, len - stakeR * 5f);
+        int cols = Math.Max(3, Mathf.FloorToInt(innerLen / (logR * 1.85f)));
+        int rows = Math.Max(3, Mathf.FloorToInt(pileH / (logR * 1.65f)));
+        float logSpan = thick * 0.86f;
+        for (int r = 0; r < rows; r++)
+        {
+            float y = logR + r * (logR * 1.62f);
+            int rowCols = (r == rows - 1) ? Math.Max(2, cols - 1) : cols;
+            for (int c = 0; c < rowCols; c++)
+            {
+                float t = rowCols > 1 ? (c / (float)(rowCols - 1)) - 0.5f : 0f;
+                float aPos = t * (innerLen - logR * 2f) + ((r & 1) == 1 ? logR * 0.25f : 0f);
+                float jEnd = (Hash01(prop.X * 53 + r * 31 + c * 17, mapSeed) - 0.5f) * 0.08f;
+                Vector3 p0 = ToLocal(aPos, y, -logSpan * 0.5f + jEnd);
+                Vector3 p1 = ToLocal(aPos, y, logSpan * 0.5f + jEnd);
+                AddCylinder(barkMb, p0, p1, logR * 0.94f, logR * 0.94f, sides, false);
+                AddCylinder(cutMb, p0 - across * 0.015f, p0 + across * 0.015f, logR * 0.84f, logR * 0.84f, sides, true);
+                AddCylinder(cutMb, p1 - across * 0.015f, p1 + across * 0.015f, logR * 0.84f, logR * 0.84f, sides, true);
+            }
+        }
+
+        // Sloped plank rain cap resting atop the stack.
+        float capY = logR + rows * (logR * 1.62f) + ForestGameTuning.WoodpileCoverThick * 0.35f;
+        AddBox(plankMb, ToLocal(0f, capY, 0f), along, across, Vector3.up, len + 0.08f, ForestGameTuning.WoodpileCoverThick, thick + 0.14f, ForestGameTuning.PoiUvWood);
+    }
+
+    // Woodcutter's rustic plank shed with timber framing, wide plank doorway, and sloped overhang roof.
+    static void AddWoodShed(CaveMap nav, ForestProp prop, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, ForestGameTuning.WoodShedInset,
+            out Vector3 origin, out Vector3 right, out Vector3 forward, out Quaternion rot, out float w, out float d);
+        float halfW = w * 0.5f, halfD = d * 0.5f;
+        Vector3 ToWorld(float lx, float ly, float lz) => origin + right * lx + Vector3.up * ly + forward * lz;
+
+        float plinthH = ForestGameTuning.WoodShedPlinthHeight;
+        float backH = ForestGameTuning.WoodShedBackHeight;
+        float frontH = ForestGameTuning.WoodShedFrontHeight;
+        float diffH = frontH - backH;
+        float avgH = (backH + frontH) * 0.5f;
+        float postSz = ForestGameTuning.WoodShedPostSize;
+
+        var stoneMb = bucket(pal.RockB);
+        var plankMb = bucket(pal.Planks);
+        var frameMb = bucket(pal.DarkWood);
+        var roofMb = bucket(pal.Roof);
+
+        AddBox(stoneMb, ToWorld(0f, plinthH * 0.5f, 0f), right, forward, Vector3.up, w + 0.10f, plinthH, d + 0.10f, ForestGameTuning.PoiUvStone);
+        AddBox(plankMb, ToWorld(0f, plinthH + backH * 0.5f, 0f), right, forward, Vector3.up, w, backH, d, ForestGameTuning.PoiUvWood);
+        AddBox(plankMb, ToWorld(0f, plinthH + backH + diffH * 0.5f, halfD - 0.10f), right, forward, Vector3.up, w, diffH, 0.20f, ForestGameTuning.PoiUvWood);
+        foreach (float side in new[] { -1f, 1f })
+            AddGableTriangle(plankMb, ToWorld(side * halfW, plinthH + backH, -halfD), ToWorld(side * halfW, plinthH + backH, halfD),
+                ToWorld(side * halfW, plinthH + frontH, halfD), right * side, side > 0f, d, diffH);
+
+        // Exposed heavy dark-wood sill, corner posts, and wall braces.
+        AddBox(frameMb, ToWorld(0f, plinthH + 0.08f, 0f), right, forward, Vector3.up, w + 0.06f, 0.16f, d + 0.06f, ForestGameTuning.PoiUvWood);
+        foreach (float sx in new[] { -1f, 1f })
+            foreach (float sz in new[] { -1f, 1f })
+            {
+                float h = sz > 0f ? frontH : backH;
+                AddBox(frameMb, ToWorld(sx * (halfW - postSz * 0.35f), plinthH + h * 0.5f, sz * (halfD - postSz * 0.35f)),
+                    right, forward, Vector3.up, postSz, h, postSz, ForestGameTuning.PoiUvWood);
+            }
+
+        // Wide plank workshop doorway with cross-brace on front (+Z) face.
+        float doorW = ForestGameTuning.WoodShedDoorWidth;
+        float doorH = ForestGameTuning.WoodShedDoorHeight;
+        AddBox(frameMb, ToWorld(0f, plinthH + doorH * 0.5f, halfD + 0.03f), right, forward, Vector3.up, doorW, doorH, 0.08f, ForestGameTuning.PoiUvWood);
+        AddBox(plankMb, ToWorld(0f, plinthH + doorH * 0.5f, halfD + 0.06f), right, forward, Vector3.up, doorW - 0.16f, doorH - 0.14f, 0.05f, ForestGameTuning.PoiUvWood);
+        AddBeam(frameMb, ToWorld(-doorW * 0.40f, plinthH + 0.14f, halfD + 0.09f),
+            ToWorld(doorW * 0.40f, plinthH + doorH - 0.14f, halfD + 0.09f), 0.08f, 0.06f, ForestGameTuning.PoiUvWood);
+
+        // Sloped single-pitch roof with generous timber overhang.
+        float over = ForestGameTuning.WoodShedRoofOverhang;
+        float pitchRad = Mathf.Atan2(diffH, d);
+        float slopeLen = (d + over * 2f) / Mathf.Cos(pitchRad);
+        Quaternion slopeRot = rot * Quaternion.Euler(-pitchRad * Mathf.Rad2Deg, 0f, 0f);
+        AddBox(roofMb, ToWorld(0f, plinthH + avgH + ForestGameTuning.HouseRoofThickness * 0.5f, 0f),
+            slopeRot * Vector3.right, slopeRot * Vector3.forward, slopeRot * Vector3.up,
+            w + over * 2f, ForestGameTuning.HouseRoofThickness, slopeLen, 0.5f);
+    }
+
+    // Charcoal burner's earthen dome kiln mound with ring of charred base stakes and top smoke vent.
+    static void AddCharcoalMound(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, ForestGameTuning.CharcoalMoundInset,
+            out Vector3 origin, out _, out _, out _, out float w, out float d);
+        float radius = Mathf.Min(w, d) * 0.49f;
+        float h = Mathf.Lerp(ForestGameTuning.CharcoalMoundMinHeight, ForestGameTuning.CharcoalMoundMaxHeight,
+            Hash01(prop.X * 67 + prop.Z * 41, mapSeed));
+        int sides = ForestGameTuning.CharcoalMoundSides;
+        float yaw = Hash01(prop.X * 19 + prop.Z * 53, mapSeed) * Mathf.PI * 2f;
+
+        var earthMb = bucket(pal.GraveEarth);
+        var ashMb = bucket(pal.Ash);
+        var charMb = bucket(pal.CharredWood);
+        var ventMb = bucket(pal.CaveDark);
+
+        // Low dark ash skirt, layered domed earth kiln body, and recessed top smoke chimney.
+        AddTaperedPrism(ashMb, origin, radius * 1.04f, radius * 0.96f, 0.16f, sides, yaw);
+        AddTaperedPrism(earthMb, origin + Vector3.up * 0.10f, radius * 0.96f, radius * 0.62f, h * 0.58f, sides, yaw);
+        AddTaperedPrism(earthMb, origin + Vector3.up * (0.10f + h * 0.54f), radius * 0.64f, radius * 0.30f, h * 0.38f, sides, yaw + 0.2f);
+        AddTaperedPrism(charMb, origin + Vector3.up * (h - 0.10f), ForestGameTuning.CharcoalMoundVentRadius + 0.08f,
+            ForestGameTuning.CharcoalMoundVentRadius + 0.05f, 0.18f, ForestGameTuning.PoiLogSides, yaw);
+        AddTaperedPrism(ventMb, origin + Vector3.up * (h - 0.06f), ForestGameTuning.CharcoalMoundVentRadius,
+            ForestGameTuning.CharcoalMoundVentRadius, 0.16f, ForestGameTuning.PoiLogSides, yaw);
+
+        // Ring of short charred retaining stakes leaning against the base of the earth mound.
+        int stakes = ForestGameTuning.CharcoalMoundStakes;
+        for (int s = 0; s < stakes; s++)
+        {
+            float a = yaw + 2f * Mathf.PI * s / stakes;
+            Vector3 foot = origin + new Vector3(Mathf.Cos(a) * radius * 0.98f, 0f, Mathf.Sin(a) * radius * 0.98f);
+            Vector3 top = origin + new Vector3(Mathf.Cos(a) * radius * 0.80f, ForestGameTuning.CharcoalMoundStakeHeight, Mathf.Sin(a) * radius * 0.80f);
+            AddCylinder(charMb, foot, top, 0.05f, 0.042f, ForestGameTuning.PoiLogSides, true);
+        }
+    }
+
+    // Open-front pole-and-plank lean-to shelter for the charcoal burner.
+    static void AddLeanTo(CaveMap nav, ForestProp prop, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, ForestGameTuning.LeanToInset,
+            out Vector3 origin, out Vector3 right, out Vector3 forward, out Quaternion rot, out float w, out float d);
+        float halfW = w * 0.5f, halfD = d * 0.5f;
+        Vector3 ToWorld(float lx, float ly, float lz) => origin + right * lx + Vector3.up * ly + forward * lz;
+
+        float backH = ForestGameTuning.LeanToBackHeight;
+        float frontH = ForestGameTuning.LeanToFrontHeight;
+        float pr = ForestGameTuning.LeanToPostRadius;
+        int sides = ForestGameTuning.PoiLogSides;
+
+        var poleMb = bucket(pal.Trunk);
+        var plankMb = bucket(pal.Planks);
+        var darkMb = bucket(pal.DarkWood);
+        var roofMb = bucket(pal.Roof);
+
+        // Four corner timber posts (tall in front +Z, low in back -Z) and horizontal eaves beams.
+        foreach (float sx in new[] { -1f, 1f })
+        {
+            float px = sx * (halfW - pr * 1.4f);
+            AddCylinder(poleMb, ToWorld(px, 0f, halfD - pr * 1.4f), ToWorld(px, frontH, halfD - pr * 1.4f), pr, pr * 0.92f, sides, true);
+            AddCylinder(poleMb, ToWorld(px, 0f, -halfD + pr * 1.4f), ToWorld(px, backH, -halfD + pr * 1.4f), pr, pr * 0.92f, sides, true);
+        }
+        AddCylinder(darkMb, ToWorld(-halfW, frontH, halfD - pr * 1.4f), ToWorld(halfW, frontH, halfD - pr * 1.4f), pr * 0.92f, pr * 0.92f, sides, true);
+        AddCylinder(darkMb, ToWorld(-halfW, backH, -halfD + pr * 1.4f), ToWorld(halfW, backH, -halfD + pr * 1.4f), pr * 0.92f, pr * 0.92f, sides, true);
+
+        // Low plank windbreak back wall and rustic timber bench inside.
+        AddBox(darkMb, ToWorld(0f, backH * 0.5f, -halfD + 0.08f), right, forward, Vector3.up, w, backH, 0.12f, ForestGameTuning.PoiUvWood);
+        AddBox(plankMb, ToWorld(0f, ForestGameTuning.LeanToBenchHeight, -halfD * 0.25f), right, forward, Vector3.up, w * 0.72f, 0.10f, 0.56f, ForestGameTuning.PoiUvWood);
+        foreach (float sx in new[] { -w * 0.28f, w * 0.28f })
+            AddBox(darkMb, ToWorld(sx, ForestGameTuning.LeanToBenchHeight * 0.5f, -halfD * 0.25f), right, forward, Vector3.up, 0.10f, ForestGameTuning.LeanToBenchHeight, 0.46f, ForestGameTuning.PoiUvWood);
+
+        // Steeply sloped plank/shingle lean-to roof pitching from front (+Z) down to rear (-Z).
+        float over = ForestGameTuning.LeanToRoofOverhang;
+        float pitchRad = Mathf.Atan2(frontH - backH, d);
+        float slopeLen = (d + over * 2f) / Mathf.Cos(pitchRad);
+        Quaternion slopeRot = rot * Quaternion.Euler(-pitchRad * Mathf.Rad2Deg, 0f, 0f);
+        AddBox(roofMb, ToWorld(0f, (frontH + backH) * 0.5f + 0.08f, 0f),
+            slopeRot * Vector3.right, slopeRot * Vector3.forward, slopeRot * Vector3.up,
+            w + over * 2f, 0.12f, slopeLen, 0.5f);
+    }
+
+    // Small carved stone wayside shrine with front stone steps, pillared niche, pitched stone roof, and inner statue.
+    static void AddWaysideShrine(CaveMap nav, ForestProp prop, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, ForestGameTuning.ShrineInset,
+            out Vector3 origin, out Vector3 right, out Vector3 forward, out Quaternion rot, out float w, out float d);
+        float halfW = w * 0.5f, halfD = d * 0.5f;
+        Vector3 ToWorld(float lx, float ly, float lz) => origin + right * lx + Vector3.up * ly + forward * lz;
+
+        float stepsD = d * ForestGameTuning.ShrineStepsDepthRatio;
+        float sanctD = d - stepsD;
+        float daisH = ForestGameTuning.ShrineDaisHeight;
+        float wallH = ForestGameTuning.ShrineWallHeight;
+        float wt = ForestGameTuning.ShrineWallThick;
+        float ps = ForestGameTuning.ShrinePillarSize;
+        float uv = ForestGameTuning.PoiUvStone;
+
+        var stoneMb = bucket(pal.Stone);
+        var rockAMb = bucket(pal.RockA);
+        var rockBMb = bucket(pal.RockB);
+
+        // Front 3-tier stone steps (+Z) ascending to the raised sanctuary dais, flanked by low stone curbs.
+        int stepCount = ForestGameTuning.ShrineStepCount;
+        float stepDepth = stepsD / stepCount;
+        float stepW = w * 0.78f;
+        for (int s = 0; s < stepCount; s++)
+        {
+            float sh = daisH * (s + 1) / (float)stepCount;
+            float sz = halfD - (s + 0.5f) * stepDepth;
+            AddBox((s & 1) == 0 ? rockAMb : stoneMb, ToWorld(0f, sh * 0.5f, sz), right, forward, Vector3.up, stepW, sh, stepDepth + 0.04f, uv);
+        }
+        foreach (float sx in new[] { -1f, 1f })
+            AddBox(rockBMb, ToWorld(sx * (halfW - 0.14f), daisH * 0.62f, halfD - stepsD * 0.5f), right, forward, Vector3.up, 0.28f, daisH * 1.24f, stepsD, uv);
+
+        // Rear sanctuary platform, back wall, side alcove walls, and twin front pillars.
+        float sanctCenterZ = -halfD + sanctD * 0.5f;
+        float sanctFrontZ = -halfD + sanctD;
+        AddBox(rockBMb, ToWorld(0f, daisH * 0.5f, sanctCenterZ), right, forward, Vector3.up, w, daisH, sanctD, uv);
+        AddBox(stoneMb, ToWorld(0f, daisH + wallH * 0.5f, -halfD + wt * 0.5f), right, forward, Vector3.up, w * 0.88f, wallH, wt, uv);
+        foreach (float sx in new[] { -1f, 1f })
+        {
+            AddBox(rockAMb, ToWorld(sx * (halfW * 0.86f - wt * 0.5f), daisH + wallH * 0.46f, sanctCenterZ), right, forward, Vector3.up,
+                wt, wallH * 0.92f, sanctD * 0.84f, uv);
+            AddBox(stoneMb, ToWorld(sx * (halfW * 0.78f), daisH + wallH * 0.5f, sanctFrontZ - ps * 0.55f), right, forward, Vector3.up,
+                ps, wallH, ps, uv);
+        }
+        // Heavy lintel cornice over pillars.
+        float roofBaseY = daisH + wallH;
+        AddBox(rockBMb, ToWorld(0f, roofBaseY + 0.10f, sanctCenterZ), right, forward, Vector3.up, w * 0.96f, 0.22f, sanctD + 0.16f, uv);
+
+        // Carved stone statue standing on a pedestal inside the sanctuary niche.
+        float pedH = ForestGameTuning.ShrineStatuePedestalH;
+        float statH = ForestGameTuning.ShrineStatueBodyH;
+        float headR = ForestGameTuning.ShrineStatueHeadR;
+        float statZ = sanctCenterZ - 0.08f;
+        AddBox(rockBMb, ToWorld(0f, daisH + pedH * 0.5f, statZ), right, forward, Vector3.up, 0.56f, pedH, 0.50f, uv);
+        AddTaperedPrism(stoneMb, ToWorld(0f, daisH + pedH, statZ), 0.22f, 0.14f, statH, 6, 0f);
+        AddBox(stoneMb, ToWorld(0f, daisH + pedH + statH * 0.68f, statZ + 0.02f), right, forward, Vector3.up, 0.44f, 0.22f, 0.22f, uv);
+        AddFacetedBlob(stoneMb, ToWorld(0f, daisH + pedH + statH + headR * 0.85f, statZ), headR, headR * 2.1f, 6, 2, 0f);
+
+        // Pitched carved stone roof with stone gables and small spire finial.
+        float pitch = ForestGameTuning.ShrineRoofPitchDeg;
+        float rad = pitch * Mathf.Deg2Rad;
+        float over = ForestGameTuning.ShrineRoofOverhang;
+        float halfSpan = halfW * 0.94f;
+        float rise = halfSpan * Mathf.Tan(rad);
+        float slopeLen = (halfSpan + over) / Mathf.Cos(rad);
+        float ridgeLen = sanctD + over * 2f;
+        foreach (float side in new[] { -1f, 1f })
+        {
+            Quaternion slopeRot = rot * Quaternion.Euler(0f, 0f, -side * pitch);
+            Vector3 mid = ToWorld(side * (halfSpan + over) * 0.5f, roofBaseY + 0.20f + (rise - over * Mathf.Tan(rad)) * 0.5f, sanctCenterZ);
+            AddBox(rockBMb, mid, slopeRot * Vector3.right, slopeRot * Vector3.forward, slopeRot * Vector3.up, slopeLen, 0.16f, ridgeLen, uv);
+        }
+        AddGableTriangle(stoneMb, ToWorld(-halfSpan, roofBaseY + 0.20f, sanctFrontZ), ToWorld(halfSpan, roofBaseY + 0.20f, sanctFrontZ),
+            ToWorld(0f, roofBaseY + 0.20f + rise, sanctFrontZ), forward, true, halfSpan * 2f, rise);
+        AddGableTriangle(stoneMb, ToWorld(-halfSpan, roofBaseY + 0.20f, -halfD), ToWorld(halfSpan, roofBaseY + 0.20f, -halfD),
+            ToWorld(0f, roofBaseY + 0.20f + rise, -halfD), -forward, false, halfSpan * 2f, rise);
+        AddBox(stoneMb, ToWorld(0f, roofBaseY + 0.20f + rise + 0.22f, sanctFrontZ - 0.08f), right, forward, Vector3.up, 0.12f, 0.42f, 0.12f, uv);
+    }
+
+    // Overturned merchant wagon tilted onto one broken axle, with slatted sides, hoops, torn canvas, shafts, and raised wheel.
+    static void AddWreckedWagon(CaveMap nav, ForestProp prop, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, ForestGameTuning.WagonInset,
+            out Vector3 origin, out Vector3 right, out Vector3 forward, out Quaternion rot, out float w, out float d);
+        // Align wagon body length along the longer footprint axis.
+        bool longAlongX = w >= d;
+        float bedLen = Mathf.Max(w, d) * 0.78f;
+        float bedW = Mathf.Min(w, d) * 0.74f;
+        Quaternion baseRot = longAlongX ? rot : rot * Quaternion.Euler(0f, 90f, 0f);
+        Quaternion tiltRot = baseRot * Quaternion.Euler(ForestGameTuning.WagonTiltDeg, 0f, -6f);
+        Vector3 wx = tiltRot * Vector3.right;   // along wagon length
+        Vector3 wz = tiltRot * Vector3.forward; // across wagon width
+        Vector3 wy = tiltRot * Vector3.up;      // wagon bed up
+
+        Vector3 bedCenter = origin + Vector3.up * ForestGameTuning.WagonBedHeight;
+        Vector3 ToBed(float lx, float ly, float lz) => bedCenter + wx * lx + wy * ly + wz * lz;
+
+        float sideH = ForestGameTuning.WagonSideHeight;
+        float halfL = bedLen * 0.5f;
+        float halfW = bedW * 0.5f;
+
+        var plankMb = bucket(pal.Planks);
+        var darkMb = bucket(pal.DarkWood);
+        var clothMb = bucket(pal.TentClothA);
+        var ironMb = bucket(pal.Iron);
+
+        // Tilted plank floor bed, side plank walls, headboard, and driver bench.
+        AddBox(plankMb, ToBed(0f, 0f, 0f), wx, wz, wy, bedLen, 0.12f, bedW, ForestGameTuning.PoiUvWood);
+        foreach (float sz in new[] { -1f, 1f })
+        {
+            AddBox(plankMb, ToBed(0f, sideH * 0.5f, sz * (halfW - 0.05f)), wx, wz, wy, bedLen, sideH, 0.09f, ForestGameTuning.PoiUvWood);
+            AddBox(darkMb, ToBed(0f, sideH + 0.04f, sz * (halfW - 0.05f)), wx, wz, wy, bedLen + 0.06f, 0.08f, 0.11f, ForestGameTuning.PoiUvWood);
+        }
+        AddBox(plankMb, ToBed(-halfL + 0.05f, sideH * 0.5f, 0f), wx, wz, wy, 0.09f, sideH, bedW, ForestGameTuning.PoiUvWood);
+        AddBox(darkMb, ToBed(halfL - 0.24f, sideH * 0.72f, 0f), wx, wz, wy, 0.34f, 0.09f, bedW, ForestGameTuning.PoiUvWood);
+
+        // Three curved canopy hoop ribs over the bed with torn canvas slung over the rear half.
+        float hoopH = ForestGameTuning.WagonHoopHeight;
+        foreach (float hx in new[] { -halfL * 0.82f, -halfL * 0.15f, halfL * 0.45f })
+        {
+            Vector3 pL = ToBed(hx, sideH, -halfW + 0.04f);
+            Vector3 pML = ToBed(hx, sideH + hoopH * 0.80f, -halfW * 0.58f);
+            Vector3 pTop = ToBed(hx, sideH + hoopH, 0f);
+            Vector3 pMR = ToBed(hx, sideH + hoopH * 0.80f, halfW * 0.58f);
+            Vector3 pR = ToBed(hx, sideH, halfW - 0.04f);
+            AddBeam(darkMb, pL, pML, 0.06f, 0.06f, 0.8f);
+            AddBeam(darkMb, pML, pTop, 0.06f, 0.06f, 0.8f);
+            AddBeam(darkMb, pTop, pMR, 0.06f, 0.06f, 0.8f);
+            AddBeam(darkMb, pMR, pR, 0.06f, 0.06f, 0.8f);
+        }
+        AddBox(clothMb, ToBed(-halfL * 0.44f, sideH + hoopH * 0.88f, 0f), wx, wz, wy, bedLen * 0.52f, 0.07f, bedW * 0.86f, 0.6f);
+        AddBox(clothMb, ToBed(-halfL * 0.44f, sideH + hoopH * 0.42f, -halfW * 0.84f), wx, wz, wy, bedLen * 0.52f, hoopH * 0.72f, 0.07f, 0.6f);
+
+        // Two crooked harness pull shafts sticking out the front end onto the ground.
+        float shaftLen = ForestGameTuning.WagonShaftLength;
+        foreach (float sz in new[] { -halfW * 0.52f, halfW * 0.52f })
+            AddBeam(darkMb, ToBed(halfL - 0.10f, -0.02f, sz),
+                ToBed(halfL + shaftLen, -0.22f, sz * 0.82f), 0.08f, 0.08f, 0.8f);
+
+        // Axle underneath, bare broken stub on the low side (+wz), and intact spoked wheel raised in the air on the high side (-wz).
+        Vector3 axleCenter = ToBed(-0.08f, -0.22f, 0f);
+        AddCylinder(darkMb, axleCenter - wz * (halfW + 0.16f), axleCenter + wz * (halfW + 0.18f), 0.065f, 0.065f, ForestGameTuning.PoiLogSides, true);
+
+        Vector3 wheelCenter = axleCenter - wz * (halfW + 0.12f);
+        float wr = ForestGameTuning.WagonWheelRadius;
+        AddCylinder(darkMb, wheelCenter - wz * 0.07f, wheelCenter + wz * 0.07f, 0.11f, 0.11f, ForestGameTuning.PoiLogSides, true);
+        int spokes = ForestGameTuning.WagonWheelSpokes;
+        for (int s = 0; s < spokes; s++)
+        {
+            float a0 = 2f * Mathf.PI * s / spokes;
+            float a1 = 2f * Mathf.PI * (s + 1) / spokes;
+            Vector3 dir0 = wx * Mathf.Cos(a0) + wy * Mathf.Sin(a0);
+            Vector3 dir1 = wx * Mathf.Cos(a1) + wy * Mathf.Sin(a1);
+            AddBeam(plankMb, wheelCenter, wheelCenter + dir0 * wr, 0.045f, 0.045f, 0.8f);
+            AddBeam(darkMb, wheelCenter + dir0 * wr, wheelCenter + dir1 * wr, 0.065f, 0.075f, 0.8f);
+            AddBeam(ironMb, wheelCenter + dir0 * (wr + 0.02f), wheelCenter + dir1 * (wr + 0.02f), 0.03f, 0.06f, 0.8f);
+        }
+    }
+
+    // Tall timber watchtower (~6.8m high) with stone footings, two tiers of X-bracing, elevated deck, pitched roof, and front ladder.
+    static void AddWatchtower(CaveMap nav, ForestProp prop, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, ForestGameTuning.WatchtowerInset,
+            out Vector3 origin, out Vector3 right, out Vector3 forward, out Quaternion rot, out float w, out float d);
+        float halfW = w * 0.5f, halfD = d * 0.5f;
+        Vector3 ToWorld(float lx, float ly, float lz) => origin + right * lx + Vector3.up * ly + forward * lz;
+
+        float footH = ForestGameTuning.WatchtowerFootingH;
+        float footSz = ForestGameTuning.WatchtowerFootingSize;
+        float deckY = ForestGameTuning.WatchtowerDeckY;
+        float postH = ForestGameTuning.WatchtowerPostHeight;
+        float ps = ForestGameTuning.WatchtowerPostSize;
+        float bt = ForestGameTuning.WatchtowerBraceThick;
+        float railH = ForestGameTuning.WatchtowerRailHeight;
+        float rt = ForestGameTuning.WatchtowerRailThick;
+
+        var stoneMb = bucket(pal.RockB);
+        var woodMb = bucket(pal.DarkWood);
+        var plankMb = bucket(pal.Planks);
+        var roofMb = bucket(pal.Roof);
+
+        float postX = halfW - ps * 0.65f;
+        float postZ = halfD - ps * 0.65f;
+
+        // Stone corner footings and four tall timber corner posts.
+        foreach (float sx in new[] { -1f, 1f })
+            foreach (float sz in new[] { -1f, 1f })
+            {
+                AddBox(stoneMb, ToWorld(sx * postX, footH * 0.5f, sz * postZ), right, forward, Vector3.up,
+                    footSz, footH, footSz, ForestGameTuning.PoiUvStone);
+                AddBox(woodMb, ToWorld(sx * postX, footH * 0.5f + postH * 0.5f, sz * postZ), right, forward, Vector3.up,
+                    ps, postH, ps, ForestGameTuning.PoiUvWood);
+            }
+
+        // Two vertical tiers of diagonal X-bracing and mid-height horizontal tie beams.
+        float midY = (footH + deckY) * 0.5f;
+        float[] tierBot = { footH + 0.08f, midY };
+        float[] tierTop = { midY, deckY - 0.10f };
+        for (int t = 0; t < 2; t++)
+        {
+            float y0 = tierBot[t], y1 = tierTop[t];
+            // Horizontal tie beams on all 4 sides at mid-tier.
+            if (t == 0)
+            {
+                AddBeam(woodMb, ToWorld(-postX, midY, -postZ), ToWorld(postX, midY, -postZ), bt * 1.2f, bt * 1.2f, 0.8f);
+                AddBeam(woodMb, ToWorld(-postX, midY, postZ), ToWorld(postX, midY, postZ), bt * 1.2f, bt * 1.2f, 0.8f);
+                AddBeam(woodMb, ToWorld(-postX, midY, -postZ), ToWorld(-postX, midY, postZ), bt * 1.2f, bt * 1.2f, 0.8f);
+                AddBeam(woodMb, ToWorld(postX, midY, -postZ), ToWorld(postX, midY, postZ), bt * 1.2f, bt * 1.2f, 0.8f);
+            }
+            // X-braces on rear, left, and right faces (front face stays open for the ladder!).
+            AddBeam(woodMb, ToWorld(-postX, y0, -postZ), ToWorld(postX, y1, -postZ), bt, bt, 0.8f);
+            AddBeam(woodMb, ToWorld(postX, y0, -postZ), ToWorld(-postX, y1, -postZ), bt, bt, 0.8f);
+            AddBeam(woodMb, ToWorld(-postX, y0, -postZ), ToWorld(-postX, y1, postZ), bt, bt, 0.8f);
+            AddBeam(woodMb, ToWorld(-postX, y0, postZ), ToWorld(-postX, y1, -postZ), bt, bt, 0.8f);
+            AddBeam(woodMb, ToWorld(postX, y0, -postZ), ToWorld(postX, y1, postZ), bt, bt, 0.8f);
+            AddBeam(woodMb, ToWorld(postX, y0, postZ), ToWorld(postX, y1, -postZ), bt, bt, 0.8f);
+        }
+
+        // Elevated plank deck platform and timber parapet walls (with front ladder entry gap).
+        AddBox(plankMb, ToWorld(0f, deckY, 0f), right, forward, Vector3.up, w + 0.24f, ForestGameTuning.WatchtowerDeckThick, d + 0.24f, ForestGameTuning.PoiUvWood);
+        float railMidY = deckY + railH * 0.5f;
+        AddBox(plankMb, ToWorld(0f, railMidY, -halfD - 0.04f), right, forward, Vector3.up, w + 0.16f, railH * 0.72f, rt, ForestGameTuning.PoiUvWood);
+        AddBox(plankMb, ToWorld(-halfW - 0.04f, railMidY, 0f), right, forward, Vector3.up, rt, railH * 0.72f, d + 0.16f, ForestGameTuning.PoiUvWood);
+        AddBox(plankMb, ToWorld(halfW + 0.04f, railMidY, 0f), right, forward, Vector3.up, rt, railH * 0.72f, d + 0.16f, ForestGameTuning.PoiUvWood);
+        // Split front railing leaving room for the ladder landing.
+        float ladHalf = ForestGameTuning.WatchtowerLadderWidth * 0.5f;
+        float wingW = Mathf.Max(0.25f, halfW - ladHalf - 0.06f);
+        foreach (float sx in new[] { -1f, 1f })
+            AddBox(plankMb, ToWorld(sx * (halfW - wingW * 0.5f), railMidY, halfD + 0.04f), right, forward, Vector3.up, wingW, railH * 0.72f, rt, ForestGameTuning.PoiUvWood);
+
+        // Pitched shingle roof crowning the four tall corner posts.
+        float roofY = footH * 0.5f + postH;
+        float pitch = ForestGameTuning.WatchtowerRoofPitchDeg;
+        float rad = pitch * Mathf.Deg2Rad;
+        float over = ForestGameTuning.WatchtowerRoofOverhang;
+        float rise = halfD * Mathf.Tan(rad);
+        float slopeLen = (halfD + over) / Mathf.Cos(rad);
+        float ridgeLen = w + over * 2f;
+        foreach (float side in new[] { -1f, 1f })
+        {
+            Quaternion slopeRot = rot * Quaternion.Euler(side * pitch, 0f, 0f);
+            Vector3 sy = slopeRot * Vector3.up;
+            Vector3 mid = ToWorld(0f, roofY + (rise - over * Mathf.Tan(rad)) * 0.5f, side * (halfD + over) * 0.5f) + sy * 0.07f;
+            AddBox(roofMb, mid, slopeRot * Vector3.right, slopeRot * Vector3.forward, sy, ridgeLen, 0.14f, slopeLen, 0.5f);
+        }
+        AddBox(woodMb, ToWorld(0f, roofY + rise + 0.10f, 0f), right, forward, Vector3.up, ridgeLen + 0.06f, 0.14f, 0.24f, ForestGameTuning.PoiUvWood);
+
+        // Long sturdy wooden ladder climbing from the front (+Z) approach up to the deck.
+        float footOut = ForestGameTuning.WatchtowerLadderFootOut;
+        Vector3 footL = ToWorld(-ladHalf, 0f, halfD + footOut);
+        Vector3 topL = ToWorld(-ladHalf, deckY + 0.16f, halfD + 0.06f);
+        Vector3 footR = ToWorld(ladHalf, 0f, halfD + footOut);
+        Vector3 topR = ToWorld(ladHalf, deckY + 0.16f, halfD + 0.06f);
+        AddBeam(woodMb, footL, topL, 0.09f, 0.09f, 0.8f);
+        AddBeam(woodMb, footR, topR, 0.09f, 0.09f, 0.8f);
+        for (int r = 1; r <= ForestGameTuning.WatchtowerLadderRungs; r++)
+        {
+            float t = r / (float)(ForestGameTuning.WatchtowerLadderRungs + 1);
+            AddBeam(plankMb, Vector3.Lerp(footL, topL, t), Vector3.Lerp(footR, topR, t), 0.07f, 0.07f, 0.8f);
+        }
+    }
+
+    // Walkable cold unlit campfire: stone ring, flat grey ash mound, and charred logs with no flames or light.
+    static void AddColdCampfire(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        var (wx, wz) = nav.CellToWorld(prop.X, prop.Z);
+        float baseY = Relief.GroundHeight(nav, wx, wz);
+        Vector3 center = new Vector3(wx, baseY, wz);
+
+        var stoneMb = bucket(pal.RockA);
+        var ashMb = bucket(pal.Ash);
+        var logMb = bucket(pal.CharredWood);
+
+        float ringR = ForestGameTuning.CampfireRingRadius;
+        float stoneR = ForestGameTuning.CampfireStoneRadius;
+        for (int s = 0; s < ForestGameTuning.CampfireStones; s++)
+        {
+            float a = 2f * Mathf.PI * s / ForestGameTuning.CampfireStones;
+            Vector3 sp = center + new Vector3(Mathf.Cos(a) * ringR, stoneR * 0.60f, Mathf.Sin(a) * ringR);
+            AddFacetedBlob(stoneMb, sp, stoneR, stoneR * 1.10f, 5, 2, a);
+        }
+        AddFacetedBlob(ashMb, center + Vector3.up * 0.06f, ringR * 0.74f, 0.14f, 6, 2, 0f);
+        float logLen = ForestGameTuning.CampfireLogLength;
+        float logW = ForestGameTuning.CampfireLogWidth;
+        for (int i = 0; i < 4; i++)
+        {
+            float a = i * (Mathf.PI * 0.25f) + Hash01(prop.X * 17 + i * 29, mapSeed) * 0.30f;
+            Vector3 dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+            AddBeam(logMb, center - dir * (logLen * 0.48f) + Vector3.up * (logW * 0.5f),
+                center + dir * (logLen * 0.26f) + Vector3.up * 0.11f, logW, logW, 0.8f);
+        }
+    }
+
+    // Walkable felled tree trunk lying horizontally with bark and pale cut wood ends.
+    static void AddFelledTrunk(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, 0f, out Vector3 origin, out Vector3 right, out Vector3 forward, out _, out _, out _);
+        float jitterRad = (Hash01(prop.X * 43 + prop.Z * 71, mapSeed) - 0.5f) * 0.65f;
+        Vector3 dir = (forward * Mathf.Cos(jitterRad) + right * Mathf.Sin(jitterRad)).normalized;
+        float len = Mathf.Lerp(ForestGameTuning.FelledTrunkMinLen, ForestGameTuning.FelledTrunkMaxLen,
+            Hash01(prop.X * 29 + prop.Z * 89, mapSeed));
+        float r = ForestGameTuning.FelledTrunkRadius;
+        Vector3 p0 = origin - dir * (len * 0.5f) + Vector3.up * r;
+        Vector3 p1 = origin + dir * (len * 0.5f) + Vector3.up * (r * 0.90f);
+
+        var barkMb = bucket(pal.Trunk);
+        var cutMb = bucket(pal.CutWood);
+        AddCylinder(barkMb, p0, p1, r, r * 0.86f, ForestGameTuning.PoiLogSides, false);
+        AddCylinder(cutMb, p0 - dir * 0.015f, p0 + dir * 0.015f, r * 0.88f, r * 0.88f, ForestGameTuning.PoiLogSides, true);
+        AddCylinder(cutMb, p1 - dir * 0.015f, p1 + dir * 0.015f, r * 0.78f, r * 0.78f, ForestGameTuning.PoiLogSides, true);
+    }
+
+    // Walkable cut tree stump with flared roots and pale flat sawn top.
+    static void AddTreeStump(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        var (wx, wz) = nav.CellToWorld(prop.X, prop.Z);
+        float baseY = Relief.GroundHeight(nav, wx, wz);
+        Vector3 origin = new Vector3(wx, baseY, wz);
+        float h = Mathf.Lerp(ForestGameTuning.StumpMinHeight, ForestGameTuning.StumpMaxHeight,
+            Hash01(prop.X * 59 + prop.Z * 37, mapSeed));
+        float yaw = Hash01(prop.X * 19 + prop.Z * 67, mapSeed) * Mathf.PI * 2f;
+
+        var barkMb = bucket(pal.Trunk);
+        var cutMb = bucket(pal.CutWood);
+        AddTaperedPrism(barkMb, origin, ForestGameTuning.StumpBaseRadius, ForestGameTuning.StumpTopRadius, h, ForestGameTuning.PoiLogSides, yaw);
+        AddTaperedPrism(cutMb, origin + Vector3.up * (h - 0.02f), ForestGameTuning.StumpTopRadius * 0.92f, ForestGameTuning.StumpTopRadius * 0.92f, 0.03f, ForestGameTuning.PoiLogSides, yaw);
+    }
+
+    // Walkable woodcutter's chopping block with scattered wood billets and an iron axe wedged into the top.
+    static void AddChoppingBlock(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, 0f, out Vector3 origin, out Vector3 right, out Vector3 forward, out Quaternion rot, out _, out _);
+        float h = ForestGameTuning.ChoppingBlockHeight;
+        float r = ForestGameTuning.ChoppingBlockRadius;
+
+        var barkMb = bucket(pal.Trunk);
+        var cutMb = bucket(pal.CutWood);
+        var plankMb = bucket(pal.Planks);
+        var ironMb = bucket(pal.Iron);
+
+        // Upright round chopping block with pale top face.
+        AddTaperedPrism(barkMb, origin, r * 1.06f, r, h, ForestGameTuning.PoiLogSides, 0.2f);
+        AddTaperedPrism(cutMb, origin + Vector3.up * (h - 0.02f), r * 0.92f, r * 0.92f, 0.03f, ForestGameTuning.PoiLogSides, 0.2f);
+
+        // Axe wedged diagonally into the top of the block (iron blade + wooden handle).
+        Quaternion axeRot = rot * Quaternion.Euler(0f, 24f, -28f);
+        Vector3 ax = axeRot * Vector3.right;
+        Vector3 ay = axeRot * Vector3.up;
+        Vector3 az = axeRot * Vector3.forward;
+        Vector3 bite = origin + Vector3.up * (h + 0.02f) + right * 0.04f;
+        AddBox(ironMb, bite + ay * (ForestGameTuning.AxeBladeHeight * 0.45f), ax, az, ay,
+            ForestGameTuning.AxeBladeLen, ForestGameTuning.AxeBladeHeight, ForestGameTuning.AxeBladeThick, 0.8f);
+        Vector3 handleBase = bite - ax * (ForestGameTuning.AxeBladeLen * 0.28f) + ay * (ForestGameTuning.AxeBladeHeight * 0.55f);
+        Vector3 handleEnd = handleBase + ay * ForestGameTuning.AxeHandleLen - ax * 0.14f;
+        AddBeam(plankMb, handleBase, handleEnd, ForestGameTuning.AxeHandleThick, ForestGameTuning.AxeHandleThick, 0.8f);
+
+        // Two split firewood billets resting beside the block.
+        Vector3 bPos = origin - right * (r + 0.14f) + forward * 0.10f;
+        AddCylinder(cutMb, bPos - forward * 0.20f + Vector3.up * 0.06f, bPos + forward * 0.20f + Vector3.up * 0.06f, 0.065f, 0.06f, 5, true);
+        Vector3 bPos2 = origin + right * (r + 0.12f) - forward * 0.12f;
+        AddCylinder(barkMb, bPos2 - right * 0.14f + Vector3.up * 0.06f, bPos2 + right * 0.18f + Vector3.up * 0.06f, 0.065f, 0.06f, 5, true);
+    }
+
+    // Walkable cluster of bulging burlap charcoal sacks with dark charcoal spill.
+    static void AddCharcoalSacks(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        var (wx, wz) = nav.CellToWorld(prop.X, prop.Z);
+        float baseY = Relief.GroundHeight(nav, wx, wz);
+        Vector3 origin = new Vector3(wx, baseY, wz);
+
+        var sackAMb = bucket(pal.SackCloth);
+        var sackBMb = bucket(pal.TentClothB);
+        var tieMb = bucket(pal.DarkWood);
+        var coalMb = bucket(pal.CharredWood);
+
+        float sr = ForestGameTuning.CharcoalSackRadius;
+        float sh = ForestGameTuning.CharcoalSackHeight;
+        for (int i = 0; i < ForestGameTuning.CharcoalSackCount; i++)
+        {
+            int key = prop.X * 67 + prop.Z * 97 + i * 31;
+            float a = (2f * Mathf.PI * i / ForestGameTuning.CharcoalSackCount) + Hash01(key + 5, mapSeed) * 0.6f;
+            float dist = i == 0 ? 0.08f : 0.24f;
+            float scale = Mathf.Lerp(0.88f, 1.12f, Hash01(key + 17, mapSeed));
+            Vector3 c = origin + new Vector3(Mathf.Cos(a) * dist, sh * 0.45f * scale, Mathf.Sin(a) * dist);
+            var mb = (i & 1) == 0 ? sackAMb : sackBMb;
+            AddFacetedBlob(mb, c, sr * scale, sh * scale, 6, 2, a);
+            AddTaperedPrism(tieMb, c + Vector3.up * (sh * 0.36f * scale), sr * 0.42f * scale, sr * 0.50f * scale, 0.08f, 6, a);
+        }
+        AddFacetedBlob(coalMb, origin + new Vector3(0.22f, 0.06f, -0.18f), 0.16f, 0.11f, 5, 2, 0.4f);
+    }
+
+    // Walkable cluster of wildflowers and leafy stems around the wayside shrine.
+    static void AddFlowerBed(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        var (wx, wz) = nav.CellToWorld(prop.X, prop.Z);
+        float baseY = Relief.GroundHeight(nav, wx, wz);
+        Vector3 origin = new Vector3(wx, baseY, wz);
+
+        var leafMb = bucket(pal.Bushes[0]);
+        var yellowMb = bucket(pal.FlowerYellow);
+        var redMb = bucket(pal.FlowerRed);
+
+        AddFacetedBlob(leafMb, origin + Vector3.up * 0.09f, ForestGameTuning.FlowerSpreadRadius * 0.95f, 0.18f, 6, 2, prop.Turn * Mathf.Deg2Rad);
+        for (int i = 0; i < ForestGameTuning.FlowerClusterCount; i++)
+        {
+            int key = prop.X * 83 + prop.Z * 59 + i * 37;
+            float a = (2f * Mathf.PI * i / ForestGameTuning.FlowerClusterCount) + Hash01(key + 7, mapSeed) * 0.45f;
+            float dist = Mathf.Lerp(0.08f, ForestGameTuning.FlowerSpreadRadius, Hash01(key + 19, mapSeed));
+            float h = ForestGameTuning.FlowerStemHeight * Mathf.Lerp(0.75f, 1.25f, Hash01(key + 29, mapSeed));
+            Vector3 foot = origin + new Vector3(Mathf.Cos(a) * dist, 0f, Mathf.Sin(a) * dist);
+            Vector3 top = foot + new Vector3(Mathf.Cos(a) * 0.06f, h, Mathf.Sin(a) * 0.06f);
+            AddBeam(leafMb, foot, top, 0.032f, 0.032f, 0.8f);
+            AddFacetedBlob(((i + prop.X) & 1) == 0 ? yellowMb : redMb, top,
+                ForestGameTuning.FlowerBudRadius, ForestGameTuning.FlowerBudRadius * 1.4f, 5, 2, a);
+        }
+    }
+
+    // Walkable broken spoked wooden wagon wheel lying flat/tilted on the ground.
+    static void AddBrokenWheel(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, 0f, out Vector3 origin, out _, out _, out _, out _, out _);
+        float tilt = 10f + Hash01(prop.X * 31 + prop.Z * 47, mapSeed) * 10f;
+        Quaternion q = Quaternion.Euler(tilt, prop.Turn, -tilt * 0.4f);
+        Vector3 wx = q * Vector3.right;
+        Vector3 wz = q * Vector3.forward;
+        Vector3 wy = q * Vector3.up;
+        Vector3 center = origin + Vector3.up * 0.12f;
+
+        var darkMb = bucket(pal.DarkWood);
+        var plankMb = bucket(pal.Planks);
+        var ironMb = bucket(pal.Iron);
+
+        float r = ForestGameTuning.BrokenWheelRadius;
+        float rimT = ForestGameTuning.BrokenWheelRimThick;
+        int segs = ForestGameTuning.BrokenWheelSegments;
+        AddCylinder(darkMb, center - wy * 0.06f, center + wy * 0.06f, 0.10f, 0.10f, ForestGameTuning.PoiLogSides, true);
+
+        for (int s = 0; s < segs; s++)
+        {
+            float a0 = 2f * Mathf.PI * s / segs;
+            float a1 = 2f * Mathf.PI * (s + 1) / segs;
+            Vector3 d0 = wx * Mathf.Cos(a0) + wz * Mathf.Sin(a0);
+            Vector3 d1 = wx * Mathf.Cos(a1) + wz * Mathf.Sin(a1);
+            // Leave two rim arcs broken off and one spoke snapped short.
+            if (s < segs - 2)
+            {
+                AddBeam(darkMb, center + d0 * r, center + d1 * r, rimT, rimT, 0.8f);
+                AddBeam(ironMb, center + d0 * (r + 0.015f), center + d1 * (r + 0.015f), rimT * 0.45f, rimT * 0.75f, 0.8f);
+            }
+            if ((s & 1) == 0 || s < segs - 2)
+            {
+                float spokeLen = s == segs - 1 ? r * 0.55f : r * 0.96f;
+                AddBeam(plankMb, center, center + d0 * spokeLen, 0.042f, 0.042f, 0.8f);
+            }
+        }
+    }
+
+    // Walkable small scattered merchant crate with wooden corner trim.
+    static void AddCargoCrate(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        var (wx, wz) = nav.CellToWorld(prop.X, prop.Z);
+        float baseY = Relief.GroundHeight(nav, wx, wz);
+        float yaw = prop.Turn + (Hash01(prop.X * 53 + prop.Z * 29, mapSeed) - 0.5f) * 35f;
+        Quaternion q = Quaternion.Euler(0f, yaw, 0f);
+        Vector3 rx = q * Vector3.right, rz = q * Vector3.forward;
+
+        float cs = ForestGameTuning.CargoCrateSize;
+        float tr = ForestGameTuning.CargoCrateTrim;
+        var plankMb = bucket(pal.Planks);
+        var darkMb = bucket(pal.DarkWood);
+
+        AddBox(plankMb, new Vector3(wx, baseY + cs * 0.5f, wz), rx, rz, Vector3.up, cs, cs, cs, ForestGameTuning.PoiUvWood);
+        AddBox(darkMb, new Vector3(wx, baseY + tr * 0.5f, wz), rx, rz, Vector3.up, cs + 0.03f, tr, cs + 0.03f, 0.8f);
+        AddBox(darkMb, new Vector3(wx, baseY + cs - tr * 0.5f, wz), rx, rz, Vector3.up, cs + 0.03f, tr, cs + 0.03f, 0.8f);
+    }
+
+    // Walkable wooden merchant barrel (upright or rolled on its side) with iron hoops.
+    static void AddCargoBarrel(CaveMap nav, ForestProp prop, int mapSeed, Palette pal, Func<Material, MeshBuilder> bucket)
+    {
+        GetPropFrame(nav, prop, 0f, out Vector3 origin, out Vector3 right, out Vector3 forward, out _, out _, out _);
+        float br = ForestGameTuning.CargoBarrelRadius;
+        float bh = ForestGameTuning.CargoBarrelHeight;
+        float ht = ForestGameTuning.CargoBarrelHoopThick;
+
+        var plankMb = bucket(pal.Planks);
+        var ironMb = bucket(pal.Iron);
+
+        bool tipped = ((prop.X + prop.Z + mapSeed) & 1) == 0;
+        if (tipped)
+        {
+            Vector3 p0 = origin - forward * (bh * 0.5f) + Vector3.up * br;
+            Vector3 p1 = origin + forward * (bh * 0.5f) + Vector3.up * br;
+            AddCylinder(plankMb, p0, p1, br * 0.92f, br * 0.92f, ForestGameTuning.BarrelSides, true);
+            AddCylinder(ironMb, Vector3.Lerp(p0, p1, 0.22f), Vector3.Lerp(p0, p1, 0.22f) + forward * ht, br + 0.015f, br + 0.015f, ForestGameTuning.BarrelSides, false);
+            AddCylinder(ironMb, Vector3.Lerp(p0, p1, 0.72f), Vector3.Lerp(p0, p1, 0.72f) + forward * ht, br + 0.015f, br + 0.015f, ForestGameTuning.BarrelSides, false);
+        }
+        else
+        {
+            AddTaperedPrism(plankMb, origin, br, br * 0.92f, bh, ForestGameTuning.BarrelSides, 0.2f);
+            AddTaperedPrism(ironMb, origin + Vector3.up * (bh * 0.22f), br + 0.015f, br + 0.015f, ht, ForestGameTuning.BarrelSides, 0.2f);
+            AddTaperedPrism(ironMb, origin + Vector3.up * (bh * 0.74f), br + 0.012f, br + 0.012f, ht, ForestGameTuning.BarrelSides, 0.2f);
+        }
+    }
+
+    // Arbitrary-axis tapered cylinder helper for horizontal logs, cabin walls, woodpiles, and tipped barrels.
+    static void AddCylinder(MeshBuilder mb, Vector3 p0, Vector3 p1, float r0, float r1, int sides, bool capEnds)
+    {
+        Vector3 delta = p1 - p0;
+        float len = delta.magnitude;
+        if (len < ForestGameTuning.CharredBeamMinLength) return;
+        Vector3 axis = delta / len;
+        Vector3 refUp = Mathf.Abs(Vector3.Dot(axis, Vector3.up)) > ForestGameTuning.CharredBeamUpDotLimit ? Vector3.right : Vector3.up;
+        Vector3 uDir = Vector3.Cross(refUp, axis).normalized;
+        Vector3 vDir = Vector3.Cross(axis, uDir).normalized;
+
+        for (int s = 0; s < sides; s++)
+        {
+            float a0 = 2f * Mathf.PI * s / sides;
+            float a1 = 2f * Mathf.PI * (s + 1) / sides;
+            Vector3 d0 = uDir * Mathf.Cos(a0) + vDir * Mathf.Sin(a0);
+            Vector3 d1 = uDir * Mathf.Cos(a1) + vDir * Mathf.Sin(a1);
+            Vector3 q00 = p0 + d0 * r0;
+            Vector3 q10 = p1 + d0 * r1;
+            Vector3 q11 = p1 + d1 * r1;
+            Vector3 q01 = p0 + d1 * r0;
+            Vector3 n = (d0 + d1).normalized;
+            int i0 = mb.Add(q00, new Vector2(s / (float)sides, 0f), n);
+            int i1 = mb.Add(q10, new Vector2(s / (float)sides, len * 0.5f), n);
+            int i2 = mb.Add(q11, new Vector2((s + 1) / (float)sides, len * 0.5f), n);
+            int i3 = mb.Add(q01, new Vector2((s + 1) / (float)sides, 0f), n);
+            mb.Quad(i0, i3, i2, i1);
+
+            if (capEnds)
+            {
+                int c0 = mb.Add(p0, new Vector2(0.5f, 0.5f), -axis);
+                int c1 = mb.Add(q00, new Vector2(1f, 0.5f), -axis);
+                int c2 = mb.Add(q01, new Vector2(0.5f, 1f), -axis);
+                mb.Tri(c0, c2, c1);
+
+                int t0 = mb.Add(p1, new Vector2(0.5f, 0.5f), axis);
+                int t1 = mb.Add(q11, new Vector2(1f, 0.5f), axis);
+                int t2 = mb.Add(q10, new Vector2(0.5f, 1f), axis);
+                mb.Tri(t0, t2, t1);
+            }
+        }
+    }
+
+    static void AddGableTriangle(MeshBuilder mb, Vector3 pA, Vector3 pB, Vector3 pC, Vector3 normal, bool cw, float span, float rise)
+    {
+        int ia = mb.Add(pA, new Vector2(0f, 0f), normal);
+        int ib = mb.Add(pB, new Vector2(span * 0.5f, 0f), normal);
+        int ic = mb.Add(pC, new Vector2(span * 0.25f, rise * 0.5f), normal);
+        if (cw) mb.Tri(ia, ic, ib);
+        else mb.Tri(ia, ib, ic);
+    }
+
+    static void AddTaperedPrism(MeshBuilder mb, Vector3 baseCentre, float rBottom, float rTop, float height, int sides, float yawRad)
+    {
+        Vector3 topCentre = baseCentre + Vector3.up * height;
+        for (int s = 0; s < sides; s++)
+        {
+            float a0 = yawRad + 2f * Mathf.PI * s / sides;
+            float a1 = yawRad + 2f * Mathf.PI * (s + 1) / sides;
+            Vector3 p00 = baseCentre + new Vector3(Mathf.Cos(a0) * rBottom, 0f, Mathf.Sin(a0) * rBottom);
+            Vector3 p10 = baseCentre + new Vector3(Mathf.Cos(a0) * rTop, height, Mathf.Sin(a0) * rTop);
+            Vector3 p11 = baseCentre + new Vector3(Mathf.Cos(a1) * rTop, height, Mathf.Sin(a1) * rTop);
+            Vector3 p01 = baseCentre + new Vector3(Mathf.Cos(a1) * rBottom, 0f, Mathf.Sin(a1) * rBottom);
+            Vector3 n = Vector3.Cross(p10 - p00, p11 - p00).normalized;
+            int i0 = mb.Add(p00, new Vector2(s / (float)sides, 0f), n);
+            int i1 = mb.Add(p10, new Vector2(s / (float)sides, height * 0.5f), n);
+            int i2 = mb.Add(p11, new Vector2((s + 1) / (float)sides, height * 0.5f), n);
+            int i3 = mb.Add(p01, new Vector2((s + 1) / (float)sides, 0f), n);
+            mb.Quad(i0, i1, i2, i3);
+
+            int c0 = mb.Add(topCentre, new Vector2(0.5f, 0.5f), Vector3.up);
+            int c1 = mb.Add(p11, new Vector2(1f, 0.5f), Vector3.up);
+            int c2 = mb.Add(p10, new Vector2(0.5f, 1f), Vector3.up);
+            mb.Tri(c0, c1, c2);
+        }
     }
 
     // ---------- Trees, pines, bushes, rocks and undergrowth ----------

@@ -1,0 +1,22 @@
+Task 101: enemy strongholds at the camp of outdoor errand maps. Today the enemy camp is an empty clearing. Work alone: do not open subagents, do not run terminal commands, do not run Unity, tests or git add/commit. Code, comments and identifiers in English; on-screen text in Spanish.
+
+Read CLAUDE.md. Read whole: Juego/Assets/Scripts/Core/Sites.cs, Core/Forest.cs, Core/Meadow.cs, Core/ErrandRun.cs, Juego/Assets/Scripts/Game/ForestVisuals.cs, Game/ArenaBootstrap.Forest.cs, herramientas/bosque/Program.cs, Juego/Assets/Tests/ForestTests.cs, Tests/ReliefTests.cs, Tests/ErrandRunTests.cs, Resources/Encargos/biblioteca.json and lugares.json.
+
+1. In Core/Sites.cs add lair sites placed on the camp, picked by the map seed, in forest and meadow:
+ - Abandoned stone fort (the showpiece, large): broken curtain walls enclosing a courtyard, two to four corner towers (some collapsed), a main gate, at least one other breach wide enough to walk through, a ruined keep, rubble inside. Meadow about 34 by 28 cells, forest as large as fits (about 28 by 22) without breaking any forest guarantee.
+ - Bandit camp: wooden palisade with two openings, tents, a campfire, a plank lookout, crates.
+ - Goblin camp: crooked huts of branches and hides, spiked stakes, bone totems, a bonfire.
+ - Beast den: a rock outcrop with a dark cave mouth, boulders and bones.
+ - Old crypt: a small stone mausoleum, broken columns, graves and an altar.
+ A map recipe with the tag fort always gets the stone fort; without it all five can appear with similar frequency.
+2. Walls, towers, tents, huts and rocks block movement (non walkable cells) and walls and buildings block sight; stakes, graves, bones and campfires that should be walkable stay walkable. Cover matters: a player can hide behind walls and enter by the breach.
+3. Gameplay guarantees: the camp spot stays walkable and reachable; every walkable cell reachable; the camp chamber keeps enough open cells inside the stronghold for the largest camp enemy group of any errand template plus recovered items, so enemies and camp items spawn inside; camp radius may grow per lair. Check how ArenaBootstrap.Forest.SpawnForestEnemies and ErrandRun pick camp cells and make sure nothing spawns inside walls or sealed corners.
+4. All current guarantees of both generators keep holding (walkable shares, resource minimums, step limits and level ground under buildings in the meadow, validation without exhausting retries, current generation speed).
+5. biblioteca.json: add forest map recipes bosque_fortaleza with Provides path, trees, rocks, clearing, fort. lugares.json: place tag fort with Name fuerte de {root}. Do not add or change errand templates.
+6. Game/ForestVisuals.cs: build every new kind by code with the existing palette and mesh helpers, with broken silhouettes for ruins, reading size and facing from the prop; campfires get a small warm light and are lit.
+7. herramientas/bosque/Program.cs: colours per new kind, one preview per lair and biome named guarida_<biome>_<lair>.png through an override the game does not use, and the lair name in the text report.
+8. All numbers are named constants.
+
+Tests: over 100 seeds each lair appears in forest and meadow; the fort tag forces the fort; for every lair, reachability, the camp spot, at least two ways into fort and bandit camp, enough open camp cells, and building props matching their blocked cells.
+
+You may edit only: Core/Sites.cs, Core/Forest.cs, Core/Meadow.cs, Core/ErrandRun.cs, Game/ForestVisuals.cs, Game/ArenaBootstrap.Forest.cs, herramientas/bosque/Program.cs, Resources/Encargos/biblioteca.json, Resources/Encargos/lugares.json, Tests/ForestTests.cs, Tests/ReliefTests.cs, Tests/ErrandRunTests.cs, Tests/ErrandTests.cs. Never edit any other file: other sessions have uncommitted work in the repository. Search every caller after changing a signature. Final report: short, files changed, numbers added, anything you could not do.

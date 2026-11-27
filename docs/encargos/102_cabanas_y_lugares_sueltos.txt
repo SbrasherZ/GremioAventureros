@@ -1,0 +1,21 @@
+Task 102: small points of interest in the side clearing of outdoor errand maps, so not every landmark is a farm or an enemy stronghold. Work alone: do not open subagents, do not run terminal commands, do not run Unity, tests or git add/commit. Code, comments and identifiers in English; on-screen text in Spanish.
+
+Read CLAUDE.md. Read whole: Juego/Assets/Scripts/Core/Sites.cs, Core/Forest.cs, Core/Meadow.cs, Juego/Assets/Scripts/Game/ForestVisuals.cs, herramientas/bosque/Program.cs, Juego/Assets/Tests/ForestTests.cs and ReliefTests.cs.
+
+1. In Core/Sites.cs add point of interest sites placed in the side clearing (tag clearing), picked by the map seed, forest and meadow, all clearly different:
+ - Hunter cabin: a log cabin, a drying rack with hides, a woodpile and a cold campfire.
+ - Woodcutter yard: a plank shed, long stacks of firewood, felled trunks, stumps and a chopping block with an axe.
+ - Charcoal burner: two or three earth mounds, a lean-to and sacks.
+ - Wayside shrine: a small stone shrine with a statue, steps and flowers.
+ - Wrecked wagon: a tipped cart, a broken wheel, scattered crates and barrels.
+ - Watchtower: a tall wooden lookout with a ladder.
+2. The clearing may grow to fit. Big pieces block movement and sight; small scattered pieces stay walkable. The clearing spot stays walkable and reachable, no walkable area gets sealed off, and all current guarantees of both generators keep holding (resource and item minimums, meadow level ground and step limits, validation without exhausting retries, current generation speed).
+3. Game/ForestVisuals.cs: build every new kind by code with the existing palette and mesh helpers.
+4. herramientas/bosque/Program.cs: colours per new kind, one preview per point of interest and biome named lugar_<biome>_<site>.png through an override the game does not use, and the site name in the text report.
+5. All numbers are named constants.
+
+6. Fix the stone fort look in Game/ForestVisuals.cs (task 101): seen from above and from the ground the corner towers read as part of the wall and the main gate does not read as a gate. Standing towers must be clearly taller than the curtain wall (about twice its height), with their own footing, arrow slits and a broken crown; collapsed ones are visibly stumps with a rubble heap inside their blocked cells. The main gate gets two taller gate towers or piers and a broken stone arch high enough to walk under, with no new blocked cells. The keep is the tallest piece. In the goblin camp, the dark hut entrance panel must sit flush against the hut, not float in front of it.
+
+Tests: over 120 seeds each point of interest appears in forest and meadow, and every one keeps the clearing spot walkable, full reachability and building props matching their blocked cells.
+
+You may edit only: Core/Sites.cs, Core/Forest.cs, Core/Meadow.cs, Game/ForestVisuals.cs, herramientas/bosque/Program.cs, Tests/ForestTests.cs, Tests/ReliefTests.cs. Never edit any other file: other sessions have uncommitted work in the repository. Search every caller after changing a signature. Final report: short, files changed, numbers added, anything you could not do.

@@ -268,7 +268,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void SaveRoundTripKeepsBossRelationAndVersion41LoadsZero()
         {
-            Assert.AreEqual(54, SaveFormat.Version); // 54: board errands and reusable errand zones
+            Assert.AreEqual(55, SaveFormat.Version); // 55: hardcore guilds and badly hurt adventurers
 
             var g = new Guild();
             g.Adventurers.Add(new Adventurer("Ana") { BossRelation = -65 });

@@ -52,6 +52,23 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     public static int PendingBossGatheringExperience;
     // Scars the Boss gained from knock-downs since leaving the guild; applied to guild.PlayerLook on return.
     public static readonly List<ScarMark> PendingBossScars = new List<ScarMark>();
+
+    // Forgets everything passed between the guild and the arena. Statics outlive a Play session in the editor (domain reload is
+    // off) and a whole test run is one session: without this the next arena fights with the last guild's Boss.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    public static void ClearHandover()
+    {
+        BossGear = null;
+        BossLook = null;
+        BossStats = null;
+        BossClass = null;
+        BossKingdom = KingdomId.None;
+        BossGatheringExperience = PendingBossExperience = PendingBossGatheringExperience = 0;
+        PendingBossScars.Clear();
+        Outing.Current = null;
+        Outing.PendingReturn = null;
+    }
+
     public const int BossLoadout = -1;
     public int Variant { get; private set; }
     enum OutingState { None, RoomActive, RoomTransition, Won, Lost, Abandoned }
@@ -164,6 +181,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         {
             if (outingState == OutingState.RoomActive)
             {
+                UpdateDowned(Keyboard.current);
                 if (InForestOuting)
                 {
                     UpdateForestOuting();
@@ -257,7 +275,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         {
             if (!k[LoadoutKeys[i]].wasPressedThisFrame) continue;
             if (alt) SelectLoadout(i, i == LoadoutIndex ? Variant + 1 : 0);
-            else if (i < Player.Skills.Slots.Length && SkillsAvailable && Player.InputEnabled) Player.UseSkill(i);
+            else if (i < Player.Skills.Slots.Length && SkillsAvailable && Player.InputEnabled && !Dragged) Player.UseSkill(i);
         }
         if ((!inOuting || InForestOuting) && k.jKey.wasPressedThisFrame)
         {
@@ -520,6 +538,8 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
         outingState = OutingState.RoomActive;
         outingFallen.Clear();
         outingCompanions.Clear();
+        Dragged = null;
+        waking.Clear();
         var members = outing.Party ?? Array.Empty<Adventurer>();
         outingCompanionExperience = new int[members.Length];
         if (!forest && !OutingUsesCave)
@@ -593,6 +613,10 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
             {
                 var spot = Clamp(CompanionSpot(PlayerStart, Vector3.right, Vector3.forward, livingIndex++, livingCount), 0.6f);
                 c.PlaceAt(spot, 0);
+            }
+            else if (c == Dragged) // carried through the gate; the others stay behind
+            {
+                c.DragTo(Clamp(PlayerStart + Vector3.right * OutingTuning.DragDistance, 0.6f));
             }
             else
             {
@@ -696,19 +720,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
     {
         Player.Rest();
         for (int i = 0; i < Party.Length; i++)
-        {
-            var c = Party[i];
-            if (!c) continue;
-            if (c.Alive)
-            {
-                c.RestHeal();
-            }
-            else
-            {
-                var spot = Clamp(CompanionSpot(Player.transform.position, Player.transform.right, Player.Forward, i, Party.Length), 0.6f);
-                c.Revive(OutingTuning.SafeReviveHealthShare, spot, Player.Yaw);
-            }
-        }
+            if (Party[i] && Party[i].Alive) Party[i].RestHeal(); // the unconscious must be dragged to the fire (UpdateDowned)
         Banner("El grupo descansa", 3f);
         Note("El grupo descansa en la hoguera");
     }

@@ -1,0 +1,11 @@
+Task 100: the burnt farm does not read as a burnt house. In Juego/Assets/Scripts/Game/ForestVisuals.cs the charred wall pieces come out as separate stacks of black cubes. Work alone: do not open subagents, do not run terminal commands, do not run Unity, tests or git add/commit. Code, comments and identifiers in English.
+
+Read whole: Juego/Assets/Scripts/Game/ForestVisuals.cs and Juego/Assets/Scripts/Core/Sites.cs.
+
+Rebuild only the look of charred WallPiece props, keeping the blocked cells exactly as they are:
+ - walls are thin (about 0.35 m) and continuous along neighbouring wall cells, following the run direction, with proper corners, so the plan of the house and the barn is readable; a wall never extends visually into a walkable gap;
+ - the top edge is broken and jagged, varying smoothly along the run, from knee height to full wall height, with the corners tallest;
+ - sooty plaster (dark grey brown, not pure black) over a low stone base, with charred timber posts at corners and ends, some leaning, and a few remaining top beams spanning between tall points;
+ - a burnt roof remainder on the house: two or three bare charred rafters still forming a triangle on the taller gable, and fallen beams and rubble lying inside the footprint, low enough to walk over visually and without adding colliders or blocked cells;
+ - the ground inside each ruined footprint tinted with ash, only where it can be done from this file.
+Non charred wall pieces (the meadow ruins) keep their current look. All numbers are named constants, deterministic from the map seed. Edit only Juego/Assets/Scripts/Game/ForestVisuals.cs. Final report: short, what changed, numbers added.

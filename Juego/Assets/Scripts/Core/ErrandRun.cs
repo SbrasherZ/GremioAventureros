@@ -125,7 +125,7 @@ namespace AdventurersGuild.Core
                 if (pool.Count == 0) continue;
 
                 Shuffle(pool, rng);
-                if (recoverAtCamp && usingItems && camp != null) SortNearest(pool, camp.X, camp.Z);
+                if (recoverAtCamp && usingItems && camp != null) SortNearestToCamp(pool, map, camp.X, camp.Z);
 
                 int perSpot = UnitsPerSpot(goal.ItemId);
                 int count = Math.Min((goal.Count + perSpot - 1) / perSpot, pool.Count);
@@ -197,11 +197,24 @@ namespace AdventurersGuild.Core
             return list;
         }
 
-        static void SortNearest(List<ForestSpot> spots, int cx, int cz)
+        static void SortNearestToCamp(List<ForestSpot> spots, ForestMap map, int cx, int cz)
         {
-            var keyed = new List<(ForestSpot Spot, int DistSq, int Order)>(spots.Count);
-            for (int i = 0; i < spots.Count; i++) keyed.Add((spots[i], (spots[i].X - cx) * (spots[i].X - cx) + (spots[i].Z - cz) * (spots[i].Z - cz), i));
-            keyed.Sort((a, b) => a.DistSq != b.DistSq ? a.DistSq.CompareTo(b.DistSq) : a.Order.CompareTo(b.Order));
+            var nav = map.Nav;
+            int campChamber = nav != null && nav.ChamberGrid != null ? nav.ChamberAt(cx, cz) : -1;
+            if (campChamber < 0 && nav != null && nav.CoreChamberId >= 0 && nav.Chambers.Count > nav.CoreChamberId)
+                campChamber = nav.CoreChamberId;
+
+            var keyed = new List<(ForestSpot Spot, int OutsideRank, int DistSq, int Order)>(spots.Count);
+            for (int i = 0; i < spots.Count; i++)
+            {
+                var s = spots[i];
+                bool insideCamp = campChamber >= 0 && nav != null && nav.ChamberAt(s.X, s.Z) == campChamber;
+                int outsideRank = insideCamp ? 0 : 1;
+                int distSq = (s.X - cx) * (s.X - cx) + (s.Z - cz) * (s.Z - cz);
+                keyed.Add((s, outsideRank, distSq, i));
+            }
+            keyed.Sort((a, b) => a.OutsideRank != b.OutsideRank ? a.OutsideRank.CompareTo(b.OutsideRank)
+                : a.DistSq != b.DistSq ? a.DistSq.CompareTo(b.DistSq) : a.Order.CompareTo(b.Order));
             for (int i = 0; i < keyed.Count; i++) spots[i] = keyed[i].Spot;
         }
 

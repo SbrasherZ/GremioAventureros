@@ -1109,13 +1109,14 @@ KNEE_HAND = (0.0, -0.10, 0.045)   # palm centre from the knee joint, knee frame 
 # bent knee (on the front, -0.03 low, the forearm came over the thigh and through the cop's side: 30 mm)
 LEG_OUT = 18.0              # knee bend of the leg lying out (relaxed, not locked)
 HAND_REACH = 0.965          # shoulder-to-wrist distance of the floor hand, share of the arm (elbow ~30 deg)
+HAND_DIR = (0.80, 0.60, 0.0)  # floor hand from under the left shoulder: out and a little back (and its fingers)
 
 
 def calibrate_male(rig, mesh):
     """Seat, both feet and the floor hand on the floor; right forearm resting on the right knee cop. The floor
     hand goes out and back from under the left shoulder as far as the arm reaches at HAND_REACH."""
     CAL.update(hip_z=0.16, foot_R=0.0, foot_L=0.0, hand_z=0.03, leg_y=-0.40, leg_out=LEG_OUT, palm_L=V(0.25, 0.62, 0.03),
-               palm_R=V(-0.13, 0.30, 0.50), ho_L=hand_eul("Left", (0.80, 0.60, 0), (0, 0, -1)), fk_lift=0.05,
+               palm_R=V(-0.13, 0.30, 0.50), ho_L=hand_eul("Left", HAND_DIR, (0, 0, -1)), fk_lift=0.05,
                ho_R=hand_eul("Right", (-0.15, -0.45, -0.88), (0.35, 0.9, -0.1)), ep_R=(0.1, 0.5, -1.0))
     body = mesh.objs[0]
     for it in range(12):
@@ -1149,7 +1150,7 @@ def calibrate_male(rig, mesh):
         CAL["hand_z"] += FLOOR_GAP["hand"] - hl[0]
         reach = HAND_REACH * R["Left"]["arm_len"]
         flat = math.sqrt(max(0.0, reach ** 2 - (sh.z - CAL["hand_z"]) ** 2))
-        dirn = Vector((0.80, 0.60, 0.0))                 # out and a little back
+        dirn = Vector(HAND_DIR).normalized()
         wrist = Vector((sh.x, sh.y, CAL["hand_z"])) + dirn * flat
         CAL["palm_L"] = wrist + eul(S["ho_L"]) @ R["Left"]["palm_off"]
         level_hand(mesh, body, "Left", "ho_L")

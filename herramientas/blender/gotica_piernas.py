@@ -81,6 +81,10 @@ RODILLERA = dict(
     cuisse_tuck=0.010,           # the cuisse reaches this far under the top lame's far edge
     overlap_tasset=0.014, inner_drop=0.07,   # cuisse top under the tassets; drops on the inner side
     ridge=0.006, ridge_w=22, ridge_at=10,    # cuisse keel (0 = plain): height, half width, ph (deg)
+    # kneeling (seiza, knee 157, 2026-11-26): without the Knee_L/R key the 50/50 cop folded into the knee (a dark hole);
+    # with it the cop stays rigid and the first lames slide under it with the key (femenina_piernas.knee_keys extra):
+    # built again reaching this far round the knee axis (deg; top lame, first lower one), full at KNEE_KEY['deep']
+    deep_turn=(85, 70), deep_axis_min=0.003,
 )
 COP_COLS, COP_ROWS, LAME_COLS, LAME_ROWS = 64, 22, 40, 5
 COP_SPAN = gb.COP_SPAN
@@ -307,7 +311,7 @@ def cop_geom(st):
                 ups=ups, downs=downs, up=up, down=edge, t0=tc - span, t1=tc + span, sp=sp)
 
 
-def knee(T, Kc, s_tb, over, st, mats):
+def knee(T, Kc, s_tb, over, st, mats, deep=False):
     """Cop (50/50) over lames that slide under it (book 4.4: same base, far-edge flare); the cuisse tucks
     under the top lame and the tassets (both measured). No wing: the cop wraps the outer side itself."""
     g = cop_geom(st)
@@ -317,6 +321,19 @@ def knee(T, Kc, s_tb, over, st, mats):
     n, fh, fw = st["flutes"]
     rays = [math.radians(-30 + 60 * k / (n - 1)) if n > 1 else 0.0 for k in range(n)]
     sP = bot(tp)
+    if deep:    # the top lame and the first lower one reach under the cop as far as it turns kneeling (as the female's)
+        tu, td = (math.radians(a) for a in st["deep_turn"])
+
+        def reach(t, s_edge, sign, turn):
+            d = (Kc.r(t, 0.0) + e + lift) * math.cos(t)
+            if d < st["deep_axis_min"]:
+                return None
+            return d * math.tan(max(-1.3, min(1.3, math.atan2(s_edge, d) - sign * turn)))
+        (lo0, hi0, ed0), (lo1, hi1, ed1) = g["ups"][0], g["downs"][0]
+        g["ups"][0] = (lambda t: lo0(t) if reach(t, top(t), 1, tu) is None else min(lo0(t), reach(t, top(t), 1, tu)),
+                       hi0, ed0)
+        g["downs"][0] = (lo1, lambda t: hi1(t) if reach(t, bot(t), -1, td) is None else
+                         max(hi1(t), reach(t, bot(t), -1, td)), ed1)
 
     def flutes(t, s):          # fan out of the lower point, up the cop
         dx, ds = (t - tp) * FLUTE_RM, s - sP
@@ -485,6 +502,16 @@ def build(body, peto, rig, mats, styles, suffix="_m", keys=True):
         over = [out["faldar"]] if "faldar" in out else []
         out["rodilleras"] = ab.finish(knee(T, Kc, al.tasset_bottom(T, fst), over, kst, mats),
                                       "gotica_rodilleras" + suffix, body, rig, keys)
+        import femenina_piernas as fl      # here: it imports this module
+        deep = ab.finish(knee(T, Kc, al.tasset_bottom(T, fst), over, kst, mats, deep=True),
+                         "gotica_rodilleras_hondo" + suffix, body, rig, False)
+        rod = out["rodilleras"]
+        assert len(deep.data.vertices) == len(rod.data.vertices)
+        slide = np.array([b.co - a.co for a, b in zip(rod.data.vertices, deep.data.vertices)])
+        bpy.data.objects.remove(deep)
+        print("knee: deep slide on %d verts, up to %.4f m" % ((np.abs(slide).sum(1) > 1e-6).sum(),
+                                                            np.linalg.norm(slide, axis=1).max()))
+        fl.knee_keys(rod, rig, extra=slide)     # cop rigid (Knee_L/R), the lames sliding under it kneeling
     if "grebas" in styles:
         gst = styles["grebas"]
         bt = al.boot(body, al.BOTA, mats)

@@ -138,6 +138,7 @@ namespace AdventurersGuild.Core
         public const float WallImpactDamagePerMps = 1.2f; // hitting a wall mid-flight: damage per m/s of speed left
         public const float SlamDamage = 6;              // an overhead launch slams it into the floor where it stands
         public const float GetUpBase = 0.8f, GetUpPerKg = 0.012f; // seconds knocked down: base + kg × per kg
+        public const float HumanDownSeconds = 3.2f; // a human fighter stays down at least this long: time to get up like a person
         public const float SideSwingForward = 0.3f;     // a sideways throw also carries this share forward, clear of the swinger
         // A heavy's push × the weapon type's factor (CombatRules.PushFactor): rapier, dagger and spear do not push (they pierce);
         // ordinary swords little; greatsword and katana medium; axes, maces, hammers and fists in full.

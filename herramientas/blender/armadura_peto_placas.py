@@ -444,17 +444,22 @@ def _save(a, size, path, color):
     bpy.data.images.remove(im)
 
 
+def _res(src):
+    """2k maps where they were downloaded (author 2026-11-27: belt and cloth at 2k), else the 1k set."""
+    return "2k" if os.path.exists(os.path.join(pm.TEX_DIR, "%s_rough_2k.jpg" % src)) else "1k"
+
+
 def unity_maps(name, s):
     """Bake the material's look into tiling maps URP Lit reads as they are: base colour (the colour
     overlaid with the scan, done in linear like the shader did), metallic + smoothness in alpha, and
     the OpenGL normal map. Blender renders from these same files, so the sheets show what Unity gets."""
     os.makedirs(MAPS, exist_ok=True)
     out = {k: os.path.join(MAPS, "%s_%s.png" % (name, k)) for k in ("base", "ms", "nor")}
-    rough, size = _pixels("%s_rough_1k.jpg" % s["src"], False)
+    rough, size = _pixels("%s_rough_%s.jpg" % (s["src"], _res(s["src"])), False)
     r = s["rough"][0] + (s["rough"][1] - s["rough"][0]) * rough[..., 0]
     A = np.array([comun.srgb_to_linear(c) for c in s["col"]], np.float32)
     if s["alb"]:
-        alb, _ = _pixels("%s_albedo_1k.jpg" % s["src"], True)
+        alb, _ = _pixels("%s_albedo_%s.jpg" % (s["src"], _res(s["src"])), True)
         B = np.where(alb[..., :3] <= 0.04045, alb[..., :3] / 12.92, ((alb[..., :3] + 0.055) / 1.055) ** 2.4)
     else:     # scratches: glossy streaks lighten the steel a little
         B = np.repeat(1.0 - rough[..., :1], 3, axis=2)
@@ -463,7 +468,7 @@ def unity_maps(name, s):
     srgb = np.where(lin <= 0.0031308, lin * 12.92, 1.055 * lin ** (1 / 2.4) - 0.055)
     _save(np.dstack([srgb, np.ones(r.shape)]), size, out["base"], True)
     _save(np.dstack([np.full(r.shape, s["metal"])] * 3 + [1.0 - r]), size, out["ms"], False)
-    shutil.copyfile(os.path.join(pm.TEX_DIR, "%s_nor_gl_1k.jpg" % s["src"]), out["nor"])
+    shutil.copyfile(os.path.join(pm.TEX_DIR, "%s_nor_gl_%s.jpg" % (s["src"], _res(s["src"]))), out["nor"])
     return out
 
 

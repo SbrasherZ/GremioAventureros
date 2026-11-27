@@ -275,15 +275,7 @@ def contact_key(objs, rig, name=CONTACT_KEY, p=CONTACT, log=print):
     rest = rest_co(body)
     polys = [pl.vertices[:] for pl in body.data.polygons]
     limb_polys = [pl for pl in polys if is_limb(dom[pl[0]])]
-    e = np.array([ed.vertices[:] for ed in body.data.edges])
-    deg = np.maximum(np.bincount(e.ravel(), minlength=len(rest)), 1)[:, None]
-
-    def nbr_mean(X):
-        S = np.zeros_like(X)
-        np.add.at(S, e[:, 0], X[e[:, 1]])
-        np.add.at(S, e[:, 1], X[e[:, 0]])
-        return S / deg
-
+    nbr_mean = edge_mean(body)
     deep = 0.0
     for rnd in range(p["rounds"]):
         P, N = posed(body, normals=True)
@@ -311,39 +303,106 @@ def contact_key(objs, rig, name=CONTACT_KEY, p=CONTACT, log=print):
         log("contact round %d: %d trunk vertices pressed, deepest %.1f mm" % (rnd, int(pinned.sum()), deep * 1000))
         if not pinned.any() or deep < 0.001:
             break
-        kd = KDTree(int(pinned.sum()))
-        for j, i in enumerate(np.nonzero(pinned)[0]):
-            kd.insert(Vector(rest[i]), j)
-        kd.balance()
-        near = np.array([kd.find(Vector(x))[2] if s else 1e9 for x, s in zip(rest, soft)])
-        free = soft & ~pinned & (near < p["reach"])
-        D = need.copy()
-        for _ in range(p["iters"]):           # harmonic fill: pinned hold the press, the band edge holds 0
-            D[free] = nbr_mean(D)[free]
+        D = harmonic(need, pinned, soft, rest, nbr_mean, p)
         m = np.linalg.norm(D, axis=1)[:, None]
         M = m.copy()
         for _ in range(8):
             M[soft] = nbr_mean(M)[soft]
         D += p["spread"] * np.clip(M - m, 0.0, None) * N * soft[:, None]
-        kdb = KDTree(len(P))
-        for i, x in enumerate(P):
-            kdb.insert(Vector(x), i)
-        kdb.balance()
-        add_offsets(body, rig, keys[body], D)
-        for o in cloth:                       # soft cloth over the trunk takes the move of the skin under it
-            C = posed(o)
-            Dc = np.zeros_like(C)
-            for i, x in enumerate(C):
-                hits = kdb.find_n(Vector(x), 3)
-                wsum = 0.0
-                for _, j, dd in hits:
-                    if dd < 0.03:
-                        wt = 1.0 / (dd + 1e-3)
-                        Dc[i] += wt * D[j]
-                        wsum += wt
-                if wsum:
-                    Dc[i] /= wsum
-            add_offsets(o, rig, keys[o], Dc)
+        move_with_cloth(body, cloth, rig, keys, P, D)
+    for o in cloth:
+        cloth_outside(body, o, rig, keys[o], p, log)
+    return deep
+
+
+def move_with_cloth(body, cloth, rig, keys, P, D):
+    """Adds the posed move D of the body's skin (at posed positions P) to its key, and to each soft cloth over it."""
+    from mathutils import Vector
+    from mathutils.kdtree import KDTree
+    kdb = KDTree(len(P))
+    for i, x in enumerate(P):
+        kdb.insert(Vector(x), i)
+    kdb.balance()
+    add_offsets(body, rig, keys[body], D)
+    for o in cloth:                           # soft cloth over the trunk takes the move of the skin under it
+        C = posed(o)
+        Dc = np.zeros_like(C)
+        for i, x in enumerate(C):
+            wsum = 0.0
+            for _, j, dd in kdb.find_n(Vector(x), 3):
+                if dd < 0.03:
+                    wt = 1.0 / (dd + 1e-3)
+                    Dc[i] += wt * D[j]
+                    wsum += wt
+            if wsum:
+                Dc[i] /= wsum
+        add_offsets(o, rig, keys[o], Dc)
+
+
+def edge_mean(o):
+    e = np.array([ed.vertices[:] for ed in o.data.edges])
+    deg = np.maximum(np.bincount(e.ravel(), minlength=len(o.data.vertices)), 1)[:, None]
+
+    def mean(X):
+        S = np.zeros_like(X)
+        np.add.at(S, e[:, 0], X[e[:, 1]])
+        np.add.at(S, e[:, 1], X[e[:, 0]])
+        return S / deg
+    return mean
+
+
+def harmonic(need, pinned, movable, rest, nbr_mean, p):
+    """Displacement field: pinned vertices hold `need`, movable ones within `reach` (rest distance) of a pinned one
+    are filled harmonically, the rest hold 0 (a soft edge, not a cut)."""
+    from mathutils import Vector
+    from mathutils.kdtree import KDTree
+    kd = KDTree(int(pinned.sum()))
+    for j, i in enumerate(np.nonzero(pinned)[0]):
+        kd.insert(Vector(rest[i]), j)
+    kd.balance()
+    near = np.array([kd.find(Vector(x))[2] if s else 1e9 for x, s in zip(rest, movable)])
+    free = movable & ~pinned & (near < p["reach"])
+    D = need.copy()
+    for _ in range(p["iters"]):
+        D[free] = nbr_mean(D)[free]
+    return D
+
+
+CLOTH = dict(margin=0.0015, cover=0.04, rounds=3)
+# The author (2026-11-25), female taiiku-zuwari: under the folded thighs the trousers' crotch crumpled and skin showed
+# through it (pink patch), with or without the seated keys: the kit's cloth weights do not follow the skin at deep
+# hip flexion. One rule for any soft cloth and pose: a cloth vertex less than `margin` over the skin under it (within
+# `cover`) goes out along that skin's normal to `margin`, with the same soft edge as the presses.
+
+
+def cloth_outside(body, o, rig, kb, p=CONTACT, log=print, c=CLOTH):
+    """Adds to kb (o's contact key) what keeps o's vertices outside body's skin; returns the deepest left (m)."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    rest = rest_co(o)
+    mean = edge_mean(o)
+    allv = np.ones(len(rest), bool)
+    polys = [pl.vertices[:] for pl in body.data.polygons]
+    deep = 0.0
+    for rnd in range(c["rounds"]):
+        tree = BVHTree.FromPolygons([Vector(x) for x in posed(body)], polys)
+        C = posed(o)
+        need = np.zeros_like(C)
+        pinned = np.zeros(len(C), bool)
+        for i, x in enumerate(C):
+            loc, nor, _, _ = tree.find_nearest(Vector(x), c["cover"])
+            if loc is None:
+                continue
+            s = (Vector(x) - loc).dot(nor)
+            if s < c["margin"]:
+                need[i] = np.array(nor) * (c["margin"] - s)
+                pinned[i] = True
+        deep = float(np.linalg.norm(need, axis=1).max()) if pinned.any() else 0.0
+        log("%s outside the skin, round %d: %d vertices in, deepest %.1f mm" % (o.name, rnd, int(pinned.sum()),
+                                                                                 deep * 1000))
+        if deep < 0.0005:
+            break
+        add_offsets(o, rig, kb, harmonic(need, pinned, allv, rest, mean, p))
     return deep
 
 

@@ -141,7 +141,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void SaveRoundTripKeepsTutorialProgressAndPreV52LoadsAsDone()
         {
-            Assert.AreEqual(54, SaveFormat.Version); // 54: board errands and reusable errand zones
+            Assert.AreEqual(55, SaveFormat.Version); // 55: hardcore guilds and badly hurt adventurers
 
             // Save mid-tutorial during BuildMode after opening build mode (with 0 copper, gold not granted yet).
             var g = new Guild();

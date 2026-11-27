@@ -188,7 +188,7 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
-        public void SettleOutingWonGivesNoExperienceOrLootToFallenCompanion()
+        public void SettleOutingWonGivesHalfTheBonusAndNoLootToFallenCompanion()
         {
             var g = new Guild { Copper = 1000 };
             var survivor = new Adventurer("Aldric", Rank.F) { Class = AdventurerClass.Warrior };
@@ -200,7 +200,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(MissionResult.Success, outcome.Result);
             Assert.Greater(survivor.Level + survivor.Experience, 1);
             Assert.AreEqual(1, fallen.Level);
-            Assert.AreEqual(0, fallen.Experience);
+            Assert.AreEqual(BossXp.ContractBonusF / 2, fallen.Experience);
             Assert.IsNull(fallen.MainHand);
             Assert.IsNull(fallen.OffHand);
             Assert.IsFalse(outcome.Found.ContainsKey(fallen));

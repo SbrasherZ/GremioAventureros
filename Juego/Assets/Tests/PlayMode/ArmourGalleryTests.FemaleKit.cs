@@ -18,6 +18,9 @@ public partial class ArmourGalleryTests
     const float SectorDot = 0.5f; // skin normal against the facing: over this is front, under minus this is back
     const float FemaleSeatedArmSpread = 0.33f; // seated arms: ~18 deg from vertical, as the kit's arms (book 12)
     const float SitWeightMin = 0.9f; // seated: each Sit key at least this
+    const float KneeWeightSeatedMin = 0.3f; // seated (~90 deg knees): Knee key at least this (0.41 at 90 of a 120 key)
+    const float KneeWeightTol = 0.02f; // each Knee (and Elbow) key within this of HeavyArmour.KneeKeyWeight (ElbowKeyWeight)
+    const float ElbowWeightGuardMin = 0.15f; // in guard the more bent elbow's key at least this (the arm bones are read); duel guard elbows bend ~57 deg = 0.18
     const float SitWeightWalkMax = 0.001f; // walking: the keys stay at 0
     const float SitWalkSeconds = 2f;
     const float ArmPokeDepth = 0.002f; // a breastplate vertex this far behind the nearest arm skin's normal is inside the arm (m)
@@ -283,7 +286,8 @@ public partial class ArmourGalleryTests
                 var sat = SitWeights(armour, want);
                 report.AppendLine($"[Sit] {lower} seated: flex L {armour.ThighFlex(0):0.0} R {armour.ThighFlex(1):0.0}, weights {sat.l:0.000}/{sat.r:0.000}");
                 if (keyed && (sat.l < SitWeightMin || sat.r < SitWeightMin)) problems.Add($"{lower}: seated Sit weights {sat.l:0.00}/{sat.r:0.00} (want >= {SitWeightMin}).");
-                // Knee_L / Knee_R on the knee cops follow the knee flexion: near 1 seated (knees at ~90 deg).
+                // Knee_L / Knee_R on the knee cops follow the knee flexion (HeavyArmour.KneeKeyWeight): seated, knees at ~90 deg,
+                // ~0.41 of a key made at 120 (it was near 1 while the key was made at 90, before 2026-11-26).
                 SkinnedMeshRenderer knees = null;
                 foreach (var r in armour.Renderers) if (r != null && r.name.StartsWith("rodilleras")) knees = r;
                 int kneeL = knees != null ? knees.sharedMesh.GetBlendShapeIndex("Knee_L") : -1;
@@ -293,7 +297,9 @@ public partial class ArmourGalleryTests
                 {
                     float kl = knees.GetBlendShapeWeight(kneeL) / 100f, kr = knees.GetBlendShapeWeight(kneeR) / 100f;
                     report.AppendLine($"[Knee] {lower} seated: knee flex L {armour.KneeFlex(0):0.0} R {armour.KneeFlex(1):0.0}, weights {kl:0.000}/{kr:0.000}");
-                    if (kl < SitWeightMin || kr < SitWeightMin) problems.Add($"{lower}: seated Knee weights {kl:0.00}/{kr:0.00} (want >= {SitWeightMin}).");
+                    float wl = HeavyArmour.KneeKeyWeight(armour.KneeFlex(0)), wr = HeavyArmour.KneeKeyWeight(armour.KneeFlex(1));
+                    if (wl < KneeWeightSeatedMin || Mathf.Abs(kl - wl) > KneeWeightTol || Mathf.Abs(kr - wr) > KneeWeightTol)
+                        problems.Add($"{lower}: seated Knee weights {kl:0.00}/{kr:0.00} (want {wl:0.00}/{wr:0.00}, at least {KneeWeightSeatedMin}).");
                 }
 
                 var bakedSkin = new Mesh();
@@ -630,6 +636,21 @@ public partial class ArmourGalleryTests
                 var (right, left, detail) = PetoInArms(body, peto, bakedSkin, bakedPeto);
                 after += right + left;
                 report.AppendLine($"[Guard] game ({gameOut:0} deg out, flare {gameFlare:0.0}) {state}: arms R {figure.ArmOverride[0]} L {figure.ArmOverride[1]}; upper arm R {right} L {left} [{detail}]; bones {ArmDirections(body, holder.transform)}");
+                // Elbow_L / Elbow_R on the elbow cops follow the elbow flexion (HeavyArmour.ElbowKeyWeight): the guard bends them.
+                armour.DriveSitKeys();
+                SkinnedMeshRenderer couters = null;
+                foreach (var r in armour.Renderers) if (r != null && r.name.StartsWith("coderas")) couters = r;
+                int elbowL = couters != null ? couters.sharedMesh.GetBlendShapeIndex("Elbow_L") : -1;
+                int elbowR = couters != null ? couters.sharedMesh.GetBlendShapeIndex("Elbow_R") : -1;
+                if (elbowL < 0 || elbowR < 0) problems.Add($"Guard {state}: no coderas with Elbow_L / Elbow_R.");
+                else
+                {
+                    float el = couters.GetBlendShapeWeight(elbowL) / 100f, er = couters.GetBlendShapeWeight(elbowR) / 100f;
+                    float xl = HeavyArmour.ElbowKeyWeight(armour.ElbowFlex(0)), xr = HeavyArmour.ElbowKeyWeight(armour.ElbowFlex(1));
+                    report.AppendLine($"[Elbow] {state}: elbow flex L {armour.ElbowFlex(0):0.0} R {armour.ElbowFlex(1):0.0}, weights {el:0.000}/{er:0.000}");
+                    if (Mathf.Abs(el - xl) > KneeWeightTol || Mathf.Abs(er - xr) > KneeWeightTol || Mathf.Max(xl, xr) < ElbowWeightGuardMin)
+                        problems.Add($"Guard {state}: Elbow weights {el:0.00}/{er:0.00} (want {xl:0.00}/{xr:0.00}, the larger at least {ElbowWeightGuardMin}).");
+                }
                 shots[k * 3 + 0] = Shot($"guardia_{state}_frente", Stage + GuardFrontCam, Stage + GuardLook, SkirtShotFov, SkirtPanel, SkirtPanel, problems);
                 shots[k * 3 + 1] = Shot($"guardia_{state}_perfil", Stage + GuardSideCam, Stage + GuardLook, SkirtShotFov, SkirtPanel, SkirtPanel, problems);
                 shots[k * 3 + 2] = Shot($"guardia_{state}_tres_cuartos", Stage + GuardThreeQuarterCam, Stage + GuardLook, SkirtShotFov, SkirtPanel, SkirtPanel, problems);

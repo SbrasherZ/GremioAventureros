@@ -15,7 +15,7 @@
    },
    "pares": {
     "brazales_f|coderas_f": {
-     "cruces": 40
+     "cruces": 24
     },
     "brazales_f|faldar_f": {
      "cruces": 528
@@ -70,8 +70,8 @@
      "p90_mm": 12.7
     },
     "coderas_f": {
-     "p50_mm": 23.1,
-     "p90_mm": 28.4
+     "p50_mm": 20.0,
+     "p90_mm": 26.0
     },
     "faldar_f": {
      "p50_mm": 7.9,
@@ -131,7 +131,7 @@
    "brazos": {},
    "pares": {
     "brazales_f|coderas_f": {
-     "cruces": 40
+     "cruces": 24
     },
     "faldar_f|pantalon_f": {
      "cruces": 64
@@ -147,10 +147,6 @@
     }
    },
    "hundidas": {
-    "coderas_f en brazales_f": {
-     "n": 4,
-     "mm": 3.7
-    },
     "faldar_f en peto_placas_f": {
      "n": 34,
      "mm": 3.6
@@ -180,8 +176,8 @@
      "p90_mm": 12.7
     },
     "coderas_f": {
-     "p50_mm": 23.1,
-     "p90_mm": 28.4
+     "p50_mm": 20.0,
+     "p90_mm": 26.0
     },
     "faldar_f": {
      "p50_mm": 8.3,
@@ -210,7 +206,7 @@
    },
    "piel": {
     "UpperChest": {
-     "mm2": 44459.8,
+     "mm2": 44452.9,
      "n": 10
     },
     "RightShoulder": {
@@ -258,7 +254,7 @@
    },
    "pares": {
     "brazales_f|coderas_f": {
-     "cruces": 40
+     "cruces": 24
     },
     "faldar_f|pantalon_f": {
      "cruces": 64
@@ -314,8 +310,8 @@
      "p90_mm": 12.8
     },
     "coderas_f": {
-     "p50_mm": 23.8,
-     "p90_mm": 29.7
+     "p50_mm": 21.8,
+     "p90_mm": 29.4
     },
     "faldar_f": {
      "p50_mm": 8.3,
@@ -377,6 +373,10 @@
     }
    },
    "brazos": {
+    "coderas_f": {
+     "n": 3,
+     "mm": 3.0
+    },
     "peto_placas_f": {
      "n": 1180,
      "mm": 24.9
@@ -384,7 +384,7 @@
    },
    "pares": {
     "brazales_f|coderas_f": {
-     "cruces": 40
+     "cruces": 24
     },
     "coderas_f|peto_placas_f": {
      "cruces": 10
@@ -403,10 +403,6 @@
     }
    },
    "hundidas": {
-    "peto_placas_f en coderas_f": {
-     "n": 1,
-     "mm": 2.2
-    },
     "faldar_f en peto_placas_f": {
      "n": 34,
      "mm": 3.6
@@ -436,8 +432,8 @@
      "p90_mm": 12.8
     },
     "coderas_f": {
-     "p50_mm": 16.7,
-     "p90_mm": 26.7
+     "p50_mm": 24.2,
+     "p90_mm": 38.1
     },
     "faldar_f": {
      "p50_mm": 8.3,
@@ -506,7 +502,7 @@
    },
    "pares": {
     "brazales_f|coderas_f": {
-     "cruces": 40
+     "cruces": 24
     },
     "faldar_f|pantalon_f": {
      "cruces": 64
@@ -525,10 +521,6 @@
     }
    },
    "hundidas": {
-    "coderas_f en brazales_f": {
-     "n": 4,
-     "mm": 3.7
-    },
     "faldar_f en peto_placas_f": {
      "n": 34,
      "mm": 3.6
@@ -566,8 +558,8 @@
      "p90_mm": 12.7
     },
     "coderas_f": {
-     "p50_mm": 21.6,
-     "p90_mm": 28.1
+     "p50_mm": 19.1,
+     "p90_mm": 25.8
     },
     "faldar_f": {
      "p50_mm": 8.3,
@@ -640,7 +632,7 @@
    },
    "pares": {
     "brazales_f|coderas_f": {
-     "cruces": 40
+     "cruces": 24
     },
     "faldar_f|pantalon_f": {
      "cruces": 72
@@ -656,6 +648,10 @@
     }
    },
    "hundidas": {
+    "coderas_f en brazales_f": {
+     "n": 1,
+     "mm": 2.0
+    },
     "pantalon_f en faldar_f": {
      "n": 14,
      "mm": 8.1
@@ -693,8 +689,8 @@
      "p90_mm": 12.8
     },
     "coderas_f": {
-     "p50_mm": 20.3,
-     "p90_mm": 28.2
+     "p50_mm": 23.3,
+     "p90_mm": 36.0
     },
     "faldar_f": {
      "p50_mm": 8.5,
@@ -767,7 +763,7 @@
    },
    "pares": {
     "brazales_f|coderas_f": {
-     "cruces": 40
+     "cruces": 24
     },
     "brazales_f|faldar_f": {
      "cruces": 528
@@ -826,8 +822,8 @@
      "p90_mm": 12.7
     },
     "coderas_f": {
-     "p50_mm": 23.1,
-     "p90_mm": 28.4
+     "p50_mm": 20.0,
+     "p90_mm": 26.0
     },
     "faldar_f": {
      "p50_mm": 8.0,
@@ -904,7 +900,7 @@
    },
    "pares": {
     "brazales_f|coderas_f": {
-     "cruces": 40
+     "cruces": 24
     },
     "brazales_f|faldar_f": {
      "cruces": 528
@@ -960,8 +956,8 @@
      "p90_mm": 12.7
     },
     "coderas_f": {
-     "p50_mm": 23.1,
-     "p90_mm": 28.4
+     "p50_mm": 20.0,
+     "p90_mm": 26.0
     },
     "faldar_f": {
      "p50_mm": 7.6,
@@ -1038,7 +1034,7 @@
    },
    "pares": {
     "brazales_f|coderas_f": {
-     "cruces": 40
+     "cruces": 24
     },
     "brazales_f|faldar_f": {
      "cruces": 528
@@ -1098,8 +1094,8 @@
      "p90_mm": 12.7
     },
     "coderas_f": {
-     "p50_mm": 23.1,
-     "p90_mm": 28.4
+     "p50_mm": 20.0,
+     "p90_mm": 26.0
     },
     "faldar_f": {
      "p50_mm": 7.4,
@@ -1176,5 +1172,5 @@
    "errores": 1
   }
  },
- "fecha": "2026-11-23 15:17"
+ "fecha": "2026-11-25 20:11"
 }

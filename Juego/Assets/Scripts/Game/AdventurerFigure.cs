@@ -69,7 +69,7 @@ public partial class AdventurerFigure : MonoBehaviour
     NameTag nameTag;
     string tagName;
     Color outfitColor;
-    bool tagViewer, inParty, tagInParty, shown = true, simpleLod;
+    bool tagViewer, inParty, tagInParty, shown = true, simpleLod, unscaledTime;
     float scale = 1, legSwing = 1, yaw, yawSpeed, targetYaw, phase, walk, idleSeed, gestureClock, gesturePeriod, gesture = -1, lookYaw;
     Vector3 lastPosition;
 
@@ -80,7 +80,11 @@ public partial class AdventurerFigure : MonoBehaviour
     public bool FaceWhileWalking;
     // The pace the mover is going at (walk, trot, run); null reads it from the speed (GaitRules.FromSpeed), which never runs.
     public Gait? Pace;
-    public float Fall; // 0 standing .. 1 lying on its back (a goblin's death)
+    public float Fall; // 0 standing .. 1 lying (dead or knocked down)
+    public float Rise;     // 0 .. 1 getting up from a knockdown (bodies with a fall take)
+    public bool Knockdown; // the fall is one to get up from, not a death
+    public float FallSeconds => clips != null ? clips.FallLength : 0f; // > 0: falls with a captured take; 0: tips over on its back
+    Quaternion BodyRotation => Fall > 0 && FallSeconds <= 0f ? Quaternion.Euler(0, yaw, 0) * Quaternion.Euler(-86 * Fall, 0, 0) : Quaternion.Euler(0, yaw, 0);
     public Transform Hand(int i) => hands[i];
     // A woman in the plate kit (humano_f with HeavyArmour): her guard keeps the elbows out (GuardOut, ElbowFlare).
     public bool FemaleKit => armour != null && human != null && human.Female;
@@ -122,9 +126,44 @@ public partial class AdventurerFigure : MonoBehaviour
     public float Top { get; private set; }     // of the figure with its headwear, above the floor
     public Vector3 TagTop => tagRoot.position + Vector3.up * 0.22f; // where a speech bubble sits: just over the name
     public FigureClips Clips => clips;
+    public HeavyArmour Armour => armour;
     public IReadOnlyList<GameObject> Held => held; // what the hands carry, for the locomotion tests to measure
 
     public void SetStance(string stance) => clips?.SetStance(stance);
+
+    // Steps procedural idle and clip playback with unscaled time when Time.timeScale is 0 (the character creator).
+    public void SetUnscaledTime(bool unscaled)
+    {
+        unscaledTime = unscaled;
+        clips?.SetUnscaledTime(unscaled);
+    }
+
+    // Snaps facing without running a procedural idle tick (used by the character creator preview).
+    public void SetYawNow(float worldYaw)
+    {
+        yaw = targetYaw = worldYaw;
+        yawSpeed = 0f;
+    }
+
+    // Holds a completely still upright pose with straight arms angled out by armSpreadDegrees (character creator default).
+    public void PoseStill(float armSpreadDegrees)
+    {
+        if (human == null) return;
+        if (clips != null && (clips.Weight > 0f || clips.State != FigureClips.ClipState.None))
+            clips.ResetToRest();
+        body.localPosition = new Vector3(0f, -RootHeight, 0f);
+        body.rotation = Quaternion.Euler(0f, yaw, 0f);
+        hips.localRotation = Quaternion.identity;
+        torso.localRotation = Quaternion.identity;
+        head.localRotation = Quaternion.identity;
+        for (int i = 0; i < 2; i++)
+        {
+            legs[i].localRotation = Quaternion.identity;
+            arms[i].localRotation = Quaternion.Euler(0f, 0f, (i == 0 ? 1f : -1f) * armSpreadDegrees);
+            hands[i].localRotation = Quaternion.identity;
+        }
+        SyncBones();
+    }
     public void SetFaceMood(int mood) { if (human != null) human.SetFaceMood(mood); }
     public void PlayFaceGesture(int gesture) { if (human != null) human.PlayFaceGesture(gesture); }
     public void Sit() => clips?.Sit();
@@ -338,7 +377,7 @@ public partial class AdventurerFigure : MonoBehaviour
         }
         else
         {
-            body.rotation = Fall > 0 ? Quaternion.Euler(0, yaw, 0) * Quaternion.Euler(-86 * Fall, 0, 0) : Quaternion.Euler(0, yaw, 0);
+            body.rotation = BodyRotation;
         }
         ApplyVisibility();
     }
@@ -397,6 +436,7 @@ public partial class AdventurerFigure : MonoBehaviour
     // or a party line, where they gesture now and then.
     public void Tick(float dt, Vector3? face, bool waiting)
     {
+        Unfollow();
         if (flashIn >= 0f && (flashIn -= dt) < 0f)
         {
             book?.Flash(new Color(0.55f, 0.75f, 1f));
@@ -420,7 +460,7 @@ public partial class AdventurerFigure : MonoBehaviour
             if (standIn) standIn.rotation = Quaternion.Euler(0, yaw, 0);
             return;
         }
-        body.rotation = Fall > 0 ? Quaternion.Euler(0, yaw, 0) * Quaternion.Euler(-86 * Fall, 0, 0) : Quaternion.Euler(0, yaw, 0); // world yaw: the root's own rotation plays no part
+        body.rotation = BodyRotation; // world yaw: the root's own rotation plays no part
 
         walk = Mathf.MoveTowards(walk, walking ? 1 : 0, dt * 5);
         if (walking) moveDir = step / step.magnitude;
@@ -440,7 +480,7 @@ public partial class AdventurerFigure : MonoBehaviour
         if (flapBack) flapBack.localRotation = Quaternion.Euler(0.9f * Mathf.Max(0, -Mathf.Min(left, right)), 0, 0);
 
         // Idle: breathing, a slow sway and a look around; in a line, a raised hand now and then.
-        float t = Time.time + idleSeed;
+        float t = (unscaledTime ? Time.unscaledTime : Time.time) + idleSeed;
         float still = 1 - walk;
         if (waiting && !walking)
         {
@@ -479,6 +519,7 @@ public partial class AdventurerFigure : MonoBehaviour
                 clips.Still(!walking && free);
                 clips.Move(walking && free ? speed : 0f, Vector3.Dot(moveDir, Facing), Pace ?? GaitRules.FromSpeed(speed), dt);
                 clips.Step(dt);
+                clips.SetFall(Fall, Knockdown, Rise);
             }
             if (clips == null || clips.Weight <= 0f) SyncBones();
         }
@@ -499,13 +540,16 @@ public partial class AdventurerFigure : MonoBehaviour
 
     void SyncBones()
     {
+        Unfollow();
         float w = clips != null ? clips.Weight : 0f;
         // The boots decide the heel pose, not the clips: every clip made on the women's heeled kit (and the walk both sexes share)
         // already carries it, so only what the clip mix lacks is added, and what flat boots do not want is taken off.
         float clipHeel = HeelFromBoots && clips != null ? clips.HeelContent : 0f;
         float heelDeg = bootHeelDeg - ClipHeelFootDeg * clipHeel, heelLift = bootHeelLift - ClipHeelHipLift * clipHeel;
-        model.localPosition = body.localPosition + Vector3.up * (heelLift * human.transform.localScale.y);
+        float lying = clips != null && clips.Falling ? LyingLift * LyingShare(0.4f, 0.8f) * (1f - Risen(0.1f, 0.5f)) : 0f;
+        model.localPosition = body.localPosition + Vector3.up * (heelLift * human.transform.localScale.y + lying);
         model.rotation = body.rotation;
+        if (clips != null && clips.Falling) model.position += body.rotation * (clips.FallOffset * human.transform.lossyScale.y);
 
         if (hipsBone != null && clips != null && w > 0f)
             hipsBone.localPosition = Vector3.Lerp(clips.RestHipsLocalPosition, hipsBone.localPosition, w);
@@ -537,6 +581,11 @@ public partial class AdventurerFigure : MonoBehaviour
         if (w > 0f) StyleGait(w * clips.LocomotionWeight);
         if (w > 0f) Ground();
         else if (!solesKnown && walk <= 0f && Fall == 0f) LearnSoles();
+        if (clips != null && clips.Falling)
+        {
+            PlantFeet(); // before the leg pieces follow the bones
+            FollowBones(clips.FallWeight);
+        }
         for (int i = 0; i < 2; i++)
         {
             string side = i == 0 ? "Right" : "Left";
@@ -548,7 +597,94 @@ public partial class AdventurerFigure : MonoBehaviour
             }
             PlaceShield(i);
         }
-        if (w > 0f) SteadyCarried(w);
+        if (clips != null && clips.Falling) RestOnFloor();
+        if (w > 0f && !clips.Falling) SteadyCarried(w); // falling, what the hands hold goes down with them
+    }
+
+    // ---------- Lying on the floor ----------
+    const float LyingLift = 0.04f; // m: the take's mannequin is thinner than these bodies, whose backs sank this much
+    // 0..1 as the fall goes from `from` to `to`.
+    float LyingShare(float from, float to) => Mathf.SmoothStep(0f, 1f, (Fall - from) / (to - from));
+    // The same for the get-up.
+    float Risen(float from, float to) => Mathf.SmoothStep(0f, 1f, (Rise - from) / (to - from));
+
+    // ---------- Clothes on the procedural nodes during a fall ----------
+    // Sleeves' pads, bracers, leg pieces and flaps hang from the procedural pivots, which stay standing: while falling the pivots
+    // go where the bones go. Unfollow puts them back before anything reads or poses them again.
+    readonly List<(Transform node, Vector3 position, Quaternion rotation)> followed = new List<(Transform, Vector3, Quaternion)>();
+
+    void FollowBones(float w)
+    {
+        Follow(hips, "Hips", hipsBone, w); // parents before their children
+        for (int i = 0; i < 2; i++)
+        {
+            string side = i == 0 ? "Right" : "Left";
+            Follow(arms[i], side + "UpperArm", upperArmBones[i], w);
+            Follow(forearms[i], side + "LowerArm", lowerArmBones[i], w);
+            Follow(legs[i], side + "UpperLeg", upperLegBones[i], w);
+            Follow(knees[i], side + "LowerLeg", lowerLegBones[i], w);
+            Follow(feet[i], side + "Foot", footBones[i], w);
+        }
+    }
+
+    void Follow(Transform node, string boneName, Transform bone, float w)
+    {
+        if (!node || !bone) return;
+        followed.Add((node, node.localPosition, node.localRotation));
+        node.SetPositionAndRotation(Vector3.Lerp(node.position, bone.position, w),
+            Quaternion.Slerp(node.rotation, bone.rotation * Quaternion.Inverse(restRel[boneName]), w));
+    }
+
+    void Unfollow()
+    {
+        for (int i = followed.Count - 1; i >= 0; i--)
+        {
+            var (node, position, rotation) = followed[i];
+            if (!node) continue;
+            node.localPosition = position;
+            node.localRotation = rotation;
+        }
+        followed.Clear();
+    }
+
+    // On the floor a hand presses the ground with a blade in it: what the hands hold turns up about the fist until none of it
+    // is under the floor. Put back with the pivots (Unfollow).
+    const float WeaponClearance = 0.01f; // m above the floor
+    const int RestPasses = 2;            // lifting the lowest point can leave another one under
+    void RestOnFloor()
+    {
+        float floor = FloorY + WeaponClearance;
+        foreach (var go in held)
+        {
+            if (!go) continue;
+            var t = go.transform;
+            int hand = t.IsChildOf(hands[0]) ? 0 : t.IsChildOf(hands[1]) ? 1 : -1;
+            if (hand < 0 || t == heldShield[hand]) continue;
+            followed.Add((t, t.localPosition, t.localRotation));
+            var grip = hands[hand].position;
+            for (int pass = 0; pass < RestPasses; pass++)
+            {
+                var lowest = new Vector3(0f, floor, 0f);
+                foreach (var filter in go.GetComponentsInChildren<MeshFilter>())
+                {
+                    if (!filter.sharedMesh || !filter.sharedMesh.isReadable) continue;
+                    var toWorld = filter.transform.localToWorldMatrix;
+                    foreach (var v in filter.sharedMesh.vertices)
+                    {
+                        var p = toWorld.MultiplyPoint3x4(v);
+                        if (p.y < lowest.y) lowest = p;
+                    }
+                }
+                if (lowest.y >= floor) break;
+                var from = lowest - grip;
+                float length = from.magnitude, up = Mathf.Clamp(floor - grip.y, -length, length);
+                var flat = new Vector3(from.x, 0f, from.z);
+                if (length < 1e-3f || flat.sqrMagnitude < 1e-6f) break;
+                var to = flat.normalized * Mathf.Sqrt(length * length - up * up) + Vector3.up * up;
+                var turn = Quaternion.FromToRotation(from, to);
+                t.SetPositionAndRotation(grip + turn * (t.position - grip), turn * t.rotation);
+            }
+        }
     }
 
     // ---------- Class, load and sex over the captured locomotion ----------
@@ -609,6 +745,9 @@ public partial class AdventurerFigure : MonoBehaviour
     const float HeelBackShare = 0.3f, ToeTipShare = 0.5f; // of the ankle-to-ball length, behind the ankle and ahead of the ball
     const float HeelBootToeShare = 0.9f; // the women's plate sabaton runs further ahead: its tip sank 3 cm with 0.5 on a pointed run
     bool solesKnown;
+    // The standing feet (body space) and toes, learnt with the soles: where a get-up puts them down.
+    readonly Vector3[] stanceAnkle = new Vector3[2];
+    readonly Quaternion[] stanceFoot = new Quaternion[2], stanceToes = new Quaternion[2];
     public float GroundLift { get; private set; } // m the body was raised this frame, for the tests
 
     float FloorY => transform.position.y - RootHeight;
@@ -622,6 +761,9 @@ public partial class AdventurerFigure : MonoBehaviour
             var ankle = footBones[i].position;
             var ball = toeBones[i].position;
             var along = new Vector3(ball.x - ankle.x, 0f, ball.z - ankle.z);
+            stanceAnkle[i] = Quaternion.Inverse(body.rotation) * (ankle - transform.position);
+            stanceFoot[i] = Quaternion.Inverse(body.rotation) * footBones[i].rotation;
+            stanceToes[i] = toeBones[i].localRotation;
             heelSole[i] = footBones[i].InverseTransformPoint(new Vector3(ankle.x, floor, ankle.z));
             ballSole[i] = toeBones[i].InverseTransformPoint(new Vector3(ball.x, floor, ball.z));
             heelBack[i] = footBones[i].InverseTransformPoint(new Vector3(ankle.x, floor, ankle.z) - along * HeelBackShare);
@@ -642,6 +784,37 @@ public partial class AdventurerFigure : MonoBehaviour
         }
         GroundLift = Mathf.Max(0f, FloorY - lowest) * clips.GaitShare;
         if (GroundLift > 0f) model.position += Vector3.up * GroundLift;
+    }
+
+    // How far a foot's sole reaches under the floor (m; negative: above it).
+    float Sink(int i) => FloorY - Mathf.Min(
+        Mathf.Min(footBones[i].TransformPoint(heelSole[i]).y, footBones[i].TransformPoint(heelBack[i]).y),
+        Mathf.Min(toeBones[i].TransformPoint(ballSole[i]).y, toeBones[i].TransformPoint(toeTip[i]).y));
+
+    // The fall and get-up takes are another body's: here a foot ends under the floor, and getting up the feet cross each other.
+    // The body rises until the shallower foot stands on the floor (neither floats) and the deeper leg bends up to it; as the
+    // figure comes to stand, each leg takes its foot to the standing spot and angle.
+    const float StanceFrom = 0.45f, StanceTo = 0.72f; // of the rise
+    void PlantFeet()
+    {
+        if (!solesKnown) return;
+        float lift = Mathf.Max(0f, Mathf.Min(Sink(0), Sink(1))), stand = Risen(StanceFrom, StanceTo);
+        model.position += Vector3.up * lift;
+        for (int i = 0; i < 2; i++)
+        {
+            float sink = Mathf.Max(0f, Sink(i));
+            Transform upper = upperLegBones[i], lower = lowerLegBones[i], foot = footBones[i];
+            if ((sink <= 0f && stand <= 0f) || !upper || !lower) continue;
+            Vector3 hip = upper.position, knee = lower.position, ankle = foot.position;
+            var target = Vector3.Lerp(ankle + Vector3.up * sink, transform.position + body.rotation * stanceAnkle[i], stand);
+            var angle = Quaternion.Slerp(foot.rotation, body.rotation * stanceFoot[i], stand);
+            var pole = Vector3.Slerp((knee - hip).normalized, body.forward, stand);
+            var (bent, end) = TwoBoneIk.Solve(hip, target, pole, (knee - hip).magnitude, (ankle - knee).magnitude);
+            upper.rotation = Quaternion.FromToRotation(knee - hip, bent - hip) * upper.rotation;
+            lower.rotation = Quaternion.FromToRotation(foot.position - lower.position, end - lower.position) * lower.rotation;
+            foot.rotation = angle;
+            toeBones[i].localRotation = Quaternion.Slerp(toeBones[i].localRotation, stanceToes[i], stand);
+        }
     }
 
     // ---------- What the hands carry under clips ----------

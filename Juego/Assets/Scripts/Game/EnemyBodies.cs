@@ -602,11 +602,36 @@ public sealed class GoblinBody : EnemyBody
         figure.ArmExtend[0] = figure.ArmExtend[1] = straight ? 1 : AdventurerFigure.RestArmExtend;
         // The chief's guard and its charge: the shield squared in front of the chest, where the player can see it is up.
         figure.ShieldFront[1] = Spec.HasShield && (s == EnemyState.Block || ((s is EnemyState.Windup or EnemyState.Strike) && e != null && e.Attack == EnemyCatalog.ShieldCharge));
-        figure.Fall = s == EnemyState.Dead ? Ease(t * 3) : Downed(s, t);
+        if (figure.FallSeconds > 0) FallWithTake(e, s, t);
+        else figure.Fall = s == EnemyState.Dead ? Ease(t * 3) : Downed(s, t); // a goblin tips over at once
         figure.Pace = s == EnemyState.Flee ? Gait.Run : null; // on a mission a figure runs only fleeing (GaitRules.Npc)
         var d = face - transform.position;
         if (dt == 0) figure.FaceNow(Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg); // posed with the time frozen (screenshots)
         else figure.Tick(dt, face, false);
+    }
+
+    // A human knocked down drops in KnockFallSeconds, lies, and gets up over the last RiseSeconds of the state.
+    const float KnockFallSeconds = 0.6f, RiseSeconds = 2.4f;
+
+    void FallWithTake(ArenaEnemy e, EnemyState s, float t)
+    {
+        if (s == EnemyState.Down)
+        {
+            float length = e != null ? e.StateLength : CombatTuning.HumanDownSeconds;
+            float seconds = e != null ? e.StateTime : t * length;
+            float rise = Mathf.Max(0.1f, Mathf.Min(RiseSeconds, length - KnockFallSeconds));
+            figure.Knockdown = true;
+            figure.Fall = Mathf.Clamp01(seconds / KnockFallSeconds);
+            figure.Rise = Mathf.Clamp01((seconds - (length - rise)) / rise);
+            return;
+        }
+        // Killed while on the floor: stays lying where it is. Otherwise dies at the pace of the take.
+        bool onFloor = s == EnemyState.Dead && figure.Knockdown && figure.Fall > 0.5f && figure.Rise < 0.2f;
+        figure.Rise = 0f;
+        figure.Knockdown = onFloor;
+        figure.Fall = onFloor ? 1f
+            : s == EnemyState.Dead ? Mathf.Clamp01((e != null ? e.StateTime : t * ArenaEnemy.CorpseTime) / figure.FallSeconds)
+            : 0f;
     }
 
     // The shield arm's guard: the hand before the chest, a little left of centre, with AdventurerFigure.ShieldFront squaring
@@ -630,6 +655,8 @@ public sealed class GoblinBody : EnemyBody
         string id = e != null && e.Attack != null ? e.Attack.Id : null;
         Vector3 rest = ready ?? new Vector3(-10, 0, 8);
         float k = Ease(t);
+        // A body with a fall take lets it move the arms.
+        if (figure.FallSeconds > 0 && s is EnemyState.Down or EnemyState.Dead) return (ready, offReady, 0);
         switch (s)
         {
             case EnemyState.Windup:

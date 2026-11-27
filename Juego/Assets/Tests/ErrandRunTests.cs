@@ -319,5 +319,44 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsTrue(picked.Contains((6, 2)), "Should pick camp-adjacent Item spot (6,2)");
             Assert.IsTrue(picked.Contains((7, 1)), "Should pick camp-adjacent Item spot (7,1)");
         }
+
+        [Test]
+        public void RecoverErrandsWithCampEnemiesPlacePickupsInsideStronghold()
+        {
+            var lib = RealLibrary();
+            string[] recoverTemplates = { "carga_mercader", "caja_perdida", "barriles_camino" };
+            var forestTags = new[] { "path", "trees", "rocks", "clearing" };
+            var meadowTags = new[] { "path", "clearing", "herbs", "rocks" };
+
+            foreach (LairSiteKind lair in Enum.GetValues(typeof(LairSiteKind)))
+            {
+                var forest = ForestGenerator.Generate(forestTags, 7, null, lair);
+                var meadow = MeadowGenerator.Generate(meadowTags, 7, out bool valid, out _, null, null, lair);
+                Assert.IsTrue(valid, $"Meadow failed validation for {lair}");
+
+                foreach (var (biome, map) in new[] { ("forest", forest), ("meadow", meadow) })
+                {
+                    var fireCells = new HashSet<(int X, int Z)>(
+                        map.Props.Where(p => SiteCatalog.IsFireProp(p.Kind)).Select(p => (p.X, p.Z)));
+                    var flow = new CaveFlow(map.Nav, map.Nav.Entrance.X, map.Nav.Entrance.Z, map.Nav.Cells.Length);
+
+                    foreach (string tplId in recoverTemplates)
+                    {
+                        var errand = lib.Generate(tplId, Rank.F, 13);
+                        var run = new ErrandRun(errand, map, 13);
+                        Assert.IsNotEmpty(run.Pickups, $"{biome} {lair} {tplId}: expected pickups");
+                        foreach (var pk in run.Pickups)
+                        {
+                            string ctx = $"{biome} {lair} {tplId} pickup {pk.Position}";
+                            Assert.IsTrue(map.Nav.Walkable(pk.Position.X, pk.Position.Z), $"{ctx}: not walkable");
+                            Assert.GreaterOrEqual(flow.DistanceAt(pk.Position.X, pk.Position.Z), 0, $"{ctx}: not reachable");
+                            Assert.AreEqual(map.Nav.CoreChamberId, map.Nav.ChamberAt(pk.Position.X, pk.Position.Z),
+                                $"{ctx}: recovered camp item must spawn inside stronghold chamber");
+                            Assert.IsFalse(fireCells.Contains(pk.Position), $"{ctx}: must not spawn on fire prop");
+                        }
+                    }
+                }
+            }
+        }
     }
 }

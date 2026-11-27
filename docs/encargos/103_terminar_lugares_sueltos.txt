@@ -1,0 +1,7 @@
+Task 103: finish task 102, which was interrupted half way. Work alone: do not open subagents, do not run terminal commands, do not run Unity, tests or git add/commit. Code, comments and identifiers in English.
+
+Read CLAUDE.md and docs/encargos/102_cabanas_y_lugares_sueltos.txt (the full specification, still valid, same file permissions). Then read whole: Juego/Assets/Scripts/Core/Sites.cs, Core/Forest.cs, Core/Meadow.cs, Juego/Assets/Scripts/Game/ForestVisuals.cs, herramientas/bosque/Program.cs, Juego/Assets/Tests/ForestTests.cs and ReliefTests.cs.
+
+A previous run already added part of the work (for example the ClearingSiteKind enum, some site builders in Core/Sites.cs, changes in Core/Forest.cs, many builders in Game/ForestVisuals.cs and some tests). Do not rewrite what is complete and correct. Go through task 102 item by item, find what is missing or half written (every site kind, both biomes, meadow integration, previews, tests, the stone fort towers and gate, the goblin hut entrance panel), and finish it. Check that every new ForestPropKind is handled in every switch, that every called method exists with matching signature, that there is no unfinished method or leftover placeholder, and review for C# compile errors (named tuple fallbacks, out parameters captured by lambdas or local functions).
+
+You may edit only the files listed in task 102. Never edit any other file: other sessions have uncommitted work in the repository. Final report: short, what was missing, what you completed, anything you could not do.

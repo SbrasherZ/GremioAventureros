@@ -11,7 +11,7 @@ public static class GarmentStyles
         ("Camisa roja", new Color(0.62f, 0.16f, 0.16f)),
         ("Jubón verde", new Color(0.18f, 0.42f, 0.24f)),
         ("Parte de arriba del uniforme", new Color(0.09f, 0.11f, 0.24f)), // UniformTop: a 3D piece, not paint
-        ("Camisa de trabajador", new Color(0.2f, 0.3f, 0.55f)), // GearTuning.BossShirtStyle: the guild's blue
+        ("Túnica de trabajador", new Color(0.2f, 0.3f, 0.55f)), // GearTuning.BossShirtStyle: the guild's blue
     };
 
     // How much each chest garment lets the nipple show (author, 2026-11-24: shirts with and without a bra, by
@@ -49,6 +49,23 @@ public static class GarmentStyles
         GearSlot.Chest when style == UniformTop => "uniforme_arriba",
         GearSlot.Legs when style == UniformSkirt || style == UniformTrousers => female ? "uniforme_falda" : "uniforme_pantalon",
         GearSlot.Feet when style == UniformShoes => "uniforme_zapatos",
+        // The guild master's work clothes (author, 2026-11-27: painted looked bad; the woman wears the same with short
+        // trousers). The shoes are the uniform's.
+        GearSlot.Chest when style == GearTuning.BossShirtStyle => "tunica_trabajo",
+        GearSlot.Legs when style == GearTuning.BossTrousersStyle => female ? "pantalon_corto" : "uniforme_pantalon",
+        GearSlot.Feet when style == GearTuning.BossBootsStyle => "uniforme_zapatos",
+        _ => null,
+    };
+
+    // The base colour that dyes a 3D work garment: its material's name, and what turns that map into the garment colour
+    // (the tunic's map is grey; the uniform trousers' and shoes' carry their charcoal and dark brown, so a ratio).
+    static readonly Color TrousersDye = new Color(1.9f, 1.3f, 0.8f), BootsDye = new Color(1.9f, 1.7f, 1.4f);
+
+    public static (string Material, Color Dye)? WorkDye(GearSlot slot, int style) => slot switch
+    {
+        GearSlot.Chest when style == GearTuning.BossShirtStyle => ("ropa_tunica_trabajo", Color(slot, style)),
+        GearSlot.Legs when style == GearTuning.BossTrousersStyle => ("uniforme_pantalon", TrousersDye),
+        GearSlot.Feet when style == GearTuning.BossBootsStyle => ("uniforme_zapatos", BootsDye),
         _ => null,
     };
 

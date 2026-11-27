@@ -21,7 +21,8 @@ public partial class AdventurerFigure : MonoBehaviour
             return item != null && item.Kind == GearKind.Garment && (shown == null || shown(slot)) ? GarmentStyles.Piece(slot, item.Style, female) : null;
         }
         string top = Of(GearSlot.Chest), legs = Of(GearSlot.Legs), feet = Of(GearSlot.Feet);
-        if (top != null) pieces.Add(top + (gear.TopTuckedIn && legs != null ? GarmentStyles.TuckedSuffix : ""));
+        bool tucks = gear.Civil[(int)GearSlot.Chest]?.Style == GarmentStyles.UniformTop; // the only top with a tucked cut
+        if (top != null) pieces.Add(top + (tucks && gear.TopTuckedIn && legs != null ? GarmentStyles.TuckedSuffix : ""));
         if (legs != null) pieces.Add(legs);
         if (feet != null) pieces.Add(feet);
         return pieces.ToArray();
@@ -82,6 +83,20 @@ public partial class AdventurerFigure : MonoBehaviour
         if (pair != null) human.SetStocking(StockingGear.LookOf(pair, gear.StockingSides));
         var gloves = gear.Civil[(int)GearSlot.Gloves];
         if (gloves != null) human.SetGloves(GloveGear.LookOf(gloves, gear.GloveSides));
+        DyeWorkClothes(gear);
+    }
+
+    // The 3D work clothes wear maps of their own colour: dyed to the garment's.
+    void DyeWorkClothes(BossGear gear)
+    {
+        var worn = human.GetComponent<HeavyArmour>();
+        if (worn == null) return;
+        foreach (var slot in new[] { GearSlot.Chest, GearSlot.Legs, GearSlot.Feet })
+        {
+            var item = gear.Civil[(int)slot];
+            if (item == null || item.Kind != GearKind.Garment) continue;
+            if (GarmentStyles.WorkDye(slot, item.Style) is { } work) worn.Dye(work.Material, work.Dye);
+        }
     }
 
     // Rigs the limbs once (as CreateFighter does for strapped shields and fists) and shows the Boss's weapons in hand.

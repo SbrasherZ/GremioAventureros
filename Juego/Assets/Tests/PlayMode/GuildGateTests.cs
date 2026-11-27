@@ -220,6 +220,30 @@ public class GuildGateTests : GuildSceneFixture
         Assert.Greater(facing, 0.9f, "player should face toward the guild on return");
     }
 
+    [UnityTest]
+    public IEnumerator HardcoreReturnBuriesWhoeverNobodyRevived()
+    {
+        Game.Guild.Hardcore = true;
+        var mission = Game.Guild.Board.First(m => m.IsDungeon && !m.IsAscension && Game.Guild.Available(m));
+        var eligible = Npcs().Where(n => OutingRules.CanJoin(n.Data, mission, Game.Guild)).Take(2).ToArray();
+        Assert.AreEqual(2, eligible.Length);
+        // Names the generator cannot repeat: the reboot reseeds it, and a replacement could take a dead one's name.
+        eligible[0].Data.Name = "Prueba En Pie";
+        eligible[1].Data.Name = "Prueba Caído";
+        string standing = eligible[0].Data.Name, down = eligible[1].Data.Name;
+        Game.Save();
+
+        var outing = new Outing(mission, new[] { eligible[0].Data, eligible[1].Data }, 123);
+        Outing.PendingReturn = new OutingReturn(outing, won: true, abandoned: false, fallen: new[] { eligible[1].Data }, elapsedSeconds: 30.0);
+
+        yield return BootScene();
+
+        Assert.IsNull(Outing.PendingReturn);
+        Assert.IsTrue(Game.Guild.Adventurers.Exists(a => a.Name == standing));
+        Assert.IsFalse(Game.Guild.Adventurers.Exists(a => a.Name == down), "the unconscious one died");
+        StringAssert.Contains($"{down}: murió en combate", Game.ReturnSummaryText);
+    }
+
     [UnityTest, Timeout(30000)]
     public IEnumerator PreparingOutingEscortsBossDownMainRoadAndCancellingReleasesThem()
     {

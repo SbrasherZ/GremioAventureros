@@ -14,12 +14,23 @@ namespace AdventurersGuild.Core
         public Moment(string kind, Adventurer a, Adventurer b = null) { Kind = kind; A = a; B = b; }
     }
 
+    // What was taken from someone left unconscious: part of one stack (ResourceId, Units) or part of their coins (Copper).
+    public readonly struct Theft
+    {
+        public readonly Adventurer Who; // null: the Boss
+        public readonly string ResourceId;
+        public readonly int Units, Copper;
+        public Theft(Adventurer who, string resourceId, int units, int copper) { Who = who; ResourceId = resourceId; Units = units; Copper = copper; }
+    }
+
     // Everything a resolved mission leaves for the report. Deconstructs like the old (result, defeated) pair.
     public class Outcome
     {
         public MissionResult Result;
         public readonly List<Adventurer> Defeated = new List<Adventurer>();
-        public readonly List<Adventurer> Dead = new List<Adventurer>();
+        public readonly List<Adventurer> Dead = new List<Adventurer>();    // hardcore only
+        public readonly List<Adventurer> Injured = new List<Adventurer>(); // normal mode: badly hurt, resting Guild.InjuryDays
+        public readonly List<Theft> Stolen = new List<Theft>();
         public double Chance;    // final chance of success, modifiers included
         public double Modifier;  // what traits and relationships added (capped)
         public bool Decisive;    // without the modifier the roll would have gone the other way
@@ -126,7 +137,7 @@ namespace AdventurersGuild.Core
             return null;
         }
 
-        // Own traits, a protector in the party and a friend in the party scale the chance of losing gear. The first that lowers it
+        // Own traits, a protector in the party and a friend in the party scale the chance of being defeated (and robbed). The first that lowers it
         // is who gets the credit if it saves them.
         (double factor, Moment saver) DefeatFactor(Adventurer a, IReadOnlyList<Adventurer> party)
         {
@@ -406,7 +417,7 @@ namespace AdventurersGuild.Core
         // the narration also notices CloseAffinity, FrictionAffinity and InseparableAffinity.
         public const int MaxAffinity = 100, FriendAffinity = 40, RivalAffinity = -40, CloseAffinity = 20, FrictionAffinity = -20, InseparableAffinity = 75;
         public const double RelationSuccess = 0.01; // per pair of friends (+) or rivals (-) in the party
-        public const double FriendCover = 0.75;     // chance of losing gear with a friend in the party
+        public const double FriendCover = 0.75;     // chance of being defeated with a friend in the party
         // Party recruitment: friends first, then neutrals, rivals last, and a rival nearly always says no.
         public const double RivalJoinChance = 0.15;
         public static int RecruitStanding(int affinity) => affinity >= FriendAffinity ? 0 : affinity <= FrictionAffinity ? 2 : 1;

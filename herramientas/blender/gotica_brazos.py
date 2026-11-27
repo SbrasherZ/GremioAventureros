@@ -363,6 +363,12 @@ def couter(body, rig, mats, st):
     pd, pu = st["point"]
     pw = st["point_w"] * D2R
     lift = th + SEAM + LOW_LIFT            # the cop rides over the lame edges
+    lt, dn_lift, nr = th, LOW_LIFT, LAME_ROWS
+    turn = st.get("turn")
+    if turn:    # first lames reach far under the cop (they overlap across the joint): upper lowest, lower over it
+        lt, step = st["lame_thick"], st["lame_thick"] + st["seam"]
+        dn_lift = max(LOW_LIFT, step if st["lames_up"] else 0.0)
+        lift, nr = dn_lift + step, 2 * LAME_ROWS
     span = COP_SPAN * hwr
     xn = lambda t: (t - tc) / hwr  # noqa: E731
     half = lambda t: hs * max(0.0, 1 - xn(t) ** 2) ** 0.5  # noqa: E731
@@ -402,12 +408,28 @@ def couter(body, rig, mats, st):
     spots = []
     h, ov = st["lame_h"], st["overlap"]
     up_w, dn_w = {"LeftUpperArm": 1.0}, {"LeftLowerArm": 1.0}
+    def reach(t, s_edge, sign):
+        """s a first lame must reach under the cop edge s_edge so it still covers once the cop turns st['turn']
+        (half the elbow flexion, Elbow_L/R key) about the bending axis (~Z through the elbow; the elbow point at
+        ph 90 swings toward the hand); None near the axis (outer and inner sides), where the plates barely slide."""
+        d = (C.r(t, sc) + e + lift) * math.sin(t)
+        if d < st["axis_min"]:
+            return None
+        return d * math.tan(max(-1.3, min(1.3, math.atan2(s_edge, d) + sign * turn * D2R)))
+
+    def deep(first, sign):     # the first lame's tucked edge, pushed to reach() but never past the cop's other edge
+        if not turn:
+            return first
+        if sign > 0:
+            return lambda t: first(t) if reach(t, top(t), 1) is None else max(first(t), min(reach(t, top(t), 1), bot(t) - 0.006))
+        return lambda t: first(t) if reach(t, bot(t), -1) is None else min(first(t), max(reach(t, bot(t), -1), top(t) + 0.006))
     edge = top                 # lames above: far edge up the arm, flared over the next one up
     for k in range(st["lames_up"]):
         tk = tuck if k == 0 else (lambda t: min(ov, 0.8 * half(t)))
         hi = (lambda e_, tk: lambda t: e_(t) + tk(t))(edge, tk)
+        hi = deep(hi, 1) if k == 0 else hi
         lo = (lambda e_: lambda t: e_(t) - h)(edge)
-        bm, rows = cgrid(C, cols, lo, hi, LAME_ROWS,      # flare only past the plate above (none in the tuck)
+        bm, rows = cgrid(C, cols, lo, hi, nr,             # flare only past the plate above (none in the tuck)
                          lambda t, s, v, e_=edge: e + f * smooth((e_(t) - s) / h))
         pp.outward(bm, C.origin(0, sc))
         ab.rim(bm, rows["hi"] | rows["ends"])     # the ends run under the cop's side tips: no lip there
@@ -418,17 +440,18 @@ def couter(body, rig, mats, st):
     for k in range(st["lames_down"]):
         tk = tuck if k == 0 else (lambda t: min(ov, 0.8 * half(t)))
         lo = (lambda e_, tk: lambda t: e_(t) - tk(t))(edge, tk)
+        lo = deep(lo, -1) if k == 0 else lo
         hi = (lambda e_: lambda t: e_(t) + h)(edge)
-        bm, rows = cgrid(C, cols, lo, hi, LAME_ROWS,
-                         lambda t, s, v, e_=edge: e + LOW_LIFT + f * smooth((s - e_(t)) / h))
+        bm, rows = cgrid(C, cols, lo, hi, nr,
+                         lambda t, s, v, e_=edge: e + dn_lift + f * smooth((s - e_(t)) / h))
         pp.outward(bm, C.origin(0, sc))
         ab.rim(bm, rows["lo"] | rows["ends"])
         out.append(ab.obj(bm, "lama_inf%d" % k, mats, dn_w))
-        spots += [(t, hi(t) - 0.4 * h, dn_w, e + LOW_LIFT + f * 0.6) for t in (cols[3], cols[-4])]
+        spots += [(t, hi(t) - 0.4 * h, dn_w, e + dn_lift + f * 0.6) for t in (cols[3], cols[-4])]
         edge = hi
     ELBOW_EDGE[:] = [edge, tc - span, tc + span]
     for ob in out:
-        ab.harden(ob, th)
+        ab.harden(ob, th if ob.name.startswith("copa") else lt)
     bm = bmesh.new()           # small rivets: the cop flanks (its pivots) and the lame ends
     for t in (tc - 0.80 * hwr, tc + 0.80 * hwr):
         ab.rivet(bm, C.point(t, sc, cop_push(t, sc, 0.5) + th), C.direction(t, sc), wts, r=0.0040)

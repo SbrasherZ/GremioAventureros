@@ -263,6 +263,8 @@ public sealed partial class ArenaBootstrap
             topRightBottom = DrawTopRightLine(waveLine, w, s);
         }
 
+        if (Duelists == null && ActiveOuting != null) DrawDownedPrompt(w, h, s);
+
         if (Duelists == null && ActiveOuting != null && !InForestOuting)
         {
             float xpY = topRightBottom > 0f ? topRightBottom + Mathf.Round(4f * s) : Mathf.Round(10f * s);
@@ -294,6 +296,13 @@ public sealed partial class ArenaBootstrap
                 GUI.Label(new Rect(w - logW - Mathf.Round(12f * s), ly, logW, lineH + 2f), notes[i], small);
             GUI.color = Color.white;
         }
+    }
+
+    // One line below the E prompt's place, so both can show at the campfire.
+    void DrawDownedPrompt(float w, float h, float s)
+    {
+        if (outingState == OutingState.RoomActive && DownedPrompt() is string prompt)
+            DrawInteractPrompt(w, h + Mathf.Round(52f * s), s, prompt);
     }
 
     void DrawInteractPrompt(float w, float h, float s, string prompt)
@@ -361,7 +370,7 @@ public sealed partial class ArenaBootstrap
         {
             float panelW = Mathf.Min(Mathf.Round(310f * s), w - margin * 2f);
             float innerW = panelW - UiTheme.Window.padding.horizontal;
-            string body1 = "Clic izq.: golpe (clics seguidos: cadena de 3)\nMantener clic izq.: cargar pesado, soltar: golpear\n(cargando, un giro rápido del ratón a un lado o arriba:\nel pesado sale desde ese lado)\n(ballesta de repetición: mantener = ráfaga hasta vaciar el cargador)\nArco y ballesta: clic der. mantenido tensa; tensado, clic izq.\ndispara (mantener: tiro cargado); una flecha por tensada\nClic der. mantenido: guardia (al alzarla: parry a pesados;\nno con arco ni ballesta)\nCon guardia y escudo, clic izq.: golpe de escudo\nEspacio + dirección: paso rápido (solo Espacio: atrás)\nShift mantenido: correr (gasta un poco de vigor)\nCtrl izq. mantenido: sigilo\nX: descansar (W: levantarse, doble W: rápido)\nWASD y ratón: moverse y mirar";
+            string body1 = "Clic izq.: golpe (clics seguidos: cadena de 3)\nMantener clic izq.: cargar pesado, soltar: golpear\n(cargando, un giro rápido del ratón a un lado o arriba:\nel pesado sale desde ese lado)\n(ballesta de repetición: mantener = ráfaga hasta vaciar el cargador)\nArco y ballesta: clic der. mantenido tensa; tensado, clic izq.\ndispara (mantener: tiro cargado); una flecha por tensada\nClic der. mantenido: guardia (al alzarla: parry a pesados;\nno con arco ni ballesta)\nCon guardia y escudo, clic izq.: golpe de escudo\nEspacio + dirección: paso rápido (solo Espacio: atrás)\nShift mantenido: correr (gasta un poco de vigor)\nCtrl izq. mantenido: sigilo\nX: descansar (W: levantarse, doble W: rápido)\nF: arrastrar a un compañero caído (junto a una fogata despierta)\nWASD y ratón: moverse y mirar";
             string body2 = (SkillsAvailable ? $"1-5: habilidades de {DisplayText.Of(preset ?? AdventurerClass.Warrior)}\n" : "") + "Alt + 1-8: armas (repetir: otra versión)\n1 espada y escudo · 2 dos armas · 3 a dos manos · 4 arco\n5 bastón · 6 ballesta de repetición · 7 varita y orbe\n8 grimorio y orbe\n"
                 + (InForestOuting
                     ? "E: juntar / recoger objeto · volver al gremio en la entrada\nJ: encargo de bosque (prueba)" + (ForestIsNight ? " · T: antorcha" : "") + "\nH: controles · Tab: números\nC: personaje (nivel y estadísticas)\nEsc: soltar el ratón · K: volver al gremio"

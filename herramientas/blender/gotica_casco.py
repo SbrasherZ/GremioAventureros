@@ -473,7 +473,7 @@ def skin_poke(body, ob):
     """ab.poke against the skin materials only: the eyelash and eyeline cards stand off the face with
     inward normals and counted visor vertices in front of the eyes as 'inside' (hundreds, all false)."""
     me = body.data
-    skin = {i for p in me.polygons if me.materials[p.material_index].name.endswith("_SKIN") for i in p.vertices}
+    skin = {i for p in me.polygons if me.materials[p.material_index].name.split(".")[0].endswith("_SKIN") for i in p.vertices}
     bvh, nrms = ab.tree(body, lambda vs: all(i in skin for i in vs), normals=True)
     ev = ob.evaluated_get(bpy.context.evaluated_depsgraph_get())
     m = ev.to_mesh()

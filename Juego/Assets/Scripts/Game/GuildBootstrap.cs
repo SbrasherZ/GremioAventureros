@@ -484,7 +484,8 @@ public partial class GuildBootstrap : MonoBehaviour
 
     // Starts over in place: the scene stays; the guild, its NPCs and its buildings go, and the hall is built anew in another style.
     // holdArrivals: a new Boss is alone until the tutorial lets the others in (ArrivalsOnHold).
-    void NewGame(bool holdArrivals = false, KingdomId kingdom = KingdomId.None, string guildName = null, bool startBossTutorial = false)
+    void NewGame(bool holdArrivals = false, KingdomId kingdom = KingdomId.None, string guildName = null, bool startBossTutorial = false,
+        bool hardcore = false)
     {
         AdventurerNpc.ClearGatherings();
         foreach (var npc in FindObjectsByType<AdventurerNpc>())
@@ -504,6 +505,7 @@ public partial class GuildBootstrap : MonoBehaviour
             Seed = rng.Next(),
             Kingdom = kingdom,
             Name = Guild.NormalizeName(guildName),
+            Hardcore = hardcore,
         };
         guild.NeedsEvent += OnNeedsEvent;
         guild.ClassPending = holdArrivals;
@@ -1640,7 +1642,6 @@ public partial class GuildBootstrap : MonoBehaviour
         if (m == null || m.MinParty > 1 || !guild.CanAccept(a, m)) { Log($"{a.Name} volvió sin poder cumplir la misión", actor: a); return; }
 
         int copperBefore = guild.Copper, memberCopperBefore = a.Copper, debtBefore = guild.Debt, levelBefore = a.Level;
-        var held = a.MainHand ?? a.OffHand; // before resolving: defeat removes the weapons
         var guildRankBefore = guild.Rank;
         var outcome = guild.ResolveAlone(a, m, rng);
         var result = outcome.Result;
@@ -1662,7 +1663,7 @@ public partial class GuildBootstrap : MonoBehaviour
         BuyAtShops(survivors);
         var report = new MissionReport { Mission = m, Party = new[] { a }, Outcome = outcome, Haul = haul };
         if (found != null) report.Found.Add((a, DisplayText.WeaponName(found), found.Rarity, DisplayText.Of(found.Rarity)));
-        if (outcome.Defeated.Contains(a) && held != null) report.Lost.Add((a, DisplayText.WeaponName(held)));
+        LogInjured(outcome, m);
         string story = Narrate(report, died ? System.Array.Empty<AdventurerNpc>() : new[] { npc }, new[] { levelBefore }, new[] { a.Rank }, guildRankBefore);
         if (died) BuryDead(new[] { npc }, m, story);
         else ReportToViewer(a, m, result, levelBefore, a.Rank, found, story);
@@ -1687,14 +1688,13 @@ public partial class GuildBootstrap : MonoBehaviour
             return;
         }
         var copperBefore = data.ConvertAll(d => d.Copper);
-        var held = data.ConvertAll(d => d.MainHand ?? d.OffHand); // before resolving: defeat removes the weapons
         var levelBefore = data.ConvertAll(d => d.Level);
         var rankBefore = data.ConvertAll(d => d.Rank);
         var found = new Weapon[data.Count];
         int tillBefore = guild.Copper, debtBefore = guild.Debt;
         var guildRankBefore = guild.Rank;
         var outcome = guild.Resolve(data, m, rng); // all passed CanAccept when joining and rank has not changed since
-        var (result, defeated) = outcome;
+        var result = outcome.Result;
         var deadSet = new HashSet<Adventurer>(outcome.Dead);
         var survivors = data.FindAll(d => !deadSet.Contains(d));
         var report = new MissionReport { Mission = m, Party = data, Outcome = outcome };
@@ -1723,12 +1723,6 @@ public partial class GuildBootstrap : MonoBehaviour
                 text += " · " + string.Join(", ", details);
             }
         }
-        else if (!m.Personal)
-        {
-            var lost = defeated.FindAll(d => held[data.IndexOf(d)] != null);
-            foreach (var d in lost) report.Lost.Add((d, DisplayText.WeaponName(held[data.IndexOf(d)])));
-            if (lost.Count > 0) text += " · pierden su arma: " + string.Join(", ", lost.ConvertAll(d => d.Name));
-        }
         var haul = survivors.Count > 0 ? guild.Gather(m, survivors.Count, result, rng) : new Haul(); // after the payment line: buying their resources also moves the till
         if (survivors.Count > 0) guild.HandIn(haul, survivors);
         report.Haul = haul;
@@ -1738,6 +1732,7 @@ public partial class GuildBootstrap : MonoBehaviour
                 ? $" · ascienden a rango {data[0].Rank}: {string.Join(", ", data.ConvertAll(d => d.Name))}"
                 : $" · nadie asciende; deben esperar {Guild.AscensionCooldownMissions} misiones para reintentar";
         Log(text);
+        LogInjured(outcome, m);
         for (int i = 0; i < data.Count; i++)
             if (!deadSet.Contains(data[i])) PayShopInstallment(data[i], earned[i]);
         BuyAtShops(survivors);
@@ -1755,6 +1750,27 @@ public partial class GuildBootstrap : MonoBehaviour
         int owed = guild.ShopOf(a)?.Owed ?? 0;
         string tail = owed > 0 ? $"faltan {Currency.Format(owed)}" : "tienda pagada";
         Log($"{a.Name} paga {Currency.Format(paid)} de su tienda, {tail}", LogTab.Town, a);
+    }
+
+    // "2 hierbas" or "30c": what was taken from someone left unconscious.
+    string TheftText(Theft t)
+    {
+        if (t.ResourceId == null) return Currency.Format(t.Copper);
+        if (t.ResourceId == Guild.BreadItem) return $"{t.Units} {(t.Units == 1 ? "pan" : "panes")}";
+        if (t.ResourceId == Guild.WaterItem) return $"{t.Units} {(t.Units == 1 ? "agua" : "aguas")}";
+        var res = narrative?.FindResource(t.ResourceId);
+        return $"{t.Units} {(res == null ? t.ResourceId : t.Units == 1 ? res.Unit : res.Units)}";
+    }
+
+    void LogInjured(Outcome outcome, Mission m)
+    {
+        foreach (var t in outcome.Stolen)
+            if (t.Who != null) Log($"A {t.Who.Name} le robaron {TheftText(t)} en {m.Name}", actor: t.Who);
+        foreach (var a in outcome.Injured)
+        {
+            Log($"{a.Name} salió con heridas graves de {m.Name}: {Guild.InjuryDays} días sin misiones", LogTab.Deaths, a);
+            TellViewer(a, $"salió con heridas graves de «{m.Name}»: {Guild.InjuryDays} días sin misiones");
+        }
     }
 
     void BuryDead(IReadOnlyList<AdventurerNpc> deadNpcs, Mission m, string story)

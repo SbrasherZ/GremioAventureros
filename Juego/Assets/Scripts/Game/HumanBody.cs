@@ -22,8 +22,6 @@ public sealed partial class HumanBody : MonoBehaviour
 
     public const float MaleBaseHeight = 1.80f;
     public const float FemaleBaseHeight = 1.70f;
-    public const float MinHeightScale = 0.92f;
-    public const float MaxHeightScale = 1.06f;
     public const float MinHeadScale = 0.92f;
     public const float MaxHeadScale = 1.08f;
     public const float MinNeckScale = 0.9f; // uniform: also thins or thickens the neck a little
@@ -679,7 +677,8 @@ public sealed partial class HumanBody : MonoBehaviour
         // the game's blink may only close what the heavy lid has not already closed
         BlinkScale = 1f - EyelidHeavyBlinkBake * Mathf.Clamp01((GetSlider(look, "eyelid") - 50f) / 50f) * ZoneScale("Eyelid_Heavy");
 
-        heightScale = EvalScale(GetSlider(look, "height"), MinHeightScale, MaxHeightScale);
+        float baseHeight = Female ? FemaleBaseHeight : MaleBaseHeight;
+        heightScale = RaceHeights.Metres(Race.Human, baseHeight, GetSlider(look, "height")) / baseHeight; // 1.50 to 1.85 m
         float headScale = EvalScale(GetSlider(look, "head_size"), MinHeadScale, MaxHeadScale);
         float neckScale = EvalScale(GetSlider(look, "neck_length"), MinNeckScale, MaxNeckScale);
         float armScale = EvalScale(GetSlider(look, "arm_length"), MinLimbScale, MaxLimbScale);
@@ -750,6 +749,7 @@ public sealed partial class HumanBody : MonoBehaviour
         hairLocksScale = EvalScale(GetSlider(look, "hair_locks"), MinHairLength, MaxHairLength);
         // the look's resting face (player); NPC looks have none and keep the face SetFaceMood gave them
         if (look != null && look.Values.ContainsKey(FaceMoods.LookId)) SetFaceMood(look.Get(FaceMoods.LookId));
+        ApplyFangs(look);
         faceDirty = true; // BlinkScale may have changed with the eyelid bar
         hairSideLean = (GetSlider(look, "hair_side_lean") - 50f) / 50f;
         hairBangsLean = (GetSlider(look, "hair_bangs_lean") - 50f) / 50f;

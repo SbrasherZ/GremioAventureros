@@ -1,0 +1,20 @@
+Task 98: fix four flaws of the meadow map. Work alone: do not open subagents, do not run terminal commands, do not run Unity, tests or git add/commit. Code, comments and identifiers in English.
+
+Read whole: Juego/Assets/Scripts/Core/Meadow.cs, Core/Relief.cs, Juego/Assets/Tests/ReliefTests.cs, herramientas/bosque/Program.cs.
+
+Flaw 1: vertical stripes on the stream banks. CarveStreamValley measures the distance to an integer z per column, so neighbouring columns jump and the banks come out ridged. Carve the valley from the distance to a smooth float centre line (true distance to the curve, not only along z), and give the valley a width and depth that change slowly along the stream with named ranges, so it does not read as a straight uniform trench.
+
+Flaw 2: every seed has the same skeleton (stream as a flat band across the middle, farm always at the bottom right next to the entrance). Make the layout vary by seed:
+ - the stream gets a random tilt from west to east of up to about 35 cells and a larger meander, with its base height range widened; some seeds enter through a side edge and leave through the north or south edge only if it stays simple, otherwise skip that;
+ - when tags allow it, the farm can sit on either side of the road and at different depths of the southern half, still on flat ground and clear of the road, stream and cliffs;
+ - the road may bend more;
+ - patrol, ruins and clearing placement keep their guarantees and move with the new stream position.
+All guarantees of task 97 must keep holding (docs/encargos/97_relieve_y_praderas_reglas.txt), including level water, ford, camp distance, tall grass, cliff bands, step limits and that nothing is sealed off.
+
+Flaw 3: some seeds never pass validation. With the tags path, stream, farm, ruins, clearing, herbs, rocks, seeds 21, 24 and 52 exhaust the 16 attempts and return an invalid map; seed 21 breaks the step limit (0.500258 between cells (136,67) and (136,68), the relaxation does not converge). Over 200 seeds every returned map must be valid. Make the step guarantee converge by construction (for example a final clamping pass), and find which validation rules reject most attempts and make the generator satisfy them directly instead of retrying.
+
+Flaw 4: generation is too slow for a game load. Today it averages 640 ms and reaches 1740 ms in a .NET release build, and Unity is several times slower. Target: average under 150 ms and worst under 600 ms in .NET release. Remove repeated full-map passes and expensive per-cell sampling in validation where possible.
+
+Add to ReliefTests.cs: over 60 seeds the farm appears on both sides of the entrance and at clearly different depths, the stream centre differs between its west and east ends by at least 15 cells in a fair share of seeds, and every seed passes validation without exhausting the retries (expose what is needed for that as internal or public).
+
+All numbers are named constants. You may edit only: Juego/Assets/Scripts/Core/Meadow.cs, Core/Relief.cs, Juego/Assets/Tests/ReliefTests.cs, herramientas/bosque/Program.cs. Never edit any other file: other sessions have uncommitted work in the repository. Final report: short, files changed, numbers added, anything you could not do.

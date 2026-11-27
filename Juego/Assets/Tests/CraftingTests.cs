@@ -195,7 +195,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void AntidoteHalvesDeathChanceAndIsConsumed()
         {
-            var g = new Guild { Story = RealData() };
+            var g = new Guild { Story = RealData(), Hardcore = true };
             var hardDungeon = g.Dungeon(Rank.E, Mission.MaxDifficulty, "Abismo");
             int savedSeed = -1;
             int defeatedWithout = 0, deathsWithout = 0, defeatedWith = 0, deathsWith = 0;

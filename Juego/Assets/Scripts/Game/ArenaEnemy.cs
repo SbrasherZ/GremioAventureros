@@ -12,7 +12,8 @@ public enum EnemyState { Spawning, Engage, Windup, Strike, Recover, Flinch, Stag
 // Moved by code on the floor plane: no physics, no colliders, kept inside the arena and apart from each other.
 public sealed class ArenaEnemy : MonoBehaviour
 {
-    const float SpawnTime = 0.6f, CorpseTime = 2.5f, GlintBefore = 0.25f, BlockTime = 0.9f, ParryStanceTime = 0.45f, DodgeTime = 0.3f, KnockDecay = 25;
+    public const float CorpseTime = 2.5f;
+    const float SpawnTime = 0.6f, GlintBefore = 0.25f, BlockTime = 0.9f, ParryStanceTime = 0.45f, DodgeTime = 0.3f, KnockDecay = 25;
     const float DodgeDistance = 1.7f;   // a sidestep or a step back
     const float MinDashClipTravel = 0.3f; // m: a skill dash shorter than this (already at the foe) plays no dash clip
     const float ChargeParryHold = 1.6f; // a parry readied against a charge waits this long at most for the release
@@ -35,6 +36,9 @@ public sealed class ArenaEnemy : MonoBehaviour
     public float MaxHealth { get; private set; }
     public EnemyState State { get; private set; }
     public float StateTime { get; private set; }
+    public float StateLength => stateLength;
+    // A human gets up like a person, which takes longer than the goblins' scramble.
+    float DownSeconds(float getUp) => Spec.Duelist != null ? Mathf.Max(getUp, CombatTuning.HumanDownSeconds) : getUp;
     public EnemyAttack Attack { get; private set; }
     public int Step { get; private set; }
     public bool Passive; // never attacks, guards, parries or dodges (tests, screenshots)
@@ -452,7 +456,10 @@ public sealed class ArenaEnemy : MonoBehaviour
         Statuses.Clear();
     }
 
-    // Revives a fallen companion at a Safe room's campfire with a share of its max health.
+    // Moves an unconscious companion being dragged; it stays down.
+    public void DragTo(Vector3 at) => transform.position = new Vector3(at.x, 0, at.z);
+
+    // Revives a fallen companion at a campfire with a share of its max health.
     public void Revive(float healthShare, Vector3 at, float facing)
     {
         gameObject.SetActive(true);
@@ -2572,7 +2579,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             // Slammed into the floor where it stands.
             arena.Fx.Dust(transform.position, 10);
             Hurt(k.SlamDamage, "contra el suelo");
-            if (Alive) Enter(EnemyState.Down, k.GetUp);
+            if (Alive) Enter(EnemyState.Down, DownSeconds(k.GetUp));
             return true;
         }
         knock = dir * Mathf.Sqrt(2 * KnockDecay * k.Distance); // starts at the speed that, slowing at KnockDecay, covers the distance
@@ -2592,7 +2599,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             body.Recoil(-flightDir, RecoilLaunched);
             arena.Fx.Dust(transform.position, 10);
             Hurt(CombatRules.ImpactDamage(CombatRules.FlightSpeed(flight, StateTime)), "contra el muro");
-            if (Alive) Enter(EnemyState.Down, flight.GetUp);
+            if (Alive) Enter(EnemyState.Down, DownSeconds(flight.GetUp));
             return;
         }
         transform.position = p;
@@ -2600,7 +2607,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (StateTime >= stateLength)
         {
             arena.Fx.Dust(transform.position, 8);
-            Enter(EnemyState.Down, flight.GetUp);
+            Enter(EnemyState.Down, DownSeconds(flight.GetUp));
         }
     }
 
