@@ -25,10 +25,10 @@ namespace AdventurersGuild.Core
         public const double ChatLineSeconds = 3;
         public const double CookSeconds = 6; // seconds at a campfire to bake one loaf
         public const int CookXp = 10; // Cook main-job experience per loaf baked
-        public const int WheatPerBread = 1;
+        public const int WheatPerBread = 3;
         public const int CookKeepBread = 2; // loaves a cook keeps for itself before selling or stocking
         public const int CookStockBread = 6; // loaves a cook bakes up to
-        public const int CookWheatBatch = 3; // wheat units an NPC cook buys at once
+        public const int CookWheatBatch = 9; // wheat units an NPC cook buys at once
         public const int StartingNpcCooks = 2;
         public const string WheatId = "trigo";
         public const string BreadId = "pan";

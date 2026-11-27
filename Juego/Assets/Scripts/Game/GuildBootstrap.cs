@@ -1675,11 +1675,11 @@ public partial class GuildBootstrap : MonoBehaviour
                 }
                 options = gather;
             }
-            else if (a.MainJobLevel(MainJob.Cook) > 0 && a.Wheat <= 0)
+            else if (a.MainJobLevel(MainJob.Cook) > 0 && a.Wheat < NeedsTuning.WheatPerBread)
             {
                 var wheatRes = guild.Story?.FindResource(NeedsTuning.WheatId);
                 int wheatPrice = wheatRes != null ? guild.ShowcasePrice(wheatRes) : 0;
-                if (wheatPrice > 0 && a.Copper < wheatPrice)
+                if (wheatPrice > 0 && a.Copper < wheatPrice * (NeedsTuning.WheatPerBread - a.Wheat))
                 {
                     var gather = options.FindAll(m => m.Gathers == NeedsTuning.WheatId);
                     if (gather.Count == 0)
@@ -2204,7 +2204,7 @@ public partial class GuildBootstrap : MonoBehaviour
     // Why the player cannot bake a loaf right now; null when they can.
     string CookBlocker() =>
         guild.PlayerMainJobLevel(MainJob.Cook) <= 0 ? "Necesitás el Libro de Cocinero Principiante."
-        : guild.PlayerGear.CountResource(NeedsTuning.WheatId) < NeedsTuning.WheatPerBread ? "Necesitás un fardo de trigo."
+        : guild.PlayerGear.CountResource(NeedsTuning.WheatId) < NeedsTuning.WheatPerBread ? $"Necesitás {NeedsTuning.WheatPerBread} fardos de trigo."
         : guild.CanCook(guild.PlayerAdventurer) ? null : "Sin espacio en la mochila.";
 
     void CancelPlayerCooking()

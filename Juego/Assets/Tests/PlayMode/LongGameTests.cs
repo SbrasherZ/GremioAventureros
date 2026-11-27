@@ -79,7 +79,7 @@ public class LongGameTests : GuildSceneFixture
             Game.RefreshTown();
             // No reception bread since task 113, and this game has no receptionist, so the counter that sells wheat stays shut:
             // the cooks start with a stocked pantry, then bake and sell as the game does.
-            foreach (var cook in guild.Adventurers.Where(a => a.MainJobLevel(MainJob.Cook) > 0)) cook.Wheat = 60;
+            foreach (var cook in guild.Adventurers.Where(a => a.MainJobLevel(MainJob.Cook) > 0)) cook.Wheat = 60 * NeedsTuning.WheatPerBread;
             double startGameSeconds = GameSeconds(guild);
             double targetGameSeconds = startGameSeconds + SimulationDays * Guild.DaySeconds;
 

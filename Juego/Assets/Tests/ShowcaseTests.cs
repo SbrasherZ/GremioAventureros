@@ -90,7 +90,7 @@ namespace AdventurersGuild.Core.Tests
             var potion = g.Story.FindResource("pocion_menor");
 
             Assert.IsNotNull(wheat);
-            Assert.AreEqual(("fardo de trigo", "fardos de trigo", 4, Rarity.Common, true, false),
+            Assert.AreEqual(("fardo de trigo", "fardos de trigo", 2, Rarity.Common, true, false),
                 (wheat.Unit, wheat.Units, wheat.Price, wheat.Rarity, wheat.Trivial, wheat.Crafted));
             Assert.IsNotNull(book);
             Assert.AreEqual((ShowcaseTuning.GoodsBook, true, 100), (book.Goods, book.Crafted, book.Price));

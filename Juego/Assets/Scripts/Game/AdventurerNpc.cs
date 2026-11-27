@@ -1477,7 +1477,7 @@ public class AdventurerNpc : MonoBehaviour
         var g = guild?.Guild;
         if (g == null || Data == null || IsViewer || guild.IsPreparedForOuting(Data) || guild.GoesToBed(this)) return false;
         if (Data.MainJobLevel(MainJob.Cook) <= 0 || Data.Bread >= NeedsTuning.CookStockBread) return false;
-        if (Data.Wheat <= 0) guild.TryBuyWheatForNpc(Data);
+        if (Data.Wheat < NeedsTuning.WheatPerBread) guild.TryBuyWheatForNpc(Data);
         if (Data.Wheat < NeedsTuning.WheatPerBread) return false;
         Vector3 fire = guild.NearestCampfireSpot(transform.position);
         float angle = Random.Range(0f, Mathf.PI * 2f);

@@ -785,7 +785,7 @@ public class ViewerChatTests : GuildSceneFixture
         lone.Data.Level = Adventurer.MinLevel(Rank.C);
         lone.Data.Hunger = Guild.GoAnywayHunger - 10; // would trigger GoesAnyway on an optional-party mission
         lone.Data.Copper = 0;
-        lone.Data.Wheat = 1; // if it is a cook: with neither wheat nor money it would go to the farms instead
+        lone.Data.Wheat = NeedsTuning.WheatPerBread; // if it is a cook: with neither wheat nor money it would go to the farms instead
         guild.DayTime = Guild.TimeAt(Guild.BedHour(lone.Data) + 11); // awake for hours
         for (int i = 1; i < npcs.Length; i++)
         {

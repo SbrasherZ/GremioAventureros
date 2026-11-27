@@ -72,31 +72,32 @@ namespace AdventurersGuild.Core.Tests
         }
 
         [Test]
-        public void CookTurnsOneWheatIntoOneLoafAndAwardsExperience()
+        public void CookTurnsWheatIntoOneLoafAndAwardsExperience()
         {
             var g = NewGuild();
+            int need = NeedsTuning.WheatPerBread;
             var npc = Add(g, "Mira");
-            npc.Wheat = 2;
+            npc.Wheat = need + 1;
             Assert.IsFalse(g.Cook(npc), "does not know how");
             npc.SetMainJobLevel(MainJob.Cook, 1);
             Assert.IsTrue(g.Cook(npc));
-            Assert.AreEqual((2 - NeedsTuning.WheatPerBread, 1, NeedsTuning.CookXp), (npc.Wheat, npc.Bread, npc.MainJobExperience(MainJob.Cook)));
-            npc.Wheat = 0;
-            Assert.IsFalse(g.Cook(npc), "no wheat");
+            Assert.AreEqual((1, 1, NeedsTuning.CookXp), (npc.Wheat, npc.Bread, npc.MainJobExperience(MainJob.Cook)));
+            npc.Wheat = need - 1;
+            Assert.IsFalse(g.Cook(npc), "not enough wheat");
 
             // The Boss (null) works from the backpack.
-            g.PlayerGear.AddResource(NeedsTuning.WheatId, 2);
+            g.PlayerGear.AddResource(NeedsTuning.WheatId, need + 1);
             Assert.IsFalse(g.Cook(null), "does not know how");
             g.SetBossMainJobLevel(MainJob.Cook, 1);
             Assert.IsTrue(g.Cook(null));
             Assert.AreEqual((1, 1, NeedsTuning.CookXp), (Wheat(g), Pan(g), g.PlayerMainJobExperience(MainJob.Cook)));
 
             // No room for the loaf: nothing is consumed. The last wheat of a stack frees its cell for it.
-            FillBackpack(g, 2);
+            FillBackpack(g, need + 1);
             Assert.IsFalse(g.CanCook(null));
             Assert.IsFalse(g.Cook(null));
-            Assert.AreEqual(2, Wheat(g));
-            FillBackpack(g, 1);
+            Assert.AreEqual(need + 1, Wheat(g));
+            FillBackpack(g, need);
             Assert.IsTrue(g.Cook(null));
             Assert.AreEqual((0, 1), (Wheat(g), Pan(g)));
             Assert.IsFalse(g.Cook(null), "no wheat");
@@ -105,9 +106,9 @@ namespace AdventurersGuild.Core.Tests
             var adv = NewGuild();
             var me = AddPlayer(adv);
             me.SetMainJobLevel(MainJob.Cook, 1);
-            me.Wheat = 3;
+            me.Wheat = need;
             Assert.IsFalse(adv.Cook(me), "wheat counts from the backpack");
-            adv.PlayerGear.AddResource(NeedsTuning.WheatId, 1);
+            adv.PlayerGear.AddResource(NeedsTuning.WheatId, need);
             Assert.IsTrue(adv.Cook(me));
             Assert.AreEqual((1, 0, NeedsTuning.CookXp), (Pan(adv), me.Bread, me.MainJobExperience(MainJob.Cook)));
         }
