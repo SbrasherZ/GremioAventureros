@@ -74,6 +74,10 @@ sealed class ArmourImport : AssetPostprocessor
         new MaterialSpec("uniforme_zapatos",        4f, 1.0f),
         // work tunic (ropa_tunica_trabajo.py): VRoid's painted map in grey with a linen weave on its own UVs, dyed
         new MaterialSpec("ropa_tunica_trabajo",     1f, 1.2f, twoSided: true),
+        // swimsuits (banador_f.py): fine knit, colour baked into each base map; one layer of cloth
+        new MaterialSpec("banador_azul",   14f, 0.9f, twoSided: true),
+        new MaterialSpec("banador_blanco", 14f, 0.9f, twoSided: true),
+        new MaterialSpec("banador_parche", 14f, 0.9f, twoSided: true),
         // bust binding (femenina_venda.py): white linen with its own baked base, never tinted
         new MaterialSpec("decor_borde_venda", 4f, 0.6f, twoSided: true),
         new MaterialSpec("decor_borde", 4f, 0.6f, twoSided: true),
@@ -99,6 +103,15 @@ sealed class ArmourImport : AssetPostprocessor
     public override uint GetVersion() => ImporterVersion;
     // Run after URP's FBX material-description preprocessor, which otherwise re-applies the FBX emission on top of ours.
     public override int GetPostprocessOrder() => PostprocessOrder;
+
+    // Cloth that copies the body's bust and nipple keys gets their normals from the real shape, like the body (else the
+    // toon light draws a ragged disc round each nipple, HumanModelImport.FixBustNormals).
+    void OnPostprocessModel(GameObject model)
+    {
+        if (!IsArmourModel(assetPath) || !System.IO.Path.GetFileName(assetPath).StartsWith("banador_", StringComparison.OrdinalIgnoreCase)) return;
+        foreach (var smr in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            if (smr.sharedMesh != null) HumanModelImport.FixBustNormals(smr.sharedMesh);
+    }
 
     void OnPreprocessModel()
     {

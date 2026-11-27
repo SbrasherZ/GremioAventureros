@@ -82,7 +82,7 @@ sealed class HumanModelImport : AssetPostprocessor
     // Unity's calculated blend shape normals came out 10 to 20 degrees off in a disc round each nipple (nothing wrong far
     // from it): the toon light drew a ragged circle on the bust. The bust and nipple keys get theirs from the real shape;
     // a nipple key is measured on top of the bust key of its size. The face keys keep the calculated ones.
-    static void FixBustNormals(Mesh mesh)
+    internal static void FixBustNormals(Mesh mesh)
     {
         int keys = mesh.blendShapeCount, verts = mesh.vertexCount;
         var names = new string[keys];

@@ -247,6 +247,8 @@ public sealed class HeavyArmour : MonoBehaviour
         if (female) pieces = Array.ConvertAll(pieces, p => p == BustBar.ClosedPlate ? BustBar.TorsoPiece(body.BustBarValue, body.Bound) : p);
         int kitCount = pieces.Length;
         pieces = Concat(pieces, civil);
+        string under = female ? body.Underwear?.Piece : null; // 3D underwear over its painted fallback (banador_f.py)
+        if (!string.IsNullOrEmpty(under) && Array.IndexOf(pieces, under) < 0) pieces = Concat(pieces, new[] { under });
         var clothPieces = female ? FemaleClothPieces : MaleClothPieces;
         // Women: the skirt's leg and arm capsules are measured on the worn pieces once they are all on (below).
         var capsules = female || !kit ? Array.Empty<CapsuleCollider>() : BuildThighColliders();

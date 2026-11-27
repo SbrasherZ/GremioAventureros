@@ -93,5 +93,9 @@ public class UnderwearLook
     // Bust physics support (0..1: strings 0.2, bikini 0.4, bra 0.7, corset or tight top 1; decision of 2026-11-23).
     public float BustSupport;
 
+    // 3D garment worn over the painted look (Resources/Armaduras/<Piece>_f, banador_f.py): thin cloth that bridges where
+    // paint followed every curve. null = painted only. The paint stays under it as the fallback. Women only for now.
+    public string Piece;
+
     public UnderwearLook Clone() => (UnderwearLook)MemberwiseClone();
 }

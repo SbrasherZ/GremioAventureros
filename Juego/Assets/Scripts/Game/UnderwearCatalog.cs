@@ -195,6 +195,7 @@ public static class UnderwearCatalog
     public const float SchoolArmholeU = 0.80f;
     public const float SchoolStrapWidth = 0.028f;
     public const float SchoolFlapHeight = 0.07f;
+    public const string SchoolSwimsuitPiece = "banador_escolar"; // 3D cloth (banador_f.py), same cut as the paint
 
     // Men's bottoms (slip, boxer, medieval linen braies).
     public const float MenBriefWaistFront = 0.14f;
@@ -443,7 +444,7 @@ public static class UnderwearCatalog
             GussetFront = SchoolGussetFront, GussetBack = SchoolGussetBack, TaperFront = SchoolTaperFront, TaperBack = SchoolTaperBack,
             CurveFront = SchoolCurveFront, CurveBack = SchoolCurveBack,
             TopStyle = UnderTop.Suit, NeckFront = SchoolNeckFront, NeckBack = SchoolNeckBack, ArmholeU = SchoolArmholeU,
-            StrapWidth = SchoolStrapWidth, NameTag = true, BustSupport = SupportBra,
+            StrapWidth = SchoolStrapWidth, NameTag = true, BustSupport = SupportBra, Piece = SchoolSwimsuitPiece,
         }),
         // 21: white school swimsuit (white knit, chest name tag)
         ("Escolar blanco", new UnderwearLook
