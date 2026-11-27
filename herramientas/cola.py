@@ -52,7 +52,8 @@ def take(resource, who, minutes, root=ROOT, poll=POLL_SECONDS):
     folder = root / resource
     folder.mkdir(parents=True, exist_ok=True)
     lock = folder / "turno.json"
-    ticket = folder / f"espera_{time.time_ns():020d}_{who}"
+    # the coordinator goes to the front of the line, for maintenance such as restarting a bloated editor
+    ticket = folder / f"espera_{0 if who == 'coordinador' else time.time_ns():020d}_{who}"
     while True:
         current = holder(folder)
         if current and current["who"] == who:

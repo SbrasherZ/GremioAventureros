@@ -33,6 +33,10 @@ python E:\GremioAventureros\herramientas\cola.py estado
 - Antes de abrir un archivo en el Blender abierto: si está sin guardar y no es tuyo, guardar una copia (`save_as_mainfile(copy=True)`) en tu carpeta de notas; nada se descarta.
 - Reemplaza a `herramientas/turno_unity.ps1`.
 
+## Avisos del autor (2026-11-27)
+- El Blender abierto **ya está conectado por MCP** (Blender 5.2.1, comprobado a las 04:46): se puede usar, con turno.
+- **Texturas 2K en toda ropa que se cree y también al probarla** (color, rugosidad y normal), nunca el aspecto de «plastilina». Se usan las que ya están descargadas; si falta un juego, se anota la pregunta, no se descarga.
+
 ## Seguir sin «sigue»
 - Encadenar las tandas ya aprobadas; no terminar el turno esperando un «sigue».
 - Lo que necesite una decisión del autor: anotarlo al final de `docs/borradores/preguntas_al_despertar.md` (chat, pregunta, recomendación, imagen si es visual) y pasar a lo siguiente.
