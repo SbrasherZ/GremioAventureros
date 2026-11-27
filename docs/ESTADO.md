@@ -6,6 +6,18 @@ Actualizado: 2026-11-19. Es el punto de partida para retomar en una conversació
 
 > **Lo que sigue (pedido del autor, 2026-11-19 a la tarde): interfaz jugable**, plan y orden en [borradores/interfaz_jugable.md](borradores/interfaz_jugable.md). Hechos a mano, sin probar en suite: botón dorado clickeable y «Partir» en el mapa del portón (`GuildBootstrap.Gate.cs`); cartel de casa por encima del cerco; figura completa hasta 80 m y silueta hasta 160 m (`AdventurerNpc.cs`, pruebas `PopulationTests` y `NightGalleryTests` ajustadas).
 
+## Meta «de pre-alfa a alfa» (2026-11-27 noche, chat «meta alfa», pedido del autor con /goal)
+Pedido: jugable y pulido hasta nivel 15 para dárselo a un streamer. **El autor autorizó descargar de internet todo lo que sea de uso comercial libre** (texturas, animaciones, shaders), sin aprobar cada descarga; se sigue anotando origen y licencia en `Juego/Assets/Terceros/LEEME.md`. Fan service sin censura y sin llegar a lo explícito.
+Inventario hecho (qué falta, de más a menos visible): iconos (toda ranura muestra una letra), armadura de cuero y malla (no dibujan nada), edificios con texturas de código, habilidades sin efecto propio (13) o sin gesto (4), un solo juego de golpes para toda arma, pociones sin objeto ni barra rápida, 25 modelos de recursos sin colocar, Kick.
+**Tandas en curso** (subagentes de este chat; escriben parches fuera de `Juego/`, guardados en `herramientas/parches_pendientes/` con su `LEEME.md`; se aplican de a uno en turno de Unity; **listos sin aplicar: Kick, edificios y efectos**):
+1. Efectos por elemento y por habilidad, golpes por familia de arma, gestos en tercera persona (`CombatFx`, `Projectile`, `ArenaPlayer`, `FirstPersonRig`, `EnemyBodies`).
+2. Chat de Kick (`KickChat`, selector de plataforma; ids con prefijo `kick:`).
+3. Materiales 2K de Poly Haven para edificios, muebles y suelos (`Furniture.cs` y un cargador PBR común).
+4. Iconos renderizados de los modelos, modelos que faltan, `GearIcons.Of`.
+5. Armadura ligera de cuero (mujer, luego hombre) en Blender; después media (cuero + placas), malla y tela ligera de asesino.
+**Después**: pociones, comer y beber con animación, tiempo de uso y barra rápida con arrastre (toca `ArenaPlayer`, va tras la tanda 1); conectar las armaduras nuevas en Unity (`ArmourImport`, `HeavyArmour`, inventario); ropa civil 3D que falta; clips de Mixamo o CC0 para los golpes en tercera persona; sonido. Cupo: Gemini de `agy` al 8 % semanal hasta el 3-12, por eso el código va con subagentes Claude.
+**Nada de esto está aplicado ni probado todavía.**
+
 ## Colisiones (2026-11-27, chat «colisiones»)
 **Hecho** (pedido del autor): nadie se superpone con nadie ni camina a través de muebles. Reglas en `Core/Crowd.cs` (`CrowdBody`, `Crowd.Separate`, `Walker`, `GridPath`), enganche en `Game/CrowdMember.cs`; los NPC caminan con `AdventurerNpc.StepTo` (la escolta ya no tiene esquive propio) y la arena usa la misma separación. **Medido** en el editor sin foco: cuadros con alguien dentro de otro de 11,8 % (hasta 44 s) a 0,04 % (0,1 s); el Jefe llegaba a 2 cm del centro de un aventurero, ahora a 63 cm; con 100 personajes el cuadro promedia 64 ms (antes 67: el costo es del dibujo, no de esto). Capturas `docs/galeria/colisiones_*.png`. **Sin probar a mano** ([PENDIENTE_DE_PROBAR.md](PENDIENTE_DE_PROBAR.md)). **Correcciones (misma noche)**: en verde las pruebas que habían quedado en rojo (entrenamiento y parque: no veían la puerta de la cerca y el último tramo lo hacían caminando; durmiente: un punto de paso se daba por cruzado antes; invitaciones del modo Aventurero: otro ocupaba el lugar del jugador).
 

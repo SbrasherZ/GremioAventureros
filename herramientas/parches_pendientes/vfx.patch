@@ -1,0 +1,1483 @@
+diff --git a/Juego/Assets/Scripts/Game/CombatFx.cs b/Juego/Assets/Scripts/Game/CombatFx.cs
+index c2ee379..d3b1170 100644
+--- a/Juego/Assets/Scripts/Game/CombatFx.cs
++++ b/Juego/Assets/Scripts/Game/CombatFx.cs
+@@ -5,7 +5,7 @@ using static ProceduralMesh;
+ 
+ // What makes a hit feel like one, done cheaply by code: hit-stop, sparks, element auras, ground markers for telegraphs,
+ // and a handful of tiny sounds synthesized at start (no imported audio). One per arena.
+-public sealed class CombatFx : MonoBehaviour
++public sealed partial class CombatFx : MonoBehaviour
+ {
+     public bool HitStopEnabled = true;
+     float stopUntil, savedScale = 1;
+@@ -76,6 +76,7 @@ public sealed class CombatFx : MonoBehaviour
+         if (stopping && Time.unscaledTime >= stopUntil) { Time.timeScale = savedScale; stopping = false; }
+         TickFistRays(Time.deltaTime);
+         TickGroundPools(Time.deltaTime);
++        TickSkillFx(Time.deltaTime);
+     }
+ 
+     void OnDestroy()
+@@ -87,6 +88,7 @@ public sealed class CombatFx : MonoBehaviour
+         for (int i = 0; i < groundPools.Count; i++)
+             if (groundPools[i].Marker) Destroy(groundPools[i].Marker.gameObject);
+         groundPools.Clear();
++        ClearSkillFx();
+         sparks = dust = flash = gel = null;
+         source = ambienceSource = null;
+     }
+@@ -267,6 +269,7 @@ public sealed class CombatFx : MonoBehaviour
+         if (slime) Emit(gel, at, dir + Vector3.up * 0.5f, heavy ? 16 : 9, 3.5f, 0.07f, 0.6f, 0.6f);
+         else Emit(sparks, at, dir, heavy ? 18 : 10, heavy ? 6 : 4.5f, 0.035f, 0.3f, 0.5f);
+         Emit(dust, at - Vector3.up * 0.3f, Vector3.up, heavy ? 6 : 3, 1.2f, 0.08f, 0.5f, 0.8f);
++        if (element != Element.None) ElementBurst(at, dir, ElementColor(element), heavy);
+         Play(slime ? sSlosh : sThud, heavy ? 1f : 0.75f, heavy ? 0.8f : Random.Range(0.95f, 1.1f));
+     }
+ 
+@@ -351,6 +354,7 @@ public sealed class CombatFx : MonoBehaviour
+         Element.Lightning => new Color(1f, 0.92f, 0.3f),
+         Element.Nature => new Color(0.45f, 0.95f, 0.25f),
+         Element.Dark => DarkTint,
++        Element.Light => LightTint,
+         _ => Color.white,
+     };
+ 
+diff --git a/Juego/Assets/Scripts/Game/Projectile.cs b/Juego/Assets/Scripts/Game/Projectile.cs
+index 488b5fa..501db36 100644
+--- a/Juego/Assets/Scripts/Game/Projectile.cs
++++ b/Juego/Assets/Scripts/Game/Projectile.cs
+@@ -7,6 +7,8 @@ public sealed class Projectile : MonoBehaviour
+ {
+     const float Life = 4, ArrowSpeed = 32, BoltSpeed = 20, EnemyArrowSpeed = 17, Gravity = 2.5f, HitRadius = 0.3f;
+     const float HomingTurn = 360; // degrees per second a homing skill shot turns towards its mark
++    const float DaggerSpin = 1080; // degrees per second a thrown dagger turns end over end
++    const float HeavySkillBoltScale = 1.6f; // a heavy skill's spell (Precio de Sangre) reads bigger in flight
+ 
+     ArenaBootstrap arena;
+     Blow blow;
+@@ -22,19 +24,18 @@ public sealed class Projectile : MonoBehaviour
+     ArenaEnemy pierced; // the first one a piercing shot went through
+     ArenaEnemy foe;     // a duelist's, companion's or companion-aimed shot: hits only foe, never the player
+     bool duel, ally;
+-
+-    static Element BoltElement(Element e) => e == Element.None ? Element.Lightning : e;
+-    static Color BoltColor(Element e) => e == Element.Light ? new Color(1f, 0.96f, 0.72f)
+-        : e == Element.Dark ? CombatFx.DarkTint
+-        : CombatFx.ElementColor(BoltElement(e));
++    // Its look (CombatFx.DressShot): a spell's element (None: pure mana), whether it is an arrow or a blade, a dagger's spin,
++    // a lightning bolt's zigzag.
++    Element element;
++    bool solid, spin;
++    LineRenderer crackle;
+ 
+     // pierce: a charged arrow or bolt (CombatRules.Pierces) goes through its first target and hits one more behind, for less.
+     public static void Fire(ArenaBootstrap arena, Vector3 from, Vector3 dir, Blow blow, bool arrow, bool pierce = false)
+     {
+         float speedFactor = arena && arena.Player && arena.Player.Passives != null ? arena.Player.Passives.ArrowSpeedFactor : 1f;
+         float speed = (arrow ? ArrowSpeed * (blow.Heavy ? 1.3f : 1) : BoltSpeed) * speedFactor;
+-        var element = BoltElement(blow.Element);
+-        var p = Make(arena, from, dir * speed, arrow, arrow ? Color.white : BoltColor(blow.Element), element: element);
++        var p = Make(arena, from, dir * speed, arrow, element: blow.Element);
+         p.fromPlayer = true;
+         p.blow = blow;
+         p.pierce = pierce;
+@@ -52,14 +53,13 @@ public sealed class Projectile : MonoBehaviour
+     {
+         float speedFactor = !dagger && arena && arena.Player && arena.Player.Passives != null ? arena.Player.Passives.ArrowSpeedFactor : 1f;
+         float speed = (arrow ? ArrowSpeed : BoltSpeed) * speedFactor;
+-        var element = BoltElement(blow.Element);
+-        var color = arrow ? Color.white : BoltColor(blow.Element);
+-        var p = Make(arena, from, dir * speed, arrow, color, dagger, element);
++        var p = Make(arena, from, dir * speed, arrow, dagger, blow.Element);
+         p.fromPlayer = true;
+         p.blow = blow;
+         p.onHit = onHit;
+         p.homing = homing;
+         p.life = range / speed;
++        if (!arrow && blow.Heavy) p.transform.localScale *= HeavySkillBoltScale;
+     }
+ 
+     public static void Fire(ArenaBootstrap arena, ArenaEnemy owner, EnemyAttack a, float damage, Vector3 from, Vector3 target)
+@@ -70,7 +70,7 @@ public sealed class Projectile : MonoBehaviour
+         var v = d / time + Vector3.up * (0.5f * Gravity * time);
+         bool bolt = owner.Spec.Duelist is { Caster: true } || owner.Spec.Weapon == GoblinWeapon.Focus;
+         var recipeElement = a?.Recipe != null ? a.Recipe.Element : Element.None;
+-        var p = Make(arena, from, v, !bolt, bolt ? BoltColor(recipeElement) : Color.white, element: BoltElement(recipeElement));
++        var p = Make(arena, from, v, !bolt, element: recipeElement);
+         p.owner = owner;
+         p.foe = owner.Foe;
+         p.duel = owner.Dueling;
+@@ -80,7 +80,7 @@ public sealed class Projectile : MonoBehaviour
+         p.gravity = Gravity;
+     }
+ 
+-    static Projectile Make(ArenaBootstrap arena, Vector3 from, Vector3 velocity, bool arrow, Color color, bool dagger = false, Element element = Element.Lightning)
++    static Projectile Make(ArenaBootstrap arena, Vector3 from, Vector3 velocity, bool arrow, bool dagger = false, Element element = Element.None)
+     {
+         var k = new FurnitureKit(0, null);
+         if (dagger)
+@@ -95,16 +95,25 @@ public sealed class Projectile : MonoBehaviour
+             k.Box(Furniture.Plain(new Color(0.5f, 0.5f, 0.52f), 0.8f, 0.6f), new Vector3(0, 0, 0.37f), new Vector3(0.018f, 0.004f, 0.05f));
+             for (int i = 0; i < 2; i++) k.Box(Furniture.Plain(new Color(0.85f, 0.85f, 0.8f)), new Vector3(0, 0, -0.3f), i == 0 ? new Vector3(0.002f, 0.035f, 0.08f) : new Vector3(0.035f, 0.002f, 0.08f));
+         }
+-        else k.Ball(Furniture.Glow(color, 4), Vector3.zero, Vector3.one * 0.14f);
++        else k.Ball(Furniture.Glow(CombatFx.SpellColor(element), 4), Vector3.zero, CombatFx.ShotCore(element));
+         var go = k.Build(dagger ? "Daga" : arrow ? "Flecha" : "Proyectil");
+         var p = go.AddComponent<Projectile>();
+         p.arena = arena;
+         p.velocity = velocity;
+         go.transform.SetPositionAndRotation(from, Quaternion.LookRotation(velocity));
+-        if (!arrow) CombatFx.Aura(go.transform, element, 0.05f, 0);
++        p.element = element;
++        p.solid = arrow || dagger;
++        p.spin = dagger;
++        if (arena && arena.Fx) p.crackle = arena.Fx.DressShot(go.transform, arrow && !dagger, dagger, element, from, velocity.normalized);
+         return p;
+     }
+ 
++    // The burst where it ends on a body.
++    void Impact(Vector3 at)
++    {
++        if (arena && arena.Fx) arena.Fx.ShotImpact(at, velocity, solid, element);
++    }
++
+     void Update()
+     {
+         if (!arena) { Destroy(gameObject); return; }
+@@ -114,7 +123,8 @@ public sealed class Projectile : MonoBehaviour
+         velocity += Vector3.down * gravity * dt;
+         if (homing && homing.Alive) velocity = Vector3.RotateTowards(velocity, homing.Center - from, HomingTurn * Mathf.Deg2Rad * dt, 0);
+         var to = from + velocity * dt;
+-        transform.SetPositionAndRotation(to, Quaternion.LookRotation(velocity));
++        transform.SetPositionAndRotation(to, spin ? Quaternion.LookRotation(velocity) * Quaternion.Euler(age * DaggerSpin, 0, 0) : Quaternion.LookRotation(velocity));
++        if (crackle) CombatFx.Crackle(crackle);
+         if (fromPlayer)
+         {
+             foreach (var e in arena.Enemies.ToArray()) // a copy: a kill may spawn more (a slime splits)
+@@ -124,6 +134,7 @@ public sealed class Projectile : MonoBehaviour
+                 if (onHit != null)
+                 {
+                     arena.Fx.HitStop(CombatTuning.HitStopLight);
++                    Impact(to);
+                     onHit(e, from - velocity.normalized * 2);
+                     Destroy(gameObject);
+                     return;
+@@ -132,6 +143,7 @@ public sealed class Projectile : MonoBehaviour
+                 if (shot) b = b.Times(arena.Player.Passives.RangeFactor(Vector3.Distance(start, e.Center))); // Distancia Justa
+                 if (e.TakeBlow(b, from - velocity.normalized * 2, true, pierce: pierce) && arena.Player)
+                     arena.Player.CombatAlert.RecordCombat(Time.timeAsDouble);
++                Impact(to);
+                 if (blow.Area > 0) Burst(e, to, from - velocity.normalized * 2);
+                 arena.Fx.HitStop(CombatTuning.HitStopLight);
+                 if (pierce && !pierced) { pierced = e; return; } // on through it, for one more
+@@ -156,6 +168,7 @@ public sealed class Projectile : MonoBehaviour
+                         if (attack.Slow > 0f) foe.Slowed(attack.Slow);
+                     }
+                 }
++                Impact(to);
+                 Destroy(gameObject);
+                 return;
+             }
+@@ -167,6 +180,7 @@ public sealed class Projectile : MonoBehaviour
+             if (Mathf.Min(Distance(body + Vector3.up * 0.6f, from, to), Distance(body - Vector3.up * 0.4f, from, to), Distance(body, from, to)) < ArenaPlayer.Radius + 0.1f)
+             {
+                 arena.Player.ReceiveAttack(owner, attack, damage, true, from);
++                Impact(to);
+                 Destroy(gameObject);
+                 return;
+             }
+diff --git a/Juego/Assets/Scripts/Game/ArenaPlayer.cs b/Juego/Assets/Scripts/Game/ArenaPlayer.cs
+index 3d31206..ca6e5c7 100644
+--- a/Juego/Assets/Scripts/Game/ArenaPlayer.cs
++++ b/Juego/Assets/Scripts/Game/ArenaPlayer.cs
+@@ -866,6 +866,7 @@ public sealed class ArenaPlayer : MonoBehaviour
+         Moved?.Invoke(Loadout.IsRanged ? PlayerMove.Shot : PlayerMove.Basic);
+         AimAssist(pendingBlow.Reach);
+         arena.Fx.Whoosh(0.9f + 0.1f * ComboStep);
++        if (!Loadout.IsRanged) arena.Fx.SwingArc(transform.position, Forward, pendingBlow.Reach, Loadout.MainProfile.Family, ComboStep, false, Loadout.IsTwoHanded, actionLength * CombatTuning.LightHitAt);
+     }
+ 
+     void Release(double now)
+@@ -892,6 +893,7 @@ public sealed class ArenaPlayer : MonoBehaviour
+         AimAssist(pendingBlow.Reach);
+         Note?.Invoke($"pesado nivel {level}: {(magic ? "maná" : "resistencia")} −{cost:0}" + (flicked ? $" · {DisplayText.Of(releasedArc)}" : ""));
+         arena.Fx.Whoosh(0.7f);
++        if (!Loadout.IsRanged) arena.Fx.SwingArc(transform.position, Forward, pendingBlow.Reach, Loadout.MainProfile.Family, 2, true, Loadout.IsTwoHanded, actionLength * CombatTuning.HeavyHitAt);
+     }
+ 
+     void Advance(float dt, double now, Mouse mouse)
+@@ -1193,10 +1195,13 @@ public sealed class ArenaPlayer : MonoBehaviour
+             arena.Fx.Parry(Rig.TipWorld(0));
+         }
+         float dash = r.Sum(SkillEffectKind.SelfDash);
++        if (dash != 0) arena.Fx.SpeedLines(transform.position, dash < 0 ? -Forward : Forward, Mathf.Abs(dash));
+         if (r.Motion == SkillMotion.None)
+         {
++            Rig.PlayGesture(r);
+             if (r.InvulnerableDash && dash != 0)
+             {
++                SkillFx(r, transform.position);
+                 Blocking = false;
+                 dodgeDir = dash < 0 ? -Forward : Forward;
+                 Reset(Action.Dodge);
+@@ -1259,16 +1264,22 @@ public sealed class ArenaPlayer : MonoBehaviour
+     {
+         if (r.Shape == SkillShape.Ally)
+         {
+-            ApplyAllySkill(AllyFor(r), r, SkillHeal(r, use));
++            var ally = AllyFor(r);
++            SkillFx(r, ally ? ally.transform.position : transform.position);
++            ApplyAllySkill(ally, r, SkillHeal(r, use));
+             return;
+         }
+         if (r.Shape == SkillShape.Ground && (r.Has(SkillEffectKind.Heal) || r.Has(SkillEffectKind.Cleanse)))
+         {
+             var at = GroundPoint(r.Range * Passives.SkillRangeFactor);
+             arena.Fx.AreaBurst(at + Vector3.up * 0.05f, r.Radius);
++            SkillFx(r, at);
+             HealArea(r, at, use);
+             return;
+         }
++        // A blink shows its strike where it lands; a zone on the floor shows each pulse (TickPulses).
++        if (!r.Has(SkillEffectKind.BlinkBehind) && !(r.Shape == SkillShape.Ground && r.Interval > 0))
++            SkillFx(r, r.Shape == SkillShape.Ground ? GroundPoint(r.Range * Passives.SkillRangeFactor) : transform.position);
+         ApplyRecipeGrants(r);
+         foreach (var e in r.Effects)
+         {
+@@ -1294,7 +1305,10 @@ public sealed class ArenaPlayer : MonoBehaviour
+         {
+             if (mark && mark.Alive)
+             {
++                arena.Fx.BlinkPuff(transform.position);
+                 BlinkBehind(mark);
++                arena.Fx.BlinkPuff(transform.position);
++                SkillFx(r, mark.transform.position);
+                 int hits = SkillHit(mark, r, SkillBlow(r, use), 0, transform.position, false);
+                 if (hits > 0)
+                 {
+@@ -1335,6 +1349,14 @@ public sealed class ArenaPlayer : MonoBehaviour
+         if (SkillRules.IsDisplacement(r)) Passives.Repositioned(Time.timeAsDouble);
+     }
+ 
++    // This hit's effect (CombatFx.SkillStrike), the same call a third-person caster makes. target: where a Ground skill lands
++    // or the ally an Ally skill touches.
++    void SkillFx(SkillRecipe r, Vector3 target)
++    {
++        float reach = r.Shape == SkillShape.Melee ? CombatRules.Light(Loadout, 0).Reach : r.Range * Passives.SkillRangeFactor; // a leap's Range is its jump, not its cut
++        arena.Fx.SkillStrike(r, Cast != null && Cast.Recipe == r ? Cast.Landed - 1 : 0, transform.position, Forward, reach, target);
++    }
++
+     void ApplyRecipeGrants(SkillRecipe r)
+     {
+         foreach (var e in r.Effects)
+@@ -1577,6 +1599,7 @@ public sealed class ArenaPlayer : MonoBehaviour
+             {
+                 if (r.Shape == SkillShape.Shot) { FireSkillShot(r, target, use); continue; }
+                 if (r.Element != Element.Dark) arena.Fx.AreaBurst(at + Vector3.up * 0.05f, r.Radius);
++                arena.Fx.SkillStrike(r, pulse.Landed - 1, transform.position, Forward, r.Radius, at);
+                 HitShape(r, at, use);
+             }
+             if (pulse.Done) pulses.RemoveAt(i);
+diff --git a/Juego/Assets/Scripts/Game/ArenaEnemy.cs b/Juego/Assets/Scripts/Game/ArenaEnemy.cs
+index b84560d..598ea2c 100644
+--- a/Juego/Assets/Scripts/Game/ArenaEnemy.cs
++++ b/Juego/Assets/Scripts/Game/ArenaEnemy.cs
+@@ -1972,6 +1972,7 @@ public sealed class ArenaEnemy : MonoBehaviour
+             var travel = lungeTo - lungeFrom;
+             travel.y = 0;
+             if (travel.sqrMagnitude > MinDashClipTravel * MinDashClipTravel) body.Dash(travel, windup); // MoveAlong covers it over the wind-up
++            if (Attack.Recipe != null) arena.Fx.SpeedLines(lungeFrom, travel, travel.magnitude);
+         }
+         bool supportGround = IsSupportAttack(Attack) && IsGroundCast;
+         if (supportGround && Step == 0) landing = healGroundPoint;
+@@ -2082,10 +2083,12 @@ public sealed class ArenaEnemy : MonoBehaviour
+         if (IsSupportAttack(Attack))
+         {
+             hitDone = true;
++            SkillFx(player);
+             ResolveSupportSkill(player, Attack.Recipe);
+             arena.Fx.Whoosh(1f);
+             return;
+         }
++        if (Attack.Recipe != null && !Attack.Recipe.Has(SkillEffectKind.BlinkBehind)) SkillFx(player); // a blink shows its strike where it lands
+         lungeFrom = transform.position;
+         float rush = Attack.Reach;
+         if (Attack == EnemyCatalog.ShieldCharge)
+@@ -2144,12 +2147,28 @@ public sealed class ArenaEnemy : MonoBehaviour
+             else if (Attack.Recipe is { Shape: SkillShape.Area } && Attack.Slow > 0f)
+                 arena.Fx.Dust(transform.position, 12);
+             if (Attack.Provoke > 0) ProvokeArea();
+-            if (Attack.Recipe != null && Attack.Recipe.Has(SkillEffectKind.BlinkBehind) && Foe && Foe.Alive) BlinkBehindFoe(Foe);
++            if (Attack.Recipe != null && Attack.Recipe.Has(SkillEffectKind.BlinkBehind) && Foe && Foe.Alive)
++            {
++                arena.Fx.BlinkPuff(transform.position);
++                BlinkBehindFoe(Foe);
++                arena.Fx.BlinkPuff(transform.position);
++                SkillFx(player);
++            }
+             arena.Fx.Whoosh(Attack.Heavy ? 0.7f : 1f);
+             if (!NonDamagingSkill) Land(player, damage); // last: a parry may interrupt it
+         }
+     }
+ 
++    // This step's effect (CombatFx.SkillStrike), the same call the player's skills make.
++    void SkillFx(ArenaPlayer player)
++    {
++        var r = Attack.Recipe;
++        var target = r.Shape == SkillShape.Ally
++            ? (healTargetIsPlayer && player ? player.transform.position : healTarget ? healTarget.transform.position : transform.position)
++            : IsGroundCast ? landing : FoePosition;
++        arena.Fx.SkillStrike(r, Step, transform.position, Facing, StepReach(Attack), target);
++    }
++
+     void ProvokeArea()
+     {
+         arena.Fx.AreaBurst(transform.position + Vector3.up * 0.05f, Attack.Radius);
+@@ -2448,7 +2467,7 @@ public sealed class ArenaEnemy : MonoBehaviour
+         Flash(true);
+         var hitPoint = Center + toAttacker.normalized * Radius * 0.8f;
+         if (wound.Deflected) arena.Fx.Deflect(hitPoint, toAttacker.normalized);
+-        else arena.Fx.Impact(hitPoint, -toAttacker.normalized + Vector3.up * 0.3f, b.Heavy, Spec.Species == Species.Slime, Spec.Element);
++        else arena.Fx.Impact(hitPoint, -toAttacker.normalized + Vector3.up * 0.3f, b.Heavy, Spec.Species == Species.Slime, b.Element != Element.None ? b.Element : Spec.Element);
+ 
+         if (Health <= 0) { Die(); return true; }
+         WakeAfterHit(from, by);
+diff --git a/Juego/Assets/Scripts/Game/FirstPersonRig.cs b/Juego/Assets/Scripts/Game/FirstPersonRig.cs
+index 021f1fd..1152e7a 100644
+--- a/Juego/Assets/Scripts/Game/FirstPersonRig.cs
++++ b/Juego/Assets/Scripts/Game/FirstPersonRig.cs
+@@ -84,6 +84,119 @@ public sealed class FirstPersonRig : MonoBehaviour
+     static readonly Vector3 FocusEdge = V(-1, 0, 0.25f); // a grimoire's cover (its -z) toward the eye
+     static readonly Vector3[] Elbow = { new Vector3(0.42f, -0.72f, 0.05f), new Vector3(-0.42f, -0.72f, 0.05f) };
+ 
++    // ---------- The light combo by weapon family ----------
++
++    // One-handed swords, sabres and katanas keep Light. A weapon pointing forward shows its flat with PointEdge.
++    static readonly Vector3 PointEdge = V(-0.3f, -1, 0);
++    // Dagger, reversed grip (the blade comes out under the fist): a stab down from the shoulder, a cross cut back from the
++    // left, a straight jab with the point.
++    static readonly Swing[] DaggerCombo =
++    {
++        new Swing(P(0.28f, 0.04f, 0.34f, V(0.15f, -0.45f, 0.88f), V(0, 0.6f, 0.5f)),
++                  P(0.06f, -0.12f, 0.62f, V(-0.1f, -0.85f, 0.5f), V(0, 0.4f, 0.9f)),
++                  P(0f, -0.3f, 0.5f, V(-0.2f, -0.95f, 0.15f), V(0, 0.2f, 1))),
++        new Swing(P(-0.08f, -0.02f, 0.4f, V(-0.75f, -0.3f, 0.55f), V(0.3f, 0.6f, 0.7f)),
++                  P(0.1f, -0.1f, 0.62f, V(0.5f, -0.4f, 0.75f), V(0.6f, 0.5f, -0.4f)),
++                  P(0.3f, -0.2f, 0.45f, V(0.9f, -0.3f, 0.2f), V(0.2f, 0.9f, 0.2f))),
++        new Swing(P(0.24f, -0.2f, 0.3f, V(0, 0.1f, 1), PointEdge),
++                  P(0.08f, -0.1f, 0.72f, V(-0.05f, 0.05f, 1), PointEdge),
++                  P(0.1f, -0.14f, 0.62f, V(0, 0.1f, 1), PointEdge)),
++    };
++    // Spear and rapier: a level thrust from the hip, one down from the shoulder, a long rising lunge.
++    static readonly Swing[] ThrustCombo =
++    {
++        new Swing(P(0.26f, -0.2f, 0.24f, V(-0.05f, 0.08f, 1), PointEdge),
++                  P(0.1f, -0.14f, 0.74f, V(-0.08f, 0.02f, 1), PointEdge),
++                  P(0.12f, -0.16f, 0.66f, V(-0.05f, 0.05f, 1), PointEdge)),
++        new Swing(P(0.28f, 0.02f, 0.22f, V(-0.1f, -0.12f, 1), PointEdge),
++                  P(0.08f, -0.06f, 0.74f, V(-0.1f, -0.2f, 1), PointEdge),
++                  P(0.1f, -0.1f, 0.64f, V(-0.08f, -0.15f, 1), PointEdge)),
++        new Swing(P(0.22f, -0.32f, 0.2f, V(0, 0.25f, 1), PointEdge),
++                  P(0.04f, -0.16f, 0.8f, V(-0.05f, 0.12f, 1), PointEdge),
++                  P(0.06f, -0.18f, 0.7f, V(-0.03f, 0.15f, 1), PointEdge)),
++    };
++    // Mace, axe and hammer: chops, from over the right shoulder, from over the left, and straight down the middle.
++    static readonly Swing[] ChopCombo =
++    {
++        new Swing(P(0.26f, 0.14f, 0.3f, V(0.2f, 0.8f, -0.55f), V(0, 0.6f, 0.8f)),
++                  P(0.14f, -0.08f, 0.6f, V(-0.1f, 0.1f, 1), V(0, -1, 0.1f)),
++                  P(0.08f, -0.4f, 0.46f, V(-0.1f, -0.8f, 0.55f), V(0, -0.55f, -0.8f))),
++        new Swing(P(-0.08f, 0.14f, 0.32f, V(-0.5f, 0.75f, -0.4f), V(0.5f, 0.4f, 0.7f)),
++                  P(0.06f, -0.08f, 0.6f, V(0.3f, 0.1f, 0.95f), V(0.3f, -0.95f, 0)),
++                  P(0.28f, -0.38f, 0.44f, V(0.45f, -0.75f, 0.45f), V(0.2f, -0.6f, -0.75f))),
++        Light[2],
++    };
++    // Gauntlets: jab, cross, hook. Keyed for the right fist; the left one throws the jab and the hook mirrored.
++    static readonly Swing[] FistCombo =
++    {
++        new Swing(P(0.2f, -0.2f, 0.36f, V(0.1f, 1, 0.1f), V(0, 0, 1)),
++                  P(0.06f, -0.1f, 0.74f, V(-0.2f, 0.95f, 0.2f), V(0, 0, 1)),
++                  P(0.12f, -0.14f, 0.6f, V(-0.1f, 1, 0.15f), V(0, 0, 1))),
++        new Swing(P(0.3f, -0.16f, 0.26f, V(0.3f, 0.9f, 0), V(0.2f, 0, 1)),
++                  P(-0.02f, -0.08f, 0.78f, V(-0.5f, 0.8f, 0.2f), V(-0.1f, 0, 1)),
++                  P(-0.06f, -0.14f, 0.62f, V(-0.5f, 0.8f, 0.1f), V(-0.1f, 0, 1))),
++        new Swing(P(0.42f, -0.14f, 0.36f, V(0.2f, 0.9f, -0.2f), V(-0.6f, 0, 0.8f)),
++                  P(0f, -0.1f, 0.56f, V(-0.3f, 0.9f, 0.1f), V(-1, 0, 0.2f)),
++                  P(-0.22f, -0.14f, 0.44f, V(-0.4f, 0.85f, -0.1f), V(-0.9f, 0, -0.3f))),
++    };
++    // Two-handed blades: a wide level arc from the right, the same back from the left, then down the middle.
++    static readonly Swing GreatWide = new Swing(P(0.42f, -0.04f, 0.3f, V(0.9f, 0.35f, -0.25f), V(-0.3f, 0.2f, 0.9f)),
++                  P(0.02f, -0.14f, 0.6f, V(-0.5f, 0.12f, 0.86f), V(-0.8f, -0.3f, -0.4f)),
++                  P(-0.38f, -0.24f, 0.36f, V(-0.95f, -0.1f, -0.25f), V(-0.2f, -0.9f, 0.3f)));
++    static readonly Swing[] GreatCombo = { GreatWide, GreatWide.Mirrored, Light[2] };
++    // Skills' own motions: the weapon tucked back and the arm barging across (a charge), the shield punched out, a throw.
++    static readonly Swing Barge = new Swing(P(0.36f, -0.28f, 0.3f, V(0.4f, 0.6f, -0.7f), V(-0.5f, -0.5f, 0.7f)),
++                  P(0.1f, -0.2f, 0.5f, V(-0.7f, 0.6f, 0.3f), V(-0.3f, -0.3f, 0.9f)),
++                  P(0f, -0.26f, 0.46f, V(-0.8f, 0.5f, 0.1f), V(-0.2f, -0.5f, 0.85f)));
++    static readonly Swing ShieldPunch = new Swing(BlockShield, BlockShield.Shifted(V(0.08f, 0.06f, 0.2f)), BlockShield.Shifted(V(0.05f, 0.02f, 0.1f)));
++    static readonly Swing Throw = new Swing(P(0.3f, 0.1f, 0.26f, V(0.1f, 0.7f, -0.7f), V(0, 0.7f, 0.7f)),
++                  P(0.12f, 0f, 0.68f, V(-0.05f, 0.2f, 1), V(0, -1, 0.2f)),
++                  P(0.08f, -0.3f, 0.5f, V(-0.1f, -0.6f, 0.8f), V(0, -0.8f, -0.6f)));
++
++    // Both hands on one grip: every two-handed weapon but a pair of gauntlets, one on each fist.
++    bool SharedGrip => loadout.IsTwoHanded && loadout.MainProfile.Family != WeaponFamily.Gauntlets;
++
++    static Swing[] ComboOf(Loadout l) => l.MainProfile.Family switch
++    {
++        WeaponFamily.Dagger => DaggerCombo,
++        WeaponFamily.Spear or WeaponFamily.Rapier => ThrustCombo,
++        WeaponFamily.Mace or WeaponFamily.Axe => ChopCombo,
++        WeaponFamily.Gauntlets => FistCombo,
++        _ => l.IsTwoHanded && l.MainProfile.Family is WeaponFamily.Sword or WeaponFamily.Katana ? GreatCombo : Light,
++    };
++
++    // A skill's own swing where its recipe asks for one, else null (the weapon's combo, alternating). step: which of its hits.
++    static Swing? SkillSwing(string id, int step, bool dual) => id switch
++    {
++        "wide_slash" or "low_sweep" => GreatWide,
++        "steel_whirl" => step % 2 == 0 || dual ? GreatWide : GreatWide.Mirrored, // two weapons: the off hand mirrors it by itself
++        "double_stab" => ThrustCombo[step % 2],
++        "knuckle_burst" => FistCombo[step % 2],
++        "rift_palm" => FistCombo[1],
++        "shoulder_charge" or "shield_slam" => Barge,
++        "iron_stomp" => Light[2],
++        "advantage_leap" => DaggerCombo[1],
++        "thrown_dagger" => Throw,
++        _ => (Swing?)null,
++    };
++
++    static Swing? HeavySkillSwing(string id) => id switch
++    {
++        "ambush" => DaggerCombo[0],
++        "fist_path" => FistCombo[1],
++        _ => (Swing?)null,
++    };
++
++    // Which of a cast's swings is playing, from 0. SkillCast shows only its clock, so this undoes
++    // FirstHit = hitAt × swing + prep and Length = prep + Hits × swing.
++    static int CastSwing(SkillCast c, float hitAt)
++    {
++        if (c.Hits <= 1) return 0;
++        float swing = (c.Length - c.FirstHit) / (c.Hits - hitAt);
++        float prep = c.Length - c.Hits * swing;
++        return Mathf.Clamp(Mathf.FloorToInt((c.Time - prep) / swing), 0, c.Hits - 1);
++    }
++
+     ArenaPlayer player;
+     Loadout loadout;
+     readonly Transform[] hands = new Transform[2], forearms = new Transform[2], held = new Transform[2];
+@@ -182,6 +295,14 @@ public sealed class FirstPersonRig : MonoBehaviour
+         if (loadout == null || player == null) return;
+         var p = player;
+         var (right, left) = Compute(p);
++        if (gestureAge < GestureSeconds)
++        {
++            gestureAge += dt;
++            float w = p.Current == ArenaPlayer.Action.Idle ? Ease(gestureAge / GestureRise) * Ease((GestureSeconds - gestureAge) / GestureFall) : 0;
++            right = Pose.Lerp(right, gesturePose, w);
++            if (SharedGrip) left = new Pose(right.Pos - right.Blade * 0.13f, right.Blade, right.Edge);
++            else if (gestureShield && loadout.HasShield) left = Pose.Lerp(left, BlockShield, w);
++        }
+ 
+         // Walking bob, a lag against the turn, a jolt when hit.
+         float speed = p.HorizontalSpeed;
+@@ -247,9 +368,20 @@ public sealed class FirstPersonRig : MonoBehaviour
+         {
+             case ArenaPlayer.Action.Swing:
+             {
+-                // Dual wield: the off hand cuts with the mirror of the forehand.
+-                int hand = l.HandFor(p.ComboStep);
+-                var keys = hand == 1 ? Light[0] : Light[p.ComboStep % Light.Length];
++                // The combo of the weapon's family; a skill alternates its hits through it, or plays its own swing.
++                var combo = ComboOf(l);
++                var cast = p.Cast;
++                int step = cast != null ? CastSwing(cast, CombatTuning.LightHitAt) : p.ComboStep;
++                if (cast != null && cast.Recipe.Id == "shield_slam" && l.HasShield)
++                {
++                    off = SwingPose(ShieldPunch, t, CombatTuning.LightWindup, CombatTuning.LightHitAt, RestShield);
++                    break;
++                }
++                // Bare fists alternate by themselves (the left jabs and hooks, the right crosses); two weapons, by the loadout's rule,
++                // and the off hand of two blades cuts with the mirror of the forehand.
++                int hand = combo == FistCombo && !l.HasShield ? (step % 3 == 1 ? 0 : 1) : l.HandFor(step);
++                var keys = cast != null && SkillSwing(cast.Recipe.Id, step, l.IsDual) is Swing own ? own
++                    : hand == 1 && combo == Light ? Light[0] : combo[step % combo.Length];
+                 var swing = SwingPose(keys, t, CombatTuning.LightWindup, CombatTuning.LightHitAt, RestMain);
+                 if (hand == 1) off = swing.Mirrored;
+                 else main = swing;
+@@ -268,7 +400,7 @@ public sealed class FirstPersonRig : MonoBehaviour
+             }
+             case ArenaPlayer.Action.Heavy:
+             {
+-                var heavy = HeavyFrom(p.HeavyArc);
++                var heavy = p.Cast != null && HeavySkillSwing(p.Cast.Recipe.Id) is Swing special ? special : HeavyFrom(p.HeavyArc);
+                 main = SwingPose(heavy, t, 0.22f, CombatTuning.HeavyHitAt, RestMain);
+                 if (l.IsDual) off = SwingPose(heavy, Mathf.Clamp01(t + 0.04f), 0.22f, CombatTuning.HeavyHitAt, RestMain).Mirrored; // the off hand leads
+             }
+@@ -291,7 +423,7 @@ public sealed class FirstPersonRig : MonoBehaviour
+                 if (l.IsDual) off = Pose.Lerp(off, P(-0.2f, -0.2f, 0.42f, V(1, 0.45f, 0.15f), V(0, 0.7f, 0.7f)), w);
+             }
+         }
+-        if (l.IsTwoHanded)
++        if (SharedGrip)
+         {
+             // The off hand lower on the same grip.
+             off = new Pose(main.Pos - main.Blade * 0.13f - main.Rotation * Vector3.right * 0.01f, main.Blade, main.Edge);
+@@ -355,6 +487,33 @@ public sealed class FirstPersonRig : MonoBehaviour
+         /* Wave    */ new Swing(RestFocus, P(-0.3f, -0.26f, 0.45f, V(0.05f, 1, 0.1f), V(0.2f, 0, 1)), RestFocus),
+         /* Offer   */ new Swing(RestFocus, P(-0.28f, -0.3f, 0.48f, V(0.05f, 1, 0.1f), V(0.2f, 0, 1)), RestFocus),
+     };
++    // ---------- Gestures of skills with no swing (a shout, a stance) ----------
++
++    const float GestureSeconds = 0.7f, GestureRise = 0.15f, GestureFall = 0.3f; // s: the whole gesture, getting there, coming back
++    static readonly Pose RaiseWeapon = P(0.24f, 0.16f, 0.42f, V(0.05f, 1, -0.12f), V(-0.3f, 0, 1));
++    static readonly Pose PlantWeapon = P(0.1f, -0.12f, 0.55f, V(0, -1, 0.1f), V(-0.2f, 0, 1));
++    static readonly Pose SweepHand = P(-0.05f, -0.08f, 0.42f, V(-0.8f, 0.5f, 0.2f), V(0, 0.5f, 0.85f));
++    float gestureAge = float.MaxValue;
++    Pose gesturePose;
++    bool gestureShield;
++
++    // A skill that resolves at once with no swing still moves the arm for a moment: the weapon raised for a shout or a buff,
++    // planted (and the shield brought up) for a stance, a sweep of the hand for the smoke, a hand held out to an ally.
++    public void PlayGesture(SkillRecipe r)
++    {
++        Pose? pose = r.Id switch
++        {
++            "iron_stance" => PlantWeapon,
++            "smoke_veil" => SweepHand,
++            "shield_riposte" or "fleeting_step" => (Pose?)null, // the guard and the dash are their own motion
++            _ => r.Shape == SkillShape.Ally ? CastHand[(int)Gesture.Offer].Hit : RaiseWeapon,
++        };
++        if (pose is not Pose g) return;
++        gesturePose = g;
++        gestureShield = r.Id == "iron_stance";
++        gestureAge = 0;
++    }
++
+     const float StrikeTime = 0.12f;   // s, the last stretch of the wind-up: the hand snaps from wound up to the spell
+     const float WindReach = 0.3f;     // s the hand takes to reach the wound-up pose; a longer preparation holds it there, trembling
+     const float FollowTime = 0.15f;   // s the hand keeps moving after the spell lands, then it eases back to rest
+diff --git a/Juego/Assets/Scripts/Game/EnemyBodies.cs b/Juego/Assets/Scripts/Game/EnemyBodies.cs
+index 1f18a0f..d52881c 100644
+--- a/Juego/Assets/Scripts/Game/EnemyBodies.cs
++++ b/Juego/Assets/Scripts/Game/EnemyBodies.cs
+@@ -685,8 +685,23 @@ public sealed class GoblinBody : EnemyBody
+                             return (Three(rest, HeavyLeftArm, new Vector3(-50, 0, 55), p), Spec.HasShield ? HeavyLeftShield : offReady, sway);
+                     }
+                 }
++                if (e != null && e.Attack?.Recipe != null) id = RecipeMotion(id, e.Step);
+                 switch (id)
+                 {
++                    case "none": // a dash or a vanishing: the body moves, the arms stay ready
++                        return (ready, offReady, 0);
++                    case "sweep_back": // the second turn of a whirl: the same sweep coming back
++                        return (Three(new Vector3(-5, 0, 8), new Vector3(-55, 0, -45), new Vector3(-55, 0, 75), p), null, Three1(0, 5, 12, p));
++                    case "jab": // fists and stabs: straight out from the hip, the hands taking turns
++                    {
++                        var punch = Three(new Vector3(-35, 0, 14), new Vector3(-10, 0, 28), new Vector3(-88, 0, -4), p);
++                        var mirror = new Vector3(punch.x, 0, -punch.z);
++                        return e != null && e.Step % 2 == 1 ? (ready, mirror, Three1(0, -4, 14, p)) : (punch, offReady, Three1(0, -4, 14, p));
++                    }
++                    case "raise": // a shout or a buff: the weapon held high
++                        return (Three(rest, new Vector3(-170, 0, 20), new Vector3(-170, 0, 20), p), offReady, Three1(0, -8, -8, p));
++                    case "guard": // a stance: braced as in a block
++                        return (new Vector3(-85, 0, -40), Spec.HasShield ? ShieldGuard : offReady, -4);
+                     case "club_slam":
+                     case "chief_slam":
+                         return (Three(rest, new Vector3(-200, 0, 10), new Vector3(-30, 0, 8), p), offReady, Three1(0, -10, 20, p));
+@@ -749,6 +764,25 @@ public sealed class GoblinBody : EnemyBody
+         return (ready, offReady, 0);
+     }
+ 
++    // The arm motion a recipe skill borrows from the plain attacks, so each reads as what it is; a caster's spells keep the
++    // casting gesture. step: which of its hits (a whirl sweeps back on the second).
++    static string RecipeMotion(string id, int step) => id switch
++    {
++        "wide_slash" or "low_sweep" => "sweep",
++        "steel_whirl" => step % 2 == 0 ? "sweep" : "sweep_back",
++        "breaker" or "iron_stomp" or "ambush" => "club_slam",
++        "shoulder_charge" => "shield_charge",
++        "shield_slam" => "shield_bash",
++        "war_cry" or "challenge" => "raise",
++        "iron_stance" or "shield_riposte" => "guard",
++        "double_stab" or "knuckle_burst" or "rift_palm" => "jab",
++        "fist_path" => "thrust",
++        "thrown_dagger" or "advantage_leap" => "slash",
++        "volley_burst" or "arrow_fan" or "twin_bolts" or "fall_back" or "feather_downpour" => "arrow",
++        "smoke_veil" or "fleeting_step" => "none",
++        _ => id,
++    };
++
+     // Three keyed arm poses across the wind-up (0..1), the blow (1..2) and the recovery (2..3).
+     static Vector3 Three(Vector3 rest, Vector3 raised, Vector3 struck, float p) =>
+         p <= 1 ? Vector3.Lerp(rest, raised, p) : p <= 2 ? Vector3.Lerp(raised, struck, p - 1) : Vector3.Lerp(struck, rest, p - 2);
+diff --git a/Juego/Assets/Scripts/Game/ArenaBootstrap.Hud.cs b/Juego/Assets/Scripts/Game/ArenaBootstrap.Hud.cs
+index 9b516fc..42800cd 100644
+--- a/Juego/Assets/Scripts/Game/ArenaBootstrap.Hud.cs
++++ b/Juego/Assets/Scripts/Game/ArenaBootstrap.Hud.cs
+@@ -77,6 +77,7 @@ public sealed partial class ArenaBootstrap
+     public void Healed(ArenaEnemy target, float amount)
+     {
+         if (amount <= 0f) return;
++        Fx.HealMotes(target ? target.transform.position : Player.transform.position);
+         string text = $"+{amount:0.#}";
+         if (target) Floating(target, text, HealthGreen);
+         else Floating(Player.transform.position + Player.Forward * 1.2f + Vector3.up * 0.4f, text, HealthGreen);
+diff --git a/Juego/Assets/Scripts/Game/CombatFx.Skills.cs b/Juego/Assets/Scripts/Game/CombatFx.Skills.cs
+new file mode 100644
+index 0000000..231ae75
+--- /dev/null
++++ b/Juego/Assets/Scripts/Game/CombatFx.Skills.cs
+@@ -0,0 +1,786 @@
++using System.Collections.Generic;
++using AdventurersGuild.Core;
++using UnityEngine;
++using UnityEngine.Rendering;
++using static ProceduralMesh;
++
++// What each skill and each shot looks like, done by code with the same cheap pieces as the rest of CombatFx: translucent
++// pieces that grow and fade (crescents, rings, puffs, streaks), small bursts of tinted cubes, trails, a beam and looping auras.
++// The player and every third-person caster call the same methods (SkillStrike, SpeedLines, BlinkPuff, DressShot).
++public sealed partial class CombatFx
++{
++    // ---------- Palette ----------
++
++    // Tints the Element enum has no entry for, plus the neutral ones skills use.
++    public static readonly Color LightTint = new Color(1f, 0.96f, 0.72f), PureTint = new Color(0.62f, 0.82f, 1f),
++        PoisonTint = new Color(0.55f, 0.85f, 0.2f), EarthTint = new Color(0.5f, 0.4f, 0.28f), WindTint = new Color(0.86f, 0.95f, 0.92f),
++        WaterTint = new Color(0.25f, 0.55f, 0.95f), SteelTint = new Color(0.82f, 0.86f, 0.92f), HealTint = new Color(0.55f, 1f, 0.5f),
++        RageTint = new Color(1f, 0.22f, 0.12f), SmokeTint = new Color(0.42f, 0.42f, 0.45f);
++    static readonly Color EmberTint = new Color(1f, 0.8f, 0.3f), FrostTint = new Color(0.86f, 0.95f, 1f), SootTint = new Color(0.1f, 0.05f, 0.14f),
++        UmbralSpark = new Color(0.7f, 0.3f, 1f), CrackTint = new Color(0.08f, 0.07f, 0.06f);
++
++    // A spell with no element is pure mana.
++    public static Color SpellColor(Element e) => e == Element.None ? PureTint : ElementColor(e);
++
++    // ---------- Numbers (looks only: no rule reads them) ----------
++
++    const float ChestHeight = 1.15f;          // metres above the floor where a swing's effect is drawn
++    const float ArcThickness = 0.28f;         // a crescent's widest part, as a share of its radius
++    const float SlashSeconds = 0.22f, WhirlSeconds = 0.4f, WhirlSpin = 720f; // a crescent's life; a whirl's life and degrees per second
++    const float ImpactFlashSeconds = 0.16f, LaunchFlashSeconds = 0.12f;
++    const float BeamSeconds = 0.6f, BeamRise = 0.15f; // a beam's life and the share of it spent widening
++    const float ShoutRadius = 5f, ShoutSeconds = 0.5f; // war_cry's ring
++    const float MantleSeconds = 0.9f, MantleSize = 2.4f; // serene_mantle's dome: life and final diameter
++    const int SpeedLineCount = 8;
++    const float SpeedLineSeconds = 0.3f;
++    const float ArrowTrailSeconds = 0.12f, ArrowTrailWidth = 0.022f, DaggerTrailWidth = 0.05f;
++    const float CrackleJitter = 0.09f, CrackleLength = 0.9f; // a lightning bolt's zigzag: metres off its line, metres long
++    const int CracklePoints = 6;
++    const float AuraRadius = 0.5f, AuraPruneSeconds = 5f;
++    const float PlayerAuraY = -0.85f, EnemyAuraY = 0.05f; // the player's origin is 0.9 m above the feet, an enemy's at them
++    const float DownpourHeight = 6f, DownpourSpeed = 26f;
++    const int DownpourStreaks = 14;
++
++    // How many skill effects were spawned (strikes, shots, blinks; not a dash's lines nor a hit's sparks): the gallery test reads it.
++    public int SkillEffects { get; private set; }
++
++    // ---------- Pieces that grow, drift and fade ----------
++
++    struct WispState
++    {
++        public Transform T, Follow;
++        public Renderer R;
++        public bool Following;
++        public Vector3 Offset, From, To, Velocity;
++        public float Age, Life, Spin, Delay;
++        public Color Tint, Glow;
++    }
++
++    struct BeamState
++    {
++        public GameObject Root;
++        public LineRenderer Core, Halo;
++        public float Age, Width;
++    }
++
++    readonly List<WispState> wisps = new List<WispState>();
++    readonly List<BeamState> beams = new List<BeamState>();
++    readonly Dictionary<(Color, bool), ParticleSystem> tinted = new Dictionary<(Color, bool), ParticleSystem>();
++    readonly Dictionary<Transform, ParticleSystem[]> auras = new Dictionary<Transform, ParticleSystem[]>();
++    static readonly Dictionary<int, Mesh> arcs = new Dictionary<int, Mesh>();
++    static readonly int BuffCount = System.Enum.GetValues(typeof(Buff)).Length;
++    static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"), EmissionId = Shader.PropertyToID("_EmissionColor");
++    static MaterialPropertyBlock block;
++    ParticleSystem debris;
++    ArenaBootstrap host;
++    float auraPruneAt;
++
++    static readonly Dictionary<Material, Material> bothFaces = new Dictionary<Material, Material>();
++
++    // The same material drawn from behind too: a dome or a cloud of smoke is seen from inside by the first-person eye.
++    static Material BothFaces(Material m)
++    {
++        if (bothFaces.TryGetValue(m, out var d) && d) return d;
++        d = new Material(m);
++        d.SetFloat("_Cull", 0);
++        return bothFaces[m] = d;
++    }
++
++    static Mesh RingMesh => ringMesh ? ringMesh : (ringMesh = Ring(1, 0.035f, 40));
++
++    // A flat crescent lying in the XZ plane, opening towards +z: outer radius 1, widest in the middle and thinning to nothing
++    // at both ends; both faces drawn. halfAngle: degrees to each side of +z.
++    static Mesh Arc(int halfAngle)
++    {
++        if (arcs.TryGetValue(halfAngle, out var m) && m) return m;
++        const int Segments = 24;
++        var v = new Vector3[(Segments + 1) * 4];
++        var n = new Vector3[v.Length];
++        var t = new int[Segments * 12];
++        for (int i = 0; i <= Segments; i++)
++        {
++            float u = i / (float)Segments, a = Mathf.Lerp(-halfAngle, halfAngle, u) * Mathf.Deg2Rad;
++            var dir = new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a));
++            int k = i * 4;
++            v[k] = v[k + 2] = dir;
++            v[k + 1] = v[k + 3] = dir * (1 - ArcThickness * Mathf.Sin(u * Mathf.PI));
++            n[k] = n[k + 1] = Vector3.up;
++            n[k + 2] = n[k + 3] = Vector3.down;
++        }
++        for (int i = 0; i < Segments; i++)
++        {
++            int k = i * 4, q = i * 12;
++            t[q] = k; t[q + 1] = k + 4; t[q + 2] = k + 1;
++            t[q + 3] = k + 1; t[q + 4] = k + 4; t[q + 5] = k + 5;
++            t[q + 6] = k + 2; t[q + 7] = k + 3; t[q + 8] = k + 6;
++            t[q + 9] = k + 3; t[q + 10] = k + 7; t[q + 11] = k + 6;
++        }
++        m = new Mesh { name = "Arco " + halfAngle, vertices = v, normals = n, triangles = t };
++        m.RecalculateBounds();
++        return arcs[halfAngle] = m;
++    }
++
++    // A translucent piece that grows from one size to another, drifts, spins round its own y and fades out; gone after life
++    // seconds. follow: it keeps its place relative to that transform. delay: seconds hidden before it starts.
++    Transform Wisp(Mesh mesh, Color tint, float alpha, float glow, Vector3 at, Quaternion rotation, Vector3 from, Vector3 to, float life,
++        Vector3 velocity = default, float spin = 0, Transform follow = null, float delay = 0)
++    {
++        Init();
++        var c = new Color(tint.r, tint.g, tint.b, alpha);
++        var g = glow > 0 ? new Color(tint.r * glow, tint.g * glow, tint.b * glow, 1) : Color.black;
++        var go = Piece(transform, "Efecto", mesh, BothFaces(Transparent(c, g)));
++        go.transform.SetPositionAndRotation(at, rotation);
++        go.transform.localScale = from;
++        if (delay > 0) go.SetActive(false);
++        wisps.Add(new WispState
++        {
++            T = go.transform, R = go.GetComponent<MeshRenderer>(), Follow = follow, Following = follow,
++            Offset = follow ? at - follow.position : at, From = from, To = to, Velocity = velocity,
++            Life = Mathf.Max(0.01f, life), Spin = spin, Delay = delay, Tint = c, Glow = g,
++        });
++        return go.transform;
++    }
++
++    void TickWisps(float dt)
++    {
++        block ??= new MaterialPropertyBlock();
++        for (int i = wisps.Count - 1; i >= 0; i--)
++        {
++            var w = wisps[i];
++            if (!w.T) { wisps.RemoveAt(i); continue; }
++            if (w.Delay > 0)
++            {
++                w.Delay -= dt;
++                if (w.Delay <= 0) w.T.gameObject.SetActive(true);
++                wisps[i] = w;
++                continue;
++            }
++            w.Age += dt;
++            if (w.Age >= w.Life || (w.Following && !w.Follow))
++            {
++                Destroy(w.T.gameObject);
++                wisps.RemoveAt(i);
++                continue;
++            }
++            float u = w.Age / w.Life, grow = 1 - (1 - u) * (1 - u), fade = 1 - u * u;
++            w.Offset += w.Velocity * dt;
++            w.T.position = w.Following ? w.Follow.position + w.Offset : w.Offset;
++            w.T.localScale = Vector3.Lerp(w.From, w.To, grow);
++            if (w.Spin != 0) w.T.Rotate(0, w.Spin * dt, 0, Space.Self);
++            block.SetColor(BaseColorId, new Color(w.Tint.r, w.Tint.g, w.Tint.b, w.Tint.a * fade));
++            block.SetColor(EmissionId, w.Glow * fade);
++            w.R.SetPropertyBlock(block);
++            wisps[i] = w;
++        }
++    }
++
++    void TickSkillFx(float dt)
++    {
++        TickWisps(dt);
++        TickBeams(dt);
++        TickAuras();
++    }
++
++    void ClearSkillFx()
++    {
++        wisps.Clear();
++        beams.Clear();
++        tinted.Clear();
++        auras.Clear();
++        debris = null;
++        host = null;
++    }
++
++    // A burst emitter of glowing cubes of one colour, made the first time that colour is asked for. rising: motes that float
++    // up (heals) instead of sparks that fall.
++    ParticleSystem Tinted(Color c, bool rising = false)
++    {
++        if (tinted.TryGetValue((c, rising), out var ps) && ps) return ps;
++        return tinted[(c, rising)] = Burst(rising ? "Motas" : "Chispas de color", transform, c, 3f, rising ? -0.12f : 0.3f);
++    }
++
++    ParticleSystem Debris => debris ? debris : (debris = Burst("Escombros", transform, EarthTint, 0f, 1.2f));
++
++    static Vector3 Floor(Vector3 p, float y = 0) => new Vector3(p.x, y, p.z);
++
++    static Vector3 Flat(Vector3 d)
++    {
++        d.y = 0;
++        return d.sqrMagnitude > 1e-6f ? d.normalized : Vector3.forward;
++    }
++
++    // ---------- Shapes ----------
++
++    // A crescent in front of centre, opening along forward. roll: 0 lies flat, 90 stands upright (an overhead cut).
++    void Slash(Vector3 centre, Vector3 forward, float radius, int halfAngle, float roll, Color tint, float life = SlashSeconds, float spin = 0, float delay = 0) =>
++        Wisp(Arc(halfAngle), tint, 0.85f, 3f, centre, Quaternion.LookRotation(forward) * Quaternion.Euler(0, 0, roll),
++            Vector3.one * radius * 0.55f, Vector3.one * radius, life, spin: spin, delay: delay);
++
++    // A ring lying on the floor, from one radius to another.
++    void GroundRing(Vector3 at, float from, float to, Color tint, float life, float delay = 0) =>
++        Wisp(RingMesh, tint, 0.9f, 2.5f, Floor(at, 0.06f), Quaternion.Euler(90, 0, 0), Vector3.one * from, Vector3.one * to, life, delay: delay);
++
++    // A ring standing upright, facing along forward: the shock of a blow that pushes.
++    void Shock(Vector3 at, Vector3 forward, float from, float to, Color tint, float life, Vector3 velocity = default, float delay = 0) =>
++        Wisp(RingMesh, tint, 0.8f, 2.5f, at, Quaternion.LookRotation(forward), Vector3.one * from, Vector3.one * to, life, velocity, delay: delay);
++
++    void Puff(Vector3 at, float from, float to, Color tint, float alpha, float glow, float life, Vector3 velocity = default, float delay = 0) =>
++        Wisp(sphere, tint, alpha, glow, at, Quaternion.identity, Vector3.one * from, Vector3.one * to, life, velocity, delay: delay);
++
++    // A thin line along dir that thins out as it goes.
++    void Streak(Vector3 at, Vector3 dir, float length, float width, Color tint, float life, float speed = 0, float delay = 0) =>
++        Wisp(cube, tint, 0.8f, 2.5f, at + dir * length * 0.5f, Quaternion.LookRotation(dir), new Vector3(width, width, length),
++            new Vector3(width * 0.15f, width * 0.15f, length * 1.3f), life, dir * speed, delay: delay);
++
++    // Tinted sparks and a quick flash where something lands.
++    void ElementBurst(Vector3 at, Vector3 dir, Color tint, bool heavy)
++    {
++        Emit(Tinted(tint), at, dir, heavy ? 14 : 8, heavy ? 5f : 3.5f, 0.04f, 0.4f, 0.9f);
++        Puff(at, 0.1f, heavy ? 0.9f : 0.55f, tint, 0.6f, 3f, ImpactFlashSeconds);
++    }
++
++    // The floor breaking under a blow: dark cracks, a ring, dust and stones thrown up.
++    void Crack(Vector3 at, float size)
++    {
++        at = Floor(at);
++        for (int i = 0; i < 5; i++)
++        {
++            var dir = Quaternion.Euler(0, i * 72 + Random.Range(-20f, 20f), 0) * Vector3.forward;
++            float length = size * Random.Range(0.6f, 1.1f);
++            Wisp(cube, CrackTint, 0.85f, 0, at + Vector3.up * 0.03f + dir * length * 0.5f, Quaternion.LookRotation(dir),
++                new Vector3(0.05f, 0.01f, length * 0.3f), new Vector3(0.07f, 0.01f, length), 1.2f);
++        }
++        GroundRing(at, 0.2f, size, EarthTint, 0.35f);
++        Emit(Debris, at + Vector3.up * 0.1f, Vector3.up, 12, 4.5f, 0.09f, 0.8f, 0.6f);
++        Emit(dust, at + Vector3.up * 0.1f, Vector3.up, 10, 1.6f, 0.11f, 0.7f, 1f);
++    }
++
++    // A beam from one point along dir: a white core inside a wide tinted halo, a flash at each end; it widens at once and thins out.
++    void Beam(Vector3 from, Vector3 dir, float length, Color tint, float halfWidth)
++    {
++        var root = new GameObject("Rayo");
++        root.transform.SetParent(transform, false);
++        var to = from + dir * length;
++        var halo = Line(root.transform, "Halo", tint, 0.4f, 2.5f, 2);
++        var core = Line(root.transform, "Nucleo", Color.white, 0.95f, 4f, 2);
++        halo.SetPosition(0, from); halo.SetPosition(1, to);
++        core.SetPosition(0, from); core.SetPosition(1, to);
++        halo.widthMultiplier = core.widthMultiplier = 0.01f;
++        beams.Add(new BeamState { Root = root, Core = core, Halo = halo, Width = Mathf.Max(0.2f, halfWidth * 2) });
++        Puff(from, 0.2f, 0.9f, tint, 0.6f, 4f, BeamSeconds * 0.5f);
++        Puff(to, 0.3f, 1.6f, tint, 0.6f, 4f, BeamSeconds);
++        Emit(Tinted(tint), to, -dir, 18, 5f, 0.05f, 0.5f, 1.2f);
++    }
++
++    void TickBeams(float dt)
++    {
++        for (int i = beams.Count - 1; i >= 0; i--)
++        {
++            var b = beams[i];
++            b.Age += dt;
++            if (!b.Root || b.Age >= BeamSeconds)
++            {
++                if (b.Root) Destroy(b.Root);
++                beams.RemoveAt(i);
++                continue;
++            }
++            float u = b.Age / BeamSeconds;
++            float w = b.Width * (u < BeamRise ? u / BeamRise : 1 - (u - BeamRise) / (1 - BeamRise));
++            b.Halo.widthMultiplier = Mathf.Max(0.01f, w * (1 + 0.12f * Mathf.Sin(b.Age * 60)));
++            b.Core.widthMultiplier = Mathf.Max(0.005f, w * 0.3f);
++            beams[i] = b;
++        }
++    }
++
++    static LineRenderer Line(Transform parent, string name, Color tint, float alpha, float glow, int points, bool world = true)
++    {
++        var go = new GameObject(name);
++        go.transform.SetParent(parent, false);
++        var l = go.AddComponent<LineRenderer>();
++        l.useWorldSpace = world;
++        l.positionCount = points;
++        l.numCapVertices = 3;
++        l.sharedMaterial = Transparent(new Color(tint.r, tint.g, tint.b, alpha), new Color(tint.r * glow, tint.g * glow, tint.b * glow, 1));
++        l.shadowCastingMode = ShadowCastingMode.Off;
++        l.receiveShadows = false;
++        return l;
++    }
++
++    // ---------- Skills ----------
++
++    // One hit of a recipe as it resolves. origin: the caster (at any height: the effects take the floor's); forward: its
++    // facing; hit: which of the recipe's hits this is, from 0; reach: metres the hit covers (the weapon's reach, or the
++    // recipe's range); target: where a Ground skill lands or the ally an Ally skill touches.
++    public void SkillStrike(SkillRecipe r, int hit, Vector3 origin, Vector3 forward, float reach, Vector3 target)
++    {
++        if (!this || r == null) return;
++        forward = Flat(forward);
++        var feet = Floor(origin);
++        var chest = feet + Vector3.up * ChestHeight;
++        var right = Vector3.Cross(Vector3.up, forward);
++        var spot = Floor(target);
++        int side = hit % 2 == 0 ? 1 : -1;
++        reach = Mathf.Max(reach, 1f);
++        var tint = r.Element != Element.None ? ElementColor(r.Element) : r.Pure || r.Resource == SkillResource.Mana ? PureTint
++            : r.Resource == SkillResource.Ki ? KiTint : SteelTint;
++        switch (r.Id)
++        {
++            case "wide_slash":
++                Slash(chest, forward, reach, 60, -14, SteelTint);
++                Slash(chest, forward, reach * 0.8f, 60, -14, Color.white, SlashSeconds * 0.7f);
++                break;
++            case "steel_whirl":
++                Slash(chest, forward, reach, 170, 8 * side, SteelTint, WhirlSeconds, WhirlSpin * side);
++                Slash(chest + Vector3.down * 0.35f, -forward, reach * 0.75f, 170, -8 * side, Color.white, WhirlSeconds, WhirlSpin * side);
++                break;
++            case "breaker":
++                Slash(chest + Vector3.up * 0.3f, forward, reach + 0.4f, 60, 90, SteelTint);
++                Crack(feet + forward * reach, 1.6f);
++                break;
++            case "shoulder_charge":
++                Shock(chest + forward * reach * 0.8f, forward, 0.3f, 1.3f, WindTint, 0.25f);
++                Emit(sparks, chest + forward * reach * 0.8f, forward, 10, 5f, 0.035f, 0.3f, 0.8f);
++                break;
++            case "shield_slam":
++                Shock(chest + forward * reach * 0.8f, forward, 0.3f, 1.6f, SteelTint, 0.28f);
++                Shock(chest + forward * reach * 0.8f, forward, 0.2f, 1f, Color.white, 0.2f, delay: 0.05f);
++                Emit(sparks, chest + forward * reach * 0.8f, forward, 16, 6f, 0.035f, 0.3f, 0.9f);
++                break;
++            case "iron_stomp":
++                GroundRing(feet, 0.4f, reach, EarthTint, 0.4f);
++                GroundRing(feet, 0.3f, reach * 0.7f, SteelTint, 0.35f, 0.08f);
++                for (int i = 0; i < 8; i++)
++                    Emit(Debris, feet + Quaternion.Euler(0, i * 45, 0) * forward * reach * 0.5f + Vector3.up * 0.1f, Vector3.up, 3, 4.5f, 0.09f, 0.8f, 0.5f);
++                Emit(dust, feet + Vector3.up * 0.1f, Vector3.up, 12, 1.8f, 0.11f, 0.7f, 1f);
++                break;
++            case "double_stab":
++            {
++                var from = chest + right * 0.18f * side + forward * 0.4f;
++                Streak(from, forward, reach, 0.05f, SteelTint, 0.16f);
++                Puff(from + forward * reach, 0.05f, 0.35f, Color.white, 0.7f, 4f, 0.12f);
++                break;
++            }
++            case "ambush":
++                Puff(chest + forward * reach * 0.8f, 0.2f, 1.4f, DarkTint, 0.7f, 2f, 0.3f);
++                Slash(chest + Vector3.up * 0.3f, forward, reach + 0.3f, 60, 90, UmbralSpark);
++                Slash(chest, forward, reach, 60, -60, Color.white, SlashSeconds * 0.7f, delay: 0.04f);
++                break;
++            case "advantage_leap":
++                Slash(chest, forward, Mathf.Min(reach, 2.2f), 60, 35, SteelTint); // a caster may pass the leap's range as reach
++                break;
++            case "smoke_veil":
++                for (int i = 0; i < 9; i++)
++                {
++                    var off = Random.insideUnitCircle * 0.8f;
++                    var at = feet + new Vector3(off.x, Random.Range(0.4f, 1.6f), off.y);
++                    Puff(at, 0.3f, Random.Range(1.4f, 2.2f), SmokeTint, 0.55f, 0, Random.Range(1.4f, 2f), new Vector3(off.x * 0.5f, 0.3f, off.y * 0.5f));
++                }
++                break;
++            case "knuckle_burst":
++            {
++                var at = chest + forward * Mathf.Min(reach, 1.4f) + right * ((hit % 3 - 1) * 0.22f) + Vector3.up * (hit % 2 * 0.15f);
++                Puff(at, 0.08f, 0.5f, KiTint, 0.7f, 4f, 0.14f);
++                Emit(Tinted(KiTint), at, forward, 6, 4f, 0.03f, 0.2f, 0.9f);
++                break;
++            }
++            case "rift_palm":
++                for (int i = 0; i < 3; i++)
++                    Shock(chest + forward * 0.5f, forward, 0.15f * (i + 1), 0.6f * (i + 1), WindTint, 0.3f, forward * (6 + 2 * i), 0.04f * i);
++                break;
++            case "low_sweep":
++                Slash(feet + Vector3.up * 0.25f, forward, reach, 170, 0, KiTint, WhirlSeconds, WhirlSpin);
++                break;
++            case "fist_path": // CombatFx.FistRay draws it
++                break;
++            case "fleeting_step":
++                Wisp(sphere, KiTint, 0.45f, 2f, feet + Vector3.up * 0.9f, Quaternion.identity, new Vector3(0.5f, 1.6f, 0.5f), new Vector3(0.2f, 1.8f, 0.2f), 0.35f);
++                break;
++            case "war_cry":
++                Wisp(RingMesh, RageTint, 0.9f, 3f, chest, Quaternion.Euler(90, 0, 0), Vector3.one * 0.3f, Vector3.one * ShoutRadius, ShoutSeconds);
++                Wisp(RingMesh, RageTint, 0.9f, 3f, chest, Quaternion.Euler(90, 0, 0), Vector3.one * 0.3f, Vector3.one * ShoutRadius * 0.7f, ShoutSeconds, delay: 0.12f);
++                break;
++            case "challenge":
++                Wisp(RingMesh, HeavyWarn, 0.9f, 3f, chest, Quaternion.Euler(90, 0, 0), Vector3.one * 0.3f, Vector3.one * reach, ShoutSeconds);
++                break;
++            case "iron_stance":
++                GroundRing(feet, 1.6f, 0.5f, SteelTint, 0.45f);
++                Puff(feet + Vector3.up * 0.9f, 2.2f, 1.6f, SteelTint, 0.25f, 1f, 0.4f);
++                Emit(dust, feet + Vector3.up * 0.05f, Vector3.up, 6, 1.5f, 0.1f, 0.6f, 1f);
++                break;
++            case "shield_riposte":
++            {
++                var at = chest + forward * 0.7f + Vector3.up * 0.2f;
++                Shock(at, forward, 0.5f, 0.12f, SteelTint, 0.25f);
++                Emit(flash, at, Vector3.up, 14, 4f, 0.035f, 0.3f, 1f);
++                break;
++            }
++            case "mana_wave":
++                for (int i = 0; i < 3; i++)
++                    Wisp(Arc(45), PureTint, 0.75f, 3f, feet + Vector3.up * 0.9f, Quaternion.LookRotation(forward), Vector3.one * 0.5f,
++                        Vector3.one * reach, 0.3f + 0.1f * i, delay: 0.05f * i);
++                break;
++            case "mana_beam":
++                Beam(chest + forward * 0.4f, forward, reach, PureTint, r.Radius);
++                break;
++            case "arcane_orb":
++                Puff(spot + Vector3.up * 0.4f, 0.4f, r.Radius * 2, PureTint, 0.5f, 3f, 0.45f);
++                GroundRing(spot, 0.3f, r.Radius, PureTint, 0.4f);
++                break;
++            case "relief_circle":
++                GroundRing(spot, r.Radius * 0.2f, r.Radius, HealTint, 0.6f);
++                GroundRing(spot, r.Radius * 0.2f, r.Radius, LightTint, 0.6f, 0.15f);
++                for (int i = 0; i < 24; i++)
++                {
++                    var off = Random.insideUnitCircle * r.Radius;
++                    Emit(Tinted(i % 3 == 0 ? LightTint : HealTint, true), spot + new Vector3(off.x, Random.Range(0.1f, 0.6f), off.y), Vector3.up, 1, 1.2f, 0.05f, 1.1f, 0.2f);
++                }
++                break;
++            case "serene_mantle":
++                Puff(spot + Vector3.up * 0.9f, 0.6f, MantleSize, LightTint, 0.3f, 1.5f, MantleSeconds);
++                GroundRing(spot, 0.3f, MantleSize * 0.5f, LightTint, MantleSeconds * 0.6f);
++                break;
++            case "feather_downpour":
++                for (int i = 0; i < DownpourStreaks; i++)
++                {
++                    var off = Random.insideUnitCircle * r.Radius;
++                    Wisp(cube, Color.white, 0.85f, 2f, spot + new Vector3(off.x, DownpourHeight, off.y), Quaternion.Euler(90, 0, 0),
++                        new Vector3(0.03f, 0.03f, 1.2f), new Vector3(0.01f, 0.01f, 1.2f), DownpourHeight / DownpourSpeed, Vector3.down * DownpourSpeed, delay: i * 0.01f);
++                }
++                GroundRing(spot, r.Radius * 0.5f, r.Radius, SteelTint, 0.3f, DownpourHeight / DownpourSpeed);
++                break;
++            case "penumbra_pool":
++                for (int i = 0; i < 6; i++)
++                {
++                    var off = Random.insideUnitCircle * r.Radius;
++                    Puff(spot + new Vector3(off.x, 0.15f, off.y), 0.15f, 0.7f, DarkTint, 0.6f, 1.5f, 0.7f, Vector3.up * 0.6f, i * 0.05f);
++                }
++                Emit(Tinted(PoisonTint, true), spot + Vector3.up * 0.2f, Vector3.up, 8, 1f, 0.04f, 0.9f, 1.5f);
++                break;
++            default:
++                switch (r.Shape)
++                {
++                    case SkillShape.Shot: return; // the projectile is the effect (DressShot)
++                    case SkillShape.Melee: Slash(chest, forward, Mathf.Max(reach, 1.2f), 60, 25 * side, tint); break;
++                    case SkillShape.Cone:
++                        Wisp(Arc(Mathf.Clamp(Mathf.RoundToInt(r.Angle * 0.5f), 10, 175)), tint, 0.75f, 3f, feet + Vector3.up * 0.9f,
++                            Quaternion.LookRotation(forward), Vector3.one * 0.5f, Vector3.one * reach, 0.35f);
++                        break;
++                    case SkillShape.Area: GroundRing(feet, 0.3f, reach, tint, 0.4f); break;
++                    case SkillShape.Ground: GroundRing(spot, 0.3f, Mathf.Max(0.5f, r.Radius), tint, 0.4f); break;
++                    case SkillShape.Line: Beam(chest + forward * 0.4f, forward, reach, tint, r.Radius); break;
++                    case SkillShape.Ally: GroundRing(spot, 0.9f, 0.3f, tint, 0.45f); break;
++                    default: GroundRing(feet, 1.2f, 0.4f, tint, 0.4f); break;
++                }
++                break;
++        }
++        SkillEffects++;
++    }
++
++    // A basic swing's trace by weapon family, shown as the blow lands (delay seconds from now): thrusting weapons leave a
++    // line, fists a short burst, daggers a small quick cut, the rest a crescent whose tilt follows the combo.
++    public void SwingArc(Vector3 origin, Vector3 forward, float reach, WeaponFamily family, int step, bool heavy, bool twoHanded, float delay)
++    {
++        if (!this) return;
++        forward = Flat(forward);
++        var chest = Floor(origin) + Vector3.up * ChestHeight;
++        reach = Mathf.Max(reach, 0.8f);
++        float life = heavy ? SlashSeconds * 1.3f : SlashSeconds * 0.8f;
++        switch (family)
++        {
++            case WeaponFamily.Spear:
++            case WeaponFamily.Rapier:
++                Streak(chest + forward * 0.4f, forward, reach, heavy ? 0.06f : 0.035f, SteelTint, life * 0.8f, delay: delay);
++                break;
++            case WeaponFamily.Gauntlets:
++                Puff(chest + forward * Mathf.Min(reach, 1.3f) + Vector3.Cross(Vector3.up, forward) * (step % 2 == 0 ? -0.15f : 0.15f),
++                    0.06f, heavy ? 0.6f : 0.35f, KiTint, 0.6f, 3f, life * 0.6f, delay: delay);
++                break;
++            case WeaponFamily.Dagger:
++                Slash(chest, forward, reach, 35, step % 2 == 0 ? -40 : 40, SteelTint, life * 0.7f, delay: delay);
++                break;
++            default:
++            {
++                bool chop = family is WeaponFamily.Mace or WeaponFamily.Axe;
++                float roll = heavy || chop ? (step % 3 == 1 ? 60 : 90) : step % 3 == 0 ? -25 : step % 3 == 1 ? 155 : 90;
++                Slash(chest + Vector3.up * (roll == 90 ? 0.3f : 0), forward, reach, twoHanded ? 75 : 55, roll, SteelTint, life, delay: delay);
++                break;
++            }
++        }
++    }
++
++    // Lines of rushing air along a dash, from origin along dir: the player runs through them, a watcher sees them trail.
++    public void SpeedLines(Vector3 origin, Vector3 dir, float length)
++    {
++        if (!this || length < 0.5f) return;
++        dir = Flat(dir);
++        var centre = Floor(origin) + Vector3.up * 1.2f;
++        var side = Vector3.Cross(Vector3.up, dir);
++        for (int i = 0; i < SpeedLineCount; i++)
++        {
++            var off = Quaternion.AngleAxis(i * (360f / SpeedLineCount) + Random.Range(-15f, 15f), dir) * side * Random.Range(0.45f, 0.8f);
++            float len = Random.Range(0.8f, 1.6f);
++            Wisp(cube, WindTint, 0.6f, 1.5f, centre + off + dir * Random.Range(0.3f, length), Quaternion.LookRotation(dir),
++                new Vector3(0.025f, 0.025f, len), new Vector3(0.004f, 0.004f, len * 1.4f), SpeedLineSeconds, -dir * 4f);
++        }
++    }
++
++    // Where a body vanishes from, or appears at, in a blink.
++    public void BlinkPuff(Vector3 at)
++    {
++        if (!this) return;
++        var feet = Floor(at);
++        for (int i = 0; i < 5; i++)
++        {
++            var off = Random.insideUnitCircle * 0.35f;
++            Puff(feet + new Vector3(off.x, 0.3f + i * 0.3f, off.y), 0.25f, 0.9f, SootTint, 0.6f, 0, 0.45f, new Vector3(off.x, 0.5f, off.y));
++        }
++        Emit(Tinted(UmbralSpark), feet + Vector3.up * 0.9f, Vector3.up, 10, 2.5f, 0.03f, 0.4f, 1.5f);
++        SkillEffects++;
++    }
++
++    // Green and gold motes rising round whoever was just healed. at: the feet (or any point above them).
++    public void HealMotes(Vector3 at)
++    {
++        if (!this) return;
++        var feet = Floor(at);
++        for (int i = 0; i < 14; i++)
++        {
++            var off = Random.insideUnitCircle.normalized * Random.Range(0.3f, 0.55f);
++            Emit(Tinted(i % 3 == 0 ? LightTint : HealTint, true), feet + new Vector3(off.x, Random.Range(0.1f, 1.1f), off.y), Vector3.up, 1, 1.3f, 0.045f, 0.9f, 0.15f);
++        }
++    }
++
++    // ---------- Projectiles ----------
++
++    // The size of a spell's core in flight: a shard of ice and a dart of pure mana are long, fire and shadow are big.
++    public static Vector3 ShotCore(Element e) => e switch
++    {
++        Element.Fire => Vector3.one * 0.2f,
++        Element.Ice => new Vector3(0.07f, 0.07f, 0.36f),
++        Element.Lightning => Vector3.one * 0.1f,
++        Element.Dark => Vector3.one * 0.18f,
++        Element.Light => Vector3.one * 0.1f,
++        Element.None => new Vector3(0.06f, 0.06f, 0.3f),
++        _ => Vector3.one * 0.14f,
++    };
++
++    // What a projectile carries in flight, and the flash where it leaves from: an arrow a thin streak, a thrown dagger a wider
++    // one, a spell its element's trail, particles and light. Returns the zigzag of a lightning bolt (Crackle moves it), else null.
++    public LineRenderer DressShot(Transform shot, bool arrow, bool dagger, Element e, Vector3 from, Vector3 dir)
++    {
++        if (!this) return null;
++        SkillEffects++;
++        if (arrow || dagger)
++        {
++            Trail(shot, dagger ? SteelTint : Color.white, dagger ? DaggerTrailWidth : ArrowTrailWidth, ArrowTrailSeconds, 1.5f);
++            return null;
++        }
++        var c = SpellColor(e);
++        Puff(from, 0.08f, 0.45f, c, 0.7f, 4f, LaunchFlashSeconds);
++        Emit(Tinted(c), from, dir, 6, 4f, 0.03f, 0.25f, 0.6f);
++        switch (e)
++        {
++            case Element.Fire:
++                Trail(shot, c, 0.26f, 0.22f, 3f);
++                ShotParticles(shot, "Llamas", c, 3f, cube, 5f, 0.35f, 0.13f, 0.07f, -0.25f, 0.3f);
++                ShotParticles(shot, "Brasas", EmberTint, 4f, cube, 1.5f, 0.7f, 0.035f, 0.1f, 0.5f, 1.2f);
++                ShotLight(shot, c, 5f, 2.2f);
++                return null;
++            case Element.Ice:
++                Trail(shot, c, 0.07f, 0.3f, 2f);
++                ShotParticles(shot, "Escarcha", FrostTint, 1f, cube, 4f, 0.6f, 0.07f, 0.08f, 0.05f, 0.2f);
++                return null;
++            case Element.Lightning:
++            {
++                Trail(shot, c, 0.05f, 0.1f, 4f);
++                ShotParticles(shot, "Chispas", c, 4f, cube, 4f, 0.12f, 0.03f, 0.12f, 0, 3f);
++                ShotLight(shot, c, 4f, 1.8f);
++                var bolt = Line(shot, "Rayo", c, 0.9f, 4f, CracklePoints, false);
++                bolt.widthMultiplier = 0.04f;
++                Crackle(bolt);
++                return bolt;
++            }
++            case Element.Dark:
++                Trail(shot, c, 0.2f, 0.35f, 1.2f);
++                ShotParticles(shot, "Humo", SootTint, 0, sphere, 4f, 0.7f, 0.2f, 0.06f, -0.05f, 0.2f);
++                ShotParticles(shot, "Ascuas", UmbralSpark, 3f, cube, 1.5f, 0.4f, 0.03f, 0.12f, 0, 0.5f);
++                return null;
++            case Element.Light:
++                Trail(shot, c, 0.08f, 0.3f, 4f);
++                ShotParticles(shot, "Destellos", c, 5f, cube, 3f, 0.4f, 0.03f, 0.1f, 0, 0.6f);
++                ShotLight(shot, c, 6f, 2.5f);
++                return null;
++            case Element.Nature:
++                Trail(shot, c, 0.08f, 0.25f, 2f);
++                ShotParticles(shot, "Esporas", c, 1.5f, cube, 3f, 0.6f, 0.04f, 0.1f, -0.03f, 0.3f);
++                return null;
++            default:
++                Trail(shot, c, 0.06f, 0.28f, 3.5f);
++                ShotParticles(shot, "Motas", c, 4f, cube, 2.5f, 0.3f, 0.025f, 0.06f, 0, 0.4f);
++                return null;
++        }
++    }
++
++    // A new zigzag behind a lightning bolt, in its own space (it flies along +z).
++    public static void Crackle(LineRenderer bolt)
++    {
++        int n = bolt.positionCount;
++        for (int i = 0; i < n; i++)
++        {
++            var j = i == 0 ? Vector2.zero : Random.insideUnitCircle * CrackleJitter;
++            bolt.SetPosition(i, new Vector3(j.x, j.y, -CrackleLength * i / (n - 1f)));
++        }
++    }
++
++    // Where a shot ends on something: an arrow a few sparks, a spell its element's burst.
++    public void ShotImpact(Vector3 at, Vector3 dir, bool arrow, Element e)
++    {
++        if (!this) return;
++        dir = dir.sqrMagnitude > 1e-6f ? dir.normalized : Vector3.forward;
++        if (arrow) { Emit(sparks, at, -dir, 5, 3f, 0.025f, 0.2f, 0.9f); return; }
++        var c = SpellColor(e);
++        ElementBurst(at, -dir, c, false);
++        switch (e)
++        {
++            case Element.Fire:
++                Emit(Tinted(EmberTint), at, Vector3.up, 12, 3.5f, 0.035f, 0.6f, 1.2f);
++                Puff(at, 0.2f, 1.1f, c, 0.5f, 3f, 0.25f);
++                break;
++            case Element.Ice:
++                Emit(Tinted(FrostTint), at, -dir, 12, 4.5f, 0.05f, 0.45f, 1.6f);
++                Puff(at, 0.2f, 0.9f, FrostTint, 0.35f, 1f, 0.5f);
++                break;
++            case Element.Lightning:
++                Puff(at, 0.1f, 0.9f, Color.white, 0.7f, 5f, 0.08f);
++                Emit(Tinted(c), at, Vector3.up, 10, 7f, 0.025f, 0.15f, 2f);
++                break;
++            case Element.Dark:
++                Puff(at, 0.2f, 1f, SootTint, 0.6f, 0, 0.5f, Vector3.up * 0.4f);
++                Emit(Tinted(UmbralSpark), at, -dir, 8, 3f, 0.03f, 0.4f, 1.5f);
++                break;
++            case Element.Light:
++                Puff(at, 0.1f, 1f, Color.white, 0.6f, 5f, 0.2f);
++                Emit(Tinted(c, true), at, Vector3.up, 8, 1.5f, 0.035f, 0.7f, 1.5f);
++                break;
++        }
++    }
++
++    static void Trail(Transform shot, Color tint, float width, float seconds, float glow)
++    {
++        var go = new GameObject("Estela");
++        go.transform.SetParent(shot, false);
++        var t = go.AddComponent<TrailRenderer>();
++        t.time = seconds;
++        t.startWidth = width;
++        t.endWidth = 0;
++        t.minVertexDistance = 0.05f;
++        t.numCapVertices = 2;
++        t.sharedMaterial = Transparent(new Color(tint.r, tint.g, tint.b, 0.7f), new Color(tint.r * glow, tint.g * glow, tint.b * glow, 1));
++        t.shadowCastingMode = ShadowCastingMode.Off;
++        t.receiveShadows = false;
++    }
++
++    // Particles left behind along the flight (per metre, so a fast shot leaves as many as a slow one).
++    static void ShotParticles(Transform shot, string name, Color c, float glow, Mesh mesh, float perMetre, float life, float size, float radius, float gravity, float speed)
++    {
++        var ps = Particles(name, shot, c, glow, mesh, true);
++        var main = ps.main;
++        main.startLifetime = new ParticleSystem.MinMaxCurve(life * 0.6f, life);
++        main.startSize = new ParticleSystem.MinMaxCurve(size * 0.6f, size);
++        main.startSpeed = speed;
++        main.gravityModifier = gravity;
++        var emission = ps.emission;
++        emission.rateOverTime = 0;
++        emission.rateOverDistance = perMetre;
++        var shape = ps.shape;
++        shape.enabled = true;
++        shape.shapeType = ParticleSystemShapeType.Sphere;
++        shape.radius = radius;
++    }
++
++    static void ShotLight(Transform shot, Color c, float range, float intensity)
++    {
++        var go = new GameObject("Luz");
++        go.transform.SetParent(shot, false);
++        var l = go.AddComponent<Light>();
++        l.type = LightType.Point;
++        l.color = c;
++        l.range = range;
++        l.intensity = intensity;
++        l.shadows = LightShadows.None;
++    }
++
++    // ---------- Buff auras ----------
++
++    // Every fighter with a buff carries its aura while the buff lasts: read from each one's BuffSet, so it does not matter who granted it.
++    void TickAuras()
++    {
++        if (!host) host = GetComponentInParent<ArenaBootstrap>();
++        if (!host) return;
++        var p = host.Player;
++        if (p) SyncAuras(p.transform, p.Buffs, p.Alive, PlayerAuraY);
++        var enemies = host.Enemies;
++        for (int i = 0; i < enemies.Count; i++)
++        {
++            var e = enemies[i];
++            if (e) SyncAuras(e.transform, e.Buffs, e.Alive, EnemyAuraY);
++        }
++        if (Time.time < auraPruneAt) return;
++        auraPruneAt = Time.time + AuraPruneSeconds;
++        List<Transform> gone = null;
++        foreach (var kv in auras)
++            if (!kv.Key) (gone ??= new List<Transform>()).Add(kv.Key);
++        if (gone != null) foreach (var t in gone) auras.Remove(t);
++    }
++
++    void SyncAuras(Transform who, BuffSet buffs, bool alive, float y)
++    {
++        auras.TryGetValue(who, out var set);
++        for (int i = 0; i < BuffCount; i++)
++        {
++            bool on = alive && buffs.Has((Buff)i);
++            if (on && (set == null || !set[i]))
++            {
++                if (set == null) auras[who] = set = new ParticleSystem[BuffCount];
++                set[i] = BuffAura(who, (Buff)i, y);
++            }
++            else if (!on && set != null && set[i])
++            {
++                Destroy(set[i].gameObject);
++                set[i] = null;
++            }
++        }
++    }
++
++    // Motes rising from a ring round the feet: red embers for Fortaleza, quick pale streaks for Celeridad, slow steel flakes
++    // for Guardia, slow gold for Bendición, quick gold for Frenesí.
++    static ParticleSystem BuffAura(Transform who, Buff b, float y)
++    {
++        var (c, glow, rate, life, size, rise) = b switch
++        {
++            Buff.Might => (RageTint, 3f, 16f, 0.9f, 0.035f, 1.6f),
++            Buff.Haste => (WindTint, 2.5f, 20f, 0.45f, 0.022f, 3.2f),
++            Buff.Guard => (SteelTint, 1f, 9f, 1.4f, 0.05f, 0.6f),
++            Buff.Bless => (LightTint, 3f, 9f, 1.5f, 0.03f, 0.7f),
++            _ => (KiTint, 3f, 18f, 0.5f, 0.028f, 2.4f),
++        };
++        var ps = Particles("Aura " + b, who, c, glow, cube, true);
++        ps.transform.localPosition = new Vector3(0, y, 0);
++        var main = ps.main;
++        main.startLifetime = life;
++        main.startSize = size;
++        var emission = ps.emission;
++        emission.rateOverTime = rate;
++        var shape = ps.shape;
++        shape.enabled = true;
++        shape.shapeType = ParticleSystemShapeType.Circle;
++        shape.radius = AuraRadius;
++        shape.radiusThickness = 0;
++        shape.rotation = new Vector3(90, 0, 0);
++        var vel = ps.velocityOverLifetime;
++        vel.enabled = true;
++        vel.space = ParticleSystemSimulationSpace.World;
++        vel.y = new ParticleSystem.MinMaxCurve(rise);
++        return ps;
++    }
++}
+diff --git a/Juego/Assets/Tests/PlayMode/ArenaSkillFxGalleryTests.cs b/Juego/Assets/Tests/PlayMode/ArenaSkillFxGalleryTests.cs
+new file mode 100644
+index 0000000..86f829d
+--- /dev/null
++++ b/Juego/Assets/Tests/PlayMode/ArenaSkillFxGalleryTests.cs
+@@ -0,0 +1,59 @@
++using System.Collections;
++using System.Collections.Generic;
++using System.Linq;
++using AdventurersGuild.Core;
++using NUnit.Framework;
++using UnityEngine;
++using UnityEngine.TestTools;
++
++// Every skill of every base class, fired once by the player at a goblin standing in front: each must show something of its
++// own. CombatFx.SkillEffects counts what a skill spawns (its strike, its projectiles, its blink), not the sparks of the hit.
++public class ArenaSkillFxGalleryTests : ArenaFixture
++{
++    const int Level = 20;            // past the last unlock (15)
++    const float FoeDistance = 2.2f;  // metres: inside every melee reach, in front of every shot
++    const float SettleSeconds = 1.2f; // lets a guard window (Contragolpe de Escudo) and a dash end before the next skill
++
++    // The loadout each class fires its skills with (ArenaBootstrap.LoadoutNames).
++    static readonly (AdventurerClass cls, SkillRecipe[] skills, int loadout)[] Classes =
++    {
++        (AdventurerClass.Warrior, SkillCatalog.Warrior, 2),  // two-handed
++        (AdventurerClass.Knight, SkillCatalog.Knight, 0),    // sword and shield
++        (AdventurerClass.Thief, SkillCatalog.Thief, 1),      // two weapons
++        (AdventurerClass.Brawler, SkillCatalog.Brawler, 1),
++        (AdventurerClass.Marksman, SkillCatalog.Marksman, 3), // bow
++        (AdventurerClass.Sorcerer, SkillCatalog.Sorcerer, 4), // staff
++        (AdventurerClass.Warlock, SkillCatalog.Warlock, 4),
++        (AdventurerClass.Healer, SkillCatalog.Healer, 4),
++    };
++
++    [UnityTest, Timeout(600000)]
++    public IEnumerator EverySkillOfEveryClassShowsAnEffect()
++    {
++        var problems = new List<string>();
++        foreach (var (cls, skills, loadout) in Classes)
++        {
++            Arena.UseBuild(StatRules.Suggested(cls, Level), "prueba de efectos", cls);
++            Arena.SelectLoadout(loadout, 0);
++            Assert.AreSame(skills, Player.Skills.Slots, $"{cls}: its own skill set is on the bar");
++            for (int slot = 0; slot < skills.Length; slot++)
++            {
++                var r = skills[slot];
++                Arena.Clear();
++                Player.SetStats(Player.Stats); // health, vigor and mana full again
++                Player.Ki.Gain(Player.Ki.Max);
++                var goblin = SpawnInFront(Goblin(GoblinWeapon.Club, EnemyTrait.Armoured), FoeDistance);
++                yield return Ready(goblin);
++                int before = Arena.Fx.SkillEffects;
++                Player.UseSkill(slot);
++                float until = Time.time + r.Prep + r.Interval + 3f;
++                while (Arena.Fx.SkillEffects == before && Time.time < until) yield return null;
++                if (Arena.Fx.SkillEffects == before)
++                    problems.Add($"{cls} / {r.Id}: no effect spawned (last note: {Arena.Notes.LastOrDefault()})");
++                yield return WaitUntil(() => Player.Cast == null && Player.Current == ArenaPlayer.Action.Idle, 8, $"{r.Id} finished");
++                yield return Wait(SettleSeconds);
++            }
++        }
++        Assert.IsEmpty(problems, string.Join("\n", problems));
++    }
++}

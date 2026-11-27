@@ -42,7 +42,7 @@ python E:\GremioAventureros\herramientas\cola.py estado
 
 ## Avisos del autor (2026-11-27)
 - El Blender abierto **ya está conectado por MCP** (Blender 5.2.1, comprobado a las 04:46): se puede usar, con turno.
-- **Texturas 2K en toda ropa que se cree y también al probarla** (color, rugosidad y normal), nunca el aspecto de «plastilina». Se usan las que ya están descargadas; si falta un juego, se anota la pregunta, no se descarga.
+- **Texturas 2K en toda ropa que se cree y también al probarla** (color, rugosidad y normal), nunca el aspecto de «plastilina». Se usan las que ya están descargadas; si falta un juego, se descarga de Poly Haven (CC0) y se anota en `Terceros/LEEME.md` (autor, 2026-11-27).
 
 ## Seguir sin «sigue»
 - Encadenar las tandas ya aprobadas; no terminar el turno esperando un «sigue».
@@ -52,7 +52,7 @@ python E:\GremioAventureros\herramientas\cola.py estado
 - Sin trabajo aprobado pendiente: decirlo y terminar. No inventar trabajo.
 
 ## No hacer
-Descargar assets, comprar, crear cuentas, borrar o pisar trabajo ajeno, `git reset` / `stash` / `checkout` / `switch`, tocar permisos, usar reinicios de cupo, publicar algo fuera del repositorio privado, apagar la PC. Una acción que el permiso niega no se rodea: se anota y se sigue.
+Descargar assets que no sean de uso comercial libre, comprar, crear cuentas, borrar o pisar trabajo ajeno, `git reset` / `stash` / `checkout` / `switch`, tocar permisos, usar reinicios de cupo, publicar algo fuera del repositorio privado, apagar la PC. Una acción que el permiso niega no se rodea: se anota y se sigue.
 
 ## Cuidados
 - Commit por tanda, en verde, solo con rutas explícitas de lo propio. El push lo hace el coordinador.
