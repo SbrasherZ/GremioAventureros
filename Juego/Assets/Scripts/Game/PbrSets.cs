@@ -61,6 +61,9 @@ public static class PbrSets
         { "Paja", new Use("thatch_roof_angled", 0.54f) },
         { "Ladrillo", new Use("medieval_red_brick", 2f) },
         { "Tejido", new Use("rough_linen", 0.271f) },
+        { "Roca", new Use("mossy_rock", 2f) },
+        { "SillaresMusgo", new Use("mossy_stone_wall", 2.5f) },
+        { "CortezaPino", new Use("pine_bark", 1f) },
     };
 
     // Set id -> base, normal, mask; null when the set is not in Resources.

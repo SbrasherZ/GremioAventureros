@@ -189,7 +189,8 @@ public class ForestOutingTests
         int firstTree = standingTrees[0];
         var firstChunkBefore = Arena.TreeChunkObjectForTest(firstTree);
         Assert.IsNotNull(firstChunkBefore, "standing tree must belong to a tree chunk mesh");
-        int firstChunkTrisBefore = TotalTrianglesIn(firstChunkBefore);
+        // Scanned trees are instances of the greenery field, not meshes under the chunk object: count both.
+        int firstChunkTrisBefore = Arena.TreeChunkTrianglesForTest(firstTree);
 
         int otherChunkTree = -1;
         for (int i = 1; i < standingTrees.Count; i++)
@@ -212,7 +213,7 @@ public class ForestOutingTests
         Assert.IsFalse(Arena.FellForestTreeForTest(firstTree), "a felled tree cannot be felled again");
         var firstChunkAfter = Arena.TreeChunkObjectForTest(firstTree);
         Assert.IsNotNull(firstChunkAfter, "tree chunk still renders remaining trees and the new stump");
-        Assert.Less(TotalTrianglesIn(firstChunkAfter), firstChunkTrisBefore, "replacing a tree with a stump reduces chunk triangle count");
+        Assert.Less(Arena.TreeChunkTrianglesForTest(firstTree), firstChunkTrisBefore, "replacing a tree with a stump reduces chunk triangle count");
         Assert.AreSame(otherChunkBefore, Arena.TreeChunkObjectForTest(otherChunkTree), "other tree chunks must not be rebuilt");
 
         // Gathered wood counted by ErrandRun; test outing gives no persistent woodcutter experience.
@@ -320,6 +321,9 @@ public class ForestOutingTests
         cam.backgroundColor = background;
         cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(lookAt - from));
         var rt = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+
+        // Plants are instanced draws queued per frame for the player's view: queue them for this camera's LODs and culling.
+        foreach (var field in Object.FindObjectsByType<GreeneryField>(FindObjectsSortMode.None)) field.Draw(cam);
 
         var request = new RenderPipeline.StandardRequest { destination = rt };
         if (RenderPipeline.SupportsRenderRequest(cam, request)) RenderPipeline.SubmitRenderRequest(cam, request);

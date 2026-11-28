@@ -153,3 +153,49 @@ Originales en `herramientas/blender/descargas/sonido/<carpeta>/` (fuera de git, 
 | 2026-11-28 | «open chest SFX» (Oiboo) | https://opengameart.org/content/open-chest-sfx | CC0 | `.../sonido/oiboo_open_chest/` | Cofre (`chest`) |
 | 2026-11-28 | «Mining sample» (jordan4ibanez) | https://opengameart.org/content/mining-sample | CC0 | `.../sonido/jordan4ibanez_mining/` | Pico en la veta (`mining`) |
 | 2026-11-28 | «Liquid Bottle Drink Set» (qubodup) | https://opengameart.org/content/liquid-bottle-drink-set | CC0 | `.../sonido/qubodup_bottle_drink/` | Beber (`drink`) |
+
+## Entorno de los encargos: bosque, pradera y sitios (2026-11-28)
+Bajados sin aprobación por descarga (regla del 2026-11-27). Todo es de Poly Haven (https://polyhaven.com, por su API `api.polyhaven.com`), licencia **CC0**. Los originales (glTF 2k con sus mapas JPG 2k, más el mapa alfa PNG 2k que el glTF no trae) quedan en `herramientas/blender/descargas/entorno/` (fuera de git; los baja `herramientas/descargar_entorno.py`). Al juego no entra el escaneo: `herramientas/blender/entorno_vegetacion.py` arma de cada planta una malla liviana en `Resources/Terceros/Entorno/vegetacion/<nombre>/` (madera decimada con la corteza del escaneo, tarjetas de follaje renderizadas del propio escaneo en un atlas, y un cartel lejano), y `herramientas/pbr_edificios.py` empaqueta las superficies en `Resources/Terceros/Edificios/<id>/`.
+
+| Fecha | Modelo (id) | Autor | Página | Licencia | Resolución | En el juego | Para qué |
+|---|---|---|---|---|---|---|---|
+| 2026-11-28 | «Fir Sapling» (`fir_sapling`) | Rob Tuytel, Rico Cilliers | https://polyhaven.com/a/fir_sapling | CC0 | glTF 2k, mapas 2k | abeto_a, abeto_b | Abetos (coníferas del bosque) |
+| 2026-11-28 | «Pine Sapling Small» (`pine_sapling_small`) | Rob Tuytel, Rico Cilliers | https://polyhaven.com/a/pine_sapling_small | CC0 | glTF 2k, mapas 2k | pino_a, pino_b | Pinos |
+| 2026-11-28 | «Island Tree 01» (`island_tree_01`) | Rob Tuytel, Rico Cilliers | https://polyhaven.com/a/island_tree_01 | CC0 | glTF 2k, mapas 2k | arbol_a | Árbol de hoja ancha grande |
+| 2026-11-28 | «Tree Small 02» (`tree_small_02`) | Rico Cilliers | https://polyhaven.com/a/tree_small_02 | CC0 | glTF 2k, mapas 2k | arbol_c | Árbol de hoja ancha |
+| 2026-11-28 | «Island Tree 02» (`island_tree_02`) | Rob Tuytel, Rico Cilliers | https://polyhaven.com/a/island_tree_02 | CC0 | glTF 2k, mapas 2k | arbol_d | Árbol de hoja ancha de copa abierta |
+| 2026-11-28 | «Searsia Lucida» (`searsia_lucida`) | James Ray Cock, Jenelle van Heerden | https://polyhaven.com/a/searsia_lucida | CC0 | glTF 2k, mapas 2k | matorral_a, arbusto_c, arbusto_d | Matorral alto de la espesura y arbustos |
+| 2026-11-28 | «Searsia Burchellii» (`searsia_burchellii`) | James Ray Cock, Jenelle van Heerden | https://polyhaven.com/a/searsia_burchellii | CC0 | glTF 2k, mapas 2k | matorral_b | Matorral ancho de la espesura |
+| 2026-11-28 | «Shrub 02» (`shrub_02`) | Rico Cilliers | https://polyhaven.com/a/shrub_02 | CC0 | glTF 2k, mapas 2k | arbusto_a, arbusto_b | Arbustos ralos del sotobosque |
+| 2026-11-28 | «Wild Rooibos Bush» (`wild_rooibos_bush`) | James Ray Cock, Jenelle van Heerden | https://polyhaven.com/a/wild_rooibos_bush | CC0 | glTF 2k, mapas 2k | — | Probado y descartado: no trae mapa alfa y las hojas salen como tarjetas negras (queda en descargas) |
+| 2026-11-28 | «Shrub 03» (`shrub_03`) | Rico Cilliers | https://polyhaven.com/a/shrub_03 | CC0 | glTF 2k, mapas 2k | mata | Matas bajas |
+| 2026-11-28 | «Fern 02» (`fern_02`) | Rob Tuytel, Rico Cilliers | https://polyhaven.com/a/fern_02 | CC0 | glTF 2k, mapas 2k | helecho_a, helecho_b | Helechos |
+| 2026-11-28 | «Nettle Plant» (`nettle_plant`) | Rob Tuytel, Rico Cilliers | https://polyhaven.com/a/nettle_plant | CC0 | glTF 2k, mapas 2k | ortiga | Ortigas |
+| 2026-11-28 | «Weed Plant 02» (`weed_plant_02`) | Rob Tuytel, Rico Cilliers | https://polyhaven.com/a/weed_plant_02 | CC0 | glTF 2k, mapas 2k | maleza | Maleza rastrera |
+| 2026-11-28 | «Dandelion 01» (`dandelion_01`) | Rob Tuytel, Rico Cilliers | https://polyhaven.com/a/dandelion_01 | CC0 | glTF 2k, mapas 2k | diente_de_leon | Flores: diente de león |
+| 2026-11-28 | «Flower Empodium» (`flower_empodium`) | Jenelle van Heerden, Rico Cilliers | https://polyhaven.com/a/flower_empodium | CC0 | glTF 2k, mapas 2k | flor_amarilla | Flores amarillas |
+| 2026-11-28 | «Flower Ursinia» (`flower_ursinia`) | Jenelle van Heerden, Rico Cilliers | https://polyhaven.com/a/flower_ursinia | CC0 | glTF 2k, mapas 2k | flor_margarita | Flores tipo margarita |
+| 2026-11-28 | «Periwinkle Plant» (`periwinkle_plant`) | Amal Kumar | https://polyhaven.com/a/periwinkle_plant | CC0 | glTF 2k, mapas 2k | flor_violeta | Flores violetas |
+| 2026-11-28 | «Grass Medium 01» (`grass_medium_01`) | Rob Tuytel, Rico Cilliers | https://polyhaven.com/a/grass_medium_01 | CC0 | glTF 2k, mapas 2k | pasto_a, pasto_alto | Matas de pasto y la hierba alta que oculta |
+| 2026-11-28 | «Grass Medium 02» (`grass_medium_02`) | Rico Cilliers | https://polyhaven.com/a/grass_medium_02 | CC0 | glTF 2k, mapas 2k | pasto_b | Matas de pasto |
+| 2026-11-28 | «Dead Tree Trunk» (`dead_tree_trunk`) | Rob Tuytel | https://polyhaven.com/a/dead_tree_trunk | CC0 | glTF 2k, mapas 2k | tronco_a | Tronco caído |
+| 2026-11-28 | «Dead Tree Trunk 02» (`dead_tree_trunk_02`) | Jenelle van Heerden, Rico Cilliers | https://polyhaven.com/a/dead_tree_trunk_02 | CC0 | glTF 2k, mapas 2k | tronco_b | Tronco caído grueso |
+| 2026-11-28 | «Tree Stump 01» (`tree_stump_01`) | Rob Tuytel | https://polyhaven.com/a/tree_stump_01 | CC0 | glTF 2k, mapas 2k | tocon_a | Tocón (también el de un árbol talado) |
+| 2026-11-28 | «Tree Stump 02» (`tree_stump_02`) | Rob Tuytel | https://polyhaven.com/a/tree_stump_02 | CC0 | glTF 2k, mapas 2k | tocon_b | Tocón (también el de un árbol talado) |
+| 2026-11-28 | «Dry Branches Medium 01» (`dry_branches_medium_01`) | Rico Cilliers | https://polyhaven.com/a/dry_branches_medium_01 | CC0 | glTF 2k, mapas 2k | ramas_secas | Ramas secas en el suelo |
+| 2026-11-28 | «Island Tree 03» (`island_tree_03`) | Rob Tuytel, Rico Cilliers | https://polyhaven.com/a/island_tree_03 | CC0 | glTF 2k, mapas 2k | — | Probado y descartado: el tronco va tumbado y cruzaría los caminos (queda en descargas) |
+| 2026-11-28 | «Shrub 04» (`shrub_04`) | Rico Cilliers | https://polyhaven.com/a/shrub_04 | CC0 | glTF 2k, mapas 2k | — | Sin uso todavía (queda en descargas) |
+| 2026-11-28 | «Shrub Sorrel 01» (`shrub_sorrel_01`) | Rico Cilliers | https://polyhaven.com/a/shrub_sorrel_01 | CC0 | glTF 2k, mapas 2k | — | Sin uso todavía (queda en descargas) |
+| 2026-11-28 | «Flower Gazania» (`flower_gazania`) | James Ray Cock, Jenelle van Heerden | https://polyhaven.com/a/flower_gazania | CC0 | glTF 2k, mapas 2k | — | Sin uso todavía (queda en descargas) |
+| 2026-11-28 | «Grass Bermuda 01» (`grass_bermuda_01`) | Rico Cilliers | https://polyhaven.com/a/grass_bermuda_01 | CC0 | glTF 2k, mapas 2k | — | Sin uso todavía (queda en descargas) |
+
+| Fecha | Textura (id) | Autor | Página | Licencia | Resolución | Para qué |
+|---|---|---|---|---|---|---|
+| 2026-11-28 | «Forest Ground 04» (`forest_ground_04`) | Rob Tuytel, Rico Cilliers | https://polyhaven.com/a/forest_ground_04 | CC0 | 2k (color, normal OpenGL, rugosidad, AO) | Suelo de bosque (espesura y arboleda) |
+| 2026-11-28 | «Brown Mud 03» (`brown_mud_03`) | Rob Tuytel | https://polyhaven.com/a/brown_mud_03 | CC0 | 2k (color, normal OpenGL, rugosidad, AO) | Barro de orillas y lecho de arroyos |
+| 2026-11-28 | «Sparse Grass» (`sparse_grass`) | Amal Kumar | https://polyhaven.com/a/sparse_grass | CC0 | 2k (color, normal OpenGL, rugosidad, AO) | Pasto de la pradera |
+| 2026-11-28 | «Mossy Stone Wall» (`mossy_stone_wall`) | Amal Kumar | https://polyhaven.com/a/mossy_stone_wall | CC0 | 2k (color, normal OpenGL, rugosidad, AO) | Muros con musgo de las ruinas (`Furniture.MossyMasonry`) |
+| 2026-11-28 | «Pine Bark» (`pine_bark`) | Dimitrios Savva | https://polyhaven.com/a/pine_bark | CC0 | 2k (color, normal OpenGL, rugosidad, AO) | Corteza de pino de los troncos hechos por código (`Furniture.PineBark`) |
+| 2026-11-28 | «Wood Trunk Wall» (`wood_trunk_wall`) | Amal Kumar | https://polyhaven.com/a/wood_trunk_wall | CC0 | 2k (color, normal OpenGL, rugosidad, AO) | Sin uso todavía (queda en descargas) |
+
+Sin descarga nueva: las rocas sueltas `roca_a`, `roca_b` y `roca_c` salen decimadas de `rock_07`, `rock_09` y `boulder_01`, y la roca de riscos y piedras hechas por código (`Furniture.Rock`) del juego `mossy_rock`; los cuatro ya están en `Resources/Terceros/Cueva/` (ver su `LEEME.md`, CC0). El pasto del bosque y la tierra de los caminos usan `leafy_grass` y `dirt_floor`, de los edificios.

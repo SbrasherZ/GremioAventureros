@@ -327,8 +327,8 @@ public sealed partial class ArenaBootstrap
             RenderSettings.ambientGroundColor = ForestGameTuning.DayAmbientGround;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = ForestGameTuning.DayFogColor;
             bool relief = ForestMap?.Nav != null && ForestMap.Nav.Relief;
+            RenderSettings.fogColor = relief ? ForestGameTuning.MeadowDayFogColor : ForestGameTuning.ForestDayFogColor;
             RenderSettings.fogStartDistance = relief ? ForestGameTuning.MeadowDayFogStart : ForestGameTuning.DayFogStart;
             RenderSettings.fogEndDistance = relief ? ForestGameTuning.MeadowDayFogEnd : ForestGameTuning.DayFogEnd;
 
@@ -1235,6 +1235,8 @@ public sealed partial class ArenaBootstrap
     public bool IsTreeFelledForTest(int propIndex) => forestTreeVisuals != null && forestTreeVisuals.IsFelled(propIndex);
 
     public GameObject TreeChunkObjectForTest(int propIndex) => forestTreeVisuals?.ChunkObjectForProp(propIndex);
+
+    public int TreeChunkTrianglesForTest(int propIndex) => forestTreeVisuals?.ChunkTriangles(propIndex) ?? 0;
 
     public List<ArenaEnemy> GetAliveForestNoiseWolvesForTest()
     {

@@ -235,6 +235,11 @@ public static partial class Furniture
     public static Texture2D Slates => slates ? slates : slates = Alias(Shingles, "Pizarra");
     public static Texture2D Straw => straw ? straw : straw = Alias(Grain, "Paja");
     public static Texture2D Bricks => bricks ? bricks : bricks = Alias(Masonry, "Ladrillo");
+    // Outdoor errand zones: loose rock and cliffs, the mossy walls of ruins, pine trunks.
+    static Texture2D rock, mossyMasonry, pineBark;
+    public static Texture2D Rock => rock ? rock : rock = Alias(Plaster, "Roca");
+    public static Texture2D MossyMasonry => mossyMasonry ? mossyMasonry : mossyMasonry = Alias(Masonry, "SillaresMusgo");
+    public static Texture2D PineBark => pineBark ? pineBark : pineBark = Alias(Grain, "CortezaPino");
 
     static Texture2D Alias(Texture2D source, string name)
     {

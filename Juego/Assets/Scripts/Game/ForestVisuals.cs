@@ -41,6 +41,9 @@ public static class ForestGameTuning
     public static readonly Color DaySunColor = new Color(1.00f, 0.95f, 0.85f);
     public static readonly Color DaySkyColor = new Color(0.58f, 0.74f, 0.92f);
     public static readonly Color DayFogColor = new Color(0.64f, 0.77f, 0.88f);
+    // Haze by biome: green under the forest canopy, pale and wide over the open meadow.
+    public static readonly Color ForestDayFogColor = new Color(0.58f, 0.72f, 0.66f);
+    public static readonly Color MeadowDayFogColor = new Color(0.70f, 0.80f, 0.88f);
     public static readonly Color DayAmbientSky = new Color(0.72f, 0.82f, 0.95f);
     public static readonly Color DayAmbientEquator = new Color(0.68f, 0.72f, 0.62f);
     public static readonly Color DayAmbientGround = new Color(0.42f, 0.45f, 0.32f);
@@ -825,6 +828,7 @@ public sealed class ForestTreeVisuals
         public ForestProp Prop;
         public bool IsPine;
         public bool Felled;
+        public bool ScannedStump; // its stump is an instance in the greenery field, not part of the chunk mesh
     }
 
     readonly ForestMap map;
@@ -836,9 +840,14 @@ public sealed class ForestTreeVisuals
     readonly GameObject[] chunkObjects;
     readonly List<Mesh>[] chunkMeshes;
     readonly Dictionary<int, (int chunkIdx, int entryIdx)> byPropIndex = new Dictionary<int, (int, int)>();
+    // Scanned trees drawn by instancing (Greenery); null when the scans are missing and the trees are chunk meshes.
+    readonly GreeneryField greenery;
+    const int StumpIdOffset = 1 << 20; // field id of the stump left by the tree of a prop
 
-    internal ForestTreeVisuals(ForestMap map, ForestVisuals.Palette pal, OwnedForestResources owned, Transform root, int chunksX, int chunksZ, int chunkSize)
+    internal ForestTreeVisuals(ForestMap map, ForestVisuals.Palette pal, OwnedForestResources owned, Transform root, int chunksX, int chunksZ, int chunkSize,
+        GreeneryField greenery = null)
     {
+        this.greenery = greenery;
         this.map = map;
         this.pal = pal;
         this.owned = owned;
@@ -870,6 +879,7 @@ public sealed class ForestTreeVisuals
             Felled = false,
         });
         byPropIndex[propIndex] = (cIdx, entryIdx);
+        if (greenery) Greenery.AddTree(greenery, map.Nav, prop, map.Seed, propIndex);
     }
 
     internal void BuildAllChunks()
@@ -900,8 +910,31 @@ public sealed class ForestTreeVisuals
 
         entry.Felled = true;
         entry.Prop.Kind = ForestPropKind.TreeStump;
+        if (greenery)
+        {
+            greenery.Remove(propIndex);
+            entry.ScannedStump = Greenery.AddStump(greenery, map.Nav, entry.Prop, map.Seed, StumpIdOffset + propIndex);
+        }
         RebuildChunk(loc.chunkIdx);
         return true;
+    }
+
+    // Triangles the chunk of this tree draws at full detail: its combined meshes plus its instanced trees and stumps.
+    public int ChunkTriangles(int propIndex)
+    {
+        if (!byPropIndex.TryGetValue(propIndex, out var loc)) return 0;
+        int total = 0;
+        var chunk = chunkObjects[loc.chunkIdx];
+        if (chunk)
+            foreach (var mf in chunk.GetComponentsInChildren<MeshFilter>())
+                if (mf && mf.sharedMesh) total += mf.sharedMesh.triangles.Length / 3;
+        if (greenery)
+        {
+            var list = chunkTrees[loc.chunkIdx];
+            for (int i = 0; i < list.Count; i++)
+                total += greenery.TrianglesOf(list[i].Felled ? StumpIdOffset + list[i].PropIndex : list[i].PropIndex);
+        }
+        return total;
     }
 
     void RebuildChunk(int cIdx)
@@ -942,7 +975,11 @@ public sealed class ForestTreeVisuals
         {
             var e = list[i];
             if (e.Felled)
-                ForestVisuals.AddTreeStump(nav, e.Prop, map.Seed, pal, Get, e.IsPine ? pal.PineTrunk : pal.Trunk);
+            {
+                if (!e.ScannedStump) ForestVisuals.AddTreeStump(nav, e.Prop, map.Seed, pal, Get, e.IsPine ? pal.PineTrunk : pal.Trunk);
+            }
+            else if (greenery)
+                continue; // drawn by the greenery field
             else if (e.IsPine)
                 ForestVisuals.AddPine(nav, e.Prop, map.Seed, pal, Get);
             else
@@ -997,34 +1034,45 @@ public static class ForestVisuals
         Init();
         var root = new GameObject("Bosque");
         var owned = root.AddComponent<OwnedForestResources>();
-        var palette = CreatePalette(map.Seed, errand != null && errand.Night, owned);
+        bool night = errand != null && errand.Night;
+        var palette = CreatePalette(map.Seed, night, owned, map.RuinsSite != null);
         var charredFootprints = FindCharredFootprints(map);
 
         BuildGroundAndSkirt(map, charredFootprints, root.transform, owned);
-        treeVisuals = BuildChunkedGeometry(map, charredFootprints, palette, root.transform, owned);
+        treeVisuals = BuildChunkedGeometry(map, charredFootprints, palette, root.transform, owned, night);
         pickupVisuals = BuildPickups(map, run, palette.Style, root.transform);
+        OutdoorSurfaces.Forget();
         return root;
     }
 
-    static Palette CreatePalette(int seed, bool night, OwnedForestResources owned)
+    static Palette CreatePalette(int seed, bool night, OwnedForestResources owned, bool ruins)
     {
         var style = FurnitureStyle.FromSeed(seed);
         Material Mat(Color c, float smooth = 0.12f) => MaterialFor(c, 0f, Color.black, false, null, smooth);
         Material WaterMat(Color c)
         {
-            var m = new Material(CombatFx.Transparent(c, Color.black)) { name = "AguaBosque" };
-            m.SetFloat("_Smoothness", ForestGameTuning.WaterSmoothness);
+            // Rippling, reflecting water when its shader is in Resources; the flat see-through one otherwise.
+            var m = OutdoorSurfaces.Water(c, night);
+            if (!m)
+            {
+                m = new Material(CombatFx.Transparent(c, Color.black)) { name = "AguaBosque" };
+                m.SetFloat("_Smoothness", ForestGameTuning.WaterSmoothness);
+            }
             owned.Assets.Add(m);
             return m;
         }
+        // Old walls of a ruins site are mossy; everywhere else the stone is the style's own.
+        var stone = ruins && PbrSets.Has(Furniture.MossyMasonry)
+            ? Furniture.Tinted(style.Stone.Material.color, Furniture.MossyMasonry, 2f, 0.1f).Material
+            : style.Stone.Material;
 
         return new Palette
         {
             Style = style,
             Trunk = MaterialFor(ForestGameTuning.TrunkColor, 0f, Color.black, false, Furniture.Bark, 0.15f),
-            PineTrunk = MaterialFor(ForestGameTuning.PineTrunkColor, 0f, Color.black, false, Furniture.Bark, 0.15f),
-            RockA = MaterialFor(ForestGameTuning.RockColorA, 0f, Color.black, false, Furniture.Plaster, 0.10f),
-            RockB = MaterialFor(ForestGameTuning.RockColorB, 0f, Color.black, false, Furniture.Plaster, 0.10f),
+            PineTrunk = MaterialFor(ForestGameTuning.PineTrunkColor, 0f, Color.black, false, Furniture.PineBark, 0.15f),
+            RockA = MaterialFor(ForestGameTuning.RockColorA, 0f, Color.black, false, Furniture.Rock, 0.10f),
+            RockB = MaterialFor(ForestGameTuning.RockColorB, 0f, Color.black, false, Furniture.Rock, 0.10f),
             Undergrowth = Mat(ForestGameTuning.UndergrowthColor, 0.08f),
             TallGrassA = Mat(ForestGameTuning.TallGrassBladeColorA, 0.08f),
             TallGrassB = Mat(ForestGameTuning.TallGrassBladeColorB, 0.08f),
@@ -1047,7 +1095,7 @@ public static class ForestVisuals
             Planks = style.Planks.Material,
             DarkWood = style.DarkWood.Material,
             Plaster = style.Plaster.Material,
-            Stone = style.Stone.Material,
+            Stone = stone,
             Roof = style.Roof.Material,
             Window = (night ? Furniture.WindowLit : Furniture.WindowDark).Material,
             CharredStone = MaterialFor(ForestGameTuning.CharredStoneColor, 0f, Color.black, false, Furniture.Plaster, 0.06f),
@@ -1133,6 +1181,8 @@ public static class ForestVisuals
                 mb.Quad(a, c, d, b);
             }
 
+        // With the scanned ground in Resources this colour map is only the tint of the surfaces it mixes.
+        bool scanned = OutdoorSurfaces.GroundReady(nav.Relief);
         var pixels = new Color32[tw * th];
         for (int pz = 0; pz < th; pz++)
         {
@@ -1140,7 +1190,8 @@ public static class ForestVisuals
             for (int px = 0; px < tw; px++)
             {
                 float fx = cx0 + px / (float)tpc;
-                pixels[pz * tw + px] = SampleGroundColor(map, charredFootprints, fx, fz, ox, oz);
+                var colour = SampleGroundColor(map, charredFootprints, fx, fz, ox, oz);
+                pixels[pz * tw + px] = scanned ? OutdoorSurfaces.Shaded(map, colour, fx, fz) : colour;
             }
         }
         var tex = new Texture2D(tw, th, TextureFormat.RGBA32, true)
@@ -1154,11 +1205,20 @@ public static class ForestVisuals
         tex.Apply();
         owned.Assets.Add(tex);
 
-        var mat = new Material(MaterialFor(Color.white, 0f, Color.black, false, null, ForestGameTuning.GroundSmoothness))
+        Material mat = null;
+        if (scanned)
         {
-            name = $"SueloMat_{cx0}_{cz0}",
-            mainTexture = tex,
-        };
+            var control = OutdoorSurfaces.ControlMap(map, cx0, cz0, cw, ch, tpc);
+            owned.Assets.Add(control);
+            mat = OutdoorSurfaces.Ground(tex, control, nav.Relief);
+        }
+        if (mat) mat.name = $"SueloMat_{cx0}_{cz0}";
+        else
+            mat = new Material(MaterialFor(Color.white, 0f, Color.black, false, null, ForestGameTuning.GroundSmoothness))
+            {
+                name = $"SueloMat_{cx0}_{cz0}",
+                mainTexture = tex,
+            };
         owned.Assets.Add(mat);
 
         var mesh = mb.Build($"Suelo_{cx0}_{cz0}", flat: false);
@@ -1235,7 +1295,8 @@ public static class ForestVisuals
         Color skirtCol = nav.Relief
             ? Color.Lerp(ForestGameTuning.GrassColorA, ForestGameTuning.GrassColorB, tCol)
             : Color.Lerp(ForestGameTuning.ThicketColorA, ForestGameTuning.ThicketColorB, tCol);
-        var mat = MaterialFor(skirtCol, 0f, Color.black, false, null, ForestGameTuning.GroundSmoothness);
+        var mat = OutdoorSurfaces.Skirt(skirtCol, nav.Relief, owned.Assets);
+        if (!mat) mat = MaterialFor(skirtCol, 0f, Color.black, false, null, ForestGameTuning.GroundSmoothness);
         var mesh = mb.Build("BordeExterior", flat: false);
         owned.Assets.Add(mesh);
         AttachMesh("BordeExterior", mesh, mat, ShadowCastingMode.Off, parent);
@@ -1406,16 +1467,19 @@ public static class ForestVisuals
 
     // ---------- Chunked static geometry: water, bridges, fences, house, props, undergrowth ----------
 
-    static ForestTreeVisuals BuildChunkedGeometry(ForestMap map, List<CharredFootprint> charredFootprints, Palette pal, Transform root, OwnedForestResources owned)
+    static ForestTreeVisuals BuildChunkedGeometry(ForestMap map, List<CharredFootprint> charredFootprints, Palette pal, Transform root, OwnedForestResources owned,
+        bool night = false)
     {
         var nav = map.Nav;
         int w = nav.Width, h = nav.Height, cs = ForestGameTuning.ChunkSize;
         int chunksX = (w + cs - 1) / cs, chunksZ = (h + cs - 1) / cs;
+        // Scanned plants (trees, bushes, rocks, tall grass, ground cover) when they are in Resources; the code-built ones otherwise.
+        var greenery = Greenery.Ready ? Greenery.Dress(map, root, night) : null;
 
         var chunkBuckets = new Dictionary<Material, MeshBuilder>[chunksX * chunksZ];
         var chunkWater = new (MeshBuilder shallow, MeshBuilder deep)[chunksX * chunksZ];
         var chunkTallGrass = new (MeshBuilder a, MeshBuilder b)[chunksX * chunksZ];
-        var treeVisuals = new ForestTreeVisuals(map, pal, owned, root, chunksX, chunksZ, cs);
+        var treeVisuals = new ForestTreeVisuals(map, pal, owned, root, chunksX, chunksZ, cs, greenery);
 
         MeshBuilder Bucket(int gx, int gz, Material mat)
         {
@@ -1461,6 +1525,10 @@ public static class ForestVisuals
                     AddBridgeCell(map, x, z, pal, m => Bucket(x, z, m));
                 else if (g == ForestGround.Fence)
                     AddFenceRailsAndFallbackPost(map, x, z, hasProp[z * w + x], pal, m => Bucket(x, z, m));
+                else if (greenery && (g == ForestGround.Thicket || g == ForestGround.TallGrass))
+                {
+                    // drawn by the greenery field
+                }
                 else if (g == ForestGround.Thicket && !hasProp[z * w + x] && TouchesWalkable8(nav, x, z))
                     AddUndergrowth(nav, x, z, map.Seed, pal, m => Bucket(x, z, m));
                 else if (g == ForestGround.TallGrass)
@@ -1488,10 +1556,10 @@ public static class ForestVisuals
                     treeVisuals.Register(i, prop);
                     break;
                 case ForestPropKind.Bush:
-                    AddBush(nav, prop, map.Seed, pal, get);
+                    if (!greenery || Greenery.Of(GreeneryRole.Bush).Length + Greenery.Of(GreeneryRole.Shrub).Length == 0) AddBush(nav, prop, map.Seed, pal, get);
                     break;
                 case ForestPropKind.Rock:
-                    AddRock(nav, prop, map.Seed, pal, get);
+                    if (!greenery || Greenery.Of(GreeneryRole.Rock).Length == 0) AddRock(nav, prop, map.Seed, pal, get);
                     break;
                 case ForestPropKind.FencePost:
                     AddFencePost(nav, prop, pal, get);
@@ -1663,7 +1731,7 @@ public static class ForestVisuals
         // A band of trees outside the map hides the bare skirt on the horizon (broadleaf on relief meadows, pines in forests).
         int band = Mathf.RoundToInt(ForestGameTuning.OuterTreeBandMetres / nav.CellSize);
         int step = nav.Relief ? ForestGameTuning.OuterTreeSpacingCells * 2 : ForestGameTuning.OuterTreeSpacingCells;
-        for (int z = -band; z < h + band; z += step)
+        for (int z = -band; z < h + band && !greenery; z += step)
             for (int x = -band; x < w + band; x += step)
             {
                 int px = x + (int)(Hash01(x * 53 + z, map.Seed) * step), pz = z + (int)(Hash01(z * 71 + x, map.Seed) * step);
