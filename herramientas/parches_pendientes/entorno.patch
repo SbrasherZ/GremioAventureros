@@ -1,0 +1,2960 @@
+diff --git a/Juego/Assets/Editor/EnvironmentAssetImport.cs b/Juego/Assets/Editor/EnvironmentAssetImport.cs
+new file mode 100644
+index 0000000..7b70e3e
+--- /dev/null
++++ b/Juego/Assets/Editor/EnvironmentAssetImport.cs
+@@ -0,0 +1,76 @@
++using System;
++using System.IO;
++using UnityEditor;
++using UnityEngine;
++
++/// <summary>
++/// Import settings for the plants of the outdoor errand zones under Resources/Terceros/Entorno/vegetacion
++/// (Game/Greenery.cs; made by herramientas/blender/entorno_vegetacion.py): *_hojas and *_cartel are colour atlases cut by
++/// their alpha, *_corteza_base colour, *_corteza_nor normal map; the FBX files bring meshes only.
++/// </summary>
++sealed class EnvironmentAssetImport : AssetPostprocessor
++{
++    const string Root = "Assets/Resources/Terceros/Entorno/vegetacion/";
++    const uint ImporterVersion = 1; // bump when the settings below change so the plants reimport
++    const int MaxTextureSize = 2048;
++    const int AnisoLevel = 4;
++    const float AlphaCut = 0.38f;   // GreeneryTuning.LeafCutoff: mip levels keep the share of pixels that pass it
++
++    public override uint GetVersion() => ImporterVersion;
++
++    static bool IsPlant(string path) =>
++        !string.IsNullOrEmpty(path) && path.Replace('\\', '/').StartsWith(Root, StringComparison.OrdinalIgnoreCase);
++
++    void OnPreprocessTexture()
++    {
++        if (!IsPlant(assetPath)) return;
++
++        var importer = (TextureImporter)assetImporter;
++        string stem = Path.GetFileNameWithoutExtension(assetPath);
++        if (stem.EndsWith("_nor", StringComparison.OrdinalIgnoreCase))
++        {
++            importer.textureType = TextureImporterType.NormalMap;
++            importer.wrapMode = TextureWrapMode.Repeat;
++        }
++        else if (stem.EndsWith("_hojas", StringComparison.OrdinalIgnoreCase) || stem.EndsWith("_cartel", StringComparison.OrdinalIgnoreCase))
++        {
++            importer.textureType = TextureImporterType.Default;
++            importer.sRGBTexture = true;
++            importer.alphaSource = TextureImporterAlphaSource.FromInput;
++            importer.alphaIsTransparency = false; // the colour is already bled into the transparent part
++            importer.mipMapsPreserveCoverage = true; // thin leaves do not vanish in the distance
++            importer.alphaTestReferenceValue = AlphaCut;
++            importer.wrapMode = TextureWrapMode.Clamp;
++        }
++        else
++        {
++            importer.textureType = TextureImporterType.Default;
++            importer.sRGBTexture = true;
++            importer.wrapMode = TextureWrapMode.Repeat;
++        }
++
++        importer.maxTextureSize = MaxTextureSize;
++        importer.mipmapEnabled = true;
++        importer.filterMode = FilterMode.Trilinear;
++        importer.anisoLevel = AnisoLevel;
++        importer.textureCompression = TextureImporterCompression.Compressed;
++    }
++
++    void OnPreprocessModel()
++    {
++        if (!IsPlant(assetPath)) return;
++
++        var importer = (ModelImporter)assetImporter;
++        importer.materialImportMode = ModelImporterMaterialImportMode.None;
++        importer.importNormals = ModelImporterNormals.Import;
++        importer.importTangents = ModelImporterTangents.None; // the plant shader builds its tangent frame per pixel
++        importer.meshCompression = ModelImporterMeshCompression.Off;
++        importer.importAnimation = false;
++        importer.importBlendShapes = false;
++        importer.importCameras = false;
++        importer.importLights = false;
++        importer.isReadable = false;
++        importer.globalScale = 1f;
++        importer.useFileScale = true;
++    }
++}
+diff --git a/Juego/Assets/Resources/Terceros/Entorno/Agua.shader b/Juego/Assets/Resources/Terceros/Entorno/Agua.shader
+new file mode 100644
+index 0000000..8a6295e
+--- /dev/null
++++ b/Juego/Assets/Resources/Terceros/Entorno/Agua.shader
+@@ -0,0 +1,123 @@
++// Streams and rivers of the outdoor errand zones (Game/ForestVisuals.cs): two layers of ripples scrolling over each
++// other in world metres, the sky and the sun reflected on them, and a see-through body that turns opaque at grazing
++// angles. The depth tint comes from the zone's rules: shallow and deep water are two materials with their own colours,
++// over a river bed the ground mesh already sinks. No depth texture and no keywords of its own.
++Shader "Gremio/Agua"
++{
++    Properties
++    {
++        _BaseColor ("Water colour (alpha: how solid looking straight down)", Color) = (0.2, 0.5, 0.6, 0.6)
++        _HorizonColor ("Colour at grazing angles", Color) = (0.5, 0.65, 0.75, 1)
++        _BumpMap ("Ripples", 2D) = "bump" {}
++        _BumpScale ("Ripple strength", Float) = 0.5
++        _Tiling ("Ripple repeats per metre", Float) = 0.35
++        _Flow ("Flow metres per second (xy), second layer (zw)", Vector) = (0.25, 0.05, -0.12, 0.09)
++        _Smoothness ("Smoothness", Range(0, 1)) = 0.92
++        _Fresnel ("Fresnel power", Float) = 4
++    }
++
++    SubShader
++    {
++        Tags { "RenderType" = "Transparent" "Queue" = "Transparent" "RenderPipeline" = "UniversalPipeline" "IgnoreProjector" = "True" }
++
++        Pass
++        {
++            Name "ForwardLit"
++            Tags { "LightMode" = "UniversalForward" }
++
++            Blend SrcAlpha OneMinusSrcAlpha
++            ZWrite Off
++            Cull Back
++
++            HLSLPROGRAM
++            #pragma target 3.0
++            #pragma vertex ForwardVert
++            #pragma fragment ForwardFrag
++
++            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
++            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
++            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
++            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
++            #pragma multi_compile_fog
++            #pragma multi_compile_instancing
++
++            #define _SURFACE_TYPE_TRANSPARENT 1
++
++            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
++            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
++
++            TEXTURE2D(_BumpMap);
++            SAMPLER(sampler_BumpMap);
++
++            CBUFFER_START(UnityPerMaterial)
++                half4 _BaseColor;
++                half4 _HorizonColor;
++                float4 _Flow;
++                half _BumpScale;
++                float _Tiling;
++                half _Smoothness;
++                half _Fresnel;
++            CBUFFER_END
++
++            struct Attributes
++            {
++                float4 positionOS : POSITION;
++                UNITY_VERTEX_INPUT_INSTANCE_ID
++            };
++
++            struct Varyings
++            {
++                float4 positionCS : SV_POSITION;
++                float3 positionWS : TEXCOORD0;
++                half fogFactor : TEXCOORD1;
++                UNITY_VERTEX_INPUT_INSTANCE_ID
++            };
++
++            Varyings ForwardVert(Attributes input)
++            {
++                Varyings output;
++                UNITY_SETUP_INSTANCE_ID(input);
++                UNITY_TRANSFER_INSTANCE_ID(input, output);
++                VertexPositionInputs posInputs = GetVertexPositionInputs(input.positionOS.xyz);
++                output.positionCS = posInputs.positionCS;
++                output.positionWS = posInputs.positionWS;
++                output.fogFactor = (half)ComputeFogFactor(posInputs.positionCS.z);
++                return output;
++            }
++
++            half4 ForwardFrag(Varyings input) : SV_Target
++            {
++                UNITY_SETUP_INSTANCE_ID(input);
++                float2 xz = input.positionWS.xz * _Tiling;
++                float2 scroll = _Time.y * _Tiling;
++                half3 a = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, xz + _Flow.xy * scroll), _BumpScale);
++                half3 b = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, xz * 1.7 + float2(0.37, 0.11) + _Flow.zw * scroll * 1.7), _BumpScale);
++                float3 normalWS = normalize(float3(a.x + b.x, 2.0, a.y + b.y)); // the surface is level: tangent +X, bitangent +Z
++
++                InputData inputData = (InputData)0;
++                inputData.positionWS = input.positionWS;
++                inputData.positionCS = input.positionCS;
++                inputData.normalWS = normalWS;
++                inputData.viewDirectionWS = GetWorldSpaceNormalizeViewDir(input.positionWS);
++                inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
++                inputData.shadowCoord = TransformWorldToShadowCoord(input.positionWS);
++                inputData.fogCoord = InitializeInputDataFog(float4(input.positionWS, 1.0), input.fogFactor);
++                inputData.bakedGI = SampleSH((half3)normalWS);
++                inputData.shadowMask = half4(1.0h, 1.0h, 1.0h, 1.0h);
++
++                half fresnel = pow(1.0h - saturate(dot(normalWS, inputData.viewDirectionWS)), _Fresnel);
++
++                SurfaceData surface = (SurfaceData)0;
++                surface.albedo = lerp(_BaseColor.rgb, _HorizonColor.rgb, fresnel);
++                surface.smoothness = _Smoothness;
++                surface.occlusion = 1.0h;
++                surface.alpha = saturate(lerp(_BaseColor.a, 1.0h, fresnel));
++
++                half4 color = UniversalFragmentPBR(inputData, surface);
++                color.rgb = MixFog(color.rgb, inputData.fogCoord);
++                return half4(color.rgb, surface.alpha);
++            }
++            ENDHLSL
++        }
++    }
++}
+diff --git a/Juego/Assets/Resources/Terceros/Entorno/Agua.shader.meta b/Juego/Assets/Resources/Terceros/Entorno/Agua.shader.meta
+new file mode 100644
+index 0000000..88cb31e
+--- /dev/null
++++ b/Juego/Assets/Resources/Terceros/Entorno/Agua.shader.meta
+@@ -0,0 +1,9 @@
++fileFormatVersion: 2
++guid: e7a1c0de5f0041f2a8b3c1d2e3f40503
++ShaderImporter:
++  externalObjects: {}
++  defaultTextures: []
++  nonModifiableTextures: []
++  userData:
++  assetBundleName:
++  assetBundleVariant:
+diff --git a/Juego/Assets/Resources/Terceros/Entorno/Follaje.shader b/Juego/Assets/Resources/Terceros/Entorno/Follaje.shader
+new file mode 100644
+index 0000000..9cfb795
+--- /dev/null
++++ b/Juego/Assets/Resources/Terceros/Entorno/Follaje.shader
+@@ -0,0 +1,379 @@
++// Plants of the outdoor errand zones (Game/Greenery.cs): leaf cards cut by alpha and drawn on both faces, bark, grass
++// tufts and far billboards, all drawn with GPU instancing. No keywords of its own: every option is a number, so a build
++// needs no extra variants (the instancing variant is kept by Resources/Terceros/Entorno/follaje.mat).
++//  * each instance takes a tint between _BaseColor and _TintB and a wind phase from where it stands;
++//  * _SphereNormals rounds the shading of a crown made of flat cards (normals point away from _SphereCentre);
++//  * _Sway bends the plant from the foot up, _Flutter shakes the leaves;
++//  * _FadeEnd > 0 shrinks the plant to nothing between _FadeStart and _FadeEnd metres from the camera (grass cover).
++Shader "Gremio/Follaje"
++{
++    Properties
++    {
++        _BaseMap ("Colour (alpha cuts)", 2D) = "white" {}
++        _BaseColor ("Tint A", Color) = (1, 1, 1, 1)
++        _TintB ("Tint B", Color) = (1, 1, 1, 1)
++        _Cutoff ("Alpha cut", Range(0, 1)) = 0.35
++        _BumpMap ("Normal map", 2D) = "bump" {}
++        _BumpScale ("Normal strength (0 off)", Float) = 0
++        _Translucency ("Light through the leaf", Range(0, 1)) = 0.35
++        _Occlusion ("Dark towards the foot", Range(0, 1)) = 0
++        _SphereNormals ("Round shading", Range(0, 1)) = 0
++        _SphereCentre ("Round shading centre height", Float) = 3
++        _Sway ("Sway metres at the top", Float) = 0
++        _SwaySpeed ("Sway speed", Float) = 1.2
++        _SwayHeight ("Plant height", Float) = 1
++        _Flutter ("Leaf flutter metres", Float) = 0
++        _FadeStart ("Fade start metres", Float) = 0
++        _FadeEnd ("Fade end metres (0 off)", Float) = 0
++        [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 0
++    }
++
++    SubShader
++    {
++        Tags { "RenderType" = "TransparentCutout" "Queue" = "AlphaTest" "RenderPipeline" = "UniversalPipeline" "IgnoreProjector" = "True" }
++
++        HLSLINCLUDE
++        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
++
++        TEXTURE2D(_BaseMap);
++        SAMPLER(sampler_BaseMap);
++        TEXTURE2D(_BumpMap);
++        SAMPLER(sampler_BumpMap);
++
++        CBUFFER_START(UnityPerMaterial)
++            float4 _BaseMap_ST;
++            half4 _BaseColor;
++            half4 _TintB;
++            half _Cutoff;
++            half _BumpScale;
++            half _Translucency;
++            half _Occlusion;
++            half _SphereNormals;
++            float _SphereCentre;
++            float _Sway;
++            float _SwaySpeed;
++            float _SwayHeight;
++            float _Flutter;
++            float _FadeStart;
++            float _FadeEnd;
++            float _Cull;
++        CBUFFER_END
++
++        float3 InstancePivotWS()
++        {
++            float4x4 m = GetObjectToWorldMatrix();
++            return float3(m._m03, m._m13, m._m23);
++        }
++
++        float PivotHash(float3 pivotWS)
++        {
++            return frac(sin(dot(pivotWS.xz, float2(12.9898, 78.233))) * 43758.5453);
++        }
++
++        // Object position to world, with the distance fade and the wind.
++        float3 PlantPositionWS(float3 positionOS)
++        {
++            float3 pivotWS = InstancePivotWS();
++            if (_FadeEnd > 0.0)
++            {
++                float d = distance(pivotWS, _WorldSpaceCameraPos);
++                positionOS *= saturate((_FadeEnd - d) / max(_FadeEnd - _FadeStart, 0.01));
++            }
++            float3 positionWS = TransformObjectToWorld(positionOS);
++            float h = saturate(positionOS.y / max(_SwayHeight, 0.01));
++            float t = _Time.y * _SwaySpeed + PivotHash(pivotWS) * 6.2831853;
++            positionWS.xz += float2(sin(t), cos(t * 0.83 + 1.7)) * (_Sway * h * h);
++            positionWS.xz += sin(t * 3.1 + dot(positionOS, float3(3.7, 2.9, 4.3))) * (_Flutter * h);
++            return positionWS;
++        }
++        ENDHLSL
++
++        Pass
++        {
++            Name "ForwardLit"
++            Tags { "LightMode" = "UniversalForward" }
++
++            Cull [_Cull]
++
++            HLSLPROGRAM
++            #pragma target 3.0
++            #pragma vertex ForwardVert
++            #pragma fragment ForwardFrag
++
++            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
++            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
++            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
++            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
++            #pragma multi_compile_fog
++            #pragma multi_compile_instancing
++
++            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
++
++            struct Attributes
++            {
++                float4 positionOS : POSITION;
++                float3 normalOS : NORMAL;
++                float2 uv : TEXCOORD0;
++                UNITY_VERTEX_INPUT_INSTANCE_ID
++            };
++
++            struct Varyings
++            {
++                float4 positionCS : SV_POSITION;
++                float3 positionWS : TEXCOORD0;
++                float3 normalWS : TEXCOORD1;
++                float2 uv : TEXCOORD2;
++                half4 tintAndShade : TEXCOORD3; // rgb instance tint, a darkening towards the foot
++                half fogFactor : TEXCOORD4;
++                UNITY_VERTEX_INPUT_INSTANCE_ID
++            };
++
++            Varyings ForwardVert(Attributes input)
++            {
++                Varyings output;
++                UNITY_SETUP_INSTANCE_ID(input);
++                UNITY_TRANSFER_INSTANCE_ID(input, output);
++
++                float3 positionWS = PlantPositionWS(input.positionOS.xyz);
++                output.positionWS = positionWS;
++                output.positionCS = TransformWorldToHClip(positionWS);
++                float3 roundOS = normalize(input.positionOS.xyz - float3(0.0, _SphereCentre, 0.0) + float3(0.0, 1e-4, 0.0));
++                output.normalWS = TransformObjectToWorldNormal(lerp(input.normalOS, roundOS, _SphereNormals));
++                output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
++                half3 tint = lerp(_BaseColor.rgb, _TintB.rgb, (half)PivotHash(InstancePivotWS()));
++                half foot = (half)saturate(input.positionOS.y / max(_SwayHeight, 0.01));
++                output.tintAndShade = half4(tint, lerp(1.0h - _Occlusion, 1.0h, foot));
++                output.fogFactor = (half)ComputeFogFactor(output.positionCS.z);
++                return output;
++            }
++
++            half3 ExtraLights(float3 positionWS, float4 positionCS, half3 normalWS)
++            {
++                half3 sum = half3(0.0h, 0.0h, 0.0h);
++            #if defined(_ADDITIONAL_LIGHTS)
++                InputData inputData = (InputData)0;
++                inputData.positionWS = positionWS;
++                inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(positionCS);
++                uint pixelLightCount = GetAdditionalLightsCount();
++            #if USE_CLUSTER_LIGHT_LOOP
++                [loop] for (uint lightIndex = 0; lightIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); lightIndex++)
++                {
++                    CLUSTER_LIGHT_LOOP_SUBTRACTIVE_LIGHT_CHECK
++                    Light extra = GetAdditionalLight(lightIndex, positionWS);
++                    sum += extra.color * (extra.distanceAttenuation * (0.25h + 0.75h * saturate(dot(normalWS, extra.direction))));
++                }
++            #endif
++                LIGHT_LOOP_BEGIN(pixelLightCount)
++                    Light extra = GetAdditionalLight(lightIndex, positionWS);
++                    sum += extra.color * (extra.distanceAttenuation * (0.25h + 0.75h * saturate(dot(normalWS, extra.direction))));
++                LIGHT_LOOP_END
++            #endif
++                return sum;
++            }
++
++            half4 ForwardFrag(Varyings input, bool isFront : SV_IsFrontFace) : SV_Target
++            {
++                UNITY_SETUP_INSTANCE_ID(input);
++                half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
++                clip(tex.a - _Cutoff);
++
++                float3 normalWS = normalize(input.normalWS);
++                if (!isFront && _SphereNormals < 0.5h) normalWS = -normalWS;
++                if (_BumpScale > 0.001h)
++                {
++                    // Tangent frame from screen derivatives: the plant meshes carry no tangents.
++                    half3 normalTS = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, input.uv), _BumpScale);
++                    float3 dp1 = ddx(input.positionWS), dp2 = ddy(input.positionWS);
++                    float2 duv1 = ddx(input.uv), duv2 = ddy(input.uv);
++                    float3 dp2perp = cross(dp2, normalWS), dp1perp = cross(normalWS, dp1);
++                    float3 tangent = dp2perp * duv1.x + dp1perp * duv2.x;
++                    float3 bitangent = dp2perp * duv1.y + dp1perp * duv2.y;
++                    float invMax = rsqrt(max(dot(tangent, tangent), dot(bitangent, bitangent)) + 1e-12);
++                    normalWS = normalize(tangent * (invMax * normalTS.x) + bitangent * (invMax * normalTS.y) + normalWS * normalTS.z);
++                }
++
++            #if defined(_MAIN_LIGHT_SHADOWS_SCREEN)
++                float4 shadowCoord = float4(GetNormalizedScreenSpaceUV(input.positionCS), 0.0, 1.0);
++            #else
++                float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
++            #endif
++                Light mainLight = GetMainLight(shadowCoord);
++                half ndotl = (half)dot(normalWS, mainLight.direction);
++                half lit = saturate(ndotl) + _Translucency * 0.6h * saturate(-ndotl);
++                half3 light = mainLight.color * (lit * mainLight.shadowAttenuation * mainLight.distanceAttenuation);
++                light += SampleSH((half3)normalWS);
++                light += ExtraLights(input.positionWS, input.positionCS, (half3)normalWS);
++
++                half3 color = tex.rgb * input.tintAndShade.rgb * input.tintAndShade.a * light;
++                color = MixFog(color, input.fogFactor);
++                return half4(color, 1.0h);
++            }
++            ENDHLSL
++        }
++
++        Pass
++        {
++            Name "ShadowCaster"
++            Tags { "LightMode" = "ShadowCaster" }
++
++            ZWrite On
++            ZTest LEqual
++            ColorMask 0
++            Cull [_Cull]
++
++            HLSLPROGRAM
++            #pragma target 3.0
++            #pragma vertex ShadowVert
++            #pragma fragment ShadowFrag
++            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
++            #pragma multi_compile_instancing
++
++            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
++
++            float3 _LightDirection;
++            float3 _LightPosition;
++
++            struct Attributes
++            {
++                float4 positionOS : POSITION;
++                float3 normalOS : NORMAL;
++                float2 uv : TEXCOORD0;
++                UNITY_VERTEX_INPUT_INSTANCE_ID
++            };
++
++            struct Varyings
++            {
++                float4 positionCS : SV_POSITION;
++                float2 uv : TEXCOORD0;
++                UNITY_VERTEX_INPUT_INSTANCE_ID
++            };
++
++            Varyings ShadowVert(Attributes input)
++            {
++                Varyings output;
++                UNITY_SETUP_INSTANCE_ID(input);
++                UNITY_TRANSFER_INSTANCE_ID(input, output);
++
++                float3 positionWS = PlantPositionWS(input.positionOS.xyz);
++                float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
++            #if _CASTING_PUNCTUAL_LIGHT_SHADOW
++                float3 lightDirectionWS = normalize(_LightPosition - positionWS);
++            #else
++                float3 lightDirectionWS = _LightDirection;
++            #endif
++                float4 positionCS = TransformWorldToHClip(ApplyShadowBias(positionWS, normalWS, lightDirectionWS));
++                output.positionCS = ApplyShadowClamping(positionCS);
++                output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
++                return output;
++            }
++
++            half4 ShadowFrag(Varyings input) : SV_Target
++            {
++                UNITY_SETUP_INSTANCE_ID(input);
++                clip(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a - _Cutoff);
++                return 0;
++            }
++            ENDHLSL
++        }
++
++        Pass
++        {
++            Name "DepthOnly"
++            Tags { "LightMode" = "DepthOnly" }
++
++            ZWrite On
++            ColorMask R
++            Cull [_Cull]
++
++            HLSLPROGRAM
++            #pragma target 3.0
++            #pragma vertex DepthVert
++            #pragma fragment DepthFrag
++            #pragma multi_compile_instancing
++
++            struct Attributes
++            {
++                float4 positionOS : POSITION;
++                float2 uv : TEXCOORD0;
++                UNITY_VERTEX_INPUT_INSTANCE_ID
++            };
++
++            struct Varyings
++            {
++                float4 positionCS : SV_POSITION;
++                float2 uv : TEXCOORD0;
++                UNITY_VERTEX_INPUT_INSTANCE_ID
++            };
++
++            Varyings DepthVert(Attributes input)
++            {
++                Varyings output;
++                UNITY_SETUP_INSTANCE_ID(input);
++                UNITY_TRANSFER_INSTANCE_ID(input, output);
++                output.positionCS = TransformWorldToHClip(PlantPositionWS(input.positionOS.xyz));
++                output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
++                return output;
++            }
++
++            half DepthFrag(Varyings input) : SV_Target
++            {
++                UNITY_SETUP_INSTANCE_ID(input);
++                clip(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a - _Cutoff);
++                return input.positionCS.z;
++            }
++            ENDHLSL
++        }
++
++        // The PC renderer's ambient occlusion reads depth and normals from this pass.
++        Pass
++        {
++            Name "DepthNormals"
++            Tags { "LightMode" = "DepthNormals" }
++
++            ZWrite On
++            Cull [_Cull]
++
++            HLSLPROGRAM
++            #pragma target 3.0
++            #pragma vertex NormalsVert
++            #pragma fragment NormalsFrag
++            #pragma multi_compile_instancing
++
++            struct Attributes
++            {
++                float4 positionOS : POSITION;
++                float3 normalOS : NORMAL;
++                float2 uv : TEXCOORD0;
++                UNITY_VERTEX_INPUT_INSTANCE_ID
++            };
++
++            struct Varyings
++            {
++                float4 positionCS : SV_POSITION;
++                float2 uv : TEXCOORD0;
++                float3 normalWS : TEXCOORD1;
++                UNITY_VERTEX_INPUT_INSTANCE_ID
++            };
++
++            Varyings NormalsVert(Attributes input)
++            {
++                Varyings output;
++                UNITY_SETUP_INSTANCE_ID(input);
++                UNITY_TRANSFER_INSTANCE_ID(input, output);
++                output.positionCS = TransformWorldToHClip(PlantPositionWS(input.positionOS.xyz));
++                output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
++                float3 roundOS = normalize(input.positionOS.xyz - float3(0.0, _SphereCentre, 0.0) + float3(0.0, 1e-4, 0.0));
++                output.normalWS = TransformObjectToWorldNormal(lerp(input.normalOS, roundOS, _SphereNormals));
++                return output;
++            }
++
++            half4 NormalsFrag(Varyings input) : SV_Target
++            {
++                UNITY_SETUP_INSTANCE_ID(input);
++                clip(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a - _Cutoff);
++                return half4(normalize(input.normalWS), 0.0);
++            }
++            ENDHLSL
++        }
++    }
++}
+diff --git a/Juego/Assets/Resources/Terceros/Entorno/Follaje.shader.meta b/Juego/Assets/Resources/Terceros/Entorno/Follaje.shader.meta
+new file mode 100644
+index 0000000..3b1563a
+--- /dev/null
++++ b/Juego/Assets/Resources/Terceros/Entorno/Follaje.shader.meta
+@@ -0,0 +1,9 @@
++fileFormatVersion: 2
++guid: e7a1c0de5f0041f2a8b3c1d2e3f40501
++ShaderImporter:
++  externalObjects: {}
++  defaultTextures: []
++  nonModifiableTextures: []
++  userData:
++  assetBundleName:
++  assetBundleVariant:
+diff --git a/Juego/Assets/Resources/Terceros/Entorno/Suelo.shader b/Juego/Assets/Resources/Terceros/Entorno/Suelo.shader
+new file mode 100644
+index 0000000..678e903
+--- /dev/null
++++ b/Juego/Assets/Resources/Terceros/Entorno/Suelo.shader
+@@ -0,0 +1,242 @@
++// Ground of the outdoor errand zones (Game/ForestVisuals.cs): four scanned surfaces laid out in world metres and mixed by
++// a control map, tinted by the colour map the zone already painted from its rules (paths, furrows, ash, tall grass).
++// _MainTex and _Control use the mesh UVs (one chunk, 0..1); the layers use world XZ. The scanned bases are grey packed
++// sets (herramientas/pbr_edificios.py), so the colour comes from _MainTex. No keywords of its own.
++Shader "Gremio/Suelo"
++{
++    Properties
++    {
++        _MainTex ("Zone colour map", 2D) = "white" {}
++        _Control ("Layer weights (RGBA)", 2D) = "red" {}
++        _Layer0 ("Layer R base", 2D) = "gray" {}
++        _Layer1 ("Layer G base", 2D) = "gray" {}
++        _Layer2 ("Layer B base", 2D) = "gray" {}
++        _Layer3 ("Layer A base", 2D) = "gray" {}
++        _Normal0 ("Layer R normal", 2D) = "bump" {}
++        _Normal1 ("Layer G normal", 2D) = "bump" {}
++        _Normal2 ("Layer B normal", 2D) = "bump" {}
++        _Normal3 ("Layer A normal", 2D) = "bump" {}
++        _Tiling ("Repeats per metre (R, G, B, A)", Vector) = (0.5, 0.33, 0.5, 0.5)
++        _Smooth ("Smoothness (R, G, B, A)", Vector) = (0.08, 0.08, 0.06, 0.35)
++        _MacroGain ("Colour map gain", Float) = 1.6
++        _NormalStrength ("Normal strength", Float) = 1
++        _Sharpness ("Blend sharpness", Float) = 1.5
++    }
++
++    SubShader
++    {
++        Tags { "RenderType" = "Opaque" "Queue" = "Geometry" "RenderPipeline" = "UniversalPipeline" "IgnoreProjector" = "True" }
++
++        HLSLINCLUDE
++        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
++
++        TEXTURE2D(_MainTex);
++        SAMPLER(sampler_MainTex);
++        TEXTURE2D(_Control);
++        TEXTURE2D(_Layer0);
++        SAMPLER(sampler_Layer0);
++        TEXTURE2D(_Layer1);
++        TEXTURE2D(_Layer2);
++        TEXTURE2D(_Layer3);
++        TEXTURE2D(_Normal0);
++        SAMPLER(sampler_Normal0);
++        TEXTURE2D(_Normal1);
++        TEXTURE2D(_Normal2);
++        TEXTURE2D(_Normal3);
++
++        CBUFFER_START(UnityPerMaterial)
++            float4 _MainTex_ST;
++            float4 _Tiling;
++            half4 _Smooth;
++            half _MacroGain;
++            half _NormalStrength;
++            half _Sharpness;
++        CBUFFER_END
++        ENDHLSL
++
++        Pass
++        {
++            Name "ForwardLit"
++            Tags { "LightMode" = "UniversalForward" }
++
++            HLSLPROGRAM
++            #pragma target 3.0
++            #pragma vertex ForwardVert
++            #pragma fragment ForwardFrag
++
++            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
++            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
++            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
++            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
++            #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
++            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
++            #pragma multi_compile_fog
++            #pragma multi_compile_instancing
++
++            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
++
++            struct Attributes
++            {
++                float4 positionOS : POSITION;
++                float3 normalOS : NORMAL;
++                float2 uv : TEXCOORD0;
++                UNITY_VERTEX_INPUT_INSTANCE_ID
++            };
++
++            struct Varyings
++            {
++                float4 positionCS : SV_POSITION;
++                float3 positionWS : TEXCOORD0;
++                float3 normalWS : TEXCOORD1;
++                float2 uv : TEXCOORD2;
++                half fogFactor : TEXCOORD3;
++                UNITY_VERTEX_INPUT_INSTANCE_ID
++            };
++
++            Varyings ForwardVert(Attributes input)
++            {
++                Varyings output;
++                UNITY_SETUP_INSTANCE_ID(input);
++                UNITY_TRANSFER_INSTANCE_ID(input, output);
++                VertexPositionInputs posInputs = GetVertexPositionInputs(input.positionOS.xyz);
++                output.positionCS = posInputs.positionCS;
++                output.positionWS = posInputs.positionWS;
++                output.normalWS = TransformObjectToWorldNormal(input.normalOS);
++                output.uv = input.uv;
++                output.fogFactor = (half)ComputeFogFactor(posInputs.positionCS.z);
++                return output;
++            }
++
++            half4 ForwardFrag(Varyings input) : SV_Target
++            {
++                UNITY_SETUP_INSTANCE_ID(input);
++                half3 macro = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv).rgb;
++                half4 w = SAMPLE_TEXTURE2D(_Control, sampler_MainTex, input.uv);
++                w = pow(max(w, 1e-4h), _Sharpness);
++                w /= (w.r + w.g + w.b + w.a);
++
++                float2 xz = input.positionWS.xz;
++                half3 base = SAMPLE_TEXTURE2D(_Layer0, sampler_Layer0, xz * _Tiling.x).rgb * w.r
++                           + SAMPLE_TEXTURE2D(_Layer1, sampler_Layer0, xz * _Tiling.y).rgb * w.g
++                           + SAMPLE_TEXTURE2D(_Layer2, sampler_Layer0, xz * _Tiling.z).rgb * w.b
++                           + SAMPLE_TEXTURE2D(_Layer3, sampler_Layer0, xz * _Tiling.w).rgb * w.a;
++                half3 normalTS = UnpackNormal(SAMPLE_TEXTURE2D(_Normal0, sampler_Normal0, xz * _Tiling.x)) * w.r
++                               + UnpackNormal(SAMPLE_TEXTURE2D(_Normal1, sampler_Normal0, xz * _Tiling.y)) * w.g
++                               + UnpackNormal(SAMPLE_TEXTURE2D(_Normal2, sampler_Normal0, xz * _Tiling.z)) * w.b
++                               + UnpackNormal(SAMPLE_TEXTURE2D(_Normal3, sampler_Normal0, xz * _Tiling.w)) * w.a;
++
++                // The layers lie on the world's XZ plane: their tangent is +X and their bitangent +Z.
++                float3 normalWS = normalize(normalize(input.normalWS) + float3(normalTS.x, 0.0, normalTS.y) * _NormalStrength);
++
++                InputData inputData = (InputData)0;
++                inputData.positionWS = input.positionWS;
++                inputData.positionCS = input.positionCS;
++                inputData.normalWS = normalWS;
++                inputData.viewDirectionWS = GetWorldSpaceNormalizeViewDir(input.positionWS);
++                inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
++            #if defined(_MAIN_LIGHT_SHADOWS_SCREEN)
++                inputData.shadowCoord = float4(inputData.normalizedScreenSpaceUV, 0.0, 1.0);
++            #else
++                inputData.shadowCoord = TransformWorldToShadowCoord(input.positionWS);
++            #endif
++                inputData.fogCoord = InitializeInputDataFog(float4(input.positionWS, 1.0), input.fogFactor);
++                inputData.bakedGI = SampleSH((half3)normalWS);
++                inputData.shadowMask = half4(1.0h, 1.0h, 1.0h, 1.0h);
++
++                SurfaceData surface = (SurfaceData)0;
++                surface.albedo = saturate(base * macro * _MacroGain);
++                surface.smoothness = dot(w, _Smooth);
++                surface.occlusion = 1.0h;
++                surface.alpha = 1.0h;
++
++                half4 color = UniversalFragmentPBR(inputData, surface);
++                color.rgb = MixFog(color.rgb, inputData.fogCoord);
++                return half4(color.rgb, 1.0h);
++            }
++            ENDHLSL
++        }
++
++        Pass
++        {
++            Name "DepthOnly"
++            Tags { "LightMode" = "DepthOnly" }
++
++            ZWrite On
++            ColorMask R
++
++            HLSLPROGRAM
++            #pragma target 3.0
++            #pragma vertex DepthVert
++            #pragma fragment DepthFrag
++            #pragma multi_compile_instancing
++
++            struct Attributes
++            {
++                float4 positionOS : POSITION;
++                UNITY_VERTEX_INPUT_INSTANCE_ID
++            };
++
++            struct Varyings
++            {
++                float4 positionCS : SV_POSITION;
++            };
++
++            Varyings DepthVert(Attributes input)
++            {
++                Varyings output;
++                UNITY_SETUP_INSTANCE_ID(input);
++                output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
++                return output;
++            }
++
++            half DepthFrag(Varyings input) : SV_Target
++            {
++                return input.positionCS.z;
++            }
++            ENDHLSL
++        }
++
++        // The PC renderer's ambient occlusion reads depth and normals from this pass.
++        Pass
++        {
++            Name "DepthNormals"
++            Tags { "LightMode" = "DepthNormals" }
++
++            ZWrite On
++
++            HLSLPROGRAM
++            #pragma target 3.0
++            #pragma vertex NormalsVert
++            #pragma fragment NormalsFrag
++            #pragma multi_compile_instancing
++
++            struct Attributes
++            {
++                float4 positionOS : POSITION;
++                float3 normalOS : NORMAL;
++                UNITY_VERTEX_INPUT_INSTANCE_ID
++            };
++
++            struct Varyings
++            {
++                float4 positionCS : SV_POSITION;
++                float3 normalWS : TEXCOORD0;
++            };
++
++            Varyings NormalsVert(Attributes input)
++            {
++                Varyings output;
++                UNITY_SETUP_INSTANCE_ID(input);
++                output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
++                output.normalWS = TransformObjectToWorldNormal(input.normalOS);
++                return output;
++            }
++
++            half4 NormalsFrag(Varyings input) : SV_Target
++            {
++                return half4(normalize(input.normalWS), 0.0);
++            }
++            ENDHLSL
++        }
++    }
++}
+diff --git a/Juego/Assets/Resources/Terceros/Entorno/Suelo.shader.meta b/Juego/Assets/Resources/Terceros/Entorno/Suelo.shader.meta
+new file mode 100644
+index 0000000..150667f
+--- /dev/null
++++ b/Juego/Assets/Resources/Terceros/Entorno/Suelo.shader.meta
+@@ -0,0 +1,9 @@
++fileFormatVersion: 2
++guid: e7a1c0de5f0041f2a8b3c1d2e3f40502
++ShaderImporter:
++  externalObjects: {}
++  defaultTextures: []
++  nonModifiableTextures: []
++  userData:
++  assetBundleName:
++  assetBundleVariant:
+diff --git a/Juego/Assets/Resources/Terceros/Entorno/agua.mat b/Juego/Assets/Resources/Terceros/Entorno/agua.mat
+new file mode 100644
+index 0000000..0906ae1
+--- /dev/null
++++ b/Juego/Assets/Resources/Terceros/Entorno/agua.mat
+@@ -0,0 +1,30 @@
++%YAML 1.1
++%TAG !u! tag:unity3d.com,2011:
++--- !u!21 &2100000
++Material:
++  serializedVersion: 8
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  m_Name: agua
++  m_Shader: {fileID: 4800000, guid: e7a1c0de5f0041f2a8b3c1d2e3f40503, type: 3}
++  m_Parent: {fileID: 0}
++  m_ModifiedSerializedProperties: 0
++  m_ValidKeywords: []
++  m_InvalidKeywords: []
++  m_LightmapFlags: 4
++  m_EnableInstancingVariants: 0
++  m_DoubleSidedGI: 0
++  m_CustomRenderQueue: -1
++  stringTagMap: {}
++  disabledShaderPasses: []
++  m_LockedProperties:
++  m_SavedProperties:
++    serializedVersion: 3
++    m_TexEnvs: []
++    m_Ints: []
++    m_Floats: []
++    m_Colors: []
++  m_BuildTextureStacks: []
++  m_AllowLocking: 1
+diff --git a/Juego/Assets/Resources/Terceros/Entorno/agua.mat.meta b/Juego/Assets/Resources/Terceros/Entorno/agua.mat.meta
+new file mode 100644
+index 0000000..33cdea8
+--- /dev/null
++++ b/Juego/Assets/Resources/Terceros/Entorno/agua.mat.meta
+@@ -0,0 +1,8 @@
++fileFormatVersion: 2
++guid: e7a1c0de5f0041f2a8b3c1d2e3f40513
++NativeFormatImporter:
++  externalObjects: {}
++  mainObjectFileID: 2100000
++  userData:
++  assetBundleName:
++  assetBundleVariant:
+diff --git a/Juego/Assets/Resources/Terceros/Entorno/follaje.mat b/Juego/Assets/Resources/Terceros/Entorno/follaje.mat
+new file mode 100644
+index 0000000..e500042
+--- /dev/null
++++ b/Juego/Assets/Resources/Terceros/Entorno/follaje.mat
+@@ -0,0 +1,30 @@
++%YAML 1.1
++%TAG !u! tag:unity3d.com,2011:
++--- !u!21 &2100000
++Material:
++  serializedVersion: 8
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  m_Name: follaje
++  m_Shader: {fileID: 4800000, guid: e7a1c0de5f0041f2a8b3c1d2e3f40501, type: 3}
++  m_Parent: {fileID: 0}
++  m_ModifiedSerializedProperties: 0
++  m_ValidKeywords: []
++  m_InvalidKeywords: []
++  m_LightmapFlags: 4
++  m_EnableInstancingVariants: 1
++  m_DoubleSidedGI: 0
++  m_CustomRenderQueue: -1
++  stringTagMap: {}
++  disabledShaderPasses: []
++  m_LockedProperties:
++  m_SavedProperties:
++    serializedVersion: 3
++    m_TexEnvs: []
++    m_Ints: []
++    m_Floats: []
++    m_Colors: []
++  m_BuildTextureStacks: []
++  m_AllowLocking: 1
+diff --git a/Juego/Assets/Resources/Terceros/Entorno/follaje.mat.meta b/Juego/Assets/Resources/Terceros/Entorno/follaje.mat.meta
+new file mode 100644
+index 0000000..4e34b11
+--- /dev/null
++++ b/Juego/Assets/Resources/Terceros/Entorno/follaje.mat.meta
+@@ -0,0 +1,8 @@
++fileFormatVersion: 2
++guid: e7a1c0de5f0041f2a8b3c1d2e3f40511
++NativeFormatImporter:
++  externalObjects: {}
++  mainObjectFileID: 2100000
++  userData:
++  assetBundleName:
++  assetBundleVariant:
+diff --git a/Juego/Assets/Resources/Terceros/Entorno/suelo.mat b/Juego/Assets/Resources/Terceros/Entorno/suelo.mat
+new file mode 100644
+index 0000000..0bd48c5
+--- /dev/null
++++ b/Juego/Assets/Resources/Terceros/Entorno/suelo.mat
+@@ -0,0 +1,30 @@
++%YAML 1.1
++%TAG !u! tag:unity3d.com,2011:
++--- !u!21 &2100000
++Material:
++  serializedVersion: 8
++  m_ObjectHideFlags: 0
++  m_CorrespondingSourceObject: {fileID: 0}
++  m_PrefabInstance: {fileID: 0}
++  m_PrefabAsset: {fileID: 0}
++  m_Name: suelo
++  m_Shader: {fileID: 4800000, guid: e7a1c0de5f0041f2a8b3c1d2e3f40502, type: 3}
++  m_Parent: {fileID: 0}
++  m_ModifiedSerializedProperties: 0
++  m_ValidKeywords: []
++  m_InvalidKeywords: []
++  m_LightmapFlags: 4
++  m_EnableInstancingVariants: 0
++  m_DoubleSidedGI: 0
++  m_CustomRenderQueue: -1
++  stringTagMap: {}
++  disabledShaderPasses: []
++  m_LockedProperties:
++  m_SavedProperties:
++    serializedVersion: 3
++    m_TexEnvs: []
++    m_Ints: []
++    m_Floats: []
++    m_Colors: []
++  m_BuildTextureStacks: []
++  m_AllowLocking: 1
+diff --git a/Juego/Assets/Resources/Terceros/Entorno/suelo.mat.meta b/Juego/Assets/Resources/Terceros/Entorno/suelo.mat.meta
+new file mode 100644
+index 0000000..90f0337
+--- /dev/null
++++ b/Juego/Assets/Resources/Terceros/Entorno/suelo.mat.meta
+@@ -0,0 +1,8 @@
++fileFormatVersion: 2
++guid: e7a1c0de5f0041f2a8b3c1d2e3f40512
++NativeFormatImporter:
++  externalObjects: {}
++  mainObjectFileID: 2100000
++  userData:
++  assetBundleName:
++  assetBundleVariant:
+diff --git a/Juego/Assets/Scripts/Game/ArenaBootstrap.Forest.cs b/Juego/Assets/Scripts/Game/ArenaBootstrap.Forest.cs
+index 7d86843..58a195d 100644
+--- a/Juego/Assets/Scripts/Game/ArenaBootstrap.Forest.cs
++++ b/Juego/Assets/Scripts/Game/ArenaBootstrap.Forest.cs
+@@ -327,8 +327,8 @@ public sealed partial class ArenaBootstrap
+             RenderSettings.ambientGroundColor = ForestGameTuning.DayAmbientGround;
+             RenderSettings.fog = true;
+             RenderSettings.fogMode = FogMode.Linear;
+-            RenderSettings.fogColor = ForestGameTuning.DayFogColor;
+             bool relief = ForestMap?.Nav != null && ForestMap.Nav.Relief;
++            RenderSettings.fogColor = relief ? ForestGameTuning.MeadowDayFogColor : ForestGameTuning.ForestDayFogColor;
+             RenderSettings.fogStartDistance = relief ? ForestGameTuning.MeadowDayFogStart : ForestGameTuning.DayFogStart;
+             RenderSettings.fogEndDistance = relief ? ForestGameTuning.MeadowDayFogEnd : ForestGameTuning.DayFogEnd;
+ 
+@@ -1230,6 +1230,8 @@ public sealed partial class ArenaBootstrap
+ 
+     public GameObject TreeChunkObjectForTest(int propIndex) => forestTreeVisuals?.ChunkObjectForProp(propIndex);
+ 
++    public int TreeChunkTrianglesForTest(int propIndex) => forestTreeVisuals?.ChunkTriangles(propIndex) ?? 0;
++
+     public List<ArenaEnemy> GetAliveForestNoiseWolvesForTest()
+     {
+         CountAliveNoiseWolves();
+diff --git a/Juego/Assets/Scripts/Game/ForestVisuals.cs b/Juego/Assets/Scripts/Game/ForestVisuals.cs
+index 886de84..190b7d7 100644
+--- a/Juego/Assets/Scripts/Game/ForestVisuals.cs
++++ b/Juego/Assets/Scripts/Game/ForestVisuals.cs
+@@ -40,6 +40,9 @@ public static class ForestGameTuning
+     public static readonly Color DaySunColor = new Color(1.00f, 0.95f, 0.85f);
+     public static readonly Color DaySkyColor = new Color(0.58f, 0.74f, 0.92f);
+     public static readonly Color DayFogColor = new Color(0.64f, 0.77f, 0.88f);
++    // Haze by biome: green under the forest canopy, pale and wide over the open meadow.
++    public static readonly Color ForestDayFogColor = new Color(0.58f, 0.72f, 0.66f);
++    public static readonly Color MeadowDayFogColor = new Color(0.70f, 0.80f, 0.88f);
+     public static readonly Color DayAmbientSky = new Color(0.72f, 0.82f, 0.95f);
+     public static readonly Color DayAmbientEquator = new Color(0.68f, 0.72f, 0.62f);
+     public static readonly Color DayAmbientGround = new Color(0.42f, 0.45f, 0.32f);
+@@ -824,6 +827,7 @@ public sealed class ForestTreeVisuals
+         public ForestProp Prop;
+         public bool IsPine;
+         public bool Felled;
++        public bool ScannedStump; // its stump is an instance in the greenery field, not part of the chunk mesh
+     }
+ 
+     readonly ForestMap map;
+@@ -835,9 +839,14 @@ public sealed class ForestTreeVisuals
+     readonly GameObject[] chunkObjects;
+     readonly List<Mesh>[] chunkMeshes;
+     readonly Dictionary<int, (int chunkIdx, int entryIdx)> byPropIndex = new Dictionary<int, (int, int)>();
++    // Scanned trees drawn by instancing (Greenery); null when the scans are missing and the trees are chunk meshes.
++    readonly GreeneryField greenery;
++    const int StumpIdOffset = 1 << 20; // field id of the stump left by the tree of a prop
+ 
+-    internal ForestTreeVisuals(ForestMap map, ForestVisuals.Palette pal, OwnedForestResources owned, Transform root, int chunksX, int chunksZ, int chunkSize)
++    internal ForestTreeVisuals(ForestMap map, ForestVisuals.Palette pal, OwnedForestResources owned, Transform root, int chunksX, int chunksZ, int chunkSize,
++        GreeneryField greenery = null)
+     {
++        this.greenery = greenery;
+         this.map = map;
+         this.pal = pal;
+         this.owned = owned;
+@@ -869,6 +878,7 @@ public sealed class ForestTreeVisuals
+             Felled = false,
+         });
+         byPropIndex[propIndex] = (cIdx, entryIdx);
++        if (greenery) Greenery.AddTree(greenery, map.Nav, prop, map.Seed, propIndex);
+     }
+ 
+     internal void BuildAllChunks()
+@@ -899,10 +909,33 @@ public sealed class ForestTreeVisuals
+ 
+         entry.Felled = true;
+         entry.Prop.Kind = ForestPropKind.TreeStump;
++        if (greenery)
++        {
++            greenery.Remove(propIndex);
++            entry.ScannedStump = Greenery.AddStump(greenery, map.Nav, entry.Prop, map.Seed, StumpIdOffset + propIndex);
++        }
+         RebuildChunk(loc.chunkIdx);
+         return true;
+     }
+ 
++    // Triangles the chunk of this tree draws at full detail: its combined meshes plus its instanced trees and stumps.
++    public int ChunkTriangles(int propIndex)
++    {
++        if (!byPropIndex.TryGetValue(propIndex, out var loc)) return 0;
++        int total = 0;
++        var chunk = chunkObjects[loc.chunkIdx];
++        if (chunk)
++            foreach (var mf in chunk.GetComponentsInChildren<MeshFilter>())
++                if (mf && mf.sharedMesh) total += mf.sharedMesh.triangles.Length / 3;
++        if (greenery)
++        {
++            var list = chunkTrees[loc.chunkIdx];
++            for (int i = 0; i < list.Count; i++)
++                total += greenery.TrianglesOf(list[i].Felled ? StumpIdOffset + list[i].PropIndex : list[i].PropIndex);
++        }
++        return total;
++    }
++
+     void RebuildChunk(int cIdx)
+     {
+         if (chunkObjects[cIdx])
+@@ -941,7 +974,11 @@ public sealed class ForestTreeVisuals
+         {
+             var e = list[i];
+             if (e.Felled)
+-                ForestVisuals.AddTreeStump(nav, e.Prop, map.Seed, pal, Get, e.IsPine ? pal.PineTrunk : pal.Trunk);
++            {
++                if (!e.ScannedStump) ForestVisuals.AddTreeStump(nav, e.Prop, map.Seed, pal, Get, e.IsPine ? pal.PineTrunk : pal.Trunk);
++            }
++            else if (greenery)
++                continue; // drawn by the greenery field
+             else if (e.IsPine)
+                 ForestVisuals.AddPine(nav, e.Prop, map.Seed, pal, Get);
+             else
+@@ -996,34 +1033,45 @@ public static class ForestVisuals
+         Init();
+         var root = new GameObject("Bosque");
+         var owned = root.AddComponent<OwnedForestResources>();
+-        var palette = CreatePalette(map.Seed, errand != null && errand.Night, owned);
++        bool night = errand != null && errand.Night;
++        var palette = CreatePalette(map.Seed, night, owned, map.RuinsSite != null);
+         var charredFootprints = FindCharredFootprints(map);
+ 
+         BuildGroundAndSkirt(map, charredFootprints, root.transform, owned);
+-        treeVisuals = BuildChunkedGeometry(map, charredFootprints, palette, root.transform, owned);
++        treeVisuals = BuildChunkedGeometry(map, charredFootprints, palette, root.transform, owned, night);
+         pickupVisuals = BuildPickups(map, run, palette.Style, root.transform);
++        OutdoorSurfaces.Forget();
+         return root;
+     }
+ 
+-    static Palette CreatePalette(int seed, bool night, OwnedForestResources owned)
++    static Palette CreatePalette(int seed, bool night, OwnedForestResources owned, bool ruins)
+     {
+         var style = FurnitureStyle.FromSeed(seed);
+         Material Mat(Color c, float smooth = 0.12f) => MaterialFor(c, 0f, Color.black, false, null, smooth);
+         Material WaterMat(Color c)
+         {
+-            var m = new Material(CombatFx.Transparent(c, Color.black)) { name = "AguaBosque" };
+-            m.SetFloat("_Smoothness", ForestGameTuning.WaterSmoothness);
++            // Rippling, reflecting water when its shader is in Resources; the flat see-through one otherwise.
++            var m = OutdoorSurfaces.Water(c, night);
++            if (!m)
++            {
++                m = new Material(CombatFx.Transparent(c, Color.black)) { name = "AguaBosque" };
++                m.SetFloat("_Smoothness", ForestGameTuning.WaterSmoothness);
++            }
+             owned.Assets.Add(m);
+             return m;
+         }
++        // Old walls of a ruins site are mossy; everywhere else the stone is the style's own.
++        var stone = ruins && PbrSets.Has(Furniture.MossyMasonry)
++            ? Furniture.Tinted(style.Stone.Material.color, Furniture.MossyMasonry, 2f, 0.1f).Material
++            : style.Stone.Material;
+ 
+         return new Palette
+         {
+             Style = style,
+             Trunk = MaterialFor(ForestGameTuning.TrunkColor, 0f, Color.black, false, Furniture.Bark, 0.15f),
+-            PineTrunk = MaterialFor(ForestGameTuning.PineTrunkColor, 0f, Color.black, false, Furniture.Bark, 0.15f),
+-            RockA = MaterialFor(ForestGameTuning.RockColorA, 0f, Color.black, false, Furniture.Plaster, 0.10f),
+-            RockB = MaterialFor(ForestGameTuning.RockColorB, 0f, Color.black, false, Furniture.Plaster, 0.10f),
++            PineTrunk = MaterialFor(ForestGameTuning.PineTrunkColor, 0f, Color.black, false, Furniture.PineBark, 0.15f),
++            RockA = MaterialFor(ForestGameTuning.RockColorA, 0f, Color.black, false, Furniture.Rock, 0.10f),
++            RockB = MaterialFor(ForestGameTuning.RockColorB, 0f, Color.black, false, Furniture.Rock, 0.10f),
+             Undergrowth = Mat(ForestGameTuning.UndergrowthColor, 0.08f),
+             TallGrassA = Mat(ForestGameTuning.TallGrassBladeColorA, 0.08f),
+             TallGrassB = Mat(ForestGameTuning.TallGrassBladeColorB, 0.08f),
+@@ -1046,7 +1094,7 @@ public static class ForestVisuals
+             Planks = style.Planks.Material,
+             DarkWood = style.DarkWood.Material,
+             Plaster = style.Plaster.Material,
+-            Stone = style.Stone.Material,
++            Stone = stone,
+             Roof = style.Roof.Material,
+             Window = (night ? Furniture.WindowLit : Furniture.WindowDark).Material,
+             CharredStone = MaterialFor(ForestGameTuning.CharredStoneColor, 0f, Color.black, false, Furniture.Plaster, 0.06f),
+@@ -1132,6 +1180,8 @@ public static class ForestVisuals
+                 mb.Quad(a, c, d, b);
+             }
+ 
++        // With the scanned ground in Resources this colour map is only the tint of the surfaces it mixes.
++        bool scanned = OutdoorSurfaces.GroundReady(nav.Relief);
+         var pixels = new Color32[tw * th];
+         for (int pz = 0; pz < th; pz++)
+         {
+@@ -1139,7 +1189,8 @@ public static class ForestVisuals
+             for (int px = 0; px < tw; px++)
+             {
+                 float fx = cx0 + px / (float)tpc;
+-                pixels[pz * tw + px] = SampleGroundColor(map, charredFootprints, fx, fz, ox, oz);
++                var colour = SampleGroundColor(map, charredFootprints, fx, fz, ox, oz);
++                pixels[pz * tw + px] = scanned ? OutdoorSurfaces.Shaded(map, colour, fx, fz) : colour;
+             }
+         }
+         var tex = new Texture2D(tw, th, TextureFormat.RGBA32, true)
+@@ -1153,11 +1204,20 @@ public static class ForestVisuals
+         tex.Apply();
+         owned.Assets.Add(tex);
+ 
+-        var mat = new Material(MaterialFor(Color.white, 0f, Color.black, false, null, ForestGameTuning.GroundSmoothness))
++        Material mat = null;
++        if (scanned)
+         {
+-            name = $"SueloMat_{cx0}_{cz0}",
+-            mainTexture = tex,
+-        };
++            var control = OutdoorSurfaces.ControlMap(map, cx0, cz0, cw, ch, tpc);
++            owned.Assets.Add(control);
++            mat = OutdoorSurfaces.Ground(tex, control, nav.Relief);
++        }
++        if (mat) mat.name = $"SueloMat_{cx0}_{cz0}";
++        else
++            mat = new Material(MaterialFor(Color.white, 0f, Color.black, false, null, ForestGameTuning.GroundSmoothness))
++            {
++                name = $"SueloMat_{cx0}_{cz0}",
++                mainTexture = tex,
++            };
+         owned.Assets.Add(mat);
+ 
+         var mesh = mb.Build($"Suelo_{cx0}_{cz0}", flat: false);
+@@ -1234,7 +1294,8 @@ public static class ForestVisuals
+         Color skirtCol = nav.Relief
+             ? Color.Lerp(ForestGameTuning.GrassColorA, ForestGameTuning.GrassColorB, tCol)
+             : Color.Lerp(ForestGameTuning.ThicketColorA, ForestGameTuning.ThicketColorB, tCol);
+-        var mat = MaterialFor(skirtCol, 0f, Color.black, false, null, ForestGameTuning.GroundSmoothness);
++        var mat = OutdoorSurfaces.Skirt(skirtCol, nav.Relief, owned.Assets);
++        if (!mat) mat = MaterialFor(skirtCol, 0f, Color.black, false, null, ForestGameTuning.GroundSmoothness);
+         var mesh = mb.Build("BordeExterior", flat: false);
+         owned.Assets.Add(mesh);
+         AttachMesh("BordeExterior", mesh, mat, ShadowCastingMode.Off, parent);
+@@ -1405,16 +1466,19 @@ public static class ForestVisuals
+ 
+     // ---------- Chunked static geometry: water, bridges, fences, house, props, undergrowth ----------
+ 
+-    static ForestTreeVisuals BuildChunkedGeometry(ForestMap map, List<CharredFootprint> charredFootprints, Palette pal, Transform root, OwnedForestResources owned)
++    static ForestTreeVisuals BuildChunkedGeometry(ForestMap map, List<CharredFootprint> charredFootprints, Palette pal, Transform root, OwnedForestResources owned,
++        bool night = false)
+     {
+         var nav = map.Nav;
+         int w = nav.Width, h = nav.Height, cs = ForestGameTuning.ChunkSize;
+         int chunksX = (w + cs - 1) / cs, chunksZ = (h + cs - 1) / cs;
++        // Scanned plants (trees, bushes, rocks, tall grass, ground cover) when they are in Resources; the code-built ones otherwise.
++        var greenery = Greenery.Ready ? Greenery.Dress(map, root, night) : null;
+ 
+         var chunkBuckets = new Dictionary<Material, MeshBuilder>[chunksX * chunksZ];
+         var chunkWater = new (MeshBuilder shallow, MeshBuilder deep)[chunksX * chunksZ];
+         var chunkTallGrass = new (MeshBuilder a, MeshBuilder b)[chunksX * chunksZ];
+-        var treeVisuals = new ForestTreeVisuals(map, pal, owned, root, chunksX, chunksZ, cs);
++        var treeVisuals = new ForestTreeVisuals(map, pal, owned, root, chunksX, chunksZ, cs, greenery);
+ 
+         MeshBuilder Bucket(int gx, int gz, Material mat)
+         {
+@@ -1460,6 +1524,10 @@ public static class ForestVisuals
+                     AddBridgeCell(map, x, z, pal, m => Bucket(x, z, m));
+                 else if (g == ForestGround.Fence)
+                     AddFenceRailsAndFallbackPost(map, x, z, hasProp[z * w + x], pal, m => Bucket(x, z, m));
++                else if (greenery && (g == ForestGround.Thicket || g == ForestGround.TallGrass))
++                {
++                    // drawn by the greenery field
++                }
+                 else if (g == ForestGround.Thicket && !hasProp[z * w + x] && TouchesWalkable8(nav, x, z))
+                     AddUndergrowth(nav, x, z, map.Seed, pal, m => Bucket(x, z, m));
+                 else if (g == ForestGround.TallGrass)
+@@ -1487,10 +1555,10 @@ public static class ForestVisuals
+                     treeVisuals.Register(i, prop);
+                     break;
+                 case ForestPropKind.Bush:
+-                    AddBush(nav, prop, map.Seed, pal, get);
++                    if (!greenery || Greenery.Of(GreeneryRole.Bush).Length + Greenery.Of(GreeneryRole.Shrub).Length == 0) AddBush(nav, prop, map.Seed, pal, get);
+                     break;
+                 case ForestPropKind.Rock:
+-                    AddRock(nav, prop, map.Seed, pal, get);
++                    if (!greenery || Greenery.Of(GreeneryRole.Rock).Length == 0) AddRock(nav, prop, map.Seed, pal, get);
+                     break;
+                 case ForestPropKind.FencePost:
+                     AddFencePost(nav, prop, pal, get);
+@@ -1662,7 +1730,7 @@ public static class ForestVisuals
+         // A band of trees outside the map hides the bare skirt on the horizon (broadleaf on relief meadows, pines in forests).
+         int band = Mathf.RoundToInt(ForestGameTuning.OuterTreeBandMetres / nav.CellSize);
+         int step = nav.Relief ? ForestGameTuning.OuterTreeSpacingCells * 2 : ForestGameTuning.OuterTreeSpacingCells;
+-        for (int z = -band; z < h + band; z += step)
++        for (int z = -band; z < h + band && !greenery; z += step)
+             for (int x = -band; x < w + band; x += step)
+             {
+                 int px = x + (int)(Hash01(x * 53 + z, map.Seed) * step), pz = z + (int)(Hash01(z * 71 + x, map.Seed) * step);
+diff --git a/Juego/Assets/Scripts/Game/Furniture.cs b/Juego/Assets/Scripts/Game/Furniture.cs
+index 10bd3a4..ab50196 100644
+--- a/Juego/Assets/Scripts/Game/Furniture.cs
++++ b/Juego/Assets/Scripts/Game/Furniture.cs
+@@ -235,6 +235,11 @@ public static partial class Furniture
+     public static Texture2D Slates => slates ? slates : slates = Alias(Shingles, "Pizarra");
+     public static Texture2D Straw => straw ? straw : straw = Alias(Grain, "Paja");
+     public static Texture2D Bricks => bricks ? bricks : bricks = Alias(Masonry, "Ladrillo");
++    // Outdoor errand zones: loose rock and cliffs, the mossy walls of ruins, pine trunks.
++    static Texture2D rock, mossyMasonry, pineBark;
++    public static Texture2D Rock => rock ? rock : rock = Alias(Plaster, "Roca");
++    public static Texture2D MossyMasonry => mossyMasonry ? mossyMasonry : mossyMasonry = Alias(Masonry, "SillaresMusgo");
++    public static Texture2D PineBark => pineBark ? pineBark : pineBark = Alias(Grain, "CortezaPino");
+ 
+     static Texture2D Alias(Texture2D source, string name)
+     {
+diff --git a/Juego/Assets/Scripts/Game/Greenery.cs b/Juego/Assets/Scripts/Game/Greenery.cs
+new file mode 100644
+index 0000000..5e5c4fe
+--- /dev/null
++++ b/Juego/Assets/Scripts/Game/Greenery.cs
+@@ -0,0 +1,743 @@
++using System;
++using System.Collections.Generic;
++using AdventurersGuild.Core;
++using UnityEngine;
++using UnityEngine.Rendering;
++
++// Plants of the outdoor errand zones: trees, bushes, ferns, flowers, grass, logs, stumps and loose rocks rebuilt from
++// Poly Haven scans (CC0; herramientas/blender/entorno_vegetacion.py, Assets/Terceros/LEEME.md) and drawn with GPU
++// instancing by a GreeneryField. The rules still decide what blocks and what hides: this file only draws what a
++// ForestMap already holds (tree, pine, bush and rock props, tall grass cells) and dresses the cells that hold nothing.
++// When the scans are not in Resources, Greenery.Ready is false and ForestVisuals keeps its code-built plants.
++
++public enum GreeneryClass { Tree, Bush, Prop, Small, Grass, TallGrass }
++public enum GreeneryRole { Conifer, Broadleaf, Bush, Shrub, Fern, Weed, Flower, Grass, TallGrass, Log, Stump, Sticks, Rock }
++
++public static class GreeneryTuning
++{
++    public const string Folder = "Terceros/Entorno/vegetacion";
++    public const string MaterialPath = "Terceros/Entorno/follaje";
++    public const string ShaderName = "Gremio/Follaje";
++
++    public const float ChunkMetres = 20f;
++    public const int MaxBatch = 1023;          // instances per draw call
++    public const float ShadowKeepMetres = 30f; // chunks this near are drawn even off screen: their shadows fall into view
++
++    // Metres at the High graphics level: full mesh up to Lod0, light mesh up to Lod1, then the crossed billboard (the
++    // classes without one keep the light mesh) up to Cull. Multiplied by DistanceScale.
++    public const float TreeLod0 = 26f, TreeLod1 = 65f, TreeCull = 420f;
++    public const float BushLod0 = 16f, BushLod1 = 45f, BushCull = 130f;
++    public const float PropLod0 = 14f, PropLod1 = 75f, PropCull = 75f;
++    public const float SmallLod0 = 9f, SmallLod1 = 34f, SmallCull = 34f;
++    public const float GrassLod0 = 8f, GrassLod1 = 32f, GrassCull = 32f;
++    public const float TallGrassLod0 = 12f, TallGrassLod1 = 95f, TallGrassCull = 95f; // far: tall grass hides, it must read from a distance
++    public const float FadeStartShare = 0.7f;  // small plants and grass shrink away over the last 30 % of their distance
++    public const float DistanceScaleLow = 0.6f, DistanceScaleMedium = 0.8f, DistanceScaleHigh = 1f;
++    public const float DensityScaleLow = 0.35f, DensityScaleMedium = 0.65f, DensityScaleHigh = 1f;
++
++    // Plants per one metre cell at the High graphics level, by ground. Paths, trails, fields and water get none.
++    public const float GladeGrass = 1.2f, GladeFlowers = 0.05f, GladeWeeds = 0.05f;
++    public const float MeadowGrass = 1.6f, MeadowFlowers = 0.09f, MeadowWeeds = 0.04f;
++    public const float WoodsGrass = 0.5f, WoodsFerns = 0.25f, WoodsWeeds = 0.08f, WoodsSticks = 0.03f;
++    public const float ThicketFerns = 0.35f, ThicketBushes = 0.10f, ThicketLogs = 0.012f, ThicketSticks = 0.04f, ThicketStumps = 0.008f;
++    public const float DeepThicketShrubs = 0.045f; // head-high shrubs, only where nobody walks beside them
++    public const float ThicketEdgeBushes = 0.6f;  // blocked cells beside walkable ground read as a wall of undergrowth
++    public const float DeepThicketBoost = 1.6f;   // thicket with no walkable neighbour is denser
++    public const float BankFerns = 0.3f, BankWeeds = 0.3f;
++    public const float FenceGrass = 0.6f;
++    public const float RuinFerns = 1.2f, RuinWeeds = 0.8f; // at the foot of old walls, standing stones and graves
++    public const float TallGrassTufts = 3f;       // never thinned below TallGrassMinTufts by the graphics level
++    public const float TallGrassMinTufts = 2f;
++    public const float FlowerPatchFrequency = 0.11f, FlowerPatchThreshold = 0.62f; // flowers grow in patches (Perlin noise)
++
++    // Sizes.
++    public const float BushPropHeight = 1.25f;     // a Bush prop of scale 1
++    public const float RockPropHeight = 0.62f;     // a Rock prop of scale 1
++    public const float ScatterMinScale = 0.8f, ScatterMaxScale = 1.3f;
++    public const float GrassMinScale = 0.85f, GrassMaxScale = 1.35f;
++    public const float TallGrassHeight = 0.95f;    // waist high, like the code-built blades it replaces
++    public const float TreeMinScale = 0.9f, TreeMaxScale = 1.15f;
++    public const float DominantTreeShare = 0.6f;   // share of a zone's trees that are its seed's own species
++
++    // Look.
++    public const float LeafCutoff = 0.38f, BillboardCutoff = 0.42f;
++    public const float TreeRoundShading = 0.75f, PlantRoundShading = 0.6f;
++    public const float TreeRoundCentre = 0.55f;    // share of the height
++    public const float PlantRoundCentre = -0.4f;   // metres: under the plant, so its normals fan up and out
++    public const float LeafTranslucency = 0.45f;
++    public const float TreeSway = 0.10f, BushSway = 0.05f, GrassSway = 0.07f, LeafFlutter = 0.012f, SwaySpeed = 1.1f;
++    public const float FootShade = 0.35f;          // plants darken towards the ground (cheap ambient occlusion)
++    public static readonly Color TintA = Color.white;
++    public static readonly Color TintB = new Color(0.80f, 0.90f, 0.72f);
++    public static readonly Color TallGrassTintA = new Color(1.00f, 0.96f, 0.62f); // drier than the lawn: it has to stand out
++    public static readonly Color TallGrassTintB = new Color(0.86f, 0.90f, 0.52f);
++}
++
++public sealed class GreeneryKind
++{
++    public string Name;
++    public GreeneryRole Role;
++    public GreeneryClass Class;
++    public readonly Mesh[] Wood = new Mesh[2];   // LOD0, LOD1
++    public readonly Mesh[] Leaves = new Mesh[2];
++    public Mesh Billboard;
++    public Material WoodMat, LeafMat, BillboardMat;
++    public float Height, Radius;
++    public Matrix4x4 Fix = Matrix4x4.identity; // node transform the import left on the meshes
++
++    public int Triangles(int lod)
++    {
++        if (lod >= 2) return Greenery.Triangles(Billboard);
++        return Greenery.Triangles(Wood[lod]) + Greenery.Triangles(Leaves[lod]);
++    }
++}
++
++public static class Greenery
++{
++    static readonly (string name, GreeneryRole role, GreeneryClass cls)[] Defs =
++    {
++        ("abeto_a", GreeneryRole.Conifer, GreeneryClass.Tree), ("abeto_b", GreeneryRole.Conifer, GreeneryClass.Tree),
++        ("pino_a", GreeneryRole.Conifer, GreeneryClass.Tree), ("pino_b", GreeneryRole.Conifer, GreeneryClass.Tree),
++        ("arbol_a", GreeneryRole.Broadleaf, GreeneryClass.Tree), ("arbol_c", GreeneryRole.Broadleaf, GreeneryClass.Tree),
++        ("arbol_d", GreeneryRole.Broadleaf, GreeneryClass.Tree),
++        ("arbusto_c", GreeneryRole.Bush, GreeneryClass.Bush), ("arbusto_d", GreeneryRole.Bush, GreeneryClass.Bush),
++        ("arbusto_a", GreeneryRole.Bush, GreeneryClass.Bush), ("arbusto_b", GreeneryRole.Bush, GreeneryClass.Bush),
++        ("matorral_a", GreeneryRole.Shrub, GreeneryClass.Bush), ("matorral_b", GreeneryRole.Shrub, GreeneryClass.Bush),
++        ("helecho_a", GreeneryRole.Fern, GreeneryClass.Small), ("helecho_b", GreeneryRole.Fern, GreeneryClass.Small),
++        ("mata", GreeneryRole.Weed, GreeneryClass.Small), ("ortiga", GreeneryRole.Weed, GreeneryClass.Small),
++        ("maleza", GreeneryRole.Weed, GreeneryClass.Small),
++        ("diente_de_leon", GreeneryRole.Flower, GreeneryClass.Small), ("flor_amarilla", GreeneryRole.Flower, GreeneryClass.Small),
++        ("flor_margarita", GreeneryRole.Flower, GreeneryClass.Small), ("flor_violeta", GreeneryRole.Flower, GreeneryClass.Small),
++        ("pasto_a", GreeneryRole.Grass, GreeneryClass.Grass), ("pasto_b", GreeneryRole.Grass, GreeneryClass.Grass),
++        ("pasto_alto", GreeneryRole.TallGrass, GreeneryClass.TallGrass),
++        ("tronco_a", GreeneryRole.Log, GreeneryClass.Prop), ("tronco_b", GreeneryRole.Log, GreeneryClass.Prop),
++        ("tocon_a", GreeneryRole.Stump, GreeneryClass.Prop), ("tocon_b", GreeneryRole.Stump, GreeneryClass.Prop),
++        ("ramas_secas", GreeneryRole.Sticks, GreeneryClass.Prop),
++        ("roca_a", GreeneryRole.Rock, GreeneryClass.Prop), ("roca_b", GreeneryRole.Rock, GreeneryClass.Prop),
++        ("roca_c", GreeneryRole.Rock, GreeneryClass.Prop),
++    };
++
++    static readonly List<GreeneryKind> kinds = new List<GreeneryKind>();
++    static readonly Dictionary<GreeneryRole, int[]> byRole = new Dictionary<GreeneryRole, int[]>();
++    static bool loaded, ready;
++
++    public static IReadOnlyList<GreeneryKind> Kinds { get { Load(); return kinds; } }
++
++    // True when the scans a forest cannot do without are in Resources: a conifer, a broadleaf tree and grass.
++    public static bool Ready { get { Load(); return ready; } }
++
++    public static int[] Of(GreeneryRole role)
++    {
++        Load();
++        return byRole.TryGetValue(role, out var list) ? list : Array.Empty<int>();
++    }
++
++    public static float DistanceScale => GameSettings.GraphicsLevel switch
++    {
++        GraphicsLevel.Low => GreeneryTuning.DistanceScaleLow,
++        GraphicsLevel.Medium => GreeneryTuning.DistanceScaleMedium,
++        _ => GreeneryTuning.DistanceScaleHigh,
++    };
++
++    public static float DensityScale => GameSettings.GraphicsLevel switch
++    {
++        GraphicsLevel.Low => GreeneryTuning.DensityScaleLow,
++        GraphicsLevel.Medium => GreeneryTuning.DensityScaleMedium,
++        _ => GreeneryTuning.DensityScaleHigh,
++    };
++
++    // Full mesh, light mesh and cull distance of a class, before DistanceScale.
++    public static (float lod0, float lod1, float cull) Distances(GreeneryClass cls) => cls switch
++    {
++        GreeneryClass.Tree => (GreeneryTuning.TreeLod0, GreeneryTuning.TreeLod1, GreeneryTuning.TreeCull),
++        GreeneryClass.Bush => (GreeneryTuning.BushLod0, GreeneryTuning.BushLod1, GreeneryTuning.BushCull),
++        GreeneryClass.Prop => (GreeneryTuning.PropLod0, GreeneryTuning.PropLod1, GreeneryTuning.PropCull),
++        GreeneryClass.Small => (GreeneryTuning.SmallLod0, GreeneryTuning.SmallLod1, GreeneryTuning.SmallCull),
++        GreeneryClass.Grass => (GreeneryTuning.GrassLod0, GreeneryTuning.GrassLod1, GreeneryTuning.GrassCull),
++        _ => (GreeneryTuning.TallGrassLod0, GreeneryTuning.TallGrassLod1, GreeneryTuning.TallGrassCull),
++    };
++
++    internal static int Triangles(Mesh mesh) => mesh ? (int)(mesh.GetIndexCount(0) / 3) : 0;
++
++    // Domain reload is off: forget what was loaded, so scans imported between two plays are found.
++    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
++    static void ResetStatics()
++    {
++        kinds.Clear();
++        byRole.Clear();
++        loaded = ready = false;
++    }
++
++    static void Load()
++    {
++        if (loaded && (kinds.Count == 0 || kinds[0].LeafMat || kinds[0].WoodMat)) return;
++        loaded = true;
++        kinds.Clear();
++        byRole.Clear();
++        ready = false;
++
++        var template = Resources.Load<Material>(GreeneryTuning.MaterialPath);
++        var shader = template ? template.shader : Shader.Find(GreeneryTuning.ShaderName);
++        if (!shader) return;
++
++        var roles = new Dictionary<GreeneryRole, List<int>>();
++        for (int i = 0; i < Defs.Length; i++)
++        {
++            var kind = LoadKind(Defs[i].name, Defs[i].role, Defs[i].cls, template, shader);
++            if (kind == null) continue;
++            if (!roles.TryGetValue(kind.Role, out var list)) roles[kind.Role] = list = new List<int>();
++            list.Add(kinds.Count);
++            kinds.Add(kind);
++        }
++        foreach (var pair in roles) byRole[pair.Key] = pair.Value.ToArray();
++        ready = roles.ContainsKey(GreeneryRole.Conifer) && roles.ContainsKey(GreeneryRole.Broadleaf) && roles.ContainsKey(GreeneryRole.Grass);
++    }
++
++    static GreeneryKind LoadKind(string name, GreeneryRole role, GreeneryClass cls, Material template, Shader shader)
++    {
++        string path = $"{GreeneryTuning.Folder}/{name}/{name}";
++        var model = Resources.Load<GameObject>(path);
++        if (!model) return null;
++
++        // The meshes are drawn without their nodes: whatever the import left on the nodes (it should be nothing: the
++        // exporter bakes axes and scale) goes into every instance's matrix instead.
++        var kind = new GreeneryKind { Name = name, Role = role, Class = cls };
++        var filters = model.GetComponentsInChildren<MeshFilter>(true);
++        var rootInverse = model.transform.worldToLocalMatrix;
++        var bounds = new Bounds();
++        bool any = false;
++        for (int i = 0; i < filters.Length; i++)
++        {
++            var mesh = filters[i].sharedMesh;
++            if (!mesh) continue;
++            string n = filters[i].gameObject.name;
++            if (n.EndsWith("_lod0_madera", StringComparison.Ordinal)) kind.Wood[0] = mesh;
++            else if (n.EndsWith("_lod1_madera", StringComparison.Ordinal)) kind.Wood[1] = mesh;
++            else if (n.EndsWith("_lod0_hojas", StringComparison.Ordinal)) kind.Leaves[0] = mesh;
++            else if (n.EndsWith("_lod1_hojas", StringComparison.Ordinal)) kind.Leaves[1] = mesh;
++            else if (n.EndsWith("_lod2", StringComparison.Ordinal)) kind.Billboard = mesh;
++            else continue;
++            var fix = rootInverse * filters[i].transform.localToWorldMatrix;
++            if (!any) kind.Fix = fix;
++            var b = mesh.bounds;
++            for (int corner = 0; corner < 8; corner++)
++            {
++                var p = fix.MultiplyPoint3x4(b.center + Vector3.Scale(b.extents, new Vector3((corner & 1) * 2 - 1, (corner >> 1 & 1) * 2 - 1, (corner >> 2 & 1) * 2 - 1)));
++                if (any) bounds.Encapsulate(p); else { bounds = new Bounds(p, Vector3.zero); any = true; }
++            }
++        }
++        if (!any || (!kind.Wood[0] && !kind.Leaves[0])) return null;
++        if (!kind.Wood[1]) kind.Wood[1] = kind.Wood[0];
++        if (!kind.Leaves[1]) kind.Leaves[1] = kind.Leaves[0];
++        kind.Height = Mathf.Max(0.05f, bounds.max.y);
++        kind.Radius = Mathf.Max(0.05f, Mathf.Max(Mathf.Max(Mathf.Abs(bounds.min.x), bounds.max.x), Mathf.Max(Mathf.Abs(bounds.min.z), bounds.max.z)));
++
++        bool tree = cls == GreeneryClass.Tree;
++        float sway = tree ? GreeneryTuning.TreeSway : cls == GreeneryClass.Bush ? GreeneryTuning.BushSway
++            : cls == GreeneryClass.Prop ? 0f : GreeneryTuning.GrassSway;
++        bool tall = cls == GreeneryClass.TallGrass;
++
++        Material Make(string suffix)
++        {
++            var m = template ? new Material(template) : new Material(shader);
++            m.name = name + suffix;
++            m.enableInstancing = true;
++            m.SetFloat("_Sway", sway);
++            m.SetFloat("_SwaySpeed", GreeneryTuning.SwaySpeed);
++            m.SetFloat("_SwayHeight", kind.Height);
++            m.SetColor("_BaseColor", tall ? GreeneryTuning.TallGrassTintA : GreeneryTuning.TintA);
++            m.SetColor("_TintB", tall ? GreeneryTuning.TallGrassTintB : GreeneryTuning.TintB);
++            return m;
++        }
++
++        if (kind.Wood[0])
++        {
++            var bark = Resources.Load<Texture2D>($"{path}_corteza_base");
++            var barkNormal = Resources.Load<Texture2D>($"{path}_corteza_nor");
++            var m = kind.WoodMat = Make("_madera");
++            if (bark) m.SetTexture("_BaseMap", bark);
++            if (barkNormal) m.SetTexture("_BumpMap", barkNormal);
++            m.SetFloat("_BumpScale", barkNormal ? 1f : 0f);
++            m.SetFloat("_Cutoff", 0f);
++            m.SetFloat("_Cull", (float)CullMode.Back);
++            m.SetFloat("_Translucency", 0f);
++            m.SetColor("_TintB", GreeneryTuning.TintA);
++        }
++        var atlas = Resources.Load<Texture2D>($"{path}_hojas");
++        if (kind.Leaves[0] && atlas)
++        {
++            var m = kind.LeafMat = Make("_hojas");
++            DressLeaves(m, atlas, GreeneryTuning.LeafCutoff, kind, tree);
++            m.SetFloat("_Flutter", GreeneryTuning.LeafFlutter);
++            m.SetFloat("_Occlusion", tree ? 0f : GreeneryTuning.FootShade);
++        }
++        else
++        {
++            kind.Leaves[0] = kind.Leaves[1] = null;
++        }
++        var board = Resources.Load<Texture2D>($"{path}_cartel");
++        if (kind.Billboard && board)
++        {
++            var m = kind.BillboardMat = Make("_cartel");
++            DressLeaves(m, board, GreeneryTuning.BillboardCutoff, kind, tree);
++        }
++        else
++        {
++            kind.Billboard = null;
++        }
++        return kind.WoodMat || kind.LeafMat ? kind : null;
++    }
++
++    static void DressLeaves(Material m, Texture2D map, float cutoff, GreeneryKind kind, bool tree)
++    {
++        m.SetTexture("_BaseMap", map);
++        m.SetFloat("_Cutoff", cutoff);
++        m.SetFloat("_Cull", (float)CullMode.Off);
++        m.SetFloat("_Translucency", GreeneryTuning.LeafTranslucency);
++        m.SetFloat("_SphereNormals", tree ? GreeneryTuning.TreeRoundShading : GreeneryTuning.PlantRoundShading);
++        m.SetFloat("_SphereCentre", tree ? kind.Height * GreeneryTuning.TreeRoundCentre : GreeneryTuning.PlantRoundCentre);
++    }
++
++    // ---------- Which plant stands where ----------
++
++    // The species of a tree prop: most of a zone's trees are the pair its seed picked, the rest are mixed in.
++    public static int TreeKind(ForestProp prop, int seed)
++    {
++        var list = Of(prop.Kind == ForestPropKind.Pine ? GreeneryRole.Conifer : GreeneryRole.Broadleaf);
++        if (list.Length == 0) list = Of(prop.Kind == ForestPropKind.Pine ? GreeneryRole.Broadleaf : GreeneryRole.Conifer);
++        if (list.Length == 0) return -1;
++        int dominant = (int)(ForestVisuals.Hash01(seed, 7717 + (int)prop.Kind) * list.Length) % list.Length;
++        if (ForestVisuals.Hash01(prop.X * 97 + prop.Z * 31, seed) < GreeneryTuning.DominantTreeShare) return list[dominant];
++        return list[(int)(ForestVisuals.Hash01(prop.X * 13 + prop.Z * 71, seed + 5) * list.Length) % list.Length];
++    }
++
++    public static void AddTree(GreeneryField field, CaveMap nav, ForestProp prop, int seed, int id)
++    {
++        int kind = TreeKind(prop, seed);
++        if (kind < 0) return;
++        var (wx, wz) = nav.CellToWorld(prop.X, prop.Z);
++        float y = nav.Relief ? Relief.GroundHeight(nav, wx, wz) - ForestGameTuning.ReliefTrunkExtraSink : 0f;
++        float scale = prop.Scale * Mathf.Lerp(GreeneryTuning.TreeMinScale, GreeneryTuning.TreeMaxScale, ForestVisuals.Hash01(prop.X * 41 + prop.Z * 17, seed));
++        field.Add(kind, new Vector3(wx, y, wz), prop.Turn, scale, scale, id);
++    }
++
++    // A stump where a tree was felled.
++    public static bool AddStump(GreeneryField field, CaveMap nav, ForestProp prop, int seed, int id)
++    {
++        var stumps = Of(GreeneryRole.Stump);
++        if (stumps.Length == 0) return false;
++        var (wx, wz) = nav.CellToWorld(prop.X, prop.Z);
++        float y = nav.Relief ? Relief.GroundHeight(nav, wx, wz) - ForestGameTuning.ReliefPropSink : 0f;
++        int kind = stumps[(int)(ForestVisuals.Hash01(prop.X * 29 + prop.Z * 53, seed) * stumps.Length) % stumps.Length];
++        field.Add(kind, new Vector3(wx, y, wz), prop.Turn, prop.Scale, prop.Scale, id);
++        return true;
++    }
++
++    // Everything but the standing trees of the map (ForestTreeVisuals adds those, so one can be felled): bush and rock
++    // props, tall grass, ground cover by kind of ground, and the band of trees beyond the map's edge.
++    public static GreeneryField Dress(ForestMap map, Transform root, bool night)
++    {
++        var go = new GameObject("Vegetacion");
++        go.transform.SetParent(root, false);
++        var field = go.AddComponent<GreeneryField>();
++        field.Night = night;
++
++        var nav = map.Nav;
++        int w = nav.Width, h = nav.Height, seed = map.Seed;
++        float density = DensityScale;
++        var hasProp = new bool[w * h];
++        for (int i = 0; i < map.Props.Count; i++)
++        {
++            var p = map.Props[i];
++            if (nav.InBounds(p.X, p.Z)) hasProp[p.Z * w + p.X] = true;
++        }
++
++        var bushes = Of(GreeneryRole.Bush);
++        var shrubs = Of(GreeneryRole.Shrub);
++        var rocks = Of(GreeneryRole.Rock);
++        for (int i = 0; i < map.Props.Count; i++)
++        {
++            var prop = map.Props[i];
++            if (!nav.InBounds(prop.X, prop.Z)) continue;
++            if (prop.Width == 1 && prop.Depth == 1 && !prop.Charred && IsOldStone(prop.Kind))
++            {
++                // Ferns and weeds grow out of the foot of old walls and stones.
++                Scatter(field, nav, prop.X, prop.Z, seed, 12, GreeneryRole.Fern, GreeneryTuning.RuinFerns * density);
++                Scatter(field, nav, prop.X, prop.Z, seed, 13, GreeneryRole.Weed, GreeneryTuning.RuinWeeds * density);
++                continue;
++            }
++            // A bush that blocks has to look solid: the full shrubs, shrunk, before the thin twiggy bushes.
++            int[] list = prop.Kind == ForestPropKind.Bush ? (shrubs.Length > 0 ? shrubs : bushes) : prop.Kind == ForestPropKind.Rock ? rocks : null;
++            if (list == null || list.Length == 0) continue;
++            int pick = list[(int)(ForestVisuals.Hash01(prop.X * 17 + prop.Z * 37, seed) * list.Length) % list.Length];
++            float wanted = (prop.Kind == ForestPropKind.Bush ? GreeneryTuning.BushPropHeight : GreeneryTuning.RockPropHeight) * prop.Scale;
++            float scale = wanted / Kinds[pick].Height;
++            var (wx, wz) = nav.CellToWorld(prop.X, prop.Z);
++            float y = nav.Relief ? Relief.GroundHeight(nav, wx, wz) - ForestGameTuning.ReliefPropSink : 0f;
++            field.Add(pick, new Vector3(wx, y, wz), prop.Turn, scale, scale);
++        }
++
++        float noiseX = ForestVisuals.Hash01(seed, 211) * 300f, noiseZ = ForestVisuals.Hash01(seed, 223) * 300f;
++        for (int z = 0; z < h; z++)
++            for (int x = 0; x < w; x++)
++            {
++                var g = map.At(x, z);
++                bool free = !hasProp[z * w + x];
++                switch (g)
++                {
++                    case ForestGround.TallGrass:
++                        Scatter(field, nav, x, z, seed, 1, GreeneryRole.TallGrass,
++                            Mathf.Max(GreeneryTuning.TallGrassMinTufts, GreeneryTuning.TallGrassTufts * density), tallGrass: true);
++                        break;
++                    case ForestGround.Grass:
++                    {
++                        if (!free) break;
++                        bool meadow = nav.Relief;
++                        Scatter(field, nav, x, z, seed, 2, GreeneryRole.Grass, (meadow ? GreeneryTuning.MeadowGrass : GreeneryTuning.GladeGrass) * density);
++                        Scatter(field, nav, x, z, seed, 3, GreeneryRole.Weed, (meadow ? GreeneryTuning.MeadowWeeds : GreeneryTuning.GladeWeeds) * density);
++                        float patch = Mathf.PerlinNoise(x * GreeneryTuning.FlowerPatchFrequency + noiseX, z * GreeneryTuning.FlowerPatchFrequency + noiseZ);
++                        if (patch > GreeneryTuning.FlowerPatchThreshold)
++                        {
++                            // One flower species per patch.
++                            int species = (int)(Mathf.PerlinNoise(x * 0.031f + noiseZ, z * 0.031f + noiseX) * 97f);
++                            float share = (patch - GreeneryTuning.FlowerPatchThreshold) / (1f - GreeneryTuning.FlowerPatchThreshold);
++                            Scatter(field, nav, x, z, seed, 4, GreeneryRole.Flower,
++                                (meadow ? GreeneryTuning.MeadowFlowers : GreeneryTuning.GladeFlowers) * (2f + 10f * share) * density, species);
++                        }
++                        if (TouchesWater(map, x, z))
++                        {
++                            Scatter(field, nav, x, z, seed, 5, GreeneryRole.Fern, GreeneryTuning.BankFerns * density);
++                            Scatter(field, nav, x, z, seed, 6, GreeneryRole.Weed, GreeneryTuning.BankWeeds * density);
++                        }
++                        break;
++                    }
++                    case ForestGround.Fence:
++                        Scatter(field, nav, x, z, seed, 2, GreeneryRole.Grass, GreeneryTuning.FenceGrass * density);
++                        break;
++                    case ForestGround.Woods:
++                        if (!free) break;
++                        Scatter(field, nav, x, z, seed, 2, GreeneryRole.Grass, GreeneryTuning.WoodsGrass * density);
++                        Scatter(field, nav, x, z, seed, 5, GreeneryRole.Fern, GreeneryTuning.WoodsFerns * density);
++                        Scatter(field, nav, x, z, seed, 3, GreeneryRole.Weed, GreeneryTuning.WoodsWeeds * density);
++                        Scatter(field, nav, x, z, seed, 7, GreeneryRole.Sticks, GreeneryTuning.WoodsSticks * density);
++                        break;
++                    case ForestGround.Thicket:
++                    {
++                        bool edge = TouchesWalkable(nav, x, z);
++                        float boost = edge ? 1f : GreeneryTuning.DeepThicketBoost;
++                        Scatter(field, nav, x, z, seed, 5, GreeneryRole.Fern, GreeneryTuning.ThicketFerns * boost * density);
++                        if (!free) break;
++                        // The wall of undergrowth along the walkable ground is never thinned: it shows what blocks.
++                        Scatter(field, nav, x, z, seed, 8, GreeneryRole.Bush, edge ? GreeneryTuning.ThicketEdgeBushes : GreeneryTuning.ThicketBushes * boost * density);
++                        if (!edge) Scatter(field, nav, x, z, seed, 11, GreeneryRole.Shrub, GreeneryTuning.DeepThicketShrubs * density);
++                        Scatter(field, nav, x, z, seed, 7, GreeneryRole.Sticks, GreeneryTuning.ThicketSticks * density);
++                        Scatter(field, nav, x, z, seed, 9, GreeneryRole.Log, GreeneryTuning.ThicketLogs * density);
++                        Scatter(field, nav, x, z, seed, 10, GreeneryRole.Stump, GreeneryTuning.ThicketStumps * density);
++                        break;
++                    }
++                }
++            }
++
++        // A band of trees outside the map hides the bare skirt on the horizon (broadleaf on relief meadows, pines in forests).
++        int band = Mathf.RoundToInt(ForestGameTuning.OuterTreeBandMetres / nav.CellSize);
++        int step = nav.Relief ? ForestGameTuning.OuterTreeSpacingCells * 2 : ForestGameTuning.OuterTreeSpacingCells;
++        for (int z = -band; z < h + band; z += step)
++            for (int x = -band; x < w + band; x += step)
++            {
++                int px = x + (int)(ForestVisuals.Hash01(x * 53 + z, seed) * step), pz = z + (int)(ForestVisuals.Hash01(z * 71 + x, seed) * step);
++                if (nav.InBounds(px, pz)) continue;
++                var prop = new ForestProp
++                {
++                    Kind = nav.Relief ? ForestPropKind.Tree : ForestPropKind.Pine, X = px, Z = pz,
++                    Scale = 0.9f + 0.4f * ForestVisuals.Hash01(px * 13 + pz, seed), Turn = px * 37 + pz * 11,
++                };
++                AddTree(field, nav, prop, seed, -1);
++            }
++        return field;
++    }
++
++    // `perCell` plants of a role on one cell: the whole part for sure, the fraction by chance. Deterministic.
++    static void Scatter(GreeneryField field, CaveMap nav, int x, int z, int seed, int salt, GreeneryRole role, float perCell,
++        int species = -1, bool tallGrass = false)
++    {
++        var list = Of(role);
++        if (list.Length == 0 || perCell <= 0f) return;
++        int cellSalt = x * 193 + z * 389 + salt * 7919;
++        int count = (int)perCell;
++        if (ForestVisuals.Hash01(cellSalt, seed) < perCell - count) count++;
++        var (wx, wz) = nav.CellToWorld(x, z);
++        float cell = nav.CellSize;
++        for (int i = 0; i < count; i++)
++        {
++            int s = cellSalt + i * 53;
++            float px = wx + (ForestVisuals.Hash01(s + 7, seed) - 0.5f) * cell;
++            float pz = wz + (ForestVisuals.Hash01(s + 19, seed) - 0.5f) * cell;
++            float y = nav.Relief ? Relief.GroundHeight(nav, px, pz) : 0f;
++            int kind = list[(species >= 0 ? species : (int)(ForestVisuals.Hash01(s + 31, seed) * list.Length)) % list.Length];
++            float size = role == GreeneryRole.Grass || tallGrass
++                ? Mathf.Lerp(GreeneryTuning.GrassMinScale, GreeneryTuning.GrassMaxScale, ForestVisuals.Hash01(s + 47, seed))
++                : Mathf.Lerp(GreeneryTuning.ScatterMinScale, GreeneryTuning.ScatterMaxScale, ForestVisuals.Hash01(s + 47, seed));
++            float tall = tallGrass ? GreeneryTuning.TallGrassHeight / Kinds[kind].Height * Mathf.Lerp(0.85f, 1.1f, ForestVisuals.Hash01(s + 61, seed)) : size;
++            field.Add(kind, new Vector3(px, y, pz), ForestVisuals.Hash01(s + 79, seed) * 360f, size, tall);
++        }
++    }
++
++    static bool IsOldStone(ForestPropKind kind) =>
++        kind == ForestPropKind.WallPiece || kind == ForestPropKind.Rubble || kind == ForestPropKind.StandingStone
++        || kind == ForestPropKind.BrokenColumn || kind == ForestPropKind.Grave;
++
++    static bool TouchesWalkable(CaveMap nav, int x, int z)
++    {
++        for (int dz = -1; dz <= 1; dz++)
++            for (int dx = -1; dx <= 1; dx++)
++                if ((dx != 0 || dz != 0) && nav.Walkable(x + dx, z + dz)) return true;
++        return false;
++    }
++
++    static bool TouchesWater(ForestMap map, int x, int z)
++    {
++        for (int dz = -1; dz <= 1; dz++)
++            for (int dx = -1; dx <= 1; dx++)
++            {
++                var g = map.At(x + dx, z + dz);
++                if (g == ForestGround.Shallow || g == ForestGround.Deep) return true;
++            }
++        return false;
++    }
++}
++
++// Draws the plants of one zone: instances grouped by 20 metre chunk and by kind, each frame sorted by distance into the
++// full mesh, the light mesh or the billboard, and sent in batches with Graphics.RenderMeshInstanced.
++public sealed class GreeneryField : MonoBehaviour
++{
++    sealed class Group
++    {
++        public int Kind;
++        public readonly List<Matrix4x4> Matrices = new List<Matrix4x4>();
++        public List<int> Ids; // only groups that hold fellable trees
++    }
++
++    sealed class Chunk
++    {
++        public Bounds Bounds;
++        public bool Any;
++        public readonly List<Group> Groups = new List<Group>();
++    }
++
++    sealed class Batch
++    {
++        public Matrix4x4[] Data = new Matrix4x4[256];
++        public int Count;
++
++        public void Add(in Matrix4x4 m)
++        {
++            if (Count == Data.Length) Array.Resize(ref Data, Data.Length * 2);
++            Data[Count++] = m;
++        }
++
++        public void AddRange(List<Matrix4x4> list)
++        {
++            int need = Count + list.Count;
++            if (need > Data.Length) Array.Resize(ref Data, Mathf.NextPowerOfTwo(need));
++            list.CopyTo(Data, Count);
++            Count = need;
++        }
++    }
++
++    public bool Night;
++    public int InstanceCount { get; private set; }
++
++    // What the last frame drew, for the performance test and for tuning.
++    public int LastDrawCalls { get; private set; }
++    public int LastInstances { get; private set; }
++    public int LastTriangles { get; private set; }
++
++    readonly Dictionary<long, Chunk> chunks = new Dictionary<long, Chunk>();
++    readonly List<Chunk> chunkList = new List<Chunk>();
++    readonly Dictionary<int, (Chunk chunk, Group group)> byId = new Dictionary<int, (Chunk, Group)>();
++    readonly Plane[] planes = new Plane[6];
++    Batch[] batches; // kind * 3 + lod
++    Bounds worldBounds;
++    bool anyBounds;
++    float appliedScale = -1f;
++    Camera view;
++
++    public void Add(int kind, Vector3 position, float yawDegrees, float scale, float heightScale, int id = -1)
++    {
++        var kinds = Greenery.Kinds;
++        if (kind < 0 || kind >= kinds.Count) return;
++        var k = kinds[kind];
++        long key = ((long)Mathf.FloorToInt(position.x / GreeneryTuning.ChunkMetres) << 32) ^ (uint)Mathf.FloorToInt(position.z / GreeneryTuning.ChunkMetres);
++        if (!chunks.TryGetValue(key, out var chunk))
++        {
++            chunks[key] = chunk = new Chunk();
++            chunkList.Add(chunk);
++        }
++        Group group = null;
++        for (int i = 0; i < chunk.Groups.Count; i++)
++            if (chunk.Groups[i].Kind == kind) { group = chunk.Groups[i]; break; }
++        if (group == null) chunk.Groups.Add(group = new Group { Kind = kind });
++
++        group.Matrices.Add(Matrix4x4.TRS(position, Quaternion.Euler(0f, yawDegrees, 0f), new Vector3(scale, heightScale, scale)) * k.Fix);
++        if (id >= 0)
++        {
++            group.Ids ??= new List<int>();
++            while (group.Ids.Count < group.Matrices.Count - 1) group.Ids.Add(-1);
++            group.Ids.Add(id);
++            byId[id] = (chunk, group);
++        }
++        else group.Ids?.Add(-1);
++
++        float reach = k.Radius * scale + 0.5f;
++        var box = new Bounds(position + Vector3.up * (k.Height * heightScale * 0.5f), new Vector3(reach * 2f, k.Height * heightScale + 0.5f, reach * 2f));
++        if (chunk.Any) chunk.Bounds.Encapsulate(box); else { chunk.Bounds = box; chunk.Any = true; }
++        if (anyBounds) worldBounds.Encapsulate(box); else { worldBounds = box; anyBounds = true; }
++        InstanceCount++;
++    }
++
++    // Takes out the instance added with this id (a felled tree). False when there is none.
++    public bool Remove(int id)
++    {
++        if (!byId.TryGetValue(id, out var at)) return false;
++        byId.Remove(id);
++        int i = at.group.Ids.IndexOf(id);
++        if (i < 0) return false;
++        int last = at.group.Matrices.Count - 1;
++        at.group.Matrices[i] = at.group.Matrices[last];
++        at.group.Ids[i] = at.group.Ids[last];
++        at.group.Matrices.RemoveAt(last);
++        at.group.Ids.RemoveAt(last);
++        InstanceCount--;
++        return true;
++    }
++
++    public bool Has(int id) => byId.ContainsKey(id);
++
++    // Triangles of the full mesh of the instance with this id; 0 when there is none.
++    public int TrianglesOf(int id) => byId.TryGetValue(id, out var at) ? Greenery.Kinds[at.group.Kind].Triangles(0) : 0;
++
++    void LateUpdate()
++    {
++        if (!view || !view.isActiveAndEnabled) view = FindView();
++        if (view) Draw(view);
++    }
++
++    static Camera FindView()
++    {
++        if (Camera.main) return Camera.main;
++        var all = Camera.allCameras;
++        for (int i = 0; i < all.Length; i++)
++            if (all[i] && !all[i].targetTexture) return all[i];
++        return null;
++    }
++
++    void ApplyLevel(float scale)
++    {
++        if (Mathf.Approximately(scale, appliedScale)) return;
++        appliedScale = scale;
++        var kinds = Greenery.Kinds;
++        for (int i = 0; i < kinds.Count; i++)
++        {
++            var k = kinds[i];
++            bool fades = k.Class == GreeneryClass.Small || k.Class == GreeneryClass.Grass || k.Class == GreeneryClass.TallGrass;
++            float cull = Greenery.Distances(k.Class).cull * scale;
++            if (k.LeafMat)
++            {
++                k.LeafMat.SetFloat("_FadeEnd", fades ? cull : 0f);
++                k.LeafMat.SetFloat("_FadeStart", fades ? cull * GreeneryTuning.FadeStartShare : 0f);
++            }
++        }
++    }
++
++    public void Draw(Camera camera)
++    {
++        var kinds = Greenery.Kinds;
++        LastDrawCalls = LastInstances = LastTriangles = 0;
++        if (kinds.Count == 0 || chunkList.Count == 0) return;
++        float scale = Greenery.DistanceScale;
++        ApplyLevel(scale);
++        if (batches == null || batches.Length != kinds.Count * 3)
++        {
++            batches = new Batch[kinds.Count * 3];
++            for (int i = 0; i < batches.Length; i++) batches[i] = new Batch();
++        }
++        for (int i = 0; i < batches.Length; i++) batches[i].Count = 0;
++
++        Vector3 eye = camera.transform.position;
++        GeometryUtility.CalculateFrustumPlanes(camera, planes);
++        float keep = GreeneryTuning.ShadowKeepMetres;
++        for (int c = 0; c < chunkList.Count; c++)
++        {
++            var chunk = chunkList[c];
++            float near = Mathf.Sqrt(chunk.Bounds.SqrDistance(eye));
++            if (near > keep && !GeometryUtility.TestPlanesAABB(planes, chunk.Bounds)) continue;
++            float far = near + chunk.Bounds.size.magnitude;
++            for (int g = 0; g < chunk.Groups.Count; g++)
++            {
++                var group = chunk.Groups[g];
++                if (group.Matrices.Count == 0) continue;
++                var k = kinds[group.Kind];
++                var d = Greenery.Distances(k.Class);
++                float lod0 = d.lod0 * scale, lod1 = d.lod1 * scale, cull = d.cull * scale;
++                if (near >= cull) continue;
++                bool board = k.Billboard;
++                int slot = group.Kind * 3;
++                if (far <= lod0) batches[slot].AddRange(group.Matrices);
++                else if (near >= lod1) batches[slot + (board ? 2 : 1)].AddRange(group.Matrices);
++                else
++                {
++                    float lod0Sq = lod0 * lod0, lod1Sq = lod1 * lod1, cullSq = cull * cull;
++                    var list = group.Matrices;
++                    for (int i = 0; i < list.Count; i++)
++                    {
++                        var m = list[i];
++                        float dx = m.m03 - eye.x, dy = m.m13 - eye.y, dz = m.m23 - eye.z;
++                        float sq = dx * dx + dy * dy + dz * dz;
++                        if (sq >= cullSq) continue;
++                        batches[slot + (sq < lod0Sq ? 0 : sq < lod1Sq || !board ? 1 : 2)].Add(m);
++                    }
++                }
++            }
++        }
++
++        for (int kind = 0; kind < kinds.Count; kind++)
++        {
++            var k = kinds[kind];
++            bool casts = k.Class == GreeneryClass.Tree || k.Class == GreeneryClass.Bush || k.Class == GreeneryClass.Prop;
++            for (int lod = 0; lod < 3; lod++)
++            {
++                var batch = batches[kind * 3 + lod];
++                if (batch.Count == 0) continue;
++                if (lod == 2)
++                {
++                    Send(k.Billboard, k.BillboardMat, batch, casts && k.Class == GreeneryClass.Tree);
++                }
++                else
++                {
++                    Send(k.Wood[lod], k.WoodMat, batch, casts);
++                    Send(k.Leaves[lod], k.LeafMat, batch, casts);
++                }
++            }
++        }
++    }
++
++    void Send(Mesh mesh, Material material, Batch batch, bool castShadows)
++    {
++        if (!mesh || !material) return;
++        var rp = new RenderParams(material)
++        {
++            worldBounds = worldBounds,
++            shadowCastingMode = castShadows && !Night ? ShadowCastingMode.On : ShadowCastingMode.Off,
++            receiveShadows = true,
++            layer = gameObject.layer,
++        };
++        for (int start = 0; start < batch.Count; start += GreeneryTuning.MaxBatch)
++        {
++            int count = Mathf.Min(GreeneryTuning.MaxBatch, batch.Count - start);
++            Graphics.RenderMeshInstanced(rp, mesh, 0, batch.Data, count, start);
++            LastDrawCalls++;
++        }
++        LastInstances += batch.Count;
++        LastTriangles += batch.Count * Greenery.Triangles(mesh);
++    }
++}
+diff --git a/Juego/Assets/Scripts/Game/OutdoorSurfaces.cs b/Juego/Assets/Scripts/Game/OutdoorSurfaces.cs
+new file mode 100644
+index 0000000..d3016c3
+--- /dev/null
++++ b/Juego/Assets/Scripts/Game/OutdoorSurfaces.cs
+@@ -0,0 +1,302 @@
++using System.Collections.Generic;
++using AdventurersGuild.Core;
++using UnityEngine;
++
++// Ground and water of the outdoor errand zones. ForestVisuals still paints one small colour map per ground chunk from the
++// zone's rules (paths, furrows, ash, tall grass); here that map becomes the tint of four scanned surfaces laid out in
++// world metres (Resources/Terceros/Entorno/Suelo.shader), mixed by a control map built from the same cells: grass,
++// forest floor, dirt and mud. Water gets scrolling ripples and a reflecting surface (Agua.shader). Every entry point
++// returns null when its shader or its scans are missing, and ForestVisuals then keeps the flat look it had.
++public static class OutdoorSurfaces
++{
++    const string GroundMaterialPath = "Terceros/Entorno/suelo", GroundShaderName = "Gremio/Suelo";
++    const string WaterMaterialPath = "Terceros/Entorno/agua", WaterShaderName = "Gremio/Agua";
++
++    // Packed sets under PbrSets.Folder and the metres one repeat covers (Poly Haven's own sizes; mud doubled so its
++    // puddles do not repeat along a whole river).
++    const string GrassSet = "leafy_grass", MeadowGrassSet = "sparse_grass", ForestFloorSet = "forest_ground_04";
++    const string DirtSet = "dirt_floor", MudSet = "brown_mud_03";
++    public const float GrassMetres = 2f, MeadowGrassMetres = 2f, ForestFloorMetres = 3.15f, DirtMetres = 2.07f, MudMetres = 2.6f;
++    public const float GrassSmoothness = 0.08f, ForestFloorSmoothness = 0.08f, DirtSmoothness = 0.06f, MudSmoothness = 0.38f;
++    public const float MacroGain = 1.6f;       // the packed bases average 0.6 linear: this gives the zone's colours back
++    public const float NormalStrength = 1f;
++    public const float BlendSharpness = 1.5f;
++    public const float BankMud = 0.5f;         // share of mud on dry cells beside water (wet banks)
++
++    // Ground under the trees is darker: a cheap stand-in for ambient occlusion, baked into the colour map.
++    public const float CanopyShade = 0.24f;
++    public const float CanopyRadiusCells = 2.6f;
++    public const float CanopyShadePerTree = 0.55f;
++
++    // Water.
++    public const int RippleSize = 256;
++    public const float RippleStrength = 0.55f, RippleTiling = 0.35f, RippleSlope = 9f;
++    public const float WaterSmoothness = 0.92f, WaterFresnel = 4f;
++    public static readonly Vector4 WaterFlow = new Vector4(0.25f, 0.05f, -0.12f, 0.09f); // metres per second, two layers
++    public static readonly Color WaterHorizon = new Color(0.62f, 0.74f, 0.82f, 1f);
++    public static readonly Color NightWaterHorizon = new Color(0.10f, 0.14f, 0.22f, 1f);
++
++    static Shader groundShader, waterShader;
++    static Material groundTemplate, waterTemplate;
++    static readonly Dictionary<string, Texture2D[]> sets = new Dictionary<string, Texture2D[]>(); // id -> base, normal
++    static Texture2D ripples;
++    static bool looked;
++
++    static ForestMap preparedMap;
++    static Color[] cellWeights;
++    static float[] cellShade;
++
++    // Domain reload is off: look again on the next play, so assets imported between two plays are found.
++    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
++    static void ResetStatics()
++    {
++        looked = false;
++        groundShader = waterShader = null;
++        groundTemplate = waterTemplate = null;
++        sets.Clear();
++        ripples = null;
++        Forget();
++    }
++
++    // Drops the per-zone tables once a zone is built.
++    public static void Forget()
++    {
++        preparedMap = null;
++        cellWeights = null;
++        cellShade = null;
++    }
++
++    static void Look()
++    {
++        if (looked) return;
++        looked = true;
++        groundTemplate = Resources.Load<Material>(GroundMaterialPath);
++        groundShader = groundTemplate ? groundTemplate.shader : Shader.Find(GroundShaderName);
++        waterTemplate = Resources.Load<Material>(WaterMaterialPath);
++        waterShader = waterTemplate ? waterTemplate.shader : Shader.Find(WaterShaderName);
++    }
++
++    static Texture2D[] Set(string id)
++    {
++        if (sets.TryGetValue(id, out var maps) && (maps == null || maps[0])) return maps;
++        var baseMap = Resources.Load<Texture2D>($"{PbrSets.Folder}/{id}/{id}_base");
++        maps = baseMap ? new[] { baseMap, Resources.Load<Texture2D>($"{PbrSets.Folder}/{id}/{id}_nor") } : null;
++        return sets[id] = maps;
++    }
++
++    public static bool GroundReady(bool meadow)
++    {
++        Look();
++        return groundShader && Set(meadow ? MeadowGrassSet : GrassSet) != null && Set(ForestFloorSet) != null
++            && Set(DirtSet) != null && Set(MudSet) != null;
++    }
++
++    // The material of one ground chunk; null when the shader or a scan is missing.
++    public static Material Ground(Texture2D colourMap, Texture2D control, bool meadow)
++    {
++        if (!GroundReady(meadow)) return null;
++        var m = groundTemplate ? new Material(groundTemplate) : new Material(groundShader);
++        m.SetTexture("_MainTex", colourMap);
++        m.SetTexture("_Control", control);
++        string[] ids = { meadow ? MeadowGrassSet : GrassSet, ForestFloorSet, DirtSet, MudSet };
++        for (int i = 0; i < ids.Length; i++)
++        {
++            var maps = Set(ids[i]);
++            m.SetTexture("_Layer" + i, maps[0]);
++            if (maps[1]) m.SetTexture("_Normal" + i, maps[1]);
++        }
++        m.SetVector("_Tiling", new Vector4(1f / (meadow ? MeadowGrassMetres : GrassMetres), 1f / ForestFloorMetres, 1f / DirtMetres, 1f / MudMetres));
++        m.SetVector("_Smooth", new Vector4(GrassSmoothness, ForestFloorSmoothness, DirtSmoothness, MudSmoothness));
++        m.SetFloat("_MacroGain", MacroGain);
++        m.SetFloat("_NormalStrength", NormalStrength);
++        m.SetFloat("_Sharpness", BlendSharpness);
++        return m;
++    }
++
++    // The margin beyond the map: one colour and one surface. The two one-pixel maps go to `owned`.
++    public static Material Skirt(Color colour, bool meadow, List<Object> owned)
++    {
++        if (!GroundReady(meadow)) return null;
++        var tint = Pixel(colour, false);
++        var control = Pixel(meadow ? new Color(1f, 0f, 0f, 0f) : new Color(0f, 1f, 0f, 0f), true);
++        var m = Ground(tint, control, meadow);
++        m.name = "BordeExterior";
++        owned.Add(tint);
++        owned.Add(control);
++        owned.Add(m);
++        return m;
++    }
++
++    static Texture2D Pixel(Color colour, bool linear)
++    {
++        var t = new Texture2D(1, 1, TextureFormat.RGBA32, false, linear) { wrapMode = TextureWrapMode.Clamp };
++        t.SetPixel(0, 0, colour);
++        t.Apply();
++        return t;
++    }
++
++    // Layer weights (R grass, G forest floor, B dirt, A mud) for one chunk, texel for texel with its colour map.
++    public static Texture2D ControlMap(ForestMap map, int cx0, int cz0, int cw, int ch, int texelsPerCell)
++    {
++        Prepare(map);
++        int tw = cw * texelsPerCell + 1, th = ch * texelsPerCell + 1;
++        var pixels = new Color32[tw * th];
++        for (int pz = 0; pz < th; pz++)
++        {
++            float fz = cz0 + pz / (float)texelsPerCell;
++            for (int px = 0; px < tw; px++)
++                pixels[pz * tw + px] = Bilinear(map.Nav, cellWeights, cx0 + px / (float)texelsPerCell, fz);
++        }
++        var tex = new Texture2D(tw, th, TextureFormat.RGBA32, true, true)
++        {
++            name = $"SueloCapas_{cx0}_{cz0}",
++            wrapMode = TextureWrapMode.Clamp,
++            filterMode = FilterMode.Bilinear,
++        };
++        tex.SetPixels32(pixels);
++        tex.Apply();
++        return tex;
++    }
++
++    // The zone's ground colour at a point (cell units), darkened under the trees.
++    public static Color Shaded(ForestMap map, Color colour, float fx, float fz)
++    {
++        Prepare(map);
++        float gx = fx - 0.5f, gz = fz - 0.5f;
++        int x0 = Mathf.FloorToInt(gx), z0 = Mathf.FloorToInt(gz);
++        float tx = gx - x0, tz = gz - z0;
++        float shade = Mathf.Lerp(Mathf.Lerp(ShadeAt(map.Nav, x0, z0), ShadeAt(map.Nav, x0 + 1, z0), tx),
++            Mathf.Lerp(ShadeAt(map.Nav, x0, z0 + 1), ShadeAt(map.Nav, x0 + 1, z0 + 1), tx), tz);
++        float keep = 1f - CanopyShade * shade;
++        return new Color(colour.r * keep, colour.g * keep, colour.b * keep, colour.a);
++    }
++
++    static float ShadeAt(CaveMap nav, int x, int z) =>
++        cellShade[Mathf.Clamp(z, 0, nav.Height - 1) * nav.Width + Mathf.Clamp(x, 0, nav.Width - 1)];
++
++    static Color Bilinear(CaveMap nav, Color[] cells, float fx, float fz)
++    {
++        // Cell (x, z) has its centre at (x + 0.5, z + 0.5).
++        float gx = fx - 0.5f, gz = fz - 0.5f;
++        int x0 = Mathf.FloorToInt(gx), z0 = Mathf.FloorToInt(gz);
++        float tx = gx - x0, tz = gz - z0;
++        Color At(int x, int z) => cells[Mathf.Clamp(z, 0, nav.Height - 1) * nav.Width + Mathf.Clamp(x, 0, nav.Width - 1)];
++        return Color.Lerp(Color.Lerp(At(x0, z0), At(x0 + 1, z0), tx), Color.Lerp(At(x0, z0 + 1), At(x0 + 1, z0 + 1), tx), tz);
++    }
++
++    static void Prepare(ForestMap map)
++    {
++        if (preparedMap == map && cellWeights != null) return;
++        preparedMap = map;
++        var nav = map.Nav;
++        int w = nav.Width, h = nav.Height;
++        cellWeights = new Color[w * h];
++        cellShade = new float[w * h];
++        for (int z = 0; z < h; z++)
++            for (int x = 0; x < w; x++)
++            {
++                var g = map.At(x, z);
++                Color weights;
++                switch (g)
++                {
++                    case ForestGround.Shallow:
++                    case ForestGround.Deep:
++                    case ForestGround.Bridge:
++                        weights = new Color(0f, 0f, 0f, 1f);
++                        break;
++                    case ForestGround.Thicket:
++                    case ForestGround.Woods:
++                        weights = new Color(0f, 1f, 0f, 0f);
++                        break;
++                    case ForestGround.Grass:
++                    case ForestGround.Fence:
++                    case ForestGround.TallGrass:
++                        weights = new Color(1f, 0f, 0f, 0f);
++                        break;
++                    default: // paths, trails, fields, building floors, cliffs
++                        weights = new Color(0f, 0f, 1f, 0f);
++                        break;
++                }
++                if (weights.a < 1f && (IsWater(map.At(x - 1, z)) || IsWater(map.At(x + 1, z)) || IsWater(map.At(x, z - 1)) || IsWater(map.At(x, z + 1))))
++                {
++                    weights *= 1f - BankMud;
++                    weights.a = BankMud;
++                }
++                cellWeights[z * w + x] = weights;
++            }
++
++        int reach = Mathf.CeilToInt(CanopyRadiusCells);
++        for (int i = 0; i < map.Props.Count; i++)
++        {
++            var p = map.Props[i];
++            if (p.Kind != ForestPropKind.Tree && p.Kind != ForestPropKind.Pine) continue;
++            for (int dz = -reach; dz <= reach; dz++)
++                for (int dx = -reach; dx <= reach; dx++)
++                {
++                    int x = p.X + dx, z = p.Z + dz;
++                    if (!nav.InBounds(x, z)) continue;
++                    float fall = 1f - Mathf.Sqrt(dx * dx + dz * dz) / CanopyRadiusCells;
++                    if (fall > 0f) cellShade[z * w + x] = Mathf.Min(1f, cellShade[z * w + x] + fall * CanopyShadePerTree);
++                }
++        }
++    }
++
++    static bool IsWater(ForestGround g) => g == ForestGround.Shallow || g == ForestGround.Deep;
++
++    // Rippling, reflecting water of this colour (its alpha is how solid it looks from above); null without the shader.
++    public static Material Water(Color colour, bool night)
++    {
++        Look();
++        if (!waterShader) return null;
++        var m = waterTemplate ? new Material(waterTemplate) : new Material(waterShader);
++        m.name = "AguaBosque";
++        m.SetColor("_BaseColor", colour);
++        m.SetColor("_HorizonColor", night ? NightWaterHorizon : WaterHorizon);
++        m.SetTexture("_BumpMap", Ripples());
++        m.SetFloat("_BumpScale", RippleStrength);
++        m.SetFloat("_Tiling", RippleTiling);
++        m.SetVector("_Flow", WaterFlow);
++        m.SetFloat("_Smoothness", WaterSmoothness);
++        m.SetFloat("_Fresnel", WaterFresnel);
++        return m;
++    }
++
++    // A small tiling normal map of crossing waves, drawn once: whole waves across the picture, so it repeats cleanly.
++    static readonly (int kx, int ky, float phase)[] Waves =
++    {
++        (3, 1, 0.0f), (-2, 4, 1.3f), (5, -3, 2.1f), (1, 6, 4.0f), (7, 2, 0.7f), (-4, -5, 3.3f), (9, -1, 5.1f), (2, 9, 2.6f),
++    };
++
++    static Texture2D Ripples()
++    {
++        if (ripples) return ripples;
++        int n = RippleSize;
++        var pixels = new Color32[n * n];
++        const float tau = Mathf.PI * 2f;
++        for (int y = 0; y < n; y++)
++            for (int x = 0; x < n; x++)
++            {
++                float dx = 0f, dy = 0f;
++                for (int i = 0; i < Waves.Length; i++)
++                {
++                    var wave = Waves[i];
++                    float amplitude = 1f / (wave.kx * wave.kx + wave.ky * wave.ky); // long waves are the tall ones
++                    float c = Mathf.Cos(tau * (wave.kx * x + wave.ky * y) / n + wave.phase) * amplitude;
++                    dx += c * wave.kx;
++                    dy += c * wave.ky;
++                }
++                var normal = new Vector3(-dx * RippleSlope, -dy * RippleSlope, 1f).normalized;
++                pixels[y * n + x] = new Color(normal.x * 0.5f + 0.5f, normal.y * 0.5f + 0.5f, normal.z * 0.5f + 0.5f, 1f);
++            }
++        ripples = new Texture2D(n, n, TextureFormat.RGBA32, true, true)
++        {
++            name = "OndasAgua",
++            wrapMode = TextureWrapMode.Repeat,
++            filterMode = FilterMode.Trilinear,
++            anisoLevel = 4,
++        };
++        ripples.SetPixels32(pixels);
++        ripples.Apply();
++        return ripples;
++    }
++}
+diff --git a/Juego/Assets/Scripts/Game/PbrSets.cs b/Juego/Assets/Scripts/Game/PbrSets.cs
+index 11f8122..562f074 100644
+--- a/Juego/Assets/Scripts/Game/PbrSets.cs
++++ b/Juego/Assets/Scripts/Game/PbrSets.cs
+@@ -61,6 +61,9 @@ public static class PbrSets
+         { "Paja", new Use("thatch_roof_angled", 0.54f) },
+         { "Ladrillo", new Use("medieval_red_brick", 2f) },
+         { "Tejido", new Use("rough_linen", 0.271f) },
++        { "Roca", new Use("mossy_rock", 2f) },
++        { "SillaresMusgo", new Use("mossy_stone_wall", 2.5f) },
++        { "CortezaPino", new Use("pine_bark", 1f) },
+     };
+ 
+     // Set id -> base, normal, mask; null when the set is not in Resources.
+diff --git a/Juego/Assets/Terceros/LEEME.md b/Juego/Assets/Terceros/LEEME.md
+index e0e29e6..365780f 100644
+--- a/Juego/Assets/Terceros/LEEME.md
++++ b/Juego/Assets/Terceros/LEEME.md
+@@ -1,155 +1,201 @@
+-# Recursos de terceros
+-
+-Assets descargados, gratuitos y de uso comercial libre (regla de `CLAUDE.md`). El autor aprueba cada descarga. Anotar acá origen y licencia de cada uno, aunque el archivo original quede fuera de `Juego/`.
+-
+-| Fecha | Recurso | Origen | Licencia | Dónde está | Para qué |
+-|---|---|---|---|---|---|
+-| 2026-11-20 | VRoid `Base_Male` y `Base_Female` (VRM 0.x, autor: VRoid Project / pixiv) | https://opengameart.org/content/vroid-studio-cc0-models (`base_male.zip`, `base_female.zip`) | CC0. Lo dice la página de VRoid https://vroid.pixiv.help/hc/en-us/articles/4402614652569 («Base models», bajo «CC0 license models») y el propio archivo (`licenseName: CC0`, uso comercial permitido, sin crédito obligatorio) | `herramientas/blender/descargas/vroid_base/` (fuera de git) | Cuerpos base anime de los personajes humanos |
+-| 2026-11-21 | VRoid `HairSample_Male`, `HairSample_Female` y `AvatarSample_D/E/F/G` (VRM 0.x, beta vieja de VRoid Studio; autor: VRoid Project / pixiv). D a G son las «β Ver AvatarSample_1 a 4» (D = Sendagaya Shibu) | https://opengameart.org/content/vroid-studio-cc0-models (`hairsample_male.zip`, `hairsample_female.zip`, `avatarsample_d_0.zip`, `_e`, `_f`, `_g`) | CC0 según pixiv: https://vroid.pixiv.help/hc/en-us/articles/4402614652569 y https://vroid.pixiv.help/hc/en-us/articles/360012381793 (AvatarSample_1). Dentro del archivo: las muestras de pelo dicen `CC0`; los avatares dicen `Other`, con la licencia de VRoid Hub (uso comercial de empresa permitido, modificar y redistribuir permitido, sin crédito) | `herramientas/blender/descargas/vroid_cc0/` (fuera de git) | Peinados de los humanos; de `HairSample_Male` también el buzo, para la túnica de trabajo del Jefe (2026-11-27) |
+-| 2026-11-21 | VRoid `Sendagaya Shino` y `Sakurada Fumiriya` (VRM 0.x, beta vieja de VRoid Studio; autor: VRoid Project / pixiv) | https://opengameart.org/content/vroid-studio-cc0-models (`sendagaya_shino.zip`, `sakurada_fumiriya.zip`) | CC0 según pixiv: https://vroid.pixiv.help/hc/en-us/articles/360013482714 (Shino) y https://vroid.pixiv.help/hc/en-us/articles/360014788554 (Fumiriya). Dentro del archivo: `Other` con la licencia de VRoid Hub (comercial, modificar y redistribuir permitidos, sin crédito) | `herramientas/blender/descargas/vroid_cc0/` (fuera de git) | Peinados largos: lacio largo (Shino) y semilargo de hombre (Fumiriya) |
+-| 2026-11-21 | Adornos de cabeza recortados del pelo de esas mismas muestras VRoid (`HairSample_Female`, `AvatarSample_D/E/F/G`, `Sendagaya Shino`): horquilla, horquillas cruzadas, coleteros, lazos, cinta y orejas de gato, con sus texturas de color originales | Las mismas de las dos filas de arriba | CC0, la misma licencia que esas muestras | `herramientas/blender/descargas/vroid_cc0/` (fuera de git); salen de `pelos_vroid.py` a `Resources/Personajes/adornos/` | Adornos de cabeza aparte del pelo (no se tiñen) |
+-| 2026-11-25 | Barbas MakeHuman del paquete «bodyparts05» (CC0): `culturalibre_faun_beard` (culturalibre), `rehmanpolanski_moustache_viking` y `rehmanpolanski_beard_viking` (Rehman Polanski), `grinsegold_beard_sigmund_wip` (grinsegold), `wdg_scruffy_beard` (WDG): OBJ y textura | Paquete de assets de MakeHuman `bodyparts05_cc0.zip`; páginas de cada una en makehumancommunity.org/node/2356, /2614, /2615, /877, /1769 | CC0 según el índice del paquete (`packs/bodyparts05.json`, las cinco). Ojo: dentro de dos `.mhclo` (sigmund y scruffy) queda la cabecera «AGPL3» de la plantilla de MakeClothes; el paquete las publica como CC0 | `herramientas/blender/descargas/makehuman_barbas/` (fuera de git); salen de `herramientas/blender/barbas_makehuman.py` a `Resources/Personajes/barbas/` | Barbas de malla del creador (se tiñen con el pelo) |
+-
+-## Prueba de armadura (Blender)
+-
+-Texturas usadas solo en la lámina de revisión del peto hecho con el Blender MCP (`herramientas/blender/armadura_peto_mcp.py`). No entran a Unity todavía. Bajadas a 1k con el addon MCP for Blender.
+-
+-| Fecha | Recurso | Origen | Licencia | Dónde está | Para qué |
+-|---|---|---|---|---|---|
+-| 2026-11-21 | Poly Haven «Blue Metal Plate» (Rob Tuytel), solo el mapa de rugosidad | https://polyhaven.com/a/blue_metal_plate | CC0 | `herramientas/blender/descargas/polyhaven/blue_metal_plate_Rough_1k.jpg` (fuera de git) | Rayones grises superpuestos al tono toon del acero |
+-| 2026-11-21 | Poly Haven «Brown Leather» (Rob Tuytel), color | https://polyhaven.com/a/brown_leather | CC0 | `herramientas/blender/descargas/polyhaven/brown_leather_Diffuse_1k.jpg` (fuera de git) | Grano del cuero de las correas |
+-
+-## Materiales del kit de armaduras (Blender → Unity)
+-
+-Mapas de Poly Haven a 1k que usan `soft_mat` (`armadura_peto_placas.py`) y `cloth_mat` (`armadura_brazos.py`). El script los convierte en mapas listos para URP Lit en `herramientas/blender/salida/Armaduras/texturas/` (`<material>_base`, `_ms`, `_nor`); desde el 2026-11-21 están copiados en `Juego/Assets/Resources/Armaduras/texturas/` (y los FBX, que los llevan embebidos, en `Resources/Armaduras/`). Bajados el 2026-11-21 desde la API de Poly Haven (dl.polyhaven.org). Poly Haven publica todo como CC0: uso comercial libre, sin crédito obligatorio.
+-
+-| Fecha | Recurso | Origen | Licencia | Dónde está | Para qué |
+-|---|---|---|---|---|---|
+-| 2026-11-21 | «Blue Metal Plate» (Rob Tuytel): rugosidad y normal OpenGL (no el color azul) | https://polyhaven.com/a/blue_metal_plate | CC0 | `herramientas/blender/descargas/polyhaven/blue_metal_plate_rough_1k.jpg`, `_nor_gl_1k.jpg` (fuera de git) | Rayones del acero y del acero de bordes |
+-| 2026-11-21 | «Brown Leather» (Rob Tuytel): color, rugosidad y normal OpenGL | https://polyhaven.com/a/brown_leather | CC0 | `.../polyhaven/brown_leather_albedo_1k.jpg`, `_rough_1k.jpg`, `_nor_gl_1k.jpg` | Cuero de correas y bota |
+-| 2026-11-21 | «Rough Linen» (colormass, Rico Cilliers): rugosidad y normal OpenGL | https://polyhaven.com/a/rough_linen | CC0 | `.../polyhaven/rough_linen_rough_1k.jpg`, `_nor_gl_1k.jpg` | Trama de la remera y el pantalón negros |
+-| 2026-11-21 | HDRI «Cobblestone Parish Road» (Elvis Posa), 1k | https://polyhaven.com/a/cobblestone_parish_road | CC0 | `.../polyhaven/cobblestone_parish_road_1k.hdr` | Luz y reflejos de las hojas de revisión |
+-| 2026-11-21 | HDRI «Studio Small 09» (Sergej Majboroda), 1k | https://polyhaven.com/a/studio_small_09 | CC0 | `.../polyhaven/studio_small_09_1k.hdr` | Probado para las hojas y descartado (el acero salía negro); sin uso |
+-| 2026-11-22 | «Poly Wool Herringbone» (colormass, Rico Cilliers): color, rugosidad y normal OpenGL | https://polyhaven.com/a/poly_wool_herringbone | CC0 | `.../polyhaven/poly_wool_herringbone_albedo_1k.jpg`, `_rough_1k.jpg`, `_nor_gl_1k.jpg` (fuera de git) | Lana en espiga: falda tableada (a probar contra la sarga) |
+-| 2026-11-22 | «Denim Fabric 06» (Greg Zaal, Rico Cilliers): ídem | https://polyhaven.com/a/denim_fabric_06 | CC0 | `.../polyhaven/denim_fabric_06_*_1k.jpg` | Sarga: falda tableada (a probar contra la lana) |
+-| 2026-11-22 | «Caban» (colormass, Rico Cilliers): ídem | https://polyhaven.com/a/caban | CC0 | `.../polyhaven/caban_*_1k.jpg` | Paño de lana: faja, faldón y capa comunes |
+-| 2026-11-22 | «Hessian 230» (colormass, Rico Cilliers): ídem | https://polyhaven.com/a/hessian_230 | CC0 | `.../polyhaven/hessian_230_*_1k.jpg` | Arpillera: ropa pobre o gastada |
+-| 2026-11-22 | «Velour Velvet» (colormass, Rico Cilliers): ídem | https://polyhaven.com/a/velour_velvet | CC0 | `.../polyhaven/velour_velvet_*_1k.jpg` | Terciopelo: telas Raras y Épicas |
+-| 2026-11-22 | «Crepe Satin» (colormass, Rico Cilliers): ídem | https://polyhaven.com/a/crepe_satin | CC0 | `.../polyhaven/crepe_satin_*_1k.jpg` | Raso: telas Raras y Épicas |
+-| 2026-11-22 | «Quatrefoil Jacquard Fabric» (colormass, Rico Cilliers): ídem | https://polyhaven.com/a/quatrefoil_jacquard_fabric | CC0 | `.../polyhaven/quatrefoil_jacquard_fabric_*_1k.jpg` | Brocado: tabardos Legendarios |
+-| 2026-11-22 | «Floral Jacquard» (colormass, Rico Cilliers): ídem | https://polyhaven.com/a/floral_jacquard | CC0 | `.../polyhaven/floral_jacquard_*_1k.jpg` | Brocado oscuro: medias largas y pantimedias Raras o más (dibujo de encaje) |
+-| 2026-11-27 | Los mismos 11 juegos a **2k** (color, rugosidad y normal OpenGL; del cuero, también el color): blue_metal_plate, brown_leather, caban, crepe_satin, denim_fabric_06, floral_jacquard, hessian_230, poly_wool_herringbone, quatrefoil_jacquard_fabric, rough_linen, velour_velvet | API de Poly Haven (dl.polyhaven.org), las mismas páginas de arriba | CC0 | `.../polyhaven/<juego>_{albedo,rough,nor_gl}_2k.jpg` (fuera de git) | Pedido del autor («TODO va con texturas 2K», que no parezca plastilina): `armadura_peto_placas._res` usa 2k cuando el archivo existe |
+-
+-
+-## Human Base Meshes (Blender Studio), solo referencia
+-- Origen: paquete oficial `human-base-meshes-bundle-v1.4.1.zip` (~50 MB, espejo oficial `mirror.freedif.org/blender/demo/asset-bundles/human-base-meshes/`), bajado el 2026-11-23 con la aprobación del autor.
+-- Licencia: CC0.
+-- Uso: **solo referencia 3D** (cuerpo masculino realista `GEO-body_male_realistic` para mirar el relieve de pecho, abdomen y serrato). Vive en `herramientas/blender/descargas/human_base_meshes/` (fuera de git); nada de esto va al juego ni se exporta. Hoja: `docs/galeria/personajes/referencia_hbm_hombre.png` (`herramientas/blender/referencia_hbm.py`).
+-
+-## Roslyn (Microsoft.CodeAnalysis), solo editor
+-- Origen: lo instaló el botón «Install All» del paquete Unity MCP (`com.coplaydev.unity-mcp` v10.3.0) el 2026-11-24, con la aprobación del autor para dejarlo. Cinco DLL en `Juego/Assets/Plugins/Roslyn/` (Microsoft.CodeAnalysis, .CSharp, System.Collections.Immutable, System.Reflection.Metadata, System.Runtime.CompilerServices.Unsafe), unos 13 MB.
+-- Licencia: MIT (Microsoft / .NET Foundation).
+-- Uso: que `execute_code` del MCP compile C# moderno. Marcadas **solo para el editor**: no entran al juego.
+-
+-## Tejido de las medias (2026-11-25)
+-Bajadas con la aprobación del autor («suma todo»). Originales en `herramientas/blender/descargas/medias_2026-11-25/` (fuera de git); en Unity van como máscaras en gris con el contraste estirado en `Juego/Assets/Resources/Personajes/medias/`.
+-
+-| Fecha | Qué | Origen | Licencia | Dónde | Para qué |
+-|---|---|---|---|---|---|
+-| 2026-11-25 | «Jersey Melange» (Poly Haven): normal OpenGL, rugosidad y desplazamiento, 1k | https://polyhaven.com/a/jersey_melange | CC0 | `.../medias_2026-11-25/polyhaven/jersey_melange_*_1k.jpg`; `Resources/Personajes/medias/medias_punto.png` (del desplazamiento) | Punto fino de la parte transparente de la media |
+-| 2026-11-25 | «Cotton Jersey» (Poly Haven): ídem | https://polyhaven.com/a/cotton_jersey | CC0 | `.../medias_2026-11-25/polyhaven/cotton_jersey_*_1k.jpg`; `medias_acanalado.png` (del desplazamiento) | Superficie de la banda de arriba |
+-| 2026-11-25 | «Fabric Lace 050» (3dtextures.me, Joao Paulo): color, normal, altura, rugosidad, AO y opacidad, 1024 px (carpeta de Google Drive enlazada en la página) | https://3dtextures.me/2026/05/04/fabric-lace-050-free-seamless-pbr-texture/ | CC0: la página dice «CC0 (Public Domain)», uso personal y comercial, sin atribución; https://3dtextures.me/about/ dice que todas las texturas del sitio son CC0 | `.../medias_2026-11-25/3dtextures_lace050/`; `medias_encaje.png` (de la opacidad) | Banda de encaje de las medias |
+-| 2026-11-25 | «Jersey Melange» y «Cotton Jersey» (Poly Haven) en 2k: desplazamiento y normal OpenGL, PNG | https://polyhaven.com/a/jersey_melange, https://polyhaven.com/a/cotton_jersey | CC0 | `.../medias_2026-11-25/polyhaven_2k/`; `medias_punto.png` y `medias_acanalado.png` rehechas en 2k, `medias_punto_normal.jpg` y `medias_acanalado_normal.jpg` (con `herramientas/medias_mascaras.py`) | Punto y banda más finos y relieve con luz en gráficos altos (autor: «Las dos (a y b)») |
+-| 2026-11-25 | «Fabric Lace 049» (3dtextures.me, Joao Paulo): opacidad y normal, 1024 px (carpeta de Google Drive enlazada en la página) | https://3dtextures.me/2026/04/07/fabric-lace-049-free-seamless-pbr-texture/ | CC0: la página dice «CC0 (Public Domain)» | `.../medias_2026-11-25/3dtextures_lace049/`; `medias_encaje_ondas.png` (de la opacidad) | Banda de encaje de ondas (`StockingBand.LaceWave`, tipo «Medias de encaje de ondas») |
+-
+-## Ropa interior (2026-11-25)
+-Sin descargas nuevas: `Resources/Personajes/ropa_interior/encaje_floral.png` sale del color de «Floral Jacquard» (Poly Haven, CC0, ver la tabla del kit de armaduras) con el contraste cortado entre los percentiles 58 y 80, y `raso_normal.jpg` es la normal OpenGL de «Crepe Satin» (Poly Haven, CC0). Se reusan las normales y el encaje de las medias.
+-
+-## Animaciones de caminar, trotar y correr (2026-11-25)
+-Bajadas con la aprobación del autor («mejor agarremos animaciones ya hechas… probalo»). El zip original queda fuera de git; en Unity solo el FBX de Unity con movimiento de raíz.
+-
+-| Fecha | Qué | Origen | Licencia | Dónde | Para qué |
+-|---|---|---|---|---|---|
+-| 2026-11-25 | «Universal Animation Library» (Quaternius), versión Standard gratuita v3.0: `UAL1_Standard_RM.fbx` (43 animaciones; se importan 4: `Walk_Loop`, `Walk_Formal_Loop`, `Jog_Fwd_Loop`, `Sprint_Loop`) | https://quaternius.itch.io/universal-animation-library | CC0 1.0 (`License.txt` del zip y la página https://quaternius.com/packs/universalanimationlibrary.html) | `Resources/Animaciones/UAL1_Standard_RM.fbx`; importación en `Editor/UalAnimationImport.cs` | Caminar, trote y correr de todos los personajes (Humanoid) |
+-| 2026-11-27 | «Universal Animation Library 2» (Quaternius), versión Standard gratuita: `UAL2_Standard_RM.fbx` (43 animaciones; se importan 13: `Sword_Regular_A/B/C`, `Sword_Heavy_Combo`, `Sword_Dash`, `Melee_Hook`, `OverhandThrow`, `Zombie_Scratch`, `Shield_OneShot`, `Shield_Dash`, `Sword_Block`, `Idle_Shield_Break`, `Consume`). Del primer archivo se suman `Sword_Attack`, `Punch_Cross`, `Punch_Jab`, `Hit_Chest` y `Hit_Head` | https://quaternius.itch.io/universal-animation-library-2 (`Universal Animation Library 2[Standard].zip`, 17 MB) | CC0 1.0 (`License.txt` del zip y la página https://quaternius.com/packs/universalanimationlibrary2.html) | `Resources/Animaciones/UAL2_Standard_RM.fbx` (24,8 MB); importación en `Editor/UalAnimationImport.cs` | Ataques por arma, habilidades, golpe recibido, guardia y beber o comer de los cuerpos en tercera persona (`FigureClips.Act`) |
+-
+-## Levantada tras un derribo (2026-11-26)
+-Bajada con la aprobación del autor («Si, descargalo y veamos como queda») desde su cuenta de Adobe. **No es CC0**: Mixamo permite usarla sin regalías en juegos comerciales, pero el archivo suelto no se puede redistribuir; si el repositorio se publica, este FBX queda fuera.
+-
+-| Fecha | Qué | Origen | Licencia | Dónde | Para qué |
+-|---|---|---|---|---|---|
+-| 2026-11-26 | Mixamo «Getting Up» (*Getting Up From Back*), FBX for Unity, sin personaje, 30 fps | https://www.mixamo.com | Términos de Mixamo (uso comercial libre sin regalías: https://helpx.adobe.com/au/creative-cloud/faq/mixamo-faq.html) | `Resources/Animaciones/MX_GetUpBack.fbx` (original: `Descargas/animaciones Mixamo/levantarse.fbx`); importación en `Editor/AnimationImport.cs` | Levantarse de compañeros y rivales humanos |
+-
+-
+-Sin descargas nuevas (2026-11-27): `Resources/Personajes/ropa_interior/{punto,nylon}_detalle.png` salen del relieve 2k de «Jersey Melange» y «Cotton Jersey»; `{raso,lino}_detalle.png`, `lino_normal.jpg` y el `raso_normal.jpg` en 2k, de «Crepe Satin» y «Rough Linen» 2k (todos Poly Haven, CC0). Los arma `herramientas/ropa_interior_texturas.py`.
+-
+-## Superficies 2K de edificios, muebles y suelo (2026-11-27)
+-Bajadas con la aprobación del autor (que edificios y entorno dejen de verse dibujados por código) desde la API pública de Poly Haven (`https://api.polyhaven.com/files/<id>`, archivos en dl.polyhaven.org): color, normal OpenGL, rugosidad y AO, JPG 2k (2048 px). Poly Haven publica todo como CC0. Originales en `herramientas/blender/descargas/edificios/<id>/` (fuera de git); `herramientas/pbr_edificios.py` los empaqueta en `Juego/Assets/Resources/Terceros/Edificios/<id>/` (`_base.jpg` gris con el AO horneado, `_nor.jpg`, `_mask.png` con la suavidad en alfa). Los carga `Game/PbrSets.cs` y los importa `Editor/BuildingAssetImport.cs`.
+-
+-| Fecha | Recurso | Origen | Licencia | Resolución | Para qué |
+-|---|---|---|---|---|---|
+-| 2026-11-27 | «Oak Veneer 01» (`oak_veneer_01`; Jenelle van Heerden) | https://polyhaven.com/a/oak_veneer_01 | CC0 | 2k | Veta: madera de muebles, madera pintada, cofres |
+-| 2026-11-27 | «Rough Wood» (`rough_wood`; Rob Tuytel) | https://polyhaven.com/a/rough_wood | CC0 | 2k | Viga: madera oscura del estilo (vigas, marcos, patas) |
+-| 2026-11-27 | «Bark Willow» (`bark_willow`; Dario Barresi, Dimitrios Savva) | https://polyhaven.com/a/bark_willow | CC0 | 2k | Corteza: troncos del bosque |
+-| 2026-11-27 | «Wooden Planks» (`wooden_planks`; Dario Barresi, Charlotte Baglioni) | https://polyhaven.com/a/wooden_planks | CC0 | 2k | Tablones: pisos y tablas del estilo |
+-| 2026-11-27 | «Weathered Planks» (`weathered_planks`; Dario Barresi, Dimitrios Savva) | https://polyhaven.com/a/weathered_planks | CC0 | 2k | Tablas: paredes de madera de las casas |
+-| 2026-11-27 | «Plastered Wall» (`plastered_wall`; Amal Kumar) | https://polyhaven.com/a/plastered_wall | CC0 | 2k | Revoque: paredes, papel, roca y cielorraso de cripta |
+-| 2026-11-27 | «Stone Brick Wall 001» (`stone_brick_wall_001`; Dimitrios Savva, Rico Cilliers) | https://polyhaven.com/a/stone_brick_wall_001 | CC0 | 2k | Sillares: muros de piedra, cripta, portón, bordillos |
+-| 2026-11-27 | «Cobblestone Floor 08» (`cobblestone_floor_08`; Rob Tuytel) | https://polyhaven.com/a/cobblestone_floor_08 | CC0 | 2k | Adoquines: plaza y explanada |
+-| 2026-11-27 | «Large Floor Tiles 02» (`large_floor_tiles_02`; Rob Tuytel) | https://polyhaven.com/a/large_floor_tiles_02 | CC0 | 2k | Losas del piso de la cripta |
+-| 2026-11-27 | «Dirt Floor» (`dirt_floor`; eye-candy.xyz) | https://polyhaven.com/a/dirt_floor | CC0 | 2k | Tierra: arena y tierra del patio y del gremio, calles y camino de tierra |
+-| 2026-11-27 | «Leafy Grass» (`leafy_grass`; Charlotte Baglioni) | https://polyhaven.com/a/leafy_grass | CC0 | 2k | Pasto del parque del gremio |
+-| 2026-11-27 | «Clay Roof Tiles 02» (`clay_roof_tiles_02`; Amal Kumar) | https://polyhaven.com/a/clay_roof_tiles_02 | CC0 | 2k | Tejas: techos del estilo |
+-| 2026-11-27 | «Roof Slates 03» (`roof_slates_03`; Rob Tuytel) | https://polyhaven.com/a/roof_slates_03 | CC0 | 2k | Pizarra: techos oscuros (RoofKind 2) |
+-| 2026-11-27 | «Thatch Roof Angled» (`thatch_roof_angled`; Rob Tuytel, Dimitrios Savva) | https://polyhaven.com/a/thatch_roof_angled | CC0 | 2k | Paja: techos de paja (RoofKind 3) |
+-| 2026-11-27 | «Medieval Red Brick» (`medieval_red_brick`; Rob Tuytel) | https://polyhaven.com/a/medieval_red_brick | CC0 | 2k | Ladrillo: chimeneas de las casas |
+-| 2026-11-27 | «Rough Linen» (`rough_linen`; ya descargado a 2k, ver la tabla del kit de armaduras; sin AO) | https://polyhaven.com/a/rough_linen | CC0 | 2k | Tejido: telas de muebles, toldos, estandartes, sacos |
+-
+-
+-## Sonido (2026-11-28)
+-Bajado con la autorización general del autor para assets gratuitos de uso comercial (regla de `CLAUDE.md` desde el 2026-11-27). **Todo es CC0: ningún paquete obliga a dar crédito** (no hace falta pantalla de créditos por esto). Todo viene de OpenGameArt, descarga directa sin cuenta; la licencia se leyó en el campo «License(s)» de cada página el 2026-11-28. kenney.nl rechaza la descarga automática (403), así que los tres paquetes de Kenney se bajaron de su ficha de OpenGameArt (autor «Kenney», con su `license.txt` CC0 dentro del zip). Nada se escuchó: se eligió por nombre, duración y nivel.
+-
+-Originales en `herramientas/blender/descargas/sonido/<carpeta>/` (fuera de git, unos 850 MB). `herramientas/sonido_armar.py` los recorta, normaliza y pasa a OGG (efectos en mono) en `Juego/Assets/Resources/Sonido/<grupo>/<clave>_<n>.ogg` (185 archivos, 19,6 MB); ahí está qué archivo de cada paquete va a cada clave. Los usa `Scripts/Game/GameAudio.cs`; los importa `Editor/SoundImport.cs`.
+-
+-| Fecha | Recurso | Origen | Licencia | Dónde está | Para qué |
+-|---|---|---|---|---|---|
+-| 2026-11-28 | «Medieval: The Old Tower Inn» (RandomMind), bucle WAV | https://opengameart.org/content/medieval-the-old-tower-inn | CC0 | `.../sonido/randommind_old_tower_inn/` | Música del gremio (`music_guild`) |
+-| 2026-11-28 | «Medieval: Market Day» (RandomMind), bucle WAV | https://opengameart.org/content/medieval-market-day | CC0 | `.../sonido/randommind_market_day/` | Música del pueblo de día (`music_town`) |
+-| 2026-11-28 | «Fantasy: Rising Moon» (RandomMind), MP3 | https://opengameart.org/content/fantasy-rising-moon | CC0 | `.../sonido/randommind_rising_moon/` | Música de noche (`music_night`) |
+-| 2026-11-28 | «Medieval: Exploration» (RandomMind), WAV | https://opengameart.org/content/medieval-exploration | CC0 | `.../sonido/randommind_exploration/` | Música del bosque (`music_forest`) |
+-| 2026-11-28 | «Medieval: Battle» (RandomMind), WAV | https://opengameart.org/content/medieval-battle | CC0 | `.../sonido/randommind_battle/` | Música de combate (`music_combat`) |
+-| 2026-11-28 | «Dark Cavern Ambient» (Paul Wortmann), el OGG 002 | https://opengameart.org/content/dark-cavern-ambient | CC0 | `.../sonido/wortmann_dark_cavern/` | Música de cueva (`music_cave`) |
+-| 2026-11-28 | «Forgoten tomb ambience» (kindland), MP3 | https://opengameart.org/content/forgoten-tomb-ambience | CC0 | `.../sonido/kindland_forgotten_tomb/` | Música de cripta (`music_crypt`) |
+-| 2026-11-28 | «Determined Pursuit (epic orchestra loop)» (Emma_MA), WAV | https://opengameart.org/content/determined-pursuit-epic-orchestra-loop | CC0 | `.../sonido/emma_ma_determined_pursuit/` | Música de jefe (`music_boss`) |
+-| 2026-11-28 | «Crowded Pub» (Bobjt), el OGG de 2025 | https://opengameart.org/content/crowded-pub | CC0 | `.../sonido/bobjt_crowded_pub/` | Murmullo de taberna (`amb_tavern`) |
+-| 2026-11-28 | «Fireplace Sound loop» (PagDev) | https://opengameart.org/content/fireplace-sound-loop | CC0 | `.../sonido/pagdev_fireplace/` | Fuego (`amb_fire`) |
+-| 2026-11-28 | «Mild Wind Background Noise» (Bashar3A) | https://opengameart.org/content/mild-wind-background-noise | CC0 | `.../sonido/bashar3a_wind/` | Viento (`amb_wind`) |
+-| 2026-11-28 | «Ambient Bird Sounds» (isaiah658) | https://opengameart.org/content/ambient-bird-sounds | CC0 | `.../sonido/isaiah658_birds/` | Pájaros (`amb_birds`) |
+-| 2026-11-28 | «Dripping water loop» (qubodup) | https://opengameart.org/content/dripping-water-loop | CC0 | `.../sonido/qubodup_dripping/` | Goteo de cueva (`amb_cave`) |
+-| 2026-11-28 | «Swishes Sound Pack» (artisticdude), 13 WAV | https://opengameart.org/content/swishes-sound-pack | CC0 | `.../sonido/artisticdude_swishes/` | Silbido genérico de un golpe (`swing`) |
+-| 2026-11-28 | «RPG Sound Pack» (artisticdude), 96 WAV | https://opengameart.org/content/rpg-sound-pack | CC0 | `.../sonido/artisticdude_rpg_sound_pack/` | `swing_heavy`, `cast_mana`, `coins` |
+-| 2026-11-28 | «20 Sword Sound Effects (Attacks and Clashes)» (StarNinjas) | https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes | CC0 | `.../sonido/starninjas_swords/` | `swing_sword`, `parry` |
+-| 2026-11-28 | «10 Impact/Shield Blocks» (StarNinjas) | https://opengameart.org/content/10-impactshield-blocks | CC0 | `.../sonido/starninjas_shield_blocks/` | Bloqueo con escudo (`block`) |
+-| 2026-11-28 | «7 Eating Crunches» (StarNinjas) | https://opengameart.org/content/7-eating-crunches | CC0 | `.../sonido/starninjas_eating/` | Comer (`eat`) |
+-| 2026-11-28 | «Medieval sound effects - Weapon Textures» (MedicineStorm), dos 7z, WAV a 192 kHz | https://opengameart.org/content/medieval-sound-effects-weapon-textures | CC0 | `.../sonido/medicinestorm_weapon_textures/` | `swing_blade`, `swing_dagger`, `swing_axe`, `swing_spear`, `bow_draw`, `bow_release`, `crossbow_release` |
+-| 2026-11-28 | «Punch» (qubodup) | https://opengameart.org/content/punch | CC0 | `.../sonido/qubodup_punch/` | Golpe en carne (`hit_flesh`) |
+-| 2026-11-28 | «100 CC0 metal and wood SFX» (rubberduck) | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | CC0 | `.../sonido/rubberduck_100_metal_wood/` | `hit_armour`, `arrow_hit`, `wood_chop` |
+-| 2026-11-28 | «80 CC0 RPG SFX» (rubberduck) | https://opengameart.org/content/80-cc0-rpg-sfx | CC0 | `.../sonido/rubberduck_80_rpg_sfx/` | `hit_slime`, `cast_fire`, `cast_mana` |
+-| 2026-11-28 | «Male Grunt/Yelling sounds» (HaelDB) | https://opengameart.org/content/male-gruntyelling-sounds | CC0 (la página ofrece CC0 u OGA-BY 3.0 a elección: se toma CC0) | `.../sonido/haeldb_yelling/` | `hurt`, `shout` |
+-| 2026-11-28 | «Fire Staff Sound Effects» (LEGIT Audio), el zip gratuito | https://opengameart.org/content/fire-staff-sound-effects | CC0 | `.../sonido/legit_audio_fire_staff/` | Impacto de fuego (`impact_fire`) |
+-| 2026-11-28 | «Ice spells» (bart) | https://opengameart.org/content/ice-spells | CC0 | `.../sonido/bart_ice_spells/` | `cast_ice`, `impact_ice` |
+-| 2026-11-28 | «Freeze Spell» (artisticdude) | https://opengameart.org/content/freeze-spell-0 | CC0 | `.../sonido/artisticdude_freeze/` | `cast_ice` |
+-| 2026-11-28 | «Misc SFX Pack» (Timopy) | https://opengameart.org/content/misc-sfx-pack | CC0 | `.../sonido/timopy_misc_sfx/` | `cast_lightning`, `impact_lightning`, `cast_light` |
+-| 2026-11-28 | «Electricity Game Sound Pack» (faxcorp), 6 de sus WAV | https://opengameart.org/content/electricity-game-sound-pack | CC0 | `.../sonido/faxcorp_electricity/` | `cast_lightning`, `impact_lightning` |
+-| 2026-11-28 | «3 dark magic spells» (qubodup) | https://opengameart.org/content/3-dark-magic-spells | CC0 | `.../sonido/qubodup_dark_magic/` | `cast_dark`, `impact_dark` |
+-| 2026-11-28 | «Magic Spell SFX» (JaggedStone), 7 OGG | https://opengameart.org/content/magic-spell-sfx | CC0 | `.../sonido/jaggedstone_magic_spell/` | `cast_light`, `impact_light`, `impact_mana` |
+-| 2026-11-28 | «Cure Magic» (Someoneman) | https://opengameart.org/content/cure-magic | CC0 | `.../sonido/someoneman_cure_magic/` | `heal`, `buff` |
+-| 2026-11-28 | «Different steps on wood, stone, leaves, gravel and mud» (TinyWorlds) | https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud | CC0 | `.../sonido/tinyworlds_different_steps/` | `step_wood`, `step_grass` |
+-| 2026-11-28 | «Fantozzi's Footsteps (Grass/Sand & Stone)» (qubodup) | https://opengameart.org/content/fantozzis-footsteps-grasssand-stone | CC0 | `.../sonido/qubodup_fantozzi_footsteps/` | `step_stone`, `step_dirt` |
+-| 2026-11-28 | «RPG Audio» de Kenney (publicado en OpenGameArt como «50 RPG sound effects») | https://opengameart.org/content/50-rpg-sound-effects | CC0 | `.../sonido/kenney_rpg_audio/` | `step_grass`, `coins`, `door_open`, `door_close`, `pickup`, `wood_chop` |
+-| 2026-11-28 | «Interface Sounds» (Kenney) | https://opengameart.org/content/interface-sounds | CC0 | `.../sonido/kenney_interface_sounds/` | `ui_click`, `ui_open`, `ui_close`, `ui_error` |
+-| 2026-11-28 | «Music Jingles» de Kenney («85 Short music jingles») | https://opengameart.org/content/85-short-music-jingles | CC0 | `.../sonido/kenney_music_jingles/` | `level_up`, `quest_accept`, `quest_complete`, `group_return` |
+-| 2026-11-28 | «Door Open, Door Close Set» (qubodup) | https://opengameart.org/content/door-open-door-close-set | CC0 | `.../sonido/qubodup_door_set/` | `door_open`, `door_close` |
+-| 2026-11-28 | «open chest SFX» (Oiboo) | https://opengameart.org/content/open-chest-sfx | CC0 | `.../sonido/oiboo_open_chest/` | Cofre (`chest`) |
+-| 2026-11-28 | «Mining sample» (jordan4ibanez) | https://opengameart.org/content/mining-sample | CC0 | `.../sonido/jordan4ibanez_mining/` | Pico en la veta (`mining`) |
+-| 2026-11-28 | «Liquid Bottle Drink Set» (qubodup) | https://opengameart.org/content/liquid-bottle-drink-set | CC0 | `.../sonido/qubodup_bottle_drink/` | Beber (`drink`) |
++# Recursos de terceros
++
++Assets descargados, gratuitos y de uso comercial libre (regla de `CLAUDE.md`). El autor aprueba cada descarga. Anotar acá origen y licencia de cada uno, aunque el archivo original quede fuera de `Juego/`.
++
++| Fecha | Recurso | Origen | Licencia | Dónde está | Para qué |
++|---|---|---|---|---|---|
++| 2026-11-20 | VRoid `Base_Male` y `Base_Female` (VRM 0.x, autor: VRoid Project / pixiv) | https://opengameart.org/content/vroid-studio-cc0-models (`base_male.zip`, `base_female.zip`) | CC0. Lo dice la página de VRoid https://vroid.pixiv.help/hc/en-us/articles/4402614652569 («Base models», bajo «CC0 license models») y el propio archivo (`licenseName: CC0`, uso comercial permitido, sin crédito obligatorio) | `herramientas/blender/descargas/vroid_base/` (fuera de git) | Cuerpos base anime de los personajes humanos |
++| 2026-11-21 | VRoid `HairSample_Male`, `HairSample_Female` y `AvatarSample_D/E/F/G` (VRM 0.x, beta vieja de VRoid Studio; autor: VRoid Project / pixiv). D a G son las «β Ver AvatarSample_1 a 4» (D = Sendagaya Shibu) | https://opengameart.org/content/vroid-studio-cc0-models (`hairsample_male.zip`, `hairsample_female.zip`, `avatarsample_d_0.zip`, `_e`, `_f`, `_g`) | CC0 según pixiv: https://vroid.pixiv.help/hc/en-us/articles/4402614652569 y https://vroid.pixiv.help/hc/en-us/articles/360012381793 (AvatarSample_1). Dentro del archivo: las muestras de pelo dicen `CC0`; los avatares dicen `Other`, con la licencia de VRoid Hub (uso comercial de empresa permitido, modificar y redistribuir permitido, sin crédito) | `herramientas/blender/descargas/vroid_cc0/` (fuera de git) | Peinados de los humanos; de `HairSample_Male` también el buzo, para la túnica de trabajo del Jefe (2026-11-27) |
++| 2026-11-21 | VRoid `Sendagaya Shino` y `Sakurada Fumiriya` (VRM 0.x, beta vieja de VRoid Studio; autor: VRoid Project / pixiv) | https://opengameart.org/content/vroid-studio-cc0-models (`sendagaya_shino.zip`, `sakurada_fumiriya.zip`) | CC0 según pixiv: https://vroid.pixiv.help/hc/en-us/articles/360013482714 (Shino) y https://vroid.pixiv.help/hc/en-us/articles/360014788554 (Fumiriya). Dentro del archivo: `Other` con la licencia de VRoid Hub (comercial, modificar y redistribuir permitidos, sin crédito) | `herramientas/blender/descargas/vroid_cc0/` (fuera de git) | Peinados largos: lacio largo (Shino) y semilargo de hombre (Fumiriya) |
++| 2026-11-21 | Adornos de cabeza recortados del pelo de esas mismas muestras VRoid (`HairSample_Female`, `AvatarSample_D/E/F/G`, `Sendagaya Shino`): horquilla, horquillas cruzadas, coleteros, lazos, cinta y orejas de gato, con sus texturas de color originales | Las mismas de las dos filas de arriba | CC0, la misma licencia que esas muestras | `herramientas/blender/descargas/vroid_cc0/` (fuera de git); salen de `pelos_vroid.py` a `Resources/Personajes/adornos/` | Adornos de cabeza aparte del pelo (no se tiñen) |
++| 2026-11-25 | Barbas MakeHuman del paquete «bodyparts05» (CC0): `culturalibre_faun_beard` (culturalibre), `rehmanpolanski_moustache_viking` y `rehmanpolanski_beard_viking` (Rehman Polanski), `grinsegold_beard_sigmund_wip` (grinsegold), `wdg_scruffy_beard` (WDG): OBJ y textura | Paquete de assets de MakeHuman `bodyparts05_cc0.zip`; páginas de cada una en makehumancommunity.org/node/2356, /2614, /2615, /877, /1769 | CC0 según el índice del paquete (`packs/bodyparts05.json`, las cinco). Ojo: dentro de dos `.mhclo` (sigmund y scruffy) queda la cabecera «AGPL3» de la plantilla de MakeClothes; el paquete las publica como CC0 | `herramientas/blender/descargas/makehuman_barbas/` (fuera de git); salen de `herramientas/blender/barbas_makehuman.py` a `Resources/Personajes/barbas/` | Barbas de malla del creador (se tiñen con el pelo) |
++
++## Prueba de armadura (Blender)
++
++Texturas usadas solo en la lámina de revisión del peto hecho con el Blender MCP (`herramientas/blender/armadura_peto_mcp.py`). No entran a Unity todavía. Bajadas a 1k con el addon MCP for Blender.
++
++| Fecha | Recurso | Origen | Licencia | Dónde está | Para qué |
++|---|---|---|---|---|---|
++| 2026-11-21 | Poly Haven «Blue Metal Plate» (Rob Tuytel), solo el mapa de rugosidad | https://polyhaven.com/a/blue_metal_plate | CC0 | `herramientas/blender/descargas/polyhaven/blue_metal_plate_Rough_1k.jpg` (fuera de git) | Rayones grises superpuestos al tono toon del acero |
++| 2026-11-21 | Poly Haven «Brown Leather» (Rob Tuytel), color | https://polyhaven.com/a/brown_leather | CC0 | `herramientas/blender/descargas/polyhaven/brown_leather_Diffuse_1k.jpg` (fuera de git) | Grano del cuero de las correas |
++
++## Materiales del kit de armaduras (Blender → Unity)
++
++Mapas de Poly Haven a 1k que usan `soft_mat` (`armadura_peto_placas.py`) y `cloth_mat` (`armadura_brazos.py`). El script los convierte en mapas listos para URP Lit en `herramientas/blender/salida/Armaduras/texturas/` (`<material>_base`, `_ms`, `_nor`); desde el 2026-11-21 están copiados en `Juego/Assets/Resources/Armaduras/texturas/` (y los FBX, que los llevan embebidos, en `Resources/Armaduras/`). Bajados el 2026-11-21 desde la API de Poly Haven (dl.polyhaven.org). Poly Haven publica todo como CC0: uso comercial libre, sin crédito obligatorio.
++
++| Fecha | Recurso | Origen | Licencia | Dónde está | Para qué |
++|---|---|---|---|---|---|
++| 2026-11-21 | «Blue Metal Plate» (Rob Tuytel): rugosidad y normal OpenGL (no el color azul) | https://polyhaven.com/a/blue_metal_plate | CC0 | `herramientas/blender/descargas/polyhaven/blue_metal_plate_rough_1k.jpg`, `_nor_gl_1k.jpg` (fuera de git) | Rayones del acero y del acero de bordes |
++| 2026-11-21 | «Brown Leather» (Rob Tuytel): color, rugosidad y normal OpenGL | https://polyhaven.com/a/brown_leather | CC0 | `.../polyhaven/brown_leather_albedo_1k.jpg`, `_rough_1k.jpg`, `_nor_gl_1k.jpg` | Cuero de correas y bota |
++| 2026-11-21 | «Rough Linen» (colormass, Rico Cilliers): rugosidad y normal OpenGL | https://polyhaven.com/a/rough_linen | CC0 | `.../polyhaven/rough_linen_rough_1k.jpg`, `_nor_gl_1k.jpg` | Trama de la remera y el pantalón negros |
++| 2026-11-21 | HDRI «Cobblestone Parish Road» (Elvis Posa), 1k | https://polyhaven.com/a/cobblestone_parish_road | CC0 | `.../polyhaven/cobblestone_parish_road_1k.hdr` | Luz y reflejos de las hojas de revisión |
++| 2026-11-21 | HDRI «Studio Small 09» (Sergej Majboroda), 1k | https://polyhaven.com/a/studio_small_09 | CC0 | `.../polyhaven/studio_small_09_1k.hdr` | Probado para las hojas y descartado (el acero salía negro); sin uso |
++| 2026-11-22 | «Poly Wool Herringbone» (colormass, Rico Cilliers): color, rugosidad y normal OpenGL | https://polyhaven.com/a/poly_wool_herringbone | CC0 | `.../polyhaven/poly_wool_herringbone_albedo_1k.jpg`, `_rough_1k.jpg`, `_nor_gl_1k.jpg` (fuera de git) | Lana en espiga: falda tableada (a probar contra la sarga) |
++| 2026-11-22 | «Denim Fabric 06» (Greg Zaal, Rico Cilliers): ídem | https://polyhaven.com/a/denim_fabric_06 | CC0 | `.../polyhaven/denim_fabric_06_*_1k.jpg` | Sarga: falda tableada (a probar contra la lana) |
++| 2026-11-22 | «Caban» (colormass, Rico Cilliers): ídem | https://polyhaven.com/a/caban | CC0 | `.../polyhaven/caban_*_1k.jpg` | Paño de lana: faja, faldón y capa comunes |
++| 2026-11-22 | «Hessian 230» (colormass, Rico Cilliers): ídem | https://polyhaven.com/a/hessian_230 | CC0 | `.../polyhaven/hessian_230_*_1k.jpg` | Arpillera: ropa pobre o gastada |
++| 2026-11-22 | «Velour Velvet» (colormass, Rico Cilliers): ídem | https://polyhaven.com/a/velour_velvet | CC0 | `.../polyhaven/velour_velvet_*_1k.jpg` | Terciopelo: telas Raras y Épicas |
++| 2026-11-22 | «Crepe Satin» (colormass, Rico Cilliers): ídem | https://polyhaven.com/a/crepe_satin | CC0 | `.../polyhaven/crepe_satin_*_1k.jpg` | Raso: telas Raras y Épicas |
++| 2026-11-22 | «Quatrefoil Jacquard Fabric» (colormass, Rico Cilliers): ídem | https://polyhaven.com/a/quatrefoil_jacquard_fabric | CC0 | `.../polyhaven/quatrefoil_jacquard_fabric_*_1k.jpg` | Brocado: tabardos Legendarios |
++| 2026-11-22 | «Floral Jacquard» (colormass, Rico Cilliers): ídem | https://polyhaven.com/a/floral_jacquard | CC0 | `.../polyhaven/floral_jacquard_*_1k.jpg` | Brocado oscuro: medias largas y pantimedias Raras o más (dibujo de encaje) |
++| 2026-11-27 | Los mismos 11 juegos a **2k** (color, rugosidad y normal OpenGL; del cuero, también el color): blue_metal_plate, brown_leather, caban, crepe_satin, denim_fabric_06, floral_jacquard, hessian_230, poly_wool_herringbone, quatrefoil_jacquard_fabric, rough_linen, velour_velvet | API de Poly Haven (dl.polyhaven.org), las mismas páginas de arriba | CC0 | `.../polyhaven/<juego>_{albedo,rough,nor_gl}_2k.jpg` (fuera de git) | Pedido del autor («TODO va con texturas 2K», que no parezca plastilina): `armadura_peto_placas._res` usa 2k cuando el archivo existe |
++
++
++## Human Base Meshes (Blender Studio), solo referencia
++- Origen: paquete oficial `human-base-meshes-bundle-v1.4.1.zip` (~50 MB, espejo oficial `mirror.freedif.org/blender/demo/asset-bundles/human-base-meshes/`), bajado el 2026-11-23 con la aprobación del autor.
++- Licencia: CC0.
++- Uso: **solo referencia 3D** (cuerpo masculino realista `GEO-body_male_realistic` para mirar el relieve de pecho, abdomen y serrato). Vive en `herramientas/blender/descargas/human_base_meshes/` (fuera de git); nada de esto va al juego ni se exporta. Hoja: `docs/galeria/personajes/referencia_hbm_hombre.png` (`herramientas/blender/referencia_hbm.py`).
++
++## Roslyn (Microsoft.CodeAnalysis), solo editor
++- Origen: lo instaló el botón «Install All» del paquete Unity MCP (`com.coplaydev.unity-mcp` v10.3.0) el 2026-11-24, con la aprobación del autor para dejarlo. Cinco DLL en `Juego/Assets/Plugins/Roslyn/` (Microsoft.CodeAnalysis, .CSharp, System.Collections.Immutable, System.Reflection.Metadata, System.Runtime.CompilerServices.Unsafe), unos 13 MB.
++- Licencia: MIT (Microsoft / .NET Foundation).
++- Uso: que `execute_code` del MCP compile C# moderno. Marcadas **solo para el editor**: no entran al juego.
++
++## Tejido de las medias (2026-11-25)
++Bajadas con la aprobación del autor («suma todo»). Originales en `herramientas/blender/descargas/medias_2026-11-25/` (fuera de git); en Unity van como máscaras en gris con el contraste estirado en `Juego/Assets/Resources/Personajes/medias/`.
++
++| Fecha | Qué | Origen | Licencia | Dónde | Para qué |
++|---|---|---|---|---|---|
++| 2026-11-25 | «Jersey Melange» (Poly Haven): normal OpenGL, rugosidad y desplazamiento, 1k | https://polyhaven.com/a/jersey_melange | CC0 | `.../medias_2026-11-25/polyhaven/jersey_melange_*_1k.jpg`; `Resources/Personajes/medias/medias_punto.png` (del desplazamiento) | Punto fino de la parte transparente de la media |
++| 2026-11-25 | «Cotton Jersey» (Poly Haven): ídem | https://polyhaven.com/a/cotton_jersey | CC0 | `.../medias_2026-11-25/polyhaven/cotton_jersey_*_1k.jpg`; `medias_acanalado.png` (del desplazamiento) | Superficie de la banda de arriba |
++| 2026-11-25 | «Fabric Lace 050» (3dtextures.me, Joao Paulo): color, normal, altura, rugosidad, AO y opacidad, 1024 px (carpeta de Google Drive enlazada en la página) | https://3dtextures.me/2026/05/04/fabric-lace-050-free-seamless-pbr-texture/ | CC0: la página dice «CC0 (Public Domain)», uso personal y comercial, sin atribución; https://3dtextures.me/about/ dice que todas las texturas del sitio son CC0 | `.../medias_2026-11-25/3dtextures_lace050/`; `medias_encaje.png` (de la opacidad) | Banda de encaje de las medias |
++| 2026-11-25 | «Jersey Melange» y «Cotton Jersey» (Poly Haven) en 2k: desplazamiento y normal OpenGL, PNG | https://polyhaven.com/a/jersey_melange, https://polyhaven.com/a/cotton_jersey | CC0 | `.../medias_2026-11-25/polyhaven_2k/`; `medias_punto.png` y `medias_acanalado.png` rehechas en 2k, `medias_punto_normal.jpg` y `medias_acanalado_normal.jpg` (con `herramientas/medias_mascaras.py`) | Punto y banda más finos y relieve con luz en gráficos altos (autor: «Las dos (a y b)») |
++| 2026-11-25 | «Fabric Lace 049» (3dtextures.me, Joao Paulo): opacidad y normal, 1024 px (carpeta de Google Drive enlazada en la página) | https://3dtextures.me/2026/04/07/fabric-lace-049-free-seamless-pbr-texture/ | CC0: la página dice «CC0 (Public Domain)» | `.../medias_2026-11-25/3dtextures_lace049/`; `medias_encaje_ondas.png` (de la opacidad) | Banda de encaje de ondas (`StockingBand.LaceWave`, tipo «Medias de encaje de ondas») |
++
++## Ropa interior (2026-11-25)
++Sin descargas nuevas: `Resources/Personajes/ropa_interior/encaje_floral.png` sale del color de «Floral Jacquard» (Poly Haven, CC0, ver la tabla del kit de armaduras) con el contraste cortado entre los percentiles 58 y 80, y `raso_normal.jpg` es la normal OpenGL de «Crepe Satin» (Poly Haven, CC0). Se reusan las normales y el encaje de las medias.
++
++## Animaciones de caminar, trotar y correr (2026-11-25)
++Bajadas con la aprobación del autor («mejor agarremos animaciones ya hechas… probalo»). El zip original queda fuera de git; en Unity solo el FBX de Unity con movimiento de raíz.
++
++| Fecha | Qué | Origen | Licencia | Dónde | Para qué |
++|---|---|---|---|---|---|
++| 2026-11-25 | «Universal Animation Library» (Quaternius), versión Standard gratuita v3.0: `UAL1_Standard_RM.fbx` (43 animaciones; se importan 4: `Walk_Loop`, `Walk_Formal_Loop`, `Jog_Fwd_Loop`, `Sprint_Loop`) | https://quaternius.itch.io/universal-animation-library | CC0 1.0 (`License.txt` del zip y la página https://quaternius.com/packs/universalanimationlibrary.html) | `Resources/Animaciones/UAL1_Standard_RM.fbx`; importación en `Editor/UalAnimationImport.cs` | Caminar, trote y correr de todos los personajes (Humanoid) |
++| 2026-11-27 | «Universal Animation Library 2» (Quaternius), versión Standard gratuita: `UAL2_Standard_RM.fbx` (43 animaciones; se importan 13: `Sword_Regular_A/B/C`, `Sword_Heavy_Combo`, `Sword_Dash`, `Melee_Hook`, `OverhandThrow`, `Zombie_Scratch`, `Shield_OneShot`, `Shield_Dash`, `Sword_Block`, `Idle_Shield_Break`, `Consume`). Del primer archivo se suman `Sword_Attack`, `Punch_Cross`, `Punch_Jab`, `Hit_Chest` y `Hit_Head` | https://quaternius.itch.io/universal-animation-library-2 (`Universal Animation Library 2[Standard].zip`, 17 MB) | CC0 1.0 (`License.txt` del zip y la página https://quaternius.com/packs/universalanimationlibrary2.html) | `Resources/Animaciones/UAL2_Standard_RM.fbx` (24,8 MB); importación en `Editor/UalAnimationImport.cs` | Ataques por arma, habilidades, golpe recibido, guardia y beber o comer de los cuerpos en tercera persona (`FigureClips.Act`) |
++
++## Levantada tras un derribo (2026-11-26)
++Bajada con la aprobación del autor («Si, descargalo y veamos como queda») desde su cuenta de Adobe. **No es CC0**: Mixamo permite usarla sin regalías en juegos comerciales, pero el archivo suelto no se puede redistribuir; si el repositorio se publica, este FBX queda fuera.
++
++| Fecha | Qué | Origen | Licencia | Dónde | Para qué |
++|---|---|---|---|---|---|
++| 2026-11-26 | Mixamo «Getting Up» (*Getting Up From Back*), FBX for Unity, sin personaje, 30 fps | https://www.mixamo.com | Términos de Mixamo (uso comercial libre sin regalías: https://helpx.adobe.com/au/creative-cloud/faq/mixamo-faq.html) | `Resources/Animaciones/MX_GetUpBack.fbx` (original: `Descargas/animaciones Mixamo/levantarse.fbx`); importación en `Editor/AnimationImport.cs` | Levantarse de compañeros y rivales humanos |
++
++
++Sin descargas nuevas (2026-11-27): `Resources/Personajes/ropa_interior/{punto,nylon}_detalle.png` salen del relieve 2k de «Jersey Melange» y «Cotton Jersey»; `{raso,lino}_detalle.png`, `lino_normal.jpg` y el `raso_normal.jpg` en 2k, de «Crepe Satin» y «Rough Linen» 2k (todos Poly Haven, CC0). Los arma `herramientas/ropa_interior_texturas.py`.
++
++## Superficies 2K de edificios, muebles y suelo (2026-11-27)
++Bajadas con la aprobación del autor (que edificios y entorno dejen de verse dibujados por código) desde la API pública de Poly Haven (`https://api.polyhaven.com/files/<id>`, archivos en dl.polyhaven.org): color, normal OpenGL, rugosidad y AO, JPG 2k (2048 px). Poly Haven publica todo como CC0. Originales en `herramientas/blender/descargas/edificios/<id>/` (fuera de git); `herramientas/pbr_edificios.py` los empaqueta en `Juego/Assets/Resources/Terceros/Edificios/<id>/` (`_base.jpg` gris con el AO horneado, `_nor.jpg`, `_mask.png` con la suavidad en alfa). Los carga `Game/PbrSets.cs` y los importa `Editor/BuildingAssetImport.cs`.
++
++| Fecha | Recurso | Origen | Licencia | Resolución | Para qué |
++|---|---|---|---|---|---|
++| 2026-11-27 | «Oak Veneer 01» (`oak_veneer_01`; Jenelle van Heerden) | https://polyhaven.com/a/oak_veneer_01 | CC0 | 2k | Veta: madera de muebles, madera pintada, cofres |
++| 2026-11-27 | «Rough Wood» (`rough_wood`; Rob Tuytel) | https://polyhaven.com/a/rough_wood | CC0 | 2k | Viga: madera oscura del estilo (vigas, marcos, patas) |
++| 2026-11-27 | «Bark Willow» (`bark_willow`; Dario Barresi, Dimitrios Savva) | https://polyhaven.com/a/bark_willow | CC0 | 2k | Corteza: troncos del bosque |
++| 2026-11-27 | «Wooden Planks» (`wooden_planks`; Dario Barresi, Charlotte Baglioni) | https://polyhaven.com/a/wooden_planks | CC0 | 2k | Tablones: pisos y tablas del estilo |
++| 2026-11-27 | «Weathered Planks» (`weathered_planks`; Dario Barresi, Dimitrios Savva) | https://polyhaven.com/a/weathered_planks | CC0 | 2k | Tablas: paredes de madera de las casas |
++| 2026-11-27 | «Plastered Wall» (`plastered_wall`; Amal Kumar) | https://polyhaven.com/a/plastered_wall | CC0 | 2k | Revoque: paredes, papel, roca y cielorraso de cripta |
++| 2026-11-27 | «Stone Brick Wall 001» (`stone_brick_wall_001`; Dimitrios Savva, Rico Cilliers) | https://polyhaven.com/a/stone_brick_wall_001 | CC0 | 2k | Sillares: muros de piedra, cripta, portón, bordillos |
++| 2026-11-27 | «Cobblestone Floor 08» (`cobblestone_floor_08`; Rob Tuytel) | https://polyhaven.com/a/cobblestone_floor_08 | CC0 | 2k | Adoquines: plaza y explanada |
++| 2026-11-27 | «Large Floor Tiles 02» (`large_floor_tiles_02`; Rob Tuytel) | https://polyhaven.com/a/large_floor_tiles_02 | CC0 | 2k | Losas del piso de la cripta |
++| 2026-11-27 | «Dirt Floor» (`dirt_floor`; eye-candy.xyz) | https://polyhaven.com/a/dirt_floor | CC0 | 2k | Tierra: arena y tierra del patio y del gremio, calles y camino de tierra |
++| 2026-11-27 | «Leafy Grass» (`leafy_grass`; Charlotte Baglioni) | https://polyhaven.com/a/leafy_grass | CC0 | 2k | Pasto del parque del gremio |
++| 2026-11-27 | «Clay Roof Tiles 02» (`clay_roof_tiles_02`; Amal Kumar) | https://polyhaven.com/a/clay_roof_tiles_02 | CC0 | 2k | Tejas: techos del estilo |
++| 2026-11-27 | «Roof Slates 03» (`roof_slates_03`; Rob Tuytel) | https://polyhaven.com/a/roof_slates_03 | CC0 | 2k | Pizarra: techos oscuros (RoofKind 2) |
++| 2026-11-27 | «Thatch Roof Angled» (`thatch_roof_angled`; Rob Tuytel, Dimitrios Savva) | https://polyhaven.com/a/thatch_roof_angled | CC0 | 2k | Paja: techos de paja (RoofKind 3) |
++| 2026-11-27 | «Medieval Red Brick» (`medieval_red_brick`; Rob Tuytel) | https://polyhaven.com/a/medieval_red_brick | CC0 | 2k | Ladrillo: chimeneas de las casas |
++| 2026-11-27 | «Rough Linen» (`rough_linen`; ya descargado a 2k, ver la tabla del kit de armaduras; sin AO) | https://polyhaven.com/a/rough_linen | CC0 | 2k | Tejido: telas de muebles, toldos, estandartes, sacos |
++
++
++## Sonido (2026-11-28)
++Bajado con la autorización general del autor para assets gratuitos de uso comercial (regla de `CLAUDE.md` desde el 2026-11-27). **Todo es CC0: ningún paquete obliga a dar crédito** (no hace falta pantalla de créditos por esto). Todo viene de OpenGameArt, descarga directa sin cuenta; la licencia se leyó en el campo «License(s)» de cada página el 2026-11-28. kenney.nl rechaza la descarga automática (403), así que los tres paquetes de Kenney se bajaron de su ficha de OpenGameArt (autor «Kenney», con su `license.txt` CC0 dentro del zip). Nada se escuchó: se eligió por nombre, duración y nivel.
++
++Originales en `herramientas/blender/descargas/sonido/<carpeta>/` (fuera de git, unos 850 MB). `herramientas/sonido_armar.py` los recorta, normaliza y pasa a OGG (efectos en mono) en `Juego/Assets/Resources/Sonido/<grupo>/<clave>_<n>.ogg` (185 archivos, 19,6 MB); ahí está qué archivo de cada paquete va a cada clave. Los usa `Scripts/Game/GameAudio.cs`; los importa `Editor/SoundImport.cs`.
++
++| Fecha | Recurso | Origen | Licencia | Dónde está | Para qué |
++|---|---|---|---|---|---|
++| 2026-11-28 | «Medieval: The Old Tower Inn» (RandomMind), bucle WAV | https://opengameart.org/content/medieval-the-old-tower-inn | CC0 | `.../sonido/randommind_old_tower_inn/` | Música del gremio (`music_guild`) |
++| 2026-11-28 | «Medieval: Market Day» (RandomMind), bucle WAV | https://opengameart.org/content/medieval-market-day | CC0 | `.../sonido/randommind_market_day/` | Música del pueblo de día (`music_town`) |
++| 2026-11-28 | «Fantasy: Rising Moon» (RandomMind), MP3 | https://opengameart.org/content/fantasy-rising-moon | CC0 | `.../sonido/randommind_rising_moon/` | Música de noche (`music_night`) |
++| 2026-11-28 | «Medieval: Exploration» (RandomMind), WAV | https://opengameart.org/content/medieval-exploration | CC0 | `.../sonido/randommind_exploration/` | Música del bosque (`music_forest`) |
++| 2026-11-28 | «Medieval: Battle» (RandomMind), WAV | https://opengameart.org/content/medieval-battle | CC0 | `.../sonido/randommind_battle/` | Música de combate (`music_combat`) |
++| 2026-11-28 | «Dark Cavern Ambient» (Paul Wortmann), el OGG 002 | https://opengameart.org/content/dark-cavern-ambient | CC0 | `.../sonido/wortmann_dark_cavern/` | Música de cueva (`music_cave`) |
++| 2026-11-28 | «Forgoten tomb ambience» (kindland), MP3 | https://opengameart.org/content/forgoten-tomb-ambience | CC0 | `.../sonido/kindland_forgotten_tomb/` | Música de cripta (`music_crypt`) |
++| 2026-11-28 | «Determined Pursuit (epic orchestra loop)» (Emma_MA), WAV | https://opengameart.org/content/determined-pursuit-epic-orchestra-loop | CC0 | `.../sonido/emma_ma_determined_pursuit/` | Música de jefe (`music_boss`) |
++| 2026-11-28 | «Crowded Pub» (Bobjt), el OGG de 2025 | https://opengameart.org/content/crowded-pub | CC0 | `.../sonido/bobjt_crowded_pub/` | Murmullo de taberna (`amb_tavern`) |
++| 2026-11-28 | «Fireplace Sound loop» (PagDev) | https://opengameart.org/content/fireplace-sound-loop | CC0 | `.../sonido/pagdev_fireplace/` | Fuego (`amb_fire`) |
++| 2026-11-28 | «Mild Wind Background Noise» (Bashar3A) | https://opengameart.org/content/mild-wind-background-noise | CC0 | `.../sonido/bashar3a_wind/` | Viento (`amb_wind`) |
++| 2026-11-28 | «Ambient Bird Sounds» (isaiah658) | https://opengameart.org/content/ambient-bird-sounds | CC0 | `.../sonido/isaiah658_birds/` | Pájaros (`amb_birds`) |
++| 2026-11-28 | «Dripping water loop» (qubodup) | https://opengameart.org/content/dripping-water-loop | CC0 | `.../sonido/qubodup_dripping/` | Goteo de cueva (`amb_cave`) |
++| 2026-11-28 | «Swishes Sound Pack» (artisticdude), 13 WAV | https://opengameart.org/content/swishes-sound-pack | CC0 | `.../sonido/artisticdude_swishes/` | Silbido genérico de un golpe (`swing`) |
++| 2026-11-28 | «RPG Sound Pack» (artisticdude), 96 WAV | https://opengameart.org/content/rpg-sound-pack | CC0 | `.../sonido/artisticdude_rpg_sound_pack/` | `swing_heavy`, `cast_mana`, `coins` |
++| 2026-11-28 | «20 Sword Sound Effects (Attacks and Clashes)» (StarNinjas) | https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes | CC0 | `.../sonido/starninjas_swords/` | `swing_sword`, `parry` |
++| 2026-11-28 | «10 Impact/Shield Blocks» (StarNinjas) | https://opengameart.org/content/10-impactshield-blocks | CC0 | `.../sonido/starninjas_shield_blocks/` | Bloqueo con escudo (`block`) |
++| 2026-11-28 | «7 Eating Crunches» (StarNinjas) | https://opengameart.org/content/7-eating-crunches | CC0 | `.../sonido/starninjas_eating/` | Comer (`eat`) |
++| 2026-11-28 | «Medieval sound effects - Weapon Textures» (MedicineStorm), dos 7z, WAV a 192 kHz | https://opengameart.org/content/medieval-sound-effects-weapon-textures | CC0 | `.../sonido/medicinestorm_weapon_textures/` | `swing_blade`, `swing_dagger`, `swing_axe`, `swing_spear`, `bow_draw`, `bow_release`, `crossbow_release` |
++| 2026-11-28 | «Punch» (qubodup) | https://opengameart.org/content/punch | CC0 | `.../sonido/qubodup_punch/` | Golpe en carne (`hit_flesh`) |
++| 2026-11-28 | «100 CC0 metal and wood SFX» (rubberduck) | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | CC0 | `.../sonido/rubberduck_100_metal_wood/` | `hit_armour`, `arrow_hit`, `wood_chop` |
++| 2026-11-28 | «80 CC0 RPG SFX» (rubberduck) | https://opengameart.org/content/80-cc0-rpg-sfx | CC0 | `.../sonido/rubberduck_80_rpg_sfx/` | `hit_slime`, `cast_fire`, `cast_mana` |
++| 2026-11-28 | «Male Grunt/Yelling sounds» (HaelDB) | https://opengameart.org/content/male-gruntyelling-sounds | CC0 (la página ofrece CC0 u OGA-BY 3.0 a elección: se toma CC0) | `.../sonido/haeldb_yelling/` | `hurt`, `shout` |
++| 2026-11-28 | «Fire Staff Sound Effects» (LEGIT Audio), el zip gratuito | https://opengameart.org/content/fire-staff-sound-effects | CC0 | `.../sonido/legit_audio_fire_staff/` | Impacto de fuego (`impact_fire`) |
++| 2026-11-28 | «Ice spells» (bart) | https://opengameart.org/content/ice-spells | CC0 | `.../sonido/bart_ice_spells/` | `cast_ice`, `impact_ice` |
++| 2026-11-28 | «Freeze Spell» (artisticdude) | https://opengameart.org/content/freeze-spell-0 | CC0 | `.../sonido/artisticdude_freeze/` | `cast_ice` |
++| 2026-11-28 | «Misc SFX Pack» (Timopy) | https://opengameart.org/content/misc-sfx-pack | CC0 | `.../sonido/timopy_misc_sfx/` | `cast_lightning`, `impact_lightning`, `cast_light` |
++| 2026-11-28 | «Electricity Game Sound Pack» (faxcorp), 6 de sus WAV | https://opengameart.org/content/electricity-game-sound-pack | CC0 | `.../sonido/faxcorp_electricity/` | `cast_lightning`, `impact_lightning` |
++| 2026-11-28 | «3 dark magic spells» (qubodup) | https://opengameart.org/content/3-dark-magic-spells | CC0 | `.../sonido/qubodup_dark_magic/` | `cast_dark`, `impact_dark` |
++| 2026-11-28 | «Magic Spell SFX» (JaggedStone), 7 OGG | https://opengameart.org/content/magic-spell-sfx | CC0 | `.../sonido/jaggedstone_magic_spell/` | `cast_light`, `impact_light`, `impact_mana` |
++| 2026-11-28 | «Cure Magic» (Someoneman) | https://opengameart.org/content/cure-magic | CC0 | `.../sonido/someoneman_cure_magic/` | `heal`, `buff` |
++| 2026-11-28 | «Different steps on wood, stone, leaves, gravel and mud» (TinyWorlds) | https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud | CC0 | `.../sonido/tinyworlds_different_steps/` | `step_wood`, `step_grass` |
++| 2026-11-28 | «Fantozzi's Footsteps (Grass/Sand & Stone)» (qubodup) | https://opengameart.org/content/fantozzis-footsteps-grasssand-stone | CC0 | `.../sonido/qubodup_fantozzi_footsteps/` | `step_stone`, `step_dirt` |
++| 2026-11-28 | «RPG Audio» de Kenney (publicado en OpenGameArt como «50 RPG sound effects») | https://opengameart.org/content/50-rpg-sound-effects | CC0 | `.../sonido/kenney_rpg_audio/` | `step_grass`, `coins`, `door_open`, `door_close`, `pickup`, `wood_chop` |
++| 2026-11-28 | «Interface Sounds» (Kenney) | https://opengameart.org/content/interface-sounds | CC0 | `.../sonido/kenney_interface_sounds/` | `ui_click`, `ui_open`, `ui_close`, `ui_error` |
++| 2026-11-28 | «Music Jingles» de Kenney («85 Short music jingles») | https://opengameart.org/content/85-short-music-jingles | CC0 | `.../sonido/kenney_music_jingles/` | `level_up`, `quest_accept`, `quest_complete`, `group_return` |
++| 2026-11-28 | «Door Open, Door Close Set» (qubodup) | https://opengameart.org/content/door-open-door-close-set | CC0 | `.../sonido/qubodup_door_set/` | `door_open`, `door_close` |
++| 2026-11-28 | «open chest SFX» (Oiboo) | https://opengameart.org/content/open-chest-sfx | CC0 | `.../sonido/oiboo_open_chest/` | Cofre (`chest`) |
++| 2026-11-28 | «Mining sample» (jordan4ibanez) | https://opengameart.org/content/mining-sample | CC0 | `.../sonido/jordan4ibanez_mining/` | Pico en la veta (`mining`) |
++| 2026-11-28 | «Liquid Bottle Drink Set» (qubodup) | https://opengameart.org/content/liquid-bottle-drink-set | CC0 | `.../sonido/qubodup_bottle_drink/` | Beber (`drink`) |
++
++## Entorno de los encargos: bosque, pradera y sitios (2026-11-28)
++Bajados sin aprobación por descarga (regla del 2026-11-27). Todo es de Poly Haven (https://polyhaven.com, por su API `api.polyhaven.com`), licencia **CC0**. Los originales (glTF 2k con sus mapas JPG 2k, más el mapa alfa PNG 2k que el glTF no trae) quedan en `herramientas/blender/descargas/entorno/` (fuera de git; los baja `herramientas/descargar_entorno.py`). Al juego no entra el escaneo: `herramientas/blender/entorno_vegetacion.py` arma de cada planta una malla liviana en `Resources/Terceros/Entorno/vegetacion/<nombre>/` (madera decimada con la corteza del escaneo, tarjetas de follaje renderizadas del propio escaneo en un atlas, y un cartel lejano), y `herramientas/pbr_edificios.py` empaqueta las superficies en `Resources/Terceros/Edificios/<id>/`.
++
++| Fecha | Modelo (id) | Autor | Página | Licencia | Resolución | En el juego | Para qué |
++|---|---|---|---|---|---|---|---|
++| 2026-11-28 | «Fir Sapling» (`fir_sapling`) | Rob Tuytel, Rico Cilliers | https://polyhaven.com/a/fir_sapling | CC0 | glTF 2k, mapas 2k | abeto_a, abeto_b | Abetos (coníferas del bosque) |
++| 2026-11-28 | «Pine Sapling Small» (`pine_sapling_small`) | Rob Tuytel, Rico Cilliers | https://polyhaven.com/a/pine_sapling_small | CC0 | glTF 2k, mapas 2k | pino_a, pino_b | Pinos |
++| 2026-11-28 | «Island Tree 01» (`island_tree_01`) | Rob Tuytel, Rico Cilliers | https://polyhaven.com/a/island_tree_01 | CC0 | glTF 2k, mapas 2k | arbol_a | Árbol de hoja ancha grande |
++| 2026-11-28 | «Tree Small 02» (`tree_small_02`) | Rico Cilliers | https://polyhaven.com/a/tree_small_02 | CC0 | glTF 2k, mapas 2k | arbol_c | Árbol de hoja ancha |
++| 2026-11-28 | «Island Tree 02» (`island_tree_02`) | Rob Tuytel, Rico Cilliers | https://polyhaven.com/a/island_tree_02 | CC0 | glTF 2k, mapas 2k | arbol_d | Árbol de hoja ancha de copa abierta |
++| 2026-11-28 | «Searsia Lucida» (`searsia_lucida`) | James Ray Cock, Jenelle van Heerden | https://polyhaven.com/a/searsia_lucida | CC0 | glTF 2k, mapas 2k | matorral_a, arbusto_c, arbusto_d | Matorral alto de la espesura y arbustos |
++| 2026-11-28 | «Searsia Burchellii» (`searsia_burchellii`) | James Ray Cock, Jenelle van Heerden | https://polyhaven.com/a/searsia_burchellii | CC0 | glTF 2k, mapas 2k | matorral_b | Matorral ancho de la espesura |
++| 2026-11-28 | «Shrub 02» (`shrub_02`) | Rico Cilliers | https://polyhaven.com/a/shrub_02 | CC0 | glTF 2k, mapas 2k | arbusto_a, arbusto_b | Arbustos ralos del sotobosque |
++| 2026-11-28 | «Wild Rooibos Bush» (`wild_rooibos_bush`) | James Ray Cock, Jenelle van Heerden | https://polyhaven.com/a/wild_rooibos_bush | CC0 | glTF 2k, mapas 2k | — | Probado y descartado: no trae mapa alfa y las hojas salen como tarjetas negras (queda en descargas) |
++| 2026-11-28 | «Shrub 03» (`shrub_03`) | Rico Cilliers | https://polyhaven.com/a/shrub_03 | CC0 | glTF 2k, mapas 2k | mata | Matas bajas |
++| 2026-11-28 | «Fern 02» (`fern_02`) | Rob Tuytel, Rico Cilliers | https://polyhaven.com/a/fern_02 | CC0 | glTF 2k, mapas 2k | helecho_a, helecho_b | Helechos |
++| 2026-11-28 | «Nettle Plant» (`nettle_plant`) | Rob Tuytel, Rico Cilliers | https://polyhaven.com/a/nettle_plant | CC0 | glTF 2k, mapas 2k | ortiga | Ortigas |
++| 2026-11-28 | «Weed Plant 02» (`weed_plant_02`) | Rob Tuytel, Rico Cilliers | https://polyhaven.com/a/weed_plant_02 | CC0 | glTF 2k, mapas 2k | maleza | Maleza rastrera |
++| 2026-11-28 | «Dandelion 01» (`dandelion_01`) | Rob Tuytel, Rico Cilliers | https://polyhaven.com/a/dandelion_01 | CC0 | glTF 2k, mapas 2k | diente_de_leon | Flores: diente de león |
++| 2026-11-28 | «Flower Empodium» (`flower_empodium`) | Jenelle van Heerden, Rico Cilliers | https://polyhaven.com/a/flower_empodium | CC0 | glTF 2k, mapas 2k | flor_amarilla | Flores amarillas |
++| 2026-11-28 | «Flower Ursinia» (`flower_ursinia`) | Jenelle van Heerden, Rico Cilliers | https://polyhaven.com/a/flower_ursinia | CC0 | glTF 2k, mapas 2k | flor_margarita | Flores tipo margarita |
++| 2026-11-28 | «Periwinkle Plant» (`periwinkle_plant`) | Amal Kumar | https://polyhaven.com/a/periwinkle_plant | CC0 | glTF 2k, mapas 2k | flor_violeta | Flores violetas |
++| 2026-11-28 | «Grass Medium 01» (`grass_medium_01`) | Rob Tuytel, Rico Cilliers | https://polyhaven.com/a/grass_medium_01 | CC0 | glTF 2k, mapas 2k | pasto_a, pasto_alto | Matas de pasto y la hierba alta que oculta |
++| 2026-11-28 | «Grass Medium 02» (`grass_medium_02`) | Rico Cilliers | https://polyhaven.com/a/grass_medium_02 | CC0 | glTF 2k, mapas 2k | pasto_b | Matas de pasto |
++| 2026-11-28 | «Dead Tree Trunk» (`dead_tree_trunk`) | Rob Tuytel | https://polyhaven.com/a/dead_tree_trunk | CC0 | glTF 2k, mapas 2k | tronco_a | Tronco caído |
++| 2026-11-28 | «Dead Tree Trunk 02» (`dead_tree_trunk_02`) | Jenelle van Heerden, Rico Cilliers | https://polyhaven.com/a/dead_tree_trunk_02 | CC0 | glTF 2k, mapas 2k | tronco_b | Tronco caído grueso |
++| 2026-11-28 | «Tree Stump 01» (`tree_stump_01`) | Rob Tuytel | https://polyhaven.com/a/tree_stump_01 | CC0 | glTF 2k, mapas 2k | tocon_a | Tocón (también el de un árbol talado) |
++| 2026-11-28 | «Tree Stump 02» (`tree_stump_02`) | Rob Tuytel | https://polyhaven.com/a/tree_stump_02 | CC0 | glTF 2k, mapas 2k | tocon_b | Tocón (también el de un árbol talado) |
++| 2026-11-28 | «Dry Branches Medium 01» (`dry_branches_medium_01`) | Rico Cilliers | https://polyhaven.com/a/dry_branches_medium_01 | CC0 | glTF 2k, mapas 2k | ramas_secas | Ramas secas en el suelo |
++| 2026-11-28 | «Island Tree 03» (`island_tree_03`) | Rob Tuytel, Rico Cilliers | https://polyhaven.com/a/island_tree_03 | CC0 | glTF 2k, mapas 2k | — | Probado y descartado: el tronco va tumbado y cruzaría los caminos (queda en descargas) |
++| 2026-11-28 | «Shrub 04» (`shrub_04`) | Rico Cilliers | https://polyhaven.com/a/shrub_04 | CC0 | glTF 2k, mapas 2k | — | Sin uso todavía (queda en descargas) |
++| 2026-11-28 | «Shrub Sorrel 01» (`shrub_sorrel_01`) | Rico Cilliers | https://polyhaven.com/a/shrub_sorrel_01 | CC0 | glTF 2k, mapas 2k | — | Sin uso todavía (queda en descargas) |
++| 2026-11-28 | «Flower Gazania» (`flower_gazania`) | James Ray Cock, Jenelle van Heerden | https://polyhaven.com/a/flower_gazania | CC0 | glTF 2k, mapas 2k | — | Sin uso todavía (queda en descargas) |
++| 2026-11-28 | «Grass Bermuda 01» (`grass_bermuda_01`) | Rico Cilliers | https://polyhaven.com/a/grass_bermuda_01 | CC0 | glTF 2k, mapas 2k | — | Sin uso todavía (queda en descargas) |
++
++| Fecha | Textura (id) | Autor | Página | Licencia | Resolución | Para qué |
++|---|---|---|---|---|---|---|
++| 2026-11-28 | «Forest Ground 04» (`forest_ground_04`) | Rob Tuytel, Rico Cilliers | https://polyhaven.com/a/forest_ground_04 | CC0 | 2k (color, normal OpenGL, rugosidad, AO) | Suelo de bosque (espesura y arboleda) |
++| 2026-11-28 | «Brown Mud 03» (`brown_mud_03`) | Rob Tuytel | https://polyhaven.com/a/brown_mud_03 | CC0 | 2k (color, normal OpenGL, rugosidad, AO) | Barro de orillas y lecho de arroyos |
++| 2026-11-28 | «Sparse Grass» (`sparse_grass`) | Amal Kumar | https://polyhaven.com/a/sparse_grass | CC0 | 2k (color, normal OpenGL, rugosidad, AO) | Pasto de la pradera |
++| 2026-11-28 | «Mossy Stone Wall» (`mossy_stone_wall`) | Amal Kumar | https://polyhaven.com/a/mossy_stone_wall | CC0 | 2k (color, normal OpenGL, rugosidad, AO) | Muros con musgo de las ruinas (`Furniture.MossyMasonry`) |
++| 2026-11-28 | «Pine Bark» (`pine_bark`) | Dimitrios Savva | https://polyhaven.com/a/pine_bark | CC0 | 2k (color, normal OpenGL, rugosidad, AO) | Corteza de pino de los troncos hechos por código (`Furniture.PineBark`) |
++| 2026-11-28 | «Wood Trunk Wall» (`wood_trunk_wall`) | Amal Kumar | https://polyhaven.com/a/wood_trunk_wall | CC0 | 2k (color, normal OpenGL, rugosidad, AO) | Sin uso todavía (queda en descargas) |
++
++Sin descarga nueva: las rocas sueltas `roca_a`, `roca_b` y `roca_c` salen decimadas de `rock_07`, `rock_09` y `boulder_01`, y la roca de riscos y piedras hechas por código (`Furniture.Rock`) del juego `mossy_rock`; los cuatro ya están en `Resources/Terceros/Cueva/` (ver su `LEEME.md`, CC0). El pasto del bosque y la tierra de los caminos usan `leafy_grass` y `dirt_floor`, de los edificios.
+diff --git a/Juego/Assets/Tests/PlayMode/ForestOutingTests.cs b/Juego/Assets/Tests/PlayMode/ForestOutingTests.cs
+index 3394a81..e31744d 100644
+--- a/Juego/Assets/Tests/PlayMode/ForestOutingTests.cs
++++ b/Juego/Assets/Tests/PlayMode/ForestOutingTests.cs
+@@ -189,7 +189,8 @@ public class ForestOutingTests
+         int firstTree = standingTrees[0];
+         var firstChunkBefore = Arena.TreeChunkObjectForTest(firstTree);
+         Assert.IsNotNull(firstChunkBefore, "standing tree must belong to a tree chunk mesh");
+-        int firstChunkTrisBefore = TotalTrianglesIn(firstChunkBefore);
++        // Scanned trees are instances of the greenery field, not meshes under the chunk object: count both.
++        int firstChunkTrisBefore = Arena.TreeChunkTrianglesForTest(firstTree);
+ 
+         int otherChunkTree = -1;
+         for (int i = 1; i < standingTrees.Count; i++)
+@@ -212,7 +213,7 @@ public class ForestOutingTests
+         Assert.IsFalse(Arena.FellForestTreeForTest(firstTree), "a felled tree cannot be felled again");
+         var firstChunkAfter = Arena.TreeChunkObjectForTest(firstTree);
+         Assert.IsNotNull(firstChunkAfter, "tree chunk still renders remaining trees and the new stump");
+-        Assert.Less(TotalTrianglesIn(firstChunkAfter), firstChunkTrisBefore, "replacing a tree with a stump reduces chunk triangle count");
++        Assert.Less(Arena.TreeChunkTrianglesForTest(firstTree), firstChunkTrisBefore, "replacing a tree with a stump reduces chunk triangle count");
+         Assert.AreSame(otherChunkBefore, Arena.TreeChunkObjectForTest(otherChunkTree), "other tree chunks must not be rebuilt");
+ 
+         // Gathered wood counted by ErrandRun; test outing gives no persistent woodcutter experience.
+diff --git a/Juego/Assets/Tests/PlayMode/OutdoorPerformanceTests.cs b/Juego/Assets/Tests/PlayMode/OutdoorPerformanceTests.cs
+new file mode 100644
+index 0000000..5980888
+--- /dev/null
++++ b/Juego/Assets/Tests/PlayMode/OutdoorPerformanceTests.cs
+@@ -0,0 +1,156 @@
++using System.Collections;
++using System.Collections.Generic;
++using AdventurersGuild.Core;
++using NUnit.Framework;
++using UnityEngine;
++using UnityEngine.InputSystem;
++using UnityEngine.TestTools;
++using Object = UnityEngine.Object;
++using Random = UnityEngine.Random;
++
++// Builds one forest zone and one meadow zone with the scanned plants and ground, and logs what a frame at the entrance
++// costs: instances, instanced draw calls and triangles of the greenery field, static meshes of the zone, and (in the
++// editor) the frame's own draw call and triangle counters. The budgets are loose ceilings for the High graphics level,
++// there to catch a density or a distance that got out of hand, not to tune by.
++public class OutdoorPerformanceTests
++{
++    const int WarmUpFrames = 5;
++    const int MaxGreeneryInstancesPerZone = 120000;
++    const int MaxGreeneryDrawCallsPerFrame = 700;
++    const int MaxGreeneryTrianglesPerFrame = 3500000;
++
++    ArenaBootstrap Arena;
++    Keyboard Keys;
++    Mouse Pointer;
++    InputSettings savedSettings, testSettings;
++
++    [UnitySetUp]
++    public IEnumerator SetUp()
++    {
++        Time.timeScale = 1f;
++        ArenaBootstrap.OutingUsesCave = true;
++        ArenaBootstrap.CaveFullyLitForTest = false;
++        ArenaBootstrap.ResetForestTestZonesForTest();
++        Random.InitState(20261128);
++        Outing.Current = null;
++        Outing.PendingReturn = null;
++        savedSettings = InputSystem.settings;
++        testSettings = Object.Instantiate(savedSettings);
++        testSettings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
++        testSettings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
++        InputSystem.settings = testSettings;
++        Keys = InputSystem.AddDevice<Keyboard>();
++        Pointer = InputSystem.AddDevice<Mouse>();
++        Keys.MakeCurrent();
++        Pointer.MakeCurrent();
++        yield return null;
++    }
++
++    [UnityTearDown]
++    public IEnumerator TearDown()
++    {
++        ArenaBootstrap.OutingUsesCave = true;
++        ArenaBootstrap.ResetForestTestZonesForTest();
++        RenderSettings.fog = false;
++        Outing.Current = null;
++        Outing.PendingReturn = null;
++        Time.timeScale = 1f;
++        if (Arena) Object.Destroy(Arena.gameObject);
++        foreach (var screen in Object.FindObjectsByType<LoadingScreen>())
++            Object.Destroy(screen.gameObject);
++        InputSystem.RemoveDevice(Keys);
++        InputSystem.RemoveDevice(Pointer);
++        InputSystem.settings = savedSettings;
++        Object.Destroy(testSettings);
++        yield return null;
++    }
++
++    IEnumerator Boot(bool meadow, int seed)
++    {
++        var previous = Arena;
++        if (meadow) ArenaBootstrap.StartMeadowTestOuting(seed);
++        else ArenaBootstrap.StartForestTestOuting(seed);
++        yield return null;
++
++        float until = Time.unscaledTime + 20f;
++        while (true)
++        {
++            var current = Object.FindAnyObjectByType<ArenaBootstrap>();
++            if (current && current != previous && current.InForestOuting && current.InMeadowOuting == meadow && current.Player && current.ForestRootForTest)
++            {
++                Arena = current;
++                break;
++            }
++            if (Time.unscaledTime > until) Assert.Fail($"timed out waiting for the {(meadow ? "meadow" : "forest")} outing (seed {seed}) to boot");
++            yield return null;
++        }
++        Arena.Player.GodMode = true;
++        Arena.StayInArenaOnReturnForTest = true;
++    }
++
++    static int FindDaySeed(bool meadow)
++    {
++        for (int seed = 1; seed <= 250; seed++)
++        {
++            var probe = meadow
++                ? ArenaBootstrap.BuildMeadowTestOuting(seed, new List<ErrandZone>())
++                : ArenaBootstrap.BuildForestTestOuting(seed, new List<ErrandZone>());
++            if (probe?.Errand != null && !probe.Errand.Night) return seed;
++        }
++        Assert.Fail("no day seed found");
++        return 1;
++    }
++
++    IEnumerator Measure(bool meadow)
++    {
++        string zone = meadow ? "meadow" : "forest";
++        yield return Boot(meadow, FindDaySeed(meadow));
++        for (int i = 0; i < WarmUpFrames; i++) yield return null;
++        yield return new WaitForEndOfFrame();
++
++        var root = Arena.ForestRootForTest;
++        int staticRenderers = 0, staticTriangles = 0;
++        foreach (var mf in root.GetComponentsInChildren<MeshFilter>())
++        {
++            if (!mf || !mf.sharedMesh) continue;
++            staticRenderers++;
++            for (int s = 0; s < mf.sharedMesh.subMeshCount; s++) staticTriangles += (int)(mf.sharedMesh.GetIndexCount(s) / 3);
++        }
++        var field = root.GetComponentInChildren<GreeneryField>();
++        string frame = "";
++#if UNITY_EDITOR
++        frame = $"; editor frame counters: {UnityEditor.UnityStats.drawCalls} draw calls, " +
++                $"{UnityEditor.UnityStats.setPassCalls} set-pass calls, {UnityEditor.UnityStats.triangles} triangles";
++#endif
++        Debug.Log($"[OutdoorPerformance] {zone} seed {Arena.ForestMap.Seed}, graphics {GameSettings.GraphicsLevel}: " +
++                  $"zone meshes {staticRenderers} renderers, {staticTriangles} triangles (all chunks, before culling); " +
++                  (field
++                      ? $"greenery {field.InstanceCount} instances in the zone, last frame {field.LastInstances} instances in {field.LastDrawCalls} draw calls, {field.LastTriangles} triangles"
++                      : "no greenery field (scans not in Resources: code-built plants)") + frame);
++
++        Assert.Greater(staticRenderers, 0, $"the {zone} zone must have built its ground");
++        if (!Greenery.Ready)
++        {
++            Assert.IsNull(field, "without the scans the zone must fall back to its code-built plants");
++            Assert.Ignore("Scanned plants are not in Resources/Terceros/Entorno: nothing to measure but the fallback.");
++        }
++        Assert.IsNotNull(field, $"the {zone} zone must draw its plants through a greenery field");
++        Assert.Greater(field.InstanceCount, 0, "the greenery field must hold plants");
++        Assert.LessOrEqual(field.InstanceCount, MaxGreeneryInstancesPerZone, "plants in the whole zone");
++        Assert.Greater(field.LastInstances, 0, "plants must be drawn around the entrance");
++        Assert.LessOrEqual(field.LastDrawCalls, MaxGreeneryDrawCallsPerFrame, "instanced draw calls in one frame");
++        Assert.LessOrEqual(field.LastTriangles, MaxGreeneryTrianglesPerFrame, "instanced triangles in one frame");
++    }
++
++    [UnityTest]
++    public IEnumerator ForestZoneStaysWithinItsPlantBudget()
++    {
++        yield return Measure(false);
++    }
++
++    [UnityTest]
++    public IEnumerator MeadowZoneStaysWithinItsPlantBudget()
++    {
++        yield return Measure(true);
++    }
++}
