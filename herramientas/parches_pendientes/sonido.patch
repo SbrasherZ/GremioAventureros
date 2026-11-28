@@ -1,0 +1,968 @@
+diff --git a/Juego/Assets/Scripts/Game/CombatFx.cs b/Juego/Assets/Scripts/Game/CombatFx.cs
+index 6436146..3db94c3 100644
+--- a/Juego/Assets/Scripts/Game/CombatFx.cs
++++ b/Juego/Assets/Scripts/Game/CombatFx.cs
+@@ -338,6 +338,7 @@ public sealed class CombatFx : MonoBehaviour
+     void Play(AudioClip clip, float volume, float pitch)
+     {
+         if (!this || !clip || !source) return;
++        if (GameAudio.TrySynth(clip, volume, pitch)) return; // a recorded sound when there is one; the synthesized clip otherwise
+         source.pitch = pitch;
+         source.PlayOneShot(clip, volume);
+     }
+diff --git a/Juego/Assets/Scripts/Game/ArenaBootstrap.cs b/Juego/Assets/Scripts/Game/ArenaBootstrap.cs
+index 9fe8da3..2614faa 100644
+--- a/Juego/Assets/Scripts/Game/ArenaBootstrap.cs
++++ b/Juego/Assets/Scripts/Game/ArenaBootstrap.cs
+@@ -771,6 +771,7 @@ public sealed partial class ArenaBootstrap : MonoBehaviour
+     {
+         if (propUsed || CurrentRoom?.Kind != DungeonRoomKind.Chest) return;
+         propUsed = true;
++        GameAudio.Play(Snd.Chest);
+         OpenChestProp();
+         ApplyOpenChest(CurrentRoom);
+     }
+diff --git a/Juego/Assets/Scripts/Game/ArenaBootstrap.Cave.cs b/Juego/Assets/Scripts/Game/ArenaBootstrap.Cave.cs
+index 6214cdb..13e19d3 100644
+--- a/Juego/Assets/Scripts/Game/ArenaBootstrap.Cave.cs
++++ b/Juego/Assets/Scripts/Game/ArenaBootstrap.Cave.cs
+@@ -1726,6 +1726,7 @@ public sealed partial class ArenaBootstrap
+     void OpenCaveChest(CavePropEntry prop)
+     {
+         if (prop == null || prop.Used || prop.Room.Kind != DungeonRoomKind.Chest) return;
++        GameAudio.Play(Snd.Chest);
+         prop.Used = true;
+         if (prop.ChestLid) prop.ChestLid.localRotation = Quaternion.Euler(-75f, 0, 0);
+         ApplyOpenChest(prop.Room);
+diff --git a/Juego/Assets/Scripts/Game/ArenaBootstrap.Forest.cs b/Juego/Assets/Scripts/Game/ArenaBootstrap.Forest.cs
+index 3de509d..820b8b4 100644
+--- a/Juego/Assets/Scripts/Game/ArenaBootstrap.Forest.cs
++++ b/Juego/Assets/Scripts/Game/ArenaBootstrap.Forest.cs
+@@ -748,6 +748,7 @@ public sealed partial class ArenaBootstrap
+                 Vector3 dir = Player.transform.position - fellTreeWorld;
+                 dir.y = 0f;
+                 dir = dir.sqrMagnitude > 1e-4f ? dir.normalized : Vector3.up;
++                GameAudio.Next(Snd.WoodChop); // the axe on the trunk instead of a blow on flesh
+                 Fx.Impact(fellTreeWorld + Vector3.up * 0.9f, dir, heavy: false, slime: false, Element.None);
+             }
+             nextAxeSoundAt = Time.time + ForestGameTuning.AxeSwingIntervalSeconds;
+@@ -903,6 +904,7 @@ public sealed partial class ArenaBootstrap
+         if (ForestRun == null || index < 0 || index >= ForestRun.Pickups.Count) return false;
+         var pk = ForestRun.Pickups[index];
+         if (!ForestRun.Take(index)) return false;
++        GameAudio.Play(Snd.Pickup);
+ 
+         if (index < forestPickupVisuals.Length && forestPickupVisuals[index])
+         {
+diff --git a/Juego/Assets/Scripts/Game/GuildBootstrap.Gate.cs b/Juego/Assets/Scripts/Game/GuildBootstrap.Gate.cs
+index 002845b..73c1996 100644
+--- a/Juego/Assets/Scripts/Game/GuildBootstrap.Gate.cs
++++ b/Juego/Assets/Scripts/Game/GuildBootstrap.Gate.cs
+@@ -481,6 +481,7 @@ public partial class GuildBootstrap
+     void PlayGateCreak()
+     {
+         if (!gateAudio) return;
++        if (GameAudio.PlayAt(gateTargetOpen ? Snd.DoorOpen : Snd.DoorClose, gateAudio.transform.position)) return;
+         gateCreakClip ??= SynthesizeGateCreak();
+         gateAudio.PlayOneShot(gateCreakClip, 0.85f);
+     }
+diff --git a/Juego/Assets/Scripts/Game/GuildBootstrap.Pause.cs b/Juego/Assets/Scripts/Game/GuildBootstrap.Pause.cs
+index 4711bfe..f10aed2 100644
+--- a/Juego/Assets/Scripts/Game/GuildBootstrap.Pause.cs
++++ b/Juego/Assets/Scripts/Game/GuildBootstrap.Pause.cs
+@@ -676,6 +676,7 @@ public partial class GuildBootstrap
+         GUILayout.Label($"Volumen: {Mathf.RoundToInt(volume * 100f)} %", UiTheme.WindowText);
+         float nextVolume = GUILayout.HorizontalSlider(volume, GameSettings.MinVolume, GameSettings.MaxVolume);
+         if (!Mathf.Approximately(nextVolume, volume)) GameSettings.Volume = nextVolume;
++        GameAudio.DrawVolumeSliders();
+ 
+         GUILayout.Space(rowGap);
+ 
+diff --git a/Juego/Assets/Terceros/LEEME.md b/Juego/Assets/Terceros/LEEME.md
+index 4046561..9622d40 100644
+--- a/Juego/Assets/Terceros/LEEME.md
++++ b/Juego/Assets/Terceros/LEEME.md
+@@ -81,3 +81,52 @@ Bajada con la aprobación del autor («Si, descargalo y veamos como queda») des
+ 
+ 
+ Sin descargas nuevas (2026-11-27): `Resources/Personajes/ropa_interior/{punto,nylon}_detalle.png` salen del relieve 2k de «Jersey Melange» y «Cotton Jersey»; `{raso,lino}_detalle.png`, `lino_normal.jpg` y el `raso_normal.jpg` en 2k, de «Crepe Satin» y «Rough Linen» 2k (todos Poly Haven, CC0). Los arma `herramientas/ropa_interior_texturas.py`.
++
++
++## Sonido (2026-11-28)
++Bajado con la autorización general del autor para assets gratuitos de uso comercial (regla de `CLAUDE.md` desde el 2026-11-27). **Todo es CC0: ningún paquete obliga a dar crédito** (no hace falta pantalla de créditos por esto). Todo viene de OpenGameArt, descarga directa sin cuenta; la licencia se leyó en el campo «License(s)» de cada página el 2026-11-28. kenney.nl rechaza la descarga automática (403), así que los tres paquetes de Kenney se bajaron de su ficha de OpenGameArt (autor «Kenney», con su `license.txt` CC0 dentro del zip). Nada se escuchó: se eligió por nombre, duración y nivel.
++
++Originales en `herramientas/blender/descargas/sonido/<carpeta>/` (fuera de git, unos 850 MB). `herramientas/sonido_armar.py` los recorta, normaliza y pasa a OGG (efectos en mono) en `Juego/Assets/Resources/Sonido/<grupo>/<clave>_<n>.ogg` (185 archivos, 19,6 MB); ahí está qué archivo de cada paquete va a cada clave. Los usa `Scripts/Game/GameAudio.cs`; los importa `Editor/SoundImport.cs`.
++
++| Fecha | Recurso | Origen | Licencia | Dónde está | Para qué |
++|---|---|---|---|---|---|
++| 2026-11-28 | «Medieval: The Old Tower Inn» (RandomMind), bucle WAV | https://opengameart.org/content/medieval-the-old-tower-inn | CC0 | `.../sonido/randommind_old_tower_inn/` | Música del gremio (`music_guild`) |
++| 2026-11-28 | «Medieval: Market Day» (RandomMind), bucle WAV | https://opengameart.org/content/medieval-market-day | CC0 | `.../sonido/randommind_market_day/` | Música del pueblo de día (`music_town`) |
++| 2026-11-28 | «Fantasy: Rising Moon» (RandomMind), MP3 | https://opengameart.org/content/fantasy-rising-moon | CC0 | `.../sonido/randommind_rising_moon/` | Música de noche (`music_night`) |
++| 2026-11-28 | «Medieval: Exploration» (RandomMind), WAV | https://opengameart.org/content/medieval-exploration | CC0 | `.../sonido/randommind_exploration/` | Música del bosque (`music_forest`) |
++| 2026-11-28 | «Medieval: Battle» (RandomMind), WAV | https://opengameart.org/content/medieval-battle | CC0 | `.../sonido/randommind_battle/` | Música de combate (`music_combat`) |
++| 2026-11-28 | «Dark Cavern Ambient» (Paul Wortmann), el OGG 002 | https://opengameart.org/content/dark-cavern-ambient | CC0 | `.../sonido/wortmann_dark_cavern/` | Música de cueva (`music_cave`) |
++| 2026-11-28 | «Forgoten tomb ambience» (kindland), MP3 | https://opengameart.org/content/forgoten-tomb-ambience | CC0 | `.../sonido/kindland_forgotten_tomb/` | Música de cripta (`music_crypt`) |
++| 2026-11-28 | «Determined Pursuit (epic orchestra loop)» (Emma_MA), WAV | https://opengameart.org/content/determined-pursuit-epic-orchestra-loop | CC0 | `.../sonido/emma_ma_determined_pursuit/` | Música de jefe (`music_boss`) |
++| 2026-11-28 | «Crowded Pub» (Bobjt), el OGG de 2025 | https://opengameart.org/content/crowded-pub | CC0 | `.../sonido/bobjt_crowded_pub/` | Murmullo de taberna (`amb_tavern`) |
++| 2026-11-28 | «Fireplace Sound loop» (PagDev) | https://opengameart.org/content/fireplace-sound-loop | CC0 | `.../sonido/pagdev_fireplace/` | Fuego (`amb_fire`) |
++| 2026-11-28 | «Mild Wind Background Noise» (Bashar3A) | https://opengameart.org/content/mild-wind-background-noise | CC0 | `.../sonido/bashar3a_wind/` | Viento (`amb_wind`) |
++| 2026-11-28 | «Ambient Bird Sounds» (isaiah658) | https://opengameart.org/content/ambient-bird-sounds | CC0 | `.../sonido/isaiah658_birds/` | Pájaros (`amb_birds`) |
++| 2026-11-28 | «Dripping water loop» (qubodup) | https://opengameart.org/content/dripping-water-loop | CC0 | `.../sonido/qubodup_dripping/` | Goteo de cueva (`amb_cave`) |
++| 2026-11-28 | «Swishes Sound Pack» (artisticdude), 13 WAV | https://opengameart.org/content/swishes-sound-pack | CC0 | `.../sonido/artisticdude_swishes/` | Silbido genérico de un golpe (`swing`) |
++| 2026-11-28 | «RPG Sound Pack» (artisticdude), 96 WAV | https://opengameart.org/content/rpg-sound-pack | CC0 | `.../sonido/artisticdude_rpg_sound_pack/` | `swing_heavy`, `cast_mana`, `coins` |
++| 2026-11-28 | «20 Sword Sound Effects (Attacks and Clashes)» (StarNinjas) | https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes | CC0 | `.../sonido/starninjas_swords/` | `swing_sword`, `parry` |
++| 2026-11-28 | «10 Impact/Shield Blocks» (StarNinjas) | https://opengameart.org/content/10-impactshield-blocks | CC0 | `.../sonido/starninjas_shield_blocks/` | Bloqueo con escudo (`block`) |
++| 2026-11-28 | «7 Eating Crunches» (StarNinjas) | https://opengameart.org/content/7-eating-crunches | CC0 | `.../sonido/starninjas_eating/` | Comer (`eat`) |
++| 2026-11-28 | «Medieval sound effects - Weapon Textures» (MedicineStorm), dos 7z, WAV a 192 kHz | https://opengameart.org/content/medieval-sound-effects-weapon-textures | CC0 | `.../sonido/medicinestorm_weapon_textures/` | `swing_blade`, `swing_dagger`, `swing_axe`, `swing_spear`, `bow_draw`, `bow_release`, `crossbow_release` |
++| 2026-11-28 | «Punch» (qubodup) | https://opengameart.org/content/punch | CC0 | `.../sonido/qubodup_punch/` | Golpe en carne (`hit_flesh`) |
++| 2026-11-28 | «100 CC0 metal and wood SFX» (rubberduck) | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | CC0 | `.../sonido/rubberduck_100_metal_wood/` | `hit_armour`, `arrow_hit`, `wood_chop` |
++| 2026-11-28 | «80 CC0 RPG SFX» (rubberduck) | https://opengameart.org/content/80-cc0-rpg-sfx | CC0 | `.../sonido/rubberduck_80_rpg_sfx/` | `hit_slime`, `cast_fire`, `cast_mana` |
++| 2026-11-28 | «Male Grunt/Yelling sounds» (HaelDB) | https://opengameart.org/content/male-gruntyelling-sounds | CC0 (la página ofrece CC0 u OGA-BY 3.0 a elección: se toma CC0) | `.../sonido/haeldb_yelling/` | `hurt`, `shout` |
++| 2026-11-28 | «Fire Staff Sound Effects» (LEGIT Audio), el zip gratuito | https://opengameart.org/content/fire-staff-sound-effects | CC0 | `.../sonido/legit_audio_fire_staff/` | Impacto de fuego (`impact_fire`) |
++| 2026-11-28 | «Ice spells» (bart) | https://opengameart.org/content/ice-spells | CC0 | `.../sonido/bart_ice_spells/` | `cast_ice`, `impact_ice` |
++| 2026-11-28 | «Freeze Spell» (artisticdude) | https://opengameart.org/content/freeze-spell-0 | CC0 | `.../sonido/artisticdude_freeze/` | `cast_ice` |
++| 2026-11-28 | «Misc SFX Pack» (Timopy) | https://opengameart.org/content/misc-sfx-pack | CC0 | `.../sonido/timopy_misc_sfx/` | `cast_lightning`, `impact_lightning`, `cast_light` |
++| 2026-11-28 | «Electricity Game Sound Pack» (faxcorp), 6 de sus WAV | https://opengameart.org/content/electricity-game-sound-pack | CC0 | `.../sonido/faxcorp_electricity/` | `cast_lightning`, `impact_lightning` |
++| 2026-11-28 | «3 dark magic spells» (qubodup) | https://opengameart.org/content/3-dark-magic-spells | CC0 | `.../sonido/qubodup_dark_magic/` | `cast_dark`, `impact_dark` |
++| 2026-11-28 | «Magic Spell SFX» (JaggedStone), 7 OGG | https://opengameart.org/content/magic-spell-sfx | CC0 | `.../sonido/jaggedstone_magic_spell/` | `cast_light`, `impact_light`, `impact_mana` |
++| 2026-11-28 | «Cure Magic» (Someoneman) | https://opengameart.org/content/cure-magic | CC0 | `.../sonido/someoneman_cure_magic/` | `heal`, `buff` |
++| 2026-11-28 | «Different steps on wood, stone, leaves, gravel and mud» (TinyWorlds) | https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud | CC0 | `.../sonido/tinyworlds_different_steps/` | `step_wood`, `step_grass` |
++| 2026-11-28 | «Fantozzi's Footsteps (Grass/Sand & Stone)» (qubodup) | https://opengameart.org/content/fantozzis-footsteps-grasssand-stone | CC0 | `.../sonido/qubodup_fantozzi_footsteps/` | `step_stone`, `step_dirt` |
++| 2026-11-28 | «RPG Audio» de Kenney (publicado en OpenGameArt como «50 RPG sound effects») | https://opengameart.org/content/50-rpg-sound-effects | CC0 | `.../sonido/kenney_rpg_audio/` | `step_grass`, `coins`, `door_open`, `door_close`, `pickup`, `wood_chop` |
++| 2026-11-28 | «Interface Sounds» (Kenney) | https://opengameart.org/content/interface-sounds | CC0 | `.../sonido/kenney_interface_sounds/` | `ui_click`, `ui_open`, `ui_close`, `ui_error` |
++| 2026-11-28 | «Music Jingles» de Kenney («85 Short music jingles») | https://opengameart.org/content/85-short-music-jingles | CC0 | `.../sonido/kenney_music_jingles/` | `level_up`, `quest_accept`, `quest_complete`, `group_return` |
++| 2026-11-28 | «Door Open, Door Close Set» (qubodup) | https://opengameart.org/content/door-open-door-close-set | CC0 | `.../sonido/qubodup_door_set/` | `door_open`, `door_close` |
++| 2026-11-28 | «open chest SFX» (Oiboo) | https://opengameart.org/content/open-chest-sfx | CC0 | `.../sonido/oiboo_open_chest/` | Cofre (`chest`) |
++| 2026-11-28 | «Mining sample» (jordan4ibanez) | https://opengameart.org/content/mining-sample | CC0 | `.../sonido/jordan4ibanez_mining/` | Pico en la veta (`mining`) |
++| 2026-11-28 | «Liquid Bottle Drink Set» (qubodup) | https://opengameart.org/content/liquid-bottle-drink-set | CC0 | `.../sonido/qubodup_bottle_drink/` | Beber (`drink`) |
+diff --git a/Juego/Assets/Scripts/Game/GameAudio.cs b/Juego/Assets/Scripts/Game/GameAudio.cs
+new file mode 100644
+index 0000000..a157d2e
+--- /dev/null
++++ b/Juego/Assets/Scripts/Game/GameAudio.cs
+@@ -0,0 +1,495 @@
++using System.Collections.Generic;
++using AdventurersGuild.Core;
++using UnityEngine;
++
++// Every sound the game asks for by key. The files are Resources/Sonido/<folder>/<key>_<n>.ogg, n from 1 with no gaps
++// (herramientas/sonido_armar.py builds them from the CC0 packs listed in Terceros/LEEME.md). GameAudioTests checks that
++// each key here has its first file.
++public static class Snd
++{
++    public const string MusicGuild = "music_guild", MusicTown = "music_town", MusicNight = "music_night", MusicCave = "music_cave",
++        MusicForest = "music_forest", MusicCrypt = "music_crypt", MusicCombat = "music_combat", MusicBoss = "music_boss";
++    public const string AmbTavern = "amb_tavern", AmbFire = "amb_fire", AmbWind = "amb_wind", AmbBirds = "amb_birds", AmbCave = "amb_cave";
++    public const string Swing = "swing", SwingSword = "swing_sword", SwingBlade = "swing_blade", SwingDagger = "swing_dagger",
++        SwingAxe = "swing_axe", SwingSpear = "swing_spear", SwingHeavy = "swing_heavy";
++    public const string HitFlesh = "hit_flesh", HitArmour = "hit_armour", HitSlime = "hit_slime", Block = "block", Parry = "parry",
++        Hurt = "hurt", Shout = "shout";
++    public const string BowDraw = "bow_draw", BowRelease = "bow_release", CrossbowRelease = "crossbow_release", ArrowHit = "arrow_hit";
++    public const string CastFire = "cast_fire", ImpactFire = "impact_fire", CastIce = "cast_ice", ImpactIce = "impact_ice",
++        CastLightning = "cast_lightning", ImpactLightning = "impact_lightning", CastDark = "cast_dark", ImpactDark = "impact_dark",
++        CastLight = "cast_light", ImpactLight = "impact_light", CastMana = "cast_mana", ImpactMana = "impact_mana",
++        Heal = "heal", Buff = "buff";
++    public const string StepWood = "step_wood", StepStone = "step_stone", StepDirt = "step_dirt", StepGrass = "step_grass";
++    public const string UiClick = "ui_click", UiOpen = "ui_open", UiClose = "ui_close", UiError = "ui_error", Coins = "coins",
++        LevelUp = "level_up", QuestAccept = "quest_accept", QuestComplete = "quest_complete", GroupReturn = "group_return";
++    public const string DoorOpen = "door_open", DoorClose = "door_close", Chest = "chest", Pickup = "pickup", Mining = "mining",
++        WoodChop = "wood_chop", Drink = "drink", Eat = "eat";
++
++    public static readonly (string folder, string[] keys)[] Folders =
++    {
++        ("musica", new[] { MusicGuild, MusicTown, MusicNight, MusicCave, MusicForest, MusicCrypt, MusicCombat, MusicBoss }),
++        ("ambiente", new[] { AmbTavern, AmbFire, AmbWind, AmbBirds, AmbCave }),
++        ("combate", new[] { Swing, SwingSword, SwingBlade, SwingDagger, SwingAxe, SwingSpear, SwingHeavy, HitFlesh, HitArmour, HitSlime,
++            Block, Parry, Hurt, Shout, BowDraw, BowRelease, CrossbowRelease, ArrowHit }),
++        ("magia", new[] { CastFire, ImpactFire, CastIce, ImpactIce, CastLightning, ImpactLightning, CastDark, ImpactDark,
++            CastLight, ImpactLight, CastMana, ImpactMana, Heal, Buff }),
++        ("pasos", new[] { StepWood, StepStone, StepDirt, StepGrass }),
++        ("ui", new[] { UiClick, UiOpen, UiClose, UiError, Coins, LevelUp, QuestAccept, QuestComplete, GroupReturn }),
++        ("mundo", new[] { DoorOpen, DoorClose, Chest, Pickup, Mining, WoodChop, Drink, Eat }),
++    };
++
++    public static string PathOf(string folder, string key, int n) => $"Sonido/{folder}/{key}_{n}";
++
++    public static string CastOf(Element e) => e switch
++    {
++        Element.Fire => CastFire, Element.Ice => CastIce, Element.Lightning => CastLightning,
++        Element.Dark => CastDark, Element.Light => CastLight, _ => CastMana, // nature and pure mana share one
++    };
++
++    public static string ImpactOf(Element e) => e switch
++    {
++        Element.Fire => ImpactFire, Element.Ice => ImpactIce, Element.Lightning => ImpactLightning,
++        Element.Dark => ImpactDark, Element.Light => ImpactLight, _ => ImpactMana,
++    };
++
++    public static string SwingOf(WeaponFamily f) => f switch
++    {
++        WeaponFamily.Sword => SwingSword,
++        WeaponFamily.Katana or WeaponFamily.Rapier => SwingBlade,
++        WeaponFamily.Dagger => SwingDagger,
++        WeaponFamily.Axe => SwingAxe,
++        WeaponFamily.Spear => SwingSpear,
++        WeaponFamily.Mace or WeaponFamily.Shield => SwingHeavy,
++        _ => Swing,
++    };
++}
++
++// The game's one sound service: recorded clips by key with a random take and a little pitch drift, pooled sources for
++// one-shots, music and ambience that cross-fade with where the player is, and footsteps. It watches the two scenes
++// (GuildBootstrap, ArenaBootstrap) instead of being called from them, so the few calls it does get are one-liners.
++// A key with no file plays nothing and says so (false): the caller keeps its synthesized sound. Never runs under test.
++public sealed class GameAudio : MonoBehaviour
++{
++    public const string MusicVolumeKey = "gremio.volume.music", SfxVolumeKey = "gremio.volume.sfx", AmbienceVolumeKey = "gremio.volume.ambience";
++    public const float DefaultMusicVolume = 0.5f, DefaultSfxVolume = 1f, DefaultAmbienceVolume = 0.6f;
++    // Mix: the share of its slider each kind of sound plays at.
++    const float MusicGain = 0.6f, AmbienceGain = 0.5f, StepGain = 0.4f, UiGain = 0.5f, JingleGain = 0.8f, WorldGain = 0.8f;
++    const float SynthPitchShare = 0.3f;   // how much of a synthesized call's pitch a recorded clip follows
++    const float PitchDrift = 0.04f;       // random pitch either way on every one-shot
++    const float MusicFadeSeconds = 2.5f, AmbienceFadeSeconds = 1.5f;
++    const float CombatHoldSeconds = 6f;   // combat music stays this long after the last enemy stops chasing
++    const float SpellImpactWindow = 4f;   // an area burst this soon after a cast sounds of that cast's element
++    const float WalkStride = 1.5f, RunStride = 2.1f, StepMinSpeed = 0.8f; // metres per step, metres per second
++    const float RepeatGuardSeconds = 1.5f; // the same notice jingle is not repeated sooner
++    const int PoolSize = 16, MaxTakes = 12;
++
++    static GameAudio instance;
++    static readonly Dictionary<string, AudioClip[]> Loaded = new Dictionary<string, AudioClip[]>();
++    static Dictionary<string, string> folderOf;
++    static string nextKey;
++    static int nextFrame = -1;
++
++    public static float MusicVolume { get => PlayerPrefs.GetFloat(MusicVolumeKey, DefaultMusicVolume); set => PlayerPrefs.SetFloat(MusicVolumeKey, Mathf.Clamp01(value)); }
++    public static float SfxVolume { get => PlayerPrefs.GetFloat(SfxVolumeKey, DefaultSfxVolume); set => PlayerPrefs.SetFloat(SfxVolumeKey, Mathf.Clamp01(value)); }
++    public static float AmbienceVolume { get => PlayerPrefs.GetFloat(AmbienceVolumeKey, DefaultAmbienceVolume); set => PlayerPrefs.SetFloat(AmbienceVolumeKey, Mathf.Clamp01(value)); }
++
++    // Statics outlive a Play session when the editor skips the domain reload.
++    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
++    static void ResetStatics()
++    {
++        instance = null;
++        Loaded.Clear();
++        nextKey = null;
++        nextFrame = -1;
++    }
++
++    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
++    static void Boot() => Ensure();
++
++    static bool Ensure()
++    {
++        if (instance) return true;
++        if (!Application.isPlaying || GameSettings.UnderTest) return false;
++        var go = new GameObject("Sonido");
++        DontDestroyOnLoad(go);
++        instance = go.AddComponent<GameAudio>();
++        return true;
++    }
++
++    // ---------- Clips ----------
++
++    public static bool Has(string key) => Takes(key).Length > 0;
++
++    static AudioClip[] Takes(string key)
++    {
++        if (key == null) return System.Array.Empty<AudioClip>();
++        if (Loaded.TryGetValue(key, out var takes)) return takes;
++        if (folderOf == null)
++        {
++            folderOf = new Dictionary<string, string>();
++            foreach (var (folder, keys) in Snd.Folders)
++                foreach (var k in keys) folderOf[k] = folder;
++        }
++        var list = new List<AudioClip>();
++        if (folderOf.TryGetValue(key, out var f))
++            for (int n = 1; n <= MaxTakes; n++)
++            {
++                var clip = Resources.Load<AudioClip>(Snd.PathOf(f, key, n));
++                if (!clip) break;
++                list.Add(clip);
++            }
++        return Loaded[key] = list.ToArray();
++    }
++
++    static AudioClip Take(string key)
++    {
++        var takes = Takes(key);
++        return takes.Length == 0 ? null : takes[Random.Range(0, takes.Length)];
++    }
++
++    // ---------- One-shots ----------
++
++    // Plays a take of the key flat (no position). False when there is no such clip or no service (tests).
++    public static bool Play(string key, float volume = 1f, float pitch = 1f) => Ensure() && instance.Emit(key, null, volume, pitch);
++
++    // The same, heard from a place in the world.
++    public static bool PlayAt(string key, Vector3 at, float volume = 1f, float pitch = 1f) => Ensure() && instance.Emit(key, at, volume, pitch);
++
++    // Names the recorded sound for the next synthesized one of this frame: the caller knows what the blow is
++    // (an axe on a trunk) where CombatFx only knows "a thud".
++    public static void Next(string key)
++    {
++        nextKey = key;
++        nextFrame = Time.frameCount;
++    }
++
++    // CombatFx's synthesized clips come through here: the recorded sound that stands for one, if its file exists.
++    public static bool TrySynth(AudioClip synth, float volume, float pitch)
++    {
++        if (!synth || !Ensure()) return false;
++        string key;
++        if (nextKey != null && nextFrame == Time.frameCount) { key = nextKey; nextKey = null; }
++        else key = instance.KeyForSynth(synth.name, volume, pitch);
++        return key != null && instance.Emit(key, null, volume, Mathf.Lerp(1f, pitch, SynthPitchShare));
++    }
++
++    // CombatFx gives no more than the clip it would play; its two metal sounds and its two rings are told apart by how
++    // it plays them (Block 0.8 against Deflect 0.6; Parry at pitch 1 against AreaBurst at 0.7).
++    // shortcut: breaks if CombatFx changes those numbers, upgrade to explicit keys when vfx.patch has landed.
++    string KeyForSynth(string synthName, float volume, float pitch)
++    {
++        switch (synthName)
++        {
++            case "whoosh": return Snd.Swing;
++            case "thud": return Snd.HitFlesh;
++            case "slosh": return Snd.HitSlime;
++            case "clank": return volume >= 0.75f ? Snd.Block : Snd.HitArmour;
++            case "ring": return pitch >= 0.9f ? Snd.Parry : Snd.ImpactOf(Time.time - lastCastAt <= SpellImpactWindow ? lastCastElement : Element.None);
++            case "hurt": return Snd.Hurt;
++            case "pick": return Snd.Mining;
++            default: return null; // the horn, the drip: no recording, they stay synthesized
++        }
++    }
++
++    AudioSource[] pool;
++    int poolNext;
++
++    bool Emit(string key, Vector3? at, float volume, float pitch)
++    {
++        var clip = Take(key);
++        if (!clip) return false;
++        AudioSource src = null;
++        for (int i = 0; i < pool.Length && !src; i++)
++        {
++            var candidate = pool[(poolNext + i) % pool.Length];
++            if (!candidate.isPlaying) src = candidate;
++        }
++        if (!src) src = pool[poolNext]; // all busy: the oldest gives way
++        poolNext = (System.Array.IndexOf(pool, src) + 1) % pool.Length;
++        src.transform.position = at ?? Vector3.zero;
++        src.spatialBlend = at.HasValue ? 1f : 0f;
++        src.pitch = pitch * Random.Range(1f - PitchDrift, 1f + PitchDrift);
++        src.volume = Mathf.Clamp01(volume) * SfxVolume;
++        src.clip = clip;
++        src.Play();
++        return true;
++    }
++
++    // ---------- Music and ambience ----------
++
++    // A looping bed that cross-fades between keys. A track pushed out keeps its place for when it comes back
++    // (the forest theme goes on after a fight instead of starting over).
++    sealed class Bed
++    {
++        readonly AudioSource[] src = new AudioSource[2];
++        readonly float[] level = new float[2];
++        int live;
++        string key;
++
++        public Bed(GameObject host)
++        {
++            for (int i = 0; i < 2; i++)
++            {
++                src[i] = host.AddComponent<AudioSource>();
++                src[i].playOnAwake = false;
++                src[i].loop = true;
++                src[i].spatialBlend = 0f;
++                src[i].ignoreListenerPause = true;
++                src[i].volume = 0f;
++            }
++        }
++
++        public void Set(string next)
++        {
++            if (next == key) return;
++            key = next;
++            var clip = Take(next);
++            int other = live ^ 1;
++            live = other;
++            if (clip && src[live].clip == clip) src[live].UnPause();
++            else
++            {
++                src[live].Stop();
++                src[live].clip = clip;
++                level[live] = 0f;
++            }
++            if (clip && !src[live].isPlaying) src[live].Play();
++        }
++
++        public void Tick(float dt, float volume, float seconds)
++        {
++            for (int i = 0; i < 2; i++)
++            {
++                float target = i == live && src[i].clip ? 1f : 0f;
++                level[i] = Mathf.MoveTowards(level[i], target, dt / seconds);
++                src[i].volume = level[i] * volume;
++                if (i != live && level[i] <= 0f && src[i].isPlaying) src[i].Pause();
++            }
++        }
++    }
++
++    Bed music, ambienceA, ambienceB;
++    GuildBootstrap guild;
++    ArenaBootstrap arena;
++    ArenaPlayer arenaPlayer;
++    CharacterController walker;
++    float nextLookAt, lastFightAt = float.NegativeInfinity, lastCastAt = float.NegativeInfinity, stepLeft = WalkStride;
++    Element lastCastElement;
++    bool cursorFree = true;
++    int lastHot;
++    float sceneFoundAt;
++    readonly Dictionary<string, float> lastNoticeAt = new Dictionary<string, float>();
++
++    void Awake()
++    {
++        pool = new AudioSource[PoolSize];
++        for (int i = 0; i < pool.Length; i++)
++        {
++            var go = new GameObject("Voz");
++            go.transform.SetParent(transform, false);
++            var s = go.AddComponent<AudioSource>();
++            s.playOnAwake = false;
++            s.rolloffMode = AudioRolloffMode.Linear;
++            s.minDistance = 3f;
++            s.maxDistance = 35f;
++            s.dopplerLevel = 0f;
++            pool[i] = s;
++        }
++        music = new Bed(gameObject);
++        ambienceA = new Bed(gameObject);
++        ambienceB = new Bed(gameObject);
++    }
++
++    void Update()
++    {
++        float dt = Time.unscaledDeltaTime;
++        if (Time.unscaledTime >= nextLookAt)
++        {
++            nextLookAt = Time.unscaledTime + 0.5f;
++            FindScene();
++            ChooseBeds();
++        }
++        music.Tick(dt, MusicVolume * MusicGain, MusicFadeSeconds);
++        ambienceA.Tick(dt, AmbienceVolume * AmbienceGain, AmbienceFadeSeconds);
++        ambienceB.Tick(dt, AmbienceVolume * AmbienceGain, AmbienceFadeSeconds);
++        Footsteps();
++        Interface();
++    }
++
++    void FindScene()
++    {
++        if (!guild && !arena) walker = null;
++        if (!arena)
++        {
++            arena = FindAnyObjectByType<ArenaBootstrap>();
++            if (arena) { sceneFoundAt = Time.unscaledTime; lastFightAt = float.NegativeInfinity; }
++        }
++        if (!guild)
++        {
++            guild = FindAnyObjectByType<GuildBootstrap>();
++            if (guild) { sceneFoundAt = Time.unscaledTime; guild.Logged += OnGuildLog; }
++        }
++        var player = arena ? arena.Player : null;
++        if (player != arenaPlayer)
++        {
++            arenaPlayer = player;
++            walker = null;
++            if (player) { player.Swung += OnSwung; player.Moved += OnMoved; }
++        }
++        if (!walker)
++        {
++            if (arenaPlayer) walker = arenaPlayer.GetComponent<CharacterController>();
++            else if (guild)
++            {
++                var listener = FindAnyObjectByType<AudioListener>();
++                if (listener) walker = listener.GetComponentInParent<CharacterController>();
++            }
++        }
++    }
++
++    void ChooseBeds()
++    {
++        string track = null, a = null, b = null;
++        if (arena)
++        {
++            bool boss = false, fight = false;
++            foreach (var e in arena.Enemies)
++            {
++                if (!e || e.PerceptionOfPlayer != Awareness.Alert) continue;
++                fight = true;
++                if (e.Spec != null && e.Spec.IsBoss) boss = true;
++            }
++            if (fight) lastFightAt = Time.time;
++            bool fighting = Time.time - lastFightAt <= CombatHoldSeconds && (!arena.Player || arena.Player.Alive);
++            if (arena.InCrypt) { track = Snd.MusicCrypt; a = Snd.AmbCave; }
++            else if (arena.InForestOuting) { track = Snd.MusicForest; a = Snd.AmbBirds; b = Snd.AmbWind; }
++            else if (arena.Cave != null) { track = Snd.MusicCave; a = Snd.AmbCave; }
++            else a = Snd.AmbWind; // the training yard: quiet until someone attacks
++            if (fighting) track = boss ? Snd.MusicBoss : Snd.MusicCombat;
++        }
++        else if (guild)
++        {
++            if (guild.MainMenuOpen) track = Snd.MusicGuild;
++            else
++            {
++                bool indoors = GuildHall.IsInBuilding(guild.BossPosition);
++                bool night = guild.Guild != null && guild.Guild.IsNight;
++                track = night ? Snd.MusicNight : indoors ? Snd.MusicGuild : Snd.MusicTown;
++                if (indoors) { a = Snd.AmbFire; b = night ? null : Snd.AmbTavern; }
++                else { a = Snd.AmbWind; b = night ? null : Snd.AmbBirds; }
++            }
++        }
++        music.Set(track);
++        ambienceA.Set(a);
++        ambienceB.Set(b);
++    }
++
++    // ---------- The player's weapon ----------
++
++    // ArenaPlayer raises Swung just before it asks CombatFx for the whoosh: name what that whoosh really is.
++    void OnSwung(int hand, bool heavy)
++    {
++        var p = arenaPlayer;
++        if (!p || p.Loadout == null) return;
++        var recipe = p.Cast?.Recipe;
++        if (recipe != null)
++        {
++            bool magic = SkillRules.NeedsFocus(recipe) || recipe.Element != Element.None;
++            string cast = SkillRules.Heals(recipe) ? Snd.Heal
++                : recipe.Has(SkillEffectKind.Provoke) ? Snd.Shout
++                : recipe.Has(SkillEffectKind.Grant) && recipe.Shape is SkillShape.Self or SkillShape.Ally ? Snd.Buff
++                : magic ? Snd.CastOf(recipe.Element)
++                : null; // a skill of the weapon itself: its swing, below
++            if (cast != null)
++            {
++                if (magic) { lastCastElement = recipe.Element; lastCastAt = Time.time; }
++                Next(cast);
++                return;
++            }
++        }
++        if (p.Loadout.IsMagic) { Next(Snd.CastMana); lastCastElement = Element.None; lastCastAt = Time.time; return; }
++        var weapon = hand == 1 && p.Loadout.Off != null ? p.Loadout.Off : p.Loadout.Main;
++        if (p.Loadout.IsRanged) Next(weapon.Family == WeaponFamily.Bow ? Snd.BowRelease : Snd.CrossbowRelease);
++        else Next(Snd.SwingOf(weapon.Family));
++    }
++
++    void OnMoved(PlayerMove move)
++    {
++        if (move == PlayerMove.ChargeStart && arenaPlayer && arenaPlayer.Loadout != null && arenaPlayer.Loadout.Draws)
++            Emit(Snd.BowDraw, null, WorldGain, 1f);
++    }
++
++    // ---------- Footsteps ----------
++
++    void Footsteps()
++    {
++        if (!walker || !walker.enabled || !walker.isGrounded || Time.timeScale <= 0f) return;
++        if (arenaPlayer && !arenaPlayer.Alive) return;
++        var v = walker.velocity;
++        float speed = new Vector2(v.x, v.z).magnitude;
++        if (speed < StepMinSpeed) { stepLeft = Mathf.Min(stepLeft, WalkStride * 0.5f); return; }
++        stepLeft -= speed * Time.deltaTime;
++        if (stepLeft > 0f) return;
++        bool sprint = arenaPlayer && arenaPlayer.Sprinting, sneak = arenaPlayer && arenaPlayer.Sneaking;
++        stepLeft = sprint ? RunStride : WalkStride;
++        Emit(Ground(), null, StepGain * (sneak ? 0.35f : sprint ? 1.3f : 1f), 1f);
++    }
++
++    // shortcut: the floor is guessed from the place, not from what is underfoot (a stone road in town sounds of
++    // earth); upgrade to a ray and a surface tag per floor when the town gets paving that matters.
++    string Ground()
++    {
++        if (arena) return arena.InCrypt || (!arena.InForestOuting && arena.Cave != null) ? Snd.StepStone : arena.InForestOuting ? Snd.StepGrass : Snd.StepDirt;
++        return GuildHall.IsInBuilding(walker.transform.position) ? Snd.StepWood : Snd.StepDirt;
++    }
++
++    // ---------- Interface ----------
++
++    // The menus are IMGUI and have no shared button: a control taking the mouse is a click, and the pointer being
++    // freed or caught is a panel opening or closing.
++    void Interface()
++    {
++        bool free = Cursor.lockState != CursorLockMode.Locked;
++        int hot = GUIUtility.hotControl;
++        if (free && hot != 0 && lastHot == 0) Emit(Snd.UiClick, null, UiGain, 1f);
++        lastHot = hot;
++        if (free == cursorFree) return;
++        cursorFree = free;
++        if ((guild || arena) && Time.unscaledTime - sceneFoundAt > 1f) Emit(free ? Snd.UiOpen : Snd.UiClose, null, UiGain, 1f);
++    }
++
++    // The guild tells what happens only as lines of its log; the jingles hang from their wording.
++    // shortcut: tied to the Spanish text of GuildBootstrap's Log calls, upgrade to a typed event if those lines get reworded.
++    void OnGuildLog(string line)
++    {
++        if (string.IsNullOrEmpty(line)) return;
++        string key =
++            line.Contains("sube a nivel") || line.Contains("Aprendiste") ? Snd.LevelUp
++            : line.Contains("Falta dinero") || line.Contains("No se pudo") || line.Contains("está llena") || line.Contains("no presta") ? Snd.UiError
++            : line.Contains("volvió") || line.Contains("vuelve ·") ? Snd.GroupReturn
++            : line.Contains("cumplido") || line.Contains("Terminó la obra") ? Snd.QuestComplete
++            : line.Contains("Misión lista") || line.Contains("aprueba el grupo") ? Snd.QuestAccept
++            : line.Contains("compró") || line.Contains("pagó") || line.Contains("Botín en cobre") || line.Contains("prestó") ? Snd.Coins
++            : null;
++        if (key == null) return;
++        if (lastNoticeAt.TryGetValue(key, out float at) && Time.unscaledTime - at < RepeatGuardSeconds) return;
++        lastNoticeAt[key] = Time.unscaledTime;
++        Emit(key, null, key == Snd.Coins || key == Snd.UiError ? UiGain : JingleGain, 1f);
++    }
++
++    // ---------- Options ----------
++
++    // Three sliders for the options panel, under the master volume (GuildBootstrap.Pause).
++    public static void DrawVolumeSliders()
++    {
++        MusicVolume = Slider("Música", MusicVolume);
++        SfxVolume = Slider("Efectos", SfxVolume);
++        AmbienceVolume = Slider("Ambiente", AmbienceVolume);
++    }
++
++    static float Slider(string label, float value)
++    {
++        GUILayout.Label($"{label}: {Mathf.RoundToInt(value * 100f)} %", UiTheme.WindowText);
++        return GUILayout.HorizontalSlider(value, 0f, 1f);
++    }
++}
+diff --git a/Juego/Assets/Editor/SoundImport.cs b/Juego/Assets/Editor/SoundImport.cs
+new file mode 100644
+index 0000000..f089998
+--- /dev/null
++++ b/Juego/Assets/Editor/SoundImport.cs
+@@ -0,0 +1,27 @@
++using System;
++using UnityEditor;
++using UnityEngine;
++
++/// <summary>
++/// The sound set under Resources/Sonido (GameAudio, Terceros/LEEME.md): music streams from disk, ambience stays
++/// compressed in memory, and the short effects are decompressed and forced to mono so they can be placed in the world.
++/// </summary>
++sealed class SoundImport : AssetPostprocessor
++{
++    public override uint GetVersion() => 1;
++
++    void OnPreprocessAudio()
++    {
++        string path = assetPath.Replace('\\', '/');
++        if (!path.StartsWith("Assets/Resources/Sonido/", StringComparison.OrdinalIgnoreCase)) return;
++        bool music = path.Contains("/musica/"), bed = music || path.Contains("/ambiente/");
++        var importer = (AudioImporter)assetImporter;
++        importer.forceToMono = !bed;
++        importer.loadInBackground = bed;
++        var settings = importer.defaultSampleSettings;
++        settings.loadType = music ? AudioClipLoadType.Streaming : bed ? AudioClipLoadType.CompressedInMemory : AudioClipLoadType.DecompressOnLoad;
++        settings.compressionFormat = AudioCompressionFormat.Vorbis;
++        settings.quality = 0.6f;
++        importer.defaultSampleSettings = settings;
++    }
++}
+diff --git a/Juego/Assets/Tests/GameAudioTests.cs b/Juego/Assets/Tests/GameAudioTests.cs
+new file mode 100644
+index 0000000..f826f29
+--- /dev/null
++++ b/Juego/Assets/Tests/GameAudioTests.cs
+@@ -0,0 +1,37 @@
++using System.Collections.Generic;
++using System.IO;
++using NUnit.Framework;
++using UnityEngine;
++
++public class GameAudioTests
++{
++    // A key with no file is silent in the game (or falls back to a synthesized sound) without any error: catch it here.
++    [Test]
++    public void EveryKeyHasItsFirstFile()
++    {
++        var missing = new List<string>();
++        var seen = new HashSet<string>();
++        foreach (var (folder, keys) in Snd.Folders)
++            foreach (var key in keys)
++            {
++                Assert.IsTrue(seen.Add(key), $"The key {key} is listed twice");
++                string file = Path.Combine(Application.dataPath, "Resources", Snd.PathOf(folder, key, 1) + ".ogg");
++                if (!File.Exists(file)) missing.Add(file);
++            }
++        Assert.IsEmpty(missing, "Keys without a file under Resources/Sonido: " + string.Join(", ", missing));
++    }
++
++    [Test]
++    public void EveryElementAndWeaponFamilyMapsToAListedKey()
++    {
++        var listed = new HashSet<string>();
++        foreach (var (_, keys) in Snd.Folders) listed.UnionWith(keys);
++        foreach (AdventurersGuild.Core.Element e in System.Enum.GetValues(typeof(AdventurersGuild.Core.Element)))
++        {
++            Assert.Contains(Snd.CastOf(e), new List<string>(listed));
++            Assert.Contains(Snd.ImpactOf(e), new List<string>(listed));
++        }
++        foreach (AdventurersGuild.Core.WeaponFamily f in System.Enum.GetValues(typeof(AdventurersGuild.Core.WeaponFamily)))
++            Assert.Contains(Snd.SwingOf(f), new List<string>(listed));
++    }
++}
+diff --git a/herramientas/sonido_armar.py b/herramientas/sonido_armar.py
+new file mode 100644
+index 0000000..eedc12f
+--- /dev/null
++++ b/herramientas/sonido_armar.py
+@@ -0,0 +1,248 @@
++"""Builds the game's sound set from the downloaded CC0 packs.
++
++Reads herramientas/blender/descargas/sonido/<pack>/ (originals, outside git; see Juego/Assets/Terceros/LEEME.md) and writes
++Ogg Vorbis files named <key>_<n>.ogg under Resources/Sonido/. Effects go mono, trimmed and peak-normalised; music and
++ambience stay stereo and are levelled by RMS. Run from the repository root:
++
++    uv run --no-project --with soundfile --with numpy --with scipy python -I herramientas/sonido_armar.py [out_dir]
++
++out_dir defaults to the staging copy (herramientas/blender/descargas/sonido_staging/Juego/Assets/Resources/Sonido).
++"""
++import glob, os, sys
++import numpy as np
++import soundfile as sf
++from scipy.signal import resample_poly
++
++ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++SRC = os.path.join(ROOT, "herramientas", "blender", "descargas", "sonido")
++OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
++    ROOT, "herramientas", "blender", "descargas", "sonido_staging", "Juego", "Assets", "Resources", "Sonido")
++RATE = 44100
++
++WT = "medicinestorm_weapon_textures/**/"
++RPG = "artisticdude_rpg_sound_pack/**/"
++KRPG = "kenney_rpg_audio/**/"
++KUI = "kenney_interface_sounds/**/"
++KJ = "kenney_music_jingles/**/"
++R80 = "rubberduck_80_rpg_sfx/**/"
++R100 = "rubberduck_100_metal_wood/**/"
++ARC = "jaggedstone_magic_spell/"
++
++# key: (folder, kind, [source globs relative to SRC], options)
++# kind: "sfx" (mono, trimmed, peak 0.89), "loop" (stereo, RMS-levelled, seam cross-faded), "music" (stereo, RMS-levelled)
++# options: split=n  cut a multi-take file on silence and keep the first n takes
++#          gap=s    the silence that separates two takes (0.25 s unless given)
++#          thresh=f the share of the peak that counts as sound when cutting takes (0.04; higher for noisy recordings)
++#          max=s    longest length in seconds (faded out)
++#          fade     fade the ends of a piece that was not cut to loop
++#          take=n   only the first n files of the glob
++M = {
++    # ---- music ----
++    "music_guild":  ("musica", "music", ["randommind_old_tower_inn/Loop_The_Old_Tower_Inn.wav"], {}),
++    "music_town":   ("musica", "music", ["randommind_market_day/Loop_Market_Day.wav"], {}),
++    "music_night":  ("musica", "music", ["randommind_rising_moon/Rising_Moon_0.mp3"], {"fade": True}),
++    "music_cave":   ("musica", "music", ["wortmann_dark_cavern/dark_cavern_ambient_002.ogg"], {}),
++    "music_forest": ("musica", "music", ["randommind_exploration/Exploration.wav"], {"fade": True}),
++    "music_crypt":  ("musica", "music", ["kindland_forgotten_tomb/Forgoten_tombs_1.mp3"], {"fade": True}),
++    "music_combat": ("musica", "music", ["randommind_battle/battle_1.wav"], {"fade": True}),
++    "music_boss":   ("musica", "music", ["emma_ma_determined_pursuit/determined_pursuit_loop.wav"], {}),
++    # ---- ambience ----
++    "amb_tavern": ("ambiente", "loop", ["bobjt_crowded_pub/crowded_pub_2025_1.ogg"], {}),
++    "amb_fire":   ("ambiente", "loop", ["pagdev_fireplace/fire.wav"], {}),
++    "amb_wind":   ("ambiente", "loop", ["bashar3a_wind/wind background noise 2.wav"], {}),
++    "amb_birds":  ("ambiente", "loop", ["isaiah658_birds/birds-isaiah658_0.ogg"], {}),
++    "amb_cave":   ("ambiente", "loop", ["qubodup_dripping/atmosbasement.mp3_.flac"], {}),
++    # ---- combat: swings ----
++    "swing":        ("combate", "sfx", ["artisticdude_swishes/**/swish-%d.wav" % i for i in (3, 4, 7, 8, 9)], {}),
++    "swing_sword":  ("combate", "sfx", ["starninjas_swords/**/sword.%d.ogg" % i for i in (3, 4, 6, 7)], {}),
++    "swing_blade":  ("combate", "sfx", [WT + "Katana Swing.wav", WT + "Sabre Swing.wav"], {"split": 2, "max": 1.0}),
++    "swing_dagger": ("combate", "sfx", [WT + "Dagger Swing.wav", WT + "Seax Swing.wav"], {"split": 2, "max": 1.0}),
++    "swing_axe":    ("combate", "sfx", [WT + "Axe Swing.wav"], {"split": 4, "max": 1.0}),
++    "swing_spear":  ("combate", "sfx", [WT + "Spear Swing.wav"], {"split": 4, "max": 1.0, "thresh": 0.25}),
++    "swing_heavy":  ("combate", "sfx", [RPG + "swing.wav", RPG + "swing2.wav", RPG + "swing3.wav"], {}),
++    # ---- combat: hits ----
++    "hit_flesh":  ("combate", "sfx", ["qubodup_punch/**/qubodupPunch0%d.flac" % i for i in range(1, 6)], {}),
++    "hit_armour": ("combate", "sfx", [R100 + "metal_hit_0%d.ogg" % i for i in range(1, 6)], {"max": 1.2}),
++    "hit_slime":  ("combate", "sfx", [R80 + "creature_slime_0%d.ogg" % i for i in range(1, 5)], {"max": 1.2}),
++    "block":      ("combate", "sfx", ["starninjas_shield_blocks/**/impact.%d.ogg" % i for i in (1, 3, 6, 8, 9)], {}),
++    "parry":      ("combate", "sfx", ["starninjas_swords/**/sword_clash.%d.ogg" % i for i in (2, 3, 5, 10)], {}),
++    "hurt":       ("combate", "sfx", ["haeldb_yelling/**/3grunt%d.wav" % i for i in range(1, 5)], {"max": 1.2}),
++    "shout":      ("combate", "sfx", ["haeldb_yelling/**/yell%d.wav" % i for i in (1, 2, 3)], {"max": 2.0}),
++    # ---- combat: bows ----
++    "bow_draw":         ("combate", "sfx", [WT + "English Longbow Draw.wav", WT + "Scythian Recurve Draw.wav"], {"split": 2, "max": 1.6}),
++    "bow_release":      ("combate", "sfx", [WT + "English Longbow Shoot.wav", WT + "Scythian Recurve Shoot.wav"], {"split": 2, "max": 1.2}),
++    "crossbow_release": ("combate", "sfx", [WT + "Crossbow Shoot.wav"], {"split": 3, "max": 1.2}),
++    "arrow_hit":        ("combate", "sfx", [R100 + "wood_hit_0%d.ogg" % i for i in (1, 2, 3, 4)], {"max": 0.8}),
++    # ---- spells ----
++    "cast_fire":        ("magia", "sfx", [R80 + "spell_fire_0%d.ogg" % i for i in (1, 2, 3)], {"max": 2.0}),
++    "impact_fire":      ("magia", "sfx", ["legit_audio_fire_staff/**/LEGIT_FIR_Fire_Staff %d-Audio.wav" % i for i in (1, 2, 3, 4)], {"max": 2.0}),
++    "cast_ice":         ("magia", "sfx", ["bart_ice_spells/**/coldsnap.wav", "artisticdude_freeze/freeze.wav"], {"max": 2.2}),
++    "impact_ice":       ("magia", "sfx", ["bart_ice_spells/**/ice.wav"], {}),
++    "cast_lightning":   ("magia", "sfx", ["timopy_misc_sfx/**/ElectricSpark.ogg", "faxcorp_electricity/powerup.wav"], {"max": 1.8}),
++    "impact_lightning": ("magia", "sfx", ["timopy_misc_sfx/**/LightningStrike.ogg", "faxcorp_electricity/hit.wav", "faxcorp_electricity/shieldhit.wav"], {"max": 2.2}),
++    "cast_dark":        ("magia", "sfx", ["qubodup_dark_magic/**/fout-02.flac"], {}),
++    "impact_dark":      ("magia", "sfx", ["qubodup_dark_magic/**/fout-01.flac", "qubodup_dark_magic/**/fout-03.flac"], {"max": 2.5}),
++    "cast_light":       ("magia", "sfx", ["timopy_misc_sfx/**/HolyAa.ogg", ARC + "magical_4.ogg"], {"max": 2.0}),
++    "impact_light":     ("magia", "sfx", [ARC + "magical_3.ogg", ARC + "magical_1_0.ogg"], {"max": 1.8}),
++    "cast_mana":        ("magia", "sfx", [RPG + "magic1.wav", RPG + "spell.wav", R80 + "spell_01.ogg", R80 + "spell_02.ogg"], {"max": 1.8}),
++    "impact_mana":      ("magia", "sfx", [ARC + "magical_2.ogg", ARC + "magical_5.ogg", ARC + "magical_7_0.ogg"], {"max": 1.6}),
++    "heal":             ("magia", "sfx", ["someoneman_cure_magic/**/Cure%d.wav" % i for i in (1, 3, 5)], {}),
++    "buff":             ("magia", "sfx", ["someoneman_cure_magic/**/Cure%d.wav" % i for i in (2, 4, 8)], {}),
++    # ---- footsteps ----
++    "step_wood":  ("pasos", "sfx", ["tinyworlds_different_steps/**/wood0%d.ogg" % i for i in (1, 2, 3)], {}),
++    "step_stone": ("pasos", "sfx", ["qubodup_fantozzi_footsteps/**/Fantozzi-Stone%s.flac" % s for s in ("L1", "R1", "L2", "R2", "L3", "R3")], {"max": 0.6}),
++    "step_dirt":  ("pasos", "sfx", ["qubodup_fantozzi_footsteps/**/Fantozzi-Sand%s.flac" % s for s in ("L1", "R1", "L2", "R2", "L3", "R3")], {"max": 0.6}),
++    "step_grass": ("pasos", "sfx", ["tinyworlds_different_steps/**/leaves01.ogg", "tinyworlds_different_steps/**/leaves02.ogg",
++                                    KRPG + "footstep00.ogg", KRPG + "footstep01.ogg", KRPG + "footstep02.ogg"], {"max": 0.6}),
++    # ---- interface ----
++    "ui_click":       ("ui", "sfx", [KUI + "click_00%d.ogg" % i for i in (1, 2, 3)], {}),
++    "ui_open":        ("ui", "sfx", [KUI + "open_001.ogg", KUI + "open_002.ogg"], {}),
++    "ui_close":       ("ui", "sfx", [KUI + "close_001.ogg", KUI + "close_002.ogg"], {}),
++    "ui_error":       ("ui", "sfx", [KUI + "error_004.ogg", KUI + "error_006.ogg"], {}),
++    "coins":          ("ui", "sfx", [KRPG + "handleCoins.ogg", KRPG + "handleCoins2.ogg", RPG + "coin.wav", RPG + "coin2.wav"], {"max": 1.2}),
++    "level_up":       ("ui", "sfx", [KJ + "jingles_STEEL02.ogg"], {"max": 3}),
++    "quest_accept":   ("ui", "sfx", [KJ + "jingles_PIZZA04.ogg", KJ + "jingles_PIZZA16.ogg"], {"max": 3}),
++    "quest_complete": ("ui", "sfx", [KJ + "jingles_STEEL12.ogg"], {"max": 3}),
++    "group_return":   ("ui", "sfx", [KJ + "jingles_STEEL10.ogg", KJ + "jingles_PIZZA10.ogg"], {"max": 3}),
++    # ---- world ----
++    "door_open":  ("mundo", "sfx", [KRPG + "doorOpen_1.ogg", KRPG + "doorOpen_2.ogg", "qubodup_door_set/**/qubodup-DoorOpen01.flac"], {"max": 2.0}),
++    "door_close": ("mundo", "sfx", [KRPG + "doorClose_1.ogg", KRPG + "doorClose_2.ogg", "qubodup_door_set/**/qubodup-DoorClose01.flac"], {"max": 2.0}),
++    "chest":      ("mundo", "sfx", ["oiboo_open_chest/open chest_0.wav"], {}),
++    "pickup":     ("mundo", "sfx", [KRPG + "handleSmallLeather.ogg", KRPG + "handleSmallLeather2.ogg", KRPG + "cloth1.ogg"], {"max": 1.0}),
++    "mining":     ("mundo", "sfx", ["jordan4ibanez_mining/mining_1.ogg"], {"split": 5, "max": 0.8, "gap": 0.06}),
++    "wood_chop":  ("mundo", "sfx", [KRPG + "chop.ogg", R100 + "wood_hit_05.ogg", R100 + "wood_hit_07.ogg"], {"max": 1.0}),
++    "drink":      ("mundo", "sfx", ["qubodup_bottle_drink/**/swallow-0%d.flac" % i for i in (1, 2, 3)], {"max": 1.5}),
++    "eat":        ("mundo", "sfx", ["starninjas_eating/**/*.ogg"], {"max": 1.5, "take": 4}),
++}
++
++
++def load(path):
++    x, sr = sf.read(path, always_2d=True, dtype="float32")
++    if sr != RATE:
++        g = int(np.gcd(sr, RATE))
++        x = resample_poly(x, RATE // g, sr // g, axis=0).astype("float32")
++    return x
++
++
++def active(x, thresh):
++    """Mask of 10 ms windows where the sound is above the threshold."""
++    w = RATE // 100
++    env = np.abs(x).max(axis=1)
++    n = len(env) // w
++    if n == 0:
++        return np.zeros(0, bool)
++    return env[:n * w].reshape(n, w).max(axis=1) > thresh
++
++
++def trim(x):
++    idx = np.nonzero(active(x, max(0.01, 0.02 * float(np.abs(x).max()))))[0]
++    if len(idx) == 0:
++        return x
++    w = RATE // 100
++    return x[max(0, idx[0] * w - w // 2): min(len(x), (idx[-1] + 4) * w)]
++
++
++def takes(x, n, gap=0.25, thresh=0.04):
++    """Cuts a multi-take recording wherever it stays quiet for `gap` seconds and returns the first n takes, tails included."""
++    peak = float(np.abs(x).max())
++    a, low = active(x, max(0.01, thresh * peak)), active(x, max(0.003, thresh * 0.2 * peak))
++    w, gap, out, start, quiet = RATE // 100, max(2, int(gap * 100)), [], None, 0
++    for i, on in enumerate(a):
++        if on:
++            if start is None:
++                start = i
++            quiet = 0
++        elif start is not None:
++            quiet += 1
++            if quiet >= gap:
++                out.append((start, i - quiet + 1))
++                start = None
++    if start is not None:
++        out.append((start, len(a)))
++    out = [(s, e) for s, e in out if e - s >= 3]  # drop clicks under 30 ms
++    cut = []
++    for k, (s, e) in enumerate(out[:n]):
++        limit = out[k + 1][0] - 2 if k + 1 < len(out) else len(low)
++        while e < limit and low[e]:  # keep the quiet ring-out up to the next take
++            e += 1
++        cut.append(x[max(0, s * w - w // 2): (e + 2) * w])
++    return cut
++
++
++def fade(x, head, tail):
++    x = x.copy()
++    h, t = min(int(head * RATE), len(x) // 2), min(int(tail * RATE), len(x) // 2)
++    if h:
++        x[:h] *= np.linspace(0, 1, h, dtype="float32")[:, None]
++    if t:
++        x[-t:] *= np.linspace(1, 0, t, dtype="float32")[:, None]
++    return x
++
++
++def seamless(x, seconds=1.0):
++    """Blends the tail into the head so the loop has no seam; the result is that much shorter."""
++    f = min(int(seconds * RATE), len(x) // 4)
++    up = np.sqrt(np.linspace(0, 1, f, dtype="float32"))[:, None]
++    out = x[:-f].copy()
++    out[:f] = x[:f] * up + x[-f:] * up[::-1]
++    return out
++
++
++def level_rms(x, target):
++    rms = float(np.sqrt((x ** 2).mean())) or 1.0
++    x = x * (target / rms)
++    peak = float(np.abs(x).max())
++    return x * (0.95 / peak) if peak > 0.95 else x
++
++
++def write(path, x):
++    os.makedirs(os.path.dirname(path), exist_ok=True)
++    with sf.SoundFile(path, "w", RATE, x.shape[1], format="OGG", subtype="VORBIS") as f:
++        for i in range(0, len(x), RATE * 5):  # libsndfile's Vorbis writer overflows its stack on one large block
++            f.write(x[i:i + RATE * 5])
++
++
++def build():
++    total, missing = 0, []
++    for key, (folder, kind, globs, opt) in M.items():
++        files = []
++        for g in globs:
++            hit = sorted(glob.glob(os.path.join(SRC, g), recursive=True))
++            if not hit:
++                missing.append(f"{key}: {g}")
++            files += hit
++        if "take" in opt:
++            files = files[:opt["take"]]
++        clips = []
++        for f in files:
++            x = load(f)
++            if kind == "sfx":
++                x = x.mean(axis=1, keepdims=True)
++                for p in (takes(x, opt["split"], opt.get("gap", 0.25), opt.get("thresh", 0.04)) if "split" in opt else [trim(x)]):
++                    if len(p) < RATE // 200:
++                        continue
++                    if "max" in opt and len(p) > opt["max"] * RATE:
++                        p = fade(p[:int(opt["max"] * RATE)], 0, 0.15)
++                    p = fade(p, 0.002, 0.01)
++                    clips.append(p * (0.89 / max(1e-6, float(np.abs(p).max()))))
++            elif kind == "loop":
++                clips.append(level_rms(seamless(trim(x)), 0.07))
++            else:
++                if opt.get("fade"):
++                    x = fade(trim(x), 0.3, 2.5)
++                clips.append(level_rms(x, 0.11))
++        for i, c in enumerate(clips, 1):
++            path = os.path.join(OUT, folder, f"{key}_{i}.ogg")
++            write(path, c)
++            total += os.path.getsize(path)
++        print(f"{key:18s} {len(clips)} clip(s) " + " ".join(f"{len(c) / RATE:.2f}s" for c in clips))
++        if not clips:
++            missing.append(f"{key}: no clip written")
++    print(f"total {total / 1e6:.1f} MB in {OUT}")
++    if missing:
++        print("MISSING:\n  " + "\n  ".join(missing))
++        sys.exit(1)
++
++
++if __name__ == "__main__":
++    build()
