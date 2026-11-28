@@ -573,7 +573,8 @@ public partial class AdventurerFigure : MonoBehaviour
             string side = i == 0 ? "Right" : "Left";
             BlendBone(upperArmBones[i], arms[i].rotation * restRel[side + "UpperArm"], w);
             var lowerArmProxy = Rigged ? forearms[i] : arms[i];
-            BlendBone(lowerArmBones[i], lowerArmProxy.rotation * restRel[side + "LowerArm"], w);
+            if (!Rigged) hands[i].localRotation = wrist[i]; // the fist turned to its grip (GripTurn)
+            BlendBone(lowerArmBones[i], lowerArmProxy.rotation * Quaternion.Euler(-elbowBend[i], 0, 0) * restRel[side + "LowerArm"], w);
             BlendBone(handBones[i], hands[i].rotation * restRel[side + "Hand"], w);
 
             BlendBone(upperLegBones[i], legs[i].rotation * restRel[side + "UpperLeg"], w);
@@ -603,7 +604,7 @@ public partial class AdventurerFigure : MonoBehaviour
             if (handBones[i])
             {
                 if (w > 0f) hands[i].rotation = handBones[i].rotation * Quaternion.Inverse(restRel[side + "Hand"]);
-                else if (!Rigged) hands[i].localRotation = Quaternion.identity;
+                else if (!Rigged) hands[i].localRotation = wrist[i];
                 hands[i].position = handBones[i].position + hands[i].rotation * Vector3.down * PalmOffset;
             }
             PlaceShield(i);
@@ -1236,7 +1237,7 @@ public partial class AdventurerFigure : MonoBehaviour
         foreach (var go in held) if (go) Destroy(go);
         held.Clear();
         carried.Clear();
-        for (int i = 0; i < 2; i++) { heldShield[i] = null; CurlFist(i, false); }
+        for (int i = 0; i < 2; i++) { heldShield[i] = null; CurlFist(i, false); wrist[i] = Quaternion.identity; elbowBend[i] = 0f; }
         heldMain = main;
         heldOff = off;
         for (int i = 0; i < 2; i++)
@@ -1358,39 +1359,25 @@ public partial class AdventurerFigure : MonoBehaviour
             default:
                 Pose(hand, carry);
                 anchor = hands[hand];
+                var hold = WeaponModel.GripOf(w, carry == Carry.Upright); // where the hand closes, the same in every carry
+                grip = hold.Centre;
                 if (carry == Carry.Upright)
-                {
                     want = Quaternion.AngleAxis(w.Family is WeaponFamily.DarkFocus or WeaponFamily.HolySymbol ? 180 : -90, Vector3.up);
-                    grip = Vector3.zero;
-                }
                 else if (carry == Carry.Forward)
-                {
                     want = Quaternion.AngleAxis(95, Vector3.right);
-                    grip = Vector3.zero;
-                }
                 else if (carry == Carry.Book)
-                {
-                    // Upright, the spine in the hand, the fore-edge forward and the cover facing out to the side.
+                    // Upright against the palm, its bottom edge in the hooked fingers, the fore-edge forward and the cover facing out.
                     want = Quaternion.AngleAxis(hand == 0 ? -90 : 90, Vector3.up);
-                    grip = Vector3.zero;
-                }
                 else if (carry == Carry.Palm)
-                {
                     want = Quaternion.identity; // upright on the palm, held out in front
-                    grip = Vector3.zero;
-                }
                 else if (combatCarry)
-                {
                     // Ready to fight (the arena's goblins): gripped in the fist, the head or blade out of the thumb side, forward and a
                     // little up from the arm. Raising the arm then lifts the head over the shoulder and the swing brings it down first.
-                    grip = new Vector3(0, WeaponModel.GripCentreY(w), 0); // the middle of the leather
                     want = Quaternion.AngleAxis(CombatGripAngle, Vector3.right) * Quaternion.AngleAxis(hand == 0 ? 90 : -90, Vector3.up);
-                }
                 else
                 {
                     // Carried at rest: pointing down and back (forward, a long blade reads as a walking stick), the edge
                     // front and back, tilted at least MinTilt and enough for the tip to clear the floor.
-                    grip = new Vector3(0, WeaponModel.GripCentreY(w), 0); // the middle of the leather
                     float reach = Mathf.Max(0.05f, bounds.max.y - grip.y);
                     lowReach = reach;
                     float handHeight = scale * (ShoulderY - ArmReach * Mathf.Cos(armPose[hand] * Mathf.Deg2Rad)) - HipY * scale * (1 - legLength);
@@ -1398,13 +1385,19 @@ public partial class AdventurerFigure : MonoBehaviour
                     want = Quaternion.AngleAxis(180 + tilt, Vector3.right) * Quaternion.AngleAxis(hand == 0 ? 90 : -90, Vector3.up);
                 }
                 at = new Vector3(0, -0.01f, 0.012f);
-                t.SetParent(anchor, false);
-                t.localRotation = Quaternion.Inverse(ArmRest(hand)) * want;
+                var handTurn = ArmRest(hand);
                 if (human != null && carry != Carry.Palm)
                 {
-                    CurlFist(hand, true); // the fist closes on the grip, which goes through it; an orb rests on the open palm
-                    at = FistHole(hand);
+                    // The fist turns to the grip and closes round it by its thickness; an orb rests on the open palm.
+                    handTurn = GripTurn(hand, carry, want);
+                    CurlFist(hand, true, hold);
+                    bool book = hold.Kind == WeaponModel.GripKind.Book;
+                    at = FistHole(hand, book ? 1 : 0);
+                    // The book stands on the hooked fingers, its outer cover against the palm.
+                    if (book) at += new Vector3((hand == 0 ? -1 : 1) * (hold.Radius + BookCoverRelief - FingerHalf * 0.5f), FingerHalf, 0) / scale;
                 }
+                t.SetParent(anchor, false);
+                t.localRotation = Quaternion.Inverse(handTurn) * want;
                 break;
         }
         t.localScale = Vector3.one / scale;

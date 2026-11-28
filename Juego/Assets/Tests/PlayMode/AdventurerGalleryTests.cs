@@ -274,10 +274,12 @@ public class AdventurerGalleryTests : GuildSceneFixture
         };
         yield return null;
         Save(Shot("closeup_1", Stage + new Vector3(0.25f, 1.4f, -3.1f), Stage + new Vector3(0, 1.08f, 0), 42, 1200, 900), "zz_closeup_knight_warlock");
+        Hands("zz_hands_knight_warlock");
         foreach (var f in figures) Object.Destroy(f);
         figures = new List<GameObject> { Stand(marksman, Stage + new Vector3(-0.55f, 0, 0), 150), Stand(brawler, Stage + new Vector3(0.55f, 0, 0), 205) };
         yield return null;
         Save(Shot("closeup_2", Stage + new Vector3(0.25f, 1.4f, -3.1f), Stage + new Vector3(0, 1.08f, 0), 42, 1200, 900), "zz_closeup_marksman_brawler");
+        Hands("zz_hands_marksman_brawler");
         foreach (var f in figures) { CheckFloor(f, Stage.y); Object.Destroy(f); }
 
         // The repeating crossbow levelled, a grimoire in the hand and orbs on the palm.
@@ -294,11 +296,22 @@ public class AdventurerGalleryTests : GuildSceneFixture
             figures = new List<GameObject> { Stand(left, Stage + new Vector3(-0.55f, 0, 0), 160), Stand(right, Stage + new Vector3(0.55f, 0, 0), 200) };
             yield return null;
             Save(Shot(file, Stage + new Vector3(0.25f, 1.4f, -3.1f), Stage + new Vector3(0, 1.08f, 0), 42, 1200, 900), file);
+            Hands(file.Replace("zz_closeup", "zz_hands"));
             foreach (var f in figures) { CheckFloor(f, Stage.y); Object.Destroy(f); }
         }
         foreach (var o in set) Object.Destroy(o);
         Time.timeScale = 1;
         Assert.IsEmpty(problems, string.Join("\n", problems));
+    }
+
+    // The hands of the pair of CaptureHeldWeaponsCloseUp from near, front and from the outer side: how the fingers close on each grip.
+    void Hands(string file)
+    {
+        foreach (var (x, who) in new[] { (-0.55f, "a"), (0.55f, "b") })
+        {
+            Save(Shot(file + who, Stage + new Vector3(x, 0.95f, -1.7f), Stage + new Vector3(x, 0.85f, 0), 26, 1200, 900), $"{file}_{who}_front");
+            Save(Shot(file + who + "s", Stage + new Vector3(x + Mathf.Sign(x) * 1.6f, 0.95f, -0.6f), Stage + new Vector3(x, 0.85f, 0), 26, 1200, 900), $"{file}_{who}_side");
+        }
     }
 
     // A furnished hall (through a save, as the game loads it) with a dozen adventurers of every class, by day: walking about,

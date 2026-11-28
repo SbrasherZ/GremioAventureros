@@ -109,6 +109,13 @@ public partial class AdventurerFigure : MonoBehaviour
             bossHandsRigged = true;
         }
         Equip(main, off);
+        // The first-person rig holds every weapon in the fists, also those this figure slings on its back or sets on its palm.
+        bool twoHanded = main != null && off == null && main.Hands == Handedness.TwoHanded;
+        for (int i = 0; i < 2 && human != null; i++)
+        {
+            var inHand = i == 0 || twoHanded ? main : off;
+            if (inHand != null && inHand.Family != WeaponFamily.Shield && inHand.Family != WeaponFamily.Gauntlets) CurlFist(i, true, WeaponModel.GripOf(inHand));
+        }
         Tick(0f, null, false);
     }
 }

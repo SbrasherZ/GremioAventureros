@@ -128,7 +128,7 @@ public partial class AdventurerFigure
         // The hand's own turn: the pose's (then it equals q), or the one that squares a strapped shield to the front.
         // A VRoid duelist's guard points the fist forward, knuckles to the board (PlaceShield squares the board in front of it).
         var turn = TryReachTurn(i, out var reachedTurn) ? reachedTurn
-            : !ShieldFront[i] ? pose
+            : !ShieldFront[i] ? pose * wrist[i]
             : heldShield[i] != null ? Quaternion.Euler(-ShieldGuardWrist, 0, 0) * Quaternion.Euler(0, 0, armRoll[i])
             : Quaternion.AngleAxis(180, Vector3.up) * Quaternion.Inverse(ShieldWant(i)) * ArmRest(i);
         var h = handSmooth[i] = Quaternion.Slerp(handSmooth[i], turn, k);
@@ -160,6 +160,27 @@ public partial class AdventurerFigure
     const float ShieldMaxLean = 25f;      // degrees the board may lean out over the forearm so the fist stays on its grip
     static readonly float[] FistCurl = { 65f, 80f, 55f };  // degrees toward the palm (proximal, intermediate, distal): closed round a 3 cm grip
     static readonly float[] ThumbCurl = { 40f, 50f, 45f }; // degrees toward the palm and across it, over the fingers
+    // A hand on a weapon closes by how thick the grip is (WeaponModel.GripOf): the finger joints lie on a circle round the grip's
+    // axis, half a finger off its surface, so the fingers go round it and stop on it (GripCurl); the grip goes at that circle's
+    // middle (FistHole).
+    const float ThinGripRadius = 0.011f, ThickGripRadius = 0.032f;      // m: a wand's handle; a great hammer's haft (the thumb's two ends)
+    static readonly float[] PhalanxLength = { 0.036f, 0.022f, 0.020f }; // m: a VRoid finger's three bones (the index at bind)
+    const float MaxFistRadius = 0.06f;                                  // m: a wider circle of joints is an open hand, not a fist
+    static readonly float[] MaxGripCurl = { 75f, 100f, 70f };           // degrees: no joint closes further, however thin the grip
+    // The thumb on a grip: its base (in the palm) comes ThumbOut degrees out of the palm, and its two phalanges point, as
+    // (along the fingers, across to the little finger, out of the palm), over the handle beside the forefinger or round a thick haft.
+    const float ThumbOut = 30f;
+    static readonly Vector3[] ThinThumbAim = { new Vector3(0.90f, 0.25f, 0.30f), new Vector3(0.80f, 0.50f, 0.00f) };
+    static readonly Vector3[] ThickThumbAim = { new Vector3(0.30f, 0.10f, 0.95f), new Vector3(0.70f, 0.10f, 0.70f) };
+    const float BookCoverRelief = 0.01f;   // m between the palm and a book's cover, for the emblem and studs on it
+    static readonly float[] BookCurl = { 8f, 82f, 12f };                // a hook: the book stands on the last two phalanges
+    static readonly float[] NoCurl = { 0f, 0f, 0f };                    // the thumb lies on the book's cover
+    const float FingerHalf = 0.008f;                                    // m: half a finger's thickness
+    const float WristMax = 35f;            // degrees the wrist turns the fist to lay its hole along the grip
+    const float UprightElbowBend = 40f;    // degrees a straight-armed figure bends the elbow to hold a staff upright
+    const float LowElbowBend = 15f;        // degrees it bends it with a blade carried low
+    readonly Quaternion[] wrist = { Quaternion.identity, Quaternion.identity }; // the hand's turn from the straight arm's pose
+    readonly float[] elbowBend = new float[2];                          // degrees, for figures without the elbow rig
     static readonly string[] FingerNames = { "Thumb", "Index", "Middle", "Ring", "Little" };
     static readonly string[] FingerJoints = { "Proximal", "Intermediate", "Distal" };
 
@@ -174,8 +195,18 @@ public partial class AdventurerFigure
 
     // Closes (or opens) a VRoid hand into a fist: each finger joint turned toward the palm in the bind pose (VRoid's T pose has
     // the palms down), so no assumption about the bones' axes.
-    void CurlFist(int i, bool on)
+    void CurlFist(int i, bool on, WeaponModel.Grip? grip = null)
     {
+        float[] fingers = FistCurl, thumb = ThumbCurl;
+        Vector3[] thumbAim = null; // on a handle: where the thumb's phalanges point, instead of the plain curl
+        if (grip is WeaponModel.Grip g)
+        {
+            float thick = Mathf.InverseLerp(ThinGripRadius, ThickGripRadius, g.Radius);
+            bool book = g.Kind == WeaponModel.GripKind.Book;
+            fingers = book ? BookCurl : GripCurl(g.Radius);
+            if (book) thumb = NoCurl;
+            else thumbAim = new[] { Vector3.Lerp(ThinThumbAim[0], ThickThumbAim[0], thick), Vector3.Lerp(ThinThumbAim[1], ThickThumbAim[1], thick) };
+        }
         if (human == null || human.SkinRenderer == null) return;
         var skin = human.SkinRenderer;
         var bones = skin.bones;
@@ -185,14 +216,17 @@ public partial class AdventurerFigure
         // The thumb closes over the fingers: toward the palm and across it, from the index to the little finger.
         Vector3 across = BindAt(skin, side + "LittleProximal") - BindAt(skin, side + "IndexProximal");
         Vector3 thumbWay = across.sqrMagnitude > 1e-8f ? (palm + across.normalized).normalized : palm;
+        Vector3 along = (BindAt(skin, side + "IndexIntermediate") - BindAt(skin, side + "IndexProximal")).normalized;
+        if (across.sqrMagnitude < 1e-8f || along.sqrMagnitude < 0.5f) thumbAim = null;
         foreach (var finger in FingerNames)
         {
-            var curl = finger == "Thumb" ? ThumbCurl : FistCurl;
+            var curl = finger == "Thumb" ? thumb : fingers;
             var toward = finger == "Thumb" ? thumbWay : palm;
             var joint = new Transform[3];
             var at = new Vector3[3];
             var rot = new Quaternion[3];
             bool bound = true;
+            var turned = Quaternion.identity; // the thumb's turn so far, in the mesh's space
             for (int j = 0; j < 3; j++)
             {
                 joint[j] = human.Bone(side + finger + FingerJoints[j]);
@@ -211,9 +245,40 @@ public partial class AdventurerFigure
                 if (!on || !bound) continue;
                 var dir = (j < 2 ? at[j + 1] - at[j] : at[j] - at[j - 1]).normalized;
                 var bent = Quaternion.FromToRotation(dir, Vector3.RotateTowards(dir, toward, curl[j] * Mathf.Deg2Rad, 0f));
+                if (finger == "Thumb" && thumbAim != null)
+                {
+                    var aim = j == 0 ? Vector3.RotateTowards(dir, palm, ThumbOut * Mathf.Deg2Rad, 0f)
+                        : (along * thumbAim[j - 1].x + across.normalized * thumbAim[j - 1].y + palm * thumbAim[j - 1].z).normalized;
+                    var whole = Quaternion.FromToRotation(dir, aim);
+                    bent = Quaternion.Inverse(turned) * whole; // each joint adds to its parent's turn
+                    turned = whole;
+                }
                 bone.localRotation = rest * (Quaternion.Inverse(rot[j]) * bent * rot[j]);
             }
         }
+    }
+
+    // Fingers round a grip of that radius: each bone a chord of the circle FingerHalf off its surface, the knuckle on the circle.
+    static float[] GripCurl(float radius)
+    {
+        float Half(int j) => Mathf.Asin(Mathf.Clamp01(PhalanxLength[j] / (2f * (radius + FingerHalf)))) * Mathf.Rad2Deg;
+        return new[] { Mathf.Min(MaxGripCurl[0], Half(0)), Mathf.Min(MaxGripCurl[1], Half(0) + Half(1)), Mathf.Min(MaxGripCurl[2], Half(1) + Half(2)) };
+    }
+
+    // The hand's turn in body space that lays the fist's hole (the knuckle line: the hand's z, the thumb's side forward) along the
+    // grip of a weapon turned want in body space, as far as the wrist gives; a figure without the elbow rig also bends its elbow.
+    // Kept as wrist and elbowBend for the poses (SolveArm, SyncBones).
+    Quaternion GripTurn(int hand, Carry carry, Quaternion want)
+    {
+        var rest = ArmRest(hand);
+        if (carry == Carry.Book) return rest; // its bottom edge already runs along the knuckles
+        elbowBend[hand] = Rigged ? 0f : carry == Carry.Upright ? UprightElbowBend : carry == Carry.Low && !combatCarry ? LowElbowBend : 0f;
+        var bent = rest * Quaternion.Euler(-elbowBend[hand], 0, 0);
+        Vector3 axis = want * Vector3.up, hole = bent * Vector3.forward;
+        if (Vector3.Dot(hole, axis) < 0) hole = -hole; // the blade out of the little finger's side
+        var turn = Quaternion.RotateTowards(Quaternion.identity, Quaternion.FromToRotation(hole, axis), WristMax) * bent;
+        wrist[hand] = Quaternion.Inverse(rest) * turn;
+        return turn;
     }
 
     // A bone's place in the skin mesh's space at bind (VRoid's T pose); zero if the skin does not use it.
@@ -227,21 +292,33 @@ public partial class AdventurerFigure
 
     // The middle of the closed fist (where a grip goes) in hands[i] space: the mean of the four fingers' joints. hands[i] is
     // the hand bone turned by restRel and moved PalmOffset down it (SyncBones), so this holds in any pose.
-    Vector3 FistHole(int i)
+    // from 1: without the knuckles, the floor of a hook (a book).
+    Vector3 FistHole(int i, int from = 0)
     {
         string side = i == 0 ? "Right" : "Left";
         var hb = handBones[i];
-        var sum = Vector3.zero;
+        var at = new Vector3[FingerJoints.Length]; // each joint, the mean of the four fingers
         int n = 0;
-        for (int f = 1; f < FingerNames.Length; f++)
-            foreach (var joint in FingerJoints)
+        for (int j = 0; j < FingerJoints.Length; j++)
+            for (int f = 1; f < FingerNames.Length; f++)
             {
-                var b = human.Bone(side + FingerNames[f] + joint);
-                if (b != null) { sum += b.position; n++; }
+                var b = human.Bone(side + FingerNames[f] + FingerJoints[j]);
+                if (b != null) { at[j] += b.position * 0.25f; n++; }
             }
-        if (hb == null || n == 0) return new Vector3(0, -0.01f, 0.012f);
-        var rel = Quaternion.Inverse(hb.rotation) * (sum / n - hb.position);
+        if (hb == null || n < 12) return new Vector3(0, -0.01f, 0.012f);
+        // A fist: the middle of the circle through the three joints, where the fingers leave room for the grip (GripCurl).
+        var hole = from > 0 ? (at[1] + at[2]) * 0.5f : Circumcentre(at[0], at[1], at[2]);
+        var rel = Quaternion.Inverse(hb.rotation) * (hole - hb.position);
         return (restRel[side + "Hand"] * rel - Vector3.down * PalmOffset) / scale;
+    }
+
+    static Vector3 Circumcentre(Vector3 a, Vector3 b, Vector3 c)
+    {
+        Vector3 u = a - c, v = b - c, w = Vector3.Cross(u, v);
+        var mean = (a + b + c) / 3f;
+        if (w.sqrMagnitude < 1e-12f) return mean; // straight fingers: no circle
+        var from = Vector3.Cross(u.sqrMagnitude * v - v.sqrMagnitude * u, w) / (2f * w.sqrMagnitude);
+        return from.magnitude > MaxFistRadius ? mean : c + from; // an open hand: its joints
     }
 
     // The shield in hand i: fist closed, and the arm's skin (hand, fingers, forearm, the upper arm by the elbow) kept by bone so

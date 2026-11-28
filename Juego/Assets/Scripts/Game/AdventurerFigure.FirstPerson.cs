@@ -48,6 +48,10 @@ public partial class AdventurerFigure
         return true;
     }
 
+    // The middle of the closed fist (where the grip goes): in the world, and from the hand's own point in the hand's axes (metres).
+    public Vector3 FistWorld(int i) => human != null ? hands[i].TransformPoint(FistHole(i)) : hands[i].position;
+    public Vector3 FistOffset(int i) => human != null ? Vector3.Scale(FistHole(i), hands[i].lossyScale) : Vector3.zero;
+
     // The weapons the figure holds (they still curl the fist) shown or not.
     public void SetHeldVisible(bool visible)
     {

@@ -19,7 +19,7 @@ public static partial class WeaponModel
             return t < tipStart ? s.Width : s.Width * (1 - (t - tipStart) / s.Tip);
         }
         k.Mesh("Filo", Blade(s.Length, Width, Offset, 0.015f), Vector3.zero, k.Metal, 0.9f);
-        Hilt(k, s.HeadSize, s.HeadShape, s.GripLength, 0.03f, s.PommelSize, s.PommelShape);
+        Hilt(k, s.HeadSize, s.HeadShape, s.GripLength, SwordGripRadius * 2, s.PommelSize, s.PommelShape);
         for (int i = 0; i < k.Runes; i++)
         {
             float t = (i + 1f) / (k.Runes + 1) * (1 - s.Tip);
@@ -58,7 +58,7 @@ public static partial class WeaponModel
             }
             k.Mesh("Guarda", Tube(s, 0.007f, 0.004f), Vector3.zero, k.Trim, 0.8f);
         }
-        k.Rod("Mango", Vector3.zero, new Vector3(0, -d.GripLength, 0), 0.012f, LeatherColor, 0f);
+        k.Rod("Mango", Vector3.zero, new Vector3(0, -d.GripLength, 0), DaggerGripRadius, LeatherColor, 0f);
         for (int i = 1; i < 4; i++) k.Disc("Ligadura", new Vector3(0, -d.GripLength * i / 4, 0), Vector3.up, 0.0135f, 0.005f, DarkColor, 0f);
         var at = new Vector3(0, -d.GripLength - d.PommelSize * 0.6f, 0);
         if (d.PommelShape == 0) k.Ball("Pomo", at, Vector3.one * d.PommelSize * 1.4f, k.Trim, 0.8f);
@@ -139,7 +139,7 @@ public static partial class WeaponModel
             }
             k.Mesh("Guardamano", Tube(bow, 0.0055f, 0.005f), Vector3.zero, k.Trim, 0.85f);
         }
-        k.Rod("Puño", Vector3.zero, new Vector3(0, -g, 0), 0.013f, DarkColor, 0.3f);
+        k.Rod("Puño", Vector3.zero, new Vector3(0, -g, 0), RapierGripRadius, DarkColor, 0.3f);
         for (int i = 1; i < 6; i++) k.Disc("Alambre", new Vector3(0, -g * i / 6, 0), Vector3.up, 0.0145f, 0.004f, k.Trim, 0.8f);
         var at = new Vector3(0, -g - w.PommelSize * 0.5f, 0);
         var size = w.PommelShape == 1 ? new Vector3(w.PommelSize, w.PommelSize * 1.4f, w.PommelSize) : Vector3.one * w.PommelSize;
@@ -157,11 +157,72 @@ public static partial class WeaponModel
     // Butt of an axe's or a mace's haft (y 0 is where the hand used to close, as on a sword's guard).
     static float HaftBottom(Weapon w) => -Mathf.Min(w.Family == WeaponFamily.Mace ? 0.45f : 0.5f, 0.3f * w.Length);
 
-    // Where the fist closes, on the weapon's y axis: the middle of the leather wrap. Axes and maces wrap it from HaftGripFromButt
-    // over the butt (Haft); swords and the rest below the guard at y 0, down to -GripLength.
-    public static float GripCentreY(Weapon w) => w.Family is WeaponFamily.Axe or WeaponFamily.Mace
-        ? HaftBottom(w) + HaftGripFromButt + w.GripLength * 0.5f
-        : -Mathf.Max(0.04f, w.GripLength * 0.5f);
+    // ---------- Where the hand holds each weapon ----------
+    // The one source for every carry of AdventurerFigure and for the first-person rig: the middle of what the hand closes on, in
+    // the model's own space (metres), how thick it is there (the fingers close by it) and what kind of hold it is.
+    public enum GripKind { Handle, Book, Palm }
+
+    public readonly struct Grip
+    {
+        public readonly Vector3 Centre;
+        public readonly float Radius;
+        public readonly GripKind Kind;
+        public Grip(Vector3 centre, float radius, GripKind kind = GripKind.Handle) { Centre = centre; Radius = radius; Kind = kind; }
+    }
+
+    public const float TwoHandSpacing = 0.13f;   // m between the two fists on a shared grip (the first-person rig's off hand)
+    const float FistHalfWidth = 0.045f;          // m: half a fist along the grip; the fist's middle stays this far below a guard
+    const float MinHalfGrip = 0.04f;             // m: the fist's middle is at least this far below the guard on a short grip
+    const float SwordGripRadius = 0.015f, DaggerGripRadius = 0.012f, RapierGripRadius = 0.013f, KatanaGripRadius = 0.0145f;
+    const float WandGripRadius = 0.0115f, BowGripRadius = 0.014f, OrbStemRadius = 0.016f, StrapGripRadius = 0.015f;
+    const float StockGripRadius = 0.0225f;       // m: half the depth of a crossbow's stock at the trigger
+    const float HaftGripSwell = 1.15f;           // the leather wrap is this much thicker than the haft (Haft, HolySymbol)
+
+    // upright: carried like a walking staff (a great axe, a great hammer): the hand at the haft's balance, y 0, not on the leather.
+    public static Grip GripOf(Weapon w, bool upright = false)
+    {
+        // Below a guard at y 0: the middle of the leather; with two hands, the upper fist, so that the pair is centred on it.
+        float two = w.Hands == Handedness.TwoHanded ? TwoHandSpacing * 0.5f : 0f;
+        float hilt = Mathf.Min(-FistHalfWidth, -Mathf.Max(MinHalfGrip, w.GripLength * 0.5f) + two);
+        switch (w.Family)
+        {
+            case WeaponFamily.Sword: return new Grip(new Vector3(0, hilt, 0), SwordGripRadius);
+            case WeaponFamily.Katana: return new Grip(new Vector3(0, hilt, 0), KatanaGripRadius);
+            case WeaponFamily.Rapier: return new Grip(new Vector3(0, hilt, 0), RapierGripRadius);
+            case WeaponFamily.Dagger: return new Grip(new Vector3(0, hilt, 0), DaggerGripRadius);
+            case WeaponFamily.Wand: return new Grip(new Vector3(0, hilt, 0), WandGripRadius);
+            case WeaponFamily.Axe:
+            case WeaponFamily.Mace:
+                return upright ? new Grip(Vector3.zero, w.Width)
+                    : new Grip(new Vector3(0, HaftBottom(w) + HaftGripFromButt + w.GripLength * 0.5f + two, 0), w.Width * HaftGripSwell);
+            case WeaponFamily.Spear: return new Grip(Vector3.zero, w.Width);
+            case WeaponFamily.Staff: return new Grip(GnarledAt(StaffShaft(w), 0f), w.Width);
+            case WeaponFamily.DarkFocus:
+                return w.Type == WeaponType.Totem ? new Grip(GnarledAt(TotemShaft(w), 0f), w.Width) : new Grip(Vector3.zero, w.Width * 0.8f);
+            case WeaponFamily.HolySymbol: return new Grip(new Vector3(0, -0.005f, 0), w.Width * HaftGripSwell); // the middle of its wrap
+            case WeaponFamily.Crossbow:
+            case WeaponFamily.RepeatingCrossbow: return new Grip(Vector3.zero, Mathf.Max(StockGripRadius, w.Width * 0.5f));
+            case WeaponFamily.Bow: return new Grip(Vector3.zero, BowGripRadius);
+            // A book rests by its bottom edge, near the spine (the hand beside the cover's emblem), in the hooked fingers; Radius is half its thickness.
+            case WeaponFamily.Grimoire: return new Grip(new Vector3(w.Width * GrimoireHoldAcross, -w.Length * GrimoireBelow, 0), w.HeadSize * 0.5f, GripKind.Book);
+            case WeaponFamily.Orb: return new Grip(Vector3.zero, OrbStemRadius, GripKind.Palm);
+            default: return new Grip(Vector3.zero, StrapGripRadius); // shields and gauntlets place themselves
+        }
+    }
+
+    const float GrimoireBelow = 0.3f; // of a book's height hangs below its origin
+    const float GrimoireHoldAcross = 0.3f; // of its width from the spine: where the hand takes its bottom edge
+
+    // The gnarled shafts (GnarledPath) of a staff and of a totem: bottom, top, sway and phase.
+    static (float bottom, float top, float sway, float phase) StaffShaft(Weapon w) => (-0.5f, w.Length - 0.5f, w.Curve, w.Detail * 1.3f + w.Length * 7);
+    static (float bottom, float top, float sway, float phase) TotemShaft(Weapon w) => (-w.Length * 0.6f, w.Length * 0.4f, w.Curve + 0.008f, w.Length * 11);
+
+    // Where a gnarled shaft's axis passes at height y (the formula of GnarledPath).
+    static Vector3 GnarledAt((float bottom, float top, float sway, float phase) g, float y)
+    {
+        float s = Mathf.InverseLerp(g.bottom, g.top, y);
+        return new Vector3(g.sway * Mathf.Sin(s * 7 + g.phase) * (0.3f + s), y, g.sway * 0.6f * Mathf.Cos(s * 5 + g.phase));
+    }
 
     const float HaftGripFromButt = 0.04f; // the leather wrap starts this far over the butt of a haft
 
@@ -433,8 +494,9 @@ public static partial class WeaponModel
     static void Staff(Kit k)
     {
         var w = k.W;
-        float bottom = -0.5f, top = w.Length + bottom, r = w.HeadSize * 1.3f;
-        var path = GnarledPath(bottom, top, w.Curve, w.Detail * 1.3f + w.Length * 7);
+        var shaft = StaffShaft(w);
+        float bottom = shaft.bottom, top = shaft.top, r = w.HeadSize * 1.3f;
+        var path = GnarledPath(bottom, top, shaft.sway, shaft.phase);
         k.Mesh("Asta", Tube(path, Knotted(path.Count, w.Width, 1.05f, 0.9f), 8), Vector3.zero, k.Wood, 0f);
         var head = path[path.Count - 1];
         for (int i = 0; i < w.Detail; i++) k.Disc("Banda", head + Vector3.down * (0.05f + 0.045f * i), Vector3.up, w.Width * 1.2f, 0.016f, k.Trim, 0.8f);
@@ -578,7 +640,8 @@ public static partial class WeaponModel
         float bottom = totem ? -w.Length * 0.6f : -w.Length * 0.75f, top = totem ? w.Length * 0.4f : w.Length * 0.25f;
         if (totem)
         {
-            var path = GnarledPath(bottom, top, w.Curve + 0.008f, w.Length * 11);
+            var shaft = TotemShaft(w);
+            var path = GnarledPath(shaft.bottom, shaft.top, shaft.sway, shaft.phase);
             k.Mesh("Asta", Tube(path, Knotted(path.Count, w.Width, 1.1f, 0.85f), 7), Vector3.zero, Color.Lerp(k.Wood, DarkColor, 0.55f), 0f);
             k.Disc("Atadura", new Vector3(path[8].x, path[8].y, path[8].z), Vector3.up, w.Width * 1.3f, 0.03f, new Color(0.4f, 0.08f, 0.08f), 0f);
         }
@@ -879,7 +942,7 @@ public static partial class WeaponModel
     static void Grimoire(Kit k)
     {
         var w = k.W;
-        float H = w.Length, W = w.Width, T = w.HeadSize, bottom = -H * 0.3f, top = bottom + H, mid = (bottom + top) / 2;
+        float H = w.Length, W = w.Width, T = w.HeadSize, bottom = -H * GrimoireBelow, top = bottom + H, mid = (bottom + top) / 2;
         const float board = 0.008f;
         var cover = CoverColor[(int)(w.Tip * CoverColor.Length) % CoverColor.Length];
         k.Box("Páginas", new Vector3(W / 2 + 0.003f, mid, 0), new Vector3(W - 0.012f, H - 0.016f, T - 2 * board), new Color(0.86f, 0.8f, 0.64f), 0f);

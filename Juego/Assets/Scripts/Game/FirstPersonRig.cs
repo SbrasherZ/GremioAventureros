@@ -268,7 +268,7 @@ public sealed partial class FirstPersonRig : MonoBehaviour
         var b = Bounds(model);
         t.SetParent(hands[hand], false);
         var rotation = Quaternion.LookRotation(Vector3.right, Vector3.up); // the weapon's y along Blade, its flat side across the fist
-        var grip = w.Family == WeaponFamily.Shield ? new Vector3(0, Mathf.Max(0, w.Length / 2 - 0.55f), 0.03f) : Vector3.zero;
+        var grip = w.Family == WeaponFamily.Shield ? new Vector3(0, Mathf.Max(0, w.Length / 2 - 0.55f), 0.03f) : WeaponModel.GripOf(w).Centre; // the fist on the middle of the grip
         t.localRotation = rotation;
         t.localPosition = -(rotation * grip);
         foreach (var r in model.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -300,7 +300,7 @@ public sealed partial class FirstPersonRig : MonoBehaviour
             gestureAge += dt;
             float w = p.Current == ArenaPlayer.Action.Idle ? Ease(gestureAge / GestureRise) * Ease((GestureSeconds - gestureAge) / GestureFall) : 0;
             right = Pose.Lerp(right, gesturePose, w);
-            if (SharedGrip) left = new Pose(right.Pos - right.Blade * 0.13f, right.Blade, right.Edge);
+            if (SharedGrip) left = new Pose(right.Pos - right.Blade * WeaponModel.TwoHandSpacing, right.Blade, right.Edge);
             else if (gestureShield && loadout.HasShield) left = Pose.Lerp(left, BlockShield, w);
         }
 
@@ -427,7 +427,7 @@ public sealed partial class FirstPersonRig : MonoBehaviour
         if (SharedGrip)
         {
             // The off hand lower on the same grip.
-            off = new Pose(main.Pos - main.Blade * 0.13f - main.Rotation * Vector3.right * 0.01f, main.Blade, main.Edge);
+            off = new Pose(main.Pos - main.Blade * WeaponModel.TwoHandSpacing - main.Rotation * Vector3.right * 0.01f, main.Blade, main.Edge);
         }
         return (main, off);
     }

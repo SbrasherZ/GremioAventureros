@@ -209,7 +209,12 @@ public sealed class FirstPersonBody : MonoBehaviour
         bool reach = rig && Arms == ArmStyle.Real && figure.IsRigged;
         for (int i = 0; i < 2; i++)
         {
-            if (reach) figure.ReachFor(i, rig.Hand(i).position, rig.Hand(i).rotation * Quaternion.Euler(HandTurn));
+            if (reach)
+            {
+                // The fist's middle (not the hand's own point) goes where the rig's fist is: there the weapon's grip is.
+                var turn = rig.Hand(i).rotation * Quaternion.Euler(HandTurn);
+                figure.ReachFor(i, rig.Hand(i).position - turn * figure.FistOffset(i), turn);
+            }
             else figure.ReachFor(i, null, Quaternion.identity);
         }
         var yawDir = Quaternion.Euler(0, bodyYaw, 0) * Vector3.forward;
@@ -226,6 +231,9 @@ public sealed class FirstPersonBody : MonoBehaviour
         var eye = figure.EyePoint();
         var want = cam.position - cam.forward * HeadLookTuning.EyeForward;
         figure.transform.position += want - eye;
+        // The weapon goes with the real fist: where the arm does not reach the rig's point, or the eyes moved the body, the grip
+        // would be left in the air.
+        if (reach) for (int i = 0; i < 2; i++) rig.Hand(i).position = figure.FistWorld(i);
     }
 
     // The fist's frame (grip along y, the forearm along z) to the figure hand's (fingers down, the forearm along y): about x.
