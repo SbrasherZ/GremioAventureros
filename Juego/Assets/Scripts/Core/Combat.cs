@@ -2,7 +2,8 @@ using System;
 
 namespace AdventurersGuild.Core
 {
-    // Of an enemy, or of a weapon's first elemental effect. Opposites (double damage one way, half the other): fire/ice, lightning/nature.
+    // Of an enemy, of a weapon's first elemental effect or of a spell. On magic damage None is plain mana ("maná"). Every creature
+    // has a resistance to each (ResistTuning); an elemental creature resists its own and is weak to its opposite: fire/ice, lightning/nature.
     public enum Element { None, Fire, Ice, Lightning, Nature, Light, Dark }
 
     // Timed effects (DISENO.md, "Estados"): Burn and Poison hurt over time (poison stacks), Bleed hurts only while the victim moves
@@ -182,11 +183,10 @@ namespace AdventurersGuild.Core
         public const float MeleeReachBonus = 0.75f;     // arm and body: melee reach is measured from the eyes
         public const float BackstabMultiplier = 1.3f;
         public const float BehindAngle = 110;           // degrees off an enemy's facing past which the attacker is behind it
-        public const float ArmourFrontFactor = 0.2f;    // armoured, from the front, not staggered, not a heavy: 80 % absorbed
+        public const float ArmourFrontFactor = 0.2f;    // armoured, a physical blow from the front, not staggered, not a heavy: 80 % deflected (magic is not)
         public const float EnemyGuardFactor = 0.25f;    // a goblin's raised guard lets this much through
         public const float HeavyGuardVigorFactor = 1.75f; // × the vigor an enemy pays to block a heavy (with its 1.7× damage: ~3× a light's)
         public const float ShieldCoverAngle = 60;       // degrees off its front within which an enemy's shield stops a shot
-        public const float ElementResist = 0.5f, ElementWeak = 1.5f;
         public const float SlimePierce = 0.5f, SlimeBlunt = 1.5f; // gel: a thrust goes through, a blow splatters it
         public const float ArmouredSlash = 0.8f, ArmouredBlunt = 1.25f;
         public const float AreaShare = 0.5f;            // a spell's burst (Area trait): what it hits takes it all, the rest nearby this share
@@ -237,6 +237,73 @@ namespace AdventurersGuild.Core
         // ---- Hit feel (read by the presentation) ----
         public const float HitStopLight = 0.05f, HitStopHeavy = 0.1f, HitStopParry = 0.18f;
         public const float AimAssistAngle = 30, AimAssistMaxTurn = 15; // degrees; melee only: shots go where the player looks
+    }
+
+    // Elemental resistances (author, 2026-11-28): one share per Element on every creature and on the player, 0 by default; only
+    // race or species, spells and items change them. Positive: that share of the damage is taken off; negative: vulnerable.
+    public static class ResistTuning
+    {
+        public const float Min = -1f, Max = 0.9f;      // a resistance counts within −100 % (double damage) .. +90 %
+        // An elemental creature against its own element and against its opposite: the old fixed ×0.5 and ×1.5.
+        public const float OwnElement = 0.5f, OppositeElement = -0.5f;
+    }
+
+    // Barriers (author, 2026-11-28). Points of Barrera de Mago in % of the caster's max mana; of Barrera Protectora in % of
+    // healing power (what a heal of that % would restore: Toque de Alivio heals 80 %).
+    public static class BarrierTuning
+    {
+        public const float MageBarrierManaPercent = 30f, MageBarrierSeconds = 20f;
+        public const float ProtectiveBarrierPercent = 80f, ProtectiveBarrierSeconds = 15f;
+    }
+
+    // A barrier with its own life over one fighter: it takes all incoming damage (blows, shots, spells, damage over time, walls
+    // and falls) after defence and resistances, until it breaks or its time runs out. Healing never touches it.
+    public sealed class Barrier
+    {
+        public float Points { get; private set; }
+        public float Max { get; private set; }
+        public float Seconds { get; private set; } // left; PositiveInfinity: until it breaks
+        public string Owner { get; private set; }  // who raised it (a name, for messages)
+        public bool Broken { get; private set; }   // the last one ended broken by damage, not by time
+        public bool Active => Points > 0f && Seconds > 0f;
+        public float Share => Active && Max > 0f ? Points / Max : 0f;
+
+        // A new barrier replaces the one standing unless that one still has more points left. False: nothing changed.
+        public bool Raise(float points, float seconds, string owner = null)
+        {
+            if (float.IsNaN(points) || points <= 0f || float.IsNaN(seconds) || seconds <= 0f) return false;
+            if (Active && Points > points) return false;
+            Points = Max = points;
+            Seconds = seconds;
+            Owner = owner;
+            Broken = false;
+            return true;
+        }
+
+        // Takes the damage first; returns what gets through to health. broke: this damage emptied it.
+        public float Absorb(float damage, out bool broke)
+        {
+            broke = false;
+            if (damage <= 0f || float.IsNaN(damage)) return 0f;
+            if (!Active) return damage;
+            if (damage < Points) { Points -= damage; return 0f; }
+            float through = damage - Points;
+            Clear();
+            Broken = broke = true;
+            return through;
+        }
+
+        // Advances its clock; true on the tick its time runs out.
+        public bool Tick(float dt)
+        {
+            if (!Active || dt <= 0f || float.IsPositiveInfinity(Seconds)) return false;
+            Seconds -= dt;
+            if (Seconds > 0f) return false;
+            Clear();
+            return true;
+        }
+
+        public void Clear() { Points = 0f; Seconds = 0f; Broken = false; }
     }
 
     // What a weapon brings to a fight, from its real numbers and its type's traits.
@@ -397,7 +464,7 @@ namespace AdventurersGuild.Core
     public readonly struct Wound
     {
         public readonly float Damage;
-        public readonly bool Deflected;   // armour or a raised guard took most of it
+        public readonly bool Deflected;   // armour (physical blows only) or a raised guard took most of it
         public readonly bool GuardBroken; // a blow emptied a goblin's guard (or a heavy went through an endless one)
         public Wound(float damage, bool deflected, bool guardBroken) { Damage = damage; Deflected = deflected; GuardBroken = guardBroken; }
     }
@@ -661,10 +728,11 @@ namespace AdventurersGuild.Core
             return f;
         }
 
-        public static float ElementFactor(Element defender, Element attack) =>
-            attack == Element.None || defender == Element.None ? 1
-            : attack == defender ? CombatTuning.ElementResist
-            : attack == Opposite(defender) ? CombatTuning.ElementWeak : 1;
+        // Slash, pierce and blunt meet armour and DEF; magic meets DEF MAG and the resistance to its element.
+        public static bool IsPhysical(DamageKind kind) => kind != DamageKind.Magic;
+
+        // What a resistance leaves of the damage: 1 − it, the resistance kept within ResistTuning.Min..Max (negative: vulnerable).
+        public static float ResistFactor(float resistance) => 1 - Math.Clamp(resistance, ResistTuning.Min, ResistTuning.Max);
 
         public static Element Opposite(Element e) => e switch
         {
@@ -675,12 +743,16 @@ namespace AdventurersGuild.Core
         // What a blow does to an enemy. guarding: the enemy's guard is up and the blow comes from the front. vigor: the enemy's,
         // paid for a blocked blow by the player's block maths (Defend), a heavy × HeavyGuardVigorFactor × heavyGuardFactor
         // (Rompeguardias); run dry, the guard breaks. null: an endless guard, which only a heavy breaks.
+        // A weapon's blow is physical (its kind against that body, then DEF) with its elemental share on top; a magic blow is
+        // wholly of its element (none: mana). Magic and elemental damage meet DEF MAG and the target's resistance to the element,
+        // and armour never deflects a magic blow.
         public static Wound DamageTo(EnemySpec target, Blow b, bool fromBehind, bool staggered, bool guarding, Vigor vigor = null, double now = 0,
             float heavyGuardFactor = 1)
         {
-            float physical = b.Damage * KindFactor(target, b.Kind);
-            float elemental = b.Damage * b.ElementShare * ElementFactor(target.Element, b.Element);
-            float total = physical + elemental;
+            bool physical = IsPhysical(b.Kind);
+            float magicLeft = (1 - target.Reduction(true)) * ResistFactor(target.Resistance(b.Element));
+            float main = physical ? b.Damage * KindFactor(target, b.Kind) * (1 - target.Reduction(false)) : b.Damage * magicLeft;
+            float total = main + b.Damage * b.ElementShare * magicLeft;
             bool deflected = false, broken = false;
             if (fromBehind) total *= CombatTuning.BackstabMultiplier;
             else if (guarding && !staggered)
@@ -696,7 +768,7 @@ namespace AdventurersGuild.Core
                     deflected = !broken;
                 }
             }
-            else if (target.Armoured && !staggered && !b.Heavy)
+            else if (physical && target.Armoured && !staggered && !b.Heavy)
             {
                 total *= CombatTuning.ArmourFrontFactor;
                 deflected = true;

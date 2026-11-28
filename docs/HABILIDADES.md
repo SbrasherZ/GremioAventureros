@@ -59,7 +59,7 @@ Ejemplo: `Cono 3 m 120° · recta · físico · daño 90 % + Sangrado · 15 vigo
 
 ## 2. Las 40 habilidades
 
-**Actualización 2026-11-22 (autor): las cinco de cada clase se desbloquean solas en los niveles 1, 4, 8, 12 y 15** (la quinta con el ascenso a E). Los niveles «Nv» de las tablas de abajo (1, 5, 10, 18, 26) son del calendario viejo: mandan los nuevos; el orden de las cinco no cambia. Las tablas del Tirador y el Hechicero (§2.5 y §2.6) están además superadas por `DECISIONES.md` y `Core/Skills.cs`. Todas caben a la vez en la barra (5 ranuras más el ataque básico). Detalle de las dos clases nuevas (Caballero y Ladrón): `borradores/habilidades_faltantes.md`.
+**Actualización 2026-11-22 (autor): las cinco de cada clase se desbloquean solas en los niveles 1, 4, 8, 12 y 15** (la quinta con el ascenso a E). Los niveles «Nv» de las tablas de abajo (1, 5, 10, 18, 26) son del calendario viejo: mandan los nuevos; el orden de las cinco no cambia. Las tablas del Tirador y el Hechicero (§2.5 y §2.6) están además superadas por `DECISIONES.md` y `Core/Skills.cs`. Todas caben a la vez en la barra (5 ranuras más el ataque básico). Detalle de las dos clases nuevas (Caballero y Ladrón): `borradores/habilidades_faltantes.md`. **Actualización 2026-11-28 (autor)**: en el Hechicero, **Barrera de Mago** reemplaza a Onda de Maná (nivel 4); en el Sanador, **Barrera Protectora** reemplaza a Manto Sereno (nivel 8) y la limpieza pasa a Círculo de Alivio (§2.6 y §2.8).
 
 (Texto anterior: se desbloqueaban en los niveles 1, 5, 10, 18 y 26, las dos primeras en F y las tres últimas en E.)
 
@@ -150,6 +150,8 @@ En la columna Animación, **M** = clip del moveset básico que ya existe para el
 - **Escala con**: INT.
 - **Deja para las vías**: dominio de elementos y reacciones complejas (Elemental; la base solo tiene una reacción, como pasiva opcional), escudos y teletransporte (Arcano), ilusiones y miedo (Ilusionista), bonos de grupo (Bardo).
 
+**Cambio del 2026-11-28 (lo construido manda en `Core/Skills.cs`)**: las cinco de hoy son Dardos Mágicos, **Barrera de Mago**, Chispa del Foco, Orbe Arcano y Rayo de Maná. Barrera de Mago (nivel 4) reemplaza a Onda de Maná: `Propio · maná · barrera del 30 % del maná máximo durante 20 s · 25 maná · 0 s · 30 s`. La barrera absorbe todo el daño que entra hasta romperse o vencer. Costo y enfriamiento los puso la sesión, a confirmar.
+
 | Nv | Habilidad | Receta | Qué hace / para qué sirve en grupo | Potencia | Animación |
 |---|---|---|---|---|---|
 | 1 | **Dardo Ígneo** | Proyectil 25 m · recta · fuego · daño 110 % + Quemadura · 10 maná · 0,4 s · 3 s | Su ataque de todos los días; deja quemando | INT | M: lanzar |
@@ -178,14 +180,14 @@ En la columna Animación, **M** = clip del moveset básico que ya existe para el
 - **Rol en el grupo**: curación directa y cura de estados. Tiene un ataque de luz para no quedar inútil si va solo o en pareja.
 - **Recurso**: maná.
 - **Escala con**: SAB (curación y daño de luz); CAR agranda el radio de su área de curación (encaja con "alcance de bonos al grupo").
-- **Deja para las vías**: Regeneración y curación en el tiempo (Clérigo), bonos de daño o velocidad (Heraldo), curar haciendo daño (Inquisidor), recibir el daño de otros y escudos (Mártir). El Sanador base cura **lo que ya pasó**; no previene ni absorbe.
+- **Deja para las vías**: Regeneración y curación en el tiempo (Clérigo), bonos de daño o velocidad (Heraldo), curar haciendo daño (Inquisidor), recibir el daño de otros y escudos (Mártir). El Sanador base cura **lo que ya pasó**; no previene ni absorbe. (Cambiado el 2026-11-28: la Barrera Protectora absorbe; los escudos mayores y recibir el daño de otros siguen siendo del Mártir.)
 
 | Nv | Habilidad | Receta | Qué hace / para qué sirve en grupo | Potencia | Animación |
 |---|---|---|---|---|---|
 | 1 | **Toque de Alivio** | Aliado 15 m · marcado · luz · curación 160 % · 15 maná · 0,8 s · 2 s | Su curación de siempre, a un aliado marcado | SAB | M\*: lanzar (mano izquierda) |
 | 5 | **Chispa de Alba** | Proyectil 20 m · recta · luz · daño 130 % · 10 maná · 0,5 s · 4 s | Ataque a distancia para cuando no hay a quien curar | SAB | M\*: lanzar |
-| 10 | **Manto Sereno** | Aliado 15 m · marcado · luz · Bendición + limpiar · 15 maná · 0 s · 8 s | Quita un estado (veneno, quemadura…) y protege de los siguientes | SAB (duración) | M\*: lanzar (mano abierta) |
-| 18 | **Círculo de Alivio** | Área 5 m · suelo 20 m · luz · curación 150 % a todos los aliados dentro · 35 maná · 1,2 s · 14 s | Curación de grupo preparada; hay que juntarse para recibirla | SAB, CAR (radio) | N\*: plantar |
+| 8 | **Barrera Protectora** (2026-11-28, reemplaza a Manto Sereno) | Aliado 15 m · marcado · luz · barrera del 80 % del poder de curación durante 15 s · 20 maná · 0,6 s · 20 s | Pone sobre un aliado (o sobre sí mismo) una barrera que absorbe todo el daño hasta romperse o vencer. Costo y enfriamiento los puso la sesión, a confirmar | SAB | M\*: lanzar (mano abierta) |
+| 18 | **Círculo de Alivio** | Área 5 m · suelo 20 m · luz · curación 150 % + limpiar (desde el 2026-11-28) a todos los aliados dentro · 35 maná · 1,2 s · 14 s | Curación de grupo preparada; hay que juntarse para recibirla | SAB, CAR (radio) | N\*: plantar |
 | 26 | **Socorro Inmediato** | Aliado 20 m · marcado · luz · curación 280 % + limpiar · 30 maná · 0 s · 40 s | El botón de emergencia: cura grande sin preparación | SAB | N\*: alzar el foco |
 
 \* El Sanador lleva maza en la mano derecha (su moveset básico) y un foco en la izquierda; sus habilidades usan los clips de mano izquierda que comparte con Hechicero y Brujo.
@@ -353,8 +355,8 @@ En cada tabla, los valores van del rango 1 al 5. **(R)** = regla.
 | Alivio | **Manos Tibias** | +4 / 8 / 12 / 16 / 20 % curación | Triaje |
 | Alivio | **Palabra Breve** | −6 / 12 / 18 / 24 / 30 % preparación de curaciones | Manos Tibias |
 | Alivio | **Triaje** (R) | Curar a un aliado bajo 35 % de vida cura +40 %; sobre 80 %, −30 %. Cambia el ritmo: esperar el momento justo | Manos Tibias, Socorro Inmediato |
-| Amparo | **Amparo Largo** | Bendición dura +2 / 4 / 6 / 8 / 10 s | Mano Limpia |
-| Amparo | **Mano Limpia** | Manto Sereno −1 s de enfriamiento por rango; Socorro Inmediato −2 s por rango | Amparo Largo |
+| Amparo | **Amparo Largo** | Bendición dura +2 / 4 / 6 / 8 / 10 s (sin efecto desde el 2026-11-28: ninguna habilidad del Sanador da Bendición; pendiente del autor) | Mano Limpia |
+| Amparo | **Mano Limpia** | Manto Sereno −1 s de enfriamiento por rango; Socorro Inmediato −2 s por rango (desde el 2026-11-28, sin Manto Sereno: −1 a −5 s a las que limpian, Círculo de Alivio y Socorro Inmediato) | Amparo Largo |
 | Amparo | **Mano Firme** (R) | Las preparaciones no se interrumpen al recibir golpes y te mueves al 70 % mientras preparas. A cambio, preparación +25 % | Palabra Breve, Círculo de Alivio |
 | Autosuficiencia | **Fuente Serena** | −5 / 10 / 15 / 20 / 25 % maná de curaciones | Manos Tibias |
 | Autosuficiencia | **Luz Severa** | +6 / 12 / 18 / 24 / 30 % daño de luz | Fuente Serena, Chispa de Alba |
@@ -480,7 +482,7 @@ Pago = 10 (franquicia: lo que vale un ataque básico gratis)
 | Brujo | Precio de Sangre | 38,0 | 36,9 | 1,03 | la vida le cuesta menos al Brujo (se cura drenando) |
 | Sanador | Toque de Alivio | 23,0 | 21,1 | 1,09 | |
 | Sanador | Chispa de Alba | 17,0 | 18,5 | 0,92 | |
-| Sanador | Manto Sereno | 17,0 | 17,8 | 0,96 | |
+| Sanador | Barrera Protectora | sin calcular | sin calcular | | reemplazó a Manto Sereno (17,0 / 17,8 / 0,96) el 2026-11-28 |
 | Sanador | Círculo de Alivio | 35,0 | 35,4 | 0,99 | |
 | Sanador | Socorro Inmediato | 39,0 | 37,5 | 1,04 | |
 
@@ -677,7 +679,7 @@ Hacia la especialización: Toque de Gracia → **Clérigo**: + Regeneración. So
 | Tirador | Daño a distancia, empujes | Vigor | Disparo Tenso · Flecha de Impacto · Par de Saetas · Repliegue · Aguacero de Plumas | Precisión, Cadencia, Posición |
 | Hechicero | Área y control elemental | Maná | Dardo Ígneo · Abanico de Escarcha · Rama de Relámpago · Orbe Estallante · Lanza de Hielo | Ruina, Dominio, Flujo |
 | Brujo | Debilitar (Maldición), desgaste, autosuficiente | Maná + vida | Saeta Umbría · Marca del Ocaso · Sorbo Vital · Charco de Penumbra · Precio de Sangre | Desgaste, Sangre, Ocaso |
-| Sanador | Curación directa y cura de estados | Maná | Toque de Alivio · Chispa de Alba · Manto Sereno · Círculo de Alivio · Socorro Inmediato | Alivio, Amparo, Autosuficiencia |
+| Sanador | Curación directa y cura de estados | Maná | Toque de Alivio · Chispa de Alba · Barrera Protectora · Círculo de Alivio · Socorro Inmediato | Alivio, Amparo, Autosuficiencia |
 
 Un grupo típico de 4: Caballero + Sanador + dos de daño (uno cuerpo a cuerpo, uno a distancia). Sin Caballero, un Guerrero "Muro que pega" o un Luchador "Sombra Esquiva" sostienen la línea; sin Sanador, el Brujo se cura solo y el resto depende de pociones.
 

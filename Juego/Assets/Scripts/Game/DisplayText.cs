@@ -120,14 +120,14 @@ public static class DisplayText
         "fall_back" => "Saltás hacia atrás disparando.",
         "feather_downpour" => "Lluvia de flechas sobre un punto.",
         "magic_darts" => "Tres dardos de maná que persiguen.",
-        "mana_wave" => "Onda frontal que daña y empuja.",
+        "mage_barrier" => "Barrera propia hecha de tu maná: absorbe todo el daño hasta romperse.",
         "focus_spark" => "Disparo del elemento de tu foco, con su estado.",
         "arcane_orb" => "Explosión preparada sobre un punto.",
         "mana_beam" => "Rayo largo que atraviesa a todos en línea.",
         "soothing_touch" => "Cura a un aliado, o a vos.",
         "dawn_spark" => "Proyectil de luz para atacar de lejos.",
-        "serene_mantle" => "Le quita estados a un aliado y lo protege.",
-        "relief_circle" => "Círculo que cura a todos los que estén dentro.",
+        "protective_barrier" => "Barrera sobre un aliado, o sobre vos: absorbe todo el daño hasta romperse.",
+        "relief_circle" => "Círculo que cura y quita un estado a todos los que estén dentro.",
         "swift_succour" => "Cura grande al instante, para emergencias.",
         "umbral_bolt" => "Proyectil oscuro que persigue.",
         "dusk_mark" => "Maldice al objetivo.",
@@ -234,9 +234,9 @@ public static class DisplayText
         "advantage_leap" => "Salto Ventajoso", "ambush" => "Emboscada",
         "volley_burst" => "Ráfaga", "arrow_fan" => "Abanico de Flechas", "twin_bolts" => "Par de Saetas",
         "fall_back" => "Repliegue", "feather_downpour" => "Aguacero de Plumas",
-        "magic_darts" => "Dardos Mágicos", "mana_wave" => "Onda de Maná", "focus_spark" => "Chispa del Foco",
+        "magic_darts" => "Dardos Mágicos", "mage_barrier" => "Barrera de Mago", "focus_spark" => "Chispa del Foco",
         "arcane_orb" => "Orbe Arcano", "mana_beam" => "Rayo de Maná",
-        "soothing_touch" => "Toque de Alivio", "dawn_spark" => "Chispa de Alba", "serene_mantle" => "Manto Sereno",
+        "soothing_touch" => "Toque de Alivio", "dawn_spark" => "Chispa de Alba", "protective_barrier" => "Barrera Protectora",
         "relief_circle" => "Círculo de Alivio", "swift_succour" => "Socorro Inmediato",
         "umbral_bolt" => "Saeta Umbría", "dusk_mark" => "Marca del Ocaso", "vital_sip" => "Sorbo Vital",
         "penumbra_pool" => "Charco de Penumbra", "blood_price" => "Precio de Sangre", _ => r.Id,
@@ -340,6 +340,9 @@ public static class DisplayText
     public static string Of(Stat s) => StatNames[(int)s];
     public static string Lesson(Species s) => Lessons[(int)s];
     public static string Of(Element e) => e == Element.None ? "sin elemento" : ElementNames[(int)e];
+    static readonly string[] DamageElementNames = { "maná", "fuego", "hielo", "rayo", "naturaleza", "luz", "oscuridad" }; // Element order
+    // The element as a kind of damage, for resistances: magic with no element is mana.
+    public static string DamageOf(Element e) => DamageElementNames[(int)e];
 
     static readonly string[] StageNames = { "la parcela", "los cimientos", "la estructura", "la cabaña", "la casa", "la mansión" }; // HomeStage order
     public static string Of(HomeStage s) => StageNames[(int)s];

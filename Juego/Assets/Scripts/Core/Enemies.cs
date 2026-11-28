@@ -30,6 +30,7 @@ namespace AdventurersGuild.Core
         public float Windup, Active, Recovery, Damage, Reach, Radius;
         public bool Heavy, Unblockable, Ranged, GuardCrush, Knockback;
         public bool Body; // the whole body is thrown into it (a hop, a lunge, a charge): its weight shoves, not a weapon's
+        public bool Spell; // magic damage (a focus's bolt, a mana recipe): it meets DEF MAG and resistances, and armour does not deflect it
         // A heavy's side, from the attacker's own body: the player's guard must turn to it (CombatRules.GuardSide), and the
         // wind-up shows it (GoblinBody). Thrust: from the front, met from any side (thrusts and every body blow).
         public HeavyArc Arc = HeavyArc.Thrust;
@@ -68,6 +69,10 @@ namespace AdventurersGuild.Core
         public const float CastBase = 0.35f;         // seconds added to a recipe's Prep as the wind-up
         public const float CastActive = 0.1f, CastRecovery = 0.6f, StepRecovery = 0.05f;
         public const float Range = 10;               // preferred range
+        // A robe and wards: little against steel, a fair share off a spell (defence points, DefenceRules.Reduction: 9 % and 29 %).
+        public const float PhysicalDefence = 10, MagicalDefence = 40;
+        // It opens the fight under a barrier, as Barrera de Mago would give it: that share of its mana, until broken.
+        public const float OpeningBarrier = Mana * BarrierTuning.MageBarrierManaPercent / 100f;
         public const int SkillCount = 2;
         public static readonly float[] SkillWeights = { 1f, 1f, 1f, 1f, 0.15f }; // SkillCatalog.Sorcerer order
         public const int PassivesMin = 1, PassivesMax = 2, PassiveRank = 2;
@@ -77,6 +82,16 @@ namespace AdventurersGuild.Core
             PassiveId.Concentration, PassiveId.AgileTongue, PassiveId.LongWave,
             PassiveId.ColdMind, PassiveId.Overcharge, PassiveId.ExtraProjectile, PassiveId.OpenChannel,
         };
+    }
+
+    // Enemy DEF and DEF MAG, in the defence points the player's armour gives (DefenceRules): the Armoured trait and the chief
+    // wear bronze plate. That plate replaces the trait's old extra health: ArmouredHealthFactor × the plate's physical
+    // reduction keeps its toughness against weapons (0.9 / (1 − 0.359) = 1.40, the old ×1.4); against magic it has little.
+    public static class EnemyDefenceTuning
+    {
+        public const Armour ArmouredSet = Armour.Plate;
+        public const int ArmouredTier = 0;
+        public const float ArmouredHealthFactor = 0.9f;
     }
 
     // Balance numbers for elite enemies: a step between a common minion and a boss.
@@ -99,6 +114,7 @@ namespace AdventurersGuild.Core
         public float Health, Poise, Vigor, Weight, MoveSpeed, Height, Radius, PreferredRange, AttackCooldown;
         public int Xp;
         public string Teaches; // the lesson it is there for (text for the author; the HUD has it in Spanish)
+        public float[] Resist; // racial resistances as shares, by Element (index 0: mana); null: none
         public EnemyAttack[][] Combos; // each a chain of steps; the AI picks one per attack
     }
 
@@ -117,6 +133,7 @@ namespace AdventurersGuild.Core
         public PassiveId[] Passives; // the shaman's passives (null for everything else)
         public int? Pericia; // optional override (1..100, e.g. set by DungeonDirector on the boss); null keeps EnemyPericia.Roll's default roll
         public float Empower = 1; // combat multiplier (e.g. Blood Moon); ignored for a Duelist
+        public float OpeningBarrier; // points of the barrier it starts the fight under (Core/Barrier), until broken; 0: none
 
         public EnemySpec CopyWithSeed(int seed)
         {
@@ -162,7 +179,31 @@ namespace AdventurersGuild.Core
         public bool Armoured => Has(EnemyTrait.Armoured) || Species == Species.HobgoblinChief;
         public bool IsBoss => Species == Species.HobgoblinChief;
 
-        public float MaxHealth => Duelist != null ? StatRules.MaxHealth(Duelist.Stats) : Data.Health * (Has(EnemyTrait.Agile) ? 0.8f : 1) * (Has(EnemyTrait.Armoured) ? 1.4f : 1)
+        // DEF and DEF MAG in defence points: plate on the Armoured trait and the chief, the shaman's warded robe, bare hide on the rest.
+        // shortcut: a Duelist has none, adventurers' gear does not count in the arena yet; give it its armour's DefenceRules.Defence then.
+        public float PhysicalDefence => Defence(false);
+        public float MagicalDefence => Defence(true);
+        float Defence(bool magical) => Duelist != null ? 0
+            : Armoured ? DefenceRules.Defence(EnemyDefenceTuning.ArmouredSet, EnemyDefenceTuning.ArmouredTier, magical)
+            : Weapon == GoblinWeapon.Focus ? (magical ? ShamanTuning.MagicalDefence : ShamanTuning.PhysicalDefence) : 0;
+        public float Reduction(bool magical) => DefenceRules.Reduction(Defence(magical));
+
+        // Its resistance to an element as a share (negative: vulnerable): its species' own, and an elemental creature resists
+        // its element and is weak to the opposite one. Element.None is mana.
+        public float Resistance(Element e)
+        {
+            float r = Data.Resist != null ? Data.Resist[(int)e] : 0;
+            if (e != Element.None && Element != Element.None)
+                r += e == Element ? ResistTuning.OwnElement : e == CombatRules.Opposite(Element) ? ResistTuning.OppositeElement : 0;
+            return r;
+        }
+
+        // The element of one of its blows: none for a weapon's; a spell carries its recipe's, or pure mana if the recipe says
+        // so, else the caster's own (its focus's).
+        public Element ElementOf(EnemyAttack a) => a == null || !a.Spell || a.Recipe is { Pure: true } ? Element.None
+            : a.Recipe != null && a.Recipe.Element != Element.None ? a.Recipe.Element : Element;
+
+        public float MaxHealth => Duelist != null ? StatRules.MaxHealth(Duelist.Stats) : Data.Health * (Has(EnemyTrait.Agile) ? 0.8f : 1) * (Has(EnemyTrait.Armoured) ? EnemyDefenceTuning.ArmouredHealthFactor : 1)
             * (Has(EnemyTrait.Brutish) ? 1.4f : 1) * (Small ? 0.35f : 1) * (Elite != EliteKind.None ? EliteTuning.HealthFactor : 1) * Empower;
 
         // Enemy max health scaled for the kingdom (Ascuria +10 %); duelists are adventurers, never dungeon monsters.
@@ -317,7 +358,7 @@ namespace AdventurersGuild.Core
             },
             new SpeciesData
             {
-                Species = Species.HobgoblinChief, Health = H(25), Poise = 70, Vigor = 160, Weight = 170, MoveSpeed = 2.4f, Height = 1.9f, Radius = 0.6f, PreferredRange = 1.9f, AttackCooldown = 1.4f, Xp = 200,
+                Species = Species.HobgoblinChief, Health = H(16), Poise = 70, Vigor = 160, Weight = 170, MoveSpeed = 2.4f, Height = 1.9f, Radius = 0.6f, PreferredRange = 1.9f, AttackCooldown = 1.4f, Xp = 200,
                 Teaches = "break a guard with heavies or from behind; read the red, unblockable blow",
                 Combos = new[]
                 {
@@ -353,8 +394,8 @@ namespace AdventurersGuild.Core
         static readonly EnemyAttack[][] Bow = { new[] { Shot(A("arrow", 0.9f, 0.05f, 0.35f, 8, 22)), Shot(A("arrow", 0.55f, 0.05f, 1.2f, 8, 22)) }, new[] { Shot(A("arrow", 0.9f, 0.05f, 1.2f, 8, 22)) } };
         static readonly EnemyAttack[][] Focus =
         {
-            new[] { Shot(A("mana_bolt", ShamanTuning.BasicWindup, ShamanTuning.BoltActive, ShamanTuning.CastRecovery, ShamanTuning.BasicDamage, ShamanTuning.BoltReach)) },
-            new[] { ManaCost(Shot(A("charged_bolt", ShamanTuning.ChargedWindup, ShamanTuning.BoltActive, ShamanTuning.CastRecovery, ShamanTuning.ChargedDamage, ShamanTuning.BoltReach)), ShamanTuning.ChargedMana) },
+            new[] { Bolt(A("mana_bolt", ShamanTuning.BasicWindup, ShamanTuning.BoltActive, ShamanTuning.CastRecovery, ShamanTuning.BasicDamage, ShamanTuning.BoltReach)) },
+            new[] { ManaCost(Bolt(A("charged_bolt", ShamanTuning.ChargedWindup, ShamanTuning.BoltActive, ShamanTuning.CastRecovery, ShamanTuning.ChargedDamage, ShamanTuning.BoltReach)), ShamanTuning.ChargedMana) },
         };
         static readonly EnemyAttack[][] Claws = { new[] { From(HeavyArc.Right, Heavy(A("heavy_claw", 0.6f, 0.1f, 0.15f, 8, 1.3f))), A("claw", 0.3f, 0.1f, 0.7f, 8, 1.3f) } };
 
@@ -367,6 +408,7 @@ namespace AdventurersGuild.Core
         static EnemyAttack BodyBlow(EnemyAttack a) { a.Body = true; return a; }
         static EnemyAttack Bleeds(EnemyAttack a) { a.Inflicts = Status.Bleed; return a; }
         static EnemyAttack Shot(EnemyAttack a) { a.Ranged = true; return a; }
+        static EnemyAttack Bolt(EnemyAttack a) { a.Ranged = true; a.Spell = true; return a; } // a focus's basic attack: magic damage
         static EnemyAttack ManaCost(EnemyAttack a, float mana) { a.Mana = mana; return a; }
 
         public const float DuelBladeReach = 1.7f;
@@ -405,7 +447,7 @@ namespace AdventurersGuild.Core
             }
             float stepReach = (r.Shape == SkillShape.Melee || (r.Shape == SkillShape.Self && dash > 0)) && r.Range <= 0 ? reach : r.Range;
             float radius = r.Shape == SkillShape.Area ? r.Range : r.Shape == SkillShape.Ground ? r.Radius : 0;
-            bool selfBuff = r.Shape == SkillShape.Self && grants != null && damage <= 0;
+            bool selfBuff = r.Shape == SkillShape.Self && (grants != null || SkillRules.Shields(r)) && damage <= 0;
             // shortcut: enemy shots ignore Homing, they are aimed at the foe; upgrade when enemy projectiles can curve.
             var combo = new EnemyAttack[steps];
             for (int i = 0; i < steps; i++)
@@ -427,6 +469,7 @@ namespace AdventurersGuild.Core
                     Heavy = heavy,
                     Arc = heavy ? HeavyArc.Overhead : HeavyArc.Thrust,
                     Ranged = r.Shape == SkillShape.Shot,
+                    Spell = mana,
                     Knockback = push,
                     Power = pushPower,
                     ForcedPush = forcedPush,
@@ -643,7 +686,8 @@ namespace AdventurersGuild.Core
             for (int i = 0, p = 0; i < pool.Length; i++)
                 if (pPicked[i]) passives[p++] = pool[i];
 
-            return new EnemySpec { Species = Species.Goblin, Element = element, Weapon = GoblinWeapon.Focus, Seed = seed, Skills = skills, Passives = passives };
+            return new EnemySpec { Species = Species.Goblin, Element = element, Weapon = GoblinWeapon.Focus, Seed = seed, Skills = skills, Passives = passives,
+                OpeningBarrier = ShamanTuning.OpeningBarrier };
         }
 
         // A wave for the arena. In a group, every enemy of a species shares the same modifiers (enemigos.md §5.2): learnt on the

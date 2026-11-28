@@ -507,6 +507,7 @@ public sealed partial class ArenaBootstrap
         // Health bar (red/yellow/green by shown fraction, ticks, label "<cur>/<max>")
         var hpRect = new Rect(barsX, plateRect.yMax + rowGap, barW, hpH);
         DrawFancyBar(hpRect, "player.hp", Player.Health / Player.MaxHealth, HealthRed, $"{Mathf.Max(0f, Player.Health):0}/{Player.MaxHealth:0}", ticks: true);
+        DrawBarrierStrip(hpRect, Player.Barrier, s);
 
         // Stamina bar (Vigor in code, "resistencia" on screen; label only when not full)
         var vigRect = new Rect(barsX, hpRect.yMax + rowGap, barW, vigH);
@@ -791,6 +792,7 @@ public sealed partial class ArenaBootstrap
             float bw = Mathf.Round(86f * s), bh = Mathf.Round(7f * s);
             string barLabel = ShowNumbers ? $"{e.Health:0}/{e.MaxHealth:0}" : null;
             DrawFancyBar(new Rect(sx - bw * 0.5f, sy - bh * 0.5f, bw, bh), $"enemy.{e.GetHashCode()}", e.Health / e.MaxHealth, HealthRed, barLabel, ticks: false);
+            DrawBarrierStrip(new Rect(sx - bw * 0.5f, sy - bh * 0.5f, bw, bh), e.Barrier, s);
 
             string state = StateTag(e);
             string carried = e.Spec.Species == Species.Goblin && e.Spec.Duelist == null ? DisplayText.Carried(e.Spec.Weapon) : "";
@@ -849,6 +851,7 @@ public sealed partial class ArenaBootstrap
             string bossLabel = ShowNumbers ? $"{Mathf.Max(0f, boss.Health):0}/{boss.MaxHealth:0}" : null;
             var barRect = new Rect(w * 0.5f - barW * 0.5f, topY + titleH + Mathf.Round(3f * s), barW, barH);
             DrawFancyBar(barRect, $"boss.{boss.GetHashCode()}", boss.Health / boss.MaxHealth, HealthRed, bossLabel, ticks: true);
+            DrawBarrierStrip(barRect, boss.Barrier, s);
 
             // Boss statuses, buffs, and StateTag under the boss bar.
             float bTagX = barRect.x;
@@ -942,6 +945,7 @@ public sealed partial class ArenaBootstrap
             GUI.color = Color.white;
             DrawFancyBar(new Rect(x + nameW + Mathf.Round(4f * s), y + Mathf.Round(3f * s), barW, barH),
                 $"party.{e.GetHashCode()}", e.Health / e.MaxHealth, HealthGreen, $"{Mathf.Max(0, e.Health):0}/{e.MaxHealth:0}", ticks: false);
+            DrawBarrierStrip(new Rect(x + nameW + Mathf.Round(4f * s), y + Mathf.Round(3f * s), barW, barH), e.Barrier, s);
             y += rowH;
         }
     }
@@ -951,6 +955,21 @@ public sealed partial class ArenaBootstrap
         if (shownFraction > HealthGreenAbove) return HealthGreen;
         if (shownFraction >= HealthYellowAbove) return HealthYellow;
         return HealthRed;
+    }
+
+    // A fighter's barrier (Core/Barrier): a thin strip just over its health bar, as full as the barrier is.
+    const float BarrierStripHeight = 3f; // pixels at interface scale 1
+    void DrawBarrierStrip(Rect healthBar, Barrier barrier, float scale)
+    {
+        if (barrier == null || !barrier.Active) return;
+        float t = Mathf.Max(2f, Mathf.Round(BarrierStripHeight * scale));
+        var strip = new Rect(healthBar.x, healthBar.y - t - 1f, healthBar.width, t);
+        var prev = GUI.color;
+        GUI.color = new Color(0f, 0f, 0f, 0.55f);
+        GUI.DrawTexture(strip, Texture2D.whiteTexture);
+        GUI.color = CombatFx.PureTint;
+        GUI.DrawTexture(new Rect(strip.x, strip.y, strip.width * barrier.Share, t), Texture2D.whiteTexture);
+        GUI.color = prev;
     }
 
     void DrawFancyBar(Rect r, string id, float fraction, Color fill, string label, bool ticks, bool isHealth = true)

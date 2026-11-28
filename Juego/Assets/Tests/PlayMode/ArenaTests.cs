@@ -256,7 +256,7 @@ public class ArenaTests : ArenaFixture
             Arena.Clear();
             Arena.SelectLoadout(6, i == 0 ? 1 : 2); // version 2: the wand and an orb; version 3: the same wand alone
             Assert.AreEqual(i == 0, Player.Loadout.Off != null);
-            // Armoured: most of a bolt from the front is deflected, so even a strong one leaves it alive to measure the next.
+            // A wand's bolt is magic, which armour no longer deflects; the basic bolt is weak enough to leave the slime alive to measure it.
             var slime = SpawnInFront(new EnemySpec { Species = Species.Slime, Trait = EnemyTrait.Armoured, Seed = 3 }, 3.5f);
             yield return Ready(slime);
             float before = slime.Health;
@@ -516,20 +516,27 @@ public class ArenaTests : ArenaFixture
         Assert.GreaterOrEqual(Player.Hits, hits + 1, "at least one arrow of the fan landed");
     }
 
-    // The Sorcerer's build puts its skills on the bar; key 2 with a focus: Onda de Maná damages the goblin in front and spends 20 mana.
+    // The Sorcerer's build puts its skills on the bar; key 2 with a focus: Barrera de Mago raises a barrier worth its share of
+    // max mana and spends its 25 mana.
     [UnityTest]
-    public IEnumerator Key2WithAFocusCastsManaWaveThatDamagesTheEnemyInFront()
+    public IEnumerator Key2WithAFocusRaisesTheMageBarrier()
     {
         Arena.UseBuild(StatRules.Suggested(AdventurerClass.Sorcerer, SkillTuning.UnlockLevels[4]), "hechicero", AdventurerClass.Sorcerer);
         Arena.SelectLoadout(4, 0);
         Assert.AreSame(SkillCatalog.Sorcerer, Player.Skills.Slots);
-        var goblin = SpawnInFront(Goblin(GoblinWeapon.Club), 2.5f);
-        yield return Ready(goblin);
-        float before = goblin.Health, mana = Player.Mana.Current, vigor = Player.Vigor.Current;
+        float mana = Player.Mana.Current, vigor = Player.Vigor.Current, health = Player.Health;
+        Assert.IsFalse(Player.Barrier.Active);
         yield return Press(Key.Digit2);
-        yield return WaitUntil(() => goblin.Health < before, 2, "Onda de Maná lands: " + string.Join(" | ", Arena.Notes));
+        yield return WaitUntil(() => Player.Barrier.Active, 2, "Barrera de Mago goes up: " + string.Join(" | ", Arena.Notes));
+        Assert.AreEqual(Player.Mana.Max * BarrierTuning.MageBarrierManaPercent / 100f, Player.Barrier.Points, 0.5f, "30 % of max mana");
+        Assert.AreEqual(BarrierTuning.MageBarrierSeconds, Player.Barrier.Seconds, 1f);
         Assert.AreEqual(mana - SkillCatalog.Sorcerer[1].Cost, Player.Mana.Current, 0.5f, "paid its mana");
         Assert.AreEqual(vigor, Player.Vigor.Current, 0.01f, "vigor untouched");
+        // Damage goes to the barrier before health.
+        float points = Player.Barrier.Points;
+        Player.HurtForTest(10);
+        Assert.AreEqual(points - 10, Player.Barrier.Points, 0.01f);
+        Assert.AreEqual(health, Player.Health, 0.01f, "health untouched under the barrier");
     }
 
     // A non-interrupting hit during a cast hurts the player without cutting the cast: arcane_orb still lands.
@@ -608,19 +615,25 @@ public class ArenaTests : ArenaFixture
         yield return WaitUntil(() => shaman.State == EnemyState.Engage, 5, "the cast finishes");
     }
 
+    // Combo index of the shaman's Arcane Orb (skills start at combo 2); its first skill is now the instant barrier.
+    static int OrbCombo(EnemySpec spec) => 2 + System.Array.FindIndex(spec.Skills, k => k.Id == "arcane_orb");
+
     [UnityTest]
     public IEnumerator ALightHitDuringAShamansCastWindupDoesNotInterruptIt()
     {
-        var shaman = SpawnInFront(EnemyGenerator.Shaman(1), 1.5f);
+        var spec = EnemyGenerator.Shaman(1);
+        var shaman = SpawnInFront(spec, 1.5f);
         yield return Ready(shaman);
-        shaman.ForceAttack(2);
+        shaman.ForceAttack(OrbCombo(spec));
         Assert.AreEqual(EnemyState.Windup, shaman.State);
         var casting = shaman.Attack;
         Assert.IsTrue(casting.Cast);
-        float hpBefore = shaman.Health;
+        // The shaman opens under a barrier (ShamanTuning.OpeningBarrier), which takes the light hit before its health.
+        float barrierBefore = shaman.Barrier.Points, hpBefore = shaman.Health;
+        Assert.AreEqual(ShamanTuning.OpeningBarrier, barrierBefore, 1e-3f);
         Player.LookAt(shaman.Center);
         yield return Click();
-        yield return WaitUntil(() => shaman.Health < hpBefore, 1, "the light hit lands");
+        yield return WaitUntil(() => shaman.Barrier.Points < barrierBefore || shaman.Health < hpBefore, 1, "the light hit lands");
         Assert.AreEqual(EnemyState.Windup, shaman.State, "a light flinching hit does not cut the cast");
         Assert.AreSame(casting, shaman.Attack, "still winding up the same attack");
     }
@@ -700,9 +713,9 @@ public class ArenaTests : ArenaFixture
         {
             new SkillRecipe { Id = "test_silence", Shape = SkillShape.Melee, Motion = SkillMotion.Basic, Effects = new[] { SkillEffect.Damage(30), SkillEffect.Silence() }, Cost = 10, Prep = 0, Cooldown = 4 },
         });
-        var skill = spec.Skills[0];
+        var skill = spec.Skills[OrbCombo(spec) - 2];
         float manaBefore = shaman.Mana.Current;
-        shaman.ForceAttack(2);
+        shaman.ForceAttack(OrbCombo(spec));
         Assert.AreEqual(EnemyState.Windup, shaman.State);
         Assert.AreEqual(manaBefore - skill.Cost, shaman.Mana.Current, 0.5f);
 
@@ -713,7 +726,7 @@ public class ArenaTests : ArenaFixture
         Assert.LessOrEqual(shaman.Mana.Current, manaBefore - skill.Cost + 2f, "mana stays spent");
         Assert.IsTrue(Arena.Notes.Any(n => n.Contains(": silenciado")), string.Join(" | ", Arena.Notes));
         yield return WaitUntil(() => shaman.State == EnemyState.Engage, 1.5f, "flinch ends");
-        shaman.ForceAttack(2);
+        shaman.ForceAttack(OrbCombo(spec));
         Assert.AreNotEqual(EnemyState.Windup, shaman.State, "combo stays on cooldown");
     }
 

@@ -12,7 +12,9 @@ namespace AdventurersGuild.Core
     public enum SkillShape { Melee, Cone, Area, Self, Shot, Ground, Line, Ally }
     // Homing: the shots curve onto a mark taken at cast (SkillRules.Mark); Value > 0 requires a mark, 0 flies straight if none.
     // InflictElement: inflicts the status of the blow's element (SkillRules.StatusOf). Silence: cuts a cast in progress with loss.
-    public enum SkillEffectKind { Damage, Inflict, SelfDash, Push, Grant, Homing, InflictElement, Silence, Stun, Provoke, BackBonus, Stealth, Riposte, BlinkBehind, Heal, Cleanse, ForcedPush, Slow, GainKi, Drain }
+    // Barrier, ManaBarrier: raise a barrier (Core/Barrier) for the recipe's Duration on the caster (Self) or an ally (Ally);
+    // its points are Value % of healing power, or Value % of the caster's max mana (SkillRules.BarrierPoints).
+    public enum SkillEffectKind { Damage, Inflict, SelfDash, Push, Grant, Homing, InflictElement, Silence, Stun, Provoke, BackBonus, Stealth, Riposte, BlinkBehind, Heal, Cleanse, ForcedPush, Slow, GainKi, Drain, Barrier, ManaBarrier }
     // Self buffs (DISENO.md, "Estados"): Might is Fortaleza (+damage), Haste is Celeridad (+attack and move speed), Guard is Guardia (-damage taken), Bless is Bendición (halves incoming status durations), Flurry is Frenesí (+attack speed only).
     public enum Buff { Might, Haste, Guard, Bless, Flurry }
     // Which existing clip plays it: None (no swing, e.g. a buff), Basic (the basic swing), Heavy (the released heavy, overhead).
@@ -51,6 +53,8 @@ namespace AdventurersGuild.Core
         public static SkillEffect Slow(float seconds) => new SkillEffect(SkillEffectKind.Slow, seconds);
         public static SkillEffect GainKi(float amount) => new SkillEffect(SkillEffectKind.GainKi, amount);
         public static SkillEffect Drain(float percent) => new SkillEffect(SkillEffectKind.Drain, percent);
+        public static SkillEffect Barrier(float percent) => new SkillEffect(SkillEffectKind.Barrier, percent);
+        public static SkillEffect ManaBarrier(float percent) => new SkillEffect(SkillEffectKind.ManaBarrier, percent);
     }
 
     // A skill: shape and measures, element, effects, cost (vigor, mana or ki, plus optional LifeShare), preparation and cooldown in seconds.
@@ -65,6 +69,7 @@ namespace AdventurersGuild.Core
         public int Arrows = 1;     // a Shot's arrows per hit, fanned over Angle; an enemy can take several of them
         public int Hits = 1;       // how many times its damage lands (one swing each, or one every Interval)
         public float Interval;     // > 0: the hits land on their own clock after the one motion, this many seconds apart (SkillPulse)
+        public float Duration;     // seconds the barrier it raises lasts (Barrier, ManaBarrier)
         public Element Element;    // None = the weapon's own kind and element unless Pure is set
         public bool Pure;          // true: carries Element.None regardless of the weapon in hand
         public bool Thrown;        // true: a Shot cast with a melee weapon (thrown dagger)
@@ -105,7 +110,6 @@ namespace AdventurersGuild.Core
         public static readonly float[] FanDamage = { 50, 55, 60, 65, 70 };
         public const int MagicDartsCount = 3;      // Dardos Mágicos: projectiles loosed one after another
         public const float MagicDartsGap = 0.12f;  // Dardos Mágicos: seconds between them
-        public const float ManaWavePower = 40;     // Onda de Maná: push power in the weight contest (near Embestida's 35)
         public const float BeamHalfWidth = 0.6f;   // Rayo de Maná: half-width of the line in metres
         public const float StealthSeconds = 4f;    // Velo de Humo: stealth duration in seconds
         public const float StealthNearRange = 2f;  // metres: enemies still notice a stealthed caster closer than this
@@ -222,9 +226,10 @@ namespace AdventurersGuild.Core
             new SkillRecipe { Id = "magic_darts", Level = SkillTuning.UnlockLevels[0], Shape = SkillShape.Shot, Range = 25, Hits = SkillTuning.MagicDartsCount, Interval = SkillTuning.MagicDartsGap,
                 Motion = SkillMotion.Basic, Resource = SkillResource.Mana, Pure = true,
                 Effects = new[] { SkillEffect.Damage(22.5f), SkillEffect.Homing(false) }, Cost = 10, Prep = 0.3f, Cooldown = 3 },
-            new SkillRecipe { Id = "mana_wave", Level = SkillTuning.UnlockLevels[1], Shape = SkillShape.Cone, Range = 6, Angle = 90,
-                Motion = SkillMotion.Basic, Resource = SkillResource.Mana, Pure = true,
-                Effects = new[] { SkillEffect.Damage(40), SkillEffect.Push(SkillTuning.ManaWavePower) }, Cost = 20, Prep = 0.3f, Cooldown = 14 },
+            new SkillRecipe { Id = "mage_barrier", Level = SkillTuning.UnlockLevels[1], Shape = SkillShape.Self,
+                Motion = SkillMotion.None, Resource = SkillResource.Mana, Pure = true,
+                Effects = new[] { SkillEffect.ManaBarrier(BarrierTuning.MageBarrierManaPercent) }, Duration = BarrierTuning.MageBarrierSeconds,
+                Cost = 25, Prep = 0, Cooldown = 30 },
             new SkillRecipe { Id = "focus_spark", Level = SkillTuning.UnlockLevels[2], Shape = SkillShape.Shot, Range = 20,
                 Motion = SkillMotion.Basic, Resource = SkillResource.Mana,
                 Effects = new[] { SkillEffect.Damage(60), SkillEffect.InflictElement() }, Cost = 20, Prep = 0.5f, Cooldown = 14 },
@@ -244,12 +249,13 @@ namespace AdventurersGuild.Core
             new SkillRecipe { Id = "dawn_spark", Level = SkillTuning.UnlockLevels[1], Shape = SkillShape.Shot, Range = SkillTuning.DawnSparkRange,
                 Element = Element.Light, Motion = SkillMotion.Basic, Resource = SkillResource.Mana,
                 Effects = new[] { SkillEffect.Damage(65) }, Cost = 10, Prep = 0.5f, Cooldown = 4 },
-            new SkillRecipe { Id = "serene_mantle", Level = SkillTuning.UnlockLevels[2], Shape = SkillShape.Ally, Range = SkillTuning.AllyTargetRange,
+            new SkillRecipe { Id = "protective_barrier", Level = SkillTuning.UnlockLevels[2], Shape = SkillShape.Ally, Range = SkillTuning.AllyTargetRange,
                 Element = Element.Light, Motion = SkillMotion.Basic, Resource = SkillResource.Mana,
-                Effects = new[] { SkillEffect.Cleanse(), SkillEffect.Grant(Buff.Bless) }, Cost = 15, Prep = 0.6f, Cooldown = 14 },
+                Effects = new[] { SkillEffect.Barrier(BarrierTuning.ProtectiveBarrierPercent) }, Duration = BarrierTuning.ProtectiveBarrierSeconds,
+                Cost = 20, Prep = 0.6f, Cooldown = 20 },
             new SkillRecipe { Id = "relief_circle", Level = SkillTuning.UnlockLevels[3], Shape = SkillShape.Ground, Range = SkillTuning.ReliefCircleRange, Radius = SkillTuning.ReliefCircleRadius,
                 Element = Element.Light, Motion = SkillMotion.Basic, Resource = SkillResource.Mana,
-                Effects = new[] { SkillEffect.Heal(75) }, Cost = 35, Prep = 2.5f, Cooldown = 28 },
+                Effects = new[] { SkillEffect.Heal(75), SkillEffect.Cleanse() }, Cost = 35, Prep = 2.5f, Cooldown = 28 },
             new SkillRecipe { Id = "swift_succour", Level = SkillTuning.UnlockLevels[4], Shape = SkillShape.Ally, Range = SkillTuning.AllyTargetRange,
                 Element = Element.Light, Motion = SkillMotion.None, Resource = SkillResource.Mana,
                 Effects = new[] { SkillEffect.Heal(140), SkillEffect.Cleanse() }, Cost = 30, Prep = 0, Cooldown = 75 },
@@ -360,6 +366,11 @@ namespace AdventurersGuild.Core
         public static bool Silences(SkillRecipe r) => r.Has(SkillEffectKind.Silence);
         public static bool Heals(SkillRecipe r) => r != null && r.Has(SkillEffectKind.Heal);
         public static bool Cleanses(SkillRecipe r) => r != null && r.Has(SkillEffectKind.Cleanse);
+        public static bool Shields(SkillRecipe r) => r != null && (r.Has(SkillEffectKind.Barrier) || r.Has(SkillEffectKind.ManaBarrier));
+        // Points of the barrier a recipe raises: its share of the caster's max mana (Barrera de Mago) plus its share of healing
+        // power (Barrera Protectora). healPower: what a 100 % heal of this caster restores, its Wisdom and bonuses already in.
+        public static float BarrierPoints(SkillRecipe r, float maxMana, float healPower) => r == null ? 0f
+            : Math.Max(0f, maxMana) * r.Sum(SkillEffectKind.ManaBarrier) / 100f + Math.Max(0f, healPower) * r.Sum(SkillEffectKind.Barrier) / 100f;
         public static bool IsZone(SkillRecipe r) => r != null && (r.Shape == SkillShape.Ground || r.Shape == SkillShape.Area) && r.Interval > 0f;
         public static bool CostsLife(SkillRecipe r) => r != null && r.LifeShare > 0f;
         // Total persistence of an Interval recipe in seconds, scaled by durationFactor (Sombra Persistente).

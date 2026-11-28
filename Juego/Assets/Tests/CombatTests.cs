@@ -599,9 +599,10 @@ namespace AdventurersGuild.Core.Tests
             var slash = new Blow(10, DamageKind.Slash, Element.None, 0, 1, false, 0);
             var front = CombatRules.DamageTo(armoured, slash, false, false, false);
             Assert.IsTrue(front.Deflected);
-            Assert.AreEqual(10 * CombatTuning.ArmouredSlash * CombatTuning.ArmourFrontFactor, front.Damage, 1e-4);
-            Assert.AreEqual(10 * CombatTuning.ArmouredSlash * CombatTuning.BackstabMultiplier, CombatRules.DamageTo(armoured, slash, true, false, false).Damage, 1e-4);
-            Assert.AreEqual(10 * CombatTuning.ArmouredSlash, CombatRules.DamageTo(armoured, slash, false, true, false).Damage, 1e-4, "staggered: the armour does not help");
+            float plate = 1 - armoured.Reduction(false); // its plate's DEF is on every physical blow; the front deflection on top
+            Assert.AreEqual(10 * CombatTuning.ArmouredSlash * plate * CombatTuning.ArmourFrontFactor, front.Damage, 1e-4);
+            Assert.AreEqual(10 * CombatTuning.ArmouredSlash * plate * CombatTuning.BackstabMultiplier, CombatRules.DamageTo(armoured, slash, true, false, false).Damage, 1e-4);
+            Assert.AreEqual(10 * CombatTuning.ArmouredSlash * plate, CombatRules.DamageTo(armoured, slash, false, true, false).Damage, 1e-4, "staggered: the front deflection does not help");
             var heavy = new Blow(10, DamageKind.Slash, Element.None, 0, 1, true, 0);
             Assert.IsFalse(CombatRules.DamageTo(armoured, heavy, false, false, false).Deflected);
 
@@ -612,8 +613,9 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(10 * CombatTuning.BackstabMultiplier, CombatRules.DamageTo(goblin, slash, true, false, true).Damage, 1e-4, "a guard does not cover the back");
 
             var fire = new Blow(10, DamageKind.Slash, Element.Fire, 0.4f, 1, false, 0);
-            Assert.AreEqual(10 + 4 * CombatTuning.ElementResist, CombatRules.DamageTo(new EnemySpec { Species = Species.Wolf, Element = Element.Fire }, fire, false, false, false).Damage, 1e-4);
-            Assert.AreEqual(10 + 4 * CombatTuning.ElementWeak, CombatRules.DamageTo(new EnemySpec { Species = Species.Wolf, Element = Element.Ice }, fire, false, false, false).Damage, 1e-4);
+            // The resistance table gives the old fixed factors: half against its own element, half more against its opposite.
+            Assert.AreEqual(10 + 4 * 0.5f, CombatRules.DamageTo(new EnemySpec { Species = Species.Wolf, Element = Element.Fire }, fire, false, false, false).Damage, 1e-4);
+            Assert.AreEqual(10 + 4 * 1.5f, CombatRules.DamageTo(new EnemySpec { Species = Species.Wolf, Element = Element.Ice }, fire, false, false, false).Damage, 1e-4);
             Assert.AreEqual(Element.Nature, CombatRules.Opposite(Element.Lightning));
         }
 

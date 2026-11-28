@@ -82,6 +82,7 @@ public sealed class ArenaEnemy : MonoBehaviour
 
     public readonly StatusSet Statuses = new StatusSet();
     public readonly BuffSet Buffs = new BuffSet();
+    public readonly Barrier Barrier = new Barrier(); // takes all incoming damage first (ThroughBarrier)
     public int SkillsUsed { get; private set; }
     public float LastDamageTaken { get; private set; }
     public bool Seated { get; private set; } // a companion sitting beside the resting player
@@ -144,6 +145,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         e.rng = new System.Random(spec.Seed);
         if (spec.PassiveBuild is { } build) e.passives = new PassiveCombat(build);
         e.MaxHealth = e.Health = ally ? spec.MaxHealth : spec.MaxHealthFor(arena != null ? arena.ActiveKingdom : KingdomId.None);
+        if (spec.OpeningBarrier > 0) e.Barrier.Raise(spec.OpeningBarrier, float.PositiveInfinity, e.Name);
         e.poise = new Poise(spec.PoiseMax);
         e.Vigor = new Vigor(spec.MaxVigor);
         e.SkillVigor = new Vigor(CombatTuning.SkillVigorMax) { Regen = CombatTuning.SkillVigorRegen, Delay = CombatTuning.SkillVigorRegenDelay };
@@ -251,6 +253,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         Mana.Tick(dt, now, false, restPool);
         Ki.Tick(dt, now);
         Buffs.Tick(dt);
+        Barrier.Tick(dt);
         // Bleed hurts while moving or attacking; Burn and Poison tick every frame.
         bleedOwed += Statuses.Tick(dt, engaged);
         if (bleedOwed >= 1 || (bleedOwed > 0 && !Statuses.Any))
@@ -408,6 +411,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         Ki.Reset();
         Statuses.Clear();
         Buffs.Clear();
+        Barrier.Clear();
         bleedOwed = 0;
         castLifePaid = 0f;
         LastDamageTaken = 0f;
@@ -501,6 +505,18 @@ public sealed class ArenaEnemy : MonoBehaviour
         float before = Health;
         Health = SkillRules.Heal(Health, MaxHealth, amount, Statuses);
         return Health - before;
+    }
+
+    // Raises a barrier over this living unit (Barrera Protectora on a companion, a caster's own); false if a stronger one stands.
+    public bool Shield(float points, float seconds, string owner = null) => Alive && Barrier.Raise(points, seconds, owner);
+
+    // A barrier takes any damage first (Core/Barrier); returns what reaches health.
+    float ThroughBarrier(float damage)
+    {
+        if (!Barrier.Active || damage <= 0) return damage;
+        float through = Barrier.Absorb(damage, out bool broke);
+        arena.Floating(this, broke ? "¡barrera rota!" : $"barrera −{damage - through:0.#}", CombatFx.PureTint);
+        return through;
     }
 
     // Removes the longest-remaining negative status from a living companion; returns which was removed, or null.
@@ -1445,7 +1461,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             float d = FlatDistance(transform.position, player.transform.position);
             bool clear = arena.HasClearSight(transform.position, player.transform.position);
             float share = player.MaxHealth > 0f ? player.Health / player.MaxHealth : 0f;
-            allyList.Add(new HealerAlly(true, share, d, clear, player.Statuses.Any, player.Buffs.Has(Buff.Bless),
+            allyList.Add(new HealerAlly(true, share, d, clear, player.Statuses.Any, player.Barrier.Active,
                 player.transform.position.x, player.transform.position.z));
             allyRefs.Add(null);
         }
@@ -1457,7 +1473,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             float d = self ? 0f : FlatDistance(transform.position, e.transform.position);
             bool clear = self || arena.HasClearSight(transform.position, e.transform.position);
             float share = e.MaxHealth > 0f ? e.Health / e.MaxHealth : 0f;
-            allyList.Add(new HealerAlly(true, share, d, clear, e.Statuses.Any, e.Buffs.Has(Buff.Bless),
+            allyList.Add(new HealerAlly(true, share, d, clear, e.Statuses.Any, e.Barrier.Active,
                 e.transform.position.x, e.transform.position.z));
             allyRefs.Add(e);
         }
@@ -1559,6 +1575,13 @@ public sealed class ArenaEnemy : MonoBehaviour
             }
             else healAmount = baseHeal * Spec.DamageFactor;
         }
+        supportBarrier = 0f;
+        if (SkillRules.Shields(r))
+        {
+            // Healing power as a 100 % heal of this caster, without a crit.
+            float power = Spec.Duelist != null ? DuelRules.SkillPower(Spec.Duelist.Class) : DuelTuning.HealerSkillPower;
+            supportBarrier = SkillRules.BarrierPoints(r, Mana.Max, power * (Spec.Duelist?.Stats is { } s ? StatRules.HealFactor(s) : Spec.DamageFactor));
+        }
 
         if (r.Shape == SkillShape.Ground)
         {
@@ -1585,6 +1608,8 @@ public sealed class ArenaEnemy : MonoBehaviour
         }
     }
 
+    float supportBarrier; // points of the barrier the support skill being resolved raises (ResolveSupportSkill)
+
     void ApplySupportToAlly(ArenaEnemy ally, ArenaPlayer player, SkillRecipe r, float healAmount)
     {
         string skillName = DisplayText.Skill(r);
@@ -1595,6 +1620,11 @@ public sealed class ArenaEnemy : MonoBehaviour
             float gained = ally ? ally.Heal(healAmount) : player.Heal(healAmount);
             arena.Healed(ally, gained);
             arena.Note(ally ? $"{Name} ({skillName}): {ally.Name} +{gained:0.#} vida" : $"{Name} ({skillName}): +{gained:0.#} vida");
+        }
+        if (supportBarrier > 0f && (ally ? ally.Shield(supportBarrier, r.Duration, Name) : player.Shield(supportBarrier, r.Duration, Name)))
+        {
+            if (ally) arena.Floating(ally, $"barrera {supportBarrier:0}", CombatFx.PureTint);
+            arena.Note(ally ? $"{Name} ({skillName}): barrera de {supportBarrier:0} en {ally.Name}" : $"{Name} ({skillName}): barrera de {supportBarrier:0}, {r.Duration:0} s");
         }
         if (SkillRules.Cleanses(r))
         {
@@ -1830,7 +1860,7 @@ public sealed class ArenaEnemy : MonoBehaviour
         var step = Spec.Combos[i][0];
         if (!Afford(step) || (comboReadyAt != null && Time.timeAsDouble < comboReadyAt[i])) return false;
         float lifeShare = MaxHealth > 0f ? Health / MaxHealth : 0f;
-        return step.Recipe != null ? DuelRules.SkillEligible(step, distance, Buffs, RangeFactorFor(step), lifeShare) : distance <= step.Reach;
+        return step.Recipe != null ? DuelRules.SkillEligible(step, distance, Buffs, RangeFactorFor(step), lifeShare, Barrier.Active) : distance <= step.Reach;
     }
 
     // A sidestep, a step back or a duelist's step in: DodgeDistance along dir, for its vigor; its foe sees it.
@@ -1875,7 +1905,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     bool Rushes => Attack.Id == "lunge" || Attack == EnemyCatalog.ShieldCharge; // a strike that carries the body forward
     bool IsGroundCast => Attack != null && Attack.Recipe is { Shape: SkillShape.Ground };
     bool TracksFoe => Attack != null && (Attack.Id == "hop" || (IsGroundCast && !IsSupportAttack(Attack)));
-    bool NonDamagingSkill => Attack != null && (Attack.Grants != null || Attack.Provoke > 0 || IsSupportAttack(Attack)) && Attack.Damage <= 0;
+    bool NonDamagingSkill => Attack != null && (Attack.Grants != null || Attack.Provoke > 0 || IsSupportAttack(Attack) || SkillRules.Shields(Attack.Recipe)) && Attack.Damage <= 0;
     // Nobody stops to strike: a melee wind-up keeps closing on its target. Casts, shots, rushes, the slime's hop and marked
     // ground slams stay rooted.
     bool MovesInWindup => Attack != null && Attack.Id != "hop" && !Rushes && !(Attack.Radius > 0 && Attack.Recipe == null) && !Attack.Ranged && Attack.Dash == 0 && Attack.Mana <= 0
@@ -1936,7 +1966,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             Windup = windup ?? s.Windup, Active = s.Active, Recovery = recovery ?? s.Recovery,
             Damage = s.Damage, Reach = s.Reach, Radius = s.Radius,
             Heavy = s.Heavy, Unblockable = s.Unblockable, Ranged = s.Ranged, GuardCrush = s.GuardCrush, Knockback = s.Knockback,
-            Body = s.Body, Arc = s.Arc, Inflicts = s.Inflicts, BleedFromBehind = s.BleedFromBehind, Interrupts = s.Interrupts,
+            Body = s.Body, Spell = s.Spell, Arc = s.Arc, Inflicts = s.Inflicts, BleedFromBehind = s.BleedFromBehind, Interrupts = s.Interrupts,
             Mana = mana ?? s.Mana, VigorCost = vigorCost ?? s.VigorCost, KiCost = s.KiCost, KiGain = s.KiGain, Cooldown = cooldown ?? s.Cooldown,
             Power = s.Power, ForcedPush = s.ForcedPush, Dash = dash ?? s.Dash, Grants = s.Grants, Arrows = s.Arrows, Angle = s.Angle, Stun = s.Stun, Slow = s.Slow, Provoke = s.Provoke, BackBonus = s.BackBonus, Drain = s.Drain, LifeShare = s.LifeShare,
         };
@@ -2119,6 +2149,10 @@ public sealed class ArenaEnemy : MonoBehaviour
                 arena.Floating(this, DisplayText.Of(b), new Color(0.55f, 0.85f, 1f));
             }
         }
+        // Its own barrier (Barrera de Mago): the share of its max mana.
+        if (Attack.Recipe is { Shape: SkillShape.Self } own && SkillRules.Shields(own)
+            && Shield(SkillRules.BarrierPoints(own, Mana.Max, 0f), own.Duration, Name))
+            arena.Floating(this, DisplayText.Skill(own), CombatFx.PureTint);
         if (Foe && Attack.Heavy) Foe.See(PlayerMove.Heavy, transform.position, Facing);
         if (Attack.Ranged)
         {
@@ -2265,7 +2299,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             {
                 if (!e || !e.Alive || e.Ally || e.Dueling || e.Dormant) continue;
                 if (!AttackReaches(e.transform.position, e.Radius)) continue;
-                if (e.TakeBlow(BlowOf(Attack, damage, CritMultiplier), transform.position, false, push: push, by: this, stun: Attack.Stun, forcedPush: Attack.ForcedPush, slow: Attack.Slow))
+                if (e.TakeBlow(BlowOf(Attack, damage, CritMultiplier, Spec.ElementOf(Attack)), transform.position, false, push: push, by: this, stun: Attack.Stun, forcedPush: Attack.ForcedPush, slow: Attack.Slow))
                 {
                     RecordKiFromHit();
                     ApplySkillHitExtras(e);
@@ -2290,7 +2324,7 @@ public sealed class ArenaEnemy : MonoBehaviour
                         arena.Note($"{Name}: por la espalda");
                     }
                 }
-                if (Foe.TakeBlow(BlowOf(Attack, damage, CritMultiplier), transform.position, false, push: Attack.Knockback ? CombatRules.EnemyPush(Spec, Attack) : 0, by: this, stun: Attack.Stun, forcedPush: Attack.ForcedPush, slow: Attack.Slow))
+                if (Foe.TakeBlow(BlowOf(Attack, damage, CritMultiplier, Spec.ElementOf(Attack)), transform.position, false, push: Attack.Knockback ? CombatRules.EnemyPush(Spec, Attack) : 0, by: this, stun: Attack.Stun, forcedPush: Attack.ForcedPush, slow: Attack.Slow))
                 {
                     RecordKiFromHit();
                     ApplySkillHitExtras(Foe);
@@ -2299,7 +2333,7 @@ public sealed class ArenaEnemy : MonoBehaviour
             return;
         }
         if (IgnorePlayer) return;
-        var result = player.ReceiveAttack(this, Attack, damage, false, transform.position);
+        var result = player.ReceiveAttack(this, Attack, damage, false, transform.position, Spec.ElementOf(Attack));
         if (result == DefenceResult.Hit) arena.Fx.Impact(player.transform.position + Vector3.up * 0.5f, -Facing, Attack.Heavy, false, Spec.Element);
     }
 
@@ -2314,9 +2348,10 @@ public sealed class ArenaEnemy : MonoBehaviour
         if (Attack.Inflicts is Status st && target.Alive) target.Afflict(st);
     }
 
-    // A duelist's blow as its foe takes it (no element: duelists carry none).
-    public static Blow BlowOf(EnemyAttack a, float damage, float critMultiplier = StatTuning.CritMultBase) =>
-        new Blow(damage, DamageKind.Slash, Element.None, 0, a.Reach, a.Heavy, 0, critMultiplier: critMultiplier);
+    // A duelist's or companion's blow as its foe takes it: a spell is magic damage of its element (EnemySpec.ElementOf; None:
+    // mana), anything else a weapon's blow.
+    public static Blow BlowOf(EnemyAttack a, float damage, float critMultiplier = StatTuning.CritMultBase, Element element = Element.None) =>
+        new Blow(damage, a.Spell ? DamageKind.Magic : DamageKind.Slash, a.Spell ? element : Element.None, 0, a.Reach, a.Heavy, 0, critMultiplier: critMultiplier);
 
     void NextStep()
     {
@@ -2463,8 +2498,8 @@ public sealed class ArenaEnemy : MonoBehaviour
         bool guarding = State == EnemyState.Block && !behind;
         var wound = CombatRules.DamageTo(Spec, b, behind, staggered, guarding, Vigor, Time.timeAsDouble,
             by == null ? arena.Player.Passives.GuardBreakFactor : 1);
-        if (Buffs.DamageTakenFactor != 1)
-            wound = new Wound(wound.Damage * Buffs.DamageTakenFactor, wound.Deflected, wound.GuardBroken);
+        if (Buffs.DamageTakenFactor != 1 || Barrier.Active)
+            wound = new Wound(ThroughBarrier(wound.Damage * Buffs.DamageTakenFactor), wound.Deflected, wound.GuardBroken);
         LastDamageTaken = wound.Damage;
         Health -= wound.Damage;
         if (wound.Damage > 0)
@@ -2580,8 +2615,8 @@ public sealed class ArenaEnemy : MonoBehaviour
         b = b.Times(arena.Player.Passives.TargetFactor(this, open || Statuses.Stunned)
             * arena.Player.Passives.AfflictedTargetFactor(Statuses)); // only the player shoves
         var wound = CombatRules.DamageTo(Spec, b, false, open, false);
-        if (Buffs.DamageTakenFactor != 1)
-            wound = new Wound(wound.Damage * Buffs.DamageTakenFactor, wound.Deflected, wound.GuardBroken);
+        if (Buffs.DamageTakenFactor != 1 || Barrier.Active)
+            wound = new Wound(ThroughBarrier(wound.Damage * Buffs.DamageTakenFactor), wound.Deflected, wound.GuardBroken);
         LastDamageTaken = wound.Damage;
         Health -= wound.Damage;
         if (wound.Damage > 0) passives?.TookHit(Time.timeAsDouble);
@@ -2662,7 +2697,7 @@ public sealed class ArenaEnemy : MonoBehaviour
     // Damage that is no blow of the player's (a wall, the floor).
     void Hurt(float damage, string what)
     {
-        damage *= Buffs.DamageTakenFactor;
+        damage = ThroughBarrier(damage * Buffs.DamageTakenFactor);
         if (damage <= 0) return;
         Health -= damage;
         passives?.TookHit(Time.timeAsDouble);

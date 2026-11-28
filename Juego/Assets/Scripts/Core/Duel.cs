@@ -28,6 +28,7 @@ namespace AdventurersGuild.Core
         public const float FallBackWithin = 4;                             // metres within which a backward dash is sensible
         public const float BuffWindup = 0.15f, BuffRecovery = 0.15f;       // self-buff skills with no damage (war_cry)
         public const float BuffWithin = 5;                                 // metres within which a self-buff is worth casting
+        public const float BarrierWithin = 12;                             // metres within which a caster raises its own barrier
     }
 
     // Companion party behavior and default arena roll (Core/Duel.cs).
@@ -137,7 +138,8 @@ namespace AdventurersGuild.Core
         };
 
         // Whether a skill step's shape/dash/buff/life-cost makes sense at this distance to the foe.
-        public static bool SkillEligible(EnemyAttack step, float distance, BuffSet buffs, float rangeFactor = 1, float lifeShare = 1f)
+        // barrierUp: it already stands under a barrier (a self barrier is not cast over one).
+        public static bool SkillEligible(EnemyAttack step, float distance, BuffSet buffs, float rangeFactor = 1, float lifeShare = 1f, bool barrierUp = false)
         {
             var r = step.Recipe;
             if (r == null) return false;
@@ -160,6 +162,7 @@ namespace AdventurersGuild.Core
             if (r.Thrown) return distance > EnemyCatalog.DuelBladeReach && distance <= reach;
             if (r.Shape == SkillShape.Self)
             {
+                if (SkillRules.Shields(r)) return !barrierUp && distance <= DuelTuning.BarrierWithin;
                 if (step.Grants == null || distance > DuelTuning.BuffWithin) return false;
                 foreach (var b in step.Grants) if (!buffs.Has(b)) return true;
                 return false;
@@ -175,6 +178,7 @@ namespace AdventurersGuild.Core
         public const float EmergencyLifeShare = 0.30f; // swift_succour: ally below 30 % health
         public const float HealLifeShare = 0.50f;      // soothing_touch: lowest ally below 50 % health
         public const float CircleLifeShare = 0.70f;    // relief_circle: allies below 70 % health
+        public const float BarrierLifeShare = 0.80f;   // protective_barrier: an ally below 80 % health with no barrier on it
         public const int CircleMinAllies = 2;          // relief_circle: minimum injured allies within one circle
         public const float CircleRadius = SkillTuning.ReliefCircleRadius; // 5 m radius
         public const float PreferredRange = 8f;        // safe distance from the nearest enemy (metres)
@@ -192,19 +196,19 @@ namespace AdventurersGuild.Core
         public readonly float Distance;         // flat distance from the Healer (metres)
         public readonly bool ClearLine;         // unobstructed line of sight from the Healer
         public readonly bool HasNegativeStatus; // Burn, Poison, Bleed, Chill or Shock active
-        public readonly bool Blessed;           // already holds Buff.Bless
+        public readonly bool Shielded;          // already under a barrier
         public readonly float X;                // flat world X (for relief_circle centroid)
         public readonly float Z;                // flat world Z (for relief_circle centroid)
 
         public HealerAlly(bool alive, float lifeShare, float distance, bool clearLine,
-            bool hasNegativeStatus = false, bool blessed = false, float x = 0f, float z = 0f)
+            bool hasNegativeStatus = false, bool shielded = false, float x = 0f, float z = 0f)
         {
             Alive = alive;
             LifeShare = lifeShare;
             Distance = distance;
             ClearLine = clearLine;
             HasNegativeStatus = hasNegativeStatus;
-            Blessed = blessed;
+            Shielded = shielded;
             X = x;
             Z = z;
         }
@@ -270,14 +274,15 @@ namespace AdventurersGuild.Core
     // 1. swift_succour: an ally in range with life share below 30 %.
     // 2. soothing_touch: the ally with the lowest life share, if below 50 %.
     // 3. relief_circle: 2 or more allies below 70 % within 5 m of one point (their centroid within range, or the Healer).
-    // 4. serene_mantle: an ally with a negative status that is not already blessed.
-    // 5. dawn_spark: nobody needs healing and an enemy is within range (with clear line).
+    // 4. protective_barrier: the ally with the lowest life share below 80 % that is not under a barrier.
+    // 5. relief_circle on an ally with a negative status (the circle cleanses), when nobody needed the rules above.
+    // 6. dawn_spark: nobody needs support and an enemy is within range (with clear line).
     public static class HealerRules
     {
         // Slot indices in SkillCatalog.Healer order.
         public const int SoothingTouchSlot = 0;
         public const int DawnSparkSlot = 1;
-        public const int SereneMantleSlot = 2;
+        public const int ProtectiveBarrierSlot = 2;
         public const int ReliefCircleSlot = 3;
         public const int SwiftSuccourSlot = 4;
 
@@ -309,14 +314,21 @@ namespace AdventurersGuild.Core
                     return HealerDecision.ForGround(circle, gx, gz);
             }
 
-            // 4. serene_mantle: cleanse + bless on an ally with a negative status that is not already blessed.
-            if (CanUse(in s, SereneMantleSlot, out var mantle))
+            // 4. protective_barrier: a barrier on the most hurt ally below 80 % health that has none.
+            if (CanUse(in s, ProtectiveBarrierSlot, out var barrier))
             {
-                int target = AllyNeedingCleanse(allies, mantle.Range);
-                if (target >= 0) return HealerDecision.ForAlly(mantle, target);
+                int target = LowestAllyBelow(allies, barrier.Range, HealerTuning.BarrierLifeShare, unshielded: true);
+                if (target >= 0) return HealerDecision.ForAlly(barrier, target);
             }
 
-            // 5. dawn_spark: nobody needed support; attack if an enemy is in range with clear line.
+            // 5. relief_circle centred on an ally with a negative status: the circle cleanses.
+            if (CanUse(in s, ReliefCircleSlot, out var cleanse))
+            {
+                int target = AllyNeedingCleanse(allies, cleanse.Range);
+                if (target >= 0) return HealerDecision.ForGround(cleanse, allies[target].X, allies[target].Z);
+            }
+
+            // 6. dawn_spark: nobody needed support; attack if an enemy is in range with clear line.
             if (CanUse(in s, DawnSparkSlot, out var spark) && s.EnemyClearLine && s.NearestEnemyDistance <= spark.Range)
                 return HealerDecision.ForEnemy(spark);
 
@@ -332,14 +344,14 @@ namespace AdventurersGuild.Core
             return true;
         }
 
-        static int LowestAllyBelow(HealerAlly[] allies, float range, float threshold)
+        static int LowestAllyBelow(HealerAlly[] allies, float range, float threshold, bool unshielded = false)
         {
             if (allies == null || allies.Length == 0) return -1;
             int best = -1;
             for (int i = 0; i < allies.Length; i++)
             {
                 var a = allies[i];
-                if (!a.Alive || !a.ClearLine || a.Distance > range || a.LifeShare >= threshold) continue;
+                if (!a.Alive || !a.ClearLine || a.Distance > range || a.LifeShare >= threshold || (unshielded && a.Shielded)) continue;
                 if (best < 0 || a.LifeShare < allies[best].LifeShare
                     || (a.LifeShare == allies[best].LifeShare && a.Distance < allies[best].Distance))
                     best = i;
@@ -354,7 +366,7 @@ namespace AdventurersGuild.Core
             for (int i = 0; i < allies.Length; i++)
             {
                 var a = allies[i];
-                if (!a.Alive || !a.ClearLine || a.Distance > range || !a.HasNegativeStatus || a.Blessed) continue;
+                if (!a.Alive || !a.ClearLine || a.Distance > range || !a.HasNegativeStatus) continue;
                 if (best < 0 || a.LifeShare < allies[best].LifeShare
                     || (a.LifeShare == allies[best].LifeShare && a.Distance < allies[best].Distance))
                     best = i;

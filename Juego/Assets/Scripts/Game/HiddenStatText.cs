@@ -27,8 +27,12 @@ public static class HiddenStatText
         HiddenStat.ManaRegen => "Regen. de maná",
         HiddenStat.SkillCost => "Costo de habilidades",
         HiddenStat.SkillCooldown => "Enfriamiento de habilidades",
-        _ => stat.ToString(),
+        _ => ResistElement(stat) is Element e ? $"Resistencia: {DisplayText.DamageOf(e)}" : stat.ToString(),
     };
+
+    // The element a resistance stat is about; null for any other stat.
+    static Element? ResistElement(HiddenStat stat) =>
+        stat >= HiddenStat.ResistMana && stat <= HiddenStat.ResistDark ? (Element)(stat - HiddenStat.ResistMana) : (Element?)null;
 
     public static string Total(StatSheet sheet, HiddenStat stat)
     {
@@ -70,6 +74,7 @@ public static class HiddenStatText
             case HiddenStat.SkillCooldown:
                 return FormatSpeedPercent(sheet != null ? sheet.Total(stat) : 0f);
             default:
+                if (ResistElement(stat) is Element e) return FormatSpeedPercent(sheet != null ? sheet.Resistance(e) : 0f);
                 return $"{(sheet != null ? sheet.Total(stat) : 0f):0.#}";
         }
     }
@@ -129,6 +134,12 @@ public static class HiddenStatText
             case HiddenStat.SkillCooldown:
                 return PercentTip("Enfriamiento de habilidades", sheet, stat, "más largo", "más corto");
             default:
+                if (ResistElement(stat) is Element e)
+                {
+                    int pct = Mathf.RoundToInt((sheet != null ? sheet.Resistance(e) : 0f) * 100f);
+                    string what = $"Daño de {DisplayText.DamageOf(e)}";
+                    return pct > 0 ? $"{what}: recibes {pct} % menos" : pct < 0 ? $"{what}: recibes {-pct} % más (debilidad)" : $"{what}: sin resistencia ni debilidad";
+                }
                 return $"{Name(stat)}: {Total(sheet, stat)}";
         }
     }

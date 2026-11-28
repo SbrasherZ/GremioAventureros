@@ -681,9 +681,9 @@ namespace AdventurersGuild.Core.Tests
             }
 
             var top = Sorcerer((PassiveId.ArcaneEconomy, 5));
-            var waveUse = top.BeginSkill(Recipe(SkillCatalog.Sorcerer, "mana_wave"), new FixedRandom(0.99));
-            Assert.AreEqual(10f, waveUse.RecordHits(3), 1e-5, "three hits at once grants once");
-            Assert.AreEqual(0f, waveUse.RecordHits(1), 1e-5);
+            var orbUse = top.BeginSkill(Recipe(SkillCatalog.Sorcerer, "arcane_orb"), new FixedRandom(0.99));
+            Assert.AreEqual(10f, orbUse.RecordHits(3), 1e-5, "three hits at once grants once");
+            Assert.AreEqual(0f, orbUse.RecordHits(1), 1e-5);
         }
 
         [Test]
@@ -695,10 +695,10 @@ namespace AdventurersGuild.Core.Tests
                 Assert.AreEqual(factor[r - 1], Sorcerer((PassiveId.LongWave, r)).SkillRangeFactor, 1e-5, $"rank {r}");
 
             var top = Sorcerer((PassiveId.LongWave, 5));
-            var wave = Recipe(SkillCatalog.Sorcerer, "mana_wave"); // Range 6
-            Assert.IsFalse(SkillRules.Reaches(wave, 25, 6.2f, 0, 1f));
-            Assert.IsTrue(SkillRules.Reaches(wave, 25, 7.4f, 0, top.SkillRangeFactor));
-            Assert.IsFalse(SkillRules.Reaches(wave, 25, 7.6f, 0, top.SkillRangeFactor));
+            var cone = new SkillRecipe { Shape = SkillShape.Cone, Range = 6, Angle = 90 }; // no base class keeps a ranged cone since Onda de Maná left
+            Assert.IsFalse(SkillRules.Reaches(cone, 25, 6.2f, 0, 1f));
+            Assert.IsTrue(SkillRules.Reaches(cone, 25, 7.4f, 0, top.SkillRangeFactor));
+            Assert.IsFalse(SkillRules.Reaches(cone, 25, 7.6f, 0, top.SkillRangeFactor));
 
             var orb = Recipe(SkillCatalog.Sorcerer, "arcane_orb"); // Ground: Range 25, Radius 4 stays
             Assert.IsTrue(SkillRules.Reaches(orb, 25, 3.9f, 0, top.SkillRangeFactor));
@@ -743,7 +743,7 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void OverchargeMultipliesSkillDamageWithInjectedRandomness()
         {
-            var wave = Recipe(SkillCatalog.Sorcerer, "mana_wave");
+            var wave = Recipe(SkillCatalog.Sorcerer, "arcane_orb");
             var none = Sorcerer();
             Assert.IsFalse(none.RollOvercharge(new FixedRandom(0.0)), "chance 0 never");
             Assert.AreEqual(1f, none.BeginSkill(wave, new FixedRandom(0.0)).OverchargeFactor, 1e-5);
@@ -765,7 +765,7 @@ namespace AdventurersGuild.Core.Tests
         {
             var darts = Recipe(SkillCatalog.Sorcerer, "magic_darts");
             var spark = Recipe(SkillCatalog.Sorcerer, "focus_spark");
-            var wave = Recipe(SkillCatalog.Sorcerer, "mana_wave");
+            var wave = Recipe(SkillCatalog.Sorcerer, "arcane_orb");
             var beam = Recipe(SkillCatalog.Sorcerer, "mana_beam");
             var fan = Recipe(SkillCatalog.Marksman, "arrow_fan");
 
@@ -778,7 +778,7 @@ namespace AdventurersGuild.Core.Tests
                 Assert.AreEqual(1, c.RollExtraProjectile(darts, new FixedRandom(0.0)), $"rank {r}: chance 1-equivalent always");
                 Assert.AreEqual(1, c.RollExtraProjectile(spark, new FixedRandom(chances[r - 1] - 0.01)), $"rank {r} inside");
                 Assert.AreEqual(0, c.RollExtraProjectile(spark, new FixedRandom(chances[r - 1])), $"rank {r} at boundary");
-                Assert.AreEqual(0, c.RollExtraProjectile(wave, new FixedRandom(0.0)), $"rank {r}: non-projectile wave");
+                Assert.AreEqual(0, c.RollExtraProjectile(wave, new FixedRandom(0.0)), $"rank {r}: non-projectile orb");
                 Assert.AreEqual(0, c.RollExtraProjectile(beam, new FixedRandom(0.0)), $"rank {r}: non-projectile beam");
             }
 
@@ -1395,7 +1395,7 @@ namespace AdventurersGuild.Core.Tests
             }
 
             var touch = Recipe(SkillCatalog.Healer, "soothing_touch");
-            var mantle = Recipe(SkillCatalog.Healer, "serene_mantle");
+            var support = Recipe(SkillCatalog.Healer, "relief_circle");
             foreach (var dest in otherClasses)
             {
                 var b = new PassiveBuild();
@@ -1420,7 +1420,7 @@ namespace AdventurersGuild.Core.Tests
                 Assert.AreEqual(1f, combat.SkillPrepFactorFor(touch), 1e-5f);
                 Assert.AreEqual(1f, combat.TriageFactor(10f, 100f), 1e-5f);
                 Assert.AreEqual(0f, combat.BlessBonus, 1e-5f);
-                Assert.AreEqual(0f, combat.SkillCooldownReduction(mantle), 1e-5f);
+                Assert.AreEqual(0f, combat.SkillCooldownReduction(support), 1e-5f);
                 Assert.AreEqual(0.45f, combat.PrepMoveFactor(0.45f), 1e-5f);
                 Assert.AreEqual(1f, combat.SkillCostFactor(touch), 1e-5f);
                 Assert.AreEqual(1f, combat.ElementDamageFactor(Element.Light), 1e-5f);
@@ -1432,7 +1432,7 @@ namespace AdventurersGuild.Core.Tests
         {
             var touch = Recipe(SkillCatalog.Healer, "soothing_touch");
             var spark = Recipe(SkillCatalog.Healer, "dawn_spark");
-            var mantle = Recipe(SkillCatalog.Healer, "serene_mantle");
+            var support = Recipe(SkillCatalog.Healer, "relief_circle");
             var succour = Recipe(SkillCatalog.Healer, "swift_succour");
 
             var none = Healer();
@@ -1440,7 +1440,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(1f, none.SkillPrepFactorFor(touch), 1e-5f);
             Assert.AreEqual(1f, none.TriageFactor(10f, 100f), 1e-5f);
             Assert.AreEqual(0f, none.BlessBonus, 1e-5f);
-            Assert.AreEqual(0f, none.SkillCooldownReduction(mantle), 1e-5f);
+            Assert.AreEqual(0f, none.SkillCooldownReduction(support), 1e-5f);
             Assert.AreEqual(0f, none.PrepMoveFactor(0f), 1e-5f);
             Assert.AreEqual(0.45f, none.PrepMoveFactor(0.45f), 1e-5f);
             Assert.AreEqual(1f, none.SkillCostFactor(touch), 1e-5f);
@@ -1461,7 +1461,7 @@ namespace AdventurersGuild.Core.Tests
                 (PassiveId.CleanHands, 5),
                 (PassiveId.SteadyHands, 5));
             Assert.AreEqual(10f, max2.BlessBonus, 1e-5f);
-            Assert.AreEqual(5f, max2.SkillCooldownReduction(mantle), 1e-5f);
+            Assert.AreEqual(5f, max2.SkillCooldownReduction(support), 1e-5f);
             Assert.AreEqual(5f, max2.SkillCooldownReduction(succour), 1e-5f);
             Assert.AreEqual(0f, max2.SkillCooldownReduction(touch), 1e-5f);
             Assert.AreEqual(1f, max2.PrepMoveFactor(0f), 1e-5f);
@@ -1498,13 +1498,13 @@ namespace AdventurersGuild.Core.Tests
             var circle = Recipe(SkillCatalog.Healer, "relief_circle");   // Heal, Prep 2.5, Cost 35
             var succour = Recipe(SkillCatalog.Healer, "swift_succour");  // Heal + Cleanse, Prep 0, Cost 30
             var spark = Recipe(SkillCatalog.Healer, "dawn_spark");       // Damage, Prep 0.5, Cost 10
-            var mantle = Recipe(SkillCatalog.Healer, "serene_mantle");   // Cleanse + Bless, Prep 0.6, Cost 15
+            var support = Recipe(SkillCatalog.Healer, "protective_barrier"); // Barrier, no heal: Prep 0.6, Cost 20
 
             var brief = Healer((PassiveId.BriefWord, 5));
             Assert.AreEqual(0.70f, brief.SkillPrepFactorFor(touch), 1e-5f);
             Assert.AreEqual(0.70f, brief.SkillPrepFactorFor(circle), 1e-5f);
             Assert.AreEqual(1f, brief.SkillPrepFactorFor(spark), 1e-5f);
-            Assert.AreEqual(1f, brief.SkillPrepFactorFor(mantle), 1e-5f);
+            Assert.AreEqual(1f, brief.SkillPrepFactorFor(support), 1e-5f);
             var cast = new SkillCast(circle, 1f, 0.4f, brief.SkillPrepFactorFor(circle));
             Assert.AreEqual(0.4f + 1.75f, cast.FirstHit, 1e-5f, "Círculo de Alivio 2.5 s -> 1.75 s at rank 5");
 
@@ -1513,7 +1513,7 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(0.75f, spring.SkillCostFactor(circle), 1e-5f);
             Assert.AreEqual(0.75f, spring.SkillCostFactor(succour), 1e-5f);
             Assert.AreEqual(1f, spring.SkillCostFactor(spark), 1e-5f);
-            Assert.AreEqual(1f, spring.SkillCostFactor(mantle), 1e-5f);
+            Assert.AreEqual(1f, spring.SkillCostFactor(support), 1e-5f);
 
             var bar = new SkillBar(SkillCatalog.Healer);
             var vigor = new Vigor(100);
@@ -1530,7 +1530,7 @@ namespace AdventurersGuild.Core.Tests
         public void LongBlessingAndCleanHandsScaleBlessDurationAndCleanseCooldown()
         {
             var touch = Recipe(SkillCatalog.Healer, "soothing_touch");
-            var mantle = Recipe(SkillCatalog.Healer, "serene_mantle");   // Cleanse + Bless, Cooldown 8
+            var support = Recipe(SkillCatalog.Healer, "relief_circle");   // Heal + Cleanse, Cooldown 28
             var succour = Recipe(SkillCatalog.Healer, "swift_succour");  // Heal + Cleanse, Cooldown 40
 
             float[] bless = { 2f, 4f, 6f, 8f, 10f };
@@ -1538,7 +1538,7 @@ namespace AdventurersGuild.Core.Tests
             for (int r = 1; r <= 5; r++)
             {
                 Assert.AreEqual(bless[r - 1], Healer((PassiveId.LongBlessing, r)).BlessBonus, 1e-5f, $"LongBlessing rank {r}");
-                Assert.AreEqual(cut[r - 1], Healer((PassiveId.CleanHands, r)).SkillCooldownReduction(mantle), 1e-5f, $"CleanHands rank {r}");
+                Assert.AreEqual(cut[r - 1], Healer((PassiveId.CleanHands, r)).SkillCooldownReduction(support), 1e-5f, $"CleanHands rank {r}");
                 Assert.AreEqual(0f, Healer((PassiveId.CleanHands, r)).SkillCooldownReduction(touch), 1e-5f);
             }
 
@@ -1550,8 +1550,8 @@ namespace AdventurersGuild.Core.Tests
             var bar = new SkillBar(SkillCatalog.Healer);
             var vigor = new Vigor(100);
             var mana = new Vigor(100);
-            Assert.AreEqual(SkillRefusal.None, bar.Use(2, vigor, 10, mana, cooldownReduction: clean.SkillCooldownReduction(bar.Slots[2]))); // serene_mantle: 8 -> 3 s
-            Assert.AreEqual(mantle.Cooldown - 5f, bar.CooldownLeft(2, 10), 1e-4f);
+            Assert.AreEqual(SkillRefusal.None, bar.Use(3, vigor, 10, mana, cooldownReduction: clean.SkillCooldownReduction(bar.Slots[3]))); // relief_circle: 28 -> 23 s
+            Assert.AreEqual(support.Cooldown - 5f, bar.CooldownLeft(3, 10), 1e-4f);
             Assert.AreEqual(SkillRefusal.None, bar.Use(4, vigor, 10, mana, cooldownReduction: clean.SkillCooldownReduction(bar.Slots[4]))); // swift_succour: 40 -> 35 s
             Assert.AreEqual(succour.Cooldown - 5f, bar.CooldownLeft(4, 10), 1e-4f);
             Assert.AreEqual(SkillRefusal.None, bar.Use(0, vigor, 10, mana, cooldownReduction: clean.SkillCooldownReduction(bar.Slots[0]))); // soothing_touch: 2 unchanged

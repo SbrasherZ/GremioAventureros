@@ -27,6 +27,9 @@ namespace AdventurersGuild.Core
         ManaRegen,       // fractions that add up: × mana recovery, read through StatSheet.Factor
         SkillCost,       // fractions that add up: × skill resource cost, read through StatSheet.Factor
         SkillCooldown,   // fractions that add up: × skill cooldown, read through StatSheet.Factor
+        // Resistances, one per Element in its order (ResistMana is Element.None on magic damage): shares that add up, 0 by
+        // default, negative is vulnerable; read through StatSheet.Resistance, which keeps them within ResistTuning.Min..Max.
+        ResistMana, ResistFire, ResistIce, ResistLightning, ResistNature, ResistLight, ResistDark,
     }
 
     // Standard source identifiers for StatSheet modifiers.
@@ -123,6 +126,11 @@ namespace AdventurersGuild.Core
 
         public float Reduction(bool magical) =>
             DefenceRules.Reduction(Total(magical ? HiddenStat.MagicalDefence : HiddenStat.PhysicalDefence));
+
+        public static HiddenStat ResistOf(Element e) => HiddenStat.ResistMana + (int)e;
+
+        // The share of that element's damage taken off (negative: vulnerable): every source added, within ResistTuning.Min..Max.
+        public float Resistance(Element e) => Math.Clamp(Total(ResistOf(e)), ResistTuning.Min, ResistTuning.Max);
 
         // Reduction counting only modifiers from one source (used to show before/after percentages).
         public float ReductionOf(bool magical, string onlySource)

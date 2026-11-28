@@ -173,8 +173,9 @@ namespace AdventurersGuild.Core.Tests
             CollectionAssert.AreEqual(new[] { 50f, 50f, 40f, 40f, 75f }, Array.ConvertAll(SkillCatalog.Marksman, r => r.Cost));
 
             // Mana and Ki recipes unchanged.
-            CollectionAssert.AreEqual(new[] { 10f, 20f, 20f, 35f, 45f }, Array.ConvertAll(SkillCatalog.Sorcerer, r => r.Cost));
-            CollectionAssert.AreEqual(new[] { 15f, 10f, 15f, 35f, 30f }, Array.ConvertAll(SkillCatalog.Healer, r => r.Cost));
+            // Barrera de Mago (25) took Onda de Maná's slot and Barrera Protectora (20) Manto Sereno's on 2026-11-28; the other mana costs stay.
+            CollectionAssert.AreEqual(new[] { 10f, 25f, 20f, 35f, 45f }, Array.ConvertAll(SkillCatalog.Sorcerer, r => r.Cost));
+            CollectionAssert.AreEqual(new[] { 15f, 10f, 20f, 35f, 30f }, Array.ConvertAll(SkillCatalog.Healer, r => r.Cost));
             CollectionAssert.AreEqual(new[] { 10f, 15f, 25f, 30f, 40f }, Array.ConvertAll(SkillCatalog.Warlock, r => r.Cost));
             CollectionAssert.AreEqual(new[] { 0f, 15f, 25f, 30f, 60f }, Array.ConvertAll(SkillCatalog.Brawler, r => r.Cost));
         }

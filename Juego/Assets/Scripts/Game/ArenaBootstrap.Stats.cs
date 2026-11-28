@@ -213,6 +213,7 @@ public sealed partial class ArenaBootstrap
             + $"Daño ({DisplayText.Of(main.Traits.Stat)} ×{summary.Potency:0.00}): básico {summary.BasicDamage:0.#}{basicNote} · pesado a carga {CombatTuning.ChargeLevels} {summary.HeavyDamage:0.#}{heavyNote}\n"
             + $"Crítico {summary.CritChance:P1} × {summary.CritMultiplier:0.00}{critNote}\n"
             + $"Defensa: física {FormatDefence(l, sheet, false)} · mágica {FormatDefence(l, sheet, true)}\n"
+            + $"Resistencias: {FormatResistances(sheet)}\n"
             + $"Velocidad: ataque {summary.AttackSpeed:0.00} ({string.Join(", ", atkSources)}) · andar {summary.WalkSpeed:0.0} m/s · correr {summary.RunSpeed:0.0} m/s{FormatParenSources(moveSources)}\n"
             + $"Paso rápido {summary.DodgeDistance:0.0} m{FormatParenSources(dodgeSources)} · resistencia {summary.DodgeVigor:0.#}{dodgeVigorNote} · invulnerable {summary.DodgeInvulnerable:0.00} s{invulnNote}\n"
             + $"Aplomo {summary.Poise:0} ({string.Join(", ", poiseDetails)}) · bloqueo: resistencia ×{summary.BlockVigor:0.00}{FormatParenSources(blockSources)}\n"
@@ -277,6 +278,11 @@ public sealed partial class ArenaBootstrap
         AddPct(PassiveId.Triage, $"+{{0}} % curación <{PassiveTuning.TriageThreshold * 100f:0} % vida ({{1}})");
         return string.Join(" · ", notes);
     }
+
+    // Every element's resistance, in Element order: "maná 0 % · fuego 0 % ..."; a negative one is a weakness.
+    static string FormatResistances(StatSheet sheet) => string.Join(" · ",
+        System.Array.ConvertAll((Element[])System.Enum.GetValues(typeof(Element)),
+            e => $"{DisplayText.DamageOf(e)} {Mathf.RoundToInt((sheet != null ? sheet.Resistance(e) : 0f) * 100f)} %"));
 
     static string FormatDefence(Loadout l, StatSheet sheet, bool magical)
     {

@@ -30,7 +30,9 @@ public sealed partial class CombatFx
     const float ImpactFlashSeconds = 0.16f, LaunchFlashSeconds = 0.12f;
     const float BeamSeconds = 0.6f, BeamRise = 0.15f; // a beam's life and the share of it spent widening
     const float ShoutRadius = 5f, ShoutSeconds = 0.5f; // war_cry's ring
-    const float MantleSeconds = 0.9f, MantleSize = 2.4f; // serene_mantle's dome: life and final diameter
+    // A barrier's shell (Core/Barrier): width in metres, alpha and glow at rest, seconds and gain of the flash when it takes damage.
+    const float ShellWidth = 1.5f, ShellAlpha = 0.16f, ShellGlow = 0.8f, ShellFlashSeconds = 0.25f, ShellFlashGain = 3f;
+    const float PlayerShellHeight = 2.1f, EnemyShellHeightFactor = 1.25f, EnemyShellWidthFactor = 2.6f;
     const int SpeedLineCount = 8;
     const float SpeedLineSeconds = 0.3f;
     const float ArrowTrailSeconds = 0.12f, ArrowTrailWidth = 0.022f, DaggerTrailWidth = 0.05f;
@@ -67,6 +69,8 @@ public sealed partial class CombatFx
     readonly List<BeamState> beams = new List<BeamState>();
     readonly Dictionary<(Color, bool), ParticleSystem> tinted = new Dictionary<(Color, bool), ParticleSystem>();
     readonly Dictionary<Transform, ParticleSystem[]> auras = new Dictionary<Transform, ParticleSystem[]>();
+    struct ShellState { public Renderer R; public float Points, Flash; }
+    readonly Dictionary<Transform, ShellState> shells = new Dictionary<Transform, ShellState>();
     static readonly Dictionary<int, Mesh> arcs = new Dictionary<int, Mesh>();
     static readonly int BuffCount = System.Enum.GetValues(typeof(Buff)).Length;
     static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"), EmissionId = Shader.PropertyToID("_EmissionColor");
@@ -187,6 +191,7 @@ public sealed partial class CombatFx
         beams.Clear();
         tinted.Clear();
         auras.Clear();
+        shells.Clear();
         debris = null;
         host = null;
     }
@@ -414,10 +419,8 @@ public sealed partial class CombatFx
                 Emit(flash, at, Vector3.up, 14, 4f, 0.035f, 0.3f, 1f);
                 break;
             }
-            case "mana_wave":
-                for (int i = 0; i < 3; i++)
-                    Wisp(Arc(45), PureTint, 0.75f, 3f, feet + Vector3.up * 0.9f, Quaternion.LookRotation(forward), Vector3.one * 0.5f,
-                        Vector3.one * reach, 0.3f + 0.1f * i, delay: 0.05f * i);
+            case "mage_barrier": // the shell itself is drawn while the barrier stands (SyncShell)
+                GroundRing(feet, 0.3f, ShellWidth, PureTint, 0.45f);
                 break;
             case "mana_beam":
                 Beam(chest + forward * 0.4f, forward, reach, PureTint, r.Radius);
@@ -435,9 +438,8 @@ public sealed partial class CombatFx
                     Emit(Tinted(i % 3 == 0 ? LightTint : HealTint, true), spot + new Vector3(off.x, Random.Range(0.1f, 0.6f), off.y), Vector3.up, 1, 1.2f, 0.05f, 1.1f, 0.2f);
                 }
                 break;
-            case "serene_mantle":
-                Puff(spot + Vector3.up * 0.9f, 0.6f, MantleSize, LightTint, 0.3f, 1.5f, MantleSeconds);
-                GroundRing(spot, 0.3f, MantleSize * 0.5f, LightTint, MantleSeconds * 0.6f);
+            case "protective_barrier":
+                GroundRing(spot, 0.3f, ShellWidth, LightTint, 0.45f);
                 break;
             case "feather_downpour":
                 for (int i = 0; i < DownpourStreaks; i++)
@@ -718,12 +720,18 @@ public sealed partial class CombatFx
         if (!host) host = GetComponentInParent<ArenaBootstrap>();
         if (!host) return;
         var p = host.Player;
-        if (p) SyncAuras(p.transform, p.Buffs, p.Alive, PlayerAuraY);
+        if (p)
+        {
+            SyncAuras(p.transform, p.Buffs, p.Alive, PlayerAuraY);
+            SyncShell(p.transform, p.Barrier, p.Alive, 0, PlayerShellHeight, ShellWidth); // the player's origin is mid-body
+        }
         var enemies = host.Enemies;
         for (int i = 0; i < enemies.Count; i++)
         {
             var e = enemies[i];
-            if (e) SyncAuras(e.transform, e.Buffs, e.Alive, EnemyAuraY);
+            if (!e) continue;
+            SyncAuras(e.transform, e.Buffs, e.Alive, EnemyAuraY);
+            SyncShell(e.transform, e.Barrier, e.Alive, e.Height * 0.5f, e.Height * EnemyShellHeightFactor, Mathf.Max(ShellWidth, e.Radius * EnemyShellWidthFactor));
         }
         if (Time.time < auraPruneAt) return;
         auraPruneAt = Time.time + AuraPruneSeconds;
@@ -731,6 +739,47 @@ public sealed partial class CombatFx
         foreach (var kv in auras)
             if (!kv.Key) (gone ??= new List<Transform>()).Add(kv.Key);
         if (gone != null) foreach (var t in gone) auras.Remove(t);
+        gone = null;
+        foreach (var kv in shells)
+            if (!kv.Key) (gone ??= new List<Transform>()).Add(kv.Key);
+        if (gone != null) foreach (var t in gone) shells.Remove(t);
+    }
+
+    // Every fighter under a barrier wears a shell while it stands: read from its Barrier, so it does not matter who raised it.
+    // The shell flashes when the barrier takes damage and bursts when it breaks; one whose time runs out just goes.
+    void SyncShell(Transform who, Barrier barrier, bool alive, float centreY, float height, float width)
+    {
+        bool has = shells.TryGetValue(who, out var s) && s.R;
+        if (!alive || !barrier.Active)
+        {
+            if (!has) return;
+            if (barrier.Broken)
+            {
+                var at = s.R.transform.position;
+                Puff(at, height * 0.8f, height * 1.5f, PureTint, 0.35f, 2f, 0.3f);
+                Emit(Tinted(PureTint), at, Vector3.up, 28, 4f, 0.05f, 0.5f, 1.6f);
+            }
+            Destroy(s.R.gameObject);
+            shells.Remove(who);
+            return;
+        }
+        if (!has)
+        {
+            Init();
+            var go = Piece(who, "Barrera", sphere, BothFaces(Transparent(new Color(PureTint.r, PureTint.g, PureTint.b, ShellAlpha), PureTint * ShellGlow)));
+            go.transform.localPosition = new Vector3(0, centreY, 0);
+            go.transform.localScale = new Vector3(width, height, width);
+            s = new ShellState { R = go.GetComponent<MeshRenderer>(), Points = barrier.Points };
+        }
+        if (barrier.Points < s.Points) s.Flash = ShellFlashSeconds;
+        s.Points = barrier.Points;
+        s.Flash = Mathf.Max(0, s.Flash - Time.deltaTime);
+        float k = 1 + ShellFlashGain * s.Flash / ShellFlashSeconds;
+        block ??= new MaterialPropertyBlock();
+        block.SetColor(BaseColorId, new Color(PureTint.r, PureTint.g, PureTint.b, Mathf.Min(1f, ShellAlpha * k)));
+        block.SetColor(EmissionId, PureTint * (ShellGlow * k));
+        s.R.SetPropertyBlock(block);
+        shells[who] = s;
     }
 
     void SyncAuras(Transform who, BuffSet buffs, bool alive, float y)

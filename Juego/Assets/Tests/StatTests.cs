@@ -315,6 +315,8 @@ namespace AdventurersGuild.Core.Tests
             float slam = chief.Combos[1][0].Damage, quake = chief.Combos[1][2].Damage;
             float chain = CombatTuning.ComboMultiplier.Average(), charged = CombatTuning.ChargeMultiplier[CombatTuning.ChargeLevels - 1];
             int Hits(float health, float damage) => (int)Math.Ceiling(health / damage - 1e-4);
+            // The chief's plate took the place of part of its health (EnemyDefenceTuning): what a weapon has to get through is both.
+            float chiefHealth = chief.MaxHealth / (1 - chief.Reduction(false));
 
             TestContext.WriteLine("build | basic | heavy (3) | basics: goblin, wolf, chief | heavies: chief | dies to: clubs, lunges, slams, quakes | health");
             var rows = new (string name, StatBlock b)[]
@@ -324,8 +326,8 @@ namespace AdventurersGuild.Core.Tests
             var results = rows.Select(r =>
             {
                 float p = StatRules.Potency(r.b.E(Stat.Strength)), basic = ReferenceWeapon * p * chain, heavy = ReferenceWeapon * p * charged, hp = StatRules.MaxHealth(r.b);
-                var res = (basic: basic, heavy: heavy, goblin: Hits(goblin.MaxHealth, basic), wolf: Hits(wolf.MaxHealth, basic), chief: Hits(chief.MaxHealth, basic),
-                    chiefHeavy: Hits(chief.MaxHealth, heavy), clubs: Hits(hp, club), lunges: Hits(hp, lunge), slams: Hits(hp, slam), quakes: Hits(hp, quake), hp: hp);
+                var res = (basic: basic, heavy: heavy, goblin: Hits(goblin.MaxHealth, basic), wolf: Hits(wolf.MaxHealth, basic), chief: Hits(chiefHealth, basic),
+                    chiefHeavy: Hits(chiefHealth, heavy), clubs: Hits(hp, club), lunges: Hits(hp, lunge), slams: Hits(hp, slam), quakes: Hits(hp, quake), hp: hp);
                 TestContext.WriteLine($"{r.name} | {res.basic:0.0} | {res.heavy:0.0} | {res.goblin}, {res.wolf}, {res.chief} | {res.chiefHeavy} | {res.clubs}, {res.lunges}, {res.slams}, {res.quakes} | {res.hp:0}");
                 return res;
             }).ToArray();

@@ -27,6 +27,7 @@ public sealed class Projectile : MonoBehaviour
     // Its look (CombatFx.DressShot): a spell's element (None: pure mana), whether it is an arrow or a blade, a dagger's spin,
     // a lightning bolt's zigzag.
     Element element;
+    Element spellElement; // an enemy spell's damage element, taken when it leaves (its caster may be gone when it lands)
     bool solid, spin;
     LineRenderer crackle;
 
@@ -76,6 +77,7 @@ public sealed class Projectile : MonoBehaviour
         p.duel = owner.Dueling;
         p.ally = owner.Ally;
         p.attack = a;
+        p.spellElement = owner.Spec.ElementOf(a);
         p.damage = damage;
         p.gravity = Gravity;
     }
@@ -155,7 +157,7 @@ public sealed class Projectile : MonoBehaviour
         {
             if (foe && foe.Alive && Mathf.Min(Distance(foe.Center, from, to), Distance(foe.transform.position + Vector3.up * 0.25f, from, to)) < foe.Radius + HitRadius)
             {
-                if (foe.TakeBlow(ArenaEnemy.BlowOf(attack, damage, owner ? owner.CritMultiplier : StatTuning.CritMultBase), from - velocity.normalized * 2, true, by: owner) && attack != null)
+                if (foe.TakeBlow(ArenaEnemy.BlowOf(attack, damage, owner ? owner.CritMultiplier : StatTuning.CritMultBase, spellElement), from - velocity.normalized * 2, true, by: owner) && attack != null)
                 {
                     if (attack.Drain > 0f && owner && owner.Alive && foe.LastDamageTaken > 0f)
                     {
@@ -179,7 +181,7 @@ public sealed class Projectile : MonoBehaviour
             // The player as a vertical segment from the knees to the head.
             if (Mathf.Min(Distance(body + Vector3.up * 0.6f, from, to), Distance(body - Vector3.up * 0.4f, from, to), Distance(body, from, to)) < ArenaPlayer.Radius + 0.1f)
             {
-                arena.Player.ReceiveAttack(owner, attack, damage, true, from);
+                arena.Player.ReceiveAttack(owner, attack, damage, true, from, spellElement);
                 Impact(to);
                 Destroy(gameObject);
                 return;

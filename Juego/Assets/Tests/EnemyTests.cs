@@ -91,7 +91,8 @@ namespace AdventurersGuild.Core.Tests
             Assert.IsTrue(With(EnemyTrait.Agile).CanDodge);
             Assert.IsFalse(plain.CanDodge);
             Assert.IsTrue(With(EnemyTrait.Armoured).Armoured);
-            Assert.Greater(With(EnemyTrait.Armoured).MaxHealth, plain.MaxHealth);
+            // Its plate, not extra health, is what makes it tougher against weapons (EnemyDefenceTuning).
+            Assert.Greater(With(EnemyTrait.Armoured).MaxHealth / (1 - With(EnemyTrait.Armoured).Reduction(false)), plain.MaxHealth);
             Assert.Less(With(EnemyTrait.Armoured).MoveSpeed, plain.MoveSpeed);
             Assert.IsTrue(With(EnemyTrait.Cowardly).Flees);
             Assert.Greater(With(EnemyTrait.Brutish).DamageFactor, 1);
@@ -249,14 +250,15 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(12f, orb[0].Damage, 1e-4f);
             Assert.IsFalse(orb[0].Ranged || orb[0].Heavy || orb[0].Unblockable);
 
-            var waveRecipe = System.Array.Find(SkillCatalog.Sorcerer, r => r.Id == "mana_wave");
-            var wave = EnemyCatalog.FromRecipe(waveRecipe, ShamanTuning.Power);
-            Assert.AreEqual(1, wave.Length);
-            Assert.IsFalse(wave[0].Ranged);
-            Assert.IsTrue(wave[0].Knockback);
-            Assert.AreEqual(SkillTuning.ManaWavePower, wave[0].Power, 1e-4f);
-            var shaman = EnemyGenerator.Shaman(1);
-            Assert.AreEqual(CombatRules.Push(CombatTuning.EnemyStrength, shaman.WeaponWeight, SkillTuning.ManaWavePower), CombatRules.EnemyPush(shaman, wave[0]), 1e-4f);
+            // Barrera de Mago took Onda de Maná's place: a quick self cast with no damage, like a self buff.
+            var barrierRecipe = System.Array.Find(SkillCatalog.Sorcerer, r => r.Id == "mage_barrier");
+            var barrier = EnemyCatalog.FromRecipe(barrierRecipe, ShamanTuning.Power);
+            Assert.AreEqual(1, barrier.Length);
+            Assert.AreEqual(0f, barrier[0].Damage, 1e-4f);
+            Assert.IsFalse(barrier[0].Ranged || barrier[0].Knockback);
+            Assert.IsTrue(barrier[0].Spell);
+            Assert.AreEqual(barrierRecipe.Cost, barrier[0].Mana, 1e-4f);
+            Assert.AreEqual(DuelTuning.BuffWindup, barrier[0].Windup, 1e-4f);
 
             var beamRecipe = System.Array.Find(SkillCatalog.Sorcerer, r => r.Id == "mana_beam");
             var beam = EnemyCatalog.FromRecipe(beamRecipe, ShamanTuning.Power);

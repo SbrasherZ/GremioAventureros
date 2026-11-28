@@ -45,6 +45,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     public readonly StatusSet Statuses = new StatusSet();
     public readonly BuffSet Buffs = new BuffSet();
     public readonly StatSheet Sheet = new StatSheet();
+    public readonly Barrier Barrier = new Barrier(); // takes all incoming damage first (Damage)
     public readonly CombatAlert CombatAlert = new CombatAlert();
     public bool InAlert => CombatAlert.IsAlert(Time.timeAsDouble);
     public bool Resting { get; private set; }
@@ -302,6 +303,9 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         Buffs.Apply(Buff.Bless, seconds);
     }
 
+    // Raises a barrier over the living player (an ally's Barrera Protectora, or its own); false if a stronger one stands.
+    public bool Shield(float points, float seconds, string owner = null) => Alive && Barrier.Raise(points, seconds, owner);
+
     // Fortificación: flat physical defence for a while (StatSheet; adding again refreshes it, no stacking).
     public void Fortify(float seconds = FortifyTuning.Seconds)
     {
@@ -361,6 +365,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     {
         Statuses.Clear();
         Buffs.Clear();
+        Barrier.Clear();
         Sheet.RemoveSource(StatSources.Fortify);
         Sheet.SyncBuffs(Buffs);
         SyncPoolMaxes();
@@ -570,6 +575,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         float restPool = RestRules.PoolFactor(Resting);
         Buffs.Tick(dt);
         Sheet.Tick(dt);
+        if (Barrier.Tick(dt)) Note?.Invoke("la barrera se disipa");
         Sheet.SyncBuffs(Buffs);
         SyncPoolMaxes();
         Vigor.Tick(dt, now, Blocking, Passives.RegenFactor(now) * restPool * Sheet.Factor(HiddenStat.StaminaRegen));
@@ -1290,6 +1296,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         if (!r.Has(SkillEffectKind.BlinkBehind) && !(r.Shape == SkillShape.Ground && r.Interval > 0))
             SkillFx(r, r.Shape == SkillShape.Ground ? GroundPoint(r.Range * Passives.SkillRangeFactor) : transform.position);
         ApplyRecipeGrants(r);
+        if (r.Shape == SkillShape.Self && SkillRules.Shields(r)) RaiseBarrier(null, r, use);
         foreach (var e in r.Effects)
         {
             if (e.Kind == SkillEffectKind.Stealth && e.Value > 0)
@@ -1494,14 +1501,28 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     }
 
     // One hit's heal scaled with Wisdom potency, crits and Manos Tibias, mirroring SkillBlow.
-    float SkillHeal(SkillRecipe r, SkillUse use = null)
+    float SkillHeal(SkillRecipe r, SkillUse use = null) => HealScaled(SkillRules.HitHeal(SkillRules.BasePower(Loadout), r), use);
+
+    float HealScaled(float baseHeal, SkillUse use)
     {
-        float baseHeal = SkillRules.HitHeal(SkillRules.BasePower(Loadout), r);
         if (baseHeal <= 0f) return 0f;
         bool crit = StatRules.RollCrit(Stats, Rng, false, Sheet.Total(HiddenStat.CritChance));
         if (crit) Note?.Invoke("¡crítico!");
         return baseHeal * StatRules.HealFactor(Stats, crit, Passives.CritMultiplierFactor, Sheet.Total(HiddenStat.CritMultiplier))
             * Passives.HealFactor * Sheet.HealingDoneFactor * (use?.OverchargeFactor ?? 1f);
+    }
+
+    // The barrier a recipe raises on an ally (null: on the player): Barrera de Mago's share of max mana, Barrera Protectora's
+    // share of healing power (scaled like a heal: Wisdom, crit, Manos Tibias).
+    void RaiseBarrier(ArenaEnemy ally, SkillRecipe r, SkillUse use)
+    {
+        float healPower = r.Has(SkillEffectKind.Barrier) ? HealScaled(SkillRules.BasePower(Loadout), use) : 0f;
+        float points = SkillRules.BarrierPoints(r, Mana.Max, healPower);
+        string skillName = DisplayText.Skill(r);
+        bool up = ally ? ally.Shield(points, r.Duration, "Jefe") : Shield(points, r.Duration);
+        if (!up) { Note?.Invoke($"{skillName}: ya hay una barrera más fuerte"); return; }
+        if (ally) arena.Floating(ally, $"barrera {points:0}", CombatFx.PureTint);
+        Note?.Invoke(ally ? $"{skillName}: barrera de {points:0} en {ally.Name}, {r.Duration:0} s" : $"{skillName}: barrera de {points:0}, {r.Duration:0} s");
     }
 
     // Living companion chosen by SkillRules.PickAlly, or null when the player themself is the target.
@@ -1554,6 +1575,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
             arena.Healed(ally, gained);
             Note?.Invoke(ally ? $"{skillName}: {ally.Name} +{gained:0.#} vida" : $"{skillName}: +{gained:0.#} vida");
         }
+        if (SkillRules.Shields(r)) RaiseBarrier(ally, r, null);
         if (r.Has(SkillEffectKind.Cleanse))
         {
             Status? removed = ally ? ally.Cleanse() : Statuses.Cleanse();
@@ -1885,12 +1907,15 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     }
 
     // An enemy's blow reaches the player. Null: it went through a dodge. The attacker hears back what happened.
-    public DefenceResult? ReceiveAttack(ArenaEnemy from, EnemyAttack a, float damage, bool projectile, Vector3 origin)
+    // element: a spell's (EnemySpec.ElementOf; None: mana).
+    public DefenceResult? ReceiveAttack(ArenaEnemy from, EnemyAttack a, float damage, bool projectile, Vector3 origin, Element element = Element.None)
     {
         if (!Alive || (arena.Spectate && arena.ActiveOuting != null)) return null;
         if (Invulnerable) { Note?.Invoke($"esquivado: {a.Id}"); return null; }
-        // Player defence reduction from StatSheet (docs/borradores/estadisticas_y_danio.md section 4.6): magical for casts, physical otherwise.
-        damage *= 1f - Sheet.Reduction(a.Cast);
+        // Defence from the StatSheet (docs/borradores/estadisticas_y_danio.md section 4.6): DEF MAG and the resistance to its
+        // element for a spell, DEF for a weapon's blow.
+        damage *= 1f - Sheet.Reduction(a.Spell);
+        if (a.Spell) damage *= CombatRules.ResistFactor(Sheet.Resistance(element));
         Passives.Fought(Time.timeAsDouble);
         Ki.RecordCombat(Time.timeAsDouble);
         CombatAlert.RecordCombat(Time.timeAsDouble);
@@ -2074,6 +2099,13 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     void Damage(float amount, ArenaEnemy from)
     {
         if (arena.Spectate && arena.ActiveOuting != null) return;
+        if (Barrier.Active)
+        {
+            float through = Barrier.Absorb(amount, out bool broke);
+            Note?.Invoke(broke ? $"¡barrera rota! pasan {through:0.#}" : $"barrera: absorbe {amount:0.#} · quedan {Barrier.Points:0}");
+            amount = through;
+            if (amount <= 0f) return;
+        }
         if (!GodMode) Health = Mathf.Max(0, Health - amount);
         shake = Mathf.Max(shake, Mathf.Clamp(amount / 25f, 0.15f, 0.6f));
         if (from) { Rig.Jolt(0.04f); arena.Fx.Hurt(); arena.DropDragged(); } // a blow breaks the grip; poison and burns do not

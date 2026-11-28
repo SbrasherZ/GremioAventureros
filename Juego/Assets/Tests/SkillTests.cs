@@ -238,9 +238,9 @@ namespace AdventurersGuild.Core.Tests
         {
             var s = SkillCatalog.Sorcerer;
             CollectionAssert.AreEqual(new[] { 1, 4, 8, 12, 15 }, System.Array.ConvertAll(s, r => r.Level));
-            CollectionAssert.AreEqual(new[] { 10f, 20, 20, 35, 45 }, System.Array.ConvertAll(s, r => r.Cost));
-            CollectionAssert.AreEqual(new[] { 3f, 14, 14, 28, 60 }, System.Array.ConvertAll(s, r => r.Cooldown));
-            CollectionAssert.AreEqual(new[] { 0.3f, 0.3f, 0.5f, 1.5f, 1.8f }, System.Array.ConvertAll(s, r => r.Prep));
+            CollectionAssert.AreEqual(new[] { 10f, 25, 20, 35, 45 }, System.Array.ConvertAll(s, r => r.Cost));
+            CollectionAssert.AreEqual(new[] { 3f, 30, 14, 28, 60 }, System.Array.ConvertAll(s, r => r.Cooldown));
+            CollectionAssert.AreEqual(new[] { 0.3f, 0f, 0.5f, 1.5f, 1.8f }, System.Array.ConvertAll(s, r => r.Prep));
             foreach (var r in s)
             {
                 Assert.AreEqual(SkillResource.Mana, r.Resource, r.Id);
@@ -249,7 +249,7 @@ namespace AdventurersGuild.Core.Tests
             }
             // Halved because a 100 % spell is now the focus's full SpellDamage (not × MagicBasicFactor 0.5).
             Assert.AreEqual(2.25f, SkillRules.HitDamage(10, Sorcerer("magic_darts")), 1e-4);
-            Assert.AreEqual(4f, SkillRules.HitDamage(10, Sorcerer("mana_wave")), 1e-4);
+            Assert.AreEqual(0f, SkillRules.HitDamage(10, Sorcerer("mage_barrier")), 1e-4, "a barrier deals no damage");
             Assert.AreEqual(6f, SkillRules.HitDamage(10, Sorcerer("focus_spark")), 1e-4);
             Assert.AreEqual(7.5f, SkillRules.HitDamage(10, Sorcerer("arcane_orb")), 1e-4);
             Assert.AreEqual(12f, SkillRules.HitDamage(10, Sorcerer("mana_beam")), 1e-4);
@@ -261,12 +261,11 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(0, orb.Interval);
             Assert.IsTrue(SkillRules.Reaches(orb, 25, 3.9f, 180));
             Assert.IsFalse(SkillRules.Reaches(orb, 25, 4.1f, 0));
-            var wave = Sorcerer("mana_wave");
-            Assert.AreEqual(SkillShape.Cone, wave.Shape);
-            Assert.IsTrue(wave.Has(SkillEffectKind.Push));
-            Assert.IsTrue(SkillRules.Reaches(wave, 25, 5.9f, 44));
-            Assert.IsFalse(SkillRules.Reaches(wave, 25, 5.9f, 46));
-            Assert.IsFalse(SkillRules.Reaches(wave, 25, 6.1f, 0));
+            var barrier = Sorcerer("mage_barrier");
+            Assert.AreEqual(SkillShape.Self, barrier.Shape);
+            Assert.IsTrue(SkillRules.Shields(barrier));
+            Assert.AreEqual(BarrierTuning.MageBarrierSeconds, barrier.Duration, 1e-4);
+            Assert.IsFalse(SkillRules.Reaches(barrier, 25, 0.1f, 0), "it hits nobody");
         }
 
         [Test]
@@ -299,7 +298,7 @@ namespace AdventurersGuild.Core.Tests
             var fireStaff = ElementalFocus(Element.Fire);
             Assert.AreEqual(Element.Fire, fireStaff.MainProfile.Element);
             Assert.Greater(fireStaff.MainProfile.ElementShare, 0);
-            foreach (var id in new[] { "magic_darts", "mana_wave", "arcane_orb", "mana_beam" })
+            foreach (var id in new[] { "magic_darts", "arcane_orb", "mana_beam" })
             {
                 var r = Sorcerer(id);
                 var blow = SkillRules.Blow(fireStaff, r);
@@ -726,11 +725,11 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreSame(SkillCatalog.Healer, healer);
             Assert.AreEqual(5, healer.Length);
             Assert.AreEqual(DuelTuning.HealerSkillPower, DuelRules.SkillPower(AdventurerClass.Healer));
-            CollectionAssert.AreEqual(new[] { "soothing_touch", "dawn_spark", "serene_mantle", "relief_circle", "swift_succour" }, System.Array.ConvertAll(healer, r => r.Id));
+            CollectionAssert.AreEqual(new[] { "soothing_touch", "dawn_spark", "protective_barrier", "relief_circle", "swift_succour" }, System.Array.ConvertAll(healer, r => r.Id));
             CollectionAssert.AreEqual(new[] { 1, 4, 8, 12, 15 }, System.Array.ConvertAll(healer, r => r.Level));
-            CollectionAssert.AreEqual(new[] { 15f, 10f, 15f, 35f, 30f }, System.Array.ConvertAll(healer, r => r.Cost));
+            CollectionAssert.AreEqual(new[] { 15f, 10f, 20f, 35f, 30f }, System.Array.ConvertAll(healer, r => r.Cost));
             CollectionAssert.AreEqual(new[] { 1.2f, 0.5f, 0.6f, 2.5f, 0f }, System.Array.ConvertAll(healer, r => r.Prep));
-            CollectionAssert.AreEqual(new[] { 2f, 4f, 14f, 28f, 75f }, System.Array.ConvertAll(healer, r => r.Cooldown));
+            CollectionAssert.AreEqual(new[] { 2f, 4f, 20f, 28f, 75f }, System.Array.ConvertAll(healer, r => r.Cooldown));
 
             foreach (var r in healer)
             {
@@ -742,7 +741,7 @@ namespace AdventurersGuild.Core.Tests
             }
             Assert.AreEqual("Toque de Alivio", DisplayText.Skill(healer[0]));
             Assert.AreEqual("Chispa de Alba", DisplayText.Skill(healer[1]));
-            Assert.AreEqual("Manto Sereno", DisplayText.Skill(healer[2]));
+            Assert.AreEqual("Barrera Protectora", DisplayText.Skill(healer[2]));
             Assert.AreEqual("Círculo de Alivio", DisplayText.Skill(healer[3]));
             Assert.AreEqual("Socorro Inmediato", DisplayText.Skill(healer[4]));
             Assert.AreEqual("Bendición", DisplayText.Of(Buff.Bless));
@@ -757,13 +756,14 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(SkillShape.Shot, spark.Shape);
             Assert.AreEqual(65f, spark.Sum(SkillEffectKind.Damage), 1e-4f);
 
-            var mantle = healer[2];
-            Assert.AreEqual(SkillShape.Ally, mantle.Shape);
-            Assert.IsTrue(mantle.Has(SkillEffectKind.Cleanse));
-            Assert.IsTrue(mantle.Has(SkillEffectKind.Grant));
-            Assert.IsTrue(System.Array.Exists(mantle.Effects, e => e.Kind == SkillEffectKind.Grant && e.Buff == Buff.Bless));
+            var barrier = healer[2];
+            Assert.AreEqual(SkillShape.Ally, barrier.Shape);
+            Assert.AreEqual(BarrierTuning.ProtectiveBarrierPercent, barrier.Sum(SkillEffectKind.Barrier), 1e-4f);
+            Assert.AreEqual(BarrierTuning.ProtectiveBarrierSeconds, barrier.Duration, 1e-4f);
+            Assert.IsFalse(barrier.Has(SkillEffectKind.Cleanse), "the cleanse moved to Círculo de Alivio");
 
             var circle = healer[3];
+            Assert.IsTrue(circle.Has(SkillEffectKind.Cleanse));
             Assert.AreEqual(SkillShape.Ground, circle.Shape);
             Assert.AreEqual(SkillTuning.ReliefCircleRange, circle.Range, 1e-4f);
             Assert.AreEqual(SkillTuning.ReliefCircleRadius, circle.Radius, 1e-4f);
@@ -915,7 +915,7 @@ namespace AdventurersGuild.Core.Tests
             var lightBlow = new Blow(10f, DamageKind.Magic, Element.Light, 1f, 20f, false, 0);
             foreach (Element defender in new[] { Element.None, Element.Fire, Element.Ice, Element.Lightning, Element.Nature })
             {
-                Assert.AreEqual(1f, CombatRules.ElementFactor(defender, Element.Light), 1e-5f, $"no resistance or weakness against {defender}");
+                Assert.AreEqual(0f, new EnemySpec { Species = Species.Wolf, Element = defender }.Resistance(Element.Light), 1e-5f, $"no resistance or weakness against {defender}");
                 Assert.AreEqual(20f, CombatRules.DamageTo(new EnemySpec { Species = Species.Wolf, Element = defender }, lightBlow, false, false, false).Damage, 1e-4f);
             }
 
@@ -923,8 +923,8 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(Element.Fire, CombatRules.Opposite(Element.Ice));
             Assert.AreEqual(Element.Nature, CombatRules.Opposite(Element.Lightning));
             Assert.AreEqual(Element.Lightning, CombatRules.Opposite(Element.Nature));
-            Assert.AreEqual(CombatTuning.ElementResist, CombatRules.ElementFactor(Element.Fire, Element.Fire), 1e-5f);
-            Assert.AreEqual(CombatTuning.ElementWeak, CombatRules.ElementFactor(Element.Ice, Element.Fire), 1e-5f);
+            Assert.AreEqual(0.5f, CombatRules.ResistFactor(new EnemySpec { Species = Species.Wolf, Element = Element.Fire }.Resistance(Element.Fire)), 1e-5f);
+            Assert.AreEqual(1.5f, CombatRules.ResistFactor(new EnemySpec { Species = Species.Wolf, Element = Element.Ice }.Resistance(Element.Fire)), 1e-5f);
             Assert.AreEqual(5, (int)Element.Light, "appended at the end of Element");
         }
 
@@ -986,26 +986,41 @@ namespace AdventurersGuild.Core.Tests
                 mana: 100f, level: 15, now: 10, readyAt: AllReady(),
                 allies: new[]
                 {
-                    new HealerAlly(true, 0.65f, 6f, true, x: -6f, z: 0f),
-                    new HealerAlly(true, 0.60f, 6f, true, x: 6f, z: 0f),
+                    new HealerAlly(true, 0.65f, 6f, true, shielded: true, x: -6f, z: 0f), // already under a barrier, so rule 4 has nothing to do either
+                    new HealerAlly(true, 0.60f, 6f, true, shielded: true, x: 6f, z: 0f),
                 },
                 nearestEnemyDistance: 30f, healerX: 0f, healerZ: 0f));
             Assert.AreEqual(HealerActionKind.None, tooSpread.Kind);
 
-            // 4. serene_mantle: ally with negative status that is not already blessed.
-            var mantle = HealerRules.Decide(new HealerSituation(
+            // 4. protective_barrier: the most hurt ally below 80 % that is not already under a barrier.
+            var barrier = HealerRules.Decide(new HealerSituation(
                 mana: 100f, level: 15, now: 10, readyAt: AllReady(),
                 allies: new[]
                 {
-                    new HealerAlly(true, 0.95f, 5f, true, hasNegativeStatus: true, blessed: true),  // already blessed: skipped
-                    new HealerAlly(true, 0.90f, 8f, true, hasNegativeStatus: true, blessed: false),
+                    new HealerAlly(true, 0.72f, 5f, true, shielded: true),  // already shielded: skipped
+                    new HealerAlly(true, 0.78f, 8f, true),
+                    new HealerAlly(true, 0.80f, 3f, true),                  // exact 80 % is not below 80 %
                 },
                 nearestEnemyDistance: 10f));
-            Assert.AreEqual(HealerActionKind.AllySkill, mantle.Kind);
-            Assert.AreEqual("serene_mantle", mantle.Recipe.Id);
-            Assert.AreEqual(1, mantle.AllyIndex);
+            Assert.AreEqual(HealerActionKind.AllySkill, barrier.Kind);
+            Assert.AreEqual("protective_barrier", barrier.Recipe.Id);
+            Assert.AreEqual(1, barrier.AllyIndex);
 
-            // 5. dawn_spark: nobody hurt or afflicted -> attacks only if an enemy is within range with clear line.
+            // 5. relief_circle on an ally with a negative status: the cleanse lives in the circle now.
+            var cleanse = HealerRules.Decide(new HealerSituation(
+                mana: 100f, level: 15, now: 10, readyAt: AllReady(),
+                allies: new[]
+                {
+                    new HealerAlly(true, 0.95f, 5f, true),
+                    new HealerAlly(true, 0.90f, 8f, true, hasNegativeStatus: true, x: 8f, z: 1f),
+                },
+                nearestEnemyDistance: 10f));
+            Assert.AreEqual(HealerActionKind.GroundSkill, cleanse.Kind);
+            Assert.AreEqual("relief_circle", cleanse.Recipe.Id);
+            Assert.AreEqual(8f, cleanse.GroundX, 1e-4f);
+            Assert.AreEqual(1f, cleanse.GroundZ, 1e-4f);
+
+            // 6. dawn_spark: nobody hurt or afflicted -> attacks only if an enemy is within range with clear line.
             var healthy = new[]
             {
                 new HealerAlly(true, 1f, 3f, true),
@@ -1040,8 +1055,8 @@ namespace AdventurersGuild.Core.Tests
             // ally 0 (player) is at 20 % with a negative status, ally 1 is at 60 % 2 m away, enemy is at 10 m.
             var allies = new[]
             {
-                new HealerAlly(true, 0.20f, 5f, true, hasNegativeStatus: true, blessed: false, x: 5f, z: 0f),
-                new HealerAlly(true, 0.60f, 7f, true, hasNegativeStatus: false, blessed: false, x: 7f, z: 0f),
+                new HealerAlly(true, 0.20f, 5f, true, hasNegativeStatus: true, shielded: false, x: 5f, z: 0f),
+                new HealerAlly(true, 0.60f, 7f, true, hasNegativeStatus: false, shielded: false, x: 7f, z: 0f),
             };
 
             var ready = AllReady();
@@ -1063,14 +1078,14 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(6f, d3.GroundX, 1e-4f);
             Assert.AreEqual(0f, d3.GroundZ, 1e-4f);
 
-            // Rules 1, 2 & 3 on cooldown -> rule 4 (serene_mantle) wins.
+            // Rules 1, 2 & 3 on cooldown -> rule 4 (protective_barrier) wins on the most hurt ally.
             ready[HealerRules.ReliefCircleSlot] = 24;
             var d4 = HealerRules.Decide(new HealerSituation(100f, 15, 10, ready, allies, 10f));
-            Assert.AreEqual("serene_mantle", d4.Recipe.Id);
+            Assert.AreEqual("protective_barrier", d4.Recipe.Id);
             Assert.AreEqual(0, d4.AllyIndex);
 
-            // Rules 1..4 on cooldown -> rule 5 (dawn_spark) wins.
-            ready[HealerRules.SereneMantleSlot] = 18;
+            // Rules 1..4 on cooldown (rule 5 is the circle again, still on cooldown) -> rule 6 (dawn_spark) wins.
+            ready[HealerRules.ProtectiveBarrierSlot] = 18;
             var d5 = HealerRules.Decide(new HealerSituation(100f, 15, 10, ready, allies, 10f));
             Assert.AreEqual("dawn_spark", d5.Recipe.Id);
 
@@ -1083,7 +1098,7 @@ namespace AdventurersGuild.Core.Tests
             var lowMana1 = HealerRules.Decide(new HealerSituation(20f, 15, 10, AllReady(), allies, 10f));
             Assert.AreEqual("soothing_touch", lowMana1.Recipe.Id);
 
-            // 12 mana is not enough for swift_succour (30), soothing_touch (15), relief_circle (35) or serene_mantle (15) -> dawn_spark (10).
+            // 12 mana is not enough for swift_succour (30), soothing_touch (15), relief_circle (35) or protective_barrier (20) -> dawn_spark (10).
             var lowMana2 = HealerRules.Decide(new HealerSituation(12f, 15, 10, AllReady(), allies, 10f));
             Assert.AreEqual("dawn_spark", lowMana2.Recipe.Id);
 
@@ -1114,12 +1129,12 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual("soothing_touch", decision.Recipe.Id);
             Assert.AreEqual(0, decision.AllyIndex);
 
-            // Blocked or out-of-range allies do not count toward relief_circle or serene_mantle.
+            // Blocked or out-of-range allies do not count toward relief_circle or protective_barrier (the one in reach already has a barrier).
             var blockedSupport = HealerRules.Decide(new HealerSituation(
                 mana: 100f, level: 15, now: 10, readyAt: AllReady(),
                 allies: new[]
                 {
-                    new HealerAlly(true, 0.65f, 4f, true, x: 4f, z: 0f),
+                    new HealerAlly(true, 0.65f, 4f, true, shielded: true, x: 4f, z: 0f),
                     new HealerAlly(true, 0.60f, 4f, false, hasNegativeStatus: true, x: 4f, z: 1f),                      // no clear line
                     new HealerAlly(true, 0.60f, SkillTuning.ReliefCircleRange + 1f, true, hasNegativeStatus: true, x: 21f, z: 0f), // out of range
                 },
@@ -1805,9 +1820,9 @@ namespace AdventurersGuild.Core.Tests
                 System.Array.ConvertAll(SkillCatalog.Thief, r => r.Id));
             CollectionAssert.AreEqual(new[] { "volley_burst", "arrow_fan", "twin_bolts", "fall_back", "feather_downpour" },
                 System.Array.ConvertAll(SkillCatalog.Marksman, r => r.Id));
-            CollectionAssert.AreEqual(new[] { "magic_darts", "mana_wave", "focus_spark", "arcane_orb", "mana_beam" },
+            CollectionAssert.AreEqual(new[] { "magic_darts", "mage_barrier", "focus_spark", "arcane_orb", "mana_beam" },
                 System.Array.ConvertAll(SkillCatalog.Sorcerer, r => r.Id));
-            CollectionAssert.AreEqual(new[] { "soothing_touch", "dawn_spark", "serene_mantle", "relief_circle", "swift_succour" },
+            CollectionAssert.AreEqual(new[] { "soothing_touch", "dawn_spark", "protective_barrier", "relief_circle", "swift_succour" },
                 System.Array.ConvertAll(SkillCatalog.Healer, r => r.Id));
         }
 
@@ -2042,7 +2057,7 @@ namespace AdventurersGuild.Core.Tests
             var darkBlow = new Blow(10f, DamageKind.Magic, Element.Dark, 1f, 20f, false, 0);
             foreach (Element defender in new[] { Element.None, Element.Fire, Element.Ice, Element.Lightning, Element.Nature, Element.Light })
             {
-                Assert.AreEqual(1f, CombatRules.ElementFactor(defender, Element.Dark), 1e-5f, $"no resistance or weakness against {defender}");
+                Assert.AreEqual(0f, new EnemySpec { Species = Species.Wolf, Element = defender }.Resistance(Element.Dark), 1e-5f, $"no resistance or weakness against {defender}");
                 Assert.AreEqual(20f, CombatRules.DamageTo(new EnemySpec { Species = Species.Wolf, Element = defender }, darkBlow, false, false, false).Damage, 1e-4f);
             }
 
@@ -2051,8 +2066,8 @@ namespace AdventurersGuild.Core.Tests
             Assert.AreEqual(Element.Nature, CombatRules.Opposite(Element.Lightning));
             Assert.AreEqual(Element.Lightning, CombatRules.Opposite(Element.Nature));
             Assert.AreEqual(Element.None, CombatRules.Opposite(Element.Light));
-            Assert.AreEqual(CombatTuning.ElementResist, CombatRules.ElementFactor(Element.Fire, Element.Fire), 1e-5f);
-            Assert.AreEqual(CombatTuning.ElementWeak, CombatRules.ElementFactor(Element.Ice, Element.Fire), 1e-5f);
+            Assert.AreEqual(0.5f, CombatRules.ResistFactor(new EnemySpec { Species = Species.Wolf, Element = Element.Fire }.Resistance(Element.Fire)), 1e-5f);
+            Assert.AreEqual(1.5f, CombatRules.ResistFactor(new EnemySpec { Species = Species.Wolf, Element = Element.Ice }.Resistance(Element.Fire)), 1e-5f);
         }
 
         [Test]
@@ -2071,9 +2086,9 @@ namespace AdventurersGuild.Core.Tests
         [Test]
         public void HalvedCasterRecipesKeepExactAbsoluteDamageAndHealingWithAMagicLoadout()
         {
-            var sorcererOld = new[] { ("magic_darts", 45f), ("mana_wave", 80f), ("focus_spark", 120f), ("arcane_orb", 150f), ("mana_beam", 240f) };
+            var sorcererOld = new[] { ("magic_darts", 45f), ("mage_barrier", 0f), ("focus_spark", 120f), ("arcane_orb", 150f), ("mana_beam", 240f) };
             var warlockOld = new[] { ("umbral_bolt", 100f), ("dusk_mark", 40f), ("vital_sip", 140f), ("penumbra_pool", 13.5f), ("blood_price", 280f) };
-            var healerOld = new[] { ("soothing_touch", 0f, 160f), ("dawn_spark", 130f, 0f), ("serene_mantle", 0f, 0f), ("relief_circle", 0f, 150f), ("swift_succour", 0f, 280f) };
+            var healerOld = new[] { ("soothing_touch", 0f, 160f), ("dawn_spark", 130f, 0f), ("protective_barrier", 0f, 0f), ("relief_circle", 0f, 150f), ("swift_succour", 0f, 280f) };
 
             foreach (var f in new[] { WeaponFamily.Wand, WeaponFamily.Grimoire })
             {
