@@ -35,7 +35,8 @@ public abstract class EnemyBody : MonoBehaviour
     public abstract void Pose(ArenaEnemy e, EnemyState s, float t, float dt, Vector3 face);
     // A dash or dodge the game moves the body through (worldDir its travel, duration in seconds): bodies with clips play one.
     public virtual void Dash(Vector3 worldDir, float duration) { }
-    // A caster's gesture for the attack that starts winding up now (windup seconds; after: its strike and recovery).
+    // The attack that starts winding up now (windup seconds; after: its strike and recovery): a caster's gesture, or a body
+    // with clips its captured take.
     public virtual void Cast(EnemyAttack attack, float windup, float after) { }
     public virtual void Sit() { }
     public virtual void Stand(bool fast) { }
@@ -528,7 +529,12 @@ public sealed class GoblinBody : EnemyBody
 
     public override void Cast(EnemyAttack attack, float windup, float after)
     {
+        // Its take starts in the next Pose, which knows the step of the chain.
+        pending = attack;
+        pendingWindup = windup;
+        pendingAfter = after;
         if (!Caster || attack == null || !(attack.Cast || attack.Id == "mana_bolt")) return;
+        pending = null;
         var take = attack.Id == "mana_bolt" ? FigureClips.CastTake.Flick
             : attack.Heavy ? FigureClips.CastTake.Heavy
             : attack.Recipe is { Shape: SkillShape.Ground } ? FigureClips.CastTake.Down
@@ -539,6 +545,62 @@ public sealed class GoblinBody : EnemyBody
     public override void Sit() => figure.Sit();
     public override void Stand(bool fast) => figure.Stand(fast);
     public AdventurerFigure Figure => figure;
+
+    // ---------- Captured takes on a body with clips (FigureClips.Act); everything else keeps the procedural arms ----------
+
+    EnemyAttack pending;
+    float pendingWindup, pendingAfter;
+    EnemyState lastState;
+    int flinches;
+
+    // The take an attack plays, null when none fits. A side heavy stays procedural: its wind-up tells the player which way to
+    // turn the guard, and the takes' sides have not been matched to it. Bows, shouts and a shield's guard have no take.
+    static FigureClips.ActionTake? TakeFor(EnemyAttack a, int step, GoblinWeapon weapon, bool shield)
+    {
+        if (a.Heavy && a.Arc is HeavyArc.Left or HeavyArc.Right) return null;
+        switch (a.Id) // skills with a take of their own
+        {
+            case "thrown_dagger": return FigureClips.ActionTake.Throw;
+            case "ambush": return FigureClips.ActionTake.Pounce;
+            case "breaker": case "iron_stomp": return FigureClips.ActionTake.Smash;
+        }
+        string id = a.Recipe != null ? RecipeMotion(a.Id, step) : a.Id;
+        bool fists = weapon == GoblinWeapon.None;
+        switch (id)
+        {
+            case "slash": // a chain of three: each starts where the one before ends
+                return step % 3 == 0 ? FigureClips.ActionTake.SlashA : step % 3 == 1 ? FigureClips.ActionTake.SlashB : FigureClips.ActionTake.SlashSpin;
+            case "cut": case "claw": case "jab": // daggers and fists: the hands take turns
+                return step % 2 == 0 ? FigureClips.ActionTake.Cross : FigureClips.ActionTake.Jab;
+            case "heavy_cut": case "heavy_claw": return FigureClips.ActionTake.Hook;
+            case "club_slam": case "chief_slam": return FigureClips.ActionTake.Chop;
+            case "chief_quake": return FigureClips.ActionTake.Smash;
+            case "thrust": case "charged_thrust": return fists ? FigureClips.ActionTake.Cross : FigureClips.ActionTake.Lunge;
+            case "sweep": return FigureClips.ActionTake.SlashSpin;
+            case "sweep_back": return FigureClips.ActionTake.SlashB;
+            case "shield_bash": return FigureClips.ActionTake.ShieldBash;
+            case "shield_charge": return FigureClips.ActionTake.ShieldCharge;
+            case "guard": return shield ? (FigureClips.ActionTake?)null : FigureClips.ActionTake.Block;
+        }
+        return null;
+    }
+
+    // Starts the attack's take, the flinch, the broken guard and the held block as the states come.
+    void PlayTakes(ArenaEnemy e, EnemyState s)
+    {
+        if (s != lastState)
+        {
+            if (s == EnemyState.Flinch) figure.Play(flinches++ % 2 == 0 ? FigureClips.ActionTake.HitChest : FigureClips.ActionTake.HitHead);
+            else if (s == EnemyState.Stagger) figure.Play(FigureClips.ActionTake.GuardBreak);
+            else if (s == EnemyState.Block && !Spec.HasShield) figure.Act(FigureClips.ActionTake.Block, FigureClips.Hold, 0f);
+            else if (lastState == EnemyState.Block || s is EnemyState.Dodge or EnemyState.Airborne or EnemyState.Flee) figure.StopAct();
+            lastState = s;
+        }
+        if (pending == null || e == null) return;
+        var take = TakeFor(pending, e.Step, Spec.Weapon, Spec.HasShield);
+        if (take == null || !figure.Act(take.Value, pendingWindup, pendingAfter)) figure.StopAct(); // a procedural blow: nothing left over it
+        pending = null;
+    }
 
     // The real weapon models a goblin carries, from its seed: a mace for a club, a spear, two daggers, a short bow;
     // the chief's mace or hammer and a shield.
@@ -580,7 +642,9 @@ public sealed class GoblinBody : EnemyBody
     public override void Pose(ArenaEnemy e, EnemyState s, float t, float dt, Vector3 face)
     {
         if (Caster) figure.SetCombatStance(s is EnemyState.Engage or EnemyState.Windup or EnemyState.Strike or EnemyState.Recover or EnemyState.Block or EnemyState.ParryStance);
+        PlayTakes(e, s);
         var (right, left, lean) = Arms(e, s, t);
+        if (figure.Acting) right = left = null; // the take moves the arms; free, the figure can walk on its clips under it
         // Tired: the arms sag towards hanging, the back hunches and heaves.
         float tired = Tired(e, s);
         if (right is Vector3 r) right = Vector3.Lerp(r, new Vector3(-5, r.y, r.z), tired);

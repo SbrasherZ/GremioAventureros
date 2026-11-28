@@ -198,6 +198,15 @@ public partial class AdventurerFigure : MonoBehaviour
         flashIn = windup;
     }
 
+    // A captured attack, reaction or gesture (FigureClips.Act): false when this body has no clips or the take is missing, and
+    // the caller keeps its procedural pose. While Acting the caller leaves ArmOverride empty, so the walk can play under it.
+    public bool Act(FigureClips.ActionTake take, float windup, float after) => clips != null && clips.Act(take, windup, after);
+    public bool Play(FigureClips.ActionTake take) => clips != null && clips.Play(take);
+    public void StopAct() => clips?.StopAct();
+    public bool Acting => clips != null && clips.Acting;
+    // Drinking a potion or eating: the left hand goes to the mouth. shortcut: one take for both and nothing shown in the hand.
+    public bool UseItem() => Play(FigureClips.ActionTake.Consume);
+
     GrimoireBook book;
     CasterOrb orb;
     public int FocusOverride = -1;   // -1: by seed, 0: grimoire, 1: orb (the gallery tests)

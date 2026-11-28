@@ -42,7 +42,8 @@ public sealed class FigureClips
     public const float RunTakeMinSpeed = 5f;       // m/s: a run take baked slower than this is one of the old trot-speed ones
     // Captured locomotion for every body (Quaternius' Universal Animation Library, CC0; Editor/UalAnimationImport): the hand-keyed
     // walk and runs read badly (crossed legs, heel steps). The old takes stay as the fallback when the file is missing.
-    const string CapturedLocomotion = "Animaciones/UAL1_Standard_RM";
+    // The first holds the locomotion and the death; every file is searched for a take (clip names are unique across them).
+    static readonly string[] CapturedFiles = { "Animaciones/UAL1_Standard_RM", "Animaciones/UAL2_Standard_RM" };
     public const string CapturedWalk = "UAL_Walk_Loop", CapturedWalkFeminine = "UAL_Walk_Formal_Loop", CapturedTrot = "UAL_Jog_Fwd_Loop", CapturedRun = "UAL_Sprint_Loop";
     public const float RunClipSpeedMale = 3.9f;    // m/s at playback rate 1, the base run (no class style)
     public const float RunClipSpeedFemale = 3.5f;
@@ -132,8 +133,8 @@ public sealed class FigureClips
     readonly AnimationPlayableOutput output;
     readonly AnimationMixerPlayable mixer;      // idle and sitting slots
     readonly AnimationMixerPlayable locoMixer;  // 0 walk, 1 trot, 2 run (Gait order)
-    readonly AnimationMixerPlayable topMixer;   // 0 idle/sitting, 1 locomotion, 2 dash, 3 fall, 4 getting up
-    readonly AnimationLayerMixerPlayable layerMixer; // 0 the body, 1 the arms overlay (masked)
+    readonly AnimationMixerPlayable topMixer;   // 0 idle/sitting, 1 locomotion, 2 dash, 3 fall, 4 getting up, 5 an action's own legs
+    readonly AnimationLayerMixerPlayable layerMixer; // 0 the body, 1 the arms overlay (masked), 2 a cast, 3 an action (both masked)
     AnimationClipPlayable walkPlayable, trotPlayable, runPlayable, armsPlayable;
     AnimationClip walkClip, trotClip, runClip, armsClip;
     bool trotStandIn, captured;
@@ -163,7 +164,7 @@ public sealed class FigureClips
     float targetWeight;
 
     public ClipState State { get; private set; }
-    public float Weight => Mathf.Max(Mathf.Max(Mathf.Max(stateWeight, locoWeight), Mathf.Max(dashWeight, castWeight)), fallWeight);
+    public float Weight => Mathf.Max(Mathf.Max(Mathf.Max(stateWeight, locoWeight), Mathf.Max(dashWeight, castWeight)), Mathf.Max(fallWeight, actWeight));
     public float FallLength => fallClip != null ? fallClip.length : 0f; // s of the fall take; 0: no take
     public bool Falling => fallPlayable.IsValid();
     public float FallWeight => fallWeight;
@@ -183,7 +184,7 @@ public sealed class FigureClips
     (float state, float loco, float dash) mixShare;
     // How much of the clip mix is walking, running or dashing (the clips whose feet go to the floor), 0..1, whatever the clips'
     // weight against the procedural pose. Standing idles count; sitting puts other body parts on the floor.
-    public float GaitShare => Weight > 0f ? mixShare.loco + mixShare.dash + (Standing ? mixShare.state : 0f) : 0f;
+    public float GaitShare => Weight > 0f ? mixShare.loco + mixShare.dash + actShare + (Standing ? mixShare.state : 0f) : 0f;
     bool Standing => State == ClipState.IdleIn || State == ClipState.IdleLoop || State == ClipState.IdleOut;
     public float HeelContent
     {
@@ -221,11 +222,11 @@ public sealed class FigureClips
         graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
         mixer = AnimationMixerPlayable.Create(graph, 2);
         locoMixer = AnimationMixerPlayable.Create(graph, 3);
-        topMixer = AnimationMixerPlayable.Create(graph, 5);
+        topMixer = AnimationMixerPlayable.Create(graph, 6);
         graph.Connect(mixer, 0, topMixer, 0);
         graph.Connect(locoMixer, 0, topMixer, 1);
         topMixer.SetInputWeight(0, 1f);
-        layerMixer = AnimationLayerMixerPlayable.Create(graph, 3);   // 2: a skill's gesture over trunk and arms
+        layerMixer = AnimationLayerMixerPlayable.Create(graph, 4);   // 2: a skill's gesture over trunk and arms; 3: an action's
         graph.Connect(topMixer, 0, layerMixer, 0);
         layerMixer.SetInputWeight(0, 1f);
         layerMixer.SetLayerMaskFromAvatarMask(1, ArmsMask);
@@ -281,6 +282,7 @@ public sealed class FigureClips
             dashClip = null;
         }
         ClearCast();
+        ClearAct();
         ClearFall();
         stillTimer = 0f;
         isStill = false;
@@ -304,6 +306,7 @@ public sealed class FigureClips
         {
             EnsureGraphActive();
             ClearCast();
+            ClearAct();
             fallPlayable = CreateClipPlayable(fallClip, 0f, 0.0); // its time follows `down`
             graph.Connect(fallPlayable, 0, topMixer, 3);
             if (riseClip != null)
@@ -343,7 +346,7 @@ public sealed class FigureClips
     public void Still(bool still)
     {
         isStill = still;
-        if (still || Casting) return; // a gesture covers only the trunk and arms: the stance under it stays until it ends
+        if (still || Casting || Acting) return; // a gesture covers only the trunk and arms: the stance under it stays until it ends
 
         stillTimer = 0f;
         if (State == ClipState.IdleIn || State == ClipState.IdleLoop)
@@ -597,6 +600,137 @@ public sealed class FigureClips
         return null;
     }
 
+    // ---------- Captured attacks, reactions and gestures (Quaternius' library, both files; Terceros/LEEME.md) ----------
+
+    public enum ActionTake
+    {
+        SlashA, SlashB, SlashSpin, Chop, Smash, Lunge, Hook, Cross, Jab, Throw, Pounce, ShieldBash, ShieldCharge,
+        Block, HitChest, HitHead, GuardBreak, Consume,
+    }
+
+    // Each action's take and its marks, in frames at 30 fps: where it starts, wound (the weapon cocked, the pose a long wind-up
+    // holds), the contact frame (where the game lands the hit) and where it ends. Measured on the library's own skeleton
+    // (hand speed against the pelvis), not yet looked at on our bodies.
+    static readonly (string take, int start, int wound, int hit, int end)[] ActionMarks =
+    {
+        ("UAL_Sword_Regular_A", 0, 5, 8, 13),       // SlashA: a rising cut with a step in; ends lunged, where B starts
+        ("UAL_Sword_Regular_B", 0, 5, 8, 16),       // SlashB: the cut back across; ends where C starts
+        ("UAL_Sword_Regular_C", 0, 17, 20, 60),     // SlashSpin: a full turn into a wide cut, back to standing
+        ("UAL_Sword_Attack", 0, 10, 13, 46),        // Chop: raised over the head and brought down
+        ("UAL_Sword_Heavy_Combo", 60, 75, 78, 110), // Smash: the combo's last blow, a leap with the weapon high
+        ("UAL_Sword_Dash", 0, 7, 10, 47),           // Lunge: a low dash and a cut through
+        ("UAL_Melee_Hook", 0, 4, 8, 14),            // Hook: a dipping right hook
+        ("UAL_Punch_Cross", 0, 5, 7, 30),           // Cross: right straight
+        ("UAL_Punch_Jab", 0, 4, 6, 26),             // Jab: left straight
+        ("UAL_OverhandThrow", 0, 8, 12, 40),        // Throw
+        ("UAL_Zombie_Scratch", 0, 15, 18, 54),      // Pounce: both hands up and raked down
+        ("UAL_Shield_OneShot", 0, 0, 3, 25),        // ShieldBash: the left arm punched out
+        ("UAL_Shield_Dash", 0, 4, 14, 33),          // ShieldCharge: crouched behind the left arm, then up
+        ("UAL_Sword_Block", 0, 5, 6, 37),           // Block: braced low; held at `wound`
+        ("UAL_Hit_Chest", 0, 2, 3, 10),             // HitChest
+        ("UAL_Hit_Head", 0, 2, 3, 13),              // HitHead
+        ("UAL_Idle_Shield_Break", 0, 2, 4, 32),     // GuardBreak: thrown back off its guard
+        ("UAL_Consume", 0, 13, 29, 40),             // Consume: the left hand to the mouth (a drink or a bite), there from wound to hit
+    };
+    const float ActionFps = 30f;
+    public const float ActBlendIn = 0.08f;     // s an action takes to cover the body
+    public const float MinRecover = 0.15f;     // s: the quickest a recovery is played, so a chain's next blow starts from its end pose
+    public const float Hold = float.PositiveInfinity; // a wind-up that never ends: the wound pose held until StopAct
+
+    AnimationClipPlayable actPlayable, actBasePlayable; // the same take twice: over trunk and arms, and as the legs when nothing walks
+    ActionTake actTake;
+    float actTime, actWindup, actAfter, actWeight, actShare;
+    bool actOn;
+
+    public bool Acting => actOn && actPlayable.IsValid();
+    public ActionTake Action => actTake;
+    public static string ActionClipName(ActionTake take) => ActionMarks[(int)take].take;
+    // Seconds from an action's start to its contact, and from there to its end, at the speed it was captured.
+    public static (float windup, float after) ActionLength(ActionTake take)
+    {
+        var m = ActionMarks[(int)take];
+        return ((m.hit - m.start) / ActionFps, (m.end - m.hit) / ActionFps);
+    }
+
+    /// <summary>
+    /// A captured attack, reaction or gesture: the take is timed so its contact frame falls `windup` seconds from now (a long
+    /// wind-up holds the wound pose) and its recovery lasts `after`. Over trunk and arms while the figure walks on clips, the
+    /// whole body otherwise. False when the take is missing: the caller keeps its procedural pose.
+    /// </summary>
+    public bool Act(ActionTake take, float windup, float after)
+    {
+        var clip = CapturedTake(ActionMarks[(int)take].take);
+        if (clip == null || windup <= 0f || Falling || !graph.IsValid()) return false;
+        EnsureGraphActive();
+        float weight = actWeight;
+        ClearAct();
+        actWeight = weight; // a chain's next blow takes over at once
+        actTake = take;
+        actTime = 0f;
+        actWindup = windup;
+        actAfter = Mathf.Max(after, MinRecover);
+        actOn = true;
+        double at = ActionClipTime(take, windup, actAfter, 0f);
+        actPlayable = CreateClipPlayable(clip, 0f, at);   // their time is set each step from the game's clock
+        actBasePlayable = CreateClipPlayable(clip, 0f, at);
+        graph.Connect(actPlayable, 0, layerMixer, 3);
+        layerMixer.SetLayerMaskFromAvatarMask(3, UpperBodyMask);
+        graph.Connect(actBasePlayable, 0, topMixer, 5);
+        return true;
+    }
+
+    // The take at the speed it was captured (a flinch, a drink).
+    public bool Play(ActionTake take)
+    {
+        var (windup, after) = ActionLength(take);
+        return Act(take, windup, after);
+    }
+
+    // Lets go of the action (a held guard, a blow cut short): it fades back to whatever is under it.
+    public void StopAct() => actOn = false;
+
+    // Clip seconds at game time t: start, wound (held through a long wind-up), the contact at the end of the wind-up, then
+    // the recovery, no slower than captured, and its last pose until `after` is over.
+    public static float ActionClipTime(ActionTake take, float windup, float after, float t)
+    {
+        var m = ActionMarks[(int)take];
+        float start = m.start / ActionFps, wound = m.wound / ActionFps, hit = m.hit / ActionFps, end = m.end / ActionFps;
+        float strike = Mathf.Min(hit - wound, windup * 0.5f);
+        float woundAt = windup - strike;
+        float reach = Mathf.Min(woundAt, wound - start);
+        if (t < woundAt) return reach > 0f ? Mathf.Lerp(start, wound, t / reach) : wound;
+        if (t < windup) return Mathf.Lerp(wound, hit, (t - woundAt) / strike);
+        return Mathf.Lerp(hit, end, (t - windup) / Mathf.Min(end - hit, Mathf.Max(after, MinRecover)));
+    }
+
+    void StepAct(float dt)
+    {
+        if (!actPlayable.IsValid()) return;
+        actTime += dt;
+        actOn &= actTime < actWindup + actAfter;
+        if (actOn)
+        {
+            double at = ActionClipTime(actTake, actWindup, actAfter, actTime);
+            actPlayable.SetTime(at);
+            actBasePlayable.SetTime(at);
+        }
+        actWeight = Mathf.MoveTowards(actWeight, actOn ? 1f : 0f, dt / (actOn ? ActBlendIn : BlendTime));
+        if (!actOn && actWeight <= 0f) ClearAct();
+    }
+
+    void ClearAct()
+    {
+        actOn = false;
+        actWeight = actShare = 0f;
+        if (!actPlayable.IsValid()) return;
+        graph.Disconnect(layerMixer, 3);
+        actPlayable.Destroy();
+        actPlayable = default;
+        graph.Disconnect(topMixer, 5);
+        actBasePlayable.Destroy();
+        actBasePlayable = default;
+    }
+
     // How the floor sit is held (IdleStances.SitsFor); takes effect on the next Sit.
     public void SetSitStyle(string name) => sitStyle = IdleStances.ValidSit(name, human.Female);
 
@@ -665,6 +799,7 @@ public sealed class FigureClips
         }
         StepDash(dt);
         StepCast(dt);
+        StepAct(dt);
 
         if (State != ClipState.None || stateWeight > 0f)
         {
@@ -691,20 +826,26 @@ public sealed class FigureClips
         }
         // The dash overrides: it takes its weight from the others, or the whole clip pose when nothing else plays. A fall
         // overrides them all the same way.
-        float others = stateWeight + locoWeight;
+        // An action brings its own legs: they take the stance's place as it comes in, and give way to the walk.
+        float act = actWeight * (1f - Mathf.Clamp01(locoWeight)), state = stateWeight * (1f - actWeight);
+        float others = state + locoWeight + act;
         float dashShare = others > 0f ? dashWeight : dashWeight > 0f ? 1f : 0f;
         float locoShare = others > 0f ? (1f - dashShare) * locoWeight / others : 0f;
-        float stateShare = others > 0f ? 1f - dashShare - locoShare : 0f;
+        float actBase = others > 0f ? (1f - dashShare) * act / others : 0f;
+        float stateShare = others > 0f ? 1f - dashShare - locoShare - actBase : 0f;
         float fallShare = others + dashWeight > 0f ? fallWeight : fallWeight > 0f ? 1f : 0f;
         float rest = 1f - fallShare;
         mixShare = (stateShare * rest, locoShare * rest, dashShare * rest);
+        actShare = actBase * rest;
         topMixer.SetInputWeight(0, mixShare.state);
         topMixer.SetInputWeight(1, mixShare.loco);
         topMixer.SetInputWeight(2, mixShare.dash);
         topMixer.SetInputWeight(3, fallShare * (1f - riseShare));
         topMixer.SetInputWeight(4, fallShare * riseShare);
+        topMixer.SetInputWeight(5, actShare);
         layerMixer.SetInputWeight(1, armsPlayable.IsValid() ? mixShare.loco * RunShare : 0f);
         layerMixer.SetInputWeight(2, castWeight);
+        layerMixer.SetInputWeight(3, actWeight);
         output.SetWeight(1f);
         if (!graph.IsPlaying()) graph.Play();
     }
@@ -980,8 +1121,9 @@ public sealed class FigureClips
 
     static AnimationClip CapturedTake(string name)
     {
-        foreach (var c in LoadClips(CapturedLocomotion))
-            if (c != null && c.name == name) return c;
+        foreach (string file in CapturedFiles)
+            foreach (var c in LoadClips(file))
+                if (c != null && c.name == name) return c;
         return null;
     }
 
