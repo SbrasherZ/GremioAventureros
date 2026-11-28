@@ -103,6 +103,8 @@ public partial class AdventurerFigure : MonoBehaviour
     public void ShowBossHands(Weapon main, Weapon off)
     {
         combatCarry = true;
+        sheathed = false;
+        bossHands = true;
         if (!bossHandsRigged && !Rigged)
         {
             Rig();

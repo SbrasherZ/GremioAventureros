@@ -327,6 +327,7 @@ public partial class AdventurerFigure : MonoBehaviour
     {
         var f = root.gameObject.AddComponent<AdventurerFigure>();
         f.combatCarry = true;
+        f.sheathed = false;
         f.Build(Attire.Goblin, seed, skin, gear, eye);
         f.head.localScale = Vector3.one * 1.3f;
         f.legLength = 0.78f;
@@ -342,6 +343,7 @@ public partial class AdventurerFigure : MonoBehaviour
     {
         var f = root.gameObject.AddComponent<AdventurerFigure>();
         f.combatCarry = true;
+        f.sheathed = false; // duelists and companions fight with the weapon out
         f.Build(attire, seed);
         f.Rig();
         f.Equip(main, off);
@@ -610,6 +612,7 @@ public partial class AdventurerFigure : MonoBehaviour
             PlaceShield(i);
         }
         if (clips != null && clips.Falling) RestOnFloor();
+        SheathReach();
         if (w > 0f && !clips.Falling) SteadyCarried(w); // falling, what the hands hold goes down with them
     }
 
@@ -928,6 +931,14 @@ public partial class AdventurerFigure : MonoBehaviour
                     torsoMinZ = Mathf.Min(torsoMinZ, v.z - pSpine.z);
                     torsoMaxZ = Mathf.Max(torsoMaxZ, v.z - pSpine.z);
                 }
+                if (v.y >= pHips.y - SheathHipBandBelow && v.y <= pHips.y + SheathHipBandAbove)
+                {
+                    fitHipHalf = Mathf.Max(fitHipHalf, ax);
+                    fitHipBackZ = Mathf.Min(fitHipBackZ, v.z);
+                    fitHipFrontZ = Mathf.Max(fitHipFrontZ, v.z);
+                }
+                if (ax < SheathBackHalfWidth && v.y >= pSpine.y - 0.02f && v.y <= pSpine.y + 0.1f) fitLumbarBackZ = Mathf.Min(fitLumbarBackZ, v.z);
+                if (ax < SheathBackHalfWidth && v.y >= pRightUpperArm.y - 0.3f && v.y <= pRightUpperArm.y - 0.05f) fitUpperBackZ = Mathf.Min(fitUpperBackZ, v.z);
                 if (v.y >= hipLowY && v.y <= hipHighY)
                 {
                     if (ax > hipHalfWidth) hipHalfWidth = ax;
@@ -988,6 +999,10 @@ public partial class AdventurerFigure : MonoBehaviour
             hipsBone = human.Bone("Hips");
             spineBone = human.Bone("Spine");
             headBone = human.Bone("Head");
+            fitHipsY = pHips.y;
+            fitSpineY = pSpine.y;
+            fitShoulderY = pRightUpperArm.y;
+            LearnSheathBones();
 
             restRel.Clear();
             var invModelRot = Quaternion.Inverse(model.rotation);
@@ -1052,6 +1067,7 @@ public partial class AdventurerFigure : MonoBehaviour
             human.SetAccessories(t.VroidHair == null || armoured ? null : customLook != null ? HeadAccessories.FromCreator(customLook) : human.Female ? HeadAccessories.DefaultsFor(human.HairStyle) : null);
         }
         bootHeelDeg = bootHeelLift = 0f; // cloth outfits paint flat shoes
+        plated = armoured;
         if (armoured)
         {
             armour = HeavyArmour.Equip(human, seed);
@@ -1234,9 +1250,10 @@ public partial class AdventurerFigure : MonoBehaviour
 
     void Equip(Weapon main, Weapon off)
     {
-        foreach (var go in held) if (go) Destroy(go);
+        foreach (var go in held) if (go) { go.SetActive(false); Destroy(go); } // gone this frame: a re-equip mid-gesture shows no double
         held.Clear();
         carried.Clear();
+        ClearMounts();
         for (int i = 0; i < 2; i++) { heldShield[i] = null; CurlFist(i, false); wrist[i] = Quaternion.identity; elbowBend[i] = 0f; }
         heldMain = main;
         heldOff = off;
@@ -1246,10 +1263,13 @@ public partial class AdventurerFigure : MonoBehaviour
             Pose(i, null);
         }
         weaponTop = 0;
-        if (main != null) Hold(main, 0);
-        if (off != null) Hold(off, 1);
+        // Sheaths hang by the weapon equipped (never by the class); the weapon is in them or in the hand.
+        if (human != null) BuildMounts(main, off);
+        bool stowed = sheathed && human != null;
+        if (main != null) { if (stowed && mounts[0]) Stow(main, 0); else Hold(main, 0); }
+        if (off != null) { if (stowed && mounts[1]) Stow(off, 1); else Hold(off, 1); }
         Load = main != null && Adventurer.CanHold(main, off) ? new Loadout(main, off).WeightClass : WeightClass.Light;
-        clips?.SetGait(clips.WalkGait, clips.RunGait, ArmsOf(main, off));
+        clips?.SetGait(clips.WalkGait, clips.RunGait, stowed ? null : ArmsOf(main, off));
         clips?.RefreshRestSnapshot();
         // The name goes over the head, or over a staff or a spear held upright beside it.
         tagRoot.localPosition = new Vector3(0, Mathf.Max(Top, weaponTop) - RootHeight + 0.12f, 0);
@@ -1298,6 +1318,8 @@ public partial class AdventurerFigure : MonoBehaviour
     {
         // Ready to fight: a bow in hand instead of slung, a spear levelled at the hip.
         var carry = combatCarry && w.Family == WeaponFamily.Bow ? Carry.Upright : combatCarry && w.Family == WeaponFamily.Spear ? Carry.Forward : CarryOf(w);
+        // People sling what goes on the back in its sheath (Stow): drawn, it is in the hand.
+        if (carry == Carry.Back && human != null) carry = w.Family == WeaponFamily.Bow ? Carry.Upright : Carry.Low;
         var model = WeaponModel.Create(w);
         if (carry == Carry.Fists)
         {

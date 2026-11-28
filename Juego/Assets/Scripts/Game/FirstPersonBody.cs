@@ -101,7 +101,19 @@ public sealed class FirstPersonBody : MonoBehaviour
     {
         figure.ShowBossHands(l.Main, l.Off);
         figure.Load = l.WeightClass; // the Boss's real armour, not the one Equip guesses from the weapons
+        figure.SheathHand[0] = l.MainProfile.Family == WeaponFamily.Bow ? 1 : 0; // the rig holds a bow in the left hand
         figure.SetHeldVisible(false);
+        weight = l.WeightClass;
+    }
+
+    WeightClass weight;
+
+    // Put away, the weapons show on the body in their sheaths; in the hand, the rig draws them and the body only closes its fists.
+    public void SetSheathed(bool sheathed)
+    {
+        figure.SetSheathed(sheathed);
+        figure.Load = weight;
+        figure.SetHeldVisible(sheathed || !rig);
     }
 
     // Stances with a hand at the face (thinking, coy, hand on the nape, fists at the chin) pass through the camera when looking down:

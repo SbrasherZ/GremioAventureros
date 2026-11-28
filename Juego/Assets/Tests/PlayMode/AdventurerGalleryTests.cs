@@ -272,11 +272,13 @@ public class AdventurerGalleryTests : GuildSceneFixture
         {
             Stand(knight, Stage + new Vector3(-0.55f, 0, 0), 170), Stand(warlock, Stage + new Vector3(0.55f, 0, 0), 190),
         };
+        Draw(figures); // adventurers go about with their weapons put away since 2026-11-28: this test is about the hands
         yield return null;
         Save(Shot("closeup_1", Stage + new Vector3(0.25f, 1.4f, -3.1f), Stage + new Vector3(0, 1.08f, 0), 42, 1200, 900), "zz_closeup_knight_warlock");
         Hands("zz_hands_knight_warlock");
         foreach (var f in figures) Object.Destroy(f);
         figures = new List<GameObject> { Stand(marksman, Stage + new Vector3(-0.55f, 0, 0), 150), Stand(brawler, Stage + new Vector3(0.55f, 0, 0), 205) };
+        Draw(figures);
         yield return null;
         Save(Shot("closeup_2", Stage + new Vector3(0.25f, 1.4f, -3.1f), Stage + new Vector3(0, 1.08f, 0), 42, 1200, 900), "zz_closeup_marksman_brawler");
         Hands("zz_hands_marksman_brawler");
@@ -294,6 +296,7 @@ public class AdventurerGalleryTests : GuildSceneFixture
         foreach (var (left, right, file) in new[] { (sorcerer, repeater, "zz_closeup_sorcerer_marksman_repeater"), (healer, warlock2, "zz_closeup_healer_warlock_orbs") })
         {
             figures = new List<GameObject> { Stand(left, Stage + new Vector3(-0.55f, 0, 0), 160), Stand(right, Stage + new Vector3(0.55f, 0, 0), 200) };
+            Draw(figures);
             yield return null;
             Save(Shot(file, Stage + new Vector3(0.25f, 1.4f, -3.1f), Stage + new Vector3(0, 1.08f, 0), 42, 1200, 900), file);
             Hands(file.Replace("zz_closeup", "zz_hands"));
@@ -302,6 +305,16 @@ public class AdventurerGalleryTests : GuildSceneFixture
         foreach (var o in set) Object.Destroy(o);
         Time.timeScale = 1;
         Assert.IsEmpty(problems, string.Join("\n", problems));
+    }
+
+    static void Draw(List<GameObject> figures)
+    {
+        foreach (var f in figures)
+        {
+            var figure = f.GetComponent<AdventurerFigure>();
+            figure.SetSheathed(false);
+            figure.Tick(0, null, false);
+        }
     }
 
     // The hands of the pair of CaptureHeldWeaponsCloseUp from near, front and from the outer side: how the fingers close on each grip.

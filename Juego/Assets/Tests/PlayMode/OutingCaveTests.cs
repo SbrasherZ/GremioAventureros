@@ -79,6 +79,7 @@ public class OutingCaveTests
         yield return null; // Start
         yield return null;
         Player = Arena.Player;
+        Player.Sheath.DrawNow(); // as ArenaFixture: the fight is tested with the weapon in hand
         Arena.Fx.HitStopEnabled = false;
         Arena.StayInArenaOnReturnForTest = true;
     }

@@ -49,6 +49,7 @@ public abstract class ArenaFixture
         yield return null; // Start
         yield return null;
         Player = Arena.Player;
+        Player.Sheath.DrawNow(); // these fixtures test the fight with the weapon in hand; the sheath has its own (SheathGalleryTests)
         Arena.Fx.HitStopEnabled = false;
         Arena.Clear();
         yield return null;

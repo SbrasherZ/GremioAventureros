@@ -116,6 +116,7 @@ public partial class GuildBootstrap
                 "WASD: caminar",
                 "Ratón: mirar alrededor",
                 "Shift izq.: correr",
+                "U: desenfundar o enfundar el arma",
             },
         },
         new ControlGroup

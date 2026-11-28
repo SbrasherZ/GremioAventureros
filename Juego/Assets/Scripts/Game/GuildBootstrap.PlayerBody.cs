@@ -57,6 +57,9 @@ public partial class GuildBootstrap
             PaletteAt(EyePalette, look.Get("eye_color")), guild.PlayerGear);
         playerFigure.FaceWhileWalking = true; // steps sideways and back while facing where the player looks
         playerFigure.Show(true);
+        // In the guild and the town the weapons hang put away (author, 2026-11-28); U draws them, and nobody attacks here.
+        playerSheath.PutAway();
+        playerFigure.WearSheathed(guild.PlayerGear?.MainHand?.Weapon, guild.PlayerGear?.OffHand?.Weapon);
         playerBody = FirstPersonBody.Create(playerFigure, cam, player.transform);
         playerBody.SetActive(!thirdPerson);
         EyeLocal = new Vector3(0, playerBody.EyeHeightAboveFeet - PlayerFeetBelowOrigin, 0);
@@ -68,8 +71,28 @@ public partial class GuildBootstrap
         if (playerFigure && guild != null) SpawnPlayerBody();
     }
 
+    readonly Sheath playerSheath = new Sheath();
+
+    // U draws or puts away; the weapons on the body follow what the inventory equips. No attack exists in the guild
+    // (Sheath.MayAttack is the rule once one does).
+    void PlayerSheath(Keyboard keyboard)
+    {
+        if (!playerFigure) return;
+        Weapon main = guild.PlayerGear?.MainHand?.Weapon, off = guild.PlayerGear?.OffHand?.Weapon;
+        if (main != playerFigure.HeldMain || off != playerFigure.HeldOff)
+        {
+            playerSheath.PutAway();
+            playerFigure.WearSheathed(main, off);
+        }
+        if (keyboard.uKey.wasPressedThisFrame && main != null && !showMainMenu && !showCreator) playerSheath.Toggle();
+        playerSheath.Tick(Time.deltaTime);
+        playerFigure.SetSheathed(!playerSheath.InHand);
+        playerFigure.SheathGesture = playerSheath.Busy ? playerSheath.Progress : -1f;
+    }
+
     void PlayerViewKeys(Keyboard keyboard)
     {
+        PlayerSheath(keyboard);
         if (!keyboard.vKey.wasPressedThisFrame || !playerFigure) return;
         thirdPerson = !thirdPerson;
         playerBody.SetActive(!thirdPerson);

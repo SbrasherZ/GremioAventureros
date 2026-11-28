@@ -81,6 +81,11 @@ public sealed partial class ArenaPlayer : MonoBehaviour
     public float MaxHealth => StatRules.MaxHealth(Stats) * Passives.MaxHealthFactor(ShieldOrHeavy) * Sheet.Factor(HiddenStat.MaxHealth);
     public bool GodMode;       // hits land and are shown but take no health (the scripted bot)
     public bool InputEnabled = true;
+    // The weapon put away or in the hand (author, 2026-11-28). Outside it starts put away and the first click draws it.
+    public readonly Sheath Sheath = new Sheath();
+    public bool InTown;                 // hook: no place the arena plays is a town yet
+    public int Karma = Sheath.NoKarma;  // hook: karma is not data yet
+    bool sheathShown = true;            // what the rig and the body last showed: put away
     public bool Sprinting { get; private set; }
     public bool WalkToggled { get; private set; } // Z: walk at GaitTuning.WalkSpeed instead of the standard trot; Shift still runs
     public bool Sneaking { get; private set; }
@@ -204,7 +209,7 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         figure.RigArms();
         Body = FirstPersonBody.Create(figure, cam, transform, Rig, () => Attacking || Cast != null || Blocking || Current == Action.Charge);
         eyeHeight = Body.EyeHeightAboveFeet;
-        if (Loadout != null) Body.OnEquip(Loadout);
+        if (Loadout != null) { Body.OnEquip(Loadout); Body.SetSheathed(!Sheath.InHand); }
     }
 
     public void Equip(Loadout l)
@@ -213,8 +218,10 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         Sheet.Add(HiddenStat.PhysicalDefence, DefenceRules.Defence(l.Armour, l.ArmourTier, false), StatSources.ArmourSource);
         Sheet.Add(HiddenStat.MagicalDefence, DefenceRules.Defence(l.Armour, l.ArmourTier, true), StatSources.ArmourSource);
         Magazine = l.MainProfile.Magazine > 0 ? new Magazine(l.MainProfile.Magazine, l.MainProfile.Reload) : null;
+        if (l.MainProfile.Family == WeaponFamily.Gauntlets) Sheath.DrawNow(); // worn, never put away
         Rig.Equip(l);
-        if (Body) Body.OnEquip(l);
+        if (Body) { Body.OnEquip(l); Body.SetSheathed(!Sheath.InHand); }
+        sheathShown = !Sheath.InHand;
         SyncMaxHealth();
         EndRestImmediate();
         Reset(Action.Idle);
@@ -638,8 +645,25 @@ public sealed partial class ArenaPlayer : MonoBehaviour
                 move = new Vector2((keyboard.dKey.isPressed ? 1 : 0) - (keyboard.aKey.isPressed ? 1 : 0), (keyboard.wKey.isPressed ? 1 : 0) - (keyboard.sKey.isPressed ? 1 : 0));
                 if (!dragging)
                 {
-                    Attack(mouse, now);
-                    Guard(mouse);
+                    if (!Sheath.Ready)
+                    {
+                        // Put away: a click draws it and does not attack. Drawing or sheathing: no blow, no guard.
+                        if (mouse.leftButton.wasPressedThisFrame) Sheath.Draw();
+                        held = false;
+                        if (Blocking && riposteLeft <= 0) Blocking = false;
+                    }
+                    else if (!Sheath.MayAttack(InTown, Karma))
+                    {
+                        if (mouse.leftButton.wasPressedThisFrame) Note?.Invoke("En la ciudad no se ataca");
+                        held = false;
+                        if (Blocking && riposteLeft <= 0) Blocking = false;
+                    }
+                    else
+                    {
+                        Attack(mouse, now);
+                        Guard(mouse);
+                    }
+                    if (keyboard.uKey.wasPressedThisFrame && Current == Action.Idle && !Blocking && Cast == null && Loadout.MainProfile.Family != WeaponFamily.Gauntlets) Sheath.Toggle();
                     if (keyboard.spaceKey.wasPressedThisFrame) Dodge(move, now);
                 }
                 else
@@ -668,12 +692,26 @@ public sealed partial class ArenaPlayer : MonoBehaviour
             Sprinting = false;
             Sneaking = wantSneak && Current != Action.Dodge;
         }
+        TickSheath(dt);
         Advance(dt, now, mouse);
         View.fieldOfView = Mathf.MoveTowards(View.fieldOfView, Current == Action.Charge && Loadout.Draws ? DrawFov : Fov, FovEase * dt);
         if (Blocking && Time.time - blockStart >= (guardSeen + 1) * EnemyAiTuning.SustainedGuardSeconds) { guardSeen++; Moved?.Invoke(PlayerMove.Guard); }
         Walk(move, dt);
         Apply();
         BlockWeight = Mathf.MoveTowards(BlockWeight, Blocking ? 1 : 0, dt / 0.09f);
+    }
+
+    // The gesture runs whatever else the player does (running and dashing go on); the weapon changes place at its middle.
+    void TickSheath(float dt)
+    {
+        Sheath.Tick(dt);
+        bool away = !Sheath.InHand;
+        if (away != sheathShown)
+        {
+            sheathShown = away;
+            if (Body) Body.SetSheathed(away);
+        }
+        if (Body) Body.Figure.SheathGesture = Sheath.Busy ? Sheath.Progress : -1f;
     }
 
     void TickRestInput(Keyboard keyboard, double now)
@@ -1160,6 +1198,8 @@ public sealed partial class ArenaPlayer : MonoBehaviour
         if (!Alive || Loadout == null || slot < 0 || slot >= Skills.Slots.Length) return;
         bool free = (Current == Action.Idle || ((Current is Action.Swing or Action.Heavy) && resolved)) && !Blocking && !Resting && !StandingUp;
         if (!free || Statuses.Stunned) return;
+        if (!Sheath.Ready) { Note?.Invoke("Desenfunda primero"); return; }
+        if (!Sheath.MayAttack(InTown, Karma)) { Note?.Invoke("En la ciudad no se ataca"); return; }
         var r = Skills.Slots[slot];
         string name = DisplayText.Skill(r);
         if (!Skills.Unlocked(slot, Stats.Level)) { Note?.Invoke($"Desbloqueas {name} en el nivel {r.Level}"); return; }

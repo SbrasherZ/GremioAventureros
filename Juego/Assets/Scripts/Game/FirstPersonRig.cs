@@ -263,6 +263,29 @@ public sealed partial class FirstPersonRig : MonoBehaviour
         Hold(l.Main, bow ? 1 : 0); // the bow sits in the left hand; the right one draws
         if (l.Off != null) Hold(l.Off, 1);
         if (!armsVisible) ApplyArmsVisible();
+        ShowHeld();
+    }
+
+    // ---------- Sheathed ----------
+    // The weapon is drawn by the rig only while it is in the hand (Sheath.InHand). On the half of the gesture with the weapon in
+    // it, the fist travels between the grip of the sheath on the Boss's body (or, with no body, a point under the view) and its pose.
+    static readonly Vector3 SheathedBelowView = new Vector3(0, -0.5f, -0.1f); // m from the pose: out of sight, with no body to hang the weapon on
+
+    void ShowHeld()
+    {
+        bool inHand = player == null || player.Sheath.InHand;
+        for (int i = 0; i < 2; i++)
+            if (held[i] && held[i].gameObject.activeSelf != inHand) held[i].gameObject.SetActive(inHand);
+    }
+
+    Pose FromSheath(int hand, Pose pose, float travel)
+    {
+        var from = pose.Shifted(SheathedBelowView);
+        var figure = player.Body && player.Body.Active ? player.Body.Figure : null;
+        int slot = loadout.MainProfile.Family == WeaponFamily.Bow ? 1 - hand : hand; // the bow is the main weapon, in the left hand
+        if (held[hand] && figure && figure.SheathGrip(slot, out var at, out var frame))
+            from = new Pose(transform.InverseTransformPoint(at), transform.InverseTransformDirection(frame * Vector3.up), transform.InverseTransformDirection(frame * Vector3.forward));
+        return Pose.Lerp(from, pose, Ease(travel));
     }
 
     void Hold(Weapon w, int hand)
@@ -329,6 +352,10 @@ public sealed partial class FirstPersonRig : MonoBehaviour
                 left = together ? new Pose(right.Pos + turned * apart, turned * left.Blade, turned * left.Edge) : Near(left, 1);
             }
         }
+
+        ShowHeld();
+        float travel = p.Sheath.Travel;
+        if (travel < 1f) { right = FromSheath(0, right, travel); left = FromSheath(1, left, travel); }
 
         // Walking bob, a lag against the turn, a jolt when hit.
         float speed = p.HorizontalSpeed;
@@ -417,8 +444,9 @@ public sealed partial class FirstPersonRig : MonoBehaviour
     public bool HandInUse(int hand)
     {
         if (loadout == null || player == null) return false;
-        if (held[hand] || loadout.MainProfile.Hands == Handedness.TwoHanded) return true;
         if (hand == 1 && player.Consumable.Active) return true;
+        if (!player.Sheath.InHand) return false; // put away: the arms hang (the Boss's own hand goes to the sheath by itself)
+        if (held[hand] || loadout.MainProfile.Hands == Handedness.TwoHanded) return true;
         return loadout.IsMagic && player.Cast != null;
     }
 
